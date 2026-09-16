@@ -1,97 +1,97 @@
 \chapter{Introduction}\label{chap:introduction}
 %\minitoc
 
-Lorsque l'on communique à distance, il n'est pas possible
-de voir ou de parler directement à son interlocuteur.
+Lorsque l'on communique Ã  distance, il n'est pas possible
+de voir ou de parler directement Ã  son interlocuteur.
 %
-Dans ces conditions, comment être sûr
+Dans ces conditions, comment Ãªtre sÃ»r
 \begin{itemize}
-\item que l'on parle à la bonne personne (\emph{authenticité}),
-\item que nos propos ne sont pas modifiés (\emph{intégrité}), ou encore
-\item que la conversation n'est pas espionnée (\emph{confidentialité})?
+\item que l'on parle Ã  la bonne personne (\emph{authenticitÃ©}),
+\item que nos propos ne sont pas modifiÃ©s (\emph{intÃ©gritÃ©}), ou encore
+\item que la conversation n'est pas espionnÃ©e (\emph{confidentialitÃ©})?
 \end{itemize}
 
 \smallskip Si ces trois questions ---~entre autres~--- se posent
-depuis longtemps aux gouvernements et aux généraux, il est remarquable
+depuis longtemps aux gouvernements et aux gÃ©nÃ©raux, il est remarquable
 qu'avec l'essor des nouvelles technologies, le grand public soit
-concerné à son tour.
+concernÃ© Ã  son tour.
 
-Le réseau Internet, tout d'abord, s'est développé considérablement ces
-dernières décennies, au point de conditionner désormais
-une part importante de l'activité économique%  mondiale
-. Conçu à l'origine comme
-un réseau entre différents organismes de confiance\footnote{Ceci est
-  encore visible dans le nom utilisé <<~Inter-net~>>.}, Internet est % ,
+Le rÃ©seau Internet, tout d'abord, s'est dÃ©veloppÃ© considÃ©rablement ces
+derniÃ¨res dÃ©cennies, au point de conditionner dÃ©sormais
+une part importante de l'activitÃ© Ã©conomique%  mondiale
+. ConÃ§u Ã  l'origine comme
+un rÃ©seau entre diffÃ©rents organismes de confiance\footnote{Ceci est
+  encore visible dans le nom utilisÃ© <<~Inter-net~>>.}, Internet est % ,
 % au moins localement,
-vulnérable à de nombreuses attaques~---~une
+vulnÃ©rable Ã  de nombreuses attaques~---~une
 technique %d'attaque
-célèbre étant par exemple l'usurpation d'adresse IP (\emph{IP
+cÃ©lÃ¨bre Ã©tant par exemple l'usurpation d'adresse IP (\emph{IP
   spoofing}~\cite{wikipedia}). En outre, il est bien connu que le
-courrier électronique usuel, via Internet, ne donne aucune garantie
-d'authenticité, d'intégrité ou de confidentialité des messages aux
+courrier Ã©lectronique usuel, via Internet, ne donne aucune garantie
+d'authenticitÃ©, d'intÃ©gritÃ© ou de confidentialitÃ© des messages aux
 utilisateurs.
 
-La téléphonie mobile, ensuite, a pris en quelques années une place
-incontournable dans la société. Or, par définition, celle-ci repose
+La tÃ©lÃ©phonie mobile, ensuite, a pris en quelques annÃ©es une place
+incontournable dans la sociÃ©tÃ©. Or, par dÃ©finition, celle-ci repose
 sur l'utilisation d'un canal public, les ondes hertziennes, pour
-véhiculer des communications privées. La même remarque s'applique aux
-réseaux sans fil en général, par exemple les réseaux de type Wifi utilisés pour
-l'accès à Internet.
+vÃ©hiculer des communications privÃ©es. La mÃªme remarque s'applique aux
+rÃ©seaux sans fil en gÃ©nÃ©ral, par exemple les rÃ©seaux de type Wifi utilisÃ©s pour
+l'accÃ¨s Ã  Internet.
 
-Garantir la fiabilité des nouvelles technologies au grand public % , en répondant
+Garantir la fiabilitÃ© des nouvelles technologies au grand public % , en rÃ©pondant
 % notamment aux interrogations ci-dessus,
-nécessite donc l'usage de mécanismes de sécurité adéquats. La réponse
+nÃ©cessite donc l'usage de mÃ©canismes de sÃ©curitÃ© adÃ©quats. La rÃ©ponse
 aux % trois
-questions évoquées ci-dessus est en particulier du ressort de la
+questions Ã©voquÃ©es ci-dessus est en particulier du ressort de la
 cryptographie.
 
 \section{Cryptographie et protocoles cryptographiques}
 
-\subsection{Primitives et fonctionnalités}
+\subsection{Primitives et fonctionnalitÃ©s}
 
-À l'origine, la cryptographie ou <<~art des codes secrets~>> avait
-pour objet exclusif les procédés de chiffrement. De nos jours, cette
-discipline scientifique s'intéresse à bien d'autres primitives
-cryptographiques, par exemple la signature électronique, les fonctions
-de hachage, la génération d'aléas\ldots etc.
+Ã€ l'origine, la cryptographie ou <<~art des codes secrets~>> avait
+pour objet exclusif les procÃ©dÃ©s de chiffrement. De nos jours, cette
+discipline scientifique s'intÃ©resse Ã  bien d'autres primitives
+cryptographiques, par exemple la signature Ã©lectronique, les fonctions
+de hachage, la gÃ©nÃ©ration d'alÃ©as\ldots etc.
 
-Ces primitives, ainsi que d'autres algorithmes spécifiques, permettent
-de réaliser diverses tâches cryptographiques de plus haut niveau,
-appelées {\em
-  fonctionnalités}~\cite{Menezes_Oorschot_Vanstone_book96_handbook_of_applied_cryptography}.
-% De nombreuses fonctionnalités ont été
-% étudiées~\cite{Menezes_Oorschot_Vanstone_book96_handbook_of_applied_cryptography}.
-Parmi les fonctionnalités plus courantes, on peut citer
-l'authentification d'un utilisateur sur un réseau, le stockage de
-données sécurisé, la distribution de clés, le vote électronique, ou encore le
-calcul distribué sur un réseau public.
+Ces primitives, ainsi que d'autres algorithmes spÃ©cifiques, permettent
+de rÃ©aliser diverses tÃ¢ches cryptographiques de plus haut niveau,
+appelÃ©es {\em
+  fonctionnalitÃ©s}~\cite{Menezes_Oorschot_Vanstone_book96_handbook_of_applied_cryptography}.
+% De nombreuses fonctionnalitÃ©s ont Ã©tÃ©
+% Ã©tudiÃ©es~\cite{Menezes_Oorschot_Vanstone_book96_handbook_of_applied_cryptography}.
+Parmi les fonctionnalitÃ©s plus courantes, on peut citer
+l'authentification d'un utilisateur sur un rÃ©seau, le stockage de
+donnÃ©es sÃ©curisÃ©, la distribution de clÃ©s, le vote Ã©lectronique, ou encore le
+calcul distribuÃ© sur un rÃ©seau public.
 
-L'un des principes fondamentaux de la cryptographie moderne, énoncé
-par Kerckhoffs~(1883), est de supposer que tous les algorithmes utilisés
+L'un des principes fondamentaux de la cryptographie moderne, Ã©noncÃ©
+par Kerckhoffs~(1883), est de supposer que tous les algorithmes utilisÃ©s
 sont potentiellement connus de l'attaquant. Ainsi, sauf exception, la
-sécurité d'un système repose uniquement sur le secret de certains
-arguments donnés aux algorithmes, que l'on appelle traditionnellement
-des \emph{clés}.
+sÃ©curitÃ© d'un systÃ¨me repose uniquement sur le secret de certains
+arguments donnÃ©s aux algorithmes, que l'on appelle traditionnellement
+des \emph{clÃ©s}.
 
-Parmi les primitives cryptographiques les plus utilisées, on compte de
-multiples variantes de chiffrement et de signature électronique% , les
-% fonctions de hachage, la génération d'aléas\ldots etc
+Parmi les primitives cryptographiques les plus utilisÃ©es, on compte de
+multiples variantes de chiffrement et de signature Ã©lectronique% , les
+% fonctions de hachage, la gÃ©nÃ©ration d'alÃ©as\ldots etc
 . 
 %
-Par définition, un algorithme de \emph{chiffrement} permet de coder des
+Par dÃ©finition, un algorithme de \emph{chiffrement} permet de coder des
 messages quelconques % (mis sous
 % forme de nombres)
-sous une forme inintelligible pour quiconque ne possède pas la clé de
-déchiffrement. On parle de \emph{chiffrement symétrique} lorsque les
-clés de chiffrement et de déchiffrement sont identiques, et de
-\emph{chiffrement asymétrique} dans le cas contraire
+sous une forme inintelligible pour quiconque ne possÃ¨de pas la clÃ© de
+dÃ©chiffrement. On parle de \emph{chiffrement symÃ©trique} lorsque les
+clÃ©s de chiffrement et de dÃ©chiffrement sont identiques, et de
+\emph{chiffrement asymÃ©trique} dans le cas contraire
 (figures~\ref{fig:chiff_sym} et~\ref{fig:chiff_asym}).
 
 \begin{figure}
   \[\begin{psmatrix}[colsep=0.9cm,rowsep=0.9cm]
     & K & & K &\\
     M & \psframebox[linewidth=0pt]{\text{Chiffrement}} & \{M\}%^s
-_K & \psframebox[linewidth=0pt]{\text{Déchiffrement}} & M \\
+_K & \psframebox[linewidth=0pt]{\text{DÃ©chiffrement}} & M \\
   \end{psmatrix}\]
   \psset{nodesep=3pt,arrows=->}
   \ncline{1,2}{2,2}
@@ -100,13 +100,13 @@ _K & \psframebox[linewidth=0pt]{\text{Déchiffrement}} & M \\
   \ncline{1,4}{2,4}
   \ncline{2,3}{2,4}
   \ncline{2,4}{2,5}
-  \caption{Chiffrement symétrique}
+  \caption{Chiffrement symÃ©trique}
   \label{fig:chiff_sym}
 \end{figure}
 \begin{figure}
   \[\begin{psmatrix}[colsep=0.9cm,rowsep=0.9cm]
     & pk  = \mathit{pub}(sk)& & sk &\\
-    M & \psframebox[linewidth=0pt]{\text{Chiffrement}} & \{M\}_{pk} & \psframebox[linewidth=0pt]{\text{Déchiffrement}} & M \\
+    M & \psframebox[linewidth=0pt]{\text{Chiffrement}} & \{M\}_{pk} & \psframebox[linewidth=0pt]{\text{DÃ©chiffrement}} & M \\
   \end{psmatrix}\]
   \psset{nodesep=3pt,arrows=->}
   \ncline{1,2}{2,2}
@@ -115,30 +115,30 @@ _K & \psframebox[linewidth=0pt]{\text{Déchiffrement}} & M \\
   \ncline{1,4}{2,4}
   \ncline{2,3}{2,4}
   \ncline{2,4}{2,5}
-  \caption{Chiffrement asymétrique}
+  \caption{Chiffrement asymÃ©trique}
   \label{fig:chiff_asym}
 \end{figure}
-L'intérêt du chiffrement asymétrique réside dans la possibilité de
-diffuser la clé de chiffrement sans renoncer à la confidentialité des
-messages. Les clés de chiffrement et de déchiffrement sont alors
-appelées respectivement \emph{clé publique} et \emph{clé privée}.
-Pour simplifier, nous supposons sans perte de généralité que les clés
-publiques sont reliées à leurs clés privées respectives par une
+L'intÃ©rÃªt du chiffrement asymÃ©trique rÃ©side dans la possibilitÃ© de
+diffuser la clÃ© de chiffrement sans renoncer Ã  la confidentialitÃ© des
+messages. Les clÃ©s de chiffrement et de dÃ©chiffrement sont alors
+appelÃ©es respectivement \emph{clÃ© publique} et \emph{clÃ© privÃ©e}.
+Pour simplifier, nous supposons sans perte de gÃ©nÃ©ralitÃ© que les clÃ©s
+publiques sont reliÃ©es Ã  leurs clÃ©s privÃ©es respectives par une
 certaine fonction $\mathit{pub}$ calculable efficacement (mais
-difficile à inverser!).
+difficile Ã  inverser!).
 
-Une autre primitive classique est la \emph{signature électronique}
-(figure~\ref{fig:signature}).  Cette primitive vise à garantir qu'un
-message signé n'a pas été modifié et qu'il émane bien de la personne
-signataire. Pour cela, chaque identité dispose donc d'une clé de
-signature, \emph{privée}, et d'une clé de vérification, {\em
-  publique}% , c'est-à-dire destinée à être
-% diffusée aux autres correspondants
+Une autre primitive classique est la \emph{signature Ã©lectronique}
+(figure~\ref{fig:signature}).  Cette primitive vise Ã  garantir qu'un
+message signÃ© n'a pas Ã©tÃ© modifiÃ© et qu'il Ã©mane bien de la personne
+signataire. Pour cela, chaque identitÃ© dispose donc d'une clÃ© de
+signature, \emph{privÃ©e}, et d'une clÃ© de vÃ©rification, {\em
+  publique}% , c'est-Ã -dire destinÃ©e Ã  Ãªtre
+% diffusÃ©e aux autres correspondants
 .
 \begin{figure}
   \[\begin{psmatrix}[colsep=0.9cm,rowsep=0.9cm]
     & sk & & pk = \mathit{pub}(sk)&\\
-    M & \psframebox[linewidth=0pt]{\text{Signature}} & {[M]}_{sk} & \psframebox[linewidth=0pt]{\text{Vérification}} & \text{ok} \\
+    M & \psframebox[linewidth=0pt]{\text{Signature}} & {[M]}_{sk} & \psframebox[linewidth=0pt]{\text{VÃ©rification}} & \text{ok} \\
   \end{psmatrix}\]
   \psset{nodesep=3pt,arrows=->}
   \ncline{1,2}{2,2}
@@ -151,15 +151,15 @@ signature, \emph{privée}, et d'une clé de vérification, {\em
   \label{fig:signature}
 \end{figure}
 
-L'équivalent symétrique de la signature est constitué par les
+L'Ã©quivalent symÃ©trique de la signature est constituÃ© par les
 \emph{codes d'authentification de message} (ou encore MACs pour
-\emph{message authentication codes}) (figure~\ref{fig:mac}). Les clés
-de vérification et de calcul d'un code d'authentification se
-confondent alors en une même clé privée.
+\emph{message authentication codes}) (figure~\ref{fig:mac}). Les clÃ©s
+de vÃ©rification et de calcul d'un code d'authentification se
+confondent alors en une mÃªme clÃ© privÃ©e.
 \begin{figure}
   \[\begin{psmatrix}[colsep=0.9cm,rowsep=0.9cm]
     & K & & K &\\
-    M & \psframebox[linewidth=0pt]{\text{MAC}} & {[M]}_K & \psframebox[linewidth=0pt]{\text{Vérification}} & \text{ok} \\
+    M & \psframebox[linewidth=0pt]{\text{MAC}} & {[M]}_K & \psframebox[linewidth=0pt]{\text{VÃ©rification}} & \text{ok} \\
   \end{psmatrix}\]
   \psset{nodesep=3pt,arrows=->}
   \ncline{1,2}{2,2}
@@ -172,34 +172,34 @@ confondent alors en une même clé privée.
   \label{fig:mac}
 \end{figure}
 
-D'une manière générale, une primitive est qualifiée de {\em
+D'une maniÃ¨re gÃ©nÃ©rale, une primitive est qualifiÃ©e de {\em
   probabiliste} lorsqu'elle utilise une source additionnelle
-d'aléa. (Ainsi, deux chiffrements probabilistes d'un même message % par
-% une même clé
-donneront des résultats différents avec grande probabilité.) On parle
-de primitive \emph{déterministe} dans le cas contraire.
+d'alÃ©a. (Ainsi, deux chiffrements probabilistes d'un mÃªme message % par
+% une mÃªme clÃ©
+donneront des rÃ©sultats diffÃ©rents avec grande probabilitÃ©.) On parle
+de primitive \emph{dÃ©terministe} dans le cas contraire.
 
 \paragraph{}
-Les fonctionnalités auxquelles nous nous intéressons dans cette thèse
-sont celles mettant en jeu un réseau de communication. Par exemple,
-l'\emph{authentification} d'un utilisateur du réseau consiste à garantir (au
-minimum) son identité vis-à-vis d'un ou plusieurs agents avec lesquels il
+Les fonctionnalitÃ©s auxquelles nous nous intÃ©ressons dans cette thÃ¨se
+sont celles mettant en jeu un rÃ©seau de communication. Par exemple,
+l'\emph{authentification} d'un utilisateur du rÃ©seau consiste Ã  garantir (au
+minimum) son identitÃ© vis-Ã -vis d'un ou plusieurs agents avec lesquels il
 communique.
 
-La difficulté de réaliser de telles fonctionnalités provient
-du fait que le réseau est susceptible d'être compromis,
-voire entièrement contrôlé par l'attaquant. Ainsi, en l'absence de
-réseau fiable, on doit considérer par
-précaution~\cite{Needham_Schroeder_CACM78_using_encryption_for_authentication}
+La difficultÃ© de rÃ©aliser de telles fonctionnalitÃ©s provient
+du fait que le rÃ©seau est susceptible d'Ãªtre compromis,
+voire entiÃ¨rement contrÃ´lÃ© par l'attaquant. Ainsi, en l'absence de
+rÃ©seau fiable, on doit considÃ©rer par
+prÃ©caution~\cite{Needham_Schroeder_CACM78_using_encryption_for_authentication}
 que l'attaquant est en mesure
 \begin{itemize}
-\item d'intercepter et d'analyser tous les messages transitant sur le réseau,
-\item d'émettre les messages de son choix (à la place ou en plus des
-  messages réels).
+\item d'intercepter et d'analyser tous les messages transitant sur le rÃ©seau,
+\item d'Ã©mettre les messages de son choix (Ã  la place ou en plus des
+  messages rÃ©els).
 \end{itemize}
-Cet état de fait justifie % précisément
+Cet Ã©tat de fait justifie % prÃ©cisÃ©ment
 l'usage de la cryptographie dans
-les échanges de messages%  sur un tel réseau
+les Ã©changes de messages%  sur un tel rÃ©seau
 .
 
 
@@ -207,46 +207,46 @@ les échanges de messages%  sur un tel réseau
 \subsection{Protocoles cryptographiques}
 
 Un \emph{protocole cryptographique} est un ensemble de programmes
-susceptibles de communiquer sur le réseau afin de réaliser une
-certaine fonctionnalité (cryptographique). Dans la typologie
-habituelle, chaque programme correspond à un \emph{rôle} du
-protocole. Les \emph{agents}, c'est-à-dire les machines ou les
+susceptibles de communiquer sur le rÃ©seau afin de rÃ©aliser une
+certaine fonctionnalitÃ© (cryptographique). Dans la typologie
+habituelle, chaque programme correspond Ã  un \emph{rÃ´le} du
+protocole. Les \emph{agents}, c'est-Ã -dire les machines ou les
 personnes susceptibles de mettre en \oe{}uvre le protocole peuvent
-jouer plusieurs rôles simultanément.
+jouer plusieurs rÃ´les simultanÃ©ment.
 
-Lorsqu'un \emph{agent honnête} endosse un rôle, une instance du
-programme correspondant au rôle, appelée également \emph{processus},
-s'exécute sur la machine de l'agent en utilisant ses différentes
-données personnelles, par exemple son identité et les clés secrètes qu'il
-détient.
+Lorsqu'un \emph{agent honnÃªte} endosse un rÃ´le, une instance du
+programme correspondant au rÃ´le, appelÃ©e Ã©galement \emph{processus},
+s'exÃ©cute sur la machine de l'agent en utilisant ses diffÃ©rentes
+donnÃ©es personnelles, par exemple son identitÃ© et les clÃ©s secrÃ¨tes qu'il
+dÃ©tient.
 
-\`A l'inverse, les \emph{agents malhonnêtes} ne sont pas obligés de
-suivre un rôle du protocole. % Dans certains protocoles, il est utile de
-% distinguer les \emph{agents faiblement} et \emph{fortement malhonnêtes}:
-% les agents faiblement malhonnêtes ne connaissent que les messages
-% reçus par eux-mêmes, tandis que les agents fortement malhonnêtes
-% s'identifient à l'attaquant contrôlant globalement le réseau.
-Dans la suite du document, nous nous plaçons dans le scénario où un ou
-plusieurs agents malhonnêtes sont utilisés par un attaquant global
-contrôlant le réseau de communication.
+\`A l'inverse, les \emph{agents malhonnÃªtes} ne sont pas obligÃ©s de
+suivre un rÃ´le du protocole. % Dans certains protocoles, il est utile de
+% distinguer les \emph{agents faiblement} et \emph{fortement malhonnÃªtes}:
+% les agents faiblement malhonnÃªtes ne connaissent que les messages
+% reÃ§us par eux-mÃªmes, tandis que les agents fortement malhonnÃªtes
+% s'identifient Ã  l'attaquant contrÃ´lant globalement le rÃ©seau.
+Dans la suite du document, nous nous plaÃ§ons dans le scÃ©nario oÃ¹ un ou
+plusieurs agents malhonnÃªtes sont utilisÃ©s par un attaquant global
+contrÃ´lant le rÃ©seau de communication.
 
 Dans la plupart des protocoles, les processus sont
-groupés naturellement en \emph{sessions}: chaque session correspond à
-une instance de la fonctionnalité désirée du protocole.
+groupÃ©s naturellement en \emph{sessions}: chaque session correspond Ã 
+une instance de la fonctionnalitÃ© dÃ©sirÃ©e du protocole.
 
 \begin{exemple}\label{ex:attaque_denning_sacco}
 \label{ex:denning_sacco}
-\`A titre d'illustration, considérons une version simplifiée du
-protocole Denning-Sacco à clé
+\`A titre d'illustration, considÃ©rons une version simplifiÃ©e du
+protocole Denning-Sacco Ã  clÃ©
 publique~\cite{Denning_Sacco_CACM81_timestamps_in_key_distribution_protocols,Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}. Ce
-protocole entre deux rôles $A$ et $B$ permet à (l'agent jouant le rôle
-de) $A$ de demander à $B$ l'envoi d'un certain secret $s_{AB}$ relatif
-à $A$ et $B$. (Le protocole
+protocole entre deux rÃ´les $A$ et $B$ permet Ã  (l'agent jouant le rÃ´le
+de) $A$ de demander Ã  $B$ l'envoi d'un certain secret $s_{AB}$ relatif
+Ã  $A$ et $B$. (Le protocole
 Denning-Sacco~\cite{Denning_Sacco_CACM81_timestamps_in_key_distribution_protocols}
-original est destiné à la distribution de clés.)
+original est destinÃ© Ã  la distribution de clÃ©s.)
 
-Les échanges de messages entre $A$ et $B$ pour une session normale de
-ce protocole s'écrivent:
+Les Ã©changes de messages entre $A$ et $B$ pour une session normale de
+ce protocole s'Ã©crivent:
 \[\begin{array}{lll}
   0. & A \rightarrow B: & A,\; \{\,[K]_{sk_A}\,\}_{pk_B}^{} \\
   1. & B \rightarrow A: & \{s_{AB}\}%^s
@@ -256,37 +256,37 @@ _{K}
 % 0. & A \rightarrow B: & \{ [K]_{sk_A} \}_{pk_B} \\
 % 1. & B \rightarrow A: & \{ s_{AB} \}_{K}
 % \end{array}$$
-où
+oÃ¹
 \begin{itemize}
-\item le terme $A$ désigne (un encodage de) l'identité de $A$,
-\item $[ \cdot ]_{sk_A}$ désigne l'opération de signature par la clé
-  secrète de $A$,
-\item $\{ \cdot \}_{pk_B}$ désigne le chiffrement par la clé publique
+\item le terme $A$ dÃ©signe (un encodage de) l'identitÃ© de $A$,
+\item $[ \cdot ]_{sk_A}$ dÃ©signe l'opÃ©ration de signature par la clÃ©
+  secrÃ¨te de $A$,
+\item $\{ \cdot \}_{pk_B}$ dÃ©signe le chiffrement par la clÃ© publique
   de $B$, et
 \item $\{ \cdot \}_{K}%^s
-$ désigne le chiffrement par une clé
-  symétrique $K$.
+$ dÃ©signe le chiffrement par une clÃ©
+  symÃ©trique $K$.
 \end{itemize}
 %
-Plus précisément, la session se déroule de la manière suivante:
+Plus prÃ©cisÃ©ment, la session se dÃ©roule de la maniÃ¨re suivante:
 \begin{itemize}
-\item $A$ fabrique une clé fraîche $K$, calcule le premier message et
-  l'envoie à $B$;
-\item $B$ tente de déchiffrer le message reçu avec sa clé privée
-  $sk_B$; en cas de succès, il vérifie que le clair obtenu est une
-  signature valide de $A$ en utilisant la clé publique de $A$; si
-  c'est le cas, il récupère $K$, construit le second message $\{
+\item $A$ fabrique une clÃ© fraÃ®che $K$, calcule le premier message et
+  l'envoie Ã  $B$;
+\item $B$ tente de dÃ©chiffrer le message reÃ§u avec sa clÃ© privÃ©e
+  $sk_B$; en cas de succÃ¨s, il vÃ©rifie que le clair obtenu est une
+  signature valide de $A$ en utilisant la clÃ© publique de $A$; si
+  c'est le cas, il rÃ©cupÃ¨re $K$, construit le second message $\{
   s_{AB} \}%^s
-_{K}$ et l'envoie à $A$.
+_{K}$ et l'envoie Ã  $A$.
 \end{itemize}
 
 Ce protocole peut sembler raisonnable au premier abord. Pourtant il
-possède une faille logique comparable à celle découverte par G.~Lowe dans
+possÃ¨de une faille logique comparable Ã  celle dÃ©couverte par G.~Lowe dans
 le protocole
 Needham-Shroeder~\cite{Abadi_Needham_TSE96_prudent_practice,Lowe_TACAS96_breaking_and_fixing_NS_using_FDR,Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}.
 
-En effet, l'attaquant $I$ est susceptible de récupérer le secret
-$s_{AB}$ à l'issue de la trace suivante:
+En effet, l'attaquant $I$ est susceptible de rÃ©cupÃ©rer le secret
+$s_{AB}$ Ã  l'issue de la trace suivante:
 \[\begin{array}{lll}
   0. & A \rightarrow I: & A,\; \{\,[k_{AI}]_{sk_A}\,\}_{pk_I}^{} \\
   0'. & I(A) \rightarrow B: & A,\; \{\,[k_{AI}]_{sk_A}\,\}_{pk_B}^{} \\
@@ -295,558 +295,558 @@ _{k_{AI}}
 \end{array}\]
 %
 Autrement dit, si un agent~$A$ entame une session avec~$I$
-(c'est-à-dire n'importe quel agent malhonnête), alors~$I$ est capable
-ensuite d'exécuter une session complète avec~$B$ en se faisant passer
+(c'est-Ã -dire n'importe quel agent malhonnÃªte), alors~$I$ est capable
+ensuite d'exÃ©cuter une session complÃ¨te avec~$B$ en se faisant passer
 pour~$A$. La cause de cette attaque est ici le manque d'informations
-dans le message signé $[k_{AI}]^{}_{sk_A}$: l'attaquant est en
-mesure de réutiliser ce message dans une autre session en tant
+dans le message signÃ© $[k_{AI}]^{}_{sk_A}$: l'attaquant est en
+mesure de rÃ©utiliser ce message dans une autre session en tant
 qu'initiateur.
 \end{exemple}
 
-\subsubsection{Propriétés des protocoles}
+\subsubsection{PropriÃ©tÃ©s des protocoles}
 
-Dans l'exemple précédent, l'attaque porte sur le secret de la donnée
-$s_{AB}$. D'une manière générale, la sécurité du protocole s'entend en
-fonction des différentes propriétés que le protocole est censé
+Dans l'exemple prÃ©cÃ©dent, l'attaque porte sur le secret de la donnÃ©e
+$s_{AB}$. D'une maniÃ¨re gÃ©nÃ©rale, la sÃ©curitÃ© du protocole s'entend en
+fonction des diffÃ©rentes propriÃ©tÃ©s que le protocole est censÃ©
 garantir.
 
-Parmi les propriétés de sécurité les plus couramment étudiées, on compte % ** explications et citations ??
+Parmi les propriÃ©tÃ©s de sÃ©curitÃ© les plus couramment Ã©tudiÃ©es, on compte % ** explications et citations ??
 \begin{itemize}
-\item le secret des données privées (dans un sens plus ou moins fort
+\item le secret des donnÃ©es privÃ©es (dans un sens plus ou moins fort
   selon les cas),
 \item l'authentification d'un acteur ou d'un message du protocole,
-\item la résistance d'une donnée privée aux attaques par dictionnaire,
-\item la conformité du protocole à une certaine fonctionnalité idéale.
+\item la rÃ©sistance d'une donnÃ©e privÃ©e aux attaques par dictionnaire,
+\item la conformitÃ© du protocole Ã  une certaine fonctionnalitÃ© idÃ©ale.
 \end{itemize}
-Plus rarement, des propriétés formulées en termes de jeux, comme
-l'équité, la non-répudiation, l'absence de coercition\ldots etc sont
-également étudiées dans le cadre des protocoles de signature de
+Plus rarement, des propriÃ©tÃ©s formulÃ©es en termes de jeux, comme
+l'Ã©quitÃ©, la non-rÃ©pudiation, l'absence de coercition\ldots etc sont
+Ã©galement Ã©tudiÃ©es dans le cadre des protocoles de signature de
 contrat et de vote
-électronique. %De telles propriétés sortent du cadre de cette thèse.
+Ã©lectronique. %De telles propriÃ©tÃ©s sortent du cadre de cette thÃ¨se.
 % ** refs...
 
 \subsubsection{Enjeux de l'analyse automatique de protocoles}
-L'exemple précédent illustre la difficulté de concevoir un protocole
+L'exemple prÃ©cÃ©dent illustre la difficultÃ© de concevoir un protocole
 cryptographique. En particulier, des attaques % de type logique
-comme celle décrite plus haut s'avèrent particulièrement
-difficiles à déceler sur des protocoles complexes du fait de
-l'interaction possible entre différentes sessions en parallèle.
+comme celle dÃ©crite plus haut s'avÃ¨rent particuliÃ¨rement
+difficiles Ã  dÃ©celer sur des protocoles complexes du fait de
+l'interaction possible entre diffÃ©rentes sessions en parallÃ¨le.
 
-En outre, les propriétés de sécurité en elles-mêmes étant rarement
-modulaires (\emph{i.e.} la composition de plusieurs mécanismes sûrs n'est pas
-forcément sûre), prouver la correction d'un protocole
-directement à la main peut s'avérer extrêmement ardu% , à plus fortes
-% raisons dans le modèle cryptographique standard
+En outre, les propriÃ©tÃ©s de sÃ©curitÃ© en elles-mÃªmes Ã©tant rarement
+modulaires (\emph{i.e.} la composition de plusieurs mÃ©canismes sÃ»rs n'est pas
+forcÃ©ment sÃ»re), prouver la correction d'un protocole
+directement Ã  la main peut s'avÃ©rer extrÃªmement ardu% , Ã  plus fortes
+% raisons dans le modÃ¨le cryptographique standard
 .
 
-Ainsi, de nombreux travaux visent depuis une vingtaine d'années à
-élaborer des outils d'analyse de protocoles cryptographiques (voir
-paragraphe suivant). Étant donnée la difficulté du problème, ces
-analyses sont généralement menées dans des modèles dits
+Ainsi, de nombreux travaux visent depuis une vingtaine d'annÃ©es Ã 
+Ã©laborer des outils d'analyse de protocoles cryptographiques (voir
+paragraphe suivant). Ã‰tant donnÃ©e la difficultÃ© du problÃ¨me, ces
+analyses sont gÃ©nÃ©ralement menÃ©es dans des modÃ¨les dits
 \emph{symboliques} (ou encore \emph{logiques}, \emph{formels}),
-formulés de manière abstraite vis-à-vis de l'implémentation des
+formulÃ©s de maniÃ¨re abstraite vis-Ã -vis de l'implÃ©mentation des
 primitives cryptographiques.
 
-Le prix à payer pour cette abstraction est que certaines attaques sont
-susceptibles d'échapper à l'analyse: celles tirant justement parti des
+Le prix Ã  payer pour cette abstraction est que certaines attaques sont
+susceptibles d'Ã©chapper Ã  l'analyse: celles tirant justement parti des
 algorithmes choisis pour chaque primitive. Pourtant,
 de telles attaques sont prises en compte dans le formalisme standard
-utilisé pour les preuves de sécurité (manuelles) en
+utilisÃ© pour les preuves de sÃ©curitÃ© (manuelles) en
 cryptographie. % Dans ce formalisme, les preuves, essentiellement
-% manuelles, sont des réductions au sens de la théorie de complexité.
+% manuelles, sont des rÃ©ductions au sens de la thÃ©orie de complexitÃ©.
 
-Partant de ce constat, un effort important de recherche a débuté il y
+Partant de ce constat, un effort important de recherche a dÃ©butÃ© il y
 a quelques
-années~\cite{Lincoln_Mitchell_Mitchell_Scedrov_CCS98_pptime_framework,Abadi_Rogaway_JC2002__reconciling_two_views}
-dans le but de développer des outils de preuve valables dans le formalisme
+annÃ©es~\cite{Lincoln_Mitchell_Mitchell_Scedrov_CCS98_pptime_framework,Abadi_Rogaway_JC2002__reconciling_two_views}
+dans le but de dÃ©velopper des outils de preuve valables dans le formalisme
 cryptographique standard, et si possible toujours automatiques. Une
-manière d'atteindre ce but est par exemple de justifier les outils
-symboliques existants, c'est-à-dire de montrer que l'absence
+maniÃ¨re d'atteindre ce but est par exemple de justifier les outils
+symboliques existants, c'est-Ã -dire de montrer que l'absence
 d'attaques logiques sur un protocole implique l'existence d'une preuve
-de sécurité dans le modèle cryptographique.
+de sÃ©curitÃ© dans le modÃ¨le cryptographique.
 
 \section{Analyse symbolique de protocoles}
 
-Les premiers modèles symboliques sont généralement attribués à R.~Needham
+Les premiers modÃ¨les symboliques sont gÃ©nÃ©ralement attribuÃ©s Ã  R.~Needham
 et
 M.~Schroeder~\cite{Needham_Schroeder_CACM78_using_encryption_for_authentication},
-et à D.~Dolev et A.~Yao~\cite{Dolev_Yao_IT83_security}.
+et Ã  D.~Dolev et A.~Yao~\cite{Dolev_Yao_IT83_security}.
 %
-Ces modèles consistent en une formalisation abstraite des protocoles
+Ces modÃ¨les consistent en une formalisation abstraite des protocoles
 dans le but d'identifier certaines failles de conception, dites {\em
   logiques}. L'exemple~\ref{ex:attaque_denning_sacco} constitue
-l'illustration d'une telle faille logique, c'est-à-dire d'une attaque
-dont la réalisation ne dépend pas du choix de l'implémentation des
+l'illustration d'une telle faille logique, c'est-Ã -dire d'une attaque
+dont la rÃ©alisation ne dÃ©pend pas du choix de l'implÃ©mentation des
 primitives% , mais
-% uniquement de leurs propriétés algébriques
+% uniquement de leurs propriÃ©tÃ©s algÃ©briques
 .\footnote{D'autres exemples de failles logiques, portant notamment sur des
-propriétés de sécurité plus complexes, sont abordés dans le
+propriÃ©tÃ©s de sÃ©curitÃ© plus complexes, sont abordÃ©s dans le
 chapitre~\ref{chap:specification}.}
 
-Plus précisément, les modèles symboliques se caractérisent par les
+Plus prÃ©cisÃ©ment, les modÃ¨les symboliques se caractÃ©risent par les
 faits suivants:
 \begin{itemize}
-\item les messages du protocole sont représentés de manière
+\item les messages du protocole sont reprÃ©sentÃ©s de maniÃ¨re
   syntaxique par des \emph{termes} (en programmation, on
-  dirait des expressions non évaluées);
-\item l'attaquant est autorisé à construire et à déconstruire les
-  messages au moyen d'un ensemble fini d'opérations algébriques, par
-  exemple: former la paire de deux messages, ou déchiffrer un message
-  s'il détient la bonne clé.
+  dirait des expressions non Ã©valuÃ©es);
+\item l'attaquant est autorisÃ© Ã  construire et Ã  dÃ©construire les
+  messages au moyen d'un ensemble fini d'opÃ©rations algÃ©briques, par
+  exemple: former la paire de deux messages, ou dÃ©chiffrer un message
+  s'il dÃ©tient la bonne clÃ©.
 \end{itemize}
 
-L'intérêt d'un tel cadre abstrait est de se prêter %plus
-volontiers à l'analyse automatique des propriétés de
-sécurité, notamment en ce qui concerne le secret des données et
-l'authentification. À cet égard on peut distinguer deux familles
+L'intÃ©rÃªt d'un tel cadre abstrait est de se prÃªter %plus
+volontiers Ã  l'analyse automatique des propriÃ©tÃ©s de
+sÃ©curitÃ©, notamment en ce qui concerne le secret des donnÃ©es et
+l'authentification. Ã€ cet Ã©gard on peut distinguer deux familles
 d'approches.
 
-% ** détailler les noms et les contenus -->
+% ** dÃ©tailler les noms et les contenus -->
 \subsubsection{Recherche d'attaques logiques}
-Une première famille regroupe les méthodes de recherche d'attaques en
-un nombre borné de sessions. Les premiers outils, fondés sur la
-vérification de modèle
+Une premiÃ¨re famille regroupe les mÃ©thodes de recherche d'attaques en
+un nombre bornÃ© de sessions. Les premiers outils, fondÃ©s sur la
+vÃ©rification de modÃ¨le
 (\emph{model-checking})~\cite{Lowe_TACAS96_breaking_and_fixing_NS_using_FDR,Mitchell_Mitchell_UStern_SSP97_automated_analysis_murphi},
-consistaient à explorer l'ensemble de l'espace des attaques possibles,
-pour un nombre borné de sessions et pour des messages de taille
-bornée.
+consistaient Ã  explorer l'ensemble de l'espace des attaques possibles,
+pour un nombre bornÃ© de sessions et pour des messages de taille
+bornÃ©e.
 
-  A.~Huima~\cite{Huima99efficient} suggéra le premier que borner la
-  taille des messages n'était pas nécessaire pour peu que l'on utilise
-  un algorithme de résolution de contraintes symboliques ad hoc.
-  Depuis cette voie a été largement
-  explorée~\cite{Amadio_Lugiez_CONCUR00_reachability_problem,Millen_Shmatikov_CCS01_constraint_solving,Boreale_ICALP01_symbolic_trace_analysis_of_cryptographic_protocols},
-  notamment avec la prise en compte récente de primitives ayant des
-  propriétés algébriques comme le OU exclusif ou l'exponentiation
-  modulaire à la
+  A.~Huima~\cite{Huima99efficient} suggÃ©ra le premier que borner la
+  taille des messages n'Ã©tait pas nÃ©cessaire pour peu que l'on utilise
+  un algorithme de rÃ©solution de contraintes symboliques ad hoc.
+  Depuis cette voie a Ã©tÃ© largement
+  explorÃ©e~\cite{Amadio_Lugiez_CONCUR00_reachability_problem,Millen_Shmatikov_CCS01_constraint_solving,Boreale_ICALP01_symbolic_trace_analysis_of_cryptographic_protocols},
+  notamment avec la prise en compte rÃ©cente de primitives ayant des
+  propriÃ©tÃ©s algÃ©briques comme le OU exclusif ou l'exponentiation
+  modulaire Ã  la
   Diffie-Hellman~\cite{Boreale_Buscemi_TCS05_a_method_for_symbolic_analysis_of_security_protocols,Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor,Chevalier_al_FSTTCS03_DH_and_products,Millen_Shmatikov_CSFW03_symbolic_protocol_analysis_products_diffie_hellman,Chevalier_al_LICS03_XOR,Comon_Shmatikov_LICS03_XOR,Delaune_Lafourcade_Lugiez_Treinen_ICALP06_XORh,GLRV_JLAP05_abstraction_and_resolution_modulo_AC,Chevalier_Rusinowitch_ICALP05_Combining_intruder_theories}.
-  D'autres travaux ont été également entrepris afin de prendre en compte
-  des propriétés de sécurité fines comme la résistance aux attaques
+  D'autres travaux ont Ã©tÃ© Ã©galement entrepris afin de prendre en compte
+  des propriÃ©tÃ©s de sÃ©curitÃ© fines comme la rÃ©sistance aux attaques
   par
   dictionnaire~\cite{Corin_Malladi_Alves-Foss_Etalle_WITS03_guess_what,Delaune_Jacquemard_CSFW04_guessing_attacks},
-  les équivalences de processus
+  les Ã©quivalences de processus
   (finis)~\cite{Durante_Sisto_Valenzano_TOSEM2000_automatic_testing_equivalence},
-  et les propriétés de jeux liées à la signature de contrat
-  électronique~\cite{Kremer_Raskin_CSFW02_game_analysis,Kaehler_Kuesters_CONCUR05_contract_signing}.
+  et les propriÃ©tÃ©s de jeux liÃ©es Ã  la signature de contrat
+  Ã©lectronique~\cite{Kremer_Raskin_CSFW02_game_analysis,Kaehler_Kuesters_CONCUR05_contract_signing}.
 
 \subsubsection{Preuve symbolique}
-  Une seconde famille d'approches regroupe les méthodes de \emph{preuve
-    symbolique}. Ces méthodes s'appliquent à un nombre non borné de
-  sessions au prix d'un algorithme approché, c'est-à-dire susceptible de
+  Une seconde famille d'approches regroupe les mÃ©thodes de \emph{preuve
+    symbolique}. Ces mÃ©thodes s'appliquent Ã  un nombre non bornÃ© de
+  sessions au prix d'un algorithme approchÃ©, c'est-Ã -dire susceptible de
   refuser un protocole sans faille logique. Cette approximation est
-  rendue nécessaire par l'indécidabilité du problème en
-  général~\cite{Even_Goldreich_FOCS83_ping_pong_protocols}.
+  rendue nÃ©cessaire par l'indÃ©cidabilitÃ© du problÃ¨me en
+  gÃ©nÃ©ral~\cite{Even_Goldreich_FOCS83_ping_pong_protocols}.
 
-  Tandis que les premières méthodes reposaient sur un
+  Tandis que les premiÃ¨res mÃ©thodes reposaient sur un
   assistant de
   preuve~\cite{Paulson_JCS98_the_inductive_approach,Bolignano_CSFW97_towards},
-  d'autres techniques manuelles ont été proposées depuis, notamment à
-  base de systèmes de type dans une algèbre de
+  d'autres techniques manuelles ont Ã©tÃ© proposÃ©es depuis, notamment Ã 
+  base de systÃ¨mes de type dans une algÃ¨bre de
   processus~\cite{Abadi_JACM99_secrecy_by_typing_in_security_protocols},
   d'une logique
-  spécialisée~\cite{Burrows_Abadi_Needham_ACMTCS90_A_logic_of_authentication,Durgin_Mitchell_Pavlovic_JCS03_compositional_logic}
+  spÃ©cialisÃ©e~\cite{Burrows_Abadi_Needham_ACMTCS90_A_logic_of_authentication,Durgin_Mitchell_Pavlovic_JCS03_compositional_logic}
   ou d'autres formalismes%  comme les <<~strand
 %   spaces~>>
   ~\cite{Thayer_Herzog_Guttman_JCS99_strand_spaces}.
 
-  Enfin, de nombreux outils de preuve automatiques ont été élaborés, reposant
+  Enfin, de nombreux outils de preuve automatiques ont Ã©tÃ© Ã©laborÃ©s, reposant
   sur des techniques diverses, notamment:
   \begin{itemize}
   \item la recherche d'invariants inductifs~\cite{Meadows_SSP99_analysis,Cortier_Millen_Ruess_CSFW01_proving_secrecy}% Cohen_CSFW'2000 encore un peu manuel...
     ,
-  \item de l'analyse du flot de contrôle (\emph{control flow analysis})~\cite{Bodei_Degano_Nielson_Nielson_02_flow_logic_for_Dolev_Yao_secrecy_in_cryptographic_processes,Zunino_Degano_FOSSACS06_handling_exp},
+  \item de l'analyse du flot de contrÃ´le (\emph{control flow analysis})~\cite{Bodei_Degano_Nielson_Nielson_02_flow_logic_for_Dolev_Yao_secrecy_in_cryptographic_processes,Zunino_Degano_FOSSACS06_handling_exp},
   \item les automates d'arbre~\cite{Monniaux_SCP2003_abstracting_cryptographic_protocols_with_tree_automata,Goubault_WIPDPS2000_method_for_automatic_protocol_verification,Comon_Cortier_ICALP01_tree_automata,Zunino_Degano_FOSSACS06_handling_exp}, et
   \item les clauses de Horn~\cite{Blanchet_CSFW01_efficient_verifier,Goubault_JFLA04_preuve_protocoles,Abadi_Blanchet_JACM05_analyzing_security_protocols_with_secrecy_types_and_logic_programs,GLRV_JLAP05_abstraction_and_resolution_modulo_AC}
-    avec plus récemment une extension aux propriétés d'équivalence
+    avec plus rÃ©cemment une extension aux propriÃ©tÃ©s d'Ã©quivalence
     observationnelle dans un langage de processus
     cryptographique~\cite{BlanchetAbadiFournetLICS05automated_verification}.%  (Ce
-%     point est détaillé dans le chapitre~\ref{chap:specification}.)
+%     point est dÃ©taillÃ© dans le chapitre~\ref{chap:specification}.)
   \end{itemize}
 
 \paragraph{% Avantages et limitations.
 }
 %\subsubsection{Avantages et limitations}
 Le cadre symbolique dispose donc d'un nombre important d'outils
-d'analyse automatiques. Bien que le problème soit indécidable dans le
-cas général (et souvent (co-)NP-complet pour un nombre borné de sessions),
+d'analyse automatiques. Bien que le problÃ¨me soit indÃ©cidable dans le
+cas gÃ©nÃ©ral (et souvent (co-)NP-complet pour un nombre bornÃ© de sessions),
 les analyseurs les plus efficaces montrent de bonnes performances
 pratiques: par exemple
-Proverif~\cite{Blanchet_CSFW01_efficient_verifier,BlanchetAbadiFournetLICS05automated_verification} répond le plus souvent en quelques secondes.
+Proverif~\cite{Blanchet_CSFW01_efficient_verifier,BlanchetAbadiFournetLICS05automated_verification} rÃ©pond le plus souvent en quelques secondes.
 
 % ** ?
 % Utile pour la recherche d'attaques (phase de conception
-% des protocoles? parfois les preuves crypto sont réalisées dans un
-% modèle simplifié également et incomparable ex. une seule
-% session). Accessoirement: résultats d'impossibilité (Perreira).
-% Dans le contexte des langages de programmation, le modèle logique est
-% réaliste: l'adversaire est un programme du même langage
+% des protocoles? parfois les preuves crypto sont rÃ©alisÃ©es dans un
+% modÃ¨le simplifiÃ© Ã©galement et incomparable ex. une seule
+% session). Accessoirement: rÃ©sultats d'impossibilitÃ© (Perreira).
+% Dans le contexte des langages de programmation, le modÃ¨le logique est
+% rÃ©aliste: l'adversaire est un programme du mÃªme langage
 % formel.
 
-Les principales limites de l'approche symbolique résident sans surprise
-dans l'abstraction réalisée au moment de la modélisation:
+Les principales limites de l'approche symbolique rÃ©sident sans surprise
+dans l'abstraction rÃ©alisÃ©e au moment de la modÃ©lisation:
 \begin{itemize}
-\item d'une part, il reste difficile de modéliser les protocoles qui ne sont pas
-  conçus de manière modulaire, c'est-à-dire % dont la définition repose sur
-%   des propriétés spécifiques de l'implémentation;
+\item d'une part, il reste difficile de modÃ©liser les protocoles qui ne sont pas
+  conÃ§us de maniÃ¨re modulaire, c'est-Ã -dire % dont la dÃ©finition repose sur
+%   des propriÃ©tÃ©s spÃ©cifiques de l'implÃ©mentation;
 %  on ne peut alors
   pour lesquels on en peut pas voir les primitives comme des
-  <<~boîtes noires~>>; %** exemple ?
-\item d'autre part, il s'avère qu'un protocole sans faille logique
-  n'est pas nécessairement sûr d'un point de vue cryptographique, à
-  plus fortes raisons si des primitives cryptographiques de sécurité
+  <<~boÃ®tes noires~>>; %** exemple ?
+\item d'autre part, il s'avÃ¨re qu'un protocole sans faille logique
+  n'est pas nÃ©cessairement sÃ»r d'un point de vue cryptographique, Ã 
+  plus fortes raisons si des primitives cryptographiques de sÃ©curitÃ©
   insuffisante sont
-  employées\footnote{B.~Warinschi~\cite{Warinschi_CSFW03_computational_analysis_needham_schroeder_lowe_protocol}
-    considère le contre-exemple du protocole Needham-Schroeder-Lowe à
-    clés publiques lorsque le chiffrement est implémenté par la
+  employÃ©es\footnote{B.~Warinschi~\cite{Warinschi_CSFW03_computational_analysis_needham_schroeder_lowe_protocol}
+    considÃ¨re le contre-exemple du protocole Needham-Schroeder-Lowe Ã 
+    clÃ©s publiques lorsque le chiffrement est implÃ©mentÃ© par la
     primitive Elgamal.}.
 \end{itemize}
 
-Ce dernier constat est à l'origine d'un nombre important de travaux sur
-la justification calculatoire de modèles symboliques.
+Ce dernier constat est Ã  l'origine d'un nombre important de travaux sur
+la justification calculatoire de modÃ¨les symboliques.
  
-\section{Lien entre modèles logiques et cryptographie}
+\section{Lien entre modÃ¨les logiques et cryptographie}
 
-À la différence des modèles symboliques, les modèles cryptographiques
+Ã€ la diffÃ©rence des modÃ¨les symboliques, les modÃ¨les cryptographiques
 (ou calculatoires, pour <<~\emph{computational}~>>) tiennent compte de
-la description mathématique des différentes primitives. Ainsi, les
-messages sont modélisés comme des chaînes de bits, c'est-à-dire des
+la description mathÃ©matique des diffÃ©rentes primitives. Ainsi, les
+messages sont modÃ©lisÃ©s comme des chaÃ®nes de bits, c'est-Ã -dire des
 mots sur l'alphabet $\{0,1\}$.
 
-De plus, l'attaquant cryptographique n'est pas limité à certaines
-opérations a priori, mais est libre d'effectuer n'importe quel calcul
-faisable en temps polynomial randomisé. Dans ce formalisme, les
-preuves de sécurité sont établies par réduction au sens de la théorie
-de la complexité. Autrement dit, pour montrer la sécurité d'un
+De plus, l'attaquant cryptographique n'est pas limitÃ© Ã  certaines
+opÃ©rations a priori, mais est libre d'effectuer n'importe quel calcul
+faisable en temps polynomial randomisÃ©. Dans ce formalisme, les
+preuves de sÃ©curitÃ© sont Ã©tablies par rÃ©duction au sens de la thÃ©orie
+de la complexitÃ©. Autrement dit, pour montrer la sÃ©curitÃ© d'un
 protocole $P$, on montre que s'il existe une attaque sur $P$, alors il
-existe également une attaque sur un problème de référence $R$. On en
-déduit alors que $P$ est sûr sous l'hypothèse (largement étudiée et
-admise) que $R$ est sûr.
-% Pour ces différentes raisons, le formalisme cryptographique est donc
-% plus précis. Notons toutefois que certains modèles cryptographiques
+existe Ã©galement une attaque sur un problÃ¨me de rÃ©fÃ©rence $R$. On en
+dÃ©duit alors que $P$ est sÃ»r sous l'hypothÃ¨se (largement Ã©tudiÃ©e et
+admise) que $R$ est sÃ»r.
+% Pour ces diffÃ©rentes raisons, le formalisme cryptographique est donc
+% plus prÃ©cis. Notons toutefois que certains modÃ¨les cryptographiques
 % restreignent partiellement le pouvoir de l'attaquant afin de faciliter
-% les preuves. Par exemple, dans le modèle de l'oracle aléatoire ({\em
+% les preuves. Par exemple, dans le modÃ¨le de l'oracle alÃ©atoire ({\em
 %   random oracle model})~\cite{Bellare_Rogaway_CCS93_random_oracles},
-% l'attaquant ne peut utiliser l'implémentation réelle de la fonction de
-% hachage, n'ayant accès à celle-ci qu'à travers un oracle.
+% l'attaquant ne peut utiliser l'implÃ©mentation rÃ©elle de la fonction de
+% hachage, n'ayant accÃ¨s Ã  celle-ci qu'Ã  travers un oracle.
 
-Dans le cas d'un protocole, élaborer une telle réduction est une
-tâche complexe et source d'erreurs.
+Dans le cas d'un protocole, Ã©laborer une telle rÃ©duction est une
+tÃ¢che complexe et source d'erreurs.
 %
-La question de faire le lien entre les deux familles de modèles,
-symboliques et cryptographiques, que nous avons évoquées présente
-donc un intérêt manifeste: idéalement on souhaiterait conserver les
+La question de faire le lien entre les deux familles de modÃ¨les,
+symboliques et cryptographiques, que nous avons Ã©voquÃ©es prÃ©sente
+donc un intÃ©rÃªt manifeste: idÃ©alement on souhaiterait conserver les
 avantages des deux approches pour obtenir des outils
 d'analyse automatiques de protocoles, valables dans le formalisme
 cryptographique standard.
 
-À cet égard, les travaux précurseurs de P.~Lincoln \emph{et
+Ã€ cet Ã©gard, les travaux prÃ©curseurs de P.~Lincoln \emph{et
   al.}~\cite{Lincoln_Mitchell_Mitchell_Scedrov_CCS98_pptime_framework}
-% sur une algèbre de processus probabiliste,
+% sur une algÃ¨bre de processus probabiliste,
 et de M.~Abadi et de
 P.~Rogaway~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views,Abadi_Rogaway_JC2002__reconciling_two_views}
-% concernant la justification cryptographique d'un critère formel
-% d'indistinguabilité en présence d'un intrus
+% concernant la justification cryptographique d'un critÃ¨re formel
+% d'indistinguabilitÃ© en prÃ©sence d'un intrus
 % passif,
-ont suscité de nombreuses voies de recherche.
+ont suscitÃ© de nombreuses voies de recherche.
 
-\subsubsection{Indistinguabilité entre données (cas
+\subsubsection{IndistinguabilitÃ© entre donnÃ©es (cas
   passif% \footnote{Parler du cas <<~statique~>> serait plus
-%     approprié}
+%     appropriÃ©}
   )}
 
-Le résultat de M.~Abadi et de
+Le rÃ©sultat de M.~Abadi et de
 P.~Rogaway~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views,Abadi_Rogaway_JC2002__reconciling_two_views}
-constitue le premier exemple de critère logique possédant une
-justification cryptographique. Considérant des termes construits sur
-une signature comprenant la paire, le chiffrement symétrique, des
-données privées (les clés) et des constantes, les auteurs montrent que
-si deux termes vérifient un certain critère formel alors les données
-concrètes ainsi représentées sont indistinguables par tout attaquant
+constitue le premier exemple de critÃ¨re logique possÃ©dant une
+justification cryptographique. ConsidÃ©rant des termes construits sur
+une signature comprenant la paire, le chiffrement symÃ©trique, des
+donnÃ©es privÃ©es (les clÃ©s) et des constantes, les auteurs montrent que
+si deux termes vÃ©rifient un certain critÃ¨re formel alors les donnÃ©es
+concrÃ¨tes ainsi reprÃ©sentÃ©es sont indistinguables par tout attaquant
 polynomial.
 
-Ce résultat a depuis été étendu de
-différentes manières: par une étude de la
-complétude~\cite{Micciancio_Warinschi_JCS04_completeness_theorem}, par
-du chiffrement déterministe~\cite{Laud_PhD02}, par différentes
-variantes de chiffrement (révélant la taille des messages ou les clés
-utilisées, ou encore à base de One-Time
+Ce rÃ©sultat a depuis Ã©tÃ© Ã©tendu de
+diffÃ©rentes maniÃ¨res: par une Ã©tude de la
+complÃ©tude~\cite{Micciancio_Warinschi_JCS04_completeness_theorem}, par
+du chiffrement dÃ©terministe~\cite{Laud_PhD02}, par diffÃ©rentes
+variantes de chiffrement (rÃ©vÃ©lant la taille des messages ou les clÃ©s
+utilisÃ©es, ou encore Ã  base de One-Time
 Pad)~\cite{Adao_Bana_Scedrov_CSFW05_Information_Theoric_Soundness_and_Completeness},
-par les clés composées~\cite{Laud_Corin_ICISC03_composed_keys} et enfin par
+par les clÃ©s composÃ©es~\cite{Laud_Corin_ICISC03_composed_keys} et enfin par
 les cycles de chiffrement~\cite{Adao_Bana_Herzog_Scedrov_ESORICS05}.
 
-\subsubsection{Justification de modèles formels dans le cas actif}
+\subsubsection{Justification de modÃ¨les formels dans le cas actif}
 
-Les premiers résultats justifiant un modèle formel dans le cas actif
-sont dus à M.~Backes, B.~Pfitzmann et
+Les premiers rÃ©sultats justifiant un modÃ¨le formel dans le cas actif
+sont dus Ã  M.~Backes, B.~Pfitzmann et
 M.~Waidner~\cite{Backes_Pfitzmann_Waidner_CCS03_composable_library,Backes_Pfitzmann_Waidner_ESORICS03_symmetric_authentication,Backes_Pfitzmann_CSFW04_symmetric_encryption}.
-Ces travaux montrent la sûreté cryptographique d'une librairie de
-primitives abstraites incluant les chiffrements symétrique et
-asymétrique et la signature asymétrique. L'expression \emph{sûreté
-  cryptographique} est prise ici dans un sens fort lié à la notion de
-simulabilité (\emph{simulatability}); en particulier toute attaque sur
-le système concret doit correspondre à une attaque <<~semblable~>> sur
-le système abstrait.  Des résultats similaires, pour une notion de
-sûreté moins forte basée sur les traces d'exécution mais des modèles
-logiques plus facilement automatisables, ont été obtenus par
+Ces travaux montrent la sÃ»retÃ© cryptographique d'une librairie de
+primitives abstraites incluant les chiffrements symÃ©trique et
+asymÃ©trique et la signature asymÃ©trique. L'expression \emph{sÃ»retÃ©
+  cryptographique} est prise ici dans un sens fort liÃ© Ã  la notion de
+simulabilitÃ© (\emph{simulatability}); en particulier toute attaque sur
+le systÃ¨me concret doit correspondre Ã  une attaque <<~semblable~>> sur
+le systÃ¨me abstrait.  Des rÃ©sultats similaires, pour une notion de
+sÃ»retÃ© moins forte basÃ©e sur les traces d'exÃ©cution mais des modÃ¨les
+logiques plus facilement automatisables, ont Ã©tÃ© obtenus par
 D.~Micciancio et
 B.~Warinschi~\cite{Micciancio_Warinschi_TCC04_soundness_of_formal_encryption},
-puis simultanément par V.~Cortier et
+puis simultanÃ©ment par V.~Cortier et
 B.~Warinschi~\cite{Cortier_Warinschi_ESOP05_computationally_sound_automated_proofs}
 et par R.~Janvier, Y.~Lakhnech et
-L.~Mazaré~\cite{Janvier_Lakhnech_Mazare_ESOP05_completing_the_picture}.
-Récemment, des outils de preuve automatiques ont été adaptés pour
-s'appliquer également aux notions plus fortes de composabilité
+L.~MazarÃ©~\cite{Janvier_Lakhnech_Mazare_ESOP05_completing_the_picture}.
+RÃ©cemment, des outils de preuve automatiques ont Ã©tÃ© adaptÃ©s pour
+s'appliquer Ã©galement aux notions plus fortes de composabilitÃ©
 universelle (\emph{Universal
   Composability})~\cite{Canetti_Herzog_TCC06} et de
-simulabilité~\cite{% Backes_Laud_FCC06_mechanized_flow_analysis
+simulabilitÃ©~\cite{% Backes_Laud_FCC06_mechanized_flow_analysis
   Backes_Laud_CCS06_mechanized_flow_analysis}.
 
-\subsubsection{Formalismes logiques spécifiques}
+\subsubsection{Formalismes logiques spÃ©cifiques}
 
-Dans une perspective différente, % , initiée par Lincoln \emph{et
+Dans une perspective diffÃ©rente, % , initiÃ©e par Lincoln \emph{et
 %   al.}~\cite{Lincoln_Mitchell_Mitchell_Scedrov_CCS98_pptime_framework},
 d'autres travaux tentent de formaliser directement les raisonnements
 cryptographiques dans un cadre logique original.
-Ainsi, l'algèbre de
+Ainsi, l'algÃ¨bre de
 processus probabilistes de P.~Lincoln \emph{et
   al.}~\cite{Lincoln_Mitchell_Mitchell_Scedrov_CCS98_pptime_framework}
-a donné lieu à plusieurs raffinements successifs par P.~Mateus \emph{et
+a donnÃ© lieu Ã  plusieurs raffinements successifs par P.~Mateus \emph{et
   al.}~\cite{Mateus_Mitchell_Scedrov_CONCUR03_Composition_of_cryptographic_protocols_in_a_probabilistic_polynomial_time_process_calculus},
 J.~Mitchell \emph{et
   al.}~\cite{Mitchell_Ramanathan_Scedrov_Teague_MFPS01_pp-time_calculus}
 et A.~Ramanathan \emph{et
   al.}~\cite{Ramanathan_Mitchell_Scedrov_Teague_FOSSACS04_prob_bisimul}.
 %
-Dans le même but, A.~Datta \emph{et
+Dans le mÃªme but, A.~Datta \emph{et
   al.}~\cite{Datta_Derek_Mitchell_et_al_ICALP05_semantics_logic}
-proposent une logique dédiée à la preuve de protocoles et justifiée au
-niveau cryptographique. Toutefois, ces différents formalismes logiques
-ne disposent pas d'outil automatique à l'heure actuelle.
+proposent une logique dÃ©diÃ©e Ã  la preuve de protocoles et justifiÃ©e au
+niveau cryptographique. Toutefois, ces diffÃ©rents formalismes logiques
+ne disposent pas d'outil automatique Ã  l'heure actuelle.
 
 \subsubsection{Automatisation des preuves cryptographiques}
 
-Récemment, une voie de recherche prometteuse consistant à automatiser
-directement la recherche de preuves cryptographiques a été initiée par
+RÃ©cemment, une voie de recherche prometteuse consistant Ã  automatiser
+directement la recherche de preuves cryptographiques a Ã©tÃ© initiÃ©e par
 P.~Laud~\cite{Laud_SSP04_symmetric_encryption_in_automatic_analyses_against_active_adversaries},
-dans le cas du chiffrement symétrique pour un nombre fini de sessions,
+dans le cas du chiffrement symÃ©trique pour un nombre fini de sessions,
 et par
 B.~Blanchet~\cite{Blanchet_SP06_comp_sound_mechanized_prover,Blanchet_Pointcheval_Crypto06_automated_security_proofs},
-dans un cadre général. Plus précisément,
-B.~Blanchet~\cite{Blanchet_SP06_comp_sound_mechanized_prover} a montré à
+dans un cadre gÃ©nÃ©ral. Plus prÃ©cisÃ©ment,
+B.~Blanchet~\cite{Blanchet_SP06_comp_sound_mechanized_prover} a montrÃ© Ã 
 travers l'outil Cryptoverif~\cite{Blanchet_WEB_cryptoverif} qu'il est
 possible d'automatiser en grande partie la recherche de preuves dans
-le formalisme des jeux cryptographiques à la
+le formalisme des jeux cryptographiques Ã  la
 V.~Shoup~\cite{Shoup_eprint2004_sequences_of_games}.
 
-\section{Contributions et contenu de la thèse}
+\section{Contributions et contenu de la thÃ¨se}
 
-Les contributions de cette thèse s'articulent autour des deux 
-thématiques de recherche évoquées plus haut concernant les protocoles
+Les contributions de cette thÃ¨se s'articulent autour des deux 
+thÃ©matiques de recherche Ã©voquÃ©es plus haut concernant les protocoles
 cryptographiques.
 
 \subsubsection{%Analyse symbolique de protocoles}
-%résistances aux
-Attaques par dictionnaire et propriétés % (symboliques)
-d'équivalence}
+%rÃ©sistances aux
+Attaques par dictionnaire et propriÃ©tÃ©s % (symboliques)
+d'Ã©quivalence}
 
-En~2003, lorsque cette thèse a débuté, plusieurs modèles symboliques
+En~2003, lorsque cette thÃ¨se a dÃ©butÃ©, plusieurs modÃ¨les symboliques
 distincts coexistaient pour les attaques par
 dictionnaire% (hors-ligne)
 ~\cite{Lowe_JCS04_guessing_attacks,Cohen_FCS02_proving_protocol_safe_from_guessing,Corin_Malladi_Alves-Foss_Etalle_WITS03_guess_what,Delaune_Jacquemard_CSFW04_guessing_attacks}.
-Bien que reposant sur des intuitions similaires décrites par
-G.~Lowe~\cite{Lowe_JCS04_guessing_attacks}, ces définitions s'avéraient
-mutuellement incomparables, sans qu'il semblât alors possible de les
-départager et encore moins de les généraliser à des primitives
-cryptographiques avec propriétés algébriques, comme par exemple le OU
+Bien que reposant sur des intuitions similaires dÃ©crites par
+G.~Lowe~\cite{Lowe_JCS04_guessing_attacks}, ces dÃ©finitions s'avÃ©raient
+mutuellement incomparables, sans qu'il semblÃ¢t alors possible de les
+dÃ©partager et encore moins de les gÃ©nÃ©raliser Ã  des primitives
+cryptographiques avec propriÃ©tÃ©s algÃ©briques, comme par exemple le OU
 exclusif.
 
-Au cours de l'année suivante, le cadre général du pi-calcul
-appliqué~\cite{Abadi_Fournet_POPL01_mobil_values} suscita une nouvelle
-modélisation symbolique des attaques par dictionnaire reposant sur la
-notion d'équivalence
+Au cours de l'annÃ©e suivante, le cadre gÃ©nÃ©ral du pi-calcul
+appliquÃ©~\cite{Abadi_Fournet_POPL01_mobil_values} suscita une nouvelle
+modÃ©lisation symbolique des attaques par dictionnaire reposant sur la
+notion d'Ã©quivalence
 statique~\cite{Abadi_Fournet_POPL01_mobil_values} et due
-indépendamment à Fournet~\cite{Fournet_privatecom_2002} et à R.~Corin,
+indÃ©pendamment Ã  Fournet~\cite{Fournet_privatecom_2002} et Ã  R.~Corin,
 J.~Doumen et
 S.~Etalle~\cite{Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks}.
-L'intérêt de cette définition était de proposer pour la première fois
-un critère général, paramétré par le choix d'une signature et d'une
-théorie équationnelle. Toutefois, l'article original de R.~Corin \emph{et
+L'intÃ©rÃªt de cette dÃ©finition Ã©tait de proposer pour la premiÃ¨re fois
+un critÃ¨re gÃ©nÃ©ral, paramÃ©trÃ© par le choix d'une signature et d'une
+thÃ©orie Ã©quationnelle. Toutefois, l'article original de R.~Corin \emph{et
   al.}~\cite{Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks} ne
-mentionne que le cas d'un intrus passif.  De plus, cette définition ne
-bénéficiait initialement d'aucun outil d'analyse.
+mentionne que le cas d'un intrus passif.  De plus, cette dÃ©finition ne
+bÃ©nÃ©ficiait initialement d'aucun outil d'analyse.
 
-Plus récemment, B.~Blanchet, M.~Abadi et
+Plus rÃ©cemment, B.~Blanchet, M.~Abadi et
 C.~Fournet~\cite{BlanchetAbadiFournetLICS05automated_verification} ont
-formulé un critère approché pour la sécurité contre les attaques par
-dictionnaire dans le <<~nouveau~>> formalisme équationnel. Ce critère est
-valable dans le cas actif, pour un nombre non borné de
-sessions. L'implémentation, dans l'outil
+formulÃ© un critÃ¨re approchÃ© pour la sÃ©curitÃ© contre les attaques par
+dictionnaire dans le <<~nouveau~>> formalisme Ã©quationnel. Ce critÃ¨re est
+valable dans le cas actif, pour un nombre non bornÃ© de
+sessions. L'implÃ©mentation, dans l'outil
 Proverif~\cite{Blanchet_WEB_proverif}, montre de bonnes performances
-pratiques malgré la possibilité de non-terminaison.
+pratiques malgrÃ© la possibilitÃ© de non-terminaison.
 
-À cette époque, l'existence d'un algorithme de décision (\emph{i.e.} exact)
-pour les attaques par dictionnaire en un nombre borné de sessions
-selon la nouvelle définition générale (par exemple pour les théories
-équationnelles usuelles du chiffrement) restait donc un problème
-ouvert~---~le cas passif étant quant à lui subsumé par les travaux
+Ã€ cette Ã©poque, l'existence d'un algorithme de dÃ©cision (\emph{i.e.} exact)
+pour les attaques par dictionnaire en un nombre bornÃ© de sessions
+selon la nouvelle dÃ©finition gÃ©nÃ©rale (par exemple pour les thÃ©ories
+Ã©quationnelles usuelles du chiffrement) restait donc un problÃ¨me
+ouvert~---~le cas passif Ã©tant quant Ã  lui subsumÃ© par les travaux
 d'Abadi et Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge}.
 
 %\medskip
 \paragraph{}
-Dans cette optique, une première contribution de cette thèse est de
+Dans cette optique, une premiÃ¨re contribution de cette thÃ¨se est de
 clarifier la notion d'attaque par dictionnaire dans le cas d'un intrus
-actif, en s'inspirant de la définition générale de R.~Corin \emph{et
+actif, en s'inspirant de la dÃ©finition gÃ©nÃ©rale de R.~Corin \emph{et
   al.}~\cite{Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks} et
-du critère proposé par~B.~Blanchet \emph{et
+du critÃ¨re proposÃ© par~B.~Blanchet \emph{et
   al.}~\cite{BlanchetAbadiFournetLICS05automated_verification}. Dans
 le chapitre~\ref{chap:specification}, nous proposons en effet un
-langage proche du pi-calcul appliqué étendu par des
+langage proche du pi-calcul appliquÃ© Ã©tendu par des
 phases~\cite{BlanchetAbadiFournetLICS05automated_verification},
-permettant (entre autres) d'énoncer la résistance aux attaques par
-dictionnaire de manière naturelle. En particulier, nous montrons que,
-dans ce cadre, la notion d'attaque par dictionnaire ne dépend pas du
-choix de l'équivalence observationnelle pour le langage (parmi les
+permettant (entre autres) d'Ã©noncer la rÃ©sistance aux attaques par
+dictionnaire de maniÃ¨re naturelle. En particulier, nous montrons que,
+dans ce cadre, la notion d'attaque par dictionnaire ne dÃ©pend pas du
+choix de l'Ã©quivalence observationnelle pour le langage (parmi les
 notions usuelles).
 
-Dans le même chapitre, nous donnons ensuite une sémantique symbolique
-à ce langage de processus, et montrons que le problème de la résistance aux
-attaques par dictionnaire pour un nombre borné de sessions se ramène à
-celui de la % décidabilité de l'équivalence entre
-résolution de systèmes de contraintes symboliques bien choisis~---~en
-l'occurrence à base d'unification équationnelle du second ordre.
+Dans le mÃªme chapitre, nous donnons ensuite une sÃ©mantique symbolique
+Ã  ce langage de processus, et montrons que le problÃ¨me de la rÃ©sistance aux
+attaques par dictionnaire pour un nombre bornÃ© de sessions se ramÃ¨ne Ã 
+celui de la % dÃ©cidabilitÃ© de l'Ã©quivalence entre
+rÃ©solution de systÃ¨mes de contraintes symboliques bien choisis~---~en
+l'occurrence Ã  base d'unification Ã©quationnelle du second ordre.
 
-% Les résultats du chapitre~\ref{chap:specification} étant indépendants
-% de la théorie équationnelle considérée, il restait à résoudre les
-% systèmes symboliques, au moins pour certaines théories
-% équationnelles. 
-Nous nous efforçons de résoudre ces systèmes de contraintes dans le
-chapitre~\ref{chap:procedure} pour la famille des théories
-sous-terme-convergentes (définie au
-chapitre~\ref{chap:preliminaires}). Une première version de
-l'algorithme de résolution détaillé ici
+% Les rÃ©sultats du chapitre~\ref{chap:specification} Ã©tant indÃ©pendants
+% de la thÃ©orie Ã©quationnelle considÃ©rÃ©e, il restait Ã  rÃ©soudre les
+% systÃ¨mes symboliques, au moins pour certaines thÃ©ories
+% Ã©quationnelles. 
+Nous nous efforÃ§ons de rÃ©soudre ces systÃ¨mes de contraintes dans le
+chapitre~\ref{chap:procedure} pour la famille des thÃ©ories
+sous-terme-convergentes (dÃ©finie au
+chapitre~\ref{chap:preliminaires}). Une premiÃ¨re version de
+l'algorithme de rÃ©solution dÃ©taillÃ© ici
 % dans le
-% chapitre~\ref{chap:procedure} %, à certaines différences techniques près,
-a été présentée à la conférence
+% chapitre~\ref{chap:procedure} %, Ã  certaines diffÃ©rences techniques prÃ¨s,
+a Ã©tÃ© prÃ©sentÃ©e Ã  la confÃ©rence
 CCS'05~\cite{Baudet_CCS05_deciding_security}.
 
-Ensemble, les résultats des chapitres~\ref{chap:specification}
-et~\ref{chap:procedure} décrivent ainsi la première procédure exacte,
-dans un cadre général, pour décider la sécurité contre les attaques
-par dictionnaire en un nombre borné de sessions. Plus exactement, nous
-montrons que ce problème est dans co-NP pour toute théorie
-sous-terme-convergente (finiment présentée).
+Ensemble, les rÃ©sultats des chapitres~\ref{chap:specification}
+et~\ref{chap:procedure} dÃ©crivent ainsi la premiÃ¨re procÃ©dure exacte,
+dans un cadre gÃ©nÃ©ral, pour dÃ©cider la sÃ©curitÃ© contre les attaques
+par dictionnaire en un nombre bornÃ© de sessions. Plus exactement, nous
+montrons que ce problÃ¨me est dans co-NP pour toute thÃ©orie
+sous-terme-convergente (finiment prÃ©sentÃ©e).
 
-Soulignons que cette procédure s'applique à davantage de
-propriétés de sécurité. Outre les propriétés habituelles de secret simple et
-d'authentification, nous traitons en effet le cas d'une équivalence
-observationnelle à base de bi-processus inspirée
+Soulignons que cette procÃ©dure s'applique Ã  davantage de
+propriÃ©tÃ©s de sÃ©curitÃ©. Outre les propriÃ©tÃ©s habituelles de secret simple et
+d'authentification, nous traitons en effet le cas d'une Ã©quivalence
+observationnelle Ã  base de bi-processus inspirÃ©e
 de~\cite{BlanchetAbadiFournetLICS05automated_verification} et
-généralisant la définition des attaques par dictionnaire. Cette
-équivalence implique en particulier les équivalences observationnelles
-définissables de la manière usuelle dans une algèbre de processus.
+gÃ©nÃ©ralisant la dÃ©finition des attaques par dictionnaire. Cette
+Ã©quivalence implique en particulier les Ã©quivalences observationnelles
+dÃ©finissables de la maniÃ¨re usuelle dans une algÃ¨bre de processus.
 
-\subsubsection{Justification cryptographique de modèles symboliques équationnels}
+\subsubsection{Justification cryptographique de modÃ¨les symboliques Ã©quationnels}
 
-Comme nous l'avons évoqué, justifier un modèle symbolique préexistant
-dans le formalisme cryptographique standard est une manière naturelle
+Comme nous l'avons Ã©voquÃ©, justifier un modÃ¨le symbolique prÃ©existant
+dans le formalisme cryptographique standard est une maniÃ¨re naturelle
 d'obtenir un outil automatique de preuve cryptographique.
 
-En elle-même, cette question présente en outre un certain intérêt
-théorique: dans l'hypothèse (réaliste) où les attaques logiques sur un
-protocole sont toujours réalisables au niveau calculatoire, un modèle
+En elle-mÃªme, cette question prÃ©sente en outre un certain intÃ©rÃªt
+thÃ©orique: dans l'hypothÃ¨se (rÃ©aliste) oÃ¹ les attaques logiques sur un
+protocole sont toujours rÃ©alisables au niveau calculatoire, un modÃ¨le
 symbolique logiquement complet (\emph{i.e.} sans approximations)
-est sûr dans un modèle cryptographique si
+est sÃ»r dans un modÃ¨le cryptographique si
 et seulement si tout protocole sans faille logique est prouvablement
-sûr dans le même modèle. Ainsi, lorsqu'elle est vraie,
-cette propriété témoigne d'une forme de complétude du modèle
+sÃ»r dans le mÃªme modÃ¨le. Ainsi, lorsqu'elle est vraie,
+cette propriÃ©tÃ© tÃ©moigne d'une forme de complÃ©tude du modÃ¨le
 cryptographique sous-jacent.
 
-Nous avons vu plus haut que la plupart des modèles
-logiques récents sont (au moins partiellement) équationnels~\cite{Abadi_Fournet_POPL01_mobil_values,Boreale_Buscemi_TCS05_a_method_for_symbolic_analysis_of_security_protocols,Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor,Chevalier_al_FSTTCS03_DH_and_products,Millen_Shmatikov_CSFW03_symbolic_protocol_analysis_products_diffie_hellman,Chevalier_al_LICS03_XOR,Comon_Shmatikov_LICS03_XOR,Delaune_Lafourcade_Lugiez_Treinen_ICALP06_XORh,Chevalier_Rusinowitch_ICALP05_Combining_intruder_theories,GLRV_JLAP05_abstraction_and_resolution_modulo_AC,BlanchetAbadiFournetLICS05automated_verification,Zunino_Degano_FOSSACS06_handling_exp}.
-En effet, % outre une modélisation plus naturelle des attaques par
+Nous avons vu plus haut que la plupart des modÃ¨les
+logiques rÃ©cents sont (au moins partiellement) Ã©quationnels~\cite{Abadi_Fournet_POPL01_mobil_values,Boreale_Buscemi_TCS05_a_method_for_symbolic_analysis_of_security_protocols,Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor,Chevalier_al_FSTTCS03_DH_and_products,Millen_Shmatikov_CSFW03_symbolic_protocol_analysis_products_diffie_hellman,Chevalier_al_LICS03_XOR,Comon_Shmatikov_LICS03_XOR,Delaune_Lafourcade_Lugiez_Treinen_ICALP06_XORh,Chevalier_Rusinowitch_ICALP05_Combining_intruder_theories,GLRV_JLAP05_abstraction_and_resolution_modulo_AC,BlanchetAbadiFournetLICS05automated_verification,Zunino_Degano_FOSSACS06_handling_exp}.
+En effet, % outre une modÃ©lisation plus naturelle des attaques par
 % dictionnaire~\cite{Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks,BlanchetAbadiFournetLICS05automated_verification},
-une des motivations principales du formalisme équationnel
-était initialement de relâcher l'hypothèse du \emph{chiffrement
-  parfait}, autrement dit de se rapprocher du modèle calculatoire en
-tenant compte de certaines propriétés algébriques des primitives: par
-exemple, la commutation éventuelle des opérations de chiffrement
-et d'appariement (propriété d'<<~homomorphisme~>>).
+une des motivations principales du formalisme Ã©quationnel
+Ã©tait initialement de relÃ¢cher l'hypothÃ¨se du \emph{chiffrement
+  parfait}, autrement dit de se rapprocher du modÃ¨le calculatoire en
+tenant compte de certaines propriÃ©tÃ©s algÃ©briques des primitives: par
+exemple, la commutation Ã©ventuelle des opÃ©rations de chiffrement
+et d'appariement (propriÃ©tÃ© d'<<~homomorphisme~>>).
 
-De plus, le formalisme équationnel, tel qu'il est utilisé notamment
-dans le pi-calcul appliqué~\cite{Abadi_Fournet_POPL01_mobil_values},
-s'avère bien adapté pour exprimer les propriétés logiques
-d'équivalence, dont on peut voir les attaques par dictionnaire comme un
+De plus, le formalisme Ã©quationnel, tel qu'il est utilisÃ© notamment
+dans le pi-calcul appliquÃ©~\cite{Abadi_Fournet_POPL01_mobil_values},
+s'avÃ¨re bien adaptÃ© pour exprimer les propriÃ©tÃ©s logiques
+d'Ã©quivalence, dont on peut voir les attaques par dictionnaire comme un
 cas particulier~\cite{Fournet_privatecom_2002,Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks}.
 
-Or, à l'exception des travaux récents de
+Or, Ã  l'exception des travaux rÃ©cents de
 B.~Blanchet~\cite{Blanchet_SP06_comp_sound_mechanized_prover,Blanchet_Pointcheval_Crypto06_automated_security_proofs},
-poursuivant une approche différente, les travaux
-mentionnés ci-dessus pour la justification de modèles symboliques
-concernent tous des modèles logiques à base de termes libres, c'est-à-dire
-sans équations.
+poursuivant une approche diffÃ©rente, les travaux
+mentionnÃ©s ci-dessus pour la justification de modÃ¨les symboliques
+concernent tous des modÃ¨les logiques Ã  base de termes libres, c'est-Ã -dire
+sans Ã©quations.
 %
-Lorsque cette thèse a débuté, se posait donc la question naturelle de
-justifier un modèle symbolique avec équations dans le
+Lorsque cette thÃ¨se a dÃ©butÃ©, se posait donc la question naturelle de
+justifier un modÃ¨le symbolique avec Ã©quations dans le
 formalisme cryptographique.
 
 \paragraph{}
-À cet égard, l'une des contributions de cette thèse
-(chapitre~\ref{chap:cadre_justif}) est de proposer un cadre général
-pour comparer modèles symboliques (équationnels) et modèles
-calculatoires vis-à-vis de l'indistinguabilité des
-données~---~% \emph{i.e.} le cas
+Ã€ cet Ã©gard, l'une des contributions de cette thÃ¨se
+(chapitre~\ref{chap:cadre_justif}) est de proposer un cadre gÃ©nÃ©ral
+pour comparer modÃ¨les symboliques (Ã©quationnels) et modÃ¨les
+calculatoires vis-Ã -vis de l'indistinguabilitÃ© des
+donnÃ©es~---~% \emph{i.e.} le cas
 % passif
-au sens du paragraphe précédent et de M.~Abadi et
+au sens du paragraphe prÃ©cÃ©dent et de M.~Abadi et
 de P.~Rogaway~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views}. Par
-<<~général~>>, on entend ici valable pour un jeu de primitives et une
-théorie équationnelle arbitraires. Notamment, nous présentons et
-discutons un critère suffisant pour la sûreté calculatoire d'un modèle
+<<~gÃ©nÃ©ral~>>, on entend ici valable pour un jeu de primitives et une
+thÃ©orie Ã©quationnelle arbitraires. Notamment, nous prÃ©sentons et
+discutons un critÃ¨re suffisant pour la sÃ»retÃ© calculatoire d'un modÃ¨le
 symbolique arbitraire.
 %
-Nous étudions également l'exemple des groupes abéliens et
-montrons que la sûreté calculatoire de ce modèle symbolique implique l'hypothèse
-de Diffie-Hellman décisionnelle, ainsi que l'hypothèse RSA (moyennant
+Nous Ã©tudions Ã©galement l'exemple des groupes abÃ©liens et
+montrons que la sÃ»retÃ© calculatoire de ce modÃ¨le symbolique implique l'hypothÃ¨se
+de Diffie-Hellman dÃ©cisionnelle, ainsi que l'hypothÃ¨se RSA (moyennant
 l'extension de la signature par un symbole libre).
 
-Dans le chapitre~\ref{chap:applications_justif}, nous développons deux
-applications du chapitre~\ref{chap:cadre_justif}. Une première
-application, élémentaire, concerne la théorie du OU exclusif. Le reste
-du chapitre est consacré à la preuve de sûreté d'une théorie plus
-complexe modélisant différentes formes de chiffrement: symétrique,
-asymétrique et symétrique déterministe surjectif (dit \emph{cipher} ou
-\emph{permutation pseudo-aléatoire}).
+Dans le chapitre~\ref{chap:applications_justif}, nous dÃ©veloppons deux
+applications du chapitre~\ref{chap:cadre_justif}. Une premiÃ¨re
+application, Ã©lÃ©mentaire, concerne la thÃ©orie du OU exclusif. Le reste
+du chapitre est consacrÃ© Ã  la preuve de sÃ»retÃ© d'une thÃ©orie plus
+complexe modÃ©lisant diffÃ©rentes formes de chiffrement: symÃ©trique,
+asymÃ©trique et symÃ©trique dÃ©terministe surjectif (dit \emph{cipher} ou
+\emph{permutation pseudo-alÃ©atoire}).
 
-Ce dernier résultat % obtenu dans le
+Ce dernier rÃ©sultat % obtenu dans le
 % chapitre~\ref{chap:applications_justif}
 permet en particulier de justifier dans le
-cas passif la définition générale des attaques par dictionnaire
-utilisée dans le chapitre~\ref{chap:specification} et due à
-C.~Fournet~\cite{Fournet_privatecom_2002} et à R.~Corin \emph{et
+cas passif la dÃ©finition gÃ©nÃ©rale des attaques par dictionnaire
+utilisÃ©e dans le chapitre~\ref{chap:specification} et due Ã 
+C.~Fournet~\cite{Fournet_privatecom_2002} et Ã  R.~Corin \emph{et
   al.}~\cite{Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks}.
-Ainsi, cette définition des attaques par dictionnaire
-% fondée sur l'équivalence statique,
-est la première à bénéficier à la
+Ainsi, cette dÃ©finition des attaques par dictionnaire
+% fondÃ©e sur l'Ã©quivalence statique,
+est la premiÃ¨re Ã  bÃ©nÃ©ficier Ã  la
 fois
 \begin{itemize}
-\item d'un résultat de décidabilité pour un nombre borné de sessions
+\item d'un rÃ©sultat de dÃ©cidabilitÃ© pour un nombre bornÃ© de sessions
   (chapitres~\ref{chap:specification} et~\ref{chap:procedure} de cette
-  thèse),
-\item d'une procédure approchée pour un nombre non-borné de sessions% due à Blanchet, Abadi et Fournet
+  thÃ¨se),
+\item d'une procÃ©dure approchÃ©e pour un nombre non-bornÃ© de sessions% due Ã  Blanchet, Abadi et Fournet
   ~\cite{BlanchetAbadiFournetLICS05automated_verification}, et
 \item d'une justification calculatoire dans le cas passif
-  (chapitres~\ref{chap:applications_justif}) pour un jeu de primitives donné.
+  (chapitres~\ref{chap:applications_justif}) pour un jeu de primitives donnÃ©.
 \end{itemize}
 
-Les résultats présentés dans les chapitres~\ref{chap:cadre_justif}
-et~\ref{chap:applications_justif} ont été obtenus en collaboration
-avec Véronique Cortier et Steve Kremer d'une part
+Les rÃ©sultats prÃ©sentÃ©s dans les chapitres~\ref{chap:cadre_justif}
+et~\ref{chap:applications_justif} ont Ã©tÃ© obtenus en collaboration
+avec VÃ©ronique Cortier et Steve Kremer d'une part
 (chapitre~\ref{chap:cadre_justif} et section~\ref{sec:appl_xor}), et
 avec Mart\'\i{}n Abadi et Bogdan Warinschi d'autre part
 (sections~\ref{sec:appl_etude_prelim} et suivantes%  du
 % chapitre~\ref{chap:applications_justif}
 ). Ils ont fait
 l'objet de publications, respectivement
-aux conférences
+aux confÃ©rences
 ICALP'05~\cite{Baudet_Cortier_Kremer_ICALP2005_equational_theories} et
 FOSSACS'06~\cite{Abadi_Baudet_Warinschi_FOSSACS06_guessing_attacks}.
 

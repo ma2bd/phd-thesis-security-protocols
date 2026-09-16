@@ -1,160 +1,160 @@
 
 \chapter{Conclusion}
 
-D'une manière générale, étudier la sécurité d'un protocole
-cryptographique suppose le choix d'un modèle de sécurité. 
+D'une maniÃ¨re gÃ©nÃ©rale, Ã©tudier la sÃ©curitÃ© d'un protocole
+cryptographique suppose le choix d'un modÃ¨le de sÃ©curitÃ©. 
 
-Les modèles calculatoires (ou cryptographiques) procurent les
-meilleures garanties de sécurité, mais nécessitent a priori une
+Les modÃ¨les calculatoires (ou cryptographiques) procurent les
+meilleures garanties de sÃ©curitÃ©, mais nÃ©cessitent a priori une
 preuve manuelle pour chaque protocole.
 
-À l'inverse, les modèles symboliques (ou logiques) permettent
-d'analyser les protocoles de manière automatisée mais ne prennent pas
-en compte la totalité des attaques cryptographiques. De plus,
-certaines propriétés et certains protocoles peuvent s'avérer
-difficiles à modéliser et à vérifier dans un cadre symbolique.
+Ã€ l'inverse, les modÃ¨les symboliques (ou logiques) permettent
+d'analyser les protocoles de maniÃ¨re automatisÃ©e mais ne prennent pas
+en compte la totalitÃ© des attaques cryptographiques. De plus,
+certaines propriÃ©tÃ©s et certains protocoles peuvent s'avÃ©rer
+difficiles Ã  modÃ©liser et Ã  vÃ©rifier dans un cadre symbolique.
 
-Partant de ce constat, nous avons abordé dans cette thèse deux axes de
-recherche importants de la vérification des protocoles
-cryptographiques, à savoir, d'une manière générale :
+Partant de ce constat, nous avons abordÃ© dans cette thÃ¨se deux axes de
+recherche importants de la vÃ©rification des protocoles
+cryptographiques, Ã  savoir, d'une maniÃ¨re gÃ©nÃ©rale :
 \begin{itemize}
-\item l'extension des méthodes d'analyse logique à de nouvelles
-  propriétés de sécurité des protocoles, et
-\item la justification calculatoire des modèles symboliques.
+\item l'extension des mÃ©thodes d'analyse logique Ã  de nouvelles
+  propriÃ©tÃ©s de sÃ©curitÃ© des protocoles, et
+\item la justification calculatoire des modÃ¨les symboliques.
 \end{itemize}
 
-\subsubsection{Modélisation et vérification des propriétés d'équivalence}
+\subsubsection{ModÃ©lisation et vÃ©rification des propriÃ©tÃ©s d'Ã©quivalence}
 
-De nombreuses propriétés de sécurité, en particulier dans le modèle
-calculatoire, s'énoncent naturellement en terme d'indistinguabilité.
-Modéliser ce type de propriétés dans un cadre logique est plus
-complexe et repose généralement sur une notion d'équivalence
-observationnelle, définie dans un langage adapté.
+De nombreuses propriÃ©tÃ©s de sÃ©curitÃ©, en particulier dans le modÃ¨le
+calculatoire, s'Ã©noncent naturellement en terme d'indistinguabilitÃ©.
+ModÃ©liser ce type de propriÃ©tÃ©s dans un cadre logique est plus
+complexe et repose gÃ©nÃ©ralement sur une notion d'Ã©quivalence
+observationnelle, dÃ©finie dans un langage adaptÃ©.
 
 Dans le chapitre~\ref{chap:specification}, nous avons ainsi
-proposé un langage de spécification inspiré du pi-calcul
-appliqué~\cite{Abadi_Fournet_POPL01_mobil_values}, et permettant de
-spécifier les propriétés de sécurité les plus courantes (secret
-simple, authentification) ainsi que des propriétés d'équivalence comme
-le secret fort et la résistance aux attaques par dictionnaire.
+proposÃ© un langage de spÃ©cification inspirÃ© du pi-calcul
+appliquÃ©~\cite{Abadi_Fournet_POPL01_mobil_values}, et permettant de
+spÃ©cifier les propriÃ©tÃ©s de sÃ©curitÃ© les plus courantes (secret
+simple, authentification) ainsi que des propriÃ©tÃ©s d'Ã©quivalence comme
+le secret fort et la rÃ©sistance aux attaques par dictionnaire.
 
-Pour montrer la décidabilité de ces propriétés (à l'exception
-du secret fort) dans le cas d'un nombre borné de sessions%  et pour des
+Pour montrer la dÃ©cidabilitÃ© de ces propriÃ©tÃ©s (Ã  l'exception
+du secret fort) dans le cas d'un nombre bornÃ© de sessions%  et pour des
 % processus positifs
-, nous avons procédé en deux étapes.
+, nous avons procÃ©dÃ© en deux Ã©tapes.
 
 Tout d'abord (chapitre~\ref{chap:specification}), nous avons muni le
-langage d'une sémantique symbolique correcte et complète vis à vis des
-propriétés étudiées, ce pour toute théorie équationnelle.  À notre
-connaissance, cette sémantique symbolique à base de bi-processus
-constitue un résultat original, dans la mesure où les travaux
-existants dans ce domaine sont généralement restreints à un jeu de
+langage d'une sÃ©mantique symbolique correcte et complÃ¨te vis Ã  vis des
+propriÃ©tÃ©s Ã©tudiÃ©es, ce pour toute thÃ©orie Ã©quationnelle.  Ã€ notre
+connaissance, cette sÃ©mantique symbolique Ã  base de bi-processus
+constitue un rÃ©sultat original, dans la mesure oÃ¹ les travaux
+existants dans ce domaine sont gÃ©nÃ©ralement restreints Ã  un jeu de
 primitives
-fixés~\cite{Abadi_Gordon_CCS97_spi_calculus,Borgstroem_Nestmann_MSCS05_on_bisimulations_for_the_spi_calculus,Durante_Sisto_Valenzano_TOSEM2000_automatic_testing_equivalence,Boreale_Nicola_Pugliese_LICS99_proof_techniques,Cortier_RRLSV02_equivalence_spi_calculus},
-aux propriétés
-d'accessibilité~\cite{Boreale_Buscemi_TCS05_a_method_for_symbolic_analysis_of_security_protocols,Zunino_Degano_FOSSACS06_handling_exp}
-ou encore ne comportent pas de sémantique
+fixÃ©s~\cite{Abadi_Gordon_CCS97_spi_calculus,Borgstroem_Nestmann_MSCS05_on_bisimulations_for_the_spi_calculus,Durante_Sisto_Valenzano_TOSEM2000_automatic_testing_equivalence,Boreale_Nicola_Pugliese_LICS99_proof_techniques,Cortier_RRLSV02_equivalence_spi_calculus},
+aux propriÃ©tÃ©s
+d'accessibilitÃ©~\cite{Boreale_Buscemi_TCS05_a_method_for_symbolic_analysis_of_security_protocols,Zunino_Degano_FOSSACS06_handling_exp}
+ou encore ne comportent pas de sÃ©mantique
 symbolique~\cite{Abadi_Fournet_POPL01_mobil_values,BlanchetAbadiFournetLICS05automated_verification}.
 
 Dans un second temps (chapitre~\ref{chap:procedure}), nous avons
-présenté une procédure de décision pour les systèmes de contraintes
-engendrés par la sémantique symbolique, dans le cas des théories
-équationnelles sous-terme-convergentes et des processus positifs
-(\emph{i.e.} sans test de différence). Du fait des propriétés
-d'équivalence en vue, il s'agissait de résoudre non seulement la
-satisfiabilité de ces systèmes de contraintes, mais aussi leur
-(S-)équivalence.
+prÃ©sentÃ© une procÃ©dure de dÃ©cision pour les systÃ¨mes de contraintes
+engendrÃ©s par la sÃ©mantique symbolique, dans le cas des thÃ©ories
+Ã©quationnelles sous-terme-convergentes et des processus positifs
+(\emph{i.e.} sans test de diffÃ©rence). Du fait des propriÃ©tÃ©s
+d'Ã©quivalence en vue, il s'agissait de rÃ©soudre non seulement la
+satisfiabilitÃ© de ces systÃ¨mes de contraintes, mais aussi leur
+(S-)Ã©quivalence.
 
-Ce résultat constitue ainsi une généralisation à la fois des premiers
+Ce rÃ©sultat constitue ainsi une gÃ©nÃ©ralisation Ã  la fois des premiers
 travaux de M.~Abadi et
 V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge} sur
-l'équivalence statique, et des travaux de S.~Delaune et
+l'Ã©quivalence statique, et des travaux de S.~Delaune et
 F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}
-sur la satisfiabilité des systèmes de contraintes de
+sur la satisfiabilitÃ© des systÃ¨mes de contraintes de
 l'intrus% pour les
-% théories équationnelles publiques-effondrantes
+% thÃ©ories Ã©quationnelles publiques-effondrantes
 .
 %
-Dans le cas d'un nombre borné de sessions, il nous permet finalement
-d'obtenir la décidabilité, dans la classe co-NP, des différents problèmes
-de sécurité considérés, et notamment de la résistance aux attaques
+Dans le cas d'un nombre bornÃ© de sessions, il nous permet finalement
+d'obtenir la dÃ©cidabilitÃ©, dans la classe co-NP, des diffÃ©rents problÃ¨mes
+de sÃ©curitÃ© considÃ©rÃ©s, et notamment de la rÃ©sistance aux attaques
 par dictionnaire.
-% À notre connaissance, il s'agit du premier résultat pour
-% des propriétés de ce type dans le cas actif, sans approximation.
+% Ã€ notre connaissance, il s'agit du premier rÃ©sultat pour
+% des propriÃ©tÃ©s de ce type dans le cas actif, sans approximation.
 
-Grâce au découpage de la preuve en deux étapes, la première étant
-valable pour toute théorie équationnelle, il est permis d'envisager
-des extensions de ce schéma à d'autres théories: il <<~suffit~>> en
-effet pour cela d'étudier les systèmes de contraintes des théories
-équationnelles considérées. Par ailleurs, deux questions ouvertes
-intéressantes restent la décidabilité de l'équivalence (pure) des
-systèmes de contraintes et la décidabilité de la S-équivalence en
-présence de tests de différence.
+GrÃ¢ce au dÃ©coupage de la preuve en deux Ã©tapes, la premiÃ¨re Ã©tant
+valable pour toute thÃ©orie Ã©quationnelle, il est permis d'envisager
+des extensions de ce schÃ©ma Ã  d'autres thÃ©ories: il <<~suffit~>> en
+effet pour cela d'Ã©tudier les systÃ¨mes de contraintes des thÃ©ories
+Ã©quationnelles considÃ©rÃ©es. Par ailleurs, deux questions ouvertes
+intÃ©ressantes restent la dÃ©cidabilitÃ© de l'Ã©quivalence (pure) des
+systÃ¨mes de contraintes et la dÃ©cidabilitÃ© de la S-Ã©quivalence en
+prÃ©sence de tests de diffÃ©rence.
 
-Enfin, une voie prometteuse abordée récemment par S.~Delaune, S.~Kremer
-et M.~Ryan~\cite{Kremer_privatecom_2006} consiste à utiliser le
-résultat de décision de la S-équivalence pour décider des équivalences
-de processus plus expressives~---~en l'occurrence la may-équivalence et,
-de façon approchée, la congruence barbue. % Avec éventuellement des
+Enfin, une voie prometteuse abordÃ©e rÃ©cemment par S.~Delaune, S.~Kremer
+et M.~Ryan~\cite{Kremer_privatecom_2006} consiste Ã  utiliser le
+rÃ©sultat de dÃ©cision de la S-Ã©quivalence pour dÃ©cider des Ã©quivalences
+de processus plus expressives~---~en l'occurrence la may-Ã©quivalence et,
+de faÃ§on approchÃ©e, la congruence barbue. % Avec Ã©ventuellement des
 % approximations, 
-À moyen terme, il est également permis d'imaginer des extensions de ce
-schéma aux propriétés de jeux impliquées dans les protocoles de
-signature de contrat, ou encore à l'étude des protocoles de vote
-électronique.
+Ã€ moyen terme, il est Ã©galement permis d'imaginer des extensions de ce
+schÃ©ma aux propriÃ©tÃ©s de jeux impliquÃ©es dans les protocoles de
+signature de contrat, ou encore Ã  l'Ã©tude des protocoles de vote
+Ã©lectronique.
 
-\subsubsection{Justification calculatoire de l'équivalence statique}
+\subsubsection{Justification calculatoire de l'Ã©quivalence statique}
 
-La question de la sûreté calculatoire des outils d'analyse logique
-existants est intéressante et naturelle à plusieurs titres: d'un point
-de vue pratique tout d'abord, car une réponse positive fournit
-immédiatement une méthode de preuve automatique \emph{et} sûre
-calculatoirement; d'un point de vue théorique ensuite, car
-l'adéquation entre sécurité logique et sécurité prouvée
-cryptographique conforte à la
-fois les modèles logiques (comme étant suffisamment sûrs), et les
-modèles calculatoires (comme étant suffisamment complets).
+La question de la sÃ»retÃ© calculatoire des outils d'analyse logique
+existants est intÃ©ressante et naturelle Ã  plusieurs titres: d'un point
+de vue pratique tout d'abord, car une rÃ©ponse positive fournit
+immÃ©diatement une mÃ©thode de preuve automatique \emph{et} sÃ»re
+calculatoirement; d'un point de vue thÃ©orique ensuite, car
+l'adÃ©quation entre sÃ©curitÃ© logique et sÃ©curitÃ© prouvÃ©e
+cryptographique conforte Ã  la
+fois les modÃ¨les logiques (comme Ã©tant suffisamment sÃ»rs), et les
+modÃ¨les calculatoires (comme Ã©tant suffisamment complets).
 
-Lorsque cette thèse a débuté, on pouvait s'interroger, à la lumière
+Lorsque cette thÃ¨se a dÃ©butÃ©, on pouvait s'interroger, Ã  la lumiÃ¨re
 des travaux existants dans ce
 domaine~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views,Mateus_Mitchell_Scedrov_CONCUR03_Composition_of_cryptographic_protocols_in_a_probabilistic_polynomial_time_process_calculus,Backes_Pfitzmann_Waidner_CCS03_composable_library},
-sur la possibilité d'obtenir des résultats de sûreté calculatoire pour
-des modèles logiques plus expressifs à base de théorie équationnelle,
+sur la possibilitÃ© d'obtenir des rÃ©sultats de sÃ»retÃ© calculatoire pour
+des modÃ¨les logiques plus expressifs Ã  base de thÃ©orie Ã©quationnelle,
 par exemple%  le pi-calcul
-% appliqué
+% appliquÃ©
 ~\cite{Abadi_Fournet_POPL01_mobil_values}.
 
 Dans le chapitre~\ref{chap:cadre_justif}, nous avons entrepris
-d'étudier cette question d'un point de vue général pour le problème de
-l'équivalence statique. À l'aide du formalisme développé, nous avons
-présenté dans le chapitre~\ref{chap:applications_justif} deux théories
-équationnelles pour lesquelles il est possible de prouver la sûreté
-calculatoire de l'équivalence statique, moyennant des hypothèses
-réalistes sur l'implémentation et les données considérées: d'une part
-la théorie du OU exclusif (pur), d'autre part une théorie regroupant
-trois formes de chiffrement ainsi que des clés faibles (typiquement des
+d'Ã©tudier cette question d'un point de vue gÃ©nÃ©ral pour le problÃ¨me de
+l'Ã©quivalence statique. Ã€ l'aide du formalisme dÃ©veloppÃ©, nous avons
+prÃ©sentÃ© dans le chapitre~\ref{chap:applications_justif} deux thÃ©ories
+Ã©quationnelles pour lesquelles il est possible de prouver la sÃ»retÃ©
+calculatoire de l'Ã©quivalence statique, moyennant des hypothÃ¨ses
+rÃ©alistes sur l'implÃ©mentation et les donnÃ©es considÃ©rÃ©es: d'une part
+la thÃ©orie du OU exclusif (pur), d'autre part une thÃ©orie regroupant
+trois formes de chiffrement ainsi que des clÃ©s faibles (typiquement des
 mots de passe).
 
-Dans le second cas, le résultat obtenu constitue une
+Dans le second cas, le rÃ©sultat obtenu constitue une
 justification partielle (\emph{i.e.} dans le cas passif) de la
-définition des attaques par dictionnaire utilisée dans la première
-partie de cette thèse (chapitre~\ref{chap:specification}), ou encore
-dans la procédure de B.~Blanchet, M.~Abadi et
+dÃ©finition des attaques par dictionnaire utilisÃ©e dans la premiÃ¨re
+partie de cette thÃ¨se (chapitre~\ref{chap:specification}), ou encore
+dans la procÃ©dure de B.~Blanchet, M.~Abadi et
 C.~Fournet~\cite{BlanchetAbadiFournetLICS05automated_verification}. Il
-s'agit ainsi de la première définition logique des attaques par dictionnaire
-à bénéficier de procédures d'analyse dans le cas actif et d'une
+s'agit ainsi de la premiÃ¨re dÃ©finition logique des attaques par dictionnaire
+Ã  bÃ©nÃ©ficier de procÃ©dures d'analyse dans le cas actif et d'une
 justification calculatoire partielle.
 
-En guise de travaux futurs, il serait intéressant d'étudier d'autres
-théories équationnelles comme la réunion des théories considérées (OU
-exclusif + chiffrements) ou encore une théorie de l'exponentiation
+En guise de travaux futurs, il serait intÃ©ressant d'Ã©tudier d'autres
+thÃ©ories Ã©quationnelles comme la rÃ©union des thÃ©ories considÃ©rÃ©es (OU
+exclusif + chiffrements) ou encore une thÃ©orie de l'exponentiation
 modulaire de type Diffie-Hellman.
 
-De manière plus ambitieuse, on peut également s'interroger sur
-l'existence d'un modèle équationnel calculatoirement sûr pour un
-attaquant actif. À cet égard, les résultats négatifs de M.~Backes et
+De maniÃ¨re plus ambitieuse, on peut Ã©galement s'interroger sur
+l'existence d'un modÃ¨le Ã©quationnel calculatoirement sÃ»r pour un
+attaquant actif. Ã€ cet Ã©gard, les rÃ©sultats nÃ©gatifs de M.~Backes et
 B.~Pfitzmann~\cite{Backes_Pfitzmann_ESORICS05_limits_xor}, concernant
-le OU exclusif dans le formalisme (plus exigeant) de la simulabilité,
-sont naturellement un élément à prendre en considération.
+le OU exclusif dans le formalisme (plus exigeant) de la simulabilitÃ©,
+sont naturellement un Ã©lÃ©ment Ã  prendre en considÃ©ration.
 
 %%% Local Variables: 
 %%% mode: latex

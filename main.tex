@@ -10,7 +10,7 @@
 
 %--------------------------- PACKAGES -------------------------------
 %\usepackage{longtable}
-\usepackage[latin1]{inputenc}
+\usepackage[utf8]{inputenc}
 \usepackage[english,francais]{babel} %frenchle ?
 \usepackage[T1]{fontenc}
 \usepackage{pst-all}
@@ -35,8 +35,8 @@
 %\usepackage{alltt}
 %\usepackage{ut-backref-fr}
 %\usepackage{makeidx}
-%\usepackage[centering,width=410pt,nofoot,marginpar=70pt]{geometry} %-> 11pt écran
-\usepackage[centering,width=360pt,nofoot,marginpar=70pt]{geometry} %-> 10pt écran
+%\usepackage[centering,width=410pt,nofoot,marginpar=70pt]{geometry} %-> 11pt Ã©cran
+\usepackage[centering,width=360pt,nofoot,marginpar=70pt]{geometry} %-> 10pt Ã©cran
 %\usepackage[twoside,width=360pt,nofoot,marginpar=70pt,hmarginratio=5:4]{geometry}  %-> 10pt papier
 %\usepackage{layout}
 
@@ -111,36 +111,36 @@
 %   \renewcommand{\tablename}{{\sc Table}}
 % }
 
-% ------ description des environnements de théorème ------
+% ------ description des environnements de thÃ©orÃ¨me ------
 \theoremstyle{plain}
-\newtheorem{thm}{Théorème}[chapter] %numérotation des théorèmes par section
-\newtheorem{thdef}[thm]{Théorème et définition} %décompte commun avec Th
+\newtheorem{thm}{ThÃ©orÃ¨me}[chapter] %numÃ©rotation des thÃ©orÃ¨mes par section
+\newtheorem{thdef}[thm]{ThÃ©orÃ¨me et dÃ©finition} %dÃ©compte commun avec Th
 \newtheorem{prop}[thm]{Proposition}
 \newtheorem{cor}[thm]{Corollaire}
 \newtheorem{lem}[thm]{Lemme}
 \newtheorem{fait}[thm]{Fait}
 
 \theoremstyle{definition}
-\newtheorem{defn}{Définition}[chapter]
-\newtheorem*{conv}{Convention}  % * = pas de numéro
+\newtheorem{defn}{DÃ©finition}[chapter]
+\newtheorem*{conv}{Convention}  % * = pas de numÃ©ro
 \newtheorem{exemple}{Exemple}[chapter]
 
 \theoremstyle{remark}
 \newtheorem*{rem}{Remarque}
 
-%environnement des démonstrations:
-%libellé = le paramètre optionnel ou par défaut ``Démonstration''
-\newenvironment{dem}[1][Démonstration]{\begin{leftbar}\vspace*{-7pt}\begin{proof}[#1]}{\end{proof}\vspace*{-5pt}\end{leftbar}}
+%environnement des dÃ©monstrations:
+%libellÃ© = le paramÃ¨tre optionnel ou par dÃ©faut ``DÃ©monstration''
+\newenvironment{dem}[1][DÃ©monstration]{\begin{leftbar}\vspace*{-7pt}\begin{proof}[#1]}{\end{proof}\vspace*{-5pt}\end{leftbar}}
 \newenvironment{preuve}[1][Preuve]{\begin{dem}[#1]}{\end{dem}}
-%utiliser \qedhere ou \mbox{\qedhere} pour les fins de preuve en équation!!
+%utiliser \qedhere ou \mbox{\qedhere} pour les fins de preuve en Ã©quation!!
 
-%numérotation des équations par section
+%numÃ©rotation des Ã©quations par section
 \numberwithin{equation}{section}
 
 % --- index ---
 %\makeindex
 
-% ----- début ------
+% ----- dÃ©but ------
 \begin{document}
 %\layout
 
@@ -152,13 +152,13 @@
 
 \include{preliminaires}
 
-\part{Sécurité logique des protocoles cryptographiques}
+\part{SÃ©curitÃ© logique des protocoles cryptographiques}
 
 \include{specification}
 
 \include{procedure}
 
-\part{Justification cryptographique de modèles logiques}
+\part{Justification cryptographique de modÃ¨les logiques}
 
 \include{cadre_justif}
 

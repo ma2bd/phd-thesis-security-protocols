@@ -12,60 +12,60 @@
 
 %\pagenumbering{roman} \setcounter{page}{1}
 
-% ---- Résumés ----
+% ---- RÃ©sumÃ©s ----
 
-%\section*{Résumé\markboth{Résumé}{Résumé}}
-\chapter*{Résumé}
+%\section*{RÃ©sumÃ©\markboth{RÃ©sumÃ©}{RÃ©sumÃ©}}
+\chapter*{RÃ©sumÃ©}
 
-% Sécuriser les communications et les transactions sur un réseau non
-% sécurisé (par ex. Internet) est une tâche délicate relevant
+% SÃ©curiser les communications et les transactions sur un rÃ©seau non
+% sÃ©curisÃ© (par ex. Internet) est une tÃ¢che dÃ©licate relevant
 % des protocoles cryptographiques.
 
-Cette thèse est consacrée au problème de la vérification automatique des
+Cette thÃ¨se est consacrÃ©e au problÃ¨me de la vÃ©rification automatique des
 protocoles cryptographiques d'un point de vue logique et calculatoire.
 
-Dans une première partie, nous abordons la sécurité des protocoles
+Dans une premiÃ¨re partie, nous abordons la sÃ©curitÃ© des protocoles
 dans le cadre logique (<<~formel~>>). Nous montrons tout d'abord
-comment spécifier, dans un langage de processus proche du pi-calcul
-appliqué, différentes propriétés de sécurité des protocoles, en
-particulier: le secret simple, l'authentification et la résistance aux
+comment spÃ©cifier, dans un langage de processus proche du pi-calcul
+appliquÃ©, diffÃ©rentes propriÃ©tÃ©s de sÃ©curitÃ© des protocoles, en
+particulier: le secret simple, l'authentification et la rÃ©sistance aux
 attaques par dictionnaire.
 %
-L'originalité de ce langage réside dans l'existence d'une sémantique
-symbolique valable pour toute théorie équationnelle, c'est-à-dire
-quelles que soient les primitives cryptographiques modélisées. Dans le
-cas d'un nombre borné de sessions, grâce à cette sémantique
-symbolique, nous obtenons ensuite la décidabilité dans %la classe
-(co-)NP de toutes les propriétés de sécurité énoncées ci-dessus, pour
-une classe générale de théories équationnelles dites {\em
+L'originalitÃ© de ce langage rÃ©side dans l'existence d'une sÃ©mantique
+symbolique valable pour toute thÃ©orie Ã©quationnelle, c'est-Ã -dire
+quelles que soient les primitives cryptographiques modÃ©lisÃ©es. Dans le
+cas d'un nombre bornÃ© de sessions, grÃ¢ce Ã  cette sÃ©mantique
+symbolique, nous obtenons ensuite la dÃ©cidabilitÃ© dans %la classe
+(co-)NP de toutes les propriÃ©tÃ©s de sÃ©curitÃ© Ã©noncÃ©es ci-dessus, pour
+une classe gÃ©nÃ©rale de thÃ©ories Ã©quationnelles dites {\em
   sous-terme-convergentes}.
 
 La seconde partie traite de la justification cryptographique des
-modèles logiques. Il s'agit d'étudier dans quelle mesure l'absence
+modÃ¨les logiques. Il s'agit d'Ã©tudier dans quelle mesure l'absence
 d'attaques logiques sur un protocole implique l'existence d'une preuve
-de sécurité dans le modèle cryptographique usuel (dit
-\emph{modèle calculatoire}).
+de sÃ©curitÃ© dans le modÃ¨le cryptographique usuel (dit
+\emph{modÃ¨le calculatoire}).
 %
-Nous nous intéressons ici plus particulièrement à une notion formelle
-d'indistinguabilité héritée du pi-calcul appliqué: l'{\em équivalence
-  statique}.  \'Etant donnée une théorie équationnelle $E$ modélisant
-les propriétés algébriques des primitives cryptographiques, deux
-messages sont statiquement équivalents, intuitivement, si et seulement
-s'ils vérifient les mêmes équations (modulo~$E$) du point de vue de
-l'attaquant. Dans un premier temps, nous étudions le lien entre
-l'équivalence statique et l'indistinguabilité cryptographique usuelle
-pour une théorie~$E$ quelconque. Nous utilisons ensuite les techniques
-développées pour montrer la sûreté cryptographique de l'équivalence
-statique pour un ensemble de primitives réalistes comprenant trois
-formes de chiffrement, ainsi que des données vulnérables aux attaques
+Nous nous intÃ©ressons ici plus particuliÃ¨rement Ã  une notion formelle
+d'indistinguabilitÃ© hÃ©ritÃ©e du pi-calcul appliquÃ©: l'{\em Ã©quivalence
+  statique}.  \'Etant donnÃ©e une thÃ©orie Ã©quationnelle $E$ modÃ©lisant
+les propriÃ©tÃ©s algÃ©briques des primitives cryptographiques, deux
+messages sont statiquement Ã©quivalents, intuitivement, si et seulement
+s'ils vÃ©rifient les mÃªmes Ã©quations (modulo~$E$) du point de vue de
+l'attaquant. Dans un premier temps, nous Ã©tudions le lien entre
+l'Ã©quivalence statique et l'indistinguabilitÃ© cryptographique usuelle
+pour une thÃ©orie~$E$ quelconque. Nous utilisons ensuite les techniques
+dÃ©veloppÃ©es pour montrer la sÃ»retÃ© cryptographique de l'Ã©quivalence
+statique pour un ensemble de primitives rÃ©alistes comprenant trois
+formes de chiffrement, ainsi que des donnÃ©es vulnÃ©rables aux attaques
 par dictionnaire% (par exemple des mots de passe)
 .  Ainsi, dans les conditions % le cadre
-de ce théorème, toute preuve (logique) d'équivalence statique implique
-l'indistinguabilité (cryptographique) des données modélisées.
+de ce thÃ©orÃ¨me, toute preuve (logique) d'Ã©quivalence statique implique
+l'indistinguabilitÃ© (cryptographique) des donnÃ©es modÃ©lisÃ©es.
 
-\subsection*{Mots clés}
-Protocoles cryptographiques, lien entre méthodes formelles et
-cryptographie, théories équationnelles, algèbres de processus.
+\subsection*{Mots clÃ©s}
+Protocoles cryptographiques, lien entre mÃ©thodes formelles et
+cryptographie, thÃ©ories Ã©quationnelles, algÃ¨bres de processus.
 % attaques par dictionnaire
 
 
@@ -121,42 +121,42 @@ equational theories, process algebras.
 \chapter*{Remerciements\markboth{Remerciements}{Remerciements}}
 
 
-Je tiens à remercier en premier lieu les membres de mon jury.
+Je tiens Ã  remercier en premier lieu les membres de mon jury.
 
-Jacques Stern a bien voulu en être le président; je l'en remercie
+Jacques Stern a bien voulu en Ãªtre le prÃ©sident; je l'en remercie
 chaleureusement.
 
-Je tiens également à remercier particulièrement Ralf Küsters et
-Yassine Lakhnech d'avoir accepté la lourde tâche d'être rapporteurs.
+Je tiens Ã©galement Ã  remercier particuliÃ¨rement Ralf KÃ¼sters et
+Yassine Lakhnech d'avoir acceptÃ© la lourde tÃ¢che d'Ãªtre rapporteurs.
 
-Je suis très reconnaissant à Mart\'\i{}n Abadi et à Bruno Blanchet de
-m'avoir fait l'amitié et l'honneur
-de participer à mon jury, ainsi que pour leurs nombreux commentaires
+Je suis trÃ¨s reconnaissant Ã  Mart\'\i{}n Abadi et Ã  Bruno Blanchet de
+m'avoir fait l'amitiÃ© et l'honneur
+de participer Ã  mon jury, ainsi que pour leurs nombreux commentaires
 sur le manuscrit.
 
-Je tiens enfin à remercier Jean Goubault-Larrecq pour ses
-encouragements et ses conseils précieux tout au long de ma thèse,
-ainsi que pour le temps accordé à la relecture de ce document.
+Je tiens enfin Ã  remercier Jean Goubault-Larrecq pour ses
+encouragements et ses conseils prÃ©cieux tout au long de ma thÃ¨se,
+ainsi que pour le temps accordÃ© Ã  la relecture de ce document.
 
-\medskip Cette thèse doit beaucoup aux collaborations et aux
-discussions fructueuses que j'ai pu entretenir avec Véronique Cortier,
-Mart\'\i{}n Abadi, Steve Kremer, Bogdan Warinschi, Cédric Fournet,
-Bruno Blanchet, David Lubicz, Yassine Lakhnech, Laurent Mazaré,
-Stéphanie Delaune, Florent Jacquemard, et plus généralement les
+\medskip Cette thÃ¨se doit beaucoup aux collaborations et aux
+discussions fructueuses que j'ai pu entretenir avec VÃ©ronique Cortier,
+Mart\'\i{}n Abadi, Steve Kremer, Bogdan Warinschi, CÃ©dric Fournet,
+Bruno Blanchet, David Lubicz, Yassine Lakhnech, Laurent MazarÃ©,
+StÃ©phanie Delaune, Florent Jacquemard, et plus gÃ©nÃ©ralement les
 membres du projet SECSI\@. Je les en remercie vivement.
 
 \medskip 
-Mon travail a beaucoup bénéficié de l'atmosphère
+Mon travail a beaucoup bÃ©nÃ©ficiÃ© de l'atmosphÃ¨re
 sympathique et studieuse du LSV, dont je remercie amicalement tous les
-membres. Je tiens également à remercier chaleureusement mes collègues
-de la DCSSI pour leur patience et leur compréhension pendant la
-(difficile!) phase finale de rédaction de ce manuscrit.
+membres. Je tiens Ã©galement Ã  remercier chaleureusement mes collÃ¨gues
+de la DCSSI pour leur patience et leur comprÃ©hension pendant la
+(difficile!) phase finale de rÃ©daction de ce manuscrit.
 
 \medskip
 Enfin, je remercie ma famille et mes amis pour
-leur aide et leur soutien précieux durant ces années bien remplies.
+leur aide et leur soutien prÃ©cieux durant ces annÃ©es bien remplies.
 
-% ---- Table des matières ----
+% ---- Table des matiÃ¨res ----
 \newpage
 %\renewcommand{\contentsname}{Table of Contents}  % Original name = Contents
 %\begin{spacing}{1.2}  % Environment for 1.2 line spacing for contents and lists
