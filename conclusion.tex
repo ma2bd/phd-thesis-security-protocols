@@ -1,0 +1,162 @@
+
+\chapter{Conclusion}
+
+D'une manière générale, étudier la sécurité d'un protocole
+cryptographique suppose le choix d'un modèle de sécurité. 
+
+Les modèles calculatoires (ou cryptographiques) procurent les
+meilleures garanties de sécurité, mais nécessitent a priori une
+preuve manuelle pour chaque protocole.
+
+À l'inverse, les modèles symboliques (ou logiques) permettent
+d'analyser les protocoles de manière automatisée mais ne prennent pas
+en compte la totalité des attaques cryptographiques. De plus,
+certaines propriétés et certains protocoles peuvent s'avérer
+difficiles à modéliser et à vérifier dans un cadre symbolique.
+
+Partant de ce constat, nous avons abordé dans cette thèse deux axes de
+recherche importants de la vérification des protocoles
+cryptographiques, à savoir, d'une manière générale :
+\begin{itemize}
+\item l'extension des méthodes d'analyse logique à de nouvelles
+  propriétés de sécurité des protocoles, et
+\item la justification calculatoire des modèles symboliques.
+\end{itemize}
+
+\subsubsection{Modélisation et vérification des propriétés d'équivalence}
+
+De nombreuses propriétés de sécurité, en particulier dans le modèle
+calculatoire, s'énoncent naturellement en terme d'indistinguabilité.
+Modéliser ce type de propriétés dans un cadre logique est plus
+complexe et repose généralement sur une notion d'équivalence
+observationnelle, définie dans un langage adapté.
+
+Dans le chapitre~\ref{chap:specification}, nous avons ainsi
+proposé un langage de spécification inspiré du pi-calcul
+appliqué~\cite{Abadi_Fournet_POPL01_mobil_values}, et permettant de
+spécifier les propriétés de sécurité les plus courantes (secret
+simple, authentification) ainsi que des propriétés d'équivalence comme
+le secret fort et la résistance aux attaques par dictionnaire.
+
+Pour montrer la décidabilité de ces propriétés (à l'exception
+du secret fort) dans le cas d'un nombre borné de sessions%  et pour des
+% processus positifs
+, nous avons procédé en deux étapes.
+
+Tout d'abord (chapitre~\ref{chap:specification}), nous avons muni le
+langage d'une sémantique symbolique correcte et complète vis à vis des
+propriétés étudiées, ce pour toute théorie équationnelle.  À notre
+connaissance, cette sémantique symbolique à base de bi-processus
+constitue un résultat original, dans la mesure où les travaux
+existants dans ce domaine sont généralement restreints à un jeu de
+primitives
+fixés~\cite{Abadi_Gordon_CCS97_spi_calculus,Borgstroem_Nestmann_MSCS05_on_bisimulations_for_the_spi_calculus,Durante_Sisto_Valenzano_TOSEM2000_automatic_testing_equivalence,Boreale_Nicola_Pugliese_LICS99_proof_techniques,Cortier_RRLSV02_equivalence_spi_calculus},
+aux propriétés
+d'accessibilité~\cite{Boreale_Buscemi_TCS05_a_method_for_symbolic_analysis_of_security_protocols,Zunino_Degano_FOSSACS06_handling_exp}
+ou encore ne comportent pas de sémantique
+symbolique~\cite{Abadi_Fournet_POPL01_mobil_values,BlanchetAbadiFournetLICS05automated_verification}.
+
+Dans un second temps (chapitre~\ref{chap:procedure}), nous avons
+présenté une procédure de décision pour les systèmes de contraintes
+engendrés par la sémantique symbolique, dans le cas des théories
+équationnelles sous-terme-convergentes et des processus positifs
+(\emph{i.e.} sans test de différence). Du fait des propriétés
+d'équivalence en vue, il s'agissait de résoudre non seulement la
+satisfiabilité de ces systèmes de contraintes, mais aussi leur
+(S-)équivalence.
+
+Ce résultat constitue ainsi une généralisation à la fois des premiers
+travaux de M.~Abadi et
+V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge} sur
+l'équivalence statique, et des travaux de S.~Delaune et
+F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}
+sur la satisfiabilité des systèmes de contraintes de
+l'intrus% pour les
+% théories équationnelles publiques-effondrantes
+.
+%
+Dans le cas d'un nombre borné de sessions, il nous permet finalement
+d'obtenir la décidabilité, dans la classe co-NP, des différents problèmes
+de sécurité considérés, et notamment de la résistance aux attaques
+par dictionnaire.
+% À notre connaissance, il s'agit du premier résultat pour
+% des propriétés de ce type dans le cas actif, sans approximation.
+
+Grâce au découpage de la preuve en deux étapes, la première étant
+valable pour toute théorie équationnelle, il est permis d'envisager
+des extensions de ce schéma à d'autres théories: il <<~suffit~>> en
+effet pour cela d'étudier les systèmes de contraintes des théories
+équationnelles considérées. Par ailleurs, deux questions ouvertes
+intéressantes restent la décidabilité de l'équivalence (pure) des
+systèmes de contraintes et la décidabilité de la S-équivalence en
+présence de tests de différence.
+
+Enfin, une voie prometteuse abordée récemment par S.~Delaune, S.~Kremer
+et M.~Ryan~\cite{Kremer_privatecom_2006} consiste à utiliser le
+résultat de décision de la S-équivalence pour décider des équivalences
+de processus plus expressives~---~en l'occurrence la may-équivalence et,
+de façon approchée, la congruence barbue. % Avec éventuellement des
+% approximations, 
+À moyen terme, il est également permis d'imaginer des extensions de ce
+schéma aux propriétés de jeux impliquées dans les protocoles de
+signature de contrat, ou encore à l'étude des protocoles de vote
+électronique.
+
+\subsubsection{Justification calculatoire de l'équivalence statique}
+
+La question de la sûreté calculatoire des outils d'analyse logique
+existants est intéressante et naturelle à plusieurs titres: d'un point
+de vue pratique tout d'abord, car une réponse positive fournit
+immédiatement une méthode de preuve automatique \emph{et} sûre
+calculatoirement; d'un point de vue théorique ensuite, car
+l'adéquation entre sécurité logique et sécurité prouvée
+cryptographique conforte à la
+fois les modèles logiques (comme étant suffisamment sûrs), et les
+modèles calculatoires (comme étant suffisamment complets).
+
+Lorsque cette thèse a débuté, on pouvait s'interroger, à la lumière
+des travaux existants dans ce
+domaine~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views,Mateus_Mitchell_Scedrov_CONCUR03_Composition_of_cryptographic_protocols_in_a_probabilistic_polynomial_time_process_calculus,Backes_Pfitzmann_Waidner_CCS03_composable_library},
+sur la possibilité d'obtenir des résultats de sûreté calculatoire pour
+des modèles logiques plus expressifs à base de théorie équationnelle,
+par exemple%  le pi-calcul
+% appliqué
+~\cite{Abadi_Fournet_POPL01_mobil_values}.
+
+Dans le chapitre~\ref{chap:cadre_justif}, nous avons entrepris
+d'étudier cette question d'un point de vue général pour le problème de
+l'équivalence statique. À l'aide du formalisme développé, nous avons
+présenté dans le chapitre~\ref{chap:applications_justif} deux théories
+équationnelles pour lesquelles il est possible de prouver la sûreté
+calculatoire de l'équivalence statique, moyennant des hypothèses
+réalistes sur l'implémentation et les données considérées: d'une part
+la théorie du OU exclusif (pur), d'autre part une théorie regroupant
+trois formes de chiffrement ainsi que des clés faibles (typiquement des
+mots de passe).
+
+Dans le second cas, le résultat obtenu constitue une
+justification partielle (\emph{i.e.} dans le cas passif) de la
+définition des attaques par dictionnaire utilisée dans la première
+partie de cette thèse (chapitre~\ref{chap:specification}), ou encore
+dans la procédure de B.~Blanchet, M.~Abadi et
+C.~Fournet~\cite{BlanchetAbadiFournetLICS05automated_verification}. Il
+s'agit ainsi de la première définition logique des attaques par dictionnaire
+à bénéficier de procédures d'analyse dans le cas actif et d'une
+justification calculatoire partielle.
+
+En guise de travaux futurs, il serait intéressant d'étudier d'autres
+théories équationnelles comme la réunion des théories considérées (OU
+exclusif + chiffrements) ou encore une théorie de l'exponentiation
+modulaire de type Diffie-Hellman.
+
+De manière plus ambitieuse, on peut également s'interroger sur
+l'existence d'un modèle équationnel calculatoirement sûr pour un
+attaquant actif. À cet égard, les résultats négatifs de M.~Backes et
+B.~Pfitzmann~\cite{Backes_Pfitzmann_ESORICS05_limits_xor}, concernant
+le OU exclusif dans le formalisme (plus exigeant) de la simulabilité,
+sont naturellement un élément à prendre en considération.
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "main"
+%%% End: 

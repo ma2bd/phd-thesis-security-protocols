@@ -1,0 +1,868 @@
+
+\chapter[Préliminaires]{Préliminaires: logique équationnelle et
+  réécriture} \label{chap:preliminaires}
+\minitoc
+
+Ce chapitre est consacré en premier lieu (sections~\ref{sec:termes}
+à~\ref{sec:problemes_eq}) à un rappel de logique équationnelle et
+de théorie de la réécriture % sur les termes du premier ordre
+en vue des parties suivantes%
+%  destiné à fixer les
+% notations que nous utilisons dans les chapitres suivants
+. La plupart
+des définitions et des notations introduites ici sont
+standards, à l'exception (semble-t-il) des notions de domaine et de
+substitution partielle définies dans la section~\ref{sec:substitutions}.
+
+Dans la section~\ref{sec:remplacements}, nous décrivons une
+caractérisation des symboles libres d'une théorie à l'aide d'une
+notion adéquate % ---~à notre connaissance originale~---
+de remplacement modulo $E$. Nous rappelons également la notion de
+système de réécriture canonique dans la
+section~\ref{sec:syst_canoniques}.
+%
+Enfin, nous terminons ce chapitre (section~\ref{sec:theories_stc}) par
+la définition d'une famille de théories équationnelles % (ou de systèmes
+% de réécriture)
+jouant un rôle notable pour les applications cryptographiques des
+chapitres~\ref{chap:procedure} et~\ref{chap:applications_justif},
+appelées théories sous-terme-convergentes.
+
+\section{Termes du premier ordre}\label{sec:termes}
+
+Une \emph{signature du premier ordre} (ou simplement \emph{signature}
+par la suite) est la donnée d'un ensemble de \emph{sortes} (ou \emph{types}) $\calT$, d'un ensemble de \emph{symboles de fonction} $\calF$
+et % L'ensemble $\calF$ est supposé muni implicitememt
+d'une fonction, notée $\ar$, qui à tout symbole $f
+\in \calF$ associe son \emph{arité} % de la forme
+$\ar(f) = \tau_1 \times \cdots \times \tau_k \rightarrow \tau$, où
+$\tau_1, \ldots, \tau_k, \tau \in \calT$ sont des sortes et $k \geq 0$
+est le \emph{nombre d'arguments} de $f$. Une \emph{constante de sorte
+  $\tau$} est un symbole de fonction d'arité $(\rightarrow \tau)$.
+% Par la suite, on supposera que le nombre d'arguments des symboles
+% d'une signature est toujours borné par un certain entier
+% $k_{\text{max}}%(\calF)
+% $.
+
+Soit $\calX$ un ensemble de \emph{variables}. On suppose que chaque
+variable est munie d'une sorte et qu'il existe un nombre
+infini %dénombrable ?
+de variables de chaque sorte.  L'ensemble des \emph{termes} construits
+sur la signature $(\calT,\calF)$ et sur les variables de $\calX$ est
+défini inductivement par
+$$\begin{array}{lcll}
+  T & ::= & & \hspace{-0.4cm} \text{terme de sorte }\tau\\
+  & | & x & \text{variable } x \in \calX \text{ de sorte }\tau\\%\in \mathcal{X}_s\\
+%  & | & a & \text{name } a \text{ of sort s}\\%\in \mathcal{N}_s\\
+  & | & f(T_1,\ldots,T_k) & \text{application d'un symbole }f \in
+  \mathcal{F}
+\end{array}$$
+où, dans le dernier cas, étant donné $\ar(f) =  \tau_1 \times \cdots \times
+\tau_k \rightarrow \tau$, chaque $T_i$ est un terme de sorte $\tau_i$. 
+Chaque terme $T$ possède donc une unique sorte notée $\sort(T)$.
+
+Lorsque $\calT$ et $\ar$ sont clairs, on note
+$\calF[\calX]$ l'ensemble des termes ainsi définis, muni
+de la structure de $\calF$-algèbre (multi-sortée) évidente.
+
+Plus généralement, étant donné un sous-ensemble de symboles $\calF'
+\subseteq \calF$, et un ensemble de termes $A \subseteq \calF[\calX]$,
+on note $\calF'[A]$ la sous-$\calF'$-algèbre engendrée par $A$ dans
+$\calF[\calX]$, c'est-à-dire le plus petit ensemble contenant $A$ et
+stable par application (bien sortée) de symboles $f \in \calF'$.
+
+% Lorsque $\calT = \{\tau\}$ est un singleton, on obtient la notion
+% usuelle de $\calF$-algèbre non sortée. L'arité d'une fonction $f$ est
+% alors vue comme un entier %$k \geq 0$:
+% $k \approx \underbrace{\tau \times \ldots \times \tau}_{k \text{
+%     fois}} \rightarrow \tau = \ar(f)$.
+
+On note $\var(T)$ l'ensemble des variables contenues dans un terme $T$.
+Un terme $T$ est dit \emph{clos} si $\var(T)=\emptyset$. La notation
+$\var$ est étendue aux ensembles et $n$-uplets de termes de la manière
+évidente.
+
+On note $\pos(T)$ l'ensemble des \emph{positions} d'un terme $T$, vu
+comme un arbre étiqueté. Formellement, $\pos(T)$ est un ensemble de
+mots sur l'alphabet $\{1,2 \ldots\}$, défini inductivement par
+\[\pos(x) \eqdef \{\epsilon\}\qquad \pos(f(T_1, \ldots, T_n)) \eqdef
+\{\epsilon\} \cup \bigcup_{i=1}^n i \cdot \pos(T_i),\] où $\epsilon$
+désigne le mot vide, et $\cdot$ la concaténation de mots.
+%
+Soit $p$ une position de $T$. On note $T|_p$ le sous-terme de $T$ en
+position $p$, et $T[T']_p$ le terme obtenu en remplaçant la $p$-ième
+position de $T$ par un terme $T'$ de sorte $\sort(T') = \sort(T|_p)$.
+L'ensemble des sous-termes de $T$ est noté $\st(T)$: \[\st(T) \eqdef
+\{T|_p \;|\;p \in \pos(T)\}.\]
+%
+% Par extension, les positions d'un $n$-uplets de termes
+% $\overline{T}=(T_1,\ldots,T_n)$ sont $\pos(\overline{T}) \eqdef
+% \bigcup_{i=1}^n i \cdot \pos(T_i)$. On définit alors les notations
+% $\overline{T}|_p$ et $\overline{T}[T']_p$ de manière similaire. À
+% cette fin, on verra au besoin une équation (orientée) $T=^?T'$ comme le couple
+% $(T,T')$.
+Par extension, étant donné une équation (orientée) $T\eqq S$, on définit
+les notations $(T\eqq S)|_p$ et $(T\eqq S)[T']_p$ de manière similaire.
+
+\section{Substitutions}\label{sec:substitutions}
+
+Une \emph{substitution} est une fonction $\sigma$ de $\calX$ vers
+$\calF[\calX]$ bien sortée, c'est-à-dire telle que $\forall x \in
+\calX,\, \sort(\sigma(x))=\sort(x)$. Plus généralement, on appelle
+\emph{substitution partielle} % (ou \emph{environnement}) ??
+toute fonction
+bien sortée $\theta$ d'un ensemble de variables $\dom(\theta)
+\subseteq \calX$, appelé \emph{ensemble de départ} (ou \emph{domaine})
+de $\theta$, vers $\calF[\calX]$.
+
+On appelle \emph{support de $\theta$} l'ensemble $\supp(\theta) \eqdef
+\{x \in \dom(\theta) \,|\,\theta(x) \neq x\}$.\footnote{% Nous suivons
+%   ici Chevalier et
+%   Rusinowitch~\cite{Chevalier_Rusinowitch_ICALP05_Combining_intruder_theories}
+%   en appelant cette ensemble \emph{support} plutôt que \emph{domaine} de
+%   $\theta$.
+  Cette dénomination (utilisée également par Y.~Chevalier et
+  M.~Rusinowitch~\cite{Chevalier_Rusinowitch_ICALP05_Combining_intruder_theories})
+  n'est pas standard en réécriture, mais l'est en algèbre, par
+  exemple dans l'étude des permutations, où le mot domaine a déjà le
+  sens que nous lui donnons. Plus bas, nous suivons également la
+  notion habituelle d'image d'une fonction.} Par la suite, on
+considère uniquement des substitutions partielles (ou totales) à
+support fini. Si $\supp(\theta) = \{x_1, \ldots, x_n\}$%\subseteq ?
+, $\dom(\theta) = \calY$ et $\forall i,\,\theta(x_i) = T_i$, on note
+\[\theta = \{x_1 \mapsto T_1, \ldots, x_n \mapsto T_n\}_\calY% {\calY \rightarrow \calF[\calX]}
+\]
+ou plus simplement $\theta = \{x_1 \mapsto T_1, \ldots, x_n \mapsto
+T_n\}$ lorsque l'ensemble de départ de $\theta$ est clair%  à partir du
+% contexte
+. L'\emph{ensemble des valeurs} (ou \emph{image}) de $\theta$
+est défini par $\im(\theta)\eqdef\theta(\dom(\theta))$.
+%\footnote{Cette notion d'image est également celle habituelle en algèbre.}
+Une substitution partielle $\theta$ est \emph{close} si
+$\var(\im(\theta))=\emptyset$.%  Plus généralement, $\theta$ est \emph{%   fermante} pour un ensemble de variables $\calY$ si $\calY \subseteq
+% \dom(\theta)$ et $\var(\theta(\calY))=\emptyset$.
+
+L'\emph{union} de deux substitutions partielles $\theta$ et $\theta'$
+de domaines disjoints est notée $\theta \uplus \theta'$: $\dom(\theta
+\uplus \theta') \eqdef \dom(\theta)\,\uplus\,\dom(\theta')$, $(\theta
+\uplus \theta')(x) \eqdef \theta(x) \text{ si }x\in \dom(\theta),
+\theta'(x)\text{ sinon}$. La \emph{restriction} d'une substitution
+partielle $\theta$ à un ensemble de variables $\calY \subseteq
+\dom(\theta)$ est notée $\theta|_\calY \eqdef \{x \mapsto
+\theta(x)\}_{x \in \calY}$. Inversement, lorsque $\dom(\theta)
+\subseteq \calY$, la notation $\theta\|_\calY$ désigne le prolongement
+de $\theta$ à $\calY$, défini par $\theta\|_\calY \eqdef \theta \uplus
+\{x \mapsto x\}_{x \in \calY-\dom(\theta)}$.
+
+L'\emph{application} d'une substitution partielle
+$\theta$ à un terme $T$ tel que $\var(T)\subseteq \dom(\theta)$ est
+notée $T \theta$:
+\[x \theta \eqdef \theta(x)\qquad f(T_1, \ldots, T_n)\,\theta \eqdef
+f(T_1\theta,\ldots,T_n\theta).\] Cette notation est généralisée aux
+ensembles et $n$-uplets de termes de la manière naturelle.
+
+Étant données deux substitutions partielles $\theta$ et $\lambda$
+telles que $\var(\im(\theta)) \subseteq \dom(\lambda)$, on note
+$\theta \lambda = \lambda \circ \theta$ la \emph{composition} de $\theta$ et
+$\lambda$: $\dom(\theta\lambda) \eqdef \dom(\theta)$, et $\forall x
+\in \dom(\theta),\, x(\theta\lambda) \eqdef (x\theta)\lambda$.  Ainsi,
+pour tout $T$ tel que $\var(T)\subseteq \dom(\theta)$, on a $(T
+\theta) \lambda = T (\theta \lambda)$.
+
+Une substitution $\sigma$ est \emph{idempotente} ssi $\sigma\sigma =
+\sigma$,
+c'est-à-dire %$\supp(\sigma) \cap \var(\sigma(\supp(\sigma))) = \emptyset$
+$\supp(\sigma) \cap \im(\sigma) = \emptyset$. (Notons que d'une
+manière générale, $\supp(\sigma) \cup \im(\sigma) \supseteq \calX$.)
+
+Un \emph{renommage} est une substitution partielle $\rho$ telle que
+$\im(\rho) \subseteq \calX$ et $\rho$ induise une bijection entre
+$\dom(\rho)$ et $\im(\rho)$. Tout renommage $\rho$ admet donc un
+renommage inverse, noté $\rho^{-1}$, vérifiant
+$\dom(\rho^{-1})=\im(\rho)$, $\im(\rho^{-1})=\dom(\rho)$ et
+$\supp(\rho^{-1}) = \rho(\supp(\rho))$.
+
+Un \emph{unificateur} de deux termes $T$ et $S$ est une substitution
+$\sigma$ telle que $T\sigma = S\sigma$. Un tel $\sigma$ est
+dit \emph{principal} (ou \emph{plus général}) lorsque pour tout
+unificateur $\mu$, $\sigma\mu=\mu$. On montre que si $T$ et $S$ sont
+unifiables, alors il existe un unificateur principal. De plus, si
+$\sigma$ et $\mu$ sont deux unificateurs principaux de $T$ et $S$,
+alors il existe un renommage $\rho$ allant de $\var(\im(\sigma))$ vers
+$\var(\im(\mu))$ tel que $\sigma \rho = \mu$. On note $\mgu(T,S)$ un
+unificateur principal de $T$ et de $S$ (fixé) lorsqu'il existe.
+
+\section{Théories équationnelles et systèmes de réécriture}
+\label{sec:theories_eq}
+
+Une théorie équationnelle $E$ sur une algèbre de termes $\calF[\calX]$
+est un ensemble d'équations $T\eqq S$ (où $T,S \in \calF[\calX]$ sont de même
+sorte) clos par les règles de déduction de la logique équationnelle
+(table~\ref{tab:logique_eq}) au sens où $E \vdash T\eqq S$ implique
+$(T\eqq S)\in E$.
+\begin{table}
+\begin{gather*}
+  \frac{T\eqq S \in E}{E \vdash T\eqq S}\text{ (axiome)}\\[1em]
+  \frac{}{E \vdash T\eqq T}\text{ (réflexivité)} \qquad \frac{E \vdash S\eqq T}{E \vdash T\eqq S}\text{ (symétrie)} \\[1em]
+  \frac{E \vdash S\eqq T \quad E \vdash T\eqq U}{E \vdash S\eqq U}\text{ (transitivité)}\\[1em]
+  \frac{\forall 1\leq i \leq n,\;E \vdash T_i \eqq  S_i \quad f(T_1 \ldots
+    T_n), f(S_1, \ldots, S_n) \in \calF[\calX]}{E \vdash f(T_1
+   , \ldots, T_n)\eqq f(S_1, \ldots, S_n)}\text{ (contexte)}\\[1em]
+  \frac{E \vdash S\eqq T}{E \vdash
+    S\sigma\eqq T\sigma}\text{ (substitution)} %\\
+\end{gather*}
+\caption{Déduction en logique équationnelle}
+\label{tab:logique_eq}
+\end{table}
+Par construction, la relation binaire $=_E$ sur $\calF[\calX]$,
+définie par $T=_ES$ ssi $(T\eqq S) \in E$, est donc une congruence
+(relation réflexive, symétrique, transitive, stable par application de
+contexte), qui plus est, stable par substitution. Lorsque $E$ est
+simplement un ensemble d'équations, $=_E$ désigne la relation
+équationnelle engendrée par $E$: $T=_ES$ ssi $E \vdash T\eqq S$.
+
+Une sorte $\tau$ est dite \emph{dégénérée pour $E$} si pour tous termes
+$T$ et $S$ de sorte~$\tau$, $T=_E S$, ou de manière équivalente, s'il
+existe deux variables distinctes $x$ et $y$ de sorte~$\tau$ telles que
+$x=_E y$.
+
+Une \emph{règle de réécriture} est une expression $l \rightarrow r$ où
+$l$ et $r$ sont deux termes de même sorte. Un \emph{système de
+  réécriture} est un ensemble $\calR$ de règles de réécriture
+(éventuellement infini). Étant donné un système de réécriture $\cal
+R$, on écrit $T \rR T'$ s'il existe une règle $l \rightarrow r \in
+{\cal R}$, une position $p$ et une substitution $\sigma$ telle que
+$T|_p=l \sigma$ et $T' = T[r \sigma]_p$. On note $\rR^*$ la clôture
+réflexive et transitive de $\rR$, et $=_{\cal R}$ sa clôture
+réflexive, symétrique et transitive. Nous utilisons également les
+notations $\rR^+$ et $\rR^{\leq 1}$ pour désigner respectivement la
+clôture transitive de $\rR$ et sa clôture réflexive.
+% $\cal R$ is \emph{%   terminating} iff it admits no infinite sequence of reductions $T_0
+% \rR T_1 \rR \ldots T_n \rR \ldots$.
+
+Par le théorème de Birkhoff~(1933), on sait que $=_\calR$ est %en fait
+une congruence stable par substitution dont la théorie équationnelle
+correspondante est engendrée par $E(\calR) = \{l\eqq r \,|\,(l
+\rightarrow r) \in \calR \}$. Autrement dit, on a l'équivalence:
+\[ T=_\calR S \Leftrightarrow E(\calR) \vdash T \eqq  S \] Inversement, on
+peut orienter tout ensemble d'équations $E$ en un système de
+réécriture $\calR(E) = \{T \rightarrow S \,|\,(T\eqq S) \in E\}$ de
+sorte que \[T=_{\calR(E)} S \Leftrightarrow E \vdash T \eqq  S.\]
+
+Étant donné une théorie équationnelle $E$ et un système de réécriture
+$\cal R$, $\rRE$ désigne la relation $=_E \rR =_E$. On définit les
+relations $\rRE^*$ et $=_{{\cal R}/E}$ comme ci-dessus. Un système
+$\cal R$ est \emph{$E$-terminant} (ou \emph{$E$-n\oe{}thérien}) ssi
+$\rRE$ n'a pas de suite infinie de réductions $T_0 \rRE T_1 \rRE
+\ldots T_n \rRE \ldots$ %.
+Il est \emph{$E$-confluent} ssi pour tous $T \rRE^* T_1$ et $ T \rRE^*
+T_2$, il existe $T'_1$ et $T'_2$ tels que $T_1 \rRE^* T_1'$, $T_2
+\rRE^* T_2'$, et $T_1' =_ET_2'$. Enfin, $\cal R$ est \emph{$E$-convergent} ss'il est $E$-terminant et $E$-confluent.
+
+Un terme $T$ est une \emph{forme $\calR/E$-normale} lorsqu'il n'existe
+pas de terme $T'$ tel que $T \rRE T'$. (On dit aussi que $T$ est \emph{$\calR/E$-normal} ou \emph{$\calR/E$-réduit}.)  Les systèmes de
+réécriture $E$-convergents sont caractérisés par le fait que tout
+terme $T$ se réduit en une forme normale unique modulo $E$. La
+notation $T \downRE$ désigne alors une forme $\calR/E$-normale de $T$
+(fixée arbitrairement).
+
+On sait également par le Lemme de Newman qu'un système $\calR$ est
+$E$-convergent ss'il est $E$-terminant et \emph{localement $E$-confluent}
+au sens où pour tous $T \rRE T_1$ et $ T \rRE T_2$ (en une seule
+étape), il existe $T'_1$ et $T'_2$ tels que $T_1 \rRE^* T_1'$, $T_2
+\rRE^* T_2'$, et $T_1' =_ET_2'$.
+
+Lorsque $=_E$ est la relation d'égalité, nous retrouvons les notions
+usuelles de terminaison, de confluence (locale), de convergence et de forme
+normale d'un système de réécriture.
+
+La proposition suivante caractérise simplement les sortes dégénérées
+d'un système de règles $E$-convergent.
+\begin{prop}\label{prop:degen_conv}
+  Soit $E$ une théorie équationnelle et $\calR$ un système de
+  réécriture $E$-convergent. Notons $\calR\cup E$ la théorie
+  équationnelle correspondant à $=_{\calR/E}$.
+
+  Une sorte~$\tau$ est dégénérée dans $\calR\cup E$ ssi elle est dégénérée
+  dans~$E$.
+\end{prop}
+\begin{dem}
+  Soit $x$, $y$ deux variables distinctes de sorte~$\tau$.  Comme
+  $\calR$ est $E$-terminant, $x$ et $y$ sont en forme $E$-normale.  Si
+  $x =_{\calR/E} y$, par $E$-confluence, on a donc $x=_E y$ et $\tau$
+  est dégénérée dans $E$. La réciproque est évidente du fait que
+  $(=_E) \subseteq (=_{\calR/E})$.
+\end{dem}
+
+En particulier, un système de réécriture convergent $\calR$ n'a donc
+pas de sorte dégénérée. Notons toutefois qu'une sorte $\tau$ peut
+être encore % partiellement
+dégénérée en ce qui concerne les termes
+clos: pour tous $S,T \in \calF[\emptyset]$ de sorte $\tau$, $S=_\calR
+T$. (Considérer une signature contenant une seule constante.)
+
+\section{Problèmes équationnels et complexité} \label{sec:problemes_eq}
+
+Soit $E$ une théorie équationnelle sur $\calF[\calX]$. Le \emph{problème du mot} sur $E$ est le problème algorithmique consistant,
+étant donnés deux termes clos $T,S \in \calF[\emptyset]$, à décider si $T=_ES$.
+
+Le \emph{problème de l'unification modulo $E$} (ou encore \emph{$E$-unification}) est le problème algorithmique consistant, étant
+donnés deux termes $T,S \in \calF[\calX]$, à décider s'il existe une
+substitution $\sigma$ telle que $T\sigma=_ES\sigma$.
+
+Pour étudier la complexité de ces deux problèmes ---~et plus
+généralement de tout problème algorithmique sur des termes~---, il est
+nécessaire % en toute rigueur 
+de spécifier une représentation concrète
+des $n$-uplets (ou ensembles) de termes sous forme de chaînes de bits. Cette
+représentation conditionne notamment la notion de taille pour une
+instance du problème.
+
+Une première représentation possible est celle des $n$-uplets
+d'arbres étiquetés sans partage (voir figure~\ref{fig:termes_sans_partage}).
+\begin{figure}
+  \centering
+  \medskip
+  \psset{levelsep=20pt,nodesep=2pt}
+
+  \begin{minipage}{3cm}
+    \pstree{\Tr{$g$}}{
+    \TR{$x$}
+    \pstree{\Tr{$h$}}{\TR{$x$}}
+    }
+  \end{minipage}
+  \begin{minipage}{4cm}
+    \pstree{\Tr{$f$}}{
+      \pstree{\Tr{$g$}}{
+        \pstree{\Tr{$h$}}{\TR{$x$}}
+        \pstree{\Tr{$h$}}{\TR{$x$}}
+      }
+      \pstree{\Tr{$h$}}{\TR{$y$}}
+      \TR{$y$}
+    }
+  \end{minipage}
+  \medskip
+  \caption{Les termes $g(x,h(x))$ et $f(g(h(x),h(x)),h(y),y)$
+    sous forme d'arbres sans partage}
+  \label{fig:termes_sans_partage}
+\end{figure}
+%
+Lorsque la signature $(\calT,\calF)$ et l'ensemble de variables
+$\calX$ sont finis, une notion de taille de problème adaptée est alors
+la somme du nombre de noeuds et de feuilles utilisés pour représenter
+chaque terme. Étant donné un terme $T$, on note $|T| \eqdef \card(\pos(T))$
+la taille de $T$ pour cette représentation.
+% \[ |x| \eqdef 1 \qquad |f(T_1, \ldots, T_n)| \eqdef 1 + \sum_{i=1}^{n} |T_i| \]
+
+Une seconde représentation est celle des graphes dirigés acycliques
+(pointés)% (DAG en Anglais)
+, c'est-à-dire des arbres avec partage
+total (figure~\ref{fig:termes_avec_partage}).
+\begin{figure}
+  \centering
+  \medskip
+  \psset{levelsep=20pt,nodesep=2pt}
+
+  \rnode{A}{$g$}
+  \hspace{1cm}
+  \pstree{\Tr{\rnode{E}{$f$}}}{
+     \pstree{\Tr{\rnode{F}{$g$}}}{
+        \pstree{\Tr{\rnode{B}{$h$}}}{\TR{\rnode{C}{$x$}}}
+      }
+      \pstree{\Tr{$h$}}{\TR{\rnode{D}{$y$}}}
+    }
+  \ncarc[angleA=-45]{A}{B}
+  \nccurve[angleA=-135,angleB=180]{A}{C}
+  \nccurve[angleA=0,angleB=0]{E}{D}
+  \nccurve[angleA=0]{F}{B}
+  \medskip
+  \caption{Les termes $g(x,h(x))$ et $f(g(h(x),h(x)),h(y),y)$
+    sous forme d'arbres avec partage total}
+  \label{fig:termes_avec_partage}
+\end{figure}
+%
+Pour une signature et un ensemble de variable finis, une notion de
+taille acceptable pour cette représentation est le nombre de noeuds et
+de feuilles dans le graphe global, ce qui correspond au nombre de
+sous-termes distincts dans le problème en entrée.  Étant donné un
+terme $T$ (ou plus généralement un $n$-uplet ou un ensemble de
+termes), on note $|T|_{\st}$ le nombre de sous-termes distincts de
+$T$:
+\[ |T|_{\st} \eqdef \card(\st(T)) \]
+
+Dans le cas d'une signature infinie ou d'un ensemble de variables
+infini (comme nous le supposons dans le reste du document), les
+notions précédentes ne sont pas rigoureusement adaptées à leur codage
+respectif. En effet, celles-ci ne prennent pas en compte la taille des
+noms de variables ni de symboles de fonction. Toutefois dans la
+suite nous nous conformons à l'usage répandu et ignorons la taille
+des noms de symboles dans les analyses de complexité.  Ceci est
+généralement justifié par le fait que les problèmes considérés ne
+distinguent qu'un nombre fini de classes de symboles~---~les symboles
+d'une même classe pouvant être renommés arbitrairement.
+%  En
+% particulier, l'arité des symboles des signatures considérées par la
+% suite est supposée bornée par un certain entier $k_{\max}$.
+
+\section{Remplacements modulo \texorpdfstring{$E$}{E} et symboles libres}
+\label{sec:remplacements}
+
+Nous présentons maintenant une caractérisation de la notion de
+symboles libres en terme de remplacements modulo $E$.
+
+Soit $E$ une théorie équationnelle sur $\calF[\calX]$.
+%\begin{defn}[Remplacement modulo $E$]
+Nous appelons \emph{remplacement élémentaire modulo $E$} une expression
+\[\rho = \{ S \mapsto_E S'\}\] où $S,S'\in \calF[\calX]$ sont de même
+sorte et $S = h(U_1,\ldots,U_{m})$ n'est pas une
+variable. L'application d'un remplacement élémentaire $\rho = \{
+h(U_1,\ldots,U_{m}) \mapsto_E S'\}$ sur un terme $T$, notée $T\rho$,
+est définie inductivement par
+\begin{eqnarray*}
+  x\rho &=& x\\
+  f(T_1,\ldots, T_k) &=& \begin{cases}
+    S' & \text{ si } f=h, k=m \text{ et } \forall i, T_i =_E U_i \\
+    f(T_1 \rho, \ldots, T_k \rho) &\text{ sinon.}
+\end{cases}
+\end{eqnarray*}
+%\end{defn}
+Plus généralement, un \emph{remplacement modulo $E$} est une expression
+\[\rho = \{ S_1 \mapsto_E S_1',\ldots,S_n \mapsto_E S_n'\}\] où chaque
+$S_i = h_i(U^i_1,\ldots,U^i_{m_i})$ est un terme non variable de même
+sorte que $S_i'$, et pour tout $i\neq j$, $h_i = h_j$ implique
+l'existence d'un indice $1 \leq p \leq m_i$ tel que $U^i_p \neq_E
+U^j_p$. L'application d'un remplacement à un terme généralise celle
+des remplacements élémentaires de la manière attendue. (La seconde
+condition assure la non-ambiguïté de l'application.)
+% ** problème: "domaine" v.s. "support" ? **
+%   On appelle \emph{%   domaine} d'un remplacement $\rho$ l'ensemble des termes
+% potentiellement remplacés:
+% \[\dom(\rho) \eqdef \{ h_i(T_1,\ldots, T_{m_i}) \;|\; 1\leq i \leq
+% n,\quad \forall 1 \leq j \leq m_i,\;T_j =_E U^i_j \}\] avec les
+% notations précédentes.
+% On appelle \emph{support} de $\rho$ l'ensemble $\supp(\rho)=\{T \,|\,T\rho \neq T\}$
+
+Lorsque $=_E$ est l'égalité ou que les termes %sources
+$S_i$ sont des constantes, on retrouve la notion usuelle de
+remplacement (pour une stratégie en largeur d'abord).  Dans ce cas, on
+écrit simplement $\rho = \{S_1 \mapsto S_1',\ldots,S_n \mapsto S_n'\}$.
+
+\begin{exemple}\label{ex:rho}
+  À titre d'exemple, considérons la signature non sortée $\calF$
+  comprenant un symbole binaire infixe $\xor$ et un symbole binaire
+  $\ffun$, munie de la théorie équationnelle $E$ du OU exclusif pour
+  $\xor$, c'est-à-dire engendrée par
+  \begin{align*}
+    x\xor y &\eqq y \xor x \qquad & x\xor (y \xor z) &\eqq (x\xor y) \xor z\\
+    x\xor 0 &\eqq x \qquad & x\xor x &\eqq 0
+  \end{align*}
+  Soit $\rho = \{ \ffun(x, y) \mapsto_E x \}$.
+  On a par exemple:
+  \begin{eqnarray*}
+    \ffun(\ffun(x \xor 0,\, y),\, 0 \xor \ffun(x,\, y)) \rho &=_E& \ffun(x, \,0 \xor x)\\
+    \ffun(\ffun(x \xor 0,\, y) \xor y,\, z) \rho &=_E& \ffun(x\xor y,\,z)
+  \end{eqnarray*}
+\end{exemple}
+
+Comme le montre le premier exemple ci-dessus, en général, tous les
+termes égaux modulo $E$ à un élément $S_i$ du domaine de $\rho$ ne
+sont pas nécessairement remplacés: intuitivement $E$ ne s'applique
+qu'en dessous du symbole de tête de $S_i$. Cette particularité s'avère
+essentielle pour les utilisations de cette notion.  Notamment, nous
+pouvons maintenant caractériser les symboles libres de manière
+syntaxique \emph{et} sémantique.
+
+\begin{thdef}[Symboles libres]\label{thdef:symb_libre}
+  Soit $h \in \calF$. Les conditions suivantes sont équivalentes:
+  \begin{enumerate}[(1)]
+  \item Il existe un ensemble d'équations $E_0 \subseteq E$ générant
+    $E$ tel que pour toute équation $(T\eqq S) \in E_0$, $h$ n'apparaît
+    pas dans $T$ ni $S$.
+  \item Pour tous termes $T$, $S$ % de même sorte
+    et $S_1=h(U_1,\ldots,U_m)$, et toute variable $x$ de même sorte que
+    $S_1$, $T=_E S$ implique $T \{S_1 \mapsto_E x\} =_E S \{S_1
+    \mapsto_E x\}$.
+%   \item Pour tous termes $T$, $S$% de même sorte
+%     , et remplacement $\rho = \{S_1 \mapsto_E S_1',\ldots, S_n \mapsto_E
+%     S_n'\}$ tel que tous les $S_i$ ont pour symbole de tête $h$, $T=_E
+%     S$ implique $T \rho =_E S \rho$.
+  \end{enumerate}
+  Un symbole de fonction $h$ est dit \emph{libre} dans $E$ s'il vérifie
+  l'une des conditions ci-dessus.
+\end{thdef}
+% Notons que lorsque (1) est vérifiée et que $\rho = \{S_1 \mapsto_E x\}$ a
+% pour image une variable $x \not \in \var(T,S)$, on a
+% l'équivalence \[T=_E S \Leftrightarrow T \{S_1 \mapsto_E x\} =_E S
+% \{S_1 \mapsto_E x\}.\] On peut donc voir le point~(2) comme un
+% résultat d'interpolation. %** ref
+
+% \begin{exemple}
+% Reprenons la théorie équationnelle de l'exemple~\ref{ex:rho}.
+% Considérons l'équation
+% \[ \ffun(x, y) \xor y =^?_E x \xor \ffun(x, x) \] Soit $\sigma$ une
+% solution, c'est-à-dire une substitution vérifiant
+% \[(\ffun(x, y) \xor y)\sigma =_E (x \xor \ffun(x,
+% x))\sigma\]
+% Sachant que $\ffun$ est un symbole libre au sens de~(1), le point~(2)
+% du théorème précédent implique
+% \[u \xor y\sigma\rho =_E x\sigma\rho \xor \ffun(x, x)\sigma\rho \]
+%  avec $\rho =
+% \{ \ffun(x\sigma, y\sigma) \mapsto_E u\}$.
+% \end{exemple}
+
+\begin{dem}
+%  Clairement, $(3) \Rightarrow (2)$.
+  Montrons que $(1) \Rightarrow (2)$. %(3)$.
+  Soit $\calR =
+  \calR(E_0)$ le système de règles associé à $E_0$. Par récurrence sur
+  longueur de la dérivation $T =_\calR S$, il suffit de traiter le cas
+  où $T \rightarrow_\calR S$ (par exemple).
+
+  Soit $l \rightarrow r \in \calR$ (\emph{i.e.} $l\eqq r \in E_0$), $p \in
+  \pos(T)$ et $\sigma$ tels que $T|_p = l\sigma$ et $S =
+  T[r\sigma]_p$. Si $p$ est une position strictement en dessous d'une
+  position de remplacement dans $T$, % \emph{i.e.} $p \not \in \pos(T \rho)$,
+  alors par définition des remplacements modulo $E$, $T\rho = S\rho$.
+
+  Sinon, % $p \in \pos(T \rho)$. Autrement dit,
+  le remplacement $\rho$ ne s'applique pas
+  en $p$ ni au-dessus de $p$ dans $T$. On a alors
+  \[(T\rho)|_p = (T|p) \rho = (l \sigma) \rho = l (\sigma \rho)\] où
+  $\sigma \rho$ désigne l'application de $\rho$ à $\sigma$ ($\forall
+  x\in\calX, x (\sigma \rho) \eqdef (x \sigma) \rho$), la dernière
+  égalité étant due au fait que $h$ n'apparaît pas dans $l$.
+
+  De même, $S\rho = (T\rho)[(r\sigma)\rho]_p = (T\rho)[r (\sigma
+  \rho)]$. Par conséquent, $T\rho =_E S\rho$.
+
+  \paragraph{$(2) \Rightarrow (1)$.} Pour chaque équation $T\eqq S \in E$, on
+  définit une équation $\alpha(T\eqq S) \in E$ par induction sur le nombre
+  de symboles $h$ dans $T$ et $S$:
+  \begin{itemize}
+  \item Si $h$ n'apparaît pas, on prend $\alpha(T\eqq S) \eqdef (T\eqq S)$.
+  \item Sinon, soit $S_1=h(U_1,\ldots,U_m)$ un sous-terme de $T$ ou
+    $S$, et $x$ une variable n'apparaissant pas dans $T$ et
+    $S$. Sachant que l'équation $T\{S_1 \mapsto_E x\} \eqq  S\{S_1
+    \mapsto_E x\})$ est bien dans $E$ par (1) et qu'elle comporte
+    strictement moins d'occurrences de $h$ que $T \eqq  S$, on peut
+    définir
+    \[ \alpha(T\eqq S) \eqdef \alpha(T\{S_1 \mapsto_E x\} \eqq  S\{S_1 \mapsto_E x\})\]
+  \end{itemize}
+  Soit $E_0 = \{ \alpha(T \eqq  S) \;|\; T\eqq S \in E \}$.  Comme
+  chaque $T \eqq  S$ est une instance de $\alpha(T \eqq  S)$, $E_0$
+  génère bien $E$. Or, par construction, $h$ n'apparaît pas dans $E_0$.
+\end{dem}
+
+En utilisant la caractérisation précédente, nous pouvons maintenant
+établir deux propriétés attendues des symboles libres.
+\begin{cor}\label{cor:symb_libre1}
+  Soit $h$ un symbole libre dans $E$. Soit $h(T_1, \ldots, T_n)$ et
+  $h(T_1', \ldots, T_n')$ deux termes d'une même sorte non dégénérée
+  $\tau$. On a l'équivalence suivante:
+  \[h(T_1, \ldots, T_n) =_E h(T_1', \ldots, T_n') \quad \Leftrightarrow
+  \quad \forall i,\; T_i =_E T_i'\]
+\end{cor}
+\begin{dem}
+  L'implication $\Leftarrow$ est évidente. Pour la réciproque
+  $\Rightarrow$, supposons par contradiction qu'il existe $i_0$ tel
+  que $T_{i_0} \neq_E T'_{i_0}$ et que $h(T_1, \ldots, T_n) =_E
+  h(T_1', \ldots, T_n')$. Soient $x$ et $x'$ deux variables fraîches
+  distinctes de sorte~$\tau$. Appliquons le point~(2) de la
+  caractérisation précédente à cette égalité successivement avec
+  $\rho_1=\{h(T_1, \ldots, T_n) \mapsto_E x\}$ et
+  $\rho_2=\{h(T_1'\rho_1, \ldots, T_n'\rho_1) \mapsto_E x'\}$. On
+  obtient $x =_E x'$, si bien que la sorte $\tau$ est dégénérée;
+  contradiction.
+\end{dem}
+% rem possible: autre interpretation de {h(T_1...) -> x} lorsque h est libre.
+
+\begin{cor}\label{cor:symb_libre2}
+  Soit $h$ un symbole libre dans $E$. Soit $T=h(T_1, \ldots, T_n)$ et
+  $T'$ deux termes d'une même sorte non dégénérée $\tau$. Si $h$ n'apparaît
+  pas dans $T'$ alors $T \neq_E T'$.
+\end{cor}
+\begin{dem}
+  Supposons par contradiction que $T =_E T'$. Soit $x$ une variable
+  fraîche de sorte~$\tau$. Par le théorème~\ref{thdef:symb_libre}, on
+  a $x =_E T'\{T \mapsto_E x\}$. Or, comme $h$ n'apparaît pas dans
+  $T'$, $T'\{T \mapsto_E x\} = T'$. Sachant que $x
+  \not\in\var(T')$, l'équation $x =_E T'$ implique que $\tau$ est
+  dégénérée; contradiction.
+\end{dem}
+
+Pour finir, nous décrivons un renforcement du
+théorème~\ref{thdef:symb_libre} dans le cas d'un ensemble de symboles
+libres et d'un remplacement arbitraire.
+\begin{prop}\label{prop:symb_libre}
+  Soit $\rho = \{S_1 \mapsto_E S_1',\ldots,S_n \mapsto_E S_n'\}$ un
+  remplacement modulo $E$ tel que tous les symboles de tête des $S_i$
+  soient libres dans $E$. Alors pour tous termes $T$ et $S$%  de même
+%   sorte
+  , $T=_ES$ implique $T \rho =_E S \rho$.
+\end{prop}
+\begin{dem}
+  La démonstration est identique à la preuve de $(1)\Rightarrow(2)$ %(3)
+  du théorème~\ref{thdef:symb_libre}.
+\end{dem}
+
+Un cas particulier des trois énoncés précédents ---~que nous
+utiliserons abondamment dans les chapitres suivants~--- est celui des
+constantes libres. Le premier corollaire~\ref{cor:symb_libre1}
+signifie que si $n$ et $n'$ sont des constantes libres de sorte
+non dégénérée, alors $n =_E n'$ ssi $n = n'$. Le second
+corollaire~\ref{cor:symb_libre2} implique que si $n$ est une constante
+libre de sorte non dégénérée, alors pour tout terme $T$ ne
+contenant pas $n$, on a $n \neq_E T$. Enfin, la
+proposition~\ref{prop:symb_libre} signifie que $E$ %une théorie équationnelle
+est stable par remplacement (simultané) de
+constantes libres par des termes arbitraires.
+
+Finalement, notons que le point~(2) de la définition des symboles
+libres (théorème~\ref{thdef:symb_libre}) peut être vu comme une
+propriété d'interpolation: lorsque $x \not \in \var(T,S)$, prouver
+$T=_E S$ équivaut à prouver $T\{S_1 \mapsto x\} =_E S\{S_1 \mapsto
+x\}$. Nous proposons une généralisation de cette propriété à des
+symboles de certaines signatures %disjointes
+dans le
+chapitre~\ref{chap:applications_justif} %\ref{sec:appl_etude_prelim}
+(lemme~\ref{lem:interpolation}).
+
+\section{Présentation canonique d'une théorie
+  convergente}\label{sec:syst_canoniques}
+
+Appelons \emph{théorie convergente} une théorie équationnelle
+engendrée par un système de réécriture convergent. Parmi les systèmes
+générant une théorie $E$, il est classique de distinguer les systèmes
+\emph{interréduits} et \emph{canoniques} au sens suivant.
+
+\begin{defn}
+Un système de réécriture $\calR$ est \emph{interréduit} lorsque pour
+toute règle $l \rightarrow r$ dans~$\calR$, $r$ est $\calR$-réduit et
+$l$ est $(\calR-\{l \rightarrow r\})$-réduit. Un système convergent et
+interréduit est dit \emph{canonique}.
+\end{defn}
+
+Il est bien connu % (par exemple~\cite{??})
+que toute théorie convergente est présentable sous forme d'un système
+canonique. Nous utilisons plus loin la version suivante, plus
+précise, de cette propriété.
+
+\begin{prop}\label{prop:syst_canoniques}
+  Soit $\calR$ un système de réécriture convergent. Le système suivant
+  $\calR'$ est convergent, interréduit et engendre la même théorie
+  équationnelle que $\calR$%  (au sens où $(=_\calR)=(=_{\calR'})$ )
+  :
+  \[ \calR' = \{ l \rightarrow (r \downR) \;|\; (l \rightarrow r) \in
+  \calR \text{ et $l$ est $(\calR - \{l \rightarrow r\})$-réduit } \} \]
+\end{prop}
+\begin{dem}
+  Clairement, $\calR'$ est interréduit et $(\rightarrow_{\calR'})
+  \subseteq (\rightarrow_{\calR}^+)$. En particulier, $\calR'$
+  termine.
+  % 
+  Montrons que pour tout $T$, on a $T \rightarrow_{\calR'}^* T\downR$,
+  par induction sur $(T,\rR)$ ($\calR$ étant terminant). Sachant que
+  $(\rightarrow_{\calR'}) \subseteq (\rightarrow_{\calR}^+)$, ceci
+  impliquera en effet à la fois la confluence de $\calR'$ et
+  $(=_\calR)=(=_{\calR'})$.
+
+  Le cas $T=T\downR$ est trivial. Supposons $T \rR T' \rR^* 
+  T\downR$.  Soit $(l \rightarrow r) \in \calR$, $\sigma$ et $p$ tels
+  que $T|_p = l\sigma$ et $T'=T[r\sigma]_p$.
+
+  Si $l$ est $(\calR - \{l \rightarrow r\})$-réduit, en particulier $l
+  \rightarrow (r \downR)$ est dans $\calR'$, et $l
+  \rightarrow_{\calR'}^* (r\downR)$.
+
+  Sinon, il existe $(l' \rightarrow r') \in \calR - \{l \rightarrow
+  r\}$, $\sigma'$ et $q$ tels que $l|_q = l'\sigma'$. Alors, par
+  confluence de $\calR$, $l \rR^* (r\downR)$ et $l \rR l[r'\sigma']_q$
+  impliquent $l[r'\sigma']_q \rR^* (r\downR)$. Or, $\calR$ étant
+  terminant, pour tout $l[r'\sigma']_q \rR^* U$, $U$ ne peut pas être
+  réductible par $l \rightarrow r$. On a donc également $l
+  \rightarrow_{\calR'}^* (r\downR)$.
+
+  Sachant que $T \rR T' \rR^* T\downR$ et $T = T[l\sigma]_p \rR^*
+  T[(r\downR) \sigma]_p$, par confluence de $\calR$, on a $T[(r\downR)
+  \sigma]_p \rR^* T\downR$. Or, $T \rR^+ T[(r\downR)\sigma]_p$, d'où
+  finalement, par hypothèse d'induction \[T \rightarrow_{\calR'}^*
+  T[(r\downR)\sigma]_p \rightarrow_{\calR'}^* T\downR. \qedhere\]
+\end{dem}
+
+Enfin, le résultat technique suivant montre qu'un système de
+réécriture canonique ne comporte pas de symboles libres dans la
+théorie équationnelle associée. Grâce à la proposition précédente, ceci
+nous dispense de distinguer les notions de symbole libre dans un
+système de réécriture et dans une théorie équationnelle.
+
+\begin{prop}\label{prop:symb_libres_syst_canoniques}
+  Soit $E$ une théorie équationnelle engendrée par un système de
+  réécriture canonique $\calR$. Alors, les règles de
+  $\calR$ ne contiennent aucun symbole libre dans $E$.
+\end{prop}
+\begin{dem}
+  Par contradiction, supposons qu'il existe une règle $l \rightarrow
+  r$ dans $\calR$ contenant un sous-terme $T_0 = \hfun(U_1,\ldots,U_n)$
+  tel que $\hfun$ est libre dans $E$.
+
+  Soit $x$ une variable fraîche de même sorte que $T_0$. Posons $l' =
+  l \{T_0 \mapsto_E x\}$, $r' = r \{T_0 \mapsto_E x\}$ et $\mu = \{ x
+  \mapsto T_0\}$.
+
+  Par définition des symboles libres, on a $l' =_E r'$.  De plus,
+  $\calR$ étant interréduit, tous les sous-termes de $r$ et tous les
+  sous-termes stricts de $l$ sont $\calR$-réduits.
+
+  Si $l' = l \{T_0 \mapsto_E x\} = x$ alors $x =_E r'$ implique que la
+  sorte $\tau$ est dégénérée, ce qui contredit la
+  proposition~\ref{prop:degen_conv}. Par conséquent, le remplacement
+  précédent opère uniquement dans les sous-termes de $r$ et dans les
+  sous-termes stricts de $l$. Il est donc syntaxique: $(l' \rightarrow
+  r') = (l \rightarrow r)\{T_0 \mapsto x\}$, de sorte que $l = l'\mu$
+  et $r = r'\mu$.
+
+  Or, par confluence $l' =_E r'$ implique $l' \rR^* \leftarrow_\calR^*
+  r'$. $r=r'\mu$ étant $\calR$-réduit, $r'$ l'est également et $l'
+  \rR^* r'$. Mais, $\calR$ étant terminant, pour tout $l'\rR^* U$, $U$
+  ne contient pas d'instance de $l'$, ni donc de $l=l'\mu$. On en
+  déduit $l' \rightarrow_{\calR-\{l \rightarrow r\}}^* r'$ puis $l
+  \rightarrow_{\calR -\{l \rightarrow r\}}^* r$, ce qui contredit le
+  fait que $\calR$ est interréduit.
+\end{dem}
+
+
+\section{Théories sous-terme-convergentes}
+\label{sec:theories_stc}
+
+Nous terminons ce chapitre par la définition d'une classe de théories
+équationnelles permettant de modéliser de nombreuses primitives
+cryptographiques classiques, notamment les chiffrements de type
+symétrique, asymétrique, probabiliste ou déterministe, les signatures,
+les fonctions de
+hachage~\cite{Abadi_Fournet_POPL01_mobil_values,Blanchet_SSP04_automatic_proofs_strong_secrecy,Abadi_Cortier_ICALP04_deciding_knowledge,Corin_Doumen_Etalle_WISP04_off_line_guessing_attacks}.
+Nous proposons des exemples de telles théories dans les
+chapitres~\ref{chap:specification}
+et~\ref{chap:applications_justif}. Le chapitre~\ref{chap:procedure},
+quant à lui, est dédié à la résolution d'une classe de système de
+contraintes paramétrés par une théorie sous-terme-convergente.
+
+\begin{defn}%[Propriété sous-terme]
+  \label{def:theorie_st}
+  Un système de réécriture $\calR$ a la propriété \emph{sous-terme}
+  lorsque pour toute règle $l \rightarrow r \in \calR$, $r$ est ou
+  bien un sous-terme strict de $l$, ou bien un terme clos en forme
+  $\calR$-normale.
+
+  On appelle \emph{sous-terme-convergent} un système de réécriture
+  convergent ayant la propriété sous-terme.
+
+  Par extension, une théorie équationnelle $E$ est
+  \emph{sous-terme-convergente} ssi elle est engendrée par un système
+  de réécriture sous-terme-convergent.
+\end{defn}
+
+Cette définition s'inspire de celle proposée par M.~Abadi et
+V.~Cortier~\cite{Abadi_Cortier_ICALP04_deciding_knowledge}. La
+différence entre les deux définitions réside dans le fait que, dans le
+cas où $r$ n'est pas un sous-terme de $l$, nous autorisons ici un
+terme clos, $\calR$-normal $r$ arbitraire plutôt qu'une constante.
+Par rapport à la définition donnée dans un premier
+article~\cite{Baudet_CCS05_deciding_security}, nous supprimons
+également une restriction mineure sur ce même $r$ (à savoir: les
+symboles de $r$ sont pris dans un sous-ensemble fixé $\calFpub
+\subseteq \calF$).
+
+Une autre classe de théories équationnelles, appelées \emph{publiques-effondrantes} (\emph{public collapsing}) est proposée par S.~Delaune et
+F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}.
+Étant donné un sous-ensemble de symboles $\calFpub \subseteq \calF$,
+dits \emph{publics}, un
+système de réécriture $\calR$ est \emph{public-effondrant} ssi pour toute règle $l \rightarrow r \in \calR$, les conditions suivantes sont vérifiées:
+\begin{enumerate}
+\item $r \neq l$ et au choix $r \in \var(l)$ ou $r \in
+  \calFpub[\emptyset]\downR$ est un terme public, clos et $\calR$-réduit;
+\item si $l = f(l_1, \ldots, l_n)$ et $f \in \calFpub$, alors pour
+  tout sous-terme strict de $l$ de la forme $g(t_1, \ldots, t_m)$ où
+  $g \in \calFpub$, on a ou bien $g(t_1, \ldots, t_m)\in
+  \calFpub[\emptyset]\downR$ ou il existe $j$ tel que $t_j=r$.
+\end{enumerate}
+Enfin, une théorie est \emph{publique-effondrante} ssi elle est engendrée
+par un système de réécriture convergent et public-effondrant.
+
+Ces définitions impliquent que tout système de réécriture
+public-effondrant a en particulier la propriété sous-terme, ou encore
+que toute théorie publique-effondrante est sous-terme-convergente.
+
+Inversement, certaines systèmes de réécriture sous-terme-convergents
+ne sont pas publics-effondrants. C'est le cas par exemple des
+modélisations suivantes, respectivement du chiffrement
+asymétrique\footnote{Dans le cas du chiffrement asymétrique, S.~Delaune
+  et
+  F.~Jacquemard~\cite{Delaune_Jacquemard_CCS04_decision_procedure_explicit_destructor}
+  proposent une modélisation différente à l'aide d'un symbole privé
+  involutif $(\_)^{-1}$.}, de la signature et d'un symbole idempotent~$\hfun$:
+\begin{eqnarray*}
+  \calR_1 &=& \{ \pdec(\penc(x, \pub(y)), y, z) \rightarrow x \} \\
+  \calR_2 &=& \{ \symbfun{check}(\symbfun{sig}(x,y,z), \pub(y)) \rightarrow \ok \} \\
+  \calR_3 &=& \{ \hfun(\hfun(x)) \rightarrow \hfun(x) \}
+\end{eqnarray*}
+les symboles mentionnés étant publics.
+
+Nous établissons maintenant plusieurs propriétés utiles des théories
+ou systèmes sous-terme-convergents. La première concerne leur terminaison.
+
+\begin{prop}\label{prop:term_theorie_st}
+  Tout système de réécriture $\calR$ ayant la propriété sous-terme est
+  terminant. En particulier, un tel système est convergent ss'il est
+  localement confluent.
+\end{prop}
+\begin{dem}
+  Pour tout terme $T$, on note $\mu(T)$ le nombre de positions $p \in \pos(T)$
+  telles $T|_p$ n'est pas en forme $\calR$-normale.
+  Montrons que $T \rR T'$ implique $\mu(T) > \mu(T')$.
+
+  En effet, soit $p \in \pos(T)$, $l\rightarrow r \in \calR$ et
+  $\sigma$ tels que $T|_p = l\sigma$ et $T'=T[r\sigma]_p$.  Si
+  $r\sigma = r \in \calF[\emptyset]$ est $\calR$-normal, alors $\mu(T') \leq
+  \mu(T)-1$. Sinon, $r\sigma$ étant un sous-terme strict de $l\sigma$,
+  on a également $\mu(T') \leq \mu(T) - 1$.
+\end{dem}
+
+Notons que la propriété sous-terme n'implique pas la
+confluence, comme le montre l'exemple suivant:
+\begin{equation*}
+  \calR_4 = \{ \ffun(\gfun(x)) \rightarrow \cst a, \quad \gfun(\ffun(x)) \rightarrow \cst b\}
+\end{equation*}
+vérifie $\ffun(\gfun(\ffun(\cst c))) \rightarrow_{\calR_4} \cst a$ et
+$\ffun(\gfun(\ffun(\cst c))) \rightarrow_{\calR_4} \ffun(\cst b)$.
+
+Enfin, les propositions~\ref{prop:syst_canoniques}
+et~\ref{prop:symb_libres_syst_canoniques} de la section précédente
+s'appliquent aux théories sous-terme-convergentes de la manière
+suivante.
+
+\begin{prop}\label{prop:presentation_theorie_st}
+  Soit $E$ une théorie équationnelle engendrée par un système de
+  réécriture sous-terme-convergent $\calR$. Le système de réécriture
+  \begin{eqnarray*}
+    \calR' &=& \{ l \rightarrow (r \downR) \;|\; (l \rightarrow r) \in
+    \calR \text{ et $l$ est $(\calR - \{l \rightarrow r\})$-réduit } \}\\
+    &=& \{ (l \rightarrow r) \in
+    \calR \;|\; \text{$l$ est $(\calR - \{l \rightarrow r\})$-réduit } \}
+  \end{eqnarray*}
+  est sous-terme-convergent, interréduit et engendre $E$.
+%
+  De plus, $\calR'$ ne contient aucun symbole libre de $E$.
+\end{prop}
+\begin{dem}
+  D'après les propositions~\ref{prop:syst_canoniques}
+  et~\ref{prop:symb_libres_syst_canoniques}, il reste uniquement à
+  vérifier que $\calR'$ a la propriété sous-terme. Or, pour tout $l
+  \rightarrow r$ dans $\calR$, si $r$ n'est pas $\calR$-réduit, alors
+  $r$ est un sous-terme strict de $l$, qui n'est donc pas $(\calR -
+  \{l \rightarrow r\})$-réduit.
+\end{dem}
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "main"
+%%% End: 

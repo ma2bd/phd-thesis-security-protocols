@@ -1,0 +1,246 @@
+% ------- macros générales ------
+
+%\newcommand{\graybg}[1]{\colorbox[gray]{0.4}{#1}}
+%\newcommand{\bkldots}{\linebreak[0]\ldots}
+\newcommand{\thickhrule}{\rule{\linewidth}{3pt}\\}
+\newcommand{\kwd}[1]{\index{#1}#1}
+\newcommand{\defkwd}[1]{\index{#1}\emph{#1}}
+\newcommand{\mathkwd}[1]{\index{\ensuremath{#1}}\ensuremath{#1}}
+
+\newenvironment{disparray}[2][1]%
+ {\def\arraystretch{#1}\everymath{\displaystyle\everymath{}}\array{#2}}%
+ {\endarray}
+
+\renewenvironment{leftbar}{%
+  \def\FrameCommand{\vrule width 0.1pt \hspace{10pt}}%
+  \MakeFramed {\advance\hsize-10pt \FrameRestore}}%
+ {\endMakeFramed}
+% \shadowsize2pt
+% \newenvironment{shadowframe}{%
+%   \def\FrameCommand{\shadowbox}%
+%   \MakeFramed {\advance\hsize-\width \FrameRestore}}%
+%  {\endMakeFramed}
+
+%\newcommand{\case}[1]{\noindent \underline{#1}}
+\newcommand{\case}[1]{\noindent {\bf #1}}
+
+\newcommand{\eqnarrayqedhere}{\par\vspace*{-2.1em}\qedhere}
+
+%vecteurs
+% \def\vec#1{\mathchoice{\mbox{\boldmath$\displaystyle#1$}}
+% {\mbox{\boldmath$\textstyle#1$}}
+% {\mbox{\boldmath$\scriptstyle#1$}}
+% {\mbox{\boldmath$\scriptscriptstyle#1$}}}
+
+% ------ notations ------
+
+% --- divers ---
+%\newcommand{\eqdef}{\stackrel{\text{\textsl{déf}}}{=}}
+%\newcommand{\eqdef}{\stackrel{d\acute e\hspace{-.08em}f}{=}}
+\newcommand{\eqdef}{\stackrel{\vartriangle}{=}}
+%\newcommand{\bigcross}{{\diagup \hspace{-0.9em} \diagdown }}
+% \newcommand{\lbb}{\mbox{\textnormal{[\hspace{-.15em}[}}}
+% \newcommand{\rbb}{\mbox{\textnormal{]\hspace{-.15em}]}}}
+% \newcommand{\ncalS}{\diagup\hspace{-0.75em}\mathcal{S}\,}
+%\newcommand{\eqxrightarrow}[1]{\xrightarrow[\!=\atop]{#1}}
+%\newcommand{\eqxrightarrow}[1]{\xrightarrow[\genfrac{}{}{0pt}{}{=}{}]{#1}}
+%\newcommand{\eqxrightarrow}[1]{\xrightarrow[\scriptscriptstyle =]{#1}}
+%\newcommand{\neqxrightarrow}[1]{\xrightarrow[\scriptscriptstyle \neq]{#1}}
+%\newcommand{\sqleq}{\sqsubseteq}
+%\newcommand{\sqgeq}{\sqsupseteq}
+\newcommand{\sqequiv}{\sqsubseteq \hspace{-0.7em} \sqsupseteq}
+%\newcommand{\approxz}{\approx^{\circ}}
+\newcommand{\eqq}{\,\dot=\,}
+
+% --- pi calcul ---
+\newcommand{\emit}[1][]{\ensuremath{\hspace{-2pt}\downarrow_{#1}}}
+\newcommand{\barb}[1][]{\ensuremath{\hspace{-1pt}\Downarrow_{#1}}}
+\newcommand{\notemit}[1][]{\ensuremath{\hspace{-2pt}\downarrow_{#1}}}
+\newcommand{\notbarb}[1][]{\ensuremath{\diagup\hspace{-10pt}\Downarrow_{#1}}}
+\newcommand{\leqmay}{\ensuremath{\sqsubseteq_{\text{may}}}}
+\newcommand{\geqmay}{\ensuremath{\sqsupseteq_{\text{may}}}}
+\newcommand{\congmay}{\ensuremath{\cong_{\text{may}}}}
+\newcommand{\congb}{\ensuremath{\cong_{\text{b}}}}
+\newcommand{\congbf}{\ensuremath{\cong_{\text{bf}}}}
+\newcommand{\diff}{\operatorname{diff}}
+\newcommand{\congsel}{\ensuremath{\cong_{\text{diff}}}}
+\newcommand{\congnam}{\ensuremath{\cong_{\text{n}}}}
+\newcommand{\bi}[1]{#1^{%\scriptscriptstyle
+    2}}
+
+% --- réécriture ---
+\newcommand{\ded}{\ensuremath{\rhd}}
+\newcommand{\cded}{\ensuremath{\rhd^?}}
+\newcommand{\qded}{\ensuremath{\bowtie}} % => \eqq ??
+\newcommand{\eqR}{\ensuremath{=_\mathcal{R}}}
+\newcommand{\eqE}{\ensuremath{=_E}}
+\newcommand{\neqR}{\ensuremath{\neq_\mathcal{R}}}
+\newcommand{\neqE}{\ensuremath{\neq_E}}
+\newcommand{\ceq}{\ensuremath{=^?}}
+\newcommand{\ceqR}{\ensuremath{=_\mathcal{R}^?}}
+\newcommand{\ceqE}{\ensuremath{=_E^?}}
+\newcommand{\cneq}{\ensuremath{\neq^?}}
+\newcommand{\cneqR}{\ensuremath{\neq_\mathcal{R}^?}}
+\newcommand{\cneqE}{\ensuremath{\neq_E^?}}
+\newcommand{\downR}{\ensuremath{\hspace{-2pt}\downarrow_{\mathcal{R}}}}
+\newcommand{\rR}{\ensuremath{\rightarrow_{\cal R}}}
+\newcommand{\rRE}{\ensuremath{\rightarrow_{{\cal R}/{E}}}}
+\newcommand{\eqRE}{\ensuremath{=_{{\cal R}/{E}}}}
+\newcommand{\downRE}{\ensuremath{\hspace{-2pt}\downarrow_{\mathcal{R}/E}}}
+\newcommand{\Eenc}{{E_{\symbfun{enc}}}}
+\newcommand{\Egrp}{{E_{\symbfun{G}}}}
+\newcommand{\xor}{\oplus}
+\newcommand{\rxor}{\rightarrow_{\xor}}
+\newcommand{\Exor}{{E_{\xor}}}
+\newcommand{\rsym}{\rightarrow_{\symbfun{sym}}}
+\newcommand{\Esym}{{E_{\symbfun{sym}}}}
+
+% --- math ---
+\newcommand{\Z}{{\ensuremath \mathbb{Z}}}
+\newcommand{\Ftwo}{{\ensuremath \mathbb{F}_2}}
+
+% --- crypto ---
+\newcommand{\opensem}{[\![} %\llbracket ?
+\newcommand{\closesem}{]\!]}
+\newcommand{\concsem}[2][]{{\ensuremath \opensem #2 \closesem_{#1}}}
+\newcommand{\idealsem}[2][]{{\ensuremath \opensem #2 \closesem^{ideal}_{#1}}}
+\newcommand{\valsem}[2][]{{\ensuremath \opensem #2 \closesem^{\operatorname{val}}_{#1}}}
+\newcommand{\cp}{{\ensuremath \eta}} %complexity parameter
+\renewcommand{\Pr}{{\ensuremath \mathbb{P}}}
+\newcommand{\proba}[1]{{\ensuremath \mathbb{P}\left[#1\right]}}
+\newcommand{\probab}[1]{{\ensuremath \mathbb{P}[#1]}}
+\newcommand{\leftproba}{\mathbb{P}\Big[}
+\newcommand{\rightproba}{\Big]}
+\newcommand{\andthen}{\; : \;}
+\newcommand{\comp}{;}
+\newcommand{\Adv}{\operatorname{Adv}}
+% \newcommand{\SPRP}{SPRP}
+% \newcommand{\omSPRP}{$\omega$-SPRP}
+% \newcommand{\IND}[2]{IND-P$#1$-C$#2$}
+% \newcommand{\omIND}[2]{$\omega$-IND-P$#1$-C$#2$}
+
+
+% --- lettres ---
+%\newcommand{\tsigma}{\widetilde\sigma}
+%\newcommand{\tPhi}{\widetilde\Phi}
+\newcommand{\calA}{\ensuremath{\mathcal{A}}}
+\newcommand{\calB}{\ensuremath{\mathcal{B}}}
+\newcommand{\calC}{\ensuremath{\mathcal{C}}}
+\newcommand{\calE}{\ensuremath{\mathcal{E}}}
+\newcommand{\calF}{\ensuremath{\mathcal{F}}}
+\newcommand{\calFpub}{\ensuremath{\mathcal{F}_{\text{pub}}}}
+\newcommand{\calFpriv}{\ensuremath{\mathcal{F}_{\text{priv}}}}
+\newcommand{\calI}{\ensuremath{\mathcal{I}}}
+\newcommand{\calJ}{\ensuremath{\mathcal{J}}}
+\newcommand{\calK}{\ensuremath{\mathcal{K}}}
+\newcommand{\calL}{\ensuremath{\mathcal{L}}}
+\newcommand{\calM}{\ensuremath{\mathcal{M}}}
+\newcommand{\calN}{\ensuremath{\mathcal{N}}}
+\newcommand{\calNpub}{\ensuremath{\mathcal{N}_{\text{pub}}}}
+%\newcommand{\calNpriv}{\ensuremath{\mathcal{N}_{\text{priv}}}}
+\newcommand{\calPe}[1][]{\ensuremath{\mathcal{P}_{\text{e}#1}}}
+\newcommand{\calPa}[1][]{\ensuremath{\mathcal{P}_{\text{a}#1}}}
+%\newcommand{\calPe}{\ensuremath{\mathcal{P}e}}
+%\newcommand{\calPa}{\ensuremath{\mathcal{P}a}}
+\newcommand{\calP}{\ensuremath{\mathcal{P}}}
+\newcommand{\calQ}{\ensuremath{\mathcal{Q}}}
+\newcommand{\calR}{\ensuremath{\mathcal{R}}}
+\newcommand{\calS}{\ensuremath{\mathcal{S}}}
+\newcommand{\calT}{\ensuremath{\mathcal{T}}}
+\newcommand{\calW}{\ensuremath{\mathcal{W}}}
+\newcommand{\calX}{\ensuremath{\mathcal{X}}}
+\newcommand{\calY}{\ensuremath{\mathcal{Y}}}
+
+% ------ opérateurs ------
+
+% --- math et réécriture ---
+\newcommand{\ar}{\operatorname{ar}}
+\newcommand{\var}{\operatorname{var}}
+\newcommand{\sort}{\operatorname{sort}}
+\newcommand{\names}{\operatorname{names}}
+\newcommand{\scope}{\operatorname{scope}}
+\newcommand{\expr}{\operatorname{expr}}
+\newcommand{\param}{\operatorname{par}}
+\newcommand{\maxpar}{\operatorname{maxpar}}
+\newcommand{\maxar}{\operatorname{maxar}}
+\newcommand{\sol}{\operatorname{sol}}
+\newcommand{\dom}{\operatorname{dom}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\card}{\operatorname{card}}
+\newcommand{\pos}{\operatorname{pos}}
+\newcommand{\mgu}{\operatorname{mgu}}
+\newcommand{\st}{\operatorname{st}}
+%\newcommand{\ker}{\operatorname{ker}} %déja défini
+\newcommand{\coker}{\operatorname{coker}}
+\newcommand{\im}{\operatorname{im}}
+\newcommand{\coim}{\operatorname{coim}}
+\newcommand{\eq}{\operatorname{eq}}
+\newcommand{\sat}{\operatorname{sat}}
+\newcommand{\test}{\operatorname{test}}
+\newcommand{\Val}{\operatorname{Val}}
+\newcommand{\cut}{\operatorname{cut}}
+\newcommand{\PPos}{\operatorname{PPos}}
+
+% --- pi calcul ---
+\newcommand{\pif}{\operatorname{if}}
+\newcommand{\pthen}{\,\operatorname{then}}
+\newcommand{\pand}{\;\operatorname{and}\;}
+\newcommand{\por}{\;\operatorname{or}\;}
+\newcommand{\pelse}{\operatorname{else}}
+\newcommand{\pnew}{\operatorname{new}}
+\newcommand{\plet}{\operatorname{let}}
+\newcommand{\pin}{\,\operatorname{in}}
+\newcommand{\pout}[2]{\overline{#1}\langle #2 \rangle}
+\newcommand{\pwait}{\operatorname{wait}}
+
+% --- symboles des termes du premier ordre ---
+\newcommand{\cst}[1]{\mathsf{#1}}
+%\newcommand{\cst}[1]{\operatorname{#1}}
+%\newcommand{\cst}[1]{{#1}}
+\newcommand{\symbfun}[1]{\mathsf{#1}}
+%\newcommand{\symbfun}[1]{\operatorname{#1}}
+\newcommand{\true}{\symbfun{true}}
+\newcommand{\sdec}{\symbfun{sdec}}
+\newcommand{\senc}{\symbfun{senc}}
+\newcommand{\ffun}{\symbfun{f}}
+\newcommand{\gfun}{\symbfun{g}}
+\newcommand{\hfun}{\symbfun{h}}
+\newcommand{\kfun}{\symbfun{k}}
+\newcommand{\dec}{\symbfun{dec}}
+\newcommand{\enc}{\symbfun{enc}}
+\newcommand{\nil}{\symbfun{nil}}
+\newcommand{\tail}{\symbfun{tail}}
+\newcommand{\head}{\symbfun{head}}
+\newcommand{\cons}{\symbfun{cons}}
+\newcommand{\isempty}{\symbfun{isempty}}
+\newcommand{\hash}{\symbfun{h}}
+\newcommand{\pdec}{\symbfun{pdec}}
+\newcommand{\pdecsuccess}{\symbfun{pdec\_success}}
+\newcommand{\penc}{\symbfun{penc}}
+\newcommand{\pub}{\symbfun{pub}}
+\newcommand{\sdecsuccess}{\symbfun{sdec\_success}}
+\newcommand{\fst}{\symbfun{fst}}
+\newcommand{\snd}{\symbfun{snd}}
+\newcommand{\pair}{\symbfun{pair}}
+\newcommand{\ok}{\symbfun{ok}}
+%\newcommand{\cst}{\symbfun}
+\newcommand{\expsymb}{\symbfun{exp}}
+\newcommand{\bad}{\symbfun{bad}}
+\newcommand{\pbegin}{\symbfun{begin}}
+\newcommand{\pend}{\symbfun{end}}
+
+% --- sortes ---
+\newcommand{\List}{\mathit{List}}
+\newcommand{\Coins}{\mathit{Coins}}
+%\newcommand{\Msg}{\mathit{Msg}}
+\newcommand{\Data}{\mathit{Data}}
+%\newcommand{\Bool}{\mathit{Bool}}
+\newcommand{\Hash}{\mathit{Hash}}
+\newcommand{\Key}{\mathit{Key}}
+\newcommand{\SKey}{\mathit{SKey}}
+\newcommand{\EKey}{\mathit{EKey}}
+\newcommand{\DKey}{\mathit{DKey}}
+\newcommand{\Pair}{\mathit{Pair}}
+\newcommand{\SCipher}{\mathit{SCipher}}
+\newcommand{\ACipher}{\mathit{ACipher}}
+%\newcommand{\Passwd}{\mathit{Passwd}}

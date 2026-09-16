@@ -1,0 +1,173 @@
+% \thispagestyle{empty}
+% \newenvironment{dedication}
+%   {\cleardoublepage \thispagestyle{empty} \vspace*{\stretch{1}} \begin{center} \em}
+%   {\end{center} \vspace*{\stretch{3}} \clearpage}
+% \begin{dedication}
+% Your dedication goes here ...
+% \end{dedication}
+
+% \cleardoublepage generates one blank page for the next 'Abstract'
+% to be on an odd page.
+%\thispagestyle{empty} \cleardoublepage
+
+%\pagenumbering{roman} \setcounter{page}{1}
+
+% ---- Résumés ----
+
+%\section*{Résumé\markboth{Résumé}{Résumé}}
+\chapter*{Résumé}
+
+% Sécuriser les communications et les transactions sur un réseau non
+% sécurisé (par ex. Internet) est une tâche délicate relevant
+% des protocoles cryptographiques.
+
+Cette thèse est consacrée au problème de la vérification automatique des
+protocoles cryptographiques d'un point de vue logique et calculatoire.
+
+Dans une première partie, nous abordons la sécurité des protocoles
+dans le cadre logique (<<~formel~>>). Nous montrons tout d'abord
+comment spécifier, dans un langage de processus proche du pi-calcul
+appliqué, différentes propriétés de sécurité des protocoles, en
+particulier: le secret simple, l'authentification et la résistance aux
+attaques par dictionnaire.
+%
+L'originalité de ce langage réside dans l'existence d'une sémantique
+symbolique valable pour toute théorie équationnelle, c'est-à-dire
+quelles que soient les primitives cryptographiques modélisées. Dans le
+cas d'un nombre borné de sessions, grâce à cette sémantique
+symbolique, nous obtenons ensuite la décidabilité dans %la classe
+(co-)NP de toutes les propriétés de sécurité énoncées ci-dessus, pour
+une classe générale de théories équationnelles dites {\em
+  sous-terme-convergentes}.
+
+La seconde partie traite de la justification cryptographique des
+modèles logiques. Il s'agit d'étudier dans quelle mesure l'absence
+d'attaques logiques sur un protocole implique l'existence d'une preuve
+de sécurité dans le modèle cryptographique usuel (dit
+\emph{modèle calculatoire}).
+%
+Nous nous intéressons ici plus particulièrement à une notion formelle
+d'indistinguabilité héritée du pi-calcul appliqué: l'{\em équivalence
+  statique}.  \'Etant donnée une théorie équationnelle $E$ modélisant
+les propriétés algébriques des primitives cryptographiques, deux
+messages sont statiquement équivalents, intuitivement, si et seulement
+s'ils vérifient les mêmes équations (modulo~$E$) du point de vue de
+l'attaquant. Dans un premier temps, nous étudions le lien entre
+l'équivalence statique et l'indistinguabilité cryptographique usuelle
+pour une théorie~$E$ quelconque. Nous utilisons ensuite les techniques
+développées pour montrer la sûreté cryptographique de l'équivalence
+statique pour un ensemble de primitives réalistes comprenant trois
+formes de chiffrement, ainsi que des données vulnérables aux attaques
+par dictionnaire% (par exemple des mots de passe)
+.  Ainsi, dans les conditions % le cadre
+de ce théorème, toute preuve (logique) d'équivalence statique implique
+l'indistinguabilité (cryptographique) des données modélisées.
+
+\subsection*{Mots clés}
+Protocoles cryptographiques, lien entre méthodes formelles et
+cryptographie, théories équationnelles, algèbres de processus.
+% attaques par dictionnaire
+
+
+\selectlanguage{english}
+% % ** chapter* ou section* ou ??
+%\section*{Abstract\markboth{Abstract}{Abstract}}
+\chapter*{Abstract}
+
+This thesis is dedicated to the automatic verification of
+cryptographic protocols in the logical and computational settings.
+
+The first part concerns the security of procotols in the logical
+(``formal'') framework. To begin with, we show how to specify various
+security properties in a concurrent language % of processus ?
+close to the applied pi-calculus. These include notably: simple
+secrecy, authentication, and resistance to dictionary attacks. Our
+language differs from existing work %cryptographic languages
+in so far as it is equipped with a symbolic semantics suitable for any
+equational theory, that is, whatever cryptographic primitives are
+modeled. In the case of a bounded number of sessions, thanks to this
+symbolic semantics, we prove the (co-)NP-decidability of every security property
+in the list above, for a general
+class of equational theories called subterm convergent.
+
+The second part % of this thesis
+deals with the computational soundness of logical models. The main
+question here is to what extent the fact that no logical attack exists
+on a protocol implies that it is provably secure in the usual
+cryptographic model (called the \emph{computational model}). We
+concentrate on static equivalence, a formal notion of
+indistinguishability originating from the applied pi-calculus.  Given
+an equational theory~$E$ representing the algebraic properties of the
+primitives% under consideration
+, static equivalence asks, intuitively, whether an attacker can
+distinguish two messages by exhibiting an equation which holds
+(modulo~$E$) on one message but not on the other.  First, we study the
+relationship between static equivalence and the usual cryptographic
+indistinguishability for any theory~$E$. Then, we use the same
+techniques to show the computational soundness of static equivalence
+for a significant set of primitives, including three kinds of
+encryption as well as data vulnerable to dictionary attacks.
+Therefore, under the conditions of this theorem, any (logical) proof
+of static equivalence between two messages implies their
+(computational) indistinguishability.
+
+\subsection*{Keywords}
+Cryptographic protocols, computational soundness of formal methods,
+equational theories, process algebras.
+
+
+\selectlanguage{francais}
+
+\chapter*{Remerciements\markboth{Remerciements}{Remerciements}}
+
+
+Je tiens à remercier en premier lieu les membres de mon jury.
+
+Jacques Stern a bien voulu en être le président; je l'en remercie
+chaleureusement.
+
+Je tiens également à remercier particulièrement Ralf Küsters et
+Yassine Lakhnech d'avoir accepté la lourde tâche d'être rapporteurs.
+
+Je suis très reconnaissant à Mart\'\i{}n Abadi et à Bruno Blanchet de
+m'avoir fait l'amitié et l'honneur
+de participer à mon jury, ainsi que pour leurs nombreux commentaires
+sur le manuscrit.
+
+Je tiens enfin à remercier Jean Goubault-Larrecq pour ses
+encouragements et ses conseils précieux tout au long de ma thèse,
+ainsi que pour le temps accordé à la relecture de ce document.
+
+\medskip Cette thèse doit beaucoup aux collaborations et aux
+discussions fructueuses que j'ai pu entretenir avec Véronique Cortier,
+Mart\'\i{}n Abadi, Steve Kremer, Bogdan Warinschi, Cédric Fournet,
+Bruno Blanchet, David Lubicz, Yassine Lakhnech, Laurent Mazaré,
+Stéphanie Delaune, Florent Jacquemard, et plus généralement les
+membres du projet SECSI\@. Je les en remercie vivement.
+
+\medskip 
+Mon travail a beaucoup bénéficié de l'atmosphère
+sympathique et studieuse du LSV, dont je remercie amicalement tous les
+membres. Je tiens également à remercier chaleureusement mes collègues
+de la DCSSI pour leur patience et leur compréhension pendant la
+(difficile!) phase finale de rédaction de ce manuscrit.
+
+\medskip
+Enfin, je remercie ma famille et mes amis pour
+leur aide et leur soutien précieux durant ces années bien remplies.
+
+% ---- Table des matières ----
+\newpage
+%\renewcommand{\contentsname}{Table of Contents}  % Original name = Contents
+%\begin{spacing}{1.2}  % Environment for 1.2 line spacing for contents and lists
+\dominitoc
+\tableofcontents%
+%\end{spacing}intuitivement
+
+%\pagenumbering{arabic} \setcounter{page}{1}
+
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "main"
+%%% End: 

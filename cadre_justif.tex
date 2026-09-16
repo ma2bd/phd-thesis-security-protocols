@@ -1,0 +1,1659 @@
+
+\chapter[Comparaison des formalismes dans le cas passif]{Comparaison
+  des formalismes logiques et cryptographiques dans le cas passif}
+\label{chap:cadre_justif}
+\minitoc
+%[Implémentation des modèles symboliques]{Implémentation des modèles symboliques dans le cas passif}
+% cas statique ?
+
+Nous avons vu dans le chapitre~\ref{chap:specification} comment
+spécifier la sécurité des protocoles cryptographiques d'un point de vue
+logique à l'aide d'un langage de processus paramétré par une certaine
+théorie équationnelle.
+
+% Recourir à la logique équationnelle est une manière naturelle
+% d'exprimer les propriétés algébriques des primitives considérées: par
+% exemple, étant donné une primitive de chiffrement déterministe symétrique
+% $(\calK,\calE,{\cal D})$, le fait que <<~le déchiffrement de tout message
+% chiffré avec la bonne clé redonne le message en clair~>> s'exprime par
+% la formule \[\forall m,k,\, {\cal D}(\calE(m,k),k) = m\] que nous
+% transposons immédiatemment en une équation sur les symboles
+% correspondants:
+% \[\dec(\enc(x,y),y) \eqq x\]
+%
+% L'abstraction réalisée par les modèles symboliques (ou logiques)
+% consiste à ignorer les autres propriétés des primitives.
+
+Décrire les propriétés algébriques des primitives de manière
+équationnelle permet de modéliser naturellement un grand nombre de
+primitives (voir chapitre~\ref{chap:specification}). Lorsque les théories
+équationnelles s'y prêtent, les outils automatiques d'analyse
+fournissent alors un moyen efficace de rechercher les failles logiques
+d'un protocole.
+
+Pour autant, en raison de leur niveau d'abstraction, les analyses
+logiques ne permettent pas a priori de déterminer la sécurité d'un
+protocole dans le modèle cryptographique standard.  Traduire l'absence
+de faille logique en une preuve de sécurité cryptographique est un
+problème difficile qui nécessite en particulier d'expliciter les
+hypothèses cryptographiques requises sur l'implémentation.
+
+Les travaux conduits depuis plusieurs
+années dans ce domaine~\cite{Abadi_Rogaway_JC2002__reconciling_two_views,Backes_Pfitzmann_Waidner_CCS03_composable_library,Backes_Pfitzmann_Waidner_ESORICS03_symmetric_authentication,Backes_Pfitzmann_CSFW04_symmetric_encryption,Micciancio_Warinschi_TCC04_soundness_of_formal_encryption,Cortier_Warinschi_ESOP05_computationally_sound_automated_proofs,Janvier_Lakhnech_Mazare_ESOP05_completing_the_picture}
+ont montré que, dans de nombreux cas, une implémentation adéquate
+garantit que tout protocole logiquement sûr possède une preuve de
+sécurité cryptographique.
+%
+Toutefois, ces résultats concernent des modèles abstraits non
+équationnels et un ensemble fixé de primitives: essentiellement les
+primitives usuelles (probabilistes) du chiffrement asymétrique,
+symétrique et de la signature asymétrique.
+
+L'objet de ce chapitre est de présenter un ensemble de résultats et de
+techniques applicables à un jeu de primitives et à une théorie
+équationnelle arbitraires.
+%
+Nous nous concentrons sur la notion d'\emph{équivalence statique}
+provenant du pi-calcul
+appliqué~\cite{Abadi_Fournet_POPL01_mobil_values}. Cette notion
+formelle % (mentionnée au chapitre~\ref{chap:specification})
+modélise le fait qu'un attaquant ne puisse pas distinguer deux
+séquences de données ---~appelées aussi \emph{environnements}
+(\emph{frames})~--- en exhibant une relation valable seulement sur
+l'une des deux séquences.  Notamment, lorsque les données testées
+proviennent des messages d'un protocole, l'équivalence statique
+représente, pour une trace d'exécution fixée, le pouvoir de
+discernement d'un intrus passif.
+
+Dans un premier temps (section~\ref{sec:modeles}), nous décrivons les
+formalismes abstraits et concrets utilisés ainsi que les notions
+correspondantes d'indistinguabilité.
+
+Nous introduisons ensuite dans la section~\ref{sec:lien_algebres} les
+notions de sûreté et de fidélité d'une implémentation vis-à-vis de
+l'égalité, de la non-déductibilité et de l'équivalence
+statique. Concernant l'équivalence statique, la propriété de sûreté
+signifie notamment que les réalisations concrètes de deux
+environnements statiquement équivalents sont indistinguables par tout
+attaquant polynomial probabiliste. Inversement, la propriété de
+fidélité signifie que tout attaque logique est réalisable concrètement
+par un attaquant efficace (dans le même sens).
+
+Après avoir étudié les relations entre ces différentes notions, nous
+montrons (section~\ref{sec:groups}) que la sûreté d'une implémentation
+quelconque des groupes abéliens vis-à-vis de l'équivalence statique
+implique la difficulté du problème Diffie-Hellman décisionnel dans
+cette même implémentation (et de même pour le problème RSA après
+l'ajout d'un symbole libre à la signature).
+
+Enfin, nous consacrons la section~\ref{sec:ideal} à l'étude d'un
+critère suffisant de sûreté pour l'équivalence statique, intuitivement
+il s'agit que la sémantique concrète de tout environnement soit
+indistinguable d'une certaine sémantique idéale. L'étude de la
+complétude de ce critère nous conduit à introduire la notion
+d'environnements transparents et directement transparents, que nous
+voyons comme des outils complémentaires à la notion de motifs
+(\emph{patterns}) de M.~Abadi et de
+P.~Rogaway~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views}.
+
+% Enfin, nous introduisons deux classes
+% d'environnements remarquables: les environnements transparents et
+% directement transparents, qui nous permettent d'énoncer la complétude
+% du critère de sûreté pour certaines théories équationnelles, avant de
+% conclure ce chapitre à la section~\ref{sec:cadre_conclusion}.
+
+
+\section{Modèles abstraits, implémentations concrètes}
+\label{sec:modeles}
+
+\subsection{Algèbres abstraites}
+
+Comme % dans les parties précédentes
+précédemment, nous représentons de manière abstraite les messages d'un
+protocole par une algèbre de termes du premier ordre $\calF[\calX]$
+munie d'une théorie équationnelle $E$.  Nous fixons une partition de
+$\calF$ en symboles publics $\calFpub$, privés $\calFpriv$ et un
+ensemble $\calN$ de constantes libres dans $E$, appelées \emph{noms}.
+Nous supposons qu'il existe un nombre infini de noms de chaque sorte
+$\tau \in \calT$. L'ensemble des noms apparaissant dans un terme $T$
+est noté $\names(T)$. % ** rq sur \calFpub ??
+
+% Dans la perspective de donner une implémentation
+% concrète à chaque terme, nous autorisons un système non-trivial de
+% \emph{sortes} $\calT$.
+Toutefois, dans ce chapitre et dans les chapitres suivants, nous
+supposons que $\calFpriv = \emptyset$, autrement dit $\calF = \calFpub
+\uplus \calN$. Ceci correspond au fait qu'il n'y a pas d'algorithme
+secret dans le modèle cryptographique usuel. Les valeurs secrètes sont
+ainsi générées exclusivement par des tirages au sort, modélisés par
+des noms.
+
+%Un terme $M$ est donc \emph{public} ssi $\names(M) = \emptyset$.
+
+% Symbols in $\mathcal{F}$ are intended to model cryptographic
+% primitives, whereas names in $\mathcal{N}$ are used to model nonces,
+% that is, concretely random numbers.
+% For instance, symmetric and deterministic encryption
+% is modeled by the theory $\Eenc$ generated by the classical equation
+% $\Eenc = \{ \dec(\enc(x,y),y) = x%, \enc(\dec(x,y),y) = x
+% \}$.
+
+Dans la suite, nous fixons un ensemble ${\cal
+  W}=\bigcup_\tau\{w^\tau_1, w^\tau_2\ldots\}$ de variables spéciales
+appelées \emph{paramètres}, vérifiant $\sort(w^\tau_i)=\tau$.  Un
+\emph{contexte public $n$-aire} est un terme $C$ (non nécessairement
+linéaire) vérifiant $\names(C)=\emptyset$ et tel que $\var(C)$ est
+inclus dans $\{w^{\tau_1}_1, \ldots, w^{\tau_n}_n\}$ pour certains
+types $\tau_1, \ldots, \tau_n$.
+%
+Si $T_1, \ldots, T_n$ sont des termes de sortes respectives $\tau_1,
+\ldots, \tau_n$, la notation $C[T_1, \ldots, T_n]$ signifie $C
+\{w^{\tau_1}_1 \mapsto T_1, \ldots, w^{\tau_n}_n \mapsto T_n\}$.
+
+\subsection{Environnements, déductibilité et équivalence statique}
+
+La séquence des messages observés par l'attaquant pendant l'exécution
+d'un protocole est modélisée classiquement par un environnement
+(\emph{frame} en
+anglais)~\cite{Abadi_Fournet_POPL01_mobil_values,Abadi_Cortier_ICALP04_deciding_knowledge}.
+
+Dans notre formalisme, un \emph{environnement} $\varphi$ est une
+substitution partielle close: $\varphi = \{x_1 \mapsto T_1, \ldots,
+x_n \mapsto T_n\}$ avec $\dom(\varphi)=\{x_1, \ldots, x_n\}$ et
+$\var(T_1, \ldots, T_n) = \emptyset$.
+
+Du fait que l'on modélise un intrus passif, tous les noms apparaissant
+dans les environnements ou les termes d'un problème sont considérés
+comme ayant été générés par des agents honnêtes, et donc \emph{a
+  priori} secrets du point de vue de l'intrus.\footnote{Dans le
+  formalisme du pi-calcul
+  appliqué~\cite{Abadi_Fournet_POPL01_mobil_values,Abadi_Cortier_ICALP04_deciding_knowledge},
+  on dirait que tous les noms du problème sont \emph{liés} (ou
+  \emph{restreints}).}  Naturellement, il est toujours possible de
+divulguer explicitement un nom $n$ en augmentant les environnements
+donnés à l'intrus par $x \mapsto n$, où $x$ est une variable fraîche.
+
+Ceci nous conduit à la définition suivante de la déductibilité d'un
+terme à partir d'un environnement.
+
+\begin{defn}[Déductibilité]
+  Un terme clos $T$ est \emph{déductible} à partir de $\varphi$ dans
+  la théorie $E$, ce que l'on note $\varphi \vdash_E T$, ss'il existe
+  un terme $M$ tel que $\var(M) \subseteq \dom(\varphi)$, $\names(M)
+  \cap \names(\varphi,T) = \emptyset$ et $M \varphi =_E T$.
+\end{defn}
+Prenons par exemple la théorie $\Eenc$ engendrée par $\dec(\enc(x,y),y)
+\eqq x$ et l'environnement $\varphi_1 = \{x_1 \mapsto \enc(k_1,k_2),\,
+x_2 \mapsto \enc(k_4,k_3),\, x_3 \mapsto k_3\}$ où $k_1, k_2, k_3, k_4
+\in \calN$: le nom $k_4$ est déductible de $\varphi_1$ puisque
+$\dec(x_2,x_3)\varphi_1=_{\Eenc} k_4$ mais on peut montrer que ni
+$k_1$ ni $k_2$ ne sont déductibles.
+% rq sur le fait que tous les noms sont privés ?
+
+% Deducibility is not always sufficient to account for the knowledge of
+% an attacker. For instance, it lacks partial information on secrets.
+% Indeed, if we consider a naive vote protocol where agents simply send
+% their vote (0 or 1) encrypted under some key, the security problem is
+% not whether an attacker can learn the values of 0 or 1, but rather
+% whether an attacker can tell the difference between a message that
+% contains the vote 0 and a message that contains the vote 1.  That is
+% why another classical notion in formal methods is \emph{static
+%   equivalence}.
+La notion de déductibilité modélise le fait que l'intrus peut (ou
+non) récupérer la \emph{totalité} d'un secret en observant les messages
+du protocoles. Afin de modéliser des connaissances partielles de
+l'intrus -- par exemple le fait de pouvoir distinguer deux valeurs possibles du
+secret --, on introduit la notion d'équivalence statique.
+
+\begin{defn}[Équivalence statique]
+  Deux environnements $\varphi_1$ et $\varphi_2$ sont
+  \emph{statiquement équivalents} dans la théorie $E$, ce que l'on
+  écrit $\varphi_1 \approx_E \varphi_2$, ssi
+  \begin{itemize}
+  \item $\dom(\varphi_1)=\dom(\varphi_2)$, et
+  \item pour tous termes $M$ et $N$ tels que $\var(M,N) \subseteq
+    \dom(\varphi_1)$ et $\names(M,N)\cap \names(\varphi_1,\varphi_2) =
+    \emptyset$, on a l'équivalence
+    \[M \varphi_1 =_E N \varphi_1 \Leftrightarrow M \varphi_2 =_E N
+    \varphi_2.\]
+  \end{itemize}
+\end{defn}
+  
+Par exemple, si $k \in \calN$ et $0$ et $1$ sont deux constantes
+(publiques), on a dans la théorie précédente:
+\begin{eqnarray*}
+  \{x \mapsto \enc(0,k)\} & \approx_\Eenc & \{x \mapsto \enc(1,k)\}\\
+  \{x \mapsto \enc(0,k),\,y \mapsto k\} & {\not\approx}_\Eenc & \{x \mapsto \enc(1,k),\,y \mapsto k\}
+\end{eqnarray*}
+(Dans le second cas, considérer le test $\dec(x,y) \eqq  0$.) Notons que
+pour la seconde équivalence, l'ensemble des termes déductibles est le
+même de chaque côté.
+
+\subsection{% Algèbres concrètes et s
+ Sémantique concrète}
+\label{ssec:conc_sem}
+Nous décrivons maintenant la sémantique concrète des termes et des
+environnements, en fonction de l'implémentation choisie pour chaque
+primitive.
+
+\begin{defn}
+  Étant donné une signature du premier ordre $(\calT, \calF)$, une
+  {($\calT,\calF$)-\em algèbre concrète} $A$ (ou encore \emph{algèbre
+    calculatoire}, de l'anglais \emph{computational algebra}) est la
+  donnée :
+\begin{itemize}
+\item d'un ensemble non vide de chaînes de bits $\concsem[A]{\tau}
+  \subseteq \{ 0,1 \}^*$ pour chaque sorte $\tau \in \calT$;
+\item d'une fonction calculable $\concsem[A]{f} : \concsem[A]{\tau_1}
+  \times \cdots \times \concsem[A]{\tau_k} \rightarrow
+  \concsem[A]{\tau}$ pour chaque $f \in \calFpub$ tel que $\ar(f)= \tau_1
+  \times \cdots \times \tau_k \rightarrow \tau$;
+\item d'un congruence calculable $=_{A,\tau}$ pour chaque sorte $\tau$, afin de
+tester l'égalité entre éléments de $\concsem[A]{\tau}$
+  (un même élément peut être représenté par deux chaînes de bits distinctes);
+%;  by
+%   congruence, we mean a reflexive, symmetric, transitive relation such
+%   that $e_1 =_{A,s_1} e'_1, \ldots, e_k =_{A,s_k} e'_k \Rightarrow
+%   \concsem[A]{f}(e_1, \ldots, e_k) =_{A,s} \concsem[A]{f}(e'_1
+%   , \ldots, e'_k)$
+  par la suite, lorsque cela ne prête pas à confusion, nous écrivons
+  $=_{A}$ plutôt que $=_{A,\tau}$;
+\item d'une procédure effective pour tirer au sort un élément $e \in
+  \concsem[A]{\tau}$; nous écrivons $e \xleftarrow{R} \concsem[A]{\tau}$
+  un tel tirage; % en général
+%   la distribution correspondante n'est pas la distribution uniforme sur
+%   $\concsem[A]{\tau}$; toutefois
+  nous supposons qu'aucune classe d'équivalence de $=_{A,\tau}$ n'a
+  une probabilité $0$ d'être tirée au sort.
+\end{itemize}
+\end{defn}
+
+%\paragraph{}
+Soit $A$ une ($\mathcal{S},\mathcal{F}$)-algèbre concrète. On associe
+à chaque environnement $\varphi = \{ x_1 \mapsto T_1, \ldots, x_n
+\mapsto T_n \}$ une distribution $\psi = \concsem[A]{\varphi}$, dont
+les tirages $\widehat{\psi} \xleftarrow{R} \psi$
+sont calculés de la manière suivante:
+\begin{enumerate}
+\item pour tout nom $a \in \names(T_1, \ldots,T_n)$ de sorte
+  $\tau$%$a \in \mathcal{N}_s$
+  , tirer une valeur $\widehat{a} \xleftarrow{R} \concsem[A]{\tau}$;
+\item pour chaque $x_i$ ($1\leq i \leq n$) de sorte $\tau_i$, calculer
+  $\widehat{T_i} \in \concsem[A]{\tau_i}$ récursivement sur la structure des termes:
+  $\widehat{f(T'_1, \ldots, T'_m)} = \concsem[A]{f}(\widehat{T'_1}, \ldots,
+  \widehat{T'_m})$;
+  %with $\widehat{a}$ defined in 1.
+\item renvoyer comme valeur l'expression $\widehat{\psi} = \{ x_1
+  \mapsto \widehat{T_1}, \ldots, x_n \mapsto \widehat{T_n} \}$.
+\end{enumerate}
+
+Les valeurs de la forme précédente $\phi=\{ x_1 \mapsto e_1, \ldots,
+x_n \mapsto e_n \}$, où $e_i \in \concsem[A]{\tau_i}$, sont appelées
+\emph{environnements concrets}%  (en termes savants, on peut parler de
+% $A$-assignations partiels)
+.
+
+Nous étendons la notation $\concsem[A]{.}$ aux (ensembles de) termes
+clos de manière évidente. Par exemple $e_1,e_2 \xleftarrow{R}
+\concsem[A]{T_1,\,T_2}$ désigne le calcul simultané d'une valeur de
+$T_1$ et d'une valeur de $T_2$, pour un même tirage aléatoire des
+valeurs de noms dans $\names(T_1,T_2)$.
+
+Nous généralisons également la notation aux termes non clos, en
+spécifiant les valeurs (concrètes) de chaque variable: nous notons
+\[\concsem[A, \{ x_1 \mapsto e_1, \ldots, x_n \mapsto e_n \}]{T}\] si
+$\var(T)=\{x_1,
+\ldots, x_n\}$. Notons que lorsqu'un terme ou un environnement ne
+contient pas de noms, la traduction précédente est déterministe.  Dans
+ce cas, nous utilisons la même notation pour désigner une distribution
+et son unique valeur.
+
+Dans la suite nous nous concentrons sur les notions de sécurité
+asymptotiques et supposons qu'une implémentation est la donnée d'une
+famille d'algèbres concrètes $(A_\cp)$ indexées par un certain
+\emph{paramètre de complexité} $\cp \geq 0$. Ce paramètre $\cp$ peut
+être vu comme la taille des clés et autres valeurs secrètes. La
+\emph{sémantique concrète} d'un environnement $\varphi$ est ainsi une
+famille de distributions sur les environnements concrets
+$(\concsem[A_\cp]{\varphi})$.  Par la suite, nous considérons
+uniquement des familles d'algèbres concrètes $(A_\cp)$ telles que
+chacune des opérations algébriques mentionnées dans la définition
+soient réalisables par un algorithme (uniforme% , probabiliste
+) en temps polynomial dans $\eta$. Ceci garantit le fait que la
+sémantique concrète d'un environnement est calculable efficacement
+(dans le même sens).
+
+On peut munir les familles de distributions sur les environnements
+concrets $(\psi_\cp)$ de la notion cryptographique habituelle
+d'indistinguabilité.  Intuitivement, deux familles $(\psi_\cp)$ et
+$(\psi'_\cp)$ % de distributions sur les
+% environnements concrets
+sont \emph{indistinguables}, ce que l'on note
+$(\psi_\cp) \approx (\psi'_\cp)$, ssi aucun adversaire en temps
+probabiliste polynomial $\mathcal{A}$ ne peut deviner s'il reçoit en
+entrée un échantillon de $\psi_\cp$ ou de $\psi'_\cp$ avec une
+probabilité significativement plus grande que
+$\frac{1}{2}$. Formellement, on demande que l'\emph{avantage} de
+$\mathcal{A}$,
+\begin{multline*}
+  \Adv^{\text{IND}}(\mathcal{A}, \cp, \psi_\cp, \psi'_\cp) =\\
+\probab{\widehat{\psi} \xleftarrow{R} \psi_\cp \andthen
+  \mathcal{A}(\cp,\widehat{\psi})=1} - \probab{\widehat{\psi}
+  \xleftarrow{R} \psi'_\cp \andthen {\cal A}(\cp,\widehat{\psi})=1}
+\end{multline*}
+soit une fonction \emph{négligeable} de $\cp$, c'est-à-dire soit
+inférieure à toute fonction $\cp^{-p}$ ($p > 0$) pour $\cp$
+assez grand.\footnote{Nous considérons ici les fonctions
+  négatives comme négligeables.}
+
+Une fonction $f(\cp)$ est dite \emph{écrasante} (\emph{overwhelming})
+ssi $1 - f(\cp)$ est négligeable. Une famille de distributions
+$(\psi_\cp)$ est \emph{sans collision} (relativement à une famille de
+congruences $=_{A_\cp}$) ssi la probabilité de collision de deux
+tirages aléatoires de $\psi_\cp$, %\emph{i.e.}
+$\probab{\,e_1,e_2 \xleftarrow{R} \psi_\cp \andthen e_1 =_{A_\cp}
+  e_2}$, est une fonction négligeable de $\cp$. Par une majoration
+classique, ceci équivaut à ce que la probabilité de tirer une certaine
+valeur $e_0$ (modulo $=_{A_\cp}$) par $\psi_\cp$, $\proba{e
+  \xleftarrow{R} \psi_\cp \andthen e =_{A_\cp} e_0}$, soit bornée uniformément
+par un fonction négligeable de $\cp$.
+
+Par convention, les adversaires considérés par la suite ont accès
+implicitement (par exemple via un oracle) à une source infinie de bits
+aléatoires, ainsi qu'au paramètre de complexité~$\cp$.
+
+\section{Lien entre algèbres abstraites et concrètes}\label{sec:lien_algebres}
+Dans la section précédente nous avons défini les notions d'algèbres
+abstraites et concrètes. Nous étudions maintenant le lien entre les
+notions formelles de l'égalité, la (non-)déductibilité et
+l'équivalence statique et leurs équivalents concrets, à savoir
+l'égalité, la sécurité à sens unique (\emph{one-wayness}) et
+l'indistinguabilité.
+
+\subsection{Sûreté et fidélité d'une implémentation}
+
+Nous introduisons les notions de sûreté (\emph{soundness}) et fidélité
+(\emph{faithfulness}) des algèbres concrètes par rapport aux notions
+formelles étudiées: égalité, équivalence statique et déductibilité.
+
+\begin{defn}
+Soit $E$ une théorie équationnelle. Une famille d'algèbres concrètes
+$(A_\cp)$ est
+\begin{itemize}
+\item \emph{$=_E$-sûre} ssi pour tous termes clos $T_1, T_2$ de même sorte,
+  $T_1 =_E T_2$ implique que $\probab{\,e_1,e_2 \xleftarrow{R}
+    \concsem[A_\cp]{T_1,\,T_2} \andthen e_1 =_{A_\cp} e_2}$ est écrasante;
+\medskip
+\item \emph{$=_E$-fidèle} ssi pour tous termes clos $T_1, T_2$ de même sorte,
+  $T_1 \neq_E T_2$ implique que $\probab{\,e_1,e_2 \xleftarrow{R}
+    \concsem[A_\cp]{T_1,\,T_2}\andthen e_1 =_{A_\cp} e_2}$ est négligeable;
+\medskip
+\item \emph{$\approx_E$-sûre} ssi pour tous environnements $\varphi_1,
+  \varphi_2$ de même domaine, $\varphi_1 \approx_E \varphi_2$ implique
+  $(\concsem[A_\cp]{\varphi_1}) \approx
+  (\concsem[A_\cp]{\varphi_2});$
+\medskip
+\item \emph{$\approx_E$-fidèle} ssi pour tous environnements
+  $\varphi_1, \varphi_2$ de même domaine, $\varphi_1 \not\approx_E
+  \varphi_2$ implique l'existence d'un adversaire en temps polynomial
+  $\mathcal{A}$ capable de distinguer efficacement les deux (familles
+  d')environnements concrets, c'est-à-dire tel que 
+  $\Adv^{\text{IND}}(\mathcal{A}, \cp,
+  \concsem[A_\cp]{\varphi_1}, \concsem[A_\cp]{\varphi_2})$ est écrasant;%
+\medskip
+\item \emph{$\not\vdash_E$-sûre} ssi pour tout environnement $\varphi$
+  et terme clos $T$, $\varphi \not\vdash_E T$ implique que pour tout
+  adversaire en temps polynomial $\mathcal{A}$, la fonction \[\probab{\phi,e
+    \xleftarrow{R} \concsem[A_\cp]{\varphi,T} \!\andthen\!
+    \mathcal{A}(\phi)=_{A_\cp} e }\] est négligeable;
+\medskip
+\item \emph{$\not\vdash_E$-fidèle} ssi pour tout environnement
+  $\varphi$ et terme clos $T$, $\varphi \vdash_E T$ implique
+  l'existence d'un adversaire en temps polynomial $\mathcal{A}$ tel que
+  \[\probab{\phi,e \xleftarrow{R} \concsem[A_\cp]{\varphi,T}
+    \andthen \mathcal{A}(\phi)=_{A_\cp} e }\] est écrasante.
+\end{itemize}
+% ** todo: comparaison avec autre jargon "correction/complétude de
+% l'équivalence statique" notamment entre $\equiv_E$-fidélité et
+% complétude(s)
+
+Parfois, il est possible d'établir des notions de sécurité plus
+fortes, sans restriction sur le temps de calcul de l'attaquant.
+Notamment, nous dirons que $(A_\cp)$ est
+\begin{itemize}
+\item \emph{inconditionnellement $=_E$-sûre} ssi pour tous termes clos
+  $T_1, T_2$ de même sorte, $T_1 =_E T_2$ implique
+  $\probab{\,e_1,e_2 \xleftarrow{R} \concsem[A_\cp]{T_1,\,T_2}\andthen e_1
+    =_{A_\cp} e_2} = 1$;
+\medskip
+\item \emph{inconditionnellement $\approx_E$-sûre} ssi pour tous
+  environnements $\varphi_1, \varphi_2$ de même domaine, $\varphi_1
+  \approx_E \varphi_2 \text{ implique } (\concsem[A_\cp]{\varphi_1}) =
+  (\concsem[A_\cp]{\varphi_2})$;
+\medskip
+\item \emph{inconditionnellement $\not\vdash_E$-sûre} ssi pour tout
+  environnement $\varphi$ et terme clos $T$ tel que $\varphi
+  \not\vdash_E T$, d'une part les tirages de $\varphi$ et de $T$ sont
+  indépendants: pour tout $\phi_0$, $e_0$, % we have that
+  $\probab{\phi_0,e_0 \xleftarrow{R} \concsem[A_\cp]{\varphi,T}} =
+  \probab{\phi_0 \xleftarrow{R} \concsem[A_\cp]{\varphi}} \times
+  \probab{e_0 \xleftarrow{R} \concsem[A_\cp]{T}}$, et d'autre part la
+  distribution $(\xleftarrow{R} \concsem[A_\cp]{T})$ est
+  sans collision.
+\end{itemize}
+\end{defn}
+
+D'une manière générale, la sûreté (inconditionnelle) vis-à-vis de $=_E$
+est donnée par construction.  En effet, les équations formelles vraies
+correspondent au comportement attendu des primitives cryptographiques,
+et sont donc valides dans le monde concret avec une probabilité
+$1$. Le lemme suivant permet alors de conclure simplement.
+
+\begin{lem}[Critère de $=_E$-sûreté]\label{lem:uncEsoundness}
+  Soit $E_0$ un ensemble d'équations générant $E$ et $(A_\cp)$ une
+  famille d'algèbres concrètes. On suppose que pour tout $l \eqq r$
+  dans $E_0$, on a $\names(l,r)=\emptyset$ et que pour tout $\cp$, pour
+  tout environnement concret $\phi$ avec $\dom(\phi) \supseteq
+  \var(l,r)$, $\concsem[\cp, \phi]{l} = \concsem[\cp, \phi]{r}$.
+  
+  Alors, $(A_\cp)$ est inconditionnellement $=_E$-sûre.
+\end{lem}
+\begin{dem}
+  Soit $\cong$ la relation entre termes définie par $T_1 \cong T_2$
+  ssi pour tout $\cp$, pour tout environnement concret $\phi$,
+  \[\proba{e_1, e_2 \leftarrow \concsem[\cp, \phi]{T_1, T_2} \andthen e_1=e_2}
+  = 1. \]
+  %
+  Par hypothèse, $l \cong r$ pour tout $l \eqq r$ dans $E_0$. De plus,
+  on vérifie facilement que $\cong$ est une congruence stable par
+  substitution. Par conséquent, $\cong$ contient la relation $=_E$.
+\end{dem}
+
+En revanche, les autres propriétés sont généralement non
+triviales. Dans certains cas, il peut être nécessaire de restreindre
+les environnements ou les termes considérés par des contraintes de
+\emph{bonne formation} % (\emph{well-formedness})
+pour pouvoir conclure à
+partir d'hypothèses cryptographiques standards: par exemple les travaux
+de M.~Abadi et
+de P.~Rogaway~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views} excluent
+les cycles de chiffrements (voir la section~\ref{sec:appl_ciphers}).
+
+\subsection{Relations entre notions de sûreté et de fidélité}
+
+Nous étudions maintenant les relations entre les différentes notions
+définies plus haut.
+
+\begin{prop}\label{prop:relations_soundness_faithfulness_1}
+  Soit $(A_\cp)$ une famille d'algèbres concrètes $=_E$-sûres.
+  Alors
+  \begin{enumerate}
+  \item $(A_\cp)$ est $\not\vdash_E$-fidèle;
+  \item si $(A_\cp)$ est % en outre
+    $=_E$-fidèle, alors $(A_\cp)$ est $\approx_E$-fidèle.
+  \end{enumerate}
+\end{prop}
+
+\begin{dem}\ 
+  \begin{enumerate}
+  \item Supposons que $\varphi \vdash_E T$, c'est-à-dire qu'il existe
+    un terme $M$ tel que $\var(M) \subseteq \dom(\varphi)$, $\names(M)
+    \cap \names(\varphi,T)=\emptyset$ et $M\varphi =_E T$.  On définit
+    un adversaire $\calA$ capable de déduire $\concsem{T}$ à partir de
+    $\concsem{\varphi}$ de la manière suivante: étant donné un
+    environnement concret $\phi=\{ x_i \mapsto e_i \}$, $\mathcal{A}$
+    renvoie un échantillon $e \xleftarrow{R}
+    \concsem[{A_\cp},\phi]{M}$. Comme $(A_\cp)_{\cp\geq 0}$ est
+    $=_E$-sûre, la probabilité de succès de $\mathcal{A}$ est
+    écrasante.
+  \item Supposons que $\varphi_1 \not \approx_E \varphi_2$: il existe
+    deux termes $M$ et $N$ tels que $\var(M,N) \subseteq
+    \dom(\varphi_1)$, $\names(M,N) \cap
+    \names(\varphi_1,\varphi_2)=\emptyset$ et par exemple $M \varphi_1
+    =_E N \varphi_1$ et $M \varphi_2 \not=_E N \varphi_2$. Soit
+    $\mathcal{A}$ l'adversaire qui, étant donné $\cp$ et $\phi$,
+    calcule $e \xleftarrow{R} \concsem[A_\cp, \phi]{M}$, $f
+    \xleftarrow{R} \concsem[A_\cp, \phi]{N}$, et renvoie le résultat
+    du test $e =_{A_\cp} f$. $\mathcal{A}$ fonctionne en temps
+    polynomial; de plus par $=_E$-sûreté et $=_E$-fidélité, son
+    avantage est écrasant.\qedhere
+  \end{enumerate}
+\end{dem}
+
+Nous illustrons maintenant le fait que pour de nombreuses théories
+équationnelle, la sûreté vis-à-vis de $\approx_E$ implique toutes les
+autres notions de sûreté et de fidélité -- ce qui au passage souligne
+l'importance de cette notion. Plus précisément, nous considérons une
+théorie arbitraire possédant des fonctions de hachage (indexées).
+
+\begin{prop}\label{prop:implication_soundness_static_equiv}
+  Soit $(A_\cp)$ une famille $\approx_E$-sûre d'algèbres
+  concrètes. Soit $\Key$ une sorte non dégénérée, et pour chaque sorte $\tau$,
+  $\hash_\tau: \tau \times \Key \rightarrow \Hash$ un symbole libre.
+  Supposons que le tirage aléatoire
+  $(\xleftarrow{R} \concsem[A_\cp]{\Hash})$ est sans collision. Alors
+  \begin{enumerate}
+  \item $(A_\cp)$ est $=_E$-fidèle;
+  \item $(A_\cp)$ est $\not\vdash_E$-sûre;
+  \item Supposons que l'implémentation des symboles $\hash_\tau$ soit
+    résistante aux collisions (\emph{collision-resistant}) au sens où pour tous
+    $T_1, T_2$ de sorte $\tau$, étant donné un nom frais $k$ de sorte
+    $\Key$, la quantité
+    \begin{multline*}
+      \proba{e_1,e_2,e'_1,e'_2 \xleftarrow{R}
+      \concsem[A_\cp]{T_1,T_2,\hash_\tau(T_1,k),\hash_\tau(T_2,k)}\andthen
+      e_1 \not=_{A_\cp} e_2,\, e'_1 =_{A_\cp} e'_2}
+  \end{multline*}
+  est négligeable. Alors $(A_\cp)$ est $=_E$-sûre,
+  $\not\vdash_E$-fidèle et $\approx_E$-fidèle.
+  \end{enumerate}
+\end{prop}
+
+Avant de prouver la proposition, nous commençons par établir plusieurs
+lemmes techniques sur l'équivalence statique.
+
+\begin{lem}\label{lem:equiv1}
+  Soit $T_1, T_2$ deux termes de sorte $\tau$ tels que $T_1 \neq_E
+  T_2$. Soit $\hash_\tau : \tau \times \Key \rightarrow \Hash$ un
+  symbole libre tel que $\Key$ est non dégénérée.
+  Considérons les environnements
+  \begin{eqnarray*}
+    \varphi_1 &=& \{ x_1 \mapsto \hash_s(T_1, k),\;
+    x_2 \mapsto \hash_s(T_2, k)\} \quad\text{et}\\
+    \varphi_2 &=& \{ x_1 \mapsto n,\, x_2 \mapsto n'\}
+  \end{eqnarray*}
+  où $k, n, n'$ sont des noms frais distincts de
+  sortes appropriées. On a l'équivalence: $\varphi_1 \approx_E \varphi_2$.
+\end{lem}
+\begin{dem}
+  Soit $M$ et $N$ deux termes tels que $\var(M,N)\subseteq
+  \dom(\varphi)$ et $\names(M,N) \cap \names(\varphi_1,\varphi_2) =
+  \emptyset$.
+
+  Supposons que $M\varphi_2 =_E N\varphi_2$. Soit % $\theta$ le
+%   remplacement
+  $\theta = \{n\mapsto \hash_s(T_1, k),\;n'\mapsto
+  \hash_s(T_2, k)\}$. %composition ?
+  Par le théorème~\ref{thdef:symb_libre} sur le remplacement des
+  symboles libres, on a $M \varphi_1 = M(\varphi_2\theta) =
+  (M\varphi_2)\theta =_E (N\varphi_2)\theta = N(\varphi_2 \theta) =
+  N\varphi_1$.
+  
+  Réciproquement, supposons que $M\varphi_1 =_E N\varphi_1$. Soit $\rho$
+  le remplacement modulo $E$: $\rho = \{\hash_s(T_1, k) \mapsto_E n\}$. Par
+  le théorème~\ref{thdef:symb_libre}, on a $(M\varphi_1)\rho =_E
+  (N\varphi_1)\rho$. Comme $k$ n'apparaît pas dans $M$ ni $N$, et que
+  $\Key$ est non dégénérée, par le corollaire~\ref{cor:symb_libre2}
+  appliqué à $k$, on obtient $(M\varphi_1)\rho = M(\varphi_1 \rho)$ et
+  $(N\varphi_1)\rho = N(\varphi_1\rho)$, d'où on déduit $M(\varphi_1 \rho) =_E
+  N(\varphi_1 \rho)$.
+  
+  Montrons maintenant que $\varphi_1\rho = \{ x_1 = n,\; x_2 = \hash_s(T_2, k)\}$.
+  En effet, on a $(\hash_s(T_2, k))\rho = \hash_s(T_2\rho, k)$ puisque
+  $T_1 \neq_E T_2$. De plus, comme $k$ n'apparaît pas dans $T_2$, et que $\Key$
+  est non dégénérée, par le corollaire~\ref{cor:symb_libre2} appliqué à
+  $k$, on a bien $T_2\rho = T_2$.
+  
+  En appliquant $\rho'=\{\hash_s(T_2, k) \mapsto_E n'\}$ à l'équation
+  $M(\varphi_1 \rho) =_E N(\varphi_1 \rho)$, on obtient de la même
+  manière d'une part $M(\varphi_1\rho\rho') =_E N(\varphi_1\rho\rho')$,
+  et d'autre part $\varphi_1\rho\rho'= \varphi_2$.
+\end{dem}
+% *** TODO: remplacer "frais" par la formule précise
+
+\begin{lem}\label{lem:equiv2}
+  Soit $\varphi$ un environnement et $T$ un terme de sorte $\tau$. 
+  Soit $\hash_\tau : \tau \times \Key \rightarrow \Hash$ un
+  symbole libre tel que $\Key$ est non dégénérée.
+  Considérons les environnements
+  \begin{eqnarray*}
+    \varphi_1 &=& \varphi \cup \{ x \mapsto \hash_\tau(T, k), y \mapsto k \} \quad\text{et}\\
+    \varphi_2 &=& \varphi \cup \{ x \mapsto n, y \mapsto k \}
+  \end{eqnarray*}
+  où $x,y$ sont des variables fraîches, $k$ et $n$ sont des noms frais
+  de sortes appropriées. Si $\varphi \not\vdash_E T$, alors $\varphi_1
+  \approx_E \varphi_2$.
+\end{lem}
+\begin{dem}
+  Soit $M$ et $N$ deux termes tels que $\var(M,N)\subseteq
+  \dom(\varphi)$ et $\names(M,N) \cap \names(\varphi_1,\varphi_2) =
+  \emptyset$.
+%
+  Tout d'abord, comme pour le lemme~\ref{lem:equiv1}, $M\varphi_2 =_E
+  N\varphi_2$ implique $M\varphi_1 =_E N\varphi_1$.
+
+  Réciproquement, supposons que $M\varphi_1 =_E N\varphi_1$. Soit
+  $\rho = \{\hash_\tau(T, k) \mapsto_E n\}$. Par le
+  théorème~\ref{thdef:symb_libre}, on a $(M\varphi_1)\rho =_E
+  (N\varphi_1)\rho$. Montrons que $(M\varphi_1)\rho =
+  M(\varphi_1\rho)$.
+
+  En effet, dans le cas contraire, il existe un sous-terme $M_1$ de
+  $M$ tel que $M_1$ n'est pas une variable et $M_1\varphi_1 =
+  \hash_\tau(T', T'')$ avec $T'=_E T$ et $T''=_E k$. Comme $M_1$ n'est
+  pas une variable, $M_1$ est de la forme $M_1 = \hash_\tau(M_1',
+  M_1'')$ avec $M_1'\varphi_1 =T'=_E T$, ce qui implique que $T$ est
+  déductible; contradiction.
+
+  On en déduit donc que $(M\varphi_1)\rho = M(\varphi_1\rho)$, et de
+  manière identique $(N\varphi_1)\rho = N(\varphi_1\rho)$.  En
+  particulier, $M(\varphi_1 \rho)=_E N(\varphi_1 \rho)$. Comme $\Key$
+  est non dégénérée, et $k$ n'apparaît pas dans $\varphi$, le
+  corollaire~\ref{cor:symb_libre2} nous donne $\varphi\rho = \varphi$,
+  ce qui implique $\varphi_1 \rho = \varphi_2$ et donc la propriété
+  voulue.
+\end{dem}
+
+\begin{lem}\label{lem:equiv3}
+  Soit $T_1, T_2$ deux termes de sorte $\tau$ tels que $T_1 =_E T_2$.
+  Soit $\hash_\tau : \tau \times \Key \rightarrow \Hash$ un symbole
+  libre.  Soit \begin{eqnarray*}
+    \varphi_1 &=&\{ x_1 \mapsto \hash_\tau(T_1, k),\; x_2 \mapsto
+    \hash_\tau(T_2, k)\}\\
+    \varphi_2 &=& \{ x_1 \mapsto n,\, x_2 \mapsto n\}
+  \end{eqnarray*}
+  où $n$ est un nom frais de sorte $\Hash$.
+  Alors $\varphi_1 \approx_E \varphi_2$.
+\end{lem}
+\begin{dem}
+  Soit $M$ et $N$ deux termes tels que $\var(M,N)\subseteq
+  \dom(\varphi)$ et $\names(M,N) \cap (\names(\varphi) \cup \{n\}) =
+  \emptyset$.
+%
+  Comme pour le lemme~\ref{lem:equiv1}, $M\varphi_2 =_E
+  N\varphi_2$ implique $M\varphi_1 =_E N\varphi_1$.
+  
+  Réciproquement, supposons que $M\varphi_1 =_E N\varphi_1$.  Soit
+  $\rho = \{\hash_\tau(T_1, k) \mapsto_E n\}$. Par le
+  théorème~\ref{thdef:symb_libre}, on a $(M\varphi_1)\rho =_E
+  (N\varphi_1)\rho$. Comme $k$ n'apparaît pas dans $M$ ou $N$, par le
+  corollaire~\ref{cor:symb_libre2}, on a $(M\varphi_1)\rho =
+  M(\varphi_1\rho)$ et $(N\varphi_1)\rho = N(\varphi_1)\rho$. Comme
+  $T_1 =_E T_2$, on a $\varphi_1\rho = %\{ x_1 \mapsto n,\; x_2 \mapsto n\} =
+  \varphi_2$, d'où $M\varphi_2 =_E N\varphi_2$.
+\end{dem}
+  
+Nous pouvons maintenant établir la
+proposition~\ref{prop:implication_soundness_static_equiv} à l'aide des
+lemmes précédents.
+\begin{dem}[Preuve de la proposition~\ref{prop:implication_soundness_static_equiv}]\ 
+  \begin{enumerate}
+  \item Soit $T_1, T_2$ deux termes de sorte $s$ tels que $T_1 \neq_E
+    T_2$. Considérons l'environnement $\varphi=\{ x_1 \mapsto
+    \hash_\tau(T_1, k),\; x_2 \mapsto \hash_\tau(T_2, k)\}$ où $k$ est
+    un nom frais de sorte $\Key$. Comme $T_1 \neq_E T_2$ et
+    $\hash_\tau$ est libre, nous avons $\varphi \approx_E \{ x_1 \mapsto
+    n,\, x_2 \mapsto n'\}$ où $n,n'$ sont deux noms frais distincts de sorte
+    $\Hash$ (lemme~\ref{lem:equiv1}). Par hypothèse, ceci implique
+    $\concsem{\varphi} \approx \concsem{\{ x_1 \mapsto n,\, x_2 \mapsto n'\}}$. En
+    particulier, on a
+    \begin{multline*}\proba{\,e_1,e_2
+        \xleftarrow{R} \concsem[A_\cp]{T_1,\,T_2}\andthen e_1 =_{A_\cp} e_2}\\
+      \leq \proba{\,e'_1,e'_2 \xleftarrow{R}
+        \concsem[A_\cp]{\hash_\tau(T_1,k),\,\hash_\tau(T_2,k)}\andthen
+        e'_1 =_{A_\cp} e'_2} \\
+      \leq \proba{\,e'_1,e'_2 \xleftarrow{R}
+        \concsem[A_\cp]{n,n'}\andthen e'_1 =_{A_\cp} e'_2} + f(\cp)
+    \end{multline*}
+    pour une certaine fonction négligeable $f(\cp)$. Or,
+    $(\xleftarrow{R} \concsem[A_\cp]{\Hash})$ est sans collision. Les
+    quantités ci-dessus sont donc négligeables.
+
+  \item Soit $\varphi$ un environnement et $T$ un terme clos de sorte
+    $\tau$ tels que $\varphi\not\vdash_E T$. Soit $\varphi_0 = \varphi
+    \cup \{ x \mapsto \hash_\tau(T, k), y \mapsto k \}$ et $\varphi_1 = \varphi
+    \cup \{ x \mapsto n, y \mapsto k \}$ où $x,y$ sont deux variables fraîches,
+    $k$ est un nom frais de sorte $\Key$, $n$ est un nom frais de sort
+    $\Hash$.  Comme $\varphi \not\vdash_E T$, on a $\varphi_0
+    \approx_E \varphi_1$ (lemme~\ref{lem:equiv2}).  Ainsi par
+    hypothèse, $\concsem{\varphi_0} \approx \concsem{\varphi_1}$.
+
+    Par contradiction, supposons qu'il existe un adversaire
+    polynomial $\mathcal{A}$ capable de déduire $\concsem{T}$ de
+    $\concsem{\varphi}$ avec une probabilité de succès
+    non négligeable. Nous construisons un adversaire $\mathcal{B}$ pour
+    distinguer $\concsem{\varphi_0}$ et $\concsem{\varphi_1}$ de la
+    manière suivante: soit $\phi$ un échantillon de
+    $\concsem[\cp]{\varphi_b}$ en entrée de $\calB$ où $b \in
+    \{0,1\}$. Soit $\widehat{T}$ la réponse de $\mathcal{A}$ étant
+    donné la restriction de $\phi$ à $\dom(\varphi)$. $\cal B$
+    renvoie $0$ si $x\phi =_{A_\cp}
+    \concsem[A_\cp]{\hash_\tau}(\widehat{T}, y\phi)$, et $1$
+    sinon. Par définition, l'avantage de $\cal B$ est
+    \begin{multline*}
+      \probab{\phi \xleftarrow{R} \concsem[\cp]{\varphi_0} \andthen
+        \mathcal{B}(\cp, \phi)=0} - \probab{ \phi \xleftarrow{R}
+        \concsem[\cp]{\varphi_1} \andthen {\cal B}(\cp,\phi)=0}\\
+      \begin{aligned}
+         = \qquad & \probab{\phi \xleftarrow{R}
+          \concsem[\cp]{\varphi_0};\, \widehat{T} \xleftarrow{R} {\cal
+            A}(\phi|_{\dom(\varphi)})
+          \andthen x\phi =_{A_\cp} \concsem[A_\cp]{\hash_\tau}(\widehat{T}, y\phi)}\\
+        - \; & \probab{\phi \xleftarrow{R} \concsem[\cp]{\varphi_1};\,
+          \widehat{T} \xleftarrow{R} {\cal A}(\phi|_{\dom(\varphi)})
+          \andthen x\phi =_{A_\cp}
+          \concsem[A_\cp]{\hash_\tau}(\widehat{T}, y\phi)} \\
+        \geq \qquad & \probab{\phi, e \xleftarrow{R}
+          \concsem[\cp]{\varphi_0, T};\, \widehat{T} \xleftarrow{R} {\cal
+            A}(\phi|_{\dom(\varphi)})
+          \andthen \widehat{T} = e)}\\
+        - \; & \probab{\phi \xleftarrow{R} \concsem[\cp]{\varphi_1};\,
+          \widehat{T} \xleftarrow{R} {\cal A}(\phi|_{\dom(\varphi)})
+          \andthen x\phi =_{A_\cp}
+          \concsem[A_\cp]{\hash_\tau}(\widehat{T}, y\phi)}
+    \end{aligned}
+  \end{multline*}
+  Notons que dans la dernière expression de probabilité $x\phi$ est tiré de la 
+  distribution $(\xleftarrow{R} \concsem[A_\cp]{\Hash})$ indépendamment
+  de $\widehat{T}$ et de $y\phi$. Par conséquent, comme la
+  distribution $(\xleftarrow{R} \concsem[A_\cp]{\Hash})$ est
+  sans collision, l'avantage de $\cal B$ est non négligeable;
+  contradiction.
+
+\item Soit $T_1$ et $T_2$ deux termes de sorte $\tau$ tels que $T_1
+  =_E T_2$. Considérons le même environnement que précédemment:
+  $\varphi=\{ x_1 \mapsto \hash_\tau(T_1, k),\; x_2 \mapsto \hash_\tau(T_2,
+  k)\}$. Comme $T_1 =_E T_2$ et que $\hash_\tau$ est libre, on a
+  $\varphi \approx_E \{ x_1 \mapsto n,\, x_2 \mapsto n\}$ où $n$ est un nom frais de
+  sorte $\Hash$ (lemme~\ref{lem:equiv3}). Par hypothèse cela implique
+  que $\concsem{\varphi} \approx \concsem{\{ x_1 \mapsto n,\, x_2 \mapsto n\}}$,
+  donc $$\proba{\,e'_1,e'_2 \xleftarrow{R}
+    \concsem[A_\cp]{\hash_\tau(T_1,k),\,\hash_\tau(T_2,k)}\andthen
+    e'_1 =_{A_\cp} e'_2} \geq 1 - f(\cp)$$ où $f(\cp)$
+  est négligeable. Comme l'implémentation de $\hash_\tau$ est
+  résistante aux collision, on en déduit que
+  $$\proba{\,e_1,e_2 \xleftarrow{R} \concsem[A_\cp]{T_1,\,T_2}\andthen e_1
+    \neq_{A_\cp} e_2}$$ est négligeable, donc $(A_\cp)$ est
+  $=_E$-sûre. Les autres propriétés découlent de la
+  proposition~\ref{prop:relations_soundness_faithfulness_1}.\qedhere
+  \end{enumerate}
+\end{dem}  
+
+\section[Implications de la \texorpdfstring{$\approx_E$-}{}sûreté dans les groupes
+abéliens]{Implications de la sûreté vis-à-vis de l'équivalence
+  statique dans les groupes abéliens}
+\label{sec:groups}
+
+Dans cette section, nous étudions certaines conséquences de la sûreté
+vis-à-vis de l'équivalence statique dans les groupes abéliens.
+Notamment, % dans la lignée des
+par analogie avec les travaux de Hohenberger et Rivest sur la {%\em
+  pseudo-liberté}
+(\emph{pseudo-freeness})~\cite{Hohenberger_2003_Master_thesis,Rivest_TCC2004_pseudo_free_groups},
+nous montrons que la $\approx_E$-sûreté implique plusieurs hypothèses
+cryptographiques standards dans les groupes abéliens.
+
+En guise de modèle abstrait, nous considérons le groupe abélien libre
+$G$ dont les exposants sont munis d'une structure d'anneau $A$ (libre,
+compatible avec les lois de groupe).  Formellement, ceci correspond à
+la signature suivante:
+\begin{center}
+  \begin{tabular}{c c l}
+    $*$         & : & $G \times G \to G$\\
+    $1_G$       & : & $G$\\
+    $+$         & : & $A \times A \to A$\\
+    $0_A$       & : & $A$
+  \end{tabular}
+  \qquad
+  \begin{tabular}{c c l}
+    $-$         & : & $A \to A$\\
+    $\cdot$     & : & $A \times A \to A$\\
+    $1_A$       & : & $A$\\
+    $\expsymb$  & : & $G \times A \to G$
+  \end{tabular}
+\end{center}
+à laquelle on ajoute un nombre infini de noms de sortes $G$ et $A$,
+notés respectivement $g,g_1\ldots$ et $a,b,a_1\ldots$%.
+
+Nous utilisons la notation infixe pour les opérateurs $*$, $\cdot$,
+$+$, et écrivons $g^a$ au lieu de $\expsymb(g,a)$. Notez que
+l'opération d'inversion dans $G$ est représentable par $x \mapsto
+\expsymb(x,-(1_A)) = x^{-(1_A)}$. Les termes construits sur cette signature
+sont munis de la théorie équationnelle
+$\Egrp$ engendrée par les équations suivantes (où $x,y,z$ sont
+des variables de sorte $G$, et $u,v,w$ des variables de sorte $A$):
+{%\footnotesize \addtolength{\tabcolsep}{-3pt}
+\begin{center}
+  $\displaystyle
+    \begin{array}{r c l}
+      u + v       & \eqq & v + u \\
+      u + (v + w) & \eqq & (u + v) + w\\
+      u + 0_A       & \eqq & u\\
+      u + (-u)    & \eqq & 0_A\\[0.5em]
+      u \cdot v   & \eqq & v \cdot u\\
+      u\cdot (v\cdot w) & \eqq & (u\cdot v)\cdot w\\
+      u \cdot 1_A & \eqq & u\\
+      (u+v)\cdot w& \eqq & u\cdot w + v\cdot w\\
+    \end{array}
+    \qquad
+    \begin{array}{r c l}
+      x*y         & \eqq & y*x\\
+      x * (y * z) & \eqq & (x*y)*z\\
+      x * 1_G     & \eqq & x\\[0.5em]
+      (x^u)^v     & \eqq & x^{(u\cdot v)}\\
+      x^u * x^v   & \eqq & x^{u+v}\\
+      x^{1_A}      & \eqq & x\\
+      x^{0_A}      & \eqq & 1_G\\
+      (x*y)^u     & \eqq & x^u*y^u\\
+    \end{array}$
+\end{center}
+%\addtolength{\tabcolsep}{3pt}
+}
+
+Nous rappelons maintenant (brièvement) plusieurs problèmes classiques
+sur les groupes. Du point de vue des applications cryptographiques, il
+est généralement désirable que ces problèmes soient \emph{difficiles},
+c'est-à-dire irréalisable par un adversaire en temps polynomial
+probabiliste (sauf pour une proportion négligeable de
+cas\footnote{Nous nous référons à la variante de ces problèmes où les
+  valeurs concrètes $g,g',a,b$ ci-dessous sont tirées au sort.}):
+\begin{itemize}
+\item {le problème du \emph{logarithme discret} (DL):} étant donnés $g$ et $g'$,
+  trouver $a$, tel que $g^a=g'$;
+\item {le problème \emph{Diffie-Hellman calculatoire} (CDH):} étant donnés $g$,
+  $g^a$ et $g^b$, trouver $g^{ab}$;
+\item {le problème \emph{Diffie-Hellman décisionnel} (DDH):} étant donnés $g$,
+  $g^a$ et $g^b$, distinguer $g^{ab}$ d'un élément aléatoire $g^c$
+  avec une probabilité significativement plus grande que $\frac{1}{2}$;
+\item {le problème \emph{Rivest-Shamir-Adleman} (RSA):} étant donnés $a$ et $g^a$,
+  trouver $g$.
+\end{itemize}
+
+\begin{prop}
+  Soit $(A_\cp)$ une famille d'algèbres concrètes sur la signature
+  ci-dessus qui soit $\approx_{\Egrp}$-sûre. Alors les problèmes DL,
+  CDH et DDH sont difficiles dans $(A_\cp)$.
+\end{prop}
+\begin{dem}
+  En effet, considérons les deux environnements {%\small
+    \[ \begin{array}{c}
+      \varphi_1= \{ x_1 \mapsto g, x_2 \mapsto g^a, x_3 \mapsto g^b, x_4 \mapsto g^{a\cdot b} \} \text{ et}\\
+      \varphi_2= \{x_1 \mapsto g, x_2 \mapsto g^a, x_3 \mapsto g^b, x_4 \mapsto g^c \}.
+    \end{array} \]%
+  } où $a,b,c$ sont des noms de sorte $A$ et $g$ est un nom de sorte
+  $G$.
+
+  Le problème de distinguer les sémantiques concrètes de ces deux
+  environnements encode exactement le problème DDH\@. Pour des raisons
+  de lisibilité, nous prouvons séparément l'équivalence statique
+  $\varphi_1 \approx_{\Egrp} \varphi_2$
+  (lemme~\ref{prop:statequivDDH}). Par $\approx_{\Egrp}$-sûreté, on a
+  donc $(\concsem[A_\cp]{\varphi_1}) \approx
+  (\concsem[A_\cp]{\varphi_2})$; autrement dit le problème DDH est
+  difficile.
+
+  Par ailleurs, il est bien connu que la difficulté de DDH implique
+  celle des problèmes CDH et DL.
+\end{dem}
+
+Le cas de RSA est traité de manière identique, pourvu que l'on
+augmente la signature d'un symbole libre modélisant une fonction à
+sens unique.
+
+\begin{prop}\label{prop:approx_rsa}
+  Soit $(A_\cp)$ une famille $\approx_{\Egrp}$-sûre d'algèbres
+  concrètes sur la signature précédente augmentée d'un symbole libre
+  $\hash : G \rightarrow \Hash$.  Alors, le problème RSA est difficile
+  dans $(A_\cp)$.
+\end{prop}
+\begin{dem}
+  Considérons les deux environnements
+  {%\small
+    \[\begin{array}{c}
+      \varphi_1=\{x_1 \mapsto g^a, x_2 \mapsto a, x_3 \mapsto \hash(g) \} \text{ et}\\
+      \varphi_2=\{x_1 \mapsto g^a, x_2 \mapsto a, x_3 \mapsto h \}.
+    \end{array}\]}%
+  où $g,a,h$ sont des noms de sortes appropriées.
+  Nous prouvons plus bas que $\varphi_1 \approx_{\Egrp} \varphi_2$
+  (lemme~\ref{prop:statequivRSA}). Par
+  $\approx_{\Egrp}$-sûreté, on a donc $(\concsem[A_\cp]{\varphi_1})
+  \approx (\concsem[A_\cp]{\varphi_2})$. Il s'ensuit que le problème RSA est
+  difficile dans $(A_\cp)$. (En effet, une fois $g$ calculé, il est évident de distinguer $\hash(g)$ d'un nombre aléatoire $h$.)
+\end{dem}
+
+Une question ouverte est de comparer la $\approx_{\Egrp}$-sûreté avec
+la notion de groupes pseudo-libres de
+R.~Rivest~\cite{Rivest_TCC2004_pseudo_free_groups}. Nous conjecturons que
+ces deux notions sont en réalité incomparables. En effet, d'une part
+notre notion implique (facilement) la difficulté de DDH, alors que cette
+question reste ouverte pour les groupes pseudo-libres.
+%Moreover we allow our adversary to exploit
+%relations that cannot be expressed in the formal model, as opposed
+%to~\cite{Rivest_TCC2004_pseudo_free_groups}.
+D'autre part, les groupes pseudo-libres mettent en jeu un attaquant
+adaptatif (dans une certaine mesure), alors que l'adversaire de notre
+modèle est purement passif.
+
+Récemment,
+D.~Micciancio~\cite{Micciancio_2005_RSA_group_is_pseudo_free} a montré
+sous l'hypothèse RSA \emph{forte}, que $(\mathbb{Z}/N)^*$ était
+pseudo-libre lorsque $N$ était un entier RSA (plus exactement un
+produit de deux nombres premiers forts). L'autre implication étant
+établie dans le papier originel de
+Rivest~\cite{Rivest_TCC2004_pseudo_free_groups}, dans ces conditions,
+l'hypothèse RSA forte est donc équivalente à l'hypothèse de
+pseudo-liberté. Pour autant, la $\approx_{\Egrp}$-sûreté (même dans
+la signature augmentée un symbole libre) n'implique pas
+nécessairement la pseudo-liberté, car la
+proposition~\ref{prop:approx_rsa} montre la difficulté du problème RSA
+(simple).
+
+\subsection{Preuves d'équivalence statique dans les groupes}
+\label{app:groups}
+
+Nous établissons maintenant les propriétés d'équivalence statique
+utilisées plus haut dans la théorie équationnelle $\Egrp$. Pour cela,
+nous commençons par caractériser les classes d'équivalence de $\Egrp$
+à l'aide d'un lemme de représentation.
+
+Soit $\calX_A$ (respectivement $\calX_G$ et $\calX_\Hash$) l'ensemble
+des variables de sortes $A$ (respectivement $G$ et $\Hash$). Soit
+$\calN{}_A$ (respectivement $\calN{}_G$ et $\calN{}_\Hash$) l'ensemble
+des noms de sortes $A$ (respectivement
+$G$ et $\Hash$). On appelle $AC$ la théorie équationnelle engendrée
+par les équations d'associativité et de commutativité des symboles
+$+$, $\cdot$, $\times$.
+% :\[
+% \begin{array}{r c l}
+%   x*y         & \eqq & y*x\\
+%   x * (y * z) & \eqq & (x*y)*z
+% \end{array}
+% \;\,
+% \begin{array}{r c l}
+%   u + v       & \eqq & v + u \\
+%   u + (v + w) & \eqq & (u + v) + w
+% \end{array}
+% \;\,
+% \begin{array}{r c l}
+%   u \cdot v   & \eqq & v \cdot u\\
+%   u\cdot (v\cdot w) & \eqq & (u\cdot v)\cdot w
+% \end{array}
+% \]
+
+On appelle \emph{monôme unitaire de sorte $A$} une fonction $\beta:
+\calX_A \cup \calN{}_A \rightarrow \mathbb{N}$ nulle presque partout
+(c'est-à-dire nulle sauf pour un nombre fini d'entrées). Une telle
+fonction $\beta$ est vue comme un terme de sorte $A$ (modulo $AC$):
+\[ \beta =_{AC} \prod_{\begin{array}{l}a \in \calN{}_A\\ \beta(a) \neq 0
+  \end{array}} a^{\beta(a)} \,\cdot\, \prod_{\begin{array}{l}u \in \calX_A\\ \beta(u) \neq 0
+  \end{array}% u \in \calX_A,\quad \alpha(u) \neq 0
+} u ^{\beta(u)}\] où les produits vides sont vues comme le terme
+$1_A$, et la notation $a^{\beta(a)}$ ($\beta(a) \neq 0$) représente le
+terme $\underbrace{a \cdot \cdots \cdot a}_{\beta(a)\text{ fois}}$
+(bien défini modulo $AC$).  L'ensemble des monômes unitaires de sorte
+$A$ est noté $\calM_A$.
+
+Une \emph{forme canonique de sorte $A$} une fonction $\alpha: \calM_A
+\rightarrow \mathbb{Z}$ nulle presque partout. Un tel $\alpha$ est vue
+comme un terme de sorte $A$ (modulo $AC$):
+\[ \alpha =_{AC} \sum_{\begin{array}{l}\beta \in \calM_A\\ \alpha(\beta) \neq 0
+  \end{array}} \alpha(\beta) \cdot \beta
+\] où la somme vide représente le terme $0_A$, et
+les entiers sont vus de manière évidente comme des termes clos
+$0_A$, $1_A + \cdots + 1_A$ ou $-(1_A + \cdots + 1_A)$ de sorte $A$.
+
+Une \emph{forme canonique de sorte $G$} est une fonction $\gamma$ allant
+de $\calX_N \cup \calN{}_N$ vers les formes canoniques de sorte $A$,
+nulle presque partout (c'est-à-dire valant la fonction constante $0$
+sauf pour un nombre fini d'entrées).
+Une forme canonique $\gamma$ est vue comme un terme de sorte $G$ (modulo $AC$):
+\[\gamma =_{AC} \prod_{\begin{array}{l}g \in \calN{}_G\\ \gamma(g) \neq 0\end{array}} g^{\gamma(g)} \,*\, \prod_{\begin{array}{l}x \in \calX_G\\ \gamma(x) \neq 0\end{array}} x^{\gamma(x)}\]
+ où les produits vides sont vues comme le terme $1_G$.
+
+ Une \emph{forme canonique de sorte $\Hash$}, notée $\iota$, est une
+ variable de sorte $\Hash$: $\iota = z \in \calX_\Hash$, un nom de
+ sorte $\Hash$: $\iota = h \in \calN{}_\Hash$, ou bien une forme
+ canonique $\gamma$ de sorte $G$ vue comme le terme $\iota =
+ \hash(\gamma)$.
+
+\begin{lem}\label{lem:Egrp}
+  Pour tout terme $T$ de sorte $A$ (respectivement $G$, $\Hash$), il
+  existe une unique forme canonique $\alpha_T$ (respectivement
+  $\gamma_T$, $\iota_T$) telle que
+  \[T =_\Egrp \alpha_T\]
+  (respectivement $T =_\Egrp\gamma_T$, $T =_\Egrp\iota_T$).
+\end{lem}
+\begin{dem}[Schéma de preuve]
+  On montre l'existence d'une forme canonique de $T$ par récurrence
+  sur la structure de $T$. Par exemple, étant donné $T = T_1 * T_2$,
+  et deux formes canoniques $\alpha_{T_1}$ et $\alpha_{T_2}$, on
+  obtient une forme canonique de $T$ en réarrangeant le produit
+  $\alpha_{T_1} * \alpha_{T_2}$ modulo $\Egrp$ (en utilisant au besoin
+  l'hypothèse d'induction sur les exposants). Concernant l'unicité, il
+  suffit de montrer que si deux formes canoniques sont égales en tant
+  que termes modulo $\Egrp$, alors elles sont égales (en tant que
+  fonctions). Formellement, on établit ce fait en étudiant la forme
+  $AC$-normale associée à chaque forme canonique par le système de
+  réécriture $AC$-convergent suivant:
+  \begin{center}
+    $\displaystyle
+    \begin{array}{r c l}
+      u + 0_A       & \rightarrow & u\\
+      u + (-u)    & \rightarrow & 0_A\\
+      u \cdot 1_A & \rightarrow & u\\
+      (u+v)\cdot w& \rightarrow & u\cdot w + v\cdot w\\
+      u\cdot 0_A & \rightarrow & 0_A\\
+      -(u+v) & \rightarrow & (-u) + (-v)\\
+      (-u)\cdot v & \rightarrow & -(u\cdot v)\\
+      -(-u)     & \rightarrow & u\\
+      -0_A & \rightarrow & 0_A\\
+    \end{array}
+    \qquad
+    \begin{array}{r c l}
+      x * 1_G     & \rightarrow & x\\
+      (x^u)^v     & \rightarrow & x^{(u\cdot v)}\\
+      x^u * x^v   & \rightarrow & x^{u+v}\\
+      x^{1_A}      & \rightarrow & x\\
+      x^{0_A}      & \rightarrow & 1_G\\
+      (x*y)^u     & \rightarrow & x^u*y^u\\
+      x * x & \rightarrow & x^{(1_A + 1_A)}\\
+      x * x^u & \rightarrow & x^{u+1_A}\\
+      (1_G)^u & \rightarrow & 1_G\\
+    \end{array}$
+  \end{center}
+  Ce système a été obtenu en orientant et en complétant les équations
+  générant $\Egrp$ autres que $AC$ à l'aide de l'outil
+  Cime~\cite{web_cime}.
+  % Par exemple, soit $\beta$ un monôme unitaire. Si $\beta = 0$
+  % (i.e. $\beta$ est la fonction nulle), on a $\beta
+  % \downarrow_{\calR/AC} =_{AC} 1_A$. Si $\beta$ est nul sur
+  % $\calN_A$ mais non nul sur $\calX_A$, on a $\beta
+  % \downarrow_{\calR/AC} =_{AC} \prod_{\begin{array}{l}u \in
+  %     \calX_A\\ \beta(u) \neq 0 \end{array}$...etc.
+\end{dem}
+
+\begin{prop}\label{prop:statequivDDH}
+  Soit $\varphi_1=\{x_1\mapsto g, x_2\mapsto g^a, x_3\mapsto g^b,
+  x_4\mapsto g^{a\cdot b} \}$ et $\varphi_2=\{x_1\mapsto g, x_2\mapsto
+  g^a, x_3\mapsto g^b, x_4\mapsto g^c \}$ où $g,a,b,c \in \calN$. On a
+  $\varphi_1 \approx_{\Egrp} \varphi_2$.
+\end{prop}
+\begin{dem}
+  Soit $M,N$ deux termes de même sorte tels que $\var(M,N)
+  \subseteq \dom(\varphi_1)$ et $\names(M,N) \cap \names(\varphi_1,\varphi_2) =
+  \emptyset$.
+
+  Supposons $M \varphi_2 =_\Egrp N \varphi_2$. Par la
+  proposition~\ref{prop:symb_libre}, en considérant le remplacement
+  $\{c \mapsto a\cdot b\}$ (sachant que $c \not\in \names(M,N)$), on
+  obtient $M \varphi_1 =_\Egrp N \varphi_1$.
+
+  Réciproquement, supposons $M \varphi_1 =_\Egrp N \varphi_1$.  Si $M$
+  et $N$ sont de sorte $A$, alors $\var(M,N)=\emptyset$ et donc
+  a fortiori $M \varphi_2 = M \varphi_1 =_E N \varphi_1 = N \varphi_2$.
+
+  Sinon, $M$ et $N$ sont de sorte $G$. Sachant que $M \varphi_1
+  =_\Egrp N \varphi_1$ équivaut à $M \varphi_1
+  * (N \varphi_1)^{-1_A} = 1_G$, on peut supposer que $N = 1_G$.
+
+  Sachant que $\var(M) \subseteq \dom(\varphi_1)$ et $\names(M)
+  \cap \names(\varphi_1,\varphi_2) = \emptyset$, la forme canonique
+  $\gamma$ de $M$ s'écrit:
+  \[M =_\Egrp \prod_{g' \neq g} {g'}^{\gamma(g')} \,*\, x_1^{\gamma(x_1)} *
+  \ldots * x_4^{\gamma(x_4)}\] où les $\gamma(g')$ et $\gamma(x_i)$
+  représentent des termes clos dont les noms sont disjoints de $\{a,b,c\}$.
+  On a donc
+  \[M \varphi_1 =_\Egrp \prod_{g'\neq g} {g'}^{\gamma(g')} \,*\, g^{\gamma(x_1) \,+\, \gamma(x_2)\cdot a \,+\, \gamma(x_3) \cdot b \,+\, \gamma(x_4) a\cdot b} =_\Egrp 1_G\]
+  d'où on déduit pour tout $i$, $\gamma(x_i) = 0_A$ et pour tout $g'$, $\gamma(g')=0_A$, c'est-à-dire $M = 1_G$.
+\end{dem}
+
+\begin{prop}\label{prop:statequivRSA}
+  On suppose ici la signature et la théorie équationnelle $\Egrp$
+  augmentées d'un symbole libre unaire $\hfun$. Soit $\varphi_1=\{x_1\mapsto
+  g^a, x_2\mapsto a, x_3\mapsto \hash(g) \}$ et
+  $\varphi_2=\{x_1\mapsto g^a, x_2\mapsto a, x_3\mapsto h \}$ où
+  $g,a,h \in \calN$. On a $\varphi_1 \approx_{\Egrp} \varphi_2$.
+\end{prop}
+\begin{dem}
+  Soit $M,N$ deux termes de même sorte tels que $\var(M,N)
+  \subseteq \dom(\varphi_1)$ et $\names(M,N) \cap \names(\varphi_1,\varphi_2) =
+  \emptyset$.
+
+  Supposons $M \varphi_2 =_\Egrp N \varphi_2$. Par la
+  proposition~\ref{prop:symb_libre}, en considérant le remplacement
+  $\{h \mapsto \hash(g)\}$ (sachant que $h \not\in \names(M,N)$), on
+  obtient $M \varphi_1 =_\Egrp N \varphi_1$.
+
+  Réciproquement, supposons $M \varphi_1 =_\Egrp N \varphi_1$.  Si $M$
+  et $N$ sont de sorte $A$ ou $G$, alors $\var(M,N) \subseteq
+  \{x_1,x_2\}$ et donc $M \varphi_2 = M \varphi_1 =_E N
+  \varphi_1 = N \varphi_2$.
+
+  Sinon, $M$ et $N$ sont de sorte $\Hash$. On peut supposer $M=x_3$ et
+  $N = \hash(N')$ où $\var(N') \subseteq \{x_1,x_2\}$ (les autres cas
+  sont évidents). Sachant que $\hash$ est libre, par le
+  corollaire~\ref{cor:symb_libre1}, $M \varphi_1 =_\Egrp N \varphi_1$
+  équivaut à $N'\varphi_1 =_\Egrp g$.
+
+  Sachant que $\var(N') \subseteq \{x_1,x_2\}$ et $\names(N') \cap
+  \names(\varphi_1,\varphi_2)=\emptyset$, la forme canonique $\gamma$
+  de $N'$ est de la forme:
+  \[N' =_\Egrp \prod_{g'\neq g} {g'}^{\gamma(g')} \,*\,
+  x_1^{\gamma(x_1)} \] où les $\gamma(g')$ et $\gamma(x_1)$
+  représentent des termes ayant $x_2$ comme seule variable
+  possible, et ne contenant pas $a$. On a donc
+  \[N' \varphi_1 =_\Egrp \prod_{g'\neq g} {g'}^{\gamma(g')\{x_2 \mapsto a\}} \,*\, g^{\gamma(x_1)\cdot a} \]
+    ce qui contredit le fait que $N' \varphi_1=_\Egrp g$.
+\end{dem}
+
+\section[Critère de sûreté]{Étude d'un critère de sûreté pour
+  l'équivalence statique}
+\label{sec:ideal}
+Nous présentons maintenant plusieurs techniques pour établir des
+propriétés de sûreté vis-à-vis de l'équivalence statique.  Notamment,
+nous présentons un critère suffisant dans la
+section~\ref{ssec:def_ideal} et établissons un résultat de complétude
+partielle de ce critère dans la section~\ref{ssec:patterns}.
+
+\subsection{Sémantique idéale et critère de \texorpdfstring{$\approx_E$-}{}sûreté}
+\label{ssec:def_ideal}
+Étant donné une implémentation pour chaque primitive, nous avons
+défini dans la section~\ref{ssec:conc_sem} la sémantique concrète
+$\concsem[A_\cp]{\varphi}$ des environnements $\varphi$.  Nous leur
+donnons maintenant une seconde sémantique, dite \emph{idéale}, définie
+intuitivement comme le tirage aléatoire % conditionnelle
+d'une valeur concrète (dans un espace adéquat) conditionné par
+l'ensemble des tests formels vrais dans $\varphi$.
+
+Plus précisément, pour chaque environnement $\varphi$, nous notons
+$\eq_E(\varphi)$ l'ensemble des \emph{tests valides} de $\varphi$:
+\[\eq_E(\varphi) \eqdef \{ M\eqq N \in \test(\varphi)\,|\, M\varphi =_E N\varphi \}\]
+où $\test(\varphi) \eqdef \{ M\eqq N \,|\,\var(M,N) \subseteq
+\dom(\varphi),\; \names(M,N) \cap \names(\varphi) = \emptyset
+\}$. Notez que, par définition, $\varphi \approx_E \varphi'$ ssi
+$\eq_E(\varphi) \cap \test(\varphi') = \eq_E(\varphi') \cap \test(\varphi)$.
+
+Soit $(A_\cp)$ une famille d'algèbres concrètes, $\varphi = \{ x_1
+\mapsto T_1, \ldots, x_n \mapsto T_n \}$ un environnement, et $\tau_i
+= \sort(x_i)$. On définit l'ensemble des \emph{valeurs concrètes} de
+$\varphi$ par
+\[\Val_{A_\cp}(\varphi) \eqdef \left\{ \{x_1 \mapsto  e_1, \ldots, x_n \mapsto  e_n\} \;|\; (e_1, \ldots,e_n)\in\concsem[A_\cp]{\tau_1}\times\cdots\times \concsem[A_\cp]{\tau_n}\right\}\]
+et l'on note $\phi \xleftarrow{R} \valsem[A_\cp]{\varphi}$ le tirage
+d'une valeur aléatoire $\phi=\{x_1 \mapsto e_1, \ldots, x_n \mapsto
+e_n\}$ dans $\Val_{A_\cp}(\varphi)$ en utilisant les tirages $e_i
+\xleftarrow{R} \concsem[A_\cp]{\tau_i}$ de la manière naturelle.
+
+Notons $\Val'_{A_\cp}(\varphi)$ le sous-ensemble des valeurs concrètes
+de $\varphi$, qui satisfont tous les tests valides de %dans?
+$\varphi$:
+\begin{multline*}
+  \Val'_{A_\cp}(\varphi) \eqdef \left\{ \phi \in \Val_{A_\cp}(\varphi) \;|\; \forall (M,N)\in
+    \eq_E(\varphi),\right.\\ \left.\proba{e_1,e_2 \xleftarrow{R} \concsem[A_\cp,
+      \{x_1 \mapsto  e_1, \ldots, x_n \mapsto  e_n\}]{M, N} \andthen e_1 = e_2} = 1
+  \right\}
+\end{multline*}
+Notons que si $(A_\cp)$ est inconditionnellement $=_E$-sûre,
+$\Val'_{A_\cp}(\varphi)$ est non vide puisqu'il contient au moins les
+valeurs de la sémantique concrète (normale) de $\varphi$.
+% Thus it has a non-zero probability according to
+% $(\xleftarrow{R}(\valsem[A_\cp]{\varphi}))$.
+
+\begin{defn}[Sémantique idéale]\label{def:idealsem}
+  Soit $(A_\cp)$ une famille inconditionnellement $=_E$-sûre d'algèbres
+  concrètes et $\varphi$ un environnement.  La \emph{sémantique
+    idéale} de $\varphi$ est la famille de distributions
+  $(\idealsem[A_\cp]{\varphi})$, où pour chaque $\cp$, la probabilité
+  de choisir $\phi \in \Val_{A_\cp}(\varphi)$ est définie par
+  \[
+  \probab{\phi\leftarrow \idealsem[A_\cp]{\varphi}}\eqdef\left\{
+    \begin{array}{l l}
+      0 & \mbox{si } \phi \not\in \Val'_{A_\cp}(\varphi)\\
+      \frac{\probab{\phi \xleftarrow{R}
+          \valsem[A_\cp]{\varphi}}}{
+          \sum_{\phi_0 \in \Val'(\varphi)}\probab{\phi_0 \xleftarrow{R} \valsem[A_\cp]{\varphi}}} & \mbox{sinon}
+    \end{array}
+  \right.
+  \]
+%% Mathieu: we used this notation before so i don't if it's necessary...
+% The notation $\probab{\phi\leftarrow {\cal D}}$ stands for the
+% probability of drawing $\phi$ from the distribution $\cal D$.
+\end{defn}
+
+Nous commençons par décrire une caractérisation simple de la
+sémantique idéale dans le cas des distributions uniformes.
+
+On dit que \emph{$(A_\cp)$ est à distributions uniformes} ssi pour
+tout $\cp$ et toute sorte $\tau$, $\concsem[A_\cp]{\tau}$ est un ensemble
+fini, $=_{A_\cp, \tau}$ est la relation usuelle d'égalité, et la distribution
+associée à $\tau$ par $A_\cp$ est la distribution uniforme sur
+$\concsem[A_\cp]{\tau}$.
+\begin{prop}\label{prop:idealsem}
+  Soit $(A_\cp)$ une famille inconditionnellement $=_E$-sûre
+  d'algèbres concrètes à distributions uniformes. Soit $\varphi$ un
+  environnement. La \emph{sémantique idéale}
+  $\idealsem[A_\cp]{\varphi}$ de $\varphi$ est la distribution
+  uniforme sur l'ensemble (fini, non vide) des valeurs concrètes de
+  $\varphi$, $\Val'_{A_\cp}(\varphi)$.
+\end{prop}
+Par exemple, soit $\varphi=\{x_1\mapsto n_1, x_2\mapsto n_2\}$ où
+$n_1$ et $n_2$ sont des noms de sorte $\tau$. La théorie $E$ étant
+stable par remplacement des noms (proposition~\ref{prop:symb_libre}),
+on a $\eq_E(\varphi) = \{M \eqq N \in \test(\varphi)\;|\; M =_E N\}$.
+Comme $(A_\cp)$ est inconditionnellement $=_E$-sûre, on en déduit que
+$\idealsem[A_\cp]{\varphi}$ est simplement la distribution uniforme
+sur $\concsem[A_\cp]{\tau}\times\concsem[A_\cp]{\tau}$.
+
+\begin{dem}[Preuve de la proposition~\ref{prop:idealsem}.]
+  Comme $(A_\cp)$ est à distributions uniformes, on a $\probab{\phi
+    \xleftarrow{R}\valsem[A_\cp]{\varphi}}=\frac{1}{|\Val_{A_\cp}(\varphi)|}$.
+  Ainsi, la probabilité de tirer $\phi \in \Val'_{A_\cp}(\varphi)$ s'écrit
+  \[
+  \probab{\phi\leftarrow \idealsem[A_\cp]{\varphi}} =
+  \frac{\frac{1}{|\Val_{A_\cp}(\varphi)|}}{\sum_{\phi \in
+      \Val'_{A_\cp}(\varphi)}\frac{1}{|\Val_{A_\cp}(\varphi)|}} =
+%     \frac{1/|S|}{|S'|/|S|} =
+    \frac{1}{|\Val'_{A_\cp}(\varphi)|}
+  \] ce qui correspond à la distribution uniforme sur
+    $\Val'_{A_\cp}(\varphi)$.
+\end{dem}
+
+Nous pouvons maintenant énoncer un critère suffisant de
+$\approx_E$-sûreté: intuitivement, les deux sémantiques, concrète et
+idéale, doivent être indistinguables.  {%\sloppy
+\begin{thm}[Critère de $\approx_E$-sûreté]\label{th:soundness_criterion}
+  Soit $(A_\cp)$ une famille inconditionnellement $=_E$-sûre
+  d'algèbres concrètes. Supposons que tout environnement
+  $\varphi$ satisfait $(\concsem[A_\cp]{\varphi}) \approx
+  (\idealsem[A_\cp]{\varphi})$. Alors $(A_\cp)$ est $\approx_E$-sûr.
+\end{thm}}
+\begin{dem}
+  Soit $\varphi_1 \approx_E \varphi_2$. L'égalité $\eq_E(\varphi_1)
+  \cap \test(\varphi_2)=\eq_E(\varphi_2)\cap\test(\varphi_1)$ implique
+  pour tout $\cp$,
+  $\Val'_{A_\cp}(\varphi_1)=\Val'_{A_\cp}(\varphi_2)$; ainsi les
+  distributions $\idealsem[A_\cp]{\varphi_1}$ et
+  $\idealsem[A_\cp]{\varphi_2}$ sont égales. Nous utilisons la
+  transitivité de la relation d'indistinguabilité $\approx$ pour
+  conclure: $(\concsem[A_\cp]{\varphi_1}) \approx
+  (\idealsem[A_\cp]{\varphi_1}) = (\idealsem[A_\cp]{\varphi_2})
+  \approx (\concsem[A_\cp]{\varphi_2})$.
+\end{dem}
+
+\subsection{Environnements transparents}\label{ssec:patterns}
+Dans cette section nous montrons la complétude du critère précédent
+pour une classe de théories équationnelles appelées théories
+transparentes. Pour cela, nous introduisons la notion générale
+d'\emph{environnements transparents}. Cette notion s'avèrera
+également %indépendamment
+utile pour les applications du
+chapitre~\ref{chap:applications_justif}.
+
+\begin{defn}[Environnement transparent]
+  Un environnement $\varphi$ est \emph{transparent} pour une théorie
+  équationnelle $E$ ssi tout sous-terme de $\varphi$ est déductible de
+  $\varphi$ dans~$E$.
+\end{defn}
+\begin{exemple}\label{ex:pattern}
+  Dans la théorie $\Eenc$, étant donné $k_1,k_2,k_3,k_4 \in \calN$,
+  l'environnement \[\varphi_1 = \{x_1\mapsto
+  \enc(\enc(k_4,k_3),k_1),\,x_2\mapsto \enc(k_1,k_2),\,x_3\mapsto
+  k_2\}\] n'est pas transparent, car $k_3$ et $k_4$ ne sont pas
+  déductibles; en revanche l'environnement \[\overline{\varphi_1}=
+  \{x_1\mapsto \enc(n_1,k_1), x_2\mapsto \enc(k_1, k_2),x_3\mapsto
+  k_2\}\] est transparent. Remarquons au passage que $\varphi_1 \approx_{\Eenc}
+  \overline{\varphi_1}$.
+\end{exemple}
+
+La proposition suivante permet de caractériser finiment l'ensemble des
+tests valides d'un environnement transparent. Rappelons que nous
+considérons une signature dans laquelle les seuls symboles de fonction non
+publics sont les noms.
+
+\begin{prop}\label{prop:pattern_eq}
+  Soit $\varphi$ un environnement transparent dans $E$.
+  Alors, $\varphi$ est de la forme
+  \[\varphi=\{x_1\mapsto C_1[a_1, \ldots, a_m], \ldots, x_n\mapsto C_n[a_1, \ldots,
+  a_m]\}\] où $C_1, \ldots, C_n$ sont des contextes publics et les
+  $a_1, \ldots, a_m$ sont des noms distincts et déductibles de
+  $\varphi$: $\varphi\vdash_E a_i$.
+
+  Pour chaque $a_i$, soit $M_{a_i}$ un terme tel que
+  \begin{itemize}
+  \item $\var(M_{a_i})\subseteq\{x_1, \ldots,x_n\}$,
+  \item $\names(M_{a_i}) \cap
+    \{a_1, \ldots, a_m\} = \emptyset$, et
+  \item $M_{a_i}\varphi =_E a_i$.
+  \end{itemize}
+  % 
+  Alors, tout test valide de $\varphi$ est une conséquence logique de la
+  théorie $E$ et des tests $x_j \eqq C_j[M_{a_1},
+  \ldots, M_{a_m}]$ $(1 \leq j \leq n)$, au sens de la logique
+  équationnelle~(table% {\sc
+%     Tab.}
+  ~\ref{tab:logique_eq}) -- les $x_j$ étant considérés ici comme
+  des constantes:
+  $$E \, \cup \, \{x_j \eqq C_j[M_{a_1}, \ldots, M_{a_m}]\mid 1\leq
+  j \leq n\} \vdash \eq_E(\varphi).$$
+\end{prop} 
+\begin{dem}
+  Soit $M\eqq N \in \eq_E(\varphi)$. Par définition, on a $M\varphi=_E
+  N\varphi$, c'est-à-dire \[M\{x_j\mapsto C_j[a_1, \ldots, a_m]\}_{1
+    \leq j \leq n} =_E N\{x_j\mapsto C_j[a_1, \ldots, a_m]\}_{1 \leq j
+    \leq n}\] Comme $E$ est stable par remplacement des noms
+  (proposition~\ref{prop:symb_libre}), on a en particulier
+  $$M\{x_j\mapsto C_j[M_{a_1}, \ldots, M_{a_m}]\}_{1 \leq j \leq n} =_E
+  N\{x_j\mapsto C_j[M_{a_1}, \ldots, M_{a_m}]\}_{1 \leq j \leq n}.$$
+  D'où on déduit par transitivité,
+  \[E \, \cup \, \{x_j \eqq C_j[M_{a_1}
+  , \ldots, M_{a_m}]\mid 1\leq j \leq n\} \vdash M \eqq N\qedhere\]
+\end{dem}
+
+% ** possibilité de généraliser la proposition 5.4.4 aux
+% distributions quasi-uniformes ?? **
+% << Une conséquence notable de cette
+% proposition est que dans d'une implémentation inconditionnellement
+% $=_E$-sûre, la sémantique idéale des environnements transparents se
+% calcule en temps polynomial probabiliste. En effet, il suffit de
+% filtrer des tirages aléatoires d'environnements concrete par les
+% équations $x_j \eqq C_j[M_{a_1}, \ldots, M_{a_m}]$. >>
+% => attention: temps & proba de succès du calcul ?
+
+Une autre propriété essentielle des environnements transparents est
+que leurs sémantiques concrète et idéale coïncident systématiquement
+dans le cas des distributions uniformes.
+\begin{prop}\label{prop:pattern_idealsem}
+  Soit $(A_\cp)$ une famille inconditionnellement $=_E$-sûre
+  d'algèbres concrètes, à distributions uniformes. Soit
+  $\varphi$ un environnement transparent. Les sémantiques concrète et
+  idéale de $\varphi$ engendrent la même famille de distributions:
+  pour tout $\cp$,
+  $\concsem[A_\cp]{\varphi}=\idealsem[A_\cp]{\varphi}$.
+\end{prop}
+\begin{dem}
+  Soit $\varphi =\{x_1\mapsto C_1[a_1, \ldots, a_m], \ldots,
+  x_n\mapsto C_n[a_1, \ldots, a_m]\}$, où $M_i\varphi =_E a_i$ ($1
+  \leq i \leq m$) comme précédemment. Soit $\tau_i = \sort(a_i)$,
+  $\tau'_j = \sort(x_j)$ et $\cp$ le paramètre de complexité.
+  
+  La sémantique concrète (normale) de $\varphi$ consiste à associer
+  une valeur dans ${\cal F} = \Val_{A_\cp}(\varphi)$ à tout tirage
+  aléatoire des valeurs des noms, pris dans ${\cal E} =
+  \concsem[A_\cp]{\tau_1} \times \cdots \times
+  \concsem[A_\cp]{\tau_m}$. Notons $\alpha: {\cal E}
+  \rightarrow {\cal F}$ cette fonction, définie par
+  \begin{multline*}
+    \alpha(e_1, \ldots, e_m)= \left\{x_1\mapsto \concsem{C_1[y_1
+        , \ldots,
+        y_m]}_{\{y_1 \mapsto  e_1, \ldots, y_m \mapsto  e_m\}}, \ldots, \right.\\
+    \left. x_n\mapsto \concsem{C_n[y_1, \ldots, y_m]}_{\{y_1 \mapsto
+        e_1, \ldots, y_m \mapsto e_m\}}\right\}\end{multline*} où les
+  $y_i$ sont des variables fraîches de sorte $\tau_i$
+  (respectivement), et où nous omettons l'indice $A_\cp$ par souci de
+  lisibilité.
+  
+  À l'aide des $M_i$, nous pouvons aussi définir une fonction $\beta:
+  {\cal F} \rightarrow {\cal E}$:
+  \[\beta(\phi) = \left(\concsem{M_1}_{\phi}, \ldots,
+    \concsem{M_m}_{\phi}\right)\]
+  
+  Comme $M_i\varphi=_E a_i$, que $(A_\cp)$ sont inconditionnellement
+  $=_E$-sûre, et que la distribution sur ${\cal E}$ n'a aucun
+  élément de poids nul, on a par construction $\beta \circ \alpha = {\mathit
+    Id_{\calE}}$. Par conséquent $\alpha$ est injective et induit une bijection de
+  ${\cal E}$ vers son image ${\cal G}=\alpha({\cal E})$. De plus, ${\cal
+    G}$ satisfait
+  \begin{eqnarray*}
+    {\cal G} &=& \left\{\phi \in {\cal F}\mid \alpha(\beta(\phi)) = \phi \right\}\\
+    &=& \left\{\phi \in {\cal F}\mid \forall j, \concsem{C_j[y_1, \ldots, y_m]}_{\{y_1
+        = \concsem{M_1}_{\phi}, \ldots, y_m = \concsem{M_i}_{\phi}\}} = \concsem{x_j}_{\phi} \right\}\\
+    &=& \left\{ \phi \in {\cal F} \mid \forall j, \concsem{C_j[M_1, \ldots, M_m]}_{\phi} = \concsem{x_j}_{\phi}\right\}
+  \end{eqnarray*}
+  Comme $\varphi$ est transparent, par la
+  proposition~\ref{prop:pattern_eq}, $\eq_E(\varphi)$ est engendré par
+  les tests $x_j \eqq C_j[M_1, \ldots, M_m]$ et $E$. Par conséquent,
+  ${\cal G} \subseteq \Val'_{A_\cp}(\varphi)$. Réciproquement,
+  $(A_\cp)$ étant inconditionnellement $=_E$-sûre, les équations de
+  $E$ sont vraies concrètement avec probabilité $1$; d'où
+  $\Val'_{A_\cp}(\varphi) \subseteq {\cal G}$. Ainsi, ${\cal G} =
+  \Val'_{A_\cp}(\varphi)$ est précisément l'ensemble des valeurs
+  qui satisfont les tests dans $\eq_E(\varphi)$.
+  
+  Par hypothèse, $\cal E$ et $\cal F$ sont munis des distributions
+  uniformes. Comme $\alpha$ est une bijection de $\cal E$ vers $\cal
+  G$, les distributions tirées des sémantiques respectivement concrète
+  et idéale de $\varphi$ sont donc identiques à la distribution
+  uniforme sur $\cal G$.
+\end{dem}
+
+Toujours dans le cas des distributions uniformes, une conséquence
+remarquable de la proposition~\ref{prop:pattern_idealsem} est que deux
+environnements transparents statiquement équivalents sont toujours
+indistinguables -- en fait les sémantiques concrètes sont même
+identiques.\footnote{En effet, comme pour le
+  théorème~\ref{th:soundness_criterion}, deux environnements
+  statiquement équivalents ont la même sémantique idéale par construction.} Ceci
+justifie l'étude de la classe des théories équationnelles
+transparentes au sens suivant.
+% This motivates the following
+% definition, for the purpose of studying $\approx_E$-soundness or a
+% converse to Theorem~\ref{th:soundness_criterion}
+
+\begin{defn}\label{def:transp_th}
+  Une théorie équationnelle $E$ est \emph{transparente} ssi pour tout
+  environnement $\varphi$, il existe au moins un environnement
+  transparent $\overline{\varphi}$ tel que $\varphi \approx_E
+  \overline{\varphi}$.
+\end{defn}
+
+La notion d'environnements % et théories
+transparents est en apparence très voisine de la notion de
+\emph{motifs} (\emph{patterns}) introduite par M.~Abadi et
+P.~Rogaway~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views} et
+utilisée dans les travaux
+postérieurs~\cite{Micciancio_Warinschi_JCS04_completeness_theorem,Adao_Bana_Scedrov_CSFW05_Information_Theoric_Soundness_and_Completeness}
+dans le but de définir des équivalences symboliques de messages avec
+une justification cryptographique. Dans ces travaux, on associe
+typiquement un motif à chaque message en replacement successivement
+tout sous-terme déductible par un terme spécial $\Box$, signifiant
+<<~un certain message indéchiffrable~>>. Par définition, deux messages
+sont alors équivalents ss'ils possèdent le même motif (modulo
+renommage des noms). Par exemple, si $\{M\}_K$ représente le
+chiffrement probabiliste de $M$ par une clé $K$, le message
+$\left(\{\{K_4\}_{K_3}\}_{K_1},\, \{K_1\}_{K_2},\, K_2\right)$
+correspond au motif $\left(\{\Box\}_{K_1},\, \{K_1\}_{K_2},\,
+  K_2\right)$. (Comparer avec l'exemple~\ref{ex:pattern} où nous
+avions $\varphi_1 \approx_\Eenc \overline{\varphi_1}$.)
+
+La notion d'environnement transparent est toutefois définie pour une théorie
+équationnelle arbitraire. De plus, nous n'excluons pas la possibilité
+qu'un environnement corresponde à plusieurs environnements
+transparents. Par exemple, considérons la théorie du OU exclusif
+(détaillée à la section~\ref{sec:appl_xor}) et l'environnement:
+\[
+\varphi = \{x_1 \mapsto  n_1\xor n_2,\, x_2 \mapsto  n_2\xor n_3,\, x_3 \mapsto  n_1\xor n_3\}.
+\]
+Il existe plusieurs environnements transparents équivalents à
+$\varphi$, par exemple $\{x_1 \mapsto n_1\xor n_2,\, x_2 \mapsto
+n_1,\, x_3 \mapsto n_2\}$, $ \{x_1 \mapsto n_1,\, x_2 \mapsto n_1\xor
+n_2,\, x_3 \mapsto n_2\}$ et $\{x_1 \mapsto n_1,\, x_2 \mapsto n_2,\,
+x_3 \mapsto n_1\xor n_2\}$.
+
+% We believe that many theories useful in cryptography are
+% transparent. As a matter of fact, this is the case for the theories of
+% exclusive OR and deterministic symmetric encryption considered in
+% Section~\ref{sec:examples}. 
+À l'inverse, la notion d'environnement transparent ne subsume pas celle
+des motifs (\emph{patterns}) d'Abadi et Rogaway. Notamment, concernant
+la théorie du chiffrement probabiliste symétrique $E_{\mathsf{senc}}$
+engendrée par
+\[%\{
+ \sdec(\senc(x,y,z),y) \eqq x,\qquad
+\sdecsuccess(\senc(x,y,z),y) \eqq \ok%\},
+\]
+il semble impossible d'associer un environnement transparent à
+l'environnement $\{x\mapsto \senc(n,k,r), y\mapsto k\}$ ($n,k,r \in
+\calN$), bien que ce dernier soit un motif au sens d'Abadi et Rogaway
+(adapté à notre syntaxe). En effet, les jetons probabilistes $r$ ne
+sont pas déductibles, tandis que, intuitivement, le test observable
+$\sdecsuccess(x,y) \eqq \ok$ rend le composant $x$ distinguable d'un
+nombre purement aléatoire. Exclure les jetons probabilistes de la
+notion de sous-terme (par exemple ceux-ci sont implicites dans la
+syntaxe utilisée par Abadi et Rogaway) ne résout pas cette difficulté
+car les propriétés des environnements transparents élaborées plus haut
+deviennent fausses. Ainsi, les notions de motif et d'environnement
+transparent nous apparaissent complémentaires.
+
+Outre le résultat de complétude ci-dessous, nous
+appliquons la notion d'environnements transparents % (et même
+% directement transparents au sens détaillé plus bas)
+de manière cruciale dans le cas du chiffrement déterministe surjectif
+(\emph{cipher}) à la section~\ref{sec:appl_ciphers}.
+
+Notons que les propriétés précédentes impliquent la décidabilité de
+l'équivalence statique pour les théories transparentes dans
+lesquelles le problème du mot est décidable, pourvu que la
+construction d'un environnement transparent équivalent à chaque
+environnement soit effective. %calculable?
+En effet, étant donnés deux environnements $\varphi_1$ et $\varphi_2$,
+on commence par associer à chacun un environnement transparent
+équivalent, respectivement $\overline{\varphi_1}$ et
+$\overline{\varphi_2}$. Il est alors évident de vérifier si
+$\overline{\varphi_1}$ et $\overline{\varphi_2}$ sont équivalents en
+utilisant la caractérisation de la proposition~\ref{prop:pattern_eq}.
+
+Pour finir, nous établissons la complétude de notre critère pour les
+théories transparentes, dans le cas des probabilités uniformes.
+
+\begin{thm}\label{th:patterns_necessary}
+  Soit $E$ une théorie transparente. Soit $(A_\cp)$ une famille
+  d'algèbres concrètes à distributions uniformes,
+  $\approx_E$-sûre et inconditionnellement $=_E$-sûre.
+%  
+  Alors le critère de $\approx_E$-sûreté du
+  théorème~\ref{th:soundness_criterion} est satisfait: pour tout
+  environnement $\varphi$, $(\concsem[A_\cp]{\varphi})
+  \approx (\idealsem[A_\cp]{\varphi})$.
+\end{thm}
+\begin{dem} Comme $E$ est transparente, il existe un environnement
+  transparent $\overline{\varphi}$ tel que $\varphi \approx_E
+  \overline{\varphi}$. Par $\approx_E$-sûreté, on en déduit
+  $(\concsem[A_\cp]{\varphi}) \approx
+  (\concsem[A_\cp]{\overline{\varphi}})$. Or, la
+  proposition~\ref{prop:pattern_idealsem} implique
+  $(\concsem[A_\cp]{\overline{\varphi}}) =
+  (\idealsem[A_\cp]{\overline{\varphi}})$. On en déduit
+  $(\concsem[A_\cp]{\varphi}) \approx (\idealsem[A_\cp]{\varphi})$
+  puisque $\varphi \approx_E \overline{\varphi}$ implique
+  $(\idealsem[A_\cp]{\overline{\varphi}}) =
+  (\idealsem[A_\cp]{\varphi})$ comme précédemment.
+\end{dem}
+ 
+\subsection{Cas des probabilités non uniformes}
+
+En présence de probabilités non uniformes, la
+proposition~\ref{prop:pattern_idealsem} n'est pas vraie en général
+comme le montre l'exemple suivant.
+
+\begin{exemple}
+Considérons la théorie équationnelle $E_\text{inv}$ engendrée par
+l'équation suivante
+\[ \ffun(\ffun(x)) = x \] modélisant une certaine fonction involutive
+$\ffun : \Data \rightarrow \Data$. Prenons
+$\concsem[\cp]{\Data}=\{0,1\}^\cp$ et $\concsem[\cp]{\ffun}$ égale à
+la fonction de complémentation bit à bit. On munit
+$\concsem[\cp]{\Data}$ de la distribution où chaque bit est tiré
+indépendamment au sort selon une loi de probabilité biaisée: par
+exemple la probabilité d'un bit $1$ est $p = \frac{1}{3}$.  Soit $n$
+un nom et $\varphi = \{ x \mapsto \ffun(n) \}$. L'environnement
+$\varphi$ est transparent. Or $\concsem{\varphi}$ et
+$\idealsem{\varphi}$ sont facilement distinguables. (En effet,
+$\idealsem{\varphi} = \concsem{\{x \mapsto n\}}$. Il suffit donc
+d'observer la proportion de $1$ dans les valeurs concrètes.)
+\end{exemple}
+
+Toutefois, il est possible de retrouver un résultat comparable à la
+proposition~\ref{prop:pattern_idealsem} si l'on se restreint à
+certains environnements transparents% , appelés environnements
+% directement transparents
+.
+
+\begin{defn}\label{def:direct_transp}
+  Un environnement $\varphi$ est \emph{directement transparent} % (ou
+%   \emph{standard}) 
+  ss'il vérifie la condition $\names(\varphi) \subseteq \im(\varphi)$.
+  Autrement dit, $\varphi$ est de la forme
+  \[\varphi = \{x_{1} \mapsto a_{1}, \ldots, x_{m} \mapsto a_{m},
+  y_{1} \mapsto C_{1}[a_{1}, \ldots, a_{m}], \ldots, y_{n} \mapsto
+  C_{n}[a_{1}, \ldots, a_{m}] \}\] où $C_1, \ldots,C_n$ sont des
+  contextes publics, et $a_1, \ldots, a_m$ sont des noms mutuellement
+  distincts.
+\end{defn}
+
+\begin{prop}\label{prop:direct_idealsem}
+  Soit $(A_\cp)$ une famille inconditionnellement $=_E$-sûre
+  d'algèbres concrètes. Soit $\varphi$ un environnement
+    directement transparent. Les sémantiques con\-crète et idéale de
+  $\varphi$ coïncident% engendrent la même famille de distributions
+  : pour tout
+  $\cp$, $\concsem[A_\cp]{\varphi}=\idealsem[A_\cp]{\varphi}$.
+\end{prop}
+\begin{dem}
+  Soit \[\varphi = \{x_{1} \mapsto a_{1}, \ldots, x_{m} \mapsto a_{m},
+  y_{1} \mapsto C_{1}[a_{1}, \ldots, a_{m}], \ldots, y_{n} \mapsto
+  C_{n}[a_{1}, \ldots, a_{m}] \}\] Par la
+  proposition~\ref{prop:pattern_eq}, $\eq(\varphi)$ est engendrée par
+  l% 'ensemble d
+  es équations $y_j \eqq C_i[x_1, \ldots, x_m]$, $1 \leq j \leq
+  n$. L'implémentation étant inconditionnellement $=_E$-sûre, la
+  définition des probabilités conditionnelles de la sémantique idéale
+  implique $\idealsem[A_\cp]{\varphi}=\concsem[A_\cp]{\varphi}$.
+\end{dem}
+
+En particulier, étant donné une implémentation inconditionnellement
+$=_E$-sûre, deux environnements directement transparents et
+statiquement équivalents sont donc toujours indistinguables. Incidemment,
+on en déduit comme précédemment que le critère du
+théorème~\ref{th:soundness_criterion} est nécessaire pour les théories
+équationnelles \emph{directement transparentes}, c'est-à-dire telles
+que pour tout $\varphi$, il existe $\overline{\varphi}$ directement
+transparent et vérifiant $\varphi \approx_E \overline{\varphi}$.
+
+\section{Perspectives}\label{sec:cadre_conclusion}
+
+Dans ce chapitre nous avons présenté un cadre général ---~et à notre
+connaissance original~--- pour étudier le lien entre modèles logiques et
+cryptographiques dans le cas passif.
+
+% Après avoir comparé les différentes notions de sûreté et de fidélité
+% d'une implémentation vis-à-vis de l'égalité formelle $=_E$, de la
+% non-déductibilité $\not\vdash_E$ ou de l'équivalence statique
+% $\approx_E$ (section~\ref{sec:modeles}), nous montrons que la
+% $\approx_E$-sûreté dans les groupes abéliens implique le problème
+% décisionnel Diffie-Hellman, ainsi que le problème RSA (après ajout d'un
+% symbole libre à la signature).
+
+% Nous proposons enfin un critère général suffisant pour la
+% $\approx_E$-sûreté, fondé sur une sémantique idéale des
+% environnements. L'étude de la complétude de ce critère nous conduit à
+% introduire la notion d'environnements transparents et directement
+% transparents, que nous voyons comme des outils
+% complémentaires avec la notion de motifs (\emph{pattern}) d'Abadi et
+% Rogaway~\cite{Abadi_Rogaway_IFIP-TCS00_reconciling_two_views}.
+
+En guise d'application, nous étudions plus particulièrement deux
+théories équationnelles particulières dans le chapitre suivant
+(chapitre~\ref{chap:applications_justif}), à savoir: le OU exclusif et une
+théorie regroupant chiffrements symétrique, asymétrique, et symétrique
+déterministe surjectif (appelé également cipher ou permutation
+pseudo-aléatoire).
+
+Naturellement, de nombreuses autres théories méritent d'être étudiées,
+notamment un regroupement des deux théories précédentes et le cas
+de l'exponentiation modulaire de type Diffie-Hellman.
+
+Concernant le cadre général développé ici, plusieurs questions ouvertes
+sont envisageables. D'une part, comme nous l'avons discuté, les
+notions d'environnements transparents et de motifs (\emph{patterns})
+sont incomparables. Du point de vue des applications%  (voir le chapitre
+% suivant)
+, une généralisation conjointe ces deux notions serait potentiellement
+très utile.
+%
+D'autre part, une question ambitieuse est naturellement la
+généralisation de ce formalisme au cas actif, c'est-à-dire pour des
+protocoles en interaction avec l'attaquant.
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: "main"
+%%% End: 
