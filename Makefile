@@ -12,7 +12,7 @@ all: $(BUILD)/main.pdf
 $(BUILD)/main.dvi: $(SOURCES)
 	mkdir -p $(BUILD)
 	$(LATEX) main.tex
-	BIBINPUTS=.: bibtex $(BUILD)/main
+	cd $(BUILD) && BIBINPUTS=..: bibtex main
 	$(LATEX) main.tex
 	$(LATEX) main.tex
 

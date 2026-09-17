@@ -84,7 +84,7 @@ $\var$ est étendue aux ensembles et $n$-uplets de termes de la manière
 
 On note $\pos(T)$ l'ensemble des \emph{positions} d'un terme $T$, vu
 comme un arbre étiqueté. Formellement, $\pos(T)$ est un ensemble de
-mots sur l'alphabet $\{1,2 \ldots\}$, défini inductivement par
+mots sur l'alphabet $\{1,2,\ldots\}$, défini inductivement par
 \[\pos(x) \eqdef \{\epsilon\}\qquad \pos(f(T_1, \ldots, T_n)) \eqdef
 \{\epsilon\} \cup \bigcup_{i=1}^n i \cdot \pos(T_i),\] où $\epsilon$
 désigne le mot vide, et $\cdot$ la concaténation de mots.
@@ -171,9 +171,8 @@ pour tout $T$ tel que $\var(T)\subseteq \dom(\theta)$, on a $(T
 
 Une substitution $\sigma$ est \emph{idempotente} ssi $\sigma\sigma =
 \sigma$,
-c'est-à-dire %$\supp(\sigma) \cap \var(\sigma(\supp(\sigma))) = \emptyset$
-$\supp(\sigma) \cap \im(\sigma) = \emptyset$. (Notons que d'une
-manière générale, $\supp(\sigma) \cup \im(\sigma) \supseteq \calX$.)
+c'est-à-dire $\supp(\sigma) \cap \var(\im(\sigma)) = \emptyset$, ou encore
+$\supp(\sigma) \cap \var(\sigma(\supp(\sigma))) = \emptyset$.
 
 Un \emph{renommage} est une substitution partielle $\rho$ telle que
 $\im(\rho) \subseteq \calX$ et $\rho$ induise une bijection entre
@@ -205,7 +204,7 @@ $(T\eqq S)\in E$.
   \frac{T\eqq S \in E}{E \vdash T\eqq S}\text{ (axiome)}\\[1em]
   \frac{}{E \vdash T\eqq T}\text{ (réflexivité)} \qquad \frac{E \vdash S\eqq T}{E \vdash T\eqq S}\text{ (symétrie)} \\[1em]
   \frac{E \vdash S\eqq T \quad E \vdash T\eqq U}{E \vdash S\eqq U}\text{ (transitivité)}\\[1em]
-  \frac{\forall 1\leq i \leq n,\;E \vdash T_i \eqq  S_i \quad f(T_1 \ldots
+  \frac{\forall 1\leq i \leq n,\;E \vdash T_i \eqq  S_i \quad f(T_1, \ldots,
     T_n), f(S_1, \ldots, S_n) \in \calF[\calX]}{E \vdash f(T_1
    , \ldots, T_n)\eqq f(S_1, \ldots, S_n)}\text{ (contexte)}\\[1em]
   \frac{E \vdash S\eqq T}{E \vdash
@@ -240,10 +239,12 @@ clôture transitive de $\rR$ et sa clôture réflexive.
 % $\cal R$ is \emph{%   terminating} iff it admits no infinite sequence of reductions $T_0
 % \rR T_1 \rR \ldots T_n \rR \ldots$.
 
-Par le théorème de Birkhoff~(1933), on sait que $=_\calR$ est %en fait
+On vérifie par une récurrence immédiate sur les dérivations que $=_\calR$ est
 une congruence stable par substitution dont la théorie équationnelle
 correspondante est engendrée par $E(\calR) = \{l\eqq r \,|\,(l
-\rightarrow r) \in \calR \}$. Autrement dit, on a l'équivalence:
+\rightarrow r) \in \calR \}$ (voir par exemple~\cite{Baader_Nipkow_1998_term_rewriting},
+chapitre~3; le théorème de Birkhoff~(1935) est, lui, le résultat de complétude de la
+logique équationnelle vis-à-vis des modèles). Autrement dit, on a l'équivalence:
 \[ T=_\calR S \Leftrightarrow E(\calR) \vdash T \eqq  S \] Inversement, on
 peut orienter tout ensemble d'équations $E$ en un système de
 réécriture $\calR(E) = \{T \rightarrow S \,|\,(T\eqq S) \in E\}$ de
@@ -260,9 +261,10 @@ T_2$, il existe $T'_1$ et $T'_2$ tels que $T_1 \rRE^* T_1'$, $T_2
 \rRE^* T_2'$, et $T_1' =_ET_2'$. Enfin, $\cal R$ est \emph{$E$-convergent} ss'il est $E$-terminant et $E$-confluent.
 
 Un terme $T$ est une \emph{forme $\calR/E$-normale} lorsqu'il n'existe
-pas de terme $T'$ tel que $T \rRE T'$. (On dit aussi que $T$ est \emph{$\calR/E$-normal} ou \emph{$\calR/E$-réduit}.)  Les systèmes de
-réécriture $E$-convergents sont caractérisés par le fait que tout
-terme $T$ se réduit en une forme normale unique modulo $E$. La
+pas de terme $T'$ tel que $T \rRE T'$. (On dit aussi que $T$ est \emph{$\calR/E$-normal} ou \emph{$\calR/E$-réduit}.)  Tout système de
+réécriture $E$-convergent est tel que tout terme $T$ se réduit en une forme normale
+unique modulo $E$ (la réciproque est fausse: le système $\{a \rightarrow a,\, a
+\rightarrow b\}$ a des formes normales uniques sans être terminant). La
 notation $T \downRE$ désigne alors une forme $\calR/E$-normale de $T$
 (fixée arbitrairement).
 
@@ -281,17 +283,22 @@ d'un système de règles $E$-convergent.
 \begin{prop}\label{prop:degen_conv}
   Soit $E$ une théorie équationnelle et $\calR$ un système de
   réécriture $E$-convergent. Notons $\calR\cup E$ la théorie
-  équationnelle correspondant à $=_{\calR/E}$.
+  équationnelle engendrée par $\rRE$ \emph{et} par $=_E$, c'est-à-dire la
+  clôture réflexive, symétrique et transitive de $(\rRE) \cup (=_E)$.\footnote{La
+    clôture de $\rRE$ seule ne contient pas $=_E$ en général: pour $\calR =
+    \emptyset$, elle se réduit à l'égalité syntaxique.}
 
   Une sorte~$\tau$ est dégénérée dans $\calR\cup E$ ssi elle est dégénérée
   dans~$E$.
 \end{prop}
 \begin{dem}
-  Soit $x$, $y$ deux variables distinctes de sorte~$\tau$.  Comme
-  $\calR$ est $E$-terminant, $x$ et $y$ sont en forme $E$-normale.  Si
-  $x =_{\calR/E} y$, par $E$-confluence, on a donc $x=_E y$ et $\tau$
-  est dégénérée dans $E$. La réciproque est évidente du fait que
-  $(=_E) \subseteq (=_{\calR/E})$.
+  Soit $x$, $y$ deux variables distinctes de sorte~$\tau$.  Ces variables sont en
+  forme $\calR/E$-normale: si l'on avait $x \rRE u$, alors, $\rRE$ étant stable par
+  substitution, \emph{tout} terme de sorte~$\tau$ serait réductible, et aucun terme
+  n'aurait de forme normale, ce qui contredit la $E$-terminaison de $\calR$.  Si $x$
+  et $y$ sont égales dans $\calR \cup E$, la $E$-confluence donne donc $x=_E y$, et
+  $\tau$ est dégénérée dans $E$. La réciproque est évidente du fait que
+  $(=_E)$ est inclus dans l'égalité de $\calR\cup E$.
 \end{dem}
 
 En particulier, un système de réécriture convergent $\calR$ n'a donc
@@ -381,7 +388,7 @@ total (figure~\ref{fig:termes_avec_partage}).
   \label{fig:termes_avec_partage}
 \end{figure}
 %
-Pour une signature et un ensemble de variable finis, une notion de
+Pour une signature et un ensemble de variables finis, une notion de
 taille acceptable pour cette représentation est le nombre de noeuds et
 de feuilles dans le graphe global, ce qui correspond au nombre de
 sous-termes distincts dans le problème en entrée.  Étant donné un
@@ -399,7 +406,11 @@ suite nous nous conformons à l'usage répandu et ignorons la taille
 des noms de symboles dans les analyses de complexité.  Ceci est
 généralement justifié par le fait que les problèmes considérés ne
 distinguent qu'un nombre fini de classes de symboles~---~les symboles
-d'une même classe pouvant être renommés arbitrairement.
+d'une même classe pouvant être renommés arbitrairement.  Nous supposons de plus
+que l'arité des symboles des signatures considérées est bornée par un entier
+$k_{\max}$ fixé; sans cette hypothèse, le nombre de sous-termes distincts ne
+majorerait pas la taille du codage d'un graphe dirigé acyclique, dont chaque
+n{\oe}ud porte autant d'arcs que l'arité de son symbole.
 %  En
 % particulier, l'arité des symboles des signatures considérées par la
 % suite est supposée bornée par un certain entier $k_{\max}$.
@@ -408,7 +419,7 @@ d'une même classe pouvant être renommés arbitrairement.
 \label{sec:remplacements}
 
 Nous présentons maintenant une caractérisation de la notion de
-symboles libres en terme de remplacements modulo $E$.
+symboles libres en termes de remplacements modulo $E$.
 
 Soit $E$ une théorie équationnelle sur $\calF[\calX]$.
 %\begin{defn}[Remplacement modulo $E$]
@@ -420,7 +431,7 @@ h(U_1,\ldots,U_{m}) \mapsto_E S'\}$ sur un terme $T$, notée $T\rho$,
 est définie inductivement par
 \begin{eqnarray*}
   x\rho &=& x\\
-  f(T_1,\ldots, T_k) &=& \begin{cases}
+  f(T_1,\ldots, T_k)\,\rho &=& \begin{cases}
     S' & \text{ si } f=h, k=m \text{ et } \forall i, T_i =_E U_i \\
     f(T_1 \rho, \ldots, T_k \rho) &\text{ sinon.}
 \end{cases}
@@ -444,13 +455,14 @@ condition assure la non-ambiguïté de l'application.)
 
 Lorsque $=_E$ est l'égalité ou que les termes %sources
 $S_i$ sont des constantes, on retrouve la notion usuelle de
-remplacement (pour une stratégie en largeur d'abord).  Dans ce cas, on
+remplacement (pour une stratégie de haut en bas, les positions les plus externes
+étant remplacées en premier).  Dans ce cas, on
 écrit simplement $\rho = \{S_1 \mapsto S_1',\ldots,S_n \mapsto S_n'\}$.
 
 \begin{exemple}\label{ex:rho}
   À titre d'exemple, considérons la signature non sortée $\calF$
-  comprenant un symbole binaire infixe $\xor$ et un symbole binaire
-  $\ffun$, munie de la théorie équationnelle $E$ du OU exclusif pour
+  comprenant un symbole binaire infixe $\xor$, une constante $0$ et un symbole
+  binaire $\ffun$, munie de la théorie équationnelle $E$ du OU exclusif pour
   $\xor$, c'est-à-dire engendrée par
   \begin{align*}
     x\xor y &\eqq y \xor x \qquad & x\xor (y \xor z) &\eqq (x\xor y) \xor z\\
@@ -514,7 +526,7 @@ syntaxique \emph{et} sémantique.
 %  Clairement, $(3) \Rightarrow (2)$.
   Montrons que $(1) \Rightarrow (2)$. %(3)$.
   Soit $\calR =
-  \calR(E_0)$ le système de règles associé à $E_0$. Par récurrence sur
+  \calR(E_0)$ le système de règles associé à $E_0$. Par récurrence sur la
   longueur de la dérivation $T =_\calR S$, il suffit de traiter le cas
   où $T \rightarrow_\calR S$ (par exemple).
 
@@ -524,33 +536,52 @@ syntaxique \emph{et} sémantique.
   position de remplacement dans $T$, % \emph{i.e.} $p \not \in \pos(T \rho)$,
   alors par définition des remplacements modulo $E$, $T\rho = S\rho$.
 
-  Sinon, % $p \in \pos(T \rho)$. Autrement dit,
-  le remplacement $\rho$ ne s'applique pas
-  en $p$ ni au-dessus de $p$ dans $T$. On a alors
-  \[(T\rho)|_p = (T|p) \rho = (l \sigma) \rho = l (\sigma \rho)\] où
+  Sinon, aucune position strictement au-dessus de $p$ dans $T$ n'est une position de
+  remplacement.\footnote{Le remplacement peut en revanche s'appliquer \emph{en} $p$,
+    lorsque $l$ est une variable; l'égalité ci-dessous reste valable, puisque $\rho$ est
+    déterminé en chaque position par le seul sous-terme qui s'y trouve.} On a alors
+  \[(T\rho)|_p = (T|_p) \rho = (l \sigma) \rho = l (\sigma \rho)\] où
   $\sigma \rho$ désigne l'application de $\rho$ à $\sigma$ ($\forall
   x\in\calX, x (\sigma \rho) \eqdef (x \sigma) \rho$), la dernière
   égalité étant due au fait que $h$ n'apparaît pas dans $l$.
 
   De même, $S\rho = (T\rho)[(r\sigma)\rho]_p = (T\rho)[r (\sigma
-  \rho)]$. Par conséquent, $T\rho =_E S\rho$.
+  \rho)]_p$. Par conséquent, $T\rho =_E S\rho$.
 
-  \paragraph{$(2) \Rightarrow (1)$.} Pour chaque équation $T\eqq S \in E$, on
-  définit une équation $\alpha(T\eqq S) \in E$ par induction sur le nombre
-  de symboles $h$ dans $T$ et $S$:
-  \begin{itemize}
-  \item Si $h$ n'apparaît pas, on prend $\alpha(T\eqq S) \eqdef (T\eqq S)$.
-  \item Sinon, soit $S_1=h(U_1,\ldots,U_m)$ un sous-terme de $T$ ou
-    $S$, et $x$ une variable n'apparaissant pas dans $T$ et
-    $S$. Sachant que l'équation $T\{S_1 \mapsto_E x\} \eqq  S\{S_1
-    \mapsto_E x\})$ est bien dans $E$ par (1) et qu'elle comporte
-    strictement moins d'occurrences de $h$ que $T \eqq  S$, on peut
-    définir
-    \[ \alpha(T\eqq S) \eqdef \alpha(T\{S_1 \mapsto_E x\} \eqq  S\{S_1 \mapsto_E x\})\]
-  \end{itemize}
-  Soit $E_0 = \{ \alpha(T \eqq  S) \;|\; T\eqq S \in E \}$.  Comme
-  chaque $T \eqq  S$ est une instance de $\alpha(T \eqq  S)$, $E_0$
-  génère bien $E$. Or, par construction, $h$ n'apparaît pas dans $E_0$.
+  \paragraph{$(2) \Rightarrow (1)$.} Prenons pour $E_0$ l'ensemble des équations de
+  $E$ dans lesquelles $h$ n'apparaît pas:
+  \[E_0 \eqdef \{(T\eqq S) \in E \;|\; h \text{ n'apparaît ni dans } T \text{ ni
+    dans } S\}.\]
+  Montrons que $E_0$ engendre $E$, par récurrence forte sur le nombre total
+  d'occurrences de $h$ dans $T$ et $S$, pour $(T \eqq S) \in E$.
+
+  Si $h$ n'apparaît ni dans $T$ ni dans $S$, l'équation appartient à $E_0$ par
+  définition.
+
+  Sinon, choisissons une occurrence \emph{interne} de $h$ dans $T$ ou dans $S$,
+  c'est-à-dire un sous-terme $S_1 = h(U_1,\ldots,U_m)$ dont aucun argument $U_i$ ne
+  contient $h$, ainsi qu'une variable $x$ n'apparaissant ni dans $T$ ni dans $S$.
+  Posons $\rho = \{S_1 \mapsto_E x\}$ et $\mu = \{x \mapsto S_1\}$. Par~(2),
+  l'équation $T\rho \eqq S\rho$ appartient à $E$; elle comporte strictement moins
+  d'occurrences de $h$ que $T \eqq S$, puisque le remplacement en supprime au moins
+  une et n'en introduit aucune. Par hypothèse de récurrence, $E_0 \vdash T\rho \eqq
+  S\rho$, d'où, par la règle de substitution, $E_0 \vdash (T\rho)\mu \eqq
+  (S\rho)\mu$.
+
+  Il reste à relier $T$ et $(T\rho)\mu$. Ces deux termes ne diffèrent qu'aux positions
+  où $\rho$ s'est appliqué: un sous-terme $h(V_1,\ldots,V_m)$ de $T$ tel que $V_i =_E
+  U_i$ y est devenu $h(U_1,\ldots,U_m)$. Or chaque équation $V_i \eqq U_i$ appartient
+  à $E$ et comporte strictement moins d'occurrences de $h$ que $T \eqq S$~---~c'est
+  ici que le choix d'une occurrence interne est essentiel, puisqu'il garantit que les
+  $U_i$ n'en contiennent aucune. Par hypothèse de récurrence et par la règle de
+  contexte, $E_0 \vdash T \eqq (T\rho)\mu$, et de même $E_0 \vdash S \eqq
+  (S\rho)\mu$. Par transitivité, $E_0 \vdash T \eqq S$.
+
+  On ne peut pas conclure plus rapidement en affirmant que $T \eqq S$ est une instance
+  de $T\rho \eqq S\rho$: le remplacement modulo $E$ remplace aussi les sous-termes
+  seulement \emph{égaux modulo $E$} à $S_1$, de sorte que $(T\rho)\mu$ n'est en
+  général égal à $T$ que modulo $E$~---~et c'est justement cette égalité qu'il s'agit
+  de dériver.
 \end{dem}
 
 En utilisant la caractérisation précédente, nous pouvons maintenant
@@ -601,18 +632,23 @@ libres et d'un remplacement arbitraire.
   , $T=_ES$ implique $T \rho =_E S \rho$.
 \end{prop}
 \begin{dem}
-  La démonstration est identique à la preuve de $(1)\Rightarrow(2)$ %(3)
-  du théorème~\ref{thdef:symb_libre}.
+  La démonstration est celle de $(1)\Rightarrow(2)$ %(3)
+  du théorème~\ref{thdef:symb_libre}, à ceci près qu'elle demande un ensemble
+  générateur $E_0$ évitant \emph{simultanément} tous les symboles de tête des $S_i$:
+  la liberté de chacun d'eux ne fournit \emph{a priori} qu'un ensemble générateur par
+  symbole. Un tel $E_0$ existe: en reprenant la preuve de $(2)\Rightarrow(1)$ avec,
+  pour mesure, le nombre total d'occurrences de l'ensemble des symboles de tête
+  considérés, on obtient que les équations de $E$ qui les évitent tous engendrent
+  déjà $E$. La suite est inchangée: aucun de ces symboles n'apparaissant dans les
+  règles de $\calR(E_0)$, le remplacement traverse chaque étape de réécriture.
 \end{dem}
 
 Un cas particulier des trois énoncés précédents ---~que nous
 utiliserons abondamment dans les chapitres suivants~--- est celui des
-constantes libres. Le premier corollaire~\ref{cor:symb_libre1}
-signifie que si $n$ et $n'$ sont des constantes libres de sorte
-non dégénérée, alors $n =_E n'$ ssi $n = n'$. Le second
-corollaire~\ref{cor:symb_libre2} implique que si $n$ est une constante
+constantes libres. Le corollaire~\ref{cor:symb_libre2} implique que si $n$ est une constante
 libre de sorte non dégénérée, alors pour tout terme $T$ ne
-contenant pas $n$, on a $n \neq_E T$. Enfin, la
+contenant pas $n$, on a $n \neq_E T$; en particulier, deux constantes libres
+distinctes de sorte non dégénérée ne sont jamais égales modulo~$E$. Enfin, la
 proposition~\ref{prop:symb_libre} signifie que $E$ %une théorie équationnelle
 est stable par remplacement (simultané) de
 constantes libres par des termes arbitraires.
@@ -620,7 +656,7 @@ constantes libres par des termes arbitraires.
 Finalement, notons que le point~(2) de la définition des symboles
 libres (théorème~\ref{thdef:symb_libre}) peut être vu comme une
 propriété d'interpolation: lorsque $x \not \in \var(T,S)$, prouver
-$T=_E S$ équivaut à prouver $T\{S_1 \mapsto x\} =_E S\{S_1 \mapsto
+$T=_E S$ équivaut à prouver $T\{S_1 \mapsto_E x\} =_E S\{S_1 \mapsto_E
 x\}$. Nous proposons une généralisation de cette propriété à des
 symboles de certaines signatures %disjointes
 dans le
@@ -648,7 +684,16 @@ canonique. Nous utilisons plus loin la version suivante, plus
 précise, de cette propriété.
 
 \begin{prop}\label{prop:syst_canoniques}
-  Soit $\calR$ un système de réécriture convergent. Le système suivant
+  Soit $\calR$ un système de réécriture convergent dont deux règles distinctes n'ont
+  jamais des membres gauches variantes l'un de l'autre.\footnote{Cette hypothèse est
+    sans perte de généralité~---~de deux règles dont les membres gauches sont variantes
+    l'un de l'autre, on peut toujours n'en garder qu'une~---~mais elle est nécessaire:
+    pour $\calR = \{\cst a \rightarrow \cst b,\; \cst a \rightarrow \cst c,\;
+    \cst b \rightarrow \cst c\}$, qui est convergent, chacune des deux règles de
+    membre gauche $\cst a$ rend $\cst a$ réductible pour l'autre: toutes deux sont
+    éliminées, $\calR'$ se réduit à $\{\cst b \rightarrow \cst c\}$ et n'engendre
+    plus la même théorie, puisque $\cst a =_\calR \cst c$ mais $\cst a \neq_{\calR'}
+    \cst c$.} Le système suivant
   $\calR'$ est convergent, interréduit et engendre la même théorie
   équationnelle que $\calR$%  (au sens où $(=_\calR)=(=_{\calR'})$ )
   :
@@ -656,37 +701,32 @@ précise, de cette propriété.
   \calR \text{ et $l$ est $(\calR - \{l \rightarrow r\})$-réduit } \} \]
 \end{prop}
 \begin{dem}
-  Clairement, $\calR'$ est interréduit et $(\rightarrow_{\calR'})
-  \subseteq (\rightarrow_{\calR}^+)$. En particulier, $\calR'$
-  termine.
-  % 
-  Montrons que pour tout $T$, on a $T \rightarrow_{\calR'}^* T\downR$,
-  par induction sur $(T,\rR)$ ($\calR$ étant terminant). Sachant que
-  $(\rightarrow_{\calR'}) \subseteq (\rightarrow_{\calR}^+)$, ceci
-  impliquera en effet à la fois la confluence de $\calR'$ et
-  $(=_\calR)=(=_{\calR'})$.
+  Montrons d'abord que tout terme réductible par $\calR$ l'est par $\calR'$, par
+  récurrence bien fondée sur le membre gauche employé, pour l'ordre d'encadrement:
+  $l \sqsupset l'$ lorsqu'un sous-terme de $l$ est une instance de $l'$ sans que $l$ et
+  $l'$ soient variantes l'une de l'autre. Cet ordre est bien fondé: si $l \sqsupset l'$,
+  alors $l'$ est de taille strictement inférieure à celle de $l$, ou bien de même taille
+  et comportant strictement plus de variables distinctes.
 
-  Le cas $T=T\downR$ est trivial. Supposons $T \rR T' \rR^* 
-  T\downR$.  Soit $(l \rightarrow r) \in \calR$, $\sigma$ et $p$ tels
-  que $T|_p = l\sigma$ et $T'=T[r\sigma]_p$.
+  Soit donc $T$ réductible par une règle $(l \rightarrow r) \in \calR$. Si $l$ est
+  $(\calR - \{l \rightarrow r\})$-réduit, la règle $l \rightarrow (r\downR)$
+  appartient à $\calR'$ et s'applique à $T$ à la même position. Sinon, il existe une
+  règle $(l' \rightarrow r') \in \calR - \{l \rightarrow r\}$ et une position $q$ de
+  $l$ telles que $l|_q$ soit une instance de $l'$. Les membres gauches de deux règles
+  distinctes n'étant pas variantes l'un de l'autre, on a $l \sqsupset l'$; comme $T$
+  contient une instance de $l$, donc de $l'$, l'hypothèse de récurrence s'applique et
+  $T$ est réductible par $\calR'$.
 
-  Si $l$ est $(\calR - \{l \rightarrow r\})$-réduit, en particulier $l
-  \rightarrow (r \downR)$ est dans $\calR'$, et $l
-  \rightarrow_{\calR'}^* (r\downR)$.
+  Comme $(\rightarrow_{\calR'}) \subseteq (\rightarrow_{\calR}^+)$, le système
+  $\calR'$ termine, et ce qui précède montre que $\calR$ et $\calR'$ ont les mêmes
+  formes normales. Tout terme $T$ se réduit donc par $\calR'$ en un terme
+  $\calR'$-normal, lequel est $\calR$-normal et $\calR$-égal à $T$: c'est $T\downR$.
+  La confluence de $\calR'$ et l'égalité $(=_\calR)=(=_{\calR'})$ s'ensuivent.
 
-  Sinon, il existe $(l' \rightarrow r') \in \calR - \{l \rightarrow
-  r\}$, $\sigma'$ et $q$ tels que $l|_q = l'\sigma'$. Alors, par
-  confluence de $\calR$, $l \rR^* (r\downR)$ et $l \rR l[r'\sigma']_q$
-  impliquent $l[r'\sigma']_q \rR^* (r\downR)$. Or, $\calR$ étant
-  terminant, pour tout $l[r'\sigma']_q \rR^* U$, $U$ ne peut pas être
-  réductible par $l \rightarrow r$. On a donc également $l
-  \rightarrow_{\calR'}^* (r\downR)$.
-
-  Sachant que $T \rR T' \rR^* T\downR$ et $T = T[l\sigma]_p \rR^*
-  T[(r\downR) \sigma]_p$, par confluence de $\calR$, on a $T[(r\downR)
-  \sigma]_p \rR^* T\downR$. Or, $T \rR^+ T[(r\downR)\sigma]_p$, d'où
-  finalement, par hypothèse d'induction \[T \rightarrow_{\calR'}^*
-  T[(r\downR)\sigma]_p \rightarrow_{\calR'}^* T\downR. \qedhere\]
+  Enfin, $\calR'$ est interréduit: les membres droits $r\downR$ sont $\calR$-normaux,
+  donc $\calR'$-normaux; et si le membre gauche $l$ d'une règle de $\calR'$ était
+  réductible par une autre règle de $\calR'$, il le serait par la règle correspondante
+  de $\calR$, ce qui contredirait la condition de filtrage définissant $\calR'$.
 \end{dem}
 
 Enfin, le résultat technique suivant montre qu'un système de
@@ -701,33 +741,40 @@ système de réécriture et dans une théorie équationnelle.
   $\calR$ ne contiennent aucun symbole libre dans $E$.
 \end{prop}
 \begin{dem}
-  Par contradiction, supposons qu'il existe une règle $l \rightarrow
-  r$ dans $\calR$ contenant un sous-terme $T_0 = \hfun(U_1,\ldots,U_n)$
-  tel que $\hfun$ est libre dans $E$.
+  Soit $(l \rightarrow r)$ une règle de $\calR$ et $\hfun$ un symbole libre dans $E$.
+  Rappelons d'abord que, $\calR$ étant interréduit, tous les sous-termes de $r$ et tous
+  les sous-termes stricts de $l$ sont $\calR$-réduits, et que, $\calR$ étant convergent,
+  deux termes normaux égaux modulo $E$ sont syntaxiquement égaux.
 
-  Soit $x$ une variable fraîche de même sorte que $T_0$. Posons $l' =
-  l \{T_0 \mapsto_E x\}$, $r' = r \{T_0 \mapsto_E x\}$ et $\mu = \{ x
-  \mapsto T_0\}$.
+  \paragraph{$\hfun$ n'apparaît pas dans $l$.} Supposons le contraire et choisissons
+  dans $l$ une occurrence interne $T_0 = \hfun(U_1,\ldots,U_n)$, c'est-à-dire dont
+  aucun argument ne contient $\hfun$; soit $x$ une variable fraîche de même sorte que
+  $T_0$, et posons $\rho = \{T_0 \mapsto_E x\}$, $l' = l\rho$, $r' = r\rho$ et
+  $\mu = \{x \mapsto T_0\}$. Les $U_i$ étant des sous-termes stricts de $l$, ils sont
+  normaux; il en va de même des sous-termes de $r$ et des sous-termes stricts de $l$ que
+  $\rho$ pourrait filtrer. Le remplacement est donc syntaxique, et $l = l'\mu$,
+  $r = r'\mu$.
 
-  Par définition des symboles libres, on a $l' =_E r'$.  De plus,
-  $\calR$ étant interréduit, tous les sous-termes de $r$ et tous les
-  sous-termes stricts de $l$ sont $\calR$-réduits.
+  Par définition des symboles libres, $l' =_E r'$. Comme $r = r'\mu$ est $\calR$-réduit,
+  $r'$ l'est aussi, et la convergence donne $l' \rR^* r'$.
 
-  Si $l' = l \{T_0 \mapsto_E x\} = x$ alors $x =_E r'$ implique que la
-  sorte $\tau$ est dégénérée, ce qui contredit la
-  proposition~\ref{prop:degen_conv}. Par conséquent, le remplacement
-  précédent opère uniquement dans les sous-termes de $r$ et dans les
-  sous-termes stricts de $l$. Il est donc syntaxique: $(l' \rightarrow
-  r') = (l \rightarrow r)\{T_0 \mapsto x\}$, de sorte que $l = l'\mu$
-  et $r = r'\mu$.
+  Si cette dérivation est vide, $l' = r'$, donc $l = r$, et la règle $l \rightarrow l$
+  contredit la terminaison de $\calR$. Sinon, soit $(l_2 \rightarrow r_2)$ la règle
+  employée à la première étape. Si $(l_2 \rightarrow r_2) \neq (l \rightarrow r)$,
+  alors $l = l'\mu$ est réductible par $\calR - \{l \rightarrow r\}$, ce qui
+  contredit l'interréduction. Si c'est la règle $(l \rightarrow r)$ elle-même, alors
+  $l'$ contient une instance de $l$; or une instance de $l$ comporte au moins autant
+  d'occurrences de $\hfun$ que $l$, tandis que $l'$ en comporte strictement moins, le
+  remplacement en ayant supprimé au moins une: contradiction.
 
-  Or, par confluence $l' =_E r'$ implique $l' \rR^* \leftarrow_\calR^*
-  r'$. $r=r'\mu$ étant $\calR$-réduit, $r'$ l'est également et $l'
-  \rR^* r'$. Mais, $\calR$ étant terminant, pour tout $l'\rR^* U$, $U$
-  ne contient pas d'instance de $l'$, ni donc de $l=l'\mu$. On en
-  déduit $l' \rightarrow_{\calR-\{l \rightarrow r\}}^* r'$ puis $l
-  \rightarrow_{\calR -\{l \rightarrow r\}}^* r$, ce qui contredit le
-  fait que $\calR$ est interréduit.
+  \paragraph{$\hfun$ n'apparaît pas dans $r$.} Supposons le contraire et choisissons de
+  même dans $r$ une occurrence interne $T_0$, une variable fraîche $x$ et
+  $\rho = \{T_0 \mapsto_E x\}$. D'après le point précédent, $\hfun$ n'apparaît pas
+  dans $l$, de sorte que $l\rho = l$. Par définition des symboles libres,
+  $l =_E r\rho$. Le terme $r\rho$ est normal, car $r$ l'est et $r = (r\rho)\mu$; et
+  $l \rR r$ avec $r$ normal. Ainsi $r$ et $r\rho$ sont deux formes normales de $l$,
+  donc $r = r\rho$~---~alors que le remplacement a supprimé au moins une occurrence de
+  $\hfun$ dans $r$: contradiction.
 \end{dem}
 
 
@@ -743,7 +790,7 @@ hachage~\cite{Abadi_Fournet_POPL01_mobil_values,Blanchet_SSP04_automatic_proofs_
 Nous proposons des exemples de telles théories dans les
 chapitres~\ref{chap:specification}
 et~\ref{chap:applications_justif}. Le chapitre~\ref{chap:procedure},
-quant à lui, est dédié à la résolution d'une classe de système de
+quant à lui, est dédié à la résolution d'une classe de systèmes de
 contraintes paramétrés par une théorie sous-terme-convergente.
 
 \begin{defn}%[Propriété sous-terme]
@@ -792,7 +839,7 @@ Ces définitions impliquent que tout système de réécriture
 public-effondrant a en particulier la propriété sous-terme, ou encore
 que toute théorie publique-effondrante est sous-terme-convergente.
 
-Inversement, certaines systèmes de réécriture sous-terme-convergents
+Inversement, certains systèmes de réécriture sous-terme-convergents
 ne sont pas publics-effondrants. C'est le cas par exemple des
 modélisations suivantes, respectivement du chiffrement
 asymétrique\footnote{Dans le cas du chiffrement asymétrique, S.~Delaune
@@ -801,7 +848,7 @@ asymétrique\footnote{Dans le cas du chiffrement asymétrique, S.~Delaune
   proposent une modélisation différente à l'aide d'un symbole privé
   involutif $(\_)^{-1}$.}, de la signature et d'un symbole idempotent~$\hfun$:
 \begin{eqnarray*}
-  \calR_1 &=& \{ \pdec(\penc(x, \pub(y)), y, z) \rightarrow x \} \\
+  \calR_1 &=& \{ \pdec(\penc(x, \pub(y), z), y) \rightarrow x \} \\
   \calR_2 &=& \{ \symbfun{check}(\symbfun{sig}(x,y,z), \pub(y)) \rightarrow \ok \} \\
   \calR_3 &=& \{ \hfun(\hfun(x)) \rightarrow \hfun(x) \}
 \end{eqnarray*}
@@ -817,7 +864,7 @@ ou systèmes sous-terme-convergents. La première concerne leur terminaison.
 \end{prop}
 \begin{dem}
   Pour tout terme $T$, on note $\mu(T)$ le nombre de positions $p \in \pos(T)$
-  telles $T|_p$ n'est pas en forme $\calR$-normale.
+  telles que $T|_p$ n'est pas en forme $\calR$-normale.
   Montrons que $T \rR T'$ implique $\mu(T) > \mu(T')$.
 
   En effet, soit $p \in \pos(T)$, $l\rightarrow r \in \calR$ et
@@ -842,7 +889,11 @@ suivante.
 
 \begin{prop}\label{prop:presentation_theorie_st}
   Soit $E$ une théorie équationnelle engendrée par un système de
-  réécriture sous-terme-convergent $\calR$. Le système de réécriture
+  réécriture sous-terme-convergent $\calR$, dont deux règles distinctes n'ont jamais
+  des membres gauches variantes l'un de l'autre (\emph{cf.}
+  proposition~\ref{prop:syst_canoniques}; le système
+  $\{\ffun(x,x) \rightarrow x,\; \ffun(y,y) \rightarrow y\}$ montre que cette
+  hypothèse ne peut pas être omise ici non plus). Le système de réécriture
   \begin{eqnarray*}
     \calR' &=& \{ l \rightarrow (r \downR) \;|\; (l \rightarrow r) \in
     \calR \text{ et $l$ est $(\calR - \{l \rightarrow r\})$-réduit } \}\\
