@@ -25,6 +25,8 @@ Lean toolchain and mathlib version are pinned in `lean-toolchain` and `lake-mani
 | `Preliminaires/Equational.lean` | Table 2.1, l.243 | equational logic and its equivalence with `=_E` |
 | `Preliminaires/Replacement.lean` | §2.5 | replacement modulo `E`, free symbols, (1) ⇒ (2) |
 | `Preliminaires/FreeSymbols.lean` | §2.5 | **(2) ⇒ (1)**, the other gap found in the review |
+| `Preliminaires/JointFree.lean` | §2.5 | families of free symbols, and replacement of free constants |
+| `Preliminaires/SubtermConvergent.lean` | §2.7 | subterm property, **Proposition 2.8**, **Proposition 2.9** |
 | `Preliminaires/Counterexample.lean` | §2.6 | counterexample to Proposition 2.6 as stated |
 
 ## Status
@@ -92,6 +94,25 @@ Worth noting: `freeSyn_iff_freeSem` carries an `[Infinite α]` hypothesis and no
 That is exactly the thesis' assumption of infinitely many variables of each sort (§2.1),
 and the formalisation shows it is needed only in (2) ⇒ (1), to pick a fresh `x`.
 
+**Families of free symbols** (`JointFree.lean`): the review's third finding was that
+Proposition 2.5's "la démonstration est identique" needs a *single* generating set avoiding
+all the head symbols, which freeness of each symbol separately does not give.
+`freeSynAny_of_forall_freeSem` supplies it: the whole argument of `FreeSymbols.lean`
+generalises from one symbol to a family `P`, counting occurrences of all its symbols
+together. `conv_replaceConsts` then proves what the thesis states after Proposition 2.5 and
+what later chapters actually use: `E`-equality survives the simultaneous replacement of free
+constants by arbitrary terms.
+
+**§2.7 subterm-convergent theories** (`SubtermConvergent.lean`):
+
+* `terminating_of_subtermProperty` — **Proposition 2.8**, with the thesis' measure (the
+  number of non-normal positions) written structurally, since there are no positions here.
+* `subtermConvergent_thesisReduct` — **Proposition 2.9** apart from its last clause, which
+  depends on Proposition 2.7. Like Proposition 2.6 it needs `VariantFree`; the same
+  counterexample applies, since `{f(x,x) → x, f(y,y) → y}` is subterm-convergent.
+* `normal_rhs_of_kept` — the thesis' remark that the two descriptions of `R'` in
+  Proposition 2.9 agree: a kept rule already has a normal right-hand side.
+
 ## Design choices
 
 * **No positions.** `Step` is defined as the closure of the rules under substitution and
@@ -113,9 +134,11 @@ Both errors found in the review are now settled: Proposition 2.6 (corrected and 
 with a counterexample to the original) and Theorem-definition 2.2 (2) ⇒ (1) (proved by a
 different argument). What is left of chapter 2:
 
-1. Proposition 2.5: replacements with several free head symbols at once. The review notes
-   that the thesis' "même démonstration" needs a single generating set avoiding *all* the
-   heads; the induction in `FreeSymbols.lean` should give it by counting all of them.
-2. Corollaries 2.3 and 2.4, which need sorts (degenerate sorts) — see the design note.
-3. Subterm-convergent theories (§2.7): Propositions 2.8 and 2.9.
+1. Proposition 2.5 in full generality: replacements with *several* patterns at once. Joint
+   freeness (the mathematical content) is proved; what is missing is the bookkeeping of
+   simultaneous elementary replacements and their non-ambiguity condition. The case that
+   later chapters use, free constants, is done.
+2. Proposition 2.7 (a canonical system has no free symbols), which would complete
+   Proposition 2.9.
+3. Corollaries 2.3 and 2.4, which need sorts (degenerate sorts) — see the design note.
 4. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1.

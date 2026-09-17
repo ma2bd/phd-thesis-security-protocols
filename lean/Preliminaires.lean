@@ -6,4 +6,6 @@ import Preliminaires.Interreduction
 import Preliminaires.Equational
 import Preliminaires.Replacement
 import Preliminaires.FreeSymbols
+import Preliminaires.JointFree
+import Preliminaires.SubtermConvergent
 import Preliminaires.Counterexample
