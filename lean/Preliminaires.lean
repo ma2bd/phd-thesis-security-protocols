@@ -8,4 +8,5 @@ import Preliminaires.Replacement
 import Preliminaires.FreeSymbols
 import Preliminaires.JointFree
 import Preliminaires.SubtermConvergent
+import Preliminaires.NoFreeSymbols
 import Preliminaires.Counterexample

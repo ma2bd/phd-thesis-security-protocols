@@ -26,7 +26,8 @@ Lean toolchain and mathlib version are pinned in `lean-toolchain` and `lake-mani
 | `Preliminaires/Replacement.lean` | §2.5 | replacement modulo `E`, free symbols, (1) ⇒ (2) |
 | `Preliminaires/FreeSymbols.lean` | §2.5 | **(2) ⇒ (1)**, the other gap found in the review |
 | `Preliminaires/JointFree.lean` | §2.5 | families of free symbols, and replacement of free constants |
-| `Preliminaires/SubtermConvergent.lean` | §2.7 | subterm property, **Proposition 2.8**, **Proposition 2.9** |
+| `Preliminaires/SubtermConvergent.lean` | §2.7 | subterm property, **Proposition 2.8**, most of **Proposition 2.9** |
+| `Preliminaires/NoFreeSymbols.lean` | §2.6–2.7 | **Proposition 2.7**, and **Proposition 2.9 in full** |
 | `Preliminaires/Counterexample.lean` | §2.6 | counterexample to Proposition 2.6 as stated |
 
 ## Status
@@ -113,6 +114,29 @@ constants by arbitrary terms.
 * `normal_rhs_of_kept` — the thesis' remark that the two descriptions of `R'` in
   Proposition 2.9 agree: a kept rule already has a normal right-hand side.
 
+**Proposition 2.7** (`NoFreeSymbols.lean`): `not_occurs_of_canonical` — the rules of a
+canonical system contain no symbol free in the theory. The review found two gaps in the
+thesis' proof, and both are avoided rather than patched:
+
+* the case `l{T₀ ↦ x} = x` needs `x ∉ var(r')` to reach a degenerate sort. Here convertible
+  *normal* terms are equal, so the replaced `r` is literally `x`, which forces `l = r`, and
+  a rule `l → l` contradicts termination (`not_step_self`).
+* "for every `l' →* U`, `U` contains no instance of `l'`" is false for the empty derivation.
+  Counting occurrences of the symbol replaces that step: an instance of `l` inside the
+  replaced `l'` would need at least as many occurrences of `h` as `l` has, and the
+  replacement strictly removed one.
+
+Two facts the thesis uses silently are proved on the way: variables are normal in a
+terminating system (`normal_var`, since a variable left-hand side would make every term
+reducible), and the proper subterms of a left-hand side are normal in an interreduced one
+(`normal_of_isProperSubterm_lhs`). `replaces_subst_back` is the thesis' "il est donc
+syntaxique": between normal terms, matching modulo the theory *is* syntactic matching.
+
+`prop_2_9` then states Proposition 2.9 in full, final clause included: `R'` is
+subterm-convergent, interreduced, generates the same theory, and contains no free symbol.
+`FreeSem.of_conv_iff` supplies the missing step — freeness depends on the theory, not on
+the presentation that generates it.
+
 ## Design choices
 
 * **No positions.** `Step` is defined as the closure of the rules under substitution and
@@ -138,7 +162,5 @@ different argument). What is left of chapter 2:
    freeness (the mathematical content) is proved; what is missing is the bookkeeping of
    simultaneous elementary replacements and their non-ambiguity condition. The case that
    later chapters use, free constants, is done.
-2. Proposition 2.7 (a canonical system has no free symbols), which would complete
-   Proposition 2.9.
-3. Corollaries 2.3 and 2.4, which need sorts (degenerate sorts) — see the design note.
-4. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1.
+2. Corollaries 2.3 and 2.4, which need sorts (degenerate sorts) — see the design note.
+3. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1, which also needs sorts.
