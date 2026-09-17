@@ -3,4 +3,6 @@ import Preliminaires.Terms
 import Preliminaires.Rewriting
 import Preliminaires.Size
 import Preliminaires.Interreduction
+import Preliminaires.Equational
+import Preliminaires.Replacement
 import Preliminaires.Counterexample
