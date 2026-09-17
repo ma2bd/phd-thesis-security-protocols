@@ -162,9 +162,8 @@ theorem conv_of_step_multiReplaces {E₀ : Rules S α} {P : Repl E}
 
 section Main
 
-variable [DecidableEq (Sigma α)] [∀ τ, Infinite (α τ)]
+variable [∀ τ, Infinite (α τ)]
 
-omit [DecidableEq (Sigma α)] in
 /-- **Proposition 2.5.** A replacement modulo `E` all of whose head symbols are free
 preserves `E`-equality. -/
 theorem conv_multiReplaces {P : Repl E} (hfree : ∀ g, P.Heads g → FreeSem E g)

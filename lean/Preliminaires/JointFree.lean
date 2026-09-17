@@ -163,9 +163,7 @@ def freePartAny (E : Rules S α) (P : S.Op → Prop) : Rules S α :=
 
 section Main
 
-variable [DecidableEq (Sigma α)]
-
-theorem conv_freePartAny_undo {P : S.Op → Prop} {f : S.Op}
+theorem conv_freePartAny_undo [DecidableEq (Sigma α)] {P : S.Op → Prop} {f : S.Op}
     {args : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
     {x : α (S.resSort f)} {n : Nat} (hP : P f)
     (hIH : ∀ (υ : S.Srt) (a b : Term S α υ), Conv E a b → occAny P a + occAny P b < n →
@@ -211,7 +209,6 @@ theorem conv_freePartAny_undo {P : S.Op → Prop} {f : S.Op}
 
 variable [∀ τ, Infinite (α τ)]
 
-omit [DecidableEq (Sigma α)] in
 theorem conv_freePartAny_step {P : S.Op → Prop} (hfree : ∀ h, P h → FreeSem E h) {n : Nat}
     (ih : ∀ m, m < n → ∀ (υ : S.Srt) (a b : Term S α υ), occAny P a + occAny P b ≤ m →
       Conv E a b → Conv (freePartAny E P) a b)
@@ -240,7 +237,6 @@ theorem conv_freePartAny_step {P : S.Op → Prop} (hfree : ∀ h, P h → FreeSe
   exact Relation.EqvGen.trans _ _ _ hus
     (Relation.EqvGen.trans _ _ _ hsubst (Relation.EqvGen.symm _ _ hvt))
 
-omit [DecidableEq (Sigma α)] in
 /-- **A family of free symbols is jointly free.** -/
 theorem freeSynAny_of_forall_freeSem {P : S.Op → Prop} (hfree : ∀ h, P h → FreeSem E h) :
     FreeSynAny E P := by
@@ -332,9 +328,8 @@ theorem conv_replaceConsts_step {E₀ : Rules S α}
       rw [replaceConsts_app_none hg, replaceConsts_app_none hg]
       exact conv_congr_single i ih fun j hji => by rw [hj j hji]
 
-variable [DecidableEq (Sigma α)] [∀ τ, Infinite (α τ)]
+variable [∀ τ, Infinite (α τ)]
 
-omit [DecidableEq (Sigma α)] in
 /-- **Stability under replacement of free constants.** -/
 theorem conv_replaceConsts {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
     (hfree : ∀ f, Replaced g f → FreeSem E f) {τ : S.Srt} {s t : Term S α τ}

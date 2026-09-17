@@ -257,11 +257,11 @@ theorem exists_inverse_of_size_eq_of_numVars_eq {τ : S.Srt} {t : Term S α τ}
 
 end Vars
 
-/-- The measure: size first, then *more* variables counts as smaller. -/
-def measure [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S α τ) : Nat :=
-  t.size * t.size + (t.size - t.numVars)
-
 variable [DecidableEq (Sigma α)]
+
+/-- The measure: size first, then *more* variables counts as smaller. -/
+def measure {τ : S.Srt} (t : Term S α τ) : Nat :=
+  t.size * t.size + (t.size - t.numVars)
 
 theorem measure_lt_of_size_lt {τ τ' : S.Srt} {l : Term S α τ} {l' : Term S α τ'}
     (h : l'.size < l.size) : l'.measure < l.measure := by

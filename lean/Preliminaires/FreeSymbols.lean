@@ -38,6 +38,28 @@ theorem Occurs.app_inv {h f : S.Op} {τ : S.Srt} {hf : S.resSort f = τ}
   | head _ _ => exact Or.inl rfl
   | arg _ i hi => exact Or.inr ⟨i, hi⟩
 
+/-- An innermost occurrence: a subterm `h(args)` whose arguments are `h`-free, which the
+corresponding replacement therefore matches. -/
+theorem exists_innermost {h : S.Op} {τ : S.Srt} {t : Term S α τ} (hocc : Occurs h t) :
+    ∃ args : (i : Fin (S.arity h)) → Term S α (S.argSort h i),
+      (∀ i, ¬ Occurs h (args i)) ∧ (∀ i, IsProperSubterm (args i) t) ∧
+      ∀ target : Term S α (S.resSort h), HasMatch E ⟨h, args, target⟩ t := by
+  classical
+  induction t with
+  | var x => exact absurd hocc Occurs.var_inv
+  | app f hf ts ih =>
+    by_cases hargs : ∃ i, Occurs h (ts i)
+    · obtain ⟨i, hi⟩ := hargs
+      obtain ⟨args, hfree, hsub, hmatch⟩ := ih i hi
+      exact ⟨args, hfree, fun j => (hsub j).trans (IsProperSubterm.direct hf ts i),
+        fun target => HasMatch.inArg hf ts i (hmatch target)⟩
+    · have hargs' : ∀ i, ¬ Occurs h (ts i) := fun i hi => hargs ⟨i, hi⟩
+      rcases hocc.app_inv with rfl | ⟨i, hi⟩
+      · refine ⟨ts, hargs', fun j => IsProperSubterm.direct hf ts j, fun target => ?_⟩
+        exact HasMatch.here (E := E) (ρ := ⟨f, ts, target⟩) hf ts fun i =>
+          Relation.EqvGen.refl _
+      · exact absurd hi (hargs' i)
+
 section Occ
 
 variable [DecidableEq S.Op]
@@ -84,29 +106,6 @@ theorem occ_arg_lt {h : S.Op} {τ : S.Srt} (hf : S.resSort h = τ)
   have hif : (if h = h then 1 else 0) = 1 := by simp
   rw [occ_app, hif]
   omega
-
-omit [DecidableEq S.Op] in
-/-- An innermost occurrence: a subterm `h(args)` whose arguments are `h`-free, which the
-corresponding replacement therefore matches. -/
-theorem exists_innermost {h : S.Op} {τ : S.Srt} {t : Term S α τ} (hocc : Occurs h t) :
-    ∃ args : (i : Fin (S.arity h)) → Term S α (S.argSort h i),
-      (∀ i, ¬ Occurs h (args i)) ∧ (∀ i, IsProperSubterm (args i) t) ∧
-      ∀ target : Term S α (S.resSort h), HasMatch E ⟨h, args, target⟩ t := by
-  classical
-  induction t with
-  | var x => exact absurd hocc Occurs.var_inv
-  | app f hf ts ih =>
-    by_cases hargs : ∃ i, Occurs h (ts i)
-    · obtain ⟨i, hi⟩ := hargs
-      obtain ⟨args, hfree, hsub, hmatch⟩ := ih i hi
-      exact ⟨args, hfree, fun j => (hsub j).trans (IsProperSubterm.direct hf ts i),
-        fun target => HasMatch.inArg hf ts i (hmatch target)⟩
-    · have hargs' : ∀ i, ¬ Occurs h (ts i) := fun i hi => hargs ⟨i, hi⟩
-      rcases hocc.app_inv with rfl | ⟨i, hi⟩
-      · refine ⟨ts, hargs', fun j => IsProperSubterm.direct hf ts j, fun target => ?_⟩
-        exact HasMatch.here (E := E) (ρ := ⟨f, ts, target⟩) hf ts fun i =>
-          Relation.EqvGen.refl _
-      · exact absurd hi (hargs' i)
 
 /-! ## Replacement decreases the number of occurrences -/
 
@@ -157,12 +156,10 @@ def freePart (E : Rules S α) (h : S.Op) : Rules S α :=
 
 section Main
 
-variable [DecidableEq S.Op] [DecidableEq (Sigma α)]
-
 /-- Undoing a replacement: substituting the replaced subterm back for `x` returns a term
 `E₀`-equal to the original. -/
-theorem conv_freePart_undo {h : S.Op} {args : (i : Fin (S.arity h)) → Term S α (S.argSort h i)}
-    {x : α (S.resSort h)} {n : Nat}
+theorem conv_freePart_undo [DecidableEq S.Op] [DecidableEq (Sigma α)] {h : S.Op}
+    {args : (i : Fin (S.arity h)) → Term S α (S.argSort h i)} {x : α (S.resSort h)} {n : Nat}
     (hIH : ∀ (υ : S.Srt) (a b : Term S α υ), Conv E a b → occ h a + occ h b < n →
       Conv (freePart E h) a b)
     (hargs : ∀ i, ¬ Occurs h (args i)) {τ : S.Srt} {s u : Term S α τ}
@@ -205,7 +202,6 @@ theorem conv_freePart_undo {h : S.Op} {args : (i : Fin (S.arity h)) → Term S �
 
 variable [∀ τ, Infinite (α τ)]
 
-omit [DecidableEq S.Op] [DecidableEq (Sigma α)] in
 /-- A variable of a given sort avoiding a finite set. -/
 theorem exists_fresh_var (F : Finset (Sigma α)) (υ₀ : S.Srt) :
     ∃ x : α υ₀, (⟨υ₀, x⟩ : Sigma α) ∉ F := by
@@ -218,10 +214,9 @@ theorem exists_fresh_var (F : Finset (Sigma α)) (υ₀ : S.Srt) :
     Infinite.exists_notMem_finset (F.preimage (fun x : α υ₀ => (⟨υ₀, x⟩ : Sigma α)) hinj)
   exact ⟨x, fun hc => hx (Finset.mem_preimage.mpr hc)⟩
 
-omit [DecidableEq (Sigma α)] in
 /-- The inductive step: an equation with an occurrence of `h` on the left is reduced to
 equations with fewer occurrences. -/
-theorem conv_freePart_step {h : S.Op} (hfree : FreeSem E h) {n : Nat}
+theorem conv_freePart_step [DecidableEq S.Op] {h : S.Op} (hfree : FreeSem E h) {n : Nat}
     (ih : ∀ m, m < n → ∀ (υ : S.Srt) (a b : Term S α υ), occ h a + occ h b ≤ m →
       Conv E a b → Conv (freePart E h) a b)
     {τ : S.Srt} {s t : Term S α τ} (hn : occ h s + occ h t ≤ n) (hst : Conv E s t)
@@ -249,7 +244,6 @@ theorem conv_freePart_step {h : S.Op} (hfree : FreeSem E h) {n : Nat}
   exact Relation.EqvGen.trans _ _ _ hus
     (Relation.EqvGen.trans _ _ _ hsubst (Relation.EqvGen.symm _ _ hvt))
 
-omit [DecidableEq S.Op] [DecidableEq (Sigma α)] in
 /-- **(2) ⇒ (1) of Theorem-definition 2.2.** -/
 theorem freeSyn_of_freeSem {h : S.Op} (hfree : FreeSem E h) : FreeSyn E h := by
   classical
@@ -268,7 +262,6 @@ theorem freeSyn_of_freeSem {h : S.Op} (hfree : FreeSem E h) : FreeSyn E h := by
         · exact Relation.EqvGen.symm _ _ hst
       · exact Relation.EqvGen.rel _ _ (Step.of_mem (p := ⟨τ, s, t⟩) ⟨hst, hs, ht⟩)
 
-omit [DecidableEq S.Op] [DecidableEq (Sigma α)] in
 /-- **Theorem-definition 2.2**: the two characterisations of a free symbol agree. -/
 theorem freeSyn_iff_freeSem {h : S.Op} : FreeSyn E h ↔ FreeSem E h :=
   ⟨freeSem_of_freeSyn, freeSyn_of_freeSem⟩

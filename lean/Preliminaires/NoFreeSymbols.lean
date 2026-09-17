@@ -109,15 +109,11 @@ end Occ
 
 /-! ## The replacement acts syntactically on normal terms -/
 
-section Syntactic
-
-variable [DecidableEq (Sigma α)]
-
 /-- When the matched arguments and the replacement's own arguments are all normal, matching
 modulo the theory is syntactic matching, so substituting the replaced subterm back returns
 the original term. This is the thesis' "il est donc syntaxique". -/
-theorem replaces_subst_back (hconf : Confluent R) {ρ : ElemRepl S α}
-    {x : α (S.resSort ρ.head)} (htarget : ρ.target = Term.var x)
+theorem replaces_subst_back [DecidableEq (Sigma α)] (hconf : Confluent R)
+    {ρ : ElemRepl S α} {x : α (S.resSort ρ.head)} (htarget : ρ.target = Term.var x)
     (hargs : ∀ i, Normal R (ρ.args i)) {τ : S.Srt} {s u : Term S α τ}
     (hs : Replaces R ρ s u) :
     (∀ (υ : S.Srt) (v : Term S α υ), IsProperSubterm v s → Normal R v) →
@@ -149,8 +145,6 @@ theorem replaces_subst_back (hconf : Confluent R) {ρ : ElemRepl S α}
       exact hx (by
         simp only [Term.varFinset_app, Finset.mem_biUnion, Finset.mem_univ, true_and]
         exact ⟨i, hc⟩)
-
-end Syntactic
 
 /-! ## Freeness depends only on the theory -/
 
@@ -185,9 +179,8 @@ theorem FreeSem.of_conv_iff {E₁ E₂ : Rules S α}
 
 section Main
 
-variable [DecidableEq S.Op] [DecidableEq (Sigma α)] [∀ τ, Infinite (α τ)]
+variable [∀ τ, Infinite (α τ)]
 
-omit [DecidableEq S.Op] [DecidableEq (Sigma α)] in
 /-- **Proposition 2.7.** The rules of a canonical system contain no symbol that is free in
 the theory it generates. -/
 theorem not_occurs_of_canonical (hcanon : Canonical R) {h : S.Op} (hfree : FreeSem R h)
@@ -277,7 +270,6 @@ theorem not_occurs_of_canonical (hcanon : Canonical R) {h : S.Op} (hfree : FreeS
   rw [hveq] at hocclt
   omega
 
-omit [DecidableEq S.Op] [DecidableEq (Sigma α)] in
 /-- **Proposition 2.9, in full.** -/
 theorem prop_2_9 {nf : Normaliser S α} (hsc : SubtermConvergent R) (hvf : VariantFree R)
     (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (nf τ t)) :
