@@ -156,6 +156,17 @@ theorem thesisReduct_R₀ (nf : G → G) : thesisReduct R₀ nf = {((cb, nf cc) 
   · rintro rfl
     exact ⟨(cb, cc), mem_R₀'.mpr (Or.inr (Or.inr ⟨rfl, rfl⟩)), cb_normal_without_bc, rfl⟩
 
+/-- `R₀` is exactly what the corrected statement excludes: the two rules for `a` have
+left-hand sides that are variants (they are equal), so `R₀` is not `VariantFree`. -/
+theorem R₀_not_variantFree : ¬ VariantFree R₀ := by
+  intro h
+  have hvar : IsVariant ca ca :=
+    ⟨⟨Term.var, (Term.subst_id ca).symm⟩, ⟨Term.var, (Term.subst_id ca).symm⟩⟩
+  have := h (ca, cb) (mem_R₀'.mpr (Or.inl ⟨rfl, rfl⟩))
+    (ca, cc) (mem_R₀'.mpr (Or.inr (Or.inl ⟨rfl, rfl⟩))) hvar
+  rw [Prod.mk.injEq] at this
+  exact cb_ne_cc this.2
+
 /-! ## Hence the theory changes -/
 
 /-- An invariant of a rewriting system is an invariant of its equational theory. -/

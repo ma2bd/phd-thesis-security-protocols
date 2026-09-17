@@ -89,36 +89,134 @@ def Encompasses (s l : Term S α) : Prop :=
 def StrictlyEncompasses (s l : Term S α) : Prop :=
   Encompasses s l ∧ ¬ Encompasses l s
 
-/-- Two rules are variants when one is a renaming of the other. -/
-def IsVariantRule (p q : Term S α × Term S α) : Prop :=
-  ∃ e : α ≃ α, q = (Term.rename e p.1, Term.rename e p.2)
+/-- `l` and `l'` are variants when each is an instance of the other. For terms this is
+the same as being renamings of each other, but stated this way it needs no permutation
+of the variables. -/
+def IsVariant (l l' : Term S α) : Prop :=
+  (∃ σ : α → Term S α, l = l'.subst σ) ∧ (∃ τ : α → Term S α, l' = l.subst τ)
 
-/-- The hypothesis missing from Proposition 2.6: no two distinct rules have left-hand
-sides equal up to renaming. -/
+theorem IsVariant.symm {l l' : Term S α} (h : IsVariant l l') : IsVariant l' l := ⟨h.2, h.1⟩
+
+/-- The hypothesis missing from Proposition 2.6: distinct rules have left-hand sides that
+are not variants of each other. `Preliminaires.Counterexample` shows what goes wrong
+without it. -/
 def VariantFree (R : Rules S α) : Prop :=
-  ∀ p ∈ R, ∀ q ∈ R, (∃ e : α ≃ α, q.1 = Term.rename e p.1) → p = q
+  ∀ p ∈ R, ∀ q ∈ R, IsVariant p.1 q.1 → p = q
 
-/-! ## Targets
+/-! ## Congruence and inversion lemmas -/
 
-The statements the formalisation is aimed at. They are stated here and proved nowhere
-yet; `Preliminaires.Counterexample` shows why the first one needs `VariantFree`. -/
+/-- Rewriting one argument of an application. -/
+theorem Step.congr_update {R : Rules S α} {f : S.Op} (ts : Fin (S.arity f) → Term S α)
+    (i : Fin (S.arity f)) {v w : Term S α} (h : Step R v w) :
+    Step R (.app f (Function.update ts i v)) (.app f (Function.update ts i w)) := by
+  refine Step.congr i ?_ fun j hj => by simp [Function.update_of_ne hj]
+  simpa using h
 
-/-- **Corrected Proposition 2.6.** For a convergent, variant-free `R`, the interreduction
-`R'` is convergent, interreduced, and generates the same theory.
+/-- Rewriting one argument, in several steps. -/
+theorem Step.transGen_congr_update {R : Rules S α} {f : S.Op} (ts : Fin (S.arity f) → Term S α)
+    (i : Fin (S.arity f)) {v w : Term S α} (h : Relation.TransGen (Step R) v w) :
+    Relation.TransGen (Step R)
+      (.app f (Function.update ts i v)) (.app f (Function.update ts i w)) := by
+  induction h with
+  | single hvw => exact .single (Step.congr_update ts i hvw)
+  | tail _ hstep ih => exact ih.tail (Step.congr_update ts i hstep)
 
-TODO: prove. The proof goes by well-founded induction on `StrictlyEncompasses`
-(every `R`-reducible term is `R'`-reducible), not by induction on `→_R` from `T`. -/
-theorem thesisReduct_correct (R : Rules S α) (nf : Term S α → Term S α)
-    (_hconv : Convergent (Step R)) (_hvf : VariantFree R)
-    (_hnf : ∀ t, NormalFormOf (Step R) t (nf t)) :
-    Convergent (Step (thesisReduct R nf)) ∧ Interreduced (thesisReduct R nf) ∧
-      ∀ s t : Term S α, Conv (thesisReduct R nf) s t ↔ Conv R s t := by
-  sorry
+/-- Several steps are stable under substitution. -/
+theorem Step.transGen_subst {R : Rules S α} {s t : Term S α}
+    (h : Relation.TransGen (Step R) s t) (σ : α → Term S α) :
+    Relation.TransGen (Step R) (s.subst σ) (t.subst σ) := by
+  induction h with
+  | single hst => exact .single (hst.subst σ)
+  | tail _ hstep ih => exact ih.tail (hstep.subst σ)
 
-/-- Well-foundedness of strict encompassment, the key lemma for the above.
+theorem Step.reflTransGen_subst {R : Rules S α} {s t : Term S α}
+    (h : Relation.ReflTransGen (Step R) s t) (σ : α → Term S α) :
+    Relation.ReflTransGen (Step R) (s.subst σ) (t.subst σ) := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hstep ih => exact ih.tail (hstep.subst σ)
 
-TODO: prove, by the lexicographic measure (size, number of distinct variables). -/
-theorem strictlyEncompasses_wf : WellFounded (@StrictlyEncompasses S α) := by
-  sorry
+/-- Every step uses a rule of the system, and its source encompasses that rule's
+left-hand side. -/
+theorem Step.exists_rule {R : Rules S α} {s t : Term S α} (h : Step R s t) :
+    ∃ l r, (l, r) ∈ R ∧ Encompasses s l := by
+  induction h with
+  | @rule l r σ hr => exact ⟨l, r, hr, l.subst σ, Or.inl rfl, σ, rfl⟩
+  | @congr f ts us i _ _ ih =>
+    obtain ⟨l, r, hr, u, hu, σ, hσ⟩ := ih
+    refine ⟨l, r, hr, u, Or.inr ?_, σ, hσ⟩
+    rcases hu with rfl | hsub
+    · exact IsProperSubterm.direct ts i
+    · exact IsProperSubterm.nested ts i hsub
+
+/-- A step inside a proper subterm gives a step on the whole term. -/
+theorem Step.of_isProperSubterm {R : Rules S α} {u s : Term S α} (hsub : IsProperSubterm u s)
+    {u' : Term S α} (h : Step R u u') : ∃ t, Step R s t := by
+  induction hsub with
+  | direct ts i => exact ⟨_, by simpa using Step.congr_update ts i h⟩
+  | nested ts i _ ih =>
+    obtain ⟨t, ht⟩ := ih h
+    exact ⟨_, by simpa using Step.congr_update ts i ht⟩
+
+/-- Rewriting one argument, in several steps (stated with the side condition of
+`Step.congr`). -/
+theorem Step.transGen_congr {R : Rules S α} {f : S.Op} {ts us : Fin (S.arity f) → Term S α}
+    (i : Fin (S.arity f)) (h : Relation.TransGen (Step R) (ts i) (us i))
+    (hj : ∀ j, j ≠ i → ts j = us j) :
+    Relation.TransGen (Step R) (.app f ts) (.app f us) := by
+  have hus : us = Function.update ts i (us i) := by
+    funext j
+    by_cases hji : j = i
+    · subst hji; simp
+    · simp [Function.update_of_ne hji, hj j hji]
+  rw [hus]
+  simpa using Step.transGen_congr_update ts i h
+
+/-- Proper subterms are transitive. -/
+theorem IsProperSubterm.trans {a b c : Term S α} (hab : IsProperSubterm a b)
+    (hbc : IsProperSubterm b c) : IsProperSubterm a c := by
+  induction hbc with
+  | direct ts i => exact IsProperSubterm.nested ts i hab
+  | nested ts i _ ih => exact IsProperSubterm.nested ts i (ih hab)
+
+/-- Proper subterms are stable under substitution. -/
+theorem IsProperSubterm.subst {u s : Term S α} (h : IsProperSubterm u s)
+    (σ : α → Term S α) : IsProperSubterm (u.subst σ) (s.subst σ) := by
+  induction h with
+  | direct ts i => exact IsProperSubterm.direct (fun j => (ts j).subst σ) i
+  | nested ts i _ ih => exact IsProperSubterm.nested (fun j => (ts j).subst σ) i ih
+
+/-- Encompassment is stable under substitution of the encompassing term. -/
+theorem Encompasses.subst {s l : Term S α} (h : Encompasses s l) (σ : α → Term S α) :
+    Encompasses (s.subst σ) l := by
+  obtain ⟨u, hu, τ, rfl⟩ := h
+  refine ⟨(l.subst τ).subst σ, ?_, fun x => (τ x).subst σ, Term.subst_subst l τ σ⟩
+  rcases hu with rfl | hsub
+  · exact Or.inl rfl
+  · exact Or.inr (hsub.subst σ)
+
+/-- Every term encompasses itself. -/
+theorem Encompasses.refl (s : Term S α) : Encompasses s s :=
+  ⟨s, Or.inl rfl, Term.var, (Term.subst_id s).symm⟩
+
+/-- Encompassment is transitive. -/
+theorem Encompasses.trans {s l l' : Term S α} (h₁ : Encompasses s l)
+    (h₂ : Encompasses l l') : Encompasses s l' := by
+  obtain ⟨u, hu, σ, rfl⟩ := h₁
+  obtain ⟨v, hv, τ, rfl⟩ := h₂
+  refine ⟨(l'.subst τ).subst σ, ?_, fun x => (τ x).subst σ, Term.subst_subst l' τ σ⟩
+  rcases hv with rfl | hvsub
+  · exact hu
+  · rcases hu with rfl | husub
+    · exact Or.inr (hvsub.subst σ)
+    · exact Or.inr ((hvsub.subst σ).trans husub)
+
+/-- If a term rewrites, so does any term encompassing it. -/
+theorem Step.of_encompasses {R : Rules S α} {s l : Term S α} (henc : Encompasses s l)
+    {l' : Term S α} (h : Step R l l') : ∃ t, Step R s t := by
+  obtain ⟨u, hu, σ, rfl⟩ := henc
+  rcases hu with rfl | hsub
+  · exact ⟨l'.subst σ, h.subst σ⟩
+  · exact Step.of_isProperSubterm hsub (h.subst σ)
 
 end Preliminaires

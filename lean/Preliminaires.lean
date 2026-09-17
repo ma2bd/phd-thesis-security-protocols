@@ -1,4 +1,6 @@
 import Preliminaires.ARS
 import Preliminaires.Terms
 import Preliminaires.Rewriting
+import Preliminaires.Size
+import Preliminaires.Interreduction
 import Preliminaires.Counterexample

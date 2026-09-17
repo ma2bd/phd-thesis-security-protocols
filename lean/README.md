@@ -19,31 +19,48 @@ Lean toolchain and mathlib version are pinned in `lean-toolchain` and `lake-mani
 |---|---|---|
 | `Preliminaires/ARS.lean` | §2.3 (abstract part) | termination, (local) confluence, normal forms, **Newman's lemma**, Church–Rosser, uniqueness of normal forms |
 | `Preliminaires/Terms.lean` | §2.1–2.2 | signatures, terms, substitution and its composition, proper subterms, renaming |
-| `Preliminaires/Rewriting.lean` | §2.3, §2.6 | the rewrite relation `Step`, stability under substitution, `Interreduced`, `Canonical`, the thesis' `R'` construction, encompassment, and the two remaining targets |
-| `Preliminaires/Counterexample.lean` | §2.6 | machine-checked counterexample to Proposition 2.6 |
+| `Preliminaires/Rewriting.lean` | §2.3, §2.6 | the rewrite relation `Step`, stability under substitution, congruence and inversion lemmas, `Interreduced`, `Canonical`, the thesis' `R'`, encompassment, `VariantFree` |
+| `Preliminaires/Size.lean` | — | term size, variable sets, and the measure that makes strict encompassment well founded |
+| `Preliminaires/Interreduction.lean` | §2.6 | **the corrected Proposition 2.6** |
+| `Preliminaires/Counterexample.lean` | §2.6 | counterexample to Proposition 2.6 as stated |
 
 ## Status
 
-Proved, with no `sorry` and only the standard axioms:
+Everything below is proved, with no `sorry` and only Lean's standard axioms
+(`propext`, `Classical.choice`, `Quot.sound`).
 
-* Newman's lemma (mathlib has `Relation.church_rosser` but not Newman).
-* Uniqueness of normal forms; convertible normal terms are equal.
-* Substitution composition; stability of rewriting under substitution.
-* **`Counterexample.thesisReduct_changes_theory`**: for the ground system
-  `R₀ = {a → b, a → c, b → c}` over three constants, `R₀` is convergent, `a =_R₀ c`,
-  and yet `a ≠_R' c` where `R'` is the system built by Proposition 2.6. Both rules with
-  left-hand side `a` are dropped, because each makes `a` reducible for the other, leaving
-  `R' = {b → c}`. This is the error found in the review.
+**Abstract rewriting** (`ARS.lean`): Newman's lemma (mathlib has `Relation.church_rosser`
+but not Newman), existence and uniqueness of normal forms, Church–Rosser from confluence.
 
-Stated but not proved yet (`sorry`, in `Rewriting.lean`):
+**Terms** (`Terms.lean`, `Size.lean`): substitution and its composition, proper subterms,
+size, the set of variables, and the measure
 
-* `thesisReduct_correct`: the corrected Proposition 2.6, with the `VariantFree`
-  hypothesis added. The proof should go by well-founded induction on strict
-  encompassment — every `R`-reducible term is `R'`-reducible — rather than by the
-  induction on `→_R` used in the thesis, which applies the induction hypothesis to a
-  term that is not a successor of `T`.
-* `strictlyEncompasses_wf`: well-foundedness of strict encompassment, via the
-  lexicographic measure (term size, number of distinct variables).
+  `measure t = size t * size t + (size t - numVars t)`
+
+with `Term.measure_lt_of_encompasses`: if `l` encompasses `l'` and they are not variants,
+then `l'` has the strictly smaller measure. This replaces well-foundedness of strict
+encompassment. (Note that `WellFounded StrictlyEncompasses` is *false* as I first stated
+it: `a`, `f(a)`, `f(f(a))`, … is an infinite chain. The order has to be taken the other
+way round, and the measure sidesteps the issue.)
+
+**Corrected Proposition 2.6** (`Interreduction.lean`): `thesisReduct_correct` states that
+for a convergent, `VariantFree` `R`, the system `R'` is convergent, interreduced, and
+generates the same equational theory. The proof is not the thesis': the thesis inducts on
+`→_R` from the term being reduced and applies the induction hypothesis to `l[r'σ']_q`,
+which is not an `R`-successor of that term. Here the induction is on `Term.measure` of the
+rule's left-hand side, through the key lemma `exists_step_reduct`: everything `R` can
+rewrite, `R'` can rewrite too.
+
+Two by-products worth recording:
+
+* `reduct_interreduced` needs no `VariantFree` hypothesis — interreducedness alone was
+  never at risk; what fails without it is generating the same theory.
+* `exists_step_reduct` is exactly where `VariantFree` is used, which pinpoints the error.
+
+**Counterexample** (`Counterexample.lean`): for the ground system
+`R₀ = {a → b, a → c, b → c}`, `thesisReduct_changes_theory` proves that `R₀` is convergent,
+`a =_R₀ c`, and `a ≠_R' c`; `thesisReduct_R₀` proves `R' = {b → c}`; and
+`R₀_not_variantFree` proves `R₀` is precisely what the corrected hypothesis excludes.
 
 ## Design choices
 
@@ -62,9 +79,10 @@ Stated but not proved yet (`sorry`, in `Rewriting.lean`):
 
 ## Next steps
 
-1. `strictlyEncompasses_wf`, then `thesisReduct_correct`.
-2. Equational logic (Table 2.1) and its equivalence with `=_R` (the "Birkhoff" step,
+1. Equational logic (Table 2.1) and its equivalence with `=_R` (the "Birkhoff" step,
    l.243).
-3. Replacement modulo `E` (§2.5) as an inductive *relation*, non-ambiguity as a
+2. Replacement modulo `E` (§2.5) as an inductive *relation*, non-ambiguity as a
    functionality lemma, then free symbols and the corrected proof of (2)⇒(1) of
-   Theorem-definition 2.2.
+   Theorem-definition 2.2 — the other gap found in the review.
+3. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1; sorts, if the degeneracy
+   conditions of Corollaries 2.3/2.4 are wanted.
