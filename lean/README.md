@@ -27,6 +27,9 @@ Lean toolchain and mathlib version are pinned in `lean-toolchain` and `lake-mani
 | `Preliminaires/FreeSymbols.lean` | §2.5 | **(2) ⇒ (1)**, the other gap found in the review |
 | `Preliminaires/JointFree.lean` | §2.5 | families of free symbols, and replacement of free constants |
 | `Preliminaires/SubtermConvergent.lean` | §2.7 | subterm property, **Proposition 2.8**, most of **Proposition 2.9** |
+| `Preliminaires/MultiReplacement.lean` | §2.5 | **Proposition 2.5** in full: simultaneous replacements |
+| `Preliminaires/Degenerate.lean` | §2.3, §2.5 | degenerate sorts, **Corollaries 2.3 and 2.4** |
+| `Preliminaires/ModuloE.lean` | §2.3 | rewriting modulo `E`, Church–Rosser modulo `E`, **Proposition 2.1** |
 | `Preliminaires/NoFreeSymbols.lean` | §2.6–2.7 | **Proposition 2.7**, and **Proposition 2.9 in full** |
 | `Preliminaires/Counterexample.lean` | §2.6 | counterexample to Proposition 2.6 as stated |
 
@@ -173,16 +176,38 @@ the presentation that generates it.
   auxiliary `X.below` Lean generates for structural recursion, and the failure surfaces as
   an obscure kernel error about "invalid occurrence of datatype".
 
+## Coverage of chapter 2
+
+**Every numbered statement of the chapter is proved**, with no `sorry`:
+
+| Thesis | Lean |
+|---|---|
+| Proposition 2.1 | `prop_2_1` |
+| Theorem-definition 2.2 | `freeSyn_iff_freeSem` (both directions) |
+| Corollary 2.3 | `cor_2_3` |
+| Corollary 2.4 | `cor_2_4` |
+| Proposition 2.5 | `conv_multiReplaces` |
+| Proposition 2.6 | `thesisReduct_correct` (corrected; counterexample to the original) |
+| Proposition 2.7 | `not_occurs_of_canonical` |
+| Definition 2.2, Proposition 2.8 | `SubtermProperty`, `terminating_of_subtermProperty` |
+| Proposition 2.9 | `prop_2_9` |
+
+Plus the unnumbered material: Newman's lemma, Church–Rosser (both plain and modulo `E`),
+uniqueness of normal forms, the "Birkhoff" equivalence of Table 2.1 with `=_R`, replacement
+modulo `E`, joint freeness, and stability under replacement of free constants.
+
+## What is deliberately not formalised
+
+* **§2.2's unification paragraph** — unifiers, principal unifiers, `mgu`. Never used
+  downstream in the chapter.
+* **§2.2's idempotence** — unstatable here by construction, which is the point: the thesis'
+  `supp σ ∩ im σ = ∅` does not typecheck when substitutions are total functions.
+* **§2.4's complexity discussion** — `Term.size` exists as a measure, but the DAG encoding
+  and the size-of-representation argument are about encodings, not statements about terms.
+* **The examples** — Example 2.1, the systems `R₁`–`R₄`, and the comparison with
+  public-collapsing theories.
+
 ## Next steps
 
-Both errors found in the review are now settled: Proposition 2.6 (corrected and proved,
-with a counterexample to the original) and Theorem-definition 2.2 (2) ⇒ (1) (proved by a
-different argument). What is left of chapter 2:
-
-1. Degenerate sorts, then Corollaries 2.3 and 2.4. Now unblocked: the sorted setting makes
-   "all terms of sort τ are `E`-equal" statable, which is what those corollaries need.
-2. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1.
-3. Proposition 2.5 in full generality: replacements with *several* patterns at once. Joint
-   freeness (the mathematical content) is proved; what is missing is the bookkeeping of
-   simultaneous elementary replacements and their non-ambiguity condition. The case later
-   chapters use, free constants, is done.
+Chapter 2 is done. The natural continuations are the statements of chapter 3 that rest on
+it, or making the thesis' LaTeX match the corrected statements proved here.

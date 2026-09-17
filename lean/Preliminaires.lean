@@ -7,6 +7,9 @@ import Preliminaires.Equational
 import Preliminaires.Replacement
 import Preliminaires.FreeSymbols
 import Preliminaires.JointFree
+import Preliminaires.MultiReplacement
+import Preliminaires.Degenerate
+import Preliminaires.ModuloE
 import Preliminaires.SubtermConvergent
 import Preliminaires.NoFreeSymbols
 import Preliminaires.Counterexample

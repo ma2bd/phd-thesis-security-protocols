@@ -93,6 +93,17 @@ noncomputable def substVar [DecidableEq (Sigma α)] {υ₀ : S.Srt}
     (x : α υ₀) (t : Term S α υ₀) : substVar x t υ₀ x = t := by
   simp [substVar]
 
+/-- The substitution acting as `g` on the variables of sort `υ₀` and as the identity
+elsewhere. -/
+noncomputable def substAt [DecidableEq S.Srt] {υ₀ : S.Srt} (g : α υ₀ → Term S α υ₀) :
+    Subst S α α := fun ν w =>
+  if h : ν = υ₀ then cast (congrArg (Term S α) h.symm) (g (cast (congrArg α h) w))
+  else .var w
+
+@[simp] theorem substAt_self [DecidableEq S.Srt] {υ₀ : S.Srt} (g : α υ₀ → Term S α υ₀)
+    (w : α υ₀) : substAt g υ₀ w = g w := by
+  simp [substAt]
+
 theorem substVar_of_ne [DecidableEq (Sigma α)] {υ₀ υ : S.Srt}
     (x : α υ₀) (t : Term S α υ₀) (w : α υ) (h : (⟨υ, w⟩ : Sigma α) ≠ ⟨υ₀, x⟩) :
     substVar x t υ w = .var w := by
