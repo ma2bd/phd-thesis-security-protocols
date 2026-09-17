@@ -14,68 +14,73 @@ semantics at all.
 
 namespace Preliminaires
 
-open ARS Relation
+open Relation
 
-variable {S : Signature} {α : Type} {E : Rules S α}
+variable {S : Signature} {α : S.Srt → Type} {E : Rules S α}
 
 /-- Derivability in equational logic: the rules of Table 2.1 (axiom, reflexivity,
 symmetry, transitivity, context, substitution). -/
-inductive Derives (E : Rules S α) : Term S α → Term S α → Prop
+inductive Derives (E : Rules S α) : ∀ {τ : S.Srt}, Term S α τ → Term S α τ → Prop
   | /-- Axiom. -/
-    ax {l r : Term S α} : (l, r) ∈ E → Derives E l r
+    ax {τ : S.Srt} {l r : Term S α τ} : (⟨τ, l, r⟩ : Rule S α) ∈ E → Derives E l r
   | /-- Reflexivity. -/
-    refl (t : Term S α) : Derives E t t
+    refl {τ : S.Srt} (t : Term S α τ) : Derives E t t
   | /-- Symmetry. -/
-    symm {s t : Term S α} : Derives E s t → Derives E t s
+    symm {τ : S.Srt} {s t : Term S α τ} : Derives E s t → Derives E t s
   | /-- Transitivity. -/
-    trans {s t u : Term S α} : Derives E s t → Derives E t u → Derives E s u
+    trans {τ : S.Srt} {s t u : Term S α τ} : Derives E s t → Derives E t u → Derives E s u
   | /-- Context. -/
-    congr {f : S.Op} {ts us : Fin (S.arity f) → Term S α} :
-      (∀ i, Derives E (ts i) (us i)) → Derives E (.app f ts) (.app f us)
+    congr {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+      {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} :
+      (∀ i, Derives E (ts i) (us i)) → Derives E (.app f hf ts) (.app f hf us)
   | /-- Substitution. -/
-    subst {s t : Term S α} (σ : α → Term S α) :
+    subst {τ : S.Srt} {s t : Term S α τ} (σ : Subst S α α) :
       Derives E s t → Derives E (s.subst σ) (t.subst σ)
 
 /-! ## Conversion is a congruence -/
 
 /-- Conversion inside one argument. -/
-theorem conv_congr_update {f : S.Op} (ts : Fin (S.arity f) → Term S α)
-    (i : Fin (S.arity f)) {v w : Term S α} (h : Conv E v w) :
-    Conv E (.app f (Function.update ts i v)) (.app f (Function.update ts i w)) := by
+theorem conv_congr_update {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f))
+    {v w : Term S α (S.argSort f i)} (h : Conv E v w) :
+    Conv E (.app f hf (Function.update ts i v)) (.app f hf (Function.update ts i w)) := by
   induction h with
-  | rel x y hxy => exact Relation.EqvGen.rel _ _ (Step.congr_update ts i hxy)
+  | rel x y hxy => exact Relation.EqvGen.rel _ _ (Step.congr_update hf ts i hxy)
   | refl x => exact Relation.EqvGen.refl _
   | symm x y _ ih => exact Relation.EqvGen.symm _ _ ih
   | trans x y z _ _ ih1 ih2 => exact Relation.EqvGen.trans _ _ _ ih1 ih2
 
 /-- Conversion in one argument, with the other arguments fixed. -/
-theorem conv_congr_single {f : S.Op} {ts us : Fin (S.arity f) → Term S α}
-    (i : Fin (S.arity f)) (h : Conv E (ts i) (us i)) (hj : ∀ j, j ≠ i → ts j = us j) :
-    Conv E (.app f ts) (.app f us) := by
+theorem conv_congr_single {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (i : Fin (S.arity f))
+    (h : Conv E (ts i) (us i)) (hj : ∀ j, j ≠ i → ts j = us j) :
+    Conv E (.app f hf ts) (.app f hf us) := by
   have hus : us = Function.update ts i (us i) := by
     funext j
     by_cases hji : j = i
     · subst hji; simp
     · simp [Function.update_of_ne hji, hj j hji]
   rw [hus]
-  simpa using conv_congr_update ts i h
+  simpa using conv_congr_update hf ts i h
 
 /-- Conversion in all arguments at once: the context rule of Table 2.1 holds for `=_E`.
 The arguments are changed one at a time. -/
-theorem conv_congr {f : S.Op} {ts us : Fin (S.arity f) → Term S α}
-    (h : ∀ i, Conv E (ts i) (us i)) : Conv E (.app f ts) (.app f us) := by
-  suffices H : ∀ k : Nat,
-      Conv E (.app f ts) (.app f fun j => if (j : Nat) < k then us j else ts j) by
+theorem conv_congr {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : ∀ i, Conv E (ts i) (us i)) : Conv E (.app f hf ts) (.app f hf us) := by
+  suffices H : ∀ k : Nat, Conv E (.app f hf ts)
+      (.app f hf fun j => if (j : Nat) < k then us j else ts j) by
     have hfin := H (S.arity f)
-    have : (fun j : Fin (S.arity f) => if (j : Nat) < S.arity f then us j else ts j) = us := by
+    have heq : (fun j : Fin (S.arity f) => if (j : Nat) < S.arity f then us j else ts j)
+        = us := by
       funext j; simp [j.is_lt]
-    rwa [this] at hfin
+    rwa [heq] at hfin
   intro k
   induction k with
   | zero =>
-    have : (fun j : Fin (S.arity f) => if (j : Nat) < 0 then us j else ts j) = ts := by
+    have heq : (fun j : Fin (S.arity f) => if (j : Nat) < 0 then us j else ts j) = ts := by
       funext j; simp
-    rw [this]
+    rw [heq]
     exact Relation.EqvGen.refl _
   | succ k ih =>
     by_cases hk : k < S.arity f
@@ -99,7 +104,7 @@ theorem conv_congr {f : S.Op} {ts us : Fin (S.arity f) → Term S α}
       exact ih
 
 /-- Conversion is stable under substitution. -/
-theorem conv_subst {s t : Term S α} (h : Conv E s t) (σ : α → Term S α) :
+theorem conv_subst {τ : S.Srt} {s t : Term S α τ} (h : Conv E s t) (σ : Subst S α α) :
     Conv E (s.subst σ) (t.subst σ) := by
   induction h with
   | rel x y hxy => exact Relation.EqvGen.rel _ _ (hxy.subst σ)
@@ -109,16 +114,16 @@ theorem conv_subst {s t : Term S α} (h : Conv E s t) (σ : α → Term S α) :
 
 /-! ## The two notions agree -/
 
-theorem Derives.of_step {s t : Term S α} (h : Step E s t) : Derives E s t := by
+theorem Derives.of_step {τ : S.Srt} {s t : Term S α τ} (h : Step E s t) : Derives E s t := by
   induction h with
   | rule σ hr => exact (Derives.ax hr).subst σ
-  | @congr f ts us i _ hj ih =>
+  | congr i _ hj ih =>
     refine Derives.congr fun j => ?_
     by_cases hji : j = i
     · subst hji; exact ih
     · rw [hj j hji]; exact Derives.refl _
 
-theorem Derives.of_conv {s t : Term S α} (h : Conv E s t) : Derives E s t := by
+theorem Derives.of_conv {τ : S.Srt} {s t : Term S α τ} (h : Conv E s t) : Derives E s t := by
   induction h with
   | rel x y hxy => exact Derives.of_step hxy
   | refl x => exact Derives.refl x
@@ -129,7 +134,7 @@ theorem Derives.of_conv {s t : Term S α} (h : Conv E s t) : Derives E s t := by
 
 This is the step the thesis calls Birkhoff's theorem at l.243; as the proof shows, it is a
 pair of straightforward inductions. -/
-theorem derives_iff_conv (s t : Term S α) : Derives E s t ↔ Conv E s t := by
+theorem derives_iff_conv {τ : S.Srt} (s t : Term S α τ) : Derives E s t ↔ Conv E s t := by
   constructor
   · intro h
     induction h with

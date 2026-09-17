@@ -9,54 +9,56 @@ import Mathlib.Data.Finset.Union
 The corrected proof of Proposition 2.6 needs strict encompassment to be well founded.
 Instead of developing that order abstractly, we exhibit the standard measure directly:
 
-  `measure t = size t ^ 2 + (size t - numVars t)`
+  `measure t = size t * size t + (size t - numVars t)`
 
 which orders terms by size first and, at equal size, by *decreasing* number of distinct
-variables (a more general term is smaller). Encoding the two components in a single
-natural number avoids a lexicographic order whose second component would be `>` on `ℕ`,
-which is not well founded on its own.
+variables (a more general term is smaller). Encoding the two components in a single natural
+number avoids a lexicographic order whose second component would be `>` on `ℕ`, which is
+not well founded on its own.
 
-The key result is `measure_lt_of_encompasses`: if `l` encompasses `l'` and they are not
-variants, then `l'` has the smaller measure.
+With sorts, a variable is a pair of a sort and a variable of that sort, so the set of
+variables of a term is a `Finset (Sigma α)`.
 -/
 
 namespace Preliminaires
 
 namespace Term
 
-variable {S : Signature} {α : Type}
+variable {S : Signature} {α β : S.Srt → Type}
 
 /-- The number of nodes of a term. -/
-def size : Term S α → Nat
-  | .var _ => 1
-  | .app _ ts => 1 + ∑ i, (ts i).size
+def size : ∀ {τ : S.Srt}, Term S α τ → Nat
+  | _, .var _ => 1
+  | _, .app _ _ ts => 1 + ∑ i, (ts i).size
 
-@[simp] theorem size_var (x : α) : (Term.var x : Term S α).size = 1 := rfl
+@[simp] theorem size_var {τ : S.Srt} (x : α τ) : (Term.var x).size = 1 := rfl
 
-@[simp] theorem size_app (f : S.Op) (ts : Fin (S.arity f) → Term S α) :
-    (Term.app f ts).size = 1 + ∑ i, (ts i).size := rfl
+@[simp] theorem size_app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    (Term.app f hf ts).size = 1 + ∑ i, (ts i).size := rfl
 
-theorem size_pos (t : Term S α) : 0 < t.size := by
+theorem size_pos {τ : S.Srt} (t : Term S α τ) : 0 < t.size := by
   cases t with
   | var x => simp
-  | app f ts => simp only [size_app]; omega
+  | app f hf ts => simp only [size_app]; omega
 
-theorem size_le_subst (t : Term S α) (σ : α → Term S α) : t.size ≤ (t.subst σ).size := by
+theorem size_le_subst {τ : S.Srt} (t : Term S α τ) (σ : Subst S α β) :
+    t.size ≤ (t.subst σ).size := by
   induction t with
-  | var x => exact size_pos (σ x)
-  | app f ts ih =>
+  | var x => exact size_pos (σ _ x)
+  | app f hf ts ih =>
     simp only [Term.subst_app, size_app]
     exact Nat.add_le_add_left (Finset.sum_le_sum fun i _ => ih i) 1
 
-theorem size_lt_of_isProperSubterm {u s : Term S α} (h : IsProperSubterm u s) :
-    u.size < s.size := by
+theorem size_lt_of_isProperSubterm {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
+    (h : IsProperSubterm u s) : u.size < s.size := by
   induction h with
-  | direct ts i =>
+  | @direct τ' f hf ts i =>
     have : (ts i).size ≤ ∑ j, (ts j).size :=
       Finset.single_le_sum (f := fun j => (ts j).size) (fun j _ => Nat.zero_le _)
         (Finset.mem_univ i)
     simp only [size_app]; omega
-  | nested ts i _ ih =>
+  | @nested τ' f hf ts i υ s _ ih =>
     have : (ts i).size ≤ ∑ j, (ts j).size :=
       Finset.single_le_sum (f := fun j => (ts j).size) (fun j _ => Nat.zero_le _)
         (Finset.mem_univ i)
@@ -64,25 +66,27 @@ theorem size_lt_of_isProperSubterm {u s : Term S α} (h : IsProperSubterm u s) :
 
 section Vars
 
-variable [DecidableEq α]
+variable [DecidableEq (Sigma α)]
 
-/-- The set of variables of a term. -/
-def varFinset : Term S α → Finset α
-  | .var x => {x}
-  | .app _ ts => Finset.univ.biUnion fun i => (ts i).varFinset
+/-- The variables of a term, as sort/variable pairs. -/
+def varFinset : ∀ {τ : S.Srt}, Term S α τ → Finset (Sigma α)
+  | _, .var x => {⟨_, x⟩}
+  | _, .app _ _ ts => Finset.univ.biUnion fun i => (ts i).varFinset
 
-@[simp] theorem varFinset_var (x : α) : (Term.var x : Term S α).varFinset = {x} := rfl
+@[simp] theorem varFinset_var {τ : S.Srt} (x : α τ) :
+    (Term.var x).varFinset = {(⟨τ, x⟩ : Sigma α)} := rfl
 
-@[simp] theorem varFinset_app (f : S.Op) (ts : Fin (S.arity f) → Term S α) :
-    (Term.app f ts).varFinset = Finset.univ.biUnion fun i => (ts i).varFinset := rfl
+@[simp] theorem varFinset_app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    (Term.app f hf ts).varFinset = Finset.univ.biUnion fun i => (ts i).varFinset := rfl
 
 /-- The number of distinct variables of a term. -/
-def numVars (t : Term S α) : Nat := t.varFinset.card
+def numVars {τ : S.Srt} (t : Term S α τ) : Nat := t.varFinset.card
 
-theorem numVars_le_size (t : Term S α) : t.numVars ≤ t.size := by
+theorem numVars_le_size {τ : S.Srt} (t : Term S α τ) : t.numVars ≤ t.size := by
   induction t with
   | var x => simp [numVars]
-  | app f ts ih =>
+  | app f hf ts ih =>
     have h1 : (Finset.univ.biUnion fun i => (ts i).varFinset).card
         ≤ ∑ i, ((ts i).varFinset).card := Finset.card_biUnion_le
     have h2 : ∑ i, ((ts i).varFinset).card ≤ ∑ i, (ts i).size :=
@@ -91,26 +95,28 @@ theorem numVars_le_size (t : Term S α) : t.numVars ≤ t.size := by
     omega
 
 /-- Substituting redistributes the variables. -/
-theorem varFinset_subst (t : Term S α) (σ : α → Term S α) :
-    (t.subst σ).varFinset = t.varFinset.biUnion fun x => (σ x).varFinset := by
+theorem varFinset_subst [DecidableEq (Sigma β)] {τ : S.Srt} (t : Term S α τ)
+    (σ : Subst S α β) :
+    (t.subst σ).varFinset = t.varFinset.biUnion fun x => (σ x.1 x.2).varFinset := by
   induction t with
   | var x => simp
-  | app f ts ih =>
+  | app f hf ts ih =>
     ext y
-    simp only [Term.subst_app, varFinset_app, Finset.mem_biUnion, Finset.mem_univ, true_and, ih]
+    simp only [Term.subst_app, varFinset_app, Finset.mem_biUnion, Finset.mem_univ, true_and,
+      ih]
     tauto
 
 /-- If a term is unchanged in size by a substitution, that substitution maps each of its
 variables to a term of size one. -/
-theorem size_eq_one_of_size_subst_eq {t : Term S α} {σ : α → Term S α}
-    (h : (t.subst σ).size = t.size) : ∀ x ∈ t.varFinset, (σ x).size = 1 := by
+theorem size_eq_one_of_size_subst_eq {τ : S.Srt} {t : Term S α τ} {σ : Subst S α α}
+    (h : (t.subst σ).size = t.size) : ∀ x ∈ t.varFinset, (σ x.1 x.2).size = 1 := by
   induction t with
   | var x =>
     intro y hy
     simp only [varFinset_var, Finset.mem_singleton] at hy
     subst hy
     simpa using h
-  | app f ts ih =>
+  | app f hf ts ih =>
     intro y hy
     simp only [varFinset_app, Finset.mem_biUnion, Finset.mem_univ, true_and] at hy
     obtain ⟨i, hi⟩ := hy
@@ -127,10 +133,11 @@ theorem size_eq_one_of_size_subst_eq {t : Term S α} {σ : α → Term S α}
     exact ih i hi' y hi
 
 /-- A term of size one has at most one variable. -/
-theorem card_varFinset_le_one {t : Term S α} (h : t.size = 1) : t.varFinset.card ≤ 1 := by
+theorem card_varFinset_le_one {τ : S.Srt} {t : Term S α τ} (h : t.size = 1) :
+    t.varFinset.card ≤ 1 := by
   cases t with
   | var x => simp
-  | app f ts =>
+  | app f hf ts =>
     have hempty : IsEmpty (Fin (S.arity f)) := by
       constructor
       intro i
@@ -143,11 +150,11 @@ theorem card_varFinset_le_one {t : Term S α} (h : t.size = 1) : t.varFinset.car
     simp [varFinset_app, Finset.univ_eq_empty]
 
 /-- A term of size one with a variable *is* a variable. -/
-theorem exists_var_of_size_eq_one {t : Term S α} (h : t.size = 1)
-    (hne : t.varFinset.Nonempty) : ∃ y, t = .var y := by
+theorem exists_var_of_size_eq_one {τ : S.Srt} {t : Term S α τ} (h : t.size = 1)
+    (hne : t.varFinset.Nonempty) : ∃ y : α τ, t = .var y := by
   cases t with
   | var x => exact ⟨x, rfl⟩
-  | app f ts =>
+  | app f hf ts =>
     exfalso
     have hempty : IsEmpty (Fin (S.arity f)) := by
       constructor
@@ -162,63 +169,63 @@ theorem exists_var_of_size_eq_one {t : Term S α} (h : t.size = 1)
     simp [varFinset_app, Finset.univ_eq_empty] at hy
 
 /-- A substitution that is the identity on the variables of a term leaves it unchanged. -/
-theorem subst_eq_self_of_eq_var {t : Term S α} {ρ : α → Term S α}
-    (h : ∀ x ∈ t.varFinset, ρ x = .var x) : t.subst ρ = t := by
+theorem subst_eq_self_of_eq_var {τ : S.Srt} {t : Term S α τ} {ρ : Subst S α α}
+    (h : ∀ x ∈ t.varFinset, ρ x.1 x.2 = .var x.2) : t.subst ρ = t := by
   induction t with
-  | var x => exact h x (by simp)
-  | app f ts ih =>
+  | var x => exact h ⟨_, x⟩ (by simp)
+  | app f hf ts ih =>
     simp only [Term.subst_app]
     exact congrArg _ (funext fun i => ih i fun x hx => h x (by
       simp only [varFinset_app, Finset.mem_biUnion, Finset.mem_univ, true_and]
       exact ⟨i, hx⟩))
 
-/-- If a substitution preserves both size and number of variables, it is invertible on the
-term: the term and its instance are variants. -/
-theorem numVars_subst_le_of_size_eq {t : Term S α} {σ : α → Term S α}
+theorem numVars_subst_le_of_size_eq {τ : S.Srt} {t : Term S α τ} {σ : Subst S α α}
     (hsize : (t.subst σ).size = t.size) : (t.subst σ).numVars ≤ t.numVars := by
-  have h1 : ∀ x ∈ t.varFinset, (σ x).size = 1 := size_eq_one_of_size_subst_eq hsize
+  have h1 : ∀ x ∈ t.varFinset, (σ x.1 x.2).size = 1 := size_eq_one_of_size_subst_eq hsize
   calc (t.subst σ).numVars
-      = (t.varFinset.biUnion fun x => (σ x).varFinset).card := by
+      = (t.varFinset.biUnion fun x => (σ x.1 x.2).varFinset).card := by
         rw [numVars, varFinset_subst]
-    _ ≤ ∑ x ∈ t.varFinset, ((σ x).varFinset).card := Finset.card_biUnion_le
+    _ ≤ ∑ x ∈ t.varFinset, ((σ x.1 x.2).varFinset).card := Finset.card_biUnion_le
     _ ≤ ∑ _x ∈ t.varFinset, 1 := Finset.sum_le_sum fun x hx => card_varFinset_le_one (h1 x hx)
     _ = t.numVars := by simp [numVars]
 
 /-- The equality case: a size- and variable-preserving instance is a variant. -/
-theorem exists_inverse_of_size_eq_of_numVars_eq {t : Term S α} {σ : α → Term S α}
-    (hsize : (t.subst σ).size = t.size) (hvars : (t.subst σ).numVars = t.numVars) :
-    ∃ τ : α → Term S α, t = (t.subst σ).subst τ := by
+theorem exists_inverse_of_size_eq_of_numVars_eq {τ : S.Srt} {t : Term S α τ}
+    {σ : Subst S α α} (hsize : (t.subst σ).size = t.size)
+    (hvars : (t.subst σ).numVars = t.numVars) :
+    ∃ θ : Subst S α α, t = (t.subst σ).subst θ := by
   classical
-  have h1 : ∀ x ∈ t.varFinset, (σ x).size = 1 := size_eq_one_of_size_subst_eq hsize
-  have hle1 : ∀ x ∈ t.varFinset, ((σ x).varFinset).card ≤ 1 :=
+  have h1 : ∀ x ∈ t.varFinset, (σ x.1 x.2).size = 1 := size_eq_one_of_size_subst_eq hsize
+  have hle1 : ∀ x ∈ t.varFinset, ((σ x.1 x.2).varFinset).card ≤ 1 :=
     fun x hx => card_varFinset_le_one (h1 x hx)
-  -- all the cardinalities are forced to be exactly one
-  have hbi : (t.varFinset.biUnion fun x => (σ x).varFinset).card = t.varFinset.card := by
+  have hbi : (t.varFinset.biUnion fun x => (σ x.1 x.2).varFinset).card = t.varFinset.card := by
     rw [← varFinset_subst]; exact hvars
-  have hb : (t.varFinset.biUnion fun x => (σ x).varFinset).card
-      ≤ ∑ x ∈ t.varFinset, ((σ x).varFinset).card := Finset.card_biUnion_le
-  have hs : ∑ x ∈ t.varFinset, ((σ x).varFinset).card ≤ ∑ _x ∈ t.varFinset, 1 :=
+  have hb : (t.varFinset.biUnion fun x => (σ x.1 x.2).varFinset).card
+      ≤ ∑ x ∈ t.varFinset, ((σ x.1 x.2).varFinset).card := Finset.card_biUnion_le
+  have hs : ∑ x ∈ t.varFinset, ((σ x.1 x.2).varFinset).card ≤ ∑ _x ∈ t.varFinset, 1 :=
     Finset.sum_le_sum hle1
   have hone : ∑ _x ∈ t.varFinset, (1 : Nat) = t.varFinset.card := by simp
-  have heach : ∀ x ∈ t.varFinset, ((σ x).varFinset).card = 1 := by
+  have heach : ∀ x ∈ t.varFinset, ((σ x.1 x.2).varFinset).card = 1 := by
     intro x hx
     by_contra hne
-    have hlt : ((σ x).varFinset).card < 1 := lt_of_le_of_ne (hle1 x hx) hne
-    have := Finset.sum_lt_sum (f := fun x => ((σ x).varFinset).card) (g := fun _ => (1 : Nat))
-      (fun y hy => hle1 y hy) ⟨x, hx, hlt⟩
+    have hlt : ((σ x.1 x.2).varFinset).card < 1 := lt_of_le_of_ne (hle1 x hx) hne
+    have := Finset.sum_lt_sum (f := fun x => ((σ x.1 x.2).varFinset).card)
+      (g := fun _ => (1 : Nat)) (fun y hy => hle1 y hy) ⟨x, hx, hlt⟩
     omega
-  -- so every variable of `t` is sent to a variable
-  have hvar : ∀ x ∈ t.varFinset, ∃ z, σ x = .var z := by
+  -- every variable of `t` is sent to a variable, of the same sort
+  have hvar : ∀ x ∈ t.varFinset, ∃ z : α x.1, σ x.1 x.2 = .var z := by
     intro x hx
     refine exists_var_of_size_eq_one (h1 x hx) ?_
     simp only [Finset.card_eq_one] at heach
     obtain ⟨z, hz⟩ := heach x hx
     exact ⟨z, by rw [hz]; simp⟩
-  choose! y hy using hvar
-  -- and the assignment is injective
-  have himg : (t.varFinset.biUnion fun x => (σ x).varFinset) = t.varFinset.image y := by
+  choose y hy using hvar
+  -- the assignment `x ↦ y x` is injective on the variables of `t`
+  have himg : (t.varFinset.biUnion fun x => (σ x.1 x.2).varFinset)
+      = t.varFinset.attach.image (fun x => (⟨x.1.1, y x.1 x.2⟩ : Sigma α)) := by
     ext z
-    simp only [Finset.mem_biUnion, Finset.mem_image]
+    simp only [Finset.mem_biUnion, Finset.mem_image, Finset.mem_attach, true_and,
+      Subtype.exists]
     constructor
     · rintro ⟨x, hx, hz⟩
       rw [hy x hx] at hz
@@ -226,31 +233,38 @@ theorem exists_inverse_of_size_eq_of_numVars_eq {t : Term S α} {σ : α → Ter
       exact ⟨x, hx, hz.symm⟩
     · rintro ⟨x, hx, rfl⟩
       exact ⟨x, hx, by rw [hy x hx]; simp⟩
-  have hinj : Set.InjOn y ↑t.varFinset := by
-    rw [← Finset.card_image_iff]
-    rw [← himg]
-    exact hbi
-  -- build the inverse substitution
-  refine ⟨fun z => if h : ∃ x, x ∈ t.varFinset ∧ y x = z then .var h.choose else .var z, ?_⟩
+  have hinj : Set.InjOn (fun x : {x // x ∈ t.varFinset} => (⟨x.1.1, y x.1 x.2⟩ : Sigma α))
+      ↑t.varFinset.attach := by
+    rw [← Finset.card_image_iff, ← himg, hbi, Finset.card_attach]
+  -- build the inverse substitution, sort by sort
+  refine ⟨fun υ w => if h : ∃ x : α υ, ∃ hx : (⟨υ, x⟩ : Sigma α) ∈ t.varFinset,
+    y ⟨υ, x⟩ hx = w then .var h.choose else .var w, ?_⟩
   rw [Term.subst_subst]
   refine (subst_eq_self_of_eq_var ?_).symm
   intro x hx
   rw [hy x hx]
   simp only [Term.subst_var]
-  have hex : ∃ x', x' ∈ t.varFinset ∧ y x' = y x := ⟨x, hx, rfl⟩
+  have hex : ∃ x' : α x.1, ∃ hx' : (⟨x.1, x'⟩ : Sigma α) ∈ t.varFinset,
+      y ⟨x.1, x'⟩ hx' = y x hx := ⟨x.2, by simpa using hx, by simp⟩
   rw [dite_eq_left_of_eq_true (eq_true hex)]
-  congr 1
-  exact hinj hex.choose_spec.1 hx hex.choose_spec.2
+  obtain ⟨hmem, hyeq⟩ := hex.choose_spec
+  have hpair : (⟨x.1, hex.choose⟩ : Sigma α) = x := by
+    have := hinj (x₁ := ⟨⟨x.1, hex.choose⟩, hmem⟩) (x₂ := ⟨x, hx⟩) (by simp) (by simp)
+      (congrArg (fun z : α x.1 => (⟨x.1, z⟩ : Sigma α)) hyeq)
+    simpa using this
+  rw [Sigma.ext_iff] at hpair
+  exact congrArg Term.var (eq_of_heq hpair.2)
 
 end Vars
 
 /-- The measure: size first, then *more* variables counts as smaller. -/
-def measure [DecidableEq α] (t : Term S α) : Nat := t.size * t.size + (t.size - t.numVars)
+def measure [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S α τ) : Nat :=
+  t.size * t.size + (t.size - t.numVars)
 
-variable [DecidableEq α]
+variable [DecidableEq (Sigma α)]
 
-theorem measure_lt_of_size_lt {l l' : Term S α} (h : l'.size < l.size) :
-    l'.measure < l.measure := by
+theorem measure_lt_of_size_lt {τ τ' : S.Srt} {l : Term S α τ} {l' : Term S α τ'}
+    (h : l'.size < l.size) : l'.measure < l.measure := by
   have h1 : l'.size * (l'.size + 1) ≤ l'.size * l.size := Nat.mul_le_mul_left _ h
   have h2 : l'.size * l.size < l.size * l.size :=
     Nat.mul_lt_mul_of_lt_of_le h (le_refl _) (size_pos l)
@@ -259,28 +273,30 @@ theorem measure_lt_of_size_lt {l l' : Term S α} (h : l'.size < l.size) :
   simp only [measure]
   omega
 
-theorem measure_lt_of_numVars_lt {l l' : Term S α} (hs : l'.size = l.size)
-    (h : l.numVars < l'.numVars) : l'.measure < l.measure := by
+theorem measure_lt_of_numVars_lt {τ τ' : S.Srt} {l : Term S α τ} {l' : Term S α τ'}
+    (hs : l'.size = l.size) (h : l.numVars < l'.numVars) : l'.measure < l.measure := by
   have h1 : l'.numVars ≤ l'.size := numVars_le_size l'
   simp only [measure, hs]
   omega
 
 /-- **The key lemma.** If `l` encompasses `l'` without being a variant of it, then `l'` is
-strictly smaller for the measure. This replaces the well-founded induction that the thesis
-performs on `→_R`, which does not go through. -/
-theorem measure_lt_of_encompasses {l l' : Term S α} (h : Encompasses l l')
-    (hv : ¬ IsVariant l l') : l'.measure < l.measure := by
+strictly smaller for the measure. -/
+theorem measure_lt_of_encompasses {τ τ' : S.Srt} {l : Term S α τ} {l' : Term S α τ'}
+    (h : Encompasses l l') (hv : ¬ IsVariant l l') : l'.measure < l.measure := by
   obtain ⟨u, hu, σ, rfl⟩ := h
-  rcases hu with rfl | hsub
-  · -- `l` is an instance of `l'` at the root
+  cases hu with
+  | refl _ =>
+    -- `l` is an instance of `l'` at the root
     by_cases hsize : (l'.subst σ).size = l'.size
     · by_cases hvars : (l'.subst σ).numVars = l'.numVars
-      · exact absurd ⟨⟨σ, rfl⟩, exists_inverse_of_size_eq_of_numVars_eq hsize hvars⟩ hv
+      · obtain ⟨θ, hθ⟩ := exists_inverse_of_size_eq_of_numVars_eq hsize hvars
+        exact absurd ⟨⟨σ, HEq.rfl⟩, ⟨θ, heq_of_eq hθ⟩⟩ hv
       · exact measure_lt_of_numVars_lt hsize.symm
           (lt_of_le_of_ne (numVars_subst_le_of_size_eq hsize) hvars)
     · exact measure_lt_of_size_lt
         (lt_of_le_of_ne (size_le_subst l' σ) fun hcontra => hsize hcontra.symm)
-  · -- the instance sits in a proper subterm
+  | proper hsub =>
+    -- the instance sits in a proper subterm
     exact measure_lt_of_size_lt
       (lt_of_le_of_lt (size_le_subst l' σ) (size_lt_of_isProperSubterm hsub))
 

@@ -142,15 +142,36 @@ the presentation that generates it.
 * **No positions.** `Step` is defined as the closure of the rules under substitution and
   contexts. This is equivalent to the thesis' definition through `T|ₚ` and `T[r σ]ₚ` but
   avoids all reasoning about positions, which chapter 2 needs only for critical pairs.
-* **No sorts.** Indexing terms by sorts would make `Term` a dependent family and bring
-  `HEq` into every proof. Sorts matter only for the degeneracy conditions of
-  Corollaries 2.3/2.4 and can be added later as a `WellSorted` predicate.
+* **Sorts, via an index and an equation.** Terms are indexed by their sort, so only
+  well-sorted terms exist and `sort(T)` is the type index, as in §2.1:
+
+  ```lean
+  inductive Term (S : Signature) (α : S.Srt → Type) : S.Srt → Type where
+    | var {τ : S.Srt} : α τ → Term S α τ
+    | app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
+        (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) : Term S α τ
+  ```
+
+  The sort of an application is an index *variable* `τ` constrained by the field
+  `S.resSort f = τ`, rather than the computed `S.resSort f`. Without that, case analysis
+  on a term of sort `S.resSort h` fails with "failed to solve `S.resSort h = S.resSort f`"
+  — and that case analysis is exactly what the replacement machinery of §2.5 needs. With
+  it, essentially every proof written for the unsorted version ported unchanged, up to an
+  extra `hf` binder in `app` patterns.
+* **Consequences of sorts.** A rule is a `Sigma` type `(τ : S.Srt) × Term S α τ × Term S α τ`
+  (both sides share a sort), variables form a family `α : S.Srt → Type` so the variable set
+  of a term is a `Finset (Sigma α)`, and the thesis' "infinitely many variables of each
+  sort" is literally `∀ τ, Infinite (α τ)`. Termination and confluence quantify over
+  sorts, since `Step R` is now a family of relations.
 * **Substitutions are total functions** `α → Term S β`, so the domain/support/finiteness
   bookkeeping of §2.2 disappears. Incidentally, the erroneous characterisation of
   idempotence in the thesis (`supp σ ∩ im σ = ∅`, l.175) cannot even be stated here: the
   two sides have different types.
-* **Own `Term` type** rather than mathlib's `FirstOrder.Language.Term`, for freedom to
-  add sorts later; mathlib is still used for `Relation.*`, well-foundedness and tactics.
+* **Own `Term` type** rather than mathlib's `FirstOrder.Language.Term`, which is
+  single-sorted; mathlib is still used for `Relation.*`, well-foundedness and tactics.
+* **One naming trap.** A constructor may not be called `below`: that name collides with the
+  auxiliary `X.below` Lean generates for structural recursion, and the failure surfaces as
+  an obscure kernel error about "invalid occurrence of datatype".
 
 ## Next steps
 
@@ -158,9 +179,10 @@ Both errors found in the review are now settled: Proposition 2.6 (corrected and 
 with a counterexample to the original) and Theorem-definition 2.2 (2) ⇒ (1) (proved by a
 different argument). What is left of chapter 2:
 
-1. Proposition 2.5 in full generality: replacements with *several* patterns at once. Joint
+1. Degenerate sorts, then Corollaries 2.3 and 2.4. Now unblocked: the sorted setting makes
+   "all terms of sort τ are `E`-equal" statable, which is what those corollaries need.
+2. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1.
+3. Proposition 2.5 in full generality: replacements with *several* patterns at once. Joint
    freeness (the mathematical content) is proved; what is missing is the bookkeeping of
-   simultaneous elementary replacements and their non-ambiguity condition. The case that
-   later chapters use, free constants, is done.
-2. Corollaries 2.3 and 2.4, which need sorts (degenerate sorts) — see the design note.
-3. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1, which also needs sorts.
+   simultaneous elementary replacements and their non-ambiguity condition. The case later
+   chapters use, free constants, is done.

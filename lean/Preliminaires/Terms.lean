@@ -1,87 +1,178 @@
 import Mathlib.Basic.IsEmpty.Defs
-import Mathlib.Logic.Equiv.Defs
 
 /-!
-# First-order terms
+# Many-sorted first-order terms
 
-§2.1 of the thesis, minus sorts and minus positions.
+§2.1 of the thesis, including sorts. Positions are still absent: the rewrite relation is a
+congruence closure (see `Preliminaires.Rewriting`), and chapter 2 needs positions only for
+critical pairs.
 
-* **Sorts** are left out on purpose: indexing `Term` by a sort would make it a dependent
-  family and drag `HEq` into every proof. Sorts are only needed for the degeneracy side
-  conditions of Corollaries 2.3/2.4 and can be added later as a `WellSorted` predicate.
-* **Positions** (`pos`, `T|ₚ`, `T[T']ₚ`) are left out because the rewrite relation is
-  defined as a congruence closure instead (see `Preliminaires.Rewriting`). They are only
-  needed for critical pairs, which chapter 2 never uses.
+Terms are indexed by their sort, so only well-sorted terms exist and `sort(T)` is the type
+index. The sort of an application is an index *variable* `τ` constrained by a field
+`S.resSort f = τ`, rather than the computed `S.resSort f`; without that, dependent case
+analysis on a term of sort `S.resSort h` fails ("failed to solve `S.resSort h = S.resSort
+f`"), which is exactly what the replacement machinery of §2.5 needs.
 
-Substitutions are total functions `α → Term S β`, so the thesis' bookkeeping about
+Substitutions are total, sort-preserving functions, so the thesis' bookkeeping about
 domain, support and finiteness disappears.
 -/
 
 namespace Preliminaires
 
-/-- A signature: function symbols with their number of arguments. -/
+/-- A many-sorted signature. (`Sort` is reserved in Lean, hence `Srt`.) -/
 structure Signature where
+  /-- The sorts. -/
+  Srt : Type
   /-- The function symbols. -/
   Op : Type
   /-- The number of arguments of each symbol. -/
   arity : Op → Nat
+  /-- The sort of each argument. -/
+  argSort : (f : Op) → Fin (arity f) → Srt
+  /-- The sort of the result. -/
+  resSort : Op → Srt
 
-/-- First-order terms over a signature `S` with variables in `α`. -/
-inductive Term (S : Signature) (α : Type) where
+/-- Well-sorted terms over `S`, with `α τ` the variables of sort `τ`. -/
+inductive Term (S : Signature) (α : S.Srt → Type) : S.Srt → Type where
   | /-- A variable. -/
-    var : α → Term S α
-  | /-- A function symbol applied to the right number of arguments. -/
-    app : (f : S.Op) → (Fin (S.arity f) → Term S α) → Term S α
+    var {τ : S.Srt} : α τ → Term S α τ
+  | /-- A symbol applied to arguments of the declared sorts. -/
+    app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
+      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) : Term S α τ
+
+/-- A substitution: sort-preserving on variables. -/
+abbrev Subst (S : Signature) (α β : S.Srt → Type) := ∀ τ, α τ → Term S β τ
 
 namespace Term
 
-variable {S : Signature} {α β γ : Type}
-
-/-- Applying a substitution to a term. -/
-def subst (σ : α → Term S β) : Term S α → Term S β
-  | .var x => σ x
-  | .app f ts => .app f fun i => (ts i).subst σ
-
-@[simp]
-theorem subst_var (σ : α → Term S β) (x : α) : (Term.var x).subst σ = σ x := rfl
-
-@[simp]
-theorem subst_app (σ : α → Term S β) (f : S.Op) (ts : Fin (S.arity f) → Term S α) :
-    (Term.app f ts).subst σ = .app f fun i => (ts i).subst σ := rfl
+variable {S : Signature} {α β γ : S.Srt → Type}
 
 /-- The identity substitution. -/
-@[simp]
-theorem subst_id (t : Term S α) : t.subst Term.var = t := by
+abbrev idSubst : Subst S α α := fun _ x => .var x
+
+/-- Applying a substitution to a term. -/
+def subst (σ : Subst S α β) : ∀ {τ}, Term S α τ → Term S β τ
+  | _, .var x => σ _ x
+  | _, .app f hf ts => .app f hf fun i => subst σ (ts i)
+
+@[simp] theorem subst_var (σ : Subst S α β) {τ : S.Srt} (x : α τ) :
+    (Term.var x).subst σ = σ τ x := rfl
+
+@[simp] theorem subst_app (σ : Subst S α β) {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    (Term.app f hf ts).subst σ = .app f hf fun i => (ts i).subst σ := rfl
+
+@[simp] theorem subst_id {τ : S.Srt} (t : Term S α τ) : t.subst idSubst = t := by
   induction t with
   | var x => rfl
-  | app f ts ih => exact congrArg _ (funext fun i => ih i)
+  | app f hf ts ih => exact congrArg _ (funext fun i => ih i)
 
 /-- Substitution composes: this is `(T θ) λ = T (θ λ)` of §2.2. -/
-theorem subst_subst (t : Term S α) (σ : α → Term S β) (τ : β → Term S γ) :
-    (t.subst σ).subst τ = t.subst fun x => (σ x).subst τ := by
+theorem subst_subst {τ : S.Srt} (t : Term S α τ) (σ : Subst S α β) (θ : Subst S β γ) :
+    (t.subst σ).subst θ = t.subst fun υ x => (σ υ x).subst θ := by
   induction t with
   | var x => rfl
-  | app f ts ih => exact congrArg _ (funext fun i => ih i)
+  | app f hf ts ih => exact congrArg _ (funext fun i => ih i)
 
 /-- A term without variables is unaffected by substitution. -/
-theorem subst_eq_self [IsEmpty α] (t : Term S α) (σ : α → Term S α) : t.subst σ = t := by
+theorem subst_eq_self [hα : ∀ τ, IsEmpty (α τ)] {τ : S.Srt} (t : Term S α τ)
+    (σ : Subst S α α) : t.subst σ = t := by
   induction t with
-  | var x => exact (IsEmpty.false x).elim
-  | app f ts ih => exact congrArg _ (funext fun i => ih i)
+  | var x => exact ((hα _).false x).elim
+  | app f hf ts ih => exact congrArg _ (funext fun i => ih i)
 
-/-- Renaming along a bijection of the variables. -/
-def rename (e : α ≃ α) (t : Term S α) : Term S α :=
-  t.subst fun x => .var (e x)
+/-- The substitution sending the variable `x` (of sort `υ₀`) to `t`, and every other
+variable to itself. -/
+noncomputable def substVar [DecidableEq (Sigma α)] {υ₀ : S.Srt}
+    (x : α υ₀) (t : Term S α υ₀) : Subst S α α := fun υ w =>
+  if h : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩ then
+    cast (congrArg (Term S α) (congrArg Sigma.fst h).symm) t
+  else .var w
+
+@[simp] theorem substVar_self [DecidableEq (Sigma α)] {υ₀ : S.Srt}
+    (x : α υ₀) (t : Term S α υ₀) : substVar x t υ₀ x = t := by
+  simp [substVar]
+
+theorem substVar_of_ne [DecidableEq (Sigma α)] {υ₀ υ : S.Srt}
+    (x : α υ₀) (t : Term S α υ₀) (w : α υ) (h : (⟨υ, w⟩ : Sigma α) ≠ ⟨υ₀, x⟩) :
+    substVar x t υ w = .var w := by
+  simp [substVar, h]
 
 end Term
 
-/-- `s` is a proper subterm of `t` (`st(t) \ {t}` in the thesis). -/
-inductive IsProperSubterm {S : Signature} {α : Type} : Term S α → Term S α → Prop
+/-- `s` is a proper subterm of `t`. Subterms cross sorts, so the relation is heterogeneous
+in both sorts. -/
+inductive IsProperSubterm {S : Signature} {α : S.Srt → Type} :
+    ∀ {τ τ' : S.Srt}, Term S α τ → Term S α τ' → Prop
   | /-- An argument is a proper subterm. -/
-    direct {f : S.Op} (ts : Fin (S.arity f) → Term S α) (i : Fin (S.arity f)) :
-      IsProperSubterm (ts i) (.app f ts)
+    direct {τ' : S.Srt} {f : S.Op} (hf : S.resSort f = τ')
+      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f)) :
+      IsProperSubterm (ts i) (.app f hf ts)
   | /-- A proper subterm of an argument is a proper subterm. -/
-    nested {f : S.Op} (ts : Fin (S.arity f) → Term S α) (i : Fin (S.arity f))
-      {s : Term S α} : IsProperSubterm s (ts i) → IsProperSubterm s (.app f ts)
+    nested {τ' : S.Srt} {f : S.Op} (hf : S.resSort f = τ')
+      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f))
+      {τ : S.Srt} {s : Term S α τ} :
+      IsProperSubterm s (ts i) → IsProperSubterm s (.app f hf ts)
+
+namespace IsProperSubterm
+
+variable {S : Signature} {α : S.Srt → Type}
+
+theorem trans {τ₁ τ₂ τ₃ : S.Srt} {a : Term S α τ₁} {b : Term S α τ₂} {c : Term S α τ₃}
+    (hab : IsProperSubterm a b) (hbc : IsProperSubterm b c) : IsProperSubterm a c := by
+  induction hbc with
+  | direct hf ts i => exact IsProperSubterm.nested hf ts i hab
+  | nested hf ts i _ ih => exact IsProperSubterm.nested hf ts i (ih hab)
+
+theorem subst {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
+    (h : IsProperSubterm u s) (σ : Subst S α α) :
+    IsProperSubterm (u.subst σ) (s.subst σ) := by
+  induction h with
+  | direct hf ts i => exact IsProperSubterm.direct hf (fun j => (ts j).subst σ) i
+  | nested hf ts i _ ih => exact IsProperSubterm.nested hf (fun j => (ts j).subst σ) i ih
+
+theorem var_inv {τ τ' : S.Srt} {a : Term S α τ} {x : α τ'} :
+    ¬ IsProperSubterm a (.var x) := by
+  intro h; cases h
+
+end IsProperSubterm
+
+/-- `a` is `b` or a proper subterm of `b`. -/
+inductive SubOrSelf {S : Signature} {α : S.Srt → Type} :
+    ∀ {τ τ' : S.Srt}, Term S α τ → Term S α τ' → Prop
+  | /-- The term itself. -/
+    refl {τ : S.Srt} (t : Term S α τ) : SubOrSelf t t
+  | /-- A proper subterm. -/
+    proper {τ τ' : S.Srt} {a : Term S α τ} {b : Term S α τ'} :
+      IsProperSubterm a b → SubOrSelf a b
+
+namespace SubOrSelf
+
+variable {S : Signature} {α : S.Srt → Type}
+
+theorem var_inv {τ τ' : S.Srt} {a : Term S α τ} {x : α τ'} (h : SubOrSelf a (.var x)) :
+    HEq a (Term.var x : Term S α τ') := by
+  cases h with
+  | refl _ => rfl
+  | proper hp => exact absurd hp IsProperSubterm.var_inv
+
+theorem app_inv {τ τ' : S.Srt} {a : Term S α τ} {f : S.Op} {hf : S.resSort f = τ'}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : SubOrSelf a (.app f hf ts)) :
+    HEq a (Term.app f hf ts) ∨ ∃ i, SubOrSelf a (ts i) := by
+  cases h with
+  | refl _ => exact Or.inl HEq.rfl
+  | proper hp =>
+    cases hp with
+    | direct _ ts i => exact Or.inr ⟨i, SubOrSelf.refl _⟩
+    | nested _ ts i hi => exact Or.inr ⟨i, SubOrSelf.proper hi⟩
+
+theorem subst {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
+    (h : SubOrSelf u s) (σ : Subst S α α) : SubOrSelf (u.subst σ) (s.subst σ) := by
+  cases h with
+  | refl _ => exact SubOrSelf.refl _
+  | proper hp => exact SubOrSelf.proper (hp.subst σ)
+
+end SubOrSelf
 
 end Preliminaires

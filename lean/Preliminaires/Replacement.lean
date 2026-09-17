@@ -10,196 +10,235 @@ The thesis defines the application of a replacement as a *function*, by case ana
 "`∀ i, Tᵢ =_E Uᵢ`". That test is undecidable in general, so here it is an inductive
 *relation* `Replaces`; the thesis' non-ambiguity condition becomes the lemma
 `Replaces.unique`, and definedness becomes `Replaces.total`.
+
+A replacement applies to terms of every sort — it descends into arguments — but only
+matches terms of the sort of its head symbol, which is why `Matches` carries the sort
+equation `S.resSort ρ.head = τ`.
 -/
 
 namespace Preliminaires
 
-open ARS Relation
+open Relation
 
-variable {S : Signature} {α : Type} {E : Rules S α}
+variable {S : Signature} {α : S.Srt → Type} {E : Rules S α}
 
-/-- An elementary replacement modulo `E`: `{head(args) ↦_E target}`. The source is not a
-variable, by construction. -/
-structure ElemRepl (S : Signature) (α : Type) where
+/-- An elementary replacement modulo `E`: `{head(args) ↦_E target}`. -/
+structure ElemRepl (S : Signature) (α : S.Srt → Type) where
   /-- The head symbol of the replaced term. -/
   head : S.Op
   /-- The arguments it must match, modulo `E`. -/
-  args : Fin (S.arity head) → Term S α
-  /-- What it is replaced by. -/
-  target : Term S α
+  args : (i : Fin (S.arity head)) → Term S α (S.argSort head i)
+  /-- What it is replaced by; necessarily of the head symbol's sort. -/
+  target : Term S α (S.resSort head)
 
 /-- The terms the replacement applies to: same head symbol, arguments `E`-equal. -/
-def ElemRepl.Matches (E : Rules S α) (ρ : ElemRepl S α) (t : Term S α) : Prop :=
-  ∃ ts : Fin (S.arity ρ.head) → Term S α, t = .app ρ.head ts ∧ ∀ i, Conv E (ts i) (ρ.args i)
+def ElemRepl.Matches (E : Rules S α) (ρ : ElemRepl S α) {τ : S.Srt} (t : Term S α τ) :
+    Prop :=
+  ∃ (hτ : S.resSort ρ.head = τ)
+    (ts : (i : Fin (S.arity ρ.head)) → Term S α (S.argSort ρ.head i)),
+    t = .app ρ.head hτ ts ∧ ∀ i, Conv E (ts i) (ρ.args i)
 
-theorem ElemRepl.matches_app {ρ : ElemRepl S α} {ts : Fin (S.arity ρ.head) → Term S α}
-    (h : ∀ i, Conv E (ts i) (ρ.args i)) : ρ.Matches E (.app ρ.head ts) :=
-  ⟨ts, rfl, h⟩
+theorem ElemRepl.matches_app {ρ : ElemRepl S α} {τ : S.Srt} (hτ : S.resSort ρ.head = τ)
+    {ts : (i : Fin (S.arity ρ.head)) → Term S α (S.argSort ρ.head i)}
+    (h : ∀ i, Conv E (ts i) (ρ.args i)) : ρ.Matches E (.app ρ.head hτ ts) :=
+  ⟨hτ, ts, rfl, h⟩
 
-theorem ElemRepl.matches_app_inv {ρ : ElemRepl S α} {ts : Fin (S.arity ρ.head) → Term S α}
-    (h : ρ.Matches E (.app ρ.head ts)) : ∀ i, Conv E (ts i) (ρ.args i) := by
-  obtain ⟨us, hus, hall⟩ := h
-  injection hus with _ h2
-  subst h2
+theorem ElemRepl.matches_app_inv {ρ : ElemRepl S α} {τ : S.Srt}
+    {hτ : S.resSort ρ.head = τ}
+    {ts : (i : Fin (S.arity ρ.head)) → Term S α (S.argSort ρ.head i)}
+    (h : ρ.Matches E (.app ρ.head hτ ts)) : ∀ i, Conv E (ts i) (ρ.args i) := by
+  obtain ⟨hτ', us, hus, hall⟩ := h
+  injection hus with _ _ h3
+  have hts : ts = us := h3
+  subst hts
   exact hall
 
-theorem ElemRepl.not_matches_var {ρ : ElemRepl S α} {x : α} : ¬ ρ.Matches E (.var x) := by
-  rintro ⟨ts, hts, _⟩
+theorem ElemRepl.not_matches_var {ρ : ElemRepl S α} {τ : S.Srt} {x : α τ} :
+    ¬ ρ.Matches E (.var x) := by
+  rintro ⟨hτ, ts, hts, _⟩
   simp at hts
 
-theorem ElemRepl.not_matches_of_head_ne {ρ : ElemRepl S α} {f : S.Op}
-    {ts : Fin (S.arity f) → Term S α} (hf : f ≠ ρ.head) : ¬ ρ.Matches E (.app f ts) := by
-  rintro ⟨us, hus, _⟩
-  injection hus with h1 _
-  exact hf h1
+theorem ElemRepl.not_matches_of_head_ne {ρ : ElemRepl S α} {τ : S.Srt} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hne : f ≠ ρ.head) : ¬ ρ.Matches E (.app f hf ts) := by
+  rintro ⟨hτ, us, hus, _⟩
+  injection hus with _ h2 _
+  exact hne h2
 
-/-- Applying an elementary replacement modulo `E`, outermost first: a term matching the
-replacement is replaced wholesale, and otherwise the replacement descends into the
-arguments. -/
-inductive Replaces (E : Rules S α) (ρ : ElemRepl S α) : Term S α → Term S α → Prop
+/-- Applying an elementary replacement modulo `E`, outermost first. -/
+inductive Replaces (E : Rules S α) (ρ : ElemRepl S α) :
+    ∀ {τ : S.Srt}, Term S α τ → Term S α τ → Prop
   | /-- A variable is untouched. -/
-    var (x : α) : Replaces E ρ (.var x) (.var x)
+    var {τ : S.Srt} (x : α τ) : Replaces E ρ (.var x) (.var x)
   | /-- A matching term is replaced. -/
-    hit {t : Term S α} : ρ.Matches E t → Replaces E ρ t ρ.target
+    hit {τ : S.Srt} {t : Term S α τ} (hτ : S.resSort ρ.head = τ) (hm : ρ.Matches E t) :
+      Replaces E ρ t (hτ ▸ ρ.target)
   | /-- Otherwise, descend into the arguments. -/
-    miss {f : S.Op} {ts us : Fin (S.arity f) → Term S α} :
-      ¬ ρ.Matches E (.app f ts) → (∀ i, Replaces E ρ (ts i) (us i)) →
-      Replaces E ρ (.app f ts) (.app f us)
+    miss {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+      {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} :
+      ¬ ρ.Matches E (.app f hf ts) → (∀ i, Replaces E ρ (ts i) (us i)) →
+      Replaces E ρ (.app f hf ts) (.app f hf us)
 
 /-! ## Inversion, uniqueness, totality -/
 
-theorem Replaces.var_inv {ρ : ElemRepl S α} {x : α} {u : Term S α}
+theorem Replaces.var_inv {ρ : ElemRepl S α} {τ : S.Srt} {x : α τ} {u : Term S α τ}
     (h : Replaces E ρ (.var x) u) : u = .var x := by
   cases h with
   | var => rfl
-  | hit hm => exact absurd hm ElemRepl.not_matches_var
+  | hit hτ hm => exact absurd hm ElemRepl.not_matches_var
 
-theorem Replaces.app_inv {ρ : ElemRepl S α} {f : S.Op} {ts : Fin (S.arity f) → Term S α}
-    {u : Term S α} (h : Replaces E ρ (.app f ts) u) :
-    (ρ.Matches E (.app f ts) ∧ u = ρ.target) ∨
-      (¬ ρ.Matches E (.app f ts) ∧
-        ∃ us, u = .app f us ∧ ∀ i, Replaces E ρ (ts i) (us i)) := by
+theorem Replaces.app_inv {ρ : ElemRepl S α} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {u : Term S α τ}
+    (h : Replaces E ρ (.app f hf ts) u) :
+    (ρ.Matches E (.app f hf ts) ∧ ∃ hτ : S.resSort ρ.head = τ, u = hτ ▸ ρ.target) ∨
+      (¬ ρ.Matches E (.app f hf ts) ∧
+        ∃ us, u = .app f hf us ∧ ∀ i, Replaces E ρ (ts i) (us i)) := by
   cases h with
-  | hit hm => exact Or.inl ⟨hm, rfl⟩
+  | hit hτ hm => exact Or.inl ⟨hm, hτ, rfl⟩
   | miss hnm hall => exact Or.inr ⟨hnm, _, rfl, hall⟩
 
-/-- **Non-ambiguity** (the thesis' side condition on replacements): the result of applying
-a replacement is unique. -/
-theorem Replaces.unique {ρ : ElemRepl S α} {t u v : Term S α}
+/-- **Non-ambiguity**: the result of applying a replacement is unique. -/
+theorem Replaces.unique {ρ : ElemRepl S α} {τ : S.Srt} {t u v : Term S α τ}
     (h₁ : Replaces E ρ t u) (h₂ : Replaces E ρ t v) : u = v := by
-  induction t generalizing u v with
+  induction t with
   | var x => rw [h₁.var_inv, h₂.var_inv]
-  | app f ts ih =>
-    rcases h₁.app_inv with ⟨_, rfl⟩ | ⟨hnm, us₁, rfl, hall₁⟩ <;>
-      rcases h₂.app_inv with ⟨hm', rfl⟩ | ⟨hnm', us₂, rfl, hall₂⟩
+  | app f hf ts ih =>
+    rcases h₁.app_inv with ⟨_, hτ₁, rfl⟩ | ⟨hnm, us₁, rfl, hall₁⟩ <;>
+      rcases h₂.app_inv with ⟨hm', hτ₂, rfl⟩ | ⟨hnm', us₂, rfl, hall₂⟩
     · rfl
-    · exact absurd ‹ρ.Matches E (.app f ts)› hnm'
+    · exact absurd ‹ρ.Matches E (.app f hf ts)› hnm'
     · exact absurd hm' hnm
     · exact congrArg _ (funext fun i => ih i (hall₁ i) (hall₂ i))
 
 /-- Every term has a replacement. -/
-theorem Replaces.total (ρ : ElemRepl S α) (t : Term S α) : ∃ u, Replaces E ρ t u := by
+theorem Replaces.total (ρ : ElemRepl S α) {τ : S.Srt} (t : Term S α τ) :
+    ∃ u, Replaces E ρ t u := by
   classical
   induction t with
   | var x => exact ⟨_, .var x⟩
-  | app f ts ih =>
-    by_cases hm : ρ.Matches E (.app f ts)
-    · exact ⟨_, .hit hm⟩
+  | app f hf ts ih =>
+    by_cases hm : ρ.Matches E (.app f hf ts)
+    · exact ⟨_, .hit hm.choose hm⟩
     · exact ⟨_, .miss hm fun i => (ih i).choose_spec⟩
+
+/-- The replacement matches somewhere inside the term, so applying it changes something.
+Stated directly rather than through subterms, which would compare terms of different
+sorts. (The second constructor must not be called `below`: that name collides with the
+auxiliary `HasMatch.below` that Lean generates for structural recursion.) -/
+inductive HasMatch (E : Rules S α) (ρ : ElemRepl S α) : ∀ {τ : S.Srt}, Term S α τ → Prop
+  | /-- At the root. -/
+    here {τ : S.Srt} (hτ : S.resSort ρ.head = τ)
+      (ts : (i : Fin (S.arity ρ.head)) → Term S α (S.argSort ρ.head i))
+      (h : ∀ i, Conv E (ts i) (ρ.args i)) : HasMatch E ρ (.app ρ.head hτ ts)
+  | /-- Inside an argument. -/
+    inArg {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f)) :
+      HasMatch E ρ (ts i) → HasMatch E ρ (.app f hf ts)
+
+theorem HasMatch.var_inv {ρ : ElemRepl S α} {τ : S.Srt} {x : α τ}
+    (h : HasMatch E ρ (.var x)) : False := by
+  cases h
+
+theorem HasMatch.app_inv {ρ : ElemRepl S α} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : HasMatch E ρ (.app f hf ts)) :
+    ρ.Matches E (.app f hf ts) ∨ ∃ i, HasMatch E ρ (ts i) := by
+  cases h with
+  | here hτ ws hw => exact Or.inl (ElemRepl.matches_app _ hw)
+  | inArg hf' ws i hi => exact Or.inr ⟨i, hi⟩
 
 /-! ## Occurrences of a symbol -/
 
 /-- `h` occurs in the term. -/
-inductive Occurs (h : S.Op) : Term S α → Prop
+inductive Occurs (h : S.Op) : ∀ {τ : S.Srt}, Term S α τ → Prop
   | /-- At the root. -/
-    head {ts : Fin (S.arity h) → Term S α} : Occurs h (.app h ts)
+    head {τ : S.Srt} (hf : S.resSort h = τ)
+      (ts : (i : Fin (S.arity h)) → Term S α (S.argSort h i)) : Occurs h (.app h hf ts)
   | /-- In an argument. -/
-    arg {f : S.Op} {ts : Fin (S.arity f) → Term S α} (i : Fin (S.arity f)) :
-      Occurs h (ts i) → Occurs h (.app f ts)
+    arg {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f)) :
+      Occurs h (ts i) → Occurs h (.app f hf ts)
 
-/-- A replacement passes through a term that does not contain its head symbol: it only
-acts inside the substituted variables. This is the step the thesis writes
-`(l σ) ρ = l (σ ρ)`, justified by "h n'apparaît pas dans l". -/
-theorem Replaces.subst_of_not_occurs {ρ : ElemRepl S α} {l : Term S α}
-    (hl : ¬ Occurs ρ.head l) {σ σ' : α → Term S α} (hσ : ∀ x, Replaces E ρ (σ x) (σ' x)) :
+/-- A replacement passes through a term that does not contain its head symbol. -/
+theorem Replaces.subst_of_not_occurs {ρ : ElemRepl S α} {τ : S.Srt} {l : Term S α τ}
+    (hl : ¬ Occurs ρ.head l) {σ σ' : Subst S α α}
+    (hσ : ∀ υ (x : α υ), Replaces E ρ (σ υ x) (σ' υ x)) :
     Replaces E ρ (l.subst σ) (l.subst σ') := by
   induction l with
-  | var x => exact hσ x
-  | app f ts ih =>
-    have hf : f ≠ ρ.head := by rintro rfl; exact hl Occurs.head
-    exact Replaces.miss (ElemRepl.not_matches_of_head_ne hf)
-      fun i => ih i fun hc => hl (Occurs.arg i hc)
+  | var x => exact hσ _ x
+  | app f hf ts ih =>
+    have hne : f ≠ ρ.head := by
+      rintro rfl
+      exact hl (Occurs.head hf ts)
+    exact Replaces.miss (ElemRepl.not_matches_of_head_ne hne)
+      fun i => ih i fun hc => hl (Occurs.arg ts i hc)
 
 /-- Matching modulo `E` only depends on the arguments up to `E`-equality. -/
-theorem ElemRepl.matches_congr {ρ : ElemRepl S α} {f : S.Op} {ts us : Fin (S.arity f) → Term S α}
-    (h : ∀ i, Conv E (ts i) (us i)) (hm : ρ.Matches E (.app f ts)) :
-    ρ.Matches E (.app f us) := by
-  obtain ⟨ws, hws, hall⟩ := hm
-  injection hws with h1 h2
-  subst h1
-  have hts : ts = ws := eq_of_heq h2
+theorem ElemRepl.matches_congr {ρ : ElemRepl S α} {τ : S.Srt} {f : S.Op}
+    {hf : S.resSort f = τ} {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : ∀ i, Conv E (ts i) (us i)) (hm : ρ.Matches E (.app f hf ts)) :
+    ρ.Matches E (.app f hf us) := by
+  obtain ⟨hτ, ws, hws, hall⟩ := hm
+  injection hws with _ h2 h3
+  subst h2
+  have hts : ts = ws := eq_of_heq h3
   subst hts
-  exact ElemRepl.matches_app fun i =>
+  exact ElemRepl.matches_app _ fun i =>
     Relation.EqvGen.trans _ _ _ (Relation.EqvGen.symm _ _ (h i)) (hall i)
 
 /-! ## Free symbols (Theorem-definition 2.2) -/
 
-/-- Condition (1): `E` is generated by equations in which `h` does not occur.
-
-The thesis says `E₀ ⊆ E` for a deductively closed `E`; since `E` here is a set of axioms,
-the faithful reading is that `E₀` is *sound* for `E` and generates it. -/
+/-- Condition (1): `E` is generated by equations in which `h` does not occur. -/
 def FreeSyn (E : Rules S α) (h : S.Op) : Prop :=
-  ∃ E₀ : Rules S α, (∀ p ∈ E₀, Conv E p.1 p.2) ∧
-    (∀ p ∈ E₀, ¬ Occurs h p.1 ∧ ¬ Occurs h p.2) ∧ ∀ s t, Conv E s t → Conv E₀ s t
+  ∃ E₀ : Rules S α, (∀ p ∈ E₀, Conv E p.lhs p.rhs) ∧
+    (∀ p ∈ E₀, ¬ Occurs h p.lhs ∧ ¬ Occurs h p.rhs) ∧
+    ∀ (τ : S.Srt) (s t : Term S α τ), Conv E s t → Conv E₀ s t
 
 /-- A sound set of axioms only proves `E`-equalities. -/
-theorem conv_of_step_sound {E₀ : Rules S α} (hsound : ∀ p ∈ E₀, Conv E p.1 p.2)
-    {a b : Term S α} (h : Step E₀ a b) : Conv E a b := by
+theorem conv_of_step_sound {E₀ : Rules S α} (hsound : ∀ p ∈ E₀, Conv E p.lhs p.rhs)
+    {τ : S.Srt} {a b : Term S α τ} (h : Step E₀ a b) : Conv E a b := by
   induction h with
   | rule σ hr => exact conv_subst (hsound _ hr) σ
-  | @congr f ts us i _ hj ih =>
-    refine conv_congr_single i ih fun j hji => hj j hji
+  | congr i _ hj ih => exact conv_congr_single i ih fun j hji => hj j hji
 
-/-- Condition (2): replacements headed by `h` preserve `E`-equality. The thesis states this
-for a replacement by a variable; nothing in the proof needs that, so an arbitrary target is
-allowed, which is the generalisation of Proposition 2.5 to a single symbol. -/
+/-- Condition (2): replacements headed by `h` preserve `E`-equality. -/
 def FreeSem (E : Rules S α) (h : S.Op) : Prop :=
-  ∀ ρ : ElemRepl S α, ρ.head = h → ∀ s t u v : Term S α,
+  ∀ ρ : ElemRepl S α, ρ.head = h → ∀ (τ : S.Srt) (s t u v : Term S α τ),
     Conv E s t → Replaces E ρ s u → Replaces E ρ t v → Conv E u v
 
 /-- One rewrite step survives a replacement whose head symbol does not occur in the rules.
-This is the case analysis of the thesis' proof of (1) ⇒ (2), with the positions replaced by
-the structure of the `Step` derivation. -/
+This is the case analysis of the thesis' proof of (1) ⇒ (2). -/
 theorem conv_of_step_replaces {E₀ : Rules S α} {ρ : ElemRepl S α}
-    (hsound : ∀ p ∈ E₀, Conv E p.1 p.2)
-    (hfree : ∀ p ∈ E₀, ¬ Occurs ρ.head p.1 ∧ ¬ Occurs ρ.head p.2) {a b : Term S α}
-    (hab : Step E₀ a b) : ∀ u v : Term S α,
-      Replaces E ρ a u → Replaces E ρ b v → Conv E u v := by
+    (hsound : ∀ p ∈ E₀, Conv E p.lhs p.rhs)
+    (hfree : ∀ p ∈ E₀, ¬ Occurs ρ.head p.lhs ∧ ¬ Occurs ρ.head p.rhs)
+    {τ : S.Srt} {a b : Term S α τ} (hab : Step E₀ a b) :
+    ∀ u v : Term S α τ, Replaces E ρ a u → Replaces E ρ b v → Conv E u v := by
   induction hab with
-  | @rule l r σ hlr =>
+  | @rule υ l r σ hlr =>
     intro u v hu hv
-    obtain ⟨hl, hr⟩ := hfree (l, r) hlr
-    have hσ : ∀ x, Replaces E ρ (σ x) ((Replaces.total (E := E) ρ (σ x)).choose) :=
-      fun x => (Replaces.total (E := E) ρ (σ x)).choose_spec
+    obtain ⟨hl, hr⟩ := hfree ⟨υ, l, r⟩ hlr
+    have hσ : ∀ ν (x : α ν),
+        Replaces E ρ (σ ν x) ((Replaces.total (E := E) ρ (σ ν x)).choose) :=
+      fun ν x => (Replaces.total (E := E) ρ (σ ν x)).choose_spec
     have hu' := Replaces.subst_of_not_occurs hl hσ
     have hv' := Replaces.subst_of_not_occurs hr hσ
     rw [hu.unique hu', hv.unique hv']
     exact conv_subst (hsound _ hlr) _
-  | @congr f ts us i hstep hj ih =>
+  | @congr υ f hf ts us i hstep hj ih =>
     intro u v hu hv
     have hconv : ∀ j, Conv E (ts j) (us j) := by
       intro j
       by_cases hji : j = i
       · subst hji; exact conv_of_step_sound hsound hstep
       · rw [hj j hji]; exact Relation.EqvGen.refl _
-    by_cases hm : ρ.Matches E (.app f ts)
-    · have hm' : ρ.Matches E (.app f us) := ElemRepl.matches_congr hconv hm
-      rcases hu.app_inv with ⟨_, rfl⟩ | ⟨hnm, _, _, _⟩
-      · rcases hv.app_inv with ⟨_, rfl⟩ | ⟨hnm', _, _, _⟩
+    by_cases hm : ρ.Matches E (.app f hf ts)
+    · have hm' : ρ.Matches E (.app f hf us) := ElemRepl.matches_congr hconv hm
+      rcases hu.app_inv with ⟨_, hτ₁, rfl⟩ | ⟨hnm, _, _, _⟩
+      · rcases hv.app_inv with ⟨_, hτ₂, rfl⟩ | ⟨hnm', _, _, _⟩
         · exact Relation.EqvGen.refl _
         · exact absurd hm' hnm'
       · exact absurd hm hnm
-    · have hm' : ¬ ρ.Matches E (.app f us) := fun hc =>
+    · have hm' : ¬ ρ.Matches E (.app f hf us) := fun hc =>
         hm (ElemRepl.matches_congr (fun j => Relation.EqvGen.symm _ _ (hconv j)) hc)
       rcases hu.app_inv with ⟨hc, _⟩ | ⟨_, us₁, rfl, hall₁⟩
       · exact absurd hc hm
@@ -213,17 +252,16 @@ theorem conv_of_step_replaces {E₀ : Rules S α} {ρ : ElemRepl S α}
         rw [Replaces.unique (hall₁ j) h2]
         exact Relation.EqvGen.refl _
 
-/-- **(1) ⇒ (2) of Theorem-definition 2.2.** A symbol that can be kept out of a generating
-set of equations may be replaced modulo `E` without disturbing `E`-equality. -/
+/-- **(1) ⇒ (2) of Theorem-definition 2.2.** -/
 theorem freeSem_of_freeSyn {h : S.Op} (hfree : FreeSyn E h) : FreeSem E h := by
   obtain ⟨E₀, hsound, hfree₀, hgen⟩ := hfree
-  intro ρ hρ s t u v hst hsu htv
-  have hfree₀' : ∀ p ∈ E₀, ¬ Occurs ρ.head p.1 ∧ ¬ Occurs ρ.head p.2 := by
+  intro ρ hρ τ s t u v hst hsu htv
+  have hfree₀' : ∀ p ∈ E₀, ¬ Occurs ρ.head p.lhs ∧ ¬ Occurs ρ.head p.rhs := by
     rw [hρ]; exact hfree₀
-  suffices H : ∀ a b : Term S α, Conv E₀ a b → ∀ u v : Term S α,
+  suffices H : ∀ (υ : S.Srt) (a b : Term S α υ), Conv E₀ a b → ∀ u v : Term S α υ,
       Replaces E ρ a u → Replaces E ρ b v → Conv E u v from
-    H s t (hgen s t hst) u v hsu htv
-  intro a b hab
+    H τ s t (hgen τ s t hst) u v hsu htv
+  intro υ a b hab
   induction hab with
   | rel x y hxy => exact conv_of_step_replaces hsound hfree₀' hxy
   | refl x =>
