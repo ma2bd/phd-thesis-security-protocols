@@ -5,4 +5,5 @@ import Preliminaires.Size
 import Preliminaires.Interreduction
 import Preliminaires.Equational
 import Preliminaires.Replacement
+import Preliminaires.FreeSymbols
 import Preliminaires.Counterexample

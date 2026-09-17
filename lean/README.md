@@ -22,6 +22,9 @@ Lean toolchain and mathlib version are pinned in `lean-toolchain` and `lake-mani
 | `Preliminaires/Rewriting.lean` | §2.3, §2.6 | the rewrite relation `Step`, stability under substitution, congruence and inversion lemmas, `Interreduced`, `Canonical`, the thesis' `R'`, encompassment, `VariantFree` |
 | `Preliminaires/Size.lean` | — | term size, variable sets, and the measure that makes strict encompassment well founded |
 | `Preliminaires/Interreduction.lean` | §2.6 | **the corrected Proposition 2.6** |
+| `Preliminaires/Equational.lean` | Table 2.1, l.243 | equational logic and its equivalence with `=_E` |
+| `Preliminaires/Replacement.lean` | §2.5 | replacement modulo `E`, free symbols, (1) ⇒ (2) |
+| `Preliminaires/FreeSymbols.lean` | §2.5 | **(2) ⇒ (1)**, the other gap found in the review |
 | `Preliminaires/Counterexample.lean` | §2.6 | counterexample to Proposition 2.6 as stated |
 
 ## Status
@@ -62,6 +65,33 @@ Two by-products worth recording:
 `a =_R₀ c`, and `a ≠_R' c`; `thesisReduct_R₀` proves `R' = {b → c}`; and
 `R₀_not_variantFree` proves `R₀` is precisely what the corrected hypothesis excludes.
 
+**Equational logic** (`Equational.lean`): the rules of Table 2.1 as an inductive
+`Derives`, and `derives_iff_conv : Derives E s t ↔ Conv E s t`. This is the step the thesis
+calls Birkhoff's theorem (l.243); the proof is a pair of inductions and uses no semantics,
+which is the point of the review remark. The context rule needs the arguments to be
+converted one at a time (`conv_congr`).
+
+**Replacement modulo `E`** (`Replacement.lean`): the thesis defines `T ρ` by a case
+analysis on "`∀ i, Tᵢ =_E Uᵢ`", which is undecidable, so here `Replaces` is an inductive
+relation. The thesis' non-ambiguity side condition becomes `Replaces.unique`, and
+definedness becomes `Replaces.total`.
+
+**Theorem-definition 2.2** (`Replacement.lean`, `FreeSymbols.lean`):
+`freeSyn_iff_freeSem : FreeSyn E h ↔ FreeSem E h`, both directions proved.
+
+* (1) ⇒ (2) follows the thesis' argument, with the case analysis on positions replaced by
+  the structure of the `Step` derivation.
+* (2) ⇒ (1) does *not* follow the thesis. The thesis concludes with "chaque `T ≐ S` est une
+  instance de `α(T ≐ S)`", which is false: substituting `x ↦ S₁` back returns terms only
+  `E`-equal to `T` and `S`. The repair is to take `E₀` to be the `h`-free equations of the
+  theory and induct on the number of occurrences of `h`, always choosing an *innermost*
+  occurrence so the equations needed to undo the replacement are smaller
+  (`conv_freePart_undo`, `conv_freePart_step`).
+
+Worth noting: `freeSyn_iff_freeSem` carries an `[Infinite α]` hypothesis and nothing else.
+That is exactly the thesis' assumption of infinitely many variables of each sort (§2.1),
+and the formalisation shows it is needed only in (2) ⇒ (1), to pick a fresh `x`.
+
 ## Design choices
 
 * **No positions.** `Step` is defined as the closure of the rules under substitution and
@@ -79,10 +109,13 @@ Two by-products worth recording:
 
 ## Next steps
 
-1. Equational logic (Table 2.1) and its equivalence with `=_R` (the "Birkhoff" step,
-   l.243).
-2. Replacement modulo `E` (§2.5) as an inductive *relation*, non-ambiguity as a
-   functionality lemma, then free symbols and the corrected proof of (2)⇒(1) of
-   Theorem-definition 2.2 — the other gap found in the review.
-3. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1; sorts, if the degeneracy
-   conditions of Corollaries 2.3/2.4 are wanted.
+Both errors found in the review are now settled: Proposition 2.6 (corrected and proved,
+with a counterexample to the original) and Theorem-definition 2.2 (2) ⇒ (1) (proved by a
+different argument). What is left of chapter 2:
+
+1. Proposition 2.5: replacements with several free head symbols at once. The review notes
+   that the thesis' "même démonstration" needs a single generating set avoiding *all* the
+   heads; the induction in `FreeSymbols.lean` should give it by counting all of them.
+2. Corollaries 2.3 and 2.4, which need sorts (degenerate sorts) — see the design note.
+3. Subterm-convergent theories (§2.7): Propositions 2.8 and 2.9.
+4. Rewriting modulo `E` (`→_{R/E}`) and Proposition 2.1.
