@@ -1,0 +1,4 @@
+import Preliminaires.ARS
+import Preliminaires.Terms
+import Preliminaires.Rewriting
+import Preliminaires.Counterexample
