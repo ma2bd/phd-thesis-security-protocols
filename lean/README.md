@@ -227,6 +227,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Open.lean` | §3.3.1 | deducibility from the attacker's knowledge, extended configurations, the open semantics of Tables 3.4 and 3.5, and instantiation of a simple process by a history |
 | `Specification/OpenSound.lean` | §3.3.2 | **Lemma 3.9** (local soundness) and **Theorem 3.10, (ii) ⇒ (i)** |
 | `Specification/Publication.lean` | §3.3.2 | the relation `≼pub_n`: replacing the attacker's names by free public constants, and the transfer of `→` and `↑` along it |
+| `Specification/OpenComplete.lean` | §3.3.2 | **Lemma 3.8(1)** (local completeness, divergence), and the case (next) that the thesis omits |
 
 ## Status
 
@@ -247,10 +248,10 @@ and 3.5, **Lemma 3.9** (local soundness) and the implication **(ii) ⇒ (i) of T
 from an open divergence of `ℐ(𝒦)`, an actual simple public closed process `P` with `P | 𝒦 ⇑`
 (`exists_attacker_of_openDivergesStar`). See "The open semantics" below.
 
-**Definition 3.1, first half** (`Transition.allClosed`): the semantics keeps the processes of a
-configuration closed. The rules (comm) and (new) substitute a *closed* value, so
-`Proc.ClosedIn.substVar` applies; this was listed below as missing and the substitution cases of
-Lemma 3.9 need it.
+**Definition 3.1** (`Transition.wellFormed`): the semantics keeps a configuration well formed.
+Both halves: the processes stay closed, the rules (comm) and (new) substituting a *closed* value
+(`Transition.allClosed`), and their names stay restricted, (new) adding its name to `ℰ`
+(`Transition.allNamesIn`).
 
 **Example 3.5** (`not_hiddenOffline`, `Specification/Handshake.lean`): the shared key of the
 Handshake protocol is not hidden from an off-line dictionary attack — the property of
@@ -476,18 +477,49 @@ buys. (The cut-down signature of `Handshake.lean` does not satisfy it — it has
 constant `c` — where Example 3.1 supplies the family `ℱ_c`; nothing in the dictionary attack
 depends on it.)
 
-**Lemma 3.8 itself** is what remains. Three things it still needs:
+**Lemma 3.8(1)** is proved (`locComplete_diverges`): whether the divergence sits inside `𝒦₁`,
+across the two parts, or inside the attacker, the open semantics accounts for it — by
+(div-comm)/(div-test), by (div-recv)/(div-send), or by (div-static). `Decomp` is the invariant
+(`𝒦 ≼pub_n 𝒦₁ | 𝒦₂`, the attacker restricting no name and building its values out of `𝒮`), and
+`cons_eq_add_cases` is the multiset-addition inversion that the thesis' "selon son
+positionnement" amounts to. `Deducible.of_closed` records why the `𝒳¹` of `ℱpub[𝒳¹ ∪ 𝒮]` is
+superfluous for the values of a configuration: those are closed, and a closed deducible value
+needs no variable.
 
-* the round trip at the level of processes and configurations, which is the term-level one
-  applied pointwise;
-* inverting the decomposition `𝒦ρ = 𝒦₁ | 𝒦₂` at a `cons`: given that the diverging pair of
-  processes sits in `𝒦ρ`, deciding whether each of the two lies in `𝒦₁` or in `𝒦₂` is a
-  multiset-addition inversion, and it is what the "selon son positionnement" of the thesis' proof
-  amounts to;
-* choosing the fresh public constant of the (new)-inside-`𝒦₂` case *fresh for the configuration*,
-  which needs the finitely many symbols of a configuration as a `Finset` — and hence `ι` finite,
-  a cost of keeping the development generic in `ι` that only shows up here. §3.3 is about double
-  configurations, so `[Fintype ι]` is the honest hypothesis.
+### A third finding about the rule (next)
+
+**The thesis' case analysis for Lemma 3.8(2) omits the rule (next), and for (next) the lemma is
+false as stated.** The listed cases are "a transition inside `𝒦₁`", "inside `𝒦₂` other than
+(new)", "(new) inside `𝒦₂`" and "(comm) between the two"; (next) is in none of them, acting on the
+configuration as a whole. And it cannot be repaired by adding a case: (next) drops every running
+process and replaces them by the waiting ones, so if all the waiting processes happen to be the
+*attacker's*, the tracked part `𝒦₁` is left with nothing running and nothing waiting, and **no**
+open transition takes `𝒦₁; 𝒮` there — the open (→) rule would need `𝒦₁` itself to have a waiting
+process.
+
+Nothing is lost, and the formalisation records why (`openDivergesStar_of_empty`): such a `𝒦₁` is
+*stuck* in the open semantics (`not_openTransition_empty`), and the only divergence it admits is
+(div-static) (`openDiverges_empty_static`), which depends on `𝒮` alone — so it was already
+available before the step. The repair is therefore to state Lemma 3.8(2) with its conclusion
+turned round, as the implication `𝒦₁'; 𝒮' ⇑o → 𝒦₁; 𝒮 ⇑o` rather than `𝒦₁; 𝒮 →o* 𝒦₁'; 𝒮'`; that
+is what the induction of Theorem 3.10 uses anyway, and it is how Lemma 3.9(2) is stated here.
+
+This is the third time the rule (next) is the gap, in the same shape each time: the proof of
+Theorem 3.4 ("comme 𝒦 est sans divergence, 𝒦' l'est également"), the case analysis of Lemma 3.9,
+and now Lemma 3.8. In each the culprit is that (next) discards the *attacker's* running processes
+along with the protocol's.
+
+### What Lemma 3.8(2) still needs
+
+* the inversion of a transition of a composition `𝒦₁ | 𝒦₂` into its four possibilities — inside
+  `𝒦₁`, inside `𝒦₂`, a (comm) across the two, and (next) — which is the shape the case analysis
+  wants and is reusable;
+* the (new)-inside-`𝒦₂` step, which extends the publication by one name (`Publication.cons`,
+  with `publish_cons_of_not_occurs` and `publish_cons_nameTerm` already in place) and needs the
+  new public constant chosen fresh *for the configuration*: hence the symbols of a configuration
+  as a `Finset` (`PreConfig.symbols`, in place) and so `ι` finite. That is a cost of keeping the
+  development generic in `ι` which shows up nowhere else; §3.3 is about double configurations, so
+  `[Fintype ι]` is the honest hypothesis.
 
 With both halves, Theorem 3.10 gives Lemma 3.11 and then Proposition 3.6. After that, §3.4's
 symbolic semantics and §3.5's decidability results.
