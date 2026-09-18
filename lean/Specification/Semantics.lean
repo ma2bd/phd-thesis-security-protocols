@@ -695,14 +695,32 @@ variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
 
 /-! ## Inverting a transition of a composition -/
 
-/-- The four possibilities for a transition of `𝒦₁ | 𝒦₂`: it happens inside one of the two, it
-is a communication across them (in either direction), or it is the rule (next), which acts on
-the configuration as a whole. -/
+/-- The possibilities for a transition of `𝒦₁ | 𝒦₂`: it happens inside one of the two — creating
+a name there or not — it is a communication across them (in either direction), or it is the rule
+(next), which acts on the configuration as a whole. The two `new` cases are kept apart because
+they are the only ones that change the restricted names, and because the name they create is
+fresh for *both* parts. -/
 inductive CompStep (E : Rules S α) (K₁ K₂ M : PreConfig S α ι) : Prop
-  | /-- Inside `𝒦₁`. -/
-    left (K₁' : PreConfig S α ι) (h : Transition E K₁ K₁') (hM : M = K₁'.comp K₂)
-  | /-- Inside `𝒦₂`. -/
-    right (K₂' : PreConfig S α ι) (h : Transition E K₂ K₂') (hM : M = K₁.comp K₂')
+  | /-- Inside `𝒦₁`, leaving the names alone. -/
+    left (K₁' : PreConfig S α ι) (h : Transition E K₁ K₁')
+      (hn : ∀ i, K₁'.names i = K₁.names i) (hM : M = K₁'.comp K₂)
+  | /-- Inside `𝒦₂`, leaving the names alone. -/
+    right (K₂' : PreConfig S α ι) (h : Transition E K₂ K₂')
+      (hn : ∀ i, K₂'.names i = K₂.names i) (hM : M = K₁.comp K₂')
+  | /-- A name created inside `𝒦₁`. -/
+    newLeft {τ : S.Srt} (x : α τ) (P : Proc S α ι) (Pe₁ : Multiset (Proc S α ι)) (n : S.Op)
+      (hnm : Kinds.Nm n) (hτ : S.resSort n = τ)
+      (hfresh : ∀ i, n ∉ K₁.names i ∪ K₂.names i) (h₁ : K₁.running = .new x P ::ₘ Pe₁)
+      (hM : M = ⟨fun i => insert n (K₁.names i ∪ K₂.names i),
+        P.substVar x (fun _ => nameTerm hnm hτ) ::ₘ (Pe₁ + K₂.running),
+        K₁.waiting + K₂.waiting⟩)
+  | /-- A name created inside `𝒦₂`. -/
+    newRight {τ : S.Srt} (x : α τ) (P : Proc S α ι) (Pe₂ : Multiset (Proc S α ι)) (n : S.Op)
+      (hnm : Kinds.Nm n) (hτ : S.resSort n = τ)
+      (hfresh : ∀ i, n ∉ K₁.names i ∪ K₂.names i) (h₂ : K₂.running = .new x P ::ₘ Pe₂)
+      (hM : M = ⟨fun i => insert n (K₁.names i ∪ K₂.names i),
+        P.substVar x (fun _ => nameTerm hnm hτ) ::ₘ (K₁.running + Pe₂),
+        K₁.waiting + K₂.waiting⟩)
   | /-- A communication, `𝒦₁` receiving. -/
     commLR {τ υ : S.Srt} (u v : Val S α ι τ) (x : α υ) (t : Val S α ι υ) (P Q : Proc S α ι)
       (Pe₁ Pe₂ : Multiset (Proc S α ι)) (heqv : Val.Eqv E u v)
@@ -741,56 +759,60 @@ theorem Transition.comp_inv {E : Rules S α} {K₁ K₂ M M₀ : PreConfig S α 
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, hrun, rfl⟩ := hM₀
     rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
-    · exact .left _ .nil (by simp [PreConfig.comp])
-    · exact .right _ .nil (by simp [PreConfig.comp])
+    · exact .left _ .nil (fun _ => rfl) (by simp [PreConfig.comp])
+    · exact .right _ .nil (fun _ => rfl) (by simp [PreConfig.comp])
   | @par N Pe Pa P Q =>
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, hrun, rfl⟩ := hM₀
     rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
-    · exact .left _ .par (by simp [PreConfig.comp, Multiset.cons_add])
-    · exact .right _ .par (by simp [PreConfig.comp, Multiset.add_cons])
+    · exact .left _ .par (fun _ => rfl) (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ .par (fun _ => rfl) (by simp [PreConfig.comp, Multiset.add_cons])
   | @repl N Pe Pa P =>
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, hrun, rfl⟩ := hM₀
     rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
-    · exact .left _ .repl (by simp [PreConfig.comp, Multiset.cons_add])
-    · exact .right _ .repl (by simp [PreConfig.comp, Multiset.add_cons])
+    · exact .left _ .repl (fun _ => rfl) (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ .repl (fun _ => rfl) (by simp [PreConfig.comp, Multiset.add_cons])
   | @comm N Pe Pa τ υ u v x t P Q hconv =>
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, hrun, rfl⟩ := hM₀
     rcases cons_eq_add_cases hrun with ⟨X, rfl, hrest⟩ | ⟨Y, rfl, hrest⟩
     · rcases cons_eq_add_cases hrest with ⟨X', rfl, rfl⟩ | ⟨Y', rfl, rfl⟩
-      · exact .left _ (.comm hconv) (by simp [PreConfig.comp, Multiset.cons_add])
+      · exact .left _ (.comm hconv) (fun _ => rfl)
+          (by simp [PreConfig.comp, Multiset.cons_add])
       · exact .commLR u v x t P Q X Y' hconv rfl rfl (by simp)
     · rcases cons_eq_add_cases hrest with ⟨X', rfl, rfl⟩ | ⟨Y', rfl, rfl⟩
       · exact .commRL u v x t P Q X' Y hconv rfl rfl (by simp)
-      · exact .right _ (.comm hconv) (by simp [PreConfig.comp, Multiset.add_cons])
+      · exact .right _ (.comm hconv) (fun _ => rfl)
+          (by simp [PreConfig.comp, Multiset.add_cons])
   | @test_true N Pe Pa τ u v P Q hconv =>
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, hrun, rfl⟩ := hM₀
     rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
-    · exact .left _ (.test_true hconv) (by simp [PreConfig.comp, Multiset.cons_add])
-    · exact .right _ (.test_true hconv) (by simp [PreConfig.comp, Multiset.add_cons])
+    · exact .left _ (.test_true hconv) (fun _ => rfl)
+        (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ (.test_true hconv) (fun _ => rfl)
+        (by simp [PreConfig.comp, Multiset.add_cons])
   | @test_false N Pe Pa τ u v P Q hconv =>
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, hrun, rfl⟩ := hM₀
     rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
-    · exact .left _ (.test_false hconv) (by simp [PreConfig.comp, Multiset.cons_add])
-    · exact .right _ (.test_false hconv) (by simp [PreConfig.comp, Multiset.add_cons])
+    · exact .left _ (.test_false hconv) (fun _ => rfl)
+        (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ (.test_false hconv) (fun _ => rfl)
+        (by simp [PreConfig.comp, Multiset.add_cons])
   | @new N Pe Pa τ x P n hn hτ hfresh =>
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, hrun, rfl⟩ := hM₀
     rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
-    · refine .left _ (.new hn hτ fun i hc => hfresh i (Finset.mem_union_left _ hc)) ?_
-      simp [PreConfig.comp, Multiset.cons_add, Finset.insert_union]
-    · refine .right _ (.new hn hτ fun i hc => hfresh i (Finset.mem_union_right _ hc)) ?_
-      simp [PreConfig.comp, Multiset.add_cons, Finset.union_insert]
+    · exact .newLeft x P X n hn hτ hfresh rfl (by simp)
+    · exact .newRight x P Y n hn hτ hfresh rfl (by simp)
   | @wait N Pe Pa P =>
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, hrun, rfl⟩ := hM₀
     rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
-    · exact .left _ .wait (by simp [PreConfig.comp, Multiset.cons_add])
-    · exact .right _ .wait (by simp [PreConfig.comp, Multiset.add_cons])
+    · exact .left _ .wait (fun _ => rfl) (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ .wait (fun _ => rfl) (by simp [PreConfig.comp, Multiset.add_cons])
   | @next N Pe Pa hPa =>
     simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
     obtain ⟨rfl, rfl, rfl⟩ := hM₀

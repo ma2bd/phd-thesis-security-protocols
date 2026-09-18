@@ -499,6 +499,198 @@ theorem PreConfig.AllClosed.publish [DecidableEq S.Op] {K : PreConfig S α ι}
 
 end Closed
 
+/-! ## Publishing a single name, and composing publications -/
+
+section Single
+
+variable [DecidableEq S.Op]
+
+/-- The publication of a single name. -/
+def Publication.single {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
+    (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n) : Publication S where
+  dom := {n}
+  img := fun _ => c
+  inv := fun _ => n
+  nm m hm := by rw [Finset.mem_singleton.mp hm]; exact hn
+  pub _ _ := hc
+  arity _ _ := harity
+  resSort m hm := by rw [Finset.mem_singleton.mp hm]; exact hres
+  inv_img m hm := (Finset.mem_singleton.mp hm).symm
+
+variable (ρ : Publication S) {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
+  (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n) (hnd : n ∉ ρ.dom)
+  (hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c)
+
+/-- **Publishing one more name is publishing, then publishing that one.** -/
+theorem publish_cons_eq {τ : S.Srt} (t : Term S α τ) :
+    publish (ρ.cons hn hc harity hres hnd hcd) t
+      = publish (Publication.single hn hc harity hres) (publish ρ t) := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    subst hf
+    by_cases hfn : f = n
+    · subst hfn
+      rw [publish_app_mem _ (Finset.mem_insert_self _ _),
+        publish_app_notMem ρ hnd rfl,
+        publish_app_mem (Publication.single hn hc harity hres)
+          (Finset.mem_singleton_self _)]
+      exact app_eq_app_of_eq (by simp) harity _ _ _ _
+    · by_cases hfd : f ∈ ρ.dom
+      · rw [publish_app_mem _ (Finset.mem_insert_of_mem hfd), publish_app_mem ρ hfd]
+        have hnotd : ρ.img f ∉ (Publication.single hn hc harity hres).dom := by
+          simp only [Publication.single, Finset.mem_singleton]
+          exact fun hcc => Kinds.nm_not_pub n hn (hcc ▸ ρ.pub f hfd)
+        rw [show (constTerm (ρ.arity f hfd) (ρ.resSort f hfd) : Term S α (S.resSort f))
+            = Term.app (ρ.img f) (ρ.resSort f hfd)
+              (fun i => (Fin.cast (ρ.arity f hfd) i).elim0) from rfl,
+          publish_app_notMem _ hnotd]
+        refine app_eq_app_of_eq ?_ (ρ.arity f hfd) _ _ _ _
+        exact Publication.cons_img_of_ne ρ hn hc harity hres hnd hcd hfn
+      · have hnotd : f ∉ (ρ.cons hn hc harity hres hnd hcd).dom := by
+          simp only [Publication.cons_dom, Finset.mem_insert]
+          exact fun hcc => hcc.elim hfn (fun h => hfd h)
+        have hnotd' : f ∉ (Publication.single hn hc harity hres).dom := by
+          simp only [Publication.single, Finset.mem_singleton]
+          exact hfn
+        rw [publish_app_notMem _ hnotd, publish_app_notMem ρ hfd,
+          publish_app_notMem _ hnotd']
+        exact congrArg _ (funext fun i => ih i)
+
+theorem Val.publish_cons_eq {τ : S.Srt} (u : Val S α ι τ) :
+    u.publish (ρ.cons hn hc harity hres hnd hcd)
+      = (u.publish ρ).publish (Publication.single hn hc harity hres) :=
+  funext fun i => Specification.publish_cons_eq ρ hn hc harity hres hnd hcd (u i)
+
+theorem Proc.publish_cons_eq (P : Proc S α ι) :
+    P.publish (ρ.cons hn hc harity hres hnd hcd)
+      = (P.publish ρ).publish (Publication.single hn hc harity hres) := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => rw [Proc.publish, Proc.publish, Proc.publish, ihP, ihQ]
+  | repl P ih => rw [Proc.publish, Proc.publish, Proc.publish, ih]
+  | input u y P ih =>
+    rw [Proc.publish, Proc.publish, Proc.publish,
+      Val.publish_cons_eq ρ hn hc harity hres hnd hcd u, ih]
+  | output u v P ih =>
+    rw [Proc.publish, Proc.publish, Proc.publish,
+      Val.publish_cons_eq ρ hn hc harity hres hnd hcd u,
+      Val.publish_cons_eq ρ hn hc harity hres hnd hcd v, ih]
+  | ite u v P Q ihP ihQ =>
+    rw [Proc.publish, Proc.publish, Proc.publish,
+      Val.publish_cons_eq ρ hn hc harity hres hnd hcd u,
+      Val.publish_cons_eq ρ hn hc harity hres hnd hcd v, ihP, ihQ]
+  | new y P ih => rw [Proc.publish, Proc.publish, Proc.publish, ih]
+  | wait P ih => rw [Proc.publish, Proc.publish, Proc.publish, ih]
+
+theorem PreConfig.publish_cons_eq (K : PreConfig S α ι) :
+    K.publish (ρ.cons hn hc harity hres hnd hcd)
+      = (K.publish ρ).publish (Publication.single hn hc harity hres) := by
+  have hnames : ∀ i, K.names i \ insert n ρ.dom
+      = (K.names i \ ρ.dom) \ (Publication.single hn hc harity hres).dom := by
+    intro i
+    ext m
+    simp only [Publication.single, Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton,
+      not_or]
+    tauto
+  simp only [PreConfig.publish, Publication.cons_dom, hnames, Multiset.map_map,
+    Function.comp_def, Proc.publish_cons_eq ρ hn hc harity hres hnd hcd]
+
+end Single
+
+/-! ## Publishing leaves untouched terms alone -/
+
+/-- A term mentioning none of the published names is unchanged. -/
+theorem publish_eq_self {τ : S.Srt} {t : Term S α τ} (ht : ∀ f ∈ ρ.dom, ¬ Occurs f t) :
+    publish ρ t = t :=
+  replaceConsts_eq_self fun f hf => ρ.toConsts_eq_none α fun hc => ht f hc hf
+
+/-- A published name no longer occurs. -/
+theorem notOccurs_publish_of_mem_dom {m : S.Op} (hm : m ∈ ρ.dom) {τ : S.Srt}
+    (t : Term S α τ) : ¬ Occurs m (publish ρ t) := by
+  induction t with
+  | var x => intro h; cases h
+  | app f hf ts ih =>
+    subst hf
+    by_cases hmem : f ∈ ρ.dom
+    · rw [publish_app_mem ρ hmem]
+      intro h
+      exact Kinds.nm_not_pub m (ρ.nm m hm)
+        (eq_of_occurs_constTerm (ρ.arity f hmem) (ρ.resSort f hmem) h ▸ ρ.pub f hmem)
+    · rw [publish_app_notMem ρ hmem]
+      intro h
+      cases h with
+      | head _ _ => exact hmem hm
+      | arg _ i hi => exact ih i hi
+
+/-! ## Publishing at the level of processes and configurations -/
+
+/-- A process mentioning none of the published names is unchanged. -/
+theorem Proc.publish_eq_self {N : ι → Finset S.Op} (hd : ∀ i, ∀ m ∈ ρ.dom, m ∉ N i) :
+    ∀ {P : Proc S α ι}, P.NamesIn N → P.publish ρ = P := by
+  have hval : ∀ {τ : S.Srt} {u : Val S α ι τ}, u.NamesIn N → u.publish ρ = u := by
+    intro τ u hu
+    funext i
+    exact Specification.publish_eq_self ρ fun f hf hocc => hd i f hf (hu i f (ρ.nm f hf) hocc)
+  intro P
+  induction P with
+  | nil => exact fun _ => rfl
+  | par P Q ihP ihQ => exact fun h => by rw [Proc.publish, ihP h.1, ihQ h.2]
+  | repl P ih => exact fun h => by rw [Proc.publish, ih h]
+  | input u y P ih => exact fun h => by rw [Proc.publish, hval h.1, ih h.2]
+  | output u v P ih =>
+    exact fun h => by rw [Proc.publish, hval h.1, hval h.2.1, ih h.2.2]
+  | ite u v P Q ihP ihQ =>
+    exact fun h => by rw [Proc.publish, hval h.1, hval h.2.1, ihP h.2.2.1, ihQ h.2.2.2]
+  | new y P ih => exact fun h => by rw [Proc.publish, ih h]
+  | wait P ih => exact fun h => by rw [Proc.publish, ih h]
+
+section Lift
+
+variable [DecidableEq S.Op]
+
+/-- The names of a published term: the published ones are gone, the rest are unchanged. -/
+theorem namesIn_publish {N : Finset S.Op} {τ : S.Srt} {t : Term S α τ}
+    (ht : Specification.NamesIn N t) : Specification.NamesIn (N \ ρ.dom) (publish ρ t) := by
+  intro m hm hocc
+  refine Finset.mem_sdiff.mpr ⟨ht m hm (occurs_of_occurs_publish ρ hm hocc), fun hc => ?_⟩
+  exact notOccurs_publish_of_mem_dom ρ hc t hocc
+
+theorem Val.namesIn_publish {N : ι → Finset S.Op} {τ : S.Srt} {u : Val S α ι τ}
+    (hu : u.NamesIn N) : (u.publish ρ).NamesIn fun i => N i \ ρ.dom :=
+  fun i => Specification.namesIn_publish ρ (hu i)
+
+theorem Proc.namesIn_publish {N : ι → Finset S.Op} :
+    ∀ {P : Proc S α ι}, P.NamesIn N → (P.publish ρ).NamesIn fun i => N i \ ρ.dom := by
+  intro P
+  induction P with
+  | nil => exact fun _ => trivial
+  | par P Q ihP ihQ => exact fun h => ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact fun h => ih h
+  | input u y P ih => exact fun h => ⟨Val.namesIn_publish ρ h.1, ih h.2⟩
+  | output u v P ih =>
+    exact fun h => ⟨Val.namesIn_publish ρ h.1, Val.namesIn_publish ρ h.2.1, ih h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact fun h => ⟨Val.namesIn_publish ρ h.1, Val.namesIn_publish ρ h.2.1,
+      ihP h.2.2.1, ihQ h.2.2.2⟩
+  | new y P ih => exact fun h => ih h
+  | wait P ih => exact fun h => ih h
+
+theorem PreConfig.allNamesIn_publish {K : PreConfig S α ι} (h : K.AllNamesIn) :
+    (K.publish ρ).AllNamesIn := by
+  refine ⟨fun P hP => ?_, fun P hP => ?_⟩
+  · obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
+    exact Proc.namesIn_publish ρ (h.1 Q hQ)
+  · obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
+    exact Proc.namesIn_publish ρ (h.2 Q hQ)
+
+/-- Publishing distributes over composition. -/
+theorem PreConfig.publish_comp (K L : PreConfig S α ι) :
+    (K.comp L).publish ρ = (K.publish ρ).comp (L.publish ρ) := by
+  simp [PreConfig.publish, PreConfig.comp, Finset.union_sdiff_distrib]
+
+end Lift
+
 /-! ## Terms that do not mention the published constants -/
 
 /-- A value none of whose components mentions a published constant. -/
