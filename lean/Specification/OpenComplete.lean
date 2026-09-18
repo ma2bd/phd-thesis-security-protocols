@@ -22,21 +22,6 @@ open Preliminaires
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-! ## Inverting a multiset sum -/
-
-/-- A `cons` on the left of an equality with a sum sits in one of the two summands. This is
-the thesis' "selon son positionnement dans `𝒦₁ | 𝒦₂`". -/
-theorem cons_eq_add_cases {A : Type} {a : A} {s X Y : Multiset A} (h : a ::ₘ s = X + Y) :
-    (∃ X', X = a ::ₘ X' ∧ s = X' + Y) ∨ ∃ Y', Y = a ::ₘ Y' ∧ s = X + Y' := by
-  have ha : a ∈ X + Y := by rw [← h]; exact Multiset.mem_cons_self _ _
-  rcases Multiset.mem_add.mp ha with ha' | ha'
-  · obtain ⟨X', rfl⟩ := Multiset.exists_cons_of_mem ha'
-    refine Or.inl ⟨X', rfl, ?_⟩
-    rwa [Multiset.cons_add, Multiset.cons_inj_right] at h
-  · obtain ⟨Y', rfl⟩ := Multiset.exists_cons_of_mem ha'
-    refine Or.inr ⟨Y', rfl, ?_⟩
-    rwa [Multiset.add_cons, Multiset.cons_inj_right] at h
-
 /-! ## The symbols of a term, a process and a configuration -/
 
 section Symbols

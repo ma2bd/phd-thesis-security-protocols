@@ -689,4 +689,113 @@ theorem Diverges.comp_left {E : Rules S α} {K : PreConfig S α ι} (h : Diverge
 
 end CompMore
 
+section CompInv
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+
+/-! ## Inverting a transition of a composition -/
+
+/-- The four possibilities for a transition of `𝒦₁ | 𝒦₂`: it happens inside one of the two, it
+is a communication across them (in either direction), or it is the rule (next), which acts on
+the configuration as a whole. -/
+inductive CompStep (E : Rules S α) (K₁ K₂ M : PreConfig S α ι) : Prop
+  | /-- Inside `𝒦₁`. -/
+    left (K₁' : PreConfig S α ι) (h : Transition E K₁ K₁') (hM : M = K₁'.comp K₂)
+  | /-- Inside `𝒦₂`. -/
+    right (K₂' : PreConfig S α ι) (h : Transition E K₂ K₂') (hM : M = K₁.comp K₂')
+  | /-- A communication, `𝒦₁` receiving. -/
+    commLR {τ υ : S.Srt} (u v : Val S α ι τ) (x : α υ) (t : Val S α ι υ) (P Q : Proc S α ι)
+      (Pe₁ Pe₂ : Multiset (Proc S α ι)) (heqv : Val.Eqv E u v)
+      (h₁ : K₁.running = .input u x P ::ₘ Pe₁) (h₂ : K₂.running = .output v t Q ::ₘ Pe₂)
+      (hM : M = ⟨fun i => K₁.names i ∪ K₂.names i, P.substVar x t ::ₘ Q ::ₘ (Pe₁ + Pe₂),
+        K₁.waiting + K₂.waiting⟩)
+  | /-- A communication, `𝒦₂` receiving. -/
+    commRL {τ υ : S.Srt} (u v : Val S α ι τ) (x : α υ) (t : Val S α ι υ) (P Q : Proc S α ι)
+      (Pe₁ Pe₂ : Multiset (Proc S α ι)) (heqv : Val.Eqv E u v)
+      (h₁ : K₂.running = .input u x P ::ₘ Pe₂) (h₂ : K₁.running = .output v t Q ::ₘ Pe₁)
+      (hM : M = ⟨fun i => K₁.names i ∪ K₂.names i, P.substVar x t ::ₘ Q ::ₘ (Pe₁ + Pe₂),
+        K₁.waiting + K₂.waiting⟩)
+  | /-- The phase change. -/
+    next (h : K₁.waiting + K₂.waiting ≠ 0)
+      (hM : M = ⟨fun i => K₁.names i ∪ K₂.names i, K₁.waiting + K₂.waiting, 0⟩)
+
+/-- A `cons` on the left of an equality with a sum sits in one of the two summands. -/
+theorem cons_eq_add_cases {A : Type} {a : A} {s X Y : Multiset A} (h : a ::ₘ s = X + Y) :
+    (∃ X', X = a ::ₘ X' ∧ s = X' + Y) ∨ ∃ Y', Y = a ::ₘ Y' ∧ s = X + Y' := by
+  have ha : a ∈ X + Y := by rw [← h]; exact Multiset.mem_cons_self _ _
+  rcases Multiset.mem_add.mp ha with ha' | ha'
+  · obtain ⟨X', rfl⟩ := Multiset.exists_cons_of_mem ha'
+    refine Or.inl ⟨X', rfl, ?_⟩
+    rwa [Multiset.cons_add, Multiset.cons_inj_right] at h
+  · obtain ⟨Y', rfl⟩ := Multiset.exists_cons_of_mem ha'
+    refine Or.inr ⟨Y', rfl, ?_⟩
+    rwa [Multiset.add_cons, Multiset.cons_inj_right] at h
+
+/-- **Inverting a transition of a composition.** -/
+theorem Transition.comp_inv {E : Rules S α} {K₁ K₂ M M₀ : PreConfig S α ι}
+    (h : Transition E M₀ M) (hM₀ : M₀ = K₁.comp K₂) : CompStep E K₁ K₂ M := by
+  obtain ⟨N₁, Pe₁, Pa₁⟩ := K₁
+  obtain ⟨N₂, Pe₂, Pa₂⟩ := K₂
+  induction h with
+  | @nil N Pe Pa =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, hrun, rfl⟩ := hM₀
+    rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
+    · exact .left _ .nil (by simp [PreConfig.comp])
+    · exact .right _ .nil (by simp [PreConfig.comp])
+  | @par N Pe Pa P Q =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, hrun, rfl⟩ := hM₀
+    rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
+    · exact .left _ .par (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ .par (by simp [PreConfig.comp, Multiset.add_cons])
+  | @repl N Pe Pa P =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, hrun, rfl⟩ := hM₀
+    rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
+    · exact .left _ .repl (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ .repl (by simp [PreConfig.comp, Multiset.add_cons])
+  | @comm N Pe Pa τ υ u v x t P Q hconv =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, hrun, rfl⟩ := hM₀
+    rcases cons_eq_add_cases hrun with ⟨X, rfl, hrest⟩ | ⟨Y, rfl, hrest⟩
+    · rcases cons_eq_add_cases hrest with ⟨X', rfl, rfl⟩ | ⟨Y', rfl, rfl⟩
+      · exact .left _ (.comm hconv) (by simp [PreConfig.comp, Multiset.cons_add])
+      · exact .commLR u v x t P Q X Y' hconv rfl rfl (by simp)
+    · rcases cons_eq_add_cases hrest with ⟨X', rfl, rfl⟩ | ⟨Y', rfl, rfl⟩
+      · exact .commRL u v x t P Q X' Y hconv rfl rfl (by simp)
+      · exact .right _ (.comm hconv) (by simp [PreConfig.comp, Multiset.add_cons])
+  | @test_true N Pe Pa τ u v P Q hconv =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, hrun, rfl⟩ := hM₀
+    rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
+    · exact .left _ (.test_true hconv) (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ (.test_true hconv) (by simp [PreConfig.comp, Multiset.add_cons])
+  | @test_false N Pe Pa τ u v P Q hconv =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, hrun, rfl⟩ := hM₀
+    rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
+    · exact .left _ (.test_false hconv) (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ (.test_false hconv) (by simp [PreConfig.comp, Multiset.add_cons])
+  | @new N Pe Pa τ x P n hn hτ hfresh =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, hrun, rfl⟩ := hM₀
+    rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
+    · refine .left _ (.new hn hτ fun i hc => hfresh i (Finset.mem_union_left _ hc)) ?_
+      simp [PreConfig.comp, Multiset.cons_add, Finset.insert_union]
+    · refine .right _ (.new hn hτ fun i hc => hfresh i (Finset.mem_union_right _ hc)) ?_
+      simp [PreConfig.comp, Multiset.add_cons, Finset.union_insert]
+  | @wait N Pe Pa P =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, hrun, rfl⟩ := hM₀
+    rcases cons_eq_add_cases hrun with ⟨X, rfl, rfl⟩ | ⟨Y, rfl, rfl⟩
+    · exact .left _ .wait (by simp [PreConfig.comp, Multiset.cons_add])
+    · exact .right _ .wait (by simp [PreConfig.comp, Multiset.add_cons])
+  | @next N Pe Pa hPa =>
+    simp only [PreConfig.comp, PreConfig.mk.injEq] at hM₀
+    obtain ⟨rfl, rfl, rfl⟩ := hM₀
+    exact .next hPa rfl
+
+end CompInv
+
 end Specification
