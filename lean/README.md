@@ -511,15 +511,23 @@ along with the protocol's.
 
 ### What Lemma 3.8(2) still needs
 
-* the inversion of a transition of a composition `𝒦₁ | 𝒦₂` into its four possibilities — inside
-  `𝒦₁`, inside `𝒦₂`, a (comm) across the two, and (next) — which is the shape the case analysis
-  wants and is reusable;
-* the (new)-inside-`𝒦₂` step, which extends the publication by one name (`Publication.cons`,
-  with `publish_cons_of_not_occurs` and `publish_cons_nameTerm` already in place) and needs the
-  new public constant chosen fresh *for the configuration*: hence the symbols of a configuration
-  as a `Finset` (`PreConfig.symbols`, in place) and so `ι` finite. That is a cost of keeping the
-  development generic in `ι` which shows up nowhere else; §3.3 is about double configurations, so
-  `[Fintype ι]` is the honest hypothesis.
+Everything it rests on is in place; what is left is the assembly.
+
+* `Transition.comp_inv` inverts a transition of `𝒦₁ | 𝒦₂` into the four possibilities that
+  `CompStep` names — inside `𝒦₁`, inside `𝒦₂`, a (comm) across the two, and (next) — which is the
+  shape the case analysis wants;
+* `Transition.exprsIn`: every rule *but* (new) keeps the attacker's values deducible from `𝒮`.
+  (new) is the exception because it puts a *name* into the process, which the attacker cannot
+  build — exactly why §3.3.2 publishes it;
+* for the (new)-inside-`𝒦₂` step, `Publication.cons` extends the publication by one name, with
+  `publish_cons_of_not_occurs`, `publish_cons_nameTerm` and `occurs_of_occurs_publish` (publishing
+  introduces no name, so the created one is absent from the published attacker). The new public
+  constant has to be chosen fresh *for the configuration*, whence `PreConfig.symbols` and `ι`
+  finite: a cost of keeping the development generic in `ι` which shows up nowhere else, and
+  harmless since §3.3 is about double configurations.
+
+The remaining assembly is Lemma 3.8(2) itself — five `CompStep` cases, with the `𝒦₂` one split on
+whether the rule was a (new) — then Theorem 3.10, Lemma 3.11 and Proposition 3.6.
 
 With both halves, Theorem 3.10 gives Lemma 3.11 and then Proposition 3.6. After that, §3.4's
 symbolic semantics and §3.5's decidability results.
