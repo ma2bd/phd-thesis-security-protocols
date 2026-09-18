@@ -580,6 +580,79 @@ theorem Transition.allClosed {E : Rules S α} {K K' : PreConfig S α ι}
     · exact hwait R hR
   | @next N Pe Pa hPa => exact ⟨hwait, by simp⟩
 
+/-- Every process of the configuration has its names restricted. -/
+def PreConfig.AllNamesIn (K : PreConfig S α ι) : Prop :=
+  (∀ P ∈ K.running, P.NamesIn K.names) ∧ ∀ P ∈ K.waiting, P.NamesIn K.names
+
+/-- **The semantics keeps the names restricted.** This is the other half of Definition 3.1:
+the rule (comm) substitutes a value whose names are already restricted, and (new) adds its
+name to the restricted ones. -/
+theorem Transition.allNamesIn {E : Rules S α} {K K' : PreConfig S α ι}
+    (h : Transition E K K') (hK : K.AllNamesIn) : K'.AllNamesIn := by
+  obtain ⟨hrun, hwait⟩ := hK
+  induction h with
+  | @nil N Pe Pa => exact ⟨fun P hP => hrun P (Multiset.mem_cons_of_mem hP), hwait⟩
+  | @par N Pe Pa P Q =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.1
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact h0.2
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @repl N Pe Pa P =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0
+    · exact hrun R hR
+  | @comm N Pe Pa τ υ u v x t P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have hin := hrun _ (Multiset.mem_cons_self _ _)
+    have hout := hrun _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact Proc.NamesIn.substVar hout.2.1 hin.2
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hout.2.2
+      · exact hrun R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))
+  | @test_true N Pe Pa τ u v P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.2.2.1
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @test_false N Pe Pa τ u v P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.2.2.2
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @new N Pe Pa τ x P n hn hτ hfresh =>
+    have hmono : ∀ i, N i ⊆ insert n (N i) := fun i => Finset.subset_insert _ _
+    have hnm : Val.NamesIn (fun i => insert n (N i))
+        (fun _ : ι => nameTerm hn hτ : Val S α ι τ) := fun i m _ hocc => by
+      have hmn : m = n := eq_of_occurs_constTerm (Kinds.nm_arity n hn) hτ hocc
+      subst hmn
+      exact Finset.mem_insert_self _ _
+    refine ⟨fun R hR => ?_, fun R hR => (hwait R hR).mono hmono⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact Proc.NamesIn.substVar hnm (h0.mono hmono)
+    · exact (hrun R (Multiset.mem_cons_of_mem hR)).mono hmono
+  | @wait N Pe Pa P =>
+    refine ⟨fun R hR => hrun R (Multiset.mem_cons_of_mem hR), fun R hR => ?_⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hrun (Proc.wait R) (Multiset.mem_cons_self _ _)
+    · exact hwait R hR
+  | @next N Pe Pa hPa => exact ⟨hwait, by simp⟩
+
+/-- **Definition 3.1 is preserved by the semantics**, both halves together. -/
+theorem Transition.wellFormed {E : Rules S α} {K K' : PreConfig S α ι}
+    (h : Transition E K K') (hK : K.WellFormed) : K'.WellFormed := by
+  have hcl := h.allClosed ⟨hK.running_closed, hK.waiting_closed⟩
+  have hnm := h.allNamesIn ⟨hK.running_names, hK.waiting_names⟩
+  exact ⟨hcl.1, hcl.2, hnm.1, hnm.2⟩
+
 /-- Several transitions keep the processes closed. -/
 theorem Transitions.allClosed {E : Rules S α} {K K' : PreConfig S α ι}
     (h : Transitions E K K') (hK : K.AllClosed) : K'.AllClosed := by

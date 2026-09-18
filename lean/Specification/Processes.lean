@@ -557,6 +557,82 @@ def NamesIn (N : ι → Finset S.Op) : Proc S α ι → Prop
   | .new _ P => P.NamesIn N
   | .wait P => P.NamesIn N
 
+/-- Having one's names in `N` is monotone in `N`. -/
+theorem NamesIn.mono {N N' : ι → Finset S.Op} (hsub : ∀ i, N i ⊆ N' i) {P : Proc S α ι}
+    (h : P.NamesIn N) : P.NamesIn N' := by
+  induction P with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih h
+  | input u y P ih => exact ⟨fun i n hn hocc => hsub i (h.1 i n hn hocc), ih h.2⟩
+  | output u v P ih =>
+    exact ⟨fun i n hn hocc => hsub i (h.1 i n hn hocc),
+      fun i n hn hocc => hsub i (h.2.1 i n hn hocc), ih h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨fun i n hn hocc => hsub i (h.1 i n hn hocc),
+      fun i n hn hocc => hsub i (h.2.1 i n hn hocc), ihP h.2.2.1, ihQ h.2.2.2⟩
+  | new y P ih => exact ih h
+  | wait P ih => exact ih h
+
+/-- The names of a substituted term come from the term or from the substitution. -/
+theorem namesIn_subst {N : Finset S.Op} {τ : S.Srt} {t : Term S α τ}
+    (ht : Specification.NamesIn N t) {σ : Subst S α α}
+    (hσ : ∀ (υ : S.Srt) (x : α υ), Specification.NamesIn N (σ υ x)) :
+    Specification.NamesIn N (t.subst σ) := by
+  intro n hn hocc
+  rcases occurs_subst hocc with h | ⟨υ, x, h⟩
+  · exact ht n hn h
+  · exact hσ υ x n hn h
+
+section NamesInSubst
+
+variable [DecidableEq (Sigma α)]
+
+theorem Val.NamesIn.substVar {N : ι → Finset S.Op} {τ υ₀ : S.Srt} {u : Val S α ι τ}
+    (hu : u.NamesIn N) {x : α υ₀} {t : Val S α ι υ₀} (ht : t.NamesIn N) :
+    (u.substVar x t).NamesIn N := by
+  intro i
+  refine namesIn_subst (hu i) fun υ w => ?_
+  by_cases hw : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩
+  · obtain ⟨rfl, hw'⟩ := Sigma.mk.injEq .. ▸ hw
+    obtain rfl := eq_of_heq hw'
+    rw [Term.substVar_self]
+    exact ht i
+  · rw [Term.substVar_of_ne _ _ _ hw]
+    intro n _ hc
+    cases hc
+
+theorem NamesIn.substVar {N : ι → Finset S.Op} {υ₀ : S.Srt} {x : α υ₀}
+    {t : Val S α ι υ₀} (ht : t.NamesIn N) {P : Proc S α ι} (hP : P.NamesIn N) :
+    (P.substVar x t).NamesIn N := by
+  induction P with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP hP.1, ihQ hP.2⟩
+  | repl P ih => exact ih hP
+  | output u v P ih =>
+    exact ⟨Val.NamesIn.substVar hP.1 ht, Val.NamesIn.substVar hP.2.1 ht, ih hP.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨Val.NamesIn.substVar hP.1 ht, Val.NamesIn.substVar hP.2.1 ht,
+      ihP hP.2.2.1, ihQ hP.2.2.2⟩
+  | wait P ih => exact ih hP
+  | input u y P ih =>
+    rw [Proc.substVar]
+    refine ⟨Val.NamesIn.substVar hP.1 ht, ?_⟩
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      exact hP.2
+    · rw [ite_eq_right hy]
+      exact ih hP.2
+  | new y P ih =>
+    rw [Proc.substVar]
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      exact hP
+    · rw [ite_eq_right hy]
+      exact ih hP
+
+end NamesInSubst
+
 /-- A public process has no names, so it lives in every name context. -/
 theorem Public.namesIn {P : Proc S α ι} (hP : P.Public) (N : ι → Finset S.Op) :
     P.NamesIn N := by
