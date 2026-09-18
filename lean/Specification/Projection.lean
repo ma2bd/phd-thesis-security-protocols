@@ -1,0 +1,267 @@
+import Specification.Semantics
+
+/-!
+# Projecting and lifting transitions (§3.1.4)
+
+`Transition.map` of `Specification.Semantics` says that a transition survives a projection.
+This file proves the converse, which is the inspection of the rules in the proof of
+Theorem 3.5 (`th:equiv_incl`): a transition of *one component* of a configuration without
+divergence is the projection of a transition of the whole configuration
+(`Transition.of_map`).
+
+Two hypotheses are needed, and both are in the thesis:
+
+* no divergence at the redex — otherwise a test whose components disagree steps in one
+  component only, by (test-1) on one side and (test-2) on the other;
+* the components restrict the same names (`PreConfig.SimpleNames`), which is exactly the
+  convention of §3.1.4 that a double configuration restricts *simple* names. Without it the
+  rule (new) cannot be lifted: a name fresh for one component need not be fresh for another.
+-/
+
+namespace Specification
+
+open Preliminaires
+
+variable {S : Signature} {α : S.Srt → Type} {ι ι' : Type}
+
+/-! ## Inverting a reindexing -/
+
+/-- A decomposition of a mapped multiset comes from a decomposition of the multiset. -/
+theorem exists_cons_of_map_eq_cons {A B : Type} {g : A → B} {s : Multiset A} {b : B}
+    {t : Multiset B} (h : s.map g = b ::ₘ t) :
+    ∃ a s', s = a ::ₘ s' ∧ g a = b ∧ s'.map g = t := by
+  have hb : b ∈ s.map g := by rw [h]; exact Multiset.mem_cons_self _ _
+  obtain ⟨a, ha, rfl⟩ := Multiset.mem_map.mp hb
+  obtain ⟨s', rfl⟩ := Multiset.exists_cons_of_mem ha
+  rw [Multiset.map_cons, Multiset.cons_inj_right] at h
+  exact ⟨a, s', rfl, rfl, h⟩
+
+namespace Proc
+
+theorem eq_nil_of_map {P : Proc S α ι} {f : ι' → ι} (h : P.map f = .nil) : P = .nil := by
+  cases P with
+  | nil => rfl
+  | _ => simp [map] at h
+
+theorem exists_par_of_map {P : Proc S α ι} {f : ι' → ι} {P' Q' : Proc S α ι'}
+    (h : P.map f = .par P' Q') :
+    ∃ P₀ Q₀, P = .par P₀ Q₀ ∧ P₀.map f = P' ∧ Q₀.map f = Q' := by
+  cases P with
+  | par P₀ Q₀ =>
+    simp only [map, Proc.par.injEq] at h
+    exact ⟨P₀, Q₀, rfl, h.1, h.2⟩
+  | _ => simp [map] at h
+
+theorem exists_repl_of_map {P : Proc S α ι} {f : ι' → ι} {P' : Proc S α ι'}
+    (h : P.map f = .repl P') : ∃ P₀, P = .repl P₀ ∧ P₀.map f = P' := by
+  cases P with
+  | repl P₀ =>
+    simp only [map, Proc.repl.injEq] at h
+    exact ⟨P₀, rfl, h⟩
+  | _ => simp [map] at h
+
+theorem exists_input_of_map {P : Proc S α ι} {f : ι' → ι} {τ υ : S.Srt}
+    {u' : Val S α ι' τ} {x : α υ} {P' : Proc S α ι'} (h : P.map f = .input u' x P') :
+    ∃ (u : Val S α ι τ) (P₀ : Proc S α ι),
+      P = .input u x P₀ ∧ u.map f = u' ∧ P₀.map f = P' := by
+  cases P with
+  | input u y P₀ =>
+    simp only [map, Proc.input.injEq] at h
+    obtain ⟨rfl, rfl, hu, hy, hP⟩ := h
+    obtain rfl := eq_of_heq hy
+    exact ⟨u, P₀, rfl, eq_of_heq hu, hP⟩
+  | _ => simp [map] at h
+
+theorem exists_output_of_map {P : Proc S α ι} {f : ι' → ι} {τ υ : S.Srt}
+    {u' : Val S α ι' τ} {v' : Val S α ι' υ} {P' : Proc S α ι'}
+    (h : P.map f = .output u' v' P') :
+    ∃ (u : Val S α ι τ) (v : Val S α ι υ) (P₀ : Proc S α ι),
+      P = .output u v P₀ ∧ u.map f = u' ∧ v.map f = v' ∧ P₀.map f = P' := by
+  cases P with
+  | output u v P₀ =>
+    simp only [map, Proc.output.injEq] at h
+    obtain ⟨rfl, rfl, hu, hv, hP⟩ := h
+    exact ⟨u, v, P₀, rfl, eq_of_heq hu, eq_of_heq hv, hP⟩
+  | _ => simp [map] at h
+
+theorem exists_ite_of_map {P : Proc S α ι} {f : ι' → ι} {τ : S.Srt}
+    {u' v' : Val S α ι' τ} {P' Q' : Proc S α ι'} (h : P.map f = .ite u' v' P' Q') :
+    ∃ (u v : Val S α ι τ) (P₀ Q₀ : Proc S α ι),
+      P = .ite u v P₀ Q₀ ∧ u.map f = u' ∧ v.map f = v' ∧ P₀.map f = P' ∧ Q₀.map f = Q' := by
+  cases P with
+  | ite u v P₀ Q₀ =>
+    simp only [map, Proc.ite.injEq] at h
+    obtain ⟨rfl, hu, hv, hP, hQ⟩ := h
+    exact ⟨u, v, P₀, Q₀, rfl, eq_of_heq hu, eq_of_heq hv, hP, hQ⟩
+  | _ => simp [map] at h
+
+theorem exists_new_of_map {P : Proc S α ι} {f : ι' → ι} {τ : S.Srt} {x : α τ}
+    {P' : Proc S α ι'} (h : P.map f = .new x P') :
+    ∃ P₀ : Proc S α ι, P = .new x P₀ ∧ P₀.map f = P' := by
+  cases P with
+  | new y P₀ =>
+    simp only [map, Proc.new.injEq] at h
+    obtain ⟨rfl, hy, hP⟩ := h
+    obtain rfl := eq_of_heq hy
+    exact ⟨P₀, rfl, hP⟩
+  | _ => simp [map] at h
+
+theorem exists_wait_of_map {P : Proc S α ι} {f : ι' → ι} {P' : Proc S α ι'}
+    (h : P.map f = .wait P') : ∃ P₀, P = .wait P₀ ∧ P₀.map f = P' := by
+  cases P with
+  | wait P₀ =>
+    simp only [map, Proc.wait.injEq] at h
+    exact ⟨P₀, rfl, h⟩
+  | _ => simp [map] at h
+
+end Proc
+
+/-! ## Divergence and reindexing -/
+
+/-- Divergence survives a *surjective* reindexing: the two components that disagree have to
+stay in the picture. In particular divergence is preserved by swapping the components of a
+double configuration. -/
+theorem Val.Div.map {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ} (h : Val.Div E u v)
+    {f : ι' → ι} (hf : Function.Surjective f) : Val.Div E (u.map f) (v.map f) := by
+  obtain ⟨hne, hnn⟩ := h
+  constructor
+  · intro hc
+    exact hne fun i => by obtain ⟨i', rfl⟩ := hf i; exact hc i'
+  · intro hc
+    exact hnn fun i => by obtain ⟨i', rfl⟩ := hf i; exact hc i'
+
+/-- Divergence survives a surjective reindexing. -/
+theorem Diverges.map {E : Rules S α} {K : PreConfig S α ι} (h : Diverges E K) {f : ι' → ι}
+    (hf : Function.Surjective f) : Diverges E (K.map f) := by
+  cases h with
+  | comm h => simpa [PreConfig.map, Proc.map] using Diverges.comm (h.map hf)
+  | test h => simpa [PreConfig.map, Proc.map] using Diverges.test (h.map hf)
+
+/-- The components restrict the same names: the convention of §3.1.4, under which the rule
+(new) of Table 3.2 asks exactly what the rule (new) of Table 3.1 asks of each component. -/
+def PreConfig.SimpleNames (K : PreConfig S α ι) : Prop := ∀ i j, K.names i = K.names j
+
+/-- Reindexing keeps the names simple. -/
+theorem PreConfig.SimpleNames.map {K : PreConfig S α ι} (h : K.SimpleNames) (f : ι' → ι) :
+    (K.map f).SimpleNames := fun i j => h (f i) (f j)
+
+section Transition
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+
+/-- Reaching a divergent configuration survives a surjective reindexing. -/
+theorem DivergesStar.map {E : Rules S α} {K : PreConfig S α ι} (h : DivergesStar E K)
+    {f : ι' → ι} (hf : Function.Surjective f) : DivergesStar E (K.map f) := by
+  obtain ⟨K', hstep, hdiv⟩ := h
+  exact ⟨K'.map f, hstep.map f, hdiv.map hf⟩
+
+/-- Creating a name keeps the names simple, so the whole semantics stays inside the
+convention of §3.1.4. -/
+theorem Transition.simpleNames {E : Rules S α} {K K' : PreConfig S α ι}
+    (h : Transition E K K') (hK : K.SimpleNames) : K'.SimpleNames := by
+  induction h with
+  | @new N Pe Pa τ x P n hn hτ hfresh =>
+    exact fun i j => by
+      change insert n (N i) = insert n (N j)
+      rw [show N i = N j from hK i j]
+  | _ => exact hK
+
+/-- **Lifting a transition of one component.** If a configuration without divergence steps
+in one component, it steps as a whole, and the step of the component is the projection of
+that step. With `Transition.map` this is the inspection of the rules in the proof of
+Theorem 3.5. -/
+theorem Transition.of_map [Nonempty ι'] {E : Rules S α} {K₀ L : PreConfig S α ι'}
+    (h : Transition E K₀ L) {K : PreConfig S α ι} {f : ι' → ι} (hK : K₀ = K.map f)
+    (hsimple : K.SimpleNames) (hnd : ¬ Diverges E K) :
+    ∃ K' : PreConfig S α ι, Transition E K K' ∧ K'.map f = L := by
+  obtain ⟨i₀⟩ : Nonempty ι' := inferInstance
+  obtain ⟨NK, PeK, PaK⟩ := K
+  induction h with
+  | @nil N Pe Pa =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    obtain ⟨P, rest, rfl, hP, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain rfl := Proc.eq_nil_of_map hP
+    exact ⟨⟨NK, rest, PaK⟩, .nil, by simp [PreConfig.map, ← hN, hrest, ← hPa]⟩
+  | @par N Pe Pa P' Q' =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    obtain ⟨P, rest, rfl, hP, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨P₀, Q₀, rfl, hP₀, hQ₀⟩ := Proc.exists_par_of_map hP
+    exact ⟨⟨NK, P₀ ::ₘ Q₀ ::ₘ rest, PaK⟩, .par,
+      by simp [PreConfig.map, ← hN, hrest, ← hPa, hP₀, hQ₀]⟩
+  | @repl N Pe Pa P' =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    obtain ⟨P, rest, rfl, hP, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨P₀, rfl, hP₀⟩ := Proc.exists_repl_of_map hP
+    exact ⟨⟨NK, P₀ ::ₘ .repl P₀ ::ₘ rest, PaK⟩, .repl,
+      by simp [PreConfig.map, Proc.map, ← hN, hrest, ← hPa, hP₀]⟩
+  | @comm N Pe Pa τ υ u' v' x t' P' Q' hconv =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    obtain ⟨Pin, rest, rfl, hPin, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨Pout, rest', rfl, hPout, hrest'⟩ := exists_cons_of_map_eq_cons hrest
+    obtain ⟨u, P₀, rfl, hu, hP₀⟩ := Proc.exists_input_of_map hPin
+    obtain ⟨v, t, Q₀, rfl, hv, ht, hQ₀⟩ := Proc.exists_output_of_map hPout
+    rw [← hu, ← hv] at hconv
+    have heqv : Val.Eqv E u v := by
+      rcases Classical.em (Val.Eqv E u v) with hc | hc
+      · exact hc
+      · exact absurd (Diverges.comm ⟨hc, fun hn => hn (f i₀) (hconv i₀)⟩) hnd
+    refine ⟨⟨NK, P₀.substVar x t ::ₘ Q₀ ::ₘ rest', PaK⟩, .comm heqv, ?_⟩
+    simp [PreConfig.map, ← hN, hrest', ← hPa, hQ₀, Proc.substVar_map, hP₀, ht]
+  | @test_true N Pe Pa τ u' v' P' Q' hconv =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    obtain ⟨P, rest, rfl, hP, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨u, v, P₀, Q₀, rfl, hu, hv, hP₀, hQ₀⟩ := Proc.exists_ite_of_map hP
+    rw [← hu, ← hv] at hconv
+    have heqv : Val.Eqv E u v := by
+      rcases Classical.em (Val.Eqv E u v) with hc | hc
+      · exact hc
+      · exact absurd (Diverges.test ⟨hc, fun hn => hn (f i₀) (hconv i₀)⟩) hnd
+    exact ⟨⟨NK, P₀ ::ₘ rest, PaK⟩, .test_true heqv,
+      by simp [PreConfig.map, ← hN, hrest, ← hPa, hP₀]⟩
+  | @test_false N Pe Pa τ u' v' P' Q' hne =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    obtain ⟨P, rest, rfl, hP, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨u, v, P₀, Q₀, rfl, hu, hv, hP₀, hQ₀⟩ := Proc.exists_ite_of_map hP
+    rw [← hu, ← hv] at hne
+    have hneqv : Val.Neqv E u v := by
+      rcases Classical.em (Val.Neqv E u v) with hc | hc
+      · exact hc
+      · exact absurd (Diverges.test ⟨fun he => hne i₀ (he (f i₀)), hc⟩) hnd
+    exact ⟨⟨NK, Q₀ ::ₘ rest, PaK⟩, .test_false hneqv,
+      by simp [PreConfig.map, ← hN, hrest, ← hPa, hQ₀]⟩
+  | @new N Pe Pa τ x P' n hn hτ hfresh =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    obtain ⟨P, rest, rfl, hP, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨P₀, rfl, hP₀⟩ := Proc.exists_new_of_map hP
+    have hfresh' : ∀ i, n ∉ NK i := by
+      intro i
+      have hi := hfresh i₀
+      rw [hN] at hi
+      simpa [show NK (f i₀) = NK i from hsimple (f i₀) i] using hi
+    refine ⟨⟨fun i => insert n (NK i), P₀.substVar x (fun _ => nameTerm hn hτ) ::ₘ rest, PaK⟩,
+      .new hn hτ hfresh', ?_⟩
+    simp [PreConfig.map, hN, hrest, ← hPa, Proc.substVar_map, hP₀, Function.comp_def]
+  | @wait N Pe Pa P' =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    obtain ⟨P, rest, rfl, hP, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨P₀, rfl, hP₀⟩ := Proc.exists_wait_of_map hP
+    exact ⟨⟨NK, rest, P₀ ::ₘ PaK⟩, .wait,
+      by simp [PreConfig.map, ← hN, hrest, ← hPa, hP₀]⟩
+  | @next N Pe Pa hPa0 =>
+    simp only [PreConfig.map, PreConfig.mk.injEq] at hK
+    obtain ⟨hN, hPe, hPa⟩ := hK
+    refine ⟨⟨NK, PaK, 0⟩, .next ?_, by simp [PreConfig.map, ← hN, ← hPa]⟩
+    intro hc
+    exact hPa0 (by rw [hPa, hc]; simp)
+
+end Transition
+
+end Specification

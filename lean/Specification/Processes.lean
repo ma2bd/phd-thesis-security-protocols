@@ -1,0 +1,302 @@
+import Preliminaires.JointFree
+
+/-!
+# Processes and bi-processes (§3.1.1 and §3.1.4)
+
+The process calculus of chapter 3, over the many-sorted terms of chapter 2.
+
+**One syntax for processes and bi-processes.** In the thesis a process carries terms, a
+bi-process carries *double* terms `diff[u₁,u₂]`, and the two syntaxes, the two transition
+systems and the two notions of `=_E` are given separately. Here a process carries
+`ι`-indexed families of terms (`Val`): `ι = Unit` is a process of §3.1.1 and `ι = Bool` a
+bi-process of §3.1.4. The projections `fst` and `snd` are then two instances of one
+reindexing operation `Proc.map`, and everything that holds for both tables is proved once.
+
+**Binders.** `input` and `new` bind a variable, and processes are compared up to renaming of
+bound variables in the thesis. No renaming is needed here: the semantics only ever
+substitutes *closed* values (a received message, a fresh name) for a variable, and a closed
+value captures nothing. Substitution is therefore the naive one, shadowing included.
+
+**Names.** The signature is partitioned into public symbols, private symbols and names
+(§3.1.1); the class `Kinds` records the two predicates that matter. Names are constants, so
+a name is a term (`nameTerm`), and there are infinitely many of each sort, which is what
+makes the rule (new) of the semantics applicable (`exists_fresh_name`).
+-/
+
+namespace Specification
+
+open Preliminaires
+
+variable {S : Signature} {α : S.Srt → Type} {ι ι' ι'' : Type}
+
+/-! ## The signature: public symbols and names -/
+
+/-- The partition `ℱ = ℱpub ⊎ ℱpriv ⊎ 𝒩` of §3.1.1, through the two predicates the
+development uses: `Pub` marks the symbols available to the attacker, `Nm` the names. The
+private symbols are the remaining ones and never need a name of their own. -/
+class Kinds (S : Signature) where
+  /-- The public symbols `ℱpub`. -/
+  Pub : S.Op → Prop
+  /-- The names `𝒩`. -/
+  Nm : S.Op → Prop
+  /-- Names are constants. -/
+  nm_arity : ∀ n, Nm n → S.arity n = 0
+  /-- Names are not public: the attacker has no access to them. -/
+  nm_not_pub : ∀ n, Nm n → ¬ Pub n
+  /-- There are infinitely many names of each sort. -/
+  nm_infinite : ∀ τ : S.Srt, Infinite {n : S.Op // Nm n ∧ S.resSort n = τ}
+
+section Kinds
+
+variable [Kinds S]
+
+/-- A name, as a term. -/
+def nameTerm {n : S.Op} (hn : Kinds.Nm n) {τ : S.Srt} (hτ : S.resSort n = τ) :
+    Term S α τ :=
+  .app n hτ fun i => (Fin.cast (Kinds.nm_arity n hn) i).elim0
+
+/-- A name of a given sort avoiding a finite set of names: the side condition of the rule
+(new) can always be met. -/
+theorem exists_fresh_name (F : Finset S.Op) (τ : S.Srt) :
+    ∃ n : S.Op, Kinds.Nm n ∧ S.resSort n = τ ∧ n ∉ F := by
+  classical
+  have := Kinds.nm_infinite (S := S) τ
+  obtain ⟨n, hn⟩ :=
+    Infinite.exists_notMem_finset (F.preimage (fun n : {n : S.Op // Kinds.Nm n ∧ S.resSort n = τ}
+      => n.1) (fun a _ b _ hab => Subtype.ext hab))
+  exact ⟨n.1, n.2.1, n.2.2, fun hc => hn (Finset.mem_preimage.mpr hc)⟩
+
+/-- A public term: neither names nor private symbols occur in it (§3.1.1). -/
+def PubTerm {τ : S.Srt} (t : Term S α τ) : Prop := ∀ f, Occurs f t → Kinds.Pub f
+
+/-- A public term contains no name. -/
+theorem PubTerm.not_occurs_nm {τ : S.Srt} {t : Term S α τ} (ht : PubTerm t) {n : S.Op}
+    (hn : Kinds.Nm n) : ¬ Occurs n t := fun hc => Kinds.nm_not_pub n hn (ht n hc)
+
+/-- The names of a term are among `F`. -/
+def NamesIn (F : Finset S.Op) {τ : S.Srt} (t : Term S α τ) : Prop :=
+  ∀ n, Kinds.Nm n → Occurs n t → n ∈ F
+
+theorem PubTerm.namesIn {τ : S.Srt} {t : Term S α τ} (ht : PubTerm t) (F : Finset S.Op) :
+    NamesIn F t := fun _n hn hocc => absurd hocc (ht.not_occurs_nm hn)
+
+end Kinds
+
+/-! ## Values -/
+
+/-- A *value*: one term per component. For `ι = Unit` these are the terms of §3.1.1, for
+`ι = Bool` the double terms `diff[u₁,u₂]` of §3.1.4. -/
+abbrev Val (S : Signature) (α : S.Srt → Type) (ι : Type) (τ : S.Srt) : Type :=
+  ι → Term S α τ
+
+namespace Val
+
+/-- `u =ᴱ v`: the components are `E`-equal one by one. This is `=_E` for `ι = Unit` and the
+double `=_E` of §3.1.4 for `ι = Bool`. -/
+def Eqv (E : Rules S α) {τ : S.Srt} (u v : Val S α ι τ) : Prop := ∀ i, Conv E (u i) (v i)
+
+/-- `u ≠ᴱ v`: *no* component is `E`-equal, which is the double `≠_E` of §3.1.4. -/
+def Neqv (E : Rules S α) {τ : S.Srt} (u v : Val S α ι τ) : Prop := ∀ i, ¬ Conv E (u i) (v i)
+
+/-- `u ↑ᴱ v`: neither `=ᴱ` nor `≠ᴱ`, the divergence of §3.1.4. -/
+def Div (E : Rules S α) {τ : S.Srt} (u v : Val S α ι τ) : Prop := ¬ Eqv E u v ∧ ¬ Neqv E u v
+
+/-- A public value: every component is a public term. -/
+def Pub [Kinds S] {τ : S.Srt} (u : Val S α ι τ) : Prop := ∀ i, PubTerm (u i)
+
+/-- Component `i` has its names among `N i`. -/
+def NamesIn [Kinds S] (N : ι → Finset S.Op) {τ : S.Srt} (u : Val S α ι τ) : Prop :=
+  ∀ i, Specification.NamesIn (N i) (u i)
+
+/-- A closed value: no component has a variable. -/
+def Closed [DecidableEq (Sigma α)] {τ : S.Srt} (u : Val S α ι τ) : Prop :=
+  ∀ i, (u i).varFinset = ∅
+
+/-- `u{x ↦ t}`, component by component. -/
+noncomputable def substVar [DecidableEq (Sigma α)] {τ : S.Srt} (u : Val S α ι τ)
+    {υ₀ : S.Srt} (x : α υ₀) (t : Val S α ι υ₀) : Val S α ι τ :=
+  fun i => (u i).subst (Term.substVar x (t i))
+
+/-- Reindexing a value. -/
+abbrev map (f : ι' → ι) {τ : S.Srt} (u : Val S α ι τ) : Val S α ι' τ := u ∘ f
+
+/-- Reindexing preserves `=ᴱ`: a fortiori, so do the projections `fst` and `snd`. -/
+theorem Eqv.map {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ} (h : Eqv E u v)
+    (f : ι' → ι) : Eqv E (u.map f) (v.map f) := fun i => h (f i)
+
+/-- Reindexing preserves `≠ᴱ`. -/
+theorem Neqv.map {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ} (h : Neqv E u v)
+    (f : ι' → ι) : Neqv E (u.map f) (v.map f) := fun i => h (f i)
+
+/-- With one component, `≠ᴱ` is the negation of `=ᴱ`: divergence needs two components that
+disagree, so it cannot happen for the single processes of §3.1.1. -/
+theorem not_div [Subsingleton ι] {E : Rules S α} {τ : S.Srt} (u v : Val S α ι τ) :
+    ¬ Div E u v := by
+  rintro ⟨hne, hnn⟩
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · exact hne fun i => (hι.false i).elim
+  · obtain ⟨i⟩ := hι
+    rcases Classical.em (Conv E (u i) (v i)) with h | h
+    · exact hne fun j => Subsingleton.elim j i ▸ h
+    · exact hnn fun j => Subsingleton.elim j i ▸ h
+
+theorem substVar_map [DecidableEq (Sigma α)] {τ υ₀ : S.Srt} (u : Val S α ι τ) (x : α υ₀)
+    (t : Val S α ι υ₀) (f : ι' → ι) :
+    (u.substVar x t).map f = (u.map f).substVar x (t.map f) := rfl
+
+end Val
+
+/-! ## Processes -/
+
+/-- The processes of §3.1.1, with `ι`-indexed values: `ι = Unit` gives the processes of the
+grammar of §3.1.1 and `ι = Bool` the bi-processes of §3.1.4. -/
+inductive Proc (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
+  | /-- The empty process `0`. -/
+    nil
+  | /-- Parallel composition `P | Q`. -/
+    par (P Q : Proc S α ι)
+  | /-- Replication `!P`. -/
+    repl (P : Proc S α ι)
+  | /-- Reception `u(x).P` on the channel `u`. -/
+    input {τ υ : S.Srt} (u : Val S α ι τ) (x : α υ) (P : Proc S α ι)
+  | /-- Emission `ū⟨v⟩.P` of `v` on the channel `u`. -/
+    output {τ υ : S.Srt} (u : Val S α ι τ) (v : Val S α ι υ) (P : Proc S α ι)
+  | /-- The equality test `if u = v then P else Q`. -/
+    ite {τ : S.Srt} (u v : Val S α ι τ) (P Q : Proc S α ι)
+  | /-- Name creation `new x.P`. -/
+    new {τ : S.Srt} (x : α τ) (P : Proc S α ι)
+  | /-- Waiting for the next phase, `wait.P`. -/
+    wait (P : Proc S α ι)
+
+namespace Proc
+
+/-- Reindexing the components of a process. The projections of §3.1.4 are the two
+reindexings along `Unit → Bool`. -/
+def map (f : ι' → ι) : Proc S α ι → Proc S α ι'
+  | .nil => .nil
+  | .par P Q => .par (P.map f) (Q.map f)
+  | .repl P => .repl (P.map f)
+  | .input u x P => .input (u.map f) x (P.map f)
+  | .output u v P => .output (u.map f) (v.map f) (P.map f)
+  | .ite u v P Q => .ite (u.map f) (v.map f) (P.map f) (Q.map f)
+  | .new x P => .new x (P.map f)
+  | .wait P => .wait (P.map f)
+
+@[simp] theorem map_id (P : Proc S α ι) : P.map id = P := by
+  induction P <;> simp_all [map]
+
+@[simp] theorem map_map (f : ι' → ι) (g : ι'' → ι') (P : Proc S α ι) :
+    (P.map f).map g = P.map (f ∘ g) := by
+  induction P <;> simp_all [map, Function.comp_def]
+
+/-- `fst(P)`: the first projection of a bi-process (§3.1.4). -/
+abbrev fst (P : Proc S α Bool) : Proc S α Unit := P.map fun _ => true
+
+/-- `snd(P)`: the second projection of a bi-process (§3.1.4). -/
+abbrev snd (P : Proc S α Bool) : Proc S α Unit := P.map fun _ => false
+
+/-- `P{x ↦ t}`: substituting the value `t` for the variable `x`. The binders of `input` and
+`new` shadow `x`; nothing else has to be renamed because the semantics only substitutes
+closed values. -/
+noncomputable def substVar [DecidableEq (Sigma α)] {υ₀ : S.Srt} (x : α υ₀)
+    (t : Val S α ι υ₀) : Proc S α ι → Proc S α ι
+  | .nil => .nil
+  | .par P Q => .par (P.substVar x t) (Q.substVar x t)
+  | .repl P => .repl (P.substVar x t)
+  | .input u y P =>
+      .input (u.substVar x t) y
+        (if (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α) then P else P.substVar x t)
+  | .output u v P => .output (u.substVar x t) (v.substVar x t) (P.substVar x t)
+  | .ite u v P Q =>
+      .ite (u.substVar x t) (v.substVar x t) (P.substVar x t) (Q.substVar x t)
+  | .new y P =>
+      .new y (if (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α) then P else P.substVar x t)
+  | .wait P => .wait (P.substVar x t)
+
+/-- Substitution commutes with reindexing: this is what makes the projections of §3.1.4
+compatible with the rules (comm) and (new). -/
+theorem substVar_map [DecidableEq (Sigma α)] {υ₀ : S.Srt} (x : α υ₀) (t : Val S α ι υ₀)
+    (P : Proc S α ι) (f : ι' → ι) :
+    (P.substVar x t).map f = (P.map f).substVar x (t.map f) := by
+  induction P with
+  | input u y P ih =>
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · simp only [substVar, map, ite_eq_left hy, Val.substVar_map]
+    · simp only [substVar, map, ite_eq_right hy, Val.substVar_map, ih]
+  | new y P ih =>
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · simp only [substVar, map, ite_eq_left hy]
+    · simp only [substVar, map, ite_eq_right hy, ih]
+  | _ => simp_all [substVar, map, Val.substVar_map]
+
+/-! ### Free variables and closedness -/
+
+/-- `P` has no free variable outside `V`. -/
+def ClosedIn [DecidableEq (Sigma α)] (V : Set (Sigma α)) : Proc S α ι → Prop
+  | .nil => True
+  | .par P Q => P.ClosedIn V ∧ Q.ClosedIn V
+  | .repl P => P.ClosedIn V
+  | .input u x P => (∀ i, ↑(u i).varFinset ⊆ V) ∧ P.ClosedIn (insert ⟨_, x⟩ V)
+  | .output u v P =>
+      (∀ i, ↑(u i).varFinset ⊆ V) ∧ (∀ i, ↑(v i).varFinset ⊆ V) ∧ P.ClosedIn V
+  | .ite u v P Q =>
+      (∀ i, ↑(u i).varFinset ⊆ V) ∧ (∀ i, ↑(v i).varFinset ⊆ V) ∧
+        P.ClosedIn V ∧ Q.ClosedIn V
+  | .new x P => P.ClosedIn (insert ⟨_, x⟩ V)
+  | .wait P => P.ClosedIn V
+
+/-- A closed process: no free variables (§3.1.1). -/
+def Closed [DecidableEq (Sigma α)] (P : Proc S α ι) : Prop := P.ClosedIn ∅
+
+/-! ### Public processes and the names of a process -/
+
+section Kinds
+
+variable [Kinds S]
+
+/-- A public process: every term occurring in it is public (§3.1.1). -/
+def Public : Proc S α ι → Prop
+  | .nil => True
+  | .par P Q => P.Public ∧ Q.Public
+  | .repl P => P.Public
+  | .input u _ P => u.Pub ∧ P.Public
+  | .output u v P => u.Pub ∧ v.Pub ∧ P.Public
+  | .ite u v P Q => u.Pub ∧ v.Pub ∧ P.Public ∧ Q.Public
+  | .new _ P => P.Public
+  | .wait P => P.Public
+
+/-- The names of component `i` of `P` are among `N i`. -/
+def NamesIn (N : ι → Finset S.Op) : Proc S α ι → Prop
+  | .nil => True
+  | .par P Q => P.NamesIn N ∧ Q.NamesIn N
+  | .repl P => P.NamesIn N
+  | .input u _ P => u.NamesIn N ∧ P.NamesIn N
+  | .output u v P => u.NamesIn N ∧ v.NamesIn N ∧ P.NamesIn N
+  | .ite u v P Q => u.NamesIn N ∧ v.NamesIn N ∧ P.NamesIn N ∧ Q.NamesIn N
+  | .new _ P => P.NamesIn N
+  | .wait P => P.NamesIn N
+
+/-- A public process has no names, so it lives in every name context. -/
+theorem Public.namesIn {P : Proc S α ι} (hP : P.Public) (N : ι → Finset S.Op) :
+    P.NamesIn N := by
+  induction P with
+  | _ =>
+    simp_all [Public, NamesIn, Val.NamesIn, Val.Pub,
+      fun (u : Term S α _) => PubTerm.namesIn (t := u)]
+
+/-- Reindexing preserves publicness. -/
+theorem Public.map {P : Proc S α ι} (hP : P.Public) (f : ι' → ι) : (P.map f).Public := by
+  induction P with
+  | _ => simp_all [Proc.Public, Proc.map, Val.Pub, Val.map, Function.comp_def]
+
+/-- Reindexing keeps the names of each component where they were. -/
+theorem NamesIn.map {N : ι → Finset S.Op} {P : Proc S α ι} (hP : P.NamesIn N) (f : ι' → ι) :
+    (P.map f).NamesIn (N ∘ f) := by
+  induction P with
+  | _ => simp_all [Proc.NamesIn, Proc.map, Val.NamesIn, Val.map, Function.comp_def]
+
+end Kinds
+
+end Proc
+
+end Specification
