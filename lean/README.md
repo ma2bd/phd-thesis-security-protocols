@@ -224,6 +224,8 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/SecurityProperties.lean` | §3.2 | simple secrecy, off-line hiding, strong secrecy (Definitions 3.7, 3.9, 3.10) |
 | `Specification/Examples.lean` | §3.1.5 | the equivalences have content: `≈diff` is reflexive, `0 \| 0 ≉bf 0`, `!0 ≉bf 0`, and `≈diff ⊊ ≈bf` |
 | `Specification/Handshake.lean` | §3.1.1, §3.2, Example 3.5 | a concrete signature and theory, a model of it, and **the dictionary attack on the Handshake keys** |
+| `Specification/Open.lean` | §3.3.1 | deducibility from the attacker's knowledge, extended configurations, the open semantics of Tables 3.4 and 3.5, and instantiation of a simple process by a history |
+| `Specification/OpenSound.lean` | §3.3.2 | **Lemma 3.9** (local soundness) and **Theorem 3.10, (ii) ⇒ (i)** |
 
 ## Status
 
@@ -238,6 +240,16 @@ diff-equivalence is a strong barbed pre-congruence.
 relation and equality are pre-congruences, unions of them are, `(∼₁∼₂) ∪ (∼₂∼₁)` is, and so
 are the reflexive and transitive closures. Hence `≈b` and `≈bf` are equivalence relations
 (`barbedCong_refl`, `BarbedCong.symm`, `BarbedCong.trans`, and their strong counterparts).
+
+**The open semantics** (`Specification/Open.lean`, `Specification/OpenSound.lean`): Tables 3.4
+and 3.5, **Lemma 3.9** (local soundness) and the implication **(ii) ⇒ (i) of Theorem 3.10** —
+from an open divergence of `ℐ(𝒦)`, an actual simple public closed process `P` with `P | 𝒦 ⇑`
+(`exists_attacker_of_openDivergesStar`). See "The open semantics" below.
+
+**Definition 3.1, first half** (`Transition.allClosed`): the semantics keeps the processes of a
+configuration closed. The rules (comm) and (new) substitute a *closed* value, so
+`Proc.ClosedIn.substVar` applies; this was listed below as missing and the substitution cases of
+Lemma 3.9 need it.
 
 **Example 3.5** (`not_hiddenOffline`, `Specification/Handshake.lean`): the shared key of the
 Handshake protocol is not hidden from an off-line dictionary attack — the property of
@@ -372,6 +384,34 @@ all there so that *some* run hands `m₁` and `m₂` to the attacker, and a cont
 the two messages directly takes their place. The equational facts, the phase change, the forced
 witness and the divergence are the same.
 
+## The open semantics (§3.3)
+
+The point of §3.3 is to remove the quantifier over public configurations: a configuration carries
+the set `𝒮` of messages the attacker knows, and the attacker's moves become rules of the
+transition relation. `Deducible` is `ℱpub[𝒮]`, `ExtConfig` is `𝒦; 𝒮`, `OpenTransition` is
+Table 3.4 and `OpenDiverges` Table 3.5.
+
+**Lemma 3.9** (local soundness) is the direction that turns the open semantics back into the
+ordinary one. The attacker it builds is a *simple* process `P` whose variables name the messages
+received so far; `Proc.dinst σ P` instantiates them, and `extend σ y t` is what a reception does
+to the history. `Attacks E σ Dv I` packages the conclusion. Unwinding an open run back to its
+start leaves the history empty, where `Proc.dinst_dsubstVars` says `Pσ` is just `P` read
+diagonally — so `P` is the simple public closed process Theorem 3.10 asks for.
+
+Two things the thesis leaves out, both found while formalising it:
+
+* The hypothesis `𝒮 ⊆ ℱpub[im(σ)]` of Lemma 3.9 is not enough. The conclusion
+  `expr(Pσ) ⊆ ℱpub[𝒳¹ ∪ 𝒮]` needs the *other* inclusion as well, since `P` is built out of the
+  variables that `σ` sends into `𝒮`. The `Names` structure carries both. (In the formalisation
+  the conclusion is strengthened to `P.Public`, which is what makes the invariant compose and is
+  also what Theorem 3.10 actually needs.)
+* The case analysis on the rule assigns `P = wait.P'` to the rule (wait) and `P = P'` to
+  everything else. **It is the other way round.** For (wait) the attacker is untouched:
+  `𝒦 | Pσ → 𝒦' | Pσ` directly. It is (next) that needs the `wait`, because it drops the running
+  processes — the attacker's included — so `𝒦 | Pσ` does not reach `𝒦' | Pσ`; with `P = wait.P'`
+  the attacker steps into the waiting multiset first and the phase change hands it back. This is
+  the same gap as in the proof of Theorem 3.4 (`NoDiv.transition`), in the same place.
+
 ## What §3.1 and §3.2 do not cover yet
 
 * The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, relating configurations that restrict
@@ -380,8 +420,9 @@ witness and the divergence are the same.
   configuration, so what the statement expresses is that `≈sel` is preserved by renaming both
   sides, which is what "la diff-équivalence est stable par renommage" says. The general form
   would need the double names of §3.1.4 with their partial-injection condition.
-* `PreConfig.WellFormed` (Definition 3.1) is defined but not shown to be preserved by the
-  semantics; the statements of §3.1 hold for pre-configurations, so nothing below needs it.
+* `PreConfig.WellFormed` (Definition 3.1) is only half proved preserved: `Transition.allClosed`
+  shows the processes stay closed, which is what the substitution cases of Lemma 3.9 need. That
+  the names stay restricted is not proved; nothing so far uses it.
 * **The strictness of the inclusions of Theorem 3.4**, partly. `Specification/Examples.lean`
   proves that the chain is not vacuous and not trivial: `≈diff` is reflexive, witnessed by the
   diagonal double configuration, which never diverges (`noDiv_diag`, `diffEquiv_refl`); and
@@ -415,7 +456,18 @@ witness and the divergence are the same.
 
 ## Next steps
 
-§3.3's open semantics: extended configurations carrying the attacker's knowledge, the open
-transition relation, local soundness and completeness (Lemmas 3.8 and 3.9), Theorem 3.10, and
-Lemma 3.11 — which also unlocks Proposition 3.6. Then §3.4's symbolic semantics and §3.5's
-decidability results.
+**Local completeness (Lemma 3.8) and the implication (i) ⇒ (ii) of Theorem 3.10.** This is the
+half that needs the relation `≼pub_n` of §3.3.2: the attacker's own restricted names are replaced
+by fresh *free public constants*, so that the configuration alongside `𝒦` keeps an empty name
+set and its terms stay in `ℱpub[𝒳¹ ∪ 𝒮]`. Formalising it needs
+
+* an assumption the thesis does not state: **infinitely many free public constants of each
+  sort**, so that "une constante libre publique n'apparaissant pas dans `𝒦₁`" exists. This cannot
+  go into the `Kinds` class — the signature of Example 3.5 has exactly one public constant — so it
+  has to be a separate hypothesis;
+* the transfer of `→` and `↑` along `≼pub_n`, which is chapter 2's `conv_replaceConsts` used in
+  both directions (as `Renaming.lean` does for renamings, except that `≼pub_n` is not a bijection
+  of the signature, so the two directions need the names *and* the target constants free in `E`).
+
+With both halves, Theorem 3.10 gives Lemma 3.11 and then Proposition 3.6. After that, §3.4's
+symbolic semantics and §3.5's decidability results.
