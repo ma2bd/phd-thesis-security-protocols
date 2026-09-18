@@ -46,6 +46,11 @@ class Kinds (S : Signature) where
   /-- There are infinitely many names of each sort. -/
   nm_infinite : ∀ τ : S.Srt, Infinite {n : S.Op // Nm n ∧ S.resSort n = τ}
 
+/- §3.1.1 makes one further assumption "pour des raisons techniques": `ℱpub` contains infinitely
+many free constants of each sort. It is not a field of `Kinds` because nothing up to §3.3.1 uses
+it; the relation `≼pub_n` of §3.3.2 is where it becomes necessary, and it will be a hypothesis
+there (freeness in `E` cannot be stated here anyway, `Kinds` not mentioning `E`). -/
+
 /-! ### Constants, and replacing them -/
 
 /-- A constant, as a term. -/

@@ -461,10 +461,11 @@ half that needs the relation `≼pub_n` of §3.3.2: the attacker's own restricte
 by fresh *free public constants*, so that the configuration alongside `𝒦` keeps an empty name
 set and its terms stay in `ℱpub[𝒳¹ ∪ 𝒮]`. Formalising it needs
 
-* an assumption the thesis does not state: **infinitely many free public constants of each
-  sort**, so that "une constante libre publique n'apparaissant pas dans `𝒦₁`" exists. This cannot
-  go into the `Kinds` class — the signature of Example 3.5 has exactly one public constant — so it
-  has to be a separate hypothesis;
+* the assumption §3.1.1 makes "pour des raisons techniques" and nothing before §3.3.2 uses:
+  **`ℱpub` contains infinitely many free constants of each sort**, so that "une constante libre
+  publique n'apparaissant pas dans `𝒦₁`" exists. `Kinds` does not record it yet, precisely
+  because nothing needed it; note that the cut-down signature of `Handshake.lean` does not satisfy
+  it either (it has the one public constant `c`), where Example 3.1 supplies the family `ℱ_c`;
 * the transfer of `→` and `↑` along `≼pub_n`, which is chapter 2's `conv_replaceConsts` used in
   both directions (as `Renaming.lean` does for renamings, except that `≼pub_n` is not a bijection
   of the signature, so the two directions need the names *and* the target constants free in `E`).
