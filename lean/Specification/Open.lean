@@ -168,6 +168,204 @@ theorem deducible_diagVars_iff {τ : S.Srt} {u : Val S α ι τ} :
 
 end DiagVars
 
+/-! ## Closed terms and closed values -/
+
+section Closed
+
+variable [DecidableEq (Sigma α)]
+
+/-- A closed term is unaffected by substitution. -/
+theorem Term.subst_eq_self_of_closed {τ : S.Srt} {t : Term S α τ} (ht : t.varFinset = ∅)
+    (σ : Subst S α α) : t.subst σ = t := by
+  induction t with
+  | var x => simp at ht
+  | app f hf ts ih =>
+    refine congrArg _ (funext fun i => ih i ?_)
+    rw [Term.varFinset_app] at ht
+    have := Finset.eq_empty_of_forall_notMem (s := (ts i).varFinset) fun z hz =>
+      (Finset.notMem_empty z) (ht ▸ Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hz⟩)
+    exact this
+
+/-- A closed value is unaffected by substitution. -/
+theorem Val.substVar_eq_self {τ υ₀ : S.Srt} {u : Val S α ι τ} (hu : u.Closed) (x : α υ₀)
+    (t : Val S α ι υ₀) : u.substVar x t = u :=
+  funext fun i => Term.subst_eq_self_of_closed (hu i) _
+
+end Closed
+
+/-! ## Instantiating a simple process by the attacker's history -/
+
+/-- The variables a process binds. The thesis works up to renaming of bound variables; here the
+processes the attacker runs are built with bound variables outside the domain of the history, and
+`Proc.boundVars` is what records that. -/
+def Proc.boundVars : Proc S α ι → Set (Sigma α)
+  | .nil => ∅
+  | .par P Q => P.boundVars ∪ Q.boundVars
+  | .repl P => P.boundVars
+  | .input _ x P => insert ⟨_, x⟩ P.boundVars
+  | .output _ _ P => P.boundVars
+  | .ite _ _ P Q => P.boundVars ∪ Q.boundVars
+  | .new x P => insert ⟨_, x⟩ P.boundVars
+  | .wait P => P.boundVars
+
+/-- `Pσ`: a *simple* process instantiated by a substitution with double values. This is the
+thesis' `Pσ` of Lemma 3.9: `P` is what the attacker runs, `σ` records the messages it has
+received, and `Pσ` is the bi-process actually alongside `𝒦`. -/
+def Proc.dinst (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α Unit) : Proc S α ι :=
+  P.vmap fun _ u => dsubst σ (u ())
+
+section Dinst
+
+variable (σ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+
+@[simp] theorem Proc.dinst_nil : (Proc.nil : Proc S α Unit).dinst σ = .nil := rfl
+
+@[simp] theorem Proc.dinst_par (P Q : Proc S α Unit) :
+    (P.par Q).dinst σ = (P.dinst σ).par (Q.dinst σ) := rfl
+
+@[simp] theorem Proc.dinst_repl (P : Proc S α Unit) :
+    P.repl.dinst σ = (P.dinst σ).repl := rfl
+
+@[simp] theorem Proc.dinst_input {τ υ : S.Srt} (u : Val S α Unit τ) (x : α υ)
+    (P : Proc S α Unit) :
+    (Proc.input u x P).dinst σ = .input (dsubst σ (u ())) x (P.dinst σ) := rfl
+
+@[simp] theorem Proc.dinst_output {τ υ : S.Srt} (u : Val S α Unit τ) (v : Val S α Unit υ)
+    (P : Proc S α Unit) :
+    (Proc.output u v P).dinst σ = .output (dsubst σ (u ())) (dsubst σ (v ())) (P.dinst σ) := rfl
+
+@[simp] theorem Proc.dinst_ite {τ : S.Srt} (u v : Val S α Unit τ) (P Q : Proc S α Unit) :
+    (Proc.ite u v P Q).dinst σ
+      = .ite (dsubst σ (u ())) (dsubst σ (v ())) (P.dinst σ) (Q.dinst σ) := rfl
+
+@[simp] theorem Proc.dinst_new {τ : S.Srt} (x : α τ) (P : Proc S α Unit) :
+    (Proc.new x P).dinst σ = .new x (P.dinst σ) := rfl
+
+@[simp] theorem Proc.dinst_wait (P : Proc S α Unit) :
+    P.wait.dinst σ = (P.dinst σ).wait := rfl
+
+end Dinst
+
+/-- The history extended by naming the newly received message `t` with the variable `y`. -/
+noncomputable def extend (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) {υ : S.Srt} (y : α υ)
+    (t : Val S α ι υ) [DecidableEq (Sigma α)] : ∀ τ : S.Srt, α τ → Val S α ι τ :=
+  fun τ x i => (σ τ x i).subst (Term.substVar y (t i))
+
+section Extend
+
+variable [DecidableEq (Sigma α)]
+
+theorem dsubst_substVar (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) {υ : S.Srt} (y : α υ)
+    (t : Val S α ι υ) {τ : S.Srt} (M : Term S α τ) :
+    (dsubst σ M).substVar y t = dsubst (extend σ y t) M := by
+  funext i
+  simp only [Val.substVar, dsubst, extend, Term.subst_subst]
+
+/-- **Letting the semantics substitute the received message is the same as extending the
+history**: this is what makes the (send) case of Lemma 3.9 compose. -/
+theorem Proc.substVar_dinst (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) {υ : S.Srt} {y : α υ}
+    (t : Val S α ι υ) {P : Proc S α Unit} (hP : (⟨υ, y⟩ : Sigma α) ∉ P.boundVars) :
+    (P.dinst σ).substVar y t = P.dinst (extend σ y t) := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ =>
+    rw [boundVars, Set.mem_union, not_or] at hP
+    simp only [dinst_par, Proc.substVar, ihP hP.1, ihQ hP.2]
+  | repl P ih => simp only [dinst_repl, Proc.substVar, ih hP]
+  | output u v P ih =>
+    simp only [dinst_output, Proc.substVar, dsubst_substVar, ih hP]
+  | ite u v P Q ihP ihQ =>
+    rw [boundVars, Set.mem_union, not_or] at hP
+    simp only [dinst_ite, Proc.substVar, dsubst_substVar, ihP hP.1, ihQ hP.2]
+  | wait P ih => simp only [dinst_wait, Proc.substVar, ih hP]
+  | input u x P ih =>
+    rw [boundVars, Set.mem_insert_iff, not_or] at hP
+    simp only [dinst_input, Proc.substVar, dsubst_substVar, ite_eq_right (Ne.symm hP.1),
+      ih hP.2]
+  | new x P ih =>
+    rw [boundVars, Set.mem_insert_iff, not_or] at hP
+    simp only [dinst_new, Proc.substVar, ite_eq_right (Ne.symm hP.1), ih hP.2]
+
+end Extend
+
+/-- Along the empty history, instantiating a simple process is just reading it diagonally. -/
+theorem Proc.dinst_dsubstVars (P : Proc S α Unit) :
+    P.dinst (dsubstVars S α ι) = P.map fun _ => () := by
+  rw [Proc.map_eq_vmap, Proc.dinst]
+  refine congrArg (fun F => P.vmap F) (funext fun τ => funext fun u => ?_)
+  funext i
+  exact Term.subst_id (u ())
+
+/-! ## The history of the attacker's knowledge -/
+
+section Hist
+
+variable [DecidableEq (Sigma α)]
+
+/-- The invariant the thesis' `σ` satisfies: it names closed messages, and leaves every other
+variable alone. -/
+structure Hist (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α)) : Prop where
+  /-- Outside its domain the history does nothing. -/
+  id_outside : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∉ Dv → σ τ x = fun _ => .var x
+  /-- The messages it names are closed. -/
+  closed : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ Dv → (σ τ x).Closed
+
+/-- The empty history. -/
+theorem hist_dsubstVars : Hist (dsubstVars S α ι) (∅ : Finset (Sigma α)) where
+  id_outside _ _ _ := rfl
+  closed _ _ h := absurd h (by simp)
+
+/-- A public term over the domain of the history is instantiated to a closed value. -/
+theorem dsubst_closed {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
+    (hσ : Hist σ Dv) {τ : S.Srt} {M : Term S α τ} (hM : ↑M.varFinset ⊆ (↑Dv : Set (Sigma α))) :
+    (dsubst σ M).Closed := by
+  intro i
+  refine Finset.eq_empty_of_forall_notMem fun z hz => ?_
+  simp only [dsubst, Term.varFinset_subst, Finset.mem_biUnion] at hz
+  obtain ⟨w, hw, hz⟩ := hz
+  have := hσ.closed w.1 w.2 (by simpa using hM (by simpa using hw))
+  rw [this i] at hz
+  simp at hz
+
+/-- Extending the history at a fresh variable keeps the invariant. -/
+theorem Hist.extend {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
+    (hσ : Hist σ Dv) {υ : S.Srt} {y : α υ} (hy : (⟨υ, y⟩ : Sigma α) ∉ Dv)
+    {t : Val S α ι υ} (ht : t.Closed) :
+    Hist (Specification.extend σ y t) (insert (⟨υ, y⟩ : Sigma α) Dv) where
+  id_outside τ x hx := by
+    have hxD : (⟨τ, x⟩ : Sigma α) ∉ Dv := fun hc => hx (Finset.mem_insert_of_mem hc)
+    have hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨υ, y⟩ := fun hc => hx (hc ▸ Finset.mem_insert_self _ _)
+    funext i
+    simp only [Specification.extend, hσ.id_outside τ x hxD, Term.subst_var,
+      Term.substVar_of_ne _ _ _ hxy]
+  closed τ x hx := by
+    rcases Finset.mem_insert.mp hx with hx' | hx'
+    · obtain ⟨rfl, hxy⟩ := Sigma.ext_iff.mp hx'
+      obtain rfl := eq_of_heq hxy
+      intro i
+      simp only [Specification.extend, hσ.id_outside τ x hy, Term.subst_var,
+        Term.substVar_self]
+      exact ht i
+    · intro i
+      have := hσ.closed τ x hx'
+      simp only [Specification.extend]
+      rw [Term.subst_eq_self_of_closed (this i)]
+      exact this i
+
+theorem Hist.extend_self {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
+    (hσ : Hist σ Dv) {υ : S.Srt} {y : α υ} (hy : (⟨υ, y⟩ : Sigma α) ∉ Dv)
+    (t : Val S α ι υ) : Specification.extend σ y t υ y = t := by
+  funext i
+  simp only [Specification.extend, hσ.id_outside υ y hy, Term.subst_var, Term.substVar_self]
+
+theorem Hist.extend_of_mem {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
+    (hσ : Hist σ Dv) {υ : S.Srt} {y : α υ} {t : Val S α ι υ} {τ : S.Srt} {x : α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∈ Dv) : Specification.extend σ y t τ x = σ τ x := by
+  funext i
+  simpa only [Specification.extend] using Term.subst_eq_self_of_closed (hσ.closed τ x hx i) _
+
+end Hist
+
 /-! ## The expressions of a process -/
 
 namespace Proc

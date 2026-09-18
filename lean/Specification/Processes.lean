@@ -145,6 +145,10 @@ theorem exists_fresh_name (F : Finset S.Op) (τ : S.Srt) :
 /-- A public term: neither names nor private symbols occur in it (§3.1.1). -/
 def PubTerm {τ : S.Srt} (t : Term S α τ) : Prop := ∀ f, Occurs f t → Kinds.Pub f
 
+/-- A variable is a public term. -/
+theorem pubTerm_var {τ : S.Srt} (x : α τ) : PubTerm (Term.var x : Term S α τ) := fun _ hf => by
+  cases hf
+
 /-- A public term contains no name. -/
 theorem PubTerm.not_occurs_nm {τ : S.Srt} {t : Term S α τ} (ht : PubTerm t) {n : S.Op}
     (hn : Kinds.Nm n) : ¬ Occurs n t := fun hc => Kinds.nm_not_pub n hn (ht n hc)
@@ -218,6 +222,23 @@ theorem not_div [Subsingleton ι] {E : Rules S α} {τ : S.Srt} (u v : Val S α 
     rcases Classical.em (Conv E (u i) (v i)) with h | h
     · exact hne fun j => Subsingleton.elim j i ▸ h
     · exact hnn fun j => Subsingleton.elim j i ▸ h
+
+/-- `=ᴱ` is symmetric, since `=_E` is. -/
+theorem Eqv.symm {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ} (h : Eqv E u v) :
+    Eqv E v u := fun i => Relation.EqvGen.symm _ _ (h i)
+
+/-- `≠ᴱ` is symmetric. -/
+theorem Neqv.symm {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ} (h : Neqv E u v) :
+    Neqv E v u := fun i hi => h i (Relation.EqvGen.symm _ _ hi)
+
+/-- And so is divergence. -/
+theorem Div.symm {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ} (h : Div E u v) :
+    Div E v u := ⟨fun hc => h.1 hc.symm, fun hc => h.2 hc.symm⟩
+
+/-- A value with no free variable, read off a `ClosedIn ∅` hypothesis. -/
+theorem closed_of_subset_empty [DecidableEq (Sigma α)] {τ : S.Srt} {u : Val S α ι τ}
+    (h : ∀ i, ↑(u i).varFinset ⊆ (∅ : Set (Sigma α))) : u.Closed := fun i => by
+  simpa using h i
 
 theorem substVar_map [DecidableEq (Sigma α)] {τ υ₀ : S.Srt} (u : Val S α ι τ) (x : α υ₀)
     (t : Val S α ι υ₀) (f : ι' → ι) :
@@ -394,6 +415,95 @@ def ClosedIn [DecidableEq (Sigma α)] (V : Set (Sigma α)) : Proc S α ι → Pr
 
 /-- A closed process: no free variables (§3.1.1). -/
 def Closed [DecidableEq (Sigma α)] (P : Proc S α ι) : Prop := P.ClosedIn ∅
+
+section ClosedIn
+
+variable [DecidableEq (Sigma α)]
+
+theorem ClosedIn.mono {P : Proc S α ι} {V V' : Set (Sigma α)} (hsub : V ⊆ V')
+    (h : P.ClosedIn V) : P.ClosedIn V' := by
+  induction P generalizing V V' with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP hsub h.1, ihQ hsub h.2⟩
+  | repl P ih => exact ih hsub h
+  | input u y P ih =>
+    exact ⟨fun i => subset_trans (h.1 i) hsub, ih (Set.insert_subset_insert hsub) h.2⟩
+  | output u v P ih =>
+    exact ⟨fun i => subset_trans (h.1 i) hsub, fun i => subset_trans (h.2.1 i) hsub,
+      ih hsub h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨fun i => subset_trans (h.1 i) hsub, fun i => subset_trans (h.2.1 i) hsub,
+      ihP hsub h.2.2.1, ihQ hsub h.2.2.2⟩
+  | new y P ih => exact ih (Set.insert_subset_insert hsub) h
+  | wait P ih => exact ih hsub h
+
+/-- Substituting a closed term removes one variable from those a term may use. -/
+theorem varFinset_substVar_subset {υ₀ : S.Srt} {x : α υ₀} {s : Term S α υ₀}
+    (hs : s.varFinset = ∅) {τ : S.Srt} {u : Term S α τ} {V : Set (Sigma α)}
+    (hu : ↑u.varFinset ⊆ insert (⟨υ₀, x⟩ : Sigma α) V) :
+    ↑(u.subst (Term.substVar x s)).varFinset ⊆ V := by
+  intro z hz
+  simp only [Finset.mem_coe, Term.varFinset_subst, Finset.mem_biUnion] at hz
+  obtain ⟨w, hw, hz⟩ := hz
+  by_cases hwx : w = (⟨υ₀, x⟩ : Sigma α)
+  · subst hwx
+    rw [Term.substVar_self] at hz
+    simp [hs] at hz
+  · rw [Term.substVar_of_ne _ _ _ hwx] at hz
+    simp only [Term.varFinset_var, Finset.mem_singleton] at hz
+    subst hz
+    rcases hu hw with h | h
+    · exact absurd h hwx
+    · exact h
+
+/-- **Substituting a closed value removes its variable from the free ones.** This is the
+half of Definition 3.1 that the rules (comm) and (new) need: a configuration whose processes
+are closed stays that way. -/
+theorem ClosedIn.substVar {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀} (ht : t.Closed)
+    {P : Proc S α ι} {V : Set (Sigma α)}
+    (h : P.ClosedIn (insert (⟨υ₀, x⟩ : Sigma α) V)) : (P.substVar x t).ClosedIn V := by
+  induction P generalizing V with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih h
+  | output u v P ih =>
+    exact ⟨fun i => varFinset_substVar_subset (ht i) (h.1 i),
+      fun i => varFinset_substVar_subset (ht i) (h.2.1 i), ih h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨fun i => varFinset_substVar_subset (ht i) (h.1 i),
+      fun i => varFinset_substVar_subset (ht i) (h.2.1 i), ihP h.2.2.1, ihQ h.2.2.2⟩
+  | wait P ih => exact ih h
+  | input u y P ih =>
+    have h2 : P.ClosedIn (insert (⟨_, y⟩ : Sigma α) (insert (⟨υ₀, x⟩ : Sigma α) V)) := h.2
+    rw [Proc.substVar]
+    refine ⟨fun i => varFinset_substVar_subset (ht i) (h.1 i), ?_⟩
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      refine ClosedIn.mono ?_ h2
+      rw [hy]
+      simp
+    · rw [ite_eq_right hy]
+      exact ih (ClosedIn.mono (Set.insert_comm ..).subset h2)
+  | new y P ih =>
+    have h2 : P.ClosedIn (insert (⟨_, y⟩ : Sigma α) (insert (⟨υ₀, x⟩ : Sigma α) V)) := h
+    rw [Proc.substVar]
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      change P.ClosedIn (insert (⟨_, y⟩ : Sigma α) V)
+      refine ClosedIn.mono ?_ h2
+      rw [hy]
+      simp
+    · rw [ite_eq_right hy]
+      change (P.substVar x t).ClosedIn (insert (⟨_, y⟩ : Sigma α) V)
+      exact ih (ClosedIn.mono (Set.insert_comm ..).subset h2)
+
+/-- A closed process stays closed when a closed value is substituted for a variable it does
+not have free. -/
+theorem Closed.substVar {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀} (ht : t.Closed)
+    {P : Proc S α ι} (hP : P.ClosedIn {⟨υ₀, x⟩}) : (P.substVar x t).Closed :=
+  ClosedIn.substVar ht (by simpa using hP)
+
+end ClosedIn
 
 /-! ### Public processes and the names of a process -/
 

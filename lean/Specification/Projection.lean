@@ -289,6 +289,18 @@ theorem Diverges.map {E : Rules S α} {K : PreConfig S α ι} (h : Diverges E K)
 (new) of Table 3.2 asks exactly what the rule (new) of Table 3.1 asks of each component. -/
 def PreConfig.SimpleNames (K : PreConfig S α ι) : Prop := ∀ i j, K.names i = K.names j
 
+/-- **Under the convention of §3.1.4 the rule (new) is always applicable.** With simple names a
+name fresh for one component is fresh for all of them, which is what the side condition of (new)
+asks for. -/
+theorem exists_fresh_name_simpleNames [Kinds S] {N : ι → Finset S.Op} (hN : ∀ i j, N i = N j)
+    (τ : S.Srt) : ∃ n : S.Op, Kinds.Nm n ∧ S.resSort n = τ ∧ ∀ i, n ∉ N i := by
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · obtain ⟨n, hn, hτ, -⟩ := exists_fresh_name (∅ : Finset S.Op) τ
+    exact ⟨n, hn, hτ, fun i => (hι.false i).elim⟩
+  · obtain ⟨i₀⟩ := hι
+    obtain ⟨n, hn, hτ, hfresh⟩ := exists_fresh_name (N i₀) τ
+    exact ⟨n, hn, hτ, fun i => by rw [hN i i₀]; exact hfresh⟩
+
 /-- Reindexing keeps the names simple. -/
 theorem PreConfig.SimpleNames.map {K : PreConfig S α ι} (h : K.SimpleNames) (f : ι' → ι) :
     (K.map f).SimpleNames := fun i j => h (f i) (f j)

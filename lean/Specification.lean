@@ -8,4 +8,5 @@ import Specification.Safety
 import Specification.SecurityProperties
 import Specification.Examples
 import Specification.Open
+import Specification.OpenSound
 import Specification.Handshake

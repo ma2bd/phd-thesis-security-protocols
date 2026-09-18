@@ -517,6 +517,103 @@ theorem transitions_unwrap_wait {E : Rules S α} (N : ι → Finset S.Op)
     · have := ih (Q ::ₘ Pa)
       rwa [show Qs + (Q ::ₘ Pa) = Q ::ₘ Qs + Pa from by simp [Multiset.add_cons]] at this
 
+/-! ## Closedness is preserved (the first half of Definition 3.1) -/
+
+/-- Every process of the configuration is closed. -/
+def PreConfig.AllClosed (K : PreConfig S α ι) : Prop :=
+  (∀ P ∈ K.running, P.Closed) ∧ ∀ P ∈ K.waiting, P.Closed
+
+/-- **The semantics keeps the processes closed.** The rules (comm) and (new) substitute a
+*closed* value — a received message, a fresh name — so `Proc.Closed.substVar` applies; every
+other rule only takes processes apart. -/
+theorem Transition.allClosed {E : Rules S α} {K K' : PreConfig S α ι}
+    (h : Transition E K K') (hK : K.AllClosed) : K'.AllClosed := by
+  obtain ⟨hrun, hwait⟩ := hK
+  induction h with
+  | @nil N Pe Pa =>
+    exact ⟨fun P hP => hrun P (Multiset.mem_cons_of_mem hP), hwait⟩
+  | @par N Pe Pa P Q =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.1
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact h0.2
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @repl N Pe Pa P =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0
+    · exact hrun R hR
+  | @comm N Pe Pa τ υ u v x t P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have hin := hrun _ (Multiset.mem_cons_self _ _)
+    have hout := hrun _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact Proc.ClosedIn.substVar (Val.closed_of_subset_empty hout.2.1) hin.2
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hout.2.2
+      · exact hrun R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))
+  | @test_true N Pe Pa τ u v P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.2.2.1
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @test_false N Pe Pa τ u v P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.2.2.2
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @new N Pe Pa τ x P n hn hτ hfresh =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact Proc.ClosedIn.substVar (fun _ => by simp [nameTerm]) h0
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @wait N Pe Pa P =>
+    refine ⟨fun R hR => hrun R (Multiset.mem_cons_of_mem hR), fun R hR => ?_⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hrun (Proc.wait R) (Multiset.mem_cons_self _ _)
+    · exact hwait R hR
+  | @next N Pe Pa hPa => exact ⟨hwait, by simp⟩
+
+/-- Several transitions keep the processes closed. -/
+theorem Transitions.allClosed {E : Rules S α} {K K' : PreConfig S α ι}
+    (h : Transitions E K K') (hK : K.AllClosed) : K'.AllClosed := by
+  induction h with
+  | refl => exact hK
+  | tail _ hstep ih => exact hstep.allClosed ih
+
 end Transition
+
+/-! ## Two more facts about composition -/
+
+section CompMore
+
+variable [DecidableEq S.Op]
+
+/-- Composition is commutative. -/
+theorem PreConfig.comp_comm (K L : PreConfig S α ι) : K.comp L = L.comp K := by
+  simp [comp, Finset.union_comm, add_comm]
+
+/-- Divergence survives putting a configuration alongside. -/
+theorem Diverges.comp_left {E : Rules S α} {K : PreConfig S α ι} (h : Diverges E K)
+    (L : PreConfig S α ι) : Diverges E (L.comp K) := by
+  cases h with
+  | @comm N Pe Pa τ υ u v x t P Q hdiv =>
+    rw [show L.comp ⟨N, Proc.input u x P ::ₘ Proc.output v t Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.input u x P ::ₘ Proc.output v t Q ::ₘ (L.running + Pe),
+        L.waiting + Pa⟩ from by simp [PreConfig.comp, Multiset.add_cons]]
+    exact .comm hdiv
+  | @test N Pe Pa τ u v P Q hdiv =>
+    rw [show L.comp ⟨N, Proc.ite u v P Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.ite u v P Q ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    exact .test hdiv
+
+end CompMore
 
 end Specification
