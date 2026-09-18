@@ -415,48 +415,6 @@ Two things the thesis leaves out, both found while formalising it:
   the attacker steps into the waiting multiset first and the phase change hands it back. This is
   the same gap as in the proof of Theorem 3.4 (`NoDiv.transition`), in the same place.
 
-## What §3.1 and §3.2 do not cover yet
-
-* The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, relating configurations that restrict
-  *different* sets of names. Under the convention of §3.1.4 adopted here — a double
-  configuration restricts simple names — `≈sel` relates the two projections of one such
-  configuration, so what the statement expresses is that `≈sel` is preserved by renaming both
-  sides, which is what "la diff-équivalence est stable par renommage" says. The general form
-  would need the double names of §3.1.4 with their partial-injection condition.
-* `PreConfig.WellFormed` (Definition 3.1) is only half proved preserved: `Transition.allClosed`
-  shows the processes stay closed, which is what the substitution cases of Lemma 3.9 need. That
-  the names stay restricted is not proved; nothing so far uses it.
-* **The strictness of the inclusions of Theorem 3.4**, partly. `Specification/Examples.lean`
-  proves that the chain is not vacuous and not trivial: `≈diff` is reflexive, witnessed by the
-  diagonal double configuration, which never diverges (`noDiv_diag`, `diffEquiv_refl`); and
-  `0 | 0 ≉bf 0`, `!0 ≉bf 0`, because a configuration with nothing running and nothing waiting is
-  stuck while the left-hand sides still move (`not_strongBarbedCong_par_nil`,
-  `not_strongBarbedCong_repl_nil`). By Theorem 3.4 the same two pairs separate `≈diff` as well.
-
-  The **first inclusion is strict**, with both halves proved: `P | Q ≈bf Q | P` for arbitrary
-  `P` and `Q` (`strongBarbedCong_par_comm`, the relation being equality up to one swapped
-  parallel composition — after the (par) rule the two running multisets *are* equal), while
-  `P | Q ≉diff Q | P` when `P` and `Q` emit on two public constants that `E` keeps apart
-  (`not_diffEquiv_par_comm`): a double configuration projecting to both orders has to pair the
-  two emissions the wrong way round, and a listener on the first constant then makes it
-  diverge.
-
-  The remaining two strictness claims need positive equivalence proofs that the thesis asserts
-  without proof: `!0 ≈b 0` for `≈bf ⊊ ≈b`, and the `≈may`/`≈b` counterexample over the encoded
-  non-deterministic choice. The first needs a weak bisimulation up to "junk" processes — a
-  multiset-level version of `Transition.cons_inv` with overlapping cases for (next); the second
-  needs a may-testing argument over all public contexts.
-* The examples, apart from Example 3.5 (see above): the modelling of the Handshake protocol in
-  Examples 3.1–3.2, the simple-secrecy variant `P₀*` of Example 3.3 — whose claim, that simple
-  secrecy *holds*, is the chapter's only positive protocol statement and is attributed to
-  ProVerif — the authentication variant of Example 3.4, which depends on Definition 3.8, and the
-  primitive tables of §3.1.3.
-* **Proposition 3.6** (all four equivalences give the same notion of off-line hiding). The
-  thesis proves it from Lemma 3.11 of §3.3, which it admits at that point; the formalisation
-  waits for §3.3 for the same reason.
-* **Definition 3.8** (authentication). It quantifies over monitor processes `T_inj` and
-  `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
-
 ### Local completeness and the relation `≼pub_n`
 
 The completeness half needs `≼pub_n`: the attacker's own restricted names are replaced by fresh
@@ -531,6 +489,48 @@ of each sort (`PubConstsInfinite`), and the configuration well formed with simpl
 
 Definition 3.1 had to be proved preserved along the way, both halves (`Transition.wellFormed`):
 the (new) case of Lemma 3.8(2) needs to know that a name fresh for `ℰ` really occurs nowhere.
+
+## What §3.1 and §3.2 do not cover yet
+
+* The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, relating configurations that restrict
+  *different* sets of names. Under the convention of §3.1.4 adopted here — a double
+  configuration restricts simple names — `≈sel` relates the two projections of one such
+  configuration, so what the statement expresses is that `≈sel` is preserved by renaming both
+  sides, which is what "la diff-équivalence est stable par renommage" says. The general form
+  would need the double names of §3.1.4 with their partial-injection condition.
+* `PreConfig.WellFormed` (Definition 3.1) is only half proved preserved: `Transition.allClosed`
+  shows the processes stay closed, which is what the substitution cases of Lemma 3.9 need. That
+  the names stay restricted is not proved; nothing so far uses it.
+* **The strictness of the inclusions of Theorem 3.4**, partly. `Specification/Examples.lean`
+  proves that the chain is not vacuous and not trivial: `≈diff` is reflexive, witnessed by the
+  diagonal double configuration, which never diverges (`noDiv_diag`, `diffEquiv_refl`); and
+  `0 | 0 ≉bf 0`, `!0 ≉bf 0`, because a configuration with nothing running and nothing waiting is
+  stuck while the left-hand sides still move (`not_strongBarbedCong_par_nil`,
+  `not_strongBarbedCong_repl_nil`). By Theorem 3.4 the same two pairs separate `≈diff` as well.
+
+  The **first inclusion is strict**, with both halves proved: `P | Q ≈bf Q | P` for arbitrary
+  `P` and `Q` (`strongBarbedCong_par_comm`, the relation being equality up to one swapped
+  parallel composition — after the (par) rule the two running multisets *are* equal), while
+  `P | Q ≉diff Q | P` when `P` and `Q` emit on two public constants that `E` keeps apart
+  (`not_diffEquiv_par_comm`): a double configuration projecting to both orders has to pair the
+  two emissions the wrong way round, and a listener on the first constant then makes it
+  diverge.
+
+  The remaining two strictness claims need positive equivalence proofs that the thesis asserts
+  without proof: `!0 ≈b 0` for `≈bf ⊊ ≈b`, and the `≈may`/`≈b` counterexample over the encoded
+  non-deterministic choice. The first needs a weak bisimulation up to "junk" processes — a
+  multiset-level version of `Transition.cons_inv` with overlapping cases for (next); the second
+  needs a may-testing argument over all public contexts.
+* The examples, apart from Example 3.5 (see above): the modelling of the Handshake protocol in
+  Examples 3.1–3.2, the simple-secrecy variant `P₀*` of Example 3.3 — whose claim, that simple
+  secrecy *holds*, is the chapter's only positive protocol statement and is attributed to
+  ProVerif — the authentication variant of Example 3.4, which depends on Definition 3.8, and the
+  primitive tables of §3.1.3.
+* **Proposition 3.6** (all four equivalences give the same notion of off-line hiding). The
+  thesis proves it from Lemma 3.11 of §3.3, which it admits at that point; the formalisation
+  waits for §3.3 for the same reason.
+* **Definition 3.8** (authentication). It quantifies over monitor processes `T_inj` and
+  `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
 
 ## Next steps
 
