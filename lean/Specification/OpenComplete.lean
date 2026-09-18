@@ -1,3 +1,4 @@
+import Specification.Examples
 import Specification.OpenSound
 import Specification.Publication
 
@@ -208,6 +209,73 @@ theorem Deducible.substVar {D : Set (Know S α ι)} (hD : ∀ k ∈ D, (Sigma.sn
     exact .app hf hpub _ ih
 
 end Deducible
+
+section Exhausted
+
+variable {E : Rules S α}
+
+/-! ## An exhausted protocol part
+
+The rule (next) is the one case of Lemma 3.8(2) that the thesis' case analysis omits, and it is
+the one case where the open semantics genuinely *cannot* follow: (next) drops every running
+process, the protocol's included, and replaces them by the waiting ones. If all the waiting
+processes happen to be the attacker's, the part `𝒦₁` that the open semantics tracks is left with
+nothing running and nothing waiting, and there is no open transition taking it there.
+
+Nothing is lost, though: such a `𝒦₁` is *stuck*, and the only divergence it admits is
+(div-static), which depends on `𝒮` alone and was therefore already available before the step.
+That is what `openDivergesStar_of_empty` records, and it is how the proof of Theorem 3.10 gets
+past the omission.
+-/
+
+theorem not_diverges_empty {K : PreConfig S α ι} (h : Diverges E K) {N : ι → Finset S.Op}
+    (hK : K = ⟨N, 0, 0⟩) : False := by
+  cases h with
+  | comm => simp only [PreConfig.mk.injEq] at hK; simp at hK
+  | test => simp only [PreConfig.mk.injEq] at hK; simp at hK
+
+variable [Kinds S]
+
+theorem openDiverges_empty_static {I : ExtConfig S α ι} (h : OpenDiverges E I)
+    {N : ι → Finset S.Op} {D : Set (Know S α ι)} (hI : I = ⟨⟨N, 0, 0⟩, D⟩) :
+    ∃ (τ : S.Srt) (u v : Val S α ι τ), Deducible D u ∧ Deducible D v ∧ Val.Div E u v := by
+  cases h with
+  | @inner K D' hd =>
+    simp only [ExtConfig.mk.injEq] at hI
+    obtain ⟨rfl, rfl⟩ := hI
+    exact absurd hd fun hc => not_diverges_empty hc rfl
+  | recv => simp only [ExtConfig.mk.injEq, PreConfig.mk.injEq] at hI; simp at hI
+  | send => simp only [ExtConfig.mk.injEq, PreConfig.mk.injEq] at hI; simp at hI
+  | @static K D' τ u v hu hv hdiv =>
+    simp only [ExtConfig.mk.injEq] at hI
+    obtain ⟨-, rfl⟩ := hI
+    exact ⟨τ, u, v, hu, hv, hdiv⟩
+
+variable [DecidableEq (Sigma α)] [DecidableEq S.Op]
+
+theorem not_openTransition_empty {I I' : ExtConfig S α ι} (h : OpenTransition E I I')
+    {N : ι → Finset S.Op} {D : Set (Know S α ι)} (hI : I = ⟨⟨N, 0, 0⟩, D⟩) : False := by
+  cases h with
+  | step hstep =>
+    simp only [ExtConfig.mk.injEq] at hI
+    exact not_transition_empty hstep hI.1
+  | recv => simp only [ExtConfig.mk.injEq, PreConfig.mk.injEq] at hI; simp at hI
+  | send => simp only [ExtConfig.mk.injEq, PreConfig.mk.injEq] at hI; simp at hI
+
+/-- **The one case Lemma 3.8(2) omits.** When (next) leaves the tracked part with nothing
+running and nothing waiting, any divergence it later reaches is a static one, and a static
+divergence depends only on what the attacker knows — so it was available before the step. -/
+theorem openDivergesStar_of_empty {N : ι → Finset S.Op} {D : Set (Know S α ι)}
+    {Kp : PreConfig S α ι} (h : OpenDivergesStar E ⟨⟨N, 0, 0⟩, D⟩) :
+    OpenDivergesStar E ⟨Kp, D⟩ := by
+  obtain ⟨I', hsteps, hdiv⟩ := h
+  rcases (Relation.reflTransGen_iff_eq_or_transGen.mp hsteps) with rfl | hgen
+  · obtain ⟨τ, u, v, hu, hv, hdd⟩ := openDiverges_empty_static hdiv rfl
+    exact ⟨⟨Kp, D⟩, .refl, .static hu hv hdd⟩
+  · obtain ⟨M, hfirst, -⟩ := Relation.TransGen.head'_iff.mp hgen
+    exact absurd hfirst fun hc => not_openTransition_empty hc rfl
+
+end Exhausted
 
 /-! ## The invariant of Lemma 3.8 -/
 
