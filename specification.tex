@@ -2409,10 +2409,27 @@ normale et ouverte à l'aide des deux lemmes techniques suivants.
 %    \item $\calK \rho' = \calK \rho$ et $\calK \rho'\rightarrow \calK'\rho'$,
     \item $\calK' \instnpub \calK_1' | \calK_2'$,
     \item $\expr(\calK_2') \subseteq \calFpub[\calX^1 \cup \calS']$,
-    \item $\calK_1;\,\calS \rightarrow_o^{*} \calK_1';\,\calS'$. %en fait au plus une étape
+    \item $\calK_1';\,\calS' \Uparrow_o$ implique $\calK_1;\,\calS \Uparrow_o$.
     \end{itemize}
   \end{enumerate}
 \end{lem}
+
+La troisième condition de (2) est énoncée sous forme d'implication, et non
+par une suite de transitions $\calK_1;\,\calS \rightarrow_o^{*}
+\calK_1';\,\calS'$: cette dernière serait fausse pour la règle (next).
+Celle-ci supprime en effet tous les processus en cours d'exécution, ceux de
+l'attaquant compris, et les remplace par les processus en attente; si tous
+les processus en attente sont ceux de $\calK_2$, la partie suivie
+$\calK_1'$ ne comporte plus aucun processus, ni en exécution ni en attente,
+et aucune transition ouverte ne mène $\calK_1;\,\calS$ jusque là~---~la
+règle ($\rightarrow$) demanderait à $\calK_1$ d'avoir elle-même un
+processus en attente. La forme implicative reste vraie, car une telle
+configuration $\calK_1'$ est bloquée pour $\rightarrow_o$ et la seule règle
+de divergence qui puisse s'y appliquer est (div-static), qui ne dépend que
+de $\calS'=\calS$: la divergence était donc déjà disponible avant la
+transition. C'est du reste cette forme qu'utilise la démonstration du
+théorème~\ref{th:cc_sem_ouv}, ainsi que celle du
+lemme~\ref{lem:corr_loc}.
 \begin{dem}
 \begin{enumerate}[(1)]
 \item Tout d'abord, notons que si $\calK \uparrow$ alors $(\calK_1
@@ -2475,6 +2492,17 @@ normale et ouverte à l'aide des deux lemmes techniques suivants.
     $\expr(\calK_2) \subseteq \calFpub[\calX^1 \cup \calS]$ et que les
     deux processus sont clos, on utilise l'une des deux règles (recv) ou
     (send).% selon leurs rôles respectifs. %des deux processus.
+  \item Il reste le cas de la règle (next), qui ne s'applique pas
+    <<~à l'intérieur~>> de l'une des deux parties mais à la configuration
+    entière. On prend $\calS'=\calS$, et pour $\calK_1'$ (resp.
+    $\calK_2'$) la configuration obtenue en faisant passer en exécution les
+    processus en attente de $\calK_1$ (resp. de $\calK_2$). Si $\calK_1$
+    possède au moins un processus en attente, la règle (next) s'applique
+    à $\calK_1$ et l'on conclut comme dans le premier cas. Sinon,
+    $\calK_1'$ ne comporte aucun processus: elle est bloquée pour
+    $\rightarrow_o$, et la seule règle de divergence qui puisse s'y
+    appliquer est (div-static); comme celle-ci ne dépend que de
+    $\calS'=\calS$, l'implication voulue est immédiate.
     \qedhere
   \end{itemize}
 \end{enumerate}
