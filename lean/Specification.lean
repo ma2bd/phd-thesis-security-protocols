@@ -1,5 +1,6 @@
 import Specification.Processes
 import Specification.Semantics
 import Specification.Projection
+import Specification.Contexts
 import Specification.Equivalences
 import Specification.Renaming
