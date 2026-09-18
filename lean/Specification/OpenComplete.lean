@@ -957,7 +957,7 @@ theorem divergesStar_iff_openDivergesStar [Finite ι] (hinf : PubConstsInfinite 
   · rintro ⟨L, hL, hLcl, h⟩
     exact openDivergesStar_of_divergesStar hinf hfreenm hpubfree hcl hnm hL hLcl h
   · intro h
-    obtain ⟨P, hPcl, hPpub, hd⟩ := exists_attacker_of_openDivergesStar hsimple hcl h
+    obtain ⟨P, hPcl, hPpub, -, hd⟩ := exists_attacker_of_openDivergesStar hsimple hcl h
     refine ⟨⟨fun _ => ∅, {P}, 0⟩, ⟨fun _ => rfl, ?_, by simp⟩, ⟨?_, by simp⟩, ?_⟩
     · intro Q hQ
       obtain rfl := Multiset.mem_singleton.mp hQ

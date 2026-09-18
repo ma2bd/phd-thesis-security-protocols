@@ -98,12 +98,34 @@ section LocSound
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
 
+/-- The shape of the attacker Lemma 3.9 builds: a chain of emission, reception and `wait`
+prefixes, ending in one of three base processes — the empty process `0`, the test
+`if u = v then 0 else 0`, or the broadcast `new y. ū⟨y⟩` of a fresh name. This is the process
+`C_L[…]` of Lemma 3.11, whose context `C_L` is built from `u(x)` and `ū⟨v⟩` instructions only. -/
+inductive AttackerShape : Proc S α ι → Prop
+  | /-- The empty process, from the rule (inner). -/
+    nil : AttackerShape .nil
+  | /-- A test, from the rule (div-static). -/
+    test {τ : S.Srt} (u v : Val S α ι τ) : AttackerShape (.ite u v .nil .nil)
+  | /-- The broadcast of a fresh name, from the rule (div-recv). -/
+    newSend {τ υ : S.Srt} (u : Val S α ι τ) (y : α υ) :
+      AttackerShape (.new y (.output u (fun _ => .var y) .nil))
+  | /-- An emission prefix, from the rule (recv). -/
+    out {τ υ : S.Srt} (u : Val S α ι τ) (v : Val S α ι υ) {P : Proc S α ι} :
+      AttackerShape P → AttackerShape (.output u v P)
+  | /-- A reception prefix, from the rules (send) and (div-send). -/
+    inp {τ υ : S.Srt} (u : Val S α ι τ) (y : α υ) {P : Proc S α ι} :
+      AttackerShape P → AttackerShape (.input u y P)
+  | /-- A `wait` prefix, from the rule (next). -/
+    wait {P : Proc S α ι} : AttackerShape P → AttackerShape P.wait
+
 /-- The attacker of Lemma 3.9: a simple process whose free variables name what the attacker
-knows, built only out of that knowledge, and which makes the configuration diverge. -/
+knows, built only out of that knowledge, of the shape of Lemma 3.11, and which makes the
+configuration diverge. -/
 def Attacks (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
     (I : ExtConfig S α ι) : Prop :=
   ∃ P : Proc S α Unit, P.freeVars ⊆ (↑Dv : Set (Sigma α)) ∧ (∀ z ∈ P.boundVars, z ∉ Dv) ∧
-    P.Public ∧
+    P.Public ∧ AttackerShape P ∧
     DivergesStar E ((⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι).comp I.config)
 
 /-! ## The open semantics keeps the two invariants -/
@@ -144,7 +166,7 @@ theorem locSound_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : 
     (h : OpenDiverges E I) : Attacks E σ Dv I := by
   cases h with
   | @inner K D hd =>
-    refine ⟨.nil, ?_, ?_, ?_, ⟨_, .refl, hd.comp_left _⟩⟩
+    refine ⟨.nil, ?_, ?_, ?_, .nil, ⟨_, .refl, hd.comp_left _⟩⟩
     · simp [Proc.freeVars]
     · simp [Proc.boundVars]
     · trivial
@@ -152,7 +174,8 @@ theorem locSound_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : 
     obtain ⟨M, hM, hMvar, rfl⟩ := hN.exists_term hv
     obtain ⟨y, hy⟩ := exists_fresh_var Dv υ
     have hyv : dsubst σ (Term.var y) = fun _ => Term.var y := hN.hist.dsubst_fresh hy
-    refine ⟨.new y (.output (fun _ => M) (fun _ => .var y) .nil), ?_, ?_, ?_, ?_⟩
+    refine ⟨.new y (.output (fun _ => M) (fun _ => .var y) .nil), ?_, ?_, ?_,
+      .newSend _ _, ?_⟩
     · intro z hz
       simp only [Proc.freeVars, Val.vars, Set.mem_sdiff, Set.mem_union, Set.mem_iUnion,
         Set.mem_empty_iff_false, or_false, Finset.mem_coe, Term.varFinset_var,
@@ -202,7 +225,7 @@ theorem locSound_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : 
   | @send N Pe Pa D τ υ u v t Q hv hdiv =>
     obtain ⟨M, hM, hMvar, rfl⟩ := hN.exists_term hv
     obtain ⟨y, hy⟩ := exists_fresh_var Dv υ
-    refine ⟨.input (fun _ => M) y .nil, ?_, ?_, ?_, ?_⟩
+    refine ⟨.input (fun _ => M) y .nil, ?_, ?_, ?_, .inp _ _ .nil, ?_⟩
     · intro z hz
       simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
         Set.mem_sdiff, Set.mem_empty_iff_false, false_and, or_false] at hz
@@ -222,7 +245,7 @@ theorem locSound_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : 
   | @static K D τ u v hu hv hdiv =>
     obtain ⟨M, hM, hMvar, rfl⟩ := hN.exists_term hu
     obtain ⟨M', hM', hM'var, rfl⟩ := hN.exists_term hv
-    refine ⟨.ite (fun _ => M) (fun _ => M') .nil .nil, ?_, ?_, ?_, ?_⟩
+    refine ⟨.ite (fun _ => M) (fun _ => M') .nil .nil, ?_, ?_, ?_, .test _ _, ?_⟩
     · intro z hz
       simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
         Set.mem_empty_iff_false, or_false] at hz
@@ -256,13 +279,13 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
   cases hstep with
   | @step K K' D hstep =>
     refine ⟨σ, Dv, hN, ?_⟩
-    rintro ⟨P, hfv, hbv, hpub, hdiv⟩
+    rintro ⟨P, hfv, hbv, hpub, hshape, hdiv⟩
     rcases hstep.comp_left_or_next (⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι)
         (fun _ => rfl) with hc | ⟨hK', hPa⟩
-    · exact ⟨P, hfv, hbv, hpub, hdiv.of_transitions (.single hc)⟩
+    · exact ⟨P, hfv, hbv, hpub, hshape, hdiv.of_transitions (.single hc)⟩
     · subst hK'
       -- the rule (next) drops the attacker too, so it goes behind a `wait`
-      refine ⟨.wait P, hfv, hbv, hpub, DivergesStar.of_transitions ?_ hdiv⟩
+      refine ⟨.wait P, hfv, hbv, hpub, .wait hshape, DivergesStar.of_transitions ?_ hdiv⟩
       have h1 : Transition E ((⟨fun _ => ∅, {(Proc.wait P).dinst σ}, 0⟩ :
             PreConfig S α ι).comp K)
           ⟨fun i => (∅ : Finset S.Op) ∪ K.names i, K.running,
@@ -286,11 +309,12 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
       exact .head h1 (.single h2)
   | @recv N Pe Pa D τ υ u v x t P₀ ht hv huv =>
     refine ⟨σ, Dv, hN, ?_⟩
-    rintro ⟨P', hfv, hbv, hpub, hdiv⟩
+    rintro ⟨P', hfv, hbv, hpub, hshape, hdiv⟩
     obtain ⟨Mv, hMv, hMvvar, rfl⟩ := hN.exists_term hv
     obtain ⟨Mt, hMt, hMtvar, rfl⟩ := hN.exists_term ht
     refine ⟨.output (fun _ => Mv) (fun _ => Mt) P', ?_, hbv,
-      ⟨fun _ => hMv, fun _ => hMt, hpub⟩, DivergesStar.of_transitions (.single ?_) hdiv⟩
+      ⟨fun _ => hMv, fun _ => hMt, hpub⟩, .out _ _ hshape,
+      DivergesStar.of_transitions (.single ?_) hdiv⟩
     · intro z hz
       simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe] at hz
       rcases hz with (h | h) | h
@@ -335,10 +359,10 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
         obtain ⟨z, hz, rfl⟩ := hj
         exact ⟨z, by simpa using Finset.mem_insert_of_mem (by simpa using hz),
           by rw [hN.hist.extend_of_mem (by simpa using hz)]⟩
-    · rintro ⟨P', hfv, hbv, hpub, hdiv⟩
+    · rintro ⟨P', hfv, hbv, hpub, hshape, hdiv⟩
       have hyP' : (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars := fun hc =>
         hbv _ hc (Finset.mem_insert_self _ _)
-      refine ⟨.input (fun _ => Mv) y P', ?_, ?_, ⟨fun _ => hMv, hpub⟩,
+      refine ⟨.input (fun _ => Mv) y P', ?_, ?_, ⟨fun _ => hMv, hpub⟩, .inp _ _ hshape,
         DivergesStar.of_transitions (.single ?_) hdiv⟩
       · intro z hz
         simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
@@ -382,16 +406,17 @@ theorem attacks_of_openTransitions {I I' : ExtConfig S α ι}
       (hstep.allClosed hN.closed hcl) hdiv)
 
 /-- **Theorem 3.10, (ii) ⇒ (i).** If the extended configuration `ℐ(𝒦)` reaches a divergent one,
-then some *simple public closed* process alongside `𝒦` makes it diverge. -/
+then some *simple public closed* process alongside `𝒦` makes it diverge, and that process has
+the shape of Lemma 3.11. -/
 theorem exists_attacker_of_openDivergesStar {K : PreConfig S α ι} (hsimple : K.SimpleNames)
     (hcl : K.AllClosed) (h : OpenDivergesStar E (ExtConfig.of K)) :
-    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧
+    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ AttackerShape P ∧
       DivergesStar E ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α ι).comp K) := by
   obtain ⟨I', hsteps, hdiv⟩ := h
-  obtain ⟨P, hfv, -, hpub, hd⟩ :=
+  obtain ⟨P, hfv, -, hpub, hshape, hd⟩ :=
     attacks_of_openTransitions hsteps (dsubstVars S α ι) ∅
       ⟨hist_dsubstVars, by simp, by simp⟩ hsimple hcl hdiv
-  refine ⟨P, ?_, hpub, ?_⟩
+  refine ⟨P, ?_, hpub, hshape, ?_⟩
   · rw [Proc.closed_iff]
     simpa using hfv
   · rwa [Proc.dinst_dsubstVars] at hd
