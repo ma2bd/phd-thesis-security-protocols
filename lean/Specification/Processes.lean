@@ -521,6 +521,20 @@ theorem ClosedIn.substVar {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀}
       change (P.substVar x t).ClosedIn (insert (⟨_, y⟩ : Sigma α) V)
       exact ih (ClosedIn.mono (Set.insert_comm ..).subset h2)
 
+/-- Reindexing the components does not change the free variables. -/
+theorem ClosedIn.map (f : ι' → ι) {P : Proc S α ι} {V : Set (Sigma α)} (h : P.ClosedIn V) :
+    (P.map f).ClosedIn V := by
+  induction P generalizing V with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih h
+  | input u y P ih => exact ⟨fun i => h.1 (f i), ih h.2⟩
+  | output u v P ih => exact ⟨fun i => h.1 (f i), fun i => h.2.1 (f i), ih h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨fun i => h.1 (f i), fun i => h.2.1 (f i), ihP h.2.2.1, ihQ h.2.2.2⟩
+  | new y P ih => exact ih h
+  | wait P ih => exact ih h
+
 /-- A closed process stays closed when a closed value is substituted for a variable it does
 not have free. -/
 theorem Closed.substVar {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀} (ht : t.Closed)

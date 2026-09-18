@@ -932,6 +932,77 @@ theorem Transition.publish (hfree : FreePub ρ E) {K K' : PreConfig S α ι} (hK
 
 end Transfer
 
+/-! ## The empty publication -/
+
+/-- The publication that publishes nothing. -/
+def Publication.nil : Publication S where
+  dom := ∅
+  img := id
+  inv := id
+  nm m hm := absurd hm (by simp)
+  pub m hm := absurd hm (by simp)
+  arity m hm := absurd hm (by simp)
+  resSort m hm := absurd hm (by simp)
+  inv_img m hm := absurd hm (by simp)
+
+@[simp] theorem publish_nil_eq {τ : S.Srt} (t : Term S α τ) :
+    publish (Publication.nil : Publication S) t = t :=
+  publish_eq_self _ fun f hf => absurd hf (by simp [Publication.nil])
+
+@[simp] theorem Proc.publish_nil_eq (P : Proc S α ι) :
+    P.publish (Publication.nil : Publication S) = P := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => rw [Proc.publish, ihP, ihQ]
+  | repl P ih => rw [Proc.publish, ih]
+  | input u y P ih =>
+    rw [Proc.publish, ih, show Val.publish (Publication.nil : Publication S) u = u from
+      funext fun i => Specification.publish_nil_eq (u i)]
+  | output u v P ih =>
+    rw [Proc.publish, ih, show Val.publish (Publication.nil : Publication S) u = u from
+      funext fun i => Specification.publish_nil_eq (u i),
+      show Val.publish (Publication.nil : Publication S) v = v from
+      funext fun i => Specification.publish_nil_eq (v i)]
+  | ite u v P Q ihP ihQ =>
+    rw [Proc.publish, ihP, ihQ, show Val.publish (Publication.nil : Publication S) u = u from
+      funext fun i => Specification.publish_nil_eq (u i),
+      show Val.publish (Publication.nil : Publication S) v = v from
+      funext fun i => Specification.publish_nil_eq (v i)]
+  | new y P ih => rw [Proc.publish, ih]
+  | wait P ih => rw [Proc.publish, ih]
+
+@[simp] theorem PreConfig.publish_nil_eq [DecidableEq S.Op] (K : PreConfig S α ι) :
+    K.publish (Publication.nil : Publication S) = K := by
+  cases K with
+  | mk N R W =>
+    simp only [PreConfig.publish, PreConfig.mk.injEq]
+    refine ⟨funext fun i => by simp [Publication.nil], ?_, ?_⟩
+    · exact (Multiset.map_congr rfl fun P _ => Proc.publish_nil_eq P).trans (Multiset.map_id' R)
+    · exact (Multiset.map_congr rfl fun P _ => Proc.publish_nil_eq P).trans (Multiset.map_id' W)
+
+theorem Proc.noImg_nil : ∀ P : Proc S α ι, Proc.NoImg (Publication.nil : Publication S) P := by
+  have hval : ∀ (τ : S.Srt) (u : Val S α ι τ),
+      Val.NoImg (Publication.nil : Publication S) u := fun τ u i m hm =>
+    absurd hm (by simp [Publication.nil])
+  intro P
+  induction P with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP, ihQ⟩
+  | repl P ih => exact ih
+  | input u y P ih => exact ⟨hval _ u, ih⟩
+  | output u v P ih => exact ⟨hval _ u, hval _ v, ih⟩
+  | ite u v P Q ihP ihQ => exact ⟨hval _ u, hval _ v, ihP, ihQ⟩
+  | new y P ih => exact ih
+  | wait P ih => exact ih
+
+theorem noImg_nil {K : PreConfig S α ι} :
+    K.NoImg (Publication.nil : Publication S) :=
+  ⟨fun P _ => Proc.noImg_nil P, fun P _ => Proc.noImg_nil P⟩
+
+theorem freePub_nil {E : Rules S α} : FreePub (Publication.nil : Publication S) E where
+  dom m hm := absurd hm (by simp [Publication.nil])
+  img f hf := absurd hf.1 (by simp [Publication.nil])
+
 end Kinds
 
 end Specification

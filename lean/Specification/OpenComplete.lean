@@ -432,6 +432,64 @@ theorem openDivergesStar_of_empty {N : ι → Finset S.Op} {D : Set (Know S α �
 
 end Exhausted
 
+section PubExprs
+
+variable [Kinds S]
+
+/-! ## Theorem 3.10 -/
+
+/-- A public configuration read diagonally builds all its values out of nothing: they are the
+diagonals of public terms. -/
+theorem PreConfig.exprsIn_empty_of_public {L : PreConfig S α Unit} (hL : L.Public) :
+    (L.map fun _ : ι => ()).ExprsIn (∅ : Set (Know S α ι)) := by
+  have hproc : ∀ P : Proc S α Unit, P.Public →
+      (P.map fun _ : ι => ()).ExprsIn (∅ : Set (Know S α ι)) := by
+    have hval : ∀ (τ : S.Srt) (u : Val S α Unit τ), u.Pub →
+        Deducible (diagVars S α ι ∪ ∅) (u.map fun _ : ι => ()) := by
+      intro τ u hu
+      refine Deducible.mono Set.subset_union_left ?_
+      refine (deducible_diagVars_iff).mpr ⟨u (), hu (), ?_⟩
+      funext i
+      simp [dsubst, dsubstVars]
+    intro P
+    induction P with
+    | nil => intro _ k hk; simp [Proc.exprs] at hk
+    | par P Q ihP ihQ =>
+      intro hP k hk
+      rcases hk with h | h
+      · exact ihP hP.1 k h
+      · exact ihQ hP.2 k h
+    | repl P ih => intro hP k hk; exact ih hP k hk
+    | input u y P ih =>
+      intro hP k hk
+      rcases hk with rfl | hk
+      · exact hval _ u hP.1
+      · exact ih hP.2 k hk
+    | output u v P ih =>
+      intro hP k hk
+      rcases hk with rfl | rfl | hk
+      · exact hval _ u hP.1
+      · exact hval _ v hP.2.1
+      · exact ih hP.2.2 k hk
+    | ite u v P Q ihP ihQ =>
+      intro hP k hk
+      rcases hk with rfl | rfl | hk | hk
+      · exact hval _ u hP.1
+      · exact hval _ v hP.2.1
+      · exact ihP hP.2.2.1 k hk
+      · exact ihQ hP.2.2.2 k hk
+    | new y P ih => intro hP k hk; exact ih hP k hk
+    | wait P ih => intro hP k hk; exact ih hP k hk
+  constructor
+  · intro P hP
+    obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
+    exact hproc Q (hL.running Q hQ)
+  · intro P hP
+    obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
+    exact hproc Q (hL.waiting Q hQ)
+
+end PubExprs
+
 /-! ## The invariant of Lemma 3.8 -/
 
 section LocComplete
@@ -844,6 +902,70 @@ theorem locComplete_step [Finite ι] (hinf : PubConstsInfinite S) (hfreenm : Fre
         have hKp : Kp = ⟨Kp.names, Kp.running, Kp.waiting⟩ := by cases Kp; rfl
         rw [hKp]
         exact .next hKw
+
+/-- The induction of Theorem 3.10: along the run, the open semantics keeps up. -/
+theorem openDivergesStar_of_decomp [Finite ι] (hinf : PubConstsInfinite S)
+    (hfreenm : FreeNames E) (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+    {K₀ M : PreConfig S α ι} (hsteps : Transitions E K₀ M) (hdiv : Diverges E M) :
+    ∀ (ρ : Publication S) (D : Set (Know S α ι)) (Kp Ka : PreConfig S α ι),
+      Decomp E ρ D K₀ Kp Ka → OpenDivergesStar E ⟨Kp, D⟩ := by
+  induction hsteps using Relation.ReflTransGen.head_induction_on with
+  | refl => exact fun ρ D Kp Ka hs => ⟨⟨Kp, D⟩, .refl, locComplete_diverges hs hdiv⟩
+  | head hstep hrest ih =>
+    intro ρ D Kp Ka hs
+    obtain ⟨ρ', D', Kp', Ka', hs', hpull⟩ := locComplete_step hinf hfreenm hpubfree hs hstep
+    exact hpull (ih ρ' D' Kp' Ka' hs')
+
+/-- **Theorem 3.10, (i) ⇒ (ii).** If some public configuration makes `𝒦` diverge, then the
+extended configuration `ℐ(𝒦)` reaches a divergent one. -/
+theorem openDivergesStar_of_divergesStar [Finite ι] (hinf : PubConstsInfinite S)
+    (hfreenm : FreeNames E) (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+    {K : PreConfig S α ι} (hcl : K.AllClosed) (hnm : K.AllNamesIn)
+    {L : PreConfig S α Unit} (hL : L.Public) (hLcl : (L.map fun _ : ι => ()).AllClosed)
+    (h : DivergesStar E ((L.map fun _ : ι => ()).comp K)) :
+    OpenDivergesStar E (ExtConfig.of K) := by
+  obtain ⟨M, hsteps, hdivM⟩ := h
+  refine openDivergesStar_of_decomp hinf hfreenm hpubfree hsteps hdivM Publication.nil ∅ K
+    (L.map fun _ : ι => ()) ⟨freePub_nil, ?_, ?_, ?_, noImg_nil, by simp [Publication.nil],
+      by simp, ?_, ?_⟩
+  · rw [PreConfig.publish_nil_eq, PreConfig.comp_comm]
+  · intro i
+    simpa using hL.names ()
+  · exact PreConfig.exprsIn_empty_of_public hL
+  · exact ⟨fun P hP => (Multiset.mem_add.mp hP).elim (fun h => hLcl.1 P h) (fun h => hcl.1 P h),
+      fun P hP => (Multiset.mem_add.mp hP).elim (fun h => hLcl.2 P h) fun h => hcl.2 P h⟩
+  · refine ⟨fun P hP => ?_, fun P hP => ?_⟩ <;>
+    · rcases Multiset.mem_add.mp hP with h | h
+      · exact Proc.Public.namesIn (by
+          first
+          | exact (hL.map (fun _ : ι => ())).running P h
+          | exact (hL.map (fun _ : ι => ())).waiting P h) _
+      · exact Proc.NamesIn.mono (fun i => Finset.subset_union_right)
+          (by first | exact hnm.1 P h | exact hnm.2 P h)
+
+/-- **Theorem 3.10.** For a double configuration `𝒦`, some public configuration makes it
+diverge exactly when the extended configuration `ℐ(𝒦) = 𝒦; ∅` reaches a divergent one. This is
+what removes the quantifier over the attacker: the safety properties of §3.2 become reachability
+for the open semantics. -/
+theorem divergesStar_iff_openDivergesStar [Finite ι] (hinf : PubConstsInfinite S)
+    (hfreenm : FreeNames E) (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+    {K : PreConfig S α ι} (hsimple : K.SimpleNames) (hcl : K.AllClosed) (hnm : K.AllNamesIn) :
+    (∃ L : PreConfig S α Unit, L.Public ∧ (L.map fun _ : ι => ()).AllClosed ∧
+        DivergesStar E ((L.map fun _ : ι => ()).comp K))
+      ↔ OpenDivergesStar E (ExtConfig.of K) := by
+  constructor
+  · rintro ⟨L, hL, hLcl, h⟩
+    exact openDivergesStar_of_divergesStar hinf hfreenm hpubfree hcl hnm hL hLcl h
+  · intro h
+    obtain ⟨P, hPcl, hPpub, hd⟩ := exists_attacker_of_openDivergesStar hsimple hcl h
+    refine ⟨⟨fun _ => ∅, {P}, 0⟩, ⟨fun _ => rfl, ?_, by simp⟩, ⟨?_, by simp⟩, ?_⟩
+    · intro Q hQ
+      obtain rfl := Multiset.mem_singleton.mp hQ
+      exact hPpub
+    · intro Q hQ
+      obtain rfl := Multiset.mem_singleton.mp (by simpa [PreConfig.map] using hQ)
+      exact Proc.ClosedIn.map _ hPcl
+    · simpa [PreConfig.map, Function.comp_def] using hd
 
 end LocComplete
 
