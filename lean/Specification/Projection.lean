@@ -174,6 +174,96 @@ theorem exists_wait_of_map {P : Proc S α ι} {f : ι' → ι} {P' : Proc S α �
 
 end Proc
 
+/-! ## A double object is determined by its projections -/
+
+/-- A double value is its pair of projections. -/
+theorem Val.eq_of_proj {τ : S.Srt} {u v : Val S α Bool τ}
+    (h₁ : u.map (fun _ : Unit => true) = v.map (fun _ : Unit => true))
+    (h₂ : u.map (fun _ : Unit => false) = v.map (fun _ : Unit => false)) : u = v := by
+  funext b
+  cases b
+  · exact congrFun h₂ ()
+  · exact congrFun h₁ ()
+
+/-- **A bi-process is determined by its two projections.** Hence a double configuration with a
+single running process is determined by the pair of simple configurations it projects to,
+which is what makes a diff-equivalence refutable: there is only one candidate witness. -/
+theorem Proc.eq_of_proj {X Y : Proc S α Bool} (h₁ : X.fst = Y.fst) (h₂ : X.snd = Y.snd) :
+    X = Y := by
+  induction X generalizing Y with
+  | nil => cases Y <;> simp_all
+  | par P Q ihP ihQ =>
+    cases Y with
+    | par P' Q' =>
+      simp only [Proc.fst, Proc.snd, Proc.map_par, Proc.par.injEq] at h₁ h₂
+      rw [ihP h₁.1 h₂.1, ihQ h₁.2 h₂.2]
+    | _ => simp_all
+  | repl P ih =>
+    cases Y with
+    | repl P' =>
+      simp only [Proc.fst, Proc.snd, Proc.map_repl, Proc.repl.injEq] at h₁ h₂
+      exact congrArg _ (ih h₁ h₂)
+    | _ => simp_all
+  | input u x P ih =>
+    cases Y with
+    | input u' x' P' =>
+      simp only [Proc.fst, Proc.snd, Proc.map_input, Proc.input.injEq] at h₁ h₂
+      obtain ⟨rfl, rfl, hu, hx, hP⟩ := h₁
+      obtain rfl := eq_of_heq hx
+      obtain ⟨-, -, hu', -, hP'⟩ := h₂
+      rw [Val.eq_of_proj (eq_of_heq hu) (eq_of_heq hu'), ih hP hP']
+    | _ => simp_all
+  | output u v P ih =>
+    cases Y with
+    | output u' v' P' =>
+      simp only [Proc.fst, Proc.snd, Proc.map_output, Proc.output.injEq] at h₁ h₂
+      obtain ⟨rfl, rfl, hu, hv, hP⟩ := h₁
+      obtain ⟨-, -, hu', hv', hP'⟩ := h₂
+      rw [Val.eq_of_proj (eq_of_heq hu) (eq_of_heq hu'),
+        Val.eq_of_proj (eq_of_heq hv) (eq_of_heq hv'), ih hP hP']
+    | _ => simp_all
+  | ite u v P Q ihP ihQ =>
+    cases Y with
+    | ite u' v' P' Q' =>
+      simp only [Proc.fst, Proc.snd, Proc.map_ite, Proc.ite.injEq] at h₁ h₂
+      obtain ⟨rfl, hu, hv, hP, hQ⟩ := h₁
+      obtain ⟨-, hu', hv', hP', hQ'⟩ := h₂
+      rw [Val.eq_of_proj (eq_of_heq hu) (eq_of_heq hu'),
+        Val.eq_of_proj (eq_of_heq hv) (eq_of_heq hv'), ihP hP hP', ihQ hQ hQ']
+    | _ => simp_all
+  | new x P ih =>
+    cases Y with
+    | new x' P' =>
+      simp only [Proc.fst, Proc.snd, Proc.map_new, Proc.new.injEq] at h₁ h₂
+      obtain ⟨rfl, hx, hP⟩ := h₁
+      obtain rfl := eq_of_heq hx
+      obtain ⟨-, -, hP'⟩ := h₂
+      rw [ih hP hP']
+    | _ => simp_all
+  | wait P ih =>
+    cases Y with
+    | wait P' =>
+      simp only [Proc.fst, Proc.snd, Proc.map_wait, Proc.wait.injEq] at h₁ h₂
+      exact congrArg _ (ih h₁ h₂)
+    | _ => simp_all
+
+/-- A double configuration running a single process is determined by its projections. -/
+theorem PreConfig.eq_of_proj_singleton {K K' : PreConfig S α Bool} {X X' : Proc S α Bool}
+    (hK : K.running = {X}) (hK' : K'.running = {X'}) (hw : K.waiting = K'.waiting)
+    (h₁ : K.fst = K'.fst) (h₂ : K.snd = K'.snd) : K = K' := by
+  obtain ⟨N, Pe, Pa⟩ := K
+  obtain ⟨N', Pe', Pa'⟩ := K'
+  simp only [PreConfig.fst, PreConfig.snd, PreConfig.map, PreConfig.mk.injEq] at h₁ h₂ ⊢
+  refine ⟨funext fun b => ?_, ?_, hw⟩
+  · cases b
+    · exact congrFun h₂.1 ()
+    · exact congrFun h₁.1 ()
+  · subst hK
+    subst hK'
+    rw [Proc.eq_of_proj (X := X) (Y := X') ?_ ?_]
+    · simpa [Proc.fst] using h₁.2.1
+    · simpa [Proc.snd] using h₂.2.1
+
 /-! ## Divergence and reindexing -/
 
 /-- Divergence survives a *surjective* reindexing: the two components that disagree have to
