@@ -228,6 +228,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/OpenSound.lean` | §3.3.2 | **Lemma 3.9** (local soundness) and **Theorem 3.10, (ii) ⇒ (i)** |
 | `Specification/Publication.lean` | §3.3.2 | the relation `≼pub_n`: replacing the attacker's names by free public constants, and the transfer of `→` and `↑` along it |
 | `Specification/OpenComplete.lean` | §3.3.2 | **Lemma 3.8** (local completeness) and **Theorem 3.10** |
+| `Specification/OpenShape.lean` | §3.3.2 | **Lemma 3.11**: the shape of the attacker, and the diagonal configurations that cannot diverge |
 
 ## Status
 
@@ -490,6 +491,33 @@ of each sort (`PubConstsInfinite`), and the configuration well formed with simpl
 Definition 3.1 had to be proved preserved along the way, both halves (`Transition.wellFormed`):
 the (new) case of Lemma 3.8(2) needs to know that a name fresh for `ℰ` really occurs nowhere.
 
+### Lemma 3.11: the shape of the attacker
+
+Lemma 3.11 says the attacker of Theorem 3.10 can be taken to be a *single sequential* process
+`C_L[wait. c(x₁) … c(xₙ). if u = v then 0 else 0]`, `C_L` built from `u(x)` and `ū⟨v⟩`
+instructions only. The thesis proves it in one sentence, *"étant donné la forme de `P` et la
+sémantique du `wait`, la preuve de (ii) ⇒ (i), à l'aide du lemme 3.9, montre l'existence d'un
+contexte `L` de la forme voulue"*. Two of its ingredients are proved.
+
+* **The shape Lemma 3.9 builds.** `AttackerShape` records it: a chain of `ū⟨v⟩`, `u(x)` and
+  `wait` prefixes ending in `0`, in `if u = v then 0 else 0`, or in the broadcast `new y. ū⟨y⟩`
+  of a fresh name — one base case per divergence rule of Table 3.5, one prefix per transition
+  rule. It is now a field of `Attacks`, re-established in every case of Lemma 3.9, and
+  `exists_attacker_of_openDivergesStar` and `exists_shaped_attacker` carry it out.
+
+* **Why there is a `wait`.** A value is *diagonal* when its components are all the same term,
+  which is what a `diff`-free process has; two diagonal values never disagree
+  (`not_div_of_diag`), so a configuration whose running processes are diagonal cannot diverge
+  (`not_diverges_of_diag`, `not_openDiverges_of_diag`), and diagonality is preserved by every
+  rule *but* (next) (`Transition.diag`, `OpenTransition.diag`). `Proc.Diag` deliberately does not
+  look under a `wait`, which is exactly what makes it hold of
+  `P* = C[Q | wait. new x. c̄⟨diff[t,x]⟩]`, whose only `diff` sits there (`diag_starProc`).
+  Hence a divergence of `P*` has to pass through a phase change
+  (`exists_next_of_divergesStar`, `exists_next_of_openDivergesStar`), and
+  `exists_next_of_not_hiddenOffline` states that from the hypothesis of Lemma 3.11 itself: if the
+  secret is not hidden off-line for `≈diff`, some simple attacker makes `𝒦(P*)` diverge and the
+  divergence crosses a phase change.
+
 ## What §3.1 and §3.2 do not cover yet
 
 * The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, relating configurations that restrict
@@ -498,9 +526,6 @@ the (new) case of Lemma 3.8(2) needs to know that a name fresh for `ℰ` really 
   configuration, so what the statement expresses is that `≈sel` is preserved by renaming both
   sides, which is what "la diff-équivalence est stable par renommage" says. The general form
   would need the double names of §3.1.4 with their partial-injection condition.
-* `PreConfig.WellFormed` (Definition 3.1) is only half proved preserved: `Transition.allClosed`
-  shows the processes stay closed, which is what the substitution cases of Lemma 3.9 need. That
-  the names stay restricted is not proved; nothing so far uses it.
 * **The strictness of the inclusions of Theorem 3.4**, partly. `Specification/Examples.lean`
   proves that the chain is not vacuous and not trivial: `≈diff` is reflexive, witnessed by the
   diagonal double configuration, which never diverges (`noDiv_diag`, `diffEquiv_refl`); and
@@ -528,20 +553,40 @@ the (new) case of Lemma 3.8(2) needs to know that a name fresh for `ℰ` really 
   primitive tables of §3.1.3.
 * **Proposition 3.6** (all four equivalences give the same notion of off-line hiding). The
   thesis proves it from Lemma 3.11 of §3.3, which it admits at that point; the formalisation
-  waits for §3.3 for the same reason.
+  waits for the two refinements of Lemma 3.11's shape listed under "Next steps".
 * **Definition 3.8** (authentication). It quantifies over monitor processes `T_inj` and
   `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
 
 ## Next steps
 
-**Lemma 3.11 and Proposition 3.6.** Lemma 3.11 refines the attacker of Theorem 3.10 (ii) ⇒ (i) to
-the shape `C_L[wait. c(x₁)…c(xₙ). if u = v then 0 else 0]` with `C_L` built only from sends and
-receives. The construction in Lemma 3.9 already produces exactly those shapes — a chain of
-`M̄⟨N⟩.`, `M(x).` and `wait.` prefixes ending in one of four base cases — so what is needed is to
-carry the shape as a predicate through `Attacks`, plus the argument that in the situation of
-Lemma 3.11 the base case that fires is the test. Proposition 3.6 then follows, and with it §3.2's
-Definition 3.9 becomes independent of which of the four equivalences is used.
+**What Lemma 3.11 still needs.** Two refinements of the shape, both about what happens *after*
+the phase change, and both true for `P*` for the same reason. Since `P = C[Q]` has no `wait`, the
+only processes a phase change can promote are the copies — one per replication of `C` — of
+`new x. c̄⟨diff[t,x]⟩`. So the configuration that follows the phase change has no reception and
+no test, and every channel it does have is the public constant `c`:
 
-Then §3.4's symbolic semantics and §3.5's decidability results.
+* **The base case is the test.** Of the four rules of Table 3.5, (div-recv) needs a reception and
+  (div-comm)/(div-test), inside (inner), need a reception or a test, so none of them can fire;
+  (div-send) is left, and its channel `c` is deducible, so it collapses to (div-static) on the
+  same two values. Hence the base case of `AttackerShape` that fires is `test`.
+* **Only receptions after the `wait`, and only one `wait`.** For the same reason (recv) cannot
+  fire either, so the attacker's remaining prefixes are all receptions, on `c`; and the waiting
+  multiset is empty from then on, so (next) can never fire again.
+
+Formalising this means an invariant on the processes a phase change can promote — carried under
+the `wait`, so through the substitutions that instantiate `t` along the run — and a version of
+Lemma 3.9 parameterised by the shape predicate, so that the prefix before the `wait` and the
+receptions after it can carry different ones.
+
+Two smaller gaps are recorded in `Specification/OpenShape.lean`: `NoDiv` quantifies over public
+*pre-*configurations, while Theorem 3.10 needs the attacker closed as Definition 3.1 asks; the
+two agree by substituting distinct fresh free public constants for the attacker's free variables
+(§3.1.1's assumption, used a second time, `Preliminaires.conv_replaceConsts` being the tool), and
+that substitution is not formalised. And `𝒦(P*)` is a double configuration with simple names only
+when the two projections of `P*` mention the same names, which `starConfig` takes as a hypothesis.
+
+**Proposition 3.6** follows from Lemma 3.11 in full, and with it §3.2's Definition 3.9 becomes
+independent of which of the four equivalences is used. Then §3.4's symbolic semantics and §3.5's
+decidability results.
 
 
