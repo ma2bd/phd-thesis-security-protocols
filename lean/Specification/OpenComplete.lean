@@ -220,7 +220,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
 /-- The invariant of Lemma 3.8: once the attacker's own names are published, the configuration
 `𝒦` splits into the part `𝒦₁` that the open semantics tracks and an attacker part `𝒦₂` which
 restricts no name and whose values the attacker can build from what it knows. -/
-structure Split (ρ : Publication S) (D : Set (Know S α ι))
+structure Decomp (ρ : Publication S) (D : Set (Know S α ι))
     (K Kp Ka : PreConfig S α ι) : Prop where
   /-- `𝒦 ≼pub_n 𝒦₁ | 𝒦₂`. -/
   eq : K.publish ρ = Kp.comp Ka
@@ -316,7 +316,7 @@ variable [∀ τ : S.Srt, Infinite (α τ)]
 attacker, the open semantics accounts for it: by (div-comm)/(div-test), by (div-recv) or
 (div-send), or by (div-static). -/
 theorem locComplete_diverges {ρ : Publication S} (hfree : FreePub ρ E)
-    {D : Set (Know S α ι)} {K Kp Ka : PreConfig S α ι} (hs : Split ρ D K Kp Ka)
+    {D : Set (Know S α ι)} {K Kp Ka : PreConfig S α ι} (hs : Decomp ρ D K Kp Ka)
     (h : Diverges E K) : OpenDiverges E ⟨Kp, D⟩ := by
   have hclp : (Kp.comp Ka).AllClosed := hs.eq ▸ hs.allClosed.publish ρ
   refine locComplete_diverges_aux hs.exprs
