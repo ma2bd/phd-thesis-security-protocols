@@ -7,4 +7,5 @@ import Specification.Renaming
 import Specification.Safety
 import Specification.SecurityProperties
 import Specification.Examples
+import Specification.Open
 import Specification.Handshake
