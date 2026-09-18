@@ -147,6 +147,25 @@ theorem exists_fresh_name (F : Finset S.Op) (τ : S.Srt) :
       => n.1) (fun a _ b _ hab => Subtype.ext hab))
   exact ⟨n.1, n.2.1, n.2.2, fun hc => hn (Finset.mem_preimage.mpr hc)⟩
 
+/-- §3.1.1's remaining assumption, made "pour des raisons techniques": `ℱpub` contains
+infinitely many constants of each sort. It is not a field of `Kinds` because nothing up to
+§3.3.1 uses it — the relation `≼pub_n` of §3.3.2 is where it becomes necessary — and because the
+signatures of the examples need not satisfy it. -/
+def PubConstsInfinite (S : Signature) [Kinds S] : Prop :=
+  ∀ τ : S.Srt, Infinite {f : S.Op // Kinds.Pub f ∧ S.arity f = 0 ∧ S.resSort f = τ}
+
+/-- Under that assumption a public constant of a given sort can always be chosen fresh, which
+is what "une constante libre publique n'apparaissant pas dans `𝒦₁`" asks for. -/
+theorem exists_fresh_pubConst (hinf : PubConstsInfinite S) (F : Finset S.Op) (τ : S.Srt) :
+    ∃ c : S.Op, Kinds.Pub c ∧ S.arity c = 0 ∧ S.resSort c = τ ∧ c ∉ F := by
+  classical
+  have := hinf τ
+  obtain ⟨c, hc⟩ :=
+    Infinite.exists_notMem_finset
+      (F.preimage (fun c : {f : S.Op // Kinds.Pub f ∧ S.arity f = 0 ∧ S.resSort f = τ} => c.1)
+        (fun a _ b _ hab => Subtype.ext hab))
+  exact ⟨c.1, c.2.1, c.2.2.1, c.2.2.2, fun hmem => hc (Finset.mem_preimage.mpr hmem)⟩
+
 /-- A public term: neither names nor private symbols occur in it (§3.1.1). -/
 def PubTerm {τ : S.Srt} (t : Term S α τ) : Prop := ∀ f, Occurs f t → Kinds.Pub f
 

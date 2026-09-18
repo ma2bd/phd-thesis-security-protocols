@@ -226,6 +226,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Handshake.lean` | §3.1.1, §3.2, Example 3.5 | a concrete signature and theory, a model of it, and **the dictionary attack on the Handshake keys** |
 | `Specification/Open.lean` | §3.3.1 | deducibility from the attacker's knowledge, extended configurations, the open semantics of Tables 3.4 and 3.5, and instantiation of a simple process by a history |
 | `Specification/OpenSound.lean` | §3.3.2 | **Lemma 3.9** (local soundness) and **Theorem 3.10, (ii) ⇒ (i)** |
+| `Specification/Publication.lean` | §3.3.2 | the relation `≼pub_n`: replacing the attacker's names by free public constants, and the transfer of `→` and `↑` along it |
 
 ## Status
 
@@ -461,14 +462,32 @@ half that needs the relation `≼pub_n` of §3.3.2: the attacker's own restricte
 by fresh *free public constants*, so that the configuration alongside `𝒦` keeps an empty name
 set and its terms stay in `ℱpub[𝒳¹ ∪ 𝒮]`. Formalising it needs
 
-* the assumption §3.1.1 makes "pour des raisons techniques" and nothing before §3.3.2 uses:
-  **`ℱpub` contains infinitely many free constants of each sort**, so that "une constante libre
-  publique n'apparaissant pas dans `𝒦₁`" exists. `Kinds` does not record it yet, precisely
-  because nothing needed it; note that the cut-down signature of `Handshake.lean` does not satisfy
-  it either (it has the one public constant `c`), where Example 3.1 supplies the family `ℱ_c`;
-* the transfer of `→` and `↑` along `≼pub_n`, which is chapter 2's `conv_replaceConsts` used in
-  both directions (as `Renaming.lean` does for renamings, except that `≼pub_n` is not a bijection
-  of the signature, so the two directions need the names *and* the target constants free in `E`).
+`Specification/Publication.lean` supplies the machinery. A `Publication` is the thesis' `ρ`: a
+finite set of names, each sent injectively to a free public constant. `publish` and `unpublish`
+are the two replacements of free constants, `unpublish_publish` is their round trip on terms that
+do not already mention the published constants, and `conv_publish_iff` is the consequence chapter
+2 gives: `=_E` is both preserved *and reflected*, which is what the rules (test-2) and (div-*)
+need, since they assert a *failure* of `=_E`. `Transition.publish` and `Diverges.publish` transfer
+the semantics, and `Transition.noImg` is the invariant that no rule ever introduces a published
+constant — the only symbol the semantics creates is a name. `PubConstsInfinite` records the
+assumption §3.1.1 makes "pour des raisons techniques" and nothing before §3.3.2 uses, that `ℱpub`
+contains infinitely many constants of each sort, with `exists_fresh_pubConst` the freshness it
+buys. (The cut-down signature of `Handshake.lean` does not satisfy it — it has the one public
+constant `c` — where Example 3.1 supplies the family `ℱ_c`; nothing in the dictionary attack
+depends on it.)
+
+**Lemma 3.8 itself** is what remains. Three things it still needs:
+
+* the round trip at the level of processes and configurations, which is the term-level one
+  applied pointwise;
+* inverting the decomposition `𝒦ρ = 𝒦₁ | 𝒦₂` at a `cons`: given that the diverging pair of
+  processes sits in `𝒦ρ`, deciding whether each of the two lies in `𝒦₁` or in `𝒦₂` is a
+  multiset-addition inversion, and it is what the "selon son positionnement" of the thesis' proof
+  amounts to;
+* choosing the fresh public constant of the (new)-inside-`𝒦₂` case *fresh for the configuration*,
+  which needs the finitely many symbols of a configuration as a `Finset` — and hence `ι` finite,
+  a cost of keeping the development generic in `ι` that only shows up here. §3.3 is about double
+  configurations, so `[Fintype ι]` is the honest hypothesis.
 
 With both halves, Theorem 3.10 gives Lemma 3.11 and then Proposition 3.6. After that, §3.4's
 symbolic semantics and §3.5's decidability results.
