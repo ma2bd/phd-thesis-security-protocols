@@ -107,6 +107,31 @@ def fill : Ctx S α ι → Proc S α ι → Proc S α ι
   | .new x C, P => .new x (C.fill P)
   | .wait C, P => .wait (C.fill P)
 
+/-- Reindexing the components of a context, like `Proc.map`. -/
+def map (f : ι' → ι) : Ctx S α ι → Ctx S α ι'
+  | .hole => .hole
+  | .parL C Q => .parL (C.map f) (Q.map f)
+  | .parR Q C => .parR (Q.map f) (C.map f)
+  | .repl C => .repl (C.map f)
+  | .input u x C => .input (u.map f) x (C.map f)
+  | .output u v C => .output (u.map f) (v.map f) (C.map f)
+  | .iteL u v C Q => .iteL (u.map f) (v.map f) (C.map f) (Q.map f)
+  | .iteR u v Q C => .iteR (u.map f) (v.map f) (Q.map f) (C.map f)
+  | .new x C => .new x (C.map f)
+  | .wait C => .wait (C.map f)
+
+@[simp] theorem map_id (C : Ctx S α ι) : C.map id = C := by
+  induction C <;> simp_all [map]
+
+@[simp] theorem map_map (f : ι' → ι) (g : ι'' → ι') (C : Ctx S α ι) :
+    (C.map f).map g = C.map (f ∘ g) := by
+  induction C <;> simp_all [map, Function.comp_def]
+
+/-- Reindexing commutes with filling the hole. -/
+theorem map_fill (f : ι' → ι) (C : Ctx S α ι) (P : Proc S α ι) :
+    (C.map f).fill (P.map f) = (C.fill P).map f := by
+  induction C <;> simp_all [map, fill]
+
 /-- `scope(C)`: the variables the context binds at its hole (§3.2). -/
 def scope : Ctx S α ι → Set (Sigma α)
   | .hole => ∅
