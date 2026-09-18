@@ -227,7 +227,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Open.lean` | §3.3.1 | deducibility from the attacker's knowledge, extended configurations, the open semantics of Tables 3.4 and 3.5, and instantiation of a simple process by a history |
 | `Specification/OpenSound.lean` | §3.3.2 | **Lemma 3.9** (local soundness) and **Theorem 3.10, (ii) ⇒ (i)** |
 | `Specification/Publication.lean` | §3.3.2 | the relation `≼pub_n`: replacing the attacker's names by free public constants, and the transfer of `→` and `↑` along it |
-| `Specification/OpenComplete.lean` | §3.3.2 | **Lemma 3.8(1)** (local completeness, divergence), and the case (next) that the thesis omits |
+| `Specification/OpenComplete.lean` | §3.3.2 | **Lemma 3.8** (local completeness) and **Theorem 3.10** |
 
 ## Status
 
@@ -243,10 +243,11 @@ relation and equality are pre-congruences, unions of them are, `(∼₁∼₂) �
 are the reflexive and transitive closures. Hence `≈b` and `≈bf` are equivalence relations
 (`barbedCong_refl`, `BarbedCong.symm`, `BarbedCong.trans`, and their strong counterparts).
 
-**The open semantics** (`Specification/Open.lean`, `Specification/OpenSound.lean`): Tables 3.4
-and 3.5, **Lemma 3.9** (local soundness) and the implication **(ii) ⇒ (i) of Theorem 3.10** —
-from an open divergence of `ℐ(𝒦)`, an actual simple public closed process `P` with `P | 𝒦 ⇑`
-(`exists_attacker_of_openDivergesStar`). See "The open semantics" below.
+**Theorem 3.10** (`divergesStar_iff_openDivergesStar`): for a double configuration `𝒦`, some
+public configuration makes it diverge exactly when the extended configuration `ℐ(𝒦) = 𝒦; ∅`
+reaches a divergent one. Both directions, from **Lemma 3.9** (local soundness) and **Lemma 3.8**
+(local completeness). This is what removes the quantifier over the attacker. See "The open
+semantics" below.
 
 **Definition 3.1** (`Transition.wellFormed`): the semantics keeps a configuration well formed.
 Both halves: the processes stay closed, the rules (comm) and (new) substituting a *closed* value
@@ -456,14 +457,11 @@ Two things the thesis leaves out, both found while formalising it:
 * **Definition 3.8** (authentication). It quantifies over monitor processes `T_inj` and
   `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
 
-## Next steps
+### Local completeness and the relation `≼pub_n`
 
-**Local completeness (Lemma 3.8) and the implication (i) ⇒ (ii) of Theorem 3.10.** This is the
-half that needs the relation `≼pub_n` of §3.3.2: the attacker's own restricted names are replaced
-by fresh *free public constants*, so that the configuration alongside `𝒦` keeps an empty name
-set and its terms stay in `ℱpub[𝒳¹ ∪ 𝒮]`. Formalising it needs
-
-`Specification/Publication.lean` supplies the machinery. A `Publication` is the thesis' `ρ`: a
+The completeness half needs `≼pub_n`: the attacker's own restricted names are replaced by fresh
+*free public constants*, so that the configuration alongside `𝒦` keeps an empty name set and its
+terms stay in `ℱpub[𝒳¹ ∪ 𝒮]`. `Specification/Publication.lean` supplies the machinery. A `Publication` is the thesis' `ρ`: a
 finite set of names, each sent injectively to a free public constant. `publish` and `unpublish`
 are the two replacements of free constants, `unpublish_publish` is their round trip on terms that
 do not already mention the published constants, and `conv_publish_iff` is the consequence chapter
@@ -509,25 +507,41 @@ Theorem 3.4 ("comme 𝒦 est sans divergence, 𝒦' l'est également"), the case
 and now Lemma 3.8. In each the culprit is that (next) discards the *attacker's* running processes
 along with the protocol's.
 
-### What Lemma 3.8(2) still needs
+### Lemma 3.8(2) and Theorem 3.10
 
-Everything it rests on is in place; what is left is the assembly.
+`locComplete_step` is Lemma 3.8(2), by the case analysis `Transition.comp_inv` supplies: a
+transition of `𝒦₁ | 𝒦₂` happens inside one of the two, creates a name there, is a (comm) across
+them, or is the phase change (`CompStep`). The two interesting cases:
 
-* `Transition.comp_inv` inverts a transition of `𝒦₁ | 𝒦₂` into the four possibilities that
-  `CompStep` names — inside `𝒦₁`, inside `𝒦₂`, a (comm) across the two, and (next) — which is the
-  shape the case analysis wants;
-* `Transition.exprsIn`: every rule *but* (new) keeps the attacker's values deducible from `𝒮`.
-  (new) is the exception because it puts a *name* into the process, which the attacker cannot
-  build — exactly why §3.3.2 publishes it;
-* for the (new)-inside-`𝒦₂` step, `Publication.cons` extends the publication by one name, with
-  `publish_cons_of_not_occurs`, `publish_cons_nameTerm` and `occurs_of_occurs_publish` (publishing
-  introduces no name, so the created one is absent from the published attacker). The new public
-  constant has to be chosen fresh *for the configuration*, whence `PreConfig.symbols` and `ι`
-  finite: a cost of keeping the development generic in `ι` which shows up nowhere else, and
-  harmless since §3.3 is about double configurations.
+* a (comm) across the two is where the open rules (recv) and (send) come from, the message and
+  the channel being deducible because the attacker's running processes are closed and their values
+  lie in `ℱpub[𝒳¹ ∪ 𝒮]` (`Deducible.of_closed` is what discards the `𝒳¹`);
+* a (new) *inside the attacker* is the one case that changes the publication.
+  `Publication.cons` extends it by that name, sent to a public constant chosen fresh for the
+  configuration — whence `PreConfig.symbols` and `ι` finite, a cost of keeping the development
+  generic in `ι` that shows up nowhere else and is harmless for double configurations.
+  `PreConfig.publish_cons_eq` is what makes it compose: publishing one more name is publishing,
+  then publishing that one. Everywhere else `Transition.exprsIn` applies, and its statement
+  records the asymmetry: every rule *but* (new) keeps the attacker's values deducible, (new) being
+  the exception because it puts a *name* into the process, which the attacker cannot build.
 
-The remaining assembly is Lemma 3.8(2) itself — five `CompStep` cases, with the `𝒦₂` one split on
-whether the rule was a (new) — then Theorem 3.10, Lemma 3.11 and Proposition 3.6.
+`divergesStar_iff_openDivergesStar` is Theorem 3.10. Its hypotheses are the ones §3.1.1 and §3.3.2
+ask for: the names free in `E` (`FreeNames`), the public constants free in `E` and infinitely many
+of each sort (`PubConstsInfinite`), and the configuration well formed with simple names.
 
-With both halves, Theorem 3.10 gives Lemma 3.11 and then Proposition 3.6. After that, §3.4's
-symbolic semantics and §3.5's decidability results.
+Definition 3.1 had to be proved preserved along the way, both halves (`Transition.wellFormed`):
+the (new) case of Lemma 3.8(2) needs to know that a name fresh for `ℰ` really occurs nowhere.
+
+## Next steps
+
+**Lemma 3.11 and Proposition 3.6.** Lemma 3.11 refines the attacker of Theorem 3.10 (ii) ⇒ (i) to
+the shape `C_L[wait. c(x₁)…c(xₙ). if u = v then 0 else 0]` with `C_L` built only from sends and
+receives. The construction in Lemma 3.9 already produces exactly those shapes — a chain of
+`M̄⟨N⟩.`, `M(x).` and `wait.` prefixes ending in one of four base cases — so what is needed is to
+carry the shape as a predicate through `Attacks`, plus the argument that in the situation of
+Lemma 3.11 the base case that fires is the test. Proposition 3.6 then follows, and with it §3.2's
+Definition 3.9 becomes independent of which of the four equivalences is used.
+
+Then §3.4's symbolic semantics and §3.5's decidability results.
+
+
