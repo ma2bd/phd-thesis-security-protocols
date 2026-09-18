@@ -2483,9 +2483,13 @@ normale et ouverte à l'aide des deux lemmes techniques suivants.
 \begin{lem}[Correction locale% de la sémantique ouverte
   ] \label{lem:corr_loc} Soit $\calI = \calK;\,\calS$ une configuration double
   étendue et $\sigma$ une substitution partielle close à valeurs dans
-  les termes doubles, telle que $\calS \subseteq
-  \calFpub[\im(\sigma)]$, \emph{i.e.} tous les éléments de $\calS$ sont
-  engendrés par l'image de $\sigma$.
+  les termes doubles, telle que $\im(\sigma) \subseteq \calS \subseteq
+  \calFpub[\im(\sigma)]$, \emph{i.e.} $\sigma$ nomme des éléments de $\calS$ et
+  tous les éléments de $\calS$ sont engendrés par l'image de $\sigma$. (La
+  seconde inclusion sert à construire $P$ à partir de $\calS$; la première
+  est nécessaire en sens inverse, pour que les expressions de $P\sigma$,
+  qui sont obtenues en instanciant des variables du domaine de $\sigma$,
+  appartiennent bien à $\calFpub[\calX^1 \cup \calS]$.)
 
   \begin{enumerate}[(1)]
   \item Si $\calI \uparrow_o$, alors il existe un processus
@@ -2534,11 +2538,24 @@ normale et ouverte à l'aide des deux lemmes techniques suivants.
   \item On distingue plusieurs cas selon la règle utilisée pour la transition
     $\calK;\calS \rightarrow_o \calK';\calS'$.
     \begin{itemize}
-    \item Le cas des règles autres que (wait), (recv) et (send) est
+    \item Le cas des règles autres que (next), (recv) et (send) est
       clair: on prend $\sigma'=\sigma$ et pour tout processus $P'$
-      vérifiant les conditions du lemme, $P = P'$.
-    \item Concernant la règle (wait), on prend $\sigma'=\sigma$ et pour
-      tout processus $P'$, $P = \pwait.P'$.
+      vérifiant les conditions du lemme, $P = P'$. C'est en particulier le
+      cas de la règle (wait), qui ne touche pas au processus de
+      l'attaquant: $\calK\,|\,P'\sigma \rightarrow \calK'\,|\,P'\sigma$.
+    \item Concernant la règle (next), on prend $\sigma'=\sigma$ et pour
+      tout processus $P'$, $P = \pwait.P'$. En effet, (next) supprime les
+      processus en cours d'exécution, y compris celui de l'attaquant, de
+      sorte que $\calK\,|\,P'\sigma$ n'atteint pas
+      $\calK'\,|\,P'\sigma$; avec $P = \pwait.P'$, l'attaquant passe
+      d'abord dans le multi-ensemble des processus en attente par la règle
+      (wait), et le changement de phase le rend ensuite:
+      \[\calK\,|\,\pwait.P'\sigma \;\rightarrow\;
+      \calE;\,\calPe;\,\{P'\sigma\}\uplus\calPa \;\rightarrow\;
+      \calK'\,|\,P'\sigma.\]
+      (Il s'agit du même point que dans la preuve du
+      théorème~\ref{th:equiv_incl}, où l'attaquant doit être reconditionné
+      pour la même raison.)
     \item Dans le cas de (recv), on prend $\sigma'=\sigma$; avec les
       notations de la règle, soit $M,N \in \calFpub[\dom(\sigma)]$ tels
       que $M\sigma = t$ et $N\sigma = v$; pour tout processus $P'$, on
