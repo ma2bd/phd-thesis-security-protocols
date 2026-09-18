@@ -26,6 +26,21 @@ open Preliminaires
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+/-- Two replacements agreeing on the symbols of a term act on it the same way. -/
+theorem replaceConsts_congr {g g' : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    {τ : S.Srt} {t : Term S α τ} (h : ∀ f, Occurs f t → g f = g' f) :
+    replaceConsts g t = replaceConsts g' t := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    have hf' := h f (Occurs.head hf ts)
+    cases hg : g f with
+    | some u =>
+      rw [replaceConsts_app_some hg hf ts, replaceConsts_app_some (hf'.symm.trans hg) hf ts]
+    | none =>
+      rw [replaceConsts_app_none hg hf ts, replaceConsts_app_none (hf'.symm.trans hg) hf ts]
+      exact congrArg _ (funext fun i => ih i fun g₀ hg₀ => h g₀ (Occurs.arg ts i hg₀))
+
 section Kinds
 
 variable [Kinds S]
@@ -225,6 +240,95 @@ theorem conv_publish_iff (hfree : FreePub ρ E) {τ : S.Srt} {s t : Term S α τ
 
 end Conv
 
+/-! ## Comparing two publications -/
+
+theorem toConsts_eq_of_agree {ρ ρ' : Publication S} {f : S.Op}
+    (hdom : f ∈ ρ.dom ↔ f ∈ ρ'.dom) (himg : f ∈ ρ.dom → ρ.img f = ρ'.img f) :
+    ρ.toConsts α f = ρ'.toConsts α f := by
+  by_cases hf : f ∈ ρ.dom
+  · rw [ρ.toConsts_eq_some α hf, ρ'.toConsts_eq_some α (hdom.mp hf)]
+    exact congrArg some (app_eq_app_of_eq (himg hf) (ρ'.arity f (hdom.mp hf)) _ _ _ _)
+  · rw [ρ.toConsts_eq_none α hf, ρ'.toConsts_eq_none α fun hc => hf (hdom.mpr hc)]
+
+/-- Two publications agreeing on the symbols of a term publish it the same way. -/
+theorem publish_congr {ρ ρ' : Publication S} {τ : S.Srt} {t : Term S α τ}
+    (h : ∀ f, Occurs f t → ρ.toConsts α f = ρ'.toConsts α f) :
+    publish ρ t = publish ρ' t := replaceConsts_congr h
+
+/-! ## Publishing one more name -/
+
+section Cons
+
+variable [DecidableEq S.Op]
+
+/-- The publication extended by sending one more name `n` to a fresh public constant `c`. This
+is the step of Lemma 3.8 that deals with a `new` executed by the attacker. -/
+def Publication.cons (ρ : Publication S) {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
+    (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n) (hnd : n ∉ ρ.dom)
+    (hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c) : Publication S where
+  dom := insert n ρ.dom
+  img := fun f => if f = n then c else ρ.img f
+  inv := fun f => if f = c then n else ρ.inv f
+  nm m hm := by
+    rcases Finset.mem_insert.mp hm with rfl | hm'
+    · exact hn
+    · exact ρ.nm m hm'
+  pub m hm := by
+    rcases Finset.mem_insert.mp hm with rfl | hm'
+    · simpa using hc
+    · rw [ite_eq_right fun (hcc : m = n) => hnd (hcc ▸ hm')]
+      exact ρ.pub m hm'
+  arity m hm := by
+    rcases Finset.mem_insert.mp hm with rfl | hm'
+    · simpa using harity
+    · rw [ite_eq_right fun (hcc : m = n) => hnd (hcc ▸ hm')]
+      exact ρ.arity m hm'
+  resSort m hm := by
+    rcases Finset.mem_insert.mp hm with rfl | hm'
+    · simpa using hres
+    · rw [ite_eq_right fun (hcc : m = n) => hnd (hcc ▸ hm')]
+      exact ρ.resSort m hm'
+  inv_img m hm := by
+    rcases Finset.mem_insert.mp hm with rfl | hm'
+    · simp
+    · rw [ite_eq_right fun (hcc : m = n) => hnd (hcc ▸ hm'), ite_eq_right (hcd m hm'),
+        ρ.inv_img m hm']
+
+variable (ρ : Publication S) {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
+  (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n) (hnd : n ∉ ρ.dom)
+  (hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c)
+
+@[simp] theorem Publication.cons_dom :
+    (ρ.cons hn hc harity hres hnd hcd).dom = insert n ρ.dom := rfl
+
+theorem Publication.cons_img_of_ne {f : S.Op} (hf : f ≠ n) :
+    (ρ.cons hn hc harity hres hnd hcd).img f = ρ.img f := ite_eq_right hf
+
+@[simp] theorem Publication.cons_img_self :
+    (ρ.cons hn hc harity hres hnd hcd).img n = c := ite_eq_left rfl
+
+/-- Extending the publication does not change how a term avoiding the new name is
+published. -/
+theorem publish_cons_of_not_occurs {τ : S.Srt} {t : Term S α τ} (ht : ¬ Occurs n t) :
+    publish (ρ.cons hn hc harity hres hnd hcd) t = publish ρ t := by
+  refine publish_congr fun f hf => (toConsts_eq_of_agree ?_ ?_).symm
+  · have hfn : f ≠ n := fun hcc => ht (hcc ▸ hf)
+    simp [Publication.cons_dom, hfn]
+  · intro hfd
+    have hfn : f ≠ n := fun hcc => ht (hcc ▸ hf)
+    exact (Publication.cons_img_of_ne ρ hn hc harity hres hnd hcd hfn).symm
+
+/-- And it publishes the new name as the new constant. -/
+theorem publish_cons_nameTerm {τ : S.Srt} (hτ : S.resSort n = τ) :
+    publish (ρ.cons hn hc harity hres hnd hcd) (nameTerm hn hτ : Term S α τ)
+      = constTerm harity (hres.trans hτ) := by
+  subst hτ
+  rw [nameTerm, constTerm,
+    publish_app_mem (ρ.cons hn hc harity hres hnd hcd) (Finset.mem_insert_self _ _) rfl]
+  exact app_eq_app_of_eq (by simp) harity _ _ _ _
+
+end Cons
+
 /-! ## Publishing values, processes and configurations -/
 
 /-- Publishing the names of a value. -/
@@ -324,6 +428,58 @@ noncomputable def PreConfig.publish (ρ : Publication S) (K : PreConfig S α ι)
     (K.publish ρ).waiting = K.waiting.map (Proc.publish ρ) := rfl
 
 end Config
+
+/-! ## Publishing keeps the processes closed -/
+
+section Closed
+
+variable [DecidableEq (Sigma α)]
+
+theorem varFinset_publish_subset {τ : S.Srt} (t : Term S α τ) :
+    (publish ρ t).varFinset ⊆ t.varFinset := by
+  induction t with
+  | var x => exact subset_rfl
+  | app f hf ts ih =>
+    subst hf
+    by_cases hmem : f ∈ ρ.dom
+    · rw [publish_app_mem ρ hmem]
+      simp
+    · rw [publish_app_notMem ρ hmem, Term.varFinset_app, Term.varFinset_app]
+      exact Finset.biUnion_subset_biUnion_of_subset_left _ (fun i _ => Finset.mem_univ i)
+        |>.trans (Finset.biUnion_mono fun i _ => ih i)
+
+theorem Proc.ClosedIn.publish {V : Set (Sigma α)} {P : Proc S α ι} (h : P.ClosedIn V) :
+    (P.publish ρ).ClosedIn V := by
+  induction P generalizing V with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih h
+  | input u y P ih =>
+    exact ⟨fun i => subset_trans (Finset.coe_subset.mpr (varFinset_publish_subset ρ (u i))) (h.1 i),
+      ih h.2⟩
+  | output u v P ih =>
+    exact ⟨fun i => subset_trans (Finset.coe_subset.mpr (varFinset_publish_subset ρ (u i))) (h.1 i),
+      fun i => subset_trans (Finset.coe_subset.mpr (varFinset_publish_subset ρ (v i))) (h.2.1 i),
+      ih h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨fun i => subset_trans (Finset.coe_subset.mpr (varFinset_publish_subset ρ (u i))) (h.1 i),
+      fun i => subset_trans (Finset.coe_subset.mpr (varFinset_publish_subset ρ (v i))) (h.2.1 i),
+      ihP h.2.2.1, ihQ h.2.2.2⟩
+  | new y P ih => exact ih h
+  | wait P ih => exact ih h
+
+theorem Proc.Closed.publish {P : Proc S α ι} (h : P.Closed) : (P.publish ρ).Closed :=
+  Proc.ClosedIn.publish ρ h
+
+theorem PreConfig.AllClosed.publish [DecidableEq S.Op] {K : PreConfig S α ι}
+    (h : K.AllClosed) : (K.publish ρ).AllClosed := by
+  refine ⟨fun P hP => ?_, fun P hP => ?_⟩
+  · obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
+    exact Proc.Closed.publish ρ (h.1 Q hQ)
+  · obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
+    exact Proc.Closed.publish ρ (h.2 Q hQ)
+
+end Closed
 
 /-! ## Terms that do not mention the published constants -/
 
