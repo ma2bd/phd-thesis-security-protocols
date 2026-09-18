@@ -1228,7 +1228,7 @@ Montrons également que la diff-équivalence est stable par renommage
 \end{dem}
 
 \begin{conv}
-  Dans la suite, grâce à la proposition précédente, nous nous se
+  Dans la suite, grâce à la proposition précédente, nous nous
   restreignons sans perte de généralité à l'étude des configurations
   doubles $\calK = \calE; \calPe; \calPa$ telles que $\calE$ est un
   ensemble de noms simples.
@@ -1243,6 +1243,12 @@ Montrons également que la diff-équivalence est stable par renommage
     \end{cases}
   \end{disparray}
 \]
+  Cette restriction n'est pas qu'une commodité de notation: pour une
+  configuration double dont les noms restreints sont simples, la condition de
+  fraîcheur de~(new') est exactement celle que la règle~(new) de la
+  table~\ref{tab:sem} impose à chacune des deux projections. La démonstration du
+  théorème~\ref{th:equiv_incl} en fait un usage essentiel: sans elle, un nom frais
+  pour $\fst(\calK)$ n'a aucune raison de l'être pour $\snd(\calK)$.
 \end{conv}
 
 Nous étendons la relation de renommage aux configurations doubles (de
@@ -1283,20 +1289,65 @@ les % différentes
   une configuration double $\calK$ tel que $\fst(\calK)=\calK_1$,
   $\snd(\calK)=\calK_2$ et que $\calK$ est sans divergence, au sens où
   pour toute configuration simple publique $\calL$, $\calL
-  | \calK \not \Uparrow$. Par la proposition~\ref{prop:renom_diff}, on
-  peut supposer que $\names(\calK_1)=\names(\calK_2)$.
+  | \calK \not \Uparrow$. Conformément à la convention qui suit la
+  proposition~\ref{prop:renom_diff}, les noms restreints de $\calK$ sont simples;
+  en particulier $\calK_1$ et $\calK_2$ restreignent les mêmes noms.
   \begin{itemize}
   \item Par symétrie de la sémantique double, on a également $\calK_2
     \congsel \calK_1$.
-  \item Si $u$ est un terme public clos tel que $\calK_1 \emit[u]$,
-    alors étant donné $\calL=\emptyset; u(x).0; \emptyset$, $\calL |
-    \calK \not\,\uparrow$ implique $\calK_2 \emit[u]$.
-  \item Si $\calK_1 \rightarrow \calK_1'$, par inspection des règles,
-    $\calK \not\,\uparrow$ implique qu'il existe $\calK'$ et
-    $\calK_2'=\snd(\calK')$ tels que $\calK \rightarrow \calK'$,
-    $\fst(\calK')=\calK_1'$ et $\calK_2\rightarrow \calK'_2$. Comme
-    $\calK$ est sans divergence, $\calK'$ l'est également; autrement
-    dit $\calK_1'\congsel \calK_2'$.
+  \item Soit $u$ un terme public clos tel que $\calK_1 \emit[u]$: les processus en
+    cours d'exécution de $\calK$ contiennent donc un processus double $\bar v \langle
+    t \rangle.\,P$ dont la première projection émet sur $u$, c'est-à-dire $\fst(v)
+    =_E u$. Prenons $\calL = \emptyset;\,\{u(x).0\};\,\emptyset$, où $x$ est une
+    variable de la sorte de $t$ (c'est la sorte que demande la règle~(div-comm)). Si
+    l'on avait $\snd(v) \neq_E u$, on aurait $u \uparrow_E v$, et donc $\calL \,|\,
+    \calK \uparrow$ par~(div-comm). Comme $\calK$ est sans divergence, $\snd(v) =_E
+    u$, c'est-à-dire $\calK_2 \emit[u]$.
+  \item Si $\calK_1 \rightarrow \calK_1'$, montrons qu'il existe $\calK'$ tel que
+    $\calK \rightarrow \calK'$ et $\fst(\calK') = \calK_1'$; en posant $\calK_2'
+    = \snd(\calK')$, la sémantique double donnera $\calK_2 \rightarrow \calK_2'$
+    par projection.
+
+    Les règles~(nil), (par), (repl), (wait) et~(next) ne portent aucune condition sur
+    les termes: celle qui s'applique à $\calK_1$ s'applique à $\calK$, et sa
+    conclusion se projette comme voulu. Pour la règle~(new'), le nom $n$ créé dans
+    $\calK_1$ vérifie $n \in \calN - \calE$, ce qui est exactement la condition de
+    fraîcheur demandée à $\calK$, les noms restreints étant simples. Restent les
+    règles~(comm), (test-1) et~(test-2), dont les conditions portent sur deux termes
+    doubles $u$ et $v$: comme $\calK \not\,\uparrow$ exclut $u \uparrow_E v$, on a
+    $u \bi{=_E} v$ ou $u \bi{\neq_E} v$, et la transition $\calK_1 \rightarrow
+    \calK_1'$ décide laquelle des deux~---~la première pour~(comm) et~(test-1), la
+    seconde pour~(test-2).
+
+    Il reste à voir que $\calK'$ est encore sans divergence, ce qui donnera bien
+    $\calK_1' \congsel \calK_2'$. Soit $\calL =
+    \calE_\calL;\,\calPe[,\calL];\,\calPa[,\calL]$ une configuration publique
+    telle que $\calL \,|\, \calK' \Uparrow$. Si la transition $\calK \rightarrow
+    \calK'$ n'est pas une instance de~(next), le redex qu'elle réduit est un processus
+    de $\calK$ et la même règle s'applique à $\calL \,|\, \calK$ (pour~(new'), la
+    condition de fraîcheur reste satisfaite, car $n \notin \calE_\calL$: sans quoi la
+    composition $\calL \,|\, \calK'$ ne serait pas définie); on a donc $\calL
+    \,|\, \calK \rightarrow \calL \,|\, \calK' \Uparrow$, ce qui contredit
+    l'hypothèse sur $\calK$. Si la transition est une instance de~(next), écrivons
+    $\calK = \calE;\,\calPe;\,\calPa$ et $\calK' =
+    \calE;\,\calPa;\,\emptyset$, avec $\calPa \neq \emptyset$. La configuration
+    $\calL \,|\, \calK'$ n'est en général pas accessible depuis $\calL \,|\,
+    \calK$, car~(next) supprime également les processus en cours d'exécution de
+    $\calL$; il suffit cependant de mettre ces derniers en attente par avance. En
+    notant $\pwait.\calPa[,\calL]$ le multi-ensemble $\{\pwait.P \;|\; P \in
+    \calPa[,\calL]\}$, la configuration
+    \[\widetilde\calL \eqdef
+    \calE_\calL;\;\emptyset;\;\calPe[,\calL] \uplus \pwait.\calPa[,\calL]\]
+    est publique, et l'on a
+    \begin{eqnarray*}
+      \widetilde\calL \,|\, \calK &\rightarrow& \calE_\calL \uplus \calE;\;
+      \calPe[,\calL] \uplus \pwait.\calPa[,\calL] \uplus \calPa;\; \emptyset\\
+      &\rightarrow^*& \calE_\calL \uplus \calE;\; \calPe[,\calL] \uplus \calPa;\;
+      \calPa[,\calL] \;=\; \calL \,|\, \calK',
+    \end{eqnarray*}
+    la première transition étant une instance de~(next) et les suivantes les
+    $|\calPa[,\calL]|$ instances de~(wait) correspondantes. Ainsi $\widetilde\calL
+    \,|\, \calK \Uparrow$, ce qui contredit encore l'hypothèse sur $\calK$.
   \item Pour toute configuration simple publique $\calL$, $\calK_1
     \congsel \calK_2$ implique bien $\calL | \calK_1 \congsel \calL |
     \calK_2$. En effet, dans le cas contraire, sachant que $\fst(\calL
