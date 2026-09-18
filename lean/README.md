@@ -222,6 +222,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Contexts.lean` | §3.2 | process contexts, `scope`, free variables, **Lemma 3.5** |
 | `Specification/Safety.lean` | §3.2 | replacing the signal `bad` by `diff[c₀,c₁]`, and **Lemma 3.7** |
 | `Specification/SecurityProperties.lean` | §3.2 | simple secrecy, off-line hiding, strong secrecy (Definitions 3.7, 3.9, 3.10) |
+| `Specification/Examples.lean` | §3.1.5 | the equivalences have content: `≈diff` is reflexive, `0 \| 0 ≉bf 0`, `!0 ≉bf 0` |
 
 ## Status
 
@@ -334,9 +335,20 @@ Three things the formalisation of Lemma 3.7 turned up:
   would need the double names of §3.1.4 with their partial-injection condition.
 * `PreConfig.WellFormed` (Definition 3.1) is defined but not shown to be preserved by the
   semantics; the statements of §3.1 hold for pre-configurations, so nothing below needs it.
-* The examples (the Handshake protocol of Example 3.1, the encodings of §3.1.3) and the
-  strictness of the inclusions of Theorem 3.4, which are counterexamples rather than
-  statements.
+* **The strictness of the inclusions of Theorem 3.4.** What is proved
+  (`Specification/Examples.lean`) is that the chain is not vacuous and not trivial: `≈diff` is
+  reflexive, witnessed by the diagonal double configuration, which never diverges
+  (`noDiv_diag`, `diffEquiv_refl`); and `0 | 0 ≉bf 0`, `!0 ≉bf 0`, because a configuration with
+  nothing running and nothing waiting is stuck while the left-hand sides still move
+  (`not_strongBarbedCong_par_nil`, `not_strongBarbedCong_repl_nil`). By Theorem 3.4 the same
+  two pairs separate `≈diff` as well. *Strictness* of each inclusion needs the positive half
+  too — `!0 ≈b 0`, `P | Q ≈bf Q | P`, and the `≈may`/`≈b` counterexample built on the encoded
+  non-deterministic choice — each of which is a bisimulation-style argument that the thesis
+  asserts without proof.
+* The examples (the Handshake protocol of Examples 3.1–3.5, the primitive tables of §3.1.3).
+  Example 3.5's claim that the Handshake admits a dictionary attack, `P₁* ≉diff P₂*`, is the
+  one with verifiable content: it needs the concrete term algebra of the example (`enc`, `dec`,
+  `f`, `k`) and an explicit divergence derivation.
 * **Proposition 3.6** (all four equivalences give the same notion of off-line hiding). The
   thesis proves it from Lemma 3.11 of §3.3, which it admits at that point; the formalisation
   waits for §3.3 for the same reason.

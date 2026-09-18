@@ -6,3 +6,4 @@ import Specification.Equivalences
 import Specification.Renaming
 import Specification.Safety
 import Specification.SecurityProperties
+import Specification.Examples
