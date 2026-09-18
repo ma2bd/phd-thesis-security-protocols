@@ -219,10 +219,14 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Projection.lean` | §3.1.4 | inverting a projection, and **lifting a transition of one component** to the whole configuration |
 | `Specification/Equivalences.lean` | §3.1.3–§3.1.5 | barbs, `≈may`, barbed and strong barbed (pre-)congruences, **Lemma 3.1**, `≈sel`, and **Theorem 3.4** |
 | `Specification/Renaming.lean` | §3.1.1, §3.1.4 | renamings of names, the stability of `=_E` under them, **Proposition 3.2** and **Lemma 3.3** |
+| `Specification/Contexts.lean` | §3.2 | process contexts, `scope`, free variables, **Lemma 3.5** |
+| `Specification/Safety.lean` | §3.2 | replacing the signal `bad` by `diff[c₀,c₁]`, and **Lemma 3.7** |
+| `Specification/SecurityProperties.lean` | §3.2 | simple secrecy, off-line hiding, strong secrecy (Definitions 3.7, 3.9, 3.10) |
 
 ## Status
 
-All of §3.1 is proved, with no `sorry` and only Lean's standard axioms.
+All of §3.1 and the provable content of §3.2 are formalised, with no `sorry` and only Lean's
+standard axioms.
 
 **Theorem 3.4** (`equiv_incl`): `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. The last two inclusions follow
 from Lemma 3.1 and maximality; the first is `isStrongBarbedPrecong_diffEquiv`, which shows
@@ -296,7 +300,31 @@ names extend to such a permutation, there being infinitely many names of each so
   processes behind a `wait`, so that the phase change hands both back
   (`NoDiv.transition`, using `transitions_unwrap_wait`).
 
-## What §3.1 does not cover yet
+**Lemma 3.5** (`Ctx.freeVars_fill`): `var(C[Q]) = var(C) ∪ (var(Q) - scope(C))`, with the
+closedness criterion the thesis draws from it (`Ctx.closed_fill_iff`).
+
+**Lemma 3.7** (`Split.codage_surete`): for a private free constant `bad` occurring only in the
+signal, and two public constants that `E` keeps apart, some public context makes `𝒦` emit on
+`bad` exactly when some public context makes `𝒦{bad ↦ diff[c₀,c₁]}` diverge. This is what lets
+the safety properties of §3.2 be read as diff-equivalence problems, and it is where chapter 2
+is used a second time: **Corollary 2.4** is what shows the signal is never consumed *inside*
+the configuration, since no `bad`-free channel is `E`-equal to `bad`.
+
+Three things the formalisation of Lemma 3.7 turned up:
+
+* The non-degeneracy assumption that §3.2 attaches to the sort of `bad` need not be assumed
+  in Lemma 3.7: it follows from `¬ c₀ =_E c₁`, since a degenerate sort would identify the two
+  public constants (`Split.not_degenerate`).
+* Condition (*) can be weakened. The proof never uses that the signal's *message* is `bad`, nor
+  that its continuation is `0`; it only needs every occurrence of `bad` to be the channel of an
+  emission, and that channel to be the constant `bad` itself (`Split.SignalOnly`). The signal
+  is never consumed, so its message and continuation are irrelevant.
+* The two directions do not need the same hypotheses. Recovering a transition of `𝒦` from one
+  of `𝒦{bad ↦ diff[c₀,c₁]}` (`Split.transition_of_config`, the direction (ii) ⇒ (i)) uses only
+  that `E` keeps `c₀` and `c₁` apart; the freeness of `bad` and Corollary 2.4 are needed for
+  (i) ⇒ (ii) alone.
+
+## What §3.1 and §3.2 do not cover yet
 
 * The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, relating configurations that restrict
   *different* sets of names. Under the convention of §3.1.4 adopted here — a double
@@ -309,9 +337,15 @@ names extend to such a permutation, there being infinitely many names of each so
 * The examples (the Handshake protocol of Example 3.1, the encodings of §3.1.3) and the
   strictness of the inclusions of Theorem 3.4, which are counterexamples rather than
   statements.
+* **Proposition 3.6** (all four equivalences give the same notion of off-line hiding). The
+  thesis proves it from Lemma 3.11 of §3.3, which it admits at that point; the formalisation
+  waits for §3.3 for the same reason.
+* **Definition 3.8** (authentication). It quantifies over monitor processes `T_inj` and
+  `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
 
 ## Next steps
 
-§3.2's security properties (secrecy, authentication, absence of dictionary attacks, strong
-secrecy, and the encoding of safety properties in the diff-equivalence), then the open and
-symbolic semantics of §3.3–§3.4.
+§3.3's open semantics: extended configurations carrying the attacker's knowledge, the open
+transition relation, local soundness and completeness (Lemmas 3.8 and 3.9), Theorem 3.10, and
+Lemma 3.11 — which also unlocks Proposition 3.6. Then §3.4's symbolic semantics and §3.5's
+decidability results.
