@@ -121,24 +121,17 @@ end Renaming
 @[simp] theorem nameTerm_subst {n : S.Op} (hn : Kinds.Nm n) {τ : S.Srt}
     (hτ : S.resSort n = τ) (σ : Subst S α α) :
     (nameTerm hn hτ : Term S α τ).subst σ = nameTerm hn hτ := by
-  rw [nameTerm, Term.subst_app]
-  exact congrArg _ (funext fun i => (Fin.cast (Kinds.nm_arity n hn) i).elim0)
+  simp [nameTerm]
 
 /-- A name is a closed term. -/
 @[simp] theorem varFinset_nameTerm [DecidableEq (Sigma α)] {n : S.Op} (hn : Kinds.Nm n)
     {τ : S.Srt} (hτ : S.resSort n = τ) : (nameTerm hn hτ : Term S α τ).varFinset = ∅ := by
-  have hempty : IsEmpty (Fin (S.arity n)) := by
-    rw [Kinds.nm_arity n hn]; exact inferInstance
-  rw [nameTerm, Term.varFinset_app]
-  simp [Finset.univ_eq_empty]
+  simp [nameTerm]
 
 /-- The only symbol of a name is the name itself. -/
 theorem occurs_nameTerm {n f : S.Op} (hn : Kinds.Nm n) {τ : S.Srt} (hτ : S.resSort n = τ)
-    (h : Occurs f (nameTerm hn hτ : Term S α τ)) : f = n := by
-  rw [nameTerm] at h
-  cases h with
-  | head _ _ => rfl
-  | arg _ i _ => exact ((Fin.cast (Kinds.nm_arity n hn) i).elim0)
+    (h : Occurs f (nameTerm hn hτ : Term S α τ)) : f = n :=
+  eq_of_occurs_constTerm (Kinds.nm_arity n hn) hτ h
 
 /-! ## Renaming terms -/
 
@@ -179,7 +172,7 @@ theorem renameTerm_symm_nameTerm (ρ : Renaming S) {n : S.Op} (hn : Kinds.Nm n) 
   have h1 : renameTerm ρ (nameTerm hn rfl : Term S α (S.resSort n))
       = nameTerm (ρ.nm n hn) (ρ.resSort n hn) := renameTerm_app_nm' ρ hn _
   rw [h1, renameTerm_nameTerm ρ.symm (ρ.nm n hn) (ρ.resSort n hn)]
-  simp only [nameTerm]
+  simp only [nameTerm, constTerm]
   rw [cast_app]
   exact app_eq_app_of_eq (ρ.symm_perm_perm n) (Kinds.nm_arity n hn) _ _ _ _
 
@@ -473,7 +466,7 @@ theorem Transition.rename (ρ : Renaming S) (hfree : FreeNames E)
       (Pe := Pe.map (Proc.rename ρ)) (Pa := Pa.map (Proc.rename ρ)) (x := x)
       (P := P.rename ρ) (ρ.nm n hn) ((ρ.resSort n hn).trans hτ) hfresh'
     simpa [PreConfig.rename, Proc.rename_substVar, Finset.image_insert, Val.rename,
-      renameTerm_app_nm ρ hn, cast_app, nameTerm] using hstep
+      renameTerm_app_nm ρ hn, cast_app, nameTerm, constTerm] using hstep
   | wait => simpa [PreConfig.rename] using Transition.wait
   | next h => exact Transition.next (by simpa [PreConfig.rename] using h)
 

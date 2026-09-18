@@ -38,81 +38,139 @@ theorem exists_cons_of_map_eq_cons {A B : Type} {g : A → B} {s : Multiset A} {
 
 namespace Proc
 
-theorem eq_nil_of_map {P : Proc S α ι} {f : ι' → ι} (h : P.map f = .nil) : P = .nil := by
+/-! ### Inverting a value transformation -/
+
+variable {F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ}
+
+theorem eq_nil_of_vmap {P : Proc S α ι} (h : P.vmap F = .nil) : P = .nil := by
   cases P with
   | nil => rfl
-  | _ => simp [map] at h
+  | _ => simp [vmap] at h
+
+theorem exists_par_of_vmap {P : Proc S α ι} {P' Q' : Proc S α ι'}
+    (h : P.vmap F = .par P' Q') :
+    ∃ P₀ Q₀, P = .par P₀ Q₀ ∧ P₀.vmap F = P' ∧ Q₀.vmap F = Q' := by
+  cases P with
+  | par P₀ Q₀ =>
+    simp only [vmap, Proc.par.injEq] at h
+    exact ⟨P₀, Q₀, rfl, h.1, h.2⟩
+  | _ => simp [vmap] at h
+
+theorem exists_repl_of_vmap {P : Proc S α ι} {P' : Proc S α ι'} (h : P.vmap F = .repl P') :
+    ∃ P₀, P = .repl P₀ ∧ P₀.vmap F = P' := by
+  cases P with
+  | repl P₀ =>
+    simp only [vmap, Proc.repl.injEq] at h
+    exact ⟨P₀, rfl, h⟩
+  | _ => simp [vmap] at h
+
+theorem exists_input_of_vmap {P : Proc S α ι} {τ υ : S.Srt} {u' : Val S α ι' τ} {x : α υ}
+    {P' : Proc S α ι'} (h : P.vmap F = .input u' x P') :
+    ∃ (u : Val S α ι τ) (P₀ : Proc S α ι),
+      P = .input u x P₀ ∧ F _ u = u' ∧ P₀.vmap F = P' := by
+  cases P with
+  | input u y P₀ =>
+    simp only [vmap, Proc.input.injEq] at h
+    obtain ⟨rfl, rfl, hu, hy, hP⟩ := h
+    obtain rfl := eq_of_heq hy
+    exact ⟨u, P₀, rfl, eq_of_heq hu, hP⟩
+  | _ => simp [vmap] at h
+
+theorem exists_output_of_vmap {P : Proc S α ι} {τ υ : S.Srt} {u' : Val S α ι' τ}
+    {v' : Val S α ι' υ} {P' : Proc S α ι'} (h : P.vmap F = .output u' v' P') :
+    ∃ (u : Val S α ι τ) (v : Val S α ι υ) (P₀ : Proc S α ι),
+      P = .output u v P₀ ∧ F _ u = u' ∧ F _ v = v' ∧ P₀.vmap F = P' := by
+  cases P with
+  | output u v P₀ =>
+    simp only [vmap, Proc.output.injEq] at h
+    obtain ⟨rfl, rfl, hu, hv, hP⟩ := h
+    exact ⟨u, v, P₀, rfl, eq_of_heq hu, eq_of_heq hv, hP⟩
+  | _ => simp [vmap] at h
+
+theorem exists_ite_of_vmap {P : Proc S α ι} {τ : S.Srt} {u' v' : Val S α ι' τ}
+    {P' Q' : Proc S α ι'} (h : P.vmap F = .ite u' v' P' Q') :
+    ∃ (u v : Val S α ι τ) (P₀ Q₀ : Proc S α ι), P = .ite u v P₀ Q₀ ∧ F _ u = u' ∧
+      F _ v = v' ∧ P₀.vmap F = P' ∧ Q₀.vmap F = Q' := by
+  cases P with
+  | ite u v P₀ Q₀ =>
+    simp only [vmap, Proc.ite.injEq] at h
+    obtain ⟨rfl, hu, hv, hP, hQ⟩ := h
+    exact ⟨u, v, P₀, Q₀, rfl, eq_of_heq hu, eq_of_heq hv, hP, hQ⟩
+  | _ => simp [vmap] at h
+
+theorem exists_new_of_vmap {P : Proc S α ι} {τ : S.Srt} {x : α τ} {P' : Proc S α ι'}
+    (h : P.vmap F = .new x P') : ∃ P₀ : Proc S α ι, P = .new x P₀ ∧ P₀.vmap F = P' := by
+  cases P with
+  | new y P₀ =>
+    simp only [vmap, Proc.new.injEq] at h
+    obtain ⟨rfl, hy, hP⟩ := h
+    obtain rfl := eq_of_heq hy
+    exact ⟨P₀, rfl, hP⟩
+  | _ => simp [vmap] at h
+
+theorem exists_wait_of_vmap {P : Proc S α ι} {P' : Proc S α ι'} (h : P.vmap F = .wait P') :
+    ∃ P₀, P = .wait P₀ ∧ P₀.vmap F = P' := by
+  cases P with
+  | wait P₀ =>
+    simp only [vmap, Proc.wait.injEq] at h
+    exact ⟨P₀, rfl, h⟩
+  | _ => simp [vmap] at h
+
+/-! ### Inverting a reindexing -/
+
+theorem eq_nil_of_map {P : Proc S α ι} {f : ι' → ι} (h : P.map f = .nil) : P = .nil :=
+  eq_nil_of_vmap (F := fun _ u => u.map f) (by rwa [map_eq_vmap] at h)
 
 theorem exists_par_of_map {P : Proc S α ι} {f : ι' → ι} {P' Q' : Proc S α ι'}
     (h : P.map f = .par P' Q') :
     ∃ P₀ Q₀, P = .par P₀ Q₀ ∧ P₀.map f = P' ∧ Q₀.map f = Q' := by
-  cases P with
-  | par P₀ Q₀ =>
-    simp only [map, Proc.par.injEq] at h
-    exact ⟨P₀, Q₀, rfl, h.1, h.2⟩
-  | _ => simp [map] at h
+  rw [map_eq_vmap] at h
+  obtain ⟨P₀, Q₀, rfl, h₁, h₂⟩ := exists_par_of_vmap h
+  exact ⟨P₀, Q₀, rfl, by rwa [map_eq_vmap], by rwa [map_eq_vmap]⟩
 
 theorem exists_repl_of_map {P : Proc S α ι} {f : ι' → ι} {P' : Proc S α ι'}
     (h : P.map f = .repl P') : ∃ P₀, P = .repl P₀ ∧ P₀.map f = P' := by
-  cases P with
-  | repl P₀ =>
-    simp only [map, Proc.repl.injEq] at h
-    exact ⟨P₀, rfl, h⟩
-  | _ => simp [map] at h
+  rw [map_eq_vmap] at h
+  obtain ⟨P₀, rfl, h₁⟩ := exists_repl_of_vmap h
+  exact ⟨P₀, rfl, by rwa [map_eq_vmap]⟩
 
 theorem exists_input_of_map {P : Proc S α ι} {f : ι' → ι} {τ υ : S.Srt}
     {u' : Val S α ι' τ} {x : α υ} {P' : Proc S α ι'} (h : P.map f = .input u' x P') :
     ∃ (u : Val S α ι τ) (P₀ : Proc S α ι),
       P = .input u x P₀ ∧ u.map f = u' ∧ P₀.map f = P' := by
-  cases P with
-  | input u y P₀ =>
-    simp only [map, Proc.input.injEq] at h
-    obtain ⟨rfl, rfl, hu, hy, hP⟩ := h
-    obtain rfl := eq_of_heq hy
-    exact ⟨u, P₀, rfl, eq_of_heq hu, hP⟩
-  | _ => simp [map] at h
+  rw [map_eq_vmap] at h
+  obtain ⟨u, P₀, rfl, hu, h₁⟩ := exists_input_of_vmap h
+  exact ⟨u, P₀, rfl, hu, by rwa [map_eq_vmap]⟩
 
 theorem exists_output_of_map {P : Proc S α ι} {f : ι' → ι} {τ υ : S.Srt}
     {u' : Val S α ι' τ} {v' : Val S α ι' υ} {P' : Proc S α ι'}
     (h : P.map f = .output u' v' P') :
     ∃ (u : Val S α ι τ) (v : Val S α ι υ) (P₀ : Proc S α ι),
       P = .output u v P₀ ∧ u.map f = u' ∧ v.map f = v' ∧ P₀.map f = P' := by
-  cases P with
-  | output u v P₀ =>
-    simp only [map, Proc.output.injEq] at h
-    obtain ⟨rfl, rfl, hu, hv, hP⟩ := h
-    exact ⟨u, v, P₀, rfl, eq_of_heq hu, eq_of_heq hv, hP⟩
-  | _ => simp [map] at h
+  rw [map_eq_vmap] at h
+  obtain ⟨u, v, P₀, rfl, hu, hv, h₁⟩ := exists_output_of_vmap h
+  exact ⟨u, v, P₀, rfl, hu, hv, by rwa [map_eq_vmap]⟩
 
 theorem exists_ite_of_map {P : Proc S α ι} {f : ι' → ι} {τ : S.Srt}
     {u' v' : Val S α ι' τ} {P' Q' : Proc S α ι'} (h : P.map f = .ite u' v' P' Q') :
     ∃ (u v : Val S α ι τ) (P₀ Q₀ : Proc S α ι),
       P = .ite u v P₀ Q₀ ∧ u.map f = u' ∧ v.map f = v' ∧ P₀.map f = P' ∧ Q₀.map f = Q' := by
-  cases P with
-  | ite u v P₀ Q₀ =>
-    simp only [map, Proc.ite.injEq] at h
-    obtain ⟨rfl, hu, hv, hP, hQ⟩ := h
-    exact ⟨u, v, P₀, Q₀, rfl, eq_of_heq hu, eq_of_heq hv, hP, hQ⟩
-  | _ => simp [map] at h
+  rw [map_eq_vmap] at h
+  obtain ⟨u, v, P₀, Q₀, rfl, hu, hv, h₁, h₂⟩ := exists_ite_of_vmap h
+  exact ⟨u, v, P₀, Q₀, rfl, hu, hv, by rwa [map_eq_vmap], by rwa [map_eq_vmap]⟩
 
 theorem exists_new_of_map {P : Proc S α ι} {f : ι' → ι} {τ : S.Srt} {x : α τ}
     {P' : Proc S α ι'} (h : P.map f = .new x P') :
     ∃ P₀ : Proc S α ι, P = .new x P₀ ∧ P₀.map f = P' := by
-  cases P with
-  | new y P₀ =>
-    simp only [map, Proc.new.injEq] at h
-    obtain ⟨rfl, hy, hP⟩ := h
-    obtain rfl := eq_of_heq hy
-    exact ⟨P₀, rfl, hP⟩
-  | _ => simp [map] at h
+  rw [map_eq_vmap] at h
+  obtain ⟨P₀, rfl, h₁⟩ := exists_new_of_vmap h
+  exact ⟨P₀, rfl, by rwa [map_eq_vmap]⟩
 
 theorem exists_wait_of_map {P : Proc S α ι} {f : ι' → ι} {P' : Proc S α ι'}
     (h : P.map f = .wait P') : ∃ P₀, P = .wait P₀ ∧ P₀.map f = P' := by
-  cases P with
-  | wait P₀ =>
-    simp only [map, Proc.wait.injEq] at h
-    exact ⟨P₀, rfl, h⟩
-  | _ => simp [map] at h
+  rw [map_eq_vmap] at h
+  obtain ⟨P₀, rfl, h₁⟩ := exists_wait_of_vmap h
+  exact ⟨P₀, rfl, by rwa [map_eq_vmap]⟩
 
 end Proc
 

@@ -4,3 +4,4 @@ import Specification.Projection
 import Specification.Contexts
 import Specification.Equivalences
 import Specification.Renaming
+import Specification.Safety

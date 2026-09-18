@@ -46,14 +46,90 @@ class Kinds (S : Signature) where
   /-- There are infinitely many names of each sort. -/
   nm_infinite : ∀ τ : S.Srt, Infinite {n : S.Op // Nm n ∧ S.resSort n = τ}
 
+/-! ### Constants, and replacing them -/
+
+/-- A constant, as a term. -/
+def constTerm {f : S.Op} (h0 : S.arity f = 0) {τ : S.Srt} (hτ : S.resSort f = τ) :
+    Term S α τ :=
+  .app f hτ fun i => (Fin.cast h0 i).elim0
+
+/-- Substituting inside a constant changes nothing. -/
+@[simp] theorem constTerm_subst {f : S.Op} (h0 : S.arity f = 0) {τ : S.Srt}
+    (hτ : S.resSort f = τ) (σ : Subst S α α) :
+    (constTerm h0 hτ : Term S α τ).subst σ = constTerm h0 hτ := by
+  rw [constTerm, Term.subst_app]
+  exact congrArg _ (funext fun i => (Fin.cast h0 i).elim0)
+
+/-- A constant is a closed term. -/
+@[simp] theorem varFinset_constTerm [DecidableEq (Sigma α)] {f : S.Op} (h0 : S.arity f = 0)
+    {τ : S.Srt} (hτ : S.resSort f = τ) : (constTerm h0 hτ : Term S α τ).varFinset = ∅ := by
+  have hempty : IsEmpty (Fin (S.arity f)) := by rw [h0]; exact inferInstance
+  rw [constTerm, Term.varFinset_app]
+  simp [Finset.univ_eq_empty]
+
+/-- The constant itself occurs in it. -/
+theorem occurs_constTerm {f : S.Op} (h0 : S.arity f = 0) {τ : S.Srt} (hτ : S.resSort f = τ) :
+    Occurs f (constTerm h0 hτ : Term S α τ) := Occurs.head hτ _
+
+/-- And nothing else does. -/
+theorem eq_of_occurs_constTerm {f g : S.Op} (h0 : S.arity f = 0) {τ : S.Srt}
+    (hτ : S.resSort f = τ) (h : Occurs g (constTerm h0 hτ : Term S α τ)) : g = f := by
+  rw [constTerm] at h
+  cases h with
+  | head _ _ => rfl
+  | arg _ i _ => exact (Fin.cast h0 i).elim0
+
+/-- A replacement of constants that meets none of the symbols of a term leaves it alone. -/
+theorem replaceConsts_eq_self {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {τ : S.Srt}
+    {t : Term S α τ} (ht : ∀ f, Occurs f t → g f = none) : replaceConsts g t = t := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    rw [replaceConsts_app_none (ht f (Occurs.head hf ts)) hf]
+    exact congrArg _ (funext fun i => ih i fun f' hf' => ht f' (Occurs.arg ts i hf'))
+
+/-- A symbol occurring in a substituted term occurs in the term or in the substitution. -/
+theorem occurs_subst {f : S.Op} {τ : S.Srt} {t : Term S α τ} {σ : Subst S α α}
+    (h : Occurs f (t.subst σ)) :
+    Occurs f t ∨ ∃ (υ : S.Srt) (x : α υ), Occurs f (σ υ x) := by
+  induction t with
+  | var x => exact Or.inr ⟨_, x, h⟩
+  | app g hg ts ih =>
+    rw [Term.subst_app] at h
+    cases h with
+    | head _ _ => exact Or.inl (Occurs.head hg ts)
+    | arg _ i hi =>
+      rcases ih i hi with h' | h'
+      · exact Or.inl (Occurs.arg ts i h')
+      · exact Or.inr h'
+
+/-- A replacement of constants by *closed* terms commutes with substitution. -/
+theorem replaceConsts_subst_of_closed {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (hg : ∀ (f : S.Op) (u : Term S α (S.resSort f)), g f = some u →
+      ∀ σ : Subst S α α, u.subst σ = u)
+    {τ : S.Srt} (t : Term S α τ) (σ : Subst S α α) :
+    replaceConsts g (t.subst σ)
+      = (replaceConsts g t).subst fun υ x => replaceConsts g (σ υ x) := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    subst hf
+    cases hgf : g f with
+    | some u =>
+      rw [Term.subst_app, replaceConsts_app_some hgf, replaceConsts_app_some hgf]
+      exact (hg f u hgf _).symm
+    | none =>
+      rw [Term.subst_app, replaceConsts_app_none hgf, replaceConsts_app_none hgf,
+        Term.subst_app]
+      exact congrArg _ (funext fun i => ih i)
+
 section Kinds
 
 variable [Kinds S]
 
-/-- A name, as a term. -/
+/-- A name, as a term: names are constants. -/
 def nameTerm {n : S.Op} (hn : Kinds.Nm n) {τ : S.Srt} (hτ : S.resSort n = τ) :
-    Term S α τ :=
-  .app n hτ fun i => (Fin.cast (Kinds.nm_arity n hn) i).elim0
+    Term S α τ := constTerm (Kinds.nm_arity n hn) hτ
 
 /-- A name of a given sort avoiding a finite set of names: the side condition of the rule
 (new) can always be met. -/
@@ -173,6 +249,46 @@ inductive Proc (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
 
 namespace Proc
 
+/-- A process whose values are all transformed in the same way. Reindexing the components
+(`Proc.map` below) and replacing constants (§3.2) are both instances, so the inversion
+lemmas of `Specification.Projection` are proved once for this operation. -/
+def vmap (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) : Proc S α ι → Proc S α ι'
+  | .nil => .nil
+  | .par P Q => .par (P.vmap F) (Q.vmap F)
+  | .repl P => .repl (P.vmap F)
+  | .input u x P => .input (F _ u) x (P.vmap F)
+  | .output u v P => .output (F _ u) (F _ v) (P.vmap F)
+  | .ite u v P Q => .ite (F _ u) (F _ v) (P.vmap F) (Q.vmap F)
+  | .new x P => .new x (P.vmap F)
+  | .wait P => .wait (P.vmap F)
+
+@[simp] theorem vmap_nil (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) :
+    (Proc.nil : Proc S α ι).vmap F = .nil := rfl
+
+@[simp] theorem vmap_par (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) (P Q : Proc S α ι) :
+    (P.par Q).vmap F = (P.vmap F).par (Q.vmap F) := rfl
+
+@[simp] theorem vmap_repl (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) (P : Proc S α ι) :
+    P.repl.vmap F = (P.vmap F).repl := rfl
+
+@[simp] theorem vmap_input (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) {τ υ : S.Srt}
+    (u : Val S α ι τ) (x : α υ) (P : Proc S α ι) :
+    (Proc.input u x P).vmap F = .input (F _ u) x (P.vmap F) := rfl
+
+@[simp] theorem vmap_output (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) {τ υ : S.Srt}
+    (u : Val S α ι τ) (v : Val S α ι υ) (P : Proc S α ι) :
+    (Proc.output u v P).vmap F = .output (F _ u) (F _ v) (P.vmap F) := rfl
+
+@[simp] theorem vmap_ite (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) {τ : S.Srt}
+    (u v : Val S α ι τ) (P Q : Proc S α ι) :
+    (Proc.ite u v P Q).vmap F = .ite (F _ u) (F _ v) (P.vmap F) (Q.vmap F) := rfl
+
+@[simp] theorem vmap_new (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) {τ : S.Srt}
+    (x : α τ) (P : Proc S α ι) : (Proc.new x P).vmap F = .new x (P.vmap F) := rfl
+
+@[simp] theorem vmap_wait (F : ∀ τ : S.Srt, Val S α ι τ → Val S α ι' τ) (P : Proc S α ι) :
+    P.wait.vmap F = (P.vmap F).wait := rfl
+
 /-- Reindexing the components of a process. The projections of §3.1.4 are the two
 reindexings along `Unit → Bool`. -/
 def map (f : ι' → ι) : Proc S α ι → Proc S α ι'
@@ -184,6 +300,10 @@ def map (f : ι' → ι) : Proc S α ι → Proc S α ι'
   | .ite u v P Q => .ite (u.map f) (v.map f) (P.map f) (Q.map f)
   | .new x P => .new x (P.map f)
   | .wait P => .wait (P.map f)
+
+theorem map_eq_vmap (f : ι' → ι) (P : Proc S α ι) :
+    P.map f = P.vmap (fun _ u => u.map f) := by
+  induction P <;> simp_all [map, vmap]
 
 @[simp] theorem map_nil (f : ι' → ι) : (Proc.nil : Proc S α ι).map f = .nil := rfl
 
