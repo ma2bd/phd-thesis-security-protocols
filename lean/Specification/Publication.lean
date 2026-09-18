@@ -307,6 +307,9 @@ theorem Publication.cons_img_of_ne {f : S.Op} (hf : f ≠ n) :
 @[simp] theorem Publication.cons_img_self :
     (ρ.cons hn hc harity hres hnd hcd).img n = c := ite_eq_left rfl
 
+theorem Publication.cons_inv_of_ne {f : S.Op} (hf : f ≠ c) :
+    (ρ.cons hn hc harity hres hnd hcd).inv f = ρ.inv f := ite_eq_right hf
+
 /-- Extending the publication does not change how a term avoiding the new name is
 published. -/
 theorem publish_cons_of_not_occurs {τ : S.Srt} {t : Term S α τ} (ht : ¬ Occurs n t) :
@@ -503,8 +506,6 @@ end Closed
 
 section Single
 
-variable [DecidableEq S.Op]
-
 /-- The publication of a single name. -/
 def Publication.single {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
     (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n) : Publication S where
@@ -517,9 +518,20 @@ def Publication.single {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
   resSort m hm := by rw [Finset.mem_singleton.mp hm]; exact hres
   inv_img m hm := (Finset.mem_singleton.mp hm).symm
 
-variable (ρ : Publication S) {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
-  (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n) (hnd : n ∉ ρ.dom)
-  (hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c)
+/-- The single publication sends the name to its constant. -/
+theorem publish_single_nameTerm {n c : S.Op} (hn : Kinds.Nm n) (hc : Kinds.Pub c)
+    (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n) {τ : S.Srt}
+    (hτ : S.resSort n = τ) :
+    publish (Publication.single hn hc harity hres) (nameTerm hn hτ : Term S α τ)
+      = constTerm harity (hres.trans hτ) := by
+  subst hτ
+  rw [nameTerm, constTerm,
+    publish_app_mem (Publication.single hn hc harity hres) (Finset.mem_singleton_self _) rfl]
+  exact app_eq_app_of_eq rfl harity _ _ _ _
+
+variable [DecidableEq S.Op] (ρ : Publication S) {n c : S.Op} (hn : Kinds.Nm n)
+  (hc : Kinds.Pub c) (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n)
+  (hnd : n ∉ ρ.dom) (hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c)
 
 /-- **Publishing one more name is publishing, then publishing that one.** -/
 theorem publish_cons_eq {τ : S.Srt} (t : Term S α τ) :

@@ -321,6 +321,54 @@ theorem Transition.exprsIn (hD : ∀ k ∈ D, (Sigma.snd k).Closed) {K K' : PreC
 
 end ExprsIn
 
+section NoImgCons
+
+variable [Kinds S] [DecidableEq S.Op]
+
+/-- Extending the publication keeps "no published constant occurs", provided the new constant
+does not occur either. -/
+theorem Proc.NoImg.cons (ρ : Publication S) {n c : S.Op} (hn : Kinds.Nm n)
+    (hc : Kinds.Pub c) (harity : S.arity c = 0) (hres : S.resSort c = S.resSort n)
+    (hnd : n ∉ ρ.dom) (hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c) :
+    ∀ {Q : Proc S α ι}, Q.NoImg ρ →
+    (∀ (τ : S.Srt) (u : Val S α ι τ), (⟨τ, u⟩ : Know S α ι) ∈ Q.exprs →
+      ∀ i, ¬ Occurs c (u i)) → Q.NoImg (ρ.cons hn hc harity hres hnd hcd) := by
+  have hval : ∀ {τ : S.Srt} {u : Val S α ι τ}, u.NoImg ρ → (∀ i, ¬ Occurs c (u i)) →
+      u.NoImg (ρ.cons hn hc harity hres hnd hcd) := by
+    intro τ u hu hcu i m hm
+    rcases Finset.mem_insert.mp hm with rfl | hm'
+    · rw [Publication.cons_img_self]
+      exact hcu i
+    · rw [Publication.cons_img_of_ne ρ hn hc harity hres hnd hcd
+        (fun hcc => hnd (hcc ▸ hm'))]
+      exact hu i m hm'
+  intro Q
+  induction Q with
+  | nil => exact fun _ _ => trivial
+  | par P Q ihP ihQ =>
+    exact fun h hc' => ⟨ihP h.1 fun τ u hu => hc' τ u (Or.inl hu),
+      ihQ h.2 fun τ u hu => hc' τ u (Or.inr hu)⟩
+  | repl P ih => exact fun h hc' => ih h hc'
+  | input u y P ih =>
+    exact fun h hc' => ⟨hval h.1 (hc' _ u (Set.mem_insert _ _)),
+      ih h.2 fun τ w hw => hc' τ w (Set.mem_insert_of_mem _ hw)⟩
+  | output u v P ih =>
+    exact fun h hc' => ⟨hval h.1 (hc' _ u (Set.mem_insert _ _)),
+      hval h.2.1 (hc' _ v (Set.mem_insert_of_mem _ (Set.mem_insert _ _))),
+      ih h.2.2 fun τ w hw =>
+        hc' τ w (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ hw))⟩
+  | ite u v P Q ihP ihQ =>
+    exact fun h hc' => ⟨hval h.1 (hc' _ u (Set.mem_insert _ _)),
+      hval h.2.1 (hc' _ v (Set.mem_insert_of_mem _ (Set.mem_insert _ _))),
+      ihP h.2.2.1 (fun τ w hw => hc' τ w (Set.mem_insert_of_mem _
+        (Set.mem_insert_of_mem _ (Or.inl hw)))),
+      ihQ h.2.2.2 fun τ w hw => hc' τ w (Set.mem_insert_of_mem _
+        (Set.mem_insert_of_mem _ (Or.inr hw)))⟩
+  | new y P ih => exact fun h hc' => ih h hc'
+  | wait P ih => exact fun h hc' => ih h hc'
+
+end NoImgCons
+
 /-! ## An exhausted protocol part
 
 The rule (next) is the one case of Lemma 3.8(2) that the thesis' case analysis omits, and it is
@@ -390,13 +438,15 @@ section LocComplete
 
 section Inv
 
-variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- The invariant of Lemma 3.8: once the attacker's own names are published, the configuration
 `𝒦` splits into the part `𝒦₁` that the open semantics tracks and an attacker part `𝒦₂` which
 restricts no name and whose values the attacker can build from what it knows. -/
-structure Decomp (ρ : Publication S) (D : Set (Know S α ι))
+structure Decomp (E : Rules S α) (ρ : Publication S) (D : Set (Know S α ι))
     (K Kp Ka : PreConfig S α ι) : Prop where
+  /-- The published names and the constants they become are free in `E`. -/
+  free : FreePub ρ E
   /-- `𝒦 ≼pub_n 𝒦₁ | 𝒦₂`. -/
   eq : K.publish ρ = Kp.comp Ka
   /-- The attacker restricts no name. -/
@@ -411,6 +461,8 @@ structure Decomp (ρ : Publication S) (D : Set (Know S α ι))
   knowsClosed : ∀ k ∈ D, (Sigma.snd k).Closed
   /-- And so are the processes of `𝒦`. -/
   allClosed : K.AllClosed
+  /-- The names of `𝒦` are restricted. -/
+  allNamesIn : K.AllNamesIn
 
 end Inv
 
@@ -426,6 +478,13 @@ theorem deducible_channel_output {D : Set (Know S α ι)} {Ka : PreConfig S α �
     Deducible D v :=
   Deducible.of_closed (Val.closed_of_subset_empty (hcl.1 _ hP).1)
     (hex.1 _ hP ⟨τ, v⟩ (Set.mem_insert _ _))
+
+theorem deducible_message_output {D : Set (Know S α ι)} {Ka : PreConfig S α ι}
+    (hex : Ka.ExprsIn D) (hcl : Ka.AllClosed) {τ υ : S.Srt} {v : Val S α ι τ}
+    {t : Val S α ι υ} {Q : Proc S α ι} (hP : Proc.output v t Q ∈ Ka.running) :
+    Deducible D t :=
+  Deducible.of_closed (Val.closed_of_subset_empty (hcl.1 _ hP).2.1)
+    (hex.1 _ hP ⟨υ, t⟩ (Set.mem_insert_of_mem _ (Set.mem_insert _ _)))
 
 theorem deducible_channel_input {D : Set (Know S α ι)} {Ka : PreConfig S α ι}
     (hex : Ka.ExprsIn D) (hcl : Ka.AllClosed) {τ υ : S.Srt} {u : Val S α ι τ} {x : α υ}
@@ -490,14 +549,301 @@ variable [∀ τ : S.Srt, Infinite (α τ)]
 /-- **Lemma 3.8(1).** Whether the divergence sits inside `𝒦₁`, across the two, or inside the
 attacker, the open semantics accounts for it: by (div-comm)/(div-test), by (div-recv) or
 (div-send), or by (div-static). -/
-theorem locComplete_diverges {ρ : Publication S} (hfree : FreePub ρ E)
-    {D : Set (Know S α ι)} {K Kp Ka : PreConfig S α ι} (hs : Decomp ρ D K Kp Ka)
-    (h : Diverges E K) : OpenDiverges E ⟨Kp, D⟩ := by
+theorem locComplete_diverges {ρ : Publication S} {D : Set (Know S α ι)}
+    {K Kp Ka : PreConfig S α ι} (hs : Decomp E ρ D K Kp Ka) (h : Diverges E K) :
+    OpenDiverges E ⟨Kp, D⟩ := by
   have hclp : (Kp.comp Ka).AllClosed := hs.eq ▸ hs.allClosed.publish ρ
   refine locComplete_diverges_aux hs.exprs
     ⟨fun P hP => hclp.1 P (Multiset.mem_add.mpr (Or.inr hP)),
       fun P hP => hclp.2 P (Multiset.mem_add.mpr (Or.inr hP))⟩
-    (Diverges.publish ρ hfree hs.noImg h) hs.eq
+    (Diverges.publish ρ hs.free hs.noImg h) hs.eq
+
+/-! ## Lemma 3.8(2): whatever the configuration does, the open semantics accounts for it
+
+The conclusion is the implication `𝒦₁'; 𝒮' ⇑o → 𝒦₁; 𝒮 ⇑o`, not `𝒦₁; 𝒮 →o* 𝒦₁'; 𝒮'`: the latter
+is false for the rule (next), see `openDivergesStar_of_empty` above.
+-/
+
+theorem locComplete_step [Finite ι] (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
+    (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+    {ρ : Publication S} {D : Set (Know S α ι)} {K Kp Ka K' : PreConfig S α ι}
+    (hs : Decomp E ρ D K Kp Ka) (hstep : Transition E K K') :
+    ∃ (ρ' : Publication S) (D' : Set (Know S α ι)) (Kp' Ka' : PreConfig S α ι),
+      Decomp E ρ' D' K' Kp' Ka' ∧
+      (OpenDivergesStar E ⟨Kp', D'⟩ → OpenDivergesStar E ⟨Kp, D⟩) := by
+  have := Fintype.ofFinite ι
+  obtain ⟨i₀⟩ := ‹Nonempty ι›
+  have hnoImg' : K'.NoImg ρ := Transition.noImg ρ hstep hs.noImg
+  have hcl' : K'.AllClosed := hstep.allClosed hs.allClosed
+  have hnmIn' : K'.AllNamesIn := hstep.allNamesIn hs.allNamesIn
+  have hdom' : ∀ i, ρ.dom ⊆ K'.names i := fun i => (hs.dom i).trans (hstep.names_subset i)
+  have hpubstep : Transition E (Kp.comp Ka) (K'.publish ρ) :=
+    hs.eq ▸ Transition.publish ρ hs.free hs.noImg hs.dom hstep
+  -- the names of `𝒦₁ | 𝒦₂`, which `𝒦₂` contributes nothing to
+  have hKpnames : ∀ i, Kp.names i = K.names i \ ρ.dom := fun i => by
+    have := congrArg (fun L => PreConfig.names L i) hs.eq
+    simp only [PreConfig.publish_names, PreConfig.comp_names, hs.names i,
+      Finset.union_empty] at this
+    exact this.symm
+  cases hpubstep.comp_inv rfl with
+  | left Kp' hst hn hM =>
+    exact ⟨ρ, D, Kp', Ka, ⟨hs.free, hM, hs.names, hs.exprs, hnoImg', hdom', hs.knowsClosed,
+      hcl', hnmIn'⟩, fun h => h.of_transitions (.single (.step hst))⟩
+  | right Ka' hst hn hM =>
+    exact ⟨ρ, D, Kp, Ka', ⟨hs.free, hM, fun i => by rw [hn i]; exact hs.names i,
+      Transition.exprsIn hs.knowsClosed hst hs.exprs hn, hnoImg', hdom', hs.knowsClosed,
+      hcl', hnmIn'⟩, id⟩
+  | @newLeft τ x P Pe₁ n hnm hτ hfresh h₁ hM =>
+    -- the protocol creates the name: `𝒦₁` performs the (new) itself
+    refine ⟨ρ, D, ⟨fun i => insert n (Kp.names i),
+      P.substVar x (fun _ => nameTerm hnm hτ) ::ₘ Pe₁, Kp.waiting⟩, Ka,
+      ⟨hs.free, ?_, hs.names, hs.exprs, hnoImg', hdom', hs.knowsClosed, hcl', hnmIn'⟩,
+      fun h => h.of_transitions (.single (.step ?_))⟩
+    · rw [hM]
+      simp only [PreConfig.comp, PreConfig.mk.injEq, Multiset.cons_add, and_true]
+      exact funext fun i => by rw [Finset.insert_union]
+    · have hKp : Kp = ⟨Kp.names, Proc.new x P ::ₘ Pe₁, Kp.waiting⟩ := by
+        cases Kp; simp_all
+      rw [hKp]
+      exact .new hnm hτ fun i hc => hfresh i (Finset.mem_union_left _ hc)
+  | @newRight τ x P Pe₂ n hnm hτ hfresh h₂ hM =>
+    -- the attacker creates the name: it is published as a fresh public constant
+    have hnKp : n ∉ Kp.names i₀ := fun hc => hfresh i₀ (Finset.mem_union_left _ hc)
+    -- the created name is the one the original transition created, so it is fresh for `𝒦`
+    have hnK : ∀ i, n ∉ K.names i := by
+      rcases hstep.new_or_names_eq with ⟨n', hnm', hfresh', hnames'⟩ | hnames'
+      · have hnd' : ∀ i, n' ∉ ρ.dom := fun i hc => hfresh' i (hs.dom i hc)
+        have heq : n = n' := by
+          by_contra hne
+          refine hfresh i₀ (Finset.mem_union_left _ ?_)
+          have h1 : insert n (Kp.names i₀ ∪ Ka.names i₀) = K'.names i₀ \ ρ.dom := by
+            have := congrArg (fun L => PreConfig.names L i₀) hM
+            simpa using this.symm
+          rw [hs.names i₀, Finset.union_empty, hnames' i₀] at h1
+          have h2 : n ∈ insert n' (K.names i₀) \ ρ.dom := by rw [← h1]; simp
+          rw [Finset.mem_sdiff, Finset.mem_insert] at h2
+          rcases h2.1 with hcc | hcc
+          · exact absurd hcc hne
+          · rw [hKpnames i₀, Finset.mem_sdiff]
+            exact ⟨hcc, h2.2⟩
+        subst heq
+        exact hfresh'
+      · exfalso
+        have h1 : insert n (Kp.names i₀ ∪ Ka.names i₀) = K'.names i₀ \ ρ.dom := by
+          have := congrArg (fun L => PreConfig.names L i₀) hM
+          simpa using this.symm
+        rw [hs.names i₀, Finset.union_empty, hnames' i₀, ← hKpnames i₀] at h1
+        exact absurd (h1 ▸ Finset.mem_insert_self n (Kp.names i₀)) hnKp
+    have hnd : n ∉ ρ.dom := fun hc => hnK i₀ (hs.dom i₀ hc)
+    -- a public constant of the right sort, fresh for `𝒦'` and for the published constants
+    obtain ⟨c, hcpub, hcar, hcres, hcfresh⟩ :=
+      exists_fresh_pubConst hinf (K'.symbols ∪ ρ.dom.image ρ.img) (S.resSort n)
+    have hcK' : c ∉ K'.symbols := fun hc => hcfresh (Finset.mem_union_left _ hc)
+    have hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c := fun m hm hcc =>
+      hcfresh (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨m, hm, hcc⟩))
+    set ρ' : Publication S := ρ.cons hnm hcpub hcar hcres hnd hcd with hρ'
+    set σ₁ : Publication S := Publication.single hnm hcpub hcar hcres with hσ₁
+    -- the processes of both parts carry only the names of the composition
+    have hall : (Kp.comp Ka).AllNamesIn := hs.eq ▸ PreConfig.allNamesIn_publish ρ hs.allNamesIn
+    have hnames' : ∀ i, K'.names i = insert n (K.names i) := by
+      rcases hstep.new_or_names_eq with ⟨n', -, -, hnames'⟩ | hnames'
+      · have h1 : insert n (Kp.names i₀ ∪ Ka.names i₀) = K'.names i₀ \ ρ.dom := by
+          have := congrArg (fun L => PreConfig.names L i₀) hM
+          simpa using this.symm
+        intro i
+        rw [hnames' i]
+        congr 1
+        by_contra hne
+        refine hfresh i₀ (Finset.mem_union_left _ ?_)
+        rw [hs.names i₀, Finset.union_empty, hnames' i₀] at h1
+        have h2 : n ∈ insert n' (K.names i₀) \ ρ.dom := by rw [← h1]; simp
+        rw [Finset.mem_sdiff, Finset.mem_insert] at h2
+        rcases h2.1 with hcc | hcc
+        · exact absurd hcc.symm hne
+        · rw [hKpnames i₀, Finset.mem_sdiff]
+          exact ⟨hcc, h2.2⟩
+      · exfalso
+        have h1 : insert n (Kp.names i₀ ∪ Ka.names i₀) = K'.names i₀ \ ρ.dom := by
+          have := congrArg (fun L => PreConfig.names L i₀) hM
+          simpa using this.symm
+        rw [hs.names i₀, Finset.union_empty, hnames' i₀, ← hKpnames i₀] at h1
+        exact absurd (h1 ▸ Finset.mem_insert_self n (Kp.names i₀)) hnKp
+    -- publishing the new name leaves both parts alone
+    have hσfix : ∀ Q : Proc S α ι, Q.NamesIn (Kp.comp Ka).names → Q.publish σ₁ = Q :=
+      fun Q hQ => Proc.publish_eq_self σ₁ (fun i m hm => by
+        simp only [hσ₁, Publication.single, Finset.mem_singleton] at hm
+        subst hm
+        simpa using hfresh i) hQ
+    have hmapfix : ∀ M : Multiset (Proc S α ι),
+        (∀ Q ∈ M, Q.NamesIn (Kp.comp Ka).names) → M.map (Proc.publish σ₁) = M := fun M hM' => by
+      rw [Multiset.map_congr rfl fun Q hQ => hσfix Q (hM' Q hQ), Multiset.map_id']
+    have hnewmem : Proc.new x P ∈ Ka.running := by rw [h₂]; exact Multiset.mem_cons_self _ _
+    have hPname : P.NamesIn (Kp.comp Ka).names :=
+      hall.1 (Proc.new x P) (Multiset.mem_add.mpr (Or.inr hnewmem))
+    have hPe₂ : ∀ Q ∈ Pe₂, Q.NamesIn (Kp.comp Ka).names := fun Q hQ =>
+      hall.1 Q (Multiset.mem_add.mpr (Or.inr (by rw [h₂]; exact Multiset.mem_cons_of_mem hQ)))
+    -- the constant the attacker now uses instead of its name
+    have hdc : Deducible (diagVars S α ι ∪ D)
+        (fun _ : ι => constTerm hcar (hcres.trans hτ)) := by
+      exact Deducible.app (D := diagVars S α ι ∪ D) (f := c) (hcres.trans hτ) hcpub
+        (fun i _ => (Fin.cast hcar i).elim0) (fun i => (Fin.cast hcar i).elim0)
+    refine ⟨ρ', D, Kp, ⟨fun _ => ∅,
+      P.substVar x (fun _ : ι => constTerm hcar (hcres.trans hτ)) ::ₘ Pe₂, Ka.waiting⟩,
+      ⟨?_, ?_, fun _ => rfl, ⟨fun R hR => ?_, fun R hR => hs.exprs.2 R hR⟩, ?_, ?_,
+        hs.knowsClosed, hcl', hnmIn'⟩, id⟩
+    · -- the published names and constants are free in `E`
+      refine ⟨fun m hm => ?_, fun f hf => ?_⟩
+      · rcases Finset.mem_insert.mp hm with rfl | hm'
+        · exact hfreenm _ hnm
+        · exact hs.free.dom m hm'
+      · by_cases hfc : f = c
+        · rw [hfc]
+          exact hpubfree c hcpub hcar
+        · have hinv : ρ'.inv f = ρ.inv f :=
+            Publication.cons_inv_of_ne ρ hnm hcpub hcar hcres hnd hcd hfc
+          have h1 : ρ.inv f ∈ insert n ρ.dom := by rw [← hinv]; exact hf.1
+          have h2 : ρ'.img (ρ'.inv f) = f := hf.2
+          rcases Finset.mem_insert.mp h1 with hcc | hcc
+          · exact absurd (by rw [hinv, hcc, Publication.cons_img_self] at h2; exact h2.symm) hfc
+          · refine hs.free.img f ⟨hcc, ?_⟩
+            rwa [hinv, Publication.cons_img_of_ne ρ hnm hcpub hcar hcres hnd hcd
+              fun hcc2 => hnd (hcc2 ▸ hcc)] at h2
+    · -- the decomposition, once the new name is published
+      rw [PreConfig.publish_cons_eq ρ hnm hcpub hcar hcres hnd hcd, hM]
+      simp only [PreConfig.publish, PreConfig.comp, PreConfig.mk.injEq, Multiset.map_cons,
+        Multiset.map_add]
+      refine ⟨funext fun i => ?_, ?_, ?_⟩
+      · simp only [hs.names i, Finset.union_empty]
+        ext m
+        simp only [Finset.mem_sdiff, Finset.mem_insert, Publication.single,
+          Finset.mem_singleton]
+        constructor
+        · rintro ⟨rfl | hm, hne⟩
+          · exact absurd rfl hne
+          · exact hm
+        · intro hm
+          refine ⟨Or.inr hm, fun hcc => hfresh i (Finset.mem_union_left _ ?_)⟩
+          rw [← hcc]
+          exact hm
+      · have h1 : Multiset.map (Proc.publish σ₁) Kp.running = Kp.running :=
+          hmapfix _ fun Q hQ => hall.1 Q (Multiset.mem_add.mpr (Or.inl hQ))
+        have h2 : Multiset.map (Proc.publish σ₁) Pe₂ = Pe₂ := hmapfix _ hPe₂
+        have h3 : (P.substVar x (fun _ : ι => nameTerm hnm hτ)).publish σ₁
+            = P.substVar x (fun _ : ι => constTerm hcar (hcres.trans hτ)) := by
+          rw [Proc.publish_substVar, hσfix P hPname]
+          refine congrArg (fun w => Proc.substVar x w P) (funext fun i => ?_)
+          exact publish_single_nameTerm hnm hcpub hcar hcres hτ
+        rw [h1, h2, h3, Multiset.add_cons]
+      · rw [hmapfix _ (fun Q hQ => hall.2 Q (Multiset.mem_add.mpr (Or.inl hQ))),
+          hmapfix _ (fun Q hQ => hall.2 Q (Multiset.mem_add.mpr (Or.inr hQ)))]
+    · -- the attacker still builds its values out of what it knows
+      rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact Proc.ExprsIn.substVar hs.knowsClosed hdc
+          (hs.exprs.1 (Proc.new x P) hnewmem)
+      · exact hs.exprs.1 R (by rw [h₂]; exact Multiset.mem_cons_of_mem hR)
+    · -- no published constant occurs in `𝒦'`
+      have hcocc := noOccurs_of_notMem_symbols (K := K') hcK'
+      exact ⟨fun Q hQ => Proc.NoImg.cons ρ hnm hcpub hcar hcres hnd hcd
+          (hnoImg'.1 Q hQ) (hcocc Q (Or.inl hQ)),
+        fun Q hQ => Proc.NoImg.cons ρ hnm hcpub hcar hcres hnd hcd
+          (hnoImg'.2 Q hQ) (hcocc Q (Or.inr hQ))⟩
+    · -- the published names are restricted in `𝒦'`
+      intro i m hm
+      rcases Finset.mem_insert.mp hm with rfl | hm'
+      · rw [hnames' i]
+        exact Finset.mem_insert_self _ _
+      · exact hdom' i hm'
+  | @commLR τ υ u v x t P Q Pe₁ Pe₂ heqv h₁ h₂ hM =>
+    have hall : (Kp.comp Ka).AllNamesIn := hs.eq ▸ PreConfig.allNamesIn_publish ρ hs.allNamesIn
+    have hclp : (Kp.comp Ka).AllClosed := hs.eq ▸ hs.allClosed.publish ρ
+    have hcla : Ka.AllClosed :=
+      ⟨fun R hR => hclp.1 R (Multiset.mem_add.mpr (Or.inr hR)),
+        fun R hR => hclp.2 R (Multiset.mem_add.mpr (Or.inr hR))⟩
+    have hout : Proc.output v t Q ∈ Ka.running := h₂ ▸ Multiset.mem_cons_self _ _
+    refine ⟨ρ, D, ⟨Kp.names, P.substVar x t ::ₘ Pe₁, Kp.waiting⟩,
+      ⟨fun _ => ∅, Q ::ₘ Pe₂, Ka.waiting⟩,
+      ⟨hs.free, ?_, fun _ => rfl, ⟨fun R hR => ?_, fun R hR => hs.exprs.2 R hR⟩,
+        hnoImg', hdom', hs.knowsClosed, hcl', hnmIn'⟩,
+      fun h => by
+        refine h.of_transitions (.single ?_)
+        have hKp : Kp = (⟨Kp.names, Proc.input u x P ::ₘ Pe₁, Kp.waiting⟩ :
+            PreConfig S α ι) := by cases Kp; simp_all
+        rw [hKp]
+        exact .recv (deducible_message_output hs.exprs hcla hout)
+          (deducible_channel_output hs.exprs hcla hout) heqv⟩
+    · rw [hM, PreConfig.comp]
+      simp only [PreConfig.mk.injEq]
+      refine ⟨funext fun i => ?_, ?_, ?_⟩
+      · rw [hs.names i]
+      · simp only [Multiset.cons_add, Multiset.add_cons]
+        all_goals exact Multiset.cons_swap _ _ _
+      · simp
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact fun k hk => hs.exprs.1 _ hout k
+          (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ hk))
+      · exact hs.exprs.1 R (by rw [h₂]; exact Multiset.mem_cons_of_mem hR)
+  | @commRL τ υ u v x t P Q Pe₁ Pe₂ heqv h₁ h₂ hM =>
+    have hclp : (Kp.comp Ka).AllClosed := hs.eq ▸ hs.allClosed.publish ρ
+    have hcla : Ka.AllClosed :=
+      ⟨fun R hR => hclp.1 R (Multiset.mem_add.mpr (Or.inr hR)),
+        fun R hR => hclp.2 R (Multiset.mem_add.mpr (Or.inr hR))⟩
+    have hin : Proc.input u x P ∈ Ka.running := h₁ ▸ Multiset.mem_cons_self _ _
+    have houtmem : Proc.output v t Q ∈ Kp.running := by
+      rw [h₂]
+      exact Multiset.mem_cons_self _ _
+    have htcl : t.Closed :=
+      Val.closed_of_subset_empty
+        (hclp.1 (Proc.output v t Q) (Multiset.mem_add.mpr (Or.inl houtmem))).2.1
+    have hD' : ∀ k ∈ insert (⟨υ, t⟩ : Know S α ι) D, (Sigma.snd k).Closed := by
+      rintro k (rfl | hk)
+      · exact htcl
+      · exact hs.knowsClosed k hk
+    have htD : Deducible (diagVars S α ι ∪ insert (⟨υ, t⟩ : Know S α ι) D) t :=
+      .known (Or.inr (Set.mem_insert _ _))
+    refine ⟨ρ, insert ⟨υ, t⟩ D, ⟨Kp.names, Q ::ₘ Pe₁, Kp.waiting⟩,
+      ⟨fun _ => ∅, P.substVar x t ::ₘ Pe₂, Ka.waiting⟩,
+      ⟨hs.free, ?_, fun _ => rfl, ⟨fun R hR => ?_, fun R hR => ?_⟩,
+        hnoImg', hdom', hD', hcl', hnmIn'⟩,
+      fun h => by
+        refine h.of_transitions (.single ?_)
+        have hKp : Kp = (⟨Kp.names, Proc.output v t Q ::ₘ Pe₁, Kp.waiting⟩ :
+            PreConfig S α ι) := by cases Kp; simp_all
+        rw [hKp]
+        exact .send (deducible_channel_input hs.exprs hcla hin) heqv.symm⟩
+    · rw [hM, PreConfig.comp]
+      simp only [PreConfig.mk.injEq]
+      refine ⟨funext fun i => ?_, ?_, ?_⟩
+      · rw [hs.names i]
+      · simp only [Multiset.cons_add, Multiset.add_cons]
+      · simp
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · refine Proc.ExprsIn.substVar hD' htD fun k hk => ?_
+        exact (hs.exprs.1 _ hin k (Set.mem_insert_of_mem _ hk)).mono
+          (Set.union_subset_union_right _ (Set.subset_insert _ _))
+      · exact fun k hk => (hs.exprs.1 R (by rw [h₁]; exact Multiset.mem_cons_of_mem hR) k hk).mono
+          (Set.union_subset_union_right _ (Set.subset_insert _ _))
+    · exact fun k hk => (hs.exprs.2 R hR k hk).mono
+        (Set.union_subset_union_right _ (Set.subset_insert _ _))
+  | next hne hM =>
+    refine ⟨ρ, D, ⟨Kp.names, Kp.waiting, 0⟩, ⟨fun _ => ∅, Ka.waiting, 0⟩,
+      ⟨hs.free, ?_, fun _ => rfl, ⟨fun R hR => hs.exprs.2 R hR, by simp⟩,
+        hnoImg', hdom', hs.knowsClosed, hcl', hnmIn'⟩, ?_⟩
+    · rw [hM, PreConfig.comp]
+      simp only [PreConfig.mk.injEq]
+      refine ⟨funext fun i => ?_, ?_, ?_⟩
+      · rw [hs.names i]
+      · simp
+      · simp
+    · by_cases hKw : Kp.waiting = 0
+      · intro h
+        refine openDivergesStar_of_empty (N := Kp.names) ?_
+        rwa [show (⟨Kp.names, Kp.waiting, 0⟩ : PreConfig S α ι) = ⟨Kp.names, 0, 0⟩ from by
+          rw [hKw]] at h
+      · intro h
+        refine h.of_transitions (.single (.step ?_))
+        have hKp : Kp = ⟨Kp.names, Kp.running, Kp.waiting⟩ := by cases Kp; rfl
+        rw [hKp]
+        exact .next hKw
 
 end LocComplete
 

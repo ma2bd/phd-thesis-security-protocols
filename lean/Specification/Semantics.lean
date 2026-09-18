@@ -306,6 +306,16 @@ theorem Transition.names_subset {E : Rules S α} {K K' : PreConfig S α ι}
   | new hn hτ hfresh => exact Finset.subset_insert _ _
   | _ => exact Finset.Subset.refl _
 
+/-- Every transition either creates a name — and then it is the rule (new), with its name fresh
+for the restricted ones — or leaves the restricted names alone. -/
+theorem Transition.new_or_names_eq {E : Rules S α} {K K' : PreConfig S α ι}
+    (h : Transition E K K') :
+    (∃ n : S.Op, Kinds.Nm n ∧ (∀ i, n ∉ K.names i) ∧ ∀ i, K'.names i = insert n (K.names i))
+      ∨ ∀ i, K'.names i = K.names i := by
+  induction h with
+  | @new N Pe Pa τ x P n hn hτ hfresh => exact Or.inl ⟨n, hn, hfresh, fun _ => rfl⟩
+  | _ => exact Or.inr fun _ => rfl
+
 /-- Hence `ℰ ⊆ ℰ'` along any derivation. -/
 theorem Transitions.names_subset {E : Rules S α} {K K' : PreConfig S α ι}
     (h : Transitions E K K') (i : ι) : K.names i ⊆ K'.names i := by
