@@ -4,6 +4,7 @@ import Specification.Projection
 import Specification.Contexts
 import Specification.Equivalences
 import Specification.Renaming
+import Specification.Publication
 import Specification.Safety
 import Specification.SecurityProperties
 import Specification.Examples

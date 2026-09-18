@@ -1,0 +1,559 @@
+import Specification.Renaming
+
+/-!
+# Publishing names (the relation `≼pub_n` of §3.3.2)
+
+The completeness half of Theorem 3.10 has to turn the *attacker's* own restricted names into
+free public constants: the attacker of the ordinary semantics may execute `new x`, while the
+attacker of the open semantics has no such rule and can only use what lies in `ℱpub[𝒮]`. The
+thesis' relation `𝒦₁ ≼pub_n 𝒦₂` performs that replacement.
+
+A `Publication` is the data of the thesis' `ρ`: a finite set of names, each sent injectively to
+a free public constant. `publish` is the replacement, `unpublish` the inverse one, and
+`unpublish_publish` says they undo each other on terms that do not already mention the image
+constants — which is what "constante libre publique n'apparaissant pas dans `𝒦₁`" is for.
+Both replacements being of *free constants*, chapter 2's `conv_replaceConsts` gives
+
+  `Conv E (publish ρ s) (publish ρ t) ↔ Conv E s t`
+
+(`conv_publish_iff`), and the `iff` is what the rules (test-2) and (div-*) need, since they
+assert a *failure* of `=_E`.
+-/
+
+namespace Specification
+
+open Preliminaires
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+section Kinds
+
+variable [Kinds S]
+
+/-- The data of `≼pub_n`: a finite set of names, each published as a free public constant of
+the same sort, injectively, with a left inverse. -/
+structure Publication (S : Signature) [Kinds S] where
+  /-- The names that are published. -/
+  dom : Finset S.Op
+  /-- Where each of them goes. -/
+  img : S.Op → S.Op
+  /-- A partial left inverse of `img`. -/
+  inv : S.Op → S.Op
+  /-- Only names are published. -/
+  nm : ∀ n ∈ dom, Kinds.Nm n
+  /-- They become public symbols. -/
+  pub : ∀ n ∈ dom, Kinds.Pub (img n)
+  /-- which are constants. -/
+  arity : ∀ n ∈ dom, S.arity (img n) = 0
+  /-- of the same sort. -/
+  resSort : ∀ n ∈ dom, S.resSort (img n) = S.resSort n
+  /-- `inv` inverts `img` on `dom`. -/
+  inv_img : ∀ n ∈ dom, inv (img n) = n
+
+namespace Publication
+
+variable (ρ : Publication S) (α)
+
+/-- A published name is not itself in the domain: it has become public, and names are not. -/
+theorem img_notMem_dom {n : S.Op} (hn : n ∈ ρ.dom) : ρ.img n ∉ ρ.dom := fun hc =>
+  Kinds.nm_not_pub _ (ρ.nm _ hc) (ρ.pub n hn)
+
+open Classical in
+/-- The replacement of free constants that a publication performs. -/
+noncomputable def toConsts : ∀ f : S.Op, Option (Term S α (S.resSort f)) := fun f =>
+  if h : f ∈ ρ.dom then some (constTerm (ρ.arity f h) (ρ.resSort f h)) else none
+
+theorem toConsts_eq_some {f : S.Op} (hf : f ∈ ρ.dom) :
+    ρ.toConsts α f = some (constTerm (ρ.arity f hf) (ρ.resSort f hf)) := by
+  simp [toConsts, hf]
+
+theorem toConsts_eq_none {f : S.Op} (hf : f ∉ ρ.dom) : ρ.toConsts α f = none := by
+  simp [toConsts, hf]
+
+theorem replaced_toConsts {f : S.Op} : Replaced (ρ.toConsts α) f ↔ f ∈ ρ.dom := by
+  by_cases hf : f ∈ ρ.dom
+  · simp [Replaced, ρ.toConsts_eq_some α hf, hf]
+  · simp [Replaced, ρ.toConsts_eq_none α hf, hf]
+
+/-- The symbols in the image of the publication. -/
+def IsImg (f : S.Op) : Prop := ρ.inv f ∈ ρ.dom ∧ ρ.img (ρ.inv f) = f
+
+theorem isImg_img {n : S.Op} (hn : n ∈ ρ.dom) : ρ.IsImg (ρ.img n) := by
+  constructor
+  · rw [ρ.inv_img n hn]
+    exact hn
+  · rw [ρ.inv_img n hn]
+
+theorem nm_inv {f : S.Op} (hf : ρ.IsImg f) : Kinds.Nm (ρ.inv f) := ρ.nm _ hf.1
+
+theorem resSort_inv {f : S.Op} (hf : ρ.IsImg f) : S.resSort (ρ.inv f) = S.resSort f := by
+  have h1 : S.resSort (ρ.img (ρ.inv f)) = S.resSort (ρ.inv f) := ρ.resSort _ hf.1
+  rw [hf.2] at h1
+  exact h1.symm
+
+open Classical in
+/-- The inverse replacement: each published constant goes back to its name. -/
+noncomputable def ofConsts : ∀ f : S.Op, Option (Term S α (S.resSort f)) := fun f =>
+  if h : ρ.IsImg f then some (nameTerm (ρ.nm_inv h) (ρ.resSort_inv h)) else none
+
+theorem ofConsts_eq_some {f : S.Op} (hf : ρ.IsImg f) :
+    ρ.ofConsts α f = some (nameTerm (ρ.nm_inv hf) (ρ.resSort_inv hf)) := by
+  simp [ofConsts, hf]
+
+theorem ofConsts_eq_none {f : S.Op} (hf : ¬ ρ.IsImg f) : ρ.ofConsts α f = none := by
+  simp [ofConsts, hf]
+
+theorem replaced_ofConsts {f : S.Op} : Replaced (ρ.ofConsts α) f ↔ ρ.IsImg f := by
+  by_cases hf : ρ.IsImg f
+  · simp [Replaced, ρ.ofConsts_eq_some α hf, hf]
+  · simp [Replaced, ρ.ofConsts_eq_none α hf, hf]
+
+end Publication
+
+/-! ## Publishing a term -/
+
+/-- `t ρ`: the term `t` with the published names replaced by their public constants. -/
+noncomputable def publish (ρ : Publication S) {τ : S.Srt} (t : Term S α τ) : Term S α τ :=
+  replaceConsts (ρ.toConsts α) t
+
+/-- The inverse replacement. -/
+noncomputable def unpublish (ρ : Publication S) {τ : S.Srt} (t : Term S α τ) : Term S α τ :=
+  replaceConsts (ρ.ofConsts α) t
+
+variable (ρ : Publication S)
+
+@[simp] theorem publish_var {τ : S.Srt} (x : α τ) :
+    publish ρ (.var x : Term S α τ) = .var x := rfl
+
+@[simp] theorem unpublish_var {τ : S.Srt} (x : α τ) :
+    unpublish ρ (.var x : Term S α τ) = .var x := rfl
+
+theorem publish_app_mem {n : S.Op} (hn : n ∈ ρ.dom) {τ : S.Srt} (hτ : S.resSort n = τ)
+    (ts : (i : Fin (S.arity n)) → Term S α (S.argSort n i)) :
+    publish ρ (.app n hτ ts) = hτ ▸ (constTerm (ρ.arity n hn) (ρ.resSort n hn) : Term S α _) :=
+  replaceConsts_app_some (ρ.toConsts_eq_some α hn) hτ ts
+
+theorem publish_app_notMem {f : S.Op} (hf : f ∉ ρ.dom) {τ : S.Srt} (hτ : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    publish ρ (.app f hτ ts) = .app f hτ fun i => publish ρ (ts i) :=
+  replaceConsts_app_none (ρ.toConsts_eq_none α hf) hτ ts
+
+theorem unpublish_app_isImg {f : S.Op} (hf : ρ.IsImg f) {τ : S.Srt} (hτ : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    unpublish ρ (.app f hτ ts)
+      = hτ ▸ (nameTerm (ρ.nm_inv hf) (ρ.resSort_inv hf) : Term S α _) :=
+  replaceConsts_app_some (ρ.ofConsts_eq_some α hf) hτ ts
+
+theorem unpublish_app_not_isImg {f : S.Op} (hf : ¬ ρ.IsImg f) {τ : S.Srt}
+    (hτ : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    unpublish ρ (.app f hτ ts) = .app f hτ fun i => unpublish ρ (ts i) :=
+  replaceConsts_app_none (ρ.ofConsts_eq_none α hf) hτ ts
+
+/-- A term mentioning none of the published constants. This is the thesis' "constantes libres
+publiques n'apparaissant pas dans `𝒦₁`". -/
+def NoImg (ρ : Publication S) {τ : S.Srt} (t : Term S α τ) : Prop :=
+  ∀ n ∈ ρ.dom, ¬ Occurs (ρ.img n) t
+
+/-- **The two replacements undo each other** on a term that does not already mention the
+published constants. -/
+theorem unpublish_publish {τ : S.Srt} {t : Term S α τ} (ht : NoImg ρ t) :
+    unpublish ρ (publish ρ t) = t := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    subst hf
+    by_cases hmem : f ∈ ρ.dom
+    · obtain rfl : ts = fun i => (Fin.cast (Kinds.nm_arity f (ρ.nm f hmem)) i).elim0 :=
+        funext fun i => (Fin.cast (Kinds.nm_arity f (ρ.nm f hmem)) i).elim0
+      rw [publish_app_mem ρ hmem]
+      have h1 : (constTerm (ρ.arity f hmem) (ρ.resSort f hmem) : Term S α (S.resSort f))
+          = .app (ρ.img f) (ρ.resSort f hmem) fun i =>
+            (Fin.cast (ρ.arity f hmem) i).elim0 := rfl
+      rw [h1, unpublish_app_isImg ρ (ρ.isImg_img hmem)]
+      simp only [nameTerm, constTerm]
+      rw [cast_app]
+      exact app_eq_app_of_eq (ρ.inv_img f hmem) (Kinds.nm_arity f (ρ.nm f hmem)) _ _ _ _
+    · rw [publish_app_notMem ρ hmem]
+      have hnot : ¬ ρ.IsImg f := fun hc => ht _ hc.1 (by
+        rw [hc.2]
+        exact Occurs.head rfl ts)
+      rw [unpublish_app_not_isImg ρ hnot]
+      exact congrArg _ (funext fun i => ih i fun n hn hc => ht n hn (Occurs.arg ts i hc))
+
+/-- Publishing commutes with substitution: the published constants are closed terms. -/
+theorem publish_subst {τ : S.Srt} (t : Term S α τ) (σ : Subst S α α) :
+    publish ρ (t.subst σ) = (publish ρ t).subst fun υ x => publish ρ (σ υ x) := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    subst hf
+    by_cases hmem : f ∈ ρ.dom
+    · rw [Term.subst_app, publish_app_mem ρ hmem, publish_app_mem ρ hmem]
+      simp
+    · rw [Term.subst_app, publish_app_notMem ρ hmem, publish_app_notMem ρ hmem,
+        Term.subst_app]
+      exact congrArg _ (funext fun i => ih i)
+
+section Conv
+
+variable {E : Rules S α} [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- The names and the published constants are all free in `E`. -/
+structure FreePub (ρ : Publication S) (E : Rules S α) : Prop where
+  /-- The published names are free. -/
+  dom : ∀ n ∈ ρ.dom, FreeSem E n
+  /-- So are the constants they become. -/
+  img : ∀ f, ρ.IsImg f → FreeSem E f
+
+/-- **`=_E` survives publishing**, by chapter 2's replacement of free constants. -/
+theorem conv_publish (hfree : FreePub ρ E) {τ : S.Srt} {s t : Term S α τ}
+    (h : Conv E s t) : Conv E (publish ρ s) (publish ρ t) :=
+  conv_replaceConsts (fun f hf => hfree.dom f ((ρ.replaced_toConsts α).mp hf)) h
+
+theorem conv_unpublish (hfree : FreePub ρ E) {τ : S.Srt} {s t : Term S α τ}
+    (h : Conv E s t) : Conv E (unpublish ρ s) (unpublish ρ t) :=
+  conv_replaceConsts (fun f hf => hfree.img f ((ρ.replaced_ofConsts α).mp hf)) h
+
+/-- **And publishing reflects `=_E`**, the replacement being invertible on terms that do not
+already mention the published constants. This is what the rules (test-2) and (div-*) need. -/
+theorem conv_publish_iff (hfree : FreePub ρ E) {τ : S.Srt} {s t : Term S α τ}
+    (hs : NoImg ρ s) (ht : NoImg ρ t) :
+    Conv E (publish ρ s) (publish ρ t) ↔ Conv E s t := by
+  refine ⟨fun h => ?_, conv_publish ρ hfree⟩
+  have := conv_unpublish ρ hfree h
+  rwa [unpublish_publish ρ hs, unpublish_publish ρ ht] at this
+
+end Conv
+
+/-! ## Publishing values, processes and configurations -/
+
+/-- Publishing the names of a value. -/
+noncomputable def Val.publish (ρ : Publication S) {τ : S.Srt} (u : Val S α ι τ) :
+    Val S α ι τ := fun i => Specification.publish ρ (u i)
+
+/-- Publishing the names of a process. -/
+noncomputable def Proc.publish (ρ : Publication S) : Proc S α ι → Proc S α ι
+  | .nil => .nil
+  | .par P Q => .par (P.publish ρ) (Q.publish ρ)
+  | .repl P => .repl (P.publish ρ)
+  | .input u x P => .input (u.publish ρ) x (P.publish ρ)
+  | .output u v P => .output (u.publish ρ) (v.publish ρ) (P.publish ρ)
+  | .ite u v P Q => .ite (u.publish ρ) (v.publish ρ) (P.publish ρ) (Q.publish ρ)
+  | .new x P => .new x (P.publish ρ)
+  | .wait P => .wait (P.publish ρ)
+
+@[simp] theorem Proc.publish_nil : (Proc.nil : Proc S α ι).publish ρ = .nil := rfl
+
+@[simp] theorem Proc.publish_par (P Q : Proc S α ι) :
+    (P.par Q).publish ρ = (P.publish ρ).par (Q.publish ρ) := rfl
+
+@[simp] theorem Proc.publish_repl (P : Proc S α ι) :
+    P.repl.publish ρ = (P.publish ρ).repl := rfl
+
+@[simp] theorem Proc.publish_input {τ υ : S.Srt} (u : Val S α ι τ) (x : α υ)
+    (P : Proc S α ι) : (Proc.input u x P).publish ρ = .input (u.publish ρ) x (P.publish ρ) :=
+  rfl
+
+@[simp] theorem Proc.publish_output {τ υ : S.Srt} (u : Val S α ι τ) (v : Val S α ι υ)
+    (P : Proc S α ι) :
+    (Proc.output u v P).publish ρ = .output (u.publish ρ) (v.publish ρ) (P.publish ρ) := rfl
+
+@[simp] theorem Proc.publish_ite {τ : S.Srt} (u v : Val S α ι τ) (P Q : Proc S α ι) :
+    (Proc.ite u v P Q).publish ρ
+      = .ite (u.publish ρ) (v.publish ρ) (P.publish ρ) (Q.publish ρ) := rfl
+
+@[simp] theorem Proc.publish_new {τ : S.Srt} (x : α τ) (P : Proc S α ι) :
+    (Proc.new x P).publish ρ = .new x (P.publish ρ) := rfl
+
+@[simp] theorem Proc.publish_wait (P : Proc S α ι) :
+    P.wait.publish ρ = (P.publish ρ).wait := rfl
+
+section Subst
+
+variable [DecidableEq (Sigma α)]
+
+/-- Publishing commutes with substitution of a value for a variable. -/
+theorem Proc.publish_substVar {υ₀ : S.Srt} (x : α υ₀) (t : Val S α ι υ₀)
+    (P : Proc S α ι) :
+    (P.substVar x t).publish ρ = (P.publish ρ).substVar x (t.publish ρ) := by
+  have hval : ∀ (τ : S.Srt) (u : Val S α ι τ),
+      (u.substVar x t).publish ρ = (u.publish ρ).substVar x (t.publish ρ) := by
+    intro τ u
+    funext i
+    simp only [Val.substVar, Val.publish, Specification.publish_subst]
+    refine congrArg (fun σ => Term.subst σ (Specification.publish ρ (u i)))
+      (funext fun υ => funext fun w => ?_)
+    by_cases hw : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩
+    · obtain ⟨rfl, hw'⟩ := Sigma.mk.injEq .. ▸ hw
+      obtain rfl := eq_of_heq hw'
+      simp [Term.substVar_self]
+    · rw [Term.substVar_of_ne _ _ _ hw, Term.substVar_of_ne _ _ _ hw,
+        Specification.publish_var]
+  induction P with
+  | input u y P ih =>
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · simp only [substVar, publish, ite_eq_left hy, hval]
+    · simp only [substVar, publish, ite_eq_right hy, hval, ih]
+  | new y P ih =>
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · simp only [substVar, publish, ite_eq_left hy]
+    · simp only [substVar, publish, ite_eq_right hy, ih]
+  | _ => simp_all [substVar, publish]
+
+end Subst
+
+section Config
+
+variable [DecidableEq S.Op]
+
+/-- Publishing a configuration: its terms lose the published names, and so does its set of
+restricted names. This is the thesis' `≼pub_n`. -/
+noncomputable def PreConfig.publish (ρ : Publication S) (K : PreConfig S α ι) :
+    PreConfig S α ι where
+  names := fun i => K.names i \ ρ.dom
+  running := K.running.map (Proc.publish ρ)
+  waiting := K.waiting.map (Proc.publish ρ)
+
+@[simp] theorem PreConfig.publish_names (K : PreConfig S α ι) (i : ι) :
+    (K.publish ρ).names i = K.names i \ ρ.dom := rfl
+
+@[simp] theorem PreConfig.publish_running (K : PreConfig S α ι) :
+    (K.publish ρ).running = K.running.map (Proc.publish ρ) := rfl
+
+@[simp] theorem PreConfig.publish_waiting (K : PreConfig S α ι) :
+    (K.publish ρ).waiting = K.waiting.map (Proc.publish ρ) := rfl
+
+end Config
+
+/-! ## Terms that do not mention the published constants -/
+
+/-- A value none of whose components mentions a published constant. -/
+def Val.NoImg (ρ : Publication S) {τ : S.Srt} (u : Val S α ι τ) : Prop :=
+  ∀ i, Specification.NoImg ρ (u i)
+
+/-- A process none of whose values mentions a published constant. -/
+def Proc.NoImg (ρ : Publication S) : Proc S α ι → Prop
+  | .nil => True
+  | .par P Q => P.NoImg ρ ∧ Q.NoImg ρ
+  | .repl P => P.NoImg ρ
+  | .input u _ P => u.NoImg ρ ∧ P.NoImg ρ
+  | .output u v P => u.NoImg ρ ∧ v.NoImg ρ ∧ P.NoImg ρ
+  | .ite u v P Q => u.NoImg ρ ∧ v.NoImg ρ ∧ P.NoImg ρ ∧ Q.NoImg ρ
+  | .new _ P => P.NoImg ρ
+  | .wait P => P.NoImg ρ
+
+/-- A configuration none of whose processes mentions a published constant. -/
+def PreConfig.NoImg (ρ : Publication S) (K : PreConfig S α ι) : Prop :=
+  (∀ P ∈ K.running, P.NoImg ρ) ∧ ∀ P ∈ K.waiting, P.NoImg ρ
+
+/-- A name of the publication's domain does not mention its own image. -/
+theorem noImg_nameTerm {n : S.Op} (hn : Kinds.Nm n) {τ : S.Srt} (hτ : S.resSort n = τ) :
+    NoImg ρ (nameTerm hn hτ : Term S α τ) := fun m hm hc =>
+  Kinds.nm_not_pub n hn (occurs_nameTerm hn hτ hc ▸ ρ.pub m hm)
+
+/-- Publishing a name outside the domain does nothing. -/
+theorem publish_nameTerm_of_notMem {n : S.Op} (hn : Kinds.Nm n) {τ : S.Srt}
+    (hτ : S.resSort n = τ) (hdom : n ∉ ρ.dom) :
+    publish ρ (nameTerm hn hτ : Term S α τ) = nameTerm hn hτ := by
+  subst hτ
+  rw [nameTerm, constTerm, publish_app_notMem ρ hdom rfl]
+  exact congrArg _ (funext fun i => (Fin.cast (Kinds.nm_arity n hn) i).elim0)
+
+/-- Substituting terms that mention no published constant keeps it that way. -/
+theorem NoImg.subst {τ : S.Srt} {t : Term S α τ} (ht : NoImg ρ t) {σ : Subst S α α}
+    (hσ : ∀ (υ : S.Srt) (x : α υ), NoImg ρ (σ υ x)) : NoImg ρ (t.subst σ) := by
+  intro m hm hc
+  rcases occurs_subst hc with h | ⟨υ, x, h⟩
+  · exact ht m hm h
+  · exact hσ υ x m hm h
+
+section NoImgSubst
+
+variable [DecidableEq (Sigma α)]
+
+theorem Val.NoImg.substVar {τ υ₀ : S.Srt} {u : Val S α ι τ} (hu : u.NoImg ρ) {x : α υ₀}
+    {t : Val S α ι υ₀} (ht : t.NoImg ρ) : (u.substVar x t).NoImg ρ := by
+  intro i
+  refine Specification.NoImg.subst ρ (hu i) fun υ w => ?_
+  by_cases hw : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩
+  · obtain ⟨rfl, hw'⟩ := Sigma.mk.injEq .. ▸ hw
+    obtain rfl := eq_of_heq hw'
+    rw [Term.substVar_self]
+    exact ht i
+  · rw [Term.substVar_of_ne _ _ _ hw]
+    intro m _ hc
+    cases hc
+
+theorem Proc.NoImg.substVar {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀} (ht : t.NoImg ρ)
+    {P : Proc S α ι} (hP : P.NoImg ρ) : (P.substVar x t).NoImg ρ := by
+  induction P with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP hP.1, ihQ hP.2⟩
+  | repl P ih => exact ih hP
+  | output u v P ih =>
+    exact ⟨Val.NoImg.substVar ρ hP.1 ht, Val.NoImg.substVar ρ hP.2.1 ht, ih hP.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨Val.NoImg.substVar ρ hP.1 ht, Val.NoImg.substVar ρ hP.2.1 ht, ihP hP.2.2.1, ihQ hP.2.2.2⟩
+  | wait P ih => exact ih hP
+  | input u y P ih =>
+    rw [Proc.substVar]
+    refine ⟨Val.NoImg.substVar ρ hP.1 ht, ?_⟩
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      exact hP.2
+    · rw [ite_eq_right hy]
+      exact ih hP.2
+  | new y P ih =>
+    rw [Proc.substVar]
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      exact hP
+    · rw [ite_eq_right hy]
+      exact ih hP
+
+end NoImgSubst
+
+section NoImgStep
+
+variable {E : Rules S α} [DecidableEq S.Op] [DecidableEq (Sigma α)]
+
+/-- **No rule introduces a published constant**: the only symbol the semantics creates is a
+name, so the invariant of §3.3.2 survives the run. -/
+theorem Transition.noImg {K K' : PreConfig S α ι} (h : Transition E K K')
+    (hK : K.NoImg ρ) : K'.NoImg ρ := by
+  obtain ⟨hrun, hwait⟩ := hK
+  induction h with
+  | @nil N Pe Pa => exact ⟨fun P hP => hrun P (Multiset.mem_cons_of_mem hP), hwait⟩
+  | @par N Pe Pa P Q =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.1
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact h0.2
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @repl N Pe Pa P =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0
+    · exact hrun R hR
+  | @comm N Pe Pa τ υ u v x t P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have hin := hrun _ (Multiset.mem_cons_self _ _)
+    have hout := hrun _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact Proc.NoImg.substVar ρ hout.2.1 hin.2
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hout.2.2
+      · exact hrun R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))
+  | @test_true N Pe Pa τ u v P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.2.2.1
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @test_false N Pe Pa τ u v P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0.2.2.2
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @new N Pe Pa τ x P n hn hτ hfresh =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact Proc.NoImg.substVar ρ (fun _ => noImg_nameTerm ρ hn hτ) h0
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @wait N Pe Pa P =>
+    refine ⟨fun R hR => hrun R (Multiset.mem_cons_of_mem hR), fun R hR => ?_⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hrun (Proc.wait R) (Multiset.mem_cons_self _ _)
+    · exact hwait R hR
+  | @next N Pe Pa hPa => exact ⟨hwait, by simp⟩
+
+end NoImgStep
+
+/-! ## Publishing transfers the semantics -/
+
+section Transfer
+
+variable {E : Rules S α} [∀ τ : S.Srt, Infinite (α τ)]
+
+theorem Val.Eqv.publish (hfree : FreePub ρ E) {τ : S.Srt} {u v : Val S α ι τ}
+    (h : Val.Eqv E u v) : Val.Eqv E (u.publish ρ) (v.publish ρ) :=
+  fun i => conv_publish ρ hfree (h i)
+
+theorem Val.Neqv.publish (hfree : FreePub ρ E) {τ : S.Srt} {u v : Val S α ι τ}
+    (hu : u.NoImg ρ) (hv : v.NoImg ρ) (h : Val.Neqv E u v) :
+    Val.Neqv E (u.publish ρ) (v.publish ρ) :=
+  fun i hc => h i ((conv_publish_iff ρ hfree (hu i) (hv i)).mp hc)
+
+theorem Val.Div.publish (hfree : FreePub ρ E) {τ : S.Srt} {u v : Val S α ι τ}
+    (hu : u.NoImg ρ) (hv : v.NoImg ρ) (h : Val.Div E u v) :
+    Val.Div E (u.publish ρ) (v.publish ρ) :=
+  ⟨fun hc => h.1 fun i => (conv_publish_iff ρ hfree (hu i) (hv i)).mp (hc i),
+    fun hc => h.2 fun i hi => hc i (conv_publish ρ hfree hi)⟩
+
+variable [DecidableEq S.Op]
+
+/-- **Divergence survives publishing.** -/
+theorem Diverges.publish (hfree : FreePub ρ E) {K : PreConfig S α ι} (hK : K.NoImg ρ)
+    (h : Diverges E K) : Diverges E (K.publish ρ) := by
+  cases h with
+  | @comm N Pe Pa τ υ u v x t P Q hdiv =>
+    have hu := (hK.1 _ (Multiset.mem_cons_self _ _)).1
+    have hv := (hK.1 _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))).1
+    simpa [PreConfig.publish] using Diverges.comm (hdiv.publish ρ hfree hu hv)
+  | @test N Pe Pa τ u v P Q hdiv =>
+    have h0 := hK.1 _ (Multiset.mem_cons_self _ _)
+    simpa [PreConfig.publish] using Diverges.test (hdiv.publish ρ hfree h0.1 h0.2.1)
+
+variable [DecidableEq (Sigma α)] [Nonempty ι]
+
+/-- **A transition survives publishing.** The created name of the rule (new) is fresh for the
+restricted names, hence outside the domain of the publication, so it is published as itself. -/
+theorem Transition.publish (hfree : FreePub ρ E) {K K' : PreConfig S α ι} (hK : K.NoImg ρ)
+    (hdom : ∀ i, ρ.dom ⊆ K.names i) (h : Transition E K K') :
+    Transition E (K.publish ρ) (K'.publish ρ) := by
+  induction h with
+  | nil => simpa [PreConfig.publish] using Transition.nil
+  | par => simpa [PreConfig.publish] using Transition.par
+  | repl => simpa [PreConfig.publish] using Transition.repl
+  | @comm N Pe Pa τ υ u v x t P Q hconv =>
+    simpa [PreConfig.publish, Proc.publish_substVar] using
+      Transition.comm (hconv.publish ρ hfree)
+  | @test_true N Pe Pa τ u v P Q hconv =>
+    simpa [PreConfig.publish] using Transition.test_true (hconv.publish ρ hfree)
+  | @test_false N Pe Pa τ u v P Q hconv =>
+    have h0 := hK.1 _ (Multiset.mem_cons_self _ _)
+    simpa [PreConfig.publish] using
+      Transition.test_false (hconv.publish ρ hfree h0.1 h0.2.1)
+  | @new N Pe Pa τ x P n hn hτ hfresh =>
+    obtain ⟨i₀⟩ := ‹Nonempty ι›
+    have hnd : n ∉ ρ.dom := fun hc => hfresh i₀ (hdom i₀ hc)
+    have hstep := Transition.new (E := E) (N := fun i => N i \ ρ.dom)
+      (Pe := Pe.map (Proc.publish ρ)) (Pa := Pa.map (Proc.publish ρ)) (x := x)
+      (P := P.publish ρ) hn hτ (fun i hc => hfresh i (Finset.mem_sdiff.mp hc).1)
+    have himg : Val.publish ρ (fun _ : ι => nameTerm hn hτ : Val S α ι τ)
+        = fun _ => nameTerm hn hτ :=
+      funext fun _ => publish_nameTerm_of_notMem (α := α) ρ hn hτ hnd
+    have hins : ∀ i : ι, insert n (N i) \ ρ.dom = insert n (N i \ ρ.dom) := fun i => by
+      ext m
+      simp only [Finset.mem_sdiff, Finset.mem_insert]
+      constructor
+      · rintro ⟨rfl | hm, hnm⟩
+        · exact Or.inl rfl
+        · exact Or.inr ⟨hm, hnm⟩
+      · rintro (rfl | ⟨hm, hnm⟩)
+        · exact ⟨Or.inl rfl, hnd⟩
+        · exact ⟨Or.inr hm, hnm⟩
+    simpa [PreConfig.publish, Proc.publish_substVar, himg, hins] using hstep
+  | wait => simpa [PreConfig.publish] using Transition.wait
+  | next h => exact Transition.next (by simpa [PreConfig.publish] using h)
+
+end Transfer
+
+end Kinds
+
+end Specification
