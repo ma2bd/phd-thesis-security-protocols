@@ -2024,8 +2024,16 @@ suivante montre qu'il n'en est rien% , c'est-à-dire que toutes les
     && |\; !\,\cst c(a).\;\pout{\cst c}{k(a,\cst i)}.\;\pout{\cst c}{k(\cst i,a)}\\
     && |\; !\,\cst c(a).\;\cst c(b).\; \pif a \neq \cst i \pand b \neq \cst i \pthen \pwait. \pnew x. \,\pout{\cst c}{x}
   \end{eqnarray*}
-%   (Nous avons ici simplifié directement les processus obtenus par la
-%   définition~\ref{def:att_dict}). 
+  Nous avons ici simplifié les processus obtenus par la
+  définition~\ref{def:att_dict}: le point d'observation est $Q = 0$, et nous
+  avons écrit $\pwait. \pnew x.\, \pout{\cst c}{\ldots}$ plutôt que
+  $0 \,|\, \pwait. \pnew x.\, \pout{\cst c}{\ldots}$. Contrairement à ce
+  qu'il en serait modulo congruence structurelle, la simplification n'est pas
+  anodine ici, puisque le nombre d'étapes de réduction est observable
+  ($0\,|\,0 \not\congbf 0$); elle est en revanche sans effet sur la
+  non-équivalence ci-dessous, la composition avec $0$ apparaissant à
+  l'identique dans $P^*_1$ et dans $P^*_2$.
+
   Notons que les processus ci-dessus
   permettent de modéliser une attaque par dictionnaire sur un nombre
   arbitraire de clés partagées à fois.
@@ -2038,7 +2046,26 @@ suivante montre qu'il n'en est rien% , c'est-à-dire que toutes les
     0. & A \rightarrow B: & \{ N \}_{k_{AB}} \\
     1. & B \rightarrow A: & \{ f(N) \}_{k_{AB}}
   \end{array}\]
-  l'attaquant connaît les messages: $m_1 = \{N\}_{k_{AB}}$ et $m_2 = \{ f(N) \}_{k_{AB}}$. Pour distinguer la bonne valeur de $x = k_{AB}$ des autres valeurs possibles, il lui suffit de tester si $f(dec(m_1, x)) = dec(m_2,x)$, où $dec$ est la fonction de déchiffrement.
+  l'attaquant connaît les messages: $m_1 = \{N\}_{k_{AB}}$ et $m_2 = \{ f(N) \}_{k_{AB}}$. Pour distinguer la bonne valeur de $x = k_{AB}$ des autres valeurs possibles, il lui suffit de tester si $\ffun(\dec(m_1, x)) = \dec(m_2,x)$.
+
+  Ce test est bien discriminant. D'une part, pour $x = \kfun(a,b)$, les deux
+  membres se réduisent à $\ffun(N)$ par la première équation de $E_0$:
+  \[\ffun(\dec(\enc(N,\kfun(a,b)),\kfun(a,b))) \;=_{E_0}\; \ffun(N)
+  \;=_{E_0}\; \dec(\enc(\ffun(N),\kfun(a,b)),\kfun(a,b)).\]
+  D'autre part, si $x$ vaut un nom frais $n' \in \calN$, on a
+  $\ffun(\dec(m_1,n')) \neq_{E_0} \dec(m_2,n')$. Il suffit pour le voir
+  d'exhiber un modèle de $E_0$ qui sépare les deux termes: soit $G$ un groupe
+  non commutatif, et interprétons $\enc(u,v)$ par $u \cdot v$ et $\dec(u,v)$
+  par $u \cdot v^{-1}$. Les deux équations de $E_0$ deviennent alors des
+  axiomes de groupe, quelles que soient les interprétations des autres
+  symboles~---~ce qui n'est qu'une reformulation du fait que $\enc(\_,v)$ est
+  une bijection d'inverse $\dec(\_,v)$. En interprétant $\ffun(u)$ par
+  $u\cdot \varphi$, les noms $N$ et $n'$ par l'élément neutre et
+  $\kfun(a,b)$ par $\kappa$, les deux membres du test prennent les valeurs
+  $\kappa \cdot \varphi$ et $\varphi \cdot \kappa$, distinctes dès que
+  $\kappa$ et $\varphi$ ne commutent pas~---~par exemple dans le groupe
+  symétrique $G = S_3$. Notons que cet argument ne demande pas de savoir si $E_0$
+  est convergente.
 \end{exemple}
 
 \subsection{Secret fort}
