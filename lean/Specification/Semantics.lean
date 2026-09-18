@@ -189,6 +189,11 @@ abbrev emptyConfig (S : Signature) (α : S.Srt → Type) (ι : Type) : PreConfig
 
 end DecidableOp
 
+/-- Moving a process past two others in a multiset. -/
+theorem cons_swap₂ (B A₁ A₂ : Proc S α ι) (cs : Multiset (Proc S α ι)) :
+    B ::ₘ A₁ ::ₘ A₂ ::ₘ cs = A₁ ::ₘ A₂ ::ₘ B ::ₘ cs :=
+  (Multiset.cons_swap B A₁ _).trans (congrArg (Multiset.cons A₁) (Multiset.cons_swap B A₂ cs))
+
 /-! ## Divergence (Table 3.3) -/
 
 /-- The divergent double configurations of Table 3.3: a communication or a test whose
@@ -391,6 +396,111 @@ theorem Transition.comp_left_or_next {E : Rules S α} {K K' : PreConfig S α ι}
         simp [PreConfig.comp, Multiset.add_cons]]
     exact .wait
   | @next N Pe Pa hPa => exact Or.inr ⟨rfl, hPa⟩
+
+/-- A process that is neither a prefix nor a test: only the rules (nil), (par) and (repl)
+can reduce such a process, and none of them involves any other process. -/
+inductive Proc.Structural : Proc S α ι → Prop
+  | /-- The empty process. -/
+    nil : Proc.Structural .nil
+  | /-- A parallel composition. -/
+    par (P Q : Proc S α ι) : Proc.Structural (.par P Q)
+  | /-- A replication. -/
+    repl (P : Proc S α ι) : Proc.Structural (.repl P)
+
+/-- **Inverting a transition at a distinguished running process**, when that process is
+structural. Either the transition leaves it alone — and then any other process in its place
+admits the same transition — or (next) drops it, or the transition is the rule that reduces
+it. -/
+theorem Transition.cons_inv {E : Rules S α} {K₀ M : PreConfig S α ι} (h : Transition E K₀ M)
+    {N : ι → Finset S.Op} {A : Proc S α ι} {Pe Pa : Multiset (Proc S α ι)}
+    (hK₀ : K₀ = ⟨N, A ::ₘ Pe, Pa⟩) (hA : A.Structural) :
+    (∃ (N' : ι → Finset S.Op) (Pe' Pa' : Multiset (Proc S α ι)),
+        M = ⟨N', A ::ₘ Pe', Pa'⟩ ∧
+        ∀ B : Proc S α ι, Transition E ⟨N, B ::ₘ Pe, Pa⟩ ⟨N', B ::ₘ Pe', Pa'⟩) ∨
+      (M = ⟨N, Pa, 0⟩ ∧ Pa ≠ 0) ∨
+      (A = .nil ∧ M = ⟨N, Pe, Pa⟩) ∨
+      (∃ P Q, A = .par P Q ∧ M = ⟨N, P ::ₘ Q ::ₘ Pe, Pa⟩) ∨
+      (∃ P, A = .repl P ∧ M = ⟨N, P ::ₘ .repl P ::ₘ Pe, Pa⟩) := by
+  induction h with
+  | @nil N' Pe' Pa' =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, hPe, rfl⟩ := hK₀
+    rcases Multiset.cons_eq_cons.mp hPe with ⟨rfl, rfl⟩ | ⟨-, cs, rfl, rfl⟩
+    · exact Or.inr (Or.inr (Or.inl ⟨rfl, rfl⟩))
+    · refine Or.inl ⟨N', cs, Pa', rfl, fun B => ?_⟩
+      rw [Multiset.cons_swap B Proc.nil cs]
+      exact .nil
+  | @par N' Pe' Pa' P Q =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, hPe, rfl⟩ := hK₀
+    rcases Multiset.cons_eq_cons.mp hPe with ⟨rfl, rfl⟩ | ⟨-, cs, rfl, rfl⟩
+    · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨P, Q, rfl, rfl⟩)))
+    · refine Or.inl ⟨N', P ::ₘ Q ::ₘ cs, Pa', ?_, fun B => ?_⟩
+      · rw [(cons_swap₂ A P Q cs).symm]
+      · rw [Multiset.cons_swap B (Proc.par P Q) cs, cons_swap₂ B P Q cs]
+        exact .par
+  | @repl N' Pe' Pa' P =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, hPe, rfl⟩ := hK₀
+    rcases Multiset.cons_eq_cons.mp hPe with ⟨rfl, rfl⟩ | ⟨-, cs, rfl, rfl⟩
+    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨P, rfl, rfl⟩)))
+    · refine Or.inl ⟨N', P ::ₘ .repl P ::ₘ cs, Pa', ?_, fun B => ?_⟩
+      · rw [(cons_swap₂ A P (.repl P) cs).symm]
+      · rw [Multiset.cons_swap B (Proc.repl P) cs, cons_swap₂ B P (.repl P) cs]
+        exact .repl
+  | @comm N' Pe' Pa' τ υ u v x t P Q hconv =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, hPe, rfl⟩ := hK₀
+    rcases Multiset.cons_eq_cons.mp hPe with ⟨rfl, -⟩ | ⟨-, cs, hPe', rfl⟩
+    · cases hA
+    · rcases Multiset.cons_eq_cons.mp hPe' with ⟨rfl, -⟩ | ⟨-, ds, rfl, rfl⟩
+      · cases hA
+      · refine Or.inl ⟨N', P.substVar x t ::ₘ Q ::ₘ ds, Pa', ?_, fun B => ?_⟩
+        · rw [(cons_swap₂ A (P.substVar x t) Q ds).symm]
+        · rw [cons_swap₂ B (Proc.input u x P) (Proc.output v t Q) ds,
+            cons_swap₂ B (P.substVar x t) Q ds]
+          exact .comm hconv
+  | @test_true N' Pe' Pa' τ u v P Q hconv =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, hPe, rfl⟩ := hK₀
+    rcases Multiset.cons_eq_cons.mp hPe with ⟨rfl, -⟩ | ⟨-, cs, rfl, rfl⟩
+    · cases hA
+    · refine Or.inl ⟨N', P ::ₘ cs, Pa', ?_, fun B => ?_⟩
+      · rw [Multiset.cons_swap P A cs]
+      · rw [Multiset.cons_swap B (Proc.ite u v P Q) cs, Multiset.cons_swap B P cs]
+        exact .test_true hconv
+  | @test_false N' Pe' Pa' τ u v P Q hne =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, hPe, rfl⟩ := hK₀
+    rcases Multiset.cons_eq_cons.mp hPe with ⟨rfl, -⟩ | ⟨-, cs, rfl, rfl⟩
+    · cases hA
+    · refine Or.inl ⟨N', Q ::ₘ cs, Pa', ?_, fun B => ?_⟩
+      · rw [Multiset.cons_swap Q A cs]
+      · rw [Multiset.cons_swap B (Proc.ite u v P Q) cs, Multiset.cons_swap B Q cs]
+        exact .test_false hne
+  | @new N' Pe' Pa' τ x P n hn hτ hfresh =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, hPe, rfl⟩ := hK₀
+    rcases Multiset.cons_eq_cons.mp hPe with ⟨rfl, -⟩ | ⟨-, cs, rfl, rfl⟩
+    · cases hA
+    · refine Or.inl ⟨fun i => insert n (N' i),
+        P.substVar x (fun _ => nameTerm hn hτ) ::ₘ cs, Pa', ?_, fun B => ?_⟩
+      · rw [Multiset.cons_swap (P.substVar x (fun _ => nameTerm hn hτ)) A cs]
+      · rw [Multiset.cons_swap B (Proc.new x P) cs,
+          Multiset.cons_swap B (P.substVar x (fun _ => nameTerm hn hτ)) cs]
+        exact .new hn hτ hfresh
+  | @wait N' Pe' Pa' P =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, hPe, rfl⟩ := hK₀
+    rcases Multiset.cons_eq_cons.mp hPe with ⟨rfl, -⟩ | ⟨-, cs, rfl, rfl⟩
+    · cases hA
+    · refine Or.inl ⟨N', cs, P ::ₘ Pa', rfl, fun B => ?_⟩
+      rw [Multiset.cons_swap B (Proc.wait P) cs]
+      exact .wait
+  | @next N' Pe' Pa' hPa =>
+    simp only [PreConfig.mk.injEq] at hK₀
+    obtain ⟨rfl, -, rfl⟩ := hK₀
+    exact Or.inr (Or.inl ⟨rfl, hPa⟩)
 
 /-- Processes put behind a `wait` come back to the waiting multiset. -/
 theorem transitions_unwrap_wait {E : Rules S α} (N : ι → Finset S.Op)

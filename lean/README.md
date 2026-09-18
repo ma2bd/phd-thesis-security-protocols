@@ -222,7 +222,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Contexts.lean` | §3.2 | process contexts, `scope`, free variables, **Lemma 3.5** |
 | `Specification/Safety.lean` | §3.2 | replacing the signal `bad` by `diff[c₀,c₁]`, and **Lemma 3.7** |
 | `Specification/SecurityProperties.lean` | §3.2 | simple secrecy, off-line hiding, strong secrecy (Definitions 3.7, 3.9, 3.10) |
-| `Specification/Examples.lean` | §3.1.5 | the equivalences have content: `≈diff` is reflexive, `0 \| 0 ≉bf 0`, `!0 ≉bf 0` |
+| `Specification/Examples.lean` | §3.1.5 | the equivalences have content: `≈diff` is reflexive, `0 \| 0 ≉bf 0`, `!0 ≉bf 0`, and `≈diff ⊊ ≈bf` |
 
 ## Status
 
@@ -335,16 +335,26 @@ Three things the formalisation of Lemma 3.7 turned up:
   would need the double names of §3.1.4 with their partial-injection condition.
 * `PreConfig.WellFormed` (Definition 3.1) is defined but not shown to be preserved by the
   semantics; the statements of §3.1 hold for pre-configurations, so nothing below needs it.
-* **The strictness of the inclusions of Theorem 3.4.** What is proved
-  (`Specification/Examples.lean`) is that the chain is not vacuous and not trivial: `≈diff` is
-  reflexive, witnessed by the diagonal double configuration, which never diverges
-  (`noDiv_diag`, `diffEquiv_refl`); and `0 | 0 ≉bf 0`, `!0 ≉bf 0`, because a configuration with
-  nothing running and nothing waiting is stuck while the left-hand sides still move
-  (`not_strongBarbedCong_par_nil`, `not_strongBarbedCong_repl_nil`). By Theorem 3.4 the same
-  two pairs separate `≈diff` as well. *Strictness* of each inclusion needs the positive half
-  too — `!0 ≈b 0`, `P | Q ≈bf Q | P`, and the `≈may`/`≈b` counterexample built on the encoded
-  non-deterministic choice — each of which is a bisimulation-style argument that the thesis
-  asserts without proof.
+* **The strictness of the inclusions of Theorem 3.4**, partly. `Specification/Examples.lean`
+  proves that the chain is not vacuous and not trivial: `≈diff` is reflexive, witnessed by the
+  diagonal double configuration, which never diverges (`noDiv_diag`, `diffEquiv_refl`); and
+  `0 | 0 ≉bf 0`, `!0 ≉bf 0`, because a configuration with nothing running and nothing waiting is
+  stuck while the left-hand sides still move (`not_strongBarbedCong_par_nil`,
+  `not_strongBarbedCong_repl_nil`). By Theorem 3.4 the same two pairs separate `≈diff` as well.
+
+  The **first inclusion is strict**, with both halves proved: `P | Q ≈bf Q | P` for arbitrary
+  `P` and `Q` (`strongBarbedCong_par_comm`, the relation being equality up to one swapped
+  parallel composition — after the (par) rule the two running multisets *are* equal), while
+  `P | Q ≉diff Q | P` when `P` and `Q` emit on two public constants that `E` keeps apart
+  (`not_diffEquiv_par_comm`): a double configuration projecting to both orders has to pair the
+  two emissions the wrong way round, and a listener on the first constant then makes it
+  diverge.
+
+  The remaining two strictness claims need positive equivalence proofs that the thesis asserts
+  without proof: `!0 ≈b 0` for `≈bf ⊊ ≈b`, and the `≈may`/`≈b` counterexample over the encoded
+  non-deterministic choice. The first needs a weak bisimulation up to "junk" processes — a
+  multiset-level version of `Transition.cons_inv` with overlapping cases for (next); the second
+  needs a may-testing argument over all public contexts.
 * The examples (the Handshake protocol of Examples 3.1–3.5, the primitive tables of §3.1.3).
   Example 3.5's claim that the Handshake admits a dictionary attack, `P₁* ≉diff P₂*`, is the
   one with verifiable content: it needs the concrete term algebra of the example (`enc`, `dec`,
