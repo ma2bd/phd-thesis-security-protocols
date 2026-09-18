@@ -120,6 +120,9 @@ noncomputable def substVar [DecidableEq (Sigma α)] {τ : S.Srt} (u : Val S α �
 /-- Reindexing a value. -/
 abbrev map (f : ι' → ι) {τ : S.Srt} (u : Val S α ι τ) : Val S α ι' τ := u ∘ f
 
+@[simp] theorem map_const (f : ι' → ι) {τ : S.Srt} (t : Term S α τ) :
+    map f (fun _ : ι => t) = fun _ : ι' => t := rfl
+
 /-- Reindexing preserves `=ᴱ`: a fortiori, so do the projections `fst` and `snd`. -/
 theorem Eqv.map {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ} (h : Eqv E u v)
     (f : ι' → ι) : Eqv E (u.map f) (v.map f) := fun i => h (f i)
@@ -181,6 +184,30 @@ def map (f : ι' → ι) : Proc S α ι → Proc S α ι'
   | .ite u v P Q => .ite (u.map f) (v.map f) (P.map f) (Q.map f)
   | .new x P => .new x (P.map f)
   | .wait P => .wait (P.map f)
+
+@[simp] theorem map_nil (f : ι' → ι) : (Proc.nil : Proc S α ι).map f = .nil := rfl
+
+@[simp] theorem map_par (f : ι' → ι) (P Q : Proc S α ι) :
+    (P.par Q).map f = (P.map f).par (Q.map f) := rfl
+
+@[simp] theorem map_repl (f : ι' → ι) (P : Proc S α ι) :
+    P.repl.map f = (P.map f).repl := rfl
+
+@[simp] theorem map_input (f : ι' → ι) {τ υ : S.Srt} (u : Val S α ι τ) (x : α υ)
+    (P : Proc S α ι) : (Proc.input u x P).map f = .input (u.map f) x (P.map f) := rfl
+
+@[simp] theorem map_output (f : ι' → ι) {τ υ : S.Srt} (u : Val S α ι τ) (v : Val S α ι υ)
+    (P : Proc S α ι) : (Proc.output u v P).map f = .output (u.map f) (v.map f) (P.map f) :=
+  rfl
+
+@[simp] theorem map_ite (f : ι' → ι) {τ : S.Srt} (u v : Val S α ι τ) (P Q : Proc S α ι) :
+    (Proc.ite u v P Q).map f = .ite (u.map f) (v.map f) (P.map f) (Q.map f) := rfl
+
+@[simp] theorem map_new (f : ι' → ι) {τ : S.Srt} (x : α τ) (P : Proc S α ι) :
+    (Proc.new x P).map f = .new x (P.map f) := rfl
+
+@[simp] theorem map_wait (f : ι' → ι) (P : Proc S α ι) :
+    P.wait.map f = (P.map f).wait := rfl
 
 @[simp] theorem map_id (P : Proc S α ι) : P.map id = P := by
   induction P <;> simp_all [map]

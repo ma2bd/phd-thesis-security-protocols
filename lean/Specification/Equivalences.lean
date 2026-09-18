@@ -27,6 +27,26 @@ open Preliminaires
 
 variable {S : Signature} {α : S.Srt → Type} {ι ι' : Type}
 
+/-! ## Simple configurations as double ones -/
+
+/-- A simple configuration seen as a double one, with both components equal. -/
+abbrev diag (L : PreConfig S α Unit) : PreConfig S α Bool := L.map fun _ => ()
+
+@[simp] theorem diag_map_unit (L : PreConfig S α Unit) (f : Unit → Bool) :
+    (diag L).map f = L := by
+  rw [diag, PreConfig.map_map]
+  exact PreConfig.map_id L
+
+@[simp] theorem diag_map_bool (L : PreConfig S α Unit) (f : Bool → Bool) :
+    (diag L).map f = diag L := by
+  rw [diag, PreConfig.map_map]
+
+theorem diag_public [Kinds S] {L : PreConfig S α Unit} (hL : L.Public) :
+    (diag L).Public := hL.map _
+
+theorem diag_comp [DecidableEq S.Op] (L L' : PreConfig S α Unit) :
+    diag (L.comp L') = (diag L).comp (diag L') := PreConfig.comp_map _ _ _
+
 /-! ## Barbs -/
 
 /-- A channel: a term together with its sort. -/
@@ -423,6 +443,153 @@ theorem BarbedCong.mayEquiv {K₁ K₂ : PreConfig S α ι} (h : BarbedCong E K�
     fun hb => isBarbedPrecong_barbedCong.barb_of_barb hcomp.symm hc hb⟩
 
 end Cong
+
+/-! ## Diff-equivalence -/
+
+section Diff
+
+variable {E : Rules S α}
+
+theorem DivergesStar.of_transitions {K K' : PreConfig S α ι} (hstep : Transitions E K K')
+    (h : DivergesStar E K') : DivergesStar E K := by
+  obtain ⟨M, hstep', hdiv⟩ := h
+  exact ⟨M, hstep.trans hstep', hdiv⟩
+
+/-- A double configuration is *without divergence* when no public context makes it diverge
+(§3.1.4). -/
+def NoDiv (E : Rules S α) (K : PreConfig S α Bool) : Prop :=
+  ∀ L : PreConfig S α Unit, L.Public → ¬ DivergesStar E ((diag L).comp K)
+
+theorem NoDiv.not_diverges {K : PreConfig S α Bool} (h : NoDiv E K) : ¬ Diverges E K := by
+  intro hdiv
+  refine h (emptyConfig S α Unit) ⟨fun _ => rfl, by simp, by simp⟩ ?_
+  rw [show diag (emptyConfig S α Unit) = emptyConfig S α Bool from by
+    simp [diag, PreConfig.map, Function.comp_def], emptyConfig_comp]
+  exact ⟨K, .refl, hdiv⟩
+
+/-- Diff-equivalence `≈sel` (§3.1.4): the two configurations are the projections of a double
+configuration without divergence. Following the convention of §3.1.4, that double
+configuration restricts simple names. -/
+def DiffEquiv (E : Rules S α) (K₁ K₂ : PreConfig S α Unit) : Prop :=
+  ∃ K : PreConfig S α Bool, K.SimpleNames ∧ NoDiv E K ∧ K.fst = K₁ ∧ K.snd = K₂
+
+/-- **No divergence survives a transition.** The thesis disposes of this in one line inside
+the proof of Theorem 3.5. For every rule but (next) it is immediate, since `ℒ | 𝒦 → ℒ | 𝒦'`.
+The rule (next) also drops the attacker's running processes, so `ℒ | 𝒦'` need not be
+reachable from `ℒ | 𝒦`; the attacker is repackaged instead, its running processes moved to
+the waiting multiset and its waiting processes put behind a `wait`, so that the phase change
+hands both back. -/
+theorem NoDiv.transition {K K' : PreConfig S α Bool} (h : NoDiv E K)
+    (hstep : Transition E K K') : NoDiv E K' := by
+  intro L hL hdiv
+  rcases hstep.comp_left_or_next (diag L) (diag_public hL).names with hc | ⟨hK', hPa⟩
+  · exact h L hL (hdiv.of_transitions (.single hc))
+  · subst hK'
+    have hLt : (⟨fun _ => ∅, 0, L.running + L.waiting.map Proc.wait⟩ :
+        PreConfig S α Unit).Public := by
+      refine ⟨fun _ => rfl, by simp, fun P hP => ?_⟩
+      rcases Multiset.mem_add.mp hP with hmem | hmem
+      · exact hL.running P hmem
+      · obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hmem
+        exact hL.waiting Q hQ
+    refine h ⟨fun _ => ∅, 0, L.running + L.waiting.map Proc.wait⟩ hLt
+      (DivergesStar.of_transitions ?_ hdiv)
+    refine Relation.ReflTransGen.head (b := ⟨fun i => (diag L).names i ∪ K.names i,
+      (diag L).running + ((diag L).waiting).map Proc.wait + K.waiting, 0⟩) ?_ ?_
+    · rw [show (diag (⟨fun _ => ∅, 0, L.running + L.waiting.map Proc.wait⟩ :
+          PreConfig S α Unit)).comp K
+          = ⟨fun i => (diag L).names i ∪ K.names i, K.running,
+            (diag L).running + ((diag L).waiting).map Proc.wait + K.waiting⟩ from by
+        simp [PreConfig.comp, diag, PreConfig.map, hL.names, Function.comp_def]]
+      exact .next (by simp [hPa])
+    · have hun := transitions_unwrap_wait (E := E) (fun i => (diag L).names i ∪ K.names i)
+        ((diag L).running + K.waiting) ((diag L).waiting) 0
+      rw [show (diag L).running + K.waiting + ((diag L).waiting).map Proc.wait
+          = (diag L).running + ((diag L).waiting).map Proc.wait + K.waiting from by
+        ac_rfl] at hun
+      exact hun
+
+/-- **Diff-equivalence is a strong barbed pre-congruence.** This is the substance of
+Theorem 3.5. -/
+theorem isStrongBarbedPrecong_diffEquiv [∀ τ : S.Srt, Nonempty (α τ)] :
+    IsStrongBarbedPrecong E (DiffEquiv E) where
+  symm := by
+    rintro K₁ K₂ ⟨K, hsimple, hnd, rfl, rfl⟩
+    refine ⟨K.map Bool.not, hsimple.map _, fun L hL hdiv => hnd L hL ?_, ?_, ?_⟩
+    · rw [show (diag L).comp (K.map Bool.not) = ((diag L).comp K).map Bool.not from by
+        simp [PreConfig.comp_map]] at hdiv
+      have := hdiv.map (f := Bool.not) fun b => ⟨!b, by simp⟩
+      rwa [PreConfig.map_map, show Bool.not ∘ Bool.not = id from by
+        funext b; simp, PreConfig.map_id] at this
+    · simp [Function.comp_def]
+    · simp [Function.comp_def]
+  emits := by
+    rintro K₁ K₂ ⟨K, hsimple, hnd, rfl, rfl⟩ c hc ⟨P, hP, υ, v, t, Q, rfl, hv⟩
+    simp only [PreConfig.map_running] at hP
+    obtain ⟨Phat, hPhat, hmap⟩ := Multiset.mem_map.mp hP
+    obtain ⟨vh, th, Qh, rfl, hvh, hth, hQh⟩ := Proc.exists_output_of_map hmap
+    obtain ⟨rest, hrest⟩ := Multiset.exists_cons_of_mem hPhat
+    -- the attacker listening on the channel `c`
+    set x : α υ := Classical.arbitrary (α υ) with hxdef
+    set L : PreConfig S α Unit :=
+      ⟨fun _ => ∅, {Proc.input (fun _ => c.2) x Proc.nil}, 0⟩ with hLdef
+    have hLpub : L.Public := by
+      refine ⟨fun _ => rfl, fun P hP => ?_, by simp [hLdef]⟩
+      rw [hLdef] at hP
+      simp only [Multiset.mem_singleton] at hP
+      subst hP
+      exact ⟨fun _ => hc.pub, trivial⟩
+    have hcfg : (diag L).comp K
+        = ⟨fun i => ∅ ∪ K.names i,
+            Proc.input (fun _ => c.2) x Proc.nil ::ₘ (Proc.output vh th Qh ::ₘ rest),
+            K.waiting⟩ := by
+      have hswap : Proc.output vh th Qh ::ₘ
+            Proc.input (fun _ : Bool => c.2) x Proc.nil ::ₘ rest
+          = Proc.input (fun _ : Bool => c.2) x Proc.nil ::ₘ Proc.output vh th Qh ::ₘ rest :=
+        Multiset.cons_swap _ _ _
+      simp [hLdef, PreConfig.comp, diag, PreConfig.map, hrest, hswap]
+    have hctrue : Conv E c.2 (vh true) := by
+      have := hv ()
+      rw [← hvh] at this
+      exact Relation.EqvGen.symm _ _ this
+    have heq : Val.Eqv E (fun _ : Bool => c.2) vh := by
+      rcases Classical.em (Val.Eqv E (fun _ : Bool => c.2) vh) with hcase | hcase
+      · exact hcase
+      · refine absurd ⟨(diag L).comp K, .refl, ?_⟩ (hnd L hLpub)
+        rw [hcfg]
+        exact Diverges.comm ⟨hcase, fun hn => hn true hctrue⟩
+    refine ⟨Proc.map (fun _ => false) (Proc.output vh th Qh), ?_, υ, vh.map fun _ => false,
+      th.map fun _ => false, Qh.map fun _ => false, rfl, fun _ => ?_⟩
+    · simp only [PreConfig.map_running]
+      exact Multiset.mem_map_of_mem _ hPhat
+    · exact Relation.EqvGen.symm _ _ (heq false)
+  step := by
+    rintro K₁ K₂ K₁' ⟨K, hsimple, hnd, rfl, rfl⟩ hstep
+    obtain ⟨K', hstep', hfst⟩ := hstep.of_map rfl hsimple hnd.not_diverges
+    exact ⟨K'.snd, hstep'.map _, K', hstep'.simpleNames hsimple, hnd.transition hstep',
+      hfst, rfl⟩
+  comp := by
+    rintro K₁ K₂ ⟨K, hsimple, hnd, rfl, rfl⟩ L hL
+    refine ⟨(diag L).comp K, fun i j => ?_, fun L' hL' hdiv => ?_, ?_, ?_⟩
+    · simp [PreConfig.comp, (diag_public hL).names, hsimple i j]
+    · refine hnd (L'.comp L) (hL'.comp hL) ?_
+      rwa [diag_comp, PreConfig.comp_assoc]
+    · simp [PreConfig.comp_map]
+    · simp [PreConfig.comp_map]
+
+/-- **Theorem 3.5, first inclusion.** -/
+theorem DiffEquiv.strongBarbedCong [∀ τ : S.Srt, Nonempty (α τ)]
+    {K₁ K₂ : PreConfig S α Unit} (h : DiffEquiv E K₁ K₂) : StrongBarbedCong E K₁ K₂ :=
+  isStrongBarbedPrecong_diffEquiv.le_strongBarbedCong h
+
+/-- **Theorem 3.5.** `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. -/
+theorem equiv_incl [∀ τ : S.Srt, Nonempty (α τ)] {K₁ K₂ : PreConfig S α Unit} :
+    (DiffEquiv E K₁ K₂ → StrongBarbedCong E K₁ K₂) ∧
+      (StrongBarbedCong E K₁ K₂ → BarbedCong E K₁ K₂) ∧
+      (BarbedCong E K₁ K₂ → MayEquiv E K₁ K₂) :=
+  ⟨DiffEquiv.strongBarbedCong, StrongBarbedCong.barbedCong, BarbedCong.mayEquiv⟩
+
+end Diff
 
 end Barb
 

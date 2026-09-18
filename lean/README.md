@@ -1,7 +1,8 @@
-# Formalisation of chapter 2 (Préliminaires)
+# Formalisation of chapters 2 and 3
 
-A Lean 4 + mathlib formalisation of the rewriting part of chapter 2 of the thesis,
-started to check the corrections found while reviewing §2.5–2.6.
+A Lean 4 + mathlib formalisation of the thesis, started to check the corrections found while
+reviewing §2.5–2.6. Chapter 2 (Préliminaires) is complete; chapter 3 (Spécification de
+protocoles cryptographiques) is under way, §3.1 first.
 
 ## Build
 
@@ -207,7 +208,87 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 * **The examples** — Example 2.1, the systems `R₁`–`R₄`, and the comparison with
   public-collapsing theories.
 
+# Chapter 3: the process calculus
+
+## Layout
+
+| File | Thesis | Contents |
+|---|---|---|
+| `Specification/Processes.lean` | §3.1.1, §3.1.4 | the signature partition (`Kinds`), names as free constants, values, the process syntax, reindexing, substitution, closedness, public processes |
+| `Specification/Semantics.lean` | §3.1.2, §3.1.4 | configurations, composition, the transition relation of Tables 3.1 and 3.2, divergence (Table 3.3), `ℰ ⊆ ℰ'`, and the transitions that survive composition |
+| `Specification/Projection.lean` | §3.1.4 | inverting a projection, and **lifting a transition of one component** to the whole configuration |
+| `Specification/Equivalences.lean` | §3.1.3–§3.1.5 | barbs, `≈may`, barbed and strong barbed (pre-)congruences, **Lemma 3.4**, `≈sel`, and **Theorem 3.5** |
+
+## Status
+
+Everything is proved, with no `sorry` and only Lean's standard axioms.
+
+**Theorem 3.5** (`equiv_incl`): `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. The last two inclusions follow
+from Lemma 3.4 and maximality; the first is `isStrongBarbedPrecong_diffEquiv`, which shows
+diff-equivalence is a strong barbed pre-congruence.
+
+**Lemma 3.4** on barbed pre-congruences, in both the weak and the strong form: the empty
+relation and equality are pre-congruences, unions of them are, `(∼₁∼₂) ∪ (∼₂∼₁)` is, and so
+are the reflexive and transitive closures. Hence `≈b` and `≈bf` are equivalence relations
+(`barbedCong_refl`, `BarbedCong.symm`, `BarbedCong.trans`, and their strong counterparts).
+
+## Design choices
+
+* **One syntax for processes and bi-processes.** A process carries an `ι`-indexed family of
+  terms per syntactic position: `ι = Unit` gives the processes of §3.1.1 and `ι = Bool` the
+  bi-processes of §3.1.4. The projections `fst` and `snd` are the two reindexings along
+  `Unit → Bool`, so Tables 3.1 and 3.2 are *one* relation (`Transition`), the conditions
+  `u =ᴱ v` and `u ≠ᴱ v` being "in every component". Consequences:
+
+  - the conservativity of the double semantics over the single one is one lemma,
+    `Transition.map` (transitions survive any reindexing);
+  - divergence is impossible when `ι` is a subsingleton (`not_diverges`), which is the
+    thesis' remark that single configurations never diverge;
+  - the whole development is uniform in `ι`, so an `n`-ary diff-equivalence would come for
+    free.
+
+* **Binders without α-conversion.** `input` and `new` bind a variable, and the thesis works
+  up to renaming of bound variables. That is not needed here: the semantics only ever
+  substitutes *closed* values (a received message, a fresh name), and a closed value captures
+  nothing. `Proc.substVar` is therefore the naive substitution, shadowing included.
+
+* **Names are free constants, as in the thesis.** `Kinds` records the partition
+  `ℱ = ℱpub ⊎ ℱpriv ⊎ 𝒩` through the two predicates used below, with names constants of the
+  signature and infinitely many of each sort (`exists_fresh_name`, which is what makes (new)
+  applicable). Freeness in `E` is a hypothesis where it is needed, and it is chapter 2's
+  `conv_replaceConsts` that turns it into the stability of `=_E` under replacement of names.
+
+* **Per-component name sets.** A double configuration of §3.1.4 restricts a finite set of
+  *double* names, which the thesis requires to be a partial injection so that `fst` and `snd`
+  of that set make sense. Here each component carries its own finite set of names and a
+  projection reads off a component, so the pairing — the only use of the injectivity
+  condition — is not needed. `PreConfig.SimpleNames` is the convention of §3.1.4 that those
+  sets agree, and it is exactly what the lifting lemma needs.
+
+* **Pre-configurations, and composition without a side condition.** `Transition` is defined
+  on pre-configurations; `PreConfig.WellFormed` is Definition 3.1 (closed processes, names
+  restricted). Composition asks nothing of the two name sets: every composition used in
+  §3.1 is with a *public* configuration, which restricts no name.
+
+## Two points the thesis leaves out
+
+* **Lifting a transition needs the simple-name convention.** In the proof of Theorem 3.5,
+  "par inspection des règles" produces, from a transition of `fst(𝒦)`, a transition of `𝒦`.
+  Besides the absence of divergence, this needs the components to restrict the *same* names
+  (`Transition.of_map`): otherwise the rule (new) cannot be lifted, since a name fresh for
+  one component need not be fresh for another. The thesis reduces to that case first, by
+  Proposition 3.3, and the convention that follows it.
+
+* **"Comme 𝒦 est sans divergence, 𝒦' l'est également."** For every rule but (next) this is
+  immediate, because `ℒ | 𝒦 → ℒ | 𝒦'`. The rule (next) drops the *attacker's* running
+  processes as well, so `ℒ | 𝒦'` is in general not reachable from `ℒ | 𝒦`. The attacker has
+  to be repackaged: its running processes go to the waiting multiset and its waiting
+  processes behind a `wait`, so that the phase change hands both back
+  (`NoDiv.transition`, using `transitions_unwrap_wait`).
+
 ## Next steps
 
-Chapter 2 is done. The natural continuations are the statements of chapter 3 that rest on
-it, or making the thesis' LaTeX match the corrected statements proved here.
+Still to do in §3.1: stability of diff-equivalence under renaming of names
+(Proposition 3.3) and the compatibility of `→` and `↑` with renaming (Lemma 3.6), which need
+the renaming machinery on top of chapter 2's `conv_replaceConsts`. After that, §3.2's
+security properties, and the open and symbolic semantics of §3.3–§3.4.

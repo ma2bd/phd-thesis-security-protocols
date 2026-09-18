@@ -65,6 +65,11 @@ def map (f : ι' → ι) (K : PreConfig S α ι) : PreConfig S α ι' where
   cases K
   simp [map, Multiset.map_map, Function.comp_def]
 
+/-- Reindexing along a map of a subsingleton index type changes nothing. -/
+@[simp] theorem map_subsingleton [Subsingleton ι] (f : ι → ι) (K : PreConfig S α ι) :
+    K.map f = K := by
+  rw [show f = id from funext fun i => Subsingleton.elim _ _, map_id]
+
 /-- `fst(𝒦)`: the first projection of a double configuration (§3.1.4). -/
 abbrev fst (K : PreConfig S α Bool) : PreConfig S α Unit := K.map fun _ => true
 
@@ -167,6 +172,22 @@ end Closed
 end Kinds
 
 end PreConfig
+
+/-! ## The empty configuration -/
+
+section DecidableOp
+
+variable [DecidableEq S.Op]
+
+/-- The empty configuration: the neutral element of composition. -/
+abbrev emptyConfig (S : Signature) (α : S.Srt → Type) (ι : Type) : PreConfig S α ι :=
+  ⟨fun _ => ∅, 0, 0⟩
+
+@[simp] theorem emptyConfig_comp (K : PreConfig S α ι) : (emptyConfig S α ι).comp K = K := by
+  cases K
+  simp [PreConfig.comp]
+
+end DecidableOp
 
 /-! ## Divergence (Table 3.3) -/
 
@@ -286,6 +307,105 @@ theorem Transitions.names_subset {E : Rules S α} {K K' : PreConfig S α ι}
   induction h with
   | refl => exact Finset.Subset.refl _
   | tail _ hstep ih => exact ih.trans (hstep.names_subset i)
+
+/-! ## Transitions and composition -/
+
+/-- A transition survives composition with a configuration that restricts no name —
+*except* for the rule (next), which also drops the running processes of that other
+configuration. -/
+theorem Transition.comp_left_or_next {E : Rules S α} {K K' : PreConfig S α ι}
+    (h : Transition E K K') (L : PreConfig S α ι) (hL : ∀ i, L.names i = ∅) :
+    Transition E (L.comp K) (L.comp K') ∨
+      (K' = ⟨K.names, K.waiting, 0⟩ ∧ K.waiting ≠ 0) := by
+  induction h with
+  | @nil N Pe Pa =>
+    refine Or.inl ?_
+    rw [show L.comp ⟨N, Proc.nil ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.nil ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    exact .nil
+  | @par N Pe Pa P Q =>
+    refine Or.inl ?_
+    rw [show L.comp ⟨N, Proc.par P Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.par P Q ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    rw [show L.comp ⟨N, P ::ₘ Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, P ::ₘ Q ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    exact .par
+  | @repl N Pe Pa P =>
+    refine Or.inl ?_
+    rw [show L.comp ⟨N, Proc.repl P ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.repl P ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    rw [show L.comp ⟨N, P ::ₘ Proc.repl P ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, P ::ₘ Proc.repl P ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    exact .repl
+  | @comm N Pe Pa τ υ u v x t P Q hconv =>
+    refine Or.inl ?_
+    rw [show L.comp ⟨N, Proc.input u x P ::ₘ Proc.output v t Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i,
+        Proc.input u x P ::ₘ Proc.output v t Q ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    rw [show L.comp ⟨N, P.substVar x t ::ₘ Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, P.substVar x t ::ₘ Q ::ₘ (L.running + Pe),
+        L.waiting + Pa⟩ from by simp [PreConfig.comp, Multiset.add_cons]]
+    exact .comm hconv
+  | @test_true N Pe Pa τ u v P Q hconv =>
+    refine Or.inl ?_
+    rw [show L.comp ⟨N, Proc.ite u v P Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.ite u v P Q ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    rw [show L.comp ⟨N, P ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, P ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    exact .test_true hconv
+  | @test_false N Pe Pa τ u v P Q hne =>
+    refine Or.inl ?_
+    rw [show L.comp ⟨N, Proc.ite u v P Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.ite u v P Q ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    rw [show L.comp ⟨N, Q ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Q ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    exact .test_false hne
+  | @new N Pe Pa τ x P n hn hτ hfresh =>
+    refine Or.inl ?_
+    rw [show L.comp ⟨N, Proc.new x P ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.new x P ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    rw [show L.comp ⟨fun i => insert n (N i),
+        P.substVar x (fun _ => nameTerm hn hτ) ::ₘ Pe, Pa⟩ =
+      ⟨fun i => insert n (L.names i ∪ N i),
+        P.substVar x (fun _ => nameTerm hn hτ) ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons, hL]]
+    exact .new hn hτ fun i => by simp [hL i, hfresh i]
+  | @wait N Pe Pa P =>
+    refine Or.inl ?_
+    rw [show L.comp ⟨N, Proc.wait P ::ₘ Pe, Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, Proc.wait P ::ₘ (L.running + Pe), L.waiting + Pa⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    rw [show L.comp ⟨N, Pe, P ::ₘ Pa⟩ =
+      ⟨fun i => L.names i ∪ N i, L.running + Pe, P ::ₘ (L.waiting + Pa)⟩ from by
+        simp [PreConfig.comp, Multiset.add_cons]]
+    exact .wait
+  | @next N Pe Pa hPa => exact Or.inr ⟨rfl, hPa⟩
+
+/-- Processes put behind a `wait` come back to the waiting multiset. -/
+theorem transitions_unwrap_wait {E : Rules S α} (N : ι → Finset S.Op)
+    (Pe Qs : Multiset (Proc S α ι)) :
+    ∀ Pa, Transitions E ⟨N, Pe + Qs.map Proc.wait, Pa⟩ ⟨N, Pe, Qs + Pa⟩ := by
+  induction Qs using Multiset.induction_on with
+  | empty => intro Pa; simp only [Multiset.map_zero, add_zero, zero_add]; exact .refl
+  | cons Q Qs ih =>
+    intro Pa
+    refine Relation.ReflTransGen.head (b := ⟨N, Pe + Qs.map Proc.wait, Q ::ₘ Pa⟩) ?_ ?_
+    · rw [show Pe + (Q ::ₘ Qs).map Proc.wait = Proc.wait Q ::ₘ (Pe + Qs.map Proc.wait) from by
+        simp [Multiset.add_cons]]
+      exact .wait
+    · have := ih (Q ::ₘ Pa)
+      rwa [show Qs + (Q ::ₘ Pa) = Q ::ₘ Qs + Pa from by simp [Multiset.add_cons]] at this
 
 end Transition
 
