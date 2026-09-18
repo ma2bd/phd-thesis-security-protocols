@@ -217,20 +217,30 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Processes.lean` | §3.1.1, §3.1.4 | the signature partition (`Kinds`), names as free constants, values, the process syntax, reindexing, substitution, closedness, public processes |
 | `Specification/Semantics.lean` | §3.1.2, §3.1.4 | configurations, composition, the transition relation of Tables 3.1 and 3.2, divergence (Table 3.3), `ℰ ⊆ ℰ'`, and the transitions that survive composition |
 | `Specification/Projection.lean` | §3.1.4 | inverting a projection, and **lifting a transition of one component** to the whole configuration |
-| `Specification/Equivalences.lean` | §3.1.3–§3.1.5 | barbs, `≈may`, barbed and strong barbed (pre-)congruences, **Lemma 3.4**, `≈sel`, and **Theorem 3.5** |
+| `Specification/Equivalences.lean` | §3.1.3–§3.1.5 | barbs, `≈may`, barbed and strong barbed (pre-)congruences, **Lemma 3.1**, `≈sel`, and **Theorem 3.4** |
+| `Specification/Renaming.lean` | §3.1.1, §3.1.4 | renamings of names, the stability of `=_E` under them, **Proposition 3.2** and **Lemma 3.3** |
 
 ## Status
 
-Everything is proved, with no `sorry` and only Lean's standard axioms.
+All of §3.1 is proved, with no `sorry` and only Lean's standard axioms.
 
-**Theorem 3.5** (`equiv_incl`): `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. The last two inclusions follow
-from Lemma 3.4 and maximality; the first is `isStrongBarbedPrecong_diffEquiv`, which shows
+**Theorem 3.4** (`equiv_incl`): `≈sel ⊆ ≈bf ⊆ ≈b ⊆ ≈may`. The last two inclusions follow
+from Lemma 3.1 and maximality; the first is `isStrongBarbedPrecong_diffEquiv`, which shows
 diff-equivalence is a strong barbed pre-congruence.
 
-**Lemma 3.4** on barbed pre-congruences, in both the weak and the strong form: the empty
+**Lemma 3.1** on barbed pre-congruences, in both the weak and the strong form: the empty
 relation and equality are pre-congruences, unions of them are, `(∼₁∼₂) ∪ (∼₂∼₁)` is, and so
 are the reflexive and transitive closures. Hence `≈b` and `≈bf` are equivalence relations
 (`barbedCong_refl`, `BarbedCong.symm`, `BarbedCong.trans`, and their strong counterparts).
+
+**Lemma 3.3** (`transition_rename_iff`, `diverges_rename_iff`): renaming names changes
+neither `→` nor `↑`. **Proposition 3.2** (`DiffEquiv.rename`): diff-equivalence is stable
+under renaming. Renaming a term *is* chapter 2's replacement of free constants, so the
+stability of `=_E` is `conv_replaceConsts` applied to the thesis' hypothesis that the names
+are free in `E` (`FreeNames`) — this is the one place where chapter 3 uses the hard part of
+chapter 2. A renaming is taken to be a permutation of the symbols that maps names to names of
+the same sort and fixes everything else; the thesis' bijections between two *finite* sets of
+names extend to such a permutation, there being infinitely many names of each sort.
 
 ## Design choices
 
@@ -272,12 +282,12 @@ are the reflexive and transitive closures. Hence `≈b` and `≈bf` are equivale
 
 ## Two points the thesis leaves out
 
-* **Lifting a transition needs the simple-name convention.** In the proof of Theorem 3.5,
+* **Lifting a transition needs the simple-name convention.** In the proof of Theorem 3.4,
   "par inspection des règles" produces, from a transition of `fst(𝒦)`, a transition of `𝒦`.
   Besides the absence of divergence, this needs the components to restrict the *same* names
   (`Transition.of_map`): otherwise the rule (new) cannot be lifted, since a name fresh for
   one component need not be fresh for another. The thesis reduces to that case first, by
-  Proposition 3.3, and the convention that follows it.
+  Proposition 3.2, and the convention that follows it.
 
 * **"Comme 𝒦 est sans divergence, 𝒦' l'est également."** For every rule but (next) this is
   immediate, because `ℒ | 𝒦 → ℒ | 𝒦'`. The rule (next) drops the *attacker's* running
@@ -286,9 +296,22 @@ are the reflexive and transitive closures. Hence `≈b` and `≈bf` are equivale
   processes behind a `wait`, so that the phase change hands both back
   (`NoDiv.transition`, using `transitions_unwrap_wait`).
 
+## What §3.1 does not cover yet
+
+* The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, relating configurations that restrict
+  *different* sets of names. Under the convention of §3.1.4 adopted here — a double
+  configuration restricts simple names — `≈sel` relates the two projections of one such
+  configuration, so what the statement expresses is that `≈sel` is preserved by renaming both
+  sides, which is what "la diff-équivalence est stable par renommage" says. The general form
+  would need the double names of §3.1.4 with their partial-injection condition.
+* `PreConfig.WellFormed` (Definition 3.1) is defined but not shown to be preserved by the
+  semantics; the statements of §3.1 hold for pre-configurations, so nothing below needs it.
+* The examples (the Handshake protocol of Example 3.1, the encodings of §3.1.3) and the
+  strictness of the inclusions of Theorem 3.4, which are counterexamples rather than
+  statements.
+
 ## Next steps
 
-Still to do in §3.1: stability of diff-equivalence under renaming of names
-(Proposition 3.3) and the compatibility of `→` and `↑` with renaming (Lemma 3.6), which need
-the renaming machinery on top of chapter 2's `conv_replaceConsts`. After that, §3.2's
-security properties, and the open and symbolic semantics of §3.3–§3.4.
+§3.2's security properties (secrecy, authentication, absence of dictionary attacks, strong
+secrecy, and the encoding of safety properties in the diff-equivalence), then the open and
+symbolic semantics of §3.3–§3.4.

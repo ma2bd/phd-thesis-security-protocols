@@ -2,3 +2,4 @@ import Specification.Processes
 import Specification.Semantics
 import Specification.Projection
 import Specification.Equivalences
+import Specification.Renaming

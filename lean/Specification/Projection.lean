@@ -5,7 +5,7 @@ import Specification.Semantics
 
 `Transition.map` of `Specification.Semantics` says that a transition survives a projection.
 This file proves the converse, which is the inspection of the rules in the proof of
-Theorem 3.5 (`th:equiv_incl`): a transition of *one component* of a configuration without
+Theorem 3.4 (`th:equiv_incl`): a transition of *one component* of a configuration without
 divergence is the projection of a transition of the whole configuration
 (`Transition.of_map`).
 
@@ -169,7 +169,7 @@ theorem Transition.simpleNames {E : Rules S α} {K K' : PreConfig S α ι}
 /-- **Lifting a transition of one component.** If a configuration without divergence steps
 in one component, it steps as a whole, and the step of the component is the projection of
 that step. With `Transition.map` this is the inspection of the rules in the proof of
-Theorem 3.5. -/
+Theorem 3.4. -/
 theorem Transition.of_map [Nonempty ι'] {E : Rules S α} {K₀ L : PreConfig S α ι'}
     (h : Transition E K₀ L) {K : PreConfig S α ι} {f : ι' → ι} (hK : K₀ = K.map f)
     (hsimple : K.SimpleNames) (hnd : ¬ Diverges E K) :
