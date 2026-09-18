@@ -199,6 +199,128 @@ section Exhausted
 
 variable {E : Rules S α}
 
+/-! ## The attacker keeps building its values out of what it knows -/
+
+section ExprsIn
+
+variable [Kinds S] [DecidableEq (Sigma α)] {D : Set (Know S α ι)}
+
+/-- Substituting a known value into a process keeps its values known. -/
+theorem Proc.ExprsIn.substVar (hD : ∀ k ∈ D, (Sigma.snd k).Closed) {υ₀ : S.Srt} {x : α υ₀}
+    {t : Val S α ι υ₀} (ht : Deducible (diagVars S α ι ∪ D) t) :
+    ∀ {P : Proc S α ι}, P.ExprsIn D → (P.substVar x t).ExprsIn D := by
+  intro P
+  induction P with
+  | nil => intro _ k hk; simp [Proc.substVar, Proc.exprs] at hk
+  | par P Q ihP ihQ =>
+    intro hP k hk
+    rcases hk with h | h
+    · exact ihP (fun k' hk' => hP k' (Or.inl hk')) k h
+    · exact ihQ (fun k' hk' => hP k' (Or.inr hk')) k h
+  | repl P ih => intro hP k hk; exact ih hP k hk
+  | input u y P ih =>
+    intro hP k hk
+    rw [Proc.substVar] at hk
+    simp only [Proc.exprs, Set.mem_insert_iff] at hk
+    rcases hk with rfl | hk
+    · exact Deducible.substVar hD ht (hP _ (Set.mem_insert _ _))
+    · by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+      · rw [ite_eq_left hy] at hk
+        exact hP k (Set.mem_insert_of_mem _ hk)
+      · rw [ite_eq_right hy] at hk
+        exact ih (fun k' hk' => hP k' (Set.mem_insert_of_mem _ hk')) k hk
+  | output u v P ih =>
+    intro hP k hk
+    simp only [Proc.substVar, Proc.exprs, Set.mem_insert_iff] at hk
+    rcases hk with rfl | rfl | hk
+    · exact Deducible.substVar hD ht (hP _ (Set.mem_insert _ _))
+    · exact Deducible.substVar hD ht
+        (hP _ (Set.mem_insert_of_mem _ (Set.mem_insert _ _)))
+    · exact ih (fun k' hk' =>
+        hP k' (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ hk'))) k hk
+  | ite u v P Q ihP ihQ =>
+    intro hP k hk
+    simp only [Proc.substVar, Proc.exprs, Set.mem_insert_iff] at hk
+    rcases hk with rfl | rfl | hk | hk
+    · exact Deducible.substVar hD ht (hP _ (Set.mem_insert _ _))
+    · exact Deducible.substVar hD ht
+        (hP _ (Set.mem_insert_of_mem _ (Set.mem_insert _ _)))
+    · exact ihP (fun k' hk' => hP k'
+        (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (Or.inl hk')))) k hk
+    · exact ihQ (fun k' hk' => hP k'
+        (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (Or.inr hk')))) k hk
+  | new y P ih =>
+    intro hP k hk
+    rw [Proc.substVar] at hk
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy] at hk
+      exact hP k hk
+    · rw [ite_eq_right hy] at hk
+      exact ih hP k hk
+  | wait P ih => intro hP k hk; exact ih hP k hk
+
+variable [DecidableEq S.Op] [Nonempty ι] {E : Rules S α}
+
+/-- **Every rule but (new) keeps the attacker's values known.** The rule (new) is the exception:
+it puts a *name* into the process, which the attacker cannot build — which is exactly why §3.3.2
+publishes it as a public constant. -/
+theorem Transition.exprsIn (hD : ∀ k ∈ D, (Sigma.snd k).Closed) {K K' : PreConfig S α ι}
+    (h : Transition E K K') (hex : K.ExprsIn D) (hnames : ∀ i, K'.names i = K.names i) :
+    K'.ExprsIn D := by
+  obtain ⟨hrun, hwait⟩ := hex
+  induction h with
+  | @nil N Pe Pa => exact ⟨fun P hP => hrun P (Multiset.mem_cons_of_mem hP), hwait⟩
+  | @par N Pe Pa P Q =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact fun k hk => h0 k (Or.inl hk)
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact fun k hk => h0 k (Or.inr hk)
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @repl N Pe Pa P =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact h0
+    · exact hrun R hR
+  | @comm N Pe Pa τ υ u v x t P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have hin := hrun _ (Multiset.mem_cons_self _ _)
+    have hout := hrun _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact Proc.ExprsIn.substVar hD
+        (hout _ (Set.mem_insert_of_mem _ (Set.mem_insert _ _)))
+        (fun k hk => hin k (Set.mem_insert_of_mem _ hk))
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact fun k hk =>
+          hout k (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ hk))
+      · exact hrun R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))
+  | @test_true N Pe Pa τ u v P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact fun k hk => h0 k (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (Or.inl hk)))
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @test_false N Pe Pa τ u v P Q hconv =>
+    refine ⟨fun R hR => ?_, hwait⟩
+    have h0 := hrun _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact fun k hk => h0 k (Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (Or.inr hk)))
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @new N Pe Pa τ x P n hn hτ hfresh =>
+    obtain ⟨i₀⟩ := ‹Nonempty ι›
+    have hins : insert n (N i₀) = N i₀ := hnames i₀
+    exact absurd (hins ▸ Finset.mem_insert_self n (N i₀)) (hfresh i₀)
+  | @wait N Pe Pa P =>
+    refine ⟨fun R hR => hrun R (Multiset.mem_cons_of_mem hR), fun R hR => ?_⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hrun (Proc.wait R) (Multiset.mem_cons_self _ _)
+    · exact hwait R hR
+  | @next N Pe Pa hPa => exact ⟨hwait, by simp⟩
+
+end ExprsIn
+
 /-! ## An exhausted protocol part
 
 The rule (next) is the one case of Lemma 3.8(2) that the thesis' case analysis omits, and it is

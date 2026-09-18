@@ -429,6 +429,24 @@ noncomputable def PreConfig.publish (ρ : Publication S) (K : PreConfig S α ι)
 
 end Config
 
+/-- **Publishing introduces no name.** The symbols it puts in are public constants, so a name
+occurring in a published term already occurred in it. This is what makes the created name of the
+rule (new) absent from the published attacker. -/
+theorem occurs_of_occurs_publish {m : S.Op} (hm : Kinds.Nm m) {τ : S.Srt} {t : Term S α τ}
+    (h : Occurs m (publish ρ t)) : Occurs m t := by
+  induction t with
+  | var x => cases h
+  | app f hf ts ih =>
+    subst hf
+    by_cases hmem : f ∈ ρ.dom
+    · rw [publish_app_mem ρ hmem] at h
+      exact absurd (eq_of_occurs_constTerm (ρ.arity f hmem) (ρ.resSort f hmem) h ▸
+        ρ.pub f hmem) (Kinds.nm_not_pub m hm)
+    · rw [publish_app_notMem ρ hmem] at h
+      cases h with
+      | head _ _ => exact Occurs.head rfl ts
+      | arg _ i hi => exact Occurs.arg ts i (ih i hi)
+
 /-! ## Publishing keeps the processes closed -/
 
 section Closed
