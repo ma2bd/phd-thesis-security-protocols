@@ -853,4 +853,63 @@ theorem starInv_starConfig (hC : C.NoWait) (hQ : Q.NoWait)
 
 end Star311
 
+/-! ## Towards Proposition 3.6
+
+Proposition 3.6 says the four equivalences give the same notion of off-line hiding. By
+Theorem 3.4 only `≈may ⊆ ≈diff` is at issue, and the thesis proves it by contraposition: from
+`P₁* ≉diff P₂*`, Lemma 3.11 gives an attacker
+`L = C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]`, and the may-test is `L` with the final
+test replaced by
+`if u = v \pand u' ≠ v' \pthen d̄⟨⟩ \pelse 0`, where `d` is a fresh public constant and
+`(u', v')` is `(u, v)` with the received values replaced by names `y₁ … yₙ` the attacker creates
+itself. On `P₁*` the receptions deliver the secret, the test `u = v` succeeds and `u' ≠ v'` holds
+because the *other* component of Lemma 3.11's divergence is a family of fresh names; on `P₂*` the
+receptions deliver fresh names too, so the two halves of the test say the same thing and it can
+never succeed.
+
+Both halves rest on the same fact about terms, which is what this section proves: a *public* test
+cannot tell one family of fresh names from another. What remains of Proposition 3.6 is the
+bookkeeping around it — exposing the configuration the run of `L | P*` reaches, which needs
+Lemma 3.9's conclusion strengthened from "the run diverges" to "the run reaches a configuration
+where the attacker's test is about to fire", and the closing substitution discussed in
+`Specification.OpenShape`, which is what turns `P₁* ≉diff P₂*` into Lemma 3.11's hypothesis. -/
+
+section Prop36
+
+variable [Kinds S] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+
+/-- **A public test cannot tell one family of fresh names from another.** A public term contains
+no name — names are not public — so a renaming leaves the test itself alone and only permutes what
+is substituted into it; and `=ᴱ` is stable under renaming (Lemma 3.3). This is both halves of
+Proposition 3.6's argument: applied to the names a run created and the ones the attacker creates
+itself, it turns the failure of the test on one component of Lemma 3.11's divergence into the
+failure of the *primed* test, and it makes the primed conjunction unsatisfiable on `P₂*`. -/
+theorem conv_subst_rename_iff (ρ : Renaming S) (hfree : FreeNames E) {τ : S.Srt}
+    {M M' : Term S α τ} (hM : PubTerm M) (hM' : PubTerm M') (θ : Subst S α α) :
+    Conv E (M.subst fun υ z => renameTerm ρ (θ υ z))
+        (M'.subst fun υ z => renameTerm ρ (θ υ z))
+      ↔ Conv E (M.subst θ) (M'.subst θ) := by
+  have h1 : renameTerm ρ (M.subst θ) = M.subst fun υ z => renameTerm ρ (θ υ z) := by
+    rw [renameTerm_subst, renameTerm_of_pub ρ hM]
+  have h2 : renameTerm ρ (M'.subst θ) = M'.subst fun υ z => renameTerm ρ (θ υ z) := by
+    rw [renameTerm_subst, renameTerm_of_pub ρ hM']
+  rw [← h1, ← h2]
+  exact conv_renameTerm_iff ρ hfree
+
+/-- The same for values, which is the form Lemma 3.11's divergence comes in: the two components
+of a `diff` between a secret and a fresh name. -/
+theorem eqv_dsubst_rename_iff (ρ : Renaming S) (hfree : FreeNames E) {τ : S.Srt}
+    {M M' : Term S α τ} (hM : PubTerm M) (hM' : PubTerm M')
+    (σ : ∀ υ : S.Srt, α υ → Val S α ι υ) :
+    Val.Eqv E (dsubst (fun υ z => Val.rename ρ (σ υ z)) M)
+        (dsubst (fun υ z => Val.rename ρ (σ υ z)) M')
+      ↔ Val.Eqv E (dsubst σ M) (dsubst σ M') := by
+  constructor
+  · intro h i
+    exact (conv_subst_rename_iff ρ hfree hM hM' (fun υ z => σ υ z i)).mp (h i)
+  · intro h i
+    exact (conv_subst_rename_iff ρ hfree hM hM' (fun υ z => σ υ z i)).mpr (h i)
+
+end Prop36
+
 end Specification

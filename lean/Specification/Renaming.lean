@@ -88,6 +88,41 @@ def symm : Renaming S where
     exact this.symm
   fix f hf := ρ.perm.symm_apply_eq.mpr (ρ.fix f hf).symm
 
+/-- Composing two renamings. -/
+def comp (ρ σ : Renaming S) : Renaming S where
+  perm := ρ.perm.trans σ.perm
+  nm n hn := σ.nm _ (ρ.nm n hn)
+  resSort n hn := by
+    rw [Equiv.trans_apply, σ.resSort _ (ρ.nm n hn), ρ.resSort n hn]
+  fix f hf := by rw [Equiv.trans_apply, ρ.fix f hf, σ.fix f hf]
+
+/-- The renaming that swaps two names of the same sort. A family of these is what
+Proposition 3.6 uses to replace the names a run created by the ones the attacker creates
+itself. -/
+def swap [DecidableEq S.Op] {m n : S.Op} (hm : Kinds.Nm m) (hn : Kinds.Nm n)
+    (hsort : S.resSort m = S.resSort n) : Renaming S where
+  perm := Equiv.swap m n
+  nm f hf := by
+    rcases eq_or_ne f m with rfl | hfm
+    · simpa using hn
+    · rcases eq_or_ne f n with rfl | hfn
+      · simpa using hm
+      · rwa [Equiv.swap_apply_of_ne_of_ne hfm hfn]
+  resSort f _ := by
+    rcases eq_or_ne f m with rfl | hfm
+    · rw [Equiv.swap_apply_left, hsort]
+    · rcases eq_or_ne f n with rfl | hfn
+      · rw [Equiv.swap_apply_right, hsort]
+      · rw [Equiv.swap_apply_of_ne_of_ne hfm hfn]
+  fix f hf :=
+    Equiv.swap_apply_of_ne_of_ne (fun h => hf (by rw [h]; exact hm))
+      (fun h => hf (by rw [h]; exact hn))
+
+@[simp] theorem swap_perm_left [DecidableEq S.Op] {m n : S.Op} (hm : Kinds.Nm m)
+    (hn : Kinds.Nm n)
+    (hsort : S.resSort m = S.resSort n) : (swap hm hn hsort).perm m = n :=
+  Equiv.swap_apply_left m n
+
 @[simp] theorem symm_perm_apply (f : S.Op) : ρ.symm.perm f = ρ.perm.symm f := rfl
 
 @[simp] theorem perm_symm_perm (f : S.Op) : ρ.perm (ρ.symm.perm f) = f :=
