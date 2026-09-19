@@ -296,4 +296,387 @@ theorem attacksIn_of_openTransitions {I I' : ExtConfig S α ι}
 
 end Inputs
 
+/-! ## What `P*` puts behind its `\pwait` -/
+
+section Star
+
+section Body
+
+variable [DecidableEq (Sigma α)]
+
+/-- What sits behind the `\pwait` of `P*`, and behind every `\pwait` of every configuration
+reachable from it: the emission on `c` of a `diff` between an instance of the secret and the name
+the `new` creates. -/
+def IsStarBody {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α τ₀)
+    (R : Proc S α Bool) : Prop :=
+  ∃ s : Term S α τ₀, (⟨τ₀, x⟩ : Sigma α) ∉ s.varFinset ∧
+    R = .new x (.output (fun _ => constTerm hc rfl) (diffVal s (.var x)) .nil)
+
+variable {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀} {R : Proc S α Bool}
+
+/-- The body is *not* diagonal: that is the whole point of `P*`, and it is what a phase change
+brings into the running processes. -/
+theorem IsStarBody.notDiag (h : IsStarBody hc x R) : ¬ R.Diag := by
+  obtain ⟨s, hx, rfl⟩ := h
+  rintro ⟨-, hv, -⟩
+  have hs : s = Term.var x := hv true false
+  exact hx (by rw [hs]; simp)
+
+/-- Instantiating the variables of the secret keeps the body in the same form. -/
+theorem IsStarBody.substVar {υ : S.Srt} {y : α υ} {w : Val S α Bool υ} (hw : w.Closed)
+    (h : IsStarBody hc x R) : IsStarBody hc x (R.substVar y w) := by
+  obtain ⟨s, hx, rfl⟩ := h
+  by_cases hxy : (⟨τ₀, x⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+  · rw [Proc.substVar, ite_eq_left hxy]
+    exact ⟨s, hx, rfl⟩
+  · rw [Proc.substVar, ite_eq_right hxy]
+    refine ⟨s.subst (Term.substVar y (w true)), ?_, ?_⟩
+    · intro hmem
+      rw [Term.varFinset_subst, Finset.mem_biUnion] at hmem
+      obtain ⟨z, hz, hmem⟩ := hmem
+      by_cases hzy : z = (⟨υ, y⟩ : Sigma α)
+      · subst hzy
+        rw [Term.substVar_self] at hmem
+        simp [hw true] at hmem
+      · rw [Term.substVar_of_ne _ _ _ hzy] at hmem
+        simp only [Term.varFinset_var, Finset.mem_singleton] at hmem
+        exact hx (hmem ▸ hz)
+    · refine congrArg (Proc.new x) ?_
+      simp only [Proc.substVar]
+      refine congrArg₂ (fun u v => Proc.output u v Proc.nil) ?_ ?_
+      · funext i
+        simp only [Val.substVar, constTerm_subst]
+      · funext i
+        cases i with
+        | true => simp only [Val.substVar, diffVal_true]
+        | false =>
+          simp only [Val.substVar, diffVal_false, Term.subst,
+            Term.substVar_of_ne _ _ _ hxy]
+
+end Body
+
+section BodyEmits
+
+variable [Kinds S]
+
+/-- A public constant is deducible from nothing: the attacker writes it down itself. -/
+theorem deducible_constTerm {c : S.Op} (hc : S.arity c = 0) (hpub : Kinds.Pub c)
+    (D : Set (Know S α ι)) :
+    Deducible D (fun _ => constTerm hc rfl : Val S α ι (S.resSort c)) := by
+  have h := Deducible.app (D := D) (τ := S.resSort c) (f := c) rfl hpub
+    (fun i => fun _ : ι => (Fin.cast hc i).elim0) (fun i => (Fin.cast hc i).elim0)
+  refine cast (congrArg (fun u : Val S α ι (S.resSort c) => Deducible D u) ?_) h
+  funext j
+  exact congrArg _ (funext fun i => (Fin.cast hc i).elim0)
+
+/-- The body can only emit, on a channel the attacker knows. -/
+theorem IsStarBody.onlyEmits [DecidableEq (Sigma α)] {c : S.Op} {hc : S.arity c = 0}
+    (hpub : Kinds.Pub c) {τ₀ : S.Srt} {x : α τ₀} {R : Proc S α Bool}
+    (h : IsStarBody hc x R) : R.OnlyEmits := by
+  obtain ⟨s, -, rfl⟩ := h
+  exact ⟨deducible_constTerm hc hpub _, trivial⟩
+
+end BodyEmits
+
+end Star
+
+/-! ## The invariant of `P*` before its phase change -/
+
+section Invariant
+
+section NoWait
+
+/-- A process in one phase: no `\pwait` at all. This is Definition 3.9's hypothesis on
+`P = C[Q]`. -/
+def Proc.NoWait : Proc S α ι → Prop
+  | .nil => True
+  | .par P Q => P.NoWait ∧ Q.NoWait
+  | .repl P => P.NoWait
+  | .input _ _ P => P.NoWait
+  | .output _ _ P => P.NoWait
+  | .ite _ _ P Q => P.NoWait ∧ Q.NoWait
+  | .new _ P => P.NoWait
+  | .wait _ => False
+
+/-- A context in one phase. -/
+def Ctx.NoWait : Ctx S α ι → Prop
+  | .hole => True
+  | .parL C Q => C.NoWait ∧ Q.NoWait
+  | .parR P C => P.NoWait ∧ C.NoWait
+  | .repl C => C.NoWait
+  | .input _ _ C => C.NoWait
+  | .output _ _ C => C.NoWait
+  | .iteL _ _ C Q => C.NoWait ∧ Q.NoWait
+  | .iteR _ _ P C => P.NoWait ∧ C.NoWait
+  | .new _ C => C.NoWait
+  | .wait _ => False
+
+theorem Proc.NoWait.map {P : Proc S α ι} (h : P.NoWait) (f : ι' → ι) : (P.map f).NoWait := by
+  induction P with
+  | nil => trivial
+  | par _ _ ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl _ ih => exact ih h
+  | input _ _ _ ih => exact ih h
+  | output _ _ _ ih => exact ih h
+  | ite _ _ _ _ ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | new _ _ ih => exact ih h
+  | wait => exact h.elim
+
+theorem Ctx.NoWait.map {C : Ctx S α ι} (h : C.NoWait) (f : ι' → ι) : (C.map f).NoWait := by
+  induction C with
+  | hole => trivial
+  | parL _ Q ih => exact ⟨ih h.1, h.2.map f⟩
+  | parR P _ ih => exact ⟨h.1.map f, ih h.2⟩
+  | repl _ ih => exact ih h
+  | input _ _ _ ih => exact ih h
+  | output _ _ _ ih => exact ih h
+  | iteL _ _ _ Q ih => exact ⟨ih h.1, h.2.map f⟩
+  | iteR _ _ P _ ih => exact ⟨h.1.map f, ih h.2⟩
+  | new _ _ ih => exact ih h
+  | wait => exact h.elim
+
+end NoWait
+
+section Waits
+
+variable [DecidableEq (Sigma α)]
+
+/-- Behind every `\pwait` of the process sits a star body. -/
+def WaitsStar {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α τ₀) :
+    Proc S α Bool → Prop
+  | .nil => True
+  | .par P Q => WaitsStar hc x P ∧ WaitsStar hc x Q
+  | .repl P => WaitsStar hc x P
+  | .input _ _ P => WaitsStar hc x P
+  | .output _ _ P => WaitsStar hc x P
+  | .ite _ _ P Q => WaitsStar hc x P ∧ WaitsStar hc x Q
+  | .new _ P => WaitsStar hc x P
+  | .wait R => IsStarBody hc x R
+
+variable {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- A process with no `\pwait` at all has nothing to check. -/
+theorem Proc.NoWait.waitsStar {P : Proc S α Bool} (h : P.NoWait) : WaitsStar hc x P := by
+  induction P with
+  | nil => trivial
+  | par _ _ ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl _ ih => exact ih h
+  | input _ _ _ ih => exact ih h
+  | output _ _ _ ih => exact ih h
+  | ite _ _ _ _ ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | new _ _ ih => exact ih h
+  | wait => exact h.elim
+
+/-- Filling a `\pwait`-free context. -/
+theorem Ctx.NoWait.waitsStar_fill {C : Ctx S α Bool} (hC : C.NoWait) {P : Proc S α Bool}
+    (hP : WaitsStar hc x P) : WaitsStar hc x (C.fill P) := by
+  induction C with
+  | hole => exact hP
+  | parL _ Q ih => exact ⟨ih hC.1, hC.2.waitsStar⟩
+  | parR P _ ih => exact ⟨hC.1.waitsStar, ih hC.2⟩
+  | repl _ ih => exact ih hC
+  | input _ _ _ ih => exact ih hC
+  | output _ _ _ ih => exact ih hC
+  | iteL _ _ _ Q ih => exact ⟨ih hC.1, hC.2.waitsStar⟩
+  | iteR _ _ P _ ih => exact ⟨hC.1.waitsStar, ih hC.2⟩
+  | new _ _ ih => exact ih hC
+  | wait => exact hC.elim
+
+/-- Instantiating a variable keeps the star bodies in shape. -/
+theorem WaitsStar.substVar {υ : S.Srt} {y : α υ} {w : Val S α Bool υ} (hw : w.Closed)
+    {P : Proc S α Bool} (h : WaitsStar hc x P) : WaitsStar hc x (P.substVar y w) := by
+  induction P with
+  | nil => trivial
+  | par _ _ ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl _ ih => exact ih h
+  | input _ z _ ih =>
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+    · rw [Proc.substVar, ite_eq_left hz]; exact h
+    · rw [Proc.substVar, ite_eq_right hz]; exact ih h
+  | output _ _ _ ih => exact ih h
+  | ite _ _ _ _ ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | new z _ ih =>
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+    · rw [Proc.substVar, ite_eq_left hz]; exact h
+    · rw [Proc.substVar, ite_eq_right hz]; exact ih h
+  | wait R => exact IsStarBody.substVar hw h
+
+end Waits
+
+section Inv
+
+variable [DecidableEq (Sigma α)] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- The invariant the double configuration of `P*` satisfies before its phase change: the running
+processes are diagonal outside their `\pwait`s, behind every `\pwait` sits a star body, and
+everything waiting is one. -/
+structure StarInv {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α τ₀)
+    (I : ExtConfig S α Bool) : Prop where
+  /-- The running processes are diagonal outside their `\pwait`s. -/
+  diag : ∀ P ∈ I.config.running, P.Diag
+  /-- Behind each of their `\pwait`s sits a star body. -/
+  waits : ∀ P ∈ I.config.running, WaitsStar hc x P
+  /-- And everything already waiting is one. -/
+  waiting : ∀ P ∈ I.config.waiting, IsStarBody hc x P
+  /-- What the attacker knows is diagonal: the `diff` is still behind the `\pwait`. -/
+  knows : ∀ k ∈ I.knows, Val.Diag (Sigma.snd k)
+
+theorem StarInv.toDiag {I : ExtConfig S α Bool} (h : StarInv hc x I) : I.Diag :=
+  ⟨h.diag, h.knows⟩
+
+end Inv
+
+section Steps
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
+
+/-- **Only the rule (next) shrinks the waiting multiset.** Every other rule leaves it alone or,
+in the case of (wait), adds to it. -/
+theorem Transition.waiting_le_or_next {K K' : PreConfig S α ι} (h : Transition E K K') :
+    K.waiting ≤ K'.waiting ∨ (K.waiting ≠ 0 ∧ K' = ⟨K.names, K.waiting, 0⟩) := by
+  cases h with
+  | nil => exact .inl le_rfl
+  | par => exact .inl le_rfl
+  | repl => exact .inl le_rfl
+  | comm => exact .inl le_rfl
+  | test_true => exact .inl le_rfl
+  | test_false => exact .inl le_rfl
+  | new => exact .inl le_rfl
+  | wait => exact .inl (Multiset.le_cons_self _ _)
+  | next hne => exact .inr ⟨hne, rfl⟩
+
+variable {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- **The invariant survives every rule but (next).** -/
+theorem Transition.starInv {K K' : PreConfig S α Bool} {D : Set (Know S α Bool)}
+    (hcl : K.AllClosed) (hI : StarInv hc x ⟨K, D⟩) (h : Transition E K K')
+    (hle : K.waiting ≤ K'.waiting) : StarInv hc x ⟨K', D⟩ := by
+  cases h with
+  | nil =>
+    exact ⟨fun P hP => hI.diag P (Multiset.mem_cons_of_mem hP),
+      fun P hP => hI.waits P (Multiset.mem_cons_of_mem hP), hI.waiting, hI.knows⟩
+  | par =>
+    have hd := hI.diag _ (Multiset.mem_cons_self _ _)
+    have hws := hI.waits _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun P hP => ?_, fun P hP => ?_, hI.waiting, hI.knows⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hd.1
+      · rcases Multiset.mem_cons.mp hP with rfl | hP
+        · exact hd.2
+        · exact hI.diag P (Multiset.mem_cons_of_mem hP)
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hws.1
+      · rcases Multiset.mem_cons.mp hP with rfl | hP
+        · exact hws.2
+        · exact hI.waits P (Multiset.mem_cons_of_mem hP)
+  | repl =>
+    have hd := hI.diag _ (Multiset.mem_cons_self _ _)
+    have hws := hI.waits _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun P hP => ?_, fun P hP => ?_, hI.waiting, hI.knows⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hd
+      · rcases Multiset.mem_cons.mp hP with rfl | hP
+        · exact hd
+        · exact hI.diag P (Multiset.mem_cons_of_mem hP)
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hws
+      · rcases Multiset.mem_cons.mp hP with rfl | hP
+        · exact hws
+        · exact hI.waits P (Multiset.mem_cons_of_mem hP)
+  | comm =>
+    have hin := hI.diag _ (Multiset.mem_cons_self _ _)
+    have hout := hI.diag _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    have hwin := hI.waits _ (Multiset.mem_cons_self _ _)
+    have hwout := hI.waits _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    have htcl := Val.closed_of_subset_empty
+      (hcl.1 _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))).2.1
+    refine ⟨fun P hP => ?_, fun P hP => ?_, hI.waiting, hI.knows⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact Proc.Diag.substVar hout.2.1 hin.2
+      · rcases Multiset.mem_cons.mp hP with rfl | hP
+        · exact hout.2.2
+        · exact hI.diag P (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hP))
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact WaitsStar.substVar htcl hwin
+      · rcases Multiset.mem_cons.mp hP with rfl | hP
+        · exact hwout
+        · exact hI.waits P (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hP))
+  | test_true =>
+    have hd := hI.diag _ (Multiset.mem_cons_self _ _)
+    have hws := hI.waits _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun P hP => ?_, fun P hP => ?_, hI.waiting, hI.knows⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hd.2.2.1
+      · exact hI.diag P (Multiset.mem_cons_of_mem hP)
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hws.1
+      · exact hI.waits P (Multiset.mem_cons_of_mem hP)
+  | test_false =>
+    have hd := hI.diag _ (Multiset.mem_cons_self _ _)
+    have hws := hI.waits _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun P hP => ?_, fun P hP => ?_, hI.waiting, hI.knows⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hd.2.2.2
+      · exact hI.diag P (Multiset.mem_cons_of_mem hP)
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hws.2
+      · exact hI.waits P (Multiset.mem_cons_of_mem hP)
+  | new hn hτ hfresh =>
+    have hd := hI.diag _ (Multiset.mem_cons_self _ _)
+    have hws := hI.waits _ (Multiset.mem_cons_self _ _)
+    have hncl := Val.closed_of_subset_empty
+      (fun _ : Bool => by simp [nameTerm] : ∀ _ : Bool,
+        ↑(nameTerm hn hτ : Term S α _).varFinset ⊆ (∅ : Set (Sigma α)))
+    refine ⟨fun P hP => ?_, fun P hP => ?_, hI.waiting, hI.knows⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact Proc.Diag.substVar (Val.diag_const _) hd
+      · exact hI.diag P (Multiset.mem_cons_of_mem hP)
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact WaitsStar.substVar hncl hws
+      · exact hI.waits P (Multiset.mem_cons_of_mem hP)
+  | wait =>
+    have hws := hI.waits _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun P hP => hI.diag P (Multiset.mem_cons_of_mem hP),
+      fun P hP => hI.waits P (Multiset.mem_cons_of_mem hP), fun P hP => ?_, hI.knows⟩
+    rcases Multiset.mem_cons.mp hP with rfl | hP
+    · exact hws
+    · exact hI.waiting P hP
+  | next hne => exact absurd (Multiset.le_zero.mp hle) hne
+
+/-- The same for the open semantics: the message the attacker sends is deducible from a diagonal
+knowledge, hence diagonal, and what it receives comes from a diagonal emission. -/
+theorem OpenTransition.starInv {I I' : ExtConfig S α Bool}
+    (hDcl : ∀ k ∈ I.knows, (Sigma.snd k).Closed) (hcl : I.config.AllClosed)
+    (hI : StarInv hc x I) (h : OpenTransition E I I')
+    (hle : I.config.waiting ≤ I'.config.waiting) : StarInv hc x I' := by
+  cases h with
+  | step hstep => exact hstep.starInv hcl hI hle
+  | @recv N Pe Pa D τ υ u v z t P₀ ht hv huv =>
+    have hin := hI.diag _ (Multiset.mem_cons_self _ _)
+    have hwin := hI.waits _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun P hP => ?_, fun P hP => ?_, hI.waiting, hI.knows⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact Proc.Diag.substVar (ht.diag hI.knows) hin.2
+      · exact hI.diag P (Multiset.mem_cons_of_mem hP)
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact WaitsStar.substVar (ht.closed hDcl) hwin
+      · exact hI.waits P (Multiset.mem_cons_of_mem hP)
+  | @send N Pe Pa D τ υ u v t Q hv huv =>
+    have hout := hI.diag _ (Multiset.mem_cons_self _ _)
+    have hwout := hI.waits _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun P hP => ?_, fun P hP => ?_, hI.waiting, fun k hk => ?_⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hout.2.2
+      · exact hI.diag P (Multiset.mem_cons_of_mem hP)
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact hwout
+      · exact hI.waits P (Multiset.mem_cons_of_mem hP)
+    · rcases hk with rfl | hk
+      · exact hout.2.1
+      · exact hI.knows k hk
+
+end Steps
+
+end Invariant
+
 end Specification
