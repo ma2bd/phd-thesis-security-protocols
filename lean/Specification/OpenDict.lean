@@ -1161,21 +1161,139 @@ inductive StarEmitting {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α �
 /-- Growing `g` at a name the configuration does not yet restrict keeps the description valid. -/
 theorem StarEmitting.replUpdate {N₀ : Finset S.Op}
     {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {m : S.Op}
-    {u : Term S α (S.resSort m)} {ℰ : Finset S.Op} (hm : m ∉ ℰ)
-    {P : Proc S α Bool} (h : StarEmitting hc x N₀ g P)
-    (hnames : P.NamesIn fun _ : Bool => ℰ) :
+    {u : Term S α (S.resSort m)} {N : Bool → Finset S.Op} (hm : ∀ i, m ∉ N i)
+    {P : Proc S α Bool} (h : StarEmitting hc x N₀ g P) (hnames : P.NamesIn N) :
     StarEmitting hc x N₀ (Specification.replUpdate g m u) P := by
   cases h with
   | nil => exact .nil
   | new hx hs => exact .new hx hs
   | @out s hs n hn hτ hg =>
     refine .out hs hn hτ ?_
-    have hnm : n ∈ ℰ := hnames.2.1 false n hn (by
+    have hnm : n ∈ N false := hnames.2.1 false n hn (by
       rw [diffVal_false]
       exact occurs_constTerm (Kinds.nm_arity n hn) hτ)
-    rw [replaceConsts_replUpdate_of_not_occurs (n := m) (fun hocc => hm (by
+    rw [replaceConsts_replUpdate_of_not_occurs (n := m) (fun hocc => hm false (by
       rwa [eq_of_occurs_constTerm (Kinds.nm_arity n hn) hτ hocc]))]
     exact hg
+
+
+/-- The invariant the extended configuration satisfies after the phase change of `P*`: every
+running process is an emission of the secret, nothing waits, and everything the attacker knows is a
+`diff` whose second component the replacement `g` turns into the first. -/
+structure EmitInv {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α τ₀) (N₀ : Finset S.Op)
+    (g : ∀ f : S.Op, Option (Term S α (S.resSort f))) (I : ExtConfig S α Bool) : Prop where
+  /-- Every running process is an emission of the secret. -/
+  running : ∀ P ∈ I.config.running, StarEmitting hc x N₀ g P
+  /-- Nothing waits, so the phase cannot change again. -/
+  waiting : I.config.waiting = 0
+  /-- The names of the configuration are restricted. -/
+  namesIn : I.config.AllNamesIn
+  /-- And they include the names of the phase change. -/
+  base : ∀ i, N₀ ⊆ I.config.names i
+  /-- Only names are replaced. -/
+  replNm : ∀ f, Replaced g f → Kinds.Nm f
+  /-- Replacing them turns the second projection of what the attacker knows into the first. -/
+  knowsRepl : ∀ k ∈ I.knows, replaceConsts g (Sigma.snd k false) = Sigma.snd k true
+  /-- What the attacker knows is restricted. -/
+  knowsNames : ∀ k ∈ I.knows, Val.NamesIn I.config.names (Sigma.snd k)
+  /-- And its first projection was already there at the phase change. -/
+  knowsBase : ∀ k ∈ I.knows, Specification.NamesIn N₀ (Sigma.snd k true)
+
+/-- An emitting process can only emit. -/
+theorem StarEmitting.onlyEmits {N₀ : Finset S.Op}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} (hpub : Kinds.Pub c) {P : Proc S α Bool}
+    (h : StarEmitting hc x N₀ g P) : P.OnlyEmits := by
+  cases h with
+  | nil => trivial
+  | new => exact ⟨deducible_constTerm hc hpub _, trivial⟩
+  | out => exact ⟨deducible_constTerm hc hpub _, trivial⟩
+
+theorem EmitInv.onlyEmits {N₀ : Finset S.Op}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} (hpub : Kinds.Pub c)
+    {I : ExtConfig S α Bool} (hI : EmitInv hc x N₀ g I) : I.OnlyEmits :=
+  ⟨fun P hP => (hI.running P hP).onlyEmits hpub, hI.waiting⟩
+
+variable {E : Rules S α}
+
+/-- **The invariant of the emitting phase survives an open transition.** The rules that need a
+reception, a test or a `\pwait` cannot fire, and neither can (next); (new) registers the name it
+creates, which its own freshness condition makes new to `g`, and (send) publishes an emission whose
+second component `g` already knows how to replace. -/
+theorem OpenTransition.emitInv {N₀ : Finset S.Op}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {I I' : ExtConfig S α Bool}
+    (hI : EmitInv hc x N₀ g I) (h : OpenTransition E I I') :
+    ∃ g' : ∀ f : S.Op, Option (Term S α (S.resSort f)), EmitInv hc x N₀ g' I' := by
+  cases h with
+  | @step K K' D hstep =>
+    cases hstep with
+    | @nil N Pe Pa =>
+      exact ⟨g, fun P hP => hI.running P (Multiset.mem_cons_of_mem hP), hI.waiting,
+        Transition.allNamesIn (E := E) .nil hI.namesIn, hI.base, hI.replNm, hI.knowsRepl,
+        hI.knowsNames, hI.knowsBase⟩
+    | par => exact absurd (hI.running _ (Multiset.mem_cons_self _ _)) (by rintro h; cases h)
+    | repl => exact absurd (hI.running _ (Multiset.mem_cons_self _ _)) (by rintro h; cases h)
+    | comm => exact absurd (hI.running _ (Multiset.mem_cons_self _ _)) (by rintro h; cases h)
+    | test_true => exact absurd (hI.running _ (Multiset.mem_cons_self _ _)) (by rintro h; cases h)
+    | test_false =>
+      exact absurd (hI.running _ (Multiset.mem_cons_self _ _)) (by rintro h; cases h)
+    | wait => exact absurd (hI.running _ (Multiset.mem_cons_self _ _)) (by rintro h; cases h)
+    | @next N Pe Pa hne => exact absurd hI.waiting hne
+    | @new N Pe Pa τ z P₀ n hn hτ hfresh =>
+      have hstar := hI.running _ (Multiset.mem_cons_self _ _)
+      cases hstar with
+      | @new s hx hs =>
+        subst hτ
+        refine ⟨Specification.replUpdate g n s, fun P hP => ?_, hI.waiting,
+          Transition.allNamesIn (E := E) (.new hn rfl hfresh) hI.namesIn,
+          fun i => (hI.base i).trans (Finset.subset_insert _ _), fun f hf => ?_,
+          fun k hk => ?_, fun k hk i => ?_, hI.knowsBase⟩
+        · rcases Multiset.mem_cons.mp hP with rfl | hP
+          · have hsub : (Proc.output (fun _ : Bool => constTerm hc rfl)
+                  (diffVal s (Term.var x)) Proc.nil).substVar x
+                (fun _ : Bool => nameTerm hn rfl)
+                = Proc.output (fun _ => constTerm hc rfl)
+                  (diffVal s (nameTerm hn rfl)) Proc.nil := by
+              refine congrArg₂ (fun u v => Proc.output u v Proc.nil) ?_ ?_
+              · funext i
+                simp only [Val.substVar, constTerm_subst]
+              · funext i
+                cases i with
+                | true => simp only [Val.substVar, diffVal_true, subst_substVar_eq_self hx]
+                | false => simp only [Val.substVar, diffVal_false, Term.subst, Term.substVar_self]
+            rw [hsub]
+            exact .out hs hn rfl (by
+              rw [replaceConsts_nameTerm hn rfl (Specification.replUpdate_self g n s)])
+          · exact (hI.running P (Multiset.mem_cons_of_mem hP)).replUpdate hfresh
+              (hI.namesIn.1 P (Multiset.mem_cons_of_mem hP))
+        · rcases replaced_replUpdate hf with rfl | hf'
+          · exact hn
+          · exact hI.replNm f hf'
+        · rw [Specification.replaceConsts_replUpdate_of_not_occurs
+            (fun hocc => hfresh false (hI.knowsNames k hk false n hn hocc))]
+          exact hI.knowsRepl k hk
+        · exact fun m hm hocc => Finset.mem_insert_of_mem (hI.knowsNames k hk i m hm hocc)
+  | recv => exact absurd (hI.running _ (Multiset.mem_cons_self _ _)) (by rintro h; cases h)
+  | @send N Pe Pa D τ υ u v t Q hv huv =>
+    have hstar := hI.running _ (Multiset.mem_cons_self _ _)
+    cases hstar with
+    | @out s hs n hn hτ hg =>
+      refine ⟨g, fun P hP => ?_, hI.waiting, ⟨fun P hP => ?_, hI.namesIn.2⟩,
+        hI.base, hI.replNm, fun k hk => ?_, fun k hk i => ?_, fun k hk => ?_⟩
+      · rcases Multiset.mem_cons.mp hP with rfl | hP
+        · exact .nil
+        · exact hI.running P (Multiset.mem_cons_of_mem hP)
+      · rcases Multiset.mem_cons.mp hP with rfl | hP
+        · trivial
+        · exact hI.namesIn.1 P (Multiset.mem_cons_of_mem hP)
+      · rcases hk with rfl | hk'
+        · exact hg
+        · exact hI.knowsRepl k hk'
+      · rcases hk with rfl | hk'
+        · exact (hI.namesIn.1 _ (Multiset.mem_cons_self _ _)).2.1 i
+        · exact hI.knowsNames k hk' i
+      · rcases hk with rfl | hk'
+        · exact hs
+        · exact hI.knowsBase k hk'
 
 end Star
 
