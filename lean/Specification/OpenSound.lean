@@ -338,11 +338,13 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
     {I I' : ExtConfig S α ι} {Φ : PreConfig S α ι → Prop} (hN : Names σ Dv I.knows)
     (hcl : I.config.AllClosed) (hstep : OpenTransition E I I') :
     ∃ (σ' : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv' : Finset (Sigma α)),
-      Names σ' Dv' I'.knows ∧ ∀ P' : Proc S α Unit, AttacksTo E σ' Dv' I' Φ P' →
-        ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ Prefixes I I' P P' := by
+      Names σ' Dv' I'.knows ∧ Dv ⊆ Dv' ∧
+        (∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) ∧
+        ∀ P' : Proc S α Unit, AttacksTo E σ' Dv' I' Φ P' →
+          ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ Prefixes I I' P P' := by
   cases hstep with
   | @step K K' D hstep =>
-    refine ⟨σ, Dv, hN, ?_⟩
+    refine ⟨σ, Dv, hN, Finset.Subset.refl _, fun _ _ => rfl, ?_⟩
     rintro P ⟨hfv, hbv, hpub, hdiv⟩
     rcases hstep.comp_left_or_next (⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι)
         (fun _ => rfl) with hc | ⟨hK', hPa⟩
@@ -351,7 +353,7 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
       exact ⟨.wait P, attacksTo_wait ⟨hfv, hbv, hpub, hdiv⟩,
         .inr (.inr (.inr ⟨rfl, hPa, rfl⟩))⟩
   | @recv N Pe Pa D τ υ u v x t P₀ ht hv huv =>
-    refine ⟨σ, Dv, hN, ?_⟩
+    refine ⟨σ, Dv, hN, Finset.Subset.refl _, fun _ _ => rfl, ?_⟩
     rintro P' ⟨hfv, hbv, hpub, hdiv⟩
     obtain ⟨Mv, hMv, hMvvar, rfl⟩ := hN.exists_term hv
     obtain ⟨Mt, hMt, hMtvar, rfl⟩ := hN.exists_term ht
@@ -388,7 +390,8 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
     have htcl : t.Closed :=
       Val.closed_of_subset_empty (hcl.1 _ (Multiset.mem_cons_self _ _)).2.1
     have hext : Specification.extend σ y t υ y = t := hN.hist.extend_self hy t
-    refine ⟨Specification.extend σ y t, insert ⟨υ, y⟩ Dv, ⟨hN.hist.extend hy htcl, ?_, ?_⟩, ?_⟩
+    refine ⟨Specification.extend σ y t, insert ⟨υ, y⟩ Dv, ⟨hN.hist.extend hy htcl, ?_, ?_⟩,
+      Finset.subset_insert _ _, fun z hz => hN.hist.extend_of_mem hz, ?_⟩
     · intro z hz
       rcases Finset.mem_insert.mp hz with rfl | hz'
       · rw [hext]
@@ -444,7 +447,7 @@ theorem attacks_of_openTransitions {I I' : ExtConfig S α ι}
   | refl => intro σ Dv hN hsimple _ hdiv; exact locSound_diverges hN hsimple hdiv
   | head hstep hrest ih =>
     intro σ Dv hN hsimple hcl hdiv
-    obtain ⟨σ', Dv', hN', hpull⟩ := locSound_step hN hcl hstep
+    obtain ⟨σ', Dv', hN', -, -, hpull⟩ := locSound_step hN hcl hstep
     obtain ⟨P', hdata', hshape'⟩ := ih σ' Dv' hN' (hstep.simpleNames hsimple)
       (hstep.allClosed hN.closed hcl) hdiv
     obtain ⟨P, hdata, hpre⟩ := hpull P' hdata'
