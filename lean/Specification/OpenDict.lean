@@ -812,14 +812,21 @@ diagonal, so the divergence is still to come and the attacker only collects pref
 change itself puts the attacker behind a `\pwait`; and after it the configuration can only emit,
 so `attacksIn_of_openTransitions` applies. -/
 theorem exists_waitShape_of_openTransitions {Φ : PreConfig S α Bool → Prop}
-    {Inv : (∀ τ : S.Srt, α τ → Val S α Bool τ) → Finset (Sigma α) → ExtConfig S α Bool → Prop}
+    {Inv Inv' : (∀ τ : S.Srt, α τ → Val S α Bool τ) → Finset (Sigma α) →
+      ExtConfig S α Bool → Prop}
     (hInv : ∀ (σ σ' : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv Dv' : Finset (Sigma α))
       (J J' : ExtConfig S α Bool), OpenTransition E J J' → Dv ⊆ Dv' →
       (∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) → Inv σ Dv J → Inv σ' Dv' J')
+    (hInv' : ∀ (σ σ' : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv Dv' : Finset (Sigma α))
+      (J J' : ExtConfig S α Bool), OpenTransition E J J' → Dv ⊆ Dv' →
+      (∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) → Inv' σ Dv J → Inv' σ' Dv' J')
+    (hbridge : ∀ (σ : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv : Finset (Sigma α))
+      (J J' : ExtConfig S α Bool), StarInv hc x J → Inv σ Dv J →
+      J'.config = ⟨J.config.names, J.config.waiting, 0⟩ → J'.knows = J.knows → Inv' σ Dv J')
     (hpub : Kinds.Pub c) {I I' : ExtConfig S α Bool} (hsteps : OpenTransitions E I I')
     (hdiv : OpenDiverges E I')
     (hbase : ∀ (σ' : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv' : Finset (Sigma α)),
-      Names σ' Dv' I'.knows → I'.OnlyEmits → Inv σ' Dv' I' → AttacksIn E σ' Dv' I' Φ) :
+      Names σ' Dv' I'.knows → I'.OnlyEmits → Inv' σ' Dv' I' → AttacksIn E σ' Dv' I' Φ) :
     ∀ (σ : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv : Finset (Sigma α)), Names σ Dv I.knows →
       I.config.AllClosed → StarInv hc x I → Inv σ Dv I →
       ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ WaitShape P := by
@@ -846,9 +853,9 @@ theorem exists_waitShape_of_openTransitions {Φ : PreConfig S α Bool → Prop}
         exact (hSI.waiting P hP).onlyEmits hpub
       have hN₁ : Names σ Dv I₁.knows := by rw [hknows]; exact hN
       have hD₁ : ∀ k ∈ I₁.knows, Val.Diag (Sigma.snd k) := by rw [hknows]; exact hSI.knows
-      obtain ⟨P', ⟨h1, h2, h3, h4⟩, hshape'⟩ := attacksIn1_of_openTransitions hInv hrest hbase
+      obtain ⟨P', ⟨h1, h2, h3, h4⟩, hshape'⟩ := attacksIn1_of_openTransitions hInv' hrest hbase
         σ Dv hN₁ (hstep.allClosed hN.closed hcl) hOE hD₁
-        (hInv σ σ Dv Dv _ _ hstep (Finset.Subset.refl _) (fun _ _ => rfl) hinv) hdiv
+        (hbridge σ Dv I₀ I₁ hSI hinv heq hknows) hdiv
       refine ⟨.wait P', attacksTo_wait (K := I₀.config) (D := I₀.knows)
         ⟨h1, h2, h3, ?_⟩, .wait hshape'⟩
       rw [heq] at h4
@@ -864,7 +871,9 @@ theorem exists_waitShape_attacker (hpub : Kinds.Pub c) {K : PreConfig S α Bool}
   obtain ⟨I', hsteps, hdiv⟩ := h
   obtain ⟨P, ⟨hfv, -, hpubP, hd⟩, hshape⟩ :=
     exists_waitShape_of_openTransitions
-      (Inv := fun _ _ _ => True) (fun _ _ _ _ _ _ _ _ _ _ => trivial) hpub hsteps hdiv
+      (Inv := fun _ _ _ => True) (Inv' := fun _ _ _ => True)
+      (fun _ _ _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ _ => trivial)
+      (fun _ _ _ _ _ _ _ _ => trivial) hpub hsteps hdiv
       (fun σ' Dv' hN' hOE' _ => locSoundIn_diverges hN' hOE' hdiv) (dsubstVars S α Bool) ∅
       ⟨hist_dsubstVars, by simp, by simp⟩ hcl hSI trivial
   refine ⟨P, ?_, hpubP, hshape, ?_⟩
