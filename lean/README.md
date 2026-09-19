@@ -560,9 +560,19 @@ preserves `=ᴱ` and leaves the test itself alone (`conv_subst_replaceConsts`, f
 corresponding first one by replacing names — and `conv_subst_rename_iff` is the same argument in
 renaming form, with `Renaming.swap` to build the renamings.
 
-Its **plumbing is in place**: what the run of Lemma 3.9 ends in is now a parameter (`AttacksTo`),
-so the same construction that builds the attacker of Theorem 3.10 builds Proposition 3.6's
-may-test, with the base case supplied by the caller.
+Its **plumbing is in place**. What the run of Lemma 3.9 ends in is a parameter (`AttacksTo`), so
+the same construction that builds Theorem 3.10's attacker builds Proposition 3.6's may-test, with
+the base case supplied by the caller; and the three iterations carry an arbitrary invariant on the
+history and the configuration, so the base case can be told what the run has established.
+
+The **description of the emitting phase** is proved. `StarEmitting` says each of its processes is
+the emission `new x. c̄⟨diff[s,x]⟩` of the secret, or `c̄⟨diff[s,n]⟩` once the `new` has created the
+name `n`, and it records *which* secret each created name stands for. The bookkeeping stays light
+because the name is registered when the `new` fires, where the rule's own freshness condition makes
+it new; `EmitInv` bundles that with the well-formedness of the configuration,
+`emitInv_of_starInv` establishes it at the phase change, `OpenTransition.emitInv` carries it
+through, and `EmitInv.histReducible` extracts from it exactly the `HistReducible` that orients
+Lemma 3.11's divergence.
 
 ### The attacker is closed
 
@@ -613,25 +623,21 @@ semantics' rule (recv) sends a value the attacker *deduces*, and a deducible val
 
 ## Next steps
 
-**Section 3.3 is complete.** Definition 3.11, Tables 3.7 and 3.8, Lemma 3.8, Lemma 3.9,
-Theorem 3.10 in both directions and Lemma 3.11 in the form the thesis states it.
+**Proposition 3.6** is what is left of §3.1–§3.3. Two pieces:
 
-**Proposition 3.6** (§3.2) is what is left of the chapter's first three sections. Its equational
-core and its plumbing are done; three invariants remain, all of the same kind — properties of the
-configurations a run can reach, threaded through an induction.
-
-* *What the emitting phase looks like.* `Proc.OnlyEmits` says a promoted configuration has no
-  reception, test or `\pwait`; Proposition 3.6 needs the finer statement that each of its processes
-  is `new x. c̄⟨diff[s,x]⟩` or `c̄⟨diff[s,n]⟩` for a created name `n`, with the names of `s` bounded
-  by the names at the phase change. That is what makes each created name fresh for everything the
-  attacker already knows, hence `HistReducible` at the divergence.
 * *The may-test's own run.* The base case of the emitting phase has to build
-  `new y₁ … yₙ. if u = v then (if u' = v' then 0 else d̄⟨⟩) else 0` and the run that reaches the
-  emission — the two tests being settled by the three facts above.
+  `new y₁ … yₙ. if u = v then (if u' = v' then 0 else d̄⟨⟩) else 0` — one created name per value the
+  attacker received, since the replacement argument needs them distinct — and the run that reaches
+  the emission: `n` uses of (new), then (test-1), then (test-2). Both tests are settled by
+  `conv_subst_replaceConsts` and `conv_true_and_not_conv_false`, so what is left is the
+  construction: a family of distinct fresh variables indexed by the received ones, the process that
+  binds them, and the run that creates their names.
 * *Why the may-test fails on `P₂*`.* `¬ Barb E (L' | P₂*) d` quantifies over *every* run, so it
-  needs the same description of the reachable configurations, this time in the ordinary semantics:
-  since `c` does not occur in `P` and nothing of `C_L` survives the phase change, every value the
-  attacker receives is a created name, and then the test cannot fire.
+  needs the reachable configurations of `L' | P₂*` described in the ordinary semantics — an
+  inductive description of the attacker's residual, carrying the values it has received, with the
+  fact that they are created names (the only emissions on `c` are `P₂*`'s own, `c` not occurring in
+  `P`, and nothing of `C_L` survives the phase change). This is the larger of the two and the one
+  the thesis leaves entirely to "étant donné la forme de `P*` et de `L`".
 
 **Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
 Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
