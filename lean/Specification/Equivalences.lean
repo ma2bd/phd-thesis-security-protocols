@@ -86,7 +86,7 @@ theorem Barb.of_transitions {E : Rules S α} {K K' : PreConfig S α ι} {c : Cha
 /-- May-equivalence `≈may` (§3.1.3): no public context can tell the two configurations apart
 by an emission on a public channel. -/
 def MayEquiv (E : Rules S α) (K₁ K₂ : PreConfig S α ι) : Prop :=
-  ∀ L : PreConfig S α ι, L.Public → ∀ c : Chan S α, PubChan c →
+  ∀ L : PreConfig S α ι, L.Public → L.AllClosed → ∀ c : Chan S α, PubChan c →
     (Barb E (L.comp K₁) c ↔ Barb E (L.comp K₂) c)
 
 /-! ## Barbed pre-congruences -/
@@ -102,7 +102,8 @@ structure IsBarbedPrecong (E : Rules S α)
   step : ∀ {K₁ K₂ K₁'}, R K₁ K₂ → Transition E K₁ K₁' →
     ∃ K₂', Transitions E K₂ K₂' ∧ R K₁' K₂'
   /-- The relation is preserved by public contexts. -/
-  comp : ∀ {K₁ K₂}, R K₁ K₂ → ∀ L : PreConfig S α ι, L.Public → R (L.comp K₁) (L.comp K₂)
+  comp : ∀ {K₁ K₂}, R K₁ K₂ → ∀ L : PreConfig S α ι, L.Public → L.AllClosed →
+    R (L.comp K₁) (L.comp K₂)
 
 /-- A strong barbed pre-congruence (§3.1.3): the same conditions with `↓` for `⇓` and one
 transition for several. -/
@@ -116,7 +117,8 @@ structure IsStrongBarbedPrecong (E : Rules S α)
   step : ∀ {K₁ K₂ K₁'}, R K₁ K₂ → Transition E K₁ K₁' →
     ∃ K₂', Transition E K₂ K₂' ∧ R K₁' K₂'
   /-- The relation is preserved by public contexts. -/
-  comp : ∀ {K₁ K₂}, R K₁ K₂ → ∀ L : PreConfig S α ι, L.Public → R (L.comp K₁) (L.comp K₂)
+  comp : ∀ {K₁ K₂}, R K₁ K₂ → ∀ L : PreConfig S α ι, L.Public → L.AllClosed →
+    R (L.comp K₁) (L.comp K₂)
 
 /-- A strong barbed pre-congruence is a barbed pre-congruence. -/
 theorem IsStrongBarbedPrecong.isBarbedPrecong {E : Rules S α}
@@ -147,7 +149,7 @@ theorem isBarbedPrecong_eq : IsBarbedPrecong E (fun K₁ K₂ : PreConfig S α �
   symm h := h.symm
   barb h _ _ hem := h ▸ hem.barb
   step h hstep := ⟨_, .single (h ▸ hstep), rfl⟩
-  comp h _ _ := by rw [h]
+  comp h _ _ _ := by rw [h]
 
 /-- **Lemma 3.1 (ii).** A union of barbed pre-congruences is a barbed pre-congruence. -/
 theorem isBarbedPrecong_sUnion
@@ -159,7 +161,7 @@ theorem isBarbedPrecong_sUnion
   step := fun ⟨R, hR, hK⟩ hstep => by
     obtain ⟨K₂', hstep', hK'⟩ := (h R hR).step hK hstep
     exact ⟨K₂', hstep', R, hR, hK'⟩
-  comp := fun ⟨R, hR, hK⟩ L hL => ⟨R, hR, (h R hR).comp hK L hL⟩
+  comp := fun ⟨R, hR, hK⟩ L hL hLcl => ⟨R, hR, (h R hR).comp hK L hL hLcl⟩
 
 /-- The step condition of a barbed pre-congruence extends to several transitions. -/
 theorem IsBarbedPrecong.step_star (h : IsBarbedPrecong E R) {K₁ K₂ K₁' : PreConfig S α ι}
@@ -200,9 +202,9 @@ theorem IsBarbedPrecong.comp_precong (h₁ : IsBarbedPrecong E R₁)
       obtain ⟨K₂', hstep'', hR''⟩ := h₁.step_star hb hstep'
       exact ⟨K₂', hstep'', Or.inr ⟨K', hR', hR''⟩⟩
   comp := by
-    rintro K₁ K₂ (⟨K, hac, hb⟩ | ⟨K, hac, hb⟩) L hL
-    · exact Or.inl ⟨L.comp K, h₁.comp hac L hL, h₂.comp hb L hL⟩
-    · exact Or.inr ⟨L.comp K, h₂.comp hac L hL, h₁.comp hb L hL⟩
+    rintro K₁ K₂ (⟨K, hac, hb⟩ | ⟨K, hac, hb⟩) L hL hLcl
+    · exact Or.inl ⟨L.comp K, h₁.comp hac L hL hLcl, h₂.comp hb L hL hLcl⟩
+    · exact Or.inr ⟨L.comp K, h₂.comp hac L hL hLcl, h₁.comp hb L hL hLcl⟩
 
 /-- **Lemma 3.1 (iv).** The reflexive closure of a barbed pre-congruence. -/
 theorem IsBarbedPrecong.reflGen (h : IsBarbedPrecong E R) :
@@ -221,9 +223,9 @@ theorem IsBarbedPrecong.reflGen (h : IsBarbedPrecong E R) :
     · obtain ⟨K₂', hstep', hR'⟩ := h.step hR hstep
       exact ⟨K₂', hstep', .single hR'⟩
   comp := by
-    rintro K₁ K₂ (_ | hR) L hL
+    rintro K₁ K₂ (_ | hR) L hL hLcl
     · exact .refl
-    · exact .single (h.comp hR L hL)
+    · exact .single (h.comp hR L hL hLcl)
 
 /-- **Lemma 3.1 (iv).** The transitive closure of a barbed pre-congruence. -/
 theorem IsBarbedPrecong.transGen (h : IsBarbedPrecong E R) :
@@ -249,10 +251,10 @@ theorem IsBarbedPrecong.transGen (h : IsBarbedPrecong E R) :
       obtain ⟨K₂', hstep'', hR''⟩ := h.step_star hbc hstep'
       exact ⟨K₂', hstep'', hR'.tail hR''⟩
   comp := by
-    intro K₁ K₂ hR L hL
+    intro K₁ K₂ hR L hL hLcl
     induction hR with
-    | single hab => exact .single (h.comp hab L hL)
-    | tail _ hbc ih => exact ih.tail (h.comp hbc L hL)
+    | single hab => exact .single (h.comp hab L hL hLcl)
+    | tail _ hbc ih => exact ih.tail (h.comp hbc L hL hLcl)
 
 /-! ### Lemma 3.1 for strong barbed pre-congruences -/
 
@@ -270,7 +272,7 @@ theorem isStrongBarbedPrecong_eq :
   symm h := h.symm
   emits h _ _ hem := h ▸ hem
   step h hstep := ⟨_, h ▸ hstep, rfl⟩
-  comp h _ _ := by rw [h]
+  comp h _ _ _ := by rw [h]
 
 /-- **Lemma 3.1 (ii), strong.** -/
 theorem isStrongBarbedPrecong_sUnion
@@ -282,7 +284,7 @@ theorem isStrongBarbedPrecong_sUnion
   step := fun ⟨R, hR, hK⟩ hstep => by
     obtain ⟨K₂', hstep', hK'⟩ := (h R hR).step hK hstep
     exact ⟨K₂', hstep', R, hR, hK'⟩
-  comp := fun ⟨R, hR, hK⟩ L hL => ⟨R, hR, (h R hR).comp hK L hL⟩
+  comp := fun ⟨R, hR, hK⟩ L hL hLcl => ⟨R, hR, (h R hR).comp hK L hL hLcl⟩
 
 /-- **Lemma 3.1 (iii), strong.** -/
 theorem IsStrongBarbedPrecong.comp_precong (h₁ : IsStrongBarbedPrecong E R₁)
@@ -306,9 +308,9 @@ theorem IsStrongBarbedPrecong.comp_precong (h₁ : IsStrongBarbedPrecong E R₁)
       obtain ⟨K₂', hstep'', hR''⟩ := h₁.step hb hstep'
       exact ⟨K₂', hstep'', Or.inr ⟨K', hR', hR''⟩⟩
   comp := by
-    rintro K₁ K₂ (⟨K, hac, hb⟩ | ⟨K, hac, hb⟩) L hL
-    · exact Or.inl ⟨L.comp K, h₁.comp hac L hL, h₂.comp hb L hL⟩
-    · exact Or.inr ⟨L.comp K, h₂.comp hac L hL, h₁.comp hb L hL⟩
+    rintro K₁ K₂ (⟨K, hac, hb⟩ | ⟨K, hac, hb⟩) L hL hLcl
+    · exact Or.inl ⟨L.comp K, h₁.comp hac L hL hLcl, h₂.comp hb L hL hLcl⟩
+    · exact Or.inr ⟨L.comp K, h₂.comp hac L hL hLcl, h₁.comp hb L hL hLcl⟩
 
 /-- **Lemma 3.1 (iv), strong.** -/
 theorem IsStrongBarbedPrecong.reflGen (h : IsStrongBarbedPrecong E R) :
@@ -327,9 +329,9 @@ theorem IsStrongBarbedPrecong.reflGen (h : IsStrongBarbedPrecong E R) :
     · obtain ⟨K₂', hstep', hR'⟩ := h.step hR hstep
       exact ⟨K₂', hstep', .single hR'⟩
   comp := by
-    rintro K₁ K₂ (_ | hR) L hL
+    rintro K₁ K₂ (_ | hR) L hL hLcl
     · exact .refl
-    · exact .single (h.comp hR L hL)
+    · exact .single (h.comp hR L hL hLcl)
 
 /-- **Lemma 3.1 (iv), strong.** -/
 theorem IsStrongBarbedPrecong.transGen (h : IsStrongBarbedPrecong E R) :
@@ -355,10 +357,10 @@ theorem IsStrongBarbedPrecong.transGen (h : IsStrongBarbedPrecong E R) :
       obtain ⟨K₂', hstep'', hR''⟩ := h.step hbc hstep'
       exact ⟨K₂', hstep'', hR'.tail hR''⟩
   comp := by
-    intro K₁ K₂ hR L hL
+    intro K₁ K₂ hR L hL hLcl
     induction hR with
-    | single hab => exact .single (h.comp hab L hL)
-    | tail _ hbc ih => exact ih.tail (h.comp hbc L hL)
+    | single hab => exact .single (h.comp hab L hL hLcl)
+    | tail _ hbc ih => exact ih.tail (h.comp hbc L hL hLcl)
 
 end Precong
 
@@ -437,8 +439,8 @@ theorem StrongBarbedCong.barbedCong {K₁ K₂ : PreConfig S α ι}
 /-- **Theorem 3.4, third inclusion.** -/
 theorem BarbedCong.mayEquiv {K₁ K₂ : PreConfig S α ι} (h : BarbedCong E K₁ K₂) :
     MayEquiv E K₁ K₂ := by
-  intro L hL c hc
-  have hcomp := isBarbedPrecong_barbedCong.comp h L hL
+  intro L hL hLcl c hc
+  have hcomp := isBarbedPrecong_barbedCong.comp h L hL hLcl
   exact ⟨fun hb => isBarbedPrecong_barbedCong.barb_of_barb hcomp hc hb,
     fun hb => isBarbedPrecong_barbedCong.barb_of_barb hcomp.symm hc hb⟩
 
@@ -458,11 +460,11 @@ theorem DivergesStar.of_transitions {K K' : PreConfig S α ι} (hstep : Transiti
 /-- A double configuration is *without divergence* when no public context makes it diverge
 (§3.1.4). -/
 def NoDiv (E : Rules S α) (K : PreConfig S α Bool) : Prop :=
-  ∀ L : PreConfig S α Unit, L.Public → ¬ DivergesStar E ((diag L).comp K)
+  ∀ L : PreConfig S α Unit, L.Public → L.AllClosed → ¬ DivergesStar E ((diag L).comp K)
 
 theorem NoDiv.not_diverges {K : PreConfig S α Bool} (h : NoDiv E K) : ¬ Diverges E K := by
   intro hdiv
-  refine h (emptyConfig S α Unit) ⟨fun _ => rfl, by simp, by simp⟩ ?_
+  refine h (emptyConfig S α Unit) ⟨fun _ => rfl, by simp, by simp⟩ ⟨by simp, by simp⟩ ?_
   rw [show diag (emptyConfig S α Unit) = emptyConfig S α Bool from by
     simp [diag, PreConfig.map, Function.comp_def], emptyConfig_comp]
   exact ⟨K, .refl, hdiv⟩
@@ -481,9 +483,9 @@ the waiting multiset and its waiting processes put behind a `wait`, so that the 
 hands both back. -/
 theorem NoDiv.transition {K K' : PreConfig S α Bool} (h : NoDiv E K)
     (hstep : Transition E K K') : NoDiv E K' := by
-  intro L hL hdiv
+  intro L hL hLcl hdiv
   rcases hstep.comp_left_or_next (diag L) (diag_public hL).names with hc | ⟨hK', hPa⟩
-  · exact h L hL (hdiv.of_transitions (.single hc))
+  · exact h L hL hLcl (hdiv.of_transitions (.single hc))
   · subst hK'
     have hLt : (⟨fun _ => ∅, 0, L.running + L.waiting.map Proc.wait⟩ :
         PreConfig S α Unit).Public := by
@@ -492,7 +494,14 @@ theorem NoDiv.transition {K K' : PreConfig S α Bool} (h : NoDiv E K)
       · exact hL.running P hmem
       · obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hmem
         exact hL.waiting Q hQ
-    refine h ⟨fun _ => ∅, 0, L.running + L.waiting.map Proc.wait⟩ hLt
+    have hLtcl : (⟨fun _ => ∅, 0, L.running + L.waiting.map Proc.wait⟩ :
+        PreConfig S α Unit).AllClosed := by
+      refine ⟨by simp, fun P hP => ?_⟩
+      rcases Multiset.mem_add.mp hP with hmem | hmem
+      · exact hLcl.1 P hmem
+      · obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hmem
+        exact hLcl.2 Q hQ
+    refine h ⟨fun _ => ∅, 0, L.running + L.waiting.map Proc.wait⟩ hLt hLtcl
       (DivergesStar.of_transitions ?_ hdiv)
     refine Relation.ReflTransGen.head (b := ⟨fun i => (diag L).names i ∪ K.names i,
       (diag L).running + ((diag L).waiting).map Proc.wait + K.waiting, 0⟩) ?_ ?_
@@ -515,7 +524,7 @@ theorem isStrongBarbedPrecong_diffEquiv [∀ τ : S.Srt, Nonempty (α τ)] :
     IsStrongBarbedPrecong E (DiffEquiv E) where
   symm := by
     rintro K₁ K₂ ⟨K, hsimple, hnd, rfl, rfl⟩
-    refine ⟨K.map Bool.not, hsimple.map _, fun L hL hdiv => hnd L hL ?_, ?_, ?_⟩
+    refine ⟨K.map Bool.not, hsimple.map _, fun L hL hLcl hdiv => hnd L hL hLcl ?_, ?_, ?_⟩
     · rw [show (diag L).comp (K.map Bool.not) = ((diag L).comp K).map Bool.not from by
         simp [PreConfig.comp_map]] at hdiv
       have := hdiv.map (f := Bool.not) fun b => ⟨!b, by simp⟩
@@ -539,6 +548,12 @@ theorem isStrongBarbedPrecong_diffEquiv [∀ τ : S.Srt, Nonempty (α τ)] :
       simp only [Multiset.mem_singleton] at hP
       subst hP
       exact ⟨fun _ => hc.pub, trivial⟩
+    have hLcl : L.AllClosed := by
+      refine ⟨fun P hP => ?_, by simp [hLdef]⟩
+      rw [hLdef] at hP
+      simp only [Multiset.mem_singleton] at hP
+      subst hP
+      exact ⟨fun _ => by simp [hc.closed], trivial⟩
     have hcfg : (diag L).comp K
         = ⟨fun i => ∅ ∪ K.names i,
             Proc.input (fun _ => c.2) x Proc.nil ::ₘ (Proc.output vh th Qh ::ₘ rest),
@@ -555,7 +570,7 @@ theorem isStrongBarbedPrecong_diffEquiv [∀ τ : S.Srt, Nonempty (α τ)] :
     have heq : Val.Eqv E (fun _ : Bool => c.2) vh := by
       rcases Classical.em (Val.Eqv E (fun _ : Bool => c.2) vh) with hcase | hcase
       · exact hcase
-      · refine absurd ⟨(diag L).comp K, .refl, ?_⟩ (hnd L hLpub)
+      · refine absurd ⟨(diag L).comp K, .refl, ?_⟩ (hnd L hLpub hLcl)
         rw [hcfg]
         exact Diverges.comm ⟨hcase, fun hn => hn true hctrue⟩
     refine ⟨Proc.map (fun _ => false) (Proc.output vh th Qh), ?_, υ, vh.map fun _ => false,
@@ -569,10 +584,18 @@ theorem isStrongBarbedPrecong_diffEquiv [∀ τ : S.Srt, Nonempty (α τ)] :
     exact ⟨K'.snd, hstep'.map _, K', hstep'.simpleNames hsimple, hnd.transition hstep',
       hfst, rfl⟩
   comp := by
-    rintro K₁ K₂ ⟨K, hsimple, hnd, rfl, rfl⟩ L hL
-    refine ⟨(diag L).comp K, fun i j => ?_, fun L' hL' hdiv => ?_, ?_, ?_⟩
+    rintro K₁ K₂ ⟨K, hsimple, hnd, rfl, rfl⟩ L hL hLcl
+    refine ⟨(diag L).comp K, fun i j => ?_, fun L' hL' hL'cl hdiv => ?_, ?_, ?_⟩
     · simp [PreConfig.comp, (diag_public hL).names, hsimple i j]
-    · refine hnd (L'.comp L) (hL'.comp hL) ?_
+    · refine hnd (L'.comp L) (hL'.comp hL) ⟨?_, ?_⟩ ?_
+      · intro P hP
+        rcases Multiset.mem_add.mp hP with hmem | hmem
+        · exact hL'cl.1 P hmem
+        · exact hLcl.1 P hmem
+      · intro P hP
+        rcases Multiset.mem_add.mp hP with hmem | hmem
+        · exact hL'cl.2 P hmem
+        · exact hLcl.2 P hmem
       rwa [diag_comp, PreConfig.comp_assoc]
     · simp [PreConfig.comp_map]
     · simp [PreConfig.comp_map]

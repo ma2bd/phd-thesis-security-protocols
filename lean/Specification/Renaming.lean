@@ -533,7 +533,7 @@ theorem DiffEquiv.rename (ρ : Renaming S) (hfree : FreeNames E)
     {K₁ K₂ : PreConfig S α Unit} (h : DiffEquiv E K₁ K₂) :
     DiffEquiv E (K₁.rename ρ) (K₂.rename ρ) := by
   obtain ⟨K, hsimple, hnd, rfl, rfl⟩ := h
-  refine ⟨K.rename ρ, hsimple.rename ρ, fun L hL hdiv => hnd L hL ?_, ?_, ?_⟩
+  refine ⟨K.rename ρ, hsimple.rename ρ, fun L hL hLcl hdiv => hnd L hL hLcl ?_, ?_, ?_⟩
   · -- a public attacker is not touched by the renaming, so the divergence renames back
     rw [show (diag L).comp (K.rename ρ) = ((diag L).comp K).rename ρ from by
       rw [PreConfig.rename_comp, PreConfig.rename_of_public ρ (diag_public hL)]] at hdiv

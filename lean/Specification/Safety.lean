@@ -513,9 +513,10 @@ section Backward
 variable [DecidableEq (Sigma α)]
 
 theorem exists_of_not_noDiv {X : PreConfig S α Bool} (h : ¬ NoDiv E X) :
-    ∃ L : PreConfig S α Unit, L.Public ∧ DivergesStar E ((diag L).comp X) := by
+    ∃ L : PreConfig S α Unit, L.Public ∧ L.AllClosed ∧
+      DivergesStar E ((diag L).comp X) := by
   by_contra hc
-  exact h fun L hL hdiv => hc ⟨L, hL, hdiv⟩
+  exact h fun L hL hLcl hdiv => hc ⟨L, hL, hLcl, hdiv⟩
 
 /-! ### From the split back to the configuration -/
 
@@ -733,10 +734,14 @@ theorem not_noDiv_of_emits {K : PreConfig S α Unit} (hK : D.SignalOnlyConfig K)
     · exact D.val_of_isBadConst hτ hveq
   intro hnd
   refine hnd ⟨fun _ => ∅, {Proc.input (fun _ => D.cTerm true) (Classical.arbitrary (α υ))
-    Proc.nil}, 0⟩ ⟨fun _ => rfl, fun R hR => ?_, by simp⟩ ⟨_, .refl, ?_⟩
+    Proc.nil}, 0⟩ ⟨fun _ => rfl, fun R hR => ?_, by simp⟩
+    ⟨fun R hR => ?_, by simp⟩ ⟨_, .refl, ?_⟩
   · simp only [Multiset.mem_singleton] at hR
     subst hR
     exact ⟨fun _ => D.pubTerm_cTerm true, trivial⟩
+  · simp only [Multiset.mem_singleton] at hR
+    subst hR
+    exact ⟨fun _ => by simp [Split.cTerm], trivial⟩
   · have hcfg : (diag (⟨fun _ => ∅, {Proc.input (fun _ => D.cTerm true)
         (Classical.arbitrary (α υ)) Proc.nil}, 0⟩ : PreConfig S α Unit)).comp (D.config K)
         = ⟨fun _ => ∅ ∪ K.names (),
@@ -783,18 +788,27 @@ theorem barb_of_transitions {K₀ M : PreConfig S α Bool} (hstep : Transitions 
 /-- **Lemma 3.7.** Some public context makes `𝒦` signal on `bad` exactly when some public
 context makes `𝒦{bad ↦ diff[c₀,c₁]}` diverge. -/
 theorem codage_surete {K : PreConfig S α Unit} (hK : D.SignalOnlyConfig K) :
-    (∃ L : PreConfig S α Unit, L.Public ∧ Barb E (L.comp K) ⟨S.resSort D.bad, D.badTerm⟩) ↔
-      ∃ L : PreConfig S α Unit, L.Public ∧ DivergesStar E ((diag L).comp (D.config K)) := by
+    (∃ L : PreConfig S α Unit, L.Public ∧ L.AllClosed ∧
+        Barb E (L.comp K) ⟨S.resSort D.bad, D.badTerm⟩) ↔
+      ∃ L : PreConfig S α Unit, L.Public ∧ L.AllClosed ∧
+        DivergesStar E ((diag L).comp (D.config K)) := by
   constructor
-  · rintro ⟨L, hL, M, hstep, hem⟩
+  · rintro ⟨L, hL, hLcl, M, hstep, hem⟩
     have hnd := D.not_noDiv_of_transitions hstep hem (D.signalOnlyConfig_comp hL hK)
     rw [D.config_comp_public hL] at hnd
-    obtain ⟨L', hL', hdiv⟩ := exists_of_not_noDiv hnd
-    refine ⟨L'.comp L, hL'.comp hL, ?_⟩
-    rwa [diag_comp, PreConfig.comp_assoc]
-  · rintro ⟨L, hL, M, hstep, hdiv⟩
+    obtain ⟨L', hL', hL'cl, hdiv⟩ := exists_of_not_noDiv hnd
+    refine ⟨L'.comp L, hL'.comp hL, ⟨fun P hP => ?_, fun P hP => ?_⟩, ?_⟩
+    · rcases Multiset.mem_add.mp hP with hmem | hmem
+      · exact hL'cl.1 P hmem
+      · exact hLcl.1 P hmem
+    · rcases Multiset.mem_add.mp hP with hmem | hmem
+      · exact hL'cl.2 P hmem
+      · exact hLcl.2 P hmem
+    · rwa [diag_comp, PreConfig.comp_assoc]
+  · rintro ⟨L, hL, hLcl, M, hstep, hdiv⟩
     rw [← D.config_comp_public hL] at hstep
-    exact ⟨L, hL, D.barb_of_transitions hstep hdiv _ rfl (D.signalOnlyConfig_comp hL hK)⟩
+    exact ⟨L, hL, hLcl,
+      D.barb_of_transitions hstep hdiv _ rfl (D.signalOnlyConfig_comp hL hK)⟩
 
 end Main
 

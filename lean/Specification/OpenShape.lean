@@ -503,17 +503,17 @@ into the attacker Lemma 3.9 builds. -/
 theorem exists_next_of_not_hiddenOffline
     (hnames : procNames (starProc hc C Q t x).fst = procNames (starProc hc C Q t x).snd)
     (h : ¬ HiddenOffline (DiffEquiv E) hc C Q t x) :
-    ∃ (L : PreConfig S α Unit) (K₁ : PreConfig S α Bool), L.Public ∧
+    ∃ (L : PreConfig S α Unit) (K₁ : PreConfig S α Bool), L.Public ∧ L.AllClosed ∧
       Transitions E ((diag L).comp (starConfig hc C Q t x)) K₁ ∧ K₁.Diag ∧
       K₁.waiting ≠ 0 ∧ DivergesStar E ⟨K₁.names, K₁.waiting, 0⟩ := by
-  obtain ⟨L, hL, hdiv⟩ : ∃ L : PreConfig S α Unit, L.Public ∧
+  obtain ⟨L, hL, hLcl, hdiv⟩ : ∃ L : PreConfig S α Unit, L.Public ∧ L.AllClosed ∧
       DivergesStar E ((diag L).comp (starConfig hc C Q t x)) := by
     by_contra hcon
-    exact not_noDiv_starConfig hnames h fun L hL hd => hcon ⟨L, hL, hd⟩
+    exact not_noDiv_starConfig hnames h fun L hL hLcl hd => hcon ⟨L, hL, hLcl, hd⟩
   obtain ⟨K', hsteps, hd⟩ := hdiv
   obtain ⟨K₁, hsteps₁, hdiag₁, hne₁, hd₁⟩ :=
     exists_next_of_divergesStar hsteps hd ((PreConfig.diag_map L _).comp diag_starConfig)
-  exact ⟨L, K₁, hL, hsteps₁, hdiag₁, hne₁, hd₁⟩
+  exact ⟨L, K₁, hL, hLcl, hsteps₁, hdiag₁, hne₁, hd₁⟩
 
 end Div
 

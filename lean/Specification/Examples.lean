@@ -84,7 +84,7 @@ theorem exists_diag_of_transitions {K₀ M : PreConfig S α Bool} (h : Transitio
 
 /-- **A diagonal double configuration is without divergence.** -/
 theorem noDiv_diag (X : PreConfig S α Unit) : NoDiv E (diag X) := by
-  intro L _ hdiv
+  intro L _ _ hdiv
   obtain ⟨M, hstep, hdivM⟩ := hdiv
   rw [← diag_comp] at hstep
   obtain ⟨Y, rfl⟩ := exists_diag_of_transitions hstep _ rfl
@@ -234,7 +234,7 @@ theorem strongBarbedCong_par_comm (P Q : Proc S α ι) (N : ι → Finset S.Op) 
       rcases hrel with rfl | ⟨N'', Pe'', Pa'', rfl, rfl⟩
       · exact ⟨_, hM', Or.inl rfl⟩
       · exact ⟨_, hM', Or.inr ⟨N'', Pe'', Pa'', Or.inr ⟨rfl, rfl⟩⟩⟩
-  · rintro M₁ M₂ (rfl | ⟨N', Pe, Pa, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩) L hL
+  · rintro M₁ M₂ (rfl | ⟨N', Pe, Pa, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩) L hL _
     · exact Or.inl rfl
     · refine Or.inr ⟨fun i => L.names i ∪ N' i, L.running + Pe, L.waiting + Pa, Or.inl ?_⟩
       constructor <;> simp [PreConfig.comp, Multiset.add_cons]
@@ -296,6 +296,12 @@ theorem not_diffEquiv_par_comm {a b : S.Op} (ha : S.arity a = 0) (hb : S.arity b
     refine ⟨fun _ f hf => ?_, trivial⟩
     rw [eq_of_occurs_constTerm ha rfl hf]
     exact hpub
+  have hLcl : L.AllClosed := by
+    refine ⟨fun R hR => ?_, by simp [hL]⟩
+    rw [hL] at hR
+    simp only [Multiset.mem_singleton] at hR
+    subst hR
+    exact ⟨fun _ => by simp, trivial⟩
   -- one (par) step brings the emission alongside the listener
   have hstep : Transition E ((diag L).comp K) ⟨fun i => (diag L).names i ∪ K.names i,
       Proc.output u v W ::ₘ X₂ ::ₘ {Proc.input (fun _ => constTerm ha rfl) x Proc.nil},
@@ -323,7 +329,7 @@ theorem not_diffEquiv_par_comm {a b : S.Op} (ha : S.arity a = 0) (hb : S.arity b
         (Proc.output u v W) X₂ 0).symm]
     exact Diverges.comm ⟨fun hc => hdist (hufalse ▸ hc false),
       fun hc => hc true (hutrue ▸ Relation.EqvGen.refl _)⟩
-  exact hnd L hLpub ⟨_, .single hstep, hdiv⟩
+  exact hnd L hLpub hLcl ⟨_, .single hstep, hdiv⟩
 
 end Diff
 

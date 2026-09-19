@@ -652,6 +652,38 @@ theorem bigConfig_fst : bigConfig.fst = config₁ := by rw [config₁_eq]; rfl
 
 theorem bigConfig_snd : bigConfig.snd = config₂ := by rw [config₂_eq]; rfl
 
+@[simp] theorem varFinset_encT (a b : Term sig var ()) :
+    (encT a b).varFinset = a.varFinset ∪ b.varFinset := by
+  simp [encT, Term.varFinset_app, biUnion_fin_two, args₂]
+
+@[simp] theorem varFinset_decT (a b : Term sig var ()) :
+    (decT a b).varFinset = a.varFinset ∪ b.varFinset := by
+  simp [decT, Term.varFinset_app, biUnion_fin_two, args₂]
+
+@[simp] theorem varFinset_fT (a : Term sig var ()) : (fT a).varFinset = a.varFinset := by
+  simp [fT, Term.varFinset_app, args₁]
+
+@[simp] theorem varFinset_chanT : (chanT : Term sig var ()).varFinset = ∅ := by
+  simp [chanT]
+
+/-- The attacker is closed: it binds each of the three values it receives. -/
+theorem attackProc_closed : (attackProc : Proc sig var ι).Closed := by
+  refine ⟨fun _ => by simp [chanVal, constVal], fun _ => by simp [chanVal, constVal],
+    fun _ => by simp [chanVal, constVal], fun i => ?_, fun i => ?_, trivial, trivial⟩
+  · intro z hz
+    simp only [constVal, Finset.mem_coe, varFinset_fT, varFinset_decT, Term.varFinset_var,
+      Finset.mem_union, Finset.mem_singleton] at hz
+    rcases hz with rfl | rfl <;> simp
+  · intro z hz
+    simp only [constVal, Finset.mem_coe, varFinset_decT, Term.varFinset_var,
+      Finset.mem_union, Finset.mem_singleton] at hz
+    rcases hz with rfl | rfl <;> simp
+
+theorem attackConfig_allClosed : (attackConfig : PreConfig sig var Unit).AllClosed := by
+  refine ⟨fun P hP => ?_, by simp [attackConfig]⟩
+  obtain rfl := Multiset.mem_singleton.mp hP
+  exact attackProc_closed
+
 theorem attackConfig_public : attackConfig.Public where
   names _ := rfl
   running P hP := by
@@ -727,7 +759,7 @@ theorem not_diffEquiv_config : ¬ DiffEquiv E config₁ config₂ := by
     PreConfig.eq_of_proj_singleton (X := X) (X' := protoProc diffVal) hKrun rfl hwait0
       (hfst.trans bigConfig_fst.symm) (hsnd.trans bigConfig_snd.symm)
   subst hK
-  exact hnd attackConfig attackConfig_public divergesStar_attack
+  exact hnd attackConfig attackConfig_public attackConfig_allClosed divergesStar_attack
 
 /-- **Example 3.5**, as the failure of the property of Definition 3.9: the shared key of the
 Handshake protocol is *not* hidden off-line from the point where one session has finished. The
