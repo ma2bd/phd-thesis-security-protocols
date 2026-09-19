@@ -543,10 +543,26 @@ is a fresh public constant and `(u', v')` is `(u, v)` with the received values r
 fires; on `P₂*` they deliver fresh names, so the two halves of the test say the same thing and it
 can never fire.
 
-Both halves rest on one fact about terms, which is proved: a *public* test cannot tell one family
-of fresh names from another (`conv_subst_rename_iff`, `eqv_dsubst_rename_iff`). A public term
-contains no name, so a renaming leaves the test alone and only permutes what is substituted into
-it, and `=ᴱ` is stable under renaming (Lemma 3.3). `Renaming.swap` builds the renamings this needs.
+Its **equational content is proved**, and it is one fact used three times. A public term contains
+no name, and names are free in `E`, so replacing the names a run created by arbitrary terms
+preserves `=ᴱ` and leaves the test itself alone (`conv_subst_replaceConsts`, from chapter 2's
+`conv_replaceConsts`). Hence:
+
+* the test cannot fire on `P₂*`, where the values the attacker receives *are* names: `u = v` forces
+  `u' = v'`;
+* read contrapositively, the failure of the test on the fresh-name component of Lemma 3.11's
+  divergence carries over to `u' ≠ v'`, which is what makes the test fire on `P₁*`;
+* and Lemma 3.11's divergence points the right way (`conv_true_and_not_conv_false`): its test
+  succeeds on the secret and fails on the fresh name, since a test succeeding on the fresh names
+  would succeed on the secret too, and then the two components would agree.
+
+`HistReducible` is the condition on the history this needs — each second component reduces to the
+corresponding first one by replacing names — and `conv_subst_rename_iff` is the same argument in
+renaming form, with `Renaming.swap` to build the renamings.
+
+Its **plumbing is in place**: what the run of Lemma 3.9 ends in is now a parameter (`AttacksTo`),
+so the same construction that builds the attacker of Theorem 3.10 builds Proposition 3.6's
+may-test, with the base case supplied by the caller.
 
 ### The attacker is closed
 
@@ -597,20 +613,25 @@ semantics' rule (recv) sends a value the attacker *deduces*, and a deducible val
 
 ## Next steps
 
-**What Proposition 3.6 still needs.** Two pieces, both about runs rather than terms.
+**Section 3.3 is complete.** Definition 3.11, Tables 3.7 and 3.8, Lemma 3.8, Lemma 3.9,
+Theorem 3.10 in both directions and Lemma 3.11 in the form the thesis states it.
 
-* *The run the may-test follows.* `AttacksData`'s last component says the run diverges; for the
-  `L'` of Proposition 3.6 it has to say the run *reaches a configuration satisfying `Φ`* — the
-  divergence in Lemma 3.9's case, a barb on `d` in Proposition 3.6's. Everything that only
-  prepends transitions (`locSound_step`, `attacksData_wait`, `locSoundIn_step`) carries over
-  unchanged; only the base case is new, and it has to record that the values the attacker received
-  have a name as their second component, which `IsStarBody` already says of what the phase change
-  promotes.
-* *Why the may-test fails on `P₂*`.* `¬ Barb E (L' | P₂*) d` is a statement about *every* run, so
-  it needs a run invariant: since `c` does not occur in `P`, the only emissions on `c` are the
-  `c̄⟨x⟩` of `P₂*`, and after the phase change nothing of `C_L` is left to emit, so every value the
-  attacker receives is a created name — and then `conv_subst_rename_iff` makes the two halves of
-  the test agree, so it can never fire.
+**Proposition 3.6** (§3.2) is what is left of the chapter's first three sections. Its equational
+core and its plumbing are done; three invariants remain, all of the same kind — properties of the
+configurations a run can reach, threaded through an induction.
+
+* *What the emitting phase looks like.* `Proc.OnlyEmits` says a promoted configuration has no
+  reception, test or `\pwait`; Proposition 3.6 needs the finer statement that each of its processes
+  is `new x. c̄⟨diff[s,x]⟩` or `c̄⟨diff[s,n]⟩` for a created name `n`, with the names of `s` bounded
+  by the names at the phase change. That is what makes each created name fresh for everything the
+  attacker already knows, hence `HistReducible` at the divergence.
+* *The may-test's own run.* The base case of the emitting phase has to build
+  `new y₁ … yₙ. if u = v then (if u' = v' then 0 else d̄⟨⟩) else 0` and the run that reaches the
+  emission — the two tests being settled by the three facts above.
+* *Why the may-test fails on `P₂*`.* `¬ Barb E (L' | P₂*) d` quantifies over *every* run, so it
+  needs the same description of the reachable configurations, this time in the ordinary semantics:
+  since `c` does not occur in `P` and nothing of `C_L` survives the phase change, every value the
+  attacker receives is a created name, and then the test cannot fire.
 
 **Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
 Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
