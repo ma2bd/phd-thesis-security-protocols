@@ -12,4 +12,5 @@ import Specification.Open
 import Specification.OpenSound
 import Specification.OpenComplete
 import Specification.OpenShape
+import Specification.OpenDict
 import Specification.Handshake
