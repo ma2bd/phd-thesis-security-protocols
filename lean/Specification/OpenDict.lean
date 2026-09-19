@@ -1055,4 +1055,130 @@ theorem eqv_dsubst_rename_iff (ρ : Renaming S) (hfree : FreeNames E) {τ : S.Sr
 
 end Prop36
 
+
+/-! ## What the emitting phase looks like
+
+Proposition 3.6 needs more about the phase after the phase change than `Proc.OnlyEmits` says: it
+needs to know that each value the attacker receives there is a `diff` whose second component is a
+*name*, and which secret that name stands for. `StarEmitting` records it, and the trick that makes
+the bookkeeping light is to register the name when the `new` creates it — where the rule's own
+freshness condition says the name is new — rather than when the emission is consumed.
+-/
+
+section Emitting
+
+section Repl
+
+variable [DecidableEq S.Op]
+
+/-- Extending a constant-replacement at one symbol. -/
+noncomputable def replUpdate (g : ∀ f : S.Op, Option (Term S α (S.resSort f))) (n : S.Op)
+    (s : Term S α (S.resSort n)) : ∀ f : S.Op, Option (Term S α (S.resSort f)) := fun f =>
+  if h : n = f then some (congrArg (fun m => Term S α (S.resSort m)) h ▸ s) else g f
+
+@[simp] theorem replUpdate_self (g : ∀ f : S.Op, Option (Term S α (S.resSort f))) (n : S.Op)
+    (s : Term S α (S.resSort n)) : replUpdate g n s n = some s := by simp [replUpdate]
+
+theorem replUpdate_of_ne (g : ∀ f : S.Op, Option (Term S α (S.resSort f))) (n : S.Op)
+    (s : Term S α (S.resSort n)) {f : S.Op} (h : n ≠ f) : replUpdate g n s f = g f := by
+  simp [replUpdate, h]
+
+theorem replaced_replUpdate {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {n : S.Op}
+    {s : Term S α (S.resSort n)} {f : S.Op} (h : Replaced (replUpdate g n s) f) :
+    f = n ∨ Replaced g f := by
+  by_cases hf : n = f
+  · exact .inl hf.symm
+  · rw [Replaced, replUpdate_of_ne g n s hf] at h
+    exact .inr h
+
+/-- A replacement that does not touch the symbols of a term leaves it alone. -/
+theorem replaceConsts_replUpdate_of_not_occurs
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {n : S.Op}
+    {s : Term S α (S.resSort n)} {τ : S.Srt} {t : Term S α τ} (h : ¬ Occurs n t) :
+    replaceConsts (replUpdate g n s) t = replaceConsts g t :=
+  replaceConsts_congr fun _ hf => replUpdate_of_ne g n s fun hfn => h (hfn ▸ hf)
+
+end Repl
+
+section Subst
+
+variable [Kinds S]
+
+/-- Replacing a name: what the replacement says it is. -/
+theorem replaceConsts_nameTerm {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {n : S.Op}
+    (hn : Kinds.Nm n) {τ : S.Srt} (hτ : S.resSort n = τ)
+    {u : Term S α (S.resSort n)} (hg : g n = some u) :
+    replaceConsts g (nameTerm hn hτ : Term S α τ) = hτ ▸ u :=
+  replaceConsts_app_some hg hτ _
+
+end Subst
+
+section SubstVar
+
+variable [DecidableEq (Sigma α)]
+
+/-- Substituting for a variable a term does not touch does nothing. -/
+theorem subst_substVar_eq_self {υ : S.Srt} {y : α υ} {t : Term S α υ} {τ : S.Srt}
+    {s : Term S α τ} (h : (⟨υ, y⟩ : Sigma α) ∉ s.varFinset) :
+    s.subst (Term.substVar y t) = s := by
+  rw [subst_eq_of_eq_on_varFinset s (θ' := fun _ z => Term.var z)
+    (fun z hz => Term.substVar_of_ne y t z.2 fun hc => h (hc ▸ hz))]
+  induction s with
+  | var z => rfl
+  | app f hf ts ih =>
+    rw [Term.subst_app]
+    exact congrArg _ (funext fun i => ih i fun hc => h (by
+      simp only [Term.varFinset_app, Finset.mem_biUnion]
+      exact ⟨i, Finset.mem_univ i, hc⟩))
+
+end SubstVar
+
+section Star
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+  {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- A process a phase change of `P*` promotes, after any number of steps: the emission of the
+secret on the public constant `c`, before or after its `new` has fired, or the empty process the
+emission leaves behind. `N₀` bounds the secret's own names — they are the names of the phase
+change — and `g` records, for each name a `new` has created, the secret it stands for. -/
+inductive StarEmitting {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α τ₀)
+    (N₀ : Finset S.Op) (g : ∀ f : S.Op, Option (Term S α (S.resSort f))) :
+    Proc S α Bool → Prop
+  | /-- The emission is over. -/
+    nil : StarEmitting hc x N₀ g .nil
+  | /-- The name is still to be created. -/
+    new {s : Term S α τ₀} (hx : (⟨τ₀, x⟩ : Sigma α) ∉ s.varFinset)
+      (hs : Specification.NamesIn N₀ s) :
+      StarEmitting hc x N₀ g
+        (.new x (.output (fun _ => constTerm hc rfl) (diffVal s (.var x)) .nil))
+  | /-- The name has been created, and `g` says which secret it stands for. -/
+    out {s : Term S α τ₀} (hs : Specification.NamesIn N₀ s) {n : S.Op} (hn : Kinds.Nm n)
+      (hτ : S.resSort n = τ₀) (hg : replaceConsts g (nameTerm hn hτ : Term S α τ₀) = s) :
+      StarEmitting hc x N₀ g
+        (.output (fun _ => constTerm hc rfl) (diffVal s (nameTerm hn hτ)) .nil)
+
+/-- Growing `g` at a name the configuration does not yet restrict keeps the description valid. -/
+theorem StarEmitting.replUpdate {N₀ : Finset S.Op}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {m : S.Op}
+    {u : Term S α (S.resSort m)} {ℰ : Finset S.Op} (hm : m ∉ ℰ)
+    {P : Proc S α Bool} (h : StarEmitting hc x N₀ g P)
+    (hnames : P.NamesIn fun _ : Bool => ℰ) :
+    StarEmitting hc x N₀ (Specification.replUpdate g m u) P := by
+  cases h with
+  | nil => exact .nil
+  | new hx hs => exact .new hx hs
+  | @out s hs n hn hτ hg =>
+    refine .out hs hn hτ ?_
+    have hnm : n ∈ ℰ := hnames.2.1 false n hn (by
+      rw [diffVal_false]
+      exact occurs_constTerm (Kinds.nm_arity n hn) hτ)
+    rw [replaceConsts_replUpdate_of_not_occurs (n := m) (fun hocc => hm (by
+      rwa [eq_of_occurs_constTerm (Kinds.nm_arity n hn) hτ hocc]))]
+    exact hg
+
+end Star
+
+end Emitting
+
 end Specification
