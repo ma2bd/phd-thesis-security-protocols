@@ -498,8 +498,8 @@ Lemma 3.11 says the attacker of Theorem 3.10 can be taken to be a *single sequen
 `C_L[wait. c(x₁) … c(xₙ). if u = v then 0 else 0]`, `C_L` built from `u(x)` and `ū⟨v⟩`
 instructions only, with `n ≥ 1`. The thesis proves it in one sentence, *"étant donné la forme de
 `P` et la sémantique du `wait`, la preuve de (ii) ⇒ (i), à l'aide du lemme 3.9, montre l'existence
-d'un contexte `L` de la forme voulue"*. It is `exists_waitShape_attacker_of_divergesStar`, and it
-comes out of four ingredients.
+d'un contexte `L` de la forme voulue"*. It is `exists_waitShape_of_not_hiddenOffline`, stated from
+Definition 3.9's own hypothesis, and it comes out of four ingredients.
 
 * **The shape Lemma 3.9 builds.** `AttackerShape` records it: a chain of `ū⟨v⟩`, `u(x)` and `wait`
   prefixes ending in `0`, in a test, or in the broadcast `new y. ū⟨y⟩` of a fresh name — one base
@@ -548,6 +548,15 @@ of fresh names from another (`conv_subst_rename_iff`, `eqv_dsubst_rename_iff`). 
 contains no name, so a renaming leaves the test alone and only permutes what is substituted into
 it, and `=ᴱ` is stable under renaming (Lemma 3.3). `Renaming.swap` builds the renamings this needs.
 
+### The attacker is closed
+
+Definition 3.1 asks a configuration's processes to be closed, so the *"configuration publique
+ℒ"* of §3.1.3 and §3.1.4 is closed too. `MayEquiv`, the `comp` field of the two barbed
+pre-congruences and `NoDiv` say so, and the barbs of §3.1.3 were already on closed channels
+(`PubChan.closed`). This is what lets Lemma 3.11 be stated from `fst(P*) ≉diff snd(P*)`: what that
+hypothesis hands out is exactly the closed public configuration Theorem 3.10 consumes — the open
+semantics' rule (recv) sends a value the attacker *deduces*, and a deducible value is closed.
+
 ## What §3.1 and §3.2 do not cover yet
 
 * The thesis states Proposition 3.2 as `≈nam ⊆ ≈sel`, relating configurations that restrict
@@ -588,28 +597,20 @@ it, and `=ᴱ` is stable under renaming (Lemma 3.3). `Renaming.swap` builds the 
 
 ## Next steps
 
-**Two things stand between Lemma 3.11 and Proposition 3.6.**
+**What Proposition 3.6 still needs.** Two pieces, both about runs rather than terms.
 
-*The closing substitution.* `NoDiv` — and with it `≈may`, `≈b`, `≈bf` and `≈diff` — quantifies over
-the public *pre*-configurations, without asking for the closedness Definition 3.1 requires of a
-configuration, so `P₁* ≉diff P₂*` hands out an attacker with free variables, while Theorem 3.10
-needs a closed one (its (recv) rule sends a *deducible* value, and a deducible value is closed).
-The two agree: substituting for the attacker's free variables distinct free public constants that
-occur nowhere else changes nothing, because `Preliminaires.conv_replaceConsts` sends the
-substituted configuration back to the original, so the substitution preserves and reflects `=ᴱ`,
-hence `≠ᴱ` and `↑` as well. This is §3.1.1's assumption that `ℱpub` contains infinitely many free
-constants of each sort, used a second time. Formalising it means a capture-avoiding simultaneous
-substitution on processes and its commutation with `Proc.substVar`; the alternative is to put the
-closedness into the four definitions, which is more faithful to Definition 3.1 but changes what
-`≈may`, `≈b`, `≈bf` and `≈diff` mean in the formalisation and so touches the proof of Theorem 3.4,
-`Safety.lean`, `Renaming.lean` and the two examples.
-
-*The run that the may-test follows.* The `L'` of Proposition 3.6 needs the configuration the run of
-`L | P*` reaches, not just the fact that it diverges: `AttacksData`'s last component would become
-"the run reaches a configuration satisfying `Φ`", with `Φ` the divergence in Lemma 3.9's case and a
-barb on `d` in Proposition 3.6's, and the emitting phase would have to record that the values the
-attacker received have a fresh name as their second component — which `IsStarBody` already says of
-what the phase change promotes.
+* *The run the may-test follows.* `AttacksData`'s last component says the run diverges; for the
+  `L'` of Proposition 3.6 it has to say the run *reaches a configuration satisfying `Φ`* — the
+  divergence in Lemma 3.9's case, a barb on `d` in Proposition 3.6's. Everything that only
+  prepends transitions (`locSound_step`, `attacksData_wait`, `locSoundIn_step`) carries over
+  unchanged; only the base case is new, and it has to record that the values the attacker received
+  have a name as their second component, which `IsStarBody` already says of what the phase change
+  promotes.
+* *Why the may-test fails on `P₂*`.* `¬ Barb E (L' | P₂*) d` is a statement about *every* run, so
+  it needs a run invariant: since `c` does not occur in `P`, the only emissions on `c` are the
+  `c̄⟨x⟩` of `P₂*`, and after the phase change nothing of `C_L` is left to emit, so every value the
+  attacker receives is a created name — and then `conv_subst_rename_iff` makes the two halves of
+  the test agree, so it can never fire.
 
 **Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
 Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
