@@ -119,13 +119,26 @@ inductive AttackerShape : Proc S α ι → Prop
   | /-- A `wait` prefix, from the rule (next). -/
     wait {P : Proc S α ι} : AttackerShape P → AttackerShape P.wait
 
+/-- Prepending transitions to a run. -/
+theorem exists_run_of_transitions {K K' : PreConfig S α ι} {Φ : PreConfig S α ι → Prop}
+    (hsteps : Transitions E K K') (h : ∃ M, Transitions E K' M ∧ Φ M) :
+    ∃ M, Transitions E K M ∧ Φ M := by
+  obtain ⟨M, hrun, hΦ⟩ := h
+  exact ⟨M, hsteps.trans hrun, hΦ⟩
+
 /-- Everything Lemma 3.9 asks of the attacker apart from its shape: its free variables are among
-the ones the history names, it binds none of them, it is public, and it makes the configuration
-diverge. -/
-def AttacksData (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
-    (I : ExtConfig S α ι) (P : Proc S α Unit) : Prop :=
+the ones the history names, it binds none of them, it is public, and it drives the configuration
+along a run to something satisfying `Φ`. What the run ends in is a parameter because Lemma 3.9's
+construction does not care: Theorem 3.10 asks for a divergence, Proposition 3.6 for a barb. -/
+def AttacksTo (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
+    (I : ExtConfig S α ι) (Φ : PreConfig S α ι → Prop) (P : Proc S α Unit) : Prop :=
   P.freeVars ⊆ (↑Dv : Set (Sigma α)) ∧ (∀ z ∈ P.boundVars, z ∉ Dv) ∧ P.Public ∧
-    DivergesStar E ((⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι).comp I.config)
+    ∃ M, Transitions E ((⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι).comp I.config) M ∧ Φ M
+
+/-- The case Lemma 3.9 uses: the run ends in a divergence. -/
+abbrev AttacksData (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
+    (I : ExtConfig S α ι) (P : Proc S α Unit) : Prop :=
+  AttacksTo E σ Dv I (Diverges E) P
 
 /-- How Lemma 3.9(2) changes the attacker: not at all, or by one prefix. The `\pwait` case is the
 rule (next), and records that the configuration has just changed phase — which is what lets
@@ -179,12 +192,12 @@ of the next phase has to be handed back by the phase change: `\pwait. P` alongsi
 alongside the promoted configuration, in two steps. This is the one case of Lemma 3.9(2) that
 changes the attacker's shape in a way Lemma 3.11 cares about, so it is proved on its own. -/
 
-theorem attacksData_wait {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
-    {K : PreConfig S α ι} {D : Set (Know S α ι)} {P : Proc S α Unit}
-    (h : AttacksData E σ Dv ⟨⟨K.names, K.waiting, 0⟩, D⟩ P) :
-    AttacksData E σ Dv ⟨K, D⟩ (.wait P) := by
+theorem attacksTo_wait {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
+    {K : PreConfig S α ι} {D : Set (Know S α ι)} {Φ : PreConfig S α ι → Prop}
+    {P : Proc S α Unit} (h : AttacksTo E σ Dv ⟨⟨K.names, K.waiting, 0⟩, D⟩ Φ P) :
+    AttacksTo E σ Dv ⟨K, D⟩ Φ (.wait P) := by
   obtain ⟨hfv, hbv, hpub, hdiv⟩ := h
-  refine ⟨hfv, hbv, hpub, DivergesStar.of_transitions ?_ hdiv⟩
+  refine ⟨hfv, hbv, hpub, exists_run_of_transitions ?_ hdiv⟩
   have h1 : Transition E ((⟨fun _ => ∅, {(Proc.wait P).dinst σ}, 0⟩ :
         PreConfig S α ι).comp K)
       ⟨fun i => (∅ : Finset S.Op) ∪ K.names i, K.running,
@@ -322,20 +335,20 @@ implication between the two `Attacks` is what that gives, and what the induction
 uses. -/
 
 theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
-    {I I' : ExtConfig S α ι} (hN : Names σ Dv I.knows) (hcl : I.config.AllClosed)
-    (hstep : OpenTransition E I I') :
+    {I I' : ExtConfig S α ι} {Φ : PreConfig S α ι → Prop} (hN : Names σ Dv I.knows)
+    (hcl : I.config.AllClosed) (hstep : OpenTransition E I I') :
     ∃ (σ' : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv' : Finset (Sigma α)),
-      Names σ' Dv' I'.knows ∧ ∀ P' : Proc S α Unit, AttacksData E σ' Dv' I' P' →
-        ∃ P : Proc S α Unit, AttacksData E σ Dv I P ∧ Prefixes I I' P P' := by
+      Names σ' Dv' I'.knows ∧ ∀ P' : Proc S α Unit, AttacksTo E σ' Dv' I' Φ P' →
+        ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ Prefixes I I' P P' := by
   cases hstep with
   | @step K K' D hstep =>
     refine ⟨σ, Dv, hN, ?_⟩
     rintro P ⟨hfv, hbv, hpub, hdiv⟩
     rcases hstep.comp_left_or_next (⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι)
         (fun _ => rfl) with hc | ⟨hK', hPa⟩
-    · exact ⟨P, ⟨hfv, hbv, hpub, hdiv.of_transitions (.single hc)⟩, .inl rfl⟩
+    · exact ⟨P, ⟨hfv, hbv, hpub, exists_run_of_transitions (.single hc) hdiv⟩, .inl rfl⟩
     · subst hK'
-      exact ⟨.wait P, attacksData_wait ⟨hfv, hbv, hpub, hdiv⟩,
+      exact ⟨.wait P, attacksTo_wait ⟨hfv, hbv, hpub, hdiv⟩,
         .inr (.inr (.inr ⟨rfl, hPa, rfl⟩))⟩
   | @recv N Pe Pa D τ υ u v x t P₀ ht hv huv =>
     refine ⟨σ, Dv, hN, ?_⟩
@@ -344,7 +357,7 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
     obtain ⟨Mt, hMt, hMtvar, rfl⟩ := hN.exists_term ht
     refine ⟨.output (fun _ => Mv) (fun _ => Mt) P', ⟨?_, hbv,
       ⟨fun _ => hMv, fun _ => hMt, hpub⟩,
-      DivergesStar.of_transitions (.single ?_) hdiv⟩, .inr (.inl ⟨_, _, _, _, rfl⟩)⟩
+      exists_run_of_transitions (.single ?_) hdiv⟩, .inr (.inl ⟨_, _, _, _, rfl⟩)⟩
     · intro z hz
       simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe] at hz
       rcases hz with (h | h) | h
@@ -393,7 +406,7 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
       have hyP' : (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars := fun hc =>
         hbv _ hc (Finset.mem_insert_self _ _)
       refine ⟨.input (fun _ => Mv) y P', ⟨?_, ?_, ⟨fun _ => hMv, hpub⟩,
-        DivergesStar.of_transitions (.single ?_) hdiv⟩, .inr (.inr (.inl ⟨_, _, _, _, rfl⟩))⟩
+        exists_run_of_transitions (.single ?_) hdiv⟩, .inr (.inr (.inl ⟨_, _, _, _, rfl⟩))⟩
       · intro z hz
         simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
           Set.mem_sdiff, Set.mem_singleton_iff] at hz

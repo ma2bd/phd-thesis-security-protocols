@@ -185,21 +185,21 @@ theorem InputShape1.toInputShape {P : Proc S α ι} (h : InputShape1 P) : InputS
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
 
-/-- `Attacks` with the shape `InputShape`. -/
+/-- `AttacksTo` with the shape `InputShape`. -/
 def AttacksIn (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
-    (I : ExtConfig S α ι) : Prop :=
-  ∃ P : Proc S α Unit, AttacksData E σ Dv I P ∧ InputShape P
+    (I : ExtConfig S α ι) (Φ : PreConfig S α ι → Prop) : Prop :=
+  ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ InputShape P
 
-/-- `Attacks` with the shape `InputShape1`. -/
+/-- `AttacksTo` with the shape `InputShape1`. -/
 def AttacksIn1 (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
-    (I : ExtConfig S α ι) : Prop :=
-  ∃ P : Proc S α Unit, AttacksData E σ Dv I P ∧ InputShape1 P
+    (I : ExtConfig S α ι) (Φ : PreConfig S α ι → Prop) : Prop :=
+  ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ InputShape1 P
 
 /-- **Lemma 3.9(1) after the phase change**: the divergence is (div-static), so the attacker is
 the test between two terms naming the two deducible values. -/
 theorem locSoundIn_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
     {I : ExtConfig S α ι} (hN : Names σ Dv I.knows) (hOE : I.OnlyEmits)
-    (h : OpenDiverges E I) : AttacksIn E σ Dv I := by
+    (h : OpenDiverges E I) : AttacksIn E σ Dv I (Diverges E) := by
   obtain ⟨K, D⟩ := I
   obtain ⟨τ, u, v, hu, hv, hdiv⟩ := exists_static_of_onlyEmits hOE h
   obtain ⟨M, hM, hMvar, rfl⟩ := hN.exists_term hu
@@ -229,22 +229,22 @@ variable [∀ τ : S.Srt, Infinite (α τ)]
 /-- **Lemma 3.9(2) after the phase change**: the rule (recv) needs a reception and (next)
 something waiting, so the attacker either does nothing or gains one reception prefix. -/
 theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
-    {I I' : ExtConfig S α ι} (hN : Names σ Dv I.knows) (hcl : I.config.AllClosed)
-    (hOE : I.OnlyEmits) (hstep : OpenTransition E I I') :
+    {I I' : ExtConfig S α ι} {Φ : PreConfig S α ι → Prop} (hN : Names σ Dv I.knows)
+    (hcl : I.config.AllClosed) (hOE : I.OnlyEmits) (hstep : OpenTransition E I I') :
     ∃ (σ' : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv' : Finset (Sigma α)),
       Names σ' Dv' I'.knows ∧
         ((I'.knows = I.knows ∧
-            ∀ P' : Proc S α Unit, AttacksData E σ' Dv' I' P' → AttacksData E σ Dv I P')
-          ∨ ∀ P' : Proc S α Unit, AttacksData E σ' Dv' I' P' →
+            ∀ P' : Proc S α Unit, AttacksTo E σ' Dv' I' Φ P' → AttacksTo E σ Dv I Φ P')
+          ∨ ∀ P' : Proc S α Unit, AttacksTo E σ' Dv' I' Φ P' →
               ∃ (τ υ : S.Srt) (u : Val S α Unit τ) (y : α υ),
-                AttacksData E σ Dv I (.input u y P')) := by
+                AttacksTo E σ Dv I Φ (.input u y P')) := by
   cases hstep with
   | @step K K' D hstep =>
     refine ⟨σ, Dv, hN, .inl ⟨rfl, ?_⟩⟩
     rintro P ⟨hfv, hbv, hpub, hdiv⟩
     rcases hstep.comp_left_or_next (⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι)
         (fun _ => rfl) with hc | ⟨-, hne⟩
-    · exact ⟨hfv, hbv, hpub, hdiv.of_transitions (.single hc)⟩
+    · exact ⟨hfv, hbv, hpub, exists_run_of_transitions (.single hc) hdiv⟩
     · exact absurd hOE.waiting hne
   | recv => exact (hOE.running _ (Multiset.mem_cons_self _ _)).elim
   | @send N Pe Pa D τ υ u v t Q hv huv =>
@@ -272,7 +272,7 @@ theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fi
       have hyP' : (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars := fun hc =>
         hbv _ hc (Finset.mem_insert_self _ _)
       refine ⟨_, _, fun _ => Mv, y, ?_, ?_, ⟨fun _ => hMv, hpub⟩,
-        DivergesStar.of_transitions (.single ?_) hdiv⟩
+        exists_run_of_transitions (.single ?_) hdiv⟩
       · intro z hz
         simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
           Set.mem_sdiff, Set.mem_singleton_iff] at hz
@@ -300,18 +300,22 @@ theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fi
             Proc.substVar_dinst σ t hyP']]
         exact .comm huv.symm
 
-/-- **The attacker after the phase change is a chain of receptions followed by a test.** -/
-theorem attacksIn_of_openTransitions {I I' : ExtConfig S α ι}
-    (hsteps : OpenTransitions E I I') :
+/-- **The attacker after the phase change is a chain of receptions followed by whatever the base
+case asks for.** For Lemma 3.11 the base case is `locSoundIn_diverges`, the test; Proposition 3.6
+supplies its own. -/
+theorem attacksIn_of_openTransitions {Φ : PreConfig S α ι → Prop} {I I' : ExtConfig S α ι}
+    (hsteps : OpenTransitions E I I')
+    (hbase : ∀ (σ' : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv' : Finset (Sigma α)),
+      Names σ' Dv' I'.knows → I'.OnlyEmits → AttacksIn E σ' Dv' I' Φ) :
     ∀ (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α)), Names σ Dv I.knows →
-      I.config.AllClosed → I.OnlyEmits → OpenDiverges E I' → AttacksIn E σ Dv I := by
+      I.config.AllClosed → I.OnlyEmits → AttacksIn E σ Dv I Φ := by
   induction hsteps using Relation.ReflTransGen.head_induction_on with
-  | refl => intro σ Dv hN _ hOE hdiv; exact locSoundIn_diverges hN hOE hdiv
+  | refl => intro σ Dv hN _ hOE; exact hbase σ Dv hN hOE
   | head hstep hrest ih =>
-    intro σ Dv hN hcl hOE hdiv
+    intro σ Dv hN hcl hOE
     obtain ⟨σ', Dv', hN', hcase⟩ := locSoundIn_step hN hcl hOE hstep
     obtain ⟨P', hdata', hshape'⟩ :=
-      ih σ' Dv' hN' (hstep.allClosed hN.closed hcl) (hstep.onlyEmits hOE) hdiv
+      ih σ' Dv' hN' (hstep.allClosed hN.closed hcl) (hstep.onlyEmits hOE)
     rcases hcase with ⟨-, hkeep⟩ | hadd
     · exact ⟨P', hkeep P' hdata', hshape'⟩
     · obtain ⟨_, _, u, y, hdata⟩ := hadd P' hdata'
@@ -320,11 +324,13 @@ theorem attacksIn_of_openTransitions {I I' : ExtConfig S α ι}
 /-- **The attacker after the phase change makes at least one reception.** Without one it would be
 testing what it knew before the phase change, and that is diagonal: this is Lemma 3.11's
 `n ≥ 1`. -/
-theorem attacksIn1_of_openTransitions [Nonempty ι] {I I' : ExtConfig S α ι}
-    (hsteps : OpenTransitions E I I') :
+theorem attacksIn1_of_openTransitions [Nonempty ι] {Φ : PreConfig S α ι → Prop}
+    {I I' : ExtConfig S α ι} (hsteps : OpenTransitions E I I')
+    (hbase : ∀ (σ' : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv' : Finset (Sigma α)),
+      Names σ' Dv' I'.knows → I'.OnlyEmits → AttacksIn E σ' Dv' I' Φ) :
     ∀ (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α)), Names σ Dv I.knows →
       I.config.AllClosed → I.OnlyEmits → (∀ k ∈ I.knows, Val.Diag (Sigma.snd k)) →
-      OpenDiverges E I' → AttacksIn1 E σ Dv I := by
+      OpenDiverges E I' → AttacksIn1 E σ Dv I Φ := by
   induction hsteps using Relation.ReflTransGen.head_induction_on with
   | refl =>
     intro _ _ _ _ hOE hD hdiv
@@ -337,8 +343,8 @@ theorem attacksIn1_of_openTransitions [Nonempty ι] {I I' : ExtConfig S α ι}
     · obtain ⟨P', hdata', hshape'⟩ := ih σ' Dv' hN' (hstep.allClosed hN.closed hcl)
         (hstep.onlyEmits hOE) (hk ▸ hD) hdiv
       exact ⟨P', hkeep P' hdata', hshape'⟩
-    · obtain ⟨P', hdata', hshape'⟩ := attacksIn_of_openTransitions hrest σ' Dv' hN'
-        (hstep.allClosed hN.closed hcl) (hstep.onlyEmits hOE) hdiv
+    · obtain ⟨P', hdata', hshape'⟩ := attacksIn_of_openTransitions hrest hbase σ' Dv' hN'
+        (hstep.allClosed hN.closed hcl) (hstep.onlyEmits hOE)
       obtain ⟨_, _, u, y, hdata⟩ := hadd P' hdata'
       exact ⟨.input u y P', hdata, .inp u y hshape'⟩
 
@@ -767,11 +773,14 @@ has the shape Lemma 3.11 claims. The run splits at its first phase change: befor
 diagonal, so the divergence is still to come and the attacker only collects prefixes; the phase
 change itself puts the attacker behind a `\pwait`; and after it the configuration can only emit,
 so `attacksIn_of_openTransitions` applies. -/
-theorem exists_waitShape_of_openTransitions (hpub : Kinds.Pub c) {I I' : ExtConfig S α Bool}
-    (hsteps : OpenTransitions E I I') (hdiv : OpenDiverges E I') :
+theorem exists_waitShape_of_openTransitions {Φ : PreConfig S α Bool → Prop}
+    (hpub : Kinds.Pub c) {I I' : ExtConfig S α Bool} (hsteps : OpenTransitions E I I')
+    (hdiv : OpenDiverges E I')
+    (hbase : ∀ (σ' : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv' : Finset (Sigma α)),
+      Names σ' Dv' I'.knows → I'.OnlyEmits → AttacksIn E σ' Dv' I' Φ) :
     ∀ (σ : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv : Finset (Sigma α)), Names σ Dv I.knows →
       I.config.AllClosed → StarInv hc x I →
-      ∃ P : Proc S α Unit, AttacksData E σ Dv I P ∧ WaitShape P := by
+      ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ WaitShape P := by
   induction hsteps using Relation.ReflTransGen.head_induction_on with
   | refl => intro σ Dv _ _ hSI; exact absurd hdiv (not_openDiverges_of_diag hSI.toDiag)
   | @head I₀ I₁ hstep hrest ih =>
@@ -794,9 +803,10 @@ theorem exists_waitShape_of_openTransitions (hpub : Kinds.Pub c) {I I' : ExtConf
         rw [heq] at hP
         exact (hSI.waiting P hP).onlyEmits hpub
       have hN₁ : Names σ Dv I₁.knows := by rw [hknows]; exact hN
-      obtain ⟨P', ⟨h1, h2, h3, h4⟩, hshape'⟩ := attacksIn1_of_openTransitions hrest σ Dv hN₁
-        (hstep.allClosed hN.closed hcl) hOE (hknows ▸ hSI.knows) hdiv
-      refine ⟨.wait P', attacksData_wait (K := I₀.config) (D := I₀.knows)
+      have hD₁ : ∀ k ∈ I₁.knows, Val.Diag (Sigma.snd k) := by rw [hknows]; exact hSI.knows
+      obtain ⟨P', ⟨h1, h2, h3, h4⟩, hshape'⟩ := attacksIn1_of_openTransitions hrest hbase σ Dv
+        hN₁ (hstep.allClosed hN.closed hcl) hOE hD₁ hdiv
+      refine ⟨.wait P', attacksTo_wait (K := I₀.config) (D := I₀.knows)
         ⟨h1, h2, h3, ?_⟩, .wait hshape'⟩
       rw [heq] at h4
       exact h4
@@ -810,7 +820,8 @@ theorem exists_waitShape_attacker (hpub : Kinds.Pub c) {K : PreConfig S α Bool}
       DivergesStar E ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α Bool).comp K) := by
   obtain ⟨I', hsteps, hdiv⟩ := h
   obtain ⟨P, ⟨hfv, -, hpubP, hd⟩, hshape⟩ :=
-    exists_waitShape_of_openTransitions hpub hsteps hdiv (dsubstVars S α Bool) ∅
+    exists_waitShape_of_openTransitions hpub hsteps hdiv
+      (fun σ' Dv' hN' hOE' => locSoundIn_diverges hN' hOE' hdiv) (dsubstVars S α Bool) ∅
       ⟨hist_dsubstVars, by simp, by simp⟩ hcl hSI
   refine ⟨P, ?_, hpubP, hshape, ?_⟩
   · rw [Proc.closed_iff]
