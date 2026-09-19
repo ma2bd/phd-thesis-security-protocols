@@ -1247,6 +1247,42 @@ theorem EmitInv.onlyEmits {N₀ : Finset S.Op}
     {I : ExtConfig S α Bool} (hI : EmitInv hc x N₀ g I) : I.OnlyEmits :=
   ⟨fun P hP => (hI.running P hP).onlyEmits hpub, hI.waiting⟩
 
+/-- **The invariant of the emitting phase holds right after the phase change.** What the phase
+change promotes is what sat behind the `\pwait`s, and nothing has been created yet, so the
+replacement is empty and the first and second projections of what the attacker knows still
+agree. -/
+theorem emitInv_of_starInv {J J' : ExtConfig S α Bool} (hSI : StarInv hc x J)
+    (hnm : J.config.AllNamesIn)
+    (hkn : ∀ k ∈ J.knows, Val.NamesIn J.config.names (Sigma.snd k))
+    (hsimple : J.config.SimpleNames)
+    (heq : J'.config = ⟨J.config.names, J.config.waiting, 0⟩) (hknows : J'.knows = J.knows) :
+    EmitInv hc x (J.config.names true) (fun _ => none) J' where
+  running P hP := by
+    rw [heq] at hP
+    obtain ⟨s, hx, rfl⟩ := hSI.waiting P hP
+    refine .new hx fun n hn hocc => ?_
+    refine (hnm.2 _ hP).2.1 true n hn ?_
+    rw [diffVal_true]
+    exact hocc
+  waiting := by rw [heq]
+  namesIn := by
+    refine ⟨fun P hP => ?_, fun P hP => absurd hP (by rw [heq]; simp)⟩
+    rw [heq] at hP ⊢
+    exact hnm.2 P hP
+  base i := by rw [heq]; exact (hsimple true i).subset
+  replNm f hf := absurd hf (by simp [Replaced])
+  knowsRepl k hk := by
+    rw [hknows] at hk
+    rw [replaceConsts_eq_self fun _ _ => rfl]
+    exact (hSI.knows k hk) false true
+  knowsNames k hk i := by
+    rw [hknows] at hk
+    rw [heq]
+    exact hkn k hk i
+  knowsBase k hk := by
+    rw [hknows] at hk
+    exact fun n hn hocc => (hsimple true true) ▸ hkn k hk true n hn hocc
+
 variable [DecidableEq S.Op] {E : Rules S α}
 
 /-- Growing `g` at a name the configuration does not yet restrict keeps the description valid. -/
