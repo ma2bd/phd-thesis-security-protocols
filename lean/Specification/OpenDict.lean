@@ -179,9 +179,7 @@ inductive InputShape : Proc S α ι → Prop
 /-- `Attacks` with the shape `InputShape`. -/
 def AttacksIn (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
     (I : ExtConfig S α ι) : Prop :=
-  ∃ P : Proc S α Unit, P.freeVars ⊆ (↑Dv : Set (Sigma α)) ∧ (∀ z ∈ P.boundVars, z ∉ Dv) ∧
-    P.Public ∧ InputShape P ∧
-    DivergesStar E ((⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι).comp I.config)
+  ∃ P : Proc S α Unit, AttacksData E σ Dv I P ∧ InputShape P
 
 /-- **Lemma 3.9(1) after the phase change**: the divergence is (div-static), so the attacker is
 the test between two terms naming the two deducible values. -/
@@ -192,7 +190,7 @@ theorem locSoundIn_diverges {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv 
   obtain ⟨τ, u, v, hu, hv, hdiv⟩ := exists_static_of_onlyEmits hOE h
   obtain ⟨M, hM, hMvar, rfl⟩ := hN.exists_term hu
   obtain ⟨M', hM', hM'var, rfl⟩ := hN.exists_term hv
-  refine ⟨.ite (fun _ => M) (fun _ => M') .nil .nil, ?_, ?_, ?_, .test _ _, ?_⟩
+  refine ⟨.ite (fun _ => M) (fun _ => M') .nil .nil, ⟨?_, ?_, ?_, ?_⟩, .test _ _⟩
   · intro z hz
     simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
       Set.mem_empty_iff_false, or_false] at hz
@@ -224,10 +222,10 @@ theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fi
   cases hstep with
   | @step K K' D hstep =>
     refine ⟨σ, Dv, hN, ?_⟩
-    rintro ⟨P, hfv, hbv, hpub, hshape, hdiv⟩
+    rintro ⟨P, ⟨hfv, hbv, hpub, hdiv⟩, hshape⟩
     rcases hstep.comp_left_or_next (⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι)
         (fun _ => rfl) with hc | ⟨-, hne⟩
-    · exact ⟨P, hfv, hbv, hpub, hshape, hdiv.of_transitions (.single hc)⟩
+    · exact ⟨P, ⟨hfv, hbv, hpub, hdiv.of_transitions (.single hc)⟩, hshape⟩
     · exact absurd hOE.waiting hne
   | recv => exact (hOE.running _ (Multiset.mem_cons_self _ _)).elim
   | @send N Pe Pa D τ υ u v t Q hv huv =>
@@ -250,11 +248,11 @@ theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fi
         obtain ⟨z, hz, rfl⟩ := hj
         exact ⟨z, by simpa using Finset.mem_insert_of_mem (by simpa using hz),
           by rw [hN.hist.extend_of_mem (by simpa using hz)]⟩
-    · rintro ⟨P', hfv, hbv, hpub, hshape, hdiv⟩
+    · rintro ⟨P', ⟨hfv, hbv, hpub, hdiv⟩, hshape⟩
       have hyP' : (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars := fun hc =>
         hbv _ hc (Finset.mem_insert_self _ _)
-      refine ⟨.input (fun _ => Mv) y P', ?_, ?_, ⟨fun _ => hMv, hpub⟩, .inp _ _ hshape,
-        DivergesStar.of_transitions (.single ?_) hdiv⟩
+      refine ⟨.input (fun _ => Mv) y P', ⟨?_, ?_, ⟨fun _ => hMv, hpub⟩,
+        DivergesStar.of_transitions (.single ?_) hdiv⟩, .inp _ _ hshape⟩
       · intro z hz
         simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
           Set.mem_sdiff, Set.mem_singleton_iff] at hz
@@ -678,5 +676,131 @@ theorem OpenTransition.starInv {I I' : ExtConfig S α Bool}
 end Steps
 
 end Invariant
+
+/-! ## Lemma 3.11 -/
+
+section Shape
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
+
+/-- The rule (next) is the only open transition that shrinks the waiting multiset, and it leaves
+the attacker's knowledge alone. -/
+theorem OpenTransition.next_of_not_waiting_le {I I' : ExtConfig S α ι}
+    (h : OpenTransition E I I') (hle : ¬ (I.config.waiting ≤ I'.config.waiting)) :
+    I'.knows = I.knows ∧ I.config.waiting ≠ 0 ∧
+      I'.config = ⟨I.config.names, I.config.waiting, 0⟩ := by
+  cases h with
+  | step hstep =>
+    rcases hstep.waiting_le_or_next with h | ⟨hne, heq⟩
+    · exact absurd h hle
+    · exact ⟨rfl, hne, heq⟩
+  | recv => exact absurd le_rfl hle
+  | send => exact absurd le_rfl hle
+
+/-- **The shape of Lemma 3.11**: emissions and receptions, then a single `\pwait`, then
+receptions and a test — `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` with `C_L` built from
+the instructions `u(x)` and `ū⟨v⟩` alone. -/
+inductive WaitShape : Proc S α ι → Prop
+  | /-- The `\pwait`, and after it the receptions and the test. -/
+    wait {P : Proc S α ι} : InputShape P → WaitShape (.wait P)
+  | /-- An emission of `C_L`. -/
+    out {τ υ : S.Srt} (u : Val S α ι τ) (v : Val S α ι υ) {P : Proc S α ι} :
+      WaitShape P → WaitShape (.output u v P)
+  | /-- A reception of `C_L`. -/
+    inp {τ υ : S.Srt} (u : Val S α ι τ) (y : α υ) {P : Proc S α ι} :
+      WaitShape P → WaitShape (.input u y P)
+
+variable [∀ τ : S.Srt, Infinite (α τ)] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- **Lemma 3.11 for the open semantics.** Under the invariant of `P*`, the attacker of Lemma 3.9
+has the shape Lemma 3.11 claims. The run splits at its first phase change: before it everything is
+diagonal, so the divergence is still to come and the attacker only collects prefixes; the phase
+change itself puts the attacker behind a `\pwait`; and after it the configuration can only emit,
+so `attacksIn_of_openTransitions` applies. -/
+theorem exists_waitShape_of_openTransitions (hpub : Kinds.Pub c) {I I' : ExtConfig S α Bool}
+    (hsteps : OpenTransitions E I I') (hdiv : OpenDiverges E I') :
+    ∀ (σ : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv : Finset (Sigma α)), Names σ Dv I.knows →
+      I.config.AllClosed → StarInv hc x I →
+      ∃ P : Proc S α Unit, AttacksData E σ Dv I P ∧ WaitShape P := by
+  induction hsteps using Relation.ReflTransGen.head_induction_on with
+  | refl => intro σ Dv _ _ hSI; exact absurd hdiv (not_openDiverges_of_diag hSI.toDiag)
+  | @head I₀ I₁ hstep hrest ih =>
+    intro σ Dv hN hcl hSI
+    rcases Classical.em (I₀.config.waiting ≤ I₁.config.waiting) with hle | hle
+    · obtain ⟨σ', Dv', hN', hpull⟩ := locSound_step hN hcl hstep
+      obtain ⟨P', hdata', hshape'⟩ := ih σ' Dv' hN' (hstep.allClosed hN.closed hcl)
+        (hstep.starInv hN.closed hcl hSI hle)
+      obtain ⟨P, hdata, hpre⟩ := hpull P' hdata'
+      refine ⟨P, hdata, ?_⟩
+      rcases hpre with rfl | ⟨-, -, u, v, rfl⟩ | ⟨-, -, u, y, rfl⟩ | ⟨-, hne, heq⟩
+      · exact hshape'
+      · exact .out u v hshape'
+      · exact .inp u y hshape'
+      · rw [heq] at hle
+        exact absurd (Multiset.le_zero.mp hle) hne
+    · obtain ⟨hknows, -, heq⟩ := hstep.next_of_not_waiting_le hle
+      have hOE : I₁.OnlyEmits := by
+        refine ⟨fun P hP => ?_, by rw [heq]⟩
+        rw [heq] at hP
+        exact (hSI.waiting P hP).onlyEmits hpub
+      have hN₁ : Names σ Dv I₁.knows := by rw [hknows]; exact hN
+      obtain ⟨P', ⟨h1, h2, h3, h4⟩, hshape'⟩ := attacksIn_of_openTransitions hrest σ Dv hN₁
+        (hstep.allClosed hN.closed hcl) hOE hdiv
+      refine ⟨.wait P', attacksData_wait (K := I₀.config) (D := I₀.knows)
+        ⟨h1, h2, h3, ?_⟩, .wait hshape'⟩
+      rw [heq] at h4
+      exact h4
+
+/-- **Lemma 3.11**, from the open semantics: if `ℐ(𝒦(P*))` reaches a divergent configuration then
+a single sequential public closed process of the shape `WaitShape` makes `𝒦(P*)` diverge. -/
+theorem exists_waitShape_attacker (hpub : Kinds.Pub c) {K : PreConfig S α Bool}
+    (hcl : K.AllClosed) (hSI : StarInv hc x (ExtConfig.of K))
+    (h : OpenDivergesStar E (ExtConfig.of K)) :
+    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ WaitShape P ∧
+      DivergesStar E ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α Bool).comp K) := by
+  obtain ⟨I', hsteps, hdiv⟩ := h
+  obtain ⟨P, ⟨hfv, -, hpubP, hd⟩, hshape⟩ :=
+    exists_waitShape_of_openTransitions hpub hsteps hdiv (dsubstVars S α Bool) ∅
+      ⟨hist_dsubstVars, by simp, by simp⟩ hcl hSI
+  refine ⟨P, ?_, hpubP, hshape, ?_⟩
+  · rw [Proc.closed_iff]
+    simpa using hfv
+  · rwa [Proc.dinst_dsubstVars] at hd
+
+/-- **Lemma 3.11.** Whatever public *closed* configuration `ℒ` makes the double configuration of
+`P*` diverge, a single sequential public closed process of the shape
+`C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` does too. -/
+theorem exists_waitShape_attacker_of_divergesStar (hinf : PubConstsInfinite S)
+    (hfreenm : FreeNames E) (hpubfree : ∀ d : S.Op, Kinds.Pub d → S.arity d = 0 → FreeSem E d)
+    (hpub : Kinds.Pub c) {K : PreConfig S α Bool} (hsimple : K.SimpleNames) (hcl : K.AllClosed)
+    (hnm : K.AllNamesIn) (hSI : StarInv hc x (ExtConfig.of K)) {L : PreConfig S α Unit}
+    (hL : L.Public) (hLcl : (diag L).AllClosed) (h : DivergesStar E ((diag L).comp K)) :
+    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ WaitShape P ∧
+      DivergesStar E ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α Bool).comp K) :=
+  exists_waitShape_attacker hpub hcl hSI
+    ((divergesStar_iff_openDivergesStar hinf hfreenm hpubfree hsimple hcl hnm).mp
+      ⟨L, hL, hLcl, h⟩)
+
+end Shape
+
+section Star311
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {c : S.Op} {hc : S.arity c = 0}
+  {C : Ctx S α Unit} {Q : Proc S α Unit} {τ : S.Srt} {t : Val S α Unit τ} {x : α τ}
+
+/-- **`𝒦(P*)` satisfies the invariant.** This is where Definition 3.9's hypotheses are used: `C`
+and `Q` are in one phase, so the only `\pwait` of `P*` is the one it adds, and `x ∉ var(t)`, so
+what sits behind it is not diagonal. -/
+theorem starInv_starConfig (hC : C.NoWait) (hQ : Q.NoWait)
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ (t ()).varFinset) :
+    StarInv hc x (ExtConfig.of (starConfig hc C Q t x)) where
+  diag := diag_starConfig
+  waits P hP := by
+    obtain rfl := Multiset.mem_singleton.mp hP
+    exact (hC.map _).waitsStar_fill ⟨(hQ.map _).waitsStar, ⟨t (), hx, rfl⟩⟩
+  waiting P hP := absurd hP (by simp [starConfig])
+  knows k hk := absurd hk (by simp)
+
+end Star311
 
 end Specification
