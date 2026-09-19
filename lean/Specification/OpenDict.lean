@@ -926,7 +926,37 @@ where the attacker's test is about to fire", and the closing substitution discus
 
 section Prop36
 
-variable [Kinds S] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+variable [Kinds S]
+
+/-- A public term contains no name, so no symbol a name-replacement touches. -/
+theorem notOccursAny_of_pubTerm {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (hnm : ∀ f, Replaced g f → Kinds.Nm f) {τ : S.Srt} {M : Term S α τ} (hM : PubTerm M) :
+    ¬ OccursAny (Replaced g) M := by
+  rintro ⟨f, hf, hocc⟩
+  exact Kinds.nm_not_pub f (hnm f hf) (hM f hocc)
+
+variable [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+
+/-- **A public test that succeeds on the names a run created succeeds on anything.** Names are
+free in `E`, so replacing them by arbitrary terms preserves `=ᴱ` (chapter 2's
+`conv_replaceConsts`), and a public term has no name of its own for the replacement to disturb.
+This is the whole of Proposition 3.6's equational argument:
+
+* it makes the test unsatisfiable on `P₂*`, where the values the attacker receives *are* names, so
+  that `u = v` forces `u' = v'`;
+* read contrapositively, it carries the failure of the test on the fresh-name component of
+  Lemma 3.11's divergence over to `u' ≠ v'`, which is what makes the test fire on `P₁*`;
+* and it rules out the wrong orientation of that divergence, since a test that succeeded on the
+  fresh names would succeed on the secret too. -/
+theorem conv_subst_replaceConsts (hfree : FreeNames E)
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} (hnm : ∀ f, Replaced g f → Kinds.Nm f)
+    {τ : S.Srt} {M M' : Term S α τ} (hM : PubTerm M) (hM' : PubTerm M') (θ : Subst S α α)
+    (h : Conv E (M.subst θ) (M'.subst θ)) :
+    Conv E (M.subst fun υ z => replaceConsts g (θ υ z))
+      (M'.subst fun υ z => replaceConsts g (θ υ z)) := by
+  rw [← replaceConsts_subst (notOccursAny_of_pubTerm hnm hM),
+    ← replaceConsts_subst (notOccursAny_of_pubTerm hnm hM')]
+  exact conv_replaceConsts (fun f hf => hfree f (hnm f hf)) h
 
 /-- **A public test cannot tell one family of fresh names from another.** A public term contains
 no name — names are not public — so a renaming leaves the test itself alone and only permutes what
