@@ -1135,7 +1135,7 @@ end SubstVar
 
 section Star
 
-variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+variable [Kinds S] [DecidableEq (Sigma α)]
   {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
 
 /-- A process a phase change of `P*` promotes, after any number of steps: the emission of the
@@ -1157,25 +1157,6 @@ inductive StarEmitting {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α �
       (hτ : S.resSort n = τ₀) (hg : replaceConsts g (nameTerm hn hτ : Term S α τ₀) = s) :
       StarEmitting hc x N₀ g
         (.output (fun _ => constTerm hc rfl) (diffVal s (nameTerm hn hτ)) .nil)
-
-/-- Growing `g` at a name the configuration does not yet restrict keeps the description valid. -/
-theorem StarEmitting.replUpdate {N₀ : Finset S.Op}
-    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {m : S.Op}
-    {u : Term S α (S.resSort m)} {N : Bool → Finset S.Op} (hm : ∀ i, m ∉ N i)
-    {P : Proc S α Bool} (h : StarEmitting hc x N₀ g P) (hnames : P.NamesIn N) :
-    StarEmitting hc x N₀ (Specification.replUpdate g m u) P := by
-  cases h with
-  | nil => exact .nil
-  | new hx hs => exact .new hx hs
-  | @out s hs n hn hτ hg =>
-    refine .out hs hn hτ ?_
-    have hnm : n ∈ N false := hnames.2.1 false n hn (by
-      rw [diffVal_false]
-      exact occurs_constTerm (Kinds.nm_arity n hn) hτ)
-    rw [replaceConsts_replUpdate_of_not_occurs (n := m) (fun hocc => hm false (by
-      rwa [eq_of_occurs_constTerm (Kinds.nm_arity n hn) hτ hocc]))]
-    exact hg
-
 
 /-- The invariant the extended configuration satisfies after the phase change of `P*`: every
 running process is an emission of the secret, nothing waits, and everything the attacker knows is a
@@ -1213,7 +1194,26 @@ theorem EmitInv.onlyEmits {N₀ : Finset S.Op}
     {I : ExtConfig S α Bool} (hI : EmitInv hc x N₀ g I) : I.OnlyEmits :=
   ⟨fun P hP => (hI.running P hP).onlyEmits hpub, hI.waiting⟩
 
-variable {E : Rules S α}
+variable [DecidableEq S.Op] {E : Rules S α}
+
+/-- Growing `g` at a name the configuration does not yet restrict keeps the description valid. -/
+theorem StarEmitting.replUpdate {N₀ : Finset S.Op}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {m : S.Op}
+    {u : Term S α (S.resSort m)} {N : Bool → Finset S.Op} (hm : ∀ i, m ∉ N i)
+    {P : Proc S α Bool} (h : StarEmitting hc x N₀ g P) (hnames : P.NamesIn N) :
+    StarEmitting hc x N₀ (Specification.replUpdate g m u) P := by
+  cases h with
+  | nil => exact .nil
+  | new hx hs => exact .new hx hs
+  | @out s hs n hn hτ hg =>
+    refine .out hs hn hτ ?_
+    have hnm : n ∈ N false := hnames.2.1 false n hn (by
+      rw [diffVal_false]
+      exact occurs_constTerm (Kinds.nm_arity n hn) hτ)
+    rw [replaceConsts_replUpdate_of_not_occurs (n := m) (fun hocc => hm false (by
+      rwa [eq_of_occurs_constTerm (Kinds.nm_arity n hn) hτ hocc]))]
+    exact hg
+
 
 /-- **The invariant of the emitting phase survives an open transition.** The rules that need a
 reception, a test or a `\pwait` cannot fire, and neither can (next); (new) registers the name it
