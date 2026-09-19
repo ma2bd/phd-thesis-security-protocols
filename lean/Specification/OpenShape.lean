@@ -310,6 +310,19 @@ theorem Deducible.diag {D : Set (Know S α ι)} (hD : ∀ k ∈ D, Val.Diag (Sig
   | known hmem => exact hD _ hmem
   | app hf hpub us _ ih => exact fun i j => by simp only [ih _ i j]
 
+/-- A deducible value's names come from the knowledge: the attacker applies public symbols, and
+public symbols are not names. -/
+theorem Deducible.namesIn {D : Set (Know S α ι)} {N : ι → Finset S.Op}
+    (hD : ∀ k ∈ D, Val.NamesIn N (Sigma.snd k)) {τ : S.Srt} {u : Val S α ι τ}
+    (h : Deducible D u) : Val.NamesIn N u := by
+  induction h with
+  | known hk => exact hD _ hk
+  | @app τ' f hf hpub us hus ih =>
+    intro i n hn hocc
+    rcases hocc.app_inv with rfl | ⟨j, hj⟩
+    · exact absurd hpub (Kinds.nm_not_pub _ hn)
+    · exact ih j i n hn hj
+
 /-- An extended configuration whose running processes and whose knowledge are all diagonal. -/
 structure ExtConfig.Diag (I : ExtConfig S α ι) : Prop where
   /-- The running processes are diagonal. -/

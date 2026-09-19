@@ -46,6 +46,11 @@ def Proc.OnlyEmits : Proc S α ι → Prop
   | .new _ P => P.OnlyEmits
   | .wait _ => False
 
+/-- The names of a value stay inside a larger set. -/
+theorem Val.NamesIn.mono {N N' : ι → Finset S.Op} (hsub : ∀ i, N i ⊆ N' i) {τ : S.Srt}
+    {u : Val S α ι τ} (h : Val.NamesIn N u) : Val.NamesIn N' u :=
+  fun i n hn hocc => hsub i (h i n hn hocc)
+
 /-- An extended configuration that can only emit, with nothing waiting: what `ℐ(𝒦(P*))` becomes
 right after its phase change. -/
 structure ExtConfig.OnlyEmits (I : ExtConfig S α ι) : Prop where
@@ -76,6 +81,29 @@ theorem Proc.OnlyEmits.substVar [DecidableEq (Sigma α)] {υ : S.Srt} {x : α υ
 section Transitions
 
 variable [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
+
+/-- **Definition 3.1's second half for the open semantics**: the names stay restricted, the
+message the attacker sends being built out of what it knows. -/
+theorem OpenTransition.namesIn {I I' : ExtConfig S α ι}
+    (hkn : ∀ k ∈ I.knows, Val.NamesIn I.config.names (Sigma.snd k))
+    (hnm : I.config.AllNamesIn) (h : OpenTransition E I I') :
+    I'.config.AllNamesIn ∧ ∀ k ∈ I'.knows, Val.NamesIn I'.config.names (Sigma.snd k) := by
+  cases h with
+  | step hstep =>
+    exact ⟨hstep.allNamesIn hnm, fun k hk => (hkn k hk).mono hstep.names_subset⟩
+  | @recv N Pe Pa D τ υ u v z t P₀ ht hv huv =>
+    refine ⟨⟨fun P hP => ?_, hnm.2⟩, hkn⟩
+    rcases Multiset.mem_cons.mp hP with rfl | hP
+    · exact Proc.NamesIn.substVar (ht.namesIn hkn) (hnm.1 _ (Multiset.mem_cons_self _ _)).2
+    · exact hnm.1 P (Multiset.mem_cons_of_mem hP)
+  | @send N Pe Pa D τ υ u v t Q hv huv =>
+    refine ⟨⟨fun P hP => ?_, hnm.2⟩, fun k hk => ?_⟩
+    · rcases Multiset.mem_cons.mp hP with rfl | hP
+      · exact (hnm.1 _ (Multiset.mem_cons_self _ _)).2.2
+      · exact hnm.1 P (Multiset.mem_cons_of_mem hP)
+    · rcases hk with rfl | hk'
+      · exact (hnm.1 _ (Multiset.mem_cons_self _ _)).2.1
+      · exact hkn k hk'
 
 /-- **Emitting is preserved.** The rules (comm), (test-1), (test-2) and (wait) need a reception,
 a test or a `\pwait`, and (next) needs something waiting, so the only rules left are the ones
