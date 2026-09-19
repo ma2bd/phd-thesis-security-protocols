@@ -937,6 +937,18 @@ where the attacker's test is about to fire", and the closing substitution discus
 
 section Prop36
 
+/-- Substitutions that agree on a term's variables give the same result. -/
+theorem subst_eq_of_eq_on_varFinset [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S α τ)
+    {θ θ' : Subst S α α} (h : ∀ z ∈ t.varFinset, θ z.1 z.2 = θ' z.1 z.2) :
+    t.subst θ = t.subst θ' := by
+  induction t with
+  | var x => exact h ⟨_, x⟩ (by simp)
+  | app f hf ts ih =>
+    rw [Term.subst_app, Term.subst_app]
+    refine congrArg _ (funext fun i => ih i fun z hz => h z ?_)
+    simp only [Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, hz⟩
+
 variable [Kinds S]
 
 /-- A public term contains no name, so no symbol a name-replacement touches. -/
@@ -968,6 +980,46 @@ theorem conv_subst_replaceConsts (hfree : FreeNames E)
   rw [← replaceConsts_subst (notOccursAny_of_pubTerm hnm hM),
     ← replaceConsts_subst (notOccursAny_of_pubTerm hnm hM')]
   exact conv_replaceConsts (fun f hf => hfree f (hnm f hf)) h
+
+/-- The history is *reducible* when replacing names turns each of its second components into the
+corresponding first one. After the phase change of `P*` this is what the history looks like: the
+attacker has received `diff[tᵢ, nᵢ]` for names `nᵢ` occurring nowhere else, so replacing each `nᵢ`
+by `tᵢ` turns the second projection of the history into the first. Before the phase change the
+history is diagonal, and the replacement has nothing to do. -/
+def HistReducible [DecidableEq (Sigma α)] (σ : ∀ τ : S.Srt, α τ → Val S α Bool τ)
+    (Dv : Finset (Sigma α)) : Prop :=
+  ∃ g : ∀ f : S.Op, Option (Term S α (S.resSort f)),
+    (∀ f, Replaced g f → Kinds.Nm f) ∧
+    ∀ z ∈ Dv, replaceConsts g (σ z.1 z.2 false) = σ z.1 z.2 true
+
+/-- **Lemma 3.11's divergence points the right way.** The test it exhibits succeeds on the
+component that publishes the secret and fails on the one that publishes a fresh name. It could not
+be the other way round: if the test succeeded on the fresh names, replacing each of them by the
+secret it stands for — names are free in `E` — would make it succeed on the secret too, and then
+the two components would agree, which is not a divergence. -/
+theorem conv_true_and_not_conv_false [DecidableEq (Sigma α)] (hfree : FreeNames E)
+    {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv : Finset (Sigma α)}
+    (hred : HistReducible σ Dv) {τ : S.Srt} {M M' : Term S α τ} (hM : PubTerm M)
+    (hM' : PubTerm M') (hMvar : ↑M.varFinset ⊆ (↑Dv : Set (Sigma α)))
+    (hM'var : ↑M'.varFinset ⊆ (↑Dv : Set (Sigma α)))
+    (hdiv : Val.Div E (dsubst σ M) (dsubst σ M')) :
+    Conv E (dsubst σ M true) (dsubst σ M' true) ∧
+      ¬ Conv E (dsubst σ M false) (dsubst σ M' false) := by
+  obtain ⟨g, hnm, hg⟩ := hred
+  have hfalse : ¬ Conv E (dsubst σ M false) (dsubst σ M' false) := by
+    intro hc
+    refine hdiv.1 fun i => ?_
+    have h := conv_subst_replaceConsts hfree hnm hM hM' (fun υ z => σ υ z false) hc
+    rw [subst_eq_of_eq_on_varFinset M (θ' := fun υ z => σ υ z true)
+        (fun z hz => hg z (hMvar (by simpa using hz))),
+      subst_eq_of_eq_on_varFinset M' (θ' := fun υ z => σ υ z true)
+        (fun z hz => hg z (hM'var (by simpa using hz)))] at h
+    cases i with
+    | true => exact h
+    | false => exact hc
+  refine ⟨?_, hfalse⟩
+  by_contra hc
+  exact hdiv.2 fun i => by cases i with | true => exact hc | false => exact hfalse
 
 /-- **A public test cannot tell one family of fresh names from another.** A public term contains
 no name — names are not public — so a renaming leaves the test itself alone and only permutes what
