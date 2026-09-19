@@ -831,6 +831,27 @@ theorem exists_waitShape_attacker_of_divergesStar (hinf : PubConstsInfinite S)
     ((divergesStar_iff_openDivergesStar hinf hfreenm hpubfree hsimple hcl hnm).mp
       ⟨L, hL, hLcl, h⟩)
 
+/-- **Lemma 3.11**, from the hypothesis it is stated with: if *some* public configuration makes
+the double configuration of `P*` diverge — which is what `fst(P*) ≉diff snd(P*)` says — then a
+single sequential one of the shape `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` does. -/
+theorem exists_waitShape_of_not_noDiv (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
+    (hpubfree : ∀ d : S.Op, Kinds.Pub d → S.arity d = 0 → FreeSem E d) (hpub : Kinds.Pub c)
+    {K : PreConfig S α Bool} (hsimple : K.SimpleNames) (hcl : K.AllClosed)
+    (hnm : K.AllNamesIn) (hSI : StarInv hc x (ExtConfig.of K)) (h : ¬ NoDiv E K) :
+    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ WaitShape P ∧
+      DivergesStar E ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α Bool).comp K) := by
+  obtain ⟨L, hL, hLcl, hdiv⟩ : ∃ L : PreConfig S α Unit, L.Public ∧ L.AllClosed ∧
+      DivergesStar E ((diag L).comp K) := by
+    by_contra hcon
+    exact h fun L hL hLcl hd => hcon ⟨L, hL, hLcl, hd⟩
+  exact exists_waitShape_attacker_of_divergesStar hinf hfreenm hpubfree hpub hsimple hcl hnm
+    hSI hL (by exact ⟨fun P hP => by
+        obtain ⟨R, hR, rfl⟩ := Multiset.mem_map.mp hP
+        exact Proc.ClosedIn.map _ (hLcl.1 R hR),
+      fun P hP => by
+        obtain ⟨R, hR, rfl⟩ := Multiset.mem_map.mp hP
+        exact Proc.ClosedIn.map _ (hLcl.2 R hR)⟩) hdiv
+
 end Shape
 
 section Star311
@@ -850,6 +871,35 @@ theorem starInv_starConfig (hC : C.NoWait) (hQ : Q.NoWait)
     exact (hC.map _).waitsStar_fill ⟨(hQ.map _).waitsStar, ⟨t (), hx, rfl⟩⟩
   waiting P hP := absurd hP (by simp [starConfig])
   knows k hk := absurd hk (by simp)
+
+/-- **Lemma 3.11 for Definition 3.9's `P*`.** If the secret `t` is not hidden off-line from the
+point `Q` in `P = C[Q]` with respect to `≈diff`, then some *single sequential* public closed
+process of the shape `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` — emissions and
+receptions, then one `\pwait`, then at least one reception and a test — makes the double
+configuration of `P*` diverge.
+
+The hypotheses are Definition 3.9's: `c` is a public constant, `P = C[Q]` is closed and in one
+phase, and `x ∉ var(t)`. Two more come from the convention of §3.1.4 that the double configuration
+restricts *simple* names: the two projections of `P*` must mention the same names, which they do as
+soon as the names of the secret occur in the protocol. -/
+theorem exists_waitShape_of_not_hiddenOffline [∀ τ' : S.Srt, Infinite (α τ')] {E : Rules S α}
+    (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
+    (hpubfree : ∀ d : S.Op, Kinds.Pub d → S.arity d = 0 → FreeSem E d) (hpub : Kinds.Pub c)
+    (hC : C.NoWait) (hQ : Q.NoWait) (hx : (⟨τ, x⟩ : Sigma α) ∉ (t ()).varFinset)
+    (hclosed : (starProc hc C Q t x).Closed)
+    (hnamesIn : (starProc hc C Q t x).NamesIn fun _ => procNames (starProc hc C Q t x).fst)
+    (hnames : procNames (starProc hc C Q t x).fst = procNames (starProc hc C Q t x).snd)
+    (h : ¬ HiddenOffline (DiffEquiv E) hc C Q t x) :
+    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ WaitShape P ∧
+      DivergesStar E ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α Bool).comp
+        (starConfig hc C Q t x)) := by
+  refine exists_waitShape_of_not_noDiv hinf hfreenm hpubfree hpub (fun _ _ => rfl)
+    ⟨fun P hP => ?_, by simp [starConfig]⟩ ⟨fun P hP => ?_, by simp [starConfig]⟩
+    (starInv_starConfig hC hQ hx) (not_noDiv_starConfig hnames h)
+  · obtain rfl := Multiset.mem_singleton.mp hP
+    exact hclosed
+  · obtain rfl := Multiset.mem_singleton.mp hP
+    exact hnamesIn
 
 end Star311
 
