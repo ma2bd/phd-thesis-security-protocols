@@ -1247,6 +1247,14 @@ theorem EmitInv.onlyEmits {N₀ : Finset S.Op}
     {I : ExtConfig S α Bool} (hI : EmitInv hc x N₀ g I) : I.OnlyEmits :=
   ⟨fun P hP => (hI.running P hP).onlyEmits hpub, hI.waiting⟩
 
+/-- **The invariant of the emitting phase makes the history reducible**, which is what orients
+Lemma 3.11's divergence and what Proposition 3.6's test is built on. -/
+theorem EmitInv.histReducible {N₀ : Finset S.Op}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {I : ExtConfig S α Bool}
+    (hI : EmitInv hc x N₀ g I) {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ}
+    {Dv : Finset (Sigma α)} (hN : Names σ Dv I.knows) : HistReducible σ Dv :=
+  ⟨g, hI.replNm, fun z hz => hI.knowsRepl ⟨z.1, σ z.1 z.2⟩ (hN.mem z hz)⟩
+
 /-- **The invariant of the emitting phase holds right after the phase change.** What the phase
 change promotes is what sat behind the `\pwait`s, and nothing has been created yet, so the
 replacement is empty and the first and second projections of what the attacker knows still
