@@ -229,7 +229,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Publication.lean` | §3.3.2 | the relation `≼pub_n`: replacing the attacker's names by free public constants, and the transfer of `→` and `↑` along it |
 | `Specification/OpenComplete.lean` | §3.3.2 | **Lemma 3.8** (local completeness) and **Theorem 3.10** |
 | `Specification/OpenShape.lean` | §3.3.2 | the diagonal configurations that cannot diverge, and the phase change a divergence of `P*` has to cross |
-| `Specification/OpenDict.lean` | §3.2, §3.3.2 | **Lemma 3.11** in full, and the term-level crux of **Proposition 3.6** |
+| `Specification/OpenDict.lean` | §3.2, §3.3.2 | **Lemma 3.11** and **Proposition 3.6** in full |
 
 ## Status
 
@@ -603,95 +603,20 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
   secrecy *holds*, is the chapter's only positive protocol statement and is attributed to
   ProVerif — the authentication variant of Example 3.4, which depends on Definition 3.8, and the
   primitive tables of §3.1.3.
-* **Proposition 3.6** (all four equivalences give the same notion of off-line hiding). Lemma 3.11
-  and the term-level crux are done; what remains is listed under "Next steps".
 * **Definition 3.8** (authentication). It quantifies over monitor processes `T_inj` and
   `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
 
 ## Next steps
 
-**Proposition 3.6** is down to one piece: *why the may-test fails on `P₂*`*, and two of its
-ingredients are in place.
+**Proposition 3.6 is proved** (`hiddenOffline_iff`): on Definition 3.9's configurations the four
+equivalences of §3.1.3 coincide. Three implications are `equiv_incl`; the fourth is
+`hiddenOffline_diffEquiv_of_mayEquiv`, which turns a failure of the diff-equivalence into a
+may-test that separates the two projections (`exists_barb_and_not_barb`).
 
-* `SndEmitting` describes what a phase change of `P₂*` promotes — the publication on `c` of the name
-  its `new` creates, before or after the creation — and `SndEmitting.isName` reads off that whatever
-  such a process emits is a name. That is what will make the values the attacker receives after the
-  phase change be created names.
-* `occurs_of_conv_constTerm` excludes the signal: a configuration can only emit on `d` if `d`
-  occurs in the channel, which is chapter 2's **Corollary 2.4** — a term headed by a free symbol of
-  non-degenerate result sort is not `=ᴱ` to any term avoiding that symbol.
-
-That second one carries a **correction to Definition 3.9's `d`**: the thesis takes *"une constante
-publique libre fraîche"*, but freshness alone gives nothing — Corollary 2.4 needs the result sort of
-`d` to be non-degenerate. Taking `d` of the sort of the test `u = v` supplies it, since
-`not_degenerate_of_div` reads the non-degeneracy off Lemma 3.11's divergence. So `d` has to be
-*produced* by the construction rather than handed to it, and in a degenerate theory the proposition
-is vacuous because nothing diverges.
-
-### The run invariant of the negative half
-
-`DictRun.not_barb` now proves what the sketch asserts in one line: **no run of `L′ | P₂*` signals.**
-The invariant has two phases. `DictPreInv` says that every running process is either the protocol —
-which avoids `d` and whose every `\pwait` hides the publication `new x. c̄⟨x⟩` (`SndWaits`) — or a
-state `DictPre` of the may-test, a chain of prefixes whose `\pwait` hides a state `DictPost` of the
-second phase. `DictPostInv` says that after the phase change every process publishes a name
-(`SndEmitting`) or is a `DictPost` state, and that nothing waits, so the phase cannot change twice.
-`DictPost` carries the only thing the argument needs of the guarded test — that the outer sides
-agreeing forces the inner ones to (`DictPost.ite_true`) — so the else branch that signals is never
-reached.
-
-Two things this made explicit that the thesis does not mention.
-
-* The invariant of the second phase **cannot be stated with the bare implication alone**. A reception
-  substitutes into the test, and an implication between two `=ᴱ` statements is not stable under
-  substitution: the reception clause has to be quantified over the names the protocol can supply, and
-  the replacement that justifies the implication has to be rebuilt at each one. That is why
-  `DictPost.inp` quantifies over names rather than over values.
-* The argument needs the copies of the publication to publish **pairwise distinct** names. Were the
-  may-test to receive one name for two different fresh constants, the replacement relating the two
-  halves of its test would not be a function and the implication would genuinely fail — the test
-  would signal. `holdCount` records this: at most one process at a time holds a name created since
-  the phase change, which `(new)`'s freshness gives and which `DictPostInv.fresh` carries. Nothing
-  has to be said about the names already there at the phase change, which is why `SndEmitting` and
-  `DictPostInv` are indexed by that name context `N₀`.
-
-### From the shape to the run
-
-The bookkeeping the invariant was designed to avoid is done once, in `dictPost_of_dictState`. The
-shape `DictSh` carries the substitution `θ` whose fresh constants the inner half of the test holds,
-and `DictState` carries, alongside it, the replacement `g` turning the names received so far back
-into those constants. `exists_repl_substVar` is the computation behind one reception: the name goes
-into the outer half, `g` gains it, and the inner half is left as it was — or, when `θ` replaces
-nothing at that variable, the name goes into both halves and `g` is unchanged, which is why the name
-must be one `g` does not already move. `dictPost_of_dictState` then reads the guarded test's
-implication off `conv_subst` and `conv_replaceConsts`.
-
-For `θ` to leave alone the values known *before* the phase change — without which the outer test
-could succeed where the inner one fails, and the may-test would signal against the second projection
-too — the shape has to see which those are. That is why `ShapeSpec` now indexes shapes by the history
-and its domain: the values known before the phase change are exactly the *diagonal* ones, and the
-base case takes `Dv.filter (Val.Diag ∘ σ)` for them instead of the `Dpre` the invariant carried.
-
-### A correction to Definition 3.9: `d` has to be fresh for the *attacker*
-
-The thesis takes `d` to be "une constante publique libre fraîche" without saying what it is fresh
-for. Freshness for the protocol is not enough: if `d` occurs in a channel of the may-test's own
-prefixes, the may-test can signal against the second projection and prove nothing. Concretely, with
-`f(a, w) = w` and `f(b, w) = c` in the theory, a prefix emitting on `f(y, d)` is legitimate — in the
-run the construction follows, `y` holds `b` and the channel is `=ᴱ c` — but in *another* run `y`
-holds `a` and the channel is `=ᴱ d`, which is the signal. The same goes for the messages it sends:
-one carrying `d` puts `d` into the protocol's residual.
-
-So `d` must avoid the whole may-test bar its signal, and the terms of the prefixes come from the
-open run's deducibility derivations, which may use `d` freely — it is a public constant. The order
-of the thesis' own proof is the fix: Lemma 3.11 first, `d` chosen afterwards. In these terms, the
-construction has to yield the prefixes as a *context*, with the base plugged in after `d` is chosen;
-`AttacksTo` and `exists_waitShape_of_openTransitions` then quantify over the base instead of
-carrying it. That is what remains to be done before Proposition 3.6 assembles.
-
-The write-up follows once that is closed: Proposition 3.6's proof moves to §3.3 as a corollary of
-local soundness, both normal-form displays of the sketch go, the `new y₁ … new yₙ` goes with them —
-fresh public constants do its work — and `d` gains its sort condition.
+The write-up follows: Proposition 3.6's proof moves to §3.3 as a corollary of local soundness, both
+normal-form displays of the sketch go, the `new y₁ … new yₙ` goes with them — fresh public constants
+do its work — and Definition 3.9's `d` gains two conditions the thesis does not state: its sort must
+be the sort of the test, and it must be fresh for the may-test itself, not only for the protocol.
 
 **Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
 Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
