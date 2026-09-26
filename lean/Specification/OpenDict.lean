@@ -2168,8 +2168,9 @@ inductive DictPre (hd : S.arity d = 0) (E : Rules S α) : Proc S α Unit → Pro
     out {τ υ : S.Srt} (u : Val S α Unit τ) (v : Val S α Unit υ) (hu : u.Avoids d)
       (hv : v.Avoids d) {Q : Proc S α Unit} (h : DictPre hd E Q) :
       DictPre hd E (.output u v Q)
-  | /-- A reception, of whatever the protocol sends. -/
-    inp {τ υ : S.Srt} (u : Val S α Unit τ) (y : α υ) (hu : u.Avoids d) {Q : Proc S α Unit}
+  | /-- A reception, of whatever the protocol sends. Nothing is asked of its channel: a reception
+    is not an emission, so it cannot signal. -/
+    inp {τ υ : S.Srt} (u : Val S α Unit τ) (y : α υ) {Q : Proc S α Unit}
       (h : ∀ t : Val S α Unit υ, t.Closed → t.Avoids d → DictPre hd E (Q.substVar y t)) :
       DictPre hd E (.input u y Q)
   | /-- The phase change, behind which the second phase waits. -/
@@ -2311,7 +2312,7 @@ theorem DictPre.input_inv {τ υ : S.Srt} {u : Val S α Unit τ} {y : α υ} {R 
     (h : DictPre hd E (.input u y R)) (t : Val S α Unit υ) (htcl : t.Closed)
     (htd : t.Avoids d) : DictPre hd E (R.substVar y t) := by
   cases h with
-  | inp u' y' hu' h' => exact h' t htcl htd
+  | inp u' y' h' => exact h' t htcl htd
 
 /-- And what its `\pwait` hides is a state of the second phase. -/
 theorem DictPre.wait_inv {R : Proc S α Unit} (h : DictPre hd E R.wait) :
@@ -3003,6 +3004,226 @@ theorem dictPost_of_dictState (hfreenm : FreeNames E) {hd : S.arity d = 0} {τ :
       rcases hdom' f hf with rfl | hf'
       · exact Finset.mem_insert_self _ _
       · exact Finset.mem_insert_of_mem (hgdom f hf')
+
+
+/-- Substituting a closed value for a variable the test leaves alone commutes with the test's own
+substitution: this is why a reception *before* the phase change puts the same value into both halves
+of the test. -/
+theorem subst_substVar_comm {θ : Subst S α α} (hθ : ThetaOk θ) {υ : S.Srt} {y : α υ}
+    (hθy : θ υ y = Term.var y) {t : Term S α υ} (htcl : t.varFinset = ∅) {σ₀ : S.Srt}
+    (M : Term S α σ₀) :
+    (M.subst θ).subst (Term.substVar y t) = (M.subst (Term.substVar y t)).subst θ := by
+  rw [Term.subst_subst, Term.subst_subst]
+  refine congrArg (fun ς : Subst S α α => M.subst ς) (funext fun ω => funext fun w => ?_)
+  by_cases hw : (⟨ω, w⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+  · obtain ⟨rfl, hw'⟩ := Sigma.mk.injEq .. ▸ hw
+    obtain rfl := eq_of_heq hw'
+    rw [hθy, Term.subst_var, Term.substVar_self]
+    exact (Term.subst_eq_self_of_closed htcl θ).symm
+  · rw [Term.substVar_of_ne y t w hw, Term.subst_var]
+    rcases hθ (⟨ω, w⟩ : Sigma α) with hz | ⟨hzcl, -⟩
+    · rw [hz]
+      exact Term.substVar_of_ne y t w hw
+    · exact Term.subst_eq_self_of_closed hzcl _
+
+/-- **A reception before the phase change leaves the tail of the may-test a tail of the may-test.**
+Both halves of its test receive the value, so the replacement relating them is untouched. -/
+theorem DictState.substVarClosed {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α α}
+    (hθ : ThetaOk θ) {k : Nat} {Q : Proc S α Unit}
+    (h : DictState hd (τ := τ) θ (fun _ => none) k Q) {υ : S.Srt} {y : α υ}
+    (hyQ : (⟨υ, y⟩ : Sigma α) ∉ Q.boundVars) (hθy : θ υ y = Term.var y)
+    {t : Val S α Unit υ} (htcl : t.Closed) :
+    DictState hd (τ := τ) θ (fun _ => none) k (Q.substVar y t) := by
+  have h0 : ∀ {σ₀ : S.Srt} (M : Term S α σ₀),
+      replaceConsts (fun _ : S.Op => none) M = M := fun M =>
+    replaceConsts_eq_self fun _ _ => rfl
+  induction h with
+  | test A B =>
+    have hAB : ∀ M : Val S α Unit τ,
+        (fun i => replaceConsts (fun _ : S.Op => none) ((M i).subst θ))
+          = fun i => (M i).subst θ := fun M => funext fun _ => h0 _
+    rw [hAB A, hAB B, substVar_dictTest,
+      show Val.substVar (fun i => (A i).subst θ) y t
+          = (fun i => replaceConsts (fun _ => none) (((A.substVar y t) i).subst θ)) from by
+        rw [hAB (A.substVar y t)]
+        exact funext fun _ => subst_substVar_comm hθ hθy (htcl ()) (A ()),
+      show Val.substVar (fun i => (B i).subst θ) y t
+          = (fun i => replaceConsts (fun _ => none) (((B.substVar y t) i).subst θ)) from by
+        rw [hAB (B.substVar y t)]
+        exact funext fun _ => subst_substVar_comm hθ hθy (htcl ()) (B ())]
+    exact .test _ _
+  | inp u y' hy' h' ih =>
+    have hne : (⟨_, y'⟩ : Sigma α) ≠ (⟨υ, y⟩ : Sigma α) := fun hcon =>
+      hyQ (hcon ▸ Set.mem_insert _ _)
+    rw [Proc.substVar, ite_eq_right hne]
+    refine .inp _ y' ?_ (ih fun hcon => hyQ (Set.mem_insert_of_mem _ hcon))
+    rw [Proc.boundVars_substVar]
+    exact hy'
+
+
+/-- A reception before the phase change whose variable the tail does not use leaves the tail
+alone. -/
+theorem DictState.substVarFree {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α α}
+    (hθ : ThetaOk θ) {k : Nat} {Q : Proc S α Unit}
+    (h : DictState hd (τ := τ) θ (fun _ => none) k Q) {υ : S.Srt} {y : α υ}
+    (hyQ : (⟨υ, y⟩ : Sigma α) ∉ Q.boundVars) (hfree : (⟨υ, y⟩ : Sigma α) ∉ Q.freeVars)
+    {t : Val S α Unit υ} :
+    DictState hd (τ := τ) θ (fun _ => none) k (Q.substVar y t) := by
+  have h0 : ∀ {σ₀ : S.Srt} (M : Term S α σ₀),
+      replaceConsts (fun _ : S.Op => none) M = M := fun M =>
+    replaceConsts_eq_self fun _ _ => rfl
+  induction h with
+  | test A B =>
+    have hAB : ∀ M : Val S α Unit τ,
+        (fun i => replaceConsts (fun _ : S.Op => none) ((M i).subst θ))
+          = fun i => (M i).subst θ := fun M => funext fun _ => h0 _
+    have hvars : ∀ M : Val S α Unit τ, (⟨υ, y⟩ : Sigma α) ∉ (M ()).varFinset →
+        (⟨υ, y⟩ : Sigma α) ∉ ((M ()).subst θ).varFinset := by
+      intro M hM hc
+      rw [Term.varFinset_subst, Finset.mem_biUnion] at hc
+      obtain ⟨w, hw, hc⟩ := hc
+      rcases hθ w with hz | ⟨hzcl, -⟩
+      · rw [hz] at hc
+        simp only [Term.varFinset_var, Finset.mem_singleton] at hc
+        exact hM (hc ▸ hw)
+      · rw [hzcl] at hc
+        simp at hc
+    have hA : (⟨υ, y⟩ : Sigma α) ∉ (A ()).varFinset := by
+      intro hc
+      refine hfree ?_
+      simp only [dictTest, Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion]
+      exact Or.inl (Or.inl (Or.inl ⟨(), by simpa using hc⟩))
+    have hB : (⟨υ, y⟩ : Sigma α) ∉ (B ()).varFinset := by
+      intro hc
+      refine hfree ?_
+      simp only [dictTest, Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion]
+      exact Or.inl (Or.inl (Or.inr ⟨(), by simpa using hc⟩))
+    rw [hAB A, hAB B, substVar_dictTest,
+      show (A.substVar y t : Val S α Unit τ) = A from
+        funext fun _ => subst_substVar_eq_self hA,
+      show (B.substVar y t : Val S α Unit τ) = B from
+        funext fun _ => subst_substVar_eq_self hB,
+      show Val.substVar (fun i => (A i).subst θ) y t = (fun i => (A i).subst θ) from
+        funext fun _ => subst_substVar_eq_self (hvars A hA),
+      show Val.substVar (fun i => (B i).subst θ) y t = (fun i => (B i).subst θ) from
+        funext fun _ => subst_substVar_eq_self (hvars B hB), ← hAB A, ← hAB B]
+    exact .test _ _
+  | inp u y' hy' h' ih =>
+    have hne : (⟨_, y'⟩ : Sigma α) ≠ (⟨υ, y⟩ : Sigma α) := fun hcon =>
+      hyQ (hcon ▸ Set.mem_insert _ _)
+    rw [Proc.substVar, ite_eq_right hne]
+    refine .inp _ y' ?_ (ih (fun hcon => hyQ (Set.mem_insert_of_mem _ hcon)) ?_)
+    · rw [Proc.boundVars_substVar]
+      exact hy'
+    · intro hc
+      refine hfree ?_
+      simp only [Proc.freeVars, Set.mem_union, Set.mem_sdiff, Set.mem_singleton_iff]
+      exact Or.inr ⟨hc, fun hcon => hne hcon.symm⟩
+
+
+/-- The shape of the may-test before the phase change, with the signal constant fixed: the prefixes
+avoid it, and behind the `\pwait` is a chain. The index counts the prefixes, which is what the
+induction to `DictPre` goes by — a reception substitutes into the tail, so the statement cannot be
+read off the derivation. -/
+inductive DictPreShape {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (θ : Subst S α α) :
+    Nat → Proc S α Unit → Prop
+  | wait {k : Nat} {Q : Proc S α Unit} (h : DictState hd (τ := τ) θ (fun _ => none) k Q) :
+      DictPreShape hd θ 0 Q.wait
+  | out {n : Nat} {σ' υ : S.Srt} (u : Val S α Unit σ') (v : Val S α Unit υ)
+      (hu : u.Avoids d) (hv : v.Avoids d) {Q : Proc S α Unit}
+      (h : DictPreShape hd (τ := τ) θ n Q) : DictPreShape hd (τ := τ) θ (n + 1) (.output u v Q)
+  | inp {n : Nat} {σ' υ : S.Srt} (u : Val S α Unit σ') (y : α υ) {Q : Proc S α Unit}
+      (hy : (⟨υ, y⟩ : Sigma α) ∉ Q.boundVars)
+      (hθ : θ υ y = Term.var y ∨ (⟨υ, y⟩ : Sigma α) ∉ Q.freeVars)
+      (h : DictPreShape hd (τ := τ) θ n Q) : DictPreShape hd (τ := τ) θ (n + 1) (.input u y Q)
+
+/-- **The shape the construction builds gives it**, once the signal is known to avoid every
+emission. -/
+theorem dictPreShape_of_dictShapeW {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α α}
+    {F : Finset S.Op} (hdF : d ∉ F) {P : Proc S α Unit}
+    (h : DictShapeW hd (τ := τ) θ F P) : ∃ n : Nat, DictPreShape hd (τ := τ) θ n P := by
+  induction h with
+  | wait h => exact ⟨0, .wait h⟩
+  | out u v hu hv h ih =>
+    obtain ⟨n, ih⟩ := ih
+    exact ⟨n + 1, .out u v (fun _ hc => hdF (hu (occurs_iff_mem_symbols.mp hc)))
+      (fun _ hc => hdF (hv (occurs_iff_mem_symbols.mp hc))) ih⟩
+  | inp u y hy hθ h ih =>
+    obtain ⟨n, ih⟩ := ih
+    exact ⟨n + 1, .inp u y hy hθ ih⟩
+
+/-- **A reception before the phase change takes the shape to the shape.** -/
+theorem DictPreShape.substVar {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α α}
+    (hθ : ThetaOk θ) {n : Nat} {P : Proc S α Unit}
+    (h : DictPreShape hd (τ := τ) θ n P) {υ : S.Srt} {y : α υ}
+    (hyP : (⟨υ, y⟩ : Sigma α) ∉ P.boundVars)
+    (hθy : θ υ y = Term.var y ∨ (⟨υ, y⟩ : Sigma α) ∉ P.freeVars)
+    {t : Val S α Unit υ} (htcl : t.Closed) (htd : t.Avoids d) :
+    DictPreShape hd (τ := τ) θ n (P.substVar y t) := by
+  induction h with
+  | wait h =>
+    rw [Proc.substVar]
+    rcases hθy with hθy | hfree
+    · exact .wait (h.substVarClosed hθ hyP hθy htcl)
+    · exact .wait (h.substVarFree hθ hyP hfree)
+  | out u v hu hv h ih =>
+    rw [Proc.substVar]
+    refine .out _ _ (Proc.Val.Avoids.substVar hu htd) (Proc.Val.Avoids.substVar hv htd)
+      (ih hyP ?_)
+    rcases hθy with hθy | hfree
+    · exact Or.inl hθy
+    · refine Or.inr fun hc => hfree ?_
+      simp only [Proc.freeVars, Set.mem_union]
+      exact Or.inr hc
+  | @inp n σ'' υ'' u y' Q hy' hθ' h ih =>
+    have hne : (⟨υ'', y'⟩ : Sigma α) ≠ (⟨υ, y⟩ : Sigma α) := fun hcon =>
+      hyP (hcon ▸ Set.mem_insert _ _)
+    rw [Proc.substVar, ite_eq_right hne]
+    refine .inp _ y' ?_ ?_ (ih (fun hcon => hyP (Set.mem_insert_of_mem _ hcon)) ?_)
+    · rw [Proc.boundVars_substVar]
+      exact hy'
+    · rcases hθ' with hθ' | hfree'
+      · exact Or.inl hθ'
+      · refine Or.inr fun hc => hfree' ?_
+        have hsub : (Q.substVar y t).ClosedIn Q.freeVars :=
+          Proc.ClosedIn.substVar htcl
+            ((Q.closedIn_iff _).mpr fun z hz => Set.mem_insert_of_mem _ hz)
+        exact ((Q.substVar y t).closedIn_iff _).mp hsub hc
+    · rcases hθy with hθy | hfree
+      · exact Or.inl hθy
+      · refine Or.inr fun hc => hfree ?_
+        simp only [Proc.freeVars, Set.mem_union, Set.mem_sdiff, Set.mem_singleton_iff]
+        exact Or.inr ⟨hc, fun hcon => hne hcon.symm⟩
+
+
+/-- **From the shape to the states of the run before the phase change.** What the `\pwait` hides
+becomes a state of the second phase by `dictPost_of_dictState`, with nothing replaced yet; each
+reception before it is answered by substituting into the shape. -/
+theorem dictPre_of_dictPreShape (hfreenm : FreeNames E) {hd : S.arity d = 0} {τ : S.Srt}
+    {θ : Subst S α α} (hθ : ThetaOk θ) :
+    ∀ (n : Nat) {P : Proc S α Unit}, DictPreShape hd (τ := τ) θ n P → DictPre hd E P := by
+  intro n
+  induction n with
+  | zero =>
+    intro P h
+    cases h with
+    | wait h =>
+      exact .wait (dictPost_of_dictState hfreenm hθ _ (by simp [Replaced]) (by simp)
+        (by simp [Replaced]) h)
+  | succ n ih =>
+    intro P h
+    cases h with
+    | out u v hu hv h => exact .out u v hu hv (ih h)
+    | inp u y hy hθ' h => exact .inp u y fun t htcl htd => ih (h.substVar hθ hy hθ' htcl htd)
+
+/-- **The may-test the construction builds is a state of the run**, once the signal is known to
+avoid the emissions the prefixes make. -/
+theorem dictPre_of_dictShW (hfreenm : FreeNames E) {hd : S.arity d = 0}
+    {σ : ∀ τ' : S.Srt, α τ' → Val S α Bool τ'} {Dv : Finset (Sigma α)} {F : Finset S.Op}
+    (hdF : d ∉ F) {P : Proc S α Unit} (h : DictShW hd σ Dv F P) : DictPre hd E P := by
+  obtain ⟨τ, θ, hθ, -, h⟩ := h
+  obtain ⟨n, h⟩ := dictPreShape_of_dictShapeW hdF h
+  exact dictPre_of_dictPreShape hfreenm hθ n h
 
 end Repl
 
