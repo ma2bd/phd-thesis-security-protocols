@@ -15,3 +15,4 @@ import Specification.OpenShape
 import Specification.OpenDict
 import Specification.Handshake
 import Specification.Constraints
+import Specification.Symbolic
