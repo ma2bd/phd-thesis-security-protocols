@@ -45,8 +45,69 @@ structure SymbConfig (S : Signature) (α : S.Srt → Type) (ι : Type) where
 /-- `𝒥(𝒦) = 𝒦; ∅; ∅`: a configuration seen as a symbolic one. -/
 abbrev SymbConfig.of (K : PreConfig S α ι) : SymbConfig S α ι := ⟨K, []⟩
 
-/-- The conditions §3.4.2 puts on a symbolic configuration: the system is regular, and every
-free variable of a process is one the system asks a recipe for. -/
+/-- The variables the processes of a configuration bind. -/
+def PreConfig.boundVars (K : PreConfig S α ι) : Set (Sigma α) :=
+  (⋃ P ∈ K.running, P.boundVars) ∪ ⋃ P ∈ K.waiting, P.boundVars
+
+/-- The bound variables of a process, as a multiset: the same variables as `Proc.boundVars`,
+in a form a fresh one can be chosen outside. -/
+def Proc.boundVarsMs : Proc S α ι → Multiset (Sigma α)
+  | .nil => 0
+  | .par P Q => P.boundVarsMs + Q.boundVarsMs
+  | .repl P => P.boundVarsMs
+  | .input _ x P => ⟨_, x⟩ ::ₘ P.boundVarsMs
+  | .output _ _ P => P.boundVarsMs
+  | .ite _ _ P Q => P.boundVarsMs + Q.boundVarsMs
+  | .new x P => ⟨_, x⟩ ::ₘ P.boundVarsMs
+  | .wait P => P.boundVarsMs
+
+@[simp] theorem Proc.mem_boundVarsMs {P : Proc S α ι} {p : Sigma α} :
+    p ∈ P.boundVarsMs ↔ p ∈ P.boundVars := by
+  induction P with
+  | nil => simp [boundVarsMs, boundVars]
+  | par P Q ihP ihQ => simp [boundVarsMs, boundVars, ihP, ihQ]
+  | repl P ih => simpa [boundVarsMs, boundVars] using ih
+  | input u x P ih => simp [boundVarsMs, boundVars, ih]
+  | output u v P ih => simpa [boundVarsMs, boundVars] using ih
+  | ite u v P Q ihP ihQ => simp [boundVarsMs, boundVars, ihP, ihQ]
+  | new x P ih => simp [boundVarsMs, boundVars, ih]
+  | wait P ih => simpa [boundVarsMs, boundVars] using ih
+
+/-- The same for a configuration. -/
+def PreConfig.boundVarsMs (K : PreConfig S α ι) : Multiset (Sigma α) :=
+  K.running.bind Proc.boundVarsMs + K.waiting.bind Proc.boundVarsMs
+
+@[simp] theorem PreConfig.mem_boundVarsMs {K : PreConfig S α ι} {p : Sigma α} :
+    p ∈ K.boundVarsMs ↔ p ∈ K.boundVars := by
+  simp only [boundVarsMs, Multiset.mem_add, Multiset.mem_bind, Proc.mem_boundVarsMs,
+    boundVars, Set.mem_union, Set.mem_iUnion, exists_prop]
+
+theorem PreConfig.mem_boundVars_running {K : PreConfig S α ι} {P : Proc S α ι}
+    (hP : P ∈ K.running) {p : Sigma α} (hp : p ∈ P.boundVars) : p ∈ K.boundVars :=
+  Or.inl (Set.mem_biUnion hP hp)
+
+/-- A variable of a given sort that neither the system nor the configuration's binders use,
+avoiding a finite set besides. -/
+theorem exists_fresh_config [∀ τ : S.Srt, Infinite (α τ)] (τ : S.Srt) (Γ : CSystem S α ι)
+    (K : PreConfig S α ι) (F : Finset (Sigma α)) :
+    ∃ x : α τ, (⟨τ, x⟩ : Sigma α) ∉ csBound Γ ∧ (⟨τ, x⟩ : Sigma α) ∉ K.boundVars ∧
+      (⟨τ, x⟩ : Sigma α) ∉ F := by
+  classical
+  obtain ⟨x, hx⟩ :=
+    Preliminaires.exists_fresh_var (csBoundFinset Γ ∪ K.boundVarsMs.toFinset ∪ F) τ
+  simp only [Finset.mem_union, mem_csBoundFinset, Multiset.mem_toFinset,
+    PreConfig.mem_boundVarsMs, not_or] at hx
+  exact ⟨x, hx.1.1, hx.1.2, hx.2⟩
+
+/-- The conditions §3.4.2 puts on a symbolic configuration: the system is regular, every free
+variable of a process is one the system asks a recipe for, and no process binds a variable the
+system binds.
+
+The last condition is not in the thesis, which works up to renaming of bound variables. It is
+needed here for two reasons: the first-order solution must not reach inside a binder, and the
+variable the rule (recv) substitutes for the received message must not be captured. The rules
+(recv) and (send) therefore take their fresh variables outside the configuration's binders as
+well, which is what keeps the condition true along a run. -/
 structure SymbConfig.WF [DecidableEq (Sigma α)] (J : SymbConfig S α ι) : Prop where
   /-- The constraint system satisfies the regularity conditions. -/
   sys : SysWF J.sys
@@ -54,6 +115,8 @@ structure SymbConfig.WF [DecidableEq (Sigma α)] (J : SymbConfig S α ι) : Prop
   running : ∀ P ∈ J.config.running, P.freeVars ⊆ csDed J.sys
   /-- So does a waiting one. -/
   waiting : ∀ P ∈ J.config.waiting, P.freeVars ⊆ csDed J.sys
+  /-- No process binds a variable of the system. -/
+  bound : ∀ p ∈ J.config.boundVars, p ∉ csBound J.sys
 
 /-! ## Table 3.9: the symbolic transitions -/
 
@@ -109,7 +172,9 @@ inductive SymbTransition : SymbConfig S α ι → SymbConfig S α ι → Prop
     recv {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {τ υ : S.Srt}
       {u : Val S α ι τ} {x y : α υ} {z : α τ} {P : Proc S α ι} {Γ : CSystem S α ι}
       (hy : (⟨υ, y⟩ : Sigma α) ∉ csBound Γ) (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ)
-      (hyz : (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩) :
+      (hyz : (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩)
+      (hyb : (⟨υ, y⟩ : Sigma α) ∉ PreConfig.boundVars ⟨N, .input u x P ::ₘ Pe, Pa⟩)
+      (hzb : (⟨τ, z⟩ : Sigma α) ∉ PreConfig.boundVars ⟨N, .input u x P ::ₘ Pe, Pa⟩) :
       SymbTransition ⟨⟨N, .input u x P ::ₘ Pe, Pa⟩, Γ⟩
         ⟨⟨N, P.substVar x (fun _ => .var y) ::ₘ Pe, Pa⟩,
           Γ ++ [.ded y, .ded z, .eq (fun _ => .var z) u]⟩
@@ -120,7 +185,9 @@ inductive SymbTransition : SymbConfig S α ι → SymbConfig S α ι → Prop
       {u : Val S α ι τ} {t : Val S α ι υ} {z : α τ} {w : α υ} {Q : Proc S α ι}
       {Γ : CSystem S α ι}
       (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ) (hw : (⟨υ, w⟩ : Sigma α) ∉ csBound Γ)
-      (hzw : (⟨τ, z⟩ : Sigma α) ≠ ⟨υ, w⟩) :
+      (hzw : (⟨τ, z⟩ : Sigma α) ≠ ⟨υ, w⟩)
+      (hzb : (⟨τ, z⟩ : Sigma α) ∉ PreConfig.boundVars ⟨N, .output u t Q ::ₘ Pe, Pa⟩)
+      (hwb : (⟨υ, w⟩ : Sigma α) ∉ PreConfig.boundVars ⟨N, .output u t Q ::ₘ Pe, Pa⟩) :
       SymbTransition ⟨⟨N, .output u t Q ::ₘ Pe, Pa⟩, Γ⟩
         ⟨⟨N, Q ::ₘ Pe, Pa⟩, Γ ++ [.ded z, .eq (fun _ => .var z) u, .pub w t]⟩
 
@@ -165,6 +232,34 @@ section Inst
 def Proc.inst (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α ι) : Proc S α ι :=
   P.vmap fun _ => Val.isubst ρ
 
+@[simp] theorem Proc.inst_nil (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    (Proc.nil : Proc S α ι).inst ρ = .nil := rfl
+
+@[simp] theorem Proc.inst_par (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P Q : Proc S α ι) :
+    (P.par Q).inst ρ = (P.inst ρ).par (Q.inst ρ) := rfl
+
+@[simp] theorem Proc.inst_repl (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α ι) :
+    P.repl.inst ρ = (P.inst ρ).repl := rfl
+
+@[simp] theorem Proc.inst_input (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ υ : S.Srt}
+    (u : Val S α ι τ) (x : α υ) (P : Proc S α ι) :
+    (Proc.input u x P).inst ρ = .input (Val.isubst ρ u) x (P.inst ρ) := rfl
+
+@[simp] theorem Proc.inst_output (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ υ : S.Srt}
+    (u : Val S α ι τ) (v : Val S α ι υ) (P : Proc S α ι) :
+    (Proc.output u v P).inst ρ = .output (Val.isubst ρ u) (Val.isubst ρ v) (P.inst ρ) := rfl
+
+@[simp] theorem Proc.inst_ite (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
+    (u v : Val S α ι τ) (P Q : Proc S α ι) :
+    (Proc.ite u v P Q).inst ρ =
+      .ite (Val.isubst ρ u) (Val.isubst ρ v) (P.inst ρ) (Q.inst ρ) := rfl
+
+@[simp] theorem Proc.inst_new (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (x : α τ)
+    (P : Proc S α ι) : (Proc.new x P).inst ρ = .new x (P.inst ρ) := rfl
+
+@[simp] theorem Proc.inst_wait (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α ι) :
+    P.wait.inst ρ = (P.inst ρ).wait := rfl
+
 /-- `𝒦λ`, process by process. -/
 def PreConfig.inst (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (K : PreConfig S α ι) :
     PreConfig S α ι where
@@ -188,11 +283,253 @@ def frameKnows (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : CSystem S �
     K.inst (dsubstVars S α ι) = K := by
   cases K; simp [PreConfig.inst, Multiset.map_id']
 
+@[simp] theorem frameKnows_append_pub (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : CSystem S α ι) {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
+    frameKnows ρ (Γ ++ [Item.pub w t]) = insert ⟨τ, Val.isubst ρ t⟩ (frameKnows ρ Γ) := by
+  ext k
+  simp only [frameKnows, Set.mem_ofPred_eq, List.mem_append, List.mem_singleton,
+    Set.mem_insert_iff]
+  constructor
+  · rintro ⟨ν, w', t', hmem | hmem, rfl⟩
+    · exact Or.inr ⟨ν, w', t', hmem, rfl⟩
+    · obtain ⟨rfl, hw', ht'⟩ := by simpa [Item.pub.injEq] using hmem
+      obtain rfl := eq_of_heq ht'
+      exact Or.inl rfl
+  · rintro (rfl | ⟨ν, w', t', hmem, rfl⟩)
+    · exact ⟨τ, w, t, Or.inr rfl, rfl⟩
+    · exact ⟨ν, w', t', Or.inl hmem, rfl⟩
+
+@[simp] theorem frameKnows_append_ded (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : CSystem S α ι) {τ : S.Srt} (x : α τ) :
+    frameKnows ρ (Γ ++ [Item.ded x]) = frameKnows ρ Γ := by
+  ext k; simp only [frameKnows, Set.mem_ofPred_eq, List.mem_append, List.mem_singleton]
+  constructor
+  · rintro ⟨ν, w', t', hmem | hmem, rfl⟩
+    · exact ⟨ν, w', t', hmem, rfl⟩
+    · simp at hmem
+  · rintro ⟨ν, w', t', hmem, rfl⟩
+    exact ⟨ν, w', t', Or.inl hmem, rfl⟩
+
+@[simp] theorem frameKnows_append_eq (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : CSystem S α ι) {τ : S.Srt} (u v : Val S α ι τ) :
+    frameKnows ρ (Γ ++ [Item.eq u v]) = frameKnows ρ Γ := by
+  ext k; simp only [frameKnows, Set.mem_ofPred_eq, List.mem_append, List.mem_singleton]
+  constructor
+  · rintro ⟨ν, w', t', hmem | hmem, rfl⟩
+    · exact ⟨ν, w', t', hmem, rfl⟩
+    · simp at hmem
+  · rintro ⟨ν, w', t', hmem, rfl⟩
+    exact ⟨ν, w', t', Or.inl hmem, rfl⟩
+
+@[simp] theorem frameKnows_append_neq (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : CSystem S α ι) {τ : S.Srt} (u v : Val S α ι τ) :
+    frameKnows ρ (Γ ++ [Item.neq u v]) = frameKnows ρ Γ := by
+  ext k; simp only [frameKnows, Set.mem_ofPred_eq, List.mem_append, List.mem_singleton]
+  constructor
+  · rintro ⟨ν, w', t', hmem | hmem, rfl⟩
+    · exact ⟨ν, w', t', hmem, rfl⟩
+    · simp at hmem
+  · rintro ⟨ν, w', t', hmem, rfl⟩
+    exact ⟨ν, w', t', Or.inl hmem, rfl⟩
+
+@[simp] theorem PreConfig.inst_mk (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (N : ι → Finset S.Op) (Pe Pa : Multiset (Proc S α ι)) :
+    PreConfig.inst ρ ⟨N, Pe, Pa⟩ =
+      ⟨N, Pe.map (Proc.inst ρ), Pa.map (Proc.inst ρ)⟩ := rfl
+
 @[simp] theorem frameKnows_nil (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     frameKnows ρ ([] : CSystem S α ι) = ∅ := by
   ext k; simp [frameKnows]
 
-variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α}
+variable [DecidableEq (Sigma α)]
+
+/-! ### The first-order solution is a history
+
+`λ` names closed messages and leaves every other variable alone — the invariant `Hist` of
+§3.3. That is what makes instantiation commute with the substitution the rule (recv)
+performs. -/
+
+/-- Outside the variables it binds, the first-order solution is the identity. -/
+theorem fo_id_outside {θ : Subst S α α} {Γ : CSystem S α ι} {τ : S.Srt} {x : α τ}
+    (h : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ) : fo (ι := ι) θ Γ τ x = fun _ => .var x := by
+  have h0 := fo_append_of_not_mem (θ := θ) (Γ := ([] : CSystem S α ι)) (Δ := Γ) h
+  rw [List.nil_append] at h0
+  exact h0
+
+/-- A value all of whose variables name closed values is closed. -/
+theorem Val.isubst_closed_of {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt}
+    {t : Val S α ι τ} (h : ∀ p ∈ Val.vars t, (ρ p.1 p.2).Closed) :
+    (Val.isubst ρ t).Closed := by
+  intro i
+  refine Finset.eq_empty_of_forall_notMem fun z hz => ?_
+  simp only [Val.isubst, Term.varFinset_subst, Finset.mem_biUnion] at hz
+  obtain ⟨w, hw, hz⟩ := hz
+  have := h w (Set.mem_iUnion.mpr ⟨i, by simpa using hw⟩) i
+  rw [this] at hz
+  simp at hz
+
+theorem dsubst_closed_of {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt} {M : Term S α τ}
+    (h : ∀ p ∈ (↑M.varFinset : Set (Sigma α)), (ρ p.1 p.2).Closed) :
+    (dsubst ρ M).Closed := by
+  intro i
+  refine Finset.eq_empty_of_forall_notMem fun z hz => ?_
+  simp only [dsubst, Term.varFinset_subst, Finset.mem_biUnion] at hz
+  obtain ⟨w, hw, hz⟩ := hz
+  have := h w (by simpa using hw) i
+  rw [this] at hz
+  simp at hz
+
+/-! ### Instantiation commutes with the substitution (recv) performs -/
+
+/-- Instantiation reads a value only at its variables. -/
+theorem Val.isubst_congr {ρ ρ' : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt}
+    {u : Val S α ι τ} (h : ∀ p ∈ Val.vars u, ρ p.1 p.2 = ρ' p.1 p.2) :
+    Val.isubst ρ u = Val.isubst ρ' u :=
+  funext fun i => subst_congr_of_vars fun ν w hw =>
+    congrFun (h ⟨ν, w⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hw⟩)) i
+
+/-- And a process only at the variables it mentions, bound ones included: instantiation does
+not stop at a binder. -/
+theorem Proc.inst_congr {ρ ρ' : ∀ τ : S.Srt, α τ → Val S α ι τ} {P : Proc S α ι}
+    (h : ∀ p ∈ P.freeVars ∪ P.boundVars, ρ p.1 p.2 = ρ' p.1 p.2) : P.inst ρ = P.inst ρ' := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ =>
+    have hP : ∀ p ∈ P.freeVars ∪ P.boundVars, ρ p.1 p.2 = ρ' p.1 p.2 := by
+      rintro p (hp | hp); exacts [h p (Or.inl (Or.inl hp)), h p (Or.inr (Or.inl hp))]
+    have hQ : ∀ p ∈ Q.freeVars ∪ Q.boundVars, ρ p.1 p.2 = ρ' p.1 p.2 := by
+      rintro p (hp | hp); exacts [h p (Or.inl (Or.inr hp)), h p (Or.inr (Or.inr hp))]
+    simp only [Proc.inst_par, ihP hP, ihQ hQ]
+  | repl P ih => simp only [Proc.inst_repl, ih h]
+  | input u x P ih =>
+    have hu : ∀ p ∈ Val.vars u, ρ p.1 p.2 = ρ' p.1 p.2 := fun p hp => h p (Or.inl (Or.inl hp))
+    have hP : ∀ p ∈ P.freeVars ∪ P.boundVars, ρ p.1 p.2 = ρ' p.1 p.2 := by
+      rintro p (hp | hp)
+      · by_cases hx : p = (⟨_, x⟩ : Sigma α)
+        · exact h p (Or.inr (hx ▸ Set.mem_insert _ _))
+        · exact h p (Or.inl (Or.inr ⟨hp, hx⟩))
+      · exact h p (Or.inr (Set.mem_insert_of_mem _ hp))
+    simp only [Proc.inst_input, Val.isubst_congr hu, ih hP]
+  | output u v P ih =>
+    have hu : ∀ p ∈ Val.vars u, ρ p.1 p.2 = ρ' p.1 p.2 :=
+      fun p hp => h p (Or.inl (Or.inl (Or.inl hp)))
+    have hv : ∀ p ∈ Val.vars v, ρ p.1 p.2 = ρ' p.1 p.2 :=
+      fun p hp => h p (Or.inl (Or.inl (Or.inr hp)))
+    have hP : ∀ p ∈ P.freeVars ∪ P.boundVars, ρ p.1 p.2 = ρ' p.1 p.2 := by
+      rintro p (hp | hp); exacts [h p (Or.inl (Or.inr hp)), h p (Or.inr hp)]
+    simp only [Proc.inst_output, Val.isubst_congr hu, Val.isubst_congr hv, ih hP]
+  | ite u v P Q ihP ihQ =>
+    have hu : ∀ p ∈ Val.vars u, ρ p.1 p.2 = ρ' p.1 p.2 :=
+      fun p hp => h p (Or.inl (Or.inl (Or.inl (Or.inl hp))))
+    have hv : ∀ p ∈ Val.vars v, ρ p.1 p.2 = ρ' p.1 p.2 :=
+      fun p hp => h p (Or.inl (Or.inl (Or.inl (Or.inr hp))))
+    have hP : ∀ p ∈ P.freeVars ∪ P.boundVars, ρ p.1 p.2 = ρ' p.1 p.2 := by
+      rintro p (hp | hp)
+      exacts [h p (Or.inl (Or.inl (Or.inr hp))), h p (Or.inr (Or.inl hp))]
+    have hQ : ∀ p ∈ Q.freeVars ∪ Q.boundVars, ρ p.1 p.2 = ρ' p.1 p.2 := by
+      rintro p (hp | hp); exacts [h p (Or.inl (Or.inr hp)), h p (Or.inr (Or.inr hp))]
+    simp only [Proc.inst_ite, Val.isubst_congr hu, Val.isubst_congr hv, ihP hP, ihQ hQ]
+  | new x P ih =>
+    have hP : ∀ p ∈ P.freeVars ∪ P.boundVars, ρ p.1 p.2 = ρ' p.1 p.2 := by
+      rintro p (hp | hp)
+      · by_cases hx : p = (⟨_, x⟩ : Sigma α)
+        · exact h p (Or.inr (hx ▸ Set.mem_insert _ _))
+        · exact h p (Or.inl ⟨hp, hx⟩)
+      · exact h p (Or.inr (Set.mem_insert_of_mem _ hp))
+    simp only [Proc.inst_new, ih hP]
+  | wait P ih => simp only [Proc.inst_wait, ih h]
+
+/-- Instantiating after substituting a variable is substituting its value after
+instantiating. -/
+theorem Val.isubst_substVar {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
+    (hρ : Hist ρ Dv) {υ₀ : S.Srt} {x : α υ₀} (hx : (⟨υ₀, x⟩ : Sigma α) ∉ Dv)
+    (t : Val S α ι υ₀) {τ : S.Srt} (u : Val S α ι τ) :
+    Val.isubst ρ (u.substVar x t) = (Val.isubst ρ u).substVar x (Val.isubst ρ t) := by
+  funext i
+  simp only [Val.isubst, Val.substVar, Term.subst_subst]
+  refine congrArg (fun σ => Term.subst σ (u i)) (funext fun ν => funext fun w => ?_)
+  by_cases hw : (⟨ν, w⟩ : Sigma α) = ⟨υ₀, x⟩
+  · obtain ⟨rfl, hw'⟩ := Sigma.ext_iff.mp hw
+    obtain rfl := eq_of_heq hw'
+    rw [Term.substVar_self, hρ.id_outside _ _ hx]
+    simp
+  · rw [Term.substVar_of_ne _ _ _ hw]
+    by_cases hmem : (⟨ν, w⟩ : Sigma α) ∈ Dv
+    · rw [Term.subst_var, subst_eq_self_of_varFinset_empty (hρ.closed ν w hmem i)]
+    · have h0 : ρ ν w i = Term.var w := congrFun (hρ.id_outside _ _ hmem) i
+      simp [h0, Term.substVar_of_ne _ _ _ hw]
+
+/-- The same for a process. -/
+theorem Proc.inst_substVar {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
+    (hρ : Hist ρ Dv) {υ₀ : S.Srt} {x : α υ₀} (hx : (⟨υ₀, x⟩ : Sigma α) ∉ Dv)
+    (t : Val S α ι υ₀) (P : Proc S α ι) :
+    (P.substVar x t).inst ρ = (P.inst ρ).substVar x (Val.isubst ρ t) := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => exact congrArg₂ _ ihP ihQ
+  | repl P ih => exact congrArg _ ih
+  | input u z P ih =>
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · simp only [Proc.substVar, Proc.inst, Proc.vmap, ite_eq_left hz,
+        Val.isubst_substVar hρ hx]
+    · simp only [Proc.substVar, Proc.inst, Proc.vmap, ite_eq_right hz,
+        Val.isubst_substVar hρ hx]
+      exact congrArg _ ih
+  | output u v P ih =>
+    simp only [Proc.substVar, Proc.inst, Proc.vmap, Val.isubst_substVar hρ hx]
+    exact congrArg _ ih
+  | ite u v P Q ihP ihQ =>
+    simp only [Proc.substVar, Proc.inst, Proc.vmap, Val.isubst_substVar hρ hx]
+    exact congrArg₂ _ ihP ihQ
+  | new z P ih =>
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · simp only [Proc.substVar, Proc.inst, Proc.vmap, ite_eq_left hz]
+    · simp only [Proc.substVar, Proc.inst, Proc.vmap, ite_eq_right hz]
+      exact congrArg _ ih
+  | wait P ih => exact congrArg _ ih
+
+variable [Kinds S] {E : Rules S α}
+
+/-- The messages `λ` names are closed. -/
+theorem fo_closed {θ : Subst S α α} {Γ : CSystem S α ι} (hwf : SysWF Γ) (hsol : Sol E Γ θ) :
+    ∀ p ∈ csBound Γ, (fo θ Γ p.1 p.2).Closed := by
+  induction Γ using List.reverseRecOn with
+  | nil => simp
+  | append_singleton Γ it ih =>
+    obtain ⟨hwf', hb, hv⟩ := hwf.snoc_inv
+    obtain ⟨hsol', hit⟩ := Sol_snoc.mp hsol
+    have hold : ∀ p ∈ csBound Γ, (fo θ (Γ ++ [it]) p.1 p.2).Closed := by
+      intro p hp
+      have hne : p ∉ csBound [it] := fun hc => by
+        obtain ⟨it', hit', hbd⟩ := List.mem_map.mp hc
+        rw [List.mem_singleton.mp hit'] at hbd
+        exact hb _ hbd hp
+      rw [fo_append_of_not_mem (θ := θ) (Γ := Γ) hne]
+      exact ih hwf' hsol' p hp
+    have hvals : ∀ (ν : S.Srt) (t : Val S α ι ν), Val.vars t ⊆ csDed Γ →
+        (Val.isubst (fo θ Γ) t).Closed := fun ν t ht =>
+      Val.isubst_closed_of fun p hp => ih hwf' hsol' p (csDed_subset_csBound Γ (ht hp))
+    intro p hp
+    rcases (by simpa using hp : p ∈ csBound Γ ∨ p ∈ csBound [it]) with h | h
+    · exact hold p h
+    · cases it with
+      | pub w t =>
+        obtain rfl : p = ⟨_, w⟩ := by simpa using h
+        rw [fo_append_pub, updSubst_self]
+        exact hvals _ t hv
+      | ded x =>
+        obtain rfl : p = ⟨_, x⟩ := by simpa using h
+        rw [fo_append_ded, updSubst_self]
+        exact dsubst_closed_of fun q hq =>
+          ih hwf' hsol' q (csPars_subset_csBound Γ (hit.2 hq))
+      | eq u v => simp at h
+      | neq u v => simp at h
+
+/-- The first-order solution is a history in the sense of §3.3. -/
+theorem hist_fo {θ : Subst S α α} {Γ : CSystem S α ι} (hwf : SysWF Γ) (hsol : Sol E Γ θ) :
+    Hist (fo θ Γ) (csBoundFinset Γ) where
+  id_outside _ x hx := fo_id_outside (by simpa using hx)
+  closed τ x hx := fo_closed hwf hsol ⟨τ, x⟩ (by simpa using hx)
 
 /-- `ℐ ≼ 𝒥`: the extended configuration `ℐ` is `𝒥` read through a solution `θ` and the
 first-order solution `λ` that goes with it. -/

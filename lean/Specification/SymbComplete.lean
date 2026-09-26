@@ -337,8 +337,10 @@ theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α 
     obtain ⟨u, P₀, rfl, hu, -⟩ := Proc.exists_input_of_vmap hPin
     rw [hknows] at hvded
     obtain ⟨M, hM, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hvded
-    obtain ⟨y, hy, -⟩ := exists_fresh_one (α := α) (ι := Bool) υ Γ ∅
-    obtain ⟨z, hz, hzy⟩ := exists_fresh_one (α := α) (ι := Bool) τ Γ {⟨υ, y⟩}
+    obtain ⟨y, hy, hyb, -⟩ :=
+      exists_fresh_config (α := α) υ Γ ⟨N, Proc.input u x P₀ ::ₘ rest, Pa⟩ ∅
+    obtain ⟨z, hz, hzb, hzy⟩ :=
+      exists_fresh_config (α := α) τ Γ ⟨N, Proc.input u x P₀ ::ₘ rest, Pa⟩ {⟨υ, y⟩}
     obtain ⟨c, hcpub, hcar, hcsort, -, -⟩ := exists_fresh_freeConst hinf ∅ υ
     have hyz : (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩ := fun hc => hzy (by simp [hc])
     set θ' := updRecipe (updRecipe θ y (constTerm hcar hcsort)) z M with hθ'
@@ -362,7 +364,8 @@ theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α 
       rw [hθy]
       exact ⟨fun g hg => eq_of_occurs_constTerm hcar hcsort hg ▸ hcpub, by simp⟩
     have hrz : Recipe Γ (θ' τ z) := by rw [hθz]; exact hM
-    refine ⟨_, .single (SymbTransition.recv hy hz hyz), symbDiverges_of_not_cEquiv hinf ?_⟩
+    refine ⟨_, .single (SymbTransition.recv hy hz hyz hyb hzb),
+      symbDiverges_of_not_cEquiv hinf ?_⟩
     refine not_cEquiv_of_iff (θ := θ')
       (p := fun i => Conv E (dsubst (fo θ Γ) M i) (Val.isubst (fo θ Γ) u i)) (fun i => ?_) ?_
     · rw [sol_proj_append_recv i hy hz huvars hry hrz (hsolp' i), hfo, hθz]
@@ -375,8 +378,10 @@ theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α 
     obtain ⟨u, t, Q₀, rfl, hu, -, -⟩ := Proc.exists_output_of_vmap hPout
     rw [hknows] at hvded
     obtain ⟨M, hM, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hvded
-    obtain ⟨z, hz, -⟩ := exists_fresh_one (α := α) (ι := Bool) τ Γ ∅
-    obtain ⟨w, hw, hwz⟩ := exists_fresh_one (α := α) (ι := Bool) υ Γ {⟨τ, z⟩}
+    obtain ⟨z, hz, hzb, -⟩ :=
+      exists_fresh_config (α := α) τ Γ ⟨N, Proc.output u t Q₀ ::ₘ rest, Pa⟩ ∅
+    obtain ⟨w, hw, hwb, hwz⟩ :=
+      exists_fresh_config (α := α) υ Γ ⟨N, Proc.output u t Q₀ ::ₘ rest, Pa⟩ {⟨τ, z⟩}
     have hzw : (⟨τ, z⟩ : Sigma α) ≠ ⟨υ, w⟩ := fun hc => hwz (by simp [hc])
     set θ' := updRecipe θ z M with hθ'
     have hθz : θ' τ z = M := by rw [hθ', updRecipe_self]
@@ -392,7 +397,8 @@ theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α 
       hwf.running _ (Multiset.mem_cons_self _ _) (by
         simp only [Proc.freeVars]; exact Or.inl (Or.inl hp))
     have hrz : Recipe Γ (θ' τ z) := by rw [hθz]; exact hM
-    refine ⟨_, .single (SymbTransition.send hz hw hzw), symbDiverges_of_not_cEquiv hinf ?_⟩
+    refine ⟨_, .single (SymbTransition.send hz hw hzw hzb hwb),
+      symbDiverges_of_not_cEquiv hinf ?_⟩
     refine not_cEquiv_of_iff (θ := θ')
       (p := fun i => Conv E (dsubst (fo θ Γ) M i) (Val.isubst (fo θ Γ) u i)) (fun i => ?_) ?_
     · rw [sol_proj_append_send i hz huvars hrz (hsolp' i), hfo, hθz]
