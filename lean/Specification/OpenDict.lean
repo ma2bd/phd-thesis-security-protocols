@@ -1550,7 +1550,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {
 make the test succeed.** Undoing the substitution sends it back to the second component of
 Lemma 3.11's divergence, where it fails. This is the inner test of Proposition 3.6's may-test
 failing, which is what lets the emission on `d` be reached. -/
-theorem not_conv_subst_fresh (hfreenm : FreeNames E)
+theorem not_conv_subst_fresh
     (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f)
     {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv Dpre : Finset (Sigma α)}
     (hdiag : ∀ z ∈ Dpre, Val.Diag (σ z.1 z.2))
