@@ -1544,14 +1544,29 @@ end FreshConsts
 
 section MayTest
 
-variable [Kinds S] {E : Rules S α}
-
 /-- Proposition 3.6's may-test, after the receptions: the test Lemma 3.11's divergence exhibits,
 guarded so that it fires only when the same test *fails* with fresh public constants in place of the
 values published since the phase change. -/
-def dictTest {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (Mu Mv Mu' Mv' : Val S α Unit τ) :
-    Proc S α Unit :=
-  .ite Mu Mv (.ite Mu' Mv' .nil (signalProc hd)) .nil
+def dictTest {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (Mu Mv Mu' Mv' : Val S α ι τ) :
+    Proc S α ι :=
+  .ite Mu Mv (.ite Mu' Mv' .nil
+    (.output (fun _ => constTerm hd rfl) (fun _ => constTerm hd rfl) .nil)) .nil
+
+@[simp] theorem map_dictTest (f : ι' → ι) {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt}
+    (Mu Mv Mu' Mv' : Val S α ι τ) : (dictTest hd Mu Mv Mu' Mv').map f
+      = dictTest hd (Mu.map f) (Mv.map f) (Mu'.map f) (Mv'.map f) := rfl
+
+@[simp] theorem dinst_dictTest
+    (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt}
+    (Mu Mv Mu' Mv' : Term S α τ) :
+    (dictTest hd (fun _ => Mu) (fun _ => Mv) (fun _ => Mu') (fun _ => Mv')).dinst σ
+      = dictTest hd (dsubst σ Mu) (dsubst σ Mv) (dsubst σ Mu') (dsubst σ Mv') := by
+  simp only [dictTest, Proc.dinst, Proc.vmap]
+  refine congrArg₂ (fun A B => Proc.ite (dsubst σ Mu) (dsubst σ Mv) (.ite (dsubst σ Mu')
+    (dsubst σ Mv') .nil (.output A B .nil)) .nil) ?_ ?_ <;>
+    exact funext fun i => constTerm_subst hd rfl _
+
+variable [Kinds S] {E : Rules S α}
 
 /-- **The may-test reaches its emission**: the outer test succeeds, the inner one fails, and the
 signal is left running. -/
@@ -1611,6 +1626,91 @@ theorem not_conv_subst_fresh
       exact (hdiag z hzpre) true false
   rw [← key hMfresh hMvar, ← key hM'fresh hM'var]
   exact conv_replaceConsts (fun f hf => hpubfree f (hdom f hf).1 (hdom f hf).2) hc
+
+
+variable [DecidableEq S.Op] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- **Proposition 3.6's base case.** At the divergence the attacker writes down the test
+Lemma 3.11 exhibits, guarded by the same test with fresh public constants in place of the values
+published since the phase change. On the first component the outer test succeeds — the divergence is
+oriented that way — and the inner one fails, so the run reaches the signal on `d`. -/
+theorem attacksIn_dictTest (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
+    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f)
+    {d : S.Op} (hd : S.arity d = 0) (hdpub : Kinds.Pub d)
+    {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv : Finset (Sigma α)} {J : ExtConfig S α Bool}
+    (hN : Names σ Dv J.knows) (hOE : J.OnlyEmits) (hEH : EmitHist hc x σ Dv J)
+    (hdiv : OpenDiverges E J) :
+    AttacksIn E σ Dv J
+      (fun M => Barb E (M.map fun _ : Unit => true) (signalChan hd)) (fun _ => True) := by
+  classical
+  obtain ⟨τ, u, v, hu, hv, hduv⟩ := exists_static_of_onlyEmits hOE hdiv
+  obtain ⟨Mu, hMu, hMuvar, rfl⟩ := hN.exists_term hu
+  obtain ⟨Mv, hMv, hMvvar, rfl⟩ := hN.exists_term hv
+  obtain ⟨⟨N₀, g₀, hE⟩, Dpre, hpre, hdiag⟩ := hEH
+  obtain ⟨htrue, hfalse⟩ :=
+    conv_true_and_not_conv_false hfreenm (hE.histReducible hN) hMu hMv hMuvar hMvvar hduv
+  obtain ⟨θ, g, hθ, hid, hdom⟩ :=
+    exists_fresh_subst_repl hinf (termSymbols Mu ∪ termSymbols Mv ∪
+      Dv.biUnion fun z => termSymbols (σ z.1 z.2 true) ∪ termSymbols (σ z.1 z.2 false))
+      (Dv \ Dpre) (fun z => σ z.1 z.2 false)
+  have hfresh : ∀ f, Replaced g f → f ∉ termSymbols Mu ∧ f ∉ termSymbols Mv ∧
+      ∀ z ∈ Dv, f ∉ termSymbols (σ z.1 z.2 true) := by
+    intro f hf
+    have hnot := (hdom f hf).1
+    refine ⟨fun hc => hnot ?_, fun hc => hnot ?_, fun z hz hc => hnot ?_⟩
+    · exact Finset.mem_union_left _ (Finset.mem_union_left _ hc)
+    · exact Finset.mem_union_left _ (Finset.mem_union_right _ hc)
+    · exact Finset.mem_union_right _
+        (Finset.mem_biUnion.mpr ⟨z, hz, Finset.mem_union_left _ hc⟩)
+  have hsubvar : ∀ {M : Term S α τ}, ↑M.varFinset ⊆ (↑Dv : Set (Sigma α)) →
+      ↑(M.subst θ).varFinset ⊆ (↑Dv : Set (Sigma α)) := by
+    intro M hM z hz
+    rw [Finset.mem_coe, Term.varFinset_subst, Finset.mem_biUnion] at hz
+    obtain ⟨w, hw, hz⟩ := hz
+    by_cases hwp : w ∈ Dv \ Dpre
+    · rw [(hθ w hwp).2.1] at hz
+      simp at hz
+    · rw [hid w hwp] at hz
+      simp only [Term.varFinset_var, Finset.mem_singleton] at hz
+      exact hz ▸ hM (by simpa using hw)
+  have hsubpub : ∀ {M : Term S α τ}, PubTerm M → PubTerm (M.subst θ) := by
+    intro M hM
+    refine hM.subst fun υ w => ?_
+    by_cases hwp : (⟨υ, w⟩ : Sigma α) ∈ Dv \ Dpre
+    · exact (hθ ⟨υ, w⟩ hwp).1
+    · rw [hid ⟨υ, w⟩ hwp]
+      exact pubTerm_var w
+  have hinner : ¬ Conv E ((Mu.subst θ).subst fun υ w => σ υ w true)
+      ((Mv.subst θ).subst fun υ w => σ υ w true) :=
+    not_conv_subst_fresh hpubfree hdiag
+      (fun z hz => ⟨(hθ z hz).2.1, (hθ z hz).2.2⟩) hid (fun f hf => (hdom f hf).2)
+      (fun z hz f hf hocc => (hfresh f hf).2.2 z (hpre hz)
+        (occurs_iff_mem_symbols.mp hocc))
+      (fun f hf hocc => (hfresh f hf).1 (occurs_iff_mem_symbols.mp hocc))
+      (fun f hf hocc => (hfresh f hf).2.1 (occurs_iff_mem_symbols.mp hocc))
+      hMuvar hMvvar hfalse
+  refine ⟨dictTest hd (fun _ => Mu) (fun _ => Mv) (fun _ => Mu.subst θ) (fun _ => Mv.subst θ),
+    ⟨?_, ?_, ?_, _, .refl, ?_⟩, trivial⟩
+  · rw [← Proc.closedIn_iff]
+    exact ⟨fun _ => hMuvar, fun _ => hMvvar,
+      ⟨fun _ => hsubvar hMuvar, fun _ => hsubvar hMvvar, trivial,
+        fun _ => by simp, fun _ => by simp, trivial⟩, trivial⟩
+  · simp [dictTest, Proc.boundVars]
+  · exact ⟨fun _ => hMu, fun _ => hMv, ⟨fun _ => hsubpub hMu, fun _ => hsubpub hMv, trivial,
+      fun _ f hf => by rw [eq_of_occurs_constTerm hd rfl hf]; exact hdpub,
+      fun _ f hf => by rw [eq_of_occurs_constTerm hd rfl hf]; exact hdpub, trivial⟩, trivial⟩
+  · dsimp only
+    rw [show ((⟨fun _ => ∅, {(dictTest hd (fun _ => Mu) (fun _ => Mv) (fun _ => Mu.subst θ)
+            (fun _ => Mv.subst θ)).dinst σ}, 0⟩ : PreConfig S α Bool).comp J.config).map
+          (fun _ : Unit => true)
+        = ⟨fun _ => ∅ ∪ J.config.names true,
+            dictTest hd (fun _ => dsubst σ Mu true) (fun _ => dsubst σ Mv true)
+                (fun _ => dsubst σ (Mu.subst θ) true) (fun _ => dsubst σ (Mv.subst θ) true)
+              ::ₘ J.config.running.map (Proc.map fun _ => true),
+            J.config.waiting.map (Proc.map fun _ => true)⟩ from by
+      simp only [PreConfig.comp, PreConfig.map, dinst_dictTest, map_dictTest,
+        Multiset.singleton_add, zero_add, Multiset.map_cons, Function.comp_def]]
+    exact barb_dictTest hd (fun _ => htrue) (fun _ => hinner)
 
 end MayTest
 
