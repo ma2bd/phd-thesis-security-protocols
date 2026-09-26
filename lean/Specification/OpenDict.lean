@@ -2801,28 +2801,6 @@ theorem replaceConsts_subst_of_varFinset {g : ∀ f : S.Op, Option (Term S α (S
   replaceConsts_subst_of_closed
     (fun f w hgf ς' => Term.subst_eq_self_of_closed (hg f w hgf) ς') t ς
 
-/-- Substituting does not change which variables a process binds. -/
-theorem Proc.boundVars_substVar {υ : S.Srt} (y : α υ) (t : Val S α ι υ) (P : Proc S α ι) :
-    (P.substVar y t).boundVars = P.boundVars := by
-  induction P with
-  | nil => rfl
-  | par P Q ihP ihQ => rw [Proc.substVar, boundVars, boundVars, ihP, ihQ]
-  | repl P ih => rw [Proc.substVar, boundVars, boundVars, ih]
-  | output u v P ih => rw [Proc.substVar, boundVars, boundVars, ih]
-  | ite u v P Q ihP ihQ => rw [Proc.substVar, boundVars, boundVars, ihP, ihQ]
-  | wait P ih => rw [Proc.substVar, boundVars, boundVars, ih]
-  | input u z P ih =>
-    rw [Proc.substVar]
-    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
-    · rw [ite_eq_left hz]
-      rfl
-    · rw [ite_eq_right hz, boundVars, boundVars, ih]
-  | new z P ih =>
-    rw [Proc.substVar]
-    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
-    · rw [ite_eq_left hz]
-    · rw [ite_eq_right hz, boundVars, boundVars, ih]
-
 /-- Substituting into the guarded test. -/
 theorem substVar_dictTest {hd : S.arity d = 0} {υ : S.Srt} (y : α υ) (t : Val S α Unit υ)
     {τ : S.Srt} (A B A' B' : Val S α Unit τ) :

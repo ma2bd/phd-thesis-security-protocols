@@ -208,6 +208,34 @@ def Proc.boundVars : Proc S α ι → Set (Sigma α)
   | .new x P => insert ⟨_, x⟩ P.boundVars
   | .wait P => P.boundVars
 
+section BoundVars
+
+variable [DecidableEq (Sigma α)]
+
+/-- Substituting does not change which variables a process binds. -/
+theorem Proc.boundVars_substVar {υ : S.Srt} (y : α υ) (t : Val S α ι υ) (P : Proc S α ι) :
+    (P.substVar y t).boundVars = P.boundVars := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => rw [Proc.substVar, boundVars, boundVars, ihP, ihQ]
+  | repl P ih => rw [Proc.substVar, boundVars, boundVars, ih]
+  | output u v P ih => rw [Proc.substVar, boundVars, boundVars, ih]
+  | ite u v P Q ihP ihQ => rw [Proc.substVar, boundVars, boundVars, ihP, ihQ]
+  | wait P ih => rw [Proc.substVar, boundVars, boundVars, ih]
+  | input u z P ih =>
+    rw [Proc.substVar]
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+    · rw [ite_eq_left hz]
+      rfl
+    · rw [ite_eq_right hz, boundVars, boundVars, ih]
+  | new z P ih =>
+    rw [Proc.substVar]
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+    · rw [ite_eq_left hz]
+    · rw [ite_eq_right hz, boundVars, boundVars, ih]
+
+end BoundVars
+
 /-- `Pσ`: a *simple* process instantiated by a substitution with double values. This is the
 thesis' `Pσ` of Lemma 3.9: `P` is what the attacker runs, `σ` records the messages it has
 received, and `Pσ` is the bi-process actually alongside `𝒦`. -/

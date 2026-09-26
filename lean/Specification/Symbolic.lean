@@ -274,6 +274,106 @@ def Proc.inst (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α ι)
 @[simp] theorem Proc.inst_wait (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α ι) :
     P.wait.inst ρ = (P.inst ρ).wait := rfl
 
+/-! ### Substituting and the variables of a process -/
+
+section SubstVars
+
+variable [DecidableEq (Sigma α)]
+
+/-- Substituting a value whose variables are allowed keeps the free variables allowed. -/
+theorem Val.vars_substVar_subset {V : Set (Sigma α)} {υ₀ : S.Srt} {x : α υ₀}
+    {t : Val S α ι υ₀} {τ : S.Srt} {u : Val S α ι τ}
+    (hu : Val.vars u ⊆ insert (⟨υ₀, x⟩ : Sigma α) V) (ht : Val.vars t ⊆ V) :
+    Val.vars (u.substVar x t) ⊆ V := by
+  intro p hp
+  obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+  simp only [Val.substVar, Finset.mem_coe, Term.varFinset_subst, Finset.mem_biUnion] at hi
+  obtain ⟨⟨ν, w⟩, hw, hpw⟩ := hi
+  by_cases hwx : (⟨ν, w⟩ : Sigma α) = ⟨υ₀, x⟩
+  · obtain ⟨rfl, hw'⟩ := Sigma.ext_iff.mp hwx
+    obtain rfl := eq_of_heq hw'
+    rw [Term.substVar_self] at hpw
+    exact ht (Set.mem_iUnion.mpr ⟨i, by simpa using hpw⟩)
+  · rw [Term.substVar_of_ne _ _ _ hwx] at hpw
+    obtain rfl : p = (⟨ν, w⟩ : Sigma α) := by simpa using hpw
+    rcases hu (Set.mem_iUnion.mpr ⟨i, by simpa using hw⟩) with h | h
+    · exact absurd h hwx
+    · exact h
+
+/-- The same for a process. -/
+theorem Proc.freeVars_substVar_subset {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀} :
+    ∀ {V : Set (Sigma α)} {P : Proc S α ι}, P.freeVars ⊆ insert (⟨υ₀, x⟩ : Sigma α) V →
+      Val.vars t ⊆ V → (P.substVar x t).freeVars ⊆ V := by
+  intro V P
+  induction P generalizing V with
+  | nil => intro _ _; exact fun p hp => absurd hp (by simp [Proc.substVar, Proc.freeVars])
+  | par P Q ihP ihQ =>
+    intro hP ht
+    rw [Proc.freeVars, Set.union_subset_iff] at hP
+    exact Set.union_subset (ihP hP.1 ht) (ihQ hP.2 ht)
+  | repl P ih => intro hP ht; exact ih hP ht
+  | input u y P ih =>
+    intro hP ht
+    rw [Proc.freeVars, Set.union_subset_iff] at hP
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [Proc.substVar, ite_eq_left hy, Proc.freeVars]
+      refine Set.union_subset (Val.vars_substVar_subset hP.1 ht) ?_
+      intro p hp
+      rcases hP.2 hp with h | h
+      · exact absurd (h ▸ hy) (by simpa using fun hc => hp.2 hc.symm)
+      · exact h
+    · rw [Proc.substVar, ite_eq_right hy, Proc.freeVars]
+      refine Set.union_subset (Val.vars_substVar_subset hP.1 ht) ?_
+      intro p hp
+      have hPsub : P.freeVars ⊆ insert (⟨υ₀, x⟩ : Sigma α) (insert (⟨_, y⟩ : Sigma α) V) := by
+        intro q hq
+        by_cases hqy : q = (⟨_, y⟩ : Sigma α)
+        · exact Set.mem_insert_of_mem _ (hqy ▸ Set.mem_insert _ _)
+        · rcases hP.2 ⟨hq, hqy⟩ with h | h
+          · exact h ▸ Set.mem_insert _ _
+          · exact Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ h)
+      have htsub : Val.vars t ⊆ insert (⟨_, y⟩ : Sigma α) V :=
+        ht.trans (Set.subset_insert _ _)
+      rcases ih hPsub htsub hp.1 with h | h
+      · exact absurd h hp.2
+      · exact h
+  | output u v P ih =>
+    intro hP ht
+    rw [Proc.freeVars, Set.union_subset_iff, Set.union_subset_iff] at hP
+    exact Set.union_subset (Set.union_subset (Val.vars_substVar_subset hP.1.1 ht)
+      (Val.vars_substVar_subset hP.1.2 ht)) (ih hP.2 ht)
+  | ite u v P Q ihP ihQ =>
+    intro hP ht
+    rw [Proc.freeVars, Set.union_subset_iff, Set.union_subset_iff, Set.union_subset_iff] at hP
+    exact Set.union_subset (Set.union_subset (Set.union_subset
+      (Val.vars_substVar_subset hP.1.1.1 ht) (Val.vars_substVar_subset hP.1.1.2 ht))
+      (ihP hP.1.2 ht)) (ihQ hP.2 ht)
+  | new y P ih =>
+    intro hP ht
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [Proc.substVar, ite_eq_left hy, Proc.freeVars]
+      intro p hp
+      rcases hP hp with h | h
+      · exact absurd (h ▸ hy) (by simpa using fun hc => hp.2 hc.symm)
+      · exact h
+    · rw [Proc.substVar, ite_eq_right hy, Proc.freeVars]
+      intro p hp
+      have hPsub : P.freeVars ⊆ insert (⟨υ₀, x⟩ : Sigma α) (insert (⟨_, y⟩ : Sigma α) V) := by
+        intro q hq
+        by_cases hqy : q = (⟨_, y⟩ : Sigma α)
+        · exact Set.mem_insert_of_mem _ (hqy ▸ Set.mem_insert _ _)
+        · rcases hP ⟨hq, hqy⟩ with h | h
+          · exact h ▸ Set.mem_insert _ _
+          · exact Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ h)
+      have htsub : Val.vars t ⊆ insert (⟨_, y⟩ : Sigma α) V :=
+        ht.trans (Set.subset_insert _ _)
+      rcases ih hPsub htsub hp.1 with h | h
+      · exact absurd h hp.2
+      · exact h
+  | wait P ih => intro hP ht; exact ih hP ht
+
+end SubstVars
+
 /-! ### Inverting an instantiation -/
 
 theorem Proc.eq_nil_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P : Proc S α ι}
@@ -673,5 +773,211 @@ theorem inst_of (K : PreConfig S α ι) : Inst E (.of K) (.of K) :=
   ⟨Term.idSubst, Sol_nil, by simp, by simp⟩
 
 end Inst
+
+/-! ### The conditions of §3.4.2 are an invariant -/
+
+@[simp] theorem PreConfig.mem_boundVars_iff {K : PreConfig S α ι} {p : Sigma α} :
+    p ∈ K.boundVars ↔
+      (∃ P ∈ K.running, p ∈ P.boundVars) ∨ ∃ P ∈ K.waiting, p ∈ P.boundVars := by
+  simp [PreConfig.boundVars]
+
+section WFStep
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+
+/-- A step binds no new variable. -/
+theorem SymbTransition.boundVars_subset {J J' : SymbConfig S α ι} (h : SymbTransition J J') :
+    J'.config.boundVars ⊆ J.config.boundVars := by
+  intro p hp
+  rw [PreConfig.mem_boundVars_iff] at hp ⊢
+  cases h with
+  | nil => exact hp.imp (fun ⟨R, hR, h⟩ => ⟨R, Multiset.mem_cons_of_mem hR, h⟩) id
+  | par =>
+    refine hp.imp (fun ⟨R, hR, h⟩ => ?_) id
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact ⟨_, Multiset.mem_cons_self _ _, Or.inl h⟩
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact ⟨_, Multiset.mem_cons_self _ _, Or.inr h⟩
+      · exact ⟨R, Multiset.mem_cons_of_mem hR, h⟩
+  | repl =>
+    refine hp.imp (fun ⟨R, hR, h⟩ => ?_) id
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact ⟨_, Multiset.mem_cons_self _ _, h⟩
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact ⟨_, Multiset.mem_cons_self _ _, h⟩
+      · exact ⟨R, Multiset.mem_cons_of_mem hR, h⟩
+  | comm =>
+    refine hp.imp (fun ⟨R, hR, h⟩ => ?_) id
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · refine ⟨_, Multiset.mem_cons_self _ _, ?_⟩
+      rw [Proc.boundVars_substVar] at h
+      exact Set.mem_insert_of_mem _ h
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact ⟨_, Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _), h⟩
+      · exact ⟨R, Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR), h⟩
+  | test_true =>
+    refine hp.imp (fun ⟨R, hR, h⟩ => ?_) id
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact ⟨_, Multiset.mem_cons_self _ _, Or.inl h⟩
+    · exact ⟨R, Multiset.mem_cons_of_mem hR, h⟩
+  | test_false =>
+    refine hp.imp (fun ⟨R, hR, h⟩ => ?_) id
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact ⟨_, Multiset.mem_cons_self _ _, Or.inr h⟩
+    · exact ⟨R, Multiset.mem_cons_of_mem hR, h⟩
+  | new hn hτ hfresh =>
+    refine hp.imp (fun ⟨R, hR, h⟩ => ?_) id
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · refine ⟨_, Multiset.mem_cons_self _ _, ?_⟩
+      rw [Proc.boundVars_substVar] at h
+      exact Set.mem_insert_of_mem _ h
+    · exact ⟨R, Multiset.mem_cons_of_mem hR, h⟩
+  | wait =>
+    rcases hp with ⟨R, hR, h⟩ | ⟨R, hR, h⟩
+    · exact Or.inl ⟨R, Multiset.mem_cons_of_mem hR, h⟩
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact Or.inl ⟨_, Multiset.mem_cons_self _ _, h⟩
+      · exact Or.inr ⟨R, hR, h⟩
+  | next hPa =>
+    rcases hp with ⟨R, hR, h⟩ | ⟨R, hR, h⟩
+    · exact Or.inr ⟨R, hR, h⟩
+    · exact absurd hR (by simp)
+  | recv hy hz hyz hyb hzb =>
+    refine hp.imp (fun ⟨R, hR, h⟩ => ?_) id
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · refine ⟨_, Multiset.mem_cons_self _ _, ?_⟩
+      rw [Proc.boundVars_substVar] at h
+      exact Set.mem_insert_of_mem _ h
+    · exact ⟨R, Multiset.mem_cons_of_mem hR, h⟩
+  | send hz hw hzw hzb hwb =>
+    refine hp.imp (fun ⟨R, hR, h⟩ => ?_) id
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact ⟨_, Multiset.mem_cons_self _ _, h⟩
+    · exact ⟨R, Multiset.mem_cons_of_mem hR, h⟩
+
+/-- A variable the system does not bind is not one the new items bind either, when they are
+fresh for the configuration. -/
+theorem SymbTransition.wf {J J' : SymbConfig S α ι} (h : SymbTransition J J')
+    (hwf : J.WF) : J'.WF := by
+  have hsub := h.boundVars_subset
+  cases h with
+  | @nil N Pe Pa Γ =>
+    exact ⟨hwf.sys, fun P hP => hwf.running P (Multiset.mem_cons_of_mem hP),
+      hwf.waiting, fun p hp => hwf.bound p (hsub hp)⟩
+  | @par N Pe Pa P Q Γ =>
+    refine ⟨hwf.sys, fun R hR => ?_, hwf.waiting, fun p hp => hwf.bound p (hsub hp)⟩
+    have hPQ := hwf.running _ (Multiset.mem_cons_self _ _)
+    rw [Proc.freeVars, Set.union_subset_iff] at hPQ
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hPQ.1
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hPQ.2
+      · exact hwf.running _ (Multiset.mem_cons_of_mem hR)
+  | @repl N Pe Pa P Γ =>
+    refine ⟨hwf.sys, fun R hR => ?_, hwf.waiting, fun p hp => hwf.bound p (hsub hp)⟩
+    have hPQ := hwf.running _ (Multiset.mem_cons_self _ _)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hPQ
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hPQ
+      · exact hwf.running _ (Multiset.mem_cons_of_mem hR)
+  | @comm N Pe Pa τ υ u v x t P Q Γ =>
+    have hin := hwf.running _ (Multiset.mem_cons_self _ _)
+    have hout := hwf.running _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    rw [Proc.freeVars, Set.union_subset_iff] at hin
+    rw [Proc.freeVars, Set.union_subset_iff, Set.union_subset_iff] at hout
+    refine ⟨hwf.sys.snoc (by simp [Item.bound]) ?_, fun R hR => ?_, fun R hR => ?_,
+      fun p hp => ?_⟩
+    · exact Set.union_subset hin.1 hout.1.1
+    · have hP : P.freeVars ⊆ insert (⟨υ, x⟩ : Sigma α) (csDed Γ) := fun q hq => by
+        by_cases hqx : q = (⟨υ, x⟩ : Sigma α)
+        · exact hqx ▸ Set.mem_insert _ _
+        · exact Set.mem_insert_of_mem _ (hin.2 ⟨hq, hqx⟩)
+      rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact (Proc.freeVars_substVar_subset hP hout.1.2).trans (by simp)
+      · rcases Multiset.mem_cons.mp hR with rfl | hR
+        · exact hout.2.trans (by simp)
+        · exact (hwf.running _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))).trans
+            (by simp)
+    · exact (hwf.waiting R hR).trans (by simp)
+    · simpa using hwf.bound p (hsub hp)
+  | @test_true N Pe Pa τ u v P Q Γ =>
+    have hite := hwf.running _ (Multiset.mem_cons_self _ _)
+    rw [Proc.freeVars, Set.union_subset_iff, Set.union_subset_iff, Set.union_subset_iff] at hite
+    refine ⟨hwf.sys.snoc (by simp [Item.bound]) (Set.union_subset hite.1.1.1 hite.1.1.2),
+      fun R hR => ?_, fun R hR => (hwf.waiting R hR).trans (by simp),
+      fun p hp => by simpa using hwf.bound p (hsub hp)⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hite.1.2.trans (by simp)
+    · exact (hwf.running _ (Multiset.mem_cons_of_mem hR)).trans (by simp)
+  | @test_false N Pe Pa τ u v P Q Γ =>
+    have hite := hwf.running _ (Multiset.mem_cons_self _ _)
+    rw [Proc.freeVars, Set.union_subset_iff, Set.union_subset_iff, Set.union_subset_iff] at hite
+    refine ⟨hwf.sys.snoc (by simp [Item.bound]) (Set.union_subset hite.1.1.1 hite.1.1.2),
+      fun R hR => ?_, fun R hR => (hwf.waiting R hR).trans (by simp),
+      fun p hp => by simpa using hwf.bound p (hsub hp)⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hite.2.trans (by simp)
+    · exact (hwf.running _ (Multiset.mem_cons_of_mem hR)).trans (by simp)
+  | @new N Pe Pa τ x P Γ n hn hτ hfresh =>
+    have hnew := hwf.running _ (Multiset.mem_cons_self _ _)
+    refine ⟨hwf.sys, fun R hR => ?_, hwf.waiting, fun p hp => hwf.bound p (hsub hp)⟩
+    have hP : P.freeVars ⊆ insert (⟨τ, x⟩ : Sigma α) (csDed Γ) := fun q hq => by
+      by_cases hqx : q = (⟨τ, x⟩ : Sigma α)
+      · exact hqx ▸ Set.mem_insert _ _
+      · exact Set.mem_insert_of_mem _ (hnew ⟨hq, hqx⟩)
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · refine Proc.freeVars_substVar_subset hP ?_
+      intro q hq
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hq
+      simp [nameTerm] at hi
+    · exact hwf.running _ (Multiset.mem_cons_of_mem hR)
+  | @wait N Pe Pa P Γ =>
+    refine ⟨hwf.sys, fun R hR => hwf.running _ (Multiset.mem_cons_of_mem hR), fun R hR => ?_,
+      fun p hp => hwf.bound p (hsub hp)⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hwf.running (Proc.wait R) (Multiset.mem_cons_self _ _)
+    · exact hwf.waiting R hR
+  | @next N Pe Pa Γ hPa =>
+    exact ⟨hwf.sys, hwf.waiting, by simp, fun p hp => hwf.bound p (hsub hp)⟩
+  | @recv N Pe Pa τ υ u x y z P Γ hy hz hyz hyb hzb =>
+    have hin := hwf.running _ (Multiset.mem_cons_self _ _)
+    rw [Proc.freeVars, Set.union_subset_iff] at hin
+    have hwfS := sysWF_append_recv hwf.sys hy hz hyz hin.1
+    have hded : csDed Γ ⊆ csDed (Γ ++ [Item.ded y, Item.ded z,
+        Item.eq (fun _ => (Term.var z : Term S α τ)) u]) := csDed_mono
+    have hyded : (⟨υ, y⟩ : Sigma α) ∈ csDed (Γ ++ [Item.ded y, Item.ded z,
+        Item.eq (fun _ => (Term.var z : Term S α τ)) u]) :=
+      List.mem_map.mpr ⟨Item.ded y, by simp, rfl⟩
+    refine ⟨hwfS, fun R hR => ?_, fun R hR => (hwf.waiting R hR).trans hded, fun p hp => ?_⟩
+    · have hP : P.freeVars ⊆ insert (⟨υ, x⟩ : Sigma α)
+          (csDed (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u])) := fun q hq => by
+        by_cases hqx : q = (⟨υ, x⟩ : Sigma α)
+        · exact hqx ▸ Set.mem_insert _ _
+        · exact Set.mem_insert_of_mem _ (hded (hin.2 ⟨hq, hqx⟩))
+      rcases Multiset.mem_cons.mp hR with rfl | hR
+      · refine Proc.freeVars_substVar_subset hP fun q hq => ?_
+        obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hq
+        obtain rfl : q = (⟨υ, y⟩ : Sigma α) := by simpa [eq_comm] using hi
+        exact hyded
+      · exact (hwf.running _ (Multiset.mem_cons_of_mem hR)).trans hded
+    · simp only [csBound_append, Set.mem_union, not_or]
+      exact ⟨hwf.bound p (hsub hp), not_mem_csBound_recv
+        (fun hc => hyb (hc ▸ hsub hp)) (fun hc => hzb (hc ▸ hsub hp))⟩
+  | @send N Pe Pa τ υ u t z w Q Γ hz hw hzw hzb hwb =>
+    have hout := hwf.running _ (Multiset.mem_cons_self _ _)
+    rw [Proc.freeVars, Set.union_subset_iff, Set.union_subset_iff] at hout
+    have hwfS := sysWF_append_send hwf.sys hz hw hzw hout.1.1 hout.1.2
+    have hded : csDed Γ ⊆ csDed (Γ ++ [Item.ded z,
+        Item.eq (fun _ => (Term.var z : Term S α τ)) u, Item.pub w t]) := csDed_mono
+    refine ⟨hwfS, fun R hR => ?_, fun R hR => (hwf.waiting R hR).trans hded, fun p hp => ?_⟩
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hout.2.trans hded
+      · exact (hwf.running _ (Multiset.mem_cons_of_mem hR)).trans hded
+    · simp only [csBound_append, Set.mem_union, not_or]
+      exact ⟨hwf.bound p (hsub hp), not_mem_csBound_send
+        (fun hc => hzb (hc ▸ hsub hp)) (fun hc => hwb (hc ▸ hsub hp))⟩
+
+end WFStep
 
 end Specification
