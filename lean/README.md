@@ -654,10 +654,15 @@ equivalences of §3.1.3 coincide. Three implications are `equiv_incl`; the fourt
 `hiddenOffline_diffEquiv_of_mayEquiv`, which turns a failure of the diff-equivalence into a
 may-test that separates the two projections (`exists_barb_and_not_barb`).
 
-The write-up follows: Proposition 3.6's proof moves to §3.3 as a corollary of local soundness, both
-normal-form displays of the sketch go, the `new y₁ … new yₙ` goes with them — fresh public constants
-do its work — and Definition 3.9's `d` gains two conditions the thesis does not state: its sort must
-be the sort of the test, and it must be fresh for the may-test itself, not only for the protocol.
+**The write-up is done** (`these/specification.tex`, rebuilt with `make` in `these/`). Proposition
+3.6's proof in §3.2 is now three lines — it cites the may-test — and the construction of that
+may-test has moved to §3.3, where it is the second item of Lemma 3.11, sharing its induction. Both
+normal-form displays of the old sketch are gone, and with them the `new y₁ … new yₙ`: fresh public
+constants do its work. The signal's two conditions are stated and justified where the constant is
+chosen — its sort is the sort of the test, and it is fresh for `C_L` and the constants `e_z` as well
+as for `P`, with the counterexample that shows why — as are the two points the negative half rests
+on, the pairwise distinctness of the published names and the restriction of `θ` to the values
+published since the phase change. Nothing downstream renumbers: Lemma 3.11 is still 3.11.
 
 **Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
 Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
