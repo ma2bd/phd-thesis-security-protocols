@@ -166,6 +166,38 @@ theorem exists_fresh_pubConst (hinf : PubConstsInfinite S) (F : Finset S.Op) (τ
         (fun a _ b _ hab => Subtype.ext hab))
   exact ⟨c.1, c.2.1, c.2.2.1, c.2.2.2, fun hmem => hc (Finset.mem_preimage.mpr hmem)⟩
 
+/-- **One fresh public constant per variable**, of the right sort, pairwise distinct and outside a
+given finite set of symbols. This is what lets a public process stand in for a family of names it
+would otherwise have to create. -/
+theorem exists_fresh_pubConsts [DecidableEq (Sigma α)] (hinf : PubConstsInfinite S)
+    (F : Finset S.Op) (c₀ : S.Op) (D : Finset (Sigma α)) :
+    ∃ e : Sigma α → S.Op, (∀ z ∈ D, Kinds.Pub (e z) ∧ S.arity (e z) = 0 ∧
+        S.resSort (e z) = z.1 ∧ e z ∉ F) ∧ ∀ z ∈ D, ∀ w ∈ D, e z = e w → z = w := by
+  classical
+  induction D using Finset.induction_on with
+  | empty => exact ⟨fun _ => c₀, by simp, by simp⟩
+  | insert a s ha ih =>
+    obtain ⟨e, he, hinj⟩ := ih
+    obtain ⟨c, hcpub, hcar, hcsort, hcF⟩ := exists_fresh_pubConst hinf (F ∪ s.image e) a.1
+    refine ⟨Function.update e a c, fun z hz => ?_, fun z hz w hw hzw => ?_⟩
+    · by_cases hza : z = a
+      · subst hza
+        rw [Function.update_self]
+        exact ⟨hcpub, hcar, hcsort, fun hc => hcF (Finset.mem_union_left _ hc)⟩
+      · rw [Function.update_of_ne hza]
+        exact he z ((Finset.mem_insert.mp hz).resolve_left hza)
+    · by_cases hza : z = a <;> by_cases hwa : w = a
+      · rw [hza, hwa]
+      · rw [hza, Function.update_self, Function.update_of_ne hwa] at hzw
+        exact absurd (hzw ▸ Finset.mem_union_right F (Finset.mem_image_of_mem e
+          ((Finset.mem_insert.mp hw).resolve_left hwa))) hcF
+      · rw [hwa, Function.update_self, Function.update_of_ne hza] at hzw
+        exact absurd (hzw.symm ▸ Finset.mem_union_right F (Finset.mem_image_of_mem e
+          ((Finset.mem_insert.mp hz).resolve_left hza))) hcF
+      · rw [Function.update_of_ne hza, Function.update_of_ne hwa] at hzw
+        exact hinj z ((Finset.mem_insert.mp hz).resolve_left hza) w
+          ((Finset.mem_insert.mp hw).resolve_left hwa) hzw
+
 /-- A public term: neither names nor private symbols occur in it (§3.1.1). -/
 def PubTerm {τ : S.Srt} (t : Term S α τ) : Prop := ∀ f, Occurs f t → Kinds.Pub f
 
