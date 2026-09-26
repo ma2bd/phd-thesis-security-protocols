@@ -655,10 +655,39 @@ Two things this made explicit that the thesis does not mention.
   has to be said about the names already there at the phase change, which is why `SndEmitting` and
   `DictPostInv` are indexed by that name context `N₀`.
 
-What is left of the negative half is the **establishment**: that the may-test the construction
-produces satisfies `DictPre`. This is where the bookkeeping the invariant was designed to avoid has
-to be done once — the pre-phase substitutions, which apply to both halves of the test alike, and the
-post-phase ones, which put a name where the inner half has a constant and so extend the replacement.
+### From the shape to the run
+
+The bookkeeping the invariant was designed to avoid is done once, in `dictPost_of_dictState`. The
+shape `DictSh` carries the substitution `θ` whose fresh constants the inner half of the test holds,
+and `DictState` carries, alongside it, the replacement `g` turning the names received so far back
+into those constants. `exists_repl_substVar` is the computation behind one reception: the name goes
+into the outer half, `g` gains it, and the inner half is left as it was — or, when `θ` replaces
+nothing at that variable, the name goes into both halves and `g` is unchanged, which is why the name
+must be one `g` does not already move. `dictPost_of_dictState` then reads the guarded test's
+implication off `conv_subst` and `conv_replaceConsts`.
+
+For `θ` to leave alone the values known *before* the phase change — without which the outer test
+could succeed where the inner one fails, and the may-test would signal against the second projection
+too — the shape has to see which those are. That is why `ShapeSpec` now indexes shapes by the history
+and its domain: the values known before the phase change are exactly the *diagonal* ones, and the
+base case takes `Dv.filter (Val.Diag ∘ σ)` for them instead of the `Dpre` the invariant carried.
+
+### A correction to Definition 3.9: `d` has to be fresh for the *attacker*
+
+The thesis takes `d` to be "une constante publique libre fraîche" without saying what it is fresh
+for. Freshness for the protocol is not enough: if `d` occurs in a channel of the may-test's own
+prefixes, the may-test can signal against the second projection and prove nothing. Concretely, with
+`f(a, w) = w` and `f(b, w) = c` in the theory, a prefix emitting on `f(y, d)` is legitimate — in the
+run the construction follows, `y` holds `b` and the channel is `=ᴱ c` — but in *another* run `y`
+holds `a` and the channel is `=ᴱ d`, which is the signal. The same goes for the messages it sends:
+one carrying `d` puts `d` into the protocol's residual.
+
+So `d` must avoid the whole may-test bar its signal, and the terms of the prefixes come from the
+open run's deducibility derivations, which may use `d` freely — it is a public constant. The order
+of the thesis' own proof is the fix: Lemma 3.11 first, `d` chosen afterwards. In these terms, the
+construction has to yield the prefixes as a *context*, with the base plugged in after `d` is chosen;
+`AttacksTo` and `exists_waitShape_of_openTransitions` then quantify over the base instead of
+carrying it. That is what remains to be done before Proposition 3.6 assembles.
 
 The write-up follows once that is closed: Proposition 3.6's proof moves to §3.3 as a corollary of
 local soundness, both normal-form displays of the sketch go, the `new y₁ … new yₙ` goes with them —
