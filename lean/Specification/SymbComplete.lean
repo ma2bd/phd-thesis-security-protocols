@@ -24,7 +24,16 @@ namespace Specification
 
 open Preliminaires
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+variable {S : Signature} {α : S.Srt → Type} {ι ι' : Type}
+
+/-- Reading a double equality in one component. -/
+theorem eqv_proj_iff {E : Rules S α} (i : ι) {τ : S.Srt} (a b : Val S α ι τ) :
+    Val.Eqv E (Val.map (fun _ : Unit => i) a) (Val.map (fun _ : Unit => i) b) ↔
+      Conv E (a i) (b i) :=
+  ⟨fun h => h (), fun h _ => h⟩
+
+theorem conv_comm {τ : S.Srt} {a b : Term S α τ} : Conv E a b ↔ Conv E b a :=
+  ⟨fun h => h.symm, fun h => h.symm⟩
 
 /-! ## The instantiated frame is what the attacker knows -/
 
@@ -68,6 +77,17 @@ theorem deducible_frameKnows_iff {Γ : CSystem S α ι} (hwf : SysWF Γ) {τ : S
 end Frame
 
 /-! ## A constraint the two projections disagree on -/
+
+/-- A value the two components disagree on gives two conditions that are not equivalent. -/
+theorem not_iff_of_div {τ : S.Srt} {a b : Val S α Bool τ} (h : Val.Div E a b) :
+    ¬ (Conv E (a true) (b true) ↔ Conv E (a false) (b false)) := by
+  obtain ⟨hne, hnn⟩ := h
+  rcases Classical.not_forall.mp hne with ⟨i, hi⟩
+  rcases Classical.not_forall.mp hnn with ⟨j, hj⟩
+  rw [not_not] at hj
+  rcases Bool.eq_false_or_eq_true i with rfl | rfl <;>
+    rcases Bool.eq_false_or_eq_true j with rfl | rfl <;> simp_all
+
 
 section Div
 
@@ -140,6 +160,12 @@ theorem symbDiverges_of_not_cEquiv [Nonempty S.Srt] [∀ τ : S.Srt, Infinite (�
     (h : ¬ CEquiv E (csFst J.sys) (csSnd J.sys)) : SymbDiverges E J :=
   fun hSe => h (hSe.cEquiv hinf)
 
+/-- Two projections whose solutions differ are not equivalent. -/
+theorem not_cEquiv_of_iff {Γ : CSystem S α Bool} {p : Bool → Prop}
+    (hsol : ∀ i, Sol E (csProj i Γ) θ ↔ p i) (hne : ¬ (p true ↔ p false)) :
+    ¬ CEquiv E (csFst Γ) (csSnd Γ) := fun hEq =>
+  hne (((hsol true).symm.trans (hEq θ)).trans (hsol false))
+
 /-! ### The system a (recv) or a (send) step appends -/
 
 end Div
@@ -211,16 +237,35 @@ theorem sol_proj_append_recv (i : ι) {Γ : CSystem S α ι} {τ υ : S.Srt} {u 
     refine ⟨⟨⟨hsol, hry⟩, hrz⟩, fun _ => ?_⟩
     simpa [dsubst, ← fo_map, mapSubst] using h
 
+/-- What a (send) step demands in one component. The published message adds nothing: a `pub`
+item constrains no recipe. -/
+theorem sol_proj_append_send (i : ι) {Γ : CSystem S α ι} {τ υ : S.Srt} {u : Val S α ι τ}
+    {t : Val S α ι υ} {z : α τ} {w : α υ} (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ)
+    (hu : Val.vars u ⊆ csDed Γ) (hrz : Recipe Γ (θ τ z)) (hsol : Sol E (csProj i Γ) θ) :
+    Sol E (csProj i (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u, Item.pub w t])) θ ↔
+      Conv E (dsubst (fo θ Γ) (θ τ z) i) (Val.isubst (fo θ Γ) u i) := by
+  have hsplit : csProj i (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u, Item.pub w t]) =
+      ((csProj i Γ ++ [Item.ded z]) ++
+          [Item.eq (fun _ => .var z) (Val.map (fun _ : Unit => i) u)]) ++
+        [Item.pub w (Val.map (fun _ : Unit => i) t)] := by
+    simp [csProj, csMap, Item.map, Val.map]
+  have hue : Val.isubst (fo θ (csProj i Γ ++ [Item.ded z])) (Val.map (fun _ : Unit => i) u)
+      = Val.map (fun _ : Unit => i) (Val.isubst (fo θ Γ) u) := by
+    rw [isubst_append_of_not_mem (Δ := [Item.ded z]) fun p hp hpb => ?_]
+    · rw [← fo_map, isubst_proj]; rfl
+    · have hpd : p ∈ csDed Γ := hu (Val.vars_map _ u hp)
+      have : p = ⟨τ, z⟩ := by simpa [csBound, Item.bound, eq_comm] using hpb
+      exact hz (this ▸ csDed_subset_csBound Γ hpd)
+  rw [hsplit, Sol_snoc, Sol_snoc, Sol_snoc, ItemOk, ItemOk, ItemOk, isubst_var, hue,
+    fo_append_ded, updSubst_self, Recipe_csProj, ← fo_map, dsubst_mapSubst, eqv_proj_iff]
+  simp only [and_true]
+  exact ⟨fun h => h.2, fun h => ⟨⟨hsol, hrz⟩, h⟩⟩
+
 end AppendRecipe
 
 /-! ## Lemma 3.13(1): an open divergence is matched symbolically -/
 
 section Complete
-
-theorem eqv_proj_iff {E : Rules S α} (i : ι) {τ : S.Srt} (a b : Val S α ι τ) :
-    Val.Eqv E (Val.map (fun _ : Unit => i) a) (Val.map (fun _ : Unit => i) b) ↔
-      Conv E (a i) (b i) :=
-  ⟨fun h => h (), fun h _ => h⟩
 
 variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
   {θ : Subst S α α}
@@ -248,6 +293,111 @@ theorem symbDiverges_of_recipe_div {Γ : CSystem S α Bool} {τ : S.Srt} {M N : 
       exact ((key.mpr ⟨hsol' false, hM, hN, h⟩).2.2.2)
   rcases Bool.eq_false_or_eq_true i with rfl | rfl <;>
     rcases Bool.eq_false_or_eq_true j with rfl | rfl <;> simp_all
+
+variable [DecidableEq S.Op] [Nonempty S.Srt]
+
+/-- **Lemma 3.13(1)**: an open divergence of `ℐ ≼ 𝒥` is matched by a symbolic one. -/
+theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α Bool}
+    {J : SymbConfig S α Bool} (hwf : J.WF) (h : Inst E I J) (hdiv : OpenDiverges E I) :
+    SymbDivergesStar E J := by
+  obtain ⟨θ, hsol, hcfg, hknows⟩ := h
+  obtain ⟨K, D⟩ := I
+  obtain ⟨⟨N, Pe, Pa⟩, Γ⟩ := J
+  dsimp only at hcfg hknows
+  simp only [PreConfig.inst] at hcfg
+  have hsolp : ∀ i : Bool, Sol E (csProj i Γ) θ := Sol_iff_forall_proj.mp hsol
+  cases hdiv with
+  | @static K' D' τ u v hu hv hdv =>
+    rw [hknows] at hu hv
+    obtain ⟨M, hM, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hu
+    obtain ⟨M', hM', rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hv
+    exact ⟨_, .refl, symbDiverges_of_recipe_div hsol hM hM' hdv⟩
+  | @inner K' D' hd =>
+    cases hd with
+    | @comm N₁ Pe₁ Pa₁ τ υ u₁ v₁ x t₁ P₁ Q₁ hdv =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨-, hPe, -⟩ := hcfg
+      obtain ⟨Pin, rest, rfl, hPin, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨Pout, rest', rfl, hPout, -⟩ := exists_cons_of_map_eq_cons hrest
+      obtain ⟨u, P₀, rfl, hu, -⟩ := Proc.exists_input_of_vmap hPin
+      obtain ⟨v, t, Q₀, rfl, hv, -, -⟩ := Proc.exists_output_of_vmap hPout
+      exact ⟨_, .single SymbTransition.comm, symbDiverges_of_not_cEquiv hinf
+        (not_cEquiv_append_eq hsol (by rw [hu, hv]; exact hdv))⟩
+    | @test N₁ Pe₁ Pa₁ τ u₁ v₁ P₁ Q₁ hdv =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨-, hPe, -⟩ := hcfg
+      obtain ⟨Pite, rest, rfl, hPite, -⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨u, v, P₀, Q₀, rfl, hu, hv, -, -⟩ := Proc.exists_ite_of_vmap hPite
+      exact ⟨_, .single SymbTransition.test_true, symbDiverges_of_not_cEquiv hinf
+        (not_cEquiv_append_eq hsol (by rw [hu, hv]; exact hdv))⟩
+  | @recv N₁ Pe₁ Pa₁ D₁ τ υ u₁ v x P₁ hvded hdv =>
+    rw [PreConfig.mk.injEq] at hcfg
+    obtain ⟨-, hPe, -⟩ := hcfg
+    obtain ⟨Pin, rest, rfl, hPin, -⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨u, P₀, rfl, hu, -⟩ := Proc.exists_input_of_vmap hPin
+    rw [hknows] at hvded
+    obtain ⟨M, hM, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hvded
+    obtain ⟨y, hy, -⟩ := exists_fresh_one (α := α) (ι := Bool) υ Γ ∅
+    obtain ⟨z, hz, hzy⟩ := exists_fresh_one (α := α) (ι := Bool) τ Γ {⟨υ, y⟩}
+    obtain ⟨c, hcpub, hcar, hcsort, -, -⟩ := exists_fresh_freeConst hinf ∅ υ
+    have hyz : (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩ := fun hc => hzy (by simp [hc])
+    set θ' := updRecipe (updRecipe θ y (constTerm hcar hcsort)) z M with hθ'
+    have hθz : θ' τ z = M := by rw [hθ', updRecipe_self]
+    have hθy : θ' υ y = constTerm hcar hcsort := by
+      rw [hθ', updRecipe_of_ne _ _ _ _ hyz, updRecipe_self]
+    have hagree : ∀ (ν : S.Srt) (w : α ν), (⟨ν, w⟩ : Sigma α) ∈ csDed Γ → θ ν w = θ' ν w := by
+      intro ν w hw
+      have hwz : (⟨ν, w⟩ : Sigma α) ≠ ⟨τ, z⟩ := fun hc =>
+        hz (hc ▸ csDed_subset_csBound Γ hw)
+      have hwy : (⟨ν, w⟩ : Sigma α) ≠ ⟨υ, y⟩ := fun hc =>
+        hy (hc ▸ csDed_subset_csBound Γ hw)
+      rw [hθ', updRecipe_of_ne _ _ _ _ hwz, updRecipe_of_ne _ _ _ _ hwy]
+    have hfo : fo θ' Γ = fo θ Γ := (fo_congr hagree).symm
+    have hsolp' : ∀ i : Bool, Sol E (csProj i Γ) θ' := fun i =>
+      (Sol_congr (Γ := csProj i Γ) (by simpa using hagree)).mp (hsolp i)
+    have huvars : Val.vars u ⊆ csDed Γ := fun p hp =>
+      hwf.running _ (Multiset.mem_cons_self _ _) (by
+        simp only [Proc.freeVars]; exact Or.inl hp)
+    have hry : Recipe Γ (θ' υ y) := by
+      rw [hθy]
+      exact ⟨fun g hg => eq_of_occurs_constTerm hcar hcsort hg ▸ hcpub, by simp⟩
+    have hrz : Recipe Γ (θ' τ z) := by rw [hθz]; exact hM
+    refine ⟨_, .single (SymbTransition.recv hy hz hyz), symbDiverges_of_not_cEquiv hinf ?_⟩
+    refine not_cEquiv_of_iff (θ := θ')
+      (p := fun i => Conv E (dsubst (fo θ Γ) M i) (Val.isubst (fo θ Γ) u i)) (fun i => ?_) ?_
+    · rw [sol_proj_append_recv i hy hz huvars hry hrz (hsolp' i), hfo, hθz]
+    · rw [hu]
+      exact fun hiff => not_iff_of_div hdv (conv_comm.trans (hiff.trans conv_comm))
+  | @send N₁ Pe₁ Pa₁ D₁ τ υ u₁ v t₁ P₁ hvded hdv =>
+    rw [PreConfig.mk.injEq] at hcfg
+    obtain ⟨-, hPe, -⟩ := hcfg
+    obtain ⟨Pout, rest, rfl, hPout, -⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨u, t, Q₀, rfl, hu, -, -⟩ := Proc.exists_output_of_vmap hPout
+    rw [hknows] at hvded
+    obtain ⟨M, hM, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hvded
+    obtain ⟨z, hz, -⟩ := exists_fresh_one (α := α) (ι := Bool) τ Γ ∅
+    obtain ⟨w, hw, hwz⟩ := exists_fresh_one (α := α) (ι := Bool) υ Γ {⟨τ, z⟩}
+    have hzw : (⟨τ, z⟩ : Sigma α) ≠ ⟨υ, w⟩ := fun hc => hwz (by simp [hc])
+    set θ' := updRecipe θ z M with hθ'
+    have hθz : θ' τ z = M := by rw [hθ', updRecipe_self]
+    have hagree : ∀ (ν : S.Srt) (x : α ν), (⟨ν, x⟩ : Sigma α) ∈ csDed Γ → θ ν x = θ' ν x := by
+      intro ν x hx
+      have hxz : (⟨ν, x⟩ : Sigma α) ≠ ⟨τ, z⟩ := fun hc =>
+        hz (hc ▸ csDed_subset_csBound Γ hx)
+      rw [hθ', updRecipe_of_ne _ _ _ _ hxz]
+    have hfo : fo θ' Γ = fo θ Γ := (fo_congr hagree).symm
+    have hsolp' : ∀ i : Bool, Sol E (csProj i Γ) θ' := fun i =>
+      (Sol_congr (Γ := csProj i Γ) (by simpa using hagree)).mp (hsolp i)
+    have huvars : Val.vars u ⊆ csDed Γ := fun p hp =>
+      hwf.running _ (Multiset.mem_cons_self _ _) (by
+        simp only [Proc.freeVars]; exact Or.inl (Or.inl hp))
+    have hrz : Recipe Γ (θ' τ z) := by rw [hθz]; exact hM
+    refine ⟨_, .single (SymbTransition.send hz hw hzw), symbDiverges_of_not_cEquiv hinf ?_⟩
+    refine not_cEquiv_of_iff (θ := θ')
+      (p := fun i => Conv E (dsubst (fo θ Γ) M i) (Val.isubst (fo θ Γ) u i)) (fun i => ?_) ?_
+    · rw [sol_proj_append_send i hz huvars hrz (hsolp' i), hfo, hθz]
+    · rw [hu]
+      exact fun hiff => not_iff_of_div hdv (conv_comm.trans (hiff.trans conv_comm))
 
 end Complete
 

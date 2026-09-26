@@ -614,6 +614,20 @@ section Pars
     csPars (csMap f Γ) = csPars Γ := by
   simp only [csPars, csMap, List.map_map, Function.comp_def, Item.par_map]
 
+@[simp] theorem Item.dedVar_map (f : ι' → ι) (it : Item S α ι) :
+    Item.dedVar (Item.map f it) = Item.dedVar it := by cases it <;> rfl
+
+@[simp] theorem csDed_csMap (f : ι' → ι) (Γ : CSystem S α ι) :
+    csDed (csMap f Γ) = csDed Γ := by
+  simp only [csDed, csMap, List.map_map, Function.comp_def, Item.dedVar_map]
+
+@[simp] theorem Item.bound_map (f : ι' → ι) (it : Item S α ι) :
+    Item.bound (Item.map f it) = Item.bound it := by cases it <;> rfl
+
+@[simp] theorem csBound_csMap (f : ι' → ι) (Γ : CSystem S α ι) :
+    csBound (csMap f Γ) = csBound Γ := by
+  simp only [csBound, csMap, List.map_map, Function.comp_def, Item.bound_map]
+
 /-- The `i`-th component of a system, as a simple system. -/
 abbrev csProj (i : ι) (Γ : CSystem S α ι) : CSystem S α Unit := csMap (fun _ => i) Γ
 
@@ -807,6 +821,15 @@ theorem updRecipe_of_ne (θ : Subst S α α) {υ₀ υ : S.Srt} (x : α υ₀) (
   simp [updRecipe, h]
 
 end Fresh
+
+/-- A variable of a given sort that a system does not bind, avoiding a finite set. -/
+theorem exists_fresh_one [∀ τ : S.Srt, Infinite (α τ)] (τ : S.Srt) (Γ : CSystem S α ι)
+    (F : Finset (Sigma α)) :
+    ∃ x : α τ, (⟨τ, x⟩ : Sigma α) ∉ csBound Γ ∧ (⟨τ, x⟩ : Sigma α) ∉ F := by
+  classical
+  obtain ⟨x, hx⟩ := Preliminaires.exists_fresh_var (csBoundFinset Γ ∪ F) τ
+  simp only [Finset.mem_union, mem_csBoundFinset, not_or] at hx
+  exact ⟨x, hx.1, hx.2⟩
 
 /-- Two distinct variables of a given sort, bound by neither system. -/
 theorem exists_fresh_two [∀ τ : S.Srt, Infinite (α τ)] (τ : S.Srt) (Γ₁ Γ₂ : CSystem S α ι) :
