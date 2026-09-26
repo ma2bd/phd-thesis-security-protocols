@@ -540,4 +540,95 @@ theorem exists_csFlip_not_sEquiv {Γ : CSystem S α Bool}
     exact main false true (by simp) hB hAt
 
 end Choice
+/-! ## Replaying a run without (test-2)
+
+The modified run keeps the processes of the original one, with two differences: where the
+original took an else branch and holds a `0`, the modified run either still holds the test, or
+holds the branch that (test-1) started. Neither ever takes part in a transition of the
+original run, so the running multisets agree up to junk on both sides, `0`s on the left. -/
+
+section Replay
+
+/-- The running processes agree up to junk, all of it `0` on the left. -/
+def RunSim (Pj Pk : Multiset (Proc S α ι)) : Prop :=
+  ∃ Core Jj Kj, Pj = Core + Jj ∧ Pk = Core + Kj ∧ ∀ P ∈ Jj, P = Proc.nil
+
+theorem RunSim.refl (P : Multiset (Proc S α ι)) : RunSim P P :=
+  ⟨P, 0, 0, by simp, by simp, by simp⟩
+
+theorem RunSim.cons {Pj Pk : Multiset (Proc S α ι)} (X : Proc S α ι) (h : RunSim Pj Pk) :
+    RunSim (X ::ₘ Pj) (X ::ₘ Pk) := by
+  obtain ⟨Core, Jj, Kj, hj, hk, hnil⟩ := h
+  exact ⟨X ::ₘ Core, Jj, Kj, by rw [hj]; simp [Multiset.cons_add], by
+    rw [hk]; simp [Multiset.cons_add], hnil⟩
+
+theorem RunSim.junk_left {Pj Pk : Multiset (Proc S α ι)} (h : RunSim Pj Pk) :
+    RunSim (Proc.nil ::ₘ Pj) Pk := by
+  obtain ⟨Core, Jj, Kj, hj, hk, hnil⟩ := h
+  refine ⟨Core, Proc.nil ::ₘ Jj, Kj, by rw [hj]; simp [Multiset.add_cons], hk, ?_⟩
+  intro P hP
+  rcases Multiset.mem_cons.mp hP with rfl | hP
+  · rfl
+  · exact hnil P hP
+
+theorem RunSim.junk_right {Pj Pk : Multiset (Proc S α ι)} (X : Proc S α ι)
+    (h : RunSim Pj Pk) : RunSim Pj (X ::ₘ Pk) := by
+  obtain ⟨Core, Jj, Kj, hj, hk, hnil⟩ := h
+  exact ⟨Core, Jj, X ::ₘ Kj, hj, by rw [hk]; simp [Multiset.add_cons], hnil⟩
+
+/-- A process the original run acts on, other than `0`, is one the modified run has too. -/
+theorem RunSim.cons_inv {X : Proc S α ι} {rest Pk : Multiset (Proc S α ι)}
+    (h : RunSim (X ::ₘ rest) Pk) (hX : X ≠ Proc.nil) :
+    ∃ Pk', Pk = X ::ₘ Pk' ∧ RunSim rest Pk' := by
+  obtain ⟨Core, Jj, Kj, hj, hk, hnil⟩ := h
+  have hXmem : X ∈ Core := by
+    have : X ∈ Core + Jj := by rw [← hj]; exact Multiset.mem_cons_self _ _
+    rcases Multiset.mem_add.mp this with h | h
+    · exact h
+    · exact absurd (hnil X h) hX
+  obtain ⟨Core', rfl⟩ := Multiset.exists_cons_of_mem hXmem
+  rw [Multiset.cons_add, Multiset.cons_inj_right] at hj
+  exact ⟨Core' + Kj, by rw [hk, Multiset.cons_add], ⟨Core', Jj, Kj, hj, rfl, hnil⟩⟩
+
+/-- A `0` the original run consumes was either junk, or one the modified run has too. -/
+theorem RunSim.nil_inv {rest Pk : Multiset (Proc S α ι)}
+    (h : RunSim (Proc.nil ::ₘ rest) Pk) :
+    RunSim rest Pk ∨ ∃ Pk', Pk = Proc.nil ::ₘ Pk' ∧ RunSim rest Pk' := by
+  obtain ⟨Core, Jj, Kj, hj, hk, hnil⟩ := h
+  by_cases hmem : Proc.nil ∈ Core
+  · obtain ⟨Core', rfl⟩ := Multiset.exists_cons_of_mem hmem
+    rw [Multiset.cons_add, Multiset.cons_inj_right] at hj
+    exact Or.inr ⟨Core' + Kj, by rw [hk, Multiset.cons_add],
+      ⟨Core', Jj, Kj, hj, rfl, hnil⟩⟩
+  · have hJj : Proc.nil ∈ Jj := by
+      have : Proc.nil ∈ Core + Jj := by rw [← hj]; exact Multiset.mem_cons_self _ _
+      rcases Multiset.mem_add.mp this with h | h
+      · exact absurd h hmem
+      · exact h
+    obtain ⟨Jj', rfl⟩ := Multiset.exists_cons_of_mem hJj
+    rw [Multiset.add_cons, Multiset.cons_inj_right] at hj
+    exact Or.inl ⟨Core, Jj', Kj, hj, hk, fun P hP => hnil P (Multiset.mem_cons_of_mem hP)⟩
+
+/-- The systems: the modified run appends the rewriting of what the original run appends. -/
+def SimSys (p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop)
+    (Γ₀ Γ Δ : CSystem S α ι) : Prop :=
+  ∃ D, Γ = Γ₀ ++ D ∧ Δ = Γ₀ ++ csFlipFrom p Γ₀ D
+
+theorem SimSys.refl (p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop)
+    (Γ₀ : CSystem S α ι) : SimSys p Γ₀ Γ₀ Γ₀ :=
+  ⟨[], by simp, by simp [csFlipFrom]⟩
+
+theorem SimSys.append {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+    {Γ₀ Γ Δ : CSystem S α ι} (h : SimSys p Γ₀ Γ Δ) (it : Item S α ι) :
+    SimSys p Γ₀ (Γ ++ [it]) (Δ ++ flipItem (p Γ) it) := by
+  obtain ⟨D, rfl, rfl⟩ := h
+  exact ⟨D ++ [it], by simp, by rw [csFlipFrom_append]; simp⟩
+
+theorem SimSys.same {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+    {Γ₀ Γ Δ : CSystem S α ι} (h : SimSys p Γ₀ Γ Δ) {τ : S.Srt} (u v : Val S α ι τ) :
+    SimSys p Γ₀ (Γ ++ [Item.eq u v]) (Δ ++ [Item.eq u v]) := by
+  simpa using h.append (Item.eq u v)
+
+end Replay
+
 end Specification
