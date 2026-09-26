@@ -19,3 +19,5 @@ import Specification.Symbolic
 import Specification.SymbComplete
 import Specification.SymbSound
 import Specification.Positive
+import Specification.Access
+import Specification.Reductions
