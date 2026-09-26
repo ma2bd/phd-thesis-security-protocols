@@ -256,6 +256,9 @@ def Pub [Kinds S] {τ : S.Srt} (u : Val S α ι τ) : Prop := ∀ i, PubTerm (u 
 def NamesIn [Kinds S] (N : ι → Finset S.Op) {τ : S.Srt} (u : Val S α ι τ) : Prop :=
   ∀ i, Specification.NamesIn (N i) (u i)
 
+/-- No component contains the symbol `f`. -/
+def Avoids (f : S.Op) {τ : S.Srt} (u : Val S α ι τ) : Prop := ∀ i, ¬ Occurs f (u i)
+
 /-- A closed value: no component has a variable. -/
 def Closed [DecidableEq (Sigma α)] {τ : S.Srt} (u : Val S α ι τ) : Prop :=
   ∀ i, (u i).varFinset = ∅
@@ -586,6 +589,78 @@ theorem Closed.substVar {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀} (
   ClosedIn.substVar ht (by simpa using hP)
 
 end ClosedIn
+
+/-! ### Avoiding a symbol
+
+The may-test of Proposition 3.6 signals on a constant chosen fresh, and what makes that signal
+recognisable is that the rest of the system avoids the constant altogether.
+-/
+
+section Avoids
+
+variable {f : S.Op}
+
+/-- The symbol `f` occurs nowhere in the process. -/
+def Avoids (f : S.Op) : Proc S α ι → Prop
+  | .nil => True
+  | .par P Q => P.Avoids f ∧ Q.Avoids f
+  | .repl P => P.Avoids f
+  | .input u _ P => u.Avoids f ∧ P.Avoids f
+  | .output u v P => u.Avoids f ∧ v.Avoids f ∧ P.Avoids f
+  | .ite u v P Q => u.Avoids f ∧ v.Avoids f ∧ P.Avoids f ∧ Q.Avoids f
+  | .new _ P => P.Avoids f
+  | .wait P => P.Avoids f
+
+/-- Substituting a value that avoids `f` into a term that avoids `f`. -/
+theorem avoids_subst {τ : S.Srt} {t : Term S α τ} (ht : ¬ Occurs f t) {σ : Subst S α α}
+    (hσ : ∀ (υ : S.Srt) (x : α υ), ¬ Occurs f (σ υ x)) : ¬ Occurs f (t.subst σ) := by
+  intro hocc
+  rcases occurs_subst hocc with h | ⟨υ, x, h⟩
+  · exact ht h
+  · exact hσ υ x h
+
+variable [DecidableEq (Sigma α)]
+
+theorem Val.Avoids.substVar {τ υ₀ : S.Srt} {u : Val S α ι τ} (hu : u.Avoids f) {x : α υ₀}
+    {t : Val S α ι υ₀} (ht : t.Avoids f) : (u.substVar x t).Avoids f := by
+  intro i
+  refine avoids_subst (hu i) fun υ w => ?_
+  by_cases hw : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩
+  · obtain ⟨rfl, hw'⟩ := Sigma.mk.injEq .. ▸ hw
+    obtain rfl := eq_of_heq hw'
+    rw [Term.substVar_self]
+    exact ht i
+  · rw [Term.substVar_of_ne _ _ _ hw]
+    exact fun hc => Occurs.var_inv hc
+
+theorem Avoids.substVar {υ₀ : S.Srt} {x : α υ₀} {t : Val S α ι υ₀} (ht : t.Avoids f)
+    {P : Proc S α ι} (hP : P.Avoids f) : (P.substVar x t).Avoids f := by
+  induction P with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP hP.1, ihQ hP.2⟩
+  | repl P ih => exact ih hP
+  | output u v P ih =>
+    exact ⟨Val.Avoids.substVar hP.1 ht, Val.Avoids.substVar hP.2.1 ht, ih hP.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨Val.Avoids.substVar hP.1 ht, Val.Avoids.substVar hP.2.1 ht, ihP hP.2.2.1, ihQ hP.2.2.2⟩
+  | wait P ih => exact ih hP
+  | input u y P ih =>
+    rw [Proc.substVar]
+    refine ⟨Val.Avoids.substVar hP.1 ht, ?_⟩
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      exact hP.2
+    · rw [ite_eq_right hy]
+      exact ih hP.2
+  | new y P ih =>
+    rw [Proc.substVar]
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      exact hP
+    · rw [ite_eq_right hy]
+      exact ih hP
+
+end Avoids
 
 /-! ### Public processes and the names of a process -/
 

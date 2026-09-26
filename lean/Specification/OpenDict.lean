@@ -1819,4 +1819,44 @@ theorem SndEmitting.isName {Q : Proc S α Unit} (h : SndEmitting hc x Q) {υ σ'
 
 end SndPhase
 
+/-! ## The states of the may-test after the phase change
+
+The residual of the may-test is *not* its own shape with a substitution applied uniformly: the
+whole point of the test is that the outer half has received the protocol's values where the inner
+half has the fresh constants, so the two halves accumulate *different* substitutions. What is
+preserved is the pair, and `DictPost` records the only thing the argument needs of it — that the
+outer test succeeding forces the inner one to, which is what makes the else branch with the signal
+unreachable.
+-/
+
+section DictPost
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {d : S.Op}
+
+/-- A state of Proposition 3.6's may-test after the phase change: the receptions it has still to
+make, or the guarded test with the implication that blocks its else branch. The reception clause is
+quantified over the *names* the protocol can supply, which is what `SndEmitting.isName` provides. -/
+inductive DictPost (hd : S.arity d = 0) (E : Rules S α) : Proc S α Unit → Prop
+  | /-- Nothing left. -/
+    nil : DictPost hd E .nil
+  | /-- The inner test: its two sides agree, so the else branch cannot be taken. -/
+    inner {τ : S.Srt} {A B : Val S α Unit τ} (heq : Val.Eqv E A B) :
+      DictPost hd E (.ite A B .nil (signalProc hd))
+  | /-- The guarded test: if the outer sides agree then so do the inner ones. -/
+    test {τ : S.Srt} {A B A' B' : Val S α Unit τ}
+      (himp : Val.Eqv E A B → Val.Eqv E A' B') : DictPost hd E (dictTest hd A B A' B')
+  | /-- A reception, of whatever name the protocol publishes. -/
+    inp {τ υ : S.Srt} (u : Val S α Unit τ) (y : α υ) {Q : Proc S α Unit}
+      (h : ∀ (n : S.Op) (hn : Kinds.Nm n) (hτ : S.resSort n = υ),
+        DictPost hd E (Q.substVar y fun _ => nameTerm hn hτ)) :
+      DictPost hd E (.input u y Q)
+
+/-- **A state of the may-test is never an emission**, so it can never signal. -/
+theorem DictPost.not_output {hd : S.arity d = 0} {Q : Proc S α Unit} (h : DictPost hd E Q)
+    {τ υ : S.Srt} {u : Val S α Unit τ} {t : Val S α Unit υ} {R : Proc S α Unit} :
+    Q ≠ .output u t R := by
+  cases h <;> simp [dictTest, signalProc]
+
+end DictPost
+
 end Specification
