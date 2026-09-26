@@ -2973,39 +2973,6 @@ theorem DictState.substVar {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α α
     rw [Proc.boundVars_substVar]
     exact hy'
 
-variable [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
-
-/-- **A state of the chain is a state of the run.** The implication the guarded test needs is that
-convertibility survives both a substitution and a replacement of free constants, which is
-Proposition 2.5's corollary; the receptions are handled by extending the replacement, and each one
-adds the name it receives to those the may-test may no longer be given. -/
-theorem dictPost_of_dictState (hfreenm : FreeNames E) {hd : S.arity d = 0} {τ : S.Srt}
-    {θ : Subst S α α} (hθ : ThetaOk θ) :
-    ∀ (k : Nat) {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {Nav : Finset S.Op}
-      {Q : Proc S α Unit}, (∀ f, Replaced g f → Kinds.Nm f) →
-      (∀ (f : S.Op) (w : Term S α (S.resSort f)), g f = some w → w.varFinset = ∅) →
-      (∀ f, Replaced g f → f ∈ Nav) → DictState hd (τ := τ) θ g k Q → DictPost hd E Nav Q := by
-  intro k
-  induction k with
-  | zero =>
-    intro g Nav Q hgnm hgcl hgdom h
-    cases h with
-    | test A B =>
-      exact .test fun heq i =>
-        conv_replaceConsts (fun f hf => hfreenm f (hgnm f hf)) (conv_subst (heq i) θ)
-  | succ k ih =>
-    intro g Nav Q hgnm hgcl hgdom h
-    cases h with
-    | inp u y hy h' =>
-      refine .inp u y fun n hn hτ hnav hav => ?_
-      obtain ⟨g', hgnm', hgcl', hdom', h''⟩ :=
-        DictState.substVar hθ hgnm hgcl h' hy hn hτ hav fun hcon => hnav (hgdom n hcon)
-      refine ih hgnm' hgcl' (fun f hf => ?_) h''
-      rcases hdom' f hf with rfl | hf'
-      · exact Finset.mem_insert_self _ _
-      · exact Finset.mem_insert_of_mem (hgdom f hf')
-
-
 /-- Substituting a closed value for a variable the test leaves alone commutes with the test's own
 substitution: this is why a reception *before* the phase change puts the same value into both halves
 of the test. -/
@@ -3137,21 +3104,6 @@ inductive DictPreShape {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (θ : Subst 
       (hθ : θ υ y = Term.var y ∨ (⟨υ, y⟩ : Sigma α) ∉ Q.freeVars)
       (h : DictPreShape hd (τ := τ) θ n Q) : DictPreShape hd (τ := τ) θ (n + 1) (.input u y Q)
 
-/-- **The shape the construction builds gives it**, once the signal is known to avoid every
-emission. -/
-theorem dictPreShape_of_dictShapeW {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α α}
-    {F : Finset S.Op} (hdF : d ∉ F) {P : Proc S α Unit}
-    (h : DictShapeW hd (τ := τ) θ F P) : ∃ n : Nat, DictPreShape hd (τ := τ) θ n P := by
-  induction h with
-  | wait h => exact ⟨0, .wait h⟩
-  | out u v hu hv h ih =>
-    obtain ⟨n, ih⟩ := ih
-    exact ⟨n + 1, .out u v (fun _ hc => hdF (hu (occurs_iff_mem_symbols.mp hc)))
-      (fun _ hc => hdF (hv (occurs_iff_mem_symbols.mp hc))) ih⟩
-  | inp u y hy hθ h ih =>
-    obtain ⟨n, ih⟩ := ih
-    exact ⟨n + 1, .inp u y hy hθ ih⟩
-
 /-- **A reception before the phase change takes the shape to the shape.** -/
 theorem DictPreShape.substVar {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α α}
     (hθ : ThetaOk θ) {n : Nat} {P : Proc S α Unit}
@@ -3196,6 +3148,39 @@ theorem DictPreShape.substVar {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α
         exact Or.inr ⟨hc, fun hcon => hne hcon.symm⟩
 
 
+variable [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **A state of the chain is a state of the run.** The implication the guarded test needs is that
+convertibility survives both a substitution and a replacement of free constants, which is
+Proposition 2.5's corollary; the receptions are handled by extending the replacement, and each one
+adds the name it receives to those the may-test may no longer be given. -/
+theorem dictPost_of_dictState (hfreenm : FreeNames E) {hd : S.arity d = 0} {τ : S.Srt}
+    {θ : Subst S α α} (hθ : ThetaOk θ) :
+    ∀ (k : Nat) {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {Nav : Finset S.Op}
+      {Q : Proc S α Unit}, (∀ f, Replaced g f → Kinds.Nm f) →
+      (∀ (f : S.Op) (w : Term S α (S.resSort f)), g f = some w → w.varFinset = ∅) →
+      (∀ f, Replaced g f → f ∈ Nav) → DictState hd (τ := τ) θ g k Q → DictPost hd E Nav Q := by
+  intro k
+  induction k with
+  | zero =>
+    intro g Nav Q hgnm hgcl hgdom h
+    cases h with
+    | test A B =>
+      exact .test fun heq i =>
+        conv_replaceConsts (fun f hf => hfreenm f (hgnm f hf)) (conv_subst (heq i) θ)
+  | succ k ih =>
+    intro g Nav Q hgnm hgcl hgdom h
+    cases h with
+    | inp u y hy h' =>
+      refine .inp u y fun n hn hτ hnav hav => ?_
+      obtain ⟨g', hgnm', hgcl', hdom', h''⟩ :=
+        DictState.substVar hθ hgnm hgcl h' hy hn hτ hav fun hcon => hnav (hgdom n hcon)
+      refine ih hgnm' hgcl' (fun f hf => ?_) h''
+      rcases hdom' f hf with rfl | hf'
+      · exact Finset.mem_insert_self _ _
+      · exact Finset.mem_insert_of_mem (hgdom f hf')
+
+
 /-- **From the shape to the states of the run before the phase change.** What the `\pwait` hides
 becomes a state of the second phase by `dictPost_of_dictState`, with nothing replaced yet; each
 reception before it is answered by substituting into the shape. -/
@@ -3222,7 +3207,20 @@ theorem dictPre_of_dictShW (hfreenm : FreeNames E) {hd : S.arity d = 0}
     {σ : ∀ τ' : S.Srt, α τ' → Val S α Bool τ'} {Dv : Finset (Sigma α)} {F : Finset S.Op}
     (hdF : d ∉ F) {P : Proc S α Unit} (h : DictShW hd σ Dv F P) : DictPre hd E P := by
   obtain ⟨τ, θ, hθ, -, h⟩ := h
-  obtain ⟨n, h⟩ := dictPreShape_of_dictShapeW hdF h
+  -- the bound on the emissions says the signal avoids them
+  have hpre : ∀ {P' : Proc S α Unit}, DictShapeW hd (τ := τ) θ F P' →
+      ∃ n : Nat, DictPreShape hd (τ := τ) θ n P' := by
+    intro P' h'
+    induction h' with
+    | wait h => exact ⟨0, .wait h⟩
+    | out u v hu hv h ih =>
+      obtain ⟨n, ih⟩ := ih
+      exact ⟨n + 1, .out u v (fun _ hc => hdF (hu (occurs_iff_mem_symbols.mp hc)))
+        (fun _ hc => hdF (hv (occurs_iff_mem_symbols.mp hc))) ih⟩
+    | inp u y hy hθ' h ih =>
+      obtain ⟨n, ih⟩ := ih
+      exact ⟨n + 1, .inp u y hy hθ' ih⟩
+  obtain ⟨n, h⟩ := hpre h
   exact dictPre_of_dictPreShape hfreenm hθ n h
 
 end Repl
