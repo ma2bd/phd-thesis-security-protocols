@@ -535,53 +535,38 @@ Definition 3.9's own hypothesis, and it comes out of four ingredients.
 
 ### Proposition 3.6
 
-By Theorem 3.4 only `≈may ⊆ ≈diff` is at issue, and the thesis proves it by contraposition: from
-`P₁* ≉diff P₂*`, Lemma 3.11 gives `L = C_L[wait. c(x₁) … c(xₙ). if u = v then 0 else 0]`, and the
-may-test is `L` with the final test replaced by `if u = v and u' ≠ v' then d̄⟨⟩ else 0`, where `d`
-is a fresh public constant and `(u', v')` is `(u, v)` with the received values replaced by names
-`y₁ … yₙ` the attacker creates itself. On `P₁*` the receptions deliver the secret and the test
-fires; on `P₂*` they deliver fresh names, so the two halves of the test say the same thing and it
-can never fire.
+By Theorem 3.4 only `≈may ⊆ ≈diff` is at issue, and it is proved by contraposition. The thesis
+proves it in §3.2 from Lemma 3.11, then recovers from `L | P* ⇑` a normal form of the run; the
+formalisation does it in §3.3 instead, as a corollary of the local-soundness construction, which
+is what Lemma 3.9 is for — so that normal form never has to be recovered. The pieces:
 
-Its **equational content is proved**, and it is one fact used three times. A public term contains
-no name, and names are free in `E`, so replacing the names a run created by arbitrary terms
-preserves `=ᴱ` and leaves the test itself alone (`conv_subst_replaceConsts`, from chapter 2's
-`conv_replaceConsts`). Hence:
+* *A lighter may-test than the thesis'.* Where the thesis writes `new y₁ … new yₙ` to get values it
+  can be sure the protocol did not choose, the attacker can simply write down **fresh public
+  constants**, which §3.1.1 entitles it to. `exists_fresh_subst_repl` builds the substitution into
+  them together with the replacement that sends each back to the value it stands for. The may-test
+  is then `C_L[wait. c(x₁) … c(xₙ). if u = v then (if u' = v' then 0 else d̄⟨d⟩) else 0]` with
+  `(u',v') = (u,v)` with those constants for the values published since the phase change — no name
+  creation at all, so no binders to fold over and no extra steps in the run.
 
-* the test cannot fire on `P₂*`, where the values the attacker receives *are* names: `u = v` forces
-  `u' = v'`;
-* read contrapositively, the failure of the test on the fresh-name component of Lemma 3.11's
-  divergence carries over to `u' ≠ v'`, which is what makes the test fire on `P₁*`;
-* and Lemma 3.11's divergence points the right way (`conv_true_and_not_conv_false`): its test
-  succeeds on the secret and fails on the fresh name, since a test succeeding on the fresh names
-  would succeed on the secret too, and then the two components would agree.
+* *That it fires on `P₁*`.* `not_conv_subst_fresh`: undoing the substitution sends the inner test
+  back to the second component of Lemma 3.11's divergence, where the test fails, so the inner test
+  fails and the emission on `d` is reached. The outer test succeeds because the divergence is
+  oriented that way (`conv_true_and_not_conv_false`).
 
-`HistReducible` is the condition on the history this needs — each second component reduces to the
-corresponding first one by replacing names — and `conv_subst_rename_iff` is the same argument in
-renaming form, with `Renaming.swap` to build the renamings.
+* *The machinery it is built on.* What the run of Lemma 3.9 ends in is a parameter (`AttacksTo`),
+  so the construction that yields Theorem 3.10's diverging attacker yields the may-test and its
+  run; the shape it carries is a parameter too (`ShapeSpec`), since Proposition 3.6 asks for none;
+  and the iterations thread an arbitrary invariant on the history and the configuration, which is
+  how the emitting phase's description reaches the base case (`PreHist`, `EmitHist`,
+  `emitHist_of_preHist`).
 
-Its **plumbing is in place**. What the run of Lemma 3.9 ends in is a parameter (`AttacksTo`), so
-the same construction that builds Theorem 3.10's attacker builds Proposition 3.6's may-test, with
-the base case supplied by the caller; and the three iterations carry an arbitrary invariant on the
-history and the configuration, so the base case can be told what the run has established.
-
-The **description of the emitting phase** is proved. `StarEmitting` says each of its processes is
-the emission `new x. c̄⟨diff[s,x]⟩` of the secret, or `c̄⟨diff[s,n]⟩` once the `new` has created the
-name `n`, and it records *which* secret each created name stands for. The bookkeeping stays light
-because the name is registered when the `new` fires, where the rule's own freshness condition makes
-it new; `EmitInv` bundles that with the well-formedness of the configuration,
-`emitInv_of_starInv` establishes it at the phase change, `OpenTransition.emitInv` carries it
-through, and `EmitInv.histReducible` extracts from it exactly the `HistReducible` that orients
-Lemma 3.11's divergence.
-
-### The attacker is closed
-
-Definition 3.1 asks a configuration's processes to be closed, so the *"configuration publique
-ℒ"* of §3.1.3 and §3.1.4 is closed too. `MayEquiv`, the `comp` field of the two barbed
-pre-congruences and `NoDiv` say so, and the barbs of §3.1.3 were already on closed channels
-(`PubChan.closed`). This is what lets Lemma 3.11 be stated from `fst(P*) ≉diff snd(P*)`: what that
-hypothesis hands out is exactly the closed public configuration Theorem 3.10 consumes — the open
-semantics' rule (recv) sends a value the attacker *deduces*, and a deducible value is closed.
+* *The description of the emitting phase.* `StarEmitting` says each process after the phase change
+  is the emission `new x. c̄⟨diff[s,x]⟩` of the secret, or `c̄⟨diff[s,n]⟩` once the `new` has created
+  `n`, and records which secret each created name stands for; the bookkeeping stays light because
+  the name is registered when the `new` fires, where the rule's own freshness condition makes it
+  new. `EmitInv` bundles that with well-formedness, `emitInv_of_starInv` establishes it at the phase
+  change, `OpenTransition.emitInv` carries it through, and `EmitInv.histReducible` extracts the
+  hypothesis that orients the divergence.
 
 ## What §3.1 and §3.2 do not cover yet
 
@@ -623,21 +608,24 @@ semantics' rule (recv) sends a value the attacker *deduces*, and a deducible val
 
 ## Next steps
 
-**Proposition 3.6** is what is left of §3.1–§3.3. Two pieces:
+**Proposition 3.6** is what is left of §3.1–§3.3, and two pieces of it remain.
 
-* *The may-test's own run.* The base case of the emitting phase has to build
-  `new y₁ … yₙ. if u = v then (if u' = v' then 0 else d̄⟨⟩) else 0` — one created name per value the
-  attacker received, since the replacement argument needs them distinct — and the run that reaches
-  the emission: `n` uses of (new), then (test-1), then (test-2). Both tests are settled by
-  `conv_subst_replaceConsts` and `conv_true_and_not_conv_false`, so what is left is the
-  construction: a family of distinct fresh variables indexed by the received ones, the process that
-  binds them, and the run that creates their names.
-* *Why the may-test fails on `P₂*`.* `¬ Barb E (L' | P₂*) d` quantifies over *every* run, so it
-  needs the reachable configurations of `L' | P₂*` described in the ordinary semantics — an
-  inductive description of the attacker's residual, carrying the values it has received, with the
-  fact that they are created names (the only emissions on `c` are `P₂*`'s own, `c` not occurring in
-  `P`, and nothing of `C_L` survives the phase change). This is the larger of the two and the one
-  the thesis leaves entirely to "étant donné la forme de `P*` et de `L`".
+* *Assembling the may-test.* The base case of the emitting phase has to put the process together
+  from `exists_fresh_subst_repl` and discharge the run: with no `new` to perform, that is one
+  (test-1), one (test-2) and the emission, all in the first projection.
+* *Why the may-test fails on `P₂*`.* `¬ Barb E (L' | P₂*) d` quantifies over *every* run of a
+  **closed** system, so none of §3.3's theorems apply to it — they are all statements modulo an
+  arbitrary attacker, and with an attacker the emission really is reachable (feed `c₀` on `c` after
+  the phase change and the test fires). What it needs instead is a fact about the ordinary
+  semantics of one-phase processes: since `c` does not occur in `P` and `C_L` contains no `wait`,
+  nothing survives the phase change that could emit on `c`, so every value the attacker receives
+  there is a name one of the `new x` created — and then `conv_subst_replaceConsts` makes the two
+  halves of the test agree, so it can never fire. That is the honest replacement for the thesis'
+  second *"étant donné la forme de `P*` et de `L`"*, and it belongs with §3.1's material on `wait`.
+
+The write-up follows once the proof is closed: Proposition 3.6's proof moves to §3.3 as a corollary
+of local soundness, the normal-form displays of the sketch go, and the `P₂*` fact is stated as its
+own lemma. Lemma 3.11 keeps its place as the statement of what the attacker looks like.
 
 **Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
 Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
