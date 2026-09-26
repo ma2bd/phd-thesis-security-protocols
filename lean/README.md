@@ -548,10 +548,12 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
   `(u',v') = (u,v)` with those constants for the values published since the phase change — no name
   creation at all, so no binders to fold over and no extra steps in the run.
 
-* *That it fires on `P₁*`.* `not_conv_subst_fresh`: undoing the substitution sends the inner test
-  back to the second component of Lemma 3.11's divergence, where the test fails, so the inner test
-  fails and the emission on `d` is reached. The outer test succeeds because the divergence is
-  oriented that way (`conv_true_and_not_conv_false`).
+* *That it fires on `P₁*`* — proved, `exists_barb_of_openDivergesStar`. `not_conv_subst_fresh`:
+  undoing the substitution sends the inner test back to the second component of Lemma 3.11's
+  divergence, where the test fails, so the inner test fails; the outer one succeeds because the
+  divergence is oriented that way (`conv_true_and_not_conv_false`); and `barb_dictTest` runs the two
+  tests and leaves the signal. Since the attacker creates nothing, the run in the double semantics is
+  empty and everything happens in the first projection.
 
 * *The machinery it is built on.* What the run of Lemma 3.9 ends in is a parameter (`AttacksTo`),
   so the construction that yields Theorem 3.10's diverging attacker yields the may-test and its
@@ -608,24 +610,22 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
 
 ## Next steps
 
-**Proposition 3.6** is what is left of §3.1–§3.3, and two pieces of it remain.
+**Proposition 3.6** is down to one piece: *why the may-test fails on `P₂*`*.
 
-* *Assembling the may-test.* The base case of the emitting phase has to put the process together
-  from `exists_fresh_subst_repl` and discharge the run: with no `new` to perform, that is one
-  (test-1), one (test-2) and the emission, all in the first projection.
-* *Why the may-test fails on `P₂*`.* `¬ Barb E (L' | P₂*) d` quantifies over *every* run of a
-  **closed** system, so none of §3.3's theorems apply to it — they are all statements modulo an
-  arbitrary attacker, and with an attacker the emission really is reachable (feed `c₀` on `c` after
-  the phase change and the test fires). What it needs instead is a fact about the ordinary
-  semantics of one-phase processes: since `c` does not occur in `P` and `C_L` contains no `wait`,
-  nothing survives the phase change that could emit on `c`, so every value the attacker receives
-  there is a name one of the `new x` created — and then `conv_subst_replaceConsts` makes the two
-  halves of the test agree, so it can never fire. That is the honest replacement for the thesis'
-  second *"étant donné la forme de `P*` et de `L`"*, and it belongs with §3.1's material on `wait`.
+`¬ Barb E (L' | P₂*) d` quantifies over *every* run of a **closed** system, so none of §3.3's
+theorems apply to it — they are all statements modulo an arbitrary attacker, and with an attacker
+the emission really is reachable (feed `c₀` on `c` after the phase change and the test fires). What
+it needs instead is a fact about the ordinary semantics of one-phase processes: since `c` does not
+occur in `P` and `C_L` contains no `wait`, nothing survives the phase change that could emit on `c`,
+so every value the attacker receives there is a name one of the `new x` created — and then
+`conv_subst_replaceConsts` makes the two halves of the test agree, so it can never fire. That is the
+honest replacement for the thesis' second *"étant donné la forme de `P*` et de `L`"*, and it belongs
+with §3.1's material on `wait`.
 
-The write-up follows once the proof is closed: Proposition 3.6's proof moves to §3.3 as a corollary
-of local soundness, the normal-form displays of the sketch go, and the `P₂*` fact is stated as its
-own lemma. Lemma 3.11 keeps its place as the statement of what the attacker looks like.
+The write-up follows once that is closed: Proposition 3.6's proof moves to §3.3 as a corollary of
+local soundness, both normal-form displays of the sketch go, the `new y₁ … new yₙ` goes with them —
+fresh public constants do its work — and the `P₂*` fact becomes a cited lemma. Lemma 3.11 keeps its
+place as the statement of what the attacker looks like.
 
 **Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
 Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
