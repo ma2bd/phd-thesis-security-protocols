@@ -857,7 +857,7 @@ theorem exists_waitShape_of_openTransitions {Φ : PreConfig S α Bool → Prop}
       (J J' : ExtConfig S α Bool), OpenTransition E J J' → Dv ⊆ Dv' →
       (∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) → Inv' σ Dv J → Inv' σ' Dv' J')
     (hbridge : ∀ (σ : ∀ τ : S.Srt, α τ → Val S α Bool τ) (Dv : Finset (Sigma α))
-      (J J' : ExtConfig S α Bool), StarInv hc x J → Inv σ Dv J →
+      (J J' : ExtConfig S α Bool), Names σ Dv J.knows → StarInv hc x J → Inv σ Dv J →
       J'.config = ⟨J.config.names, J.config.waiting, 0⟩ → J'.knows = J.knows → Inv' σ Dv J')
     (hpub : Kinds.Pub c) {I I' : ExtConfig S α Bool} (hsteps : OpenTransitions E I I')
     (hdiv : OpenDiverges E I')
@@ -891,7 +891,7 @@ theorem exists_waitShape_of_openTransitions {Φ : PreConfig S α Bool → Prop}
       have hD₁ : ∀ k ∈ I₁.knows, Val.Diag (Sigma.snd k) := by rw [hknows]; exact hSI.knows
       obtain ⟨P', ⟨h1, h2, h3, h4⟩, hshape'⟩ := attacksIn1_of_openTransitions hSh hInv' hrest
         hbase σ Dv hN₁ (hstep.allClosed hN.closed hcl) hOE hD₁
-        (hbridge σ Dv I₀ I₁ hSI hinv heq hknows) hdiv
+        (hbridge σ Dv I₀ I₁ hN hSI hinv heq hknows) hdiv
       refine ⟨.wait P', attacksTo_wait (K := I₀.config) (D := I₀.knows)
         ⟨h1, h2, h3, ?_⟩, hSh.wait hshape'⟩
       rw [heq] at h4
@@ -909,7 +909,7 @@ theorem exists_waitShape_attacker (hpub : Kinds.Pub c) {K : PreConfig S α Bool}
     exists_waitShape_of_openTransitions shapeSpec_inputShape
       (Inv := fun _ _ _ => True) (Inv' := fun _ _ _ => True)
       (fun _ _ _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ _ => trivial)
-      (fun _ _ _ _ _ _ _ _ => trivial) hpub hsteps hdiv
+      (fun _ _ _ _ _ _ _ _ _ => trivial) hpub hsteps hdiv
       (fun σ' Dv' hN' hOE' _ => locSoundIn_diverges hN' hOE' hdiv) (dsubstVars S α Bool) ∅
       ⟨hist_dsubstVars, by simp, by simp⟩ hcl hSI trivial
   refine ⟨P, ?_, hpubP, hshape, ?_⟩
@@ -1711,6 +1711,41 @@ theorem attacksIn_dictTest (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
       simp only [PreConfig.comp, PreConfig.map, dinst_dictTest, map_dictTest,
         Multiset.singleton_add, zero_add, Multiset.map_cons, Function.comp_def]]
     exact barb_dictTest hd (fun _ => htrue) (fun _ => hinner)
+
+
+/-- **The positive half of Proposition 3.6.** If `ℐ(𝒦(P*))` reaches a divergent configuration, some
+public closed process makes the *first* projection signal on `d`. The construction is Lemma 3.9's,
+with the may-test in place of the divergence at the base. -/
+theorem exists_barb_of_openDivergesStar (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
+    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (hpub : Kinds.Pub c)
+    {d : S.Op} (hd : S.arity d = 0) (hdpub : Kinds.Pub d) {K : PreConfig S α Bool}
+    (hcl : K.AllClosed) (hnm : K.AllNamesIn) (hsimple : K.SimpleNames)
+    (hSI : StarInv hc x (ExtConfig.of K)) (h : OpenDivergesStar E (ExtConfig.of K)) :
+    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧
+      Barb E ((⟨fun _ => ∅, {P}, 0⟩ : PreConfig S α Unit).comp K.fst) (signalChan hd) := by
+  obtain ⟨I', hsteps, hdiv⟩ := h
+  obtain ⟨P, ⟨hfv, -, hpubP, hbarb⟩, -⟩ :=
+    exists_waitShape_of_openTransitions shapeSpec_true (Inv := PreHist)
+      (Inv' := EmitHist hc x)
+      (fun _ _ _ _ _ _ hstep hsub hagree hI => PreHist.step hstep hsub hagree hI)
+      (fun _ _ _ _ _ _ hstep hsub hagree hI => EmitHist.step hstep hsub hagree hI)
+      (fun _ _ _ _ hN' hSI' hI heq hknows => emitHist_of_preHist hN' hSI' hI heq hknows)
+      hpub hsteps hdiv
+      (fun _ _ hN' hOE' hinv' =>
+        attacksIn_dictTest hinf hfreenm hpubfree hd hdpub hN' hOE' hinv' hdiv)
+      (dsubstVars S α Bool) ∅ ⟨hist_dsubstVars, by simp, by simp⟩ hcl hSI
+      ⟨hnm, by simp, hsimple⟩
+  refine ⟨P, ?_, hpubP, ?_⟩
+  · rw [Proc.closed_iff]
+    simpa using hfv
+  · obtain ⟨M, hrun, hΦ⟩ := hbarb
+    rw [Proc.dinst_dsubstVars] at hrun
+    rw [show (⟨fun _ => ∅, {P}, 0⟩ : PreConfig S α Unit).comp K.fst
+        = ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α Bool).comp K).map
+          fun _ : Unit => true from by
+      simp [PreConfig.comp, PreConfig.map, Function.comp_def,
+        show (fun _ : Unit => (() : Unit)) = id from rfl]]
+    exact Barb.of_transitions (hrun.map fun _ : Unit => true) hΦ
 
 end MayTest
 
