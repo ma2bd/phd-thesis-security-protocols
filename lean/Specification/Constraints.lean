@@ -382,6 +382,13 @@ def ItemOk (E : Rules S α) (θ : Subst S α α) (Γ : CSystem S α ι) : Item S
   | .eq u v => Val.Eqv E (Val.isubst (fo θ Γ) u) (Val.isubst (fo θ Γ) v)
   | .neq u v => Val.Neqv E (Val.isubst (fo θ Γ) u) (Val.isubst (fo θ Γ) v)
 
+/-- What an item asks depends on the system before it only through its parameters and its
+first-order solution. -/
+theorem ItemOk_congr {Γ Δ : CSystem S α ι} (hfo : fo θ Δ = fo θ Γ)
+    (hpars : csPars Δ = csPars Γ) (it : Item S α ι) :
+    ItemOk E θ Δ it ↔ ItemOk E θ Γ it := by
+  cases it <;> simp [ItemOk, Recipe, hfo, hpars]
+
 /-- A system is solved item by item: this is the induction the whole section runs on. -/
 theorem Sol_snoc {Γ : CSystem S α ι} {it : Item S α ι} :
     Sol E (Γ ++ [it]) θ ↔ Sol E Γ θ ∧ ItemOk E θ Γ it := by
