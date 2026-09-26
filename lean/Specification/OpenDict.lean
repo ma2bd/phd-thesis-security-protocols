@@ -3374,4 +3374,91 @@ theorem exists_barb_and_not_barb (hinf : PubConstsInfinite S) (hfreenm : FreeNam
 
 end Negative
 
+/-! ## Proposition 3.6
+
+The four equivalences of §3.1.3 agree on the configurations of Definition 3.9. Three of the
+implications are the general inclusions `≈diff ⊆ ≈bf ⊆ ≈b ⊆ ≈may` of `equiv_incl`; what closes the
+circle is the may-test built above, which separates the two projections as soon as the double
+configuration diverges.
+-/
+
+section Prop36
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
+  {E : Rules S α} {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+  {C : Ctx S α Unit} {Q : Proc S α Unit} {t : Val S α Unit τ₀}
+
+/-- **Proposition 3.6, the implication that needs the may-test**: a secret hidden off-line for
+may-testing is hidden off-line for the diff-equivalence. -/
+theorem hiddenOffline_diffEquiv_of_mayEquiv (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
+    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (hpub : Kinds.Pub c)
+    (hC : C.NoWait) (hQ : Q.NoWait) (hx : (⟨τ₀, x⟩ : Sigma α) ∉ (t ()).varFinset)
+    (hclosed : (starProc hc C Q t x).Closed)
+    (hnamesIn : (starProc hc C Q t x).NamesIn fun _ => procNames (starProc hc C Q t x).fst)
+    (hnames : procNames (starProc hc C Q t x).fst = procNames (starProc hc C Q t x).snd)
+    (h : HiddenOffline (MayEquiv E) hc C Q t x) : HiddenOffline (DiffEquiv E) hc C Q t x := by
+  by_contra hdiff
+  -- the divergence the failure of `≈diff` gives, read in the open semantics
+  have hcl : (starConfig hc C Q t x).AllClosed := ⟨fun P hP => by
+      obtain rfl := Multiset.mem_singleton.mp hP
+      exact hclosed, by simp [starConfig]⟩
+  have hnm : (starConfig hc C Q t x).AllNamesIn := ⟨fun P hP => by
+      obtain rfl := Multiset.mem_singleton.mp hP
+      exact hnamesIn, by simp [starConfig]⟩
+  have hnd := not_noDiv_starConfig hnames hdiff
+  obtain ⟨L, hL, hLcl, hdivL⟩ : ∃ L : PreConfig S α Unit, L.Public ∧ L.AllClosed ∧
+      DivergesStar E ((diag L).comp (starConfig hc C Q t x)) := by
+    by_contra hcon
+    exact hnd fun L hL hLcl hd => hcon ⟨L, hL, hLcl, hd⟩
+  have hopen : OpenDivergesStar E (ExtConfig.of (starConfig hc C Q t x)) :=
+    (divergesStar_iff_openDivergesStar hinf hfreenm hpubfree (fun _ _ => rfl) hcl hnm).mp
+      ⟨L, hL, ⟨fun P hP => by
+          obtain ⟨R, hR, rfl⟩ := Multiset.mem_map.mp hP
+          exact Proc.ClosedIn.map _ (hLcl.1 R hR),
+        fun P hP => by
+          obtain ⟨R, hR, rfl⟩ := Multiset.mem_map.mp hP
+          exact Proc.ClosedIn.map _ (hLcl.2 R hR)⟩, hdivL⟩
+  -- the may-test, and the barb it makes on one projection only
+  obtain ⟨e, he, hepub, P, hPcl, hPpub, hbarb, hnbarb⟩ :=
+    exists_barb_and_not_barb hinf hfreenm hpubfree hpub hC hQ hclosed hnamesIn
+      (fun _ _ => rfl) (starInv_starConfig hC hQ hx) hopen
+  refine hnbarb (((?_ : MayEquiv E (starConfig hc C Q t x).fst (starConfig hc C Q t x).snd)
+    ⟨fun _ => ∅, {P}, 0⟩ ⟨fun _ => rfl, fun R hR => by
+        obtain rfl := Multiset.mem_singleton.mp hR
+        exact hPpub, by simp⟩
+    ⟨fun R hR => by
+        obtain rfl := Multiset.mem_singleton.mp hR
+        exact hPcl, by simp⟩ (signalChan he)
+    ⟨fun f hf => by rw [eq_of_occurs_constTerm he rfl hf]; exact hepub,
+      varFinset_constTerm he rfl⟩).mp hbarb)
+  rw [show (starConfig hc C Q t x).fst = configOf (C.fill (.par Q
+        (.wait (.new x (.output (fun _ => constTerm hc rfl) t .nil))))) from by
+      simp only [starConfig, configOf, PreConfig.map, Function.comp_def, Multiset.map_singleton,
+        Multiset.map_zero, fst_starProc],
+    show (starConfig hc C Q t x).snd = configOf (C.fill (.par Q
+        (.wait (.new x (.output (fun _ => constTerm hc rfl) (fun _ => .var x) .nil))))) from by
+      simp only [starConfig, configOf, PreConfig.map, Function.comp_def, Multiset.map_singleton,
+        Multiset.map_zero, hnames, snd_starProc]]
+  exact h
+
+/-- **Proposition 3.6.** On the configurations of Definition 3.9 the four equivalences of §3.1.3
+coincide: the may-test above turns any failure of the diff-equivalence into a failure of
+may-testing, and the general inclusions give the other three implications. -/
+theorem hiddenOffline_iff (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
+    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (hpub : Kinds.Pub c)
+    (hC : C.NoWait) (hQ : Q.NoWait) (hx : (⟨τ₀, x⟩ : Sigma α) ∉ (t ()).varFinset)
+    (hclosed : (starProc hc C Q t x).Closed)
+    (hnamesIn : (starProc hc C Q t x).NamesIn fun _ => procNames (starProc hc C Q t x).fst)
+    (hnames : procNames (starProc hc C Q t x).fst = procNames (starProc hc C Q t x).snd) :
+    (HiddenOffline (MayEquiv E) hc C Q t x ↔ HiddenOffline (DiffEquiv E) hc C Q t x) ∧
+      (HiddenOffline (BarbedCong E) hc C Q t x ↔ HiddenOffline (DiffEquiv E) hc C Q t x) ∧
+      (HiddenOffline (StrongBarbedCong E) hc C Q t x ↔ HiddenOffline (DiffEquiv E) hc C Q t x) := by
+  have hmay := hiddenOffline_diffEquiv_of_mayEquiv hinf hfreenm hpubfree hpub hC hQ hx hclosed
+    hnamesIn hnames
+  refine ⟨⟨hmay, fun h => (equiv_incl.2.2 (equiv_incl.2.1 (equiv_incl.1 h)))⟩,
+    ⟨fun h => hmay (equiv_incl.2.2 h), fun h => equiv_incl.2.1 (equiv_incl.1 h)⟩,
+    ⟨fun h => hmay (equiv_incl.2.2 (equiv_incl.2.1 h)), fun h => equiv_incl.1 h⟩⟩
+
+end Prop36
+
 end Specification
