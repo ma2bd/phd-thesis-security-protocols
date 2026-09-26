@@ -756,11 +756,15 @@ def sTest {τ : S.Srt} (x y : α τ) : CSystem S α ι :=
 thesis takes `X, x, Y, y` outside `var(Σ₁, Σ₂)`; here they are only required not to be bound
 already, which is what the definition needs, and `SEquiv_iff` shows the choice does not
 matter — the thesis' parenthetical remark. -/
-def SEquiv (E : Rules S α) (Γ₁ Γ₂ : CSystem S α ι) : Prop :=
-  ∀ (τ : S.Srt) (x y : α τ), (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩ →
+def SEquivAt (E : Rules S α) (τ : S.Srt) (Γ₁ Γ₂ : CSystem S α ι) : Prop :=
+  ∀ x y : α τ, (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩ →
     (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₁ → (⟨τ, y⟩ : Sigma α) ∉ csBound Γ₁ →
     (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂ → (⟨τ, y⟩ : Sigma α) ∉ csBound Γ₂ →
     CEquiv E (Γ₁ ++ sTest x y) (Γ₂ ++ sTest x y)
+
+/-- Two systems are *S-equivalent* when that holds at every sort. -/
+def SEquiv (E : Rules S α) (Γ₁ Γ₂ : CSystem S α ι) : Prop :=
+  ∀ τ : S.Srt, SEquivAt E τ Γ₁ Γ₂
 
 /-- A double system is *coherent* when its two projections are equivalent. -/
 def Coherent (E : Rules S α) (Γ : CSystem S α Bool) : Prop := CEquiv E (csFst Γ) (csSnd Γ)
@@ -858,15 +862,15 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α}
 /-- S-equivalence, with the two recipes named rather than hidden in the added constraints.
 In particular the relation does not depend on the variables chosen for the test, which the
 thesis states as an aside. -/
-theorem SEquiv_iff [∀ τ : S.Srt, Infinite (α τ)] {Γ₁ Γ₂ : CSystem S α ι} :
-    SEquiv E Γ₁ Γ₂ ↔
-      ∀ (τ : S.Srt) (M N : Term S α τ) (θ : Subst S α α),
+theorem sEquivAt_iff [∀ τ : S.Srt, Infinite (α τ)] {τ : S.Srt} {Γ₁ Γ₂ : CSystem S α ι} :
+    SEquivAt E τ Γ₁ Γ₂ ↔
+      ∀ (M N : Term S α τ) (θ : Subst S α α),
         (Sol E Γ₁ θ ∧ Recipe Γ₁ M ∧ Recipe Γ₁ N ∧
             Val.Eqv E (dsubst (fo θ Γ₁) M) (dsubst (fo θ Γ₁) N)) ↔
           (Sol E Γ₂ θ ∧ Recipe Γ₂ M ∧ Recipe Γ₂ N ∧
             Val.Eqv E (dsubst (fo θ Γ₂) M) (dsubst (fo θ Γ₂) N)) := by
   constructor
-  · intro h τ M N θ
+  · intro h M N θ
     obtain ⟨x, y, hxy, hx1, hy1, hx2, hy2⟩ := exists_fresh_two (α := α) (ι := ι) τ Γ₁ Γ₂
     set θ' := updRecipe (updRecipe θ x M) y N with hθ'
     have hθx : θ' τ x = M := by
@@ -883,13 +887,23 @@ theorem SEquiv_iff [∀ τ : S.Srt, Infinite (α τ)] {Γ₁ Γ₂ : CSystem S �
       rw [hθ', updRecipe_of_ne _ _ _ _ hzy, updRecipe_of_ne _ _ _ _ hzx]
     have h1 := hagree Γ₁ hx1 hy1
     have h2 := hagree Γ₂ hx2 hy2
-    have key := h τ x y hxy hx1 hy1 hx2 hy2 θ'
+    have key := h x y hxy hx1 hy1 hx2 hy2 θ'
     rw [Sol_append_sTest hxy hx1, Sol_append_sTest hxy hx2, hθx, hθy,
       ← Sol_congr h1, ← Sol_congr h2, ← fo_congr h1, ← fo_congr h2] at key
     exact key
-  · intro h τ x y hxy hx1 hy1 hx2 hy2 θ
+  · intro h x y hxy hx1 hy1 hx2 hy2 θ
     rw [Sol_append_sTest hxy hx1, Sol_append_sTest hxy hx2]
-    exact h τ (θ τ x) (θ τ y) θ
+    exact h (θ τ x) (θ τ y) θ
+
+/-- S-equivalence, with the two recipes named rather than hidden in the added constraints. -/
+theorem SEquiv_iff [∀ τ : S.Srt, Infinite (α τ)] {Γ₁ Γ₂ : CSystem S α ι} :
+    SEquiv E Γ₁ Γ₂ ↔
+      ∀ (τ : S.Srt) (M N : Term S α τ) (θ : Subst S α α),
+        (Sol E Γ₁ θ ∧ Recipe Γ₁ M ∧ Recipe Γ₁ N ∧
+            Val.Eqv E (dsubst (fo θ Γ₁) M) (dsubst (fo θ Γ₁) N)) ↔
+          (Sol E Γ₂ θ ∧ Recipe Γ₂ M ∧ Recipe Γ₂ N ∧
+            Val.Eqv E (dsubst (fo θ Γ₂) M) (dsubst (fo θ Γ₂) N)) :=
+  forall_congr' fun _ => sEquivAt_iff
 
 end SEquivIff
 
@@ -1180,13 +1194,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {
 /-- **Proposition 3.12(4)**: under `Collapsing`, S-equivalence is decided at the single sort
 `τ₀` — testing the two systems with two recipes of that sort is enough. -/
 theorem sEquiv_iff_sort {τ₀ : S.Srt} (hcol : Collapsing E τ₀)
-    {Γ₁ Γ₂ : CSystem S α ι} :
-    SEquiv E Γ₁ Γ₂ ↔
-      ∀ (M N : Term S α τ₀) (θ : Subst S α α),
-        (Sol E Γ₁ θ ∧ Recipe Γ₁ M ∧ Recipe Γ₁ N ∧
-            Val.Eqv E (dsubst (fo θ Γ₁) M) (dsubst (fo θ Γ₁) N)) ↔
-          (Sol E Γ₂ θ ∧ Recipe Γ₂ M ∧ Recipe Γ₂ N ∧
-            Val.Eqv E (dsubst (fo θ Γ₂) M) (dsubst (fo θ Γ₂) N)) := by
+    {Γ₁ Γ₂ : CSystem S α ι} : SEquiv E Γ₁ Γ₂ ↔ SEquivAt E τ₀ Γ₁ Γ₂ := by
+  rw [sEquivAt_iff]
   refine ⟨fun h M N θ => SEquiv_iff.mp h τ₀ M N θ, fun h => SEquiv_iff.mpr fun τ M N θ => ?_⟩
   by_cases hτ : τ = τ₀
   · subst hτ

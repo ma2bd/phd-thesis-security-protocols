@@ -687,17 +687,19 @@ that λ, so it is unique (`Runs.unique`) and commutes with the projections (`fo_
 `Sol E Γ θ ↔ ∀ i, Sol E (csProj i Γ) θ` (`Sol_iff_forall_proj`), which is what lets a double system
 be handled through its two projections, as §3.4.2 needs.
 
-**Proposition 3.12** is proved, items (1)–(3): S-equivalent systems are equivalent
+**Proposition 3.12** is proved, all four items: S-equivalent systems are equivalent
 (`SEquiv.cEquiv`, which needs a public constant, so `FreeConstsInfinite E`); `Σ` is universal iff
 it is equivalent — iff S-equivalent — to `⊤(Σ)` (`universal_iff_cEquiv_csTop`,
 `universal_iff_sEquiv_csTop`); `Σ` is satisfiable iff it is *not* equivalent, and not S-equivalent,
-to `⊥(Σ)` (`satisfiable_iff_not_cEquiv_csBot`, `satisfiable_iff_not_sEquiv_csBot`). Item (4), the
-reduction over the free symbols `h_τ`, is not done; it is what §3.5 uses.
+to `⊥(Σ)` (`satisfiable_iff_not_cEquiv_csBot`, `satisfiable_iff_not_sEquiv_csBot`); and, when one
+non-degenerate sort receives every other by a free public symbol (`Collapsing`), S-equivalence is
+decided at that sort alone (`sEquiv_iff_sort`), by Corollary 2.3 on free symbols.
 
-`SEquiv_iff` is worth singling out: S-equivalence, with the two added constraints unfolded, says
-that for all recipes `M`, `N` over the frame, `θ` solves one system with `Mλ =_E Nλ` exactly when
-it solves the other with the same. In particular the relation does not depend on the variables
-chosen for the test — the thesis' parenthetical remark, here a theorem.
+`sEquivAt_iff` is worth singling out: S-equivalence at a sort, with the two added constraints
+unfolded, says that for all recipes `M`, `N` of that sort over the frame, `θ` solves one system
+with `Mλ =_E Nλ` exactly when it solves the other with the same. In particular the relation does
+not depend on the variables chosen for the test — the thesis' parenthetical remark, here a
+theorem — and `SEquiv` is that, at every sort.
 
 **§3.4.2 is done** (`Specification/Symbolic.lean`): symbolic configurations, the transitions of
 Table 3.9 (`SymbTransition`, which takes no `Rules S α` — a symbolic test is recorded, not
@@ -741,8 +743,10 @@ variable can be captured; without the second, the first-order solution reaches i
 With them, instantiation commutes with the substitution the rule performs
 (`Proc.inst_substVar`), which is what the (recv) case of both local lemmas turns on.
 
-**What remains in §3.4**: Proposition 3.12(4), the reduction of S-equivalence to a single sort
-through the free symbols `h_τ`, which is what §3.5 uses.
+**§3.4 is complete**: Definitions 3.12 and 3.13, Proposition 3.12, Tables 3.9 and 3.10,
+Lemmas 3.13 and 3.14, Theorem 3.15.
 
-**Then** §3.5's decidability results (Lemma 3.16, Theorems 3.17 and 3.18, the complexity lower
-bounds 3.19–3.21).
+## Next steps
+
+§3.5's decidability results (Lemma 3.16, Theorems 3.17 and 3.18, the complexity lower bounds
+3.19–3.21), which rest on the symbolic semantics of §3.4 and on Proposition 3.12(4).
