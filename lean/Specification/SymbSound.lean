@@ -1,3 +1,4 @@
+import Specification.OpenComplete
 import Specification.SymbComplete
 
 /-!
@@ -620,6 +621,18 @@ theorem openDivergesStar_iff_symbDivergesStar (hinf : FreeConstsInfinite E)
     obtain ⟨Kc, D⟩ := I
     dsimp only at hcfg hknows
     simpa [hcfg, hknows, ExtConfig.of] using hd
+
+/-- **Theorem 3.15** in full: a public configuration makes `𝒦` diverge exactly when the
+extended configuration `ℐ(𝒦)` reaches a divergent one, and exactly when the symbolic
+configuration `𝒥(𝒦)` does. The first equivalence is Theorem 3.10. -/
+theorem divergesStar_iff_symbDivergesStar (hinf : FreeConstsInfinite E)
+    (hfreenm : FreeNames E) {K : PreConfig S α Bool} (hsimple : K.SimpleNames)
+    (hcl : K.AllClosed) (hnm : K.AllNamesIn) :
+    (∃ L : PreConfig S α Unit, L.Public ∧ (L.map fun _ : Bool => ()).AllClosed ∧
+        DivergesStar E ((L.map fun _ : Bool => ()).comp K))
+      ↔ SymbDivergesStar E (.of K) :=
+  (divergesStar_iff_openDivergesStar hinf hfreenm hsimple hcl hnm).trans
+    (openDivergesStar_iff_symbDivergesStar hinf hcl)
 
 end Star
 
