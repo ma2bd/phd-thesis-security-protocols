@@ -610,22 +610,32 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
 
 ## Next steps
 
-**Proposition 3.6** is down to one piece: *why the may-test fails on `P₂*`*.
+**Proposition 3.6** is down to one piece: *why the may-test fails on `P₂*`*, and two of its
+ingredients are in place.
 
-`¬ Barb E (L' | P₂*) d` quantifies over *every* run of a **closed** system, so none of §3.3's
-theorems apply to it — they are all statements modulo an arbitrary attacker, and with an attacker
-the emission really is reachable (feed `c₀` on `c` after the phase change and the test fires). What
-it needs instead is a fact about the ordinary semantics of one-phase processes: since `c` does not
-occur in `P` and `C_L` contains no `wait`, nothing survives the phase change that could emit on `c`,
-so every value the attacker receives there is a name one of the `new x` created — and then
-`conv_subst_replaceConsts` makes the two halves of the test agree, so it can never fire. That is the
-honest replacement for the thesis' second *"étant donné la forme de `P*` et de `L`"*, and it belongs
-with §3.1's material on `wait`.
+* `SndEmitting` describes what a phase change of `P₂*` promotes — the publication on `c` of the name
+  its `new` creates, before or after the creation — and `SndEmitting.isName` reads off that whatever
+  such a process emits is a name. That is what will make the values the attacker receives after the
+  phase change be created names.
+* `occurs_of_conv_constTerm` excludes the signal: a configuration can only emit on `d` if `d`
+  occurs in the channel, which is chapter 2's **Corollary 2.4** — a term headed by a free symbol of
+  non-degenerate result sort is not `=ᴱ` to any term avoiding that symbol.
+
+That second one carries a **correction to Definition 3.9's `d`**: the thesis takes *"une constante
+publique libre fraîche"*, but freshness alone gives nothing — Corollary 2.4 needs the result sort of
+`d` to be non-degenerate. Taking `d` of the sort of the test `u = v` supplies it, since
+`not_degenerate_of_div` reads the non-degeneracy off Lemma 3.11's divergence. So `d` has to be
+*produced* by the construction rather than handed to it, and in a degenerate theory the proposition
+is vacuous because nothing diverges.
+
+What remains is the run invariant itself: the states of `L' | P₂*`, with the attacker's residual
+carrying the values it has received, the reception clause quantified over the names the protocol can
+supply, and the guarded test's two clauses (`Eqv A B → Eqv A' B'` at the outer test, `Eqv A' B'` at
+the inner one) — from which `conv_subst_replaceConsts` gives that the else branch is never taken.
 
 The write-up follows once that is closed: Proposition 3.6's proof moves to §3.3 as a corollary of
 local soundness, both normal-form displays of the sketch go, the `new y₁ … new yₙ` goes with them —
-fresh public constants do its work — and the `P₂*` fact becomes a cited lemma. Lemma 3.11 keeps its
-place as the statement of what the attacker looks like.
+fresh public constants do its work — and `d` gains its sort condition.
 
 **Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
 Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
