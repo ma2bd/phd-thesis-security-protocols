@@ -557,10 +557,51 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
 
 * *The machinery it is built on.* What the run of Lemma 3.9 ends in is a parameter (`AttacksTo`),
   so the construction that yields Theorem 3.10's diverging attacker yields the may-test and its
-  run; the shape it carries is a parameter too (`ShapeSpec`), since Proposition 3.6 asks for none;
-  and the iterations thread an arbitrary invariant on the history and the configuration, which is
-  how the emitting phase's description reaches the base case (`PreHist`, `EmitHist`,
-  `emitHist_of_preHist`).
+  run; the shape it carries is a parameter too (`ShapeSpec`); and the iterations thread an arbitrary
+  invariant on the history and the configuration, which is how the emitting phase's description
+  reaches the base case (`PreHist`, `EmitHist`, `emitHist_of_preHist`). The construction is stated
+  as a **transport** — "any attacker for the end of the run becomes one for its start" — with the
+  endpoint quantified *inside*, so that what the base case writes down may depend on the run. That
+  is what lets Proposition 3.6 take its signal fresh for the prefixes (see below).
+
+* *That it does not fire on `P₂*`* — proved, `DictRun.not_barb` and `dictPre_of_dictShW`, assembled
+  in `exists_barb_and_not_barb`. The invariant of the run has two phases. `DictPreInv` says that
+  every running process is either the protocol — which avoids `d` and whose every `\pwait` hides
+  `new x. c̄⟨x⟩` (`SndWaits`) — or a state `DictPre` of the may-test, a chain of prefixes whose
+  `\pwait` hides a state `DictPost` of the second phase. `DictPostInv` says that after the phase
+  change every process publishes a name (`SndEmitting`) or is a `DictPost` state, and that nothing
+  waits, so the phase cannot change twice. `DictPost` carries the only thing the argument needs of
+  the guarded test — that the outer sides agreeing forces the inner ones to (`DictPost.ite_true`) —
+  so the else branch that signals is never reached.
+
+* *Four things that half made explicit and the thesis does not mention.*
+  - The invariant of the second phase **cannot be stated with the bare implication alone**: a
+    reception substitutes into the test, and an implication between two `=ᴱ` statements is not
+    stable under substitution. The reception clause is therefore quantified over the *names* the
+    protocol can supply, and the replacement justifying the implication is rebuilt at each one
+    (`exists_repl_substVar`, `dictPost_of_dictState`).
+  - The argument needs the copies of the publication to publish **pairwise distinct** names. Were
+    the may-test given one name for two different fresh constants, the replacement relating the two
+    halves of its test would not be a function and the implication would genuinely fail — the test
+    would signal. `holdCount` records it: at most one process at a time holds a name created since
+    the phase change, which `(new)`'s freshness gives. Nothing has to be said about the names
+    already there at the phase change, which is why `SndEmitting` and `DictPostInv` are indexed by
+    that name context.
+  - The substitution `θ` whose fresh constants the inner test holds **must leave alone the values
+    known before the phase change**, or the outer test could succeed where the inner one fails. What
+    tells those values apart is that they are *diagonal* — a condition on the history, which is why
+    `ShapeSpec` indexes shapes by the history and its domain and the base case takes
+    `Dv.filter (Val.Diag ∘ σ)` for them.
+  - **`d` has to be fresh for the may-test itself**, not just for the protocol. If `d` occurs in a
+    channel of the may-test's own prefixes, the test can signal against the second projection and
+    prove nothing: with `f(a, w) = w` and `f(b, w) = c` in the theory, a prefix emitting on
+    `f(y, d)` is legitimate — in the run the construction follows, `y` holds `b` and the channel is
+    `=ᴱ c` — but in *another* run `y` holds `a` and the channel is `=ᴱ d`, which is the signal. The
+    same goes for the messages it sends. Since the prefixes' terms come from the open run's
+    deducibility derivations, which may use `d` freely, the construction hands back a bound on its
+    emissions *before* the signal is chosen (`ShapeSpec.out` accumulates it) and
+    `attacksIn_dictTest` takes `d` fresh for it. This is the thesis' own order of proof — Lemma 3.11
+    first, `d` afterwards.
 
 * *The description of the emitting phase.* `StarEmitting` says each process after the phase change
   is the emission `new x. c̄⟨diff[s,x]⟩` of the secret, or `c̄⟨diff[s,n]⟩` once the `new` has created
