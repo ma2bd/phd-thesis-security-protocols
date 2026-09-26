@@ -1845,9 +1845,11 @@ inductive DictPost (hd : S.arity d = 0) (E : Rules S α) : Proc S α Unit → Pr
   | /-- The guarded test: if the outer sides agree then so do the inner ones. -/
     test {τ : S.Srt} {A B A' B' : Val S α Unit τ}
       (himp : Val.Eqv E A B → Val.Eqv E A' B') : DictPost hd E (dictTest hd A B A' B')
-  | /-- A reception, of whatever name the protocol publishes. -/
+  | /-- A reception, of whatever name the protocol publishes. The name is one the may-test does
+    not already hold: distinct copies of the emission publish distinct names, and that is what
+    keeps the replacement of the names by the constants a function. -/
     inp {τ υ : S.Srt} (u : Val S α Unit τ) (y : α υ) {Q : Proc S α Unit}
-      (h : ∀ (n : S.Op) (hn : Kinds.Nm n) (hτ : S.resSort n = υ),
+      (h : ∀ (n : S.Op) (hn : Kinds.Nm n) (hτ : S.resSort n = υ), Q.Avoids n →
         DictPost hd E (Q.substVar y fun _ => nameTerm hn hτ)) :
       DictPost hd E (.input u y Q)
 
@@ -1858,5 +1860,149 @@ theorem DictPost.not_output {hd : S.arity d = 0} {Q : Proc S α Unit} (h : DictP
   cases h <;> simp [dictTest, signalProc]
 
 end DictPost
+
+/-! ## The states of the may-test before the phase change
+
+Before its `\pwait` the may-test does nothing but emit and receive, and what it receives is
+whatever the protocol sends: the clause for a reception is therefore quantified over every closed
+value that avoids the fresh constant. All the work of relating the two halves of the test happens
+where the test is built, not here.
+-/
+
+section DictPre
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {d : S.Op}
+
+/-- A state of Proposition 3.6's may-test before its `\pwait`: a chain of emissions and receptions
+none of which is on the fresh constant, ending in a `\pwait` that hides a state of the second
+phase. -/
+inductive DictPre (hd : S.arity d = 0) (E : Rules S α) : Proc S α Unit → Prop
+  | /-- Nothing left. -/
+    nil : DictPre hd E .nil
+  | /-- An emission, on a channel and of a message that avoid the fresh constant. -/
+    out {τ υ : S.Srt} (u : Val S α Unit τ) (v : Val S α Unit υ) (hu : u.Avoids d)
+      (hv : v.Avoids d) {Q : Proc S α Unit} (h : DictPre hd E Q) :
+      DictPre hd E (.output u v Q)
+  | /-- A reception, of whatever the protocol sends. -/
+    inp {τ υ : S.Srt} (u : Val S α Unit τ) (y : α υ) (hu : u.Avoids d) {Q : Proc S α Unit}
+      (h : ∀ t : Val S α Unit υ, t.Closed → t.Avoids d → DictPre hd E (Q.substVar y t)) :
+      DictPre hd E (.input u y Q)
+  | /-- The phase change, behind which the second phase waits. -/
+    wait {Q : Proc S α Unit} (h : DictPost hd E Q) : DictPre hd E Q.wait
+
+/-- **A state of the may-test before the phase change never emits on the fresh constant.** -/
+theorem DictPre.avoids_output {hd : S.arity d = 0} {Q : Proc S α Unit} (h : DictPre hd E Q)
+    {τ υ : S.Srt} {u : Val S α Unit τ} {t : Val S α Unit υ} {R : Proc S α Unit}
+    (heq : Q = .output u t R) : u.Avoids d := by
+  cases h with
+  | nil => exact absurd heq (by simp)
+  | out u' v' hu' hv' h' =>
+    cases heq
+    exact hu'
+  | inp => exact absurd heq (by simp)
+  | wait => exact absurd heq (by simp)
+
+end DictPre
+
+/-! ## What the second projection promotes -/
+
+section SndWaits
+
+variable {c : S.Op} {τ₀ : S.Srt}
+
+/-- The process a phase change of the second projection promotes: the creation of the name and its
+publication on the public constant `c`. -/
+def newProc (hc : S.arity c = 0) (x : α τ₀) : Proc S α Unit :=
+  .new x (.output (fun _ => constTerm hc rfl) (fun _ => Term.var x) .nil)
+
+variable {hc : S.arity c = 0} {x : α τ₀}
+
+/-- Every `\pwait` of the process hides the creation of a name and its publication: this is what
+the second projection of `P*` puts on hold. -/
+def SndWaits (hc : S.arity c = 0) (x : α τ₀) : Proc S α Unit → Prop
+  | .nil => True
+  | .par P Q => SndWaits hc x P ∧ SndWaits hc x Q
+  | .repl P => SndWaits hc x P
+  | .input _ _ P => SndWaits hc x P
+  | .output _ _ P => SndWaits hc x P
+  | .ite _ _ P Q => SndWaits hc x P ∧ SndWaits hc x Q
+  | .new _ P => SndWaits hc x P
+  | .wait R => R = newProc hc x
+
+/-- A process with no `\pwait` has nothing to check. -/
+theorem Proc.NoWait.sndWaits {P : Proc S α Unit} (h : P.NoWait) : SndWaits hc x P := by
+  induction P with
+  | nil => trivial
+  | par _ _ ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl _ ih => exact ih h
+  | input _ _ _ ih => exact ih h
+  | output _ _ _ ih => exact ih h
+  | ite _ _ _ _ ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | new _ _ ih => exact ih h
+  | wait _ _ => exact h.elim
+
+section Kinds
+
+variable [Kinds S]
+
+/-- The promoted process has no name of its own. -/
+theorem newProc_avoids {n : S.Op} (hn : Kinds.Nm n) (hpub : Kinds.Pub c) :
+    (newProc hc x).Avoids n := by
+  refine ⟨fun _ hocc => ?_, fun _ hocc => Occurs.var_inv hocc, trivial⟩
+  exact Kinds.nm_not_pub n hn (eq_of_occurs_constTerm hc rfl hocc ▸ hpub)
+
+end Kinds
+
+section Subst
+
+variable [DecidableEq (Sigma α)]
+
+/-- Substituting into it changes nothing, since the name it publishes is the one it creates. -/
+@[simp] theorem newProc_substVar {υ : S.Srt} (y : α υ) (t : Val S α Unit υ) :
+    (newProc hc x).substVar y t = newProc hc x := by
+  unfold newProc
+  rw [Proc.substVar]
+  by_cases hy : (⟨τ₀, x⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+  · rw [ite_eq_left hy]
+  · have hne : (Term.var x : Term S α τ₀).subst (Term.substVar y (t ())) = Term.var x :=
+      Term.substVar_of_ne y (t ()) x hy
+    have h1 : Val.substVar (fun _ : Unit => (constTerm hc rfl : Term S α (S.resSort c))) y t
+        = fun _ : Unit => (constTerm hc rfl : Term S α (S.resSort c)) :=
+      funext fun _ => constTerm_subst ..
+    have h2 : Val.substVar (fun _ : Unit => (Term.var x : Term S α τ₀)) y t
+        = fun _ : Unit => (Term.var x : Term S α τ₀) := funext fun _ => hne
+    rw [ite_eq_right hy, Proc.substVar, h1, h2, Proc.substVar]
+
+/-- Substituting into the process leaves what its `\pwait`s hide alone. -/
+theorem SndWaits.substVar {υ : S.Srt} {y : α υ} {t : Val S α Unit υ} {P : Proc S α Unit}
+    (h : SndWaits hc x P) : SndWaits hc x (P.substVar y t) := by
+  induction P with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih h
+  | output u v P ih => exact ih h
+  | ite u v P Q ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | wait P ih =>
+    change SndWaits hc x ((P.substVar y t).wait)
+    rw [SndWaits, show P = newProc hc x from h]
+    exact newProc_substVar y t
+  | input u z P ih =>
+    rw [Proc.substVar]
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+    · rw [ite_eq_left hz]
+      exact h
+    · rw [ite_eq_right hz]
+      exact ih h
+  | new z P ih =>
+    rw [Proc.substVar]
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+    · rw [ite_eq_left hz]
+      exact h
+    · rw [ite_eq_right hz]
+      exact ih h
+
+end Subst
+
+end SndWaits
 
 end Specification

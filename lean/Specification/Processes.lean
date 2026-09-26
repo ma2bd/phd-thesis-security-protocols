@@ -774,6 +774,23 @@ theorem Public.namesIn {P : Proc S α ι} (hP : P.Public) (N : ι → Finset S.O
     simp_all [Public, NamesIn, Val.NamesIn, Val.Pub,
       fun (u : Term S α _) => PubTerm.namesIn (t := u)]
 
+/-- A restricted process avoids every name the restriction leaves out. -/
+theorem NamesIn.avoids {N : ι → Finset S.Op} {P : Proc S α ι} (h : P.NamesIn N) {n : S.Op}
+    (hn : Kinds.Nm n) (hnot : ∀ i, n ∉ N i) : P.Avoids n := by
+  induction P with
+  | nil => trivial
+  | par P Q ihP ihQ => exact ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih h
+  | input u y P ih => exact ⟨fun i hocc => hnot i (h.1 i n hn hocc), ih h.2⟩
+  | output u v P ih =>
+    exact ⟨fun i hocc => hnot i (h.1 i n hn hocc), fun i hocc => hnot i (h.2.1 i n hn hocc),
+      ih h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact ⟨fun i hocc => hnot i (h.1 i n hn hocc), fun i hocc => hnot i (h.2.1 i n hn hocc),
+      ihP h.2.2.1, ihQ h.2.2.2⟩
+  | new y P ih => exact ih h
+  | wait P ih => exact ih h
+
 /-- Reindexing preserves publicness. -/
 theorem Public.map {P : Proc S α ι} (hP : P.Public) (f : ι' → ι) : (P.map f).Public := by
   induction P with
