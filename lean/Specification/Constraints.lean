@@ -1,3 +1,4 @@
+import Preliminaires.Degenerate
 import Specification.Contexts
 import Specification.Open
 
@@ -998,6 +999,32 @@ theorem Val.isubst_closed {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : 
 
 end Closed
 
+/-! ### Casting along a sort equality -/
+
+section Cast
+
+theorem varFinset_cast [DecidableEq (Sigma α)] {τ τ' : S.Srt} (h : τ = τ')
+    (M : Term S α τ) : (h ▸ M : Term S α τ').varFinset = M.varFinset := by
+  cases h; rfl
+
+theorem occurs_cast {f : S.Op} {τ τ' : S.Srt} (h : τ = τ') (M : Term S α τ) :
+    Occurs f (h ▸ M : Term S α τ') ↔ Occurs f M := by cases h; rfl
+
+theorem conv_cast {E : Rules S α} {τ τ' : S.Srt} (h : τ = τ') (M N : Term S α τ) :
+    Conv E (h ▸ M : Term S α τ') (h ▸ N) ↔ Conv E M N := by cases h; rfl
+
+theorem dsubst_cast (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ τ' : S.Srt} (h : τ = τ')
+    (M : Term S α τ) : dsubst ρ (h ▸ M : Term S α τ') = h ▸ dsubst ρ M := by cases h; rfl
+
+theorem val_cast_apply {τ τ' : S.Srt} (h : τ = τ') (v : Val S α ι τ) (i : ι) :
+    (h ▸ v : Val S α ι τ') i = h ▸ (v i) := by cases h; rfl
+
+theorem app_eq_cast {τ₀ : S.Srt} {h : S.Op} (hres : S.resSort h = τ₀)
+    (ts : (i : Fin (S.arity h)) → Term S α (S.argSort h i)) :
+    (Term.app h hres ts : Term S α τ₀) = hres ▸ (Term.app h rfl ts) := by cases hres; rfl
+
+end Cast
+
 /-! ## Proposition 3.12 -/
 
 section Prop312Basic
@@ -1076,5 +1103,123 @@ theorem satisfiable_iff_not_sEquiv_csBot [Nonempty ι] [Nonempty S.Srt]
   exact ⟨fun hθ => absurd hθ (hleft θ), fun hθ => absurd hθ (hbot θ)⟩
 
 end Prop312
+
+/-! ### Proposition 3.12(4): one sort is enough -/
+
+section Collapse
+
+variable [Kinds S] {E : Rules S α}
+
+/-- The hypothesis of Proposition 3.12(4): a sort `τ₀` the theory does not collapse, into
+which every other sort is carried by a free public symbol. -/
+structure Collapsing (E : Rules S α) (τ₀ : S.Srt) : Prop where
+  /-- The sort is not degenerate. -/
+  nonDeg : ¬ Degenerate E τ₀
+  /-- Every other sort maps into it by a free public unary symbol. -/
+  hom : ∀ τ : S.Srt, τ ≠ τ₀ → ∃ h : S.Op, Kinds.Pub h ∧ FreeSem E h ∧ S.arity h = 1 ∧
+    ∃ _ : S.resSort h = τ₀, ∀ i, S.argSort h i = τ
+
+/-- The image of a term under such a symbol. -/
+def liftTerm {τ₀ τ : S.Srt} {h : S.Op} (hres : S.resSort h = τ₀)
+    (hargs : ∀ i, S.argSort h i = τ) (M : Term S α τ) : Term S α τ₀ :=
+  .app h hres fun i => (hargs i).symm ▸ M
+
+theorem pubTerm_liftTerm {τ₀ τ : S.Srt} {h : S.Op} (hpub : Kinds.Pub h)
+    (hres : S.resSort h = τ₀) (hargs : ∀ i, S.argSort h i = τ) {M : Term S α τ}
+    (hM : PubTerm M) : PubTerm (liftTerm (α := α) hres hargs M) := by
+  intro g hg
+  rw [liftTerm] at hg
+  cases hg with
+  | head => exact hpub
+  | arg ts i hi => exact hM g ((occurs_cast _ M).mp hi)
+
+end Collapse
+
+section CollapseVars
+
+variable [DecidableEq (Sigma α)]
+
+theorem varFinset_liftTerm {τ₀ τ : S.Srt} {h : S.Op} (har : S.arity h = 1)
+    (hres : S.resSort h = τ₀) (hargs : ∀ i, S.argSort h i = τ) (M : Term S α τ) :
+    (liftTerm (α := α) hres hargs M).varFinset = M.varFinset := by
+  have hi : Fin (S.arity h) := ⟨0, by omega⟩
+  rw [liftTerm, Term.varFinset_app]
+  refine Finset.Subset.antisymm (Finset.biUnion_subset.mpr fun j _ => ?_) fun p hp => ?_
+  · rw [varFinset_cast]
+  · exact Finset.mem_biUnion.mpr ⟨hi, Finset.mem_univ hi, by rw [varFinset_cast]; exact hp⟩
+
+end CollapseVars
+
+theorem conv_liftTerm_iff [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α} {τ₀ τ : S.Srt}
+    {h : S.Op} (hfree : FreeSem E h)
+    (hnd : ¬ Degenerate E τ₀) (har : S.arity h = 1) (hres : S.resSort h = τ₀)
+    (hargs : ∀ i, S.argSort h i = τ) {M N : Term S α τ} :
+    Conv E (liftTerm (α := α) hres hargs M) (liftTerm hres hargs N) ↔ Conv E M N := by
+  have hi : Fin (S.arity h) := ⟨0, by omega⟩
+  cases hres
+  constructor
+  · intro hc
+    exact (conv_cast (hargs hi).symm M N).mp (cor_2_3 hfree hnd hc hi)
+  · intro hc
+    exact conv_congr fun j => (conv_cast (hargs j).symm M N).mpr hc
+
+/-- Instantiating commutes with the lifting. -/
+theorem dsubst_liftTerm (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ₀ τ : S.Srt} {h : S.Op}
+    (hres : S.resSort h = τ₀) (hargs : ∀ i, S.argSort h i = τ) (M : Term S α τ) (i : ι) :
+    dsubst ρ (liftTerm (α := α) hres hargs M) i =
+      liftTerm (α := α) hres hargs (dsubst ρ M i) := by
+  cases hres
+  refine congrArg _ (funext fun j => ?_)
+  exact (congrFun (dsubst_cast (α := α) (ι := ι) ρ (hargs j).symm M) i).trans
+    (val_cast_apply _ _ i)
+
+section CollapseMain
+
+variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+
+/-- **Proposition 3.12(4)**: under `Collapsing`, S-equivalence is decided at the single sort
+`τ₀` — testing the two systems with two recipes of that sort is enough. -/
+theorem sEquiv_iff_sort {τ₀ : S.Srt} (hcol : Collapsing E τ₀)
+    {Γ₁ Γ₂ : CSystem S α ι} :
+    SEquiv E Γ₁ Γ₂ ↔
+      ∀ (M N : Term S α τ₀) (θ : Subst S α α),
+        (Sol E Γ₁ θ ∧ Recipe Γ₁ M ∧ Recipe Γ₁ N ∧
+            Val.Eqv E (dsubst (fo θ Γ₁) M) (dsubst (fo θ Γ₁) N)) ↔
+          (Sol E Γ₂ θ ∧ Recipe Γ₂ M ∧ Recipe Γ₂ N ∧
+            Val.Eqv E (dsubst (fo θ Γ₂) M) (dsubst (fo θ Γ₂) N)) := by
+  refine ⟨fun h M N θ => SEquiv_iff.mp h τ₀ M N θ, fun h => SEquiv_iff.mpr fun τ M N θ => ?_⟩
+  by_cases hτ : τ = τ₀
+  · subst hτ
+    exact h M N θ
+  obtain ⟨g, hpub, hfree, har, hres, hargs⟩ := hcol.hom τ hτ
+  have hrec : ∀ (Γ : CSystem S α ι) (P : Term S α τ),
+      Recipe Γ (liftTerm (α := α) hres hargs P) ↔ Recipe Γ P := by
+    intro Γ P
+    have hi : Fin (S.arity g) := ⟨0, by omega⟩
+    constructor
+    · rintro ⟨hp, hv⟩
+      refine ⟨fun f hf => hp f ?_, by rwa [varFinset_liftTerm har] at hv⟩
+      rw [liftTerm]
+      exact Occurs.arg _ hi ((occurs_cast _ P).mpr hf)
+    · rintro ⟨hp, hv⟩
+      exact ⟨pubTerm_liftTerm hpub hres hargs hp, by rwa [varFinset_liftTerm har]⟩
+  have heqv : ∀ (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P Q : Term S α τ),
+      Val.Eqv E (dsubst ρ (liftTerm (α := α) hres hargs P))
+          (dsubst ρ (liftTerm hres hargs Q)) ↔
+        Val.Eqv E (dsubst ρ P) (dsubst ρ Q) := by
+    intro ρ P Q
+    constructor
+    · intro hc i
+      have := hc i
+      rw [dsubst_liftTerm ρ hres hargs P i, dsubst_liftTerm ρ hres hargs Q i] at this
+      exact (conv_liftTerm_iff hfree hcol.nonDeg har hres hargs).mp this
+    · intro hc i
+      rw [dsubst_liftTerm ρ hres hargs P i, dsubst_liftTerm ρ hres hargs Q i]
+      exact (conv_liftTerm_iff hfree hcol.nonDeg har hres hargs).mpr (hc i)
+  have key := h (liftTerm (α := α) hres hargs M) (liftTerm hres hargs N) θ
+  rw [hrec Γ₁ M, hrec Γ₁ N, hrec Γ₂ M, hrec Γ₂ N, heqv _ M N, heqv _ M N] at key
+  exact key
+
+end CollapseMain
 
 end Specification
