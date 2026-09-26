@@ -234,7 +234,8 @@ theorem NeqFrom_append {P : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ �
     NeqAll P ([] : CSystem S α ι) := trivial
 
 theorem NeqAll_and {P Q R : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
-    (h : ∀ Δ τ (u v : Val S α ι τ), P Δ τ u v → Q Δ τ u v → R Δ τ u v) {Γ : CSystem S α ι} :
+    (h : ∀ Δ (τ : S.Srt) (u v : Val S α ι τ), P Δ τ u v → Q Δ τ u v → R Δ τ u v)
+    {Γ : CSystem S α ι} :
     NeqAll P Γ → NeqAll Q Γ → NeqAll R Γ := by
   induction Γ using List.reverseRecOn with
   | nil => exact fun _ _ => trivial
@@ -332,7 +333,7 @@ theorem itemOk_proj_csFlip (i : ι) (Γ : CSystem S α ι) (it : Item S α Unit)
 dropped: exactly that each disequality holds in that component. -/
 theorem Sol_proj_iff_csFlipFalse (i : ι) {Γ : CSystem S α ι} :
     Sol E (csProj i Γ) θ ↔ Sol E (csProj i (csFlip (fun _ _ _ _ => False) Γ)) θ ∧
-      NeqAll (fun Δ τ u v =>
+      NeqAll (fun Δ _ u v =>
         ¬ Conv E (Val.isubst (fo θ Δ) u i) (Val.isubst (fo θ Δ) v i)) Γ := by
   induction Γ using List.reverseRecOn with
   | nil => simp
@@ -357,7 +358,7 @@ theorem Sol_proj_iff_csFlipFalse (i : ι) {Γ : CSystem S α ι} :
       rw [csProj, csMap_append, csMap_singleton, Sol_snoc, ih, csFlip_append,
         flipItem_neq_neg (by simp), List.append_nil, NeqAll_append, Item.map,
         itemOk_neq_proj]
-      simp [NeqItem, Val.Neqv, and_assoc]
+      simp [NeqItem, and_assoc]
 
 theorem Sol_proj_csFlipFalse (i : ι) {Γ : CSystem S α ι} (h : Sol E (csProj i Γ) θ) :
     Sol E (csProj i (csFlip (fun _ _ _ _ => False) Γ)) θ :=
