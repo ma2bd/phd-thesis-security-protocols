@@ -18,3 +18,4 @@ import Specification.Constraints
 import Specification.Symbolic
 import Specification.SymbComplete
 import Specification.SymbSound
+import Specification.Positive

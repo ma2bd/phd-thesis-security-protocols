@@ -755,7 +755,37 @@ None of them affects a proof.
 **§3.4 is complete**: Definitions 3.12 and 3.13, Proposition 3.12, Tables 3.9 and 3.10,
 Lemmas 3.13 and 3.14, Theorem 3.15.
 
-## Next steps
+# Chapter 3, §3.5: decidability
 
-§3.5's decidability results (Lemma 3.16, Theorems 3.17 and 3.18, the complexity lower bounds
-3.19–3.21), which rest on the symbolic semantics of §3.4 and on Proposition 3.12(4).
+**What is out of reach here.** The headline results of §3.5 are *complexity* statements —
+Theorems 3.17 and 3.18 read "résoluble en temps polynomial non-déterministe avec oracle pour la
+S-équivalence", and Proposition 3.19 is a polynomial-time reduction. This development has no
+model of computation, and the thesis argues them informally (sizes, branching, König), so they
+are not formalised. Proposition 3.21 (3-SAT into satisfiability) is given in the thesis as a
+*schéma de preuve* and is not formalised either. What is formalisable is the mathematics
+underneath: Lemma 3.16, the statement (*) inside Theorem 3.17(2), the characterisation inside
+Theorem 3.18, and the two reductions of Propositions 3.19 and 3.20 minus their complexity.
+
+**Two errors in the proof of Theorem 3.17(2)**, found by trying to formalise it, and now
+corrected in `these/specification.tex`. The thesis argues (*) — a positive configuration that
+diverges does so without (test-2) — by a simulation `≼` that defers the test. Its first step,
+"`𝒥₁ ↑s` implies `𝒥₂ ↑s`", is false: with `Γ = [ded x]` and the constraint
+`x ≠ᴱ? diff[c₀,c₁]`, the two projections of `Γ` have the *same* solutions, while adding the
+disequality makes them differ, so `𝒥₁` diverges and `𝒥₂` does not. And the simulation is not
+preserved by (next), which discards every running process: the pending test is lost while the
+disequality stays in `𝒥₁`'s system for ever. The repair, now in the write-up, fixes the
+divergence witness `θ` first and then rewrites the run: each (test-2) step becomes either
+nothing — the test stays pending — or (test-1) on the same test, and `θ` decides which.
+
+**In progress** (`Specification/Positive.lean`): positive processes and configurations
+(`Proc.Positive`, `SymbConfig.Positive`, stable under substitution), the transitions without
+(test-2) (`SymbTransitionPos`, `SymbDivergesStarPos`), and the rewriting of a system that the
+corrected proof performs — `csFlip p`, which replaces each disequality by the corresponding
+equality when `p` holds of it and drops it otherwise, with its structural lemmas (the
+parameters, the `ded` variables, the bound variables and the first-order solution are all
+unchanged) and the fact that dropping every disequality keeps the solutions (`Sol.csFlipFalse`).
+
+**What remains for (*)**: the solution-level lemmas for `csFlip p` with a general `p` (which
+need the per-item prefix bookkeeping), the case analysis that chooses `p` from the divergence
+witness, and the simulation that replays a run under that choice. Then Theorem 3.18's
+characterisation and the reductions of Propositions 3.19 and 3.20.
