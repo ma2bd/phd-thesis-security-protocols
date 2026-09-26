@@ -143,9 +143,58 @@ def csDed (Γ : CSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map Item
 def csVarSet [DecidableEq (Sigma α)] (Γ : CSystem S α ι) : Set (Sigma α) :=
   ⋃ it ∈ Γ, Item.varSet it
 
+@[simp] theorem csPars_nil : csPars ([] : CSystem S α ι) = ∅ := by
+  ext p; simp [csPars]
+
+@[simp] theorem csPars_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
+    csPars [Item.pub w t] = {(⟨τ, w⟩ : Sigma α)} := by
+  ext p; simp [csPars, Item.par]
+
 @[simp] theorem csPars_ded {τ : S.Srt} (x : α τ) :
     csPars ([.ded x] : CSystem S α ι) = ∅ := by
   ext p; simp [csPars, Item.par]
+
+@[simp] theorem csPars_eq {τ : S.Srt} (u v : Val S α ι τ) :
+    csPars [Item.eq u v] = ∅ := by
+  ext p; simp [csPars, Item.par]
+
+@[simp] theorem csPars_neq {τ : S.Srt} (u v : Val S α ι τ) :
+    csPars [Item.neq u v] = ∅ := by
+  ext p; simp [csPars, Item.par]
+
+@[simp] theorem csBound_nil : csBound ([] : CSystem S α ι) = ∅ := by
+  ext p; simp [csBound]
+
+@[simp] theorem csBound_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
+    csBound [Item.pub w t] = {(⟨τ, w⟩ : Sigma α)} := by
+  ext p; simp [csBound, Item.bound]
+
+@[simp] theorem csBound_ded {τ : S.Srt} (x : α τ) :
+    csBound ([.ded x] : CSystem S α ι) = {(⟨τ, x⟩ : Sigma α)} := by
+  ext p; simp [csBound, Item.bound]
+
+@[simp] theorem csBound_eq {τ : S.Srt} (u v : Val S α ι τ) :
+    csBound [Item.eq u v] = ∅ := by
+  ext p; simp [csBound, Item.bound]
+
+@[simp] theorem csBound_neq {τ : S.Srt} (u v : Val S α ι τ) :
+    csBound [Item.neq u v] = ∅ := by
+  ext p; simp [csBound, Item.bound]
+
+@[simp] theorem csDed_nil : csDed ([] : CSystem S α ι) = ∅ := by
+  ext p; simp [csDed]
+
+@[simp] theorem csDed_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
+    csDed [Item.pub w t] = ∅ := by
+  ext p; simp [csDed, Item.dedVar]
+
+@[simp] theorem csDed_eq {τ : S.Srt} (u v : Val S α ι τ) :
+    csDed [Item.eq u v] = ∅ := by
+  ext p; simp [csDed, Item.dedVar]
+
+@[simp] theorem csDed_neq {τ : S.Srt} (u v : Val S α ι τ) :
+    csDed [Item.neq u v] = ∅ := by
+  ext p; simp [csDed, Item.dedVar]
 
 /-- A `ded` item binds only its own variable. -/
 theorem not_mem_csPars_of_not_mem_csBound {Γ : CSystem S α ι} {p : Sigma α}
@@ -591,6 +640,279 @@ theorem Sol_append_sTest {Γ : CSystem S α ι} {τ : S.Srt} {x y : α τ}
   · rintro ⟨hΓ, hrx, hry, heq⟩
     exact ⟨⟨⟨hΓ, hrx⟩, hry⟩, (hfoy hry).symm ▸ heq⟩
 
+/-! ### The choice of the test variables does not matter -/
+
 end Equiv
+
+section Fresh
+
+variable [DecidableEq (Sigma α)]
+
+/-- The variables a system binds, as a finite set. -/
+def csBoundFinset (Γ : CSystem S α ι) : Finset (Sigma α) := (Γ.filterMap Item.bound).toFinset
+
+@[simp] theorem mem_csBoundFinset {Γ : CSystem S α ι} {p : Sigma α} :
+    p ∈ csBoundFinset Γ ↔ p ∈ csBound Γ := by
+  simp [csBoundFinset, csBound, List.mem_filterMap, List.mem_map, eq_comm]
+
+/-- Updating a second-order solution at one variable. -/
+noncomputable def updRecipe (θ : Subst S α α) {υ₀ : S.Srt} (x : α υ₀) (M : Term S α υ₀) :
+    Subst S α α := fun υ w =>
+  if h : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩ then
+    cast (congrArg (Term S α) (congrArg Sigma.fst h).symm) M
+  else θ υ w
+
+@[simp] theorem updRecipe_self (θ : Subst S α α) {υ₀ : S.Srt} (x : α υ₀)
+    (M : Term S α υ₀) : updRecipe θ x M υ₀ x = M := by
+  simp [updRecipe]
+
+theorem updRecipe_of_ne (θ : Subst S α α) {υ₀ υ : S.Srt} (x : α υ₀) (M : Term S α υ₀)
+    (y : α υ) (h : (⟨υ, y⟩ : Sigma α) ≠ ⟨υ₀, x⟩) : updRecipe θ x M υ y = θ υ y := by
+  simp [updRecipe, h]
+
+end Fresh
+
+/-- Two distinct variables of a given sort, bound by neither system. -/
+theorem exists_fresh_two [∀ τ : S.Srt, Infinite (α τ)] (τ : S.Srt) (Γ₁ Γ₂ : CSystem S α ι) :
+    ∃ x y : α τ, (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩ ∧ (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₁ ∧
+      (⟨τ, y⟩ : Sigma α) ∉ csBound Γ₁ ∧ (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂ ∧
+      (⟨τ, y⟩ : Sigma α) ∉ csBound Γ₂ := by
+  classical
+  obtain ⟨x, hx⟩ := Preliminaires.exists_fresh_var (csBoundFinset Γ₁ ∪ csBoundFinset Γ₂) τ
+  obtain ⟨y, hy⟩ :=
+    Preliminaires.exists_fresh_var (insert ⟨τ, x⟩ (csBoundFinset Γ₁ ∪ csBoundFinset Γ₂)) τ
+  simp only [Finset.mem_union, mem_csBoundFinset, not_or] at hx
+  simp only [Finset.mem_insert, Finset.mem_union, mem_csBoundFinset, not_or] at hy
+  exact ⟨x, y, fun h => hy.1 h.symm, hx.1, hy.2.1, hx.2, hy.2.2⟩
+
+/-- A variable a system does not bind is not one it asks a recipe for. -/
+theorem not_mem_csDed_of_not_mem_csBound {Γ : CSystem S α ι} {p : Sigma α}
+    (h : p ∉ csBound Γ) : p ∉ csDed Γ := fun hp => h (by
+  obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+  exact List.mem_map.mpr ⟨it, hit, by cases it <;> simp_all [Item.dedVar, Item.bound]⟩)
+
+section SEquivIff
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α}
+
+/-- S-equivalence, with the two recipes named rather than hidden in the added constraints.
+In particular the relation does not depend on the variables chosen for the test, which the
+thesis states as an aside. -/
+theorem SEquiv_iff [∀ τ : S.Srt, Infinite (α τ)] {Γ₁ Γ₂ : CSystem S α ι} :
+    SEquiv E Γ₁ Γ₂ ↔
+      ∀ (τ : S.Srt) (M N : Term S α τ) (θ : Subst S α α),
+        (Sol E Γ₁ θ ∧ Recipe Γ₁ M ∧ Recipe Γ₁ N ∧
+            Val.Eqv E (dsubst (fo θ Γ₁) M) (dsubst (fo θ Γ₁) N)) ↔
+          (Sol E Γ₂ θ ∧ Recipe Γ₂ M ∧ Recipe Γ₂ N ∧
+            Val.Eqv E (dsubst (fo θ Γ₂) M) (dsubst (fo θ Γ₂) N)) := by
+  constructor
+  · intro h τ M N θ
+    obtain ⟨x, y, hxy, hx1, hy1, hx2, hy2⟩ := exists_fresh_two (α := α) (ι := ι) τ Γ₁ Γ₂
+    set θ' := updRecipe (updRecipe θ x M) y N with hθ'
+    have hθx : θ' τ x = M := by
+      rw [hθ', updRecipe_of_ne _ _ _ _ hxy, updRecipe_self]
+    have hθy : θ' τ y = N := by rw [hθ', updRecipe_self]
+    have hagree : ∀ (Γ : CSystem S α ι), (⟨τ, x⟩ : Sigma α) ∉ csBound Γ →
+        (⟨τ, y⟩ : Sigma α) ∉ csBound Γ →
+        ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ∈ csDed Γ → θ υ z = θ' υ z := by
+      intro Γ hxΓ hyΓ υ z hz
+      have hzy : (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩ := fun he =>
+        not_mem_csDed_of_not_mem_csBound hyΓ (he ▸ hz)
+      have hzx : (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ := fun he =>
+        not_mem_csDed_of_not_mem_csBound hxΓ (he ▸ hz)
+      rw [hθ', updRecipe_of_ne _ _ _ _ hzy, updRecipe_of_ne _ _ _ _ hzx]
+    have h1 := hagree Γ₁ hx1 hy1
+    have h2 := hagree Γ₂ hx2 hy2
+    have key := h τ x y hxy hx1 hy1 hx2 hy2 θ'
+    rw [Sol_append_sTest hxy hx1, Sol_append_sTest hxy hx2, hθx, hθy,
+      ← Sol_congr h1, ← Sol_congr h2, ← fo_congr h1, ← fo_congr h2] at key
+    exact key
+  · intro h τ x y hxy hx1 hy1 hx2 hy2 θ
+    rw [Sol_append_sTest hxy hx1, Sol_append_sTest hxy hx2]
+    exact h τ (θ τ x) (θ τ y) θ
+
+end SEquivIff
+
+/-! ## `⊤(Σ)` and `⊥(Σ)`, universality and satisfiability -/
+
+/-- Whether an item is one of the two kinds of test. -/
+def Item.isTest : Item S α ι → Bool
+  | .eq _ _ => true
+  | .neq _ _ => true
+  | _ => false
+
+/-- `⊤(Σ)`: the system with its equality and disequality constraints removed. -/
+def csTop (Γ : CSystem S α ι) : CSystem S α ι := Γ.filter fun it => !it.isTest
+
+@[simp] theorem csTop_append (Γ Δ : CSystem S α ι) :
+    csTop (Γ ++ Δ) = csTop Γ ++ csTop Δ := List.filter_append ..
+
+@[simp] theorem csTop_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
+    csTop [Item.pub w t] = [Item.pub w t] := rfl
+
+@[simp] theorem csTop_ded {τ : S.Srt} (x : α τ) :
+    csTop [(Item.ded x : Item S α ι)] = [Item.ded x] := rfl
+
+@[simp] theorem csTop_eq {τ : S.Srt} (u v : Val S α ι τ) :
+    csTop [Item.eq u v] = [] := rfl
+
+@[simp] theorem csTop_neq {τ : S.Srt} (u v : Val S α ι τ) :
+    csTop [Item.neq u v] = [] := rfl
+
+@[simp] theorem csPars_csTop (Γ : CSystem S α ι) : csPars (csTop Γ) = csPars Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih => cases it <;> simp [ih]
+
+@[simp] theorem csBound_csTop (Γ : CSystem S α ι) : csBound (csTop Γ) = csBound Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih => cases it <;> simp [ih]
+
+@[simp] theorem csDed_csTop (Γ : CSystem S α ι) : csDed (csTop Γ) = csDed Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih => cases it <;> simp [ih]
+
+section TopFo
+
+variable [DecidableEq (Sigma α)] {θ : Subst S α α}
+
+@[simp] theorem fo_csTop (Γ : CSystem S α ι) : fo (ι := ι) θ (csTop Γ) = fo θ Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih => cases it <;> simp [ih]
+
+end TopFo
+
+section Top
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {θ : Subst S α α}
+
+@[simp] theorem Recipe_csTop {Γ : CSystem S α ι} {τ : S.Srt} (M : Term S α τ) :
+    Recipe (csTop Γ) M ↔ Recipe Γ M := by simp [Recipe]
+
+/-- Dropping the tests keeps the solutions: `sol(Σ) ⊆ sol(⊤(Σ))`. -/
+theorem Sol.csTop {Γ : CSystem S α ι} (h : Sol E Γ θ) : Sol E (csTop Γ) θ := by
+  induction Γ using List.reverseRecOn with
+  | nil => exact h
+  | append_singleton Γ it ih =>
+    rw [Sol_snoc] at h
+    cases it with
+    | pub w t =>
+      rw [csTop_append, csTop_pub, Sol_snoc]
+      exact ⟨ih h.1, trivial⟩
+    | ded x =>
+      rw [csTop_append, csTop_ded, Sol_snoc]
+      exact ⟨ih h.1, (Recipe_csTop _).mpr h.2⟩
+    | eq u v => simpa using ih h.1
+    | neq u v => simpa using ih h.1
+
+/-- `Σ` is *universal*: every second-order solution of `⊤(Σ)`, that is, every assignment of
+recipes to its variables, is a solution. -/
+def Universal (E : Rules S α) (Γ : CSystem S α ι) : Prop :=
+  ∀ θ, Sol E (csTop Γ) θ → Sol E Γ θ
+
+end Top
+
+section Closed
+
+variable [DecidableEq (Sigma α)]
+
+/-- A closed value is unchanged by instantiation. -/
+theorem subst_eq_self_of_varFinset_empty {τ : S.Srt} {t : Term S α τ}
+    (ht : t.varFinset = ∅) (σ : Subst S α α) : t.subst σ = t := by
+  induction t with
+  | var x => simp at ht
+  | app f hf ts ih =>
+    refine congrArg _ (funext fun i => ih i ?_)
+    rw [Term.varFinset_app, Finset.eq_empty_iff_forall_notMem] at ht
+    exact Finset.eq_empty_iff_forall_notMem.mpr fun p hp =>
+      ht p (Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩)
+
+theorem Val.isubst_closed {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt}
+    {u : Val S α ι τ} (hu : Val.Closed u) : Val.isubst ρ u = u :=
+  funext fun i => subst_eq_self_of_varFinset_empty (hu i) _
+
+end Closed
+
+/-! ## Proposition 3.12 -/
+
+section Prop312Basic
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α}
+
+/-- Proposition 3.12(2): `Σ` is universal exactly when it is equivalent to `⊤(Σ)`, and
+exactly when it is S-equivalent to it. -/
+theorem universal_iff_cEquiv_csTop {Γ : CSystem S α ι} :
+    Universal E Γ ↔ CEquiv E Γ (csTop Γ) :=
+  ⟨fun h θ => ⟨Sol.csTop, h θ⟩, fun h θ hθ => (h θ).mpr hθ⟩
+
+/-- Proposition 3.12(3): `Σ` is satisfiable exactly when it is *not* equivalent to the
+unsatisfiable `⊥(Σ)`, and exactly when it is not S-equivalent to it. Here `⊥(Σ)` adds a
+constraint between two closed values the theory keeps apart. -/
+theorem satisfiable_iff_not_cEquiv_csBot [Nonempty ι] {Γ : CSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} (hu : Val.Closed u) (hv : Val.Closed v) (huv : ¬ Val.Eqv E u v) :
+    Satisfiable E Γ ↔ ¬ CEquiv E Γ (Γ ++ [Item.eq u v]) := by
+  have hbot : ∀ θ, ¬ Sol E (Γ ++ [Item.eq u v]) θ := by
+    intro θ hθ
+    rw [Sol_snoc, ItemOk, Val.isubst_closed hu, Val.isubst_closed hv] at hθ
+    exact huv hθ.2
+  constructor
+  · rintro ⟨θ, hθ⟩ hEq
+    exact hbot θ ((hEq θ).mp hθ)
+  · intro h
+    by_contra hsat
+    exact h fun θ => ⟨fun hθ => absurd ⟨θ, hθ⟩ hsat, fun hθ => absurd hθ (hbot θ)⟩
+
+end Prop312Basic
+
+section Prop312
+
+variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+
+/-- Proposition 3.12(1): S-equivalent systems are equivalent. -/
+theorem SEquiv.cEquiv [Nonempty S.Srt] (hinf : FreeConstsInfinite E) {Γ₁ Γ₂ : CSystem S α ι}
+    (h : SEquiv E Γ₁ Γ₂) : CEquiv E Γ₁ Γ₂ := by
+  obtain ⟨c, hcpub, hcar, hcsort, -, -⟩ :=
+    exists_fresh_freeConst hinf ∅ (Classical.arbitrary S.Srt)
+  set M : Term S α _ := constTerm hcar hcsort with hM
+  have hrec : ∀ Γ : CSystem S α ι, Recipe Γ M :=
+    fun Γ => ⟨fun g hg => eq_of_occurs_constTerm hcar hcsort hg ▸ hcpub, by simp [hM]⟩
+  have hEqv : ∀ (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ), Val.Eqv E (dsubst ρ M) (dsubst ρ M) :=
+    fun _ _ => Relation.EqvGen.refl _
+  intro θ
+  have key := SEquiv_iff.mp h _ M M θ
+  exact ⟨fun hs => (key.mp ⟨hs, hrec _, hrec _, hEqv _⟩).1,
+    fun hs => (key.mpr ⟨hs, hrec _, hrec _, hEqv _⟩).1⟩
+
+theorem universal_iff_sEquiv_csTop [Nonempty S.Srt] (hinf : FreeConstsInfinite E)
+    {Γ : CSystem S α ι} : Universal E Γ ↔ SEquiv E Γ (csTop Γ) := by
+  refine ⟨fun h => ?_, fun h => universal_iff_cEquiv_csTop.mpr (h.cEquiv hinf)⟩
+  intro τ x y hxy hx1 hy1 _ _ θ
+  rw [Sol_append_sTest hxy hx1, Sol_append_sTest hxy (by simpa using hx1)]
+  simp only [Recipe_csTop, fo_csTop]
+  exact and_congr_left fun _ => ⟨Sol.csTop, h θ⟩
+
+theorem satisfiable_iff_not_sEquiv_csBot [Nonempty ι] [Nonempty S.Srt]
+    (hinf : FreeConstsInfinite E) {Γ : CSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    (hu : Val.Closed u) (hv : Val.Closed v) (huv : ¬ Val.Eqv E u v) :
+    Satisfiable E Γ ↔ ¬ SEquiv E Γ (Γ ++ [Item.eq u v]) := by
+  refine ⟨fun hs hSe => (satisfiable_iff_not_cEquiv_csBot hu hv huv).mp hs (hSe.cEquiv hinf),
+    fun h => ?_⟩
+  by_contra hsat
+  refine h fun υ x y hxy hx1 hy1 hx2 hy2 θ => ?_
+  have hbot : ∀ θ' : Subst S α α, ¬ Sol E ((Γ ++ [Item.eq u v]) ++ sTest x y) θ' := by
+    intro θ' hθ'
+    rw [Sol_append_sTest hxy hx2, Sol_snoc, ItemOk, Val.isubst_closed hu,
+      Val.isubst_closed hv] at hθ'
+    exact huv hθ'.1.2
+  have hleft : ∀ θ' : Subst S α α, ¬ Sol E (Γ ++ sTest x y) θ' := by
+    intro θ' hθ'
+    rw [Sol_append_sTest hxy hx1] at hθ'
+    exact hsat ⟨θ', hθ'.1⟩
+  exact ⟨fun hθ => absurd hθ (hleft θ), fun hθ => absurd hθ (hbot θ)⟩
+
+end Prop312
 
 end Specification
