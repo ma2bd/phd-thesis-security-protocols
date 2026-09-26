@@ -234,6 +234,9 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Symbolic.lean` | §3.4.2 | symbolic configurations, Tables 3.9 and 3.10, and the instantiation relation `≼` |
 | `Specification/SymbComplete.lean` | §3.4.3 | recipes as deducibility, incoherence as divergence, and **Lemma 3.13** |
 | `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14** and **Theorem 3.15** |
+| `Specification/Positive.lean` | §3.5.1 | positive configurations, the transitions without (test-2), and the choice of disequalities the corrected proof of (*) makes |
+| `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected |
+| `Specification/Reductions.lean` | §3.5.2 | **Proposition 3.20**: `E`-unification into satisfiability |
 
 ## Status
 
@@ -777,15 +780,63 @@ disequality stays in `𝒥₁`'s system for ever. The repair, now in the write-u
 divergence witness `θ` first and then rewrites the run: each (test-2) step becomes either
 nothing — the test stays pending — or (test-1) on the same test, and `θ` decides which.
 
-**In progress** (`Specification/Positive.lean`): positive processes and configurations
-(`Proc.Positive`, `SymbConfig.Positive`, stable under substitution), the transitions without
-(test-2) (`SymbTransitionPos`, `SymbDivergesStarPos`), and the rewriting of a system that the
-corrected proof performs — `csFlip p`, which replaces each disequality by the corresponding
-equality when `p` holds of it and drops it otherwise, with its structural lemmas (the
-parameters, the `ded` variables, the bound variables and the first-order solution are all
-unchanged) and the fact that dropping every disequality keeps the solutions (`Sol.csFlipFalse`).
+**A third error, in the proof of Theorem 3.18.** The thesis characterises the divergent
+symbolic configurations of a reachability problem by: `diff[c₀,c₁]` appears *in the frame `Φ`*
+and `fst(Φ;𝒞)` is satisfiable. The first condition is not necessary — and in the encoding of
+Lemma 3.11 it never holds, so the criterion as stated would make the encoding never diverge.
+In that encoding `bad` is an output *channel*, so by the rules (send) and (comm) the double
+value never enters the frame: it only ever appears in the equation the channel has to satisfy.
+`not_sEquiv_sendSystem` is the witness, machine-checked: for the system `[X ⊩ z,
+z =ᴱ? diff[c₀,c₁]]` that (send) produces from `out(bad)`, the frame is empty, the first
+projection is satisfied by the recipe `c₀` for the channel, the second one asks that same
+recipe to be `c₁`, and the two projections are not even equivalent. The characterisation the
+formalisation proves (`not_sEquiv_iff_of_accShape`) therefore reads: **one of the projections is
+satisfiable and `diff[c₀,c₁]` occurs — in the frame or in an equation**.
 
-**What remains for (*)**: the solution-level lemmas for `csFlip p` with a general `p` (which
-need the per-item prefix bookkeeping), the case analysis that chooses `p` from the divergence
-witness, and the simulation that replays a run under that choice. Then Theorem 3.18's
-characterisation and the reductions of Propositions 3.19 and 3.20.
+Two points of that statement differ from the thesis on purpose. The shape hypothesis
+(`AccShape`) is the one the thesis derives by inspection of the rules, as a condition on the
+system alone: every item is simple unless it publishes `diff[c₀,c₁]` or asks a simple value to
+be `diff[c₀,c₁]`. And the criterion asks that *one of* the two projections be satisfiable,
+where the thesis names the first one: the two are interchangeable by its parenthetical remark
+that `snd(Σ) = fst(Σ){c₀ ↦ c₁}`, which is a statement about renaming two free public constants
+of the signature that this development does not prove.
+
+The two halves of the proof are the two ways the projections can be told apart
+(`Specification/Access.lean`): a publication of `diff[c₀,c₁]` is separated by the *static test*
+"is this parameter `c₀`?" (`not_sEquiv_of_pub_diffVal`), while an equation `u =ᴱ? diff[c₀,c₁]`
+with a simple `u` makes the *double* system unsolvable (`not_sol_of_eq_diffVal`), so the two
+projections cannot share a solution and Proposition 3.12(1) applies. The second half needs that
+the first-order solution of a system with a simple frame is itself simple (`simpleVals_fo`),
+which is where "the frame is simple" is used.
+
+**Proposition 3.20 is proved** (`satisfiable_unifSystem_iff`): an `E`-unification problem
+`u =ᴱ? v` between public terms is solvable by a public substitution exactly when the system
+`{Xᵢ ⊩ xᵢ}; {u =ᴱ? v}` is satisfiable. The forward direction reads the recipes off the
+solution — with an empty frame they are closed public terms — and the converse closes a public
+unifier by substituting free public constants for the variables it leaves, which is the
+"par renommage" of the thesis' proof.
+
+**The choice lemma of (*) is proved** (`exists_csFlip_not_sEquiv`, `Specification/Positive.lean`):
+given a divergence witness for a system, there is a choice — for each disequality, keep it as an
+equality or drop it — under which the rewritten system still has non-S-equivalent projections.
+That is the case analysis of the corrected proof, and it is the half of (*) that is about
+constraint systems. The file also has the positive transitions (`SymbTransitionPos`,
+`SymbDivergesStarPos`), the rewriting `csFlip p` with its structural lemmas, and the beginning of
+the replay (`RunSim`, `SimSys`: running multisets that agree up to junk).
+
+**What remains for (*), and why**: the replay itself. The corrected proof re-runs the original
+reduction while *keeping* the tests that (test-2) consumed, so the configurations of the replay
+carry pending `ite` processes that the original run had discarded. The rules (recv) and (send)
+of Table 3.9 are formalised with the freshness condition that the variables they introduce are
+bound nowhere in the configuration — this is the convention difference recorded in §3.4 above,
+and `SymbConfig.WF` depends on it — so the fresh variables of the original run need not be
+available in the replay, whose configurations are larger. The replay must therefore choose
+*other* fresh variables and carry a renaming, which is exactly the `≅nam` of Lemma 3.16. So
+(*) waits on **Lemma 3.16** (its variable half: the symbolic semantics is compatible with a
+bijective renaming of variables), which is not yet formalised.
+
+**Proposition 3.19** waits on the same thing, in a milder form. Its process `P(Σ)` is built
+from the system, and a run of it rebuilds `Σ` — but with the variables the rules (recv) and
+(send) choose in place of the variables of `Σ`, so the statement needs the invariance of
+satisfiability under an injective renaming of the variables of a system. The construction of
+the run and the inversion of an arbitrary run of `P(Σ)` are then self-contained.
