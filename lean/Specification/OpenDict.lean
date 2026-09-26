@@ -1796,12 +1796,16 @@ theorem attacksIn_dictTest (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
     (hdiv : OpenDiverges E J) :
     AttacksIn E σ Dv J
       (fun M => Barb E (M.map fun _ : Unit => true) (signalChan hd))
-      (fun _ _ _ => True) := by
+      (DictSh hd) := by
   classical
   obtain ⟨τ, u, v, hu, hv, hduv⟩ := exists_static_of_onlyEmits hOE hdiv
   obtain ⟨Mu, hMu, hMuvar, rfl⟩ := hN.exists_term hu
   obtain ⟨Mv, hMv, hMvvar, rfl⟩ := hN.exists_term hv
-  obtain ⟨⟨N₀, g₀, hE⟩, Dpre, hpre, hdiag⟩ := hEH
+  obtain ⟨⟨N₀, g₀, hE⟩, -⟩ := hEH
+  -- the values known before the phase change are the diagonal ones
+  set Dpre : Finset (Sigma α) := Dv.filter (fun z => Val.Diag (σ z.1 z.2)) with hDpre
+  have hpre : Dpre ⊆ Dv := Finset.filter_subset _ _
+  have hdiag : ∀ z ∈ Dpre, Val.Diag (σ z.1 z.2) := fun z hz => (Finset.mem_filter.mp hz).2
   obtain ⟨htrue, hfalse⟩ :=
     conv_true_and_not_conv_false hfreenm (hE.histReducible hN) hMu hMv hMuvar hMvvar hduv
   obtain ⟨θ, g, hθ, hid, hdom⟩ :=
@@ -1844,8 +1848,24 @@ theorem attacksIn_dictTest (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
       (fun f hf hocc => (hfresh f hf).1 (occurs_iff_mem_symbols.mp hocc))
       (fun f hf hocc => (hfresh f hf).2.1 (occurs_iff_mem_symbols.mp hocc))
       hMuvar hMvvar hfalse
+  have h0 : ∀ (t : Term S α τ), replaceConsts (fun _ : S.Op => none) t = t := fun t =>
+    replaceConsts_eq_self fun _ _ => rfl
+  have hshape : DictSh hd σ Dv (dictTest hd (fun _ : Unit => Mu) (fun _ => Mv)
+      (fun _ => Mu.subst θ) (fun _ => Mv.subst θ)) := by
+    refine ⟨τ, θ, fun z => ?_, fun z hz hdz => ?_, ?_⟩
+    · by_cases hzD : z ∈ Dv \ Dpre
+      · exact Or.inr ⟨(hθ z hzD).2.1, (hθ z hzD).1⟩
+      · exact Or.inl (hid z hzD)
+    · exact hid z fun hc => (Finset.mem_sdiff.mp hc).2 (Finset.mem_filter.mpr ⟨hz, hdz⟩)
+    · rw [show (fun _ : Unit => Mu.subst θ)
+            = (fun i : Unit => replaceConsts (fun _ => none) (((fun _ : Unit => Mu) i).subst θ))
+          from funext fun _ => (h0 _).symm,
+        show (fun _ : Unit => Mv.subst θ)
+            = (fun i : Unit => replaceConsts (fun _ => none) (((fun _ : Unit => Mv) i).subst θ))
+          from funext fun _ => (h0 _).symm]
+      exact .test _ _
   refine ⟨dictTest hd (fun _ => Mu) (fun _ => Mv) (fun _ => Mu.subst θ) (fun _ => Mv.subst θ),
-    ⟨?_, ?_, ?_, _, .refl, ?_⟩, trivial⟩
+    ⟨?_, ?_, ?_, _, .refl, ?_⟩, hshape⟩
   · rw [← Proc.closedIn_iff]
     exact ⟨fun _ => hMuvar, fun _ => hMvvar,
       ⟨fun _ => hsubvar hMuvar, fun _ => hsubvar hMvvar, trivial,
@@ -1876,11 +1896,11 @@ theorem exists_barb_of_openDivergesStar (hinf : PubConstsInfinite S) (hfreenm : 
     {d : S.Op} (hd : S.arity d = 0) (hdpub : Kinds.Pub d) {K : PreConfig S α Bool}
     (hcl : K.AllClosed) (hnm : K.AllNamesIn) (hsimple : K.SimpleNames)
     (hSI : StarInv hc x (ExtConfig.of K)) (h : OpenDivergesStar E (ExtConfig.of K)) :
-    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧
+    ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ DictShW hd (dsubstVars S α Bool) ∅ P ∧
       Barb E ((⟨fun _ => ∅, {P}, 0⟩ : PreConfig S α Unit).comp K.fst) (signalChan hd) := by
   obtain ⟨I', hsteps, hdiv⟩ := h
-  obtain ⟨P, ⟨hfv, -, hpubP, hbarb⟩, -⟩ :=
-    exists_waitShape_of_openTransitions shapeSpec_true (Inv := PreHist)
+  obtain ⟨P, ⟨hfv, -, hpubP, hbarb⟩, hshape⟩ :=
+    exists_waitShape_of_openTransitions (shapeSpec_dict hd) (Inv := PreHist)
       (Inv' := EmitHist hc x)
       (fun _ _ _ _ _ _ hstep hsub hagree hI => PreHist.step hstep hsub hagree hI)
       (fun _ _ _ _ _ _ hstep hsub hagree hI => EmitHist.step hstep hsub hagree hI)
@@ -1890,7 +1910,7 @@ theorem exists_barb_of_openDivergesStar (hinf : PubConstsInfinite S) (hfreenm : 
         attacksIn_dictTest hinf hfreenm hpubfree hd hdpub hN' hOE' hinv' hdiv)
       (dsubstVars S α Bool) ∅ ⟨hist_dsubstVars, by simp, by simp⟩ hcl hSI
       ⟨hnm, by simp, hsimple⟩
-  refine ⟨P, ?_, hpubP, ?_⟩
+  refine ⟨P, ?_, hpubP, hshape, ?_⟩
   · rw [Proc.closed_iff]
     simpa using hfv
   · obtain ⟨M, hrun, hΦ⟩ := hbarb
