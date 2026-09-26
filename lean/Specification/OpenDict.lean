@@ -211,7 +211,18 @@ theorem InputShape1.toInputShape {P : Proc S α ι} (h : InputShape1 P) : InputS
   cases h with
   | inp u y h => exact .inp u y h
 
-variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
+/-- **The shape of Lemma 3.11**: emissions and receptions, then a single `\pwait`, then
+receptions and a test — `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` with `C_L` built from
+the instructions `u(x)` and `ū⟨v⟩` alone. -/
+inductive WaitShape : Proc S α ι → Prop
+  | /-- The `\pwait`, and after it the receptions — at least one — and the test. -/
+    wait {P : Proc S α ι} : InputShape1 P → WaitShape (.wait P)
+  | /-- An emission of `C_L`. -/
+    out {τ υ : S.Srt} (u : Val S α ι τ) (v : Val S α ι υ) {P : Proc S α ι} :
+      WaitShape P → WaitShape (.output u v P)
+  | /-- A reception of `C_L`. -/
+    inp {τ υ : S.Srt} (u : Val S α ι τ) (y : α υ) {P : Proc S α ι} :
+      WaitShape P → WaitShape (.input u y P)
 
 /-- The closure properties Lemma 3.9's construction needs of a shape, one per prefix it can add.
 Lemma 3.11 instantiates them with `InputShape`, `InputShape1` and `WaitShape`; Proposition 3.6,
@@ -231,6 +242,26 @@ structure ShapeSpec (Sh Sh1 ShW : Proc S α Unit → Prop) : Prop where
   /-- A reception before it. -/
   inpW : ∀ {τ υ : S.Srt} {P : Proc S α Unit} (u : Val S α Unit τ) (y : α υ),
     ShW P → ShW (.input u y P)
+
+/-- The shapes of Lemma 3.11 satisfy it. -/
+theorem shapeSpec_inputShape :
+    ShapeSpec (InputShape (S := S) (α := α) (ι := Unit)) InputShape1 WaitShape where
+  inp u y h := .inp u y h
+  inp1 u y h := .inp u y h
+  wait h := .wait h
+  out u v h := .out u v h
+  inpW u y h := .inp u y h
+
+/-- Everything satisfies it when no shape is asked for. -/
+theorem shapeSpec_true :
+    ShapeSpec (fun _ : Proc S α Unit => True) (fun _ => True) (fun _ => True) where
+  inp _ _ _ := trivial
+  inp1 _ _ _ := trivial
+  wait _ := trivial
+  out _ _ _ := trivial
+  inpW _ _ _ := trivial
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
 
 /-- `AttacksTo` with a shape. -/
 def AttacksIn (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv : Finset (Sigma α))
@@ -806,37 +837,6 @@ theorem OpenTransition.next_of_not_waiting_le {I I' : ExtConfig S α ι}
     · exact ⟨rfl, hne, heq⟩
   | recv => exact absurd le_rfl hle
   | send => exact absurd le_rfl hle
-
-/-- **The shape of Lemma 3.11**: emissions and receptions, then a single `\pwait`, then
-receptions and a test — `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` with `C_L` built from
-the instructions `u(x)` and `ū⟨v⟩` alone. -/
-inductive WaitShape : Proc S α ι → Prop
-  | /-- The `\pwait`, and after it the receptions — at least one — and the test. -/
-    wait {P : Proc S α ι} : InputShape1 P → WaitShape (.wait P)
-  | /-- An emission of `C_L`. -/
-    out {τ υ : S.Srt} (u : Val S α ι τ) (v : Val S α ι υ) {P : Proc S α ι} :
-      WaitShape P → WaitShape (.output u v P)
-  | /-- A reception of `C_L`. -/
-    inp {τ υ : S.Srt} (u : Val S α ι τ) (y : α υ) {P : Proc S α ι} :
-      WaitShape P → WaitShape (.input u y P)
-
-/-- The shapes of Lemma 3.11 satisfy it. -/
-theorem shapeSpec_inputShape :
-    ShapeSpec (InputShape (S := S) (α := α) (ι := Unit)) InputShape1 WaitShape where
-  inp u y h := .inp u y h
-  inp1 u y h := .inp u y h
-  wait h := .wait h
-  out u v h := .out u v h
-  inpW u y h := .inp u y h
-
-/-- Everything satisfies it when no shape is asked for. -/
-theorem shapeSpec_true :
-    ShapeSpec (fun _ : Proc S α Unit => True) (fun _ => True) (fun _ => True) where
-  inp _ _ _ := trivial
-  inp1 _ _ _ := trivial
-  wait _ := trivial
-  out _ _ _ := trivial
-  inpW _ _ _ := trivial
 
 variable [∀ τ : S.Srt, Infinite (α τ)] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt}
   {x : α τ₀}
