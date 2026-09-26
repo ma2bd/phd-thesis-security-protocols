@@ -540,3 +540,4 @@ theorem exists_csFlip_not_sEquiv {Γ : CSystem S α Bool}
     exact main false true (by simp) hB hAt
 
 end Choice
+end Specification
