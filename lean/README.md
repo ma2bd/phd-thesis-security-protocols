@@ -732,16 +732,25 @@ in both directions, with `SymbConfig.WF` carried along by `SymbTransition.wf`. T
 those of Theorem 3.10 plus the closedness of `𝒦`, which is what makes `𝒥(𝒦)` well formed: its
 system is empty, so no process may have a free variable.
 
-**A point the thesis leaves to the reader.** Table 3.9's rule (recv) substitutes a *fresh
-variable* for the received message, where the rest of the calculus only ever substitutes closed
-values. Bound variables therefore have to be handled: the thesis works up to renaming and its
-freshness condition is `y, Y, z, Z ∉ var(𝒞)`, which says nothing about the binders of the
-processes. Here the rules (recv) and (send) take their new variables outside the configuration's
-binders as well, and `SymbConfig.WF` carries the invariant that no process binds a variable the
-system binds. Both are needed, and for two distinct reasons: without the first, the substituted
-variable can be captured; without the second, the first-order solution reaches inside a binder.
-With them, instantiation commutes with the substitution the rule performs
-(`Proc.inst_substVar`), which is what the (recv) case of both local lemmas turns on.
+**Where the formalisation departs from the thesis' convention.** §3.1.1 takes processes up to
+renaming of bound variables and applies substitutions in a capture-avoiding way, so the thesis'
+rule (recv), which substitutes a *fresh variable* for the received message, is correct as it
+stands. This development makes the opposite choice (Processes.lean): substitution is the naive
+one, which §3.1 justifies by the fact that the semantics only ever substitutes *closed* values —
+and that justification is exactly what (recv) breaks. The freshness the convention would supply
+is therefore made explicit here: the rules (recv) and (send) take their new variables outside the
+configuration's binders as well as outside the system, and `SymbConfig.WF` carries the invariant
+that no process binds a variable the system binds. Both are needed, for two different reasons:
+without the first the substituted variable can be captured, without the second the first-order
+solution reaches inside a binder. With them, instantiation commutes with the substitution the
+rule performs (`Proc.inst_substVar`), which is what the (recv) case of both local lemmas turns on.
+
+**Six slips in §3.4 of the write-up**, found by formalising it and now fixed: the spurious index
+in Definition 3.12's conditions (ii)–(iii) (`s_j λ` for `s λ`); `⊤(Σ) et λ` for `⊤(Σ) et Σ` in
+Proposition 3.12(2), with the sentence it broke; the arity `maxar(𝒞)` for `|Φ|` in Lemma 3.14(1);
+the restriction `λ'|var²(𝒞)` for `λ'|var¹(𝒞)` in Lemma 3.14(2), `λ` being first-order; `𝒥(𝒦) =
+∅; {𝒦}; ∅; ∅; ∅` for `𝒦; ∅; ∅` in Theorem 3.15; and a doubled *alors* in Lemma 3.14's statement.
+None of them affects a proof.
 
 **§3.4 is complete**: Definitions 3.12 and 3.13, Proposition 3.12, Tables 3.9 and 3.10,
 Lemmas 3.13 and 3.14, Theorem 3.15.
