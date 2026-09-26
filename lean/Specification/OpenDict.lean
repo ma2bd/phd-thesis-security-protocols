@@ -3227,4 +3227,107 @@ end Repl
 
 end Establish
 
+/-! ## The negative half of Proposition 3.6
+
+`¬ Barb E (L′ | P₂*) d` at last: the invariant of the run holds at the start, so `DictRun.not_barb`
+applies. What the protocol side has to supply is that it avoids the fresh constant and that its only
+`\pwait` hides the publication of the name — which is what Definition 3.9's `P = C[Q]` in one phase
+gives.
+-/
+
+section Negative
+
+section Symbols
+
+variable [DecidableEq S.Op]
+
+/-- The symbols occurring in a simple process. -/
+noncomputable def procSymbols : Proc S α Unit → Finset S.Op
+  | .nil => ∅
+  | .par P Q => procSymbols P ∪ procSymbols Q
+  | .repl P => procSymbols P
+  | .input u _ P => termSymbols (u ()) ∪ procSymbols P
+  | .output u v P => termSymbols (u ()) ∪ termSymbols (v ()) ∪ procSymbols P
+  | .ite u v P Q => termSymbols (u ()) ∪ termSymbols (v ()) ∪ procSymbols P ∪ procSymbols Q
+  | .new _ P => procSymbols P
+  | .wait P => procSymbols P
+
+/-- A symbol the process does not contain, it avoids. -/
+theorem Proc.avoids_of_not_mem_procSymbols {f : S.Op} {P : Proc S α Unit}
+    (h : f ∉ procSymbols P) : P.Avoids f := by
+  induction P with
+  | nil => trivial
+  | par P Q ihP ihQ =>
+    exact ⟨ihP fun hc' => h (Finset.mem_union_left _ hc'),
+      ihQ fun hc' => h (Finset.mem_union_right _ hc')⟩
+  | repl P ih => exact ih h
+  | input u y P ih =>
+    refine ⟨fun _ hocc => h (Finset.mem_union_left _ (occurs_iff_mem_symbols.mp hocc)), ?_⟩
+    exact ih fun hc' => h (Finset.mem_union_right _ hc')
+  | output u v P ih =>
+    refine ⟨fun _ hocc => h (Finset.mem_union_left _ (Finset.mem_union_left _
+        (occurs_iff_mem_symbols.mp hocc))), fun _ hocc => h (Finset.mem_union_left _
+        (Finset.mem_union_right _ (occurs_iff_mem_symbols.mp hocc))), ?_⟩
+    exact ih fun hc' => h (Finset.mem_union_right _ hc')
+  | ite u v P Q ihP ihQ =>
+    refine ⟨fun _ hocc => h (Finset.mem_union_left _ (Finset.mem_union_left _
+        (Finset.mem_union_left _ (occurs_iff_mem_symbols.mp hocc)))),
+      fun _ hocc => h (Finset.mem_union_left _ (Finset.mem_union_left _
+        (Finset.mem_union_right _ (occurs_iff_mem_symbols.mp hocc)))), ?_, ?_⟩
+    · exact ihP fun hc' => h (Finset.mem_union_left _ (Finset.mem_union_right _ hc'))
+    · exact ihQ fun hc' => h (Finset.mem_union_right _ hc')
+  | new y P ih => exact ih h
+  | wait P ih => exact ih h
+
+end Symbols
+
+section Waits
+
+variable {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- Filling a `\pwait`-free context keeps what the `\pwait`s hide. -/
+theorem Ctx.NoWait.sndWaits_fill {C : Ctx S α Unit} (hC : C.NoWait) {P : Proc S α Unit}
+    (hP : SndWaits hc x P) : SndWaits hc x (C.fill P) := by
+  induction C with
+  | hole => exact hP
+  | parL _ Q ih => exact ⟨ih hC.1, hC.2.sndWaits⟩
+  | parR P _ ih => exact ⟨hC.1.sndWaits, ih hC.2⟩
+  | repl _ ih => exact ih hC
+  | input _ _ _ ih => exact ih hC
+  | output _ _ _ ih => exact ih hC
+  | iteL _ _ _ Q ih => exact ⟨ih hC.1, hC.2.sndWaits⟩
+  | iteR _ _ P _ ih => exact ⟨hC.1.sndWaits, ih hC.2⟩
+  | new _ _ ih => exact ih hC
+  | wait => exact hC.elim
+
+end Waits
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
+  {E : Rules S α} {d : S.Op} {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- **A state of the may-test alongside the protocol does not signal.** -/
+theorem not_barb_of_dictPre {hd : S.arity d = 0} (hfree : FreeSem E d)
+    (hnd : ¬ Degenerate E (S.resSort d)) (hne : d ≠ c) (hdpub : Kinds.Pub d)
+    (hpub : Kinds.Pub c) {P R : Proc S α Unit} (hP : DictPre hd E P) (hPcl : P.Closed)
+    (hPpub : P.Public) (hRav : R.Avoids d) (hRw : SndWaits hc x R) (hRcl : R.Closed)
+    {N : Unit → Finset S.Op} (hRnm : R.NamesIn N) :
+    ¬ Barb E ⟨N, P ::ₘ {R}, 0⟩ (signalChan hd) := by
+  refine DictRun.not_barb (hc := hc) (x := x) hfree hnd hne hdpub hpub
+    (Or.inl ⟨fun Z hZ => ?_, by simp,
+    ⟨fun Z hZ => ?_, by simp⟩, ⟨fun Z hZ => ?_, by simp⟩⟩)
+  · rcases Multiset.mem_cons.mp (show Z ∈ P ::ₘ {R} from hZ) with rfl | hZ
+    · exact Or.inr hP
+    · rw [Multiset.mem_singleton.mp hZ]
+      exact Or.inl ⟨hRav, hRw⟩
+  · rcases Multiset.mem_cons.mp (show Z ∈ P ::ₘ {R} from hZ) with rfl | hZ
+    · exact hPcl
+    · rw [Multiset.mem_singleton.mp hZ]
+      exact hRcl
+  · rcases Multiset.mem_cons.mp (show Z ∈ P ::ₘ {R} from hZ) with rfl | hZ
+    · exact hPpub.namesIn N
+    · rw [Multiset.mem_singleton.mp hZ]
+      exact hRnm
+
+end Negative
+
 end Specification
