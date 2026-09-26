@@ -232,7 +232,8 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/OpenDict.lean` | §3.2, §3.3.2 | **Lemma 3.11** and **Proposition 3.6** in full |
 | `Specification/Constraints.lean` | §3.4.1 | intruder constraint systems, solutions, equivalence and S-equivalence, and **Proposition 3.12** |
 | `Specification/Symbolic.lean` | §3.4.2 | symbolic configurations, Tables 3.9 and 3.10, and the instantiation relation `≼` |
-| `Specification/SymbComplete.lean` | §3.4.3 | the tools of **Lemma 3.13**: recipes as deducibility, and incoherence as divergence |
+| `Specification/SymbComplete.lean` | §3.4.3 | recipes as deducibility, incoherence as divergence, and **Lemma 3.13** |
+| `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14(1)** |
 
 ## Status
 
@@ -704,13 +705,34 @@ performed), the rule (div-Σ) of Table 3.10 (`SymbDiverges`), and the instantiat
 (`Inst`). Arities being positions in the list, the *order* in which (send) appends its items is the
 thesis' condition `ar(Z) = |Φ|`: the `ded` for the channel comes before the published message.
 
-**§3.4.3 is under way** (`Specification/SymbComplete.lean`). The two tools of Lemma 3.13 are
-proved: the instantiated frame is what the attacker knows, so recipes and deducibility coincide
-(`deducible_frameKnows_iff`), and a constraint the two components disagree on makes the system
-incoherent (`not_cEquiv_append_eq`, `not_cEquiv_append_neq`), hence divergent by Proposition
-3.12(1) (`symbDiverges_of_not_cEquiv`); two recipes the components disagree on diverge directly
-(`symbDiverges_of_recipe_div`), which is the (div-static) case. What remains is to assemble
-Lemma 3.13, then Lemma 3.14 and Theorem 3.15.
+**Lemma 3.13 is proved** (`Specification/SymbComplete.lean`), both halves. Two tools carry it.
+The instantiated frame is exactly what the attacker knows, so recipes and deducibility coincide
+(`deducible_frameKnows_iff`) — this is `exists_dsubst_of_deducible` of §3.3 read through the
+frame. And a constraint the two components disagree on makes the two projections have *different
+solutions*, hence not S-equivalent by Proposition 3.12(1), so that (div-Σ) applies
+(`not_cEquiv_append_eq`, `symbDiverges_of_not_cEquiv`); when the disagreement is between two
+recipes, (div-Σ) applies at once (`symbDiverges_of_recipe_div`), which is the (div-static) case.
+`symbComplete_diverges` is part (1) and `symbComplete_step` part (2), rule by rule.
+
+**Lemma 3.14(1) is proved** (`Specification/SymbSound.lean`): on a coherent system the failure of
+S-equivalence yields a solution and two recipes the components disagree on
+(`exists_recipe_div_of_symbDiverges`), and the instance they define diverges by (div-static).
+
+**A point the thesis leaves to the reader.** Table 3.9's rule (recv) substitutes a *fresh
+variable* for the received message, where the rest of the calculus only ever substitutes closed
+values. Bound variables therefore have to be handled: the thesis works up to renaming and its
+freshness condition is `y, Y, z, Z ∉ var(𝒞)`, which says nothing about the binders of the
+processes. Here the rules (recv) and (send) take their new variables outside the configuration's
+binders as well, and `SymbConfig.WF` carries the invariant that no process binds a variable the
+system binds. Both are needed, and for two distinct reasons: without the first, the substituted
+variable can be captured; without the second, the first-order solution reaches inside a binder.
+With them, instantiation commutes with the substitution the rule performs
+(`Proc.inst_substVar`), which is what makes the (recv) case of Lemma 3.13(2) go through.
+
+**What remains in §3.4**: Lemma 3.14(2) — the rule-by-rule soundness, with its split between an
+incoherent extension (which gives an open divergence) and a coherent one (which gives an open
+transition) — Theorem 3.15, and the preservation of `SymbConfig.WF` along `→s` that the
+induction of Theorem 3.15 needs. Proposition 3.12(4) is also still open.
 
 **Then** §3.5's decidability results (Lemma 3.16, Theorems 3.17 and 3.18, the complexity lower
 bounds 3.19–3.21).
