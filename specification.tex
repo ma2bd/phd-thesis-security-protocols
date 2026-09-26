@@ -3831,39 +3831,42 @@ S-équivalence de systèmes de contraintes de l'intrus.
   sont positifs. On peut alors conclure par un raisonnement identique
   au point~(1).
 
-  Notons $\rightarrow_{spos}$ la relation de transition symbolique
-  sans règle (test-2), et soit $\Uparrow_{spos} \,\eqdef\,
-  (\rightarrow_{spos}^* \uparrow_s)$. Soit $\preceq$ la relation entre
-  configurations symboliques définie comme la clôture réflexive et
-  transitive de la relation suivante: $\calJ_1 \prec \calJ_2$ ssi
-  $\calJ_1$ et $\calJ_2$ sont de la forme
-  \begin{eqnarray*}
-    \calJ_1 &=& \calE;\,\{0\}\uplus\calPe;\,\calPa;\,\Phi;\,\calC \cup \{u
-    \not\ceqE v\}\\
-    &\text{ou}& \calE;\,\calPe;\,\calPa;\,\Phi;\,\calC \cup \{u \not\ceqE v\}\\[0.3em]
-    \calJ_2 &=& \calE;\,\{\pif u=v \pthen P \pelse 0\}\uplus\calPe;\calPa;\Phi;\,\calC
-  \end{eqnarray*}
+  Notons $\rightarrow_{spos}$ la relation de transition symbolique sans règle
+  (test-2), et soit $\Uparrow_{spos} \,\eqdef\, (\rightarrow_{spos}^* \uparrow_s)$.
 
-  Par analyse des règles, on vérifie facilement que
-  pour toutes configurations positives $\calJ_1$ et $\calJ_2$
-  telles que $\calJ_1 \prec \calJ_2$,
+  Soit $\calJ$ une configuration positive telle que $\calJ \Uparrow_s$, c'est-à-dire
+  $\calJ \rightarrow_s^* \calJ''$ avec $\calJ'' \uparrow_s$. Notons $\Sigma'' =
+  \Phi'';\,\calC''$ le système de $\calJ''$ et $D$ l'ensemble des contraintes de
+  différence que les applications de (test-2) ont ajoutées le long de cette réduction;
+  les processus étant positifs, $\calC''$ n'en contient pas d'autre. Posons $\Sigma_0 =
+  \Phi'';\,\calC'' - D$.
+
+  Par définition de $\uparrow_s$, il existe des variables $X,x,Y,y$ comme
+  en~(\ref{eq:sigma'}) et une substitution close $\theta'$ qui est (par exemple)
+  solution de la première projection de $\Sigma''$ ainsi étendu, mais non de la
+  seconde. Soit $\lambda'$ la solution au premier ordre associée. Deux cas se
+  présentent.
   \begin{itemize}
-  \item $\calJ_1 \uparrow_s$ implique $\calJ_2\uparrow_{s}$;
-  \item $\calJ_1 \rightarrow_{s} \calJ_1'$ implique qu'il existe
-    $\calJ_2'$ telle que $\calJ_2 \rightarrow^{*% \leq 1
-    }_{spos}
-    \calJ_2'$ (en fait en au plus une étape)
-    et $\calJ_1' \preceq
-    \calJ_2'$, où $\calJ_1'$ et $\calJ_2'$ sont également positives.
-  \end{itemize}
-  Par clôture transitive de $\prec$, ces deux propriétés sont
-  également vraies lorsque $\calJ_1 \preceq \calJ_2$.
+  \item Si $\theta'$ n'est pas non plus solution de la seconde projection de $\Sigma_0$
+    étendu de même, reprenons la réduction de $\calJ$ en omettant les applications de
+    (test-2), ainsi que les applications de (nil) au $0$ qu'elles laissent: les tests
+    correspondants restent en attente et les autres transitions ne les concernent pas,
+    de sorte que la réduction reste applicable. On obtient $\calJ
+    \rightarrow_{spos}^* \calJ_0$, où $\calJ_0$ a pour système $\Sigma_0$; comme
+    $\theta'$ est solution de la première projection étendue et non de la seconde, les
+    deux projections de $\Sigma_0$ ne sont pas S-équivalentes et $\calJ_0 \uparrow_s$.
 
-  Ainsi, par clôture transitive de $\rightarrow_{s}$, on obtient que
-  pour toutes configurations positives $\calJ_1$ et $\calJ_2$ telles
-  que $\calJ_1 \preceq \calJ_2$, $\calJ_1 \Uparrow_s$ implique
-  $\calJ_2\Uparrow_{spos}$. On en déduit la propriété voulue~(*) en
-  prenant $\calJ_1 = \calJ_2 = \calJ$.  \qedhere
+  \item Sinon, $\theta'$ est solution des deux projections de $\Sigma_0$ étendu, et
+    c'est donc une contrainte $u \not\ceqE v$ de $D$ qui distingue les projections de
+    $\Sigma''$: $\fst(u\lambda') \neq_E \fst(v\lambda')$ tandis que $\snd(u\lambda')
+    =_E \snd(v\lambda')$. Reprenons la réduction en omettant de même les applications
+    de (test-2), à l'exception de celle qui a produit cette contrainte, à laquelle on
+    substitue l'application de (test-1) au même test. On obtient $\calJ
+    \rightarrow_{spos}^* \calJ_1$, où $\calJ_1$ a pour système $\Sigma_0$ augmenté de
+    $u \ceqE v$; cette fois $\theta'$ est solution de la seconde projection étendue et
+    non de la première, et $\calJ_1 \uparrow_s$.
+  \end{itemize}
+  Dans les deux cas $\calJ \Uparrow_{spos}$, ce qui établit~(*). \qedhere
 \end{enumerate}
 \end{dem}
 Du théorème précèdent, on déduit en particulier la décidabilité de
