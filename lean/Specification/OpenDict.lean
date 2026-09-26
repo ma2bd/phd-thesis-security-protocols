@@ -3303,7 +3303,8 @@ theorem Ctx.NoWait.sndWaits_fill {C : Ctx S α Unit} (hC : C.NoWait) {P : Proc S
 end Waits
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
-  {E : Rules S α} {d : S.Op} {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+  {E : Rules S α} {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+  {C : Ctx S α Unit} {Q : Proc S α Unit} {t : Val S α Unit τ₀}
 
 /-- **A state of the may-test alongside the protocol does not signal.** -/
 theorem not_barb_of_dictPre {hd : S.arity d = 0} (hfree : FreeSem E d)
@@ -3327,6 +3328,49 @@ theorem not_barb_of_dictPre {hd : S.arity d = 0} (hfree : FreeSem E d)
     · exact hPpub.namesIn N
     · rw [Multiset.mem_singleton.mp hZ]
       exact hRnm
+
+/-- **Both halves of Proposition 3.6.** If the double configuration of `P*` reaches a divergence,
+some public closed process signals on a fresh public constant alongside the *first* projection and
+never alongside the second. The constant comes from the construction, fresh for `c` and for every
+symbol of the protocol and of the may-test's own emissions, which is what the second half needs. -/
+theorem exists_barb_and_not_barb (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
+    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (hpub : Kinds.Pub c)
+    (hC : C.NoWait) (hQ : Q.NoWait) (hclosed : (starProc hc C Q t x).Closed)
+    (hnamesIn : (starProc hc C Q t x).NamesIn fun _ => procNames (starProc hc C Q t x).fst)
+    (hsimple : (starConfig hc C Q t x).SimpleNames)
+    (hSI : StarInv hc x (ExtConfig.of (starConfig hc C Q t x)))
+    (h : OpenDivergesStar E (ExtConfig.of (starConfig hc C Q t x))) :
+    ∃ (e : S.Op) (he : S.arity e = 0), Kinds.Pub e ∧ ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧
+      Barb E ((⟨fun _ => ∅, {P}, 0⟩ : PreConfig S α Unit).comp
+          (starConfig hc C Q t x).fst) (signalChan he) ∧
+      ¬ Barb E ((⟨fun _ => ∅, {P}, 0⟩ : PreConfig S α Unit).comp
+          (starConfig hc C Q t x).snd) (signalChan he) := by
+  classical
+  obtain ⟨e, he, hepub, heF, hend, P, F', heF', hPcl, hPpub, hshape, hbarb⟩ :=
+    exists_barb_of_openDivergesStar hinf hfreenm hpubfree hpub
+      (insert c (procSymbols (starProc hc C Q t x).snd))
+      ⟨fun R hR => by
+        obtain rfl := Multiset.mem_singleton.mp hR
+        exact hclosed, by simp [starConfig]⟩
+      ⟨fun R hR => by
+        obtain rfl := Multiset.mem_singleton.mp hR
+        exact hnamesIn, by simp [starConfig]⟩ hsimple hSI h
+  refine ⟨e, he, hepub, P, hPcl, hPpub, hbarb, ?_⟩
+  have hne : e ≠ c := fun hcon => heF (Finset.mem_insert.mpr (Or.inl hcon))
+  have hRav : ((starProc hc C Q t x).snd).Avoids e :=
+    Proc.avoids_of_not_mem_procSymbols fun hcon => heF (Finset.mem_insert_of_mem hcon)
+  have hRw : SndWaits hc x ((starProc hc C Q t x).snd) := by
+    rw [snd_starProc]
+    exact hC.sndWaits_fill ⟨hQ.sndWaits, rfl⟩
+  have hRcl : ((starProc hc C Q t x).snd).Closed := hclosed.map _
+  have hRnm : ((starProc hc C Q t x).snd).NamesIn
+      fun _ => procNames (starProc hc C Q t x).fst := hnamesIn.map _
+  rw [show (⟨fun _ => ∅, {P}, 0⟩ : PreConfig S α Unit).comp (starConfig hc C Q t x).snd
+      = ⟨fun _ => procNames (starProc hc C Q t x).fst,
+          P ::ₘ {(starProc hc C Q t x).snd}, 0⟩ from by
+    simp [PreConfig.comp, PreConfig.map, starConfig]]
+  exact not_barb_of_dictPre (hpubfree e hepub he) hend hne hepub hpub
+    (dictPre_of_dictShW hfreenm heF' hshape) hPcl hPpub hRav hRw hRcl hRnm
 
 end Negative
 
