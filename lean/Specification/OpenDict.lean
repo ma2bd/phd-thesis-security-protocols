@@ -1761,6 +1761,25 @@ attacker receives on `c` after the phase change is a name the `new` has just cre
 
 section SndPhase
 
+/-- **A configuration can only signal on `d` if `d` occurs in the channel.** This is chapter 2's
+Corollary 2.4: a term headed by a free symbol of non-degenerate sort is not `=ᴱ` to any term
+avoiding that symbol. It is what excludes the emission on `d` in Proposition 3.6's second half — and
+it is why `d` has to be taken of the *sort of the test*: the divergence Lemma 3.11 exhibits makes
+that sort non-degenerate, whereas an arbitrary fresh public constant would carry no such
+guarantee. -/
+theorem occurs_of_conv_constTerm {E : Rules S α} [∀ τ : S.Srt, Infinite (α τ)] {d : S.Op}
+    (hfree : FreeSem E d) (hnd : ¬ Degenerate E (S.resSort d)) (hd : S.arity d = 0)
+    {u : Term S α (S.resSort d)} (h : Conv E u (constTerm hd rfl)) : Occurs d u := by
+  by_contra hocc
+  exact cor_2_4 hfree hnd hocc (Relation.EqvGen.symm _ _ h)
+
+/-- The sort of a pair of values that disagree is not degenerate, so Lemma 3.11's divergence
+supplies the non-degeneracy the previous lemma needs. -/
+theorem not_degenerate_of_div {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ}
+    (h : Val.Div E u v) : ¬ Degenerate E τ := by
+  intro hdeg
+  exact h.1 fun i => hdeg (u i) (v i)
+
 variable [Kinds S] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
 
 /-- What a phase change of `P₂*` promotes, after any number of steps: the publication on `c` of the
