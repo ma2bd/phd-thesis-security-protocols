@@ -1501,7 +1501,7 @@ theorem exists_fresh_subst_repl (hinf : PubConstsInfinite S) (F : Finset S.Op)
       (∀ z ∈ D, PubTerm (θ z.1 z.2) ∧ (θ z.1 z.2).varFinset = ∅ ∧
           replaceConsts g (θ z.1 z.2) = val z) ∧
       (∀ z : Sigma α, z ∉ D → θ z.1 z.2 = Term.var z.2) ∧
-      ∀ f, Replaced g f → f ∉ F := by
+      ∀ f, Replaced g f → f ∉ F ∧ Kinds.Pub f ∧ S.arity f = 0 := by
   classical
   induction D using Finset.induction_on with
   | empty =>
@@ -1535,9 +1535,62 @@ theorem exists_fresh_subst_repl (hinf : PubConstsInfinite S) (F : Finset S.Op)
       rw [Term.substVar_of_ne _ _ _ hne, Term.subst_var]
       exact hid z fun hc => hz (Finset.mem_insert_of_mem hc)
     · rcases Specification.replaced_replUpdate hf with rfl | hf'
-      · exact fun hc => hcF (Finset.mem_union_left _ hc)
+      · exact ⟨fun hc => hcF (Finset.mem_union_left _ hc), hcpub, hcar⟩
       · exact hdom f hf'
 
 end FreshConsts
+
+/-! ## The may-test fires on the first component and not on the second -/
+
+section MayTest
+
+variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+
+/-- **Substituting fresh public constants for the values published since the phase change cannot
+make the test succeed.** Undoing the substitution sends it back to the second component of
+Lemma 3.11's divergence, where it fails. This is the inner test of Proposition 3.6's may-test
+failing, which is what lets the emission on `d` be reached. -/
+theorem not_conv_subst_fresh (hfreenm : FreeNames E)
+    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f)
+    {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv Dpre : Finset (Sigma α)}
+    (hdiag : ∀ z ∈ Dpre, Val.Diag (σ z.1 z.2))
+    {θ : Subst S α α} {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (hθ : ∀ z ∈ Dv \ Dpre, (θ z.1 z.2).varFinset = ∅ ∧
+      replaceConsts g (θ z.1 z.2) = σ z.1 z.2 false)
+    (hid : ∀ z : Sigma α, z ∉ Dv \ Dpre → θ z.1 z.2 = Term.var z.2)
+    (hdom : ∀ f, Replaced g f → Kinds.Pub f ∧ S.arity f = 0)
+    (hσfresh : ∀ z ∈ Dpre, ∀ f, Replaced g f → ¬ Occurs f (σ z.1 z.2 true))
+    {τ : S.Srt} {M M' : Term S α τ} (hMfresh : ∀ f, Replaced g f → ¬ Occurs f M)
+    (hM'fresh : ∀ f, Replaced g f → ¬ Occurs f M')
+    (hMvar : ↑M.varFinset ⊆ (↑Dv : Set (Sigma α)))
+    (hM'var : ↑M'.varFinset ⊆ (↑Dv : Set (Sigma α)))
+    (hfalse : ¬ Conv E (M.subst fun υ w => σ υ w false) (M'.subst fun υ w => σ υ w false)) :
+    ¬ Conv E ((M.subst θ).subst fun υ w => σ υ w true)
+        ((M'.subst θ).subst fun υ w => σ υ w true) := by
+  intro hc
+  refine hfalse ?_
+  have key : ∀ {N : Term S α τ}, (∀ f, Replaced g f → ¬ Occurs f N) →
+      ↑N.varFinset ⊆ (↑Dv : Set (Sigma α)) →
+      replaceConsts g ((N.subst θ).subst fun υ w => σ υ w true)
+        = N.subst fun υ w => σ υ w false := by
+    intro N hNfresh hNvar
+    rw [Term.subst_subst,
+      replaceConsts_subst (fun ⟨f, hf, hocc⟩ => hNfresh f hf hocc)]
+    refine subst_eq_of_eq_on_varFinset N fun z hz => ?_
+    by_cases hzp : z ∈ Dv \ Dpre
+    · rw [Term.subst_eq_self_of_closed (hθ z hzp).1]
+      exact (hθ z hzp).2
+    · have hzpre : z ∈ Dpre := by
+        by_contra hcon
+        exact hzp (Finset.mem_sdiff.mpr ⟨by simpa using hNvar (by simpa using hz), hcon⟩)
+      rw [hid z hzp, Term.subst_var,
+        replaceConsts_eq_self fun f hf => by
+          by_contra hcon
+          exact hσfresh z hzpre f (Option.isSome_iff_ne_none.mpr hcon) hf]
+      exact (hdiag z hzpre) true false
+  rw [← key hMfresh hMvar, ← key hM'fresh hM'var]
+  exact conv_replaceConsts (fun f hf => hpubfree f (hdom f hf).1 (hdom f hf).2) hc
+
+end MayTest
 
 end Specification
