@@ -1784,29 +1784,32 @@ variable [Kinds S] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀
 
 /-- What a phase change of `P₂*` promotes, after any number of steps: the publication on `c` of the
 name its `new` creates, before or after the creation, or the empty process the publication leaves
-behind. This is `StarEmitting` with the `diff` stripped out, on the second projection. -/
-inductive SndEmitting {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α τ₀) :
-    Proc S α Unit → Prop
+behind. This is `StarEmitting` with the `diff` stripped out, on the second projection. `N₀` are the
+names the phase change starts with, and a created name is never one of them. -/
+inductive SndEmitting {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α τ₀)
+    (N₀ : Finset S.Op) : Proc S α Unit → Prop
   | /-- The publication is over. -/
-    nil : SndEmitting hc x .nil
+    nil : SndEmitting hc x N₀ .nil
   | /-- The name is still to be created. -/
-    new : SndEmitting hc x
+    new : SndEmitting hc x N₀
       (.new x (.output (fun _ => constTerm hc rfl) (fun _ => Term.var x) .nil))
-  | /-- The name has been created. -/
-    out {n : S.Op} (hn : Kinds.Nm n) (hτ : S.resSort n = τ₀) :
-      SndEmitting hc x
+  | /-- The name has been created, and it is a new one. -/
+    out {n : S.Op} (hn : Kinds.Nm n) (hτ : S.resSort n = τ₀) (hn₀ : n ∉ N₀) :
+      SndEmitting hc x N₀
         (.output (fun _ => constTerm hc rfl) (fun _ => nameTerm hn hτ) .nil)
+
+variable {N₀ : Finset S.Op}
 
 /-- Such a process can only emit. -/
 theorem SndEmitting.onlyEmits (hpub : Kinds.Pub c) {Q : Proc S α Unit}
-    (h : SndEmitting hc x Q) : Q.OnlyEmits := by
+    (h : SndEmitting hc x N₀ Q) : Q.OnlyEmits := by
   cases h with
   | nil => trivial
   | new => exact ⟨deducible_constTerm hc hpub _, trivial⟩
   | out => exact ⟨deducible_constTerm hc hpub _, trivial⟩
 
 /-- And whatever it emits is a name. -/
-theorem SndEmitting.isName {Q : Proc S α Unit} (h : SndEmitting hc x Q) {υ σ' : S.Srt}
+theorem SndEmitting.isName {Q : Proc S α Unit} (h : SndEmitting hc x N₀ Q) {υ σ' : S.Srt}
     {u : Val S α Unit υ} {t : Val S α Unit σ'} {R : Proc S α Unit}
     (heq : Q = .output u t R) :
     ∃ (n : S.Op) (hn : Kinds.Nm n) (hτ : S.resSort n = σ'), t = fun _ => nameTerm hn hτ := by
@@ -2149,6 +2152,23 @@ theorem holdCount_of_namesIn {n : S.Op} (hn : Kinds.Nm n) {N : Unit → Finset S
 
 end Names
 
+section Emitting
+
+variable [Kinds S] {d c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- Such a process only emits on `c`, so its emissions avoid any other constant. -/
+theorem SndEmitting.avoids (hne : d ≠ c) {N₀ : Finset S.Op} {Q : Proc S α Unit}
+    (h : SndEmitting hc x N₀ Q) {υ σ : S.Srt} {u : Val S α Unit υ} {t : Val S α Unit σ}
+    {R : Proc S α Unit} (heq : Q = .output u t R) : u.Avoids d := by
+  cases h with
+  | nil => exact absurd heq (by simp)
+  | new => exact absurd heq (by simp)
+  | out hn hτ hn₀ =>
+    cases heq
+    exact fun _ hocc => hne (eq_of_occurs_constTerm hc rfl hocc)
+
+end Emitting
+
 section Kinds
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α} {d : S.Op}
@@ -2166,35 +2186,38 @@ structure DictPreInv (hd : S.arity d = 0) (E : Rules S α) (hc : S.arity c = 0) 
   waiting : ∀ P ∈ M.waiting, P = newProc hc x ∨ DictPost hd E P
   /-- The processes are closed. -/
   closed : M.AllClosed
-  /-- Their names are restricted. -/
+  /-- And their names are restricted. -/
   namesIn : M.AllNamesIn
-  /-- And no name is held twice by what waits. -/
-  fresh : ∀ n : S.Op, Kinds.Nm n → holdCount n M.waiting ≤ 1
 
 /-- The invariant *after* the phase change: every process is a promoted copy of the publication or a
-state of the may-test, nothing waits any more, and no name is held twice. -/
+state of the may-test, nothing waits any more, and no name created since the phase change is held by
+two processes at once. -/
 structure DictPostInv (hd : S.arity d = 0) (E : Rules S α) (hc : S.arity c = 0) (x : α τ₀)
-    (M : PreConfig S α Unit) : Prop where
+    (N₀ : Finset S.Op) (M : PreConfig S α Unit) : Prop where
   /-- Every running process publishes a name or is a state of the may-test. -/
-  running : ∀ P ∈ M.running, SndEmitting hc x P ∨ DictPost hd E P
+  running : ∀ P ∈ M.running, SndEmitting hc x N₀ P ∨ DictPost hd E P
   /-- Nothing waits, so the phase cannot change again. -/
   waiting : M.waiting = 0
   /-- The names are restricted. -/
   namesIn : M.AllNamesIn
-  /-- And no name is held by two processes at once. -/
-  fresh : ∀ n : S.Op, Kinds.Nm n → holdCount n M.running ≤ 1
+  /-- And they include the names of the phase change. -/
+  base : ∀ i, N₀ ⊆ M.names i
+  /-- No name created since the phase change is held by two processes at once. -/
+  fresh : ∀ n : S.Op, Kinds.Nm n → n ∉ N₀ → holdCount n M.running ≤ 1
 
 /-- **The invariant after the phase change is preserved.** The rules (par), (repl) and (wait) cannot
 fire — no state of either side is a parallel composition, a replication or a `\pwait` — and neither
 can (next), since nothing waits. What (comm) delivers is a name, by `SndEmitting.isName`, and it is
 one the may-test does not already hold, by the count. -/
-theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {M M' : PreConfig S α Unit}
-    (hI : DictPostInv hd E hc x M) (hstep : Transition E M M') : DictPostInv hd E hc x M' := by
+theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {N₀ : Finset S.Op}
+    {M M' : PreConfig S α Unit} (hI : DictPostInv hd E hc x N₀ M) (hstep : Transition E M M') :
+    DictPostInv hd E hc x N₀ M' := by
   have hnm : M'.AllNamesIn := hstep.allNamesIn hI.namesIn
+  have hbase : ∀ i, N₀ ⊆ M'.names i := fun i => (hI.base i).trans (hstep.names_subset i)
   cases hstep with
   | @nil N Pe Pa =>
-    exact ⟨fun P hP => hI.running P (Multiset.mem_cons_of_mem hP), hI.waiting, hnm,
-      fun n hn => le_trans holdCount_le_cons (hI.fresh n hn)⟩
+    exact ⟨fun P hP => hI.running P (Multiset.mem_cons_of_mem hP), hI.waiting, hnm, hbase,
+      fun n hn hn₀ => le_trans holdCount_le_cons (hI.fresh n hn hn₀)⟩
   | @par N Pe Pa P Q =>
     rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h <;> cases h
   | @repl N Pe Pa P =>
@@ -2207,30 +2230,31 @@ theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {M M' : PreCo
       rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h
       · cases h
       · exact h
-    refine ⟨fun R hR => ?_, hI.waiting, hnm, fun n hn => ?_⟩
+    refine ⟨fun R hR => ?_, hI.waiting, hnm, hbase, fun n hn hn₀ => ?_⟩
     · rcases Multiset.mem_cons.mp hR with rfl | hR
       · exact Or.inr (hdp.ite_true hEqv)
       · exact hI.running R (Multiset.mem_cons_of_mem hR)
     · exact le_trans (holdCount_cons_le_cons (P := Proc.ite u v P₁ P₂) (P' := P₁)
-        fun hcon hav => hcon hav.2.2.1) (hI.fresh n hn)
+        fun hcon hav => hcon hav.2.2.1) (hI.fresh n hn hn₀)
   | @test_false N Pe Pa τ u v P₁ P₂ hNeqv =>
     have hdp : DictPost hd E (.ite u v P₁ P₂) := by
       rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h
       · cases h
       · exact h
-    refine ⟨fun R hR => ?_, hI.waiting, hnm, fun n hn => ?_⟩
+    refine ⟨fun R hR => ?_, hI.waiting, hnm, hbase, fun n hn hn₀ => ?_⟩
     · rcases Multiset.mem_cons.mp hR with rfl | hR
       · exact Or.inr (hdp.ite_false hNeqv)
       · exact hI.running R (Multiset.mem_cons_of_mem hR)
     · exact le_trans (holdCount_cons_le_cons (P := Proc.ite u v P₁ P₂) (P' := P₂)
-        fun hcon hav => hcon hav.2.2.2) (hI.fresh n hn)
+        fun hcon hav => hcon hav.2.2.2) (hI.fresh n hn hn₀)
   | @new N Pe Pa τ y P n hn hτ hfresh =>
-    have hse : SndEmitting hc x (.new y P) := by
+    have hse : SndEmitting hc x N₀ (.new y P) := by
       rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h
       · exact h
       · cases h
     cases hse with
     | new =>
+      have hn₀ : n ∉ N₀ := fun hmem => hfresh () (hI.base () hmem)
       have h1 : Val.substVar (fun _ : Unit => (constTerm hc rfl : Term S α (S.resSort c))) x
             (fun _ => (nameTerm hn hτ : Term S α τ₀))
           = fun _ : Unit => (constTerm hc rfl : Term S α (S.resSort c)) :=
@@ -2245,10 +2269,10 @@ theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {M M' : PreCo
           = Proc.output (fun _ : Unit => (constTerm hc rfl : Term S α (S.resSort c)))
             (fun _ : Unit => (nameTerm hn hτ : Term S α τ₀)) Proc.nil := by
         rw [Proc.substVar, h1, h2, Proc.substVar]
-      rw [hsub] at hnm ⊢
-      refine ⟨fun R hR => ?_, hI.waiting, hnm, fun m hm => ?_⟩
+      rw [hsub] at hnm hbase ⊢
+      refine ⟨fun R hR => ?_, hI.waiting, hnm, hbase, fun m hm hm₀ => ?_⟩
       · rcases Multiset.mem_cons.mp hR with rfl | hR
-        · exact Or.inl (.out hn hτ)
+        · exact Or.inl (.out hn hτ hn₀)
         · exact hI.running R (Multiset.mem_cons_of_mem hR)
       · by_cases hmn : m = n
         · subst hmn
@@ -2259,27 +2283,27 @@ theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {M M' : PreCo
         · refine le_trans (le_of_eq (holdCount_cons_of_avoids ?_)) ?_
           · refine ⟨fun _ hocc => ?_, fun _ hocc => hmn (eq_of_occurs_constTerm _ hτ hocc), trivial⟩
             exact Kinds.nm_not_pub m hm (eq_of_occurs_constTerm hc rfl hocc ▸ hpub)
-          · exact le_trans holdCount_le_cons (hI.fresh m hm)
+          · exact le_trans holdCount_le_cons (hI.fresh m hm hm₀)
   | @comm N Pe Pa τ υ u v y t P₀ Q hEqv =>
     have hdp : DictPost hd E (.input u y P₀) := by
       rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h
       · cases h
       · exact h
-    have hse : SndEmitting hc x (.output v t Q) := by
+    have hse : SndEmitting hc x N₀ (.output v t Q) := by
       rcases hI.running _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _)) with h | h
       · exact h
       · exact absurd rfl h.not_output
     cases hse with
-    | @out n hn hτ =>
+    | @out n hn hτ hn₀ =>
       have hout : ¬ (Proc.output (fun _ : Unit => (constTerm hc rfl : Term S α (S.resSort c)))
           (fun _ : Unit => (nameTerm hn hτ : Term S α τ₀)) Proc.nil).Avoids n :=
         fun hav => hav.2.1 () (occurs_constTerm (Kinds.nm_arity n hn) hτ)
-      have hcount := hI.fresh n hn
+      have hcount := hI.fresh n hn hn₀
       rw [Multiset.cons_swap, holdCount_cons_of_holds hout] at hcount
       have hzero : holdCount n (Proc.input u y P₀ ::ₘ Pe) = 0 := by omega
       have hav : P₀.Avoids n :=
         (avoids_of_holdCount hzero (Multiset.mem_cons_self _ _)).2
-      refine ⟨fun R hR => ?_, hI.waiting, hnm, fun m hm => ?_⟩
+      refine ⟨fun R hR => ?_, hI.waiting, hnm, hbase, fun m hm hm₀ => ?_⟩
       · rcases Multiset.mem_cons.mp hR with rfl | hR
         · exact Or.inr (hdp.input_inv n hn hτ hav)
         · rcases Multiset.mem_cons.mp hR with rfl | hR
@@ -2290,11 +2314,149 @@ theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {M M' : PreCo
         · subst hmn
           have hzero' : holdCount m Pe = 0 :=
             le_antisymm (le_trans holdCount_le_cons (le_of_eq hzero)) (Nat.zero_le _)
-          exact le_trans (holdCount_cons_le_succ ..) (by rw [hzero'])
+          exact le_trans (holdCount_cons_le_succ ..) (by omega)
         · refine le_trans (holdCount_cons_le_cons (P := Proc.input u y P₀) fun hcon hh => ?_)
-            (le_trans holdCount_le_cons (Multiset.cons_swap .. ▸ hI.fresh m hm))
+            (le_trans holdCount_le_cons (Multiset.cons_swap .. ▸ hI.fresh m hm hm₀))
           refine hcon (Proc.Avoids.substVar ?_ hh.2)
           exact fun _ hocc => hmn (eq_of_occurs_constTerm _ hτ hocc)
+
+/-- **The invariant before the phase change is preserved, and the phase change takes it to the
+invariant of the second phase** — with the names of the configuration as the names the second phase
+starts from, so that no name created later is held by two processes at once. -/
+theorem DictPreInv.step (hdpub : Kinds.Pub d) {hd : S.arity d = 0} {M M' : PreConfig S α Unit}
+    (hI : DictPreInv hd E hc x M) (hstep : Transition E M M') :
+    DictPreInv hd E hc x M' ∨ ∃ N₀ : Finset S.Op, DictPostInv hd E hc x N₀ M' := by
+  have hnm : M'.AllNamesIn := hstep.allNamesIn hI.namesIn
+  have hcl : M'.AllClosed := hstep.allClosed hI.closed
+  cases hstep with
+  | @nil N Pe Pa =>
+    exact Or.inl ⟨fun P hP => hI.running P (Multiset.mem_cons_of_mem hP), hI.waiting, hcl, hnm⟩
+  | @par N Pe Pa P Q =>
+    have h := hI.running _ (Multiset.mem_cons_self _ _)
+    refine Or.inl ⟨fun R hR => ?_, hI.waiting, hcl, hnm⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · rcases h with ⟨hav, hw⟩ | hdp
+      · exact Or.inl ⟨hav.1, hw.1⟩
+      · cases hdp
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · rcases h with ⟨hav, hw⟩ | hdp
+        · exact Or.inl ⟨hav.2, hw.2⟩
+        · cases hdp
+      · exact hI.running R (Multiset.mem_cons_of_mem hR)
+  | @repl N Pe Pa P =>
+    have h := hI.running _ (Multiset.mem_cons_self _ _)
+    refine Or.inl ⟨fun R hR => ?_, hI.waiting, hcl, hnm⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · rcases h with ⟨hav, hw⟩ | hdp
+      · exact Or.inl ⟨hav, hw⟩
+      · cases hdp
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact h
+      · exact hI.running R (Multiset.mem_cons_of_mem hR)
+  | @test_true N Pe Pa τ u v P₁ P₂ hEqv =>
+    have h := hI.running _ (Multiset.mem_cons_self _ _)
+    refine Or.inl ⟨fun R hR => ?_, hI.waiting, hcl, hnm⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · rcases h with ⟨hav, hw⟩ | hdp
+      · exact Or.inl ⟨hav.2.2.1, hw.1⟩
+      · cases hdp
+    · exact hI.running R (Multiset.mem_cons_of_mem hR)
+  | @test_false N Pe Pa τ u v P₁ P₂ hNeqv =>
+    have h := hI.running _ (Multiset.mem_cons_self _ _)
+    refine Or.inl ⟨fun R hR => ?_, hI.waiting, hcl, hnm⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · rcases h with ⟨hav, hw⟩ | hdp
+      · exact Or.inl ⟨hav.2.2.2, hw.2⟩
+      · cases hdp
+    · exact hI.running R (Multiset.mem_cons_of_mem hR)
+  | @new N Pe Pa τ y P n hn hτ hfresh =>
+    have h := hI.running _ (Multiset.mem_cons_self _ _)
+    refine Or.inl ⟨fun R hR => ?_, hI.waiting, hcl, hnm⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · rcases h with ⟨hav, hw⟩ | hdp
+      · refine Or.inl ⟨Proc.Avoids.substVar (P := P) ?_ hav, SndWaits.substVar (P := P) hw⟩
+        refine fun _ hocc => ?_
+        obtain rfl : d = n := eq_of_occurs_constTerm (Kinds.nm_arity n hn) hτ hocc
+        exact Kinds.nm_not_pub d hn hdpub
+      · cases hdp
+    · exact hI.running R (Multiset.mem_cons_of_mem hR)
+  | @wait N Pe Pa P =>
+    have h := hI.running _ (Multiset.mem_cons_self _ _)
+    refine Or.inl ⟨fun R hR => hI.running R (Multiset.mem_cons_of_mem hR), fun R hR => ?_,
+      hcl, hnm⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · rcases h with ⟨hav, hw⟩ | hdp
+      · exact Or.inl hw
+      · exact Or.inr hdp.wait_inv
+    · exact hI.waiting R hR
+  | @comm N Pe Pa τ υ u v y t P₀ Q hEqv =>
+    have hin := hI.running _ (Multiset.mem_cons_self _ _)
+    have hout := hI.running _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    have htcl : t.Closed :=
+      Val.closed_of_subset_empty (hI.closed.1 _ (Multiset.mem_cons_of_mem
+        (Multiset.mem_cons_self _ _))).2.1
+    have htav : t.Avoids d := by
+      rcases hout with ⟨hav, -⟩ | hdp
+      · exact hav.2.1
+      · exact hdp.output_inv.2.1
+    refine Or.inl ⟨fun R hR => ?_, hI.waiting, hcl, hnm⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · rcases hin with ⟨hav, hw⟩ | hdp
+      · exact Or.inl ⟨Proc.Avoids.substVar (P := P₀) htav hav.2,
+          SndWaits.substVar (P := P₀) hw⟩
+      · exact Or.inr (hdp.input_inv t htcl htav)
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · rcases hout with ⟨hav, hw⟩ | hdp
+        · exact Or.inl ⟨hav.2.2, hw⟩
+        · exact Or.inr hdp.output_inv.2.2
+      · exact hI.running R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))
+  | @next N Pe Pa hPa =>
+    refine Or.inr ⟨N (), fun P hP => ?_, rfl, hnm, fun _ => Finset.Subset.refl _,
+      fun n hn hn₀ => ?_⟩
+    · rcases hI.waiting P hP with rfl | hdp
+      · exact Or.inl .new
+      · exact Or.inr hdp
+    · rw [holdCount_eq_zero fun P hP => (hnm.1 P hP).avoids hn fun _ => hn₀]
+      exact Nat.zero_le 1
+
+/-- The invariant of a run of the may-test against the second projection, in either phase. -/
+def DictRun (hd : S.arity d = 0) (E : Rules S α) (hc : S.arity c = 0) (x : α τ₀)
+    (M : PreConfig S α Unit) : Prop :=
+  DictPreInv hd E hc x M ∨ ∃ N₀ : Finset S.Op, DictPostInv hd E hc x N₀ M
+
+variable {hd : S.arity d = 0}
+
+/-- **Every step keeps it.** -/
+theorem DictRun.step (hdpub : Kinds.Pub d) (hpub : Kinds.Pub c) {M M' : PreConfig S α Unit}
+    (hI : DictRun hd E hc x M) (hstep : Transition E M M') : DictRun hd E hc x M' := by
+  rcases hI with hI | ⟨N₀, hI⟩
+  · exact hI.step hdpub hstep
+  · exact Or.inr ⟨N₀, hI.step hpub hstep⟩
+
+/-- And so does every run. -/
+theorem DictRun.transitions (hdpub : Kinds.Pub d) (hpub : Kinds.Pub c)
+    {M M' : PreConfig S α Unit} (hI : DictRun hd E hc x M) (hsteps : Transitions E M M') :
+    DictRun hd E hc x M' := by
+  induction hsteps with
+  | refl => exact hI
+  | tail _ hlast ih => exact ih.step hdpub hpub hlast
+
+/-- **No run of the may-test against the second projection signals.** Before the phase change the
+protocol and the may-test both avoid the fresh constant; after it, the protocol publishes on `c`
+and the may-test's only emission is the signal, which sits behind a test that cannot fail. This is
+the negative half of Proposition 3.6. -/
+theorem DictRun.not_barb [∀ τ' : S.Srt, Infinite (α τ')] (hfree : FreeSem E d)
+    (hnd : ¬ Degenerate E (S.resSort d)) (hne : d ≠ c) (hdpub : Kinds.Pub d) (hpub : Kinds.Pub c)
+    {M : PreConfig S α Unit} (hI : DictRun hd E hc x M) : ¬ Barb E M (signalChan hd) := by
+  rintro ⟨M', hsteps, P, hP, υ, v, t, R, rfl, hv⟩
+  have hocc : Occurs d (v ()) := occurs_of_conv_constTerm hfree hnd hd (hv ())
+  rcases hI.transitions hdpub hpub hsteps with hI' | ⟨N₀, hI'⟩
+  · rcases hI'.running _ hP with ⟨hav, -⟩ | hdp
+    · exact hav.1 () hocc
+    · exact hdp.output_inv.1 () hocc
+  · rcases hI'.running _ hP with hse | hdp
+    · exact hse.avoids hne rfl () hocc
+    · exact absurd rfl hdp.not_output
 
 end Kinds
 
