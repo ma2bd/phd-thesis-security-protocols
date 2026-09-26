@@ -233,7 +233,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Constraints.lean` | §3.4.1 | intruder constraint systems, solutions, equivalence and S-equivalence, and **Proposition 3.12** |
 | `Specification/Symbolic.lean` | §3.4.2 | symbolic configurations, Tables 3.9 and 3.10, and the instantiation relation `≼` |
 | `Specification/SymbComplete.lean` | §3.4.3 | recipes as deducibility, incoherence as divergence, and **Lemma 3.13** |
-| `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14(1)** |
+| `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14** and **Theorem 3.15** |
 
 ## Status
 
@@ -669,7 +669,7 @@ as for `P`, with the counterexample that shows why — as are the two points the
 on, the pairwise distinctness of the published names and the restriction of `θ` to the values
 published since the phase change. Nothing downstream renumbers: Lemma 3.11 is still 3.11.
 
-## The symbolic semantics (§3.4), in progress
+## The symbolic semantics (§3.4)
 
 **§3.4.1 is done** (`Specification/Constraints.lean`). An intruder constraint system
 (Definition 3.12) is the chronological list of its items — `pub w t` for `w ⊩ t`, `ded x` for
@@ -714,9 +714,21 @@ solutions*, hence not S-equivalent by Proposition 3.12(1), so that (div-Σ) appl
 recipes, (div-Σ) applies at once (`symbDiverges_of_recipe_div`), which is the (div-static) case.
 `symbComplete_diverges` is part (1) and `symbComplete_step` part (2), rule by rule.
 
-**Lemma 3.14(1) is proved** (`Specification/SymbSound.lean`): on a coherent system the failure of
-S-equivalence yields a solution and two recipes the components disagree on
-(`exists_recipe_div_of_symbDiverges`), and the instance they define diverges by (div-static).
+**Lemma 3.14 is proved** (`Specification/SymbSound.lean`), both halves. Part (1)
+(`symbSound_diverges`): on a coherent system the failure of S-equivalence yields a solution and
+two recipes the components disagree on (`exists_recipe_div_of_symbDiverges`), and the instance
+they define diverges by (div-static). Part (2) (`symbSound_step`) is the thesis' alternative: a
+step from a coherent configuration either leaves an incoherent system, and then the four
+`div_of_not_coherent_*` lemmas turn that incoherence into an open divergence of an instance of
+the *source*, or leaves a coherent one, and then every instance of the target is reached from an
+instance of the source by the open rule of the same name.
+
+**Theorem 3.15 is proved** (`divergesStar_iff_symbDivergesStar`): a public configuration makes
+`𝒦` diverge exactly when `ℐ(𝒦) ⇑o`, and exactly when `𝒥(𝒦) ⇑s`. The first equivalence is
+Theorem 3.10; the second is `openDivergesStar_iff_symbDivergesStar`, by induction along the run
+in both directions, with `SymbConfig.WF` carried along by `SymbTransition.wf`. The hypotheses are
+those of Theorem 3.10 plus the closedness of `𝒦`, which is what makes `𝒥(𝒦)` well formed: its
+system is empty, so no process may have a free variable.
 
 **A point the thesis leaves to the reader.** Table 3.9's rule (recv) substitutes a *fresh
 variable* for the received message, where the rest of the calculus only ever substitutes closed
@@ -727,12 +739,10 @@ binders as well, and `SymbConfig.WF` carries the invariant that no process binds
 system binds. Both are needed, and for two distinct reasons: without the first, the substituted
 variable can be captured; without the second, the first-order solution reaches inside a binder.
 With them, instantiation commutes with the substitution the rule performs
-(`Proc.inst_substVar`), which is what makes the (recv) case of Lemma 3.13(2) go through.
+(`Proc.inst_substVar`), which is what the (recv) case of both local lemmas turns on.
 
-**What remains in §3.4**: Lemma 3.14(2) — the rule-by-rule soundness, with its split between an
-incoherent extension (which gives an open divergence) and a coherent one (which gives an open
-transition) — Theorem 3.15, and the preservation of `SymbConfig.WF` along `→s` that the
-induction of Theorem 3.15 needs. Proposition 3.12(4) is also still open.
+**What remains in §3.4**: Proposition 3.12(4), the reduction of S-equivalence to a single sort
+through the free symbols `h_τ`, which is what §3.5 uses.
 
 **Then** §3.5's decidability results (Lemma 3.16, Theorems 3.17 and 3.18, the complexity lower
 bounds 3.19–3.21).
