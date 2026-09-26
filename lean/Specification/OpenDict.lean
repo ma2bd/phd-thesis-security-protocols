@@ -228,12 +228,13 @@ inductive WaitShape : Proc S α ι → Prop
 Lemma 3.11 instantiates them with `InputShape`, `InputShape1` and `WaitShape`; Proposition 3.6,
 which cares about the run and not about the shape, instantiates them with `True`. -/
 structure ShapeSpec (Sh Sh1 ShW : Proc S α Unit → Prop) : Prop where
-  /-- A reception, in the emitting phase. -/
+  /-- A reception, in the emitting phase. The variable it binds is not bound again inside, which is
+  what Proposition 3.6 needs to follow the values through the substitutions of the run. -/
   inp : ∀ {τ υ : S.Srt} {P : Proc S α Unit} (u : Val S α Unit τ) (y : α υ),
-    Sh P → Sh (.input u y P)
+    (⟨υ, y⟩ : Sigma α) ∉ P.boundVars → Sh P → Sh (.input u y P)
   /-- The first reception of the emitting phase. -/
   inp1 : ∀ {τ υ : S.Srt} {P : Proc S α Unit} (u : Val S α Unit τ) (y : α υ),
-    Sh P → Sh1 (.input u y P)
+    (⟨υ, y⟩ : Sigma α) ∉ P.boundVars → Sh P → Sh1 (.input u y P)
   /-- The `\pwait` of the phase change. -/
   wait : ∀ {P : Proc S α Unit}, Sh1 P → ShW P.wait
   /-- An emission before it. -/
@@ -241,25 +242,25 @@ structure ShapeSpec (Sh Sh1 ShW : Proc S α Unit → Prop) : Prop where
     ShW P → ShW (.output u v P)
   /-- A reception before it. -/
   inpW : ∀ {τ υ : S.Srt} {P : Proc S α Unit} (u : Val S α Unit τ) (y : α υ),
-    ShW P → ShW (.input u y P)
+    (⟨υ, y⟩ : Sigma α) ∉ P.boundVars → ShW P → ShW (.input u y P)
 
 /-- The shapes of Lemma 3.11 satisfy it. -/
 theorem shapeSpec_inputShape :
     ShapeSpec (InputShape (S := S) (α := α) (ι := Unit)) InputShape1 WaitShape where
-  inp u y h := .inp u y h
-  inp1 u y h := .inp u y h
+  inp u y _ h := .inp u y h
+  inp1 u y _ h := .inp u y h
   wait h := .wait h
   out u v h := .out u v h
-  inpW u y h := .inp u y h
+  inpW u y _ h := .inp u y h
 
 /-- Everything satisfies it when no shape is asked for. -/
 theorem shapeSpec_true :
     ShapeSpec (fun _ : Proc S α Unit => True) (fun _ => True) (fun _ => True) where
-  inp _ _ _ := trivial
-  inp1 _ _ _ := trivial
+  inp _ _ _ _ := trivial
+  inp1 _ _ _ _ := trivial
   wait _ := trivial
   out _ _ _ := trivial
-  inpW _ _ _ := trivial
+  inpW _ _ _ _ := trivial
 
 variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
 
@@ -310,7 +311,8 @@ theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fi
             ∀ P' : Proc S α Unit, AttacksTo E σ' Dv' I' Φ P' → AttacksTo E σ Dv I Φ P')
           ∨ ∀ P' : Proc S α Unit, AttacksTo E σ' Dv' I' Φ P' →
               ∃ (τ υ : S.Srt) (u : Val S α Unit τ) (y : α υ),
-                AttacksTo E σ Dv I Φ (.input u y P')) := by
+                (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars ∧
+                  AttacksTo E σ Dv I Φ (.input u y P')) := by
   cases hstep with
   | @step K K' D hstep =>
     refine ⟨σ, Dv, hN, Finset.Subset.refl _, fun _ _ => rfl, .inl ⟨rfl, ?_⟩⟩
@@ -344,7 +346,7 @@ theorem locSoundIn_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fi
     · rintro P' ⟨hfv, hbv, hpub, hdiv⟩
       have hyP' : (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars := fun hc =>
         hbv _ hc (Finset.mem_insert_self _ _)
-      refine ⟨_, _, fun _ => Mv, y, ?_, ?_, ⟨fun _ => hMv, hpub⟩,
+      refine ⟨_, _, fun _ => Mv, y, hyP', ?_, ?_, ⟨fun _ => hMv, hpub⟩,
         exists_run_of_transitions (.single ?_) hdiv⟩
       · intro z hz
         simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
@@ -397,8 +399,8 @@ theorem attacksIn_of_openTransitions {Φ : PreConfig S α ι → Prop}
         (hInv σ σ' Dv Dv' _ _ hstep hsub hagree hinv)
     rcases hcase with ⟨-, hkeep⟩ | hadd
     · exact ⟨P', hkeep P' hdata', hshape'⟩
-    · obtain ⟨_, _, u, y, hdata⟩ := hadd P' hdata'
-      exact ⟨.input u y P', hdata, hSh.inp u y hshape'⟩
+    · obtain ⟨_, _, u, y, hy, hdata⟩ := hadd P' hdata'
+      exact ⟨.input u y P', hdata, hSh.inp u y hy hshape'⟩
 
 /-- **The attacker after the phase change makes at least one reception.** Without one it would be
 testing what it knew before the phase change, and that is diagonal: this is Lemma 3.11's
@@ -430,8 +432,8 @@ theorem attacksIn1_of_openTransitions [Nonempty ι] {Φ : PreConfig S α ι → 
       exact ⟨P', hkeep P' hdata', hshape'⟩
     · obtain ⟨P', hdata', hshape'⟩ := attacksIn_of_openTransitions hSh hInv hrest hbase σ' Dv'
         hN' (hstep.allClosed hN.closed hcl) (hstep.onlyEmits hOE) hinv'
-      obtain ⟨_, _, u, y, hdata⟩ := hadd P' hdata'
-      exact ⟨.input u y P', hdata, hSh.inp1 u y hshape'⟩
+      obtain ⟨_, _, u, y, hy, hdata⟩ := hadd P' hdata'
+      exact ⟨.input u y P', hdata, hSh.inp1 u y hy hshape'⟩
 
 end Inputs
 
@@ -876,10 +878,12 @@ theorem exists_waitShape_of_openTransitions {Φ : PreConfig S α Bool → Prop}
         (hstep.starInv hN.closed hcl hSI hle) (hInv σ σ' Dv Dv' _ _ hstep hsub hagree hinv)
       obtain ⟨P, hdata, hpre⟩ := hpull P' hdata'
       refine ⟨P, hdata, ?_⟩
-      rcases hpre with rfl | ⟨-, -, u, v, rfl⟩ | ⟨-, -, u, y, rfl⟩ | ⟨-, hne, heq⟩
+      rcases hpre with rfl | ⟨-, -, u, v, rfl⟩ | h3 | ⟨-, hne, heq⟩
       · exact hshape'
       · exact hSh.out u v hshape'
-      · exact hSh.inpW u y hshape'
+      · obtain ⟨τ', υ', u, y, heqP, hy⟩ := h3
+        subst heqP
+        exact hSh.inpW u y hy hshape'
       · rw [heq] at hle
         exact absurd (Multiset.le_zero.mp hle) hne
     · obtain ⟨hknows, -, heq⟩ := hstep.next_of_not_waiting_le hle

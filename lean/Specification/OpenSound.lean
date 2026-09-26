@@ -145,7 +145,8 @@ rule (next), and records that the configuration has just changed phase — which
 Lemma 3.11 know that its attacker carries a single `\pwait`. -/
 def Prefixes (I I' : ExtConfig S α ι) (P P' : Proc S α Unit) : Prop :=
   P = P' ∨ (∃ (τ υ : S.Srt) (u : Val S α Unit τ) (v : Val S α Unit υ), P = .output u v P')
-    ∨ (∃ (τ υ : S.Srt) (u : Val S α Unit τ) (y : α υ), P = .input u y P')
+    ∨ (∃ (τ υ : S.Srt) (u : Val S α Unit τ) (y : α υ), P = .input u y P' ∧
+        (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars)
     ∨ (P = .wait P' ∧ I.config.waiting ≠ 0 ∧
         I'.config = ⟨I.config.names, I.config.waiting, 0⟩)
 
@@ -409,7 +410,8 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
       have hyP' : (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars := fun hc =>
         hbv _ hc (Finset.mem_insert_self _ _)
       refine ⟨.input (fun _ => Mv) y P', ⟨?_, ?_, ⟨fun _ => hMv, hpub⟩,
-        exists_run_of_transitions (.single ?_) hdiv⟩, .inr (.inr (.inl ⟨_, _, _, _, rfl⟩))⟩
+        exists_run_of_transitions (.single ?_) hdiv⟩,
+        .inr (.inr (.inl ⟨_, _, _, _, rfl, hyP'⟩))⟩
       · intro z hz
         simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
           Set.mem_sdiff, Set.mem_singleton_iff] at hz
@@ -452,7 +454,7 @@ theorem attacks_of_openTransitions {I I' : ExtConfig S α ι}
       (hstep.allClosed hN.closed hcl) hdiv
     obtain ⟨P, hdata, hpre⟩ := hpull P' hdata'
     refine ⟨P, hdata, ?_⟩
-    rcases hpre with rfl | ⟨-, -, u, v, rfl⟩ | ⟨-, -, u, y, rfl⟩ | ⟨rfl, -, -⟩
+    rcases hpre with rfl | ⟨-, -, u, v, rfl⟩ | ⟨-, -, u, y, rfl, -⟩ | ⟨rfl, -, -⟩
     · exact hshape'
     · exact .out u v hshape'
     · exact .inp u y hshape'
