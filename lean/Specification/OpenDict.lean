@@ -1396,4 +1396,57 @@ end Star
 
 end Emitting
 
+/-! ## The invariants Proposition 3.6 threads through the two phases -/
+
+section Threading
+
+variable [Kinds S] [DecidableEq (Sigma α)] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt}
+  {x : α τ₀}
+
+/-- What the *first* phase preserves: Definition 3.1's two halves, and the convention that the
+double configuration restricts simple names. -/
+def PreHist (_σ : ∀ τ : S.Srt, α τ → Val S α Bool τ) (_Dv : Finset (Sigma α))
+    (I : ExtConfig S α Bool) : Prop :=
+  I.config.AllNamesIn ∧ (∀ k ∈ I.knows, Val.NamesIn I.config.names (Sigma.snd k)) ∧
+    I.config.SimpleNames
+
+/-- What the *emitting* phase preserves: the description of the configuration, and the split of
+the history into the diagonal part learned before the phase change and the values published
+since. -/
+def EmitHist (hc : S.arity c = 0) (x : α τ₀) (σ : ∀ τ : S.Srt, α τ → Val S α Bool τ)
+    (Dv : Finset (Sigma α)) (I : ExtConfig S α Bool) : Prop :=
+  (∃ (N₀ : Finset S.Op) (g : ∀ f : S.Op, Option (Term S α (S.resSort f))),
+      EmitInv hc x N₀ g I) ∧
+    ∃ Dpre : Finset (Sigma α), Dpre ⊆ Dv ∧ ∀ z ∈ Dpre, Val.Diag (σ z.1 z.2)
+
+/-- **The bridge at the phase change.** What the first phase guarantees turns into what the
+emitting phase needs: the promoted processes are the emissions of the secret, and the history so
+far is diagonal because everything the attacker knew was. -/
+theorem emitHist_of_preHist {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv : Finset (Sigma α)}
+    {J J' : ExtConfig S α Bool} (hN : Names σ Dv J.knows) (hSI : StarInv hc x J)
+    (hI : PreHist σ Dv J) (heq : J'.config = ⟨J.config.names, J.config.waiting, 0⟩)
+    (hknows : J'.knows = J.knows) : EmitHist hc x σ Dv J' :=
+  ⟨⟨J.config.names true, fun _ => none,
+      emitInv_of_starInv hSI hI.1 hI.2.1 hI.2.2 heq hknows⟩,
+    Dv, Finset.Subset.refl _, fun z hz => hSI.knows ⟨z.1, σ z.1 z.2⟩ (hN.mem z hz)⟩
+
+variable [DecidableEq S.Op] {E : Rules S α}
+
+theorem PreHist.step {σ σ' : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv Dv' : Finset (Sigma α)}
+    {J J' : ExtConfig S α Bool} (h : OpenTransition E J J') (_ : Dv ⊆ Dv')
+    (_ : ∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) (hI : PreHist σ Dv J) : PreHist σ' Dv' J' :=
+  ⟨(h.namesIn hI.2.1 hI.1).1, (h.namesIn hI.2.1 hI.1).2, h.simpleNames hI.2.2⟩
+
+theorem EmitHist.step {σ σ' : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv Dv' : Finset (Sigma α)}
+    {J J' : ExtConfig S α Bool} (h : OpenTransition E J J') (hsub : Dv ⊆ Dv')
+    (hagree : ∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) (hI : EmitHist hc x σ Dv J) :
+    EmitHist hc x σ' Dv' J' := by
+  obtain ⟨⟨N₀, g, hE⟩, Dpre, hpre, hdiag⟩ := hI
+  obtain ⟨g', hE'⟩ := h.emitInv hE
+  refine ⟨⟨N₀, g', hE'⟩, Dpre, hpre.trans hsub, fun z hz => ?_⟩
+  rw [hagree z (hpre hz)]
+  exact hdiag z hz
+
+end Threading
+
 end Specification
