@@ -1995,6 +1995,26 @@ theorem SndEmitting.isName {Q : Proc S α Unit} (h : SndEmitting hc x N₀ Q) {�
     cases heq
     exact ⟨n, hn, hτ, rfl⟩
 
+section Avail
+
+variable [DecidableEq S.Op]
+
+/-- A publication still to come survives the may-test being given one more name, as long as it is
+not the one it is about to publish. -/
+theorem SndEmitting.insert' {N₀ : Finset S.Op} {Q : Proc S α Unit}
+    (h : SndEmitting hc x N₀ Q) {n : S.Op} (hav : Q.Avoids n) :
+    SndEmitting hc x (insert n N₀) Q := by
+  cases h with
+  | nil => exact .nil
+  | new => exact .new
+  | out hn hτ hn₀ =>
+    refine .out hn hτ fun hmem => ?_
+    rcases Finset.mem_insert.mp hmem with rfl | hmem
+    · exact hav.2.1 () (occurs_constTerm (Kinds.nm_arity _ hn) hτ)
+    · exact hn₀ hmem
+
+end Avail
+
 end SndPhase
 
 /-! ## The states of the may-test after the phase change
@@ -2009,32 +2029,46 @@ unreachable.
 
 section DictPost
 
-variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {d : S.Op}
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α} {d : S.Op}
 
 /-- A state of Proposition 3.6's may-test after the phase change: the receptions it has still to
 make, or the guarded test with the implication that blocks its else branch. The reception clause is
 quantified over the *names* the protocol can supply, which is what `SndEmitting.isName` provides. -/
-inductive DictPost (hd : S.arity d = 0) (E : Rules S α) : Proc S α Unit → Prop
+inductive DictPost (hd : S.arity d = 0) (E : Rules S α) : Finset S.Op → Proc S α Unit → Prop
   | /-- Nothing left. -/
-    nil : DictPost hd E .nil
+    nil {Nav : Finset S.Op} : DictPost hd E Nav .nil
   | /-- The inner test: its two sides agree, so the else branch cannot be taken. -/
-    inner {τ : S.Srt} {A B : Val S α Unit τ} (heq : Val.Eqv E A B) :
-      DictPost hd E (.ite A B .nil (signalProc hd))
+    inner {Nav : Finset S.Op} {τ : S.Srt} {A B : Val S α Unit τ} (heq : Val.Eqv E A B) :
+      DictPost hd E Nav (.ite A B .nil (signalProc hd))
   | /-- The guarded test — `dictTest`, written out: if the outer sides agree then so do the inner
     ones, so the else branch that signals is out of reach. -/
-    test {τ : S.Srt} {A B A' B' : Val S α Unit τ}
+    test {Nav : Finset S.Op} {τ : S.Srt} {A B A' B' : Val S α Unit τ}
       (himp : Val.Eqv E A B → Val.Eqv E A' B') :
-      DictPost hd E (.ite A B (.ite A' B' .nil (signalProc hd)) .nil)
-  | /-- A reception, of whatever name the protocol publishes. The name is one the may-test does
-    not already hold: distinct copies of the emission publish distinct names, and that is what
-    keeps the replacement of the names by the constants a function. -/
-    inp {τ υ : S.Srt} (u : Val S α Unit τ) (y : α υ) {Q : Proc S α Unit}
-      (h : ∀ (n : S.Op) (hn : Kinds.Nm n) (hτ : S.resSort n = υ), Q.Avoids n →
-        DictPost hd E (Q.substVar y fun _ => nameTerm hn hτ)) :
-      DictPost hd E (.input u y Q)
+      DictPost hd E Nav (.ite A B (.ite A' B' .nil (signalProc hd)) .nil)
+  | /-- A reception, of whatever name the protocol publishes — provided it is a name the may-test
+    has not already been given, which is why the received ones are added to `Nav`. Distinct copies
+    of the emission publish distinct names, and that is what keeps the replacement of the names by
+    the constants a function. -/
+    inp {Nav : Finset S.Op} {τ υ : S.Srt} (u : Val S α Unit τ) (y : α υ) {Q : Proc S α Unit}
+      (h : ∀ (n : S.Op) (hn : Kinds.Nm n) (hτ : S.resSort n = υ), n ∉ Nav → Q.Avoids n →
+        DictPost hd E (insert n Nav) (Q.substVar y fun _ => nameTerm hn hτ)) :
+      DictPost hd E Nav (.input u y Q)
+
+/-- The condition on the names is monotone: the more the may-test is forbidden to receive, the
+weaker the requirement. -/
+theorem DictPost.mono {hd : S.arity d = 0} {Nav Nav' : Finset S.Op} (hsub : Nav ⊆ Nav')
+    {Q : Proc S α Unit} (h : DictPost hd E Nav Q) : DictPost hd E Nav' Q := by
+  induction h generalizing Nav' with
+  | nil => exact .nil
+  | inner heq => exact .inner heq
+  | test himp => exact .test himp
+  | inp u y h ih =>
+    refine .inp u y fun n hn hτ hnav hav => ?_
+    exact ih n hn hτ (fun hc => hnav (hsub hc)) hav (Finset.insert_subset_insert _ hsub)
 
 /-- **A state of the may-test is never an emission**, so it can never signal. -/
-theorem DictPost.not_output {hd : S.arity d = 0} {Q : Proc S α Unit} (h : DictPost hd E Q)
+theorem DictPost.not_output {hd : S.arity d = 0} {Nav : Finset S.Op} {Q : Proc S α Unit}
+    (h : DictPost hd E Nav Q)
     {τ υ : S.Srt} {u : Val S α Unit τ} {t : Val S α Unit υ} {R : Proc S α Unit} :
     Q ≠ .output u t R := by
   cases h <;> simp [signalProc]
@@ -2051,7 +2085,7 @@ where the test is built, not here.
 
 section DictPre
 
-variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {d : S.Op}
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α} {d : S.Op}
 
 /-- A state of Proposition 3.6's may-test before its `\pwait`: a chain of emissions and receptions
 none of which is on the fresh constant, ending in a `\pwait` that hides a state of the second
@@ -2068,7 +2102,7 @@ inductive DictPre (hd : S.arity d = 0) (E : Rules S α) : Proc S α Unit → Pro
       (h : ∀ t : Val S α Unit υ, t.Closed → t.Avoids d → DictPre hd E (Q.substVar y t)) :
       DictPre hd E (.input u y Q)
   | /-- The phase change, behind which the second phase waits. -/
-    wait {Q : Proc S α Unit} (h : DictPost hd E Q) : DictPre hd E Q.wait
+    wait {Q : Proc S α Unit} (h : DictPost hd E ∅ Q) : DictPre hd E Q.wait
 
 /-- **A state of the may-test before the phase change never emits on the fresh constant.** -/
 theorem DictPre.avoids_output {hd : S.arity d = 0} {Q : Proc S α Unit} (h : DictPre hd E Q)
@@ -2189,7 +2223,8 @@ end SndWaits
 
 section DictInv
 
-variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {d : S.Op} {hd : S.arity d = 0}
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α} {d : S.Op}
+  {hd : S.arity d = 0}
 
 /-- What a state before the phase change that emits is: its channel, its message and its
 continuation all avoid the fresh constant. -/
@@ -2208,30 +2243,34 @@ theorem DictPre.input_inv {τ υ : S.Srt} {u : Val S α Unit τ} {y : α υ} {R 
   | inp u' y' hu' h' => exact h' t htcl htd
 
 /-- And what its `\pwait` hides is a state of the second phase. -/
-theorem DictPre.wait_inv {R : Proc S α Unit} (h : DictPre hd E R.wait) : DictPost hd E R := by
+theorem DictPre.wait_inv {R : Proc S α Unit} (h : DictPre hd E R.wait) :
+    DictPost hd E ∅ R := by
   cases h with
   | wait h' => exact h'
 
 /-- A state after the phase change that receives accepts any name the protocol has not already
 given it. -/
-theorem DictPost.input_inv {τ υ : S.Srt} {u : Val S α Unit τ} {y : α υ} {R : Proc S α Unit}
-    (h : DictPost hd E (.input u y R)) (n : S.Op) (hn : Kinds.Nm n) (hτ : S.resSort n = υ)
-    (hav : R.Avoids n) : DictPost hd E (R.substVar y fun _ => nameTerm hn hτ) := by
+theorem DictPost.input_inv {Nav : Finset S.Op} {τ υ : S.Srt} {u : Val S α Unit τ} {y : α υ}
+    {R : Proc S α Unit} (h : DictPost hd E Nav (.input u y R)) (n : S.Op) (hn : Kinds.Nm n)
+    (hτ : S.resSort n = υ) (hnav : n ∉ Nav) (hav : R.Avoids n) :
+    DictPost hd E (insert n Nav) (R.substVar y fun _ => nameTerm hn hτ) := by
   cases h with
-  | inp u' y' h' => exact h' n hn hτ hav
+  | inp u' y' h' => exact h' n hn hτ hnav hav
 
 /-- **A successful test takes a state of the may-test to a state of the may-test**: at the guarded
 test this is where the implication is used. -/
-theorem DictPost.ite_true {τ : S.Srt} {u v : Val S α Unit τ} {P Q : Proc S α Unit}
-    (h : DictPost hd E (.ite u v P Q)) (heq : Val.Eqv E u v) : DictPost hd E P := by
+theorem DictPost.ite_true {Nav : Finset S.Op} {τ : S.Srt} {u v : Val S α Unit τ}
+    {P Q : Proc S α Unit} (h : DictPost hd E Nav (.ite u v P Q)) (heq : Val.Eqv E u v) :
+    DictPost hd E Nav P := by
   cases h with
   | inner _ => exact .nil
   | test himp => exact .inner (himp heq)
 
 /-- **And so does a failed one**: the else branch that signals is only reachable from the inner
 test, whose two sides agree. -/
-theorem DictPost.ite_false {τ : S.Srt} {u v : Val S α Unit τ} {P Q : Proc S α Unit}
-    (h : DictPost hd E (.ite u v P Q)) (hne : Val.Neqv E u v) : DictPost hd E Q := by
+theorem DictPost.ite_false {Nav : Finset S.Op} {τ : S.Srt} {u v : Val S α Unit τ}
+    {P Q : Proc S α Unit} (h : DictPost hd E Nav (.ite u v P Q)) (hne : Val.Neqv E u v) :
+    DictPost hd E Nav Q := by
   cases h with
   | inner heq => exact absurd (heq ()) (hne ())
   | test _ => exact .nil
@@ -2358,7 +2397,7 @@ structure DictPreInv (hd : S.arity d = 0) (E : Rules S α) (hc : S.arity c = 0) 
   /-- Every running process is the protocol or the may-test. -/
   running : ∀ P ∈ M.running, (P.Avoids d ∧ SndWaits hc x P) ∨ DictPre hd E P
   /-- What waits is a publication or the second phase of the may-test. -/
-  waiting : ∀ P ∈ M.waiting, P = newProc hc x ∨ DictPost hd E P
+  waiting : ∀ P ∈ M.waiting, P = newProc hc x ∨ DictPost hd E ∅ P
   /-- The processes are closed. -/
   closed : M.AllClosed
   /-- And their names are restricted. -/
@@ -2370,7 +2409,7 @@ two processes at once. -/
 structure DictPostInv (hd : S.arity d = 0) (E : Rules S α) (hc : S.arity c = 0) (x : α τ₀)
     (N₀ : Finset S.Op) (M : PreConfig S α Unit) : Prop where
   /-- Every running process publishes a name or is a state of the may-test. -/
-  running : ∀ P ∈ M.running, SndEmitting hc x N₀ P ∨ DictPost hd E P
+  running : ∀ P ∈ M.running, SndEmitting hc x N₀ P ∨ DictPost hd E N₀ P
   /-- Nothing waits, so the phase cannot change again. -/
   waiting : M.waiting = 0
   /-- The names are restricted. -/
@@ -2386,13 +2425,13 @@ can (next), since nothing waits. What (comm) delivers is a name, by `SndEmitting
 one the may-test does not already hold, by the count. -/
 theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {N₀ : Finset S.Op}
     {M M' : PreConfig S α Unit} (hI : DictPostInv hd E hc x N₀ M) (hstep : Transition E M M') :
-    DictPostInv hd E hc x N₀ M' := by
+    ∃ N₁ : Finset S.Op, N₀ ⊆ N₁ ∧ DictPostInv hd E hc x N₁ M' := by
   have hnm : M'.AllNamesIn := hstep.allNamesIn hI.namesIn
   have hbase : ∀ i, N₀ ⊆ M'.names i := fun i => (hI.base i).trans (hstep.names_subset i)
   cases hstep with
   | @nil N Pe Pa =>
-    exact ⟨fun P hP => hI.running P (Multiset.mem_cons_of_mem hP), hI.waiting, hnm, hbase,
-      fun n hn hn₀ => le_trans holdCount_le_cons (hI.fresh n hn hn₀)⟩
+    exact ⟨N₀, Finset.Subset.refl _, fun P hP => hI.running P (Multiset.mem_cons_of_mem hP),
+      hI.waiting, hnm, hbase, fun n hn hn₀ => le_trans holdCount_le_cons (hI.fresh n hn hn₀)⟩
   | @par N Pe Pa P Q =>
     rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h <;> cases h
   | @repl N Pe Pa P =>
@@ -2401,22 +2440,24 @@ theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {N₀ : Finse
     rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h <;> cases h
   | @next N Pe Pa hPa => exact absurd hI.waiting hPa
   | @test_true N Pe Pa τ u v P₁ P₂ hEqv =>
-    have hdp : DictPost hd E (.ite u v P₁ P₂) := by
+    have hdp : DictPost hd E N₀ (.ite u v P₁ P₂) := by
       rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h
       · cases h
       · exact h
-    refine ⟨fun R hR => ?_, hI.waiting, hnm, hbase, fun n hn hn₀ => ?_⟩
+    refine ⟨N₀, Finset.Subset.refl _, fun R hR => ?_, hI.waiting, hnm, hbase,
+      fun n hn hn₀ => ?_⟩
     · rcases Multiset.mem_cons.mp hR with rfl | hR
       · exact Or.inr (hdp.ite_true hEqv)
       · exact hI.running R (Multiset.mem_cons_of_mem hR)
     · exact le_trans (holdCount_cons_le_cons (P := Proc.ite u v P₁ P₂) (P' := P₁)
         fun hcon hav => hcon hav.2.2.1) (hI.fresh n hn hn₀)
   | @test_false N Pe Pa τ u v P₁ P₂ hNeqv =>
-    have hdp : DictPost hd E (.ite u v P₁ P₂) := by
+    have hdp : DictPost hd E N₀ (.ite u v P₁ P₂) := by
       rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h
       · cases h
       · exact h
-    refine ⟨fun R hR => ?_, hI.waiting, hnm, hbase, fun n hn hn₀ => ?_⟩
+    refine ⟨N₀, Finset.Subset.refl _, fun R hR => ?_, hI.waiting, hnm, hbase,
+      fun n hn hn₀ => ?_⟩
     · rcases Multiset.mem_cons.mp hR with rfl | hR
       · exact Or.inr (hdp.ite_false hNeqv)
       · exact hI.running R (Multiset.mem_cons_of_mem hR)
@@ -2445,7 +2486,8 @@ theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {N₀ : Finse
             (fun _ : Unit => (nameTerm hn hτ : Term S α τ₀)) Proc.nil := by
         rw [Proc.substVar, h1, h2, Proc.substVar]
       rw [hsub] at hnm hbase ⊢
-      refine ⟨fun R hR => ?_, hI.waiting, hnm, hbase, fun m hm hm₀ => ?_⟩
+      refine ⟨N₀, Finset.Subset.refl _, fun R hR => ?_, hI.waiting, hnm, hbase,
+        fun m hm hm₀ => ?_⟩
       · rcases Multiset.mem_cons.mp hR with rfl | hR
         · exact Or.inl (.out hn hτ hn₀)
         · exact hI.running R (Multiset.mem_cons_of_mem hR)
@@ -2460,7 +2502,7 @@ theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {N₀ : Finse
             exact Kinds.nm_not_pub m hm (eq_of_occurs_constTerm hc rfl hocc ▸ hpub)
           · exact le_trans holdCount_le_cons (hI.fresh m hm hm₀)
   | @comm N Pe Pa τ υ u v y t P₀ Q hEqv =>
-    have hdp : DictPost hd E (.input u y P₀) := by
+    have hdp : DictPost hd E N₀ (.input u y P₀) := by
       rcases hI.running _ (Multiset.mem_cons_self _ _) with h | h
       · cases h
       · exact h
@@ -2478,22 +2520,26 @@ theorem DictPostInv.step (hpub : Kinds.Pub c) {hd : S.arity d = 0} {N₀ : Finse
       have hzero : holdCount n (Proc.input u y P₀ ::ₘ Pe) = 0 := by omega
       have hav : P₀.Avoids n :=
         (avoids_of_holdCount hzero (Multiset.mem_cons_self _ _)).2
-      refine ⟨fun R hR => ?_, hI.waiting, hnm, hbase, fun m hm hm₀ => ?_⟩
+      have hnN : n ∈ N () :=
+        (hI.namesIn.1 _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))).2.1 () n hn
+          (occurs_constTerm (Kinds.nm_arity n hn) hτ)
+      refine ⟨insert n N₀, Finset.subset_insert _ _, fun R hR => ?_, hI.waiting, hnm,
+        fun i => Finset.insert_subset hnN (hI.base i), fun m hm hm₀ => ?_⟩
       · rcases Multiset.mem_cons.mp hR with rfl | hR
-        · exact Or.inr (hdp.input_inv n hn hτ hav)
+        · exact Or.inr (hdp.input_inv n hn hτ hn₀ hav)
         · rcases Multiset.mem_cons.mp hR with rfl | hR
           · exact Or.inl .nil
-          · exact hI.running R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))
-      · refine le_trans (le_of_eq holdCount_cons_nil_cons) ?_
-        by_cases hmn : m = n
-        · subst hmn
-          have hzero' : holdCount m Pe = 0 :=
-            le_antisymm (le_trans holdCount_le_cons (le_of_eq hzero)) (Nat.zero_le _)
-          exact le_trans (holdCount_cons_le_succ ..) (by omega)
-        · refine le_trans (holdCount_cons_le_cons (P := Proc.input u y P₀) fun hcon hh => ?_)
-            (le_trans holdCount_le_cons (Multiset.cons_swap .. ▸ hI.fresh m hm hm₀))
-          refine hcon (Proc.Avoids.substVar ?_ hh.2)
-          exact fun _ hocc => hmn (eq_of_occurs_constTerm _ hτ hocc)
+          · have havR : R.Avoids n := avoids_of_holdCount hzero (Multiset.mem_cons_of_mem hR)
+            rcases hI.running R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR)) with h | h
+            · exact Or.inl (h.insert' havR)
+            · exact Or.inr (h.mono (Finset.subset_insert _ _))
+      · have hmn : m ≠ n := fun hcon => hm₀ (hcon ▸ Finset.mem_insert_self _ _)
+        have hm₀' : m ∉ N₀ := fun hcon => hm₀ (Finset.mem_insert_of_mem hcon)
+        refine le_trans (le_of_eq holdCount_cons_nil_cons) ?_
+        refine le_trans (holdCount_cons_le_cons (P := Proc.input u y P₀) fun hcon hh => ?_)
+          (le_trans holdCount_le_cons (Multiset.cons_swap .. ▸ hI.fresh m hm hm₀'))
+        refine hcon (Proc.Avoids.substVar ?_ hh.2)
+        exact fun _ hocc => hmn (eq_of_occurs_constTerm _ hτ hocc)
 
 /-- **The invariant before the phase change is preserved, and the phase change takes it to the
 invariant of the second phase** — with the names of the configuration as the names the second phase
@@ -2590,7 +2636,7 @@ theorem DictPreInv.step (hdpub : Kinds.Pub d) {hd : S.arity d = 0} {M M' : PreCo
       fun n hn hn₀ => ?_⟩
     · rcases hI.waiting P hP with rfl | hdp
       · exact Or.inl .new
-      · exact Or.inr hdp
+      · exact Or.inr (hdp.mono (Finset.empty_subset _))
     · rw [holdCount_eq_zero fun P hP => (hnm.1 P hP).avoids hn fun _ => hn₀]
       exact Nat.zero_le 1
 
@@ -2606,7 +2652,8 @@ theorem DictRun.step (hdpub : Kinds.Pub d) (hpub : Kinds.Pub c) {M M' : PreConfi
     (hI : DictRun hd E hc x M) (hstep : Transition E M M') : DictRun hd E hc x M' := by
   rcases hI with hI | ⟨N₀, hI⟩
   · exact hI.step hdpub hstep
-  · exact Or.inr ⟨N₀, hI.step hpub hstep⟩
+  · obtain ⟨N₁, -, hI'⟩ := hI.step hpub hstep
+    exact Or.inr ⟨N₁, hI'⟩
 
 /-- And so does every run. -/
 theorem DictRun.transitions (hdpub : Kinds.Pub d) (hpub : Kinds.Pub c)
