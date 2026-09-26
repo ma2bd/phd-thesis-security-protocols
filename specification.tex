@@ -1942,73 +1942,32 @@ suivante montre qu'il n'en est rien% , c'est-à-dire que toutes les
     & \Leftrightarrow & P^{*}_1 \congsel P^{*}_2
   \end{eqnarray*}
 \end{prop}
-\begin{dem}[Schéma de preuve]
+\begin{dem}
   Étant donné le théorème~\ref{th:equiv_incl}, il suffit de montrer
   que $P^{*}_1 \congmay P^{*}_2$ implique $P^{*}_1 \congsel P^{*}_2$.
-  Par contradiction, supposons que $P^{*}_1 \not\congsel P^{*}_2$.
-  Soit \[P^* \eqdef C[\,Q\,|\,\pwait. \pnew x.\,
+  Par contradiction, supposons que $P^{*}_1 \not\congsel P^{*}_2$ et posons
+  \[P^* \eqdef C[\,Q\,|\,\pwait. \pnew x.\,
   \pout{\cst c}{\diff[t,x]}].\]
-
-  Nous admettons pour le moment le fait
-  suivant, qui sera prouvé indépendamment dans la
-  section~\ref{sec:sem_ouv} (lemme~\ref{lem:att_dict}).
-  \begin{quote}
-    $P^*_1 \not\congsel P^*_2$ implique qu'il existe un processus
-    simple public $L$ vérifiant $L | P^* \Uparrow$ et de la forme \[L
-    = C_L[\pwait. \cst c(x_1), \ldots, \cst c(x_n).\pif u=v \pthen 0
-    \pelse 0]\] où $u$ et $v$ sont des termes simples, $C_L$ est un
-    contexte construit uniquement à partir des instructions d'envoi et
-    de réception et $n \geq 1$ est dû à la présence éventuelle d'une
-    réplication dans $C$.
-  \end{quote}
-
-%   Par ailleurs, d'une manière générale, étant donné un processus
-%   $C[\pwait. P_1, \ldots, \pwait. P_m]$ tel que $C$, $P_1$ \ldots $P_m$ ne comportent pas de wait
-
-  Étant donné la sémantique du $\pwait$ et la forme de $P^*$ et de
-  $L$, $L|P^* \Uparrow$ implique l'existence d'une configuration
-  $\calK=\calE;\,\calPa,\emptyset$ telle que $L | P^* \rightarrow^*
-  \calK$ et $\calPa$ est de la forme suivante:
-  \[\calPa = \{ \cst c(x_1) \ldots \cst c(x_n).\pif u\sigma = v\sigma \pthen 0 \pelse 0,\; \underbrace{\pnew x. \pout{\cst c}{\diff[t\mu, x]}}_{n \text{ fois}} \;\}\]
-  où $\mu$ et $\sigma$ sont des substitutions partielles, $x\not\in
-  \var(t\mu)$, pour tout $1\leq i\leq n$, $x_i \not\in
-  \dom(\sigma)\cup\var(\im(\sigma))$, $u\sigma \neq_E v\sigma$ et
-  $u\sigma\{x_i \mapsto t\mu\}_{1\leq i \leq n} =_E v\sigma\{x_i
-  \mapsto t\mu\}_{1\leq i \leq n}$.
-
-  Soit $\cst d$ une constante publique libre fraîche, et $y_1$,
-  \ldots, $y_n$ des variables fraîches. Considérons le processus
-  \begin{multline*}
-    L' \eqdef C_L[\pwait.\, \cst c(x_1) \ldots \cst c(x_n). \pnew y_1
-    \ldots \pnew y_n.\\
-    \pif u=v \pand u'\neq v' \pthen \pout{\cst d}{} \pelse 0]
-  \end{multline*}
-  où $(u',v') \eqdef (u,v)\,\{x_1 \mapsto y_1,\ldots, x_n \mapsto
-  y_n\}$.
-
-  Sachant que $L | P^*_1 = \fst(L | P^*) \rightarrow^* \fst(\calK)$
-  et étant donné la forme de $\calK$, on a $L'| P^*_1 \barb[\cst
-  d]$.
-
-  Par contradiction, supposons que $L'| P^*_2 \barb[\cst d]$. On en
-  déduit alors l'existence d'une configuration
-  $\calK'=\calE';\,\calPa',\emptyset$ telle que $L | P^* \rightarrow^*
-  \calK'$, et $\calPa'$ est de la forme
-  \begin{multline*}
-    \calPa' = \{ \cst c(x_1) \ldots \cst c(x_n). \pnew y_1
-    \ldots \pnew y_n.\\
-    \pif u\sigma'=v\sigma' \pand
-    u'\sigma'\neq v'\sigma' \pthen \pout{\cst d}{} \pelse 0,\\
-    \underbrace{\pnew x. \pout{\cst c}{x}}_{n \text{
-        fois}} \;\}
-  \end{multline*}
-  où $n \geq 1$, $x\not\in \var(t\mu')$, pour tout $1\leq i\leq n$,
-  $x_i,y_i \not\in \dom(\sigma')\cup\var(\im(\sigma'))$, $u\sigma' =_E
-  v\sigma'$ et $u'\sigma' \neq_E v'\sigma'$.  Or, par définition,
-  $u'\sigma' = u\{x_i \mapsto y_i\}_{1\leq i\leq n}\sigma' =
-  u\sigma'\{x_i \mapsto y_i\}_{1\leq i\leq n}$ et de même pour
-  $v'\sigma'$, contradiction.
+  Le point~(2) du lemme~\ref{lem:att_dict}, prouvé indépendamment dans la
+  section~\ref{sec:sem_ouv}, fournit alors une constante publique libre $\cst d$
+  et un processus simple public clos $L'$ tels que
+  \[L' \,|\, P^*_1 \barb[\cst d] \qquad\text{et}\qquad L' \,|\, P^*_2
+  \notbarb[\cst d],\]
+  ce qui contredit $P^{*}_1 \congmay P^{*}_2$.
 \end{dem}
+
+Le test $L'$ que fournit le lemme~\ref{lem:att_dict} est celui que l'on
+attend: après le changement de phase, il reçoit les valeurs publiées puis compare
+le test que la non-équivalence exhibe avec une copie de ce test où ces valeurs
+sont remplacées par des constantes fraîches. Deux points de sa construction
+méritent d'être signalés, car ils ne se lisent pas sur l'énoncé et sont détaillés
+avec la preuve: la constante $\cst d$ sur laquelle il signale doit être prise de
+la \emph{sorte du test} ---~sorte que la divergence rend non dégénérée, ce dont
+la preuve a besoin pour exclure les autres émissions sur $\cst d$~--- et fraîche
+non seulement pour $P$ mais aussi pour $L'$ lui-même. Aucune création de nom
+n'est en revanche nécessaire: les constantes publiques libres, que
+$\calFpub$ fournit en nombre infini, suffisent.
+
 % ** contre-ex avec may-testing positif ??
 
 \begin{exemple}[suite de~\ref{ex:handshake}]\label{ex:handshake_guessing}
@@ -2637,9 +2596,11 @@ maintenant ces propriétés en terme de sûreté (inaccessibilité ou \emph{safe
   \end{itemize}
 \end{dem}
 
-Nous terminons cette section par la preuve du lemme technique suivant
-utilisée pour prouver la proposition~\ref{prop:equiv_att_dict} de la
-section~\ref{sec:prop_securite}.
+Nous terminons cette section par le lemme technique utilisé pour prouver la
+proposition~\ref{prop:equiv_att_dict} de la
+section~\ref{sec:prop_securite}. Son point~(1) décrit la forme de l'attaquant que
+la non-équivalence fournit; son point~(2) construit, par la même récurrence, le
+test qui sépare les deux projections au sens du may-testing.
 \begin{lem}\label{lem:att_dict}
   Soit $P = C[Q]$ un processus clos sans $\pwait$ et $t$ un terme tel
   que $\var(t) \subseteq \scope(C)$. Soit $x \not \in \var(t)$ et
@@ -2647,19 +2608,109 @@ section~\ref{sec:prop_securite}.
     P^{*} &\eqdef & C[\,Q\,|\,\pwait. \pnew x.\, \pout{\cst c}{\diff[t,x]} \,]
   \end{eqnarray*}
   % 
-  Si $\fst(P^*) \not\congsel \snd(P^*)$, alors il existe un processus simple
-  public $L$ tel que $L | P^* \Uparrow$ et \[L =
-  C_L[\pwait. \cst c(x_1). \cst c(x_2) \ldots \cst c(x_n).\pif u=v \pthen 0 \pelse
-  0]\] où $C_L$ est un contexte construit uniquement à partir des
-  instructions $u(x)$ et $\pout{u}{v}$.
+  Si $\fst(P^*) \not\congsel \snd(P^*)$, alors:
+  \begin{enumerate}
+  \item il existe un processus simple public $L$ tel que $L | P^* \Uparrow$ et
+    \[L = C_L[\pwait. \cst c(x_1). \cst c(x_2) \ldots \cst c(x_n).\pif u=v
+    \pthen 0 \pelse 0]\] où $C_L$ est un contexte construit uniquement à partir
+    des instructions $u(x)$ et $\pout{u}{v}$;
+  \item il existe une constante publique libre $\cst d$ et un processus simple
+    public clos $L'$ tels que \[L' \,|\, \fst(P^*) \barb[\cst d]
+    \qquad\text{et}\qquad L' \,|\, \snd(P^*) \notbarb[\cst d].\]
+  \end{enumerate}
 \end{lem}
 \begin{dem}
   Par le théorème~\ref{th:cc_sem_ouv}, $\fst(P^*) \not\congsel
   \snd(P^*)$ implique $\calI(P^*) \Uparrow_o$. Étant donné la forme de
   $P$ et la sémantique du wait, la preuve de la réciproque du théorème
-  (ii)$\Rightarrow$(i), à l'aide du lemme~\ref{lem:corr_loc} montre l'existence
-  d'un contexte $L$ de la forme voulue. (Le $n$ est dû aux
-  réplications potentielles dans $C$.)
+  (ii)$\Rightarrow$(i), à l'aide du lemme~\ref{lem:corr_loc}, découpe cette
+  exécution au premier changement de phase: avant lui, tout ce que l'attaquant
+  connaît est diagonal, donc rien ne peut diverger; après lui, les seuls
+  processus en présence sont les copies de $\pnew x.
+  \pout{\cst c}{\diff[t\mu,x]}$ que le changement de phase a promues, qui ne
+  peuvent qu'émettre. Il en résulte d'une part le contexte $L$ de la forme
+  voulue (le $n$ est dû aux réplications potentielles dans $C$), d'autre part que
+  la divergence finale est \emph{statique}: elle fournit un historique $\sigma$
+  et deux termes simples $u$, $v$ sur $\dom(\sigma)$ tels que $u\sigma
+  \uparrow_E v\sigma$. Ceci prouve~(1).
+
+  Pour~(2), on reprend la même récurrence en changeant seulement son cas de base:
+  au lieu du test $\pif u = v \pthen 0 \pelse 0$, l'attaquant écrit ce test
+  \emph{gardant} une copie de lui-même où les valeurs publiées depuis le
+  changement de phase sont remplacées par des constantes publiques fraîches.
+
+  \emph{Le test.} Soit $D$ l'ensemble des variables de $\dom(\sigma)$ nommant les
+  valeurs publiées depuis le changement de phase; ce sont exactement celles dont
+  la valeur n'est pas diagonale, les autres étant connues avant. Pour $z \in D$,
+  soit $\cst e_z$ une constante publique libre fraîche de la sorte de $z$;
+  $\calFpub$ en contient un nombre infini de chaque sorte. Posons $\theta \eqdef
+  \{z \mapsto \cst e_z\}_{z \in D}$ et
+  \begin{multline*}
+    L' \eqdef C_L[\pwait.\, \cst c(x_1) \ldots \cst c(x_n).\\
+    \pif u=v \pthen (\,\pif u\theta = v\theta \pthen 0 \pelse \pout{\cst d}{}\,)
+    \pelse 0].
+  \end{multline*}
+  Aucun $\pnew$ n'est nécessaire: les constantes $\cst e_z$ tiennent le rôle de
+  valeurs que le protocole n'a pas choisies, si bien que $L'$ ne crée rien et que
+  son exécution contre $P^*$ est celle que la récurrence a construite.
+
+  \emph{La sorte et la fraîcheur de $\cst d$.} La sorte de $u$ et $v$ n'est pas
+  dégénérée: la divergence $u\sigma \uparrow_E v\sigma$ exhibe deux termes de
+  cette sorte qui ne sont pas $=_E$. On prend $\cst d$ publique libre de cette
+  sorte, et fraîche non seulement pour $P$ mais aussi pour $C_L$ et les
+  $\cst e_z$. Cette seconde condition n'est pas superflue: les termes de $C_L$
+  proviennent des preuves de déductibilité de l'exécution ouverte, qui peuvent
+  employer n'importe quelle constante publique, donc $\cst d$ y compris. Si
+  $\cst d$ apparaissait dans un canal d'émission de $C_L$, le test pourrait
+  signaler contre $\snd(P^*)$ et ne rien prouver: avec $f(a,w) = w$ et
+  $f(b,w) = c$ dans $E$, une émission sur $f(y,\cst d)$ est licite ---~dans
+  l'exécution que la récurrence suit, $y$ vaut $b$ et le canal est $=_E c$~---
+  mais dans une autre exécution $y$ vaut $a$, le canal est $=_E \cst d$, et c'est
+  le signal. Il n'y a pas de cercle: la récurrence ajoute ses préfixes sans rien
+  savoir de ce en quoi l'exécution doit aboutir, de sorte que $C_L$ et les
+  $\cst e_z$ sont fixés avant le choix de $\cst d$.
+
+  \emph{Le signal apparaît contre $\fst(P^*)$.} Le test extérieur réussit sur la
+  première projection: l'historique atteint est réductible ---~chaque valeur
+  publiée depuis le changement de phase est un nom dont le remplacement par le
+  secret correspondant fait passer de la seconde projection à la première~---, si
+  bien que la divergence $u\sigma \uparrow_E v\sigma$ est orientée de ce côté. Le
+  test intérieur échoue: si $u\theta$ et $v\theta$ étaient $=_E$ sur la première
+  projection, le remplacement de chaque $\cst e_z$ par la valeur que $z$ prend
+  sur la seconde donnerait $u\sigma =_E v\sigma$ sur la seconde
+  (proposition~\ref{prop:symb_libre}, les $\cst e_z$ étant libres), ce que la
+  divergence exclut. L'exécution atteint donc la branche else et $L' \,|\,
+  \fst(P^*) \barb[\cst d]$.
+
+  \emph{Le signal n'apparaît pas contre $\snd(P^*)$.} C'est un énoncé sur
+  \emph{toutes} les exécutions de $L' \,|\, \snd(P^*)$, et il s'obtient par un
+  invariant. Avant le changement de phase, le protocole évite $\cst d$ et chacun
+  de ses $\pwait$ cache $\pnew x. \pout{\cst c}{x}$, tandis que le résidu de $L'$
+  est une suite de préfixes dont le $\pwait$ cache la queue du test; après le
+  changement de phase, les seuls processus sont ces publications et le résidu de
+  $L'$, qui ne fait plus que recevoir, et plus rien n'attend, de sorte que la
+  phase ne peut plus changer. Ce que l'invariant retient du test gardé est la
+  seule implication utile: si les deux membres extérieurs sont $=_E$, les
+  intérieurs le sont aussi, si bien que la branche else n'est jamais atteinte.
+  Cette implication est celle de la proposition~\ref{prop:symb_libre}, appliquée
+  au remplacement qui envoie chaque nom reçu sur la constante $\cst e_z$ dont il
+  tient la place.
+
+  Deux points méritent d'être explicités. D'une part, ce remplacement doit être
+  une fonction, c'est-à-dire que les noms publiés doivent être deux à deux
+  distincts: c'est le cas, chaque copie créant le sien par la règle (new), dont
+  la condition de fraîcheur le distingue de tous les noms déjà présents. Sans
+  cela le test signalerait: recevoir un même nom pour deux constantes $\cst e_z$
+  distinctes rend l'implication fausse. D'autre part, $\theta$ ne doit pas
+  toucher aux variables nommant des valeurs connues \emph{avant} le changement de
+  phase ---~d'où la restriction à $D$~---, sans quoi le test extérieur pourrait
+  réussir là où l'intérieur échoue, et $L'$ signalerait aussi contre
+  $\snd(P^*)$.
+
+  Enfin, aucune autre émission de l'exécution n'est sur un canal $=_E \cst d$:
+  par le corollaire~\ref{cor:symb_libre2}, la sorte de $\cst d$ n'étant pas
+  dégénérée, il y faudrait que $\cst d$ apparaisse dans ce canal, ce que la
+  fraîcheur de $\cst d$ exclut pour le protocole comme pour $C_L$. \qedhere
 \end{dem}
 
 \section{Sémantique symbolique}
