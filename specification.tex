@@ -2635,15 +2635,6 @@ test qui sépare les deux projections au sens du may-testing.
   et deux termes simples $u$, $v$ sur $\dom(\sigma)$ tels que $u\sigma
   \uparrow_E v\sigma$. Ceci prouve~(1).
 
-  C'est ici, et seulement ici, que la publicité de $\cst c$ sert: le canal de la
-  publication promue est déductible sans hypothèse, si bien que les règles
-  (div-recv) et (div-send) ne peuvent s'appliquer et que (div-static) est la seule
-  qui reste. Il n'est en revanche pas nécessaire que $\cst c$ n'apparaisse pas
-  dans $P$ ---~condition qui, dans la définition~\ref{def:att_dict}, sert à ce que
-  la publication ne se confonde pas avec le trafic propre du protocole: $P$ étant
-  sans $\pwait$, tout ce qui vient de $P$ s'exécute de toute façon avant le
-  changement de phase.
-
   Pour~(2), on reprend la même récurrence en changeant seulement son cas de base:
   au lieu du test $\pif u = v \pthen 0 \pelse 0$, l'attaquant écrit ce test
   \emph{gardant} une copie de lui-même où les valeurs publiées depuis le
