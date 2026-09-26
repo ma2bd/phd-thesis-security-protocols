@@ -45,6 +45,16 @@ structure SymbConfig (S : Signature) (α : S.Srt → Type) (ι : Type) where
 /-- `𝒥(𝒦) = 𝒦; ∅; ∅`: a configuration seen as a symbolic one. -/
 abbrev SymbConfig.of (K : PreConfig S α ι) : SymbConfig S α ι := ⟨K, []⟩
 
+/-- The conditions §3.4.2 puts on a symbolic configuration: the system is regular, and every
+free variable of a process is one the system asks a recipe for. -/
+structure SymbConfig.WF [DecidableEq (Sigma α)] (J : SymbConfig S α ι) : Prop where
+  /-- The constraint system satisfies the regularity conditions. -/
+  sys : SysWF J.sys
+  /-- A running process mentions only variables bound by a `ded`. -/
+  running : ∀ P ∈ J.config.running, P.freeVars ⊆ csDed J.sys
+  /-- So does a waiting one. -/
+  waiting : ∀ P ∈ J.config.waiting, P.freeVars ⊆ csDed J.sys
+
 /-! ## Table 3.9: the symbolic transitions -/
 
 section Transitions

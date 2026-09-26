@@ -230,6 +230,9 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/OpenComplete.lean` | §3.3.2 | **Lemma 3.8** (local completeness) and **Theorem 3.10** |
 | `Specification/OpenShape.lean` | §3.3.2 | the diagonal configurations that cannot diverge, and the phase change a divergence of `P*` has to cross |
 | `Specification/OpenDict.lean` | §3.2, §3.3.2 | **Lemma 3.11** and **Proposition 3.6** in full |
+| `Specification/Constraints.lean` | §3.4.1 | intruder constraint systems, solutions, equivalence and S-equivalence, and **Proposition 3.12** |
+| `Specification/Symbolic.lean` | §3.4.2 | symbolic configurations, Tables 3.9 and 3.10, and the instantiation relation `≼` |
+| `Specification/SymbComplete.lean` | §3.4.3 | the tools of **Lemma 3.13**: recipes as deducibility, and incoherence as divergence |
 
 ## Status
 
@@ -665,6 +668,49 @@ as for `P`, with the counterexample that shows why — as are the two points the
 on, the pairwise distinctness of the published names and the restriction of `θ` to the values
 published since the phase change. Nothing downstream renumbers: Lemma 3.11 is still 3.11.
 
-**Then** §3.4's symbolic semantics (Definition 3.12, the second-order `E`-unification formulation,
-Proposition 3.12, Tables 3.9 and 3.10, Lemmas 3.13 and 3.14, Theorem 3.15) and §3.5's decidability
-results (Lemma 3.16, Theorems 3.17 and 3.18, the complexity lower bounds 3.19–3.21).
+## The symbolic semantics (§3.4), in progress
+
+**§3.4.1 is done** (`Specification/Constraints.lean`). An intruder constraint system
+(Definition 3.12) is the chronological list of its items — `pub w t` for `w ⊩ t`, `ded x` for
+`X ⊩ x`, `eq`/`neq` for the two kinds of test. That list *is* the thesis' regularity conditions:
+a variable's arity is the number of messages published before it, so nothing has to record an
+arity, and `SysWF` only adds that each item binds a new variable and mentions variables bound
+earlier. Parameters are ordinary variables of `α` rather than a separate set `𝒲`: no `=_E`
+comparison in this chapter ever sees a parameter, a recipe being applied to the frame first, so a
+*recipe* is just a public term over the parameters published so far (`Recipe`) and applying one is
+the `dsubst` of §3.3 — which is what identifies recipes with deducibility (`deducible_frameKnows_iff`).
+
+`Runs E θ Γ ρ` is the thesis' "θ is a solution, λ being the associated first-order solution": the
+items are run in order, `ded` demanding a recipe and `eq`/`neq` their constraint. `fo θ Γ` computes
+that λ, so it is unique (`Runs.unique`) and commutes with the projections (`fo_map`); hence
+`Sol E Γ θ ↔ ∀ i, Sol E (csProj i Γ) θ` (`Sol_iff_forall_proj`), which is what lets a double system
+be handled through its two projections, as §3.4.2 needs.
+
+**Proposition 3.12** is proved, items (1)–(3): S-equivalent systems are equivalent
+(`SEquiv.cEquiv`, which needs a public constant, so `FreeConstsInfinite E`); `Σ` is universal iff
+it is equivalent — iff S-equivalent — to `⊤(Σ)` (`universal_iff_cEquiv_csTop`,
+`universal_iff_sEquiv_csTop`); `Σ` is satisfiable iff it is *not* equivalent, and not S-equivalent,
+to `⊥(Σ)` (`satisfiable_iff_not_cEquiv_csBot`, `satisfiable_iff_not_sEquiv_csBot`). Item (4), the
+reduction over the free symbols `h_τ`, is not done; it is what §3.5 uses.
+
+`SEquiv_iff` is worth singling out: S-equivalence, with the two added constraints unfolded, says
+that for all recipes `M`, `N` over the frame, `θ` solves one system with `Mλ =_E Nλ` exactly when
+it solves the other with the same. In particular the relation does not depend on the variables
+chosen for the test — the thesis' parenthetical remark, here a theorem.
+
+**§3.4.2 is done** (`Specification/Symbolic.lean`): symbolic configurations, the transitions of
+Table 3.9 (`SymbTransition`, which takes no `Rules S α` — a symbolic test is recorded, not
+performed), the rule (div-Σ) of Table 3.10 (`SymbDiverges`), and the instantiation relation `≼`
+(`Inst`). Arities being positions in the list, the *order* in which (send) appends its items is the
+thesis' condition `ar(Z) = |Φ|`: the `ded` for the channel comes before the published message.
+
+**§3.4.3 is under way** (`Specification/SymbComplete.lean`). The two tools of Lemma 3.13 are
+proved: the instantiated frame is what the attacker knows, so recipes and deducibility coincide
+(`deducible_frameKnows_iff`), and a constraint the two components disagree on makes the system
+incoherent (`not_cEquiv_append_eq`, `not_cEquiv_append_neq`), hence divergent by Proposition
+3.12(1) (`symbDiverges_of_not_cEquiv`); two recipes the components disagree on diverge directly
+(`symbDiverges_of_recipe_div`), which is the (div-static) case. What remains is to assemble
+Lemma 3.13, then Lemma 3.14 and Theorem 3.15.
+
+**Then** §3.5's decidability results (Lemma 3.16, Theorems 3.17 and 3.18, the complexity lower
+bounds 3.19–3.21).

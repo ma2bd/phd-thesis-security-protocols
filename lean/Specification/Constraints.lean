@@ -1,3 +1,4 @@
+import Specification.Contexts
 import Specification.Open
 
 /-!
@@ -97,10 +98,10 @@ def dedVar : Item S α ι → Option (Sigma α)
 
 /-- The variables the values of an item mention. -/
 def varSet [DecidableEq (Sigma α)] : Item S α ι → Set (Sigma α)
-  | .pub _ t => ⋃ i, ↑(t i).varFinset
+  | .pub _ t => Val.vars t
   | .ded _ => ∅
-  | .eq u v => (⋃ i, ↑(u i).varFinset) ∪ ⋃ i, ↑(v i).varFinset
-  | .neq u v => (⋃ i, ↑(u i).varFinset) ∪ ⋃ i, ↑(v i).varFinset
+  | .eq u v => Val.vars u ∪ Val.vars v
+  | .neq u v => Val.vars u ∪ Val.vars v
 
 end Item
 
@@ -424,6 +425,138 @@ theorem Sol_snoc {Γ : CSystem S α ι} {it : Item S α ι} :
 
 end Snoc
 
+/-! ## Monotonicity of the first-order solution -/
+
+section Mono
+
+variable [DecidableEq (Sigma α)] {θ : Subst S α α}
+
+/-- Running further items does not change the value of a variable they do not bind. -/
+theorem fo_append_of_not_mem {Γ Δ : CSystem S α ι} {τ : S.Srt} {x : α τ}
+    (h : (⟨τ, x⟩ : Sigma α) ∉ csBound Δ) : fo θ (Γ ++ Δ) τ x = fo θ Γ τ x := by
+  induction Δ using List.reverseRecOn with
+  | nil => simp
+  | append_singleton Δ it ih =>
+    have hΔ : (⟨τ, x⟩ : Sigma α) ∉ csBound Δ := fun hc => h (by simp [hc])
+    have hit : (⟨τ, x⟩ : Sigma α) ∉ csBound [it] := fun hc => h (by simp [hc])
+    rw [← List.append_assoc]
+    cases it with
+    | pub w t =>
+      rw [fo_append_pub, updSubst_of_ne _ _ _ _ (by simpa using hit), ih hΔ]
+    | ded y => rw [fo_append_ded, updSubst_of_ne _ _ _ _ (by simpa using hit), ih hΔ]
+    | eq u v => rw [fo_append_eq, ih hΔ]
+    | neq u v => rw [fo_append_neq, ih hΔ]
+
+/-- Substituting reads a term only at its variables. -/
+theorem subst_congr_of_vars {β : S.Srt → Type} {σ σ' : Subst S α β} {τ : S.Srt}
+    {t : Term S α τ}
+    (h : ∀ (υ : S.Srt) (y : α υ), (⟨υ, y⟩ : Sigma α) ∈ t.varFinset → σ υ y = σ' υ y) :
+    t.subst σ = t.subst σ' := by
+  induction t with
+  | var x => exact h _ x (by simp)
+  | app f hf ts ih =>
+    refine congrArg _ (funext fun j => ih j fun υ y hy => h υ y ?_)
+    simp only [Term.varFinset_app, Finset.mem_biUnion, Finset.mem_univ, true_and]
+    exact ⟨j, hy⟩
+
+/-- Instantiating a value whose variables the further items do not bind. -/
+theorem isubst_append_of_not_mem {Γ Δ : CSystem S α ι} {τ : S.Srt} {t : Val S α ι τ}
+    (h : ∀ p ∈ Val.vars t, p ∉ csBound Δ) :
+    Val.isubst (fo θ (Γ ++ Δ)) t = Val.isubst (fo θ Γ) t :=
+  funext fun i => subst_congr_of_vars fun υ y hy =>
+    congrFun (fo_append_of_not_mem (h ⟨υ, y⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hy⟩))) i
+
+end Mono
+
+/-! ## Well-formed systems
+
+The regularity conditions of Definition 3.12 say that a system is the chronological record of
+a run: each item binds a variable that is new, and mentions only variables bound before it by
+a `ded`. That is what makes the first-order solution well defined, and what identifies the
+instantiated frame with the attacker's knowledge (`frameKnows_eq_img`). -/
+
+theorem csDed_subset_csBound (Γ : CSystem S α ι) : csDed Γ ⊆ csBound Γ := fun p hp => by
+  obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+  exact List.mem_map.mpr ⟨it, hit, by cases it <;> simp_all [Item.dedVar, Item.bound]⟩
+
+theorem csPars_subset_csBound (Γ : CSystem S α ι) : csPars Γ ⊆ csBound Γ := fun p hp => by
+  obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+  exact List.mem_map.mpr ⟨it, hit, by cases it <;> simp_all [Item.par, Item.bound]⟩
+
+theorem csBound_mono {Γ Δ : CSystem S α ι} : csBound Γ ⊆ csBound (Γ ++ Δ) := by
+  simp only [csBound_append]; exact Set.subset_union_left
+
+theorem csDed_mono {Γ Δ : CSystem S α ι} : csDed Γ ⊆ csDed (Γ ++ Δ) := by
+  simp only [csDed_append]; exact Set.subset_union_left
+
+
+section WF
+
+variable [DecidableEq (Sigma α)]
+
+/-- The regularity conditions of Definition 3.12. -/
+inductive SysWF : CSystem S α ι → Prop
+  | /-- The empty system. -/
+    nil : SysWF []
+  | /-- One more item, binding a new variable and mentioning only earlier ones. -/
+    snoc {Γ : CSystem S α ι} {it : Item S α ι} (h : SysWF Γ)
+      (hb : ∀ p, Item.bound it = some p → p ∉ csBound Γ)
+      (hv : Item.varSet it ⊆ csDed Γ) : SysWF (Γ ++ [it])
+
+theorem SysWF.snoc_inv {Γ : CSystem S α ι} {it : Item S α ι} (h : SysWF (Γ ++ [it])) :
+    SysWF Γ ∧ (∀ p, Item.bound it = some p → p ∉ csBound Γ) ∧ Item.varSet it ⊆ csDed Γ := by
+  generalize hΔ : Γ ++ [it] = Δ at h
+  cases h with
+  | nil => simp at hΔ
+  | @snoc Δ it' h hb hv =>
+    obtain ⟨rfl, hit⟩ := List.append_inj' hΔ.symm rfl
+    rw [List.cons.injEq] at hit
+    obtain ⟨rfl, -⟩ := hit
+    exact ⟨h, hb, hv⟩
+
+/-- In a well-formed system every item mentions only variables the system binds by a `ded`. -/
+theorem SysWF.varSet_subset {Γ : CSystem S α ι} (hwf : SysWF Γ) :
+    ∀ it ∈ Γ, Item.varSet it ⊆ csDed Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => simp
+  | append_singleton Γ it ih =>
+    obtain ⟨hwf', hb, hv⟩ := hwf.snoc_inv
+    intro it' hit'
+    rcases List.mem_append.mp hit' with h | h
+    · exact (ih hwf' it' h).trans csDed_mono
+    · rw [List.mem_singleton.mp h]
+      exact hv.trans csDed_mono
+
+/-- The value of a parameter is the message it names. -/
+theorem SysWF.fo_pub {θ : Subst S α α} {Γ : CSystem S α ι} (hwf : SysWF Γ) {τ : S.Srt}
+    {w : α τ} {t : Val S α ι τ} (hmem : Item.pub w t ∈ Γ) :
+    fo θ Γ τ w = Val.isubst (fo θ Γ) t := by
+  induction Γ using List.reverseRecOn with
+  | nil => simp at hmem
+  | append_singleton Γ it ih =>
+    obtain ⟨hwf', hb, hv⟩ := hwf.snoc_inv
+    have hvars : ∀ {τ' : S.Srt} {t' : Val S α ι τ'}, Val.vars t' ⊆ csDed Γ →
+        Val.isubst (fo θ (Γ ++ [it])) t' = Val.isubst (fo θ Γ) t' := by
+      intro τ' t' ht'
+      refine isubst_append_of_not_mem fun p hp hpb => ?_
+      obtain ⟨q, hq, rfl⟩ : ∃ q, Item.bound it = some q ∧ q = p := by
+        obtain ⟨it', hit', hbd⟩ := List.mem_map.mp hpb
+        rw [List.mem_singleton.mp hit'] at hbd
+        exact ⟨p, hbd, rfl⟩
+      exact hb _ hq (csDed_subset_csBound Γ (ht' hp))
+    rcases List.mem_append.mp hmem with h | h
+    · have hwne : (⟨τ, w⟩ : Sigma α) ∉ csBound [it] := by
+        intro hc
+        obtain ⟨it', hit', hbd⟩ := List.mem_map.mp hc
+        rw [List.mem_singleton.mp hit'] at hbd
+        exact hb _ hbd (csPars_subset_csBound Γ
+          (List.mem_map.mpr ⟨_, h, rfl⟩))
+      rw [fo_append_of_not_mem hwne, ih hwf' h, hvars ((hwf'.varSet_subset _ h))]
+    · obtain rfl : it = Item.pub w t := (List.mem_singleton.mp h).symm
+      rw [hvars hv, fo_append_pub, updSubst_self]
+
+end WF
+
 /-! ## Projections
 
 A system with `ι`-indexed values is solved exactly when each of its components is
@@ -433,6 +566,9 @@ systems the thesis works with. -/
 /-- Reindexing a substitution with values. -/
 def mapSubst (f : ι' → ι) (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     ∀ τ : S.Srt, α τ → Val S α ι' τ := fun τ x => Val.map f (ρ τ x)
+
+theorem dsubst_mapSubst (f : ι' → ι) (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
+    (M : Term S α τ) : dsubst (mapSubst f ρ) M = Val.map f (dsubst ρ M) := rfl
 
 theorem isubst_proj (i : ι) (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
     (u : Val S α ι τ) :
@@ -788,6 +924,9 @@ end TopFo
 section Top
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {θ : Subst S α α}
+
+@[simp] theorem Recipe_csProj {Γ : CSystem S α ι} (i : ι) {τ : S.Srt} (M : Term S α τ) :
+    Recipe (csProj i Γ) M ↔ Recipe Γ M := by simp [Recipe]
 
 @[simp] theorem Recipe_csTop {Γ : CSystem S α ι} {τ : S.Srt} (M : Term S α τ) :
     Recipe (csTop Γ) M ↔ Recipe Γ M := by simp [Recipe]

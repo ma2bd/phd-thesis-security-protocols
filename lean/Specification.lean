@@ -16,3 +16,4 @@ import Specification.OpenDict
 import Specification.Handshake
 import Specification.Constraints
 import Specification.Symbolic
+import Specification.SymbComplete
