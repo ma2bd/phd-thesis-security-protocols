@@ -226,6 +226,20 @@ end Diverges
 
 /-! ## Instantiating a symbolic configuration -/
 
+theorem not_mem_csBound_recv {τ υ : S.Srt} {y : α υ} {z : α τ} {A B : Val S α ι τ}
+    {p : Sigma α} (h1 : p ≠ ⟨υ, y⟩) (h2 : p ≠ ⟨τ, z⟩) :
+    p ∉ csBound [Item.ded y, Item.ded z, Item.eq A B] := by
+  simp only [csBound, List.map_cons, List.map_nil, Item.bound, List.mem_cons,
+    List.not_mem_nil, or_false, Set.mem_ofPred_eq, not_or]
+  exact ⟨fun hc => h1 (by simpa using hc), fun hc => h2 (by simpa using hc), by simp⟩
+
+theorem not_mem_csBound_send {τ υ : S.Srt} {z : α τ} {w : α υ} {A B : Val S α ι τ}
+    {t : Val S α ι υ} {p : Sigma α} (h1 : p ≠ ⟨τ, z⟩) (h2 : p ≠ ⟨υ, w⟩) :
+    p ∉ csBound [Item.ded z, Item.eq A B, Item.pub w t] := by
+  simp only [csBound, List.map_cons, List.map_nil, Item.bound, List.mem_cons,
+    List.not_mem_nil, or_false, Set.mem_ofPred_eq, not_or]
+  exact ⟨fun hc => h1 (by simpa using hc), by simp, fun hc => h2 (by simpa using hc)⟩
+
 section Inst
 
 /-- `Pλ`: the process with its values instantiated. -/
@@ -260,6 +274,48 @@ def Proc.inst (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α ι)
 @[simp] theorem Proc.inst_wait (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (P : Proc S α ι) :
     P.wait.inst ρ = (P.inst ρ).wait := rfl
 
+/-! ### Inverting an instantiation -/
+
+theorem Proc.eq_nil_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P : Proc S α ι}
+    (h : P.inst ρ = .nil) : P = .nil := Proc.eq_nil_of_vmap h
+
+theorem Proc.exists_par_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P P' Q' : Proc S α ι}
+    (h : P.inst ρ = .par P' Q') :
+    ∃ P₀ Q₀, P = .par P₀ Q₀ ∧ P₀.inst ρ = P' ∧ Q₀.inst ρ = Q' := Proc.exists_par_of_vmap h
+
+theorem Proc.exists_repl_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P P' : Proc S α ι}
+    (h : P.inst ρ = .repl P') : ∃ P₀, P = .repl P₀ ∧ P₀.inst ρ = P' :=
+  Proc.exists_repl_of_vmap h
+
+theorem Proc.exists_input_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P : Proc S α ι}
+    {τ υ : S.Srt} {u' : Val S α ι τ} {x : α υ} {P' : Proc S α ι}
+    (h : P.inst ρ = .input u' x P') :
+    ∃ (u : Val S α ι τ) (P₀ : Proc S α ι),
+      P = .input u x P₀ ∧ Val.isubst ρ u = u' ∧ P₀.inst ρ = P' :=
+  Proc.exists_input_of_vmap h
+
+theorem Proc.exists_output_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P : Proc S α ι}
+    {τ υ : S.Srt} {u' : Val S α ι τ} {v' : Val S α ι υ} {P' : Proc S α ι}
+    (h : P.inst ρ = .output u' v' P') :
+    ∃ (u : Val S α ι τ) (v : Val S α ι υ) (P₀ : Proc S α ι),
+      P = .output u v P₀ ∧ Val.isubst ρ u = u' ∧ Val.isubst ρ v = v' ∧ P₀.inst ρ = P' :=
+  Proc.exists_output_of_vmap h
+
+theorem Proc.exists_ite_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P : Proc S α ι}
+    {τ : S.Srt} {u' v' : Val S α ι τ} {P' Q' : Proc S α ι}
+    (h : P.inst ρ = .ite u' v' P' Q') :
+    ∃ (u v : Val S α ι τ) (P₀ Q₀ : Proc S α ι), P = .ite u v P₀ Q₀ ∧
+      Val.isubst ρ u = u' ∧ Val.isubst ρ v = v' ∧ P₀.inst ρ = P' ∧ Q₀.inst ρ = Q' :=
+  Proc.exists_ite_of_vmap h
+
+theorem Proc.exists_new_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P : Proc S α ι}
+    {τ : S.Srt} {x : α τ} {P' : Proc S α ι} (h : P.inst ρ = .new x P') :
+    ∃ P₀ : Proc S α ι, P = .new x P₀ ∧ P₀.inst ρ = P' := Proc.exists_new_of_vmap h
+
+theorem Proc.exists_wait_of_inst {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {P P' : Proc S α ι}
+    (h : P.inst ρ = .wait P') : ∃ P₀, P = .wait P₀ ∧ P₀.inst ρ = P' :=
+  Proc.exists_wait_of_vmap h
+
 /-- `𝒦λ`, process by process. -/
 def PreConfig.inst (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (K : PreConfig S α ι) :
     PreConfig S α ι where
@@ -271,6 +327,11 @@ def PreConfig.inst (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (K : PreConfi
 def frameKnows (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : CSystem S α ι) :
     Set (Know S α ι) :=
   {k | ∃ (τ : S.Srt) (w : α τ) (t : Val S α ι τ), Item.pub w t ∈ Γ ∧ k = ⟨τ, Val.isubst ρ t⟩}
+
+@[simp] theorem Val.isubst_const (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {f : S.Op}
+    (h0 : S.arity f = 0) {τ : S.Srt} (hτ : S.resSort f = τ) :
+    Val.isubst ρ (fun _ => (constTerm h0 hτ : Term S α τ)) = fun _ => constTerm h0 hτ :=
+  funext fun _ => constTerm_subst h0 hτ _
 
 @[simp] theorem Val.isubst_dsubstVars {τ : S.Srt} (u : Val S α ι τ) :
     Val.isubst (dsubstVars S α ι) u = u :=
@@ -342,6 +403,64 @@ def frameKnows (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : CSystem S �
   ext k; simp [frameKnows]
 
 variable [DecidableEq (Sigma α)]
+
+/-! ### The systems (recv) and (send) build are regular -/
+
+theorem sysWF_append_recv {Γ : CSystem S α ι} {τ υ : S.Srt} {u : Val S α ι τ} {y : α υ}
+    {z : α τ} (hwf : SysWF Γ) (hy : (⟨υ, y⟩ : Sigma α) ∉ csBound Γ)
+    (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ) (hyz : (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩)
+    (hu : Val.vars u ⊆ csDed Γ) :
+    SysWF (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u]) := by
+  have h1 : SysWF (Γ ++ [Item.ded y]) :=
+    hwf.snoc (by rintro p hp; rw [Item.bound, Option.some.injEq] at hp; exact hp ▸ hy)
+      (by simp [Item.varSet])
+  have h2 : SysWF ((Γ ++ [Item.ded y]) ++ [Item.ded z]) := by
+    refine h1.snoc (fun p hp => ?_) (by simp [Item.varSet])
+    rw [Item.bound, Option.some.injEq] at hp
+    subst hp
+    simp only [csBound_append, Set.mem_union, not_or]
+    exact ⟨hz, by simpa using fun (hc : (⟨τ, z⟩ : Sigma α) = ⟨υ, y⟩) => hyz hc.symm⟩
+  have h3 : SysWF (((Γ ++ [Item.ded y]) ++ [Item.ded z]) ++
+      [Item.eq (fun _ => (Term.var z : Term S α τ)) u]) := by
+    refine h2.snoc (by simp [Item.bound]) ?_
+    rintro p (hp | hp)
+    · obtain ⟨-, rfl⟩ : Nonempty ι ∧ p = (⟨τ, z⟩ : Sigma α) := by
+        simpa [Val.vars, eq_comm] using hp
+      exact List.mem_map.mpr ⟨Item.ded z, by simp, rfl⟩
+    · simp only [csDed_append, Set.mem_union]
+      exact Or.inl (Or.inl (hu hp))
+  simpa using h3
+
+theorem sysWF_append_send {Γ : CSystem S α ι} {τ υ : S.Srt} {u : Val S α ι τ}
+    {t : Val S α ι υ} {z : α τ} {w : α υ} (hwf : SysWF Γ)
+    (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ) (hw : (⟨υ, w⟩ : Sigma α) ∉ csBound Γ)
+    (hzw : (⟨τ, z⟩ : Sigma α) ≠ ⟨υ, w⟩) (hu : Val.vars u ⊆ csDed Γ)
+    (ht : Val.vars t ⊆ csDed Γ) :
+    SysWF (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u, Item.pub w t]) := by
+  have h1 : SysWF (Γ ++ [Item.ded z]) :=
+    hwf.snoc (by rintro p hp; rw [Item.bound, Option.some.injEq] at hp; exact hp ▸ hz)
+      (by simp [Item.varSet])
+  have h2 : SysWF ((Γ ++ [Item.ded z]) ++
+      [Item.eq (fun _ => (Term.var z : Term S α τ)) u]) := by
+    refine h1.snoc (by simp [Item.bound]) ?_
+    rintro p (hp | hp)
+    · obtain ⟨-, rfl⟩ : Nonempty ι ∧ p = (⟨τ, z⟩ : Sigma α) := by
+        simpa [Val.vars, eq_comm] using hp
+      exact List.mem_map.mpr ⟨Item.ded z, by simp, rfl⟩
+    · simp only [csDed_append, Set.mem_union]
+      exact Or.inl (hu hp)
+  have h3 : SysWF (((Γ ++ [Item.ded z]) ++
+      [Item.eq (fun _ => (Term.var z : Term S α τ)) u]) ++ [Item.pub w t]) := by
+    refine h2.snoc (fun p hp => ?_) ?_
+    · rw [Item.bound, Option.some.injEq] at hp
+      subst hp
+      simp only [csBound_append, Set.mem_union, not_or]
+      exact ⟨⟨hw, by simpa using fun (hc : (⟨υ, w⟩ : Sigma α) = ⟨τ, z⟩) => hzw hc.symm⟩,
+        by simp⟩
+    · intro p hp
+      simp only [csDed_append, Set.mem_union]
+      exact Or.inl (Or.inl (ht hp))
+  simpa using h3
 
 /-! ### The first-order solution is a history
 
@@ -487,6 +606,18 @@ theorem Proc.inst_substVar {ρ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv :
     · simp only [Proc.substVar, Proc.inst, Proc.vmap, ite_eq_right hz]
       exact congrArg _ ih
   | wait P ih => exact congrArg _ ih
+
+/-- What the attacker knows depends on the solution only through the frame's variables. -/
+theorem frameKnows_congr {ρ ρ' : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : CSystem S α ι}
+    (hwf : SysWF Γ) (h : ∀ p ∈ csDed Γ, ρ p.1 p.2 = ρ' p.1 p.2) :
+    frameKnows ρ Γ = frameKnows ρ' Γ := by
+  ext k
+  constructor <;> rintro ⟨ν, w, t, hmem, rfl⟩ <;>
+    refine ⟨ν, w, t, hmem, ?_⟩
+  · exact congrArg _ (Val.isubst_congr fun p hp =>
+      h p (hwf.varSet_subset _ hmem (by simpa [Item.varSet] using hp)))
+  · exact congrArg _ (Val.isubst_congr fun p hp =>
+      (h p (hwf.varSet_subset _ hmem (by simpa [Item.varSet] using hp))).symm)
 
 variable [Kinds S] {E : Rules S α}
 

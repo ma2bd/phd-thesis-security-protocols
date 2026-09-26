@@ -237,6 +237,48 @@ theorem sol_proj_append_recv (i : ι) {Γ : CSystem S α ι} {τ υ : S.Srt} {u 
     refine ⟨⟨⟨hsol, hry⟩, hrz⟩, fun _ => ?_⟩
     simpa [dsubst, ← fo_map, mapSubst] using h
 
+/-- What a (recv) step demands: the recipe for the channel has to agree with the channel of
+the waiting input. -/
+theorem sol_append_recv {Γ : CSystem S α ι} {τ υ : S.Srt} {u : Val S α ι τ} {y : α υ}
+    {z : α τ} (hy : (⟨υ, y⟩ : Sigma α) ∉ csBound Γ) (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ)
+    (hu : Val.vars u ⊆ csDed Γ) (hry : Recipe Γ (θ υ y)) (hrz : Recipe Γ (θ τ z))
+    (hsol : Sol E Γ θ) :
+    Sol E (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u]) θ ↔
+      Val.Eqv E (dsubst (fo θ Γ) (θ τ z)) (Val.isubst (fo θ Γ) u) := by
+  have hpar : (⟨υ, y⟩ : Sigma α) ∉ csPars Γ := not_mem_csPars_of_not_mem_csBound hy
+  have hassoc : Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => (Term.var z : Term S α τ)) u] =
+      ((Γ ++ [Item.ded y]) ++ [Item.ded z]) ++ [Item.eq (fun _ => .var z) u] := by simp
+  have hassoc2 : Γ ++ [Item.ded y, Item.ded z] = (Γ ++ [Item.ded y]) ++ [Item.ded z] := by simp
+  have hue : Val.isubst (fo θ (Γ ++ [Item.ded y, Item.ded z])) u = Val.isubst (fo θ Γ) u := by
+    refine isubst_append_of_not_mem fun p hp hpb => ?_
+    have hpd : p ∈ csDed Γ := hu hp
+    have : p = ⟨υ, y⟩ ∨ p = ⟨τ, z⟩ := by simpa [csBound, Item.bound, eq_comm] using hpb
+    rcases this with rfl | rfl
+    · exact hy (csDed_subset_csBound Γ hpd)
+    · exact hz (csDed_subset_csBound Γ hpd)
+  rw [hassoc, Sol_snoc, Sol_snoc, Sol_snoc, ItemOk, ItemOk, ItemOk, Recipe_append_ded,
+    isubst_var, ← hassoc2, hue, fo_ded_ded_right hpar hrz]
+  exact ⟨fun h => h.2, fun h => ⟨⟨⟨hsol, hry⟩, hrz⟩, h⟩⟩
+
+/-- What a (send) step demands. -/
+theorem sol_append_send {Γ : CSystem S α ι} {τ υ : S.Srt} {u : Val S α ι τ}
+    {t : Val S α ι υ} {z : α τ} {w : α υ} (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ)
+    (hu : Val.vars u ⊆ csDed Γ) (hrz : Recipe Γ (θ τ z)) (hsol : Sol E Γ θ) :
+    Sol E (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u, Item.pub w t]) θ ↔
+      Val.Eqv E (dsubst (fo θ Γ) (θ τ z)) (Val.isubst (fo θ Γ) u) := by
+  have hassoc : Γ ++ [Item.ded z, Item.eq (fun _ => (Term.var z : Term S α τ)) u,
+      Item.pub w t] = ((Γ ++ [Item.ded z]) ++ [Item.eq (fun _ => .var z) u]) ++
+        [Item.pub w t] := by simp
+  have hue : Val.isubst (fo θ (Γ ++ [Item.ded z])) u = Val.isubst (fo θ Γ) u := by
+    refine isubst_append_of_not_mem fun p hp hpb => ?_
+    have hpd : p ∈ csDed Γ := hu hp
+    have : p = (⟨τ, z⟩ : Sigma α) := by simpa [csBound, Item.bound, eq_comm] using hpb
+    exact hz (this ▸ csDed_subset_csBound Γ hpd)
+  rw [hassoc, Sol_snoc, Sol_snoc, Sol_snoc, ItemOk, ItemOk, ItemOk, isubst_var, hue,
+    fo_append_ded, updSubst_self]
+  simp only [and_true]
+  exact ⟨fun h => h.2, fun h => ⟨⟨hsol, hrz⟩, h⟩⟩
+
 /-- What a (send) step demands in one component. The published message adds nothing: a `pub`
 item constrains no recipe. -/
 theorem sol_proj_append_send (i : ι) {Γ : CSystem S α ι} {τ υ : S.Srt} {u : Val S α ι τ}
@@ -319,28 +361,28 @@ theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α 
       obtain ⟨-, hPe, -⟩ := hcfg
       obtain ⟨Pin, rest, rfl, hPin, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
       obtain ⟨Pout, rest', rfl, hPout, -⟩ := exists_cons_of_map_eq_cons hrest
-      obtain ⟨u, P₀, rfl, hu, -⟩ := Proc.exists_input_of_vmap hPin
-      obtain ⟨v, t, Q₀, rfl, hv, -, -⟩ := Proc.exists_output_of_vmap hPout
+      obtain ⟨u, P₀, rfl, hu, -⟩ := Proc.exists_input_of_inst hPin
+      obtain ⟨v, t, Q₀, rfl, hv, -, -⟩ := Proc.exists_output_of_inst hPout
       exact ⟨_, .single SymbTransition.comm, symbDiverges_of_not_cEquiv hinf
         (not_cEquiv_append_eq hsol (by rw [hu, hv]; exact hdv))⟩
     | @test N₁ Pe₁ Pa₁ τ u₁ v₁ P₁ Q₁ hdv =>
       rw [PreConfig.mk.injEq] at hcfg
       obtain ⟨-, hPe, -⟩ := hcfg
       obtain ⟨Pite, rest, rfl, hPite, -⟩ := exists_cons_of_map_eq_cons hPe.symm
-      obtain ⟨u, v, P₀, Q₀, rfl, hu, hv, -, -⟩ := Proc.exists_ite_of_vmap hPite
+      obtain ⟨u, v, P₀, Q₀, rfl, hu, hv, -, -⟩ := Proc.exists_ite_of_inst hPite
       exact ⟨_, .single SymbTransition.test_true, symbDiverges_of_not_cEquiv hinf
         (not_cEquiv_append_eq hsol (by rw [hu, hv]; exact hdv))⟩
   | @recv N₁ Pe₁ Pa₁ D₁ τ υ u₁ v x P₁ hvded hdv =>
     rw [PreConfig.mk.injEq] at hcfg
     obtain ⟨-, hPe, -⟩ := hcfg
     obtain ⟨Pin, rest, rfl, hPin, -⟩ := exists_cons_of_map_eq_cons hPe.symm
-    obtain ⟨u, P₀, rfl, hu, -⟩ := Proc.exists_input_of_vmap hPin
+    obtain ⟨u, P₀, rfl, hu, -⟩ := Proc.exists_input_of_inst hPin
     rw [hknows] at hvded
     obtain ⟨M, hM, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hvded
     obtain ⟨y, hy, hyb, -⟩ :=
-      exists_fresh_config (α := α) υ Γ ⟨N, Proc.input u x P₀ ::ₘ rest, Pa⟩ ∅
+      exists_fresh_config (α := α) υ Γ ⟨N₁, Proc.input u x P₀ ::ₘ rest, Pa⟩ ∅
     obtain ⟨z, hz, hzb, hzy⟩ :=
-      exists_fresh_config (α := α) τ Γ ⟨N, Proc.input u x P₀ ::ₘ rest, Pa⟩ {⟨υ, y⟩}
+      exists_fresh_config (α := α) τ Γ ⟨N₁, Proc.input u x P₀ ::ₘ rest, Pa⟩ {⟨υ, y⟩}
     obtain ⟨c, hcpub, hcar, hcsort, -, -⟩ := exists_fresh_freeConst hinf ∅ υ
     have hyz : (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩ := fun hc => hzy (by simp [hc])
     set θ' := updRecipe (updRecipe θ y (constTerm hcar hcsort)) z M with hθ'
@@ -375,7 +417,7 @@ theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α 
     rw [PreConfig.mk.injEq] at hcfg
     obtain ⟨-, hPe, -⟩ := hcfg
     obtain ⟨Pout, rest, rfl, hPout, -⟩ := exists_cons_of_map_eq_cons hPe.symm
-    obtain ⟨u, t, Q₀, rfl, hu, -, -⟩ := Proc.exists_output_of_vmap hPout
+    obtain ⟨u, t, Q₀, rfl, hu, -, -⟩ := Proc.exists_output_of_inst hPout
     rw [hknows] at hvded
     obtain ⟨M, hM, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hvded
     obtain ⟨z, hz, hzb, -⟩ :=
@@ -406,5 +448,308 @@ theorem symbComplete_diverges (hinf : FreeConstsInfinite E) {I : ExtConfig S α 
       exact fun hiff => not_iff_of_div hdv (conv_comm.trans (hiff.trans conv_comm))
 
 end Complete
+
+/-! ## Lemma 3.13(2): an open transition is matched symbolically -/
+
+section Step
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
+  {E : Rules S α}
+
+
+/-- **Lemma 3.13(2)**: an open transition of `ℐ ≼ 𝒥` is matched by a symbolic transition. -/
+theorem symbComplete_step {I I' : ExtConfig S α Bool} {J : SymbConfig S α Bool}
+    (hwf : J.WF) (h : Inst E I J) (hstep : OpenTransition E I I') :
+    ∃ J', SymbTransition J J' ∧ Inst E I' J' := by
+  obtain ⟨θ, hsol, hcfg, hknows⟩ := h
+  obtain ⟨K, D⟩ := I
+  obtain ⟨⟨N, Pe, Pa⟩, Γ⟩ := J
+  dsimp only at hcfg hknows
+  subst hknows
+  have hhist : Hist (fo θ Γ) (csBoundFinset Γ) := hist_fo hwf.sys hsol
+  cases hstep with
+  | @step K₁ K₂ D₁ htr =>
+    cases htr with
+    | @nil N₁ Pe₁ Pa₁ =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, rfl⟩ := hcfg
+      obtain ⟨P₀, rest, rfl, hP₀, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain rfl := Proc.eq_nil_of_inst hP₀
+      exact ⟨_, .nil, θ, hsol, by simp [← hrest], rfl⟩
+    | @par N₁ Pe₁ Pa₁ P₁ Q₁ =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, rfl⟩ := hcfg
+      obtain ⟨R, rest, rfl, hR, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨P₀, Q₀, rfl, hP₀, hQ₀⟩ := Proc.exists_par_of_inst hR
+      exact ⟨_, .par, θ, hsol, by simp [← hrest, hP₀, hQ₀], rfl⟩
+    | @repl N₁ Pe₁ Pa₁ P₁ =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, rfl⟩ := hcfg
+      obtain ⟨R, rest, rfl, hR, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨P₀, rfl, hP₀⟩ := Proc.exists_repl_of_inst hR
+      exact ⟨_, .repl, θ, hsol, by simp [← hrest, hP₀], rfl⟩
+    | @comm N₁ Pe₁ Pa₁ τ υ u₁ v₁ x t₁ P₁ Q₁ heqv =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, rfl⟩ := hcfg
+      obtain ⟨Pin, rest, rfl, hPin, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨Pout, rest', rfl, hPout, hrest'⟩ := exists_cons_of_map_eq_cons hrest
+      obtain ⟨u, P₀, rfl, hu, hP₀⟩ := Proc.exists_input_of_inst hPin
+      obtain ⟨v, t, Q₀, rfl, hv, ht, hQ₀⟩ := Proc.exists_output_of_inst hPout
+      have hx : (⟨υ, x⟩ : Sigma α) ∉ csBoundFinset Γ := by
+        simpa using hwf.bound _ (PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _)
+          (Set.mem_insert _ _))
+      refine ⟨_, .comm, θ, ?_, ?_, by simp⟩
+      · rw [Sol_snoc]
+        exact ⟨hsol, by rw [ItemOk, hu, hv]; exact heqv⟩
+      · simp only [fo_append_eq, PreConfig.inst_mk, Multiset.map_cons, ← hrest', ← hP₀, ← hQ₀,
+          ← ht, Proc.inst_substVar hhist hx]
+    | @test_true N₁ Pe₁ Pa₁ τ u₁ v₁ P₁ Q₁ heqv =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, rfl⟩ := hcfg
+      obtain ⟨R, rest, rfl, hR, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨u, v, P₀, Q₀, rfl, hu, hv, hP₀, hQ₀⟩ := Proc.exists_ite_of_inst hR
+      refine ⟨_, .test_true, θ, ?_, by simp [← hrest, hP₀], by simp⟩
+      rw [Sol_snoc]
+      exact ⟨hsol, by rw [ItemOk, hu, hv]; exact heqv⟩
+    | @test_false N₁ Pe₁ Pa₁ τ u₁ v₁ P₁ Q₁ hneqv =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, rfl⟩ := hcfg
+      obtain ⟨R, rest, rfl, hR, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨u, v, P₀, Q₀, rfl, hu, hv, hP₀, hQ₀⟩ := Proc.exists_ite_of_inst hR
+      refine ⟨_, .test_false, θ, ?_, by simp [← hrest, hQ₀], by simp⟩
+      rw [Sol_snoc]
+      exact ⟨hsol, by rw [ItemOk, hu, hv]; exact hneqv⟩
+    | @new N₁ Pe₁ Pa₁ τ x P₁ n hn hτ hfresh =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, rfl⟩ := hcfg
+      obtain ⟨R, rest, rfl, hR, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨P₀, rfl, hP₀⟩ := Proc.exists_new_of_inst hR
+      have hx : (⟨τ, x⟩ : Sigma α) ∉ csBoundFinset Γ := by
+        simpa using hwf.bound _ (PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _)
+          (Set.mem_insert _ _))
+      refine ⟨_, .new hn hτ hfresh, θ, hsol, ?_, rfl⟩
+      simp only [PreConfig.inst_mk, Multiset.map_cons, ← hrest, ← hP₀,
+        Proc.inst_substVar hhist hx, nameTerm, Val.isubst_const]
+    | @wait N₁ Pe₁ Pa₁ P₁ =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, rfl⟩ := hcfg
+      obtain ⟨R, rest, rfl, hR, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+      obtain ⟨P₀, rfl, hP₀⟩ := Proc.exists_wait_of_inst hR
+      exact ⟨_, .wait, θ, hsol, by simp [← hrest, hP₀], rfl⟩
+    | @next N₁ Pe₁ Pa₁ hPa =>
+      rw [PreConfig.mk.injEq] at hcfg
+      obtain ⟨rfl, hPe, hPa'⟩ := hcfg
+      simp only [PreConfig.inst] at hPa'
+      refine ⟨_, .next (fun hc => hPa (by rw [hPa', hc, Multiset.map_zero])), θ, hsol, ?_, rfl⟩
+      simp [PreConfig.inst, hPa']
+  | @recv N₁ Pe₁ Pa₁ D₁ τ υ u₁ v x t P₁ ht hv huv =>
+    rw [PreConfig.mk.injEq] at hcfg
+    obtain ⟨rfl, hPe, rfl⟩ := hcfg
+    obtain ⟨Pin, rest, rfl, hPin, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨u, P₀, rfl, hu, hP₀⟩ := Proc.exists_input_of_inst hPin
+    obtain ⟨Mt, hMt, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp ht
+    obtain ⟨Mv, hMv, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hv
+    obtain ⟨y, hy, hyb, -⟩ :=
+      exists_fresh_config (α := α) υ Γ ⟨N₁, Proc.input u x P₀ ::ₘ rest, Pa⟩ ∅
+    obtain ⟨z, hz, hzb, hzy⟩ :=
+      exists_fresh_config (α := α) τ Γ ⟨N₁, Proc.input u x P₀ ::ₘ rest, Pa⟩ {⟨υ, y⟩}
+    have hyz : (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩ := fun hc => hzy (by simp [hc])
+    have hx : (⟨υ, x⟩ : Sigma α) ∉ csBoundFinset Γ := by
+      simpa using hwf.bound _ (PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _)
+        (Set.mem_insert _ _))
+    have huvars : Val.vars u ⊆ csDed Γ := fun p hp =>
+      hwf.running _ (Multiset.mem_cons_self _ _) (Or.inl hp)
+    set θ' := updRecipe (updRecipe θ y Mt) z Mv with hθ'
+    have hθz : θ' τ z = Mv := by rw [hθ', updRecipe_self]
+    have hθy : θ' υ y = Mt := by
+      rw [hθ', updRecipe_of_ne _ _ _ _ hyz, updRecipe_self]
+    have hagree : ∀ (ν : S.Srt) (w : α ν), (⟨ν, w⟩ : Sigma α) ∈ csDed Γ → θ ν w = θ' ν w := by
+      intro ν w hw
+      have hwz : (⟨ν, w⟩ : Sigma α) ≠ ⟨τ, z⟩ := fun hc => hz (hc ▸ csDed_subset_csBound Γ hw)
+      have hwy : (⟨ν, w⟩ : Sigma α) ≠ ⟨υ, y⟩ := fun hc => hy (hc ▸ csDed_subset_csBound Γ hw)
+      rw [hθ', updRecipe_of_ne _ _ _ _ hwz, updRecipe_of_ne _ _ _ _ hwy]
+    have hfoΓ : fo θ' Γ = fo θ Γ := (fo_congr hagree).symm
+    have hsolΓ' : Sol E Γ θ' := (Sol_congr hagree).mp hsol
+    have hwfS : SysWF (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u]) :=
+      sysWF_append_recv hwf.sys hy hz hyz huvars
+    have hsolS : Sol E (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u]) θ' := by
+      rw [sol_append_recv hy hz huvars (by rw [hθy]; exact hMt)
+        (by rw [hθz]; exact hMv) hsolΓ', hfoΓ, hθz, hu]
+      exact fun i => (huv i).symm
+    have hbound : csBound (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u]) =
+        csBound Γ ∪ csBound [Item.ded y, Item.ded z,
+          Item.eq (fun _ => (Term.var z : Term S α τ)) u] := csBound_append _ _
+    have hlam : ∀ (ν : S.Srt) (w : α ν), (⟨ν, w⟩ : Sigma α) ≠ ⟨υ, y⟩ →
+        (⟨ν, w⟩ : Sigma α) ≠ ⟨τ, z⟩ →
+        fo θ' (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u]) ν w =
+          fo θ Γ ν w := by
+      intro ν w h1 h2
+      rw [fo_append_of_not_mem (θ := θ') (Γ := Γ) (not_mem_csBound_recv h1 h2), hfoΓ]
+    have hlamy : fo θ' (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u]) υ y =
+        dsubst (fo θ Γ) Mt := by
+      have h1 : Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => (Term.var z : Term S α τ)) u]
+          = (Γ ++ [Item.ded y, Item.ded z]) ++
+            [Item.eq (fun _ => (Term.var z : Term S α τ)) u] := by simp
+      rw [h1, fo_append_eq, fo_ded_ded_left hyz, hθy, hfoΓ]
+    refine ⟨_, SymbTransition.recv hy hz hyz hyb hzb, θ', hsolS, ?_, ?_⟩
+    · have hinstP : ∀ Q : Proc S α Bool, Q ∈ Proc.input u x P₀ ::ₘ rest →
+          Q.inst (fo θ' (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u])) =
+            Q.inst (fo θ Γ) := by
+        intro Q hQ
+        refine Proc.inst_congr fun p hp => hlam p.1 p.2 (fun hc => ?_) (fun hc => ?_)
+        · rcases hp with hp | hp
+          · exact hy (csDed_subset_csBound Γ (hc ▸ hwf.running Q hQ hp))
+          · exact hyb (hc ▸ PreConfig.mem_boundVars_running hQ hp)
+        · rcases hp with hp | hp
+          · exact hz (csDed_subset_csBound Γ (hc ▸ hwf.running Q hQ hp))
+          · exact hzb (hc ▸ PreConfig.mem_boundVars_running hQ hp)
+      have hxS : (⟨υ, x⟩ : Sigma α) ∉
+          csBoundFinset (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => .var z) u]) := by
+        simp only [mem_csBoundFinset, hbound, Set.mem_union, not_or]
+        refine ⟨by simpa using hx, ?_⟩
+        have hxb : (⟨υ, x⟩ : Sigma α) ∈
+            PreConfig.boundVars ⟨N₁, Proc.input u x P₀ ::ₘ rest, Pa⟩ :=
+          PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _) (Set.mem_insert _ _)
+        exact not_mem_csBound_recv (fun hc => hyb (hc ▸ hxb)) (fun hc => hzb (hc ▸ hxb))
+      have hPin : (Proc.input u x P₀).inst (fo θ Γ) = Proc.input u₁ x P₁ := by
+        rw [Proc.inst_input, hu, hP₀]
+      have hP₀' : P₀.inst (fo θ' (Γ ++ [Item.ded y, Item.ded z,
+          Item.eq (fun _ => .var z) u])) = P₁ := by
+        rw [Proc.inst_congr (ρ' := fo θ Γ) (fun p hp => hlam p.1 p.2 (fun hc => ?_)
+          (fun hc => ?_)), hP₀]
+        · rcases hp with hp | hp
+          · refine hy (csDed_subset_csBound Γ (hc ▸ hwf.running _
+              (Multiset.mem_cons_self _ _) ?_))
+            by_cases hpx : p = (⟨υ, x⟩ : Sigma α)
+            · exact absurd (hc ▸ hpx ▸ (PreConfig.mem_boundVars_running
+                (Multiset.mem_cons_self _ _) (Set.mem_insert _ _))) hyb
+            · exact Or.inr ⟨hp, hpx⟩
+          · exact hyb (hc ▸ PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _)
+              (Set.mem_insert_of_mem _ hp))
+        · rcases hp with hp | hp
+          · refine hz (csDed_subset_csBound Γ (hc ▸ hwf.running _
+              (Multiset.mem_cons_self _ _) ?_))
+            by_cases hpx : p = (⟨υ, x⟩ : Sigma α)
+            · exact absurd (hc ▸ hpx ▸ (PreConfig.mem_boundVars_running
+                (Multiset.mem_cons_self _ _) (Set.mem_insert _ _))) hzb
+            · exact Or.inr ⟨hp, hpx⟩
+          · exact hzb (hc ▸ PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _)
+              (Set.mem_insert_of_mem _ hp))
+      have hrestEq : Multiset.map (Proc.inst (fo θ' (Γ ++ [Item.ded y, Item.ded z,
+          Item.eq (fun _ => .var z) u]))) rest = Multiset.map (Proc.inst (fo θ Γ)) rest :=
+        Multiset.map_congr rfl fun Q hQ => hinstP Q (Multiset.mem_cons_of_mem hQ)
+      have hPaEq : Multiset.map (Proc.inst (fo θ' (Γ ++ [Item.ded y, Item.ded z,
+          Item.eq (fun _ => .var z) u]))) Pa = Multiset.map (Proc.inst (fo θ Γ)) Pa :=
+        Multiset.map_congr rfl fun Q hQ => Proc.inst_congr fun p hp =>
+          hlam p.1 p.2
+            (fun hc => by
+              rcases hp with hp | hp
+              · exact hy (csDed_subset_csBound Γ (hc ▸ hwf.waiting Q hQ hp))
+              · exact hyb (hc ▸ Or.inr (Set.mem_biUnion hQ hp)))
+            (fun hc => by
+              rcases hp with hp | hp
+              · exact hz (csDed_subset_csBound Γ (hc ▸ hwf.waiting Q hQ hp))
+              · exact hzb (hc ▸ Or.inr (Set.mem_biUnion hQ hp)))
+      simp only [PreConfig.inst_mk, Multiset.map_cons, hrestEq, hPaEq, ← hrest,
+        Proc.inst_substVar (hist_fo hwfS hsolS) hxS, hP₀', isubst_var, hlamy]
+    · have hassoc : Γ ++ [Item.ded y, Item.ded z,
+          Item.eq (fun _ => (Term.var z : Term S α τ)) u] =
+            ((Γ ++ [Item.ded y]) ++ [Item.ded z]) ++
+              [Item.eq (fun _ => (Term.var z : Term S α τ)) u] := by simp
+      rw [hassoc, frameKnows_append_eq, frameKnows_append_ded, frameKnows_append_ded, ← hassoc]
+      exact frameKnows_congr hwf.sys fun p hp => (hlam p.1 p.2
+        (fun hc => hy (hc ▸ csDed_subset_csBound Γ hp))
+        (fun hc => hz (hc ▸ csDed_subset_csBound Γ hp))).symm
+  | @send N₁ Pe₁ Pa₁ D₁ τ υ u₁ v t P₁ hv huv =>
+    rw [PreConfig.mk.injEq] at hcfg
+    obtain ⟨rfl, hPe, rfl⟩ := hcfg
+    obtain ⟨Pout, rest, rfl, hPout, hrest⟩ := exists_cons_of_map_eq_cons hPe.symm
+    obtain ⟨u, t₀, Q₀, rfl, hu, ht₀, hQ₀⟩ := Proc.exists_output_of_inst hPout
+    obtain ⟨Mv, hMv, rfl⟩ := (deducible_frameKnows_iff hwf.sys).mp hv
+    obtain ⟨z, hz, hzb, -⟩ :=
+      exists_fresh_config (α := α) τ Γ ⟨N₁, Proc.output u t₀ Q₀ ::ₘ rest, Pa⟩ ∅
+    obtain ⟨w, hw, hwb, hwz⟩ :=
+      exists_fresh_config (α := α) υ Γ ⟨N₁, Proc.output u t₀ Q₀ ::ₘ rest, Pa⟩ {⟨τ, z⟩}
+    have hzw : (⟨τ, z⟩ : Sigma α) ≠ ⟨υ, w⟩ := fun hc => hwz (by simp [hc])
+    have huvars : Val.vars u ⊆ csDed Γ := fun p hp =>
+      hwf.running _ (Multiset.mem_cons_self _ _) (Or.inl (Or.inl hp))
+    have htvars : Val.vars t₀ ⊆ csDed Γ := fun p hp =>
+      hwf.running _ (Multiset.mem_cons_self _ _) (Or.inl (Or.inr hp))
+    set θ' := updRecipe θ z Mv with hθ'
+    have hθz : θ' τ z = Mv := by rw [hθ', updRecipe_self]
+    have hagree : ∀ (ν : S.Srt) (x : α ν), (⟨ν, x⟩ : Sigma α) ∈ csDed Γ → θ ν x = θ' ν x := by
+      intro ν x hx
+      have hxz : (⟨ν, x⟩ : Sigma α) ≠ ⟨τ, z⟩ := fun hc => hz (hc ▸ csDed_subset_csBound Γ hx)
+      rw [hθ', updRecipe_of_ne _ _ _ _ hxz]
+    have hfoΓ : fo θ' Γ = fo θ Γ := (fo_congr hagree).symm
+    have hsolΓ' : Sol E Γ θ' := (Sol_congr hagree).mp hsol
+    have hwfS : SysWF (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u, Item.pub w t₀]) :=
+      sysWF_append_send hwf.sys hz hw hzw huvars htvars
+    have hsolS : Sol E (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u, Item.pub w t₀]) θ' := by
+      rw [sol_append_send hz huvars (by rw [hθz]; exact hMv) hsolΓ', hfoΓ, hθz, hu]
+      exact fun i => (huv i).symm
+    have hlam : ∀ (ν : S.Srt) (x : α ν), (⟨ν, x⟩ : Sigma α) ≠ ⟨τ, z⟩ →
+        (⟨ν, x⟩ : Sigma α) ≠ ⟨υ, w⟩ →
+        fo θ' (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u, Item.pub w t₀]) ν x =
+          fo θ Γ ν x := by
+      intro ν x h1 h2
+      rw [fo_append_of_not_mem (θ := θ') (Γ := Γ) (not_mem_csBound_send h1 h2), hfoΓ]
+    have hinstP : ∀ Q : Proc S α Bool, Q ∈ Proc.output u t₀ Q₀ ::ₘ rest →
+        Q.inst (fo θ' (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u, Item.pub w t₀])) =
+          Q.inst (fo θ Γ) := by
+      intro Q hQ
+      refine Proc.inst_congr fun p hp => hlam p.1 p.2 (fun hc => ?_) (fun hc => ?_)
+      · rcases hp with hp | hp
+        · exact hz (csDed_subset_csBound Γ (hc ▸ hwf.running Q hQ hp))
+        · exact hzb (hc ▸ PreConfig.mem_boundVars_running hQ hp)
+      · rcases hp with hp | hp
+        · exact hw (csDed_subset_csBound Γ (hc ▸ hwf.running Q hQ hp))
+        · exact hwb (hc ▸ PreConfig.mem_boundVars_running hQ hp)
+    have hPaEq : Multiset.map (Proc.inst (fo θ' (Γ ++ [Item.ded z,
+        Item.eq (fun _ => .var z) u, Item.pub w t₀]))) Pa =
+          Multiset.map (Proc.inst (fo θ Γ)) Pa :=
+      Multiset.map_congr rfl fun Q hQ => Proc.inst_congr fun p hp =>
+        hlam p.1 p.2
+          (fun hc => by
+            rcases hp with hp | hp
+            · exact hz (csDed_subset_csBound Γ (hc ▸ hwf.waiting Q hQ hp))
+            · exact hzb (hc ▸ Or.inr (Set.mem_biUnion hQ hp)))
+          (fun hc => by
+            rcases hp with hp | hp
+            · exact hw (csDed_subset_csBound Γ (hc ▸ hwf.waiting Q hQ hp))
+            · exact hwb (hc ▸ Or.inr (Set.mem_biUnion hQ hp)))
+    have htEq : Val.isubst (fo θ' (Γ ++ [Item.ded z, Item.eq (fun _ => .var z) u,
+        Item.pub w t₀])) t₀ = Val.isubst (fo θ Γ) t₀ :=
+      Val.isubst_congr fun p hp => hlam p.1 p.2
+        (fun hc => hz (hc ▸ csDed_subset_csBound Γ (htvars hp)))
+        (fun hc => hw (hc ▸ csDed_subset_csBound Γ (htvars hp)))
+    refine ⟨_, SymbTransition.send hz hw hzw hzb hwb, θ', hsolS, ?_, ?_⟩
+    · simp only [PreConfig.inst_mk, Multiset.map_cons, hPaEq, ← hrest, ← hQ₀,
+        Multiset.map_congr rfl fun Q hQ => hinstP Q (Multiset.mem_cons_of_mem hQ)]
+      refine congrArg (fun R => PreConfig.mk N₁ (R ::ₘ Multiset.map (Proc.inst (fo θ Γ)) rest)
+        (Multiset.map (Proc.inst (fo θ Γ)) Pa)) ?_
+      refine Proc.inst_congr (P := Q₀) fun p hp => (hlam p.1 p.2 (fun hc => ?_)
+        (fun hc => ?_)).symm
+      · rcases hp with hp | hp
+        · exact hz (csDed_subset_csBound Γ (hc ▸ hwf.running _
+            (Multiset.mem_cons_self _ _) (Or.inr hp)))
+        · exact hzb (hc ▸ PreConfig.mem_boundVars_running (P := Proc.output u t₀ Q₀)
+            (Multiset.mem_cons_self _ _) hp)
+      · rcases hp with hp | hp
+        · exact hw (csDed_subset_csBound Γ (hc ▸ hwf.running _
+            (Multiset.mem_cons_self _ _) (Or.inr hp)))
+        · exact hwb (hc ▸ PreConfig.mem_boundVars_running (P := Proc.output u t₀ Q₀)
+            (Multiset.mem_cons_self _ _) hp)
+    · have hassoc : Γ ++ [Item.ded z, Item.eq (fun _ => (Term.var z : Term S α τ)) u,
+          Item.pub w t₀] = ((Γ ++ [Item.ded z]) ++
+            [Item.eq (fun _ => (Term.var z : Term S α τ)) u]) ++ [Item.pub w t₀] := by simp
+      dsimp only
+      rw [hassoc, frameKnows_append_pub, frameKnows_append_eq, frameKnows_append_ded,
+        ← hassoc, htEq, ht₀]
+      exact congrArg _ (frameKnows_congr hwf.sys fun p hp => (hlam p.1 p.2
+        (fun hc => hz (hc ▸ csDed_subset_csBound Γ hp))
+        (fun hc => hw (hc ▸ csDed_subset_csBound Γ hp))).symm)
+
+end Step
 
 end Specification
