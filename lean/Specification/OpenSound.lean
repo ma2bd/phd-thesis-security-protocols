@@ -142,13 +142,24 @@ abbrev AttacksData (E : Rules S α) (σ : ∀ τ : S.Srt, α τ → Val S α ι 
 
 /-- How Lemma 3.9(2) changes the attacker: not at all, or by one prefix. The `\pwait` case is the
 rule (next), and records that the configuration has just changed phase — which is what lets
-Lemma 3.11 know that its attacker carries a single `\pwait`. -/
-def Prefixes (I I' : ExtConfig S α ι) (P P' : Proc S α Unit) : Prop :=
-  P = P' ∨ (∃ (τ υ : S.Srt) (u : Val S α Unit τ) (v : Val S α Unit υ), P = .output u v P')
-    ∨ (∃ (τ υ : S.Srt) (u : Val S α Unit τ) (y : α υ), P = .input u y P' ∧
-        (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars)
-    ∨ (P = .wait P' ∧ I.config.waiting ≠ 0 ∧
-        I'.config = ⟨I.config.names, I.config.waiting, 0⟩)
+Lemma 3.11 know that its attacker carries a single `\pwait`.
+
+Which prefix it is, and the prefix itself, do not depend on what the run is asked to end in: that is
+why the endpoint `Φ` is quantified *inside*. Proposition 3.6 needs it that way, since it takes the
+constant it signals on fresh for the prefixes the construction writes down. -/
+def Prefixes (E : Rules S α) (σ σ' : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Dv Dv' : Finset (Sigma α)) (I I' : ExtConfig S α ι) : Prop :=
+  (∀ (Φ : PreConfig S α ι → Prop) (P' : Proc S α Unit), AttacksTo E σ' Dv' I' Φ P' →
+      AttacksTo E σ Dv I Φ P')
+    ∨ (∃ (τ υ : S.Srt) (u : Val S α Unit τ) (v : Val S α Unit υ),
+        ∀ (Φ : PreConfig S α ι → Prop) (P' : Proc S α Unit), AttacksTo E σ' Dv' I' Φ P' →
+          AttacksTo E σ Dv I Φ (.output u v P'))
+    ∨ (∃ (τ υ : S.Srt) (u : Val S α Unit τ) (y : α υ),
+        ∀ (Φ : PreConfig S α ι → Prop) (P' : Proc S α Unit), AttacksTo E σ' Dv' I' Φ P' →
+          (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars ∧ AttacksTo E σ Dv I Φ (.input u y P'))
+    ∨ (I.config.waiting ≠ 0 ∧ I'.config = ⟨I.config.names, I.config.waiting, 0⟩ ∧
+        ∀ (Φ : PreConfig S α ι → Prop) (P' : Proc S α Unit), AttacksTo E σ' Dv' I' Φ P' →
+          AttacksTo E σ Dv I Φ (.wait P'))
 
 /-- The attacker of Lemma 3.9: a simple process whose free variables name what the attacker
 knows, built only out of that knowledge, of the shape of Lemma 3.11, and which makes the
@@ -336,31 +347,34 @@ implication between the two `Attacks` is what that gives, and what the induction
 uses. -/
 
 theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Finset (Sigma α)}
-    {I I' : ExtConfig S α ι} {Φ : PreConfig S α ι → Prop} (hN : Names σ Dv I.knows)
+    {I I' : ExtConfig S α ι} (hN : Names σ Dv I.knows)
     (hcl : I.config.AllClosed) (hstep : OpenTransition E I I') :
     ∃ (σ' : ∀ τ : S.Srt, α τ → Val S α ι τ) (Dv' : Finset (Sigma α)),
       Names σ' Dv' I'.knows ∧ Dv ⊆ Dv' ∧
-        (∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) ∧
-        ∀ P' : Proc S α Unit, AttacksTo E σ' Dv' I' Φ P' →
-          ∃ P : Proc S α Unit, AttacksTo E σ Dv I Φ P ∧ Prefixes I I' P P' := by
+        (∀ z ∈ Dv, σ' z.1 z.2 = σ z.1 z.2) ∧ Prefixes E σ σ' Dv Dv' I I' := by
   cases hstep with
   | @step K K' D hstep =>
     refine ⟨σ, Dv, hN, Finset.Subset.refl _, fun _ _ => rfl, ?_⟩
-    rintro P ⟨hfv, hbv, hpub, hdiv⟩
-    rcases hstep.comp_left_or_next (⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι)
-        (fun _ => rfl) with hc | ⟨hK', hPa⟩
-    · exact ⟨P, ⟨hfv, hbv, hpub, exists_run_of_transitions (.single hc) hdiv⟩, .inl rfl⟩
-    · subst hK'
-      exact ⟨.wait P, attacksTo_wait ⟨hfv, hbv, hpub, hdiv⟩,
-        .inr (.inr (.inr ⟨rfl, hPa, rfl⟩))⟩
+    by_cases hnext : K' = ⟨K.names, K.waiting, 0⟩ ∧ K.waiting ≠ 0
+    · obtain ⟨hK', hPa⟩ := hnext
+      refine .inr (.inr (.inr ⟨hPa, hK', fun Φ P hP => ?_⟩))
+      obtain ⟨hfv, hbv, hpub, hdiv⟩ := hP
+      rw [hK'] at hdiv
+      exact attacksTo_wait ⟨hfv, hbv, hpub, hdiv⟩
+    · refine .inl fun Φ P hP => ?_
+      obtain ⟨hfv, hbv, hpub, hdiv⟩ := hP
+      rcases hstep.comp_left_or_next (⟨fun _ => ∅, {P.dinst σ}, 0⟩ : PreConfig S α ι)
+          (fun _ => rfl) with hc | hcon
+      · exact ⟨hfv, hbv, hpub, exists_run_of_transitions (.single hc) hdiv⟩
+      · exact absurd hcon hnext
   | @recv N Pe Pa D τ υ u v x t P₀ ht hv huv =>
-    refine ⟨σ, Dv, hN, Finset.Subset.refl _, fun _ _ => rfl, ?_⟩
-    rintro P' ⟨hfv, hbv, hpub, hdiv⟩
     obtain ⟨Mv, hMv, hMvvar, rfl⟩ := hN.exists_term hv
     obtain ⟨Mt, hMt, hMtvar, rfl⟩ := hN.exists_term ht
-    refine ⟨.output (fun _ => Mv) (fun _ => Mt) P', ⟨?_, hbv,
-      ⟨fun _ => hMv, fun _ => hMt, hpub⟩,
-      exists_run_of_transitions (.single ?_) hdiv⟩, .inr (.inl ⟨_, _, _, _, rfl⟩)⟩
+    refine ⟨σ, Dv, hN, Finset.Subset.refl _, fun _ _ => rfl,
+      .inr (.inl ⟨_, _, fun _ => Mv, fun _ => Mt, fun Φ P' hP' => ?_⟩)⟩
+    obtain ⟨hfv, hbv, hpub, hdiv⟩ := hP'
+    refine ⟨?_, hbv, ⟨fun _ => hMv, fun _ => hMt, hpub⟩,
+      exists_run_of_transitions (.single ?_) hdiv⟩
     · intro z hz
       simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe] at hz
       rcases hz with (h | h) | h
@@ -406,12 +420,12 @@ theorem locSound_step {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {Dv : Fins
         obtain ⟨z, hz, rfl⟩ := hj
         exact ⟨z, by simpa using Finset.mem_insert_of_mem (by simpa using hz),
           by rw [hN.hist.extend_of_mem (by simpa using hz)]⟩
-    · rintro P' ⟨hfv, hbv, hpub, hdiv⟩
+    · refine .inr (.inr (.inl ⟨_, _, fun _ => Mv, y, fun Φ P' hP' => ?_⟩))
+      obtain ⟨hfv, hbv, hpub, hdiv⟩ := hP'
       have hyP' : (⟨υ, y⟩ : Sigma α) ∉ P'.boundVars := fun hc =>
         hbv _ hc (Finset.mem_insert_self _ _)
-      refine ⟨.input (fun _ => Mv) y P', ⟨?_, ?_, ⟨fun _ => hMv, hpub⟩,
-        exists_run_of_transitions (.single ?_) hdiv⟩,
-        .inr (.inr (.inl ⟨_, _, _, _, rfl, hyP'⟩))⟩
+      refine ⟨hyP', ?_, ?_, ⟨fun _ => hMv, hpub⟩,
+        exists_run_of_transitions (.single ?_) hdiv⟩
       · intro z hz
         simp only [Proc.freeVars, Val.vars, Set.mem_union, Set.mem_iUnion, Finset.mem_coe,
           Set.mem_sdiff, Set.mem_singleton_iff] at hz
@@ -452,13 +466,11 @@ theorem attacks_of_openTransitions {I I' : ExtConfig S α ι}
     obtain ⟨σ', Dv', hN', -, -, hpull⟩ := locSound_step hN hcl hstep
     obtain ⟨P', hdata', hshape'⟩ := ih σ' Dv' hN' (hstep.simpleNames hsimple)
       (hstep.allClosed hN.closed hcl) hdiv
-    obtain ⟨P, hdata, hpre⟩ := hpull P' hdata'
-    refine ⟨P, hdata, ?_⟩
-    rcases hpre with rfl | ⟨-, -, u, v, rfl⟩ | ⟨-, -, u, y, rfl, -⟩ | ⟨rfl, -, -⟩
-    · exact hshape'
-    · exact .out u v hshape'
-    · exact .inp u y hshape'
-    · exact .wait hshape'
+    rcases hpull with hid | ⟨τ₁, υ₁, u, v, hout⟩ | ⟨τ₂, υ₂, u, y, hinp⟩ | ⟨-, -, hwait⟩
+    · exact ⟨P', hid _ P' hdata', hshape'⟩
+    · exact ⟨.output u v P', hout _ P' hdata', .out u v hshape'⟩
+    · exact ⟨.input u y P', (hinp _ P' hdata').2, .inp u y hshape'⟩
+    · exact ⟨.wait P', hwait _ P' hdata', .wait hshape'⟩
 
 /-- **Theorem 3.10, (ii) ⇒ (i).** If the extended configuration `ℐ(𝒦)` reaches a divergent one,
 then some *simple public closed* process alongside `𝒦` makes it diverge, and that process has
