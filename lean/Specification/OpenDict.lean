@@ -1661,22 +1661,22 @@ variable {d : S.Op}
 inner half is its outer half with `θ` put in for the values still to be published and the
 replacement `g` for the names published already. -/
 inductive DictState {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (θ : Subst S α α)
-    (g : ∀ f : S.Op, Option (Term S α (S.resSort f))) : Proc S α Unit → Prop
+    (g : ∀ f : S.Op, Option (Term S α (S.resSort f))) : Nat → Proc S α Unit → Prop
   | /-- The guarded test. -/
     test (A B : Val S α Unit τ) :
-      DictState hd θ g (dictTest hd A B (fun i => replaceConsts g ((A i).subst θ))
+      DictState hd θ g 0 (dictTest hd A B (fun i => replaceConsts g ((A i).subst θ))
         (fun i => replaceConsts g ((B i).subst θ)))
   | /-- A reception still to come. It binds a variable it does not bind again inside. -/
-    inp {σ' υ : S.Srt} (u : Val S α Unit σ') (y : α υ) {Q : Proc S α Unit}
-      (hy : (⟨υ, y⟩ : Sigma α) ∉ Q.boundVars) (h : DictState hd (τ := τ) θ g Q) :
-      DictState hd (τ := τ) θ g (.input u y Q)
+    inp {k : Nat} {σ' υ : S.Srt} (u : Val S α Unit σ') (y : α υ) {Q : Proc S α Unit}
+      (hy : (⟨υ, y⟩ : Sigma α) ∉ Q.boundVars) (h : DictState hd (τ := τ) θ g k Q) :
+      DictState hd (τ := τ) θ g (k + 1) (.input u y Q)
 
 /-- The whole may-test: emissions and receptions, the `\pwait`, then the tail. Each reception before
 the `\pwait` binds a variable the test leaves alone, or one the rest of the test does not use. -/
 inductive DictShapeW {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (θ : Subst S α α) :
     Proc S α Unit → Prop
   | /-- The phase change, and behind it the tail, with nothing replaced yet. -/
-    wait {Q : Proc S α Unit} (h : DictState hd (τ := τ) θ (fun _ => none) Q) :
+    wait {k : Nat} {Q : Proc S α Unit} (h : DictState hd (τ := τ) θ (fun _ => none) k Q) :
       DictShapeW hd (τ := τ) θ Q.wait
   | /-- An emission before it. -/
     out {σ' υ : S.Srt} (u : Val S α Unit σ') (v : Val S α Unit υ) {Q : Proc S α Unit}
@@ -1691,9 +1691,9 @@ inductive DictShapeW {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (θ : Subst S 
 that leaves alone every value the history says is diagonal. -/
 def DictSh (hd : S.arity d = 0) (σ : ∀ τ' : S.Srt, α τ' → Val S α Bool τ')
     (Dv : Finset (Sigma α)) (P : Proc S α Unit) : Prop :=
-  ∃ (τ : S.Srt) (θ : Subst S α α), ThetaOk θ ∧
+  ∃ (τ : S.Srt) (θ : Subst S α α) (k : Nat), ThetaOk θ ∧
     (∀ z ∈ Dv, Val.Diag (σ z.1 z.2) → θ z.1 z.2 = Term.var z.2) ∧
-    DictState hd (τ := τ) θ (fun _ => none) P
+    DictState hd (τ := τ) θ (fun _ => none) k P
 
 /-- And its shape before the phase change. -/
 def DictShW (hd : S.arity d = 0) (σ : ∀ τ' : S.Srt, α τ' → Val S α Bool τ')
@@ -1707,18 +1707,18 @@ anything of the substitution is a reception before the phase change: what it bin
 since everything the attacker knows then is, so the test leaves it alone. -/
 theorem shapeSpec_dict (hd : S.arity d = 0) :
     ShapeSpec (DictSh hd (α := α)) (DictSh hd) (DictShW hd) where
-  inp u y hsub hagree hy := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
-    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz),
+  inp u y hsub hagree hy := fun ⟨τ, θ, k, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, k + 1, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz),
       .inp u y hy h⟩
-  inp1 u y hsub hagree hy := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
-    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz),
+  inp1 u y hsub hagree hy := fun ⟨τ, θ, k, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, k + 1, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz),
       .inp u y hy h⟩
-  wait := fun ⟨τ, θ, hθ, hdiag, h⟩ => ⟨τ, θ, hθ, hdiag, .wait h⟩
+  wait := fun ⟨τ, θ, k, hθ, hdiag, h⟩ => ⟨τ, θ, hθ, hdiag, .wait h⟩
   out u v := fun ⟨τ, θ, hθ, hdiag, h⟩ => ⟨τ, θ, hθ, hdiag, .out u v h⟩
-  mono hsub hagree := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
-    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz), h⟩
-  mono1 hsub hagree := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
-    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz), h⟩
+  mono hsub hagree := fun ⟨τ, θ, k, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, k, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz), h⟩
+  mono1 hsub hagree := fun ⟨τ, θ, k, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, k, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz), h⟩
   monoW hsub hagree := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
     ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz), h⟩
   inpW u y hsub hagree hfv hdiagAll hy := by
@@ -1852,7 +1852,7 @@ theorem attacksIn_dictTest (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
     replaceConsts_eq_self fun _ _ => rfl
   have hshape : DictSh hd σ Dv (dictTest hd (fun _ : Unit => Mu) (fun _ => Mv)
       (fun _ => Mu.subst θ) (fun _ => Mv.subst θ)) := by
-    refine ⟨τ, θ, fun z => ?_, fun z hz hdz => ?_, ?_⟩
+    refine ⟨τ, θ, 0, fun z => ?_, fun z hz hdz => ?_, ?_⟩
     · by_cases hzD : z ∈ Dv \ Dpre
       · exact Or.inr ⟨(hθ z hzD).2.1, (hθ z hzD).1⟩
       · exact Or.inl (hid z hzD)
@@ -2683,5 +2683,258 @@ theorem DictRun.not_barb [∀ τ' : S.Srt, Infinite (α τ')] (hfree : FreeSem E
 end Kinds
 
 end DictRun
+
+/-! ## From the shape to the states of the run
+
+The shape says what the may-test *is*; `DictRun` needs to know what it *does*. The step from one to
+the other is where the bookkeeping the invariant was designed to avoid gets done, once: a reception
+after the phase change puts a name where the inner half of the test holds a constant, so the
+replacement relating the two halves has to be extended by it — and a reception before the phase
+change puts the same value on both sides, so the replacement is left alone.
+-/
+
+section Establish
+
+variable [DecidableEq (Sigma α)] {d : S.Op}
+
+/-- Replacing constants by closed terms in a closed term leaves it closed. -/
+theorem varFinset_replaceConsts {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (hg : ∀ (f : S.Op) (w : Term S α (S.resSort f)), g f = some w → w.varFinset = ∅)
+    {σ₀ : S.Srt} {t : Term S α σ₀} (ht : t.varFinset = ∅) :
+    (replaceConsts g t).varFinset = ∅ := by
+  induction t with
+  | var x => simp at ht
+  | app f hf ts ih =>
+    cases hgf : g f with
+    | some w =>
+      subst hf
+      rw [replaceConsts_app_some hgf rfl]
+      exact hg f w hgf
+    | none =>
+      rw [replaceConsts_app_none hgf, Term.varFinset_app]
+      rw [Term.varFinset_app] at ht
+      refine Finset.eq_empty_of_forall_notMem fun z hz => ?_
+      obtain ⟨i, -, hz⟩ := Finset.mem_biUnion.mp hz
+      refine absurd hz ?_
+      rw [ih i (Finset.eq_empty_of_forall_notMem fun w hw => ?_)]
+      · simp
+      · exact absurd (Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hw⟩) (by rw [ht]; simp)
+
+/-- A closed replacement can be pushed through a substitution. -/
+theorem replaceConsts_subst_of_varFinset {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (hg : ∀ (f : S.Op) (w : Term S α (S.resSort f)), g f = some w → w.varFinset = ∅)
+    {σ₀ : S.Srt} (t : Term S α σ₀) (ς : Subst S α α) :
+    replaceConsts g (t.subst ς) = (replaceConsts g t).subst fun ω w => replaceConsts g (ς ω w) :=
+  replaceConsts_subst_of_closed
+    (fun f w hgf ς' => Term.subst_eq_self_of_closed (hg f w hgf) ς') t ς
+
+/-- Substituting does not change which variables a process binds. -/
+theorem Proc.boundVars_substVar {υ : S.Srt} (y : α υ) (t : Val S α ι υ) (P : Proc S α ι) :
+    (P.substVar y t).boundVars = P.boundVars := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => rw [Proc.substVar, boundVars, boundVars, ihP, ihQ]
+  | repl P ih => rw [Proc.substVar, boundVars, boundVars, ih]
+  | output u v P ih => rw [Proc.substVar, boundVars, boundVars, ih]
+  | ite u v P Q ihP ihQ => rw [Proc.substVar, boundVars, boundVars, ihP, ihQ]
+  | wait P ih => rw [Proc.substVar, boundVars, boundVars, ih]
+  | input u z P ih =>
+    rw [Proc.substVar]
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+    · rw [ite_eq_left hz]
+      rfl
+    · rw [ite_eq_right hz, boundVars, boundVars, ih]
+  | new z P ih =>
+    rw [Proc.substVar]
+    by_cases hz : (⟨_, z⟩ : Sigma α) = (⟨υ, y⟩ : Sigma α)
+    · rw [ite_eq_left hz]
+    · rw [ite_eq_right hz, boundVars, boundVars, ih]
+
+/-- Substituting into the guarded test. -/
+theorem substVar_dictTest {hd : S.arity d = 0} {υ : S.Srt} (y : α υ) (t : Val S α Unit υ)
+    {τ : S.Srt} (A B A' B' : Val S α Unit τ) :
+    (dictTest hd A B A' B').substVar y t
+      = dictTest hd (A.substVar y t) (B.substVar y t) (A'.substVar y t) (B'.substVar y t) := by
+  simp only [dictTest, Proc.substVar]
+  rw [show Val.substVar (fun _ : Unit => (constTerm hd rfl : Term S α (S.resSort d))) y t
+      = (fun _ : Unit => (constTerm hd rfl : Term S α (S.resSort d))) from
+    funext fun _ => constTerm_subst ..]
+
+section Repl
+
+variable [Kinds S] {E : Rules S α}
+
+/-- **The computation behind a reception after the phase change.** The name the protocol publishes
+goes into the outer half of the test, where the inner half holds the fresh constant it stands for,
+so the replacement relating the two gains that name. When the test replaces nothing at that
+variable the name goes into both halves instead, and the replacement is left as it was — which is
+why it must not already move that name. -/
+theorem exists_repl_substVar {θ : Subst S α α} (hθ : ThetaOk θ)
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} (hgnm : ∀ f, Replaced g f → Kinds.Nm f)
+    (hgcl : ∀ (f : S.Op) (w : Term S α (S.resSort f)), g f = some w → w.varFinset = ∅)
+    {υ : S.Srt} (y : α υ) {n : S.Op} (hn : Kinds.Nm n) (hτ : S.resSort n = υ)
+    (hng : ¬ Replaced g n) :
+    ∃ g' : ∀ f : S.Op, Option (Term S α (S.resSort f)),
+      (∀ f, Replaced g' f → Kinds.Nm f) ∧
+      (∀ (f : S.Op) (w : Term S α (S.resSort f)), g' f = some w → w.varFinset = ∅) ∧
+      (∀ f, Replaced g' f → f = n ∨ Replaced g f) ∧
+      ∀ {σ₀ : S.Srt} (M : Term S α σ₀), ¬ Occurs n M →
+        (replaceConsts g (M.subst θ)).subst (Term.substVar y (nameTerm hn hτ))
+          = replaceConsts g' ((M.subst (Term.substVar y (nameTerm hn hτ))).subst θ) := by
+  classical
+  subst hτ
+  -- the published name survives a replacement that does not move it, and it is closed
+  have hnname : replaceConsts g (nameTerm hn rfl : Term S α (S.resSort n)) = nameTerm hn rfl :=
+    replaceConsts_eq_self fun f hf => by
+      rw [eq_of_occurs_constTerm (Kinds.nm_arity n hn) rfl hf]
+      exact eq_none_of_not_replaced hng
+  -- no value of `θ` contains a name, so no replacement of names touches one
+  have hθnm : ∀ z : Sigma α, ¬ Occurs n (θ z.1 z.2) := by
+    intro z hocc
+    rcases hθ z with hz | ⟨-, hpub⟩
+    · rw [hz] at hocc
+      exact Occurs.var_inv hocc
+    · exact hpub.not_occurs_nm hn hocc
+  -- and the values of `θ` are left alone by the reception
+  have hfix : ∀ z : Sigma α, z ≠ (⟨S.resSort n, y⟩ : Sigma α) →
+      (replaceConsts g (θ z.1 z.2)).subst (Term.substVar y (nameTerm hn rfl))
+        = replaceConsts g (θ z.1 z.2) := by
+    intro z hzy
+    rcases hθ z with hz | ⟨hzcl, -⟩
+    · rw [hz]
+      change (Term.var z.2).subst (Term.substVar y (nameTerm hn rfl)) = Term.var z.2
+      exact Term.substVar_of_ne y (nameTerm hn rfl) z.2 hzy
+    · exact Term.subst_eq_self_of_closed (varFinset_replaceConsts hgcl hzcl) _
+  -- the shape of the computation, for whichever replacement the two cases give
+  have key : ∀ g' : ∀ f : S.Op, Option (Term S α (S.resSort f)),
+      (∀ (f : S.Op) (w : Term S α (S.resSort f)), g' f = some w → w.varFinset = ∅) →
+      (∀ z : Sigma α, replaceConsts g' (((Term.substVar y (nameTerm hn rfl)) z.1 z.2).subst θ)
+        = (replaceConsts g (θ z.1 z.2)).subst (Term.substVar y (nameTerm hn rfl))) →
+      (∀ {σ₀ : S.Srt} (M : Term S α σ₀), ¬ Occurs n M →
+        replaceConsts g' M = replaceConsts g M) →
+      ∀ {σ₀ : S.Srt} (M : Term S α σ₀), ¬ Occurs n M →
+        (replaceConsts g (M.subst θ)).subst (Term.substVar y (nameTerm hn rfl))
+          = replaceConsts g' ((M.subst (Term.substVar y (nameTerm hn rfl))).subst θ) := by
+    intro g' hgcl' hz hMeq σ₀ M hM
+    rw [replaceConsts_subst_of_varFinset hgcl, Term.subst_subst, Term.subst_subst,
+      replaceConsts_subst_of_varFinset hgcl', hMeq M hM]
+    exact congrArg (fun ς : Subst S α α => Term.subst ς (replaceConsts g M))
+      (funext fun ω => funext fun w => (hz ⟨ω, w⟩).symm)
+  rcases hθ (⟨S.resSort n, y⟩ : Sigma α) with hy | ⟨hycl, hypub⟩
+  · -- the test replaces nothing at `y`: the name goes into both halves
+    refine ⟨g, hgnm, hgcl, fun f hf => Or.inr hf, key g hgcl (fun z => ?_) fun _ _ => rfl⟩
+    by_cases hzy : z = (⟨S.resSort n, y⟩ : Sigma α)
+    · subst hzy
+      rw [Term.substVar_self, nameTerm_subst, hnname, hy]
+      change (nameTerm hn rfl : Term S α (S.resSort n))
+        = (Term.var y).subst (Term.substVar y (nameTerm hn rfl))
+      rw [Term.subst_var, Term.substVar_self]
+    · rw [Term.substVar_of_ne y (nameTerm hn rfl) z.2 hzy, hfix z hzy]
+      rfl
+  · -- the test holds a constant at `y`: the replacement gains the name
+    refine ⟨replUpdate g n (θ (S.resSort n) y), fun f hf => ?_, fun f w hgf => ?_,
+      fun f hf => replaced_replUpdate hf, key _ (fun f w hgf => ?_) (fun z => ?_)
+        fun M hM => replaceConsts_replUpdate_of_not_occurs hM⟩
+    · rcases replaced_replUpdate hf with rfl | hf'
+      · exact hn
+      · exact hgnm f hf'
+    · by_cases hfn : n = f
+      · subst hfn
+        rw [replUpdate_self] at hgf
+        rw [← Option.some_inj.mp hgf]
+        exact hycl
+      · rw [replUpdate_of_ne g n _ hfn] at hgf
+        exact hgcl f w hgf
+    · by_cases hfn : n = f
+      · subst hfn
+        rw [replUpdate_self] at hgf
+        rw [← Option.some_inj.mp hgf]
+        exact hycl
+      · rw [replUpdate_of_ne g n _ hfn] at hgf
+        exact hgcl f w hgf
+    · by_cases hzy : z = (⟨S.resSort n, y⟩ : Sigma α)
+      · subst hzy
+        rw [Term.substVar_self, nameTerm_subst,
+          replaceConsts_nameTerm hn rfl (replUpdate_self g n (θ (S.resSort n) y)),
+          replaceConsts_eq_self (t := θ (S.resSort n) y) fun f hf =>
+            eq_none_of_not_replaced fun hc => Kinds.nm_not_pub f (hgnm f hc) (hypub f hf),
+          Term.subst_eq_self_of_closed hycl]
+      · rw [Term.substVar_of_ne y (nameTerm hn rfl) z.2 hzy, hfix z hzy]
+        change replaceConsts (replUpdate g n (θ (S.resSort n) y)) (θ z.1 z.2)
+          = replaceConsts g (θ z.1 z.2)
+        exact replaceConsts_replUpdate_of_not_occurs (hθnm z)
+
+/-- **A reception takes a state of the chain to a state of the chain**, with the replacement
+extended by the name received. -/
+theorem DictState.substVar {hd : S.arity d = 0} {τ : S.Srt} {θ : Subst S α α} (hθ : ThetaOk θ)
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} (hgnm : ∀ f, Replaced g f → Kinds.Nm f)
+    (hgcl : ∀ (f : S.Op) (w : Term S α (S.resSort f)), g f = some w → w.varFinset = ∅)
+    {k : Nat} {Q : Proc S α Unit} (h : DictState hd (τ := τ) θ g k Q)
+    {υ : S.Srt} {y : α υ} (hyQ : (⟨υ, y⟩ : Sigma α) ∉ Q.boundVars)
+    {n : S.Op} (hn : Kinds.Nm n) (hτ : S.resSort n = υ) (hnQ : Q.Avoids n)
+    (hng : ¬ Replaced g n) :
+    ∃ g' : ∀ f : S.Op, Option (Term S α (S.resSort f)),
+      (∀ f, Replaced g' f → Kinds.Nm f) ∧
+      (∀ (f : S.Op) (w : Term S α (S.resSort f)), g' f = some w → w.varFinset = ∅) ∧
+      (∀ f, Replaced g' f → f = n ∨ Replaced g f) ∧
+      DictState hd (τ := τ) θ g' k (Q.substVar y fun _ => nameTerm hn hτ) := by
+  classical
+  obtain ⟨g', hgnm', hgcl', hdom', hkey⟩ := exists_repl_substVar hθ hgnm hgcl y hn hτ hng
+  refine ⟨g', hgnm', hgcl', hdom', ?_⟩
+  induction h with
+  | test A B =>
+    rw [substVar_dictTest,
+      show Val.substVar (fun i => replaceConsts g ((A i).subst θ)) y
+            (fun _ => (nameTerm hn hτ : Term S α υ))
+          = (fun i => replaceConsts g' (((A.substVar y fun _ => nameTerm hn hτ) i).subst θ)) from
+        funext fun _ => hkey (A ()) (hnQ.1 ()),
+      show Val.substVar (fun i => replaceConsts g ((B i).subst θ)) y
+            (fun _ => (nameTerm hn hτ : Term S α υ))
+          = (fun i => replaceConsts g' (((B.substVar y fun _ => nameTerm hn hτ) i).subst θ)) from
+        funext fun _ => hkey (B ()) (hnQ.2.1 ())]
+    exact .test _ _
+  | inp u y' hy' h' ih =>
+    have hne : (⟨_, y'⟩ : Sigma α) ≠ (⟨υ, y⟩ : Sigma α) := fun hcon =>
+      hyQ (hcon ▸ Set.mem_insert _ _)
+    rw [Proc.substVar, ite_eq_right hne]
+    refine .inp _ y' ?_ (ih (fun hcon => hyQ (Set.mem_insert_of_mem _ hcon)) hnQ.2)
+    rw [Proc.boundVars_substVar]
+    exact hy'
+
+variable [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **A state of the chain is a state of the run.** The implication the guarded test needs is that
+convertibility survives both a substitution and a replacement of free constants, which is
+Proposition 2.5's corollary; the receptions are handled by extending the replacement, and each one
+adds the name it receives to those the may-test may no longer be given. -/
+theorem dictPost_of_dictState (hfreenm : FreeNames E) {hd : S.arity d = 0} {τ : S.Srt}
+    {θ : Subst S α α} (hθ : ThetaOk θ) :
+    ∀ (k : Nat) {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {Nav : Finset S.Op}
+      {Q : Proc S α Unit}, (∀ f, Replaced g f → Kinds.Nm f) →
+      (∀ (f : S.Op) (w : Term S α (S.resSort f)), g f = some w → w.varFinset = ∅) →
+      (∀ f, Replaced g f → f ∈ Nav) → DictState hd (τ := τ) θ g k Q → DictPost hd E Nav Q := by
+  intro k
+  induction k with
+  | zero =>
+    intro g Nav Q hgnm hgcl hgdom h
+    cases h with
+    | test A B =>
+      exact .test fun heq i =>
+        conv_replaceConsts (fun f hf => hfreenm f (hgnm f hf)) (conv_subst (heq i) θ)
+  | succ k ih =>
+    intro g Nav Q hgnm hgcl hgdom h
+    cases h with
+    | inp u y hy h' =>
+      refine .inp u y fun n hn hτ hnav hav => ?_
+      obtain ⟨g', hgnm', hgcl', hdom', h''⟩ :=
+        DictState.substVar hθ hgnm hgcl h' hy hn hτ hav fun hcon => hnav (hgdom n hcon)
+      refine ih hgnm' hgcl' (fun f hf => ?_) h''
+      rcases hdom' f hf with rfl | hf'
+      · exact Finset.mem_insert_self _ _
+      · exact Finset.mem_insert_of_mem (hgdom f hf')
+
+end Repl
+
+end Establish
 
 end Specification
