@@ -1591,6 +1591,7 @@ theorem exists_fresh_subst_repl (hinf : PubConstsInfinite S) (F : Finset S.Op)
 
 end FreshConsts
 
+
 /-! ## The may-test fires on the first component and not on the second -/
 
 section MayTest
@@ -1631,7 +1632,107 @@ theorem barb_dictTest [DecidableEq (Sigma α)] [DecidableEq S.Op] {d : S.Op}
   exact ⟨signalProc hd, Multiset.mem_cons_self _ _, S.resSort d, fun _ => constTerm hd rfl,
     fun _ => constTerm hd rfl, .nil, rfl, fun _ => Relation.EqvGen.refl _⟩
 
-variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
+variable [DecidableEq (Sigma α)]
+
+/-! ## The shape of Proposition 3.6's may-test
+
+The may-test is built by Lemma 3.9's construction, so what is known of it is what the construction
+carries: a shape. The shape has to say enough for the run against the second projection to be
+followed — which is what `DictRun` needs — and no more than the construction can keep.
+
+The substitution `θ` is the heart of it. The test's inner half is its outer half with `θ` put in,
+and `θ` must leave alone every variable naming a value known *before* the phase change: otherwise
+the outer test could succeed where the inner one fails, and the may-test would signal against the
+second projection too. What tells those variables apart is that their values are diagonal, and that
+is a condition on the history, which is why the shape is indexed by it.
+-/
+
+section DictShape
+
+/-- What the construction knows of the substitution its test puts in: each variable either keeps its
+name or goes to a closed public term. -/
+def ThetaOk (θ : Subst S α α) : Prop :=
+  ∀ z : Sigma α, θ z.1 z.2 = Term.var z.2 ∨
+    ((θ z.1 z.2).varFinset = ∅ ∧ PubTerm (θ z.1 z.2))
+
+variable {d : S.Op}
+
+/-- A state of the tail of the may-test: the receptions still to come, then the guarded test whose
+inner half is its outer half with `θ` put in for the values still to be published and the
+replacement `g` for the names published already. -/
+inductive DictState {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (θ : Subst S α α)
+    (g : ∀ f : S.Op, Option (Term S α (S.resSort f))) : Proc S α Unit → Prop
+  | /-- The guarded test. -/
+    test (A B : Val S α Unit τ) :
+      DictState hd θ g (dictTest hd A B (fun i => replaceConsts g ((A i).subst θ))
+        (fun i => replaceConsts g ((B i).subst θ)))
+  | /-- A reception still to come. It binds a variable it does not bind again inside. -/
+    inp {σ' υ : S.Srt} (u : Val S α Unit σ') (y : α υ) {Q : Proc S α Unit}
+      (hy : (⟨υ, y⟩ : Sigma α) ∉ Q.boundVars) (h : DictState hd (τ := τ) θ g Q) :
+      DictState hd (τ := τ) θ g (.input u y Q)
+
+/-- The whole may-test: emissions and receptions, the `\pwait`, then the tail. Each reception before
+the `\pwait` binds a variable the test leaves alone, or one the rest of the test does not use. -/
+inductive DictShapeW {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (θ : Subst S α α) :
+    Proc S α Unit → Prop
+  | /-- The phase change, and behind it the tail, with nothing replaced yet. -/
+    wait {Q : Proc S α Unit} (h : DictState hd (τ := τ) θ (fun _ => none) Q) :
+      DictShapeW hd (τ := τ) θ Q.wait
+  | /-- An emission before it. -/
+    out {σ' υ : S.Srt} (u : Val S α Unit σ') (v : Val S α Unit υ) {Q : Proc S α Unit}
+      (h : DictShapeW hd (τ := τ) θ Q) : DictShapeW hd (τ := τ) θ (.output u v Q)
+  | /-- A reception before it. -/
+    inp {σ' υ : S.Srt} (u : Val S α Unit σ') (y : α υ) {Q : Proc S α Unit}
+      (hy : (⟨υ, y⟩ : Sigma α) ∉ Q.boundVars)
+      (hθ : θ υ y = Term.var y ∨ (⟨υ, y⟩ : Sigma α) ∉ Q.freeVars)
+      (h : DictShapeW hd (τ := τ) θ Q) : DictShapeW hd (τ := τ) θ (.input u y Q)
+
+/-- Proposition 3.6's shape after the phase change: the tail of the may-test, for a substitution
+that leaves alone every value the history says is diagonal. -/
+def DictSh (hd : S.arity d = 0) (σ : ∀ τ' : S.Srt, α τ' → Val S α Bool τ')
+    (Dv : Finset (Sigma α)) (P : Proc S α Unit) : Prop :=
+  ∃ (τ : S.Srt) (θ : Subst S α α), ThetaOk θ ∧
+    (∀ z ∈ Dv, Val.Diag (σ z.1 z.2) → θ z.1 z.2 = Term.var z.2) ∧
+    DictState hd (τ := τ) θ (fun _ => none) P
+
+/-- And its shape before the phase change. -/
+def DictShW (hd : S.arity d = 0) (σ : ∀ τ' : S.Srt, α τ' → Val S α Bool τ')
+    (Dv : Finset (Sigma α)) (P : Proc S α Unit) : Prop :=
+  ∃ (τ : S.Srt) (θ : Subst S α α), ThetaOk θ ∧
+    (∀ z ∈ Dv, Val.Diag (σ z.1 z.2) → θ z.1 z.2 = Term.var z.2) ∧
+    DictShapeW hd (τ := τ) θ P
+
+/-- **Proposition 3.6's shape is one Lemma 3.9's construction can build.** The only step that asks
+anything of the substitution is a reception before the phase change: what it binds is diagonal,
+since everything the attacker knows then is, so the test leaves it alone. -/
+theorem shapeSpec_dict (hd : S.arity d = 0) :
+    ShapeSpec (DictSh hd (α := α)) (DictSh hd) (DictShW hd) where
+  inp u y hsub hagree hy := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz),
+      .inp u y hy h⟩
+  inp1 u y hsub hagree hy := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz),
+      .inp u y hy h⟩
+  wait := fun ⟨τ, θ, hθ, hdiag, h⟩ => ⟨τ, θ, hθ, hdiag, .wait h⟩
+  out u v := fun ⟨τ, θ, hθ, hdiag, h⟩ => ⟨τ, θ, hθ, hdiag, .out u v h⟩
+  mono hsub hagree := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz), h⟩
+  mono1 hsub hagree := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz), h⟩
+  monoW hsub hagree := fun ⟨τ, θ, hθ, hdiag, h⟩ =>
+    ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz), h⟩
+  inpW u y hsub hagree hfv hdiagAll hy := by
+    rintro ⟨τ, θ, hθ, hdiag, h⟩
+    refine ⟨τ, θ, hθ, fun z hz hdz => hdiag z (hsub hz) (by rw [hagree z hz]; exact hdz),
+      .inp u y hy ?_ h⟩
+    by_cases hθy : θ _ y = Term.var y
+    · exact Or.inl hθy
+    · refine Or.inr fun hc => hθy ?_
+      exact hdiag _ (by simpa using hfv hc) (hdiagAll _ (by simpa using hfv hc))
+
+end DictShape
+
+variable [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **Substituting fresh public constants for the values published since the phase change cannot
 make the test succeed.** Undoing the substitution sends it back to the second component of
@@ -1680,6 +1781,8 @@ theorem not_conv_subst_fresh
 
 
 variable [DecidableEq S.Op] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+
 
 /-- **Proposition 3.6's base case.** At the divergence the attacker writes down the test
 Lemma 3.11 exhibits, guarded by the same test with fresh public constants in place of the values
