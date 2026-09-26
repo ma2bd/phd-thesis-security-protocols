@@ -3920,12 +3920,33 @@ On a les faits suivants:
   \item dans une équation $u =^?_E \diff[\cst c_0, \cst c_1]$ de
     $\calC$, où le terme simple $u$ ne contient pas $c_0$ ni $c_1$.
   \end{itemize}
-  On vérifie facilement qu'une configuration symbolique $\calJ$ de
-  cette forme est divergente ssi le terme double $\diff[\cst c_0,\cst
-  c_1]$ apparaît dans $\Phi$ et que le système de contraintes
-  $\fst(\Phi;\calC)$ est satisfiable. (Noter que $\fst(\Phi;\calC)$
-  est satisfiable ssi $\snd(\Phi;\calC)=\fst(\Phi;\calC)\{\cst c_0 \mapsto
-  \cst c_1\}$ l'est.)
+  Une configuration symbolique $\calJ$ de cette forme est alors
+  divergente ssi le système de contraintes $\fst(\Phi;\calC)$ est
+  satisfiable et le terme double $\diff[\cst c_0,\cst c_1]$ apparaît
+  dans $\Phi$ ou dans une équation de $\calC$. (Noter que
+  $\fst(\Phi;\calC)$ est satisfiable ssi
+  $\snd(\Phi;\calC)=\fst(\Phi;\calC)\{\cst c_0 \mapsto \cst c_1\}$
+  l'est, les deux constantes étant libres et publiques.)
+
+  En effet, si $\diff[\cst c_0,\cst c_1]$ apparaît dans une règle
+  $w^\tau \ded \diff[\cst c_0,\cst c_1]$ de $\Phi$, le test formé des
+  deux recettes $w$ et $\cst c_0$ est vérifié par la première
+  projection et non par la seconde. S'il apparaît dans une équation $u
+  =^?_E \diff[\cst c_0,\cst c_1]$ de $\calC$ mais pas dans $\Phi$, les
+  deux projections de $\Phi$ sont égales, et une même substitution
+  close $\theta$ y donne donc à $u$ la même valeur; cette valeur ne
+  peut être à la fois $=_E \cst c_0$ et $=_E \cst c_1$, de sorte que
+  les deux projections n'ont pas les mêmes solutions. Réciproquement,
+  si $\diff[\cst c_0,\cst c_1]$ n'apparaît ni dans $\Phi$ ni dans
+  $\calC$, les deux projections sont égales; et si $\fst(\Phi;\calC)$
+  n'est pas satisfiable, aucune des deux n'a de solution. Dans les deux
+  cas elles sont S-équivalentes.
+
+  Le second cas est celui que produit le codage du
+  lemme~\ref{lem:codage_surete}: la constante $\bad$ y est un canal de
+  sortie, de sorte que par les règles (send) et (comm) le terme double
+  n'apparaît que dans l'équation que ce canal doit vérifier, et jamais
+  dans $\Phi$.
 
   Autrement dit, lorsque l'on applique le raisonnement de la preuve du
   théorème~\ref{th:dec_sem_symb}, tous les problèmes de S-équivalence
