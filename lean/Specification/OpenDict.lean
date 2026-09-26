@@ -1485,4 +1485,59 @@ theorem EmitHist.step {σ σ' : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv 
 
 end Threading
 
+/-! ## Fresh public constants, and the replacement that undoes them -/
+
+section FreshConsts
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A substitution into fresh public constants, together with the replacement that sends each
+back to the value it stands for.** Proposition 3.6's test uses this where the thesis uses
+`new y₁ … new yₙ`: the attacker writes down constants §3.1.1 entitles it to instead of creating
+names, and `conv_replaceConsts` then undoes the substitution. -/
+theorem exists_fresh_subst_repl (hinf : PubConstsInfinite S) (F : Finset S.Op)
+    (D : Finset (Sigma α)) (val : ∀ z : Sigma α, Term S α z.1) :
+    ∃ (θ : Subst S α α) (g : ∀ f : S.Op, Option (Term S α (S.resSort f))),
+      (∀ z ∈ D, PubTerm (θ z.1 z.2) ∧ (θ z.1 z.2).varFinset = ∅ ∧
+          replaceConsts g (θ z.1 z.2) = val z) ∧
+      (∀ z : Sigma α, z ∉ D → θ z.1 z.2 = Term.var z.2) ∧
+      ∀ f, Replaced g f → f ∉ F := by
+  classical
+  induction D using Finset.induction_on with
+  | empty =>
+    exact ⟨fun _ w => .var w, fun _ => none, by simp, fun _ _ => rfl, by simp [Replaced]⟩
+  | @insert a s ha ih =>
+    obtain ⟨θ, g, hθ, hid, hdom⟩ := ih
+    obtain ⟨aτ, aw⟩ := a
+    obtain ⟨c, hcpub, hcar, hcsort, hcF⟩ :=
+      exists_fresh_pubConst hinf (F ∪ s.biUnion fun z => termSymbols (θ z.1 z.2)) aτ
+    subst hcsort
+    refine ⟨fun υ w => (Term.substVar aw (constTerm hcar rfl) υ w).subst θ,
+      Specification.replUpdate g c (val ⟨_, aw⟩), fun z hz => ?_, fun z hz => ?_, fun f hf => ?_⟩
+    · dsimp only
+      rcases Finset.mem_insert.mp hz with rfl | hzs
+      · rw [Term.substVar_self, constTerm_subst]
+        refine ⟨fun f hf => ?_, by simp, ?_⟩
+        · rw [eq_of_occurs_constTerm hcar rfl hf]
+          exact hcpub
+        · rw [constTerm,
+            replaceConsts_app_some (Specification.replUpdate_self g c (val ⟨_, aw⟩)) rfl]
+      · have hne : (⟨z.1, z.2⟩ : Sigma α) ≠ ⟨S.resSort c, aw⟩ := fun hc => ha (hc ▸ hzs)
+        rw [Term.substVar_of_ne _ _ _ hne, Term.subst_var]
+        refine ⟨(hθ z hzs).1, (hθ z hzs).2.1, ?_⟩
+        rw [Specification.replaceConsts_replUpdate_of_not_occurs (fun hocc => hcF
+          (Finset.mem_union_right F (Finset.mem_biUnion.mpr
+            ⟨z, hzs, occurs_iff_mem_symbols.mp hocc⟩)))]
+        exact (hθ z hzs).2.2
+    · have hne : (⟨z.1, z.2⟩ : Sigma α) ≠ ⟨S.resSort c, aw⟩ := fun hc =>
+        hz (hc ▸ Finset.mem_insert_self _ _)
+      dsimp only
+      rw [Term.substVar_of_ne _ _ _ hne, Term.subst_var]
+      exact hid z fun hc => hz (Finset.mem_insert_of_mem hc)
+    · rcases Specification.replaced_replUpdate hf with rfl | hf'
+      · exact fun hc => hcF (Finset.mem_union_left _ hc)
+      · exact hdom f hf'
+
+end FreshConsts
+
 end Specification
