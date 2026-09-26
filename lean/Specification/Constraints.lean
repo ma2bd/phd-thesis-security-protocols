@@ -642,6 +642,8 @@ abbrev csProj (i : ι) (Γ : CSystem S α ι) : CSystem S α Unit := csMap (fun 
 @[simp] theorem csMap_append (f : ι' → ι) (Γ Δ : CSystem S α ι) :
     csMap f (Γ ++ Δ) = csMap f Γ ++ csMap f Δ := List.map_append ..
 
+@[simp] theorem csMap_nil (f : ι' → ι) : csMap f ([] : CSystem S α ι) = [] := rfl
+
 @[simp] theorem csMap_singleton (f : ι' → ι) (it : Item S α ι) :
     csMap f [it] = [Item.map f it] := rfl
 

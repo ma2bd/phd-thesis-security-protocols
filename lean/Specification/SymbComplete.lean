@@ -101,6 +101,15 @@ theorem itemOk_eq_proj (i : ι) (Γ : CSystem S α ι) {τ : S.Srt} (u v : Val S
   simp only [ItemOk, ← fo_map, isubst_proj, Val.Eqv]
   exact ⟨fun h => h (), fun h _ => h⟩
 
+/-- Reading an equality constraint in one component, through a system with the same
+first-order solution. -/
+theorem itemOk_eq_proj' (i : ι) {Γ Δ : CSystem S α ι} {τ : S.Srt} (u v : Val S α ι τ)
+    (hfo : fo θ (csProj i Δ) = fo θ (csProj i Γ)) :
+    ItemOk E θ (csProj i Δ) (Item.eq (Val.map (fun _ : Unit => i) u)
+        (Val.map (fun _ : Unit => i) v)) ↔
+      Conv E (Val.isubst (fo θ Γ) u i) (Val.isubst (fo θ Γ) v i) := by
+  rw [ItemOk, hfo, ← itemOk_eq_proj i Γ u v, ItemOk]
+
 /-- Reading a disequality constraint in one component. -/
 theorem itemOk_neq_proj (i : ι) (Γ : CSystem S α ι) {τ : S.Srt} (u v : Val S α ι τ) :
     ItemOk E θ (csProj i Γ) (Item.neq (Val.map (fun _ : Unit => i) u)

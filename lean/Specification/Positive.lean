@@ -92,79 +92,94 @@ and drops the condition altogether for the others. -/
 section Flip
 
 open Classical in
-/-- What one item becomes. -/
+/-- What one item becomes, once the decision has been taken. -/
 noncomputable def flipItem (p : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop) :
     Item S α ι → List (Item S α ι)
   | .neq u v => if p _ u v then [Item.eq u v] else []
   | it => [it]
 
-/-- What the system becomes. -/
-noncomputable def csFlip (p : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop)
-    (Γ : CSystem S α ι) : CSystem S α ι := Γ.flatMap (flipItem p)
+variable {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
 
-variable {p : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+/-- What the system becomes: at each disequality the decision is taken with the prefix in
+hand, which is what the run has when the rule (test-2) fires. -/
+noncomputable def csFlipFrom (p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop)
+    (pre : CSystem S α ι) : CSystem S α ι → CSystem S α ι
+  | [] => []
+  | it :: rest => flipItem (p pre) it ++ csFlipFrom p (pre ++ [it]) rest
+
+/-- The same, from the empty prefix. -/
+noncomputable def csFlip (p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop)
+    (Γ : CSystem S α ι) : CSystem S α ι := csFlipFrom p [] Γ
+
+@[simp] theorem flipItem_pub {q : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop} {τ : S.Srt}
+    (w : α τ) (t : Val S α ι τ) : flipItem q (Item.pub w t) = [Item.pub w t] := rfl
+
+@[simp] theorem flipItem_ded {q : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop} {τ : S.Srt}
+    (x : α τ) : flipItem q (Item.ded x : Item S α ι) = [Item.ded x] := rfl
+
+@[simp] theorem flipItem_eq {q : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop} {τ : S.Srt}
+    (u v : Val S α ι τ) : flipItem q (Item.eq u v) = [Item.eq u v] := rfl
+
+theorem flipItem_neq_pos {q : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop} {τ : S.Srt}
+    {u v : Val S α ι τ} (h : q τ u v) : flipItem q (Item.neq u v) = [Item.eq u v] := by
+  simp only [flipItem, ite_eq_left (by simpa using h)]
+
+theorem flipItem_neq_neg {q : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop} {τ : S.Srt}
+    {u v : Val S α ι τ} (h : ¬ q τ u v) : flipItem q (Item.neq u v) = [] := by
+  simp only [flipItem, ite_eq_right h]
+
+theorem csFlipFrom_append (pre Γ : CSystem S α ι) (it : Item S α ι) :
+    csFlipFrom p pre (Γ ++ [it]) =
+      csFlipFrom p pre Γ ++ flipItem (p (pre ++ Γ)) it := by
+  induction Γ generalizing pre with
+  | nil => simp [csFlipFrom]
+  | cons a rest ih =>
+    simp only [List.cons_append, csFlipFrom, ih, List.append_assoc, List.nil_append]
 
 @[simp] theorem csFlip_nil : csFlip p ([] : CSystem S α ι) = [] := rfl
 
 @[simp] theorem csFlip_append (Γ : CSystem S α ι) (it : Item S α ι) :
-    csFlip p (Γ ++ [it]) = csFlip p Γ ++ flipItem p it := by
-  simp [csFlip, List.flatMap_append]
-
-@[simp] theorem flipItem_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
-    flipItem p (Item.pub w t) = [Item.pub w t] := rfl
-
-@[simp] theorem flipItem_ded {τ : S.Srt} (x : α τ) :
-    flipItem p (Item.ded x : Item S α ι) = [Item.ded x] := rfl
-
-@[simp] theorem flipItem_eq {τ : S.Srt} (u v : Val S α ι τ) :
-    flipItem p (Item.eq u v) = [Item.eq u v] := rfl
-
-theorem flipItem_neq_pos {τ : S.Srt} {u v : Val S α ι τ} (h : p τ u v) :
-    flipItem p (Item.neq u v) = [Item.eq u v] := by
-  simp only [flipItem, ite_eq_left (by simpa using h)]
-
-theorem flipItem_neq_neg {τ : S.Srt} {u v : Val S α ι τ} (h : ¬ p τ u v) :
-    flipItem p (Item.neq u v) = [] := by
-  simp only [flipItem, ite_eq_right h]
+    csFlip p (Γ ++ [it]) = csFlip p Γ ++ flipItem (p Γ) it := by
+  simpa [csFlip] using csFlipFrom_append (p := p) [] Γ it
 
 @[simp] theorem csPars_csFlip (Γ : CSystem S α ι) : csPars (csFlip p Γ) = csPars Γ := by
   induction Γ using List.reverseRecOn with
   | nil => rfl
   | append_singleton Γ it ih =>
     cases it with
-    | pub w t => simp [csFlip_append, csPars_append, ih]
-    | ded x => simp [csFlip_append, csPars_append, ih]
-    | eq u v => simp [csFlip_append, csPars_append, ih]
+    | pub w t => simp [csPars_append, ih]
+    | ded x => simp [csPars_append, ih]
+    | eq u v => simp [csPars_append, ih]
     | neq u v =>
-      by_cases hp : p _ u v
-      · simp [csFlip_append, flipItem_neq_pos hp, csPars_append, ih]
-      · simp [csFlip_append, flipItem_neq_neg hp, ih]
+      by_cases hp : p Γ _ u v
+      · simp [flipItem_neq_pos hp, csPars_append, ih]
+      · simp [flipItem_neq_neg hp, ih]
 
 @[simp] theorem csDed_csFlip (Γ : CSystem S α ι) : csDed (csFlip p Γ) = csDed Γ := by
   induction Γ using List.reverseRecOn with
   | nil => rfl
   | append_singleton Γ it ih =>
     cases it with
-    | pub w t => simp [csFlip_append, csDed_append, ih]
-    | ded x => simp [csFlip_append, csDed_append, ih]
-    | eq u v => simp [csFlip_append, csDed_append, ih]
+    | pub w t => simp [csDed_append, ih]
+    | ded x => simp [csDed_append, ih]
+    | eq u v => simp [csDed_append, ih]
     | neq u v =>
-      by_cases hp : p _ u v
-      · simp [csFlip_append, flipItem_neq_pos hp, csDed_append, ih]
-      · simp [csFlip_append, flipItem_neq_neg hp, ih]
+      by_cases hp : p Γ _ u v
+      · simp [flipItem_neq_pos hp, csDed_append, ih]
+      · simp [flipItem_neq_neg hp, ih]
 
 @[simp] theorem csBound_csFlip (Γ : CSystem S α ι) : csBound (csFlip p Γ) = csBound Γ := by
   induction Γ using List.reverseRecOn with
   | nil => rfl
   | append_singleton Γ it ih =>
     cases it with
-    | pub w t => simp [csFlip_append, csBound_append, ih]
-    | ded x => simp [csFlip_append, csBound_append, ih]
-    | eq u v => simp [csFlip_append, csBound_append, ih]
+    | pub w t => simp [csBound_append, ih]
+    | ded x => simp [csBound_append, ih]
+    | eq u v => simp [csBound_append, ih]
     | neq u v =>
-      by_cases hp : p _ u v
-      · simp [csFlip_append, flipItem_neq_pos hp, csBound_append, ih]
-      · simp [csFlip_append, flipItem_neq_neg hp, ih]
+      by_cases hp : p Γ _ u v
+      · simp [flipItem_neq_pos hp, csBound_append, ih]
+      · simp [flipItem_neq_neg hp, ih]
 
 @[simp] theorem fo_csFlip [DecidableEq (Sigma α)] {θ : Subst S α α} (Γ : CSystem S α ι) :
     fo θ (csFlip p Γ) = fo θ Γ := by
@@ -177,7 +192,7 @@ theorem flipItem_neq_neg {τ : S.Srt} {u v : Val S α ι τ} (h : ¬ p τ u v) :
     | eq u v => rw [csFlip_append, flipItem_eq, fo_append_eq, fo_append_eq, ih]
     | neq u v =>
       rw [csFlip_append, fo_append_neq]
-      by_cases hp : p _ u v
+      by_cases hp : p Γ _ u v
       · rw [flipItem_neq_pos hp, fo_append_eq, ih]
       · rw [flipItem_neq_neg hp]
         simpa using ih
@@ -206,8 +221,7 @@ theorem NeqFrom_append {P : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ �
   induction Γ generalizing pre with
   | nil => simp [NeqFrom]
   | cons a rest ih =>
-    simp only [List.cons_append, NeqFrom, ih, List.append_assoc, List.nil_append,
-      and_assoc]
+    simp only [List.cons_append, NeqFrom, ih, List.append_assoc, List.nil_append, and_assoc]
 
 @[simp] theorem NeqAll_append
     {P : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
@@ -219,14 +233,27 @@ theorem NeqFrom_append {P : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ �
     {P : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop} :
     NeqAll P ([] : CSystem S α ι) := trivial
 
+theorem NeqAll_and {P Q R : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+    (h : ∀ Δ τ (u v : Val S α ι τ), P Δ τ u v → Q Δ τ u v → R Δ τ u v) {Γ : CSystem S α ι} :
+    NeqAll P Γ → NeqAll Q Γ → NeqAll R Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => exact fun _ _ => trivial
+  | append_singleton Γ it ih =>
+    simp only [NeqAll_append]
+    rintro ⟨hP, hPit⟩ ⟨hQ, hQit⟩
+    refine ⟨ih hP hQ, ?_⟩
+    cases it with
+    | neq u v => exact h Γ _ u v hPit hQit
+    | _ => trivial
+
 end Flip
 
 section FlipSol
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {θ : Subst S α α}
-  {p : ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+  {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
 
-/-- Both rewritings leave the parameters and the first-order solution alone, so an item asks
+/-- The rewriting leaves the parameters and the first-order solution alone, so an item asks
 the same of a solution before and after. -/
 theorem itemOk_csFlip (Γ : CSystem S α ι) (it : Item S α ι) :
     ItemOk E θ (csFlip p Γ) it ↔ ItemOk E θ Γ it :=
@@ -235,7 +262,7 @@ theorem itemOk_csFlip (Γ : CSystem S α ι) (it : Item S α ι) :
 /-- Dropping every disequality keeps the solutions: this is the system the run that omits
 all the (test-2) steps builds. -/
 theorem Sol.csFlipFalse {Γ : CSystem S α ι} (h : Sol E Γ θ) :
-    Sol E (csFlip (fun _ _ _ => False) Γ) θ := by
+    Sol E (csFlip (fun _ _ _ _ => False) Γ) θ := by
   induction Γ using List.reverseRecOn with
   | nil => simp
   | append_singleton Γ it ih =>
@@ -255,43 +282,140 @@ theorem Sol.csFlipFalse {Γ : CSystem S α ι} (h : Sol E Γ θ) :
       simpa using ih hΓ
 
 /-- Once the disequalities are gone, keeping some of them as equalities costs exactly those
-equalities. -/
+equalities, each read at its own prefix. -/
 theorem Sol_csFlip_iff {Γ : CSystem S α ι}
-    (hF : Sol E (csFlip (fun _ _ _ => False) Γ) θ) :
+    (hF : Sol E (csFlip (fun _ _ _ _ => False) Γ) θ) :
     Sol E (csFlip p Γ) θ ↔
-      NeqAll (fun Δ τ u v => p τ u v →
+      NeqAll (fun Δ τ u v => p Δ τ u v →
         Val.Eqv E (Val.isubst (fo θ Δ) u) (Val.isubst (fo θ Δ) v)) Γ := by
   induction Γ using List.reverseRecOn with
-  | nil => simp [csFlip]
+  | nil => simp
   | append_singleton Γ it ih =>
-    have hFΓ : Sol E (csFlip (fun _ _ _ => False) Γ) θ := by
+    have hFΓ : Sol E (csFlip (fun _ _ _ _ => False) Γ) θ := by
       cases it with
       | pub w t => exact (Sol_snoc.mp (by rwa [csFlip_append, flipItem_pub] at hF)).1
       | ded x => exact (Sol_snoc.mp (by rwa [csFlip_append, flipItem_ded] at hF)).1
       | eq u v => exact (Sol_snoc.mp (by rwa [csFlip_append, flipItem_eq] at hF)).1
       | neq u v => rwa [csFlip_append, flipItem_neq_neg (by simp), List.append_nil] at hF
-    have hitF : ∀ it' : Item S α ι, ItemOk E θ (csFlip (fun _ _ _ => False) Γ) it' ↔
-        ItemOk E θ (csFlip p Γ) it' := fun it' =>
-      (itemOk_csFlip Γ it').trans (itemOk_csFlip Γ it').symm
     cases it with
     | pub w t =>
       rw [csFlip_append, flipItem_pub, Sol_snoc, NeqAll_append, ih hFΓ]
       simp [NeqItem, ItemOk]
     | ded x =>
       rw [csFlip_append, flipItem_ded, Sol_snoc, NeqAll_append, ih hFΓ]
-      have : ItemOk E θ (csFlip p Γ) (Item.ded x) :=
-        (hitF _).mp (Sol_snoc.mp (by rwa [csFlip_append, flipItem_ded] at hF)).2
-      simp [NeqItem, this]
+      have hx : ItemOk E θ (csFlip p Γ) (Item.ded x) := by
+        rw [itemOk_csFlip, ← itemOk_csFlip (p := fun _ _ _ _ => False)]
+        exact (Sol_snoc.mp (by rwa [csFlip_append, flipItem_ded] at hF)).2
+      simp [NeqItem, hx]
     | eq u v =>
       rw [csFlip_append, flipItem_eq, Sol_snoc, NeqAll_append, ih hFΓ]
-      have : ItemOk E θ (csFlip p Γ) (Item.eq u v) :=
-        (hitF _).mp (Sol_snoc.mp (by rwa [csFlip_append, flipItem_eq] at hF)).2
-      simp [NeqItem, this]
+      have hx : ItemOk E θ (csFlip p Γ) (Item.eq u v) := by
+        rw [itemOk_csFlip, ← itemOk_csFlip (p := fun _ _ _ _ => False)]
+        exact (Sol_snoc.mp (by rwa [csFlip_append, flipItem_eq] at hF)).2
+      simp [NeqItem, hx]
     | neq u v =>
       rw [NeqAll_append]
-      by_cases hp : p _ u v
-      · rw [csFlip_append, flipItem_neq_pos hp, Sol_snoc, ih hFΓ, ItemOk,
-          fo_csFlip]
+      by_cases hp : p Γ _ u v
+      · rw [csFlip_append, flipItem_neq_pos hp, Sol_snoc, ih hFΓ, ItemOk, fo_csFlip]
+        simp [NeqItem, hp]
+      · rw [csFlip_append, flipItem_neq_neg hp, List.append_nil, ih hFΓ]
+        simp [NeqItem, hp]
+
+/-! ### The same, projection by projection -/
+
+theorem itemOk_proj_csFlip (i : ι) (Γ : CSystem S α ι) (it : Item S α Unit) :
+    ItemOk E θ (csProj i (csFlip p Γ)) it ↔ ItemOk E θ (csProj i Γ) it :=
+  ItemOk_congr (by rw [← fo_map, ← fo_map, fo_csFlip])
+    (by rw [csPars_csMap, csPars_csMap, csPars_csFlip]) it
+
+/-- What a projection of the system asks, over and above the system with every disequality
+dropped: exactly that each disequality holds in that component. -/
+theorem Sol_proj_iff_csFlipFalse (i : ι) {Γ : CSystem S α ι} :
+    Sol E (csProj i Γ) θ ↔ Sol E (csProj i (csFlip (fun _ _ _ _ => False) Γ)) θ ∧
+      NeqAll (fun Δ τ u v =>
+        ¬ Conv E (Val.isubst (fo θ Δ) u i) (Val.isubst (fo θ Δ) v i)) Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => simp
+  | append_singleton Γ it ih =>
+    cases it with
+    | pub w t =>
+      simp only [csProj, csMap_append, csMap_singleton, csFlip_append, flipItem_pub, Sol_snoc,
+        NeqAll_append, ih, Item.map, NeqItem,
+        itemOk_proj_csFlip (p := fun _ _ _ _ => False)]
+      tauto
+    | ded x =>
+      simp only [csProj, csMap_append, csMap_singleton, csFlip_append, flipItem_ded, Sol_snoc,
+        NeqAll_append, ih, Item.map, NeqItem,
+        itemOk_proj_csFlip (p := fun _ _ _ _ => False)]
+      tauto
+    | eq u v =>
+      simp only [csProj, csMap_append, csMap_singleton, csFlip_append, flipItem_eq, Sol_snoc,
+        NeqAll_append, ih, Item.map, NeqItem,
+        itemOk_proj_csFlip (p := fun _ _ _ _ => False)]
+      tauto
+    | neq u v =>
+      rw [csProj, csMap_append, csMap_singleton, Sol_snoc, ih, csFlip_append,
+        flipItem_neq_neg (by simp), List.append_nil, NeqAll_append, Item.map,
+        itemOk_neq_proj]
+      simp [NeqItem, Val.Neqv, and_assoc]
+
+theorem Sol_proj_csFlipFalse (i : ι) {Γ : CSystem S α ι} (h : Sol E (csProj i Γ) θ) :
+    Sol E (csProj i (csFlip (fun _ _ _ _ => False) Γ)) θ :=
+  ((Sol_proj_iff_csFlipFalse i).mp h).1
+
+/-- And what a projection of the flipped system asks: the flipped equalities, in that
+component. -/
+theorem Sol_proj_csFlip_iff (i : ι) {Γ : CSystem S α ι}
+    (hF : Sol E (csProj i (csFlip (fun _ _ _ _ => False) Γ)) θ) :
+    Sol E (csProj i (csFlip p Γ)) θ ↔
+      NeqAll (fun Δ τ u v => p Δ τ u v →
+        Conv E (Val.isubst (fo θ Δ) u i) (Val.isubst (fo θ Δ) v i)) Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => simp
+  | append_singleton Γ it ih =>
+    have hFΓ : Sol E (csProj i (csFlip (fun _ _ _ _ => False) Γ)) θ := by
+      cases it with
+      | pub w t =>
+        exact (Sol_snoc.mp (by
+          rwa [csFlip_append, flipItem_pub, csProj, csMap_append, csMap_singleton] at hF)).1
+      | ded x =>
+        exact (Sol_snoc.mp (by
+          rwa [csFlip_append, flipItem_ded, csProj, csMap_append, csMap_singleton] at hF)).1
+      | eq u v =>
+        exact (Sol_snoc.mp (by
+          rwa [csFlip_append, flipItem_eq, csProj, csMap_append, csMap_singleton] at hF)).1
+      | neq u v =>
+        rwa [csFlip_append, flipItem_neq_neg (by simp), List.append_nil] at hF
+    have hitF : ∀ it' : Item S α Unit, ItemOk E θ (csProj i (csFlip p Γ)) it' ↔
+        ItemOk E θ (csProj i (csFlip (fun _ _ _ _ => False) Γ)) it' := fun it' =>
+      (itemOk_proj_csFlip i Γ it').trans (itemOk_proj_csFlip i Γ it').symm
+    cases it with
+    | pub w t =>
+      rw [csFlip_append, flipItem_pub, csProj, csMap_append, csMap_singleton, Sol_snoc,
+        ih hFΓ, NeqAll_append]
+      simp [NeqItem, ItemOk, Item.map]
+    | ded x =>
+      rw [csFlip_append, flipItem_ded, csProj, csMap_append, csMap_singleton, Sol_snoc,
+        ih hFΓ, NeqAll_append]
+      have hx : ItemOk E θ (csProj i (csFlip p Γ)) (Item.ded x) := (hitF _).mpr
+        (Sol_snoc.mp (by
+          rwa [csFlip_append, flipItem_ded, csProj, csMap_append, csMap_singleton] at hF)).2
+      simp [NeqItem, hx, Item.map]
+    | eq u v =>
+      rw [csFlip_append, flipItem_eq, csProj, csMap_append, csMap_singleton, Sol_snoc,
+        ih hFΓ, NeqAll_append]
+      have hx : ItemOk E θ (csProj i (csFlip p Γ)) (Item.eq (Val.map (fun _ => i) u)
+          (Val.map (fun _ => i) v)) := (hitF _).mpr
+        (Sol_snoc.mp (by
+          rwa [csFlip_append, flipItem_eq, csProj, csMap_append, csMap_singleton] at hF)).2
+      simp [NeqItem, hx, Item.map]
+    | neq u v =>
+      rw [NeqAll_append]
+      by_cases hp : p Γ _ u v
+      · have hfo : fo θ (csProj i (csFlip p Γ)) = fo θ (csProj i Γ) := by
+          rw [← fo_map, ← fo_map, fo_csFlip]
+        rw [csFlip_append, flipItem_neq_pos hp, csProj, csMap_append, csMap_singleton,
+          Sol_snoc, ih hFΓ, Item.map, itemOk_eq_proj' (Γ := Γ) i u v hfo]
         simp [NeqItem, hp]
       · rw [csFlip_append, flipItem_neq_neg hp, List.append_nil, ih hFΓ]
         simp [NeqItem, hp]
