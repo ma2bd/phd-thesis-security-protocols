@@ -1544,7 +1544,28 @@ end FreshConsts
 
 section MayTest
 
-variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+variable [Kinds S] {E : Rules S α}
+
+/-- Proposition 3.6's may-test, after the receptions: the test Lemma 3.11's divergence exhibits,
+guarded so that it fires only when the same test *fails* with fresh public constants in place of the
+values published since the phase change. -/
+def dictTest {d : S.Op} (hd : S.arity d = 0) {τ : S.Srt} (Mu Mv Mu' Mv' : Val S α Unit τ) :
+    Proc S α Unit :=
+  .ite Mu Mv (.ite Mu' Mv' .nil (signalProc hd)) .nil
+
+/-- **The may-test reaches its emission**: the outer test succeeds, the inner one fails, and the
+signal is left running. -/
+theorem barb_dictTest [DecidableEq (Sigma α)] [DecidableEq S.Op] {d : S.Op}
+    (hd : S.arity d = 0) {τ : S.Srt}
+    {Mu Mv Mu' Mv' : Val S α Unit τ} (houter : Val.Eqv E Mu Mv) (hinner : Val.Neqv E Mu' Mv')
+    {N : Unit → Finset S.Op} {Pe Pa : Multiset (Proc S α Unit)} :
+    Barb E ⟨N, dictTest hd Mu Mv Mu' Mv' ::ₘ Pe, Pa⟩ (signalChan hd) := by
+  refine ⟨⟨N, signalProc hd ::ₘ Pe, Pa⟩,
+    .head (.test_true houter) (.single (.test_false hinner)), ?_⟩
+  exact ⟨signalProc hd, Multiset.mem_cons_self _ _, S.resSort d, fun _ => constTerm hd rfl,
+    fun _ => constTerm hd rfl, .nil, rfl, fun _ => Relation.EqvGen.refl _⟩
+
+variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
 
 /-- **Substituting fresh public constants for the values published since the phase change cannot
 make the test succeed.** Undoing the substitution sends it back to the second component of

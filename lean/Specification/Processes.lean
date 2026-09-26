@@ -201,6 +201,18 @@ theorem exists_fresh_pubConsts (hinf : PubConstsInfinite S)
 /-- A public term: neither names nor private symbols occur in it (§3.1.1). -/
 def PubTerm {τ : S.Srt} (t : Term S α τ) : Prop := ∀ f, Occurs f t → Kinds.Pub f
 
+/-- Substituting public terms into a public term. -/
+theorem PubTerm.subst {τ : S.Srt} {t : Term S α τ} (ht : PubTerm t) {θ : Subst S α α}
+    (hθ : ∀ (υ : S.Srt) (w : α υ), PubTerm (θ υ w)) : PubTerm (t.subst θ) := by
+  induction t with
+  | var x => exact hθ _ x
+  | app f hf ts ih =>
+    intro h hh
+    rw [Term.subst_app] at hh
+    rcases hh.app_inv with rfl | ⟨i, hi⟩
+    · exact ht _ (Occurs.head hf ts)
+    · exact ih i (fun m hm => ht m (Occurs.arg ts i hm)) h hi
+
 /-- A variable is a public term. -/
 theorem pubTerm_var {τ : S.Srt} (x : α τ) : PubTerm (Term.var x : Term S α τ) := fun _ hf => by
   cases hf
