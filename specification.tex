@@ -2928,8 +2928,8 @@ $\neq^?_E$ des symboles binaires (en notation infixe)% , destinés à réprésen
   \begin{enumerate}[(i)]
   \item pour tout $X \cded x$ dans $\calC$, $(X \theta)[t_1 \lambda,
     \ldots, t_{\ar(X)} \lambda] = x \lambda$;
-  \item pour $s =_E^? s'$ dans $\calC$, $s_j \lambda =_E s'_j \lambda$;
-  \item pour $s \neq_E^? s'$ dans $\calC$, $s_j \lambda \neq_E s'_j \lambda$.
+  \item pour $s =_E^? s'$ dans $\calC$, $s \lambda =_E s' \lambda$;
+  \item pour $s \neq_E^? s'$ dans $\calC$, $s \lambda \neq_E s' \lambda$.
   \end{enumerate}
   La substitution partielle $\lambda$ est appelée \emph{solution au
     premier ordre de $\Sigma$ associée à $\theta$}.
@@ -3177,10 +3177,9 @@ problèmes précédents sur les systèmes de contraintes de l'intrus.
     $\lambda'$ la solution au premier ordre associée. La substitution
     partielle $\theta = \theta'|_{\var^2(\Sigma)}$ est
     solution de $\top(\Sigma)$, donc également de $\Sigma$ par
-    hypothèse. Sachant que les systèmes $\top(\Sigma)$ et $\lambda$ ne
-    diffèrent que par les contraintes d'égalité et de
-    différence. $\theta$ admet la même solution au premier ordre
-    $\lambda$ dans $\top(\Sigma)$ et $\Sigma$. On en déduit que
+    hypothèse. Les systèmes $\top(\Sigma)$ et $\Sigma$ ne différant que
+    par les contraintes d'égalité et de différence, $\theta$ admet la même
+    solution au premier ordre $\lambda$ dans l'un et dans l'autre. On en déduit que
     $\lambda'$ est également solution au premier ordre de $\theta'$
     dans $\Sigma'$.
     
@@ -3546,7 +3545,7 @@ c'est-à-dire ont les mêmes ensembles de solutions (éventuellement vides).
     \inst \calJ$ et $\calI \uparrow_o$.
 
   \item Si $\calJ$ est cohérente et $\calJ \rightarrow_s \calJ'$, alors
-    alors l'une condition suivante au moins est vérifiée:
+    l'une au moins des conditions suivantes est vérifiée:
     \begin{enumerate}[(a)]
     \item il existe une configuration double étendue $\calI$ telle que
       $\calI \inst \calJ$ et $\calI \uparrow_o$
@@ -3562,7 +3561,7 @@ c'est-à-dire ont les mêmes ensembles de solutions (éventuellement vides).
   \begin{enumerate}[(1)]
   \item Supposons $\calJ$ cohérente et $\calJ \uparrow_s$. Il existe
     donc un type $\tau$, des variables $X,Y,x,y \not\in\var(\calC)$ de
-    sorte $\tau$ et d'arité $\ar(X)=\ar(Y)=\maxar(\calC)$, et une
+    sorte $\tau$ et d'arité $\ar(X)=\ar(Y)=|\Phi|$, et une
     substitution partielle close $\theta'$ tels que, étant donné
     $\Sigma' = \Phi; \calC \cup \{ X \cded x,\, Y\cded y,\, x=^?_E
     y\}$, $\theta'$ est (par exemple) solution de $\fst(\Sigma')$
@@ -3663,7 +3662,7 @@ c'est-à-dire ont les mêmes ensembles de solutions (éventuellement vides).
         système double $\Sigma'$.
      
         Soit $\theta = \theta'|_{\var^2(\calC)}$ et $\lambda
-        = \lambda'|_{\var^2(\calC)}$. Dans la mesure où
+        = \lambda'|_{\var^1(\calC)}$. Dans la mesure où
         $y,Y,z,Z \not\in\var(\calC)$, $\lambda$ est la solution au
         premier ordre associée à $\theta$ dans $\Sigma=\Phi;\,\calC$.
    
@@ -3720,8 +3719,8 @@ symbolique.
   le lemme de correction locale (lemme~\ref{lem:corr_loc_symb})
   implique l'existence d'une configuration double étendue $\calI$
   telle que $\calI \Uparrow_o$ et $\calI \inst \calJ(\calK)$. Or
-  $\calJ(\calK) = \emptyset; \{\calK\}; \emptyset; \emptyset;
-  \emptyset$. On a donc $\calI(\calK) = \calI \Uparrow_o$.
+  $\calJ(\calK) = \calK;\, \emptyset;\, \emptyset$. On a donc
+  $\calI(\calK) = \calI \Uparrow_o$.
 \end{dem}
 
 \section{\texorpdfstring{\sloppy}{}Décidabilité de la diff-équivalence pour les processus finis}
