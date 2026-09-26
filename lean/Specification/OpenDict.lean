@@ -1749,4 +1749,55 @@ theorem exists_barb_of_openDivergesStar (hinf : PubConstsInfinite S) (hfreenm : 
 
 end MayTest
 
+/-! ## Why the may-test cannot fire on the second projection
+
+`¬ Barb E (L' | P₂*) d` is a statement about *every* run of a **closed** system, so none of §3.3's
+theorems reach it: they are all statements modulo an arbitrary attacker, and with an attacker the
+emission really is reachable — an attacker offering `c₀` on `c` after the phase change makes the
+test fire. What it rests on instead is the shape of what a phase change of `P₂*` can promote: since
+`P = C[Q]` is in one phase, the only thing behind its `\pwait` is `new x. c̄⟨x⟩`, so every value the
+attacker receives on `c` after the phase change is a name the `new` has just created.
+-/
+
+section SndPhase
+
+variable [Kinds S] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
+
+/-- What a phase change of `P₂*` promotes, after any number of steps: the publication on `c` of the
+name its `new` creates, before or after the creation, or the empty process the publication leaves
+behind. This is `StarEmitting` with the `diff` stripped out, on the second projection. -/
+inductive SndEmitting {c : S.Op} (hc : S.arity c = 0) {τ₀ : S.Srt} (x : α τ₀) :
+    Proc S α Unit → Prop
+  | /-- The publication is over. -/
+    nil : SndEmitting hc x .nil
+  | /-- The name is still to be created. -/
+    new : SndEmitting hc x
+      (.new x (.output (fun _ => constTerm hc rfl) (fun _ => Term.var x) .nil))
+  | /-- The name has been created. -/
+    out {n : S.Op} (hn : Kinds.Nm n) (hτ : S.resSort n = τ₀) :
+      SndEmitting hc x
+        (.output (fun _ => constTerm hc rfl) (fun _ => nameTerm hn hτ) .nil)
+
+/-- Such a process can only emit. -/
+theorem SndEmitting.onlyEmits (hpub : Kinds.Pub c) {Q : Proc S α Unit}
+    (h : SndEmitting hc x Q) : Q.OnlyEmits := by
+  cases h with
+  | nil => trivial
+  | new => exact ⟨deducible_constTerm hc hpub _, trivial⟩
+  | out => exact ⟨deducible_constTerm hc hpub _, trivial⟩
+
+/-- And whatever it emits is a name. -/
+theorem SndEmitting.isName {Q : Proc S α Unit} (h : SndEmitting hc x Q) {υ σ' : S.Srt}
+    {u : Val S α Unit υ} {t : Val S α Unit σ'} {R : Proc S α Unit}
+    (heq : Q = .output u t R) :
+    ∃ (n : S.Op) (hn : Kinds.Nm n) (hτ : S.resSort n = σ'), t = fun _ => nameTerm hn hτ := by
+  cases h with
+  | nil => exact absurd heq (by simp)
+  | new => exact absurd heq (by simp)
+  | @out n hn hτ =>
+    cases heq
+    exact ⟨n, hn, hτ, rfl⟩
+
+end SndPhase
+
 end Specification
