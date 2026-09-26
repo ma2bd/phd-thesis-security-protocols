@@ -628,10 +628,37 @@ publique libre fraîche"*, but freshness alone gives nothing — Corollary 2.4 n
 *produced* by the construction rather than handed to it, and in a degenerate theory the proposition
 is vacuous because nothing diverges.
 
-What remains is the run invariant itself: the states of `L' | P₂*`, with the attacker's residual
-carrying the values it has received, the reception clause quantified over the names the protocol can
-supply, and the guarded test's two clauses (`Eqv A B → Eqv A' B'` at the outer test, `Eqv A' B'` at
-the inner one) — from which `conv_subst_replaceConsts` gives that the else branch is never taken.
+### The run invariant of the negative half
+
+`DictRun.not_barb` now proves what the sketch asserts in one line: **no run of `L′ | P₂*` signals.**
+The invariant has two phases. `DictPreInv` says that every running process is either the protocol —
+which avoids `d` and whose every `\pwait` hides the publication `new x. c̄⟨x⟩` (`SndWaits`) — or a
+state `DictPre` of the may-test, a chain of prefixes whose `\pwait` hides a state `DictPost` of the
+second phase. `DictPostInv` says that after the phase change every process publishes a name
+(`SndEmitting`) or is a `DictPost` state, and that nothing waits, so the phase cannot change twice.
+`DictPost` carries the only thing the argument needs of the guarded test — that the outer sides
+agreeing forces the inner ones to (`DictPost.ite_true`) — so the else branch that signals is never
+reached.
+
+Two things this made explicit that the thesis does not mention.
+
+* The invariant of the second phase **cannot be stated with the bare implication alone**. A reception
+  substitutes into the test, and an implication between two `=ᴱ` statements is not stable under
+  substitution: the reception clause has to be quantified over the names the protocol can supply, and
+  the replacement that justifies the implication has to be rebuilt at each one. That is why
+  `DictPost.inp` quantifies over names rather than over values.
+* The argument needs the copies of the publication to publish **pairwise distinct** names. Were the
+  may-test to receive one name for two different fresh constants, the replacement relating the two
+  halves of its test would not be a function and the implication would genuinely fail — the test
+  would signal. `holdCount` records this: at most one process at a time holds a name created since
+  the phase change, which `(new)`'s freshness gives and which `DictPostInv.fresh` carries. Nothing
+  has to be said about the names already there at the phase change, which is why `SndEmitting` and
+  `DictPostInv` are indexed by that name context `N₀`.
+
+What is left of the negative half is the **establishment**: that the may-test the construction
+produces satisfies `DictPre`. This is where the bookkeeping the invariant was designed to avoid has
+to be done once — the pre-phase substitutions, which apply to both halves of the test alike, and the
+post-phase ones, which put a name where the inner half has a constant and so extend the replacement.
 
 The write-up follows once that is closed: Proposition 3.6's proof moves to §3.3 as a corollary of
 local soundness, both normal-form displays of the sketch go, the `new y₁ … new yₙ` goes with them —
