@@ -423,92 +423,120 @@ theorem Sol_proj_csFlip_iff (i : ι) {Γ : CSystem S α ι}
 
 end FlipSol
 
-/-! ## The symbolic semantics without (test-2) -/
+/-! ## The choice the corrected proof makes -/
 
-section Transitions
+section Choice
 
-variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+  {θ : Subst S α α}
 
-/-- The transitions of Table 3.9 with the rule (test-2) left out. -/
-inductive SymbTransitionPos : SymbConfig S α ι → SymbConfig S α ι → Prop
-  | /-- (nil). -/
-    nil {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {Γ : CSystem S α ι} :
-      SymbTransitionPos ⟨⟨N, .nil ::ₘ Pe, Pa⟩, Γ⟩ ⟨⟨N, Pe, Pa⟩, Γ⟩
-  | /-- (par). -/
-    par {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {P Q : Proc S α ι}
-      {Γ : CSystem S α ι} :
-      SymbTransitionPos ⟨⟨N, .par P Q ::ₘ Pe, Pa⟩, Γ⟩ ⟨⟨N, P ::ₘ Q ::ₘ Pe, Pa⟩, Γ⟩
-  | /-- (repl). -/
-    repl {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {P : Proc S α ι}
-      {Γ : CSystem S α ι} :
-      SymbTransitionPos ⟨⟨N, .repl P ::ₘ Pe, Pa⟩, Γ⟩ ⟨⟨N, P ::ₘ .repl P ::ₘ Pe, Pa⟩, Γ⟩
-  | /-- (comm). -/
-    comm {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {τ υ : S.Srt}
-      {u v : Val S α ι τ} {x : α υ} {t : Val S α ι υ} {P Q : Proc S α ι}
-      {Γ : CSystem S α ι} :
-      SymbTransitionPos ⟨⟨N, .input u x P ::ₘ .output v t Q ::ₘ Pe, Pa⟩, Γ⟩
-        ⟨⟨N, P.substVar x t ::ₘ Q ::ₘ Pe, Pa⟩, Γ ++ [.eq u v]⟩
-  | /-- (test-1). -/
-    test_true {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {τ : S.Srt}
-      {u v : Val S α ι τ} {P Q : Proc S α ι} {Γ : CSystem S α ι} :
-      SymbTransitionPos ⟨⟨N, .ite u v P Q ::ₘ Pe, Pa⟩, Γ⟩ ⟨⟨N, P ::ₘ Pe, Pa⟩, Γ ++ [.eq u v]⟩
-  | /-- (new). -/
-    new {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {τ : S.Srt} {x : α τ}
-      {P : Proc S α ι} {Γ : CSystem S α ι} {n : S.Op} (hn : Kinds.Nm n)
-      (hτ : S.resSort n = τ) (hfresh : ∀ i, n ∉ N i) :
-      SymbTransitionPos ⟨⟨N, .new x P ::ₘ Pe, Pa⟩, Γ⟩
-        ⟨⟨fun i => insert n (N i), P.substVar x (fun _ => nameTerm hn hτ) ::ₘ Pe, Pa⟩, Γ⟩
-  | /-- (wait). -/
-    wait {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {P : Proc S α ι}
-      {Γ : CSystem S α ι} :
-      SymbTransitionPos ⟨⟨N, .wait P ::ₘ Pe, Pa⟩, Γ⟩ ⟨⟨N, Pe, P ::ₘ Pa⟩, Γ⟩
-  | /-- (next). -/
-    next {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {Γ : CSystem S α ι}
-      (h : Pa ≠ 0) : SymbTransitionPos ⟨⟨N, Pe, Pa⟩, Γ⟩ ⟨⟨N, Pa, 0⟩, Γ⟩
-  | /-- (recv). -/
-    recv {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {τ υ : S.Srt}
-      {u : Val S α ι τ} {x y : α υ} {z : α τ} {P : Proc S α ι} {Γ : CSystem S α ι}
-      (hy : (⟨υ, y⟩ : Sigma α) ∉ csBound Γ) (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ)
-      (hyz : (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩)
-      (hyb : (⟨υ, y⟩ : Sigma α) ∉ PreConfig.boundVars ⟨N, .input u x P ::ₘ Pe, Pa⟩)
-      (hzb : (⟨τ, z⟩ : Sigma α) ∉ PreConfig.boundVars ⟨N, .input u x P ::ₘ Pe, Pa⟩) :
-      SymbTransitionPos ⟨⟨N, .input u x P ::ₘ Pe, Pa⟩, Γ⟩
-        ⟨⟨N, P.substVar x (fun _ => .var y) ::ₘ Pe, Pa⟩,
-          Γ ++ [.ded y, .ded z, .eq (fun _ => .var z) u]⟩
-  | /-- (send). -/
-    send {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)} {τ υ : S.Srt}
-      {u : Val S α ι τ} {t : Val S α ι υ} {z : α τ} {w : α υ} {Q : Proc S α ι}
-      {Γ : CSystem S α ι}
-      (hz : (⟨τ, z⟩ : Sigma α) ∉ csBound Γ) (hw : (⟨υ, w⟩ : Sigma α) ∉ csBound Γ)
-      (hzw : (⟨τ, z⟩ : Sigma α) ≠ ⟨υ, w⟩)
-      (hzb : (⟨τ, z⟩ : Sigma α) ∉ PreConfig.boundVars ⟨N, .output u t Q ::ₘ Pe, Pa⟩)
-      (hwb : (⟨υ, w⟩ : Sigma α) ∉ PreConfig.boundVars ⟨N, .output u t Q ::ₘ Pe, Pa⟩) :
-      SymbTransitionPos ⟨⟨N, .output u t Q ::ₘ Pe, Pa⟩, Γ⟩
-        ⟨⟨N, Q ::ₘ Pe, Pa⟩, Γ ++ [.ded z, .eq (fun _ => .var z) u, .pub w t]⟩
+theorem NeqAll_of_forall {P : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+    (h : ∀ Δ (τ : S.Srt) (u v : Val S α ι τ), P Δ τ u v) (Γ : CSystem S α ι) : NeqAll P Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => trivial
+  | append_singleton Γ it ih =>
+    refine NeqAll_append Γ it |>.mpr ⟨ih, ?_⟩
+    cases it with
+    | neq u v => exact h Γ _ u v
+    | _ => trivial
 
-/-- `→spos*`. -/
-abbrev SymbTransitionsPos : SymbConfig S α ι → SymbConfig S α ι → Prop :=
-  Relation.ReflTransGen (SymbTransitionPos (S := S) (α := α) (ι := ι))
+/-- S-equivalence with the recipe conditions factored out: they hold on both sides or on
+neither, so a failure is a failure of the other two conjuncts. -/
+theorem not_sEquiv_of_ne {Γ : CSystem S α Bool} {τ₀ : S.Srt} {M N : Term S α τ₀}
+    (hM : Recipe Γ M) (hN : Recipe Γ N)
+    (h : ¬ ((Sol E (csProj true Γ) θ ∧
+          Conv E (dsubst (fo θ Γ) M true) (dsubst (fo θ Γ) N true)) ↔
+        (Sol E (csProj false Γ) θ ∧
+          Conv E (dsubst (fo θ Γ) M false) (dsubst (fo θ Γ) N false)))) :
+    ¬ SEquiv E (csFst Γ) (csSnd Γ) := by
+  intro hSe
+  have key := SEquiv_iff.mp hSe τ₀ M N θ
+  simp only [Recipe_csProj, csFst, csSnd, ← fo_map, dsubst_mapSubst, eqv_proj_iff] at key
+  refine h ⟨fun hx => ?_, fun hx => ?_⟩
+  · have := key.mp ⟨hx.1, hM, hN, hx.2⟩
+    exact ⟨this.1, this.2.2.2⟩
+  · have := key.mpr ⟨hx.1, hM, hN, hx.2⟩
+    exact ⟨this.1, this.2.2.2⟩
 
-/-- A (test-2)-free step is a step. -/
-theorem SymbTransitionPos.toSymbTransition {J J' : SymbConfig S α ι}
-    (h : SymbTransitionPos J J') : SymbTransition J J' := by
-  cases h with
-  | nil => exact .nil
-  | par => exact .par
-  | repl => exact .repl
-  | comm => exact .comm
-  | test_true => exact .test_true
-  | new hn hτ hfresh => exact .new hn hτ hfresh
-  | wait => exact .wait
-  | next h => exact .next h
-  | recv hy hz hyz hyb hzb => exact .recv hy hz hyz hyb hzb
-  | send hz hw hzw hzb hwb => exact .send hz hw hzw hzb hwb
+/-- And conversely, what the failure of S-equivalence gives. -/
+theorem exists_ne_of_not_sEquiv {Γ : CSystem S α Bool}
+    (hdiv : ¬ SEquiv E (csFst Γ) (csSnd Γ)) :
+    ∃ (τ₀ : S.Srt) (M N : Term S α τ₀) (θ : Subst S α α), Recipe Γ M ∧ Recipe Γ N ∧
+      ¬ ((Sol E (csProj true Γ) θ ∧
+            Conv E (dsubst (fo θ Γ) M true) (dsubst (fo θ Γ) N true)) ↔
+          (Sol E (csProj false Γ) θ ∧
+            Conv E (dsubst (fo θ Γ) M false) (dsubst (fo θ Γ) N false))) := by
+  rw [SEquiv_iff] at hdiv
+  obtain ⟨τ₀, hτ⟩ := Classical.not_forall.mp hdiv
+  obtain ⟨M, hM'⟩ := Classical.not_forall.mp hτ
+  obtain ⟨N, hN'⟩ := Classical.not_forall.mp hM'
+  obtain ⟨θ', hne⟩ := Classical.not_forall.mp hN'
+  simp only [Recipe_csProj, csFst, csSnd, ← fo_map, dsubst_mapSubst, eqv_proj_iff] at hne
+  have hRM : Recipe Γ M := by
+    by_contra hc
+    exact hne ⟨fun hx => absurd hx.2.1 hc, fun hx => absurd hx.2.1 hc⟩
+  have hRN : Recipe Γ N := by
+    by_contra hc
+    exact hne ⟨fun hx => absurd hx.2.2.1 hc, fun hx => absurd hx.2.2.1 hc⟩
+  refine ⟨τ₀, M, N, θ', hRM, hRN, fun hiff => hne ⟨fun hx => ?_, fun hx => ?_⟩⟩
+  · have := hiff.mp ⟨hx.1, hx.2.2.2⟩
+    exact ⟨this.1, hRM, hRN, this.2⟩
+  · have := hiff.mpr ⟨hx.1, hx.2.2.2⟩
+    exact ⟨this.1, hRM, hRN, this.2⟩
 
-/-- `⇑spos`: a (test-2)-free run to a divergent configuration. -/
-def SymbDivergesStarPos (E : Rules S α) (J : SymbConfig S α Bool) : Prop :=
-  ∃ J', SymbTransitionsPos J J' ∧ SymbDiverges E J'
+/-- **The choice the corrected proof of Theorem 3.17(2) makes.** If the two projections of a
+system are not S-equivalent, then neither are those of a system obtained by turning each of
+its disequalities either into the corresponding equality or into nothing — and the predicate
+that decides which is read off the solution that separates the two projections. -/
+theorem exists_csFlip_not_sEquiv {Γ : CSystem S α Bool}
+    (hdiv : ¬ SEquiv E (csFst Γ) (csSnd Γ)) :
+    ∃ p, ¬ SEquiv E (csFst (csFlip p Γ)) (csSnd (csFlip p Γ)) := by
+  obtain ⟨τ₀, M, N, θ, hM, hN, hne⟩ := exists_ne_of_not_sEquiv hdiv
+  set C : Bool → Prop :=
+    fun i => Conv E (dsubst (fo θ Γ) M i) (dsubst (fo θ Γ) N i) with hC
+  set pF : CSystem S α Bool → ∀ τ : S.Srt, Val S α Bool τ → Val S α Bool τ → Prop :=
+    fun _ _ _ _ => False with hpF
+  have hMf : ∀ p, Recipe (csFlip p Γ) M := fun p => by
+    rw [Recipe, csPars_csFlip]; exact hM
+  have hNf : ∀ p, Recipe (csFlip p Γ) N := fun p => by
+    rw [Recipe, csPars_csFlip]; exact hN
+  -- a uniform way to conclude, from a component that is solved and one that is not
+  have concl : ∀ (p : CSystem S α Bool → ∀ τ : S.Srt, Val S α Bool τ → Val S α Bool τ → Prop)
+      (i j : Bool), i ≠ j → (Sol E (csProj i (csFlip p Γ)) θ ∧ C i) →
+      ¬ (Sol E (csProj j (csFlip p Γ)) θ ∧ C j) →
+      ∃ q, ¬ SEquiv E (csFst (csFlip q Γ)) (csSnd (csFlip q Γ)) := by
+    intro p i j hij hi hj
+    refine ⟨p, not_sEquiv_of_ne (θ := θ) (hMf p) (hNf p) ?_⟩
+    simp only [fo_csFlip, ← hC]
+    cases i <;> cases j <;> simp_all
+  -- the component in which the separating solution works
+  have main : ∀ i j : Bool, i ≠ j → (Sol E (csProj i Γ) θ ∧ C i) →
+      ¬ (Sol E (csProj j Γ) θ ∧ C j) →
+      ∃ q, ¬ SEquiv E (csFst (csFlip q Γ)) (csSnd (csFlip q Γ)) := by
+    rintro i j hij ⟨hSoli, hCi⟩ hnj
+    have hFi : Sol E (csProj i (csFlip pF Γ)) θ := Sol_proj_csFlipFalse i hSoli
+    by_cases hCj : C j
+    · have hnSolj : ¬ Sol E (csProj j Γ) θ := fun h => hnj ⟨h, hCj⟩
+      by_cases hFj : Sol E (csProj j (csFlip pF Γ)) θ
+      · -- keep as equalities the disequalities that hold in the other component
+        set q : CSystem S α Bool → ∀ τ : S.Srt, Val S α Bool τ → Val S α Bool τ → Prop :=
+          fun Δ _ u v => Conv E (Val.isubst (fo θ Δ) u j) (Val.isubst (fo θ Δ) v j) with hq
+        refine concl q j i hij.symm ⟨?_, hCj⟩ ?_
+        · exact (Sol_proj_csFlip_iff j hFj).mpr (NeqAll_of_forall (fun _ _ _ _ h => h) Γ)
+        · rintro ⟨hcon, -⟩
+          have h1 := (Sol_proj_csFlip_iff i hFi).mp hcon
+          have h2 := ((Sol_proj_iff_csFlipFalse i).mp hSoli).2
+          have h3 : NeqAll (fun Δ (_ : S.Srt) u v =>
+              ¬ Conv E (Val.isubst (fo θ Δ) u j) (Val.isubst (fo θ Δ) v j)) Γ :=
+            NeqAll_and (fun _ _ _ _ hA hB hc => hB (hA hc)) h1 h2
+          exact hnSolj ((Sol_proj_iff_csFlipFalse j).mpr ⟨hFj, h3⟩)
+      · exact concl pF i j hij ⟨hFi, hCi⟩ fun h => hFj h.1
+    · exact concl pF i j hij ⟨hFi, hCi⟩ fun h => hCj h.2
+  by_cases hAt : Sol E (csProj true Γ) θ ∧ C true
+  · exact main true false (by simp) hAt fun hB => hne ⟨fun _ => hB, fun _ => hAt⟩
+  · have hB : Sol E (csProj false Γ) θ ∧ C false := by
+      by_contra hc
+      exact hne ⟨fun hx => absurd hx hAt, fun hx => absurd hx hc⟩
+    exact main false true (by simp) hB hAt
 
-end Transitions
-
-end Specification
+end Choice
