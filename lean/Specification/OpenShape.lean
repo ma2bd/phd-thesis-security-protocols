@@ -407,15 +407,14 @@ variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [Nonempty ι] {E 
 `ū⟨v⟩`, `u(x)` and `\pwait` prefixes ending in `0`, in a test, or in the broadcast of a fresh
 name. Together with `exists_next_of_divergesStar` — which forces one of those prefixes to be a
 `\pwait` when `𝒦` is `P*` — this is the shape Lemma 3.11 asks for. -/
-theorem exists_shaped_attacker [Finite ι] (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+theorem exists_shaped_attacker [Finite ι] (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
     {K : PreConfig S α ι} (hsimple : K.SimpleNames) (hcl : K.AllClosed) (hnm : K.AllNamesIn)
     {L : PreConfig S α Unit} (hL : L.Public) (hLcl : (L.map fun _ : ι => ()).AllClosed)
     (h : DivergesStar E ((L.map fun _ : ι => ()).comp K)) :
     ∃ M : Proc S α Unit, M.Closed ∧ M.Public ∧ AttackerShape M ∧
       DivergesStar E ((⟨fun _ => ∅, {M.map fun _ : ι => ()}, 0⟩ : PreConfig S α ι).comp K) :=
   exists_attacker_of_openDivergesStar hsimple hcl
-    ((divergesStar_iff_openDivergesStar hinf hfreenm hpubfree hsimple hcl hnm).mp
+    ((divergesStar_iff_openDivergesStar hinf hfreenm hsimple hcl hnm).mp
       ⟨L, hL, hLcl, h⟩)
 
 end Shape

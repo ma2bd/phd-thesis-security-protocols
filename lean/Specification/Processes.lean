@@ -148,42 +148,51 @@ theorem exists_fresh_name (F : Finset S.Op) (τ : S.Srt) :
   exact ⟨n.1, n.2.1, n.2.2, fun hc => hn (Finset.mem_preimage.mpr hc)⟩
 
 /-- §3.1.1's remaining assumption, made "pour des raisons techniques": `ℱpub` contains
-infinitely many constants of each sort. It is not a field of `Kinds` because nothing up to
+infinitely many *free* constants of each sort. It is not a field of `Kinds` because nothing up to
 §3.3.1 uses it — the relation `≼pub_n` of §3.3.2 is where it becomes necessary — and because the
-signatures of the examples need not satisfy it. -/
-def PubConstsInfinite (S : Signature) [Kinds S] : Prop :=
-  ∀ τ : S.Srt, Infinite {f : S.Op // Kinds.Pub f ∧ S.arity f = 0 ∧ S.resSort f = τ}
+signatures of the examples need not satisfy it.
 
-/-- Under that assumption a public constant of a given sort can always be chosen fresh, which
+Freeness is part of the assumption, exactly as §3.1.1 states it: the constants the proofs choose
+fresh stand in for values they must be able to replace, which is Proposition 2.5, and that asks
+those constants to be free. Nothing asks the *other* public constants to be free. -/
+def FreeConstsInfinite (E : Rules S α) : Prop :=
+  ∀ τ : S.Srt,
+    Infinite {f : S.Op // Kinds.Pub f ∧ S.arity f = 0 ∧ S.resSort f = τ ∧ FreeSem E f}
+
+/-- Under that assumption a free public constant of a given sort can always be chosen fresh, which
 is what "une constante libre publique n'apparaissant pas dans `𝒦₁`" asks for. -/
-theorem exists_fresh_pubConst (hinf : PubConstsInfinite S) (F : Finset S.Op) (τ : S.Srt) :
-    ∃ c : S.Op, Kinds.Pub c ∧ S.arity c = 0 ∧ S.resSort c = τ ∧ c ∉ F := by
+theorem exists_fresh_freeConst {E : Rules S α} (hinf : FreeConstsInfinite E) (F : Finset S.Op)
+    (τ : S.Srt) :
+    ∃ c : S.Op, Kinds.Pub c ∧ S.arity c = 0 ∧ S.resSort c = τ ∧ FreeSem E c ∧ c ∉ F := by
   classical
   have := hinf τ
   obtain ⟨c, hc⟩ :=
     Infinite.exists_notMem_finset
-      (F.preimage (fun c : {f : S.Op // Kinds.Pub f ∧ S.arity f = 0 ∧ S.resSort f = τ} => c.1)
-        (fun a _ b _ hab => Subtype.ext hab))
-  exact ⟨c.1, c.2.1, c.2.2.1, c.2.2.2, fun hmem => hc (Finset.mem_preimage.mpr hmem)⟩
+      (F.preimage (fun c : {f : S.Op // Kinds.Pub f ∧ S.arity f = 0 ∧ S.resSort f = τ ∧
+          FreeSem E f} => c.1) (fun a _ b _ hab => Subtype.ext hab))
+  exact ⟨c.1, c.2.1, c.2.2.1, c.2.2.2.1, c.2.2.2.2,
+    fun hmem => hc (Finset.mem_preimage.mpr hmem)⟩
 
 /-- **One fresh public constant per variable**, of the right sort, pairwise distinct and outside a
 given finite set of symbols. This is what lets a public process stand in for a family of names it
 would otherwise have to create. -/
-theorem exists_fresh_pubConsts (hinf : PubConstsInfinite S)
+theorem exists_fresh_freeConsts {E : Rules S α} (hinf : FreeConstsInfinite E)
     (F : Finset S.Op) (c₀ : S.Op) (D : Finset (Sigma α)) :
     ∃ e : Sigma α → S.Op, (∀ z ∈ D, Kinds.Pub (e z) ∧ S.arity (e z) = 0 ∧
-        S.resSort (e z) = z.1 ∧ e z ∉ F) ∧ ∀ z ∈ D, ∀ w ∈ D, e z = e w → z = w := by
+        S.resSort (e z) = z.1 ∧ FreeSem E (e z) ∧ e z ∉ F) ∧
+      ∀ z ∈ D, ∀ w ∈ D, e z = e w → z = w := by
   classical
   induction D using Finset.induction_on with
   | empty => exact ⟨fun _ => c₀, by simp, by simp⟩
   | insert a s ha ih =>
     obtain ⟨e, he, hinj⟩ := ih
-    obtain ⟨c, hcpub, hcar, hcsort, hcF⟩ := exists_fresh_pubConst hinf (F ∪ s.image e) a.1
+    obtain ⟨c, hcpub, hcar, hcsort, hcfree, hcF⟩ :=
+      exists_fresh_freeConst hinf (F ∪ s.image e) a.1
     refine ⟨Function.update e a c, fun z hz => ?_, fun z hz w hw hzw => ?_⟩
     · by_cases hza : z = a
       · subst hza
         rw [Function.update_self]
-        exact ⟨hcpub, hcar, hcsort, fun hc => hcF (Finset.mem_union_left _ hc)⟩
+        exact ⟨hcpub, hcar, hcsort, hcfree, fun hc => hcF (Finset.mem_union_left _ hc)⟩
       · rw [Function.update_of_ne hza]
         exact he z ((Finset.mem_insert.mp hz).resolve_left hza)
     · by_cases hza : z = a <;> by_cases hwa : w = a

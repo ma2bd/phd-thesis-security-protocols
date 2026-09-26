@@ -1011,22 +1011,22 @@ theorem exists_waitShape_attacker (hpub : Kinds.Pub c) {K : PreConfig S α Bool}
 /-- **Lemma 3.11.** Whatever public *closed* configuration `ℒ` makes the double configuration of
 `P*` diverge, a single sequential public closed process of the shape
 `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` does too. -/
-theorem exists_waitShape_attacker_of_divergesStar (hinf : PubConstsInfinite S)
-    (hfreenm : FreeNames E) (hpubfree : ∀ d : S.Op, Kinds.Pub d → S.arity d = 0 → FreeSem E d)
+theorem exists_waitShape_attacker_of_divergesStar (hinf : FreeConstsInfinite E)
+    (hfreenm : FreeNames E)
     (hpub : Kinds.Pub c) {K : PreConfig S α Bool} (hsimple : K.SimpleNames) (hcl : K.AllClosed)
     (hnm : K.AllNamesIn) (hSI : StarInv hc x (ExtConfig.of K)) {L : PreConfig S α Unit}
     (hL : L.Public) (hLcl : (diag L).AllClosed) (h : DivergesStar E ((diag L).comp K)) :
     ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ WaitShape P ∧
       DivergesStar E ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α Bool).comp K) :=
   exists_waitShape_attacker hpub hcl hSI
-    ((divergesStar_iff_openDivergesStar hinf hfreenm hpubfree hsimple hcl hnm).mp
+    ((divergesStar_iff_openDivergesStar hinf hfreenm hsimple hcl hnm).mp
       ⟨L, hL, hLcl, h⟩)
 
 /-- **Lemma 3.11**, from the hypothesis it is stated with: if *some* public configuration makes
 the double configuration of `P*` diverge — which is what `fst(P*) ≉diff snd(P*)` says — then a
 single sequential one of the shape `C_L[\pwait. c(x₁) … c(xₙ). if u = v then 0 else 0]` does. -/
-theorem exists_waitShape_of_not_noDiv (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ d : S.Op, Kinds.Pub d → S.arity d = 0 → FreeSem E d) (hpub : Kinds.Pub c)
+theorem exists_waitShape_of_not_noDiv (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
+    (hpub : Kinds.Pub c)
     {K : PreConfig S α Bool} (hsimple : K.SimpleNames) (hcl : K.AllClosed)
     (hnm : K.AllNamesIn) (hSI : StarInv hc x (ExtConfig.of K)) (h : ¬ NoDiv E K) :
     ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ WaitShape P ∧
@@ -1035,7 +1035,7 @@ theorem exists_waitShape_of_not_noDiv (hinf : PubConstsInfinite S) (hfreenm : Fr
       DivergesStar E ((diag L).comp K) := by
     by_contra hcon
     exact h fun L hL hLcl hd => hcon ⟨L, hL, hLcl, hd⟩
-  exact exists_waitShape_attacker_of_divergesStar hinf hfreenm hpubfree hpub hsimple hcl hnm
+  exact exists_waitShape_attacker_of_divergesStar hinf hfreenm hpub hsimple hcl hnm
     hSI hL (by exact ⟨fun P hP => by
         obtain ⟨R, hR, rfl⟩ := Multiset.mem_map.mp hP
         exact Proc.ClosedIn.map _ (hLcl.1 R hR),
@@ -1074,8 +1074,8 @@ phase, and `x ∉ var(t)`. Two more come from the convention of §3.1.4 that the
 restricts *simple* names: the two projections of `P*` must mention the same names, which they do as
 soon as the names of the secret occur in the protocol. -/
 theorem exists_waitShape_of_not_hiddenOffline [∀ τ' : S.Srt, Infinite (α τ')] {E : Rules S α}
-    (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ d : S.Op, Kinds.Pub d → S.arity d = 0 → FreeSem E d) (hpub : Kinds.Pub c)
+    (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
+    (hpub : Kinds.Pub c)
     (hC : C.NoWait) (hQ : Q.NoWait) (hx : (⟨τ, x⟩ : Sigma α) ∉ (t ()).varFinset)
     (hclosed : (starProc hc C Q t x).Closed)
     (hnamesIn : (starProc hc C Q t x).NamesIn fun _ => procNames (starProc hc C Q t x).fst)
@@ -1084,7 +1084,7 @@ theorem exists_waitShape_of_not_hiddenOffline [∀ τ' : S.Srt, Infinite (α τ'
     ∃ P : Proc S α Unit, P.Closed ∧ P.Public ∧ WaitShape P ∧
       DivergesStar E ((⟨fun _ => ∅, {P.map fun _ => ()}, 0⟩ : PreConfig S α Bool).comp
         (starConfig hc C Q t x)) := by
-  refine exists_waitShape_of_not_noDiv hinf hfreenm hpubfree hpub (fun _ _ => rfl)
+  refine exists_waitShape_of_not_noDiv hinf hfreenm hpub (fun _ _ => rfl)
     ⟨fun P hP => ?_, by simp [starConfig]⟩ ⟨fun P hP => ?_, by simp [starConfig]⟩
     (starInv_starConfig hC hQ hx) (not_noDiv_starConfig hnames h)
   · obtain rfl := Multiset.mem_singleton.mp hP
@@ -1586,13 +1586,13 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 back to the value it stands for.** Proposition 3.6's test uses this where the thesis uses
 `new y₁ … new yₙ`: the attacker writes down constants §3.1.1 entitles it to instead of creating
 names, and `conv_replaceConsts` then undoes the substitution. -/
-theorem exists_fresh_subst_repl (hinf : PubConstsInfinite S) (F : Finset S.Op)
+theorem exists_fresh_subst_repl (hinf : FreeConstsInfinite E) (F : Finset S.Op)
     (D : Finset (Sigma α)) (val : ∀ z : Sigma α, Term S α z.1) :
     ∃ (θ : Subst S α α) (g : ∀ f : S.Op, Option (Term S α (S.resSort f))),
       (∀ z ∈ D, PubTerm (θ z.1 z.2) ∧ (θ z.1 z.2).varFinset = ∅ ∧
           replaceConsts g (θ z.1 z.2) = val z) ∧
       (∀ z : Sigma α, z ∉ D → θ z.1 z.2 = Term.var z.2) ∧
-      ∀ f, Replaced g f → f ∉ F ∧ Kinds.Pub f ∧ S.arity f = 0 := by
+      ∀ f, Replaced g f → f ∉ F ∧ FreeSem E f := by
   classical
   induction D using Finset.induction_on with
   | empty =>
@@ -1600,8 +1600,8 @@ theorem exists_fresh_subst_repl (hinf : PubConstsInfinite S) (F : Finset S.Op)
   | @insert a s ha ih =>
     obtain ⟨θ, g, hθ, hid, hdom⟩ := ih
     obtain ⟨aτ, aw⟩ := a
-    obtain ⟨c, hcpub, hcar, hcsort, hcF⟩ :=
-      exists_fresh_pubConst hinf (F ∪ s.biUnion fun z => termSymbols (θ z.1 z.2)) aτ
+    obtain ⟨c, hcpub, hcar, hcsort, hcfree, hcF⟩ :=
+      exists_fresh_freeConst hinf (F ∪ s.biUnion fun z => termSymbols (θ z.1 z.2)) aτ
     subst hcsort
     refine ⟨fun υ w => (Term.substVar aw (constTerm hcar rfl) υ w).subst θ,
       Specification.replUpdate g c (val ⟨_, aw⟩), fun z hz => ?_, fun z hz => ?_, fun f hf => ?_⟩
@@ -1626,7 +1626,7 @@ theorem exists_fresh_subst_repl (hinf : PubConstsInfinite S) (F : Finset S.Op)
       rw [Term.substVar_of_ne _ _ _ hne, Term.subst_var]
       exact hid z fun hc => hz (Finset.mem_insert_of_mem hc)
     · rcases Specification.replaced_replUpdate hf with rfl | hf'
-      · exact ⟨fun hc => hcF (Finset.mem_union_left _ hc), hcpub, hcar⟩
+      · exact ⟨fun hc => hcF (Finset.mem_union_left _ hc), hcfree⟩
       · exact hdom f hf'
 
 end FreshConsts
@@ -1635,6 +1635,51 @@ end FreshConsts
 /-! ## The may-test fires on the first component and not on the second -/
 
 section MayTest
+
+/-- **Substituting fresh public constants for the values published since the phase change cannot
+make the test succeed.** Undoing the substitution sends it back to the second component of
+Lemma 3.11's divergence, where it fails. This is the inner test of Proposition 3.6's may-test
+failing, which is what lets the emission on `d` be reached. -/
+theorem not_conv_subst_fresh [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
+    {E : Rules S α} {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv Dpre : Finset (Sigma α)}
+    (hdiag : ∀ z ∈ Dpre, Val.Diag (σ z.1 z.2))
+    {θ : Subst S α α} {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (hθ : ∀ z ∈ Dv \ Dpre, (θ z.1 z.2).varFinset = ∅ ∧
+      replaceConsts g (θ z.1 z.2) = σ z.1 z.2 false)
+    (hid : ∀ z : Sigma α, z ∉ Dv \ Dpre → θ z.1 z.2 = Term.var z.2)
+    (hdom : ∀ f, Replaced g f → FreeSem E f)
+    (hσfresh : ∀ z ∈ Dpre, ∀ f, Replaced g f → ¬ Occurs f (σ z.1 z.2 true))
+    {τ : S.Srt} {M M' : Term S α τ} (hMfresh : ∀ f, Replaced g f → ¬ Occurs f M)
+    (hM'fresh : ∀ f, Replaced g f → ¬ Occurs f M')
+    (hMvar : ↑M.varFinset ⊆ (↑Dv : Set (Sigma α)))
+    (hM'var : ↑M'.varFinset ⊆ (↑Dv : Set (Sigma α)))
+    (hfalse : ¬ Conv E (M.subst fun υ w => σ υ w false) (M'.subst fun υ w => σ υ w false)) :
+    ¬ Conv E ((M.subst θ).subst fun υ w => σ υ w true)
+        ((M'.subst θ).subst fun υ w => σ υ w true) := by
+  intro hc
+  refine hfalse ?_
+  have key : ∀ {N : Term S α τ}, (∀ f, Replaced g f → ¬ Occurs f N) →
+      ↑N.varFinset ⊆ (↑Dv : Set (Sigma α)) →
+      replaceConsts g ((N.subst θ).subst fun υ w => σ υ w true)
+        = N.subst fun υ w => σ υ w false := by
+    intro N hNfresh hNvar
+    rw [Term.subst_subst,
+      replaceConsts_subst (fun ⟨f, hf, hocc⟩ => hNfresh f hf hocc)]
+    refine subst_eq_of_eq_on_varFinset N fun z hz => ?_
+    by_cases hzp : z ∈ Dv \ Dpre
+    · rw [Term.subst_eq_self_of_closed (hθ z hzp).1]
+      exact (hθ z hzp).2
+    · have hzpre : z ∈ Dpre := by
+        by_contra hcon
+        exact hzp (Finset.mem_sdiff.mpr ⟨by simpa using hNvar (by simpa using hz), hcon⟩)
+      rw [hid z hzp, Term.subst_var,
+        replaceConsts_eq_self fun f hf => by
+          by_contra hcon
+          exact hσfresh z hzpre f (Option.isSome_iff_ne_none.mpr hcon) hf]
+      exact (hdiag z hzpre) true false
+  rw [← key hMfresh hMvar, ← key hM'fresh hM'var]
+  exact conv_replaceConsts hdom hc
+
 
 /-- Proposition 3.6's may-test, after the receptions: the test Lemma 3.11's divergence exhibits,
 guarded so that it fires only when the same test *fails* with fresh public constants in place of the
@@ -1790,52 +1835,6 @@ end DictShape
 
 variable [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **Substituting fresh public constants for the values published since the phase change cannot
-make the test succeed.** Undoing the substitution sends it back to the second component of
-Lemma 3.11's divergence, where it fails. This is the inner test of Proposition 3.6's may-test
-failing, which is what lets the emission on `d` be reached. -/
-theorem not_conv_subst_fresh
-    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f)
-    {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv Dpre : Finset (Sigma α)}
-    (hdiag : ∀ z ∈ Dpre, Val.Diag (σ z.1 z.2))
-    {θ : Subst S α α} {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
-    (hθ : ∀ z ∈ Dv \ Dpre, (θ z.1 z.2).varFinset = ∅ ∧
-      replaceConsts g (θ z.1 z.2) = σ z.1 z.2 false)
-    (hid : ∀ z : Sigma α, z ∉ Dv \ Dpre → θ z.1 z.2 = Term.var z.2)
-    (hdom : ∀ f, Replaced g f → Kinds.Pub f ∧ S.arity f = 0)
-    (hσfresh : ∀ z ∈ Dpre, ∀ f, Replaced g f → ¬ Occurs f (σ z.1 z.2 true))
-    {τ : S.Srt} {M M' : Term S α τ} (hMfresh : ∀ f, Replaced g f → ¬ Occurs f M)
-    (hM'fresh : ∀ f, Replaced g f → ¬ Occurs f M')
-    (hMvar : ↑M.varFinset ⊆ (↑Dv : Set (Sigma α)))
-    (hM'var : ↑M'.varFinset ⊆ (↑Dv : Set (Sigma α)))
-    (hfalse : ¬ Conv E (M.subst fun υ w => σ υ w false) (M'.subst fun υ w => σ υ w false)) :
-    ¬ Conv E ((M.subst θ).subst fun υ w => σ υ w true)
-        ((M'.subst θ).subst fun υ w => σ υ w true) := by
-  intro hc
-  refine hfalse ?_
-  have key : ∀ {N : Term S α τ}, (∀ f, Replaced g f → ¬ Occurs f N) →
-      ↑N.varFinset ⊆ (↑Dv : Set (Sigma α)) →
-      replaceConsts g ((N.subst θ).subst fun υ w => σ υ w true)
-        = N.subst fun υ w => σ υ w false := by
-    intro N hNfresh hNvar
-    rw [Term.subst_subst,
-      replaceConsts_subst (fun ⟨f, hf, hocc⟩ => hNfresh f hf hocc)]
-    refine subst_eq_of_eq_on_varFinset N fun z hz => ?_
-    by_cases hzp : z ∈ Dv \ Dpre
-    · rw [Term.subst_eq_self_of_closed (hθ z hzp).1]
-      exact (hθ z hzp).2
-    · have hzpre : z ∈ Dpre := by
-        by_contra hcon
-        exact hzp (Finset.mem_sdiff.mpr ⟨by simpa using hNvar (by simpa using hz), hcon⟩)
-      rw [hid z hzp, Term.subst_var,
-        replaceConsts_eq_self fun f hf => by
-          by_contra hcon
-          exact hσfresh z hzpre f (Option.isSome_iff_ne_none.mpr hcon) hf]
-      exact (hdiag z hzpre) true false
-  rw [← key hMfresh hMvar, ← key hM'fresh hM'var]
-  exact conv_replaceConsts (fun f hf => hpubfree f (hdom f hf).1 (hdom f hf).2) hc
-
-
 variable [DecidableEq S.Op] {c : S.Op} {hc : S.arity c = 0} {τ₀ : S.Srt} {x : α τ₀}
 
 
@@ -1849,19 +1848,20 @@ The constant `d` is *produced* here, not given: its sort has to be the sort of t
 what makes it non-degenerate and so lets Corollary 2.4 exclude the signal, and it has to avoid `F` —
 the symbols of everything the may-test does besides signalling, which the construction hands over
 before the base case is reached. -/
-theorem attacksIn_dictTest (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (F : Finset S.Op)
+theorem attacksIn_dictTest (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
+    (F : Finset S.Op)
     {σ : ∀ τ : S.Srt, α τ → Val S α Bool τ} {Dv : Finset (Sigma α)} {J : ExtConfig S α Bool}
     (hN : Names σ Dv J.knows) (hOE : J.OnlyEmits) (hEH : EmitHist hc x σ Dv J)
     (hdiv : OpenDiverges E J) :
-    ∃ (d : S.Op) (hd : S.arity d = 0), Kinds.Pub d ∧ d ∉ F ∧ ¬ Degenerate E (S.resSort d) ∧
+    ∃ (d : S.Op) (hd : S.arity d = 0), Kinds.Pub d ∧ FreeSem E d ∧ d ∉ F ∧
+      ¬ Degenerate E (S.resSort d) ∧
       ∃ P : Proc S α Unit, AttacksTo E σ Dv J
           (fun M => Barb E (M.map fun _ : Unit => true) (signalChan hd)) P ∧
         DictSh hd σ Dv P := by
   classical
   obtain ⟨τ, u, v, hu, hv, hduv⟩ := exists_static_of_onlyEmits hOE hdiv
-  obtain ⟨d, hdpub, hd, hdsort, hdF⟩ := exists_fresh_pubConst hinf F τ
-  refine ⟨d, hd, hdpub, hdF, by
+  obtain ⟨d, hdpub, hd, hdsort, hdfree, hdF⟩ := exists_fresh_freeConst hinf F τ
+  refine ⟨d, hd, hdpub, hdfree, hdF, by
     rw [hdsort]
     exact fun hdeg => hduv.1 fun i => hdeg (u i) (v i), ?_⟩
   obtain ⟨Mu, hMu, hMuvar, rfl⟩ := hN.exists_term hu
@@ -1906,7 +1906,7 @@ theorem attacksIn_dictTest (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
       exact pubTerm_var w
   have hinner : ¬ Conv E ((Mu.subst θ).subst fun υ w => σ υ w true)
       ((Mv.subst θ).subst fun υ w => σ υ w true) :=
-    not_conv_subst_fresh hpubfree hdiag
+    not_conv_subst_fresh hdiag
       (fun z hz => ⟨(hθ z hz).2.1, (hθ z hz).2.2⟩) hid (fun f hf => (hdom f hf).2)
       (fun z hz f hf hocc => (hfresh f hf).2.2 z (hpre hz)
         (occurs_iff_mem_symbols.mp hocc))
@@ -1958,12 +1958,13 @@ public closed process makes the *first* projection signal on a fresh public cons
 construction is Lemma 3.9's, with the may-test in place of the divergence at the base — and the
 constant comes out of it, fresh for every emission the may-test makes, which is what the second
 projection's half of the proposition needs of it. -/
-theorem exists_barb_of_openDivergesStar (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (hpub : Kinds.Pub c)
+theorem exists_barb_of_openDivergesStar (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
+    (hpub : Kinds.Pub c)
     (F : Finset S.Op) {K : PreConfig S α Bool} (hcl : K.AllClosed) (hnm : K.AllNamesIn)
     (hsimple : K.SimpleNames) (hSI : StarInv hc x (ExtConfig.of K))
     (h : OpenDivergesStar E (ExtConfig.of K)) :
-    ∃ (d : S.Op) (hd : S.arity d = 0), Kinds.Pub d ∧ d ∉ F ∧ ¬ Degenerate E (S.resSort d) ∧
+    ∃ (d : S.Op) (hd : S.arity d = 0), Kinds.Pub d ∧ FreeSem E d ∧ d ∉ F ∧
+      ¬ Degenerate E (S.resSort d) ∧
       ∃ (P : Proc S α Unit) (F' : Finset S.Op), d ∉ F' ∧ P.Closed ∧ P.Public ∧
         DictShW hd (dsubstVars S α Bool) ∅ F' P ∧
         Barb E ((⟨fun _ => ∅, {P}, 0⟩ : PreConfig S α Unit).comp K.fst) (signalChan hd) := by
@@ -1977,10 +1978,10 @@ theorem exists_barb_of_openDivergesStar (hinf : PubConstsInfinite S) (hfreenm : 
       (fun _ _ _ _ hN'' hSI'' hI heq hknows => emitHist_of_preHist hN'' hSI'' hI heq hknows)
       hpub hsteps hdiv (dsubstVars S α Bool) ∅ ⟨hist_dsubstVars, by simp, by simp⟩ hcl hSI
       ⟨hnm, by simp, hsimple⟩
-  obtain ⟨d, hd, hdpub, hdF, hdnd, Pb, hPb, hshapeb⟩ :=
-    attacksIn_dictTest hinf hfreenm hpubfree (F ∪ F') hN' hOE' hinv' hdiv
+  obtain ⟨d, hd, hdpub, hdfree, hdF, hdnd, Pb, hPb, hshapeb⟩ :=
+    attacksIn_dictTest hinf hfreenm (F ∪ F') hN' hOE' hinv' hdiv
   obtain ⟨P, ⟨hfv, -, hpubP, hbarb⟩, hshape⟩ := htr ⟨d, hd⟩ Pb hPb hshapeb
-  refine ⟨d, hd, hdpub, fun hcon => hdF (Finset.mem_union_left _ hcon), hdnd, P, F',
+  refine ⟨d, hd, hdpub, hdfree, fun hcon => hdF (Finset.mem_union_left _ hcon), hdnd, P, F',
     fun hcon => hdF (Finset.mem_union_right _ hcon), ?_, hpubP, hshape, ?_⟩
   · rw [Proc.closed_iff]
     simpa using hfv
@@ -3333,8 +3334,8 @@ theorem not_barb_of_dictPre {hd : S.arity d = 0} (hfree : FreeSem E d)
 some public closed process signals on a fresh public constant alongside the *first* projection and
 never alongside the second. The constant comes from the construction, fresh for `c` and for every
 symbol of the protocol and of the may-test's own emissions, which is what the second half needs. -/
-theorem exists_barb_and_not_barb (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (hpub : Kinds.Pub c)
+theorem exists_barb_and_not_barb (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
+    (hpub : Kinds.Pub c)
     (hC : C.NoWait) (hQ : Q.NoWait) (hclosed : (starProc hc C Q t x).Closed)
     (hnamesIn : (starProc hc C Q t x).NamesIn fun _ => procNames (starProc hc C Q t x).fst)
     (hsimple : (starConfig hc C Q t x).SimpleNames)
@@ -3346,8 +3347,8 @@ theorem exists_barb_and_not_barb (hinf : PubConstsInfinite S) (hfreenm : FreeNam
       ¬ Barb E ((⟨fun _ => ∅, {P}, 0⟩ : PreConfig S α Unit).comp
           (starConfig hc C Q t x).snd) (signalChan he) := by
   classical
-  obtain ⟨e, he, hepub, heF, hend, P, F', heF', hPcl, hPpub, hshape, hbarb⟩ :=
-    exists_barb_of_openDivergesStar hinf hfreenm hpubfree hpub
+  obtain ⟨e, he, hepub, hefree, heF, hend, P, F', heF', hPcl, hPpub, hshape, hbarb⟩ :=
+    exists_barb_of_openDivergesStar hinf hfreenm hpub
       (insert c (procSymbols (starProc hc C Q t x).snd))
       ⟨fun R hR => by
         obtain rfl := Multiset.mem_singleton.mp hR
@@ -3369,7 +3370,7 @@ theorem exists_barb_and_not_barb (hinf : PubConstsInfinite S) (hfreenm : FreeNam
       = ⟨fun _ => procNames (starProc hc C Q t x).fst,
           P ::ₘ {(starProc hc C Q t x).snd}, 0⟩ from by
     simp [PreConfig.comp, PreConfig.map, starConfig]]
-  exact not_barb_of_dictPre (hpubfree e hepub he) hend hne hepub hpub
+  exact not_barb_of_dictPre hefree hend hne hepub hpub
     (dictPre_of_dictShW hfreenm heF' hshape) hPcl hPpub hRav hRw hRcl hRnm
 
 end Negative
@@ -3390,8 +3391,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, 
 
 /-- **Proposition 3.6, the implication that needs the may-test**: a secret hidden off-line for
 may-testing is hidden off-line for the diff-equivalence. -/
-theorem hiddenOffline_diffEquiv_of_mayEquiv (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (hpub : Kinds.Pub c)
+theorem hiddenOffline_diffEquiv_of_mayEquiv (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
+    (hpub : Kinds.Pub c)
     (hC : C.NoWait) (hQ : Q.NoWait) (hx : (⟨τ₀, x⟩ : Sigma α) ∉ (t ()).varFinset)
     (hclosed : (starProc hc C Q t x).Closed)
     (hnamesIn : (starProc hc C Q t x).NamesIn fun _ => procNames (starProc hc C Q t x).fst)
@@ -3411,7 +3412,7 @@ theorem hiddenOffline_diffEquiv_of_mayEquiv (hinf : PubConstsInfinite S) (hfreen
     by_contra hcon
     exact hnd fun L hL hLcl hd => hcon ⟨L, hL, hLcl, hd⟩
   have hopen : OpenDivergesStar E (ExtConfig.of (starConfig hc C Q t x)) :=
-    (divergesStar_iff_openDivergesStar hinf hfreenm hpubfree (fun _ _ => rfl) hcl hnm).mp
+    (divergesStar_iff_openDivergesStar hinf hfreenm (fun _ _ => rfl) hcl hnm).mp
       ⟨L, hL, ⟨fun P hP => by
           obtain ⟨R, hR, rfl⟩ := Multiset.mem_map.mp hP
           exact Proc.ClosedIn.map _ (hLcl.1 R hR),
@@ -3420,7 +3421,7 @@ theorem hiddenOffline_diffEquiv_of_mayEquiv (hinf : PubConstsInfinite S) (hfreen
           exact Proc.ClosedIn.map _ (hLcl.2 R hR)⟩, hdivL⟩
   -- the may-test, and the barb it makes on one projection only
   obtain ⟨e, he, hepub, P, hPcl, hPpub, hbarb, hnbarb⟩ :=
-    exists_barb_and_not_barb hinf hfreenm hpubfree hpub hC hQ hclosed hnamesIn
+    exists_barb_and_not_barb hinf hfreenm hpub hC hQ hclosed hnamesIn
       (fun _ _ => rfl) (starInv_starConfig hC hQ hx) hopen
   refine hnbarb (((?_ : MayEquiv E (starConfig hc C Q t x).fst (starConfig hc C Q t x).snd)
     ⟨fun _ => ∅, {P}, 0⟩ ⟨fun _ => rfl, fun R hR => by
@@ -3444,8 +3445,8 @@ theorem hiddenOffline_diffEquiv_of_mayEquiv (hinf : PubConstsInfinite S) (hfreen
 /-- **Proposition 3.6.** On the configurations of Definition 3.9 the four equivalences of §3.1.3
 coincide: the may-test above turns any failure of the diff-equivalence into a failure of
 may-testing, and the general inclusions give the other three implications. -/
-theorem hiddenOffline_iff (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ f : S.Op, Kinds.Pub f → S.arity f = 0 → FreeSem E f) (hpub : Kinds.Pub c)
+theorem hiddenOffline_iff (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
+    (hpub : Kinds.Pub c)
     (hC : C.NoWait) (hQ : Q.NoWait) (hx : (⟨τ₀, x⟩ : Sigma α) ∉ (t ()).varFinset)
     (hclosed : (starProc hc C Q t x).Closed)
     (hnamesIn : (starProc hc C Q t x).NamesIn fun _ => procNames (starProc hc C Q t x).fst)
@@ -3453,7 +3454,7 @@ theorem hiddenOffline_iff (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
     (HiddenOffline (MayEquiv E) hc C Q t x ↔ HiddenOffline (DiffEquiv E) hc C Q t x) ∧
       (HiddenOffline (BarbedCong E) hc C Q t x ↔ HiddenOffline (DiffEquiv E) hc C Q t x) ∧
       (HiddenOffline (StrongBarbedCong E) hc C Q t x ↔ HiddenOffline (DiffEquiv E) hc C Q t x) := by
-  have hmay := hiddenOffline_diffEquiv_of_mayEquiv hinf hfreenm hpubfree hpub hC hQ hx hclosed
+  have hmay := hiddenOffline_diffEquiv_of_mayEquiv hinf hfreenm hpub hC hQ hx hclosed
     hnamesIn hnames
   refine ⟨⟨hmay, fun h => (equiv_incl.2.2 (equiv_incl.2.1 (equiv_incl.1 h)))⟩,
     ⟨fun h => hmay (equiv_incl.2.2 h), fun h => equiv_incl.2.1 (equiv_incl.1 h)⟩,

@@ -622,8 +622,7 @@ The conclusion is the implication `𝒦₁'; 𝒮' ⇑o → 𝒦₁; 𝒮 ⇑o`,
 is false for the rule (next), see `openDivergesStar_of_empty` above.
 -/
 
-theorem locComplete_step [Finite ι] (hinf : PubConstsInfinite S) (hfreenm : FreeNames E)
-    (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+theorem locComplete_step [Finite ι] (hinf : FreeConstsInfinite E) (hfreenm : FreeNames E)
     {ρ : Publication S} {D : Set (Know S α ι)} {K Kp Ka K' : PreConfig S α ι}
     (hs : Decomp E ρ D K Kp Ka) (hstep : Transition E K K') :
     ∃ (ρ' : Publication S) (D' : Set (Know S α ι)) (Kp' Ka' : PreConfig S α ι),
@@ -694,8 +693,8 @@ theorem locComplete_step [Finite ι] (hinf : PubConstsInfinite S) (hfreenm : Fre
         exact absurd (h1 ▸ Finset.mem_insert_self n (Kp.names i₀)) hnKp
     have hnd : n ∉ ρ.dom := fun hc => hnK i₀ (hs.dom i₀ hc)
     -- a public constant of the right sort, fresh for `𝒦'` and for the published constants
-    obtain ⟨c, hcpub, hcar, hcres, hcfresh⟩ :=
-      exists_fresh_pubConst hinf (K'.symbols ∪ ρ.dom.image ρ.img) (S.resSort n)
+    obtain ⟨c, hcpub, hcar, hcres, hcfree, hcfresh⟩ :=
+      exists_fresh_freeConst hinf (K'.symbols ∪ ρ.dom.image ρ.img) (S.resSort n)
     have hcK' : c ∉ K'.symbols := fun hc => hcfresh (Finset.mem_union_left _ hc)
     have hcd : ∀ m ∈ ρ.dom, ρ.img m ≠ c := fun m hm hcc =>
       hcfresh (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨m, hm, hcc⟩))
@@ -756,7 +755,7 @@ theorem locComplete_step [Finite ι] (hinf : PubConstsInfinite S) (hfreenm : Fre
         · exact hs.free.dom m hm'
       · by_cases hfc : f = c
         · rw [hfc]
-          exact hpubfree c hcpub hcar
+          exact hcfree
         · have hinv : ρ'.inv f = ρ.inv f :=
             Publication.cons_inv_of_ne ρ hnm hcpub hcar hcres hnd hcd hfc
           have h1 : ρ.inv f ∈ insert n ρ.dom := by rw [← hinv]; exact hf.1
@@ -904,8 +903,8 @@ theorem locComplete_step [Finite ι] (hinf : PubConstsInfinite S) (hfreenm : Fre
         exact .next hKw
 
 /-- The induction of Theorem 3.10: along the run, the open semantics keeps up. -/
-theorem openDivergesStar_of_decomp [Finite ι] (hinf : PubConstsInfinite S)
-    (hfreenm : FreeNames E) (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+theorem openDivergesStar_of_decomp [Finite ι] (hinf : FreeConstsInfinite E)
+    (hfreenm : FreeNames E)
     {K₀ M : PreConfig S α ι} (hsteps : Transitions E K₀ M) (hdiv : Diverges E M) :
     ∀ (ρ : Publication S) (D : Set (Know S α ι)) (Kp Ka : PreConfig S α ι),
       Decomp E ρ D K₀ Kp Ka → OpenDivergesStar E ⟨Kp, D⟩ := by
@@ -913,19 +912,19 @@ theorem openDivergesStar_of_decomp [Finite ι] (hinf : PubConstsInfinite S)
   | refl => exact fun ρ D Kp Ka hs => ⟨⟨Kp, D⟩, .refl, locComplete_diverges hs hdiv⟩
   | head hstep hrest ih =>
     intro ρ D Kp Ka hs
-    obtain ⟨ρ', D', Kp', Ka', hs', hpull⟩ := locComplete_step hinf hfreenm hpubfree hs hstep
+    obtain ⟨ρ', D', Kp', Ka', hs', hpull⟩ := locComplete_step hinf hfreenm hs hstep
     exact hpull (ih ρ' D' Kp' Ka' hs')
 
 /-- **Theorem 3.10, (i) ⇒ (ii).** If some public configuration makes `𝒦` diverge, then the
 extended configuration `ℐ(𝒦)` reaches a divergent one. -/
-theorem openDivergesStar_of_divergesStar [Finite ι] (hinf : PubConstsInfinite S)
-    (hfreenm : FreeNames E) (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+theorem openDivergesStar_of_divergesStar [Finite ι] (hinf : FreeConstsInfinite E)
+    (hfreenm : FreeNames E)
     {K : PreConfig S α ι} (hcl : K.AllClosed) (hnm : K.AllNamesIn)
     {L : PreConfig S α Unit} (hL : L.Public) (hLcl : (L.map fun _ : ι => ()).AllClosed)
     (h : DivergesStar E ((L.map fun _ : ι => ()).comp K)) :
     OpenDivergesStar E (ExtConfig.of K) := by
   obtain ⟨M, hsteps, hdivM⟩ := h
-  refine openDivergesStar_of_decomp hinf hfreenm hpubfree hsteps hdivM Publication.nil ∅ K
+  refine openDivergesStar_of_decomp hinf hfreenm hsteps hdivM Publication.nil ∅ K
     (L.map fun _ : ι => ()) ⟨freePub_nil, ?_, ?_, ?_, noImg_nil, by simp [Publication.nil],
       by simp, ?_, ?_⟩
   · rw [PreConfig.publish_nil_eq, PreConfig.comp_comm]
@@ -947,15 +946,15 @@ theorem openDivergesStar_of_divergesStar [Finite ι] (hinf : PubConstsInfinite S
 diverge exactly when the extended configuration `ℐ(𝒦) = 𝒦; ∅` reaches a divergent one. This is
 what removes the quantifier over the attacker: the safety properties of §3.2 become reachability
 for the open semantics. -/
-theorem divergesStar_iff_openDivergesStar [Finite ι] (hinf : PubConstsInfinite S)
-    (hfreenm : FreeNames E) (hpubfree : ∀ c : S.Op, Kinds.Pub c → S.arity c = 0 → FreeSem E c)
+theorem divergesStar_iff_openDivergesStar [Finite ι] (hinf : FreeConstsInfinite E)
+    (hfreenm : FreeNames E)
     {K : PreConfig S α ι} (hsimple : K.SimpleNames) (hcl : K.AllClosed) (hnm : K.AllNamesIn) :
     (∃ L : PreConfig S α Unit, L.Public ∧ (L.map fun _ : ι => ()).AllClosed ∧
         DivergesStar E ((L.map fun _ : ι => ()).comp K))
       ↔ OpenDivergesStar E (ExtConfig.of K) := by
   constructor
   · rintro ⟨L, hL, hLcl, h⟩
-    exact openDivergesStar_of_divergesStar hinf hfreenm hpubfree hcl hnm hL hLcl h
+    exact openDivergesStar_of_divergesStar hinf hfreenm hcl hnm hL hLcl h
   · intro h
     obtain ⟨P, hPcl, hPpub, -, hd⟩ := exists_attacker_of_openDivergesStar hsimple hcl h
     refine ⟨⟨fun _ => ∅, {P}, 0⟩, ⟨fun _ => rfl, ?_, by simp⟩, ⟨?_, by simp⟩, ?_⟩

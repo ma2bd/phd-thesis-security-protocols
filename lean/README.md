@@ -428,10 +428,11 @@ do not already mention the published constants, and `conv_publish_iff` is the co
 2 gives: `=_E` is both preserved *and reflected*, which is what the rules (test-2) and (div-*)
 need, since they assert a *failure* of `=_E`. `Transition.publish` and `Diverges.publish` transfer
 the semantics, and `Transition.noImg` is the invariant that no rule ever introduces a published
-constant — the only symbol the semantics creates is a name. `PubConstsInfinite` records the
+constant — the only symbol the semantics creates is a name. `FreeConstsInfinite` records the
 assumption §3.1.1 makes "pour des raisons techniques" and nothing before §3.3.2 uses, that `ℱpub`
-contains infinitely many constants of each sort, with `exists_fresh_pubConst` the freshness it
-buys. (The cut-down signature of `Handshake.lean` does not satisfy it — it has the one public
+contains infinitely many *free* constants of each sort, with `exists_fresh_freeConst` the freshness
+it buys. Freeness is part of that assumption and not asked of the other public constants: every
+proof that needs a free constant picks one fresh, so it can take the freeness from the supply. (The cut-down signature of `Handshake.lean` does not satisfy it — it has the one public
 constant `c` — where Example 3.1 supplies the family `ℱ_c`; nothing in the dictionary attack
 depends on it.)
 
@@ -486,8 +487,8 @@ them, or is the phase change (`CompStep`). The two interesting cases:
   the exception because it puts a *name* into the process, which the attacker cannot build.
 
 `divergesStar_iff_openDivergesStar` is Theorem 3.10. Its hypotheses are the ones §3.1.1 and §3.3.2
-ask for: the names free in `E` (`FreeNames`), the public constants free in `E` and infinitely many
-of each sort (`PubConstsInfinite`), and the configuration well formed with simple names.
+ask for: the names free in `E` (`FreeNames`), infinitely many free public constants of each sort
+(`FreeConstsInfinite`), and the configuration well formed with simple names.
 
 Definition 3.1 had to be proved preserved along the way, both halves (`Transition.wellFormed`):
 the (new) case of Lemma 3.8(2) needs to know that a name fresh for `ℰ` really occurs nowhere.
