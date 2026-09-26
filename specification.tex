@@ -2625,93 +2625,89 @@ test qui sépare les deux projections au sens du may-testing.
   \snd(P^*)$ implique $\calI(P^*) \Uparrow_o$. Étant donné la forme de
   $P$ et la sémantique du wait, la preuve de la réciproque du théorème
   (ii)$\Rightarrow$(i), à l'aide du lemme~\ref{lem:corr_loc}, découpe cette
-  exécution au premier changement de phase: avant lui, tout ce que l'attaquant
-  connaît est diagonal, donc rien ne peut diverger; après lui, les seuls
-  processus en présence sont les copies de $\pnew x.
-  \pout{\cst c}{\diff[t\mu,x]}$ que le changement de phase a promues, qui ne
-  peuvent qu'émettre. Il en résulte d'une part le contexte $L$ de la forme
-  voulue (le $n$ est dû aux réplications potentielles dans $C$), d'autre part que
-  la divergence finale est \emph{statique}: elle fournit un historique $\sigma$
-  et deux termes simples $u$, $v$ sur $\dom(\sigma)$ tels que $u\sigma
-  \uparrow_E v\sigma$. Ceci prouve~(1).
+  exécution au premier changement de phase. Avant celui-ci, les deux projections
+  de la configuration ne diffèrent que sous les $\pwait$: les processus en cours
+  d'exécution et les termes connus de l'attaquant ont leurs deux projections
+  égales, de sorte qu'aucune règle de divergence ne s'applique. Après celui-ci,
+  les seuls processus en cours d'exécution sont les copies de $\pnew x.
+  \pout{\cst c}{\diff[t\mu,x]}$ que la règle (next) vient d'activer, et plus
+  aucun processus n'est en attente: faute de réception et de test, ni
+  (div-comm/-test) ni (div-recv) ne peut s'appliquer, et comme le canal $\cst c$
+  est lui-même dans $\calFpub[\calS]$, une divergence par (div-send) en est déjà
+  une par (div-static). La récurrence fournit ainsi le contexte $L$ de la forme
+  voulue ---~le nombre $n$ de réceptions est dû aux réplications éventuelles de
+  $C$~--- et, la divergence finale étant celle de (div-static), une substitution
+  partielle $\sigma$ et deux termes simples $u$, $v$ à variables dans
+  $\dom(\sigma)$ tels que $u\sigma \uparrow_E v\sigma$. Ceci prouve~(1).
 
-  Pour~(2), on reprend la même récurrence en changeant seulement son cas de base:
-  au lieu du test $\pif u = v \pthen 0 \pelse 0$, l'attaquant écrit ce test
-  \emph{gardant} une copie de lui-même où les valeurs publiées depuis le
-  changement de phase sont remplacées par des constantes publiques fraîches.
+  Pour~(2), on reprend cette récurrence en ne changeant que son cas de base: au
+  lieu du test $\pif u = v \pthen 0 \pelse 0$, l'attaquant écrit ce test suivi
+  d'une copie de lui-même où les valeurs publiées depuis le changement de phase
+  sont remplacées par des constantes fraîches. Soit $D$ l'ensemble des variables
+  de $\dom(\sigma)$ nommant ces valeurs et, pour $z \in D$, soit $\cst e_z$ une
+  constante publique libre fraîche de la sorte de $z$; $\calFpub$ en contient un
+  nombre infini de chaque sorte. Posons $\theta \eqdef \{z \mapsto \cst
+  e_z\}_{z \in D}$ et
+  \begin{eqnarray*}
+    L' &\eqdef& C_L[\,\pwait.\, \cst c(x_1) \ldots \cst c(x_n).\\
+    && \quad \pif u=v \pthen (\,\pif u\theta = v\theta \pthen 0 \pelse
+    \pout{\cst d}{}\,) \pelse 0\,]
+  \end{eqnarray*}
+  Les constantes $\cst e_z$ tenant la place des valeurs publiées, $L'$ n'a besoin
+  d'aucun $\pnew$, et son exécution contre $P^*$ est celle que la récurrence a
+  construite.
 
-  \emph{Le test.} Soit $D$ l'ensemble des variables de $\dom(\sigma)$ nommant les
-  valeurs publiées depuis le changement de phase; ce sont exactement celles dont
-  la valeur n'est pas diagonale, les autres étant connues avant. Pour $z \in D$,
-  soit $\cst e_z$ une constante publique libre fraîche de la sorte de $z$;
-  $\calFpub$ en contient un nombre infini de chaque sorte. Posons $\theta \eqdef
-  \{z \mapsto \cst e_z\}_{z \in D}$ et
-  \begin{multline*}
-    L' \eqdef C_L[\pwait.\, \cst c(x_1) \ldots \cst c(x_n).\\
-    \pif u=v \pthen (\,\pif u\theta = v\theta \pthen 0 \pelse \pout{\cst d}{}\,)
-    \pelse 0].
-  \end{multline*}
-  Aucun $\pnew$ n'est nécessaire: les constantes $\cst e_z$ tiennent le rôle de
-  valeurs que le protocole n'a pas choisies, si bien que $L'$ ne crée rien et que
-  son exécution contre $P^*$ est celle que la récurrence a construite.
+  La sorte de $u$ et $v$ n'est pas dégénérée, la divergence $u\sigma \uparrow_E
+  v\sigma$ exhibant deux termes de cette sorte qui ne sont pas $=_E$; on prend
+  pour $\cst d$ une constante publique libre de cette sorte, fraîche pour $P$,
+  pour $C_L$ et pour les $\cst e_z$. La fraîcheur pour $C_L$ n'est pas superflue,
+  car les termes de $C_L$ proviennent des preuves de déductibilité de l'exécution
+  ouverte et peuvent employer n'importe quelle constante publique, donc $\cst d$
+  y compris. Si $\cst d$ apparaissait dans un canal d'émission de $C_L$, une
+  autre exécution pourrait rendre ce canal $=_E \cst d$ et $L'$ signalerait aussi
+  contre $\snd(P^*)$: avec deux constantes publiques $\cst a$, $\cst b$ et les
+  équations $f(\cst a,w) = w$ et $f(\cst b,w) = \cst c$ dans $E$, l'émission sur
+  le canal $f(y,\cst d)$ est licite lorsque $y$ vaut $\cst b$ ---~le canal est
+  alors $=_E \cst c$~--- mais c'est le signal lorsque $y$ vaut $\cst a$. Le choix
+  de $\cst d$ est possible, la récurrence construisant $C_L$ et les $\cst e_z$
+  sans rien savoir du test auquel elle aboutira.
 
-  \emph{La sorte et la fraîcheur de $\cst d$.} La sorte de $u$ et $v$ n'est pas
-  dégénérée: la divergence $u\sigma \uparrow_E v\sigma$ exhibe deux termes de
-  cette sorte qui ne sont pas $=_E$. On prend $\cst d$ publique libre de cette
-  sorte, et fraîche non seulement pour $P$ mais aussi pour $C_L$ et les
-  $\cst e_z$. Cette seconde condition n'est pas superflue: les termes de $C_L$
-  proviennent des preuves de déductibilité de l'exécution ouverte, qui peuvent
-  employer n'importe quelle constante publique, donc $\cst d$ y compris. Si
-  $\cst d$ apparaissait dans un canal d'émission de $C_L$, le test pourrait
-  signaler contre $\snd(P^*)$ et ne rien prouver: avec $f(a,w) = w$ et
-  $f(b,w) = c$ dans $E$, une émission sur $f(y,\cst d)$ est licite ---~dans
-  l'exécution que la récurrence suit, $y$ vaut $b$ et le canal est $=_E c$~---
-  mais dans une autre exécution $y$ vaut $a$, le canal est $=_E \cst d$, et c'est
-  le signal. Il n'y a pas de cercle: la récurrence ajoute ses préfixes sans rien
-  savoir de ce en quoi l'exécution doit aboutir, de sorte que $C_L$ et les
-  $\cst e_z$ sont fixés avant le choix de $\cst d$.
+  Sur la première projection, le premier test réussit. En effet, chaque valeur
+  publiée depuis le changement de phase est un nom créé par la règle (new), et
+  les valeurs connues avant le changement de phase ont leurs deux projections
+  égales: remplacer ces noms par les termes $t\mu$ correspondants envoie
+  $\snd(u\sigma)$ et $\snd(v\sigma)$ sur $\fst(u\sigma)$ et $\fst(v\sigma)$, de
+  sorte que $\snd(u\sigma) =_E \snd(v\sigma)$ entraînerait $\fst(u\sigma) =_E
+  \fst(v\sigma)$ (proposition~\ref{prop:symb_libre}, les noms étant libres). La
+  divergence $u\sigma \uparrow_E v\sigma$ est donc orientée: $\fst(u\sigma) =_E
+  \fst(v\sigma)$ et $\snd(u\sigma) \neq_E \snd(v\sigma)$. Le second test, lui,
+  échoue: si $u\theta$ et $v\theta$ étaient $=_E$ sur la première projection,
+  remplacer chaque $\cst e_z$ par la valeur que $z$ prend sur la seconde
+  donnerait $\snd(u\sigma) =_E \snd(v\sigma)$, ce que l'on vient d'exclure.
+  L'exécution atteint ainsi $\pout{\cst d}{}$ et $L' \,|\, \fst(P^*)
+  \barb[\cst d]$.
 
-  \emph{Le signal apparaît contre $\fst(P^*)$.} Le test extérieur réussit sur la
-  première projection: l'historique atteint est réductible ---~chaque valeur
-  publiée depuis le changement de phase est un nom dont le remplacement par le
-  secret correspondant fait passer de la seconde projection à la première~---, si
-  bien que la divergence $u\sigma \uparrow_E v\sigma$ est orientée de ce côté. Le
-  test intérieur échoue: si $u\theta$ et $v\theta$ étaient $=_E$ sur la première
-  projection, le remplacement de chaque $\cst e_z$ par la valeur que $z$ prend
-  sur la seconde donnerait $u\sigma =_E v\sigma$ sur la seconde
-  (proposition~\ref{prop:symb_libre}, les $\cst e_z$ étant libres), ce que la
-  divergence exclut. L'exécution atteint donc la branche else et $L' \,|\,
-  \fst(P^*) \barb[\cst d]$.
-
-  \emph{Le signal n'apparaît pas contre $\snd(P^*)$.} C'est un énoncé sur
-  \emph{toutes} les exécutions de $L' \,|\, \snd(P^*)$, et il s'obtient par un
-  invariant. Avant le changement de phase, le protocole évite $\cst d$ et chacun
-  de ses $\pwait$ cache $\pnew x. \pout{\cst c}{x}$, tandis que le résidu de $L'$
-  est une suite de préfixes dont le $\pwait$ cache la queue du test; après le
-  changement de phase, les seuls processus sont ces publications et le résidu de
-  $L'$, qui ne fait plus que recevoir, et plus rien n'attend, de sorte que la
-  phase ne peut plus changer. Ce que l'invariant retient du test gardé est la
-  seule implication utile: si les deux membres extérieurs sont $=_E$, les
-  intérieurs le sont aussi, si bien que la branche else n'est jamais atteinte.
-  Cette implication est celle de la proposition~\ref{prop:symb_libre}, appliquée
-  au remplacement qui envoie chaque nom reçu sur la constante $\cst e_z$ dont il
-  tient la place.
-
-  Deux points méritent d'être explicités. D'une part, ce remplacement doit être
-  une fonction, c'est-à-dire que les noms publiés doivent être deux à deux
-  distincts: c'est le cas, chaque copie créant le sien par la règle (new), dont
-  la condition de fraîcheur le distingue de tous les noms déjà présents. Sans
-  cela le test signalerait: recevoir un même nom pour deux constantes $\cst e_z$
-  distinctes rend l'implication fausse. D'autre part, $\theta$ ne doit pas
-  toucher aux variables nommant des valeurs connues \emph{avant} le changement de
-  phase ---~d'où la restriction à $D$~---, sans quoi le test extérieur pourrait
-  réussir là où l'intérieur échoue, et $L'$ signalerait aussi contre
-  $\snd(P^*)$.
-
-  Enfin, aucune autre émission de l'exécution n'est sur un canal $=_E \cst d$:
-  par le corollaire~\ref{cor:symb_libre2}, la sorte de $\cst d$ n'étant pas
-  dégénérée, il y faudrait que $\cst d$ apparaisse dans ce canal, ce que la
-  fraîcheur de $\cst d$ exclut pour le protocole comme pour $C_L$. \qedhere
+  Il reste à voir qu'aucune exécution de $L' \,|\, \snd(P^*)$ n'émet sur un canal
+  $=_E \cst d$, ce que l'on montre par récurrence sur la longueur de l'exécution.
+  Tant que la phase n'a pas changé, chaque $\pwait$ du protocole cache un $\pnew
+  x. \pout{\cst c}{x}$ et ce qui reste de $L'$ est une suite de préfixes dont le
+  $\pwait$ cache la suite du test; après le changement de phase, les seuls
+  processus sont ces émissions et ce qui reste de $L'$, qui ne fait plus que
+  recevoir, et plus rien n'est en attente, si bien que la phase ne peut plus
+  changer. La branche else ne serait donc atteinte que si le premier test
+  réussissait et le second échouait, ce qui est impossible: remplacer chaque nom
+  reçu par la constante $\cst e_z$ dont il tient la place envoie le premier test
+  sur le second, donc le second réussit dès que le premier réussit
+  (proposition~\ref{prop:symb_libre}). Ce remplacement est bien une fonction, les
+  noms publiés étant deux à deux distincts ---~chaque copie crée le sien par la
+  règle (new), dont la condition de fraîcheur le distingue des noms déjà
+  présents~---, et c'est aussi la raison pour laquelle $\theta$ ne porte que sur
+  $D$: une variable nommant une valeur connue avant le changement de phase n'est
+  pas remplacée par un nom frais, et le premier test pourrait alors réussir là où
+  le second échoue. Enfin, la sorte de $\cst d$ n'étant pas dégénérée, une
+  émission sur un canal $=_E \cst d$ demanderait, par le
+  corollaire~\ref{cor:symb_libre2}, que $\cst d$ apparaisse dans ce canal, ce que
+  la fraîcheur de $\cst d$ exclut pour le protocole comme pour $C_L$. \qedhere
 \end{dem}
 
 \section{Sémantique symbolique}
