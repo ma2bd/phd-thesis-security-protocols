@@ -169,7 +169,7 @@ theorem exists_fresh_pubConst (hinf : PubConstsInfinite S) (F : Finset S.Op) (τ
 /-- **One fresh public constant per variable**, of the right sort, pairwise distinct and outside a
 given finite set of symbols. This is what lets a public process stand in for a family of names it
 would otherwise have to create. -/
-theorem exists_fresh_pubConsts [DecidableEq (Sigma α)] (hinf : PubConstsInfinite S)
+theorem exists_fresh_pubConsts (hinf : PubConstsInfinite S)
     (F : Finset S.Op) (c₀ : S.Op) (D : Finset (Sigma α)) :
     ∃ e : Sigma α → S.Op, (∀ z ∈ D, Kinds.Pub (e z) ∧ S.arity (e z) = 0 ∧
         S.resSort (e z) = z.1 ∧ e z ∉ F) ∧ ∀ z ∈ D, ∀ w ∈ D, e z = e w → z = w := by
