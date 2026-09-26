@@ -425,11 +425,6 @@ end FlipSol
 
 /-! ## The choice the corrected proof makes -/
 
-section Choice
-
-variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
-  {θ : Subst S α α}
-
 theorem NeqAll_of_forall {P : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
     (h : ∀ Δ (τ : S.Srt) (u v : Val S α ι τ), P Δ τ u v) (Γ : CSystem S α ι) : NeqAll P Γ := by
   induction Γ using List.reverseRecOn with
@@ -439,6 +434,11 @@ theorem NeqAll_of_forall {P : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ
     cases it with
     | neq u v => exact h Γ _ u v
     | _ => trivial
+
+section Choice
+
+variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+  {θ : Subst S α α}
 
 /-- S-equivalence with the recipe conditions factored out: they hold on both sides or on
 neither, so a failure is a failure of the other two conjuncts. -/
@@ -507,7 +507,7 @@ theorem exists_csFlip_not_sEquiv {Γ : CSystem S α Bool}
       ∃ q, ¬ SEquiv E (csFst (csFlip q Γ)) (csSnd (csFlip q Γ)) := by
     intro p i j hij hi hj
     refine ⟨p, not_sEquiv_of_ne (θ := θ) (hMf p) (hNf p) ?_⟩
-    simp only [fo_csFlip, ← hC]
+    simp only [fo_csFlip]
     cases i <;> cases j <;> simp_all
   -- the component in which the separating solution works
   have main : ∀ i j : Bool, i ≠ j → (Sol E (csProj i Γ) θ ∧ C i) →
