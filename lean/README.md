@@ -236,6 +236,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/SymbComplete.lean` | §3.4.3 | recipes as deducibility, incoherence as divergence, and **Lemma 3.13** |
 | `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14** and **Theorem 3.15** |
 | `Specification/SymbRename.lean` | §3.5.1 | **Lemma 3.16** for variables: renaming preserves solutions, S-equivalence, divergence and every transition |
+| `Specification/SymbNames.lean` | §3.5.1 | **Lemma 3.16** for names, and the immateriality of the name (new) chooses |
 | `Specification/Positive.lean` | §3.5.1 | positive configurations and the choice of disequalities the corrected proof of (*) makes |
 | `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, **the statement (*)** of Theorem 3.17(2), and the immateriality of the variables a rule chooses |
 | `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected, and the shape invariant its proof reads off the rules |
@@ -873,8 +874,29 @@ their binders included — and on solutions, a recipe being renamed along with t
 is written over. Renaming preserves solutions (`Sol_csVren`), satisfiability, S-equivalence
 (`sEquiv_csVren`), divergence (`symbDiverges_vren`) and every rule of Table 3.9
 (`SymbTransition.vren`); the renaming being bijective, the renamed configuration makes the very
-same step, which is the thesis' `∃ 𝒥₂'` in the sharpest form. The name half of `≅nam` is
-Lemma 3.3, proved for the ordinary semantics in `Specification/Renaming.lean`.
+same step, which is the thesis' `∃ 𝒥₂'` in the sharpest form.
+
+**And for names** (`Specification/SymbNames.lean`). A renaming of *names* — the permutation of
+symbols of §3.1.1, whose action on terms is chapter 2's replacement of free constants — acts on
+items, systems and symbolic configurations (`csRename`, `SymbConfig.rename`) and preserves the
+first-order solution (`fo_csRename`), solutions (`Sol_csRename`), satisfiability, equivalence and
+S-equivalence (`sEquiv_csRename`), divergence (`symbDiverges_rename`) and every rule of Table 3.9
+(`SymbTransition.rename`), in the `iff` form as for variables. Names are easier than variables
+here: a recipe is a *public* term and names are not public, so a renaming leaves the recipes of a
+solution alone, and the side conditions of (recv) and (send) are about variables, so nothing has
+to be transported but the freshness condition of (new) — exactly as in Lemma 3.3, which
+`Specification/Renaming.lean` proves for the ordinary semantics.
+
+**The name (new) chooses is immaterial.** `SymbConfig.NamesIn` is Definition 3.1's name invariant
+extended to the constraint system the run has built, and `SymbTransition.namesIn` shows the
+symbolic semantics keeps it: (comm) and the two tests record values taken from the processes,
+(recv) and (send) add variables and a message the processes emit, and (new) adds its own name to
+the recorded ones. Under that invariant a name fresh for the recorded ones is fresh for
+everything, so the transposition of two such names fixes the configuration
+(`csRename_eq_self_of_namesIn`) and carries one choice to the other: two (new) steps on the same
+process reach configurations that differ by a renaming (`exists_rename_new`), hence diverge along
+the same runs (`symbDivergesStar_new_iff`). That is what lets the search fix one fresh name per
+(new) instead of exploring them all.
 
 **The statement (*) is proved** (`symbDivergesStarPos_of_symbDivergesStar`,
 `Specification/Replay.lean`): a positive symbolic configuration that diverges does so by a
@@ -990,9 +1012,10 @@ arbitrary signature since nothing of the protocol is used; closedness of the fra
 thesis assumes, is not needed.
 
 **§3.5 is complete** but for the complexity statements of Theorems 3.17 and 3.18 and of
-Propositions 3.19 and 3.21, which would need a machine model, and for the name half of the
-third counting fact above: what is proved here is that the reductions are correct, that what they
-build is of the size the thesis claims, and that the search space a run explores is bounded.
+Propositions 3.19 and 3.21, which would need a machine model, and for the count of successors in
+the third counting fact below: what is proved here is that the reductions are correct, that what
+they build is of the size the thesis claims, that the search space a run explores is bounded, and
+that no choice a rule makes matters beyond renaming.
 
 ## The complexity claims of §3.5
 
@@ -1004,15 +1027,15 @@ Theorems 3.17 and 3.18 rests on three counting facts:
 
 1. **runs are short** — proved (`symbSteps_le_measure`, below);
 2. **the systems they build are small** — proved (`symbSteps_size_le`, below);
-3. **a configuration has boundedly many successors modulo `≅nam`** — proved only in part. The
-   content of it is that the sole unbounded choice a rule makes is the fresh symbol it
-   introduces, and for the two rules that choose *variables* that choice is shown immaterial:
-   two (recv) steps, or two (send) steps, on the same process reach configurations that differ by
-   a renaming (`exists_vren_recv`, `exists_vren_send`, `Specification/Replay.lean`; the renaming
-   is built by routing through a third choice disjoint from both). The (new) rule chooses a
-   *name*, and the name half of `≅nam` for symbolic configurations is not developed — Lemma 3.3
-   has it for the ordinary semantics only — so the count itself, which also needs the quotient,
-   is not formalised.
+3. **a configuration has boundedly many successors modulo `≅nam`** — its content is proved, the
+   count itself is not. The content is that the sole unbounded choice a rule makes is the fresh
+   symbol it introduces, and for every rule that choice is now shown immaterial. For the two
+   rules that choose *variables*: two (recv) steps, or two (send) steps, on the same process
+   reach configurations that differ by a renaming (`exists_vren_recv`, `exists_vren_send`,
+   `Specification/Replay.lean`; the renaming is built by routing through a third choice disjoint
+   from both). For (new), which chooses a *name*: same conclusion under the name invariant
+   (`exists_rename_new`, `symbDivergesStar_new_iff`, `Specification/SymbNames.lean`). What is
+   left is the count, which needs an enumeration of the successors and the quotient itself.
 
 **Runs are short** (`symbSteps_le_measure`). A *finite* configuration is one with no replication
 (`Proc.NoRepl`), and the measure is twice its instruction count plus one while a process waits

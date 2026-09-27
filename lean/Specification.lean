@@ -17,6 +17,7 @@ import Specification.Handshake
 import Specification.Constraints
 import Specification.Symbolic
 import Specification.SymbRename
+import Specification.SymbNames
 import Specification.SymbComplete
 import Specification.SymbSound
 import Specification.Positive

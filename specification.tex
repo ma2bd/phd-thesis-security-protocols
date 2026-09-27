@@ -3852,7 +3852,11 @@ S-équivalence de systèmes de contraintes de l'intrus.
   polynomialement par sa taille: choisir une transition, c'est choisir la
   règle et le (ou les deux) processus concernés, les symboles frais
   qu'introduisent (recv), (send) et (new) étant indifférents à renommage
-  près.
+  près. Pour (new), cette indifférence tient à la condition
+  $\names(\calPe,\calPa) \subseteq \calE$ des configurations, étendue au
+  système de contraintes engendré: un nom frais pour $\calE$ l'est alors
+  pour la configuration entière, et la transposition des deux noms
+  choisis laisse celle-ci inchangée.
 
 \item Nous vérifions que la règle (test-2) de la
   table~\ref{tab:sem_symb} n'est pas nécessaire pour décider l'absence
