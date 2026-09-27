@@ -785,6 +785,18 @@ disequality stays in `𝒥₁`'s system for ever. The repair, now in the write-u
 divergence witness `θ` first and then rewrites the run: each (test-2) step becomes either
 nothing — the test stays pending — or (test-1) on the same test, and `θ` decides which.
 
+**Three further imprecisions of §3.5, also corrected in `these/specification.tex`.** The
+opening of §3.5.1 justifies strong termination by "chaque transition consomme au moins une
+instruction", which (next) does not: it consumes the phase change a (wait) prepared, and the
+measure that decreases is the one `SymbConfig.measure` formalises. The proof of Theorem 3.17(1)
+bounds the size of a reachable configuration by "une telle transition introduit au plus 4
+nouveaux sous-termes", which (comm) refutes — it substitutes an arbitrary emitted value, so the
+new nodes are as many as the receiving process has; the write-up now carries the
+accumulated-substitution argument that is formalised here, with the factor `card ι` it entails.
+And the proof of Proposition 3.19 says the run of `P(Σ)` rebuilds `Σ`, where it rebuilds it
+renamed and interleaved with a channel constraint per input and per output; the write-up now says
+so, and why that leaves satisfiability alone.
+
 **A third error, in the proof of Theorem 3.18.** The thesis characterises the divergent
 symbolic configurations of a reachability problem by: `diff[c₀,c₁]` appears *in the frame `Φ`*
 and `fst(Φ;𝒞)` is satisfiable. The first condition is not necessary — and in the encoding of
