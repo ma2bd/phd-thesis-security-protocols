@@ -74,6 +74,93 @@ theorem deducible_frameKnows_iff {Γ : CSystem S α ι} (hwf : SysWF Γ) {τ : S
   · rintro ⟨M, ⟨hM, hvar⟩, rfl⟩
     exact deducible_dsubst hM hvar
 
+/-- **The value a solution gives a `ded` variable is deducible from the frame**: it is what the
+recipe computes out of the messages published before it. -/
+theorem Sol.deducible_fo {E : Rules S α} : ∀ {Γ : CSystem S α ι}, SysWF Γ → Sol E Γ θ →
+    ∀ {τ : S.Srt} {x : α τ}, (⟨τ, x⟩ : Sigma α) ∈ csDed Γ →
+      Deducible (frameKnows (fo θ Γ) Γ) (fo θ Γ τ x) := by
+  intro Γ
+  induction Γ using List.reverseRecOn with
+  | nil => intro _ _ _ _ hx; simp [csDed] at hx
+  | append_singleton Γ it ih =>
+    intro hwf hsol τ x hx
+    obtain ⟨hwf', hb, hv⟩ := hwf.snoc_inv
+    obtain ⟨hsolΓ, hit⟩ := Sol_snoc.mp hsol
+    -- the new item binds nothing the frame already mentions, so the knowledge is unchanged
+    have hnew : ∀ p ∈ csBound [it], p ∉ csBound Γ := by
+      intro p hp
+      obtain ⟨it', hit', hbd⟩ := List.mem_map.mp hp
+      rw [List.mem_singleton.mp hit'] at hbd
+      exact hb p hbd
+    have hfo : ∀ p ∈ csDed Γ, fo θ (Γ ++ [it]) p.1 p.2 = fo θ Γ p.1 p.2 := fun p hp =>
+      fo_append_of_not_mem fun hc => hnew p hc (csDed_subset_csBound Γ hp)
+    have hfk : frameKnows (fo θ (Γ ++ [it])) Γ = frameKnows (fo θ Γ) Γ :=
+      frameKnows_congr hwf' hfo
+    have hxΓ : (⟨τ, x⟩ : Sigma α) ∈ csDed Γ → Deducible (frameKnows (fo θ (Γ ++ [it])) Γ)
+        (fo θ (Γ ++ [it]) τ x) := by
+      intro hxΓ
+      rw [hfk, hfo ⟨τ, x⟩ hxΓ]
+      exact ih hwf' hsolΓ hxΓ
+    rw [csDed_append, Set.mem_union] at hx
+    cases it with
+    | pub w t =>
+      rw [frameKnows_append_pub]
+      rcases hx with hx | hx
+      · exact (hxΓ hx).mono (Set.subset_insert _ _)
+      · rw [csDed_pub] at hx
+        exact absurd hx (Set.notMem_empty _)
+    | ded x' =>
+      rw [frameKnows_append_ded]
+      rcases hx with hx | hx
+      · exact hxΓ hx
+      · rw [csDed_ded, Set.mem_singleton_iff] at hx
+        obtain ⟨rfl, hx'⟩ := Sigma.ext_iff.mp hx
+        obtain rfl := eq_of_heq hx'
+        rw [hfk, fo_append_ded, updSubst_self]
+        exact (deducible_frameKnows_iff hwf').mpr ⟨θ τ x, hit, rfl⟩
+    | eq u v =>
+      rw [frameKnows_append_eq]
+      rcases hx with hx | hx
+      · exact hxΓ hx
+      · rw [csDed_eq] at hx
+        exact absurd hx (Set.notMem_empty _)
+    | neq u v =>
+      rw [frameKnows_append_neq]
+      rcases hx with hx | hx
+      · exact hxΓ hx
+      · rw [csDed_neq] at hx
+        exact absurd hx (Set.notMem_empty _)
+
+/-- **An equality constraint of a well-formed system holds of its first-order solution**, read
+in the whole system rather than in the prefix before it. -/
+theorem Sol.eqv_of_mem {E : Rules S α} : ∀ {Γ : CSystem S α ι}, SysWF Γ → Sol E Γ θ →
+    ∀ {τ : S.Srt} {u v : Val S α ι τ}, Item.eq u v ∈ Γ →
+      Val.Eqv E (Val.isubst (fo θ Γ) u) (Val.isubst (fo θ Γ) v) := by
+  intro Γ
+  induction Γ using List.reverseRecOn with
+  | nil => intro _ _ _ _ _ hmem; simp at hmem
+  | append_singleton Γ it ih =>
+    intro hwf hsol τ u v hmem
+    obtain ⟨hwf', hb, hv⟩ := hwf.snoc_inv
+    obtain ⟨hsolΓ, hit⟩ := Sol_snoc.mp hsol
+    have hnew : ∀ p ∈ csBound [it], p ∉ csBound Γ := by
+      intro p hp
+      obtain ⟨it', hit', hbd⟩ := List.mem_map.mp hp
+      rw [List.mem_singleton.mp hit'] at hbd
+      exact hb p hbd
+    have hkeep : ∀ {τ' : S.Srt} {t : Val S α ι τ'}, Val.vars t ⊆ csDed Γ →
+        Val.isubst (fo θ (Γ ++ [it])) t = Val.isubst (fo θ Γ) t := fun ht =>
+      isubst_append_of_not_mem fun p hp hpb => hnew p hpb (csDed_subset_csBound Γ (ht hp))
+    rcases List.mem_append.mp hmem with h | h
+    · have hvars : Item.varSet (Item.eq u v) ⊆ csDed Γ := hwf'.varSet_subset _ h
+      rw [Item.varSet] at hvars
+      rw [hkeep (Set.subset_union_left.trans hvars),
+        hkeep (Set.subset_union_right.trans hvars)]
+      exact ih hwf' hsolΓ h
+    · obtain rfl : Item.eq u v = it := List.mem_singleton.mp h
+      rw [fo_append_eq]
+      exact hit
+
 end Frame
 
 /-! ## A constraint the two projections disagree on -/

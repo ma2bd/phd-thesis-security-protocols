@@ -698,6 +698,416 @@ theorem sysWF_sysUpto {n m : ℕ} (hb : Bounded cls n m) :
 theorem sysWF_sys {n m : ℕ} (hb : Bounded cls n m) : SysWF (sys cls n m) :=
   sysWF_sysUpto cls hb le_rfl
 
+/-! ## What the attacker can build -/
+
+/-- Substitution goes through `#`. -/
+@[simp] theorem subst_hsh (σ : Subst sig vars vars) (a b : Tm) :
+    (hsh a b).subst σ = hsh (a.subst σ) (b.subst σ) := by
+  rw [hsh, hsh, Term.subst_app]
+  refine congrArg _ (funext fun i => ?_)
+  rw [args, args]
+  by_cases h0 : i.val = 0
+  · rw [ite_eq_left h0, ite_eq_left h0]
+  · rw [ite_eq_right h0, ite_eq_right h0]
+
+/-- The two arguments of a `#` read off a function on its indices. -/
+theorem eq_args (g : (i : Fin (sig.arity Op.hash)) → Tm) :
+    g = args (g ⟨0, Nat.zero_lt_two⟩) (g ⟨1, Nat.one_lt_two⟩) := by
+  funext i
+  have hlt : i.val < 2 := i.isLt
+  rw [args]
+  by_cases h0 : i.val = 0
+  · rw [ite_eq_left h0]
+    exact congrArg g (Fin.ext h0)
+  · rw [ite_eq_right h0]
+    have h1 : i.val = (⟨1, Nat.one_lt_two⟩ : Fin (sig.arity Op.hash)).val := by
+      change i.val = 1
+      omega
+    exact congrArg g (Fin.ext h1)
+
+/-- The first-order substitution a solution induces on terms: there is one component. -/
+def tsubst (ρ : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ) : Subst sig vars vars :=
+  fun υ y => ρ υ y ()
+
+@[simp] theorem isubst_val (ρ : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ) (t : Tm) :
+    Val.isubst ρ (val t) = val (t.subst (tsubst ρ)) := rfl
+
+/-- Every value of this signature is the value of its only component. -/
+theorem val_eta (u : Val sig vars Unit ()) : u = val (u ()) := funext fun i => by cases i; rfl
+
+section Analysis
+
+variable (cls : ℕ → Clause) {n m : ℕ}
+  {ρ : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ}
+
+/-- The value the `j`-th propositional variable takes. -/
+def xv (ρ : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ) (j : ℕ) : Tm := ρ () (Var.x j) ()
+
+@[simp] theorem subst_chain (σ : Subst sig vars vars) (i l : ℕ) :
+    (chain cls i l).subst σ = chain cls i l :=
+  subst_eq_self_of_varFinset_empty (varFinset_chain cls i l) σ
+
+@[simp] theorem subst_msg (i l : ℕ) :
+    (msg cls i l).subst (tsubst ρ) = hsh (chain cls i l) (xv ρ (lit cls i l)) := by
+  rw [msg, subst_hsh, subst_chain, Term.subst_var]
+  rfl
+
+/-! ### The frame, item by item -/
+
+theorem mem_base_w0 : Item.pub Var.w0 (val c0) ∈ (base : CSystem sig vars Unit) := by
+  rw [base]; simp
+
+theorem mem_base_w1 : Item.pub Var.w1 (val c1) ∈ (base : CSystem sig vars Unit) := by
+  rw [base]; simp
+
+theorem mem_xPart_of_base {n : ℕ} {it : Item sig vars Unit} (h : it ∈ base) : it ∈ xPart n := by
+  induction n with
+  | zero => rw [xPart]; exact h
+  | succ n ih => rw [xPart]; exact List.mem_append.mpr (Or.inl ih)
+
+theorem mem_framePart_of_xPart {n p : ℕ} {it : Item sig vars Unit} (h : it ∈ xPart n) :
+    it ∈ framePart cls n p := by
+  obtain ⟨Δ, hΔ⟩ := exists_append_xPart cls n p
+  rw [hΔ]
+  exact List.mem_append.mpr (Or.inl h)
+
+theorem mem_sysUpto_of_framePart {n m p : ℕ} {it : Item sig vars Unit}
+    (h : it ∈ framePart cls n m) : it ∈ sysUpto cls n m p := by
+  obtain ⟨Δ, hΔ⟩ := exists_append_framePart cls n m p
+  rw [hΔ]
+  exact List.mem_append.mpr (Or.inl h)
+
+theorem mem_framePart_msg {n : ℕ} :
+    ∀ {p i l : ℕ}, i < p → l < 3 →
+      Item.pub (Var.wc i l) (val (msg cls i l)) ∈ framePart cls n p
+  | 0, i, l, hi, _ => absurd hi (by omega)
+  | p + 1, i, l, hi, hl => by
+    rw [framePart]
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi' | rfl
+    · exact List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inl
+        (List.mem_append.mpr (Or.inl (mem_framePart_msg hi' hl))))))
+    · rcases l with _ | _ | _ | l
+      · exact List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inl
+          (List.mem_append.mpr (Or.inr (by simp))))))
+      · exact List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr (by simp))))
+      · exact List.mem_append.mpr (Or.inr (by simp))
+      · omega
+
+/-- The two truth values are published. -/
+theorem mem_frameKnows_c0 : (⟨(), val c0⟩ : Know sig vars Unit) ∈ frameKnows ρ (sys cls n m) :=
+  ⟨(), Var.w0, val c0, mem_sysUpto_of_framePart cls (mem_framePart_of_xPart cls
+    (mem_xPart_of_base mem_base_w0)), by rw [isubst_val_closed (by simp)]⟩
+
+theorem mem_frameKnows_c1 : (⟨(), val c1⟩ : Know sig vars Unit) ∈ frameKnows ρ (sys cls n m) :=
+  ⟨(), Var.w1, val c1, mem_sysUpto_of_framePart cls (mem_framePart_of_xPart cls
+    (mem_xPart_of_base mem_base_w1)), by rw [isubst_val_closed (by simp)]⟩
+
+/-- So is each message of each clause, with its propositional variable instantiated. -/
+theorem mem_frameKnows_msg {i l : ℕ} (hi : i < m) (hl : l < 3) :
+    (⟨(), val (hsh (chain cls i l) (xv ρ (lit cls i l)))⟩ : Know sig vars Unit)
+      ∈ frameKnows ρ (sys cls n m) :=
+  ⟨(), Var.wc i l, val (msg cls i l),
+    mem_sysUpto_of_framePart cls (mem_framePart_msg cls hi hl), by rw [isubst_val, subst_msg]⟩
+
+/-- And nothing else is. -/
+theorem mem_frameKnows_xPart {n : ℕ} {k : Know sig vars Unit}
+    (h : k ∈ frameKnows ρ (xPart n)) : k = ⟨(), val c0⟩ ∨ k = ⟨(), val c1⟩ := by
+  induction n with
+  | zero =>
+    rw [xPart, base, frameKnows_append_pub, frameKnows_append_pub, frameKnows_nil,
+      isubst_val_closed (by simp), isubst_val_closed (by simp)] at h
+    rcases h with rfl | h
+    · exact Or.inr rfl
+    · rcases h with rfl | h
+      · exact Or.inl rfl
+      · exact absurd h (by simp)
+  | succ n ih =>
+    rw [xPart, frameKnows_append_ded] at h
+    exact ih h
+
+theorem mem_frameKnows_framePart {n : ℕ} :
+    ∀ {p : ℕ} {k : Know sig vars Unit}, k ∈ frameKnows ρ (framePart cls n p) →
+      (k = ⟨(), val c0⟩ ∨ k = ⟨(), val c1⟩) ∨
+        ∃ i < p, ∃ l < 3, k = ⟨(), val (hsh (chain cls i l) (xv ρ (lit cls i l)))⟩
+  | 0, k, h => by
+    rw [framePart] at h
+    exact Or.inl (mem_frameKnows_xPart h)
+  | p + 1, k, h => by
+    rw [framePart, frameKnows_append_pub, frameKnows_append_pub, frameKnows_append_pub] at h
+    rcases h with rfl | h
+    · exact Or.inr ⟨p, by omega, 2, by omega, by rw [isubst_val, subst_msg]⟩
+    · rcases h with rfl | h
+      · exact Or.inr ⟨p, by omega, 1, by omega, by rw [isubst_val, subst_msg]⟩
+      · rcases h with rfl | h
+        · exact Or.inr ⟨p, by omega, 0, by omega, by rw [isubst_val, subst_msg]⟩
+        · rcases mem_frameKnows_framePart h with h' | ⟨i, hi, l, hl, h'⟩
+          · exact Or.inl h'
+          · exact Or.inr ⟨i, by omega, l, hl, h'⟩
+
+theorem mem_frameKnows_sysUpto {n m : ℕ} :
+    ∀ {p : ℕ} {k : Know sig vars Unit}, k ∈ frameKnows ρ (sysUpto cls n m p) →
+      (k = ⟨(), val c0⟩ ∨ k = ⟨(), val c1⟩) ∨
+        ∃ i < m, ∃ l < 3, k = ⟨(), val (hsh (chain cls i l) (xv ρ (lit cls i l)))⟩
+  | 0, k, h => by
+    rw [sysUpto] at h
+    exact mem_frameKnows_framePart cls h
+  | p + 1, k, h => by
+    rw [sysUpto, frameKnows_append_eq, frameKnows_append_ded] at h
+    exact mem_frameKnows_sysUpto h
+
+/-! ### Deduction from the frame -/
+
+/-- The two arguments of a `#`, at the level of values. -/
+def vargs (u v : Val sig vars Unit ()) :
+    (i : Fin (sig.arity Op.hash)) → Val sig vars Unit (sig.argSort Op.hash i) :=
+  fun i => if i.val = 0 then u else v
+
+/-- The terms the attacker can build out of the frame of the encoded system. -/
+def Deduc (cls : ℕ → Clause) (n m : ℕ)
+    (ρ : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ) (t : Tm) : Prop :=
+  Deducible (frameKnows ρ (sys cls n m)) (val t)
+
+theorem deduc_c0 : Deduc cls n m ρ c0 := Deducible.known (mem_frameKnows_c0 cls)
+
+theorem deduc_c1 : Deduc cls n m ρ c1 := Deducible.known (mem_frameKnows_c1 cls)
+
+theorem deduc_sgn (b : Bool) : Deduc cls n m ρ (sgn b) := by
+  cases b
+  · exact deduc_c0 cls
+  · exact deduc_c1 cls
+
+theorem deduc_msg {i l : ℕ} (hi : i < m) (hl : l < 3) :
+    Deduc cls n m ρ (hsh (chain cls i l) (xv ρ (lit cls i l))) :=
+  Deducible.known (mem_frameKnows_msg cls hi hl)
+
+/-- The attacker composes with `#`, the only public symbol. -/
+theorem deduc_hsh {a b : Tm} (ha : Deduc cls n m ρ a) (hb : Deduc cls n m ρ b) :
+    Deduc cls n m ρ (hsh a b) := by
+  have key : (fun j : Unit =>
+      (Term.app Op.hash rfl fun i => vargs (val a) (val b) i j : Tm)) = val (hsh a b) := by
+    funext j
+    rw [hsh]
+    refine congrArg _ (funext fun i => ?_)
+    rw [vargs, args]
+    by_cases h0 : i.val = 0
+    · rw [ite_eq_left h0, ite_eq_left h0]
+    · rw [ite_eq_right h0, ite_eq_right h0]
+  rw [Deduc, ← key]
+  refine Deducible.app rfl rfl _ fun i => ?_
+  rw [vargs]
+  by_cases h0 : i.val = 0
+  · rw [ite_eq_left h0]
+    exact ha
+  · rw [ite_eq_right h0]
+    exact hb
+
+/-- **What is deducible is deducible in one of two ways**: it is known, or it is a `#` of two
+deducible values — the inversion of `Deducible` for this signature, where `#` is the only public
+symbol. -/
+theorem deducible_inv {D : Set (Know sig vars Unit)} {τ : sig.Srt} {u : Val sig vars Unit τ}
+    (h : Deducible D u) :
+    (⟨τ, u⟩ : Know sig vars Unit) ∈ D ∨
+      ∃ a b : Val sig vars Unit (),
+        u () = hsh (a ()) (b ()) ∧ Deducible D a ∧ Deducible D b := by
+  induction h with
+  | known hk => exact Or.inl hk
+  | app hf hpub us hus ih =>
+    obtain rfl : _ = Op.hash := hpub
+    refine Or.inr ⟨us ⟨0, Nat.zero_lt_two⟩, us ⟨1, Nat.one_lt_two⟩, ?_, hus _, hus _⟩
+    rw [hsh]
+    exact congrArg _ (eq_args fun i => us i ())
+
+/-- The same, read off the encoded system's frame. -/
+theorem deduc_inv {t : Tm} (h : Deduc cls n m ρ t) :
+    ((t = c0 ∨ t = c1) ∨ ∃ i < m, ∃ l < 3, t = hsh (chain cls i l) (xv ρ (lit cls i l))) ∨
+      ∃ a b, t = hsh a b ∧ Deduc cls n m ρ a ∧ Deduc cls n m ρ b := by
+  rcases deducible_inv h with hk | ⟨a, b, ht, ha, hb⟩
+  · refine Or.inl ?_
+    rcases mem_frameKnows_sysUpto cls hk with (hk' | hk') | ⟨i, hi, l, hl, hk'⟩
+    · exact Or.inl (Or.inl (congrFun (by simpa using hk') ()))
+    · exact Or.inl (Or.inr (congrFun (by simpa using hk') ()))
+    · exact Or.inr ⟨i, hi, l, hl, congrFun (by simpa using hk') ()⟩
+  · refine Or.inr ⟨a (), b (), ht, ?_, ?_⟩
+    · rw [Deduc, ← val_eta]
+      exact ha
+    · rw [Deduc, ← val_eta]
+      exact hb
+
+theorem kst_eq_tower : (kst : Tm) = tower 0 := rfl
+
+theorem tag_eq_hsh (i : ℕ) : (tag i : Tm) = hsh (tower (i + 2)) kst := rfl
+
+/-- The private constant is out of reach: the frame publishes only `#`s. -/
+theorem not_deduc_kst : ¬ Deduc cls n m ρ kst := by
+  intro h
+  rcases deduc_inv cls h with ((h' | h') | ⟨a, -, l, -, h'⟩) | ⟨u, v, h', -, -⟩
+  · rw [kst_eq_tower] at h'
+    exact absurd (tower_inj h') (by omega)
+  · rw [kst_eq_tower] at h'
+    exact absurd (tower_inj h') (by omega)
+  · exact hsh_ne_kst h'.symm
+  · exact hsh_ne_kst h'.symm
+
+/-- So is the tag of a clause: reaching it would need the constant, and no published message
+ends in it — that is where the hypothesis on the propositional variables is used. -/
+theorem not_deduc_tag (hxk : ∀ i < m, ∀ l < 3, xv ρ (lit cls i l) ≠ kst) (i : ℕ) :
+    ¬ Deduc cls n m ρ (tag i) := by
+  intro h
+  rcases deduc_inv cls h with ((h' | h') | ⟨a, ha, l, hl, h'⟩) | ⟨u, v, h', -, hv⟩
+  · exact absurd (tower_inj h') (by omega)
+  · exact absurd (tower_inj h') (by omega)
+  · rw [tag_eq_hsh, hsh_inj] at h'
+    exact hxk a ha l hl h'.2.symm
+  · rw [tag_eq_hsh, hsh_inj] at h'
+    obtain ⟨-, rfl⟩ := h'
+    exact not_deduc_kst cls hv
+
+theorem chain_ne_tower {i l p : ℕ} : chain cls i (l + 1) ≠ tower p := by
+  intro h
+  cases p with
+  | zero => exact hsh_ne_kst h
+  | succ p =>
+    rw [chain_succ, tower_succ, hsh_inj] at h
+    exact sgn_ne_kst _ h.2
+
+theorem chain_inj {i i' l : ℕ} :
+    ∀ {l' : ℕ}, chain cls i l = chain cls i' l' → i = i' ∧ l = l' := by
+  induction l with
+  | zero =>
+    intro l' h
+    cases l' with
+    | zero =>
+      have := tower_inj h
+      exact ⟨by omega, rfl⟩
+    | succ l' => exact absurd h.symm (chain_ne_tower cls)
+  | succ l ih =>
+    intro l' h
+    cases l' with
+    | zero => exact absurd h (chain_ne_tower cls)
+    | succ l' =>
+      rw [chain_succ, chain_succ, hsh_inj] at h
+      obtain ⟨hi, hl⟩ := ih h.1
+      exact ⟨hi, by omega⟩
+
+/-- **The gadget.** The attacker reaches the `k`-th link of the chain of clause `i` exactly when
+one of the first `k` literals of the clause is satisfied: the tag is out of reach, so each link
+must come from the published message ending in the propositional variable of that literal. -/
+theorem deduc_chain_iff (hxk : ∀ i < m, ∀ l < 3, xv ρ (lit cls i l) ≠ kst) {i : ℕ}
+    (hi : i < m) :
+    ∀ {k : ℕ}, k ≤ 3 →
+      (Deduc cls n m ρ (chain cls i k) ↔ ∃ l < k, xv ρ (lit cls i l) = sgn (sgnl cls i l)) := by
+  intro k
+  induction k with
+  | zero =>
+    intro _
+    constructor
+    · intro h
+      exact absurd h (not_deduc_tag cls hxk i)
+    · rintro ⟨l, hl, -⟩
+      omega
+  | succ k ih =>
+    intro hk
+    constructor
+    · intro h
+      rcases deduc_inv cls h with ((h' | h') | ⟨a, ha, l, hl, h'⟩) | ⟨u, v, h', hu, -⟩
+      · exact absurd h' (chain_ne_tower cls)
+      · exact absurd h' (chain_ne_tower cls)
+      · rw [chain_succ, hsh_inj] at h'
+        obtain ⟨hia, hla⟩ := chain_inj cls h'.1
+        subst hia
+        subst hla
+        exact ⟨k, by omega, h'.2.symm⟩
+      · rw [chain_succ, hsh_inj] at h'
+        obtain ⟨rfl, -⟩ := h'
+        obtain ⟨l, hl, hval⟩ := (ih (by omega)).mp hu
+        exact ⟨l, by omega, hval⟩
+    · rintro ⟨l, hl, hval⟩
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hl with hl' | rfl
+      · rw [chain_succ]
+        exact deduc_hsh cls ((ih (by omega)).mpr ⟨l, hl', hval⟩) (deduc_sgn cls _)
+      · have h1 : Deduc cls n m ρ (hsh (chain cls i l) (xv ρ (lit cls i l))) :=
+          deduc_msg cls hi (by omega)
+        rw [hval] at h1
+        exact h1
+
+/-- Everything the attacker builds is a `#`, the frame publishing no constant. -/
+theorem deduc_hsh_of {t : Tm} (h : Deduc cls n m ρ t) : ∃ a b, t = hsh a b := by
+  rcases deduc_inv cls h with ((rfl | rfl) | ⟨i, -, l, -, rfl⟩) | ⟨a, b, rfl, -, -⟩
+  · exact ⟨kst, kst, rfl⟩
+  · exact ⟨c0, kst, rfl⟩
+  · exact ⟨_, _, rfl⟩
+  · exact ⟨a, b, rfl⟩
+
+/-- In particular it is never the private constant. -/
+theorem deduc_ne_kst {t : Tm} (h : Deduc cls n m ρ t) : t ≠ kst := by
+  obtain ⟨a, b, rfl⟩ := deduc_hsh_of cls h
+  exact hsh_ne_kst
+
+theorem mem_sysUpto_eq {n m : ℕ} : ∀ {p i : ℕ}, i < p →
+    Item.eq (val (.var (Var.y i))) (val (target cls i)) ∈ sysUpto cls n m p
+  | 0, i, hi => absurd hi (by omega)
+  | p + 1, i, hi => by
+    rw [sysUpto]
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi' | rfl
+    · exact List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inl (mem_sysUpto_eq hi'))))
+    · exact List.mem_append.mpr (Or.inr (by simp))
+
+end Analysis
+
+/-! ## The reduction is sound -/
+
+section Sound
+
+variable (cls : ℕ → Clause) {n m : ℕ}
+
+/-- **Proposition 3.21, one direction**: a solution of the system satisfies the 3-SAT instance.
+The valuation is read off the values the propositional variables take: a variable is *true* when
+it takes the value `c₁`. -/
+theorem sat3_of_satisfiable (hb : Bounded cls n m)
+    (h : Satisfiable (∅ : Rules sig vars) (sys cls n m)) : Sat3 cls m := by
+  classical
+  obtain ⟨θ, hsol⟩ := h
+  have hwf : SysWF (sys cls n m) := sysWF_sys cls hb
+  -- the propositional variables take values the attacker can build, so never the constant `k`
+  have hxk : ∀ i < m, ∀ l < 3, xv (fo θ (sys cls n m)) (lit cls i l) ≠ kst := by
+    intro i hi l hl
+    refine deduc_ne_kst cls (n := n) (m := m) (ρ := fo θ (sys cls n m)) ?_
+    have h1 := hsol.deducible_fo hwf (mem_csDed_sysUpto_x cls (hb i hi l hl))
+    have h2 : (val (xv (fo θ (sys cls n m)) (lit cls i l)) : Val sig vars Unit ())
+        = fo θ (sys cls n m) () (Var.x (lit cls i l)) := (val_eta _).symm
+    rw [Deduc, h2]
+    exact h1
+  refine ⟨fun j => if xv (fo θ (sys cls n m)) j = c1 then true else false, fun i hi => ?_⟩
+  -- the constraint on the witness of clause `i` says its target is deducible
+  have htarget : Deduc cls n m (fo θ (sys cls n m)) (target cls i) := by
+    have h1 := hsol.deducible_fo hwf (mem_csDed_sysUpto_y cls hi)
+    have h2 : Val.Eqv (∅ : Rules sig vars)
+        (Val.isubst (fo θ (sys cls n m)) (val (.var (Var.y i))))
+        (Val.isubst (fo θ (sys cls n m)) (val (target cls i))) :=
+      hsol.eqv_of_mem hwf (mem_sysUpto_eq cls hi)
+    rw [isubst_var, isubst_val_closed (by simp)] at h2
+    have h3 : fo θ (sys cls n m) () (Var.y i) () = target cls i := conv_empty_iff.mp (h2 ())
+    have h4 : (val (target cls i) : Val sig vars Unit ()) = fo θ (sys cls n m) () (Var.y i) := by
+      rw [← h3, ← val_eta]
+    rw [Deduc, h4]
+    exact h1
+  -- so one of its literals is satisfied
+  obtain ⟨l, hl, hval⟩ := (deduc_chain_iff cls hxk hi (le_refl 3)).mp htarget
+  have key : ∀ {j : ℕ} {b : Bool}, xv (fo θ (sys cls n m)) j = sgn b →
+      (if xv (fo θ (sys cls n m)) j = c1 then true else false) = b := by
+    intro j b hj
+    cases b
+    · rw [hj, sgn_false, ite_eq_right (tower_ne (by omega))]
+    · rw [hj, sgn_true, ite_eq_left rfl]
+  rcases l with _ | _ | _ | l
+  · exact Or.inl (key hval)
+  · exact Or.inr (Or.inl (key hval))
+  · exact Or.inr (Or.inr (key hval))
+  · omega
+
+end Sound
+
+
 end Encoding
 
 end ThreeSat
