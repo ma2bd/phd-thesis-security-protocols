@@ -3737,8 +3737,11 @@ réplication~<<~$!$~>>.
   S-équivalence (ou la satisfiabilité)}
 
 En absence de réplication, toutes les sémantiques considérées jusqu'à
-présent terminent fortement sur les configurations finies, dans la
-mesure où chaque transition consomme au moins une instruction.
+présent terminent fortement sur les configurations finies: chaque
+transition consomme au moins une instruction, à la seule exception de
+(next), qui consomme le passage de phase qu'une application de (wait) a
+préparé --- la mesure qui décroît est donc le double du nombre
+d'instructions, augmenté de $1$ tant qu'un processus est en attente.
 Toutefois les relations de transition entre configurations restent a
 priori à branchement infini.
 
@@ -3805,9 +3808,9 @@ S-équivalence de systèmes de contraintes de l'intrus.
 \end{thm}
 \begin{dem}\ 
 \begin{enumerate}
-\item Nous avons déjà noté que chaque transition symbolique consomme au
-  moins une instruction: toute réduction à partir d'une configuration
-  finie est donc de longueur au plus linéaire en la taille de celle-ci.
+\item Nous avons déjà noté que chaque transition symbolique fait décroître
+  la mesure ci-dessus: toute réduction à partir d'une configuration finie
+  est donc de longueur au plus linéaire en la taille de celle-ci.
 
   Pour borner la taille des configurations atteintes, il ne suffit pas de
   compter les sous-termes qu'une transition ajoute: la règle (comm)
@@ -4054,9 +4057,15 @@ l'on dispose d'une réciproque au théorème~\ref{th:dec_access}.
     i_k$, $\ar(X_j)=k$.
   \end{itemize}
 %
-  On vérifie facilement que $P(\Sigma) \rightarrow_s^*
-  \downarrow_{\bad}$ ssi $\Sigma$ est satisfiable. De plus,
-  $P(\Sigma)$ est positif ssi $\Sigma$ l'est.
+  On vérifie que $P(\Sigma) \rightarrow_s^* \downarrow_{\bad}$ ssi $\Sigma$
+  est satisfiable. Notons que la réduction ne reconstruit pas $\Sigma$ à
+  l'identique: les règles (recv) et (send) choisissent elles-mêmes la
+  variable de chaque message reçu ainsi qu'une variable pour le canal
+  utilisé, de sorte que le système obtenu est $\Sigma$ renommé et
+  entrelacé d'une contrainte $Z \cded z,\; z =^?_E \cst c$ par entrée et
+  par sortie; insérer une telle contrainte au milieu d'un système ne
+  change pas sa satisfiabilité, la recette du canal étant le canal
+  lui-même. De plus, $P(\Sigma)$ est positif ssi $\Sigma$ l'est.
 \end{dem}
 
 La construction utilisée dans cette dernière preuve ne
