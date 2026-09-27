@@ -545,6 +545,227 @@ section Bound
 
 end Bound
 
+/-! ## The identity, composition, and transpositions -/
+
+namespace VRen
+
+/-- The renaming that changes nothing. -/
+def id : VRen α := fun _ => Equiv.refl _
+
+/-- Renaming twice. -/
+def comp (r r' : VRen α) : VRen α := fun τ => (r τ).trans (r' τ)
+
+@[simp] theorem comp_apply (r r' : VRen α) (τ : S.Srt) (x : α τ) :
+    r.comp r' τ x = r' τ (r τ x) := rfl
+
+@[simp] theorem id_apply (τ : S.Srt) (x : α τ) : VRen.id τ x = x := rfl
+
+end VRen
+
+@[simp] theorem Term.vren_id {τ : S.Srt} (t : Term S α τ) : Term.vren VRen.id t = t := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih => exact congrArg _ (funext ih)
+
+@[simp] theorem Term.vren_comp (r r' : VRen α) {τ : S.Srt} (t : Term S α τ) :
+    Term.vren (r.comp r') t = Term.vren r' (Term.vren r t) := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih => exact congrArg _ (funext ih)
+
+@[simp] theorem Val.vren_id {τ : S.Srt} (u : Val S α ι τ) : Val.vren VRen.id u = u :=
+  funext fun i => Term.vren_id (u i)
+
+@[simp] theorem Val.vren_comp (r r' : VRen α) {τ : S.Srt} (u : Val S α ι τ) :
+    Val.vren (r.comp r') u = Val.vren r' (Val.vren r u) :=
+  funext fun i => Term.vren_comp r r' (u i)
+
+@[simp] theorem Item.vren_id (it : Item S α ι) : Item.vren VRen.id it = it := by
+  cases it <;> simp [Item.vren]
+
+@[simp] theorem csVren_id (Γ : CSystem S α ι) : csVren VRen.id Γ = Γ :=
+  (List.map_congr_left fun it _ => Item.vren_id it).trans (List.map_id Γ)
+
+@[simp] theorem csVren_comp (r r' : VRen α) (Γ : CSystem S α ι) :
+    csVren (r.comp r') Γ = csVren r' (csVren r Γ) := by
+  simp only [csVren, List.map_map, Function.comp_def]
+  exact List.map_congr_left fun it _ => by cases it <;> simp [Item.vren]
+
+@[simp] theorem Proc.vren_id (P : Proc S α ι) : P.vren VRen.id = P := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => rw [Proc.vren_par, ihP, ihQ]
+  | repl P ih => rw [Proc.vren_repl, ih]
+  | input u x P ih => rw [Proc.vren_input, ih, Val.vren_id, VRen.id_apply]
+  | output u v P ih => rw [Proc.vren_output, ih, Val.vren_id, Val.vren_id]
+  | ite u v P Q ihP ihQ => rw [Proc.vren_ite, ihP, ihQ, Val.vren_id, Val.vren_id]
+  | new x P ih => rw [Proc.vren_new, ih, VRen.id_apply]
+  | wait P ih => rw [Proc.vren_wait, ih]
+
+@[simp] theorem Proc.vren_comp (r r' : VRen α) (P : Proc S α ι) :
+    P.vren (r.comp r') = (P.vren r).vren r' := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => rw [Proc.vren_par, Proc.vren_par, Proc.vren_par, ihP, ihQ]
+  | repl P ih => rw [Proc.vren_repl, Proc.vren_repl, Proc.vren_repl, ih]
+  | input u x P ih =>
+    rw [Proc.vren_input, Proc.vren_input, Proc.vren_input, ih, Val.vren_comp, VRen.comp_apply]
+  | output u v P ih =>
+    rw [Proc.vren_output, Proc.vren_output, Proc.vren_output, ih, Val.vren_comp, Val.vren_comp]
+  | ite u v P Q ihP ihQ =>
+    rw [Proc.vren_ite, Proc.vren_ite, Proc.vren_ite, ihP, ihQ, Val.vren_comp, Val.vren_comp]
+  | new x P ih => rw [Proc.vren_new, Proc.vren_new, Proc.vren_new, ih, VRen.comp_apply]
+  | wait P ih => rw [Proc.vren_wait, Proc.vren_wait, Proc.vren_wait, ih]
+
+@[simp] theorem PreConfig.vren_id (K : PreConfig S α ι) : K.vren VRen.id = K := by
+  obtain ⟨N, Pe, Pa⟩ := K
+  simp only [PreConfig.vren_mk, Proc.vren_id, PreConfig.mk.injEq, true_and]
+  exact ⟨Multiset.map_id Pe, Multiset.map_id Pa⟩
+
+@[simp] theorem PreConfig.vren_comp (r r' : VRen α) (K : PreConfig S α ι) :
+    K.vren (r.comp r') = (K.vren r).vren r' := by
+  obtain ⟨N, Pe, Pa⟩ := K
+  simp only [PreConfig.vren_mk, Multiset.map_map, Function.comp_def, Proc.vren_comp]
+
+@[simp] theorem SymbConfig.vren_id (J : SymbConfig S α ι) : J.vren VRen.id = J := by
+  obtain ⟨K, Γ⟩ := J
+  rw [SymbConfig.vren_mk, PreConfig.vren_id, csVren_id]
+
+@[simp] theorem SymbConfig.vren_comp (r r' : VRen α) (J : SymbConfig S α ι) :
+    J.vren (r.comp r') = (J.vren r).vren r' := by
+  obtain ⟨K, Γ⟩ := J
+  rw [SymbConfig.vren_mk, SymbConfig.vren_mk, SymbConfig.vren_mk, PreConfig.vren_comp,
+    csVren_comp]
+
+section Swap
+
+variable [DecidableEq (Sigma α)]
+
+/-- The function exchanging two variables of one sort and fixing every other variable. -/
+noncomputable def swapFun {υ : S.Srt} (a b : α υ) : ∀ τ : S.Srt, α τ → α τ := fun τ x =>
+  if h : (⟨τ, x⟩ : Sigma α) = ⟨υ, a⟩ then cast (congrArg α (congrArg Sigma.fst h).symm) b
+  else if h : (⟨τ, x⟩ : Sigma α) = ⟨υ, b⟩ then cast (congrArg α (congrArg Sigma.fst h).symm) a
+  else x
+
+@[simp] theorem swapFun_left {υ : S.Srt} (a b : α υ) : swapFun (α := α) a b υ a = b := by
+  simp [swapFun]
+
+@[simp] theorem swapFun_right {υ : S.Srt} (a b : α υ) : swapFun (α := α) a b υ b = a := by
+  by_cases h : b = a
+  · subst h
+    simp [swapFun]
+  · simp [swapFun, fun hc => h (by simpa using hc)]
+
+theorem swapFun_of_ne {υ τ : S.Srt} (a b : α υ) (x : α τ)
+    (ha : (⟨τ, x⟩ : Sigma α) ≠ ⟨υ, a⟩) (hb : (⟨τ, x⟩ : Sigma α) ≠ ⟨υ, b⟩) :
+    swapFun a b τ x = x := by
+  simp [swapFun, ha, hb]
+
+theorem swapFun_involutive {υ : S.Srt} (a b : α υ) (τ : S.Srt) :
+    Function.Involutive (swapFun (α := α) a b τ) := by
+  intro x
+  by_cases ha : (⟨τ, x⟩ : Sigma α) = ⟨υ, a⟩
+  · obtain ⟨rfl, hx⟩ := Sigma.ext_iff.mp ha
+    obtain rfl := eq_of_heq hx
+    rw [swapFun_left, swapFun_right]
+  · by_cases hb : (⟨τ, x⟩ : Sigma α) = ⟨υ, b⟩
+    · obtain ⟨rfl, hx⟩ := Sigma.ext_iff.mp hb
+      obtain rfl := eq_of_heq hx
+      rw [swapFun_right, swapFun_left]
+    · rw [swapFun_of_ne a b x ha hb, swapFun_of_ne a b x ha hb]
+
+/-- The renaming that exchanges two variables of one sort and fixes everything else. -/
+noncomputable def VRen.swapVar {υ : S.Srt} (a b : α υ) : VRen α :=
+  fun τ => Function.Involutive.toPerm _ (swapFun_involutive a b τ)
+
+@[simp] theorem VRen.swapVar_apply {υ τ : S.Srt} (a b : α υ) (x : α τ) :
+    VRen.swapVar a b τ x = swapFun a b τ x := rfl
+
+@[simp] theorem VRen.swapVar_left {υ : S.Srt} (a b : α υ) : VRen.swapVar (α := α) a b υ a = b :=
+  swapFun_left a b
+
+@[simp] theorem VRen.swapVar_right {υ : S.Srt} (a b : α υ) :
+    VRen.swapVar (α := α) a b υ b = a := swapFun_right a b
+
+theorem VRen.swapVar_of_ne {υ τ : S.Srt} (a b : α υ) (x : α τ)
+    (ha : (⟨τ, x⟩ : Sigma α) ≠ ⟨υ, a⟩) (hb : (⟨τ, x⟩ : Sigma α) ≠ ⟨υ, b⟩) :
+    VRen.swapVar a b τ x = x := swapFun_of_ne a b x ha hb
+
+end Swap
+
+/-! ## When two renamings agree -/
+
+section Congr
+
+variable [DecidableEq (Sigma α)] {r r' : VRen α}
+
+theorem Term.vren_congr {τ : S.Srt} {t : Term S α τ}
+    (h : ∀ p ∈ t.varFinset, r' p.1 p.2 = r p.1 p.2) : Term.vren r' t = Term.vren r t :=
+  subst_congr_of_vars fun υ y hy => congrArg Term.var (h ⟨υ, y⟩ hy)
+
+theorem Val.vren_congr {τ : S.Srt} {u : Val S α ι τ}
+    (h : ∀ p ∈ u.vars, r' p.1 p.2 = r p.1 p.2) : Val.vren r' u = Val.vren r u :=
+  funext fun i => Term.vren_congr fun p hp =>
+    h p (Set.mem_iUnion.mpr ⟨i, by exact_mod_cast hp⟩)
+
+theorem Proc.vren_congr {P : Proc S α ι}
+    (hf : ∀ p ∈ P.freeVars, r' p.1 p.2 = r p.1 p.2)
+    (hb : ∀ p ∈ P.boundVars, r' p.1 p.2 = r p.1 p.2) : P.vren r' = P.vren r := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ =>
+    rw [Proc.vren_par, Proc.vren_par,
+      ihP (fun p hp => hf p (Or.inl hp)) fun p hp => hb p (Or.inl hp),
+      ihQ (fun p hp => hf p (Or.inr hp)) fun p hp => hb p (Or.inr hp)]
+  | repl P ih => rw [Proc.vren_repl, Proc.vren_repl, ih hf hb]
+  | input u x P ih =>
+    have hx : r' _ x = r _ x := hb ⟨_, x⟩ (Set.mem_insert _ _)
+    rw [Proc.vren_input, Proc.vren_input, hx,
+      Val.vren_congr (fun p hp => hf p (Or.inl hp)),
+      ih (fun p hp => ?_) fun p hp => hb p (Set.mem_insert_of_mem _ hp)]
+    by_cases hpx : p = ⟨_, x⟩
+    · rw [hpx]; exact hx
+    · exact hf p (Or.inr ⟨hp, hpx⟩)
+  | output u v P ih =>
+    rw [Proc.vren_output, Proc.vren_output,
+      Val.vren_congr (fun p hp => hf p (Or.inl (Or.inl hp))),
+      Val.vren_congr (fun p hp => hf p (Or.inl (Or.inr hp))),
+      ih (fun p hp => hf p (Or.inr hp)) hb]
+  | ite u v P Q ihP ihQ =>
+    rw [Proc.vren_ite, Proc.vren_ite,
+      Val.vren_congr (fun p hp => hf p (Or.inl (Or.inl (Or.inl hp)))),
+      Val.vren_congr (fun p hp => hf p (Or.inl (Or.inl (Or.inr hp)))),
+      ihP (fun p hp => hf p (Or.inl (Or.inr hp))) (fun p hp => hb p (Or.inl hp)),
+      ihQ (fun p hp => hf p (Or.inr hp)) fun p hp => hb p (Or.inr hp)]
+  | new x P ih =>
+    have hx : r' _ x = r _ x := hb ⟨_, x⟩ (Set.mem_insert _ _)
+    rw [Proc.vren_new, Proc.vren_new, hx,
+      ih (fun p hp => ?_) fun p hp => hb p (Set.mem_insert_of_mem _ hp)]
+    by_cases hpx : p = ⟨_, x⟩
+    · rw [hpx]; exact hx
+    · exact hf p ⟨hp, hpx⟩
+  | wait P ih => rw [Proc.vren_wait, Proc.vren_wait, ih hf hb]
+
+theorem Item.vren_congr {it : Item S α ι}
+    (hv : ∀ p ∈ Item.varSet it, r' p.1 p.2 = r p.1 p.2)
+    (hb : ∀ p, Item.bound it = some p → r' p.1 p.2 = r p.1 p.2) :
+    Item.vren r' it = Item.vren r it := by
+  cases it with
+  | pub w t => rw [Item.vren, Item.vren, hb _ rfl, Val.vren_congr hv]
+  | ded x => rw [Item.vren, Item.vren, hb _ rfl]
+  | eq u v =>
+    rw [Item.vren, Item.vren, Val.vren_congr (fun p hp => hv p (Or.inl hp)),
+      Val.vren_congr fun p hp => hv p (Or.inr hp)]
+  | neq u v =>
+    rw [Item.vren, Item.vren, Val.vren_congr (fun p hp => hv p (Or.inl hp)),
+      Val.vren_congr fun p hp => hv p (Or.inr hp)]
+
+end Congr
+
+theorem csVren_congr {r r' : VRen α} {Γ : CSystem S α ι}
+    (h : ∀ it ∈ Γ, Item.vren r' it = Item.vren r it) : csVren r' Γ = csVren r Γ :=
+  List.map_congr_left h
+
 /-! ## Lemma 3.16 -/
 
 @[simp] theorem Term.vren_constTerm (r : VRen α) {f : S.Op} (h0 : S.arity f = 0) {τ : S.Srt}
