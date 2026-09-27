@@ -796,10 +796,11 @@ recipe to be `c₁`, and the two projections are not even equivalent. The charac
 formalisation proves (`not_sEquiv_iff_of_accShape`) therefore reads: **one of the projections is
 satisfiable and `diff[c₀,c₁]` occurs — in the frame or in an equation**.
 
-Two points of that statement differ from the thesis on purpose. The shape hypothesis
-(`AccShape`) is the one the thesis derives by inspection of the rules, as a condition on the
-system alone: every item is simple unless it publishes `diff[c₀,c₁]` or asks a simple value to
-be `diff[c₀,c₁]`. And the criterion asks that *one of* the two projections be satisfiable,
+Two points of that statement differ from the thesis on purpose. The shape is a *hypothesis*
+(`AccShape`), stated on the system alone: every item is simple unless it publishes `diff[c₀,c₁]`
+or asks a simple value to be `diff[c₀,c₁]`. That the configurations reachable from
+`𝒥(𝒦{bad ↦ diff[c₀,c₁]})` have that shape is the thesis' "par analyse des règles", and it is not
+formalised: the induction over runs that would establish it is not in the development. And the criterion asks that *one of* the two projections be satisfiable,
 where the thesis names the first one: the two are interchangeable by its parenthetical remark
 that `snd(Σ) = fst(Σ){c₀ ↦ c₁}`, which is a statement about renaming two free public constants
 of the signature that this development does not prove.
