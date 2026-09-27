@@ -3805,18 +3805,51 @@ S-équivalence de systèmes de contraintes de l'intrus.
 \end{thm}
 \begin{dem}\ 
 \begin{enumerate}
-\item Nous avons déjà noté que chaque transition symbolique consomme
-  au moins une instruction. Or, une telle transition introduit au plus
-  $4$ nouveaux sous-termes dans la configuration symbolique (pour la
-  règle (recv)). Par induction, on obtient que la taille des systèmes
-  de contraintes accessibles par la sémantique symbolique
-  (au sens ci-dessus) est borné linéairement par la taille de la
-  configuration initiale (toujours au sens ci-dessus).
+\item Nous avons déjà noté que chaque transition symbolique consomme au
+  moins une instruction: toute réduction à partir d'une configuration
+  finie est donc de longueur au plus linéaire en la taille de celle-ci.
 
-  On conclut ce point par le théorème~\ref{th:cc_sem_symb} en notant
-  que, modulo renommage des noms, le nombre de transitions possibles à
-  partir d'une configuration symbolique est borné par le nombre
-  d'instructions de la configuration.
+  Pour borner la taille des configurations atteintes, il ne suffit pas de
+  compter les sous-termes qu'une transition ajoute: la règle (comm)
+  substitue à la variable liée d'une réception une valeur émise
+  quelconque, et crée ainsi autant de nouveaux sous-termes que le
+  processus récepteur en contient. Nous raisonnons donc sur la
+  substitution que la réduction accumule.
+
+  Soit $\calJ \rightarrow_s^* \calJ'$ une réduction de longueur $n$ dont
+  les variables introduites par (recv) et (send) sont choisies hors des
+  variables liées de $\calJ$ --- ce qui est licite par le
+  lemme~\ref{lem:renom_sem_symb}. Montrons par induction sur $n$ qu'il
+  existe un ensemble de termes $D$ et une substitution $\sigma$ tels que:
+  \begin{itemize}
+  \item $D$ est clos par sous-terme et compte au plus $2n$ éléments de
+    plus que l'ensemble des sous-termes de $\calJ$;
+  \item tout sous-terme d'une expression de $\calJ'$ est, dans chaque
+    composante, l'instance par $\sigma$ d'un élément de $D$;
+  \item $\sigma$ ne touche aucune des variables que $\calJ'$ lie encore,
+    et aucune des valeurs qu'elle attribue ailleurs ne les mentionne.
+  \end{itemize}
+  Chaque transition étend en effet $\sigma$ en la seule variable qu'elle
+  consomme et ajoute à $D$ au plus deux termes: les deux variables
+  fraîches de (recv), le paramètre de (send), le nom de (new), et rien du
+  tout pour (comm), dont la substitution est absorbée par l'extension de
+  $\sigma$. Les variables liées étant distinctes (convention rappelée
+  ci-dessus), la variable consommée n'apparaît dans aucune autre
+  expression de la configuration, ce qui permet de conclure l'induction.
+
+  Un élément de $D$ ayant au plus une instance par composante, la taille
+  de $\calJ'$ --- et en particulier celle de son système de contraintes
+  --- est majorée par le produit du nombre de composantes (deux pour un
+  bi-processus) et du cardinal de $D$, donc bornée linéairement par la
+  taille de $\calJ$.
+
+  On conclut ce point par le théorème~\ref{th:cc_sem_symb} en notant que,
+  modulo renommage des noms et des variables, le nombre de transitions
+  possibles à partir d'une configuration symbolique est borné
+  polynomialement par sa taille: choisir une transition, c'est choisir la
+  règle et le (ou les deux) processus concernés, les symboles frais
+  qu'introduisent (recv), (send) et (new) étant indifférents à renommage
+  près.
 
 \item Nous vérifions que la règle (test-2) de la
   table~\ref{tab:sem_symb} n'est pas nécessaire pour décider l'absence
