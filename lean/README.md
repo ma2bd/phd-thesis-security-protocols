@@ -224,6 +224,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/SecurityProperties.lean` | §3.2 | simple secrecy, off-line hiding, strong secrecy (Definitions 3.7, 3.9, 3.10) |
 | `Specification/Examples.lean` | §3.1.5 | the equivalences have content: `≈diff` is reflexive, `0 \| 0 ≉bf 0`, `!0 ≉bf 0`, and `≈diff ⊊ ≈bf` |
 | `Specification/Handshake.lean` | §3.1.1, §3.2, Example 3.5 | a concrete signature and theory, a model of it, and **the dictionary attack on the Handshake keys** |
+| `Specification/HandshakeSymb.lean` | §3.4.1, Examples 3.6–3.8 | the constraint system of the main session, the two systems the dictionary attack separates, and S-equivalence as static equivalence |
 | `Specification/Open.lean` | §3.3.1 | deducibility from the attacker's knowledge, extended configurations, the open semantics of Tables 3.4 and 3.5, and instantiation of a simple process by a history |
 | `Specification/OpenSound.lean` | §3.3.2 | **Lemma 3.9** (local soundness) and **Theorem 3.10, (ii) ⇒ (i)** |
 | `Specification/Publication.lean` | §3.3.2 | the relation `≼pub_n`: replacing the attacker's names by free public constants, and the transfer of `→` and `↑` along it |
@@ -652,11 +653,13 @@ is what Lemma 3.9 is for — so that normal form never has to be recovered. The 
   non-deterministic choice. The first needs a weak bisimulation up to "junk" processes — a
   multiset-level version of `Transition.cons_inv` with overlapping cases for (next); the second
   needs a may-testing argument over all public contexts.
-* The examples, apart from Example 3.5 (see above): the modelling of the Handshake protocol in
-  Examples 3.1–3.2, the simple-secrecy variant `P₀*` of Example 3.3 — whose claim, that simple
-  secrecy *holds*, is the chapter's only positive protocol statement and is attributed to
-  ProVerif — the authentication variant of Example 3.4, which depends on Definition 3.8, and the
-  primitive tables of §3.1.3.
+* Of the eight examples of the chapter, four are formalised: Example 3.5 (see above) and the
+  three of §3.4.1 (see below). What is left is the modelling of the Handshake protocol in
+  Examples 3.1–3.2 — the signature and the theory *are* formalised, in
+  `Specification/Handshake.lean`, but not the processes `P_A`, `P_B`, `P` — the simple-secrecy
+  variant `P₀*` of Example 3.3, whose claim that simple secrecy *holds* is the chapter's only
+  positive protocol statement and is attributed to ProVerif, the authentication variant of
+  Example 3.4, which depends on Definition 3.8, and the primitive tables of §3.1.3.
 * **Definition 3.8** (authentication). It quantifies over monitor processes `T_inj` and
   `T_non-inj` that the thesis specifies in prose and only sketches as an encoding.
 
@@ -943,6 +946,21 @@ both are proved by the same induction as `SysWF.fo_pub`.
 every rule of `→spos` appends only publications, deducibility constraints and equalities, so an
 oracle for S-equivalence *between positive systems* is all that Theorem 3.17(2) ever calls — the
 sentence "sans cette règle tous les systèmes de contraintes engendrés sont positifs" of its proof.
+
+**The three examples of §3.4.1 are proved** (`Specification/HandshakeSymb.lean`), in the concrete
+signature and theory of `Specification/Handshake.lean`. Example 3.6: the main session of the
+Handshake protocol, written by hand as a constraint system, is satisfiable, the solution being the
+normal run (`satisfiable_sysMain`) — the thesis' arities `ar(X₁) = 1` and `ar(X₂) = 2` are the
+*positions* of the two `ded` items in the chronological list, so nothing has to be said about them.
+Example 3.7: publishing the true key and publishing another private constant give two systems that
+are equivalent — the item they differ by is a publication, which asks nothing of a solution
+(`cEquiv_sysKey`) — but not S-equivalent (`not_sEquiv_sysKey`): the test `f(dec(w₁,w₃)) =ᴱ?
+dec(w₂,w₃)`, which the recipes of arity 3 allow, converts on the true key and is separated by the
+group model on the other constant, its two sides being `κ · φ` and `φ · κ` — the very terms of the
+dictionary attack of Example 3.5, as the thesis remarks. Example 3.8: on a *frame* — a system whose
+items all publish — S-equivalence is exactly static equivalence (`sEquiv_iff_static`), stated for an
+arbitrary signature since nothing of the protocol is used; closedness of the frame, which the
+thesis assumes, is not needed.
 
 **§3.5 is complete** but for the complexity statements of Theorems 3.17 and 3.18 and of
 Propositions 3.19 and 3.21, which would need a machine model, and for the name half of the

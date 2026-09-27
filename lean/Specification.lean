@@ -26,3 +26,4 @@ import Specification.Bounds
 import Specification.SatReduce
 import Specification.Reductions
 import Specification.ThreeSat
+import Specification.HandshakeSymb
