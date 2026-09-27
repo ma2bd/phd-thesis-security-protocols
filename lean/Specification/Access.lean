@@ -742,6 +742,476 @@ theorem Split.accOk_symbConfig {K : PreConfig S α Unit} (hK : D.SignalOnlyConfi
 
 end Split
 
+/-! ## The criterion for the first projection alone
+
+The thesis states its criterion as "`fst(Φ;𝒞)` is satisfiable", with the parenthetical remark
+that `fst(Φ;𝒞)` is satisfiable exactly when `snd(Φ;𝒞) = fst(Φ;𝒞){c₀ ↦ c₁}` is, "les deux
+constantes étant libres et publiques". That remark is proved here: exchanging two free public
+constants of the same sort is chapter 2's replacement of free constants, so it preserves `=ᴱ`
+(`Preliminaires.conv_replaceConsts`), and a solution of a system is carried to a solution of the
+exchanged system by exchanging them in its recipes too. It needs one more thing of the shape than
+`AccShape` says, and one the thesis does say: apart from `diff[c₀,c₁]`, no value mentions either
+constant. -/
+
+section Swap
+
+variable [Kinds S]
+
+/-- Two free public constants of the same sort: the data of Theorem 3.18's `c₀` and `c₁`. -/
+structure TwoConsts (E : Rules S α) where
+  /-- The first constant. -/
+  c₀ : S.Op
+  /-- The second. -/
+  c₁ : S.Op
+  /-- They are constants. -/
+  arity₀ : S.arity c₀ = 0
+  /-- Both of them. -/
+  arity₁ : S.arity c₁ = 0
+  /-- Of the same sort. -/
+  sort : S.resSort c₁ = S.resSort c₀
+  /-- They are public. -/
+  pub₀ : Kinds.Pub c₀
+  /-- Both of them. -/
+  pub₁ : Kinds.Pub c₁
+  /-- And free for `E`, which is what makes `=ᴱ` survive their exchange. -/
+  free₀ : FreeSem E c₀
+  /-- Both of them. -/
+  free₁ : FreeSem E c₁
+  /-- They are distinct, as `¬ c₀ =ᴱ c₁` already implies. -/
+  ne : c₀ ≠ c₁
+
+/-- The first constant, as a term of the sort at hand. -/
+abbrev fstTerm {E : Rules S α} {τ₀ : S.Srt} (P : TwoConsts E) (hτ : S.resSort P.c₀ = τ₀) :
+    Term S α τ₀ := constTerm P.arity₀ hτ
+
+/-- And the second. -/
+abbrev sndTerm {E : Rules S α} {τ₀ : S.Srt} (P : TwoConsts E) (hτ : S.resSort P.c₀ = τ₀) :
+    Term S α τ₀ := constTerm P.arity₁ (P.sort.trans hτ)
+
+theorem pubTerm_fstTerm {E : Rules S α} {τ₀ : S.Srt} (P : TwoConsts E)
+    (hτ : S.resSort P.c₀ = τ₀) : PubTerm (fstTerm (α := α) P hτ) := fun f hf => by
+  rw [eq_of_occurs_constTerm P.arity₀ hτ hf]
+  exact P.pub₀
+
+theorem pubTerm_sndTerm {E : Rules S α} {τ₀ : S.Srt} (P : TwoConsts E)
+    (hτ : S.resSort P.c₀ = τ₀) : PubTerm (sndTerm (α := α) P hτ) := fun f hf => by
+  rw [eq_of_occurs_constTerm P.arity₁ (P.sort.trans hτ) hf]
+  exact P.pub₁
+
+variable [DecidableEq S.Op]
+
+namespace TwoConsts
+
+variable {E : Rules S α} (P : TwoConsts E)
+
+/-- The first constant, as a term of its sort. -/
+def term₀ : Term S α (S.resSort P.c₀) := constTerm P.arity₀ rfl
+
+/-- The second, as a term of the *same* sort. -/
+def term₁ : Term S α (S.resSort P.c₀) := constTerm P.arity₁ P.sort
+
+/-- The replacement that exchanges the two constants. -/
+noncomputable def swap : ∀ f : S.Op, Option (Term S α (S.resSort f)) := fun f =>
+  if h : f = P.c₀ then
+    some (constTerm P.arity₁ (P.sort.trans (congrArg S.resSort h).symm))
+  else if h' : f = P.c₁ then
+    some (constTerm P.arity₀ (P.sort.symm.trans (congrArg S.resSort h').symm))
+  else none
+
+theorem swap_c₀ : P.swap P.c₀ = some (constTerm P.arity₁ P.sort) := by simp [swap]
+
+theorem swap_c₁ : P.swap P.c₁ = some (constTerm P.arity₀ P.sort.symm) := by
+  have h : P.c₁ ≠ P.c₀ := fun hc => P.ne hc.symm
+  simp [swap, h]
+
+theorem swap_of_ne {f : S.Op} (h₀ : f ≠ P.c₀) (h₁ : f ≠ P.c₁) : P.swap f = none := by
+  simp [swap, h₀, h₁]
+
+/-- The two constants are the only symbols the exchange replaces. -/
+theorem replaced_swap {f : S.Op} (h : Replaced P.swap f) : f = P.c₀ ∨ f = P.c₁ := by
+  by_cases h₀ : f = P.c₀
+  · exact Or.inl h₀
+  · by_cases h₁ : f = P.c₁
+    · exact Or.inr h₁
+    · rw [Replaced, P.swap_of_ne h₀ h₁] at h
+      exact absurd h (by simp)
+
+/-- It sends the first constant to the second. -/
+theorem replaceConsts_swap_term₀ {τ : S.Srt} (hτ : S.resSort P.c₀ = τ) :
+    replaceConsts P.swap (constTerm P.arity₀ hτ : Term S α τ)
+      = constTerm P.arity₁ (P.sort.trans hτ) := by
+  rw [constTerm, replaceConsts_app_some P.swap_c₀ hτ _]
+  subst hτ
+  rfl
+
+/-- And the second to the first. -/
+theorem replaceConsts_swap_term₁ {τ : S.Srt} (hτ : S.resSort P.c₁ = τ) :
+    replaceConsts P.swap (constTerm P.arity₁ hτ : Term S α τ)
+      = constTerm P.arity₀ (P.sort.symm.trans hτ) := by
+  rw [constTerm, replaceConsts_app_some P.swap_c₁ hτ _]
+  subst hτ
+  rfl
+
+/-- The images of the exchange are closed, so it commutes with substitution. -/
+theorem swap_subst_eq_self : ∀ (f : S.Op) (u : Term S α (S.resSort f)), P.swap f = some u →
+    ∀ σ : Subst S α α, u.subst σ = u := by
+  intro f u hu σ
+  have hr : Replaced P.swap f := by rw [Replaced, hu]; simp
+  rcases P.replaced_swap hr with h | h
+  · subst h
+    rw [P.swap_c₀, Option.some.injEq] at hu
+    rw [← hu]
+    exact constTerm_subst _ _ _
+  · subst h
+    rw [P.swap_c₁, Option.some.injEq] at hu
+    rw [← hu]
+    exact constTerm_subst _ _ _
+
+/-- The exchange is its own inverse. -/
+theorem replaceConsts_swap_swap {τ : S.Srt} (t : Term S α τ) :
+    replaceConsts P.swap (replaceConsts P.swap t) = t := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    by_cases h₀ : f = P.c₀
+    · subst h₀
+      have h1 : Term.app P.c₀ hf ts = constTerm P.arity₀ hf :=
+        app_eq_app_of_eq rfl P.arity₀ hf hf ts _
+      rw [h1, P.replaceConsts_swap_term₀, P.replaceConsts_swap_term₁]
+    · by_cases h₁ : f = P.c₁
+      · subst h₁
+        have h1 : Term.app P.c₁ hf ts = constTerm P.arity₁ hf :=
+          app_eq_app_of_eq rfl P.arity₁ hf hf ts _
+        rw [h1, P.replaceConsts_swap_term₁, P.replaceConsts_swap_term₀]
+      · rw [replaceConsts_app_none (P.swap_of_ne h₀ h₁) hf ts,
+          replaceConsts_app_none (P.swap_of_ne h₀ h₁) hf _]
+        exact congrArg _ (funext fun i => ih i)
+
+/-- A public term stays public. -/
+theorem pubTerm_replaceConsts {τ : S.Srt} {t : Term S α τ} (ht : PubTerm t) :
+    PubTerm (replaceConsts P.swap t) := by
+  induction t with
+  | var x => rw [replaceConsts_var]; exact pubTerm_var x
+  | app f hf ts ih =>
+    by_cases h₀ : f = P.c₀
+    · subst h₀
+      have h1 : Term.app P.c₀ hf ts = constTerm P.arity₀ hf :=
+        app_eq_app_of_eq rfl P.arity₀ hf hf ts _
+      rw [h1, P.replaceConsts_swap_term₀]
+      intro g hg
+      rw [eq_of_occurs_constTerm P.arity₁ (P.sort.trans hf) hg]
+      exact P.pub₁
+    · by_cases h₁ : f = P.c₁
+      · subst h₁
+        have h1 : Term.app P.c₁ hf ts = constTerm P.arity₁ hf :=
+          app_eq_app_of_eq rfl P.arity₁ hf hf ts _
+        rw [h1, P.replaceConsts_swap_term₁]
+        intro g hg
+        rw [eq_of_occurs_constTerm P.arity₀ (P.sort.symm.trans hf) hg]
+        exact P.pub₀
+      · rw [replaceConsts_app_none (P.swap_of_ne h₀ h₁) hf ts]
+        intro g hg
+        rcases hg.app_inv with rfl | ⟨i, hi⟩
+        · exact ht _ (Occurs.head hf ts)
+        · exact ih i (fun m hm => ht m (Occurs.arg ts i hm)) _ hi
+
+/-- The exchange does not touch variables. -/
+theorem varFinset_replaceConsts [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S α τ) :
+    (replaceConsts P.swap t).varFinset ⊆ t.varFinset := by
+  induction t with
+  | var x => exact subset_rfl
+  | app f hf ts ih =>
+    by_cases h₀ : f = P.c₀
+    · subst h₀
+      have h1 : Term.app P.c₀ hf ts = constTerm P.arity₀ hf :=
+        app_eq_app_of_eq rfl P.arity₀ hf hf ts _
+      rw [h1, P.replaceConsts_swap_term₀, varFinset_constTerm]
+      exact Finset.empty_subset _
+    · by_cases h₁ : f = P.c₁
+      · subst h₁
+        have h1 : Term.app P.c₁ hf ts = constTerm P.arity₁ hf :=
+          app_eq_app_of_eq rfl P.arity₁ hf hf ts _
+        rw [h1, P.replaceConsts_swap_term₁, varFinset_constTerm]
+        exact Finset.empty_subset _
+      · rw [replaceConsts_app_none (P.swap_of_ne h₀ h₁) hf ts, Term.varFinset_app,
+          Term.varFinset_app]
+        exact Finset.biUnion_mono fun i _ => ih i
+
+/-- And `=ᴱ` survives it, the two constants being free. -/
+theorem conv_swap [∀ τ : S.Srt, Infinite (α τ)] {τ : S.Srt} {s t : Term S α τ}
+    (h : Conv E s t) :
+    Conv E (replaceConsts P.swap s) (replaceConsts P.swap t) := by
+  refine conv_replaceConsts (fun f hf => ?_) h
+  rcases P.replaced_swap hf with rfl | rfl
+  · exact P.free₀
+  · exact P.free₁
+
+/-! ### The exchange on values, items and systems -/
+
+/-- The exchange, on a value. -/
+noncomputable def swapVal {τ : S.Srt} (u : Val S α ι τ) : Val S α ι τ :=
+  fun i => replaceConsts P.swap (u i)
+
+/-- On a substitution of recipes. -/
+noncomputable def swapSubst (θ : Subst S α α) : Subst S α α :=
+  fun υ y => replaceConsts P.swap (θ υ y)
+
+/-- On an item. -/
+noncomputable def swapItem : Item S α ι → Item S α ι
+  | .pub w t => .pub w (P.swapVal t)
+  | .ded x => .ded x
+  | .eq u v => .eq (P.swapVal u) (P.swapVal v)
+  | .neq u v => .neq (P.swapVal u) (P.swapVal v)
+
+/-- And on a system. -/
+noncomputable def swapSys (Γ : CSystem S α ι) : CSystem S α ι := Γ.map P.swapItem
+
+@[simp] theorem swapSys_nil : P.swapSys ([] : CSystem S α ι) = [] := rfl
+
+@[simp] theorem swapSys_append (Γ Δ : CSystem S α ι) :
+    P.swapSys (Γ ++ Δ) = P.swapSys Γ ++ P.swapSys Δ := by simp [swapSys]
+
+@[simp] theorem swapSys_singleton (it : Item S α ι) :
+    P.swapSys [it] = [P.swapItem it] := rfl
+
+@[simp] theorem swapVal_var {τ : S.Srt} (x : α τ) :
+    P.swapVal (fun _ : ι => (Term.var x : Term S α τ)) = fun _ => Term.var x := rfl
+
+theorem swapVal_swapVal {τ : S.Srt} (u : Val S α ι τ) : P.swapVal (P.swapVal u) = u :=
+  funext fun i => P.replaceConsts_swap_swap (u i)
+
+theorem eqv_swapVal [∀ τ : S.Srt, Infinite (α τ)] {τ : S.Srt} {u v : Val S α ι τ}
+    (h : Val.Eqv E u v) : Val.Eqv E (P.swapVal u) (P.swapVal v) := fun i => P.conv_swap (h i)
+
+theorem neqv_swapVal [∀ τ : S.Srt, Infinite (α τ)] {τ : S.Srt} {u v : Val S α ι τ}
+    (h : Val.Neqv E u v) : Val.Neqv E (P.swapVal u) (P.swapVal v) := by
+  intro i hc
+  refine h i ?_
+  have h1 : Conv E (replaceConsts P.swap (P.swapVal u i))
+      (replaceConsts P.swap (P.swapVal v i)) := P.conv_swap hc
+  have h2 : replaceConsts P.swap (P.swapVal u i) = u i := P.replaceConsts_swap_swap (u i)
+  have h3 : replaceConsts P.swap (P.swapVal v i) = v i := P.replaceConsts_swap_swap (v i)
+  rwa [h2, h3] at h1
+
+@[simp] theorem csPars_swapSys (Γ : CSystem S α ι) : csPars (P.swapSys Γ) = csPars Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih =>
+    rw [swapSys_append, swapSys_singleton, csPars_append, csPars_append, ih]
+    cases it <;> rfl
+
+@[simp] theorem csBound_swapSys (Γ : CSystem S α ι) : csBound (P.swapSys Γ) = csBound Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih =>
+    rw [swapSys_append, swapSys_singleton, csBound_append, csBound_append, ih]
+    cases it <;> rfl
+
+@[simp] theorem csDed_swapSys (Γ : CSystem S α ι) : csDed (P.swapSys Γ) = csDed Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih =>
+    rw [swapSys_append, swapSys_singleton, csDed_append, csDed_append, ih]
+    cases it <;> rfl
+
+theorem recipe_swapSubst [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {τ : S.Srt}
+    {M : Term S α τ} (h : Recipe Γ M) : Recipe (P.swapSys Γ) (replaceConsts P.swap M) := by
+  refine ⟨P.pubTerm_replaceConsts h.1, ?_⟩
+  rw [csPars_swapSys]
+  exact (Finset.coe_subset.mpr (P.varFinset_replaceConsts M)).trans h.2
+
+theorem swapSys_swapSys (Γ : CSystem S α ι) : P.swapSys (P.swapSys Γ) = Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih =>
+    rw [swapSys_append, swapSys_append, swapSys_singleton, swapSys_singleton, ih]
+    refine congrArg (fun a => Γ ++ [a]) ?_
+    cases it with
+    | pub w t => rw [swapItem, swapItem, P.swapVal_swapVal]
+    | ded x => rfl
+    | eq u v => rw [swapItem, swapItem, P.swapVal_swapVal, P.swapVal_swapVal]
+    | neq u v => rw [swapItem, swapItem, P.swapVal_swapVal, P.swapVal_swapVal]
+
+/-- A value mentioning neither constant is fixed by the exchange. -/
+theorem swapVal_eq_self {τ : S.Srt} {u : Val S α ι τ}
+    (h : ∀ i, ¬ Occurs P.c₀ (u i) ∧ ¬ Occurs P.c₁ (u i)) : P.swapVal u = u := by
+  funext i
+  refine replaceConsts_eq_self fun f hf => ?_
+  by_cases h₀ : f = P.c₀
+  · exact absurd (h₀ ▸ hf) (h i).1
+  · by_cases h₁ : f = P.c₁
+    · exact absurd (h₁ ▸ hf) (h i).2
+    · exact P.swap_of_ne h₀ h₁
+
+/-- The exchange commutes with instantiation. -/
+theorem isubst_swapVal (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (fun υ y => P.swapVal (ρ υ y)) (P.swapVal t) = P.swapVal (Val.isubst ρ t) :=
+  funext fun i => (replaceConsts_subst_of_closed P.swap_subst_eq_self (t i) _).symm
+
+/-- And with applying a recipe to the frame. -/
+theorem dsubst_swapSubst (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (M : Term S α τ) :
+    dsubst (fun υ y => P.swapVal (ρ υ y)) (replaceConsts P.swap M) = P.swapVal (dsubst ρ M) :=
+  funext fun _ => (replaceConsts_subst_of_closed P.swap_subst_eq_self M _).symm
+
+section Sol
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The exchange commutes with the first-order solution.** -/
+theorem fo_swapSys (θ : Subst S α α) : ∀ {Γ : CSystem S α ι},
+    fo (P.swapSubst θ) (P.swapSys Γ) = fun τ x => P.swapVal (fo θ Γ τ x) := by
+  intro Γ
+  induction Γ using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton Γ it ih =>
+    rw [swapSys_append, swapSys_singleton]
+    cases it with
+    | pub w t =>
+      rw [swapItem, fo_append_pub, fo_append_pub, ih, P.isubst_swapVal]
+      funext τ x
+      by_cases hx : (⟨τ, x⟩ : Sigma α) = ⟨_, w⟩
+      · obtain ⟨rfl, hx'⟩ := Sigma.ext_iff.mp hx
+        obtain rfl := eq_of_heq hx'
+        rw [updSubst_self, updSubst_self]
+      · rw [updSubst_of_ne _ _ _ _ hx, updSubst_of_ne _ _ _ _ hx]
+    | ded y =>
+      rw [swapItem, fo_append_ded, fo_append_ded, ih]
+      funext τ x
+      by_cases hx : (⟨τ, x⟩ : Sigma α) = ⟨_, y⟩
+      · obtain ⟨rfl, hx'⟩ := Sigma.ext_iff.mp hx
+        obtain rfl := eq_of_heq hx'
+        rw [updSubst_self, updSubst_self, swapSubst, P.dsubst_swapSubst]
+      · rw [updSubst_of_ne _ _ _ _ hx, updSubst_of_ne _ _ _ _ hx]
+    | eq u v => rw [swapItem, fo_append_eq, fo_append_eq, ih]
+    | neq u v => rw [swapItem, fo_append_neq, fo_append_neq, ih]
+
+variable [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **A solution survives the exchange**: applied to the recipes, it solves the exchanged
+system. -/
+theorem sol_swapSys : ∀ {Γ : CSystem S α ι} {θ : Subst S α α}, Sol E Γ θ →
+    Sol E (P.swapSys Γ) (P.swapSubst θ) := by
+  intro Γ
+  induction Γ using List.reverseRecOn with
+  | nil => intro θ _; exact Sol_nil
+  | append_singleton Γ it ih =>
+    intro θ h
+    obtain ⟨hΓ, hit⟩ := Sol_snoc.mp h
+    rw [swapSys_append, swapSys_singleton]
+    refine Sol_snoc.mpr ⟨ih hΓ, ?_⟩
+    cases it with
+    | pub w t => trivial
+    | ded y =>
+      rw [swapItem, ItemOk]
+      exact P.recipe_swapSubst hit
+    | eq u v =>
+      rw [swapItem, ItemOk, P.fo_swapSys, P.isubst_swapVal, P.isubst_swapVal]
+      exact P.eqv_swapVal hit
+    | neq u v =>
+      rw [swapItem, ItemOk, P.fo_swapSys, P.isubst_swapVal, P.isubst_swapVal]
+      exact P.neqv_swapVal hit
+
+end Sol
+
+/-! ### The two projections of a system of the shape -/
+
+/-- An item whose first projection the exchange turns into its second. -/
+def SwapsTo (it : Item S α Bool) : Prop :=
+  P.swapItem (Item.map (fun _ : Unit => true) it) = Item.map (fun _ : Unit => false) it
+
+/-- An item with equal projections that mentions neither constant. -/
+theorem swapsTo_of_fixed {it : Item S α Bool}
+    (heq : Item.map (fun _ : Unit => true) it = Item.map (fun _ : Unit => false) it)
+    (hfix : P.swapItem (Item.map (fun _ : Unit => true) it)
+      = Item.map (fun _ : Unit => true) it) : P.SwapsTo it := by
+  rw [SwapsTo, hfix, heq]
+
+/-- A publication of `diff[c₀,c₁]`. -/
+theorem swapsTo_pub_diff {τ : S.Srt} (w : α τ) (hτ : S.resSort P.c₀ = τ) :
+    P.SwapsTo (Item.pub w (diffVal (constTerm P.arity₀ hτ)
+      (constTerm P.arity₁ (P.sort.trans hτ)))) := by
+  rw [SwapsTo, Item.map, Item.map, swapItem]
+  refine congrArg (Item.pub w) ?_
+  funext i
+  exact P.replaceConsts_swap_term₀ hτ
+
+/-- And an equation between a value mentioning neither constant and `diff[c₀,c₁]`. -/
+theorem swapsTo_eq_diff {τ : S.Srt} {u : Val S α Bool τ} (hu : u.IsSimple)
+    (havoid : ∀ i, ¬ Occurs P.c₀ (u i) ∧ ¬ Occurs P.c₁ (u i)) (hτ : S.resSort P.c₀ = τ) :
+    P.SwapsTo (Item.eq u (diffVal (constTerm P.arity₀ hτ)
+      (constTerm P.arity₁ (P.sort.trans hτ)))) := by
+  rw [SwapsTo, Item.map, Item.map, swapItem]
+  refine congrArg₂ Item.eq ?_ ?_
+  · rw [show P.swapVal (Val.map (fun _ : Unit => true) u) = Val.map (fun _ : Unit => true) u from
+      P.swapVal_eq_self fun _ => havoid true]
+    funext i
+    exact hu
+  · funext i
+    exact P.replaceConsts_swap_term₀ hτ
+
+/-- **The second projection of a system of that shape is the first with the two constants
+exchanged**, which is the thesis' `snd(Σ) = fst(Σ){c₀ ↦ c₁}`. -/
+theorem swapSys_csFst {Γ : CSystem S α Bool} (h : ∀ it ∈ Γ, P.SwapsTo it) :
+    P.swapSys (csFst Γ) = csSnd Γ := by
+  rw [swapSys, csFst, csMap, csSnd, csMap, List.map_map]
+  exact List.map_congr_left h
+
+section Sat
+
+variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **Hence the two projections are satisfiable together**, which is the thesis'
+parenthetical remark. -/
+theorem satisfiable_csFst_iff_csSnd {Γ : CSystem S α Bool} (h : ∀ it ∈ Γ, P.SwapsTo it) :
+    Satisfiable E (csFst Γ) ↔ Satisfiable E (csSnd Γ) := by
+  constructor
+  · rintro ⟨θ, hθ⟩
+    refine ⟨P.swapSubst θ, ?_⟩
+    rw [← P.swapSys_csFst h]
+    exact P.sol_swapSys hθ
+  · rintro ⟨θ, hθ⟩
+    refine ⟨P.swapSubst θ, ?_⟩
+    have h1 : P.swapSys (csSnd Γ) = csFst Γ := by
+      rw [← P.swapSys_csFst h, P.swapSys_swapSys]
+    rw [← h1]
+    exact P.sol_swapSys hθ
+
+end Sat
+
+end TwoConsts
+
+section Fst
+
+variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α}
+  {τ₀ : S.Srt} (P : TwoConsts E) (hτ : S.resSort P.c₀ = τ₀)
+
+/-- **Theorem 3.18's criterion for the first projection alone**, as the thesis states it: the two
+projections of a system of the shape fail to be S-equivalent exactly when `fst(Σ)` is satisfiable
+and `diff[c₀,c₁]` occurs in it — in the frame or in an equation. The disjunction of the general
+form disappears because the two projections are satisfiable together, the two constants being
+free and public. -/
+theorem not_sEquiv_iff_of_accShape_fst (hinf : FreeConstsInfinite E)
+    (hne : ¬ Conv E (fstTerm (α := α) P hτ) (sndTerm P hτ)) {Γ : CSystem S α Bool}
+    (hwf : SysWF Γ) (hshape : AccShape (fstTerm (α := α) P hτ) (sndTerm P hτ) Γ)
+    (hswap : ∀ it ∈ Γ, P.SwapsTo it) :
+    ¬ SEquiv E (csFst Γ) (csSnd Γ) ↔
+      Satisfiable E (csFst Γ) ∧
+        ((∃ w : α τ₀, Item.pub w (diffVal (fstTerm (α := α) P hτ) (sndTerm P hτ)) ∈ Γ) ∨
+          ∃ u : Val S α Bool τ₀, u.IsSimple ∧
+            Item.eq u (diffVal (fstTerm (α := α) P hτ) (sndTerm P hτ)) ∈ Γ) := by
+  have hsat := P.satisfiable_csFst_iff_csSnd (E := E) hswap
+  rw [not_sEquiv_iff_of_accShape hinf hne (pubTerm_fstTerm P hτ) (varFinset_constTerm _ _)
+    (pubTerm_sndTerm P hτ) (varFinset_constTerm _ _) hwf hshape]
+  constructor
+  · rintro ⟨hs, hocc⟩
+    exact ⟨hs.elim id hsat.mpr, hocc⟩
+  · rintro ⟨hs, hocc⟩
+    exact ⟨Or.inl hs, hocc⟩
+
+end Fst
+
+end Swap
+
 end Reachable
 
 end Specification
