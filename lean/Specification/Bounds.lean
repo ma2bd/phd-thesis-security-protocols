@@ -504,6 +504,19 @@ theorem csVals_finite (Γ : CSystem S α ι) : (csVals Γ).Finite :=
   have : it :: Γ = [it] ++ Γ := rfl
   rw [this, csVals_append, csVals_singleton]
 
+/-- The dag of a constraint system: the nodes of every component of every value it carries.
+This is the thesis' measure of an S-equivalence or satisfiability problem, "le nombre de
+sous-termes distincts dans les systèmes de contraintes en entrée". -/
+def csSubterms (Γ : CSystem S α ι) : Set ((υ : S.Srt) × Term S α υ) :=
+  ⋃ i : ι, ⋃ u ∈ csVals Γ, (u.2 i).subterms
+
+/-- Its size. -/
+noncomputable def csSize (Γ : CSystem S α ι) : ℕ := (csSubterms Γ).ncard
+
+theorem mem_csSubterms {Γ : CSystem S α ι} {u : (υ : S.Srt) × Val S α ι υ} (hu : u ∈ csVals Γ)
+    (i : ι) {q : (υ : S.Srt) × Term S α υ} (hq : q ∈ (u.2 i).subterms) : q ∈ csSubterms Γ :=
+  Set.mem_iUnion.mpr ⟨i, Set.mem_biUnion hu hq⟩
+
 /-- The values a configuration contains. -/
 def PreConfig.vals (K : PreConfig S α ι) : Set ((υ : S.Srt) × Val S α ι υ) :=
   (⋃ P ∈ {P : Proc S α ι | P ∈ K.running}, Proc.vals P) ∪

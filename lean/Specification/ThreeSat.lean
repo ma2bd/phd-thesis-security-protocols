@@ -1,3 +1,4 @@
+import Specification.Bounds
 import Specification.Reductions
 
 /-!
@@ -1395,6 +1396,280 @@ being in P. -/
 theorem satisfiable_sys_iff (cls : ℕ → Clause) {n m : ℕ} (hb : Bounded cls n m) :
     Satisfiable (∅ : Rules sig vars) (sys cls n m) ↔ Sat3 cls m :=
   ⟨sat3_of_satisfiable cls hb, satisfiable_of_sat3 cls hb⟩
+
+/-! ## The reduction is polynomial
+
+What "se réduit en temps polynomial" asks of the encoding is that the system it builds be small:
+its items are `2 + n + 5m`, and its dag — the thesis' measure of a satisfiability problem, the
+number of *distinct* subterms — has at most `9m + n + 3` nodes. Both are linear in the size of
+the instance, and both are proved here; the machine model the word "time" needs is not available,
+so this is the arithmetic the claim rests on. -/
+
+section Size
+
+variable (cls : ℕ → Clause) {n m : ℕ}
+
+theorem length_xPart : ∀ p : ℕ, (xPart p).length = 2 + p
+  | 0 => by rw [xPart, base]; simp
+  | p + 1 => by
+    rw [xPart, List.length_append, length_xPart p]
+    simp only [List.length_singleton]
+    omega
+
+theorem length_framePart : ∀ p : ℕ, (framePart cls n p).length = 2 + n + 3 * p
+  | 0 => by rw [framePart, length_xPart]; omega
+  | p + 1 => by
+    rw [framePart, List.length_append, List.length_append, List.length_append,
+      length_framePart p]
+    simp only [List.length_singleton]
+    omega
+
+theorem length_sysUpto : ∀ p : ℕ, (sysUpto cls n m p).length = 2 + n + 3 * m + 2 * p
+  | 0 => by rw [sysUpto, length_framePart]; omega
+  | p + 1 => by
+    rw [sysUpto, List.length_append, List.length_append, length_sysUpto p]
+    simp only [List.length_singleton]
+    omega
+
+/-- **The system has `2 + n + 5m` items.** -/
+theorem length_sys : (sys cls n m).length = 2 + n + 5 * m := by
+  rw [sys, length_sysUpto]
+  omega
+
+/-! ### The nodes the encoding uses -/
+
+/-- The nodes of the tower, up to the tag of the last clause. -/
+def towerNodes (m : ℕ) : Set ((υ : sig.Srt) × Term sig vars υ) :=
+  (fun p : ℕ => (⟨(), tower p⟩ : (υ : sig.Srt) × Term sig vars υ)) '' ↑(Finset.range (m + 3))
+
+/-- The links of the chains. -/
+def chainNodes (m : ℕ) : Set ((υ : sig.Srt) × Term sig vars υ) :=
+  (fun q : ℕ × ℕ => (⟨(), chain cls q.1 q.2⟩ : (υ : sig.Srt) × Term sig vars υ)) ''
+    ↑(Finset.range m ×ˢ Finset.range 4)
+
+/-- The messages the frame publishes. -/
+def msgNodes (m : ℕ) : Set ((υ : sig.Srt) × Term sig vars υ) :=
+  (fun q : ℕ × ℕ => (⟨(), msg cls q.1 q.2⟩ : (υ : sig.Srt) × Term sig vars υ)) ''
+    ↑(Finset.range m ×ˢ Finset.range 3)
+
+/-- The propositional variables. -/
+def xNodes (n : ℕ) : Set ((υ : sig.Srt) × Term sig vars υ) :=
+  (fun j : ℕ => (⟨(), Term.var (Var.x j)⟩ : (υ : sig.Srt) × Term sig vars υ)) ''
+    ↑(Finset.range n)
+
+/-- And the witnesses. -/
+def yNodes (m : ℕ) : Set ((υ : sig.Srt) × Term sig vars υ) :=
+  (fun i : ℕ => (⟨(), Term.var (Var.y i)⟩ : (υ : sig.Srt) × Term sig vars υ)) ''
+    ↑(Finset.range m)
+
+/-- All the nodes the encoded system can carry. -/
+def dagOf (n m : ℕ) : Set ((υ : sig.Srt) × Term sig vars υ) :=
+  towerNodes m ∪ chainNodes cls m ∪ msgNodes cls m ∪ xNodes n ∪ yNodes m
+
+theorem mem_towerNodes {p m : ℕ} (hp : p < m + 3) :
+    (⟨(), tower p⟩ : (υ : sig.Srt) × Term sig vars υ) ∈ towerNodes m :=
+  ⟨p, Finset.mem_coe.mpr (Finset.mem_range.mpr hp), rfl⟩
+
+theorem subterms_tower_subset : ∀ {p : ℕ}, p < m + 3 →
+    (tower p : Tm).subterms ⊆ towerNodes m
+  | 0, hp => by
+    intro q hq
+    obtain rfl : q = ⟨(), kst⟩ := by
+      rw [tower_zero, kst, subterms_constTerm] at hq
+      exact hq
+    exact mem_towerNodes (m := m) (p := 0) (by omega)
+  | p + 1, hp => by
+    intro q hq
+    rw [tower_succ, hsh, Term.subterms_app] at hq
+    rcases hq with rfl | hq
+    · exact mem_towerNodes (m := m) (p := p + 1) hp
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i, hi⟩ := hq
+      rw [args] at hi
+      by_cases h0 : i.val = 0
+      · rw [ite_eq_left h0] at hi
+        exact subterms_tower_subset (by omega) hi
+      · rw [ite_eq_right h0] at hi
+        have h1 : q = ⟨(), kst⟩ := by
+          rw [kst, subterms_constTerm] at hi
+          exact hi
+        rw [h1]
+        exact mem_towerNodes (m := m) (p := 0) (by omega)
+
+theorem subterms_sgn_subset (b : Bool) : (sgn b).subterms ⊆ towerNodes m := by
+  cases b
+  · exact subterms_tower_subset (m := m) (p := 1) (by omega)
+  · exact subterms_tower_subset (m := m) (p := 2) (by omega)
+
+theorem mem_chainNodes {i l : ℕ} (hi : i < m) (hl : l < 4) :
+    (⟨(), chain cls i l⟩ : (υ : sig.Srt) × Term sig vars υ) ∈ chainNodes cls m :=
+  ⟨(i, l), Finset.mem_coe.mpr (Finset.mem_product.mpr
+    ⟨Finset.mem_range.mpr hi, Finset.mem_range.mpr hl⟩), rfl⟩
+
+theorem subterms_chain_subset {i : ℕ} (hi : i < m) : ∀ {l : ℕ}, l < 4 →
+    (chain cls i l).subterms ⊆ towerNodes m ∪ chainNodes cls m
+  | 0, _ => by
+    rw [chain_zero]
+    exact (subterms_tower_subset (m := m) (p := i + 3) (by omega)).trans Set.subset_union_left
+  | l + 1, hl => by
+    intro q hq
+    rw [chain_succ, hsh, Term.subterms_app] at hq
+    rcases hq with rfl | hq
+    · exact Or.inr (mem_chainNodes cls hi hl)
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i', hi'⟩ := hq
+      rw [args] at hi'
+      by_cases h0 : i'.val = 0
+      · rw [ite_eq_left h0] at hi'
+        exact subterms_chain_subset hi (by omega) hi'
+      · rw [ite_eq_right h0] at hi'
+        exact Or.inl (subterms_sgn_subset _ hi')
+
+theorem mem_msgNodes {i l : ℕ} (hi : i < m) (hl : l < 3) :
+    (⟨(), msg cls i l⟩ : (υ : sig.Srt) × Term sig vars υ) ∈ msgNodes cls m :=
+  ⟨(i, l), Finset.mem_coe.mpr (Finset.mem_product.mpr
+    ⟨Finset.mem_range.mpr hi, Finset.mem_range.mpr hl⟩), rfl⟩
+
+theorem subterms_msg_subset (hb : Bounded cls n m) {i l : ℕ} (hi : i < m) (hl : l < 3) :
+    (msg cls i l).subterms ⊆ dagOf cls n m := by
+  intro q hq
+  rw [msg, hsh, Term.subterms_app] at hq
+  rcases hq with rfl | hq
+  · exact Or.inl (Or.inl (Or.inr (mem_msgNodes cls hi hl)))
+  · rw [Set.mem_iUnion] at hq
+    obtain ⟨i', hi'⟩ := hq
+    rw [args] at hi'
+    by_cases h0 : i'.val = 0
+    · rw [ite_eq_left h0] at hi'
+      rcases subterms_chain_subset cls hi (by omega) hi' with h | h
+      · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+    · rw [ite_eq_right h0] at hi'
+      obtain rfl : q = ⟨(), Term.var (Var.x (lit cls i l))⟩ := hi'
+      exact Or.inl (Or.inr ⟨lit cls i l,
+        Finset.mem_coe.mpr (Finset.mem_range.mpr (hb i hi l hl)), rfl⟩)
+
+/-! ### The values the system carries -/
+
+theorem mem_csVals_xPart : ∀ {p : ℕ} {u : (υ : sig.Srt) × Val sig vars Unit υ},
+    u ∈ csVals (xPart p) → u = ⟨(), val c0⟩ ∨ u = ⟨(), val c1⟩
+  | 0, u, h => by
+    rw [xPart, base, csVals_append, csVals_append, csVals_nil, csVals_singleton,
+      csVals_singleton] at h
+    rcases h with (h | h) | h
+    · exact absurd h (by simp)
+    · exact Or.inl (by simpa [Item.vals] using h)
+    · exact Or.inr (by simpa [Item.vals] using h)
+  | p + 1, u, h => by
+    rw [xPart, csVals_append, csVals_singleton] at h
+    rcases h with h | h
+    · exact mem_csVals_xPart h
+    · exact absurd h (by simp [Item.vals])
+
+theorem mem_csVals_framePart {n : ℕ} :
+    ∀ {p : ℕ} {u : (υ : sig.Srt) × Val sig vars Unit υ}, u ∈ csVals (framePart cls n p) →
+      (u = ⟨(), val c0⟩ ∨ u = ⟨(), val c1⟩) ∨
+        ∃ i < p, ∃ l < 3, u = ⟨(), val (msg cls i l)⟩
+  | 0, u, h => by
+    rw [framePart] at h
+    exact Or.inl (mem_csVals_xPart h)
+  | p + 1, u, h => by
+    rw [framePart, csVals_append, csVals_append, csVals_append, csVals_singleton,
+      csVals_singleton, csVals_singleton] at h
+    rcases h with ((h | h) | h) | h
+    · rcases mem_csVals_framePart h with h' | ⟨i, hi, l, hl, h'⟩
+      · exact Or.inl h'
+      · exact Or.inr ⟨i, by omega, l, hl, h'⟩
+    · exact Or.inr ⟨p, by omega, 0, by omega, by simpa [Item.vals] using h⟩
+    · exact Or.inr ⟨p, by omega, 1, by omega, by simpa [Item.vals] using h⟩
+    · exact Or.inr ⟨p, by omega, 2, by omega, by simpa [Item.vals] using h⟩
+
+theorem mem_csVals_sysUpto {n m : ℕ} :
+    ∀ {p : ℕ} {u : (υ : sig.Srt) × Val sig vars Unit υ}, u ∈ csVals (sysUpto cls n m p) →
+      ((u = ⟨(), val c0⟩ ∨ u = ⟨(), val c1⟩) ∨
+          ∃ i < m, ∃ l < 3, u = ⟨(), val (msg cls i l)⟩) ∨
+        ∃ i < p, (u = ⟨(), val (Term.var (Var.y i))⟩ ∨ u = ⟨(), val (target cls i)⟩)
+  | 0, u, h => by
+    rw [sysUpto] at h
+    exact Or.inl (mem_csVals_framePart cls h)
+  | p + 1, u, h => by
+    rw [sysUpto, csVals_append, csVals_append, csVals_singleton, csVals_singleton] at h
+    rcases h with (h | h) | h
+    · rcases mem_csVals_sysUpto h with h' | ⟨i, hi, h'⟩
+      · exact Or.inl h'
+      · exact Or.inr ⟨i, by omega, h'⟩
+    · exact absurd h (by simp [Item.vals])
+    · refine Or.inr ⟨p, by omega, ?_⟩
+      rcases (by simpa [Item.vals] using h : u = ⟨(), val (Term.var (Var.y p))⟩ ∨
+          u = ⟨(), val (target cls p)⟩) with h' | h'
+      · exact Or.inl h'
+      · exact Or.inr h'
+
+/-! ### The bound -/
+
+theorem csSubterms_subset_dagOf (hb : Bounded cls n m) :
+    csSubterms (sys cls n m) ⊆ dagOf cls n m := by
+  intro q hq
+  rw [csSubterms, Set.mem_iUnion] at hq
+  obtain ⟨i, hi⟩ := hq
+  rw [Set.mem_iUnion₂] at hi
+  obtain ⟨u, hu, hq⟩ := hi
+  rw [sys] at hu
+  rcases mem_csVals_sysUpto cls hu with ((h | h) | ⟨a, ha, l, hl, h⟩) | ⟨a, ha, h | h⟩
+  · subst h
+    exact Or.inl (Or.inl (Or.inl (Or.inl
+      (subterms_tower_subset (m := m) (p := 1) (by omega) hq))))
+  · subst h
+    exact Or.inl (Or.inl (Or.inl (Or.inl
+      (subterms_tower_subset (m := m) (p := 2) (by omega) hq))))
+  · subst h
+    exact subterms_msg_subset cls hb ha hl hq
+  · subst h
+    obtain rfl : q = ⟨(), Term.var (Var.y a)⟩ := hq
+    exact Or.inr ⟨a, Finset.mem_coe.mpr (Finset.mem_range.mpr ha), rfl⟩
+  · subst h
+    rcases subterms_chain_subset cls ha (by omega) hq with h' | h'
+    · exact Or.inl (Or.inl (Or.inl (Or.inl h')))
+    · exact Or.inl (Or.inl (Or.inl (Or.inr h')))
+
+theorem finite_dagOf : (dagOf cls n m).Finite := by
+  refine (((((Finset.finite_toSet _).image _).union ((Finset.finite_toSet _).image _)).union
+    ((Finset.finite_toSet _).image _)).union ((Finset.finite_toSet _).image _)).union
+    ((Finset.finite_toSet _).image _)
+
+theorem ncard_dagOf_le : (dagOf cls n m).ncard ≤ 9 * m + n + 3 := by
+  have ht : (towerNodes m).ncard ≤ m + 3 := by
+    refine le_trans (Set.ncard_image_le (Finset.finite_toSet _)) ?_
+    rw [Set.ncard_coe_finset, Finset.card_range]
+  have hc : (chainNodes cls m).ncard ≤ 4 * m := by
+    refine le_trans (Set.ncard_image_le (Finset.finite_toSet _)) ?_
+    rw [Set.ncard_coe_finset, Finset.card_product, Finset.card_range, Finset.card_range]
+    omega
+  have hm : (msgNodes cls m).ncard ≤ 3 * m := by
+    refine le_trans (Set.ncard_image_le (Finset.finite_toSet _)) ?_
+    rw [Set.ncard_coe_finset, Finset.card_product, Finset.card_range, Finset.card_range]
+    omega
+  have hx : (xNodes n).ncard ≤ n := by
+    refine le_trans (Set.ncard_image_le (Finset.finite_toSet _)) ?_
+    rw [Set.ncard_coe_finset, Finset.card_range]
+  have hy : (yNodes m).ncard ≤ m := by
+    refine le_trans (Set.ncard_image_le (Finset.finite_toSet _)) ?_
+    rw [Set.ncard_coe_finset, Finset.card_range]
+  have h1 := Set.ncard_union_le (towerNodes m) (chainNodes cls m)
+  have h2 := Set.ncard_union_le (towerNodes m ∪ chainNodes cls m) (msgNodes cls m)
+  have h3 := Set.ncard_union_le (towerNodes m ∪ chainNodes cls m ∪ msgNodes cls m) (xNodes n)
+  have h4 := Set.ncard_union_le
+    (towerNodes m ∪ chainNodes cls m ∪ msgNodes cls m ∪ xNodes n) (yNodes m)
+  rw [dagOf]
+  omega
+
+/-- **The reduction is polynomial**: the dag of the encoded system — the thesis' measure of a
+satisfiability problem — is linear in the size of the 3-SAT instance. -/
+theorem csSize_sys_le (hb : Bounded cls n m) : csSize (sys cls n m) ≤ 9 * m + n + 3 :=
+  le_trans (Set.ncard_le_ncard (csSubterms_subset_dagOf cls hb) (finite_dagOf cls))
+    (ncard_dagOf_le cls)
+
+end Size
 
 end ThreeSat
 
