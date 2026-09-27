@@ -84,6 +84,145 @@ def XFresh (Γ : XSystem S α ι) : Prop :=
 
 end Resolved
 
+/-! ## Lemma 4.4: pre-resolved is saturated
+
+A system is pre-resolved exactly when no pre-resolution rule applies to it. The second half reads
+the shape of a constraint's right-hand side, so it is stated in the single-component setting of
+chapter 4 (`Subsingleton ι`), where a value *is* a term. -/
+
+section PreResSat
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+
+/-- Reading the well-formedness of a prefix. -/
+theorem XSysWF.append_inv {Δ : XSystem S α ι} :
+    ∀ {Θ : XSystem S α ι}, XSysWF (Δ ++ Θ) → XSysWF Δ := by
+  intro Θ
+  induction Θ using List.reverseRecOn with
+  | nil =>
+    intro h
+    simpa using h
+  | append_singleton Θ it ih =>
+    intro h
+    rw [← List.append_assoc] at h
+    exact ih h.snoc_inv.1
+
+/-- In a well-formed system two items bind different variables. -/
+theorem XSysWF.bound_ne (hwf : XSysWF Γ) {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {it it' : XItem S α ι}
+    (hdec : Γ = Γ₁ ++ it :: (Γ₂ ++ it' :: Γ₃)) {p : Sigma α}
+    (hb : XItem.bound it = some p) (hb' : XItem.bound it' = some p) : False := by
+  have hsplit : Γ = ((Γ₁ ++ it :: Γ₂) ++ [it']) ++ Γ₃ := by
+    rw [hdec]
+    simp
+  rw [hsplit] at hwf
+  obtain ⟨hwf', hbnd, -, -⟩ := hwf.append_inv.snoc_inv
+  exact hbnd p hb'
+    (List.mem_map.mpr ⟨it, List.mem_append_right _ (List.mem_cons_self ..), hb⟩)
+
+variable [Nonempty ι]
+
+/-- **Lemma 4.4, the easy half**: no pre-resolution rule applies to a pre-resolved system. -/
+theorem not_xStep_of_preResolved (hres : XPreResolved Γ) {r : Option (XSystem S α ι)}
+    (hstep : XStep Γ r) : False := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    obtain ⟨x, rfl⟩ := hres.varRhs _ (List.mem_append_right _ (List.mem_cons_self ..))
+    have hdisj := hres.disj Γ₁ Γ₂ Γ₃ (XItem.ded X₁ fun _ => Term.var x)
+      (XItem.ded X₂ fun _ => Term.var x) rfl
+    have hmem : (⟨τ, x⟩ : Sigma α)
+        ∈ XItem.covered (XItem.ded X₁ (fun _ => Term.var x) : XItem S α ι) := by
+      refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
+      simp
+    exact (Set.disjoint_left.mp hdisj hmem) hmem
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts =>
+    obtain ⟨x, hx⟩ := hres.varRhs _ (List.mem_append_right _ (List.mem_cons_self ..))
+    simpa using congrFun hx (Classical.arbitrary ι)
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ hrule hleg hX hunif =>
+    obtain ⟨x, hx⟩ := hres.varRhs _ (List.mem_append_right _ (List.mem_cons_self ..))
+    simpa using congrFun hx (Classical.arbitrary ι)
+  | @fail Γ₁ Γ₂ τ X f hf hnpub ts hnorule =>
+    obtain ⟨x, hx⟩ := hres.varRhs _ (List.mem_append_right _ (List.mem_cons_self ..))
+    simpa using congrFun hx (Classical.arbitrary ι)
+
+variable [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- A saturated system has a variable on the right of every constraint: otherwise the right-hand
+side is an application, and Imitate, Project or Fail applies. -/
+theorem xVarRhs_of_not_xStep (h : ∀ r, ¬ XStep Γ r) : ∀ it ∈ Γ, XItem.VarRhs it := by
+  classical
+  intro it hit
+  cases it with
+  | ded X t =>
+    obtain ⟨Γ₁, Γ₂, rfl⟩ := List.append_of_mem hit
+    cases ht : t (Classical.arbitrary ι) with
+    | var x =>
+      exact ⟨x, funext fun i => by rw [Subsingleton.elim i (Classical.arbitrary ι), ht]⟩
+    | app f hf us =>
+      have hshape : t = fun j => Term.app f hf fun i => (fun _ : ι => us i) j := by
+        funext j
+        rw [Subsingleton.elim j (Classical.arbitrary ι), ht]
+      subst hshape
+      by_cases hpub : Kinds.Pub f
+      · exact absurd (XStep.imitate hf hpub (fun i => Classical.arbitrary (α (S.argSort f i)))
+          fun i _ => us i) (h _)
+      · by_cases hrule : ∃ (M : Term S α _) (t' : Val S α ι _) (μ : Subst S α α),
+            XRule (Γ₁ ++ XItem.ded X (fun _ => Term.app f hf fun i => us i) :: Γ₂) M t' ∧
+              XRecipeOpen Γ₁ M ∧ (⟨_, X⟩ : Sigma α) ∉ M.varFinset ∧
+                Val.isubst (diag μ) t'
+                  = Val.isubst (diag μ) fun _ => Term.app f hf fun i => us i
+        · obtain ⟨M, t', μ, hr, hleg, hX, hunif⟩ := hrule
+          exact absurd (XStep.project hf (fun i _ => us i) hr hleg hX hunif) (h _)
+        · refine absurd (XStep.fail hf hpub (fun i _ => us i) fun M t' hr hleg hX μ hu => ?_) (h _)
+          exact hrule ⟨M, t', μ, hr, hleg, hX, hu⟩
+  | _ => trivial
+
+/-- And its constraints cover disjoint variables: otherwise Coalesce applies. -/
+theorem xDisj_of_not_xStep (hwf : XSysWF Γ) (h : ∀ r, ¬ XStep Γ r) :
+    ∀ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (it it' : XItem S α ι),
+      Γ = Γ₁ ++ it :: (Γ₂ ++ it' :: Γ₃) → Disjoint (XItem.covered it) (XItem.covered it') := by
+  intro Γ₁ Γ₂ Γ₃ it it' hdec
+  have hvar := xVarRhs_of_not_xStep h
+  have hmem : it ∈ Γ := by
+    rw [hdec]
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  have hmem' : it' ∈ Γ := by
+    rw [hdec]
+    exact List.mem_append_right _
+      (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
+  rw [Set.disjoint_left]
+  intro p hp hp'
+  cases it with
+  | ded X t =>
+    cases it' with
+    | ded X' t' =>
+      obtain ⟨x, rfl⟩ := hvar _ hmem
+      obtain ⟨x', rfl⟩ := hvar _ hmem'
+      have hx : p = (⟨_, x⟩ : Sigma α) := by
+        simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
+          Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp
+        exact hp
+      have hx' : p = (⟨_, x'⟩ : Sigma α) := by
+        simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
+          Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp'
+        exact hp'
+      have hxx : (⟨_, x⟩ : Sigma α) = ⟨_, x'⟩ := hx.symm.trans hx'
+      obtain ⟨rfl, hxv⟩ := Sigma.mk.injEq .. ▸ hxx
+      have hx'' : x = x' := by simpa using hxv
+      subst hx''
+      have hne : (⟨_, X⟩ : Sigma α) ≠ ⟨_, X'⟩ := fun hc =>
+        hwf.bound_ne hdec (p := ⟨_, X⟩) rfl (by rw [XItem.bound, ← hc])
+      rw [hdec] at h
+      exact h _ (XStep.coalesce hne)
+    | _ => simp [XItem.covered] at hp'
+  | _ => simp [XItem.covered] at hp
+
+/-- **Lemma 4.4**: a system is pre-resolved exactly when no pre-resolution rule applies. -/
+theorem xPreResolved_iff (hwf : XSysWF Γ) : XPreResolved Γ ↔ ∀ r, ¬ XStep Γ r :=
+  ⟨fun hres _ hstep => not_xStep_of_preResolved hres hstep,
+    fun h => ⟨xVarRhs_of_not_xStep h, xDisj_of_not_xStep hwf h⟩⟩
+
+end PreResSat
+
 /-! ## The canonical assignment -/
 
 section Canon

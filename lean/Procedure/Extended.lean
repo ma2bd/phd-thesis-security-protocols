@@ -870,12 +870,24 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
   | /-- **Project**: an environment rule meets the constraint, its recipe being legal at the
     constraint's position — the thesis' `maxpar(M), maxar(M) ≤ ar(X)` — and `μ` unifying the two
     terms. -/
-    project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t v : Val S α ι τ} {M : Term S α τ}
-      {μ : Subst S α α} (hrule : XRule (Γ₁ ++ XItem.ded X v :: Γ₂) M t)
+    project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ}
+      {f : S.Op} (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+      {μ : Subst S α α}
+      (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) M t)
       (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
-      (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) v) :
-      XStep (Γ₁ ++ XItem.ded X v :: Γ₂)
+      (hunif : Val.isubst (diag μ) t
+        = Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j)) :
+      XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))))
+  | /-- **Fail**: the constraint asks for a term whose head is not public, and no environment rule
+    meets it — the system has no solution. -/
+    fail {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} (hf : S.resSort f = τ)
+      (hnpub : ¬ Kinds.Pub f) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+      (hnorule : ∀ (M : Term S α τ) (t : Val S α ι τ),
+        XRule (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) M t →
+        XRecipeOpen Γ₁ M → (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → ∀ μ : Subst S α α,
+          Val.isubst (diag μ) t ≠ Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j)) :
+      XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) none
 
 end Rules
 
