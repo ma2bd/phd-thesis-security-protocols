@@ -22,4 +22,5 @@ import Specification.SymbSound
 import Specification.Positive
 import Specification.Replay
 import Specification.Access
+import Specification.SatReduce
 import Specification.Reductions
