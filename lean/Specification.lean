@@ -25,3 +25,4 @@ import Specification.Access
 import Specification.Bounds
 import Specification.SatReduce
 import Specification.Reductions
+import Specification.ThreeSat
