@@ -237,6 +237,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14** and **Theorem 3.15** |
 | `Specification/SymbRename.lean` | §3.5.1 | **Lemma 3.16** for variables: renaming preserves solutions, S-equivalence, divergence and every transition |
 | `Specification/SymbNames.lean` | §3.5.1 | **Lemma 3.16** for names, and the immateriality of the name (new) chooses |
+| `Specification/SymbSearch.lean` | §3.5.1 | the canonical successors, the finite branching modulo `≅nam`, and the reduction of divergence to finitely many S-equivalence problems |
 | `Specification/Positive.lean` | §3.5.1 | positive configurations and the choice of disequalities the corrected proof of (*) makes |
 | `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, **the statement (*)** of Theorem 3.17(2), and the immateriality of the variables a rule chooses |
 | `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected, and the shape invariant its proof reads off the rules |
@@ -771,12 +772,13 @@ Lemmas 3.13 and 3.14, Theorem 3.15.
 
 **What is out of reach here.** The headline results of §3.5 are *complexity* statements —
 Theorems 3.17 and 3.18 read "résoluble en temps polynomial non-déterministe avec oracle pour la
-S-équivalence", and Proposition 3.19 is a polynomial-time reduction. This development has no
-model of computation, and the thesis argues them informally (sizes, branching, König), so they
-are not formalised. Proposition 3.21 (3-SAT into satisfiability) is given in the thesis as a
-*schéma de preuve* and is not formalised either. What is formalisable is the mathematics
-underneath: Lemma 3.16, the statement (*) inside Theorem 3.17(2), the characterisation inside
-Theorem 3.18, and the two reductions of Propositions 3.19 and 3.20 minus their complexity.
+S-équivalence", and Propositions 3.19 and 3.21 are polynomial-time reductions. This development
+has no model of computation, so the words "temps polynomial non-déterministe" are not formalised.
+Everything they rest on is: Lemma 3.16 for variables and for names, the finiteness of the search
+and the reduction of divergence to finitely many S-equivalence problems, the bounds on the length
+of a run and on the size of the systems it builds, the statement (*) inside Theorem 3.17(2), the
+characterisation inside Theorem 3.18, and the three reductions of Propositions 3.19, 3.20 and 3.21
+with the size of what they build.
 
 **Two errors in the proof of Theorem 3.17(2)**, found by trying to formalise it, and now
 corrected in `these/specification.tex`. The thesis argues (*) — a positive configuration that
@@ -898,6 +900,25 @@ process reach configurations that differ by a renaming (`exists_rename_new`), he
 the same runs (`symbDivergesStar_new_iff`). That is what lets the search fix one fresh name per
 (new) instead of exploring them all.
 
+**The search is finite** (`Specification/SymbSearch.lean`). This is the sentence §3.5.1 draws
+from Lemma 3.16: "la sémantique symbolique devient à branchement fini. Par le lemme de König et le
+théorème 3.15, la décision de la diff-équivalence se ramène donc à un nombre fini de problèmes de
+S-équivalence." Instead of quotienting by `≅nam`, the formalisation exhibits representatives.
+`succs J` is a finite list: the rule (next) when a process waits, then, for each way of singling
+out one running process — `picks`, which avoids asking for decidable equality of processes — the
+successors that rule gives, and for each ordered pair the successor (comm) gives; the fresh
+symbols are the canonical ones (`freshName`, `canonVar₁`, `canonVar₂`, chosen from the infinite
+supplies of §3.1.1, which is why the list is noncomputable). Every member is a successor
+(`mem_succs_transition`) and, conversely, **every successor of a well-formed configuration whose
+names are recorded is `≅nam` to a member** (`exists_mem_succs`) — the finite branching, and the
+place where the immateriality of every rule's fresh symbol is used. Since `≅nam` preserves
+divergence (`symbDivergesStar_congNam`, Lemma 3.16's two halves together) and every rule drops the
+measure, iterating `succs` with a budget of `J.measure` steps collects a finite list of constraint
+systems of which one fails S-equivalence exactly when `J` diverges
+(`symbDivergesStar_iff_exists_mem_sysList`); composed with Theorem 3.15 that is
+`divergesStar_iff_exists_mem_sysList`, the thesis' sentence end to end. König's lemma is not
+needed: the measure bounds the depth of the search uniformly, so an induction on it suffices.
+
 **The statement (*) is proved** (`symbDivergesStarPos_of_symbDivergesStar`,
 `Specification/Replay.lean`): a positive symbolic configuration that diverges does so by a
 reduction that never uses (test-2). Three pieces carry it.
@@ -1012,10 +1033,10 @@ arbitrary signature since nothing of the protocol is used; closedness of the fra
 thesis assumes, is not needed.
 
 **§3.5 is complete** but for the complexity statements of Theorems 3.17 and 3.18 and of
-Propositions 3.19 and 3.21, which would need a machine model, and for the count of successors in
-the third counting fact below: what is proved here is that the reductions are correct, that what
-they build is of the size the thesis claims, that the search space a run explores is bounded, and
-that no choice a rule makes matters beyond renaming.
+Propositions 3.19 and 3.21, which would need a machine model: what is proved here is that the
+reductions are correct, that what they build is of the size the thesis claims, that the search
+space a run explores is bounded and finitely branching, and that deciding divergence comes down to
+finitely many S-equivalence problems.
 
 ## The complexity claims of §3.5
 
@@ -1027,15 +1048,10 @@ Theorems 3.17 and 3.18 rests on three counting facts:
 
 1. **runs are short** — proved (`symbSteps_le_measure`, below);
 2. **the systems they build are small** — proved (`symbSteps_size_le`, below);
-3. **a configuration has boundedly many successors modulo `≅nam`** — its content is proved, the
-   count itself is not. The content is that the sole unbounded choice a rule makes is the fresh
-   symbol it introduces, and for every rule that choice is now shown immaterial. For the two
-   rules that choose *variables*: two (recv) steps, or two (send) steps, on the same process
-   reach configurations that differ by a renaming (`exists_vren_recv`, `exists_vren_send`,
-   `Specification/Replay.lean`; the renaming is built by routing through a third choice disjoint
-   from both). For (new), which chooses a *name*: same conclusion under the name invariant
-   (`exists_rename_new`, `symbDivergesStar_new_iff`, `Specification/SymbNames.lean`). What is
-   left is the count, which needs an enumeration of the successors and the quotient itself.
+3. **a configuration has boundedly many successors modulo `≅nam`** — proved
+   (`exists_mem_succs`, below), together with the conclusion §3.5.1 draws from it: deciding
+   divergence comes down to finitely many S-equivalence problems
+   (`divergesStar_iff_exists_mem_sysList`).
 
 **Runs are short** (`symbSteps_le_measure`). A *finite* configuration is one with no replication
 (`Proc.NoRepl`), and the measure is twice its instruction count plus one while a process waits

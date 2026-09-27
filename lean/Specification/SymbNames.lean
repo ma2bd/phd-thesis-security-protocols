@@ -401,6 +401,56 @@ theorem csNamesIn.mono {N N' : ι → Finset S.Op} (hsub : ∀ i, N i ⊆ N' i) 
   exact ⟨fun h => ⟨fun it hit => h it (Or.inl hit), fun it hit => h it (Or.inr hit)⟩,
     fun h it hit => hit.elim (h.1 it) (h.2 it)⟩
 
+/-! ## The identity renaming -/
+
+/-- A renaming that fixes every symbol fixes every term. -/
+theorem renameTerm_eq_self_of_fix (ρ : Renaming S) (hfix : ∀ f, ρ.perm f = f) :
+    ∀ {τ : S.Srt} (t : Term S α τ), renameTerm ρ t = t := by
+  intro τ t
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    by_cases hnm : Kinds.Nm f
+    · subst hf
+      obtain rfl : ts = fun i => (Fin.cast (Kinds.nm_arity f hnm) i).elim0 :=
+        funext fun i => (Fin.cast (Kinds.nm_arity f hnm) i).elim0
+      rw [renameTerm_app_nm' ρ hnm]
+      refine app_eq_app_of_eq ?_ (Kinds.nm_arity f hnm) _ _ _ _
+      exact hfix f
+    · rw [renameTerm_app_not_nm ρ hnm]
+      exact congrArg _ (funext fun i => ih i)
+
+/-- The identity renaming, the witness that `≅nam` is reflexive. -/
+def Renaming.id : Renaming S where
+  perm := Equiv.refl _
+  nm _ hn := hn
+  resSort _ _ := rfl
+  fix _ _ := rfl
+
+@[simp] theorem renameTerm_id {τ : S.Srt} (t : Term S α τ) :
+    renameTerm (Renaming.id (S := S)) t = t := renameTerm_eq_self_of_fix _ (fun _ => rfl) t
+
+@[simp] theorem Val.rename_id {τ : S.Srt} (u : Val S α ι τ) :
+    Val.rename (Renaming.id (S := S)) u = u := funext fun i => renameTerm_id (u i)
+
+@[simp] theorem Proc.rename_id (P : Proc S α ι) : P.rename (Renaming.id (S := S)) = P := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => rw [Proc.rename_par, ihP, ihQ]
+  | repl P ih => rw [Proc.rename_repl, ih]
+  | input u x P ih => rw [Proc.rename_input, ih, Val.rename_id]
+  | output u v P ih => rw [Proc.rename_output, ih, Val.rename_id, Val.rename_id]
+  | ite u v P Q ihP ihQ => rw [Proc.rename_ite, ihP, ihQ, Val.rename_id, Val.rename_id]
+  | new x P ih => rw [Proc.rename_new, ih]
+  | wait P ih => rw [Proc.rename_wait, ih]
+
+@[simp] theorem Item.rename_id (it : Item S α ι) :
+    Item.rename (Renaming.id (S := S)) it = it := by
+  cases it <;> simp only [Item.rename, Val.rename_id]
+
+@[simp] theorem csRename_id (Γ : CSystem S α ι) : csRename (Renaming.id (S := S)) Γ = Γ :=
+  (List.map_congr_left fun it _ => Item.rename_id it).trans (List.map_id Γ)
+
 /-! ## Renaming a symbolic configuration -/
 
 /-- Renaming the names a process binds changes nothing about the variables it binds. -/
@@ -451,6 +501,20 @@ noncomputable def SymbConfig.rename (ρ : Renaming S) (J : SymbConfig S α ι) :
 @[simp] theorem SymbConfig.rename_mk (ρ : Renaming S) (K : PreConfig S α ι)
     (Γ : CSystem S α ι) :
     SymbConfig.rename ρ ⟨K, Γ⟩ = ⟨K.rename ρ, csRename ρ Γ⟩ := rfl
+
+@[simp] theorem PreConfig.rename_id (K : PreConfig S α ι) :
+    K.rename (Renaming.id (S := S)) = K := by
+  obtain ⟨N, Pe, Pa⟩ := K
+  simp only [PreConfig.rename, PreConfig.mk.injEq]
+  refine ⟨funext fun i => ?_, ?_, ?_⟩
+  · exact Finset.image_id
+  · exact (Multiset.map_congr rfl fun P _ => Proc.rename_id P).trans (Multiset.map_id Pe)
+  · exact (Multiset.map_congr rfl fun P _ => Proc.rename_id P).trans (Multiset.map_id Pa)
+
+@[simp] theorem SymbConfig.rename_id (J : SymbConfig S α ι) :
+    J.rename (Renaming.id (S := S)) = J := by
+  obtain ⟨K, Γ⟩ := J
+  rw [SymbConfig.rename_mk, PreConfig.rename_id, csRename_id]
 
 @[simp] theorem SymbConfig.rename_symm_rename (ρ : Renaming S) (J : SymbConfig S α ι) :
     (J.rename ρ).rename ρ.symm = J := by
@@ -555,6 +619,13 @@ theorem symbDivergesStar_rename (ρ : Renaming S) (hfree : FreeNames E)
     SymbDivergesStar E (J.rename ρ) := by
   obtain ⟨J', hsteps, hdiv⟩ := h
   exact ⟨J'.rename ρ, hsteps.rename ρ, (symbDiverges_rename ρ hfree).mpr hdiv⟩
+
+/-- In the `iff` form, as for variables. -/
+theorem symbDivergesStar_rename_iff (ρ : Renaming S) (hfree : FreeNames E)
+    {J : SymbConfig S α Bool} : SymbDivergesStar E (J.rename ρ) ↔ SymbDivergesStar E J := by
+  refine ⟨fun h => ?_, symbDivergesStar_rename ρ hfree⟩
+  have h1 := symbDivergesStar_rename ρ.symm hfree h
+  rwa [SymbConfig.rename_symm_rename] at h1
 
 end Steps
 

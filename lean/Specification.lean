@@ -24,6 +24,7 @@ import Specification.Positive
 import Specification.Replay
 import Specification.Access
 import Specification.Bounds
+import Specification.SymbSearch
 import Specification.SatReduce
 import Specification.Reductions
 import Specification.ThreeSat
