@@ -234,7 +234,9 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Symbolic.lean` | §3.4.2 | symbolic configurations, Tables 3.9 and 3.10, and the instantiation relation `≼` |
 | `Specification/SymbComplete.lean` | §3.4.3 | recipes as deducibility, incoherence as divergence, and **Lemma 3.13** |
 | `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14** and **Theorem 3.15** |
-| `Specification/Positive.lean` | §3.5.1 | positive configurations, the transitions without (test-2), and the choice of disequalities the corrected proof of (*) makes |
+| `Specification/SymbRename.lean` | §3.5.1 | **Lemma 3.16** for variables: renaming preserves solutions, S-equivalence, divergence and every transition |
+| `Specification/Positive.lean` | §3.5.1 | positive configurations and the choice of disequalities the corrected proof of (*) makes |
+| `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, and **the statement (*)** of Theorem 3.17(2) |
 | `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected |
 | `Specification/Reductions.lean` | §3.5.2 | **Proposition 3.20**: `E`-unification into satisfiability |
 
@@ -816,27 +818,48 @@ solution — with an empty frame they are closed public terms — and the conver
 unifier by substituting free public constants for the variables it leaves, which is the
 "par renommage" of the thesis' proof.
 
-**The choice lemma of (*) is proved** (`exists_csFlip_not_sEquiv`, `Specification/Positive.lean`):
-given a divergence witness for a system, there is a choice — for each disequality, keep it as an
-equality or drop it — under which the rewritten system still has non-S-equivalent projections.
-That is the case analysis of the corrected proof, and it is the half of (*) that is about
-constraint systems. The file also has the positive transitions (`SymbTransitionPos`,
-`SymbDivergesStarPos`), the rewriting `csFlip p` with its structural lemmas, and the beginning of
-the replay (`RunSim`, `SimSys`: running multisets that agree up to junk).
+**Lemma 3.16 is proved for variables** (`Specification/SymbRename.lean`). A renaming is a
+bijection of the variables of each sort; it acts on terms, values, items, systems, processes —
+their binders included — and on solutions, a recipe being renamed along with the parameters it
+is written over. Renaming preserves solutions (`Sol_csVren`), satisfiability, S-equivalence
+(`sEquiv_csVren`), divergence (`symbDiverges_vren`) and every rule of Table 3.9
+(`SymbTransition.vren`); the renaming being bijective, the renamed configuration makes the very
+same step, which is the thesis' `∃ 𝒥₂'` in the sharpest form. The name half of `≅nam` is
+Lemma 3.3, proved for the ordinary semantics in `Specification/Renaming.lean`.
 
-**What remains for (*), and why**: the replay itself. The corrected proof re-runs the original
-reduction while *keeping* the tests that (test-2) consumed, so the configurations of the replay
-carry pending `ite` processes that the original run had discarded. The rules (recv) and (send)
-of Table 3.9 are formalised with the freshness condition that the variables they introduce are
-bound nowhere in the configuration — this is the convention difference recorded in §3.4 above,
-and `SymbConfig.WF` depends on it — so the fresh variables of the original run need not be
-available in the replay, whose configurations are larger. The replay must therefore choose
-*other* fresh variables and carry a renaming, which is exactly the `≅nam` of Lemma 3.16. So
-(*) waits on **Lemma 3.16** (its variable half: the symbolic semantics is compatible with a
-bijective renaming of variables), which is not yet formalised.
+**The statement (*) is proved** (`symbDivergesStarPos_of_symbDivergesStar`,
+`Specification/Replay.lean`): a positive symbolic configuration that diverges does so by a
+reduction that never uses (test-2). Three pieces carry it.
 
-**Proposition 3.19** waits on the same thing, in a milder form. Its process `P(Σ)` is built
-from the system, and a run of it rebuilds `Σ` — but with the variables the rules (recv) and
-(send) choose in place of the variables of `Σ`, so the statement needs the invariance of
-satisfiability under an injective renaming of the variables of a system. The construction of
-the run and the inversion of an arbitrary run of `P(Σ)` are then self-contained.
+*The choice* (`exists_csFlip_not_sEquiv`, `Specification/Positive.lean`): given a divergence
+witness for a system, there is a choice — for each disequality, keep it as an equality or drop
+it — under which the rewritten system `csFlip p` still has non-S-equivalent projections. That
+is the case analysis of the corrected proof, and it is the half of (*) about constraint systems.
+
+*The refreshing* (`exists_fresh_steps`): the rewritten run keeps the tests that (test-2)
+consumed, so its configurations bind more variables than the original's, and the variables the
+original run chose need not be available — the rules (recv) and (send) take their fresh
+variables outside the configuration's binders, which is the convention difference recorded in
+§3.4 above. By Lemma 3.16 the run can be renamed so that it only introduces variables outside a
+finite set fixed in advance, and the set to avoid is the one the initial configuration binds:
+bound variables only ever disappear along a run (`SymbTransition.boundVars_subset`), so that set
+covers every process the rewritten run can be carrying. After the refreshing the replay needs no
+renaming of its own.
+
+*The replay* (`replay`): an induction along the refreshed run. The two runs keep the same names,
+the same running processes up to *junk* — the `0`s the original's (test-2) steps leave on one
+side, the pending tests and the branches (test-1) starts on the other (`RunSim`) — the same
+waiting processes, and systems related by `csFlip p`. Junk never reaches the waiting multiset,
+which is why (next) can always be replayed. Each (test-2) step becomes (test-1) on the same test
+or no step at all, as `p` decides.
+
+Two hypotheses are added to the thesis' statement: the configuration is well-formed in the sense
+of §3.4.2 — a standing assumption there — and its system has no disequality yet, which holds of
+the `𝒥(𝒦)` the semantics starts from (`symbDivergesStarPos_of_symbDivergesStar_nil`) and is what
+lets the rewriting leave the initial system alone.
+
+**What remains of §3.5**: Proposition 3.19, the reduction of satisfiability to reachability.
+Its process `P(Σ)` is built from the system, and a run of it rebuilds `Σ` — but with the
+variables the rules (recv) and (send) choose in place of the variables of `Σ`; the invariance of
+satisfiability under renaming is now available (`satisfiable_csVren`), and what is left is the
+construction of the run and the inversion of an arbitrary run of `P(Σ)`.
