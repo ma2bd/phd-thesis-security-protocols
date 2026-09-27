@@ -119,6 +119,38 @@ theorem SymbTransitionPos.toSymbTransition {J J' : SymbConfig S α ι}
   | recv hy hz hyz hyb hzb => exact .recv hy hz hyz hyb hzb
   | send hz hw hzw hzb hwb => exact .send hz hw hzw hzb hwb
 
+/-- **The systems a reduction without (test-2) builds are positive**: every rule of `→spos`
+appends only publications, deducibility constraints and equalities. This is the step Theorem
+3.17(2) needs to call an oracle for positive systems. -/
+theorem SymbTransitionPos.positiveSys {J J' : SymbConfig S α ι} (h : SymbTransitionPos J J')
+    (hΓ : PositiveSys J.sys) : PositiveSys J'.sys := by
+  cases h with
+  | nil => exact hΓ
+  | par => exact hΓ
+  | repl => exact hΓ
+  | comm => exact hΓ.append (by intro it hit; simp only [List.mem_singleton] at hit; simp [hit])
+  | test_true =>
+    exact hΓ.append (by intro it hit; simp only [List.mem_singleton] at hit; simp [hit])
+  | new hn hτ hfresh => exact hΓ
+  | wait => exact hΓ
+  | next h => exact hΓ
+  | recv hy hz hyz hyb hzb =>
+    refine hΓ.append ?_
+    intro it hit
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+    rcases hit with rfl | rfl | rfl <;> simp
+  | send hz hw hzw hzb hwb =>
+    refine hΓ.append ?_
+    intro it hit
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+    rcases hit with rfl | rfl | rfl <;> simp
+
+theorem SymbTransitionsPos.positiveSys {J J' : SymbConfig S α ι}
+    (h : SymbTransitionsPos J J') (hΓ : PositiveSys J.sys) : PositiveSys J'.sys := by
+  induction h with
+  | refl => exact hΓ
+  | tail hstep hlast ih => exact hlast.positiveSys ih
+
 /-- `⇑spos`: a divergence reached without (test-2). -/
 def SymbDivergesStarPos (E : Rules S α) (J : SymbConfig S α Bool) : Prop :=
   ∃ J', SymbTransitionsPos J J' ∧ SymbDiverges E J'
@@ -756,8 +788,7 @@ variable {E : Rules S α}
 has no disequality and which diverges, diverges by a reduction that does not use (test-2). -/
 theorem symbDivergesStarPos_of_symbDivergesStar {J : SymbConfig S α Bool} (hwf : J.WF)
     (hpos : J.Positive)
-    (hnoneq : ∀ it ∈ J.sys, ∀ (τ : S.Srt) (u v : Val S α Bool τ), it ≠ Item.neq u v)
-    (h : SymbDivergesStar E J) : SymbDivergesStarPos E J := by
+    (hnoneq : PositiveSys J.sys) (h : SymbDivergesStar E J) : SymbDivergesStarPos E J := by
   classical
   obtain ⟨J'', hsteps, hdiv⟩ := h
   obtain ⟨n, hn⟩ := exists_symbSteps hsteps

@@ -43,6 +43,23 @@ def Proc.Positive : Proc S α ι → Prop
   | .new _ P => P.Positive
   | .wait P => P.Positive
 
+/-- A *positive system*: no disequality among its items. This is the input an oracle for
+S-equivalence "entre systèmes positifs" is asked about, and the rule (test-2) — the only rule
+that appends a disequality — is what stands in the way of it. -/
+def PositiveSys (Γ : CSystem S α ι) : Prop :=
+  ∀ it ∈ Γ, ∀ (τ : S.Srt) (u v : Val S α ι τ), it ≠ Item.neq u v
+
+theorem positiveSys_nil : PositiveSys ([] : CSystem S α ι) := by
+  intro it hit
+  exact absurd hit (by simp)
+
+theorem PositiveSys.append {Γ Δ : CSystem S α ι} (hΓ : PositiveSys Γ) (hΔ : PositiveSys Δ) :
+    PositiveSys (Γ ++ Δ) := by
+  intro it hit
+  rcases List.mem_append.mp hit with h | h
+  · exact hΓ it h
+  · exact hΔ it h
+
 /-- A positive configuration: all its processes are. -/
 structure SymbConfig.Positive (J : SymbConfig S α ι) : Prop where
   /-- The running processes are positive. -/

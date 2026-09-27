@@ -414,4 +414,367 @@ theorem not_sEquiv_sendSystem [∀ τ : S.Srt, Infinite (α τ)] (hinf : FreeCon
 
 end Send
 
+/-! ## The shape is preserved: the thesis' "par analyse des règles"
+
+Theorem 3.18's proof asserts that the configurations reachable from `𝒥(𝒦{bad ↦ diff[c₀,c₁]})`
+all have the shape `AccShape` above. That is an invariant of Table 3.9, and this section proves
+it: every value of every process is simple except the channel `diff[c₀,c₁]` of an output, which
+is what the encoding of Lemma 3.11 produces from `out(bad)`, and each rule preserves both halves
+of the statement. The rules that substitute — (comm), (new), (recv) — substitute a *simple*
+value, and the two constants being closed, a channel `diff[c₀,c₁]` survives a substitution
+unchanged. -/
+
+section Reachable
+
+variable {τ₀ : S.Srt}
+
+/-- A value of the shape these configurations carry: simple, or the double constant
+`diff[c₀,c₁]` itself. -/
+def AccVal (t₀ t₁ : Term S α τ₀) {τ : S.Srt} (u : Val S α Bool τ) : Prop :=
+  u.IsSimple ∨ ∃ h : τ₀ = τ, u = h ▸ diffVal t₀ t₁
+
+/-- A process of that shape: every value is simple, except that an output may use
+`diff[c₀,c₁]` as its channel. -/
+def Proc.AccOk (t₀ t₁ : Term S α τ₀) : Proc S α Bool → Prop
+  | .nil => True
+  | .par P Q => Proc.AccOk t₀ t₁ P ∧ Proc.AccOk t₀ t₁ Q
+  | .repl P => Proc.AccOk t₀ t₁ P
+  | .input u _ P => u.IsSimple ∧ Proc.AccOk t₀ t₁ P
+  | .output u v P => AccVal t₀ t₁ u ∧ v.IsSimple ∧ Proc.AccOk t₀ t₁ P
+  | .ite u v P Q => u.IsSimple ∧ v.IsSimple ∧ Proc.AccOk t₀ t₁ P ∧ Proc.AccOk t₀ t₁ Q
+  | .new _ P => Proc.AccOk t₀ t₁ P
+  | .wait P => Proc.AccOk t₀ t₁ P
+
+/-- The invariant of Theorem 3.18's proof, on a whole symbolic configuration. -/
+structure SymbConfig.AccOk (t₀ t₁ : Term S α τ₀) (J : SymbConfig S α Bool) : Prop where
+  /-- The running processes have the shape. -/
+  running : ∀ P ∈ J.config.running, Proc.AccOk t₀ t₁ P
+  /-- So do the waiting ones. -/
+  waiting : ∀ P ∈ J.config.waiting, Proc.AccOk t₀ t₁ P
+  /-- And the system has the shape `AccShape`. -/
+  sys : AccShape t₀ t₁ J.sys
+
+/-- A simple value is the same in both components. -/
+theorem Val.IsSimple.map_eq {τ : S.Srt} {u : Val S α Bool τ} (h : u.IsSimple) :
+    Val.map (fun _ : Unit => true) u = Val.map (fun _ : Unit => false) u := funext fun _ => h
+
+theorem AccShape.append {t₀ t₁ : Term S α τ₀} {Γ Δ : CSystem S α Bool}
+    (hΓ : AccShape t₀ t₁ Γ) (hΔ : AccShape t₀ t₁ Δ) : AccShape t₀ t₁ (Γ ++ Δ) := by
+  intro it hit
+  rcases List.mem_append.mp hit with h | h
+  · exact hΓ it h
+  · exact hΔ it h
+
+/-- An equality between simple values is the same in both components. -/
+theorem accShape_eq_simple {t₀ t₁ : Term S α τ₀} {τ : S.Srt} {u v : Val S α Bool τ}
+    (hu : u.IsSimple) (hv : v.IsSimple) : AccShape t₀ t₁ [Item.eq u v] := by
+  intro it hit
+  rw [List.mem_singleton.mp hit]
+  exact Or.inl (by simp only [Item.map]; rw [hu.map_eq, hv.map_eq])
+
+theorem accShape_neq_simple {t₀ t₁ : Term S α τ₀} {τ : S.Srt} {u v : Val S α Bool τ}
+    (hu : u.IsSimple) (hv : v.IsSimple) : AccShape t₀ t₁ [Item.neq u v] := by
+  intro it hit
+  rw [List.mem_singleton.mp hit]
+  exact Or.inl (by simp only [Item.map]; rw [hu.map_eq, hv.map_eq])
+
+theorem accShape_ded {t₀ t₁ : Term S α τ₀} {τ : S.Srt} (x : α τ) :
+    AccShape t₀ t₁ [Item.ded (ι := Bool) x] := by
+  intro it hit
+  rw [List.mem_singleton.mp hit]
+  exact Or.inl rfl
+
+theorem accShape_pub_simple {t₀ t₁ : Term S α τ₀} {τ : S.Srt} {w : α τ} {t : Val S α Bool τ}
+    (ht : t.IsSimple) : AccShape t₀ t₁ [Item.pub w t] := by
+  intro it hit
+  rw [List.mem_singleton.mp hit]
+  exact Or.inl (by simp only [Item.map]; rw [ht.map_eq])
+
+/-- An equality whose right-hand side is a channel of the shape: either both values are simple,
+or it is the equation `u =ᴱ? diff[c₀,c₁]` the shape allows. -/
+theorem accShape_eq_accVal {t₀ t₁ : Term S α τ₀} {τ : S.Srt} {u v : Val S α Bool τ}
+    (hu : u.IsSimple) (hv : AccVal t₀ t₁ v) : AccShape t₀ t₁ [Item.eq u v] := by
+  rcases hv with h | ⟨rfl, rfl⟩
+  · exact accShape_eq_simple hu h
+  · intro it hit
+    rw [List.mem_singleton.mp hit]
+    exact Or.inr (Or.inr ⟨u, hu, rfl⟩)
+
+section Subst
+
+variable [DecidableEq (Sigma α)] {t₀ t₁ : Term S α τ₀}
+
+theorem Val.IsSimple.substVar {υ₀ τ : S.Srt} {x : α υ₀} {u : Val S α Bool τ}
+    {t : Val S α Bool υ₀} (hu : u.IsSimple) (ht : t.IsSimple) : (u.substVar x t).IsSimple := by
+  change (u true).subst (Term.substVar x (t true)) = (u false).subst (Term.substVar x (t false))
+  rw [hu, ht]
+
+theorem AccVal.substVar (hcl₀ : t₀.varFinset = ∅) (hcl₁ : t₁.varFinset = ∅) {υ₀ τ : S.Srt}
+    {x : α υ₀} {u : Val S α Bool τ} {t : Val S α Bool υ₀} (hu : AccVal t₀ t₁ u)
+    (ht : t.IsSimple) : AccVal t₀ t₁ (u.substVar x t) := by
+  rcases hu with h | ⟨rfl, rfl⟩
+  · exact Or.inl (h.substVar ht)
+  · refine Or.inr ⟨rfl, ?_⟩
+    funext i
+    cases i
+    · exact subst_eq_self_of_varFinset_empty hcl₁ _
+    · exact subst_eq_self_of_varFinset_empty hcl₀ _
+
+theorem Proc.AccOk.substVar (hcl₀ : t₀.varFinset = ∅) (hcl₁ : t₁.varFinset = ∅) {υ₀ : S.Srt}
+    {x : α υ₀} {t : Val S α Bool υ₀} (ht : t.IsSimple) :
+    ∀ {P : Proc S α Bool}, Proc.AccOk t₀ t₁ P → Proc.AccOk t₀ t₁ (P.substVar x t) := by
+  intro P
+  induction P with
+  | nil => exact fun _ => trivial
+  | par P Q ihP ihQ => exact fun h => ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih
+  | input u y P ih =>
+    intro h
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [Proc.substVar, ite_eq_left hy]
+      exact ⟨h.1.substVar ht, h.2⟩
+    · rw [Proc.substVar, ite_eq_right hy]
+      exact ⟨h.1.substVar ht, ih h.2⟩
+  | output u v P ih =>
+    exact fun h => ⟨h.1.substVar hcl₀ hcl₁ ht, h.2.1.substVar ht, ih h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact fun h => ⟨h.1.substVar ht, h.2.1.substVar ht, ihP h.2.2.1, ihQ h.2.2.2⟩
+  | new y P ih =>
+    intro h
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [Proc.substVar, ite_eq_left hy]
+      exact h
+    · rw [Proc.substVar, ite_eq_right hy]
+      exact ih h
+  | wait P ih => exact ih
+
+end Subst
+
+section Step
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {t₀ t₁ : Term S α τ₀}
+
+/-- **The shape is an invariant of Table 3.9**, which is the thesis' "par analyse des règles".
+The rules that substitute a value substitute a simple one — the payload of an output, a fresh
+variable, a name — and the two constants being closed, a channel `diff[c₀,c₁]` survives. -/
+theorem SymbTransition.accOk (hcl₀ : t₀.varFinset = ∅) (hcl₁ : t₁.varFinset = ∅)
+    {J J' : SymbConfig S α Bool} (h : SymbTransition J J') (hJ : J.AccOk t₀ t₁) :
+    J'.AccOk t₀ t₁ := by
+  have hrun := hJ.running
+  have hwait := hJ.waiting
+  have hsys := hJ.sys
+  cases h with
+  | @nil N Pe Pa Γ => exact ⟨fun R hR => hrun R (Multiset.mem_cons_of_mem hR), hwait, hsys⟩
+  | @par N Pe Pa P Q Γ =>
+    have hPQ : Proc.AccOk t₀ t₁ (Proc.par P Q) := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait, hsys⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hPQ.1
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hPQ.2
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @repl N Pe Pa P Γ =>
+    have hP : Proc.AccOk t₀ t₁ (Proc.repl P) := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait, hsys⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hP
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hP
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @comm N Pe Pa τ υ u v x t P Q Γ =>
+    have hin : Proc.AccOk t₀ t₁ (Proc.input u x P) := hrun _ (Multiset.mem_cons_self _ _)
+    have hout : Proc.AccOk t₀ t₁ (Proc.output v t Q) :=
+      hrun _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    refine ⟨fun R hR => ?_, hwait, hsys.append (accShape_eq_accVal hin.1 hout.1)⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hin.2.substVar hcl₀ hcl₁ hout.2.1
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hout.2.2
+      · exact hrun R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))
+  | @test_true N Pe Pa τ u v P Q Γ =>
+    have hPQ : Proc.AccOk t₀ t₁ (Proc.ite u v P Q) := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait, hsys.append (accShape_eq_simple hPQ.1 hPQ.2.1)⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hPQ.2.2.1
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @test_false N Pe Pa τ u v P Q Γ =>
+    have hPQ : Proc.AccOk t₀ t₁ (Proc.ite u v P Q) := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait, hsys.append (accShape_neq_simple hPQ.1 hPQ.2.1)⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hPQ.2.2.2
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @new N Pe Pa τ x P Γ n hn hτ hfr =>
+    have hP : Proc.AccOk t₀ t₁ (Proc.new x P) := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait, hsys⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact Proc.AccOk.substVar (P := P) hcl₀ hcl₁ (Val.isSimple_const (nameTerm hn hτ)) hP
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @wait N Pe Pa P Γ =>
+    have hP : Proc.AccOk t₀ t₁ (Proc.wait P) := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => hrun R (Multiset.mem_cons_of_mem hR), fun R hR => ?_, hsys⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hP
+    · exact hwait R hR
+  | @next N Pe Pa Γ hPa => exact ⟨hwait, fun R hR => absurd hR (by simp), hsys⟩
+  | @recv N Pe Pa τ υ u x y z P Γ hy hz hyz hyb hzb =>
+    have hin : Proc.AccOk t₀ t₁ (Proc.input u x P) := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait, hsys.append ?_⟩
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hin.2.substVar hcl₀ hcl₁ (Val.isSimple_const _)
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+    · intro it hit
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+      rcases hit with rfl | rfl | rfl
+      · exact Or.inl rfl
+      · exact Or.inl rfl
+      · have h1 : AccShape t₀ t₁ [Item.eq (fun _ => Term.var z) u] :=
+          accShape_eq_simple (Val.isSimple_const _) hin.1
+        exact h1 _ (by simp)
+  | @send N Pe Pa τ υ u t z w Q Γ hz hw hzw hzb hwb =>
+    have hout : Proc.AccOk t₀ t₁ (Proc.output u t Q) := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait, hsys.append ?_⟩
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hout.2.2
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+    · intro it hit
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hit
+      rcases hit with rfl | rfl | rfl
+      · exact Or.inl rfl
+      · have h1 : AccShape t₀ t₁ [Item.eq (fun _ => Term.var z) u] :=
+          accShape_eq_accVal (Val.isSimple_const _) hout.1
+        exact h1 _ (by simp)
+      · have h1 : AccShape t₀ t₁ [Item.pub w t] := accShape_pub_simple hout.2.1
+        exact h1 _ (by simp)
+
+theorem SymbTransitions.accOk (hcl₀ : t₀.varFinset = ∅) (hcl₁ : t₁.varFinset = ∅)
+    {J J' : SymbConfig S α Bool} (h : SymbTransitions J J') (hJ : J.AccOk t₀ t₁) :
+    J'.AccOk t₀ t₁ := by
+  induction h with
+  | refl => exact hJ
+  | tail _ hlast ih => exact hlast.accOk hcl₀ hcl₁ ih
+
+theorem SymbTransitions.wf {J J' : SymbConfig S α ι} (h : SymbTransitions J J') (hwf : J.WF) :
+    J'.WF := by
+  induction h with
+  | refl => exact hwf
+  | tail _ hlast ih => exact hlast.wf ih
+
+/-- **Theorem 3.18's characterisation for the configurations it is about**: the shape is no
+longer assumed of the reachable configuration, but derived from the shape of the one the run
+starts at. -/
+theorem not_sEquiv_iff_of_reachable [∀ τ : S.Srt, Infinite (α τ)] (hinf : FreeConstsInfinite E)
+    (hne : ¬ Conv E t₀ t₁) (hp₀ : PubTerm t₀) (hcl₀ : t₀.varFinset = ∅) (hp₁ : PubTerm t₁)
+    (hcl₁ : t₁.varFinset = ∅) {J J' : SymbConfig S α Bool} (hwf : J.WF) (hJ : J.AccOk t₀ t₁)
+    (hreach : SymbTransitions J J') :
+    ¬ SEquiv E (csFst J'.sys) (csSnd J'.sys) ↔
+      (Satisfiable E (csFst J'.sys) ∨ Satisfiable E (csSnd J'.sys)) ∧
+        ((∃ w : α τ₀, Item.pub w (diffVal t₀ t₁) ∈ J'.sys) ∨
+          ∃ u : Val S α Bool τ₀, u.IsSimple ∧ Item.eq u (diffVal t₀ t₁) ∈ J'.sys) :=
+  not_sEquiv_iff_of_accShape hinf hne hp₀ hcl₀ hp₁ hcl₁ (hreach.wf hwf).sys
+    (hreach.accOk hcl₀ hcl₁ hJ).sys
+
+end Step
+
+/-! ### The configuration the encoding starts from -/
+
+section Split
+
+variable [Kinds S] {E : Rules S α} (D : Split E)
+
+/-- Lemma 3.7's condition (*) as the *thesis* states it: `bad` occurs only as the **channel** of
+the signal, whose payload is `bad`-free. `Split.SignalOnly` is weaker — it lets the signal carry
+`bad` as its payload, and then a communication can put `diff[c₀,c₁]` inside a test or an input
+channel, which needs two forms of item the shape above does not have. -/
+def Split.SignalChannelOnly : Proc S α Unit → Prop
+  | .nil => True
+  | .par P Q => SignalChannelOnly P ∧ SignalChannelOnly Q
+  | .repl P => SignalChannelOnly P
+  | .input u _ P => D.BadFree (u ()) ∧ SignalChannelOnly P
+  | .output u v P =>
+      (D.BadFree (u ()) ∨ D.IsBadConst (u ())) ∧ D.BadFree (v ()) ∧ SignalChannelOnly P
+  | .ite u v P Q =>
+      D.BadFree (u ()) ∧ D.BadFree (v ()) ∧ SignalChannelOnly P ∧ SignalChannelOnly Q
+  | .new _ P => SignalChannelOnly P
+  | .wait P => SignalChannelOnly P
+
+/-- It is indeed the stronger condition. -/
+theorem Split.signalOnly_of_signalChannelOnly :
+    ∀ {P : Proc S α Unit}, D.SignalChannelOnly P → D.SignalOnly P := by
+  intro P
+  induction P with
+  | nil => exact id
+  | par P Q ihP ihQ => exact fun h => ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih
+  | input u x P ih => exact fun h => ⟨h.1, ih h.2⟩
+  | output u v P ih =>
+    intro h
+    refine ⟨?_, ih h.2.2⟩
+    rcases h.1 with hu | hu
+    · exact Or.inl ⟨hu, h.2.1⟩
+    · exact Or.inr hu
+  | ite u v P Q ihP ihQ => exact fun h => ⟨h.1, h.2.1, ihP h.2.2.1, ihQ h.2.2.2⟩
+  | new x P ih => exact ih
+  | wait P ih => exact ih
+
+variable [DecidableEq S.Op]
+
+/-- The replacement of a `bad`-free value is simple: both components are the value itself. -/
+theorem Split.isSimple_val {τ : S.Srt} {u : Val S α Unit τ} (hu : D.BadFree (u ())) :
+    (D.val u).IsSimple := by
+  rw [D.val_of_badFree hu]
+  rfl
+
+/-- And the replacement of a channel of the signal is `diff[c₀,c₁]` itself. -/
+theorem Split.accVal_val {τ : S.Srt} {u : Val S α Unit τ}
+    (hu : D.BadFree (u ()) ∨ D.IsBadConst (u ())) :
+    AccVal (D.cTerm true) (D.cTerm false) (D.val u) := by
+  rcases hu with h | ⟨hτ, hu'⟩
+  · exact Or.inl (D.isSimple_val h)
+  · subst hτ
+    refine Or.inr ⟨rfl, ?_⟩
+    funext b
+    have h1 : D.val u b = replaceConsts (D.consts b) (u ()) := rfl
+    rw [h1, hu', D.term_badConst rfl b]
+    cases b <;> rfl
+
+/-- **The encoded process has the shape**: what Theorem 3.18's proof reads off "la forme de
+`𝒦'`". -/
+theorem Split.accOk_proc : ∀ {P : Proc S α Unit}, D.SignalChannelOnly P →
+    Proc.AccOk (D.cTerm true) (D.cTerm false) (D.proc P) := by
+  intro P
+  induction P with
+  | nil => exact fun _ => trivial
+  | par P Q ihP ihQ => exact fun h => ⟨ihP h.1, ihQ h.2⟩
+  | repl P ih => exact ih
+  | input u x P ih => exact fun h => ⟨D.isSimple_val h.1, ih h.2⟩
+  | output u v P ih =>
+    exact fun h => ⟨D.accVal_val h.1, D.isSimple_val h.2.1, ih h.2.2⟩
+  | ite u v P Q ihP ihQ =>
+    exact fun h => ⟨D.isSimple_val h.1, D.isSimple_val h.2.1, ihP h.2.2.1, ihQ h.2.2.2⟩
+  | new x P ih => exact ih
+  | wait P ih => exact ih
+
+/-- **Hence so does the symbolic configuration the semantics starts from**, `𝒥(𝒦')`: its system
+is empty, and its processes are the encoded ones. -/
+theorem Split.accOk_symbConfig {K : PreConfig S α Unit}
+    (hrun : ∀ P ∈ K.running, D.SignalChannelOnly P)
+    (hwait : ∀ P ∈ K.waiting, D.SignalChannelOnly P) :
+    SymbConfig.AccOk (D.cTerm true) (D.cTerm false)
+      (⟨D.config K, []⟩ : SymbConfig S α Bool) where
+  running := by
+    intro P hP
+    obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
+    exact D.accOk_proc (hrun Q hQ)
+  waiting := by
+    intro P hP
+    obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
+    exact D.accOk_proc (hwait Q hQ)
+  sys := by
+    intro it hit
+    exact absurd hit (by simp)
+
+end Split
+
+end Reachable
+
 end Specification
