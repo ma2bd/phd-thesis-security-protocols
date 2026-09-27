@@ -130,6 +130,9 @@ instance : DecidableEq (Sigma vars) := fun p q =>
     · intro h
       rw [h])
 
+theorem sigma_snd_inj {a b : Var} (h : (⟨(), a⟩ : Sigma vars) = ⟨(), b⟩) : a = b := by
+  simpa using h
+
 /-! ## `#` and the tower of private constants -/
 
 /-- The arguments of `#`. -/
@@ -1054,6 +1057,275 @@ theorem mem_sysUpto_eq {n m : ℕ} : ∀ {p i : ℕ}, i < p →
 
 end Analysis
 
+/-! ## The reduction is complete -/
+
+section Complete
+
+variable (cls : ℕ → Clause) (v : ℕ → Bool) {n m : ℕ}
+
+/-- The recipe giving a truth value: one of the two parameters the frame starts with. -/
+def rcpSgn (b : Bool) : Tm := .var (if b then Var.w1 else Var.w0)
+
+/-- The recipe building the `k`-th link of the chain of clause `i`, given that its `l`-th
+literal is satisfied: the message ending in that literal, then one truth value per later
+literal. -/
+def rcpChain (i l : ℕ) : ℕ → Tm
+  | 0 => .var (Var.wc i l)
+  | k + 1 => if k = l then .var (Var.wc i l) else hsh (rcpChain i l k) (rcpSgn (sgnl cls i k))
+
+/-- The literal a valuation satisfies in a clause, when it satisfies one. -/
+def satIdx (i : ℕ) : ℕ :=
+  if v (cls i).j₁ = (cls i).s₁ then 0 else if v (cls i).j₂ = (cls i).s₂ then 1 else 2
+
+theorem satIdx_lt (i : ℕ) : satIdx cls v i < 3 := by
+  rw [satIdx]
+  by_cases h1 : v (cls i).j₁ = (cls i).s₁
+  · rw [ite_eq_left h1]; omega
+  · rw [ite_eq_right h1]
+    by_cases h2 : v (cls i).j₂ = (cls i).s₂
+    · rw [ite_eq_left h2]; omega
+    · rw [ite_eq_right h2]; omega
+
+theorem satIdx_spec {i : ℕ}
+    (h : v (cls i).j₁ = (cls i).s₁ ∨ v (cls i).j₂ = (cls i).s₂ ∨ v (cls i).j₃ = (cls i).s₃) :
+    v (lit cls i (satIdx cls v i)) = sgnl cls i (satIdx cls v i) := by
+  rw [satIdx]
+  by_cases h1 : v (cls i).j₁ = (cls i).s₁
+  · rw [ite_eq_left h1]
+    exact h1
+  · rw [ite_eq_right h1]
+    by_cases h2 : v (cls i).j₂ = (cls i).s₂
+    · rw [ite_eq_left h2]
+      exact h2
+    · rw [ite_eq_right h2]
+      rcases h with h | h | h
+      · exact absurd h h1
+      · exact absurd h h2
+      · exact h
+
+/-- The solution a valuation gives: each propositional variable is built as its truth value,
+each witness by the chain of its clause. -/
+def sol : Subst sig vars vars := fun _ w =>
+  match w with
+  | Var.x j => rcpSgn (v j)
+  | Var.y i => rcpChain cls i (satIdx cls v i) 3
+  | _ => Term.var w
+
+@[simp] theorem sol_x (j : ℕ) : sol cls v () (Var.x j) = rcpSgn (v j) := rfl
+
+@[simp] theorem sol_y (i : ℕ) :
+    sol cls v () (Var.y i) = rcpChain cls i (satIdx cls v i) 3 := rfl
+
+/-! ### The values the parameters take -/
+
+/-- The two truth values, wherever the frame is complete. -/
+theorem fo_w0 {θ : Subst sig vars vars} {Γ : CSystem sig vars Unit} (hwf : SysWF Γ)
+    (hmem : Item.pub Var.w0 (val c0) ∈ Γ) : fo θ Γ () Var.w0 = val c0 := by
+  rw [hwf.fo_pub hmem, isubst_val_closed (by simp)]
+
+theorem fo_w1 {θ : Subst sig vars vars} {Γ : CSystem sig vars Unit} (hwf : SysWF Γ)
+    (hmem : Item.pub Var.w1 (val c1) ∈ Γ) : fo θ Γ () Var.w1 = val c1 := by
+  rw [hwf.fo_pub hmem, isubst_val_closed (by simp)]
+
+/-- And the message of a clause, with its propositional variable instantiated. -/
+theorem fo_wc {θ : Subst sig vars vars} {Γ : CSystem sig vars Unit} (hwf : SysWF Γ) {i l : ℕ}
+    (hmem : Item.pub (Var.wc i l) (val (msg cls i l)) ∈ Γ) :
+    fo θ Γ () (Var.wc i l) = val (hsh (chain cls i l) (xv (fo θ Γ) (lit cls i l))) := by
+  rw [hwf.fo_pub hmem, isubst_val, subst_msg]
+
+/-! ### The values the propositional variables take -/
+
+theorem fo_xPart_x : ∀ {p j : ℕ}, j < p →
+    fo (sol cls v) (xPart p) () (Var.x j) = val (sgn (v j))
+  | 0, j, hj => absurd hj (by omega)
+  | p + 1, j, hj => by
+    rw [xPart]
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj' | rfl
+    · rw [fo_append_of_not_mem (by
+        rw [csBound_ded, Set.mem_singleton_iff]
+        intro hc
+        exact absurd (Var.x.inj (sigma_snd_inj hc)) (by omega))]
+      exact fo_xPart_x hj'
+    · rw [fo_append_ded, updSubst_self, sol_x, rcpSgn, dsubst_var]
+      cases v j
+      · exact fo_w0 (sysWF_xPart j) (mem_xPart_of_base mem_base_w0)
+      · exact fo_w1 (sysWF_xPart j) (mem_xPart_of_base mem_base_w1)
+
+/-- The value of a variable the gadgets do not bind does not change as they are published. -/
+theorem fo_framePart_of_ne {θ : Subst sig vars vars} {w : Var} (hw : ∀ a l, w ≠ Var.wc a l)
+    {n : ℕ} : ∀ {p : ℕ}, fo θ (framePart cls n p) () w = fo θ (xPart n) () w
+  | 0 => by rw [framePart]
+  | p + 1 => by
+    have h1 : ∀ (Γ : CSystem sig vars Unit) (a l : ℕ) (t : Val sig vars Unit ()),
+        fo θ (Γ ++ [Item.pub (Var.wc a l) t]) () w = fo θ Γ () w := by
+      intro Γ a l t
+      exact fo_append_of_not_mem fun hc => hw a l (by simpa using hc)
+    rw [framePart, h1, h1, h1]
+    exact fo_framePart_of_ne hw
+
+/-- Nor as the clauses are tested. -/
+theorem fo_sysUpto_of_ne {θ : Subst sig vars vars} {w : Var} (hw : ∀ a, w ≠ Var.y a) {n m : ℕ} :
+    ∀ {p : ℕ}, fo θ (sysUpto cls n m p) () w = fo θ (framePart cls n m) () w
+  | 0 => by rw [sysUpto]
+  | p + 1 => by
+    rw [sysUpto, fo_append_eq,
+      fo_append_of_not_mem (Δ := [dedV (Var.y p)]) (by
+        rw [csBound_ded, Set.mem_singleton_iff]
+        intro hc
+        exact hw p (sigma_snd_inj hc))]
+    exact fo_sysUpto_of_ne hw
+
+/-- So the propositional variables keep the value the valuation gives them. -/
+theorem xv_sysUpto (hb : Bounded cls n m) {p i l : ℕ} (hi : i < m) (hl : l < 3) :
+    xv (fo (sol cls v) (sysUpto cls n m p)) (lit cls i l) = sgn (v (lit cls i l)) := by
+  rw [xv, fo_sysUpto_of_ne cls (fun a => by simp), fo_framePart_of_ne cls (fun a l' => by simp),
+    fo_xPart_x cls v (hb i hi l hl)]
+
+/-! ### The recipes are recipes -/
+
+theorem pubTerm_hsh {a b : Tm} (ha : PubTerm a) (hb : PubTerm b) : PubTerm (hsh a b) := by
+  intro f hf
+  rw [hsh] at hf
+  rcases hf.app_inv with rfl | ⟨i, hi⟩
+  · rfl
+  · rw [args] at hi
+    by_cases h0 : i.val = 0
+    · rw [ite_eq_left h0] at hi
+      exact ha f hi
+    · rw [ite_eq_right h0] at hi
+      exact hb f hi
+
+theorem recipe_rcpSgn {Γ : CSystem sig vars Unit}
+    (h0 : (⟨(), Var.w0⟩ : Sigma vars) ∈ csPars Γ)
+    (h1 : (⟨(), Var.w1⟩ : Sigma vars) ∈ csPars Γ) (b : Bool) : Recipe Γ (rcpSgn b) := by
+  refine ⟨pubTerm_var _, ?_⟩
+  rw [rcpSgn, Term.varFinset_var, Finset.coe_singleton, Set.singleton_subset_iff]
+  cases b
+  · exact h0
+  · exact h1
+
+theorem recipe_rcpChain {Γ : CSystem sig vars Unit}
+    (h0 : (⟨(), Var.w0⟩ : Sigma vars) ∈ csPars Γ)
+    (h1 : (⟨(), Var.w1⟩ : Sigma vars) ∈ csPars Γ) {i l : ℕ}
+    (hwc : (⟨(), Var.wc i l⟩ : Sigma vars) ∈ csPars Γ) :
+    ∀ {k : ℕ}, Recipe Γ (rcpChain cls i l k)
+  | 0 => by
+    refine ⟨pubTerm_var _, ?_⟩
+    rw [rcpChain, Term.varFinset_var, Finset.coe_singleton, Set.singleton_subset_iff]
+    exact hwc
+  | k + 1 => by
+    rw [rcpChain]
+    by_cases hkl : k = l
+    · rw [ite_eq_left hkl]
+      refine ⟨pubTerm_var _, ?_⟩
+      rw [Term.varFinset_var, Finset.coe_singleton, Set.singleton_subset_iff]
+      exact hwc
+    · rw [ite_eq_right hkl]
+      have ih : Recipe Γ (rcpChain cls i l k) := recipe_rcpChain h0 h1 hwc
+      have hs := recipe_rcpSgn h0 h1 (sgnl cls i k)
+      refine ⟨pubTerm_hsh ih.1 hs.1, ?_⟩
+      rw [varFinset_hsh, Finset.coe_union, Set.union_subset_iff]
+      exact ⟨ih.2, hs.2⟩
+
+/-! ### What the recipes compute -/
+
+theorem dsubst_hsh_val {ρ : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ} {A B s t : Tm}
+    (hA : dsubst ρ A = val s) (hB : dsubst ρ B = val t) :
+    dsubst ρ (hsh A B) = val (hsh s t) := by
+  funext j
+  change (hsh A B).subst (fun υ y => ρ υ y j) = hsh s t
+  rw [subst_hsh]
+  exact hsh_inj.mpr ⟨congrFun hA j, congrFun hB j⟩
+
+theorem dsubst_rcpSgn {θ : Subst sig vars vars} {Γ : CSystem sig vars Unit} (hwf : SysWF Γ)
+    (h0 : Item.pub Var.w0 (val c0) ∈ Γ) (h1 : Item.pub Var.w1 (val c1) ∈ Γ) (b : Bool) :
+    dsubst (fo θ Γ) (rcpSgn b) = val (sgn b) := by
+  rw [rcpSgn, dsubst_var]
+  cases b
+  · exact fo_w0 hwf h0
+  · exact fo_w1 hwf h1
+
+/-- **The recipe does build the chain**, one link at a time, from the message that ends in the
+satisfied literal. -/
+theorem dsubst_rcpChain (hb : Bounded cls n m) {p : ℕ} (hp : p ≤ m) {i : ℕ} (hi : i < m)
+    {l : ℕ} (hl : l < 3) (hsat : v (lit cls i l) = sgnl cls i l) :
+    ∀ {k : ℕ}, l < k → k ≤ 3 →
+      dsubst (fo (sol cls v) (sysUpto cls n m p)) (rcpChain cls i l k)
+        = val (chain cls i k) := by
+  have hwf : SysWF (sysUpto cls n m p) := sysWF_sysUpto cls hb hp
+  have hw0 : Item.pub Var.w0 (val c0) ∈ sysUpto cls n m p :=
+    mem_sysUpto_of_framePart cls (mem_framePart_of_xPart cls (mem_xPart_of_base mem_base_w0))
+  have hw1 : Item.pub Var.w1 (val c1) ∈ sysUpto cls n m p :=
+    mem_sysUpto_of_framePart cls (mem_framePart_of_xPart cls (mem_xPart_of_base mem_base_w1))
+  intro k
+  induction k with
+  | zero => intro hlk; omega
+  | succ k ih =>
+    intro hlk hk
+    rw [rcpChain]
+    by_cases hkl : k = l
+    · subst hkl
+      rw [ite_eq_left rfl, dsubst_var,
+        fo_wc cls hwf (mem_sysUpto_of_framePart cls (mem_framePart_msg cls hi hl)),
+        xv_sysUpto cls v hb hi hl, hsat, chain_succ]
+    · rw [ite_eq_right hkl]
+      refine dsubst_hsh_val (ih (by omega) (by omega)) ?_
+      exact dsubst_rcpSgn hwf hw0 hw1 _
+
+/-! ### The solution -/
+
+theorem sol_base : Sol (∅ : Rules sig vars) (base : CSystem sig vars Unit) (sol cls v) := by
+  rw [base]
+  exact Sol_snoc.mpr ⟨Sol_snoc.mpr ⟨Sol_nil, trivial⟩, trivial⟩
+
+theorem sol_xPart : ∀ p : ℕ, Sol (∅ : Rules sig vars) (xPart p) (sol cls v)
+  | 0 => by rw [xPart]; exact sol_base cls v
+  | p + 1 => by
+    rw [xPart]
+    refine Sol_snoc.mpr ⟨sol_xPart p, ?_⟩
+    rw [ItemOk, sol_x]
+    exact recipe_rcpSgn (mem_csPars_xPart_of_base mem_csPars_base_w0)
+      (mem_csPars_xPart_of_base mem_csPars_base_w1) _
+
+theorem sol_framePart {n : ℕ} :
+    ∀ {p : ℕ}, Sol (∅ : Rules sig vars) (framePart cls n p) (sol cls v)
+  | 0 => by rw [framePart]; exact sol_xPart cls v n
+  | p + 1 => by
+    rw [framePart]
+    exact Sol_snoc.mpr ⟨Sol_snoc.mpr ⟨Sol_snoc.mpr ⟨sol_framePart, trivial⟩, trivial⟩, trivial⟩
+
+theorem sol_sysUpto (hb : Bounded cls n m)
+    (hsat : ∀ i < m, v (cls i).j₁ = (cls i).s₁ ∨ v (cls i).j₂ = (cls i).s₂ ∨
+      v (cls i).j₃ = (cls i).s₃) :
+    ∀ {p : ℕ}, p ≤ m → Sol (∅ : Rules sig vars) (sysUpto cls n m p) (sol cls v)
+  | 0, _ => by rw [sysUpto]; exact sol_framePart cls v
+  | p + 1, hp => by
+    rw [sysUpto]
+    refine Sol_snoc.mpr ⟨Sol_snoc.mpr ⟨sol_sysUpto hb hsat (by omega), ?_⟩, ?_⟩
+    · rw [ItemOk, sol_y]
+      exact recipe_rcpChain cls
+        (mem_csPars_sysUpto_of_framePart cls (mem_csPars_framePart_of_xPart cls
+          (mem_csPars_xPart_of_base mem_csPars_base_w0)))
+        (mem_csPars_sysUpto_of_framePart cls (mem_csPars_framePart_of_xPart cls
+          (mem_csPars_xPart_of_base mem_csPars_base_w1)))
+        (mem_csPars_sysUpto_of_framePart cls
+          (mem_csPars_framePart_wc cls (by omega) (satIdx_lt cls v p)))
+    · have hval : fo (sol cls v) (sysUpto cls n m p ++ [dedV (Var.y p)]) () (Var.y p)
+          = val (target cls p) := by
+        rw [fo_append_ded, updSubst_self, sol_y]
+        exact dsubst_rcpChain cls v hb (by omega) (by omega) (satIdx_lt cls v p)
+          (satIdx_spec cls v (hsat p (by omega))) (satIdx_lt cls v p) (le_refl 3)
+      rw [ItemOk, isubst_var, isubst_val_closed (by simp), hval]
+      exact fun _ => .refl _
+
+/-- **Proposition 3.21, the other direction**: a satisfying valuation gives a solution. -/
+theorem satisfiable_of_sat3 (hb : Bounded cls n m) (h : Sat3 cls m) :
+    Satisfiable (∅ : Rules sig vars) (sys cls n m) := by
+  obtain ⟨w, hw⟩ := h
+  exact ⟨sol cls w, sol_sysUpto cls w hb hw le_rfl⟩
+
+end Complete
+
 /-! ## The reduction is sound -/
 
 section Sound
@@ -1109,6 +1381,20 @@ end Sound
 
 
 end Encoding
+
+/-! ## Proposition 3.21 -/
+
+/-- **Proposition 3.21**: over the empty theory, in a signature with one binary public symbol
+and one private constant, satisfiability of intruder constraint systems encodes 3-SAT.
+
+The system is built from the instance in an obviously polynomial way — two items for the truth
+values, one per propositional variable, three per clause for its gadget and two per clause for
+its test, each carrying a term of size `O(m)` — so this is the NP-hardness the thesis concludes
+§3.5.2 with: satisfiability does not reduce to `E`-unification in general, syntactic unification
+being in P. -/
+theorem satisfiable_sys_iff (cls : ℕ → Clause) {n m : ℕ} (hb : Bounded cls n m) :
+    Satisfiable (∅ : Rules sig vars) (sys cls n m) ↔ Sat3 cls m :=
+  ⟨sat3_of_satisfiable cls hb, satisfiable_of_sat3 cls hb⟩
 
 end ThreeSat
 

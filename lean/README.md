@@ -241,6 +241,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Bounds.lean` | §3.5 | what a symbolic run costs: the measure it decreases, and the dag a configuration is |
 | `Specification/SatReduce.lean` | §3.5.2 | **Proposition 3.19**: satisfiability into reachability |
 | `Specification/Reductions.lean` | §3.5.2 | **Proposition 3.20**: `E`-unification into satisfiability |
+| `Specification/ThreeSat.lean` | §3.5.2 | **Proposition 3.21**: 3-SAT into satisfiability, over the empty theory |
 
 ## Status
 
@@ -890,8 +891,35 @@ one equation, and the process is read in the symbolic semantics, where the thesi
 run to an emission whose constraint system is satisfiable — the sense in which Theorem 3.18 reads
 accessibility with an oracle for satisfiability.
 
+**Proposition 3.21 is proved** (`satisfiable_sys_iff`, `Specification/ThreeSat.lean`): over the
+empty theory, in an untyped signature with one binary public symbol `#` and one private constant
+`k`, satisfiability of intruder constraint systems encodes 3-SAT. The truth values are `c₀ =
+#(k,k)` and `c₁ = #(c₀,k)`, which the frame publishes first, so that a propositional variable —
+constrained before anything else is published, the thesis' arity condition on `Xⱼ` — can only
+take a value the attacker builds out of them. Each clause has a private tag `kᵢ` and a *chain*
+`kᵢ`, `#(kᵢ,s_{i1})`, `#(#(kᵢ,s_{i1}),s_{i2})`, `#(#(#(kᵢ,s_{i1}),s_{i2}),s_{i3})`, of which the
+frame publishes the first three links ended by the propositional variable of the corresponding
+literal, and the system demands the last link.
+
+The gadget is `deduc_chain_iff`: the attacker reaches the `k`-th link exactly when one of the
+first `k` literals is satisfied. Two facts make it work, and they are the thesis' "les termes
+`c₀,c₁,k₁,k₂,…` se comportent comme des constantes libres privées": the private constant is not
+deducible, because every published message is a `#` (`not_deduc_kst`), and neither is a tag,
+because reaching one would need the constant or a message whose last component is it — which is
+where "a propositional variable takes a deducible value" is used (`not_deduc_tag`). All the closed
+terms of the encoding live in one tower `k`, `#(k,k)`, `#(#(k,k),k)`, …, which is what makes them
+pairwise distinct (`tower_inj`) and every equation between them decidable by arithmetic.
+
+Two lemmas about solutions had to be added to the framework
+(`Specification/SymbComplete.lean`): the value a solution gives a `ded` variable is deducible
+from the frame (`Sol.deducible_fo`), and an equality constraint of a well-formed system holds of
+the first-order solution of the *whole* system, not just of the prefix before it
+(`Sol.eqv_of_mem`). Both are the natural global forms of what `Sol_snoc` gives item by item, and
+both are proved by the same induction as `SysWF.fo_pub`.
+
 **§3.5 is complete** but for the complexity statements of Theorems 3.17 and 3.18 and of
-Proposition 3.19, and for Proposition 3.21, which the thesis gives as a proof sketch.
+Propositions 3.19 and 3.21, which would need a machine model: what is proved here is that the
+reductions are correct, and that what they build is of the size the thesis claims.
 
 ## The complexity claims of §3.5
 
