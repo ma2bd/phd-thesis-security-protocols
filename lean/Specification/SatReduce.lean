@@ -254,4 +254,233 @@ end Sol
 
 end Insert
 
+/-! ## Regularity under renaming and insertion -/
+
+theorem VRen.onSig_symm (r : VRen α) (p : Sigma α) : r.onSig ((VRen.symm r).onSig p) = p := by
+  obtain ⟨τ, x⟩ := p
+  exact congrArg (fun a => (⟨τ, a⟩ : Sigma α)) ((r τ).apply_symm_apply x)
+
+section WF
+
+variable [DecidableEq (Sigma α)]
+
+@[simp] theorem mem_varSet_vren {r : VRen α} {it : Item S α ι} {p : Sigma α} :
+    r.onSig p ∈ Item.varSet (Item.vren r it) ↔ p ∈ Item.varSet it := by
+  have hval : ∀ {υ : S.Srt} (u : Val S α ι υ),
+      r.onSig p ∈ Val.vars (Val.vren r u) ↔ p ∈ Val.vars u := by
+    intro υ u
+    simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe, Val.vren_apply, varFinset_vren,
+      Finset.mem_image]
+    constructor
+    · rintro ⟨i, q, hq, hqp⟩
+      exact ⟨i, by rwa [r.onSig_injective hqp] at hq⟩
+    · rintro ⟨i, hi⟩
+      exact ⟨i, p, hi, rfl⟩
+  cases it with
+  | pub w t => exact hval t
+  | ded x => exact Iff.rfl
+  | eq u v => exact or_congr (hval u) (hval v)
+  | neq u v => exact or_congr (hval u) (hval v)
+
+/-- Renaming a system preserves the regularity conditions. -/
+theorem SysWF.vren (r : VRen α) : ∀ {Γ : CSystem S α ι}, SysWF Γ → SysWF (csVren r Γ) := by
+  intro Γ
+  induction Γ using List.reverseRecOn with
+  | nil => intro _; exact .nil
+  | append_singleton Γ it ih =>
+    intro h
+    obtain ⟨hwf, hb, hv⟩ := h.snoc_inv
+    rw [csVren_append, csVren_singleton]
+    refine .snoc (ih hwf) (fun q hq => ?_) fun q hq => ?_
+    · rw [Item.bound_vren] at hq
+      obtain ⟨q', hq', rfl⟩ := Option.map_eq_some_iff.mp hq
+      intro hc
+      exact hb q' hq' (mem_csBound_vren.mp hc)
+    · rw [← r.onSig_symm q] at hq ⊢
+      rw [mem_varSet_vren] at hq
+      exact mem_csDed_vren.mpr (hv hq)
+
+/-- Inserting a channel constraint on a fresh variable preserves the regularity conditions. -/
+theorem SysWF.insert_chanPair {Γ : CSystem S α ι} {τ : S.Srt} {z : α τ} {cV : Val S α ι τ}
+    (hcV : Val.vars cV ⊆ csDed Γ) :
+    ∀ {Δ : CSystem S α ι}, SysWF (Γ ++ Δ) → (⟨τ, z⟩ : Sigma α) ∉ csBound (Γ ++ Δ) →
+      SysWF ((Γ ++ chanPair z cV) ++ Δ) := by
+  intro Δ
+  induction Δ using List.reverseRecOn with
+  | nil =>
+    intro h hz
+    rw [List.append_nil] at h hz ⊢
+    have hchan : Γ ++ chanPair z cV = (Γ ++ [Item.ded z]) ++
+        [Item.eq (fun _ => Term.var z) cV] := by simp [chanPair]
+    rw [hchan]
+    refine .snoc (.snoc h (fun q hq => ?_) (by simp [Item.varSet])) (by simp [Item.bound])
+      fun q hq => ?_
+    · rw [Item.bound, Option.some.injEq] at hq
+      exact hq ▸ hz
+    · simp only [Item.varSet, Set.mem_union, Val.vars, Set.mem_iUnion, Finset.mem_coe,
+        Term.varFinset_var, Finset.mem_singleton] at hq
+      rcases hq with ⟨_, rfl⟩ | hq
+      · simp [csDed_append, csDed_ded]
+      · exact csDed_mono (hcV (by simpa [Val.vars] using hq))
+  | append_singleton Δ it ih =>
+    intro h hz
+    have hassoc : Γ ++ (Δ ++ [it]) = (Γ ++ Δ) ++ [it] := by simp
+    rw [hassoc] at h hz
+    obtain ⟨hwf, hb, hv⟩ := h.snoc_inv
+    have hzΔ : (⟨τ, z⟩ : Sigma α) ∉ csBound (Γ ++ Δ) := fun hc => hz (by
+      rw [csBound_append]
+      exact Or.inl hc)
+    have hassoc' : (Γ ++ chanPair z cV) ++ (Δ ++ [it]) = ((Γ ++ chanPair z cV) ++ Δ) ++ [it] := by
+      simp
+    rw [hassoc']
+    refine .snoc (ih hwf hzΔ) (fun q hq hc => ?_) fun q hq => ?_
+    · simp only [csBound_append, Set.mem_union, csBound_chanPair, Set.mem_ofPred_eq] at hc
+      rcases hc with (hc | rfl) | hc
+      · exact hb q hq (by simp [csBound_append, hc])
+      · exact hz (by
+          rw [csBound_append]
+          exact Or.inr (List.mem_map.mpr ⟨it, by simp, hq⟩))
+      · exact hb q hq (by simp [csBound_append, hc])
+    · have := hv hq
+      simp only [csDed_append, Set.mem_union] at this ⊢
+      tauto
+
+end WF
+
+/-! ## The process of a system -/
+
+section AccProc
+
+variable {τc τb : S.Srt} {cV : Val S α Unit τc} {badV : Val S α Unit τb}
+
+/-- `P(Σ)`: the process that runs through the items of `Σ` in order — an input on the public
+channel for each deducibility constraint, an output for each entry of the frame, a test for
+each equation and each disequality — and emits on `bad` once they are all done. -/
+def accProc (cV : Val S α Unit τc) (badV : Val S α Unit τb) :
+    CSystem S α Unit → Proc S α Unit
+  | [] => .output badV badV .nil
+  | Item.ded x :: rest => .input cV x (accProc cV badV rest)
+  | Item.pub _ t :: rest => .output cV t (accProc cV badV rest)
+  | Item.eq u v :: rest => .ite u v (accProc cV badV rest) .nil
+  | Item.neq u v :: rest => .ite u v .nil (accProc cV badV rest)
+
+@[simp] theorem accProc_nil : accProc cV badV [] = .output badV badV .nil := rfl
+
+@[simp] theorem accProc_ded {τ : S.Srt} (x : α τ) (rest : CSystem S α Unit) :
+    accProc cV badV (Item.ded x :: rest) = .input cV x (accProc cV badV rest) := rfl
+
+@[simp] theorem accProc_pub {τ : S.Srt} (w : α τ) (t : Val S α Unit τ)
+    (rest : CSystem S α Unit) :
+    accProc cV badV (Item.pub w t :: rest) = .output cV t (accProc cV badV rest) := rfl
+
+@[simp] theorem accProc_eq {τ : S.Srt} (u v : Val S α Unit τ) (rest : CSystem S α Unit) :
+    accProc cV badV (Item.eq u v :: rest) = .ite u v (accProc cV badV rest) .nil := rfl
+
+@[simp] theorem accProc_neq {τ : S.Srt} (u v : Val S α Unit τ) (rest : CSystem S α Unit) :
+    accProc cV badV (Item.neq u v :: rest) = .ite u v .nil (accProc cV badV rest) := rfl
+
+theorem accProc_vren (r : VRen α) (hc : Val.vren r cV = cV) (hb : Val.vren r badV = badV) :
+    ∀ Γ : CSystem S α Unit, (accProc cV badV Γ).vren r = accProc cV badV (csVren r Γ)
+  | [] => by simp [csVren, hb]
+  | Item.ded x :: rest => by
+    simp only [accProc_ded, Proc.vren_input, hc, accProc_vren r hc hb rest]
+    rfl
+  | Item.pub w t :: rest => by
+    simp only [accProc_pub, Proc.vren_output, hc, accProc_vren r hc hb rest]
+    rfl
+  | Item.eq u v :: rest => by
+    simp only [accProc_eq, Proc.vren_ite, accProc_vren r hc hb rest, Proc.vren_nil]
+    rfl
+  | Item.neq u v :: rest => by
+    simp only [accProc_neq, Proc.vren_ite, accProc_vren r hc hb rest, Proc.vren_nil]
+    rfl
+
+section Subst
+
+variable [DecidableEq (Sigma α)]
+
+theorem Val.substVar_eq_vren {τ : S.Srt} {x y : α τ} {υ : S.Srt} (u : Val S α ι υ)
+    (hy : (⟨τ, y⟩ : Sigma α) ∉ Val.vars u) :
+    u.substVar x (fun _ => Term.var y) = Val.vren (VRen.swapVar x y) u := by
+  funext i
+  refine subst_congr_of_vars fun ν w hw => ?_
+  by_cases hwx : (⟨ν, w⟩ : Sigma α) = ⟨τ, x⟩
+  · obtain ⟨rfl, hq⟩ := Sigma.ext_iff.mp hwx
+    obtain rfl := eq_of_heq hq
+    rw [Term.substVar_self]
+    simp [VRen.toSubst]
+  · rw [Term.substVar_of_ne _ _ _ hwx]
+    have hwy : (⟨ν, w⟩ : Sigma α) ≠ ⟨τ, y⟩ := fun hc =>
+      hy (hc ▸ Set.mem_iUnion.mpr ⟨i, by simpa using hw⟩)
+    simp only [VRen.toSubst, Term.var.injEq]
+    exact (VRen.swapVar_of_ne x y w hwx hwy).symm
+
+theorem Val.vars_eq_empty_of_closed {τ : S.Srt} {u : Val S α ι τ} (h : Val.Closed u) :
+    Val.vars u = ∅ := by
+  ext q
+  simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe, Set.mem_empty_iff_false, iff_false,
+    not_exists]
+  intro i hi
+  rw [h i] at hi
+  simp at hi
+
+theorem accProc_substVar {τ : S.Srt} {x y : α τ} (hcV : Val.Closed cV)
+    (hbadV : Val.Closed badV) :
+    ∀ Γ : CSystem S α Unit, (⟨τ, x⟩ : Sigma α) ∉ csBound Γ →
+      (⟨τ, y⟩ : Sigma α) ∉ csBound Γ → (∀ it ∈ Γ, (⟨τ, y⟩ : Sigma α) ∉ Item.varSet it) →
+      (accProc cV badV Γ).substVar x (fun _ => Term.var y)
+        = accProc cV badV (csVren (VRen.swapVar x y) Γ) := by
+  have hcVs : cV.substVar x (fun _ => Term.var y) = cV := Val.substVar_eq_self hcV _ _
+  have hcVr : Val.vren (VRen.swapVar x y) cV = cV := by
+    rw [← Val.substVar_eq_vren cV (by rw [Val.vars_eq_empty_of_closed hcV]; simp), hcVs]
+  intro Γ
+  induction Γ with
+  | nil =>
+    intro _ _ _
+    simp only [accProc_nil, Proc.substVar, Val.substVar_eq_self hbadV _ _, csVren_nil]
+  | cons it rest ih =>
+    intro hx hy hyv
+    have hxr : (⟨τ, x⟩ : Sigma α) ∉ csBound rest := fun hc => hx (by
+      rw [show it :: rest = [it] ++ rest from rfl, csBound_append]
+      exact Or.inr hc)
+    have hyr : (⟨τ, y⟩ : Sigma α) ∉ csBound rest := fun hc => hy (by
+      rw [show it :: rest = [it] ++ rest from rfl, csBound_append]
+      exact Or.inr hc)
+    have hyvr : ∀ it' ∈ rest, (⟨τ, y⟩ : Sigma α) ∉ Item.varSet it' :=
+      fun it' hit' => hyv it' (List.mem_cons_of_mem _ hit')
+    have hih := ih hxr hyr hyvr
+    have hbnd : ∀ {υ : S.Srt} (v : α υ), Item.bound it = some ⟨υ, v⟩ →
+        VRen.swapVar x y υ v = v := by
+      intro υ v hv
+      refine VRen.swapVar_of_ne x y v (fun hc => hx ?_) fun hc => hy ?_
+      · rw [show it :: rest = [it] ++ rest from rfl, csBound_append]
+        exact Or.inl (List.mem_map.mpr ⟨it, by simp, hc ▸ hv⟩)
+      · rw [show it :: rest = [it] ++ rest from rfl, csBound_append]
+        exact Or.inl (List.mem_map.mpr ⟨it, by simp, hc ▸ hv⟩)
+    have hval : ∀ {υ : S.Srt} (u : Val S α Unit υ), u.vars ⊆ Item.varSet it →
+        u.substVar x (fun _ => Term.var y) = Val.vren (VRen.swapVar x y) u :=
+      fun u hu => Val.substVar_eq_vren u fun hc => hyv it (List.mem_cons_self ..) (hu hc)
+    cases it with
+    | pub w t =>
+      have hw : VRen.swapVar x y _ w = w := hbnd w rfl
+      simp only [accProc_pub, Proc.substVar, hcVs, hih, csVren, List.map_cons, Item.vren, hw,
+        hval t (by simp [Item.varSet])]
+    | ded v =>
+      have hv : VRen.swapVar x y _ v = v := hbnd v rfl
+      have hne : (⟨_, v⟩ : Sigma α) ≠ ⟨τ, x⟩ := fun hc => hx (by
+        rw [show Item.ded v :: rest = [Item.ded v] ++ rest from rfl, csBound_append]
+        exact Or.inl (List.mem_map.mpr ⟨Item.ded v, by simp, by rw [← hc]; rfl⟩))
+      simp only [accProc_ded, Proc.substVar, hcVs, ite_eq_right hne, hih, csVren,
+        List.map_cons, Item.vren, hv]
+    | eq u v =>
+      simp only [accProc_eq, Proc.substVar, hih, csVren, List.map_cons, Item.vren,
+        hval u (by simp [Item.varSet]), hval v (by simp [Item.varSet])]
+    | neq u v =>
+      simp only [accProc_neq, Proc.substVar, hih, csVren, List.map_cons, Item.vren,
+        hval u (by simp [Item.varSet]), hval v (by simp [Item.varSet])]
+
+end Subst
+
+end AccProc
+
 end Specification
