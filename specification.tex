@@ -4140,8 +4140,8 @@ problème $3$-SAT dans ce problème.
     y_m =^? \hash(\hash(\hash(k_{m}, s_{m1}), s_{m2}),s_{m3}) \;\}
   \end{multline*}
 
-  Alors, une substitution partielle close (bien formée) $\lambda$ est
-  solution au premier ordre de $\Sigma$ ssi
+  Alors, si une substitution partielle close (bien formée) $\lambda$ est
+  solution au premier ordre de $\Sigma$, sa restriction
   $\lambda|_{x_1,\ldots,x_n}$ est solution au sens habituel de la
   formule logique:
   \begin{eqnarray*}
@@ -4149,6 +4149,10 @@ problème $3$-SAT dans ce problème.
     &\wedge & \ldots \\
     &\wedge & \left(x_{j_{m1}} =^? s_{m1} \vee \ldots \vee x_{j_{m3}} =^? s_{m3}\right)
   \end{eqnarray*}
+  Réciproquement, toute solution de cette formule s'étend en une solution
+  au premier ordre de $\Sigma$ (les valeurs des autres variables étant
+  déterminées par le système). En particulier, $\Sigma$ est satisfiable ssi
+  la formule ci-dessus est satisfiable.
 \end{prop}
 \begin{dem}[Schéma de preuve]
   Dans la mesure où la constante privée $\cst k$ n'est déductible
