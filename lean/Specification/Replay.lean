@@ -486,4 +486,302 @@ theorem exists_fresh_steps (F : Finset (Sigma α)) :
 
 end Refresh
 
+/-! ## Positivity along a run -/
+
+section Positive
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+
+/-- A step keeps a configuration positive. -/
+theorem SymbTransition.positive {J J' : SymbConfig S α ι} (h : SymbTransition J J')
+    (hpos : J.Positive) : J'.Positive := by
+  have hrun := hpos.running
+  have hwait := hpos.waiting
+  cases h with
+  | @nil N Pe Pa Γ =>
+    exact ⟨fun R hR => hrun R (Multiset.mem_cons_of_mem hR), hwait⟩
+  | @par N Pe Pa P Q Γ =>
+    have hPQ : (Proc.par P Q).Positive := hrun (Proc.par P Q) (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hPQ.1
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hPQ.2
+      · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @repl N Pe Pa P Γ =>
+    have hP : (Proc.repl P).Positive := hrun (Proc.repl P) (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hP
+    · exact hrun R hR
+  | @comm N Pe Pa τ υ u v x t P Q Γ =>
+    have hP : (Proc.input u x P).Positive := hrun _ (Multiset.mem_cons_self _ _)
+    have hQ : (Proc.output v t Q).Positive :=
+      hrun _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+    refine ⟨fun R hR => ?_, hwait⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact (Proc.positive_substVar x t P).mpr hP
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact hQ
+      · exact hrun R (Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR))
+  | @test_true N Pe Pa τ u v P Q Γ =>
+    have hPQ : (Proc.ite u v P Q).Positive := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hPQ.1
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @test_false N Pe Pa τ u v P Q Γ =>
+    have hPQ : (Proc.ite u v P Q).Positive := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · rw [hPQ.2]
+      exact trivial
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @new N Pe Pa τ x P Γ n hn hτ hfresh =>
+    have hP : (Proc.new x P).Positive := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact (Proc.positive_substVar x _ P).mpr hP
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @wait N Pe Pa P Γ =>
+    have hP : (Proc.wait P).Positive := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => hrun R (Multiset.mem_cons_of_mem hR), fun R hR => ?_⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hP
+    · exact hwait R hR
+  | @next N Pe Pa Γ hPa => exact ⟨hwait, fun R hR => absurd hR (by simp)⟩
+  | @recv N Pe Pa τ υ u x y z P Γ hy hz hyz hyb hzb =>
+    have hP : (Proc.input u x P).Positive := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact (Proc.positive_substVar x _ P).mpr hP
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+  | @send N Pe Pa τ υ u t z w Q Γ hz hw hzw hzb hwb =>
+    have hQ : (Proc.output u t Q).Positive := hrun _ (Multiset.mem_cons_self _ _)
+    refine ⟨fun R hR => ?_, hwait⟩
+    rcases Multiset.mem_cons.mp hR with rfl | hR
+    · exact hQ
+    · exact hrun R (Multiset.mem_cons_of_mem hR)
+
+end Positive
+
+/-! ## What the rewriting does to the systems a run appends -/
+
+section Flip
+
+variable {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+
+theorem csFlip_recv (Γ : CSystem S α ι) {τ υ : S.Srt} (y : α υ) (z : α τ)
+    (u : Val S α ι τ) :
+    csFlip p (Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => Term.var z) u])
+      = csFlip p Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => Term.var z) u] := by
+  have h3 : Γ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => Term.var z) u]
+      = ((Γ ++ [Item.ded y]) ++ [Item.ded z]) ++ [Item.eq (fun _ => Term.var z) u] := by simp
+  rw [h3, csFlip_append, csFlip_append, csFlip_append, flipItem_ded, flipItem_ded,
+    flipItem_eq]
+  simp
+
+theorem csFlip_send (Γ : CSystem S α ι) {τ υ : S.Srt} (z : α τ) (w : α υ)
+    (u : Val S α ι τ) (t : Val S α ι υ) :
+    csFlip p (Γ ++ [Item.ded z, Item.eq (fun _ => Term.var z) u, Item.pub w t])
+      = csFlip p Γ ++ [Item.ded z, Item.eq (fun _ => Term.var z) u, Item.pub w t] := by
+  have h3 : Γ ++ [Item.ded z, Item.eq (fun _ => Term.var z) u, Item.pub w t]
+      = ((Γ ++ [Item.ded z]) ++ [Item.eq (fun _ => Term.var z) u]) ++ [Item.pub w t] := by simp
+  rw [h3, csFlip_append, csFlip_append, csFlip_append, flipItem_ded, flipItem_eq,
+    flipItem_pub]
+  simp
+
+end Flip
+
+/-! ## The replay -/
+
+section TheReplay
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+
+theorem SymbTransitionsPos.boundVars_subset {J J' : SymbConfig S α ι}
+    (h : SymbTransitionsPos J J') : J'.config.boundVars ⊆ J.config.boundVars := by
+  induction h with
+  | refl => exact subset_rfl
+  | tail _ hstep ih => exact hstep.toSymbTransition.boundVars_subset.trans ih
+
+/-- The invariant of the replay: the two runs keep the same names, the same processes up to
+junk — the `0`s the original's (test-2) steps leave, the tests the replay keeps pending and the
+branches it starts — the same waiting processes, and systems related by the rewriting. -/
+structure Replays (p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop)
+    (J K : SymbConfig S α ι) : Prop where
+  /-- The names are the same. -/
+  names : K.config.names = J.config.names
+  /-- The running processes agree up to junk. -/
+  running : RunSim J.config.running K.config.running
+  /-- The waiting processes agree. -/
+  waiting : K.config.waiting = J.config.waiting
+  /-- The system is the original one rewritten. -/
+  sys : K.sys = csFlip p J.sys
+
+/-- **The replay.** Along a run whose fresh variables avoid `F`, a configuration that replays
+it — keeping the tests that (test-2) consumed — can follow it without (test-2), each (test-2)
+step becoming either nothing or (test-1) on the same test, as the choice `p` decides. -/
+theorem replay {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+    (F : Finset (Sigma α)) :
+    ∀ {n : Nat} {J J'' K : SymbConfig S α ι}, SymbSteps n J J'' → J.Positive →
+      J.config.boundVars ⊆ (↑F : Set (Sigma α)) → K.config.boundVars ⊆ (↑F : Set (Sigma α)) →
+      AvoidsNew (↑F) J J'' → Replays p J K →
+      ∃ K', SymbTransitionsPos K K' ∧ Replays p J'' K' := by
+  intro n
+  induction n with
+  | zero =>
+    intro J J'' K h _ _ _ _ hR
+    exact ⟨K, .refl, h ▸ hR⟩
+  | succ n ih =>
+    rintro J J'' K ⟨J₁, hstep, hrest⟩ hpos hJF hKF havoid hR
+    have cont : ∀ K₁ : SymbConfig S α ι, SymbTransitionsPos K K₁ → Replays p J₁ K₁ →
+        ∃ K', SymbTransitionsPos K K' ∧ Replays p J'' K' := by
+      intro K₁ hK₁ hR₁
+      obtain ⟨K', hsteps, hR'⟩ := ih hrest (hstep.positive hpos)
+        (hstep.boundVars_subset.trans hJF) (hK₁.boundVars_subset.trans hKF)
+        (havoid.mono hstep.csBound_subset) hR₁
+      exact ⟨K', hK₁.trans hsteps, hR'⟩
+    have hnew : ∀ q : Sigma α, q ∈ csBound J₁.sys → q ∉ csBound J.sys →
+        q ∉ (↑F : Set (Sigma α)) := fun q hq hq' => havoid q (hrest.csBound_subset hq) hq'
+    obtain ⟨⟨KN, Ke, Ka⟩, KΓ⟩ := K
+    obtain ⟨hnames, hrun, hwait, hsys⟩ := hR
+    simp only at hnames hrun hwait hsys
+    subst hnames
+    subst hwait
+    subst hsys
+    have hposrun := hpos.running
+    cases hstep with
+    | @nil N Pe Pa Γ =>
+      rcases hrun.nil_inv with hsim | ⟨Krest, rfl, hsim⟩
+      · exact cont _ .refl ⟨rfl, hsim, rfl, rfl⟩
+      · exact cont ⟨⟨N, Krest, Pa⟩, csFlip p Γ⟩ (.single .nil) ⟨rfl, hsim, rfl, rfl⟩
+    | @par N Pe Pa P Q Γ =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      exact cont ⟨⟨N, P ::ₘ Q ::ₘ Krest, Pa⟩, csFlip p Γ⟩ (.single .par)
+        ⟨rfl, (hsim.cons Q).cons P, rfl, rfl⟩
+    | @repl N Pe Pa P Γ =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      exact cont ⟨⟨N, P ::ₘ P.repl ::ₘ Krest, Pa⟩, csFlip p Γ⟩ (.single .repl)
+        ⟨rfl, (hsim.cons P.repl).cons P, rfl, rfl⟩
+    | @comm N Pe Pa τ υ u v x t P Q Γ =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      obtain ⟨Krest', rfl, hsim'⟩ := hsim.cons_inv (by simp)
+      refine cont ⟨⟨N, P.substVar x t ::ₘ Q ::ₘ Krest', Pa⟩, csFlip p Γ ++ [Item.eq u v]⟩
+        (.single .comm) ⟨rfl, (hsim'.cons Q).cons (P.substVar x t), rfl, ?_⟩
+      rw [csFlip_append, flipItem_eq]
+    | @test_true N Pe Pa τ u v P Q Γ =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      refine cont ⟨⟨N, P ::ₘ Krest, Pa⟩, csFlip p Γ ++ [Item.eq u v]⟩ (.single .test_true)
+        ⟨rfl, hsim.cons P, rfl, ?_⟩
+      rw [csFlip_append, flipItem_eq]
+    | @test_false N Pe Pa τ u v P Q Γ =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      have hQ : Q = Proc.nil := (hposrun (Proc.ite u v P Q) (Multiset.mem_cons_self _ _)).2
+      subst hQ
+      by_cases hpuv : p Γ τ u v
+      · refine cont ⟨⟨N, P ::ₘ Krest, Pa⟩, csFlip p Γ ++ [Item.eq u v]⟩ (.single .test_true)
+          ⟨rfl, hsim.junk_left.junk_right P, rfl, ?_⟩
+        rw [csFlip_append, flipItem_neq_pos hpuv]
+      · refine cont ⟨⟨N, Proc.ite u v P .nil ::ₘ Krest, Pa⟩, csFlip p Γ⟩ .refl
+          ⟨rfl, hsim.junk_left.junk_right _, rfl, ?_⟩
+        rw [csFlip_append, flipItem_neq_neg hpuv]
+        simp
+    | @new N Pe Pa τ x P Γ n' hn hτ hfresh =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      exact cont ⟨⟨fun i => insert n' (N i),
+          P.substVar x (fun _ => nameTerm hn hτ) ::ₘ Krest, Pa⟩, csFlip p Γ⟩
+        (.single (.new hn hτ hfresh)) ⟨rfl, hsim.cons _, rfl, rfl⟩
+    | @wait N Pe Pa P Γ =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      exact cont ⟨⟨N, Krest, P ::ₘ Pa⟩, csFlip p Γ⟩ (.single .wait) ⟨rfl, hsim, rfl, rfl⟩
+    | @next N Pe Pa Γ hPa =>
+      exact cont ⟨⟨N, Pa, 0⟩, csFlip p Γ⟩ (.single (.next hPa)) ⟨rfl, .refl Pa, rfl, rfl⟩
+    | @recv N Pe Pa τ υ u x y z P Γ hy hz hyz hyb hzb =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      have hyF : (⟨υ, y⟩ : Sigma α) ∉ (↑F : Set (Sigma α)) :=
+        hnew _ (List.mem_map.mpr ⟨Item.ded y, by simp, rfl⟩) hy
+      have hzF : (⟨τ, z⟩ : Sigma α) ∉ (↑F : Set (Sigma α)) :=
+        hnew _ (List.mem_map.mpr ⟨Item.ded z, by simp, rfl⟩) hz
+      refine cont ⟨⟨N, P.substVar x (fun _ => .var y) ::ₘ Krest, Pa⟩,
+          csFlip p Γ ++ [.ded y, .ded z, .eq (fun _ => .var z) u]⟩
+        (.single (.recv (by rwa [csBound_csFlip]) (by rwa [csBound_csFlip]) hyz
+          (fun hc => hyF (hKF hc)) fun hc => hzF (hKF hc)))
+        ⟨rfl, hsim.cons _, rfl, ?_⟩
+      rw [csFlip_recv]
+    | @send N Pe Pa τ υ u t z w Q Γ hz hw hzw hzb hwb =>
+      obtain ⟨Krest, rfl, hsim⟩ := hrun.cons_inv (by simp)
+      have hzF : (⟨τ, z⟩ : Sigma α) ∉ (↑F : Set (Sigma α)) :=
+        hnew _ (List.mem_map.mpr ⟨Item.ded z, by simp, rfl⟩) hz
+      have hwF : (⟨υ, w⟩ : Sigma α) ∉ (↑F : Set (Sigma α)) :=
+        hnew _ (List.mem_map.mpr ⟨Item.pub w t, by simp, rfl⟩) hw
+      refine cont ⟨⟨N, Q ::ₘ Krest, Pa⟩,
+          csFlip p Γ ++ [.ded z, .eq (fun _ => .var z) u, .pub w t]⟩
+        (.single (.send (by rwa [csBound_csFlip]) (by rwa [csBound_csFlip]) hzw
+          (fun hc => hzF (hKF hc)) fun hc => hwF (hKF hc)))
+        ⟨rfl, hsim.cons Q, rfl, ?_⟩
+      rw [csFlip_send]
+
+end TheReplay
+
+/-! ## The statement (*) -/
+
+section Star
+
+/-- A system with no disequality is unchanged by the rewriting. -/
+theorem csFlipFrom_eq_self
+    {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop} :
+    ∀ {Γ : CSystem S α ι}, (∀ it ∈ Γ, ∀ (τ : S.Srt) (u v : Val S α ι τ), it ≠ Item.neq u v) →
+      ∀ pre : CSystem S α ι, csFlipFrom p pre Γ = Γ
+  | [], _, _ => rfl
+  | it :: rest, h, pre => by
+    have hit : flipItem (p pre) it = [it] := by
+      cases it with
+      | pub w t => rfl
+      | ded x => rfl
+      | eq u v => rfl
+      | neq u v => exact absurd rfl (h _ (List.mem_cons_self ..) _ u v)
+    rw [csFlipFrom, hit, csFlipFrom_eq_self (fun it' hit' => h it' (List.mem_cons_of_mem _ hit'))]
+    rfl
+
+theorem csFlip_eq_self {p : CSystem S α ι → ∀ τ : S.Srt, Val S α ι τ → Val S α ι τ → Prop}
+    {Γ : CSystem S α ι}
+    (h : ∀ it ∈ Γ, ∀ (τ : S.Srt) (u v : Val S α ι τ), it ≠ Item.neq u v) :
+    csFlip p Γ = Γ := csFlipFrom_eq_self h []
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] [∀ τ : S.Srt, Infinite (α τ)]
+variable {E : Rules S α}
+
+/-- **The statement (*) of Theorem 3.17(2)**: a positive symbolic configuration whose system
+has no disequality and which diverges, diverges by a reduction that does not use (test-2). -/
+theorem symbDivergesStarPos_of_symbDivergesStar {J : SymbConfig S α Bool} (hwf : J.WF)
+    (hpos : J.Positive)
+    (hnoneq : ∀ it ∈ J.sys, ∀ (τ : S.Srt) (u v : Val S α Bool τ), it ≠ Item.neq u v)
+    (h : SymbDivergesStar E J) : SymbDivergesStarPos E J := by
+  classical
+  obtain ⟨J'', hsteps, hdiv⟩ := h
+  obtain ⟨n, hn⟩ := exists_symbSteps hsteps
+  obtain ⟨r, J₂, hn₂, rfl, havoid⟩ :=
+    exists_fresh_steps (J.config.boundVarsMs.toFinset) hwf hn
+  have hdiv₂ : SymbDiverges E (J''.vren r) := (symbDiverges_vren r).mpr hdiv
+  obtain ⟨p, hp⟩ := exists_csFlip_not_sEquiv (E := E) hdiv₂
+  have hJF : J.config.boundVars ⊆ (↑J.config.boundVarsMs.toFinset : Set (Sigma α)) := by
+    intro q hq
+    simpa using hq
+  obtain ⟨K', hK', hR'⟩ := replay (p := p) (J.config.boundVarsMs.toFinset) hn₂ hpos hJF hJF
+    havoid ⟨rfl, .refl _, rfl, (csFlip_eq_self hnoneq).symm⟩
+  refine ⟨K', hK', ?_⟩
+  rw [SymbDiverges, hR'.sys]
+  exact hp
+
+/-- The same for a configuration with no constraints yet, which is the shape `𝒥(𝒦)` the
+semantics starts from. -/
+theorem symbDivergesStarPos_of_symbDivergesStar_nil {J : SymbConfig S α Bool} (hwf : J.WF)
+    (hpos : J.Positive) (hnil : J.sys = []) (h : SymbDivergesStar E J) :
+    SymbDivergesStarPos E J :=
+  symbDivergesStarPos_of_symbDivergesStar hwf hpos
+    (fun it hit => absurd (hnil ▸ hit) (by simp)) h
+
+end Star
+
 end Specification
