@@ -20,5 +20,6 @@ import Specification.SymbRename
 import Specification.SymbComplete
 import Specification.SymbSound
 import Specification.Positive
+import Specification.Replay
 import Specification.Access
 import Specification.Reductions
