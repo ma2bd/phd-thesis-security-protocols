@@ -154,6 +154,10 @@ def xCovered [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
 @[simp] theorem xPars_append (Γ Δ : XSystem S α ι) : xPars (Γ ++ Δ) = xPars Γ ∪ xPars Δ := by
   ext p; simp [xPars, List.mem_append]
 
+theorem xPars_cons (it : XItem S α ι) (Γ : XSystem S α ι) :
+    xPars (it :: Γ) = xPars [it] ∪ xPars Γ := by
+  rw [show it :: Γ = [it] ++ Γ from rfl, xPars_append]
+
 @[simp] theorem xDed_append (Γ Δ : XSystem S α ι) : xDed (Γ ++ Δ) = xDed Γ ∪ xDed Δ := by
   ext p; simp [xDed, List.mem_append]
 
@@ -223,18 +227,38 @@ abbrev XFact (S : Signature) (α : S.Srt → Type) (ι : Type) : Type :=
 
 section Ded
 
-/-- The facts the items of a system offer, under an assignment: a frame rule offers its
-parameter, a derived rule its recipe, a constraint its second-order variable. -/
+/-- The fact an *environment rule* offers, under an assignment: the frame offers its parameter,
+a derived rule its recipe. Definition 4.4(i) reads `Xλ ⊩_{Φλ} tλ`, over the rules of `Φ` alone —
+the relation `⊩_{Φ,𝒞}`, which also uses the constraints, is `XItem.factC` below and serves the
+side conditions of the rules. -/
 def XItem.fact (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     XItem S α ι → Option (XFact S α ι)
   | .pub (τ := τ) w t => some ⟨τ, .var w, Val.isubst lv t⟩
   | .know (τ := τ) M t => some ⟨τ, M.subst rc, Val.isubst lv t⟩
-  | .ded (τ := τ) X t => some ⟨τ, rc τ X, Val.isubst lv t⟩
   | _ => none
 
-/-- `Φλ, 𝒞λ` as a set of facts. -/
+/-- The same, with the constraints of `𝒞` as well: `⊩_{Φ,𝒞}`. -/
+def XItem.factC (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    XItem S α ι → Option (XFact S α ι)
+  | .ded (τ := τ) X t => some ⟨τ, rc τ X, Val.isubst lv t⟩
+  | it => it.fact rc lv
+
+/-- `Φλ` as a set of facts. -/
 def xFacts (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) :
     Set (XFact S α ι) := {F | some F ∈ Γ.map (XItem.fact rc lv)}
+
+/-- `Φλ, 𝒞λ` as a set of facts. -/
+def xFactsC (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) :
+    Set (XFact S α ι) := {F | some F ∈ Γ.map (XItem.factC rc lv)}
+
+theorem xFacts_subset_xFactsC (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : XSystem S α ι) : xFacts rc lv Γ ⊆ xFactsC rc lv Γ := by
+  intro F hF
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  refine List.mem_map.mpr ⟨it, hit, ?_⟩
+  cases it with
+  | ded X t => exact absurd hfact (by simp [XItem.fact])
+  | _ => simpa [XItem.factC] using hfact
 
 theorem xFacts_mono (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
     {Γ Δ : XSystem S α ι} (h : Γ ⊆ Δ) : xFacts rc lv Γ ⊆ xFacts rc lv Δ := by
@@ -395,6 +419,24 @@ theorem XItemOk.mono_pre {Γ pre pre' : XSystem S α ι} {it : XItem S α ι}
   | ded X t => exact ⟨xRecipe_mono hsub h.1, h.2⟩
   | _ => exact h
 
+/-- If the items traversed publish nothing, each of them holds already at the starting prefix:
+what a rule inserts — constraints, equations, records — never shifts an arity. -/
+theorem XRunsFrom.ok_of_mem_of_noPars {Γ : XSystem S α ι} :
+    ∀ {pre Δ : XSystem S α ι}, xPars Δ = ∅ → XRunsFrom E R weak rc lv Γ pre Δ →
+      ∀ it ∈ Δ, XItemOk E R weak rc lv Γ pre it
+  | _, [], _, _, _, hit => absurd hit (by simp)
+  | pre, it₀ :: rest, hp, h, it, hit => by
+    have hsplit : xPars ([it₀] : XSystem S α ι) = ∅ ∧ xPars rest = ∅ := by
+      have h1 : xPars ([it₀] ++ rest) = ∅ := hp
+      rw [xPars_append] at h1
+      simp only [Set.union_empty_iff] at h1
+      exact h1
+    obtain ⟨hp₀, hprest⟩ := hsplit
+    rcases List.mem_cons.mp hit with rfl | hit
+    · exact h.1
+    · refine XItemOk.mono_pre ?_ (XRunsFrom.ok_of_mem_of_noPars hprest h.2 it hit)
+      rw [xPars_append, hp₀, Set.union_empty]
+
 theorem XRunsFrom.mono_facts {Γ Γ' : XSystem S α ι} (hsub : xFacts rc lv Γ ⊆ xFacts rc lv Γ') :
     ∀ {pre Δ : XSystem S α ι}, XRunsFrom E R weak rc lv Γ pre Δ →
       XRunsFrom E R weak rc lv Γ' pre Δ
@@ -521,6 +563,16 @@ end Subst
 @[simp] theorem xDed_solSo {τ : S.Srt} (X : α τ) (M : Term S α τ) :
     xDed ([XItem.solSo X M] : XSystem S α ι) = ∅ := by ext p; simp [xDed, XItem.dedVar]
 
+/-- The items a rule inserts publish nothing. -/
+@[simp] theorem xPars_ofFn_ded {n : ℕ} {υ : Fin n → S.Srt} (Xs : (i : Fin n) → α (υ i))
+    (ts : (i : Fin n) → Val S α ι (υ i)) :
+    xPars (List.ofFn fun i => XItem.ded (Xs i) (ts i)) = ∅ := by
+  ext p
+  simp only [xPars, List.mem_map, List.mem_ofFn, Set.mem_ofPred_eq, Set.mem_empty_iff_false,
+    iff_false, not_exists]
+  rintro it ⟨⟨i, rfl⟩, hp⟩
+  exact absurd hp (by simp [XItem.par])
+
 /-! ## Applying a second-order substitution to a solution
 
 The rules that resolve a second-order variable apply `ρ = {X ↦ M}` to the whole system. An
@@ -590,6 +642,85 @@ theorem XSatBy_substSo (h : SoClosed ρ rc) (Γ : XSystem S α ι) :
 
 end SubstSol
 
+/-! ## Applying a first-order substitution to a solution
+
+A rule that unifies applies a first-order substitution to the whole system. It acts on the values
+and leaves the recipes alone, so it composes with the value half of the assignment — provided it
+leaves the parameters and the already resolved variables alone, which is the thesis' convention
+that substitutions are well formed and that `supp σ` is disjoint from `var(Φ,Ψ,𝒞,𝒩)`. -/
+
+section SubstFoSol
+
+variable {μ : Subst S α α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- The variable an item records as resolved. -/
+def XItem.solvedVar : XItem S α ι → Option (Sigma α)
+  | .solFo (τ := τ) x _ => some ⟨τ, x⟩
+  | .solSo (τ := τ) X _ => some ⟨τ, X⟩
+  | _ => none
+
+/-- The support of `σ`: the variables the system records as resolved. -/
+def xSolved (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.solvedVar}
+
+/-- A first-order substitution well formed for `Γ`. -/
+def FoOk (μ : Subst S α α) (Γ : XSystem S α ι) : Prop :=
+  ∀ p ∈ xPars Γ ∪ xSolved Γ, μ p.1 p.2 = .var p.2
+
+theorem compFo_of_fixed {τ : S.Srt} {x : α τ} (h : μ τ x = .var x) :
+    compFo μ lv τ x = lv τ x := by rw [compFo, h, dsubst_var]
+
+@[simp] theorem XItem.fact_substFo (it : XItem S α ι) :
+    XItem.fact rc lv (XItem.substFo μ it) = XItem.fact rc (compFo μ lv) it := by
+  cases it <;> simp [XItem.substFo, XItem.fact, isubst_diag]
+
+theorem xFacts_substFo (Γ : XSystem S α ι) :
+    xFacts rc lv (xSubstFo μ Γ) = xFacts rc (compFo μ lv) Γ := by
+  ext F
+  simp only [xFacts, xSubstFo, List.map_map, Function.comp_def, XItem.fact_substFo]
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+
+theorem XItemOk_substFo {Γ : XSystem S α ι} (hμ : FoOk μ Γ) {it : XItem S α ι} (hit : it ∈ Γ)
+    (pre : XSystem S α ι) :
+    XItemOk E R weak rc lv (xSubstFo μ Γ) (xSubstFo μ pre) (XItem.substFo μ it) ↔
+      XItemOk E R weak rc (compFo μ lv) Γ pre it := by
+  cases it with
+  | pub w t =>
+    have hw : μ _ w = .var w :=
+      hμ _ (Or.inl (List.mem_map.mpr ⟨_, hit, rfl⟩))
+    simp only [XItem.substFo, XItemOk, isubst_diag, compFo_of_fixed hw]
+  | ded X t =>
+    simp only [XItem.substFo, XItemOk, XRecipe, RecipeIn, xPars_substFo, xFacts_substFo,
+      isubst_diag]
+  | solFo x t =>
+    have hx : μ _ x = .var x :=
+      hμ _ (Or.inr (List.mem_map.mpr ⟨_, hit, rfl⟩))
+    cases weak <;>
+      simp only [XItem.substFo, XItemOk, isubst_diag, compFo_of_fixed hx]
+  | _ => simp only [XItem.substFo, XItemOk, isubst_diag]
+
+theorem XRunsFrom_substFo {Γ : XSystem S α ι} (hμ : FoOk μ Γ) :
+    ∀ pre Δ : XSystem S α ι, (∀ it ∈ Δ, it ∈ Γ) →
+      (XRunsFrom E R weak rc lv (xSubstFo μ Γ) (xSubstFo μ pre) (xSubstFo μ Δ) ↔
+        XRunsFrom E R weak rc (compFo μ lv) Γ pre Δ)
+  | _, [], _ => by simp [xSubstFo]
+  | pre, it :: rest, hsub => by
+    have h1 : xSubstFo μ (it :: rest) = XItem.substFo μ it :: xSubstFo μ rest := rfl
+    have h2 : xSubstFo μ pre ++ [XItem.substFo μ it] = xSubstFo μ (pre ++ [it]) := by
+      simp [xSubstFo]
+    rw [h1, XRunsFrom_cons, XRunsFrom_cons,
+      XItemOk_substFo hμ (hsub it (List.mem_cons_self ..)), h2,
+      XRunsFrom_substFo hμ (pre ++ [it]) rest fun it' hit' =>
+        hsub it' (List.mem_cons_of_mem _ hit')]
+
+theorem XSatBy_substFo {Γ : XSystem S α ι} (hμ : FoOk μ Γ) :
+    XSatBy E R weak rc lv (xSubstFo μ Γ) ↔ XSatBy E R weak rc (compFo μ lv) Γ := by
+  have h1 := XRunsFrom_substFo (E := E) (R := R) (weak := weak) (rc := rc) (lv := lv) hμ [] Γ
+    fun _ hit => hit
+  simpa [XSatBy, xSubstFo] using h1
+
+end SubstFoSol
+
 /-! ## More on reading runs -/
 
 section Read2
@@ -615,6 +746,92 @@ theorem XRunsFrom.mono_pre {Γ : XSystem S α ι} :
       exact Set.union_subset_union_left _ hsub) h.2⟩
 
 end Read2
+
+/-! ## Recipes of an assignment -/
+
+section RecipeSubst
+
+variable [DecidableEq (Sigma α)]
+
+/-- A substitution fixing the variables of a term fixes the term. -/
+theorem subst_eq_self_of_varFinset {θ : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, (∀ p ∈ t.varFinset, θ p.1 p.2 = .var p.2) → t.subst θ = t
+  | _, .var x, h => h ⟨_, x⟩ (by simp)
+  | _, .app f hf ts, h => by
+    rw [Term.subst_app]
+    exact congrArg _ (funext fun i => subst_eq_self_of_varFinset fun p hp =>
+      h p (by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
+
+variable [Kinds S] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- Publicity of a substituted term needs only the variables that occur in it. -/
+theorem pubTerm_subst_of_varFinset {θ : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, PubTerm t → (∀ p ∈ t.varFinset, PubTerm (θ p.1 p.2)) →
+      PubTerm (t.subst θ)
+  | _, .var x, _, hθ => hθ ⟨_, x⟩ (by simp)
+  | _, .app f hf ts, ht, hθ => by
+    intro g hg
+    rw [Term.subst_app] at hg
+    rcases hg.app_inv with rfl | ⟨i, hi⟩
+    · exact ht _ (Occurs.head hf ts)
+    · refine pubTerm_subst_of_varFinset (fun m hm => ht m (Occurs.arg ts i hm)) (fun p hp => ?_)
+        g hi
+      exact hθ p (by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩)
+
+/-- Any item of a traversed list holds at some prefix of it. -/
+theorem XRunsFrom.exists_ok_of_mem {Γ : XSystem S α ι} :
+    ∀ {pre Δ : XSystem S α ι}, XRunsFrom E R weak rc lv Γ pre Δ → ∀ it ∈ Δ,
+      ∃ pre', xPars pre' ⊆ xPars pre ∪ xPars Δ ∧ XItemOk E R weak rc lv Γ pre' it
+  | _, [], _, _, hit => absurd hit (by simp)
+  | pre, it₀ :: rest, h, it, hit => by
+    rcases List.mem_cons.mp hit with rfl | hit
+    · exact ⟨pre, Set.subset_union_left, h.1⟩
+    · obtain ⟨pre', hp', hok⟩ := XRunsFrom.exists_ok_of_mem h.2 it hit
+      refine ⟨pre', hp'.trans (Set.union_subset ?_ ?_), hok⟩
+      · rw [xPars_append]
+        refine Set.union_subset Set.subset_union_left fun p hp => Or.inr ?_
+        rw [xPars_cons]
+        exact Or.inl hp
+      · refine fun p hp => Or.inr ?_
+        rw [xPars_cons]
+        exact Or.inr hp
+
+/-- The assignment leaves the parameters alone: they are the thesis' constants `𝒲`. -/
+def RcOk (rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
+  ∀ p ∈ xPars Γ, rc p.1 p.2 = .var p.2
+
+/-- **A recipe legal at this point becomes a closed recipe under the assignment.** Its
+second-order variables are introduced earlier, so the assignment gives them closed recipes over
+the parameters of a shorter prefix. -/
+theorem xRecipe_subst {Γ Γ₁ : XSystem S α ι} (hrc : RcOk rc Γ₁)
+    (hrun : XRunsFrom E R weak rc lv Γ [] Γ₁) {τ : S.Srt} {M : Term S α τ}
+    (hM : XRecipeOpen Γ₁ M) : XRecipe Γ₁ (M.subst rc) := by
+  have key : ∀ p ∈ M.varFinset, PubTerm (rc p.1 p.2) ∧ ↑(rc p.1 p.2).varFinset ⊆ xPars Γ₁ := by
+    intro p hp
+    rcases hM.2 hp with hpar | hded
+    · rw [hrc p hpar]
+      exact ⟨pubTerm_var _, by simpa using Set.singleton_subset_iff.mpr hpar⟩
+    · obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hded
+      obtain ⟨pre', hpre', hok⟩ := hrun.exists_ok_of_mem it hit
+      cases it with
+      | ded Y t =>
+        rw [XItem.dedVar, Option.some.injEq] at hdv
+        subst hdv
+        exact ⟨hok.1.1, hok.1.2.trans (by simpa using hpre')⟩
+      | _ => exact absurd hdv (by simp [XItem.dedVar])
+  refine ⟨pubTerm_subst_of_varFinset hM.1 fun p hp => (key p hp).1, ?_⟩
+  rw [Term.varFinset_subst]
+  intro q hq
+  rw [Finset.coe_biUnion] at hq
+  obtain ⟨p, hp, hq⟩ := Set.mem_iUnion₂.mp hq
+  exact (key p (by simpa using hp)).2 hq
+
+end RecipeSubst
 
 /-! ## Three rules of Table 4.1
 
@@ -703,7 +920,7 @@ theorem coalesce_sound {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ 
       = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ := by simp
   rw [hS0] at h₀
   rw [hS1]
-  -- the facts only grow: the record offers none, the constraint offers one
+  -- neither item is an environment rule, so the facts of `Φ` are the same
   have hfacts : xFacts rc lv ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++
         XItem.solSo X₂ (Term.var X₁) :: Γ₃)
       ⊆ xFacts rc lv ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃) := by
@@ -745,6 +962,183 @@ theorem coalesce_sound {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ 
         = xPars ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ [XItem.ded X₂ t]) := by
       simp only [xPars_append, xPars_ded, xPars_solSo]
     exact XRunsFrom.mono_pre hp.subset (htail.mono_facts hfacts)
+
+/-- **Imitate is sound.** The attacker applies a public symbol: the constraint on `f(t₁,…,tₙ)` is
+met by applying `f` to the recipes the fresh constraints ask for, and those constraints sit at the
+position the resolved one had — which is what "fresh variables of the same arity" means here. -/
+theorem imitate_sound {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} (hpub : Kinds.Pub f) {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ ⟨τ, X⟩)
+    (h : XSatBy E R weak rc lv (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂))) :
+    XSatBy E R weak rc lv (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) := by
+  classical
+  set M : Term S α τ := .app f hf fun i => .var (Xs i) with hM
+  set D : XSystem S α ι := List.ofFn fun i => XItem.ded (Xs i) (ts i) with hD
+  -- the substitution fixes the fresh variables, so the record reads `rc X = M rc`
+  have hMρ : M.subst (oneSubst X M) = M := by
+    rw [hM, Term.subst_app]
+    exact congrArg _ (funext fun i => by
+      rw [Term.subst_var, oneSubst_of_ne _ _ _ (hXs i)])
+  have hX : rc τ X = M.subst rc := by
+    have hdec : xSubstSo (oneSubst X M) (Γ₁ ++ D ++ XItem.solSo X M :: Γ₂)
+        = (xSubstSo (oneSubst X M) Γ₁ ++ xSubstSo (oneSubst X M) D) ++
+          XItem.substSo (oneSubst X M) (XItem.solSo X M) ::
+            xSubstSo (oneSubst X M) Γ₂ := by
+      simp [xSubstSo]
+    have hit := h.ok_of_eq hdec
+    rw [XItem.substSo, XItemOk, hMρ] at hit
+    exact hit
+  have hsc : SoClosed (oneSubst X M) rc := soClosed_oneSubst hX
+  have h₀ : XSatBy E R weak rc lv (Γ₁ ++ D ++ XItem.solSo X M :: Γ₂) :=
+    (XSatBy_substSo hsc _).mp h
+  -- the environment rules are the same on both sides
+  have hfacts : xFacts rc lv (Γ₁ ++ D ++ XItem.solSo X M :: Γ₂)
+      ⊆ xFacts rc lv (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) := by
+    intro F hF
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+    rcases List.mem_append.mp hit with h1 | h1
+    · rcases List.mem_append.mp h1 with h2 | h2
+      · exact List.mem_map.mpr ⟨it, List.mem_append.mpr (Or.inl h2), hfact⟩
+      · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp (hD ▸ h2)
+        exact absurd hfact (by simp [XItem.fact])
+    · rcases List.mem_cons.mp h1 with rfl | h1
+      · simp [XItem.fact] at hfact
+      · exact List.mem_map.mpr
+          ⟨it, List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1)), hfact⟩
+  -- read the fresh constraints off the run: they all hold at `Γ₁`, publishing nothing
+  rw [XSatBy, XRunsFrom_append, XRunsFrom_append] at h₀
+  obtain ⟨⟨hΓ₁, hDok⟩, htail⟩ := h₀
+  have hDall : ∀ i, XItemOk E R weak rc lv (Γ₁ ++ D ++ XItem.solSo X M :: Γ₂)
+      ([] ++ Γ₁) (XItem.ded (Xs i) (ts i)) := fun i =>
+    XRunsFrom.ok_of_mem_of_noPars (by rw [hD]; exact xPars_ofFn_ded Xs ts) hDok _
+      (hD ▸ List.mem_ofFn.mpr ⟨i, rfl⟩)
+  rw [XRunsFrom_cons] at htail
+  -- and rebuild the run of the original system
+  rw [XSatBy, XRunsFrom_append, XRunsFrom_cons]
+  refine ⟨hΓ₁.mono_facts hfacts, ⟨?_, ?_⟩, ?_⟩
+  · -- the recipe is `f` applied to the fresh ones, legal where they are
+    rw [hX, hM, Term.subst_app]
+    refine ⟨fun g hg => ?_, ?_⟩
+    · rcases hg.app_inv with rfl | ⟨i, hi⟩
+      · exact hpub
+      · exact ((hDall i).1.1) g hi
+    · intro p hp
+      rw [Term.varFinset_app, Finset.coe_biUnion] at hp
+      obtain ⟨i, -, hpi⟩ := Set.mem_iUnion₂.mp hp
+      exact (hDall i).1.2 hpi
+  · -- and it computes the term, by the deduction rule for a public symbol
+    have hval : Val.isubst lv (fun j => (Term.app f hf fun i => ts i j))
+        = fun j => .app f hf fun i => (Val.isubst lv (ts i)) j := by
+      funext j
+      simp [Val.isubst]
+    rw [hX, hM, Term.subst_app, hval]
+    cases weak with
+    | false =>
+      exact XDed.app hf hpub _ _ fun i => ((hDall i).2).mono hfacts
+    | true =>
+      refine ⟨fun j => .app f hf fun i => ((hDall i).2).choose j, ?_, ?_⟩
+      · exact XDed.app hf hpub _ _ fun i => ((hDall i).2).choose_spec.1.mono hfacts
+      · intro j
+        exact conv_congr fun i => ((hDall i).2).choose_spec.2 j
+  · -- the tail: same items, a prefix publishing the same parameters, the same rules
+    refine XRunsFrom.mono_pre ?_ (htail.2.mono_facts hfacts)
+    simp only [hD, List.nil_append, xPars_append, xPars_ded, xPars_solSo, xPars_ofFn_ded,
+      Set.union_empty]
+    exact subset_rfl
+
+/-- **Project is sound.** An environment rule meets the constraint, and the unifier makes the two
+terms equal, so the constraint holds — but only up to `=_E`, which is why the chapter states its
+soundness for *weak* solutions. -/
+theorem project_sound {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t v : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α}
+    (hrule : XRule (Γ₁ ++ XItem.solSo X M :: Γ₂) M t)
+    (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
+    (hrc : RcOk rc (Γ₁ ++ XItem.ded X v :: Γ₂))
+    (h : XSatBy E R true rc lv
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))) :
+    XSatBy E R true rc (compFo μ lv) (Γ₁ ++ XItem.ded X v :: Γ₂) := by
+  classical
+  set lv' := compFo μ lv with hlv'
+  have hrc₁ : RcOk rc Γ₁ := fun p hp => hrc p (by
+    rw [xPars_append]
+    exact Or.inl hp)
+  -- undo the unifier
+  have h₁ : XSatBy E R true rc lv' (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) :=
+    (XSatBy_substFo hμ).mp h
+  -- the record forces the assignment to respect the resolution
+  have hMρ : M.subst (oneSubst X M) = M :=
+    subst_eq_self_of_varFinset fun p hp => oneSubst_of_ne _ _ _ fun hc => hX (hc ▸ hp)
+  have hXrc : rc τ X = M.subst rc := by
+    have hdec : xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)
+        = xSubstSo (oneSubst X M) Γ₁ ++
+          XItem.substSo (oneSubst X M) (XItem.solSo X M) :: xSubstSo (oneSubst X M) Γ₂ := by
+      simp [xSubstSo]
+    have hit := h₁.ok_of_eq hdec
+    rw [XItem.substSo, XItemOk, hMρ] at hit
+    exact hit
+  have h₀ : XSatBy E R true rc lv' (Γ₁ ++ XItem.solSo X M :: Γ₂) :=
+    (XSatBy_substSo (soClosed_oneSubst hXrc) _).mp h₁
+  -- the environment rules are the same on both sides
+  have hfacts : xFacts rc lv' (Γ₁ ++ XItem.solSo X M :: Γ₂)
+      ⊆ xFacts rc lv' (Γ₁ ++ XItem.ded X v :: Γ₂) := by
+    intro F hF
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+    rcases List.mem_append.mp hit with h1 | h1
+    · exact List.mem_map.mpr ⟨it, List.mem_append.mpr (Or.inl h1), hfact⟩
+    · rcases List.mem_cons.mp h1 with rfl | h1
+      · simp [XItem.fact] at hfact
+      · exact List.mem_map.mpr
+          ⟨it, List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1)), hfact⟩
+  -- the rule's fact, in the original system
+  have hfact : (⟨τ, M.subst rc, Val.isubst lv' t⟩ : XFact S α ι)
+      ∈ xFacts rc lv' (Γ₁ ++ XItem.ded X v :: Γ₂) := by
+    rcases hrule with ⟨w, rfl, hw⟩ | hk
+    · refine List.mem_map.mpr ⟨XItem.pub w t, ?_, ?_⟩
+      · rcases List.mem_append.mp hw with h1 | h1
+        · exact List.mem_append.mpr (Or.inl h1)
+        · rcases List.mem_cons.mp h1 with h2 | h2
+          · exact absurd h2 (by simp)
+          · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
+      · have hw' : (⟨τ, w⟩ : Sigma α) ∈ xPars (Γ₁ ++ XItem.ded X v :: Γ₂) := by
+          refine List.mem_map.mpr ⟨XItem.pub w t, ?_, rfl⟩
+          rcases List.mem_append.mp hw with h1 | h1
+          · exact List.mem_append.mpr (Or.inl h1)
+          · rcases List.mem_cons.mp h1 with h2 | h2
+            · exact absurd h2 (by simp)
+            · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
+        rw [XItem.fact, Term.subst_var, hrc ⟨τ, w⟩ hw']
+    · refine List.mem_map.mpr ⟨XItem.know M t, ?_, rfl⟩
+      rcases List.mem_append.mp hk with h1 | h1
+      · exact List.mem_append.mpr (Or.inl h1)
+      · rcases List.mem_cons.mp h1 with h2 | h2
+        · exact absurd h2 (by simp)
+        · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
+  -- rebuild the run
+  rw [XSatBy, XRunsFrom_append, XRunsFrom_cons] at h₀
+  obtain ⟨hΓ₁, -, htail⟩ := h₀
+  rw [XSatBy, XRunsFrom_append, XRunsFrom_cons]
+  refine ⟨hΓ₁.mono_facts hfacts, ⟨?_, ?_⟩, ?_⟩
+  · -- the recipe is legal where the constraint stands
+    rw [hXrc]
+    exact xRecipe_mono (by simp) (xRecipe_subst hrc₁ (by simpa using hΓ₁) hleg)
+  · -- and it computes a term the unifier makes equal to the demanded one
+    refine ⟨Val.isubst lv' t, ?_, ?_⟩
+    · rw [hXrc]
+      exact .fact hfact
+    · have h2 : Val.isubst lv (Val.isubst (diag μ) t) = Val.isubst lv (Val.isubst (diag μ) v) := by
+        rw [hunif]
+      rw [isubst_diag, isubst_diag] at h2
+      rw [hlv', h2]
+      exact fun i => .refl _
+  · -- the tail
+    refine XRunsFrom.mono_pre ?_ (htail.mono_facts hfacts)
+    simp only [List.nil_append, xPars_append, xPars_ded, xPars_solSo, Set.union_empty]
+    exact subset_rfl
 
 end Sound
 
