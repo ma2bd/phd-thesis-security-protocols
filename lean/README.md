@@ -238,6 +238,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Positive.lean` | §3.5.1 | positive configurations and the choice of disequalities the corrected proof of (*) makes |
 | `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, and **the statement (*)** of Theorem 3.17(2) |
 | `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected |
+| `Specification/SatReduce.lean` | §3.5.2 | **Proposition 3.19**: satisfiability into reachability |
 | `Specification/Reductions.lean` | §3.5.2 | **Proposition 3.20**: `E`-unification into satisfiability |
 
 ## Status
@@ -858,8 +859,34 @@ of §3.4.2 — a standing assumption there — and its system has no disequality
 the `𝒥(𝒦)` the semantics starts from (`symbDivergesStarPos_of_symbDivergesStar_nil`) and is what
 lets the rewriting leave the initial system alone.
 
-**What remains of §3.5**: Proposition 3.19, the reduction of satisfiability to reachability.
-Its process `P(Σ)` is built from the system, and a run of it rebuilds `Σ` — but with the
-variables the rules (recv) and (send) choose in place of the variables of `Σ`; the invariance of
-satisfiability under renaming is now available (`satisfiable_csVren`), and what is left is the
-construction of the run and the inversion of an arbitrary run of `P(Σ)`.
+**Proposition 3.19 is proved** (`satisfiable_iff_reachesBad_accProc`,
+`Specification/SatReduce.lean`): a constraint system `Σ` is satisfiable exactly when the process
+`P(Σ)` it becomes reaches the private channel `bad`. The process runs through the items of `Σ`
+in order — an input on the public channel for a deducibility constraint, an output for an entry
+of the frame, a test for an equation and a test taken the other way for a disequality — and
+emits on `bad` at the end (`accProc`); reaching `bad` means a symbolic run to a configuration
+about to emit on it whose constraints the attacker can meet (`ReachesBad`). The last sentence of
+the thesis' proof is `positive_accProc_iff`: the process is positive exactly when the system has
+no disequality.
+
+A run of `P(Σ)` rebuilds `Σ`, but not on the nose, and the two differences are what the proof
+costs. The rules (recv) and (send) choose their own variable for the message the attacker sends
+and for the *channel* it uses, so the system the run builds is `Σ` renamed — Lemma 3.16 again —
+and interleaved with a constraint `Z ⊩ z`, `z =ᴱ? c` per input and per output. Inserting such a
+constraint in the middle of a system leaves satisfiability alone (`satisfiable_insert_chanPair`):
+the recipe for the channel is the channel itself, and no other item can see the variable it uses,
+so the first-order solution does not move. The renaming is a transposition, which also settles
+the one real collision: the variable the rule picks is fresh for the *configuration*, and the
+configuration does not carry the parameters of the items still to come, so it may well be one of
+them — exchanging the two is exactly what repairs it. The converse direction inverts an arbitrary
+run: with one running process and nothing waiting, each step is the step of that process
+(`input_step_inv`, `output_step_inv`, `ite_step_inv`, `nil_step_inv`), and a test taken the wrong
+way leaves `0`, from which `bad` is unreachable.
+
+The two channels are taken of the same sort, which costs nothing and lets the barb be stated as
+one equation, and the process is read in the symbolic semantics, where the thesis' `↓bad` is a
+run to an emission whose constraint system is satisfiable — the sense in which Theorem 3.18 reads
+accessibility with an oracle for satisfiability.
+
+**§3.5 is complete** but for what is out of reach: the complexity statements of Theorems 3.17 and
+3.18 and of Proposition 3.19, and Proposition 3.21, which the thesis gives as a proof sketch.
