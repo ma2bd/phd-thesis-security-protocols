@@ -238,6 +238,7 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/Positive.lean` | §3.5.1 | positive configurations and the choice of disequalities the corrected proof of (*) makes |
 | `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, and **the statement (*)** of Theorem 3.17(2) |
 | `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected |
+| `Specification/Bounds.lean` | §3.5 | what a symbolic run costs: the measure it decreases, and the dag a configuration is |
 | `Specification/SatReduce.lean` | §3.5.2 | **Proposition 3.19**: satisfiability into reachability |
 | `Specification/Reductions.lean` | §3.5.2 | **Proposition 3.20**: `E`-unification into satisfiability |
 
@@ -889,5 +890,41 @@ one equation, and the process is read in the symbolic semantics, where the thesi
 run to an emission whose constraint system is satisfiable — the sense in which Theorem 3.18 reads
 accessibility with an oracle for satisfiability.
 
-**§3.5 is complete** but for what is out of reach: the complexity statements of Theorems 3.17 and
-3.18 and of Proposition 3.19, and Proposition 3.21, which the thesis gives as a proof sketch.
+**§3.5 is complete** but for the complexity statements of Theorems 3.17 and 3.18 and of
+Proposition 3.19, and for Proposition 3.21, which the thesis gives as a proof sketch.
+
+## The complexity claims of §3.5
+
+They are of two kinds. Theorems 3.17 and 3.18 are *relativized* upper bounds — nondeterministic
+polynomial time with an oracle — and no machine model is available here; Propositions 3.19–3.21
+are reductions, whose polynomial time is a statement about the size of what they build. What can
+be proved without a model of computation is the arithmetic underneath, and
+`Specification/Bounds.lean` starts on it.
+
+**Runs are short** (`symbSteps_le_measure`). A *finite* configuration is one with no replication
+(`Proc.NoRepl`), and the measure is twice its instruction count plus one while a process waits
+(`SymbConfig.measure`). Every rule of Table 3.9 drops it (`SymbTransition.measure_lt`): all of
+them consume an instruction except (next), which consumes the waiting flag, and (wait), which
+trades an instruction for that flag — whence the factor two. Only (repl) consumes nothing, and
+that is what finiteness excludes. So every run has length at most the measure, which is the
+search-space half of an NP argument, and the strong termination §3.5 opens with.
+
+**The dag.** The thesis' size counts process skeletons without sharing and terms *with* sharing;
+`Term.subterms` is the set of nodes of a term's dag, `SymbConfig.subterms` that of a whole
+configuration, and `SymbConfig.size` the thesis' measure. `Term.ncard_subterms_subst` is the
+basic estimate: substituting adds at most the dags of the values substituted in.
+
+**What the size claim needs, and why it is not a per-step count.** The thesis argues that "une
+telle transition introduit au plus 4 nouveaux sous-termes dans la configuration symbolique (pour
+la règle (recv))", whence a linear bound on the systems a run builds. A per-step count does not
+give it, for two reasons. First, the rule that substitutes a *value* is (comm), not (recv): the
+new nodes are the images of the nodes of the acting process that contain the bound variable, so
+there can be as many of them as that process has nodes. They are paid for by the old nodes
+disappearing — but only because no other process can mention that variable, which is the thesis'
+convention that bound variables are distinct; `SymbConfig.WF` does not impose it, so the
+invariant would have to be added and maintained. Second, for a *double* configuration a node
+shared by the two components has two images, one per component, so even that accounting doubles.
+The standard argument that does give a polynomial bound — every value of a reachable
+configuration is an instance `v·σ` of a value of the initial one under a single accumulated
+substitution, counted once because it is shared — is the missing piece, and it is what the
+thesis' one sentence hides.
