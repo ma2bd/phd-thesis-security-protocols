@@ -16,6 +16,7 @@ import Specification.OpenDict
 import Specification.Handshake
 import Specification.Constraints
 import Specification.Symbolic
+import Specification.SymbRename
 import Specification.SymbComplete
 import Specification.SymbSound
 import Specification.Positive
