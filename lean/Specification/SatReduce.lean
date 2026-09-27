@@ -483,4 +483,309 @@ end Subst
 
 end AccProc
 
+/-! ## Reaching the private channel -/
+
+section Reach
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op] {E : Rules S α}
+variable {τb : S.Srt} {badV : Val S α Unit τb}
+
+/-- A configuration about to emit on `bad`. -/
+def EmitsOn (badV : Val S α Unit τb) (J : SymbConfig S α Unit) : Prop :=
+  ∃ (υ : S.Srt) (t : Val S α Unit υ) (Q : Proc S α Unit),
+    Proc.output badV t Q ∈ J.config.running
+
+/-- `↓bad`: a symbolic run to a configuration about to emit on `bad`, whose constraints the
+attacker can meet. -/
+def ReachesBad (E : Rules S α) (badV : Val S α Unit τb) (J : SymbConfig S α Unit) : Prop :=
+  ∃ J', SymbTransitions J J' ∧ EmitsOn badV J' ∧ Satisfiable E J'.sys
+
+/-- A run only appends to the system. -/
+theorem SymbTransition.sys_eq_append {J J' : SymbConfig S α ι} (h : SymbTransition J J') :
+    ∃ D, J'.sys = J.sys ++ D := by
+  cases h with
+  | nil => exact ⟨[], by simp⟩
+  | par => exact ⟨[], by simp⟩
+  | repl => exact ⟨[], by simp⟩
+  | comm => exact ⟨_, rfl⟩
+  | test_true => exact ⟨_, rfl⟩
+  | test_false => exact ⟨_, rfl⟩
+  | new => exact ⟨[], by simp⟩
+  | wait => exact ⟨[], by simp⟩
+  | next => exact ⟨[], by simp⟩
+  | recv => exact ⟨_, rfl⟩
+  | send => exact ⟨_, rfl⟩
+
+theorem SymbTransitions.sys_eq_append {J J' : SymbConfig S α ι} (h : SymbTransitions J J') :
+    ∃ D, J'.sys = J.sys ++ D := by
+  induction h with
+  | refl => exact ⟨[], by simp⟩
+  | tail _ hstep ih =>
+    obtain ⟨D, hD⟩ := ih
+    obtain ⟨D', hD'⟩ := hstep.sys_eq_append
+    exact ⟨D ++ D', by rw [hD', hD, List.append_assoc]⟩
+
+/-- Nothing moves once every process is gone. -/
+theorem symbTransition_zero_inv {N : Unit → Finset S.Op} {Θ : CSystem S α Unit}
+    {J' : SymbConfig S α Unit} (h : SymbTransition ⟨⟨N, 0, 0⟩, Θ⟩ J') : False := by
+  generalize hJ : (⟨⟨N, 0, 0⟩, Θ⟩ : SymbConfig S α Unit) = J₀ at h
+  have hrun : ∀ {Pe : Multiset (Proc S α Unit)} {Q : Proc S α Unit} {N' : Unit → Finset S.Op}
+      {Pa : Multiset (Proc S α Unit)} {Γ : CSystem S α Unit},
+      (⟨⟨N', Q ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α Unit) = J₀ → False := by
+    intro Pe Q N' Pa Γ he
+    have := congrArg (fun J => J.config.running) (he.trans hJ.symm)
+    simp at this
+  cases h with
+  | @nil N' Pe Pa Γ => exact hrun rfl
+  | @par N' Pe Pa P₁ Q₁ Γ => exact hrun rfl
+  | @repl N' Pe Pa P₁ Γ => exact hrun rfl
+  | @comm N' Pe Pa τ' υ' u' v' x' t' P₁ Q₁ Γ => exact hrun rfl
+  | @test_true N' Pe Pa τ' u' v' P₁ Q₁ Γ => exact hrun rfl
+  | @test_false N' Pe Pa τ' u' v' P₁ Q₁ Γ => exact hrun rfl
+  | @new N' Pe Pa τ' x' P₁ Γ n hn hτ hfresh => exact hrun rfl
+  | @wait N' Pe Pa P₁ Γ => exact hrun rfl
+  | @next N' Pe Pa Γ hPa => exact hPa (by simpa using congrArg (fun J => J.config.waiting) hJ.symm)
+  | @recv N' Pe Pa τ' υ' u' x' y' z' P₁ Γ hy hz hyz hyb hzb => exact hrun rfl
+  | @send N' Pe Pa τ' υ' u' t' z' w' Q₁ Γ hz hw hzw hzb hwb => exact hrun rfl
+
+theorem symbTransitions_zero_inv {N : Unit → Finset S.Op} {Θ : CSystem S α Unit}
+    {J' : SymbConfig S α Unit} (h : SymbTransitions ⟨⟨N, 0, 0⟩, Θ⟩ J') :
+    J' = ⟨⟨N, 0, 0⟩, Θ⟩ := by
+  induction h with
+  | refl => rfl
+  | tail _ hstep ih =>
+    rw [ih] at hstep
+    exact absurd hstep (fun hc => symbTransition_zero_inv hc)
+
+theorem not_reachesBad_zero {N : Unit → Finset S.Op} {Θ : CSystem S α Unit} :
+    ¬ ReachesBad E badV (⟨⟨N, 0, 0⟩, Θ⟩ : SymbConfig S α Unit) := by
+  rintro ⟨J', hrun, ⟨υ, t, Q, hQ⟩, -⟩
+  rw [symbTransitions_zero_inv hrun] at hQ
+  simp at hQ
+
+/-- Reading a singleton multiset written as a cons. -/
+theorem cons_eq_singleton {P Q : Proc S α ι} {s : Multiset (Proc S α ι)}
+    (h : Q ::ₘ s = ({P} : Multiset (Proc S α ι))) : Q = P ∧ s = 0 := by
+  have hQ : Q ∈ ({P} : Multiset (Proc S α ι)) := by
+    rw [← h]
+    exact Multiset.mem_cons_self _ _
+  have hQP : Q = P := Multiset.mem_singleton.mp hQ
+  subst hQP
+  refine ⟨rfl, ?_⟩
+  have : Q ::ₘ s = Q ::ₘ 0 := h
+  exact (Multiset.cons_inj_right _).mp this
+
+/-- A singleton is not a multiset of two processes or more. -/
+theorem cons_cons_ne_singleton {P Q R : Proc S α ι} {s : Multiset (Proc S α ι)} :
+    Q ::ₘ R ::ₘ s ≠ ({P} : Multiset (Proc S α ι)) := by
+  intro h
+  have := congrArg Multiset.card h
+  simp at this
+
+/-- The step a single running process makes: the case of an input. -/
+theorem input_step_inv {N : Unit → Finset S.Op} {Θ : CSystem S α Unit} {τ υ : S.Srt}
+    {u : Val S α Unit τ} {x : α υ} {P : Proc S α Unit} {J' : SymbConfig S α Unit}
+    (h : SymbTransition ⟨⟨N, Proc.input u x P ::ₘ 0, 0⟩, Θ⟩ J') :
+    ∃ (y : α υ) (z : α τ), (⟨υ, y⟩ : Sigma α) ∉ csBound Θ ∧ (⟨τ, z⟩ : Sigma α) ∉ csBound Θ ∧
+      (⟨υ, y⟩ : Sigma α) ≠ ⟨τ, z⟩ ∧
+      (⟨υ, y⟩ : Sigma α) ∉ PreConfig.boundVars
+        (⟨N, Proc.input u x P ::ₘ 0, 0⟩ : PreConfig S α Unit) ∧
+      (⟨τ, z⟩ : Sigma α) ∉ PreConfig.boundVars
+        (⟨N, Proc.input u x P ::ₘ 0, 0⟩ : PreConfig S α Unit) ∧
+      J' = ⟨⟨N, P.substVar x (fun _ => Term.var y) ::ₘ 0, 0⟩,
+        Θ ++ [Item.ded y, Item.ded z, Item.eq (fun _ => Term.var z) u]⟩ := by
+  generalize hJ : (⟨⟨N, Proc.input u x P ::ₘ 0, 0⟩, Θ⟩ : SymbConfig S α Unit) = J₀ at h
+  have hrun : ∀ {Pe : Multiset (Proc S α Unit)} {Q : Proc S α Unit} {N' : Unit → Finset S.Op}
+      {Pa : Multiset (Proc S α Unit)} {Γ : CSystem S α Unit},
+      (⟨⟨N', Q ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α Unit) = J₀ →
+      Q ::ₘ Pe = ({Proc.input u x P} : Multiset (Proc S α Unit)) := by
+    intro Pe Q N' Pa Γ he
+    simpa using congrArg (fun J => J.config.running) (he.trans hJ.symm)
+  cases h with
+  | @nil N' Pe Pa Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @par N' Pe Pa P₁ Q₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @repl N' Pe Pa P₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @comm N' Pe Pa τ' υ' u' v' x' t' P₁ Q₁ Γ => exact absurd (hrun rfl) cons_cons_ne_singleton
+  | @test_true N' Pe Pa τ' u' v' P₁ Q₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @test_false N' Pe Pa τ' u' v' P₁ Q₁ Γ =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @new N' Pe Pa τ' x' P₁ Γ n hn hτ hfresh =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @wait N' Pe Pa P₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @next N' Pe Pa Γ hPa =>
+    exact (hPa (by simpa using congrArg (fun J => J.config.waiting) hJ.symm)).elim
+  | @send N' Pe Pa τ' υ' u' t' z' w' Q₁ Γ hz hw hzw hzb hwb =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @recv N' Pe Pa τ' υ' u' x' y' z' P₁ Γ hy hz hyz hyb hzb =>
+    obtain ⟨heq, rfl⟩ := cons_eq_singleton (hrun rfl)
+    have hN : N' = N := by simpa using congrArg (fun J => J.config.names) hJ.symm
+    have hΓ : Γ = Θ := by simpa using congrArg (fun J => J.sys) hJ.symm
+    have hPa : Pa = 0 := by simpa using congrArg (fun J => J.config.waiting) hJ.symm
+    subst hN
+    subst hΓ
+    subst hPa
+    injection heq with hτ' hυ' hu' hx' hP'
+    subst hτ'
+    subst hυ'
+    obtain rfl := eq_of_heq hu'
+    obtain rfl := eq_of_heq hx'
+    subst hP'
+    exact ⟨y', z', hy, hz, hyz, hyb, hzb, rfl⟩
+
+/-- The step a single running process makes: the case of an output. -/
+theorem output_step_inv {N : Unit → Finset S.Op} {Θ : CSystem S α Unit} {τ υ : S.Srt}
+    {u : Val S α Unit τ} {t : Val S α Unit υ} {Q : Proc S α Unit} {J' : SymbConfig S α Unit}
+    (h : SymbTransition ⟨⟨N, Proc.output u t Q ::ₘ 0, 0⟩, Θ⟩ J') :
+    ∃ (z : α τ) (w : α υ), (⟨τ, z⟩ : Sigma α) ∉ csBound Θ ∧ (⟨υ, w⟩ : Sigma α) ∉ csBound Θ ∧
+      (⟨τ, z⟩ : Sigma α) ≠ ⟨υ, w⟩ ∧
+      (⟨τ, z⟩ : Sigma α) ∉ PreConfig.boundVars
+        (⟨N, Proc.output u t Q ::ₘ 0, 0⟩ : PreConfig S α Unit) ∧
+      (⟨υ, w⟩ : Sigma α) ∉ PreConfig.boundVars
+        (⟨N, Proc.output u t Q ::ₘ 0, 0⟩ : PreConfig S α Unit) ∧
+      J' = ⟨⟨N, Q ::ₘ 0, 0⟩,
+        Θ ++ [Item.ded z, Item.eq (fun _ => Term.var z) u, Item.pub w t]⟩ := by
+  generalize hJ : (⟨⟨N, Proc.output u t Q ::ₘ 0, 0⟩, Θ⟩ : SymbConfig S α Unit) = J₀ at h
+  have hrun : ∀ {Pe : Multiset (Proc S α Unit)} {R : Proc S α Unit} {N' : Unit → Finset S.Op}
+      {Pa : Multiset (Proc S α Unit)} {Γ : CSystem S α Unit},
+      (⟨⟨N', R ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α Unit) = J₀ →
+      R ::ₘ Pe = ({Proc.output u t Q} : Multiset (Proc S α Unit)) := by
+    intro Pe R N' Pa Γ he
+    simpa using congrArg (fun J => J.config.running) (he.trans hJ.symm)
+  cases h with
+  | @nil N' Pe Pa Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @par N' Pe Pa P₁ Q₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @repl N' Pe Pa P₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @comm N' Pe Pa τ' υ' u' v' x' t' P₁ Q₁ Γ => exact absurd (hrun rfl) cons_cons_ne_singleton
+  | @test_true N' Pe Pa τ' u' v' P₁ Q₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @test_false N' Pe Pa τ' u' v' P₁ Q₁ Γ =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @new N' Pe Pa τ' x' P₁ Γ n hn hτ hfresh =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @wait N' Pe Pa P₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @next N' Pe Pa Γ hPa =>
+    exact (hPa (by simpa using congrArg (fun J => J.config.waiting) hJ.symm)).elim
+  | @recv N' Pe Pa τ' υ' u' x' y' z' P₁ Γ hy hz hyz hyb hzb =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @send N' Pe Pa τ' υ' u' t' z' w' Q₁ Γ hz hw hzw hzb hwb =>
+    obtain ⟨heq, rfl⟩ := cons_eq_singleton (hrun rfl)
+    have hN : N' = N := by simpa using congrArg (fun J => J.config.names) hJ.symm
+    have hΓ : Γ = Θ := by simpa using congrArg (fun J => J.sys) hJ.symm
+    have hPa : Pa = 0 := by simpa using congrArg (fun J => J.config.waiting) hJ.symm
+    subst hN
+    subst hΓ
+    subst hPa
+    injection heq with hτ' hυ' hu' ht' hQ'
+    subst hτ'
+    subst hυ'
+    obtain rfl := eq_of_heq hu'
+    obtain rfl := eq_of_heq ht'
+    subst hQ'
+    exact ⟨z', w', hz, hw, hzw, hzb, hwb, rfl⟩
+
+/-- The step a single running process makes: the case of a test. -/
+theorem ite_step_inv {N : Unit → Finset S.Op} {Θ : CSystem S α Unit} {τ : S.Srt}
+    {u v : Val S α Unit τ} {P Q : Proc S α Unit} {J' : SymbConfig S α Unit}
+    (h : SymbTransition ⟨⟨N, Proc.ite u v P Q ::ₘ 0, 0⟩, Θ⟩ J') :
+    J' = ⟨⟨N, P ::ₘ 0, 0⟩, Θ ++ [Item.eq u v]⟩ ∨
+      J' = ⟨⟨N, Q ::ₘ 0, 0⟩, Θ ++ [Item.neq u v]⟩ := by
+  generalize hJ : (⟨⟨N, Proc.ite u v P Q ::ₘ 0, 0⟩, Θ⟩ : SymbConfig S α Unit) = J₀ at h
+  have hrun : ∀ {Pe : Multiset (Proc S α Unit)} {R : Proc S α Unit} {N' : Unit → Finset S.Op}
+      {Pa : Multiset (Proc S α Unit)} {Γ : CSystem S α Unit},
+      (⟨⟨N', R ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α Unit) = J₀ →
+      R ::ₘ Pe = ({Proc.ite u v P Q} : Multiset (Proc S α Unit)) := by
+    intro Pe R N' Pa Γ he
+    simpa using congrArg (fun J => J.config.running) (he.trans hJ.symm)
+  cases h with
+  | @nil N' Pe Pa Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @par N' Pe Pa P₁ Q₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @repl N' Pe Pa P₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @comm N' Pe Pa τ' υ' u' v' x' t' P₁ Q₁ Γ => exact absurd (hrun rfl) cons_cons_ne_singleton
+  | @new N' Pe Pa τ' x' P₁ Γ n hn hτ hfresh =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @wait N' Pe Pa P₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @next N' Pe Pa Γ hPa =>
+    exact (hPa (by simpa using congrArg (fun J => J.config.waiting) hJ.symm)).elim
+  | @recv N' Pe Pa τ' υ' u' x' y' z' P₁ Γ hy hz hyz hyb hzb =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @send N' Pe Pa τ' υ' u' t' z' w' Q₁ Γ hz hw hzw hzb hwb =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @test_true N' Pe Pa τ' u' v' P₁ Q₁ Γ =>
+    obtain ⟨heq, rfl⟩ := cons_eq_singleton (hrun rfl)
+    have hN : N' = N := by simpa using congrArg (fun J => J.config.names) hJ.symm
+    have hΓ : Γ = Θ := by simpa using congrArg (fun J => J.sys) hJ.symm
+    have hPa : Pa = 0 := by simpa using congrArg (fun J => J.config.waiting) hJ.symm
+    subst hN
+    subst hΓ
+    subst hPa
+    injection heq with hτ' hu' hv' hP' hQ'
+    subst hτ'
+    obtain rfl := eq_of_heq hu'
+    obtain rfl := eq_of_heq hv'
+    subst hP'
+    subst hQ'
+    exact Or.inl rfl
+  | @test_false N' Pe Pa τ' u' v' P₁ Q₁ Γ =>
+    obtain ⟨heq, rfl⟩ := cons_eq_singleton (hrun rfl)
+    have hN : N' = N := by simpa using congrArg (fun J => J.config.names) hJ.symm
+    have hΓ : Γ = Θ := by simpa using congrArg (fun J => J.sys) hJ.symm
+    have hPa : Pa = 0 := by simpa using congrArg (fun J => J.config.waiting) hJ.symm
+    subst hN
+    subst hΓ
+    subst hPa
+    injection heq with hτ' hu' hv' hP' hQ'
+    subst hτ'
+    obtain rfl := eq_of_heq hu'
+    obtain rfl := eq_of_heq hv'
+    subst hP'
+    subst hQ'
+    exact Or.inr rfl
+
+/-- The step a single running process makes: the case of `0`. -/
+theorem nil_step_inv {N : Unit → Finset S.Op} {Θ : CSystem S α Unit}
+    {J' : SymbConfig S α Unit} (h : SymbTransition ⟨⟨N, Proc.nil ::ₘ 0, 0⟩, Θ⟩ J') :
+    J' = ⟨⟨N, 0, 0⟩, Θ⟩ := by
+  generalize hJ : (⟨⟨N, Proc.nil ::ₘ 0, 0⟩, Θ⟩ : SymbConfig S α Unit) = J₀ at h
+  have hrun : ∀ {Pe : Multiset (Proc S α Unit)} {R : Proc S α Unit} {N' : Unit → Finset S.Op}
+      {Pa : Multiset (Proc S α Unit)} {Γ : CSystem S α Unit},
+      (⟨⟨N', R ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α Unit) = J₀ →
+      R ::ₘ Pe = ({Proc.nil} : Multiset (Proc S α Unit)) := by
+    intro Pe R N' Pa Γ he
+    simpa using congrArg (fun J => J.config.running) (he.trans hJ.symm)
+  cases h with
+  | @par N' Pe Pa P₁ Q₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @repl N' Pe Pa P₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @comm N' Pe Pa τ' υ' u' v' x' t' P₁ Q₁ Γ => exact absurd (hrun rfl) cons_cons_ne_singleton
+  | @test_true N' Pe Pa τ' u' v' P₁ Q₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @test_false N' Pe Pa τ' u' v' P₁ Q₁ Γ =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @new N' Pe Pa τ' x' P₁ Γ n hn hτ hfresh =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @wait N' Pe Pa P₁ Γ => exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @next N' Pe Pa Γ hPa =>
+    exact (hPa (by simpa using congrArg (fun J => J.config.waiting) hJ.symm)).elim
+  | @recv N' Pe Pa τ' υ' u' x' y' z' P₁ Γ hy hz hyz hyb hzb =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @send N' Pe Pa τ' υ' u' t' z' w' Q₁ Γ hz hw hzw hzb hwb =>
+    exact absurd (cons_eq_singleton (hrun rfl)).1 (by simp)
+  | @nil N' Pe Pa Γ =>
+    obtain ⟨-, rfl⟩ := cons_eq_singleton (hrun rfl)
+    have hN : N' = N := by simpa using congrArg (fun J => J.config.names) hJ.symm
+    have hΓ : Γ = Θ := by simpa using congrArg (fun J => J.sys) hJ.symm
+    have hPa : Pa = 0 := by simpa using congrArg (fun J => J.config.waiting) hJ.symm
+    subst hN
+    subst hΓ
+    subst hPa
+    rfl
+
+theorem not_reachesBad_nil {N : Unit → Finset S.Op} {Θ : CSystem S α Unit} :
+    ¬ ReachesBad E badV (⟨⟨N, Proc.nil ::ₘ 0, 0⟩, Θ⟩ : SymbConfig S α Unit) := by
+  rintro ⟨J', hrun, hemit, hsat⟩
+  rcases Relation.ReflTransGen.cases_head hrun with rfl | ⟨K, hstep, hrest⟩
+  · obtain ⟨υ, t, Q, hQ⟩ := hemit
+    simp at hQ
+  · rw [nil_step_inv hstep] at hrest
+    exact not_reachesBad_zero ⟨J', hrest, hemit, hsat⟩
+
+end Reach
+
 end Specification
