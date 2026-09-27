@@ -1,0 +1,82 @@
+import Preliminaires.JointFree
+import Preliminaires.Size
+
+/-!
+# Substituting constants the rules do not mention
+
+Two term lemmas chapter 4 needs and chapter 2 did not.
+
+The first is the one line §4.1.1 spends on the normalisation constraints of a resolved system:
+"pour chaque `t ∈ 𝒩`, comme `t` est en forme `R`-normale, `tλ` l'est également car par hypothèse
+les règles de `R` ne comportent pas de symbole libre". Formally, a rewrite step survives the
+*replacement* of constants no rule mentions (`Step.replaceConsts`), so a step out of `tσ` maps back
+to a step out of `t` when `σ` substitutes such constants for the variables — whence `normal_subst`.
+
+The second is local: a substitution fixing the variables of a term fixes the term, which the
+global lemmas of chapter 2 do not give.
+-/
+
+namespace Procedure
+
+open Preliminaires
+
+variable {S : Signature} {α : S.Srt → Type}
+
+/-! ## Substitution reads only the variables that occur -/
+
+/-- A substitution fixing the variables of a term fixes the term. -/
+theorem subst_eq_self_of_varFinset [DecidableEq (Sigma α)] {θ : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, (∀ p ∈ t.varFinset, θ p.1 p.2 = .var p.2) → t.subst θ = t
+  | _, .var x, h => h ⟨_, x⟩ (by simp)
+  | _, .app f hf ts, h => by
+    rw [Term.subst_app]
+    exact congrArg _ (funext fun i => subst_eq_self_of_varFinset fun p hp =>
+      h p (by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
+
+/-! ## Rewriting survives the replacement of constants the rules avoid -/
+
+/-- **A rewrite step survives the replacement of constants no rule mentions.** The replaced
+symbols being constants, they can only match a variable of a left-hand side, so the step is the
+same one under the substitution the replacement composes with. -/
+theorem step_replaceConsts {R : Rules S α} {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (harity : ∀ f, Replaced g f → S.arity f = 0)
+    (hR : ∀ p ∈ R, ¬ OccursAny (Replaced g) p.lhs ∧ ¬ OccursAny (Replaced g) p.rhs)
+    {τ : S.Srt} {a b : Term S α τ} (h : Step R a b) :
+    Step R (replaceConsts g a) (replaceConsts g b) := by
+  induction h with
+  | @rule υ l r σ hmem =>
+    obtain ⟨hl, hr⟩ := hR ⟨υ, l, r⟩ hmem
+    rw [replaceConsts_subst hl, replaceConsts_subst hr]
+    exact .rule _ hmem
+  | @congr υ f hf ts us i hstep hj ih =>
+    have hfn : g f = none := eq_none_of_not_replaced fun hc => by
+      have h0 := harity f hc
+      have hpos := i.pos
+      omega
+    rw [replaceConsts_app_none hfn, replaceConsts_app_none hfn]
+    exact .congr i ih fun j hj' => by rw [hj j hj']
+
+/-- Replacing back the constants a substitution introduced returns the term. -/
+theorem replaceConsts_subst_inv [DecidableEq (Sigma α)] {σ : Subst S α α}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {τ : S.Srt} {t : Term S α τ}
+    (ht : ¬ OccursAny (Replaced g) t)
+    (hσ : ∀ p ∈ t.varFinset, replaceConsts g (σ p.1 p.2) = .var p.2) :
+    replaceConsts g (t.subst σ) = t := by
+  rw [replaceConsts_subst ht]
+  exact subst_eq_self_of_varFinset hσ
+
+/-- **Substituting constants the rules do not mention keeps a term normal.** This is the line
+§4.1.1 spends on the normalisation constraints of a resolved system. -/
+theorem normal_subst {R : Rules S α} {σ : Subst S α α}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (harity : ∀ f, Replaced g f → S.arity f = 0)
+    (hR : ∀ p ∈ R, ¬ OccursAny (Replaced g) p.lhs ∧ ¬ OccursAny (Replaced g) p.rhs)
+    {τ : S.Srt} {t : Term S α τ} (ht : Normal R t)
+    (hinv : replaceConsts g (t.subst σ) = t) : Normal R (t.subst σ) := fun u hstep => by
+  have h1 := step_replaceConsts harity hR hstep
+  rw [hinv] at h1
+  exact ht _ h1
+
+end Procedure

@@ -1,4 +1,5 @@
 import Specification.Constraints
+import Procedure.Rewriting
 
 /-!
 # Extended constraint systems (§4.1.1)
@@ -118,6 +119,13 @@ invariant of §4.3 constrains exactly these. -/
 def ruleVars : XItem S α ι → Set (Sigma α)
   | .pub _ t => Val.vars t
   | .know _ t => Val.vars t
+  | _ => ∅
+
+/-- The variables an item's recipes mention. -/
+def recipeVars : XItem S α ι → Set (Sigma α)
+  | .know M _ => ↑M.varFinset
+  | .eqn _ M N => ↑M.varFinset ∪ ↑N.varFinset
+  | .solSo _ M => ↑M.varFinset
   | _ => ∅
 
 /-- The first-order variables an item's values mention. -/
@@ -301,7 +309,7 @@ extension of `σ` to `=_E`, and drop the normalisation conditions. `Γ` is the w
 item, which is what fixes the arity of its second-order variable. -/
 def XItemOk (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ pre : XSystem S α ι) : XItem S α ι → Prop
-  | .pub w t => lv _ w = Val.isubst lv t
+  | .pub _ _ => True
   | .ded X t =>
       XRecipe pre (rc _ X) ∧
         (match weak with
@@ -335,10 +343,6 @@ relating `θ` to `λ` on `𝒴` through `≐_Ψ`, comes with the equations. -/
 def XSatBy (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) : Prop :=
   XRunsFrom E R weak rc lv Γ [] Γ
-
-/-- A system is satisfiable when some assignment satisfies it. -/
-def XSatisfiable (E R : Rules S α) (Γ : XSystem S α ι) : Prop :=
-  ∃ rc lv, XSatBy E R false rc lv Γ
 
 variable {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -389,6 +393,17 @@ section Read
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- Conversely, a run is built item by item. -/
+theorem XRunsFrom.of_forall {Γ : XSystem S α ι} : ∀ {pre Δ : XSystem S α ι},
+    (∀ (Θ : XSystem S α ι) (it : XItem S α ι) (Θ' : XSystem S α ι), Δ = Θ ++ it :: Θ' →
+      XItemOk E R weak rc lv Γ (pre ++ Θ) it) → XRunsFrom E R weak rc lv Γ pre Δ
+  | _, [], _ => trivial
+  | pre, it :: rest, h =>
+    ⟨by simpa using h [] it rest rfl,
+      XRunsFrom.of_forall fun Θ it' Θ' heq => by
+        have h1 := h (it :: Θ) it' Θ' (by rw [heq]; rfl)
+        simpa using h1⟩
 
 /-- The condition of any one item, read in its own prefix. -/
 theorem XRunsFrom.ok_of_eq {Γ pre Δ Θ : XSystem S α ι} {it : XItem S α ι}
@@ -662,9 +677,10 @@ def XItem.solvedVar : XItem S α ι → Option (Sigma α)
 /-- The support of `σ`: the variables the system records as resolved. -/
 def xSolved (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.solvedVar}
 
-/-- A first-order substitution well formed for `Γ`. -/
+/-- A first-order substitution well formed for `Γ`: it leaves the variables already resolved
+alone, which is the thesis' condition that `supp σ` is disjoint from `var(Φ,Ψ,𝒞,𝒩)`. -/
 def FoOk (μ : Subst S α α) (Γ : XSystem S α ι) : Prop :=
-  ∀ p ∈ xPars Γ ∪ xSolved Γ, μ p.1 p.2 = .var p.2
+  ∀ p ∈ xSolved Γ, μ p.1 p.2 = .var p.2
 
 theorem compFo_of_fixed {τ : S.Srt} {x : α τ} (h : μ τ x = .var x) :
     compFo μ lv τ x = lv τ x := by rw [compFo, h, dsubst_var]
@@ -685,16 +701,11 @@ theorem XItemOk_substFo {Γ : XSystem S α ι} (hμ : FoOk μ Γ) {it : XItem S 
     XItemOk E R weak rc lv (xSubstFo μ Γ) (xSubstFo μ pre) (XItem.substFo μ it) ↔
       XItemOk E R weak rc (compFo μ lv) Γ pre it := by
   cases it with
-  | pub w t =>
-    have hw : μ _ w = .var w :=
-      hμ _ (Or.inl (List.mem_map.mpr ⟨_, hit, rfl⟩))
-    simp only [XItem.substFo, XItemOk, isubst_diag, compFo_of_fixed hw]
   | ded X t =>
     simp only [XItem.substFo, XItemOk, XRecipe, RecipeIn, xPars_substFo, xFacts_substFo,
       isubst_diag]
   | solFo x t =>
-    have hx : μ _ x = .var x :=
-      hμ _ (Or.inr (List.mem_map.mpr ⟨_, hit, rfl⟩))
+    have hx : μ _ x = .var x := hμ _ (List.mem_map.mpr ⟨_, hit, rfl⟩)
     cases weak <;>
       simp only [XItem.substFo, XItemOk, isubst_diag, compFo_of_fixed hx]
   | _ => simp only [XItem.substFo, XItemOk, isubst_diag]
@@ -753,24 +764,10 @@ section RecipeSubst
 
 variable [DecidableEq (Sigma α)]
 
-/-- A substitution fixing the variables of a term fixes the term. -/
-theorem subst_eq_self_of_varFinset {θ : Subst S α α} :
-    ∀ {τ : S.Srt} {t : Term S α τ}, (∀ p ∈ t.varFinset, θ p.1 p.2 = .var p.2) → t.subst θ = t
-  | _, .var x, h => h ⟨_, x⟩ (by simp)
-  | _, .app f hf ts, h => by
-    rw [Term.subst_app]
-    exact congrArg _ (funext fun i => subst_eq_self_of_varFinset fun p hp =>
-      h p (by
-        rw [Term.varFinset_app]
-        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
-
-variable [Kinds S] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-
 /-- Publicity of a substituted term needs only the variables that occur in it. -/
-theorem pubTerm_subst_of_varFinset {θ : Subst S α α} :
-    ∀ {τ : S.Srt} {t : Term S α τ}, PubTerm t → (∀ p ∈ t.varFinset, PubTerm (θ p.1 p.2)) →
-      PubTerm (t.subst θ)
+theorem pubTerm_subst_of_varFinset [Kinds S] {θ : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, PubTerm t →
+      (∀ p ∈ t.varFinset, PubTerm (θ p.1 p.2)) → PubTerm (t.subst θ)
   | _, .var x, _, hθ => hθ ⟨_, x⟩ (by simp)
   | _, .app f hf ts, ht, hθ => by
     intro g hg
@@ -782,6 +779,9 @@ theorem pubTerm_subst_of_varFinset {θ : Subst S α α} :
       exact hθ p (by
         rw [Term.varFinset_app]
         exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩)
+
+variable [Kinds S] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- Any item of a traversed list holds at some prefix of it. -/
 theorem XRunsFrom.exists_ok_of_mem {Γ : XSystem S α ι} :
@@ -1141,6 +1141,82 @@ theorem project_sound {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {
     exact subset_rfl
 
 end Sound
+
+/-! ## The congruence the equations generate
+
+`≐_Ψ` of §4.1.1: rewriting a second-order term by an equation `∀β. M ≐ N` of `Ψ`, the bound
+variables instantiated by any well-formed substitution. The thesis defines it through positions;
+here it is the congruence closure, as chapter 2 does for `→_R`. The relation `≐` being read as a
+commutative symbol, the closure is symmetric. -/
+
+section Eqv
+
+/-- `M ≐_Ψ N`. -/
+inductive XEqv (Γ : XSystem S α ι) : ∀ {τ : S.Srt}, Term S α τ → Term S α τ → Prop
+  | /-- An instance of an equation of `Ψ`, only its bound variables instantiated. -/
+    step {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ} (h : XItem.eqn Zs M N ∈ Γ)
+      (σ : Subst S α α) (hσ : ∀ (υ : S.Srt) (y : α υ), (⟨υ, y⟩ : Sigma α) ∉ Zs → σ υ y = .var y) :
+      XEqv Γ (M.subst σ) (N.subst σ)
+  | refl {τ : S.Srt} (M : Term S α τ) : XEqv Γ M M
+  | symm {τ : S.Srt} {M N : Term S α τ} (h : XEqv Γ M N) : XEqv Γ N M
+  | trans {τ : S.Srt} {M N P : Term S α τ} (h₁ : XEqv Γ M N) (h₂ : XEqv Γ N P) : XEqv Γ M P
+  | /-- A congruence: the same symbol applied to related terms. -/
+    app {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+      (Ms Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+      (h : ∀ i, XEqv Γ (Ms i) (Ns i)) : XEqv Γ (.app f hf Ms) (.app f hf Ns)
+
+theorem XEqv.mono {Γ Δ : XSystem S α ι} (hsub : Γ ⊆ Δ) {τ : S.Srt} {M N : Term S α τ}
+    (h : XEqv Γ M N) : XEqv Δ M N := by
+  induction h with
+  | step hit σ hσ => exact .step (hsub hit) σ hσ
+  | refl M => exact .refl M
+  | symm _ ih => exact ih.symm
+  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  | app hf Ms Ns _ ih => exact .app hf Ms Ns ih
+
+end Eqv
+
+/-! ## Solutions of a system
+
+Definition 4.4 in full: an assignment satisfying every item, and a solution `θ` on the fixed set
+`𝒴` of second-order variables of the initial problem, related to the assignment through the
+equations. Definition 4.6's weak solutions are the same with the `weak` flag set. -/
+
+section Sol2
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- Definition 4.4(vi): `θ` is related to the assignment by the equations of `Ψλ`. -/
+def XLinked (Y : Set (Sigma α)) (θ rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
+  ∀ p ∈ Y, XEqv (xSubstSo rc Γ) (θ p.1 p.2) (rc p.1 p.2)
+
+/-- `θ ⊨ Σ` (Definition 4.4) and `θ ⊨♯ Σ` (Definition 4.6). -/
+def XSol (E R : Rules S α) (weak : Bool) (Y : Set (Sigma α)) (θ : Subst S α α)
+    (Γ : XSystem S α ι) : Prop :=
+  ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    XSatBy E R weak rc lv Γ ∧ XLinked Y θ rc Γ
+
+/-- A solution is a weak solution. -/
+theorem XSol.weaken {E R : Rules S α} {Y : Set (Sigma α)} {θ : Subst S α α}
+    {Γ : XSystem S α ι} (h : XSol E R false Y θ Γ) : XSol E R true Y θ Γ := by
+  obtain ⟨rc, lv, hsat, hlink⟩ := h
+  exact ⟨rc, lv, hsat.weaken, hlink⟩
+
+/-- A system is satisfiable when it has a solution. -/
+def XSatisfiable (E R : Rules S α) (Y : Set (Sigma α)) (Γ : XSystem S α ι) : Prop :=
+  ∃ θ, XSol E R false Y θ Γ
+
+/-- Satisfiability asks no more than an assignment: the solution `θ` may be the assignment's own
+recipes, the equations then relating them by reflexivity. -/
+theorem xSatisfiable_iff (E R : Rules S α) (Y : Set (Sigma α)) (Γ : XSystem S α ι) :
+    XSatisfiable E R Y Γ ↔ ∃ rc lv, XSatBy E R false rc lv Γ := by
+  constructor
+  · rintro ⟨θ, rc, lv, h, -⟩
+    exact ⟨rc, lv, h⟩
+  · rintro ⟨rc, lv, h⟩
+    exact ⟨rc, rc, lv, h, fun p _ => .refl _⟩
+
+end Sol2
 
 /-! ## Well-formed systems
 
