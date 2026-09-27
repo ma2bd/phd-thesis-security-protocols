@@ -832,10 +832,25 @@ has none of the three shapes. The signal the properties of §3.2 insert therefor
 public channel constant (`signalProcOn`), which (*) accepts and the barb ignores — `Emits` looks
 at the channel only.
 
-One point of the statement still differs from the thesis on purpose: the criterion asks that *one
-of* the two projections be satisfiable, where the thesis names the first one. The two are
-interchangeable by its parenthetical remark that `snd(Σ) = fst(Σ){c₀ ↦ c₁}`, which is a statement
-about renaming two free public constants of the signature that this development does not prove.
+The thesis states the criterion for the *first* projection alone, with the parenthetical remark
+that `fst(Σ)` is satisfiable exactly when `snd(Σ) = fst(Σ){c₀ ↦ c₁}` is, "les deux constantes
+étant libres et publiques". That remark is proved: `TwoConsts` bundles two free public constants
+of the same sort, `TwoConsts.swap` is the replacement exchanging them — chapter 2's replacement of
+free constants, so `=ᴱ` survives it (`conv_swap`, from `Preliminaires.conv_replaceConsts`) — and
+`sol_swapSys` carries a solution of a system to a solution of the exchanged system by exchanging
+them in its recipes too, the exchange commuting with the first-order solution (`fo_swapSys`).
+For a system whose items swap to their own second projection (`SwapsTo`, which
+`swapsTo_of_fixed`, `swapsTo_pub_diff` and `swapsTo_eq_diff` establish for the three shapes, the
+first asking of the non-`diff` values what the thesis does — that they mention neither constant)
+the two projections are therefore satisfiable together (`satisfiable_csFst_iff_csSnd`), and
+`not_sEquiv_iff_of_accShape_fst` is the criterion in the thesis' form.
+
+What is *not* done is carrying `SwapsTo` along a run: the shape invariant above is parameterised
+by the two *terms* `c₀`, `c₁`, and to add "no other value mentions either constant" to it one has
+to parameterise it by the two *symbols* and re-run the eleven cases — the substitution cases go
+through, a substituted value mentioning neither constant, but the refactor is not made here. So
+the `fst`-only criterion applies to a system whose shape one checks, and the reachability version
+(`not_sEquiv_iff_of_reachable`) is the one with the disjunction.
 
 The two halves of the proof are the two ways the projections can be told apart
 (`Specification/Access.lean`): a publication of `diff[c₀,c₁]` is separated by the *static test*
@@ -920,6 +935,13 @@ The two channels are taken of the same sort, which costs nothing and lets the ba
 one equation, and the process is read in the symbolic semantics, where the thesis' `↓bad` is a
 run to an emission whose constraint system is satisfiable — the sense in which Theorem 3.18 reads
 accessibility with an oracle for satisfiability.
+
+**The reduction of Proposition 3.21 is polynomial**, in the sense the thesis needs: the encoded
+system has `2 + n + 5m` items (`length_sys`) and its dag — "le nombre de sous-termes distincts",
+which `csSubterms`/`csSize` now define for a system as `SymbConfig.subterms` does for a
+configuration — has at most `9m + n + 3` nodes (`csSize_sys_le`), every node being a link of the
+tower, a link of a clause's chain, a published message, or a variable. The word "time" would need
+a machine model; this is the arithmetic it rests on.
 
 **Proposition 3.21 is proved** (`satisfiable_sys_iff`, `Specification/ThreeSat.lean`): over the
 empty theory, in an untyped signature with one binary public symbol `#` and one private constant
