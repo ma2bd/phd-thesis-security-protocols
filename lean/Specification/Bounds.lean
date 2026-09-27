@@ -68,6 +68,21 @@ theorem subterms_finite {τ : S.Srt} (t : Term S α τ) : t.subterms.Finite := b
   | var x => exact Set.finite_singleton _
   | app f hf ts ih => exact (Set.finite_iUnion fun i => ih i).insert _
 
+/-- The dag of a node of a dag is part of it. -/
+theorem subterms_subset {τ : S.Srt} {t : Term S α τ}
+    {q : (υ : S.Srt) × Term S α υ} (hq : q ∈ t.subterms) : q.2.subterms ⊆ t.subterms := by
+  induction t with
+  | var x =>
+    obtain rfl : q = ⟨_, Term.var x⟩ := hq
+    exact subset_rfl
+  | app f hf ts ih =>
+    rcases hq with rfl | hq
+    · exact subset_rfl
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i, hi⟩ := hq
+      intro r hr
+      exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, ih i hi hr⟩)
+
 /-- Substituting maps the dag of a term into the dag of the term with every node substituted,
 together with the dags of the values put at its variables. -/
 theorem subterms_subst [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S α τ)
@@ -368,65 +383,62 @@ theorem symbSteps_le_measure : ∀ {n : Nat} {J J' : SymbConfig S α ι},
 
 end Steps
 
-/-! ## The dag of a configuration -/
+/-! ## The dag of a configuration
+
+A configuration is read through the *values* it contains: the dag of one component is the dag
+of the `i`-th term of each of them, and the dag of the configuration is the union over the
+components. The component has to be kept, because the accumulated substitution acts on each
+one separately. -/
 
 section Dag
 
-/-- The nodes of the dag of a value. -/
-def Val.subterms {τ : S.Srt} (u : Val S α ι τ) : Set ((υ : S.Srt) × Term S α υ) :=
-  ⋃ i, (u i).subterms
-
-theorem Val.subterms_finite [Finite ι] {τ : S.Srt} (u : Val S α ι τ) : u.subterms.Finite :=
-  Set.finite_iUnion fun _ => Term.subterms_finite _
-
-/-- The nodes of the dag of the values of a process. -/
-def Proc.subterms : Proc S α ι → Set ((υ : S.Srt) × Term S α υ)
+/-- The values a process contains. -/
+def Proc.vals : Proc S α ι → Set ((υ : S.Srt) × Val S α ι υ)
   | .nil => ∅
-  | .par P Q => P.subterms ∪ Q.subterms
-  | .repl P => P.subterms
-  | .input u _ P => Val.subterms u ∪ P.subterms
-  | .output u v P => Val.subterms u ∪ Val.subterms v ∪ P.subterms
-  | .ite u v P Q => Val.subterms u ∪ Val.subterms v ∪ P.subterms ∪ Q.subterms
-  | .new _ P => P.subterms
-  | .wait P => P.subterms
+  | .par P Q => P.vals ∪ Q.vals
+  | .repl P => P.vals
+  | .input u _ P => insert ⟨_, u⟩ P.vals
+  | .output u v P => insert ⟨_, u⟩ (insert ⟨_, v⟩ P.vals)
+  | .ite u v P Q => insert ⟨_, u⟩ (insert ⟨_, v⟩ (P.vals ∪ Q.vals))
+  | .new _ P => P.vals
+  | .wait P => P.vals
 
-theorem Proc.subterms_finite [Finite ι] (P : Proc S α ι) : P.subterms.Finite := by
+theorem Proc.vals_finite (P : Proc S α ι) : P.vals.Finite := by
   induction P with
   | nil => exact Set.finite_empty
   | par P Q ihP ihQ => exact ihP.union ihQ
   | repl P ih => exact ih
-  | input u x P ih => exact (Val.subterms_finite u).union ih
-  | output u v P ih => exact ((Val.subterms_finite u).union (Val.subterms_finite v)).union ih
-  | ite u v P Q ihP ihQ =>
-    exact (((Val.subterms_finite u).union (Val.subterms_finite v)).union ihP).union ihQ
+  | input u x P ih => exact ih.insert _
+  | output u v P ih => exact (ih.insert _).insert _
+  | ite u v P Q ihP ihQ => exact ((ihP.union ihQ).insert _).insert _
   | new x P ih => exact ih
   | wait P ih => exact ih
 
-/-- The nodes of the dag of an item. -/
-def Item.subterms : Item S α ι → Set ((υ : S.Srt) × Term S α υ)
-  | .pub _ t => Val.subterms t
+/-- The values an item contains. -/
+def Item.vals : Item S α ι → Set ((υ : S.Srt) × Val S α ι υ)
+  | .pub _ t => {⟨_, t⟩}
   | .ded _ => ∅
-  | .eq u v => Val.subterms u ∪ Val.subterms v
-  | .neq u v => Val.subterms u ∪ Val.subterms v
+  | .eq u v => {⟨_, u⟩, ⟨_, v⟩}
+  | .neq u v => {⟨_, u⟩, ⟨_, v⟩}
 
-theorem Item.subterms_finite [Finite ι] (it : Item S α ι) : it.subterms.Finite := by
+theorem Item.vals_finite (it : Item S α ι) : it.vals.Finite := by
   cases it with
-  | pub w t => exact Val.subterms_finite t
+  | pub w t => exact Set.finite_singleton _
   | ded x => exact Set.finite_empty
-  | eq u v => exact (Val.subterms_finite u).union (Val.subterms_finite v)
-  | neq u v => exact (Val.subterms_finite u).union (Val.subterms_finite v)
+  | eq u v => exact (Set.finite_singleton _).insert _
+  | neq u v => exact (Set.finite_singleton _).insert _
 
-/-- The nodes of the dag of a system. -/
-def csSubterms (Γ : CSystem S α ι) : Set ((υ : S.Srt) × Term S α υ) :=
-  ⋃ it ∈ {it : Item S α ι | it ∈ Γ}, Item.subterms it
+/-- The values a system contains. -/
+def csVals (Γ : CSystem S α ι) : Set ((υ : S.Srt) × Val S α ι υ) :=
+  ⋃ it ∈ {it : Item S α ι | it ∈ Γ}, Item.vals it
 
-theorem csSubterms_finite [Finite ι] (Γ : CSystem S α ι) : (csSubterms Γ).Finite :=
-  Γ.finite_toSet.biUnion fun it _ => Item.subterms_finite it
+theorem csVals_finite (Γ : CSystem S α ι) : (csVals Γ).Finite :=
+  Γ.finite_toSet.biUnion fun it _ => Item.vals_finite it
 
-@[simp] theorem csSubterms_append (Γ Δ : CSystem S α ι) :
-    csSubterms (Γ ++ Δ) = csSubterms Γ ∪ csSubterms Δ := by
+@[simp] theorem csVals_append (Γ Δ : CSystem S α ι) :
+    csVals (Γ ++ Δ) = csVals Γ ∪ csVals Δ := by
   ext q
-  simp only [csSubterms, Set.mem_iUnion₂, Set.mem_union, Set.mem_ofPred_eq, List.mem_append]
+  simp only [csVals, Set.mem_iUnion₂, Set.mem_union, Set.mem_ofPred_eq, List.mem_append]
   constructor
   · rintro ⟨it, hit | hit, hq⟩
     · exact Or.inl ⟨it, hit, hq⟩
@@ -435,21 +447,47 @@ theorem csSubterms_finite [Finite ι] (Γ : CSystem S α ι) : (csSubterms Γ).F
     · exact ⟨it, Or.inl hit, hq⟩
     · exact ⟨it, Or.inr hit, hq⟩
 
-/-- The nodes of the dag of a configuration: its processes and its system. -/
-def PreConfig.subterms (K : PreConfig S α ι) : Set ((υ : S.Srt) × Term S α υ) :=
-  (⋃ P ∈ {P : Proc S α ι | P ∈ K.running}, Proc.subterms P) ∪
-    ⋃ P ∈ {P : Proc S α ι | P ∈ K.waiting}, Proc.subterms P
+@[simp] theorem csVals_nil : csVals ([] : CSystem S α ι) = ∅ := by
+  simp [csVals]
 
-theorem PreConfig.subterms_finite [Finite ι] (K : PreConfig S α ι) : K.subterms.Finite :=
-  (K.running.finite_toSet.biUnion fun P _ => Proc.subterms_finite P).union
-    (K.waiting.finite_toSet.biUnion fun P _ => Proc.subterms_finite P)
+@[simp] theorem csVals_singleton (it : Item S α ι) : csVals [it] = it.vals := by
+  ext q
+  simp [csVals]
 
-/-- The dag of a symbolic configuration. -/
+/-- The values a configuration contains. -/
+def PreConfig.vals (K : PreConfig S α ι) : Set ((υ : S.Srt) × Val S α ι υ) :=
+  (⋃ P ∈ {P : Proc S α ι | P ∈ K.running}, Proc.vals P) ∪
+    ⋃ P ∈ {P : Proc S α ι | P ∈ K.waiting}, Proc.vals P
+
+theorem PreConfig.vals_finite (K : PreConfig S α ι) : K.vals.Finite :=
+  (K.running.finite_toSet.biUnion fun P _ => Proc.vals_finite P).union
+    (K.waiting.finite_toSet.biUnion fun P _ => Proc.vals_finite P)
+
+/-- The values a symbolic configuration contains: those of its processes and of its system. -/
+def SymbConfig.vals (J : SymbConfig S α ι) : Set ((υ : S.Srt) × Val S α ι υ) :=
+  J.config.vals ∪ csVals J.sys
+
+theorem SymbConfig.vals_finite (J : SymbConfig S α ι) : J.vals.Finite :=
+  J.config.vals_finite.union (csVals_finite J.sys)
+
+/-- The dag of one component of a configuration. -/
+def SymbConfig.subtermsAt (J : SymbConfig S α ι) (i : ι) :
+    Set ((υ : S.Srt) × Term S α υ) :=
+  ⋃ u ∈ J.vals, (u.2 i).subterms
+
+/-- The dag of a configuration: the nodes of every component of every value. -/
 def SymbConfig.subterms (J : SymbConfig S α ι) : Set ((υ : S.Srt) × Term S α υ) :=
-  J.config.subterms ∪ csSubterms J.sys
+  ⋃ i, J.subtermsAt i
+
+theorem SymbConfig.subtermsAt_finite (J : SymbConfig S α ι) (i : ι) :
+    (J.subtermsAt i).Finite :=
+  J.vals_finite.biUnion fun u _ => Term.subterms_finite _
 
 theorem SymbConfig.subterms_finite [Finite ι] (J : SymbConfig S α ι) : J.subterms.Finite :=
-  J.config.subterms_finite.union (csSubterms_finite J.sys)
+  Set.finite_iUnion fun i => J.subtermsAt_finite i
+
+theorem SymbConfig.subtermsAt_subset_subterms (J : SymbConfig S α ι) (i : ι) :
+    J.subtermsAt i ⊆ J.subterms := fun q hq => Set.mem_iUnion.mpr ⟨i, hq⟩
 
 /-- The size of a configuration: its instructions, and the nodes of its dag. This is the
 thesis' measure — process skeletons without sharing, terms with sharing. -/
@@ -457,5 +495,145 @@ noncomputable def SymbConfig.size (J : SymbConfig S α ι) : ℕ :=
   J.config.instr + J.subterms.ncard
 
 end Dag
+
+/-! ## Instances of a dag under one substitution
+
+The size of a reachable configuration is bounded by reading every term in it as an *instance*
+of a term of the initial configuration under a single substitution — the one the run has
+accumulated. Counting is then easy: each initial node has at most one instance per component. -/
+
+section Instances
+
+/-- The component of a value-valued substitution at one index. -/
+def atIdx (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (i : ι) : Subst S α α := fun τ x => σ τ x i
+
+/-- The nodes one gets by instantiating a set of nodes at one component. -/
+def instancesAt (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (i : ι)
+    (D : Set ((υ : S.Srt) × Term S α υ)) : Set ((υ : S.Srt) × Term S α υ) :=
+  {q | ∃ p ∈ D, q = ⟨p.1, p.2.subst (atIdx σ i)⟩}
+
+/-- The nodes one gets by instantiating a set of nodes, at any component. -/
+def instances (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (D : Set ((υ : S.Srt) × Term S α υ)) :
+    Set ((υ : S.Srt) × Term S α υ) := ⋃ i, instancesAt σ i D
+
+theorem mem_instancesAt {σ : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {D : Set ((υ : S.Srt) × Term S α υ)} {p : (υ : S.Srt) × Term S α υ} (hp : p ∈ D) (i : ι) :
+    (⟨p.1, p.2.subst (atIdx σ i)⟩ : (υ : S.Srt) × Term S α υ) ∈ instancesAt σ i D :=
+  ⟨p, hp, rfl⟩
+
+theorem instancesAt_mono {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i : ι}
+    {D D' : Set ((υ : S.Srt) × Term S α υ)} (h : D ⊆ D') :
+    instancesAt σ i D ⊆ instancesAt σ i D' := by
+  rintro q ⟨p, hp, rfl⟩
+  exact ⟨p, h hp, rfl⟩
+
+/-- **Counting**: a dag has at most one instance of each node per component. -/
+theorem ncard_instances_le [Fintype ι] (σ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    {D : Set ((υ : S.Srt) × Term S α υ)} (hD : D.Finite) :
+    (instances σ D).ncard ≤ Fintype.card ι * D.ncard := by
+  classical
+  have hEq : instances σ D = ⋃ i ∈ (Finset.univ : Finset ι), instancesAt σ i D := by
+    refine Set.Subset.antisymm ?_ ?_
+    · intro q hq
+      rw [instances, Set.mem_iUnion] at hq
+      obtain ⟨i, hi⟩ := hq
+      exact Set.mem_biUnion (Finset.mem_coe.mpr (Finset.mem_univ i)) hi
+    · intro q hq
+      rw [Set.mem_iUnion₂] at hq
+      obtain ⟨i, -, hi⟩ := hq
+      exact Set.mem_iUnion.mpr ⟨i, hi⟩
+  have himg : ∀ i : ι, instancesAt σ i D
+      = (fun p : (υ : S.Srt) × Term S α υ =>
+          (⟨p.1, p.2.subst (atIdx σ i)⟩ : (υ : S.Srt) × Term S α υ)) '' D := by
+    intro i
+    refine Set.Subset.antisymm ?_ ?_
+    · rintro q ⟨p, hp, rfl⟩
+      exact ⟨p, hp, rfl⟩
+    · rintro q ⟨p, hp, rfl⟩
+      exact ⟨p, hp, rfl⟩
+  have hstep : ∀ i : ι, (instancesAt σ i D).ncard ≤ D.ncard := by
+    intro i
+    rw [himg i]
+    exact Set.ncard_image_le hD
+  have h1 : (⋃ i ∈ (Finset.univ : Finset ι), instancesAt σ i D).ncard
+      ≤ ∑ i : ι, (instancesAt σ i D).ncard :=
+    Preliminaires.ncard_biUnion_le _ _ fun i => by
+      rw [himg i]
+      exact hD.image _
+  have h2 : ∑ i : ι, (instancesAt σ i D).ncard ≤ ∑ _i : ι, D.ncard :=
+    Finset.sum_le_sum fun i _ => hstep i
+  rw [hEq]
+  refine le_trans h1 (le_trans h2 ?_)
+  simp [Finset.sum_const, mul_comm]
+
+theorem instancesAt_finite {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} (i : ι)
+    {D : Set ((υ : S.Srt) × Term S α υ)} (hD : D.Finite) : (instancesAt σ i D).Finite := by
+  refine Set.Finite.subset (hD.image fun p : (υ : S.Srt) × Term S α υ =>
+    (⟨p.1, p.2.subst (atIdx σ i)⟩ : (υ : S.Srt) × Term S α υ)) ?_
+  rintro q ⟨p, hp, rfl⟩
+  exact ⟨p, hp, rfl⟩
+
+variable [DecidableEq (Sigma α)]
+
+/-- Instances of a subterm-closed dag are closed under subterms, as soon as the values the
+substitution assigns are instances too. -/
+theorem subterms_subset_instancesAt {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i : ι}
+    {D : Set ((υ : S.Srt) × Term S α υ)} (hD : ∀ p ∈ D, p.2.subterms ⊆ D)
+    (himg : ∀ (τ : S.Srt) (x : α τ), ((σ τ x) i).subterms ⊆ instancesAt σ i D) :
+    ∀ q ∈ instancesAt σ i D, q.2.subterms ⊆ instancesAt σ i D := by
+  rintro q ⟨p, hp, rfl⟩ r hr
+  rcases Term.subterms_subst p.2 (atIdx σ i) hr with hc | hc
+  · obtain ⟨p', hp', rfl⟩ := hc
+    exact mem_instancesAt (hD p hp hp') i
+  · rw [Set.mem_iUnion₂] at hc
+    obtain ⟨y, -, hy⟩ := hc
+    exact himg y.1 y.2 hy
+
+/-- A node that does not mention a variable is still an instance after that variable is
+assigned, provided it was unassigned before. -/
+theorem mem_instancesAt_updSubst {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i : ι}
+    {D : Set ((υ : S.Srt) × Term S α υ)} {υ₀ : S.Srt} {x : α υ₀} {v : Val S α ι υ₀}
+    (hσx : σ υ₀ x = fun _ => Term.var x) {q : (υ : S.Srt) × Term S α υ}
+    (hq : q ∈ instancesAt σ i D) (hx : (⟨υ₀, x⟩ : Sigma α) ∉ q.2.varFinset) :
+    q ∈ instancesAt (updSubst σ x v) i D := by
+  obtain ⟨p, hp, rfl⟩ := hq
+  refine ⟨p, hp, ?_⟩
+  have hxp : (⟨υ₀, x⟩ : Sigma α) ∉ p.2.varFinset := by
+    intro hc
+    refine hx ?_
+    rw [Term.varFinset_subst]
+    refine Finset.mem_biUnion.mpr ⟨⟨υ₀, x⟩, hc, ?_⟩
+    rw [atIdx, hσx]
+    simp
+  refine congrArg (fun t => (⟨p.1, t⟩ : (υ : S.Srt) × Term S α υ)) ?_
+  refine subst_congr_of_vars fun υ y hy => ?_
+  rw [atIdx, atIdx, updSubst_of_ne _ _ _ _ fun hc => hxp (hc ▸ hy)]
+
+/-- **Substituting into an instance keeps it an instance**, of the same node, under the
+substitution extended at the variable being consumed. -/
+theorem mem_instancesAt_subst {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i : ι}
+    {D : Set ((υ : S.Srt) × Term S α υ)} {υ₀ : S.Srt} {x : α υ₀} {v : Val S α ι υ₀}
+    (hσx : σ υ₀ x = fun _ => Term.var x)
+    (havoid : ∀ (τ : S.Srt) (y : α τ), (⟨υ₀, x⟩ : Sigma α) ∉ ((σ τ y) i).varFinset)
+    {q : (υ : S.Srt) × Term S α υ} (hq : q ∈ instancesAt σ i D) :
+    (⟨q.1, q.2.subst (Term.substVar x (v i))⟩ : (υ : S.Srt) × Term S α υ)
+      ∈ instancesAt (updSubst σ x v) i D := by
+  obtain ⟨p, hp, rfl⟩ := hq
+  refine ⟨p, hp, ?_⟩
+  refine congrArg (fun t => (⟨p.1, t⟩ : (υ : S.Srt) × Term S α υ)) ?_
+  rw [Term.subst_subst]
+  refine subst_congr_of_vars fun υ y hy => ?_
+  by_cases hyx : (⟨υ, y⟩ : Sigma α) = ⟨υ₀, x⟩
+  · obtain ⟨rfl, hq'⟩ := Sigma.ext_iff.mp hyx
+    obtain rfl := eq_of_heq hq'
+    rw [atIdx, hσx, atIdx, updSubst_self]
+    simp
+  · rw [atIdx, atIdx, updSubst_of_ne _ _ _ _ hyx]
+    refine Eq.trans (subst_congr_of_vars
+      (σ' := fun (υ' : S.Srt) (y' : α υ') => (Term.var y' : Term S α υ'))
+      fun υ' y' hy' => Term.substVar_of_ne _ _ _ fun hc => havoid υ y (hc ▸ hy')) ?_
+    exact Term.subst_id _
+
+end Instances
 
 end Specification
