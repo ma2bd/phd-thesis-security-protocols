@@ -919,6 +919,17 @@ systems of which one fails S-equivalence exactly when `J` diverges
 `divergesStar_iff_exists_mem_sysList`, the thesis' sentence end to end. König's lemma is not
 needed: the measure bounds the depth of the search uniformly, so an induction on it suffices.
 
+**And it is bounded, not merely finite.** The decidability sentence needs only finiteness, but the
+NP argument of Theorem 3.17(1) needs a polynomial bound on the branching — "le nombre de
+transitions possibles à partir d'une configuration symbolique est borné polynomialement par sa
+taille: choisir une transition, c'est choisir la règle et le (ou les deux) processus concernés".
+Counting the three parts of `succs` gives it: with `k` running processes there are at most `1 + 2k
++ k²` successors (`length_succs_le` — one (next) step, two per process for the one rule that
+branches, one per ordered pair for (comm)), and `k` is at most the measure since every process
+costs an instruction (`card_running_le_instr`), whence `length_succs_le_measure`. The *collected*
+list is exponential in the measure, as it must be: that is why the NP argument guesses one branch
+of the search tree instead of enumerating it.
+
 **The statement (*) is proved** (`symbDivergesStarPos_of_symbDivergesStar`,
 `Specification/Replay.lean`): a positive symbolic configuration that diverges does so by a
 reduction that never uses (test-2). Three pieces carry it.
@@ -1048,10 +1059,10 @@ Theorems 3.17 and 3.18 rests on three counting facts:
 
 1. **runs are short** — proved (`symbSteps_le_measure`, below);
 2. **the systems they build are small** — proved (`symbSteps_size_le`, below);
-3. **a configuration has boundedly many successors modulo `≅nam`** — proved
-   (`exists_mem_succs`, below), together with the conclusion §3.5.1 draws from it: deciding
-   divergence comes down to finitely many S-equivalence problems
-   (`divergesStar_iff_exists_mem_sysList`).
+3. **a configuration has boundedly many successors modulo `≅nam`** — proved: the successors are
+   `≅nam` to the members of an explicit list (`exists_mem_succs`, below), that list is of
+   quadratic length (`length_succs_le_measure`), and deciding divergence comes down to the
+   finitely many S-equivalence problems it collects (`divergesStar_iff_exists_mem_sysList`).
 
 **Runs are short** (`symbSteps_le_measure`). A *finite* configuration is one with no replication
 (`Proc.NoRepl`), and the measure is twice its instruction count plus one while a process waits

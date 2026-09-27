@@ -18,7 +18,14 @@ and every rule drops the measure of a finite configuration, iterating `succs` fo
 steps collects a finite list of constraint systems, one of which fails S-equivalence exactly when
 `J` diverges: `symbDivergesStar_iff_exists_mem_sysList`.
 
-The list is noncomputable — the fresh symbols are chosen from the infinite supplies of §3.1.1 —
+The list `succs J` is not merely finite: its length is quadratic in the number of running
+processes (`length_succs_le`), hence in the measure and so in the size of `J`
+(`length_succs_le_measure`). That is the polynomial bound on the branching that the NP argument of
+Theorem 3.17(1) needs, over and above the finiteness that the König sentence needs. The *whole*
+collected list is of course exponential in the measure, which is why that argument guesses one
+branch rather than enumerating.
+
+The lists are noncomputable — the fresh symbols are chosen from the infinite supplies of §3.1.1 —
 so this is the thesis' reduction to finitely many S-equivalence problems, not an algorithm.
 -/
 
@@ -61,6 +68,72 @@ theorem exists_mem_picks {β : Type} : ∀ {l : List β} {b : β} {m : Multiset 
       refine ⟨(q.1, b₀ :: q.2), List.mem_cons_of_mem _ (List.mem_map.mpr ⟨q, hq, rfl⟩), rfl, ?_⟩
       rw [hm]
       rfl
+
+theorem length_picks {β : Type} : ∀ l : List β, (picks l).length = l.length
+  | [] => rfl
+  | b :: l => by
+    rw [picks, List.length_cons, List.length_map, length_picks l, List.length_cons]
+
+/-- A uniform bound on the lists a `flatMap` concatenates bounds its length. -/
+theorem length_flatMap_le {β γ : Type} {c : ℕ} {f : β → List γ} : ∀ {l : List β},
+    (∀ p ∈ l, (f p).length ≤ c) → (l.flatMap f).length ≤ l.length * c
+  | [], _ => by simp
+  | b :: l, h => by
+    rw [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul,
+      Nat.add_comm (l.length * c) c]
+    exact Nat.add_le_add (h b (List.mem_cons_self ..))
+      (length_flatMap_le fun p hp => h p (List.mem_cons_of_mem _ hp))
+
+/-- Every process costs at least one instruction. -/
+theorem card_le_sum_instr (s : Multiset (Proc S α ι)) :
+    Multiset.card s ≤ (s.map Proc.instr).sum := by
+  refine Multiset.induction_on s ?_ ?_
+  · simp
+  · intro P s ih
+    rw [Multiset.card_cons, Multiset.map_cons, Multiset.sum_cons, Nat.add_comm P.instr]
+    exact Nat.add_le_add ih P.instr_pos
+
+/-- A configuration has at most as many running processes as instructions. -/
+theorem card_running_le_instr (K : PreConfig S α ι) : Multiset.card K.running ≤ K.instr :=
+  (card_le_sum_instr K.running).trans (by rw [PreConfig.instr]; exact Nat.le_add_right _ _)
+
+/-! ## The communication successor is a successor -/
+
+section CommDef
+
+variable [DecidableEq (Sigma α)] [DecidableEq S.Srt]
+
+/-- The successor a communication between `R` and `R'` gives, when the two are an input and an
+output whose channels and messages have matching sorts. -/
+noncomputable def succComm (J : SymbConfig S α ι) (R R' : Proc S α ι)
+    (Pe' : Multiset (Proc S α ι)) : List (SymbConfig S α ι) :=
+  match R, R' with
+  | @Proc.input _ _ _ τ₁ υ₁ u x P, @Proc.output _ _ _ τ₂ υ₂ v t Q =>
+      if hτ : τ₂ = τ₁ then
+        if hυ : υ₂ = υ₁ then
+          [⟨⟨J.config.names, P.substVar x (hυ ▸ t) ::ₘ Q ::ₘ Pe', J.config.waiting⟩,
+            J.sys ++ [.eq u (hτ ▸ v)]⟩]
+        else []
+      else []
+  | _, _ => []
+
+/-- And (comm) offers at most one per ordered pair. -/
+theorem length_succComm_le (J : SymbConfig S α ι) (R R' : Proc S α ι)
+    (Pe' : Multiset (Proc S α ι)) : (succComm J R R' Pe').length ≤ 1 := by
+  cases R with
+  | input u x P =>
+    cases R' with
+    | output v t Q =>
+      rw [succComm]
+      split
+      · split
+        · simp
+        · simp
+      · simp
+    | _ => simp [succComm]
+  | _ => simp [succComm]
+
+end CommDef
 
 /-! ## The canonical fresh variables -/
 
@@ -141,20 +214,6 @@ to agree, which is where decidable equality of sorts is used. -/
 section Comm
 
 variable [DecidableEq (Sigma α)] [DecidableEq S.Op] [DecidableEq S.Srt]
-
-/-- The successor a communication between `R` and `R'` gives, when the two are an input and an
-output whose channels and messages have matching sorts. -/
-noncomputable def succComm (J : SymbConfig S α ι) (R R' : Proc S α ι)
-    (Pe' : Multiset (Proc S α ι)) : List (SymbConfig S α ι) :=
-  match R, R' with
-  | @Proc.input _ _ _ τ₁ υ₁ u x P, @Proc.output _ _ _ τ₂ υ₂ v t Q =>
-      if hτ : τ₂ = τ₁ then
-        if hυ : υ₂ = υ₁ then
-          [⟨⟨J.config.names, P.substVar x (hυ ▸ t) ::ₘ Q ::ₘ Pe', J.config.waiting⟩,
-            J.sys ++ [.eq u (hτ ▸ v)]⟩]
-        else []
-      else []
-  | _, _ => []
 
 theorem succComm_transition {J : SymbConfig S α ι} {R R' : Proc S α ι}
     {Pe' : Multiset (Proc S α ι)} (hdec : J.config.running = R ::ₘ R' ::ₘ Pe') :
@@ -255,6 +314,12 @@ theorem succOne_transition {J : SymbConfig S α ι} {R : Proc S α ι} {Pe' : Mu
       (canonVar₂_ne _ _ _).symm (freshVar_notMem_boundVars _ _ _ _)
       (freshVar_notMem_boundVars _ _ _ _)
 
+/-- A rule consuming one process offers at most two successors — two only for (test-1)/(test-2),
+which is the one rule that branches. -/
+theorem length_succOne_le (J : SymbConfig S α ι) (R : Proc S α ι)
+    (Pe' : Multiset (Proc S α ι)) : (succOne J R Pe').length ≤ 2 := by
+  cases R <;> simp [succOne]
+
 end One
 
 /-! ## The successors the search explores -/
@@ -298,6 +363,63 @@ theorem mem_succs_transition {J J' : SymbConfig S α ι} (h : J' ∈ succs J) :
       ← Multiset.coe_toList Pe, cons_of_mem_picks hp, cons_of_mem_picks hq]
 
 end Succ
+
+/-! ## The branching is bounded, not merely finite
+
+Theorem 3.17(1) needs more than the finiteness of `succs J`: "le nombre de transitions possibles à
+partir d'une configuration symbolique est borné polynomialement par sa taille: choisir une
+transition, c'est choisir la règle et le (ou les deux) processus concernés". That is exactly how
+`succs` is built, so the bound is a count of its three parts: at most one (next) step, at most two
+successors per running process, and at most one per ordered pair of them. What is *not* polynomial
+is the whole list `sysListUpto` collects — the search tree is exponential, which is why the NP
+argument guesses one branch of it instead of enumerating. -/
+
+section Bound
+
+variable [DecidableEq (Sigma α)] [DecidableEq S.Op] [DecidableEq S.Srt]
+  [∀ τ : S.Srt, Infinite (α τ)] [Fintype ι]
+
+/-- **The branching is quadratic in the number of running processes**: with `k` of them, at most
+`1 + 2k + k²` successors — one (next) step, two per process for the one rule that branches, and
+one per ordered pair for (comm). -/
+theorem length_succs_le (J : SymbConfig S α ι) :
+    (succs J).length ≤ 1 + Multiset.card J.config.running * 2
+      + Multiset.card J.config.running * Multiset.card J.config.running := by
+  have hpicks : (picks J.config.running.toList).length = Multiset.card J.config.running := by
+    rw [length_picks, Multiset.length_toList]
+  have h1 : ((if Multiset.card J.config.waiting = 0 then []
+      else [(⟨⟨J.config.names, J.config.waiting, 0⟩, J.sys⟩ : SymbConfig S α ι)])).length ≤ 1 := by
+    split <;> simp
+  have h2 : ((picks J.config.running.toList).flatMap fun p => succOne J p.1 ↑p.2).length
+      ≤ Multiset.card J.config.running * 2 :=
+    (length_flatMap_le fun p _ => length_succOne_le J p.1 ↑p.2).trans_eq (by rw [hpicks])
+  have h3 : ((picks J.config.running.toList).flatMap
+      fun p => (picks p.2).flatMap fun q => succComm J p.1 q.1 ↑q.2).length
+      ≤ Multiset.card J.config.running * Multiset.card J.config.running := by
+    refine (length_flatMap_le (c := Multiset.card J.config.running) fun p hp => ?_).trans_eq
+      (by rw [hpicks])
+    have hlen : Multiset.card J.config.running = p.2.length + 1 := by
+      have h := congrArg Multiset.card (cons_of_mem_picks hp)
+      rwa [Multiset.coe_card, Multiset.card_cons, Multiset.coe_card, Multiset.length_toList] at h
+    calc ((picks p.2).flatMap fun q => succComm J p.1 q.1 ↑q.2).length
+        ≤ (picks p.2).length * 1 :=
+          length_flatMap_le fun q _ => length_succComm_le J p.1 q.1 ↑q.2
+      _ = p.2.length := by rw [length_picks, Nat.mul_one]
+      _ ≤ Multiset.card J.config.running := by omega
+  rw [succs, List.length_append, List.length_append]
+  exact Nat.add_le_add (Nat.add_le_add h1 h2) h3
+
+/-- **The bound in the thesis' terms**: the number of transitions out of a symbolic configuration
+is quadratic in its measure, hence polynomial in its size — "le nombre de transitions possibles à
+partir d'une configuration symbolique est borné polynomialement par sa taille". -/
+theorem length_succs_le_measure (J : SymbConfig S α ι) :
+    (succs J).length ≤ 1 + J.measure * 2 + J.measure * J.measure := by
+  have hk : Multiset.card J.config.running ≤ J.measure :=
+    (card_running_le_instr J.config).trans (by rw [SymbConfig.measure]; omega)
+  exact (length_succs_le J).trans
+    (Nat.add_le_add (Nat.add_le_add le_rfl (Nat.mul_le_mul_right 2 hk)) (Nat.mul_le_mul hk hk))
+
+end Bound
 
 /-! ## `≅nam` and membership in `succs` -/
 
