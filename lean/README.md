@@ -926,8 +926,11 @@ reductions are correct, and that what they build is of the size the thesis claim
 They are of two kinds. Theorems 3.17 and 3.18 are *relativized* upper bounds — nondeterministic
 polynomial time with an oracle — and no machine model is available here; Propositions 3.19–3.21
 are reductions, whose polynomial time is a statement about the size of what they build. What can
-be proved without a model of computation is the arithmetic underneath, and
-`Specification/Bounds.lean` starts on it.
+be proved without a model of computation is the arithmetic underneath, and that is what
+`Specification/Bounds.lean` does: of the three counting facts the NP argument of Theorems 3.17
+and 3.18 rests on — runs are short, the systems they build are small, and a configuration has
+boundedly many successors up to renaming — the first two are proved below and the third is not
+proved at all.
 
 **Runs are short** (`symbSteps_le_measure`). A *finite* configuration is one with no replication
 (`Proc.NoRepl`), and the measure is twice its instruction count plus one while a process waits

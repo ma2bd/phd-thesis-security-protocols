@@ -9,7 +9,8 @@ Theorems 3.17 and 3.18 read "résoluble en temps polynomial non-déterministe av
 the arguments behind them are three counting facts about the symbolic semantics of Table 3.9:
 a run of a *finite* configuration — one with no replication — is short, the constraint systems
 it builds are small, and, modulo renaming, a configuration has few successors. This file proves
-the first of the three.
+the first two; the third — that a configuration has boundedly many successors up to renaming —
+is not proved anywhere here.
 
 The measure is twice the number of instructions of the configuration, plus one while some
 process is waiting. Every rule consumes an instruction, except (next), which consumes the
