@@ -9,9 +9,10 @@ attacks (Definition 3.9) and strong secrecy (Definition 3.10), each stated on a 
 presented as `C[Q]` in the sense of `Specification.Contexts`.
 
 Two of them are *safety* properties, of the shape "no public context makes the process signal
-on the private constant `bad`"; `signalProc_signalOnly` checks that the signal they add
-satisfies condition (*) of Lemma 3.7, so that `Split.codage_surete` applies to them and turns
-them into the absence of divergence. The other two are stated with respect to an observational
+on the private constant `bad`"; `signalProcOn_signalOnly` checks that the signal they add
+satisfies condition (*) of Lemma 3.7 — `bad` occurs in it only as the *channel*, its payload
+being the public channel constant — so that `Split.codage_surete` applies to them and turns them
+into the absence of divergence. The other two are stated with respect to an observational
 equivalence, taken as a parameter, as the thesis does ("soit `≅` une équivalence
 observationnelle parmi `≈may`, `≈b`, `≈bf`, `≈diff`").
 
@@ -39,11 +40,24 @@ def signalProc {bad : S.Op} (h0 : S.arity bad = 0) : Proc S α Unit :=
 def signalChan {bad : S.Op} (h0 : S.arity bad = 0) : Chan S α :=
   ⟨S.resSort bad, constTerm h0 rfl⟩
 
-/-- The signal satisfies condition (*) of Lemma 3.7: `bad` occurs in it only as the channel
+/-- The signal `bad⟨v⟩`, whose payload is immaterial to the barb: `Emits` looks at the channel
+only. Condition (*) of Lemma 3.7 asks the payload to avoid `bad`, so the properties below emit
+the public channel constant. -/
+def signalProcOn {bad : S.Op} (h0 : S.arity bad = 0) {υ : S.Srt} (v : Val S α Unit υ) :
+    Proc S α Unit := .output (fun _ => constTerm h0 rfl) v .nil
+
+/-- Such a signal satisfies condition (*) of Lemma 3.7: `bad` occurs in it only as the channel
 of an emission on `bad`. -/
-theorem signalProc_signalOnly (D : Split E) :
-    D.SignalOnly (signalProc (α := α) D.bad_arity) :=
-  ⟨Or.inr ⟨rfl, rfl⟩, trivial⟩
+theorem signalProcOn_signalOnly (D : Split E) {υ : S.Srt} {v : Val S α Unit υ}
+    (hv : D.BadFree (v ())) : D.SignalOnly (signalProcOn (α := α) D.bad_arity v) :=
+  ⟨Or.inr ⟨rfl, rfl⟩, hv, trivial⟩
+
+/-- In particular the signal the properties below use, whose payload is the public channel
+constant, satisfies it. -/
+theorem signalProcOn_chan_signalOnly (D : Split E) {c : S.Op} (hc : S.arity c = 0)
+    (hcb : c ≠ D.bad) :
+    D.SignalOnly (signalProcOn (α := α) D.bad_arity (fun _ => constTerm hc rfl)) :=
+  signalProcOn_signalOnly D fun hocc => hcb (eq_of_occurs_constTerm hc rfl hocc).symm
 
 end Signal
 
@@ -78,7 +92,9 @@ noncomputable def configOf (P : Proc S α Unit) : PreConfig S α Unit :=
 /-! ## The properties -/
 
 /-- **Definition 3.7.** The *simple secrecy* of `t` from the point `Q` in `P = C[Q]`: no
-public context makes `C[Q | c(x). if x = t then bad⟨bad⟩]` signal on `bad`. Here `bad` is a
+public context makes `C[Q | c(x). if x = t then bad⟨c⟩]` signal on `bad`. The thesis writes the
+signal `bad⟨⟩`; a payload is needed here, and the public channel constant is one that condition
+(*) of Lemma 3.7 accepts. Here `bad` is a
 private free constant and `c` a public one, neither occurring in `P`, and `x` is a variable of
 the sort of `t` that the context binds nowhere. -/
 def SimpleSecrecy (E : Rules S α) {bad c : S.Op} (hbad : S.arity bad = 0)
@@ -87,7 +103,8 @@ def SimpleSecrecy (E : Rules S α) {bad c : S.Op} (hbad : S.arity bad = 0)
   ∀ L : PreConfig S α Unit, L.Public →
     ¬ Barb E (L.comp (configOf (C.fill (.par Q
       (.input (fun _ => constTerm hc rfl) x
-        (.ite (fun _ => .var x) t (signalProc hbad) .nil))))))
+        (.ite (fun _ => .var x) t (signalProcOn hbad (fun _ => constTerm hc rfl))
+          .nil))))))
       (signalChan hbad)
 
 /-- **Definition 3.9.** The term `t` is *hidden off-line* from the point `Q` in `P = C[Q]`

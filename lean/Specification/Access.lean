@@ -675,46 +675,15 @@ theorem not_sEquiv_iff_of_reachable [∀ τ : S.Srt, Infinite (α τ)] (hinf : F
 
 end Step
 
-/-! ### The configuration the encoding starts from -/
+/-! ### The configuration the encoding starts from
+
+Condition (*) of Lemma 3.7 (`Split.SignalOnly`) says that `bad` occurs only as the *channel* of
+the signal, its payload being `bad`-free: the replacement then puts `diff[c₀,c₁]` in channel
+position only, which is the shape above. -/
 
 section Split
 
 variable [Kinds S] {E : Rules S α} (D : Split E)
-
-/-- Lemma 3.7's condition (*) as the *thesis* states it: `bad` occurs only as the **channel** of
-the signal, whose payload is `bad`-free. `Split.SignalOnly` is weaker — it lets the signal carry
-`bad` as its payload, and then a communication can put `diff[c₀,c₁]` inside a test or an input
-channel, which needs two forms of item the shape above does not have. -/
-def Split.SignalChannelOnly : Proc S α Unit → Prop
-  | .nil => True
-  | .par P Q => SignalChannelOnly P ∧ SignalChannelOnly Q
-  | .repl P => SignalChannelOnly P
-  | .input u _ P => D.BadFree (u ()) ∧ SignalChannelOnly P
-  | .output u v P =>
-      (D.BadFree (u ()) ∨ D.IsBadConst (u ())) ∧ D.BadFree (v ()) ∧ SignalChannelOnly P
-  | .ite u v P Q =>
-      D.BadFree (u ()) ∧ D.BadFree (v ()) ∧ SignalChannelOnly P ∧ SignalChannelOnly Q
-  | .new _ P => SignalChannelOnly P
-  | .wait P => SignalChannelOnly P
-
-/-- It is indeed the stronger condition. -/
-theorem Split.signalOnly_of_signalChannelOnly :
-    ∀ {P : Proc S α Unit}, D.SignalChannelOnly P → D.SignalOnly P := by
-  intro P
-  induction P with
-  | nil => exact id
-  | par P Q ihP ihQ => exact fun h => ⟨ihP h.1, ihQ h.2⟩
-  | repl P ih => exact ih
-  | input u x P ih => exact fun h => ⟨h.1, ih h.2⟩
-  | output u v P ih =>
-    intro h
-    refine ⟨?_, ih h.2.2⟩
-    rcases h.1 with hu | hu
-    · exact Or.inl ⟨hu, h.2.1⟩
-    · exact Or.inr hu
-  | ite u v P Q ihP ihQ => exact fun h => ⟨h.1, h.2.1, ihP h.2.2.1, ihQ h.2.2.2⟩
-  | new x P ih => exact ih
-  | wait P ih => exact ih
 
 variable [DecidableEq S.Op]
 
@@ -739,7 +708,7 @@ theorem Split.accVal_val {τ : S.Srt} {u : Val S α Unit τ}
 
 /-- **The encoded process has the shape**: what Theorem 3.18's proof reads off "la forme de
 `𝒦'`". -/
-theorem Split.accOk_proc : ∀ {P : Proc S α Unit}, D.SignalChannelOnly P →
+theorem Split.accOk_proc : ∀ {P : Proc S α Unit}, D.SignalOnly P →
     Proc.AccOk (D.cTerm true) (D.cTerm false) (D.proc P) := by
   intro P
   induction P with
@@ -756,19 +725,17 @@ theorem Split.accOk_proc : ∀ {P : Proc S α Unit}, D.SignalChannelOnly P →
 
 /-- **Hence so does the symbolic configuration the semantics starts from**, `𝒥(𝒦')`: its system
 is empty, and its processes are the encoded ones. -/
-theorem Split.accOk_symbConfig {K : PreConfig S α Unit}
-    (hrun : ∀ P ∈ K.running, D.SignalChannelOnly P)
-    (hwait : ∀ P ∈ K.waiting, D.SignalChannelOnly P) :
+theorem Split.accOk_symbConfig {K : PreConfig S α Unit} (hK : D.SignalOnlyConfig K) :
     SymbConfig.AccOk (D.cTerm true) (D.cTerm false)
       (⟨D.config K, []⟩ : SymbConfig S α Bool) where
   running := by
     intro P hP
     obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
-    exact D.accOk_proc (hrun Q hQ)
+    exact D.accOk_proc (hK.running Q hQ)
   waiting := by
     intro P hP
     obtain ⟨Q, hQ, rfl⟩ := Multiset.mem_map.mp hP
-    exact D.accOk_proc (hwait Q hQ)
+    exact D.accOk_proc (hK.waiting Q hQ)
   sys := by
     intro it hit
     exact absurd hit (by simp)

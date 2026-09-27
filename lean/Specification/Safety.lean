@@ -17,7 +17,8 @@ non-degeneracy assumption of §3.2: a degenerate sort would identify `c₀` and 
 match the signal (`Split.not_conv_badTerm`). That is what keeps the signal from being consumed
 inside the configuration, and what makes the divergence detectable.
 
-Condition (*) of the lemma — `bad` occurs only in the signal `bad⟨bad⟩` — is `SignalOnly`.
+Condition (*) of the lemma — `bad` occurs only as the *channel* of the signal, whose payload is
+`bad`-free — is `SignalOnly`.
 Only two consequences of it are used: tests and input channels are `bad`-free, so the side
 conditions of the semantics survive the replacement in both directions; and an output channel
 containing `bad` *is* the constant `bad`, so its replacement is the pair `diff[c₀,c₁]`.
@@ -127,7 +128,7 @@ def SignalOnly : Proc S α Unit → Prop
   | .repl P => SignalOnly P
   | .input u _ P => D.BadFree (u ()) ∧ SignalOnly P
   | .output u v P =>
-      ((D.BadFree (u ()) ∧ D.BadFree (v ())) ∨ D.IsBadConst (u ())) ∧ SignalOnly P
+      (D.BadFree (u ()) ∨ D.IsBadConst (u ())) ∧ D.BadFree (v ()) ∧ SignalOnly P
   | .ite u v P Q =>
       D.BadFree (u ()) ∧ D.BadFree (v ()) ∧ SignalOnly P ∧ SignalOnly Q
   | .new _ P => SignalOnly P
@@ -157,7 +158,7 @@ theorem signalOnly_of_public {P : Proc S α Unit} (hP : P.Public) : D.SignalOnly
   | par P Q ihP ihQ => exact ⟨ihP hP.1, ihQ hP.2⟩
   | repl P ih => exact ih hP
   | input u x P ih => exact ⟨hval u hP.1, ih hP.2⟩
-  | output u v P ih => exact ⟨Or.inl ⟨hval u hP.1, hval v hP.2.1⟩, ih hP.2.2⟩
+  | output u v P ih => exact ⟨Or.inl (hval u hP.1), hval v hP.2.1, ih hP.2.2⟩
   | ite u v P Q ihP ihQ =>
     exact ⟨hval u hP.1, hval v hP.2.1, ihP hP.2.2.1, ihQ hP.2.2.2⟩
   | new x P ih => exact ih hP
@@ -186,10 +187,10 @@ consumed, by `not_conv_badTerm`. -/
 theorem out_badFree_of_conv [∀ τ : S.Srt, Infinite (α τ)] {τ υ : S.Srt}
     {u v : Val S α Unit τ} {t : Val S α Unit υ}
     (hu : D.BadFree (u ()))
-    (hout : (D.BadFree (v ()) ∧ D.BadFree (t ())) ∨ D.IsBadConst (v ()))
+    (hout : (D.BadFree (v ()) ∨ D.IsBadConst (v ())) ∧ D.BadFree (t ()))
     (hconv : Conv E (u ()) (v ())) : D.BadFree (v ()) ∧ D.BadFree (t ()) := by
-  rcases hout with h | ⟨hτ, hveq⟩
-  · exact h
+  rcases hout.1 with h | ⟨hτ, hveq⟩
+  · exact ⟨h, hout.2⟩
   · subst hτ
     rw [hveq] at hconv
     exact absurd hconv (D.not_conv_badTerm hu)
@@ -231,9 +232,9 @@ theorem signalOnly_substVar {P : Proc S α Unit} (hP : D.SignalOnly P) {υ₀ : 
     · simp only [ite_eq_right hy]
       exact ih hP.2
   | output u v P ih =>
-    refine ⟨?_, ih hP.2⟩
-    rcases hP.1 with ⟨hu, hv⟩ | ⟨hτ, heq⟩
-    · exact Or.inl ⟨hval u hu, hval v hv⟩
+    refine ⟨?_, hval v hP.2.1, ih hP.2.2⟩
+    rcases hP.1 with hu | ⟨hτ, heq⟩
+    · exact Or.inl (hval u hu)
     · exact Or.inr ⟨hτ, by simp [Val.substVar, heq]⟩
   | ite u v P Q ihP ihQ =>
     exact ⟨hval u hP.1, hval v hP.2.1, ihP hP.2.2.1, ihQ hP.2.2.2⟩
@@ -463,10 +464,10 @@ theorem val_of_isBadConst {τ : S.Srt} {v : Val S α Unit τ} (hτ : S.resSort D
 `bad`-free: otherwise `E` would identify the two public constants. -/
 theorem badFree_of_eqv_val {τ υ : S.Srt} {u v : Val S α Unit τ} {t : Val S α Unit υ}
     (hu : D.BadFree (u ()))
-    (hout : (D.BadFree (v ()) ∧ D.BadFree (t ())) ∨ D.IsBadConst (v ()))
+    (hout : (D.BadFree (v ()) ∨ D.IsBadConst (v ())) ∧ D.BadFree (t ()))
     (heqv : Val.Eqv E (D.val u) (D.val v)) : D.BadFree (v ()) ∧ D.BadFree (t ()) := by
-  rcases hout with h | ⟨hτ, hveq⟩
-  · exact h
+  rcases hout.1 with h | ⟨hτ, hveq⟩
+  · exact ⟨h, hout.2⟩
   · subst hτ
     exfalso
     rw [D.val_of_badFree hu, D.val_of_isBadConst rfl hveq] at heqv
@@ -492,7 +493,7 @@ theorem emits_of_diverges {K₀ : PreConfig S α Bool} (h : Diverges E K₀)
     obtain ⟨hin, hrestsig⟩ := D.signalOnly_cons hK.running
     obtain ⟨hout, _⟩ := D.signalOnly_cons hrestsig
     subst hu; subst hv
-    rcases hout.1 with ⟨hvf, _⟩ | ⟨hτ, hveq⟩
+    rcases hout.1 with hvf | ⟨hτ, hveq⟩
     · exact absurd hdiv (D.not_div_val hin.1 hvf)
     · subst hτ
       refine ⟨Proc.output v t Q, Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _),
@@ -561,7 +562,7 @@ theorem transition_of_config {K₀ M : PreConfig S α Bool} (h : Transition E K�
     obtain ⟨hin, hrestsig⟩ := D.signalOnly_cons hK.running
     obtain ⟨hout, _⟩ := D.signalOnly_cons hrestsig
     subst hu; subst hv; subst ht; subst hP; subst hQ; subst hrest'
-    obtain ⟨hvfree, htfree⟩ := D.badFree_of_eqv_val hin.1 hout.1 hconv
+    obtain ⟨hvfree, htfree⟩ := D.badFree_of_eqv_val hin.1 ⟨hout.1, hout.2.1⟩ hconv
     exact ⟨⟨N, P.substVar x t ::ₘ Q ::ₘ rest', Pa⟩,
       .comm (fun _ => (D.eqv_val_iff hin.1 hvfree).mp hconv),
       by simp [config, D.proc_substVar, D.proc_eq_vmap]⟩
@@ -648,12 +649,12 @@ theorem signalOnlyConfig_transition {K K' : PreConfig S α Unit}
   | @comm N Pe Pa τ υ u v x t P Q hconv =>
     obtain ⟨hin, hrest⟩ := D.signalOnly_cons hK.running
     obtain ⟨hout, hrest⟩ := D.signalOnly_cons hrest
-    obtain ⟨_, ht⟩ := D.out_badFree_of_conv hin.1 hout.1 (hconv ())
+    obtain ⟨_, ht⟩ := D.out_badFree_of_conv hin.1 ⟨hout.1, hout.2.1⟩ (hconv ())
     refine ⟨fun R hR => ?_, hK.waiting⟩
     rcases Multiset.mem_cons.mp hR with rfl | hR
     · exact D.signalOnly_substVar hin.2 x ht
     · rcases Multiset.mem_cons.mp hR with rfl | hR
-      · exact hout.2
+      · exact hout.2.2
       · exact hrest R hR
   | @test_true N Pe Pa τ u v P Q hconv =>
     obtain ⟨hite, hrest⟩ := D.signalOnly_cons hK.running
@@ -692,7 +693,7 @@ theorem transition_config {K K' : PreConfig S α Unit} (hK : D.SignalOnlyConfig 
   | @comm N Pe Pa τ υ u v x t P Q hconv =>
     obtain ⟨hin, hrest⟩ := D.signalOnly_cons hK.running
     obtain ⟨hout, _⟩ := D.signalOnly_cons hrest
-    obtain ⟨hv, ht⟩ := D.out_badFree_of_conv hin.1 hout.1 (hconv ())
+    obtain ⟨hv, ht⟩ := D.out_badFree_of_conv hin.1 ⟨hout.1, hout.2.1⟩ (hconv ())
     have heqv : Val.Eqv E (D.val u) (D.val v) := by
       rw [D.val_of_badFree hin.1, D.val_of_badFree hv]
       exact fun _ => hconv ()
@@ -729,7 +730,7 @@ theorem not_noDiv_of_emits {K : PreConfig S α Unit} (hK : D.SignalOnlyConfig K)
   obtain ⟨rest, hrest⟩ := Multiset.exists_cons_of_mem hP
   have hsig := hK.running _ hP
   have hval : D.val v = fun b => D.cTerm b := by
-    rcases hsig.1 with ⟨hvf, _⟩ | ⟨hτ, hveq⟩
+    rcases hsig.1 with hvf | ⟨hτ, hveq⟩
     · exact absurd (hv ()) (D.not_conv_badTerm hvf)
     · exact D.val_of_isBadConst hτ hveq
   intro hnd

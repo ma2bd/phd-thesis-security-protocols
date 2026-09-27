@@ -821,11 +821,16 @@ have `diff[c₀,c₁]` for channel, `SymbTransition.accOk` is the invariant, rul
 that substitute substitute a *simple* value, and the two constants being closed, a channel
 `diff[c₀,c₁]` survives a substitution unchanged — and `Split.accOk_symbConfig` checks it of the
 configuration the encoding of Lemma 3.7 starts from, so `not_sEquiv_iff_of_reachable` states the
-characterisation for any configuration a run reaches. That last step asks of the encoded
-configuration the thesis' condition (*) — `bad` occurs only as the *channel* of the signal
-(`Split.SignalChannelOnly`) — which is stronger than the `Split.SignalOnly` of
-`Specification/Safety.lean`: the latter also allows the signal `bad⟨bad⟩`, whose payload a
-communication can carry into a test, and the shape then needs two forms of item it does not have.
+characterisation for any configuration a run reaches.
+
+That last step is what made condition (*) of Lemma 3.7 precise. `Split.SignalOnly` now says what
+the thesis' (*) says — `bad` occurs only as the **channel** of the signal, whose payload is
+`bad`-free — where it used to allow the signal `bad⟨bad⟩` as well. The weaker version is not
+enough: with `diff[c₀,c₁]` as a payload, a communication substitutes it into the receiving
+process, where it can end up nested inside a term, and an item like `enc(diff[c₀,c₁],k) =ᴱ? u`
+has none of the three shapes. The signal the properties of §3.2 insert therefore carries the
+public channel constant (`signalProcOn`), which (*) accepts and the barb ignores — `Emits` looks
+at the channel only.
 
 One point of the statement still differs from the thesis on purpose: the criterion asks that *one
 of* the two projections be satisfiable, where the thesis names the first one. The two are
