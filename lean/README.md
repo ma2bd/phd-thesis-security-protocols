@@ -236,8 +236,8 @@ modulo `E`, joint freeness, and stability under replacement of free constants.
 | `Specification/SymbSound.lean` | §3.4.3 | **Lemma 3.14** and **Theorem 3.15** |
 | `Specification/SymbRename.lean` | §3.5.1 | **Lemma 3.16** for variables: renaming preserves solutions, S-equivalence, divergence and every transition |
 | `Specification/Positive.lean` | §3.5.1 | positive configurations and the choice of disequalities the corrected proof of (*) makes |
-| `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, and **the statement (*)** of Theorem 3.17(2) |
-| `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected |
+| `Specification/Replay.lean` | §3.5.1 | the transitions without (test-2), the refreshing of a run, **the statement (*)** of Theorem 3.17(2), and the immateriality of the variables a rule chooses |
+| `Specification/Access.lean` | §3.5.1 | the characterisation inside **Theorem 3.18**, corrected, and the shape invariant its proof reads off the rules |
 | `Specification/Bounds.lean` | §3.5 | what a symbolic run costs: the measure it decreases, and the dag a configuration is |
 | `Specification/SatReduce.lean` | §3.5.2 | **Proposition 3.19**: satisfiability into reachability |
 | `Specification/Reductions.lean` | §3.5.2 | **Proposition 3.20**: `E`-unification into satisfiability |
@@ -798,14 +798,24 @@ recipe to be `c₁`, and the two projections are not even equivalent. The charac
 formalisation proves (`not_sEquiv_iff_of_accShape`) therefore reads: **one of the projections is
 satisfiable and `diff[c₀,c₁]` occurs — in the frame or in an equation**.
 
-Two points of that statement differ from the thesis on purpose. The shape is a *hypothesis*
-(`AccShape`), stated on the system alone: every item is simple unless it publishes `diff[c₀,c₁]`
-or asks a simple value to be `diff[c₀,c₁]`. That the configurations reachable from
-`𝒥(𝒦{bad ↦ diff[c₀,c₁]})` have that shape is the thesis' "par analyse des règles", and it is not
-formalised: the induction over runs that would establish it is not in the development. And the criterion asks that *one of* the two projections be satisfiable,
-where the thesis names the first one: the two are interchangeable by its parenthetical remark
-that `snd(Σ) = fst(Σ){c₀ ↦ c₁}`, which is a statement about renaming two free public constants
-of the signature that this development does not prove.
+The shape is a predicate on the system alone (`AccShape`): every item is simple unless it
+publishes `diff[c₀,c₁]` or asks a simple value to be `diff[c₀,c₁]`. That the configurations
+reachable from `𝒥(𝒦{bad ↦ diff[c₀,c₁]})` have it is the thesis' "par analyse des règles", and it
+**is** proved: `Proc.AccOk` says that every value of a process is simple except that an output may
+have `diff[c₀,c₁]` for channel, `SymbTransition.accOk` is the invariant, rule by rule — the rules
+that substitute substitute a *simple* value, and the two constants being closed, a channel
+`diff[c₀,c₁]` survives a substitution unchanged — and `Split.accOk_symbConfig` checks it of the
+configuration the encoding of Lemma 3.7 starts from, so `not_sEquiv_iff_of_reachable` states the
+characterisation for any configuration a run reaches. That last step asks of the encoded
+configuration the thesis' condition (*) — `bad` occurs only as the *channel* of the signal
+(`Split.SignalChannelOnly`) — which is stronger than the `Split.SignalOnly` of
+`Specification/Safety.lean`: the latter also allows the signal `bad⟨bad⟩`, whose payload a
+communication can carry into a test, and the shape then needs two forms of item it does not have.
+
+One point of the statement still differs from the thesis on purpose: the criterion asks that *one
+of* the two projections be satisfiable, where the thesis names the first one. The two are
+interchangeable by its parenthetical remark that `snd(Σ) = fst(Σ){c₀ ↦ c₁}`, which is a statement
+about renaming two free public constants of the signature that this development does not prove.
 
 The two halves of the proof are the two ways the projections can be told apart
 (`Specification/Access.lean`): a publication of `diff[c₀,c₁]` is separated by the *static test*
@@ -917,20 +927,35 @@ the first-order solution of the *whole* system, not just of the prefix before it
 (`Sol.eqv_of_mem`). Both are the natural global forms of what `Sol_snoc` gives item by item, and
 both are proved by the same induction as `SysWF.fo_pub`.
 
+**The systems a run without (test-2) builds are positive** (`SymbTransitionsPos.positiveSys`):
+every rule of `→spos` appends only publications, deducibility constraints and equalities, so an
+oracle for S-equivalence *between positive systems* is all that Theorem 3.17(2) ever calls — the
+sentence "sans cette règle tous les systèmes de contraintes engendrés sont positifs" of its proof.
+
 **§3.5 is complete** but for the complexity statements of Theorems 3.17 and 3.18 and of
-Propositions 3.19 and 3.21, which would need a machine model: what is proved here is that the
-reductions are correct, and that what they build is of the size the thesis claims.
+Propositions 3.19 and 3.21, which would need a machine model, and for the name half of the
+third counting fact above: what is proved here is that the reductions are correct, that what they
+build is of the size the thesis claims, and that the search space a run explores is bounded.
 
 ## The complexity claims of §3.5
 
 They are of two kinds. Theorems 3.17 and 3.18 are *relativized* upper bounds — nondeterministic
 polynomial time with an oracle — and no machine model is available here; Propositions 3.19–3.21
 are reductions, whose polynomial time is a statement about the size of what they build. What can
-be proved without a model of computation is the arithmetic underneath, and that is what
-`Specification/Bounds.lean` does: of the three counting facts the NP argument of Theorems 3.17
-and 3.18 rests on — runs are short, the systems they build are small, and a configuration has
-boundedly many successors up to renaming — the first two are proved below and the third is not
-proved at all.
+be proved without a model of computation is the arithmetic underneath. The NP argument of
+Theorems 3.17 and 3.18 rests on three counting facts:
+
+1. **runs are short** — proved (`symbSteps_le_measure`, below);
+2. **the systems they build are small** — proved (`symbSteps_size_le`, below);
+3. **a configuration has boundedly many successors modulo `≅nam`** — proved only in part. The
+   content of it is that the sole unbounded choice a rule makes is the fresh symbol it
+   introduces, and for the two rules that choose *variables* that choice is shown immaterial:
+   two (recv) steps, or two (send) steps, on the same process reach configurations that differ by
+   a renaming (`exists_vren_recv`, `exists_vren_send`, `Specification/Replay.lean`; the renaming
+   is built by routing through a third choice disjoint from both). The (new) rule chooses a
+   *name*, and the name half of `≅nam` for symbolic configurations is not developed — Lemma 3.3
+   has it for the ordinary semantics only — so the count itself, which also needs the quotient,
+   is not formalised.
 
 **Runs are short** (`symbSteps_le_measure`). A *finite* configuration is one with no replication
 (`Proc.NoRepl`), and the measure is twice its instruction count plus one while a process waits
