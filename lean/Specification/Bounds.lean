@@ -225,6 +225,28 @@ variable [DecidableEq (Sigma α)]
       simp [Proc.substVar, Proc.NoRepl, h, ih]
   | wait P ih => simpa [Proc.substVar, Proc.NoRepl] using ih
 
+/-- Substituting does not change which variables a process binds, as a multiset. -/
+@[simp] theorem Proc.boundVarsMs_substVar {υ₀ : S.Srt} (x : α υ₀) (t : Val S α ι υ₀)
+    (P : Proc S α ι) : (P.substVar x t).boundVarsMs = P.boundVarsMs := by
+  induction P with
+  | nil => rfl
+  | par P Q ihP ihQ => rw [Proc.substVar, boundVarsMs, boundVarsMs, ihP, ihQ]
+  | repl P ih => rw [Proc.substVar, boundVarsMs, boundVarsMs, ih]
+  | output u v P ih => rw [Proc.substVar, boundVarsMs, boundVarsMs, ih]
+  | ite u v P Q ihP ihQ => rw [Proc.substVar, boundVarsMs, boundVarsMs, ihP, ihQ]
+  | wait P ih => rw [Proc.substVar, boundVarsMs, boundVarsMs, ih]
+  | input u y P ih =>
+    rw [Proc.substVar]
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+      rfl
+    · rw [ite_eq_right hy, boundVarsMs, boundVarsMs, ih]
+  | new y P ih =>
+    rw [Proc.substVar]
+    by_cases hy : (⟨_, y⟩ : Sigma α) = (⟨υ₀, x⟩ : Sigma α)
+    · rw [ite_eq_left hy]
+    · rw [ite_eq_right hy, boundVarsMs, boundVarsMs, ih]
+
 end Subst
 
 /-! ## The measure of a configuration -/
@@ -370,6 +392,28 @@ theorem SymbTransition.measure_lt {J J' : SymbConfig S α ι} (h : SymbTransitio
       Proc.instr_output]
     omega
 
+/-- **No step of a finite configuration duplicates a binder**: the binders of the result are a
+sub-multiset of those of the source. Only (repl) would duplicate them. -/
+theorem SymbTransition.boundVarsMs_le {J J' : SymbConfig S α ι} (h : SymbTransition J J')
+    (hnr : J.config.NoRepl) : J'.config.boundVarsMs ≤ J.config.boundVarsMs := by
+  cases h
+  case repl N Pe Pa P Γ =>
+    exact absurd (hnr.running (Proc.repl P) (Multiset.mem_cons_self _ _)) id
+  all_goals
+    refine Multiset.le_iff_count.mpr fun a => ?_
+    simp only [PreConfig.boundVarsMs, Multiset.cons_bind, Proc.boundVarsMs,
+      Proc.boundVarsMs_substVar, Multiset.zero_bind, Multiset.count_add, Multiset.count_cons,
+      Multiset.count_zero]
+    first
+      | (split_ifs <;> omega)
+      | omega
+
+/-- Hence a finite configuration whose binders are distinct keeps them so. -/
+theorem SymbTransition.nodup {J J' : SymbConfig S α ι} (h : SymbTransition J J')
+    (hnr : J.config.NoRepl) (hnd : J.config.boundVarsMs.Nodup) :
+    J'.config.boundVarsMs.Nodup :=
+  Multiset.nodup_of_le (h.boundVarsMs_le hnr) hnd
+
 /-- **A run of a finite configuration is short**: its length is at most the measure, hence
 linear in the number of instructions. This is also the strong termination of `→s` on finite
 configurations. -/
@@ -454,6 +498,11 @@ theorem csVals_finite (Γ : CSystem S α ι) : (csVals Γ).Finite :=
   ext q
   simp [csVals]
 
+@[simp] theorem csVals_cons (it : Item S α ι) (Γ : CSystem S α ι) :
+    csVals (it :: Γ) = Item.vals it ∪ csVals Γ := by
+  have : it :: Γ = [it] ++ Γ := rfl
+  rw [this, csVals_append, csVals_singleton]
+
 /-- The values a configuration contains. -/
 def PreConfig.vals (K : PreConfig S α ι) : Set ((υ : S.Srt) × Val S α ι υ) :=
   (⋃ P ∈ {P : Proc S α ι | P ∈ K.running}, Proc.vals P) ∪
@@ -481,20 +530,198 @@ def SymbConfig.subterms (J : SymbConfig S α ι) : Set ((υ : S.Srt) × Term S �
 
 theorem SymbConfig.subtermsAt_finite (J : SymbConfig S α ι) (i : ι) :
     (J.subtermsAt i).Finite :=
-  J.vals_finite.biUnion fun u _ => Term.subterms_finite _
+  J.vals_finite.biUnion fun _ _ => Term.subterms_finite _
 
 theorem SymbConfig.subterms_finite [Finite ι] (J : SymbConfig S α ι) : J.subterms.Finite :=
   Set.finite_iUnion fun i => J.subtermsAt_finite i
 
 theorem SymbConfig.subtermsAt_subset_subterms (J : SymbConfig S α ι) (i : ι) :
-    J.subtermsAt i ⊆ J.subterms := fun q hq => Set.mem_iUnion.mpr ⟨i, hq⟩
+    J.subtermsAt i ⊆ J.subterms := fun _ hq => Set.mem_iUnion.mpr ⟨i, hq⟩
 
 /-- The size of a configuration: its instructions, and the nodes of its dag. This is the
 thesis' measure — process skeletons without sharing, terms with sharing. -/
 noncomputable def SymbConfig.size (J : SymbConfig S α ι) : ℕ :=
   J.config.instr + J.subterms.ncard
 
+/-- A constant has itself for only node. -/
+theorem subterms_constTerm {f : S.Op} (h0 : S.arity f = 0) {τ : S.Srt} (hτ : S.resSort f = τ) :
+    (constTerm h0 hτ : Term S α τ).subterms = {⟨τ, constTerm h0 hτ⟩} := by
+  rw [constTerm, Term.subterms_app]
+  refine Set.Subset.antisymm (fun q hq => ?_) (fun q hq => ?_)
+  · rcases hq with rfl | hq
+    · rfl
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i, -⟩ := hq
+      exact (Fin.cast h0 i).elim0
+  · obtain rfl : q = ⟨τ, constTerm h0 hτ⟩ := hq
+    exact Set.mem_insert _ _
+
 end Dag
+
+/-! ## Reading a configuration's values -/
+
+section Vals
+
+variable [DecidableEq (Sigma α)]
+
+theorem Term.varFinset_subset_of_mem_subterms {τ : S.Srt} {t : Term S α τ}
+    {q : (υ : S.Srt) × Term S α υ} (hq : q ∈ t.subterms) : q.2.varFinset ⊆ t.varFinset := by
+  induction t with
+  | var x =>
+    obtain rfl : q = ⟨_, Term.var x⟩ := hq
+    exact subset_rfl
+  | app f hf ts ih =>
+    rcases hq with rfl | hq
+    · exact subset_rfl
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i, hi⟩ := hq
+      refine (ih i hi).trans ?_
+      rw [Term.varFinset_app]
+      exact Finset.subset_biUnion_of_mem (fun j => (ts j).varFinset) (Finset.mem_univ i)
+
+theorem Term.var_mem_subterms {τ υ : S.Srt} {t : Term S α τ} {y : α υ}
+    (hy : (⟨υ, y⟩ : Sigma α) ∈ t.varFinset) :
+    (⟨υ, Term.var y⟩ : (ν : S.Srt) × Term S α ν) ∈ t.subterms := by
+  induction t with
+  | var x =>
+    rw [Term.varFinset_var, Finset.mem_singleton] at hy
+    obtain ⟨rfl, hq⟩ := Sigma.ext_iff.mp hy
+    obtain rfl := eq_of_heq hq
+    exact rfl
+  | app f hf ts ih =>
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hy
+    obtain ⟨i, -, hi⟩ := hy
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, ih i hi⟩)
+
+/-- The variables of a value of a process are free or bound in it. -/
+theorem Proc.vars_of_mem_vals {P : Proc S α ι} {u : (υ : S.Srt) × Val S α ι υ}
+    (hu : u ∈ P.vals) : Val.vars u.2 ⊆ P.freeVars ∪ P.boundVars := by
+  induction P with
+  | nil => exact absurd hu (by simp [Proc.vals])
+  | par P Q ihP ihQ =>
+    rcases hu with hu | hu
+    · intro p hp
+      rcases ihP hu hp with hc | hc
+      · exact Or.inl (Or.inl hc)
+      · exact Or.inr (Or.inl hc)
+    · intro p hp
+      rcases ihQ hu hp with hc | hc
+      · exact Or.inl (Or.inr hc)
+      · exact Or.inr (Or.inr hc)
+  | repl P ih => exact ih hu
+  | input v x P ih =>
+    intro p hp
+    rcases hu with rfl | hu
+    · exact Or.inl (Or.inl hp)
+    · rcases ih hu hp with hc | hc
+      · by_cases hpx : p = ⟨_, x⟩
+        · exact Or.inr (hpx ▸ Set.mem_insert _ _)
+        · exact Or.inl (Or.inr ⟨hc, hpx⟩)
+      · exact Or.inr (Set.mem_insert_of_mem _ hc)
+  | output v w P ih =>
+    intro p hp
+    rcases hu with rfl | hu
+    · exact Or.inl (Or.inl (Or.inl hp))
+    · rcases hu with rfl | hu
+      · exact Or.inl (Or.inl (Or.inr hp))
+      · rcases ih hu hp with hc | hc
+        · exact Or.inl (Or.inr hc)
+        · exact Or.inr hc
+  | ite v w P Q ihP ihQ =>
+    intro p hp
+    rcases hu with rfl | hu
+    · exact Or.inl (Or.inl (Or.inl (Or.inl hp)))
+    · rcases hu with rfl | hu
+      · exact Or.inl (Or.inl (Or.inl (Or.inr hp)))
+      · rcases hu with hu | hu
+        · rcases ihP hu hp with hc | hc
+          · exact Or.inl (Or.inl (Or.inr hc))
+          · exact Or.inr (Or.inl hc)
+        · rcases ihQ hu hp with hc | hc
+          · exact Or.inl (Or.inr hc)
+          · exact Or.inr (Or.inr hc)
+  | new x P ih =>
+    intro p hp
+    rcases ih hu hp with hc | hc
+    · by_cases hpx : p = ⟨_, x⟩
+      · exact Or.inr (hpx ▸ Set.mem_insert _ _)
+      · exact Or.inl ⟨hc, hpx⟩
+    · exact Or.inr (Set.mem_insert_of_mem _ hc)
+  | wait P ih => exact ih hu
+
+/-- A variable of one component of a value is a variable of the value. -/
+theorem Val.mem_vars_of_mem_varFinset {τ : S.Srt} {u : Val S α ι τ} {i : ι} {p : Sigma α}
+    (hp : p ∈ (u i).varFinset) : p ∈ Val.vars u :=
+  Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩
+
+/-- Substituting a variable a process does not rebind substitutes each of its values. -/
+theorem Proc.mem_vals_substVar {υ₀ : S.Srt} {x : α υ₀} {v : Val S α ι υ₀} {P : Proc S α ι}
+    (hxP : (⟨υ₀, x⟩ : Sigma α) ∉ P.boundVars) {w : (υ : S.Srt) × Val S α ι υ}
+    (hw : w ∈ (P.substVar x v).vals) : ∃ r ∈ P.vals, w = ⟨r.1, r.2.substVar x v⟩ := by
+  induction P with
+  | nil => exact absurd hw (by simp [Proc.substVar, Proc.vals])
+  | par P Q ihP ihQ =>
+    rw [Proc.substVar, Proc.vals] at hw
+    rcases hw with hw | hw
+    · obtain ⟨r, hr, rfl⟩ :=
+        ihP (fun hc => hxP (by rw [Proc.boundVars]; exact Or.inl hc)) hw
+      exact ⟨r, by rw [Proc.vals]; exact Or.inl hr, rfl⟩
+    · obtain ⟨r, hr, rfl⟩ :=
+        ihQ (fun hc => hxP (by rw [Proc.boundVars]; exact Or.inr hc)) hw
+      exact ⟨r, by rw [Proc.vals]; exact Or.inr hr, rfl⟩
+  | repl P ih =>
+    rw [Proc.substVar, Proc.vals] at hw
+    obtain ⟨r, hr, rfl⟩ := ih (fun hc => hxP (by rw [Proc.boundVars]; exact hc)) hw
+    exact ⟨r, by rw [Proc.vals]; exact hr, rfl⟩
+  | input a y P ih =>
+    have hy : (⟨_, y⟩ : Sigma α) ≠ (⟨υ₀, x⟩ : Sigma α) := fun hc =>
+      hxP (by rw [Proc.boundVars, ← hc]; exact Set.mem_insert _ _)
+    rw [Proc.substVar, ite_eq_right hy, Proc.vals] at hw
+    rcases hw with rfl | hw
+    · exact ⟨⟨_, a⟩, by rw [Proc.vals]; exact Set.mem_insert _ _, rfl⟩
+    · obtain ⟨r, hr, rfl⟩ :=
+        ih (fun hc => hxP (by rw [Proc.boundVars]; exact Set.mem_insert_of_mem _ hc)) hw
+      exact ⟨r, by rw [Proc.vals]; exact Set.mem_insert_of_mem _ hr, rfl⟩
+  | output a b P ih =>
+    rw [Proc.substVar, Proc.vals] at hw
+    rcases hw with rfl | hw
+    · exact ⟨⟨_, a⟩, by rw [Proc.vals]; exact Set.mem_insert _ _, rfl⟩
+    · rcases hw with rfl | hw
+      · exact ⟨⟨_, b⟩, by rw [Proc.vals]; exact Set.mem_insert_of_mem _ (Set.mem_insert _ _), rfl⟩
+      · obtain ⟨r, hr, rfl⟩ := ih (fun hc => hxP (by rw [Proc.boundVars]; exact hc)) hw
+        exact ⟨r, by
+          rw [Proc.vals]
+          exact Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ hr), rfl⟩
+  | ite a b P Q ihP ihQ =>
+    rw [Proc.substVar, Proc.vals] at hw
+    rcases hw with rfl | hw
+    · exact ⟨⟨_, a⟩, by rw [Proc.vals]; exact Set.mem_insert _ _, rfl⟩
+    · rcases hw with rfl | hw
+      · exact ⟨⟨_, b⟩, by rw [Proc.vals]; exact Set.mem_insert_of_mem _ (Set.mem_insert _ _), rfl⟩
+      · rcases hw with hw | hw
+        · obtain ⟨r, hr, rfl⟩ :=
+            ihP (fun hc => hxP (by rw [Proc.boundVars]; exact Or.inl hc)) hw
+          exact ⟨r, by
+            rw [Proc.vals]
+            exact Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (Or.inl hr)), rfl⟩
+        · obtain ⟨r, hr, rfl⟩ :=
+            ihQ (fun hc => hxP (by rw [Proc.boundVars]; exact Or.inr hc)) hw
+          exact ⟨r, by
+            rw [Proc.vals]
+            exact Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ (Or.inr hr)), rfl⟩
+  | new y P ih =>
+    have hy : (⟨_, y⟩ : Sigma α) ≠ (⟨υ₀, x⟩ : Sigma α) := fun hc =>
+      hxP (by rw [Proc.boundVars, ← hc]; exact Set.mem_insert _ _)
+    rw [Proc.substVar, ite_eq_right hy, Proc.vals] at hw
+    obtain ⟨r, hr, rfl⟩ :=
+      ih (fun hc => hxP (by rw [Proc.boundVars]; exact Set.mem_insert_of_mem _ hc)) hw
+    exact ⟨r, by rw [Proc.vals]; exact hr, rfl⟩
+  | wait P ih =>
+    rw [Proc.substVar, Proc.vals] at hw
+    obtain ⟨r, hr, rfl⟩ := ih (fun hc => hxP (by rw [Proc.boundVars]; exact hc)) hw
+    exact ⟨r, by rw [Proc.vals]; exact hr, rfl⟩
+
+end Vals
 
 /-! ## Instances of a dag under one substitution
 
@@ -564,7 +791,7 @@ theorem ncard_instances_le [Fintype ι] (σ : ∀ τ : S.Srt, α τ → Val S α
     Finset.sum_le_sum fun i _ => hstep i
   rw [hEq]
   refine le_trans h1 (le_trans h2 ?_)
-  simp [Finset.sum_const, mul_comm]
+  simp [Finset.sum_const]
 
 theorem instancesAt_finite {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} (i : ι)
     {D : Set ((υ : S.Srt) × Term S α υ)} (hD : D.Finite) : (instancesAt σ i D).Finite := by
@@ -573,14 +800,13 @@ theorem instancesAt_finite {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} (i : 
   rintro q ⟨p, hp, rfl⟩
   exact ⟨p, hp, rfl⟩
 
-variable [DecidableEq (Sigma α)]
-
 /-- Instances of a subterm-closed dag are closed under subterms, as soon as the values the
 substitution assigns are instances too. -/
 theorem subterms_subset_instancesAt {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i : ι}
     {D : Set ((υ : S.Srt) × Term S α υ)} (hD : ∀ p ∈ D, p.2.subterms ⊆ D)
     (himg : ∀ (τ : S.Srt) (x : α τ), ((σ τ x) i).subterms ⊆ instancesAt σ i D) :
     ∀ q ∈ instancesAt σ i D, q.2.subterms ⊆ instancesAt σ i D := by
+  classical
   rintro q ⟨p, hp, rfl⟩ r hr
   rcases Term.subterms_subst p.2 (atIdx σ i) hr with hc | hc
   · obtain ⟨p', hp', rfl⟩ := hc
@@ -588,6 +814,12 @@ theorem subterms_subset_instancesAt {σ : ∀ τ : S.Srt, α τ → Val S α ι 
   · rw [Set.mem_iUnion₂] at hc
     obtain ⟨y, -, hy⟩ := hc
     exact himg y.1 y.2 hy
+
+theorem instances_finite [Finite ι] {σ : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {D : Set ((υ : S.Srt) × Term S α υ)} (hD : D.Finite) : (instances σ D).Finite :=
+  Set.finite_iUnion fun i => instancesAt_finite i hD
+
+variable [DecidableEq (Sigma α)]
 
 /-- A node that does not mention a variable is still an instance after that variable is
 assigned, provided it was unassigned before. -/
@@ -614,7 +846,8 @@ substitution extended at the variable being consumed. -/
 theorem mem_instancesAt_subst {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i : ι}
     {D : Set ((υ : S.Srt) × Term S α υ)} {υ₀ : S.Srt} {x : α υ₀} {v : Val S α ι υ₀}
     (hσx : σ υ₀ x = fun _ => Term.var x)
-    (havoid : ∀ (τ : S.Srt) (y : α τ), (⟨υ₀, x⟩ : Sigma α) ∉ ((σ τ y) i).varFinset)
+    (havoid : ∀ (τ : S.Srt) (y : α τ), (⟨τ, y⟩ : Sigma α) ≠ ⟨υ₀, x⟩ →
+      (⟨υ₀, x⟩ : Sigma α) ∉ ((σ τ y) i).varFinset)
     {q : (υ : S.Srt) × Term S α υ} (hq : q ∈ instancesAt σ i D) :
     (⟨q.1, q.2.subst (Term.substVar x (v i))⟩ : (υ : S.Srt) × Term S α υ)
       ∈ instancesAt (updSubst σ x v) i D := by
@@ -631,9 +864,839 @@ theorem mem_instancesAt_subst {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i
   · rw [atIdx, atIdx, updSubst_of_ne _ _ _ _ hyx]
     refine Eq.trans (subst_congr_of_vars
       (σ' := fun (υ' : S.Srt) (y' : α υ') => (Term.var y' : Term S α υ'))
-      fun υ' y' hy' => Term.substVar_of_ne _ _ _ fun hc => havoid υ y (hc ▸ hy')) ?_
+      fun υ' y' hy' => Term.substVar_of_ne _ _ _ fun hc => havoid υ y hyx (hc ▸ hy')) ?_
     exact Term.subst_id _
 
 end Instances
+
+/-! ## The values of a configuration, rule by rule -/
+
+theorem mem_vals_mk {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)}
+    {Γ : CSystem S α ι} {u : (υ : S.Srt) × Val S α ι υ} :
+    u ∈ (⟨⟨N, Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals ↔
+      ((∃ P ∈ Pe, u ∈ Proc.vals P) ∨ (∃ P ∈ Pa, u ∈ Proc.vals P)) ∨ u ∈ csVals Γ := by
+  simp only [SymbConfig.vals, PreConfig.vals, Set.mem_union, Set.mem_iUnion₂,
+    Set.mem_ofPred_eq, exists_prop]
+
+
+/-! ## The invariant a run maintains -/
+
+section Invariant
+
+variable [DecidableEq (Sigma α)]
+
+/-- What a run maintains. Every node of every component of the configuration is an instance of
+a node of `D` under the substitution `σ` the run has accumulated; so is every node of a value
+`σ` assigns; `σ` touches only variables of `B`, has not yet touched the ones the configuration
+still binds, and does not mention them. -/
+structure Insts (B : Set (Sigma α)) (D : Set ((υ : S.Srt) × Term S α υ))
+    (σ : ∀ τ : S.Srt, α τ → Val S α ι τ) (J : SymbConfig S α ι) : Prop where
+  /-- The dag instantiated is finite. -/
+  finite : D.Finite
+  /-- And closed under subterms. -/
+  closed : ∀ p ∈ D, p.2.subterms ⊆ D
+  /-- Every node of the configuration is an instance. -/
+  nodes : ∀ i : ι, J.subtermsAt i ⊆ instancesAt σ i D
+  /-- The substitution only touches variables of `B`. -/
+  support : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∉ B → σ τ x = fun _ => Term.var x
+  /-- It has not touched the variables the configuration still binds. -/
+  unassigned : ∀ p ∈ J.config.boundVars, σ p.1 p.2 = fun _ => Term.var p.2
+  /-- And no value it assigns *elsewhere* mentions them. -/
+  avoids : ∀ p ∈ J.config.boundVars, ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ≠ p →
+      ∀ i : ι, p ∉ ((σ τ x) i).varFinset
+
+/-- A configuration whose values and binders are among those of another inherits the
+invariant. -/
+theorem Insts.mono {B : Set (Sigma α)} {D : Set ((υ : S.Srt) × Term S α υ)}
+    {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {J J' : SymbConfig S α ι} (hI : Insts B D σ J)
+    (hvals : J'.vals ⊆ J.vals) (hbound : J'.config.boundVars ⊆ J.config.boundVars) :
+    Insts B D σ J' := by
+  refine ⟨hI.finite, hI.closed, fun i q hq => ?_, hI.support,
+    fun p hp => hI.unassigned p (hbound hp),
+    fun p hp τ x hne i => hI.avoids p (hbound hp) τ x hne i⟩
+  rw [SymbConfig.subtermsAt, Set.mem_iUnion₂] at hq
+  obtain ⟨u, hu, hq⟩ := hq
+  exact hI.nodes i (Set.mem_biUnion (hvals hu) hq)
+
+theorem Insts.ofNodes {B : Set (Sigma α)}
+    {D : Set ((υ : S.Srt) × Term S α υ)} {σ : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {J J' : SymbConfig S α ι} (hI : Insts B D σ J)
+    (hnodes : ∀ i : ι, J'.subtermsAt i ⊆ instancesAt σ i D)
+    (hbound : J'.config.boundVars ⊆ J.config.boundVars) : Insts B D σ J' where
+  finite := hI.finite
+  closed := hI.closed
+  nodes := hnodes
+  support := hI.support
+  unassigned := fun p hp => hI.unassigned p (hbound hp)
+  avoids := fun p hp τ x hne i => hI.avoids p (hbound hp) τ x hne i
+
+/-- Adding nodes of their own to the dag instantiated. -/
+theorem Insts.union {B : Set (Sigma α)} {D : Set ((υ : S.Srt) × Term S α υ)}
+    {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {J : SymbConfig S α ι} (hI : Insts B D σ J)
+    {A : Set ((υ : S.Srt) × Term S α υ)} (hA : A.Finite)
+    (hAclosed : ∀ p ∈ A, p.2.subterms ⊆ D ∪ A) : Insts B (D ∪ A) σ J where
+  finite := hI.finite.union hA
+  closed := by
+    rintro p (hp | hp)
+    · exact (hI.closed p hp).trans Set.subset_union_left
+    · exact hAclosed p hp
+  nodes := fun i => (hI.nodes i).trans (instancesAt_mono Set.subset_union_left)
+  support := hI.support
+  unassigned := hI.unassigned
+  avoids := hI.avoids
+
+/-- **Substituting a value into an instance**: the nodes of the result are instances under the
+substitution extended at the variable consumed. -/
+theorem subterms_substVar_subset {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i : ι}
+    {D : Set ((υ : S.Srt) × Term S α υ)}
+    {υ₀ : S.Srt} {x : α υ₀} (hσx : σ υ₀ x = fun _ => Term.var x)
+    (havoid : ∀ (τ : S.Srt) (y : α τ), (⟨τ, y⟩ : Sigma α) ≠ ⟨υ₀, x⟩ →
+      (⟨υ₀, x⟩ : Sigma α) ∉ ((σ τ y) i).varFinset)
+    {τ : S.Srt} {u : Val S α ι τ} (hu : (u i).subterms ⊆ instancesAt σ i D)
+    {v : Val S α ι υ₀} (hv : (v i).subterms ⊆ instancesAt σ i D)
+    (hvx : (⟨υ₀, x⟩ : Sigma α) ∉ (v i).varFinset) :
+    ((u.substVar x v) i).subterms ⊆ instancesAt (updSubst σ x v) i D := by
+  intro r hr
+  have h1 : (u.substVar x v) i = (u i).subst (Term.substVar x (v i)) := rfl
+  rw [h1] at hr
+  rcases Term.subterms_subst (u i) (Term.substVar x (v i)) hr with hc | hc
+  · obtain ⟨p, hp, rfl⟩ := hc
+    exact mem_instancesAt_subst hσx havoid (hu hp)
+  · rw [Set.mem_iUnion₂] at hc
+    obtain ⟨y, hy, hr'⟩ := hc
+    by_cases hyx : y = (⟨υ₀, x⟩ : Sigma α)
+    · subst hyx
+      rw [Term.substVar_self] at hr'
+      exact mem_instancesAt_updSubst hσx (hv hr')
+        fun hc2 => hvx (Term.varFinset_subset_of_mem_subterms hr' hc2)
+    · rw [Term.substVar_of_ne _ _ _ hyx] at hr'
+      obtain rfl : r = ⟨y.1, Term.var y.2⟩ := hr'
+      refine mem_instancesAt_updSubst hσx (hu (Term.var_mem_subterms hy)) ?_
+      simp only [Term.varFinset_var, Finset.mem_singleton]
+      exact fun hc2 => hyx hc2.symm
+
+/-- Nodes that do not mention the variable being assigned stay instances. -/
+theorem subset_instancesAt_updSubst {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {i : ι}
+    {D : Set ((υ : S.Srt) × Term S α υ)} {υ₀ : S.Srt} {x : α υ₀} {v : Val S α ι υ₀}
+    (hσx : σ υ₀ x = fun _ => Term.var x) {τ : S.Srt} {t : Term S α τ}
+    (ht : t.subterms ⊆ instancesAt σ i D) (hx : (⟨υ₀, x⟩ : Sigma α) ∉ t.varFinset) :
+    t.subterms ⊆ instancesAt (updSubst σ x v) i D := fun _ hq =>
+  mem_instancesAt_updSubst hσx (ht hq) fun hc =>
+    hx (Term.varFinset_subset_of_mem_subterms hq hc)
+
+/-- The substitution a run starts with: the identity. -/
+def idVals : ∀ τ : S.Srt, α τ → Val S α ι τ := fun _ x => fun _ => Term.var x
+
+/-- **A configuration satisfies the invariant to begin with**: its own dag, instantiated by the
+identity, and its own binders for `B`. -/
+theorem insts_idVals [Finite ι] (J : SymbConfig S α ι) :
+    Insts J.config.boundVars J.subterms (idVals (S := S) (α := α) (ι := ι)) J where
+  finite := J.subterms_finite
+  closed := by
+    intro p hp r hr
+    rw [SymbConfig.subterms, Set.mem_iUnion] at hp
+    obtain ⟨i, hi⟩ := hp
+    rw [SymbConfig.subtermsAt, Set.mem_iUnion₂] at hi
+    obtain ⟨u, hu, hp⟩ := hi
+    exact Set.mem_iUnion.mpr ⟨i, Set.mem_biUnion hu (Term.subterms_subset hp hr)⟩
+  nodes := by
+    intro i q hq
+    refine ⟨q, J.subtermsAt_subset_subterms i hq, ?_⟩
+    have h1 : atIdx (idVals (S := S) (α := α) (ι := ι)) i = Term.idSubst := rfl
+    rw [h1, Term.subst_id]
+  support := fun _ _ _ => rfl
+  unassigned := fun _ _ => rfl
+  avoids := by
+    intro p _ τ x hne i
+    simp only [idVals, Term.varFinset_var, Finset.mem_singleton]
+    exact fun hc => hne hc.symm
+
+/-- The dag of a configuration satisfying the invariant is made of instances. -/
+theorem Insts.subterms_subset {B : Set (Sigma α)} {D : Set ((υ : S.Srt) × Term S α υ)}
+    {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {J : SymbConfig S α ι} (hI : Insts B D σ J) :
+    J.subterms ⊆ instances σ D := by
+  intro q hq
+  rw [SymbConfig.subterms, Set.mem_iUnion] at hq
+  obtain ⟨i, hi⟩ := hq
+  exact Set.mem_iUnion.mpr ⟨i, hI.nodes i hi⟩
+
+/-- **Hence it has at most one node per component and per node of the dag instantiated**. -/
+theorem Insts.ncard_subterms_le [Fintype ι] {B : Set (Sigma α)}
+    {D : Set ((υ : S.Srt) × Term S α υ)} {σ : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {J : SymbConfig S α ι} (hI : Insts B D σ J) :
+    J.subterms.ncard ≤ Fintype.card ι * D.ncard :=
+  le_trans (Set.ncard_le_ncard hI.subterms_subset (instances_finite hI.finite))
+    (ncard_instances_le σ hI.finite)
+
+end Invariant
+
+/-! ## Distinct binders -/
+
+/-- With distinct binders, a variable the acting process binds is bound by no other. -/
+theorem nodup_boundVars {N : ι → Finset S.Op} {P : Proc S α ι}
+    {Pe Pa : Multiset (Proc S α ι)}
+    (hnd : (⟨N, P ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVarsMs.Nodup) {p : Sigma α}
+    (hp : p ∈ P.boundVars) :
+    (∀ R ∈ Pe, p ∉ R.boundVars) ∧ ∀ R ∈ Pa, p ∉ R.boundVars := by
+  rw [PreConfig.boundVarsMs] at hnd
+  simp only [Multiset.cons_bind] at hnd
+  rw [Multiset.nodup_add] at hnd
+  obtain ⟨hAB, -, hABC⟩ := hnd
+  rw [Multiset.nodup_add] at hAB
+  obtain ⟨-, -, hAB'⟩ := hAB
+  have hpA : p ∈ P.boundVarsMs := Proc.mem_boundVarsMs.mpr hp
+  refine ⟨fun R hR hc => Multiset.disjoint_left.mp hAB' hpA
+      (Multiset.mem_bind.mpr ⟨R, hR, Proc.mem_boundVarsMs.mpr hc⟩), fun R hR hc => ?_⟩
+  exact Multiset.disjoint_left.mp hABC (Multiset.mem_add.mpr (Or.inl hpA))
+    (Multiset.mem_bind.mpr ⟨R, hR, Proc.mem_boundVarsMs.mpr hc⟩)
+
+/-- The acting process' own binders are distinct. -/
+theorem nodup_acting {N : ι → Finset S.Op} {P : Proc S α ι} {Pe Pa : Multiset (Proc S α ι)}
+    (hnd : (⟨N, P ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVarsMs.Nodup) : P.boundVarsMs.Nodup := by
+  rw [PreConfig.boundVarsMs] at hnd
+  simp only [Multiset.cons_bind] at hnd
+  exact (Multiset.nodup_add.mp (Multiset.nodup_add.mp hnd).1).1
+
+/-- A variable no process of a configuration binds is not one of its binders. -/
+theorem not_mem_boundVars_mk {N : ι → Finset S.Op} {Pe Pa : Multiset (Proc S α ι)}
+    {p : Sigma α} (hPe : ∀ R ∈ Pe, p ∉ R.boundVars) (hPa : ∀ R ∈ Pa, p ∉ R.boundVars) :
+    p ∉ (⟨N, Pe, Pa⟩ : PreConfig S α ι).boundVars := by
+  rw [← PreConfig.mem_boundVarsMs]
+  intro hc
+  rw [PreConfig.boundVarsMs] at hc
+  rcases Multiset.mem_add.mp hc with hc | hc
+  · obtain ⟨R, hR, hp⟩ := Multiset.mem_bind.mp hc
+    exact hPe R hR (Proc.mem_boundVarsMs.mp hp)
+  · obtain ⟨R, hR, hp⟩ := Multiset.mem_bind.mp hc
+    exact hPa R hR (Proc.mem_boundVarsMs.mp hp)
+
+section Nodup
+
+variable [DecidableEq (Sigma α)]
+
+/-- The variables of a value of an item are among those the item mentions. -/
+theorem Item.vars_of_mem_vals {it : Item S α ι} {u : (υ : S.Srt) × Val S α ι υ}
+    (hu : u ∈ it.vals) : Val.vars u.2 ⊆ Item.varSet it := by
+  cases it with
+  | pub w t =>
+    obtain rfl : u = ⟨_, t⟩ := hu
+    exact subset_rfl
+  | ded x => exact absurd hu (by simp [Item.vals])
+  | eq v w =>
+    rcases hu with rfl | rfl
+    · exact Set.subset_union_left
+    · exact Set.subset_union_right
+  | neq v w =>
+    rcases hu with rfl | rfl
+    · exact Set.subset_union_left
+    · exact Set.subset_union_right
+
+/-- In a well-formed configuration with distinct binders, a variable the acting process binds
+occurs in no value of the other processes, nor of the system. -/
+theorem not_mem_vars_of_binder [Kinds S] {N : ι → Finset S.Op} {P : Proc S α ι}
+    {Pe Pa : Multiset (Proc S α ι)} {Γ : CSystem S α ι}
+    (hwf : (⟨⟨N, P ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).WF)
+    (hnd : (⟨N, P ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVarsMs.Nodup)
+    {υ₀ : S.Srt} {x : α υ₀} (hx : (⟨υ₀, x⟩ : Sigma α) ∈ P.boundVars)
+    {r : (υ' : S.Srt) × Val S α ι υ'}
+    (hr : (∃ R ∈ Pe, r ∈ Proc.vals R) ∨ (∃ R ∈ Pa, r ∈ Proc.vals R) ∨ r ∈ csVals Γ) :
+    (⟨υ₀, x⟩ : Sigma α) ∉ Val.vars r.2 := by
+  have hxΓ : (⟨υ₀, x⟩ : Sigma α) ∉ csDed Γ := fun hc =>
+    hwf.bound _ (PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _) hx)
+      (csDed_subset_csBound _ hc)
+  obtain ⟨hPe, hPa⟩ := nodup_boundVars hnd hx
+  rcases hr with ⟨R, hR, hrR⟩ | ⟨R, hR, hrR⟩ | hrΓ
+  · intro hc
+    rcases Proc.vars_of_mem_vals hrR hc with hfv | hbv
+    · exact hxΓ (hwf.running R (Multiset.mem_cons_of_mem hR) hfv)
+    · exact hPe R hR hbv
+  · intro hc
+    rcases Proc.vars_of_mem_vals hrR hc with hfv | hbv
+    · exact hxΓ (hwf.waiting R hR hfv)
+    · exact hPa R hR hbv
+  · rw [csVals, Set.mem_iUnion₂] at hrΓ
+    obtain ⟨it, hit, hrit⟩ := hrΓ
+    intro hc
+    exact hxΓ (hwf.sys.varSet_subset it hit (Item.vars_of_mem_vals hrit hc))
+
+end Nodup
+
+section Step
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Op]
+
+/-- **The invariant is maintained**: a step instantiates the same dag, under the substitution
+extended at the variable it consumes, with at most two new nodes for the variables and names it
+introduces. -/
+theorem SymbTransition.insts {B : Set (Sigma α)} {D : Set ((υ : S.Srt) × Term S α υ)}
+    {σ : ∀ τ : S.Srt, α τ → Val S α ι τ} {J J' : SymbConfig S α ι}
+    (hstep : SymbTransition J J') (hwf : J.WF) (hnd : J.config.boundVarsMs.Nodup)
+    (hJB : J.config.boundVars ⊆ B)
+    (hfresh : ∀ p ∈ csBound J'.sys, p ∉ csBound J.sys → p ∉ B) (hI : Insts B D σ J) :
+    ∃ (σ' : ∀ τ : S.Srt, α τ → Val S α ι τ) (D' : Set ((υ : S.Srt) × Term S α υ)),
+      D ⊆ D' ∧ D'.ncard ≤ D.ncard + 2 ∧ Insts B D' σ' J' := by
+  have hbound := hstep.boundVars_subset
+  cases hstep with
+  | @nil N Pe Pa Γ =>
+    refine ⟨σ, D, subset_rfl, by omega, hI.mono (fun u hu => ?_) hbound⟩
+    rw [mem_vals_mk] at hu ⊢
+    rcases hu with (⟨R, hR, hu⟩ | ⟨R, hR, hu⟩) | hu
+    · exact Or.inl (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hu⟩)
+    · exact Or.inl (Or.inr ⟨R, hR, hu⟩)
+    · exact Or.inr hu
+  | @par N Pe Pa P Q Γ =>
+    refine ⟨σ, D, subset_rfl, by omega, hI.mono (fun u hu => ?_) hbound⟩
+    rw [mem_vals_mk] at hu ⊢
+    rcases hu with (⟨R, hR, hu⟩ | ⟨R, hR, hu⟩) | hu
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact Or.inl (Or.inl ⟨Proc.par R Q, Multiset.mem_cons_self _ _, Or.inl hu⟩)
+      · rcases Multiset.mem_cons.mp hR with rfl | hR
+        · exact Or.inl (Or.inl ⟨Proc.par P R, Multiset.mem_cons_self _ _, Or.inr hu⟩)
+        · exact Or.inl (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hu⟩)
+    · exact Or.inl (Or.inr ⟨R, hR, hu⟩)
+    · exact Or.inr hu
+  | @repl N Pe Pa P Γ =>
+    refine ⟨σ, D, subset_rfl, by omega, hI.mono (fun u hu => ?_) hbound⟩
+    rw [mem_vals_mk] at hu ⊢
+    rcases hu with (⟨R, hR, hu⟩ | ⟨R, hR, hu⟩) | hu
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact Or.inl (Or.inl ⟨Proc.repl R, Multiset.mem_cons_self _ _, hu⟩)
+      · rcases Multiset.mem_cons.mp hR with rfl | hR
+        · exact Or.inl (Or.inl ⟨Proc.repl P, Multiset.mem_cons_self _ _, hu⟩)
+        · exact Or.inl (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hu⟩)
+    · exact Or.inl (Or.inr ⟨R, hR, hu⟩)
+    · exact Or.inr hu
+  | @test_true N Pe Pa τ u v P Q Γ =>
+    refine ⟨σ, D, subset_rfl, by omega, hI.mono (fun r hr => ?_) hbound⟩
+    rw [mem_vals_mk] at hr ⊢
+    rcases hr with (⟨R, hR, hr⟩ | ⟨R, hR, hr⟩) | hr
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact Or.inl (Or.inl ⟨Proc.ite u v R Q, Multiset.mem_cons_self _ _,
+          Or.inr (Or.inr (Or.inl hr))⟩)
+      · exact Or.inl (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hr⟩)
+    · exact Or.inl (Or.inr ⟨R, hR, hr⟩)
+    · rw [csVals_append, csVals_singleton] at hr
+      rcases hr with hr | hr
+      · exact Or.inr hr
+      · refine Or.inl (Or.inl ⟨Proc.ite u v P Q, Multiset.mem_cons_self _ _, ?_⟩)
+        rcases hr with rfl | rfl
+        · exact Or.inl rfl
+        · exact Or.inr (Or.inl rfl)
+  | @test_false N Pe Pa τ u v P Q Γ =>
+    refine ⟨σ, D, subset_rfl, by omega, hI.mono (fun r hr => ?_) hbound⟩
+    rw [mem_vals_mk] at hr ⊢
+    rcases hr with (⟨R, hR, hr⟩ | ⟨R, hR, hr⟩) | hr
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact Or.inl (Or.inl ⟨Proc.ite u v P R, Multiset.mem_cons_self _ _,
+          Or.inr (Or.inr (Or.inr hr))⟩)
+      · exact Or.inl (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hr⟩)
+    · exact Or.inl (Or.inr ⟨R, hR, hr⟩)
+    · rw [csVals_append, csVals_singleton] at hr
+      rcases hr with hr | hr
+      · exact Or.inr hr
+      · refine Or.inl (Or.inl ⟨Proc.ite u v P Q, Multiset.mem_cons_self _ _, ?_⟩)
+        rcases hr with rfl | rfl
+        · exact Or.inl rfl
+        · exact Or.inr (Or.inl rfl)
+  | @wait N Pe Pa P Γ =>
+    refine ⟨σ, D, subset_rfl, by omega, hI.mono (fun u hu => ?_) hbound⟩
+    rw [mem_vals_mk] at hu ⊢
+    rcases hu with (⟨R, hR, hu⟩ | ⟨R, hR, hu⟩) | hu
+    · exact Or.inl (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hu⟩)
+    · rcases Multiset.mem_cons.mp hR with rfl | hR
+      · exact Or.inl (Or.inl ⟨Proc.wait R, Multiset.mem_cons_self _ _, hu⟩)
+      · exact Or.inl (Or.inr ⟨R, hR, hu⟩)
+    · exact Or.inr hu
+  | @next N Pe Pa Γ hPa =>
+    refine ⟨σ, D, subset_rfl, by omega, hI.mono (fun u hu => ?_) hbound⟩
+    rw [mem_vals_mk] at hu ⊢
+    rcases hu with (⟨R, hR, hu⟩ | ⟨R, hR, hu⟩) | hu
+    · exact Or.inl (Or.inr ⟨R, hR, hu⟩)
+    · exact absurd hR (by simp)
+    · exact Or.inr hu
+  | @comm N Pe Pa τ υ u v x t P Q Γ =>
+    have hxP0 : (⟨υ, x⟩ : Sigma α) ∈ (Proc.input u x P).boundVars := by
+      rw [Proc.boundVars]; exact Set.mem_insert _ _
+    have hxb : (⟨υ, x⟩ : Sigma α) ∈
+        (⟨N, Proc.input u x P ::ₘ Proc.output v t Q ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVars :=
+      PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _) hxP0
+    have hσx : σ υ x = fun _ => Term.var x := hI.unassigned _ hxb
+    have havoid : ∀ (τ' : S.Srt) (w : α τ'), (⟨τ', w⟩ : Sigma α) ≠ ⟨υ, x⟩ → ∀ i : ι,
+        (⟨υ, x⟩ : Sigma α) ∉ ((σ τ' w) i).varFinset :=
+      fun τ' w hne i => hI.avoids _ hxb τ' w hne i
+    have hxP : (⟨υ, x⟩ : Sigma α) ∉ P.boundVars := by
+      have h1 := nodup_acting hnd
+      rw [Proc.boundVarsMs, Multiset.nodup_cons] at h1
+      simpa using h1.1
+    obtain ⟨hPe, hPa⟩ := nodup_boundVars hnd hxP0
+    have hvalJ : ∀ (r : (υ' : S.Srt) × Val S α ι υ') (i : ι),
+        r ∈ (⟨⟨N, Proc.input u x P ::ₘ Proc.output v t Q ::ₘ Pe, Pa⟩, Γ⟩ :
+          SymbConfig S α ι).vals → (r.2 i).subterms ⊆ instancesAt σ i D :=
+      fun r i hr q hq => hI.nodes i (Set.mem_biUnion hr hq)
+    have hother : ∀ r : (υ' : S.Srt) × Val S α ι υ',
+        ((∃ R ∈ Proc.output v t Q ::ₘ Pe, r ∈ Proc.vals R) ∨
+          (∃ R ∈ Pa, r ∈ Proc.vals R) ∨ r ∈ csVals Γ) →
+        (⟨υ, x⟩ : Sigma α) ∉ Val.vars r.2 :=
+      fun r hr => not_mem_vars_of_binder hwf hnd hxP0 hr
+    have htvals : (⟨υ, t⟩ : (υ' : S.Srt) × Val S α ι υ') ∈ Proc.vals (Proc.output v t Q) := by
+      rw [Proc.vals]; exact Set.mem_insert_of_mem _ (Set.mem_insert _ _)
+    have htJ : (⟨υ, t⟩ : (υ' : S.Srt) × Val S α ι υ') ∈
+        (⟨⟨N, Proc.input u x P ::ₘ Proc.output v t Q ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals :=
+      mem_vals_mk.mpr (Or.inl (Or.inl ⟨Proc.output v t Q,
+        Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _), htvals⟩))
+    have hxt : (⟨υ, x⟩ : Sigma α) ∉ Val.vars t :=
+      hother _ (Or.inl ⟨Proc.output v t Q, Multiset.mem_cons_self _ _, htvals⟩)
+    have hxu : (⟨υ, x⟩ : Sigma α) ∉ Val.vars u := by
+      intro hc
+      refine hwf.bound _ hxb (csDed_subset_csBound _
+        (hwf.running _ (Multiset.mem_cons_self _ _) ?_))
+      rw [Proc.freeVars]
+      exact Or.inl hc
+    have hfvt : Val.vars t ⊆ (Proc.output v t Q).freeVars := by
+      rw [Proc.freeVars]
+      exact Set.subset_union_right.trans Set.subset_union_left
+    have hxQ : (⟨υ, x⟩ : Sigma α) ∉ Q.boundVars := by
+      have h1 := hPe _ (Multiset.mem_cons_self (Proc.output v t Q) Pe)
+      rwa [Proc.boundVars] at h1
+    have hxJ' : (⟨υ, x⟩ : Sigma α) ∉
+        (⟨N, P.substVar x t ::ₘ Q ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVars := by
+      refine not_mem_boundVars_mk (fun R hR => ?_) hPa
+      rcases Multiset.mem_cons.mp hR with rfl | hR
+      · rw [Proc.boundVars_substVar]; exact hxP
+      · rcases Multiset.mem_cons.mp hR with rfl | hR
+        · exact hxQ
+        · exact hPe R (Multiset.mem_cons_of_mem hR)
+    refine ⟨updSubst σ x t, D, subset_rfl, by omega, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · exact hI.finite
+    · exact hI.closed
+    · -- every node of the new configuration is an instance under the extended substitution
+      intro i q hq
+      rw [SymbConfig.subtermsAt, Set.mem_iUnion₂] at hq
+      obtain ⟨r, hr, hq⟩ := hq
+      have hkeep : ∀ r' ∈ (⟨⟨N, Proc.input u x P ::ₘ Proc.output v t Q ::ₘ Pe, Pa⟩, Γ⟩ :
+          SymbConfig S α ι).vals, (⟨υ, x⟩ : Sigma α) ∉ Val.vars r'.2 →
+          q ∈ (r'.2 i).subterms → q ∈ instancesAt (updSubst σ x t) i D :=
+        fun r' hr' hx' hq' => subset_instancesAt_updSubst hσx (hvalJ r' i hr')
+          (fun hc => hx' (Val.mem_vars_of_mem_varFinset hc)) hq'
+      rw [mem_vals_mk] at hr
+      rcases hr with (⟨R, hR, hr⟩ | ⟨R, hR, hr⟩) | hr
+      · rcases Multiset.mem_cons.mp hR with rfl | hR
+        · obtain ⟨r₀, hr₀, rfl⟩ := Proc.mem_vals_substVar hxP hr
+          have hr₀J : r₀ ∈ (⟨⟨N, Proc.input u x P ::ₘ Proc.output v t Q ::ₘ Pe, Pa⟩, Γ⟩ :
+              SymbConfig S α ι).vals :=
+            mem_vals_mk.mpr (Or.inl (Or.inl ⟨Proc.input u x P, Multiset.mem_cons_self _ _, by
+              rw [Proc.vals]; exact Set.mem_insert_of_mem _ hr₀⟩))
+          exact subterms_substVar_subset hσx (fun τ' w hne => havoid τ' w hne i) (hvalJ r₀ i hr₀J)
+            (hvalJ _ i htJ) (fun hc => hxt (Val.mem_vars_of_mem_varFinset hc)) hq
+        · rcases Multiset.mem_cons.mp hR with rfl | hR
+          · have hrQ : r ∈ Proc.vals (Proc.output v t R) := by
+              rw [Proc.vals]
+              exact Set.mem_insert_of_mem _ (Set.mem_insert_of_mem _ hr)
+            exact hkeep r (mem_vals_mk.mpr (Or.inl (Or.inl ⟨Proc.output v t R,
+              Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _), hrQ⟩)))
+              (hother r (Or.inl ⟨Proc.output v t R, Multiset.mem_cons_self _ _, hrQ⟩)) hq
+          · exact hkeep r (mem_vals_mk.mpr (Or.inl (Or.inl ⟨R,
+              Multiset.mem_cons_of_mem (Multiset.mem_cons_of_mem hR), hr⟩)))
+              (hother r (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hr⟩)) hq
+      · exact hkeep r (mem_vals_mk.mpr (Or.inl (Or.inr ⟨R, hR, hr⟩)))
+          (hother r (Or.inr (Or.inl ⟨R, hR, hr⟩))) hq
+      · rw [csVals_append, csVals_singleton] at hr
+        rcases hr with hr | hr
+        · exact hkeep r (mem_vals_mk.mpr (Or.inr hr)) (hother r (Or.inr (Or.inr hr))) hq
+        · rw [Item.vals] at hr
+          rcases hr with rfl | rfl
+          · exact hkeep _ (mem_vals_mk.mpr (Or.inl (Or.inl ⟨Proc.input u x P,
+              Multiset.mem_cons_self _ _, by rw [Proc.vals]; exact Set.mem_insert _ _⟩)))
+              hxu hq
+          · have hrv : (⟨τ, v⟩ : (υ' : S.Srt) × Val S α ι υ') ∈
+                Proc.vals (Proc.output v t Q) := by
+              rw [Proc.vals]; exact Set.mem_insert _ _
+            exact hkeep _ (mem_vals_mk.mpr (Or.inl (Or.inl ⟨Proc.output v t Q,
+              Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _), hrv⟩)))
+              (hother _ (Or.inl ⟨Proc.output v t Q, Multiset.mem_cons_self _ _, hrv⟩)) hq
+    · -- the substitution still touches only variables of `B`
+      intro τ' w hw
+      by_cases hwx : (⟨τ', w⟩ : Sigma α) = ⟨υ, x⟩
+      · refine absurd ?_ hw
+        rw [hwx]
+        exact hJB hxb
+      · rw [updSubst_of_ne _ _ _ _ hwx]
+        exact hI.support τ' w hw
+    · -- it has not touched the variables the new configuration still binds
+      intro q hq
+      have hqx : (⟨q.1, q.2⟩ : Sigma α) ≠ ⟨υ, x⟩ := fun hc => hxJ' (hc ▸ hq)
+      rw [updSubst_of_ne _ _ _ _ hqx]
+      exact hI.unassigned q (hbound hq)
+    · -- and no value it assigns elsewhere mentions them
+      intro q hq τ' w hne i
+      by_cases hwx : (⟨τ', w⟩ : Sigma α) = ⟨υ, x⟩
+      · obtain ⟨rfl, hq'⟩ := Sigma.ext_iff.mp hwx
+        obtain rfl := eq_of_heq hq'
+        rw [updSubst_self]
+        intro hc
+        exact hwf.bound q (hbound hq) (csDed_subset_csBound _
+          (hwf.running _ (Multiset.mem_cons_of_mem (Multiset.mem_cons_self _ _))
+            (hfvt (Val.mem_vars_of_mem_varFinset hc))))
+      · rw [updSubst_of_ne _ _ _ _ hwx]
+        exact hI.avoids q (hbound hq) τ' w hne i
+  | @new N Pe Pa τ x P Γ n hn hτ hfr =>
+    have hxP0 : (⟨τ, x⟩ : Sigma α) ∈ (Proc.new x P).boundVars := by
+      rw [Proc.boundVars]; exact Set.mem_insert _ _
+    have hxb : (⟨τ, x⟩ : Sigma α) ∈
+        (⟨N, Proc.new x P ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVars :=
+      PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _) hxP0
+    have hσx : σ τ x = fun _ => Term.var x := hI.unassigned _ hxb
+    have havoid : ∀ (τ' : S.Srt) (w : α τ'), (⟨τ', w⟩ : Sigma α) ≠ ⟨τ, x⟩ → ∀ i : ι,
+        (⟨τ, x⟩ : Sigma α) ∉ ((σ τ' w) i).varFinset :=
+      fun τ' w hne i => hI.avoids _ hxb τ' w hne i
+    have hxP : (⟨τ, x⟩ : Sigma α) ∉ P.boundVars := by
+      have h1 := nodup_acting hnd
+      rw [Proc.boundVarsMs, Multiset.nodup_cons] at h1
+      simpa using h1.1
+    obtain ⟨hPe, hPa⟩ := nodup_boundVars hnd hxP0
+    -- the one new node is the name itself
+    have hname : ∀ q ∈ ({⟨τ, nameTerm (α := α) hn hτ⟩} : Set ((υ : S.Srt) × Term S α υ)),
+        q.2.subterms ⊆ D ∪ {⟨τ, nameTerm (α := α) hn hτ⟩} := by
+      rintro q rfl r hr
+      rw [nameTerm, subterms_constTerm] at hr
+      obtain rfl : r = ⟨τ, constTerm (Kinds.nm_arity n hn) hτ⟩ := hr
+      exact Or.inr rfl
+    have hIu := hI.union (Set.finite_singleton
+      (⟨τ, nameTerm (α := α) hn hτ⟩ : (υ : S.Srt) × Term S α υ)) hname
+    have hnameInst : ∀ i : ι, (nameTerm (α := α) hn hτ : Term S α τ).subterms ⊆
+        instancesAt σ i (D ∪ {⟨τ, nameTerm (α := α) hn hτ⟩}) := by
+      intro i r hr
+      rw [nameTerm, subterms_constTerm] at hr
+      obtain rfl : r = ⟨τ, constTerm (Kinds.nm_arity n hn) hτ⟩ := hr
+      refine ⟨⟨τ, nameTerm (α := α) hn hτ⟩, Or.inr rfl, ?_⟩
+      simp only [nameTerm, constTerm_subst]
+    have hxname : (⟨τ, x⟩ : Sigma α) ∉ (nameTerm (α := α) hn hτ : Term S α τ).varFinset := by
+      simp [varFinset_nameTerm]
+    have hvalJ : ∀ (r : (υ' : S.Srt) × Val S α ι υ') (i : ι),
+        r ∈ (⟨⟨N, Proc.new x P ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals →
+        (r.2 i).subterms ⊆ instancesAt σ i (D ∪ {⟨τ, nameTerm (α := α) hn hτ⟩}) :=
+      fun r i hr q hq => hIu.nodes i (Set.mem_biUnion hr hq)
+    have hother : ∀ r : (υ' : S.Srt) × Val S α ι υ',
+        ((∃ R ∈ Pe, r ∈ Proc.vals R) ∨ (∃ R ∈ Pa, r ∈ Proc.vals R) ∨ r ∈ csVals Γ) →
+        (⟨τ, x⟩ : Sigma α) ∉ Val.vars r.2 :=
+      fun r hr => not_mem_vars_of_binder hwf hnd hxP0 hr
+    have hxJ' : (⟨τ, x⟩ : Sigma α) ∉ (⟨fun i => insert n (N i),
+        P.substVar x (fun _ => nameTerm hn hτ) ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVars := by
+      refine not_mem_boundVars_mk (fun R hR => ?_) hPa
+      rcases Multiset.mem_cons.mp hR with rfl | hR
+      · rw [Proc.boundVars_substVar]; exact hxP
+      · exact hPe R hR
+    refine ⟨updSubst σ x (fun _ => nameTerm hn hτ), D ∪ {⟨τ, nameTerm (α := α) hn hτ⟩},
+      Set.subset_union_left, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · refine le_trans (Set.ncard_union_le _ _) ?_
+      simp
+    · exact hIu.finite
+    · exact hIu.closed
+    · -- every node of the new configuration is an instance
+      intro i q hq
+      rw [SymbConfig.subtermsAt, Set.mem_iUnion₂] at hq
+      obtain ⟨r, hr, hq⟩ := hq
+      have hkeep : ∀ r' ∈ (⟨⟨N, Proc.new x P ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals,
+          (⟨τ, x⟩ : Sigma α) ∉ Val.vars r'.2 → q ∈ (r'.2 i).subterms →
+          q ∈ instancesAt (updSubst σ x (fun _ => nameTerm hn hτ)) i
+            (D ∪ {⟨τ, nameTerm (α := α) hn hτ⟩}) :=
+        fun r' hr' hx' hq' => subset_instancesAt_updSubst hσx (hvalJ r' i hr')
+          (fun hc => hx' (Val.mem_vars_of_mem_varFinset hc)) hq'
+      rw [mem_vals_mk] at hr
+      rcases hr with (⟨R, hR, hr⟩ | ⟨R, hR, hr⟩) | hr
+      · rcases Multiset.mem_cons.mp hR with rfl | hR
+        · obtain ⟨r₀, hr₀, rfl⟩ := Proc.mem_vals_substVar hxP hr
+          have hr₀J : r₀ ∈ (⟨⟨N, Proc.new x P ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals :=
+            mem_vals_mk.mpr (Or.inl (Or.inl ⟨Proc.new x P, Multiset.mem_cons_self _ _, by
+              rw [Proc.vals]; exact hr₀⟩))
+          exact subterms_substVar_subset hσx (fun τ' w hne => havoid τ' w hne i) (hvalJ r₀ i hr₀J)
+            (hnameInst i) hxname hq
+        · exact hkeep r (mem_vals_mk.mpr (Or.inl (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hr⟩)))
+            (hother r (Or.inl ⟨R, hR, hr⟩)) hq
+      · exact hkeep r (mem_vals_mk.mpr (Or.inl (Or.inr ⟨R, hR, hr⟩)))
+          (hother r (Or.inr (Or.inl ⟨R, hR, hr⟩))) hq
+      · exact hkeep r (mem_vals_mk.mpr (Or.inr hr)) (hother r (Or.inr (Or.inr hr))) hq
+    · -- the substitution still touches only variables of `B`
+      intro τ' w hw
+      by_cases hwx : (⟨τ', w⟩ : Sigma α) = ⟨τ, x⟩
+      · refine absurd ?_ hw
+        rw [hwx]
+        exact hJB hxb
+      · rw [updSubst_of_ne _ _ _ _ hwx]
+        exact hI.support τ' w hw
+    · -- it has not touched the variables the new configuration still binds
+      intro q hq
+      have hqx : (⟨q.1, q.2⟩ : Sigma α) ≠ ⟨τ, x⟩ := fun hc => hxJ' (hc ▸ hq)
+      rw [updSubst_of_ne _ _ _ _ hqx]
+      exact hI.unassigned q (hbound hq)
+    · -- and no value it assigns elsewhere mentions them
+      intro q hq τ' w hne i
+      by_cases hwx : (⟨τ', w⟩ : Sigma α) = ⟨τ, x⟩
+      · obtain ⟨rfl, hq'⟩ := Sigma.ext_iff.mp hwx
+        obtain rfl := eq_of_heq hq'
+        rw [updSubst_self]
+        simp [varFinset_nameTerm]
+      · rw [updSubst_of_ne _ _ _ _ hwx]
+        exact hI.avoids q (hbound hq) τ' w hne i
+  | @recv N Pe Pa τ υ u x y z P Γ hy hz hyz hyb hzb =>
+    have hxP0 : (⟨υ, x⟩ : Sigma α) ∈ (Proc.input u x P).boundVars := by
+      rw [Proc.boundVars]; exact Set.mem_insert _ _
+    have hxb : (⟨υ, x⟩ : Sigma α) ∈
+        (⟨N, Proc.input u x P ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVars :=
+      PreConfig.mem_boundVars_running (Multiset.mem_cons_self _ _) hxP0
+    have hσx : σ υ x = fun _ => Term.var x := hI.unassigned _ hxb
+    have havoid : ∀ (τ' : S.Srt) (w : α τ'), (⟨τ', w⟩ : Sigma α) ≠ ⟨υ, x⟩ → ∀ i : ι,
+        (⟨υ, x⟩ : Sigma α) ∉ ((σ τ' w) i).varFinset :=
+      fun τ' w hne i => hI.avoids _ hxb τ' w hne i
+    have hxP : (⟨υ, x⟩ : Sigma α) ∉ P.boundVars := by
+      have h1 := nodup_acting hnd
+      rw [Proc.boundVarsMs, Multiset.nodup_cons] at h1
+      simpa using h1.1
+    obtain ⟨hPe, hPa⟩ := nodup_boundVars hnd hxP0
+    -- the attacker's message and channel are two new nodes, and they are fresh
+    have hyB : (⟨υ, y⟩ : Sigma α) ∉ B := by
+      refine hfresh _ ?_ hy
+      rw [csBound_append]
+      exact Or.inr (List.mem_map.mpr ⟨Item.ded y, by simp, rfl⟩)
+    have hzB : (⟨τ, z⟩ : Sigma α) ∉ B := by
+      refine hfresh _ ?_ hz
+      rw [csBound_append]
+      exact Or.inr (List.mem_map.mpr ⟨Item.ded z, by simp, rfl⟩)
+    have hσy : σ υ y = fun _ => Term.var y := hI.support υ y hyB
+    have hσz : σ τ z = fun _ => Term.var z := hI.support τ z hzB
+    have hatom : ∀ q ∈ ({⟨υ, Term.var y⟩, ⟨τ, Term.var z⟩} : Set ((ν : S.Srt) × Term S α ν)),
+        q.2.subterms ⊆ D ∪ {⟨υ, Term.var y⟩, ⟨τ, Term.var z⟩} := by
+      rintro q (rfl | rfl) r hr
+      · obtain rfl : r = ⟨υ, Term.var y⟩ := hr
+        exact Or.inr (Set.mem_insert _ _)
+      · obtain rfl : r = ⟨τ, Term.var z⟩ := hr
+        exact Or.inr (Set.mem_insert_of_mem _ rfl)
+    have hIu := hI.union ((Set.finite_singleton
+      (⟨τ, Term.var z⟩ : (ν : S.Srt) × Term S α ν)).insert _) hatom
+    have hyInst : ∀ i : ι, (Term.var y : Term S α υ).subterms ⊆
+        instancesAt σ i (D ∪ {⟨υ, Term.var y⟩, ⟨τ, Term.var z⟩}) := by
+      intro i r hr
+      obtain rfl : r = ⟨υ, Term.var y⟩ := hr
+      refine ⟨⟨υ, Term.var y⟩, Or.inr (Set.mem_insert _ _), ?_⟩
+      simp only [atIdx, Term.subst_var, hσy]
+    have hzInst : ∀ i : ι, (Term.var z : Term S α τ).subterms ⊆
+        instancesAt σ i (D ∪ {⟨υ, Term.var y⟩, ⟨τ, Term.var z⟩}) := by
+      intro i r hr
+      obtain rfl : r = ⟨τ, Term.var z⟩ := hr
+      refine ⟨⟨τ, Term.var z⟩, Or.inr (Set.mem_insert_of_mem _ rfl), ?_⟩
+      simp only [atIdx, Term.subst_var, hσz]
+    have hxy : (⟨υ, x⟩ : Sigma α) ∉ (Term.var y : Term S α υ).varFinset := by
+      rw [Term.varFinset_var, Finset.mem_singleton]
+      exact fun hc => hyb (by rw [← hc]; exact hxb)
+    have hxz : (⟨υ, x⟩ : Sigma α) ∉ (Term.var z : Term S α τ).varFinset := by
+      rw [Term.varFinset_var, Finset.mem_singleton]
+      exact fun hc => hzb (by rw [← hc]; exact hxb)
+    have hxu : (⟨υ, x⟩ : Sigma α) ∉ Val.vars u := by
+      intro hc
+      refine hwf.bound _ hxb (csDed_subset_csBound _
+        (hwf.running _ (Multiset.mem_cons_self _ _) ?_))
+      rw [Proc.freeVars]
+      exact Or.inl hc
+    have hvalJ : ∀ (r : (υ' : S.Srt) × Val S α ι υ') (i : ι),
+        r ∈ (⟨⟨N, Proc.input u x P ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals →
+        (r.2 i).subterms ⊆ instancesAt σ i (D ∪ {⟨υ, Term.var y⟩, ⟨τ, Term.var z⟩}) :=
+      fun r i hr q hq => hIu.nodes i (Set.mem_biUnion hr hq)
+    have hother : ∀ r : (υ' : S.Srt) × Val S α ι υ',
+        ((∃ R ∈ Pe, r ∈ Proc.vals R) ∨ (∃ R ∈ Pa, r ∈ Proc.vals R) ∨ r ∈ csVals Γ) →
+        (⟨υ, x⟩ : Sigma α) ∉ Val.vars r.2 :=
+      fun r hr => not_mem_vars_of_binder hwf hnd hxP0 hr
+    have hxJ' : (⟨υ, x⟩ : Sigma α) ∉ (⟨N,
+        P.substVar x (fun _ => Term.var y) ::ₘ Pe, Pa⟩ : PreConfig S α ι).boundVars := by
+      refine not_mem_boundVars_mk (fun R hR => ?_) hPa
+      rcases Multiset.mem_cons.mp hR with rfl | hR
+      · rw [Proc.boundVars_substVar]; exact hxP
+      · exact hPe R hR
+    refine ⟨updSubst σ x (fun _ => Term.var y), D ∪ {⟨υ, Term.var y⟩, ⟨τ, Term.var z⟩},
+      Set.subset_union_left, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · refine le_trans (Set.ncard_union_le _ _) ?_
+      have h2 : ({⟨υ, Term.var y⟩, ⟨τ, Term.var z⟩} :
+          Set ((ν : S.Srt) × Term S α ν)).ncard ≤ 2 :=
+        le_trans (Set.ncard_insert_le _ _) (by simp)
+      omega
+    · exact hIu.finite
+    · exact hIu.closed
+    · -- every node of the new configuration is an instance
+      intro i q hq
+      rw [SymbConfig.subtermsAt, Set.mem_iUnion₂] at hq
+      obtain ⟨r, hr, hq⟩ := hq
+      have hkeep : ∀ r' ∈ (⟨⟨N, Proc.input u x P ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals,
+          (⟨υ, x⟩ : Sigma α) ∉ Val.vars r'.2 → q ∈ (r'.2 i).subterms →
+          q ∈ instancesAt (updSubst σ x (fun _ => Term.var y)) i
+            (D ∪ {⟨υ, Term.var y⟩, ⟨τ, Term.var z⟩}) :=
+        fun r' hr' hx' hq' => subset_instancesAt_updSubst hσx (hvalJ r' i hr')
+          (fun hc => hx' (Val.mem_vars_of_mem_varFinset hc)) hq'
+      rw [mem_vals_mk] at hr
+      rcases hr with (⟨R, hR, hr⟩ | ⟨R, hR, hr⟩) | hr
+      · rcases Multiset.mem_cons.mp hR with rfl | hR
+        · obtain ⟨r₀, hr₀, rfl⟩ := Proc.mem_vals_substVar hxP hr
+          have hr₀J : r₀ ∈ (⟨⟨N, Proc.input u x P ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals :=
+            mem_vals_mk.mpr (Or.inl (Or.inl ⟨Proc.input u x P, Multiset.mem_cons_self _ _, by
+              rw [Proc.vals]; exact Set.mem_insert_of_mem _ hr₀⟩))
+          exact subterms_substVar_subset hσx (fun τ' w hne => havoid τ' w hne i) (hvalJ r₀ i hr₀J)
+            (hyInst i) hxy hq
+        · exact hkeep r (mem_vals_mk.mpr (Or.inl (Or.inl ⟨R, Multiset.mem_cons_of_mem hR, hr⟩)))
+            (hother r (Or.inl ⟨R, hR, hr⟩)) hq
+      · exact hkeep r (mem_vals_mk.mpr (Or.inl (Or.inr ⟨R, hR, hr⟩)))
+          (hother r (Or.inr (Or.inl ⟨R, hR, hr⟩))) hq
+      · rw [csVals_append, csVals_cons, csVals_cons, csVals_singleton] at hr
+        rcases hr with hr | hr
+        · exact hkeep r (mem_vals_mk.mpr (Or.inr hr)) (hother r (Or.inr (Or.inr hr))) hq
+        · rcases hr with hr | hr
+          · exact absurd hr (by simp [Item.vals])
+          · rcases hr with hr | hr
+            · exact absurd hr (by simp [Item.vals])
+            · rw [Item.vals] at hr
+              rcases hr with rfl | rfl
+              · exact subset_instancesAt_updSubst hσx (hzInst i) hxz hq
+              · exact hkeep _ (mem_vals_mk.mpr (Or.inl (Or.inl ⟨Proc.input u x P,
+                  Multiset.mem_cons_self _ _, by rw [Proc.vals]; exact Set.mem_insert _ _⟩)))
+                  hxu hq
+    · -- the substitution still touches only variables of `B`
+      intro τ' w hw
+      by_cases hwx : (⟨τ', w⟩ : Sigma α) = ⟨υ, x⟩
+      · refine absurd ?_ hw
+        rw [hwx]
+        exact hJB hxb
+      · rw [updSubst_of_ne _ _ _ _ hwx]
+        exact hI.support τ' w hw
+    · -- it has not touched the variables the new configuration still binds
+      intro q hq
+      have hqx : (⟨q.1, q.2⟩ : Sigma α) ≠ ⟨υ, x⟩ := fun hc => hxJ' (hc ▸ hq)
+      rw [updSubst_of_ne _ _ _ _ hqx]
+      exact hI.unassigned q (hbound hq)
+    · -- and no value it assigns elsewhere mentions them
+      intro q hq τ' w hne i
+      by_cases hwx : (⟨τ', w⟩ : Sigma α) = ⟨υ, x⟩
+      · obtain ⟨rfl, hq'⟩ := Sigma.ext_iff.mp hwx
+        obtain rfl := eq_of_heq hq'
+        rw [updSubst_self, Term.varFinset_var, Finset.mem_singleton]
+        exact fun hc => hyb (by rw [← hc]; exact hbound hq)
+      · rw [updSubst_of_ne _ _ _ _ hwx]
+        exact hI.avoids q (hbound hq) τ' w hne i
+  | @send N Pe Pa τ υ u t z w Q Γ hz hw hzw hzb hwb =>
+    have hzB : (⟨τ, z⟩ : Sigma α) ∉ B := by
+      refine hfresh _ ?_ hz
+      rw [csBound_append]
+      exact Or.inr (List.mem_map.mpr ⟨Item.ded z, by simp, rfl⟩)
+    have hσz : σ τ z = fun _ => Term.var z := hI.support τ z hzB
+    have hatom : ∀ q ∈ ({⟨τ, Term.var z⟩} : Set ((υ' : S.Srt) × Term S α υ')),
+        (q.2).subterms ⊆ D ∪ {⟨τ, Term.var z⟩} := by
+      rintro q rfl r hr
+      obtain rfl : r = ⟨τ, Term.var z⟩ := hr
+      exact Or.inr rfl
+    refine ⟨σ, D ∪ {⟨τ, Term.var z⟩}, Set.subset_union_left, ?_, ?_⟩
+    · refine le_trans (Set.ncard_union_le _ _) ?_
+      simp
+    · have hI' := hI.union (Set.finite_singleton
+        (⟨τ, Term.var z⟩ : (υ' : S.Srt) × Term S α υ')) hatom
+      refine hI'.ofNodes (fun i q hq => ?_) hbound
+      rw [SymbConfig.subtermsAt, Set.mem_iUnion₂] at hq
+      obtain ⟨r, hr, hq⟩ := hq
+      rw [mem_vals_mk] at hr
+      have hold : r ∈ (⟨⟨N, Proc.output u t Q ::ₘ Pe, Pa⟩, Γ⟩ : SymbConfig S α ι).vals →
+          q ∈ instancesAt σ i (D ∪ {⟨τ, Term.var z⟩}) :=
+        fun hr' => hI'.nodes i (Set.mem_biUnion hr' hq)
+      rcases hr with (⟨R, hR, hr⟩ | ⟨R, hR, hr⟩) | hr
+      · rcases Multiset.mem_cons.mp hR with rfl | hR
+        · exact hold (mem_vals_mk.mpr (Or.inl (Or.inl
+            ⟨Proc.output u t R, Multiset.mem_cons_self _ _, Or.inr (Or.inr hr)⟩)))
+        · exact hold (mem_vals_mk.mpr (Or.inl (Or.inl
+            ⟨R, Multiset.mem_cons_of_mem hR, hr⟩)))
+      · exact hold (mem_vals_mk.mpr (Or.inl (Or.inr ⟨R, hR, hr⟩)))
+      · rw [csVals_append, csVals_cons, csVals_cons, csVals_singleton] at hr
+        rcases hr with hr | hr
+        · exact hold (mem_vals_mk.mpr (Or.inr hr))
+        · rcases hr with hr | hr
+          · exact absurd hr (by simp [Item.vals])
+          · rcases hr with hr | hr
+            · rcases hr with rfl | rfl
+              · obtain rfl : q = ⟨τ, Term.var z⟩ := hq
+                refine ⟨⟨τ, Term.var z⟩, Or.inr rfl, ?_⟩
+                simp only [atIdx, Term.subst_var, hσz]
+              · exact hold (mem_vals_mk.mpr (Or.inl (Or.inl
+                  ⟨Proc.output u t Q, Multiset.mem_cons_self _ _, Or.inl rfl⟩)))
+            · obtain rfl : r = ⟨υ, t⟩ := hr
+              exact hold (mem_vals_mk.mpr (Or.inl (Or.inl
+                ⟨Proc.output u t Q, Multiset.mem_cons_self _ _, Or.inr (Or.inl rfl)⟩)))
+
+/-- **The invariant along a whole run**: the dag instantiated grows by at most two nodes per
+step. The hypothesis on the run is that the variables it introduces avoid the binders of its
+first configuration, which Lemma 3.16 always allows (`exists_fresh_steps`). -/
+theorem SymbSteps.insts : ∀ {n : Nat} {J J' : SymbConfig S α ι} {B : Set (Sigma α)}
+    {D : Set ((υ : S.Srt) × Term S α υ)} {σ : ∀ τ : S.Srt, α τ → Val S α ι τ},
+    SymbSteps n J J' → J.WF → J.config.NoRepl → J.config.boundVarsMs.Nodup →
+      J.config.boundVars ⊆ B → AvoidsNew B J J' → Insts B D σ J →
+      ∃ (σ' : ∀ τ : S.Srt, α τ → Val S α ι τ) (D' : Set ((υ : S.Srt) × Term S α υ)),
+        D ⊆ D' ∧ D'.ncard ≤ D.ncard + 2 * n ∧ Insts B D' σ' J'
+  | 0, _, _, _, D, σ, hsteps, _, _, _, _, _, hI =>
+    ⟨σ, D, subset_rfl, by omega, hsteps ▸ hI⟩
+  | n + 1, J, J', B, D, σ, ⟨J₁, hstep, hrest⟩, hwf, hnr, hnd, hJB, havoid, hI => by
+    have hfresh : ∀ p ∈ csBound J₁.sys, p ∉ csBound J.sys → p ∉ B :=
+      fun p hp hp' => havoid p (hrest.csBound_subset hp) hp'
+    obtain ⟨σ₁, D₁, hsub₁, hcard₁, hI₁⟩ := hstep.insts hwf hnd hJB hfresh hI
+    obtain ⟨σ', D', hsub', hcard', hI'⟩ := SymbSteps.insts hrest (hstep.wf hwf)
+      (hstep.noRepl hnr) (hstep.nodup hnr hnd) (hstep.boundVars_subset.trans hJB)
+      (havoid.mono hstep.csBound_subset) hI₁
+    exact ⟨σ', D', hsub₁.trans hsub', by omega, hI'⟩
+
+/-- **Theorem 3.17's size bound**: the dag of a configuration reachable in `n` steps has at most
+`card ι * (nodes + 2n)` nodes. -/
+theorem symbSteps_ncard_subterms_le [Fintype ι] {n : Nat} {J J' : SymbConfig S α ι}
+    (hsteps : SymbSteps n J J') (hwf : J.WF) (hnr : J.config.NoRepl)
+    (hnd : J.config.boundVarsMs.Nodup) (havoid : AvoidsNew J.config.boundVars J J') :
+    J'.subterms.ncard ≤ Fintype.card ι * (J.subterms.ncard + 2 * n) := by
+  obtain ⟨σ', D', -, hcard, hI'⟩ :=
+    hsteps.insts hwf hnr hnd subset_rfl havoid (insts_idVals J)
+  exact le_trans hI'.ncard_subterms_le (Nat.mul_le_mul_left _ hcard)
+
+/-- A run never increases the measure. -/
+theorem symbSteps_measure_le : ∀ {n : Nat} {J J' : SymbConfig S α ι},
+    J.config.NoRepl → SymbSteps n J J' → J'.measure ≤ J.measure
+  | 0, _, _, _, h => by rw [h]
+  | n + 1, J, J', hnr, ⟨J₁, hstep, hrest⟩ => by
+    have h1 : J₁.measure < J.measure := hstep.measure_lt hnr
+    have h2 : J'.measure ≤ J₁.measure := symbSteps_measure_le (hstep.noRepl hnr) hrest
+    omega
+
+/-- Nor the instruction count. -/
+theorem symbSteps_instr_le {n : Nat} {J J' : SymbConfig S α ι} (hnr : J.config.NoRepl)
+    (hsteps : SymbSteps n J J') : J'.config.instr ≤ J.config.instr := by
+  have h := symbSteps_measure_le hnr hsteps
+  rw [SymbConfig.measure, SymbConfig.measure] at h
+  have h1 : min 1 (Multiset.card J.config.waiting) ≤ 1 := min_le_left _ _
+  have h2 : 0 ≤ min 1 (Multiset.card J'.config.waiting) := Nat.zero_le _
+  omega
+
+/-- **The size of a reachable configuration is linear in that of its source**, the constant
+being the number of components: the run adds at most two nodes per step, and each node of the
+source has at most one instance per component. -/
+theorem symbSteps_size_le [Fintype ι] {n : Nat} {J J' : SymbConfig S α ι}
+    (hsteps : SymbSteps n J J') (hwf : J.WF) (hnr : J.config.NoRepl)
+    (hnd : J.config.boundVarsMs.Nodup) (havoid : AvoidsNew J.config.boundVars J J') :
+    J'.size ≤ J.config.instr + Fintype.card ι * (J.subterms.ncard + 2 * n) := by
+  have h1 := symbSteps_ncard_subterms_le hsteps hwf hnr hnd havoid
+  have h2 := symbSteps_instr_le hnr hsteps
+  rw [SymbConfig.size]
+  omega
+
+/-- **And so is the size of any reachable configuration**, the length of the run being itself
+bounded by the measure: a bound in the source alone. -/
+theorem symbSteps_size_le_measure [Fintype ι] {n : Nat} {J J' : SymbConfig S α ι}
+    (hsteps : SymbSteps n J J') (hwf : J.WF) (hnr : J.config.NoRepl)
+    (hnd : J.config.boundVarsMs.Nodup) (havoid : AvoidsNew J.config.boundVars J J') :
+    J'.size ≤ J.config.instr + Fintype.card ι * (J.subterms.ncard + 2 * J.measure) := by
+  have h1 := symbSteps_size_le hsteps hwf hnr hnd havoid
+  have h2 : n ≤ J.measure := symbSteps_le_measure hnr hsteps
+  have h3 : Fintype.card ι * (J.subterms.ncard + 2 * n)
+      ≤ Fintype.card ι * (J.subterms.ncard + 2 * J.measure) :=
+    Nat.mul_le_mul_left _ (by omega)
+  omega
+
+end Step
 
 end Specification

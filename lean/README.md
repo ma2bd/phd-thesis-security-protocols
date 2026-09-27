@@ -914,17 +914,39 @@ search-space half of an NP argument, and the strong termination §3.5 opens with
 configuration, and `SymbConfig.size` the thesis' measure. `Term.ncard_subterms_subst` is the
 basic estimate: substituting adds at most the dags of the values substituted in.
 
-**What the size claim needs, and why it is not a per-step count.** The thesis argues that "une
-telle transition introduit au plus 4 nouveaux sous-termes dans la configuration symbolique (pour
-la règle (recv))", whence a linear bound on the systems a run builds. A per-step count does not
-give it, for two reasons. First, the rule that substitutes a *value* is (comm), not (recv): the
-new nodes are the images of the nodes of the acting process that contain the bound variable, so
-there can be as many of them as that process has nodes. They are paid for by the old nodes
-disappearing — but only because no other process can mention that variable, which is the thesis'
-convention that bound variables are distinct; `SymbConfig.WF` does not impose it, so the
-invariant would have to be added and maintained. Second, for a *double* configuration a node
-shared by the two components has two images, one per component, so even that accounting doubles.
-The standard argument that does give a polynomial bound — every value of a reachable
-configuration is an instance `v·σ` of a value of the initial one under a single accumulated
-substitution, counted once because it is shared — is the missing piece, and it is what the
-thesis' one sentence hides.
+**Why the size claim is not a per-step count.** The thesis argues that "une telle transition
+introduit au plus 4 nouveaux sous-termes dans la configuration symbolique (pour la règle (recv))",
+whence a linear bound on the systems a run builds. A per-step count does not give it, for two
+reasons. First, the rule that substitutes a *value* is (comm), not (recv): the new nodes are the
+images of the nodes of the acting process that contain the bound variable, so there can be as many
+of them as that process has nodes. Second, for a *double* configuration a node shared by the two
+components has two images, one per component, so even an accounting that pays for the new nodes
+with the old ones disappearing doubles.
+
+**The accumulated substitution.** The standard argument that does give the bound is the one the
+thesis' sentence hides: every term of a reachable configuration is an instance of a term of the
+initial one under a *single* substitution that the run accumulates, so the nodes are counted once
+however often they are shared. `Insts B D σ J` is that invariant: `D` is a finite, subterm-closed
+set of nodes; every node of every component of `J` is an instance of one of them under `σ`
+(`nodes`); `σ` touches only variables of `B`, has not touched the variables `J` still binds
+(`unassigned`), and no value it assigns elsewhere mentions them (`avoids`). `insts_idVals` starts
+a run off with `D` the dag of the initial configuration, `σ` the identity and `B` its binders.
+
+`SymbTransition.insts` is the preservation, rule by rule: a step extends `σ` at the one variable
+it consumes and adds at most **two** nodes to `D` — the fresh variables of (recv), the parameter
+of (send), the name of (new), nothing at all for (comm), whose substitution is entirely absorbed
+by the extension of `σ`. Two side conditions are what make it work, and they are exactly what the
+thesis leaves implicit: the binders of the configuration must be *distinct*
+(`boundVarsMs.Nodup`, preserved by `SymbTransition.nodup` — for finite configurations only, since
+(repl) duplicates binders), so that the variable being consumed occurs in no other process and in
+no item (`not_mem_vars_of_binder`); and the variables a step introduces must avoid the *initial*
+binders (`AvoidsNew`), which `exists_fresh_steps` — Lemma 3.16 — always allows.
+
+**The bound** (`symbSteps_size_le`, `symbSteps_size_le_measure`). Iterating along a run
+(`SymbSteps.insts`) gives `Insts B D' σ' J'` with `|D'| ≤ |D| + 2n`; counting one instance per
+component (`ncard_instances_le`, `Insts.ncard_subterms_le`) gives
+
+> `|dag(J')| ≤ card ι · (|dag(J)| + 2n)`  and  `‖J'‖ ≤ instr(J) + card ι · (|dag(J)| + 2n)`,
+
+and with `n ≤ measure J` a bound in the source alone. For a bi-process `card ι = 2`: this is the
+thesis' linear claim, with the doubling the thesis does not mention made explicit.
