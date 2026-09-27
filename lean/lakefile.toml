@@ -1,7 +1,7 @@
 name = "Preliminaires"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["Preliminaires", "Specification"]
+defaultTargets = ["Preliminaires", "Specification", "Procedure"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -20,3 +20,6 @@ name = "Preliminaires"
 
 [[lean_lib]]
 name = "Specification"
+
+[[lean_lib]]
+name = "Procedure"

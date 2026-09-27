@@ -1113,3 +1113,14 @@ component (`ncard_instances_le`, `Insts.ncard_subterms_le`) gives
 
 and with `n ≤ measure J` a bound in the source alone. For a bi-process `card ι = 2`: this is the
 thesis' linear claim, with the doubling the thesis does not mention made explicit.
+
+# Chapter 4: the decision procedure
+
+Not formalised yet. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would cost
+(35k–50k Lean lines, more than chapters 2 and 3 together), the seven stages, and the encoding
+decision — and `Procedure/Extended.lean` is the prototype of that encoding: extended constraint
+systems as *chronological lists*, in chapter 3's style, with the arity of a second-order variable
+read off its position instead of stored. It carries the item type, the solution semantics of
+Definitions 4.4 and 4.6, substitution through a system, three rules of Table 4.1 with the
+soundness of Coalesce, and the embedding of chapter 3's systems — under which chapter 3's
+regularity condition becomes chapter 4's stratification invariant.
