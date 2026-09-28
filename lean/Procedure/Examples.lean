@@ -445,4 +445,87 @@ theorem satisfiable_run0 : XSatisfiable (∅ : Rules sig vars) ∅ ∅ run0 := b
 
 end Derivation
 
+/-! ## `Fail`, and what it is supposed to mean
+
+`Fail` is the one rule whose premise quantifies over everything — every environment rule, every
+legal recipe, every well-formed finitely-supported unifier — so it is the one whose statement is
+worth trying. Here the frame publishes `n¹` and the attacker is asked for the unpublished `n²`:
+`Fail` fires (`step_fail`), and the system is indeed unsatisfiable (`not_satisfiable_failSys`), by
+the argument of the first section. Lemma 4.37, which §4.4 owes, is exactly the bridge between those
+two statements.
+-/
+
+section Fail
+
+open ThreeSat
+
+/-- The (empty) argument tuple of a nullary symbol. -/
+def tsNil (f : Op) (h0 : sig.arity f = 0) :
+    (i : Fin (sig.arity f)) → Val sig vars Unit (sig.argSort f i) :=
+  fun i => (Fin.cast h0 i).elim0
+
+/-- A constant, written as the rules write a value: a head symbol applied to a tuple. -/
+theorem val_const_eq {f : Op} (h0 : sig.arity f = 0) (hτ : sig.resSort f = ()) :
+    (val (constTerm (f := f) h0 hτ) : Val sig vars Unit ()) =
+      fun j => Term.app f hτ fun i => tsNil f h0 i j := by
+  funext j
+  change (Term.app f hτ (fun i : Fin (sig.arity f) => (Fin.cast h0 i).elim0) : Tm) = _
+  exact congrArg _ (funext fun i => (Fin.cast h0 i).elim0)
+
+/-- The frame publishes `n¹`; the attacker is asked for `n²`, which it never receives. -/
+def failSys : XSystem sig vars Unit :=
+  [.pub Var.w0 (val nm1), .ded (Var.x 0) (val nm2)]
+
+/-- Two different constants have different values. -/
+theorem ne_val_nm : (val nm1 : Val sig vars Unit ()) ≠ val nm2 := by
+  intro hc
+  have hocc : Occurs (Op.nm 2) nm1 := by
+    have h : (val nm1 : Val sig vars Unit ()) () = nm1 := rfl
+    rw [← h, hc]
+    exact occurs_constTerm _ _
+  have heq : (Op.nm 2 : sig.Op) = Op.nm 1 :=
+    eq_of_occurs_constTerm (α := vars) (f := Op.nm 1) rfl rfl hocc
+  exact absurd heq (by simp)
+
+/-- **`Fail` fires**: the value asked for is headed by a name, which is not public, and the frame's
+one rule publishes a different name, which no first-order substitution can change. -/
+theorem step_fail : XStep failSys none := by
+  refine XStep.fail' (Γ₁ := [XItem.pub Var.w0 (val nm1)]) (Γ₂ := []) (X := Var.x 0)
+    (t := val nm2) (f := Op.nm 2) rfl not_pub_nm2 (tsNil (Op.nm 2) rfl) (val_const_eq rfl rfl) ?_
+  rintro M t (⟨w, rfl, hmem⟩ | hmem) - - μ xs - - hunif
+  · obtain ⟨-, rfl⟩ : w = Var.w0 ∧ t = val nm1 := by simpa using hmem
+    rw [isubst_val closed_nm1, isubst_val closed_nm2] at hunif
+    exact ne_val_nm hunif
+  · exact absurd hmem (by simp)
+
+/-- And the system really has no solution: the recipe may only name `w₀`, whose fact carries `n¹`
+alone, while `n²` is not public. -/
+theorem not_satisfiable_failSys : ¬ XSatisfiable (∅ : Rules sig vars) ∅ ∅ failSys := by
+  rintro ⟨θ, rc, lv, ⟨-, ⟨hrec, hded⟩, -⟩, -⟩
+  rw [isubst_val closed_nm2] at hded
+  refine not_occurs_of_xDed not_pub_nm2 (V := {(⟨(), Var.w0⟩ : Sigma vars)}) ?_ hded ?_ ()
+    (occurs_constTerm _ _)
+  · intro F hF hV j hocc
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+    have hit' : it = XItem.pub Var.w0 (val nm1) ∨ it = XItem.ded (Var.x 0) (val nm2) := by
+      simpa [failSys] using hit
+    rcases hit' with rfl | rfl
+    · have hF' : F = ⟨(), .var Var.w0, Val.isubst lv (val nm1)⟩ := Option.some_inj.mp hfact.symm
+      subst hF'
+      rw [isubst_val closed_nm1] at hocc
+      have heq : (Op.nm 2 : sig.Op) = Op.nm 1 :=
+        eq_of_occurs_constTerm (α := vars) (f := Op.nm 1) rfl rfl hocc
+      exact absurd heq (by simp)
+    · exact absurd hfact (by simp [XItem.fact])
+  · refine hrec.2.trans ?_
+    intro p hp
+    have hp' : p = ⟨(), Var.w0⟩ := by
+      obtain ⟨it, hit, hpar⟩ := List.mem_map.mp hp
+      have hit' : it = XItem.pub Var.w0 (val nm1) := by simpa using hit
+      subst hit'
+      exact Option.some_inj.mp hpar.symm
+    simpa using hp'
+
+end Fail
+
 end Procedure

@@ -341,12 +341,21 @@ Continuing the list of "What the prototype settled" above.
      on the list of debts (fold `RcOk` into `XSol`; make the records form the primary statement).
    - **One plumbing lemma was missing**: "a published parameter is a recipe"
      (`xRecipe_var_of_pub`, now in `Equations.lean`). The Context rules will want more of these.
-   - **Nullary symbols are the one rough edge.** For `f` of arity 0 the pattern
-     `fun j => .app f hf fun i => ts i j` is *not* definitionally the value, because the argument
-     tuples are functions out of `Fin 0`, equal only by `funext`. So `Project` against a published
-     constant needs a `funext`/`Fin.elim0` step. If that recurs, index the rules on an equation
-     `ht : t = fun j => …` instead of on the pattern — same content, no rewriting at the call
-     site.
+   - **Nullary symbols are the one rough edge, and `Fail` always hits it.** For `f` of arity 0 the
+     pattern `fun j => .app f hf fun i => ts i j` is *not* definitionally the value, because the
+     argument tuples are functions out of `Fin 0`, equal only by `funext`. `Fail` applies precisely
+     when the head is *not* public, so in a signature whose private symbols are names it applies
+     only to constants — the rough edge is not a corner case there but the whole rule. Hence
+     `XStep.fail'` in `Extended.lean`: the same rule with the value given by an equation
+     `ht : t = fun j => …` instead of by a pattern, which is the form a caller wants. The other
+     three rules should get the same treatment the first time a caller needs it (a *public*
+     constant would make `Imitate` and `Project` hit the same edge).
+   - **`Fail`'s premise is usable.** It quantifies over every environment rule, every legal recipe
+     and every well-formed finitely-supported unifier, which looked like the most suspicious premise
+     in the rule set; on `w₀ ⊩ n¹; X ⊩ n²` it came down to "the one value published differs from the
+     one asked for", in three lines (`step_fail`). And the system is independently unsatisfiable
+     (`not_satisfiable_failSys`) by the lemma of finding 12 — the two statements Lemma 4.37 has to
+     connect, now both available on an example.
 
 ## Plan for the rest, and what the encoding should let us cut
 

@@ -993,6 +993,26 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
           Val.isubst (diag μ) t ≠ Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j)) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) none
 
+/-- **`Fail`, with the constraint's value given by an equation instead of a pattern.** The rule as
+stated matches the value against `f(t₁,…,tₙ)` read diagonally; for a *constant* that presentation is
+not definitionally the value — the argument tuples are functions out of `Fin 0` and agree only by
+`funext` — and `Fail` applies precisely when the head is not public, which in a signature whose
+private symbols are names means always to a constant. So this is the form a caller wants. -/
+theorem XStep.fail' {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {f : S.Op}
+    (hf : S.resSort f = τ) (hnpub : ¬ Kinds.Pub f)
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (ht : t = fun j => .app f hf fun i => ts i j)
+    (hnorule : ∀ (M : Term S α τ) (t' : Val S α ι τ),
+      XRule (Γ₁ ++ XItem.ded X t :: Γ₂) M t' → XRecipeOpen Γ₁ M →
+      (⟨τ, X⟩ : Sigma α) ∉ M.varFinset →
+      ∀ (μ : Subst S α α) (xs : List (Sigma α)),
+        FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
+        (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) →
+        Val.isubst (diag μ) t' ≠ Val.isubst (diag μ) t) :
+    XStep (Γ₁ ++ XItem.ded X t :: Γ₂) none := by
+  subst ht
+  exact XStep.fail hf hnpub ts hnorule
+
 end Rules
 
 /-! ## Coalesce is sound
