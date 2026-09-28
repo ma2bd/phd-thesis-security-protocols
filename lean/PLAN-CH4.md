@@ -435,6 +435,30 @@ Continuing the list of "What the prototype settled" above.
    for `Context`) — except for `Project`, where it is the constraint's own term, which is *not*
    normalised but is not pre-resolved, so the invariant itself bounds it.
 
+20. **The rules as first encoded do not preserve well-formedness, and the six conditions that fix
+   that are all in the thesis — in words.** `XSysWF` is this development's Definition 4.6, and
+   nothing downstream (Proposition 4.5(1), Lemma 4.8, the freshness construction) applies to a
+   *reachable* system until the rules are shown to preserve it. They do not, as encoded: `Imitate`
+   asked only that its fresh variables differ from the one it resolves; `Relate` put the equation
+   naming `X₀` *before* the constraint introducing it, and did not ask `X₀` to be fresh;
+   `Context-1/2` asked nothing of their fresh `Yᵢ, Zⱼ` and nothing about where the recipes they reuse
+   are legal; the rules that record a unifier let it bind a variable the system already binds, or
+   bind one twice; and `Discard` dropped the thesis' `N ⪯ M` altogether. Each is a convention the
+   thesis states in words ("variables fraîches", "règle fraîche", the arity conditions), and each is
+   now a premise. `XSysWF` itself gained one clause: a system **introduces** each variable once,
+   an equation's bound variables included — without it a later `Coalesce` could substitute a recipe
+   into an equation that binds the same variable.
+21. **Proposition 4.19 has one shape for the rules that insert and one for the rules that resolve.**
+   `xSysWF_replace` covers `Relate`, `Discard` and `Constrain`: a block may replace an item when it
+   is well formed at its position, introduces nothing new except variables fresh for the whole
+   system, covers what the item covered and offers what it offered. The three pre-resolution rules
+   break the last condition — the constraint they resolve *stops* being deducible — and
+   `xSysWF_resolve` is the reading that repairs it: each of them records a recipe `M` for the
+   variable it resolves, legal where its block ends, and the substitution `{X ↦ M}` carries every
+   recipe that named `X` to one that is legal without it. `Coalesce` records the earlier
+   constraint's variable, `Imitate` the public symbol over the fresh variables its own block
+   introduces, `Project` the environment rule's recipe.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
