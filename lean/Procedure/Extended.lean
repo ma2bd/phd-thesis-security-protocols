@@ -441,6 +441,19 @@ theorem XDed.mono {F F' : Set (XFact S α ι)} (hsub : F ⊆ F') {τ : S.Srt} {M
   | fact hk => exact .fact (hsub hk)
   | app hf hpub Ms ts _ ih => exact .app hf hpub Ms ts ih
 
+/-- **Deducibility survives substituting the recipes**, as soon as every fact's recipe, substituted,
+still computes that fact's value. -/
+theorem XDed.substSo_of_facts {F F' : Set (XFact S α ι)} {ρ : Subst S α α}
+    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F →
+      XDed F' (M.subst ρ) t) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t → XDed F' (M.subst ρ) t := by
+  intro τ M t h
+  induction h with
+  | fact hk => exact hmap _ _ _ hk
+  | app hf hpub Ms ts _ ih =>
+    rw [Term.subst_app]
+    exact .app hf hpub _ _ ih
+
 end Ded
 
 /-! ## What a deduction uses, and what it cannot produce
@@ -824,6 +837,24 @@ theorem isubst_diag (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S �
     (t : Val S α ι τ) : Val.isubst lv (Val.isubst (diag μ) t) = Val.isubst (compFo μ lv) t := by
   funext i
   simp only [Val.isubst, diag, compFo, dsubst, Term.subst_subst]
+
+/-- **And substituting the values.** -/
+theorem XDed.substFo_of_facts [Kinds S] {F F' : Set (XFact S α ι)} {μ : Subst S α α}
+    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F →
+      XDed F' M (Val.isubst (diag μ) t)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
+      XDed F' M (Val.isubst (diag μ) t) := by
+  intro τ M t h
+  induction h with
+  | fact hk => exact hmap _ _ _ hk
+  | @app υ g hg hpub Ms ts _ ih =>
+    have heq : Val.isubst (diag μ) (fun j => Term.app g hg fun i => ts i j)
+        = fun j => Term.app g hg fun i => Val.isubst (diag μ) (ts i) j := by
+      funext j
+      rw [Val.isubst, Term.subst_app]
+      rfl
+    rw [heq]
+    exact .app hg hpub _ _ ih
 
 /-- The assignment `μ` then `lv`, on a simple term. -/
 theorem dsubst_compFo (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}

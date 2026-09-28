@@ -1952,4 +1952,196 @@ theorem xSysWF_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R
           hleg hcovls hYnew hYinj hxsnd hxsfresh =>
         exact xSysWF_context₂ ih hpub' hvars' hfresh hleg hYnew hYinj hxsnd hxsfresh
 
+/-! ## What well-formedness gives the equations
+
+Lemma 4.11(3) asks that an equation's bound variables be fresh for the initial frame. For a
+well-formed system half of that is free: what an equation binds, no other item introduces, so in
+particular no `pub` item publishes it. The other half is about the assignment, and holds of any
+assignment whose images are closed — the canonical one of §4.1.1 among them.
+-/
+
+section Binders
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S α ι}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **What an equation of a well-formed system binds is not a parameter of it.** -/
+theorem not_mem_xPars_of_binder (h : XSysWF Γ) {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ)
+    {p : Sigma α} (hp : p ∈ Zs) : p ∉ xPars Γ := by
+  intro hc
+  obtain ⟨τ, M, N, hmem⟩ := hZs
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hc
+  have hbound : XItem.bound it = some p := by
+    cases it <;> simp_all [XItem.par, XItem.bound]
+  have hne : XItem.eqn Zs M N ≠ it := by
+    intro hcontra
+    rw [← hcontra] at heq
+    exact absurd heq (by simp [XItem.par])
+  obtain ⟨Γ₁, Γ₂, Γ₃, hsplit⟩ := exists_split hmem hit hne
+  rcases hsplit with hs | hs
+  · exact h.intro_ne hs (by rw [XItem.intro_eqn]; exact hp) (XItem.mem_intro_of_bound hbound)
+  · exact h.intro_ne hs (XItem.mem_intro_of_bound hbound) (by rw [XItem.intro_eqn]; exact hp)
+
+/-- **So the equations of a well-formed system are fresh for any frame it publishes the parameters
+of, under any assignment whose images are closed.** -/
+theorem frameFresh_of_wf (h : XSysWF Γ) (hpars : xPars Δ ⊆ xPars Γ)
+    (hlv : ∀ (τ : S.Srt) (x : α τ) (i : ι), ((lv τ x) i).varFinset = ∅)
+    {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ) : FrameFresh Δ lv Zs where
+  not_par := fun p hp hc => not_mem_xPars_of_binder h hZs hp (hpars hc)
+  not_val := by
+    intro τ w t hmem i p hp
+    rw [Val.isubst, Term.varFinset_subst] at hp
+    obtain ⟨q, -, hq⟩ := Finset.mem_biUnion.mp hp
+    rw [hlv q.1 q.2 i] at hq
+    exact absurd hq (by simp)
+
+end Binders
+
+/-! ## The frame only grows -/
+
+section Pars
+
+/-- Replacing an item by one that publishes the same parameter changes no parameter. -/
+theorem xPars_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+    (h : XItem.par it = XItem.par it') : xPars (Γ₁ ++ it :: Γ₂) = xPars (Γ₁ ++ it' :: Γ₂) := by
+  ext p
+  simp only [xPars, List.map_append, List.map_cons, h, Set.mem_ofPred_eq]
+
+/-- Nor does inserting items that publish none. -/
+theorem xPars_insert {Γ₁ Γ₂ Δ : XSystem S α ι} (h : ∀ it ∈ Δ, XItem.par it = none) :
+    xPars (Γ₁ ++ Δ ++ Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+  ext p
+  simp only [xPars_append, Set.mem_union]
+  constructor
+  · rintro ((hp | hp) | hp)
+    exacts [Or.inl hp, absurd hp (by
+      intro hc
+      obtain ⟨it, hit, heq⟩ := List.mem_map.mp hc
+      rw [h it hit] at heq
+      exact absurd heq (by simp)), Or.inr hp]
+  · rintro (hp | hp)
+    exacts [Or.inl (Or.inl hp), Or.inr hp]
+
+/-- Appending items that publish nothing changes no parameter. -/
+theorem xPars_append_none {Γ Δ : XSystem S α ι} (h : ∀ it ∈ Δ, XItem.par it = none) :
+    xPars (Γ ++ Δ) = xPars Γ := by
+  have h1 := xPars_insert (Γ₁ := Γ) (Γ₂ := ([] : XSystem S α ι)) (Δ := Δ) h
+  simpa using h1
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- The items `Context-1` inserts publish nothing. -/
+theorem par_block₁_eq_none {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α) :
+    ∀ it ∈ d.block₁ (ι := ι) Ys rcp rcp' r, XItem.par it = none := by
+  intro it hit
+  rw [Decomp.block₁] at hit
+  rcases List.mem_append.mp hit with hit' | hit'
+  · rcases List.mem_append.mp hit' with hit'' | hit''
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+  · rcases List.mem_cons.mp hit' with rfl | hit''
+    · rfl
+    · rw [List.mem_singleton] at hit''
+      subst hit''
+      rfl
+
+/-- And so do the items `Context-2` inserts. -/
+theorem par_block₂_eq_none {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) :
+    ∀ it ∈ d.block₂ (ι := ι) Ys rcp ctx', XItem.par it = none := by
+  intro it hit
+  rw [Decomp.block₂] at hit
+  rcases List.mem_append.mp hit with hit' | hit'
+  · rcases List.mem_append.mp hit' with hit'' | hit''
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+  · rw [List.mem_singleton] at hit'
+    subst hit'
+    rfl
+
+/-- **No rule unpublishes a parameter.** -/
+theorem xPars_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XTrans R Γ Γ') :
+    xPars Γ ⊆ xPars Γ' := by
+  have hrec : ∀ (μ : Subst S α α) (xs : List (Sigma α)) (Δ : XSystem S α ι),
+      xPars (xSubstFo μ Δ ++ xRecordsFo xs μ) = xPars Δ := by
+    intro μ xs Δ
+    rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo]
+  cases h with
+  | pre hpre =>
+    cases hpre with
+    | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+      rw [xPars_substSo, show Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ by simp,
+        show Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ by simp,
+        xPars_replace (it := XItem.ded X₂ t) (it' := XItem.solSo X₂ (Term.var X₁)) rfl]
+    | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+      rw [xPars_substSo, show Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂
+        = Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) by simp,
+        xPars_insert (Δ := List.ofFn fun i => XItem.ded (Xs i) (ts i)) (by
+          intro it hit
+          obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+          rfl),
+        xPars_replace (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j))
+          (it' := XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) rfl]
+    | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
+      rw [hrec, xPars_substSo,
+        xPars_replace (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j))
+          (it' := XItem.solSo X M) rfl]
+  | main hmain =>
+    cases hmain with
+    | @narrowing Γ Γ' ρ l μ xs hR hl hrvars hunif hnar hμ hsupp hxs hnorm hnd hfresh =>
+      rw [hrec, xPars_append_none (Δ := xNorms (ι := ι) ρ) (by
+          intro it hit
+          obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+          rfl), xPars_forall₂ hnar]
+    | @constrain Γ₁ Γ₂ τ u v μ xs hunif hμ hsupp hxs hnd hfresh =>
+      rw [hrec, xPars_append_none (Γ := Γ₁ ++ Γ₂) (Δ := [XItem.norm u]) (by
+          intro it hit
+          rw [List.mem_singleton] at hit
+          subst hit
+          rfl),
+        show Γ₁ ++ XItem.eq u v :: Γ₂ = Γ₁ ++ [XItem.eq u v] ++ Γ₂ by simp,
+        xPars_insert (Δ := [XItem.eq u v]) (by
+          intro it hit
+          rw [List.mem_singleton] at hit
+          subst hit
+          rfl)]
+    | @relate Γ τ X₀ M₀ t₀ hrule hX₀ =>
+      rw [xPars_append_none (Δ := [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+        XItem.norm t₀]) (by
+          intro it hit
+          rcases List.mem_cons.mp hit with rfl | hit'
+          · rfl
+          · rcases List.mem_cons.mp hit' with rfl | hit''
+            · rfl
+            · rw [List.mem_singleton] at hit''
+              subst hit''
+              rfl)]
+    | @discard Γ₁ Γ₂ τ M N t hded hN =>
+      rw [xPars_replace (it := XItem.know M t) (it' := XItem.eqn [] N M) rfl]
+    | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
+        hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh =>
+      rw [hrec, xPars_insert (par_block₁_eq_none d Ys rcp rcp')]
+    | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
+        hleg hcovls hYnew hYinj hxsnd hxsfresh =>
+      rw [hrec, xPars_insert (par_block₂_eq_none d Ys rcp ctx')]
+
+/-- **So the initial frame's parameters are published all along a derivation.** -/
+theorem xPars_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι}
+    (hder : XTransStar R (ofCSystem Γ₀) Γ) : xPars (ofCSystem Γ₀) ⊆ xPars Γ := by
+  induction hder with
+  | refl => exact subset_rfl
+  | tail _ hstep ih => exact ih.trans (xPars_of_step hstep)
+
+end Pars
+
 end Procedure
