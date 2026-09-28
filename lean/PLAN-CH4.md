@@ -98,8 +98,10 @@ before it"). Nothing already built is lost, and `⪯` becomes term-local again.
    `Preliminaires/Unification.lean` (~640 lines): `Unifies`, `Mgu`, `Subst.comp`/`SuppIn`/`restrict`,
    the clash and occurs-check lemmas, and `exists_mgu` (an idempotent most general unifier with
    support inside the problem's variables, by the classical algorithm as a lexicographic induction
-   on the number of variables and the size). Not done: §2.2's *orientation* convention on which mgu
-   `mgu(t,l)` denotes, and `lem:comp_idempot`. Originally scoped as (~600–900 lines). Used by Project, Narrowing,
+   on the number of variables and the size), and **Lemma 4.7** (`Subst.Idem.comp`: idempotence
+   survives composition when the image of the second substitution avoids the support of the first).
+   Not done: §2.2's *orientation* convention on which mgu `mgu(t,l)` denotes, and the converse half
+   of Lemma 4.7's support equality. Originally scoped at ~600–900 lines. Used by Project, Narrowing,
    Constrain, Context-1/2. Chapter 2's §2.2 unification paragraph was deliberately skipped because
    chapter 3 never used it. Prove *existence* of an idempotent most general unifier plus the
    factoring property, and take a canonical `mgu` by classical choice — no algorithm is needed,

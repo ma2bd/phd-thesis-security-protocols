@@ -289,7 +289,7 @@ theorem subst_subst_comm [DecidableEq (Sigma α)] {σ ρ : Subst S α α} {Zs : 
     · rw [hρ ⟨υ, y⟩ hy, Term.subst_var]
       simp only [hy, ite_true]
     · rw [hσ ⟨υ, y⟩ hy, Term.subst_var]
-      refine (Term.subst_eq_self_of_varFinset fun p hp => ?_).symm
+      refine (Term.subst_eq_self_of_eq_var fun p hp => ?_).symm
       simp [hav υ y hy p hp]
   rw [Term.subst_subst, Term.subst_subst, hsub]
 

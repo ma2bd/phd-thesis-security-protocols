@@ -46,17 +46,8 @@ theorem Term.subst_congr [DecidableEq (Sigma α)] {β : S.Srt → Type} {σ θ :
         rw [Term.varFinset_app]
         exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
 
-/-- A substitution fixing the variables of a term fixes the term. -/
-theorem Term.subst_eq_self_of_varFinset [DecidableEq (Sigma α)] {σ : Subst S α α} :
-    ∀ {τ : S.Srt} {t : Term S α τ}, (∀ p ∈ t.varFinset, σ p.1 p.2 = .var p.2) → t.subst σ = t
-  | _, .var x, h => h ⟨_, x⟩ (by simp)
-  | _, .app f hf ts, h => congrArg _ (funext fun i => Term.subst_eq_self_of_varFinset fun p hp =>
-      h p (by
-        rw [Term.varFinset_app]
-        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
-
 /-- So a term without variables is unchanged by any substitution. -/
-theorem Term.subst_eq_self_of_varFinset_empty [DecidableEq (Sigma α)] {τ : S.Srt}
+theorem Term.subst_eq_self_of_eq_var_empty [DecidableEq (Sigma α)] {τ : S.Srt}
     {t : Term S α τ} (h : t.varFinset = ∅) (σ : Subst S α α) : t.subst σ = t := by
   have heq : t.subst σ = t.subst Term.idSubst :=
     Term.subst_congr fun p hp => absurd hp (by rw [h]; simp)
@@ -282,7 +273,7 @@ theorem Mgu.elim [DecidableEq (Sigma α)] {τ : S.Srt} {x : α τ} {u : Term S �
     Mgu ((Term.substVar x u).comp σ) ((⟨τ, .var x, u⟩ : Rule S α) :: rest) := by
   set ρ := Term.substVar x u with hρ
   have hρu : u.subst ρ = u :=
-    Term.subst_eq_self_of_varFinset fun p hp => by
+    Term.subst_eq_self_of_eq_var fun p hp => by
       rw [hρ]
       exact Term.substVar_of_ne _ _ _ fun hc => hx (hc ▸ hp)
   have hρx : ρ τ x = u := by rw [hρ, Term.substVar_self]
@@ -490,6 +481,86 @@ theorem Mgu.restrict {σ : Subst S α α} {eqs : List (Rule S α)} (hm : Mgu σ 
 
 end Steps
 
+/-! ## Composing idempotent substitutions (Lemma 4.7) -/
+
+section Idem
+
+variable {σ μ μ' : Subst S α α}
+
+/-- The variables a substitution moves. -/
+def Subst.supp (σ : Subst S α α) : Set (Sigma α) := {p | σ p.1 p.2 ≠ .var p.2}
+
+/-- An idempotent substitution. -/
+def Subst.Idem (σ : Subst S α α) : Prop := ∀ (τ : S.Srt) (x : α τ), (σ τ x).subst σ = σ τ x
+
+theorem Mgu.idem {eqs : List (Rule S α)} (h : Mgu σ eqs) : σ.Idem := h.idempotent
+
+/-- And the support of the composite is contained in the union of the supports. -/
+theorem Subst.supp_comp_subset (μ μ' : Subst S α α) :
+    (μ.comp μ').supp ⊆ μ.supp ∪ μ'.supp := by
+  intro p hp
+  by_cases hμ : p ∈ μ.supp
+  · exact Or.inl hμ
+  · refine Or.inr ?_
+    have hfix : μ p.1 p.2 = .var p.2 := by
+      by_contra hc
+      exact hμ hc
+    intro hc
+    rw [Subst.supp, Set.mem_ofPred_eq, Subst.comp, hfix, Term.subst_var] at hp
+    exact hp hc
+
+variable [DecidableEq (Sigma α)]
+
+/-- A substitution fixing a term fixes its variables — the images being variables, by size. -/
+theorem Term.eq_var_of_subst_eq_self {σ : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, t.subst σ = t → ∀ p ∈ t.varFinset, σ p.1 p.2 = .var p.2
+  | _, .var x, h, p, hp => by
+    rw [Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact h
+  | _, .app f hf ts, h, p, hp => by
+    rw [Term.varFinset_app] at hp
+    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hp
+    have h' : (fun j => (ts j).subst σ) = ts := by
+      have h'' : Term.app f hf (fun j => (ts j).subst σ) = Term.app f hf ts := h
+      simp only [Term.app.injEq, heq_eq_eq, true_and] at h''
+      exact h''
+    exact Term.eq_var_of_subst_eq_self (congrFun h' i) p hi
+
+/-- **An idempotent substitution fixes the variables of its own image.** -/
+theorem Subst.Idem.fixes_image (h : σ.Idem) {υ : S.Srt} {y : α υ} {p : Sigma α}
+    (hp : p ∈ (σ υ y).varFinset) : σ p.1 p.2 = .var p.2 :=
+  Term.eq_var_of_subst_eq_self (h υ y) p hp
+
+/-- **Lemma 4.7**: idempotence is preserved by composition, as soon as the image of the second
+substitution avoids the support of the first. -/
+theorem Subst.Idem.comp (hμ : μ.Idem) (hμ' : μ'.Idem)
+    (hdisj : ∀ p ∈ μ'.supp, ∀ q ∈ (μ' p.1 p.2).varFinset, q ∉ μ.supp) :
+    (μ.comp μ').Idem := by
+  intro τ x
+  -- it is enough that the composite fixes every variable of `(μ x)μ'`
+  refine Term.subst_eq_self_of_eq_var fun q hq => ?_
+  rw [Subst.comp, Term.varFinset_subst] at hq
+  obtain ⟨W, hW, hqW⟩ := Finset.mem_biUnion.mp hq
+  by_cases hWsupp : W ∈ μ'.supp
+  · -- `q` is a variable of the image of `μ'`, so `μ` fixes it and `μ'` fixes it
+    have hqμ : μ q.1 q.2 = .var q.2 := by
+      by_contra hc
+      exact hdisj W hWsupp q hqW hc
+    rw [Subst.comp, hqμ, Term.subst_var]
+    exact hμ'.fixes_image hqW
+  · -- `μ'` fixes `W`, so `q = W` is a variable of the image of `μ`, which `μ` fixes
+    have hW' : μ' W.1 W.2 = .var W.2 := by
+      by_contra hc
+      exact hWsupp hc
+    rw [hW', Term.varFinset_var, Finset.mem_singleton] at hqW
+    have hqW' : q = W := by
+      simpa using hqW
+    subst hqW'
+    rw [Subst.comp, hμ.fixes_image hW, Term.subst_var, hW']
+
+end Idem
+
 /-! ## The existence of an idempotent most general unifier -/
 
 section Existence
@@ -511,8 +582,8 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
     have hl' : e.lhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hl)
     have hr' : e.rhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hr)
     have h3 : e.lhs.subst θ = e.rhs.subst θ := hθ e he
-    rw [Term.subst_eq_self_of_varFinset_empty hl' θ,
-      Term.subst_eq_self_of_varFinset_empty hr' θ] at h3
+    rw [Term.subst_eq_self_of_eq_var_empty hl' θ,
+      Term.subst_eq_self_of_eq_var_empty hr' θ] at h3
     exact h3
   | succ n ihn =>
     have inner : ∀ (m : Nat) (eqs : List (Rule S α)), (eqnVars eqs).card ≤ n + 1 →

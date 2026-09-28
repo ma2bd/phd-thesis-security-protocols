@@ -97,7 +97,7 @@ theorem replaceConsts_subst_inv [DecidableEq (Sigma α)] {σ : Subst S α α}
     (hσ : ∀ p ∈ t.varFinset, replaceConsts g (σ p.1 p.2) = .var p.2) :
     replaceConsts g (t.subst σ) = t := by
   rw [replaceConsts_subst ht]
-  exact Term.subst_eq_self_of_varFinset hσ
+  exact Term.subst_eq_self_of_eq_var hσ
 
 /-! ## Replacing a subterm by an `E`-equal one -/
 

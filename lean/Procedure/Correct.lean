@@ -276,7 +276,7 @@ theorem project_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
     XSolWF E R true Y θ (Γ₁ ++ XItem.ded X v :: Γ₂) := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
   have hMρ : M.subst (oneSubst X M) = M :=
-    Term.subst_eq_self_of_varFinset fun p hp => oneSubst_of_ne _ _ _ fun hc => hXM (hc ▸ hp)
+    Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne _ _ _ fun hc => hXM (hc ▸ hp)
   have hX : rc τ X = M.subst rc := solSo_rc hMρ ((XSatBy_substFo hμ).mp hsat)
   have hrc' : RcOk rc (Γ₁ ++ XItem.ded X v :: Γ₂) :=
     RcOk.mono (xPars_subset_of_pub fun υ w tw hw => ?_) hrc
