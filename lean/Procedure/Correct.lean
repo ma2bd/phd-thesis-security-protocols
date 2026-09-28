@@ -804,8 +804,8 @@ deduces (`xEval_of_xDed`). -/
 /-- **Relate preserves the invariant.** -/
 theorem xReach_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
     {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hreach : XReach E R Γ₀ Γ) :
-    XReach E R Γ₀ (Γ ++ [XItem.eqn [] (.var X₀) M₀, XItem.ded X₀ t₀, XItem.norm t₀]) := by
-  set B : XSystem S α ι := [XItem.eqn [] (.var X₀) M₀, XItem.ded X₀ t₀, XItem.norm t₀] with hB
+    XReach E R Γ₀ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀]) := by
+  set B : XSystem S α ι := [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀] with hB
   have hBfacts : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
       xFacts rc lv B = ∅ := fun rc lv =>
     xFacts_eq_empty rc lv (by rw [hB]; simp [XItem.fact])
@@ -823,8 +823,8 @@ theorem xReach_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ :
     · exact hfb Zs υ M N h1
     -- the equation the rule adds
     have hvalX : Val.Eqv E (xEval (ofCSystem Γ₀) lv (rc τ X₀)) (Val.isubst lv t₀) := by
-      have hdec : Γ ++ B = (Γ ++ [XItem.eqn [] (Term.var X₀) M₀]) ++
-          XItem.ded X₀ t₀ :: [XItem.norm t₀] := by rw [hB]; simp
+      have hdec : Γ ++ B = Γ ++
+          XItem.ded X₀ t₀ :: [XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] := by rw [hB]
       obtain ⟨-, u, hdedu, heqv⟩ := hsat.ok_of_eq hdec
       rw [xFacts_append, hBfacts rc lv, Set.union_empty] at hdedu
       exact Val.Eqv.trans (xEval_of_xDed hfa hdedu) heqv
@@ -840,12 +840,12 @@ theorem xReach_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ :
     rw [hB] at h1
     simp only [List.map_cons, List.map_nil, XItem.substSo] at h1
     rcases List.mem_cons.mp h1 with heq | h2
-    · simp only [XItem.eqn.injEq] at heq
-      obtain ⟨-, rfl, h3, h4⟩ := heq
-      rw [eq_of_heq h3, eq_of_heq h4, Term.subst_var]
-      exact Val.Eqv.trans hvalX (Val.Eqv.symm hvalM)
+    · exact absurd heq (by simp)
     · rcases List.mem_cons.mp h2 with heq | h3
-      · exact absurd heq (by simp)
+      · simp only [XItem.eqn.injEq] at heq
+        obtain ⟨-, rfl, h3, h4⟩ := heq
+        rw [eq_of_heq h3, eq_of_heq h4, Term.subst_var]
+        exact Val.Eqv.trans hvalX (Val.Eqv.symm hvalM)
       · exact absurd (List.mem_singleton.mp h3) (by simp)
 
 /-! ### The two `Context` rules
@@ -1221,7 +1221,7 @@ theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
     | narrowing hR hl hunif hnar hμ hsupp hxs hnorm =>
       exact xReach_narrowing hRE hR hunif hnar hμ hsupp hreach
     | constrain hunif hμ hsupp hxs => exact xReach_constrain hunif hμ hsupp hreach
-    | relate X₀ hrule => exact xReach_relate hrule hreach
+    | relate X₀ hrule hX₀ => exact xReach_relate hrule hreach
     | discard hded => exact xReach_discard hded hreach
     | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
         hsupp hxs =>

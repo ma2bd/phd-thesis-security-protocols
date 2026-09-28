@@ -407,21 +407,21 @@ section MainRules
 same breath. -/
 theorem xNpsOk_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
     {t₀ : Val S α ι τ} (hok : XNpsOk Γ) :
-    XNpsOk (Γ ++ [XItem.eqn [] (Term.var X₀) M₀, XItem.ded X₀ t₀, XItem.norm t₀]) := by
+    XNpsOk (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
   have hnorm : xNormVals Γ
-      ⊆ xNormVals (Γ ++ [XItem.eqn [] (Term.var X₀) M₀, XItem.ded X₀ t₀, XItem.norm t₀]) :=
+      ⊆ xNormVals (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) :=
     xNormVals_mono (List.subset_append_left _ _)
   refine xNpsOk_of_ded (T := {(⟨τ, t₀⟩ : XVal S α ι)}) hok ?_ ?_ hnorm ?_
   · intro υ Y u hmem
     rcases List.mem_append.mp hmem with h | h
     · exact Or.inl h
     · rcases List.mem_cons.mp h with heq | h
-      · exact absurd heq (by simp)
+      · refine Or.inr (Set.mem_singleton_iff.mpr ?_)
+        simp only [XItem.ded.injEq] at heq
+        obtain ⟨rfl, h2, h3⟩ := heq
+        rw [eq_of_heq h3]
       · rcases List.mem_cons.mp h with heq | h
-        · refine Or.inr (Set.mem_singleton_iff.mpr ?_)
-          simp only [XItem.ded.injEq] at heq
-          obtain ⟨rfl, h2, h3⟩ := heq
-          rw [eq_of_heq h3]
+        · exact absurd heq (by simp)
         · rcases List.mem_cons.mp h with heq | h
           · exact absurd heq (by simp)
           · exact absurd h (by simp)
@@ -793,7 +793,7 @@ theorem xNpsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
       | narrowing hR hl hunif hnar hμ hsupp hxs hnorm =>
         exact xNpsOk_narrowing hl hunif hnar hsupp hxs hnorm ih
       | constrain hunif hμ hsupp hxs => exact xNpsOk_constrain hunif hsupp hxs ih
-      | relate X₀ hrule => exact xNpsOk_relate ih
+      | relate X₀ hrule hX₀ => exact xNpsOk_relate ih
       | discard hded => exact xNpsOk_discard ih
       | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
           hsupp hxs => exact xNpsOk_context₁ hunif hsupp hxs ih

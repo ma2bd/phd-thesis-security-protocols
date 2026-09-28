@@ -497,14 +497,16 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
       (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
         (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
-          ∉ (t i).subterms) :
+          ∉ (t i).subterms)
+      (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ) :
       XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
   | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. -/
     constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α}
       {xs : List (Sigma α)} (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
       (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-      (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) :
+      (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v)
+      (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) :
       XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
         (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
   | /-- **Context-1**: a reduction takes place inside a context of terms the frame knows, and what
@@ -535,7 +537,13 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
         = Val.isubst (diag μ) (fun _ => q.2))
       (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+      (hYnew : ∀ q ∈ d.ys ++ d.zs,
+        (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+      (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+        (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+      (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)) :
       XMainStep R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
   | /-- **Context-2**: the same, when the reduction yields a term the *same* decomposition already
@@ -555,14 +563,20 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
         = Val.isubst (diag μ) (fun _ => q.2))
       (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+      (hYnew : ∀ q ∈ d.ys ++ d.zs,
+        (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+      (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+        (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+      (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)) :
       XMainStep R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
   | /-- **Relate**: collect a new visible equality between known terms. `X₀` is fresh of the
     maximal arity, so its constraint goes at the end of the system. -/
     relate {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ) {M₀ : Term S α τ} {t₀ : Val S α ι τ}
-      (hrule : XRule Γ M₀ t₀) :
-      XMainStep R Γ (Γ ++ [XItem.eqn [] (.var X₀) M₀, XItem.ded X₀ t₀, XItem.norm t₀])
+      (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xIntro Γ) :
+      XMainStep R Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀])
   | /-- **Discard**: a rule of `Φ` whose value is already deducible by a smaller recipe is
     replaced by the equation between the two recipes. -/
     discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
@@ -633,7 +647,7 @@ equation constrains — and that is what Proposition 4.12's global invariant is 
 theorem relate_sound {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
     {t₀ : Val S α ι τ}
     (h : XSatBy E R weak rc lv
-      (Γ ++ [XItem.eqn [] (.var X₀) M₀, XItem.ded X₀ t₀, XItem.norm t₀])) :
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀])) :
     XSatBy E R weak rc lv Γ :=
   XSatBy.erase_tail (xPars_eq_empty (by simp [XItem.par]))
     (xFacts_eq_empty _ _ (by simp [XItem.fact])) h

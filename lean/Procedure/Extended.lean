@@ -1249,7 +1249,9 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
         = Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j))
       (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-      (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => .app f hf fun i => ts i j)) :
+      (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => .app f hf fun i => ts i j))
+      (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs,
+        p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
           xRecordsFo xs μ))
@@ -1264,6 +1266,9 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
           FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
           (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) →
           (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => .app f hf fun i => ts i j)) →
+          xs.Nodup →
+          (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++
+            XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) →
           Val.isubst (diag μ) t ≠ Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j)) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) none
 
@@ -1283,6 +1288,7 @@ theorem XStep.fail' {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
         FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
         (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) →
         (∀ p ∈ xs, p ∈ Val.vars t' ∪ Val.vars t) →
+        xs.Nodup → (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t :: Γ₂)) →
         Val.isubst (diag μ) t' ≠ Val.isubst (diag μ) t) :
     XStep (Γ₁ ++ XItem.ded X t :: Γ₂) none := by
   subst ht
