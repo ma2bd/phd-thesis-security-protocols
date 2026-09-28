@@ -23,51 +23,15 @@ same three items in a different order* — the attacker is asked for `#(n¹, n²
 names are published, once before the second one is. The first is satisfiable
 (`satisfiable_sysLate`), the second is not (`not_satisfiable_sysEarly`).
 
-What the second needs is worth having on its own: `not_occurs_of_xDed`, *a recipe produces no
-symbol that is neither public nor carried by a fact its own variables can reach*. This is the
-shape of argument §4.5 needs of `Fail` (Lemma 4.37), where a constraint must be shown to have no
-solution at all.
+What the second needs is `not_occurs_of_xDed` — *a recipe produces no symbol that is neither
+public nor carried by a fact its own variables can reach* — which is general enough to live beside
+the other statements about deducibility, in `Extended.lean`; §4.5 will want it for `Fail`
+(Lemma 4.37), where a constraint must be shown to have no solution at all.
 -/
 
 namespace Procedure
 
 open Preliminaires Specification
-
-/-! ## What a recipe cannot produce -/
-
-section Names
-
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S]
-  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
-
-/-- A `pub` item offers its value under its own parameter. -/
-theorem xDed_pub {τ : S.Srt} {w : α τ} {t : Val S α ι τ} (hmem : XItem.pub w t ∈ Γ) :
-    XDed (xFacts rc lv Γ) (.var w) (Val.isubst lv t) :=
-  .fact (List.mem_map.mpr ⟨_, hmem, rfl⟩)
-
-variable [DecidableEq (Sigma α)]
-
-/-- **A non-public symbol that the reachable facts do not carry, no recipe produces.** The facts
-in question are those whose own recipe the given recipe may mention: a recipe reaches a rule of
-`Φ` by naming its parameter, so a fact whose recipe uses a variable outside `V` is beyond every
-recipe over `V`, whatever else the system publishes. -/
-theorem not_occurs_of_xDed {n : S.Op} (hn : ¬ Kinds.Pub n) {V : Set (Sigma α)}
-    (hF : ∀ F ∈ xFacts rc lv Γ, ↑F.2.1.varFinset ⊆ V → ∀ j, ¬ Occurs n (F.2.2 j)) :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFacts rc lv Γ) M t →
-      ↑M.varFinset ⊆ V → ∀ j, ¬ Occurs n (t j) := by
-  intro τ M t h
-  induction h with
-  | @fact υ M' t' hmem => exact fun hM => hF ⟨υ, M', t'⟩ hmem hM
-  | @app υ f hf hpub Ms ts _ ih =>
-    intro hM j hocc
-    have hocc' : Occurs n (Term.app f hf fun i => ts i j) := hocc
-    rcases hocc'.app_inv with rfl | ⟨i, hi⟩
-    · exact hn hpub
-    · refine ih i (fun p hp => hM ?_) j hi
-      rw [Term.varFinset_app]
-      exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
-
-end Names
 
 /-! ## Two orders of the same three items -/
 

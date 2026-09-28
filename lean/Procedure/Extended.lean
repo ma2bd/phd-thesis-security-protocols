@@ -1,3 +1,4 @@
+import Specification.Bounds
 import Specification.Constraints
 import Procedure.Rewriting
 import Procedure.Values
@@ -307,6 +308,66 @@ theorem XDed.mono {F F' : Set (XFact S α ι)} (hsub : F ⊆ F') {τ : S.Srt} {M
   | app hf hpub Ms ts _ ih => exact .app hf hpub Ms ts ih
 
 end Ded
+
+/-! ## What a deduction uses, and what it cannot produce
+
+Two statements about `XDed` that the rules need and the definition does not make: a deduction reads
+only the facts whose recipe its own recipe contains, and it produces no symbol that is neither
+public nor carried by one of those facts. Both come from the same property of recipes — a recipe
+reaches a rule of `Φ` only by naming it — and both are used where a rule has to be shown *not* to
+apply, or a fact shown not to matter.
+-/
+
+section Reads
+
+variable [Kinds S] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {Γ : XSystem S α ι}
+
+/-- A `pub` item offers its value under its own parameter. -/
+theorem xDed_pub {τ : S.Srt} {w : α τ} {t : Val S α ι τ} (hmem : XItem.pub w t ∈ Γ) :
+    XDed (xFacts rc lv Γ) (.var w) (Val.isubst lv t) :=
+  .fact (List.mem_map.mpr ⟨_, hmem, rfl⟩)
+
+/-- **A deduction reads only the facts whose recipe its own recipe contains.** A recipe names the
+rules it uses, and what it names occurs in it; so a fact whose recipe is not a subterm of `M` takes
+no part in `M`'s deduction. This is what the soundness of `Context-1` needs of the rule that rule
+adds to `Φ`: the fresh variables in the new recipe make it too large to sit inside theirs. -/
+theorem XDed.restrict {F F' : Set (XFact S α ι)} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    (hsub : ∀ G ∈ F, (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ M₀.subterms → G ∈ F') :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ},
+      (⟨τ, M⟩ : (υ : S.Srt) × Term S α υ) ∈ M₀.subterms → XDed F M t → XDed F' M t := by
+  intro τ M t hM h
+  induction h with
+  | @fact υ M' t' hmem => exact .fact (hsub ⟨υ, M', t'⟩ hmem hM)
+  | @app υ f hf hpub Ms ts _ ih =>
+    refine .app hf hpub Ms ts fun i => ih i ?_
+    exact Term.subterms_subset hM (by
+      rw [Term.subterms_app]
+      exact Set.mem_insert_iff.mpr (Or.inr (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)))
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A non-public symbol that the reachable facts do not carry, no recipe produces.** The facts
+in question are those whose own recipe the given recipe may mention: a recipe reaches a rule of
+`Φ` by naming its parameter, so a fact whose recipe uses a variable outside `V` is beyond every
+recipe over `V`, whatever else the system publishes. -/
+theorem not_occurs_of_xDed {n : S.Op} (hn : ¬ Kinds.Pub n) {V : Set (Sigma α)}
+    (hF : ∀ F ∈ xFacts rc lv Γ, ↑F.2.1.varFinset ⊆ V → ∀ j, ¬ Occurs n (F.2.2 j)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFacts rc lv Γ) M t →
+      ↑M.varFinset ⊆ V → ∀ j, ¬ Occurs n (t j) := by
+  intro τ M t h
+  induction h with
+  | @fact υ M' t' hmem => exact fun hM => hF ⟨υ, M', t'⟩ hmem hM
+  | @app υ f hf hpub Ms ts _ ih =>
+    intro hM j hocc
+    have hocc' : Occurs n (Term.app f hf fun i => ts i j) := hocc
+    rcases hocc'.app_inv with rfl | ⟨i, hi⟩
+    · exact hn hpub
+    · refine ih i (fun p hp => hM ?_) j hi
+      rw [Term.varFinset_app]
+      exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
+
+end Reads
 
 /-! ## The facts of a concatenation -/
 
