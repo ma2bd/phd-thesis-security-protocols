@@ -247,6 +247,131 @@ theorem xDed_eq_xEval {Γ : XSystem S α ι} (hfr : XNoKnow Γ) (hfun : XFrameFu
 
 end Ded
 
+/-! ## The interpretation respects deduction
+
+If every environment rule of a system computes, in a frame, what it says it computes, then so does
+every recipe built out of those rules: the interpretation `M ↦ M[Φ₀λ]` commutes with the public
+contexts `⊩` is closed under. This is what makes the invariant of Proposition 4.12 usable. -/
+
+section Ded2
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **What the environment rules compute, every recipe over them computes.** -/
+theorem xEval_of_xDed {Δ Γ : XSystem S α ι}
+    (hfa : ∀ F ∈ xFacts rc lv Γ, Val.Eqv E (xEval Δ lv F.2.1) F.2.2) {τ : S.Srt}
+    {M : Term S α τ} {u : Val S α ι τ} (h : XDed (xFacts rc lv Γ) M u) :
+    Val.Eqv E (xEval Δ lv M) u := by
+  induction h with
+  | @fact υ N w hmem => exact hfa ⟨υ, N, w⟩ hmem
+  | @app υ f hf hpub Ms ts _ ih =>
+    intro j
+    rw [xEval, dsubst_app]
+    exact conv_congr fun i => ih i j
+
+/-- The same, for the constraints as well: a weak solution makes them as correct as the rules. -/
+theorem xEval_of_xDedC {R : Rules S α} {Δ Γ : XSystem S α ι}
+    (hsat : XSatBy E R true rc lv Γ)
+    (hfa : ∀ F ∈ xFacts rc lv Γ, Val.Eqv E (xEval Δ lv F.2.1) F.2.2) {τ : S.Srt}
+    {M : Term S α τ} {u : Val S α ι τ} (h : XDed (xFactsC rc lv Γ) M u) :
+    Val.Eqv E (xEval Δ lv M) u := by
+  induction h with
+  | @fact υ N w hmem =>
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hmem
+    cases it with
+    | @ded τ' X t =>
+      -- a constraint: its own condition says the recipe computes its value
+      rw [XItem.factC] at hfact
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hfact
+      obtain ⟨rfl, h2⟩ := hfact
+      have h3 := eq_of_heq h2
+      rw [Prod.ext_iff] at h3
+      obtain ⟨hN, hu⟩ := h3
+      simp only at hN hu
+      subst hN
+      subst hu
+      obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit
+      obtain ⟨-, u', hded, heqv⟩ := hsat.ok_of_eq hdec
+      exact Val.Eqv.trans (xEval_of_xDed hfa hded) heqv
+    | _ => exact hfa ⟨υ, N, w⟩ (List.mem_map.mpr ⟨_, hit, hfact⟩)
+  | @app υ f hf hpub Ms ts _ ih =>
+    intro j
+    rw [xEval, dsubst_app]
+    exact conv_congr fun i => ih i j
+
+end Ded2
+
+section DedSyn
+
+variable [Kinds S] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- Syntactic deducibility instantiates: `N ⊩_{Φ,𝒞} t` gives `Nλ ⊩_{Φλ,𝒞λ} tλ`, the assignment
+leaving the parameters alone. -/
+theorem xDed_subst_of_syn {Γ : XSystem S α ι} (hrc : RcOk rc Γ) : ∀ {τ : S.Srt}
+    {N : Term S α τ} {t : Val S α ι τ},
+    XDed (xFactsC Term.idSubst (dsubstVars S α ι) Γ) N t →
+      XDed (xFactsC rc lv Γ) (N.subst rc) (Val.isubst lv t) := by
+  intro τ N t h
+  induction h with
+  | @fact υ N₀ t₀ hmem =>
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hmem
+    refine .fact (List.mem_map.mpr ⟨it, hit, ?_⟩)
+    cases it with
+    | @pub τ' w t' =>
+      have hf : some (⟨τ', (Term.var w, Val.isubst (dsubstVars S α ι) t')⟩ : XFact S α ι)
+        = some ⟨υ, (N₀, t₀)⟩ := hfact
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
+      obtain ⟨rfl, h2⟩ := hf
+      have h3 := eq_of_heq h2
+      rw [Prod.ext_iff] at h3
+      obtain ⟨hN, ht⟩ := h3
+      simp only at hN ht
+      subst hN
+      subst ht
+      change some (⟨τ', (Term.var w, Val.isubst lv t')⟩ : XFact S α ι)
+        = some ⟨τ', ((Term.var w).subst rc, Val.isubst lv (Val.isubst (dsubstVars S α ι) t'))⟩
+      rw [Val.isubst_dsubstVars, Term.subst_var,
+        hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+    | @ded τ' X t' =>
+      have hf : some (⟨τ', (Term.var X, Val.isubst (dsubstVars S α ι) t')⟩ : XFact S α ι)
+        = some ⟨υ, (N₀, t₀)⟩ := hfact
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
+      obtain ⟨rfl, h2⟩ := hf
+      have h3 := eq_of_heq h2
+      rw [Prod.ext_iff] at h3
+      obtain ⟨hN, ht⟩ := h3
+      simp only at hN ht
+      subst hN
+      subst ht
+      simp only [XItem.factC, Val.isubst_dsubstVars, Term.subst_var]
+    | @know τ' M' t' =>
+      have hf : some (⟨τ', (M'.subst Term.idSubst,
+          Val.isubst (dsubstVars S α ι) t')⟩ : XFact S α ι) = some ⟨υ, (N₀, t₀)⟩ := hfact
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
+      obtain ⟨rfl, h2⟩ := hf
+      have h3 := eq_of_heq h2
+      rw [Prod.ext_iff] at h3
+      obtain ⟨hN, ht⟩ := h3
+      simp only at hN ht
+      subst hN
+      subst ht
+      change some (⟨τ', (M'.subst rc, Val.isubst lv t')⟩ : XFact S α ι)
+        = some ⟨τ', ((M'.subst Term.idSubst).subst rc,
+          Val.isubst lv (Val.isubst (dsubstVars S α ι) t'))⟩
+      rw [Val.isubst_dsubstVars, Term.subst_id]
+    | _ => exact absurd hfact (by simp [XItem.factC, XItem.fact])
+  | @app υ f hf hpub Ms ts _ ih =>
+    rw [Term.subst_app]
+    have hval : Val.isubst lv (fun j => Term.app f hf fun i => ts i j)
+        = fun j => Term.app f hf fun i => Val.isubst lv (ts i) j := by
+      funext j
+      rfl
+    rw [hval]
+    exact .app hf hpub _ _ ih
+
+end DedSyn
+
 /-! ## The bound variables of the equations -/
 
 /-- The lists of bound variables the equations of a system use. -/

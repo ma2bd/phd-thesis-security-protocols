@@ -14,6 +14,12 @@ open Preliminaires
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} {E : Rules S α}
 
+/-- The identity assignment of §3.3 is the identity. -/
+@[simp] theorem isubst_dsubstVars {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (dsubstVars S α ι) t = t := by
+  funext i
+  exact Term.subst_id (t i)
+
 /-- `=ᴱ` is reflexive. -/
 theorem Eqv.refl {τ : S.Srt} (u : Val S α ι τ) : Eqv E u u := fun _ => Relation.EqvGen.refl _
 
