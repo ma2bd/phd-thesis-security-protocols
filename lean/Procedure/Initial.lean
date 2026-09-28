@@ -406,6 +406,22 @@ theorem sol_iff_xSol {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α
       fun τ x hx => xEqv_eq_of_noEqn hnoEqn (hlink ⟨τ, x⟩ hx)
     exact (Sol_congr hrc).mpr (sol_of_xSatBy hwf hsat)
 
+/-- **Lemma 4.11(2)**: over an initial system a weak solution is a solution — of the assignment
+chapter 3 computes, which the weak one is `=ᴱ`-equal to on everything the system deduces. (Part (1)
+of the lemma is `XSatBy.weaken`, and part (3) is elsewhere.) -/
+theorem xSatBy_false_of_true {Γ : CSystem S α ι} (hwf : SysWF Γ)
+    (h : XSatBy E R true rc lv (ofCSystem Γ)) :
+    XSatBy E R false rc (fo rc Γ) (ofCSystem Γ) ∧
+      ∀ p ∈ csDed Γ, Val.Eqv E (lv p.1 p.2) (fo rc Γ p.1 p.2) := by
+  obtain ⟨hsol, heqv⟩ := sol_and_eqv_of_xSatBy hwf h Γ [] (by simp)
+  exact ⟨xSatBy_ofCSystem hwf hsol, heqv⟩
+
+/-- So over an initial system the weak solutions of Definition 4.9 are the solutions of
+Definition 4.3. -/
+theorem xSol_true_iff_false {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α} :
+    XSol E R true (csDed Γ) θ (ofCSystem Γ) ↔ XSol E R false (csDed Γ) θ (ofCSystem Γ) :=
+  ⟨fun h => xSol_ofCSystem hwf ((sol_iff_xSol hwf).mpr h), XSol.weaken⟩
+
 end Weak
 
 end Procedure

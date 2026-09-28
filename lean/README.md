@@ -1131,11 +1131,12 @@ work so far has settled and found. The `Procedure` library (eight files, ~4,200 
 | `Procedure/Main.lean` | §4.1.2 | the `=ᴱ`-invariance of the weak semantics, and **four of the six main rules of Table 4.2** (Narrowing, Constrain, Relate, Discard) with their soundness |
 | `Procedure/Equations.lean` | §4.1.1 | the frame `[Φλ]` and the interpretation `M[Φλ]`, **Lemmas 4.2 and 4.3** on the equations, and deducibility from a frame **is** evaluation |
 | `Procedure/Correct.lean` | §4.2 | **the five locally sound rules are sound for weak solutions** — the first group of Proposition 4.12's proof |
+| `Procedure/Initial.lean` | §4.1.1, §4.2 | **the bridge to chapter 3**: for an initial system, chapter 3's solutions are exactly chapter 4's, whence **Lemma 4.11(2)** |
 
 Extended constraint systems keep chapter 3's shape: a system is the chronological list of its
 items, the arity of a second-order variable is the number of published parameters before it, and
 chapter 3's systems embed with their regularity condition becoming chapter 4's stratification
-invariant (`xSysWF_ofCSystem`). Two readings of Definition 4.3 were corrected along the way — its
+invariant (`xSysWF_ofCSystem`) and their semantics becoming chapter 4's (`sol_iff_xSol`). Two readings of Definition 4.3 were corrected along the way — its
 deducibility is over the environment rules alone, and nothing is required of `Φ` — and the weak
 solutions of Definition 4.9 earn their place three times over. Two findings of §4.2 so far: of the
 four rules the chapter groups as not *locally* sound, only `Context-1` is non-local for the

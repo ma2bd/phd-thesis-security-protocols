@@ -223,6 +223,16 @@ facts) on another, so the two sequences interleave.
   **Lemma 4.3** (`xEval_eqv`: equations valid in the frame turn `≐_Ψ` into `=ᴱ`), and the
   identification of **deducibility from a frame with evaluation** (`xDed_xEval`,
   `xDed_eq_xEval`) — the thesis' "lorsque `Φ = {w₁ ⊩ t₁, …}`, on a `M ⊩_Φ t` ssi `M[Φ] = t`".
+* **`Initial.lean`** — **the bridge to chapter 3**: an initial system is an intruder constraint
+  system read through `ofCSystem`, and the reading is faithful semantically. Every solution
+  chapter 3 gives such a system is one Definition 4.3 gives the extended system
+  (`xSatBy_ofCSystem`, `xSol_ofCSystem`), and conversely a *weak* solution of the extended system
+  gives chapter 3's own (`sol_of_xSatBy`), its assignment `=ᴱ`-equal to chapter 3's `fo` on
+  everything the system deduces — whence **`sol_iff_xSol`** (chapter 3's solutions *are* chapter
+  4's) and **Lemma 4.11(2)** (`xSatBy_false_of_true`, `xSol_true_iff_false`: over an initial system
+  the weak solutions are the solutions). The crux is that the two chapters read a constraint
+  differently — chapter 3 *defines* the value of `x` in `X ⊩ x` by evaluating the recipe, chapter 4
+  *requires* `Xλ ⊩_{Φλ} xλ` — and they agree because over a frame deducibility is evaluation.
 * **`Correct.lean`** — the `θ` half of soundness: the equations of a system before and after a rule
   generate the same congruence (`xLinked_substSo`, `xLinked_mono`), and **the five locally sound
   rules are sound for the weak solutions of Definition 4.9** (`coalesce_sol`, `imitate_sol`,
@@ -230,11 +240,13 @@ facts) on another, so the two sequences interleave.
 
 ## Status: what is next
 
-* **Proposition 4.12 in full**: the `Φ₀`-correctness invariant (Definition 4.10) and Lemma 4.11
-  (`lem:sol_faibles`) for the four rules that add equations, then the induction over derivations.
-  The pieces are in place — `xEval`, Lemmas 4.2 and 4.3, and the frame/deducibility
-  identification — but Lemma 4.11 needs *initial* systems, hence the semantic comparison of the
-  `ofCSystem` embedding with chapter 3's `Runs`/`fo`, which is also what stage 7 will need.
+* **Proposition 4.12 in full**: the `Φ₀`-correctness invariant (Definition 4.10), Lemma 4.11(3),
+  and the induction over derivations — which also needs the transition relation itself (the union
+  of `XStep` and `XMainStep` and its closure). Lemma 4.11(3) will need the well-formedness of the
+  new `θ'` as a hypothesis: `≐_Ψ` does not by itself preserve the arity condition on recipes, which
+  the thesis has inside "substitution bien formée". The rest of the ingredients are in place —
+  `xEval`, Lemmas 4.2 and 4.3, the frame/deducibility identification, Lemma 4.11(1)–(2) and the
+  bridge to chapter 3.
 * **`Context-1` and `Context-2`**, hence Definition 4.5 and Lemma 4.6 (decompositions of a
   rewrite rule) — prerequisite 3. Once stated, `Context-2`'s soundness for the assignment is one
   instance of `XSatBy.erase_middle`; `Context-1`'s is not local at all.
