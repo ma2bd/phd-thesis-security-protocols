@@ -267,9 +267,15 @@ facts) on another, so the two sequences interleave.
 §4.1 and §4.2 are done. What remains is stages 4 to 7 — the invariants, completeness, termination
 and the NP conclusion — plus two rules and two modelling debts:
 
-* **`Context-1` and `Context-2`**, hence Definition 4.5 and Lemma 4.6 (decompositions of a rewrite
-  rule). `Context-2`'s soundness for the assignment is one instance of `XSatBy.erase_middle`;
-  `Context-1` adds a rule to `Φ` and is the one rule whose assignment half is not local.
+* **`Context-1` and `Context-2`**. Definition 4.5 is done (`Procedure/Decomp.lean`): a
+  decomposition keeps the thesis' parameters as the variables of the context and its arguments as a
+  substitution, so that `D[…]` is `Term.subst` and "instantiating with recipes gives a recipe" is
+  `recipeIn_subst`. What remains is the two rules and their soundness — `Context-2`'s for the
+  assignment is one instance of `XSatBy.erase_middle`; `Context-1` adds a rule to `Φ` and is the one
+  rule whose assignment half is not local. **Lemma 4.6** is a different matter: its proof needs a
+  *greatest common context* of two terms, i.e. anti-unification (least general generalisation),
+  which is another `Preliminaires` module of the size of `Unification.lean`. It is needed by §4.4's
+  completeness, not by the rules, so it can wait until stage 5.
 * **Two modelling debts**, both of them consequences of having one kind of variable where the thesis
   has three (first-order, second-order, parameters):
   - `XSol` should carry `RcOk` (the parameters are constants, so no assignment touches them).

@@ -2243,6 +2243,7 @@ work so far has settled and found. The `Procedure` library (ten files, ~5,800 li
 | `Procedure/Equations.lean` | §4.1.1 | the frame `[Φλ]` and the interpretation `M[Φλ]`, **Lemmas 4.2 and 4.3** on the equations, and deducibility from a frame **is** evaluation |
 | `Procedure/Correct.lean` | §4.2 | the derivation relation, **Definition 4.10** and the invariant, and **Proposition 4.12 (Correction)**: along any derivation from an initial system the invariant holds and **the procedure never invents solutions** |
 | `Procedure/Initial.lean` | §4.1.1, §4.2 | **the bridge to chapter 3**: for an initial system, chapter 3's solutions are exactly chapter 4's, whence **Lemma 4.11(2)** |
+| `Procedure/Decomp.lean` | §4.1.2 | **Definition 4.5** (the decompositions of a rewrite rule), with the parameters kept as the variables of the context and the arguments as a substitution, so that instantiating a decomposition with recipes is a recipe |
 | `Procedure/Examples.lean` | §4.1, §4.3 | the rules run on examples: **the position of a constraint decides satisfiability** — two systems with the same items in a different order, exactly one of them satisfiable — and a **three-step derivation** (`Imitate`, `Coalesce`, `Project`) to a resolved system whose records of `σ` are the attacker's recipe, with its solution carried back up by the soundness theorems; and **`Fail`** firing on an unsatisfiable system |
 
 Extended constraint systems keep chapter 3's shape: a system is the chronological list of its

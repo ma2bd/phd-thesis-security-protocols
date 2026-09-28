@@ -902,6 +902,19 @@ theorem XRunsFrom.exists_ok_of_mem {Γ : XSystem S α ι} :
 def RcOk (rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
   ∀ p ∈ xPars Γ, rc p.1 p.2 = .var p.2
 
+/-- **A public term over recipes is a recipe.** This is how every rule that builds a recipe out of
+smaller ones — `Imitate`, and the two `Context` rules through their decomposition — knows that what
+it builds is legal. -/
+theorem recipeIn_subst {V : Set (Sigma α)} {σ : Subst S α α} {τ : S.Srt} {t : Term S α τ}
+    (ht : PubTerm t) (hσ : ∀ p ∈ t.varFinset, RecipeIn V (σ p.1 p.2)) :
+    RecipeIn V (t.subst σ) := by
+  refine ⟨pubTerm_subst_of_varFinset ht fun p hp => (hσ p hp).1, ?_⟩
+  rw [Term.varFinset_subst]
+  intro q hq
+  rw [Finset.coe_biUnion] at hq
+  obtain ⟨p, hp, hq⟩ := Set.mem_iUnion₂.mp hq
+  exact (hσ p (by simpa using hp)).2 hq
+
 /-- **A recipe legal at this point becomes a closed recipe under the assignment.** Its
 second-order variables are introduced earlier, so the assignment gives them closed recipes over
 the parameters of a shorter prefix. -/
@@ -921,12 +934,7 @@ theorem xRecipe_subst {Γ Γ₁ : XSystem S α ι} (hrc : RcOk rc Γ₁)
         subst hdv
         exact ⟨hok.1.1, hok.1.2.trans (by simpa using hpre')⟩
       | _ => exact absurd hdv (by simp [XItem.dedVar])
-  refine ⟨pubTerm_subst_of_varFinset hM.1 fun p hp => (key p hp).1, ?_⟩
-  rw [Term.varFinset_subst]
-  intro q hq
-  rw [Finset.coe_biUnion] at hq
-  obtain ⟨p, hp, hq⟩ := Set.mem_iUnion₂.mp hq
-  exact (key p (by simpa using hp)).2 hq
+  exact recipeIn_subst hM.1 fun p hp => key p hp
 
 end RecipeSubst
 
