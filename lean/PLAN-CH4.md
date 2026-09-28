@@ -479,6 +479,24 @@ Continuing the list of "What the prototype settled" above.
    (`XMarked`, which `Context` needs for the freshness of its equations' binders) and of `XSigmaOk`;
    both are stage-4 items and neither needs new machinery.
 
+24. **Lemma 4.20's acyclicity is `XSysWF`'s second field.** The thesis proves that the first-order
+   problem of a pre-resolved stratified system is in DAG-solved form: the relation `i ≺ j ⟺ xᵢ ∈
+   var(C_j[t])` has no cycle, which it gets from `maxpar(Xᵢλ) < maxpar(X_jλ)` or `Xᵢλ ∈ sst(X_jλ)`.
+   On the list there is nothing to prove: `XSysWF.at_pos` says every variable of a rule's value is
+   covered by a constraint *before* that rule, so `≺` is contained in the list order. What the lemma
+   is *used* for — that a solution is then determined by its second-order part — is chapter 3's
+   `Runs.unique`, which this development has through the explicit `fo θ Γ` read along the list; its
+   chapter-4 analogue (a `foOf rc Γ`) is worth writing when §4.6's counting needs it, not before.
+25. **What `XSigmaOk` will cost.** The one invariant still missing for "a derivation reaching a
+   resolved system means the initial system is satisfiable" is that `σ` stays a substitution: no
+   value or recipe mentions a variable `σ` has resolved. Its `nodup` field now follows from
+   well-formedness (an item introduces what no other introduces). The other three need two more
+   premises on each rule that unifies, both of them §4.1's conventions stated in words: that the
+   unifier's images stay inside the variables of the two terms it unified (the other half of
+   "`var(mgu(t₁,t₂)) ⊆ var(t₁,t₂)`", of which only the support half is encoded), and that it is
+   idempotent. `Coalesce` and `Imitate` need neither — for them the freshness of the variables they
+   choose and the distinctness well-formedness gives are enough.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
