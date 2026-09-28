@@ -175,9 +175,9 @@ theorem xFrame_of_mem_xPars {Γ : XSystem S α ι} {τ : S.Srt} {w : α τ}
     ∃ t : Val S α ι τ, XItem.pub w t ∈ Γ ∧ xFrame Γ lv τ w = Val.isubst lv t :=
   xFrame_pub_mem (mem_xPars_iff.mp h).choose_spec
 
-/-- A frame: a system all of whose items publish a parameter. -/
-def XIsFrame (Γ : XSystem S α ι) : Prop :=
-  ∀ it ∈ Γ, ∃ (τ : S.Srt) (w : α τ) (t : Val S α ι τ), it = .pub w t
+/-- A system whose environment rules are a *frame*: it has no derived rule. -/
+def XNoKnow (Γ : XSystem S α ι) : Prop :=
+  ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∉ Γ
 
 /-- A frame publishing each parameter once, which `XSysWF` guarantees. -/
 def XFrameFun (Γ : XSystem S α ι) : Prop :=
@@ -213,12 +213,21 @@ theorem xDed_xEval {Γ : XSystem S α ι} : ∀ {τ : S.Srt} {M : Term S α τ},
     exact hstep
 
 /-- **And over a frame it computes nothing else.** -/
-theorem xDed_eq_xEval {Γ : XSystem S α ι} (hfr : XIsFrame Γ) (hfun : XFrameFun Γ) {τ : S.Srt}
+theorem xDed_eq_xEval {Γ : XSystem S α ι} (hfr : XNoKnow Γ) (hfun : XFrameFun Γ) {τ : S.Srt}
     {M : Term S α τ} {t : Val S α ι τ} (h : XDed (xFacts rc lv Γ) M t) : t = xEval Γ lv M := by
   induction h with
   | @fact υ N u hmem =>
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hmem
-    obtain ⟨τ', w, tw, rfl⟩ := hfr it hit
+    cases it with
+    | know M t => exact absurd hit (hfr _ M t)
+    | ded X t => exact absurd hfact (by simp [XItem.fact])
+    | eq u v => exact absurd hfact (by simp [XItem.fact])
+    | neq u v => exact absurd hfact (by simp [XItem.fact])
+    | eqn Zs M N => exact absurd hfact (by simp [XItem.fact])
+    | norm t => exact absurd hfact (by simp [XItem.fact])
+    | solFo x t => exact absurd hfact (by simp [XItem.fact])
+    | solSo X M => exact absurd hfact (by simp [XItem.fact])
+    | @pub τ' w tw =>
     rw [XItem.fact] at hfact
     simp only [Option.some.injEq, Sigma.mk.injEq] at hfact
     obtain ⟨rfl, h2⟩ := hfact

@@ -227,8 +227,8 @@ end Recipe
 /-! ## Deducibility
 
 `M ⊩_{Φ,𝒞} t` of Definition 4.2: a public context over the environment rules of `Φ` and the
-constraints of `𝒞`. Rather than quantify over contexts, this is the closure of the facts the system offers
-under public symbols, as chapter 3 does for `Deducible`. -/
+constraints of `𝒞`. Rather than quantify over contexts, this is the closure of the facts the
+system offers under public symbols, as chapter 3 does for `Deducible`. -/
 
 /-- A fact: the recipe `M` computes the value `t`. -/
 abbrev XFact (S : Signature) (α : S.Srt → Type) (ι : Type) : Type :=
