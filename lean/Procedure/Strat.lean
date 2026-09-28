@@ -181,6 +181,16 @@ variable [DecidableEq (Sigma α)]
 def imgVars (μ : Subst S α α) (V : Set (Sigma α)) : Set (Sigma α) :=
   ⋃ p ∈ V, ↑(μ p.1 p.2).varFinset
 
+theorem imgVars_union {V W : Set (Sigma α)} :
+    imgVars μ (V ∪ W) = imgVars μ V ∪ imgVars μ W := by
+  ext p
+  simp only [imgVars, Set.mem_iUnion, Set.mem_union, exists_prop]
+  constructor
+  · rintro ⟨q, hq | hq, hp⟩
+    exacts [Or.inl ⟨q, hq, hp⟩, Or.inr ⟨q, hq, hp⟩]
+  · rintro (⟨q, hq, hp⟩ | ⟨q, hq, hp⟩)
+    exacts [⟨q, Or.inl hq, hp⟩, ⟨q, Or.inr hq, hp⟩]
+
 theorem imgVars_mono {V W : Set (Sigma α)} (h : V ⊆ W) : imgVars μ V ⊆ imgVars μ W := by
   rintro q hq
   obtain ⟨p, hp, hq'⟩ := Set.mem_iUnion₂.mp hq
@@ -2243,5 +2253,126 @@ theorem xSigmaOk_of_vals (hwf : XSysWF Γ)
         (XItem.mem_intro_of_bound (bound_of_solvedSo hp'))⟩
 
 end Sigma
+
+/-! ## No value mentions a variable `σ` has resolved -/
+
+section Vals
+
+theorem xSolvedFo_subset_xSolved (Γ : XSystem S α ι) : xSolvedFo Γ ⊆ xSolved Γ := by
+  intro p hp
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
+  refine List.mem_map.mpr ⟨it, hit, ?_⟩
+  cases it <;> simp_all [XItem.solvedFo, XItem.solvedVar]
+
+@[simp] theorem xSolvedFo_append (Γ Δ : XSystem S α ι) :
+    xSolvedFo (Γ ++ Δ) = xSolvedFo Γ ∪ xSolvedFo Δ := by
+  ext p; simp [xSolvedFo, List.mem_append]
+
+@[simp] theorem xSolvedFo_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xSolvedFo (xSubstSo ρ Γ) = xSolvedFo Γ := by
+  ext p
+  simp only [xSolvedFo, xSubstSo, List.map_map, Function.comp_def, Set.mem_ofPred_eq]
+  constructor
+  · intro hp
+    obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
+    exact List.mem_map.mpr ⟨it, hit, by cases it <;> simp_all [XItem.substSo, XItem.solvedFo]⟩
+  · intro hp
+    obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
+    exact List.mem_map.mpr ⟨it, hit, by cases it <;> simp_all [XItem.substSo, XItem.solvedFo]⟩
+
+@[simp] theorem xSolvedFo_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xSolvedFo (xSubstFo μ Γ) = xSolvedFo Γ := by
+  ext p
+  simp only [xSolvedFo, xSubstFo, List.map_map, Function.comp_def, Set.mem_ofPred_eq]
+  constructor
+  · intro hp
+    obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
+    exact List.mem_map.mpr ⟨it, hit, by cases it <;> simp_all [XItem.substFo, XItem.solvedFo]⟩
+  · intro hp
+    obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
+    exact List.mem_map.mpr ⟨it, hit, by cases it <;> simp_all [XItem.substFo, XItem.solvedFo]⟩
+
+@[simp] theorem xSolvedFo_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
+    xSolvedFo (xRecordsFo (ι := ι) xs μ) = {p : Sigma α | p ∈ xs} := by
+  ext p
+  simp only [xSolvedFo, xRecordsFo, List.map_map, Function.comp_def, Set.mem_ofPred_eq]
+  constructor
+  · intro hp
+    obtain ⟨q, hq, heq⟩ := List.mem_map.mp hp
+    rw [XItem.solvedFo] at heq
+    obtain rfl : q = p := by simpa using heq
+    exact hq
+  · intro hp
+    exact List.mem_map.mpr ⟨p, hp, by rw [XItem.solvedFo]⟩
+
+variable [DecidableEq (Sigma α)]
+
+/-- `XSigmaOk`'s first condition, on its own. -/
+def XValsOk (Γ : XSystem S α ι) : Prop :=
+  ∀ it ∈ Γ, ∀ p ∈ XItem.valVars it, p ∉ xSolvedFo Γ
+
+@[simp] theorem XItem.valVars_substSo (ρ : Subst S α α) (it : XItem S α ι) :
+    XItem.valVars (XItem.substSo ρ it) = XItem.valVars it := by cases it <;> rfl
+
+theorem XItem.valVars_substFo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.valVars (XItem.substFo μ it) = imgVars μ (XItem.valVars it) := by
+  cases it with
+  | pub w t => exact Val.vars_isubst_diag μ t
+  | ded X t => exact Val.vars_isubst_diag μ t
+  | know M t => exact Val.vars_isubst_diag μ t
+  | norm t => exact Val.vars_isubst_diag μ t
+  | solFo x t => exact Val.vars_isubst_diag μ t
+  | eq u v =>
+    rw [XItem.substFo, XItem.valVars, XItem.valVars, Val.vars_isubst_diag, Val.vars_isubst_diag,
+      imgVars_union]
+  | neq u v =>
+    rw [XItem.substFo, XItem.valVars, XItem.valVars, Val.vars_isubst_diag, Val.vars_isubst_diag,
+      imgVars_union]
+  | eqn Zs M N => simp [XItem.substFo, XItem.valVars, imgVars]
+  | solSo X M => simp [XItem.substFo, XItem.valVars, imgVars]
+
+/-- **A rule that inserts and deletes items keeps the condition**, as soon as the values it brings
+mention nothing `σ` had resolved. -/
+theorem xValsOk_of_items {Γ Δ : XSystem S α ι}
+    (hΔ : ∀ it ∈ Δ, ∀ p ∈ XItem.valVars it, p ∉ xSolvedFo Γ)
+    (hsol : xSolvedFo Δ ⊆ xSolvedFo Γ) : XValsOk Δ :=
+  fun it hit p hp hc => hΔ it hit p hp (hsol hc)
+
+/-- **And a rule that unifies keeps it** — this is where the unifier's idempotence is used, and
+where its images have to stay clear of what `σ` has already resolved. -/
+theorem xValsOk_substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hΔ : ∀ it ∈ Δ, ∀ p ∈ XItem.valVars it, p ∉ xSolvedFo Γ)
+    (hsol : xSolvedFo Δ ⊆ xSolvedFo Γ)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ) :
+    XValsOk (xSubstFo μ Δ ++ xRecordsFo xs μ) := by
+  intro it hit q hq hc
+  rw [xSolvedFo_append, xSolvedFo_substFo, xSolvedFo_xRecordsFo] at hc
+  rcases List.mem_append.mp hit with h | h
+  · -- an item of the substituted system
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp h
+    rw [XItem.valVars_substFo] at hq
+    obtain ⟨p, hp, hq'⟩ := Set.mem_iUnion₂.mp hq
+    by_cases hpxs : p ∈ xs
+    · rcases (hμimg p hpxs q (Finset.mem_coe.mp hq')) with ⟨h1, h2⟩
+      rcases hc with hc | hc
+      · exact h2 (xSolvedFo_subset_xSolved Γ (hsol hc))
+      · exact h1 hc
+    · rw [hsupp p hpxs] at hq'
+      rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hq'
+      subst hq'
+      rcases hc with hc | hc
+      · exact hΔ jt hjt p hp (hsol hc)
+      · exact hpxs hc
+  · -- one of the records
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h
+    rw [XItem.valVars] at hq
+    obtain ⟨i, hq'⟩ := Set.mem_iUnion.mp hq
+    rcases (hμimg p hp q (Finset.mem_coe.mp hq')) with ⟨h1, h2⟩
+    rcases hc with hc | hc
+    · exact h2 (xSolvedFo_subset_xSolved Γ (hsol hc))
+    · exact h1 hc
+
+end Vals
 
 end Procedure
