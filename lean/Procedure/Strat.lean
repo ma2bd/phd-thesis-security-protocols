@@ -55,7 +55,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {Γ₁ Γ₂ : XSystem S α ι} {it 
 
 /-- **Well-formedness, read at one position.** -/
 theorem XSysWF.at_pos (h : XSysWF Γ) (hdec : Γ = Γ₁ ++ it :: Γ₂) :
-    (∀ p, XItem.bound it = some p → p ∉ xBound Γ₁) ∧
+    (∀ p ∈ XItem.intro it, p ∉ xIntro Γ₁) ∧
       XItem.ruleVars it ⊆ xCovered Γ₁ ∧ XItem.RecipesOk Γ₁ it := by
   have h1 : XSysWF (Γ₁ ++ [it]) := by
     refine XSysWF.append_inv (Θ := Γ₂) ?_
@@ -66,7 +66,7 @@ theorem XSysWF.at_pos (h : XSysWF Γ) (hdec : Γ = Γ₁ ++ it :: Γ₂) :
 
 /-- **And read at every position, it is well-formedness.** -/
 theorem xSysWF_of_at_pos (h : ∀ (Δ₁ : XSystem S α ι) (jt : XItem S α ι) (Δ₂ : XSystem S α ι),
-    Γ = Δ₁ ++ jt :: Δ₂ → (∀ p, XItem.bound jt = some p → p ∉ xBound Δ₁) ∧
+    Γ = Δ₁ ++ jt :: Δ₂ → (∀ p ∈ XItem.intro jt, p ∉ xIntro Δ₁) ∧
       XItem.ruleVars jt ⊆ xCovered Δ₁ ∧ XItem.RecipesOk Δ₁ jt) : XSysWF Γ := by
   induction Γ using List.reverseRecOn with
   | nil => exact .nil
@@ -136,6 +136,23 @@ variable {μ : Subst S α α}
     xBound (xSubstFo μ Γ) = xBound Γ := by
   ext p
   simp only [xBound, xSubstFo, List.map_map, Function.comp_def, XItem.bound_substFo]
+
+@[simp] theorem XItem.intro_substFo (μ : Subst S α α) (it : XItem S α ι) :
+    (XItem.substFo μ it).intro = it.intro := by cases it <;> rfl
+
+@[simp] theorem xIntro_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xIntro (xSubstFo μ Γ) = xIntro Γ := by
+  ext p
+  constructor
+  · intro hp
+    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rw [XItem.intro_substFo] at hp'
+    exact Set.mem_iUnion₂.mpr ⟨jt, hjt, hp'⟩
+  · intro hp
+    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    exact Set.mem_iUnion₂.mpr ⟨XItem.substFo μ it, List.mem_map.mpr ⟨it, hit, rfl⟩,
+      by rw [XItem.intro_substFo]; exact hp'⟩
 
 section Vars
 
@@ -215,8 +232,8 @@ theorem XSysWF.substFo {Γ : XSystem S α ι} (h : XSysWF Γ) (μ : Subst S α �
   obtain ⟨hb, hv, hr⟩ := h.at_pos hΓ
   refine ⟨?_, ?_, XItem.recipesOk_substFo hr⟩
   · intro p hp
-    rw [XItem.bound_substFo] at hp
-    rw [xBound_substFo]
+    rw [XItem.intro_substFo] at hp
+    rw [xIntro_substFo]
     exact hb p hp
   · rw [XItem.ruleVars_substFo, xCovered_substFo]
     exact imgVars_mono hv
@@ -236,6 +253,23 @@ section SubstSo
     xBound (xSubstSo ρ Γ) = xBound Γ := by
   ext p
   simp only [xBound, xSubstSo, List.map_map, Function.comp_def, XItem.bound_substSo]
+
+@[simp] theorem XItem.intro_substSo (ρ : Subst S α α) (it : XItem S α ι) :
+    (XItem.substSo ρ it).intro = it.intro := by cases it <;> rfl
+
+@[simp] theorem xIntro_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xIntro (xSubstSo ρ Γ) = xIntro Γ := by
+  ext p
+  constructor
+  · intro hp
+    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rw [XItem.intro_substSo] at hp'
+    exact Set.mem_iUnion₂.mpr ⟨jt, hjt, hp'⟩
+  · intro hp
+    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    exact Set.mem_iUnion₂.mpr ⟨XItem.substSo ρ it, List.mem_map.mpr ⟨it, hit, rfl⟩,
+      by rw [XItem.intro_substSo]; exact hp'⟩
 
 variable [DecidableEq (Sigma α)] {ρ : Subst S α α}
 
@@ -288,8 +322,8 @@ theorem XSysWF.substSo {Γ : XSystem S α ι} (h : XSysWF Γ) (hρ : SoOk ρ Γ)
   have hleg := hρ.1 Γ₁ (it :: Γ₂) hΓ
   refine ⟨?_, ?_, ?_⟩
   · intro p hp
-    rw [XItem.bound_substSo] at hp
-    rw [xBound_substSo]
+    rw [XItem.intro_substSo] at hp
+    rw [xIntro_substSo]
     exact hb p hp
   · rw [XItem.ruleVars_substSo, xCovered_substSo]
     exact hv

@@ -285,10 +285,11 @@ theorem run3_res : xSubstFo idSubst (xSubstSo (oneSubst (Var.y 0) (Term.var Var.
 fresh recipes of the same arity. -/
 theorem step_imitate : XStep run0 (some run1) := by
   rw [run0_eq, ← run1_res]
-  exact XStep.imitate rfl rfl Ys tsGoal (by
-    intro i
-    simp only [Ys]
-    split <;> simp)
+  refine XStep.imitate rfl rfl Ys tsGoal ?_ ?_
+  · intro i
+    simp only [Ys, xIntro_append, xIntro_cons, xIntro_nil, XItem.intro_pub, XItem.intro_ded]
+    split <;> simp
+  · decide
 
 /-- **Coalesce**: the two constraints ask for the same value, so the later one is resolved to the
 earlier — the one of smaller arity. -/

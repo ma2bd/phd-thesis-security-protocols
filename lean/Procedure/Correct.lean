@@ -1199,7 +1199,8 @@ theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
   | pre h =>
     cases h with
     | coalesce hne => exact xReach_coalesce hne hreach
-    | imitate hf hpub Xs ts hXs => exact xReach_imitate hpub hXs hreach
+    | imitate hf hpub Xs ts hXs hXsnd =>
+      exact xReach_imitate hpub (fun i => ne_of_fresh_ded (hXs i)) hreach
     | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hunif hμ hsupp =>
       refine xReach_project ?_ hleg hX hunif hμ hsupp hreach
       rcases hrule with ⟨w, rfl, hw⟩ | hk

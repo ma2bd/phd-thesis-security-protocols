@@ -68,6 +68,50 @@ theorem exists_ne_sigma [∀ τ : S.Srt, Infinite (α τ)] (p : Sigma α) (υ : 
     exact ⟨y, fun hc => hy (eq_of_heq (Sigma.ext_iff.mp hc).2)⟩
   · exact ⟨Classical.arbitrary (α υ), fun hc => hυ (congrArg Sigma.fst hc)⟩
 
+/-- With infinitely many variables of each sort, every sort has one outside a finite set. -/
+theorem exists_fresh_sigma [∀ τ : S.Srt, Infinite (α τ)] {V : Set (Sigma α)} (hV : V.Finite)
+    (υ : S.Srt) : ∃ y : α υ, (⟨υ, y⟩ : Sigma α) ∉ V := by
+  by_contra hc
+  have hc' : ∀ y : α υ, (⟨υ, y⟩ : Sigma α) ∈ V := by
+    intro y
+    by_contra hy
+    exact hc ⟨y, hy⟩
+  have hinj : Function.Injective (fun y : α υ => (⟨υ, y⟩ : Sigma α)) :=
+    fun a b hab => eq_of_heq (Sigma.ext_iff.mp hab).2
+  refine Set.infinite_range_of_injective hinj (hV.subset ?_)
+  rintro q ⟨y, rfl⟩
+  exact hc' y
+
+/-- And a whole family of them, pairwise distinct: the "variables fraîches" of §4.1's rules. -/
+theorem exists_fresh_family [∀ τ : S.Srt, Infinite (α τ)] :
+    ∀ {n : ℕ} (σ : Fin n → S.Srt) {V : Set (Sigma α)}, V.Finite →
+      ∃ Xs : (i : Fin n) → α (σ i), (∀ i, (⟨σ i, Xs i⟩ : Sigma α) ∉ V) ∧
+        ∀ i j, (⟨σ i, Xs i⟩ : Sigma α) = ⟨σ j, Xs j⟩ → i = j
+  | 0, _, _, _ => ⟨fun i => i.elim0, fun i => i.elim0, fun i => i.elim0⟩
+  | n + 1, σ, V, hV => by
+    obtain ⟨x, hx⟩ := exists_fresh_sigma hV (σ 0)
+    obtain ⟨Ys, hfresh, hinj⟩ :=
+      exists_fresh_family (fun i => σ i.succ) (V := insert (⟨σ 0, x⟩ : Sigma α) V) (hV.insert _)
+    refine ⟨Fin.cases x Ys, ?_, ?_⟩
+    · intro i
+      induction i using Fin.cases with
+      | zero => exact hx
+      | succ i => exact fun hc => hfresh i (Set.mem_insert_of_mem _ hc)
+    · intro i j
+      induction i using Fin.cases with
+      | zero =>
+        induction j using Fin.cases with
+        | zero => exact fun _ => rfl
+        | succ j =>
+          intro hc
+          exact absurd (hc ▸ Set.mem_insert _ V) (hfresh j)
+      | succ i =>
+        induction j using Fin.cases with
+        | zero =>
+          intro hc
+          exact absurd (hc ▸ Set.mem_insert _ V) (hfresh i)
+        | succ j => exact fun hc => congrArg Fin.succ (hinj i j hc)
+
 /-! ## Items -/
 
 /-- One line of an extended constraint system (Definition 4.1), in chronological order. -/
@@ -168,6 +212,86 @@ def xDed (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem
 /-- The variables the system binds. -/
 def xBound (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.bound}
 
+/-- The variables an item **introduces**: the one it binds, or, for an equation, the ones it binds
+in its recipes. A well-formed system introduces each variable once; for the equations that is the
+thesis' "quitte à renommer les variables de `β`", read as a condition on the system rather than as a
+renaming. -/
+def XItem.intro : XItem S α ι → Set (Sigma α)
+  | .eqn Zs _ _ => {p | p ∈ Zs}
+  | it => {p | XItem.bound it = some p}
+
+/-- Those a system introduces. -/
+def xIntro (Γ : XSystem S α ι) : Set (Sigma α) := ⋃ it ∈ Γ, XItem.intro it
+
+theorem XItem.mem_intro_of_bound {it : XItem S α ι} {p : Sigma α} (h : it.bound = some p) :
+    p ∈ it.intro := by cases it <;> simp_all [XItem.intro, XItem.bound]
+
+@[simp] theorem XItem.intro_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
+    (XItem.pub w t).intro = {(⟨τ, w⟩ : Sigma α)} := by ext p; simp [XItem.intro, XItem.bound]
+
+@[simp] theorem XItem.intro_ded {τ : S.Srt} (X : α τ) (t : Val S α ι τ) :
+    (XItem.ded X t).intro = {(⟨τ, X⟩ : Sigma α)} := by ext p; simp [XItem.intro, XItem.bound]
+
+@[simp] theorem XItem.intro_solFo {τ : S.Srt} (x : α τ) (t : Val S α ι τ) :
+    (XItem.solFo x t).intro = {(⟨τ, x⟩ : Sigma α)} := by ext p; simp [XItem.intro, XItem.bound]
+
+@[simp] theorem XItem.intro_solSo {τ : S.Srt} (X : α τ) (M : Term S α τ) :
+    (XItem.solSo (ι := ι) X M).intro = {(⟨τ, X⟩ : Sigma α)} := by
+  ext p; simp [XItem.intro, XItem.bound]
+
+@[simp] theorem XItem.intro_eqn (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) :
+    (XItem.eqn (ι := ι) Zs M N).intro = {p | p ∈ Zs} := rfl
+
+@[simp] theorem XItem.intro_eq {τ : S.Srt} (u v : Val S α ι τ) :
+    (XItem.eq u v).intro = ∅ := by ext p; simp [XItem.intro, XItem.bound]
+
+@[simp] theorem XItem.intro_neq {τ : S.Srt} (u v : Val S α ι τ) :
+    (XItem.neq u v).intro = ∅ := by ext p; simp [XItem.intro, XItem.bound]
+
+@[simp] theorem XItem.intro_know {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) :
+    (XItem.know M t).intro = ∅ := by ext p; simp [XItem.intro, XItem.bound]
+
+@[simp] theorem XItem.intro_norm {τ : S.Srt} (t : Val S α ι τ) :
+    (XItem.norm t).intro = ∅ := by ext p; simp [XItem.intro, XItem.bound]
+
+theorem mem_xIntro_of_mem {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) {p : Sigma α}
+    (hp : p ∈ XItem.intro it) : p ∈ xIntro Γ := Set.mem_biUnion hit hp
+
+/-- The fresh variables `Imitate` chooses differ from the one it resolves. -/
+theorem ne_of_fresh_ded {Γ₁ Γ₂ : XSystem S α ι} {τ υ : S.Srt} {X : α τ} {Y : α υ}
+    {t : Val S α ι τ} (h : (⟨υ, Y⟩ : Sigma α) ∉ xIntro (Γ₁ ++ XItem.ded X t :: Γ₂)) :
+    (⟨υ, Y⟩ : Sigma α) ≠ ⟨τ, X⟩ := fun hc =>
+  h (mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
+    (by rw [hc, XItem.intro_ded]; rfl))
+
+@[simp] theorem xIntro_nil : xIntro ([] : XSystem S α ι) = ∅ := by
+  ext p; simp [xIntro]
+
+@[simp] theorem xIntro_cons (it : XItem S α ι) (Γ : XSystem S α ι) :
+    xIntro (it :: Γ) = XItem.intro it ∪ xIntro Γ := by
+  ext p
+  simp only [xIntro, Set.mem_iUnion, Set.mem_union, List.mem_cons, exists_prop]
+  constructor
+  · rintro ⟨jt, rfl | hjt, hp⟩
+    exacts [Or.inl hp, Or.inr ⟨jt, hjt, hp⟩]
+  · rintro (hp | ⟨jt, hjt, hp⟩)
+    exacts [⟨it, Or.inl rfl, hp⟩, ⟨jt, Or.inr hjt, hp⟩]
+
+theorem XItem.intro_finite (it : XItem S α ι) : (XItem.intro it).Finite := by
+  cases it with
+  | eqn Zs M N => exact List.finite_toSet Zs
+  | _ =>
+    refine Set.Subsingleton.finite fun p hp q hq => ?_
+    exact Option.some.inj (Eq.trans (Eq.symm hp) hq)
+
+theorem xIntro_finite (Γ : XSystem S α ι) : (xIntro Γ).Finite :=
+  Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.intro_finite it
+
+theorem xBound_subset_xIntro (Γ : XSystem S α ι) : xBound Γ ⊆ xIntro Γ := by
+  intro p hp
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
+  exact Set.mem_biUnion hit (XItem.mem_intro_of_bound heq)
+
 /-- The first-order variables the constraints ask a recipe for. -/
 def xCovered [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
   ⋃ it ∈ Γ, XItem.covered it
@@ -184,6 +308,16 @@ theorem xPars_cons (it : XItem S α ι) (Γ : XSystem S α ι) :
 
 @[simp] theorem xBound_append (Γ Δ : XSystem S α ι) : xBound (Γ ++ Δ) = xBound Γ ∪ xBound Δ := by
   ext p; simp [xBound, List.mem_append]
+
+@[simp] theorem xIntro_append (Γ Δ : XSystem S α ι) :
+    xIntro (Γ ++ Δ) = xIntro Γ ∪ xIntro Δ := by
+  ext p
+  simp only [xIntro, Set.mem_iUnion, Set.mem_union, List.mem_append, exists_prop]
+  constructor
+  · rintro ⟨it, hit | hit, hp⟩
+    exacts [Or.inl ⟨it, hit, hp⟩, Or.inr ⟨it, hit, hp⟩]
+  · rintro (⟨it, hit, hp⟩ | ⟨it, hit, hp⟩)
+    exacts [⟨it, Or.inl hit, hp⟩, ⟨it, Or.inr hit, hp⟩]
 
 @[simp] theorem xCovered_append [DecidableEq (Sigma α)] (Γ Δ : XSystem S α ι) :
     xCovered (Γ ++ Δ) = xCovered Γ ∪ xCovered Δ := by
@@ -1093,7 +1227,9 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
     imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} (hf : S.resSort f = τ)
       (hpub : Kinds.Pub f) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
       (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
-      (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ ⟨τ, X⟩) :
+      (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂))
+      (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
           (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
@@ -1521,12 +1657,12 @@ def XItem.RecipesOk (Γ : XSystem S α ι) : XItem S α ι → Prop
 inductive XSysWF : XSystem S α ι → Prop
   | nil : XSysWF []
   | snoc {Γ : XSystem S α ι} {it : XItem S α ι} (h : XSysWF Γ)
-      (hb : ∀ p, XItem.bound it = some p → p ∉ xBound Γ)
+      (hb : ∀ p ∈ XItem.intro it, p ∉ xIntro Γ)
       (hv : XItem.ruleVars it ⊆ xCovered Γ)
       (hr : XItem.RecipesOk Γ it) : XSysWF (Γ ++ [it])
 
 theorem XSysWF.snoc_inv {Γ : XSystem S α ι} {it : XItem S α ι} (h : XSysWF (Γ ++ [it])) :
-    XSysWF Γ ∧ (∀ p, XItem.bound it = some p → p ∉ xBound Γ) ∧
+    XSysWF Γ ∧ (∀ p ∈ XItem.intro it, p ∉ xIntro Γ) ∧
       XItem.ruleVars it ⊆ xCovered Γ ∧ XItem.RecipesOk Γ it := by
   generalize hΔ : Γ ++ [it] = Δ at h
   cases h with
@@ -1563,10 +1699,12 @@ theorem XSysWF.disjoint_of_bound {f g : XItem S α ι → Option (Sigma α)}
     · rcases List.mem_append.mp hq with hq' | hq'
       · exact ih p hp' hq'
       · rw [List.mem_singleton] at hq'
-        exact hb p (hg it p hq'.symm) (hbound hf hp')
+        exact hb p (XItem.mem_intro_of_bound (hg it p hq'.symm))
+          (xBound_subset_xIntro _ (hbound hf hp'))
     · rw [List.mem_singleton] at hp'
       rcases List.mem_append.mp hq with hq' | hq'
-      · exact hb p (hf it p hp'.symm) (hbound hg hq')
+      · exact hb p (XItem.mem_intro_of_bound (hf it p hp'.symm))
+          (xBound_subset_xIntro _ (hbound hg hq'))
       · rw [List.mem_singleton] at hq'
         exact hfg it p p hp'.symm hq'.symm
 
@@ -1610,6 +1748,18 @@ def ofCSystem (Γ : CSystem S α ι) : XSystem S α ι := Γ.map ofItem
 
 @[simp] theorem XItem.dedVar_ofItem (it : Item S α ι) : (ofItem it).dedVar = it.dedVar := by
   cases it <;> rfl
+
+theorem XItem.intro_ofItem (it : Item S α ι) :
+    (ofItem (ι := ι) it).intro = {p | (ofItem (ι := ι) it).bound = some p} := by
+  cases it <;> rfl
+
+theorem xIntro_ofCSystem (Γ : CSystem S α ι) : xIntro (ofCSystem Γ) = xBound (ofCSystem Γ) := by
+  refine Set.Subset.antisymm ?_ (xBound_subset_xIntro _)
+  intro p hp
+  obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  rw [XItem.intro_ofItem] at hp'
+  exact List.mem_map.mpr ⟨ofItem jt, hit, hp'⟩
 
 @[simp] theorem xDed_ofCSystem (Γ : CSystem S α ι) : xDed (ofCSystem Γ) = csDed Γ := by
   ext p
@@ -1660,8 +1810,9 @@ theorem xSysWF_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XSysWF (ofCSyst
     have hmap : ofCSystem (Δ ++ [it]) = ofCSystem Δ ++ [ofItem it] := by simp [ofCSystem]
     rw [hmap]
     refine .snoc (ih hwf) (fun p hp => ?_) ?_ ?_
-    · rw [XItem.bound_ofItem] at hp
-      rw [xBound_ofCSystem]
+    · rw [XItem.intro_ofItem] at hp
+      rw [XItem.bound_ofItem] at hp
+      rw [xIntro_ofCSystem, xBound_ofCSystem]
       exact hb p hp
     · rw [xCovered_ofCSystem]
       refine subset_trans ?_ hv

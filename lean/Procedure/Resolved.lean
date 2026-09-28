@@ -116,8 +116,8 @@ theorem XSysWF.bound_ne (hwf : XSysWF Γ) {Γ₁ Γ₂ Γ₃ : XSystem S α ι} 
     simp
   rw [hsplit] at hwf
   obtain ⟨hwf', hbnd, -, -⟩ := hwf.append_inv.snoc_inv
-  exact hbnd p hb'
-    (List.mem_map.mpr ⟨it, List.mem_append_right _ (List.mem_cons_self ..), hb⟩)
+  refine hbnd p (XItem.mem_intro_of_bound hb') (xBound_subset_xIntro _ ?_)
+  exact List.mem_map.mpr ⟨it, List.mem_append_right _ (List.mem_cons_self ..), hb⟩
 
 variable [Nonempty ι]
 
@@ -163,9 +163,9 @@ theorem xVarRhs_of_not_xStep (h : ∀ r, ¬ XStep Γ r) : ∀ it ∈ Γ, XItem.V
         rw [Subsingleton.elim j (Classical.arbitrary ι), ht]
       subst hshape
       by_cases hpub : Kinds.Pub f
-      · exact absurd (XStep.imitate hf hpub
-          (fun i => (exists_ne_sigma ⟨_, X⟩ (S.argSort f i)).choose) (fun i _ => us i)
-          fun i => (exists_ne_sigma ⟨_, X⟩ (S.argSort f i)).choose_spec) (h _)
+      · obtain ⟨Xs, hXs, hXsnd⟩ := exists_fresh_family (fun i => S.argSort f i)
+          (xIntro_finite (Γ₁ ++ XItem.ded X (fun _ => Term.app f hf fun i => us i) :: Γ₂))
+        exact absurd (XStep.imitate hf hpub Xs (fun i _ => us i) hXs hXsnd) (h _)
       · by_cases hrule : ∃ (M : Term S α _) (t' : Val S α ι _) (μ : Subst S α α)
             (xs : List (Sigma α)),
             XRule (Γ₁ ++ XItem.ded X (fun _ => Term.app f hf fun i => us i) :: Γ₂) M t' ∧
