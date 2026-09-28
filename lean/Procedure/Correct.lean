@@ -1,5 +1,6 @@
 import Procedure.Main
 import Procedure.Equations
+import Procedure.Initial
 
 /-!
 # Soundness of the rules, for solutions (§4.2)
@@ -31,6 +32,27 @@ namespace Procedure
 open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-! ## Derivations -/
+
+section Derivations
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- One step of the procedure: a rule of Table 4.1 that produces a system, or a rule of
+Table 4.2. `Fail` is left out — its target is `⊥`, not a system, and Proposition 4.12 says nothing
+about it. -/
+inductive XTrans (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
+  | /-- A pre-resolution rule. -/
+    pre {Γ Γ' : XSystem S α ι} (h : XStep Γ (some Γ')) : XTrans R Γ Γ'
+  | /-- A main rule. -/
+    main {Γ Γ' : XSystem S α ι} (h : XMainStep R Γ Γ') : XTrans R Γ Γ'
+
+/-- `Σ ⟹* Σ'`: a derivation, of any length and following no strategy. -/
+abbrev XTransStar (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop :=
+  Relation.ReflTransGen (XTrans R)
+
+end Derivations
 
 /-! ## The equations of a system -/
 
@@ -344,5 +366,550 @@ theorem constrain_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S 
       · exact absurd h1 (by simp)
 
 end Sound
+
+/-! ## The invariant of Proposition 4.12
+
+Definition 4.10 asks the rules and the equations of a system to be *correct with respect to* the
+initial frame `Φ₀`: under every weak solution, each environment rule computes in `Φ₀λ` what it says,
+and each equation is valid there. Proposition 4.12 carries that along a derivation together with the
+soundness itself.
+
+The thesis' second conclusion is that a weak solution `θ,λ` of a reachable system gives one of `Σ₀`,
+"où `λ₀ = θ ⊎ λ|var¹(Σ₀)`". Here the records of `σ` keep the assignment fixed along the derivation,
+so the invariant can be stated with the very same `λ` — and the `θ` half then follows once, at the
+end, from Lemma 4.11(3), instead of being threaded through the induction. -/
+
+section Invariant
+
+variable {E : Rules S α}
+
+/-- A first-order substitution does not touch the equations. -/
+theorem mem_xSubstSo_of_substFo {μ rc : Subst S α α} {Θ : XSystem S α ι} {Zs : List (Sigma α)}
+    {υ : S.Srt} {M N : Term S α υ} (h : XItem.eqn Zs M N ∈ xSubstSo rc (xSubstFo μ Θ)) :
+    XItem.eqn Zs M N ∈ xSubstSo rc Θ := by
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
+  obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hit
+  have hEqn : XItem.IsEqn it₀ := by
+    cases it₀ with
+    | eqn Zs' M' N' => trivial
+    | _ => exact absurd heq (by simp [XItem.substSo, XItem.substFo])
+  have hid : XItem.substFo μ it₀ = it₀ := by
+    cases it₀ with
+    | eqn Zs' M' N' => rfl
+    | _ => exact absurd hEqn (by simp [XItem.IsEqn])
+  rw [hid] at heq
+  exact List.mem_map.mpr ⟨it₀, hit₀, heq⟩
+
+/-- A frame contained in another is `=ᴱ`-equal to it. -/
+theorem XFactsEqv.of_subset {F F' : Set (XFact S α ι)} (h : F ⊆ F') : XFactsEqv E F F' :=
+  fun p hp => ⟨p.2.2, h hp, Val.Eqv.refl _⟩
+
+/-- And `=ᴱ`-equality of frames composes. -/
+theorem XFactsEqv.trans {F F' F'' : Set (XFact S α ι)} (h : XFactsEqv E F F')
+    (h' : XFactsEqv E F' F'') : XFactsEqv E F F'' := by
+  intro p hp
+  obtain ⟨u, hu, heqv⟩ := h p hp
+  obtain ⟨u', hu', heqv'⟩ := h' ⟨p.1, p.2.1, u⟩ hu
+  exact ⟨u', hu', Val.Eqv.trans heqv heqv'⟩
+
+/-- Replacing an item that offers no environment rule leaves the frame no bigger. -/
+theorem xFacts_subset_of_replace {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι} (h : XItem.fact rc lv it' = none) :
+    xFacts rc lv (Γ₁ ++ it' :: Γ₂) ⊆ xFacts rc lv (Γ₁ ++ it :: Γ₂) := by
+  intro F hF
+  obtain ⟨j, hj, hfact⟩ := List.mem_map.mp hF
+  rcases List.mem_append.mp hj with h1 | h1
+  · exact List.mem_map.mpr ⟨j, List.mem_append.mpr (Or.inl h1), hfact⟩
+  · rcases List.mem_cons.mp h1 with rfl | h1
+    · rw [h] at hfact
+      exact absurd hfact (by simp)
+    · exact List.mem_map.mpr ⟨j, List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1)), hfact⟩
+
+/-- Replacing an item that publishes nothing by another such item leaves the parameters. -/
+theorem xPars_eq_of_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+    (h : XItem.par it = XItem.par it') :
+    xPars (Γ₁ ++ it :: Γ₂) = xPars (Γ₁ ++ it' :: Γ₂) := by
+  rw [show Γ₁ ++ it :: Γ₂ = Γ₁ ++ [it] ++ Γ₂ from by simp,
+    show Γ₁ ++ it' :: Γ₂ = Γ₁ ++ [it'] ++ Γ₂ from by simp, xPars_append, xPars_append,
+    xPars_append, xPars_append, xPars_eq_of_par_eq h]
+
+/-- An item that publishes nothing does not add a parameter. -/
+theorem xPars_cons_of_par_none {it : XItem S α ι} (h : XItem.par it = none)
+    (Γ : XSystem S α ι) : xPars (it :: Γ) = xPars Γ := by
+  rw [xPars_cons, xPars_eq_empty (Γ := [it]) (by simpa using h), Set.empty_union]
+
+/-- And inserting a block that publishes nothing leaves them too. -/
+theorem xPars_eq_of_insert {Γ₁ Δ Γ₂ : XSystem S α ι} (h : xPars Δ = ∅) :
+    xPars (Γ₁ ++ Δ ++ Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+  rw [xPars_append, xPars_append, xPars_append, h, Set.union_empty]
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ₀ : CSystem S α ι}
+  {Γ Γ' : XSystem S α ι}
+
+/-- **Definition 4.10**: the rules and the equations of `Γ` are correct with respect to the initial
+frame of `Γ₀`. -/
+def XPhiOk (E R : Rules S α) (Γ₀ : CSystem S α ι) (Γ : XSystem S α ι) : Prop :=
+  ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ →
+    XSatBy E R true rc lv Γ →
+      (∀ F ∈ xFacts rc lv Γ, Val.Eqv E (xEval (ofCSystem Γ₀) lv F.2.1) F.2.2) ∧
+      ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), XItem.eqn Zs M N ∈ xSubstSo rc Γ →
+        Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (xEval (ofCSystem Γ₀) lv N)
+
+/-- What Proposition 4.12 carries along a derivation. -/
+structure XReach (E R : Rules S α) (Γ₀ : CSystem S α ι) (Γ : XSystem S α ι) : Prop where
+  /-- The rules and the equations are `Φ₀`-correct. -/
+  phiOk : XPhiOk E R Γ₀ Γ
+  /-- And every weak solution is one of the initial system, with the same assignment. -/
+  sound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ →
+    XSatBy E R true rc lv Γ → XSatBy E R true rc lv (ofCSystem Γ₀)
+
+/-- The four obligations a rule has to meet for the invariant to survive it. -/
+theorem XReach.step (hreach : XReach E R Γ₀ Γ)
+    (hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
+      XSatBy E R true rc lv Γ' → XSatBy E R true rc lv Γ)
+    (hrcOk : ∀ rc : Subst S α α, RcOk rc Γ' → RcOk rc Γ)
+    (hfacts : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
+      XSatBy E R true rc lv Γ' → XFactsEqv E (xFacts rc lv Γ') (xFacts rc lv Γ))
+    (heqns : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
+      XSatBy E R true rc lv Γ' → ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+        XItem.eqn Zs M N ∈ xSubstSo rc Γ' →
+          Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (xEval (ofCSystem Γ₀) lv N)) :
+    XReach E R Γ₀ Γ' where
+  phiOk := by
+    intro rc lv hrc hsat
+    refine ⟨fun F hF => ?_, heqns rc lv hrc hsat⟩
+    obtain ⟨hfa, -⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
+    obtain ⟨u, hu, heqv⟩ := hfacts rc lv hrc hsat F hF
+    exact Val.Eqv.trans (hfa ⟨F.1, F.2.1, u⟩ hu) (Val.Eqv.symm heqv)
+  sound := fun rc lv hrc hsat =>
+    hreach.sound rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
+
+/-- The equations of the new system are valid where the old one's are, as soon as every equation of
+`Σ'λ` is one of `Σλ`. -/
+theorem xEqns_of_mem (hreach : XReach E R Γ₀ Γ)
+    (hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
+      XSatBy E R true rc lv Γ' → XSatBy E R true rc lv Γ)
+    (hrcOk : ∀ rc : Subst S α α, RcOk rc Γ' → RcOk rc Γ)
+    (hmem : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
+      XSatBy E R true rc lv Γ' → ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+        XItem.eqn Zs M N ∈ xSubstSo rc Γ' → XItem.eqn Zs M N ∈ xSubstSo rc Γ)
+    (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (hrc : RcOk rc Γ')
+    (hsat : XSatBy E R true rc lv Γ') (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ)
+    (hmemE : XItem.eqn Zs M N ∈ xSubstSo rc Γ') :
+    Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (xEval (ofCSystem Γ₀) lv N) := by
+  obtain ⟨-, hfb⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
+  exact hfb Zs υ M N (hmem rc lv hrc hsat Zs υ M N hmemE)
+
+/-- **The initial system meets the invariant.** Its only environment rules are the frame's, which
+computes in itself what it says, and it has no equation. -/
+theorem xReach_ofCSystem (hwf : SysWF Γ₀) : XReach E R Γ₀ (ofCSystem Γ₀) where
+  phiOk := by
+    intro rc lv _ _
+    refine ⟨fun F hF => ?_, fun Zs υ M N hmem => ?_⟩
+    · obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+      obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hit
+      cases it₀ with
+      | pub w t =>
+        have hf : some (⟨_, (Term.var w, Val.isubst lv t)⟩ : XFact S α ι) = some F := hfact
+        cases Option.some.inj hf
+        have hmem : XItem.pub w t ∈ ofCSystem Γ₀ := List.mem_map.mpr ⟨_, hit₀, rfl⟩
+        rw [xEval, dsubst_var, xFrame_pub (xFrameFun_ofCSystem hwf) hmem]
+        exact Val.Eqv.refl _
+      | _ => exact absurd hfact (by simp [ofItem, XItem.fact])
+    · obtain ⟨it, hit, heq⟩ := List.mem_map.mp hmem
+      cases it with
+      | eqn Zs' M' N' => exact absurd hit (noEqn_ofCSystem Γ₀ Zs' _ M' N')
+      | _ => exact absurd heq (by simp [XItem.substSo])
+  sound := fun _ _ _ hsat => hsat
+
+end Invariant
+
+/-! ## The invariant survives each rule
+
+For the five rules that add no equation, the equations of the new system are the old ones and the
+frames agree up to `=ᴱ` — which for the three that unify is exactly what their records say. -/
+
+section Steps2
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {Γ₀ : CSystem S α ι}
+
+/-- **Coalesce preserves the invariant.** -/
+theorem xReach_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+    (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
+    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    XReach E R Γ₀ (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+  have hS0 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+      = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
+  have hS1 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+      = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ := by simp
+  have hMρ : (Term.var X₁).subst (oneSubst X₂ (Term.var X₁)) = Term.var X₁ := by
+    rw [Term.subst_var, oneSubst_of_ne _ _ _ hne]
+  have hrcOk : ∀ rc : Subst S α α, RcOk rc (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) →
+      RcOk rc (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := fun rc hrc =>
+    RcOk.mono (by
+      rw [xPars_substSo, hS0, hS1]
+      exact (xPars_eq_of_replace (it := XItem.ded X₂ t)
+        (it' := XItem.solSo X₂ (Term.var X₁)) rfl).subset) hrc
+  have hmem : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) →
+      XSatBy E R true rc lv (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) →
+      ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+        XItem.eqn Zs M N ∈ xSubstSo rc (xSubstSo (oneSubst X₂ (Term.var X₁))
+          (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) →
+        XItem.eqn Zs M N ∈ xSubstSo rc (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
+    intro rc lv _ hsat Zs υ M N hmemE
+    have hX : rc τ X₂ = (Term.var X₁).subst rc := solSo_rc hMρ (by rw [← hS0]; exact hsat)
+    rw [xSubstSo_substSo (soClosed_oneSubst hX)] at hmemE
+    obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp hmemE
+    refine List.mem_map.mpr ⟨it₀, ?_, heq⟩
+    have hEqn : XItem.IsEqn it₀ := by
+      cases it₀ with
+      | eqn Zs' M' N' => trivial
+      | _ => exact absurd heq (by simp [XItem.substSo])
+    rcases List.mem_append.mp hit₀ with h1 | h1
+    · exact List.mem_append.mpr (Or.inl h1)
+    · rcases List.mem_cons.mp h1 with rfl | h1
+      · exact List.mem_append.mpr (Or.inr (List.mem_cons_self ..))
+      · rcases List.mem_append.mp h1 with h2 | h2
+        · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _
+            (List.mem_append.mpr (Or.inl h2))))
+        · rcases List.mem_cons.mp h2 with rfl | h2
+          · exact absurd hEqn (by simp [XItem.IsEqn])
+          · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _
+              (List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2)))))
+  refine hreach.step (fun rc lv _ hsat => coalesce_sound hne hsat) hrcOk (fun rc lv _ hsat => ?_)
+    (xEqns_of_mem hreach (fun rc lv _ hsat => coalesce_sound hne hsat) hrcOk hmem)
+  have hX : rc τ X₂ = (Term.var X₁).subst rc := solSo_rc hMρ (by rw [← hS0]; exact hsat)
+  rw [xFacts_substSo (soClosed_oneSubst hX), hS0, hS1]
+  exact XFactsEqv.of_subset (xFacts_subset_of_replace (by simp [XItem.fact]))
+
+/-- **Imitate preserves the invariant.** -/
+theorem xReach_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} (hpub : Kinds.Pub f) {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ ⟨τ, X⟩)
+    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) :
+    XReach E R Γ₀ (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)) := by
+  set M : Term S α τ := .app f hf fun i => .var (Xs i) with hM
+  set D : XSystem S α ι := List.ofFn fun i => XItem.ded (Xs i) (ts i) with hD
+  have hMρ : M.subst (oneSubst X M) = M := by
+    rw [hM, Term.subst_app]
+    exact congrArg _ (funext fun i => by
+      rw [Term.subst_var, oneSubst_of_ne _ _ _ (hXs i)])
+  have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (xSubstSo (oneSubst X M) (Γ₁ ++ D ++ XItem.solSo X M :: Γ₂)) →
+      XSatBy E R true rc lv (xSubstSo (oneSubst X M) (Γ₁ ++ D ++ XItem.solSo X M :: Γ₂)) →
+      XSatBy E R true rc lv (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) :=
+    fun rc lv _ hsat => imitate_sound hpub hXs hsat
+  have hrcOk : ∀ rc : Subst S α α,
+      RcOk rc (xSubstSo (oneSubst X M) (Γ₁ ++ D ++ XItem.solSo X M :: Γ₂)) →
+      RcOk rc (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) := by
+    intro rc hrc
+    refine RcOk.mono ?_ hrc
+    rw [xPars_substSo, xPars_eq_of_insert (by rw [hD]; exact xPars_ofFn_ded Xs ts),
+      xPars_eq_of_replace (it := XItem.solSo X M)
+        (it' := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) rfl]
+  refine hreach.step hsound hrcOk (fun rc lv _ hsat => ?_)
+    (xEqns_of_mem hreach hsound hrcOk fun rc lv _ hsat Zs υ M' N hmemE => ?_)
+  · rw [xFacts_substSo (soClosed_oneSubst (solSo_rc hMρ hsat))]
+    refine XFactsEqv.of_subset fun F hF => ?_
+    obtain ⟨j, hj, hfact⟩ := List.mem_map.mp hF
+    refine List.mem_map.mpr ⟨j, ?_, hfact⟩
+    rcases List.mem_append.mp hj with h1 | h1
+    · rcases List.mem_append.mp h1 with h2 | h2
+      · exact List.mem_append.mpr (Or.inl h2)
+      · rw [hD] at h2
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h2
+        exact absurd hfact (by simp [XItem.fact])
+    · rcases List.mem_cons.mp h1 with rfl | h1
+      · exact absurd hfact (by simp [XItem.fact])
+      · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1))
+  · rw [xSubstSo_substSo (soClosed_oneSubst (solSo_rc hMρ hsat))] at hmemE
+    obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp hmemE
+    refine List.mem_map.mpr ⟨it₀, ?_, heq⟩
+    have hEqn : XItem.IsEqn it₀ := by
+      cases it₀ with
+      | eqn Zs' M'' N'' => trivial
+      | _ => exact absurd heq (by simp [XItem.substSo])
+    rcases List.mem_append.mp hit₀ with h1 | h1
+    · rcases List.mem_append.mp h1 with h2 | h2
+      · exact List.mem_append.mpr (Or.inl h2)
+      · rw [hD] at h2
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h2
+        exact absurd hEqn (by simp [XItem.IsEqn])
+    · rcases List.mem_cons.mp h1 with rfl | h1
+      · exact absurd hEqn (by simp [XItem.IsEqn])
+      · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1))
+
+/-- **Project preserves the invariant.** -/
+theorem xReach_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t v : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrule : XRule (Γ₁ ++ XItem.solSo X M :: Γ₂) M t) (hleg : XRecipeOpen Γ₁ M)
+    (hXM : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.ded X v :: Γ₂)) :
+    XReach E R Γ₀ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+      xRecordsFo xs μ) := by
+  have hMρ : M.subst (oneSubst X M) = M :=
+    Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne _ _ _ fun hc => hXM (hc ▸ hp)
+  have hrcOk : ∀ rc : Subst S α α,
+      RcOk rc (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) → RcOk rc (Γ₁ ++ XItem.ded X v :: Γ₂) := by
+    intro rc hrc
+    have hp : xPars (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) = xPars (Γ₁ ++ XItem.ded X v :: Γ₂) := by
+      rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_substSo,
+        xPars_eq_of_replace (it := XItem.solSo X M) (it' := XItem.ded X v) rfl]
+    exact RcOk.mono hp.symm.subset hrc
+  have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) →
+      XSatBy E R true rc lv (xSubstFo μ (xSubstSo (oneSubst X M)
+        (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) →
+      XSatBy E R true rc lv (Γ₁ ++ XItem.ded X v :: Γ₂) :=
+    fun rc lv hrc hsat =>
+      project_sound_records hrule hleg hXM hunif hμ (hrcOk rc hrc) hsupp hsat
+  refine hreach.step hsound hrcOk (fun rc lv _ hsat => ?_)
+    (xEqns_of_mem hreach hsound hrcOk fun rc lv _ hsat Zs υ M' N hmemE => ?_)
+  · have hlv : ∀ (τ' : S.Srt) (x : α τ'), Val.Eqv E (compFo μ lv τ' x) (lv τ' x) :=
+      eqv_compFo_of_records hsupp hsat
+    have hX : rc τ X = M.subst rc := solSo_rc hMρ ((XSatBy_substFo hμ).mp
+      (XSatBy.erase_tail xPars_xRecordsFo xFacts_xRecordsFo hsat))
+    rw [xFacts_append, xFacts_xRecordsFo, Set.union_empty, xFacts_substFo,
+      xFacts_substSo (soClosed_oneSubst hX)]
+    exact (xFactsEqv_of_eqv hlv _).trans
+      (XFactsEqv.of_subset (xFacts_subset_of_replace (by simp [XItem.fact])))
+  · have hX : rc τ X = M.subst rc := solSo_rc hMρ ((XSatBy_substFo hμ).mp
+      (XSatBy.erase_tail xPars_xRecordsFo xFacts_xRecordsFo hsat))
+    rw [xSubstSo, List.map_append] at hmemE
+    rcases List.mem_append.mp hmemE with h1 | h1
+    · have h2 : XItem.eqn Zs M' N ∈ xSubstSo rc (xSubstSo (oneSubst X M)
+          (Γ₁ ++ XItem.solSo X M :: Γ₂)) := mem_xSubstSo_of_substFo h1
+      rw [xSubstSo_substSo (soClosed_oneSubst hX)] at h2
+      obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h2
+      refine List.mem_map.mpr ⟨it₀, ?_, heq⟩
+      have hEqn : XItem.IsEqn it₀ := by
+        cases it₀ with
+        | eqn Zs' M'' N'' => trivial
+        | _ => exact absurd heq (by simp [XItem.substSo])
+      rcases List.mem_append.mp hit₀ with h3 | h3
+      · exact List.mem_append.mpr (Or.inl h3)
+      · rcases List.mem_cons.mp h3 with rfl | h3
+        · exact absurd hEqn (by simp [XItem.IsEqn])
+        · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h3))
+    · obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h1
+      obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit₀
+      exact absurd heq (by simp [XItem.substSo])
+
+/-- **Constrain preserves the invariant.** -/
+theorem xReach_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    XReach E R Γ₀ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  have hrcOk : ∀ rc : Subst S α α,
+      RcOk rc (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) →
+      RcOk rc (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+    intro rc hrc
+    have hp : xPars (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+        = xPars (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+      rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
+        xPars_append, xPars_cons_of_par_none rfl, xPars_nil, Set.union_empty,
+        xPars_append, xPars_cons_of_par_none rfl]
+    exact RcOk.mono hp.symm.subset hrc
+  have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) →
+      XSatBy E R true rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) →
+      XSatBy E R true rc lv (Γ₁ ++ XItem.eq u v :: Γ₂) :=
+    fun rc lv _ hsat => constrain_sound_records hunif hμ hsupp hsat
+  have hitems : ∀ it ∈ Γ₁ ++ Γ₂ ++ [XItem.norm u], it ≠ XItem.norm u →
+      it ∈ Γ₁ ++ XItem.eq u v :: Γ₂ := by
+    intro it hit hne
+    rcases List.mem_append.mp hit with h1 | h1
+    · rcases List.mem_append.mp h1 with h2 | h2
+      · exact List.mem_append.mpr (Or.inl h2)
+      · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
+    · exact absurd (List.mem_singleton.mp h1) hne
+  refine hreach.step hsound hrcOk (fun rc lv _ hsat => ?_)
+    (xEqns_of_mem hreach hsound hrcOk fun rc lv _ hsat Zs υ M' N hmemE => ?_)
+  · have hlv : ∀ (τ' : S.Srt) (x : α τ'), Val.Eqv E (compFo μ lv τ' x) (lv τ' x) :=
+      eqv_compFo_of_records hsupp hsat
+    rw [xFacts_append, xFacts_xRecordsFo, Set.union_empty, xFacts_substFo]
+    refine (xFactsEqv_of_eqv hlv _).trans (XFactsEqv.of_subset fun F hF => ?_)
+    obtain ⟨j, hj, hfact⟩ := List.mem_map.mp hF
+    refine List.mem_map.mpr ⟨j, hitems j hj fun hc => ?_, hfact⟩
+    rw [hc] at hfact
+    exact absurd hfact (by simp [XItem.fact])
+  · rw [xSubstSo, List.map_append] at hmemE
+    rcases List.mem_append.mp hmemE with h1 | h1
+    · have h2 : XItem.eqn Zs M' N ∈ xSubstSo rc (Γ₁ ++ Γ₂ ++ [XItem.norm u]) :=
+        mem_xSubstSo_of_substFo h1
+      obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h2
+      refine List.mem_map.mpr ⟨it₀, hitems it₀ hit₀ fun hc => ?_, heq⟩
+      rw [hc] at heq
+      exact absurd heq (by simp [XItem.substSo])
+    · obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h1
+      obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit₀
+      exact absurd heq (by simp [XItem.substSo])
+
+/-- **Narrowing preserves the invariant.** Its replacement changes the values of the environment
+rules only up to `=ᴱ`, and the frame of the initial system is read under the same assignment,
+because the records say the unifier does not move it. -/
+theorem xReach_narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
+    (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
+    (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms ρ))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hreach : XReach E R Γ₀ Γ) :
+    XReach E R Γ₀ (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) := by
+  have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) →
+      XSatBy E R true rc lv (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) →
+      XSatBy E R true rc lv Γ :=
+    fun rc lv _ hsat => narrowing_sound_records hRE hR hunif hnar hμ hsupp hsat
+  have hrcOk : ∀ rc : Subst S α α,
+      RcOk rc (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) → RcOk rc Γ := by
+    intro rc hrc
+    refine RcOk.mono (le_trans (xPars_subset_of_pub fun υ w tw hw =>
+      forall₂_narrows_pub hnar υ w tw hw) ?_) hrc
+    rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
+      xPars_xNorms, Set.union_empty]
+  refine hreach.step hsound hrcOk (fun rc lv _ hsat => ?_)
+    (xEqns_of_mem hreach hsound hrcOk fun rc lv _ hsat Zs υ M' N hmemE => ?_)
+  · have hlv : ∀ (τ' : S.Srt) (x : α τ'), Val.Eqv E (compFo μ lv τ' x) (lv τ' x) :=
+      eqv_compFo_of_records hsupp hsat
+    have hkeyc : Val.Eqv E (dsubst (compFo μ lv) (Term.app ρ.head rfl ρ.args))
+        (dsubst (compFo μ lv) ρ.target) := by
+      rw [dsubst_compFo, dsubst_compFo, hunif]
+      exact fun i => conv_subst (conv_of_step_sound hRE (Step.rule μ hR)) _
+    have hkey : Val.Eqv E (dsubst lv (Term.app ρ.head rfl ρ.args)) (dsubst lv ρ.target) :=
+      Val.Eqv.trans (Val.eqv_dsubst fun p _ => Val.Eqv.symm (hlv p.1 p.2))
+        (Val.Eqv.trans hkeyc (Val.eqv_dsubst fun p _ => hlv p.1 p.2))
+    rw [xFacts_append, xFacts_xRecordsFo, Set.union_empty, xFacts_substFo, xFacts_append,
+      xFacts_xNorms, Set.union_empty]
+    exact (xFactsEqv_of_eqv hlv _).trans (xFactsEqv_of_forall₂
+      (forall₂_eqvVals_symm (hnar.imp fun _ _ hit => hit.eqvVals hkey)))
+  · rw [xSubstSo, List.map_append] at hmemE
+    rcases List.mem_append.mp hmemE with h1 | h1
+    · have h2 : XItem.eqn Zs M' N ∈ xSubstSo rc (Γ' ++ xNorms (ι := ι) ρ) :=
+        mem_xSubstSo_of_substFo h1
+      obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h2
+      have hEqn : XItem.IsEqn it₀ := by
+        cases it₀ with
+        | eqn Zs' M'' N'' => trivial
+        | _ => exact absurd heq (by simp [XItem.substSo])
+      rcases List.mem_append.mp hit₀ with h3 | h3
+      · exact List.mem_map.mpr ⟨it₀, forall₂_narrows_eqn hnar it₀ h3 hEqn, heq⟩
+      · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h3
+        exact absurd hEqn (by simp [XItem.IsEqn])
+    · obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h1
+      obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit₀
+      exact absurd heq (by simp [XItem.substSo])
+
+/-! ## The two rules that add an equation
+
+`Relate` and `Discard` are the rules whose soundness the thesis says cannot rest on the local
+argument. Here the invariant is what carries them: the equation each adds is valid in the initial
+frame *because* the rules of `Φ` are, and because a recipe computes in that frame whatever it
+deduces (`xEval_of_xDed`). -/
+
+/-- **Relate preserves the invariant.** -/
+theorem xReach_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hreach : XReach E R Γ₀ Γ) :
+    XReach E R Γ₀ (Γ ++ [XItem.eqn [] (.var X₀) M₀, XItem.ded X₀ t₀, XItem.norm t₀]) := by
+  set B : XSystem S α ι := [XItem.eqn [] (.var X₀) M₀, XItem.ded X₀ t₀, XItem.norm t₀] with hB
+  have hBfacts : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      xFacts rc lv B = ∅ := fun rc lv =>
+    xFacts_eq_empty rc lv (by rw [hB]; simp [XItem.fact])
+  have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc (Γ ++ B) →
+      XSatBy E R true rc lv (Γ ++ B) → XSatBy E R true rc lv Γ :=
+    fun rc lv _ hsat => relate_sound hsat
+  have hrcOk : ∀ rc : Subst S α α, RcOk rc (Γ ++ B) → RcOk rc Γ := fun rc hrc =>
+    RcOk.mono (by rw [xPars_append]; exact Set.subset_union_left) hrc
+  refine hreach.step hsound hrcOk (fun rc lv _ _ => ?_) (fun rc lv hrc hsat Zs υ M N hmemE => ?_)
+  · rw [xFacts_append, hBfacts rc lv, Set.union_empty]
+    exact XFactsEqv.of_subset subset_rfl
+  · obtain ⟨hfa, hfb⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
+    rw [xSubstSo, List.map_append] at hmemE
+    rcases List.mem_append.mp hmemE with h1 | h1
+    · exact hfb Zs υ M N h1
+    -- the equation the rule adds
+    have hvalX : Val.Eqv E (xEval (ofCSystem Γ₀) lv (rc τ X₀)) (Val.isubst lv t₀) := by
+      have hdec : Γ ++ B = (Γ ++ [XItem.eqn [] (Term.var X₀) M₀]) ++
+          XItem.ded X₀ t₀ :: [XItem.norm t₀] := by rw [hB]; simp
+      obtain ⟨-, u, hdedu, heqv⟩ := hsat.ok_of_eq hdec
+      rw [xFacts_append, hBfacts rc lv, Set.union_empty] at hdedu
+      exact Val.Eqv.trans (xEval_of_xDed hfa hdedu) heqv
+    have hvalM : Val.Eqv E (xEval (ofCSystem Γ₀) lv (M₀.subst rc)) (Val.isubst lv t₀) := by
+      rcases hrule with ⟨w, rfl, hw⟩ | hk
+      · have hfact : (⟨τ, Term.var w, Val.isubst lv t₀⟩ : XFact S α ι) ∈ xFacts rc lv Γ :=
+          List.mem_map.mpr ⟨XItem.pub w t₀, hw, rfl⟩
+        rw [Term.subst_var, hrcOk rc hrc ⟨τ, w⟩ (List.mem_map.mpr ⟨XItem.pub w t₀, hw, rfl⟩)]
+        exact hfa ⟨τ, Term.var w, Val.isubst lv t₀⟩ hfact
+      · exact hfa ⟨τ, M₀.subst rc, Val.isubst lv t₀⟩
+          (List.mem_map.mpr ⟨XItem.know M₀ t₀, hk, rfl⟩)
+    -- and it is the one the membership names
+    rw [hB] at h1
+    simp only [List.map_cons, List.map_nil, XItem.substSo] at h1
+    rcases List.mem_cons.mp h1 with heq | h2
+    · simp only [XItem.eqn.injEq] at heq
+      obtain ⟨-, rfl, h3, h4⟩ := heq
+      rw [eq_of_heq h3, eq_of_heq h4, Term.subst_var]
+      exact Val.Eqv.trans hvalX (Val.Eqv.symm hvalM)
+    · rcases List.mem_cons.mp h2 with heq | h3
+      · exact absurd heq (by simp)
+      · exact absurd (List.mem_singleton.mp h3) (by simp)
+
+/-- **Discard preserves the invariant.** The rule it removes from `Φ` computes, in the initial
+frame, what it says; so does the recipe that replaces it, since that recipe deduces the same value
+from `Φ` and `𝒞`. -/
+theorem xReach_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+    (hded : XDed (xFactsC Term.idSubst (dsubstVars S α ι) (Γ₁ ++ XItem.know M t :: Γ₂)) N t)
+    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.know M t :: Γ₂)) :
+    XReach E R Γ₀ (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
+  have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (Γ₁ ++ XItem.eqn [] N M :: Γ₂) →
+      XSatBy E R true rc lv (Γ₁ ++ XItem.eqn [] N M :: Γ₂) →
+      XSatBy E R true rc lv (Γ₁ ++ XItem.know M t :: Γ₂) :=
+    fun rc lv _ hsat => discard_sound hsat
+  have hrcOk : ∀ rc : Subst S α α, RcOk rc (Γ₁ ++ XItem.eqn [] N M :: Γ₂) →
+      RcOk rc (Γ₁ ++ XItem.know M t :: Γ₂) := fun rc hrc =>
+    RcOk.mono (xPars_eq_of_replace (it := XItem.know M t) (it' := XItem.eqn [] N M) rfl).subset hrc
+  refine hreach.step hsound hrcOk
+    (fun rc lv _ _ => XFactsEqv.of_subset (xFacts_subset_of_replace (by simp [XItem.fact])))
+    (fun rc lv hrc hsat Zs υ M' N' hmemE => ?_)
+  obtain ⟨hfa, hfb⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
+  obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp hmemE
+  rcases List.mem_append.mp hit₀ with h1 | h1
+  · exact hfb Zs υ M' N' (List.mem_map.mpr ⟨it₀, List.mem_append.mpr (Or.inl h1), heq⟩)
+  rcases List.mem_cons.mp h1 with rfl | h1
+  · -- the equation the rule adds
+    have hvalM : Val.Eqv E (xEval (ofCSystem Γ₀) lv (M.subst rc)) (Val.isubst lv t) :=
+      hfa ⟨τ, M.subst rc, Val.isubst lv t⟩ (List.mem_map.mpr
+        ⟨XItem.know M t, List.mem_append.mpr (Or.inr (List.mem_cons_self ..)), rfl⟩)
+    have hvalN : Val.Eqv E (xEval (ofCSystem Γ₀) lv (N.subst rc)) (Val.isubst lv t) :=
+      xEval_of_xDedC (hsound rc lv hrc hsat) hfa
+        (xDed_subst_of_syn (hrcOk rc hrc) hded)
+    rw [XItem.substSo] at heq
+    simp only [XItem.eqn.injEq] at heq
+    obtain ⟨-, rfl, h3, h4⟩ := heq
+    rw [← eq_of_heq h3, ← eq_of_heq h4]
+    exact Val.Eqv.trans hvalN (Val.Eqv.symm hvalM)
+  · exact hfb Zs υ M' N' (List.mem_map.mpr
+      ⟨it₀, List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1)), heq⟩)
+
+end Steps2
 
 end Procedure

@@ -56,6 +56,17 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι ι' : Type}
 
+/-- With infinitely many variables of each sort, every sort has one distinct from a given
+variable. -/
+theorem exists_ne_sigma [∀ τ : S.Srt, Infinite (α τ)] (p : Sigma α) (υ : S.Srt) :
+    ∃ y : α υ, (⟨υ, y⟩ : Sigma α) ≠ p := by
+  classical
+  by_cases hυ : υ = p.1
+  · subst hυ
+    obtain ⟨y, hy⟩ := exists_ne p.2
+    exact ⟨y, fun hc => hy (eq_of_heq (Sigma.ext_iff.mp hc).2)⟩
+  · exact ⟨Classical.arbitrary (α υ), fun hc => hυ (congrArg Sigma.fst hc)⟩
+
 /-! ## Items -/
 
 /-- One line of an extended constraint system (Definition 4.1), in chronological order. -/
@@ -948,7 +959,8 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
     arity — inserted at the same position. -/
     imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} (hf : S.resSort f = τ)
       (hpub : Kinds.Pub f) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
-      (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) :
+      (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+      (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ ⟨τ, X⟩) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
           (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
@@ -963,6 +975,7 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
       (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
       (hunif : Val.isubst (diag μ) t
         = Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j))
+      (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
@@ -973,7 +986,10 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
       (hnpub : ¬ Kinds.Pub f) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
       (hnorule : ∀ (M : Term S α τ) (t : Val S α ι τ),
         XRule (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) M t →
-        XRecipeOpen Γ₁ M → (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → ∀ μ : Subst S α α,
+        XRecipeOpen Γ₁ M → (⟨τ, X⟩ : Sigma α) ∉ M.varFinset →
+        ∀ (μ : Subst S α α) (xs : List (Sigma α)),
+          FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
+          (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) →
           Val.isubst (diag μ) t ≠ Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j)) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) none
 

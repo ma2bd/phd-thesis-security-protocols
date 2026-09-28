@@ -433,12 +433,13 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
       (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
-      (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
+      (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms ρ))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
       XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
   | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. -/
     constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α}
       {xs : List (Sigma α)} (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+      (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
       XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
         (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)

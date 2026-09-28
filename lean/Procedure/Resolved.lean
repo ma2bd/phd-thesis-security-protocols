@@ -163,18 +163,22 @@ theorem xVarRhs_of_not_xStep (h : ∀ r, ¬ XStep Γ r) : ∀ it ∈ Γ, XItem.V
         rw [Subsingleton.elim j (Classical.arbitrary ι), ht]
       subst hshape
       by_cases hpub : Kinds.Pub f
-      · exact absurd (XStep.imitate hf hpub (fun i => Classical.arbitrary (α (S.argSort f i)))
-          fun i _ => us i) (h _)
-      · by_cases hrule : ∃ (M : Term S α _) (t' : Val S α ι _) (μ : Subst S α α),
+      · exact absurd (XStep.imitate hf hpub
+          (fun i => (exists_ne_sigma ⟨_, X⟩ (S.argSort f i)).choose) (fun i _ => us i)
+          fun i => (exists_ne_sigma ⟨_, X⟩ (S.argSort f i)).choose_spec) (h _)
+      · by_cases hrule : ∃ (M : Term S α _) (t' : Val S α ι _) (μ : Subst S α α)
+            (xs : List (Sigma α)),
             XRule (Γ₁ ++ XItem.ded X (fun _ => Term.app f hf fun i => us i) :: Γ₂) M t' ∧
               XRecipeOpen Γ₁ M ∧ (⟨_, X⟩ : Sigma α) ∉ M.varFinset ∧
+                FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ∧
+                (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) ∧
                 Val.isubst (diag μ) t'
                   = Val.isubst (diag μ) fun _ => Term.app f hf fun i => us i
-        · obtain ⟨M, t', μ, hr, hleg, hX, hunif⟩ := hrule
-          obtain ⟨μ', xs, hunif', hsupp⟩ := exists_unifier_val_suppIn hunif
-          exact absurd (XStep.project hf (fun i _ => us i) hr hleg hX hunif' hsupp) (h _)
-        · refine absurd (XStep.fail hf hpub (fun i _ => us i) fun M t' hr hleg hX μ hu => ?_) (h _)
-          exact hrule ⟨M, t', μ, hr, hleg, hX, hu⟩
+        · obtain ⟨M, t', μ, xs, hr, hleg, hX, hμ, hsupp, hunif⟩ := hrule
+          exact absurd (XStep.project hf (fun i _ => us i) hr hleg hX hunif hμ hsupp) (h _)
+        · refine absurd (XStep.fail hf hpub (fun i _ => us i)
+            fun M t' hr hleg hX μ xs hμ hsupp hu => ?_) (h _)
+          exact hrule ⟨M, t', μ, xs, hr, hleg, hX, hμ, hsupp, hu⟩
   | _ => trivial
 
 /-- And its constraints cover disjoint variables: otherwise Coalesce applies. -/
