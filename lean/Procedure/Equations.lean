@@ -115,6 +115,128 @@ theorem xFrame_mem_varFinset {Γ : XSystem S α ι} {υ : S.Srt} {y : α υ} {i 
 
 end Frame
 
+
+/-! ## Deducibility from a frame is evaluation
+
+Over a *frame* — `pub` items only — the relation `⊩_Φ` is the function `M ↦ M[Φλ]`: this is the
+thesis' remark that "lorsque `Φ` est de la forme `{w₁ ⊩ t₁, …, w_{k₀} ⊩ t_{k₀}}`, on a `M ⊩_Φ t`
+ssi `M[t₁,…,t_{k₀}] = t`". It is what makes the interpretation `[Φ₀λ]` of §4.2 agree with the
+semantics of a constraint, and it is the bridge to chapter 3, whose systems *define* the value of a
+constraint by evaluating its recipe. -/
+
+section Ded
+
+/-- The parameters of a system are the ones its `pub` items publish. -/
+theorem mem_xPars_iff {Γ : XSystem S α ι} {τ : S.Srt} {w : α τ} :
+    (⟨τ, w⟩ : Sigma α) ∈ xPars Γ ↔ ∃ t : Val S α ι τ, XItem.pub w t ∈ Γ := by
+  constructor
+  · intro h
+    obtain ⟨it, hit, hpar⟩ := List.mem_map.mp h
+    cases it with
+    | @pub τ' w' t' =>
+      rw [XItem.par] at hpar
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hpar
+      obtain ⟨rfl, h2⟩ := hpar
+      exact ⟨t', (eq_of_heq h2) ▸ hit⟩
+    | _ => exact absurd hpar (by simp [XItem.par])
+  · rintro ⟨t, ht⟩
+    exact List.mem_map.mpr ⟨_, ht, rfl⟩
+
+variable [DecidableEq (Sigma α)] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {rc : Subst S α α}
+
+/-- The frame gives a published parameter the value of one of its `pub` items. -/
+theorem xFrame_pub_mem {Γ : XSystem S α ι} {τ : S.Srt} {w : α τ} {t : Val S α ι τ}
+    (h : XItem.pub w t ∈ Γ) :
+    ∃ t' : Val S α ι τ, XItem.pub w t' ∈ Γ ∧ xFrame Γ lv τ w = Val.isubst lv t' := by
+  induction Γ with
+  | nil => exact absurd h (by simp)
+  | cons it Γ ih =>
+    rcases List.mem_cons.mp h with rfl | h'
+    · exact ⟨t, List.mem_cons_self .., by rw [xFrame_cons_pub, updSubst_self]⟩
+    · cases it with
+      | @pub τ' w' t'' =>
+        by_cases hw : (⟨τ, w⟩ : Sigma α) = ⟨τ', w'⟩
+        · injection hw with h1 h2
+          subst h1
+          have h3 : w = w' := eq_of_heq h2
+          subst h3
+          exact ⟨t'', List.mem_cons_self .., by rw [xFrame_cons_pub, updSubst_self]⟩
+        · obtain ⟨t₁, hmem, heq⟩ := ih h'
+          exact ⟨t₁, List.mem_cons_of_mem _ hmem, by
+            rw [xFrame_cons_pub, updSubst_of_ne _ _ _ _ hw, heq]⟩
+      | _ =>
+        obtain ⟨t₁, hmem, heq⟩ := ih h'
+        exact ⟨t₁, List.mem_cons_of_mem _ hmem, by rw [xFrame_cons_of_par_none rfl, heq]⟩
+
+/-- The same, read off the parameters. -/
+theorem xFrame_of_mem_xPars {Γ : XSystem S α ι} {τ : S.Srt} {w : α τ}
+    (h : (⟨τ, w⟩ : Sigma α) ∈ xPars Γ) :
+    ∃ t : Val S α ι τ, XItem.pub w t ∈ Γ ∧ xFrame Γ lv τ w = Val.isubst lv t :=
+  xFrame_pub_mem (mem_xPars_iff.mp h).choose_spec
+
+/-- A frame: a system all of whose items publish a parameter. -/
+def XIsFrame (Γ : XSystem S α ι) : Prop :=
+  ∀ it ∈ Γ, ∃ (τ : S.Srt) (w : α τ) (t : Val S α ι τ), it = .pub w t
+
+/-- A frame publishing each parameter once, which `XSysWF` guarantees. -/
+def XFrameFun (Γ : XSystem S α ι) : Prop :=
+  ∀ {τ : S.Srt} {w : α τ} {t t' : Val S α ι τ},
+    XItem.pub w t ∈ Γ → XItem.pub w t' ∈ Γ → t = t'
+
+/-- Then the value the frame gives a parameter is the value of its `pub` item. -/
+theorem xFrame_pub {Γ : XSystem S α ι} (hfun : XFrameFun Γ) {τ : S.Srt} {w : α τ}
+    {t : Val S α ι τ} (h : XItem.pub w t ∈ Γ) : xFrame Γ lv τ w = Val.isubst lv t := by
+  obtain ⟨t', hmem, heq⟩ := xFrame_pub_mem (lv := lv) h
+  rw [heq, hfun hmem h]
+
+variable [Kinds S]
+
+/-- **A recipe computes its evaluation.** -/
+theorem xDed_xEval {Γ : XSystem S α ι} : ∀ {τ : S.Srt} {M : Term S α τ}, XRecipe Γ M →
+    XDed (xFacts rc lv Γ) M (xEval Γ lv M)
+  | _, .var w, hM => by
+    have hmemP : (⟨_, w⟩ : Sigma α) ∈ xPars Γ := hM.2 (by simp)
+    obtain ⟨t, hmem, heq⟩ := xFrame_of_mem_xPars (lv := lv) hmemP
+    have heq2 : xEval Γ lv (Term.var w) = Val.isubst lv t := by rw [xEval, dsubst_var, heq]
+    rw [heq2]
+    exact .fact (List.mem_map.mpr ⟨XItem.pub w t, hmem, rfl⟩)
+  | _, .app f hf ts, hM => by
+    have hpub : Kinds.Pub f := hM.1 f (Occurs.head hf ts)
+    have hsub : ∀ i, XRecipe Γ (ts i) := fun i =>
+      ⟨fun g hg => hM.1 g (Occurs.arg ts i hg), fun p hp => hM.2 (by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩)⟩
+    have hstep : XDed (xFacts rc lv Γ) (.app f hf ts)
+        (fun j => .app f hf fun i => xEval Γ lv (ts i) j) :=
+      .app hf hpub ts (fun i => xEval Γ lv (ts i)) fun i => xDed_xEval (hsub i)
+    exact hstep
+
+/-- **And over a frame it computes nothing else.** -/
+theorem xDed_eq_xEval {Γ : XSystem S α ι} (hfr : XIsFrame Γ) (hfun : XFrameFun Γ) {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (h : XDed (xFacts rc lv Γ) M t) : t = xEval Γ lv M := by
+  induction h with
+  | @fact υ N u hmem =>
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hmem
+    obtain ⟨τ', w, tw, rfl⟩ := hfr it hit
+    rw [XItem.fact] at hfact
+    simp only [Option.some.injEq, Sigma.mk.injEq] at hfact
+    obtain ⟨rfl, h2⟩ := hfact
+    have h3 := eq_of_heq h2
+    rw [Prod.ext_iff] at h3
+    obtain ⟨hN, hu⟩ := h3
+    simp only at hN hu
+    subst hN
+    subst hu
+    rw [xEval, dsubst_var, xFrame_pub hfun hit]
+  | @app υ f hf hpub Ms ts _ ih =>
+    have h1 : ts = fun i => xEval Γ lv (Ms i) := funext ih
+    have h2 : xEval Γ lv (Term.app f hf Ms)
+        = fun j => .app f hf fun i => xEval Γ lv (Ms i) j := by
+      simp only [xEval, dsubst_app]
+    rw [h2, h1]
+
+end Ded
+
 /-! ## The bound variables of the equations -/
 
 /-- The lists of bound variables the equations of a system use. -/

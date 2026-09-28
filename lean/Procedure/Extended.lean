@@ -297,6 +297,41 @@ theorem XDed.mono {F F' : Set (XFact S α ι)} (hsub : F ⊆ F') {τ : S.Srt} {M
 
 end Ded
 
+/-! ## The facts of a concatenation -/
+
+@[simp] theorem xFacts_append (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ Δ : XSystem S α ι) :
+    xFacts rc lv (Γ ++ Δ) = xFacts rc lv Γ ∪ xFacts rc lv Δ := by
+  ext F
+  simp [xFacts, List.mem_append]
+
+@[simp] theorem xFacts_nil (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    xFacts rc lv ([] : XSystem S α ι) = ∅ := by ext F; simp [xFacts]
+
+/-- A block of constraints, equations and normalisation conditions offers no environment rule. -/
+theorem xFacts_eq_empty (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    {Γ : XSystem S α ι} (h : ∀ it ∈ Γ, XItem.fact rc lv it = none) : xFacts rc lv Γ = ∅ := by
+  ext F
+  simp only [xFacts, List.mem_map, Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false,
+    not_exists]
+  rintro it ⟨hit, hfact⟩
+  rw [h it hit] at hfact
+  exact absurd hfact (by simp)
+
+/-- A block of constraints, equations and normalisation conditions publishes no parameter. -/
+theorem xPars_eq_empty {Γ : XSystem S α ι} (h : ∀ it ∈ Γ, XItem.par it = none) :
+    xPars Γ = ∅ := by
+  ext p
+  simp only [xPars, List.mem_map, Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false,
+    not_exists]
+  rintro it ⟨hit, hp⟩
+  rw [h it hit] at hp
+  exact absurd hp (by simp)
+
+/-- Two items publishing the same parameter are interchangeable as far as arities go. -/
+theorem xPars_eq_of_par_eq {it it' : XItem S α ι} (h : XItem.par it = XItem.par it') :
+    xPars [it] = xPars [it'] := by ext p; simp [xPars, h]
+
 /-! ## Solutions -/
 
 section Sol
