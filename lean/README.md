@@ -2246,6 +2246,8 @@ work so far has settled and found. The `Procedure` library (twelve files, ~7,600
 | `Procedure/Initial.lean` | §4.1.1, §4.2 | **the bridge to chapter 3**: for an initial system, chapter 3's solutions are exactly chapter 4's, whence **Lemma 4.11(2)** |
 | `Procedure/Decomp.lean` | §4.1.2 | **Definition 4.5** (the decompositions of a rewrite rule), as a public context whose *holes are the terms they stand for* — so the thesis' three groups of parameters are readings of the context, not data, and their distinctness is a matter of definition; the two computations the `Context` rules rest on — the rule `Context-1` derives is redundant, and the equation both record is correct under the assignment extended at the fresh bound variables; and **Lemma 4.6**, that every public context matching a rule's left-hand side *is* a decomposition of it |
 | `Procedure/Marking.lean` | §4.1 | the thesis' **three kinds of variable** — first-order, second-order, parameters — as a marking of `Sigma α`, which discharges once and for all the two conditions this encoding would otherwise repeat at every rule: that the parameters keep themselves, and that the bound variables of an equation are fresh for the frame |
+| `Procedure/Nps.lean` | §4.3.1 | the **non-pre-resolved terms** `nps(Σ)` of a system and the sub-values of a value, read on terms because a variable may sit at different positions in different components; **Lemma 4.14** (a substitution creates none outside its own image) and **Lemma 4.15** (a pre-resolution step leaves only instances of subterms of the old ones, the unifier's bindings included) |
+| `Procedure/Invariant.lean` | §4.3.1 | **Proposition 4.16**: along any derivation the non-pre-resolved terms and the bindings the records of `σ` carry stay inside `st(𝒩)`, proved for all nine rules from two shapes — a rule that inserts items, and a rule that unifies — with the corollary §4.4 needs, that `Narrowing`'s replacement never reaches a deduction constraint |
 | `Procedure/Examples.lean` | §4.1, §4.3 | the rules run on examples: **the position of a constraint decides satisfiability** — two systems with the same items in a different order, exactly one of them satisfiable — and a **three-step derivation** (`Imitate`, `Coalesce`, `Project`) to a resolved system whose records of `σ` are the attacker's recipe, with its solution carried back up by the soundness theorems; and **`Fail`** firing on an unsatisfiable system |
 
 Extended constraint systems keep chapter 3's shape: a system is the chronological list of its
@@ -2260,4 +2262,9 @@ four rules the chapter groups as not *locally* sound, only `Context-1` is non-lo
 the thesis has three, must state the freshness conditions. A third finding, about §4.3's arities:
 satisfiability is *not* a property of the set of items, so the thesis' remark that the largest
 arity `k₀` "subsume intuitivement toutes les autres" names the weakest of a strictly ordered family
-of demands, and the freedom the derived rules leave in `k` is load-bearing for completeness.
+of demands, and the freedom the derived rules leave in `k` is load-bearing for completeness. Two
+findings of §4.3: three side conditions of Table 4.2 that soundness never needed — `Narrowing`'s
+`t₀ ∉ st(𝒩)` and `l ∉ 𝒳`, and the convention that the unifier creates no variables — are exactly
+what Proposition 4.16 rests on, and are false to omit; and the `Context` rules need no freshness
+assumption at all, because Definition 4.5 already asks each `yᵢ` to be a variable of one of the
+matched `lᵢ`, which are what the step normalises.

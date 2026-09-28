@@ -654,4 +654,168 @@ theorem xNpsOk_narrowing {Γ Γ' : XSystem S α ι} {l : Term S α (S.resSort ρ
 
 end NarrowingOk
 
+/-! ## The Context rules -/
+
+section Context
+
+variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The `Context` rules preserve the invariant.** Both insert the same two lists — a constraint
+`Yᵢ ⊩ yᵢ` for each variable hole of the decomposition and a normalisation condition for each
+matched subterm `lᵢ` — followed by a block that carries neither a constraint nor a record.
+Definition 4.5 asks that each `yᵢ` be a variable of one of the `lᵢ`, and the `lᵢ` are exactly what
+the step normalises: that is why no freshness assumption is needed here. -/
+theorem xNpsOk_context {Γ₁ Γ₂ B : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hBded : ∀ (υ : S.Srt) (Y : α υ) (w : Val S α ι υ), XItem.ded Y w ∉ B)
+    (hBsol : ∀ (υ : S.Srt) (x : α υ) (w : Val S α ι υ), XItem.solFo x w ∉ B)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hok : XNpsOk (Γ₁ ++ Γ₂)) :
+    XNpsOk (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++ B) ++ Γ₂) ++
+      xRecordsFo xs μ) := by
+  have hnorms : ∀ q ∈ d.ls, XItem.norm (ι := ι) (fun _ => q.2)
+      ∈ Γ₁ ++ (d.constraints Ys ++ d.norms ++ B) ++ Γ₂ := fun q hq =>
+    List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr (List.mem_append.mpr
+      (Or.inl (List.mem_append.mpr (Or.inr (List.mem_map.mpr ⟨q, hq, rfl⟩))))))))
+  have hnormVals : ∀ q ∈ d.ls, (⟨q.1, Val.isubst (diag μ) (fun _ => q.2)⟩ : XVal S α ι)
+      ∈ xNormVals (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++ B) ++ Γ₂)) := fun q hq =>
+    mem_xNormVals.mpr (List.mem_map.mpr ⟨XItem.norm (fun _ => q.2), hnorms q hq, rfl⟩)
+  -- the unifier's bindings, and the block's own constraints, land in the same place
+  have hone : ∀ p ∈ xs, ∀ i : ι, (⟨p.1, μ p.1 p.2⟩ : (τ' : S.Srt) × Term S α τ')
+      ∈ termSubs (xNormVals (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++ B) ++ Γ₂))) := by
+    intro p hp i
+    obtain ⟨q, hq, h⟩ := hxs p hp
+    rcases h with h | h
+    · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp h
+      refine ⟨⟨q.1, Val.isubst (diag μ) (fun _ => q.2)⟩, hnormVals q hq, j, ?_⟩
+      dsimp only
+      rw [← congrFun (hunif q hq) j, isubst_diag_apply]
+      exact mem_subterms_of_mem_varFinset (Finset.mem_coe.mp hj)
+    · refine ⟨⟨q.1, Val.isubst (diag μ) (fun _ => q.2)⟩, hnormVals q hq, i, ?_⟩
+      dsimp only
+      rw [isubst_diag_apply]
+      exact mem_subterms_of_mem_varFinset (Finset.mem_coe.mp h)
+  refine xNpsOk_substFo
+    (T := {p : XVal S α ι | ∃ q ∈ d.ys, p = ⟨q.1, fun _ => q.2⟩}) hok ?_ ?_ ?_ ?_ ?_ hsupp
+  · -- the constraints: the old ones, and one for each variable hole
+    intro υ Y w hmem
+    rcases List.mem_append.mp hmem with h | h
+    · rcases List.mem_append.mp h with h' | h'
+      · exact Or.inl (List.mem_append.mpr (Or.inl h'))
+      · rcases List.mem_append.mp h' with h'' | h''
+        · rcases List.mem_append.mp h'' with h3 | h3
+          · obtain ⟨q, hq, heq⟩ := List.mem_map.mp h3
+            simp only [XItem.ded.injEq] at heq
+            obtain ⟨rfl, -, h3'⟩ := heq
+            exact Or.inr ⟨q, hq, by rw [← eq_of_heq h3']⟩
+          · obtain ⟨q, -, heq⟩ := List.mem_map.mp h3
+            exact absurd heq (by simp)
+        · exact absurd h'' (hBded υ Y w)
+    · exact Or.inl (List.mem_append.mpr (Or.inr h))
+  · -- the records are the old ones
+    intro p hp
+    obtain ⟨x, hx⟩ := hp
+    rcases List.mem_append.mp hx with h | h
+    · rcases List.mem_append.mp h with h' | h'
+      · exact ⟨x, List.mem_append.mpr (Or.inl h')⟩
+      · rcases List.mem_append.mp h' with h'' | h''
+        · rcases List.mem_append.mp h'' with h3 | h3
+          · obtain ⟨q, -, heq⟩ := List.mem_map.mp h3
+            exact absurd heq (by simp)
+          · obtain ⟨q, -, heq⟩ := List.mem_map.mp h3
+            exact absurd heq (by simp)
+        · exact absurd h'' (hBsol p.1 x p.2)
+    · exact ⟨x, List.mem_append.mpr (Or.inr h)⟩
+  · -- the normalisation conditions survive
+    exact fun p hp => mem_xNormVals.mpr (mem_insert_of_mem_append (mem_xNormVals.mp hp))
+  · -- the block's constraints ask for variables of the terms it normalises
+    rintro p ⟨p₀, ⟨q, hq, rfl⟩, rfl⟩ i
+    obtain ⟨r, hr, y, hy, hyr⟩ := d.ysVar q hq
+    refine ⟨⟨r.1, Val.isubst (diag μ) (fun _ => r.2)⟩, hnormVals r hr, i, ?_⟩
+    dsimp only
+    rw [isubst_diag_apply, isubst_diag_apply, hy]
+    exact mem_subterms_of_mem_varFinset hyr
+  · -- and so does every binding of the unifier
+    rintro p ⟨q, hq, rfl⟩ i
+    exact hone q hq i
+
+/-- **Context-1** preserves the invariant. -/
+theorem xNpsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+    {rcp rcp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hok : XNpsOk (Γ₁ ++ Γ₂)) :
+    XNpsOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+  rw [Decomp.block₁]
+  exact xNpsOk_context (by simp) (by simp) hunif hsupp hxs hok
+
+/-- **Context-2** preserves it, for the same reason. -/
+theorem xNpsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hok : XNpsOk (Γ₁ ++ Γ₂)) :
+    XNpsOk (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  rw [Decomp.block₂]
+  exact xNpsOk_context (by simp) (by simp) hunif hsupp hxs hok
+
+end Context
+
+/-! ## Proposition 4.16 -/
+
+/-- **Proposition 4.16.** Along any derivation from an initial system — following no strategy — the
+terms that are not pre-resolved and the bindings the records of `σ` carry stay inside the subterms
+of the normalisation constraints. -/
+theorem xNpsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+    {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) :
+    XNpsOk Γ := by
+  induction hder with
+  | refl => exact xNpsOk_ofCSystem Γ₀
+  | tail _ hstep ih =>
+    cases hstep with
+    | pre h =>
+      cases h with
+      | coalesce hne => exact xNpsOk_coalesce ih
+      | imitate hf hpub Xs ts hXs => exact xNpsOk_imitate ih
+      | project hf ts hrule hleg hX hunif hμ hsupp hxs =>
+        exact xNpsOk_project hunif hsupp hxs ih
+    | main h =>
+      cases h with
+      | narrowing hR hl hunif hnar hμ hsupp hxs hnorm =>
+        exact xNpsOk_narrowing hl hunif hnar hsupp hxs hnorm ih
+      | constrain hunif hμ hsupp hxs => exact xNpsOk_constrain hunif hsupp hxs ih
+      | relate X₀ hrule => exact xNpsOk_relate ih
+      | discard hded => exact xNpsOk_discard ih
+      | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
+          hsupp hxs => exact xNpsOk_context₁ hunif hsupp hxs ih
+      | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp
+          hxs => exact xNpsOk_context₂ hunif hsupp hxs ih
+
+/-- **The corollary §4.4 uses.** On a reachable system the replacement of `Narrowing` leaves every
+deduction constraint alone: the term a constraint asks for is either a variable or one of the
+non-pre-resolved ones, hence inside `st(𝒩)`, and the rule asks `t₀` to be in neither. This is the
+thesis' remark that `{t | (X ⊩ t) ∈ 𝒞} ⊆ nps(Σ) ∪ 𝒳 ⊆ st(𝒩) ∪ 𝒳`. -/
+theorem ded_eq_of_narrows [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ₀ : CSystem S α ι}
+    {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} (hder : XTransStar R (ofCSystem Γ₀) Γ)
+    (hnorm₀ : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+        ∉ (t i).subterms)
+    (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    (hmem : XItem.ded X t ∈ Γ') : XItem.ded X t ∈ Γ := by
+  obtain ⟨it, hit, hnarrow⟩ := forall₂_narrows_mem hnar _ hmem
+  obtain ⟨t', rfl, hrep⟩ := hnarrow.ded_inv
+  have h : t = t' := funext fun i =>
+    eq_of_synReplaces (hrep i) (not_mem_subterms_of_ded (xNpsOk_of_derivation hder) hnorm₀ hit i)
+  rw [h]
+  exact hit
+
 end Procedure

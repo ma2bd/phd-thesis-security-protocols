@@ -409,6 +409,32 @@ Continuing the list of "What the prototype settled" above.
    definition. Lemma 4.6's whole content is then the parallel descent (`exists_common_ctx`), with
    the properness clause a two-line consequence of the known terms being `R`-normal.
 
+17. **Three side conditions of Table 4.2 are load-bearing, and soundness never noticed.**
+   `Narrowing`'s `t₀ ∈ st¹(Φ,𝒞) − st(𝒩) − 𝒳` and the convention that the unification algorithm
+   "ne crée jamais de variables" are invisible to Proposition 4.12 — the rules are sound without
+   them — but Proposition 4.16 is *false* without them: the replacement `{t₀ ↦ r}` would move the
+   very terms `st(𝒩)` is supposed to bound, and the unifier could bind a variable to anything at
+   all. So `XMainStep.narrowing` now carries `t₀ ∉ st(𝒩)` and `l ∉ 𝒳`, and every rule that unifies
+   carries `supp(μ) ⊆ var` of the two terms it unified. The remaining half of the side condition,
+   `t₀ ∈ st¹(Φ,𝒞)`, is a *strategy* restriction that nothing needs yet; it is the one debt left in
+   the rules.
+18. **Definition 4.5's `ysVar` is what makes the `Context` rules keep the invariant — no freshness
+   needed.** The obvious worry about `Context-1` and `Context-2` is that they insert constraints
+   `Yᵢ ⊩ yᵢ` over the variables of a *fresh* rule, and that the invariant must know those variables
+   are new. It does not: Definition 4.5 asks each `yᵢ` to be a variable of one of the matched `lᵢ`,
+   and the `lᵢ` are exactly what the step adds to `𝒩`, so `yᵢμ` is a subterm of `lᵢμ` whether or not
+   the unifier moves it. The same clause is what makes the two `Context` rules a single lemma
+   (`xNpsOk_context`), the blocks differing only in a tail that carries no constraint.
+19. **Proposition 4.16 has two shapes, not nine cases.** A rule either inserts and deletes items
+   (`Coalesce`, `Imitate`, `Relate`, `Discard`) or unifies as well (`Project`, `Constrain`,
+   `Narrowing`, `Context-1`, `Context-2`); `xNpsOk_of_ded` and `xNpsOk_substFo` take the whole
+   argument once, and each rule supplies four readings of its own block — which constraints it adds,
+   which records, which normalisation conditions it keeps, and where the unifier's bindings land.
+   The last one is always `valsIn_varImg`: the bindings are subterms of the instance of a term the
+   rule normalises in the same breath (`u` for `Constrain`, the arguments for `Narrowing`, the `lᵢ`
+   for `Context`) — except for `Project`, where it is the constraint's own term, which is *not*
+   normalised but is not pre-resolved, so the invariant itself bounds it.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
