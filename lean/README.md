@@ -1118,7 +1118,7 @@ thesis' linear claim, with the doubling the thesis does not mention made explici
 
 Begun. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would cost (35k–50k Lean
 lines, more than chapters 2 and 3 together), the seven stages, the encoding decision, and what the
-work so far has settled and found. The `Procedure` library (eight files, ~4,200 lines) carries
+work so far has settled and found. The `Procedure` library (nine files, ~4,800 lines) carries
 §4.1.1, the rules of §4.1.2, and the first group of §4.2's soundness proof:
 
 | File | Thesis | Contents |

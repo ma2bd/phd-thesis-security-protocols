@@ -183,7 +183,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (eight files, ~4,200 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (nine files, ~4,800 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`). The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
 facts) on another, so the two sequences interleave.
