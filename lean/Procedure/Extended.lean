@@ -624,6 +624,56 @@ end Subst
   rintro it ⟨⟨i, rfl⟩, hp⟩
   exact absurd hp (by simp [XItem.par])
 
+/-! ## The records `σ` keeps of a unifier
+
+A rule that unifies applies `μ` to the whole system and records its bindings in `σ`, on its support
+`xs`. The records are what let the soundness proofs keep the assignment fixed, as Definition 4.3's
+conditions (iv)–(v) do. -/
+
+section Records
+
+variable {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
+  {xs : List (Sigma α)}
+
+/-- The records `σ` keeps for the unifier `μ` on its support `xs`. -/
+def xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) : XSystem S α ι :=
+  xs.map fun p => XItem.solFo p.2 (fun _ => μ p.1 p.2)
+
+@[simp] theorem xPars_xRecordsFo : xPars (xRecordsFo (ι := ι) xs μ) = ∅ :=
+  xPars_eq_empty fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+@[simp] theorem xFacts_xRecordsFo : xFacts rc lv (xRecordsFo (ι := ι) xs μ) = ∅ :=
+  xFacts_eq_empty rc lv fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+/-- **A unifier of two values may be taken with finite support.** Over a single component —
+which is chapter 4's setting — restricting it to the variables of the two terms leaves it a
+unifier, so the support a rule has to record can always be found. -/
+theorem exists_unifier_val_suppIn [Subsingleton ι] [Nonempty ι]
+    {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α}
+    (h : Val.isubst (diag μ) u = Val.isubst (diag μ) v) :
+    ∃ (μ' : Subst S α α) (xs : List (Sigma α)),
+      Val.isubst (diag μ') u = Val.isubst (diag μ') v ∧
+        ∀ p : Sigma α, p ∉ xs → μ' p.1 p.2 = .var p.2 := by
+  classical
+  set i₀ := Classical.arbitrary ι with hi₀
+  set V := (u i₀).varFinset ∪ (v i₀).varFinset with hV
+  refine ⟨μ.restrict V, V.toList, ?_, ?_⟩
+  · funext i
+    rw [Subsingleton.elim i i₀]
+    have h' : (u i₀).subst μ = (v i₀).subst μ := congrFun h i₀
+    change (u i₀).subst (μ.restrict V) = (v i₀).subst (μ.restrict V)
+    rw [Subst.subst_restrict Finset.subset_union_left,
+      Subst.subst_restrict Finset.subset_union_right, h']
+  · intro p hp
+    have hpV : (⟨p.1, p.2⟩ : Sigma α) ∉ V := fun hc => hp (Finset.mem_toList.mpr hc)
+    simp [Subst.restrict, hpV]
+
+end Records
+
 /-! ## Applying a second-order substitution to a solution
 
 The rules that resolve a second-order variable apply `ρ = {X ↦ M}` to the whole system. An
@@ -905,16 +955,18 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
             XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)))
   | /-- **Project**: an environment rule meets the constraint, its recipe being legal at the
     constraint's position — the thesis' `maxpar(M), maxar(M) ≤ ar(X)` — and `μ` unifying the two
-    terms. -/
+    terms. The bindings of `μ`, on its support `xs`, are recorded in `σ`. -/
     project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ}
       {f : S.Op} (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
-      {μ : Subst S α α}
+      {μ : Subst S α α} {xs : List (Sigma α)}
       (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) M t)
       (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
       (hunif : Val.isubst (diag μ) t
-        = Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j)) :
+        = Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j))
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
-        (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))))
+        (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+          xRecordsFo xs μ))
   | /-- **Fail**: the constraint asks for a term whose head is not public, and no environment rule
     meets it — the system has no solution. -/
     fail {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} (hf : S.resSort f = τ)

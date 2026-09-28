@@ -171,7 +171,8 @@ theorem xVarRhs_of_not_xStep (h : ∀ r, ¬ XStep Γ r) : ∀ it ∈ Γ, XItem.V
                 Val.isubst (diag μ) t'
                   = Val.isubst (diag μ) fun _ => Term.app f hf fun i => us i
         · obtain ⟨M, t', μ, hr, hleg, hX, hunif⟩ := hrule
-          exact absurd (XStep.project hf (fun i _ => us i) hr hleg hX hunif) (h _)
+          obtain ⟨μ', xs, hunif', hsupp⟩ := exists_unifier_val_suppIn hunif
+          exact absurd (XStep.project hf (fun i _ => us i) hr hleg hX hunif' hsupp) (h _)
         · refine absurd (XStep.fail hf hpub (fun i _ => us i) fun M t' hr hleg hX μ hu => ?_) (h _)
           exact hrule ⟨M, t', μ, hr, hleg, hX, hu⟩
   | _ => trivial

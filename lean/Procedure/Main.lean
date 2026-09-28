@@ -430,14 +430,18 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     `l → r` of `R` is matched against a subterm `t₀ = f(t₁,…,tₙ)` of `Φ` and `𝒞`, which is
     replaced by `r` throughout, and its arguments are recorded as reduced. -/
     narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
-      {μ : Subst S α α} (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
+      {μ : Subst S α α} {xs : List (Sigma α)}
+      (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
       (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
-      (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') :
-      XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ))
+      (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
+      XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
   | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. -/
     constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α}
-      (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v) :
-      XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂) (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
+      {xs : List (Sigma α)} (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
+      XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
+        (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
   | /-- **Relate**: collect a new visible equality between known terms. `X₀` is fresh of the
     maximal arity, so its constraint goes at the end of the system. -/
     relate {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ) {M₀ : Term S α τ} {t₀ : Val S α ι τ}
@@ -550,24 +554,8 @@ support is data the rule carries: that is what `xs` is below. -/
 
 section Records
 
-variable {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
-  {xs : List (Sigma α)}
-
-/-- The records `σ` keeps for the unifier `μ` on its support `xs`. -/
-def xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) : XSystem S α ι :=
-  xs.map fun p => XItem.solFo p.2 (fun _ => μ p.1 p.2)
-
-@[simp] theorem xPars_xRecordsFo : xPars (xRecordsFo (ι := ι) xs μ) = ∅ :=
-  xPars_eq_empty fun it hit => by
-    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
-    rfl
-
-@[simp] theorem xFacts_xRecordsFo : xFacts rc lv (xRecordsFo (ι := ι) xs μ) = ∅ :=
-  xFacts_eq_empty rc lv fun it hit => by
-    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
-    rfl
-
-variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
 
 /-- **Reading the records**: they say that the assignment is `=ᴱ`-unchanged by the unifier. -/
 theorem eqv_compFo_of_records {Θ : XSystem S α ι}
