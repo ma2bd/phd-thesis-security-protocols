@@ -35,6 +35,33 @@ theorem subst_eq_self_of_varFinset [DecidableEq (Sigma α)] {θ : Subst S α α}
         rw [Term.varFinset_app]
         exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
 
+/-! ## The symbols of a term -/
+
+/-- The symbols occurring in a term. -/
+def opFinset [DecidableEq S.Op] : ∀ {τ : S.Srt}, Term S α τ → Finset S.Op
+  | _, .var _ => ∅
+  | _, .app f _ ts => insert f (Finset.univ.biUnion fun i => opFinset (ts i))
+
+@[simp] theorem mem_opFinset [DecidableEq S.Op] :
+    ∀ {τ : S.Srt} {t : Term S α τ} {f : S.Op}, f ∈ opFinset t ↔ Occurs f t
+  | _, .var x, f => by
+    rw [opFinset]
+    constructor
+    · intro hc
+      exact absurd hc (by simp)
+    · intro hc
+      cases hc
+  | _, .app g hg ts, f => by
+    simp only [opFinset, Finset.mem_insert, Finset.mem_biUnion, Finset.mem_univ, true_and]
+    constructor
+    · rintro (rfl | ⟨i, hi⟩)
+      · exact Occurs.head hg ts
+      · exact Occurs.arg ts i (mem_opFinset.mp hi)
+    · intro h
+      rcases h.app_inv with rfl | ⟨i, hi⟩
+      · exact Or.inl rfl
+      · exact Or.inr ⟨i, mem_opFinset.mpr hi⟩
+
 /-! ## Rewriting survives the replacement of constants the rules avoid -/
 
 /-- **A rewrite step survives the replacement of constants no rule mentions.** The replaced

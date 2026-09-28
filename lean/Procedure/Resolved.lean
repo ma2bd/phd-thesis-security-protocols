@@ -376,20 +376,21 @@ the second-order variable of a constraint sharing the constant of the variable i
 replacement undoing the substitution on the variables the values mention — which is where the
 constants are asked to be pairwise distinct. -/
 structure FreshConsts (E : Rules S α) (Γ : XSystem S α ι) where
-  /-- The constant of each variable. -/
-  c : Sigma α → S.Op
-  pub : ∀ p, Kinds.Pub (c p)
-  arity : ∀ p, S.arity (c p) = 0
-  sort : ∀ p, S.resSort (c p) = p.1
+  /-- The constant of each variable, indexed by its sort so that no cast is needed. -/
+  c : ∀ τ : S.Srt, α τ → S.Op
+  pub : ∀ (τ : S.Srt) (x : α τ), Kinds.Pub (c τ x)
+  arity : ∀ (τ : S.Srt) (x : α τ), S.arity (c τ x) = 0
+  sort : ∀ (τ : S.Srt) (x : α τ), S.resSort (c τ x) = τ
   /-- A constraint's second-order variable and the variable it deduces share a constant, so that
   the recipe is that constant and the value it must compute is the same constant. -/
-  paired : ∀ {τ : S.Srt} (X x : α τ), XItem.ded X (fun _ => .var x) ∈ Γ → c ⟨τ, X⟩ = c ⟨τ, x⟩
+  paired : ∀ {τ : S.Srt} (X x : α τ), XItem.ded X (fun _ => .var x) ∈ Γ → c τ X = c τ x
   /-- The replacement undoing the substitution. -/
   back : ∀ f : S.Op, Option (Term S α (S.resSort f))
   back_free : ∀ f, Replaced back f → FreeSem E f
   back_arity : ∀ f, Replaced back f → S.arity f = 0
   back_notIn : ∀ f, Replaced back f → ¬ xOccursOp f Γ
-  back_inv : ∀ p ∈ xValVars Γ, replaceConsts back (constTerm (arity p) (sort p)) = .var p.2
+  back_inv : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ xValVars Γ →
+    replaceConsts back (constTerm (arity τ x) (sort τ x)) = .var x
 
 namespace FreshConsts
 
@@ -397,16 +398,15 @@ variable {Γ : XSystem S α ι} (hc : FreshConsts E Γ)
 
 /-- The value the construction gives a variable: its own constant. -/
 noncomputable def lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ :=
-  fun τ x _ => constTerm (hc.arity ⟨τ, x⟩) (hc.sort ⟨τ, x⟩)
+  fun τ x _ => constTerm (hc.arity τ x) (hc.sort τ x)
 
 /-- The recipe it gives a second-order variable: again its own constant, which by `paired` is the
 constant of the variable it deduces. -/
 noncomputable def rc₀ : Subst S α α :=
-  fun τ X => constTerm (hc.arity ⟨τ, X⟩) (hc.sort ⟨τ, X⟩)
+  fun τ X => constTerm (hc.arity τ X) (hc.sort τ X)
 
 theorem isubst_lv₀ {τ : S.Srt} (t : Val S α ι τ) (i : ι) :
-    Val.isubst hc.lv₀ t i = (t i).subst fun υ y => constTerm (hc.arity ⟨υ, y⟩) (hc.sort ⟨υ, y⟩) :=
-  rfl
+    Val.isubst hc.lv₀ t i = (t i).subst fun υ y => constTerm (hc.arity υ y) (hc.sort υ y) := rfl
 
 end FreshConsts
 
@@ -510,11 +510,11 @@ theorem replaceConsts_isubst_lv₀ (hc : FreshConsts E Γ) {it : XItem S α ι} 
     {τ : S.Srt} {t : Val S α ι τ} (ht : Val.vars t ⊆ XItem.valVars it) (i : ι)
     (hoccT : ∀ f, Occurs f (t i) → XItem.OccursOp f it) :
     replaceConsts hc.back ((t i).subst fun υ y =>
-      constTerm (hc.arity ⟨υ, y⟩) (hc.sort ⟨υ, y⟩)) = t i := by
+      constTerm (hc.arity υ y) (hc.sort υ y)) = t i := by
   refine replaceConsts_subst_inv (fun hocc => ?_) (fun p hp => ?_)
   · obtain ⟨f, hf, hoc⟩ := hocc
     exact hc.back_notIn f hf ⟨it, hit, hoccT f hoc⟩
-  · refine hc.back_inv p (Set.mem_iUnion₂.mpr ⟨it, hit, ?_⟩)
+  · refine hc.back_inv p.1 p.2 (Set.mem_iUnion₂.mpr ⟨it, hit, ?_⟩)
     exact ht (Set.mem_iUnion.mpr ⟨i, by simpa using hp⟩)
 
 variable [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)]
@@ -565,22 +565,22 @@ theorem xSatisfiable_of_resolved {Y : Set (Sigma α)}
       canonFrom_lv_of_not_mem (hσ.vals _ hit ⟨_, x⟩ (by
         refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
         simp))
-    have hcst : hc.rc₀ _ X = constTerm (hc.arity ⟨_, x⟩) (hc.sort ⟨_, x⟩) :=
+    have hcst : hc.rc₀ _ X = constTerm (hc.arity _ x) (hc.sort _ x) :=
       constTerm_congr (hc.paired X x hit) _ _ _ _
     have hval : Val.isubst
           (canonFrom hc.rc₀ hc.lv₀ (Θ ++ XItem.ded X (fun _ => Term.var x) :: Θ')).2
           (fun _ => Term.var x)
-        = fun _ => constTerm (hc.arity ⟨_, x⟩) (hc.sort ⟨_, x⟩) := by
+        = fun _ => constTerm (hc.arity _ x) (hc.sort _ x) := by
       funext i
       rw [Val.isubst, Term.subst_var, hx]
       rfl
     refine ⟨⟨?_, ?_⟩, ?_⟩
     · rw [hX, hcst]
-      exact pubTerm_constTerm _ (hc.pub _) _
+      exact pubTerm_constTerm _ (hc.pub _ x) _
     · rw [hX, hcst, varFinset_constTerm]
       simp
     · rw [hX, hcst, hval]
-      exact xDed_constTerm _ (hc.pub _) _
+      exact xDed_constTerm _ (hc.pub _ x) _
   | solFo x t =>
     have hnot : (⟨_, x⟩ : Sigma α) ∉ xSolvedFo Θ' := by
       intro hmem

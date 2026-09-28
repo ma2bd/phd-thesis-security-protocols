@@ -161,25 +161,62 @@ new `Procedure` library), containing
 1. **The positional reading works.** Project's and Fail's `maxpar(M), maxar(M) ≤ ar(X)` really do
    become one `XRecipeOpen Γ₁ M`, Coalesce's `ar(X₁) ≤ ar(X₂)` becomes "X₁'s item comes first",
    and Imitate's "fresh of the same arity" becomes "inserted at the same position". No arity
-   appears anywhere in the file.
-2. **Resolution should rewrite an item in place.** A resolved second-order variable keeps its
-   position — `ded X t` becomes `solSo X M` — which keeps its arity and the stratification
-   structure, and makes `σ` part of the chronological list instead of a separate component.
-3. **The run semantics must be a left-to-right traversal with the prefix as an accumulator**
+   appears anywhere in the development.
+2. **Resolution rewrites an item in place**: `ded X t` becomes `solSo X M`, which keeps the
+   position — hence the arity — and puts `σ` inside the chronological list instead of beside it.
+3. **The run semantics is a left-to-right traversal with the prefix as an accumulator**
    (`XRunsFrom`), not chapter 3's snoc-based inductive: the rules work in the middle of the list,
-   and with the accumulator form `XRunsFrom_append` does all the surgery once.
-4. **Two assignments, not one.** The thesis' `λ` splits into `rc` (recipes for second-order
-   variables) and `lv` (values for first-order variables and parameters), exactly chapter 3's
-   `θ`/`ρ`. `σ`'s two halves (`solFo`, `solSo`) follow Definition 4.1's own split.
-5. **The soundness pattern is: the resolution record says the assignment already respects the
-   substitution.** `coalesce_sound` needs no change of assignment at all — `SoClosed` is derived
-   from the `solSo` item — and the proof is ~50 lines of bookkeeping (facts grow, prefixes
-   publish the same parameters). The same shape should carry Imitate and Project.
+   and with the accumulator form `XRunsFrom_append` does the surgery once.
+4. **Two assignments, not one**: the thesis' `λ` splits into `rc` (recipes for second-order
+   variables) and `lv` (values for first-order variables and parameters) — chapter 3's `θ`/`ρ` —
+   and `σ`'s two halves follow Definition 4.1's own split.
+5. **The soundness pattern**: the resolution record states that the assignment already respects the
+   substitution the rule applied (`SoClosed`), so Coalesce and Imitate need no change of
+   assignment at all; Project composes with the unifier.
+6. **Two readings of Definition 4.4 had to be corrected** while proving soundness: condition (i)
+   is `Xλ ⊩_{Φλ} tλ`, deducibility from the **environment rules alone** (the relation `⊩_{Φ,𝒞}`,
+   which also uses the constraints, serves the side conditions of Discard, not the semantics); and
+   **nothing at all is required of `Φ`** — the parameters are constants, so a `pub` item imposes no
+   condition on a solution. Both corrections simplified everything downstream.
+7. **The `weak` flag earns its place**: Project's soundness holds only up to `=_E`, which is
+   exactly why the chapter states soundness for weak solutions (Definition 4.6).
 
-### Next steps
+## Status: what is proved
 
-* `xFacts`/`XItemOk` under `xSubstFo` (the first-order half of the substitution lemma), then
-  `imitate_sound` and `project_sound` (the latter needs only "μ unifies", not `mgu`).
-* The `σ`-records for a unifier's bindings, which Project needs to be faithful (currently omitted).
-* `≐_Ψ` and the last condition of Definition 4.4, then stage 2's `prop:syst_resolus`.
-* First-order unification with idempotent mgu (stage 0), which the rules' *completeness* needs.
+`Procedure/` (four files, ~2,700 lines, no `sorry`, axioms `[propext, Classical.choice, Quot.sound]`):
+
+* **`Rewriting.lean`** — the term lemmas chapter 4 needs and chapter 2 did not: a rewrite step
+  survives the replacement of constants no rule mentions (`step_replaceConsts`), whence
+  **`normal_subst`**: substituting such constants for the variables of a normal term keeps it
+  normal. That is the one line §4.1.1 spends on the normalisation constraints.
+* **`Extended.lean`** — Definition 4.1 (`XItem`, `XSystem`), the derived notions (`xPars`, `xDed`,
+  `xBound`, `xCovered`, `XRecipe`, `XRecipeOpen`), deducibility as the closure of the facts a
+  system offers (`xFacts` for `Φ`, `xFactsC` for `Φ,𝒞`), Definitions 4.4 and 4.6 (`XItemOk`,
+  `XRunsFrom`, `XSatBy`, `XSol`, `XSatisfiable`), the congruence `≐_Ψ` (`XEqv`) and the link
+  between `θ` and the assignment (`XLinked`), substitution through a system with its two
+  composition theorems (`XSatBy_substSo`, `XSatBy_substFo`), the stratification invariant as a
+  structural condition (`XSysWF`) with chapter 3's systems embedding into it
+  (`xSysWF_ofCSystem` — chapter 3's regularity **is** chapter 4's stratification), four rules of
+  Table 4.1 (`XStep`: Coalesce, Imitate, Project, Fail) and **their soundness**
+  (`coalesce_sound`, `imitate_sound`, `project_sound`).
+* **`Resolved.lean`** — Definition 4.3 (`XPreResolved`, `XResolved`), **Lemma 4.4**
+  (`xPreResolved_iff`: a system is pre-resolved exactly when no pre-resolution rule applies), the
+  canonical assignment of §4.1.1's proof read along the list (`canonFrom`), and
+  **Proposition 4.2(1)** (`xSatisfiable_of_resolved`).
+* **`Fresh.lean`** — the finite sets of variables and symbols a system mentions, the pairing a
+  constraint imposes (`xRhsOf`), the replacement undoing the substitution (`backOf`, `invOf`), and
+  **the existence of the data the construction needs** (`exists_freshConsts`), whence
+  **`xSatisfiable_of_resolved'`**: Proposition 4.2(1) with nothing assumed beyond §4.1's
+  conventions.
+
+## Status: what is next
+
+* **Stage 2's remaining item**: `prop:syst_resolus`(2), the criterion for the inclusion of the
+  solutions of a resolved standard system in those of an initial positive one (the PTIME part
+  needs the machine model; the characterisation does not).
+* **Freshness in the rules**: Imitate's fresh variables and Project's `σ`-records for the
+  unifier's bindings are omitted from `XStep` (soundness does not need them; completeness will).
+* **Stage 3**: the five remaining rules (Narrowing, Constrain, Context-1/2, Relate, Discard) and
+  `prop:correction` for a whole derivation, with `prop:syst_standard`.
+* **Stage 0**: first-order unification with idempotent mgu, which the rules' *completeness* needs
+  (their soundness needs only "μ unifies", which is how `XStep` states it).
