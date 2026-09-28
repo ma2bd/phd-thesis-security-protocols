@@ -1,5 +1,6 @@
 import Specification.Constraints
 import Procedure.Rewriting
+import Procedure.Values
 
 /-!
 # Extended constraint systems (§4.1.1)
