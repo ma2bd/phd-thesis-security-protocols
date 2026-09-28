@@ -143,6 +143,14 @@ theorem mem_xPars_iff {Γ : XSystem S α ι} {τ : S.Srt} {w : α τ} :
   · rintro ⟨t, ht⟩
     exact List.mem_map.mpr ⟨_, ht, rfl⟩
 
+/-- **A published parameter is a closed recipe**, at its own position and at every later one. This
+is the base case of every recipe the rules build. -/
+theorem xRecipe_var_of_pub [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {τ : S.Srt}
+    {w : α τ} {t : Val S α ι τ} (h : XItem.pub w t ∈ Γ) : XRecipe Γ (Term.var w) :=
+  ⟨pubTerm_var _, by
+    rw [Term.varFinset_var, Finset.coe_singleton, Set.singleton_subset_iff]
+    exact mem_xPars_iff.mpr ⟨t, h⟩⟩
+
 variable [DecidableEq (Sigma α)] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {rc : Subst S α α}
 
 /-- The frame gives a published parameter the value of one of its `pub` items. -/

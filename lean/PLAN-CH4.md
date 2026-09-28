@@ -323,6 +323,31 @@ Continuing the list of "What the prototype settled" above.
    *recipe* having to be legal in the prefix, and a recipe reaches a rule of `Φ` only by naming its
    parameter (`not_occurs_of_xDed`).
 
+13. **Running the rules is cheap; the friction is all in their results.** A three-step derivation —
+   `Imitate`, `Coalesce`, `Project` — now runs in `Procedure/Examples.lean` on the system
+   `w₀ ⊩ #(n,n); X ⊩ #(#(n,n),#(n,n))`, ending in a resolved system. What it taught:
+   - **The patterns are free.** Each rule matches a system split around a constraint; every one of
+     those splittings held by `rfl`, provided the constraint's value is written as a tuple of its
+     components (`fun i => val (args a b i)`). What costs a `simp` is the system the rule
+     *produces*, `xSubstSo`/`xSubstFo` over a concrete list. That is the right way round: a rule's
+     premise is cheap to check, its conclusion is data to compute.
+   - **`σ` computes the recipe.** `Coalesce`'s `Y₁ ↦ Y₀` and `Project`'s `Y₀ ↦ w₀` compose inside
+     the record of `X`, which in the final system reads `X ↦ #(w₀,w₀)` — the attacker's recipe, read
+     off the resolved system with no extraction step. This is the strongest evidence so far that
+     recording `σ` in the system (rather than carrying a substitution beside it) is the right
+     design.
+   - **The soundness theorems compose backwards** with the assignment fixed — except
+     `project_sound`, which returns `compFo μ lv` and demands `RcOk rc`. Both frictions are already
+     on the list of debts (fold `RcOk` into `XSol`; make the records form the primary statement).
+   - **One plumbing lemma was missing**: "a published parameter is a recipe"
+     (`xRecipe_var_of_pub`, now in `Equations.lean`). The Context rules will want more of these.
+   - **Nullary symbols are the one rough edge.** For `f` of arity 0 the pattern
+     `fun j => .app f hf fun i => ts i j` is *not* definitionally the value, because the argument
+     tuples are functions out of `Fin 0`, equal only by `funext`. So `Project` against a published
+     constant needs a `funext`/`Fin.elim0` step. If that recurs, index the rules on an equation
+     `ht : t = fun j => …` instead of on the pattern — same content, no rewriting at the call
+     site.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
@@ -428,9 +453,11 @@ the best possible way — in particular whether `Relate` and `Discard` are the r
 priorities it has. Anything learned there transfers to the full rule set, and the examples double as
 the development's first tests of the rules (which so far have been proved about, never executed).
 `Procedure/Examples.lean` is the start of this: it runs the deduction relation on a three-item
-system in both directions (satisfiable, unsatisfiable) and settles the `k₀` question above. What it
-does not yet do is *trace a derivation*: the next examples should apply `XStep`/`XMainStep` by hand
-to the handshake of §3.1, which needs `Coalesce`, `Imitate` and `Project` only.
+system in both directions (satisfiable, unsatisfiable), settling the `k₀` question above, and then
+traces a three-step derivation (`Imitate`, `Coalesce`, `Project`) to a resolved system, carrying its
+solution back up by the soundness theorems — Proposition 4.12 in miniature. Finding 13 below records
+what that taught. The examples still to run are the ones with *choices* in them: a system where two
+rules compete (which is what the strategy of §4.5 is for), and one where `Fail` must fire.
 
 ### 5. The one simplification that is ours, not the thesis'
 
