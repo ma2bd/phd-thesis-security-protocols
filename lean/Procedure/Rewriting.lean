@@ -40,6 +40,18 @@ theorem subst_eq_self_of_varFinset [DecidableEq (Sigma α)] {θ : Subst S α α}
         rw [Term.varFinset_app]
         exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
 
+/-- **Substituting `E`-equal terms gives `E`-equal terms.** -/
+theorem conv_subst_congr [DecidableEq (Sigma α)] {E : Rules S α} {σ σ' : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ},
+      (∀ p ∈ t.varFinset, Conv E (σ p.1 p.2) (σ' p.1 p.2)) → Conv E (t.subst σ) (t.subst σ')
+  | _, .var x, h => h ⟨_, x⟩ (by simp)
+  | _, .app f hf ts, h => by
+    rw [Term.subst_app, Term.subst_app]
+    exact conv_congr fun i => conv_subst_congr fun p hp =>
+      h p (by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩)
+
 /-! ## The symbols of a term -/
 
 /-- The symbols occurring in a term. -/

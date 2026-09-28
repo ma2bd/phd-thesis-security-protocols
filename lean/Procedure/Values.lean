@@ -1,4 +1,5 @@
 import Specification.Constraints
+import Procedure.Rewriting
 
 /-!
 # Value lemmas chapter 4 needs and chapter 3 did not
@@ -25,5 +26,18 @@ theorem Neqv.congr {τ : S.Srt} {u u' v v' : Val S α ι τ} (hu : Eqv E u u') (
     (h : Neqv E u' v') : Neqv E u v := fun i hi =>
   h i (Relation.EqvGen.trans _ _ _ (Relation.EqvGen.symm _ _ (hu i))
     (Relation.EqvGen.trans _ _ _ hi (hv i)))
+
+/-- Substituting `=ᴱ`-equal values in a simple term gives `=ᴱ`-equal values. -/
+theorem eqv_dsubst [DecidableEq (Sigma α)] {σ σ' : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt}
+    {M : Term S α τ} (h : ∀ p ∈ M.varFinset, Eqv E (σ p.1 p.2) (σ' p.1 p.2)) :
+    Eqv E (dsubst σ M) (dsubst σ' M) :=
+  fun i => Procedure.conv_subst_congr fun p hp => h p hp i
+
+/-- And in a value. -/
+theorem eqv_isubst [DecidableEq (Sigma α)] {σ σ' : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt}
+    {t : Val S α ι τ} (h : ∀ p ∈ Val.vars t, Eqv E (σ p.1 p.2) (σ' p.1 p.2)) :
+    Eqv E (isubst σ t) (isubst σ' t) :=
+  fun i => Procedure.conv_subst_congr fun p hp =>
+    h p (Set.mem_iUnion.mpr ⟨i, by simpa using hp⟩) i
 
 end Specification.Val

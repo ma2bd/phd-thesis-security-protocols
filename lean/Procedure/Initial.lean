@@ -25,7 +25,23 @@ open Preliminaires
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-! ## Two facts about chapter 3's systems that chapter 3 did not need -/
+/-! ## Facts about chapter 3's systems that chapter 3 did not need -/
+
+/-- The parameters of a system are the ones its `pub` items publish. -/
+theorem mem_csPars_iff {Γ : CSystem S α ι} {τ : S.Srt} {w : α τ} :
+    (⟨τ, w⟩ : Sigma α) ∈ csPars Γ ↔ ∃ t : Val S α ι τ, Item.pub w t ∈ Γ := by
+  constructor
+  · intro h
+    obtain ⟨it, hit, hpar⟩ := List.mem_map.mp h
+    cases it with
+    | pub w' t' =>
+      rw [Item.par] at hpar
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hpar
+      obtain ⟨rfl, h2⟩ := hpar
+      exact ⟨t', (eq_of_heq h2) ▸ hit⟩
+    | _ => exact absurd hpar (by simp [Item.par])
+  · rintro ⟨t, ht⟩
+    exact List.mem_map.mpr ⟨_, ht, rfl⟩
 
 section WF
 
@@ -67,6 +83,26 @@ theorem SysWF.varSet_prefix {Γ Δ : CSystem S α ι} {it : Item S α ι}
     rw [List.append_assoc, List.singleton_append]
     exact hwf)
   exact h.snoc_inv.2.2
+
+/-- And it publishes each of them once. -/
+theorem SysWF.pub_unique {Γ : CSystem S α ι} (hwf : SysWF Γ) {τ : S.Srt} {w : α τ}
+    {t t' : Val S α ι τ} (h : Item.pub w t ∈ Γ) (h' : Item.pub w t' ∈ Γ) : t = t' := by
+  induction Γ using List.reverseRecOn with
+  | nil => exact absurd h (by simp)
+  | append_singleton Γ it ih =>
+    obtain ⟨hwf', hb, -⟩ := hwf.snoc_inv
+    have hmem : ∀ {s : Val S α ι τ}, Item.pub w s ∈ Γ → (⟨τ, w⟩ : Sigma α) ∈ csBound Γ :=
+      fun hs => List.mem_map.mpr ⟨_, hs, rfl⟩
+    rcases List.mem_append.mp h with h1 | h1 <;> rcases List.mem_append.mp h' with h2 | h2
+    · exact ih hwf' h1 h2
+    · rw [List.mem_singleton] at h2
+      exact absurd (hmem h1) (hb _ (by rw [← h2]; rfl))
+    · rw [List.mem_singleton] at h1
+      exact absurd (hmem h2) (hb _ (by rw [← h1]; rfl))
+    · rw [List.mem_singleton] at h1 h2
+      rw [← h1] at h2
+      simp only [Item.pub.injEq, true_and] at h2
+      exact (eq_of_heq h2.2).symm
 
 /-- So the value of what a prefix mentions does not change when the system grows. -/
 theorem SysWF.isubst_append {Γ Δ : CSystem S α ι} (hwf : SysWF (Γ ++ Δ)) {τ : S.Srt}
@@ -221,5 +257,155 @@ theorem xSatisfiable_ofCSystem {Γ : CSystem S α ι} {Y : Set (Sigma α)} (hwf 
   exact ⟨θ, xSol_ofCSystem hwf hsol⟩
 
 end Sound
+
+/-! ## And conversely: a weak solution of the extended system is one of chapter 3
+
+This is Lemma 4.11(2) for initial systems: over them the weak solutions of Definition 4.9 collapse
+to the solutions of Definition 4.3. The assignment of a weak solution need not be chapter 3's own
+`fo` — it is only `=ᴱ`-equal to it — which is exactly what the lemma says ("il existe `λ' =_E λ`
+tel que `θ, λ' ⊨ Σ`"), the strict solution being recovered by evaluating the recipes. -/
+
+section Weak
+
+/-- With no equation there is no congruence to speak of: `≐_Ψ` is equality. -/
+theorem xEqv_eq_of_noEqn {Γ : XSystem S α ι}
+    (h : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (M N : Term S α τ), XItem.eqn Zs M N ∉ Γ)
+    {τ : S.Srt} {M N : Term S α τ} (hMN : XEqv Γ M N) : M = N := by
+  induction hMN with
+  | step hit σ hσ => exact absurd hit (h _ _ _ _)
+  | refl M => rfl
+  | symm _ ih => exact ih.symm
+  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  | app hf Ms Ns _ ih => exact congrArg _ (funext ih)
+
+/-- An initial system carries no equation. -/
+theorem noEqn_ofCSystem (Γ : CSystem S α ι) (Zs : List (Sigma α)) (τ : S.Srt)
+    (M N : Term S α τ) : XItem.eqn Zs M N ∉ ofCSystem Γ := by
+  intro h
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
+  cases it <;> exact absurd heq (by simp [ofItem])
+
+variable [DecidableEq (Sigma α)]
+
+/-- A well-formed system publishes each parameter once, so its frame is a function. -/
+theorem xFrameFun_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) : XFrameFun (ofCSystem Γ) :=
+  fun ht ht' => hwf.pub_unique (mem_ofCSystem_pub ht) (mem_ofCSystem_pub ht')
+
+variable [Kinds S] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- The frame of the embedded system evaluates a recipe to what chapter 3 evaluates it to, up to
+`=ᴱ`, as soon as the two assignments agree up to `=ᴱ` on the variables the prefix deduces. -/
+theorem eqv_xEval_dsubst {Γ₀ Γ Δ : CSystem S α ι} (hwf : SysWF Γ₀) (hdec : Γ₀ = Γ ++ Δ)
+    (heqv : ∀ p ∈ csDed Γ, Val.Eqv E (lv p.1 p.2) (fo rc Γ p.1 p.2))
+    {τ : S.Srt} {M : Term S α τ} (hM : Recipe Γ M) :
+    Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (dsubst (fo rc Γ) M) := by
+  have hwfΓ : SysWF Γ := SysWF.prefix (Δ := Δ) (hdec ▸ hwf)
+  rw [xEval]
+  refine Val.eqv_dsubst fun p hp => ?_
+  obtain ⟨τ', w⟩ := p
+  obtain ⟨t, ht⟩ := mem_csPars_iff.mp (hM.2 hp)
+  have ht₀ : Item.pub w t ∈ Γ₀ := by
+    rw [hdec]
+    exact List.mem_append.mpr (Or.inl ht)
+  have hxt : xFrame (ofCSystem Γ₀) lv τ' w = Val.isubst lv t :=
+    xFrame_pub (xFrameFun_ofCSystem hwf) (List.mem_map.mpr ⟨_, ht₀, rfl⟩)
+  rw [hxt, hwfΓ.fo_pub ht]
+  exact Val.eqv_isubst fun q hq => heqv q (hwfΓ.varSet_subset _ ht hq)
+
+/-- **A weak solution of the embedded system gives chapter 3's own solution**, its assignment
+agreeing with chapter 3's first-order solution up to `=ᴱ` on the variables the system deduces. -/
+theorem sol_and_eqv_of_xSatBy {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
+    (h : XSatBy E R true rc lv (ofCSystem Γ₀)) (Γ : CSystem S α ι) :
+    ∀ Δ : CSystem S α ι, Γ₀ = Γ ++ Δ →
+      Sol E Γ rc ∧ ∀ p ∈ csDed Γ, Val.Eqv E (lv p.1 p.2) (fo rc Γ p.1 p.2) := by
+  induction Γ using List.reverseRecOn with
+  | nil => exact fun Δ _ => ⟨⟨_, .nil⟩, by simp⟩
+  | append_singleton Γ it ih =>
+    intro Δ hdec
+    have hdec' : Γ₀ = Γ ++ it :: Δ := by rw [hdec, List.append_assoc, List.singleton_append]
+    obtain ⟨hsol, heqv⟩ := ih (it :: Δ) hdec'
+    have hwfΓit : SysWF (Γ ++ [it]) := SysWF.prefix (Δ := Δ) (by rw [← hdec]; exact hwf)
+    obtain ⟨hwfΓ, hb, hv⟩ := hwfΓit.snoc_inv
+    have hitok : XItemOk E R true rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) := by
+      have hmap : ofCSystem Γ₀ = ofCSystem Γ ++ ofItem it :: ofCSystem Δ := by
+        rw [hdec']
+        simp [ofCSystem]
+      exact h.ok_of_eq hmap
+    have hfo : ∀ p ∈ csDed Γ, fo rc (Γ ++ [it]) p.1 p.2 = fo rc Γ p.1 p.2 := fun p hp =>
+      fo_append_of_not_mem (by
+        intro hc
+        obtain ⟨it', hit', hbd⟩ := List.mem_map.mp hc
+        rw [List.mem_singleton.mp hit'] at hbd
+        exact hb _ hbd (csDed_subset_csBound Γ hp))
+    have hold : ∀ p ∈ csDed Γ, Val.Eqv E (lv p.1 p.2) (fo rc (Γ ++ [it]) p.1 p.2) := fun p hp => by
+      rw [hfo p hp]
+      exact heqv p hp
+    cases it with
+    | pub w t =>
+      refine ⟨Sol_snoc.mpr ⟨hsol, trivial⟩, fun p hp => hold p ?_⟩
+      simpa using hp
+    | @ded τ x =>
+      have hrec : Recipe Γ (rc τ x) :=
+        ⟨hitok.1.1, by rw [← xPars_ofCSystem (ι := ι)]; exact hitok.1.2⟩
+      refine ⟨Sol_snoc.mpr ⟨hsol, hrec⟩, fun p hp => ?_⟩
+      simp only [csDed_append, csDed_ded, Set.mem_union] at hp
+      rcases hp with hp | hp
+      · exact hold p hp
+      · rw [Set.mem_singleton_iff] at hp
+        subst hp
+        obtain ⟨u, hded, heq⟩ := hitok.2
+        have hu : u = xEval (ofCSystem Γ₀) lv (rc τ x) :=
+          xDed_eq_xEval (xNoKnow_ofCSystem Γ₀) (xFrameFun_ofCSystem hwf) hded
+        have hval : Val.isubst lv (fun _ => (Term.var x : Term S α τ)) = lv τ x := rfl
+        rw [hval] at heq
+        rw [fo_append_ded, updSubst_self]
+        refine Val.Eqv.trans (Val.Eqv.symm heq) ?_
+        rw [hu]
+        exact eqv_xEval_dsubst hwf hdec' heqv hrec
+    | eq u v =>
+      have hu : Val.Eqv E (Val.isubst lv u) (Val.isubst (fo rc Γ) u) :=
+        Val.eqv_isubst fun q hq => heqv q (hv (Set.mem_union_left _ hq))
+      have hv' : Val.Eqv E (Val.isubst lv v) (Val.isubst (fo rc Γ) v) :=
+        Val.eqv_isubst fun q hq => heqv q (hv (Set.mem_union_right _ hq))
+      have hok : Val.Eqv E (Val.isubst (fo rc Γ) u) (Val.isubst (fo rc Γ) v) :=
+        Val.Eqv.trans (Val.Eqv.symm hu) (Val.Eqv.trans hitok hv')
+      refine ⟨Sol_snoc.mpr ⟨hsol, hok⟩, fun p hp => hold p ?_⟩
+      simpa using hp
+    | neq u v =>
+      have hu : Val.Eqv E (Val.isubst lv u) (Val.isubst (fo rc Γ) u) :=
+        Val.eqv_isubst fun q hq => heqv q (hv (Set.mem_union_left _ hq))
+      have hv' : Val.Eqv E (Val.isubst lv v) (Val.isubst (fo rc Γ) v) :=
+        Val.eqv_isubst fun q hq => heqv q (hv (Set.mem_union_right _ hq))
+      have hok : Val.Neqv E (Val.isubst (fo rc Γ) u) (Val.isubst (fo rc Γ) v) :=
+        Val.Neqv.congr (Val.Eqv.symm hu) (Val.Eqv.symm hv') hitok
+      refine ⟨Sol_snoc.mpr ⟨hsol, hok⟩, fun p hp => hold p ?_⟩
+      simpa using hp
+
+/-- So a weak solution's recipes solve the system in chapter 3's sense. -/
+theorem sol_of_xSatBy {Γ : CSystem S α ι} (hwf : SysWF Γ)
+    (h : XSatBy E R true rc lv (ofCSystem Γ)) : Sol E Γ rc :=
+  (sol_and_eqv_of_xSatBy hwf h Γ [] (by simp)).1
+
+/-- **For an initial system, chapter 3's solutions are exactly chapter 4's.** The set `𝒴` is the
+one the initial problem fixes: the second-order variables of the constraints. -/
+theorem sol_iff_xSol {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α} :
+    Sol E Γ θ ↔ XSol E R true (csDed Γ) θ (ofCSystem Γ) := by
+  constructor
+  · intro hsol
+    exact (xSol_ofCSystem hwf hsol).weaken
+  · rintro ⟨rc, lv, hsat, hlink⟩
+    have hnoEqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+        XItem.eqn Zs M N ∉ xSubstSo rc (ofCSystem Γ) := by
+      intro Zs υ M N hc
+      obtain ⟨it, hit, heq⟩ := List.mem_map.mp hc
+      cases it with
+      | eqn Zs' M' N' => exact noEqn_ofCSystem Γ Zs' _ M' N' hit
+      | _ => exact absurd heq (by simp [XItem.substSo])
+    have hrc : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ → θ τ x = rc τ x :=
+      fun τ x hx => xEqv_eq_of_noEqn hnoEqn (hlink ⟨τ, x⟩ hx)
+    exact (Sol_congr hrc).mpr (sol_of_xSatBy hwf hsat)
+
+end Weak
 
 end Procedure
