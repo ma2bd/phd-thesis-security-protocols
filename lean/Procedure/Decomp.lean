@@ -1,4 +1,5 @@
 import Procedure.Extended
+import Preliminaires.CommonContext
 import Specification.Bounds
 
 /-!
@@ -489,6 +490,68 @@ theorem not_proper_single {x : α τ₀} (hl : ∀ y : α τ₀, l ≠ .var y) :
 
 end Decomp
 
+
 end Decompositions
+
+/-! ## Lemma 4.6: a match of a rule against a public context comes from a decomposition
+
+Lemma 4.6 is the converse of Definition 4.5, and the reason decompositions are the right notion:
+whenever a public context over known terms is an instance of a rule's left-hand side, the two have
+a **greatest common context** (`Preliminaires.exists_common_ctx`), and reading it on the rule's side
+*is* a decomposition. The thesis states this with a shared context `D₀`, parameters `α₁,…` of `D`
+and `α'₁,…` of `C`, and public contexts `D₁,…,D_{m₁}`; in the hole representation there is one
+object, `D`, and the thesis' two equations (i) and (ii) are its two readings.
+
+What the holes say is exactly the thesis' three "en particulier" clauses:
+
+* at a hole whose rule side is *not* a variable, the context side is a parameter — so that `lᵢσ` is
+  one of the known terms `t_j` (`q.2.1.subst ν = q.2.2.subst σ` with `q.2.1 = w`);
+* at a hole whose rule side *is* a variable — a `yᵢ` or a `z_j` — the context side is a public
+  context over the known terms, which is the thesis' `yᵢσ = D_k[t₁,…,t_n]`;
+* and the decomposition is proper as soon as the known terms are `R`-normal (`ne_var_of_normal`).
+
+Turning this into the `Decomp` structure above means naming the holes by variables of `α` and
+listing them, which needs a fresh-variable supply and a decidable equality on terms. That step is
+§4.4's business, and it is also what a decomposition *defined* on holes would make unnecessary.
+-/
+
+section Lemma46
+
+
+/-- **A decomposition is proper as soon as the known terms are `R`-normal**: a single hole
+would make the rule's left-hand side one of those terms, and it is a redex. -/
+theorem ne_var_of_normal {R : Rules S α} {τ₀ : S.Srt} {l r : Term S α τ₀} {ν σ : Subst S α α}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hnorm : ∀ (υ : S.Srt) (w : α υ), Normal R (ν υ w))
+    (hl : ∀ y : α τ₀, l ≠ .var y) {D : Ctx S α τ₀} (hsnd : D.snd = l)
+    (hholes : AllHoles (fun q => ((∃ w, q.2.1 = .var w) ∨ (∃ y, q.2.2 = .var y)) ∧
+      q.2.1.subst ν = q.2.2.subst σ) D) :
+    ∀ q : Term S α τ₀ × Term S α τ₀, D ≠ Term.var q := by
+  intro q hq
+  subst hq
+  obtain ⟨hvar, heq'⟩ := hholes
+  rcases hvar with ⟨w, hw⟩ | ⟨y, hy⟩
+  · refine hnorm τ₀ w (r.subst σ) ?_
+    rw [hw, Term.subst_var] at heq'
+    rw [heq', Ctx.snd_var] at *
+    rw [hsnd]
+    exact Step.rule σ hR
+  · exact hl y (by rw [← hsnd, Ctx.snd_var, hy])
+
+variable [Kinds S]
+
+/-- **Lemma 4.6.** A public context over known terms that is an instance of `l` shares with `l` a
+context whose holes hold, on the context side, a public term, and on the rule side either a variable
+or a term the known terms match. -/
+theorem exists_decomp {τ₀ : S.Srt} {C l : Term S α τ₀} {ν σ : Subst S α α} (hC : PubTerm C)
+    (heq : C.subst ν = l.subst σ) :
+    ∃ D : Ctx S α τ₀, D.fst = C ∧ D.snd = l ∧
+      AllHoles (fun q => PubTerm q.2.1 ∧
+        (((∃ w, q.2.1 = .var w) ∨ (∃ y, q.2.2 = .var y)) ∧
+          q.2.1.subst ν = q.2.2.subst σ)) D := by
+  obtain ⟨D, hfst, hsnd, hholes⟩ := exists_common_ctx (σ := ν) (θ := σ) C l heq
+  refine ⟨D, hfst, hsnd, AllHoles.and ?_ hholes⟩
+  exact allHoles_occurs_fst D fun f hf => hC f (hfst ▸ hf)
+
+end Lemma46
 
 end Procedure

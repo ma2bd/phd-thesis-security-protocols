@@ -5,6 +5,7 @@ import Procedure.Resolved
 import Procedure.Fresh
 import Procedure.Equations
 import Procedure.Main
+import Procedure.Marking
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp

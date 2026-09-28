@@ -406,9 +406,22 @@ noncomputable def lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ :=
   fun τ x _ => constTerm (hc.arity τ x) (hc.sort τ x)
 
 /-- The recipe it gives a second-order variable: again its own constant, which by `paired` is the
-constant of the variable it deduces. -/
-noncomputable def rc₀ : Subst S α α :=
-  fun τ X => constTerm (hc.arity τ X) (hc.sort τ X)
+constant of the variable it deduces — *except at a parameter*, which keeps itself. The parameters
+are the thesis' constants `𝒲`, which no assignment touches; this encoding has to say so, and
+saying it here is what makes the canonical solution a well-formed one (`RcOk`). -/
+noncomputable def rc₀ : Subst S α α := fun τ X =>
+  haveI : Decidable ((⟨τ, X⟩ : Sigma α) ∈ xPars Γ) := Classical.propDecidable _
+  if (⟨τ, X⟩ : Sigma α) ∈ xPars Γ then .var X else constTerm (hc.arity τ X) (hc.sort τ X)
+
+theorem rc₀_of_not_mem {τ : S.Srt} {X : α τ} (h : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) :
+    hc.rc₀ τ X = constTerm (hc.arity τ X) (hc.sort τ X) := by
+  classical
+  simp [rc₀, h]
+
+theorem rc₀_of_mem {τ : S.Srt} {X : α τ} (h : (⟨τ, X⟩ : Sigma α) ∈ xPars Γ) :
+    hc.rc₀ τ X = .var X := by
+  classical
+  simp [rc₀, h]
 
 theorem isubst_lv₀ {τ : S.Srt} (t : Val S α ι τ) (i : ι) :
     Val.isubst hc.lv₀ t i = (t i).subst fun υ y => constTerm (hc.arity υ y) (hc.sort υ y) := rfl
@@ -492,6 +505,14 @@ theorem subst_canonFrom (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ) {it : XItem 
 
 end Agree
 
+/-- **A parameter is not resolved by `σ`**: a well-formed system binds each variable once, and a
+`pub` item and a record of `σ` both bind. -/
+theorem XSysWF.not_mem_xSolvedSo [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+    (h : XSysWF Γ) {p : Sigma α} (hp : p ∈ xPars Γ) : p ∉ xSolvedSo Γ :=
+  XSysWF.disjoint_of_bound (fun it q hq => by cases it <;> simp_all [XItem.par, XItem.bound])
+    (fun it q hq => by cases it <;> simp_all [XItem.solvedSo, XItem.bound])
+    (fun it q q' hq hq' => by cases it <;> simp_all [XItem.par, XItem.solvedSo]) h p hp
+
 /-! ## Proposition 4.5(1): a resolved system is satisfiable -/
 
 section Main
@@ -531,12 +552,13 @@ build. The disequality constraints survive because the constants are free and pa
 and the normalisation constraints because no rule mentions them. -/
 theorem xSatisfiable_of_resolved {Y : Set (Sigma α)}
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
-    (hσ : XSigmaOk Γ) (hres : XResolved E R Γ) (hc : FreshConsts E Γ) :
+    (hwf : XSysWF Γ) (hσ : XSigmaOk Γ) (hres : XResolved E R Γ) (hc : FreshConsts E Γ) :
     XSatisfiable E R Y Γ := by
   classical
   rw [xSatisfiable_iff]
-  refine ⟨(canonFrom hc.rc₀ hc.lv₀ Γ).1, (canonFrom hc.rc₀ hc.lv₀ Γ).2,
+  refine ⟨(canonFrom hc.rc₀ hc.lv₀ Γ).1, (canonFrom hc.rc₀ hc.lv₀ Γ).2, fun p hp => ?_,
     XRunsFrom.of_forall fun Θ it Θ' hdec => ?_⟩
+  · rw [canonFrom_rc_of_not_mem (hwf.not_mem_xSolvedSo hp), hc.rc₀_of_mem hp]
   subst hdec
   have hit : it ∈ Θ ++ it :: Θ' := List.mem_append_right _ (List.mem_cons_self ..)
   have hΘ : Θ ⊆ Θ ++ it :: Θ' := fun _ h => List.mem_append_left _ h
@@ -570,8 +592,11 @@ theorem xSatisfiable_of_resolved {Y : Set (Sigma α)}
       canonFrom_lv_of_not_mem (hσ.vals _ hit ⟨_, x⟩ (by
         refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
         simp))
-    have hcst : hc.rc₀ _ X = constTerm (hc.arity _ x) (hc.sort _ x) :=
-      constTerm_congr (hc.paired X x hit) _ _ _ _
+    have hnotpar : (⟨_, X⟩ : Sigma α) ∉ xPars (Θ ++ XItem.ded X (fun _ => Term.var x) :: Θ') :=
+      fun hpar => hwf.not_mem_xDed hpar (List.mem_map.mpr ⟨_, hit, rfl⟩)
+    have hcst : hc.rc₀ _ X = constTerm (hc.arity _ x) (hc.sort _ x) := by
+      rw [hc.rc₀_of_not_mem hnotpar]
+      exact constTerm_congr (hc.paired X x hit) _ _ _ _
     have hval : Val.isubst
           (canonFrom hc.rc₀ hc.lv₀ (Θ ++ XItem.ded X (fun _ => Term.var x) :: Θ')).2
           (fun _ => Term.var x)

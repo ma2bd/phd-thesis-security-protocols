@@ -121,6 +121,41 @@ theorem SysWF.dsubst_append [Kinds S] {Γ Δ : CSystem S α ι} (hwf : SysWF (Γ
   funext fun i => subst_congr_of_vars fun _ _ hy =>
     congrFun (hwf.fo_append (csPars_subset_csBound Γ (hM.2 hy))) i
 
+/-- **A constraint's variable is not a parameter**, a well-formed system binding each variable
+once. Chapter 3 never needs this; chapter 4 does, because it asks the assignment to leave the
+parameters alone and takes its recipes from a solution. -/
+theorem SysWF.csDed_not_csPars :
+    ∀ {Γ : CSystem S α ι}, SysWF Γ → ∀ p ∈ csDed Γ, p ∉ csPars Γ := by
+  intro Γ h
+  induction h with
+  | nil => intro p hp; simp [csDed] at hp
+  | @snoc Δ it h hb hv ih =>
+    intro p hp hpar
+    have hded : ∀ {k : Item S α ι → Option (Sigma α)},
+        (∀ (it' : Item S α ι) (q : Sigma α), k it' = some q → Item.bound it' = some q) →
+        some p ∈ Δ.map k → p ∈ csBound Δ := by
+      intro k hk hmem
+      obtain ⟨it', hit', heq⟩ := List.mem_map.mp hmem
+      exact List.mem_map.mpr ⟨it', hit', hk it' p heq ▸ rfl⟩
+    have hdb : ∀ (it' : Item S α ι) (q : Sigma α), Item.dedVar it' = some q →
+        Item.bound it' = some q := fun it' q hq => by
+      cases it' <;> simp_all [Item.dedVar, Item.bound]
+    have hpb : ∀ (it' : Item S α ι) (q : Sigma α), Item.par it' = some q →
+        Item.bound it' = some q := fun it' q hq => by
+      cases it' <;> simp_all [Item.par, Item.bound]
+    rw [csDed, Set.mem_ofPred_eq, List.map_append, List.map_cons, List.map_nil] at hp
+    rw [csPars, Set.mem_ofPred_eq, List.map_append, List.map_cons, List.map_nil] at hpar
+    rcases List.mem_append.mp hp with hp' | hp'
+    · rcases List.mem_append.mp hpar with hq' | hq'
+      · exact ih p hp' hq'
+      · rw [List.mem_singleton] at hq'
+        exact hb p (hpb it p hq'.symm) (hded hdb hp')
+    · rw [List.mem_singleton] at hp'
+      rcases List.mem_append.mp hpar with hq' | hq'
+      · exact hb p (hdb it p hp'.symm) (hded hpb hq')
+      · rw [List.mem_singleton] at hq'
+        cases it <;> simp_all [Item.dedVar, Item.par]
+
 end WF
 
 end Specification
@@ -174,6 +209,37 @@ theorem xEval_ofCSystem [Kinds S] (hwf : SysWF Γ) {τ : S.Srt} {M : Term S α �
 end Frame
 
 /-! ## Every solution of chapter 3 is a solution of the extended system -/
+
+/-! ## The recipes of a solution, with the parameters fixed
+
+Chapter 3 says nothing about a solution's recipes at a parameter — its conditions read `θ` at the
+constraints' variables only — while Definition 4.3 wants them fixed there, the parameters being
+constants. The two readings differ nowhere that matters, and this is the substitution that makes
+that precise. -/
+
+section OfSol
+
+variable {Γ : CSystem S α ι} {θ : Subst S α α}
+
+/-- A solution's recipes, the parameters keeping themselves. -/
+noncomputable def rcOfSol (Γ : CSystem S α ι) (θ : Subst S α α) : Subst S α α := fun τ x =>
+  haveI : Decidable ((⟨τ, x⟩ : Sigma α) ∈ csPars Γ) := Classical.propDecidable _
+  if (⟨τ, x⟩ : Sigma α) ∈ csPars Γ then .var x else θ τ x
+
+theorem rcOk_rcOfSol : RcOk (rcOfSol Γ θ) (ofCSystem Γ) := by
+  classical
+  intro p hp
+  rw [xPars_ofCSystem] at hp
+  simp [rcOfSol, hp]
+
+variable [DecidableEq (Sigma α)]
+
+theorem rcOfSol_of_mem_csDed (hwf : SysWF Γ) {τ : S.Srt} {x : α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∈ csDed Γ) : rcOfSol Γ θ τ x = θ τ x := by
+  classical
+  simp [rcOfSol, hwf.csDed_not_csPars _ hx]
+
+end OfSol
 
 section Sound
 
@@ -243,18 +309,26 @@ theorem xSatBy_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) (hsol : Sol E �
   have h := xRunsFrom_ofCSystem (R := R) hwf hsol (Γ := []) (Δ := Γ) (by simp)
   simpa [XSatBy, ofCSystem] using h
 
-/-- **And so it is a solution in the sense of Definition 4.3**, for any set `𝒴` of second-order
-variables: an initial system carries no equation, so the link between `θ` and the assignment is
-reflexivity, and `θ` itself serves as the assignment's recipes. -/
+/-- **And so it is a solution in the sense of Definition 4.3**: an initial system carries no
+equation, so the link between `θ` and the assignment is reflexivity, and the solution's own recipes
+serve as the assignment's — at the constraints' variables, the parameters keeping themselves. -/
 theorem xSol_ofCSystem {Γ : CSystem S α ι} {Y : Set (Sigma α)} (hwf : SysWF Γ)
-    (hsol : Sol E Γ θ) : XSol E R false Y θ (ofCSystem Γ) :=
-  ⟨θ, fo θ Γ, xSatBy_ofCSystem hwf hsol, fun _ _ => .refl _⟩
+    (hY : Y ⊆ csDed Γ) (hsol : Sol E Γ θ) : XSol E R false Y θ (ofCSystem Γ) := by
+  have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ →
+      θ τ x = rcOfSol Γ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
+  refine ⟨rcOfSol Γ θ, fo (rcOfSol Γ θ) Γ, rcOk_rcOfSol,
+    xSatBy_ofCSystem hwf ((Sol_congr hagree).mp hsol), fun p hp => ?_⟩
+  rw [hagree p.1 p.2 (hY hp)]
+  exact .refl _
 
 /-- Hence a satisfiable system of chapter 3 is a satisfiable extended system. -/
 theorem xSatisfiable_ofCSystem {Γ : CSystem S α ι} {Y : Set (Sigma α)} (hwf : SysWF Γ)
     (h : Satisfiable E Γ) : XSatisfiable E R Y (ofCSystem Γ) := by
   obtain ⟨θ, hsol⟩ := h
-  exact ⟨θ, xSol_ofCSystem hwf hsol⟩
+  have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ →
+      θ τ x = rcOfSol Γ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
+  exact ⟨rcOfSol Γ θ, rcOfSol Γ θ, fo (rcOfSol Γ θ) Γ, rcOk_rcOfSol,
+    xSatBy_ofCSystem hwf ((Sol_congr hagree).mp hsol), fun _ _ => .refl _⟩
 
 end Sound
 
@@ -393,8 +467,8 @@ theorem sol_iff_xSol {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α
     Sol E Γ θ ↔ XSol E R true (csDed Γ) θ (ofCSystem Γ) := by
   constructor
   · intro hsol
-    exact (xSol_ofCSystem hwf hsol).weaken
-  · rintro ⟨rc, lv, hsat, hlink⟩
+    exact (xSol_ofCSystem hwf subset_rfl hsol).weaken
+  · rintro ⟨rc, lv, -, hsat, hlink⟩
     have hnoEqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
         XItem.eqn Zs M N ∉ xSubstSo rc (ofCSystem Γ) := by
       intro Zs υ M N hc
@@ -420,7 +494,7 @@ theorem xSatBy_false_of_true {Γ : CSystem S α ι} (hwf : SysWF Γ)
 Definition 4.3. -/
 theorem xSol_true_iff_false {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α} :
     XSol E R true (csDed Γ) θ (ofCSystem Γ) ↔ XSol E R false (csDed Γ) θ (ofCSystem Γ) :=
-  ⟨fun h => xSol_ofCSystem hwf ((sol_iff_xSol hwf).mpr h), XSol.weaken⟩
+  ⟨fun h => xSol_ofCSystem hwf subset_rfl ((sol_iff_xSol hwf).mpr h), XSol.weaken⟩
 
 end Weak
 

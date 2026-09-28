@@ -667,6 +667,6 @@ theorem xSatisfiable_of_resolved' [Kinds S] [DecidableEq (Sigma α)] [Finite ι]
     XSatisfiable E R Y Γ := by
   classical
   obtain ⟨hc⟩ := exists_freshConsts hinf hwf hres.pre hkinds
-  exact xSatisfiable_of_resolved hRfree hσ hres hc
+  exact xSatisfiable_of_resolved hRfree hwf hσ hres hc
 
 end Procedure

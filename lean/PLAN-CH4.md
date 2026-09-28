@@ -268,6 +268,10 @@ facts) on another, so the two sequences interleave.
   rule of deducibility modulo `E` (`XDed.cut`, `XSatBy.erase_middle_cut`), and the one obligation
   Proposition 4.12's interface could not express — a fact correct on its own rather than inherited —
   is `XReach.step'`.
+* **`Marking.lean`** — the thesis' three kinds of variable as a marking `Sigma α → VKind`, with what
+  it means for a system and for an assignment to respect it (`XMarked`, `RcMarked`, `LvMarked`), and
+  the two conditions it discharges: the parameters keep themselves (`rcOk_of_marked`) and the bound
+  variables of an equation are fresh for the frame (`frameFresh_of_marked`).
 * **`Examples.lean`** — the first *executed* statements about the rules, over the signature of
   Proposition 3.21 with `E = R = ∅`: **`satisfiable_not_perm_invariant`**, two systems that are
   permutations of one another of which exactly one is satisfiable, so that the *position* of a
@@ -280,19 +284,30 @@ facts) on another, so the two sequences interleave.
 §4.1 and §4.2 are done, for the whole rule set. What remains is stages 4 to 7 — the invariants,
 completeness, termination and the NP conclusion — plus Lemma 4.6 and two modelling debts:
 
-* **Lemma 4.6** — the one piece of §4.1.2 still owed. Definition 4.5 and both `Context` rules are
-  done; Lemma 4.6 says that every way of cutting a rule's left-hand side out of a public context
-  *comes from* a decomposition, and its proof needs a **greatest common context** of two terms, that
-  is anti-unification (least general generalisation): another `Preliminaires` module of the size of
-  `Unification.lean`. It is what §4.4's completeness needs of decompositions — the rules do not need
-  it — so it belongs to stage 5.
-* **Two modelling debts**, both of them consequences of having one kind of variable where the thesis
-  has three (first-order, second-order, parameters):
-  - `XSol` should carry `RcOk` (the parameters are constants, so no assignment touches them).
-    `Correct.lean` carries it in `XSolWF` beside `XSol`; folding it in makes Proposition 4.5(1)
-    the statement the thesis makes, and asks §4.1.1's construction to keep the parameters.
-  - the freshness conditions `FrameFresh`, `FoOk` and `hleg` exist only because the three kinds of
-    variable share a type. See the last section.
+* **Lemma 4.6 is proved** (`Preliminaires/CommonContext.lean`, `exists_decomp`,
+  `ne_var_of_normal`), and it came out far smaller than the estimate — about 200 lines instead of a
+  module the size of `Unification.lean` — because of the representation: the greatest common context
+  of two terms is a term whose *variables are the pairs of subterms they stand for*, so the thesis'
+  shared context `D₀`, its parameters `αᵢ`, `α'ᵢ` and the contexts `D₁,…,D_{m₁}` are one object read
+  two ways, and "en regroupant les termes identiques" happens by itself (equal pairs are the same
+  variable). See finding 16.
+
+  What is *not* done is plugging it into the `Context` rules: they consume the `Decomp` structure of
+  Definition 4.5, whose parameters are variables of `α` and whose three groups are lists, and
+  building that from a hole context needs a fresh-variable supply, a decidable equality on terms and
+  a deduplication — a few hundred lines. **The alternative is to restate Definition 4.5 on holes**,
+  which deletes the lists, the `nodup`, `lsInj`, `varInj`, `zvar` and the injectivity side conditions
+  (a hole *is* its term, distinct holes are distinct variables), shortens the two rules' premises,
+  and makes Lemma 4.6 plug in with nothing in between. That is a decision about the encoding, not a
+  proof obligation; it is the one open question of §4.1.2.
+* **The marking, applied to the rules.** The two modelling debts are paid
+  (`Procedure/Marking.lean`): `XSol` now carries `RcOk` — §4.1.1's construction keeps the
+  parameters, so Proposition 4.5(1) is the statement the thesis makes — and a *marking*
+  `Sigma α → VKind` says once which unknowns are first-order, second-order and parameters, whence
+  `rcOk_of_marked` and `frameFresh_of_marked`. What remains is the preservation: **the rules keep a
+  system marked**, which is one of §4.3's invariants and belongs with the others. Until it is
+  proved, `sol_of_derivation_marked` takes `XMarked Γ` for the system reached; after it, that
+  hypothesis will follow from `XMarked (ofCSystem Γ₀)` along the derivation.
 * **Stage 4** (§4.3's invariants), **stage 5** (§4.4's completeness), **stage 6** (§4.5's
   termination), **stage 7** (§4.6's NP conclusion) — read below for what the encoding should let us
   cut.
@@ -388,6 +403,17 @@ Continuing the list of "What the prototype settled" above.
    `Context-1` adds a fact that *no* previous fact matches, and that is `Φ₀`-correct by its own
    computation. `XReach.step'` is the interface that allows it — the formal counterpart of the
    thesis' remark that this rule's correctness "ne peut reposer sur la correction locale".
+
+16. **The right way to say "context" makes Lemma 4.6 small.** A context with named parameters — the
+   thesis' `D` with `param(D) = {w₁,…,w_{n+p+q}}`, and this development's `Decomp` — forces three
+   kinds of bookkeeping: naming the holes, keeping the names distinct, and grouping the holes that
+   carry the same term. A context whose holes *are* the terms they stand for (`Preliminaires.Ctx`,
+   a term over the family `fun υ => Term S α υ × Term S α υ`) has all three for free, because equal
+   holes are literally the same variable and the two readings are two substitutions. The thesis
+   says as much — "les termes `l₁,…,lₙ` et les variables `y₁,…,y_p,z₁,…,z_q` sont décrits de manière
+   univoque par `l` et `D`" — and in that representation the remark is not an observation but the
+   definition. Lemma 4.6's whole content is then the parallel descent (`exists_common_ctx`), with
+   the properness clause a two-line consequence of the known terms being `R`-normal.
 
 ## Plan for the rest, and what the encoding should let us cut
 

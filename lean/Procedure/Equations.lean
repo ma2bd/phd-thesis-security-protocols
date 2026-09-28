@@ -386,6 +386,33 @@ end DedSyn
 def xBinders (Γ : XSystem S α ι) : Set (List (Sigma α)) :=
   {Zs | ∃ (τ : S.Srt) (M N : Term S α τ), XItem.eqn Zs M N ∈ Γ}
 
+/-- The binders an item carries, if it is an equation. -/
+def XItem.binderList : XItem S α ι → Option (List (Sigma α))
+  | .eqn Zs _ _ => some Zs
+  | _ => none
+
+@[simp] theorem XItem.binderList_substSo (rc : Subst S α α) (it : XItem S α ι) :
+    (XItem.substSo rc it).binderList = it.binderList := by cases it <;> rfl
+
+/-- Substituting the recipes changes no equation's binders. -/
+@[simp] theorem xBinders_xSubstSo (rc : Subst S α α) (Γ : XSystem S α ι) :
+    xBinders (xSubstSo rc Γ) = xBinders Γ := by
+  ext Zs
+  constructor
+  · rintro ⟨τ, M, N, hmem⟩
+    obtain ⟨it, hit, heq⟩ := List.mem_map.mp hmem
+    have h1 : it.binderList = some Zs := by
+      rw [← XItem.binderList_substSo rc it, heq]
+      rfl
+    cases it with
+    | eqn Zs' M' N' =>
+      rw [XItem.binderList, Option.some_inj] at h1
+      subst h1
+      exact ⟨_, M', N', hit⟩
+    | _ => exact absurd h1 (by simp [XItem.binderList])
+  · rintro ⟨τ, M, N, hmem⟩
+    exact ⟨τ, M.subst rc, N.subst rc, List.mem_map.mpr ⟨_, hmem, rfl⟩⟩
+
 /-- A substitution avoiding a list of bound variables: it fixes them, and does not introduce
 them. This is the thesis' "quitte à renommer les variables de `β`". -/
 def SoAvoids [DecidableEq (Sigma α)] (ρ : Subst S α α) (Zs : List (Sigma α)) : Prop :=

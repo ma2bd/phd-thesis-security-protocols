@@ -1459,17 +1459,20 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 def XLinked (Y : Set (Sigma α)) (θ rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
   ∀ p ∈ Y, XEqv (xSubstSo rc Γ) (θ p.1 p.2) (rc p.1 p.2)
 
-/-- `θ ⊨ Σ` (Definition 4.3) and `θ ⊨♯ Σ` (Definition 4.9). -/
+/-- `θ ⊨ Σ` (Definition 4.3) and `θ ⊨♯ Σ` (Definition 4.9). The assignment leaves the parameters
+alone (`RcOk`): Definition 4.3 asks `θ` and `λ` to be substitutions of the *variables*, the
+parameters being constants, and this encoding — having one kind of unknown — has to say so. A
+marking discharges the condition once and for all (`Procedure/Marking.lean`). -/
 def XSol (E R : Rules S α) (weak : Bool) (Y : Set (Sigma α)) (θ : Subst S α α)
     (Γ : XSystem S α ι) : Prop :=
   ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
-    XSatBy E R weak rc lv Γ ∧ XLinked Y θ rc Γ
+    RcOk rc Γ ∧ XSatBy E R weak rc lv Γ ∧ XLinked Y θ rc Γ
 
 /-- A solution is a weak solution. -/
 theorem XSol.weaken {E R : Rules S α} {Y : Set (Sigma α)} {θ : Subst S α α}
     {Γ : XSystem S α ι} (h : XSol E R false Y θ Γ) : XSol E R true Y θ Γ := by
-  obtain ⟨rc, lv, hsat, hlink⟩ := h
-  exact ⟨rc, lv, hsat.weaken, hlink⟩
+  obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
+  exact ⟨rc, lv, hrc, hsat.weaken, hlink⟩
 
 /-- A system is satisfiable when it has a solution. -/
 def XSatisfiable (E R : Rules S α) (Y : Set (Sigma α)) (Γ : XSystem S α ι) : Prop :=
@@ -1478,12 +1481,12 @@ def XSatisfiable (E R : Rules S α) (Y : Set (Sigma α)) (Γ : XSystem S α ι) 
 /-- Satisfiability asks no more than an assignment: the solution `θ` may be the assignment's own
 recipes, the equations then relating them by reflexivity. -/
 theorem xSatisfiable_iff (E R : Rules S α) (Y : Set (Sigma α)) (Γ : XSystem S α ι) :
-    XSatisfiable E R Y Γ ↔ ∃ rc lv, XSatBy E R false rc lv Γ := by
+    XSatisfiable E R Y Γ ↔ ∃ rc lv, RcOk rc Γ ∧ XSatBy E R false rc lv Γ := by
   constructor
-  · rintro ⟨θ, rc, lv, h, -⟩
-    exact ⟨rc, lv, h⟩
-  · rintro ⟨rc, lv, h⟩
-    exact ⟨rc, rc, lv, h, fun p _ => .refl _⟩
+  · rintro ⟨θ, rc, lv, hrc, h, -⟩
+    exact ⟨rc, lv, hrc, h⟩
+  · rintro ⟨rc, lv, hrc, h⟩
+    exact ⟨rc, rc, lv, hrc, h, fun p _ => .refl _⟩
 
 end Sol2
 
@@ -1528,6 +1531,46 @@ theorem XSysWF.snoc_inv {Γ : XSystem S α ι} {it : XItem S α ι} (h : XSysWF 
     obtain ⟨rfl, -⟩ := hit
     exact ⟨h, hb, hv, hr⟩
 
+/-- **A well-formed system binds each variable once.** Two selectors that both name a *bound*
+variable of an item, and that never name one at the same item, therefore pick disjoint sets. This is
+what says that a parameter is neither a constraint's variable nor resolved by `σ` — the thesis has
+it from its three kinds of variable, this encoding from the structural condition. -/
+theorem XSysWF.disjoint_of_bound {f g : XItem S α ι → Option (Sigma α)}
+    (hf : ∀ (it : XItem S α ι) (p : Sigma α), f it = some p → XItem.bound it = some p)
+    (hg : ∀ (it : XItem S α ι) (p : Sigma α), g it = some p → XItem.bound it = some p)
+    (hfg : ∀ (it : XItem S α ι) (p q : Sigma α), f it = some p → g it = some q → False) :
+    ∀ {Γ : XSystem S α ι}, XSysWF Γ → ∀ p : Sigma α,
+      some p ∈ Γ.map f → some p ∈ Γ.map g → False := by
+  intro Γ h
+  induction h with
+  | nil => intro p hp; simp at hp
+  | @snoc Δ it h hb hv hr ih =>
+    intro p hp hq
+    rw [List.map_append, List.map_cons, List.map_nil] at hp hq
+    have hbound : ∀ {k : XItem S α ι → Option (Sigma α)},
+        (∀ (it' : XItem S α ι) (q : Sigma α), k it' = some q → XItem.bound it' = some q) →
+        some p ∈ Δ.map k → p ∈ xBound Δ := by
+      intro k hk hmem
+      obtain ⟨it', hit', heq⟩ := List.mem_map.mp hmem
+      exact List.mem_map.mpr ⟨it', hit', hk it' p heq ▸ rfl⟩
+    rcases List.mem_append.mp hp with hp' | hp'
+    · rcases List.mem_append.mp hq with hq' | hq'
+      · exact ih p hp' hq'
+      · rw [List.mem_singleton] at hq'
+        exact hb p (hg it p hq'.symm) (hbound hf hp')
+    · rw [List.mem_singleton] at hp'
+      rcases List.mem_append.mp hq with hq' | hq'
+      · exact hb p (hf it p hp'.symm) (hbound hg hq')
+      · rw [List.mem_singleton] at hq'
+        exact hfg it p p hp'.symm hq'.symm
+
+/-- In particular a parameter is not a constraint's second-order variable. -/
+theorem XSysWF.not_mem_xDed {Γ : XSystem S α ι} (h : XSysWF Γ) {p : Sigma α}
+    (hp : p ∈ xPars Γ) : p ∉ xDed Γ :=
+  XSysWF.disjoint_of_bound (fun it q hq => by cases it <;> simp_all [XItem.par, XItem.bound])
+    (fun it q hq => by cases it <;> simp_all [XItem.dedVar, XItem.bound])
+    (fun it q q' hq hq' => by cases it <;> simp_all [XItem.par, XItem.dedVar]) h p hp
+
 end WF
 
 /-! ## Chapter 3's systems are extended systems
@@ -1558,6 +1601,13 @@ def ofCSystem (Γ : CSystem S α ι) : XSystem S α ι := Γ.map ofItem
 @[simp] theorem xPars_ofCSystem (Γ : CSystem S α ι) : xPars (ofCSystem Γ) = csPars Γ := by
   ext p
   simp only [xPars, csPars, ofCSystem, List.map_map, Function.comp_def, XItem.par_ofItem]
+
+@[simp] theorem XItem.dedVar_ofItem (it : Item S α ι) : (ofItem it).dedVar = it.dedVar := by
+  cases it <;> rfl
+
+@[simp] theorem xDed_ofCSystem (Γ : CSystem S α ι) : xDed (ofCSystem Γ) = csDed Γ := by
+  ext p
+  simp only [xDed, csDed, ofCSystem, List.map_map, Function.comp_def, XItem.dedVar_ofItem]
 
 @[simp] theorem xBound_ofCSystem (Γ : CSystem S α ι) : xBound (ofCSystem Γ) = csBound Γ := by
   ext p

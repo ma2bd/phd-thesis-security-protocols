@@ -1,6 +1,7 @@
 import Procedure.Main
 import Procedure.Equations
 import Procedure.Initial
+import Procedure.Marking
 
 /-!
 # Soundness of the rules, for solutions (§4.2)
@@ -138,31 +139,6 @@ theorem solSo_rc {Θ Θ' : XSystem S α ι} {ρ : Subst S α α} {τ : S.Srt} {X
 
 end Record
 
-/-! ## Well-formed solutions
-
-Definition 4.3 asks `θ` and `λ` to be *closed* substitutions of domain `𝒴` and `var(Σ)`: the
-parameters of a system are constants, so no assignment touches them. In this encoding they are
-variables, so that convention has to be said — it is `RcOk`, which the soundness of `Project`
-needs, and which the rules preserve because none of them publishes a parameter. -/
-
-/-- A weak solution of Definition 4.9 whose recipes leave the parameters alone. -/
-def XSolWF [Kinds S] [DecidableEq (Sigma α)] (E R : Rules S α) (weak : Bool)
-    (Y : Set (Sigma α)) (θ : Subst S α α) (Γ : XSystem S α ι) : Prop :=
-  ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
-    RcOk rc Γ ∧ XSatBy E R weak rc lv Γ ∧ XLinked Y θ rc Γ
-
-section WF
-
-variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-  {Y : Set (Sigma α)} {θ rc : Subst S α α}
-
-theorem XSolWF.toSol {Γ : XSystem S α ι} (h : XSolWF E R weak Y θ Γ) :
-    XSol E R weak Y θ Γ := by
-  obtain ⟨rc, lv, -, hsat, hlink⟩ := h
-  exact ⟨rc, lv, hsat, hlink⟩
-
-end WF
-
 /-- Fewer parameters, fewer conditions. -/
 theorem RcOk.mono {rc : Subst S α α} {Γ Δ : XSystem S α ι} (hsub : xPars Γ ⊆ xPars Δ)
     (h : RcOk rc Δ) : RcOk rc Γ := fun p hp => h p (hsub hp)
@@ -213,9 +189,9 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {Y : Set (Sigma �
 /-- **Coalesce is sound for weak solutions.** -/
 theorem coalesce_sol {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
     (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
-    (h : XSolWF E R true Y θ (xSubstSo (oneSubst X₂ (Term.var X₁))
+    (h : XSol E R true Y θ (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) :
-    XSolWF E R true Y θ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
+    XSol E R true Y θ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
   have hS0 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
       = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
@@ -256,10 +232,10 @@ theorem imitate_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f 
     {hf : S.resSort f = τ} (hpub : Kinds.Pub f) {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ ⟨τ, X⟩)
-    (h : XSolWF E R true Y θ (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
+    (h : XSol E R true Y θ (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂))) :
-    XSolWF E R true Y θ (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) := by
+    XSol E R true Y θ (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
   set M : Term S α τ := .app f hf fun i => .var (Xs i) with hM
   have hMρ : M.subst (oneSubst X M) = M := by
@@ -293,9 +269,9 @@ theorem project_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
     (hleg : XRecipeOpen Γ₁ M) (hXM : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
     (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) v)
     (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
-    (h : XSolWF E R true Y θ
+    (h : XSol E R true Y θ
       (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))) :
-    XSolWF E R true Y θ (Γ₁ ++ XItem.ded X v :: Γ₂) := by
+    XSol E R true Y θ (Γ₁ ++ XItem.ded X v :: Γ₂) := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
   have hMρ : M.subst (oneSubst X M) = M :=
     Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne _ _ _ fun hc => hXM (hc ▸ hp)
@@ -327,8 +303,8 @@ theorem narrowing_sol {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
     (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
     (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
     (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms ρ))
-    (h : XSolWF E R true Y θ (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ))) :
-    XSolWF E R true Y θ Γ := by
+    (h : XSol E R true Y θ (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ))) :
+    XSol E R true Y θ Γ := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
   refine ⟨rc, compFo μ lv, RcOk.mono (xPars_subset_of_pub fun υ w tw hw => ?_) hrc,
     narrowing_sound hRE hR hunif hnar hμ hsat, ?_⟩
@@ -345,8 +321,8 @@ theorem narrowing_sol {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
 theorem constrain_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
     {μ : Subst S α α} (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
     (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
-    (h : XSolWF E R true Y θ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))) :
-    XSolWF E R true Y θ (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+    (h : XSol E R true Y θ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))) :
+    XSol E R true Y θ (Γ₁ ++ XItem.eq u v :: Γ₂) := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
   refine ⟨rc, compFo μ lv, RcOk.mono (xPars_subset_of_pub fun υ w tw hw => ?_) hrc,
     constrain_sound hunif hμ hsat, ?_⟩
@@ -1272,18 +1248,48 @@ theorem xReach_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysW
 /-- **The procedure never invents solutions.** A `θ` that weakly solves a system the procedure
 reaches from an intruder constraint system solves that system, in chapter 3's sense — which is the
 conclusion Proposition 4.12 is for. -/
+theorem sol_of_derivation' (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀)
+    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) {θ rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hθ : ∀ (Γ' Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ' ++ Item.ded x :: Δ →
+      Recipe Γ' (θ υ x))
+    (hfresh : ∀ Zs ∈ xBinders Γ, FrameFresh (ofCSystem Γ₀) lv Zs)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R true rc lv Γ)
+    (hlink : XLinked (csDed Γ₀) θ rc Γ) : Sol E Γ₀ θ := by
+  have hreach := xReach_of_derivation hRE hwf hder
+  obtain ⟨-, hfb⟩ := hreach.phiOk rc lv hrc hsat
+  refine sol_of_xSatBy hwf (xSatBy_of_xEqv hwf hfb ?_
+    (fun υ x hx => hlink ⟨υ, x⟩ hx) hθ (hreach.sound rc lv hrc hsat))
+  intro Zs hZs
+  exact hfresh Zs (by rwa [xBinders_xSubstSo] at hZs)
+
+/-- The same, for a solution read as one: the freshness has to hold for whatever assignment the
+solution turns out to have. -/
 theorem sol_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀)
     {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) {θ : Subst S α α}
     (hθ : ∀ (Γ' Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ' ++ Item.ded x :: Δ →
       Recipe Γ' (θ υ x))
-    (hfresh : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      ∀ Zs ∈ xBinders (xSubstSo rc Γ), FrameFresh (ofCSystem Γ₀) lv Zs)
-    (hsol : XSolWF E R true (csDed Γ₀) θ Γ) : Sol E Γ₀ θ := by
+    (hfresh : ∀ lv : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      ∀ Zs ∈ xBinders Γ, FrameFresh (ofCSystem Γ₀) lv Zs)
+    (hsol : XSol E R true (csDed Γ₀) θ Γ) : Sol E Γ₀ θ := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := hsol
-  have hreach := xReach_of_derivation hRE hwf hder
-  obtain ⟨-, hfb⟩ := hreach.phiOk rc lv hrc hsat
-  exact sol_of_xSatBy hwf (xSatBy_of_xEqv hwf hfb (hfresh rc lv)
-    (fun υ x hx => hlink ⟨υ, x⟩ hx) hθ (hreach.sound rc lv hrc hsat))
+  exact sol_of_derivation' hRE hwf hder hθ (hfresh lv) hrc hsat hlink
+
+/-- **Proposition 4.12's conclusion, under a marking.** The freshness Lemma 4.11(3) asks of the
+equations' bound variables is then not a condition to check but a consequence: they are second-order
+variables, and the values the initial frame publishes are over first-order ones. This is what makes
+the statement usable now that `Context-1` and `Context-2` put equations with binders into a
+system — before them, `xBinders` was empty along every derivation. -/
+theorem sol_of_derivation_marked [VarMark S α] (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hwf : SysWF Γ₀) {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ)
+    {θ rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hΓ : XMarked (ι := ι) Γ) (hΓ₀ : XMarked (ι := ι) (ofCSystem Γ₀)) (hlvm : LvMarked lv)
+    (hθ : ∀ (Γ' Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ' ++ Item.ded x :: Δ →
+      Recipe Γ' (θ υ x))
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R true rc lv Γ)
+    (hlink : XLinked (csDed Γ₀) θ rc Γ) : Sol E Γ₀ θ :=
+  sol_of_derivation' hRE hwf hder hθ
+    (fun Zs hZs => frameFresh_of_marked hΓ₀ hlvm (hΓ.binders Zs hZs)) hrc hsat hlink
 
 end Correction
 

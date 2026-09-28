@@ -93,8 +93,16 @@ def lvId : ∀ τ : sig.Srt, vars τ → Val sig vars Unit τ := fun _ v => val 
 
 /-- **Asked at the end of the trace, the constraint is satisfiable**: both names are published, so
 `#(w₀,w₁)` is a recipe of the right arity and it computes `#(n¹,n²)`. -/
+@[simp] theorem xPars_sysLate :
+    xPars sysLate = {(⟨(), Var.w0⟩ : Sigma vars), ⟨(), Var.w1⟩} := by
+  ext p
+  simp [xPars, sysLate, XItem.par]
+
 theorem satisfiable_sysLate : XSatisfiable (∅ : Rules sig vars) ∅ ∅ sysLate := by
-  refine (xSatisfiable_iff _ _ _ _).mpr ⟨rcLate, lvId, trivial, trivial, ⟨?_, ?_⟩, trivial⟩
+  refine (xSatisfiable_iff _ _ _ _).mpr ⟨rcLate, lvId, ?_, trivial, trivial, ⟨?_, ?_⟩, trivial⟩
+  · intro p hp
+    rw [xPars_sysLate] at hp
+    rcases hp with rfl | rfl <;> simp [rcLate]
   · refine ⟨by rw [rcLate_x0]; exact pubTerm_hsh (pubTerm_var _) (pubTerm_var _), ?_⟩
     rw [rcLate_x0, varFinset_hsh, Term.varFinset_var, Term.varFinset_var]
     intro p hp
@@ -118,7 +126,7 @@ theorem occurs_nm2_target : Occurs (Op.nm 2) target :=
 `w₀`, and the only fact it reaches carries `n¹`; `n²` is not public, so no recipe over `w₀`
 produces a value in which it occurs — while `#(n¹,n²)` is such a value. -/
 theorem not_satisfiable_sysEarly : ¬ XSatisfiable (∅ : Rules sig vars) ∅ ∅ sysEarly := by
-  rintro ⟨θ, rc, lv, ⟨-, ⟨hrec, hded⟩, -⟩, -⟩
+  rintro ⟨θ, rc, lv, -, ⟨-, ⟨hrec, hded⟩, -⟩, -⟩
   rw [isubst_val closed_target] at hded
   refine not_occurs_of_xDed not_pub_nm2 (V := {(⟨(), Var.w0⟩ : Sigma vars)}) ?_ hded ?_ ()
     occurs_nm2_target
@@ -392,8 +400,16 @@ theorem xSatBy_run0 : XSatBy (∅ : Rules sig vars) ∅ true rcRun lvId run0 := 
 
 /-- And the recipe the derivation computed is the one that works: `run0` is satisfiable, the
 attacker hashing the published message with itself. -/
+@[simp] theorem xPars_run0 : xPars run0 = {(⟨(), Var.w0⟩ : Sigma vars)} := by
+  ext p
+  simp [xPars, run0, XItem.par]
+
 theorem satisfiable_run0 : XSatisfiable (∅ : Rules sig vars) ∅ ∅ run0 := by
-  refine (xSatisfiable_iff _ _ _ _).mpr ⟨rcRun, lvId, trivial, ⟨?_, ?_⟩, trivial⟩
+  refine (xSatisfiable_iff _ _ _ _).mpr ⟨rcRun, lvId, ?_, trivial, ⟨?_, ?_⟩, trivial⟩
+  · intro p hp
+    rw [xPars_run0] at hp
+    cases hp
+    exact rcRun_w0
   · rw [rcRun_x0]
     refine ⟨pubTerm_hsh (pubTerm_var _) (pubTerm_var _), ?_⟩
     rw [varFinset_hsh, Term.varFinset_var]
@@ -465,7 +481,7 @@ theorem step_fail : XStep failSys none := by
 /-- And the system really has no solution: the recipe may only name `w₀`, whose fact carries `n¹`
 alone, while `n²` is not public. -/
 theorem not_satisfiable_failSys : ¬ XSatisfiable (∅ : Rules sig vars) ∅ ∅ failSys := by
-  rintro ⟨θ, rc, lv, ⟨-, ⟨hrec, hded⟩, -⟩, -⟩
+  rintro ⟨θ, rc, lv, -, ⟨-, ⟨hrec, hded⟩, -⟩, -⟩
   rw [isubst_val closed_nm2] at hded
   refine not_occurs_of_xDed not_pub_nm2 (V := {(⟨(), Var.w0⟩ : Sigma vars)}) ?_ hded ?_ ()
     (occurs_constTerm _ _)
