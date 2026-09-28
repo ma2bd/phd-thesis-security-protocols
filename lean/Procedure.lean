@@ -6,6 +6,7 @@ import Procedure.Fresh
 import Procedure.Equations
 import Procedure.Main
 import Procedure.Marking
+import Procedure.Nps
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp
