@@ -1116,7 +1116,7 @@ thesis' linear claim, with the doubling the thesis does not mention made explici
 
 # Chapter 4: the decision procedure
 
-Begun. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would cost (35k–50k Lean
+Begun: §4.1 and §4.2 are done. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would cost (35k–50k Lean
 lines, more than chapters 2 and 3 together), the seven stages, the encoding decision, and what the
 work so far has settled and found. One prerequisite of §2.2 that chapters 2 and 3 never needed is
 in `Preliminaires/Unification.lean`: substitution composition, support and restriction, the two ways
@@ -2227,7 +2227,7 @@ thesis' linear claim, with the doubling the thesis does not mention made explici
 
 # Chapter 4: the decision procedure
 
-Begun. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would cost (35k–50k Lean
+Begun: §4.1 and §4.2 are done. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would cost (35k–50k Lean
 lines, more than chapters 2 and 3 together), the seven stages, the encoding decision, and what the
 work so far has settled and found. The `Procedure` library (nine files, ~4,800 lines) carries
 §4.1.1, the rules of §4.1.2, and the first group of §4.2's soundness proof:
@@ -2241,7 +2241,7 @@ work so far has settled and found. The `Procedure` library (nine files, ~4,800 l
 | `Procedure/Fresh.lean` | §4.1.1 | the fresh free public constants the construction chooses exist, so Proposition 4.5(1) assumes nothing beyond §4.1's conventions |
 | `Procedure/Main.lean` | §4.1.2 | the `=ᴱ`-invariance of the weak semantics (in the items and in the assignment), **four of the six main rules of Table 4.2** (Narrowing, Constrain, Relate, Discard) with their soundness, and the records `σ` keeps for a unifier |
 | `Procedure/Equations.lean` | §4.1.1 | the frame `[Φλ]` and the interpretation `M[Φλ]`, **Lemmas 4.2 and 4.3** on the equations, and deducibility from a frame **is** evaluation |
-| `Procedure/Correct.lean` | §4.2 | **the five locally sound rules are sound for weak solutions** — the first group of Proposition 4.12's proof |
+| `Procedure/Correct.lean` | §4.2 | the derivation relation, **Definition 4.10** and the invariant, and **Proposition 4.12 (Correction)**: along any derivation from an initial system the invariant holds and **the procedure never invents solutions** |
 | `Procedure/Initial.lean` | §4.1.1, §4.2 | **the bridge to chapter 3**: for an initial system, chapter 3's solutions are exactly chapter 4's, whence **Lemma 4.11(2)** |
 
 Extended constraint systems keep chapter 3's shape: a system is the chronological list of its

@@ -245,43 +245,34 @@ facts) on another, so the two sequences interleave.
   soundness of Project, Narrowing and Constrain into the thesis' own form, where the assignment
   does not change (`project_sound_records`, `narrowing_sound_records`,
   `constrain_sound_records`).
-* **`Correct.lean`** — the `θ` half of soundness: the equations of a system before and after a rule
-  generate the same congruence (`xLinked_substSo`, `xLinked_mono`), and **the five locally sound
-  rules are sound for the weak solutions of Definition 4.9** (`coalesce_sol`, `imitate_sol`,
-  `project_sol`, `narrowing_sol`, `constrain_sol`) — the first group of Proposition 4.12's proof.
+* **`Correct.lean`** — §4.2 in full. The `θ` half of the per-rule soundness (`coalesce_sol`,
+  `imitate_sol`, `project_sol`, `narrowing_sol`, `constrain_sol` — the first group of
+  Proposition 4.12's proof); the derivation relation (`XTrans`, `XTransStar`); **Definition 4.10**
+  (`XPhiOk`) and the invariant Proposition 4.12 carries (`XReach`); its base case
+  (`xReach_ofCSystem`) and its preservation by each of the seven rules (`xReach_coalesce`,
+  `xReach_imitate`, `xReach_project`, `xReach_narrowing`, `xReach_constrain`, `xReach_relate`,
+  `xReach_discard`); and **Proposition 4.12** itself (`xReach_of_derivation`), whence
+  **`sol_of_derivation`: the procedure never invents solutions** — a `θ` that weakly solves a
+  system reachable from an intruder constraint system solves that system in chapter 3's sense.
 
 ## Status: what is next
 
-* **Proposition 4.12 in full**: the `Φ₀`-correctness invariant (Definition 4.10), the transition
-  relation itself (the union of `XStep` and `XMainStep`, and its closure), and the induction, whose
-  ten cases are the work. Lemma 4.11 is done, and so is the `θ` half for the five locally sound
-  rules; what is missing is the invariant's preservation, rule by rule. **The rules must carry the
-  `σ` records first** (see finding 11): the record-carrying soundness statements exist
-  (`*_sound_records`), but folding the records into `XStep` and `XMainStep` needs the support of
-  the unifier, hence stage 0.
-* **`Context-1` and `Context-2`**, hence Definition 4.5 and Lemma 4.6 (decompositions of a
-  rewrite rule) — prerequisite 3. Once stated, `Context-2`'s soundness for the assignment is one
-  instance of `XSatBy.erase_middle`; `Context-1`'s is not local at all.
-* **`XSol` should carry `RcOk`.** Definition 4.3 asks `λ` to be a closed substitution of domain
-  `var(Σ)`, and the parameters of the thesis are constants, so no assignment touches them. In this
-  encoding they are variables and the condition has to be said: it is `RcOk`, which the soundness
-  of `Project` needs, and which `Correct.lean` therefore carries in `XSolWF` beside `XSol`. Folding
-  it into `XSol` is the right move; it makes Proposition 4.5(1) stronger and asks the construction
-  of §4.1.1 to keep the parameters rather than send them to constants, which is a real (contained)
-  change to `Resolved.lean` and `Fresh.lean`. The same holds, more weakly, for *closedness*: the
-  construction produces a closed solution but `XSatisfiable` does not say so.
-* **Stage 2's remaining item**: Proposition 4.5(2), the criterion for the inclusion of the
-  solutions of a resolved standard system in those of an initial positive one (the PTIME part
-  needs the machine model; the characterisation does not). It needs Lemma 4.3, which is now
-  available, plus standard and initial systems.
-* **Freshness in the rules**: Imitate's fresh variables, Relate's and Context's, and Project's
-  `σ`-records for the unifier's bindings are omitted (soundness does not need them; completeness
-  will). Narrowing likewise omits `t₀ ∈ st¹(Φ,𝒞) − st(𝒩)` and the freshness of the rule instance.
-* **Wiring unification into the rules**: `XStep` and `XMainStep` should carry the unifier's support
-  (or the mgu itself), so that the `σ` records are part of the rules rather than of the soundness
-  statements. That is what Proposition 4.12 will read. Note that finiteness of the support alone
-  does *not* need unification — restricting a unifier to the variables of the problem gives one
-  (`exists_unifier_suppIn`) — so the mgu is needed for completeness, not for 4.12.
+§4.1 and §4.2 are done. What remains is stages 4 to 7 — the invariants, completeness, termination
+and the NP conclusion — plus two rules and two modelling debts:
+
+* **`Context-1` and `Context-2`**, hence Definition 4.5 and Lemma 4.6 (decompositions of a rewrite
+  rule). `Context-2`'s soundness for the assignment is one instance of `XSatBy.erase_middle`;
+  `Context-1` adds a rule to `Φ` and is the one rule whose assignment half is not local.
+* **Two modelling debts**, both of them consequences of having one kind of variable where the thesis
+  has three (first-order, second-order, parameters):
+  - `XSol` should carry `RcOk` (the parameters are constants, so no assignment touches them).
+    `Correct.lean` carries it in `XSolWF` beside `XSol`; folding it in makes Proposition 4.5(1)
+    the statement the thesis makes, and asks §4.1.1's construction to keep the parameters.
+  - the freshness conditions `FrameFresh`, `FoOk` and `hleg` exist only because the three kinds of
+    variable share a type. See the last section.
+* **Stage 4** (§4.3's invariants), **stage 5** (§4.4's completeness), **stage 6** (§4.5's
+  termination), **stage 7** (§4.6's NP conclusion) — read below for what the encoding should let us
+  cut.
 
 ## Findings so far, beyond the prototype's
 
@@ -314,3 +305,100 @@ Continuing the list of "What the prototype settled" above.
    reading is exactly `XSatBy.congr_assign` applied to the records (`eqv_compFo_of_records`). And
    since a record needs the support of the unifier, Proposition 4.12 cannot be stated faithfully
    before there is an mgu to take the support of.
+
+## Plan for the rest, and what the encoding should let us cut
+
+The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
+the pre-order `⪯`, the stratification invariant, the sum-of-arities component of the termination
+measure. That layer exists to recover a **well-founded order on the constraints out of the
+arities**, because the thesis' systems are *sets*. In this development a system is a *list*, and the
+list order is that order. So the question to settle before starting stage 4 is how much of the layer
+survives. Below is what the reading of §4.3–§4.5 says, block by block.
+
+### 1. Stratification (§4.3): Definition 4.6, Lemma 4.17, Propositions 4.19, Lemma 4.20
+
+The invariant (Proposition 4.19) is: for every rule `M ⊩ t` of `Φ`, `M` is not a variable and every
+`x ∈ var(t)` is covered by a constraint `X ⊩ t'` of `𝒞` with **`X ⪯ M`** — that is, `X ∈ var(M)` or
+`ar(X) < maxpar(M)`. Its two uses are Lemma 4.20 (the first-order problem is in DAG-solved form, so
+a solution is determined by its second-order part) and the inductions of §4.4–§4.5.
+
+* **What the encoding gives.** `XSysWF` already asks each item to mention only variables *deduced
+  earlier in the list*, and Lemma 4.20's acyclicity is then immediate: `x_i ∈ var(C_j[t])` forces
+  `X_i` to sit before the rule it comes from, which sits before `X_j`, so `≺` is contained in the
+  list order. The five parts of Lemma 4.17 (`⪯` is a pre-order, stable under contexts, stable under
+  substitution, its two characterisations at a variable, and the `maxpar`/subterm refinement) are
+  all *about* recovering that order; none of them is needed to say "earlier in the list".
+* **The catch, and it is a real one.** `XSysWF` is *weaker* than Proposition 4.19 for **derived**
+  rules. For an initial system the two agree, because there every rule's recipe *is* a parameter
+  `w_k`, so `maxpar(M)` is the position of the item itself — which is why `xSysWF_ofCSystem` reads
+  as an identification. For a `know M t` added by `Context-1`, "the covering constraints come before
+  the item" is weaker than "they come before the last `pub` item `M` mentions". So the finding
+  recorded above (chapter 3's regularity *is* chapter 4's stratification) holds exactly for initial
+  systems, and the plan must decide which version stage 4 proves.
+* **Decision to take first.** Formalise the invariant in the positional form
+  "every variable of a rule's value is deduced by a constraint before the last `pub` item the
+  rule's recipe mentions", which is Proposition 4.19 read on the list, and check whether the
+  completeness proof ever uses more than the plain list order. If it does not — and Lemma 4.20 does
+  not — the pre-order `⪯` never has to be defined, and with it go Definition 4.6 and Lemma 4.17.
+  `Discard`'s side condition `N ⪯ M` is the one other place `⪯` appears; on the list it reads "the
+  recipe `N` uses no parameter later than `M`'s last one".
+
+### 2. Completeness (§4.4): Proposition 4.30 and its twelve per-rule lemmas
+
+This is the chapter's core and the encoding helps only locally: the arity side conditions of the
+rules become positional (already done), and the measure `>_c` on `(λ, Σ)` should lose its
+arity components the same way. Nothing here looks avoidable; it is the 6k–8k lines the plan
+estimates. Two things to do before starting:
+
+* **Fail** (Lemma 4.37) belongs here, not to §4.2: "if `Fail` applies then `Σ` is unsatisfiable" is
+  the only correctness statement Proposition 4.12 does not make, and it needs the analysis of
+  deduction modulo `E`.
+* **The free arity `k ∈ {0,…,k₀}`** of `Context-1/2`'s fresh variables is, in the thesis' own words,
+  a technical choice "laissée libre bien que la valeur `k = k₀` subsume intuitivement toutes les
+  autres… pour faciliter la preuve de complétude". On the list this is "insert the fresh constraints
+  at any position", and taking `k = k₀` is "insert at the end". Settling whether the end suffices is
+  worth an hour before the Context rules are written: it simplifies the rules, the invariant and the
+  completeness proof at once.
+
+### 3. Termination (§4.5) and the NP conclusion (§4.6)
+
+* The seven-component measure `(narr, c, ℓ, nmatch, nres, qadd, sar)` keeps its shape; only `sar`
+  (the sum of the arities of the unresolved second-order variables) becomes a sum of positions.
+* `lem:term_princ` (4.54, ~440 tex lines of case analysis) is the single biggest proof of the
+  chapter and there is no shortcut in sight.
+* **The strategy has to be built first**: standard derivations, the priority order between rules and
+  the stop condition `Σᵢ ≱ Σⱼ` are not in the development at all, and termination is stated *for*
+  them. That is stage 6's first task, not stage 4's.
+* Chapter 3's experience says to look for a **direct bound instead of König's lemma** in
+  Proposition 4.55: there the measure bounded the depth uniformly and the compactness argument was
+  not needed. Whether the same holds here is the third thing to settle early.
+
+### 4. The one simplification that is ours, not the thesis'
+
+Several conditions in the development exist only because `α` is a single family of variables where
+the thesis has **three** kinds: first-order variables, second-order variables, and parameters (which
+are *constants of the signature*, not variables at all). They are `FrameFresh` (Lemma 4.3's bound
+variables are not parameters and do not occur in the frame's values), the `RcOk` convention, parts
+of `FoOk`, `hleg`, and the freshness side conditions of `Relate` and `Imitate`.
+
+Splitting the three kinds would remove that whole family of conditions. The honest cost is that
+**parameters are chapter 3's design too**: `csPars` makes them variables, and `Recipe`/`fo`/`SysWF`
+are built on that. So the change is not local to chapter 4 — it would touch `Specification`. Three
+options, in increasing cost:
+
+1. **Leave it.** Keep the conditions as explicit hypotheses, as now. They are honest, and each one
+   is a line in a statement. Cost: they propagate into stages 4–6, where there are many more
+   statements.
+2. **Mark the kinds with a predicate** on `Sigma α` (`IsPar`, `IsFo`, `IsSo`) and carry the
+   disjointness as a hypothesis on the signature, once. Cheap, and turns a dozen side conditions
+   into one. Does not remove the conditions, but stops them multiplying.
+3. **Make parameters constants of the signature.** The faithful encoding: a system's `pub` items
+   name a fresh *symbol* rather than a variable, and recipes are public terms over those symbols.
+   This removes `RcOk`, `FrameFresh` and half of `FoOk` outright, and makes `xFrame` a replacement
+   of constants rather than a substitution. But it changes chapter 3's `csPars`/`Recipe`/`fo` and
+   everything above them, and chapter 3 is 20k lines of finished work.
+
+My recommendation is **(2) before stage 4**, and to revisit (3) only if stage 5 turns out to drown
+in freshness side conditions. Stage 4 should also settle the two questions of §1 and §2 above
+(which stratification, and whether `k = k₀` suffices), because both change what the Context rules
+and the invariants look like — and those are what stage 5 is built on.
