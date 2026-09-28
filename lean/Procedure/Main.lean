@@ -490,15 +490,21 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
+      (hl : ∀ y : α (S.resSort ρ.head), l ≠ .var y)
       (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
       (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms ρ))
-      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+      (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+      (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+        (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+          ∉ (t i).subterms) :
       XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
   | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. -/
     constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α}
       {xs : List (Sigma α)} (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
       (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
-      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+      (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) :
       XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
         (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
   | /-- **Context-1**: a reduction takes place inside a context of terms the frame knows, and what
@@ -528,7 +534,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
         = Val.isubst (diag μ) (fun _ => q.2))
       (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
-      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
       XMainStep R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
   | /-- **Context-2**: the same, when the reduction yields a term the *same* decomposition already
@@ -547,7 +554,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
         = Val.isubst (diag μ) (fun _ => q.2))
       (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
-      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
       XMainStep R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
   | /-- **Relate**: collect a new visible equality between known terms. `X₀` is fresh of the
