@@ -2375,4 +2375,372 @@ theorem xValsOk_substFo {Γ Δ : XSystem S α ι} {μ : Subst S α α} {xs : Lis
 
 end Vals
 
+/-! ## The last condition, rule by rule -/
+
+section ValsRules
+
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- The replacement resolves nothing new. -/
+theorem xSolvedFo_forall₂ {ρ : ElemRepl S α} {B A : XSystem S α ι}
+    (h : List.Forall₂ (XItem.Narrows ρ) B A) : xSolvedFo A = xSolvedFo B := by
+  ext p
+  rw [xSolvedFo, xSolvedFo, Set.mem_ofPred_eq, Set.mem_ofPred_eq,
+    map_forall₂_eq (f := XItem.solvedFo) (fun it jt hij => by cases hij <;> rfl) h]
+
+/-- An item other than the one replaced survives the replacement. -/
+theorem mem_of_mem_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' jt : XItem S α ι}
+    (h : jt ∈ Γ₁ ++ it :: Γ₂) (hne : jt ≠ it) : jt ∈ Γ₁ ++ it' :: Γ₂ :=
+  mem_cons_of_mem_append (mem_append_of_ne h hne)
+
+/-- Replacing an item that records nothing resolves nothing new. -/
+theorem xSolvedFo_replace_subset {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+    (hit : XItem.solvedFo it' = none) :
+    xSolvedFo (Γ₁ ++ it' :: Γ₂) ⊆ xSolvedFo (Γ₁ ++ it :: Γ₂) := by
+  intro q hq
+  obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hq
+  have hne : jt ≠ it' := fun hc => by
+    rw [hc, hit] at heq
+    exact absurd heq (by simp)
+  exact List.mem_map.mpr ⟨jt, mem_of_mem_replace hjt hne, heq⟩
+
+/-- Inserting items that record nothing resolves nothing new. -/
+theorem xSolvedFo_insert_subset {Γ₁ Γ₂ Δ : XSystem S α ι}
+    (h : ∀ it ∈ Δ, XItem.solvedFo it = none) :
+    xSolvedFo (Γ₁ ++ Δ ++ Γ₂) ⊆ xSolvedFo (Γ₁ ++ Γ₂) := by
+  intro q hq
+  obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hq
+  refine List.mem_map.mpr ⟨jt, mem_append_of_not_mem hjt fun hc => ?_, heq⟩
+  rw [h jt hc] at heq
+  exact absurd heq (by simp)
+
+variable [DecidableEq (Sigma α)]
+
+/-- The replacement's values mention only what the old ones did and what the rule's right-hand side
+brings. -/
+theorem valVars_narrows {ρ : ElemRepl S α} {it it' : XItem S α ι} (h : XItem.Narrows ρ it it') :
+    XItem.valVars it' ⊆ XItem.valVars it ∪ ↑ρ.target.varFinset := by
+  have hval : ∀ {τ : S.Srt} {t t' : Val S α ι τ}, (∀ i, SynReplaces ρ (t i) (t' i)) →
+      Val.vars t' ⊆ Val.vars t ∪ ↑ρ.target.varFinset := by
+    intro τ t t' hrep p hp
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+    rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with hc | ⟨hc, -⟩
+    · exact Or.inl (Val.mem_vars_of_mem_varFinset hc)
+    · exact Or.inr (Finset.mem_coe.mpr hc)
+  cases h with
+  | pub w hrep => exact hval hrep
+  | ded X hrep => exact hval hrep
+  | know M hrep => exact hval hrep
+  | eq hu hv =>
+    intro p hp
+    rcases hp with hp | hp
+    · rcases hval hu hp with hc | hc
+      exacts [Or.inl (Or.inl hc), Or.inr hc]
+    · rcases hval hv hp with hc | hc
+      exacts [Or.inl (Or.inr hc), Or.inr hc]
+  | neq hu hv =>
+    intro p hp
+    rcases hp with hp | hp
+    · rcases hval hu hp with hc | hc
+      exacts [Or.inl (Or.inl hc), Or.inr hc]
+    · rcases hval hv hp with hc | hc
+      exacts [Or.inl (Or.inr hc), Or.inr hc]
+  | eqn Zs M N => exact fun p hp => absurd hp (by simp [XItem.valVars])
+  | norm t => exact fun p hp => Or.inl hp
+  | solFo x t => exact fun p hp => Or.inl hp
+  | solSo X M => exact fun p hp => absurd hp (by simp [XItem.valVars])
+
+/-- And an item with a value to mention survives it too. -/
+theorem mem_of_valVars_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' jt : XItem S α ι}
+    (hval : XItem.valVars it' = ∅) (hjt : jt ∈ Γ₁ ++ it' :: Γ₂) {p : Sigma α}
+    (hp : p ∈ XItem.valVars jt) : jt ∈ Γ₁ ++ it :: Γ₂ := by
+  refine mem_of_mem_replace hjt fun hc => ?_
+  rw [hc, hval] at hp
+  exact absurd hp (Set.notMem_empty p)
+
+variable [Kinds S]
+
+/-- The items `Context-1` inserts record nothing. -/
+theorem solvedFo_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α) :
+    ∀ it ∈ d.block₁ (ι := ι) Ys rcp rcp' r, XItem.solvedFo it = none := by
+  intro it hit
+  rw [Decomp.block₁] at hit
+  rcases List.mem_append.mp hit with hit' | hit'
+  · rcases List.mem_append.mp hit' with hit'' | hit''
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+  · rcases List.mem_cons.mp hit' with rfl | hit''
+    · rfl
+    · rw [List.mem_singleton] at hit''
+      subst hit''
+      rfl
+
+/-- And so do the items `Context-2` inserts. -/
+theorem solvedFo_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) :
+    ∀ it ∈ d.block₂ (ι := ι) Ys rcp ctx', XItem.solvedFo it = none := by
+  intro it hit
+  rw [Decomp.block₂] at hit
+  rcases List.mem_append.mp hit with hit' | hit'
+  · rcases List.mem_append.mp hit' with hit'' | hit''
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+  · rw [List.mem_singleton] at hit'
+    subst hit'
+    rfl
+
+/-- **No rule lets a value mention a variable `σ` has resolved.** -/
+theorem xValsOk_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (hold : XValsOk Γ)
+    (h : XTrans R Γ Γ') : XValsOk Γ' := by
+  cases h with
+  | pre hpre =>
+    cases hpre with
+    | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+      have e1 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+          = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
+      have e2 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+          = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ := by simp
+      refine xValsOk_of_items (Γ := Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+        (fun it hit p hp => ?_) ?_
+      · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+        rw [XItem.valVars_substSo] at hp
+        rw [e1] at hjt
+        refine hold jt ?_ p hp
+        rw [e2]
+        exact mem_of_valVars_replace (by simp [XItem.valVars]) hjt hp
+      · rw [xSolvedFo_substSo, e1, e2]
+        exact xSolvedFo_replace_subset (by rfl)
+    | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+      have hins : ∀ it ∈ (List.ofFn fun i => XItem.ded (Xs i) (ts i) : XSystem S α ι),
+          XItem.solvedFo it = none := by
+        intro it hit
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+        rfl
+      refine xValsOk_of_items
+        (Γ := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+        (fun it hit p hp => ?_) ?_
+      · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+        rw [XItem.valVars_substSo] at hp
+        rw [show Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂
+          = Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) by simp] at hjt
+        rcases List.mem_append.mp hjt with hjt' | hjt'
+        · rcases List.mem_append.mp hjt' with hjt'' | hjt''
+          · exact hold jt (List.mem_append_left _ hjt'') p hp
+          · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt''
+            refine hold (XItem.ded X (fun j => Term.app f hf fun i => ts i j))
+              (List.mem_append_right _ (List.mem_cons_self ..)) p ?_
+            rw [XItem.valVars, Val.vars_app]
+            exact Set.mem_iUnion.mpr ⟨i, hp⟩
+        · rcases List.mem_cons.mp hjt' with rfl | hjt''
+          · exact absurd hp (by simp [XItem.valVars])
+          · exact hold jt (List.mem_append_right _ (List.mem_cons_of_mem _ hjt'')) p hp
+      · rw [xSolvedFo_substSo, show Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂
+          = Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) by simp]
+        exact (xSolvedFo_insert_subset hins).trans (xSolvedFo_replace_subset (by rfl))
+    | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh
+        himg =>
+      refine xValsOk_substFo
+        (Γ := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+        (fun it hit p hp => ?_) ?_ hsupp himg
+      · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+        rw [XItem.valVars_substSo] at hp
+        exact hold jt (mem_of_valVars_replace (by simp [XItem.valVars]) hjt hp) p hp
+      · rw [xSolvedFo_substSo]
+        exact xSolvedFo_replace_subset (by rfl)
+  | main hmain =>
+    cases hmain with
+    | @narrowing Γ Γ' ρ l μ xs hR hl hrvars hunif hnar hμ hsupp hxs hnorm hnd hfresh himg
+        hvfo =>
+      have hnorms : ∀ it ∈ (xNorms (ι := ι) ρ), XItem.solvedFo it = none := by
+        intro it hit
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+        rfl
+      refine xValsOk_substFo (Γ := Γ) (fun it hit p hp => ?_) ?_ hsupp himg
+      · rcases List.mem_append.mp hit with hit' | hit'
+        · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem hnar it hit'
+          rcases valVars_narrows hnarrow hp with hc | hc
+          · exact hold jt hjt p hc
+          · exact fun hcon => hvfo p
+              (Finset.mem_union.mpr (Or.inr (hrvars (Finset.mem_coe.mp hc))))
+              (xSolvedFo_subset_xSolved Γ hcon)
+        · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit'
+          rw [XItem.valVars] at hp
+          obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
+          refine fun hcon => hvfo p (Finset.mem_union.mpr (Or.inl ?_))
+            (xSolvedFo_subset_xSolved Γ hcon)
+          rw [Term.varFinset_app]
+          exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj⟩
+      · rw [xSolvedFo_append, xSolvedFo_forall₂ hnar]
+        intro q hq
+        rcases hq with hq | hq
+        · exact hq
+        · obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hq
+          rw [hnorms jt hjt] at heq
+          exact absurd heq (by simp)
+    | @constrain Γ₁ Γ₂ τ u v μ xs hunif hμ hsupp hxs hnd hfresh himg =>
+      refine xValsOk_substFo (Γ := Γ₁ ++ XItem.eq u v :: Γ₂) (fun it hit p hp => ?_) ?_ hsupp himg
+      · rcases List.mem_append.mp hit with hit' | hit'
+        · rcases List.mem_append.mp hit' with hit'' | hit''
+          · exact hold it (List.mem_append_left _ hit'') p hp
+          · exact hold it (List.mem_append_right _ (List.mem_cons_of_mem _ hit'')) p hp
+        · rw [List.mem_singleton] at hit'
+          subst hit'
+          refine hold (XItem.eq u v) (List.mem_append_right _ (List.mem_cons_self ..)) p ?_
+          exact Or.inl hp
+      · intro q hq
+        obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hq
+        refine List.mem_map.mpr ⟨jt, ?_, heq⟩
+        rcases List.mem_append.mp hjt with hjt' | hjt'
+        · exact mem_cons_of_mem_append hjt'
+        · rw [List.mem_singleton] at hjt'
+          subst hjt'
+          exact absurd heq (by simp [XItem.solvedFo])
+    | @relate Γ τ X₀ M₀ t₀ hrule hX₀ =>
+      have hitem : ∃ jt ∈ Γ, XItem.valVars jt = Val.vars t₀ := by
+        rcases hrule with ⟨w, -, hw⟩ | hk
+        exacts [⟨XItem.pub w t₀, hw, rfl⟩, ⟨XItem.know M₀ t₀, hk, rfl⟩]
+      obtain ⟨jt₀, hjt₀, hval₀⟩ := hitem
+      refine xValsOk_of_items (Γ := Γ) (fun it hit p hp => ?_) ?_
+      · rcases List.mem_append.mp hit with hit' | hit'
+        · exact hold it hit' p hp
+        · rcases List.mem_cons.mp hit' with rfl | hit''
+          · exact hold jt₀ hjt₀ p (by rw [hval₀]; exact hp)
+          · rcases List.mem_cons.mp hit'' with rfl | hit₃
+            · exact absurd hp (by simp [XItem.valVars])
+            · rw [List.mem_singleton] at hit₃
+              subst hit₃
+              exact hold jt₀ hjt₀ p (by rw [hval₀]; exact hp)
+      · intro q hq
+        rw [xSolvedFo_append] at hq
+        rcases hq with hq | hq
+        · exact hq
+        · obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hq
+          rcases List.mem_cons.mp hjt with rfl | hjt'
+          · exact absurd heq (by simp [XItem.solvedFo])
+          · rcases List.mem_cons.mp hjt' with rfl | hjt''
+            · exact absurd heq (by simp [XItem.solvedFo])
+            · rw [List.mem_singleton] at hjt''
+              subst hjt''
+              exact absurd heq (by simp [XItem.solvedFo])
+    | @discard Γ₁ Γ₂ τ M N t hded hN =>
+      refine xValsOk_of_items (Γ := Γ₁ ++ XItem.know M t :: Γ₂) (fun it hit p hp => ?_)
+        (xSolvedFo_replace_subset (by rfl))
+      exact hold it (mem_of_valVars_replace (by simp [XItem.valVars]) hit hp) p hp
+    | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
+        hsupp hxs hleg hcovls hYnew hYinj hnd hxsfresh himg hqfo =>
+      refine xValsOk_substFo (fun it hit p hp => ?_)
+        (xSolvedFo_insert_subset (solvedFo_block₁ d Ys rcp rcp')) hsupp himg
+      rcases List.mem_append.mp hit with hit' | hit'
+      · rcases List.mem_append.mp hit' with hit'' | hit''
+        · exact hold it (List.mem_append_left _ hit'') p hp
+        · rw [Decomp.block₁] at hit''
+          rcases List.mem_append.mp hit'' with h1 | h1
+          · rcases List.mem_append.mp h1 with h2 | h2
+            · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h2
+              rw [XItem.valVars] at hp
+              obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+              have hqp : q ∈ d.pars := by
+                rw [Decomp.pars]
+                exact List.mem_append_left _ (List.mem_append_right _ hq)
+              exact fun hc => hqfo q hqp p (Finset.mem_coe.mp hi)
+                (xSolvedFo_subset_xSolved _ hc)
+            · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h2
+              rw [XItem.valVars] at hp
+              obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+              have hqp : q ∈ d.pars := by
+                rw [Decomp.pars]
+                exact List.mem_append_left _ (List.mem_append_left _ hq)
+              exact fun hc => hqfo q hqp p (Finset.mem_coe.mp hi)
+                (xSolvedFo_subset_xSolved _ hc)
+          · rcases List.mem_cons.mp h1 with rfl | h2
+            · rw [XItem.valVars] at hp
+              obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+              rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+              · have hqp : q ∈ d.pars := by
+                  rw [Decomp.pars]
+                  exact List.mem_append_left _ (List.mem_append_left _ hq)
+                exact fun hc => hqfo q hqp p
+                  (Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hi))
+                  (xSolvedFo_subset_xSolved _ hc)
+              · rw [Finset.mem_coe, hcl] at hi
+                exact absurd hi (by simp)
+            · rw [List.mem_singleton] at h2
+              subst h2
+              exact absurd hp (by simp [XItem.valVars])
+      · exact hold it (List.mem_append_right _ hit') p hp
+    | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
+        hleg hcovls hYnew hYinj hnd hxsfresh himg hqfo =>
+      refine xValsOk_substFo (fun it hit p hp => ?_)
+        (xSolvedFo_insert_subset (solvedFo_block₂ d Ys rcp ctx')) hsupp himg
+      rcases List.mem_append.mp hit with hit' | hit'
+      · rcases List.mem_append.mp hit' with hit'' | hit''
+        · exact hold it (List.mem_append_left _ hit'') p hp
+        · rw [Decomp.block₂] at hit''
+          rcases List.mem_append.mp hit'' with h1 | h1
+          · rcases List.mem_append.mp h1 with h2 | h2
+            · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h2
+              rw [XItem.valVars] at hp
+              obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+              have hqp : q ∈ d.pars := by
+                rw [Decomp.pars]
+                exact List.mem_append_left _ (List.mem_append_right _ hq)
+              exact fun hc => hqfo q hqp p (Finset.mem_coe.mp hi)
+                (xSolvedFo_subset_xSolved _ hc)
+            · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h2
+              rw [XItem.valVars] at hp
+              obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+              have hqp : q ∈ d.pars := by
+                rw [Decomp.pars]
+                exact List.mem_append_left _ (List.mem_append_left _ hq)
+              exact fun hc => hqfo q hqp p (Finset.mem_coe.mp hi)
+                (xSolvedFo_subset_xSolved _ hc)
+          · rw [List.mem_singleton] at h1
+            subst h1
+            exact absurd hp (by simp [XItem.valVars])
+      · exact hold it (List.mem_append_right _ hit') p hp
+
+end ValsRules
+
+/-! ## Proposition 4.5(1) applies to a reachable system -/
+
+/-- **`σ` stays a substitution along a derivation.** -/
+theorem xValsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
+    {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) :
+    XValsOk Γ := by
+  induction hder with
+  | refl =>
+    intro it hit p hp hc
+    obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hc
+    obtain ⟨kt, -, rfl⟩ := List.mem_map.mp hjt
+    exact absurd heq (by cases kt <;> simp [ofItem, XItem.solvedFo])
+  | tail _ hstep ih => exact xValsOk_of_step ih hstep
+
+/-- **The records of `σ` are a substitution, all along a derivation** — `XSigmaOk`, which is what
+Proposition 4.5(1) asks of a system besides being resolved. -/
+theorem xSigmaOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
+    {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {Γ : XSystem S α ι}
+    (hder : XTransStar R (ofCSystem Γ₀) Γ) : XSigmaOk Γ :=
+  xSigmaOk_of_vals (xSysWF_of_derivation hwf₀ hder) (xValsOk_of_derivation hder)
+
+/-- **The procedure's answer is correct.** A derivation that reaches a resolved system says the
+system it reached is satisfiable — Proposition 4.5(1), which now applies because the two invariants
+it needs, well-formedness and `σ` being a substitution, hold of every reachable system. -/
+theorem xSatisfiable_of_resolved_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+    [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {Y : Set (Sigma α)} {Γ₀ : CSystem S α ι}
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f) (hwf₀ : SysWF Γ₀)
+    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) (hres : XResolved E R Γ)
+    (hc : FreshConsts E Γ) : XSatisfiable E R Y Γ :=
+  xSatisfiable_of_resolved hRfree (xSysWF_of_derivation hwf₀ hder)
+    (xSigmaOk_of_derivation hwf₀ hder) hres hc
+
 end Procedure
