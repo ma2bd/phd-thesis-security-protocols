@@ -459,6 +459,26 @@ Continuing the list of "What the prototype settled" above.
    constraint's variable, `Imitate` the public symbol over the fresh variables its own block
    introduces, `Project` the environment rule's recipe.
 
+22. **Three of the nine rules can only be read after the unifier.** `Relate`, `Discard`,
+   `Constrain`, `Coalesce` and `Imitate` keep a system well formed position by position, before any
+   substitution. `Project`, `Narrowing` and `Context-1/2` do not: the coverage condition fails on the
+   *unsubstituted* system and holds only once `μ` is applied. For `Project` the constraint it removes
+   was covering variables of later rules, and what restores them is the unifier: `μ` identifies that
+   constraint's term with the environment rule's value, whose variables the system covered already.
+   For `Narrowing` the replacement puts the rule's right-hand side where `t₀` was, and `var(r) ⊆
+   var(l)` plus `t₀μ = lμ` is what keeps the new variables inside the old ones. For `Context` the
+   rule derived mentions variables of the matched subterms `lᵢ`, which are the rule's own, and again
+   only `tᵢμ = lᵢμ` brings them back inside what was covered. So the invariant's statement is
+   `imgVars μ (ruleVars it) ⊆ imgVars μ (xCovered prefix)`, and three more premises earn their place:
+   `Project` and `Context` ask that the environment rules they use have their values covered at the
+   insertion point, and `Narrowing` that the rewrite rule satisfies `var(r) ⊆ var(l)`.
+23. **What closing the correctness chain still needs.** With Proposition 4.19 proved,
+   "a derivation reaching a resolved system means the initial system is satisfiable" is one
+   composition away — Proposition 4.5(1) for the system reached, Proposition 4.12 to carry the
+   solution back. The two invariants still missing for it are the preservation of the *marking*
+   (`XMarked`, which `Context` needs for the freshness of its equations' binders) and of `XSigmaOk`;
+   both are stage-4 items and neither needs new machinery.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

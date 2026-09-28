@@ -1908,4 +1908,48 @@ theorem xSysWF_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : T
 
 end ContextWF
 
+/-! ## Proposition 4.19 -/
+
+/-- **Proposition 4.19 (the stratification invariant).** Every system reachable from an initial one
+is well formed: each item introduces variables no earlier item introduced, the values of its
+environment rule are covered by constraints that come before it, and its recipes are legal at its
+position. This is what lets Proposition 4.5(1), Lemma 4.8 and the freshness construction of §4.1.1
+be applied to a *reachable* system.
+
+The two invariants of §4.3 travel together: `Narrowing`'s case needs Proposition 4.16, which says
+the replacement leaves the deduction constraints alone. -/
+theorem xSysWF_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
+    {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {Γ : XSystem S α ι}
+    (hder : XTransStar R (ofCSystem Γ₀) Γ) : XSysWF Γ := by
+  induction hder with
+  | refl => exact xSysWF_ofCSystem hwf₀
+  | tail hder' hstep ih =>
+    have hok := xNpsOk_of_derivation hder'
+    cases hstep with
+    | pre hpre =>
+      cases hpre with
+      | coalesce hne => exact xSysWF_coalesce hne ih
+      | imitate hf hpub Xs ts hXs hXsnd => exact xSysWF_imitate hpub hXs hXsnd ih
+      | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh =>
+        exact xSysWF_project ih hleg hX (imgVars_of_unif hunif hcovt) hxsnd hxsfresh
+    | main hmain =>
+      cases hmain with
+      | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh =>
+        exact xSysWF_narrowing hrvars hunif hnar hnorm hxsnd hxsfresh hok ih
+      | constrain hunif hμ hsupp hxs hxsnd hxsfresh => exact ih.constrain hxsnd hxsfresh
+      | relate X₀ hrule hX₀ => exact ih.relate hrule hX₀
+      | discard hded hN => exact ih.discard hN
+      | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
+          hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh =>
+        refine xSysWF_context₁ ih ?_ hsame hfresh hzpub hleg hunif hcovls hYnew hYinj hxsnd
+          hxsfresh
+        rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+        · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
+        · intro p hp
+          rw [hcl] at hp
+          exact absurd hp (by simp)
+      | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
+          hleg hcovls hYnew hYinj hxsnd hxsfresh =>
+        exact xSysWF_context₂ ih hpub' hvars' hfresh hleg hYnew hYinj hxsnd hxsfresh
+
 end Procedure
