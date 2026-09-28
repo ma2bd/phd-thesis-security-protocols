@@ -309,7 +309,7 @@ theorem step_project : XStep run2 (some run3) := by
   rw [run2_eq, ← hres]
   refine XStep.project (M := (Term.var Var.w0 : Tm)) (t := val pubVal) (μ := idSubst) (xs := [])
     rfl tsPub ?_ (xRecipe_open (xRecipe_var_of_pub (t := val pubVal) (by simp)))
-    (by simp) ?_ rfl ?_ (by simp [idSubst]) (by simp) List.nodup_nil (by simp)
+    (by simp) ?_ rfl ?_ (by simp [idSubst]) (by simp) List.nodup_nil (by simp) (by simp)
   · exact Or.inl ⟨Var.w0, rfl, by simp⟩
   · intro p hp
     obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
@@ -477,7 +477,7 @@ one rule publishes a different name, which no first-order substitution can chang
 theorem step_fail : XStep failSys none := by
   refine XStep.fail' (Γ₁ := [XItem.pub Var.w0 (val nm1)]) (Γ₂ := []) (X := Var.x 0)
     (t := val nm2) (f := Op.nm 2) rfl not_pub_nm2 (tsNil (Op.nm 2) rfl) (val_const_eq rfl rfl) ?_
-  rintro M t (⟨w, rfl, hmem⟩ | hmem) - - - μ xs - - - - - hunif
+  rintro M t (⟨w, rfl, hmem⟩ | hmem) - - - μ xs - - - - - - hunif
   · obtain ⟨-, rfl⟩ : w = Var.w0 ∧ t = val nm1 := by simpa using hmem
     rw [isubst_val closed_nm1, isubst_val closed_nm2] at hunif
     exact ne_val_nm hunif

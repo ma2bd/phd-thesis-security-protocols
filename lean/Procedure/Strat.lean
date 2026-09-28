@@ -1965,22 +1965,43 @@ section Binders
 variable [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S α ι}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **What an equation of a well-formed system binds is not a parameter of it.** -/
-theorem not_mem_xPars_of_binder (h : XSysWF Γ) {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ)
-    {p : Sigma α} (hp : p ∈ Zs) : p ∉ xPars Γ := by
+/-- **What an equation of a well-formed system binds, no item of it binds.** -/
+theorem not_mem_of_binder (h : XSysWF Γ) (f : XItem S α ι → Option (Sigma α))
+    (hf : ∀ (it : XItem S α ι) (q : Sigma α), f it = some q → XItem.bound it = some q)
+    (hfe : ∀ (Zs' : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) (q : Sigma α),
+      f (XItem.eqn (ι := ι) Zs' M N) ≠ some q)
+    {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ) {p : Sigma α} (hp : p ∈ Zs) :
+    some p ∉ Γ.map f := by
   intro hc
   obtain ⟨τ, M, N, hmem⟩ := hZs
   obtain ⟨it, hit, heq⟩ := List.mem_map.mp hc
-  have hbound : XItem.bound it = some p := by
-    cases it <;> simp_all [XItem.par, XItem.bound]
-  have hne : XItem.eqn Zs M N ≠ it := by
-    intro hcontra
-    rw [← hcontra] at heq
-    exact absurd heq (by simp [XItem.par])
+  have hne : XItem.eqn Zs M N ≠ it := fun hcontra => hfe Zs M N p (hcontra ▸ heq)
   obtain ⟨Γ₁, Γ₂, Γ₃, hsplit⟩ := exists_split hmem hit hne
   rcases hsplit with hs | hs
-  · exact h.intro_ne hs (by rw [XItem.intro_eqn]; exact hp) (XItem.mem_intro_of_bound hbound)
-  · exact h.intro_ne hs (XItem.mem_intro_of_bound hbound) (by rw [XItem.intro_eqn]; exact hp)
+  · exact h.intro_ne hs (by rw [XItem.intro_eqn]; exact hp)
+      (XItem.mem_intro_of_bound (hf it p heq))
+  · exact h.intro_ne hs (XItem.mem_intro_of_bound (hf it p heq))
+      (by rw [XItem.intro_eqn]; exact hp)
+
+/-- In particular it is not a parameter. -/
+theorem not_mem_xPars_of_binder (h : XSysWF Γ) {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ)
+    {p : Sigma α} (hp : p ∈ Zs) : p ∉ xPars Γ :=
+  not_mem_of_binder h XItem.par (fun it q hq => by
+    cases it <;> simp_all [XItem.par, XItem.bound]) (fun _ _ _ _ => by simp [XItem.par]) hZs hp
+
+/-- Nor a constraint's variable. -/
+theorem not_mem_xDed_of_binder (h : XSysWF Γ) {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ)
+    {p : Sigma α} (hp : p ∈ Zs) : p ∉ xDed Γ :=
+  not_mem_of_binder h XItem.dedVar (fun it q hq => by
+    cases it <;> simp_all [XItem.dedVar, XItem.bound]) (fun _ _ _ _ => by simp [XItem.dedVar])
+    hZs hp
+
+/-- Nor a variable `σ` has resolved. -/
+theorem not_mem_xSolvedSo_of_binder (h : XSysWF Γ) {Zs : List (Sigma α)}
+    (hZs : Zs ∈ xBinders Γ) {p : Sigma α} (hp : p ∈ Zs) : p ∉ xSolvedSo Γ :=
+  not_mem_of_binder h XItem.solvedSo (fun it q hq => by
+    cases it <;> simp_all [XItem.solvedSo, XItem.bound]) (fun _ _ _ _ => by simp [XItem.solvedSo])
+    hZs hp
 
 /-- **So the equations of a well-formed system are fresh for any frame it publishes the parameters
 of, under any assignment whose images are closed.** -/
@@ -2143,5 +2164,84 @@ theorem xPars_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} {Γ : XSy
   | tail _ hstep ih => exact ih.trans (xPars_of_step hstep)
 
 end Pars
+
+/-! ## What well-formedness gives the records of `σ` -/
+
+section Sigma
+
+variable {Γ : XSystem S α ι}
+
+theorem bound_of_solvedFo {it : XItem S α ι} {p : Sigma α} (h : XItem.solvedFo it = some p) :
+    XItem.bound it = some p := by cases it <;> simp_all [XItem.solvedFo, XItem.bound]
+
+theorem bound_of_solvedSo {it : XItem S α ι} {p : Sigma α} (h : XItem.solvedSo it = some p) :
+    XItem.bound it = some p := by cases it <;> simp_all [XItem.solvedSo, XItem.bound]
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A parameter is not a variable `σ` has resolved.** -/
+theorem not_mem_xSolvedSo_of_mem_xPars (h : XSysWF Γ) {p : Sigma α} (hp : p ∈ xPars Γ) :
+    p ∉ xSolvedSo Γ :=
+  fun hc => XSysWF.disjoint_of_bound
+    (fun it q hq => by cases it <;> simp_all [XItem.par, XItem.bound])
+    (fun it q hq => bound_of_solvedSo hq)
+    (fun it q q' hq hq' => by cases it <;> simp_all [XItem.par, XItem.solvedSo]) h p hp hc
+
+/-- **Nor is a constraint's.** -/
+theorem not_mem_xSolvedSo_of_mem_xDed (h : XSysWF Γ) {p : Sigma α} (hp : p ∈ xDed Γ) :
+    p ∉ xSolvedSo Γ :=
+  fun hc => XSysWF.disjoint_of_bound
+    (fun it q hq => by cases it <;> simp_all [XItem.dedVar, XItem.bound])
+    (fun it q hq => bound_of_solvedSo hq)
+    (fun it q q' hq hq' => by cases it <;> simp_all [XItem.dedVar, XItem.solvedSo]) h p hp hc
+
+/-- **Three of the four conditions on `σ` are well-formedness.** A recipe of a well-formed system
+mentions only parameters, constraint variables and its own equation's binders, and an item
+introduces what no other item introduces — so no recipe names a variable `σ` has resolved, no
+constraint's variable is resolved, and `σ` records each variable once. What is left to prove along a
+derivation is the first condition alone: that no *value* mentions a resolved variable. -/
+theorem xSigmaOk_of_vals (hwf : XSysWF Γ)
+    (hvals : ∀ it ∈ Γ, ∀ p ∈ XItem.valVars it, p ∉ xSolvedFo Γ) : XSigmaOk Γ where
+  vals := hvals
+  recipes := by
+    intro it hit p hp hc
+    obtain ⟨Γ₁, Γ₂, hdec⟩ := List.append_of_mem hit
+    obtain ⟨-, -, hr⟩ := hwf.at_pos hdec
+    have hmono : ∀ q ∈ xPars Γ₁ ∪ xDed Γ₁, q ∈ xPars Γ ∪ xDed Γ := by
+      intro q hq
+      rw [hdec, xPars_append, xDed_append]
+      rcases hq with hq | hq
+      · exact Or.inl (Or.inl hq)
+      · exact Or.inr (Or.inl hq)
+    have hend : ∀ q ∈ xPars Γ ∪ xDed Γ, q ∉ xSolvedSo Γ := by
+      intro q hq
+      rcases hq with hq | hq
+      exacts [not_mem_xSolvedSo_of_mem_xPars hwf hq, not_mem_xSolvedSo_of_mem_xDed hwf hq]
+    cases it with
+    | know M t =>
+      exact hend p (hmono p (hr.2 (by rw [XItem.recipeVars] at hp; exact hp))) hc
+    | solSo X M =>
+      exact hend p (hmono p (hr.2 (by rw [XItem.recipeVars] at hp; exact hp))) hc
+    | eqn Zs M N =>
+      rw [XItem.recipeVars] at hp
+      rcases hp with hp | hp
+      · rcases hr.1.2 hp with hq | hq
+        · exact hend p (hmono p hq) hc
+        · exact not_mem_xSolvedSo_of_binder hwf ⟨_, M, N, hit⟩ hq hc
+      · rcases hr.2.2 hp with hq | hq
+        · exact hend p (hmono p hq) hc
+        · exact not_mem_xSolvedSo_of_binder hwf ⟨_, M, N, hit⟩ hq hc
+    | _ => exact absurd hp (by simp [XItem.recipeVars])
+  deds := by
+    intro it hit p hp
+    exact not_mem_xSolvedSo_of_mem_xDed hwf (List.mem_map.mpr ⟨it, hit, hp⟩)
+  nodup := by
+    intro Γ₁ Γ₂ Γ₃ it it' hdec
+    exact ⟨fun p hp hp' => hwf.intro_ne hdec (XItem.mem_intro_of_bound (bound_of_solvedFo hp))
+        (XItem.mem_intro_of_bound (bound_of_solvedFo hp')),
+      fun p hp hp' => hwf.intro_ne hdec (XItem.mem_intro_of_bound (bound_of_solvedSo hp))
+        (XItem.mem_intro_of_bound (bound_of_solvedSo hp'))⟩
+
+end Sigma
 
 end Procedure
