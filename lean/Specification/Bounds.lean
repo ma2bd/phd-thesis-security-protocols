@@ -131,6 +131,27 @@ theorem ncard_subterms_subst [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S �
   · exact Set.ncard_image_le (subterms_finite t)
   · exact ncard_biUnion_le _ _ fun p => subterms_finite _
 
+/-! ### Size and the dag -/
+
+/-- A subterm is no larger than the term. -/
+theorem size_le_of_mem_subterms :
+    ∀ {τ : S.Srt} {t : Term S α τ} {q : (υ : S.Srt) × Term S α υ},
+      q ∈ t.subterms → q.2.size ≤ t.size
+  | _, .var x, q, hq => by
+    rw [Term.subterms_var, Set.mem_singleton_iff] at hq
+    rw [hq]
+  | _, .app f hf ts, q, hq => by
+    rw [Term.subterms_app, Set.mem_insert_iff] at hq
+    rcases hq with rfl | hq
+    · exact le_rfl
+    · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hq
+      have h1 : q.2.size ≤ (ts i).size := Term.size_le_of_mem_subterms hi
+      have h2 : (ts i).size ≤ ∑ j, (ts j).size :=
+        Finset.single_le_sum (f := fun j => (ts j).size) (fun j _ => Nat.zero_le _)
+          (Finset.mem_univ i)
+      rw [Term.size_app]
+      omega
+
 end Term
 
 end Preliminaires

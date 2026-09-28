@@ -345,6 +345,28 @@ theorem XDed.restrict {F F' : Set (XFact S α ι)} {τ₀ : S.Srt} {M₀ : Term 
       rw [Term.subterms_app]
       exact Set.mem_insert_iff.mpr (Or.inr (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)))
 
+/-- **A redundant rule can be dropped.** If the value a fact offers is already deducible by its own
+recipe, up to `=ᴱ`, then a deduction that uses that fact has a counterpart that does not, with an
+`=ᴱ`-equal value. This is the cut rule of deducibility modulo `E`, and it is what the soundness of
+`Context-1` needs of the rule that rule adds to `Φ`: the new rule computes, from the frame alone,
+something `E`-equal to what it offers. -/
+theorem XDed.cut {E : Rules S α} {F : Set (XFact S α ι)} {F₀ : XFact S α ι}
+    (h₀ : ∃ u : Val S α ι F₀.1, XDed F F₀.2.1 u ∧ Val.Eqv E u F₀.2.2) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (insert F₀ F) M t →
+      ∃ t' : Val S α ι τ, XDed F M t' ∧ Val.Eqv E t' t := by
+  intro τ M t h
+  induction h with
+  | @fact υ M' t' hmem =>
+    rcases Set.mem_insert_iff.mp hmem with heq | hmem
+    · obtain ⟨u, hu, heqv⟩ := h₀
+      subst heq
+      exact ⟨u, hu, heqv⟩
+    · exact ⟨t', .fact hmem, Val.Eqv.refl _⟩
+  | @app υ f hf hpub Ms ts _ ih =>
+    choose t' hd heqv using ih
+    exact ⟨fun j => .app f hf fun i => t' i j, .app hf hpub Ms t' hd,
+      fun j => conv_congr fun i => heqv i j⟩
+
 variable [DecidableEq (Sigma α)]
 
 /-- **A non-public symbol that the reachable facts do not carry, no recipe produces.** The facts

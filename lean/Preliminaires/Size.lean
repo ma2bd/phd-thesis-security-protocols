@@ -255,6 +255,42 @@ theorem exists_inverse_of_size_eq_of_numVars_eq {τ : S.Srt} {t : Term S α τ}
   rw [Sigma.ext_iff] at hpair
   exact congrArg Term.var (eq_of_heq hpair.2)
 
+/-- A variable's image is no bigger than the image of a term it occurs in. -/
+theorem size_subst_le_of_mem {υ : S.Srt} {x : α υ}
+    (σ : Subst S α α) : ∀ {τ : S.Srt} {t : Term S α τ}, (⟨υ, x⟩ : Sigma α) ∈ t.varFinset →
+      (σ υ x).size ≤ (t.subst σ).size
+  | _, .var y, h => by
+    rw [Term.varFinset_var, Finset.mem_singleton] at h
+    simp only [Sigma.mk.injEq] at h
+    obtain ⟨rfl, h2⟩ := h
+    cases eq_of_heq h2
+    exact le_rfl
+  | _, .app f hf ts, h => by
+    rw [Term.varFinset_app] at h
+    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp h
+    have h1 : (σ υ x).size ≤ ((ts i).subst σ).size := size_subst_le_of_mem σ hi
+    have h2 : ((ts i).subst σ).size ≤ ∑ j, ((ts j).subst σ).size :=
+      Finset.single_le_sum (f := fun j => ((ts j).subst σ).size) (fun j _ => Nat.zero_le _)
+        (Finset.mem_univ i)
+    rw [Term.subst_app, Term.size_app]
+    omega
+
+/-- Instantiating a term that is *not* a variable is strictly larger than what any one of its
+variables became. -/
+theorem size_subst_lt_of_mem {σ : Subst S α α} {υ : S.Srt} {x : α υ}
+    {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : (⟨υ, x⟩ : Sigma α) ∈ (Term.app f hf ts).varFinset) :
+    (σ υ x).size < ((Term.app f hf ts).subst σ).size := by
+  rw [Term.varFinset_app] at h
+  obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp h
+  have h1 : (σ υ x).size ≤ ((ts i).subst σ).size := size_subst_le_of_mem σ hi
+  have h2 : ((ts i).subst σ).size ≤ ∑ j, ((ts j).subst σ).size :=
+    Finset.single_le_sum (f := fun j => ((ts j).subst σ).size) (fun j _ => Nat.zero_le _)
+      (Finset.mem_univ i)
+  rw [Term.subst_app, Term.size_app]
+  omega
+
 end Vars
 
 variable [DecidableEq (Sigma α)]

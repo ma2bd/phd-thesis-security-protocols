@@ -118,6 +118,28 @@ theorem exists_head (hproper : d.Proper) :
     rw [hd]
     exact Occurs.head hf ts
 
+/-! ## The occurs-check `Context-1` needs
+
+A proper decomposition instantiated at its parameters is *strictly larger* than what any one
+parameter became. So the recipe a `Context` rule builds cannot sit inside the recipe assigned to one
+of its own fresh variables — which is how `Context-1`'s soundness knows that the rule it adds to `Φ`
+takes no part in the deduction of its own new constraints.
+
+-/
+
+/-- **The recipe a proper decomposition builds is not a subterm of what one of its parameters
+became.** -/
+theorem not_mem_subterms_inst (hproper : d.Proper) {σ : Subst S α α} {p : Sigma α}
+    (hp : p ∈ d.ctx.varFinset) :
+    (⟨τ₀, d.ctx.subst σ⟩ : (υ : S.Srt) × Term S α υ) ∉ (σ p.1 p.2).subterms := by
+  intro hc
+  have hle : (d.ctx.subst σ).size ≤ (σ p.1 p.2).size := Term.size_le_of_mem_subterms hc
+  obtain ⟨f, hf, ts, hctx, -⟩ := d.exists_head hproper
+  rw [hctx] at hp hle
+  have hlt : (σ p.1 p.2).size < ((Term.app f hf ts).subst σ).size :=
+    Term.size_subst_lt_of_mem (by simpa using hp)
+  omega
+
 /-! ## The trivial decomposition
 
 Every rewrite rule has one decomposition that is not proper: the context is a single parameter

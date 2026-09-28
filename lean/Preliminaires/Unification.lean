@@ -194,26 +194,6 @@ theorem not_unifies_app_of_ne {τ : S.Srt} {f g : S.Op} {hf : S.resSort f = τ}
   simp only [Term.app.injEq] at h'
   exact hne h'.1
 
-/-- A variable's image is no bigger than the image of a term it occurs in. -/
-theorem Term.size_subst_le_of_mem [DecidableEq (Sigma α)] {υ : S.Srt} {x : α υ}
-    (σ : Subst S α α) : ∀ {τ : S.Srt} {t : Term S α τ}, (⟨υ, x⟩ : Sigma α) ∈ t.varFinset →
-      (σ υ x).size ≤ (t.subst σ).size
-  | _, .var y, h => by
-    rw [Term.varFinset_var, Finset.mem_singleton] at h
-    simp only [Sigma.mk.injEq] at h
-    obtain ⟨rfl, h2⟩ := h
-    cases eq_of_heq h2
-    exact le_rfl
-  | _, .app f hf ts, h => by
-    rw [Term.varFinset_app] at h
-    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp h
-    have h1 : (σ υ x).size ≤ ((ts i).subst σ).size := Term.size_subst_le_of_mem σ hi
-    have h2 : ((ts i).subst σ).size ≤ ∑ j, ((ts j).subst σ).size :=
-      Finset.single_le_sum (f := fun j => ((ts j).subst σ).size) (fun j _ => Nat.zero_le _)
-        (Finset.mem_univ i)
-    rw [Term.subst_app, Term.size_app]
-    omega
-
 /-- **Occurs check**: a variable does not unify with a term that properly contains it. -/
 theorem not_unifies_var_of_mem [DecidableEq (Sigma α)] {τ : S.Srt} {x : α τ} {u : Term S α τ}
     (hx : (⟨τ, x⟩ : Sigma α) ∈ u.varFinset) (hne : u ≠ .var x) (σ : Subst S α α) :
