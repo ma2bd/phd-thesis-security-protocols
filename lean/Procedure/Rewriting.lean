@@ -2,9 +2,9 @@ import Preliminaires.JointFree
 import Preliminaires.Size
 
 /-!
-# Substituting constants the rules do not mention
+# Term lemmas chapter 4 needs and chapter 2 did not
 
-Two term lemmas chapter 4 needs and chapter 2 did not.
+Three of them.
 
 The first is the one line §4.1.1 spends on the normalisation constraints of a resolved system:
 "pour chaque `t ∈ 𝒩`, comme `t` est en forme `R`-normale, `tλ` l'est également car par hypothèse
@@ -14,6 +14,11 @@ to a step out of `t` when `σ` substitutes such constants for the variables — 
 
 The second is local: a substitution fixing the variables of a term fixes the term, which the
 global lemmas of chapter 2 do not give.
+
+The third is what the soundness of `Narrowing` needs of the replacement `Φ{t₀ ↦ r}` of §4.1.2:
+replacing `t₀` by an `E`-equal term changes a term only up to `=_E` (`conv_replaces`). §2.5's
+elementary replacements are exactly that notation — with the arguments matched *modulo `E`*,
+where §4.1.2 matches them syntactically, which is the empty theory (`SynReplaces`).
 -/
 
 namespace Procedure
@@ -93,6 +98,62 @@ theorem replaceConsts_subst_inv [DecidableEq (Sigma α)] {σ : Subst S α α}
     replaceConsts g (t.subst σ) = t := by
   rw [replaceConsts_subst ht]
   exact subst_eq_self_of_varFinset hσ
+
+/-! ## Replacing a subterm by an `E`-equal one -/
+
+/-- A sound set of axioms only proves `E`-equalities: the `Conv` form of `conv_of_step_sound`. -/
+theorem conv_of_conv_sound {E E₀ : Rules S α} (hsound : ∀ p ∈ E₀, Conv E p.lhs p.rhs)
+    {τ : S.Srt} {a b : Term S α τ} (h : Conv E₀ a b) : Conv E a b := by
+  induction h with
+  | rel x y hxy => exact conv_of_step_sound hsound hxy
+  | refl x => exact Relation.EqvGen.refl _
+  | symm x y _ ih => exact Relation.EqvGen.symm _ _ ih
+  | trans x y z _ _ ih1 ih2 => exact Relation.EqvGen.trans _ _ _ ih1 ih2
+
+/-- Nothing rewrites under no rule. -/
+theorem not_step_empty {τ : S.Srt} {a b : Term S α τ} : ¬ Step (∅ : Rules S α) a b := by
+  intro h
+  induction h with
+  | rule σ hmem => exact absurd hmem (by simp)
+  | congr i _ _ ih => exact ih
+
+/-- So `=_R` for no rule is equality: this is the *syntactic* reading of a replacement. -/
+theorem conv_empty_iff {τ : S.Srt} {a b : Term S α τ} :
+    Conv (∅ : Rules S α) a b ↔ a = b := by
+  constructor
+  · intro h
+    induction h with
+    | rel x y hxy => exact absurd hxy not_step_empty
+    | refl x => rfl
+    | symm x y _ ih => exact ih.symm
+    | trans x y z _ _ ih1 ih2 => exact ih1.trans ih2
+  · rintro rfl
+    exact Relation.EqvGen.refl _
+
+/-- The `{t₀ ↦ r}` of §4.1.2, where `t₀ = f(t₁,…,tₙ)`: §2.5's elementary replacement with its
+arguments matched syntactically. -/
+abbrev SynReplaces (ρ : ElemRepl S α) {τ : S.Srt} (t u : Term S α τ) : Prop :=
+  Replaces (∅ : Rules S α) ρ t u
+
+/-- **A replacement changes a term only up to `=_E`** as soon as what it replaces is `E`-equal to
+what it puts there. The replacement's own theory `E₀` need only be sound for `E`, so this covers
+both the syntactic replacement of §4.1.2 (`E₀ = ∅`) and §2.5's replacement modulo `E`. -/
+theorem conv_replaces {E E₀ : Rules S α} (hsound : ∀ p ∈ E₀, Conv E p.lhs p.rhs)
+    {ρ : ElemRepl S α} {σ : Subst S α α}
+    (hkey : Conv E ((Term.app ρ.head rfl ρ.args).subst σ) (ρ.target.subst σ))
+    {τ : S.Srt} {t u : Term S α τ} (h : Replaces E₀ ρ t u) :
+    Conv E (t.subst σ) (u.subst σ) := by
+  induction h with
+  | var x => exact Relation.EqvGen.refl _
+  | @hit υ t hτ hm =>
+    cases hτ
+    obtain ⟨hτ', ws, rfl, hall⟩ := hm
+    refine Relation.EqvGen.trans _ _ _ ?_ hkey
+    simp only [Term.subst_app]
+    exact conv_congr fun i => conv_subst (conv_of_conv_sound hsound (hall i)) σ
+  | miss _ _ ih =>
+    simp only [Term.subst_app]
+    exact conv_congr ih
 
 /-- **Substituting constants the rules do not mention keeps a term normal.** This is the line
 §4.1.1 spends on the normalisation constraints of a resolved system. -/
