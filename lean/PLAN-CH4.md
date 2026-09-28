@@ -405,24 +405,36 @@ are *constants of the signature*, not variables at all). They are `FrameFresh` (
 variables are not parameters and do not occur in the frame's values), the `RcOk` convention, parts
 of `FoOk`, `hleg`, and the freshness side conditions of `Relate` and `Imitate`.
 
-Splitting the three kinds would remove that whole family of conditions. The honest cost is that
-**parameters are chapter 3's design too**: `csPars` makes them variables, and `Recipe`/`fo`/`SysWF`
-are built on that. So the change is not local to chapter 4 — it would touch `Specification`. Three
-options, in increasing cost:
+Splitting the three kinds would remove that whole family of conditions. The **parameters** half was
+tried and **reverted**, and the reason is worth keeping.
 
-1. **Leave it.** Keep the conditions as explicit hypotheses, as now. They are honest, and each one
-   is a line in a statement. Cost: they propagate into stages 4–6, where there are many more
-   statements.
-2. **Mark the kinds with a predicate** on `Sigma α` (`IsPar`, `IsFo`, `IsSo`) and carry the
-   disjointness as a hypothesis on the signature, once. Cheap, and turns a dozen side conditions
-   into one. Does not remove the conditions, but stops them multiplying.
-3. **Make parameters constants of the signature.** The faithful encoding: a system's `pub` items
-   name a fresh *symbol* rather than a variable, and recipes are public terms over those symbols.
-   This removes `RcOk`, `FrameFresh` and half of `FoOk` outright, and makes `xFrame` a replacement
-   of constants rather than a substitution. But it changes chapter 3's `csPars`/`Recipe`/`fo` and
-   everything above them, and chapter 3 is 20k lines of finished work.
+**Parameters as constants: tried, and it costs more than it saves.** The thesis' parameters are
+public *constants added to the signature*, so the faithful encoding replaces `pub (w : α τ)` by a
+constant symbol, makes `param(Σ)` a `Set S.Op`, and turns `M[Φλ]` into a replacement of constants.
+`RcOk` — the convention that no assignment touches a parameter — then disappears outright, which is
+what made the change attractive: it appears in some thirty statements.
 
-My recommendation is **(2) before stage 4**, and to revisit (3) only if stage 5 turns out to drown
-in freshness side conditions. Stage 4 should also settle the two questions of §1 and §2 above
+What the experiment showed is that the *variable* encoding is doing more work than it looks. With
+parameters as variables, "a recipe may not use an unpublished parameter" is enforced by the very
+same condition as "a recipe has no free variables" — `↑M.varFinset ⊆ xPars Γ` — and a parameter is
+not a symbol, so the deduction rule "apply a public symbol" **cannot** conjure one: the unsound
+state is ungrammatical. Make parameters constants and that one condition splits into three side
+conditions that have to be kept in step — `¬ Par f` in `XDed`'s application rule, the same in
+`Imitate`, and the same inside `Fail`'s negative condition — plus an invariant the variable encoding
+never needs, that the *values* mention no parameter. On top of that come a signature class `HasPars`
+threaded through eleven sections, a parameter type carrying its own proofs, and a translation with
+an injectivity hypothesis in every theorem of the bridge to chapter 3. `RcOk` is the cheaper price.
+
+That first side condition is also a **note on the text**: §4.1.2 writes Imitate's symbol as
+`f ∈ 𝓕pub` and the thesis' deduction relation quantifies over public contexts, and both rely,
+silently, on the parameters *not* being in `𝓕` — the property that keeps the attacker from building
+`w₃` before the frame has published it. Nothing in the prose says so; it is carried entirely by the
+convention that the parameters are added to the signature rather than being part of it.
+
+What remains on the table is the **other** conflation, which is where the freshness conditions
+actually come from: `FrameFresh.not_val`, the second-order half of `FoOk`, and `hleg` are all about
+first-order versus second-order variables, not about parameters. So the recommendation is **(2) before stage 4** — mark first-order and second-order variables with
+disjoint predicates and carry the disjointness once, as a hypothesis on the signature — and to leave
+the parameters as variables. Stage 4 should also settle the two questions of §1 and §2 above
 (which stratification, and whether `k = k₀` suffices), because both change what the Context rules
 and the invariants look like — and those are what stage 5 is built on.
