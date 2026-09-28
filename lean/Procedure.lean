@@ -8,6 +8,7 @@ import Procedure.Main
 import Procedure.Marking
 import Procedure.Nps
 import Procedure.Invariant
+import Procedure.Strat
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp
