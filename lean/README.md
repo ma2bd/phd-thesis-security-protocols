@@ -1120,9 +1120,11 @@ Begun. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would c
 lines, more than chapters 2 and 3 together), the seven stages, the encoding decision, and what the
 work so far has settled and found. One prerequisite of §2.2 that chapters 2 and 3 never needed is
 in `Preliminaires/Unification.lean`: substitution composition, support and restriction, the two ways
-a unification fails (clash and occurs check), and **the existence of an idempotent most general
-unifier**, by the classical algorithm run as a lexicographic induction on the number of variables
-and the size of the problem. The `Procedure` library (nine files, ~4,800 lines) carries §4.1.1, the
+a unification fails (clash and occurs check), **the existence of an idempotent most general
+unifier** — by the classical algorithm, run as a lexicographic induction on the number of variables
+and the size of the problem rather than as a function — and **Lemma 4.7**, that idempotence survives
+composition. A unifier can always be taken with finite support, by restriction, which is all the
+records of `σ` need. The `Procedure` library (nine files, ~4,800 lines) carries §4.1.1, the
 rules of §4.1.2, and the first group of §4.2's soundness proof:
 
 | File | Thesis | Contents |
