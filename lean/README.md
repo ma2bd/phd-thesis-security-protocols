@@ -2229,8 +2229,8 @@ thesis' linear claim, with the doubling the thesis does not mention made explici
 
 Begun: §4.1 and §4.2 are done. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would cost (35k–50k Lean
 lines, more than chapters 2 and 3 together), the seven stages, the encoding decision, and what the
-work so far has settled and found. The `Procedure` library (ten files, ~5,800 lines) carries
-§4.1.1, the rules of §4.1.2, and §4.2 in full:
+work so far has settled and found. The `Procedure` library (eleven files, ~7,300 lines) carries
+§4.1.1, **all ten rules** of §4.1.2, and §4.2 in full:
 
 | File | Thesis | Contents |
 |---|---|---|
@@ -2239,11 +2239,11 @@ work so far has settled and found. The `Procedure` library (ten files, ~5,800 li
 | `Procedure/Extended.lean` | §4.1.1–§4.1.2 | **Definition 4.1** (extended systems as chronological lists, no arities), **Definition 4.2** (`⊩_{Φ,𝒞}`, `≐_Ψ`), **Definitions 4.3 and 4.9** (solutions and weak solutions), substitution through a system, the stratification invariant, the four rules of Table 4.1 and the soundness of three of them |
 | `Procedure/Resolved.lean` | §4.1.1 | **Definition 4.4**, **Lemma 4.8** (pre-resolved = saturated), and **Proposition 4.5(1)**: a resolved system is satisfiable |
 | `Procedure/Fresh.lean` | §4.1.1 | the fresh free public constants the construction chooses exist, so Proposition 4.5(1) assumes nothing beyond §4.1's conventions |
-| `Procedure/Main.lean` | §4.1.2 | the `=ᴱ`-invariance of the weak semantics (in the items and in the assignment), **four of the six main rules of Table 4.2** (Narrowing, Constrain, Relate, Discard) with their soundness, and the records `σ` keeps for a unifier |
+| `Procedure/Main.lean` | §4.1.2 | the `=ᴱ`-invariance of the weak semantics (in the items and in the assignment), **the six main rules of Table 4.2** (Narrowing, Constrain, Context-1, Context-2, Relate, Discard) with their soundness, and the records `σ` keeps for a unifier |
 | `Procedure/Equations.lean` | §4.1.1 | the frame `[Φλ]` and the interpretation `M[Φλ]`, **Lemmas 4.2 and 4.3** on the equations, and deducibility from a frame **is** evaluation |
-| `Procedure/Correct.lean` | §4.2 | the derivation relation, **Definition 4.10** and the invariant, and **Proposition 4.12 (Correction)**: along any derivation from an initial system the invariant holds and **the procedure never invents solutions** |
+| `Procedure/Correct.lean` | §4.2 | the derivation relation, **Definition 4.10** and the invariant, and **Proposition 4.12 (Correction)**, for all nine rules that produce a system: along any derivation from an initial system the invariant holds and **the procedure never invents solutions** |
 | `Procedure/Initial.lean` | §4.1.1, §4.2 | **the bridge to chapter 3**: for an initial system, chapter 3's solutions are exactly chapter 4's, whence **Lemma 4.11(2)** |
-| `Procedure/Decomp.lean` | §4.1.2 | **Definition 4.5** (the decompositions of a rewrite rule), with the parameters kept as the variables of the context and the arguments as a substitution, so that instantiating a decomposition with recipes is a recipe |
+| `Procedure/Decomp.lean` | §4.1.2 | **Definition 4.5** (the decompositions of a rewrite rule), with the parameters kept as the variables of the context and the arguments as a substitution, so that instantiating a decomposition with recipes is a recipe; and the two computations the `Context` rules rest on — the rule `Context-1` derives is redundant, and the equation both record is correct under the assignment extended at the fresh bound variables |
 | `Procedure/Examples.lean` | §4.1, §4.3 | the rules run on examples: **the position of a constraint decides satisfiability** — two systems with the same items in a different order, exactly one of them satisfiable — and a **three-step derivation** (`Imitate`, `Coalesce`, `Project`) to a resolved system whose records of `σ` are the attacker's recipe, with its solution carried back up by the soundness theorems; and **`Fail`** firing on an unsatisfiable system |
 
 Extended constraint systems keep chapter 3's shape: a system is the chronological list of its

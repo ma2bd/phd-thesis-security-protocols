@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (ten files, ~5,800 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (eleven files, ~7,300 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -255,6 +255,19 @@ facts) on another, so the two sequences interleave.
   `xReach_discard`); and **Proposition 4.12** itself (`xReach_of_derivation`), whence
   **`sol_of_derivation`: the procedure never invents solutions** — a `θ` that weakly solves a
   system reachable from an intruder constraint system solves that system in chapter 3's sense.
+* **`Decomp.lean`** — **Definition 4.5** (`Decomp`: a decomposition of a rewrite rule, its
+  parameters kept as the variables of a public context and its arguments as a substitution), the
+  occurs-check a proper instantiation gives (`not_mem_subterms_inst`), the assignment extended at the
+  fresh bound variables (`updList`, the thesis' `λ''`), and the two computations the `Context` rules
+  rest on: **the rule `Context-1` derives is redundant** (`redundant`) and **the equation both rules
+  record is correct** (`eqv_dsubst_inst`, `eqv_dsubst_ctx`).
+* **`Main.lean` and `Correct.lean`, continued** — **`Context-1` and `Context-2`** (Table 4.2 is now
+  complete), their soundness for the assignment (`context₁_sound`, `context₂_sound`) and their place
+  in Proposition 4.12 (`xReach_context₁`, `xReach_context₂`). `Context-1` is the one rule whose block
+  offers an environment rule, so `XSatBy.erase_middle` does not apply: what replaces it is the cut
+  rule of deducibility modulo `E` (`XDed.cut`, `XSatBy.erase_middle_cut`), and the one obligation
+  Proposition 4.12's interface could not express — a fact correct on its own rather than inherited —
+  is `XReach.step'`.
 * **`Examples.lean`** — the first *executed* statements about the rules, over the signature of
   Proposition 3.21 with `E = R = ∅`: **`satisfiable_not_perm_invariant`**, two systems that are
   permutations of one another of which exactly one is satisfiable, so that the *position* of a
@@ -264,18 +277,15 @@ facts) on another, so the two sequences interleave.
 
 ## Status: what is next
 
-§4.1 and §4.2 are done. What remains is stages 4 to 7 — the invariants, completeness, termination
-and the NP conclusion — plus two rules and two modelling debts:
+§4.1 and §4.2 are done, for the whole rule set. What remains is stages 4 to 7 — the invariants,
+completeness, termination and the NP conclusion — plus Lemma 4.6 and two modelling debts:
 
-* **`Context-1` and `Context-2`**. Definition 4.5 is done (`Procedure/Decomp.lean`): a
-  decomposition keeps the thesis' parameters as the variables of the context and its arguments as a
-  substitution, so that `D[…]` is `Term.subst` and "instantiating with recipes gives a recipe" is
-  `recipeIn_subst`. What remains is the two rules and their soundness — `Context-2`'s for the
-  assignment is one instance of `XSatBy.erase_middle`; `Context-1` adds a rule to `Φ` and is the one
-  rule whose assignment half is not local. **Lemma 4.6** is a different matter: its proof needs a
-  *greatest common context* of two terms, i.e. anti-unification (least general generalisation),
-  which is another `Preliminaires` module of the size of `Unification.lean`. It is needed by §4.4's
-  completeness, not by the rules, so it can wait until stage 5.
+* **Lemma 4.6** — the one piece of §4.1.2 still owed. Definition 4.5 and both `Context` rules are
+  done; Lemma 4.6 says that every way of cutting a rule's left-hand side out of a public context
+  *comes from* a decomposition, and its proof needs a **greatest common context** of two terms, that
+  is anti-unification (least general generalisation): another `Preliminaires` module of the size of
+  `Unification.lean`. It is what §4.4's completeness needs of decompositions — the rules do not need
+  it — so it belongs to stage 5.
 * **Two modelling debts**, both of them consequences of having one kind of variable where the thesis
   has three (first-order, second-order, parameters):
   - `XSol` should carry `RcOk` (the parameters are constants, so no assignment touches them).
@@ -362,6 +372,22 @@ Continuing the list of "What the prototype settled" above.
      one asked for", in three lines (`step_fail`). And the system is independently unsatisfiable
      (`not_satisfiable_failSys`) by the lemma of finding 12 — the two statements Lemma 4.37 has to
      connect, now both available on an example.
+
+14. **The weak solutions earn their place a fourth time, and it retires an argument of the
+   thesis'.** `Context-1`'s soundness for the assignment cannot erase its block, because that block
+   offers an environment rule. What replaces the erasure is the *cut rule* of deducibility modulo
+   `E` (`XDed.cut`): a deduction that uses a fact whose value its own recipe already computes has
+   one that does not — with an `=ᴱ`-equal value, which is exactly what a *weak* solution asks for.
+   The thesis' occurs-check on `Y_j ∈ var(M')` is still needed, but only to break the circularity
+   (the step's own constraints must be met *without* the new rule before the new rule can be shown
+   redundant): it is `Decomp.not_mem_subterms_inst` plus `XDed.restrict`, "a deduction reads only
+   the facts whose recipe its own recipe contains".
+
+15. **Proposition 4.12's interface needed one more case than the chapter admits.** Its invariant
+   transfers a system's facts to the previous system's, which is what eight of the nine rules do;
+   `Context-1` adds a fact that *no* previous fact matches, and that is `Φ₀`-correct by its own
+   computation. `XReach.step'` is the interface that allows it — the formal counterpart of the
+   thesis' remark that this rule's correctness "ne peut reposer sur la correction locale".
 
 ## Plan for the rest, and what the encoding should let us cut
 

@@ -31,6 +31,58 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type}
 
+/-! ## Extending the assignment at the fresh variables
+
+The equation a `Context` rule records is `∀Z₁,…,Z_q. M ≐ M'`, and its correctness has to hold
+whatever the solution puts at the `Z_j` — the recipes on one side, public closed terms on the other.
+The thesis extends the assignment there ("si `λ'' = λ'‖dom(λ') ∪ {Z₁,…,Z_q}`"), and this is that
+extension: the assignment changed at the variables the `z_j` are, and nowhere else.
+-/
+
+section UpdList
+
+variable {ι : Type} [DecidableEq (Sigma α)]
+
+/-- The assignment `lv`, changed at the variables a list of parameters stands for. -/
+noncomputable def updList (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (ps : List (Sigma α))
+    (zv : (p : Sigma α) → α p.1) (vs : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    ∀ τ : S.Srt, α τ → Val S α ι τ :=
+  ps.foldr (fun p acc => updSubst acc (zv p) (vs p.1 p.2)) lv
+
+/-- Off those variables it is the old assignment. -/
+theorem updList_of_not_mem {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {ps : List (Sigma α)}
+    {zv : (p : Sigma α) → α p.1} {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt} {y : α τ}
+    (hy : ∀ p ∈ ps, (⟨τ, y⟩ : Sigma α) ≠ ⟨p.1, zv p⟩) : updList lv ps zv vs τ y = lv τ y := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih =>
+    have h1 : updList lv (p :: ps) zv vs = updSubst (updList lv ps zv vs) (zv p) (vs p.1 p.2) :=
+      rfl
+    rw [h1, updSubst_of_ne _ _ _ _ (hy p (List.mem_cons_self ..))]
+    exact ih fun q hq => hy q (List.mem_cons_of_mem _ hq)
+
+/-- At one of them it is the new value, the parameters standing for distinct variables. -/
+theorem updList_of_mem {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {ps : List (Sigma α)}
+    {zv : (p : Sigma α) → α p.1} {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} {p : Sigma α}
+    (hinj : ∀ q ∈ ps, ∀ r ∈ ps, (⟨q.1, zv q⟩ : Sigma α) = ⟨r.1, zv r⟩ → q = r) (hp : p ∈ ps) :
+    updList lv ps zv vs p.1 (zv p) = vs p.1 p.2 := by
+  induction ps with
+  | nil => exact absurd hp (by simp)
+  | cons q ps ih =>
+    have h1 : updList lv (q :: ps) zv vs = updSubst (updList lv ps zv vs) (zv q) (vs q.1 q.2) :=
+      rfl
+    by_cases hc : (⟨p.1, zv p⟩ : Sigma α) = ⟨q.1, zv q⟩
+    · obtain rfl : p = q := hinj p hp q (List.mem_cons_self ..) hc
+      rw [h1, updSubst_self]
+    · rw [h1, updSubst_of_ne _ _ _ _ hc]
+      refine ih (fun a ha b hb => hinj a (List.mem_cons_of_mem _ ha) b
+        (List.mem_cons_of_mem _ hb)) ?_
+      rcases List.mem_cons.mp hp with rfl | hp'
+      · exact absurd rfl hc
+      · exact hp'
+
+end UpdList
+
 section Decompositions
 
 variable [Kinds S] [DecidableEq (Sigma α)]
@@ -55,6 +107,8 @@ structure Decomp {τ₀ : S.Srt} (l : Term S α τ₀) where
   inst : ctx.subst args = l
   /-- The context uses no variable but its parameters. -/
   ctxVars : ∀ p ∈ ctx.varFinset, p ∈ ls ++ ys ++ zs
+  /-- And it uses every one of them: `param(D)` *is* `var(D)`. -/
+  varsCtx : ∀ p ∈ ls ++ ys ++ zs, p ∈ ctx.varFinset
   /-- The parameters are distinct. -/
   nodup : (ls ++ ys ++ zs).Nodup
   /-- The `lᵢ` are not variables. -/
@@ -65,9 +119,13 @@ structure Decomp {τ₀ : S.Srt} (l : Term S α τ₀) where
   /-- Each `yᵢ` is a variable of one of the `lᵢ`. -/
   ysVar : ∀ p ∈ ys, ∃ x : α p.1, args p.1 p.2 = .var x ∧
     ∃ q ∈ ls, (⟨p.1, x⟩ : Sigma α) ∈ (args q.1 q.2).varFinset
-  /-- Each `z_j` is a variable of none of them. -/
-  zsVar : ∀ p ∈ zs, ∃ x : α p.1, args p.1 p.2 = .var x ∧
-    ∀ q ∈ ls, (⟨p.1, x⟩ : Sigma α) ∉ (args q.1 q.2).varFinset
+  /-- The variable each of the last parameters stands for, named rather than quantified: the
+  thesis' `λ''` extends the assignment at exactly these, so the rules need them as data. -/
+  zvar : (p : Sigma α) → α p.1
+  /-- Each `z_j` is that variable. -/
+  zsVar : ∀ p ∈ zs, args p.1 p.2 = .var (zvar p)
+  /-- And it occurs in none of the `lᵢ`. -/
+  zsFresh : ∀ p ∈ zs, ∀ q ∈ ls, (⟨p.1, zvar p⟩ : Sigma α) ∉ (args q.1 q.2).varFinset
   /-- The `yᵢ` and `z_j` are distinct variables. -/
   varInj : ∀ p ∈ ys ++ zs, ∀ q ∈ ys ++ zs,
     (⟨p.1, args p.1 p.2⟩ : (υ : S.Srt) × Term S α υ) = ⟨q.1, args q.1 q.2⟩ → p = q
@@ -87,6 +145,9 @@ def lsVars : Set (Sigma α) := ⋃ p ∈ d.ls, ↑(d.args p.1 p.2).varFinset
 
 theorem mem_pars_of_mem_ctxVars {p : Sigma α} (hp : p ∈ d.ctx.varFinset) : p ∈ d.pars :=
   d.ctxVars p hp
+
+theorem mem_ctxVars_of_mem_pars {p : Sigma α} (hp : p ∈ d.pars) : p ∈ d.ctx.varFinset :=
+  d.varsCtx p hp
 
 /-! ## Instantiating the context
 
@@ -195,6 +256,42 @@ def block₁ (rcp rcp' : Subst S α α) (r : Term S α τ₀) : XSystem S α ι 
     obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
     rfl
 
+@[simp] theorem xPars_block₂ (rcp : Subst S α α) (ctx' : Term S α τ₀) :
+    xPars (d.block₂ (ι := ι) Ys rcp ctx') = ∅ := by
+  rw [block₂, xPars_append, xPars_append, xPars_constraints, xPars_norms,
+    xPars_eq_empty (Γ := [XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)])
+      (by simp [XItem.par])]
+  simp
+
+@[simp] theorem xFacts_block₂ (rcp : Subst S α α) (ctx' : Term S α τ₀) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : xFacts rc lv (d.block₂ Ys rcp ctx') = ∅ := by
+  rw [block₂, xFacts_append, xFacts_append, xFacts_constraints, xFacts_norms,
+    xFacts_eq_empty rc lv (Γ := [XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp)
+      (ctx'.subst rcp)]) (by simp [XItem.fact])]
+  simp
+
+@[simp] theorem xPars_block₁ (rcp rcp' : Subst S α α) (r : Term S α τ₀) :
+    xPars (d.block₁ (ι := ι) Ys rcp rcp' r) = ∅ := by
+  rw [block₁, xPars_append, xPars_append, xPars_constraints, xPars_norms,
+    xPars_eq_empty (Γ := [XItem.know (ι := ι) (d.ctx.subst rcp') (fun _ => r),
+      XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) (by simp [XItem.par])]
+  simp
+
+/-- The one fact the block of `Context-1` offers: the rule the step derives. -/
+theorem xFacts_block₁ (rcp rcp' : Subst S α α) (r : Term S α τ₀) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    xFacts rc lv (d.block₁ Ys rcp rcp' r) ⊆
+      {(⟨τ₀, (d.ctx.subst rcp').subst rc, Val.isubst lv (fun _ => r)⟩ : XFact S α ι)} := by
+  intro F hF
+  rw [block₁, xFacts_append, xFacts_append, xFacts_constraints, xFacts_norms] at hF
+  simp only [Set.empty_union] at hF
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  rcases List.mem_cons.mp hit with rfl | hit
+  · exact Set.mem_singleton_iff.mpr (Option.some_inj.mp hfact.symm)
+  · rcases List.mem_cons.mp hit with rfl | hit
+    · exact absurd hfact (by simp [XItem.fact])
+    · exact absurd hit (by simp)
+
 end Block
 
 /-! ## The rule `Context-1` derives is redundant
@@ -221,6 +318,91 @@ theorem varFinset_subset_lsVars {r : Term S α τ₀}
     exact Specification.Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hq)
   · rw [hcl, Finset.coe_empty]
     exact Set.empty_subset _
+
+/-- The `yᵢ` and the `z_j` are distinct variables, so the extension at the `z_j` leaves the `yᵢ`
+alone. -/
+theorem ne_zvar_of_mem {p : Sigma α} (hp : p ∈ d.ys) {y : α p.1} (hy : d.args p.1 p.2 = .var y)
+    {q : Sigma α} (hq : q ∈ d.zs) : (⟨p.1, y⟩ : Sigma α) ≠ ⟨q.1, d.zvar q⟩ := by
+  intro hc
+  have hpq : p = q := by
+    refine d.varInj p (List.mem_append.mpr (Or.inl hp)) q (List.mem_append.mpr (Or.inr hq)) ?_
+    rw [hy, d.zsVar q hq]
+    exact congrArg (fun (a : Sigma α) => (⟨a.1, (Term.var a.2 : Term S α a.1)⟩ :
+      (υ : S.Srt) × Term S α υ)) hc
+  have hnd : ∀ a ∈ d.ys, ∀ b ∈ d.zs, a ≠ b := by
+    have h1 := d.nodup
+    rw [List.append_assoc, List.nodup_append] at h1
+    exact (List.nodup_append.mp h1.2.1).2.2
+  exact hnd p hp q hq hpq
+
+/-- Off the variables the `z_j` are, the extension is the old assignment — and those variables occur
+in none of the `lᵢ` and in none of the `yᵢ`. -/
+theorem updList_eq_of_mem_ls {ι : Type} {lv vs : ∀ τ : S.Srt, α τ → Val S α ι τ} {p : Sigma α}
+    (hp : p ∈ d.ls ++ d.ys) :
+    dsubst (updList lv d.zs d.zvar vs) (d.args p.1 p.2) = dsubst lv (d.args p.1 p.2) := by
+  refine dsubst_congr fun υ y hq => ?_
+  refine updList_of_not_mem fun q' hq' hc => ?_
+  rcases List.mem_append.mp hp with hp' | hp'
+  · exact d.zsFresh q' hq' p hp' (by rw [← hc]; exact hq)
+  · obtain ⟨y, hy, -⟩ := d.ysVar p hp'
+    rw [hy, Term.varFinset_var, Finset.mem_singleton] at hq
+    exact d.ne_zvar_of_mem hp' hy hq' (by rw [← hq]; exact hc)
+
+/-- The parameters of the last group stand for distinct variables. -/
+theorem zvarInj : ∀ q ∈ d.zs, ∀ q' ∈ d.zs,
+    (⟨q.1, d.zvar q⟩ : Sigma α) = ⟨q'.1, d.zvar q'⟩ → q = q' := by
+  intro q hq q' hq' hc
+  refine d.varInj q (List.mem_append.mpr (Or.inr hq)) q' (List.mem_append.mpr (Or.inr hq')) ?_
+  rw [d.zsVar q hq, d.zsVar q' hq']
+  exact congrArg (fun (a : Sigma α) => (⟨a.1, (Term.var a.2 : Term S α a.1)⟩ :
+    (υ : S.Srt) × Term S α υ)) hc
+
+/-- **A public context over values that agree with the assignment on the `lᵢ` and the `yᵢ` computes
+the decomposition's own instance, under the assignment extended at the `z_j`.** This is the thesis'
+`λ''`, and the computation both `Context` rules' equations rest on: `D[M₁,…,Mₙ,Y,Z]` evaluates to
+`D[l₁,…,lₙ,y,z]λ'' = lλ''`, and `D'[…]` likewise to `rλ''`. -/
+theorem eqv_dsubst_inst {ι : Type} {E : Rules S α} {ctx₂ t : Term S α τ₀}
+    (hinst : ctx₂.subst d.args = t) (hvars : ∀ p ∈ ctx₂.varFinset, p ∈ d.pars)
+    {lv vs : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hagree : ∀ p ∈ d.ls ++ d.ys, Val.Eqv E (vs p.1 p.2) (dsubst lv (d.args p.1 p.2))) :
+    Val.Eqv E (dsubst vs ctx₂) (dsubst (updList lv d.zs d.zvar vs) t) := by
+  classical
+  have hpar : ∀ p ∈ ctx₂.varFinset,
+      Val.Eqv E (vs p.1 p.2) (dsubst (updList lv d.zs d.zvar vs) (d.args p.1 p.2)) := by
+    intro p hp
+    rcases List.mem_append.mp (hvars p hp) with hp' | hp'
+    · rw [d.updList_eq_of_mem_ls hp']
+      exact hagree p hp'
+    · rw [d.zsVar p hp', dsubst_var, updList_of_mem d.zvarInj hp']
+      exact Val.Eqv.refl _
+  have h2 : dsubst (updList lv d.zs d.zvar vs) t
+      = dsubst (compFo d.args (updList lv d.zs d.zvar vs)) ctx₂ := by
+    rw [dsubst_compFo, hinst]
+  rw [h2]
+  exact Val.eqv_dsubst fun p hp => hpar p hp
+
+/-- **And if the rule's right-hand side has no variable outside the `lᵢ`, the extension does not
+change what it computes.** So the context over such values computes `rλ` itself — which is why the
+equation `Context-1` records holds for *every* instantiation of its bound variables. -/
+theorem eqv_dsubst_ctx {E R : Rules S α} {r : Term S α τ₀} {ι : Type}
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    {lv vs : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hagree : ∀ p ∈ d.ls ++ d.ys, Val.Eqv E (vs p.1 p.2) (dsubst lv (d.args p.1 p.2)))
+    (hrvars : ↑r.varFinset ⊆ d.lsVars) :
+    Val.Eqv E (dsubst vs d.ctx) (dsubst lv r) := by
+  classical
+  have h1 : Val.Eqv E (dsubst vs d.ctx) (dsubst (updList lv d.zs d.zvar vs) l) :=
+    d.eqv_dsubst_inst d.inst (fun p hp => d.ctxVars p hp) hagree
+  have h3 : Val.Eqv E (dsubst (updList lv d.zs d.zvar vs) l)
+      (dsubst (updList lv d.zs d.zvar vs) r) :=
+    fun i => conv_of_step_sound hRE (Step.rule (fun τ y => updList lv d.zs d.zvar vs τ y i) hR)
+  have h4 : dsubst (updList lv d.zs d.zvar vs) r = dsubst lv r := by
+    refine dsubst_congr fun υ y hq => ?_
+    refine updList_of_not_mem fun q' hq' hc => ?_
+    obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp (hrvars (by simpa using hq))
+    exact d.zsFresh q' hq' p hp (by rw [← hc]; simpa using hqp)
+  rw [← h4]
+  exact h1.trans h3
 
 /-- **The rule `Context-1` derives is redundant modulo `E`.** -/
 theorem redundant {E R : Rules S α} {r : Term S α τ₀} {ι : Type}
@@ -284,6 +466,7 @@ noncomputable def single {x : α τ₀} (hl : ∀ y : α τ₀, l ≠ .var y) : 
   args := oneSubst x l
   inst := by rw [Term.subst_var, oneSubst_self]
   ctxVars := by simp
+  varsCtx := by simp
   nodup := by simp
   lsApp := by
     intro p hp y
@@ -296,7 +479,9 @@ noncomputable def single {x : α τ₀} (hl : ∀ y : α τ₀, l ≠ .var y) : 
     rw [List.mem_singleton] at hp hq
     rw [hp, hq]
   ysVar := by simp
+  zvar := fun p => p.2
   zsVar := by simp
+  zsFresh := by simp
   varInj := by simp
 
 theorem not_proper_single {x : α τ₀} (hl : ∀ y : α τ₀, l ≠ .var y) :
