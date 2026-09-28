@@ -491,6 +491,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
       (hl : ∀ y : α (S.resSort ρ.head), l ≠ .var y)
+      (hrvars : ρ.target.varFinset ⊆ l.varFinset)
       (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
       (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms ρ))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
@@ -539,6 +540,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
       (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
       (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+      (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
       (hYnew : ∀ q ∈ d.ys ++ d.zs,
         (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
       (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
@@ -565,6 +567,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
       (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
       (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+      (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
       (hYnew : ∀ q ∈ d.ys ++ d.zs,
         (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
       (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,

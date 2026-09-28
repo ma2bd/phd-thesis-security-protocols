@@ -1163,4 +1163,235 @@ theorem xSysWF_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
 
 end Imitate
 
+/-! ## What the replacement of `Narrowing` does to a position -/
+
+section Narrows
+
+variable {ρ : ElemRepl S α}
+
+theorem XItem.par_narrows {it jt : XItem S α ι} (h : XItem.Narrows ρ it jt) :
+    jt.par = it.par := by cases h <;> rfl
+
+theorem XItem.dedVar_narrows {it jt : XItem S α ι} (h : XItem.Narrows ρ it jt) :
+    jt.dedVar = it.dedVar := by cases h <;> rfl
+
+theorem XItem.intro_narrows {it jt : XItem S α ι} (h : XItem.Narrows ρ it jt) :
+    jt.intro = it.intro := by cases h <;> rfl
+
+/-- A splitting of the system the replacement produces comes from a splitting of the system. -/
+theorem exists_split_forall₂ {β γ : Type*} {R : β → γ → Prop} : ∀ {as : List β} {bs : List γ},
+    List.Forall₂ R as bs → ∀ {m₁ : List γ} {c : γ} {m₂ : List γ}, bs = m₁ ++ c :: m₂ →
+    ∃ (l₁ : List β) (a : β) (l₂ : List β), as = l₁ ++ a :: l₂ ∧ List.Forall₂ R l₁ m₁ ∧ R a c ∧
+      List.Forall₂ R l₂ m₂
+  | _, _, .nil, m₁, c, m₂, hdec => absurd hdec.symm (by simp)
+  | _, _, .cons hhd htl, m₁, c, m₂, hdec => by
+    cases m₁ with
+    | nil =>
+      rw [List.nil_append, List.cons.injEq] at hdec
+      obtain ⟨rfl, rfl⟩ := hdec
+      exact ⟨[], _, _, rfl, .nil, hhd, htl⟩
+    | cons d m₁' =>
+      rw [List.cons_append, List.cons.injEq] at hdec
+      obtain ⟨rfl, hdec'⟩ := hdec
+      obtain ⟨l₁, a, l₂, rfl, h₁, h₂, h₃⟩ := exists_split_forall₂ htl hdec'
+      exact ⟨_ :: l₁, a, l₂, rfl, .cons hhd h₁, h₂, h₃⟩
+
+/-- The replacement changes no parameter, no constraint variable, and nothing a system
+introduces. -/
+theorem map_forall₂_eq {f : XItem S α ι → Option (Sigma α)}
+    (hf : ∀ it jt : XItem S α ι, XItem.Narrows ρ it jt → f jt = f it) :
+    ∀ {B A : XSystem S α ι}, List.Forall₂ (XItem.Narrows ρ) B A → A.map f = B.map f
+  | _, _, .nil => rfl
+  | _, _, .cons hhd htl => by
+    rw [List.map_cons, List.map_cons, hf _ _ hhd, map_forall₂_eq hf htl]
+
+theorem xPars_forall₂ {B A : XSystem S α ι} (h : List.Forall₂ (XItem.Narrows ρ) B A) :
+    xPars A = xPars B := by
+  ext p
+  rw [xPars, xPars, Set.mem_ofPred_eq, Set.mem_ofPred_eq,
+    map_forall₂_eq (fun _ _ => XItem.par_narrows) h]
+
+theorem xDed_forall₂ {B A : XSystem S α ι} (h : List.Forall₂ (XItem.Narrows ρ) B A) :
+    xDed A = xDed B := by
+  ext p
+  rw [xDed, xDed, Set.mem_ofPred_eq, Set.mem_ofPred_eq,
+    map_forall₂_eq (fun _ _ => XItem.dedVar_narrows) h]
+
+theorem xIntro_forall₂ : ∀ {B A : XSystem S α ι}, List.Forall₂ (XItem.Narrows ρ) B A →
+    xIntro A = xIntro B
+  | _, _, .nil => rfl
+  | _, _, .cons hhd htl => by
+    rw [xIntro_cons, xIntro_cons, XItem.intro_narrows hhd, xIntro_forall₂ htl]
+
+variable [DecidableEq (Sigma α)]
+
+/-- And, on a system whose non-pre-resolved terms are inside `st(𝒩)`, it changes no constraint's
+term either — so it covers exactly what the system covered. -/
+theorem xCovered_forall₂ {B A : XSystem S α ι} (h : List.Forall₂ (XItem.Narrows ρ) B A)
+    (hc : ∀ it ∈ B, ∀ jt : XItem S α ι, XItem.Narrows ρ it jt →
+      XItem.covered jt = XItem.covered it) : xCovered A = xCovered B := by
+  induction h with
+  | nil => rfl
+  | @cons it jt B' A' hhd htl ih =>
+    rw [show (jt :: A' : XSystem S α ι) = [jt] ++ A' from rfl,
+      show (it :: B' : XSystem S α ι) = [it] ++ B' from rfl, xCovered_append, xCovered_append,
+      xCovered_singleton, xCovered_singleton,
+      hc it (List.mem_cons_self ..) jt hhd,
+      ih fun kt hkt lt hlt => hc kt (List.mem_cons_of_mem _ hkt) lt hlt]
+
+/-- **The variables a replacement leaves**: each is a variable of the term, or one of the
+replacement's own — and in that case the term it replaced occurred. -/
+theorem varFinset_synReplaces {τ : S.Srt} {s s' : Term S α τ} (h : SynReplaces ρ s s') :
+    ∀ {p : Sigma α}, p ∈ s'.varFinset → p ∈ s.varFinset ∨ (p ∈ ρ.target.varFinset ∧
+      (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (υ : S.Srt) × Term S α υ)
+        ∈ s.subterms) := by
+  induction h with
+  | var x => exact fun hp => Or.inl hp
+  | @hit υ w hτ hm =>
+    intro p hp
+    obtain ⟨hτ', us, rfl, hall⟩ := hm
+    have hus : us = ρ.args := funext fun i => conv_empty_iff.mp (hall i)
+    subst hus
+    cases hτ'
+    exact Or.inr ⟨by simpa using hp, Term.self_mem_subterms _⟩
+  | @miss υ f hf tss uss hnm hall ih =>
+    intro p hp
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hp'⟩ := hp
+    rcases ih i hp' with hc | ⟨hc, hc'⟩
+    · exact Or.inl (by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hc⟩)
+    · refine Or.inr ⟨hc, ?_⟩
+      rw [Term.subterms_app]
+      exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hc'⟩)
+
+variable [Kinds S]
+
+theorem XItem.recipesOk_narrows {P : XSystem S α ι} {it jt : XItem S α ι}
+    (h : XItem.Narrows ρ it jt) (hr : XItem.RecipesOk P it) : XItem.RecipesOk P jt := by
+  cases h <;> exact hr
+
+/-- **Every position of a system whose values a rule has substituted, checked against the old
+one.** A first-order substitution changes no recipe and nothing a system introduces, so only the
+coverage has to be read after it. -/
+theorem xSysWF_substFo_of_at_pos {T : XSystem S α ι} {μ : Subst S α α}
+    (h : ∀ (T₁ : XSystem S α ι) (it : XItem S α ι) (T₂ : XSystem S α ι), T = T₁ ++ it :: T₂ →
+      (∀ p ∈ XItem.intro it, p ∉ xIntro T₁) ∧
+        imgVars μ (XItem.ruleVars it) ⊆ xCovered (xSubstFo μ T₁) ∧
+        XItem.RecipesOk T₁ it) :
+    XSysWF (xSubstFo μ T) := by
+  refine xSysWF_of_at_pos fun Δ₁ jt Δ₂ hdec => ?_
+  obtain ⟨T₁, it, T₂, hT, rfl, rfl, rfl⟩ := exists_split_substFo hdec
+  obtain ⟨hb, hv, hr⟩ := h T₁ it T₂ hT
+  refine ⟨?_, ?_, XItem.recipesOk_substFo hr⟩
+  · intro p hp
+    rw [XItem.intro_substFo] at hp
+    rw [xIntro_substFo]
+    exact hb p hp
+  · rw [XItem.ruleVars_substFo]
+    exact hv
+
+end Narrows
+
+/-! ## Narrowing -/
+
+section NarrowingWF
+
+variable [Kinds S] [DecidableEq (Sigma α)] {ρ : ElemRepl S α} {μ : Subst S α α}
+  {xs : List (Sigma α)} {l : Term S α (S.resSort ρ.head)}
+
+/-- **The replacement adds no variable the unifier does not already reach.** What it puts in place of
+`t₀` is the rule's right-hand side, whose variables are variables of the left-hand side, which the
+unifier sends inside the variables of `t₀` — and those are variables of the term it replaced in. -/
+theorem imgVars_vars_synReplaces {τ : S.Srt} {t t' : Val S α ι τ}
+    (hrep : ∀ i, SynReplaces ρ (t i) (t' i)) (hrvars : ρ.target.varFinset ⊆ l.varFinset)
+    (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ) :
+    imgVars μ (Val.vars t') ⊆ imgVars μ (Val.vars t) := by
+  intro p hp
+  obtain ⟨q, hq, hp'⟩ := Set.mem_iUnion₂.mp hp
+  obtain ⟨i, hqi⟩ := Set.mem_iUnion.mp hq
+  rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hqi) with hc | ⟨hc, hc'⟩
+  · exact Set.mem_iUnion₂.mpr ⟨q, Val.mem_vars_of_mem_varFinset hc, hp'⟩
+  · have h1 : p ∈ (l.subst μ).varFinset := by
+      rw [Term.varFinset_subst]
+      exact Finset.mem_biUnion.mpr ⟨q, hrvars hc, Finset.mem_coe.mp hp'⟩
+    rw [← hunif, Term.varFinset_subst] at h1
+    obtain ⟨y, hy, hpy⟩ := Finset.mem_biUnion.mp h1
+    refine Set.mem_iUnion₂.mpr ⟨y, ?_, Finset.mem_coe.mpr hpy⟩
+    exact Val.mem_vars_of_mem_varFinset (Term.varFinset_subset_of_mem_subterms hc' hy)
+
+/-- The same, read on an item: after the unifier, a narrowed item's rule mentions no variable the
+old one did not. -/
+theorem imgVars_ruleVars_narrows {it jt : XItem S α ι} (hjt : XItem.Narrows ρ jt it)
+    (hrvars : ρ.target.varFinset ⊆ l.varFinset)
+    (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ) :
+    imgVars μ (XItem.ruleVars it) ⊆ imgVars μ (XItem.ruleVars jt) := by
+  cases hjt with
+  | pub w hrep => exact imgVars_vars_synReplaces hrep hrvars hunif
+  | know M hrep => exact imgVars_vars_synReplaces hrep hrvars hunif
+  | _ => exact fun p hp => absurd hp (by simp [XItem.ruleVars, imgVars])
+
+/-- **Narrowing keeps a system well formed.** The replacement leaves the constraints alone — that is
+Proposition 4.16 — so the new system covers what the old one covered; and the variables it does
+introduce are the rule's, which the unifier sends inside what was covered already. -/
+theorem xSysWF_narrowing {Γ Γ' : XSystem S α ι}
+    (hrvars : ρ.target.varFinset ⊆ l.varFinset)
+    (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
+    (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
+    (hnorm₀ : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+        ∉ (t i).subterms)
+    (hnd : xs.Nodup) (hfresh : ∀ p ∈ xs, p ∉ xIntro Γ) (hok : XNpsOk Γ) (h : XSysWF Γ) :
+    XSysWF (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
+  -- the replacement changes no constraint's term, so it covers what the system covered
+  have hcovitem : ∀ it ∈ Γ, ∀ jt : XItem S α ι, XItem.Narrows ρ it jt →
+      XItem.covered jt = XItem.covered it := by
+    intro it hit jt hnarrow
+    cases hnarrow with
+    | ded X hrep =>
+      have ht : _ = _ := funext fun i =>
+        eq_of_synReplaces (hrep i) (not_mem_subterms_of_ded hok hnorm₀ hit i)
+      change Val.vars _ = Val.vars _
+      rw [ht]
+    | _ => rfl
+  have hnormsIntro : xIntro (xNorms (ι := ι) ρ) = ∅ := by
+    ext p
+    simp only [Set.mem_empty_iff_false, iff_false]
+    intro hc
+    obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hc
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+    exact absurd hp (by simp)
+  refine XSysWF.append_records (xSysWF_substFo_of_at_pos fun T₁ it T₂ hT => ?_) hnd
+    fun p hp hc => ?_
+  · rcases exists_split_append hT with ⟨A₁, A₂, hA, hT₁, -⟩ | ⟨B₁, B₂, hB, hT₁, -⟩
+    · -- an item of the narrowed system
+      rw [hT₁]
+      obtain ⟨C₁, jt, C₂, hC, hC₁, hjt, -⟩ := exists_split_forall₂ hnar hA
+      obtain ⟨hb, hv, hr⟩ := h.at_pos (Γ₁ := C₁) (it := jt) (Γ₂ := C₂) hC
+      have hC₁Γ : ∀ kt ∈ C₁, kt ∈ Γ := by
+        rw [hC]
+        exact fun kt hkt => List.mem_append_left _ hkt
+      refine ⟨?_, ?_, ?_⟩
+      · rw [XItem.intro_narrows hjt, xIntro_forall₂ hC₁]
+        exact hb
+      · refine (imgVars_ruleVars_narrows hjt hrvars hunif).trans ?_
+        rw [xCovered_substFo, xCovered_forall₂ hC₁ fun kt hkt lt hlt =>
+          hcovitem kt (hC₁Γ kt hkt) lt hlt]
+        exact imgVars_mono hv
+      · refine (XItem.recipesOk_narrows hjt hr).mono ?_
+        rw [xPars_forall₂ hC₁, xDed_forall₂ hC₁]
+    · -- a normalisation condition the rule adds
+      have hit : it ∈ xNorms (ι := ι) ρ := by
+        rw [hB]
+        exact List.mem_append_right _ (List.mem_cons_self ..)
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+      exact ⟨fun p hp => absurd hp (by simp), fun p hp =>
+        absurd hp (by simp [XItem.ruleVars, imgVars]), trivial⟩
+  · rw [xIntro_substFo, xIntro_append, hnormsIntro, Set.union_empty,
+      xIntro_forall₂ hnar] at hc
+    exact hfresh p hp hc
+
+end NarrowingWF
+
 end Procedure

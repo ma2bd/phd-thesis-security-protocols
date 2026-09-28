@@ -1218,7 +1218,7 @@ theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
           · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
   | main h =>
     cases h with
-    | narrowing hR hl hunif hnar hμ hsupp hxs hnorm =>
+    | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm =>
       exact xReach_narrowing hRE hR hunif hnar hμ hsupp hreach
     | constrain hunif hμ hsupp hxs => exact xReach_constrain hunif hμ hsupp hreach
     | relate X₀ hrule hX₀ => exact xReach_relate hrule hreach

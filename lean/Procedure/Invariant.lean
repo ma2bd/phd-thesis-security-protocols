@@ -790,7 +790,7 @@ theorem xNpsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
         exact xNpsOk_project hunif hsupp hxs ih
     | main h =>
       cases h with
-      | narrowing hR hl hunif hnar hμ hsupp hxs hnorm =>
+      | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm =>
         exact xNpsOk_narrowing hl hunif hnar hsupp hxs hnorm ih
       | constrain hunif hμ hsupp hxs => exact xNpsOk_constrain hunif hsupp hxs ih
       | relate X₀ hrule hX₀ => exact xNpsOk_relate ih
