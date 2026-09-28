@@ -190,8 +190,9 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (nine files, ~4,800 lines, no `sorry`, axioms `[propext, Classical.choice,
-Quot.sound]`). The cross-references below are the thesis' own numbers, read off `build/*.aux`:
+`Procedure/` (ten files, ~5,800 lines, no `sorry`, axioms `[propext, Classical.choice,
+Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
+unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
 facts) on another, so the two sequences interleave.
 
@@ -254,6 +255,12 @@ facts) on another, so the two sequences interleave.
   `xReach_discard`); and **Proposition 4.12** itself (`xReach_of_derivation`), whence
   **`sol_of_derivation`: the procedure never invents solutions** — a `θ` that weakly solves a
   system reachable from an intruder constraint system solves that system in chapter 3's sense.
+* **`Examples.lean`** — the first *executed* statements about the rules, over the signature of
+  Proposition 3.21 with `E = R = ∅`: **`satisfiable_not_perm_invariant`**, two systems that are
+  permutations of one another of which exactly one is satisfiable, so that the *position* of a
+  constraint — its arity — decides what it asks; and the general lemma behind it,
+  **`not_occurs_of_xDed`**: a recipe produces no symbol that is neither public nor carried by a fact
+  its own variables can reach.
 
 ## Status: what is next
 
@@ -302,9 +309,19 @@ Continuing the list of "What the prototype settled" above.
    invariant is stated against the *fixed* initial frame `Φ₀λ`, so an argument that changes `λ`
    along the derivation does not fit it: the thesis keeps `λ` and lets the records of `σ` carry the
    unifier, its condition (iv)–(v) saying that `λ` already respects `σ`. In this development that
-   reading is exactly `XSatBy.congr_assign` applied to the records (`eqv_compFo_of_records`). And
-   since a record needs the support of the unifier, Proposition 4.12 cannot be stated faithfully
-   before there is an mgu to take the support of.
+   reading is exactly `XSatBy.congr_assign` applied to the records (`eqv_compFo_of_records`). What a
+   record needs of the unifier is only that its support be finite, which restricting any unifier to
+   the variables of the problem already gives (`exists_unifier_suppIn`); the mgu of §2.2 is needed
+   by the *rules* — the procedure computes one — not by the statement of Proposition 4.12.
+
+12. **The arity of a constraint is its content, not bookkeeping.** `satisfiable_not_perm_invariant`:
+   two systems with the same items in a different order, one satisfiable and one not. So a system is
+   a trace and not a set — which is the encoding's premise, now with a witness — and the thesis'
+   remark that `k = k₀` "subsume intuitivement toutes les autres" is false: it names the weakest of
+   a strictly ordered family of demands. The reason the strictness is invisible in the semantics is
+   that `XItemOk` lets a deduction use the facts of the whole system; the confinement comes from the
+   *recipe* having to be legal in the prefix, and a recipe reaches a rule of `Φ` only by naming its
+   parameter (`not_occurs_of_xDed`).
 
 ## Plan for the rest, and what the encoding should let us cut
 
@@ -358,18 +375,32 @@ estimates. Two things to do before starting:
   autres… pour faciliter la preuve de complétude". On the list this is "insert the fresh constraints
   at any position", and `k = k₀` is "insert at the end".
 
-  **That remark is to be treated as suspect, not as licence to fix `k = k₀`.** Learning a value
+  **That remark is false as stated, and `Procedure/Examples.lean` now says so.** Learning a value
   early in the trace is not the same as learning it at the end: a constraint `Y ⊩ y` with `ar(Y) = k`
   says `y` is deducible *from the first `k` messages*, and one with `ar(Y) = k₀` says only that it is
-  deducible from the whole frame. The second is a weaker demand on the attacker, so the solution sets
-  are ordered — which is presumably what "subsume" means — but the ordering is the wrong way round for
-  the *invariants*: stratification (Proposition 4.19) asks the covering constraint to sit below
-  `maxpar` of the rule it covers, and the termination measure's last component is the **sum of the
-  arities**, which `k = k₀` maximises. So the freedom in `k` is plausibly load-bearing rather than a
-  convenience, and the thing to do before writing the Context rules is to find the example that
-  settles it: a system where inserting the fresh constraint at the end loses a solution, or breaks
-  stratification, or blocks the measure's decrease. Until then the rules should keep `k` free (in
-  positional terms: the insertion point is data the rule carries).
+  deducible from the whole frame. `satisfiable_not_perm_invariant` exhibits two systems that are
+  permutations of one another — the same three items, one `ded` and two `pub` — of which the one
+  asking `X ⊩ #(n¹,n²)` after both names are published is satisfiable and the one asking it while
+  only `n¹` is out is not. Satisfiability is therefore not a property of the *set* of items, and no
+  arity "subsumes" another: the solution sets are ordered, `k = k₀` being the weakest demand, but
+  they are not equal — and the witness needs no equational theory (`E = R = ∅`), the mechanism being
+  arity alone.
+
+  Which way the ordering bites is what matters for §4.4. A derived rule is *used* at a constraint
+  through `Project`, whose side conditions are `maxpar(M) ≤ ar(X)` **and** `maxar(M) ≤ ar(X)`: a
+  rule whose fresh variables sit at arity `k₀` is usable only at constraints of maximal arity — that
+  is, derived knowledge only "at the end of the trace". So fixing `k = k₀` does not endanger
+  soundness (the child asks less, and Proposition 4.12 goes through unchanged); it endangers
+  **completeness**, which is exactly the proof the thesis says the freedom was introduced to
+  facilitate. The rules keep `k` free (in positional terms: the insertion point is data the rule
+  carries), and the thesis' parenthesis is to be corrected rather than relied on.
+
+  The general lemma the witness rests on is worth keeping for §4.5: `not_occurs_of_xDed` — *a recipe
+  produces no symbol that is neither public nor carried by a fact its own variables can reach* — the
+  shape of argument `Fail`'s Lemma 4.37 needs. It is also where the arity confinement of a recipe
+  does its work even though `XItemOk` lets a deduction use the facts of the *whole* system: a recipe
+  reaches a rule of `Φ` only by naming its parameter, so the prefix condition on the recipe confines
+  the facts too.
 
 ### 3. Termination (§4.5) and the NP conclusion (§4.6)
 
@@ -396,6 +427,10 @@ the best possible way — in particular whether `Relate` and `Discard` are the r
 `Discard`'s `N ⪯ M` reads naturally as a condition on positions, and whether the strategy needs the
 priorities it has. Anything learned there transfers to the full rule set, and the examples double as
 the development's first tests of the rules (which so far have been proved about, never executed).
+`Procedure/Examples.lean` is the start of this: it runs the deduction relation on a three-item
+system in both directions (satisfiable, unsatisfiable) and settles the `k₀` question above. What it
+does not yet do is *trace a derivation*: the next examples should apply `XStep`/`XMainStep` by hand
+to the handshake of §3.1, which needs `Coalesce`, `Imitate` and `Project` only.
 
 ### 5. The one simplification that is ours, not the thesis'
 
