@@ -1128,7 +1128,7 @@ work so far has settled and found. The `Procedure` library (eight files, ~4,200 
 | `Procedure/Extended.lean` | §4.1.1–§4.1.2 | **Definition 4.1** (extended systems as chronological lists, no arities), **Definition 4.2** (`⊩_{Φ,𝒞}`, `≐_Ψ`), **Definitions 4.3 and 4.9** (solutions and weak solutions), substitution through a system, the stratification invariant, the four rules of Table 4.1 and the soundness of three of them |
 | `Procedure/Resolved.lean` | §4.1.1 | **Definition 4.4**, **Lemma 4.8** (pre-resolved = saturated), and **Proposition 4.5(1)**: a resolved system is satisfiable |
 | `Procedure/Fresh.lean` | §4.1.1 | the fresh free public constants the construction chooses exist, so Proposition 4.5(1) assumes nothing beyond §4.1's conventions |
-| `Procedure/Main.lean` | §4.1.2 | the `=ᴱ`-invariance of the weak semantics, and **four of the six main rules of Table 4.2** (Narrowing, Constrain, Relate, Discard) with their soundness |
+| `Procedure/Main.lean` | §4.1.2 | the `=ᴱ`-invariance of the weak semantics (in the items and in the assignment), **four of the six main rules of Table 4.2** (Narrowing, Constrain, Relate, Discard) with their soundness, and the records `σ` keeps for a unifier |
 | `Procedure/Equations.lean` | §4.1.1 | the frame `[Φλ]` and the interpretation `M[Φλ]`, **Lemmas 4.2 and 4.3** on the equations, and deducibility from a frame **is** evaluation |
 | `Procedure/Correct.lean` | §4.2 | **the five locally sound rules are sound for weak solutions** — the first group of Proposition 4.12's proof |
 | `Procedure/Initial.lean` | §4.1.1, §4.2 | **the bridge to chapter 3**: for an initial system, chapter 3's solutions are exactly chapter 4's, whence **Lemma 4.11(2)** |

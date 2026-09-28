@@ -262,6 +262,72 @@ theorem XSatBy.congr_vals {Γ Γ' : XSystem S α ι} (h : List.Forall₂ (XItem.
 
 end CongrVals
 
+/-! ## Weak solutions read the assignment only up to `=ᴱ`
+
+The same argument, for the assignment rather than the items: two `=ᴱ`-equal assignments satisfy the
+same systems weakly. This is what the records `σ` accumulates will be read with — a record
+`x ↦ xμ` says exactly that the assignment is `=ᴱ`-unchanged by `μ`. -/
+
+section CongrAssign
+
+variable {E : Rules S α} {rc : Subst S α α} {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- Facts computed from `=ᴱ`-equal assignments are `=ᴱ`-equal. -/
+theorem xFactsEqv_of_eqv (h : ∀ (τ : S.Srt) (x : α τ), Val.Eqv E (lv τ x) (lv' τ x))
+    (Γ : XSystem S α ι) : XFactsEqv E (xFacts rc lv Γ) (xFacts rc lv' Γ) := by
+  classical
+  intro p hp
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hp
+  cases it with
+  | pub w t =>
+    rw [XItem.fact] at hfact
+    cases Option.some.inj hfact
+    exact ⟨Val.isubst lv' t, List.mem_map.mpr ⟨XItem.pub w t, hit, rfl⟩,
+      Val.eqv_isubst fun q _ => h q.1 q.2⟩
+  | know M t =>
+    rw [XItem.fact] at hfact
+    cases Option.some.inj hfact
+    exact ⟨Val.isubst lv' t, List.mem_map.mpr ⟨XItem.know M t, hit, rfl⟩,
+      Val.eqv_isubst fun q _ => h q.1 q.2⟩
+  | _ => exact absurd hfact (by simp [XItem.fact])
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- One item's condition, under an `=ᴱ`-equal assignment. -/
+theorem XItemOk.congr_assign (h : ∀ (τ : S.Srt) (x : α τ), Val.Eqv E (lv τ x) (lv' τ x))
+    {Γ pre : XSystem S α ι} {it : XItem S α ι} (hok : XItemOk E R true rc lv Γ pre it) :
+    XItemOk E R true rc lv' Γ pre it := by
+  have hval : ∀ {τ : S.Srt} (t : Val S α ι τ),
+      Val.Eqv E (Val.isubst lv t) (Val.isubst lv' t) := fun t =>
+    Val.eqv_isubst fun q _ => h q.1 q.2
+  cases it with
+  | pub => trivial
+  | ded X t =>
+    obtain ⟨hrec, u, hded, heq⟩ := hok
+    obtain ⟨u', hded', heqv'⟩ := hded.congr_facts (xFactsEqv_of_eqv h Γ)
+    exact ⟨hrec, u', hded', (heqv'.symm.trans heq).trans (hval t)⟩
+  | eq u v => exact ((hval u).symm.trans hok).trans (hval v)
+  | neq u v => exact Val.Neqv.congr (hval u).symm (hval v).symm hok
+  | know => trivial
+  | eqn => trivial
+  | norm => trivial
+  | solFo x t => exact ((h _ x).symm.trans hok).trans (hval t)
+  | solSo => exact hok
+
+/-- A run, under an `=ᴱ`-equal assignment. -/
+theorem XRunsFrom.congr_assign (h : ∀ (τ : S.Srt) (x : α τ), Val.Eqv E (lv τ x) (lv' τ x))
+    {Γ : XSystem S α ι} : ∀ {pre Δ : XSystem S α ι},
+      XRunsFrom E R true rc lv Γ pre Δ → XRunsFrom E R true rc lv' Γ pre Δ
+  | _, [], _ => trivial
+  | _, _ :: _, hrun => ⟨hrun.1.congr_assign h, XRunsFrom.congr_assign h hrun.2⟩
+
+/-- **The weak semantics is `=ᴱ`-invariant in the assignment.** -/
+theorem XSatBy.congr_assign (h : ∀ (τ : S.Srt) (x : α τ), Val.Eqv E (lv τ x) (lv' τ x))
+    {Γ : XSystem S α ι} (hsat : XSatBy E R true rc lv Γ) : XSatBy E R true rc lv' Γ :=
+  XRunsFrom.congr_assign h hsat
+
+end CongrAssign
+
 /-! ## The replacement `{t₀ ↦ r}` on a system -/
 
 section Replace
@@ -468,5 +534,99 @@ theorem discard_sound {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S
     · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1))
 
 end Sound
+
+/-! ## The records `σ` accumulates for a unifier
+
+The rules that unify apply `μ` to the whole system, and the thesis has them record `μ`'s bindings in
+`σ`. The soundness proofs above do without: they compose the assignment with `μ` instead, which is
+why they conclude for `compFo μ lv` where the thesis concludes for the very same `λ`. The records
+are what close that gap — a record `x ↦ xμ` says exactly that the assignment is `=ᴱ`-unchanged by
+`μ` — and **Proposition 4.12 needs them**: its invariant is stated against the *fixed* initial
+frame `Φ₀λ`, so an argument that changes `λ` along the derivation does not fit it.
+
+Recording `μ` needs its support, which for a most general unifier is finite by construction. Until
+the development has unification (`lem:comp_idempot` and the existence of an idempotent mgu), the
+support is data the rule carries: that is what `xs` is below. -/
+
+section Records
+
+variable {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
+  {xs : List (Sigma α)}
+
+/-- The records `σ` keeps for the unifier `μ` on its support `xs`. -/
+def xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) : XSystem S α ι :=
+  xs.map fun p => XItem.solFo p.2 (fun _ => μ p.1 p.2)
+
+@[simp] theorem xPars_xRecordsFo : xPars (xRecordsFo (ι := ι) xs μ) = ∅ :=
+  xPars_eq_empty fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+@[simp] theorem xFacts_xRecordsFo : xFacts rc lv (xRecordsFo (ι := ι) xs μ) = ∅ :=
+  xFacts_eq_empty rc lv fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+
+/-- **Reading the records**: they say that the assignment is `=ᴱ`-unchanged by the unifier. -/
+theorem eqv_compFo_of_records {Θ : XSystem S α ι}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (h : XSatBy E R true rc lv (Θ ++ xRecordsFo xs μ)) :
+    ∀ (τ : S.Srt) (x : α τ), Val.Eqv E (compFo μ lv τ x) (lv τ x) := by
+  intro τ x
+  by_cases hx : (⟨τ, x⟩ : Sigma α) ∈ xs
+  · have hrun := ((XRunsFrom_append (Γ := Θ ++ xRecordsFo xs μ) [] Θ
+      (xRecordsFo xs μ)).mp h).2
+    have hok := hrun.ok_of_mem_of_noPars xPars_xRecordsFo _
+      (List.mem_map.mpr ⟨⟨τ, x⟩, hx, rfl⟩)
+    exact Val.Eqv.symm hok
+  · rw [compFo, hsupp ⟨τ, x⟩ hx, dsubst_var]
+    exact Val.Eqv.refl _
+
+/-- **Project, with the records**: the assignment itself is a weak solution of the system the rule
+started from, as Proposition 4.12 needs. -/
+theorem project_sound_records {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {t v : Val S α ι τ} {M : Term S α τ}
+    (hrule : XRule (Γ₁ ++ XItem.solSo X M :: Γ₂) M t)
+    (hleg : XRecipeOpen Γ₁ M) (hXM : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
+    (hrc : RcOk rc (Γ₁ ++ XItem.ded X v :: Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (h : XSatBy E R true rc lv
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ)) :
+    XSatBy E R true rc lv (Γ₁ ++ XItem.ded X v :: Γ₂) :=
+  XSatBy.congr_assign (eqv_compFo_of_records hsupp h)
+    (project_sound hrule hleg hXM hunif hμ hrc
+      (XSatBy.erase_tail xPars_xRecordsFo xFacts_xRecordsFo h))
+
+/-- **Narrowing, with the records.** -/
+theorem narrowing_sound_records {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ.head)}
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
+    (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
+    (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms ρ))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (h : XSatBy E R true rc lv (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ)) :
+    XSatBy E R true rc lv Γ :=
+  XSatBy.congr_assign (eqv_compFo_of_records hsupp h)
+    (narrowing_sound hRE hR hunif hnar hμ
+      (XSatBy.erase_tail xPars_xRecordsFo xFacts_xRecordsFo h))
+
+/-- **Constrain, with the records.** -/
+theorem constrain_sound_records {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (h : XSatBy E R true rc lv
+      (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)) :
+    XSatBy E R true rc lv (Γ₁ ++ XItem.eq u v :: Γ₂) :=
+  XSatBy.congr_assign (eqv_compFo_of_records hsupp h)
+    (constrain_sound hunif hμ (XSatBy.erase_tail xPars_xRecordsFo xFacts_xRecordsFo h))
+
+end Records
 
 end Procedure

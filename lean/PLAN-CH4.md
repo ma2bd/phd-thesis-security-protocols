@@ -233,6 +233,11 @@ facts) on another, so the two sequences interleave.
   the weak solutions are the solutions). The crux is that the two chapters read a constraint
   differently — chapter 3 *defines* the value of `x` in `X ⊩ x` by evaluating the recipe, chapter 4
   *requires* `Xλ ⊩_{Φλ} xλ` — and they agree because over a frame deducibility is evaluation.
+* **`Main.lean`, continued** — the weak semantics is `=ᴱ`-invariant in the *assignment* as well
+  (`XSatBy.congr_assign`), and the records `σ` keeps for a unifier (`xRecordsFo`) turn the
+  soundness of Project, Narrowing and Constrain into the thesis' own form, where the assignment
+  does not change (`project_sound_records`, `narrowing_sound_records`,
+  `constrain_sound_records`).
 * **`Correct.lean`** — the `θ` half of soundness: the equations of a system before and after a rule
   generate the same congruence (`xLinked_substSo`, `xLinked_mono`), and **the five locally sound
   rules are sound for the weak solutions of Definition 4.9** (`coalesce_sol`, `imitate_sol`,
@@ -240,13 +245,13 @@ facts) on another, so the two sequences interleave.
 
 ## Status: what is next
 
-* **Proposition 4.12 in full**: the `Φ₀`-correctness invariant (Definition 4.10), Lemma 4.11(3),
-  and the induction over derivations — which also needs the transition relation itself (the union
-  of `XStep` and `XMainStep` and its closure). Lemma 4.11(3) will need the well-formedness of the
-  new `θ'` as a hypothesis: `≐_Ψ` does not by itself preserve the arity condition on recipes, which
-  the thesis has inside "substitution bien formée". The rest of the ingredients are in place —
-  `xEval`, Lemmas 4.2 and 4.3, the frame/deducibility identification, Lemma 4.11(1)–(2) and the
-  bridge to chapter 3.
+* **Proposition 4.12 in full**: the `Φ₀`-correctness invariant (Definition 4.10), the transition
+  relation itself (the union of `XStep` and `XMainStep`, and its closure), and the induction, whose
+  ten cases are the work. Lemma 4.11 is done, and so is the `θ` half for the five locally sound
+  rules; what is missing is the invariant's preservation, rule by rule. **The rules must carry the
+  `σ` records first** (see finding 11): the record-carrying soundness statements exist
+  (`*_sound_records`), but folding the records into `XStep` and `XMainStep` needs the support of
+  the unifier, hence stage 0.
 * **`Context-1` and `Context-2`**, hence Definition 4.5 and Lemma 4.6 (decompositions of a
   rewrite rule) — prerequisite 3. Once stated, `Context-2`'s soundness for the assignment is one
   instance of `XSatBy.erase_middle`; `Context-1`'s is not local at all.
@@ -265,8 +270,10 @@ facts) on another, so the two sequences interleave.
 * **Freshness in the rules**: Imitate's fresh variables, Relate's and Context's, and Project's
   `σ`-records for the unifier's bindings are omitted (soundness does not need them; completeness
   will). Narrowing likewise omits `t₀ ∈ st¹(Φ,𝒞) − st(𝒩)` and the freshness of the rule instance.
-* **Stage 0**: first-order unification with idempotent mgu, which the rules' *completeness* needs
-  (their soundness needs only "μ unifies", which is how the rules state it).
+* **Stage 0 is on the critical path after all**: first-order unification with an idempotent mgu.
+  The rules' *soundness* needs only "μ unifies", which is how they state it, but Proposition 4.12
+  needs the `σ` records, and a record needs the unifier's support to be finite — which it is for an
+  mgu, by construction.
 
 ## Findings so far, beyond the prototype's
 
@@ -289,3 +296,13 @@ Continuing the list of "What the prototype settled" above.
    soundness (equality only up to `=_E`), in Narrowing's (the replacement changes the values by
    `=_E`, and the normalisation conditions of a strict solution would not survive), and in the
    `=ᴱ`-invariance of the semantics that Narrowing's soundness is an instance of.
+
+11. **The component `σ` is not bookkeeping.** The rules that unify apply `μ` to the whole system,
+   and one can prove them sound without recording `μ` at all, by composing the assignment with it —
+   that is what `project_sound`, `narrowing_sound` and `constrain_sound` do. But Proposition 4.12's
+   invariant is stated against the *fixed* initial frame `Φ₀λ`, so an argument that changes `λ`
+   along the derivation does not fit it: the thesis keeps `λ` and lets the records of `σ` carry the
+   unifier, its condition (iv)–(v) saying that `λ` already respects `σ`. In this development that
+   reading is exactly `XSatBy.congr_assign` applied to the records (`eqv_compFo_of_records`). And
+   since a record needs the support of the unifier, Proposition 4.12 cannot be stated faithfully
+   before there is an mgu to take the support of.
