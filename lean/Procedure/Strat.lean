@@ -1011,4 +1011,156 @@ theorem xSysWF_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
 
 end CoalesceProject
 
+/-! ## Imitate -/
+
+section Imitate
+
+variable [DecidableEq (Sigma α)]
+
+/-- The variables of a value read as an application are those of its arguments. -/
+theorem Val.vars_app {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) :
+    Val.vars (fun j => Term.app f hf fun i => ts i j) = ⋃ i, Val.vars (ts i) := by
+  ext p
+  simp only [Val.vars, Set.mem_iUnion, Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion,
+    Finset.mem_univ, true_and]
+  constructor
+  · rintro ⟨j, i, hp⟩
+    exact ⟨i, j, hp⟩
+  · rintro ⟨i, j, hp⟩
+    exact ⟨j, i, hp⟩
+
+variable [Kinds S]
+
+/-- **Imitate keeps a system well formed**: the recipe it records is the public symbol applied to
+the fresh variables its own block introduces, and the constraints of that block cover exactly what
+the constraint it resolved covered. -/
+theorem xSysWF_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} (hpub : Kinds.Pub f) {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j)
+    (h : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    XSysWF (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
+  classical
+  have hXsX : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ ⟨τ, X⟩ := fun i => ne_of_fresh_ded (hXs i)
+  have hXsded : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α)
+      ∈ xDed (List.ofFn fun i => XItem.ded (Xs i) (ts i) : XSystem S α ι) := fun i =>
+    mem_xDed_of_mem (List.mem_ofFn.mpr ⟨i, rfl⟩)
+  -- the recipe the block records, and the fact that the substitution leaves it alone
+  have hMfix : (Term.app f hf fun i => Term.var (Xs i)).subst
+      (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      = Term.app f hf fun i => Term.var (Xs i) := by
+    rw [Term.subst_app]
+    refine congrArg (Term.app f hf) (funext fun i => ?_)
+    rw [Term.subst_var, oneSubst_of_ne _ _ _ (hXsX i)]
+  have hMpub : PubTerm (Term.app f hf fun i => Term.var (Xs i)) := by
+    intro g hg
+    rcases hg.app_inv with rfl | ⟨i, hi⟩
+    · exact hpub
+    · exact pubTerm_var _ g hi
+  have hMleg : ∀ Δ : XSystem S α ι,
+      xDed (List.ofFn fun i => XItem.ded (Xs i) (ts i) : XSystem S α ι) ⊆ xPars Δ ∪ xDed Δ →
+      RecipeIn (xPars Δ ∪ xDed Δ) (Term.app f hf fun i => Term.var (Xs i)) := by
+    intro Δ hΔ
+    refine ⟨hMpub, fun q hq => ?_⟩
+    rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion] at hq
+    obtain ⟨i, -, hq'⟩ := hq
+    rw [Term.varFinset_var, Finset.mem_singleton] at hq'
+    subst hq'
+    exact hΔ (hXsded i)
+  have hXΓ₁ : (⟨τ, X⟩ : Sigma α) ∉ xIntro Γ₁ :=
+    (not_mem_xIntro_of_intro h (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j))
+      (p := ⟨τ, X⟩) (by rw [XItem.intro_ded]; rfl)).1
+  have hXofFn : (⟨τ, X⟩ : Sigma α) ∉
+      xIntro (List.ofFn fun i => XItem.ded (Xs i) (ts i) : XSystem S α ι) := by
+    intro hc
+    obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hc
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+    rw [XItem.intro_ded, Set.mem_singleton_iff] at hp
+    exact hXsX i hp.symm
+  have hres := xSysWF_resolve
+    (B := (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+      [XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))])
+    (M := Term.app f hf fun i => Term.var (Xs i))
+    (F := {p : Sigma α | ∃ i, p = ⟨S.argSort f i, Xs i⟩}) h ?_ ?_ ?_ ?_ ?_
+  · rw [show Γ₁ ++ ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+      [XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))]) ++ Γ₂
+      = Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂ by simp] at hres
+    exact hres
+  · -- the recipe is legal where the block ends
+    refine hMleg _ fun q hq => ?_
+    simp only [xPars_append, xDed_append, Set.mem_union]
+    tauto
+  · -- every item of the block
+    intro B₁ jt B₂ hB
+    rcases exists_split_append hB with ⟨I₁, I₂, hI, hB₁, -⟩ | ⟨J₁, J₂, hJ, hB₁, -⟩
+    · -- one of the fresh constraints
+      rw [List.ofFn_eq_map] at hI
+      obtain ⟨K₁, i, K₂, hK, hK₁, hjt, -⟩ := exists_split_map hI
+      have hiK₁ : i ∉ K₁ := by
+        have hnd := List.nodup_finRange (S.arity f)
+        rw [hK, List.nodup_append] at hnd
+        exact fun hc => hnd.2.2 i hc i (List.mem_cons_self ..) rfl
+      refine ⟨fun p hp => ?_, ?_, ?_⟩
+      · rw [← hjt, XItem.intro_ded, Set.mem_singleton_iff] at hp
+        subst hp
+        rw [hB₁, ← hK₁, xIntro_append]
+        intro hc
+        rcases hc with hc | hc
+        · exact hXs i (by rw [xIntro_append]; exact Or.inl hc)
+        · obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hc
+          obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hit
+          rw [XItem.intro_ded, Set.mem_singleton_iff] at hp'
+          exact hiK₁ (hXsnd i j hp' ▸ hj)
+      · rw [← hjt]
+        simp [XItem.ruleVars]
+      · rw [← hjt]
+        trivial
+    · -- the record the rule writes
+      obtain ⟨rfl, rfl, rfl⟩ := eq_of_singleton_split hJ
+      rw [hB₁, List.append_nil]
+      refine ⟨fun p hp => ?_, by simp [XItem.ruleVars], ?_⟩
+      · rw [XItem.intro_solSo, Set.mem_singleton_iff] at hp
+        subst hp
+        rw [xIntro_append]
+        intro hc
+        rcases hc with hc | hc
+        exacts [hXΓ₁ hc, hXofFn hc]
+      · change RecipeIn (xPars (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            (Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i))) ∪
+          xDed (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            (Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i))))
+          ((Term.app f hf fun i => Term.var (Xs i)).subst
+            (oneSubst X (Term.app f hf fun i => Term.var (Xs i))))
+        rw [xPars_substSo, xDed_substSo, hMfix]
+        refine hMleg _ fun q hq => ?_
+        simp only [xPars_append, xDed_append, Set.mem_union]
+        tauto
+  · -- the block introduces the fresh variables and the one it resolves
+    intro p hp
+    rw [xIntro_append] at hp
+    rcases hp with hp | hp
+    · obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+      rw [XItem.intro_ded, Set.mem_singleton_iff] at hp'
+      exact Or.inr ⟨i, hp'⟩
+    · rw [xIntro_singleton, XItem.intro_solSo] at hp
+      exact Or.inl hp
+  · -- and those are fresh for the whole system
+    rintro p ⟨i, rfl⟩
+    exact hXs i
+  · -- the fresh constraints cover what the resolved one covered
+    rw [Val.vars_app, xCovered_append]
+    refine Set.iUnion_subset fun i => ?_
+    refine fun q hq => Or.inr ?_
+    rw [xCovered_append]
+    exact Or.inl (subset_xCovered_of_mem (List.mem_ofFn.mpr ⟨i, rfl⟩) hq)
+
+end Imitate
+
 end Procedure
