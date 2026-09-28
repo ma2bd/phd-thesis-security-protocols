@@ -1298,12 +1298,13 @@ end Narrows
 
 section NarrowingWF
 
-variable [Kinds S] [DecidableEq (Sigma α)] {ρ : ElemRepl S α} {μ : Subst S α α}
+variable [DecidableEq (Sigma α)] {ρ : ElemRepl S α} {μ : Subst S α α}
   {xs : List (Sigma α)} {l : Term S α (S.resSort ρ.head)}
 
-/-- **The replacement adds no variable the unifier does not already reach.** What it puts in place of
-`t₀` is the rule's right-hand side, whose variables are variables of the left-hand side, which the
-unifier sends inside the variables of `t₀` — and those are variables of the term it replaced in. -/
+/-- **The replacement adds no variable the unifier does not already reach.** What it puts in place
+of `t₀` is the rule's right-hand side, whose variables are variables of the left-hand side, which
+the unifier sends inside the variables of `t₀` — and those are variables of the term it replaced
+in. -/
 theorem imgVars_vars_synReplaces {τ : S.Srt} {t t' : Val S α ι τ}
     (hrep : ∀ i, SynReplaces ρ (t i) (t' i)) (hrvars : ρ.target.varFinset ⊆ l.varFinset)
     (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ) :
@@ -1331,6 +1332,8 @@ theorem imgVars_ruleVars_narrows {it jt : XItem S α ι} (hjt : XItem.Narrows ρ
   | pub w hrep => exact imgVars_vars_synReplaces hrep hrvars hunif
   | know M hrep => exact imgVars_vars_synReplaces hrep hrvars hunif
   | _ => exact fun p hp => absurd hp (by simp [XItem.ruleVars, imgVars])
+
+variable [Kinds S]
 
 /-- **Narrowing keeps a system well formed.** The replacement leaves the constraints alone — that is
 Proposition 4.16 — so the new system covers what the old one covered; and the variables it does
