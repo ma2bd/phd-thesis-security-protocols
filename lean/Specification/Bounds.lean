@@ -114,6 +114,22 @@ theorem subterms_subst [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S α τ)
           true_and]
         exact ⟨i, by simpa using hp⟩
 
+/-- **A node's instance is a node of the instance**: this is the thesis' `st(t)σ ⊆ st(tσ)`. -/
+theorem mem_subterms_subst (σ : Subst S α α) :
+    ∀ {τ : S.Srt} {t : Term S α τ} {q : (υ : S.Srt) × Term S α υ}, q ∈ t.subterms →
+      (⟨q.1, q.2.subst σ⟩ : (υ : S.Srt) × Term S α υ) ∈ (t.subst σ).subterms
+  | _, .var x, q, hq => by
+    obtain rfl : q = ⟨_, Term.var x⟩ := hq
+    exact self_mem_subterms _
+  | _, .app f hf ts, q, hq => by
+    rcases hq with rfl | hq
+    · rw [Term.subst_app]
+      exact self_mem_subterms _
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i, hi⟩ := hq
+      rw [Term.subst_app, subterms_app]
+      exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, mem_subterms_subst σ hi⟩)
+
 /-- **The dag of a substituted term** is no larger than the dag of the term plus the dags of
 the values substituted into it: with sharing, substitution does not multiply. -/
 theorem ncard_subterms_subst [DecidableEq (Sigma α)] {τ : S.Srt} (t : Term S α τ)

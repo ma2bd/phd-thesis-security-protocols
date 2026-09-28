@@ -1100,7 +1100,10 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
             XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)))
   | /-- **Project**: an environment rule meets the constraint, its recipe being legal at the
     constraint's position — the thesis' `maxpar(M), maxar(M) ≤ ar(X)` — and `μ` unifying the two
-    terms. The bindings of `μ`, on its support `xs`, are recorded in `σ`. -/
+    terms. The bindings of `μ`, on its support `xs`, are recorded in `σ`, and `xs` stays inside the
+    variables of the two terms unified: that is §4.1's convention that the unification algorithm
+    "ne crée jamais de variables", which `Preliminaires.exists_unifier_suppIn` says costs nothing,
+    and which §4.3's invariants need. -/
     project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ}
       {f : S.Op} (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
       {μ : Subst S α α} {xs : List (Sigma α)}
@@ -1109,7 +1112,8 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
       (hunif : Val.isubst (diag μ) t
         = Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j))
       (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
-      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+      (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => .app f hf fun i => ts i j)) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
           xRecordsFo xs μ))
@@ -1123,6 +1127,7 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
         ∀ (μ : Subst S α α) (xs : List (Sigma α)),
           FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
           (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) →
+          (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => .app f hf fun i => ts i j)) →
           Val.isubst (diag μ) t ≠ Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j)) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) none
 
@@ -1141,6 +1146,7 @@ theorem XStep.fail' {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
       ∀ (μ : Subst S α α) (xs : List (Sigma α)),
         FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
         (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) →
+        (∀ p ∈ xs, p ∈ Val.vars t' ∪ Val.vars t) →
         Val.isubst (diag μ) t' ≠ Val.isubst (diag μ) t) :
     XStep (Γ₁ ++ XItem.ded X t :: Γ₂) none := by
   subst ht

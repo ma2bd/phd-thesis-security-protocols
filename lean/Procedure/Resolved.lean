@@ -172,13 +172,15 @@ theorem xVarRhs_of_not_xStep (h : ∀ r, ¬ XStep Γ r) : ∀ it ∈ Γ, XItem.V
               XRecipeOpen Γ₁ M ∧ (⟨_, X⟩ : Sigma α) ∉ M.varFinset ∧
                 FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ∧
                 (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) ∧
+                (∀ p ∈ xs, p ∈ Val.vars t' ∪
+                  Val.vars (fun _ => Term.app f hf fun i => us i : Val S α ι _)) ∧
                 Val.isubst (diag μ) t'
                   = Val.isubst (diag μ) fun _ => Term.app f hf fun i => us i
-        · obtain ⟨M, t', μ, xs, hr, hleg, hX, hμ, hsupp, hunif⟩ := hrule
-          exact absurd (XStep.project hf (fun i _ => us i) hr hleg hX hunif hμ hsupp) (h _)
+        · obtain ⟨M, t', μ, xs, hr, hleg, hX, hμ, hsupp, hxs, hunif⟩ := hrule
+          exact absurd (XStep.project hf (fun i _ => us i) hr hleg hX hunif hμ hsupp hxs) (h _)
         · refine absurd (XStep.fail hf hpub (fun i _ => us i)
-            fun M t' hr hleg hX μ xs hμ hsupp hu => ?_) (h _)
-          exact hrule ⟨M, t', μ, xs, hr, hleg, hX, hμ, hsupp, hu⟩
+            fun M t' hr hleg hX μ xs hμ hsupp hxs hu => ?_) (h _)
+          exact hrule ⟨M, t', μ, xs, hr, hleg, hX, hμ, hsupp, hxs, hu⟩
   | _ => trivial
 
 /-- And its constraints cover disjoint variables: otherwise Coalesce applies. -/
