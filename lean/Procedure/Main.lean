@@ -580,7 +580,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
   | /-- **Discard**: a rule of `Φ` whose value is already deducible by a smaller recipe is
     replaced by the equation between the two recipes. -/
     discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
-      (hded : XDed (xFactsSyn (Γ₁ ++ XItem.know M t :: Γ₂)) N t) :
+      (hded : XDed (xFactsSyn (Γ₁ ++ XItem.know M t :: Γ₂)) N t)
+      (hN : XRecipeOpen Γ₁ N) :
       XMainStep R (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
 
 end Rules
