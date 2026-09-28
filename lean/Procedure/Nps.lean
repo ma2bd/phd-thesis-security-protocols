@@ -1,4 +1,5 @@
 import Procedure.Correct
+import Procedure.Resolved
 
 /-!
 # §4.3.1: the non-pre-resolved terms of a system
@@ -445,5 +446,106 @@ theorem xNps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t
     exact valsIn_varImg hunif hxs hold _ h i
 
 end Lemma415
+
+/-! ## `nps` measures the distance to Definition 4.4 -/
+
+section PreResolved
+
+/-- Two distinct items of a list appear in one order or the other. -/
+theorem exists_split {β : Type*} : ∀ {l : List β} {a b : β}, a ∈ l → b ∈ l → a ≠ b →
+    ∃ l₁ l₂ l₃ : List β, l = l₁ ++ a :: (l₂ ++ b :: l₃) ∨ l = l₁ ++ b :: (l₂ ++ a :: l₃)
+  | [], _, _, ha, _, _ => absurd ha (by simp)
+  | c :: t, a, b, ha, hb, hne => by
+    rcases List.mem_cons.mp ha with rfl | ha'
+    · have hb' : b ∈ t := by
+        rcases List.mem_cons.mp hb with rfl | hb'
+        · exact absurd rfl hne
+        · exact hb'
+      obtain ⟨t₁, t₂, ht⟩ := List.append_of_mem hb'
+      exact ⟨[], t₁, t₂, Or.inl (by rw [ht]; simp)⟩
+    · rcases List.mem_cons.mp hb with rfl | hb'
+      · obtain ⟨t₁, t₂, ht⟩ := List.append_of_mem ha'
+        exact ⟨[], t₁, t₂, Or.inr (by rw [ht]; simp)⟩
+      · obtain ⟨l₁, l₂, l₃, h⟩ := exists_split ha' hb' hne
+        rcases h with h | h
+        · exact ⟨c :: l₁, l₂, l₃, Or.inl (by rw [h]; simp)⟩
+        · exact ⟨c :: l₁, l₂, l₃, Or.inr (by rw [h]; simp)⟩
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ : XSystem S α ι}
+
+/-- **A system is pre-resolved exactly when nothing in it is not pre-resolved**, which is the remark
+§4.3.1 opens with: `nps` measures the distance to Definition 4.4. Well-formedness is what rules out
+the one system the thesis' sets rule out by themselves — the same constraint listed twice. -/
+theorem xNps_eq_empty_iff (hwf : XSysWF Γ) : xNps Γ = ∅ ↔ XPreResolved Γ := by
+  constructor
+  · intro hnps
+    have hempty : ∀ q : XVal S α ι, q ∉ xNps Γ := by
+      intro q hq
+      rw [hnps] at hq
+      exact absurd hq (Set.notMem_empty q)
+    refine ⟨?_, ?_⟩
+    · intro it hit
+      cases it with
+      | ded X t =>
+        by_contra hc
+        exact hempty ⟨_, t⟩ (Or.inl ⟨X, hit, fun x hx => hc ⟨x, hx⟩⟩)
+      | _ => trivial
+    · intro Γ₁ Γ₂ Γ₃ it it' hdec
+      have hmem : it ∈ Γ := by
+        rw [hdec]
+        exact List.mem_append_right _ (List.mem_cons_self ..)
+      have hmem' : it' ∈ Γ := by
+        rw [hdec]
+        exact List.mem_append_right _
+          (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
+      rw [Set.disjoint_left]
+      intro p hp hp'
+      cases it with
+      | ded X t =>
+        cases it' with
+        | ded X' t' =>
+          have hvar : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ →
+              ∃ y : α υ, u = fun _ => Term.var y := by
+            intro υ Y u hu
+            by_contra hc
+            exact hempty ⟨υ, u⟩ (Or.inl ⟨Y, hu, fun y hy => hc ⟨y, hy⟩⟩)
+          obtain ⟨x, rfl⟩ := hvar _ _ _ hmem
+          obtain ⟨x', rfl⟩ := hvar _ _ _ hmem'
+          have hx : p = (⟨_, x⟩ : Sigma α) := by
+            simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
+              Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp
+            exact hp
+          have hx' : p = (⟨_, x'⟩ : Sigma α) := by
+            simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
+              Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp'
+            exact hp'
+          obtain ⟨rfl, hxv⟩ := Sigma.mk.injEq .. ▸ hx.symm.trans hx'
+          have hx'' : x = x' := by simpa using hxv
+          subst hx''
+          have hne : X ≠ X' := fun hc =>
+            hwf.bound_ne hdec (p := ⟨_, X⟩) rfl (by rw [XItem.bound, ← hc])
+          exact hempty ⟨_, fun _ => Term.var x⟩ (Or.inr ⟨X, X', hmem, hmem', hne⟩)
+        | _ => simp [XItem.covered] at hp'
+      | _ => simp [XItem.covered] at hp
+  · intro hres
+    ext p
+    simp only [Set.mem_empty_iff_false, iff_false]
+    rintro (⟨X, hmem, hvar⟩ | ⟨X, Y, hX, hY, hne⟩)
+    · obtain ⟨x, hx⟩ := hres.varRhs _ hmem
+      exact hvar x hx
+    · obtain ⟨x, hx⟩ := hres.varRhs _ hX
+      have hxmem : (⟨p.1, x⟩ : Sigma α) ∈ XItem.covered (XItem.ded X p.2) := by
+        rw [XItem.covered, hx]
+        exact Val.mem_vars_of_mem_varFinset (i := Classical.arbitrary ι) (by simp)
+      have hne' : XItem.ded X p.2 ≠ XItem.ded Y p.2 := by
+        intro hc
+        simp only [XItem.ded.injEq] at hc
+        exact hne (eq_of_heq hc.2.1)
+      obtain ⟨Γ₁, Γ₂, Γ₃, h⟩ := exists_split hX hY hne'
+      rcases h with h | h
+      · exact Set.disjoint_left.mp (hres.disj Γ₁ Γ₂ Γ₃ _ _ h) hxmem hxmem
+      · exact Set.disjoint_left.mp (hres.disj Γ₁ Γ₂ Γ₃ _ _ h) hxmem hxmem
+
+end PreResolved
 
 end Procedure
