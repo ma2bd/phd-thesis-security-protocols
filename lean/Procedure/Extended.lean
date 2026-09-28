@@ -885,6 +885,10 @@ end Subst
   · intro hp
     exact ⟨it, rfl, hp⟩
 
+@[simp] theorem xCovered_cons [DecidableEq (Sigma α)] (it : XItem S α ι) (Γ : XSystem S α ι) :
+    xCovered (it :: Γ) = XItem.covered it ∪ xCovered Γ := by
+  rw [show (it :: Γ : XSystem S α ι) = [it] ++ Γ from rfl, xCovered_append, xCovered_singleton]
+
 
 @[simp] theorem xPars_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
     xPars [XItem.pub w t] = {(⟨τ, w⟩ : Sigma α)} := by ext p; simp [xPars, XItem.par]
@@ -1262,6 +1266,7 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) M t)
       (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+      (hcovt : Val.vars t ⊆ xCovered Γ₁)
       (hunif : Val.isubst (diag μ) t
         = Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j))
       (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
@@ -1279,6 +1284,7 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
       (hnorule : ∀ (M : Term S α τ) (t : Val S α ι τ),
         XRule (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) M t →
         XRecipeOpen Γ₁ M → (⟨τ, X⟩ : Sigma α) ∉ M.varFinset →
+        Val.vars t ⊆ xCovered Γ₁ →
         ∀ (μ : Subst S α α) (xs : List (Sigma α)),
           FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
           (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) →
@@ -1300,7 +1306,7 @@ theorem XStep.fail' {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
     (ht : t = fun j => .app f hf fun i => ts i j)
     (hnorule : ∀ (M : Term S α τ) (t' : Val S α ι τ),
       XRule (Γ₁ ++ XItem.ded X t :: Γ₂) M t' → XRecipeOpen Γ₁ M →
-      (⟨τ, X⟩ : Sigma α) ∉ M.varFinset →
+      (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → Val.vars t' ⊆ xCovered Γ₁ →
       ∀ (μ : Subst S α α) (xs : List (Sigma α)),
         FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
         (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) →

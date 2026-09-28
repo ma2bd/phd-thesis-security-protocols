@@ -748,11 +748,115 @@ theorem xSysWF_substSo_of_at_pos {T : XSystem S α ι}
 
 end SubstSoPos
 
+/-! ## Substituting the values, and then both readings -/
+
+section SubstFoPos
+
+variable [Kinds S] [DecidableEq (Sigma α)] {ρ : Subst S α α} {μ : Subst S α α}
+
+/-- **Every position of a system whose values a rule has substituted, checked against the old
+one.** A first-order substitution changes no recipe and nothing a system introduces, so only the
+coverage has to be read after it. -/
+theorem xSysWF_substFo_of_at_pos {T : XSystem S α ι} {μ : Subst S α α}
+    (h : ∀ (T₁ : XSystem S α ι) (it : XItem S α ι) (T₂ : XSystem S α ι), T = T₁ ++ it :: T₂ →
+      (∀ p ∈ XItem.intro it, p ∉ xIntro T₁) ∧
+        imgVars μ (XItem.ruleVars it) ⊆ xCovered (xSubstFo μ T₁) ∧
+        XItem.RecipesOk T₁ it) :
+    XSysWF (xSubstFo μ T) := by
+  refine xSysWF_of_at_pos fun Δ₁ jt Δ₂ hdec => ?_
+  obtain ⟨T₁, it, T₂, hT, rfl, rfl, rfl⟩ := exists_split_substFo hdec
+  obtain ⟨hb, hv, hr⟩ := h T₁ it T₂ hT
+  refine ⟨?_, ?_, XItem.recipesOk_substFo hr⟩
+  · intro p hp
+    rw [XItem.intro_substFo] at hp
+    rw [xIntro_substFo]
+    exact hb p hp
+  · rw [XItem.ruleVars_substFo]
+    exact hv
+
+/-- **Every position of a system whose recipes *and* values a rule has substituted.** -/
+theorem xSysWF_substFo_substSo_of_at_pos {T : XSystem S α ι} {μ : Subst S α α}
+    (h : ∀ (T₁ : XSystem S α ι) (it : XItem S α ι) (T₂ : XSystem S α ι), T = T₁ ++ it :: T₂ →
+      (∀ p ∈ XItem.intro it, p ∉ xIntro T₁) ∧
+        imgVars μ (XItem.ruleVars it) ⊆ imgVars μ (xCovered T₁) ∧
+        XItem.RecipesOk (xSubstSo ρ T₁) (XItem.substSo ρ it)) :
+    XSysWF (xSubstFo μ (xSubstSo ρ T)) := by
+  refine xSysWF_substFo_of_at_pos fun Δ₁ jt Δ₂ hdec => ?_
+  obtain ⟨T₁, it, T₂, hT, rfl, rfl, rfl⟩ := exists_split_substSo hdec
+  obtain ⟨hb, hv, hr⟩ := h T₁ it T₂ hT
+  refine ⟨fun p hp => ?_, ?_, hr⟩
+  · rw [XItem.intro_substSo] at hp
+    rw [xIntro_substSo]
+    exact hb p hp
+  · rw [XItem.ruleVars_substSo, xCovered_substFo, xCovered_substSo]
+    exact hv
+
+end SubstFoPos
+
 /-! ## The shape of a pre-resolution step -/
 
 section Resolve
 
 variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **The recipes of one item, after a pre-resolution step's substitution.** A recipe legal where
+the step's constraint still stood is legal after it, because the substitution replaces the variable
+that constraint introduced by a recipe legal in its place. -/
+theorem recipesOk_substSo_of_resolve {P P' : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {M : Term S α τ} {jt : XItem S α ι}
+    (hsub : xPars P ∪ xDed P ⊆ (xPars P' ∪ xDed P') ∪ {(⟨τ, X⟩ : Sigma α)})
+    (hXM : (⟨τ, X⟩ : Sigma α) ∈ xPars P ∪ xDed P → RecipeIn (xPars P' ∪ xDed P') M)
+    (hjt : (⟨τ, X⟩ : Sigma α) ∉ XItem.intro jt) (hr : XItem.RecipesOk P jt) :
+    XItem.RecipesOk (xSubstSo (oneSubst X M) P') (XItem.substSo (oneSubst X M) jt) := by
+  have hleg : ∀ V : Set (Sigma α), xPars P' ∪ xDed P' ⊆ V →
+      ∀ p ∈ xPars P ∪ xDed P, RecipeIn V (oneSubst X M p.1 p.2) := by
+    intro V hV p hp
+    by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
+    · have hXmem : (⟨τ, X⟩ : Sigma α) ∈ xPars P ∪ xDed P := by rw [← hpX]; exact hp
+      subst hpX
+      dsimp only
+      rw [oneSubst_self]
+      exact RecipeIn.mono hV (hXM hXmem)
+    · rw [oneSubst_of_ne _ _ _ (fun hc => hpX (by rw [← hc]))]
+      refine ⟨pubTerm_var _, fun q hq => ?_⟩
+      rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hq
+      subst hq
+      rcases hsub hp with hp' | hp'
+      · exact hV hp'
+      · exact absurd (Set.mem_singleton_iff.mp hp') hpX
+  cases jt with
+  | know N u =>
+    change RecipeIn (xPars (xSubstSo (oneSubst X M) P') ∪ xDed (xSubstSo (oneSubst X M) P'))
+      (N.subst (oneSubst X M))
+    rw [xPars_substSo, xDed_substSo]
+    exact hr.subst' (hleg _ subset_rfl)
+  | solSo Y N =>
+    change RecipeIn (xPars (xSubstSo (oneSubst X M) P') ∪ xDed (xSubstSo (oneSubst X M) P'))
+      (N.subst (oneSubst X M))
+    rw [xPars_substSo, xDed_substSo]
+    exact hr.subst' (hleg _ subset_rfl)
+  | eqn Zs N₁ N₂ =>
+    have hZ : ∀ p ∈ (xPars P ∪ xDed P) ∪ {q : Sigma α | q ∈ Zs},
+        RecipeIn ((xPars P' ∪ xDed P') ∪ {q : Sigma α | q ∈ Zs}) (oneSubst X M p.1 p.2) := by
+      intro p hp
+      rcases hp with hp | hp
+      · exact hleg _ Set.subset_union_left p hp
+      · have hpX : p ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hjt (by rw [← hc]; exact hp)
+        rw [oneSubst_of_ne _ _ _ (fun hc => hpX (by rw [← hc]))]
+        refine ⟨pubTerm_var _, fun q hq => ?_⟩
+        rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hq
+        subst hq
+        exact Or.inr hp
+    exact ⟨by
+      change RecipeIn ((xPars (xSubstSo (oneSubst X M) P') ∪
+        xDed (xSubstSo (oneSubst X M) P')) ∪ {q : Sigma α | q ∈ Zs}) (N₁.subst (oneSubst X M))
+      rw [xPars_substSo, xDed_substSo]
+      exact hr.1.subst' hZ, by
+      change RecipeIn ((xPars (xSubstSo (oneSubst X M) P') ∪
+        xDed (xSubstSo (oneSubst X M) P')) ∪ {q : Sigma α | q ∈ Zs}) (N₂.subst (oneSubst X M))
+      rw [xPars_substSo, xDed_substSo]
+      exact hr.2.subst' hZ⟩
+  | _ => trivial
 
 /-- **A pre-resolution step keeps a system well formed.** The constraint on `X` becomes a block that
 records a recipe `M` for it — `Coalesce` the earlier constraint's variable, `Imitate` the public
@@ -775,63 +879,6 @@ theorem xSysWF_resolve {Δ₁ Γ₃ B : XSystem S α ι} {τ : S.Srt} {X : α τ
   classical
   obtain ⟨hXΔ₁, hXΓ₃⟩ := not_mem_xIntro_of_intro h (it := XItem.ded X t) (p := ⟨τ, X⟩)
     (by rw [XItem.intro_ded]; rfl)
-  -- the recipes of one item, substituted and read in the new system
-  have key : ∀ (P P' : XSystem S α ι) (jt : XItem S α ι),
-      xPars P ∪ xDed P ⊆ (xPars P' ∪ xDed P') ∪ {(⟨τ, X⟩ : Sigma α)} →
-      ((⟨τ, X⟩ : Sigma α) ∈ xPars P ∪ xDed P →
-        RecipeIn (xPars P' ∪ xDed P') M) →
-      (⟨τ, X⟩ : Sigma α) ∉ XItem.intro jt → XItem.RecipesOk P jt →
-      XItem.RecipesOk (xSubstSo (oneSubst X M) P') (XItem.substSo (oneSubst X M) jt) := by
-    intro P P' jt hsub hXM hjt hr
-    have hleg : ∀ V : Set (Sigma α), xPars P' ∪ xDed P' ⊆ V →
-        ∀ p ∈ xPars P ∪ xDed P, RecipeIn V (oneSubst X M p.1 p.2) := by
-      intro V hV p hp
-      by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
-      · have hXmem : (⟨τ, X⟩ : Sigma α) ∈ xPars P ∪ xDed P := by rw [← hpX]; exact hp
-        subst hpX
-        dsimp only
-        rw [oneSubst_self]
-        exact RecipeIn.mono hV (hXM hXmem)
-      · rw [oneSubst_of_ne _ _ _ (fun hc => hpX (by rw [← hc]))]
-        refine ⟨pubTerm_var _, fun q hq => ?_⟩
-        rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hq
-        subst hq
-        rcases hsub hp with hp' | hp'
-        · exact hV hp'
-        · exact absurd (Set.mem_singleton_iff.mp hp') hpX
-    cases jt with
-    | know N u =>
-      change RecipeIn (xPars (xSubstSo (oneSubst X M) P') ∪ xDed (xSubstSo (oneSubst X M) P'))
-        (N.subst (oneSubst X M))
-      rw [xPars_substSo, xDed_substSo]
-      exact hr.subst' (hleg _ subset_rfl)
-    | solSo Y N =>
-      change RecipeIn (xPars (xSubstSo (oneSubst X M) P') ∪ xDed (xSubstSo (oneSubst X M) P'))
-        (N.subst (oneSubst X M))
-      rw [xPars_substSo, xDed_substSo]
-      exact hr.subst' (hleg _ subset_rfl)
-    | eqn Zs N₁ N₂ =>
-      have hZ : ∀ p ∈ (xPars P ∪ xDed P) ∪ {q : Sigma α | q ∈ Zs},
-          RecipeIn ((xPars P' ∪ xDed P') ∪ {q : Sigma α | q ∈ Zs}) (oneSubst X M p.1 p.2) := by
-        intro p hp
-        rcases hp with hp | hp
-        · exact hleg _ Set.subset_union_left p hp
-        · have hpX : p ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hjt (by rw [← hc]; exact hp)
-          rw [oneSubst_of_ne _ _ _ (fun hc => hpX (by rw [← hc]))]
-          refine ⟨pubTerm_var _, fun q hq => ?_⟩
-          rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hq
-          subst hq
-          exact Or.inr hp
-      exact ⟨by
-        change RecipeIn ((xPars (xSubstSo (oneSubst X M) P') ∪
-          xDed (xSubstSo (oneSubst X M) P')) ∪ {q : Sigma α | q ∈ Zs}) (N₁.subst (oneSubst X M))
-        rw [xPars_substSo, xDed_substSo]
-        exact hr.1.subst' hZ, by
-        change RecipeIn ((xPars (xSubstSo (oneSubst X M) P') ∪
-          xDed (xSubstSo (oneSubst X M) P')) ∪ {q : Sigma α | q ∈ Zs}) (N₂.subst (oneSubst X M))
-        rw [xPars_substSo, xDed_substSo]
-        exact hr.2.subst' hZ⟩
-    | _ => trivial
   rw [List.append_assoc]
   refine xSysWF_substSo_of_at_pos fun T₁ it T₂ hT => ?_
   rcases exists_split_append hT with ⟨A₁, A₂, hA, hT₁, -⟩ | ⟨B₁, B₂, hB', hT₁, -⟩
@@ -850,7 +897,8 @@ theorem xSysWF_resolve {Δ₁ Γ₃ B : XSystem S α ι} {τ : S.Srt} {X : α τ
       · exact List.mem_map.mpr (by
           obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp (xDed_subset_xBound _ hc)
           exact ⟨jt, hA₁ hjt, heq⟩)
-    refine ⟨hb, hv, key A₁ A₁ it Set.subset_union_left (fun hc => absurd hc hXA₁) ?_ hr⟩
+    refine ⟨hb, hv, recipesOk_substSo_of_resolve Set.subset_union_left
+      (fun hc => absurd hc hXA₁) ?_ hr⟩
     exact fun hc => h.intro_ne (Γ₁ := A₁) (Γ₂ := A₂) (Γ₃ := Γ₃) (it := it)
       (it' := XItem.ded X t) (by rw [hA]; simp) hc (by rw [XItem.intro_ded]; rfl)
   · rw [hT₁]
@@ -885,7 +933,8 @@ theorem xSysWF_resolve {Δ₁ Γ₃ B : XSystem S α ι} {τ : S.Srt} {X : α τ
           exact hq'
         simp only [xCovered_append, xCovered_singleton, XItem.covered, Set.mem_union] at hv' ⊢
         tauto
-      · refine key (Δ₁ ++ [XItem.ded X t] ++ D₁) (Δ₁ ++ (B ++ D₁)) it ?_ (fun _ => ?_) ?_ hr
+      · refine recipesOk_substSo_of_resolve (P := Δ₁ ++ [XItem.ded X t] ++ D₁)
+          (P' := Δ₁ ++ (B ++ D₁)) ?_ (fun _ => ?_) ?_ hr
         · intro p hp
           simp only [xPars_append, xDed_append, xPars_ded, xDed_ded, Set.union_empty,
             Set.mem_union, Set.mem_singleton_iff] at hp ⊢
@@ -903,7 +952,28 @@ end Resolve
 
 section CoalesceProject
 
-variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
+variable [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **Instantiating transfers coverage along a unifier**: what the unifier does to the variables of
+one of the two terms it unified, it does inside the variables of the other. -/
+theorem imgVars_of_unif {τ : S.Srt} {u v : Val S α ι τ} {V : Set (Sigma α)}
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v) (hcov : Val.vars u ⊆ V) :
+    imgVars μ (Val.vars v) ⊆ imgVars μ V := by
+  intro p hp
+  obtain ⟨x, hx, hp'⟩ := Set.mem_iUnion₂.mp hp
+  obtain ⟨i, hxi⟩ := Set.mem_iUnion.mp hx
+  have h1 : p ∈ ((v i).subst μ).varFinset := by
+    rw [Term.varFinset_subst]
+    exact Finset.mem_biUnion.mpr ⟨x, Finset.mem_coe.mp hxi, Finset.mem_coe.mp hp'⟩
+  have h2 : (v i).subst μ = (u i).subst μ := by
+    have h3 := congrFun hunif i
+    rw [isubst_diag_apply, isubst_diag_apply] at h3
+    exact h3.symm
+  rw [h2, Term.varFinset_subst] at h1
+  obtain ⟨y, hy, hpy⟩ := Finset.mem_biUnion.mp h1
+  exact Set.mem_iUnion₂.mpr ⟨y, hcov (Val.mem_vars_of_mem_varFinset hy), Finset.mem_coe.mpr hpy⟩
+
+variable [Kinds S]
 
 /-- **Coalesce keeps a system well formed**: the recipe it records for the constraint it resolves is
 the earlier constraint's own variable. -/
@@ -956,58 +1026,103 @@ theorem xSysWF_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁
   · rw [xCovered_append]
     exact fun p hp => Or.inl (subset_xCovered_of_mem hX₁ hp)
 
-/-- **Project keeps a system well formed**: the recipe it records is the environment rule's own,
-legal at the constraint's position by the rule's side condition. -/
-theorem xSysWF_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
-    {M : Term S α τ} (h : XSysWF (Γ₁ ++ XItem.ded X t :: Γ₂)) (hleg : XRecipeOpen Γ₁ M)
-    (hcov : Val.vars t ⊆ xCovered Γ₁) (hnd : xs.Nodup)
-    (hfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t :: Γ₂)) :
+/-- **Project keeps a system well formed.** The constraint it resolves becomes a record of the
+environment rule's recipe, legal at that constraint's position; the coverage the constraint provided
+is recovered through the unifier, which is why the condition is read *after* the substitution — the
+rule's own value is covered before the step, and the unifier identifies the two. -/
+theorem xSysWF_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {v : Val S α ι τ}
+    {M : Term S α τ} (h : XSysWF (Γ₁ ++ XItem.ded X v :: Γ₂)) (hleg : XRecipeOpen Γ₁ M)
+    (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hcov : imgVars μ (Val.vars v) ⊆ imgVars μ (xCovered Γ₁)) (hnd : xs.Nodup)
+    (hfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X v :: Γ₂)) :
     XSysWF (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
       xRecordsFo xs μ) := by
-  have hM : RecipeIn (xPars (Γ₁ ++ [XItem.solSo X M]) ∪ xDed (Γ₁ ++ [XItem.solSo X M])) M := by
-    refine RecipeIn.mono ?_ hleg
-    intro q hq
-    rw [xPars_append, xDed_append]
-    rcases hq with hq | hq
-    · exact Or.inl (Or.inl hq)
-    · exact Or.inr (Or.inl hq)
-  have hres := xSysWF_resolve (B := [XItem.solSo X M]) (F := ∅) h hM ?_ ?_
-    (fun p hp => absurd hp (Set.notMem_empty p)) ?_
-  · have hlist : Γ₁ ++ [XItem.solSo X M] ++ Γ₂ = Γ₁ ++ XItem.solSo X M :: Γ₂ := by simp
-    rw [hlist] at hres
-    refine (hres.substFo μ).append_records hnd fun p hp hc => ?_
-    rw [xIntro_substFo, xIntro_substSo] at hc
-    refine hfresh p hp ?_
-    simp only [xIntro_append, xIntro_cons, XItem.intro_solSo, XItem.intro_ded,
-      Set.mem_union] at hc ⊢
-    exact hc
-  · intro B₁ jt B₂ hB
-    obtain ⟨rfl, rfl, rfl⟩ := eq_of_singleton_split hB
-    rw [List.append_nil]
-    refine ⟨fun p hp => ?_, by simp [XItem.ruleVars], ?_⟩
-    · rw [XItem.intro_solSo, Set.mem_singleton_iff] at hp
-      subst hp
-      exact (not_mem_xIntro_of_intro h (it := XItem.ded X t) (p := ⟨τ, X⟩)
-        (by rw [XItem.intro_ded]; rfl)).1
-    · change RecipeIn (xPars (xSubstSo (oneSubst X M) Γ₁) ∪ xDed (xSubstSo (oneSubst X M) Γ₁))
-        (M.subst (oneSubst X M))
-      rw [xPars_substSo, xDed_substSo]
-      refine hleg.subst' fun q hq => ?_
-      by_cases hqX : q = (⟨τ, X⟩ : Sigma α)
-      · exact absurd (hqX ▸ hq) (fun hc => (not_mem_xIntro_of_intro h (it := XItem.ded X t)
-          (p := ⟨τ, X⟩) (by rw [XItem.intro_ded]; rfl)).1
-          (by
-            rcases hc with hc | hc
-            · exact xBound_subset_xIntro _ (xPars_subset_xBound _ hc)
-            · exact xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-      · rw [oneSubst_of_ne _ _ _ (fun hc => hqX (by rw [← hc]))]
-        refine ⟨pubTerm_var _, fun r hr => ?_⟩
-        rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hr
-        subst hr
-        exact hq
-  · simp
-  · rw [xCovered_append]
-    exact fun p hp => Or.inl (hcov hp)
+  classical
+  obtain ⟨hXΓ₁, hXΓ₂⟩ := not_mem_xIntro_of_intro h (it := XItem.ded X v) (p := ⟨τ, X⟩)
+    (by rw [XItem.intro_ded]; rfl)
+  have hMfix : M.subst (oneSubst X M) = M :=
+    Term.subst_eq_self_of_eq_var fun p hp =>
+      oneSubst_of_ne _ _ _ (fun hc => hX (by rw [← hc]; exact hp))
+  have hXnot : ∀ P : XSystem S α ι, (⟨τ, X⟩ : Sigma α) ∉ xIntro P →
+      (⟨τ, X⟩ : Sigma α) ∉ xPars P ∪ xDed P := by
+    intro P hP hc
+    rcases hc with hc | hc
+    · exact hP (xBound_subset_xIntro _ (xPars_subset_xBound _ hc))
+    · exact hP (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))
+  have hintroeq : ∀ Δ : XSystem S α ι,
+      xIntro (Γ₁ ++ XItem.solSo X M :: Δ) = xIntro (Γ₁ ++ XItem.ded X v :: Δ) := by
+    intro Δ
+    simp only [xIntro_append, xIntro_cons, XItem.intro_solSo, XItem.intro_ded]
+  refine XSysWF.append_records (xSysWF_substFo_substSo_of_at_pos fun T₁ it T₂ hT => ?_) hnd
+    fun p hp hc => ?_
+  · rcases exists_split_append hT with ⟨A₁, A₂, hA, hT₁, -⟩ | ⟨B₁, B₂, hB, hT₁, -⟩
+    · -- an item before the constraint the rule resolves
+      rw [hT₁]
+      obtain ⟨hb, hv, hr⟩ := h.at_pos (Γ₁ := A₁) (it := it)
+        (Γ₂ := A₂ ++ XItem.ded X v :: Γ₂) (by rw [hA]; simp)
+      have hXA₁ : (⟨τ, X⟩ : Sigma α) ∉ xPars A₁ ∪ xDed A₁ := by
+        refine hXnot A₁ fun hcA => hXΓ₁ ?_
+        rw [hA, xIntro_append, xIntro_cons]
+        exact Or.inl hcA
+      refine ⟨hb, imgVars_mono hv, recipesOk_substSo_of_resolve Set.subset_union_left
+        (fun hcX => absurd hcX hXA₁) ?_ hr⟩
+      exact fun hcX => h.intro_ne (Γ₁ := A₁) (Γ₂ := A₂) (Γ₃ := Γ₂) (it := it)
+        (it' := XItem.ded X v) (by rw [hA]; simp) hcX (by rw [XItem.intro_ded]; rfl)
+    · cases B₁ with
+      | nil =>
+        -- the record the rule writes
+        rw [List.nil_append, List.cons.injEq] at hB
+        obtain ⟨rfl, rfl⟩ := hB
+        rw [hT₁, List.append_nil]
+        refine ⟨fun p hp => ?_, fun p hp => absurd hp (by simp [XItem.ruleVars, imgVars]), ?_⟩
+        · rw [XItem.intro_solSo, Set.mem_singleton_iff] at hp
+          subst hp
+          exact hXΓ₁
+        · change RecipeIn (xPars (xSubstSo (oneSubst X M) Γ₁) ∪
+            xDed (xSubstSo (oneSubst X M) Γ₁)) (M.subst (oneSubst X M))
+          rw [xPars_substSo, xDed_substSo, hMfix]
+          exact hleg
+      | cons b B₁' =>
+        rw [List.cons_append, List.cons.injEq] at hB
+        obtain ⟨rfl, hB'⟩ := hB
+        rw [hT₁]
+        obtain ⟨hb, hv, hr⟩ := h.at_pos (Γ₁ := Γ₁ ++ XItem.ded X v :: B₁') (it := it)
+          (Γ₂ := B₂) (by rw [hB']; simp)
+        refine ⟨fun p hp => by rw [hintroeq]; exact hb p hp, fun p hp => ?_, ?_⟩
+        · obtain ⟨y, hy, hp'⟩ := Set.mem_iUnion₂.mp hp
+          have hy' := hv hy
+          rw [xCovered_append, xCovered_cons] at hy'
+          have hgoal : ∀ z ∈ xCovered (Γ₁ ++ XItem.solSo X M :: B₁'),
+              p ∈ imgVars μ (xCovered (Γ₁ ++ XItem.solSo X M :: B₁')) →
+              p ∈ imgVars μ (xCovered (Γ₁ ++ XItem.solSo X M :: B₁')) := fun _ _ hz => hz
+          rcases hy' with hy' | hy'
+          · exact Set.mem_iUnion₂.mpr ⟨y, by
+              rw [xCovered_append]
+              exact Or.inl hy', hp'⟩
+          · rcases hy' with hy' | hy'
+            · have hpc := hcov (Set.mem_iUnion₂.mpr ⟨y, hy', hp'⟩)
+              refine imgVars_mono (fun z hz => ?_) hpc
+              rw [xCovered_append]
+              exact Or.inl hz
+            · exact Set.mem_iUnion₂.mpr ⟨y, by
+                rw [xCovered_append, xCovered_cons]
+                exact Or.inr (Or.inr hy'), hp'⟩
+        · refine recipesOk_substSo_of_resolve (P := Γ₁ ++ XItem.ded X v :: B₁')
+            (P' := Γ₁ ++ XItem.solSo X M :: B₁') ?_ (fun _ => ?_) ?_ hr
+          · intro p hp
+            rw [show (XItem.ded X v :: B₁' : XSystem S α ι) = [XItem.ded X v] ++ B₁' from rfl]
+              at hp
+            rw [show (XItem.solSo X M :: B₁' : XSystem S α ι) = [XItem.solSo X M] ++ B₁' from rfl]
+            simp only [xPars_append, xDed_append, xPars_ded, xDed_ded, xPars_solSo, xDed_solSo,
+              Set.empty_union, Set.mem_union, Set.mem_singleton_iff] at hp ⊢
+            tauto
+          · refine RecipeIn.mono (fun p hp => ?_) hleg
+            simp only [xPars_append, xDed_append, Set.mem_union] at hp ⊢
+            tauto
+          · exact fun hcX => h.intro_ne (Γ₁ := Γ₁) (Γ₂ := B₁') (Γ₃ := B₂)
+              (it := XItem.ded X v) (it' := it) (by rw [hB']) (by rw [XItem.intro_ded]; rfl) hcX
+  · rw [xIntro_substFo, xIntro_substSo, hintroeq] at hc
+    exact hfresh p hp hc
 
 end CoalesceProject
 
@@ -1271,26 +1386,6 @@ variable [Kinds S]
 theorem XItem.recipesOk_narrows {P : XSystem S α ι} {it jt : XItem S α ι}
     (h : XItem.Narrows ρ it jt) (hr : XItem.RecipesOk P it) : XItem.RecipesOk P jt := by
   cases h <;> exact hr
-
-/-- **Every position of a system whose values a rule has substituted, checked against the old
-one.** A first-order substitution changes no recipe and nothing a system introduces, so only the
-coverage has to be read after it. -/
-theorem xSysWF_substFo_of_at_pos {T : XSystem S α ι} {μ : Subst S α α}
-    (h : ∀ (T₁ : XSystem S α ι) (it : XItem S α ι) (T₂ : XSystem S α ι), T = T₁ ++ it :: T₂ →
-      (∀ p ∈ XItem.intro it, p ∉ xIntro T₁) ∧
-        imgVars μ (XItem.ruleVars it) ⊆ xCovered (xSubstFo μ T₁) ∧
-        XItem.RecipesOk T₁ it) :
-    XSysWF (xSubstFo μ T) := by
-  refine xSysWF_of_at_pos fun Δ₁ jt Δ₂ hdec => ?_
-  obtain ⟨T₁, it, T₂, hT, rfl, rfl, rfl⟩ := exists_split_substFo hdec
-  obtain ⟨hb, hv, hr⟩ := h T₁ it T₂ hT
-  refine ⟨?_, ?_, XItem.recipesOk_substFo hr⟩
-  · intro p hp
-    rw [XItem.intro_substFo] at hp
-    rw [xIntro_substFo]
-    exact hb p hp
-  · rw [XItem.ruleVars_substFo]
-    exact hv
 
 end Narrows
 

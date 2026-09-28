@@ -786,7 +786,7 @@ theorem xNpsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
       cases h with
       | coalesce hne => exact xNpsOk_coalesce ih
       | imitate hf hpub Xs ts hXs => exact xNpsOk_imitate ih
-      | project hf ts hrule hleg hX hunif hμ hsupp hxs =>
+      | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs =>
         exact xNpsOk_project hunif hsupp hxs ih
     | main h =>
       cases h with
