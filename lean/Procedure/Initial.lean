@@ -424,4 +424,90 @@ theorem xSol_true_iff_false {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst 
 
 end Weak
 
+/-! ## Changing the recipes along the equations (Lemma 4.11(3))
+
+The last part of Lemma 4.11 replaces the recipes of a weak solution by any `θ'` the equations
+relate them to, keeping the first-order part. Over an initial system the only conditions that
+mention the recipes are the deduction constraints, and there Lemma 4.3 does the work: `≐_Ψ`-related
+recipes evaluate to `=ᴱ`-equal values as soon as the equations are valid in the frame.
+
+The one condition the thesis leaves to its "substitution bien formée" has to be stated here: `≐_Ψ`
+does not by itself respect the arity of a recipe, so the legality of `θ'` at each constraint is a
+hypothesis (`hleg`). -/
+
+section Equations
+
+/-- The environment rules of an initial system do not depend on the recipes: it has none but the
+frame's. -/
+theorem xFacts_ofCSystem_congr (Γ : CSystem S α ι) (rc rc' : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    xFacts rc lv (ofCSystem Γ) = xFacts rc' lv (ofCSystem Γ) := by
+  have hmap : (ofCSystem Γ).map (XItem.fact rc lv) = (ofCSystem Γ).map (XItem.fact rc' lv) := by
+    rw [ofCSystem, List.map_map, List.map_map]
+    refine List.map_congr_left fun it _ => ?_
+    cases it <;> rfl
+  ext F
+  rw [xFacts, xFacts, Set.mem_ofPred_eq, Set.mem_ofPred_eq, hmap]
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **Lemma 4.11(3)** over an initial system: a `θ'` the equations relate to the recipes of a weak
+solution is itself the recipe part of one, the first-order part unchanged. -/
+theorem xSatBy_of_xEqv {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) {θ' : Subst S α α}
+    {Ψ : XSystem S α ι}
+    (hvalid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), XItem.eqn Zs M N ∈ Ψ →
+      Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (xEval (ofCSystem Γ₀) lv N))
+    (hfresh : ∀ Zs ∈ xBinders Ψ, FrameFresh (ofCSystem Γ₀) lv Zs)
+    (hlink : ∀ (υ : S.Srt) (x : α υ), (⟨υ, x⟩ : Sigma α) ∈ csDed Γ₀ → XEqv Ψ (θ' υ x) (rc υ x))
+    (hleg : ∀ (Γ Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ ++ Item.ded x :: Δ →
+      Recipe Γ (θ' υ x))
+    (h : XSatBy E R true rc lv (ofCSystem Γ₀)) :
+    XSatBy E R true θ' lv (ofCSystem Γ₀) := by
+  have hfacts : xFacts θ' lv (ofCSystem Γ₀) = xFacts rc lv (ofCSystem Γ₀) :=
+    xFacts_ofCSystem_congr Γ₀ θ' rc lv
+  have key : ∀ (Δ Γ : CSystem S α ι), Γ₀ = Γ ++ Δ →
+      XRunsFrom E R true θ' lv (ofCSystem Γ₀) (ofCSystem Γ) (ofCSystem Δ) := by
+    intro Δ
+    induction Δ with
+    | nil => exact fun _ _ => trivial
+    | cons it Δ ih =>
+      intro Γ hdec
+      have hmap : ofCSystem Γ₀ = ofCSystem Γ ++ ofItem it :: ofCSystem Δ := by
+        rw [hdec]
+        simp [ofCSystem]
+      have hold : XItemOk E R true rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) :=
+        h.ok_of_eq hmap
+      refine ⟨?_, ?_⟩
+      · cases it with
+        | pub w t => exact trivial
+        | @ded υ x =>
+          have hmemΓ₀ : Item.ded x ∈ Γ₀ := by
+            rw [hdec]
+            exact List.mem_append.mpr (Or.inr (List.mem_cons_self ..))
+          have hxded : (⟨υ, x⟩ : Sigma α) ∈ csDed Γ₀ :=
+            List.mem_map.mpr ⟨Item.ded x, hmemΓ₀, rfl⟩
+          have hrec : Recipe Γ (θ' υ x) := hleg Γ Δ υ x hdec
+          have hrec₀ : XRecipe (ofCSystem Γ₀) (θ' υ x) := ⟨hrec.1, by
+            rw [xPars_ofCSystem, hdec]
+            exact hrec.2.trans (by simp only [csPars_append]; exact Set.subset_union_left)⟩
+          obtain ⟨u, hded, heq⟩ := hold.2
+          have hu : u = xEval (ofCSystem Γ₀) lv (rc υ x) :=
+            xDed_eq_xEval (xNoKnow_ofCSystem Γ₀) (xFrameFun_ofCSystem hwf) hded
+          refine ⟨⟨hrec.1, by rw [xPars_ofCSystem]; exact hrec.2⟩,
+            xEval (ofCSystem Γ₀) lv (θ' υ x), ?_, ?_⟩
+          · rw [hfacts]
+            exact xDed_xEval hrec₀
+          · refine Val.Eqv.trans (xEval_eqv hfresh hvalid (hlink υ x hxded)) ?_
+            rw [← hu]
+            exact heq
+        | eq u v => exact hold
+        | neq u v => exact hold
+      · have h2 := ih (Γ ++ [it]) (by rw [hdec]; simp)
+        rwa [show ofCSystem (Γ ++ [it]) = ofCSystem Γ ++ [ofItem it] from by simp [ofCSystem]] at h2
+  have h0 := key Γ₀ [] (by simp)
+  simpa [XSatBy, ofCSystem] using h0
+
+end Equations
+
 end Procedure
