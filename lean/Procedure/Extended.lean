@@ -869,6 +869,23 @@ end Subst
 
 /-! ## Singleton systems -/
 
+@[simp] theorem xIntro_singleton (it : XItem S α ι) : xIntro [it] = XItem.intro it := by
+  rw [show ([it] : XSystem S α ι) = it :: [] from rfl, xIntro_cons, xIntro_nil, Set.union_empty]
+
+@[simp] theorem xCovered_nil [DecidableEq (Sigma α)] :
+    xCovered ([] : XSystem S α ι) = ∅ := by ext p; simp [xCovered]
+
+@[simp] theorem xCovered_singleton [DecidableEq (Sigma α)] (it : XItem S α ι) :
+    xCovered [it] = XItem.covered it := by
+  ext p
+  simp only [xCovered, Set.mem_iUnion, List.mem_singleton, exists_prop]
+  constructor
+  · rintro ⟨jt, rfl, hp⟩
+    exact hp
+  · intro hp
+    exact ⟨it, rfl, hp⟩
+
+
 @[simp] theorem xPars_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
     xPars [XItem.pub w t] = {(⟨τ, w⟩ : Sigma α)} := by ext p; simp [xPars, XItem.par]
 
