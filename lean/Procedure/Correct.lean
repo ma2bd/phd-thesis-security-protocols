@@ -889,23 +889,20 @@ decomposition put there. At the `lᵢ` this is the `Φ₀`-correctness of the ru
 together with the unifier; at the `yᵢ` it is the step's own fresh constraints, read through
 `xEval_of_xDed`. -/
 theorem context_agree {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
-    {Ys : (p : Sigma α) → α p.1} {rcp σ : Subst S α α} {tv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp σ : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
     (hfa : ∀ F ∈ xFacts rc lv (Γ₁ ++ Γ₂), Val.Eqv E (xEval (ofCSystem Γ₀) lv F.2.1) F.2.2)
     (hrc : RcOk rc (Γ₁ ++ Γ₂))
-    (hrules : ∀ p ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp p.1 p.2) (tv p.1 p.2))
-    (htv : ∀ p ∈ d.ls, Val.Eqv E (Val.isubst lv (tv p.1 p.2)) (dsubst lv (d.args p.1 p.2)))
-    (hys : ∀ p ∈ d.ys, ∃ u, XDed (xFacts rc lv (Γ₁ ++ Γ₂)) (rc p.1 (Ys p)) u ∧
-      Val.Eqv E u (dsubst lv (d.args p.1 p.2)))
-    (hfresh : ∀ p ∈ d.ys ++ d.zs, rcp p.1 p.2 = .var (Ys p))
-    (hsame : ∀ p ∈ d.ls ++ d.ys, σ p.1 p.2 = rcp p.1 p.2) :
-    ∀ p ∈ d.ls ++ d.ys, Val.Eqv E
-      (compFo (Subst.comp σ rc) (xFrame (ofCSystem Γ₀) lv) p.1 p.2)
-      (dsubst lv (d.args p.1 p.2)) := by
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (htv : ∀ q ∈ d.ls, Val.Eqv E (Val.isubst lv (tv q.1 q.2)) (dsubst lv q.2))
+    (hys : ∀ q ∈ d.ys, ∃ u, XDed (xFacts rc lv (Γ₁ ++ Γ₂)) (rc q.1 (Ys q)) u ∧
+      Val.Eqv E u (dsubst lv q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, σ q.1 q.2 = rcp q.1 q.2) :
+    ∀ q ∈ d.ls ++ d.ys, Val.Eqv E
+      (xEval (ofCSystem Γ₀) lv ((σ q.1 q.2).subst rc)) (dsubst lv q.2) := by
   intro p hp
-  have hvs : compFo (Subst.comp σ rc) (xFrame (ofCSystem Γ₀) lv) p.1 p.2
-      = xEval (ofCSystem Γ₀) lv ((σ p.1 p.2).subst rc) := rfl
-  rw [hvs]
   rcases List.mem_append.mp hp with hp' | hp'
   · rw [hsame p (List.mem_append.mpr (Or.inl hp'))]
     exact Val.Eqv.trans (hfa _ (context_fact_of_mem_ls hrc hrules hp')) (htv p hp')
@@ -914,19 +911,133 @@ theorem context_agree {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term 
     obtain ⟨u, hu, heqv⟩ := hys p hp'
     exact Val.Eqv.trans (xEval_of_xDed hfa hu) heqv
 
+/-- **Context-1 preserves the invariant.** Everything is as for `Context-2`, with one addition: the
+rule the step adds to `Φ` is `Φ₀`-correct, by the same computation that made it redundant. That is
+what `XReach.step'` is for — the fact is not inherited from the old system, it is correct on its
+own. -/
+theorem xReach_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} {zc : Subst S α α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hproper : d.Proper)
+    (hrvars : ↑r.varFinset ⊆ d.lsVars)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
+    (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hreach : XReach E R Γ₀ (Γ₁ ++ Γ₂)) :
+    XReach E R Γ₀ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+  classical
+  have hpars : xPars (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      = xPars (Γ₁ ++ Γ₂) := by
+    rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo,
+      xPars_eq_of_insert (d.xPars_block₁ Ys rcp rcp' r)]
+  have hrcOk : ∀ rc : Subst S α α,
+      RcOk rc (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
+      RcOk rc (Γ₁ ++ Γ₂) := fun rc hrc => RcOk.mono hpars.symm.subset hrc
+  have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
+      XSatBy E R true rc lv
+        (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
+      XSatBy E R true rc lv (Γ₁ ++ Γ₂) :=
+    fun rc lv hrc hsat => context₁_sound_records hRE hR hproper hrvars hrules hfresh hsame hzpub
+      hzc hzfix hunif (hrcOk rc hrc) hμ hsupp hsat
+  -- what the two recipes the step builds evaluate to, in the initial frame
+  have hkey : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
+      XSatBy E R true rc lv
+        (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
+      ∀ σ : Subst S (Hole S α) α, (∀ q ∈ d.ls ++ d.ys, σ q.1 q.2 = rcp q.1 q.2) →
+        Val.Eqv E (xEval (ofCSystem Γ₀) lv ((d.ctx.subst σ).subst rc)) (dsubst lv r) := by
+    intro rc lv hrc hsat σ hσ
+    obtain ⟨hfa, -⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
+    have hlv : ∀ (τ' : S.Srt) (x : α τ'), Val.Eqv E (compFo μ lv τ' x) (lv τ' x) :=
+      eqv_compFo_of_records hsupp hsat
+    have hsat' : XSatBy E R true rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) :=
+      XSatBy.congr_assign hlv ((XSatBy_substFo hμ).mp
+        (XSatBy.erase_tail xPars_xRecordsFo xFacts_xRecordsFo hsat))
+    have htv : ∀ q ∈ d.ls,
+        Val.Eqv E (Val.isubst lv (tv q.1 q.2)) (dsubst lv q.2) := by
+      intro p hp
+      have h9 : Val.isubst (compFo μ lv) (tv p.1 p.2)
+          = Val.isubst (compFo μ lv) (fun _ => p.2) := by
+        rw [← isubst_diag, ← isubst_diag, hunif p hp]
+      refine Val.Eqv.trans (Val.eqv_isubst fun q _ => Val.Eqv.symm (hlv q.1 q.2)) ?_
+      rw [h9]
+      exact Val.eqv_isubst fun q _ => hlv q.1 q.2
+    have hys := context₁_ys_ded hproper hfresh hsame hsat'
+    have hagree := context_agree (Γ₀ := Γ₀) (σ := σ) hfa (hrcOk rc hrc) hrules htv hys hfresh hσ
+    rw [xEval, dsubstH_subst_comp]
+    exact d.eqv_dsubstH_ctx hRE hR hagree hrvars
+  refine hreach.step' hsound hrcOk (fun rc lv hrc hsat F hF => ?_)
+    (fun rc lv hrc hsat Zs υ M N hmemE => ?_)
+  · have hlv : ∀ (τ' : S.Srt) (x : α τ'), Val.Eqv E (compFo μ lv τ' x) (lv τ' x) :=
+      eqv_compFo_of_records hsupp hsat
+    rw [xFacts_append, xFacts_xRecordsFo, Set.union_empty, xFacts_substFo, xFacts_append,
+      xFacts_append] at hF
+    rcases hF with (hF | hF) | hF
+    · exact Or.inl (xFactsEqv_of_eqv hlv _ F (by rw [xFacts_append]; exact Or.inl hF))
+    · -- the rule the step derives
+      have hFeq : F = ⟨τ₀, (d.ctx.subst rcp').subst rc,
+          Val.isubst (compFo μ lv) (fun _ => r)⟩ :=
+        Set.mem_singleton_iff.mp (d.xFacts_block₁ Ys rcp rcp' r rc (compFo μ lv) hF)
+      refine Or.inr ?_
+      rw [hFeq]
+      refine Val.Eqv.trans (hkey rc lv hrc hsat rcp' hsame) ?_
+      exact Val.eqv_isubst fun q _ => Val.Eqv.symm (hlv q.1 q.2)
+    · exact Or.inl (xFactsEqv_of_eqv hlv _ F (by rw [xFacts_append]; exact Or.inr hF))
+  · obtain ⟨-, hfb⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
+    rw [xSubstSo, List.map_append] at hmemE
+    rcases List.mem_append.mp hmemE with h1 | h1
+    · have h2 : XItem.eqn Zs M N ∈ xSubstSo rc (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) :=
+        mem_xSubstSo_of_substFo h1
+      obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h2
+      rcases List.mem_append.mp hit₀ with h3 | h3
+      · rcases List.mem_append.mp h3 with h4 | h4
+        · exact hfb Zs υ M N (List.mem_map.mpr ⟨it₀, List.mem_append.mpr (Or.inl h4), heq⟩)
+        · rw [Decomp.block₁] at h4
+          rcases List.mem_append.mp h4 with h5 | h5
+          · rcases List.mem_append.mp h5 with h6 | h6
+            · obtain ⟨q, -, rfl⟩ := List.mem_map.mp h6
+              exact absurd heq (by simp [XItem.substSo])
+            · obtain ⟨q, -, rfl⟩ := List.mem_map.mp h6
+              exact absurd heq (by simp [XItem.substSo])
+          · rcases List.mem_cons.mp h5 with rfl | h6
+            · exact absurd heq (by simp [XItem.substSo])
+            · rw [List.mem_singleton] at h6
+              subst h6
+              rw [XItem.substSo] at heq
+              simp only [XItem.eqn.injEq] at heq
+              obtain ⟨-, rfl, h7, h8⟩ := heq
+              rw [← eq_of_heq h7, ← eq_of_heq h8]
+              exact Val.Eqv.trans (hkey rc lv hrc hsat rcp (fun p _ => rfl))
+                (Val.Eqv.symm (hkey rc lv hrc hsat rcp' hsame))
+      · exact hfb Zs υ M N (List.mem_map.mpr ⟨it₀, List.mem_append.mpr (Or.inr h3), heq⟩)
+    · obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h1
+      rw [xRecordsFo] at hit₀
+      obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit₀
+      exact absurd heq (by simp [XItem.substSo])
+
 /-- **Context-2 preserves the invariant.** The step publishes nothing and offers no rule, so the
 facts transfer; the assignment does not change, by the records; and the equation it records is
 `Φ₀`-correct because the two recipes it builds evaluate, in the initial frame, to the two sides of
 the rewrite rule — read under the same extension of the assignment at the fresh bound variables. -/
 theorem xReach_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
-    {ctx' : Term S α τ₀} {Ys : (p : Sigma α) → α p.1} {rcp : Subst S α α}
-    {tv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    {ctx' : Term S (Hole S α) τ₀} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
-    (hinst' : ctx'.subst d.args = r) (hvars' : ∀ p ∈ ctx'.varFinset, p ∈ d.pars)
-    (hrules : ∀ p ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp p.1 p.2) (tv p.1 p.2))
-    (hfresh : ∀ p ∈ d.ys ++ d.zs, rcp p.1 p.2 = .var (Ys p))
-    (hunif : ∀ p ∈ d.ls, Val.isubst (diag μ) (tv p.1 p.2)
-      = Val.isubst (diag μ) (fun _ => d.args p.1 p.2))
+    (hinst' : ctx'.subst (fun _ m => m) = r)
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
     (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
     (hreach : XReach E R Γ₀ (Γ₁ ++ Γ₂)) :
@@ -984,19 +1095,19 @@ theorem xReach_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
             simp only [XItem.eqn.injEq] at heq
             obtain ⟨-, rfl, h7, h8⟩ := heq
             rw [← eq_of_heq h7, ← eq_of_heq h8]
-            have htv : ∀ p ∈ d.ls,
-                Val.Eqv E (Val.isubst lv (tv p.1 p.2)) (dsubst lv (d.args p.1 p.2)) := by
+            have htv : ∀ q ∈ d.ls,
+                Val.Eqv E (Val.isubst lv (tv q.1 q.2)) (dsubst lv q.2) := by
               intro p hp
               have h9 : Val.isubst (compFo μ lv) (tv p.1 p.2)
-                  = Val.isubst (compFo μ lv) (fun _ => d.args p.1 p.2) := by
+                  = Val.isubst (compFo μ lv) (fun _ => p.2) := by
                 rw [← isubst_diag, ← isubst_diag, hunif p hp]
               refine Val.Eqv.trans (Val.eqv_isubst fun q _ => Val.Eqv.symm (hlv q.1 q.2)) ?_
               rw [h9]
               exact Val.eqv_isubst fun q _ => hlv q.1 q.2
-            have hys : ∀ p ∈ d.ys, ∃ u, XDed (xFacts rc lv (Γ₁ ++ Γ₂)) (rc p.1 (Ys p)) u ∧
-                Val.Eqv E u (dsubst lv (d.args p.1 p.2)) := by
+            have hys : ∀ q ∈ d.ys, ∃ u, XDed (xFacts rc lv (Γ₁ ++ Γ₂)) (rc q.1 (Ys q)) u ∧
+                Val.Eqv E u (dsubst lv q.2) := by
               intro p hp
-              have hmem : XItem.ded (Ys p) (fun _ => d.args p.1 p.2) ∈
+              have hmem : XItem.ded (Ys p) (fun _ => p.2) ∈
                   Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂ := by
                 refine List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr ?_)))
                 rw [Decomp.block₂]
@@ -1008,133 +1119,18 @@ theorem xReach_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
               exact ⟨u, hded, heqv⟩
             have hagree := context_agree (Γ₀ := Γ₀) (σ := rcp) hfa (hrcOk rc hrc) hrules htv hys
               hfresh (fun p _ => rfl)
-            have hkey : ∀ ctx₂ : Term S α τ₀,
+            have hkey : ∀ ctx₂ : Term S (Hole S α) τ₀,
                 xEval (ofCSystem Γ₀) lv ((ctx₂.subst rcp).subst rc)
-                  = dsubst (compFo (Subst.comp rcp rc) (xFrame (ofCSystem Γ₀) lv)) ctx₂ := by
-              intro ctx₂
-              rw [dsubst_compFo, Term.subst_comp, xEval]
+                  = dsubstH (fun q => xEval (ofCSystem Γ₀) lv ((rcp q.1 q.2).subst rc)) ctx₂ :=
+              fun ctx₂ => dsubstH_subst_comp (xFrame (ofCSystem Γ₀) lv) rcp rc ctx₂
             rw [hkey d.ctx, hkey ctx']
-            refine Val.Eqv.trans (d.eqv_dsubst_inst d.inst (fun q hq => d.ctxVars q hq) hagree)
+            refine Val.Eqv.trans
+              (d.eqv_dsubstH_inst d.inst (fun q hq => d.mem_pars_of_holeIn hq) hagree)
               (Val.Eqv.trans ?_
-                (Val.Eqv.symm (d.eqv_dsubst_inst hinst' hvars' hagree)))
+                (Val.Eqv.symm (d.eqv_dsubstH_inst hinst' hvars' hagree)))
             exact fun i => conv_of_step_sound hRE (Step.rule
-              (fun τ y => updList lv d.zs d.zvar
-                (compFo (Subst.comp rcp rc) (xFrame (ofCSystem Γ₀) lv)) τ y i) hR)
-      · exact hfb Zs υ M N (List.mem_map.mpr ⟨it₀, List.mem_append.mpr (Or.inr h3), heq⟩)
-    · obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h1
-      rw [xRecordsFo] at hit₀
-      obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit₀
-      exact absurd heq (by simp [XItem.substSo])
-
-/-- **Context-1 preserves the invariant.** Everything is as for `Context-2`, with one addition: the
-rule the step adds to `Φ` is `Φ₀`-correct, by the same computation that made it redundant. That is
-what `XReach.step'` is for — the fact is not inherited from the old system, it is correct on its
-own. -/
-theorem xReach_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
-    {Ys : (p : Sigma α) → α p.1} {rcp rcp' zc : Subst S α α}
-    {tv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
-    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hproper : d.Proper)
-    (hrvars : ↑r.varFinset ⊆ d.lsVars)
-    (hrules : ∀ p ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp p.1 p.2) (tv p.1 p.2))
-    (hfresh : ∀ p ∈ d.ys ++ d.zs, rcp p.1 p.2 = .var (Ys p))
-    (hsame : ∀ p ∈ d.ls ++ d.ys, rcp' p.1 p.2 = rcp p.1 p.2)
-    (hzpub : ∀ p ∈ d.zs, PubTerm (rcp' p.1 p.2) ∧ (rcp' p.1 p.2).varFinset = ∅)
-    (hzc : ∀ p ∈ d.zs, (d.args p.1 p.2).subst zc = rcp' p.1 p.2)
-    (hzfix : ∀ p ∈ d.ls ++ d.ys, (d.args p.1 p.2).subst zc = d.args p.1 p.2)
-    (hunif : ∀ p ∈ d.ls, Val.isubst (diag μ) (tv p.1 p.2)
-      = Val.isubst (diag μ) (fun _ => d.args p.1 p.2))
-    (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
-    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-    (hreach : XReach E R Γ₀ (Γ₁ ++ Γ₂)) :
-    XReach E R Γ₀ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
-  classical
-  have hpars : xPars (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
-      = xPars (Γ₁ ++ Γ₂) := by
-    rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo,
-      xPars_eq_of_insert (d.xPars_block₁ Ys rcp rcp' r)]
-  have hrcOk : ∀ rc : Subst S α α,
-      RcOk rc (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
-      RcOk rc (Γ₁ ++ Γ₂) := fun rc hrc => RcOk.mono hpars.symm.subset hrc
-  have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      RcOk rc (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
-      XSatBy E R true rc lv
-        (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
-      XSatBy E R true rc lv (Γ₁ ++ Γ₂) :=
-    fun rc lv hrc hsat => context₁_sound_records hRE hR hproper hrvars hrules hfresh hsame hzpub
-      hzc hzfix hunif (hrcOk rc hrc) hμ hsupp hsat
-  -- what the two recipes the step builds evaluate to, in the initial frame
-  have hkey : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      RcOk rc (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
-      XSatBy E R true rc lv
-        (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
-      ∀ σ : Subst S α α, (∀ p ∈ d.ls ++ d.ys, σ p.1 p.2 = rcp p.1 p.2) →
-        Val.Eqv E (xEval (ofCSystem Γ₀) lv ((d.ctx.subst σ).subst rc)) (dsubst lv r) := by
-    intro rc lv hrc hsat σ hσ
-    obtain ⟨hfa, -⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
-    have hlv : ∀ (τ' : S.Srt) (x : α τ'), Val.Eqv E (compFo μ lv τ' x) (lv τ' x) :=
-      eqv_compFo_of_records hsupp hsat
-    have hsat' : XSatBy E R true rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) :=
-      XSatBy.congr_assign hlv ((XSatBy_substFo hμ).mp
-        (XSatBy.erase_tail xPars_xRecordsFo xFacts_xRecordsFo hsat))
-    have htv : ∀ p ∈ d.ls,
-        Val.Eqv E (Val.isubst lv (tv p.1 p.2)) (dsubst lv (d.args p.1 p.2)) := by
-      intro p hp
-      have h9 : Val.isubst (compFo μ lv) (tv p.1 p.2)
-          = Val.isubst (compFo μ lv) (fun _ => d.args p.1 p.2) := by
-        rw [← isubst_diag, ← isubst_diag, hunif p hp]
-      refine Val.Eqv.trans (Val.eqv_isubst fun q _ => Val.Eqv.symm (hlv q.1 q.2)) ?_
-      rw [h9]
-      exact Val.eqv_isubst fun q _ => hlv q.1 q.2
-    have hys := context₁_ys_ded hproper hfresh hsame hsat'
-    have hagree := context_agree (Γ₀ := Γ₀) (σ := σ) hfa (hrcOk rc hrc) hrules htv hys hfresh hσ
-    have hev : xEval (ofCSystem Γ₀) lv ((d.ctx.subst σ).subst rc)
-        = dsubst (compFo (Subst.comp σ rc) (xFrame (ofCSystem Γ₀) lv)) d.ctx := by
-      rw [dsubst_compFo, Term.subst_comp, xEval]
-    rw [hev]
-    exact d.eqv_dsubst_ctx hRE hR hagree hrvars
-  refine hreach.step' hsound hrcOk (fun rc lv hrc hsat F hF => ?_)
-    (fun rc lv hrc hsat Zs υ M N hmemE => ?_)
-  · have hlv : ∀ (τ' : S.Srt) (x : α τ'), Val.Eqv E (compFo μ lv τ' x) (lv τ' x) :=
-      eqv_compFo_of_records hsupp hsat
-    rw [xFacts_append, xFacts_xRecordsFo, Set.union_empty, xFacts_substFo, xFacts_append,
-      xFacts_append] at hF
-    rcases hF with (hF | hF) | hF
-    · exact Or.inl (xFactsEqv_of_eqv hlv _ F (by rw [xFacts_append]; exact Or.inl hF))
-    · -- the rule the step derives
-      have hFeq : F = ⟨τ₀, (d.ctx.subst rcp').subst rc,
-          Val.isubst (compFo μ lv) (fun _ => r)⟩ :=
-        Set.mem_singleton_iff.mp (d.xFacts_block₁ Ys rcp rcp' r rc (compFo μ lv) hF)
-      refine Or.inr ?_
-      rw [hFeq]
-      refine Val.Eqv.trans (hkey rc lv hrc hsat rcp' hsame) ?_
-      exact Val.eqv_isubst fun q _ => Val.Eqv.symm (hlv q.1 q.2)
-    · exact Or.inl (xFactsEqv_of_eqv hlv _ F (by rw [xFacts_append]; exact Or.inr hF))
-  · obtain ⟨-, hfb⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
-    rw [xSubstSo, List.map_append] at hmemE
-    rcases List.mem_append.mp hmemE with h1 | h1
-    · have h2 : XItem.eqn Zs M N ∈ xSubstSo rc (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) :=
-        mem_xSubstSo_of_substFo h1
-      obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h2
-      rcases List.mem_append.mp hit₀ with h3 | h3
-      · rcases List.mem_append.mp h3 with h4 | h4
-        · exact hfb Zs υ M N (List.mem_map.mpr ⟨it₀, List.mem_append.mpr (Or.inl h4), heq⟩)
-        · rw [Decomp.block₁] at h4
-          rcases List.mem_append.mp h4 with h5 | h5
-          · rcases List.mem_append.mp h5 with h6 | h6
-            · obtain ⟨q, -, rfl⟩ := List.mem_map.mp h6
-              exact absurd heq (by simp [XItem.substSo])
-            · obtain ⟨q, -, rfl⟩ := List.mem_map.mp h6
-              exact absurd heq (by simp [XItem.substSo])
-          · rcases List.mem_cons.mp h5 with rfl | h6
-            · exact absurd heq (by simp [XItem.substSo])
-            · rw [List.mem_singleton] at h6
-              subst h6
-              rw [XItem.substSo] at heq
-              simp only [XItem.eqn.injEq] at heq
-              obtain ⟨-, rfl, h7, h8⟩ := heq
-              rw [← eq_of_heq h7, ← eq_of_heq h8]
-              exact Val.Eqv.trans (hkey rc lv hrc hsat rcp (fun p _ => rfl))
-                (Val.Eqv.symm (hkey rc lv hrc hsat rcp' hsame))
+              (fun τ y => updHoles lv d.zs
+                (fun q => xEval (ofCSystem Γ₀) lv ((rcp q.1 q.2).subst rc)) τ y i) hR)
       · exact hfb Zs υ M N (List.mem_map.mpr ⟨it₀, List.mem_append.mpr (Or.inr h3), heq⟩)
     · obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h1
       rw [xRecordsFo] at hit₀

@@ -1,4 +1,5 @@
 import Preliminaires.Replacement
+import Preliminaires.Size
 
 /-!
 # The greatest common context of two terms (the core of Lemma 4.6)
@@ -75,6 +76,117 @@ theorem AllHoles.and {P Q : Sigma β → Prop} :
       AllHoles (fun p => P p ∧ Q p) t
   | _, .var _, hx, hx' => ⟨hx, hx'⟩
   | _, .app _ _ _, hts, hts' => fun i => AllHoles.and (hts i) (hts' i)
+
+/-- `q` occurs as a hole of the term. The dual of `AllHoles`, and what takes the place of
+`varFinset` for a context: the holes carry terms, which have no decidable equality. -/
+def HoleIn (q : Sigma β) : ∀ {τ : S.Srt}, Term S β τ → Prop
+  | _, .var x => q = ⟨_, x⟩
+  | _, .app _ _ ts => ∃ i, HoleIn q (ts i)
+
+@[simp] theorem holeIn_var {q : Sigma β} {τ : S.Srt} (x : β τ) :
+    HoleIn q (Term.var x : Term S β τ) ↔ q = ⟨τ, x⟩ := Iff.rfl
+
+@[simp] theorem holeIn_app {q : Sigma β} {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S β (S.argSort f i)) :
+    HoleIn q (Term.app f hf ts) ↔ ∃ i, HoleIn q (ts i) := Iff.rfl
+
+/-- The two readings of "every hole" agree. -/
+theorem allHoles_iff {P : Sigma β → Prop} :
+    ∀ {τ : S.Srt} {t : Term S β τ}, AllHoles P t ↔ ∀ q, HoleIn q t → P q
+  | _, .var x => ⟨fun h q hq => hq ▸ h, fun h => h _ rfl⟩
+  | _, .app _ _ ts => by
+    constructor
+    · rintro h q ⟨i, hi⟩
+      exact (allHoles_iff (t := ts i)).mp (h i) q hi
+    · intro h i
+      exact (allHoles_iff (t := ts i)).mpr fun q hq => h q ⟨i, hq⟩
+
+/-- **Substitution reads a context only at its holes.** The `varFinset` version of this asks for a
+decidable equality on the variables, which the holes do not have. -/
+theorem Term.subst_congr_holes {γ : S.Srt → Type} {σ θ : Subst S β γ} :
+    ∀ {τ : S.Srt} {t : Term S β τ}, AllHoles (fun q => σ q.1 q.2 = θ q.1 q.2) t →
+      t.subst σ = t.subst θ
+  | _, .var _, h => h
+  | _, .app _ _ _, h => congrArg _ (funext fun i => Term.subst_congr_holes (h i))
+
+/-- The holes of a term, listed — with repetitions, which is all the rules need: a hole holding a
+given term is one hole, so a repetition is the same item twice. -/
+def holeList : ∀ {τ : S.Srt}, Term S β τ → List (Sigma β)
+  | _, .var x => [⟨_, x⟩]
+  | _, .app _ _ ts => (List.ofFn fun i => holeList (ts i)).flatten
+
+@[simp] theorem mem_holeList {q : Sigma β} :
+    ∀ {τ : S.Srt} {t : Term S β τ}, q ∈ holeList t ↔ HoleIn q t
+  | _, .var x => by simp [holeList]
+  | _, .app f hf ts => by
+    simp only [holeList, List.mem_flatten, List.mem_ofFn, holeIn_app]
+    constructor
+    · rintro ⟨as, ⟨i, rfl⟩, hi⟩
+      exact ⟨i, (mem_holeList (t := ts i)).mp hi⟩
+    · rintro ⟨i, hi⟩
+      exact ⟨holeList (ts i), ⟨i, rfl⟩, (mem_holeList (t := ts i)).mpr hi⟩
+
+/-- Substituting variables for the holes: the holes of the result are those of the source, read
+through the substitution. -/
+theorem holeIn_subst_var {γ : S.Srt → Type} {g : ∀ υ : S.Srt, β υ → γ υ} :
+    ∀ {τ : S.Srt} {t : Term S β τ} {p : Sigma γ},
+      HoleIn p (t.subst fun υ x => Term.var (g υ x)) ↔
+        ∃ q, HoleIn q t ∧ p = ⟨q.1, g q.1 q.2⟩
+  | _, .var x, p => by
+    constructor
+    · intro h
+      exact ⟨⟨_, x⟩, rfl, h⟩
+    · rintro ⟨q, rfl, rfl⟩
+      rfl
+  | _, .app f hf ts, p => by
+    simp only [Term.subst_app, holeIn_app]
+    constructor
+    · rintro ⟨i, hi⟩
+      obtain ⟨q, hq, rfl⟩ := (holeIn_subst_var (t := ts i)).mp hi
+      exact ⟨q, ⟨i, hq⟩, rfl⟩
+    · rintro ⟨q, ⟨i, hq⟩, rfl⟩
+      exact ⟨i, (holeIn_subst_var (t := ts i)).mpr ⟨q, hq, rfl⟩⟩
+
+/-- And a symbol of the result is a symbol of either reading. -/
+theorem occurs_subst_var {γ : S.Srt → Type} {g : ∀ υ : S.Srt, β υ → γ υ} {h : Subst S β α} :
+    ∀ {τ : S.Srt} {t : Term S β τ} {f : S.Op},
+      Occurs f (t.subst fun υ x => Term.var (g υ x)) → Occurs f (t.subst h)
+  | _, .var x, f, hf => by cases hf
+  | _, .app f' hf' ts, _f, hf => by
+    rw [Term.subst_app] at hf ⊢
+    cases hf with
+    | head _ _ => exact Occurs.head hf' _
+    | arg _ i hi => exact Occurs.arg _ i (occurs_subst_var hi)
+
+/-! ## Size, read at the holes -/
+
+/-- What a hole becomes is no bigger than what the context becomes. -/
+theorem Term.size_subst_le_of_holeIn {γ : S.Srt → Type} {σ : Subst S β γ} {q : Sigma β} :
+    ∀ {τ : S.Srt} {t : Term S β τ}, HoleIn q t → (σ q.1 q.2).size ≤ (t.subst σ).size
+  | _, .var x, h => by
+    subst h
+    exact le_rfl
+  | _, .app f hf ts, h => by
+    obtain ⟨i, hi⟩ := h
+    have h1 : (σ q.1 q.2).size ≤ ((ts i).subst σ).size := Term.size_subst_le_of_holeIn hi
+    have h2 : ((ts i).subst σ).size ≤ ∑ j, ((ts j).subst σ).size :=
+      Finset.single_le_sum (f := fun j => ((ts j).subst σ).size) (fun j _ => Nat.zero_le _)
+        (Finset.mem_univ i)
+    rw [Term.subst_app, Term.size_app]
+    omega
+
+/-- And strictly smaller when the context is not a bare hole. -/
+theorem Term.size_subst_lt_of_holeIn {γ : S.Srt → Type} {σ : Subst S β γ} {q : Sigma β}
+    {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S β (S.argSort f i)} (h : HoleIn q (Term.app f hf ts)) :
+    (σ q.1 q.2).size < ((Term.app f hf ts).subst σ).size := by
+  obtain ⟨i, hi⟩ := h
+  have h1 : (σ q.1 q.2).size ≤ ((ts i).subst σ).size := Term.size_subst_le_of_holeIn hi
+  have h2 : ((ts i).subst σ).size ≤ ∑ j, ((ts j).subst σ).size :=
+    Finset.single_le_sum (f := fun j => ((ts j).subst σ).size) (fun j _ => Nat.zero_le _)
+      (Finset.mem_univ i)
+  rw [Term.subst_app, Term.size_app]
+  omega
 
 /-! ## The descent -/
 

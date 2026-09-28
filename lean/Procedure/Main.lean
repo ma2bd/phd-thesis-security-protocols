@@ -512,20 +512,21 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     point is the split `Γ₁ ++ Γ₂`, and `Examples.lean` says why that freedom is load-bearing. -/
     context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
-      (hr : (∃ p ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (d.args p.1 p.2).subterms ∧
-          (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨p.1, d.args p.1 p.2⟩) ∨
+      (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+          (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
         (r.varFinset = ∅ ∧ Normal R r))
-      (rcp rcp' zc : Subst S α α) {tv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-      (Ys : (p : Sigma α) → α p.1)
-      (hrules : ∀ p ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp p.1 p.2) (tv p.1 p.2))
-      (hfresh : ∀ p ∈ d.ys ++ d.zs, rcp p.1 p.2 = .var (Ys p))
-      (hsame : ∀ p ∈ d.ls ++ d.ys, rcp' p.1 p.2 = rcp p.1 p.2)
-      (hzpub : ∀ p ∈ d.zs, PubTerm (rcp' p.1 p.2) ∧ (rcp' p.1 p.2).varFinset = ∅)
-      (hzc : ∀ p ∈ d.zs, (d.args p.1 p.2).subst zc = rcp' p.1 p.2)
-      (hzfix : ∀ p ∈ d.ls ++ d.ys, (d.args p.1 p.2).subst zc = d.args p.1 p.2)
+      (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
+      {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+      (Ys : (q : Sigma (Hole S α)) → α q.1)
+      (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+      (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+      (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+      (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+      (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
+      (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
       {μ : Subst S α α} {xs : List (Sigma α)}
-      (hunif : ∀ p ∈ d.ls, Val.isubst (diag μ) (tv p.1 p.2)
-        = Val.isubst (diag μ) (fun _ => d.args p.1 p.2))
+      (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+        = Val.isubst (diag μ) (fun _ => q.2))
       (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
       XMainStep R (Γ₁ ++ Γ₂)
@@ -535,15 +536,16 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     only the equation between the recipe for `l` and the recipe for `r`. -/
     context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
-      (ctx' : Term S α τ₀) (hpub' : PubTerm ctx') (hinst' : ctx'.subst d.args = r)
-      (hvars' : ∀ p ∈ ctx'.varFinset, p ∈ d.pars)
-      (rcp : Subst S α α) {tv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-      (Ys : (p : Sigma α) → α p.1)
-      (hrules : ∀ p ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp p.1 p.2) (tv p.1 p.2))
-      (hfresh : ∀ p ∈ d.ys ++ d.zs, rcp p.1 p.2 = .var (Ys p))
+      (ctx' : Term S (Hole S α) τ₀) (hpub' : PubTerm ctx')
+      (hinst' : ctx'.subst (fun _ m => m) = r)
+      (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+      (rcp : Subst S (Hole S α) α) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+      (Ys : (q : Sigma (Hole S α)) → α q.1)
+      (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+      (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
       {μ : Subst S α α} {xs : List (Sigma α)}
-      (hunif : ∀ p ∈ d.ls, Val.isubst (diag μ) (tv p.1 p.2)
-        = Val.isubst (diag μ) (fun _ => d.args p.1 p.2))
+      (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+        = Val.isubst (diag μ) (fun _ => q.2))
       (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
       (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2) :
       XMainStep R (Γ₁ ++ Γ₂)
@@ -649,7 +651,8 @@ environment rule, so erasing them leaves the system satisfied; the unifier is un
 with the assignment. This is the "one instance of `erase_middle`" the chapter's discussion promises
 for `Context-2`. -/
 theorem context₂_sound {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
-    {Ys : (p : Sigma α) → α p.1} {rcp : Subst S α α} {ctx' : Term S α τ₀} {μ : Subst S α α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {μ : Subst S α α}
     (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
     (h : XSatBy E R true rc lv (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))) :
     XSatBy E R true rc (compFo μ lv) (Γ₁ ++ Γ₂) :=
@@ -658,18 +661,18 @@ theorem context₂_sound {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Te
 /-- The fact a rule the step matched offers: with the parameters left alone by the assignment, the
 recipe the step reuses is the fact's own recipe. -/
 theorem context_fact_of_mem_ls {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
-    {d : Decomp l} {rcp : Subst S α α} {tv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {d : Decomp l} {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     (hrc : RcOk rc (Γ₁ ++ Γ₂))
-    (hrules : ∀ p ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp p.1 p.2) (tv p.1 p.2)) {p : Sigma α}
-    (hp : p ∈ d.ls) :
-    (⟨p.1, (rcp p.1 p.2).subst rc, Val.isubst lv (tv p.1 p.2)⟩ : XFact S α ι)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
+    (⟨q.1, (rcp q.1 q.2).subst rc, Val.isubst lv (tv q.1 q.2)⟩ : XFact S α ι)
       ∈ xFacts rc lv (Γ₁ ++ Γ₂) := by
-  rcases hrules p hp with ⟨w, hw, hmem⟩ | hmem
-  · have hpar : (⟨p.1, w⟩ : Sigma α) ∈ xPars (Γ₁ ++ Γ₂) :=
-      List.mem_map.mpr ⟨XItem.pub w (tv p.1 p.2), hmem, rfl⟩
-    refine List.mem_map.mpr ⟨XItem.pub w (tv p.1 p.2), hmem, ?_⟩
+  rcases hrules q hq with ⟨w, hw, hmem⟩ | hmem
+  · have hpar : (⟨q.1, w⟩ : Sigma α) ∈ xPars (Γ₁ ++ Γ₂) :=
+      List.mem_map.mpr ⟨XItem.pub w (tv q.1 q.2), hmem, rfl⟩
+    refine List.mem_map.mpr ⟨XItem.pub w (tv q.1 q.2), hmem, ?_⟩
     rw [XItem.fact, hw, Term.subst_var, hrc _ hpar]
-  · exact List.mem_map.mpr ⟨XItem.know (rcp p.1 p.2) (tv p.1 p.2), hmem, rfl⟩
+  · exact List.mem_map.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hmem, rfl⟩
 
 /-- **The fresh constraints of a `Context-1` step are met without the rule that step derives.** The
 recipe the rule offers is the decomposition's context instantiated, so it is strictly larger than
@@ -677,12 +680,12 @@ what any one of its parameters became — in particular than the recipe of any o
 constraints, which therefore cannot have used it (`Decomp.not_mem_subterms_inst`, `XDed.restrict`).
 This is the thesis' occurs-check on `Y_j ∈ var(M')`. -/
 theorem context₁_ys_ded {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
-    {Ys : (p : Sigma α) → α p.1} {rcp rcp' : Subst S α α} (hproper : d.Proper)
-    (hfresh : ∀ p ∈ d.ys ++ d.zs, rcp p.1 p.2 = .var (Ys p))
-    (hsame : ∀ p ∈ d.ls ++ d.ys, rcp' p.1 p.2 = rcp p.1 p.2)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} (hproper : d.Proper)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (h₁ : XSatBy E R true rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)) :
-    ∀ p ∈ d.ys, ∃ u, XDed (xFacts rc lv (Γ₁ ++ Γ₂)) (rc p.1 (Ys p)) u ∧
-      Val.Eqv E u (dsubst lv (d.args p.1 p.2)) := by
+    ∀ q ∈ d.ys, ∃ u, XDed (xFacts rc lv (Γ₁ ++ Γ₂)) (rc q.1 (Ys q)) u ∧
+      Val.Eqv E u (dsubst lv q.2) := by
   intro p hp
   have hnotsub : (⟨τ₀, (d.ctx.subst rcp').subst rc⟩ : (υ : S.Srt) × Term S α υ)
       ∉ (rc p.1 (Ys p)).subterms := by
@@ -691,8 +694,8 @@ theorem context₁_ys_ded {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
         hfresh p (List.mem_append.mpr (Or.inl hp)), Term.subst_var]
     rw [← Term.subst_comp d.ctx rcp' rc, ← hval]
     exact d.not_mem_subterms_inst hproper
-      (d.varsCtx p (List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr hp)))))
-  have hmem : XItem.ded (Ys p) (fun _ => d.args p.1 p.2) ∈
+      (d.holeIn_of_mem_pars (List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr hp)))))
+  have hmem : XItem.ded (Ys p) (fun _ => p.2) ∈
       Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂ := by
     refine List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr ?_)))
     rw [Decomp.block₁]
@@ -722,18 +725,18 @@ through, and they are deducible *without* the new rule because the recipe the ru
 large to sit inside theirs (`Decomp.not_mem_subterms_inst`): that is the thesis' occurs-check on
 `Y_j ∈ var(M')`. -/
 theorem context₁_sound {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
-    {Ys : (p : Sigma α) → α p.1} {rcp rcp' zc : Subst S α α}
-    {tv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} {zc : Subst S α α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α}
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hproper : d.Proper)
     (hrvars : ↑r.varFinset ⊆ d.lsVars)
-    (hrules : ∀ p ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp p.1 p.2) (tv p.1 p.2))
-    (hfresh : ∀ p ∈ d.ys ++ d.zs, rcp p.1 p.2 = .var (Ys p))
-    (hsame : ∀ p ∈ d.ls ++ d.ys, rcp' p.1 p.2 = rcp p.1 p.2)
-    (hzpub : ∀ p ∈ d.zs, PubTerm (rcp' p.1 p.2) ∧ (rcp' p.1 p.2).varFinset = ∅)
-    (hzc : ∀ p ∈ d.zs, (d.args p.1 p.2).subst zc = rcp' p.1 p.2)
-    (hzfix : ∀ p ∈ d.ls ++ d.ys, (d.args p.1 p.2).subst zc = d.args p.1 p.2)
-    (hunif : ∀ p ∈ d.ls, Val.isubst (diag μ) (tv p.1 p.2)
-      = Val.isubst (diag μ) (fun _ => d.args p.1 p.2))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
+    (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
     (hrc : RcOk rc (Γ₁ ++ Γ₂)) (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
     (h : XSatBy E R true rc lv (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))) :
     XSatBy E R true rc (compFo μ lv) (Γ₁ ++ Γ₂) := by
@@ -742,12 +745,12 @@ theorem context₁_sound {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : 
     (XSatBy_substFo hμ).mp h
   have hys := context₁_ys_ded hproper hfresh hsame h₁
   -- the rules the step matched deduce what the decomposition put at the `lᵢ`
-  have hls : ∀ p ∈ d.ls, ∃ u, XDed (xFacts rc (compFo μ lv) (Γ₁ ++ Γ₂))
-      ((rcp p.1 p.2).subst rc) u ∧ Val.Eqv E u (dsubst (compFo μ lv) (d.args p.1 p.2)) := by
+  have hls : ∀ q ∈ d.ls, ∃ u, XDed (xFacts rc (compFo μ lv) (Γ₁ ++ Γ₂))
+      ((rcp q.1 q.2).subst rc) u ∧ Val.Eqv E u (dsubst (compFo μ lv) q.2) := by
     intro p hp
     refine ⟨_, .fact (context_fact_of_mem_ls hrc hrules hp), ?_⟩
     have hu : Val.isubst (compFo μ lv) (tv p.1 p.2)
-        = Val.isubst (compFo μ lv) (fun _ => d.args p.1 p.2) := by
+        = Val.isubst (compFo μ lv) (fun _ => p.2) := by
       rw [← isubst_diag, ← isubst_diag, hunif p hp]
     rw [hu]
     exact Val.Eqv.refl _
@@ -862,18 +865,18 @@ theorem constrain_sound_records {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u 
 
 /-- **Context-1, with the records.** -/
 theorem context₁_sound_records {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
-    {d : Decomp l} {Ys : (p : Sigma α) → α p.1} {rcp rcp' zc : Subst S α α}
-    {tv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {zc : Subst S α α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hproper : d.Proper)
     (hrvars : ↑r.varFinset ⊆ d.lsVars)
-    (hrules : ∀ p ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp p.1 p.2) (tv p.1 p.2))
-    (hfresh : ∀ p ∈ d.ys ++ d.zs, rcp p.1 p.2 = .var (Ys p))
-    (hsame : ∀ p ∈ d.ls ++ d.ys, rcp' p.1 p.2 = rcp p.1 p.2)
-    (hzpub : ∀ p ∈ d.zs, PubTerm (rcp' p.1 p.2) ∧ (rcp' p.1 p.2).varFinset = ∅)
-    (hzc : ∀ p ∈ d.zs, (d.args p.1 p.2).subst zc = rcp' p.1 p.2)
-    (hzfix : ∀ p ∈ d.ls ++ d.ys, (d.args p.1 p.2).subst zc = d.args p.1 p.2)
-    (hunif : ∀ p ∈ d.ls, Val.isubst (diag μ) (tv p.1 p.2)
-      = Val.isubst (diag μ) (fun _ => d.args p.1 p.2))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
+    (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
     (hrc : RcOk rc (Γ₁ ++ Γ₂)) (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
     (h : XSatBy E R true rc lv
@@ -885,7 +888,8 @@ theorem context₁_sound_records {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
 
 /-- **Context-2, with the records.** -/
 theorem context₂_sound_records {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
-    {d : Decomp l} {Ys : (p : Sigma α) → α p.1} {rcp : Subst S α α} {ctx' : Term S α τ₀}
+    {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀}
     (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
     (h : XSatBy E R true rc lv

@@ -284,22 +284,16 @@ facts) on another, so the two sequences interleave.
 §4.1 and §4.2 are done, for the whole rule set. What remains is stages 4 to 7 — the invariants,
 completeness, termination and the NP conclusion — plus Lemma 4.6 and two modelling debts:
 
-* **Lemma 4.6 is proved** (`Preliminaires/CommonContext.lean`, `exists_decomp`,
-  `ne_var_of_normal`), and it came out far smaller than the estimate — about 200 lines instead of a
-  module the size of `Unification.lean` — because of the representation: the greatest common context
-  of two terms is a term whose *variables are the pairs of subterms they stand for*, so the thesis'
-  shared context `D₀`, its parameters `αᵢ`, `α'ᵢ` and the contexts `D₁,…,D_{m₁}` are one object read
-  two ways, and "en regroupant les termes identiques" happens by itself (equal pairs are the same
-  variable). See finding 16.
+* **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
+  context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
+  `Preliminaires/CommonContext.lean`), so the thesis' remark that the `lᵢ` and the `yᵢ`, `z_j` "sont
+  décrits de manière univoque par `l` et `D`" is the definition rather than a condition: the lists
+  are readings of the context, the `lᵢ` are distinct because equal holes *are* equal, and a `z_j`'s
+  variable is the hole itself. Thirteen fields became six, `args` and `zvar` disappeared, and the
+  injectivity side conditions with them. Lemma 4.6 is then the parallel descent
+  (`exists_common_ctx`), and `exists_decomp_of_match` lands it straight in `Decomp` through
+  `Decomp.ofCtx` — every public context *is* a decomposition of what it reads to. See finding 16.
 
-  What is *not* done is plugging it into the `Context` rules: they consume the `Decomp` structure of
-  Definition 4.5, whose parameters are variables of `α` and whose three groups are lists, and
-  building that from a hole context needs a fresh-variable supply, a decidable equality on terms and
-  a deduplication — a few hundred lines. **The alternative is to restate Definition 4.5 on holes**,
-  which deletes the lists, the `nodup`, `lsInj`, `varInj`, `zvar` and the injectivity side conditions
-  (a hole *is* its term, distinct holes are distinct variables), shortens the two rules' premises,
-  and makes Lemma 4.6 plug in with nothing in between. That is a decision about the encoding, not a
-  proof obligation; it is the one open question of §4.1.2.
 * **The marking, applied to the rules.** The two modelling debts are paid
   (`Procedure/Marking.lean`): `XSol` now carries `RcOk` — §4.1.1's construction keeps the
   parameters, so Proposition 4.5(1) is the statement the thesis makes — and a *marking*

@@ -30,11 +30,13 @@ variable {S : Signature} {α : S.Srt → Type}
 
 /-! ## Composition, support, restriction -/
 
-/-- `σθ`: `σ` followed by `θ`. -/
-def Subst.comp (σ θ : Subst S α α) : Subst S α α := fun τ x => (σ τ x).subst θ
+/-- `σθ`: `σ` followed by `θ`. The three variable families may differ, which is what a context whose
+holes are terms needs. -/
+def Subst.comp {β γ : S.Srt → Type} (σ : Subst S α β) (θ : Subst S β γ) : Subst S α γ :=
+  fun τ x => (σ τ x).subst θ
 
-theorem Term.subst_comp {τ : S.Srt} (t : Term S α τ) (σ θ : Subst S α α) :
-    t.subst (σ.comp θ) = (t.subst σ).subst θ := (Term.subst_subst t σ θ).symm
+theorem Term.subst_comp {β γ : S.Srt → Type} {τ : S.Srt} (t : Term S α τ) (σ : Subst S α β)
+    (θ : Subst S β γ) : t.subst (σ.comp θ) = (t.subst σ).subst θ := (Term.subst_subst t σ θ).symm
 
 /-- Substitution reads a term only at its variables. -/
 theorem Term.subst_congr [DecidableEq (Sigma α)] {β : S.Srt → Type} {σ θ : Subst S α β} :
