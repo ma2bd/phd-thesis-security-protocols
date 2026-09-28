@@ -183,22 +183,27 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (four files, ~2,700 lines, no `sorry`, axioms `[propext, Classical.choice, Quot.sound]`):
+`Procedure/` (eight files, ~4,200 lines, no `sorry`, axioms `[propext, Classical.choice,
+Quot.sound]`). The cross-references below are the thesis' own numbers, read off `build/*.aux`:
+definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
+facts) on another, so the two sequences interleave.
 
-* **`Rewriting.lean`** — the term lemmas chapter 4 needs and chapter 2 did not: a rewrite step
-  survives the replacement of constants no rule mentions (`step_replaceConsts`), whence
-  **`normal_subst`**: substituting such constants for the variables of a normal term keeps it
-  normal. That is the one line §4.1.1 spends on the normalisation constraints.
+* **`Values.lean`, `Rewriting.lean`** — what chapters 2 and 3 did not need: `=ᴱ` as an equivalence
+  and `≠ᴱ` as a congruence for it; and, for terms, that a rewrite step survives the replacement of
+  constants no rule mentions (`step_replaceConsts`), whence **`normal_subst`** — the one line
+  §4.1.1 spends on the normalisation constraints — and that a replacement `{t₀ ↦ r}` changes a term
+  only up to `=_E` when `t₀σ =_E rσ` (`conv_replaces`), which is what `Narrowing` needs.
 * **`Extended.lean`** — Definition 4.1 (`XItem`, `XSystem`), the derived notions (`xPars`, `xDed`,
-  `xBound`, `xCovered`, `XRecipe`, `XRecipeOpen`), deducibility as the closure of the facts a
-  system offers (`xFacts` for `Φ`, `xFactsC` for `Φ,𝒞`), Definitions 4.3 and 4.9 (`XItemOk`,
-  `XRunsFrom`, `XSatBy`, `XSol`, `XSatisfiable`), the congruence `≐_Ψ` (`XEqv`) and the link
-  between `θ` and the assignment (`XLinked`), substitution through a system with its two
+  `xBound`, `xCovered`, `XRecipe`, `XRecipeOpen`), Definition 4.2's deducibility as the closure of
+  the facts a system offers (`xFacts` for `Φ`, `xFactsC` for `Φ,𝒞`) and its congruence `≐_Ψ`
+  (`XEqv`), Definitions 4.3 and 4.9 (`XItemOk`, `XRunsFrom`, `XSatBy`, `XSol`, `XSatisfiable`) with
+  the link between `θ` and the assignment (`XLinked`), substitution through a system with its two
   composition theorems (`XSatBy_substSo`, `XSatBy_substFo`), the stratification invariant as a
   structural condition (`XSysWF`) with chapter 3's systems embedding into it
-  (`xSysWF_ofCSystem` — chapter 3's regularity **is** chapter 4's stratification), four rules of
-  Table 4.1 (`XStep`: Coalesce, Imitate, Project, Fail) and **their soundness**
-  (`coalesce_sound`, `imitate_sound`, `project_sound`).
+  (`xSysWF_ofCSystem` — chapter 3's regularity **is** chapter 4's stratification), the four
+  pre-resolution rules of Table 4.1 (`XStep`: Coalesce, Imitate, Project, Fail) and **the
+  soundness of the first three for the assignment** (`coalesce_sound`, `imitate_sound`,
+  `project_sound`).
 * **`Resolved.lean`** — Definition 4.4 (`XPreResolved`, `XResolved`), **Lemma 4.8**
   (`xPreResolved_iff`: a system is pre-resolved exactly when no pre-resolution rule applies), the
   canonical assignment of §4.1.1's proof read along the list (`canonFrom`), and
@@ -208,15 +213,67 @@ new `Procedure` library), containing
   **the existence of the data the construction needs** (`exists_freshConsts`), whence
   **`xSatisfiable_of_resolved'`**: Proposition 4.5(1) with nothing assumed beyond §4.1's
   conventions.
+* **`Main.lean`** — surgery on a satisfied system (`XSatBy.erase_middle`, `insert_one`,
+  `of_replace`), the **`=ᴱ`-invariance of the weak semantics** (`XSatBy.congr_vals`, over
+  `XDed.congr_facts`: deducibility reads the frame only up to `=ᴱ`), the replacement `{t₀ ↦ r}` on
+  a system (`XItem.Narrows`), and **four of the six main rules of Table 4.2** — Narrowing,
+  Constrain, Relate, Discard — **with their soundness for the assignment**.
+* **`Equations.lean`** — the frame as a substitution (`xFrame`) and the interpretation `M[Φλ]`
+  (`xEval`), **Lemma 4.2** (`XEqv.substSo`: the congruence survives a substitution) and
+  **Lemma 4.3** (`xEval_eqv`: equations valid in the frame turn `≐_Ψ` into `=ᴱ`), and the
+  identification of **deducibility from a frame with evaluation** (`xDed_xEval`,
+  `xDed_eq_xEval`) — the thesis' "lorsque `Φ = {w₁ ⊩ t₁, …}`, on a `M ⊩_Φ t` ssi `M[Φ] = t`".
+* **`Correct.lean`** — the `θ` half of soundness: the equations of a system before and after a rule
+  generate the same congruence (`xLinked_substSo`, `xLinked_mono`), and **the five locally sound
+  rules are sound for the weak solutions of Definition 4.9** (`coalesce_sol`, `imitate_sol`,
+  `project_sol`, `narrowing_sol`, `constrain_sol`) — the first group of Proposition 4.12's proof.
 
 ## Status: what is next
 
-* **Stage 2's remaining item**: `prop:syst_resolus`(2), the criterion for the inclusion of the
+* **Proposition 4.12 in full**: the `Φ₀`-correctness invariant (Definition 4.10) and Lemma 4.11
+  (`lem:sol_faibles`) for the four rules that add equations, then the induction over derivations.
+  The pieces are in place — `xEval`, Lemmas 4.2 and 4.3, and the frame/deducibility
+  identification — but Lemma 4.11 needs *initial* systems, hence the semantic comparison of the
+  `ofCSystem` embedding with chapter 3's `Runs`/`fo`, which is also what stage 7 will need.
+* **`Context-1` and `Context-2`**, hence Definition 4.5 and Lemma 4.6 (decompositions of a
+  rewrite rule) — prerequisite 3. Once stated, `Context-2`'s soundness for the assignment is one
+  instance of `XSatBy.erase_middle`; `Context-1`'s is not local at all.
+* **`XSol` should carry `RcOk`.** Definition 4.3 asks `λ` to be a closed substitution of domain
+  `var(Σ)`, and the parameters of the thesis are constants, so no assignment touches them. In this
+  encoding they are variables and the condition has to be said: it is `RcOk`, which the soundness
+  of `Project` needs, and which `Correct.lean` therefore carries in `XSolWF` beside `XSol`. Folding
+  it into `XSol` is the right move; it makes Proposition 4.5(1) stronger and asks the construction
+  of §4.1.1 to keep the parameters rather than send them to constants, which is a real (contained)
+  change to `Resolved.lean` and `Fresh.lean`. The same holds, more weakly, for *closedness*: the
+  construction produces a closed solution but `XSatisfiable` does not say so.
+* **Stage 2's remaining item**: Proposition 4.5(2), the criterion for the inclusion of the
   solutions of a resolved standard system in those of an initial positive one (the PTIME part
-  needs the machine model; the characterisation does not).
-* **Freshness in the rules**: Imitate's fresh variables and Project's `σ`-records for the
-  unifier's bindings are omitted from `XStep` (soundness does not need them; completeness will).
-* **Stage 3**: the five remaining rules (Narrowing, Constrain, Context-1/2, Relate, Discard) and
-  `prop:correction` for a whole derivation, with `prop:syst_standard`.
+  needs the machine model; the characterisation does not). It needs Lemma 4.3, which is now
+  available, plus standard and initial systems.
+* **Freshness in the rules**: Imitate's fresh variables, Relate's and Context's, and Project's
+  `σ`-records for the unifier's bindings are omitted (soundness does not need them; completeness
+  will). Narrowing likewise omits `t₀ ∈ st¹(Φ,𝒞) − st(𝒩)` and the freshness of the rule instance.
 * **Stage 0**: first-order unification with idempotent mgu, which the rules' *completeness* needs
-  (their soundness needs only "μ unifies", which is how `XStep` states it).
+  (their soundness needs only "μ unifies", which is how the rules state it).
+
+## Findings so far, beyond the prototype's
+
+Continuing the list of "What the prototype settled" above.
+
+8. **The line between the local and the global soundness argument is not where the chapter draws
+   it.** Proposition 4.12 puts Relate, Discard, Context-1 and Context-2 together as the rules whose
+   soundness "ne peut reposer sur la correction locale de `⊨♯`". What they break is the link
+   between `θ` and the assignment, which their new equations constrain. The *assignment* half is a
+   different matter, and there only **Context-1** is non-local, because it alone adds a rule to
+   `Φ`: a solution of `Σ'` may use that rule to justify a constraint, and `Σ` does not have it. For
+   Relate, Discard and Context-2 the assignment half is one instance of "erase a block that offers
+   no environment rule and publishes no parameter".
+9. **"Quitte à renommer les variables de `β`" does real work.** Lemmas 4.2 and 4.3 both rest on a
+   substitution supported in an equation's bound variables commuting with one that leaves them
+   alone. The thesis gets the two conditions from its typing discipline — the bound variables of
+   `Ψ` are second-order, the values of `Φ` first-order, the parameters constants — which this
+   encoding, having one kind of variable, has to state (`SoAvoids`, `FrameFresh`).
+10. **The weak solutions of Definition 4.9 earn their place three times over**: in Project's
+   soundness (equality only up to `=_E`), in Narrowing's (the replacement changes the values by
+   `=_E`, and the normalisation conditions of a strict solution would not survive), and in the
+   `=ᴱ`-invariance of the semantics that Narrowing's soundness is an instance of.

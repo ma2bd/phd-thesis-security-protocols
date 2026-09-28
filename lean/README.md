@@ -1118,19 +1118,27 @@ thesis' linear claim, with the doubling the thesis does not mention made explici
 
 Begun. `PLAN-CH4.md` holds the plan — what the chapter proves, what it would cost (35k–50k Lean
 lines, more than chapters 2 and 3 together), the seven stages, the encoding decision, and what the
-work so far has settled. The `Procedure` library (four files) carries §4.1.1 and the start of
-§4.1.2:
+work so far has settled and found. The `Procedure` library (eight files, ~4,200 lines) carries
+§4.1.1, the rules of §4.1.2, and the first group of §4.2's soundness proof:
 
 | File | Thesis | Contents |
 |---|---|---|
-| `Procedure/Rewriting.lean` | §4.1.1 | a rewrite step survives the replacement of constants no rule mentions, whence normality under a fresh substitution |
-| `Procedure/Extended.lean` | §4.1.1–§4.1.2 | **Definition 4.1** (extended systems as chronological lists, no arities), `⊩_{Φ,𝒞}`, `≐_Ψ`, **Definitions 4.3 and 4.9** (solutions and weak solutions), substitution through a system, the stratification invariant, four rules of Table 4.1 and **their soundness** |
+| `Procedure/Values.lean` | §3.1.4 | `=ᴱ` as an equivalence and `≠ᴱ` as a congruence for it, which chapter 3 never needed |
+| `Procedure/Rewriting.lean` | §4.1.1–§4.1.2 | a rewrite step survives the replacement of constants no rule mentions, whence normality under a fresh substitution; and a replacement `{t₀ ↦ r}` changes a term only up to `=_E` |
+| `Procedure/Extended.lean` | §4.1.1–§4.1.2 | **Definition 4.1** (extended systems as chronological lists, no arities), **Definition 4.2** (`⊩_{Φ,𝒞}`, `≐_Ψ`), **Definitions 4.3 and 4.9** (solutions and weak solutions), substitution through a system, the stratification invariant, the four rules of Table 4.1 and the soundness of three of them |
 | `Procedure/Resolved.lean` | §4.1.1 | **Definition 4.4**, **Lemma 4.8** (pre-resolved = saturated), and **Proposition 4.5(1)**: a resolved system is satisfiable |
 | `Procedure/Fresh.lean` | §4.1.1 | the fresh free public constants the construction chooses exist, so Proposition 4.5(1) assumes nothing beyond §4.1's conventions |
+| `Procedure/Main.lean` | §4.1.2 | the `=ᴱ`-invariance of the weak semantics, and **four of the six main rules of Table 4.2** (Narrowing, Constrain, Relate, Discard) with their soundness |
+| `Procedure/Equations.lean` | §4.1.1 | the frame `[Φλ]` and the interpretation `M[Φλ]`, **Lemmas 4.2 and 4.3** on the equations, and deducibility from a frame **is** evaluation |
+| `Procedure/Correct.lean` | §4.2 | **the five locally sound rules are sound for weak solutions** — the first group of Proposition 4.12's proof |
 
 Extended constraint systems keep chapter 3's shape: a system is the chronological list of its
 items, the arity of a second-order variable is the number of published parameters before it, and
 chapter 3's systems embed with their regularity condition becoming chapter 4's stratification
 invariant (`xSysWF_ofCSystem`). Two readings of Definition 4.3 were corrected along the way — its
-deducibility is over the environment rules alone, and nothing is required of `Φ` — and the `weak`
-flag of Definition 4.9 earns its place in Project's soundness.
+deducibility is over the environment rules alone, and nothing is required of `Φ` — and the weak
+solutions of Definition 4.9 earn their place three times over. Two findings of §4.2 so far: of the
+four rules the chapter groups as not *locally* sound, only `Context-1` is non-local for the
+*assignment* (it alone adds a rule to `Φ`); and the thesis' "quitte à renommer les variables de
+`β`" does real work in Lemmas 4.2 and 4.3, where this encoding, having one kind of variable where
+the thesis has three, must state the freshness conditions.
