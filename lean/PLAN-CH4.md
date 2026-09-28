@@ -94,7 +94,12 @@ before it"). Nothing already built is lost, and `⪯` becomes term-local again.
 
 ## Prerequisites not yet in the development
 
-1. **First-order unification with idempotent mgu** (~600–900 lines). Used by Project, Narrowing,
+1. ~~**First-order unification with idempotent mgu**~~ — **done**, in
+   `Preliminaires/Unification.lean` (~640 lines): `Unifies`, `Mgu`, `Subst.comp`/`SuppIn`/`restrict`,
+   the clash and occurs-check lemmas, and `exists_mgu` (an idempotent most general unifier with
+   support inside the problem's variables, by the classical algorithm as a lexicographic induction
+   on the number of variables and the size). Not done: §2.2's *orientation* convention on which mgu
+   `mgu(t,l)` denotes, and `lem:comp_idempot`. Originally scoped as (~600–900 lines). Used by Project, Narrowing,
    Constrain, Context-1/2. Chapter 2's §2.2 unification paragraph was deliberately skipped because
    chapter 3 never used it. Prove *existence* of an idempotent most general unifier plus the
    factoring property, and take a canonical `mgu` by classical choice — no algorithm is needed,
@@ -270,10 +275,11 @@ facts) on another, so the two sequences interleave.
 * **Freshness in the rules**: Imitate's fresh variables, Relate's and Context's, and Project's
   `σ`-records for the unifier's bindings are omitted (soundness does not need them; completeness
   will). Narrowing likewise omits `t₀ ∈ st¹(Φ,𝒞) − st(𝒩)` and the freshness of the rule instance.
-* **Stage 0 is on the critical path after all**: first-order unification with an idempotent mgu.
-  The rules' *soundness* needs only "μ unifies", which is how they state it, but Proposition 4.12
-  needs the `σ` records, and a record needs the unifier's support to be finite — which it is for an
-  mgu, by construction.
+* **Wiring unification into the rules**: `XStep` and `XMainStep` should carry the unifier's support
+  (or the mgu itself), so that the `σ` records are part of the rules rather than of the soundness
+  statements. That is what Proposition 4.12 will read. Note that finiteness of the support alone
+  does *not* need unification — restricting a unifier to the variables of the problem gives one
+  (`exists_unifier_suppIn`) — so the mgu is needed for completeness, not for 4.12.
 
 ## Findings so far, beyond the prototype's
 

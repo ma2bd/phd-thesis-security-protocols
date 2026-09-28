@@ -1120,7 +1120,7 @@ theorem project_sound {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {
     (XSatBy_substFo hμ).mp h
   -- the record forces the assignment to respect the resolution
   have hMρ : M.subst (oneSubst X M) = M :=
-    subst_eq_self_of_varFinset fun p hp => oneSubst_of_ne _ _ _ fun hc => hX (hc ▸ hp)
+    Term.subst_eq_self_of_varFinset fun p hp => oneSubst_of_ne _ _ _ fun hc => hX (hc ▸ hp)
   have hXrc : rc τ X = M.subst rc := by
     have hdec : xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)
         = xSubstSo (oneSubst X M) Γ₁ ++

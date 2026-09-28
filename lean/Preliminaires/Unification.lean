@@ -1,0 +1,640 @@
+import Preliminaires.Size
+import Mathlib.Algebra.BigOperators.Fin
+
+/-!
+# First-order unification (§2.2)
+
+§2.2 introduces unification in one paragraph and fixes the notation `mgu(t,l)`; chapters 2 and 3
+never use it, so the development skipped it. Chapter 4 does: `Project`, `Narrowing`, `Constrain`
+and `Context-{1,2}` unify. Their *soundness* needs only a unifier — and the records `σ` keeps of one
+need only its support to be finite, which comes free by restriction
+(`exists_unifier_suppIn`) — but their completeness needs the unifier to be **most general**, and
+the standard systems of §4.3 need it **idempotent**.
+
+This file proves what the chapter asks:
+
+* composition, support and restriction of substitutions;
+* the two reasons a unification fails: a clash of head symbols, and the occurs check;
+* **the existence of an idempotent most general unifier** (`exists_mgu`). The classical algorithm
+  is run as an induction rather than as a function — lexicographically on the number of variables
+  and the size of the problem — since the development is noncomputable throughout and `mgu` is
+  then a choice of one of these.
+
+An *equation* is a `Rule S α`: a pair of terms of one sort, which is the type the development
+already has for that.
+-/
+
+namespace Preliminaires
+
+variable {S : Signature} {α : S.Srt → Type}
+
+/-! ## Composition, support, restriction -/
+
+/-- `σθ`: `σ` followed by `θ`. -/
+def Subst.comp (σ θ : Subst S α α) : Subst S α α := fun τ x => (σ τ x).subst θ
+
+theorem Term.subst_comp {τ : S.Srt} (t : Term S α τ) (σ θ : Subst S α α) :
+    t.subst (σ.comp θ) = (t.subst σ).subst θ := (Term.subst_subst t σ θ).symm
+
+/-- Substitution reads a term only at its variables. -/
+theorem Term.subst_congr [DecidableEq (Sigma α)] {β : S.Srt → Type} {σ θ : Subst S α β} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, (∀ p ∈ t.varFinset, σ p.1 p.2 = θ p.1 p.2) →
+      t.subst σ = t.subst θ
+  | _, .var x, h => h ⟨_, x⟩ (by simp)
+  | _, .app f hf ts, h => congrArg _ (funext fun i => Term.subst_congr fun p hp =>
+      h p (by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
+
+/-- A substitution fixing the variables of a term fixes the term. -/
+theorem Term.subst_eq_self_of_varFinset [DecidableEq (Sigma α)] {σ : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, (∀ p ∈ t.varFinset, σ p.1 p.2 = .var p.2) → t.subst σ = t
+  | _, .var x, h => h ⟨_, x⟩ (by simp)
+  | _, .app f hf ts, h => congrArg _ (funext fun i => Term.subst_eq_self_of_varFinset fun p hp =>
+      h p (by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
+
+/-- So a term without variables is unchanged by any substitution. -/
+theorem Term.subst_eq_self_of_varFinset_empty [DecidableEq (Sigma α)] {τ : S.Srt}
+    {t : Term S α τ} (h : t.varFinset = ∅) (σ : Subst S α α) : t.subst σ = t := by
+  have heq : t.subst σ = t.subst Term.idSubst :=
+    Term.subst_congr fun p hp => absurd hp (by rw [h]; simp)
+  rw [heq, Term.subst_id]
+
+/-- The variables a substitution moves lie in `V`. -/
+def Subst.SuppIn (σ : Subst S α α) (V : Finset (Sigma α)) : Prop :=
+  ∀ p : Sigma α, p ∉ V → σ p.1 p.2 = .var p.2
+
+theorem Subst.SuppIn.mono {σ : Subst S α α} {V W : Finset (Sigma α)} (hsub : V ⊆ W)
+    (h : σ.SuppIn V) : σ.SuppIn W := fun p hp => h p fun hc => hp (hsub hc)
+
+/-- `σ` restricted to `V`. -/
+noncomputable def Subst.restrict [DecidableEq (Sigma α)] (σ : Subst S α α)
+    (V : Finset (Sigma α)) : Subst S α α :=
+  fun τ x => if (⟨τ, x⟩ : Sigma α) ∈ V then σ τ x else .var x
+
+theorem Subst.suppIn_restrict [DecidableEq (Sigma α)] (σ : Subst S α α) (V : Finset (Sigma α)) :
+    (σ.restrict V).SuppIn V := fun p hp => by simp [Subst.restrict, hp]
+
+theorem Subst.subst_restrict [DecidableEq (Sigma α)] {σ : Subst S α α} {V : Finset (Sigma α)}
+    {τ : S.Srt} {t : Term S α τ} (h : t.varFinset ⊆ V) :
+    t.subst (σ.restrict V) = t.subst σ :=
+  Term.subst_congr fun p hp => by simp [Subst.restrict, h hp]
+
+/-! ## Unifiers -/
+
+/-- `σ` unifies the equation `e`. -/
+def Unifies (σ : Subst S α α) (e : Rule S α) : Prop := e.lhs.subst σ = e.rhs.subst σ
+
+/-- `σ` unifies every equation of `eqs`. -/
+def UnifiesAll (σ : Subst S α α) (eqs : List (Rule S α)) : Prop := ∀ e ∈ eqs, Unifies σ e
+
+/-- A *most general* unifier: it unifies, and every unifier is one of its instances. -/
+structure Mgu (σ : Subst S α α) (eqs : List (Rule S α)) : Prop where
+  /-- It unifies. -/
+  unifies : UnifiesAll σ eqs
+  /-- And every unifier factors through it. -/
+  general : ∀ θ : Subst S α α, UnifiesAll θ eqs → ∀ (τ : S.Srt) (x : α τ),
+    θ τ x = (σ τ x).subst θ
+
+/-- **An mgu is idempotent**: take the unifier to be itself. -/
+theorem Mgu.idempotent {σ : Subst S α α} {eqs : List (Rule S α)} (h : Mgu σ eqs) (τ : S.Srt)
+    (x : α τ) : (σ τ x).subst σ = σ τ x := (h.general σ h.unifies τ x).symm
+
+/-- Equation systems with the same unifiers have the same most general unifiers. This is what all
+the steps of the algorithm but variable elimination amount to. -/
+theorem Mgu.congr {σ : Subst S α α} {eqs eqs' : List (Rule S α)}
+    (h : ∀ θ : Subst S α α, UnifiesAll θ eqs ↔ UnifiesAll θ eqs') (hm : Mgu σ eqs) :
+    Mgu σ eqs' := ⟨(h σ).mp hm.unifies, fun θ hθ => hm.general θ ((h θ).mpr hθ)⟩
+
+/-- The identity is a most general unifier of a list of identities. -/
+theorem mgu_id {eqs : List (Rule S α)} (h : ∀ e ∈ eqs, e.lhs = e.rhs) :
+    Mgu (Term.idSubst : Subst S α α) eqs :=
+  ⟨fun e he => by rw [Unifies, Term.subst_id, Term.subst_id, h e he], fun _ _ _ _ => rfl⟩
+
+/-! ## The variables and the size of a problem -/
+
+/-- The variables the equations mention. -/
+def eqnVars [DecidableEq (Sigma α)] (eqs : List (Rule S α)) : Finset (Sigma α) :=
+  eqs.foldr (fun e V => e.lhs.varFinset ∪ e.rhs.varFinset ∪ V) ∅
+
+@[simp] theorem eqnVars_nil [DecidableEq (Sigma α)] :
+    eqnVars ([] : List (Rule S α)) = ∅ := rfl
+
+@[simp] theorem eqnVars_cons [DecidableEq (Sigma α)] (e : Rule S α) (eqs : List (Rule S α)) :
+    eqnVars (e :: eqs) = e.lhs.varFinset ∪ e.rhs.varFinset ∪ eqnVars eqs := rfl
+
+theorem eqnVars_append [DecidableEq (Sigma α)] (eqs eqs' : List (Rule S α)) :
+    eqnVars (eqs ++ eqs') = eqnVars eqs ∪ eqnVars eqs' := by
+  induction eqs with
+  | nil => simp
+  | cons e eqs ih =>
+    rw [List.cons_append, eqnVars_cons, eqnVars_cons, ih]
+    simp [Finset.union_assoc]
+
+/-- The total size of the equations. -/
+def eqnSize (eqs : List (Rule S α)) : Nat := (eqs.map fun e => e.lhs.size + e.rhs.size).sum
+
+@[simp] theorem eqnSize_nil : eqnSize ([] : List (Rule S α)) = 0 := rfl
+
+@[simp] theorem eqnSize_cons (e : Rule S α) (eqs : List (Rule S α)) :
+    eqnSize (e :: eqs) = e.lhs.size + e.rhs.size + eqnSize eqs := by
+  rw [eqnSize, eqnSize, List.map_cons, List.sum_cons]
+
+theorem eqnSize_append (eqs eqs' : List (Rule S α)) :
+    eqnSize (eqs ++ eqs') = eqnSize eqs + eqnSize eqs' := by
+  rw [eqnSize, eqnSize, eqnSize, List.map_append, List.sum_append]
+
+theorem eqnSize_ofFn {n : Nat} (g : Fin n → Rule S α) :
+    eqnSize (List.ofFn g) = ∑ i, ((g i).lhs.size + (g i).rhs.size) := by
+  rw [eqnSize, List.map_ofFn, List.sum_ofFn]
+  rfl
+
+/-- The variables of an equation are variables of the problem. -/
+theorem varFinset_subset_eqnVars [DecidableEq (Sigma α)] :
+    ∀ {eqs : List (Rule S α)} {e : Rule S α}, e ∈ eqs →
+      e.lhs.varFinset ⊆ eqnVars eqs ∧ e.rhs.varFinset ⊆ eqnVars eqs
+  | [], _, he => absurd he (by simp)
+  | e' :: eqs, e, he => by
+    rcases List.mem_cons.mp he with rfl | he'
+    · exact ⟨fun p hp => Finset.mem_union_left _ (Finset.mem_union_left _ hp),
+        fun p hp => Finset.mem_union_left _ (Finset.mem_union_right _ hp)⟩
+    · obtain ⟨h1, h2⟩ := varFinset_subset_eqnVars he'
+      exact ⟨fun p hp => Finset.mem_union_right _ (h1 hp),
+        fun p hp => Finset.mem_union_right _ (h2 hp)⟩
+
+/-- **A unifier may be taken with its support inside the variables of the problem**: neither side
+of an equation has variables outside them, so restricting a unifier leaves it one. -/
+theorem exists_unifier_suppIn [DecidableEq (Sigma α)] {eqs : List (Rule S α)} {σ : Subst S α α}
+    (h : UnifiesAll σ eqs) : ∃ σ', UnifiesAll σ' eqs ∧ σ'.SuppIn (eqnVars eqs) := by
+  refine ⟨σ.restrict (eqnVars eqs), fun e he => ?_, σ.suppIn_restrict _⟩
+  obtain ⟨hl, hr⟩ := varFinset_subset_eqnVars he
+  rw [Unifies, Subst.subst_restrict hl, Subst.subst_restrict hr]
+  exact h e he
+
+/-- A variable of the problem belongs to one of its equations. -/
+theorem mem_eqnVars_iff [DecidableEq (Sigma α)] {eqs : List (Rule S α)} {p : Sigma α} :
+    p ∈ eqnVars eqs ↔ ∃ e ∈ eqs, p ∈ e.lhs.varFinset ∪ e.rhs.varFinset := by
+  induction eqs with
+  | nil => simp
+  | cons e eqs ih =>
+    rw [eqnVars_cons]
+    constructor
+    · intro hp
+      rcases Finset.mem_union.mp hp with hp' | hp'
+      · exact ⟨e, List.mem_cons_self .., hp'⟩
+      · obtain ⟨e', he', hpe⟩ := ih.mp hp'
+        exact ⟨e', List.mem_cons_of_mem _ he', hpe⟩
+    · rintro ⟨e', he', hp⟩
+      rcases List.mem_cons.mp he' with rfl | he''
+      · exact Finset.mem_union_left _ hp
+      · exact Finset.mem_union_right _ (ih.mpr ⟨e', he'', hp⟩)
+
+/-! ## The two ways unification fails -/
+
+/-- **Clash**: terms with different head symbols have no unifier. -/
+theorem not_unifies_app_of_ne {τ : S.Srt} {f g : S.Op} {hf : S.resSort f = τ}
+    {hg : S.resSort g = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    {us : (i : Fin (S.arity g)) → Term S α (S.argSort g i)} (hne : f ≠ g) (σ : Subst S α α) :
+    ¬ Unifies σ (⟨τ, .app f hf ts, .app g hg us⟩ : Rule S α) := by
+  intro h
+  have h' : Term.app f hf (fun i => (ts i).subst σ) = Term.app g hg (fun i => (us i).subst σ) := h
+  simp only [Term.app.injEq] at h'
+  exact hne h'.1
+
+/-- A variable's image is no bigger than the image of a term it occurs in. -/
+theorem Term.size_subst_le_of_mem [DecidableEq (Sigma α)] {υ : S.Srt} {x : α υ}
+    (σ : Subst S α α) : ∀ {τ : S.Srt} {t : Term S α τ}, (⟨υ, x⟩ : Sigma α) ∈ t.varFinset →
+      (σ υ x).size ≤ (t.subst σ).size
+  | _, .var y, h => by
+    rw [Term.varFinset_var, Finset.mem_singleton] at h
+    simp only [Sigma.mk.injEq] at h
+    obtain ⟨rfl, h2⟩ := h
+    cases eq_of_heq h2
+    exact le_rfl
+  | _, .app f hf ts, h => by
+    rw [Term.varFinset_app] at h
+    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp h
+    have h1 : (σ υ x).size ≤ ((ts i).subst σ).size := Term.size_subst_le_of_mem σ hi
+    have h2 : ((ts i).subst σ).size ≤ ∑ j, ((ts j).subst σ).size :=
+      Finset.single_le_sum (f := fun j => ((ts j).subst σ).size) (fun j _ => Nat.zero_le _)
+        (Finset.mem_univ i)
+    rw [Term.subst_app, Term.size_app]
+    omega
+
+/-- **Occurs check**: a variable does not unify with a term that properly contains it. -/
+theorem not_unifies_var_of_mem [DecidableEq (Sigma α)] {τ : S.Srt} {x : α τ} {u : Term S α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∈ u.varFinset) (hne : u ≠ .var x) (σ : Subst S α α) :
+    ¬ Unifies σ (⟨τ, .var x, u⟩ : Rule S α) := by
+  rw [Unifies]
+  intro h
+  cases u with
+  | var y =>
+    rw [Term.varFinset_var, Finset.mem_singleton] at hx
+    simp only [Sigma.mk.injEq] at hx
+    obtain ⟨-, h2⟩ := hx
+    exact hne (congrArg _ (eq_of_heq h2).symm)
+  | app f hf ts =>
+    rw [Term.varFinset_app] at hx
+    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hx
+    have h1 : (σ τ x).size ≤ ((ts i).subst σ).size := Term.size_subst_le_of_mem σ hi
+    have h2 : ((ts i).subst σ).size ≤ ∑ j, ((ts j).subst σ).size :=
+      Finset.single_le_sum (f := fun j => ((ts j).subst σ).size) (fun j _ => Nat.zero_le _)
+        (Finset.mem_univ i)
+    have h4 : (σ τ x).size = ((Term.app f hf ts).subst σ).size := by
+      rw [← h]
+      rfl
+    rw [Term.subst_app, Term.size_app] at h4
+    omega
+
+/-! ## Eliminating a variable -/
+
+/-- A substitution applied to an equation. -/
+def substEqn (ρ : Subst S α α) (e : Rule S α) : Rule S α :=
+  ⟨e.sort, e.lhs.subst ρ, e.rhs.subst ρ⟩
+
+@[simp] theorem lhs_substEqn (ρ : Subst S α α) (e : Rule S α) :
+    (substEqn ρ e).lhs = e.lhs.subst ρ := rfl
+
+@[simp] theorem rhs_substEqn (ρ : Subst S α α) (e : Rule S α) :
+    (substEqn ρ e).rhs = e.rhs.subst ρ := rfl
+
+theorem unifies_substEqn (ρ θ : Subst S α α) (e : Rule S α) :
+    Unifies θ (substEqn ρ e) ↔ Unifies (ρ.comp θ) e := by
+  rw [Unifies, Unifies, lhs_substEqn, rhs_substEqn, Term.subst_comp, Term.subst_comp]
+  exact Iff.rfl
+
+theorem unifiesAll_map_substEqn (ρ θ : Subst S α α) (eqs : List (Rule S α)) :
+    UnifiesAll θ (eqs.map (substEqn ρ)) ↔ UnifiesAll (ρ.comp θ) eqs := by
+  constructor
+  · exact fun h e he => (unifies_substEqn ρ θ e).mp (h _ (List.mem_map.mpr ⟨e, he, rfl⟩))
+  · intro h e' he'
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp he'
+    exact (unifies_substEqn ρ θ e).mpr (h e he)
+
+/-- **Eliminating a variable**: `{x ↦ u}` followed by a most general unifier of the rest is a most
+general unifier of the whole. This is the one step of the algorithm that is not a change of
+equations with the same unifiers. -/
+theorem Mgu.elim [DecidableEq (Sigma α)] {τ : S.Srt} {x : α τ} {u : Term S α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ u.varFinset) {rest : List (Rule S α)} {σ : Subst S α α}
+    (hm : Mgu σ (rest.map (substEqn (Term.substVar x u)))) :
+    Mgu ((Term.substVar x u).comp σ) ((⟨τ, .var x, u⟩ : Rule S α) :: rest) := by
+  set ρ := Term.substVar x u with hρ
+  have hρu : u.subst ρ = u :=
+    Term.subst_eq_self_of_varFinset fun p hp => by
+      rw [hρ]
+      exact Term.substVar_of_ne _ _ _ fun hc => hx (hc ▸ hp)
+  have hρx : ρ τ x = u := by rw [hρ, Term.substVar_self]
+  constructor
+  · intro e he
+    rcases List.mem_cons.mp he with rfl | he'
+    · have hl : (Term.var x).subst (ρ.comp σ) = u.subst σ := by
+        rw [Term.subst_var, Subst.comp, hρx]
+      have hr : u.subst (ρ.comp σ) = u.subst σ := by rw [Term.subst_comp, hρu]
+      exact hl.trans hr.symm
+    · exact (unifies_substEqn ρ σ e).mp (hm.unifies _ (List.mem_map.mpr ⟨e, he', rfl⟩))
+  · intro θ hθ υ y
+    have hxθ : θ τ x = u.subst θ := hθ _ (List.mem_cons_self ..)
+    have hρθ : ρ.comp θ = θ := by
+      funext υ' y'
+      by_cases hy : (⟨υ', y'⟩ : Sigma α) = ⟨τ, x⟩
+      · simp only [Sigma.mk.injEq] at hy
+        obtain ⟨rfl, h2⟩ := hy
+        cases eq_of_heq h2
+        rw [Subst.comp, hρx, ← hxθ]
+      · rw [Subst.comp, hρ, Term.substVar_of_ne _ _ _ hy, Term.subst_var]
+    have hσθ : σ.comp θ = θ := by
+      funext υ' y'
+      rw [Subst.comp]
+      refine (hm.general θ ?_ υ' y').symm
+      rw [unifiesAll_map_substEqn, hρθ]
+      exact fun e he => hθ e (List.mem_cons_of_mem _ he)
+    have hgoal : ((ρ.comp σ) υ y).subst θ = (ρ υ y).subst (σ.comp θ) := by
+      rw [Subst.comp, Term.subst_comp]
+    rw [hgoal, hσθ]
+    exact (congrFun (congrFun hρθ υ) y).symm
+
+/-! ## The measure the algorithm decreases -/
+
+section Measure
+
+variable [DecidableEq (Sigma α)]
+
+/-- Eliminating a variable removes it and introduces none. -/
+theorem eqnVars_map_substEqn_subset {τ : S.Srt} {x : α τ} {u : Term S α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ u.varFinset) (rest : List (Rule S α)) :
+    eqnVars (rest.map (substEqn (Term.substVar x u)))
+      ⊆ (eqnVars ((⟨τ, .var x, u⟩ : Rule S α) :: rest)).erase ⟨τ, x⟩ := by
+  intro p hp
+  obtain ⟨e', he', hp'⟩ := mem_eqnVars_iff.mp hp
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp he'
+  -- `p` is a variable of one side of `e`, substituted
+  have hside : ∃ q ∈ e.lhs.varFinset ∪ e.rhs.varFinset,
+      p ∈ (Term.substVar x u q.1 q.2).varFinset := by
+    have hp'' : p ∈ (e.lhs.subst (Term.substVar x u)).varFinset ∪
+        (e.rhs.subst (Term.substVar x u)).varFinset := hp'
+    rw [Term.varFinset_subst, Term.varFinset_subst] at hp''
+    rcases Finset.mem_union.mp hp'' with h | h
+    · obtain ⟨q, hq, hpq⟩ := Finset.mem_biUnion.mp h
+      exact ⟨q, Finset.mem_union_left _ hq, hpq⟩
+    · obtain ⟨q, hq, hpq⟩ := Finset.mem_biUnion.mp h
+      exact ⟨q, Finset.mem_union_right _ hq, hpq⟩
+  obtain ⟨q, hq, hpq⟩ := hside
+  by_cases hqx : q = (⟨τ, x⟩ : Sigma α)
+  · subst hqx
+    rw [Term.substVar_self] at hpq
+    exact Finset.mem_erase.mpr ⟨fun hc => hx (hc ▸ hpq),
+      Finset.mem_union_left _ (Finset.mem_union_right _ hpq)⟩
+  · rw [Term.substVar_of_ne _ _ _ hqx, Term.varFinset_var, Finset.mem_singleton] at hpq
+    subst hpq
+    exact Finset.mem_erase.mpr ⟨hqx,
+      Finset.mem_union_right _ (mem_eqnVars_iff.mpr ⟨e, he, hq⟩)⟩
+
+/-- So the number of variables strictly decreases. -/
+theorem card_eqnVars_lt_of_elim {τ : S.Srt} {x : α τ} {u : Term S α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ u.varFinset) (rest : List (Rule S α)) :
+    (eqnVars (rest.map (substEqn (Term.substVar x u)))).card
+      < (eqnVars ((⟨τ, .var x, u⟩ : Rule S α) :: rest)).card := by
+  have hmem : (⟨τ, x⟩ : Sigma α) ∈ eqnVars ((⟨τ, .var x, u⟩ : Rule S α) :: rest) := by
+    rw [eqnVars_cons]
+    refine Finset.mem_union_left _ (Finset.mem_union_left _ ?_)
+    change (⟨τ, x⟩ : Sigma α) ∈ (Term.var x : Term S α τ).varFinset
+    simp
+  exact lt_of_le_of_lt (Finset.card_le_card (eqnVars_map_substEqn_subset hx rest))
+    (Finset.card_erase_lt_of_mem hmem)
+
+/-- Decomposing two applications keeps the variables and decreases the size. -/
+theorem eqnVars_decompose_subset {τ : S.Srt} {f : S.Op} {hf hg : S.resSort f = τ}
+    {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (rest : List (Rule S α)) :
+    eqnVars ((List.ofFn fun i => (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest)
+      ⊆ eqnVars ((⟨τ, .app f hf ts, .app f hg us⟩ : Rule S α) :: rest) := by
+  intro p hp
+  rw [eqnVars_append] at hp
+  rcases Finset.mem_union.mp hp with h | h
+  · obtain ⟨e, he, hpe⟩ := mem_eqnVars_iff.mp h
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp he
+    rw [eqnVars_cons]
+    refine Finset.mem_union_left _ ?_
+    rcases Finset.mem_union.mp hpe with h' | h'
+    · exact Finset.mem_union_left _ (by
+        rw [Rule.lhs, Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, h'⟩)
+    · exact Finset.mem_union_right _ (by
+        rw [Rule.rhs, Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, h'⟩)
+  · rw [eqnVars_cons]
+    exact Finset.mem_union_right _ h
+
+end Measure
+
+theorem eqnSize_decompose_lt {τ : S.Srt} {f : S.Op} {hf hg : S.resSort f = τ}
+    {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (rest : List (Rule S α)) :
+    eqnSize ((List.ofFn fun i => (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest)
+      < eqnSize ((⟨τ, .app f hf ts, .app f hg us⟩ : Rule S α) :: rest) := by
+  rw [eqnSize_append, eqnSize_ofFn, eqnSize_cons]
+  have h1 : (∑ i, ((Rule.lhs (⟨S.argSort f i, ts i, us i⟩ : Rule S α)).size
+        + (Rule.rhs (⟨S.argSort f i, ts i, us i⟩ : Rule S α)).size))
+      = ∑ i, (ts i).size + ∑ i, (us i).size := by
+    rw [← Finset.sum_add_distrib]
+  rw [h1]
+  have h2 : (Rule.lhs (⟨τ, Term.app f hf ts, Term.app f hg us⟩ : Rule S α)).size
+      = 1 + ∑ i, (ts i).size := rfl
+  have h3 : (Rule.rhs (⟨τ, Term.app f hf ts, Term.app f hg us⟩ : Rule S α)).size
+      = 1 + ∑ i, (us i).size := rfl
+  rw [h2, h3]
+  omega
+
+/-! ## The steps of the algorithm
+
+Every step but variable elimination replaces the problem by one with the same unifiers. -/
+
+section Steps
+
+/-- Swapping the sides of an equation changes nothing. -/
+theorem unifiesAll_swap_head {τ : S.Srt} {t u : Term S α τ} {rest : List (Rule S α)}
+    (θ : Subst S α α) :
+    UnifiesAll θ ((⟨τ, t, u⟩ : Rule S α) :: rest) ↔
+      UnifiesAll θ ((⟨τ, u, t⟩ : Rule S α) :: rest) := by
+  constructor <;> intro h e he <;> rcases List.mem_cons.mp he with rfl | he'
+  · exact (h _ (List.mem_cons_self ..)).symm
+  · exact h e (List.mem_cons_of_mem _ he')
+  · exact (h _ (List.mem_cons_self ..)).symm
+  · exact h e (List.mem_cons_of_mem _ he')
+
+/-- Dropping a trivial equation changes nothing. -/
+theorem unifiesAll_drop_head {τ : S.Srt} {t : Term S α τ} {rest : List (Rule S α)}
+    (θ : Subst S α α) :
+    UnifiesAll θ ((⟨τ, t, t⟩ : Rule S α) :: rest) ↔ UnifiesAll θ rest := by
+  constructor
+  · exact fun h e he => h e (List.mem_cons_of_mem _ he)
+  · intro h e he
+    rcases List.mem_cons.mp he with rfl | he'
+    · rfl
+    · exact h e he'
+
+/-- Decomposing two applications of one symbol changes nothing. -/
+theorem unifiesAll_decompose {τ : S.Srt} {f : S.Op} {hf hg : S.resSort f = τ}
+    {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {rest : List (Rule S α)}
+    (θ : Subst S α α) :
+    UnifiesAll θ ((⟨τ, .app f hf ts, .app f hg us⟩ : Rule S α) :: rest) ↔
+      UnifiesAll θ ((List.ofFn fun i => (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest) := by
+  have hhead : Unifies θ (⟨τ, .app f hf ts, .app f hg us⟩ : Rule S α) ↔
+      ∀ i, Unifies θ (⟨S.argSort f i, ts i, us i⟩ : Rule S α) := by
+    constructor
+    · intro h i
+      have h' : Term.app f hf (fun j => (ts j).subst θ)
+          = Term.app f hg (fun j => (us j).subst θ) := h
+      simp only [Term.app.injEq, heq_eq_eq, true_and] at h'
+      exact congrFun h' i
+    · intro h
+      have h' : (fun j => (ts j).subst θ) = (fun j => (us j).subst θ) := funext h
+      change Term.app f hf (fun j => (ts j).subst θ) = Term.app f hg (fun j => (us j).subst θ)
+      rw [h']
+  constructor
+  · intro h e he
+    rcases List.mem_append.mp he with he' | he'
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp he'
+      exact (hhead.mp (h _ (List.mem_cons_self ..))) i
+    · exact h e (List.mem_cons_of_mem _ he')
+  · intro h e he
+    rcases List.mem_cons.mp he with rfl | he'
+    · exact hhead.mpr fun i =>
+        h _ (List.mem_append.mpr (Or.inl (List.mem_ofFn.mpr ⟨i, rfl⟩)))
+    · exact h e (List.mem_append.mpr (Or.inr he'))
+
+variable [DecidableEq (Sigma α)]
+
+/-- Eliminating a variable, the equation being the other way round. -/
+theorem Mgu.elim' {τ : S.Srt} {x : α τ} {u : Term S α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ u.varFinset) {rest : List (Rule S α)} {σ : Subst S α α}
+    (hm : Mgu σ (rest.map (substEqn (Term.substVar x u)))) :
+    Mgu ((Term.substVar x u).comp σ) ((⟨τ, u, .var x⟩ : Rule S α) :: rest) :=
+  (Mgu.elim hx hm).congr fun θ => unifiesAll_swap_head θ
+
+/-- An mgu may be taken with its support inside the variables of the problem. -/
+theorem Mgu.restrict {σ : Subst S α α} {eqs : List (Rule S α)} (hm : Mgu σ eqs) :
+    Mgu (σ.restrict (eqnVars eqs)) eqs := by
+  constructor
+  · intro e he
+    obtain ⟨hl, hr⟩ := varFinset_subset_eqnVars he
+    rw [Unifies, Subst.subst_restrict hl, Subst.subst_restrict hr]
+    exact hm.unifies e he
+  · intro θ hθ υ y
+    by_cases hy : (⟨υ, y⟩ : Sigma α) ∈ eqnVars eqs
+    · have hr : σ.restrict (eqnVars eqs) υ y = σ υ y := by simp [Subst.restrict, hy]
+      rw [hr]
+      exact hm.general θ hθ υ y
+    · have hr : σ.restrict (eqnVars eqs) υ y = Term.var y := by simp [Subst.restrict, hy]
+      rw [hr, Term.subst_var]
+
+end Steps
+
+/-! ## The existence of an idempotent most general unifier -/
+
+section Existence
+
+variable [DecidableEq (Sigma α)]
+
+/-- The algorithm, as an induction on the number of variables and then on the size. -/
+theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).card ≤ n →
+    (∃ θ : Subst S α α, UnifiesAll θ eqs) → ∃ σ : Subst S α α, Mgu σ eqs := by
+  intro n
+  induction n with
+  | zero =>
+    -- no variables: a unifier exists only if the equations are identities, and then so is one
+    intro eqs hcard hu
+    obtain ⟨θ, hθ⟩ := hu
+    have hempty : eqnVars eqs = ∅ := Finset.card_eq_zero.mp (Nat.le_zero.mp hcard)
+    refine ⟨Term.idSubst, mgu_id fun e he => ?_⟩
+    obtain ⟨hl, hr⟩ := varFinset_subset_eqnVars he
+    have hl' : e.lhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hl)
+    have hr' : e.rhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hr)
+    have h3 : e.lhs.subst θ = e.rhs.subst θ := hθ e he
+    rw [Term.subst_eq_self_of_varFinset_empty hl' θ,
+      Term.subst_eq_self_of_varFinset_empty hr' θ] at h3
+    exact h3
+  | succ n ihn =>
+    have inner : ∀ (m : Nat) (eqs : List (Rule S α)), (eqnVars eqs).card ≤ n + 1 →
+        eqnSize eqs ≤ m → (∃ θ : Subst S α α, UnifiesAll θ eqs) →
+        ∃ σ : Subst S α α, Mgu σ eqs := by
+      intro m
+      induction m with
+      | zero =>
+        intro eqs _ hsize _
+        cases eqs with
+        | nil => exact ⟨Term.idSubst, mgu_id (by simp)⟩
+        | cons e rest =>
+          rw [eqnSize_cons] at hsize
+          have h1 := Term.size_pos e.lhs
+          have h2 := Term.size_pos e.rhs
+          omega
+      | succ m ihm =>
+        intro eqs hcard hsize hu
+        cases eqs with
+        | nil => exact ⟨Term.idSubst, mgu_id (by simp)⟩
+        | cons e rest =>
+          obtain ⟨θ, hθ⟩ := hu
+          obtain ⟨υ, t, u⟩ := e
+          have hcardR : (eqnVars rest).card ≤ n + 1 :=
+            le_trans (Finset.card_le_card (by
+              rw [eqnVars_cons]
+              exact Finset.subset_union_right)) hcard
+          have hsizeR : eqnSize rest ≤ m := by
+            rw [eqnSize_cons] at hsize
+            have h1 := Term.size_pos (Rule.lhs (⟨υ, t, u⟩ : Rule S α))
+            have h2 := Term.size_pos (Rule.rhs (⟨υ, t, u⟩ : Rule S α))
+            omega
+          by_cases htu : t = u
+          · -- a trivial equation: drop it
+            subst htu
+            obtain ⟨σ, hm⟩ := ihm rest hcardR hsizeR
+              ⟨θ, fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
+            exact ⟨σ, hm.congr fun θ' => (unifiesAll_drop_head θ').symm⟩
+          · cases t with
+            | var x =>
+              by_cases hx : (⟨υ, x⟩ : Sigma α) ∈ u.varFinset
+              · -- the occurs check fails, so there was no unifier
+                exact absurd (hθ _ (List.mem_cons_self ..))
+                  (not_unifies_var_of_mem hx (fun hc => htu hc.symm) θ)
+              · -- eliminate `x`
+                have hθx : θ υ x = u.subst θ := hθ _ (List.mem_cons_self ..)
+                have hρθ : (Term.substVar x u).comp θ = θ := by
+                  funext υ' y'
+                  by_cases hy : (⟨υ', y'⟩ : Sigma α) = ⟨υ, x⟩
+                  · simp only [Sigma.mk.injEq] at hy
+                    obtain ⟨rfl, h2⟩ := hy
+                    cases eq_of_heq h2
+                    rw [Subst.comp, Term.substVar_self, ← hθx]
+                  · rw [Subst.comp, Term.substVar_of_ne _ _ _ hy, Term.subst_var]
+                obtain ⟨σ, hm⟩ := ihn (rest.map (substEqn (Term.substVar x u)))
+                  (Nat.lt_succ_iff.mp (lt_of_lt_of_le (card_eqnVars_lt_of_elim hx rest) hcard))
+                  ⟨θ, by
+                    rw [unifiesAll_map_substEqn, hρθ]
+                    exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
+                exact ⟨_, Mgu.elim hx hm⟩
+            | app f hf ts =>
+              cases u with
+              | var y =>
+                by_cases hy : (⟨υ, y⟩ : Sigma α) ∈ (Term.app f hf ts).varFinset
+                · exact absurd ((hθ _ (List.mem_cons_self ..)).symm)
+                    (not_unifies_var_of_mem hy (fun hc => htu hc) θ)
+                · -- eliminate `y`, the equation being the other way round
+                  have hθy : θ υ y = (Term.app f hf ts).subst θ :=
+                    (hθ _ (List.mem_cons_self ..)).symm
+                  have hρθ : (Term.substVar y (Term.app f hf ts)).comp θ = θ := by
+                    funext υ' y'
+                    by_cases hy' : (⟨υ', y'⟩ : Sigma α) = ⟨υ, y⟩
+                    · simp only [Sigma.mk.injEq] at hy'
+                      obtain ⟨rfl, h2⟩ := hy'
+                      cases eq_of_heq h2
+                      rw [Subst.comp, Term.substVar_self, ← hθy]
+                    · rw [Subst.comp, Term.substVar_of_ne _ _ _ hy', Term.subst_var]
+                  have hcard' : (eqnVars (rest.map
+                      (substEqn (Term.substVar y (Term.app f hf ts))))).card ≤ n := by
+                    have hlt : (eqnVars (rest.map
+                        (substEqn (Term.substVar y (Term.app f hf ts))))).card
+                        < (eqnVars ((⟨υ, Term.var y, Term.app f hf ts⟩ : Rule S α) :: rest)).card :=
+                      card_eqnVars_lt_of_elim hy rest
+                    have hsame : eqnVars ((⟨υ, Term.var y, Term.app f hf ts⟩ : Rule S α) :: rest)
+                        = eqnVars ((⟨υ, Term.app f hf ts, Term.var y⟩ : Rule S α) :: rest) := by
+                      rw [eqnVars_cons, eqnVars_cons]
+                      change (Term.var y).varFinset ∪ (Term.app f hf ts).varFinset ∪ _
+                        = (Term.app f hf ts).varFinset ∪ (Term.var y).varFinset ∪ _
+                      rw [Finset.union_comm (Term.var y).varFinset]
+                    rw [hsame] at hlt
+                    omega
+                  obtain ⟨σ, hm⟩ := ihn (rest.map (substEqn (Term.substVar y (Term.app f hf ts))))
+                    hcard'
+                    ⟨θ, by
+                      rw [unifiesAll_map_substEqn, hρθ]
+                      exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
+                  exact ⟨_, Mgu.elim' hy hm⟩
+              | app g hg us =>
+                by_cases hfg : f = g
+                · -- decompose
+                  subst hfg
+                  obtain ⟨σ, hm⟩ := ihm
+                    ((List.ofFn fun i => (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest)
+                    (le_trans (Finset.card_le_card (eqnVars_decompose_subset rest)) hcard)
+                    (Nat.lt_succ_iff.mp (lt_of_lt_of_le (eqnSize_decompose_lt rest) hsize))
+                    ⟨θ, (unifiesAll_decompose θ).mp hθ⟩
+                  exact ⟨σ, hm.congr fun θ' => (unifiesAll_decompose θ').symm⟩
+                · -- the head symbols clash, so there was no unifier
+                  exact absurd (hθ _ (List.mem_cons_self ..)) (not_unifies_app_of_ne hfg θ)
+    intro eqs hcard hu
+    exact inner (eqnSize eqs) eqs hcard le_rfl hu
+
+/-- **A unifiable problem has an idempotent most general unifier**, whose support lies inside the
+variables of the problem. This is the `mgu` of §2.2 — except that §2.2 fixes *which* most general
+unifier it means, by an orientation convention ("l'algorithme substitue en priorité les variables de
+son second argument"): a proof that needs that convention will have to add it, since a most general
+unifier is unique only up to a renaming. -/
+theorem exists_mgu {eqs : List (Rule S α)} (h : ∃ θ : Subst S α α, UnifiesAll θ eqs) :
+    ∃ σ : Subst S α α, Mgu σ eqs ∧ σ.SuppIn (eqnVars eqs) := by
+  obtain ⟨σ, hm⟩ := exists_mgu_aux (eqnVars eqs).card eqs le_rfl h
+  exact ⟨σ.restrict (eqnVars eqs), hm.restrict, σ.suppIn_restrict _⟩
+
+end Existence
+
+end Preliminaires

@@ -1,5 +1,6 @@
 import Preliminaires.JointFree
 import Preliminaires.Size
+import Preliminaires.Unification
 
 /-!
 # Term lemmas chapter 4 needs and chapter 2 did not
@@ -26,19 +27,6 @@ namespace Procedure
 open Preliminaires
 
 variable {S : Signature} {α : S.Srt → Type}
-
-/-! ## Substitution reads only the variables that occur -/
-
-/-- A substitution fixing the variables of a term fixes the term. -/
-theorem subst_eq_self_of_varFinset [DecidableEq (Sigma α)] {θ : Subst S α α} :
-    ∀ {τ : S.Srt} {t : Term S α τ}, (∀ p ∈ t.varFinset, θ p.1 p.2 = .var p.2) → t.subst θ = t
-  | _, .var x, h => h ⟨_, x⟩ (by simp)
-  | _, .app f hf ts, h => by
-    rw [Term.subst_app]
-    exact congrArg _ (funext fun i => subst_eq_self_of_varFinset fun p hp =>
-      h p (by
-        rw [Term.varFinset_app]
-        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
 
 /-- **Substituting `E`-equal terms gives `E`-equal terms.** -/
 theorem conv_subst_congr [DecidableEq (Sigma α)] {E : Rules S α} {σ σ' : Subst S α α} :
@@ -109,7 +97,7 @@ theorem replaceConsts_subst_inv [DecidableEq (Sigma α)] {σ : Subst S α α}
     (hσ : ∀ p ∈ t.varFinset, replaceConsts g (σ p.1 p.2) = .var p.2) :
     replaceConsts g (t.subst σ) = t := by
   rw [replaceConsts_subst ht]
-  exact subst_eq_self_of_varFinset hσ
+  exact Term.subst_eq_self_of_varFinset hσ
 
 /-! ## Replacing a subterm by an `E`-equal one -/
 

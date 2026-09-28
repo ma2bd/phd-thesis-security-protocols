@@ -2,6 +2,7 @@ import Preliminaires.ARS
 import Preliminaires.Terms
 import Preliminaires.Rewriting
 import Preliminaires.Size
+import Preliminaires.Unification
 import Preliminaires.Interreduction
 import Preliminaires.Equational
 import Preliminaires.Replacement
