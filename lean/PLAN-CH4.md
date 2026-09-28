@@ -497,6 +497,26 @@ Continuing the list of "What the prototype settled" above.
    idempotent. `Coalesce` and `Imitate` need neither — for them the freshness of the variables they
    choose and the distinctness well-formedness gives are enough.
 
+26. **The invariants close half the correctness chain, and name the other half.** With
+   well-formedness and `σ`-as-a-substitution proved along every derivation,
+   `xSatisfiable_of_resolved_derivation` says a derivation reaching a resolved system reaches a
+   *satisfiable* one — Proposition 4.5(1) with nothing left to assume. Carrying that solution back to
+   the initial system is Proposition 4.12, whose `hθ` hypothesis asks the solution's recipes to be
+   legal at their position **in `Γ₀`**; the canonical solution's recipes are constants and
+   parameters, so what is missing is the bookkeeping that the initial items keep their relative order
+   to the `pub` items along a derivation — the rules never add or remove one (`xPars_of_step`), and
+   `Coalesce` is the only one that removes a *constraint*. That is the next piece, and it is
+   Lemma 4.11(2)'s other half rather than a new invariant.
+27. **What each invariant cost in side conditions, in the end.** Well-formedness needed freshness of
+   the variables the rules choose, legality of the recipes they reuse, `Nodup` of what they record,
+   `var(r) ⊆ var(l)`, and — for `Project` and `Context` — that the environment rules they use have
+   their values covered at the insertion point. `σ`-as-a-substitution needed two more: that a
+   unifier's images avoid what it resolves and what `σ` has resolved (idempotence, and the other half
+   of `var(mgu) ⊆ var(t₁,t₂)`), and that what `Narrowing` and `Context` bring in from a rule of `R`
+   mentions no resolved variable (the freshness of the rule). Every one of them is a convention §4.1
+   states in words; none of them is needed for soundness, which is why Proposition 4.12 never noticed
+   their absence.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
