@@ -1397,4 +1397,420 @@ theorem xSysWF_narrowing {Γ Γ' : XSystem S α ι}
 
 end NarrowingWF
 
+/-! ## The Context rules -/
+
+section ContextWF
+
+variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- The constraints a `Context` step inserts introduce exactly their own fresh variables. -/
+theorem xIntro_constraints {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) {p : Sigma α}
+    (hp : p ∈ xIntro (d.constraints (ι := ι) Ys)) : ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩ := by
+  obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hit
+  rw [XItem.intro_ded, Set.mem_singleton_iff] at hp'
+  exact ⟨q, hq, hp'⟩
+
+/-- Its normalisation conditions introduce nothing. -/
+theorem xIntro_norms {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
+    xIntro (d.norms (ι := ι)) = ∅ := by
+  ext p
+  simp only [Set.mem_empty_iff_false, iff_false]
+  intro hc
+  obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hc
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+  exact absurd hp (by simp)
+
+/-- **What the rule a `Context` step derives mentions is covered already**: the variables of a
+matched subterm `lᵢ`, read after the unifier, are variables of the environment rule's value, which
+the system covered before the step. -/
+theorem imgVars_holeVars {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Γ₁ : XSystem S α ι}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) (i : ι) :
+    imgVars μ ↑(q.2).varFinset ⊆ imgVars μ (xCovered Γ₁) := by
+  intro p hp
+  obtain ⟨y, hy, hp'⟩ := Set.mem_iUnion₂.mp hp
+  have h1 : p ∈ ((q.2).subst μ).varFinset := by
+    rw [Term.varFinset_subst]
+    exact Finset.mem_biUnion.mpr ⟨y, Finset.mem_coe.mp hy, Finset.mem_coe.mp hp'⟩
+  have h2 : (q.2).subst μ = ((tv q.1 q.2) i).subst μ := by
+    have h3 := congrFun (hunif q hq) i
+    rw [isubst_diag_apply, isubst_diag_apply] at h3
+    exact h3.symm
+  rw [h2, Term.varFinset_subst] at h1
+  obtain ⟨z, hz, hpz⟩ := Finset.mem_biUnion.mp h1
+  exact Set.mem_iUnion₂.mpr ⟨z, hcovls q hq (Val.mem_vars_of_mem_varFinset hz),
+    Finset.mem_coe.mpr hpz⟩
+
+/-- The variable holes of a decomposition are listed once each. -/
+theorem Decomp.ysznd {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) : (d.ys ++ d.zs).Nodup := by
+  have hnd := d.nodup
+  rw [List.append_assoc, List.nodup_append] at hnd
+  exact hnd.2.1
+
+/-- **A public context over the decomposition's holes is a recipe** wherever each hole's own is.
+This covers both the context of the decomposition and the one `Context-2` reads the rule's
+right-hand side with. -/
+theorem recipeIn_ctxOf {τ₀ τ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {D : Term S (Hole S α) τ} (hD : PubTerm D)
+    (hDpars : ∀ q : Sigma (Hole S α), HoleIn q D → q ∈ d.pars) {rc : Subst S (Hole S α) α}
+    {V : Set (Sigma α)} (h1 : ∀ q ∈ d.ls, RecipeIn V (rc q.1 q.2))
+    (h2 : ∀ q ∈ d.ys, RecipeIn V (rc q.1 q.2)) (h3 : ∀ q ∈ d.zs, RecipeIn V (rc q.1 q.2)) :
+    RecipeIn V (D.subst rc) := by
+  refine recipeIn_subst_holes hD (allHoles_iff.mpr fun q hq => ?_)
+  have hq' := hDpars q hq
+  rw [Decomp.pars] at hq'
+  rcases List.mem_append.mp hq' with hq'' | hq''
+  · rcases List.mem_append.mp hq'' with hq₃ | hq₃
+    exacts [h1 q hq₃, h2 q hq₃]
+  · exact h3 q hq''
+
+/-- The recipe a `Context` step builds is legal wherever each hole's own is. -/
+theorem recipeIn_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) {rc : Subst S (Hole S α) α}
+    {V : Set (Sigma α)} (h1 : ∀ q ∈ d.ls, RecipeIn V (rc q.1 q.2))
+    (h2 : ∀ q ∈ d.ys, RecipeIn V (rc q.1 q.2)) (h3 : ∀ q ∈ d.zs, RecipeIn V (rc q.1 q.2)) :
+    RecipeIn V (d.ctx.subst rc) :=
+  recipeIn_ctxOf d d.pubCtx (fun _ hq => d.mem_pars_of_holeIn hq) h1 h2 h3
+
+/-- The fresh constraints a `Context` step inserts are available to its own recipes. -/
+theorem recipeIn_var_Ys {Ys : (q : Sigma (Hole S α)) → α q.1} {P : XSystem S α ι}
+    {q : Sigma (Hole S α)} (hq : XItem.ded (Ys q) (fun _ => q.2 : Val S α ι q.1) ∈ P) :
+    RecipeIn (xPars P ∪ xDed P) (Term.var (Ys q)) := by
+  refine ⟨pubTerm_var _, fun p hp => ?_⟩
+  rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp
+  subst hp
+  exact Or.inr (mem_xDed_of_mem hq)
+
+/-- **A `Context` step keeps a system well formed.** The block it inserts introduces only its own
+fresh variables; its constraints ask for the variable holes of the decomposition and its
+normalisation conditions for the matched subterms, neither of which is an environment rule; and the
+rule it derives — the tail `B` — is checked by the caller, because that is where the two rules
+differ. -/
+theorem xSysWF_context {Γ₁ Γ₂ B : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} (h : XSysWF (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hBintro : ∀ p ∈ xIntro B, ∃ q ∈ d.zs, p = ⟨q.1, Ys q⟩)
+    (hBat : ∀ (B₁ : XSystem S α ι) (jt : XItem S α ι) (B₂ : XSystem S α ι), B = B₁ ++ jt :: B₂ →
+      (∀ p ∈ XItem.intro jt, p ∉ xIntro (Γ₁ ++ (d.constraints Ys ++ d.norms ++ B₁))) ∧
+        imgVars μ (XItem.ruleVars jt) ⊆
+          imgVars μ (xCovered (Γ₁ ++ (d.constraints Ys ++ d.norms ++ B₁))) ∧
+        XItem.RecipesOk (Γ₁ ++ (d.constraints Ys ++ d.norms ++ B₁)) jt)
+    (hnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)) :
+    XSysWF (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++ B) ++ Γ₂) ++
+      xRecordsFo xs μ) := by
+  classical
+  have hysnd : (d.ys ++ d.zs).Nodup := d.ysznd
+  -- what the block introduces: its own fresh variables
+  have hblkintro : ∀ p ∈ xIntro (d.constraints (ι := ι) Ys ++ d.norms ++ B),
+      ∃ q ∈ d.ys ++ d.zs, p = ⟨q.1, Ys q⟩ := by
+    intro p hp
+    rw [xIntro_append, xIntro_append, xIntro_norms] at hp
+    rcases hp with hp | hp
+    · rcases hp with hp | hp
+      · obtain ⟨q, hq, hpq⟩ := xIntro_constraints d Ys hp
+        exact ⟨q, List.mem_append_left _ hq, hpq⟩
+      · exact absurd hp (Set.notMem_empty p)
+    · obtain ⟨q, hq, hpq⟩ := hBintro p hp
+      exact ⟨q, List.mem_append_right _ hq, hpq⟩
+  -- and the block offers only the constraints of its own variable holes
+  have hblkoffer : ∀ (Δ : XSystem S α ι), xPars Δ ∪ xDed Δ ⊆
+      xPars (d.constraints (ι := ι) Ys ++ d.norms ++ B ++ Δ) ∪
+        xDed (d.constraints (ι := ι) Ys ++ d.norms ++ B ++ Δ) := by
+    intro Δ p hp
+    simp only [xPars_append, xDed_append, Set.mem_union] at hp ⊢
+    tauto
+  refine XSysWF.append_records (xSysWF_substFo_of_at_pos fun T₁ it T₂ hT => ?_) hnd
+    fun p hp hc => ?_
+  · rw [List.append_assoc] at hT
+    rcases exists_split_append hT with ⟨A₁, A₂, hA, hT₁, -⟩ | ⟨E₁, E₂, hE, hT₁, -⟩
+    · -- an item before the block
+      rw [hT₁]
+      obtain ⟨hb, hv, hr⟩ :=
+        h.at_pos (Γ₁ := A₁) (it := it) (Γ₂ := A₂ ++ Γ₂) (by rw [hA]; simp)
+      refine ⟨hb, ?_, hr⟩
+      rw [xCovered_substFo]
+      exact imgVars_mono hv
+    · rw [hT₁]
+      rcases exists_split_append hE with ⟨F₁, F₂, hF, hE₁, -⟩ | ⟨G₁, G₂, hG, hE₁, -⟩
+      · -- an item of the block
+        rw [hE₁]
+        rcases exists_split_append hF with ⟨K₁, K₂, hK, hF₁, -⟩ | ⟨L₁, L₂, hL, hF₁, -⟩
+        · -- one of the fresh constraints, or one of the normalisation conditions
+          rw [hF₁]
+          rcases exists_split_append hK with ⟨N₁, N₂, hN, hK₁, -⟩ | ⟨P₁, P₂, hP, hK₁, -⟩
+          · -- a fresh constraint
+            rw [hK₁]
+            rw [Decomp.constraints] at hN
+            obtain ⟨Y₁, q, Y₂, hY, hY₁, hjt, -⟩ := exists_split_map hN
+            have hqys : q ∈ d.ys := by
+              rw [hY]
+              exact List.mem_append_right _ (List.mem_cons_self ..)
+            have hqY₁ : q ∉ Y₁ := by
+              have hndys : d.ys.Nodup := (List.nodup_append.mp hysnd).1
+              rw [hY, List.nodup_append] at hndys
+              exact fun hcq => hndys.2.2 q hcq q (List.mem_cons_self ..) rfl
+            refine ⟨fun r hr hcr => ?_, ?_, ?_⟩
+            · rw [← hjt, XItem.intro_ded, Set.mem_singleton_iff] at hr
+              subst hr
+              rw [← hY₁, xIntro_append] at hcr
+              rcases hcr with hcr | hcr
+              · exact hYnew q (List.mem_append_left _ hqys)
+                  (Or.inl (by rw [xIntro_append]; exact Or.inl hcr))
+              · obtain ⟨it', hit', hp'⟩ := Set.mem_iUnion₂.mp hcr
+                obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hit'
+                rw [XItem.intro_ded, Set.mem_singleton_iff] at hp'
+                refine hqY₁ ?_
+                rw [hYinj q (List.mem_append_left _ hqys) q'
+                  (List.mem_append_left _ (by rw [hY]; exact List.mem_append_left _ hq')) hp']
+                exact hq'
+            · rw [← hjt]
+              exact fun r hr => absurd hr (by simp [XItem.ruleVars, imgVars])
+            · rw [← hjt]
+              trivial
+          · -- a normalisation condition
+            rw [hK₁]
+            have hit : it ∈ d.norms (ι := ι) := by
+              rw [hP]
+              exact List.mem_append_right _ (List.mem_cons_self ..)
+            obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+            exact ⟨fun r hr => absurd hr (by simp), fun r hr =>
+              absurd hr (by simp [XItem.ruleVars, imgVars]), trivial⟩
+        · -- the tail the caller checks
+          rw [hF₁]
+          obtain ⟨hb, hv, hr⟩ := hBat L₁ it L₂ hL
+          exact ⟨hb, by rw [xCovered_substFo]; exact hv, hr⟩
+      · -- an item after the block
+        rw [hE₁]
+        obtain ⟨hb, hv, hr⟩ := h.at_pos (Γ₁ := Γ₁ ++ G₁) (it := it) (Γ₂ := G₂)
+          (by rw [hG]; simp)
+        have hitΓ : it ∈ Γ₁ ++ Γ₂ := by
+          rw [hG]
+          exact List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_self ..))
+        refine ⟨fun r hr hcr => ?_, ?_, ?_⟩
+        · rw [xIntro_append, xIntro_append] at hcr
+          rw [xIntro_append] at hb
+          rcases hcr with hcr | hcr | hcr
+          · exact hb r hr (Or.inl hcr)
+          · obtain ⟨q, hq, hqeq⟩ := hblkintro r hcr
+            exact hYnew q hq (Or.inl (mem_xIntro_of_mem hitΓ (hqeq ▸ hr)))
+          · exact hb r hr (Or.inr hcr)
+        · rw [xCovered_substFo]
+          refine (imgVars_mono hv).trans (imgVars_mono fun r hr => ?_)
+          rw [xCovered_append] at hr
+          rw [xCovered_append, xCovered_append, xCovered_append]
+          rcases hr with hr | hr
+          · exact Or.inl hr
+          · exact Or.inr (Or.inr hr)
+        · refine hr.mono fun r hr' => ?_
+          simp only [xPars_append, xDed_append, Set.mem_union] at hr' ⊢
+          tauto
+  · rw [xIntro_substFo, xIntro_append, xIntro_append] at hc
+    rcases hc with (hc | hc) | hc
+    · exact hxsfresh p hp (by rw [xIntro_append]; exact Or.inl hc)
+    · obtain ⟨q, hq, hqeq⟩ := hblkintro p hc
+      exact hYnew q hq (Or.inr (by rw [Set.mem_ofPred_eq, ← hqeq]; exact hp))
+    · exact hxsfresh p hp (by rw [xIntro_append]; exact Or.inr hc)
+
+/-- **Context-1 keeps a system well formed.** Its block inserts a constraint for each variable hole,
+a normalisation condition for each matched subterm, the rule it derives and the equation between the
+two readings of its recipe. The rule's value is a subterm of one of the matched terms, so what it
+mentions the unifier sends inside what the system covered; and its recipe is the decomposition's
+public context over recipes that are legal at the insertion point — the matched terms' own, the
+fresh constraints' variables, and closed public terms at the holes the right-hand side does not
+see. -/
+theorem xSysWF_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+    {rcp rcp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} (h : XSysWF (Γ₁ ++ Γ₂))
+    (hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset)
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)) :
+    XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+  classical
+  rw [Decomp.block₁]
+  have hmemC : ∀ q ∈ d.ys, XItem.ded (Ys q) (fun _ => q.2 : Val S α ι q.1)
+      ∈ d.constraints (ι := ι) Ys := fun q hq => List.mem_map.mpr ⟨q, hq, rfl⟩
+  -- the recipes of the holes are legal at the insertion point, hence in the block's own prefix
+  have hlegls : ∀ (Δ : XSystem S α ι) (rc : Subst S (Hole S α) α),
+      (∀ q ∈ d.ls, rc q.1 q.2 = rcp q.1 q.2) → ∀ q ∈ d.ls,
+      RecipeIn (xPars (Γ₁ ++ Δ) ∪ xDed (Γ₁ ++ Δ)) (rc q.1 q.2) := by
+    intro Δ rc hrc q hq
+    rw [hrc q hq]
+    refine RecipeIn.mono ?_ (hleg q hq)
+    intro p hp
+    simp only [xPars_append, xDed_append, Set.mem_union] at hp ⊢
+    tauto
+  refine xSysWF_context h hYnew hYinj ?_ ?_ hnd hxsfresh
+  · -- the block introduces the fresh variables of the holes
+    intro p hp
+    rw [xIntro_cons, xIntro_cons, xIntro_nil, XItem.intro_know, XItem.intro_eqn] at hp
+    rcases hp with hp | hp | hp
+    · exact absurd hp (Set.notMem_empty p)
+    · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+      exact ⟨q, hq, rfl⟩
+    · exact absurd hp (Set.notMem_empty p)
+  · -- the rule it derives and the equation it records
+    intro B₁ jt B₂ hB
+    rcases exists_split_append (l := [XItem.know (d.ctx.subst rcp') (fun _ => r)])
+      (m := [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) (by simpa using hB)
+      with ⟨C₁, C₂, hC, hB₁, -⟩ | ⟨D₁, D₂, hD, hB₁, -⟩
+    · -- the rule
+      obtain ⟨rfl, rfl, rfl⟩ := eq_of_singleton_split hC
+      subst hB₁
+      rw [List.append_nil]
+      refine ⟨fun p hp => absurd hp (by simp), fun p hp => ?_, ?_⟩
+      · -- what the rule mentions is covered
+        obtain ⟨y, hy, hp'⟩ := Set.mem_iUnion₂.mp hp
+        obtain ⟨i, hyi⟩ := Set.mem_iUnion.mp (show y ∈ Val.vars (fun _ => r : Val S α ι τ₀) from hy)
+        obtain ⟨q, hq, hyq⟩ := hrvars y (Finset.mem_coe.mp hyi)
+        refine imgVars_mono (V := xCovered Γ₁) ?_
+          (imgVars_holeVars hunif hcovls hq i (Set.mem_iUnion₂.mpr ⟨y, Finset.mem_coe.mpr hyq,
+            hp'⟩))
+        intro z hz
+        simp only [xCovered_append, Set.mem_union]
+        tauto
+      · -- and its recipe is legal
+        exact recipeIn_ctx d (hlegls _ rcp' fun q hq => hsame q (List.mem_append_left _ hq))
+          (fun q hq => by
+            rw [hsame q (List.mem_append_right _ hq), hfresh q (List.mem_append_left _ hq)]
+            exact recipeIn_var_Ys (List.mem_append_right _
+              (List.mem_append_left _ (hmemC q hq))))
+          (fun q hq => ⟨(hzpub q hq).1, by
+            rw [(hzpub q hq).2]
+            exact fun p hp => absurd hp (by simp)⟩)
+    · -- the equation
+      obtain ⟨rfl, rfl, rfl⟩ := eq_of_singleton_split hD
+      subst hB₁
+      refine ⟨fun p hp hc => ?_, fun p hp => absurd hp (by simp [XItem.ruleVars, imgVars]), ?_⟩
+      · rw [XItem.intro_eqn] at hp
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+        have heq : xIntro (Γ₁ ++ (d.constraints (ι := ι) Ys ++ d.norms ++
+            ([XItem.know (d.ctx.subst rcp') (fun _ => r)] ++ [])))
+            = xIntro Γ₁ ∪ xIntro (d.constraints (ι := ι) Ys) := by
+          simp [xIntro_append, xIntro_norms]
+        rw [heq] at hc
+        rcases hc with hc | hc
+        · exact hYnew q (List.mem_append_right _ hq) (Or.inl (by
+            rw [xIntro_append]
+            exact Or.inl hc))
+        · obtain ⟨q', hq', hq'eq⟩ := xIntro_constraints d Ys hc
+          have hqq' : q = q' := hYinj q (List.mem_append_right _ hq) q'
+            (List.mem_append_left _ hq') hq'eq
+          have hnd' := d.ysznd
+          rw [List.nodup_append] at hnd'
+          exact hnd'.2.2 q' hq' q' (hqq' ▸ hq) rfl
+      · refine ⟨recipeIn_ctx d ?_ ?_ ?_, recipeIn_ctx d ?_ ?_ ?_⟩
+        · exact fun q hq => RecipeIn.mono Set.subset_union_left
+            (hlegls _ rcp (fun _ _ => rfl) q hq)
+        · exact fun q hq => RecipeIn.mono Set.subset_union_left (by
+            rw [hfresh q (List.mem_append_left _ hq)]
+            exact recipeIn_var_Ys (List.mem_append_right _ (List.mem_append_left _
+              (List.mem_append_left _ (hmemC q hq)))))
+        · refine fun q hq => ⟨?_, fun p hp => ?_⟩
+          · rw [hfresh q (List.mem_append_right _ hq)]
+            exact pubTerm_var _
+          · rw [hfresh q (List.mem_append_right _ hq), Finset.mem_coe, Term.varFinset_var,
+              Finset.mem_singleton] at hp
+            subst hp
+            exact Or.inr (List.mem_map.mpr ⟨q, hq, rfl⟩)
+        · exact fun q hq => RecipeIn.mono Set.subset_union_left
+            (hlegls _ rcp' (fun q' hq' => hsame q' (List.mem_append_left _ hq')) q hq)
+        · exact fun q hq => RecipeIn.mono Set.subset_union_left (by
+            rw [hsame q (List.mem_append_right _ hq), hfresh q (List.mem_append_left _ hq)]
+            exact recipeIn_var_Ys (List.mem_append_right _ (List.mem_append_left _
+              (List.mem_append_left _ (hmemC q hq)))))
+        · exact fun q hq => ⟨(hzpub q hq).1, by
+            rw [(hzpub q hq).2]
+            exact fun p hp => absurd hp (by simp)⟩
+
+/-- **Context-2 keeps a system well formed.** Its block is the same minus the derived rule: the
+equation it records reads the rule's right-hand side with a context over the very same holes, so
+both its recipes are legal where the block sits. -/
+theorem xSysWF_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1}
+    (h : XSysWF (Γ₁ ++ Γ₂)) (hpub' : PubTerm ctx')
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)) :
+    XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  classical
+  rw [Decomp.block₂]
+  have hmemC : ∀ q ∈ d.ys, XItem.ded (Ys q) (fun _ => q.2 : Val S α ι q.1)
+      ∈ d.constraints (ι := ι) Ys := fun q hq => List.mem_map.mpr ⟨q, hq, rfl⟩
+  refine xSysWF_context h hYnew hYinj ?_ ?_ hnd hxsfresh
+  · intro p hp
+    rw [xIntro_singleton, XItem.intro_eqn] at hp
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    exact ⟨q, hq, rfl⟩
+  · intro B₁ jt B₂ hB
+    obtain ⟨rfl, rfl, rfl⟩ := eq_of_singleton_split hB
+    rw [List.append_nil]
+    refine ⟨fun p hp hc => ?_, fun p hp =>
+      absurd hp (by simp [XItem.ruleVars, imgVars]), ?_⟩
+    · rw [XItem.intro_eqn] at hp
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+      have heq : xIntro (Γ₁ ++ (d.constraints (ι := ι) Ys ++ d.norms))
+          = xIntro Γ₁ ∪ xIntro (d.constraints (ι := ι) Ys) := by
+        simp [xIntro_append, xIntro_norms]
+      rw [heq] at hc
+      rcases hc with hc | hc
+      · exact hYnew q (List.mem_append_right _ hq) (Or.inl (by
+          rw [xIntro_append]
+          exact Or.inl hc))
+      · obtain ⟨q', hq', hq'eq⟩ := xIntro_constraints d Ys hc
+        have hqq' : q = q' := hYinj q (List.mem_append_right _ hq) q'
+          (List.mem_append_left _ hq') hq'eq
+        have hnd' := d.ysznd
+        rw [List.nodup_append] at hnd'
+        exact hnd'.2.2 q' hq' q' (hqq' ▸ hq) rfl
+    · have hls : ∀ q ∈ d.ls, RecipeIn (xPars (Γ₁ ++ (d.constraints (ι := ι) Ys ++ d.norms)) ∪
+          xDed (Γ₁ ++ (d.constraints (ι := ι) Ys ++ d.norms)) ∪
+            {p : Sigma α | p ∈ d.binders Ys}) (rcp q.1 q.2) := by
+        intro q hq
+        refine RecipeIn.mono ?_ (hleg q hq)
+        intro p hp
+        simp only [xPars_append, xDed_append, Set.mem_union] at hp ⊢
+        tauto
+      have hys : ∀ q ∈ d.ys, RecipeIn (xPars (Γ₁ ++ (d.constraints (ι := ι) Ys ++ d.norms)) ∪
+          xDed (Γ₁ ++ (d.constraints (ι := ι) Ys ++ d.norms)) ∪
+            {p : Sigma α | p ∈ d.binders Ys}) (rcp q.1 q.2) := by
+        intro q hq
+        rw [hfresh q (List.mem_append_left _ hq)]
+        exact RecipeIn.mono Set.subset_union_left
+          (recipeIn_var_Ys (List.mem_append_right _ (List.mem_append_left _ (hmemC q hq))))
+      have hzs : ∀ q ∈ d.zs, RecipeIn (xPars (Γ₁ ++ (d.constraints (ι := ι) Ys ++ d.norms)) ∪
+          xDed (Γ₁ ++ (d.constraints (ι := ι) Ys ++ d.norms)) ∪
+            {p : Sigma α | p ∈ d.binders Ys}) (rcp q.1 q.2) := by
+        intro q hq
+        rw [hfresh q (List.mem_append_right _ hq)]
+        refine ⟨pubTerm_var _, fun p hp => ?_⟩
+        rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp
+        subst hp
+        exact Or.inr (List.mem_map.mpr ⟨q, hq, rfl⟩)
+      exact ⟨recipeIn_ctx d hls hys hzs, recipeIn_ctxOf d hpub' hvars' hls hys hzs⟩
+
+end ContextWF
+
 end Procedure
