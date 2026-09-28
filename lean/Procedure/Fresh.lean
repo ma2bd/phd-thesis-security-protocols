@@ -3,7 +3,7 @@ import Procedure.Resolved
 /-!
 # The constants §4.1.1's construction chooses exist
 
-`Procedure.Resolved` proves Proposition 4.2(1) — a resolved system is satisfiable — given the data
+`Procedure.Resolved` proves Proposition 4.5(1) — a resolved system is satisfiable — given the data
 `FreshConsts`: one free public constant per variable, a constraint's second-order variable sharing
 the constant of the variable it deduces, and the replacement undoing the substitution. This file
 builds that data, which is the "constante publique fraîche `c_x`" of the thesis' proof.
@@ -533,7 +533,7 @@ variable [Nonempty S.Srt] {E : Rules S α}
 
 /-- **The data of §4.1.1's construction exists.** With infinitely many free public constants of
 each sort, one can be chosen for every variable, fresh for the system, a constraint's second-order
-variable taking the constant of the variable it deduces — so Proposition 4.2(1) applies to every
+variable taking the constant of the variable it deduces — so Proposition 4.5(1) applies to every
 well-formed, pre-resolved system whose two kinds of variables are disjoint. -/
 theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
     (hpre : XPreResolved Γ) (hkinds : XKindsOk Γ) : Nonempty (FreshConsts E Γ) := by
@@ -652,9 +652,9 @@ end Existence
 
 
 
-/-! ## Proposition 4.2(1), unconditionally -/
+/-! ## Proposition 4.5(1), unconditionally -/
 
-/-- **Proposition 4.2(1)**: a resolved system is satisfiable. The constants the construction needs
+/-- **Proposition 4.5(1)**: a resolved system is satisfiable. The constants the construction needs
 exist, so nothing is assumed beyond the conventions of §4.1: the system is well formed, its records
 of `σ` meet nothing else, its two kinds of variables are disjoint, and the rules of `R` contain no
 symbol free in `E`. -/

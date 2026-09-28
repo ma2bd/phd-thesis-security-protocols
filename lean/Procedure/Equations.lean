@@ -3,8 +3,8 @@ import Procedure.Extended
 /-!
 # The equations and the frame (§4.1.1)
 
-Two lemmas of §4.1.1 on the congruence `≐_Ψ` the equations of a system generate and on the
-interpretation `M[Φλ]` of a recipe in a frame:
+Two lemmas of §4.1.1 on the congruence `≐_Ψ` the equations of a system generate (Definition 4.2)
+and on the interpretation `M[Φλ]` of a recipe in a frame:
 
 * **`lem:subst_equations`** (`XEqv.substSo`): `≐_Ψ` survives a substitution, `M₁ ≐_Ψ M₂` implying
   `M₁λ ≐_{Ψλ} M₂λ`. This is what the rules that resolve a second-order variable will need of the
@@ -12,7 +12,7 @@ interpretation `M[Φλ]` of a recipe in a frame:
 * **`lem:context_equations`** (`xEval_eqv`): if every equation of `Ψ` is valid in the frame —
   `M[Φ] =_E N[Φ]` — then `≐_Ψ`-equal recipes evaluate to `=ᴱ`-equal values. This is what turns the
   second-order equalities the procedure collects into first-order ones, and it is the heart of the
-  soundness invariant of `prop:correction`.
+  soundness invariant of Proposition 4.12.
 
 Both rest on one computation (`subst_subst_comm`): a substitution supported in an equation's bound
 variables `β` commutes with one that leaves `β` alone. The thesis has this for free — "quitte à
@@ -30,7 +30,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 /-! ## The frame as a substitution
 
-`[Φλ]` of §4.1.1: the substitution sending each parameter to the value its `pub` item gives it.
+`[Φλ]` of Definition 4.2: the substitution sending each parameter to the value its `pub` item
+gives it.
 Outside the parameters it is the identity — the thesis' parameters are constants, so `M[Φλ]`
 touches nothing else. -/
 

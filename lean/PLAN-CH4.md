@@ -147,7 +147,7 @@ new `Procedure` library), containing
   `XRecipe`, `XRecipeOpen`;
 * deducibility `M ⊩_{Φ,𝒞} t` as the closure of the facts a system offers (`xFacts`, `XDed`), which
   replaces the thesis' quantification over public contexts;
-* the solution semantics: `XItemOk` (Definition 4.4 and, under the `weak` flag, Definition 4.6),
+* the solution semantics: `XItemOk` (Definition 4.3 and, under the `weak` flag, Definition 4.9),
   `XRunsFrom`, `XSatBy`, `XSatisfiable`, with `XRunsFrom_append` and the monotonicity lemmas;
 * substitution through a system: `XItem.substFo`/`substSo`, `xSubstFo`/`xSubstSo`, `oneSubst`,
   `SoClosed`, and `XSatBy_substSo` — applying a resolved variable's substitution to the whole
@@ -173,13 +173,13 @@ new `Procedure` library), containing
 5. **The soundness pattern**: the resolution record states that the assignment already respects the
    substitution the rule applied (`SoClosed`), so Coalesce and Imitate need no change of
    assignment at all; Project composes with the unifier.
-6. **Two readings of Definition 4.4 had to be corrected** while proving soundness: condition (i)
+6. **Two readings of Definition 4.3 had to be corrected** while proving soundness: condition (i)
    is `Xλ ⊩_{Φλ} tλ`, deducibility from the **environment rules alone** (the relation `⊩_{Φ,𝒞}`,
    which also uses the constraints, serves the side conditions of Discard, not the semantics); and
    **nothing at all is required of `Φ`** — the parameters are constants, so a `pub` item imposes no
    condition on a solution. Both corrections simplified everything downstream.
 7. **The `weak` flag earns its place**: Project's soundness holds only up to `=_E`, which is
-   exactly why the chapter states soundness for weak solutions (Definition 4.6).
+   exactly why the chapter states soundness for weak solutions (Definition 4.9).
 
 ## Status: what is proved
 
@@ -191,7 +191,7 @@ new `Procedure` library), containing
   normal. That is the one line §4.1.1 spends on the normalisation constraints.
 * **`Extended.lean`** — Definition 4.1 (`XItem`, `XSystem`), the derived notions (`xPars`, `xDed`,
   `xBound`, `xCovered`, `XRecipe`, `XRecipeOpen`), deducibility as the closure of the facts a
-  system offers (`xFacts` for `Φ`, `xFactsC` for `Φ,𝒞`), Definitions 4.4 and 4.6 (`XItemOk`,
+  system offers (`xFacts` for `Φ`, `xFactsC` for `Φ,𝒞`), Definitions 4.3 and 4.9 (`XItemOk`,
   `XRunsFrom`, `XSatBy`, `XSol`, `XSatisfiable`), the congruence `≐_Ψ` (`XEqv`) and the link
   between `θ` and the assignment (`XLinked`), substitution through a system with its two
   composition theorems (`XSatBy_substSo`, `XSatBy_substFo`), the stratification invariant as a
@@ -199,14 +199,14 @@ new `Procedure` library), containing
   (`xSysWF_ofCSystem` — chapter 3's regularity **is** chapter 4's stratification), four rules of
   Table 4.1 (`XStep`: Coalesce, Imitate, Project, Fail) and **their soundness**
   (`coalesce_sound`, `imitate_sound`, `project_sound`).
-* **`Resolved.lean`** — Definition 4.3 (`XPreResolved`, `XResolved`), **Lemma 4.4**
+* **`Resolved.lean`** — Definition 4.4 (`XPreResolved`, `XResolved`), **Lemma 4.8**
   (`xPreResolved_iff`: a system is pre-resolved exactly when no pre-resolution rule applies), the
   canonical assignment of §4.1.1's proof read along the list (`canonFrom`), and
-  **Proposition 4.2(1)** (`xSatisfiable_of_resolved`).
+  **Proposition 4.5(1)** (`xSatisfiable_of_resolved`).
 * **`Fresh.lean`** — the finite sets of variables and symbols a system mentions, the pairing a
   constraint imposes (`xRhsOf`), the replacement undoing the substitution (`backOf`, `invOf`), and
   **the existence of the data the construction needs** (`exists_freshConsts`), whence
-  **`xSatisfiable_of_resolved'`**: Proposition 4.2(1) with nothing assumed beyond §4.1's
+  **`xSatisfiable_of_resolved'`**: Proposition 4.5(1) with nothing assumed beyond §4.1's
   conventions.
 
 ## Status: what is next

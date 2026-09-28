@@ -6,9 +6,9 @@ import Procedure.Equations
 
 `Extended.lean` and `Main.lean` prove the *assignment* half of soundness: a weak solution's
 assignment, read through a rule, satisfies the items of the system the rule started from. A weak
-solution of Definition 4.6 is more than that — it carries the substitution `θ` of the initial
+solution of Definition 4.9 is more than that — it carries the substitution `θ` of the initial
 problem, related to the assignment's recipes by the equations of `Ψ` (`XLinked`). This file adds
-that half, for the five rules the thesis proves sound *locally*:
+that half, for the five rules Proposition 4.12 proves sound *locally*:
 
 > "Nous traitons tout d'abord le cas des règles n'ajoutant pas de règles ni d'équations au système,
 > à savoir Project, Imitate, Coalesce, Narrowing et Constrain. Pour toutes ces règles, on vérifie
@@ -22,7 +22,8 @@ transfers item by item.
 
 The remaining five rules are `Fail`, which produces no system, and `Relate`, `Discard`,
 `Context-1` and `Context-2`, which add equations to `Ψ` — for those the thesis goes through the
-global invariant of `prop:correction`, which this file does not have yet.
+global invariant of Proposition 4.12 (the `Φ₀`-correctness of Definition 4.10 and Lemma 4.11),
+which this file does not have yet.
 -/
 
 namespace Procedure
@@ -117,12 +118,12 @@ end Record
 
 /-! ## Well-formed solutions
 
-Definition 4.4 asks `θ` and `λ` to be *closed* substitutions of domain `𝒴` and `var(Σ)`: the
+Definition 4.3 asks `θ` and `λ` to be *closed* substitutions of domain `𝒴` and `var(Σ)`: the
 parameters of a system are constants, so no assignment touches them. In this encoding they are
 variables, so that convention has to be said — it is `RcOk`, which the soundness of `Project`
 needs, and which the rules preserve because none of them publishes a parameter. -/
 
-/-- A weak solution of Definition 4.6 whose recipes leave the parameters alone. -/
+/-- A weak solution of Definition 4.9 whose recipes leave the parameters alone. -/
 def XSolWF [Kinds S] [DecidableEq (Sigma α)] (E R : Rules S α) (weak : Bool)
     (Y : Set (Sigma α)) (θ : Subst S α α) (Γ : XSystem S α ι) : Prop :=
   ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),

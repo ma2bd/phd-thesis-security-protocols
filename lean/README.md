@@ -1124,13 +1124,13 @@ work so far has settled. The `Procedure` library (four files) carries §4.1.1 an
 | File | Thesis | Contents |
 |---|---|---|
 | `Procedure/Rewriting.lean` | §4.1.1 | a rewrite step survives the replacement of constants no rule mentions, whence normality under a fresh substitution |
-| `Procedure/Extended.lean` | §4.1.1–§4.1.2 | **Definition 4.1** (extended systems as chronological lists, no arities), `⊩_{Φ,𝒞}`, `≐_Ψ`, **Definitions 4.4 and 4.6** (solutions and weak solutions), substitution through a system, the stratification invariant, four rules of Table 4.1 and **their soundness** |
-| `Procedure/Resolved.lean` | §4.1.1 | **Definition 4.3**, **Lemma 4.4** (pre-resolved = saturated), and **Proposition 4.2(1)**: a resolved system is satisfiable |
-| `Procedure/Fresh.lean` | §4.1.1 | the fresh free public constants the construction chooses exist, so Proposition 4.2(1) assumes nothing beyond §4.1's conventions |
+| `Procedure/Extended.lean` | §4.1.1–§4.1.2 | **Definition 4.1** (extended systems as chronological lists, no arities), `⊩_{Φ,𝒞}`, `≐_Ψ`, **Definitions 4.3 and 4.9** (solutions and weak solutions), substitution through a system, the stratification invariant, four rules of Table 4.1 and **their soundness** |
+| `Procedure/Resolved.lean` | §4.1.1 | **Definition 4.4**, **Lemma 4.8** (pre-resolved = saturated), and **Proposition 4.5(1)**: a resolved system is satisfiable |
+| `Procedure/Fresh.lean` | §4.1.1 | the fresh free public constants the construction chooses exist, so Proposition 4.5(1) assumes nothing beyond §4.1's conventions |
 
 Extended constraint systems keep chapter 3's shape: a system is the chronological list of its
 items, the arity of a second-order variable is the number of published parameters before it, and
 chapter 3's systems embed with their regularity condition becoming chapter 4's stratification
-invariant (`xSysWF_ofCSystem`). Two readings of Definition 4.4 were corrected along the way — its
+invariant (`xSysWF_ofCSystem`). Two readings of Definition 4.3 were corrected along the way — its
 deducibility is over the environment rules alone, and nothing is required of `Φ` — and the `weak`
-flag of Definition 4.6 earns its place in Project's soundness.
+flag of Definition 4.9 earns its place in Project's soundness.

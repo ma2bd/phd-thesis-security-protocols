@@ -1,12 +1,12 @@
 import Procedure.Extended
 
 /-!
-# Pre-resolved and resolved systems, and Proposition 4.2(1)
+# Pre-resolved and resolved systems, and Proposition 4.5(1)
 
 §4.1.1 singles out the systems the procedure aims at. A system is *pre-resolved* when the
 right-hand sides of its deduction constraints are pairwise distinct variables, and *resolved* when
 moreover it has no equality constraint, its disequality constraints hold outright, and the terms it
-asks to be normal are normal. Proposition 4.2(1) then says every resolved system is satisfiable —
+asks to be normal are normal. Proposition 4.5(1) then says every resolved system is satisfiable —
 which is what makes the whole procedure worth running.
 
 The proof of §4.1.1 gives every variable a fresh free public constant, the second-order variable of
@@ -38,14 +38,14 @@ section Resolved
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **Pre-resolved** (Definition 4.3): the right-hand sides of the deduction constraints are
+/-- **Pre-resolved** (Definition 4.4): the right-hand sides of the deduction constraints are
 pairwise distinct variables. Distinctness says the variables two constraints cover are disjoint. -/
 structure XPreResolved (Γ : XSystem S α ι) : Prop where
   varRhs : ∀ it ∈ Γ, XItem.VarRhs it
   disj : ∀ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (it it' : XItem S α ι),
     Γ = Γ₁ ++ it :: (Γ₂ ++ it' :: Γ₃) → Disjoint (XItem.covered it) (XItem.covered it')
 
-/-- **Resolved** (Definition 4.3). -/
+/-- **Resolved** (Definition 4.4). -/
 structure XResolved (E R : Rules S α) (Γ : XSystem S α ι) : Prop where
   pre : XPreResolved Γ
   noEq : ∀ it ∈ Γ, ¬ XItem.IsEq it
@@ -84,7 +84,7 @@ def XFresh (Γ : XSystem S α ι) : Prop :=
 
 end Resolved
 
-/-! ## Lemma 4.4: pre-resolved is saturated
+/-! ## Lemma 4.8: pre-resolved is saturated
 
 A system is pre-resolved exactly when no pre-resolution rule applies to it. The second half reads
 the shape of a constraint's right-hand side, so it is stated in the single-component setting of
@@ -121,7 +121,7 @@ theorem XSysWF.bound_ne (hwf : XSysWF Γ) {Γ₁ Γ₂ Γ₃ : XSystem S α ι} 
 
 variable [Nonempty ι]
 
-/-- **Lemma 4.4, the easy half**: no pre-resolution rule applies to a pre-resolved system. -/
+/-- **Lemma 4.8, the easy half**: no pre-resolution rule applies to a pre-resolved system. -/
 theorem not_xStep_of_preResolved (hres : XPreResolved Γ) {r : Option (XSystem S α ι)}
     (hstep : XStep Γ r) : False := by
   cases hstep with
@@ -216,7 +216,7 @@ theorem xDisj_of_not_xStep (hwf : XSysWF Γ) (h : ∀ r, ¬ XStep Γ r) :
     | _ => simp [XItem.covered] at hp'
   | _ => simp [XItem.covered] at hp
 
-/-- **Lemma 4.4**: a system is pre-resolved exactly when no pre-resolution rule applies. -/
+/-- **Lemma 4.8**: a system is pre-resolved exactly when no pre-resolution rule applies. -/
 theorem xPreResolved_iff (hwf : XSysWF Γ) : XPreResolved Γ ↔ ∀ r, ¬ XStep Γ r :=
   ⟨fun hres _ hstep => not_xStep_of_preResolved hres hstep,
     fun h => ⟨xVarRhs_of_not_xStep h, xDisj_of_not_xStep hwf h⟩⟩
@@ -487,7 +487,7 @@ theorem subst_canonFrom (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ) {it : XItem 
 
 end Agree
 
-/-! ## Proposition 4.2(1): a resolved system is satisfiable -/
+/-! ## Proposition 4.5(1): a resolved system is satisfiable -/
 
 section Main
 
@@ -519,7 +519,7 @@ theorem replaceConsts_isubst_lv₀ (hc : FreshConsts E Γ) {it : XItem S α ι} 
 
 variable [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **Proposition 4.2(1): a resolved system is satisfiable.** Every variable gets its own fresh
+/-- **Proposition 4.5(1): a resolved system is satisfiable.** Every variable gets its own fresh
 free public constant — a record of `σ` giving the variable it resolves the value it records — and
 each constraint is met by the constant of the variable it deduces, a public term the attacker can
 build. The disequality constraints survive because the constants are free and pairwise distinct,

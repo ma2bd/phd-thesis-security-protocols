@@ -9,17 +9,17 @@ equations by unification, `Context-1` and `Context-2` account for the reductions
 a context of known terms, and `Relate` and `Discard` collect the visible equalities between them.
 
 This file carries `Narrowing`, `Constrain`, `Relate` and `Discard`, with their soundness.
-`Context-1` and `Context-2` need the decompositions of a rewrite rule (`lem:decomp`), which the
-development does not have yet.
+`Context-1` and `Context-2` need the decompositions of a rewrite rule (Definition 4.5 and
+Lemma 4.6), which the development does not have yet.
 
 ## How soundness splits
 
-`prop:correction` proves soundness in two groups. `Project`, `Imitate`, `Coalesce`, `Narrowing`
+Proposition 4.12 proves soundness in two groups. `Project`, `Imitate`, `Coalesce`, `Narrowing`
 and `Constrain` are *locally* sound: a weak solution of `Σ'` is one of `Σ`, for the restricted
 assignment. For `Relate`, `Discard`, `Context-1` and `Context-2` the thesis says this argument is
 unavailable — "la correction de ces règles ne peut reposer sur la correction locale de `⊨♯` du fait
-des équations ajoutées au système" — and goes through the global invariant of `prop:correction`
-and `lem:sol_faibles` instead.
+des équations ajoutées au système" — and goes through the global invariant of Proposition 4.12
+and Lemma 4.11 instead.
 
 Reading the proof in this encoding sharpens the line. What the last four rules break is the link
 between `θ` and the assignment (`XLinked`), which the equations they add to `Ψ` constrain; the
@@ -37,7 +37,7 @@ them from a satisfied system leaves it satisfied (`XSatBy.erase_middle`).
   arguments matched syntactically rather than modulo `E`.
 * Its soundness is the `=ᴱ`-invariance of the weak semantics (`XSatBy.congr_vals`): the
   replacement changes the values only up to `=ᴱ`, because `t₀μ →_R rμ`. This is where the *weak*
-  solutions of Definition 4.6 earn their place a second time — the normalisation conditions of a
+  solutions of Definition 4.9 earn their place a second time — the normalisation conditions of a
   strict solution are not `=ᴱ`-invariant.
 * `Constrain` and `Narrowing` unify, so they compose the assignment with the unifier, as `Project`
   already did (`XSatBy_substFo`). As there, soundness needs only that `μ` unifies; that it is a
@@ -114,7 +114,7 @@ end Surgery
 
 /-! ## Weak solutions read the values only up to `=ᴱ`
 
-Definition 4.6 asks its equalities modulo `E`, its deducibility modulo `E`, and nothing at all of
+Definition 4.9 asks its equalities modulo `E`, its deducibility modulo `E`, and nothing at all of
 the normalisation conditions. The semantics of a *weak* solution therefore does not distinguish
 two systems whose values are `=ᴱ`-equal one by one — which is what `Narrowing` needs, its
 replacement changing the values by exactly that much. -/
@@ -358,7 +358,7 @@ abbrev xFactsSyn (Γ : XSystem S α ι) : Set (XFact S α ι) :=
   xFactsC Term.idSubst (dsubstVars S α ι) Γ
 
 /-- Four of the six main rules of Table 4.2. `Context-1` and `Context-2` need the decompositions
-of a rewrite rule (`lem:decomp`), which the development does not have yet. -/
+of a rewrite rule (Definition 4.5, Lemma 4.6), which the development does not have yet. -/
 inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | /-- **Narrowing**: guess a reduction inside the known terms and the constraints. The rule
     `l → r` of `R` is matched against a subterm `t₀ = f(t₁,…,tₙ)` of `Φ` and `𝒞`, which is
@@ -443,7 +443,7 @@ theorem constrain_sound {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val 
 /-- **Relate is sound**, as far as the assignment is concerned: the three items it appends are a
 constraint, an equation and a normalisation condition, which offer no environment rule and publish
 no parameter. What the rule *does* change is the link between `θ` and the assignment, which its
-equation constrains — and that is what `prop:correction`'s global invariant is for. -/
+equation constrains — and that is what Proposition 4.12's global invariant is for. -/
 theorem relate_sound {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
     {t₀ : Val S α ι τ}
     (h : XSatBy E R weak rc lv

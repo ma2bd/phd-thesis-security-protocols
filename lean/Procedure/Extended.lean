@@ -44,9 +44,9 @@ condition on the list (`XSysWF`), the direct analogue of chapter 3's `SysWF`.
 The thesis' `λ` assigns first-order terms to first-order variables and second-order terms to
 second-order variables. Here, as in chapter 3, those are two different things: `rc` gives a
 *recipe* (a `Term`) to each second-order variable and `lv` a *value* (a `Val`) to each first-order
-variable and parameter — exactly chapter 3's `θ` and `ρ = fo θ Γ`. Definition 4.4 then reads item
+variable and parameter — exactly chapter 3's `θ` and `ρ = fo θ Γ`. Definition 4.3 then reads item
 by item (`XItemOk`), along the prefixes of the system (`XRuns`), and the weak solutions of
-Definition 4.6 are the same conditions with `=_E` in place of `=` and the normalisation conditions
+Definition 4.9 are the same conditions with `=_E` in place of `=` and the normalisation conditions
 dropped, which is the `weak` flag below.
 -/
 
@@ -226,8 +226,8 @@ end Recipe
 
 /-! ## Deducibility
 
-`M ⊩_{Φ,𝒞} t` of §4.1.1: a public context over the environment rules of `Φ` and the constraints
-of `𝒞`. Rather than quantify over contexts, this is the closure of the facts the system offers
+`M ⊩_{Φ,𝒞} t` of Definition 4.2: a public context over the environment rules of `Φ` and the
+constraints of `𝒞`. Rather than quantify over contexts, this is the closure of the facts the system offers
 under public symbols, as chapter 3 does for `Deducible`. -/
 
 /-- A fact: the recipe `M` computes the value `t`. -/
@@ -237,7 +237,7 @@ abbrev XFact (S : Signature) (α : S.Srt → Type) (ι : Type) : Type :=
 section Ded
 
 /-- The fact an *environment rule* offers, under an assignment: the frame offers its parameter,
-a derived rule its recipe. Definition 4.4(i) reads `Xλ ⊩_{Φλ} tλ`, over the rules of `Φ` alone —
+a derived rule its recipe. Definition 4.3(i) reads `Xλ ⊩_{Φλ} tλ`, over the rules of `Φ` alone —
 the relation `⊩_{Φ,𝒞}`, which also uses the constraints, is `XItem.factC` below and serves the
 side conditions of the rules. -/
 def XItem.fact (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
@@ -338,8 +338,8 @@ section Sol
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- What an item of a system asks of an assignment: Definition 4.4 for `weak = false`, and
-Definition 4.6's weak solutions for `weak = true`, which ask `⊩^E` instead of `⊩`, weaken the
+/-- What an item of a system asks of an assignment: Definition 4.3 for `weak = false`, and
+Definition 4.9's weak solutions for `weak = true`, which ask `⊩^E` instead of `⊩`, weaken the
 extension of `σ` to `=_E`, and drop the normalisation conditions. `Γ` is the whole system —
 `Φ` and `𝒞` are sets, so a recipe may use any of their facts — and `pre` the prefix before the
 item, which is what fixes the arity of its second-order variable. -/
@@ -373,8 +373,8 @@ def XRunsFrom (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
   | pre, it :: rest =>
       XItemOk E R weak rc lv Γ pre it ∧ XRunsFrom E R weak rc lv Γ (pre ++ [it]) rest
 
-/-- `θ, λ ⊨ Σ` (Definition 4.4) and `θ, λ ⊨♯ Σ` (Definition 4.6): the pair `(rc, lv)` satisfies
-every item of the system, each read in its own prefix. The remaining condition of Definition 4.4,
+/-- `θ, λ ⊨ Σ` (Definition 4.3) and `θ, λ ⊨♯ Σ` (Definition 4.9): the pair `(rc, lv)` satisfies
+every item of the system, each read in its own prefix. The remaining condition of Definition 4.3,
 relating `θ` to `λ` on `𝒴` through `≐_Ψ`, comes with the equations. -/
 def XSatBy (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) : Prop :=
@@ -1192,7 +1192,7 @@ end Sound
 
 /-! ## The congruence the equations generate
 
-`≐_Ψ` of §4.1.1: rewriting a second-order term by an equation `∀β. M ≐ N` of `Ψ`, the bound
+`≐_Ψ` of Definition 4.2: rewriting a second-order term by an equation `∀β. M ≐ N` of `Ψ`, the bound
 variables instantiated by any well-formed substitution. The thesis defines it through positions;
 here it is the congruence closure, as chapter 2 does for `→_R`. The relation `≐` being read as a
 commutative symbol, the closure is symmetric. -/
@@ -1226,19 +1226,19 @@ end Eqv
 
 /-! ## Solutions of a system
 
-Definition 4.4 in full: an assignment satisfying every item, and a solution `θ` on the fixed set
+Definition 4.3 in full: an assignment satisfying every item, and a solution `θ` on the fixed set
 `𝒴` of second-order variables of the initial problem, related to the assignment through the
-equations. Definition 4.6's weak solutions are the same with the `weak` flag set. -/
+equations. Definition 4.9's weak solutions are the same with the `weak` flag set. -/
 
 section Sol2
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- Definition 4.4(vi): `θ` is related to the assignment by the equations of `Ψλ`. -/
+/-- Definition 4.3(vi): `θ` is related to the assignment by the equations of `Ψλ`. -/
 def XLinked (Y : Set (Sigma α)) (θ rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
   ∀ p ∈ Y, XEqv (xSubstSo rc Γ) (θ p.1 p.2) (rc p.1 p.2)
 
-/-- `θ ⊨ Σ` (Definition 4.4) and `θ ⊨♯ Σ` (Definition 4.6). -/
+/-- `θ ⊨ Σ` (Definition 4.3) and `θ ⊨♯ Σ` (Definition 4.9). -/
 def XSol (E R : Rules S α) (weak : Bool) (Y : Set (Sigma α)) (θ : Subst S α α)
     (Γ : XSystem S α ι) : Prop :=
   ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
