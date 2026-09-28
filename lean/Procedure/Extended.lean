@@ -367,6 +367,42 @@ theorem XDed.cut {E : Rules S α} {F : Set (XFact S α ι)} {F₀ : XFact S α �
     exact ⟨fun j => .app f hf fun i => t' i j, .app hf hpub Ms t' hd,
       fun j => conv_congr fun i => heqv i j⟩
 
+/-- **A public context over deducible values is deducible**, up to `=ᴱ`. This is what `Imitate` does
+in one step and what the two `Context` rules do through their decomposition: the context is public,
+so the attacker applies it itself, and what it computes is the context over the values. -/
+theorem xDed_inst [DecidableEq (Sigma α)] {E : Rules S α} {F : Set (XFact S α ι)}
+    {rcp : Subst S α α} {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} :
+    ∀ {τ : S.Srt} {D : Term S α τ}, PubTerm D →
+      (∀ p ∈ D.varFinset, ∃ u, XDed F (rcp p.1 p.2) u ∧ Val.Eqv E u (vs p.1 p.2)) →
+      ∃ u, XDed F (D.subst rcp) u ∧ Val.Eqv E u (dsubst vs D)
+  | _, .var x, _, h => by
+    obtain ⟨u, hu, heqv⟩ := h ⟨_, x⟩ (by simp)
+    exact ⟨u, hu, heqv⟩
+  | _, .app f hf ts, hD, h => by
+    have key : ∀ i, ∃ u, XDed F ((ts i).subst rcp) u ∧ Val.Eqv E u (dsubst vs (ts i)) := by
+      intro i
+      refine xDed_inst (fun g hg => hD g (Occurs.arg ts i hg)) fun p hp => h p ?_
+      rw [Term.varFinset_app]
+      exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
+    choose u hu heqv using key
+    refine ⟨fun j => .app f hf fun i => u i j, ?_, fun j => conv_congr fun i => heqv i j⟩
+    rw [Term.subst_app]
+    exact .app hf (hD f (Occurs.head hf ts)) _ u hu
+
+/-- In particular a public closed term is deducible, and computes itself. -/
+theorem xDed_closed [DecidableEq (Sigma α)] {E : Rules S α} {F : Set (XFact S α ι)}
+    {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt} {D : Term S α τ} (hD : PubTerm D)
+    (hcl : D.varFinset = ∅) : ∃ u, XDed F D u ∧ Val.Eqv E u (fun _ => D) := by
+  obtain ⟨u, hu, heqv⟩ := xDed_inst (E := E) (rcp := fun _ x => .var x) (vs := vs) hD (by
+    intro p hp
+    rw [hcl] at hp
+    exact absurd hp (by simp))
+  have hD' : dsubst vs D = fun _ => D :=
+    funext fun _ => subst_eq_self_of_varFinset_empty hcl _
+  rw [hD'] at heqv
+  rw [Term.subst_id] at hu
+  exact ⟨u, hu, heqv⟩
+
 variable [DecidableEq (Sigma α)]
 
 /-- **A non-public symbol that the reachable facts do not carry, no recipe produces.** The facts
@@ -654,6 +690,12 @@ theorem isubst_diag (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S �
     (t : Val S α ι τ) : Val.isubst lv (Val.isubst (diag μ) t) = Val.isubst (compFo μ lv) t := by
   funext i
   simp only [Val.isubst, diag, compFo, dsubst, Term.subst_subst]
+
+/-- The assignment `μ` then `lv`, on a simple term. -/
+theorem dsubst_compFo (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
+    (M : Term S α τ) : dsubst (compFo μ lv) M = dsubst lv (M.subst μ) := by
+  funext i
+  simp only [dsubst, compFo, Term.subst_subst]
 
 /-- Neither substitution changes what a system publishes: the parameters are the frame's, and
 the frame is fixed. -/

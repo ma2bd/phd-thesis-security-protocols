@@ -140,6 +140,133 @@ theorem not_mem_subterms_inst (hproper : d.Proper) {σ : Subst S α α} {p : Sig
     Term.size_subst_lt_of_mem (by simpa using hp)
   omega
 
+/-! ## What a `Context` rule inserts
+
+Both `Context` rules insert the same three kinds of item at the position they choose — the thesis'
+free arity `k`: a constraint `Yᵢ ⊩ yᵢ` for each variable of the `lᵢ`, a normalisation condition for
+each `lᵢ`, and one equation between the two recipes they build. `Context-1` adds, on top, the rule
+`M' ⊩ r` it derives.
+-/
+
+section Block
+
+variable {ι : Type} (Ys : (p : Sigma α) → α p.1)
+
+/-- The constraints `Y₁ ⊩ y₁, …, Y_p ⊩ y_p`. -/
+def constraints : XSystem S α ι := d.ys.map fun p => XItem.ded (Ys p) (fun _ => d.args p.1 p.2)
+
+/-- The normalisation conditions `l₁, …, lₙ`. -/
+def norms : XSystem S α ι := d.ls.map fun p => XItem.norm (fun _ => d.args p.1 p.2)
+
+/-- The variables `Z₁,…,Z_q` the equation binds. -/
+def binders : List (Sigma α) := d.zs.map fun p => ⟨p.1, Ys p⟩
+
+/-- The block `Context-2` inserts: the constraints, the normalisation conditions, and the equation
+between the recipe for `l` and the recipe for `r`. -/
+def block₂ (rcp : Subst S α α) (ctx' : Term S α τ₀) : XSystem S α ι :=
+  d.constraints (ι := ι) Ys ++ d.norms ++
+    [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)]
+
+/-- The block `Context-1` inserts: the same, plus the rule it derives. -/
+def block₁ (rcp rcp' : Subst S α α) (r : Term S α τ₀) : XSystem S α ι :=
+  d.constraints (ι := ι) Ys ++ d.norms ++
+    [XItem.know (d.ctx.subst rcp') (fun _ => r),
+      XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]
+
+@[simp] theorem xPars_constraints : xPars (d.constraints (ι := ι) Ys) = ∅ :=
+  xPars_eq_empty fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+@[simp] theorem xPars_norms : xPars (d.norms (ι := ι)) = ∅ :=
+  xPars_eq_empty fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+@[simp] theorem xFacts_constraints (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    xFacts rc lv (d.constraints Ys) = ∅ :=
+  xFacts_eq_empty rc lv fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+@[simp] theorem xFacts_norms (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    xFacts rc lv (d.norms (ι := ι)) = ∅ :=
+  xFacts_eq_empty rc lv fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+end Block
+
+/-! ## The rule `Context-1` derives is redundant
+
+This is the computation at the heart of Proposition 4.12's `Context-1` case. The recipe `M'` the
+rule offers is the context instantiated with: the recipes of the known terms it matched, the fresh
+constraints' recipes, and public closed terms for the `z_j`. Each of those computes — out of the
+frame alone — the value the decomposition put at that parameter, so `M'` computes the context over
+those values, which is `l{z ↦ c}λ`; and the rule of `R` makes that `E`-equal to `r{z ↦ c}λ = rλ`.
+
+The substitution `zc` is the first-order side of the thesis' `{Z_j ↦ c}`: it puts at the variable
+`z_j` the very term the recipe puts at the parameter, which is legitimate because a public *closed*
+term is at once a recipe and a value of the algebra — and computes itself.
+-/
+
+/-- What `Context-1` asks of a right-hand side, in the form the computation uses: `r` has no
+variable outside the `lᵢ`. -/
+theorem varFinset_subset_lsVars {r : Term S α τ₀}
+    (hr : (∃ p ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (d.args p.1 p.2).subterms) ∨
+      r.varFinset = ∅) : ↑r.varFinset ⊆ d.lsVars := by
+  rcases hr with ⟨p, hp, hsub⟩ | hcl
+  · intro q hq
+    refine Set.mem_biUnion hp (Finset.mem_coe.mpr ?_)
+    exact Specification.Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hq)
+  · rw [hcl, Finset.coe_empty]
+    exact Set.empty_subset _
+
+/-- **The rule `Context-1` derives is redundant modulo `E`.** -/
+theorem redundant {E R : Rules S α} {r : Term S α τ₀} {ι : Type}
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    {F : Set (XFact S α ι)} {rcp' zc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hded : ∀ p ∈ d.ls ++ d.ys, ∃ u, XDed F (rcp' p.1 p.2) u ∧
+      Val.Eqv E u (dsubst lv (d.args p.1 p.2)))
+    (hzpub : ∀ p ∈ d.zs, PubTerm (rcp' p.1 p.2) ∧ (rcp' p.1 p.2).varFinset = ∅)
+    (hzc : ∀ p ∈ d.zs, (d.args p.1 p.2).subst zc = rcp' p.1 p.2)
+    (hzfix : ∀ p ∈ d.ls ++ d.ys, (d.args p.1 p.2).subst zc = d.args p.1 p.2)
+    (hrvars : ↑r.varFinset ⊆ d.lsVars) :
+    ∃ u, XDed F (d.ctx.subst rcp') u ∧ Val.Eqv E u (dsubst lv r) := by
+  classical
+  -- the value each parameter's recipe computes: what the decomposition put there, `zc` applied
+  set vs : ∀ τ : S.Srt, α τ → Val S α ι τ := compFo (Subst.comp d.args zc) lv with hvs
+  have hpar : ∀ p ∈ d.ctx.varFinset, ∃ u, XDed F (rcp' p.1 p.2) u ∧ Val.Eqv E u (vs p.1 p.2) := by
+    intro p hp
+    have hvp : vs p.1 p.2 = dsubst lv ((d.args p.1 p.2).subst zc) := rfl
+    rcases List.mem_append.mp (d.ctxVars p hp) with hp' | hp'
+    · obtain ⟨u, hu, heqv⟩ := hded p hp'
+      rw [hvp, hzfix p hp']
+      exact ⟨u, hu, heqv⟩
+    · obtain ⟨hpub, hcl⟩ := hzpub p hp'
+      obtain ⟨u, hu, heqv⟩ := xDed_closed (E := E) (F := F) (vs := lv) hpub hcl
+      have hdcl : dsubst lv (rcp' p.1 p.2) = fun _ => rcp' p.1 p.2 :=
+        funext fun _ => subst_eq_self_of_varFinset_empty hcl _
+      rw [hvp, hzc p hp', hdcl]
+      exact ⟨u, hu, heqv⟩
+  -- so the recipe computes the context over those values
+  obtain ⟨u, hu, heqv⟩ := xDed_inst (E := E) (rcp := rcp') (vs := vs) d.pubCtx hpar
+  refine ⟨u, hu, heqv.trans ?_⟩
+  -- and the context over those values is `l{z ↦ c}λ`, which the rule makes `E`-equal to `rλ`
+  have hctx : dsubst vs d.ctx = dsubst lv (l.subst zc) := by
+    rw [hvs, dsubst_compFo, Term.subst_comp, d.inst]
+  rw [hctx]
+  have hrfix : r.subst zc = r := by
+    refine Term.subst_eq_self_of_eq_var fun q hq => ?_
+    obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp (hrvars (by simpa using hq))
+    exact Term.eq_var_of_subst_eq_self (hzfix p (List.mem_append.mpr (Or.inl hp))) q
+      (by simpa using hqp)
+  have hstep : Conv E (l.subst zc) (r.subst zc) :=
+    conv_of_step_sound hRE (Step.rule zc hR)
+  rw [← hrfix]
+  exact fun i => conv_subst hstep _
+
 /-! ## The trivial decomposition
 
 Every rewrite rule has one decomposition that is not proper: the context is a single parameter

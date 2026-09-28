@@ -110,6 +110,59 @@ theorem XSatBy.of_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α �
   simp only [List.nil_append, xPars_append, xPars_eq_of_par_eq hpar]
   exact subset_rfl
 
+/-! ### Erasing a block that offers a *redundant* rule
+
+`Context-1` is the one rule that adds an environment rule to `Φ`, so erasing its block is not
+covered by `erase_middle`. What saves it is that the rule it adds is redundant: its recipe already
+computes, out of the frame alone, something `E`-equal to what it offers. The cut rule of `XDed` then
+rewrites any deduction that used it — and the *weak* semantics, which asks for deducibility only up
+to `=ᴱ`, is what makes the rewritten deduction good enough. This is the weak solutions of
+Definition 4.9 earning their place a fourth time.
+-/
+
+/-- One item's condition, with a redundant fact dropped. -/
+theorem XItemOk.cut_fact {Γ Γ' pre : XSystem S α ι} {F₀ : XFact S α ι} {it : XItem S α ι}
+    (hsub : xFacts rc lv Γ ⊆ insert F₀ (xFacts rc lv Γ'))
+    (h₀ : ∃ u, XDed (xFacts rc lv Γ') F₀.2.1 u ∧ Val.Eqv E u F₀.2.2)
+    (h : XItemOk E R true rc lv Γ pre it) : XItemOk E R true rc lv Γ' pre it := by
+  cases it with
+  | ded X t =>
+    obtain ⟨hrec, u, hded, heqv⟩ := h
+    obtain ⟨u', hded', heqv'⟩ := XDed.cut h₀ (hded.mono hsub)
+    exact ⟨hrec, u', hded', heqv'.trans heqv⟩
+  | _ => exact h
+
+theorem XRunsFrom.cut_fact {Γ Γ' : XSystem S α ι} {F₀ : XFact S α ι}
+    (hsub : xFacts rc lv Γ ⊆ insert F₀ (xFacts rc lv Γ'))
+    (h₀ : ∃ u, XDed (xFacts rc lv Γ') F₀.2.1 u ∧ Val.Eqv E u F₀.2.2) :
+    ∀ {pre Δ : XSystem S α ι}, XRunsFrom E R true rc lv Γ pre Δ →
+      XRunsFrom E R true rc lv Γ' pre Δ
+  | _, [], _ => trivial
+  | _, _ :: _, h => ⟨h.1.cut_fact hsub h₀, XRunsFrom.cut_fact hsub h₀ h.2⟩
+
+/-- **Erasing a block that publishes no parameter and whose one environment rule is redundant.**
+This is the soundness of `Context-1`, as far as the assignment is concerned. -/
+theorem XSatBy.erase_middle_cut {Γ₁ Δ Γ₂ : XSystem S α ι} {F₀ : XFact S α ι}
+    (hpar : xPars Δ = ∅) (hfacts : xFacts rc lv Δ ⊆ {F₀})
+    (h₀ : ∃ u, XDed (xFacts rc lv (Γ₁ ++ Γ₂)) F₀.2.1 u ∧ Val.Eqv E u F₀.2.2)
+    (h : XSatBy E R true rc lv (Γ₁ ++ Δ ++ Γ₂)) :
+    XSatBy E R true rc lv (Γ₁ ++ Γ₂) := by
+  have hsub : xFacts rc lv (Γ₁ ++ Δ ++ Γ₂) ⊆ insert F₀ (xFacts rc lv (Γ₁ ++ Γ₂)) := by
+    intro F hF
+    rw [xFacts_append, xFacts_append] at hF
+    rcases hF with (hF | hF) | hF
+    · exact Set.mem_insert_of_mem _ (by rw [xFacts_append]; exact Or.inl hF)
+    · exact Set.mem_insert_iff.mpr (Or.inl (hfacts hF))
+    · exact Set.mem_insert_of_mem _ (by rw [xFacts_append]; exact Or.inr hF)
+  have hp : xPars (Γ₁ ++ Δ) = xPars Γ₁ := by simp [hpar]
+  rw [XSatBy, XRunsFrom_append] at h
+  obtain ⟨h₁, h₂⟩ := h
+  rw [XRunsFrom_append] at h₁
+  rw [XSatBy, XRunsFrom_append]
+  refine ⟨h₁.1.cut_fact hsub h₀, XRunsFrom.mono_pre ?_ (h₂.cut_fact hsub h₀)⟩
+  simp only [List.nil_append, hp]
+  exact subset_rfl
+
 end Surgery
 
 /-! ## Weak solutions read the values only up to `=ᴱ`
@@ -393,12 +446,6 @@ def xNorms (ρ : ElemRepl S α) : XSystem S α ι :=
   xFacts_eq_empty rc lv fun it hit => by
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
     rfl
-
-/-- The assignment `μ` then `lv`, on a simple term. -/
-theorem dsubst_compFo (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
-    (M : Term S α τ) : dsubst (compFo μ lv) M = dsubst lv (M.subst μ) := by
-  funext i
-  simp only [dsubst, compFo, Term.subst_subst]
 
 end Replace
 
