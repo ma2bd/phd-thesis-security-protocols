@@ -912,4 +912,77 @@ theorem xReach_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term 
 
 end Steps2
 
+/-! ## Proposition 4.12
+
+The induction is on the derivation, and there is nothing left to do at each step: the seven rules
+have been dealt with one by one, and `Fail` produces no system. -/
+
+section Correction
+
+/-- For a system whose equations bind nothing — which is every system the rules of this development
+produce, `Context-1` and `Context-2` being the only ones that would bind any — the freshness
+condition of Lemma 4.11(3) is vacuous. -/
+theorem frameFresh_nil [DecidableEq (Sigma α)] (Γ : XSystem S α ι)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : FrameFresh Γ lv [] := ⟨by simp, by simp⟩
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {Γ₀ : CSystem S α ι}
+
+/-- **The invariant survives one step of the procedure.** -/
+theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S α ι}
+    (hreach : XReach E R Γ₀ Γ) (hstep : XTrans R Γ Γ') : XReach E R Γ₀ Γ' := by
+  cases hstep with
+  | pre h =>
+    cases h with
+    | coalesce hne => exact xReach_coalesce hne hreach
+    | imitate hf hpub Xs ts hXs => exact xReach_imitate hpub hXs hreach
+    | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hunif hμ hsupp =>
+      refine xReach_project ?_ hleg hX hunif hμ hsupp hreach
+      rcases hrule with ⟨w, rfl, hw⟩ | hk
+      · refine Or.inl ⟨w, rfl, ?_⟩
+        rcases List.mem_append.mp hw with h1 | h1
+        · exact List.mem_append.mpr (Or.inl h1)
+        · rcases List.mem_cons.mp h1 with h2 | h2
+          · exact absurd h2 (by simp)
+          · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
+      · refine Or.inr ?_
+        rcases List.mem_append.mp hk with h1 | h1
+        · exact List.mem_append.mpr (Or.inl h1)
+        · rcases List.mem_cons.mp h1 with h2 | h2
+          · exact absurd h2 (by simp)
+          · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
+  | main h =>
+    cases h with
+    | narrowing hR hunif hnar hμ hsupp => exact xReach_narrowing hRE hR hunif hnar hμ hsupp hreach
+    | constrain hunif hμ hsupp => exact xReach_constrain hunif hμ hsupp hreach
+    | relate X₀ hrule => exact xReach_relate hrule hreach
+    | discard hded => exact xReach_discard hded hreach
+
+/-- **Proposition 4.12 (Correction).** Along any derivation from an initial system — following no
+strategy — the rules and the equations stay correct with respect to the initial frame, and every
+weak solution of the system reached is a weak solution of the initial one, with the very same
+assignment. -/
+theorem xReach_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀)
+    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) : XReach E R Γ₀ Γ := by
+  induction hder with
+  | refl => exact xReach_ofCSystem hwf
+  | tail _ hstep ih => exact ih.trans hRE hstep
+
+/-- **The procedure never invents solutions.** A `θ` that weakly solves a system the procedure
+reaches from an intruder constraint system solves that system, in chapter 3's sense — which is the
+conclusion Proposition 4.12 is for. -/
+theorem sol_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀)
+    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) {θ : Subst S α α}
+    (hθ : ∀ (Γ' Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ' ++ Item.ded x :: Δ →
+      Recipe Γ' (θ υ x))
+    (hfresh : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      ∀ Zs ∈ xBinders (xSubstSo rc Γ), FrameFresh (ofCSystem Γ₀) lv Zs)
+    (hsol : XSolWF E R true (csDed Γ₀) θ Γ) : Sol E Γ₀ θ := by
+  obtain ⟨rc, lv, hrc, hsat, hlink⟩ := hsol
+  have hreach := xReach_of_derivation hRE hwf hder
+  obtain ⟨-, hfb⟩ := hreach.phiOk rc lv hrc hsat
+  exact sol_of_xSatBy hwf (xSatBy_of_xEqv hwf hfb (hfresh rc lv)
+    (fun υ x hx => hlink ⟨υ, x⟩ hx) hθ (hreach.sound rc lv hrc hsat))
+
+end Correction
+
 end Procedure
