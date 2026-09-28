@@ -356,9 +356,20 @@ estimates. Two things to do before starting:
 * **The free arity `k ∈ {0,…,k₀}`** of `Context-1/2`'s fresh variables is, in the thesis' own words,
   a technical choice "laissée libre bien que la valeur `k = k₀` subsume intuitivement toutes les
   autres… pour faciliter la preuve de complétude". On the list this is "insert the fresh constraints
-  at any position", and taking `k = k₀` is "insert at the end". Settling whether the end suffices is
-  worth an hour before the Context rules are written: it simplifies the rules, the invariant and the
-  completeness proof at once.
+  at any position", and `k = k₀` is "insert at the end".
+
+  **That remark is to be treated as suspect, not as licence to fix `k = k₀`.** Learning a value
+  early in the trace is not the same as learning it at the end: a constraint `Y ⊩ y` with `ar(Y) = k`
+  says `y` is deducible *from the first `k` messages*, and one with `ar(Y) = k₀` says only that it is
+  deducible from the whole frame. The second is a weaker demand on the attacker, so the solution sets
+  are ordered — which is presumably what "subsume" means — but the ordering is the wrong way round for
+  the *invariants*: stratification (Proposition 4.19) asks the covering constraint to sit below
+  `maxpar` of the rule it covers, and the termination measure's last component is the **sum of the
+  arities**, which `k = k₀` maximises. So the freedom in `k` is plausibly load-bearing rather than a
+  convenience, and the thing to do before writing the Context rules is to find the example that
+  settles it: a system where inserting the fresh constraint at the end loses a solution, or breaks
+  stratification, or blocks the measure's decrease. Until then the rules should keep `k` free (in
+  positional terms: the insertion point is data the rule carries).
 
 ### 3. Termination (§4.5) and the NP conclusion (§4.6)
 
@@ -373,7 +384,20 @@ estimates. Two things to do before starting:
   Proposition 4.55: there the measure bounded the depth uniformly and the compactness argument was
   not needed. Whether the same holds here is the third thing to settle early.
 
-### 4. The one simplification that is ours, not the thesis'
+### 4. A more elegant formulation of the algorithm: start from `R = ∅`
+
+Worth doing on the side, before stage 4 hardens anything: take the **equational theory away** —
+`R = ∅`, so no `Narrowing`, no `Constrain`, no `Context-{1,2}` — and look at what is left:
+`Coalesce`, `Imitate`, `Project`, `Fail`, `Relate`, `Discard`. That is the classical intruder
+deduction fragment, and it is small enough to *run*: a handful of examples (the handshake of §3.1,
+the guessing-attack example of §3.5.1) traced by hand through the rules, in the chronological
+encoding, to see whether the four pre-resolution rules and the two collection rules are stated in
+the best possible way — in particular whether `Relate` and `Discard` are the right pair, whether
+`Discard`'s `N ⪯ M` reads naturally as a condition on positions, and whether the strategy needs the
+priorities it has. Anything learned there transfers to the full rule set, and the examples double as
+the development's first tests of the rules (which so far have been proved about, never executed).
+
+### 5. The one simplification that is ours, not the thesis'
 
 Several conditions in the development exist only because `α` is a single family of variables where
 the thesis has **three** kinds: first-order variables, second-order variables, and parameters (which
