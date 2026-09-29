@@ -687,7 +687,7 @@ theorem exists_resolve_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
       obtain ⟨i, -, hp⟩ := hp
       rw [Term.varFinset_var, Finset.mem_singleton] at hp
       subst hp
-      exact fun hc => hXs i (mem_xIntro_of_binder hZs hc)
+      exact fun hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_binder hZs hc))
     · rw [XItem.substFo_id]
       refine Or.imp_right (fun h1 => List.mem_map.mpr ⟨it, h1, rfl⟩) ?_
       rcases List.mem_append.mp hit with h1 | h1
@@ -1408,7 +1408,7 @@ theorem xCarriesNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (s
       obtain ⟨i, -, hp⟩ := hp
       rw [Term.varFinset_var, Finset.mem_singleton] at hp
       subst hp
-      exact fun hc => hXs i (mem_xIntro_of_binder hZs hc)
+      exact fun hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_binder hZs hc))
     have hkeep : ∀ it ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂,
         it = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∨
           XItem.substFo Term.idSubst

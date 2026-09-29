@@ -912,7 +912,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
         rfl
     have hXfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
         xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
-      fun i hc => hXs i (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))
+      fun i hc => hXs i (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
     have hXi : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∈
         xDed ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           [XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))]) := fun i =>
@@ -988,8 +988,8 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
           have h1 : parLevel (Γ₁ ++ XItem.ded pv (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
               (⟨S.argSort f i, Xs i⟩ : Sigma α) = 0 := by
             by_contra hc
-            exact hXs i (xBound_subset_xIntro _ (xPars_subset_xBound _
-              ((parLevel_pos_iff _ _).mp (by omega))))
+            exact hXs i (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _
+              ((parLevel_pos_iff _ _).mp (by omega)))))
           omega
         · rw [maxar_app]
           refine Finset.sup_le fun i _ => ?_
@@ -1041,7 +1041,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
       obtain ⟨i, -, hp⟩ := hp
       rw [Term.varFinset_var, Finset.mem_singleton] at hp
       subst hp
-      exact fun hc => hXs i (mem_xIntro_of_binder hZs hc)
+      exact fun hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_binder hZs hc))
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
       hμimg hμvars =>
     obtain ⟨hXΓ₁, hXΓ₂⟩ := not_mem_xDed_of_dedVar
@@ -1369,7 +1369,8 @@ theorem xSysWF_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstep : XSt
     XSysWF Γ' := by
   cases hstep with
   | coalesce hne => exact xSysWF_coalesce hne hwf
-  | imitate hf hpub Xs ts hXs hXsnd => exact xSysWF_imitate hpub hXs hXsnd hwf
+  | imitate hf hpub Xs ts hXs hXsnd =>
+    exact xSysWF_imitate hpub (fun i hc => hXs i (mem_xVars_of_mem_xIntro hc)) hXsnd hwf
   | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh =>
     exact xSysWF_project hwf hleg hX (imgVars_of_unif hunif hcovt) hxsnd hxsfresh
 
@@ -1385,7 +1386,8 @@ theorem xStrat_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XS
     rw [h2]
     exact xStrat_coalesce hne (List.mem_append_right _ (List.mem_cons_self ..))
       (h1 ▸ hwf) (h1 ▸ hstrat)
-  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd => exact xStrat_imitate hXs hwf hstrat
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    exact xStrat_imitate (fun i hc => hXs i (mem_xVars_of_mem_xIntro hc)) hwf hstrat
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif =>
     exact xStrat_project hwf hstrat hrule hleg hX hunif
 

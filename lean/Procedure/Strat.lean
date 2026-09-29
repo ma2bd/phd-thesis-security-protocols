@@ -1958,7 +1958,8 @@ theorem xSysWF_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R
     | pre hpre =>
       cases hpre with
       | coalesce hne => exact xSysWF_coalesce hne ih
-      | imitate hf hpub Xs ts hXs hXsnd => exact xSysWF_imitate hpub hXs hXsnd ih
+      | imitate hf hpub Xs ts hXs hXsnd =>
+        exact xSysWF_imitate hpub (fun i hc => hXs i (mem_xVars_of_mem_xIntro hc)) hXsnd ih
       | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh =>
         exact xSysWF_project ih hleg hX (imgVars_of_unif hunif hcovt) hxsnd hxsfresh
     | main hmain =>

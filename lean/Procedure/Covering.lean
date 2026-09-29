@@ -1972,7 +1972,8 @@ theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ 
         rw [h2]
         exact xStrat_coalesce hne (List.mem_append_right _ (List.mem_cons_self ..))
           (h1 ▸ hwf) (h1 ▸ ih)
-      | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd => exact xStrat_imitate hXs hwf ih
+      | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+        exact xStrat_imitate (fun i hc => hXs i (mem_xVars_of_mem_xIntro hc)) hwf ih
       | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif =>
         exact xStrat_project hwf ih hrule hleg hX hunif
     | main hmain =>

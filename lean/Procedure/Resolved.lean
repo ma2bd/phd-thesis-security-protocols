@@ -161,7 +161,7 @@ theorem xVarRhs_of_not_xStep (h : ∀ r, ¬ XStep Γ r) : ∀ it ∈ Γ, XItem.V
       subst hshape
       by_cases hpub : Kinds.Pub f
       · obtain ⟨Xs, hXs, hXsnd⟩ := exists_fresh_family (fun i => S.argSort f i)
-          (xIntro_finite (Γ₁ ++ XItem.ded X (fun _ => Term.app f hf fun i => us i) :: Γ₂))
+          (xVars_finite (Γ₁ ++ XItem.ded X (fun _ => Term.app f hf fun i => us i) :: Γ₂))
         exact absurd (XStep.imitate hf hpub Xs (fun i _ => us i) hXs hXsnd) (h _)
       · by_cases hrule : ∃ (M : Term S α _) (t' : Val S α ι _) (μ : Subst S α α)
             (xs : List (Sigma α)),

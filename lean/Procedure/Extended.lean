@@ -227,6 +227,24 @@ def XItem.intro : XItem S α ι → Set (Sigma α)
 /-- Those a system introduces. -/
 def xIntro (Γ : XSystem S α ι) : Set (Sigma α) := ⋃ it ∈ Γ, XItem.intro it
 
+/-- **Every variable a system mentions**: in a value, in a recipe, or as one it introduces. This is
+the thesis' `var(Σ)`, and what §4.1's "variable fraîche" is fresh for — "une variable de sorte
+appropriée, n'apparaissant pas dans les variables `var(Σ)` du système de départ". A rule that
+invents a variable needs that much: freshness for the variables the system *binds* would let its
+new variable be a first-order variable of some value, and the three kinds of §4.1 would mix. -/
+def xVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
+  xValVars Γ ∪ (⋃ it ∈ Γ, XItem.recipeVars it) ∪ xIntro Γ
+
+theorem mem_xVars_of_mem_xIntro [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
+    (h : p ∈ xIntro Γ) : p ∈ xVars Γ := Or.inr h
+
+theorem mem_xVars_of_mem_xValVars [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
+    (h : p ∈ xValVars Γ) : p ∈ xVars Γ := Or.inl (Or.inl h)
+
+theorem mem_xVars_of_mem_recipeVars [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+    {it : XItem S α ι} (hit : it ∈ Γ) {p : Sigma α} (h : p ∈ XItem.recipeVars it) :
+    p ∈ xVars Γ := Or.inl (Or.inr (Set.mem_biUnion hit h))
+
 theorem XItem.mem_intro_of_bound {it : XItem S α ι} {p : Sigma α} (h : it.bound = some p) :
     p ∈ it.intro := by cases it <;> simp_all [XItem.intro, XItem.bound]
 
@@ -290,6 +308,39 @@ theorem XItem.intro_finite (it : XItem S α ι) : (XItem.intro it).Finite := by
 
 theorem xIntro_finite (Γ : XSystem S α ι) : (xIntro Γ).Finite :=
   Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.intro_finite it
+
+/-- An item's recipes mention finitely many variables. -/
+theorem XItem.recipeVars_finite [DecidableEq (Sigma α)] (it : XItem S α ι) :
+    (XItem.recipeVars it).Finite := by
+  cases it with
+  | know M t => exact M.varFinset.finite_toSet
+  | eqn Zs M N => exact (M.varFinset.finite_toSet).union N.varFinset.finite_toSet
+  | solSo X M => exact M.varFinset.finite_toSet
+  | _ => exact Set.finite_empty
+
+/-- And so do its values, as long as they have finitely many components. -/
+theorem XItem.valVars_finite [DecidableEq (Sigma α)] [Finite ι] (it : XItem S α ι) :
+    (XItem.valVars it).Finite := by
+  have hval : ∀ {τ : S.Srt} (t : Val S α ι τ), (Val.vars t).Finite := fun t =>
+    Set.finite_iUnion fun i => (t i).varFinset.finite_toSet
+  cases it with
+  | pub w t => exact hval t
+  | ded X t => exact hval t
+  | eq u v => exact (hval u).union (hval v)
+  | neq u v => exact (hval u).union (hval v)
+  | know M t => exact hval t
+  | eqn Zs M N => exact Set.finite_empty
+  | norm t => exact hval t
+  | solFo x t => exact hval t
+  | solSo X M => exact Set.finite_empty
+
+/-- **A system mentions finitely many variables**, which is what a rule needs to pick a fresh
+one. -/
+theorem xVars_finite [DecidableEq (Sigma α)] [Finite ι] (Γ : XSystem S α ι) :
+    (xVars Γ).Finite :=
+  ((Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.valVars_finite it).union
+      (Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.recipeVars_finite it)).union
+    (xIntro_finite Γ)
 
 theorem xBound_subset_xIntro (Γ : XSystem S α ι) : xBound Γ ⊆ xIntro Γ := by
   intro p hp
@@ -1290,7 +1341,7 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
       (hpub : Kinds.Pub f) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
       (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
       (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
-        xIntro (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂))
+        xVars (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂))
       (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
