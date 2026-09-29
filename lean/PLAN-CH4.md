@@ -291,12 +291,11 @@ Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's L
 (`Procedure/SoUnif.lean`, finding 34), with Lemma 4.17(5) in the direction it needs — so the tool
 §4.4 uses at every rule is available before §4.4 is read. **And the sharp Proposition 4.19 is done**
 (`Procedure/Covering.lean`, finding 35), which was the gate finding 33 named — and with it
-**Lemma 4.23** (`Procedure/Vnps.lean`, finding 36), the `vnps` half of §4.3.5, **composed along a
-run**. What is left of stage 4 — `cor:appl_context`'s second conclusion (whose one missing step is
-the system the `Context` rule *produces*, and which needs the thesis' "quitte à renommer les
-variables de la règle" as an explicit premise, exactly as finding 36's unifier convention was), the
+**Lemma 4.23** (`Procedure/Vnps.lean`, finding 36), the `vnps` half of §4.3.5, composed along a run
+and landed on **`cor:appl_context`'s second conclusion** (finding 37). What is left of stage 4 — the
 two `prop:total_strat_*` and with them **standard derivations** (Table 4.3's priorities, a modelling
-piece), and Lemma 4.20's second half — can now be stated in the thesis' own terms:
+piece and the next real fork), and Lemma 4.20's second half — can now be stated in the thesis' own
+terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -666,6 +665,21 @@ Continuing the list of "What the prototype settled" above.
    the set-level stability lemma entirely. What it does need is that a step's record be read at two
    systems at once: the arities of the variables it substitutes in the old system, the levels of the
    images in the new one, because `Imitate`'s fresh variables have an arity only there.
+
+37. **§4.1's two conventions about a rule's own variables are premises, and `vnps` is where they are
+   needed.** Corollary 4.25's second conclusion — every variable a further pre-resolution step could
+   touch lies below the recipe the `Context` step offered — rests on two sentences of §4.1 that the
+   encoding did not carry: "quitte à renommer les variables de la règle" (the rewrite rule's own
+   variables are fresh for the system) and, again, the unifier creating no variables. Both are now
+   premises of `Context-1` and `Context-2`, as they are of `Project`. With them the initial step is
+   the thesis' own case analysis: the fresh constraints are the ones the offered recipe mentions, a
+   variable of a matched left-hand side cannot be the system's, and a variable of a matched *value*
+   is covered by a constraint the sharp Proposition 4.19 puts below the recipe of the rule that value
+   came from — a constraint that pre-resolvedness makes the very one under consideration. The
+   pre-resolvedness of the system the step builds, before the unifier, is a small lemma of its own:
+   the constraints it inserts ask for the decomposition's variable *holes*, which are distinct
+   because holes are terms here and the decomposition lists them once, and fresh by the first
+   convention.
 
 ## Plan for the rest, and what the encoding should let us cut
 
