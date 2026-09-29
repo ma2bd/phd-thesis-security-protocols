@@ -406,7 +406,9 @@ theorem exists_var_of_isubst_var {τ : S.Srt} {u : Val S α ι τ} {y : α τ}
     rw [isubst_diag_apply, hw, Term.subst_app] at h1
     exact absurd h1 (by simp)
 
-variable [DecidableEq (Sigma α)] [Nonempty ι]
+variable [DecidableEq (Sigma α)]
+
+variable [Nonempty ι]
 
 /-- **`lem:subst_vnps`.** -/
 theorem xVnpsAt_substFo {Γ : XSystem S α ι}
@@ -1074,6 +1076,25 @@ constraints Definition 4.6 puts below the recipes the step reuses, and the match
 whose variables are the system's only through the fresh constraints, which the offered recipe
 mentions. -/
 
+section Holes
+
+variable [Kinds S] [DecidableEq (Sigma α)] {τ₀ : S.Srt} {l : Term S α τ₀}
+
+/-- A constraint the `Context` rules insert asks for a variable hole of the decomposition. -/
+theorem exists_hole_of_mem_constraints (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (h : XItem.ded Y u ∈ d.constraints (ι := ι) Ys) :
+    ∃ qt : Term S α υ, (⟨υ, qt⟩ : Sigma (Hole S α)) ∈ d.ys ∧ Y = Ys ⟨υ, qt⟩ ∧
+      u = fun _ => qt := by
+  obtain ⟨q, hq, heq⟩ := List.mem_map.mp h
+  obtain ⟨qτ, qt⟩ := q
+  have heq' : XItem.ded (Ys ⟨qτ, qt⟩) (fun _ => qt : Val S α ι qτ) = XItem.ded Y u := heq
+  simp only [XItem.ded.injEq] at heq'
+  obtain ⟨rfl, h2, h3⟩ := heq'
+  exact ⟨qt, hq, (eq_of_heq h2).symm, (eq_of_heq h3).symm⟩
+
+
+end Holes
+
 section Context
 
 variable {μ : Subst S α α} {xs : List (Sigma α)} {τ₀ : S.Srt} {l : Term S α τ₀}
@@ -1111,18 +1132,6 @@ theorem eq_of_covers_of_preResolved {Γ : XSystem S α ι} (hpre : XPreResolved 
   exact absurd hmem (Set.notMem_empty _)
 
 variable [Kinds S]
-
-/-- A constraint the `Context` rules insert asks for a variable hole of the decomposition. -/
-theorem exists_hole_of_mem_constraints (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
-    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (h : XItem.ded Y u ∈ d.constraints (ι := ι) Ys) :
-    ∃ qt : Term S α υ, (⟨υ, qt⟩ : Sigma (Hole S α)) ∈ d.ys ∧ Y = Ys ⟨υ, qt⟩ ∧
-      u = fun _ => qt := by
-  obtain ⟨q, hq, heq⟩ := List.mem_map.mp h
-  obtain ⟨qτ, qt⟩ := q
-  have heq' : XItem.ded (Ys ⟨qτ, qt⟩) (fun _ => qt : Val S α ι qτ) = XItem.ded Y u := heq
-  simp only [XItem.ded.injEq] at heq'
-  obtain ⟨rfl, h2, h3⟩ := heq'
-  exact ⟨qt, hq, (eq_of_heq h2).symm, (eq_of_heq h3).symm⟩
 
 /-- **The system a `Context` step builds is pre-resolved before the unifier**: the constraints it
 inserts ask for variables, distinct from one another and from what the system already asked for. -/
