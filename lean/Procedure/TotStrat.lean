@@ -76,6 +76,11 @@ def XItem.eqnData : XItem S α ι → Option ((τ : S.Srt) × List (Sigma α) ×
   | .eqn (τ := τ) Zs M N => some ⟨τ, Zs, M, N⟩
   | _ => none
 
+/-- That data with the recipes substituted, which is how the exception travels. -/
+def eqnDataSubst (ρ : Subst S α α) (q : (τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ) :
+    (τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ :=
+  ⟨q.1, q.2.1, (q.2.2.1).subst ρ, (q.2.2.2).subst ρ⟩
+
 /-- **Every equation but one is totally stratified**: Proposition 4.27's conclusion while the
 equation the last `Context` or `Relate` step created is still in flight. -/
 def XTotStratEqnsBut (Γ : XSystem S α ι)
@@ -329,6 +334,28 @@ theorem xTotStratSys_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat
       (xSysWF_of_step (xSysWF_of_preStar hwf hrun) hstep)
       (xStrat_of_preStar hwf hstrat hrun) hstep ih
 
+/-- **Total stratification of the equations travels to the next system, exception and all.** -/
+theorem xTotStratEqnsBut_of_keeps (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ')
+    (hrec : XRecordOk Γ Γ' ρ) (heqn : XEqnFrom Γ Γ' ρ)
+    (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
+    {e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)}
+    (htot : XTotStratEqnsBut Γ e) :
+    XTotStratEqnsBut Γ' (e.map (eqnDataSubst ρ)) := by
+  intro it hit hne
+  cases it with
+  | eqn Zs M N =>
+    obtain ⟨M₀, N₀, hmem, rfl, rfl⟩ := heqn Zs M N hit
+    refine xTotStratEqn_subst hwf' hlev hrec (hav Zs ⟨_, M₀, N₀, hmem⟩) (fun p hp => ?_)
+      (htot _ hmem fun hc => hne ?_)
+    · rcases Finset.mem_union.mp hp with hp | hp
+      · rcases (hwf.recipeIn_of_eqn hmem).1.2 (Finset.mem_coe.mpr hp) with (hr | hr) | hr
+        exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
+      · rcases (hwf.recipeIn_of_eqn hmem).2.2 (Finset.mem_coe.mpr hp) with (hr | hr) | hr
+        exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
+    · rw [← hc]
+      rfl
+  | _ => trivial
+
 /-- **A pre-resolution step keeps all but the one rule totally stratified**, and provides the record
 and the unifier that carry its rules and its deductions along. -/
 theorem xTotStratBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
@@ -369,6 +396,50 @@ theorem xTotStratBut_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat
       | some q =>
         simp only [Option.map_some]
         rw [Term.subst_subst]
+        rfl
+    rw [← heq]
+    exact htot''
+
+/-- **A pre-resolution step keeps all but the one equation totally stratified**, and provides the
+record and the unifier that carry its rules and its deductions along. -/
+theorem xTotStratEqnsBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
+    (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ'))
+    {e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)}
+    (htot : XTotStratEqnsBut Γ e) :
+    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧
+      XTotStratEqnsBut Γ' (e.map (eqnDataSubst ρ)) := by
+  obtain ⟨ρ, μ, hlev, hrec, -, ⟨hrule, hded⟩, -, heqn, hav⟩ :=
+    exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
+  exact ⟨ρ, μ, hrule, hded, xTotStratEqnsBut_of_keeps hwf hwf' hlev hrec heqn hav htot⟩
+
+/-- **And so does a whole run of them.** -/
+theorem xTotStratEqnsBut_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrun : XPreStar Γ Γ') {e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)}
+    (htot : XTotStratEqnsBut Γ e) :
+    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧
+      XTotStratEqnsBut Γ' (e.map (eqnDataSubst ρ)) := by
+  induction hrun with
+  | refl =>
+    refine ⟨Term.idSubst, Term.idSubst, xRuleTo_rfl Γ, xCarriesDed_rfl Γ, ?_⟩
+    have heq : e.map (eqnDataSubst Term.idSubst) = e := by
+      cases e with
+      | none => rfl
+      | some q => simp [eqnDataSubst, Term.subst_id]
+    rw [heq]
+    exact htot
+  | @tail Δ Θ hrun hstep ih =>
+    obtain ⟨ρ, μ, hrule, hded, htot'⟩ := ih
+    obtain ⟨ρ', μ', hrule', hded', htot''⟩ := xTotStratEqnsBut_of_step
+      (xSysWF_of_preStar hwf hrun) (xSysWF_of_step (xSysWF_of_preStar hwf hrun) hstep)
+      (xStrat_of_preStar hwf hstrat hrun) hstep htot'
+    refine ⟨compSo ρ ρ', compSo μ μ', hrule.trans hrule', hded.trans hded', ?_⟩
+    have heq : (e.map (eqnDataSubst ρ)).map (eqnDataSubst ρ')
+        = e.map (eqnDataSubst (compSo ρ ρ')) := by
+      cases e with
+      | none => rfl
+      | some q =>
+        simp only [Option.map_some, eqnDataSubst]
+        rw [Term.subst_subst, Term.subst_subst]
         rfl
     rw [← heq]
     exact htot''

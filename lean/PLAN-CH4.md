@@ -300,9 +300,16 @@ in full belongs with §4.5. **`prop:total_strat_regles` (Proposition 4.26) is do
 rules keep every environment rule totally stratified, and for `Context-1` — the one rule that adds a
 recipe of its own — the rule it derives is totally stratified once the phase has finished, read hole
 by hole off the decomposition. What is left of stage 4 is `prop:total_strat_equations`
-(Proposition 4.27), which the thesis reduces to the same three arguments — `Discard`'s `N ⪯ M`, the
-`Context` rules' recipe, and `Relate`'s constraint deducing its own value — and Lemma 4.20's second
-half; both can now be stated in the thesis' own terms:
+(Proposition 4.27) and Lemma 4.20's second half. Of Proposition 4.27 the **layer is built**: the
+definition of a totally stratified equation, its survival of a step's record (which needs the record
+to leave the equation's own bound variables alone, so a step's package now carries that and the
+provenance of the new system's equations), the condition with one equation excused
+(`XTotStratEqnsBut`) and its carrying through a whole pre-resolution phase. What is missing is the
+per-rule pass — the five main rules that create no equation, and then the three that do, which the
+thesis reduces to three arguments: `Discard`'s `N ⪯ M` (finding 39, immediate), the `Context` rules'
+recipe (the hole analysis of Proposition 4.26 again, read at the equation's free variables), and
+`Relate`'s constraint deducing its own value (`dedLevel_lt_of_xDed` again, with the rule the step
+matched as `M₀ ⊩ t₀`). Both can now be stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -723,6 +730,19 @@ Continuing the list of "What the prototype settled" above.
    Whether the rule should carry it is a question for §4.4: such a step adds a rule the attacker can
    already compute, and `Discard` — which outranks `Context-1` in Table 4.3 — is what the thesis has
    for redundant rules.
+
+39. **`Discard`'s `N ⪯ M` is not the positional legality this encoding had, and Proposition 4.27 is
+   where the difference shows.** Table 4.2's `Discard` asks two things of the smaller recipe: that it
+   deduce the value without the rule being dropped, and that `N ⪯ M`. The encoding had the first and,
+   in place of the second, the positional condition that `N` be legal where the rule sat
+   (`XRecipeOpen Γ₁ N`) — which is what the *new system's* well-formedness needs and what soundness
+   and §4.3's invariants use. The two are independent: the positional one says *which* variables `N`
+   may use, the pre-order says how their levels compare to `M`'s, and a recipe legal at the position
+   may perfectly well need a parameter published later than any of `M`'s. Proposition 4.27 needs the
+   pre-order, and only it: the equation `N ≐ M` the rule creates is totally stratified because a
+   variable of `N` is one of `M` — whose arity the rule's own total stratification bounds — or has its
+   arity below `maxpar(M)` outright. So `N ⪯ M` is now a premise of the rule beside the positional
+   one, and neither implies the other.
 
 ## Plan for the rest, and what the encoding should let us cut
 
