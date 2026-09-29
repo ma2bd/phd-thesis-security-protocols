@@ -385,6 +385,35 @@ theorem xNps_eq_empty_of_preResolved (hpre : XPreResolved Δ) : xNps Δ = ∅ :=
     · exact Set.disjoint_left.mp (hpre.disj A B C _ _ h) hcov hcov
     · exact Set.disjoint_left.mp (hpre.disj A B C _ _ h) hcov hcov
 
+/-- **What a block inserted into a pre-resolved system leaves not pre-resolved**: only the terms its
+own constraints ask for. -/
+theorem valsIn_xNps_insert {Δ : XSystem S α ι} {T : Set (XVal S α ι)}
+    (hpre : XPreResolved (Γ₁ ++ Γ₂))
+    (hblock : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Δ →
+      ∀ i : ι, (⟨υ, u i⟩ : (ω : S.Srt) × Term S α ω) ∈ termSubs T) :
+    ValsIn (xNps (Γ₁ ++ Δ ++ Γ₂)) T := by
+  have hmid : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ₁ ++ Δ ++ Γ₂ →
+      XItem.ded Y u ∈ Δ ∨ XItem.ded Y u ∈ Γ₁ ++ Γ₂ := by
+    intro υ Y u hmem
+    rcases List.mem_append.mp hmem with h | h
+    · rcases List.mem_append.mp h with h' | h'
+      · exact Or.inr (List.mem_append_left _ h')
+      · exact Or.inl h'
+    · exact Or.inr (List.mem_append_right _ h)
+  rintro ⟨υ, u⟩ hp i
+  rcases hp with ⟨Y, hmem, hvaru⟩ | ⟨Y, Z, hY, hZ, hYZ⟩
+  · rcases hmid _ _ _ hmem with hΔ | hold
+    · exact hblock _ Y _ hΔ i
+    · obtain ⟨y, hy⟩ := hpre.varRhs _ hold
+      exact absurd hy (hvaru y)
+  · rcases hmid _ _ _ hY with hΔ | holdY
+    · exact hblock _ Y _ hΔ i
+    rcases hmid _ _ _ hZ with hΔ | holdZ
+    · exact hblock _ Z _ hΔ i
+    have hmem' : (⟨υ, u⟩ : XVal S α ι) ∈ xNps (Γ₁ ++ Γ₂) := Or.inr ⟨Y, Z, holdY, holdZ, hYZ⟩
+    rw [xNps_eq_empty_of_preResolved hpre] at hmem'
+    exact absurd hmem' (Set.notMem_empty _)
+
 variable [Kinds S]
 
 /-- **Corollary 4.24 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ⊩ t₀` of a
@@ -498,5 +527,135 @@ theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S �
     exact hin.trans_strict (hstrict.subst μ')
 
 end AfterRelate
+
+/-! ## Corollary 4.25: the run that follows a `Context` rule -/
+
+section AfterContext
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ₁ Γ₂ Γ' : XSystem S α ι} {μ : Subst S α α}
+  {xs : List (Sigma α)} {τ₀ : S.Srt} {l : Term S α τ₀}
+
+/-- Only the constraints of a `Context-1` block are constraints. -/
+theorem ded_mem_block₁ (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) {υ : S.Srt} {Y : α υ}
+    {u : Val S α ι υ} (h : XItem.ded Y u ∈ d.block₁ (ι := ι) Ys rcp rcp' r) :
+    XItem.ded Y u ∈ d.constraints (ι := ι) Ys := by
+  rw [Decomp.block₁] at h
+  rcases List.mem_append.mp h with h1 | h1
+  · rcases List.mem_append.mp h1 with h2 | h2
+    · exact h2
+    · obtain ⟨q, -, hq⟩ := List.mem_map.mp h2
+      exact absurd hq (by simp)
+  · rcases List.mem_cons.mp h1 with heq | h2
+    · exact absurd heq (by simp)
+    · rw [List.mem_singleton] at h2
+      exact absurd h2 (by simp)
+
+/-- And of a `Context-2` block. -/
+theorem ded_mem_block₂ (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) {υ : S.Srt} {Y : α υ}
+    {u : Val S α ι υ} (h : XItem.ded Y u ∈ d.block₂ (ι := ι) Ys rcp ctx') :
+    XItem.ded Y u ∈ d.constraints (ι := ι) Ys := by
+  rw [Decomp.block₂] at h
+  rcases List.mem_append.mp h with h1 | h1
+  · rcases List.mem_append.mp h1 with h2 | h2
+    · exact h2
+    · obtain ⟨q, -, hq⟩ := List.mem_map.mp h2
+      exact absurd hq (by simp)
+  · rw [List.mem_singleton] at h1
+    exact absurd h1 (by simp)
+
+/-- The constraints a `Context` block inserts ask for variables of the rule's left-hand sides, which
+the terms it normalises cover. -/
+theorem termSubs_constraints (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (h : XItem.ded Y u ∈ d.constraints (ι := ι) Ys)
+    (i : ι) : (⟨υ, u i⟩ : (ω : S.Srt) × Term S α ω) ∈ termSubs (xNormVals (d.norms (ι := ι))) := by
+  obtain ⟨q, hq, heq⟩ := List.mem_map.mp h
+  rw [XItem.ded.injEq] at heq
+  obtain ⟨rfl, -, hu⟩ := heq
+  obtain ⟨p, hp, y, hy, hyp⟩ := d.ysVar q hq
+  refine ⟨⟨p.1, fun _ => p.2⟩, List.mem_map.mpr ⟨p, hp, rfl⟩, i, ?_⟩
+  have hui : u i = q.2 := by rw [← eq_of_heq hu]
+  have h1 := mem_subterms_of_mem_varFinset (σ := (Term.idSubst : Subst S α α)) hyp
+  rw [Term.subst_id] at h1
+  dsimp only
+  rw [hui, hy]
+  exact h1
+
+/-- And the unifier's images are subterms of those terms, instantiated. -/
+theorem valsIn_varImg_context (d : Decomp l) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    ValsIn (varImg μ xs) (valImg μ (xNormVals (d.norms (ι := ι)))) := by
+  rintro p ⟨r, hr, rfl⟩ i
+  obtain ⟨q, hq, hcase⟩ := hxs r hr
+  refine ⟨⟨q.1, Val.isubst (diag μ) fun _ => q.2⟩,
+    mem_valImg (p := (⟨q.1, fun _ => q.2⟩ : XVal S α ι)) (List.mem_map.mpr ⟨q, hq, rfl⟩), ?_⟩
+  rcases hcase with hv | hv
+  · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hv
+    refine ⟨j, ?_⟩
+    dsimp only
+    rw [← hunif q hq, isubst_diag_apply]
+    exact mem_subterms_of_mem_varFinset (Finset.mem_coe.mp hj)
+  · refine ⟨i, ?_⟩
+    dsimp only
+    rw [isubst_diag_apply]
+    exact mem_subterms_of_mem_varFinset (Finset.mem_coe.mp hv)
+
+variable [Nonempty ι]
+
+/-- **The `Context` step itself**: what it leaves not pre-resolved is covered by the terms it
+normalises — the left-hand sides of the rule it cut. -/
+theorem valsIn_xNps_context (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Δ : XSystem S α ι}
+    (hpre : XPreResolved (Γ₁ ++ Γ₂))
+    (hblock : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Δ →
+      XItem.ded Y u ∈ d.constraints (ι := ι) Ys)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) :
+    ValsIn (xNps (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ))
+      (valImg μ (xNormVals (d.norms (ι := ι)))) := by
+  have hrec : xNps (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ)
+      ⊆ xNps (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) := by
+    refine xNps_mono_ded fun υ Y u hmem => ?_
+    rcases List.mem_append.mp hmem with h | h
+    · exact h
+    · obtain ⟨q, -, hq⟩ := List.mem_map.mp h
+      exact absurd hq (by simp)
+  have hins : ValsIn (xNps (Γ₁ ++ Δ ++ Γ₂)) (xNormVals (d.norms (ι := ι))) :=
+    valsIn_xNps_insert hpre fun υ Y u hmem =>
+      termSubs_constraints d Ys (hblock _ _ _ hmem)
+  intro p hp i
+  rcases (xNps_xSubstFo hsupp) (hrec hp) with hcase | hcase
+  · obtain ⟨q, hq, rfl⟩ := hcase
+    exact (hins.subst μ) _ (mem_valImg hq) i
+  · exact valsIn_varImg_context d hunif hxs _ hcase i
+
+/-- **Corollary 4.25's first conclusion**: and the pre-resolution rules that follow keep it so,
+since each of them leaves not pre-resolved only instances of what was not pre-resolved before. -/
+theorem xNps_of_context (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Δ : XSystem S α ι}
+    (hpre : XPreResolved (Γ₁ ++ Γ₂))
+    (hblock : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Δ →
+      XItem.ded Y u ∈ d.constraints (ι := ι) Ys)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hder : XPreStar (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) Γ') :
+    ∃ μ' : Subst S α α, ValsIn (xNps Γ') (valImg μ' (xNormVals (d.norms (ι := ι)))) := by
+  induction hder with
+  | refl => exact ⟨μ, valsIn_xNps_context d Ys hpre hblock hunif hxs hsupp⟩
+  | tail _ hstep ih =>
+    obtain ⟨μ', hin⟩ := ih
+    obtain ⟨μ'', hin'⟩ := xNps_of_pre hstep
+    refine ⟨compSo μ' μ'', ?_⟩
+    rw [← valImg_comp]
+    exact hin'.trans (hin.subst μ'')
+
+end AfterContext
 
 end Procedure
