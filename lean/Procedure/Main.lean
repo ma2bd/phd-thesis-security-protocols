@@ -608,7 +608,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
   | /-- **Relate**: collect a new visible equality between known terms. `X₀` is fresh of the
     maximal arity, so its constraint goes at the end of the system. -/
     relate {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ) {M₀ : Term S α τ} {t₀ : Val S α ι τ}
-      (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xIntro Γ) :
+      (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
       XMainStep R Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀])
   | /-- **Discard**: a rule of `Φ` whose value is already deducible by a smaller recipe is
     replaced by the equation between the two recipes. The replacing recipe deduces the value from

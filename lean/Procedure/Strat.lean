@@ -1967,7 +1967,8 @@ theorem xSysWF_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R
       | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh =>
         exact xSysWF_narrowing hrvars hunif hnar hnorm hxsnd hxsfresh hok ih
       | constrain hunif hμ hsupp hxs hxsnd hxsfresh => exact ih.constrain hxsnd hxsfresh
-      | relate X₀ hrule hX₀ => exact ih.relate hrule hX₀
+      | relate X₀ hrule hX₀ =>
+        exact ih.relate hrule fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)
       | discard hded hN => exact ih.discard hN
       | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
           hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh =>
