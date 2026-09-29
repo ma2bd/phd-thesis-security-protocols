@@ -750,4 +750,230 @@ theorem xCarries_of_derivation_initial [Nonempty ι] {Γ₀ : CSystem S α ι} (
 
 end Global
 
+/-! ## `Φ^𝒩`: the part of `Φ` the invariant of §4.3.1 controls
+
+`Φ^𝒩` of §4.3.4 collects the environment rules whose value is a subterm of `𝒩` or a closed term in
+`R`-normal form. Lemma 4.21's second line says the rules carry `⊩_{Φ^𝒩,𝒞}` as well — and there the
+values are not even reduced, because `Narrowing` reaches neither `Φ^𝒩` (its own side condition: what
+it replaces is a subterm of no normalisation constraint) nor the constraints (Proposition 4.16:
+their values are subterms of `𝒩`). That sharper form is what §4.4 uses, and it is why the second
+line asks for a *reachable* system.
+-/
+
+section NormBased
+
+/-- A subterm of a closed term is closed. -/
+theorem varFinset_of_mem_subterms [DecidableEq (Sigma α)] {τ : S.Srt} {t : Term S α τ} :
+    ∀ {q : (υ : S.Srt) × Term S α υ}, q ∈ t.subterms → q.2.varFinset ⊆ t.varFinset := by
+  induction t with
+  | var x =>
+    intro q hq
+    obtain rfl : q = ⟨_, Term.var x⟩ := hq
+    exact subset_rfl
+  | app f hf ts ih =>
+    intro q hq
+    rcases hq with rfl | hq
+    · exact subset_rfl
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i, hi⟩ := hq
+      refine (ih i hi).trans ?_
+      rw [Term.varFinset_app]
+      exact Finset.subset_biUnion_of_mem (fun j => (ts j).varFinset) (Finset.mem_univ i)
+
+/-- A subterm of a normal term is normal: a step inside it is a step inside the term. -/
+theorem normal_of_mem_subterms {R : Rules S α} {τ : S.Srt} {t : Term S α τ} (ht : Normal R t) :
+    ∀ {q : (υ : S.Srt) × Term S α υ}, q ∈ t.subterms → Normal R q.2 := by
+  induction t with
+  | var x =>
+    intro q hq
+    obtain rfl : q = ⟨_, Term.var x⟩ := hq
+    exact ht
+  | app f hf ts ih =>
+    intro q hq
+    rcases hq with rfl | hq
+    · exact ht
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i, hi⟩ := hq
+      refine ih i (fun u hu => ?_) hi
+      have h1 := Step.congr_update hf ts i hu
+      rw [Function.update_eq_self] at h1
+      exact ht _ h1
+
+variable [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+
+/-- `t ∈ st(𝒩) ∪ 𝓕[∅]↓_R`: the values `Φ^𝒩` keeps. -/
+def XNormBased (R : Rules S α) (Γ : XSystem S α ι) {τ : S.Srt} (t : Val S α ι τ) : Prop :=
+  ValsIn {(⟨τ, t⟩ : XVal S α ι)} (xNormVals Γ) ∨ (Val.Closed t ∧ ∀ i, Normal R (t i))
+
+/-- The constraints of `𝒞`, as facts. -/
+def xFactsDed (Γ : XSystem S α ι) : Set (XFact S α ι) :=
+  {F | ∃ X : α F.1, F.2.1 = Term.var X ∧ XItem.ded X F.2.2 ∈ Γ}
+
+/-- The rules of `Φ^𝒩`, as facts. -/
+def xFactsPhiNorm (R : Rules S α) (Γ : XSystem S α ι) : Set (XFact S α ι) :=
+  {F | XRule Γ F.2.1 F.2.2 ∧ XNormBased R Γ F.2.2}
+
+/-- `Φ^𝒩, 𝒞` as a set of facts, so that `⊩_{Φ^𝒩,𝒞}` is `XDed` over it. -/
+def xFactsNorm (R : Rules S α) (Γ : XSystem S α ι) : Set (XFact S α ι) :=
+  xFactsDed Γ ∪ xFactsPhiNorm R Γ
+
+/-- A fact of `Φ^𝒩, 𝒞` is a fact of `Φ, 𝒞`. -/
+theorem xFactsNorm_subset : xFactsNorm R Γ ⊆ xFactsSyn Γ := by
+  rintro F (⟨X, hM, hit⟩ | ⟨hrule, -⟩)
+  · refine mem_xFactsSyn_iff.mpr (Or.inr (Or.inr ⟨X, hM, hit⟩))
+  · rcases hrule with ⟨w, hM, hit⟩ | hit
+    · exact mem_xFactsSyn_iff.mpr (Or.inl ⟨w, hM, hit⟩)
+    · exact mem_xFactsSyn_iff.mpr (Or.inr (Or.inl hit))
+
+/-- **What keeps a value inside `Φ^𝒩`**: the normalisation constraints only grow, up to the
+substitution the rule applies — and a closed value in normal form is untouched by it. -/
+theorem XNormBased.map {τ : S.Srt} {t : Val S α ι τ} (h : XNormBased R Γ t)
+    (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ') :
+    XNormBased R Γ' (Val.isubst (diag μ) t) := by
+  rcases h with h | ⟨hcl, hnf⟩
+  · refine Or.inl (ValsIn.mono_left ?_ ((h.subst μ).mono_right hnorms))
+    rintro p rfl
+    exact mem_valImg (Set.mem_singleton _)
+  · rw [Val.isubst_closed hcl]
+    exact Or.inr ⟨hcl, hnf⟩
+
+/-- And when the rule adds normalisation constraints without substituting. -/
+theorem XNormBased.mono {τ : S.Srt} {t : Val S α ι τ} (h : XNormBased R Γ t)
+    (hnorms : xNormVals Γ ⊆ xNormVals Γ') : XNormBased R Γ' t := by
+  rcases h with h | h
+  · exact Or.inl (h.mono_right hnorms)
+  · exact Or.inr h
+
+variable [Kinds S]
+
+/-- So `⊩_{Φ^𝒩,𝒞}` is stronger than `⊩_{Φ,𝒞}`. -/
+theorem xDed_of_xDedNorm {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XDed (xFactsNorm R Γ) M t) : XDed (xFactsSyn Γ) M t :=
+  h.mono xFactsNorm_subset
+
+/-- A constraint is a fact of `Φ^𝒩, 𝒞`. -/
+theorem xDedNorm_of_ded {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (h : XItem.ded X t ∈ Γ) :
+    XDed (xFactsNorm R Γ) (.var X) t :=
+  .fact (Or.inl ⟨X, rfl, h⟩)
+
+/-- As is a rule of `Φ` whose value `𝒩` covers. -/
+theorem xDedNorm_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XRule Γ M t)
+    (hnb : XNormBased R Γ t) : XDed (xFactsNorm R Γ) M t :=
+  .fact (Or.inr ⟨h, hnb⟩)
+
+/-! ### Carrying `Φ^𝒩` -/
+
+/-- **Lemma 4.21's second line**, as a relation between two systems: what the restricted system
+computes, the next one computes, the recipe substituted and up to an equation, the value merely
+substituted. -/
+def XCarriesNorm (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
+  ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
+    ∃ M' : Term S α τ, XEqv Γ' (M.subst ρ) M' ∧
+      XDed (xFactsNorm R Γ') M' (Val.isubst (diag μ) t)
+
+/-- To carry it, it is enough to carry each of its facts. -/
+theorem xCarriesNorm_of_facts (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ),
+    (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsNorm R Γ → ∃ M' : Term S α τ, XEqv Γ' (M.subst ρ) M' ∧
+      XDed (xFactsNorm R Γ') M' (Val.isubst (diag μ) t)) : XCarriesNorm R Γ Γ' ρ μ := by
+  intro τ M t h
+  induction h with
+  | @fact υ N u hmem => exact hfact N u hmem
+  | @app υ f hf hpubf Ms ts _ ih =>
+    choose Ms' heqv hded using ih
+    refine ⟨.app f hf Ms', ?_, ?_⟩
+    · rw [Term.subst_app]
+      exact .app hf _ _ heqv
+    · have hval : Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j)
+          = fun j => Term.app f hf fun i => Val.isubst (diag μ) (ts i) j := by
+        funext j
+        simp only [Val.isubst, Term.subst_app]
+      rw [hval]
+      exact .app hf hpubf _ _ hded
+
+/-- It is reflexive. -/
+theorem xCarriesNorm_rfl (R : Rules S α) (Γ : XSystem S α ι) :
+    XCarriesNorm R Γ Γ Term.idSubst Term.idSubst := fun {_ M _} hded =>
+  ⟨M, by rw [Term.subst_id]; exact .refl _, by rwa [isubst_diag_id]⟩
+
+/-- And it composes, the equations of the middle system carried by the second step. -/
+theorem XCarriesNorm.trans {ρ' μ' : Subst S α α} {Γ'' : XSystem S α ι}
+    (he : XCarries R Γ' Γ'' ρ' μ') (h : XCarriesNorm R Γ Γ' ρ μ)
+    (h' : XCarriesNorm R Γ' Γ'' ρ' μ') : XCarriesNorm R Γ Γ'' (compSo ρ ρ') (compSo μ μ') := by
+  intro τ M t hded
+  obtain ⟨M₁, heq₁, hded₁⟩ := h hded
+  obtain ⟨M₂, heq₂, hded₂⟩ := h' hded₁
+  refine ⟨M₂, ?_, ?_⟩
+  · have h1 := (he.eqns heq₁).trans heq₂
+    rw [Term.subst_subst] at h1
+    exact h1
+  · rwa [← isubst_diag_comp]
+
+end NormBased
+
+/-! ### Reading `Φ^𝒩` off the system a rule builds -/
+
+section NormVals
+
+variable {R : Rules S α} {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+
+/-- Substituting the values of a system substitutes its normalisation constraints. -/
+theorem valImg_xNormVals_substFo (μ : Subst S α α) (Δ : XSystem S α ι) :
+    valImg μ (xNormVals Δ) ⊆ xNormVals (xSubstFo μ Δ) := by
+  rintro q ⟨p, hp, rfl⟩
+  exact List.mem_map.mpr ⟨XItem.norm p.2, hp, rfl⟩
+
+/-- Substituting the recipes changes none of them. -/
+theorem xNormVals_substSo (ρ : Subst S α α) (Δ : XSystem S α ι) :
+    xNormVals Δ ⊆ xNormVals (xSubstSo ρ Δ) := fun p hp =>
+  List.mem_map.mpr ⟨XItem.norm p.2, hp, rfl⟩
+
+/-- The identity substitution leaves the values alone. -/
+theorem valImg_id (T : Set (XVal S α ι)) : valImg (Term.idSubst : Subst S α α) T = T := by
+  ext q
+  constructor
+  · rintro ⟨p, hp, rfl⟩
+    rw [isubst_diag_id]
+    exact hp
+  · intro hq
+    refine ⟨q, hq, ?_⟩
+    rw [isubst_diag_id]
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A value `𝒩` covers, or that is closed and in normal form, has only such subterms.** -/
+theorem XNormBased.sub {τ υ : S.Srt} {t : Val S α ι τ} {u : Val S α ι υ} (h : XNormBased R Γ t)
+    (hsub : ∀ i, (⟨υ, u i⟩ : (ω : S.Srt) × Term S α ω) ∈ (t i).subterms) :
+    XNormBased R Γ u := by
+  rcases h with h | ⟨hcl, hnf⟩
+  · refine Or.inl fun p hp i => ?_
+    obtain rfl := hp
+    exact mem_termSubs_of_mem_subterms (h ⟨τ, t⟩ (Set.mem_singleton _) i) (hsub i)
+  · refine Or.inr ⟨fun i => ?_, fun i => normal_of_mem_subterms (hnf i) (hsub i)⟩
+    refine Finset.subset_empty.mp ?_
+    rw [← hcl i]
+    exact varFinset_of_mem_subterms (hsub i)
+
+variable [Kinds S]
+
+/-- **The thesis' remark**: a value `Φ^𝒩` keeps, computed from `Φ` and `𝒞`, is computed from `Φ^𝒩`
+and `𝒞` — because the rules a public context uses have values that are subterms of what it
+computes. -/
+theorem xDedNorm_of_xDed : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ},
+    XDed (xFactsSyn Γ) M t → XNormBased R Γ t → XDed (xFactsNorm R Γ) M t := by
+  intro τ M t h
+  induction h with
+  | @fact υ N u hmem =>
+    intro hnb
+    rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨X, rfl, hit⟩
+    · exact xDedNorm_of_xRule (Or.inl ⟨w, rfl, hit⟩) hnb
+    · exact xDedNorm_of_xRule (Or.inr hit) hnb
+    · exact xDedNorm_of_ded hit
+  | @app υ f hf hpubf Ms ts _ ih =>
+    intro hnb
+    refine .app hf hpubf _ _ fun i => ih i (hnb.sub fun j => ?_)
+    rw [Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+
+end NormVals
+
 end Procedure
