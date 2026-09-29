@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-three files, ~22,500 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-three files, ~23,800 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -268,10 +268,13 @@ facts) on another, so the two sequences interleave.
   rule of deducibility modulo `E` (`XDed.cut`, `XSatBy.erase_middle_cut`), and the one obligation
   Proposition 4.12's interface could not express — a fact correct on its own rather than inherited —
   is `XReach.step'`.
-* **`Marking.lean`** — the thesis' three kinds of variable as a marking `Sigma α → VKind`, with what
-  it means for a system and for an assignment to respect it (`XMarked`, `RcMarked`, `LvMarked`), and
-  the two conditions it discharges: the parameters keep themselves (`rcOk_of_marked`) and the bound
-  variables of an equation are fresh for the frame (`frameFresh_of_marked`).
+* **`Marking.lean`** — the thesis' kinds of variable as a marking `Sigma α → VKind`, with what it
+  means for a system and for an assignment to respect it (`XMarked`, `RcMarked`, `LvMarked`), and the
+  two conditions it discharges: the parameters keep themselves (`rcOk_of_marked`) and the bound
+  variables of an equation are fresh for the frame (`frameFresh_of_marked`). There are four kinds,
+  not three: `ofItem` writes the thesis' initial constraint `Xᵏ ⊩ xᵏ` with a single variable, so one
+  name is used on both sides and the conditions read the two *sides* — `IsVal`, `IsRcp` — rather than
+  the kinds (finding 43).
 * **`Examples.lean`** — the first *executed* statements about the rules, over the signature of
   Proposition 3.21 with `E = R = ∅`: **`satisfiable_not_perm_invariant`**, two systems that are
   permutations of one another of which exactly one is satisfiable, so that the *position* of a
@@ -342,10 +345,12 @@ thesis' own terms:
   (`Procedure/Marking.lean`): `XSol` now carries `RcOk` — §4.1.1's construction keeps the
   parameters, so Proposition 4.5(1) is the statement the thesis makes — and a *marking*
   `Sigma α → VKind` says once which unknowns are first-order, second-order and parameters, whence
-  `rcOk_of_marked` and `frameFresh_of_marked`. What remains is the preservation: **the rules keep a
-  system marked**, which is one of §4.3's invariants and belongs with the others. Until it is
-  proved, `sol_of_derivation_marked` takes `XMarked Γ` for the system reached; after it, that
-  hypothesis will follow from `XMarked (ofCSystem Γ₀)` along the derivation.
+  `rcOk_of_marked` and `frameFresh_of_marked`. The preservation is now proved for all ten rules
+  (`Procedure/MarkInv.lean`), with an initial system's marking for a base case, so a reachable
+  system has a marking (`exists_xMarked_of_reachable`). What `sol_of_derivation_marked` still wants
+  is *one* marking fitting both ends of a derivation, and that does not follow from the chain:
+  `xVars` is not monotone (a `Narrowing` step can erase a variable from every value), so a later
+  step's freshness does not protect a variable the initial system had.
 * **Stage 4** (§4.3's invariants), **stage 5** (§4.4's completeness), **stage 6** (§4.5's
   termination), **stage 7** (§4.6's NP conclusion) — read below for what the encoding should let us
   cut.
@@ -519,9 +524,9 @@ Continuing the list of "What the prototype settled" above.
 23. **What closing the correctness chain still needs.** With Proposition 4.19 proved,
    "a derivation reaching a resolved system means the initial system is satisfiable" is one
    composition away — Proposition 4.5(1) for the system reached, Proposition 4.12 to carry the
-   solution back. The two invariants still missing for it are the preservation of the *marking*
-   (`XMarked`, which `Context` needs for the freshness of its equations' binders) and of `XSigmaOk`;
-   both are stage-4 items and neither needs new machinery.
+   solution back. The preservation of the *marking* (`XMarked`, which `Context` needs for the
+   freshness of its equations' binders) is now proved, rule by rule and from an initial system; what
+   is still missing is `XSigmaOk`, a stage-4 item needing no new machinery.
 
 24. **Lemma 4.20's acyclicity is `XSysWF`'s second field.** The thesis proves that the first-order
    problem of a pre-resolved stratified system is in DAG-solved form: the relation `i ≺ j ⟺ xᵢ ∈
@@ -827,6 +832,34 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the fresh variables. The cost of the stronger premise is one lemma — that a system mentions
    finitely many variables, so a fresh one still exists (`xVars_finite`, where ι is finite) — and
    Lemma 4.8's construction of an `Imitate` step now uses it.
+
+43. **The encoding's initial constraint uses one variable where the thesis uses two, and a
+   three-way partition of the unknowns cannot fit it.** `ofItem` writes the thesis' `Xᵏ ⊩ xᵏ` as
+   `XItem.ded x (fun _ => .var x)` — "the second-order variable is named by the variable it
+   deduces" — because in an initial system that variable has no other work to do. But then `x` is a
+   variable of its own constraint's *value*, which `XMarked.vals` asks to be first-order, and the
+   variable that constraint *asks for*, which `XMarked.deds` asks to be second-order: no marking
+   `Sigma α → VKind` with three kinds satisfies both, so `XMarked mk (ofCSystem Γ₀)` was
+   contradictory as soon as `Γ₀` had one constraint, and `sol_of_derivation_marked` — Proposition
+   4.12 under a marking — was vacuous.
+
+   The repair keeps the encoding and adds the missing case: a fourth kind `VKind.both` for those
+   shared names, and conditions that read the two *sides* rather than the kinds — `IsVal` (the
+   values may mention it: `fo` or `both`) and `IsRcp` (the recipes may: `so` or `both`). Nothing
+   else moves: a rule's invented variables are `so` in the strict sense, `RcMarked` becomes
+   "identity off the recipe side" — which a solution needs anyway, since it hands a recipe to each
+   initial `xᵏ` — and what an equation *binds* is still asked to be strictly `so`, which is what
+   `frameFresh_of_marked` rests on. With that, `xMarked_ofCSystem` holds for every well-formed
+   initial system, the marking being `par` on `param(Σ₀)`, `both` on `var²(Σ₀)` and `fo` elsewhere;
+   the one fact it needs of well-formedness, beyond "every variable of a value is one a constraint
+   asks for", is that a parameter is never such a variable (`SysWF.csPars_disjoint`).
+
+   One limit remains, and it is about derivations rather than about the kinds: `xVars` is not
+   monotone — `Narrowing` can erase a variable from every value, and nothing records it — so the
+   per-rule agreement "the new marking equals the old one on `var(Σ)`" does not compose. Along a
+   derivation the invariant is therefore existential (`exists_xMarked_of_reachable`), and a single
+   marking fitting both an initial system and a system reached from it would need a freshness
+   discipline relative to the whole derivation, not to the current system.
 
 ## Plan for the rest, and what the encoding should let us cut
 

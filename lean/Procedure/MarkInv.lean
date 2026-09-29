@@ -4,21 +4,32 @@ import Procedure.Vnps
 /-!
 # The rules keep a system marked (§4.3)
 
-`Procedure/Marking.lean` says what it is for a system to respect §4.1's three kinds of unknown; this
-file is the invariant: a rule of the procedure hands the system it produces a marking the system
-respects.
+`Procedure/Marking.lean` says what it is for a system to respect §4.1's kinds of unknown; this file
+is the invariant: a rule of the procedure hands the system it produces a marking the system respects,
+and an initial system has one to start with.
 
-For the rules that invent nothing the marking is the one they started from. `Imitate` is the rule
-that invents second-order variables — the constraints `X₁ ⊩ t₁, …, Xₙ ⊩ tₙ` it inserts ask for fresh
-ones — and the thesis' typing discipline says which kind they are: second-order, since the recipe
-the step records, `X ↦ f(X₁,…,Xₙ)`, is a recipe over them. So the marking of the new system is the
-old one *extended* at them (`updSo`), and nothing else moves: the values are untouched, and the
-recipes have only the resolved variable replaced.
+For the rules that invent nothing — `Coalesce`, `Project`, `Constrain`, `Discard` — the marking is
+the one they started from. The others extend it, and in exactly two ways:
 
-What makes this work is that the fresh variables are fresh for **every** variable the system
-mentions, values included (`xVars`), which is what §4.1's "variable fraîche" means — freshness for
-the variables the system *binds* would let a step's new second-order variable be a first-order
-variable of some value, and the three kinds would mix.
+* **at the variables they invent**, which are second-order (`updSo`): the constraints
+  `X₁ ⊩ t₁, …, Xₙ ⊩ tₙ` of `Imitate`, the constraint `X₀ ⊩ t₀` of `Relate`, and the `Yᵢ`, `Z_j` the
+  `Context` rules open at their decomposition's variable holes. The thesis' typing discipline says
+  which kind they are: the recipes the steps record — `X ↦ f(X₁,…,Xₙ)`, `X₀ ≐ M₀`, `D[M,Y,Z]` — are
+  recipes over them;
+* **at the variables of the rewrite rule they use**, which are first-order (`updFo`): `Narrowing`
+  puts the rule's right-hand side inside the values and records its arguments as reduced, and the
+  `Context` rules put the terms their holes hold into the constraints they insert, the normalisation
+  conditions they record and — for `Context-1` — the value of the rule they derive.
+
+What makes this work is that those variables are fresh for **every** variable the system mentions,
+values included (`xVars`), which is what §4.1's "variable fraîche" means: freshness for the variables
+the system *binds* would let a step's new second-order variable be a first-order variable of some
+value, and the kinds would mix. The same freshness keeps the two extensions apart.
+
+Along a derivation the invariant reads as an existential — a reachable system has *a* marking, not
+the one it started from (`exists_xMarked_of_reachable`). `xVars` does not grow monotonically: a
+`Narrowing` step can erase a variable from every value, so a later step may pick that name again for
+a variable of another kind, and no single marking need fit every system of a derivation.
 -/
 
 namespace Procedure
@@ -47,9 +58,14 @@ theorem updSo_of_not_mem {mk : Marking S α} {Ys : Set (Sigma α)} {p : Sigma α
 
 /-- The three kinds read only the marking's value at the variable, so they travel along an
 agreement. -/
-theorem isFo_of_eq {mk mk' : Marking S α} {p : Sigma α} (h : mk' p = mk p) (hp : IsFo mk p) :
-    IsFo mk' p := by
-  rw [IsFo, h]
+theorem isVal_of_eq {mk mk' : Marking S α} {p : Sigma α} (h : mk' p = mk p) (hp : IsVal mk p) :
+    IsVal mk' p := by
+  rw [IsVal, h]
+  exact hp
+
+theorem isRcp_of_eq {mk mk' : Marking S α} {p : Sigma α} (h : mk' p = mk p) (hp : IsRcp mk p) :
+    IsRcp mk' p := by
+  rw [IsRcp, h]
   exact hp
 
 theorem isSo_of_eq {mk mk' : Marking S α} {p : Sigma α} (h : mk' p = mk p) (hp : IsSo mk p) :
@@ -68,10 +84,10 @@ noncomputable def updFo (mk : Marking S α) (Ys : Set (Sigma α)) : Marking S α
   haveI : Decidable (p ∈ Ys) := Classical.propDecidable _
   if p ∈ Ys then VKind.fo else mk p
 
-theorem isFo_updFo {mk : Marking S α} {Ys : Set (Sigma α)} {p : Sigma α} (h : p ∈ Ys) :
-    IsFo (updFo mk Ys) p := by
+theorem isVal_updFo {mk : Marking S α} {Ys : Set (Sigma α)} {p : Sigma α} (h : p ∈ Ys) :
+    IsVal (updFo mk Ys) p := by
   classical
-  simp [updFo, IsFo, h]
+  simp [updFo, IsVal, h]
 
 theorem updFo_of_not_mem {mk : Marking S α} {Ys : Set (Sigma α)} {p : Sigma α} (h : p ∉ Ys) :
     updFo mk Ys p = mk p := by
@@ -112,10 +128,10 @@ variable [DecidableEq (Sigma α)]
 /-- **The marking read item by item**, which is how each rule checks it: the three conditions on the
 variables a single item mentions, and the two on what it introduces. -/
 theorem xMarked_of_items {mk : Marking S α} {Γ : XSystem S α ι}
-    (h : ∀ it ∈ Γ, (∀ p ∈ XItem.valVars it, IsFo mk p) ∧
-      (∀ p ∈ XItem.recipeVars it, IsSo mk p ∨ IsPar mk p) ∧
+    (h : ∀ it ∈ Γ, (∀ p ∈ XItem.valVars it, IsVal mk p) ∧
+      (∀ p ∈ XItem.recipeVars it, IsRcp mk p ∨ IsPar mk p) ∧
       (∀ p : Sigma α, XItem.par it = some p → IsPar mk p) ∧
-      (∀ p : Sigma α, XItem.dedVar it = some p → IsSo mk p) ∧
+      (∀ p : Sigma α, XItem.dedVar it = some p → IsRcp mk p) ∧
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), it = XItem.eqn Zs M N →
         ∀ p ∈ Zs, IsSo mk p) :
     XMarked mk Γ where
@@ -185,24 +201,24 @@ the record's images at its recipe variables do, and the marking has not moved at
 system mentions. This is the core every rule reuses. -/
 theorem xMarkedItem_substSo {mk mk' : Marking S α} {Γ : XSystem S α ι} {ρ : Subst S α α}
     (hmk : XMarked mk Γ) (hagree : ∀ p ∈ xVars Γ, mk' p = mk p) {jt : XItem S α ι} (hj : jt ∈ Γ)
-    (hρ : ∀ q ∈ XItem.recipeVars jt, ∀ p ∈ (ρ q.1 q.2).varFinset, IsSo mk' p ∨ IsPar mk' p) :
-    (∀ p ∈ XItem.valVars (XItem.substSo ρ jt), IsFo mk' p) ∧
-      (∀ p ∈ XItem.recipeVars (XItem.substSo ρ jt), IsSo mk' p ∨ IsPar mk' p) ∧
+    (hρ : ∀ q ∈ XItem.recipeVars jt, ∀ p ∈ (ρ q.1 q.2).varFinset, IsRcp mk' p ∨ IsPar mk' p) :
+    (∀ p ∈ XItem.valVars (XItem.substSo ρ jt), IsVal mk' p) ∧
+      (∀ p ∈ XItem.recipeVars (XItem.substSo ρ jt), IsRcp mk' p ∨ IsPar mk' p) ∧
       (∀ p : Sigma α, XItem.par (XItem.substSo ρ jt) = some p → IsPar mk' p) ∧
-      (∀ p : Sigma α, XItem.dedVar (XItem.substSo ρ jt) = some p → IsSo mk' p) ∧
+      (∀ p : Sigma α, XItem.dedVar (XItem.substSo ρ jt) = some p → IsRcp mk' p) ∧
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
         XItem.substSo ρ jt = XItem.eqn Zs M N → ∀ p ∈ Zs, IsSo mk' p := by
   refine ⟨fun p hp => ?_, fun p hp => ?_, fun p hpar => ?_, fun p hded => ?_,
     fun Zs υ M N heq p hp => ?_⟩
   · rw [XItem.valVars_substSo] at hp
-    exact isFo_of_eq (hagree p (mem_xVars_of_valVars hj hp)) (hmk.vals jt hj p hp)
+    exact isVal_of_eq (hagree p (mem_xVars_of_valVars hj hp)) (hmk.vals jt hj p hp)
   · obtain ⟨q, hq, hpq⟩ := exists_recipeVars_substSo hp
     exact hρ q hq p hpq
   · rw [XItem.par_substSo] at hpar
     exact isPar_of_eq (hagree p (mem_xVars_of_par hj hpar))
       (hmk.pars p (List.mem_map.mpr ⟨jt, hj, hpar⟩))
   · rw [XItem.dedVar_substSo] at hded
-    exact isSo_of_eq (hagree p (mem_xVars_of_dedVar hj hded))
+    exact isRcp_of_eq (hagree p (mem_xVars_of_dedVar hj hded))
       (hmk.deds p (List.mem_map.mpr ⟨jt, hj, hded⟩))
   · obtain ⟨M', N', rfl⟩ := exists_eqn_substSo heq
     refine isSo_of_eq (hagree p (mem_xVars_of_mem_xIntro (Set.mem_biUnion hj ?_)))
@@ -214,13 +230,13 @@ theorem xMarkedItem_substSo {mk mk' : Marking S α} {Γ : XSystem S α ι} {ρ :
 value variables are first-order. -/
 theorem xMarkedItem_substFoSo {mk mk' : Marking S α} {Γ : XSystem S α ι} {ρ μ : Subst S α α}
     (hmk : XMarked mk Γ) (hagree : ∀ p ∈ xVars Γ, mk' p = mk p) {jt : XItem S α ι} (hj : jt ∈ Γ)
-    (hρ : ∀ q ∈ XItem.recipeVars jt, ∀ p ∈ (ρ q.1 q.2).varFinset, IsSo mk' p ∨ IsPar mk' p)
-    (hμ : ∀ q ∈ XItem.valVars jt, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk' p) :
-    (∀ p ∈ XItem.valVars (XItem.substFo μ (XItem.substSo ρ jt)), IsFo mk' p) ∧
-      (∀ p ∈ XItem.recipeVars (XItem.substFo μ (XItem.substSo ρ jt)), IsSo mk' p ∨ IsPar mk' p) ∧
+    (hρ : ∀ q ∈ XItem.recipeVars jt, ∀ p ∈ (ρ q.1 q.2).varFinset, IsRcp mk' p ∨ IsPar mk' p)
+    (hμ : ∀ q ∈ XItem.valVars jt, ∀ p ∈ (μ q.1 q.2).varFinset, IsVal mk' p) :
+    (∀ p ∈ XItem.valVars (XItem.substFo μ (XItem.substSo ρ jt)), IsVal mk' p) ∧
+      (∀ p ∈ XItem.recipeVars (XItem.substFo μ (XItem.substSo ρ jt)), IsRcp mk' p ∨ IsPar mk' p) ∧
       (∀ p : Sigma α, XItem.par (XItem.substFo μ (XItem.substSo ρ jt)) = some p → IsPar mk' p) ∧
       (∀ p : Sigma α, XItem.dedVar (XItem.substFo μ (XItem.substSo ρ jt)) = some p →
-        IsSo mk' p) ∧
+        IsRcp mk' p) ∧
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
         XItem.substFo μ (XItem.substSo ρ jt) = XItem.eqn Zs M N → ∀ p ∈ Zs, IsSo mk' p := by
   obtain ⟨hv, hr, hpa, hde, hbi⟩ := xMarkedItem_substSo hmk hagree hj hρ
@@ -244,20 +260,20 @@ theorem xMarkedItem_substFoSo {mk mk' : Marking S α} {Γ : XSystem S α ι} {ρ
 /-- **An item of the old system, unchanged, still respects the marking.** -/
 theorem xMarkedItem_of_mem {mk mk' : Marking S α} {Γ : XSystem S α ι} (hmk : XMarked mk Γ)
     (hagree : ∀ p ∈ xVars Γ, mk' p = mk p) {it : XItem S α ι} (hit : it ∈ Γ) :
-    (∀ p ∈ XItem.valVars it, IsFo mk' p) ∧
-      (∀ p ∈ XItem.recipeVars it, IsSo mk' p ∨ IsPar mk' p) ∧
+    (∀ p ∈ XItem.valVars it, IsVal mk' p) ∧
+      (∀ p ∈ XItem.recipeVars it, IsRcp mk' p ∨ IsPar mk' p) ∧
       (∀ p : Sigma α, XItem.par it = some p → IsPar mk' p) ∧
-      (∀ p : Sigma α, XItem.dedVar it = some p → IsSo mk' p) ∧
+      (∀ p : Sigma α, XItem.dedVar it = some p → IsRcp mk' p) ∧
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), it = XItem.eqn Zs M N →
         ∀ p ∈ Zs, IsSo mk' p := by
   refine ⟨fun p hp => ?_, fun p hp => ?_, fun p hpar => ?_, fun p hded => ?_,
     fun Zs υ M N heq p hp => ?_⟩
-  · exact isFo_of_eq (hagree p (mem_xVars_of_valVars hit hp)) (hmk.vals it hit p hp)
+  · exact isVal_of_eq (hagree p (mem_xVars_of_valVars hit hp)) (hmk.vals it hit p hp)
   · have hag := hagree p (mem_xVars_of_mem_recipeVars hit hp)
-    exact (hmk.recipes it hit p hp).imp (isSo_of_eq hag) (isPar_of_eq hag)
+    exact (hmk.recipes it hit p hp).imp (isRcp_of_eq hag) (isPar_of_eq hag)
   · exact isPar_of_eq (hagree p (mem_xVars_of_par hit hpar))
       (hmk.pars p (List.mem_map.mpr ⟨it, hit, hpar⟩))
-  · exact isSo_of_eq (hagree p (mem_xVars_of_dedVar hit hded))
+  · exact isRcp_of_eq (hagree p (mem_xVars_of_dedVar hit hded))
       (hmk.deds p (List.mem_map.mpr ⟨it, hit, hded⟩))
   · subst heq
     refine isSo_of_eq (hagree p (mem_xVars_of_mem_xIntro (Set.mem_biUnion hit ?_)))
@@ -269,11 +285,11 @@ theorem xMarkedItem_of_mem {mk mk' : Marking S α} {Γ : XSystem S α ι} (hmk :
 first-order. -/
 theorem xMarkedItem_substFo {mk mk' : Marking S α} {Γ : XSystem S α ι} {μ : Subst S α α}
     (hmk : XMarked mk Γ) (hagree : ∀ p ∈ xVars Γ, mk' p = mk p) {jt : XItem S α ι} (hj : jt ∈ Γ)
-    (hμ : ∀ q ∈ XItem.valVars jt, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk' p) :
-    (∀ p ∈ XItem.valVars (XItem.substFo μ jt), IsFo mk' p) ∧
-      (∀ p ∈ XItem.recipeVars (XItem.substFo μ jt), IsSo mk' p ∨ IsPar mk' p) ∧
+    (hμ : ∀ q ∈ XItem.valVars jt, ∀ p ∈ (μ q.1 q.2).varFinset, IsVal mk' p) :
+    (∀ p ∈ XItem.valVars (XItem.substFo μ jt), IsVal mk' p) ∧
+      (∀ p ∈ XItem.recipeVars (XItem.substFo μ jt), IsRcp mk' p ∨ IsPar mk' p) ∧
       (∀ p : Sigma α, XItem.par (XItem.substFo μ jt) = some p → IsPar mk' p) ∧
-      (∀ p : Sigma α, XItem.dedVar (XItem.substFo μ jt) = some p → IsSo mk' p) ∧
+      (∀ p : Sigma α, XItem.dedVar (XItem.substFo μ jt) = some p → IsRcp mk' p) ∧
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
         XItem.substFo μ jt = XItem.eqn Zs M N → ∀ p ∈ Zs, IsSo mk' p := by
   obtain ⟨hv, hr, hpa, hde, hbi⟩ := xMarkedItem_of_mem hmk hagree hj
@@ -298,17 +314,17 @@ unifier's images at first-order variables are first-order. This is the half of
 `xMarkedItem_substFo` that does not read the item off the old system, which is what the rules that
 insert a block of new items need. -/
 theorem xMarkedItem_substFo_of_item {mk : Marking S α} {μ : Subst S α α} {jt : XItem S α ι}
-    (hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk q → IsFo mk p)
-    (hv : ∀ p ∈ XItem.valVars jt, IsFo mk p)
-    (hr : ∀ p ∈ XItem.recipeVars jt, IsSo mk p ∨ IsPar mk p)
+    (hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsVal mk q → IsVal mk p)
+    (hv : ∀ p ∈ XItem.valVars jt, IsVal mk p)
+    (hr : ∀ p ∈ XItem.recipeVars jt, IsRcp mk p ∨ IsPar mk p)
     (hpa : ∀ p : Sigma α, XItem.par jt = some p → IsPar mk p)
-    (hde : ∀ p : Sigma α, XItem.dedVar jt = some p → IsSo mk p)
+    (hde : ∀ p : Sigma α, XItem.dedVar jt = some p → IsRcp mk p)
     (hbi : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), jt = XItem.eqn Zs M N →
       ∀ p ∈ Zs, IsSo mk p) :
-    (∀ p ∈ XItem.valVars (XItem.substFo μ jt), IsFo mk p) ∧
-      (∀ p ∈ XItem.recipeVars (XItem.substFo μ jt), IsSo mk p ∨ IsPar mk p) ∧
+    (∀ p ∈ XItem.valVars (XItem.substFo μ jt), IsVal mk p) ∧
+      (∀ p ∈ XItem.recipeVars (XItem.substFo μ jt), IsRcp mk p ∨ IsPar mk p) ∧
       (∀ p : Sigma α, XItem.par (XItem.substFo μ jt) = some p → IsPar mk p) ∧
-      (∀ p : Sigma α, XItem.dedVar (XItem.substFo μ jt) = some p → IsSo mk p) ∧
+      (∀ p : Sigma α, XItem.dedVar (XItem.substFo μ jt) = some p → IsRcp mk p) ∧
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
         XItem.substFo μ jt = XItem.eqn Zs M N → ∀ p ∈ Zs, IsSo mk p := by
   refine ⟨fun p hp => ?_, fun p hp => ?_, fun p hpar => ?_, fun p hded => ?_,
@@ -351,9 +367,9 @@ theorem xMarked_imitate {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
     refine updSo_of_not_mem fun hc => ?_
     obtain ⟨i, rfl⟩ := hc
     exact hXs i hp
-  have hXso : ∀ i, IsSo mk' (⟨S.argSort f i, Xs i⟩ : Sigma α) :=
-    fun i => isSo_updSo ⟨i, rfl⟩
-  have hMso : ∀ p ∈ M.varFinset, IsSo mk' p := by
+  have hXso : ∀ i, IsRcp mk' (⟨S.argSort f i, Xs i⟩ : Sigma α) :=
+    fun i => isRcp_of_isSo (isSo_updSo ⟨i, rfl⟩)
+  have hMso : ∀ p ∈ M.varFinset, IsRcp mk' p := by
     intro p hp
     rw [hM, Term.varFinset_app, Finset.mem_biUnion] at hp
     obtain ⟨i, -, hp⟩ := hp
@@ -385,7 +401,7 @@ theorem xMarked_imitate {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
     obtain ⟨jt, rfl, hcase⟩ := hfrom _ hit'
     rw [XItem.valVars_substSo] at hp
     rcases hcase with hj | ⟨i, rfl⟩ | rfl
-    · exact isFo_of_eq (hagree p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hj hp)))
+    · exact isVal_of_eq (hagree p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hj hp)))
         (hmk.vals jt hj p hp)
     · have hpv : p ∈ XItem.valVars (XItem.ded X (fun j => Term.app f hf fun i => ts i j)) := by
         obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
@@ -393,7 +409,7 @@ theorem xMarked_imitate {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
         rw [Finset.mem_coe] at hj ⊢
         rw [Term.varFinset_app, Finset.mem_biUnion]
         exact ⟨i, Finset.mem_univ i, hj⟩
-      exact isFo_of_eq (hagree p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hXded hpv)))
+      exact isVal_of_eq (hagree p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hXded hpv)))
         (hmk.vals _ hXded p hpv)
     · exact absurd hp (by simp [XItem.valVars])
   · -- the recipes are the old ones with the resolved variable replaced
@@ -431,7 +447,7 @@ theorem xMarked_imitate {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
       subst hpq'
       rcases hcase with hj | ⟨i, rfl⟩ | rfl
       · have hag := hagree p (mem_xVars_of_mem_recipeVars hj hq)
-        exact (hmk.recipes jt hj p hq).imp (isSo_of_eq hag) (isPar_of_eq hag)
+        exact (hmk.recipes jt hj p hq).imp (isRcp_of_eq hag) (isPar_of_eq hag)
       · exact absurd hq (by simp [XItem.recipeVars])
       · refine Or.inl (hMso p ?_)
         rw [XItem.recipeVars] at hq
@@ -460,7 +476,7 @@ theorem xMarked_imitate {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
     rcases List.mem_append.mp hkt with hj | hj
     · rcases List.mem_append.mp hj with hj | hj
       · have hpΓ : p ∈ xDed Γ := List.mem_map.mpr ⟨kt, List.mem_append_left _ hj, hded⟩
-        exact isSo_of_eq
+        exact isRcp_of_eq
           (hagree p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hpΓ))))
           (hmk.deds p hpΓ)
       · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
@@ -470,7 +486,7 @@ theorem xMarked_imitate {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
       · exact absurd hded (by simp [XItem.dedVar])
       · have hpΓ : p ∈ xDed Γ :=
           List.mem_map.mpr ⟨kt, List.mem_append_right _ (List.mem_cons_of_mem _ hj), hded⟩
-        exact isSo_of_eq
+        exact isRcp_of_eq
           (hagree p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hpΓ))))
           (hmk.deds p hpΓ)
   · -- the equations keep their binders
@@ -510,14 +526,14 @@ theorem xMarked_coalesce {mk : Marking S α} {Γ₁ Γ₂ Γ₃ : XSystem S α �
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
   classical
   set Γ := Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) with hΓ
-  have hX₁so : IsSo mk (⟨τ, X₁⟩ : Sigma α) :=
+  have hX₁so : IsRcp mk (⟨τ, X₁⟩ : Sigma α) :=
     hmk.deds _ (List.mem_map.mpr ⟨XItem.ded X₁ t, List.mem_append_right _ (List.mem_cons_self ..),
       rfl⟩)
   -- the record's image is that constraint, so every recipe stays over second-order variables
   have hρ : ∀ (q : Sigma α), ∀ p ∈ (oneSubst X₂ (Term.var X₁) q.1 q.2).varFinset,
-      IsSo mk p ∨ IsPar mk p → IsSo mk p ∨ IsPar mk p := fun _ _ _ h => h
+      IsRcp mk p ∨ IsPar mk p → IsRcp mk p ∨ IsPar mk p := fun _ _ _ h => h
   have hrecOf : ∀ jt ∈ Γ, ∀ q ∈ XItem.recipeVars jt,
-      ∀ p ∈ (oneSubst X₂ (Term.var X₁) q.1 q.2).varFinset, IsSo mk p ∨ IsPar mk p := by
+      ∀ p ∈ (oneSubst X₂ (Term.var X₁) q.1 q.2).varFinset, IsRcp mk p ∨ IsPar mk p := by
     intro jt hj q hq p hp
     by_cases hqX : q = (⟨τ, X₂⟩ : Sigma α)
     · subst hqX
@@ -572,7 +588,7 @@ theorem xMarked_relate {mk : Marking S α} {Γ : XSystem S α ι} {τ : S.Srt} {
     exact hX₀ (hc ▸ hp)
   have hX₀so : IsSo mk' (⟨τ, X₀⟩ : Sigma α) := isSo_updSo rfl
   -- the rule the step matched: its recipe and its value
-  have hM₀ : ∀ p ∈ M₀.varFinset, IsSo mk' p ∨ IsPar mk' p := by
+  have hM₀ : ∀ p ∈ M₀.varFinset, IsRcp mk' p ∨ IsPar mk' p := by
     intro p hp
     rcases hrule with ⟨w, rfl, hw⟩ | hw
     · rw [Term.varFinset_var, Finset.mem_singleton] at hp
@@ -583,12 +599,12 @@ theorem xMarked_relate {mk : Marking S α} {Γ : XSystem S α ι} {τ : S.Srt} {
         (hmk.pars _ (List.mem_map.mpr ⟨_, hw, rfl⟩))
     · have hprec : p ∈ XItem.recipeVars (XItem.know M₀ t₀) := Finset.mem_coe.mpr hp
       have hag := hagree p (mem_xVars_of_mem_recipeVars hw hprec)
-      exact (hmk.recipes _ hw p hprec).imp (isSo_of_eq hag) (isPar_of_eq hag)
-  have ht₀ : ∀ p ∈ Val.vars t₀, IsFo mk' p := by
+      exact (hmk.recipes _ hw p hprec).imp (isRcp_of_eq hag) (isPar_of_eq hag)
+  have ht₀ : ∀ p ∈ Val.vars t₀, IsVal mk' p := by
     intro p hp
     rcases hrule with ⟨w, -, hw⟩ | hw
-    · exact isFo_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
-    · exact isFo_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
+    · exact isVal_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
+    · exact isVal_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
   refine xMarked_of_items fun it hit => ?_
   rcases List.mem_append.mp hit with hj | hj
   · exact xMarkedItem_of_mem hmk hagree hj
@@ -597,7 +613,7 @@ theorem xMarked_relate {mk : Marking S α} {Γ : XSystem S α ι} {τ : S.Srt} {
     refine ⟨ht₀, by simp [XItem.recipeVars], by simp [XItem.par], fun p hded => ?_,
       fun Zs υ M N heq p hp => absurd heq (by simp)⟩
     obtain rfl : p = (⟨τ, X₀⟩ : Sigma α) := (Option.some.inj hded).symm
-    exact hX₀so
+    exact isRcp_of_isSo hX₀so
   rcases List.mem_cons.mp hj with rfl | hj
   · -- the equation it records
     refine ⟨by simp [XItem.valVars], fun p hp => ?_, by simp [XItem.par], by simp [XItem.dedVar],
@@ -606,7 +622,7 @@ theorem xMarked_relate {mk : Marking S α} {Γ : XSystem S α ι} {τ : S.Srt} {
       · rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp
         have hp' : p = (⟨τ, X₀⟩ : Sigma α) := hp
         subst hp'
-        exact Or.inl hX₀so
+        exact Or.inl (isRcp_of_isSo hX₀so)
       · exact hM₀ p (Finset.mem_coe.mp hp)
     · cases heq
       exact absurd hp (by simp)
@@ -629,8 +645,8 @@ theorem xMarked_constrain {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {�
   classical
   set Γ := Γ₁ ++ XItem.eq u v :: Γ₂ with hΓ
   have heq : XItem.eq u v ∈ Γ := List.mem_append_right _ (List.mem_cons_self ..)
-  have huvFo : ∀ p ∈ Val.vars u ∪ Val.vars v, IsFo mk p := fun p hp => hmk.vals _ heq p hp
-  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk q → IsFo mk p := by
+  have huvFo : ∀ p ∈ Val.vars u ∪ Val.vars v, IsVal mk p := fun p hp => hmk.vals _ heq p hp
+  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsVal mk q → IsVal mk p := by
     intro q p hp hq
     by_cases hqxs : q ∈ xs
     · exact huvFo p (hμvars q hqxs p hp)
@@ -687,18 +703,18 @@ theorem xMarked_narrowing {mk : Marking S α} {Γ Γ'' : XSystem S α ι} {ρ₀
   set mk' : Marking S α := updFo mk ↑l.varFinset with hmk'
   have hagree : ∀ p ∈ xVars Γ, mk' p = mk p := fun p hp =>
     updFo_of_not_mem fun hc => hlfresh p (Finset.mem_coe.mp hc) hp
-  have hlFo : ∀ p ∈ l.varFinset, IsFo mk' p := fun p hp => isFo_updFo (Finset.mem_coe.mpr hp)
+  have hlFo : ∀ p ∈ l.varFinset, IsVal mk' p := fun p hp => isVal_updFo (Finset.mem_coe.mpr hp)
   -- an old value's variable keeps its kind
-  have holdFo : ∀ (jt : XItem S α ι), jt ∈ Γ → ∀ p ∈ XItem.valVars jt, IsFo mk' p :=
+  have holdFo : ∀ (jt : XItem S α ι), jt ∈ Γ → ∀ p ∈ XItem.valVars jt, IsVal mk' p :=
     fun jt hjt p hp =>
-      isFo_of_eq (hagree p (mem_xVars_of_valVars hjt hp)) (hmk.vals jt hjt p hp)
+      isVal_of_eq (hagree p (mem_xVars_of_valVars hjt hp)) (hmk.vals jt hjt p hp)
   -- the redex is a subterm of the values, so its variables are first-order
-  have ht₀Fo : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, IsFo mk' p := by
+  have ht₀Fo : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, IsVal mk' p := by
     intro p hp
     obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp (ht₀vars p hp)
     exact holdFo it hit p hp'
   -- and what the unifier puts anywhere is first-order too
-  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk' q → IsFo mk' p := by
+  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsVal mk' q → IsVal mk' p := by
     intro q p hp hq
     by_cases hqxs : q ∈ xs
     · rcases Finset.mem_union.mp (hμvars q hqxs p hp) with hpt | hpl
@@ -709,11 +725,11 @@ theorem xMarked_narrowing {mk : Marking S α} {Γ Γ'' : XSystem S α ι} {ρ₀
       subst hp'
       exact hq
   -- a narrowed item's values mention the old variables and the rule's own
-  have hnarFo : ∀ jt ∈ Γ'', ∀ p ∈ XItem.valVars jt, IsFo mk' p := by
+  have hnarFo : ∀ jt ∈ Γ'', ∀ p ∈ XItem.valVars jt, IsVal mk' p := by
     intro jt hjt p hp
     obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hjt
     have hval : ∀ {υ : S.Srt} {u u' : Val S α ι υ}, (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
-        (∀ q ∈ Val.vars u, q ∈ XItem.valVars it) → p ∈ Val.vars u' → IsFo mk' p := by
+        (∀ q ∈ Val.vars u, q ∈ XItem.valVars it) → p ∈ Val.vars u' → IsVal mk' p := by
       intro υ u u' hrep hsub hpu
       obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hpu
       rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with hold | ⟨hp', -⟩
@@ -736,9 +752,9 @@ theorem xMarked_narrowing {mk : Marking S α} {Γ Γ'' : XSystem S α ι} {ρ₀
     | eqn Zs M N => exact absurd hp (by simp [XItem.valVars])
     | solSo X M => exact absurd hp (by simp [XItem.valVars])
   -- and the rest of an item is what it was
-  have hnarItem : ∀ jt ∈ Γ'', (∀ p ∈ XItem.recipeVars jt, IsSo mk' p ∨ IsPar mk' p) ∧
+  have hnarItem : ∀ jt ∈ Γ'', (∀ p ∈ XItem.recipeVars jt, IsRcp mk' p ∨ IsPar mk' p) ∧
       (∀ p : Sigma α, XItem.par jt = some p → IsPar mk' p) ∧
-      (∀ p : Sigma α, XItem.dedVar jt = some p → IsSo mk' p) ∧
+      (∀ p : Sigma α, XItem.dedVar jt = some p → IsRcp mk' p) ∧
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), jt = XItem.eqn Zs M N →
         ∀ p ∈ Zs, IsSo mk' p := by
     intro jt hjt
@@ -793,6 +809,60 @@ theorem xMarked_narrowing {mk : Marking S α} {Γ Γ'' : XSystem S α ι} {ρ₀
     · exact ht₀Fo q hqt
     · exact hlFo q hql
 
+/-! ## The initial system
+
+A derivation starts at `ofCSystem Γ₀`, and that system is where the fourth kind earns its place:
+`ofItem` writes the thesis' constraint `Xᵏ ⊩ xᵏ` as `XItem.ded x (fun _ => .var x)`, one variable on
+both sides. So the marking of an initial system sends its parameters to `par`, the variables its
+constraints ask for to `both`, and everything else to `fo` — and what makes it a marking is
+well-formedness: every variable a value mentions is one a constraint asks for, and a parameter is
+never one of those.
+-/
+
+/-- **The marking of an initial system.** -/
+noncomputable def ofCSystemMarking (Γ₀ : CSystem S α ι) : Marking S α := fun p =>
+  haveI : Decidable (p ∈ csPars Γ₀) := Classical.propDecidable _
+  haveI : Decidable (p ∈ csDed Γ₀) := Classical.propDecidable _
+  if p ∈ csPars Γ₀ then VKind.par else if p ∈ csDed Γ₀ then VKind.both else VKind.fo
+
+/-- The variables of an initial system's values are the ones its constraints ask for. -/
+theorem mem_csDed_of_mem_valVars {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) :
+    ∀ jt ∈ Γ₀, ∀ p ∈ XItem.valVars (ofItem (ι := ι) jt), p ∈ csDed Γ₀ := by
+  intro jt hjt p hp
+  have key : p ∈ Item.varSet jt → p ∈ csDed Γ₀ := fun h => hwf.varSet_subset _ hjt h
+  cases jt with
+  | pub w t => exact key (by simpa [ofItem, XItem.valVars, Item.varSet] using hp)
+  | ded x =>
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+    obtain rfl : p = ⟨_, x⟩ := by simpa using hi
+    exact List.mem_map.mpr ⟨Item.ded x, hjt, rfl⟩
+  | eq u v => exact key (by simpa [ofItem, XItem.valVars, Item.varSet] using hp)
+  | neq u v => exact key (by simpa [ofItem, XItem.valVars, Item.varSet] using hp)
+
+/-- **An initial system is marked** — the base case §4.1's discipline needs. -/
+theorem xMarked_ofCSystem {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) :
+    XMarked (ofCSystemMarking (ι := ι) Γ₀) (ofCSystem Γ₀) := by
+  classical
+  set mk : Marking S α := ofCSystemMarking (ι := ι) Γ₀ with hmk
+  have hpar : ∀ p ∈ csPars Γ₀, IsPar mk p := by
+    intro p hp
+    simp [hmk, ofCSystemMarking, IsPar, hp]
+  have hnotPar : ∀ p ∈ csDed Γ₀, p ∉ csPars Γ₀ := fun p hp hc => hwf.csPars_disjoint p hc hp
+  have hboth : ∀ p ∈ csDed Γ₀, mk p = VKind.both := by
+    intro p hp
+    simp [hmk, ofCSystemMarking, hp, hnotPar p hp]
+  refine xMarked_of_items fun it hit => ?_
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  refine ⟨fun p hp => ?_, fun p hp => ?_, fun p hp => ?_, fun p hp => ?_,
+    fun Zs υ M N heq p hp => ?_⟩
+  · exact Or.inr (hboth p (mem_csDed_of_mem_valVars hwf jt hjt p hp))
+  · exact absurd hp (by cases jt <;> simp [ofItem, XItem.recipeVars])
+  · rw [XItem.par_ofItem] at hp
+    exact hpar p (List.mem_map.mpr ⟨jt, hjt, hp⟩)
+  · rw [XItem.dedVar_ofItem] at hp
+    exact Or.inr (hboth p (List.mem_map.mpr ⟨jt, hjt, hp⟩))
+  · exact absurd heq (by cases jt <;> simp [ofItem])
+
 variable [Kinds S]
 
 /-- **Project keeps a system marked.** It invents nothing either: the recipe it records is the one
@@ -818,14 +888,14 @@ theorem xMarked_project {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
   have hXv : XItem.ded X (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) ∈ Γ :=
     List.mem_append_right _ (List.mem_cons_self ..)
   -- the two values the unifier works on are over first-order variables
-  have htFo : ∀ p ∈ Val.vars t, IsFo mk p := by
+  have htFo : ∀ p ∈ Val.vars t, IsVal mk p := by
     rcases hrule with ⟨w, -, hw⟩ | hw
     · exact fun p hp => hmk.vals _ hw p hp
     · exact fun p hp => hmk.vals _ hw p hp
   have hvFo : ∀ p ∈ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ),
-      IsFo mk p := fun p hp => hmk.vals _ hXv p hp
+      IsVal mk p := fun p hp => hmk.vals _ hXv p hp
   -- the recipe the step records is legal, so its variables are parameters or second-order
-  have hMso : ∀ p ∈ M.varFinset, IsSo mk p ∨ IsPar mk p := by
+  have hMso : ∀ p ∈ M.varFinset, IsRcp mk p ∨ IsPar mk p := by
     intro p hp
     rcases Set.mem_union _ _ _ |>.mp (hleg.2 (Finset.mem_coe.mpr hp)) with hpar | hded
     · refine Or.inr (hmk.pars p ?_)
@@ -839,7 +909,7 @@ theorem xMarked_project {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
         xDed_append, xDed_append]
       exact Or.inl (Or.inl hded)
   have hrecOf : ∀ jt ∈ Γ, ∀ q ∈ XItem.recipeVars jt,
-      ∀ p ∈ (oneSubst X M q.1 q.2).varFinset, IsSo mk p ∨ IsPar mk p := by
+      ∀ p ∈ (oneSubst X M q.1 q.2).varFinset, IsRcp mk p ∨ IsPar mk p := by
     intro jt hj q hq p hp
     by_cases hqX : q = (⟨τ, X⟩ : Sigma α)
     · subst hqX
@@ -850,7 +920,7 @@ theorem xMarked_project {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
       subst hp'
       exact hmk.recipes jt hj p hq
   -- and what the unifier puts at a first-order variable stays first-order
-  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk q → IsFo mk p := by
+  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsVal mk q → IsVal mk p := by
     intro q p hp hq
     by_cases hqxs : q ∈ xs
     · rcases hμvars q hqxs p (Finset.mem_coe.mp (Finset.mem_coe.mpr hp)) with hpt | hpv
@@ -891,7 +961,7 @@ theorem xMarked_project {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
     refine ⟨fun p hp => ?_, by simp [XItem.recipeVars], by simp [XItem.par],
       by simp [XItem.dedVar], fun Zs υ M' N' heq p hp => absurd heq (by simp)⟩
     obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-    have hqFo : IsFo mk q := by
+    have hqFo : IsVal mk q := by
       rcases hxs q hq with hqt | hqv
       · exact htFo q hqt
       · exact hvFo q hqv
@@ -925,7 +995,7 @@ theorem xMarked_discard {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
   classical
   set Γ := Γ₁ ++ XItem.know M t :: Γ₂ with hΓ
   have hknow : XItem.know M t ∈ Γ := List.mem_append_right _ (List.mem_cons_self ..)
-  have hNso : ∀ p ∈ N.varFinset, IsSo mk p ∨ IsPar mk p := by
+  have hNso : ∀ p ∈ N.varFinset, IsRcp mk p ∨ IsPar mk p := by
     intro p hp
     rcases Set.mem_union _ _ _ |>.mp (hN.2 (Finset.mem_coe.mpr hp)) with hpar | hded
     · refine Or.inr (hmk.pars p ?_)
@@ -996,8 +1066,8 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
     obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
     exact hqfresh q hq p (Finset.mem_coe.mp hpq)
   have hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), mk' p = mk p := agree_updSo_updFo hYfresh hLfresh
-  have hLfo : ∀ p ∈ L, IsFo mk' p := fun p hp =>
-    isFo_of_eq (updSo_of_not_mem fun hc => hYL p hc hp) (isFo_updFo hp)
+  have hLfo : ∀ p ∈ L, IsVal mk' p := fun p hp =>
+    isVal_of_eq (updSo_of_not_mem fun hc => hYL p hc hp) (isVal_updFo hp)
   have hYso : ∀ q ∈ d.ys ++ d.zs, IsSo mk' (⟨q.1, Ys q⟩ : Sigma α) :=
     fun q hq => isSo_updSo ⟨q, hq, rfl⟩
   -- the terms the holes hold are the rule's own, hence first-order
@@ -1005,19 +1075,19 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
     fun q hq => List.mem_append_left _ (List.mem_append_left _ hq)
   have hysPars : ∀ q ∈ d.ys, q ∈ d.pars :=
     fun q hq => List.mem_append_left _ (List.mem_append_right _ hq)
-  have hparsFo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, IsFo mk' p := fun q hq p hp =>
+  have hparsFo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, IsVal mk' p := fun q hq p hp =>
     hLfo p (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
-  have hlsVarsFo : ∀ p ∈ d.lsVars, IsFo mk' p := by
+  have hlsVarsFo : ∀ p ∈ d.lsVars, IsVal mk' p := by
     intro p hp
     obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
     exact hparsFo q (hlsPars q hq) p (Finset.mem_coe.mp hpq)
   -- the rules the step reuses: their values are first-order, their recipes are not
-  have htvFo : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2), IsFo mk' p := by
+  have htvFo : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2), IsVal mk' p := by
     intro q hq p hp
     rcases hrules q hq with ⟨w, -, hw⟩ | hw
-    · exact isFo_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
-    · exact isFo_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
-  have hrcpSo : ∀ q ∈ d.ls, ∀ p ∈ (rcp q.1 q.2).varFinset, IsSo mk' p ∨ IsPar mk' p := by
+    · exact isVal_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
+    · exact isVal_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
+  have hrcpSo : ∀ q ∈ d.ls, ∀ p ∈ (rcp q.1 q.2).varFinset, IsRcp mk' p ∨ IsPar mk' p := by
     intro q hq p hp
     rcases hrules q hq with ⟨w, hwq, hw⟩ | hw
     · rw [hwq, Term.varFinset_var, Finset.mem_singleton] at hp
@@ -1028,13 +1098,13 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
     · have hprec : p ∈ XItem.recipeVars (XItem.know (rcp q.1 q.2) (tv q.1 q.2)) :=
         Finset.mem_coe.mpr hp
       have hag := hagree p (mem_xVars_of_mem_recipeVars hw hprec)
-      exact (hmk.recipes _ hw p hprec).imp (isSo_of_eq hag) (isPar_of_eq hag)
-  have hysRcp : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rcp q.1 q.2).varFinset, IsSo mk' p := by
+      exact (hmk.recipes _ hw p hprec).imp (isRcp_of_eq hag) (isPar_of_eq hag)
+  have hysRcp : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rcp q.1 q.2).varFinset, IsRcp mk' p := by
     intro q hq p hp
     rw [hfresh q hq, Term.varFinset_var, Finset.mem_singleton] at hp
     have hp' : p = (⟨q.1, Ys q⟩ : Sigma α) := hp
     rw [hp']
-    exact hYso q hq
+    exact isRcp_of_isSo (hYso q hq)
   have hsplit : ∀ q ∈ d.pars, q ∈ d.ls ∨ q ∈ d.ys ++ d.zs := by
     intro q hq
     rw [Decomp.pars] at hq
@@ -1044,13 +1114,13 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
       · exact Or.inr (List.mem_append_left _ h)
     · exact Or.inr (List.mem_append_right _ hq')
   -- the two recipes the step builds are over parameters and second-order variables
-  have hctxRcp : ∀ p ∈ (d.ctx.subst rcp).varFinset, IsSo mk' p ∨ IsPar mk' p := by
+  have hctxRcp : ∀ p ∈ (d.ctx.subst rcp).varFinset, IsRcp mk' p ∨ IsPar mk' p := by
     intro p hp
     obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
     rcases hsplit q (d.mem_pars_of_holeIn hq) with hq' | hq'
     · exact hrcpSo q hq' p hpq
     · exact Or.inl (hysRcp q hq' p hpq)
-  have hctxRcp' : ∀ p ∈ (d.ctx.subst rcp').varFinset, IsSo mk' p ∨ IsPar mk' p := by
+  have hctxRcp' : ∀ p ∈ (d.ctx.subst rcp').varFinset, IsRcp mk' p ∨ IsPar mk' p := by
     intro p hp
     obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
     rcases hsplit q (d.mem_pars_of_holeIn hq) with hq' | hq'
@@ -1062,7 +1132,7 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
     · rw [hzpub q hz] at hpq
       exact absurd hpq (by simp)
   -- and what the unifier puts at a first-order variable stays first-order
-  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk' q → IsFo mk' p := by
+  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsVal mk' q → IsVal mk' p := by
     intro q p hp hq
     by_cases hqxs : q ∈ xs
     · obtain ⟨q', hq', hpq⟩ := hμvars q hqxs p hp
@@ -1075,10 +1145,10 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
       exact hq
   -- the block the step inserts
   have hblock : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r,
-      (∀ p ∈ XItem.valVars jt, IsFo mk' p) ∧
-        (∀ p ∈ XItem.recipeVars jt, IsSo mk' p ∨ IsPar mk' p) ∧
+      (∀ p ∈ XItem.valVars jt, IsVal mk' p) ∧
+        (∀ p ∈ XItem.recipeVars jt, IsRcp mk' p ∨ IsPar mk' p) ∧
         (∀ p : Sigma α, XItem.par jt = some p → IsPar mk' p) ∧
-        (∀ p : Sigma α, XItem.dedVar jt = some p → IsSo mk' p) ∧
+        (∀ p : Sigma α, XItem.dedVar jt = some p → IsRcp mk' p) ∧
         ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), jt = XItem.eqn Zs M N →
           ∀ p ∈ Zs, IsSo mk' p := by
     intro jt hjt
@@ -1093,7 +1163,7 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
         · obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
           exact hparsFo q (hysPars q hq) p (Finset.mem_coe.mp hj')
         · obtain rfl : p = (⟨q.1, Ys q⟩ : Sigma α) := (Option.some.inj hded).symm
-          exact hYso q (List.mem_append_left _ hq)
+          exact isRcp_of_isSo (hYso q (List.mem_append_left _ hq))
       · -- a normalisation condition
         rw [Decomp.norms] at hj
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
@@ -1130,7 +1200,7 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
       · exact Or.inl (List.mem_append_right _ hj)
     rcases hfrom with hj | hj
     · exact xMarkedItem_substFo hmk hagree hj fun q hq p hp =>
-        hvalOf q p hp (isFo_of_eq (hagree q (mem_xVars_of_valVars hj hq)) (hmk.vals jt hj q hq))
+        hvalOf q p hp (isVal_of_eq (hagree q (mem_xVars_of_valVars hj hq)) (hmk.vals jt hj q hq))
     · obtain ⟨hv, hr, hpa, hde, hbi⟩ := hblock jt hj
       exact xMarkedItem_substFo_of_item hvalOf hv hr hpa hde hbi
   · -- one of the records the step keeps
@@ -1183,22 +1253,22 @@ theorem xMarked_context₂ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
     obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
     exact hqfresh q hq p (Finset.mem_coe.mp hpq)
   have hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), mk' p = mk p := agree_updSo_updFo hYfresh hLfresh
-  have hLfo : ∀ p ∈ L, IsFo mk' p := fun p hp =>
-    isFo_of_eq (updSo_of_not_mem fun hc => hYL p hc hp) (isFo_updFo hp)
+  have hLfo : ∀ p ∈ L, IsVal mk' p := fun p hp =>
+    isVal_of_eq (updSo_of_not_mem fun hc => hYL p hc hp) (isVal_updFo hp)
   have hYso : ∀ q ∈ d.ys ++ d.zs, IsSo mk' (⟨q.1, Ys q⟩ : Sigma α) :=
     fun q hq => isSo_updSo ⟨q, hq, rfl⟩
   have hlsPars : ∀ q ∈ d.ls, q ∈ d.pars :=
     fun q hq => List.mem_append_left _ (List.mem_append_left _ hq)
   have hysPars : ∀ q ∈ d.ys, q ∈ d.pars :=
     fun q hq => List.mem_append_left _ (List.mem_append_right _ hq)
-  have hparsFo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, IsFo mk' p := fun q hq p hp =>
+  have hparsFo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, IsVal mk' p := fun q hq p hp =>
     hLfo p (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
-  have htvFo : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2), IsFo mk' p := by
+  have htvFo : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2), IsVal mk' p := by
     intro q hq p hp
     rcases hrules q hq with ⟨w, -, hw⟩ | hw
-    · exact isFo_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
-    · exact isFo_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
-  have hrcpSo : ∀ q ∈ d.ls, ∀ p ∈ (rcp q.1 q.2).varFinset, IsSo mk' p ∨ IsPar mk' p := by
+    · exact isVal_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
+    · exact isVal_of_eq (hagree p (mem_xVars_of_valVars hw hp)) (hmk.vals _ hw p hp)
+  have hrcpSo : ∀ q ∈ d.ls, ∀ p ∈ (rcp q.1 q.2).varFinset, IsRcp mk' p ∨ IsPar mk' p := by
     intro q hq p hp
     rcases hrules q hq with ⟨w, hwq, hw⟩ | hw
     · rw [hwq, Term.varFinset_var, Finset.mem_singleton] at hp
@@ -1209,13 +1279,13 @@ theorem xMarked_context₂ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
     · have hprec : p ∈ XItem.recipeVars (XItem.know (rcp q.1 q.2) (tv q.1 q.2)) :=
         Finset.mem_coe.mpr hp
       have hag := hagree p (mem_xVars_of_mem_recipeVars hw hprec)
-      exact (hmk.recipes _ hw p hprec).imp (isSo_of_eq hag) (isPar_of_eq hag)
-  have hysRcp : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rcp q.1 q.2).varFinset, IsSo mk' p := by
+      exact (hmk.recipes _ hw p hprec).imp (isRcp_of_eq hag) (isPar_of_eq hag)
+  have hysRcp : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rcp q.1 q.2).varFinset, IsRcp mk' p := by
     intro q hq p hp
     rw [hfresh q hq, Term.varFinset_var, Finset.mem_singleton] at hp
     have hp' : p = (⟨q.1, Ys q⟩ : Sigma α) := hp
     rw [hp']
-    exact hYso q hq
+    exact isRcp_of_isSo (hYso q hq)
   have hsplit : ∀ q ∈ d.pars, q ∈ d.ls ∨ q ∈ d.ys ++ d.zs := by
     intro q hq
     rw [Decomp.pars] at hq
@@ -1227,13 +1297,13 @@ theorem xMarked_context₂ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
   -- both readings are recipes over the same holes
   have hofHoles : ∀ (M : Term S (Hole S α) τ₀),
       (∀ q : Sigma (Hole S α), HoleIn q M → q ∈ d.pars) →
-      ∀ p ∈ (M.subst rcp).varFinset, IsSo mk' p ∨ IsPar mk' p := by
+      ∀ p ∈ (M.subst rcp).varFinset, IsRcp mk' p ∨ IsPar mk' p := by
     intro M hM p hp
     obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset M hp
     rcases hsplit q (hM q hq) with hq' | hq'
     · exact hrcpSo q hq' p hpq
     · exact Or.inl (hysRcp q hq' p hpq)
-  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk' q → IsFo mk' p := by
+  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsVal mk' q → IsVal mk' p := by
     intro q p hp hq
     by_cases hqxs : q ∈ xs
     · obtain ⟨q', hq', hpq⟩ := hμvars q hqxs p hp
@@ -1245,10 +1315,10 @@ theorem xMarked_context₂ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
       rw [hp']
       exact hq
   have hblock : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx',
-      (∀ p ∈ XItem.valVars jt, IsFo mk' p) ∧
-        (∀ p ∈ XItem.recipeVars jt, IsSo mk' p ∨ IsPar mk' p) ∧
+      (∀ p ∈ XItem.valVars jt, IsVal mk' p) ∧
+        (∀ p ∈ XItem.recipeVars jt, IsRcp mk' p ∨ IsPar mk' p) ∧
         (∀ p : Sigma α, XItem.par jt = some p → IsPar mk' p) ∧
-        (∀ p : Sigma α, XItem.dedVar jt = some p → IsSo mk' p) ∧
+        (∀ p : Sigma α, XItem.dedVar jt = some p → IsRcp mk' p) ∧
         ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), jt = XItem.eqn Zs M N →
           ∀ p ∈ Zs, IsSo mk' p := by
     intro jt hjt
@@ -1262,7 +1332,7 @@ theorem xMarked_context₂ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
         · obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
           exact hparsFo q (hysPars q hq) p (Finset.mem_coe.mp hj')
         · obtain rfl : p = (⟨q.1, Ys q⟩ : Sigma α) := (Option.some.inj hded).symm
-          exact hYso q (List.mem_append_left _ hq)
+          exact isRcp_of_isSo (hYso q (List.mem_append_left _ hq))
       · rw [Decomp.norms] at hj
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
         refine ⟨fun p hp => ?_, by simp [XItem.recipeVars], by simp [XItem.par],
@@ -1291,7 +1361,7 @@ theorem xMarked_context₂ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
       · exact Or.inl (List.mem_append_right _ hj)
     rcases hfrom with hj | hj
     · exact xMarkedItem_substFo hmk hagree hj fun q hq p hp =>
-        hvalOf q p hp (isFo_of_eq (hagree q (mem_xVars_of_valVars hj hq)) (hmk.vals jt hj q hq))
+        hvalOf q p hp (isVal_of_eq (hagree q (mem_xVars_of_valVars hj hq)) (hmk.vals jt hj q hq))
     · obtain ⟨hv, hr, hpa, hde, hbi⟩ := hblock jt hj
       exact xMarkedItem_substFo_of_item hvalOf hv hr hpa hde hbi
   · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hit'
@@ -1408,6 +1478,19 @@ theorem exists_xMarked_of_stdReach {R : Rules S α} {mk : Marking S α} {Γ Γ' 
     obtain ⟨mk₁, h₁⟩ := exists_xMarked_of_stdStar h hmk
     obtain ⟨mk₂, -, h₂⟩ := exists_xMarked_of_mainStep hstep h₁
     exact exists_xMarked_of_preStar hrun h₂
+
+/-- **Every system a derivation reaches is marked**, starting from an initial one: §4.1's typing
+discipline is not a convention one has to carry by hand but a property of the procedure. -/
+theorem exists_xMarked_of_reachable {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
+    {Λ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Λ) :
+    ∃ mk : Marking S α, XMarked mk Λ :=
+  exists_xMarked_of_transStar hder (xMarked_ofCSystem hwf)
+
+/-- And so is every system a **standard** derivation reaches. -/
+theorem exists_xMarked_of_stdReachable {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
+    {Λ : XSystem S α ι} (hreach : XStdReach R (ofCSystem Γ₀) Λ) :
+    ∃ mk : Marking S α, XMarked mk Λ :=
+  exists_xMarked_of_stdReach hreach (xMarked_ofCSystem hwf)
 
 end MarkInv
 

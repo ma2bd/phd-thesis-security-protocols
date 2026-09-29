@@ -535,6 +535,38 @@ theorem SysWF.varSet_subset {Γ : CSystem S α ι} (hwf : SysWF Γ) :
     · rw [List.mem_singleton.mp h]
       exact hv.trans csDed_mono
 
+/-- **In a well-formed system a parameter is not a variable a constraint asks for.** Each item binds
+a variable the earlier ones do not, and an item binds at most one — a `pub` publishes, a `ded`
+asks. -/
+theorem SysWF.csPars_disjoint {Γ : CSystem S α ι} (hwf : SysWF Γ) :
+    ∀ p ∈ csPars Γ, p ∉ csDed Γ := by
+  induction Γ using List.reverseRecOn with
+  | nil => simp
+  | append_singleton Γ it ih =>
+    obtain ⟨hwf', hb, -⟩ := hwf.snoc_inv
+    have hpar : ∀ q, Item.par it = some q → Item.bound it = some q := by
+      intro q h; cases it <;> simp_all [Item.par, Item.bound]
+    have hded : ∀ q, Item.dedVar it = some q → Item.bound it = some q := by
+      intro q h; cases it <;> simp_all [Item.dedVar, Item.bound]
+    have hmem_par : ∀ q ∈ csPars [it], Item.par it = some q := by
+      intro q hq
+      simpa [csPars, eq_comm] using hq
+    have hmem_ded : ∀ q ∈ csDed [it], Item.dedVar it = some q := by
+      intro q hq
+      simpa [csDed, eq_comm] using hq
+    intro p hp hc
+    rw [csPars_append] at hp
+    rw [csDed_append] at hc
+    rcases hp with hp | hp
+    · rcases hc with hc | hc
+      · exact ih hwf' p hp hc
+      · exact hb p (hded p (hmem_ded p hc)) (csPars_subset_csBound Γ hp)
+    · rcases hc with hc | hc
+      · exact hb p (hpar p (hmem_par p hp)) (csDed_subset_csBound Γ hc)
+      · have h1 := hmem_par p hp
+        have h2 := hmem_ded p hc
+        cases it <;> simp_all [Item.par, Item.dedVar]
+
 /-- The value of a parameter is the message it names. -/
 theorem SysWF.fo_pub {θ : Subst S α α} {Γ : CSystem S α ι} (hwf : SysWF Γ) {τ : S.Srt}
     {w : α τ} {t : Val S α ι τ} (hmem : Item.pub w t ∈ Γ) :
