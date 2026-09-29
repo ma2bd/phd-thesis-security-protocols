@@ -487,7 +487,12 @@ of a rewrite rule (Definition 4.5, Lemma 4.6), which the development does not ha
 inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | /-- **Narrowing**: guess a reduction inside the known terms and the constraints. The rule
     `l → r` of `R` is matched against a subterm `t₀ = f(t₁,…,tₙ)` of `Φ` and `𝒞`, which is
-    replaced by `r` throughout, and its arguments are recorded as reduced. -/
+    replaced by `r` throughout, and its arguments are recorded as reduced.
+
+    Two of §4.1's conventions are premises here, as they are on `Project` and the `Context` rules:
+    the rewrite rule's own variables are fresh for the system, and the unifier creates no
+    variables — its support *and* its images staying inside the two terms it unifies.
+    Corollary 4.27 needs both. -/
     narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
@@ -502,7 +507,10 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
           ∉ (t i).subterms)
       (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ)
       (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ)
-      (hvfo : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ) :
+      (hvfo : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
+      (hlfresh : ∀ p ∈ l.varFinset, p ∉ xValVars Γ)
+      (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset) :
       XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
   | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. -/
     constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α}
