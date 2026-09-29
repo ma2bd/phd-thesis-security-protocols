@@ -292,14 +292,14 @@ theorem step_imitate : XStep run0 (some run1) := by
         ((Term.app Op.hash rfl fun k => tsGoal k j : Tm)).varFinset = ∅ := fun j => closed_goalVal
     simp only [xVars, xValVars, Set.mem_union, Set.mem_iUnion, not_or]
     refine ⟨⟨?_, ?_⟩, ?_⟩
-    · simp only [Set.mem_iUnion, not_exists]
+    · simp only [not_exists]
       intro it hit
       rcases List.mem_cons.mp hit with rfl | hit
       · simp [XItem.valVars, Val.vars, val, closed_pubVal]
       · rcases List.mem_cons.mp hit with rfl | hit
         · simp [XItem.valVars, Val.vars, hclosed]
         · simp at hit
-    · simp only [Set.mem_iUnion, not_exists]
+    · simp only [not_exists]
       intro it hit
       rcases List.mem_cons.mp hit with rfl | hit
       · simp [XItem.recipeVars]
