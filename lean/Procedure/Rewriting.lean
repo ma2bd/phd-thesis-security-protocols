@@ -155,6 +155,102 @@ theorem conv_replaces {E E₀ : Rules S α} (hsound : ∀ p ∈ E₀, Conv E p.l
     simp only [Term.subst_app]
     exact conv_congr ih
 
+/-! ## A replacement, read as a reduction
+
+§4.3.4 needs the *directed* form of `conv_replaces`: along `Narrowing` the values of the system are
+not merely `=ᴱ`-equal to the old ones, they are what the old ones **reduce to**, which is what makes
+the lemma usable for termination. The replacement being syntactic, the term it matches is the rule's
+left-hand side on the nose, so each replaced occurrence is one rewrite step and the rest is
+congruence. -/
+
+section Reduce
+
+/-- Rewriting one argument of an application, in any number of steps. -/
+theorem Step.reflTransGen_congr_update {R : Rules S α} {τ : S.Srt} {f : S.Op}
+    (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+    (i : Fin (S.arity f)) {v w : Term S α (S.argSort f i)}
+    (h : Relation.ReflTransGen (Step R) v w) :
+    Relation.ReflTransGen (Step R) (.app f hf (Function.update ts i v))
+      (.app f hf (Function.update ts i w)) := by
+  induction h with
+  | refl => exact .refl
+  | @tail b c _ hstep ih =>
+    refine ih.tail ?_
+    have h1 := Step.congr_update hf (Function.update ts i b) i hstep
+    simp only [Function.update_idem] at h1
+    exact h1
+
+/-- **Rewriting every argument at once**, each in any number of steps. -/
+theorem Step.reflTransGen_congr_all {R : Rules S α} {τ : S.Srt} {f : S.Op}
+    {hf : S.resSort f = τ} {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : ∀ i, Relation.ReflTransGen (Step R) (ts i) (us i)) :
+    Relation.ReflTransGen (Step R) (.app f hf ts) (.app f hf us) := by
+  classical
+  have key : ∀ n : ℕ, Relation.ReflTransGen (Step R) (.app f hf ts)
+      (.app f hf fun i : Fin (S.arity f) => if (i : ℕ) < n then us i else ts i) := by
+    intro n
+    induction n with
+    | zero => simpa using Relation.ReflTransGen.refl
+    | succ n ih =>
+      by_cases hn : n < S.arity f
+      · refine ih.trans ?_
+        have hupd : (fun i : Fin (S.arity f) => if (i : ℕ) < n + 1 then us i else ts i)
+            = Function.update (fun i : Fin (S.arity f) => if (i : ℕ) < n then us i else ts i)
+              (⟨n, hn⟩ : Fin (S.arity f)) (us ⟨n, hn⟩) := by
+          funext i
+          by_cases hi : i = (⟨n, hn⟩ : Fin (S.arity f))
+          · subst hi
+            simp
+          · have hine : (i : ℕ) ≠ n := fun hc => hi (Fin.ext hc)
+            rw [Function.update_of_ne hi]
+            by_cases h2 : (i : ℕ) < n
+            · simp [h2, Nat.lt_succ_of_lt h2]
+            · simp [h2, show ¬ (i : ℕ) < n + 1 from by omega]
+        have hbase : (fun i : Fin (S.arity f) => if (i : ℕ) < n then us i else ts i)
+            = Function.update (fun i : Fin (S.arity f) => if (i : ℕ) < n then us i else ts i)
+              (⟨n, hn⟩ : Fin (S.arity f)) (ts ⟨n, hn⟩) := by
+          funext i
+          by_cases hi : i = (⟨n, hn⟩ : Fin (S.arity f))
+          · subst hi
+            simp
+          · rw [Function.update_of_ne hi]
+        have hcongr := Step.reflTransGen_congr_update hf
+          (fun i : Fin (S.arity f) => if (i : ℕ) < n then us i else ts i)
+          (⟨n, hn⟩ : Fin (S.arity f)) (h (⟨n, hn⟩ : Fin (S.arity f)))
+        rw [← hbase, ← hupd] at hcongr
+        exact hcongr
+      · have heq : (fun i : Fin (S.arity f) => if (i : ℕ) < n + 1 then us i else ts i)
+            = (fun i : Fin (S.arity f) => if (i : ℕ) < n then us i else ts i) := by
+          funext i
+          have h2 := i.isLt
+          have h1 : (i : ℕ) < n := by omega
+          simp [h1, Nat.lt_succ_of_lt h1]
+        rw [heq]
+        exact ih
+  have h1 := key (S.arity f)
+  simpa using h1
+
+/-- **A syntactic replacement is a reduction**, as soon as what it replaces reduces, under the
+substitution, to what it puts there. This is `conv_replaces` read in one direction, which is how
+`Narrowing` changes the values of a system: `tσ ⟶*_R uσ`. -/
+theorem reflTransGen_synReplaces {R : Rules S α} {ρ : ElemRepl S α} {σ : Subst S α α}
+    (hkey : Relation.ReflTransGen (Step R) ((Term.app ρ.head rfl ρ.args).subst σ)
+      (ρ.target.subst σ)) {τ : S.Srt} {t u : Term S α τ} (h : SynReplaces ρ t u) :
+    Relation.ReflTransGen (Step R) (t.subst σ) (u.subst σ) := by
+  induction h with
+  | var x => exact .refl
+  | @hit υ t hτ hm =>
+    cases hτ
+    obtain ⟨hτ', ws, rfl, hall⟩ := hm
+    have hws : ws = ρ.args := funext fun i => conv_empty_iff.mp (hall i)
+    subst hws
+    exact hkey
+  | miss _ _ ih =>
+    simp only [Term.subst_app]
+    exact Step.reflTransGen_congr_all ih
+
+end Reduce
+
 /-- **Substituting constants the rules do not mention keeps a term normal.** This is the line
 §4.1.1 spends on the normalisation constraints of a resolved system. -/
 theorem normal_subst {R : Rules S α} {σ : Subst S α α}

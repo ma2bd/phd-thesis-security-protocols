@@ -1,0 +1,753 @@
+import Procedure.Strat
+
+/-!
+# §4.3.4: how the rules carry deducibility
+
+Lemma 4.21 and Proposition 4.22 follow the two relations `≐_Ψ` and `⊩_{Φ,𝒞}` along a derivation:
+what the attacker could compute before a rule, it can still compute after — with the recipes
+substituted, up to an equation the step records, and with the values substituted and possibly
+reduced.
+
+Two statements are proved together, because the induction needs both: **the equations of the old
+system are equations of the new one** (`XCarries.eqns`, which is Lemma 4.2 plus the observation that
+no rule drops an equation) and **its deducibilities are deducibilities of the new one**
+(`XCarries.ded`). Composing the second along a derivation uses the first at every step, which is why
+Proposition 4.22 is a single induction.
+
+The thesis' conclusion carries a third component, `Mσ' ⪰ M'`, the stratification pre-order on
+recipes. On a list the arities are positions, and that pre-order is what §4.5's measure needs rather
+than §4.3.4; it is left with the rest of the arity layer (`PLAN-CH4.md`). What is kept of it is the
+information §4.4 uses: the replacing recipe of `Discard` is legal where the discarded rule was
+(`XRecipeOpen Γ₁ N`, the rule's own side condition).
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-! ## Values reduce componentwise -/
+
+section Reduces
+
+/-- `u ←*_R t` of §4.3.4, read componentwise on the components of a value. -/
+def XReduces (R : Rules S α) {τ : S.Srt} (t u : Val S α ι τ) : Prop :=
+  ∀ i, Relation.ReflTransGen (Step R) (t i) (u i)
+
+theorem XReduces.refl (R : Rules S α) {τ : S.Srt} (t : Val S α ι τ) : XReduces R t t :=
+  fun _ => .refl
+
+theorem XReduces.trans {R : Rules S α} {τ : S.Srt} {t u v : Val S α ι τ} (h : XReduces R t u)
+    (h' : XReduces R u v) : XReduces R t v := fun i => (h i).trans (h' i)
+
+/-- A reduction survives substituting the values. -/
+theorem XReduces.isubst {R : Rules S α} {τ : S.Srt} {t u : Val S α ι τ} (h : XReduces R t u)
+    (μ : Subst S α α) :
+    XReduces R (Val.isubst (diag μ) t) (Val.isubst (diag μ) u) := fun i => by
+  have h1 := Step.reflTransGen_subst (h i) μ
+  exact h1
+
+/-- And a public symbol applied to reducing values reduces. -/
+theorem XReduces.app {R : Rules S α} {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+    {ts us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (h : ∀ i, XReduces R (ts i) (us i)) :
+    XReduces R (fun j => .app f hf fun i => ts i j) (fun j => .app f hf fun i => us i j) :=
+  fun j => Step.reflTransGen_congr_all fun i => h i j
+
+/-- Substituting the values of a system by the identity changes nothing. -/
+@[simp] theorem isubst_diag_id {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (diag (Term.idSubst : Subst S α α)) t = t := by
+  funext i
+  exact Term.subst_id (t i)
+
+/-- Substituting the values by the identity leaves an item alone. -/
+@[simp] theorem XItem.substFo_id (it : XItem S α ι) :
+    XItem.substFo (Term.idSubst : Subst S α α) it = it := by
+  cases it <;> simp [XItem.substFo]
+
+/-- A `pub` item is narrowed to a `pub` item publishing the same parameter. -/
+theorem XItem.Narrows.pub_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {w : α τ} {t : Val S α ι τ}
+    {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.pub w t) jt) :
+    ∃ t' : Val S α ι τ, jt = XItem.pub w t' ∧ ∀ i, SynReplaces ρ₀ (t i) (t' i) := by
+  cases h with
+  | pub w₀ h₀ => exact ⟨_, rfl, h₀⟩
+
+/-- A rule of `Φ` keeps its recipe. -/
+theorem XItem.Narrows.know_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}
+    {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.know N t) jt) :
+    ∃ t' : Val S α ι τ, jt = XItem.know N t' ∧ ∀ i, SynReplaces ρ₀ (t i) (t' i) := by
+  cases h with
+  | know N₀ h₀ => exact ⟨_, rfl, h₀⟩
+
+/-- A constraint keeps its variable. -/
+theorem XItem.Narrows.ded_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {Y : α τ} {t : Val S α ι τ}
+    {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.ded Y t) jt) :
+    ∃ t' : Val S α ι τ, jt = XItem.ded Y t' ∧ ∀ i, SynReplaces ρ₀ (t i) (t' i) := by
+  cases h with
+  | ded Y₀ h₀ => exact ⟨_, rfl, h₀⟩
+
+/-- An equation is left alone. -/
+theorem XItem.Narrows.eqn_fwd {ρ₀ : ElemRepl S α} {Zs : List (Sigma α)} {τ : S.Srt}
+    {N₁ N₂ : Term S α τ} {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.eqn Zs N₁ N₂) jt) :
+    jt = XItem.eqn Zs N₁ N₂ := by
+  cases h with
+  | eqn Zs₀ M₀ N₀ => rfl
+
+/-- **`Narrowing` replaces a value by a reduct of it**: under the unifier, what it replaces reduces
+to what it puts there, by the rule of `R` the step uses. -/
+theorem xReduces_of_synReplaces {R : Rules S α} {μ : Subst S α α} {ρ₀ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ₀.head)} (hR : (⟨S.resSort ρ₀.head, l, ρ₀.target⟩ : Rule S α) ∈ R)
+    (hunif : (Term.app ρ₀.head rfl ρ₀.args).subst μ = l.subst μ) {τ : S.Srt}
+    {u u' : Val S α ι τ} (h : ∀ i, SynReplaces ρ₀ (u i) (u' i)) :
+    XReduces R (Val.isubst (diag μ) u) (Val.isubst (diag μ) u') := by
+  intro i
+  have hkey : Relation.ReflTransGen (Step R) ((Term.app ρ₀.head rfl ρ₀.args).subst μ)
+      (ρ₀.target.subst μ) := by
+    rw [hunif]
+    exact .single (Step.rule μ hR)
+  exact reflTransGen_synReplaces hkey (h i)
+
+/-- The two readings of a substituted value agree: substituting twice is substituting once. -/
+theorem isubst_diag_comp (μ μ' : Subst S α α) {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (diag μ') (Val.isubst (diag μ) t) = Val.isubst (diag (compSo μ μ')) t := by
+  funext i
+  simp only [Val.isubst, diag, compSo, Term.subst_subst]
+
+end Reduces
+
+/-! ## The facts of a system, read syntactically -/
+
+section Facts
+
+variable {Γ Γ' : XSystem S α ι}
+
+/-- **What a syntactic fact of a system is**: an environment rule, or a constraint. -/
+theorem mem_xFactsSyn_iff {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} :
+    (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ ↔
+      (∃ w : α τ, M = .var w ∧ XItem.pub w t ∈ Γ) ∨ XItem.know M t ∈ Γ ∨
+        ∃ X : α τ, M = .var X ∧ XItem.ded X t ∈ Γ := by
+  constructor
+  · intro h
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp h
+    cases it with
+    | @pub τ' w u =>
+      have hf : some (⟨τ', (Term.var w, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι)
+        = some ⟨τ, (M, t)⟩ := hfact
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
+      obtain ⟨rfl, h2⟩ := hf
+      have h3 := eq_of_heq h2
+      rw [Prod.ext_iff] at h3
+      obtain ⟨hM, hu⟩ := h3
+      simp only [Val.isubst_dsubstVars] at hM hu
+      subst hM
+      subst hu
+      exact Or.inl ⟨w, rfl, hit⟩
+    | @ded τ' X u =>
+      have hf : some (⟨τ', (Term.var X, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι)
+        = some ⟨τ, (M, t)⟩ := hfact
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
+      obtain ⟨rfl, h2⟩ := hf
+      have h3 := eq_of_heq h2
+      rw [Prod.ext_iff] at h3
+      obtain ⟨hM, hu⟩ := h3
+      simp only [Val.isubst_dsubstVars] at hM hu
+      subst hM
+      subst hu
+      exact Or.inr (Or.inr ⟨X, rfl, hit⟩)
+    | @know τ' N u =>
+      have hf : some (⟨τ', (N.subst Term.idSubst,
+          Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some ⟨τ, (M, t)⟩ := hfact
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
+      obtain ⟨rfl, h2⟩ := hf
+      have h3 := eq_of_heq h2
+      rw [Prod.ext_iff] at h3
+      obtain ⟨hM, hu⟩ := h3
+      simp only [Val.isubst_dsubstVars, Term.subst_id] at hM hu
+      subst hM
+      subst hu
+      exact Or.inr (Or.inl hit)
+    | _ => exact absurd hfact (by simp [XItem.factC, XItem.fact])
+  · rintro (⟨w, rfl, hit⟩ | hit | ⟨X, rfl, hit⟩)
+    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC, XItem.fact]⟩
+    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC, XItem.fact]⟩
+    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC]⟩
+
+variable [Kinds S]
+
+/-- A published value is deducible by its parameter. -/
+theorem xDed_of_pub {τ : S.Srt} {w : α τ} {t : Val S α ι τ} (h : XItem.pub w t ∈ Γ) :
+    XDed (xFactsSyn Γ) (.var w) t :=
+  .fact (mem_xFactsSyn_iff.mpr (Or.inl ⟨w, rfl, h⟩))
+
+/-- As is the value of an environment rule, by its recipe. -/
+theorem xDed_of_know {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XItem.know M t ∈ Γ) :
+    XDed (xFactsSyn Γ) M t :=
+  .fact (mem_xFactsSyn_iff.mpr (Or.inr (Or.inl h)))
+
+/-- And the value of a constraint, by its variable. -/
+theorem xDed_of_ded {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (h : XItem.ded X t ∈ Γ) :
+    XDed (xFactsSyn Γ) (.var X) t :=
+  .fact (mem_xFactsSyn_iff.mpr (Or.inr (Or.inr ⟨X, rfl, h⟩)))
+
+/-- An environment rule of the system is a fact of it. -/
+theorem xDed_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XRule Γ M t) :
+    XDed (xFactsSyn Γ) M t := by
+  rcases h with ⟨w, rfl, hit⟩ | hit
+  · exact xDed_of_pub hit
+  · exact xDed_of_know hit
+
+end Facts
+
+/-! ## The equations of a system are the equations of the next -/
+
+section Eqns
+
+variable {Γ Γ' : XSystem S α ι}
+
+/-- What an equation binds, the system introduces. -/
+theorem mem_xIntro_of_binder {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ)
+    {p : Sigma α} (hp : p ∈ Zs) : p ∈ xIntro Γ := by
+  obtain ⟨τ, M, N, hmem⟩ := hZs
+  exact mem_xIntro_of_mem hmem (by rw [XItem.intro_eqn]; exact hp)
+
+/-- Substituting the values leaves the equations alone. -/
+theorem eqn_mem_substFo {μ : Subst S α α} {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ}
+    (h : XItem.eqn Zs M N ∈ Γ) : XItem.eqn Zs M N ∈ xSubstFo μ Γ :=
+  List.mem_map.mpr ⟨_, h, rfl⟩
+
+/-- Substituting the recipes takes an equation to the substituted equation. -/
+theorem eqn_mem_substSo {ρ : Subst S α α} {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ}
+    (h : XItem.eqn Zs M N ∈ Γ) : XItem.eqn Zs (M.subst ρ) (N.subst ρ) ∈ xSubstSo ρ Γ :=
+  List.mem_map.mpr ⟨_, h, rfl⟩
+
+variable [DecidableEq (Sigma α)]
+
+/-- The identity substitution avoids every binder. -/
+theorem soAvoids_id (Zs : List (Sigma α)) : SoAvoids (Term.idSubst : Subst S α α) Zs :=
+  ⟨fun _ _ => rfl, fun υ y hy p hp => by
+    rw [Term.idSubst, Term.varFinset_var, Finset.mem_singleton] at hp
+    exact hp ▸ hy⟩
+
+variable [Kinds S]
+
+/-- **The one-point substitution a pre-resolution rule applies avoids the equations' binders.** The
+variable it resolves is a constraint's, which no equation binds; and the recipe it puts there is
+asked, rule by rule, to mention none of them. -/
+theorem soAvoids_oneSubst (hwf : XSysWF Γ) {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    (hX : (⟨τ, X⟩ : Sigma α) ∈ xDed Γ) {Zs : List (Sigma α)} (hZs : Zs ∈ xBinders Γ)
+    (hM : ∀ p ∈ M.varFinset, p ∉ Zs) : SoAvoids (oneSubst X M) Zs := by
+  refine ⟨fun p hp => ?_, fun υ y hy p hp => ?_⟩
+  · refine oneSubst_of_ne X M p.2 fun hc => ?_
+    refine not_mem_xDed_of_binder hwf hZs hp ?_
+    rw [← hc] at hX
+    exact hX
+  · by_cases hyX : (⟨υ, y⟩ : Sigma α) = ⟨τ, X⟩
+    · rw [Sigma.mk.injEq] at hyX
+      obtain ⟨rfl, hy'⟩ := hyX
+      rw [eq_of_heq hy', oneSubst_self] at hp
+      exact hM p hp
+    · rw [oneSubst_of_ne X M y hyX, Term.varFinset_var, Finset.mem_singleton] at hp
+      exact hp ▸ hy
+
+end Eqns
+
+/-! ## Lemma 4.21 -/
+
+section Carry
+
+variable [Kinds S] {R : Rules S α} {Γ Γ' Γ'' : XSystem S α ι}
+  {ρ μ ρ' μ' : Subst S α α}
+
+/-- **What a rule does to the equations and to the deducibility of its system** (Lemma 4.21): the
+equations carry over substituted, and so do the deducibilities — the recipe up to an equation of the
+new system, the value up to a reduction. -/
+structure XCarries (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop where
+  /-- Every equation of the old system, substituted, is an equation of the new one. -/
+  eqns : ∀ {τ : S.Srt} {M N : Term S α τ}, XEqv Γ M N → XEqv Γ' (M.subst ρ) (N.subst ρ)
+  /-- And what the old system computes, the new one computes. -/
+  ded : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
+    ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (M.subst ρ) M' ∧
+      XDed (xFactsSyn Γ') M' t' ∧ XReduces R (Val.isubst (diag μ) t) t'
+
+/-- **Carrying composes**, which is Proposition 4.22's induction step: the substitutions compose,
+the equations of the middle system are carried by the second step, and the reductions chain. -/
+theorem XCarries.trans (h : XCarries R Γ Γ' ρ μ) (h' : XCarries R Γ' Γ'' ρ' μ') :
+    XCarries R Γ Γ'' (compSo ρ ρ') (compSo μ μ') where
+  eqns := fun {_ M N} heqv => by
+    have h1 := h'.eqns (h.eqns heqv)
+    rw [Term.subst_subst, Term.subst_subst] at h1
+    exact h1
+  ded := fun {_ M t} hded => by
+    obtain ⟨M₁, t₁, heq₁, hded₁, hred₁⟩ := h.ded hded
+    obtain ⟨M₂, t₂, heq₂, hded₂, hred₂⟩ := h'.ded hded₁
+    refine ⟨M₂, t₂, ?_, hded₂, ?_⟩
+    · have h1 := (h'.eqns heq₁).trans heq₂
+      rw [Term.subst_subst] at h1
+      exact h1
+    · rw [← isubst_diag_comp]
+      exact (hred₁.isubst μ').trans hred₂
+
+variable [DecidableEq (Sigma α)]
+
+/-- **To carry deducibility it is enough to carry each fact**: the public symbols do the rest, the
+equation and the reduction going through the congruence. -/
+theorem xCarries_of_facts (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
+    (heqn : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (N₁ N₂ : Term S α τ),
+      XItem.eqn Zs N₁ N₂ ∈ Γ → XItem.eqn Zs (N₁.subst ρ) (N₂.subst ρ) ∈ Γ')
+    (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ),
+      (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ →
+        ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (M.subst ρ) M' ∧
+          XDed (xFactsSyn Γ') M' t' ∧ XReduces R (Val.isubst (diag μ) t) t') :
+    XCarries R Γ Γ' ρ μ where
+  eqns := fun heqv => XEqv.mono_eqn (fun it hit hEqn => by
+      obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hit
+      cases it₀ with
+      | eqn Zs N₁ N₂ => exact heqn Zs _ N₁ N₂ hit₀
+      | _ => exact absurd hEqn (by simp [XItem.substSo, XItem.IsEqn]))
+    (XEqv.substSo hav heqv)
+  ded := by
+    intro τ M t h
+    induction h with
+    | @fact υ N u hmem => exact hfact N u hmem
+    | @app υ f hf hpubf Ms ts _ ih =>
+      choose Ms' ts' heqv hded hred using ih
+      refine ⟨.app f hf Ms', fun j => .app f hf fun i => ts' i j, ?_, .app hf hpubf _ _ hded, ?_⟩
+      · rw [Term.subst_app]
+        exact .app hf _ _ heqv
+      · have hval : Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j)
+            = fun j => Term.app f hf fun i => Val.isubst (diag μ) (ts i) j := by
+          funext j
+          simp only [Val.isubst, Term.subst_app]
+        rw [hval]
+        exact XReduces.app hf hred
+
+/-- A well-formed system binds each variable once, so two items binding the same variable are the
+same item. -/
+theorem eq_of_bound_eq (hwf : XSysWF Γ) {it jt : XItem S α ι} (hit : it ∈ Γ) (hjt : jt ∈ Γ)
+    {p : Sigma α} (hp : XItem.bound it = some p) (hq : XItem.bound jt = some p) : it = jt := by
+  by_contra hne
+  obtain ⟨Δ₁, Δ₂, Δ₃, hs⟩ := exists_split hit hjt hne
+  rcases hs with hs | hs
+  · exact hwf.intro_ne hs (XItem.mem_intro_of_bound hp) (XItem.mem_intro_of_bound hq)
+  · exact hwf.intro_ne hs (XItem.mem_intro_of_bound hq) (XItem.mem_intro_of_bound hp)
+
+/-- In particular a constraint's variable determines its value. -/
+theorem ded_val_eq (hwf : XSysWF Γ) {τ : S.Srt} {X : α τ} {t u : Val S α ι τ}
+    (ht : XItem.ded X t ∈ Γ) (hu : XItem.ded X u ∈ Γ) : t = u := by
+  have h := eq_of_bound_eq hwf ht hu (p := ⟨τ, X⟩) rfl rfl
+  simpa using h
+
+/-- **The shape of a pre-resolution rule's carrying.** The rule replaces the constraint `X ⊩ v` by
+the record `X ↦ M` and substitutes `M` for `X`, keeping every other item up to the substitutions.
+All that is left to check, at the resolved constraint, is that the new system computes `v` by
+`M`. -/
+theorem xCarries_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
+    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    (hMZ : ∀ Zs ∈ xBinders Γ, ∀ p ∈ M.varFinset, p ∉ Zs)
+    (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
+      XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
+    (hres : XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v)) :
+    XCarries R Γ Γ' (oneSubst X M) μ := by
+  refine xCarries_of_facts
+    (fun Zs hZs => soAvoids_oneSubst hwf (mem_xDed_of_mem hXv) hZs (hMZ Zs hZs))
+    (fun Zs τ N₁ N₂ hit => ?_) (fun N u hmem => ?_)
+  · rcases hkeep _ hit with hc | hc
+    · exact absurd hc (by simp)
+    · simp only [XItem.substSo, XItem.substFo] at hc
+      exact hc
+  rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨Y, rfl, hit⟩
+  · refine ⟨(Term.var w).subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_,
+      XReduces.refl R _⟩
+    rw [Term.subst_var, oneSubst_of_ne X M w fun hc =>
+      hwf.not_mem_xDed (mem_xPars_of_mem hit) (hc ▸ mem_xDed_of_mem hXv)]
+    refine xDed_of_pub ?_
+    rcases hkeep _ hit with hc | hc
+    · exact absurd hc (by simp)
+    · simp only [XItem.substSo, XItem.substFo] at hc
+      exact hc
+  · refine ⟨N.subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_, XReduces.refl R _⟩
+    refine xDed_of_know ?_
+    rcases hkeep _ hit with hc | hc
+    · exact absurd hc (by simp)
+    · simp only [XItem.substSo, XItem.substFo] at hc
+      exact hc
+  · by_cases hYX : (⟨_, Y⟩ : Sigma α) = ⟨τ₀, X⟩
+    · rw [Sigma.mk.injEq] at hYX
+      obtain ⟨rfl, hY⟩ := hYX
+      have hYX' : Y = X := eq_of_heq hY
+      have hit' : XItem.ded X u ∈ Γ := by
+        rw [← hYX']
+        exact hit
+      refine ⟨(Term.var Y).subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_,
+        XReduces.refl R _⟩
+      rw [Term.subst_var, hYX', oneSubst_self, ded_val_eq hwf hit' hXv]
+      exact hres
+    · refine ⟨(Term.var Y).subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_,
+        XReduces.refl R _⟩
+      rw [Term.subst_var, oneSubst_of_ne X M Y hYX]
+      refine xDed_of_ded ?_
+      rcases hkeep _ hit with hc | hc
+      · rw [XItem.ded.injEq] at hc
+        refine absurd ?_ hYX
+        obtain ⟨rfl, hc2, -⟩ := hc
+        rw [eq_of_heq hc2]
+      · simp only [XItem.substSo, XItem.substFo] at hc
+        exact hc
+
+/-! ### The pre-resolution rules -/
+
+/-- **Lemma 4.21 for the pre-resolution rules.** Each of them resolves one constraint — `Coalesce`
+to an earlier constraint on the same value, `Imitate` to a public symbol applied to the fresh
+constraints it inserts, `Project` to the recipe of an environment rule its unifier matches — and
+keeps every other item, so all that has to be checked is the resolved constraint itself. -/
+theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
+    ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
+  cases h with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
+      List.mem_append_right _ (List.mem_cons_self ..)
+    have hX₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
+      List.mem_append_right _ (List.mem_cons_of_mem _
+        (List.mem_append_right _ (List.mem_cons_self ..)))
+    refine ⟨oneSubst X₂ (Term.var X₁), Term.idSubst,
+      xCarries_resolve hwf hX₂ (fun Zs hZs p hp => ?_) (fun it hit => ?_) ?_⟩
+    · rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact fun hc => not_mem_xDed_of_binder hwf hZs hc (mem_xDed_of_mem hX₁)
+    · rw [XItem.substFo_id]
+      refine Or.imp_right (fun h1 => List.mem_map.mpr ⟨it, h1, rfl⟩) ?_
+      rcases List.mem_append.mp hit with h1 | h1
+      · exact Or.inr (List.mem_append_left _ h1)
+      rcases List.mem_cons.mp h1 with rfl | h1
+      · exact Or.inr (List.mem_append_right _ (List.mem_cons_self ..))
+      rcases List.mem_append.mp h1 with h2 | h2
+      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ h2)))
+      rcases List.mem_cons.mp h2 with rfl | h2
+      · exact Or.inl rfl
+      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _
+          (List.mem_append_right _ (List.mem_cons_of_mem _ h2))))
+    · rw [isubst_diag_id]
+      refine xDed_of_ded (List.mem_map.mpr ⟨XItem.ded X₁ t, ?_, rfl⟩)
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
+        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
+      List.mem_append_right _ (List.mem_cons_self ..)
+    refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), Term.idSubst,
+      xCarries_resolve hwf hXt (fun Zs hZs p hp => ?_) (fun it hit => ?_) ?_⟩
+    · rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+      obtain ⟨i, -, hp⟩ := hp
+      rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact fun hc => hXs i (mem_xIntro_of_binder hZs hc)
+    · rw [XItem.substFo_id]
+      refine Or.imp_right (fun h1 => List.mem_map.mpr ⟨it, h1, rfl⟩) ?_
+      rcases List.mem_append.mp hit with h1 | h1
+      · exact Or.inr (List.mem_append_left _ (List.mem_append_left _ h1))
+      rcases List.mem_cons.mp h1 with rfl | h1
+      · exact Or.inl rfl
+      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
+    · rw [isubst_diag_id]
+      refine .app hf hpub _ _ fun i => xDed_of_ded (List.mem_map.mpr
+        ⟨XItem.ded (Xs i) (ts i), ?_, rfl⟩)
+      exact List.mem_append_left _ (List.mem_append_right _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
+    have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
+        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
+      List.mem_append_right _ (List.mem_cons_self ..)
+    have hMfix : M.subst (oneSubst X M) = M :=
+      Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne X M p.2 fun hc => hX (by
+        rw [← hc]
+        exact hp)
+    refine ⟨oneSubst X M, μ, xCarries_resolve hwf hXt (fun Zs hZs p hp => ?_)
+      (fun it hit => ?_) ?_⟩
+    · rcases hleg.2 hp with hpar | hded
+      · refine fun hc => not_mem_xPars_of_binder hwf hZs hc ?_
+        refine (by
+          rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+            = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+            xPars_append, xPars_append]
+          exact Or.inl (Or.inl hpar))
+      · refine fun hc => not_mem_xDed_of_binder hwf hZs hc ?_
+        refine (by
+          rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+            = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+            xDed_append, xDed_append]
+          exact Or.inl (Or.inl hded))
+    · refine Or.imp_right (fun h1 => List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.substSo (oneSubst X M) it, List.mem_map.mpr ⟨it, h1, rfl⟩, rfl⟩)) ?_
+      rcases List.mem_append.mp hit with h1 | h1
+      · exact Or.inr (List.mem_append_left _ h1)
+      rcases List.mem_cons.mp h1 with rfl | h1
+      · exact Or.inl rfl
+      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
+    · rw [← hunif]
+      rcases hrule with ⟨w, rfl, hit⟩ | hit
+      · refine xDed_of_pub (List.mem_append_left _ (List.mem_map.mpr
+          ⟨XItem.substSo (oneSubst X (Term.var w)) (XItem.pub w t),
+            List.mem_map.mpr ⟨XItem.pub w t, ?_, rfl⟩, rfl⟩))
+        rcases List.mem_append.mp hit with h1 | h1
+        · exact List.mem_append_left _ h1
+        rcases List.mem_cons.mp h1 with h2 | h2
+        · exact absurd h2 (by simp)
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+      · refine xDed_of_know (List.mem_append_left _ (List.mem_map.mpr
+          ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr
+            ⟨XItem.know M t, ?_, rfl⟩, by simp [XItem.substSo, XItem.substFo, hMfix]⟩))
+        rcases List.mem_append.mp hit with h1 | h1
+        · exact List.mem_append_left _ h1
+        rcases List.mem_cons.mp h1 with h2 | h2
+        · exact absurd h2 (by simp)
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+
+/-! ### The main rules -/
+
+end Carry
+
+section MainCarry
+
+variable [Kinds S] {R : Rules S α} {Γ Γ' : XSystem S α ι} {μ : Subst S α α}
+
+/-- **A main rule carries the facts.** It substitutes no recipe, so each fact of the old system is a
+fact of the new one with its value substituted — and, for `Narrowing`, reduced. `Discard` is the one
+rule that replaces a fact's *recipe*, by one the equation it records relates to it, which is why the
+`know` case is stated with an equation rather than with an item. -/
+theorem xCarries_of_facts_id
+    (heqn : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (N₁ N₂ : Term S α τ),
+      XItem.eqn Zs N₁ N₂ ∈ Γ → XItem.eqn Zs N₁ N₂ ∈ Γ')
+    (hpub : ∀ {τ : S.Srt} (w : α τ) (u : Val S α ι τ), XItem.pub w u ∈ Γ →
+      ∃ u' : Val S α ι τ, XItem.pub w u' ∈ Γ' ∧ XReduces R (Val.isubst (diag μ) u) u')
+    (hknow : ∀ {τ : S.Srt} (N : Term S α τ) (u : Val S α ι τ), XItem.know N u ∈ Γ →
+      ∃ (N' : Term S α τ) (u' : Val S α ι τ), XEqv Γ' N N' ∧ XDed (xFactsSyn Γ') N' u' ∧
+        XReduces R (Val.isubst (diag μ) u) u')
+    (hded : ∀ {τ : S.Srt} (Y : α τ) (u : Val S α ι τ), XItem.ded Y u ∈ Γ →
+      ∃ u' : Val S α ι τ, XItem.ded Y u' ∈ Γ' ∧ XReduces R (Val.isubst (diag μ) u) u') :
+    XCarries R Γ Γ' Term.idSubst μ := by
+  classical
+  refine xCarries_of_facts (fun Zs _ => soAvoids_id Zs) (fun Zs τ N₁ N₂ hit => ?_)
+    (fun M t hmem => ?_)
+  · rw [Term.subst_id, Term.subst_id]
+    exact heqn Zs τ N₁ N₂ hit
+  rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨Y, rfl, hit⟩
+  · obtain ⟨u', hu', hred⟩ := hpub w t hit
+    refine ⟨Term.var w, u', ?_, xDed_of_pub hu', hred⟩
+    rw [Term.subst_id]
+    exact .refl _
+  · obtain ⟨N', u', heqv, hded', hred⟩ := hknow M t hit
+    refine ⟨N', u', ?_, hded', hred⟩
+    rwa [Term.subst_id]
+  · obtain ⟨u', hu', hred⟩ := hded Y t hit
+    refine ⟨Term.var Y, u', ?_, xDed_of_ded hu', hred⟩
+    rw [Term.subst_id]
+    exact .refl _
+
+end MainCarry
+
+section MainRules
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
+
+/-- **Lemma 4.21 for the main rules.** `Narrowing` reduces the values, `Constrain` solves an
+equality constraint, the two `Context` rules and `Relate` only add items, and `Discard` replaces one
+rule of `Φ` by the equation between its recipe and the one that already computed its value. -/
+theorem xCarries_of_main (h : XMainStep R Γ Γ') :
+    ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
+  cases h with
+  | @narrowing Γ₀ Γn ρ₀ l μ xs hR hl hrvars hunif hnar hμ hsupp hxs hnorm hnd hfresh =>
+    refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
+      (fun w u hit => ?_) (fun N u hit => ?_) (fun Y u hit => ?_)⟩
+    · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
+      rw [hnarrow.eqn_fwd] at hjt
+      exact List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.eqn Zs N₁ N₂, List.mem_append_left _ hjt, rfl⟩)
+    · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
+      obtain ⟨u', rfl, hrep⟩ := hnarrow.pub_fwd
+      exact ⟨Val.isubst (diag μ) u', List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.pub w u', List.mem_append_left _ hjt, rfl⟩),
+        xReduces_of_synReplaces hR hunif hrep⟩
+    · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
+      obtain ⟨u', rfl, hrep⟩ := hnarrow.know_fwd
+      exact ⟨N, Val.isubst (diag μ) u', .refl _, xDed_of_know (List.mem_append_left _
+        (List.mem_map.mpr ⟨XItem.know N u', List.mem_append_left _ hjt, rfl⟩)),
+        xReduces_of_synReplaces hR hunif hrep⟩
+    · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
+      obtain ⟨u', rfl, hrep⟩ := hnarrow.ded_fwd
+      exact ⟨Val.isubst (diag μ) u', List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.ded Y u', List.mem_append_left _ hjt, rfl⟩),
+        xReduces_of_synReplaces hR hunif hrep⟩
+  | @constrain Γ₁ Γ₂ τ u v μ xs hunif hμ hsupp hxs hnd hfresh =>
+    have hkeep : ∀ it ∈ Γ₁ ++ XItem.eq u v :: Γ₂, it = XItem.eq u v ∨
+        XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ := by
+      intro it hit
+      refine Or.imp_right (fun h1 => List.mem_append_left _ (List.mem_map.mpr ⟨it, h1, rfl⟩)) ?_
+      rcases List.mem_append.mp hit with h1 | h1
+      · exact Or.inr (List.mem_append_left _ (List.mem_append_left _ h1))
+      rcases List.mem_cons.mp h1 with rfl | h1
+      · exact Or.inl rfl
+      · exact Or.inr (List.mem_append_left _ (List.mem_append_right _ h1))
+    refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
+      (fun w u' hit => ?_) (fun N u' hit => ?_) (fun Y u' hit => ?_)⟩
+    · rcases hkeep _ hit with hc | hc
+      · exact absurd hc (by simp)
+      · simpa [XItem.substFo] using hc
+    · rcases hkeep _ hit with hc | hc
+      · exact absurd hc (by simp)
+      · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hc, XReduces.refl R _⟩
+    · rcases hkeep _ hit with hc | hc
+      · exact absurd hc (by simp)
+      · refine ⟨N, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
+        simpa [XItem.substFo] using hc
+    · rcases hkeep _ hit with hc | hc
+      · exact absurd hc (by simp)
+      · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hc, XReduces.refl R _⟩
+  | relate X₀ hrule hX₀ =>
+    refine ⟨Term.idSubst, Term.idSubst, xCarries_of_facts_id
+      (fun Zs τ' N₁ N₂ hit => List.mem_append_left _ hit)
+      (fun w u' hit => ⟨u', List.mem_append_left _ hit, by
+        rw [isubst_diag_id]
+        exact XReduces.refl R _⟩)
+      (fun N u' hit => ⟨N, u', .refl _, xDed_of_know (List.mem_append_left _ hit), by
+        rw [isubst_diag_id]
+        exact XReduces.refl R _⟩)
+      (fun Y u' hit => ⟨u', List.mem_append_left _ hit, by
+        rw [isubst_diag_id]
+        exact XReduces.refl R _⟩)⟩
+  | @discard Γ₁ Γ₂ τ M N t hded hN =>
+    have hsub : xFactsSyn (Γ₁ ++ Γ₂) ⊆ xFactsSyn (Γ₁ ++ XItem.eqn [] N M :: Γ₂) :=
+      xFactsC_mono _ _ (by
+        intro it hit
+        rcases List.mem_append.mp hit with h1 | h1
+        · exact List.mem_append_left _ h1
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h1))
+    have hkeep : ∀ it ∈ Γ₁ ++ XItem.know M t :: Γ₂, it = XItem.know M t ∨
+        it ∈ Γ₁ ++ XItem.eqn [] N M :: Γ₂ := by
+      intro it hit
+      rcases List.mem_append.mp hit with h1 | h1
+      · exact Or.inr (List.mem_append_left _ h1)
+      rcases List.mem_cons.mp h1 with rfl | h1
+      · exact Or.inl rfl
+      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
+    refine ⟨Term.idSubst, Term.idSubst, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
+      (fun w u' hit => ?_) (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
+    · rcases hkeep _ hit with hc | hc
+      · exact absurd hc (by simp)
+      · exact hc
+    · rcases hkeep _ hit with hc | hc
+      · exact absurd hc (by simp)
+      · exact ⟨u', hc, by rw [isubst_diag_id]; exact XReduces.refl R _⟩
+    · rcases hkeep _ hit with hc | hc
+      · rw [XItem.know.injEq] at hc
+        obtain ⟨rfl, hc1, hc2⟩ := hc
+        have hM : N₀ = M := eq_of_heq hc1
+        have hu : u' = t := eq_of_heq hc2
+        subst hM
+        subst hu
+        refine ⟨N, u', ?_, hded.mono hsub, by rw [isubst_diag_id]; exact XReduces.refl R _⟩
+        refine XEqv.symm ?_
+        have h1 : XEqv (Γ₁ ++ XItem.eqn [] N N₀ :: Γ₂) (N.subst Term.idSubst)
+            (N₀.subst Term.idSubst) :=
+          .step (List.mem_append_right _ (List.mem_cons_self ..)) Term.idSubst
+            (fun _ _ _ => rfl)
+        rwa [Term.subst_id, Term.subst_id] at h1
+      · exact ⟨N₀, u', .refl _, xDed_of_know hc, by rw [isubst_diag_id]; exact XReduces.refl R _⟩
+    · rcases hkeep _ hit with hc | hc
+      · exact absurd hc (by simp)
+      · exact ⟨u', hc, by rw [isubst_diag_id]; exact XReduces.refl R _⟩
+  | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
+      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo =>
+    have hkeep : ∀ it ∈ Γ₁ ++ Γ₂,
+        XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++
+          xRecordsFo xs μ := by
+      intro it hit
+      refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
+      rcases List.mem_append.mp hit with h1 | h1
+      · exact List.mem_append_left _ (List.mem_append_left _ h1)
+      · exact List.mem_append_right _ h1
+    refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
+      (fun w u' hit => ?_) (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
+    · simpa [XItem.substFo] using hkeep _ hit
+    · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
+    · refine ⟨N₀, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
+      simpa [XItem.substFo] using hkeep _ hit
+    · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
+  | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh
+      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo =>
+    have hkeep : ∀ it ∈ Γ₁ ++ Γ₂,
+        XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++
+          xRecordsFo xs μ := by
+      intro it hit
+      refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
+      rcases List.mem_append.mp hit with h1 | h1
+      · exact List.mem_append_left _ (List.mem_append_left _ h1)
+      · exact List.mem_append_right _ h1
+    refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
+      (fun w u' hit => ?_) (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
+    · simpa [XItem.substFo] using hkeep _ hit
+    · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
+    · refine ⟨N₀, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
+      simpa [XItem.substFo] using hkeep _ hit
+    · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
+
+end MainRules
+
+/-! ## Proposition 4.22 -/
+
+section Global
+
+variable [Kinds S] {R : Rules S α} {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+
+/-- Carrying is reflexive. -/
+theorem xCarries_rfl (R : Rules S α) (Γ : XSystem S α ι) :
+    XCarries R Γ Γ Term.idSubst Term.idSubst where
+  eqns := fun heqv => by rwa [Term.subst_id, Term.subst_id]
+  ded := fun {_ M t} hded => ⟨M, t, by rw [Term.subst_id]; exact .refl _, hded, by
+    rw [isubst_diag_id]
+    exact XReduces.refl R _⟩
+
+/-- **What the later sections read off it**: a constraint of a system the derivation passed through
+is still computed, at the end, by the recipe its variable receives. -/
+theorem XCarries.ded_item (hc : XCarries R Γ Γ' ρ μ) {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    (hit : XItem.ded X t ∈ Γ) :
+    ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (ρ τ X) M' ∧ XDed (xFactsSyn Γ') M' t' ∧
+      XReduces R (Val.isubst (diag μ) t) t' := by
+  have h := hc.ded (xDed_of_ded hit)
+  rwa [Term.subst_var] at h
+
+/-- And so is the value of an environment rule, by the recipe that rule's own recipe becomes. -/
+theorem XCarries.know_item (hc : XCarries R Γ Γ' ρ μ) {τ : S.Srt} {N : Term S α τ}
+    {t : Val S α ι τ} (hit : XItem.know N t ∈ Γ) :
+    ∃ (M' : Term S α τ) (t' : Val S α ι τ), XEqv Γ' (N.subst ρ) M' ∧
+      XDed (xFactsSyn Γ') M' t' ∧ XReduces R (Val.isubst (diag μ) t) t' :=
+  hc.ded (xDed_of_know hit)
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Lemma 4.21**: every rule carries the equations and the deducibility of its system. -/
+theorem xCarries_of_step (hwf : XSysWF Γ) (h : XTrans R Γ Γ') :
+    ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
+  cases h with
+  | pre hpre => exact xCarries_of_pre hwf hpre
+  | main hmain => exact xCarries_of_main hmain
+
+/-- **Proposition 4.22(1)**: and so does a derivation, as soon as the systems it passes through are
+well formed. -/
+theorem xCarries_of_derivation (hwf : ∀ Δ : XSystem S α ι, XTransStar R Γ Δ → XSysWF Δ)
+    (hder : XTransStar R Γ Γ') : ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
+  induction hder with
+  | refl => exact ⟨_, _, xCarries_rfl R _⟩
+  | @tail Δ Θ hder' hstep ih =>
+    obtain ⟨ρ₀, μ₀, hc⟩ := ih
+    obtain ⟨ρ₁, μ₁, hc'⟩ := xCarries_of_step (hwf Δ hder') hstep
+    exact ⟨_, _, hc.trans hc'⟩
+
+/-- **And a derivation from an initial system is such a derivation** (Proposition 4.19), so
+Proposition 4.22(1) holds of it with nothing assumed. -/
+theorem xCarries_of_derivation_initial [Nonempty ι] {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
+    (hder : XTransStar R (ofCSystem Γ₀) Γ) :
+    ∃ ρ μ : Subst S α α, XCarries R (ofCSystem Γ₀) Γ ρ μ :=
+  xCarries_of_derivation (fun _ hd => xSysWF_of_derivation hwf₀ hd) hder
+
+end Global
+
+end Procedure

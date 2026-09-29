@@ -537,6 +537,15 @@ Continuing the list of "What the prototype settled" above.
    from the same construction — the canonical values are closed, each variable receiving a constant —
    so the marking is not needed for this statement either.
 
+29. **`Discard` was too permissive, and Lemma 4.21 is what noticed.** The thesis writes the rule on
+   `Φ ⊎ {M ⊩ t}` with premise `N ⊩_{Φ,𝒞} t`: the replacing recipe must compute the value **without**
+   the rule being discarded. The encoding had asked for the derivation in the whole system, so
+   `N = M` fired the rule vacuously and the step lost a fact of `Φ` for nothing. Soundness never
+   noticed — Proposition 4.12 only says the child has no new solutions, and dropping a rule of `Φ`
+   weakens the attacker — but Lemma 4.21 is exactly the statement that no fact is lost, so it fails
+   for that reading. The premise now reads on the list as "deducible from the system with the item
+   removed", and every proof that used it goes through by monotonicity.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
