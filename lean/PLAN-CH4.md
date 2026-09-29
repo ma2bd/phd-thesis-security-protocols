@@ -583,6 +583,18 @@ Continuing the list of "What the prototype settled" above.
    index type (with `ι` empty all values are equal, and a pre-resolved system can have a
    non-pre-resolved term), which is why §4.3.1's results carry `[Nonempty ι]`.
 
+33. **§4.3.5's remaining statements need the *sharp* Proposition 4.19, and the catch of §1 is now
+   load-bearing.** `cor:appl_context`'s second conclusion — `vnps(Σ') ⪯ M₀σ'` — and the two
+   `prop:total_strat_*` need Definition 4.6's covering condition in the form the thesis states it:
+   every variable of an environment rule's value is covered by a constraint `X ⊩ t'` **with
+   `X ⪯ M`**. `XSysWF` carries the weaker positional reading, "covered by a constraint *before the
+   item*", which is what §4.1's applications need and what the nine preservation proofs establish.
+   The two are genuinely different statements (one is about positions in the list, the other about
+   the pre-order on recipes), and the sharp one also needs level-preservation lemmas for each rule
+   (`parLevel` and `dedLevel` are read off the system, so a rule that rebuilds the list has to be
+   checked). Estimate: 600–900 lines, and it gates the rest of §4.3.5. The alternative order is to
+   take Lemma 4.18 (`lem:so_unif`) first, which needs none of it.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
