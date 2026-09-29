@@ -534,7 +534,16 @@ which is all the proof uses — it is a short induction on the deduction. -/
 
 section Ded
 
-variable [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+
+/-- The recipe of an environment rule is totally stratified, whichever kind of item carries it. -/
+theorem xTotStrat_of_xRule (htot : XTotStratSys Γ) {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (hrule : XRule Γ M t) : XTotStrat Γ M := by
+  rcases hrule with ⟨w, rfl, hmem⟩ | hmem
+  · exact htot _ hmem
+  · exact htot _ hmem
+
+variable [Kinds S]
 
 /-- **Every variable of a deduction's recipe** is a variable of the recipe of a rule it uses — whose
 variables are among the recipe's own — or the variable of a constraint it uses, whose value the
@@ -568,20 +577,13 @@ theorem varFinset_of_xDed :
       rw [Val.vars_app]
       exact Set.mem_iUnion.mpr ⟨i, hsub hq⟩
 
-/-- The recipe of an environment rule is totally stratified, whichever kind of item carries it. -/
-theorem xTotStrat_of_xRule (htot : XTotStratSys Γ) {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (hrule : XRule Γ M t) : XTotStrat Γ M := by
-  rcases hrule with ⟨w, rfl, hmem⟩ | hmem
-  · exact htot _ hmem
-  · exact htot _ hmem
-
 /-- **The heart of Proposition 4.26's `Context-1` case.** In a pre-resolved stratified system all of
 whose rules are totally stratified, a recipe that deduces a value the value of one rule `M₀ ⊩ t₀`
 already carries has every variable's arity below the parameters of the recipe and of `M₀` together:
 a variable of the recipe belongs to a rule it uses, whose total stratification bounds it, or to a
 constraint — and then, the system being pre-resolved, that constraint is the one Definition 4.6 puts
 below `M₀`. -/
-theorem dedLevel_lt_of_xDed [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+theorem dedLevel_lt_of_xDed [Nonempty ι] (hpre : XPreResolved Γ)
     (hstrat : XStrat Γ) (htot : XTotStratSys Γ) {τ₀ : S.Srt} {M₀ : Term S α τ₀}
     {t₀ : Val S α ι τ₀} (hrule₀ : XRule Γ M₀ t₀) {τ : S.Srt} {M : Term S α τ}
     {t : Val S α ι τ} (hded : XDed (xFactsSyn Γ) M t) (hval : Val.vars t ⊆ Val.vars t₀)
