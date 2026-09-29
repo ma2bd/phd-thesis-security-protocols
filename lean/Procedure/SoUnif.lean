@@ -93,6 +93,13 @@ theorem pow_of_mem {p : Sigma α} (hp : p ∈ U.vars) (k : ℕ) :
     pow U (k + 1) p.1 p.2 = (U.rhs p.1 p.2).subst (pow U k) := by
   rw [pow_succ, compSo, step_of_mem hp]
 
+/-- Only the variables the system constrains can see their image change. -/
+theorem mem_vars_of_pow_subst_ne {lam : Subst S α α} {k : ℕ} {p : Sigma α}
+    (h : (pow U k p.1 p.2).subst lam ≠ lam p.1 p.2) : p ∈ U.vars := by
+  by_contra hp
+  rw [pow_of_not_mem hp k, Term.subst_var] at h
+  exact absurd rfl h
+
 /-- **A measure witnessing that the system is acyclic**: a variable of the system occurring in a
 right-hand side has smaller rank than the variable that right-hand side belongs to. -/
 def RankOk (U : SoSys S α) (rank : Sigma α → ℕ) : Prop :=
@@ -446,6 +453,58 @@ theorem mem_subterms_of_pow_subst_ne {U₀ : SoSys S α} {X₀ : Sigma α} {M N 
     · rw [pow_of_not_mem (U := U₀.substRhs (oneSubst X₀.2 N)) hmem (j + 1), Term.subst_var] at hne
       exact absurd rfl hne
 
+/-- **Conclusion (b) of Lemma 4.18, read variable by variable**: the unfolding leaves the image of
+every variable of `M` alone. By point (f) a change would put `Mλ` inside that image, while the image
+is already a node of `Mλ`; the two are then the same term, so `M` is that very variable and its
+right-hand side is `X₀` itself — which makes the right-hand side of `M`'s equation a variable,
+against hypothesis (1). -/
+theorem pow_subst_eq_of_mem_varFinset {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+    {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
+    (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y)
+    (k : ℕ) {q : Sigma α} (hq : q ∈ M.varFinset) :
+    ((U₀.substRhs (oneSubst X₀.2 N)).pow k q.1 q.2).subst lam = lam q.1 q.2 := by
+  classical
+  obtain ⟨τ₀, x₀⟩ := X₀
+  by_contra hne
+  have hqv : q ∈ U₀.vars :=
+    mem_vars_of_pow_subst_ne (U := U₀.substRhs (oneSubst x₀ N)) hne
+  have hsub : SubOrSelf (lam q.1 q.2) (M.subst lam) :=
+    subOrSelf_of_mem_subterms (mem_subterms_of_mem_varFinset (σ := lam) hq)
+  rcases mem_subterms_of_pow_subst_ne hsol hnv k q hne with ⟨hX₀, hin⟩ | hps
+  · -- the old recipe's value is inside the image, and the image is a node of it
+    by_cases hMv : ∀ y : α τ₀, M ≠ Term.var y
+    · have hps : IsProperSubterm (lam q.1 q.2) (M.subst lam) :=
+        isProperSubterm_subst_of_mem_varFinset hMv hq
+      exact absurd (Term.size_lt_of_isProperSubterm
+        (IsProperSubterm.of_subOrSelf (subOrSelf_of_mem_subterms hin) hps)) (lt_irrefl _)
+    · -- so `M` is the variable `q`, and its right-hand side mentions `X₀`
+      push Not at hMv
+      obtain ⟨y, rfl⟩ := hMv
+      rw [Term.varFinset_var, Finset.mem_singleton] at hq
+      subst hq
+      have hlam : lam τ₀ y
+          = (U₀.rhs τ₀ y).subst (compSo (oneSubst x₀ (Term.var y : Term S α τ₀)) lam) := by
+        have h1 := hsol ⟨τ₀, y⟩ hqv
+        rw [rhs_substRhs, Term.subst_subst] at h1
+        exact h1
+      by_cases hRv : ∀ z : α τ₀, U₀.rhs τ₀ y ≠ Term.var z
+      · -- the right-hand side is not a variable, so `Mλ` is a strict subterm of itself
+        have hps := isProperSubterm_subst_of_mem_varFinset
+          (σ := compSo (oneSubst x₀ (Term.var y : Term S α τ₀)) lam) hRv hX₀
+        rw [← hlam, compSo, oneSubst_self, Term.subst_var] at hps
+        exact absurd (Term.size_lt_of_isProperSubterm hps) (lt_irrefl _)
+      · -- and if it is, it is `X₀`, so the equation's right-hand side is the variable `M`
+        push Not at hRv
+        obtain ⟨z, hRz⟩ := hRv
+        rw [hRz, Term.varFinset_var, Finset.mem_singleton] at hX₀
+        have hxz : x₀ = z := by simpa using hX₀
+        subst hxz
+        refine hnv ⟨τ₀, y⟩ hqv y ?_
+        rw [rhs_substRhs, hRz, Term.subst_var, oneSubst_self]
+  · exact absurd (Term.size_lt_of_isProperSubterm
+      (IsProperSubterm.of_subOrSelf hsub hps)) (lt_irrefl _)
+
 end NewSol
 
 /-! ## Lemma 4.18, so far -/
@@ -463,11 +522,11 @@ theorem exists_rank_bound (U : SoSys S α) : ∃ k : ℕ, ∀ p ∈ U.vars, U.ra
     exact Finset.card_filter_le _ _
   omega
 
-/-- **Lemma 4.18: the construction, and three of its conclusions.** From a solution `λ` of the
+/-- **Lemma 4.18: the construction, and four of its conclusions.** From a solution `λ` of the
 system where `X₀` is replaced by `M` — no right-hand side being a variable, and `Mλ` lying
 outside the images of `N`'s variables — the unfolding of the system where `X₀` is replaced by
 `N`, composed with `λ`, is a solution `λ'` of that system: it agrees with `λ` away from the
-variables the system constrains, and `Nλ' = Nλ`. The remaining conclusions — `Mλ' = Mλ`, the
+variables the system constrains, `Mλ' = Mλ` and `Nλ' = Nλ`. The conclusions still missing — the
 equation relating `Xᵢλ'` to `Xᵢλ`, and the inequality on `maxpar` — come next. -/
 theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
@@ -477,16 +536,19 @@ theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term
       (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms) :
     ∃ lam' : Subst S α α, (U₀.substRhs (oneSubst X₀.2 N)).Solves lam' ∧
       (∀ p : Sigma α, p ∉ U₀.vars → lam' p.1 p.2 = lam p.1 p.2) ∧
-      N.subst lam' = N.subst lam := by
+      M.subst lam' = M.subst lam ∧ N.subst lam' = N.subst lam := by
   classical
   have hrank : (U₀.substRhs (oneSubst X₀.2 N)).RankOk (U₀.substRhs (oneSubst X₀.2 N)).rank :=
     rankOk_of_acyclic (acyclic_substRhs hsol hnv hMN)
   obtain ⟨k, hk⟩ := exists_rank_bound (U₀.substRhs (oneSubst X₀.2 N))
   refine ⟨(U₀.substRhs (oneSubst X₀.2 N)).newSol k lam,
-    solves_newSol (pow_solves hrank hk) lam, fun p hp => newSol_of_not_mem hp, ?_⟩
-  refine subst_congr_of_vars fun υ y hy => ?_
-  rw [newSol, compSo]
-  exact pow_subst_eq_of_not_mem_subterms hsol (N := N) k ⟨υ, y⟩ (hMN ⟨υ, y⟩ hy)
+    solves_newSol (pow_solves hrank hk) lam, fun p hp => newSol_of_not_mem hp, ?_, ?_⟩
+  · refine subst_congr_of_vars fun υ y hy => ?_
+    rw [newSol, compSo]
+    exact pow_subst_eq_of_mem_varFinset hsol hnv (N := N) k hy
+  · refine subst_congr_of_vars fun υ y hy => ?_
+    rw [newSol, compSo]
+    exact pow_subst_eq_of_not_mem_subterms hsol (N := N) k ⟨υ, y⟩ (hMN ⟨υ, y⟩ hy)
 
 end Main
 
