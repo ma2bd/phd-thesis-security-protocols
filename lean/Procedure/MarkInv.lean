@@ -5,8 +5,8 @@ import Procedure.Vnps
 # The rules keep a system marked (§4.3)
 
 `Procedure/Marking.lean` says what it is for a system to respect §4.1's kinds of unknown; this file
-is the invariant: a rule of the procedure hands the system it produces a marking the system respects,
-and an initial system has one to start with.
+is the invariant: a rule of the procedure hands the system it produces a marking the system
+respects, and an initial system has one to start with.
 
 For the rules that invent nothing — `Coalesce`, `Project`, `Constrain`, `Discard` — the marking is
 the one they started from. The others extend it, and in exactly two ways:
@@ -22,9 +22,9 @@ the one they started from. The others extend it, and in exactly two ways:
   conditions they record and — for `Context-1` — the value of the rule they derive.
 
 What makes this work is that those variables are fresh for **every** variable the system mentions,
-values included (`xVars`), which is what §4.1's "variable fraîche" means: freshness for the variables
-the system *binds* would let a step's new second-order variable be a first-order variable of some
-value, and the kinds would mix. The same freshness keeps the two extensions apart.
+values included (`xVars`), which is what §4.1's "variable fraîche" means: freshness for the
+variables the system *binds* would let a step's new second-order variable be a first-order variable
+of some value, and the kinds would mix. The same freshness keeps the two extensions apart.
 
 Along a derivation the invariant reads as an existential — a reachable system has *a* marking, not
 the one it started from (`exists_xMarked_of_reachable`). `xVars` does not grow monotonically: a

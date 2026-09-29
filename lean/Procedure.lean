@@ -11,6 +11,7 @@ import Procedure.MarkInv
 import Procedure.Nps
 import Procedure.Invariant
 import Procedure.Strat
+import Procedure.KindsInv
 import Procedure.Covering
 import Procedure.Deduc
 import Procedure.Standard

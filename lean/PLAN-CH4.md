@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-three files, ~23,800 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-four files, ~24,700 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -268,6 +268,10 @@ facts) on another, so the two sequences interleave.
   rule of deducibility modulo `E` (`XDed.cut`, `XSatBy.erase_middle_cut`), and the one obligation
   Proposition 4.12's interface could not express — a fact correct on its own rather than inherited —
   is `XReach.step'`.
+* **`KindsInv.lean`** — **the two kinds of variable stay disjoint** along a derivation
+  (`xKindsOk_of_derivation`), which is what §4.1.1's construction asks of the system it is applied
+  to, whence `exists_freshConsts_of_derivation` and the unconditional `sol_of_resolved_derivation'`
+  (finding 44).
 * **`Marking.lean`** — the thesis' kinds of variable as a marking `Sigma α → VKind`, with what it
   means for a system and for an assignment to respect it (`XMarked`, `RcMarked`, `LvMarked`), and the
   two conditions it discharges: the parameters keep themselves (`rcOk_of_marked`) and the bound
@@ -323,12 +327,17 @@ phase, with an initial system having no environment rule but its own parameters 
 all, every pre-resolved system a standard derivation reaches has all its rules and all its equations
 totally stratified. That is §4.3.5 complete, and with it §4.3 — the invariants §4.4 is written on.
 
+**The two invariants about §4.1's kinds of variable are done as well.** The *marking* is preserved
+by all ten rules and holds of an initial system (`Procedure/MarkInv.lean`, findings 42 and 43), so
+every system a derivation reaches has one; and the *disjointness* §4.1.1's construction asks for is
+preserved too (`Procedure/KindsInv.lean`, finding 44), so the fresh constants of §4.1.1 exist for a
+system a derivation reaches and the correctness statement builds them instead of taking them as data
+(`sol_of_resolved_derivation'`).
+
 What is left of stage 4: the **third part of Corollary 4.27** (the `k₁`/`Φ₁` refinement,
 which says *which* rules a constraint's deduction can have used — a statement about solutions, so it
-belongs with §4.4's measure, as the corresponding parts of Corollaries 4.25 and 4.26 do);
-**Lemma 4.20's second half**; and the rest of the **`XMarked` preservation** — `Imitate`, the rule
-that invents second-order variables, is done (finding 42), and what is left is the bookkeeping for
-the other nine. The rest can be stated in the
+belongs with §4.4's measure, as the corresponding parts of Corollaries 4.25 and 4.26 do); and
+**Lemma 4.20's second half**. The rest can be stated in the
 thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
@@ -860,6 +869,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    derivation the invariant is therefore existential (`exists_xMarked_of_reachable`), and a single
    marking fitting both an initial system and a system reached from it would need a freshness
    discipline relative to the whole derivation, not to the current system.
+
+44. **§4.1.1's construction needs the two kinds disjoint, and nothing proved that along a
+   derivation.** `exists_freshConsts` — the "constante publique fraîche `c_x`" of Proposition
+   4.5(1)'s proof — asks a system for `XKindsOk`: a constraint's second-order variable occurs in no
+   value, unless it is the variable it deduces, which is the escape clause the encoding's initial
+   constraints need (the same one finding 43 is about). It was a hypothesis with no supplier, so
+   `xSatisfiable_of_resolved'` was never used and `sol_of_resolved_derivation` took the constants as
+   *data*: the chain closed, but with a premise about the system reached that only a construction
+   could discharge.
+
+   The invariant holds for all ten rules, and it needs nothing new — the two premises §4.3.5 already
+   rests on carry it. A rule that invents a constraint makes it ask for a variable fresh for
+   `var(Σ)`, so no value can mention it; and a unifier's images avoid its support, so a variable the
+   unifier moves leaves the values *for good*, which is what lets an old constraint of the degenerate
+   shape `X ⊩ X` be substituted without breaking the condition. Two lemmas about
+   `Σμ ++ σ(xs, μ)` carry the four unifying rules; `Narrowing` needs besides that a variable has no
+   redex, so a constraint on one is left alone (`Replaces.var_inv`). With the initial system — where
+   every constraint is written with the value its variable deduces — the invariant gives
+   `exists_freshConsts_of_derivation` and `sol_of_resolved_derivation'`: the procedure's answer is
+   correct with nothing assumed of the system it reached but that it is resolved.
 
 ## Plan for the rest, and what the encoding should let us cut
 

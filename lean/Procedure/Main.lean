@@ -407,6 +407,16 @@ theorem eqv_of_replaces (hsound : ∀ p ∈ E₀, Conv E p.lhs p.rhs)
     Val.Eqv E (Val.isubst lv t) (Val.isubst lv t') :=
   fun i => conv_replaces hsound (hkey i) (h i)
 
+/-- **An item of the image of a relation between lists comes from one of the source.** -/
+theorem exists_mem_of_forall₂_right {β γ : Type*} {R : β → γ → Prop} :
+    ∀ {as : List β} {bs : List γ}, List.Forall₂ R as bs → ∀ {b : γ}, b ∈ bs → ∃ a ∈ as, R a b
+  | _, _, .nil, b, hb => absurd hb (by simp)
+  | _, _, .cons hhd htl, b, hb => by
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact ⟨_, List.mem_cons_self .., hhd⟩
+    · obtain ⟨a, ha, hR⟩ := exists_mem_of_forall₂_right htl hb
+      exact ⟨a, List.mem_cons_of_mem _ ha, hR⟩
+
 /-- Applying `{t₀ ↦ r}` to an item, as §4.1.2 applies it to `Φ` and `𝒞` — and to nothing else:
 the equations of `Ψ`, the normalisation conditions of `𝒩` and the records of `σ` are left
 alone. -/

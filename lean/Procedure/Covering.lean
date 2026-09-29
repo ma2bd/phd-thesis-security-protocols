@@ -1467,15 +1467,6 @@ theorem exists_mem_of_forall₂_left {β γ : Type*} {R : β → γ → Prop} :
     · obtain ⟨b, hb, hR⟩ := exists_mem_of_forall₂_left htl ha
       exact ⟨b, List.mem_cons_of_mem _ hb, hR⟩
 
-theorem exists_mem_of_forall₂_right {β γ : Type*} {R : β → γ → Prop} :
-    ∀ {as : List β} {bs : List γ}, List.Forall₂ R as bs → ∀ {b : γ}, b ∈ bs → ∃ a ∈ as, R a b
-  | _, _, .nil, b, hb => absurd hb (by simp)
-  | _, _, .cons hhd htl, b, hb => by
-    rcases List.mem_cons.mp hb with rfl | hb
-    · exact ⟨_, List.mem_cons_self .., hhd⟩
-    · obtain ⟨a, ha, hR⟩ := exists_mem_of_forall₂_right htl hb
-      exact ⟨a, List.mem_cons_of_mem _ ha, hR⟩
-
 variable [DecidableEq (Sigma α)] {ρ : ElemRepl S α} {μ : Subst S α α}
   {xs : List (Sigma α)} {l : Term S α (S.resSort ρ.head)}
 

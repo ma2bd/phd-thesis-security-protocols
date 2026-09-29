@@ -1125,7 +1125,7 @@ a unification fails (clash and occurs check), **the existence of an idempotent m
 unifier** — by the classical algorithm, run as a lexicographic induction on the number of variables
 and the size of the problem rather than as a function — and **Lemma 4.7**, that idempotence survives
 composition. A unifier can always be taken with finite support, by restriction, which is all the
-records of `σ` need. The `Procedure` library (twenty-three files, ~23,800 lines) carries
+records of `σ` need. The `Procedure` library (twenty-four files, ~24,700 lines) carries
 §4.1.1, **all ten rules** of §4.1.2, §4.2 in full, the invariants of §4.3.1, §4.3.3 — in both its
 positional and its **sharp** reading — §4.3.4, and **§4.3.5 in full**: Lemmas 4.23 and 4.24, the two
 conclusions of Corollaries 4.25 to 4.27, and **Propositions 4.28 and 4.29** both rule by rule and
@@ -1149,6 +1149,7 @@ means the initial intruder constraint system **has a solution**:
 | `Procedure/Correct.lean` | §4.2 | the derivation relation, **Definition 4.10** and the invariant, and **Proposition 4.12 (Correction)**, for all nine rules that produce a system: along any derivation from an initial system the invariant holds and **the procedure never invents solutions** |
 | `Procedure/Initial.lean` | §4.1.1, §4.2 | **the bridge to chapter 3**: for an initial system, chapter 3's solutions are exactly chapter 4's, whence **Lemma 4.11(2)** |
 | `Procedure/Decomp.lean` | §4.1.2 | **Definition 4.5** (the decompositions of a rewrite rule), as a public context whose *holes are the terms they stand for* — so the thesis' three groups of parameters are readings of the context, not data, and their distinctness is a matter of definition; the two computations the `Context` rules rest on — the rule `Context-1` derives is redundant, and the equation both record is correct under the assignment extended at the fresh bound variables; and **Lemma 4.6**, that every public context matching a rule's left-hand side *is* a decomposition of it |
+| `Procedure/KindsInv.lean` | §4.1 | **the two kinds of variable stay disjoint**, all ten rules and from an initial system (`xKindsOk_of_derivation`): what a rule's constraint asks for is fresh for every variable the system mentions, and a unifier moves a variable out of the values for good, its images avoiding its support. This is what §4.1.1's construction needs of the system it is applied to, so Proposition 4.5(1) and the correctness statement now build their fresh constants instead of taking them as data (`sol_of_resolved_derivation'`, finding 44) |
 | `Procedure/Marking.lean` | §4.1 | the thesis' **kinds of variable** — first-order, second-order, parameters — as a marking of `Sigma α`, which discharges once and for all the two conditions this encoding would otherwise repeat at every rule: that the parameters keep themselves, and that the bound variables of an equation are fresh for the frame. There is a fourth kind, for the one variable `ofItem` uses on both sides where the thesis' initial constraint `Xᵏ ⊩ xᵏ` uses two, so the conditions read the value side and the recipe side rather than the kinds (finding 43) |
 | `Procedure/MarkInv.lean` | §4.3 | **the rules keep a system marked**: each of the ten rules hands the system it produces the marking of the one before it, extended in at most two ways — at the second-order variables it invents (`updSo`: `Imitate`'s, `Relate`'s, the `Context` rules' `Yᵢ` and `Z_j`) and at the first-order variables of the rewrite rule it uses (`updFo`: `Narrowing`'s and the `Context` rules'). All of it needs the thesis' own reading of "variable fraîche": fresh for every variable the system mentions (`xVars`), values included, not merely for the ones it binds, since a variable fresh only for the binders could be a first-order variable of some value and the kinds would meet (finding 42). An **initial system** is marked (`xMarked_ofCSystem`, from well-formedness), so every system a derivation reaches has a marking — existentially, `xVars` being non-monotone (finding 43) |
 | `Procedure/Nps.lean` | §4.3.1 | the **non-pre-resolved terms** `nps(Σ)` of a system and the sub-values of a value, read on terms because a variable may sit at different positions in different components; **Lemma 4.14** (a substitution creates none outside its own image) and **Lemma 4.15** (a pre-resolution step leaves only instances of subterms of the old ones, the unifier's bindings included), with the remark that ties the definition to Definition 4.4 — a well-formed system is pre-resolved exactly when `nps(Σ) = ∅` |
@@ -1206,4 +1207,10 @@ the initial constraint `Xᵏ ⊩ xᵏ` is written here with **one** variable, an
 the unknowns cannot fit that — `xᵏ` would have to be first-order, as a variable of its own
 constraint's value, and second-order, as the variable the constraint asks for — so the marking has a
 fourth kind for those shared names and its conditions read the value side and the recipe side. Until
-that was noticed, "the system reached is marked" was a hypothesis no initial system could meet.
+that was noticed, "the system reached is marked" was a hypothesis no initial system could meet. A
+ninth, from the same corner: §4.1.1's construction asks a system for exactly that disjointness
+(`XKindsOk`, with the same escape clause for a constraint written `X ⊩ x` with `X = x`), and nothing
+proved it along a derivation — so the correctness statement had to take the fresh constants as given.
+The invariant holds, rule by rule, on the strength of the two premises §4.3.5 already needed: the
+variables a rule invents are fresh for `var(Σ)`, and a unifier's images avoid its support, which is
+what makes a variable it moves leave the values for good.
