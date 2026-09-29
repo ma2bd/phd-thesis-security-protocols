@@ -299,4 +299,204 @@ theorem xNps_strict_of_single {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} (hwf : 
 
 end Single
 
+/-! ## Runs of pre-resolution rules -/
+
+section Runs
+
+/-- Substituting twice is substituting once, on a set of values. -/
+theorem valImg_comp (μ μ' : Subst S α α) (T : Set (XVal S α ι)) :
+    valImg μ' (valImg μ T) = valImg (compSo μ μ') T := by
+  ext q
+  constructor
+  · rintro ⟨p, ⟨r, hr, rfl⟩, rfl⟩
+    exact ⟨r, hr, by rw [isubst_diag_comp]⟩
+  · rintro ⟨r, hr, rfl⟩
+    exact ⟨⟨r.1, Val.isubst (diag μ) r.2⟩, mem_valImg hr, by rw [isubst_diag_comp]⟩
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
+
+/-- **Lemma 4.15(i), as one statement**: a pre-resolution step leaves not pre-resolved only
+instances of what was not pre-resolved before. -/
+theorem xNps_of_pre (h : XStep Γ (some Γ')) :
+    ∃ μ : Subst S α α, ValsIn (xNps Γ') (valImg μ (xNps Γ)) := by
+  cases h with
+  | @coalesce Δ₁ Δ₂ Δ₃ τ X₁ X₂ t hne =>
+    refine ⟨Term.idSubst, ?_⟩
+    rw [valImg_id]
+    exact ValsIn.of_subset xNps_coalesce
+  | @imitate Δ₁ Δ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    refine ⟨Term.idSubst, ?_⟩
+    rw [valImg_id]
+    exact xNps_imitate
+  | @project Δ₁ Δ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
+    exact ⟨μ, xNps_project hunif hsupp hxs⟩
+
+/-- A derivation that uses only the pre-resolution rules: what follows a main rule in a standard
+derivation. -/
+inductive XPreStar : XSystem S α ι → XSystem S α ι → Prop
+  | refl (Γ : XSystem S α ι) : XPreStar Γ Γ
+  | tail {Γ Δ Θ : XSystem S α ι} (h : XPreStar Γ Δ) (hstep : XStep Δ (some Θ)) : XPreStar Γ Θ
+
+/-- A non-empty one. -/
+inductive XPrePlus : XSystem S α ι → XSystem S α ι → Prop
+  | single {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ)) : XPrePlus Γ Δ
+  | tail {Γ Δ Θ : XSystem S α ι} (h : XPrePlus Γ Δ) (hstep : XStep Δ (some Θ)) : XPrePlus Γ Θ
+
+/-- Such a run is a derivation. -/
+theorem XPreStar.toTransStar {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XPreStar Γ Γ') :
+    XTransStar R Γ Γ' := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hstep ih => exact ih.tail (.pre hstep)
+
+theorem XPrePlus.toTransStar {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XPrePlus Γ Γ') :
+    XTransStar R Γ Γ' := by
+  induction h with
+  | single hstep => exact Relation.ReflTransGen.single (.pre hstep)
+  | tail _ hstep ih => exact ih.tail (.pre hstep)
+
+end Runs
+
+/-! ## Corollary 4.24: the run that follows `Relate` -/
+
+section AfterRelate
+
+variable [DecidableEq (Sigma α)] [Nonempty ι] {Γ' Δ : XSystem S α ι}
+
+/-- **A pre-resolved system has nothing not pre-resolved**: the easy half of §4.3.1's remark, which
+needs no well-formedness — two constraints on the same variable would have their covered variables
+meet. -/
+theorem xNps_eq_empty_of_preResolved (hpre : XPreResolved Δ) : xNps Δ = ∅ := by
+  refine Set.eq_empty_iff_forall_notMem.mpr ?_
+  rintro ⟨υ, u⟩ hp
+  rcases hp with ⟨Y, hmem, hvaru⟩ | ⟨Y, Z, hY, hZ, hYZ⟩
+  · obtain ⟨y, hy⟩ := hpre.varRhs _ hmem
+    exact hvaru y hy
+  · obtain ⟨y, hy'⟩ := hpre.varRhs _ hY
+    have hy : u = fun _ => Term.var y := hy'
+    obtain ⟨A, B, C, hsplit⟩ := exists_split hY hZ (by
+      intro hc
+      rw [XItem.ded.injEq] at hc
+      exact hYZ (eq_of_heq hc.2.1))
+    have hcov : (⟨υ, y⟩ : Sigma α) ∈ XItem.covered (XItem.ded Y u) := by
+      rw [XItem.covered, hy]
+      exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩
+    rcases hsplit with h | h
+    · exact Set.disjoint_left.mp (hpre.disj A B C _ _ h) hcov hcov
+    · exact Set.disjoint_left.mp (hpre.disj A B C _ _ h) hcov hcov
+
+variable [Kinds S]
+
+/-- **Corollary 4.24 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ⊩ t₀` of a
+pre-resolved system whose rules all have non-variable values, the pre-resolution rules that follow
+leave only *strict* subterms of `t₀`, instantiated, not pre-resolved. The first step is Lemma
+4.15(ii) — the system has exactly one term not pre-resolved, the one `Relate` published, and one
+constraint asking for it — and the rest is Lemma 4.15(i), a subterm of a strict subterm being a
+strict subterm. -/
+theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
+    (hwf : XSysWF (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+    (hpre : XPreResolved Δ) (ht₀ : XRule Δ M₀ t₀)
+    (hΦ : ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ), XRule Δ M u →
+      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
+    (hder : XPrePlus (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Γ') :
+    ∃ μ : Subst S α α, ValsInStrict (xNps Γ') (valImg μ {(⟨τ₀, t₀⟩ : XVal S α ι)}) := by
+  have hvar : ∀ (i : ι) (y : α τ₀), t₀ i ≠ Term.var y := hΦ _ M₀ t₀ ht₀
+  -- the constraints of the system `Relate` produced are those of `Δ` and the new one
+  have hcases : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ),
+      XItem.ded Y u ∈ Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] →
+      XItem.ded Y u ∈ Δ ∨
+        ((⟨υ, Y⟩ : Sigma α) = ⟨τ₀, X₀⟩ ∧ (⟨υ, u⟩ : XVal S α ι) = ⟨τ₀, t₀⟩) := by
+    intro υ Y u hmem
+    rcases List.mem_append.mp hmem with h | h
+    · exact Or.inl h
+    · rcases List.mem_cons.mp h with heq | h1
+      · rw [XItem.ded.injEq] at heq
+        obtain ⟨rfl, hY, hu⟩ := heq
+        exact Or.inr ⟨by rw [eq_of_heq hY], by rw [eq_of_heq hu]⟩
+      · rcases List.mem_cons.mp h1 with heq | h2
+        · exact absurd heq (by simp)
+        · rw [List.mem_singleton] at h2
+          exact absurd h2 (by simp)
+  -- so the only term it leaves not pre-resolved is `t₀`, and one constraint asks for it
+  have hsingle : ∀ p ∈ xNps (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+      XItem.norm t₀]), p = (⟨τ₀, t₀⟩ : XVal S α ι) := by
+    rintro ⟨υ, u⟩ hp
+    rcases hp with ⟨Y, hmem, hvaru⟩ | ⟨Y, Z, hY, hZ, hYZ⟩
+    · rcases hcases _ _ _ hmem with hΔ | ⟨-, hu⟩
+      · obtain ⟨y, hy⟩ := hpre.varRhs _ hΔ
+        exact absurd hy (hvaru y)
+      · exact hu
+    · exfalso
+      rcases hcases _ _ _ hY with hΔY | ⟨hYX, huY⟩
+      · rcases hcases _ _ _ hZ with hΔZ | ⟨hZX, huZ⟩
+        · have hmem' : (⟨υ, u⟩ : XVal S α ι) ∈ xNps Δ := Or.inr ⟨Y, Z, hΔY, hΔZ, hYZ⟩
+          rw [xNps_eq_empty_of_preResolved hpre] at hmem'
+          exact absurd hmem' (Set.notMem_empty _)
+        · obtain ⟨y, hy⟩ := hpre.varRhs _ hΔY
+          rw [Sigma.mk.injEq] at huZ
+          obtain ⟨rfl, huZ'⟩ := huZ
+          rw [eq_of_heq huZ'] at hy
+          exact hvar (Classical.arbitrary ι) y (by rw [hy])
+      · rcases hcases _ _ _ hZ with hΔZ | ⟨hZX, huZ⟩
+        · obtain ⟨y, hy⟩ := hpre.varRhs _ hΔZ
+          rw [Sigma.mk.injEq] at huY
+          obtain ⟨rfl, huY'⟩ := huY
+          rw [eq_of_heq huY'] at hy
+          exact hvar (Classical.arbitrary ι) y (by rw [hy])
+        · rw [Sigma.mk.injEq] at hYX hZX
+          obtain ⟨rfl, hY'⟩ := hYX
+          obtain ⟨-, hZ'⟩ := hZX
+          exact hYZ ((eq_of_heq hY').trans (eq_of_heq hZ').symm)
+  have hone : ∀ Y Z : α τ₀,
+      XItem.ded Y t₀ ∈ Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] →
+      XItem.ded Z t₀ ∈ Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] →
+      Y = Z := by
+    intro Y Z hY hZ
+    have hnotΔ : ∀ W : α τ₀, XItem.ded W t₀ ∉ Δ := by
+      intro W hW
+      obtain ⟨y, hy⟩ := hpre.varRhs _ hW
+      exact hvar (Classical.arbitrary ι) y (by rw [hy])
+    rcases hcases _ _ _ hY with hΔY | ⟨hYX, -⟩
+    · exact absurd hΔY (hnotΔ Y)
+    rcases hcases _ _ _ hZ with hΔZ | ⟨hZX, -⟩
+    · exact absurd hΔZ (hnotΔ Z)
+    rw [Sigma.mk.injEq] at hYX hZX
+    exact (eq_of_heq hYX.2).trans (eq_of_heq hZX.2).symm
+  -- and its environment rules are those of `Δ`
+  have hΦ' : ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ),
+      XRule (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) M u →
+      ∀ (i : ι) (y : α υ), u i ≠ Term.var y := by
+    intro υ M u hrule
+    refine hΦ υ M u ?_
+    rcases hrule with ⟨w, rfl, hmem⟩ | hmem
+    · refine Or.inl ⟨w, rfl, ?_⟩
+      rcases List.mem_append.mp hmem with h | h
+      · exact h
+      · rcases List.mem_cons.mp h with heq | h1
+        · exact absurd heq (by simp)
+        · rcases List.mem_cons.mp h1 with heq | h2
+          · exact absurd heq (by simp)
+          · rw [List.mem_singleton] at h2
+            exact absurd h2 (by simp)
+    · refine Or.inr ?_
+      rcases List.mem_append.mp hmem with h | h
+      · exact h
+      · rcases List.mem_cons.mp h with heq | h1
+        · exact absurd heq (by simp)
+        · rcases List.mem_cons.mp h1 with heq | h2
+          · exact absurd heq (by simp)
+          · rw [List.mem_singleton] at h2
+            exact absurd h2 (by simp)
+  -- the first step is Lemma 4.15(ii), the rest Lemma 4.15(i)
+  induction hder with
+  | single hstep => exact xNps_strict_of_single hwf hsingle hone hΦ' hstep
+  | tail _ hstep ih =>
+    obtain ⟨μ, hstrict⟩ := ih
+    obtain ⟨μ', hin⟩ := xNps_of_pre hstep
+    refine ⟨compSo μ μ', ?_⟩
+    rw [← valImg_comp]
+    exact hin.trans_strict (hstrict.subst μ')
+
+end AfterRelate
+
 end Procedure

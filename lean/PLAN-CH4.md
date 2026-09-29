@@ -284,9 +284,11 @@ facts) on another, so the two sequences interleave.
 §4.1 and §4.2 are done, for the whole rule set, and so are §4.3.1 (Proposition 4.16), §4.3.3
 (Proposition 4.19) and §4.3.4 (Lemma 4.21 and Proposition 4.22, both lines) — with which the
 procedure's answer is correct end to end (`sol_of_resolved_derivation`). What remains is the rest of
-stage 4 — §4.3.2's Lemma 4.15(ii) and Lemma 4.20's second half, and §4.3.5's standard derivations —
-then stages 5 to 7 (completeness, termination, the NP conclusion), plus Lemma 4.6 and two modelling
-debts:
+stage 4 — Lemma 4.20's second half and the rest of §4.3.5 — then stages 5 to 7 (completeness,
+termination, the NP conclusion), plus Lemma 4.6 and two modelling debts. **The gate on the rest of
+stage 4 is the arity layer**: §4.3.2's Lemma 4.18, Lemma 4.20's second half, the second conclusion of
+`cor:appl_context` and the two `prop:total_strat_*` are all stated in `maxpar`, `maxar` and the
+pre-order `⪯`, and §4.4 is written in that arithmetic throughout (see finding 31):
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -560,6 +562,25 @@ Continuing the list of "What the prototype settled" above.
    closed term is closed, so the unifier fixes it, so it *is* the rule's left-hand side instance and
    reducible, while a subterm of a normal term is normal. Both little lemmas about subterms had to be
    added.
+
+31. **The arity layer is not avoidable after all, and §4.4 says so.** The plan's §1 asked whether the
+   pre-order `⪯` and the functions `maxpar`, `maxar`, `ar` could be dropped in favour of the list
+   order. The answer, read off §4.4, is no: the completeness proof is *written* in that arithmetic —
+   its measure and its invariants compare `maxpar(Xλ)` between *solutions*' recipes
+   (`maxpar(Ψλ) ≤ maxpar(M₁λ, M₂λ)`), not positions inside one system, and `maxar(M) < maxpar(M)`
+   is the definition of "totalement stratifié" that §4.3.5's two propositions establish. What the list
+   encoding gives is the *interpretation*: a parameter's `maxpar` is the position of its `pub` item,
+   `ar(X)` the position of `X`'s constraint, and `⪯` a relation between recipes read at those
+   positions. So the layer has to be built, on the list, before §4.4 — and it is the one place where
+   this encoding must say something the thesis gets from its arities for free.
+
+32. **What §4.3.5 needed of Lemma 4.15(ii), and where the encoding moved it.** The statement is
+   §4.3.1's, but its proof needs a variable to be bound once — which here is well-formedness, a
+   §4.3.3 notion — so it lives in `Procedure/Standard.lean` rather than with (i). Two more encoding
+   readings: "the value of an environment rule is not a variable" has to be read *component by
+   component*, because a value is a family of terms; and `nps` is only well behaved for a nonempty
+   index type (with `ι` empty all values are equal, and a pre-resolved system can have a
+   non-pre-resolved term), which is why §4.3.1's results carry `[Nonempty ι]`.
 
 ## Plan for the rest, and what the encoding should let us cut
 
