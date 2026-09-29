@@ -54,9 +54,6 @@ structure XResolved (E R : Rules S α) (Γ : XSystem S α ι) : Prop where
 
 /-! ## The freshness the conventions of §4.1 provide -/
 
-/-- The variables the values of a system mention. -/
-def xValVars (Γ : XSystem S α ι) : Set (Sigma α) := ⋃ it ∈ Γ, XItem.valVars it
-
 /-- The variables the records of `σ` resolve, first-order part. -/
 def XItem.solvedFo : XItem S α ι → Option (Sigma α)
   | .solFo (τ := τ) x _ => some ⟨τ, x⟩

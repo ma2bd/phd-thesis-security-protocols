@@ -203,6 +203,10 @@ end XItem
 
 /-! ## What a system offers -/
 
+/-- The variables the values of a system mention. -/
+def xValVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
+  ⋃ it ∈ Γ, XItem.valVars it
+
 /-- `param(Σ)`: the parameters the frame publishes. -/
 def xPars (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.par}
 
