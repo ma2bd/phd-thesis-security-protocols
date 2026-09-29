@@ -1388,4 +1388,66 @@ theorem XStdReach.toTransStar {Γ Γ' : XSystem S α ι} (h : XStdReach R Γ Γ'
 
 end Standard
 
+/-! ## Totally stratified recipes
+
+The definition the two `prop:total_strat_*` are about: a recipe is *totally stratified* when it
+needs a parameter published later than the constraint of any of its variables. On such recipes the
+stratification pre-order is total — `M ⪯ N` is then just `maxpar(M) ≤ maxpar(N)` — which is what
+§4.4's measure rests on. And the condition survives the substitutions the rules apply: that is the
+first line of the thesis' proof of Proposition 4.26, and the arithmetic behind it is the same
+two-system reading of a step's record as Lemma 4.23's. -/
+
+section TotStrat
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Totally stratified** (the definition following Proposition 4.26). -/
+def XTotStrat (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) : Prop :=
+  maxar Γ M < maxpar Γ M
+
+/-- **On a totally stratified recipe the pre-order is the comparison of the parameter levels**, so
+`⪯` is total there. -/
+theorem xPrec_iff_of_totStrat {Γ : XSystem S α ι} {τ τ' : S.Srt} {M : Term S α τ}
+    {N : Term S α τ'} (hM : XTotStrat Γ M) :
+    XPrec Γ M N ↔ maxpar Γ M ≤ maxpar Γ N := by
+  refine ⟨fun h => h.1, fun h => ⟨h, fun p hp => Or.inr ?_⟩⟩
+  have h1 : dedLevel Γ p ≤ maxar Γ M := dedLevel_le_maxar hp
+  rw [XTotStrat] at hM
+  omega
+
+variable [Kinds S]
+
+/-- **Total stratification survives a step's record**: the images are legal at each variable's own
+arity, so no variable of the new recipe has a constraint later than a parameter the old one already
+needed. -/
+theorem xTotStrat_subst {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hwf' : XSysWF Γ')
+    (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ) {τ : S.Srt} {M : Term S α τ}
+    (hopen : ∀ p ∈ M.varFinset, p ∈ xPars Γ ∨ p ∈ xDed Γ) (hM : XTotStrat Γ M) :
+    XTotStrat Γ' (M.subst ρ) := by
+  rw [XTotStrat] at hM
+  have hmaxpar : maxpar Γ M ≤ maxpar Γ' (M.subst ρ) := by
+    have h1 : maxpar Γ M ≤ maxpar Γ (M.subst ρ) := maxpar_le_maxpar_subst hrec.1 M
+    have h2 : maxpar Γ (M.subst ρ) = maxpar Γ' (M.subst ρ) :=
+      Finset.sup_congr rfl fun q _ => (hlev.1 q).symm
+    omega
+  have hle : maxar Γ' (M.subst ρ) ≤ maxar Γ M := by
+    rw [maxar_subst]
+    refine Finset.sup_le fun p hp => ?_
+    rcases hopen p hp with hpar | hded
+    · -- a parameter is left alone, and no constraint introduces it
+      have hfix : ρ p.1 p.2 = Term.var p.2 := hrec.1 p hpar
+      have hpos : 0 < parLevel Γ' p := by
+        rw [hlev.1 p]
+        exact (parLevel_pos_iff Γ p).mpr hpar
+      have hnd : p ∉ xDed Γ' := fun hc =>
+        hwf'.not_mem_xDed ((parLevel_pos_iff Γ' p).mp hpos) hc
+      rw [hfix, maxar_var, dedLevel_eq_zero_of_not_mem hnd]
+      exact Nat.zero_le _
+    · -- and a constraint's variable receives a recipe legal at its own arity
+      exact le_trans (hrec.2 p hded).2 (dedLevel_le_maxar hp)
+  rw [XTotStrat]
+  omega
+
+end TotStrat
+
 end Procedure
