@@ -370,7 +370,7 @@ theorem xTotStratBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (htot : XTotStratBut Γ e) :
     ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧
       XTotStratBut Γ' (e.map fun q => ⟨q.1, (q.2).subst ρ⟩) := by
-  obtain ⟨ρ, μ, hlev, hrec, hknow, ⟨hrule, hded⟩, -⟩ :=
+  obtain ⟨ρ, μ, hlev, hrec, hknow, ⟨hrule, hded, -⟩, -⟩ :=
     exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
   exact ⟨ρ, μ, hrule, hded, xTotStratBut_of_keeps hwf hwf' hlev hrec hknow htot⟩
 
@@ -432,26 +432,29 @@ theorem xTotStratEqnsBut_of_created (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev 
   | _ => trivial
 
 /-- **A pre-resolution step keeps all but the one equation totally stratified**, and provides the
-record and the unifier that carry its rules and its deductions along. -/
+record and the unifier that carry its rules, its deductions and its equations along — the record
+leaving the binders of every equation it has alone. -/
 theorem xTotStratEqnsBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ'))
     {e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)}
     (htot : XTotStratEqnsBut Γ e) :
-    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧
-      XTotStratEqnsBut Γ' (e.map (eqnDataSubst ρ)) := by
-  obtain ⟨ρ, μ, hlev, hrec, -, ⟨hrule, hded⟩, -, heqn, hav⟩ :=
+    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧ XEqnTo Γ Γ' ρ ∧
+      (∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs) ∧ XTotStratEqnsBut Γ' (e.map (eqnDataSubst ρ)) := by
+  obtain ⟨ρ, μ, hlev, hrec, -, ⟨hrule, hded, heqto⟩, -, heqn, hav⟩ :=
     exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
-  exact ⟨ρ, μ, hrule, hded, xTotStratEqnsBut_of_keeps hwf hwf' hlev hrec heqn hav htot⟩
+  exact ⟨ρ, μ, hrule, hded, heqto, hav,
+    xTotStratEqnsBut_of_keeps hwf hwf' hlev hrec heqn hav htot⟩
 
 /-- **And so does a whole run of them.** -/
 theorem xTotStratEqnsBut_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hrun : XPreStar Γ Γ') {e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)}
     (htot : XTotStratEqnsBut Γ e) :
-    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧
-      XTotStratEqnsBut Γ' (e.map (eqnDataSubst ρ)) := by
+    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧ XEqnTo Γ Γ' ρ ∧
+      (∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs) ∧ XTotStratEqnsBut Γ' (e.map (eqnDataSubst ρ)) := by
   induction hrun with
   | refl =>
-    refine ⟨Term.idSubst, Term.idSubst, xRuleTo_rfl Γ, xCarriesDed_rfl Γ, ?_⟩
+    refine ⟨Term.idSubst, Term.idSubst, xRuleTo_rfl Γ, xCarriesDed_rfl Γ, xEqnTo_rfl Γ,
+      fun Zs _ => soAvoids_id Zs, ?_⟩
     have heq : e.map (eqnDataSubst Term.idSubst) = e := by
       cases e with
       | none => rfl
@@ -459,11 +462,12 @@ theorem xTotStratEqnsBut_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XS
     rw [heq]
     exact htot
   | @tail Δ Θ hrun hstep ih =>
-    obtain ⟨ρ, μ, hrule, hded, htot'⟩ := ih
-    obtain ⟨ρ', μ', hrule', hded', htot''⟩ := xTotStratEqnsBut_of_step
+    obtain ⟨ρ, μ, hrule, hded, heqto, hav, htot'⟩ := ih
+    obtain ⟨ρ', μ', hrule', hded', heqto', hav', htot''⟩ := xTotStratEqnsBut_of_step
       (xSysWF_of_preStar hwf hrun) (xSysWF_of_step (xSysWF_of_preStar hwf hrun) hstep)
       (xStrat_of_preStar hwf hstrat hrun) hstep htot'
-    refine ⟨compSo ρ ρ', compSo μ μ', hrule.trans hrule', hded.trans hded', ?_⟩
+    refine ⟨compSo ρ ρ', compSo μ μ', hrule.trans hrule', hded.trans hded', heqto.trans heqto',
+      fun Zs hZs => (hav Zs hZs).comp (hav' Zs (mem_xBinders_of_xEqnTo heqto hZs)), ?_⟩
     have heq : (e.map (eqnDataSubst ρ)).map (eqnDataSubst ρ')
         = e.map (eqnDataSubst (compSo ρ ρ')) := by
       cases e with
@@ -1108,7 +1112,115 @@ section Context
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ Γ' : XSystem S α ι}
   {ρ ν μ : Subst S α α}
 
-/-- **The rule a `Context-1` step derives is totally stratified once the phase has finished.** -/
+/-- **The bound on one hole's image.** At the `lᵢ` the image is the recipe of a rule the step
+reused, totally stratified by the induction; at the `yᵢ` it is whatever the phase built for the
+fresh constraint `Yᵢ ⊩ yᵢ`, and a recipe deducing a value the reused rule's value already carries
+has every variable's arity below the two recipes' parameters — the rule the step derives taking no
+part in that deduction, being too large to sit inside its recipe. Both the rule and the equation a
+`Context` step records rest on this. -/
+theorem maxar_lt_of_hole {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' σ : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} (hls : d.ls ≠ [])
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (Val.isubst (diag μ) (tv q.1 q.2)))
+    (hys : ∀ q ∈ d.ys, XItem.ded (Ys q) (Val.isubst (diag μ) (fun _ => q.2)) ∈ Γ)
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hσ : ∀ q : Sigma (Hole S α), σ q.1 q.2 = (rcp' q.1 q.2).subst ρ)
+    (hrule : XRuleTo Γ Γ' ρ ν) (hcar : XCarriesDed Γ Γ' ρ ν) (hwf' : XSysWF Γ')
+    (hpre' : XPreResolved Γ') (hstrat' : XStrat Γ')
+    (htot' : XTotStratBut Γ' (some ⟨τ₀, d.ctx.subst σ⟩))
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls ++ d.ys) :
+    maxar Γ' (σ q.1 q.2) < maxpar Γ' (d.ctx.subst σ) := by
+  classical
+  -- the rule the step derives is too large to be a hole's image
+  have hnotinst : ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
+      (⟨q.1, σ q.1 q.2⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨τ₀, d.ctx.subst σ⟩ := by
+    intro q hq hc
+    refine d.not_mem_subterms_inst (σ := σ) hproper hq ?_
+    rw [← hc]
+    exact Term.self_mem_subterms _
+  -- the rules the step reuses travel, and are totally stratified
+  have hruleq : ∀ q ∈ d.ls, XRule Γ' (σ q.1 q.2)
+      (Val.isubst (diag ν) (Val.isubst (diag μ) (tv q.1 q.2))) := by
+    intro q hq
+    have h1 := hrule _ _ (hrules q hq)
+    rw [hσ q, hsame q (List.mem_append_left _ hq)]
+    exact h1
+  have hlsHole : ∀ q ∈ d.ls, HoleIn q d.ctx := fun q hq =>
+    d.holeIn_of_mem_pars (List.mem_append_left _ (List.mem_append_left _ hq))
+  have htotq : ∀ q ∈ d.ls, XTotStrat Γ' (σ q.1 q.2) := fun q hq =>
+    xTotStrat_of_xRule_but hwf' htot' (hruleq q hq) (hnotinst q (hlsHole q hq))
+  -- so the recipe needs a parameter, which is what the `lᵢ` are there for
+  have hpos : 0 < maxpar Γ' (d.ctx.subst σ) := by
+    obtain ⟨q₀, hq₀⟩ := List.exists_mem_of_ne_nil _ hls
+    have h1 := htotq q₀ hq₀
+    rw [XTotStrat] at h1
+    have h2 : maxpar Γ' (σ q₀.1 q₀.2) ≤ maxpar Γ' (d.ctx.subst σ) :=
+      maxpar_le_subst_of_holeIn (hlsHole q₀ hq₀)
+    omega
+  have hqhole : HoleIn q d.ctx :=
+    d.holeIn_of_mem_pars (List.mem_append_left _ hq)
+  have hle : maxpar Γ' (σ q.1 q.2) ≤ maxpar Γ' (d.ctx.subst σ) :=
+    maxpar_le_subst_of_holeIn hqhole
+  rcases List.mem_append.mp hq with hq' | hq'
+  · -- a rule the step reuses
+    have h1 := htotq q hq'
+    rw [XTotStrat] at h1
+    omega
+  · -- one of the step's own fresh constraints
+    obtain ⟨q', hq'ls, y, hy, hyq'⟩ := d.ysVar q hq'
+    have hσq : σ q.1 q.2 = ρ q.1 (Ys q) := by
+      rw [hσ q, hsame q (List.mem_append_right _ hq'),
+        hfresh q (List.mem_append_left _ hq'), Term.subst_var]
+    have hded' : XDed (xFactsSyn Γ') (σ q.1 q.2)
+        (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ => q.2))) := by
+      have h1 := hcar (xDed_of_ded (hys q hq'))
+      rw [Term.subst_var] at h1
+      rw [hσq]
+      exact h1
+    -- the deduction uses no fact whose recipe the recipe does not contain
+    have hdedF : XDed {G ∈ xFactsSyn Γ' |
+          (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ (σ q.1 q.2).subterms}
+        (σ q.1 q.2) (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ => q.2))) :=
+      XDed.restrict (fun G hG hsub => Set.mem_sep hG hsub) (Term.self_mem_subterms _) hded'
+    have htotF : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ),
+        (⟨υ, N, u⟩ : XFact S α ι) ∈ {G ∈ xFactsSyn Γ' |
+          (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ (σ q.1 q.2).subterms} →
+          XItem.know N u ∈ Γ' → XTotStrat Γ' N := by
+      intro υ N u hGF hknow
+      refine htot' _ hknow fun hc => ?_
+      refine d.not_mem_subterms_inst (σ := σ) hproper hqhole ?_
+      rw [← Option.some.inj hc]
+      exact hGF.2
+    -- and the value it deduces is one the reused rule's value already carries
+    have hval₀ : Val.vars (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1))
+        ⊆ Val.vars (Val.isubst (diag μ) (tv q'.1 q'.2)) := by
+      rw [hunif q' hq'ls, Val.vars_isubst_diag μ (fun _ => q.2 : Val S α ι q.1),
+        Val.vars_isubst_diag μ (fun _ => q'.2 : Val S α ι q'.1)]
+      refine imgVars_mono fun z hz => ?_
+      obtain ⟨i, hz⟩ := Set.mem_iUnion.mp hz
+      refine Set.mem_iUnion.mpr ⟨i, ?_⟩
+      have hz' : z ∈ (q.2).varFinset := Finset.mem_coe.mp hz
+      rw [hy, Term.varFinset_var, Finset.mem_singleton] at hz'
+      rw [hz']
+      exact Finset.mem_coe.mpr hyq'
+    have hval : Val.vars (Val.isubst (diag ν)
+          (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1)))
+        ⊆ Val.vars (Val.isubst (diag ν) (Val.isubst (diag μ) (tv q'.1 q'.2))) := by
+      rw [Val.vars_isubst_diag ν (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1)),
+        Val.vars_isubst_diag ν (Val.isubst (diag μ) (tv q'.1 q'.2))]
+      exact imgVars_mono hval₀
+    have hmaxq' : maxpar Γ' (σ q'.1 q'.2) ≤ maxpar Γ' (d.ctx.subst σ) :=
+      maxpar_le_subst_of_holeIn (hlsHole q' hq'ls)
+    rw [maxar]
+    refine (Finset.sup_lt_iff hpos).mpr fun p hp => ?_
+    have h1 := dedLevel_lt_of_xDed hwf' hpre' hstrat' (fun G hG => hG.1) htotF
+      (hruleq q' hq'ls) (htotq q' hq'ls) hdedF hval hp
+    omega
+
+/-- **The rule a `Context-1` step derives is totally stratified once the phase has finished**: hole
+by hole, the `z_j` contributing nothing because the step puts a closed public term there. -/
 theorem xTotStrat_inst_of_carries {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
@@ -1127,98 +1239,22 @@ theorem xTotStrat_inst_of_carries {τ₀ : S.Srt} {l : Term S α τ₀} (d : Dec
   have hinst : (d.ctx.subst rcp').subst ρ = d.ctx.subst fun υ m => (rcp' υ m).subst ρ :=
     Term.subst_subst _ _ _
   rw [hinst] at htot' ⊢
-  set σ : Subst S (Hole S α) α := fun υ m => (rcp' υ m).subst ρ with hσdef
-  have hσapp : ∀ q : Sigma (Hole S α), σ q.1 q.2 = (rcp' q.1 q.2).subst ρ := fun _ => rfl
-  -- the rule the step derives is too large to be a hole's image
-  have hnotinst : ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
-      (⟨q.1, σ q.1 q.2⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨τ₀, d.ctx.subst σ⟩ := by
-    intro q hq hc
-    refine d.not_mem_subterms_inst (σ := σ) hproper hq ?_
-    rw [← hc]
-    exact Term.self_mem_subterms _
-  -- the rules the step reuses travel, and are totally stratified
-  have hruleq : ∀ q ∈ d.ls, XRule Γ' (σ q.1 q.2)
-      (Val.isubst (diag ν) (Val.isubst (diag μ) (tv q.1 q.2))) := by
-    intro q hq
-    have h1 := hrule _ _ (hrules q hq)
-    rw [hσapp q, hsame q (List.mem_append_left _ hq)]
-    exact h1
-  have hlsHole : ∀ q ∈ d.ls, HoleIn q d.ctx := fun q hq =>
-    d.holeIn_of_mem_pars (List.mem_append_left _ (List.mem_append_left _ hq))
-  have htotq : ∀ q ∈ d.ls, XTotStrat Γ' (σ q.1 q.2) := fun q hq =>
-    xTotStrat_of_xRule_but hwf' htot' (hruleq q hq) (hnotinst q (hlsHole q hq))
-  -- so the recipe needs a parameter, which is what the `lᵢ` are there for
-  have hpos : 0 < maxpar Γ' (d.ctx.subst σ) := by
-    obtain ⟨q₀, hq₀⟩ := List.exists_mem_of_ne_nil _ hls
-    have h1 := htotq q₀ hq₀
-    rw [XTotStrat] at h1
-    have h2 : maxpar Γ' (σ q₀.1 q₀.2) ≤ maxpar Γ' (d.ctx.subst σ) :=
-      maxpar_le_subst_of_holeIn (hlsHole q₀ hq₀)
-    omega
+  have hbound : ∀ {q : Sigma (Hole S α)}, q ∈ d.ls ++ d.ys →
+      maxar Γ' ((rcp' q.1 q.2).subst ρ)
+        < maxpar Γ' (d.ctx.subst fun υ m => (rcp' υ m).subst ρ) := fun {q} hq =>
+    maxar_lt_of_hole d hproper hls hrules hys hsame hfresh hunif (fun _ => rfl) hrule hcar hwf'
+      hpre' hstrat' htot' hq
+  obtain ⟨q₀, hq₀⟩ := List.exists_mem_of_ne_nil _ hls
+  have hpos : 0 < maxpar Γ' (d.ctx.subst fun υ m => (rcp' υ m).subst ρ) :=
+    lt_of_le_of_lt (Nat.zero_le _) (hbound (List.mem_append_left _ hq₀))
   rw [XTotStrat]
   refine maxar_subst_lt_of_holes hpos d.ctx fun q hq => ?_
-  have hle : maxpar Γ' (σ q.1 q.2) ≤ maxpar Γ' (d.ctx.subst σ) := maxpar_le_subst_of_holeIn hq
   rcases List.mem_append.mp (d.mem_pars_of_holeIn hq) with hq' | hq'
-  · rcases List.mem_append.mp hq' with hq' | hq'
-    · -- a rule the step reuses
-      have h1 := htotq q hq'
-      rw [XTotStrat] at h1
-      omega
-    · -- one of the step's own fresh constraints
-      obtain ⟨q', hq'ls, y, hy, hyq'⟩ := d.ysVar q hq'
-      have hσq : σ q.1 q.2 = ρ q.1 (Ys q) := by
-        rw [hσapp q, hsame q (List.mem_append_right _ hq'),
-          hfresh q (List.mem_append_left _ hq'), Term.subst_var]
-      have hded' : XDed (xFactsSyn Γ') (σ q.1 q.2)
-          (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ => q.2))) := by
-        have h1 := hcar (xDed_of_ded (hys q hq'))
-        rw [Term.subst_var] at h1
-        rw [hσq]
-        exact h1
-      -- the deduction uses no fact whose recipe the recipe does not contain
-      have hdedF : XDed {G ∈ xFactsSyn Γ' |
-            (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ (σ q.1 q.2).subterms}
-          (σ q.1 q.2) (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ => q.2))) :=
-        XDed.restrict (fun G hG hsub => Set.mem_sep hG hsub) (Term.self_mem_subterms _) hded'
-      have htotF : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ),
-          (⟨υ, N, u⟩ : XFact S α ι) ∈ {G ∈ xFactsSyn Γ' |
-            (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ (σ q.1 q.2).subterms} →
-            XItem.know N u ∈ Γ' → XTotStrat Γ' N := by
-        intro υ N u hGF hknow
-        refine htot' _ hknow fun hc => ?_
-        refine d.not_mem_subterms_inst (σ := σ) hproper hq ?_
-        rw [← Option.some.inj hc]
-        exact hGF.2
-      -- and the value it deduces is one the reused rule's value already carries
-      have hval₀ : Val.vars (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1))
-          ⊆ Val.vars (Val.isubst (diag μ) (tv q'.1 q'.2)) := by
-        rw [hunif q' hq'ls, Val.vars_isubst_diag μ (fun _ => q.2 : Val S α ι q.1),
-          Val.vars_isubst_diag μ (fun _ => q'.2 : Val S α ι q'.1)]
-        refine imgVars_mono fun z hz => ?_
-        obtain ⟨i, hz⟩ := Set.mem_iUnion.mp hz
-        refine Set.mem_iUnion.mpr ⟨i, ?_⟩
-        have hz' : z ∈ (q.2).varFinset := Finset.mem_coe.mp hz
-        rw [hy, Term.varFinset_var, Finset.mem_singleton] at hz'
-        rw [hz']
-        exact Finset.mem_coe.mpr hyq'
-      have hval : Val.vars (Val.isubst (diag ν)
-            (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1)))
-          ⊆ Val.vars (Val.isubst (diag ν) (Val.isubst (diag μ) (tv q'.1 q'.2))) := by
-        rw [Val.vars_isubst_diag ν (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1)),
-          Val.vars_isubst_diag ν (Val.isubst (diag μ) (tv q'.1 q'.2))]
-        exact imgVars_mono hval₀
-      have hmaxq' : maxpar Γ' (σ q'.1 q'.2) ≤ maxpar Γ' (d.ctx.subst σ) :=
-        maxpar_le_subst_of_holeIn (hlsHole q' hq'ls)
-      rw [maxar]
-      refine (Finset.sup_lt_iff hpos).mpr fun p hp => ?_
-      have h1 := dedLevel_lt_of_xDed hwf' hpre' hstrat' (fun G hG => hG.1) htotF
-        (hruleq q' hq'ls) (htotq q' hq'ls) hdedF hval hp
-      omega
+  · exact hbound hq'
   · -- a fresh variable the recipe does not keep: the step puts a closed term there
-    have h1 : maxar Γ' (σ q.1 q.2) = 0 := by
-      rw [hσapp q, maxar_subst, hzpub q hq']
-      exact Finset.sup_empty
-    omega
+    refine lt_of_le_of_lt (le_of_eq ?_) hpos
+    rw [maxar_subst, hzpub q hq']
+    exact Finset.sup_empty
 
 /-- **Proposition 4.28's `Context-1` case.** The step adds a rule that need not be totally
 stratified; once the pre-resolution phase that follows has reached a pre-resolved system, every

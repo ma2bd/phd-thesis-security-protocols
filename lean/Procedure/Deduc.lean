@@ -244,6 +244,16 @@ theorem XCarriesEqns.trans {ρ ρ' : Subst S α α} {Γ'' : XSystem S α ι} (h 
 
 variable [DecidableEq (Sigma α)]
 
+/-- **Avoiding an equation's binders composes**: the second record leaves them alone, and what the
+first put at the other variables does not name them. -/
+theorem SoAvoids.comp {ρ ρ' : Subst S α α} {Zs : List (Sigma α)} (h : SoAvoids ρ Zs)
+    (h' : SoAvoids ρ' Zs) : SoAvoids (compSo ρ ρ') Zs := by
+  refine ⟨fun p hp => ?_, fun υ y hy p hp => ?_⟩
+  · rw [compSo, h.1 p hp, Term.subst_var, h'.1 p hp]
+  · rw [compSo, Term.varFinset_subst, Finset.mem_biUnion] at hp
+    obtain ⟨q, hq, hp⟩ := hp
+    exact h'.2 q.1 q.2 (h.2 υ y hy q hq) p hp
+
 /-- The identity substitution avoids every binder. -/
 theorem soAvoids_id (Zs : List (Sigma α)) : SoAvoids (Term.idSubst : Subst S α α) Zs :=
   ⟨fun _ _ => rfl, fun υ y hy p hp => by
@@ -332,6 +342,29 @@ theorem XRuleTo.trans (h : XRuleTo Γ Γ' ρ μ) (h' : XRuleTo Γ' Γ'' ρ' μ')
     rfl
   rw [h2] at h1
   exact h1
+
+/-- **And so does every equation**, its two recipes substituted and its binders left alone. -/
+def XEqnTo (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
+  ∀ (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ), XItem.eqn Zs M N ∈ Γ →
+    XItem.eqn Zs (M.subst ρ) (N.subst ρ) ∈ Γ'
+
+theorem xEqnTo_rfl (Γ : XSystem S α ι) : XEqnTo Γ Γ Term.idSubst := by
+  intro Zs τ M N hmem
+  rw [Term.subst_id, Term.subst_id]
+  exact hmem
+
+theorem XEqnTo.trans (h : XEqnTo Γ Γ' ρ) (h' : XEqnTo Γ' Γ'' ρ') :
+    XEqnTo Γ Γ'' (compSo ρ ρ') := by
+  intro Zs τ M N hmem
+  have h1 := h' Zs _ _ (h Zs M N hmem)
+  rw [Term.subst_subst, Term.subst_subst] at h1
+  exact h1
+
+/-- A binder list the old system has, the new one has too. -/
+theorem mem_xBinders_of_xEqnTo (h : XEqnTo Γ Γ' ρ) {Zs : List (Sigma α)}
+    (hZs : Zs ∈ xBinders Γ) : Zs ∈ xBinders Γ' := by
+  obtain ⟨τ, M, N, hmem⟩ := hZs
+  exact ⟨τ, M.subst ρ, N.subst ρ, h Zs M N hmem⟩
 
 /-- It is enough to carry the two kinds of item an environment rule can be. -/
 theorem xRuleTo_of_items
@@ -595,8 +628,13 @@ theorem xRuleTo_carries_of_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ�
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
     (hres : XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v)) :
-    XRuleTo Γ Γ' (oneSubst X M) μ ∧ XCarriesDed Γ Γ' (oneSubst X M) μ :=
-  ⟨xRuleTo_of_resolve hwf hXv hkeep, xCarriesDed_resolve hwf hXv hkeep hres⟩
+    XRuleTo Γ Γ' (oneSubst X M) μ ∧ XCarriesDed Γ Γ' (oneSubst X M) μ ∧
+      XEqnTo Γ Γ' (oneSubst X M) :=
+  ⟨xRuleTo_of_resolve hwf hXv hkeep, xCarriesDed_resolve hwf hXv hkeep hres,
+    fun Zs τ N₁ N₂ hmem => by
+      rcases hkeep _ hmem with hc | hc
+      · exact absurd hc (by simp)
+      · simpa only [XItem.substSo, XItem.substFo] using hc⟩
 
 /-! ### The pre-resolution rules -/
 

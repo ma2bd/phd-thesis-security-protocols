@@ -770,7 +770,7 @@ variables a further pre-resolution step could touch. -/
 theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ')) :
     ∃ ρ μ : Subst S α α, XLevelsOk Γ Γ' ∧ XRecordOk Γ Γ' ρ ∧ XKnowFrom Γ Γ' ρ ∧
-      (XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ) ∧
+      (XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧ XEqnTo Γ Γ' ρ) ∧
       XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ ∧
       (XEqnFrom Γ Γ' ρ ∧ ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs) := by
   classical
