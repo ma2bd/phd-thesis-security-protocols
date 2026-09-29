@@ -1339,4 +1339,53 @@ theorem exists_xPrec_xVnps_of_context (d : Decomp l) {Ys : (q : Sigma (Hole S α
 
 end Context
 
+/-! ## Standard derivations, read as phases
+
+The thesis' standard derivations are those respecting Table 4.3's priority order, whose point (1)
+says a rule fires only on a system saturated by the rules above it. For everything §4.3.5 and §4.4
+ask of standardness that comes to one thing: a main rule is applied to a *pre-resolved* system, and
+the run of pre-resolution rules that follows it goes on until the system is pre-resolved again. That
+is the reading here. The order in full — `Coalesce > Project > Fail`, `Fail > Discard`, and the
+stopping condition — belongs with §4.5's termination, which is the only place that needs it.
+
+`Procedure/Resolved.lean`'s `xPreResolved_iff` is what ties the two readings together: a well-formed
+system is pre-resolved exactly when no pre-resolution rule applies to it. -/
+
+section Standard
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **A standard derivation, phase by phase.** -/
+inductive XStdStar (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
+  | refl (Γ : XSystem S α ι) : XStdStar R Γ Γ
+  | /-- One phase: a main rule on a pre-resolved system, then pre-resolution to the end. -/
+    phase {Γ Δ Θ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
+      (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ) (hres : XPreResolved Λ) :
+      XStdStar R Γ Λ
+
+/-- A system such a derivation passes through: the end of a phase, or a point inside the run of the
+one it is in. -/
+inductive XStdReach (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
+  | phases {Γ Δ : XSystem S α ι} (h : XStdStar R Γ Δ) : XStdReach R Γ Δ
+  | inside {Γ Δ Θ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
+      (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ) : XStdReach R Γ Λ
+
+/-- A standard derivation is a derivation. -/
+theorem XStdStar.toTransStar {Γ Γ' : XSystem S α ι} (h : XStdStar R Γ Γ') :
+    XTransStar R Γ Γ' := by
+  induction h with
+  | refl => exact .refl
+  | phase _ hpre hstep hrun hres ih =>
+    exact (ih.tail (.main hstep)).trans hrun.toTransStar
+
+/-- And so is a point inside one. -/
+theorem XStdReach.toTransStar {Γ Γ' : XSystem S α ι} (h : XStdReach R Γ Γ') :
+    XTransStar R Γ Γ' := by
+  cases h with
+  | phases h => exact h.toTransStar
+  | inside h hpre hstep hrun =>
+    exact ((h.toTransStar).tail (.main hstep)).trans hrun.toTransStar
+
+end Standard
+
 end Procedure
