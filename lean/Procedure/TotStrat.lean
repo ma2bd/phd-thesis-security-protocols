@@ -49,6 +49,17 @@ def XItem.TotStratOk (Γ : XSystem S α ι) : XItem S α ι → Prop
 Proposition 4.26, read on the whole system. -/
 def XTotStratSys (Γ : XSystem S α ι) : Prop := ∀ it ∈ Γ, XItem.TotStratOk Γ it
 
+/-- The recipe an item offers, when it is the one kind of item a `Context-1` step adds. -/
+def XItem.knowRecipe : XItem S α ι → Option ((τ : S.Srt) × Term S α τ)
+  | .know (τ := τ) M _ => some ⟨τ, M⟩
+  | _ => none
+
+/-- **Every environment rule but one is totally stratified**: Proposition 4.26's conclusion while
+the rule the last `Context-1` step created is still in flight. It is named by its recipe,
+which is all the condition reads of it. -/
+def XTotStratBut (Γ : XSystem S α ι) (e : Option ((τ : S.Srt) × Term S α τ)) : Prop :=
+  ∀ it ∈ Γ, XItem.knowRecipe it ≠ e → XItem.TotStratOk Γ it
+
 /-- **On a totally stratified recipe the pre-order is the comparison of the parameter levels**, so
 `⪯` is total there. -/
 theorem xPrec_iff_of_totStrat {Γ : XSystem S α ι} {τ τ' : S.Srt} {M : Term S α τ}
@@ -58,6 +69,36 @@ theorem xPrec_iff_of_totStrat {Γ : XSystem S α ι} {τ τ' : S.Srt} {M : Term 
   have h1 : dedLevel Γ p ≤ maxar Γ M := dedLevel_le_maxar hp
   rw [XTotStrat] at hM
   omega
+
+/-! ### Arities through a context over holes
+
+The recipe a `Context` rule offers is a public context instantiated at its holes, and the holes
+carry terms, which have no decidable equality — so there is no `varFinset` to sum over. What the
+`Context-1` case below needs of such a recipe is two one-sided readings: no hole's image needs more
+parameters than the whole, and a bound on every hole's image bounds the whole. -/
+
+/-- **A hole's image needs no more parameters than the instantiated context.** -/
+theorem maxpar_le_subst_of_holeIn {β : S.Srt → Type} {θ : Subst S β α} {q : Sigma β} :
+    ∀ {τ : S.Srt} {M : Term S β τ}, HoleIn q M → maxpar Γ (θ q.1 q.2) ≤ maxpar Γ (M.subst θ)
+  | _, .var x, h => by
+    rw [holeIn_var] at h
+    subst h
+    exact le_of_eq rfl
+  | _, .app f hf Ms, h => by
+    obtain ⟨i, hi⟩ := (holeIn_app f hf Ms).mp h
+    refine le_trans (maxpar_le_subst_of_holeIn hi) ?_
+    rw [Term.subst_app, maxpar_app]
+    exact Finset.le_sup (f := fun j => maxpar Γ ((Ms j).subst θ)) (Finset.mem_univ i)
+
+/-- **And a bound on every hole's image bounds the instantiated context** — a context with no hole
+being ground, which is where the bound has to be positive. -/
+theorem maxar_subst_lt_of_holes {β : S.Srt → Type} {θ : Subst S β α} {B : ℕ} (hB : 0 < B) :
+    ∀ {τ : S.Srt} (M : Term S β τ), (∀ q : Sigma β, HoleIn q M → maxar Γ (θ q.1 q.2) < B) →
+      maxar Γ (M.subst θ) < B
+  | _, .var x, h => h ⟨_, x⟩ rfl
+  | _, .app f hf Ms, h => by
+    rw [Term.subst_app, maxar_app, Finset.sup_lt_iff hB]
+    exact fun i _ => maxar_subst_lt_of_holes hB (Ms i) fun q hq => h q ⟨i, hq⟩
 
 variable [Kinds S]
 
@@ -143,6 +184,53 @@ theorem xTotStratSys_of_keeps (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLev
     exact (hwf.xRecipeOpen_of_xRule (Or.inr hmem)).2 (Finset.mem_coe.mpr hp)
   | _ => trivial
 
+/-- **The one rule left out is totally stratified too**, and then the whole system is: the items a
+`know` item is not are stratified by themselves. -/
+theorem xTotStratSys_of_but (hwf : XSysWF Γ) {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    (htot : XTotStratBut Γ (some ⟨τ₀, M₀⟩)) (hM₀ : XTotStrat Γ M₀) : XTotStratSys Γ := by
+  classical
+  intro it hit
+  by_cases hc : XItem.knowRecipe it = some (⟨τ₀, M₀⟩ : (τ : S.Srt) × Term S α τ)
+  · cases it with
+    | know N s =>
+      have hc' : (⟨_, N⟩ : (τ : S.Srt) × Term S α τ) = ⟨τ₀, M₀⟩ := Option.some.inj hc
+      rw [Sigma.mk.injEq] at hc'
+      obtain ⟨rfl, hN⟩ := hc'
+      change XTotStrat Γ N
+      rw [eq_of_heq hN]
+      exact hM₀
+    | pub w t => exact totStratOk_pub hwf hit
+    | _ => exact absurd hc (by simp [XItem.knowRecipe])
+  · exact htot it hit hc
+
+/-- An environment rule other than the one left out is totally stratified. -/
+theorem xTotStrat_of_xRule_but (hwf : XSysWF Γ) {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    (htot : XTotStratBut Γ (some ⟨τ₀, M₀⟩)) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (hrule : XRule Γ M t) (hne : (⟨τ, M⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨τ₀, M₀⟩) :
+    XTotStrat Γ M := by
+  rcases hrule with ⟨w, rfl, hmem⟩ | hmem
+  · exact totStratOk_pub hwf hmem
+  · exact htot _ hmem fun hc => hne (Option.some.inj hc)
+
+/-- **Total stratification travels to the next system, exception and all**: the excused recipe is
+substituted like every other. -/
+theorem xTotStratBut_of_keeps (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ')
+    (hrec : XRecordOk Γ Γ' ρ) (hknow : XKnowFrom Γ Γ' ρ)
+    {e : Option ((τ : S.Srt) × Term S α τ)} (htot : XTotStratBut Γ e) :
+    XTotStratBut Γ' (e.map fun q => ⟨q.1, (q.2).subst ρ⟩) := by
+  intro it hit hne
+  cases it with
+  | pub w t => exact totStratOk_pub hwf' hit
+  | know M t =>
+    obtain ⟨M₀, t₀, hmem, rfl⟩ := hknow M t hit
+    refine xTotStrat_subst hwf' hlev hrec (fun p hp =>
+      (hwf.xRecipeOpen_of_xRule (Or.inr hmem)).2 (Finset.mem_coe.mpr hp)) (htot _ hmem ?_)
+    intro hc
+    refine hne ?_
+    rw [← hc]
+    rfl
+  | _ => trivial
+
 /-- **A pre-resolution step keeps the environment rules totally stratified.** -/
 theorem xTotStratSys_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ')) (htot : XTotStratSys Γ) :
@@ -159,6 +247,50 @@ theorem xTotStratSys_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat
     exact xTotStratSys_of_step (xSysWF_of_preStar hwf hrun)
       (xSysWF_of_step (xSysWF_of_preStar hwf hrun) hstep)
       (xStrat_of_preStar hwf hstrat hrun) hstep ih
+
+/-- **A pre-resolution step keeps all but the one rule totally stratified**, and provides the record
+and the unifier that carry its rules and its deductions along. -/
+theorem xTotStratBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
+    (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ')) {e : Option ((τ : S.Srt) × Term S α τ)}
+    (htot : XTotStratBut Γ e) :
+    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧
+      XTotStratBut Γ' (e.map fun q => ⟨q.1, (q.2).subst ρ⟩) := by
+  obtain ⟨ρ, μ, hlev, hrec, hknow, ⟨hrule, hded⟩, -⟩ :=
+    exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
+  exact ⟨ρ, μ, hrule, hded, xTotStratBut_of_keeps hwf hwf' hlev hrec hknow htot⟩
+
+/-- **And so does a whole run of them**, the records and the unifiers composing. -/
+theorem xTotStratBut_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrun : XPreStar Γ Γ') {e : Option ((τ : S.Srt) × Term S α τ)} (htot : XTotStratBut Γ e) :
+    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ ∧
+      XTotStratBut Γ' (e.map fun q => ⟨q.1, (q.2).subst ρ⟩) := by
+  induction hrun with
+  | refl =>
+    refine ⟨Term.idSubst, Term.idSubst, xRuleTo_rfl Γ, xCarriesDed_rfl Γ, ?_⟩
+    have heq : (e.map fun q => (⟨q.1, (q.2).subst Term.idSubst⟩ : (τ : S.Srt) × Term S α τ))
+        = e := by
+      cases e with
+      | none => rfl
+      | some q => simp [Term.subst_id]
+    rw [heq]
+    exact htot
+  | @tail Δ Θ hrun hstep ih =>
+    obtain ⟨ρ, μ, hrule, hded, htot'⟩ := ih
+    obtain ⟨ρ', μ', hrule', hded', htot''⟩ := xTotStratBut_of_step (xSysWF_of_preStar hwf hrun)
+      (xSysWF_of_step (xSysWF_of_preStar hwf hrun) hstep) (xStrat_of_preStar hwf hstrat hrun)
+      hstep htot'
+    refine ⟨compSo ρ ρ', compSo μ μ', hrule.trans hrule', hded.trans hded', ?_⟩
+    have heq : (e.map fun q => (⟨q.1, (q.2).subst ρ⟩ : (τ : S.Srt) × Term S α τ)).map
+        (fun q => (⟨q.1, (q.2).subst ρ'⟩ : (τ : S.Srt) × Term S α τ))
+        = e.map fun q => ⟨q.1, (q.2).subst (compSo ρ ρ')⟩ := by
+      cases e with
+      | none => rfl
+      | some q =>
+        simp only [Option.map_some]
+        rw [Term.subst_subst]
+        rfl
+    rw [← heq]
+    exact htot''
 
 end Keeps
 
@@ -177,6 +309,15 @@ theorem exists_val_of_narrows_know {ρ₀ : ElemRepl S α} {it : XItem S α ι} 
     ∃ t₀ : Val S α ι τ, it = XItem.know M t₀ := by
   cases h with
   | know M h => exact ⟨_, rfl⟩
+
+/-- An item of the system a `Context` step reads travels into the system it produces. -/
+theorem mem_substFo_insert {Γ₁ Γ₂ Δ : XSystem S α ι} {xs : List (Sigma α)} {it : XItem S α ι}
+    (h : it ∈ Γ₁ ++ Γ₂) :
+    XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ := by
+  refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
+  rcases List.mem_append.mp h with h | h
+  · exact List.mem_append_left _ (List.mem_append_left _ h)
+  · exact List.mem_append_right _ h
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
@@ -344,6 +485,70 @@ theorem xTotStratSys_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decom
   · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
     exact absurd heq (by simp)
 
+/-- The one environment rule a `Context-1` block carries is the rule the step derives. -/
+theorem eq_recipe_of_know_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (h : XItem.know M t ∈ d.block₁ (ι := ι) Ys rcp rcp' r) :
+    (⟨τ, M⟩ : (υ : S.Srt) × Term S α υ) = ⟨τ₀, d.ctx.subst rcp'⟩ := by
+  rw [Decomp.block₁] at h
+  rcases List.mem_append.mp h with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+  · rcases List.mem_cons.mp hj with heq | hj
+    · rw [XItem.know.injEq] at heq
+      obtain ⟨rfl, hM, -⟩ := heq
+      rw [eq_of_heq hM]
+    · simp at hj
+
+/-- **Context-1** inserts the one environment rule that need not be totally stratified yet: every
+other rule of the new system is one of the old, its recipe unchanged. -/
+theorem xTotStratBut_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {Γ₁ Γ₂ : XSystem S α ι}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+    (htot : XTotStratSys (Γ₁ ++ Γ₂)) :
+    XTotStratBut (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      (some ⟨τ₀, d.ctx.subst rcp'⟩) := by
+  have hfr : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂) := by
+    intro jt hjt p hp hc
+    obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₁ d jt hjt p hp
+    exact hYnew q (List.mem_append_left _ hq)
+      (Or.inl (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+  have hlev : XLevelsOk (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) :=
+    ⟨fun q => parLevel_insert_substFo (par_eq_none_of_mem_block₁ d) q,
+      fun p hp => le_of_eq (dedLevel_insert_substFo (par_eq_none_of_mem_block₁ d) hfr hp)⟩
+  intro it hit hne
+  cases it with
+  | pub w t => exact totStratOk_pub hwf' hit
+  | know M t =>
+    have hprov : ∃ t₀ : Val S α ι _, XItem.know M t₀ ∈ Γ₁ ++ Γ₂ := by
+      rcases List.mem_append.mp hit with hj | hj
+      · obtain ⟨t₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
+        rcases List.mem_append.mp hj' with hk | hk
+        · rcases List.mem_append.mp hk with hk | hk
+          · exact ⟨t₀, List.mem_append_left _ hk⟩
+          · refine absurd ?_ hne
+            change some (⟨_, M⟩ : (υ : S.Srt) × Term S α υ) = _
+            rw [eq_recipe_of_know_mem_block₁ d hk]
+        · exact ⟨t₀, List.mem_append_right _ hk⟩
+      · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+        exact absurd heq (by simp)
+    obtain ⟨t₀, hmem⟩ := hprov
+    have h2 := xTotStrat_subst hwf' hlev (xRecordOk_idSubst hwf hlev)
+      (fun p hp => (hwf.xRecipeOpen_of_xRule (Or.inr hmem)).2 (Finset.mem_coe.mpr hp))
+      (htot _ hmem)
+    rw [Term.subst_id] at h2
+    exact h2
+  | _ => trivial
+
 /-- **Narrowing** replaces a term inside the values, and leaves every recipe alone. -/
 theorem xTotStratSys_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
     (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') (hwf : XSysWF Γ)
@@ -423,78 +628,252 @@ variable [Kinds S]
 /-- **Every variable of a deduction's recipe** is a variable of the recipe of a rule it uses — whose
 variables are among the recipe's own — or the variable of a constraint it uses, whose value the
 deduced value contains. -/
-theorem varFinset_of_xDed :
-    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
-      ∀ p ∈ M.varFinset,
-        (∃ (υ : S.Srt) (N : Term S α υ) (s : Val S α ι υ), XRule Γ N s ∧ p ∈ N.varFinset ∧
-            N.varFinset ⊆ M.varFinset) ∨
-          ∃ s : Val S α ι p.1, XItem.ded p.2 s ∈ Γ ∧ Val.vars s ⊆ Val.vars t := by
+theorem exists_fact_of_xDed {F : Set (XFact S α ι)} :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t → ∀ p ∈ M.varFinset,
+      ∃ G ∈ F, p ∈ (G.2.1).varFinset ∧ (G.2.1).varFinset ⊆ M.varFinset ∧
+        Val.vars G.2.2 ⊆ Val.vars t := by
   intro τ M t h
   induction h with
-  | @fact υ N u hmem =>
-    intro p hp
-    rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hw⟩ | hk | ⟨X, rfl, hX⟩
-    · exact Or.inl ⟨υ, Term.var w, u, Or.inl ⟨w, rfl, hw⟩, hp, subset_rfl⟩
-    · exact Or.inl ⟨υ, N, u, Or.inr hk, hp, subset_rfl⟩
-    · refine Or.inr ?_
-      rw [Term.varFinset_var, Finset.mem_singleton] at hp
-      subst hp
-      exact ⟨u, hX, subset_rfl⟩
+  | @fact υ N u hmem => exact fun p hp => ⟨⟨υ, N, u⟩, hmem, hp, subset_rfl, subset_rfl⟩
   | @app υ f hf hpub Ms ts hded ih =>
     intro p hp
     rw [Term.varFinset_app, Finset.mem_biUnion] at hp
     obtain ⟨i, -, hp⟩ := hp
-    rcases ih i p hp with ⟨ω, N, s, hrule, hpN, hsub⟩ | ⟨s, hmem, hsub⟩
-    · refine Or.inl ⟨ω, N, s, hrule, hpN, fun q hq => ?_⟩
-      rw [Term.varFinset_app, Finset.mem_biUnion]
+    obtain ⟨G, hG, hpG, hsub, hval⟩ := ih i p hp
+    refine ⟨G, hG, hpG, fun q hq => ?_, fun q hq => ?_⟩
+    · rw [Term.varFinset_app, Finset.mem_biUnion]
       exact ⟨i, Finset.mem_univ i, hsub hq⟩
-    · refine Or.inr ⟨s, hmem, fun q hq => ?_⟩
-      rw [Val.vars_app]
-      exact Set.mem_iUnion.mpr ⟨i, hsub hq⟩
+    · rw [Val.vars_app]
+      exact Set.mem_iUnion.mpr ⟨i, hval hq⟩
 
-/-- **The heart of Proposition 4.26's `Context-1` case.** In a pre-resolved stratified system all of
-whose rules are totally stratified, a recipe that deduces a value the value of one rule `M₀ ⊩ t₀`
-already carries has every variable's arity below the parameters of the recipe and of `M₀` together:
-a variable of the recipe belongs to a rule it uses, whose total stratification bounds it, or to a
-constraint — and then, the system being pre-resolved, that constraint is the one Definition 4.6 puts
-below `M₀`. -/
-theorem dedLevel_lt_of_xDed [Nonempty ι] (hpre : XPreResolved Γ)
-    (hstrat : XStrat Γ) (htot : XTotStratSys Γ) {τ₀ : S.Srt} {M₀ : Term S α τ₀}
-    {t₀ : Val S α ι τ₀} (hrule₀ : XRule Γ M₀ t₀) {τ : S.Srt} {M : Term S α τ}
-    {t : Val S α ι τ} (hded : XDed (xFactsSyn Γ) M t) (hval : Val.vars t ⊆ Val.vars t₀)
-    {p : Sigma α} (hp : p ∈ M.varFinset) :
+/-- **The heart of Proposition 4.26's `Context-1` case.** In a pre-resolved stratified system, a
+recipe that deduces — from facts whose environment rules are totally stratified — a value the value
+of one rule `M₀ ⊩ t₀` already carries has every variable's arity below the parameters of the recipe
+and of `M₀` together: a variable of the recipe belongs to a fact it uses, whose total stratification
+bounds it, or to a constraint — and then, the system being pre-resolved, that constraint is the one
+Definition 4.6 puts below `M₀`.
+
+The facts are a *subset* of the system's, because the `Context-1` case reads the recipe of the rule
+the step has just added, which is the one rule not yet known to be totally stratified: the deduction
+it bounds is the one that rule takes no part in (`XDed.restrict`). -/
+theorem dedLevel_lt_of_xDed [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+    (hstrat : XStrat Γ) {F : Set (XFact S α ι)} (hF : F ⊆ xFactsSyn Γ)
+    (htot : ∀ (υ : S.Srt) (N : Term S α υ) (s : Val S α ι υ), (⟨υ, N, s⟩ : XFact S α ι) ∈ F →
+      XItem.know N s ∈ Γ → XTotStrat Γ N)
+    {τ₀ : S.Srt} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀} (hrule₀ : XRule Γ M₀ t₀)
+    (htot₀ : XTotStrat Γ M₀) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (hded : XDed F M t)
+    (hval : Val.vars t ⊆ Val.vars t₀) {p : Sigma α} (hp : p ∈ M.varFinset) :
     dedLevel Γ p < max (maxpar Γ M) (maxpar Γ M₀) := by
   classical
-  rcases varFinset_of_xDed hded p hp with ⟨υ, N, s, hrule, hpN, hsub⟩ | ⟨s, hmem, hsub⟩
-  · -- a variable of a rule the deduction uses
-    have h1 : dedLevel Γ p ≤ maxar Γ N := dedLevel_le_maxar hpN
-    have h2 : XTotStrat Γ N := xTotStrat_of_xRule htot hrule
-    have h3 : maxpar Γ N ≤ maxpar Γ M := Finset.sup_mono hsub
-    rw [XTotStrat] at h2
-    have h4 : maxpar Γ M ≤ max (maxpar Γ M) (maxpar Γ M₀) := le_max_left _ _
+  obtain ⟨⟨υ, N, s⟩, hG, hpG, hsub, hvalG⟩ := exists_fact_of_xDed hded p hp
+  have hbound : XTotStrat Γ N → dedLevel Γ p < max (maxpar Γ M) (maxpar Γ M₀) := by
+    intro hN
+    have h1 : dedLevel Γ p ≤ maxar Γ N := dedLevel_le_maxar hpG
+    have h2 : maxpar Γ N ≤ maxpar Γ M := Finset.sup_mono hsub
+    have h3 : maxpar Γ M ≤ max (maxpar Γ M) (maxpar Γ M₀) := le_max_left _ _
+    rw [XTotStrat] at hN
     omega
+  rcases mem_xFactsSyn_iff.mp (hF hG) with ⟨w, rfl, hw⟩ | hk | ⟨X, rfl, hX⟩
+  · -- a parameter the frame publishes, which no constraint's variable is
+    exact hbound (totStratOk_pub hwf hw)
+  · -- a variable of an environment rule the deduction uses
+    exact hbound (htot υ N s hG hk)
   · -- the variable of a constraint it uses, which the rule's value already carries
-    obtain ⟨x, hx⟩ := hpre.varRhs _ hmem
+    rw [Term.varFinset_var, Finset.mem_singleton] at hpG
+    dsimp only at hpG
+    subst hpG
+    obtain ⟨x, hx⟩ := hpre.varRhs _ hX
     subst hx
-    have hxs : (⟨p.1, x⟩ : Sigma α) ∈ Val.vars t₀ := by
-      refine hval (hsub ?_)
+    have hxs : (⟨υ, x⟩ : Sigma α) ∈ Val.vars t₀ := by
+      refine hval (hvalG ?_)
       exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
         rw [Term.varFinset_var]
         exact Finset.mem_coe.mpr (Finset.mem_singleton_self _)⟩
     obtain ⟨Z, hZcov, hZdisj⟩ := (xRuleOk_of_xRule hstrat hrule₀).2 _ hxs
     obtain ⟨jt, hjt, hjd, hjcov⟩ := hZcov
     obtain ⟨sZ, rfl⟩ := exists_val_of_dedVar hjd
-    have hjcov' : (⟨p.1, x⟩ : Sigma α) ∈ Val.vars sZ := hjcov
-    have hpZ : p = Z := eq_of_covers_of_preResolved hpre hmem hjt hjcov'
+    have hjcov' : (⟨υ, x⟩ : Sigma α) ∈ Val.vars sZ := hjcov
+    have hpZ : (⟨υ, X⟩ : Sigma α) = Z := eq_of_covers_of_preResolved hpre hX hjt hjcov'
     have h5 : maxpar Γ M₀ ≤ max (maxpar Γ M) (maxpar Γ M₀) := le_max_right _ _
-    have h6 : XTotStrat Γ M₀ := xTotStrat_of_xRule htot hrule₀
-    rw [XTotStrat] at h6
+    rw [XTotStrat] at htot₀
     rcases hZdisj with hin | hlt
-    · have h7 : dedLevel Γ p ≤ maxar Γ M₀ := dedLevel_le_maxar (hpZ ▸ hin)
+    · have h7 : dedLevel Γ (⟨υ, X⟩ : Sigma α) ≤ maxar Γ M₀ := dedLevel_le_maxar (hpZ ▸ hin)
       omega
     · rw [← hpZ] at hlt
       omega
 
 end Ded
+
+/-! ## The rule a `Context-1` step derives
+
+Once the pre-resolution phase that follows has finished, the rule the step added is totally
+stratified too — which is the whole of Proposition 4.26. Its recipe is the decomposition's context
+instantiated, so it is enough to bound each hole's image: at the `lᵢ` the image is the recipe of a
+rule the step reused, totally stratified by the induction; at the `z_j` it is a closed public term;
+and at the `yᵢ`
+it is whatever the phase built for the fresh constraint `Yᵢ ⊩ yᵢ`, which `dedLevel_lt_of_xDed`
+bounds — the rule the step derives taking no part in that deduction, being too large to sit inside
+its recipe (`Decomp.not_mem_subterms_inst`, `XDed.restrict`).
+
+The `lᵢ` also carry the one thing the thesis leaves out: a recipe with no parameter at all is *not*
+totally stratified, so the step has to reuse at least one rule — `n ≥ 1` in the thesis' notation,
+which its `maxpar(N₁,…,Nₘ,M₁σ,…,Mₙσ)` presupposes. -/
+
+section Context
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ Γ' : XSystem S α ι}
+  {ρ ν μ : Subst S α α}
+
+/-- **The rule a `Context-1` step derives is totally stratified once the phase has finished.** -/
+theorem xTotStrat_inst_of_carries {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hls : d.ls ≠ [])
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (Val.isubst (diag μ) (tv q.1 q.2)))
+    (hys : ∀ q ∈ d.ys, XItem.ded (Ys q) (Val.isubst (diag μ) (fun _ => q.2)) ∈ Γ)
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hzpub : ∀ q ∈ d.zs, (rcp' q.1 q.2).varFinset = ∅)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hrule : XRuleTo Γ Γ' ρ ν) (hcar : XCarriesDed Γ Γ' ρ ν) (hwf' : XSysWF Γ')
+    (hpre' : XPreResolved Γ') (hstrat' : XStrat Γ')
+    (htot' : XTotStratBut Γ' (some ⟨τ₀, (d.ctx.subst rcp').subst ρ⟩)) :
+    XTotStrat Γ' ((d.ctx.subst rcp').subst ρ) := by
+  classical
+  have hinst : (d.ctx.subst rcp').subst ρ = d.ctx.subst fun υ m => (rcp' υ m).subst ρ :=
+    Term.subst_subst _ _ _
+  rw [hinst] at htot' ⊢
+  set σ : Subst S (Hole S α) α := fun υ m => (rcp' υ m).subst ρ with hσdef
+  have hσapp : ∀ q : Sigma (Hole S α), σ q.1 q.2 = (rcp' q.1 q.2).subst ρ := fun _ => rfl
+  -- the rule the step derives is too large to be a hole's image
+  have hnotinst : ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
+      (⟨q.1, σ q.1 q.2⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨τ₀, d.ctx.subst σ⟩ := by
+    intro q hq hc
+    refine d.not_mem_subterms_inst (σ := σ) hproper hq ?_
+    rw [← hc]
+    exact Term.self_mem_subterms _
+  -- the rules the step reuses travel, and are totally stratified
+  have hruleq : ∀ q ∈ d.ls, XRule Γ' (σ q.1 q.2)
+      (Val.isubst (diag ν) (Val.isubst (diag μ) (tv q.1 q.2))) := by
+    intro q hq
+    have h1 := hrule _ _ (hrules q hq)
+    rw [hσapp q, hsame q (List.mem_append_left _ hq)]
+    exact h1
+  have hlsHole : ∀ q ∈ d.ls, HoleIn q d.ctx := fun q hq =>
+    d.holeIn_of_mem_pars (List.mem_append_left _ (List.mem_append_left _ hq))
+  have htotq : ∀ q ∈ d.ls, XTotStrat Γ' (σ q.1 q.2) := fun q hq =>
+    xTotStrat_of_xRule_but hwf' htot' (hruleq q hq) (hnotinst q (hlsHole q hq))
+  -- so the recipe needs a parameter, which is what the `lᵢ` are there for
+  have hpos : 0 < maxpar Γ' (d.ctx.subst σ) := by
+    obtain ⟨q₀, hq₀⟩ := List.exists_mem_of_ne_nil _ hls
+    have h1 := htotq q₀ hq₀
+    rw [XTotStrat] at h1
+    have h2 : maxpar Γ' (σ q₀.1 q₀.2) ≤ maxpar Γ' (d.ctx.subst σ) :=
+      maxpar_le_subst_of_holeIn (hlsHole q₀ hq₀)
+    omega
+  rw [XTotStrat]
+  refine maxar_subst_lt_of_holes hpos d.ctx fun q hq => ?_
+  have hle : maxpar Γ' (σ q.1 q.2) ≤ maxpar Γ' (d.ctx.subst σ) := maxpar_le_subst_of_holeIn hq
+  rcases List.mem_append.mp (d.mem_pars_of_holeIn hq) with hq' | hq'
+  · rcases List.mem_append.mp hq' with hq' | hq'
+    · -- a rule the step reuses
+      have h1 := htotq q hq'
+      rw [XTotStrat] at h1
+      omega
+    · -- one of the step's own fresh constraints
+      obtain ⟨q', hq'ls, y, hy, hyq'⟩ := d.ysVar q hq'
+      have hσq : σ q.1 q.2 = ρ q.1 (Ys q) := by
+        rw [hσapp q, hsame q (List.mem_append_right _ hq'),
+          hfresh q (List.mem_append_left _ hq'), Term.subst_var]
+      have hded' : XDed (xFactsSyn Γ') (σ q.1 q.2)
+          (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ => q.2))) := by
+        have h1 := hcar (xDed_of_ded (hys q hq'))
+        rw [Term.subst_var] at h1
+        rw [hσq]
+        exact h1
+      -- the deduction uses no fact whose recipe the recipe does not contain
+      have hdedF : XDed {G ∈ xFactsSyn Γ' |
+            (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ (σ q.1 q.2).subterms}
+          (σ q.1 q.2) (Val.isubst (diag ν) (Val.isubst (diag μ) (fun _ => q.2))) :=
+        XDed.restrict (fun G hG hsub => Set.mem_sep hG hsub) (Term.self_mem_subterms _) hded'
+      have htotF : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ),
+          (⟨υ, N, u⟩ : XFact S α ι) ∈ {G ∈ xFactsSyn Γ' |
+            (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ (σ q.1 q.2).subterms} →
+            XItem.know N u ∈ Γ' → XTotStrat Γ' N := by
+        intro υ N u hGF hknow
+        refine htot' _ hknow fun hc => ?_
+        refine d.not_mem_subterms_inst (σ := σ) hproper hq ?_
+        rw [← Option.some.inj hc]
+        exact hGF.2
+      -- and the value it deduces is one the reused rule's value already carries
+      have hval₀ : Val.vars (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1))
+          ⊆ Val.vars (Val.isubst (diag μ) (tv q'.1 q'.2)) := by
+        rw [hunif q' hq'ls, Val.vars_isubst_diag μ (fun _ => q.2 : Val S α ι q.1),
+          Val.vars_isubst_diag μ (fun _ => q'.2 : Val S α ι q'.1)]
+        refine imgVars_mono fun z hz => ?_
+        obtain ⟨i, hz⟩ := Set.mem_iUnion.mp hz
+        refine Set.mem_iUnion.mpr ⟨i, ?_⟩
+        have hz' : z ∈ (q.2).varFinset := Finset.mem_coe.mp hz
+        rw [hy, Term.varFinset_var, Finset.mem_singleton] at hz'
+        rw [hz']
+        exact Finset.mem_coe.mpr hyq'
+      have hval : Val.vars (Val.isubst (diag ν)
+            (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1)))
+          ⊆ Val.vars (Val.isubst (diag ν) (Val.isubst (diag μ) (tv q'.1 q'.2))) := by
+        rw [Val.vars_isubst_diag ν (Val.isubst (diag μ) (fun _ => q.2 : Val S α ι q.1)),
+          Val.vars_isubst_diag ν (Val.isubst (diag μ) (tv q'.1 q'.2))]
+        exact imgVars_mono hval₀
+      have hmaxq' : maxpar Γ' (σ q'.1 q'.2) ≤ maxpar Γ' (d.ctx.subst σ) :=
+        maxpar_le_subst_of_holeIn (hlsHole q' hq'ls)
+      rw [maxar]
+      refine (Finset.sup_lt_iff hpos).mpr fun p hp => ?_
+      have h1 := dedLevel_lt_of_xDed hwf' hpre' hstrat' (fun G hG => hG.1) htotF
+        (hruleq q' hq'ls) (htotq q' hq'ls) hdedF hval hp
+      omega
+  · -- a fresh variable the recipe does not keep: the step puts a closed term there
+    have h1 : maxar Γ' (σ q.1 q.2) = 0 := by
+      rw [hσapp q, maxar_subst, hzpub q hq']
+      exact Finset.sup_empty
+    omega
+
+/-- **Proposition 4.26's `Context-1` case.** The step adds a rule that need not be totally
+stratified; once the pre-resolution phase that follows has reached a pre-resolved system, every
+environment rule there is totally stratified again — the added one included. -/
+theorem xTotStratSys_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Γ₁ Γ₂ Θ : XSystem S α ι}
+    {xs : List (Sigma α)} (hls : d.ls ≠ [])
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hzpub : ∀ q ∈ d.zs, (rcp' q.1 q.2).varFinset = ∅)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+    (hwf₂ : XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat₂ : XStrat (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+    (hrun : XPreStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Θ)
+    (hpre : XPreResolved Θ) : XTotStratSys Θ := by
+  obtain ⟨ρ, ν, hrule, hcar, htot'⟩ :=
+    xTotStratBut_of_preStar hwf₂ hstrat₂ hrun (xTotStratBut_context₁ d hYnew hwf hwf₂ htot)
+  simp only [Option.map_some] at htot'
+  refine xTotStratSys_of_but (xSysWF_of_preStar hwf₂ hrun) htot' ?_
+  refine xTotStrat_inst_of_carries d hproper hls (fun q hq => ?_) (fun q hq => ?_) hsame hfresh
+    hzpub hunif hrule hcar (xSysWF_of_preStar hwf₂ hrun) hpre
+    (xStrat_of_preStar hwf₂ hstrat₂ hrun) htot'
+  · -- the rules the step reuses are rules of the system it produces
+    rcases hrules q hq with ⟨w, hw, hmem⟩ | hmem
+    · exact Or.inl ⟨w, hw, mem_substFo_insert hmem⟩
+    · exact Or.inr (mem_substFo_insert hmem)
+  · -- and its fresh constraints are constraints there
+    refine List.mem_append_left _ (List.mem_map.mpr
+      ⟨XItem.ded (Ys q) (fun _ => q.2), ?_, rfl⟩)
+    refine List.mem_append_left _ (List.mem_append_right _ ?_)
+    rw [Decomp.block₁]
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩))
+
+end Context
+
 
 end Procedure
