@@ -1386,4 +1386,157 @@ theorem xStrat_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
 
 end Constrain
 
+/-! ## Narrowing
+
+The replacement leaves the constraints alone — that is Proposition 4.16 — so the covering is
+untouched; and the variables it does introduce are the rule's right-hand side's, which the unifier
+sends inside the variables of the term it replaced, and those the old rule already carried. No
+recipe and no level moves. -/
+
+section Narrowing
+
+theorem exists_mem_of_forall₂_left {β γ : Type*} {R : β → γ → Prop} :
+    ∀ {as : List β} {bs : List γ}, List.Forall₂ R as bs → ∀ {a : β}, a ∈ as → ∃ b ∈ bs, R a b
+  | _, _, .nil, a, ha => absurd ha (by simp)
+  | _, _, .cons hhd htl, a, ha => by
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact ⟨_, List.mem_cons_self .., hhd⟩
+    · obtain ⟨b, hb, hR⟩ := exists_mem_of_forall₂_left htl ha
+      exact ⟨b, List.mem_cons_of_mem _ hb, hR⟩
+
+theorem exists_mem_of_forall₂_right {β γ : Type*} {R : β → γ → Prop} :
+    ∀ {as : List β} {bs : List γ}, List.Forall₂ R as bs → ∀ {b : γ}, b ∈ bs → ∃ a ∈ as, R a b
+  | _, _, .nil, b, hb => absurd hb (by simp)
+  | _, _, .cons hhd htl, b, hb => by
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact ⟨_, List.mem_cons_self .., hhd⟩
+    · obtain ⟨a, ha, hR⟩ := exists_mem_of_forall₂_right htl hb
+      exact ⟨a, List.mem_cons_of_mem _ ha, hR⟩
+
+variable [DecidableEq (Sigma α)] {ρ : ElemRepl S α} {μ : Subst S α α}
+  {xs : List (Sigma α)} {l : Term S α (S.resSort ρ.head)}
+
+/-- **Narrowing keeps a system stratified.** -/
+theorem xStrat_narrowing {Γ Γ' : XSystem S α ι}
+    (hrvars : ρ.target.varFinset ⊆ l.varFinset)
+    (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
+    (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
+    (hnorm₀ : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+        ∉ (t i).subterms)
+    (hok : XNpsOk Γ) (h : XStrat Γ) :
+    XStrat (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
+  classical
+  -- the replacement changes no constraint's term: Proposition 4.16
+  have hcovitem : ∀ it ∈ Γ, ∀ jt : XItem S α ι, XItem.Narrows ρ it jt →
+      XItem.covered jt = XItem.covered it := by
+    intro it hit jt hnarrow
+    cases hnarrow with
+    | ded X hrep =>
+      have ht : _ = _ := funext fun i =>
+        eq_of_synReplaces (hrep i) (not_mem_subterms_of_ded hok hnorm₀ hit i)
+      change Val.vars _ = Val.vars _
+      rw [ht]
+    | _ => rfl
+  -- the blocks the rule adds publish nothing and introduce nothing
+  have hNpar : ∀ jt ∈ xNorms (ι := ι) ρ, XItem.par jt = none := by
+    intro jt hjt
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    rfl
+  have hNded : ∀ (p : Sigma α), ∀ jt ∈ xNorms (ι := ι) ρ,
+      XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+    intro p jt hjt
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩
+  have hRecpar : ∀ jt ∈ xRecordsFo (ι := ι) xs μ, XItem.par jt = none := by
+    intro jt hjt
+    obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+    rfl
+  have hRecded : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo (ι := ι) xs μ,
+      XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+    intro p jt hjt
+    obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩
+  have hsel : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
+      XItem.dedVar it = XItem.dedVar jt) Γ Γ' :=
+    hnar.imp fun _ _ hit => ⟨(XItem.par_narrows hit).symm, (XItem.dedVar_narrows hit).symm⟩
+  -- so the levels of the new system are those of the old
+  have hparlev : ∀ q : Sigma α,
+      parLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) q = parLevel Γ q := by
+    intro q
+    have h1 : parLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo (ι := ι) xs μ) q
+        = parLevel (xSubstFo μ (Γ' ++ xNorms ρ)) q := by
+      have h2 := parLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) hRecpar
+        (xSubstFo μ (Γ' ++ xNorms ρ)) [] q
+      simpa using h2
+    have h3 : parLevel (xSubstFo μ (Γ' ++ xNorms ρ)) q = parLevel (Γ' ++ xNorms ρ) q :=
+      parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1)
+        (forall₂_substFo μ (Γ' ++ xNorms ρ))) q
+    have h4 : parLevel (Γ' ++ xNorms (ι := ι) ρ) q = parLevel Γ' q := by
+      have h5 := parLevel_insert_block (Δ := xNorms (ι := ι) ρ) hNpar Γ' [] q
+      simpa using h5
+    rw [h1, h3, h4, parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hsel) q]
+  have hmaxeq : ∀ {υ : S.Srt} (N : Term S α υ),
+      maxpar (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) N = maxpar Γ N :=
+    fun N => Finset.sup_congr rfl fun q _ => hparlev q
+  have hdedlev : ∀ p : Sigma α,
+      dedLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) p = dedLevel Γ p := by
+    intro p
+    have h1 : dedLevel (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo (ι := ι) xs μ) p
+        = dedLevel (xSubstFo μ (Γ' ++ xNorms ρ)) p := by
+      have h2 := dedLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) (hRecded p)
+        (xSubstFo μ (Γ' ++ xNorms ρ)) []
+      simpa using h2
+    have h3 : dedLevel (xSubstFo μ (Γ' ++ xNorms ρ)) p = dedLevel (Γ' ++ xNorms ρ) p :=
+      dedLevel_forall₂ (forall₂_substFo μ (Γ' ++ xNorms ρ)) p
+    have h4 : dedLevel (Γ' ++ xNorms (ι := ι) ρ) p = dedLevel Γ' p := by
+      have h5 := dedLevel_insert_block (Δ := xNorms (ι := ι) ρ) (hNded p) Γ' []
+      simpa using h5
+    rw [h1, h3, h4, dedLevel_forall₂ hsel p]
+  have hparseq : xPars (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) = xPars Γ := by
+    rw [xPars_append_none hRecpar, xPars_substFo, xPars_append_none hNpar, xPars_forall₂ hnar]
+  -- the condition, rule by rule
+  have hmain : ∀ {υ : S.Srt} (M₀ : Term S α υ) (s₀ s₀' : Val S α ι υ),
+      (∀ i, SynReplaces ρ (s₀ i) (s₀' i)) → XRuleOk Γ M₀ s₀ →
+      XRuleOk (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) M₀ (Val.isubst (diag μ) s₀') := by
+    intro υ M₀ s₀ s₀' hrep hr
+    refine ⟨fun y hy => hparseq ▸ hr.1 y hy, fun z hz => ?_⟩
+    rw [Val.vars_isubst_diag] at hz
+    have hz' : z ∈ imgVars μ (Val.vars s₀) :=
+      imgVars_vars_synReplaces (l := l) hrep hrvars hunif hz
+    obtain ⟨y, hy, hzy⟩ := Set.mem_iUnion₂.mp hz'
+    obtain ⟨p, hcov, hdisj⟩ := hr.2 y hy
+    refine ⟨p, ?_, ?_⟩
+    · -- the covering constraint survives, asking for the same value
+      obtain ⟨kt, hkt, hd, hyk⟩ := hcov
+      obtain ⟨kt', hkt', hnarrowk⟩ := exists_mem_of_forall₂_left hnar hkt
+      refine ⟨XItem.substFo μ kt', ?_, ?_, ?_⟩
+      · exact List.mem_append_left _ (List.mem_map.mpr ⟨kt',
+          List.mem_append_left _ hkt', rfl⟩)
+      · rw [XItem.dedVar_substFo, XItem.dedVar_narrows hnarrowk]
+        exact hd
+      · rw [XItem.covered_substFo, hcovitem kt hkt kt' hnarrowk]
+        exact Set.mem_iUnion₂.mpr ⟨y, hyk, hzy⟩
+    · rcases hdisj with hd | hd
+      · exact Or.inl hd
+      · refine Or.inr ?_
+        rw [hdedlev p, hmaxeq M₀]
+        exact hd
+  -- every item of the new system is a narrowed one, a normalisation condition, or a record
+  intro nt hnt
+  rcases List.mem_append.mp hnt with hn | hn
+  · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hn
+    rcases List.mem_append.mp hjt with hj | hj
+    · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hj
+      cases hnarrow with
+      | pub w hrep => exact hmain (Term.var w) _ _ hrep (h _ hit)
+      | know M₀ hrep => exact hmain M₀ _ _ hrep (h _ hit)
+      | _ => trivial
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
+      trivial
+  · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hn
+    trivial
+
+end Narrowing
+
 end Procedure
