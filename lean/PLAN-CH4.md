@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-two files, ~21,900 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-two files, ~22,300 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -306,12 +306,23 @@ by hole off the decomposition. **And `prop:total_strat_equations` (Proposition 4
 (finding 39), `Relate`'s rests on its constraint deducing the matched rule's own value, and the two
 `Context` rules' on the hole bound of Proposition 4.28, read at the equation's free variables.
 
+**Corollary 4.27 (`cor:appl_narrowing`) is done too**, in the same two conclusions as the other
+`cor:appl_*`: nothing the system leaves unresolved after a `Narrowing` step and the run that follows
+is more than an instance of a subterm of the arguments the step recorded — the redex is an
+application, so no replacement reaches a pre-resolved system's constraints, and what the unifier put
+there is *strictly* smaller than the two terms it unified — and every variable a further step could
+touch lies below the recipe of any rule whose value held the redex. Its two premises are §4.1's
+conventions again (finding 37): the rewrite rule's own variables are fresh for the system, and the
+unifier creates no variables.
+
 What is left of stage 4: **the capstone for both propositions** — the induction over a standard
 derivation's phases, which is bookkeeping *except* that it needs the `d.ls ≠ []` premise of
 Proposition 4.28 to hold at every `Context-1` step of the derivation, and that is the modelling
-question finding 38 leaves open; **`cor:appl_narrowing`** (Corollary 4.27), the one `cor:appl_*` not
-yet formalised; **Lemma 4.20's second half**; and the **`XMarked` preservation**. The rest can be
-stated in the thesis' own terms:
+question finding 38 leaves open; the **third part of Corollary 4.27** (the `k₁`/`Φ₁` refinement,
+which says *which* rules a constraint's deduction can have used — a statement about solutions, so it
+belongs with §4.4's measure, as the corresponding parts of Corollaries 4.25 and 4.26 do);
+**Lemma 4.20's second half**; and the **`XMarked` preservation**. The rest can be stated in the
+thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -695,7 +706,10 @@ Continuing the list of "What the prototype settled" above.
    pre-resolvedness of the system the step builds, before the unifier, is a small lemma of its own:
    the constraints it inserts ask for the decomposition's variable *holes*, which are distinct
    because holes are terms here and the decomposition lists them once, and fresh by the first
-   convention.
+   convention. The same two premises are now on `Narrowing` as well, for the same reason:
+   Corollary 4.27 reads a variable the unifier touched as a variable of the redex — hence of the
+   value of any rule that held it — or of the rewrite rule's left-hand side, which the system does
+   not mention.
 
 38. **Proposition 4.28's `Context-1` case needs the occurs-check a second time, and it needs
    `n ≥ 1`.** The thesis' proof reads the recipe the step offers as `M'σ = C[N₁,…,Nₘ,X₁,…,X_r,
