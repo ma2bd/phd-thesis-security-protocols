@@ -162,4 +162,134 @@ theorem xTotStratSys_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat
 
 end Keeps
 
+/-! ## The rules that substitute no recipe
+
+`Relate`, `Discard`, `Constrain`, `Context-2` and `Narrowing` leave every recipe as it was; all that
+has to be checked of them is that no old constraint gains arity and no parameter moves. -/
+
+section MainRules
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι} {μ : Subst S α α}
+  {xs : List (Sigma α)}
+
+/-- Total stratification travels through a rule that substitutes no recipe. -/
+theorem xTotStratSys_of_id (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ')
+    (hknow : XKnowFrom Γ Γ' Term.idSubst) (htot : XTotStratSys Γ) : XTotStratSys Γ' :=
+  xTotStratSys_of_keeps hwf hwf' hlev (xRecordOk_idSubst hwf hlev) hknow htot
+
+/-- **Relate** appends a constraint, an equation and a normalisation condition. -/
+theorem xTotStratSys_relate {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
+    (hwf : XSysWF Γ)
+    (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+    (htot : XTotStratSys Γ) :
+    XTotStratSys (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+  have hpar : ∀ jt ∈ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
+      XItem.par jt = none := by
+    intro jt hjt
+    rcases List.mem_cons.mp hjt with rfl | hjt
+    · rfl
+    · rcases List.mem_cons.mp hjt with rfl | hjt
+      · rfl
+      · rcases List.mem_cons.mp hjt with rfl | hjt
+        · rfl
+        · exact absurd hjt (by simp)
+  refine xTotStratSys_of_id hwf hwf' ⟨fun q => ?_, fun p hp => ?_⟩ (fun M t hmem => ?_) htot
+  · have h1 := parLevel_insert_block hpar Γ [] q
+    simpa using h1
+  · exact le_of_eq (dedLevel_append_of_mem Γ _ p hp)
+  · rcases List.mem_append.mp hmem with hj | hj
+    · exact ⟨M, t, hj, by rw [Term.subst_id]⟩
+    · rcases List.mem_cons.mp hj with heq | hj
+      · exact absurd heq (by simp)
+      · rcases List.mem_cons.mp hj with heq | hj
+        · exact absurd heq (by simp)
+        · rcases List.mem_cons.mp hj with heq | hj
+          · exact absurd heq (by simp)
+          · exact absurd hj (by simp)
+
+/-- **Discard** replaces an environment rule by the equation between the two recipes. -/
+theorem xTotStratSys_discard {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+    {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ XItem.know M t :: Γ₂))
+    (hwf' : XSysWF (Γ₁ ++ XItem.eqn [] N M :: Γ₂))
+    (htot : XTotStratSys (Γ₁ ++ XItem.know M t :: Γ₂)) :
+    XTotStratSys (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
+  have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
+    (it' := XItem.eqn [] N M) rfl rfl
+  refine xTotStratSys_of_id hwf hwf'
+    ⟨fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hf) q,
+      fun p _ => le_of_eq (dedLevel_forall₂ hf p)⟩ (fun M' t' hmem => ?_) htot
+  rcases List.mem_append.mp hmem with hj | hj
+  · exact ⟨M', t', List.mem_append_left _ hj, by rw [Term.subst_id]⟩
+  · rcases List.mem_cons.mp hj with heq | hj
+    · exact absurd heq (by simp)
+    · exact ⟨M', t', List.mem_append_right _ (List.mem_cons_of_mem _ hj), by rw [Term.subst_id]⟩
+
+/-- **Constrain** drops the equation it solves, adds a normalisation condition, substitutes the
+values and records the unifier. -/
+theorem xTotStratSys_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
+    (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (htot : XTotStratSys (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    XTotStratSys (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  have hnorm : ∀ jt ∈ [XItem.norm (ι := ι) u], XItem.par jt = none := by
+    intro jt hjt
+    obtain rfl : jt = XItem.norm u := by simpa using hjt
+    rfl
+  have hnormd : ∀ (p : Sigma α), ∀ jt ∈ [XItem.norm (ι := ι) u],
+      XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+    intro p jt hjt
+    obtain rfl : jt = XItem.norm u := by simpa using hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩
+  refine xTotStratSys_of_id hwf hwf' ⟨fun q => ?_, fun p hp => ?_⟩ (fun M t hmem => ?_) htot
+  · -- the levels of the parameters are those of the old system
+    have h1 : parLevel (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) q
+        = parLevel (Γ₁ ++ Γ₂ ++ [XItem.norm u]) q := by
+      have h2 := parLevel_insert_substFo (Γ₁ := Γ₁ ++ Γ₂ ++ [XItem.norm u])
+        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs)
+        (by simp) q
+      simpa using h2
+    have h3 : parLevel (Γ₁ ++ Γ₂ ++ [XItem.norm u]) q = parLevel (Γ₁ ++ Γ₂) q := by
+      have h4 := parLevel_insert_block hnorm (Γ₁ ++ Γ₂) [] q
+      simpa using h4
+    have h5 : parLevel (Γ₁ ++ Γ₂) q = parLevel (Γ₁ ++ XItem.eq u v :: Γ₂) q := by
+      rw [parLevel, parLevel, parLevel?_insert (it := XItem.eq u v) (by simp [XItem.par]) Γ₁ Γ₂ q]
+    rw [h1, h3, h5]
+  · -- and no constraint of the old system gains arity
+    have hpold : p ∈ xDed (Γ₁ ++ Γ₂) := by
+      obtain ⟨jt, hjt, hjd⟩ := List.mem_map.mp hp
+      rcases List.mem_append.mp hjt with hj | hj
+      · exact List.mem_map.mpr ⟨jt, List.mem_append_left _ hj, hjd⟩
+      · rcases List.mem_cons.mp hj with rfl | hj
+        · exact absurd hjd (by simp [XItem.dedVar])
+        · exact List.mem_map.mpr ⟨jt, List.mem_append_right _ hj, hjd⟩
+    have h1 : dedLevel (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) p
+        = dedLevel (Γ₁ ++ Γ₂ ++ [XItem.norm u]) p := by
+      have h2 := dedLevel_insert_substFo (Γ₁ := Γ₁ ++ Γ₂ ++ [XItem.norm u])
+        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs)
+        (by simp) (by simp) (p := p) (by
+          have h6 : p ∈ xDed (Γ₁ ++ Γ₂) := hpold
+          simp only [xDed_append] at h6 ⊢
+          tauto)
+      simpa using h2
+    have h3 : dedLevel (Γ₁ ++ Γ₂ ++ [XItem.norm u]) p = dedLevel (Γ₁ ++ Γ₂) p := by
+      have h4 := dedLevel_insert_block (hnormd p) (Γ₁ ++ Γ₂) []
+      simpa using h4
+    have h5 : dedLevel (Γ₁ ++ Γ₂) p = dedLevel (Γ₁ ++ XItem.eq u v :: Γ₂) p := by
+      rw [dedLevel, dedLevel, dedLevel?_insert (it := XItem.eq u v) (by simp [XItem.par])
+        (by simp [XItem.dedVar]) Γ₁ Γ₂]
+    rw [h1, h3, h5]
+  · -- and its environment rules are the old ones
+    rcases List.mem_append.mp hmem with hj | hj
+    · obtain ⟨t₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
+      refine ⟨M, t₀, ?_, by rw [Term.subst_id]⟩
+      rcases List.mem_append.mp hj' with hk | hk
+      · rcases List.mem_append.mp hk with hk | hk
+        · exact List.mem_append_left _ hk
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
+      · simp at hk
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+
+end MainRules
+
 end Procedure
