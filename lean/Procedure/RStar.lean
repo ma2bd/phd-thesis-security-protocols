@@ -131,8 +131,9 @@ end Ded
 
 The thesis' lemma is stated for a family `Ψ₀` of equations the step adds, along which the assignment
 may move. With `Ψ₀` empty it says that the quadruples the new system owes are the images of those
-the old one owed, and that is the form the rules which record no equation use — `Project`, `Imitate`,
-`Coalesce`, `Constrain`, `Narrowing` and `Discard`. The hypotheses are the thesis' (ii) and (iii):
+the old one owed, and that is the form the rules which record no equation use — `Project`,
+`Imitate`, `Coalesce`, `Constrain`, `Narrowing` and `Discard`. The hypotheses are the thesis' (ii)
+and (iii):
 the assignment absorbs the record (`compSo`, `compFo`) and does not move.
 -/
 
