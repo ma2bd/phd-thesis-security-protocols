@@ -308,6 +308,118 @@ theorem acyclic_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α 
 
 end Acyclicity
 
+/-! ## The solution the lemma builds -/
+
+section NewSol
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The solution of the new system**: the old one, read after the unfolding. -/
+noncomputable def newSol (U : SoSys S α) (k : ℕ) (lam : Subst S α α) : Subst S α α :=
+  compSo (pow U k) lam
+
+/-- It solves the new system, as soon as the unfolding does. -/
+theorem solves_newSol {U : SoSys S α} {k : ℕ} (h : U.Solves (pow U k)) (lam : Subst S α α) :
+    U.Solves (U.newSol k lam) := by
+  intro p hp
+  rw [newSol, compSo, h p hp, Term.subst_subst]
+  rfl
+
+/-- And it agrees with the old one away from the variables the system constrains. -/
+theorem newSol_of_not_mem {U : SoSys S α} {k : ℕ} {lam : Subst S α α} {p : Sigma α}
+    (hp : p ∉ U.vars) : U.newSol k lam p.1 p.2 = lam p.1 p.2 := by
+  rw [newSol, compSo, pow_of_not_mem hp k, Term.subst_var]
+
+/-- **Where the old recipe is not hidden, the unfolding changes nothing.** This is the half of the
+thesis' point (f) that conclusions (c) and (d) need: a variable whose image keeps clear of `Mλ` is
+left alone, because the unfolding only ever reaches `N` through an occurrence of `X₀`, and such an
+occurrence puts `Mλ` inside the image. -/
+theorem pow_subst_eq_of_not_mem_subterms {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+    {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam) :
+    ∀ (j : ℕ) (p : Sigma α),
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms →
+      ((U₀.substRhs (oneSubst X₀.2 N)).pow j p.1 p.2).subst lam = lam p.1 p.2 := by
+  intro j
+  induction j with
+  | zero =>
+    intro p _
+    rw [pow_zero, Term.idSubst, Term.subst_var]
+  | succ j ih =>
+    intro p hout
+    by_cases hmem : p ∈ U₀.vars
+    · have hpv : p ∈ (U₀.substRhs (oneSubst X₀.2 N)).vars := hmem
+      have hlam : lam p.1 p.2 = (U₀.rhs p.1 p.2).subst (compSo (oneSubst X₀.2 M) lam) := by
+        have h1 := hsol p hmem
+        rw [rhs_substRhs, Term.subst_subst] at h1
+        exact h1
+      rw [pow_of_mem hpv j, rhs_substRhs, Term.subst_subst, Term.subst_subst, hlam]
+      refine subst_congr_of_vars fun υ y hy => ?_
+      by_cases hyX : (⟨υ, y⟩ : Sigma α) = X₀
+      · -- an occurrence of `X₀` would put `Mλ` inside the image
+        exfalso
+        refine hout ?_
+        rw [hlam]
+        have h2 := mem_subterms_of_mem_varFinset (σ := compSo (oneSubst X₀.2 M) lam)
+          (hyX ▸ hy : X₀ ∈ (U₀.rhs p.1 p.2).varFinset)
+        rw [compSo, oneSubst_self] at h2
+        exact h2
+      · -- and any other variable is left alone, its image being a subterm of this one
+        have hsub : (⟨υ, lam υ y⟩ : (ω : S.Srt) × Term S α ω) ∈ (lam p.1 p.2).subterms := by
+          rw [hlam]
+          have h3 := mem_subterms_of_mem_varFinset (σ := compSo (oneSubst X₀.2 M) lam) hy
+          rw [compSo, oneSubst_of_ne X₀.2 M y hyX, Term.subst_var] at h3
+          exact h3
+        have hout' : (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam υ y).subterms :=
+          fun hc => hout (Term.subterms_subset hsub hc)
+        rw [compSo, oneSubst_of_ne X₀.2 N y hyX, oneSubst_of_ne X₀.2 M y hyX, Term.subst_var,
+          Term.subst_var]
+        exact ih ⟨υ, y⟩ hout'
+    · rw [pow_of_not_mem (U := U₀.substRhs (oneSubst X₀.2 N)) hmem (j + 1), Term.subst_var]
+
+end NewSol
+
+/-! ## Lemma 4.18, so far -/
+
+section Main
+
+variable [DecidableEq (Sigma α)]
+
+/-- The ranks of a system are bounded, so the unfolding can be iterated far enough. -/
+theorem exists_rank_bound (U : SoSys S α) : ∃ k : ℕ, ∀ p ∈ U.vars, U.rank p < k := by
+  classical
+  refine ⟨U.vars.toFinset.card + 1, fun p _ => ?_⟩
+  have h1 : U.rank p ≤ U.vars.toFinset.card := by
+    rw [rank]
+    exact Finset.card_filter_le _ _
+  omega
+
+/-- **Lemma 4.18: the construction, and three of its conclusions.** From a solution `λ` of the
+system where `X₀` is replaced by `M` — no right-hand side being a variable, and `Mλ` lying outside the
+images of `N`'s variables — the unfolding of the system where `X₀` is replaced by `N`, composed with
+`λ`, is a solution `λ'` of that system: it agrees with `λ` away from the variables the system
+constrains, and `Nλ' = Nλ`. The remaining conclusions — `Mλ' = Mλ`, the equation relating `Xᵢλ'` to
+`Xᵢλ`, and the inequality on `maxpar` — come next. -/
+theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+    {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
+    (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y)
+    (hMN : ∀ p ∈ N.varFinset,
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms) :
+    ∃ lam' : Subst S α α, (U₀.substRhs (oneSubst X₀.2 N)).Solves lam' ∧
+      (∀ p : Sigma α, p ∉ U₀.vars → lam' p.1 p.2 = lam p.1 p.2) ∧
+      N.subst lam' = N.subst lam := by
+  classical
+  have hrank : (U₀.substRhs (oneSubst X₀.2 N)).RankOk (U₀.substRhs (oneSubst X₀.2 N)).rank :=
+    rankOk_of_acyclic (acyclic_substRhs hsol hnv hMN)
+  obtain ⟨k, hk⟩ := exists_rank_bound (U₀.substRhs (oneSubst X₀.2 N))
+  refine ⟨(U₀.substRhs (oneSubst X₀.2 N)).newSol k lam,
+    solves_newSol (pow_solves hrank hk) lam, fun p hp => newSol_of_not_mem hp, ?_⟩
+  refine subst_congr_of_vars fun υ y hy => ?_
+  rw [newSol, compSo]
+  exact pow_subst_eq_of_not_mem_subterms hsol (N := N) k ⟨υ, y⟩ (hMN ⟨υ, y⟩ hy)
+
+end Main
+
 end SoSys
 
 end Procedure
