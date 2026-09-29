@@ -258,6 +258,27 @@ blocks the `Context` rules insert, the records of `σ`. A level counts the `pub`
 position, so such a rebuild leaves every level alone — which is what lets the sharp condition travel
 from one system to the next. -/
 
+/-! ### The records a rule appends -/
+
+section Records
+
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+theorem par_eq_none_of_mem_records : ∀ jt ∈ xRecordsFo (ι := ι) xs μ, XItem.par jt = none := by
+  intro jt hjt
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+  rfl
+
+theorem dedVar_ne_of_mem_records : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo (ι := ι) xs μ,
+    XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+  intro p jt hjt
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+  exact ⟨rfl, by simp [XItem.dedVar]⟩
+
+variable [DecidableEq (Sigma α)]
+
+end Records
+
 section Insert
 
 variable [DecidableEq (Sigma α)]
@@ -337,6 +358,7 @@ theorem dedLevel_replace_block {Γ₁ Γ₂ Δ : XSystem S α ι} {it : XItem S 
     (hΔ : ∀ jt ∈ Δ, XItem.par jt = none ∧ XItem.dedVar jt ≠ some p) :
     dedLevel (Γ₁ ++ Δ ++ Γ₂) p = dedLevel (Γ₁ ++ it :: Γ₂) p := by
   rw [dedLevel_insert_block hΔ Γ₁ Γ₂, dedLevel, dedLevel, dedLevel?_insert hit hd Γ₁ Γ₂]
+
 
 end Insert
 
@@ -1128,7 +1150,75 @@ closed by the step's own side condition `XRecipeOpen Γ₁ M`, which is `maxpar(
 
 section Project
 
-variable [Kinds S] [DecidableEq (Sigma α)]
+variable [DecidableEq (Sigma α)]
+
+/-- The levels of the system `Project` builds are those of the old one: it replaces the constraint
+by a record, substitutes the recipes and the values, and appends the records of `σ` — none of which
+publishes a parameter. -/
+theorem parLevel_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} (q : Sigma α) :
+    parLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ) q = parLevel (Γ₁ ++ XItem.ded X t₀ :: Γ₂) q := by
+  have h1 : parLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo (ι := ι) xs μ) q
+      = parLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) q := by
+    have h2 := parLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) par_eq_none_of_mem_records
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) [] q
+    simpa using h2
+  have h3 : parLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) q
+      = parLevel (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) q :=
+    parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1)
+      (forall₂_substFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))) q
+  have h4 : parLevel (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) q
+      = parLevel (Γ₁ ++ XItem.solSo X M :: Γ₂) q :=
+    parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1)
+      (forall₂_substSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) q
+  have h5 : parLevel? (Γ₁ ++ XItem.solSo X M :: Γ₂) q = parLevel? (Γ₁ ++ Γ₂) q :=
+    parLevel?_insert (it := XItem.solSo X M) (by simp [XItem.par]) Γ₁ Γ₂ q
+  have h6 : parLevel? (Γ₁ ++ XItem.ded X t₀ :: Γ₂) q = parLevel? (Γ₁ ++ Γ₂) q :=
+    parLevel?_insert (it := XItem.ded X t₀) (by simp [XItem.par]) Γ₁ Γ₂ q
+  rw [h1, h3, h4, parLevel, parLevel, h5, h6]
+
+theorem maxpar_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} {υ : S.Srt} (N : Term S α υ) :
+    maxpar (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ) N = maxpar (Γ₁ ++ XItem.ded X t₀ :: Γ₂) N :=
+  Finset.sup_congr rfl fun q _ => parLevel_project (t₀ := t₀) (xs := xs) q
+
+/-- And so is the arity of every constraint but the one it resolves. -/
+theorem dedLevel_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} {p : Sigma α}
+    (hp : p ≠ (⟨τ, X⟩ : Sigma α)) :
+    dedLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ) p = dedLevel (Γ₁ ++ XItem.ded X t₀ :: Γ₂) p := by
+  have h1 : dedLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo (ι := ι) xs μ) p
+      = dedLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) p := by
+    have h2 := dedLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) (dedVar_ne_of_mem_records p)
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) []
+    simpa using h2
+  have h3 : dedLevel (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) p
+      = dedLevel (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) p :=
+    dedLevel_forall₂ (forall₂_substFo μ
+      (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) p
+  have h4 : dedLevel (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) p
+      = dedLevel (Γ₁ ++ XItem.solSo X M :: Γ₂) p :=
+    dedLevel_forall₂ (forall₂_substSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) p
+  have h5 : dedLevel (Γ₁ ++ XItem.solSo X M :: Γ₂) p = dedLevel (Γ₁ ++ XItem.ded X t₀ :: Γ₂) p := by
+    have h6 := dedLevel_replace_block (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Δ := [XItem.solSo X M])
+      (it := XItem.ded X t₀) (p := p) (by simp [XItem.par])
+      (by simpa [XItem.dedVar] using fun hc => hp hc.symm) (by simp [XItem.par, XItem.dedVar])
+    simpa using h6
+  rw [h1, h3, h4, h5]
+
+theorem xPars_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)} :
+    xPars (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ) = xPars (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by
+  rw [xPars_append_none par_eq_none_of_mem_records, xPars_substFo, xPars_substSo]
+  exact (xPars_replace (by simp [XItem.par])).symm
+
+variable [Kinds S]
 
 /-- **Project keeps a system stratified.** -/
 theorem xStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
@@ -1155,46 +1245,18 @@ theorem xStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
     exact ⟨rfl, by simp [XItem.dedVar]⟩
   -- the levels of the new system are those of the old
-  have hparlev : ∀ q : Sigma α, parLevel Γs q = parLevel Γ q := by
-    intro q
-    have h1 : parLevel Γs q = parLevel (xSubstFo μ (xSubstSo ρ Γr)) q := by
-      rw [hΓs]
-      have h2 := parLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) hRecpar
-        (xSubstFo μ (xSubstSo ρ Γr)) [] q
-      simpa using h2
-    have h3 : parLevel (xSubstFo μ (xSubstSo ρ Γr)) q = parLevel (xSubstSo ρ Γr) q :=
-      parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1)
-        (forall₂_substFo μ (xSubstSo ρ Γr))) q
-    have h4 : parLevel (xSubstSo ρ Γr) q = parLevel Γr q :=
-      parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) (forall₂_substSo ρ Γr)) q
-    have h5 : parLevel? (Γ₁ ++ XItem.solSo X M :: Γ₂) q = parLevel? (Γ₁ ++ Γ₂) q :=
-      parLevel?_insert (it := XItem.solSo X M) (by simp [XItem.par]) Γ₁ Γ₂ q
-    have h6 : parLevel? (Γ₁ ++ XItem.ded X t₀ :: Γ₂) q = parLevel? (Γ₁ ++ Γ₂) q :=
-      parLevel?_insert (it := XItem.ded X t₀) (by simp [XItem.par]) Γ₁ Γ₂ q
-    rw [h1, h3, h4, hΓ, hΓr, parLevel, parLevel, h5, h6]
+  have hparlev : ∀ q : Sigma α, parLevel Γs q = parLevel Γ q := fun q => by
+    rw [hΓs, hΓr, hΓ, hρ]
+    exact parLevel_project (t₀ := t₀) (xs := xs) q
   have hmaxeq : ∀ {υ : S.Srt} (N : Term S α υ), maxpar Γs N = maxpar Γ N :=
     fun N => Finset.sup_congr rfl fun q _ => hparlev q
   have hdedeq : ∀ p : Sigma α, p ≠ (⟨τ, X⟩ : Sigma α) → dedLevel Γs p = dedLevel Γ p := by
     intro p hp
-    have h1 : dedLevel Γs p = dedLevel (xSubstFo μ (xSubstSo ρ Γr)) p := by
-      rw [hΓs]
-      have h2 := dedLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ) (hRecded p)
-        (xSubstFo μ (xSubstSo ρ Γr)) []
-      simpa using h2
-    have h3 : dedLevel (xSubstFo μ (xSubstSo ρ Γr)) p = dedLevel (xSubstSo ρ Γr) p :=
-      dedLevel_forall₂ (forall₂_substFo μ (xSubstSo ρ Γr)) p
-    have h4 : dedLevel (xSubstSo ρ Γr) p = dedLevel Γr p :=
-      dedLevel_forall₂ (forall₂_substSo ρ Γr) p
-    have h5 : dedLevel Γr p = dedLevel Γ p := by
-      rw [hΓ, hΓr]
-      have h6 := dedLevel_replace_block (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Δ := [XItem.solSo X M])
-        (it := XItem.ded X t₀) (p := p) (by simp [XItem.par])
-        (by simpa [XItem.dedVar] using fun hc => hp hc.symm) (by simp [XItem.par, XItem.dedVar])
-      simpa using h6
-    rw [h1, h3, h4, h5]
+    rw [hΓs, hΓr, hΓ, hρ]
+    exact dedLevel_project (t₀ := t₀) (xs := xs) hp
   have hparseq : xPars Γs = xPars Γ := by
-    rw [hΓs, xPars_append_none hRecpar, xPars_substFo, xPars_substSo, hΓ, hΓr]
-    exact xPars_replace (by simp [XItem.par])
+    rw [hΓs, hΓr, hΓ, hρ]
+    exact xPars_project (t₀ := t₀) (xs := xs)
   -- the resolved variable is a constraint's, hence not a parameter, and introduced once
   have hXded : (⟨τ, X⟩ : Sigma α) ∈ xDed Γ := by
     rw [hΓ]
@@ -1549,17 +1611,6 @@ rule. -/
 section Insertion
 
 variable {μ : Subst S α α} {xs : List (Sigma α)}
-
-theorem par_eq_none_of_mem_records : ∀ jt ∈ xRecordsFo (ι := ι) xs μ, XItem.par jt = none := by
-  intro jt hjt
-  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
-  rfl
-
-theorem dedVar_ne_of_mem_records : ∀ (p : Sigma α), ∀ jt ∈ xRecordsFo (ι := ι) xs μ,
-    XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
-  intro p jt hjt
-  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
-  exact ⟨rfl, by simp [XItem.dedVar]⟩
 
 theorem xPars_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt ∈ Δ, XItem.par jt = none) :
     xPars (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) = xPars (Γ₁ ++ Γ₂) := by
