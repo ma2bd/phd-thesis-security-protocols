@@ -291,11 +291,12 @@ Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's L
 (`Procedure/SoUnif.lean`, finding 34), with Lemma 4.17(5) in the direction it needs — so the tool
 §4.4 uses at every rule is available before §4.4 is read. **And the sharp Proposition 4.19 is done**
 (`Procedure/Covering.lean`, finding 35), which was the gate finding 33 named — and with it
-**Lemma 4.23** (`Procedure/Vnps.lean`, finding 36), the `vnps` half of §4.3.5. What is left of
-stage 4 — composing Lemma 4.23 along a run (which needs `⪯` stable under substitution at the level of
-sets), `cor:appl_context`'s second conclusion, the two `prop:total_strat_*` and with them **standard
-derivations** (Table 4.3's priorities, a modelling piece), and Lemma 4.20's second half — can now be
-stated in the thesis' own terms:
+**Lemma 4.23** (`Procedure/Vnps.lean`, finding 36), the `vnps` half of §4.3.5, **composed along a
+run**. What is left of stage 4 — `cor:appl_context`'s second conclusion (whose one missing step is
+the system the `Context` rule *produces*, and which needs the thesis' "quitte à renommer les
+variables de la règle" as an explicit premise, exactly as finding 36's unifier convention was), the
+two `prop:total_strat_*` and with them **standard derivations** (Table 4.3's priorities, a modelling
+piece), and Lemma 4.20's second half — can now be stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -658,7 +659,13 @@ Continuing the list of "What the prototype settled" above.
    (`hxsfresh`), and a `vnps` variable is introduced by its own constraint. A second reading: `vnps`
    is a set of *variables*, so the `maxpar` half of the generalised `⪯` is free on the left — a
    constraint variable publishes no parameter — and every case of Lemma 4.23 comes down to the
-   thesis' disjunction "the variable is in the image, or its arity is smaller".
+   thesis' disjunction "the variable is in the image, or its arity is smaller". A third: the thesis
+   composes the steps of a run with "`⪯` étant un pré-ordre stable par substitution", read between two
+   *sets*; reading the right-hand side as the single recipe the run started under — which is all the
+   corollaries ever use — makes the composition three lines of arithmetic and spares the development
+   the set-level stability lemma entirely. What it does need is that a step's record be read at two
+   systems at once: the arities of the variables it substitutes in the old system, the levels of the
+   images in the new one, because `Imitate`'s fresh variables have an arity only there.
 
 ## Plan for the rest, and what the encoding should let us cut
 
