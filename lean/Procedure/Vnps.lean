@@ -8,7 +8,7 @@ import Procedure.Standard
 pre-resolved. §4.3.5 also controls the *variables*: `vnps(Σ)` is the set of second-order variables
 whose constraint asks for a term that is not pre-resolved, or for a variable of one — a superset of
 the variables a pre-resolution rule can still substitute. Lemma 4.23 says a pre-resolution step can
-only lower it in the stratification pre-order, and Corollaries 4.24 and 4.25 read that along a whole
+only lower it in the stratification pre-order, and Corollaries 4.25 and 4.26 read that along a whole
 run, which is what the completeness proof uses to bound the recipes a phase of pre-resolution can
 build.
 
@@ -38,7 +38,7 @@ def maxparOf (Γ : XSystem S α ι) (Vs : Finset (Sigma α)) (θ : Subst S α α
 def varsOf (Vs : Finset (Sigma α)) (θ : Subst S α α) : Finset (Sigma α) :=
   Vs.biUnion fun q => (θ q.1 q.2).varFinset
 
-/-- **Definition 4.7 for finite sets of recipes**: the thesis' generalisation of `⪯`. -/
+/-- **Definition 4.6 for finite sets of recipes**: the thesis' generalisation of `⪯`. -/
 def XPrecOf (Γ : XSystem S α ι) (As : Finset (Sigma α)) (θ : Subst S α α)
     (Bs : Finset (Sigma α)) (θ' : Subst S α α) : Prop :=
   maxparOf Γ As θ ≤ maxparOf Γ Bs θ' ∧
@@ -499,7 +499,7 @@ step substitutes — by the recipe `M` of the environment rule it uses. A variab
 is an old constraint's; `lem:subst_vnps` says that either it was already in `vnps`, or its
 constraint asks for a variable the unifier touches. Such a variable is one of the two terms
 unified: of the resolved value, and then the old `vnps` already had the constraint; or of the rule's
-value, and then Definition 4.6 on that rule gives a constraint below `M`, which is `X`'s image. -/
+value, and then Proposition 4.19 on that rule gives a constraint below `M`, which is `X`'s image. -/
 
 section Project
 
@@ -616,7 +616,7 @@ theorem xPrecOf_xVnps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : 
     have hyded : XItem.ded Y.2 (fun _ => Term.var y)
         ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := hdedr _ _ _ hy
     rcases hyvars with hyt | hyf
-    · -- a variable of the rule's value: Definition 4.6 gives a constraint below `M`
+    · -- a variable of the rule's value: Proposition 4.19 gives a constraint below `M`
       obtain ⟨Z, hZcov, hZdisj⟩ := (xRuleOk_of_xRule hstrat hrule).2 _ hyt
       obtain ⟨jt, hjt, hjd, hjcov⟩ := hZcov
       obtain ⟨s, rfl⟩ := exists_val_of_dedVar hjd
@@ -1184,7 +1184,7 @@ section Run
 
 variable [DecidableEq (Sigma α)]
 
-/-- **One step of the induction of Corollaries 4.24 and 4.25.** -/
+/-- **One step of the induction of Corollaries 4.25 and 4.26.** -/
 theorem xPrec_xVnps_step {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} {τ : S.Srt} {N : Term S α τ}
     (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
     (hprec : XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ)
@@ -1283,15 +1283,15 @@ theorem exists_xPrec_xVnps_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF �
 
 end Run
 
-/-! ## Corollary 4.25's second conclusion
+/-! ## Corollary 4.26's second conclusion
 
 The run is handled; what is left is the system the `Context` step itself produces. Before the
 unifier that system is still pre-resolved — the constraints the step inserts ask for the variable
 holes of the decomposition, which are distinct and fresh for the system — so everything `vnps` can
 hold comes from the unifier; and the two terms it unifies are the matched values, whose own
-constraints Definition 4.6 puts below the recipes the step reuses, and the matched left-hand sides,
-whose variables are the system's only through the fresh constraints, which the offered recipe
-mentions. -/
+constraints Proposition 4.19 puts below the recipes the step reuses, and the matched left-hand
+sides, whose variables are the system's only through the fresh constraints, which the offered
+recipe mentions. -/
 
 section Holes
 
@@ -1410,7 +1410,7 @@ theorem xNps_context_eq_empty (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → �
         rw [xNps_eq_empty_of_preResolved hpre] at hmem'
         exact absurd hmem' (Set.notMem_empty _)
 
-/-- **Corollary 4.25's second conclusion, for the system the `Context` step itself builds**: every
+/-- **Corollary 4.26's second conclusion, for the system the `Context` step itself builds**: every
 variable a further pre-resolution step could touch lies below the recipe the step offers. -/
 theorem xPrec_xVnps_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp rcp' : Subst S (Hole S α) α}
@@ -1500,7 +1500,7 @@ theorem xPrec_xVnps_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α 
       have hhole : HoleIn q d.ctx := d.holeIn_of_mem_pars hqpars
       have hrcp : rcp' q.1 q.2 = rcp q.1 q.2 := hsame q (List.mem_append_left _ hq)
       rcases hyq with hyt | hyl
-      · -- `y` is a variable of the matched value, and Definition 4.6 covers it below `rcp q`
+      · -- `y` is a variable of the matched value, and Proposition 4.19 covers it below `rcp q`
         obtain ⟨Z, hZcov, hZdisj⟩ := (xRuleOk_of_xRule hstrat (hrules q hq)).2 _ hyt
         obtain ⟨jt, hjt, hjd, hjcov⟩ := hZcov
         obtain ⟨sZ, rfl⟩ := exists_val_of_dedVar hjd
@@ -1525,7 +1525,7 @@ theorem xPrec_xVnps_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α 
         exact Finset.mem_coe.mpr (Finset.mem_singleton_self _)
     · exact Or.inl (hfreshvar _ _ _ hyfr)
 
-/-- **Corollary 4.25's second conclusion**: after a `Context` step and the run of pre-resolution
+/-- **Corollary 4.26's second conclusion**: after a `Context` step and the run of pre-resolution
 rules that follows it, every variable a further pre-resolution step could touch lies below the
 recipe the step offered, instantiated by what the run recorded — the thesis'
 `vnps(Σ') ⪯ M₀σ'`. -/

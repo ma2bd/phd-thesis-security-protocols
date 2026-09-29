@@ -4,7 +4,8 @@ import Procedure.Invariant
 # §4.3.3: the stratification invariant
 
 `XSysWF` is this development's reading of chapter 3's regularity condition (2) and of the thesis'
-Definition 4.6: each item of the list binds a variable no earlier item binds, the values of its
+stratification condition (Proposition 4.19): each item of the list binds a variable no earlier item
+binds, the values of its
 environment rule are covered by constraints that come *before* it, and its recipes are legal at its
 position. The thesis' Proposition 4.19 says that a reachable system is stratified; here that
 statement splits in two, because the list order already carries the arities:

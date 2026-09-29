@@ -371,7 +371,7 @@ theorem XPrePlus.toTransStar {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XP
 
 end Runs
 
-/-! ## Corollary 4.24: the run that follows `Relate` -/
+/-! ## Corollary 4.25: the run that follows `Relate` -/
 
 section AfterRelate
 
@@ -430,7 +430,7 @@ theorem valsIn_xNps_insert {Δ : XSystem S α ι} {T : Set (XVal S α ι)}
 
 variable [Kinds S]
 
-/-- **Corollary 4.24 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ⊩ t₀` of a
+/-- **Corollary 4.25 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ⊩ t₀` of a
 pre-resolved system whose rules all have non-variable values, the pre-resolution rules that follow
 leave only *strict* subterms of `t₀`, instantiated, not pre-resolved. The first step is Lemma
 4.15(ii) — the system has exactly one term not pre-resolved, the one `Relate` published, and one
@@ -542,7 +542,7 @@ theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S �
 
 end AfterRelate
 
-/-! ## Corollary 4.25: the run that follows a `Context` rule -/
+/-! ## Corollary 4.26: the run that follows a `Context` rule -/
 
 section AfterContext
 
@@ -648,7 +648,7 @@ theorem valsIn_xNps_context (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α 
     exact (hins.subst μ) _ (mem_valImg hq) i
   · exact valsIn_varImg_context d hunif hxs _ hcase i
 
-/-- **Corollary 4.25's first conclusion**: and the pre-resolution rules that follow keep it so,
+/-- **Corollary 4.26's first conclusion**: and the pre-resolution rules that follow keep it so,
 since each of them leaves not pre-resolved only instances of what was not pre-resolved before. -/
 theorem xNps_of_context (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Δ : XSystem S α ι}

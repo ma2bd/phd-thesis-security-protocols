@@ -3,7 +3,7 @@ import Procedure.Vnps
 /-!
 # §4.3.5's last two statements: the rules and the equations a standard derivation generates
 
-Propositions 4.26 and 4.27 say what the environment rules and the equations of a system reached by a
+Propositions 4.28 and 4.29 say what the environment rules and the equations of a system reached by a
 standard derivation look like: each of them is *totally stratified* — it needs a parameter published
 later than the constraint of any of its variables — unless it is the one the last `Context` or
 `Relate` step has just created and the system is not pre-resolved yet. §4.4's measure and §4.5's
@@ -12,7 +12,7 @@ termination both rest on this.
 The thesis' proof has two halves. One is bookkeeping: the condition survives every rule, because the
 recipes only ever get substituted by images legal at each variable's own arity. The other is the
 `Context-1` case, where the rule the step *adds* is not totally stratified until the pre-resolution
-phase that follows has finished — and that is where Corollary 4.25 is used.
+phase that follows has finished — and that is where Corollary 4.26 is used.
 -/
 
 namespace Procedure
@@ -27,14 +27,14 @@ The definition the two `prop:total_strat_*` are about: a recipe is *totally stra
 needs a parameter published later than the constraint of any of its variables. On such recipes the
 stratification pre-order is total — `M ⪯ N` is then just `maxpar(M) ≤ maxpar(N)` — which is what
 §4.4's measure rests on. And the condition survives the substitutions the rules apply: that is the
-first line of the thesis' proof of Proposition 4.26, and the arithmetic behind it is the same
+first line of the thesis' proof of Proposition 4.28, and the arithmetic behind it is the same
 two-system reading of a step's record as Lemma 4.23's. -/
 
 section TotStrat
 
 variable [DecidableEq (Sigma α)]
 
-/-- **Totally stratified** (the definition following Proposition 4.26). -/
+/-- **Totally stratified** (Definition 4.12). -/
 def XTotStrat (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) : Prop :=
   maxar Γ M < maxpar Γ M
 
@@ -46,7 +46,7 @@ def XItem.TotStratOk (Γ : XSystem S α ι) : XItem S α ι → Prop
   | _ => True
 
 /-- **Every environment rule of the system is totally stratified**: condition (i) of
-Proposition 4.26, read on the whole system. -/
+Proposition 4.28, read on the whole system. -/
 def XTotStratSys (Γ : XSystem S α ι) : Prop := ∀ it ∈ Γ, XItem.TotStratOk Γ it
 
 /-- The recipe an item offers, when it is the one kind of item a `Context-1` step adds. -/
@@ -54,13 +54,13 @@ def XItem.knowRecipe : XItem S α ι → Option ((τ : S.Srt) × Term S α τ)
   | .know (τ := τ) M _ => some ⟨τ, M⟩
   | _ => none
 
-/-- **Every environment rule but one is totally stratified**: Proposition 4.26's conclusion while
+/-- **Every environment rule but one is totally stratified**: Proposition 4.28's conclusion while
 the rule the last `Context-1` step created is still in flight. It is named by its recipe,
 which is all the condition reads of it. -/
 def XTotStratBut (Γ : XSystem S α ι) (e : Option ((τ : S.Srt) × Term S α τ)) : Prop :=
   ∀ it ∈ Γ, XItem.knowRecipe it ≠ e → XItem.TotStratOk Γ it
 
-/-- **A totally stratified equation** (Proposition 4.27(i)): every variable the equation does not
+/-- **A totally stratified equation** (Proposition 4.29(i)): every variable the equation does not
 bind has the arity of its constraint below the parameters the two recipes need. Read as the thesis
 reads it — a `∀` over the variables, so an equation between closed recipes qualifies. -/
 def XTotStratEqn (Γ : XSystem S α ι) (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) : Prop :=
@@ -71,7 +71,7 @@ def XItem.TotStratEqnOk (Γ : XSystem S α ι) : XItem S α ι → Prop
   | .eqn Zs M N => XTotStratEqn Γ Zs M N
   | _ => True
 
-/-- The data an equation carries, by which Proposition 4.27's exception is named. -/
+/-- The data an equation carries, by which Proposition 4.29's exception is named. -/
 def XItem.eqnData : XItem S α ι → Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)
   | .eqn (τ := τ) Zs M N => some ⟨τ, Zs, M, N⟩
   | _ => none
@@ -81,7 +81,7 @@ def eqnDataSubst (ρ : Subst S α α) (q : (τ : S.Srt) × List (Sigma α) × Te
     (τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ :=
   ⟨q.1, q.2.1, (q.2.2.1).subst ρ, (q.2.2.2).subst ρ⟩
 
-/-- **Every equation but one is totally stratified**: Proposition 4.27's conclusion while the
+/-- **Every equation but one is totally stratified**: Proposition 4.29's conclusion while the
 equation the last `Context` or `Relate` step created is still in flight. -/
 def XTotStratEqnsBut (Γ : XSystem S α ι)
     (e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)) : Prop :=
@@ -759,7 +759,7 @@ end MainRules
 
 /-! ## What a deduction's recipe is made of
 
-The `Context-1` case of Proposition 4.26 rests on a step the thesis takes as evident: a deduction
+The `Context-1` case of Proposition 4.28 rests on a step the thesis takes as evident: a deduction
 `M ⊩_{Φ,π} t` writes `M` as a public context over the recipes of the rules it uses and the variables
 of the constraints it uses, and `t` as the same context over their values. Read on the variables —
 which is all the proof uses — it is a short induction on the deduction. -/
@@ -798,12 +798,12 @@ theorem exists_fact_of_xDed {F : Set (XFact S α ι)} :
     · rw [Val.vars_app]
       exact Set.mem_iUnion.mpr ⟨i, hval hq⟩
 
-/-- **The heart of Proposition 4.26's `Context-1` case.** In a pre-resolved stratified system, a
+/-- **The heart of Proposition 4.28's `Context-1` case.** In a pre-resolved stratified system, a
 recipe that deduces — from facts whose environment rules are totally stratified — a value the value
 of one rule `M₀ ⊩ t₀` already carries has every variable's arity below the parameters of the recipe
 and of `M₀` together: a variable of the recipe belongs to a fact it uses, whose total stratification
 bounds it, or to a constraint — and then, the system being pre-resolved, that constraint is the one
-Definition 4.6 puts below `M₀`.
+Proposition 4.19 puts below `M₀`.
 
 The facts are a *subset* of the system's, because the `Context-1` case reads the recipe of the rule
 the step has just added, which is the one rule not yet known to be totally stratified: the deduction
@@ -859,7 +859,7 @@ end Ded
 /-! ## The rule a `Context-1` step derives
 
 Once the pre-resolution phase that follows has finished, the rule the step added is totally
-stratified too — which is the whole of Proposition 4.26. Its recipe is the decomposition's context
+stratified too — which is the whole of Proposition 4.28. Its recipe is the decomposition's context
 instantiated, so it is enough to bound each hole's image: at the `lᵢ` the image is the recipe of a
 rule the step reused, totally stratified by the induction; at the `z_j` it is a closed public term;
 and at the `yᵢ`
@@ -988,7 +988,7 @@ theorem xTotStrat_inst_of_carries {τ₀ : S.Srt} {l : Term S α τ₀} (d : Dec
       exact Finset.sup_empty
     omega
 
-/-- **Proposition 4.26's `Context-1` case.** The step adds a rule that need not be totally
+/-- **Proposition 4.28's `Context-1` case.** The step adds a rule that need not be totally
 stratified; once the pre-resolution phase that follows has reached a pre-resolved system, every
 environment rule there is totally stratified again — the added one included. -/
 theorem xTotStratSys_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)

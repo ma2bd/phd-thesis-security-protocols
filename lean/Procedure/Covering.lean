@@ -35,8 +35,8 @@ mentioning `x`. -/
 def XCovers (Γ : XSystem S α ι) (p x : Sigma α) : Prop :=
   ∃ it ∈ Γ, XItem.dedVar it = some p ∧ x ∈ XItem.covered it
 
-/-- **Definition 4.6's condition on one environment rule `M ⊩ t`, in its sharp form**: `M` is not a
-second-order variable, and every first-order variable of `t` is covered by a constraint whose
+/-- **Proposition 4.19's condition on one environment rule `M ⊩ t`, in its sharp form**: `M` is
+not a second-order variable, and every first-order variable of `t` is covered by a constraint whose
 variable `X` satisfies `X ⪯ M` — spelled out, as the thesis spells it out, as `X ∈ var(M)` or
 `ar(X) < maxpar(M)`. For a second-order variable the third clause of `⪯` is free, and
 `xPrec_of_xRuleOk` reads the condition back as `X ⪯ M`. -/
@@ -53,7 +53,7 @@ def XItem.StratOk (Γ : XSystem S α ι) : XItem S α ι → Prop
   | _ => True
 
 /-- **Proposition 4.19's invariant, sharp**: every environment rule of the system satisfies
-Definition 4.6's condition. -/
+Proposition 4.19's condition. -/
 def XStrat (Γ : XSystem S α ι) : Prop := ∀ it ∈ Γ, XItem.StratOk Γ it
 
 theorem xCovers_of_mem {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) {p x : Sigma α}
@@ -78,7 +78,7 @@ theorem mem_xDed_of_xCovers {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers
   exact List.mem_map.mpr ⟨it, hit, hd⟩
 
 /-- **The condition read as the pre-order.** A covering variable is not a parameter of a well-formed
-system, so the clause `maxpar(X) ≤ maxpar(M)` of Definition 4.7 is free. -/
+system, so the clause `maxpar(X) ≤ maxpar(M)` of Definition 4.6 is free. -/
 theorem xPrec_of_xRuleOk [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt}
     {M : Term S α τ} {t : Val S α ι τ} (h : XRuleOk Γ M t) {x : Sigma α}
     (hx : x ∈ Val.vars t) :
@@ -223,7 +223,7 @@ theorem xCovers_substFo {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers Γ 
   · rw [XItem.covered_substFo]
     exact Set.mem_iUnion₂.mpr ⟨x, hx, hz⟩
 
-/-- **Definition 4.6's condition survives a substitution of the values.** -/
+/-- **Proposition 4.19's condition survives a substitution of the values.** -/
 theorem xRuleOk_substFo {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
     (h : XRuleOk Γ M t) (μ : Subst S α α) :
     XRuleOk (xSubstFo μ Γ) M (Val.isubst (diag μ) t) := by
@@ -479,7 +479,7 @@ theorem maxpar_le_append (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (M : Term 
     maxpar Γ₁ M ≤ maxpar (Γ₁ ++ Γ₂) M :=
   Finset.sup_mono_fun fun p _ => parLevel_le_append Γ₁ Γ₂ p
 
-/-- Definition 4.6's condition survives the appending of items: the covering constraint stays, its
+/-- Proposition 4.19's condition survives the appending of items: the covering constraint stays, its
 arity with it, and the recipe's parameters keep their levels. -/
 theorem xRuleOk_append {Γ Δ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
     (h : XRuleOk Γ M t) : XRuleOk (Γ ++ Δ) M t :=
@@ -577,7 +577,7 @@ theorem xCovers_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
 
 /-- **Replacing an item by one that publishes and introduces the same thing, and covers as much,
 keeps a system stratified** — as soon as the new item's own environment rule, if it is one,
-satisfies Definition 4.6. -/
+satisfies Proposition 4.19's condition. -/
 theorem xStrat_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
     (h : XStrat (Γ₁ ++ it :: Γ₂)) (hpar : XItem.par it' = XItem.par it)
     (hded : XItem.dedVar it' = XItem.dedVar it) (hcov : XItem.covered it ⊆ XItem.covered it')
@@ -1144,7 +1144,8 @@ end Imitate
 The case the thesis spells out. The constraint the rule resolves vanishes, and what it covered is
 covered again through the environment rule the step uses: the unifier identifies the two values, so
 a variable of the constraint's value is, after the unifier, a variable of the rule's value — and
-Definition 4.6 on *that* rule gives a constraint below its recipe `M`. Then the thesis' four cases,
+Proposition 4.19 on *that* rule gives a constraint below its recipe `M`. Then the thesis' four
+cases,
 closed by the step's own side condition `XRecipeOpen Γ₁ M`, which is `maxpar(M) ≤ ar(X)` and
 `maxar(M) ≤ ar(X)` together. -/
 
@@ -1780,7 +1781,7 @@ end Context2
 
 The block carries one environment rule: the recipe the context builds out of the reused ones, for
 the value the rewrite rule's right-hand side gives. Its variables are variables of the matched
-subterms, which the unifier identifies with the values of the reused rules — and Definition 4.6 on
+subterms, which the unifier identifies with the values of the reused rules — and Proposition 4.19 on
 *those* gives constraints below their recipes, which the context's recipe contains. This is the
 thesis' "ce cas se traite de la même manière que Narrowing, du fait que `var(r) ⊆ var(l₁,…,lₘ)`". -/
 

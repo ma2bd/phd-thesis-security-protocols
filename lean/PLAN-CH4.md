@@ -286,7 +286,7 @@ facts) on another, so the two sequences interleave.
 procedure's answer is correct end to end (`sol_of_resolved_derivation`). What remains is the rest of
 stage 4 — Lemma 4.20's second half and the rest of §4.3.5 — then stages 5 to 7 (completeness,
 termination, the NP conclusion), plus Lemma 4.6 and two modelling debts. **The arity layer is now built**
-(`Procedure/Arity.lean`, finding 31): the levels, `maxpar`, `maxar`, Definition 4.7's `⪯` and
+(`Procedure/Arity.lean`, finding 31): the levels, `maxpar`, `maxar`, Definition 4.6's `⪯` and
 Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's Lemma 4.18 is done too**
 (`Procedure/SoUnif.lean`, finding 34), with Lemma 4.17(5) in the direction it needs — so the tool
 §4.4 uses at every rule is available before §4.4 is read. **And the sharp Proposition 4.19 is done**
@@ -295,19 +295,19 @@ Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's L
 and landed on **`cor:appl_context`'s second conclusion** (finding 37). Standard derivations are
 modelled as *phases* — a main rule on a pre-resolved system, then pre-resolution to the end, which is
 what conditions (1) of the thesis' definition gives and all §4.3.5 and §4.4 use; the priority order
-in full belongs with §4.5. **`prop:total_strat_regles` (Proposition 4.26) is done too**
+in full belongs with §4.5. **`prop:total_strat_regles` (Proposition 4.28) is done too**
 (`Procedure/TotStrat.lean`, finding 38): the five recipe-preserving main rules and the pre-resolution
 rules keep every environment rule totally stratified, and for `Context-1` — the one rule that adds a
 recipe of its own — the rule it derives is totally stratified once the phase has finished, read hole
 by hole off the decomposition. What is left of stage 4 is `prop:total_strat_equations`
-(Proposition 4.27) and Lemma 4.20's second half. Of Proposition 4.27 the **layer is built**: the
+(Proposition 4.29) and Lemma 4.20's second half. Of Proposition 4.29 the **layer is built**: the
 definition of a totally stratified equation, its survival of a step's record (which needs the record
 to leave the equation's own bound variables alone, so a step's package now carries that and the
 provenance of the new system's equations), the condition with one equation excused
 (`XTotStratEqnsBut`) and its carrying through a whole pre-resolution phase. What is missing is the
 per-rule pass — the five main rules that create no equation, and then the three that do, which the
 thesis reduces to three arguments: `Discard`'s `N ⪯ M` (finding 39, immediate), the `Context` rules'
-recipe (the hole analysis of Proposition 4.26 again, read at the equation's free variables), and
+recipe (the hole analysis of Proposition 4.28 again, read at the equation's free variables), and
 `Relate`'s constraint deducing its own value (`dedLevel_lt_of_xDed` again, with the rule the step
 matched as `M₀ ⊩ t₀`). Both can now be stated in the thesis' own terms:
 
@@ -463,7 +463,7 @@ Continuing the list of "What the prototype settled" above.
    normalised but is not pre-resolved, so the invariant itself bounds it.
 
 20. **The rules as first encoded do not preserve well-formedness, and the six conditions that fix
-   that are all in the thesis — in words.** `XSysWF` is this development's Definition 4.6, and
+   that are all in the thesis — in words.** `XSysWF` is this development's reading of Proposition 4.19's condition, and
    nothing downstream (Proposition 4.5(1), Lemma 4.8, the freshness construction) applies to a
    *reachable* system until the rules are shown to preserve it. They do not, as encoded: `Imitate`
    asked only that its fresh variables differ from the one it resolves; `Relate` put the equation
@@ -605,7 +605,7 @@ Continuing the list of "What the prototype settled" above.
 
 33. **§4.3.5's remaining statements need the *sharp* Proposition 4.19, and the catch of §1 is now
    load-bearing.** `cor:appl_context`'s second conclusion — `vnps(Σ') ⪯ M₀σ'` — and the two
-   `prop:total_strat_*` need Definition 4.6's covering condition in the form the thesis states it:
+   `prop:total_strat_*` need Proposition 4.19's covering condition in the form the thesis states it:
    every variable of an environment rule's value is covered by a constraint `X ⊩ t'` **with
    `X ⪯ M`**. `XSysWF` carries the weaker positional reading, "covered by a constraint *before the
    item*", which is what §4.1's applications need and what the nine preservation proofs establish.
@@ -681,7 +681,7 @@ Continuing the list of "What the prototype settled" above.
    images in the new one, because `Imitate`'s fresh variables have an arity only there.
 
 37. **§4.1's two conventions about a rule's own variables are premises, and `vnps` is where they are
-   needed.** Corollary 4.25's second conclusion — every variable a further pre-resolution step could
+   needed.** Corollary 4.26's second conclusion — every variable a further pre-resolution step could
    touch lies below the recipe the `Context` step offered — rests on two sentences of §4.1 that the
    encoding did not carry: "quitte à renommer les variables de la règle" (the rewrite rule's own
    variables are fresh for the system) and, again, the unifier creating no variables. Both are now
@@ -695,7 +695,7 @@ Continuing the list of "What the prototype settled" above.
    because holes are terms here and the decomposition lists them once, and fresh by the first
    convention.
 
-38. **Proposition 4.26's `Context-1` case needs the occurs-check a second time, and it needs
+38. **Proposition 4.28's `Context-1` case needs the occurs-check a second time, and it needs
    `n ≥ 1`.** The thesis' proof reads the recipe the step offers as `M'σ = C[N₁,…,Nₘ,X₁,…,X_r,
    M₁σ,…,Mₙσ]` and bounds the arity of each `X_j` by the total stratification of the `Nᵢ` and the
    `Mᵢσ`, "car apparaissant dans `Φ ⊆ Φ₁σ`". But `Φ` also contains the rule the step has just added,
@@ -724,25 +724,33 @@ Continuing the list of "What the prototype settled" above.
    have **no** `lᵢ` at all: for a ground rewrite rule `l → r`, `D` is `l` itself with holes at its
    variables (`n = p = 0`, `q` = the variables of `l`), which is proper, and the step then offers a
    recipe built out of closed public terms — no parameter, so `maxpar(M') = maxar(M') = 0` and
-   condition (i) fails for it, after the phase and forever. Proposition 4.26 therefore holds only for
+   condition (i) fails for it, after the phase and forever. Proposition 4.28 therefore holds only for
    steps that reuse at least one environment rule, which the thesis' own notation
    `maxpar(N₁,…,Nₘ,M₁σ,…,Mₙσ)` presupposes: `xTotStratSys_context₁` takes `d.ls ≠ []` as a premise.
    Whether the rule should carry it is a question for §4.4: such a step adds a rule the attacker can
    already compute, and `Discard` — which outranks `Context-1` in Table 4.3 — is what the thesis has
    for redundant rules.
 
-39. **`Discard`'s `N ⪯ M` is not the positional legality this encoding had, and Proposition 4.27 is
+39. **`Discard`'s `N ⪯ M` is not the positional legality this encoding had, and Proposition 4.29 is
    where the difference shows.** Table 4.2's `Discard` asks two things of the smaller recipe: that it
    deduce the value without the rule being dropped, and that `N ⪯ M`. The encoding had the first and,
    in place of the second, the positional condition that `N` be legal where the rule sat
    (`XRecipeOpen Γ₁ N`) — which is what the *new system's* well-formedness needs and what soundness
    and §4.3's invariants use. The two are independent: the positional one says *which* variables `N`
    may use, the pre-order says how their levels compare to `M`'s, and a recipe legal at the position
-   may perfectly well need a parameter published later than any of `M`'s. Proposition 4.27 needs the
+   may perfectly well need a parameter published later than any of `M`'s. Proposition 4.29 needs the
    pre-order, and only it: the equation `N ≐ M` the rule creates is totally stratified because a
    variable of `N` is one of `M` — whose arity the rule's own total stratification bounds — or has its
    arity below `maxpar(M)` outright. So `N ⪯ M` is now a premise of the rule beside the positional
    one, and neither implies the other.
+
+**A note on the numbering.** The statement numbers in this file and in the docstrings are the ones
+`these/build/procedure.aux` gives — `prop:total_strat_regles` is 4.28, `prop:total_strat_equations`
+is 4.29, `cor:appl_relate` is 4.25, `cor:appl_context` is 4.26, `cor:appl_narrowing` is 4.27 — and
+the definitions run on their own counter (`def:ordering`, the stratification pre-order, is
+Definition 4.6; the decompositions are Definition 4.5; "totalement stratifié" is Definition 4.12).
+Note that *stratified* is not defined by a definition at all: the thesis states the condition inside
+Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 4.19".
 
 ## Plan for the rest, and what the encoding should let us cut
 

@@ -528,7 +528,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     Two of §4.1's conventions are premises here, as they are on `Project`: the rewrite rule's own
     variables are fresh for the system — the thesis' "quitte à renommer les variables de la
     règle" — and the unifier creates no variables, its support *and* its images staying inside the
-    terms it unifies. §4.3.5 needs both (Corollary 4.25). -/
+    terms it unifies. §4.3.5 needs both (Corollary 4.26). -/
     context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
@@ -607,7 +607,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     the system **without** that rule — the thesis' `Φ ⊎ {M ⊩ t}`, which reads on the list as the
     system with the item removed. Deducing it *with* the rule would make the step lose a fact of
     `Φ` for nothing (`N = M` would fire the rule vacuously), which soundness does not notice but
-    Lemma 4.21 does. The other premise, the thesis' `N ⪯ M`, is what Proposition 4.27 needs of the
+    Lemma 4.21 does. The other premise, the thesis' `N ⪯ M`, is what Proposition 4.29 needs of the
     equation the rule creates; it is independent of the positional legality `hN`, which is about
     *which* variables `N` may use where `⪯` is about their levels. -/
     discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}

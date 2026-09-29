@@ -4,7 +4,7 @@ import Procedure.Extended
 # The arities the list carries
 
 §4.3.2 and §4.4 are written in the arity arithmetic: `ar(X)` for a second-order variable,
-`maxpar(M)` and `maxar(M)` for a recipe, and the pre-order `M ⪯ N` of Definition 4.7. In this
+`maxpar(M)` and `maxar(M)` for a recipe, and the pre-order `M ⪯ N` of Definition 4.6. In this
 encoding a system is a list and those numbers are *positions*: `ar(X)` is the number of `pub` items
 before `X`'s constraint, `maxpar(M)` the least number of published parameters that covers `M`, and
 `maxar(M)` the greatest arity of a second-order variable `M` mentions.
@@ -154,7 +154,7 @@ theorem parLevel_le_maxpar {τ : S.Srt} {M : Term S α τ} {p : Sigma α} (hp : 
 theorem dedLevel_le_maxar {τ : S.Srt} {M : Term S α τ} {p : Sigma α} (hp : p ∈ M.varFinset) :
     dedLevel Γ p ≤ maxar Γ M := Finset.le_sup hp
 
-/-- **Definition 4.7**: the stratification pre-order on recipes, read on the list. `M ⪯ N` when `M`
+/-- **Definition 4.6**: the stratification pre-order on recipes, read on the list. `M ⪯ N` when `M`
 needs no more parameters than `N` and every second-order variable it mentions is one of `N`'s or has
 its constraint before `N`'s last parameter. -/
 def XPrec (Γ : XSystem S α ι) {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ') : Prop :=

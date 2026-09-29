@@ -303,7 +303,7 @@ end Eqns
 /-! ### The environment rules travel
 
 Lemma 4.21 says the *facts* of a system are facts of the next; the `Context-1` case of
-Proposition 4.26 needs the syntactic half of that for the environment rules: each of them is still
+Proposition 4.28 needs the syntactic half of that for the environment rules: each of them is still
 one, with its recipe and its value substituted by what the step records. -/
 
 section Rules
@@ -383,7 +383,7 @@ theorem XCarries.trans (h : XCarries R Γ Γ' ρ μ) (h' : XCarries R Γ' Γ'' �
 
 /-- **The sharp form of Lemma 4.21 for the pre-resolution rules**: they carry a deduction exactly,
 the recipe substituted by what the step records and the value by its unifier — no equation and no
-reduction, which the `Context-1` case of Proposition 4.26 needs, since it reads the *variables* of
+reduction, which the `Context-1` case of Proposition 4.28 needs, since it reads the *variables* of
 the recipe the phase built. -/
 def XCarriesDed (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
   ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
@@ -527,7 +527,7 @@ theorem xCarries_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : T
       · simp only [XItem.substSo, XItem.substFo] at hc
         exact hc
 
-/-- **The sharp form of the same**, which Proposition 4.26 needs: at the three pre-resolution rules
+/-- **The sharp form of the same**, which Proposition 4.28 needs: at the three pre-resolution rules
 the carrying holds on the nose — every fact travels to a fact, with no equation and no reduction in
 the way — so the *variables* of the recipe the new system deduces can be read off. -/
 theorem xCarriesDed_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
@@ -716,7 +716,7 @@ theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
   obtain ⟨τ₀, X, M, v, μ, hXv, hMZ, hkeep, hres⟩ := exists_resolve_of_pre hwf h
   exact ⟨oneSubst X M, μ, xCarries_resolve hwf hXv hMZ hkeep hres⟩
 
-/-- **And its sharp form**, which the `Context-1` case of Proposition 4.26 needs. -/
+/-- **And its sharp form**, which the `Context-1` case of Proposition 4.28 needs. -/
 theorem xCarriesDed_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
     ∃ ρ μ : Subst S α α, XCarriesDed Γ Γ' ρ μ := by
   obtain ⟨τ₀, X, M, v, μ, hXv, -, hkeep, hres⟩ := exists_resolve_of_pre hwf h
