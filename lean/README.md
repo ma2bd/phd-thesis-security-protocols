@@ -1125,8 +1125,9 @@ a unification fails (clash and occurs check), **the existence of an idempotent m
 unifier** — by the classical algorithm, run as a lexicographic induction on the number of variables
 and the size of the problem rather than as a function — and **Lemma 4.7**, that idempotence survives
 composition. A unifier can always be taken with finite support, by restriction, which is all the
-records of `σ` need. The `Procedure` library (fifteen files, ~12,700 lines) carries
-§4.1.1, **all ten rules** of §4.1.2, §4.2 in full, and the invariants of §4.3.1 and §4.3.3 — with
+records of `σ` need. The `Procedure` library (sixteen files, ~14,400 lines) carries
+§4.1.1, **all ten rules** of §4.1.2, §4.2 in full, and the invariants of §4.3.1, §4.3.3 and
+§4.3.4 — with
 which the procedure's answer is correct end to end: a derivation that reaches a resolved system
 means the initial intruder constraint system **has a solution**:
 
