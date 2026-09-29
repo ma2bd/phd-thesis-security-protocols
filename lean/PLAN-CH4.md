@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-two files, ~22,200 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-three files, ~22,500 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -323,7 +323,9 @@ totally stratified. That is §4.3.5 complete, and with it §4.3 — the invarian
 What is left of stage 4: the **third part of Corollary 4.27** (the `k₁`/`Φ₁` refinement,
 which says *which* rules a constraint's deduction can have used — a statement about solutions, so it
 belongs with §4.4's measure, as the corresponding parts of Corollaries 4.25 and 4.26 do);
-**Lemma 4.20's second half**; and the **`XMarked` preservation**. The rest can be stated in the
+**Lemma 4.20's second half**; and the rest of the **`XMarked` preservation** — `Imitate`, the rule
+that invents second-order variables, is done (finding 42), and what is left is the bookkeeping for
+the other nine. The rest can be stated in the
 thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
@@ -806,6 +808,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    so the positivity argument and with it the `d.ls ≠ []` premise disappear from Propositions 4.28
    and 4.29 alike. §4.4 will have to read its measure on recipes that may be closed; on those the
    pre-order says only `maxpar(M) ≤ maxpar(N)`, which is what the measure compares anyway.
+
+42. **"Variable fraîche" means fresh for `var(Σ)`, and that is what makes the marking an
+   invariant.** The marking of `Procedure/Marking.lean` is preserved by a rule only if the variables
+   the rule invents are of the right kind, and with a *fixed* marking a rule cannot say so without
+   naming it — which would thread a `VarMark` instance through every file that mentions a step. What
+   closes the gap instead is a premise the thesis already has: its "variable fraîche" is "une
+   variable … n'apparaissant pas dans les variables `var(Σ)` du système de départ", where this
+   encoding asked only that the variable not be one the system *binds*. The two differ exactly where
+   it matters: a variable fresh for the binders may still be a first-order variable of some value,
+   and then `Imitate`, which makes it a constraint's variable, would have the two kinds meet.
+
+   So `Imitate`'s freshness is now read at `xVars Γ` — every variable the system mentions, in a
+   value, in a recipe or as one it introduces — and the marking is *data* rather than a class, so
+   that a rule can hand the next system the marking extended at what it chose (`updSo`). With that,
+   `xMarked_imitate` goes through: the values are untouched, the recipes have only the resolved
+   variable replaced by the recipe over the fresh ones, and no condition of the old marking speaks of
+   the fresh variables. The cost of the stronger premise is one lemma — that a system mentions
+   finitely many variables, so a fresh one still exists (`xVars_finite`, where ι is finite) — and
+   Lemma 4.8's construction of an `Imitate` step now uses it.
 
 ## Plan for the rest, and what the encoding should let us cut
 
