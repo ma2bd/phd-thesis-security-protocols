@@ -379,4 +379,105 @@ theorem xPrecOf_xVnps_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : 
 
 end CoalesceImitate
 
+/-! ## How `vnps` behaves under a substitution of the values
+
+The thesis' `lem:subst_vnps`: a variable of the new `vnps` either was one, or its constraint asks
+for a variable the substitution moves, or for a variable one of the images mentions. Lemma 4.14 is
+what does the work, applied twice — once to the constraint's own value, once to the value whose
+variable it is. -/
+
+section SubstFo
+
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- A value whose instance is a variable is, at each index, a variable the substitution sends
+there. -/
+theorem exists_var_of_isubst_var {τ : S.Srt} {u : Val S α ι τ} {y : α τ}
+    (h : Val.isubst (diag μ) u = (fun _ => Term.var y : Val S α ι τ)) (i : ι) :
+    ∃ z : α τ, u i = Term.var z ∧ μ τ z = Term.var y := by
+  cases hw : u i with
+  | var z =>
+    refine ⟨z, rfl, ?_⟩
+    have h1 := congrFun h i
+    rw [isubst_diag_apply, hw, Term.subst_var] at h1
+    exact h1
+  | app g hg ws =>
+    have h1 := congrFun h i
+    rw [isubst_diag_apply, hw, Term.subst_app] at h1
+    exact absurd h1 (by simp)
+
+variable [DecidableEq (Sigma α)] [Nonempty ι]
+
+/-- **`lem:subst_vnps`.** -/
+theorem xVnpsAt_substFo {Γ : XSystem S α ι}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) {p : Sigma α}
+    (hp : XVnpsAt (xSubstFo μ Γ) p) :
+    XVnpsAt Γ p ∨ ∃ y : α p.1, XItem.ded p.2 (fun _ => Term.var y) ∈ Γ ∧
+      ((⟨p.1, y⟩ : Sigma α) ∈ xs ∨
+        ∃ q ∈ xs, (⟨p.1, y⟩ : Sigma α) ∈ (μ q.1 q.2).varFinset) := by
+  classical
+  obtain ⟨pτ, px⟩ := p
+  obtain ⟨v, hv, hcase⟩ := hp
+  obtain ⟨s, hs, rfl⟩ := mem_xSubstFo_ded hv
+  by_cases hvar : ∃ y : α pτ, s = fun _ => Term.var y
+  · obtain ⟨y, rfl⟩ := hvar
+    by_cases hy : (⟨pτ, y⟩ : Sigma α) ∈ xs
+    · exact Or.inr ⟨y, hs, Or.inl hy⟩
+    · have hfix : μ pτ y = Term.var y := hsupp ⟨pτ, y⟩ hy
+      have hsi : Val.isubst (diag μ) (fun _ => Term.var y : Val S α ι pτ)
+          = (fun _ => Term.var y : Val S α ι pτ) := by
+        funext i
+        rw [isubst_diag_apply, Term.subst_var, hfix]
+      rcases hcase with hnp | ⟨z, hz, q', hq', hzq'⟩
+      · -- the value is the variable itself, not pre-resolved in the new system
+        rw [hsi] at hnp
+        rcases xNps_xSubstFo hsupp hnp with ⟨⟨uτ, uv⟩, hu, heq⟩ | ⟨⟨qτ, qv⟩, hq, heq⟩
+        · obtain ⟨rfl, h2⟩ := Sigma.ext_iff.mp heq
+          obtain ⟨z, hz, hzy⟩ := exists_var_of_isubst_var (μ := μ) (eq_of_heq h2).symm
+            (Classical.arbitrary ι)
+          by_cases hzxs : (⟨pτ, z⟩ : Sigma α) ∈ xs
+          · refine Or.inr ⟨y, hs, Or.inr ⟨⟨pτ, z⟩, hzxs, ?_⟩⟩
+            rw [hzy, Term.varFinset_var]
+            exact Finset.mem_singleton_self _
+          · have h7 : z = y := by
+              have h8 : μ pτ z = Term.var z := hsupp ⟨pτ, z⟩ hzxs
+              rw [h8, Term.var.injEq] at hzy
+              exact hzy
+            refine Or.inl ⟨fun _ => Term.var y, hs, Or.inr ⟨y, rfl, ⟨pτ, uv⟩, hu, ?_⟩⟩
+            refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
+            have hz' : uv (Classical.arbitrary ι) = Term.var z := hz
+            change (⟨pτ, y⟩ : Sigma α) ∈ (uv (Classical.arbitrary ι)).varFinset
+            rw [hz', Term.varFinset_var, Finset.mem_singleton, h7]
+        · obtain ⟨rfl, h2⟩ := Sigma.ext_iff.mp heq
+          refine Or.inr ⟨y, hs, Or.inr ⟨⟨pτ, qv⟩, hq, ?_⟩⟩
+          have h3 : (fun _ => Term.var y : Val S α ι pτ) = fun _ => μ pτ qv := eq_of_heq h2
+          have h4 := congrFun h3 (Classical.arbitrary ι)
+          change (⟨pτ, y⟩ : Sigma α) ∈ (μ pτ qv).varFinset
+          rw [← h4, Term.varFinset_var, Finset.mem_singleton]
+      · -- the value is a variable of something the new system leaves not pre-resolved
+        rw [hsi] at hz
+        have hzy : z = y := by
+          have h1 := congrFun hz (Classical.arbitrary ι)
+          rw [Term.var.injEq] at h1
+          exact h1.symm
+        subst hzy
+        rcases xNps_xSubstFo hsupp hq' with ⟨⟨uτ, uv⟩, hu, rfl⟩ | ⟨⟨qτ, qv⟩, hq, rfl⟩
+        · rw [Val.vars_isubst_diag] at hzq'
+          obtain ⟨w, hw, hzw⟩ := Set.mem_iUnion₂.mp hzq'
+          by_cases hwxs : w ∈ xs
+          · exact Or.inr ⟨z, hs, Or.inr ⟨w, hwxs, hzw⟩⟩
+          · have hfixw : μ w.1 w.2 = Term.var w.2 := hsupp w hwxs
+            rw [hfixw, Term.varFinset_var, Finset.mem_coe, Finset.mem_singleton] at hzw
+            refine Or.inl ⟨fun _ => Term.var z, hs, Or.inr ⟨z, rfl, ⟨uτ, uv⟩, hu, ?_⟩⟩
+            have hzw' : (⟨pτ, z⟩ : Sigma α) = w := hzw
+            change (⟨pτ, z⟩ : Sigma α) ∈ Val.vars uv
+            rw [hzw']
+            exact hw
+        · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hzq'
+          exact Or.inr ⟨z, hs, Or.inr ⟨⟨qτ, qv⟩, hq, Finset.mem_coe.mp hi⟩⟩
+  · -- the constraint asks for something that is not a variable
+    exact Or.inl ⟨s, hs, Or.inl (Or.inl ⟨px, hs, fun y hy => hvar ⟨y, hy⟩⟩)⟩
+
+end SubstFo
+
 end Procedure
