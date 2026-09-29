@@ -316,9 +316,8 @@ conventions again (finding 37): the rewrite rule's own variables are fresh for t
 unifier creates no variables.
 
 What is left of stage 4: **the capstone for both propositions** — the induction over a standard
-derivation's phases, which is bookkeeping *except* that it needs the `d.ls ≠ []` premise of
-Proposition 4.28 to hold at every `Context-1` step of the derivation, and that is the modelling
-question finding 38 leaves open; the **third part of Corollary 4.27** (the `k₁`/`Φ₁` refinement,
+derivation's phases, which is now pure bookkeeping, the `d.ls ≠ []` premise having gone with
+finding 41; the **third part of Corollary 4.27** (the `k₁`/`Φ₁` refinement,
 which says *which* rules a constraint's deduction can have used — a statement about solutions, so it
 belongs with §4.4's measure, as the corresponding parts of Corollaries 4.25 and 4.26 do);
 **Lemma 4.20's second half**; and the **`XMarked` preservation**. The rest can be stated in the
@@ -736,16 +735,8 @@ Continuing the list of "What the prototype settled" above.
    equation and no reduction in the way (`XCarriesDed`, the sharp form of Lemma 4.21 for the three
    pre-resolution rules, which `xCarries_resolve`'s own proof already establishes).
 
-   The second half of the finding is a gap in the statement, not in the proof. A decomposition may
-   have **no** `lᵢ` at all: for a ground rewrite rule `l → r`, `D` is `l` itself with holes at its
-   variables (`n = p = 0`, `q` = the variables of `l`), which is proper, and the step then offers a
-   recipe built out of closed public terms — no parameter, so `maxpar(M') = maxar(M') = 0` and
-   condition (i) fails for it, after the phase and forever. Proposition 4.28 therefore holds only for
-   steps that reuse at least one environment rule, which the thesis' own notation
-   `maxpar(N₁,…,Nₘ,M₁σ,…,Mₙσ)` presupposes: `xTotStratSys_context₁` takes `d.ls ≠ []` as a premise.
-   Whether the rule should carry it is a question for §4.4: such a step adds a rule the attacker can
-   already compute, and `Discard` — which outranks `Context-1` in Table 4.3 — is what the thesis has
-   for redundant rules.
+   The second half of the finding is a gap in the *statement*, not in the proof, and finding 41 is
+   its repair.
 
 39. **`Discard`'s `N ⪯ M` is not the positional legality this encoding had, and Proposition 4.29 is
    where the difference shows.** Table 4.2's `Discard` asks two things of the smaller recipe: that it
@@ -787,6 +778,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `z_j` holes are where the two propositions differ: for the *rule* the step offers they hold closed
    public terms and contribute nothing, while for the *equation* the left-hand reading keeps the
    bound variables there — and it is exactly the `SoAvoids` above that says so.
+
+41. **Proposition 4.28 is false as the thesis states it, and the repair is to read "totally
+   stratified" one variable at a time.** A decomposition may have **no** `lᵢ` at all: for a rewrite
+   rule `l → r` whose left-hand side is ground, `D` is `l` itself with holes at its variables
+   (`n = p = 0`, `q` = the variables of `l`, which is a proper decomposition), and the rule
+   `Context-1` then derives has a recipe built out of closed public terms — no parameter and no
+   variable, so `maxar(M') = maxpar(M') = 0` and condition (i) fails for it, after the phase and
+   forever.
+
+   Such steps cannot simply be forbidden: they are **needed for completeness**. Take a private
+   constant `k` and a public rule `f(c) → k` with `c` public. The attacker computes `f(c)` and
+   obtains `k`, but no recipe *evaluates* to `k` in the frame, so a constraint `X ⊩ k` can only be
+   met by the environment rule `f(c) ⊩ k` that a ground `Context-1` step adds. Adding `d.ls ≠ []` to
+   the rule would lose that solution.
+
+   What is wrong is the statement, and the thesis' own use of it says how to fix it: every use asks
+   that a variable of a recipe have its constraint below the recipe's parameters, and
+   `maxar(M) < maxpar(M)` is that condition *only when `M` has a variable*. So the definition here
+   is `var(M) = ∅ ∨ maxar(M) < maxpar(M)`, equivalently — and this is the form every proof uses —
+   `∀ X ∈ var(M), ar(X) < maxpar(M)`. Nothing else changes: `⪯` is still total on totally stratified
+   recipes (a closed recipe is `⪯`-minimal), the condition still survives a step's record, and the
+   `Context` case gets *simpler* — the hole analysis no longer needs the recipe to need a parameter,
+   so the positivity argument and with it the `d.ls ≠ []` premise disappear from Propositions 4.28
+   and 4.29 alike. §4.4 will have to read its measure on recipes that may be closed; on those the
+   pre-order says only `maxpar(M) ≤ maxpar(N)`, which is what the measure compares anyway.
 
 ## Plan for the rest, and what the encoding should let us cut
 
