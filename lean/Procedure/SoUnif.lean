@@ -1,3 +1,4 @@
+import Procedure.Arity
 import Procedure.Standard
 
 /-!
@@ -22,6 +23,25 @@ namespace Procedure
 open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type}
+
+/-! ## A congruence property of `≐_Ψ`
+
+Conclusion (e) of the lemma compares two substitutions through the equations, so it needs the
+congruence `≐_Ψ` is: substitutions related at each variable of a term build related instances of
+it. This is a general property of `XEqv`, kept here for want of another user. -/
+
+theorem XEqv.subst_congr_of_vars [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι}
+    {σ σ' : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ},
+      (∀ p ∈ t.varFinset, XEqv Γ (σ p.1 p.2) (σ' p.1 p.2)) → XEqv Γ (t.subst σ) (t.subst σ')
+  | _, .var x, h => by
+    rw [Term.subst_var, Term.subst_var]
+    exact h ⟨_, x⟩ (by rw [Term.varFinset_var]; exact Finset.mem_singleton_self _)
+  | _, .app f hf Ms, h => by
+    rw [Term.subst_app, Term.subst_app]
+    refine XEqv.app hf _ _ fun i => XEqv.subst_congr_of_vars fun p hp => h p ?_
+    rw [Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, hp⟩
 
 /-! ## Systems of second-order equations -/
 
@@ -385,7 +405,7 @@ theorem pow_subst_eq_of_not_mem_subterms {U₀ : SoSys S α} {X₀ : Sigma α} {
 
 /-- **The thesis' point (f)**: where the unfolding changes the image, the old recipe's value
 is inside it — strictly, unless the variable's own right-hand side is where `X₀` occurs. -/
-theorem mem_subterms_of_pow_subst_ne {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+theorem pow_subst_ne_cases {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
       (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y) :
@@ -471,7 +491,7 @@ theorem pow_subst_eq_of_mem_varFinset {U₀ : SoSys S α} {X₀ : Sigma α} {M N
     mem_vars_of_pow_subst_ne (U := U₀.substRhs (oneSubst x₀ N)) hne
   have hsub : SubOrSelf (lam q.1 q.2) (M.subst lam) :=
     subOrSelf_of_mem_subterms (mem_subterms_of_mem_varFinset (σ := lam) hq)
-  rcases mem_subterms_of_pow_subst_ne hsol hnv k q hne with ⟨hX₀, hin⟩ | hps
+  rcases pow_subst_ne_cases hsol hnv k q hne with ⟨hX₀, hin⟩ | hps
   · -- the old recipe's value is inside the image, and the image is a node of it
     by_cases hMv : ∀ y : α τ₀, M ≠ Term.var y
     · have hps : IsProperSubterm (lam q.1 q.2) (M.subst lam) :=
@@ -505,6 +525,102 @@ theorem pow_subst_eq_of_mem_varFinset {U₀ : SoSys S α} {X₀ : Sigma α} {M N
   · exact absurd (Term.size_lt_of_isProperSubterm
       (IsProperSubterm.of_subOrSelf hsub hps)) (lt_irrefl _)
 
+/-- **Conclusion (e)'s last item**: a variable whose image the unfolding changes has the old
+recipe's value inside that image. This is point (f) with its two cases merged. -/
+theorem mem_subterms_of_pow_subst_ne {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+    {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
+    (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y) (j : ℕ) (p : Sigma α)
+    (hne : ((U₀.substRhs (oneSubst X₀.2 N)).pow j p.1 p.2).subst lam ≠ lam p.1 p.2) :
+    (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms := by
+  rcases pow_subst_ne_cases hsol hnv j p hne with ⟨-, hin⟩ | hps
+  · exact hin
+  · exact mem_subterms_of_isProperSubterm hps
+
+variable {ι : Type}
+
+/-- **Conclusion (e)'s first item**: the unfolding moves an image only along the single equation
+`Mλ ≐ Nλ`. The unfolding replaces `X₀` by `N` — one use of the equation — and the other variables
+by images the induction already relates. -/
+theorem xEqv_pow_subst {Γ : XSystem S α ι} {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+    {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
+    (hMN : ∀ p ∈ N.varFinset,
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms)
+    (heq : XEqv Γ (M.subst lam) (N.subst lam)) :
+    ∀ (j : ℕ) (p : Sigma α),
+      XEqv Γ (((U₀.substRhs (oneSubst X₀.2 N)).pow j p.1 p.2).subst lam) (lam p.1 p.2) := by
+  intro j
+  induction j with
+  | zero =>
+    intro p
+    rw [pow_zero, Term.idSubst, Term.subst_var]
+    exact XEqv.refl _
+  | succ j ih =>
+    intro p
+    by_cases hmem : p ∈ U₀.vars
+    · have hpv : p ∈ (U₀.substRhs (oneSubst X₀.2 N)).vars := hmem
+      have hlam : lam p.1 p.2 = (U₀.rhs p.1 p.2).subst (compSo (oneSubst X₀.2 M) lam) := by
+        have h1 := hsol p hmem
+        rw [rhs_substRhs, Term.subst_subst] at h1
+        exact h1
+      rw [pow_of_mem hpv j, rhs_substRhs, Term.subst_subst, Term.subst_subst, hlam]
+      refine XEqv.subst_congr_of_vars fun r _ => ?_
+      by_cases hrX : r = X₀
+      · -- the occurrence of `X₀` is where the equation is used
+        subst hrX
+        have hN : (N.subst fun υ x => ((U₀.substRhs (oneSubst r.2 N)).pow j υ x).subst lam)
+            = N.subst lam :=
+          subst_congr_of_vars fun υ y hy =>
+            pow_subst_eq_of_not_mem_subterms hsol (N := N) j ⟨υ, y⟩ (hMN ⟨υ, y⟩ hy)
+        rw [oneSubst_self, hN, compSo, oneSubst_self]
+        exact heq.symm
+      · -- and the other variables are related by the induction hypothesis
+        rw [oneSubst_of_ne X₀.2 N r.2 hrX, Term.subst_var, compSo,
+          oneSubst_of_ne X₀.2 M r.2 hrX, Term.subst_var]
+        exact ih r
+    · rw [pow_of_not_mem (U := U₀.substRhs (oneSubst X₀.2 N)) hmem (j + 1), Term.subst_var]
+      exact XEqv.refl _
+
+/-- **Conclusion (e)'s second item**: the unfolding never asks for more parameters, because the new
+recipe does not — hypothesis (2) — and every other variable keeps the parameters of an image the
+old solution already had. -/
+theorem maxpar_pow_subst_le {Γ : XSystem S α ι} {U₀ : SoSys S α} {X₀ : Sigma α}
+    {M N : Term S α X₀.1} {lam : Subst S α α}
+    (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
+    (hMN : ∀ p ∈ N.varFinset,
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms)
+    (hmax : maxpar Γ (N.subst lam) ≤ maxpar Γ (M.subst lam)) :
+    ∀ (j : ℕ) (p : Sigma α),
+      maxpar Γ (((U₀.substRhs (oneSubst X₀.2 N)).pow j p.1 p.2).subst lam)
+        ≤ maxpar Γ (lam p.1 p.2) := by
+  intro j
+  induction j with
+  | zero =>
+    intro p
+    rw [pow_zero, Term.idSubst, Term.subst_var]
+  | succ j ih =>
+    intro p
+    by_cases hmem : p ∈ U₀.vars
+    · have hpv : p ∈ (U₀.substRhs (oneSubst X₀.2 N)).vars := hmem
+      have hlam : lam p.1 p.2 = (U₀.rhs p.1 p.2).subst (compSo (oneSubst X₀.2 M) lam) := by
+        have h1 := hsol p hmem
+        rw [rhs_substRhs, Term.subst_subst] at h1
+        exact h1
+      rw [pow_of_mem hpv j, rhs_substRhs, Term.subst_subst, Term.subst_subst, hlam]
+      refine maxpar_subst_le_subst fun r _ => ?_
+      by_cases hrX : r = X₀
+      · subst hrX
+        have hN : (N.subst fun υ x => ((U₀.substRhs (oneSubst r.2 N)).pow j υ x).subst lam)
+            = N.subst lam :=
+          subst_congr_of_vars fun υ y hy =>
+            pow_subst_eq_of_not_mem_subterms hsol (N := N) j ⟨υ, y⟩ (hMN ⟨υ, y⟩ hy)
+        rw [oneSubst_self, hN, compSo, oneSubst_self]
+        exact hmax
+      · rw [oneSubst_of_ne X₀.2 N r.2 hrX, Term.subst_var, compSo,
+          oneSubst_of_ne X₀.2 M r.2 hrX, Term.subst_var]
+        exact ih r
+    · rw [pow_of_not_mem (U := U₀.substRhs (oneSubst X₀.2 N)) hmem (j + 1), Term.subst_var]
+
 end NewSol
 
 /-! ## Lemma 4.18, so far -/
@@ -522,12 +638,14 @@ theorem exists_rank_bound (U : SoSys S α) : ∃ k : ℕ, ∀ p ∈ U.vars, U.ra
     exact Finset.card_filter_le _ _
   omega
 
-/-- **Lemma 4.18: the construction, and four of its conclusions.** From a solution `λ` of the
-system where `X₀` is replaced by `M` — no right-hand side being a variable, and `Mλ` lying
-outside the images of `N`'s variables — the unfolding of the system where `X₀` is replaced by
-`N`, composed with `λ`, is a solution `λ'` of that system: it agrees with `λ` away from the
-variables the system constrains, `Mλ' = Mλ` and `Nλ' = Nλ`. The conclusions still missing — the
-equation relating `Xᵢλ'` to `Xᵢλ`, and the inequality on `maxpar` — come next. -/
+/-- **Lemma 4.18.** From a solution `λ` of the system where `X₀` is replaced by `M` — no right-hand
+side being a variable, and `Mλ` lying outside the images of `N`'s variables — the unfolding of the
+system where `X₀` is replaced by `N`, composed with `λ`, is a solution `λ'` of that system. It
+agrees with `λ` away from the variables the system constrains (d), leaves `Mλ` (b) and `Nλ` (c)
+alone, changes an image only where `Mλ` is inside it, only along the equation `Mλ ≐ Nλ` — which
+by (b) and (c) is the equation `Mλ' ≐ Nλ'` — and never asks for more parameters, this last point
+under the other half of hypothesis (2). Conclusion (a) is about domains, which this encoding does
+not track. -/
 theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
@@ -536,19 +654,34 @@ theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term
       (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms) :
     ∃ lam' : Subst S α α, (U₀.substRhs (oneSubst X₀.2 N)).Solves lam' ∧
       (∀ p : Sigma α, p ∉ U₀.vars → lam' p.1 p.2 = lam p.1 p.2) ∧
-      M.subst lam' = M.subst lam ∧ N.subst lam' = N.subst lam := by
+      M.subst lam' = M.subst lam ∧ N.subst lam' = N.subst lam ∧
+      (∀ p : Sigma α, lam' p.1 p.2 ≠ lam p.1 p.2 →
+        (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms) ∧
+      (∀ {ι : Type} {Γ : XSystem S α ι}, XEqv Γ (M.subst lam) (N.subst lam) →
+        ∀ p : Sigma α, XEqv Γ (lam' p.1 p.2) (lam p.1 p.2)) ∧
+      (∀ {ι : Type} {Γ : XSystem S α ι}, maxpar Γ (N.subst lam) ≤ maxpar Γ (M.subst lam) →
+        ∀ p : Sigma α, maxpar Γ (lam' p.1 p.2) ≤ maxpar Γ (lam p.1 p.2)) := by
   classical
   have hrank : (U₀.substRhs (oneSubst X₀.2 N)).RankOk (U₀.substRhs (oneSubst X₀.2 N)).rank :=
     rankOk_of_acyclic (acyclic_substRhs hsol hnv hMN)
   obtain ⟨k, hk⟩ := exists_rank_bound (U₀.substRhs (oneSubst X₀.2 N))
   refine ⟨(U₀.substRhs (oneSubst X₀.2 N)).newSol k lam,
-    solves_newSol (pow_solves hrank hk) lam, fun p hp => newSol_of_not_mem hp, ?_, ?_⟩
+    solves_newSol (pow_solves hrank hk) lam, fun p hp => newSol_of_not_mem hp, ?_, ?_, ?_, ?_, ?_⟩
   · refine subst_congr_of_vars fun υ y hy => ?_
     rw [newSol, compSo]
     exact pow_subst_eq_of_mem_varFinset hsol hnv (N := N) k hy
   · refine subst_congr_of_vars fun υ y hy => ?_
     rw [newSol, compSo]
     exact pow_subst_eq_of_not_mem_subterms hsol (N := N) k ⟨υ, y⟩ (hMN ⟨υ, y⟩ hy)
+  · intro p hne
+    rw [newSol, compSo] at hne
+    exact mem_subterms_of_pow_subst_ne hsol hnv k p hne
+  · intro _ _ heq p
+    rw [newSol, compSo]
+    exact xEqv_pow_subst hsol hMN heq k p
+  · intro _ _ hmax p
+    rw [newSol, compSo]
+    exact maxpar_pow_subst_le hsol hMN hmax k p
 
 end Main
 

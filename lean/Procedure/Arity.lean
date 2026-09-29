@@ -505,6 +505,14 @@ theorem maxar_subst : ∀ {τ : S.Srt} (M : Term S α τ),
     rw [Term.subst_app, maxar_app, Term.varFinset_app, Finset.sup_biUnion]
     exact Finset.sup_congr rfl fun i _ => maxar_subst (Ms i)
 
+/-- Comparing two substitutions variable by variable compares the terms they build. -/
+theorem maxpar_subst_le_subst {σ₁ σ₂ : Subst S α α} {τ : S.Srt} {M : Term S α τ}
+    (h : ∀ p ∈ M.varFinset, maxpar Γ (σ₁ p.1 p.2) ≤ maxpar Γ (σ₂ p.1 p.2)) :
+    maxpar Γ (M.subst σ₁) ≤ maxpar Γ (M.subst σ₂) := by
+  rw [maxpar_subst, maxpar_subst]
+  refine Finset.sup_le fun p hp => le_trans (h p hp) ?_
+  exact Finset.le_sup (f := fun q => maxpar Γ (σ₂ q.1 q.2)) hp
+
 /-- A substitution that leaves the parameters alone can only add parameters. -/
 theorem maxpar_le_maxpar_subst (hpars : ∀ p ∈ xPars Γ, σ p.1 p.2 = Term.var p.2) {τ : S.Srt}
     (M : Term S α τ) : maxpar Γ M ≤ maxpar Γ (M.subst σ) := by
