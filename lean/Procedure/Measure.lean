@@ -279,15 +279,61 @@ hypothesis `RFinite`, to be discharged separately: `rFun` is `0` where they fail
 that reads the component asks for the witness.
 -/
 
+section MaxparEqns
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+  {Γ : XSystem S α ι}
+
+/-- The `maxpar` of an equation: the greater of its two recipes'. -/
+def XItem.maxparEqn (Γ : XSystem S α ι) : XItem S α ι → ℕ
+  | .eqn _ M N => max (maxpar Γ M) (maxpar Γ N)
+  | _ => 0
+
+/-- The greatest of them over a family of equations: the thesis' `maxpar(Ψ₀)`. -/
+def maxparEqns (Γ Δ : XSystem S α ι) : ℕ := (Δ.map (XItem.maxparEqn Γ)).foldr max 0
+
+@[simp] theorem maxparEqns_nil : maxparEqns Γ ([] : XSystem S α ι) = 0 := rfl
+
+@[simp] theorem maxparEqns_cons (Γ : XSystem S α ι) (it : XItem S α ι) (Δ : XSystem S α ι) :
+    maxparEqns Γ (it :: Δ) = max (XItem.maxparEqn Γ it) (maxparEqns Γ Δ) := rfl
+
+/-- Every equation of the family is below it. -/
+theorem le_maxparEqns_of_mem {Γ : XSystem S α ι} :
+    ∀ {Δ : XSystem S α ι} {it : XItem S α ι}, it ∈ Δ → XItem.maxparEqn Γ it ≤ maxparEqns Γ Δ
+  | _ :: Δ, it, hit => by
+    rcases List.mem_cons.mp hit with rfl | hit
+    · exact le_max_left _ _
+    · exact le_trans (le_maxparEqns_of_mem hit) (le_max_right _ _)
+
+/-- And a bound on each of them bounds the family. -/
+theorem maxparEqns_le {Γ : XSystem S α ι} {n : ℕ} :
+    ∀ {Δ : XSystem S α ι}, (∀ it ∈ Δ, XItem.maxparEqn Γ it ≤ n) → maxparEqns Γ Δ ≤ n
+  | [], _ => Nat.zero_le n
+  | it :: Δ, h => by
+    rw [maxparEqns_cons, max_le_iff]
+    refine ⟨h it (List.mem_cons_self ..), maxparEqns_le fun jt hjt => ?_⟩
+    exact h jt (List.mem_cons_of_mem _ hjt)
+
+theorem maxparEqns_append (Γ : XSystem S α ι) :
+    ∀ (Δ₁ Δ₂ : XSystem S α ι),
+      maxparEqns Γ (Δ₁ ++ Δ₂) = max (maxparEqns Γ Δ₁) (maxparEqns Γ Δ₂)
+  | [], Δ₂ => by simp
+  | it :: Δ₁, Δ₂ => by
+    rw [List.cons_append, maxparEqns_cons, maxparEqns_cons, maxparEqns_append Γ Δ₁ Δ₂, max_assoc]
+
+/-- A family read through a map on its items, item by item. -/
+theorem maxparEqns_map_le {Γ : XSystem S α ι} {f : XItem S α ι → XItem S α ι}
+    {Δ : XSystem S α ι} (h : ∀ it ∈ Δ, XItem.maxparEqn Γ (f it) ≤ XItem.maxparEqn Γ it) :
+    maxparEqns Γ (Δ.map f) ≤ maxparEqns Γ Δ := by
+  refine maxparEqns_le fun jt hjt => ?_
+  obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+  exact le_trans (h it hit) (le_maxparEqns_of_mem hit)
+
+end MaxparEqns
+
 section Missing
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
-
-/-- The greatest `maxpar` of the recipes of a system's equations: the thesis' `maxpar(Ψ₀)`. -/
-def maxparEqns (Γ Δ : XSystem S α ι) : ℕ :=
-  (Δ.map fun it => match it with
-    | .eqn _ M N => max (maxpar Γ M) (maxpar Γ N)
-    | _ => 0).foldr max 0
 
 /-- **The thesis' `Φ^S`**: the environment rules whose recipe is totally stratified, as facts read
 syntactically. -/

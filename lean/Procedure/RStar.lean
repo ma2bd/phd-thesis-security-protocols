@@ -207,6 +207,202 @@ theorem rStar_subst_subset {F : Set (XFact S α ι)} {Ψ : XSystem S α ι}
         subst_subst_of_compSo hrc]
       exact hmax
 
+/-! ## Towards `lem:rfun` in general
+
+When a step *does* record equations — `Relate` and the two `Context` rules — the assignment may move
+along them, and the thesis' proof of `lem:rfun` then rests on three facts it does not state. Two of
+them are here. The third, that `≐_{Ψ₂λ}` is contained in `≐_{Ψ₂λ' ∪ Ψ₀λ'}`, is about the bound
+variables of the equations and belongs with the freshness bookkeeping of `SoAvoids`.
+-/
+
+section Towards
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} {rc rc' : Subst S α α}
+
+/-- **The congruence lifts from the variables to a recipe**: two assignments that the equations
+relate variable by variable relate every recipe. -/
+theorem xEqv_subst_of_vars {Δ : XSystem S α ι}
+    (h : ∀ p : Sigma α, XEqv Δ (rc' p.1 p.2) (rc p.1 p.2)) :
+    ∀ {τ : S.Srt} (M : Term S α τ), XEqv Δ (M.subst rc') (M.subst rc)
+  | _, .var x => h ⟨_, x⟩
+  | _, .app f hf Ms => by
+    rw [Term.subst_app, Term.subst_app]
+    exact XEqv.app hf _ _ fun i => xEqv_subst_of_vars h (Ms i)
+
+/-- **The congruence reads only the equations**, so a family with the same equations relates the
+same recipes. -/
+theorem XEqv.congr_eqns {Δ Δ' : XSystem S α ι}
+    (h : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → (XItem.eqn Zs A B : XItem S α ι) ∈ Δ') :
+    ∀ {τ : S.Srt} {A B : Term S α τ}, XEqv Δ A B → XEqv Δ' A B := by
+  intro τ A B hx
+  induction hx with
+  | step hit σ hσ => exact .step (h _ _ _ _ hit) σ hσ
+  | refl M => exact .refl M
+  | symm _ ih => exact ih.symm
+  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  | app hf Ms Ns _ ih => exact .app hf Ms Ns ih
+
+/-- An equation of a system whose recipes are substituted is the image of an equation of it. -/
+theorem exists_eqn_of_mem_xSubstSo {Δ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S.Srt}
+    {A B : Term S α τ} (h : (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo rc Δ) :
+    ∃ A₁ B₁ : Term S α τ, XItem.eqn Zs A₁ B₁ ∈ Δ ∧ A = A₁.subst rc ∧ B = B₁.subst rc := by
+  obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp h
+  cases jt with
+  | eqn Zs₁ A₁ B₁ =>
+    rw [XItem.substSo, XItem.eqn.injEq] at hje
+    obtain ⟨hτ, hZs, hA, hB⟩ := hje
+    subst hτ
+    subst hZs
+    exact ⟨A₁, B₁, hjt, (eq_of_heq hA).symm, (eq_of_heq hB).symm⟩
+  | _ => exact absurd hje (by simp [XItem.substSo])
+
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+
+/-- What an assignment puts at a variable of a recipe needs no more parameters than what it puts at
+the recipe. -/
+theorem maxpar_le_maxpar_subst_of_mem {τ : S.Srt} {M : Term S α τ} {p : Sigma α}
+    (hp : p ∈ M.varFinset) : maxpar Γ (rc p.1 p.2) ≤ maxpar Γ (M.subst rc) := by
+  rw [maxpar_subst]
+  exact Finset.le_sup (f := fun q => maxpar Γ (rc q.1 q.2)) hp
+
+/-- **A totally stratified recipe needs exactly the parameters it mentions**, whatever well-formed
+assignment is applied to it. The assignment keeps the parameters, and what it puts at a second-order
+variable needs no more parameters than that variable's own constraint — which total stratification
+bounds by the parameters the recipe already mentions. This is what the thesis uses when it writes
+`maxpar(M₁λ,M₂λ) = maxpar(M₁λ',M₂λ')` "car `M₁` et `M₂` sont totalement stratifiés". -/
+theorem maxpar_subst_of_totStrat (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hwf : ∀ p : Sigma α, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt} {M : Term S α τ}
+    (hM : XTotStrat Γ M) : maxpar Γ (M.subst rc) = maxpar Γ M := by
+  refine le_antisymm ?_ (maxpar_le_maxpar_subst hpars M)
+  rw [maxpar_subst]
+  refine Finset.sup_le fun p hp => ?_
+  by_cases hmem : p ∈ xPars Γ
+  · rw [hpars p hmem, maxpar_var]
+    exact Finset.le_sup (f := parLevel Γ) hp
+  · exact le_of_lt (lt_of_le_of_lt (hwf p) (dedLevel_lt_of_totStrat hM hp))
+
+/-- And so do both recipes of a pair, which is the form the thesis' display takes. -/
+theorem max_maxpar_subst_of_totStrat (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hwf : ∀ p : Sigma α, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt} {M N : Term S α τ}
+    (hM : XTotStrat Γ M) (hN : XTotStrat Γ N) :
+    max (maxpar Γ (M.subst rc)) (maxpar Γ (N.subst rc)) = max (maxpar Γ M) (maxpar Γ N) := by
+  rw [maxpar_subst_of_totStrat hpars hwf hM, maxpar_subst_of_totStrat hpars hwf hN]
+
+/-- An assignment that avoids an equation's bound variables composes with an instantiation of them
+into what acts as the instantiation on those variables … -/
+theorem compSo_of_mem_binders {Zs : List (Sigma α)} {σ : Subst S α α} (havoid : SoAvoids rc Zs)
+    {p : Sigma α} (hp : p ∈ Zs) : compSo rc σ p.1 p.2 = σ p.1 p.2 := by
+  rw [compSo, havoid.1 p hp, Term.subst_var]
+
+/-- … and as the assignment off them. -/
+theorem compSo_of_not_mem_binders {Zs : List (Sigma α)} {σ : Subst S α α}
+    (havoid : SoAvoids rc Zs)
+    (hσ : ∀ (υ : S.Srt) (y : α υ), (⟨υ, y⟩ : Sigma α) ∉ Zs → σ υ y = Term.var y)
+    {p : Sigma α} (hp : p ∉ Zs) : compSo rc σ p.1 p.2 = rc p.1 p.2 := by
+  have heq : (rc p.1 p.2).subst σ = (rc p.1 p.2).subst Term.idSubst :=
+    Term.subst_congr fun q hq => hσ q.1 q.2 fun hc => havoid.2 p.1 p.2 hp q hq hc
+  rw [compSo, heq, Term.subst_id]
+
+/-- **`≐_{Ψ₂λ}` is contained in `≐_{Ψ₂λ' ∪ Ψ₀λ'}`** when the two assignments are related by the
+equations of `Ψ₀` variable by variable, and both avoid the bound variables of `Ψ₂`'s equations. This
+is the step of `lem:rfun`'s second case that the thesis reads off "du fait que pour tout `X`,
+`Xλ' ≐_{Ψ₀λ'} Xλ`". -/
+theorem xEqv_of_xEqv_of_vars {Ψ₀ Ψ₂ : XSystem S α ι}
+    (hvars : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
+    (havoid : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₂ → SoAvoids rc Zs ∧ SoAvoids rc' Zs) :
+    ∀ {τ : S.Srt} {A B : Term S α τ}, XEqv (xSubstSo rc Ψ₂) A B →
+      XEqv (xSubstSo rc' (Ψ₀ ++ Ψ₂)) A B := by
+  intro τ A B h
+  induction h with
+  | @step Zs υ A₀ B₀ hit σ hσ =>
+    -- the equation is the image of one of `Ψ₂`, and both assignments avoid its bound variables
+    obtain ⟨A₁, B₁, hmem, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hit
+    obtain ⟨havrc, havrc'⟩ := havoid Zs υ A₁ B₁ hmem
+    -- the instance of the primed equation
+    have hstep' : XEqv (xSubstSo rc' (Ψ₀ ++ Ψ₂)) ((A₁.subst rc').subst σ)
+        ((B₁.subst rc').subst σ) :=
+      .step (List.mem_map.mpr ⟨XItem.eqn Zs A₁ B₁, List.mem_append_right _ hmem, rfl⟩) σ hσ
+    -- and the two instances of the unprimed one are related along `Ψ₀`
+    have hcomb : ∀ (C : Term S α υ), (C.subst rc).subst σ = C.subst (compSo rc σ) :=
+      fun C => Term.subst_subst C rc σ
+    have hcomb' : ∀ (C : Term S α υ), (C.subst rc').subst σ = C.subst (compSo rc' σ) :=
+      fun C => Term.subst_subst C rc' σ
+    have hsub : xSubstSo rc' Ψ₀ ⊆ xSubstSo rc' (Ψ₀ ++ Ψ₂) := by
+      rw [xSubstSo, xSubstSo, List.map_append]
+      exact List.subset_append_left _ _
+    have hrel : ∀ p : Sigma α,
+        XEqv (xSubstSo rc' (Ψ₀ ++ Ψ₂)) (compSo rc' σ p.1 p.2) (compSo rc σ p.1 p.2) := by
+      intro p
+      by_cases hp : p ∈ Zs
+      · rw [compSo_of_mem_binders havrc' hp, compSo_of_mem_binders havrc hp]
+        exact .refl _
+      · rw [compSo_of_not_mem_binders havrc' hσ hp, compSo_of_not_mem_binders havrc hσ hp]
+        exact (hvars p).mono hsub
+    have hA : XEqv (xSubstSo rc' (Ψ₀ ++ Ψ₂)) (A₁.subst (compSo rc σ)) (A₁.subst (compSo rc' σ)) :=
+      (xEqv_subst_of_vars hrel A₁).symm
+    have hB : XEqv (xSubstSo rc' (Ψ₀ ++ Ψ₂)) (B₁.subst (compSo rc' σ)) (B₁.subst (compSo rc σ)) :=
+      xEqv_subst_of_vars hrel B₁
+    rw [hcomb A₁, hcomb B₁]
+    exact hA.trans (((hcomb' A₁) ▸ (hcomb' B₁) ▸ hstep').trans hB)
+  | refl M => exact .refl M
+  | symm _ ih => exact ih.symm
+  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  | app hf Ms Ns _ ih => exact .app hf Ms Ns ih
+
+/-! ### The parameters a family of equations needs, read through an assignment -/
+
+/-- An equation of the family is below it, its recipes substituted. -/
+theorem le_maxparEqns_of_eqn_mem {Δ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S.Srt}
+    {A B : Term S α τ} (h : (XItem.eqn Zs A B : XItem S α ι) ∈ Δ) :
+    max (maxpar Γ (A.subst rc)) (maxpar Γ (B.subst rc)) ≤ maxparEqns Γ (xSubstSo rc Δ) := by
+  have h1 : XItem.substSo rc (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo rc Δ :=
+    List.mem_map.mpr ⟨_, h, rfl⟩
+  have h2 := le_maxparEqns_of_mem (Γ := Γ) h1
+  rw [XItem.substSo, XItem.maxparEqn] at h2
+  exact h2
+
+/-- An assignment that needs fewer parameters variable by variable needs fewer for the family. -/
+theorem maxparEqns_xSubstSo_mono
+    (hle : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) (Δ : XSystem S α ι) :
+    maxparEqns Γ (xSubstSo rc' Δ) ≤ maxparEqns Γ (xSubstSo rc Δ) := by
+  refine maxparEqns_le fun jt hjt => ?_
+  obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+  refine le_trans ?_ (le_maxparEqns_of_mem (Γ := Γ) (List.mem_map.mpr ⟨it, hit, rfl⟩))
+  cases it with
+  | eqn Zs A B =>
+    rw [XItem.substSo, XItem.substSo, XItem.maxparEqn, XItem.maxparEqn, max_le_iff]
+    exact ⟨le_trans (maxpar_subst_le_subst fun p _ => hle p) (le_max_left _ _),
+      le_trans (maxpar_subst_le_subst fun p _ => hle p) (le_max_right _ _)⟩
+  | _ => exact Nat.zero_le _
+
+theorem maxparEqns_xSubstSo_append (Δ₁ Δ₂ : XSystem S α ι) :
+    maxparEqns Γ (xSubstSo rc (Δ₁ ++ Δ₂))
+      = max (maxparEqns Γ (xSubstSo rc Δ₁)) (maxparEqns Γ (xSubstSo rc Δ₂)) := by
+  change maxparEqns Γ ((Δ₁ ++ Δ₂).map (XItem.substSo rc)) = _
+  rw [List.map_append, maxparEqns_append Γ]
+  rfl
+
+variable [Kinds S]
+
+/-- **A deduction over totally stratified rules is totally stratified**: every variable of the
+recipe it builds has its arity below the parameters one of the rules already needs. -/
+theorem xTotStrat_of_xDed {F : Set (XFact S α ι)} (hF : ∀ q ∈ F, XTotStrat Γ q.2.1) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t → XTotStrat Γ M := by
+  intro τ M t h
+  induction h with
+  | @fact υ N u hq => exact hF ⟨υ, N, u⟩ hq
+  | @app υ f hf hpub Ms ts hall ih =>
+    refine xTotStrat_of_forall fun p hp => ?_
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hp⟩ := hp
+    refine lt_of_lt_of_le (dedLevel_lt_of_totStrat (ih i) hp) ?_
+    rw [maxpar_app]
+    exact Finset.le_sup (f := fun j => maxpar Γ (Ms j)) (Finset.mem_univ i)
+
+end Towards
+
 end RFun
 
 end Procedure
