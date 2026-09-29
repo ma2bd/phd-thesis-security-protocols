@@ -1,4 +1,6 @@
+import Mathlib.Data.Finsupp.WellFounded
 import Mathlib.Data.Multiset.DershowitzManna
+import Mathlib.Data.Prod.Lex
 import Preliminaires.SubtermConvergent
 import Procedure.TotStrat
 
@@ -262,5 +264,129 @@ noncomputable def sCount (Γ : XSystem S α ι) : ℕ :=
 end Strat
 
 end Components
+
+/-! ## The equations still missing
+
+The third component counts, for each closed `R`-reduced value `t`, the pairs of environment rules
+that the system's equations do not yet identify: a rule `M₁ ⊩ t₁` of `Φ^S` and a deduction
+`M₂ ⊩ t₂` over `Φ^S`, both computing `t` under the assignment, such that no sub-family of `Ψ`
+identifies `M₁λ` with `M₂λ` *without* using a parameter published later than the two recipes
+need. `Relate` is the rule that removes one such pair, which is why the component is there.
+
+Both finiteness facts the thesis states in a line — for a fixed `t` there are finitely many values
+`t₂` with `t₂λ = t`, and finitely many recipes deducing each of them — are carried here as the
+hypothesis `RFinite`, to be discharged separately: `rFun` is `0` where they fail, so every statement
+that reads the component asks for the witness.
+-/
+
+section Missing
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
+
+/-- The greatest `maxpar` of the recipes of a system's equations: the thesis' `maxpar(Ψ₀)`. -/
+def maxparEqns (Γ Δ : XSystem S α ι) : ℕ :=
+  (Δ.map fun it => match it with
+    | .eqn _ M N => max (maxpar Γ M) (maxpar Γ N)
+    | _ => 0).foldr max 0
+
+/-- **The thesis' `Φ^S`**: the environment rules whose recipe is totally stratified, as facts read
+syntactically. -/
+def xFactsStrat (Γ : XSystem S α ι) : Set (XFact S α ι) :=
+  {q | ∃ it ∈ Γ, XItem.TotStratOk Γ it ∧
+    XItem.fact Term.idSubst (dsubstVars S α ι) it = some q}
+
+/-- **The thesis' `R*(λ, Φ₀, Ψ₀, t)`**: the quadruples `(M₁,t₁,M₂,t₂)` the equations still owe. -/
+def rStar (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (F : Set (XFact S α ι)) (Ψ : XSystem S α ι) {τ : S.Srt} (t : Val S α ι τ) :
+    Set (Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ) :=
+  {q | (⟨τ, q.1, q.2.1⟩ : XFact S α ι) ∈ F ∧ XDed F q.2.2.1 q.2.2.2 ∧
+    Val.isubst lv q.2.1 = t ∧ Val.isubst lv q.2.2.2 = t ∧
+    ¬ ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Ψ ∧
+      XEqv (xSubstSo rc Ψ₀) ((q.1).subst rc) ((q.2.2.1).subst rc) ∧
+      maxparEqns Γ (xSubstSo rc Ψ₀) ≤
+        max (maxpar Γ ((q.1).subst rc)) (maxpar Γ ((q.2.2.1).subst rc))}
+
+/-- **The thesis' `R(λ, Σ, t)`**: `R*` read at the system's own totally stratified rules and its own
+equations. -/
+def rSet (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    {τ : S.Srt} (t : Val S α ι τ) :
+    Set (Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ) :=
+  rStar Γ rc lv (xFactsStrat Γ) Γ t
+
+/-- The index of the third component: a value, the thesis' closed `R`-reduced `t`. -/
+abbrev SVal (S : Signature) (α : S.Srt → Type) (ι : Type) : Type := (τ : S.Srt) × Val S α ι τ
+
+/-- **What the third component asks of a pair `(λ, Σ)`**: each set of missing equations is finite,
+and only finitely many values have one. -/
+structure RFinite (Γ : XSystem S α ι) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : Prop where
+  /-- Each set is finite, so its cardinal counts it. -/
+  sets : ∀ q : SVal S α ι, (rSet Γ rc lv q.2).Finite
+  /-- And only finitely many values have a missing equation. -/
+  support : {q : SVal S α ι | (rSet Γ rc lv q.2).Nonempty}.Finite
+
+open Classical in
+/-- **The thesis' `r(λ,Σ)`**, as a finitely supported function — `0` where the finiteness of the
+support fails, so that the definition is total and `RFinite` is asked for where it is used. -/
+noncomputable def rFun (Γ : XSystem S α ι) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : SVal S α ι →₀ ℕ :=
+  if h : {q : SVal S α ι | (rSet Γ rc lv q.2).Nonempty}.Finite then
+    Finsupp.onFinset h.toFinset (fun q => (rSet Γ rc lv q.2).ncard) (by
+      intro q hq
+      rw [Set.Finite.mem_toFinset]
+      exact Set.nonempty_of_ncard_ne_zero hq)
+  else 0
+
+theorem rFun_apply (Γ : XSystem S α ι) {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (h : RFinite Γ rc lv) (q : SVal S α ι) :
+    rFun Γ rc lv q = (rSet Γ rc lv q.2).ncard := by
+  classical
+  rw [rFun]
+  split
+  · rfl
+  · exact absurd h.support (by assumption)
+
+end Missing
+
+/-! ## The measure, and its well-foundedness -/
+
+section MeasC
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} {R : Rules S α}
+
+/-- **§4.4's measure of a pair `(λ, Σ)`**: the four components, compared lexicographically from
+left to right. -/
+structure MeasC (S : Signature) (α : S.Srt → Type) (ι : Type) where
+  /-- The reductions still possible in the first-order terms. -/
+  tPart : Multiset (STerm S α)
+  /-- The environment rules that are not totally stratified. -/
+  sPart : ℕ
+  /-- The equations `Relate` still has to add. -/
+  rPart : SVal S α ι →₀ ℕ
+  /-- The equality constraints. -/
+  cPart : ℕ
+
+/-- The measure as a tuple, which is where the lexicographic order lives. -/
+def MeasC.tuple (m : MeasC S α ι) :
+    Multiset (STerm S α) × ℕ × (SVal S α ι →₀ ℕ) × ℕ := (m.tPart, m.sPart, m.rPart, m.cPart)
+
+/-- **The thesis' `>_c`**, read as `<`: the lexicographic order of the four components. -/
+def MeasLt (R : Rules S α) : MeasC S α ι → MeasC S α ι → Prop :=
+  InvImage (Prod.Lex (MultiLt R) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))) MeasC.tuple
+
+/-- **And it is well founded**, each component being: the multiset extension of §4.4's term order,
+the numbers, and the finitely supported functions under the pointwise order. -/
+theorem wellFounded_measLt (hsub : SubtermProperty R) : WellFounded (MeasLt (ι := ι) R) :=
+  InvImage.wf _ ((wellFounded_multiLt hsub).prod_lex
+    (wellFounded_lt.prod_lex (wellFounded_lt.prod_lex wellFounded_lt)))
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- **`m_c(λ, Σ)`**: the measure of a pair, as §4.4 defines it. -/
+noncomputable def measOf (R : Rules S α) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) : MeasC S α ι :=
+  ⟨tMulti R lv Γ, sCount Γ, rFun Γ rc lv, cCount Γ⟩
+
+end MeasC
 
 end Procedure

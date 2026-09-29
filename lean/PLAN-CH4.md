@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-four files, ~24,700 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-five files, ~25,100 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -360,9 +360,14 @@ thesis' own terms:
   is *one* marking fitting both ends of a derivation, and that does not follow from the chain:
   `xVars` is not monotone (a `Narrowing` step can erase a variable from every value), so a later
   step's freshness does not protect a variable the initial system had.
-* **Stage 4** (§4.3's invariants), **stage 5** (§4.4's completeness), **stage 6** (§4.5's
-  termination), **stage 7** (§4.6's NP conclusion) — read below for what the encoding should let us
-  cut.
+* **Stage 5 has started**: §4.4's **semantic measure** is built (`Procedure/Measure.lean`,
+  finding 45) — the term preorder and its well-founded multiset extension, the four components
+  `t, s, r, c`, and the lexicographic order on them, well founded. What is next is §4.4's three
+  technical lemmas about `R*` (`lem:phi_strat`, `lem:ded_phi_sigma`, `lem:rfun`), then the ten
+  per-rule reduction lemmas, the progression lemmas (`lem:comp_prio`, `lem:comp_std`) and
+  Proposition 4.30 itself.
+* **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
+  encoding should let us cut.
 
 ## Findings so far, beyond the prototype's
 
@@ -889,6 +894,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    every constraint is written with the value its variable deduces — the invariant gives
    `exists_freshConsts_of_derivation` and `sol_of_resolved_derivation'`: the procedure's answer is
    correct with nothing assumed of the system it reached but that it is resolved.
+
+45. **§4.4's measure is four components with four different orders, and only the third needs
+   anything the thesis does not prove.** The first is a multiset of first-order terms compared by
+   the extension of `→*_R ⪰_st`. Two observations make it cheap here: that relation is a preorder
+   because a reduction can be pushed below a subterm (`⪰_st →_R ⊆ →_R ⪰_st`, proved as
+   `exists_step_of_isProperSubterm`), and its strict part is well founded by a *numeric* reading —
+   the number of reducible positions of §2.7's `μ`, then the size — so Dershowitz's general lemma is
+   not needed for it, and the multiset extension follows by mapping each term to that pair and using
+   mathlib's Dershowitz–Manna ordering over `ℕ ×ₗ ℕ`. The second and fourth components are counts,
+   the third is a finitely supported function under the pointwise order, and mathlib has the
+   well-foundedness of both.
+
+   The third component is the only one with a debt. The thesis' `R(λ,Σ,t)` — the pairs of rules the
+   equations do not yet identify — is finite "car d'une part `Φ^S` est fini, et d'autre part il
+   existe un nombre fini de `t₂` tels que `t₂λ = t`, puis un nombre fini de `M₂` tels que
+   `M₂ ⊩_{Φ^S} t₂`": two counting arguments, each a line in the text and each a small development
+   here (the values `t₂` are the *foldings* of a closed term along a finite domain; the recipes are
+   the decompositions of a term as a public context over finitely many rules). The choice made is to
+   define `R*` faithfully as a set, count it with `Set.ncard`, and carry the two finiteness facts as
+   an explicit hypothesis `RFinite` — `rFun` being `0` where they fail. §4.4's per-rule lemmas need
+   only the *inclusions* of `lem:rfun`, so nothing downstream waits on the counting arguments, and
+   the debt is one statement rather than a detour.
 
 ## Plan for the rest, and what the encoding should let us cut
 
