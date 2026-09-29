@@ -2,7 +2,6 @@ import Procedure.Rewriting
 import Procedure.Values
 import Procedure.Extended
 import Procedure.Arity
-import Procedure.SoUnif
 import Procedure.Resolved
 import Procedure.Fresh
 import Procedure.Equations
@@ -13,6 +12,7 @@ import Procedure.Invariant
 import Procedure.Strat
 import Procedure.Deduc
 import Procedure.Standard
+import Procedure.SoUnif
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp

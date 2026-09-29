@@ -37,6 +37,20 @@ theorem IsProperSubterm.of_subOrSelf {τ₁ τ₂ τ₃ : S.Srt} {a : Term S α 
   | refl _ => exact hbc
   | proper hp => exact hp.trans hbc
 
+/-- A proper subterm is a node of the dag. -/
+theorem mem_subterms_of_isProperSubterm {τ τ' : S.Srt} {a : Term S α τ} {b : Term S α τ'}
+    (h : IsProperSubterm a b) : (⟨τ, a⟩ : (υ : S.Srt) × Term S α υ) ∈ b.subterms := by
+  induction h with
+  | direct hf ts i =>
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+  | nested hf ts i _ ih =>
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, ih⟩)
+
+/-- So the dag of a proper subterm is part of the term's. -/
+theorem subterms_subset_of_isProperSubterm {τ τ' : S.Srt} {a : Term S α τ} {b : Term S α τ'}
+    (h : IsProperSubterm a b) : a.subterms ⊆ b.subterms :=
+  Term.subterms_subset (mem_subterms_of_isProperSubterm h)
+
 /-- A node of a term's dag is the term itself or one of its proper subterms. -/
 theorem subOrSelf_of_mem_subterms : ∀ {τ : S.Srt} {t : Term S α τ}
     {q : (υ : S.Srt) × Term S α υ}, q ∈ t.subterms → SubOrSelf q.2 t

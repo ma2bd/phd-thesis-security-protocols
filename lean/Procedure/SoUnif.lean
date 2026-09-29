@@ -1,4 +1,4 @@
-import Procedure.Arity
+import Procedure.Standard
 
 /-!
 # §4.3.2's Lemma 4.18: moving a solution along the pre-order
@@ -7,8 +7,8 @@ Lemma 4.18 motivates the stratification pre-order, and §4.4 uses it over and ov
 of second-order equations `X₁ =? M₁, …, Xₘ =? Mₘ` and a solution of the system where a variable `X₀`
 of the right-hand sides has been replaced by a recipe `M`, it builds a solution of the system where
 `X₀` has been replaced by a *more general* recipe `N` — one with `maxpar(Nλ) ≤ maxpar(Mλ)` whose
-images do not hide `Mλ`. The new solution agrees with the old one away from the `Xᵢ`, and at the `Xᵢ` it is
-related to it by the single equation `Mλ ≐ Nλ`.
+images do not hide `Mλ`. The new solution agrees with the old one away from the `Xᵢ`, and at the
+`Xᵢ` it is related to it by the single equation `Mλ ≐ Nλ`.
 
 The construction is the thesis' "par induction sur ≺', il existe un unique λ'", read here as an
 *unfolding*: a system of equations is a substitution read at the variables it constrains, and
@@ -164,6 +164,149 @@ theorem pow_solves (hrank : U.RankOk rank) {k : ℕ} (hk : ∀ p ∈ U.vars, ran
     · rw [pow_of_not_mem hr k, pow_of_not_mem hr (k + 1)]
 
 end Unfold
+
+/-! ## From acyclicity to a rank -/
+
+section Acyclic
+
+variable [DecidableEq (Sigma α)] {U : SoSys S α}
+
+/-- The dependency between the variables a system constrains: `q` depends on `p` when it occurs in
+`p`'s right-hand side. -/
+def Dep (U : SoSys S α) (q p : Sigma α) : Prop :=
+  q ∈ U.vars ∧ p ∈ U.vars ∧ q ∈ (U.rhs p.1 p.2).varFinset
+
+/-- **A rank read off the dependency**: how many of the system's variables reach this one. When the
+dependency has no cycles this decreases along it, which is all the unfolding needs. -/
+noncomputable def rank (U : SoSys S α) (p : Sigma α) : ℕ :=
+  haveI : DecidablePred fun q => Relation.TransGen U.Dep q p := fun _ => Classical.propDecidable _
+  (U.vars.toFinset.filter fun q => Relation.TransGen U.Dep q p).card
+
+/-- **Acyclicity gives the measure the unfolding asks for.** -/
+theorem rankOk_of_acyclic (hacy : ∀ p ∈ U.vars, ¬ Relation.TransGen U.Dep p p) :
+    U.RankOk U.rank := by
+  classical
+  intro p hp q hq hqv
+  have hdep : U.Dep q p := ⟨hqv, hp, hq⟩
+  refine Finset.card_lt_card ⟨?_, ?_⟩
+  · intro s hs
+    rw [Finset.mem_filter] at hs
+    rw [Finset.mem_filter]
+    exact ⟨hs.1, hs.2.trans (Relation.TransGen.single hdep)⟩
+  · intro hsub
+    have hmem : q ∈ U.vars.toFinset.filter fun s => Relation.TransGen U.Dep s p := by
+      rw [Finset.mem_filter]
+      exact ⟨List.mem_toFinset.mpr hqv, Relation.TransGen.single hdep⟩
+    have hq' := hsub hmem
+    rw [Finset.mem_filter] at hq'
+    exact hacy q hqv hq'.2
+
+end Acyclic
+
+/-! ## The acyclicity Lemma 4.18 rests on -/
+
+section Acyclicity
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The system with the more general recipe is acyclic.** A dependency `q ≺ p` of the new system
+has one of two shapes: either `q` is a variable of the old right-hand side, and then `qλ` is a
+*strict* subterm of `pλ`; or `q` is a variable of `N` while `X₀` occurs in the old right-hand side,
+and then `Mλ` is a subterm of `pλ`. Steps of the second kind start at a variable of `N`, whose image
+hypothesis (2) keeps clear of `Mλ`; so along a path, once `Mλ` is inside the image only steps of the
+first kind remain — and those make the image strictly bigger, which no cycle can do. -/
+theorem acyclic_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+    {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
+    (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y)
+    (hMN : ∀ p ∈ N.varFinset,
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms) :
+    ∀ p ∈ U₀.vars, ¬ Relation.TransGen (U₀.substRhs (oneSubst X₀.2 N)).Dep p p := by
+  classical
+  -- the two shapes of a dependency of the new system
+  have hcases : ∀ q p : Sigma α, (U₀.substRhs (oneSubst X₀.2 N)).Dep q p →
+      q ∈ U₀.vars ∧ p ∈ U₀.vars ∧
+        (q ∈ ((U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2).varFinset ∨
+          (q ∈ N.varFinset ∧ X₀ ∈ (U₀.rhs p.1 p.2).varFinset)) := by
+    rintro q p ⟨hqv, hpv, hq⟩
+    refine ⟨hqv, hpv, ?_⟩
+    rw [rhs_substRhs, Term.varFinset_subst, Finset.mem_biUnion] at hq
+    obtain ⟨r, hr, hq⟩ := hq
+    by_cases hrX : r = X₀
+    · rw [hrX, oneSubst_self] at hq
+      exact Or.inr ⟨hq, hrX ▸ hr⟩
+    · rw [oneSubst_of_ne X₀.2 N r.2 hrX, Term.varFinset_var, Finset.mem_singleton] at hq
+      refine Or.inl ?_
+      rw [rhs_substRhs, Term.varFinset_subst, Finset.mem_biUnion]
+      refine ⟨r, hr, ?_⟩
+      rw [oneSubst_of_ne X₀.2 M r.2 hrX, Term.varFinset_var, Finset.mem_singleton]
+      exact hq
+  -- a variable of the old right-hand side has its image a strict subterm
+  have hstrict : ∀ q p : Sigma α, p ∈ U₀.vars →
+      q ∈ ((U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2).varFinset →
+      IsProperSubterm (lam q.1 q.2) (lam p.1 p.2) := by
+    intro q p hpv hq
+    have h1 : lam p.1 p.2 = ((U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2).subst lam := hsol p hpv
+    rw [h1]
+    exact isProperSubterm_subst_of_mem_varFinset (fun y => hnv p hpv y) hq
+  -- and when `X₀` occurs there, `Mλ` is inside the image
+  have hinside : ∀ p : Sigma α, p ∈ U₀.vars → X₀ ∈ (U₀.rhs p.1 p.2).varFinset →
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms := by
+    intro p hpv hX
+    have h1 : lam p.1 p.2 = ((U₀.rhs p.1 p.2).subst (oneSubst X₀.2 M)).subst lam := hsol p hpv
+    rw [h1, Term.subst_subst]
+    have h2 := mem_subterms_of_mem_varFinset (σ := compSo (oneSubst X₀.2 M) lam) hX
+    rw [compSo, oneSubst_self] at h2
+    exact h2
+  -- once `Mλ` is inside, the image only grows
+  have hnotgood : ∀ q p : Sigma α, Relation.TransGen (U₀.substRhs (oneSubst X₀.2 N)).Dep q p →
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam q.1 q.2).subterms →
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms ∧
+        (lam q.1 q.2).size < (lam p.1 p.2).size := by
+    intro q p h
+    induction h with
+    | @single p hdep =>
+      intro hin
+      obtain ⟨hqv, hpv, hcase⟩ := hcases _ _ hdep
+      rcases hcase with hi | ⟨hN, -⟩
+      · have hps := hstrict _ _ hpv hi
+        exact ⟨subterms_subset_of_isProperSubterm hps hin, Term.size_lt_of_isProperSubterm hps⟩
+      · exact absurd hin (hMN q hN)
+    | @tail r p hqr hrp ih =>
+      intro hin
+      obtain ⟨hinr, hsr⟩ := ih hin
+      obtain ⟨hrv, hpv, hcase⟩ := hcases _ _ hrp
+      rcases hcase with hi | ⟨hN, -⟩
+      · have hps := hstrict _ _ hpv hi
+        exact ⟨subterms_subset_of_isProperSubterm hps hinr,
+          lt_trans hsr (Term.size_lt_of_isProperSubterm hps)⟩
+      · exact absurd hinr (hMN _ hN)
+  -- and while it is not inside, the steps grow the image too
+  have hgood : ∀ q p : Sigma α, Relation.TransGen (U₀.substRhs (oneSubst X₀.2 N)).Dep q p →
+      (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms →
+      (lam q.1 q.2).size < (lam p.1 p.2).size := by
+    intro q p h
+    induction h with
+    | @single p hdep =>
+      intro hout
+      obtain ⟨hqv, hpv, hcase⟩ := hcases _ _ hdep
+      rcases hcase with hi | ⟨hN, hX⟩
+      · exact Term.size_lt_of_isProperSubterm (hstrict _ _ hpv hi)
+      · exact absurd (hinside p hpv hX) hout
+    | @tail r p hqr hrp ih =>
+      intro hout
+      obtain ⟨hrv, hpv, hcase⟩ := hcases _ _ hrp
+      rcases hcase with hi | ⟨hN, hX⟩
+      · have hps := hstrict _ _ hpv hi
+        refine lt_trans (ih fun hc => hout ?_) (Term.size_lt_of_isProperSubterm hps)
+        exact subterms_subset_of_isProperSubterm hps hc
+      · exact absurd (hinside p hpv hX) hout
+  intro p hpv hcyc
+  by_cases hin : (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms
+  · exact absurd (hnotgood p p hcyc hin).2 (lt_irrefl _)
+  · exact absurd (hgood p p hcyc hin) (lt_irrefl _)
+
+end Acyclicity
 
 end SoSys
 
