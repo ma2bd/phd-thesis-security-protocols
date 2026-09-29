@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-five files, ~25,100 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-six files, ~25,300 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -362,10 +362,16 @@ thesis' own terms:
   step's freshness does not protect a variable the initial system had.
 * **Stage 5 has started**: §4.4's **semantic measure** is built (`Procedure/Measure.lean`,
   finding 45) — the term preorder and its well-founded multiset extension, the four components
-  `t, s, r, c`, and the lexicographic order on them, well founded. What is next is §4.4's three
-  technical lemmas about `R*` (`lem:phi_strat`, `lem:ded_phi_sigma`, `lem:rfun`), then the ten
-  per-rule reduction lemmas, the progression lemmas (`lem:comp_prio`, `lem:comp_std`) and
-  Proposition 4.30 itself.
+  `t, s, r, c`, and the lexicographic order on them, well founded. Of §4.4's three technical lemmas
+  (`Procedure/RStar.lean`), `lem:phi_strat` was already there as `xTotStrat_subst`,
+  `lem:ded_phi_sigma` is proved, and `lem:rfun` is proved **for a step that records no equation**
+  (`Ψ₀ = ∅`), which is the form six of the ten rules use. What is next is `lem:rfun` in general —
+  the case where the step adds equations and the assignment moves along them, which needs three
+  sub-lemmas the thesis leaves implicit: that the congruence lifts from the variables to a recipe,
+  that `≐_{Ψ₂λ}` is contained in `≐_{Ψ₂λ' ∪ Ψ₀λ'}`, and that a *totally stratified* recipe has the
+  same `maxpar` under both assignments (its maximum is reached at a parameter, which no assignment
+  moves) — then the ten per-rule reduction lemmas, the progression lemmas (`lem:comp_prio`,
+  `lem:comp_std`) and Proposition 4.30 itself.
 * **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
