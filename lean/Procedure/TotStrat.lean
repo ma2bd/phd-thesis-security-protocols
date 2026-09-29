@@ -1510,4 +1510,86 @@ theorem xTotStratEqns_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Deco
 end Context
 
 
+/-! ## Propositions 4.28 and 4.29, along a standard derivation
+
+The two propositions are stated of a system a standard derivation reaches, and a standard derivation
+is a sequence of *phases*: a main rule on a pre-resolved system, then pre-resolution to the end. The
+rule cases above are exactly one phase each, so the statement follows by induction on the phases —
+an initial system having no environment rule but its own parameters, and no equation at all.
+-/
+
+section Std
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- And it has no equation. -/
+theorem xTotStratEqns_ofCSystem {Γ₀ : CSystem S α ι} : XTotStratEqns (ofCSystem Γ₀) := by
+  intro it hit
+  obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
+  cases jt <;> trivial
+
+variable [Kinds S]
+
+/-- An initial system's environment rules are its parameters. -/
+theorem xTotStratSys_ofCSystem {Γ₀ : CSystem S α ι} (hwf : XSysWF (ofCSystem Γ₀)) :
+    XTotStratSys (ofCSystem Γ₀) := by
+  intro it hit
+  obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
+  cases jt with
+  | pub w t => exact totStratOk_pub hwf hit
+  | _ => trivial
+
+variable [Nonempty ι]
+
+/-- **Propositions 4.28 and 4.29.** Along a standard derivation from an initial system, every
+environment rule and every equation of a pre-resolved system reached is totally stratified: the rule
+or the equation a `Context` or `Relate` step creates is the one exception, and the pre-resolution
+phase that follows the step is what removes it. -/
+theorem xTotStrat_of_stdStar {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {Λ : XSystem S α ι}
+    (hstd : XStdStar R (ofCSystem Γ₀) Λ) (hpre : XPreResolved Λ) :
+    XTotStratSys Λ ∧ XTotStratEqns Λ := by
+  induction hstd with
+  | refl =>
+    exact ⟨xTotStratSys_ofCSystem (xSysWF_ofCSystem hwf₀), xTotStratEqns_ofCSystem⟩
+  | @phase Δ Θ Λ' h hpreΔ hstep hrun hres ih =>
+    obtain ⟨htot, htote⟩ := ih hpreΔ
+    have hwf : XSysWF Δ := xSysWF_of_derivation hwf₀ h.toTransStar
+    have hstrat : XStrat Δ := xStrat_of_derivation hwf₀ h.toTransStar
+    have hwfΘ : XSysWF Θ := xSysWF_of_derivation hwf₀ (h.toTransStar.tail (.main hstep))
+    have hstratΘ : XStrat Θ := xStrat_of_derivation hwf₀ (h.toTransStar.tail (.main hstep))
+    -- the equations of a system the run reaches, given those of the system it starts from
+    have hrunEqns : XTotStratEqns Θ → XTotStratEqns Λ' := by
+      intro h₀
+      obtain ⟨ρ, ν, -, -, -, -, h₁⟩ :=
+        xTotStratEqnsBut_of_preStar (e := none) hwfΘ hstratΘ hrun (xTotStratEqnsBut_of_eqns h₀)
+      exact xTotStratEqns_of_none (by simpa using h₁)
+    cases hstep with
+    | @narrowing Δ Γ'' ρ₀ l μ xs hR hl hrvars hunif hnar =>
+      exact ⟨xTotStratSys_of_preStar hwfΘ hstratΘ hrun
+          (xTotStratSys_narrowing hnar hwf hwfΘ htot),
+        hrunEqns (xTotStratEqns_narrowing hnar hwf hwfΘ htote)⟩
+    | @constrain Γ₁ Γ₂ τ u v μ xs hunif =>
+      exact ⟨xTotStratSys_of_preStar hwfΘ hstratΘ hrun (xTotStratSys_constrain hwf hwfΘ htot),
+        hrunEqns (xTotStratEqns_constrain hwf hwfΘ htote)⟩
+    | @relate Δ τ X₀ M₀ t₀ hrule hX₀ =>
+      exact ⟨xTotStratSys_of_preStar hwfΘ hstratΘ hrun (xTotStratSys_relate hwf hwfΘ htot),
+        xTotStratEqns_relate hrule hwf htot htote hwfΘ hstratΘ hrun hres⟩
+    | @discard Γ₁ Γ₂ τ M N t hded hN hprec =>
+      exact ⟨xTotStratSys_of_preStar hwfΘ hstratΘ hrun (xTotStratSys_discard hwf hwfΘ htot),
+        hrunEqns (xTotStratEqns_discard hwf hwfΘ hprec htot htote)⟩
+    | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc
+        hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew =>
+      exact ⟨xTotStratSys_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2)
+          hunif hYnew hwf htot hwfΘ hstratΘ hrun hres,
+        xTotStratEqns_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2) hunif
+          hYnew hwf htot htote hwfΘ hstratΘ hrun hres⟩
+    | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
+        hunif hμ hsupp hxs hleg hcovls hYnew =>
+      exact ⟨xTotStratSys_of_preStar hwfΘ hstratΘ hrun
+          (xTotStratSys_context₂ d hYnew hwf hwfΘ htot),
+        xTotStratEqns_context₂ d hproper hrules hfresh hunif hvars' hYnew hwf htot htote hwfΘ
+          hstratΘ hrun hres⟩
+
+end Std
+
 end Procedure
