@@ -1308,6 +1308,35 @@ theorem xPrec_xVnps_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α 
         exact Finset.mem_coe.mpr (Finset.mem_singleton_self _)
     · exact Or.inl (hfreshvar _ _ _ hyfr)
 
+/-- **Corollary 4.25's second conclusion**: after a `Context` step and the run of pre-resolution
+rules that follows it, every variable a further pre-resolution step could touch lies below the
+recipe the step offered, instantiated by what the run recorded — the thesis'
+`vnps(Σ') ⪯ M₀σ'`. -/
+theorem exists_xPrec_xVnps_of_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp rcp' : Subst S (Hole S α) α}
+    {Δ Γ' : XSystem S α ι} (hpre : XPreResolved (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hblock : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Δ →
+      XItem.ded Y u ∈ d.constraints (ι := ι) Ys)
+    (hΔpar : ∀ jt ∈ Δ, XItem.par jt = none)
+    (hΔfresh : ∀ jt ∈ Δ, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ r ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xValVars (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat' : XStrat (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ))
+    (hrun : XPreStar (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) Γ') :
+    ∃ θ : Subst S α α, ∀ Y ∈ xVnps Γ',
+      Y ∈ ((d.ctx.subst rcp').subst θ).varFinset ∨
+        dedLevel Γ' Y < maxpar Γ' ((d.ctx.subst rcp').subst θ) :=
+  exists_xPrec_xVnps_of_preStar hwf' hstrat' hrun
+    (xPrec_xVnps_context d hpre hstrat hblock hΔpar hΔfresh hrules hsame hfresh hsupp hxs
+      hμvars hqfresh)
+
 end Context
 
 end Procedure
