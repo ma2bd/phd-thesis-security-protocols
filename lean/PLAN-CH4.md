@@ -281,11 +281,12 @@ facts) on another, so the two sequences interleave.
 
 ## Status: what is next
 
-§4.1 and §4.2 are done, for the whole rule set, and so are §4.3.1 (Proposition 4.16) and §4.3.3
-(Proposition 4.19) — with which the procedure's answer is correct end to end
-(`sol_of_resolved_derivation`). What remains is the rest of stage 4 — §4.3.2's Lemma 4.15(ii) and
-Lemma 4.20's second half, §4.3.4's Lemmas 4.21/4.22 and §4.3.5's standard derivations — then stages 5
-to 7 (completeness, termination, the NP conclusion), plus Lemma 4.6 and two modelling debts:
+§4.1 and §4.2 are done, for the whole rule set, and so are §4.3.1 (Proposition 4.16), §4.3.3
+(Proposition 4.19) and §4.3.4 (Lemma 4.21 and Proposition 4.22, both lines) — with which the
+procedure's answer is correct end to end (`sol_of_resolved_derivation`). What remains is the rest of
+stage 4 — §4.3.2's Lemma 4.15(ii) and Lemma 4.20's second half, and §4.3.5's standard derivations —
+then stages 5 to 7 (completeness, termination, the NP conclusion), plus Lemma 4.6 and two modelling
+debts:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -545,6 +546,20 @@ Continuing the list of "What the prototype settled" above.
    weakens the attacker — but Lemma 4.21 is exactly the statement that no fact is lost, so it fails
    for that reading. The premise now reads on the list as "deducible from the system with the item
    removed", and every proof that used it goes through by monotonicity.
+
+30. **What §4.3.4 cost, and the one argument the thesis leaves implicit.** Lemma 4.21's first line is
+   bookkeeping: one fact-level lemma (a public context over carried facts is carried) and nine
+   membership chases, with `Narrowing`'s values reduced rather than merely substituted — which needed
+   the *directed* form of §2.5's replacement lemma (`reflTransGen_synReplaces`, over a congruence for
+   rewriting every argument of an application at once, which mathlib and chapter 2 did not have). The
+   second line, over `Φ^𝒩`, is where Proposition 4.16 is consumed, twice: `Project`'s resolved value
+   is not pre-resolved, so `𝒩` covers it and the rule the step uses lands in `Φ'^𝒩'`; and
+   `Narrowing`'s replacement reaches no constraint. It also needs an argument the thesis passes over
+   in one clause ("la surréduction ne concerne pas `Φ^𝒩`"): for a rule whose value is closed and
+   `R`-normal rather than covered by `𝒩`, the replaced term cannot occur in it at all — a subterm of a
+   closed term is closed, so the unifier fixes it, so it *is* the rule's left-hand side instance and
+   reducible, while a subterm of a normal term is normal. Both little lemmas about subterms had to be
+   added.
 
 ## Plan for the rest, and what the encoding should let us cut
 
