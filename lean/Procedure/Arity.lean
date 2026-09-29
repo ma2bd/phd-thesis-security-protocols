@@ -408,4 +408,180 @@ theorem subset_xPars_iff_maxpar_le {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} 
 
 end Bridge
 
+/-! ### The arity of a constraint -/
+
+section Ar
+
+variable [DecidableEq (Sigma α)]
+
+theorem dedLevel_cons_of_dedVar {it : XItem S α ι} {p : Sigma α} (h : XItem.dedVar it = some p)
+    (Γ : XSystem S α ι) : dedLevel (it :: Γ) p = 0 := by
+  rw [dedLevel, dedLevel?_cons_of_dedVar h]
+  rfl
+
+theorem dedLevel_cons_of_none {it : XItem S α ι} {p : Sigma α} (hd : XItem.dedVar it ≠ some p)
+    (hp : XItem.par it = none) (Γ : XSystem S α ι) : dedLevel (it :: Γ) p = dedLevel Γ p := by
+  rw [dedLevel, dedLevel?_cons_of_none hd hp, dedLevel]
+
+theorem dedLevel_cons_pub_of_some {τ : S.Srt} (w : α τ) (t : Val S α ι τ) {p : Sigma α}
+    {Γ : XSystem S α ι} {k : ℕ} (h : dedLevel? Γ p = some k) :
+    dedLevel (XItem.pub w t :: Γ) p = dedLevel Γ p + 1 := by
+  rw [dedLevel, dedLevel?_cons_pub, h, dedLevel, h]
+  rfl
+
+/-- A constraint's variable has an arity. -/
+theorem dedLevel?_isSome_of_mem : ∀ (Γ : XSystem S α ι) (p : Sigma α), p ∈ xDed Γ →
+    ∃ k : ℕ, dedLevel? Γ p = some k
+  | [], p, h => absurd h (by simp [xDed])
+  | it :: rest, p, h => by
+    by_cases hd : XItem.dedVar it = some p
+    · exact ⟨0, dedLevel?_cons_of_dedVar hd rest⟩
+    have hrest : p ∈ xDed rest := by
+      rw [xDed, Set.mem_ofPred_eq, List.map_cons, List.mem_cons] at h
+      rcases h with hc | hc
+      · exact absurd hc.symm hd
+      · exact hc
+    obtain ⟨k, hk⟩ := dedLevel?_isSome_of_mem rest p hrest
+    cases hpar : XItem.par it with
+    | none => exact ⟨k, by rw [dedLevel?_cons_of_none hd hpar, hk]⟩
+    | some q =>
+      cases it with
+      | pub w t => exact ⟨k + 1, by rw [dedLevel?_cons_pub, hk]; rfl⟩
+      | _ => exact absurd hpar (by simp [XItem.par])
+
+/-- **`ar(X)` is the number of parameters published before `X`'s constraint.** -/
+theorem dedLevel_eq_nPars : ∀ (Γ₁ : XSystem S α ι) {Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {t : Val S α ι τ}, (∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ₁ →
+      (⟨υ, Y⟩ : Sigma α) ≠ ⟨τ, X⟩) →
+    dedLevel (Γ₁ ++ XItem.ded X t :: Γ₂) (⟨τ, X⟩ : Sigma α) = nPars Γ₁
+  | [], Γ₂, τ, X, t, _ => by
+    rw [List.nil_append, dedLevel_cons_of_dedVar rfl, nPars_nil]
+  | it :: rest, Γ₂, τ, X, t, h => by
+    have hrest : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ rest →
+        (⟨υ, Y⟩ : Sigma α) ≠ ⟨τ, X⟩ :=
+      fun υ Y u hmem => h υ Y u (List.mem_cons_of_mem _ hmem)
+    have hd : XItem.dedVar it ≠ some (⟨τ, X⟩ : Sigma α) := by
+      cases it with
+      | ded Y u =>
+        intro hc
+        rw [XItem.dedVar, Option.some.injEq] at hc
+        exact h _ Y u (List.mem_cons_self ..) hc
+      | _ => simp [XItem.dedVar]
+    cases hpar : XItem.par it with
+    | none =>
+      rw [List.cons_append, dedLevel_cons_of_none hd hpar, nPars_cons_of_par_none hpar,
+        dedLevel_eq_nPars rest hrest]
+    | some q =>
+      cases it with
+      | pub w t' =>
+        obtain ⟨k, hk⟩ := dedLevel?_isSome_of_mem (rest ++ XItem.ded X t :: Γ₂) ⟨τ, X⟩
+          (List.mem_map.mpr ⟨XItem.ded X t,
+            List.mem_append_right _ (List.mem_cons_self ..), rfl⟩)
+        rw [List.cons_append, dedLevel_cons_pub_of_some w t' hk, nPars_cons_pub,
+          dedLevel_eq_nPars rest hrest]
+      | _ => exact absurd hpar (by simp [XItem.par])
+
+end Ar
+
+/-! ## Lemma 4.17: what the pre-order survives -/
+
+section Ordering
+
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {σ : Subst S α α}
+
+/-- **A substituted term needs the parameters its variables' images need.** -/
+theorem maxpar_subst : ∀ {τ : S.Srt} (M : Term S α τ),
+    maxpar Γ (M.subst σ) = M.varFinset.sup fun p => maxpar Γ (σ p.1 p.2)
+  | _, .var x => by rw [Term.subst_var, Term.varFinset_var, Finset.sup_singleton]
+  | _, .app f hf Ms => by
+    rw [Term.subst_app, maxpar_app, Term.varFinset_app, Finset.sup_biUnion]
+    exact Finset.sup_congr rfl fun i _ => maxpar_subst (Ms i)
+
+/-- The same for the arities of the second-order variables. -/
+theorem maxar_subst : ∀ {τ : S.Srt} (M : Term S α τ),
+    maxar Γ (M.subst σ) = M.varFinset.sup fun p => maxar Γ (σ p.1 p.2)
+  | _, .var x => by rw [Term.subst_var, Term.varFinset_var, Finset.sup_singleton]
+  | _, .app f hf Ms => by
+    rw [Term.subst_app, maxar_app, Term.varFinset_app, Finset.sup_biUnion]
+    exact Finset.sup_congr rfl fun i _ => maxar_subst (Ms i)
+
+/-- A substitution that leaves the parameters alone can only add parameters. -/
+theorem maxpar_le_maxpar_subst (hpars : ∀ p ∈ xPars Γ, σ p.1 p.2 = Term.var p.2) {τ : S.Srt}
+    (M : Term S α τ) : maxpar Γ M ≤ maxpar Γ (M.subst σ) := by
+  rw [maxpar_subst, maxpar]
+  refine Finset.sup_le fun p hp => ?_
+  by_cases hmem : p ∈ xPars Γ
+  · have h1 : maxpar Γ (σ p.1 p.2) = parLevel Γ p := by rw [hpars p hmem, maxpar_var]
+    have h2 : maxpar Γ (σ p.1 p.2) ≤ M.varFinset.sup fun q => maxpar Γ (σ q.1 q.2) :=
+      Finset.le_sup (f := fun q => maxpar Γ (σ q.1 q.2)) hp
+    omega
+  · have h1 : parLevel Γ p = 0 := by
+      by_contra hc
+      exact hmem ((parLevel_pos_iff Γ p).mp (by omega))
+    rw [h1]
+    exact Nat.zero_le _
+
+/-- **Lemma 4.17(2)**: the pre-order survives a public context, which here is an application. -/
+theorem XPrec.app {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
+    {Ms Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : ∀ i, XPrec Γ (Ms i) (Ns i)) :
+    XPrec Γ (Term.app f hf Ms) (Term.app f hf Ns) := by
+  refine ⟨?_, fun p hp => ?_⟩
+  · rw [maxpar_app, maxpar_app]
+    exact Finset.sup_mono_fun fun i _ => (h i).1
+  · rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hp⟩ := hp
+    rcases (h i).2 p hp with hq | hq
+    · refine Or.inl ?_
+      rw [Term.varFinset_app, Finset.mem_biUnion]
+      exact ⟨i, Finset.mem_univ i, hq⟩
+    · refine Or.inr ?_
+      have h1 : maxpar Γ (Ns i) ≤ Finset.univ.sup fun j => maxpar Γ (Ns j) :=
+        Finset.le_sup (f := fun j => maxpar Γ (Ns j)) (Finset.mem_univ i)
+      rw [maxpar_app]
+      omega
+
+/-- **Lemma 4.17(3)**: and a well-formed substitution — one that leaves the parameters alone and
+gives every variable a recipe legal at that variable's own arity. -/
+theorem XPrec.subst {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term S α τ₂} (h : XPrec Γ M₁ M₂)
+    (hpars : ∀ p ∈ xPars Γ, σ p.1 p.2 = Term.var p.2)
+    (hlevel : ∀ p ∈ M₁.varFinset, maxpar Γ (σ p.1 p.2) ≤ dedLevel Γ p)
+    (harity : ∀ p ∈ M₁.varFinset, maxar Γ (σ p.1 p.2) ≤ dedLevel Γ p) :
+    XPrec Γ (M₁.subst σ) (M₂.subst σ) := by
+  have hM₂ : maxpar Γ M₂ ≤ maxpar Γ (M₂.subst σ) := maxpar_le_maxpar_subst hpars M₂
+  refine ⟨?_, fun q hq => ?_⟩
+  · rw [maxpar_subst]
+    refine Finset.sup_le fun p hp => ?_
+    rcases h.2 p hp with hmem | hlt
+    · rw [maxpar_subst]
+      exact Finset.le_sup (f := fun q => maxpar Γ (σ q.1 q.2)) hmem
+    · exact le_trans (le_trans (hlevel p hp) (Nat.le_of_lt hlt)) hM₂
+  · -- a variable of the substituted term comes from one of the variables
+    rw [Term.varFinset_subst, Finset.mem_biUnion] at hq
+    obtain ⟨p, hp, hq⟩ := hq
+    rcases h.2 p hp with hmem | hlt
+    · refine Or.inl ?_
+      rw [Term.varFinset_subst, Finset.mem_biUnion]
+      exact ⟨p, hmem, hq⟩
+    · refine Or.inr ?_
+      have h1 : dedLevel Γ q ≤ maxar Γ (σ p.1 p.2) := dedLevel_le_maxar hq
+      have h2 : maxar Γ (σ p.1 p.2) ≤ dedLevel Γ p := harity p hp
+      omega
+
+/-- **Lemma 4.17(4)(i)**: what `X ⪯ M` says. -/
+theorem xPrec_var_iff {τ : S.Srt} {x : α τ} {τ' : S.Srt} {M : Term S α τ'} :
+    XPrec Γ (Term.var x) M ↔
+      ((⟨τ, x⟩ : Sigma α) ∈ M.varFinset ∨ dedLevel Γ ⟨τ, x⟩ < maxpar Γ M) ∧
+        parLevel Γ ⟨τ, x⟩ ≤ maxpar Γ M := by
+  constructor
+  · intro h
+    exact ⟨h.2 ⟨τ, x⟩ (by simp), by rw [← maxpar_var (Γ := Γ) x]; exact h.1⟩
+  · rintro ⟨h1, h2⟩
+    refine ⟨by rw [maxpar_var]; exact h2, fun p hp => ?_⟩
+    rw [Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact h1
+
+end Ordering
+
 end Procedure

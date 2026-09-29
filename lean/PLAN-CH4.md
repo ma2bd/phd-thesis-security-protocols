@@ -285,10 +285,11 @@ facts) on another, so the two sequences interleave.
 (Proposition 4.19) and §4.3.4 (Lemma 4.21 and Proposition 4.22, both lines) — with which the
 procedure's answer is correct end to end (`sol_of_resolved_derivation`). What remains is the rest of
 stage 4 — Lemma 4.20's second half and the rest of §4.3.5 — then stages 5 to 7 (completeness,
-termination, the NP conclusion), plus Lemma 4.6 and two modelling debts. **The gate on the rest of
-stage 4 is the arity layer**: §4.3.2's Lemma 4.18, Lemma 4.20's second half, the second conclusion of
-`cor:appl_context` and the two `prop:total_strat_*` are all stated in `maxpar`, `maxar` and the
-pre-order `⪯`, and §4.4 is written in that arithmetic throughout (see finding 31):
+termination, the NP conclusion), plus Lemma 4.6 and two modelling debts. **The arity layer is now built**
+(`Procedure/Arity.lean`, finding 31): the levels, `maxpar`, `maxar`, Definition 4.7's `⪯` and
+Lemma 4.17(1)–(4), with the bridge to the positional conditions. What is left of stage 4 — §4.3.2's
+Lemma 4.18, Lemma 4.20's second half, `cor:appl_context`, the two `prop:total_strat_*` — can now be
+stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
