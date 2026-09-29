@@ -287,9 +287,11 @@ procedure's answer is correct end to end (`sol_of_resolved_derivation`). What re
 stage 4 — Lemma 4.20's second half and the rest of §4.3.5 — then stages 5 to 7 (completeness,
 termination, the NP conclusion), plus Lemma 4.6 and two modelling debts. **The arity layer is now built**
 (`Procedure/Arity.lean`, finding 31): the levels, `maxpar`, `maxar`, Definition 4.7's `⪯` and
-Lemma 4.17(1)–(4), with the bridge to the positional conditions. What is left of stage 4 — §4.3.2's
-Lemma 4.18, Lemma 4.20's second half, `cor:appl_context`, the two `prop:total_strat_*` — can now be
-stated in the thesis' own terms:
+Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's Lemma 4.18 is done too**
+(`Procedure/SoUnif.lean`, finding 34), with Lemma 4.17(5) in the direction it needs — so the tool
+§4.4 uses at every rule is available before §4.4 is read. What is left of stage 4 — the sharp
+Proposition 4.19 (finding 33), Lemma 4.20's second half, `cor:appl_context`, the two
+`prop:total_strat_*`, and standard derivations — can now be stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -594,6 +596,26 @@ Continuing the list of "What the prototype settled" above.
    (`parLevel` and `dedLevel` are read off the system, so a rule that rebuilds the list has to be
    checked). Estimate: 600–900 lines, and it gates the rest of §4.3.5. The alternative order is to
    take Lemma 4.18 (`lem:so_unif`) first, which needs none of it.
+
+34. **Lemma 4.18's "par induction sur `≺'`, il existe un unique `λ'`" is an unfolding, and the
+   acyclicity it rests on is the whole content.** Read as a construction rather than as a recursion,
+   the thesis' induction on the dependency order says: a system of second-order equations *is* a
+   substitution read at the variables it constrains (`SoSys`), and its solution is that substitution
+   unfolded far enough (`pow`), composed with the old one. The unfolding stabilises as soon as the
+   dependency is acyclic, and acyclicity yields the rank by *counting* predecessors
+   (`rankOk_of_acyclic`), so no well-founded recursion is set up and the thesis' "unique" is never
+   needed. The acyclicity argument keeps the thesis' two shapes — a dependency step either grows the
+   old solution's image strictly (hypothesis (1)) or puts `Mλ` inside it, which is an occurrence of
+   `X₀` — but reading the dependency as a `TransGen` makes the thesis' "sous-chaîne de taille
+   minimale, commençant et finissant par le cas (ii)" unnecessary: two inductions along the chain do
+   it, one under `Mλ ∈ st(·)` and one under its negation. Point (f) then carries three conclusions
+   at once — (b), (c) and (e)'s last item. Three encoding readings: conclusion (a) is about domains,
+   which total substitutions do not track; the two conclusions that mention a system (the equation
+   `≐` and the `maxpar` inequality) are stated with that system quantified **inside** the
+   existential, because the equation `Mλ ≐ Nλ` lives in the system the rule is about to build, not
+   in the one the lemma is applied to; and `≐_Ψ` was missing the congruence the conclusion needs —
+   substitutions related at each variable of a term build related instances of it
+   (`XEqv.subst_congr_of_vars`).
 
 ## Plan for the rest, and what the encoding should let us cut
 
