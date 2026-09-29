@@ -480,4 +480,183 @@ theorem xVnpsAt_substFo {Γ : XSystem S α ι}
 
 end SubstFo
 
+/-- A covering item is a constraint, and its value is what it covers. -/
+theorem exists_val_of_dedVar {it : XItem S α ι} {p : Sigma α}
+    (h : XItem.dedVar it = some p) : ∃ s : Val S α ι p.1, it = XItem.ded p.2 s := by
+  cases it with
+  | ded Z s =>
+    have h1 : (some ⟨_, Z⟩ : Option (Sigma α)) = some p := h
+    obtain rfl : (⟨_, Z⟩ : Sigma α) = p := Option.some.inj h1
+    exact ⟨s, rfl⟩
+  | _ => exact absurd h (by simp [XItem.dedVar])
+
+/-! ## Lemma 4.23 for `Project`
+
+The case with content. The constraint the step resolves goes, and its variable `X` is the one the
+step substitutes — by the recipe `M` of the environment rule it uses. A variable of the new `vnps`
+is an old constraint's; `lem:subst_vnps` says that either it was already in `vnps`, or its
+constraint asks for a variable the unifier touches. Such a variable is one of the two terms
+unified: of the resolved value, and then the old `vnps` already had the constraint; or of the rule's
+value, and then Definition 4.6 on that rule gives a constraint below `M`, which is `X`'s image. -/
+
+section Project
+
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- The constraints of the system `Project` builds are those of the old one with the values
+substituted: the record it leaves is not a constraint, nor are the records of `σ`. -/
+theorem mem_ded_project_iff {Γr : XSystem S α ι} {ρ : Subst S α α} {υ : S.Srt} {Y : α υ}
+    {u : Val S α ι υ} :
+    XItem.ded Y u ∈ xSubstFo μ (xSubstSo ρ Γr) ++ xRecordsFo xs μ ↔
+      XItem.ded Y u ∈ xSubstFo μ Γr := by
+  constructor
+  · intro h
+    rcases List.mem_append.mp h with h | h
+    · obtain ⟨s, hs, rfl⟩ := mem_xSubstFo_ded h
+      exact List.mem_map.mpr ⟨XItem.ded Y s, mem_ded_of_mem_xSubstSo hs, rfl⟩
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp h
+      exact absurd heq (by simp)
+  · intro h
+    obtain ⟨s, hs, rfl⟩ := mem_xSubstFo_ded h
+    exact List.mem_append_left _ (List.mem_map.mpr ⟨XItem.ded Y s,
+      List.mem_map.mpr ⟨XItem.ded Y s, hs, rfl⟩, rfl⟩)
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+
+/-- **Lemma 4.23 for `Project`.** -/
+theorem xPrecOf_xVnps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {M : Term S α τ} {t : Val S α ι τ}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) :
+    XPrecOf (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ)
+      (xVnps (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ))
+      Term.idSubst
+      (xVnps (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      (oneSubst X M) := by
+  classical
+  -- the resolved constraint asks for an application, so its variable is in the old `vnps`
+  have hold : (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι)
+      ∈ xNps (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) :=
+    Or.inl ⟨X, List.mem_append.mpr (Or.inr (List.mem_cons_self ..)),
+      fun x hx => absurd (congrFun hx (Classical.arbitrary ι)) (by simp)⟩
+  have hXvnps : (⟨τ, X⟩ : Sigma α)
+      ∈ xVnps (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) :=
+    mem_xVnps.mpr ⟨_, List.mem_append.mpr (Or.inr (List.mem_cons_self ..)), Or.inl hold⟩
+  -- so the right-hand side needs at least the parameters of `M`
+  have hMle : maxpar (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M
+      ≤ maxparOf (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+          ++ xRecordsFo xs μ)
+        (xVnps (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+        (oneSubst X M) := by
+    have h1 := Finset.le_sup (f := fun q : Sigma α =>
+      maxpar (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ) (oneSubst X M q.1 q.2)) hXvnps
+    rw [oneSubst_self, maxpar_project (t₀ := fun j => Term.app f hf fun i => ts i j)
+      (xs := xs) M] at h1
+    exact h1
+  -- the constraints of the two systems, and the variable the step resolves
+  obtain ⟨hXΓ₁, hXΓ₂⟩ := not_mem_xDed_of_dedVar
+    (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) hwf rfl
+  have hdedr : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ),
+      XItem.ded Y u ∈ Γ₁ ++ XItem.solSo X M :: Γ₂ →
+      XItem.ded Y u ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by
+    intro υ Y u hu
+    rcases List.mem_append.mp hu with hj | hj
+    · exact List.mem_append_left _ hj
+    · rcases List.mem_cons.mp hj with heq | hj
+      · exact absurd heq (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+  refine xPrecOf_xVnps hwf' fun Y hY => ?_
+  -- a constraint of the new system is an old one with its values substituted
+  obtain ⟨v, hv, hcase⟩ := mem_xVnps.mp hY
+  have hv' : XItem.ded Y.2 v ∈ xSubstFo μ (Γ₁ ++ XItem.solSo X M :: Γ₂) :=
+    mem_ded_project_iff.mp hv
+  have hYne : Y ≠ (⟨τ, X⟩ : Sigma α) := by
+    intro hc
+    obtain ⟨s, hs, -⟩ := mem_xSubstFo_ded hv'
+    rcases List.mem_append.mp hs with hj | hj
+    · exact hXΓ₁ (List.mem_map.mpr ⟨XItem.ded Y.2 s, hj, by rw [← hc]; rfl⟩)
+    · rcases List.mem_cons.mp hj with heq | hj
+      · exact absurd heq (by simp)
+      · exact hXΓ₂ (List.mem_map.mpr ⟨XItem.ded Y.2 s, hj, by rw [← hc]; rfl⟩)
+  have hfix : oneSubst X M Y.1 Y.2 = Term.var Y.2 := oneSubst_of_ne X M Y.2 hYne
+  -- `vnps` of the new system, read before the unifier
+  have hvnps : XVnpsAt (xSubstFo μ (Γ₁ ++ XItem.solSo X M :: Γ₂)) Y := by
+    refine ⟨v, hv', ?_⟩
+    have hnpseq : xNps (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ) ⊆ xNps (xSubstFo μ (Γ₁ ++ XItem.solSo X M :: Γ₂)) :=
+      xNps_mono_ded fun υ Z u hu => mem_ded_project_iff.mp hu
+    rcases hcase with hnp | ⟨x, hx, q, hq, hxq⟩
+    · exact Or.inl (hnpseq hnp)
+    · exact Or.inr ⟨x, hx, q, hnpseq hq, hxq⟩
+  rcases xVnpsAt_substFo hsupp hvnps with hY' | ⟨y, hy, hycase⟩
+  · -- the variable was already in the old `vnps`
+    refine Or.inl ⟨Y, mem_xVnps.mpr (xVnpsAt_mono_ded hdedr hY'), ?_⟩
+    rw [hfix, Term.varFinset_var]
+    exact Finset.mem_singleton_self _
+  · -- or its constraint asks for a variable the unifier touches, which is one of the two terms
+    have hyvars : (⟨Y.1, y⟩ : Sigma α) ∈ Val.vars t ∪
+        Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) := by
+      rcases hycase with hmem | ⟨q, hq, hmem⟩
+      · exact hxs _ hmem
+      · exact hμvars q hq _ hmem
+    have hyded : XItem.ded Y.2 (fun _ => Term.var y)
+        ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := hdedr _ _ _ hy
+    rcases hyvars with hyt | hyf
+    · -- a variable of the rule's value: Definition 4.6 gives a constraint below `M`
+      obtain ⟨Z, hZcov, hZdisj⟩ := (xRuleOk_of_xRule hstrat hrule).2 _ hyt
+      obtain ⟨jt, hjt, hjd, hjcov⟩ := hZcov
+      obtain ⟨s, rfl⟩ := exists_val_of_dedVar hjd
+      have hjcov' : (⟨Y.1, y⟩ : Sigma α) ∈ Val.vars s := hjcov
+      by_cases hsvar : ∃ x : α Z.1, s = fun _ => Term.var x
+      · obtain ⟨x, rfl⟩ := hsvar
+        have hxy : (⟨Z.1, x⟩ : Sigma α) = ⟨Y.1, y⟩ := by
+          obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hjcov'
+          rw [Term.varFinset_var, Finset.mem_coe, Finset.mem_singleton] at hi
+          exact hi.symm
+        by_cases hZY : Z = Y
+        · -- the same constraint: the invariant's own disjunction finishes it
+          subst hZY
+          rcases hZdisj with hin | hlt
+          · refine Or.inl ⟨⟨τ, X⟩, hXvnps, ?_⟩
+            rw [oneSubst_self]
+            exact hin
+          · refine Or.inr ?_
+            rw [dedLevel_project (t₀ := fun j => Term.app f hf fun i => ts i j) (xs := xs) hYne]
+            omega
+        · -- two distinct constraints asking for the same variable: it is not pre-resolved
+          obtain ⟨Zτ, Zv⟩ := Z
+          obtain ⟨Yτ, Yv⟩ := Y
+          obtain ⟨rfl, hxy2⟩ := Sigma.ext_iff.mp hxy
+          have hxy3 : x = y := eq_of_heq hxy2
+          subst hxy3
+          have hne : Yv ≠ Zv := fun hc => hZY (by rw [hc])
+          refine Or.inl ⟨⟨Zτ, Yv⟩, mem_xVnps.mpr ⟨fun _ => Term.var x, hyded,
+            Or.inl (Or.inr ⟨Yv, Zv, hyded, hjt, hne⟩)⟩, ?_⟩
+          rw [hfix, Term.varFinset_var]
+          exact Finset.mem_singleton_self _
+      · -- the covering constraint asks for something that is not a variable
+        refine Or.inl ⟨Y, mem_xVnps.mpr ⟨fun _ => Term.var y, hyded, Or.inr
+          ⟨y, rfl, ⟨Z.1, s⟩, Or.inl ⟨Z.2, hjt, fun x hx => hsvar ⟨x, hx⟩⟩, hjcov'⟩⟩, ?_⟩
+        rw [hfix, Term.varFinset_var]
+        exact Finset.mem_singleton_self _
+    · -- a variable of the resolved value: the old `vnps` already had this constraint
+      refine Or.inl ⟨Y, mem_xVnps.mpr ⟨fun _ => Term.var y, hyded, Or.inr
+        ⟨y, rfl, ⟨τ, fun j => Term.app f hf fun i => ts i j⟩, hold, hyf⟩⟩, ?_⟩
+      rw [hfix, Term.varFinset_var]
+      exact Finset.mem_singleton_self _
+
+end Project
+
 end Procedure
