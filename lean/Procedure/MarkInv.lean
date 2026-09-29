@@ -100,6 +100,13 @@ theorem eq_eqn_substFo {μ : Subst S α α} {jt : XItem S α ι} {Zs : List (Sig
     exact h'
   | _ => exact absurd h (by simp [XItem.substFo])
 
+/-- And an equation is left alone. -/
+theorem XItem.eqn_narrows {ρ₀ : ElemRepl S α} {it : XItem S α ι} {Zs : List (Sigma α)}
+    {υ : S.Srt} {M N : Term S α υ} (h : XItem.Narrows ρ₀ it (XItem.eqn Zs M N)) :
+    it = XItem.eqn Zs M N := by
+  cases h with
+  | eqn Zs' M' N' => rfl
+
 variable [DecidableEq (Sigma α)]
 
 /-- **The marking read item by item**, which is how each rule checks it: the three conditions on the
@@ -619,12 +626,131 @@ theorem XItem.recipeVars_narrows {ρ₀ : ElemRepl S α} {it jt : XItem S α ι}
     (h : XItem.Narrows ρ₀ it jt) : XItem.recipeVars jt = XItem.recipeVars it := by
   cases h <;> rfl
 
-/-- And an equation is left alone. -/
-theorem XItem.eqn_narrows {ρ₀ : ElemRepl S α} {it : XItem S α ι} {Zs : List (Sigma α)}
-    {υ : S.Srt} {M N : Term S α υ} (h : XItem.Narrows ρ₀ it (XItem.eqn Zs M N)) :
-    it = XItem.eqn Zs M N := by
-  cases h with
-  | eqn Zs' M' N' => rfl
+/-- **Narrowing keeps a system marked**, the marking extended at the rewrite rule's own variables,
+which are first-order: the replacement puts the rule's right-hand side inside the values, the
+normalisation conditions it records are the redex's arguments — a subterm of the values — and the
+unifier's images stay inside the redex and the rule's left-hand side. -/
+theorem xMarked_narrowing {mk : Marking S α} {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ₀.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrvars : ρ₀.target.varFinset ⊆ l.varFinset)
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (ht₀vars : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, p ∈ xValVars Γ)
+    (hmk : XMarked mk Γ) :
+    XMarked (updFo mk ↑l.varFinset) (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
+  classical
+  set mk' : Marking S α := updFo mk ↑l.varFinset with hmk'
+  have hagree : ∀ p ∈ xVars Γ, mk' p = mk p := fun p hp =>
+    updFo_of_not_mem fun hc => hlfresh p (Finset.mem_coe.mp hc) hp
+  have hlFo : ∀ p ∈ l.varFinset, IsFo mk' p := fun p hp => isFo_updFo (Finset.mem_coe.mpr hp)
+  -- an old value's variable keeps its kind
+  have holdFo : ∀ (jt : XItem S α ι), jt ∈ Γ → ∀ p ∈ XItem.valVars jt, IsFo mk' p :=
+    fun jt hjt p hp =>
+      isFo_of_eq (hagree p (mem_xVars_of_valVars hjt hp)) (hmk.vals jt hjt p hp)
+  -- the redex is a subterm of the values, so its variables are first-order
+  have ht₀Fo : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, IsFo mk' p := by
+    intro p hp
+    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp (ht₀vars p hp)
+    exact holdFo it hit p hp'
+  -- and what the unifier puts anywhere is first-order too
+  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk' q → IsFo mk' p := by
+    intro q p hp hq
+    by_cases hqxs : q ∈ xs
+    · rcases Finset.mem_union.mp (hμvars q hqxs p hp) with hpt | hpl
+      · exact ht₀Fo p hpt
+      · exact hlFo p hpl
+    · rw [hsupp q hqxs, Term.varFinset_var, Finset.mem_singleton] at hp
+      have hp' : p = q := hp
+      subst hp'
+      exact hq
+  -- a narrowed item's values mention the old variables and the rule's own
+  have hnarFo : ∀ jt ∈ Γ'', ∀ p ∈ XItem.valVars jt, IsFo mk' p := by
+    intro jt hjt p hp
+    obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hjt
+    have hval : ∀ {υ : S.Srt} {u u' : Val S α ι υ}, (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
+        (∀ q ∈ Val.vars u, q ∈ XItem.valVars it) → p ∈ Val.vars u' → IsFo mk' p := by
+      intro υ u u' hrep hsub hpu
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hpu
+      rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with hold | ⟨hp', -⟩
+      · exact holdFo it hit p (hsub p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hold⟩))
+      · exact hlFo p (hrvars hp')
+    cases hnarrow with
+    | pub w h => exact hval h (fun _ hq => hq) hp
+    | ded X h => exact hval h (fun _ hq => hq) hp
+    | know M h => exact hval h (fun _ hq => hq) hp
+    | eq hu hv =>
+      rcases hp with hp | hp
+      · exact hval hu (fun _ hq => Or.inl hq) hp
+      · exact hval hv (fun _ hq => Or.inr hq) hp
+    | neq hu hv =>
+      rcases hp with hp | hp
+      · exact hval hu (fun _ hq => Or.inl hq) hp
+      · exact hval hv (fun _ hq => Or.inr hq) hp
+    | norm u => exact holdFo _ hit p hp
+    | solFo x u => exact holdFo _ hit p hp
+    | eqn Zs M N => exact absurd hp (by simp [XItem.valVars])
+    | solSo X M => exact absurd hp (by simp [XItem.valVars])
+  -- and the rest of an item is what it was
+  have hnarItem : ∀ jt ∈ Γ'', (∀ p ∈ XItem.recipeVars jt, IsSo mk' p ∨ IsPar mk' p) ∧
+      (∀ p : Sigma α, XItem.par jt = some p → IsPar mk' p) ∧
+      (∀ p : Sigma α, XItem.dedVar jt = some p → IsSo mk' p) ∧
+      ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), jt = XItem.eqn Zs M N →
+        ∀ p ∈ Zs, IsSo mk' p := by
+    intro jt hjt
+    obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hjt
+    obtain ⟨-, hr, hpa, hde, hbi⟩ := xMarkedItem_of_mem hmk hagree hit
+    refine ⟨fun p hp => hr p ?_, fun p hpar => hpa p ?_, fun p hded => hde p ?_,
+      fun Zs υ M N heq p hp => hbi Zs υ M N ?_ p hp⟩
+    · rw [XItem.recipeVars_narrows hnarrow] at hp
+      exact hp
+    · rw [← XItem.par_narrows hnarrow]
+      exact hpar
+    · rw [← XItem.dedVar_narrows hnarrow]
+      exact hded
+    · subst heq
+      exact XItem.eqn_narrows hnarrow
+  refine xMarked_of_items fun it' hit' => ?_
+  rcases List.mem_append.mp hit' with hit' | hit'
+  · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit'
+    rcases List.mem_append.mp hjt with hj | hj
+    · obtain ⟨hr, hpa, hde, hbi⟩ := hnarItem jt hj
+      refine ⟨fun p hp => ?_, fun p hp => hr p ?_, fun p hpar => hpa p ?_,
+        fun p hded => hde p ?_, fun Zs υ M N heq p hp => hbi Zs υ M N (eq_eqn_substFo heq) p hp⟩
+      · rw [XItem.valVars_substFo] at hp
+        obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
+        exact hvalOf q p (Finset.mem_coe.mp hpq) (hnarFo jt hj q hq)
+      · cases jt <;>
+          first
+            | (exfalso; simp only [XItem.substFo, XItem.recipeVars] at hp; exact hp)
+            | simpa [XItem.substFo, XItem.recipeVars] using hp
+      · rw [XItem.par_substFo] at hpar
+        exact hpar
+      · rw [XItem.dedVar_substFo] at hded
+        exact hded
+    · -- one of the normalisation conditions the step records
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
+      refine ⟨fun p hp => ?_, by simp [XItem.substFo, XItem.recipeVars],
+        by simp [XItem.substFo, XItem.par], by simp [XItem.substFo, XItem.dedVar],
+        fun Zs υ M N heq p hp => absurd heq (by simp [XItem.substFo])⟩
+      rw [XItem.substFo, XItem.valVars, Val.vars_isubst_diag] at hp
+      obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
+      refine hvalOf q p (Finset.mem_coe.mp hpq) (ht₀Fo q ?_)
+      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hq
+      rw [Term.varFinset_app, Finset.mem_biUnion]
+      exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj'⟩
+  · -- or one of the records the step keeps
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hit'
+    refine ⟨fun p hp => ?_, by simp [XItem.recipeVars], by simp [XItem.par],
+      by simp [XItem.dedVar], fun Zs υ M N heq p hp => absurd heq (by simp)⟩
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
+    refine hvalOf q p (Finset.mem_coe.mp hj) ?_
+    rcases Finset.mem_union.mp (hxs q hq) with hqt | hql
+    · exact ht₀Fo q hqt
+    · exact hlFo q hql
 
 variable [Kinds S]
 
@@ -783,132 +909,6 @@ theorem xMarked_discard {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {τ 
       exact absurd hp (by simp)
   · exact xMarkedItem_of_mem hmk (fun _ _ => rfl)
       (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
-
-/-- **Narrowing keeps a system marked**, the marking extended at the rewrite rule's own variables,
-which are first-order: the replacement puts the rule's right-hand side inside the values, the
-normalisation conditions it records are the redex's arguments — a subterm of the values — and the
-unifier's images stay inside the redex and the rule's left-hand side. -/
-theorem xMarked_narrowing {mk : Marking S α} {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
-    {l : Term S α (S.resSort ρ₀.head)} {μ : Subst S α α} {xs : List (Sigma α)}
-    (hrvars : ρ₀.target.varFinset ⊆ l.varFinset)
-    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
-    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
-    (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset)
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset)
-    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
-    (ht₀vars : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, p ∈ xValVars Γ)
-    (hmk : XMarked mk Γ) :
-    XMarked (updFo mk ↑l.varFinset) (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
-  classical
-  set mk' : Marking S α := updFo mk ↑l.varFinset with hmk'
-  have hagree : ∀ p ∈ xVars Γ, mk' p = mk p := fun p hp =>
-    updFo_of_not_mem fun hc => hlfresh p (Finset.mem_coe.mp hc) hp
-  have hlFo : ∀ p ∈ l.varFinset, IsFo mk' p := fun p hp => isFo_updFo (Finset.mem_coe.mpr hp)
-  -- an old value's variable keeps its kind
-  have holdFo : ∀ (jt : XItem S α ι), jt ∈ Γ → ∀ p ∈ XItem.valVars jt, IsFo mk' p :=
-    fun jt hjt p hp =>
-      isFo_of_eq (hagree p (mem_xVars_of_valVars hjt hp)) (hmk.vals jt hjt p hp)
-  -- the redex is a subterm of the values, so its variables are first-order
-  have ht₀Fo : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, IsFo mk' p := by
-    intro p hp
-    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp (ht₀vars p hp)
-    exact holdFo it hit p hp'
-  -- and what the unifier puts anywhere is first-order too
-  have hvalOf : ∀ q : Sigma α, ∀ p ∈ (μ q.1 q.2).varFinset, IsFo mk' q → IsFo mk' p := by
-    intro q p hp hq
-    by_cases hqxs : q ∈ xs
-    · rcases Finset.mem_union.mp (hμvars q hqxs p hp) with hpt | hpl
-      · exact ht₀Fo p hpt
-      · exact hlFo p hpl
-    · rw [hsupp q hqxs, Term.varFinset_var, Finset.mem_singleton] at hp
-      have hp' : p = q := hp
-      subst hp'
-      exact hq
-  -- a narrowed item's values mention the old variables and the rule's own
-  have hnarFo : ∀ jt ∈ Γ'', ∀ p ∈ XItem.valVars jt, IsFo mk' p := by
-    intro jt hjt p hp
-    obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hjt
-    have hval : ∀ {υ : S.Srt} {u u' : Val S α ι υ}, (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
-        (∀ q ∈ Val.vars u, q ∈ XItem.valVars it) → p ∈ Val.vars u' → IsFo mk' p := by
-      intro υ u u' hrep hsub hpu
-      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hpu
-      rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with hold | ⟨hp', -⟩
-      · exact holdFo it hit p (hsub p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hold⟩))
-      · exact hlFo p (hrvars hp')
-    cases hnarrow with
-    | pub w h => exact hval h (fun _ hq => hq) hp
-    | ded X h => exact hval h (fun _ hq => hq) hp
-    | know M h => exact hval h (fun _ hq => hq) hp
-    | eq hu hv =>
-      rcases hp with hp | hp
-      · exact hval hu (fun _ hq => Or.inl hq) hp
-      · exact hval hv (fun _ hq => Or.inr hq) hp
-    | neq hu hv =>
-      rcases hp with hp | hp
-      · exact hval hu (fun _ hq => Or.inl hq) hp
-      · exact hval hv (fun _ hq => Or.inr hq) hp
-    | norm u => exact holdFo _ hit p hp
-    | solFo x u => exact holdFo _ hit p hp
-    | eqn Zs M N => exact absurd hp (by simp [XItem.valVars])
-    | solSo X M => exact absurd hp (by simp [XItem.valVars])
-  -- and the rest of an item is what it was
-  have hnarItem : ∀ jt ∈ Γ'', (∀ p ∈ XItem.recipeVars jt, IsSo mk' p ∨ IsPar mk' p) ∧
-      (∀ p : Sigma α, XItem.par jt = some p → IsPar mk' p) ∧
-      (∀ p : Sigma α, XItem.dedVar jt = some p → IsSo mk' p) ∧
-      ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), jt = XItem.eqn Zs M N →
-        ∀ p ∈ Zs, IsSo mk' p := by
-    intro jt hjt
-    obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hjt
-    obtain ⟨-, hr, hpa, hde, hbi⟩ := xMarkedItem_of_mem hmk hagree hit
-    refine ⟨fun p hp => hr p ?_, fun p hpar => hpa p ?_, fun p hded => hde p ?_,
-      fun Zs υ M N heq p hp => hbi Zs υ M N ?_ p hp⟩
-    · rw [XItem.recipeVars_narrows hnarrow] at hp
-      exact hp
-    · rw [← XItem.par_narrows hnarrow]
-      exact hpar
-    · rw [← XItem.dedVar_narrows hnarrow]
-      exact hded
-    · subst heq
-      exact XItem.eqn_narrows hnarrow
-  refine xMarked_of_items fun it' hit' => ?_
-  rcases List.mem_append.mp hit' with hit' | hit'
-  · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit'
-    rcases List.mem_append.mp hjt with hj | hj
-    · obtain ⟨hr, hpa, hde, hbi⟩ := hnarItem jt hj
-      refine ⟨fun p hp => ?_, fun p hp => hr p ?_, fun p hpar => hpa p ?_,
-        fun p hded => hde p ?_, fun Zs υ M N heq p hp => hbi Zs υ M N (eq_eqn_substFo heq) p hp⟩
-      · rw [XItem.valVars_substFo] at hp
-        obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
-        exact hvalOf q p (Finset.mem_coe.mp hpq) (hnarFo jt hj q hq)
-      · cases jt <;>
-          first
-            | (exfalso; simp only [XItem.substFo, XItem.recipeVars] at hp; exact hp)
-            | simpa [XItem.substFo, XItem.recipeVars] using hp
-      · rw [XItem.par_substFo] at hpar
-        exact hpar
-      · rw [XItem.dedVar_substFo] at hded
-        exact hded
-    · -- one of the normalisation conditions the step records
-      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
-      refine ⟨fun p hp => ?_, by simp [XItem.substFo, XItem.recipeVars],
-        by simp [XItem.substFo, XItem.par], by simp [XItem.substFo, XItem.dedVar],
-        fun Zs υ M N heq p hp => absurd heq (by simp [XItem.substFo])⟩
-      rw [XItem.substFo, XItem.valVars, Val.vars_isubst_diag] at hp
-      obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
-      refine hvalOf q p (Finset.mem_coe.mp hpq) (ht₀Fo q ?_)
-      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hq
-      rw [Term.varFinset_app, Finset.mem_biUnion]
-      exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj'⟩
-  · -- or one of the records the step keeps
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hit'
-    refine ⟨fun p hp => ?_, by simp [XItem.recipeVars], by simp [XItem.par],
-      by simp [XItem.dedVar], fun Zs υ M N heq p hp => absurd heq (by simp)⟩
-    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
-    refine hvalOf q p (Finset.mem_coe.mp hj) ?_
-    rcases Finset.mem_union.mp (hxs q hq) with hqt | hql
-    · exact ht₀Fo q hqt
-    · exact hlFo q hql
 
 end MarkInv
 
