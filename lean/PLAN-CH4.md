@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-two files, ~21,200 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-two files, ~21,900 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -299,17 +299,19 @@ in full belongs with §4.5. **`prop:total_strat_regles` (Proposition 4.28) is do
 (`Procedure/TotStrat.lean`, finding 38): the five recipe-preserving main rules and the pre-resolution
 rules keep every environment rule totally stratified, and for `Context-1` — the one rule that adds a
 recipe of its own — the rule it derives is totally stratified once the phase has finished, read hole
-by hole off the decomposition. What is left of stage 4 is `prop:total_strat_equations`
-(Proposition 4.29) and Lemma 4.20's second half. Of Proposition 4.29 the **layer is built**: the
-definition of a totally stratified equation, its survival of a step's record (which needs the record
-to leave the equation's own bound variables alone, so a step's package now carries that and the
-provenance of the new system's equations), the condition with one equation excused
-(`XTotStratEqnsBut`) and its carrying through a whole pre-resolution phase. What is missing is the
-per-rule pass — the five main rules that create no equation, and then the three that do, which the
-thesis reduces to three arguments: `Discard`'s `N ⪯ M` (finding 39, immediate), the `Context` rules'
-recipe (the hole analysis of Proposition 4.28 again, read at the equation's free variables), and
-`Relate`'s constraint deducing its own value (`dedLevel_lt_of_xDed` again, with the rule the step
-matched as `M₀ ⊩ t₀`). Both can now be stated in the thesis' own terms:
+by hole off the decomposition. **And `prop:total_strat_equations` (Proposition 4.29) is done rule by rule**
+(finding 40): a totally stratified equation, the condition with one equation excused
+(`XTotStratEqnsBut`) carried through a whole pre-resolution phase, and then the ten rules —
+`Narrowing` and `Constrain` create none, `Discard`'s is immediate from the `N ⪯ M` premise
+(finding 39), `Relate`'s rests on its constraint deducing the matched rule's own value, and the two
+`Context` rules' on the hole bound of Proposition 4.28, read at the equation's free variables.
+
+What is left of stage 4: **the capstone for both propositions** — the induction over a standard
+derivation's phases, which is bookkeeping *except* that it needs the `d.ls ≠ []` premise of
+Proposition 4.28 to hold at every `Context-1` step of the derivation, and that is the modelling
+question finding 38 leaves open; **`cor:appl_narrowing`** (Corollary 4.27), the one `cor:appl_*` not
+yet formalised; **Lemma 4.20's second half**; and the **`XMarked` preservation**. The rest can be
+stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -751,6 +753,26 @@ the definitions run on their own counter (`def:ordering`, the stratification pre
 Definition 4.6; the decompositions are Definition 4.5; "totalement stratifié" is Definition 4.12).
 Note that *stratified* is not defined by a definition at all: the thesis states the condition inside
 Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 4.19".
+
+40. **What Proposition 4.29 needs beyond Proposition 4.28: the records have to leave an equation's
+   binders alone.** The thesis' condition (i) on `∀β.M ≐ N` quantifies over `var(M,N) - β`, so
+   carrying it through a pre-resolution phase needs to know that the phase's records do not touch
+   `β` — otherwise a variable the condition excuses could reappear, under the record, as one it does
+   not. Each rule's record is a `oneSubst` at the constraint it resolves, and an equation's bound
+   variables are neither parameters nor constraints, so `SoAvoids ρ β` holds at every step
+   (`soAvoids_oneSubst`); what has to be added is that it *composes* along the phase, and for that
+   the binder list must still be there at the next step — so a step's package now also carries the
+   **forward** direction for the equations (`XEqnTo`: every equation travels, its recipes
+   substituted and its binders unchanged), which is what keeps `β ∈ xBinders` alive along the run.
+   The exception the phase carries is accordingly named by the equation's *data* — binders and both
+   recipes — where the rules' exception needed only a recipe.
+
+   With that, the three rules that record an equation all reduce to work already done: `Discard`'s
+   to the pre-order premise, and the `Context` rules' to the per-hole bound of Proposition 4.28's
+   proof, which is now a lemma of its own (`maxar_lt_of_hole`) rather than a step inside it. The
+   `z_j` holes are where the two propositions differ: for the *rule* the step offers they hold closed
+   public terms and contribute nothing, while for the *equation* the left-hand reading keeps the
+   bound variables there — and it is exactly the `SoAvoids` above that says so.
 
 ## Plan for the rest, and what the encoding should let us cut
 
