@@ -1294,10 +1294,11 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
             XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)))
   | /-- **Project**: an environment rule meets the constraint, its recipe being legal at the
     constraint's position — the thesis' `maxpar(M), maxar(M) ≤ ar(X)` — and `μ` unifying the two
-    terms. The bindings of `μ`, on its support `xs`, are recorded in `σ`, and `xs` stays inside the
-    variables of the two terms unified: that is §4.1's convention that the unification algorithm
-    "ne crée jamais de variables", which `Preliminaires.exists_unifier_suppIn` says costs nothing,
-    and which §4.3's invariants need. -/
+    terms. The bindings of `μ`, on its support `xs`, are recorded in `σ`, and both its support and
+    the variables of its images stay inside the variables of the two terms unified: that is §4.1's
+    convention that the unification algorithm "ne crée jamais de variables", of which the support
+    half is `Preliminaires.exists_unifier_suppIn`. §4.3's invariants need both halves — the support
+    one for Proposition 4.16, the image one for Lemma 4.23. -/
     project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ}
       {f : S.Op} (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
       {μ : Subst S α α} {xs : List (Sigma α)}
@@ -1312,7 +1313,9 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
       (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs,
         p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂))
       (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
-        q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) :
+        q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂))
+      (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∈ Val.vars t ∪ Val.vars (fun j => .app f hf fun i => ts i j : Val S α ι τ)) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
           xRecordsFo xs μ))
@@ -1333,6 +1336,8 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
             XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) →
           (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
             q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) →
+          (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+            q ∈ Val.vars t ∪ Val.vars (fun j => .app f hf fun i => ts i j : Val S α ι τ)) →
           Val.isubst (diag μ) t ≠ Val.isubst (diag μ) (fun j => .app f hf fun i => ts i j)) :
       XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) none
 
@@ -1355,6 +1360,7 @@ theorem XStep.fail' {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
         xs.Nodup → (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t :: Γ₂)) →
         (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
           q ∉ xSolved (Γ₁ ++ XItem.ded X t :: Γ₂)) →
+        (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t' ∪ Val.vars t) →
         Val.isubst (diag μ) t' ≠ Val.isubst (diag μ) t) :
     XStep (Γ₁ ++ XItem.ded X t :: Γ₂) none := by
   subst ht

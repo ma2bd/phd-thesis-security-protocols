@@ -181,15 +181,18 @@ theorem xVarRhs_of_not_xStep (h : ∀ r, ¬ XStep Γ r) : ∀ it ∈ Γ, XItem.V
                 (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
                   q ∉ xSolved (Γ₁ ++
                     XItem.ded X (fun _ => Term.app f hf fun i => us i) :: Γ₂)) ∧
+                (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t' ∪
+                  Val.vars (fun _ => Term.app f hf fun i => us i : Val S α ι _)) ∧
                 Val.isubst (diag μ) t'
                   = Val.isubst (diag μ) fun _ => Term.app f hf fun i => us i
-        · obtain ⟨M, t', μ, xs, hr, hleg, hX, hcovt, hμ, hsupp, hxs, hnd, hfresh, himg,
+        · obtain ⟨M, t', μ, xs, hr, hleg, hX, hcovt, hμ, hsupp, hxs, hnd, hfresh, himg, hvars,
             hunif⟩ := hrule
           exact absurd (XStep.project hf (fun i _ => us i) hr hleg hX hcovt hunif hμ hsupp hxs hnd
-            hfresh himg) (h _)
+            hfresh himg hvars) (h _)
         · refine absurd (XStep.fail hf hpub (fun i _ => us i)
-            fun M t' hr hleg hX hcovt μ xs hμ hsupp hxs hnd hfresh himg hu => ?_) (h _)
-          exact hrule ⟨M, t', μ, xs, hr, hleg, hX, hcovt, hμ, hsupp, hxs, hnd, hfresh, himg, hu⟩
+            fun M t' hr hleg hX hcovt μ xs hμ hsupp hxs hnd hfresh himg hvars hu => ?_) (h _)
+          exact hrule ⟨M, t', μ, xs, hr, hleg, hX, hcovt, hμ, hsupp, hxs, hnd, hfresh, himg,
+            hvars, hu⟩
   | _ => trivial
 
 /-- And its constraints cover disjoint variables: otherwise Coalesce applies. -/
