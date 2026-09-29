@@ -169,8 +169,16 @@ has to be checked of them is that no old constraint gains arity and no parameter
 
 section MainRules
 
-variable [Kinds S] [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι} {μ : Subst S α α}
-  {xs : List (Sigma α)}
+variable {Γ Γ' : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- A narrowed environment rule keeps its recipe. -/
+theorem exists_val_of_narrows_know {ρ₀ : ElemRepl S α} {it : XItem S α ι} {τ : S.Srt}
+    {M : Term S α τ} {t' : Val S α ι τ} (h : XItem.Narrows ρ₀ it (XItem.know M t')) :
+    ∃ t₀ : Val S α ι τ, it = XItem.know M t₀ := by
+  cases h with
+  | know M h => exact ⟨_, rfl⟩
+
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- Total stratification travels through a rule that substitutes no recipe. -/
 theorem xTotStratSys_of_id (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ')
@@ -287,6 +295,106 @@ theorem xTotStratSys_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ 
         · exact List.mem_append_left _ hk
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
       · simp at hk
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+
+/-- The block `Context-2` inserts carries no environment rule. -/
+theorem not_mem_know_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} :
+    XItem.know M t ∉ d.block₂ (ι := ι) Ys rcp ctx' := by
+  intro h
+  rw [Decomp.block₂] at h
+  rcases List.mem_append.mp h with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+  · simp at hj
+
+/-- **Context-2** inserts a block with no environment rule in it. -/
+theorem xTotStratSys_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (htot : XTotStratSys (Γ₁ ++ Γ₂)) :
+    XTotStratSys (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  have hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂) := by
+    intro jt hjt p hp hc
+    obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₂ d jt hjt p hp
+    exact hYnew q (List.mem_append_left _ hq)
+      (Or.inl (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+  refine xTotStratSys_of_id hwf hwf'
+    ⟨fun q => parLevel_insert_substFo (par_eq_none_of_mem_block₂ d) q,
+      fun p hp => le_of_eq (dedLevel_insert_substFo (par_eq_none_of_mem_block₂ d) hfr hp)⟩
+    (fun M t hmem => ?_) htot
+  rcases List.mem_append.mp hmem with hj | hj
+  · obtain ⟨t₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
+    refine ⟨M, t₀, ?_, by rw [Term.subst_id]⟩
+    rcases List.mem_append.mp hj' with hk | hk
+    · rcases List.mem_append.mp hk with hk | hk
+      · exact List.mem_append_left _ hk
+      · exact absurd hk (not_mem_know_block₂ d)
+    · exact List.mem_append_right _ hk
+  · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+    exact absurd heq (by simp)
+
+/-- **Narrowing** replaces a term inside the values, and leaves every recipe alone. -/
+theorem xTotStratSys_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') (hwf : XSysWF Γ)
+    (hwf' : XSysWF (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
+    (htot : XTotStratSys Γ) :
+    XTotStratSys (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
+  have hNpar : ∀ jt ∈ xNorms (ι := ι) ρ₀, XItem.par jt = none := by
+    intro jt hjt
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    rfl
+  have hNded : ∀ (p : Sigma α), ∀ jt ∈ xNorms (ι := ι) ρ₀,
+      XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+    intro p jt hjt
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩
+  have hsel : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
+      XItem.dedVar it = XItem.dedVar jt) Γ Γ'' :=
+    hnar.imp fun _ _ hit => ⟨(XItem.par_narrows hit).symm, (XItem.dedVar_narrows hit).symm⟩
+  refine xTotStratSys_of_id hwf hwf' ⟨fun q => ?_, fun p hp => ?_⟩ (fun M t hmem => ?_) htot
+  · have h1 : parLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) q
+        = parLevel (Γ'' ++ xNorms ρ₀) q := by
+      have h2 := parLevel_insert_substFo (Γ₁ := Γ'' ++ xNorms ρ₀)
+        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs) (by simp) q
+      simpa using h2
+    have h3 : parLevel (Γ'' ++ xNorms (ι := ι) ρ₀) q = parLevel Γ'' q := by
+      have h4 := parLevel_insert_block hNpar Γ'' [] q
+      simpa using h4
+    rw [h1, h3, parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hsel) q]
+  · have hp'' : p ∈ xDed Γ'' := by
+      rw [xDed_forall₂ hnar]
+      exact hp
+    have h1 : dedLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) p
+        = dedLevel (Γ'' ++ xNorms ρ₀) p := by
+      have h2 := dedLevel_insert_substFo (Γ₁ := Γ'' ++ xNorms ρ₀)
+        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs)
+        (by simp) (by simp) (p := p) (by
+          simp only [xDed_append] at *
+          tauto)
+      simpa using h2
+    have h3 : dedLevel (Γ'' ++ xNorms (ι := ι) ρ₀) p = dedLevel Γ'' p := by
+      have h4 := dedLevel_insert_block (hNded p) Γ'' []
+      simpa using h4
+    rw [h1, h3, dedLevel_forall₂ hsel p]
+  · rcases List.mem_append.mp hmem with hj | hj
+    · obtain ⟨t₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
+      rcases List.mem_append.mp hj' with hk | hk
+      · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hk
+        obtain ⟨t₁, rfl⟩ := exists_val_of_narrows_know hnarrow
+        exact ⟨M, t₁, hit, by rw [Term.subst_id]⟩
+      · obtain ⟨i, heq⟩ := List.mem_ofFn.mp hk
+        exact absurd heq (by simp)
     · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
       exact absurd heq (by simp)
 
