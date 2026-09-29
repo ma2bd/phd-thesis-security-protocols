@@ -698,10 +698,39 @@ theorem mem_know_of_mem_xSubstFo {τ : S.Srt} {M : Term S α τ} {t : Val S α �
     exact hit
   | _ => exact absurd heq (by simp [XItem.substFo])
 
+/-- The equations of a substituted system come from the system's own, the binders untouched. -/
+theorem mem_eqn_of_mem_xSubstSo {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ}
+    (h : XItem.eqn Zs M N ∈ xSubstSo ρ Γ) :
+    ∃ M₀ N₀ : Term S α τ, XItem.eqn Zs M₀ N₀ ∈ Γ ∧ M = M₀.subst ρ ∧ N = N₀.subst ρ := by
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
+  cases it with
+  | eqn Zs' M' N' =>
+    have heq' : XItem.eqn Zs' (M'.subst ρ) (N'.subst ρ) = XItem.eqn Zs M N := heq
+    simp only [XItem.eqn.injEq] at heq'
+    obtain ⟨rfl, rfl, h2, h3⟩ := heq'
+    exact ⟨M', N', hit, (eq_of_heq h2).symm, (eq_of_heq h3).symm⟩
+  | _ => exact absurd heq (by simp [XItem.substSo])
+
+/-- And a first-order substitution leaves them alone. -/
+theorem mem_eqn_of_mem_xSubstFo {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ}
+    (h : XItem.eqn Zs M N ∈ xSubstFo μ Γ) : XItem.eqn Zs M N ∈ Γ := by
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
+  cases it with
+  | eqn Zs' M' N' =>
+    have heq' : XItem.eqn Zs' M' N' = XItem.eqn Zs M N := heq
+    rw [← heq']
+    exact hit
+  | _ => exact absurd heq (by simp [XItem.substFo])
+
 /-- **The environment rules of the new system are the old ones, with the recipes substituted.** -/
 def XKnowFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
   ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ' →
     ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XItem.know M₀ t₀ ∈ Γ ∧ M = M₀.subst ρ
+
+/-- **And the equations of the new system are the old ones, with the recipes substituted.** -/
+def XEqnFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
+  ∀ (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ), XItem.eqn Zs M N ∈ Γ' →
+    ∃ M₀ N₀ : Term S α τ, XItem.eqn Zs M₀ N₀ ∈ Γ ∧ M = M₀.subst ρ ∧ N = N₀.subst ρ
 
 end Rules
 
@@ -742,7 +771,8 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
     (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ')) :
     ∃ ρ μ : Subst S α α, XLevelsOk Γ Γ' ∧ XRecordOk Γ Γ' ρ ∧ XKnowFrom Γ Γ' ρ ∧
       (XRuleTo Γ Γ' ρ μ ∧ XCarriesDed Γ Γ' ρ μ) ∧
-      XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ := by
+      XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ ∧
+      (XEqnFrom Γ Γ' ρ ∧ ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs) := by
   classical
   cases hstep with
   | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
@@ -803,7 +833,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
           simpa using h1
     refine ⟨oneSubst X₂ (Term.var X₁), Term.idSubst, hlev, ⟨?_, ?_⟩, ?_,
       xRuleTo_carries_of_resolve hwf (List.mem_append_right _ (List.mem_cons_self ..)) ?_ ?_,
-      xPrecOf_xVnps_coalesce hwf hwf'⟩
+      xPrecOf_xVnps_coalesce hwf hwf', ⟨?_, ?_⟩⟩
     · intro p hp
       refine oneSubst_of_ne X₂ (Term.var X₁) p.2 fun hc => hwf.not_mem_xDed hp ?_
       have h1 : (⟨τ, X₂⟩ : Sigma α)
@@ -852,6 +882,20 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
       · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
     · rw [isubst_diag_id]
       exact xDed_of_ded (List.mem_map.mpr ⟨XItem.ded X₁ t, List.mem_append_left _ hX₁, rfl⟩)
+    · intro Zs υ N₁ N₂ hmem
+      obtain ⟨M₀, N₀, hmem', rfl, rfl⟩ := mem_eqn_of_mem_xSubstSo hmem
+      refine ⟨M₀, N₀, ?_, rfl, rfl⟩
+      rcases List.mem_append.mp hmem' with hj | hj
+      · exact List.mem_append_left _ hj
+      · rcases List.mem_cons.mp hj with heq | hj
+        · exact absurd heq (by simp)
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+    · intro Zs hZs
+      refine soAvoids_oneSubst hwf hX₂Ded hZs fun p hp => ?_
+      rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact fun hc => not_mem_xDed_of_binder hwf hZs hc
+        (mem_xDed_of_mem (List.mem_append_left _ hX₁))
   | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
     have hblist : (Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂
@@ -922,7 +966,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
             simp [XItem.dedVar]
     refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), Term.idSubst, hlev, ⟨?_, ?_⟩, ?_,
       xRuleTo_carries_of_resolve hwf (List.mem_append_right _ (List.mem_cons_self ..)) ?_ ?_,
-      xPrecOf_xVnps_imitate hwf hwf'⟩
+      xPrecOf_xVnps_imitate hwf hwf', ⟨?_, ?_⟩⟩
     · intro p hp
       refine oneSubst_of_ne X _ p.2 fun hc => hwf.not_mem_xDed hp ?_
       have h1 : (⟨τ, X⟩ : Sigma α)
@@ -978,6 +1022,26 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
       refine .app hf hpub _ _ fun i => xDed_of_ded (List.mem_map.mpr
         ⟨XItem.ded (Xs i) (ts i), ?_, rfl⟩)
       exact List.mem_append_left _ (List.mem_append_right _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
+    · intro Zs υ N₁ N₂ hmem
+      obtain ⟨M₀, N₀, hmem', rfl, rfl⟩ := mem_eqn_of_mem_xSubstSo hmem
+      refine ⟨M₀, N₀, ?_, rfl, rfl⟩
+      rcases List.mem_append.mp hmem' with hj | hj
+      · rcases List.mem_append.mp hj with hj | hj
+        · exact List.mem_append_left _ hj
+        · obtain ⟨i, hi⟩ := List.mem_ofFn.mp hj
+          exact absurd hi (by simp)
+      · rcases List.mem_cons.mp hj with heq | hj
+        · exact absurd heq (by simp)
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+    · intro Zs hZs
+      refine soAvoids_oneSubst hwf (List.mem_map.mpr
+        ⟨XItem.ded X (fun j => Term.app f hf fun i => ts i j),
+          List.mem_append_right _ (List.mem_cons_self ..), rfl⟩) hZs fun p hp => ?_
+      rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+      obtain ⟨i, -, hp⟩ := hp
+      rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact fun hc => hXs i (mem_xIntro_of_binder hZs hc)
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
       hμimg hμvars =>
     obtain ⟨hXΓ₁, hXΓ₂⟩ := not_mem_xDed_of_dedVar
@@ -1008,7 +1072,7 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
         exact hp)
     refine ⟨oneSubst X M, μ, hlev, ⟨?_, ?_⟩, ?_,
       xRuleTo_carries_of_resolve hwf (List.mem_append_right _ (List.mem_cons_self ..)) ?_ ?_,
-      xPrecOf_xVnps_project hwf hwf' hstrat hrule hsupp hxs hμvars⟩
+      xPrecOf_xVnps_project hwf hwf' hstrat hrule hsupp hxs hμvars, ⟨?_, ?_⟩⟩
     · intro p hp
       refine oneSubst_of_ne X M p.2 fun hc => hwf.not_mem_xDed hp ?_
       have h1 : (⟨τ, X⟩ : Sigma α)
@@ -1080,6 +1144,32 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
         rcases List.mem_cons.mp h1 with h2 | h2
         · exact absurd h2 (by simp)
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+    · intro Zs υ N₁ N₂ hmem
+      rcases List.mem_append.mp hmem with hj | hj
+      · obtain ⟨M₀, N₀, hj', rfl, rfl⟩ := mem_eqn_of_mem_xSubstSo (mem_eqn_of_mem_xSubstFo hj)
+        refine ⟨M₀, N₀, ?_, rfl, rfl⟩
+        rcases List.mem_append.mp hj' with hk | hk
+        · exact List.mem_append_left _ hk
+        · rcases List.mem_cons.mp hk with heq | hk
+          · exact absurd heq (by simp)
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
+      · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+        exact absurd heq (by simp)
+    · intro Zs hZs
+      refine soAvoids_oneSubst hwf (List.mem_map.mpr
+        ⟨XItem.ded X (fun j => Term.app f hf fun i => ts i j),
+          List.mem_append_right _ (List.mem_cons_self ..), rfl⟩) hZs fun p hp => ?_
+      rcases hleg.2 hp with hpar | hded
+      · refine fun hc => not_mem_xPars_of_binder hwf hZs hc ?_
+        rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+          = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+          xPars_append, xPars_append]
+        exact Or.inl (Or.inl hpar)
+      · refine fun hc => not_mem_xDed_of_binder hwf hZs hc ?_
+        rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+          = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+          xDed_append, xDed_append]
+        exact Or.inl (Or.inl hded)
 
 end Lemma423
 
@@ -1180,7 +1270,7 @@ theorem exists_xPrec_xVnps_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF �
     simpa using hstart
   | @tail Δ Θ hrun hstep ih =>
     obtain ⟨θ, hθ⟩ := ih
-    obtain ⟨ρ, -, hlev, hrec, -, -, hprec⟩ :=
+    obtain ⟨ρ, -, hlev, hrec, -, -, hprec, -⟩ :=
       exists_xPrecOf_xVnps_of_step (xSysWF_of_preStar hwf hrun)
       (xSysWF_of_step (xSysWF_of_preStar hwf hrun) hstep)
       (xStrat_of_preStar hwf hstrat hrun) hstep

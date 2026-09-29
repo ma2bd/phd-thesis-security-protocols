@@ -60,6 +60,35 @@ which is all the condition reads of it. -/
 def XTotStratBut (Γ : XSystem S α ι) (e : Option ((τ : S.Srt) × Term S α τ)) : Prop :=
   ∀ it ∈ Γ, XItem.knowRecipe it ≠ e → XItem.TotStratOk Γ it
 
+/-- **A totally stratified equation** (Proposition 4.27(i)): every variable the equation does not
+bind has the arity of its constraint below the parameters the two recipes need. Read as the thesis
+reads it — a `∀` over the variables, so an equation between closed recipes qualifies. -/
+def XTotStratEqn (Γ : XSystem S α ι) (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) : Prop :=
+  ∀ p ∈ M.varFinset ∪ N.varFinset, p ∉ Zs → dedLevel Γ p < max (maxpar Γ M) (maxpar Γ N)
+
+/-- The condition read on an item: only the equations have anything to satisfy. -/
+def XItem.TotStratEqnOk (Γ : XSystem S α ι) : XItem S α ι → Prop
+  | .eqn Zs M N => XTotStratEqn Γ Zs M N
+  | _ => True
+
+/-- The data an equation carries, by which Proposition 4.27's exception is named. -/
+def XItem.eqnData : XItem S α ι → Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)
+  | .eqn (τ := τ) Zs M N => some ⟨τ, Zs, M, N⟩
+  | _ => none
+
+/-- **Every equation but one is totally stratified**: Proposition 4.27's conclusion while the
+equation the last `Context` or `Relate` step created is still in flight. -/
+def XTotStratEqnsBut (Γ : XSystem S α ι)
+    (e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)) : Prop :=
+  ∀ it ∈ Γ, XItem.eqnData it ≠ e → XItem.TotStratEqnOk Γ it
+
+/-- Every equation of the system, with none excused. -/
+def XTotStratEqns (Γ : XSystem S α ι) : Prop := ∀ it ∈ Γ, XItem.TotStratEqnOk Γ it
+
+theorem xTotStratEqnsBut_of_eqns (h : XTotStratEqns Γ)
+    {e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)} :
+    XTotStratEqnsBut Γ e := fun it hit _ => h it hit
+
 /-- **On a totally stratified recipe the pre-order is the comparison of the parameter levels**, so
 `⪯` is total there. -/
 theorem xPrec_iff_of_totStrat {Γ : XSystem S α ι} {τ τ' : S.Srt} {M : Term S α τ}
@@ -132,6 +161,58 @@ theorem xTotStrat_subst {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hwf' : 
       exact le_trans (hrec.2 p hded).2 (dedLevel_le_maxar hp)
   rw [XTotStrat]
   omega
+
+/-- **Total stratification of an equation survives a step's record** too, for the same reason: the
+images are legal at each variable's own arity, and the record leaves the equation's own bound
+variables alone. -/
+theorem xTotStratEqn_subst {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hwf' : XSysWF Γ')
+    (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ) {Zs : List (Sigma α)}
+    (hav : SoAvoids ρ Zs) {τ : S.Srt} {M N : Term S α τ}
+    (hopen : ∀ p ∈ M.varFinset ∪ N.varFinset, p ∈ xPars Γ ∨ p ∈ xDed Γ ∨ p ∈ Zs)
+    (h : XTotStratEqn Γ Zs M N) : XTotStratEqn Γ' Zs (M.subst ρ) (N.subst ρ) := by
+  have hmax : ∀ K : Term S α τ, maxpar Γ K ≤ maxpar Γ' (K.subst ρ) := by
+    intro K
+    have h1 : maxpar Γ K ≤ maxpar Γ (K.subst ρ) := maxpar_le_maxpar_subst hrec.1 K
+    have h2 : maxpar Γ (K.subst ρ) = maxpar Γ' (K.subst ρ) :=
+      Finset.sup_congr rfl fun q _ => (hlev.1 q).symm
+    omega
+  have hmaxM := hmax M
+  have hmaxN := hmax N
+  intro p hp hpZ
+  obtain ⟨q, hq, hpq⟩ : ∃ q ∈ M.varFinset ∪ N.varFinset, p ∈ (ρ q.1 q.2).varFinset := by
+    rcases Finset.mem_union.mp hp with hp' | hp' <;>
+      · rw [Term.varFinset_subst, Finset.mem_biUnion] at hp'
+        obtain ⟨q, hq, hp'⟩ := hp'
+        exact ⟨q, by simp [hq], hp'⟩
+  have hqZ' : q ∉ Zs := by
+    intro hc
+    rw [hav.1 q hc, Term.varFinset_var, Finset.mem_singleton] at hpq
+    rw [hpq] at hpZ
+    exact hpZ hc
+  rcases hopen q hq with hqpar | hqded | hqZ
+  · -- a parameter is left alone, and no constraint introduces it
+    rw [hrec.1 q hqpar, Term.varFinset_var, Finset.mem_singleton] at hpq
+    have hpq' : p = q := hpq
+    subst hpq'
+    have hppar : p ∈ xPars Γ := hqpar
+    have hpos : 0 < parLevel Γ' p := by
+      rw [hlev.1 p]
+      exact (parLevel_pos_iff Γ p).mpr hppar
+    have hnd : p ∉ xDed Γ' := fun hc =>
+      hwf'.not_mem_xDed ((parLevel_pos_iff Γ' p).mp hpos) hc
+    rw [dedLevel_eq_zero_of_not_mem hnd]
+    rcases Finset.mem_union.mp hp with hp' | hp'
+    · have h3 : parLevel Γ' p ≤ maxpar Γ' (M.subst ρ) := Finset.le_sup (f := parLevel Γ') hp'
+      omega
+    · have h3 : parLevel Γ' p ≤ maxpar Γ' (N.subst ρ) := Finset.le_sup (f := parLevel Γ') hp'
+      omega
+  · -- a constraint's variable receives a recipe legal at its own arity
+    have h1 : dedLevel Γ' p ≤ maxar Γ' (ρ q.1 q.2) := dedLevel_le_maxar hpq
+    have h2 := (hrec.2 q hqded).2
+    have h3 := h q hq hqZ'
+    omega
+  · -- and the equation's own bound variables it leaves alone
+    exact absurd hqZ hqZ'
 
 end TotStrat
 

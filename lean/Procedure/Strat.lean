@@ -94,6 +94,24 @@ theorem XSysWF.xRecipeOpen_of_xRule (h : XSysWF Γ) {τ : S.Srt} {M : Term S α 
     · exact Or.inl (by rw [xPars_append]; exact Or.inl hp)
     · exact Or.inr (by rw [xDed_append]; exact Or.inl hp)
 
+/-- **And so are the two recipes of an equation**, its own bound variables allowed. -/
+theorem XSysWF.recipeIn_of_eqn (h : XSysWF Γ) {Zs : List (Sigma α)} {τ : S.Srt}
+    {M N : Term S α τ} (hmem : XItem.eqn Zs M N ∈ Γ) :
+    RecipeIn (xPars Γ ∪ xDed Γ ∪ {p : Sigma α | p ∈ Zs}) M ∧
+      RecipeIn (xPars Γ ∪ xDed Γ ∪ {p : Sigma α | p ∈ Zs}) N := by
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hmem
+  obtain ⟨-, -, hM, hN⟩ := h.at_pos hdec
+  have hmono : xPars Δ₁ ∪ xDed Δ₁ ∪ {p : Sigma α | p ∈ Zs}
+      ⊆ xPars Γ ∪ xDed Γ ∪ {p : Sigma α | p ∈ Zs} := by
+    rw [hdec]
+    intro p hp
+    rcases hp with hp | hp
+    · rcases hp with hp | hp
+      · exact Or.inl (Or.inl (by rw [xPars_append]; exact Or.inl hp))
+      · exact Or.inl (Or.inr (by rw [xDed_append]; exact Or.inl hp))
+    · exact Or.inr hp
+  exact ⟨RecipeIn.mono hmono hM, RecipeIn.mono hmono hN⟩
+
 end Positions
 
 /-! ## Splitting a rebuilt system -/

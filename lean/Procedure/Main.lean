@@ -1,4 +1,5 @@
 import Procedure.Extended
+import Procedure.Arity
 import Procedure.Decomp
 
 /-!
@@ -606,10 +607,13 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     the system **without** that rule — the thesis' `Φ ⊎ {M ⊩ t}`, which reads on the list as the
     system with the item removed. Deducing it *with* the rule would make the step lose a fact of
     `Φ` for nothing (`N = M` would fire the rule vacuously), which soundness does not notice but
-    Lemma 4.21 does. -/
+    Lemma 4.21 does. The other premise, the thesis' `N ⪯ M`, is what Proposition 4.27 needs of the
+    equation the rule creates; it is independent of the positional legality `hN`, which is about
+    *which* variables `N` may use where `⪯` is about their levels. -/
     discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
       (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
-      (hN : XRecipeOpen Γ₁ N) :
+      (hN : XRecipeOpen Γ₁ N)
+      (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
       XMainStep R (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
 
 end Rules
