@@ -1064,4 +1064,93 @@ theorem exists_xPrec_xVnps_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF �
 
 end Run
 
+/-! ## Corollary 4.25's second conclusion
+
+The run is handled; what is left is the system the `Context` step itself produces. Before the
+unifier that system is still pre-resolved — the constraints the step inserts ask for the variable
+holes of the decomposition, which are distinct and fresh for the system — so everything `vnps` can
+hold comes from the unifier; and the two terms it unifies are the matched values, whose own
+constraints Definition 4.6 puts below the recipes the step reuses, and the matched left-hand sides,
+whose variables are the system's only through the fresh constraints, which the offered recipe
+mentions. -/
+
+section Context
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {μ : Subst S α α} {xs : List (Sigma α)}
+  {τ₀ : S.Srt} {l : Term S α τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+
+/-- A constraint the `Context` rules insert asks for a variable hole of the decomposition. -/
+theorem exists_hole_of_mem_constraints (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (h : XItem.ded Y u ∈ d.constraints (ι := ι) Ys) :
+    ∃ qt : Term S α υ, (⟨υ, qt⟩ : Sigma (Hole S α)) ∈ d.ys ∧ Y = Ys ⟨υ, qt⟩ ∧
+      u = fun _ => qt := by
+  obtain ⟨q, hq, heq⟩ := List.mem_map.mp h
+  obtain ⟨qτ, qt⟩ := q
+  have heq' : XItem.ded (Ys ⟨qτ, qt⟩) (fun _ => qt : Val S α ι qτ) = XItem.ded Y u := heq
+  simp only [XItem.ded.injEq] at heq'
+  obtain ⟨rfl, h2, h3⟩ := heq'
+  exact ⟨qt, hq, (eq_of_heq h2).symm, (eq_of_heq h3).symm⟩
+
+/-- **The system a `Context` step builds is pre-resolved before the unifier**: the constraints it
+inserts ask for variables, distinct from one another and from what the system already asked for. -/
+theorem xNps_context_eq_empty (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {Δ : XSystem S α ι} (hpre : XPreResolved (Γ₁ ++ Γ₂))
+    (hblock : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Δ →
+      XItem.ded Y u ∈ d.constraints (ι := ι) Ys)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xValVars (Γ₁ ++ Γ₂)) :
+    xNps (Γ₁ ++ Δ ++ Γ₂) = ∅ := by
+  classical
+  have hmid : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Γ₁ ++ Δ ++ Γ₂ →
+      XItem.ded Y u ∈ d.constraints (ι := ι) Ys ∨ XItem.ded Y u ∈ Γ₁ ++ Γ₂ := by
+    intro υ Y u hmem
+    rcases List.mem_append.mp hmem with h | h
+    · rcases List.mem_append.mp h with h' | h'
+      · exact Or.inr (List.mem_append_left _ h')
+      · exact Or.inl (hblock _ _ _ h')
+    · exact Or.inr (List.mem_append_right _ h)
+  -- a hole's variable is not one the system's values mention
+  have hmixed : ∀ (υ : S.Srt) (Y Z : α υ) (u : Val S α ι υ),
+      XItem.ded Y u ∈ d.constraints (ι := ι) Ys → XItem.ded Z u ∈ Γ₁ ++ Γ₂ → False := by
+    intro υ Y Z u hfr hold
+    obtain ⟨qt, hqt, -, rfl⟩ := exists_hole_of_mem_constraints d hfr
+    obtain ⟨y, hy⟩ := d.exists_var_of_mem (List.mem_append_left _ hqt)
+    have hy' : qt = Term.var y := hy
+    refine hqfresh ⟨υ, qt⟩ ?_ ⟨υ, y⟩ ?_ ?_
+    · rw [Decomp.pars]
+      exact List.mem_append_left _ (List.mem_append_right _ hqt)
+    · change (⟨υ, y⟩ : Sigma α) ∈ qt.varFinset
+      rw [hy', Term.varFinset_var]
+      exact Finset.mem_singleton_self _
+    · refine Set.mem_biUnion hold (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩)
+      change (⟨υ, y⟩ : Sigma α) ∈ ↑qt.varFinset
+      rw [hy', Term.varFinset_var]
+      exact Finset.mem_coe.mpr (Finset.mem_singleton_self _)
+  refine Set.eq_empty_iff_forall_notMem.mpr fun p hp => ?_
+  obtain ⟨υ, u⟩ := p
+  rcases hp with ⟨Y, hmem, hvar⟩ | ⟨Y, Z, hY, hZ, hYZ⟩
+  · rcases hmid _ _ _ hmem with hfr | hold
+    · obtain ⟨qt, hqt, -, hu⟩ := exists_hole_of_mem_constraints d hfr
+      obtain ⟨y, hy⟩ := d.exists_var_of_mem (List.mem_append_left _ hqt)
+      have hy' : qt = Term.var y := hy
+      refine hvar y ?_
+      rw [hu, hy']
+    · obtain ⟨y, hy⟩ := hpre.varRhs _ hold
+      exact hvar y hy
+  · rcases hmid _ _ _ hY with hfrY | holdY
+    · rcases hmid _ _ _ hZ with hfrZ | holdZ
+      · -- two fresh constraints asking for the same value: the same hole
+        obtain ⟨qt, hqt, hYq, hu⟩ := exists_hole_of_mem_constraints d hfrY
+        obtain ⟨qt', hqt', hZq, hu'⟩ := exists_hole_of_mem_constraints d hfrZ
+        refine hYZ ?_
+        have hqq : qt = qt' := congrFun (hu.symm.trans hu') (Classical.arbitrary ι)
+        rw [hYq, hZq, hqq]
+      · exact absurd (hmixed _ _ _ _ hfrY holdZ) not_false
+    · rcases hmid _ _ _ hZ with hfrZ | holdZ
+      · exact absurd (hmixed _ _ _ _ hfrZ holdY) not_false
+      · have hmem' : (⟨υ, u⟩ : XVal S α ι) ∈ xNps (Γ₁ ++ Γ₂) := Or.inr ⟨Y, Z, holdY, holdZ, hYZ⟩
+        rw [xNps_eq_empty_of_preResolved hpre] at hmem'
+        exact absurd hmem' (Set.notMem_empty _)
+
+end Context
+
 end Procedure
