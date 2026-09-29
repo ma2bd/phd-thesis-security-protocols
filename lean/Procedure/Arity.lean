@@ -529,6 +529,11 @@ theorem maxpar_le_maxpar_subst (hpars : ∀ p ∈ xPars Γ, σ p.1 p.2 = Term.va
     rw [h1]
     exact Nat.zero_le _
 
+/-- A subterm needs no more parameters than the term it sits in. -/
+theorem maxpar_le_of_mem_subterms {τ : S.Srt} {t : Term S α τ}
+    {q : (υ : S.Srt) × Term S α υ} (hq : q ∈ t.subterms) : maxpar Γ q.2 ≤ maxpar Γ t :=
+  Finset.sup_mono (Term.varFinset_subset_of_mem_subterms hq)
+
 /-- **Lemma 4.17(2)**: the pre-order survives a public context, which here is an application. -/
 theorem XPrec.app {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
     {Ms Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}

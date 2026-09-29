@@ -687,4 +687,44 @@ end Main
 
 end SoSys
 
+/-! ## Hypothesis (2) of Lemma 4.18, read off the pre-order
+
+The lemma's last paragraph: when `N ⪯ M` and `M` is not a variable of `N`, hypothesis (2) holds for
+*every* well-formed solution. Its `maxpar` half is Lemma 4.17(3) (`XPrec.subst`); this section
+proves the other half, which is Lemma 4.17(5). -/
+
+section Prec
+
+variable [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι} {σ : Subst S α α}
+
+/-- **Lemma 4.17(5), the direction the completeness proof uses**: when `M₁ ⪯ M₂` and `M₂` is not a
+variable of `M₁`, no image of a variable of `M₁` holds `M₂σ`. A variable of `M₁` is either one of
+`M₂`'s — and then its image is a node of `M₂σ`, so holding `M₂σ` would make the two equal, hence
+`M₂` that very variable, which the hypothesis forbids — or of too small an arity for its image to
+need the parameters `M₂σ` needs. -/
+theorem not_mem_subterms_subst_of_xPrec {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term S α τ₂}
+    (h : XPrec Γ M₁ M₂) (hnot : ∀ y : α τ₂, M₂ = Term.var y → (⟨τ₂, y⟩ : Sigma α) ∉ M₁.varFinset)
+    (hpars : ∀ p ∈ xPars Γ, σ p.1 p.2 = Term.var p.2)
+    (hlevel : ∀ p ∈ M₁.varFinset, maxpar Γ (σ p.1 p.2) ≤ dedLevel Γ p) :
+    ∀ p ∈ M₁.varFinset,
+      (⟨τ₂, M₂.subst σ⟩ : (υ : S.Srt) × Term S α υ) ∉ (σ p.1 p.2).subterms := by
+  classical
+  intro p hp hin
+  rcases h.2 p hp with hmem | hlt
+  · by_cases hMv : ∀ y : α τ₂, M₂ ≠ Term.var y
+    · have hps : IsProperSubterm (σ p.1 p.2) (M₂.subst σ) :=
+        isProperSubterm_subst_of_mem_varFinset hMv hmem
+      exact absurd (Term.size_lt_of_isProperSubterm
+        (IsProperSubterm.of_subOrSelf (subOrSelf_of_mem_subterms hin) hps)) (lt_irrefl _)
+    · push Not at hMv
+      obtain ⟨y, rfl⟩ := hMv
+      rw [Term.varFinset_var, Finset.mem_singleton] at hmem
+      exact hnot y rfl (hmem ▸ hp)
+  · have h1 : maxpar Γ (M₂.subst σ) ≤ maxpar Γ (σ p.1 p.2) := maxpar_le_of_mem_subterms hin
+    have h2 := hlevel p hp
+    have h3 : maxpar Γ M₂ ≤ maxpar Γ (M₂.subst σ) := maxpar_le_maxpar_subst hpars M₂
+    omega
+
+end Prec
+
 end Procedure
