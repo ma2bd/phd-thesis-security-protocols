@@ -672,4 +672,6 @@ theorem xNps_of_context (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
 
 end AfterContext
 
+
+
 end Procedure

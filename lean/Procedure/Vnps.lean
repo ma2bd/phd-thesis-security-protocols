@@ -1718,8 +1718,47 @@ rule's recipe.
 
 section AfterNarrowing
 
-variable [DecidableEq (Sigma α)] [Nonempty ι] {μ : Subst S α α}
-  {xs : List (Sigma α)}
+variable [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **What the unifier of a `Narrowing` step puts there is a subterm of one of the arguments the
+step records.** -/
+theorem valsIn_varImg_narrowing {ρ₀ : ElemRepl S α} {l : Term S α (S.resSort ρ₀.head)}
+    (hl : ∀ y : α (S.resSort ρ₀.head), l ≠ Term.var y)
+    (hunif : (Term.app ρ₀.head rfl ρ₀.args).subst μ = l.subst μ)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset) :
+    ValsIn (varImg μ xs) (valImg μ (xNormVals (xNorms (ι := ι) ρ₀))) := by
+  rintro p ⟨⟨rτ, rx⟩, hr, rfl⟩ i
+  -- the image is a subterm of the redex instantiated, and a strictly smaller term
+  have hsub : (⟨rτ, μ rτ rx⟩ : (τ : S.Srt) × Term S α τ)
+      ∈ ((Term.app ρ₀.head rfl ρ₀.args).subst μ).subterms ∧
+      (μ rτ rx).size < ((Term.app ρ₀.head rfl ρ₀.args).subst μ).size := by
+    rcases Finset.mem_union.mp (hxs ⟨rτ, rx⟩ hr) with hv | hv
+    · exact ⟨mem_subterms_of_mem_varFinset hv, Term.size_subst_lt_of_mem hv⟩
+    · cases l with
+      | var y => exact absurd rfl (hl y)
+      | app g hg ls =>
+        refine ⟨?_, ?_⟩
+        · rw [hunif]
+          exact mem_subterms_of_mem_varFinset hv
+        · rw [hunif]
+          exact Term.size_subst_lt_of_mem hv
+  -- so it is a subterm of one of the arguments
+  rcases Set.mem_insert_iff.mp hsub.1 with heq | hmem
+  · exfalso
+    rw [Sigma.mk.injEq] at heq
+    obtain ⟨rfl, h2⟩ := heq
+    have h3 := hsub.2
+    rw [eq_of_heq h2, Term.subst_app] at h3
+    omega
+  · obtain ⟨k, hk⟩ := Set.mem_iUnion.mp hmem
+    refine ⟨⟨S.argSort ρ₀.head k, Val.isubst (diag μ) fun _ => ρ₀.args k⟩,
+      mem_valImg (p := (⟨S.argSort ρ₀.head k, fun _ => ρ₀.args k⟩ : XVal S α ι))
+        (List.mem_ofFn.mpr ⟨k, rfl⟩), i, ?_⟩
+    dsimp only
+    rw [isubst_diag_apply]
+    exact hk
+
+variable [Nonempty ι]
 
 /-- **Corollary 4.27's second conclusion, for the system the `Narrowing` step itself builds**: every
 variable a further pre-resolution step could touch lies below the recipe of any rule whose value
@@ -1842,6 +1881,75 @@ theorem exists_xPrec_xVnps_of_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' Γ' : X
       Y ∈ (M₀.subst θ).varFinset ∨ dedLevel Γ' Y < maxpar Γ' (M₀.subst θ) :=
   exists_xPrec_xVnps_of_preStar hwf' hstrat' hrun
     (xPrec_xVnps_narrowing hpre hstrat hnar hrule₀ hredex hsupp hxs hμvars hlfresh)
+
+/-! ## Corollary 4.27's first conclusion
+
+`Narrowing` replaces the redex and records its arguments as normalised. The system it produces has
+nothing not pre-resolved but what the unifier put there — the redex is an application, and a
+pre-resolved system's constraints ask for variables, which no replacement reaches — and what the
+unifier put there is a *strict* subterm of the redex instantiated, since a variable of either of the
+two terms it unifies became something strictly smaller than they did. Strict subterms of the redex
+are subterms of its arguments, which are exactly the terms the step records.
+-/
+
+/-- **Corollary 4.27's first conclusion**: after a `Narrowing` step, nothing the system leaves not
+pre-resolved is more than an instance of a subterm of the arguments it recorded — and the
+pre-resolution rules that follow keep it so. -/
+theorem xNps_of_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' Γ' : XSystem S α ι}
+    {l : Term S α (S.resSort ρ₀.head)} (hpre : XPreResolved Γ)
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
+    (hl : ∀ y : α (S.resSort ρ₀.head), l ≠ Term.var y)
+    (hunif : (Term.app ρ₀.head rfl ρ₀.args).subst μ = l.subst μ)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset)
+    (hder : XPreStar (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) Γ') :
+    ∃ μ' : Subst S α α, ValsIn (xNps Γ') (valImg μ' (xNormVals (xNorms (ι := ι) ρ₀))) := by
+  -- the constraints of the narrowed system are the old ones, so before the unifier nothing is left
+  have hdedeq : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ),
+      XItem.ded Y u ∈ Γ'' ++ xNorms ρ₀ → XItem.ded Y u ∈ Γ := by
+    intro υ Y u hu
+    rcases List.mem_append.mp hu with hu | hu
+    · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hu
+      obtain ⟨t, rfl, hrep⟩ := hnarrow.ded_inv
+      obtain ⟨x, hx⟩ := hpre.varRhs _ hit
+      have hut : u = t := by
+        funext j
+        refine eq_of_synReplaces (hrep j) ?_
+        have htj : t j = Term.var x := by rw [hx]
+        rw [htj]
+        simp only [Term.subterms_var, Set.mem_singleton_iff, Sigma.mk.injEq, not_and]
+        rintro rfl h
+        simp at h
+      rw [hut]
+      exact hit
+    · obtain ⟨k, heq⟩ := List.mem_ofFn.mp hu
+      exact absurd heq (by simp)
+  have hbase : ValsIn (xNps (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
+      (valImg μ (xNormVals (xNorms (ι := ι) ρ₀))) := by
+    have hrec : xNps (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ)
+        ⊆ xNps (xSubstFo μ (Γ'' ++ xNorms ρ₀)) := by
+      refine xNps_mono_ded fun υ Y u hmem => ?_
+      rcases List.mem_append.mp hmem with h | h
+      · exact h
+      · obtain ⟨q, -, hq⟩ := List.mem_map.mp h
+        exact absurd hq (by simp)
+    have hempty : xNps (Γ'' ++ xNorms ρ₀) = ∅ :=
+      Set.eq_empty_of_subset_empty ((xNps_mono_ded hdedeq).trans
+        (le_of_eq (xNps_eq_empty_of_preResolved hpre)))
+    intro p hp i
+    rcases (xNps_xSubstFo hsupp) (hrec hp) with hcase | hcase
+    · obtain ⟨q, hq, rfl⟩ := hcase
+      rw [hempty] at hq
+      exact absurd hq (Set.notMem_empty _)
+    · exact valsIn_varImg_narrowing hl hunif hxs _ hcase i
+  induction hder with
+  | refl => exact ⟨μ, hbase⟩
+  | tail _ hstep ih =>
+    obtain ⟨μ', hin⟩ := ih
+    obtain ⟨μ'', hin'⟩ := xNps_of_pre hstep
+    refine ⟨compSo μ' μ'', ?_⟩
+    rw [← valImg_comp]
+    exact hin'.trans (hin.subst μ'')
 
 end AfterNarrowing
 
