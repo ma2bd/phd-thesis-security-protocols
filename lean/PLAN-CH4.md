@@ -289,9 +289,12 @@ termination, the NP conclusion), plus Lemma 4.6 and two modelling debts. **The a
 (`Procedure/Arity.lean`, finding 31): the levels, `maxpar`, `maxar`, Definition 4.7's `⪯` and
 Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's Lemma 4.18 is done too**
 (`Procedure/SoUnif.lean`, finding 34), with Lemma 4.17(5) in the direction it needs — so the tool
-§4.4 uses at every rule is available before §4.4 is read. What is left of stage 4 — the sharp
-Proposition 4.19 (finding 33), Lemma 4.20's second half, `cor:appl_context`, the two
-`prop:total_strat_*`, and standard derivations — can now be stated in the thesis' own terms:
+§4.4 uses at every rule is available before §4.4 is read. **And the sharp Proposition 4.19 is done**
+(`Procedure/Covering.lean`, finding 35), which was the gate finding 33 named: §4.3.5's remaining
+statements can now be stated. What is left of stage 4 — standard derivations (Table 4.3's
+priorities, a modelling piece), `cor:appl_context`'s second conclusion with `vnps` and Lemma 4.23,
+the two `prop:total_strat_*`, and Lemma 4.20's second half — can now be stated in the thesis' own
+terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -616,6 +619,29 @@ Continuing the list of "What the prototype settled" above.
    in the one the lemma is applied to; and `≐_Ψ` was missing the congruence the conclusion needs —
    substitutions related at each variable of a term build related instances of it
    (`XEqv.subst_congr_of_vars`).
+
+35. **The sharp invariant is global where the positional one is inductive, and two rules need the
+   unifier applied.** `XSysWF` is a condition on *prefixes*: each item mentions only what an earlier
+   constraint covers. The thesis' Proposition 4.19 is a condition on the *whole* system: the covering
+   constraint may sit anywhere, and `X ⪯ M` is read through levels computed on the entire list. So it
+   is a second pass over the nine rules (`Procedure/Covering.lean`, ~1,950 lines), not a strengthening
+   of the first, and the two are related only at the `pub` items, where "the covering constraints come
+   before the item" *is* `ar(X) < maxpar(wₖ)`. Three tools carry all nine cases: `parLevel` is read off
+   what each item publishes and `dedLevel` off that and what each item introduces, so a rule that
+   rebuilds the list item by item — substituting the values, the recipes, or narrowing them — moves no
+   level; a block that publishes nothing moves none either; and a rule's fresh variables are not the
+   ones the old coverings use. What is left is the *rerouting*, and it is exactly the thesis' three
+   interesting cases: `Coalesce` reroutes to the constraint that stays (same value, smaller arity),
+   `Imitate` to the fresh constraints at the same position, and `Project` through the environment rule
+   it uses, whose own covering constraints are below `M` — the four cases the thesis spells out, closed
+   by `maxpar(M) ≤ ar(X)` and `maxar(M) ≤ ar(X)`, which in this encoding are the single side condition
+   `XRecipeOpen Γ₁ M`. Two findings about the encoding fell out. First, `Project` and `Context-1`
+   **cannot** be factored as "rebuild the list, then substitute the values": the variables of the new
+   rule's value are identified with the covered ones only *by the unifier*, so those two steps have to
+   be checked with `μ` already applied, while every other rule factors cleanly. Second, the thesis'
+   "`M` n'est pas une variable" has to be read as "`M` is not a variable **unless it is a
+   parameter**", because a `pub` item's recipe *is* a parameter and this encoding has one kind of
+   variable where the thesis has three.
 
 ## Plan for the rest, and what the encoding should let us cut
 
