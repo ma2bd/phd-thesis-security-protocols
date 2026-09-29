@@ -522,7 +522,12 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
     may not keep — so the step offers `M'`, where public closed terms stand at the `z_j`, and
     records the equation `∀Z. M ≐ M'` between the two readings. The fresh items go at the position
     the step chooses, which is the thesis' free arity `k ∈ {0,…,k₀}`: in this encoding the insertion
-    point is the split `Γ₁ ++ Γ₂`, and `Examples.lean` says why that freedom is load-bearing. -/
+    point is the split `Γ₁ ++ Γ₂`, and `Examples.lean` says why that freedom is load-bearing.
+
+    Two of §4.1's conventions are premises here, as they are on `Project`: the rewrite rule's own
+    variables are fresh for the system — the thesis' "quitte à renommer les variables de la
+    règle" — and the unifier creates no variables, its support *and* its images staying inside the
+    terms it unifies. §4.3.5 needs both (Corollary 4.25). -/
     context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
       (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
