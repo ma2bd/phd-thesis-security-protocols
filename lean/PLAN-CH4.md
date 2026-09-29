@@ -295,11 +295,14 @@ Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's L
 and landed on **`cor:appl_context`'s second conclusion** (finding 37). Standard derivations are
 modelled as *phases* — a main rule on a pre-resolved system, then pre-resolution to the end, which is
 what conditions (1) of the thesis' definition gives and all §4.3.5 and §4.4 use; the priority order
-in full belongs with §4.5. What is left of stage 4 — the two `prop:total_strat_*` (the pieces in hand
-are the definition, the totality remark and the stability of the condition under a step's record;
-what is missing is the per-rule pass and, for `Context-1`, the thesis' decomposition of a deduction
-into public contexts over the rules and the constraints) and Lemma 4.20's second half — can now be
-stated in the thesis' own terms:
+in full belongs with §4.5. **`prop:total_strat_regles` (Proposition 4.26) is done too**
+(`Procedure/TotStrat.lean`, finding 38): the five recipe-preserving main rules and the pre-resolution
+rules keep every environment rule totally stratified, and for `Context-1` — the one rule that adds a
+recipe of its own — the rule it derives is totally stratified once the phase has finished, read hole
+by hole off the decomposition. What is left of stage 4 is `prop:total_strat_equations`
+(Proposition 4.27), which the thesis reduces to the same three arguments — `Discard`'s `N ⪯ M`, the
+`Context` rules' recipe, and `Relate`'s constraint deducing its own value — and Lemma 4.20's second
+half; both can now be stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -684,6 +687,42 @@ Continuing the list of "What the prototype settled" above.
    the constraints it inserts ask for the decomposition's variable *holes*, which are distinct
    because holes are terms here and the decomposition lists them once, and fresh by the first
    convention.
+
+38. **Proposition 4.26's `Context-1` case needs the occurs-check a second time, and it needs
+   `n ≥ 1`.** The thesis' proof reads the recipe the step offers as `M'σ = C[N₁,…,Nₘ,X₁,…,X_r,
+   M₁σ,…,Mₙσ]` and bounds the arity of each `X_j` by the total stratification of the `Nᵢ` and the
+   `Mᵢσ`, "car apparaissant dans `Φ ⊆ Φ₁σ`". But `Φ` also contains the rule the step has just added,
+   which is the one rule *not* yet known to be totally stratified — and a `Project` step of the
+   following phase may perfectly well use it. What rules that out is the same occurs-check that
+   `Context-1`'s soundness needs: the offered recipe is a proper decomposition instantiated, so it is
+   strictly larger than what any one of its holes became (`Decomp.not_mem_subterms_inst`), and a
+   deduction reads only the facts whose recipe its own recipe contains (`XDed.restrict`). In this
+   development that is what makes the statement non-circular: `dedLevel_lt_of_xDed` takes the facts
+   the deduction uses as a **subset** of the system's, and asks for total stratification of those
+   alone. The bookkeeping half — every *other* rule of the system is totally stratified — is carried
+   through the phase as a condition with one rule excused (`XTotStratBut`), named by its **recipe**,
+   which is what lets the plain provenance `XKnowFrom` (the new system's rules are the old ones,
+   substituted) discharge it: two rules with the same recipe are excused together, and the one the
+   step added is then handled on its own.
+
+   Both halves have to read the *same* record, since the exception the phase carries is `M'` under
+   it and the hole analysis is under it too — so what a pre-resolution step provides is now a single
+   package at one `ρ` and one `μ` (`exists_xPrecOf_xVnps_of_step`): the levels it keeps, the
+   conditions on its record, the provenance of the new rules, and — the two added here — that every
+   environment rule travels (`XRuleTo`) and that every deduction travels **exactly**, with no
+   equation and no reduction in the way (`XCarriesDed`, the sharp form of Lemma 4.21 for the three
+   pre-resolution rules, which `xCarries_resolve`'s own proof already establishes).
+
+   The second half of the finding is a gap in the statement, not in the proof. A decomposition may
+   have **no** `lᵢ` at all: for a ground rewrite rule `l → r`, `D` is `l` itself with holes at its
+   variables (`n = p = 0`, `q` = the variables of `l`), which is proper, and the step then offers a
+   recipe built out of closed public terms — no parameter, so `maxpar(M') = maxar(M') = 0` and
+   condition (i) fails for it, after the phase and forever. Proposition 4.26 therefore holds only for
+   steps that reuse at least one environment rule, which the thesis' own notation
+   `maxpar(N₁,…,Nₘ,M₁σ,…,Mₙσ)` presupposes: `xTotStratSys_context₁` takes `d.ls ≠ []` as a premise.
+   Whether the rule should carry it is a question for §4.4: such a step adds a rule the attacker can
+   already compute, and `Discard` — which outranks `Context-1` in Table 4.3 — is what the thesis has
+   for redundant rules.
 
 ## Plan for the rest, and what the encoding should let us cut
 
