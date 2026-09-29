@@ -376,6 +376,76 @@ theorem pow_subst_eq_of_not_mem_subterms {U₀ : SoSys S α} {X₀ : Sigma α} {
         exact ih ⟨υ, y⟩ hout'
     · rw [pow_of_not_mem (U := U₀.substRhs (oneSubst X₀.2 N)) hmem (j + 1), Term.subst_var]
 
+/-- **The thesis' point (f)**: where the unfolding changes the image, the old recipe's value
+is inside it — strictly, unless the variable's own right-hand side is where `X₀` occurs. -/
+theorem mem_subterms_of_pow_subst_ne {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
+    {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
+    (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y) :
+    ∀ (j : ℕ) (p : Sigma α),
+      ((U₀.substRhs (oneSubst X₀.2 N)).pow j p.1 p.2).subst lam ≠ lam p.1 p.2 →
+      (X₀ ∈ (U₀.rhs p.1 p.2).varFinset ∧
+          (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms) ∨
+        IsProperSubterm (M.subst lam) (lam p.1 p.2) := by
+  classical
+  intro j
+  induction j with
+  | zero =>
+    intro p hne
+    rw [pow_zero, Term.idSubst, Term.subst_var] at hne
+    exact absurd rfl hne
+  | succ j ih =>
+    intro p hne
+    by_cases hmem : p ∈ U₀.vars
+    · have hpv : p ∈ (U₀.substRhs (oneSubst X₀.2 N)).vars := hmem
+      have hlam : lam p.1 p.2 = (U₀.rhs p.1 p.2).subst (compSo (oneSubst X₀.2 M) lam) := by
+        have h1 := hsol p hmem
+        rw [rhs_substRhs, Term.subst_subst] at h1
+        exact h1
+      -- the change comes from a variable of the right-hand side
+      have hex : ∃ r ∈ (U₀.rhs p.1 p.2).varFinset,
+          (oneSubst X₀.2 N r.1 r.2).subst
+              (fun υ x => ((U₀.substRhs (oneSubst X₀.2 N)).pow j υ x).subst lam)
+            ≠ (compSo (oneSubst X₀.2 M) lam) r.1 r.2 := by
+        by_contra hc
+        push Not at hc
+        refine hne ?_
+        rw [pow_of_mem hpv j, rhs_substRhs, Term.subst_subst, Term.subst_subst, hlam]
+        exact subst_congr_of_vars fun υ y hy => hc ⟨υ, y⟩ hy
+      obtain ⟨r, hr, hrne⟩ := hex
+      by_cases hrX : r = X₀
+      · -- the occurrence of `X₀` puts `Mλ` inside the image
+        refine Or.inl ⟨hrX ▸ hr, ?_⟩
+        rw [hlam]
+        have h2 := mem_subterms_of_mem_varFinset (σ := compSo (oneSubst X₀.2 M) lam)
+          (hrX ▸ hr : X₀ ∈ (U₀.rhs p.1 p.2).varFinset)
+        rw [compSo, oneSubst_self] at h2
+        exact h2
+      · -- otherwise the change is inside a strict subterm of the image
+        refine Or.inr ?_
+        have hstrict : IsProperSubterm (lam r.1 r.2) (lam p.1 p.2) := by
+          have h3 : lam p.1 p.2 = ((U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2).subst lam :=
+            hsol p hmem
+          have h4 : r ∈ ((U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2).varFinset := by
+            rw [rhs_substRhs, Term.varFinset_subst, Finset.mem_biUnion]
+            refine ⟨r, hr, ?_⟩
+            rw [oneSubst_of_ne X₀.2 M r.2 hrX, Term.varFinset_var, Finset.mem_singleton]
+          rw [h3]
+          exact isProperSubterm_subst_of_mem_varFinset (fun y => hnv p hmem y) h4
+        have hrne' : ((U₀.substRhs (oneSubst X₀.2 N)).pow j r.1 r.2).subst lam ≠ lam r.1 r.2 := by
+          intro hc
+          refine hrne ?_
+          rw [oneSubst_of_ne X₀.2 N r.2 hrX, Term.subst_var, compSo,
+            oneSubst_of_ne X₀.2 M r.2 hrX, Term.subst_var]
+          exact hc
+        have hin : (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam r.1 r.2).subterms := by
+          rcases ih r hrne' with ⟨-, hc⟩ | hc
+          · exact hc
+          · exact mem_subterms_of_isProperSubterm hc
+        exact IsProperSubterm.of_subOrSelf (subOrSelf_of_mem_subterms hin) hstrict
+    · rw [pow_of_not_mem (U := U₀.substRhs (oneSubst X₀.2 N)) hmem (j + 1), Term.subst_var] at hne
+      exact absurd rfl hne
+
 end NewSol
 
 /-! ## Lemma 4.18, so far -/
@@ -394,11 +464,11 @@ theorem exists_rank_bound (U : SoSys S α) : ∃ k : ℕ, ∀ p ∈ U.vars, U.ra
   omega
 
 /-- **Lemma 4.18: the construction, and three of its conclusions.** From a solution `λ` of the
-system where `X₀` is replaced by `M` — no right-hand side being a variable, and `Mλ` lying outside the
-images of `N`'s variables — the unfolding of the system where `X₀` is replaced by `N`, composed with
-`λ`, is a solution `λ'` of that system: it agrees with `λ` away from the variables the system
-constrains, and `Nλ' = Nλ`. The remaining conclusions — `Mλ' = Mλ`, the equation relating `Xᵢλ'` to
-`Xᵢλ`, and the inequality on `maxpar` — come next. -/
+system where `X₀` is replaced by `M` — no right-hand side being a variable, and `Mλ` lying
+outside the images of `N`'s variables — the unfolding of the system where `X₀` is replaced by
+`N`, composed with `λ`, is a solution `λ'` of that system: it agrees with `λ` away from the
+variables the system constrains, and `Nλ' = Nλ`. The remaining conclusions — `Mλ' = Mλ`, the
+equation relating `Xᵢλ'` to `Xᵢλ`, and the inequality on `maxpar` — come next. -/
 theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
