@@ -10,6 +10,7 @@ import Procedure.Nps
 import Procedure.Invariant
 import Procedure.Strat
 import Procedure.Deduc
+import Procedure.Standard
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp
