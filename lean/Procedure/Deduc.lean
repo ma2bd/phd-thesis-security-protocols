@@ -300,6 +300,53 @@ end Eqns
 
 /-! ## Lemma 4.21 -/
 
+/-! ### The environment rules travel
+
+Lemma 4.21 says the *facts* of a system are facts of the next; the `Context-1` case of
+Proposition 4.26 needs the syntactic half of that for the environment rules: each of them is still
+one, with its recipe and its value substituted by what the step records. -/
+
+section Rules
+
+variable {Γ Γ' Γ'' : XSystem S α ι} {ρ μ ρ' μ' : Subst S α α}
+
+/-- **Every environment rule travels**, its recipe substituted by what the step records and its
+value by the unifier. -/
+def XRuleTo (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
+  ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+    XRule Γ' (M.subst ρ) (Val.isubst (diag μ) t)
+
+theorem xRuleTo_rfl (Γ : XSystem S α ι) : XRuleTo Γ Γ Term.idSubst Term.idSubst := by
+  intro τ M t hrule
+  rw [Term.subst_id, isubst_diag_id]
+  exact hrule
+
+theorem XRuleTo.trans (h : XRuleTo Γ Γ' ρ μ) (h' : XRuleTo Γ' Γ'' ρ' μ') :
+    XRuleTo Γ Γ'' (compSo ρ ρ') (compSo μ μ') := by
+  intro τ M t hrule
+  have h1 := h' _ _ (h M t hrule)
+  rw [Term.subst_subst] at h1
+  have h2 : Val.isubst (diag μ') (Val.isubst (diag μ) t) = Val.isubst (diag (compSo μ μ')) t := by
+    funext i
+    rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, Term.subst_subst]
+    rfl
+  rw [h2] at h1
+  exact h1
+
+/-- It is enough to carry the two kinds of item an environment rule can be. -/
+theorem xRuleTo_of_items
+    (hpub : ∀ (υ : S.Srt) (w : α υ) (u : Val S α ι υ), XItem.pub w u ∈ Γ →
+      ρ υ w = Term.var w ∧ XItem.pub w (Val.isubst (diag μ) u) ∈ Γ')
+    (hknow : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∈ Γ →
+      XItem.know (N.subst ρ) (Val.isubst (diag μ) u) ∈ Γ') : XRuleTo Γ Γ' ρ μ := by
+  intro τ M t hrule
+  rcases hrule with ⟨w, rfl, hmem⟩ | hmem
+  · obtain ⟨h1, h2⟩ := hpub _ w t hmem
+    exact Or.inl ⟨w, by rw [Term.subst_var, h1], h2⟩
+  · exact Or.inr (hknow _ M t hmem)
+
+end Rules
+
 section Carry
 
 variable [Kinds S] {R : Rules S α} {Γ Γ' Γ'' : XSystem S α ι}
@@ -333,6 +380,50 @@ theorem XCarries.trans (h : XCarries R Γ Γ' ρ μ) (h' : XCarries R Γ' Γ'' �
       exact h1
     · rw [← isubst_diag_comp]
       exact (hred₁.isubst μ').trans hred₂
+
+/-- **The sharp form of Lemma 4.21 for the pre-resolution rules**: they carry a deduction exactly,
+the recipe substituted by what the step records and the value by its unifier — no equation and no
+reduction, which the `Context-1` case of Proposition 4.26 needs, since it reads the *variables* of
+the recipe the phase built. -/
+def XCarriesDed (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
+  ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
+    XDed (xFactsSyn Γ') (M.subst ρ) (Val.isubst (diag μ) t)
+
+/-- To carry a deduction it is enough to carry its facts. -/
+theorem XDed.map_of_facts {F F' : Set (XFact S α ι)}
+    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F →
+      XDed F' (M.subst ρ) (Val.isubst (diag μ) t)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
+      XDed F' (M.subst ρ) (Val.isubst (diag μ) t) := by
+  intro τ M t h
+  induction h with
+  | fact hk => exact hmap _ _ _ hk
+  | @app υ f hf hpub Ms ts _ ih =>
+    rw [Term.subst_app]
+    have h1 : Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j)
+        = fun j => Term.app f hf fun i => Val.isubst (diag μ) (ts i) j := by
+      funext j
+      rw [isubst_diag_apply, Term.subst_app]
+      rfl
+    rw [h1]
+    exact .app hf hpub _ _ fun i => ih i
+
+theorem xCarriesDed_rfl (Γ : XSystem S α ι) : XCarriesDed Γ Γ Term.idSubst Term.idSubst := by
+  intro τ M t h
+  rw [Term.subst_id, isubst_diag_id]
+  exact h
+
+theorem XCarriesDed.trans (h : XCarriesDed Γ Γ' ρ μ) (h' : XCarriesDed Γ' Γ'' ρ' μ') :
+    XCarriesDed Γ Γ'' (compSo ρ ρ') (compSo μ μ') := by
+  intro τ M t hded
+  have h1 := h' (h hded)
+  rw [Term.subst_subst] at h1
+  have h2 : Val.isubst (diag μ') (Val.isubst (diag μ) t) = Val.isubst (diag (compSo μ μ')) t := by
+    funext i
+    rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, Term.subst_subst]
+    rfl
+  rw [h2] at h1
+  exact h1
 
 variable [DecidableEq (Sigma α)]
 
@@ -436,14 +527,90 @@ theorem xCarries_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : T
       · simp only [XItem.substSo, XItem.substFo] at hc
         exact hc
 
+/-- **The sharp form of the same**, which Proposition 4.26 needs: at the three pre-resolution rules
+the carrying holds on the nose — every fact travels to a fact, with no equation and no reduction in
+the way — so the *variables* of the recipe the new system deduces can be read off. -/
+theorem xCarriesDed_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
+    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
+      XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
+    (hres : XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v)) :
+    XCarriesDed Γ Γ' (oneSubst X M) μ := by
+  refine XDed.map_of_facts (fun τ N u hmem => ?_)
+  rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨Y, rfl, hit⟩
+  · rw [Term.subst_var, oneSubst_of_ne X M w fun hc =>
+      hwf.not_mem_xDed (mem_xPars_of_mem hit) (hc ▸ mem_xDed_of_mem hXv)]
+    refine xDed_of_pub ?_
+    rcases hkeep _ hit with hc | hc
+    · exact absurd hc (by simp)
+    · simp only [XItem.substSo, XItem.substFo] at hc
+      exact hc
+  · refine xDed_of_know ?_
+    rcases hkeep _ hit with hc | hc
+    · exact absurd hc (by simp)
+    · simp only [XItem.substSo, XItem.substFo] at hc
+      exact hc
+  · by_cases hYX : (⟨_, Y⟩ : Sigma α) = ⟨τ₀, X⟩
+    · rw [Sigma.mk.injEq] at hYX
+      obtain ⟨rfl, hY⟩ := hYX
+      have hYX' : Y = X := eq_of_heq hY
+      have hit' : XItem.ded X u ∈ Γ := by
+        rw [← hYX']
+        exact hit
+      rw [Term.subst_var, hYX', oneSubst_self, ded_val_eq hwf hit' hXv]
+      exact hres
+    · rw [Term.subst_var, oneSubst_of_ne X M Y hYX]
+      refine xDed_of_ded ?_
+      rcases hkeep _ hit with hc | hc
+      · rw [XItem.ded.injEq] at hc
+        refine absurd ?_ hYX
+        obtain ⟨rfl, hc2, -⟩ := hc
+        rw [eq_of_heq hc2]
+      · simp only [XItem.substSo, XItem.substFo] at hc
+        exact hc
+
+/-- **A pre-resolution step carries the environment rules**, since it keeps every item but the
+constraint it resolves, and an environment rule is never that constraint. -/
+theorem xRuleTo_of_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
+    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
+      XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ') :
+    XRuleTo Γ Γ' (oneSubst X M) μ := by
+  refine xRuleTo_of_items (fun υ w u hmem => ⟨oneSubst_of_ne X M w fun hc =>
+    hwf.not_mem_xDed (mem_xPars_of_mem hmem) (hc ▸ mem_xDed_of_mem hXv), ?_⟩)
+    (fun υ N u hmem => ?_)
+  · rcases hkeep _ hmem with hc | hc
+    · exact absurd hc (by simp)
+    · simp only [XItem.substSo, XItem.substFo] at hc
+      exact hc
+  · rcases hkeep _ hmem with hc | hc
+    · exact absurd hc (by simp)
+    · simp only [XItem.substSo, XItem.substFo] at hc
+      exact hc
+
+/-- **The two halves together**, which is how a step's package states them: one record and one
+unifier carry the environment rules and the deductions alike. -/
+theorem xRuleTo_carries_of_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
+    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
+      XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
+    (hres : XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v)) :
+    XRuleTo Γ Γ' (oneSubst X M) μ ∧ XCarriesDed Γ Γ' (oneSubst X M) μ :=
+  ⟨xRuleTo_of_resolve hwf hXv hkeep, xCarriesDed_resolve hwf hXv hkeep hres⟩
+
 /-! ### The pre-resolution rules -/
 
-/-- **Lemma 4.21 for the pre-resolution rules.** Each of them resolves one constraint — `Coalesce`
-to an earlier constraint on the same value, `Imitate` to a public symbol applied to the fresh
-constraints it inserts, `Project` to the recipe of an environment rule its unifier matches — and
-keeps every other item, so all that has to be checked is the resolved constraint itself. -/
-theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
-    ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
+/-- **The shape of a pre-resolution step.** Each of the three rules resolves one constraint —
+`Coalesce` to an earlier constraint on the same value, `Imitate` to a public symbol applied to the
+fresh constraints it inserts, `Project` to the recipe of an environment rule its unifier matches —
+and keeps every other item substituted, so the whole of Lemma 4.21 for these rules follows from the
+resolved constraint itself. -/
+theorem exists_resolve_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
+    ∃ (τ₀ : S.Srt) (X : α τ₀) (M : Term S α τ₀) (v : Val S α ι τ₀) (μ : Subst S α α),
+      XItem.ded X v ∈ Γ ∧ (∀ Zs ∈ xBinders Γ, ∀ p ∈ M.varFinset, p ∉ Zs) ∧
+        (∀ it ∈ Γ, it = XItem.ded X v ∨
+          XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ') ∧
+        XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v) := by
   cases h with
   | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
     have hX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
@@ -451,8 +618,8 @@ theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
     have hX₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
       List.mem_append_right _ (List.mem_cons_of_mem _
         (List.mem_append_right _ (List.mem_cons_self ..)))
-    refine ⟨oneSubst X₂ (Term.var X₁), Term.idSubst,
-      xCarries_resolve hwf hX₂ (fun Zs hZs p hp => ?_) (fun it hit => ?_) ?_⟩
+    refine ⟨τ, X₂, Term.var X₁, t, Term.idSubst, hX₂, fun Zs hZs p hp => ?_,
+      fun it hit => ?_, ?_⟩
     · rw [Term.varFinset_var, Finset.mem_singleton] at hp
       subst hp
       exact fun hc => not_mem_xDed_of_binder hwf hZs hc (mem_xDed_of_mem hX₁)
@@ -475,8 +642,9 @@ theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
     have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
         Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
       List.mem_append_right _ (List.mem_cons_self ..)
-    refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), Term.idSubst,
-      xCarries_resolve hwf hXt (fun Zs hZs p hp => ?_) (fun it hit => ?_) ?_⟩
+    refine ⟨τ, X, Term.app f hf fun i => Term.var (Xs i),
+      (fun j => Term.app f hf fun i => ts i j), Term.idSubst, hXt, fun Zs hZs p hp => ?_,
+      fun it hit => ?_, ?_⟩
     · rw [Term.varFinset_app, Finset.mem_biUnion] at hp
       obtain ⟨i, -, hp⟩ := hp
       rw [Term.varFinset_var, Finset.mem_singleton] at hp
@@ -501,8 +669,8 @@ theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
       Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne X M p.2 fun hc => hX (by
         rw [← hc]
         exact hp)
-    refine ⟨oneSubst X M, μ, xCarries_resolve hwf hXt (fun Zs hZs p hp => ?_)
-      (fun it hit => ?_) ?_⟩
+    refine ⟨τ, X, M, (fun j => Term.app f hf fun i => ts i j), μ, hXt, fun Zs hZs p hp => ?_,
+      fun it hit => ?_, ?_⟩
     · rcases hleg.2 hp with hpar | hded
       · refine fun hc => not_mem_xPars_of_binder hwf hZs hc ?_
         refine (by
@@ -541,6 +709,18 @@ theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
         rcases List.mem_cons.mp h1 with h2 | h2
         · exact absurd h2 (by simp)
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+
+/-- **Lemma 4.21 for the pre-resolution rules.** -/
+theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
+    ∃ ρ μ : Subst S α α, XCarries R Γ Γ' ρ μ := by
+  obtain ⟨τ₀, X, M, v, μ, hXv, hMZ, hkeep, hres⟩ := exists_resolve_of_pre hwf h
+  exact ⟨oneSubst X M, μ, xCarries_resolve hwf hXv hMZ hkeep hres⟩
+
+/-- **And its sharp form**, which the `Context-1` case of Proposition 4.26 needs. -/
+theorem xCarriesDed_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
+    ∃ ρ μ : Subst S α α, XCarriesDed Γ Γ' ρ μ := by
+  obtain ⟨τ₀, X, M, v, μ, hXv, -, hkeep, hres⟩ := exists_resolve_of_pre hwf h
+  exact ⟨oneSubst X M, μ, xCarriesDed_resolve hwf hXv hkeep hres⟩
 
 /-! ### The main rules -/
 
