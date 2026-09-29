@@ -158,6 +158,18 @@ theorem occurs_subst_var {γ : S.Srt → Type} {g : ∀ υ : S.Srt, β υ → γ
     | head _ _ => exact Occurs.head hf' _
     | arg _ i hi => exact Occurs.arg _ i (occurs_subst_var hi)
 
+/-- **A variable of an instantiated context comes from one of its holes.** -/
+theorem exists_holeIn_of_mem_varFinset {γ : S.Srt → Type} [DecidableEq (Sigma γ)]
+    {θ : Subst S β γ} {p : Sigma γ} :
+    ∀ {τ : S.Srt} (t : Term S β τ), p ∈ (t.subst θ).varFinset →
+      ∃ q : Sigma β, HoleIn q t ∧ p ∈ (θ q.1 q.2).varFinset
+  | _, .var x, h => ⟨⟨_, x⟩, rfl, h⟩
+  | _, .app f hf ts, h => by
+    rw [Term.subst_app, Term.varFinset_app, Finset.mem_biUnion] at h
+    obtain ⟨i, -, h⟩ := h
+    obtain ⟨q, hq, hp⟩ := exists_holeIn_of_mem_varFinset (ts i) h
+    exact ⟨q, ⟨i, hq⟩, hp⟩
+
 /-! ## Size, read at the holes -/
 
 /-- What a hole becomes is no bigger than what the context becomes. -/

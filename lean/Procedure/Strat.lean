@@ -1972,8 +1972,9 @@ theorem xSysWF_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R
       | discard hded hN => exact ih.discard hN
       | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
           hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh =>
-        refine xSysWF_context₁ ih ?_ hsame hfresh hzpub hleg hunif hcovls hYnew hYinj hxsnd
-          hxsfresh
+        refine xSysWF_context₁ ih ?_ hsame hfresh hzpub hleg hunif hcovls
+          (fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
+            mem_xVars_of_mem_xIntro id))) hYinj hxsnd hxsfresh
         rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
         · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
         · intro p hp
@@ -1981,7 +1982,9 @@ theorem xSysWF_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R
           exact absurd hp (by simp)
       | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
           hleg hcovls hYnew hYinj hxsnd hxsfresh =>
-        exact xSysWF_context₂ ih hpub' hvars' hfresh hleg hYnew hYinj hxsnd hxsfresh
+        exact xSysWF_context₂ ih hpub' hvars' hfresh hleg
+          (fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
+            mem_xVars_of_mem_xIntro id))) hYinj hxsnd hxsfresh
 
 /-! ## What well-formedness gives the equations
 

@@ -153,17 +153,6 @@ theorem maxpar_le_subst_of_holeIn {β : S.Srt → Type} {θ : Subst S β α} {q 
     rw [Term.subst_app, maxpar_app]
     exact Finset.le_sup (f := fun j => maxpar Γ ((Ms j).subst θ)) (Finset.mem_univ i)
 
-/-- **A variable of an instantiated context comes from one of its holes.** -/
-theorem exists_holeIn_of_mem_varFinset {β : S.Srt → Type} {θ : Subst S β α} {p : Sigma α} :
-    ∀ {τ : S.Srt} (M : Term S β τ), p ∈ (M.subst θ).varFinset →
-      ∃ q : Sigma β, HoleIn q M ∧ p ∈ (θ q.1 q.2).varFinset
-  | _, .var x, h => ⟨⟨_, x⟩, rfl, h⟩
-  | _, .app f hf Ms, h => by
-    rw [Term.subst_app, Term.varFinset_app, Finset.mem_biUnion] at h
-    obtain ⟨i, -, h⟩ := h
-    obtain ⟨q, hq, hp⟩ := exists_holeIn_of_mem_varFinset (Ms i) h
-    exact ⟨q, ⟨i, hq⟩, hp⟩
-
 /-- **And a bound on every hole's image bounds the instantiated context** — a context with no hole
 being ground, which is where the bound has to be positive. -/
 theorem maxar_subst_lt_of_holes {β : S.Srt → Type} {θ : Subst S β α} {B : ℕ} (hB : 0 < B) :
@@ -1579,15 +1568,19 @@ theorem xTotStrat_of_stdStar {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {�
         hrunEqns (xTotStratEqns_discard hwf hwfΘ hprec htot htote)⟩
     | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc
         hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew =>
+      have hYnew' := fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
+        mem_xVars_of_mem_xIntro id))
       exact ⟨xTotStratSys_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2)
-          hunif hYnew hwf htot hwfΘ hstratΘ hrun hres,
+          hunif hYnew' hwf htot hwfΘ hstratΘ hrun hres,
         xTotStratEqns_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2) hunif
-          hYnew hwf htot htote hwfΘ hstratΘ hrun hres⟩
+          hYnew' hwf htot htote hwfΘ hstratΘ hrun hres⟩
     | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
         hunif hμ hsupp hxs hleg hcovls hYnew =>
+      have hYnew' := fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
+        mem_xVars_of_mem_xIntro id))
       exact ⟨xTotStratSys_of_preStar hwfΘ hstratΘ hrun
-          (xTotStratSys_context₂ d hYnew hwf hwfΘ htot),
-        xTotStratEqns_context₂ d hproper hrules hfresh hunif hvars' hYnew hwf htot htote hwfΘ
+          (xTotStratSys_context₂ d hYnew' hwf hwfΘ htot),
+        xTotStratEqns_context₂ d hproper hrules hfresh hunif hvars' hYnew' hwf htot htote hwfΘ
           hstratΘ hrun hres⟩
 
 end Std

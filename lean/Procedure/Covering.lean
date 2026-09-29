@@ -1985,13 +1985,17 @@ theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ 
       | discard hded hN => exact ih.discard
       | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub
           hzc hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew =>
-        refine xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew ih
+        refine xStrat_context₁ d hproper ?_ hrules hsame hunif
+          (fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
+            mem_xVars_of_mem_xIntro id))) ih
         rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
         · exact Or.inl ⟨q, hq, hsub⟩
         · exact Or.inr hcl
       | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh
           μ xs hunif hμ hsupp hxs hleg hcovls hYnew =>
-        exact xStrat_context₂ d hYnew ih
+        exact xStrat_context₂ d
+          (fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
+            mem_xVars_of_mem_xIntro id))) ih
 
 /-- **The invariant as the pre-order, for a reachable system.** This is the form §4.3.5 and §4.4
 use: every variable of an environment rule's value is covered by a constraint `X ⊩ t'` with
