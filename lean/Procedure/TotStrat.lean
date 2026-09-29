@@ -400,6 +400,131 @@ theorem xTotStratSys_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α �
 
 end MainRules
 
+/-! ## The environment rules travel
+
+Lemma 4.21 says the *facts* of a system are facts of the next; the `Context-1` case of
+Proposition 4.26 needs the syntactic half of that for the environment rules: each of them is still
+one, with its recipe and its value substituted by what the step records. -/
+
+section RuleTo
+
+variable {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+
+/-- **Every environment rule travels**, its recipe substituted by what the step records and its
+value by the unifier. -/
+def XRuleTo (Γ Γ' : XSystem S α ι) (ρ μ : Subst S α α) : Prop :=
+  ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+    XRule Γ' (M.subst ρ) (Val.isubst (diag μ) t)
+
+theorem xRuleTo_rfl (Γ : XSystem S α ι) : XRuleTo Γ Γ Term.idSubst Term.idSubst := by
+  intro τ M t hrule
+  rw [Term.subst_id, isubst_diag_id]
+  exact hrule
+
+theorem XRuleTo.trans {Γ'' : XSystem S α ι} {ρ' μ' : Subst S α α} (h : XRuleTo Γ Γ' ρ μ)
+    (h' : XRuleTo Γ' Γ'' ρ' μ') : XRuleTo Γ Γ'' (compSo ρ ρ') (compSo μ μ') := by
+  intro τ M t hrule
+  have h1 := h' _ _ (h M t hrule)
+  rw [Term.subst_subst] at h1
+  have h2 : Val.isubst (diag μ') (Val.isubst (diag μ) t) = Val.isubst (diag (compSo μ μ')) t := by
+    funext i
+    rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, Term.subst_subst]
+    rfl
+  rw [h2] at h1
+  exact h1
+
+/-- It is enough to carry the two kinds of item an environment rule can be. -/
+theorem xRuleTo_of_items
+    (hpub : ∀ (υ : S.Srt) (w : α υ) (u : Val S α ι υ), XItem.pub w u ∈ Γ →
+      ρ υ w = Term.var w ∧ XItem.pub w (Val.isubst (diag μ) u) ∈ Γ')
+    (hknow : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∈ Γ →
+      XItem.know (N.subst ρ) (Val.isubst (diag μ) u) ∈ Γ') : XRuleTo Γ Γ' ρ μ := by
+  intro τ M t hrule
+  rcases hrule with ⟨w, rfl, hmem⟩ | hmem
+  · obtain ⟨h1, h2⟩ := hpub _ w t hmem
+    exact Or.inl ⟨w, by rw [Term.subst_var, h1], h2⟩
+  · exact Or.inr (hknow _ M t hmem)
+
+theorem mem_of_mem_cons_ne {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι}
+    (h : jt ∈ Γ₁ ++ it :: Γ₂) (hne : jt ≠ it) : jt ∈ Γ₁ ++ Γ₂ := by
+  rcases List.mem_append.mp h with hj | hj
+  · exact List.mem_append_left _ hj
+  · rcases List.mem_cons.mp hj with rfl | hj
+    · exact absurd rfl hne
+    · exact List.mem_append_right _ hj
+
+theorem mem_insert_one {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι} (h : jt ∈ Γ₁ ++ Γ₂) :
+    jt ∈ Γ₁ ++ it :: Γ₂ := by
+  rcases List.mem_append.mp h with hj | hj
+  · exact List.mem_append_left _ hj
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+
+theorem mem_insert_block {Γ₁ Γ₂ Δ : XSystem S α ι} {jt : XItem S α ι} (h : jt ∈ Γ₁ ++ Γ₂) :
+    jt ∈ Γ₁ ++ Δ ++ Γ₂ := by
+  rcases List.mem_append.mp h with hj | hj
+  · exact List.mem_append_left _ (List.mem_append_left _ hj)
+  · exact List.mem_append_right _ hj
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A pre-resolution step carries the environment rules.** -/
+theorem exists_xRuleTo_of_step (hwf : XSysWF Γ) (hstep : XStep Γ (some Γ')) :
+    ∃ ρ μ : Subst S α α, XRuleTo Γ Γ' ρ μ := by
+  classical
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hlist : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ := by simp
+    have hlist' : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
+    rw [hlist] at hwf
+    rw [hlist, hlist']
+    have hX₂ : (⟨τ, X₂⟩ : Sigma α)
+        ∈ xDed ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃) :=
+      List.mem_map.mpr ⟨XItem.ded X₂ t, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+    refine ⟨oneSubst X₂ (Term.var X₁), Term.idSubst, xRuleTo_of_items (fun υ w u hmem => ?_)
+      (fun υ N u hmem => ?_)⟩
+    · refine ⟨oneSubst_of_ne X₂ (Term.var X₁) w fun hc =>
+        hwf.not_mem_xDed (hc ▸ mem_xPars_of_mem hmem) hX₂, ?_⟩
+      rw [isubst_diag_id]
+      exact List.mem_map.mpr ⟨XItem.pub w u,
+        mem_insert_one (mem_of_mem_cons_ne hmem (by simp)), rfl⟩
+    · rw [isubst_diag_id]
+      exact List.mem_map.mpr ⟨XItem.know N u,
+        mem_insert_one (mem_of_mem_cons_ne hmem (by simp)), rfl⟩
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    have hXded : (⟨τ, X⟩ : Sigma α)
+        ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+      List.mem_map.mpr ⟨XItem.ded X (fun j => Term.app f hf fun i => ts i j),
+        List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+    refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), Term.idSubst,
+      xRuleTo_of_items (fun υ w u hmem => ?_) (fun υ N u hmem => ?_)⟩
+    · refine ⟨oneSubst_of_ne X _ w fun hc =>
+        hwf.not_mem_xDed (hc ▸ mem_xPars_of_mem hmem) hXded, ?_⟩
+      rw [isubst_diag_id]
+      exact List.mem_map.mpr ⟨XItem.pub w u,
+        mem_insert_one (mem_insert_block (mem_of_mem_cons_ne hmem (by simp))), rfl⟩
+    · rw [isubst_diag_id]
+      exact List.mem_map.mpr ⟨XItem.know N u,
+        mem_insert_one (mem_insert_block (mem_of_mem_cons_ne hmem (by simp))), rfl⟩
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp =>
+    have hXded : (⟨τ, X⟩ : Sigma α)
+        ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+      List.mem_map.mpr ⟨XItem.ded X (fun j => Term.app f hf fun i => ts i j),
+        List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+    refine ⟨oneSubst X M, μ, xRuleTo_of_items (fun υ w u hmem => ?_) (fun υ N u hmem => ?_)⟩
+    · refine ⟨oneSubst_of_ne X M w fun hc =>
+        hwf.not_mem_xDed (hc ▸ mem_xPars_of_mem hmem) hXded, ?_⟩
+      refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.pub w u, ?_, rfl⟩)
+      exact List.mem_map.mpr ⟨XItem.pub w u,
+        mem_insert_one (mem_of_mem_cons_ne hmem (by simp)), rfl⟩
+    · refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.know (N.subst (oneSubst X M)) u, ?_,
+        rfl⟩)
+      exact List.mem_map.mpr ⟨XItem.know N u,
+        mem_insert_one (mem_of_mem_cons_ne hmem (by simp)), rfl⟩
+
+end RuleTo
+
 /-! ## What a deduction's recipe is made of
 
 The `Context-1` case of Proposition 4.26 rests on a step the thesis takes as evident: a deduction
