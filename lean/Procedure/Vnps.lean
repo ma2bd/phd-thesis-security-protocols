@@ -659,4 +659,135 @@ theorem xPrecOf_xVnps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : 
 
 end Project
 
+/-! ## Lemma 4.23
+
+The three cases together. The substitution a pre-resolution step records leaves the parameters alone
+and gives each variable the system constrains a recipe legal at that variable's own arity — the
+conditions Lemma 4.17(3) asks for, which is what lets the corollaries compose the steps of a run. -/
+
+section Lemma423
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **What a pre-resolution step's record satisfies**: the hypotheses of Lemma 4.17(3), read at the
+variables a system constrains. -/
+def XRecordOk (Γ : XSystem S α ι) (ρ : Subst S α α) : Prop :=
+  (∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2) ∧
+    ∀ p ∈ xDed Γ, maxpar Γ (ρ p.1 p.2) ≤ dedLevel Γ p ∧
+      maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p
+
+/-- A variable the record leaves alone satisfies the conditions by itself. -/
+theorem xRecordOk_of_fixed {Γ : XSystem S α ι} {ρ : Subst S α α} (hwf : XSysWF Γ) {p : Sigma α}
+    (hp : p ∈ xDed Γ) (hfix : ρ p.1 p.2 = Term.var p.2) :
+    maxpar Γ (ρ p.1 p.2) ≤ dedLevel Γ p ∧ maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p := by
+  have h1 : p ∉ xPars Γ := fun hc => hwf.not_mem_xDed hc hp
+  have h2 : parLevel Γ p = 0 := by
+    by_contra hc
+    exact h1 ((parLevel_pos_iff Γ p).mp (by omega))
+  rw [hfix, maxpar_var, maxar_var, h2]
+  exact ⟨Nat.zero_le _, le_rfl⟩
+
+variable [Nonempty ι]
+
+/-- **Lemma 4.23.** A pre-resolution step can only lower, in the stratification pre-order, the
+variables a further pre-resolution step could touch. -/
+theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
+    (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ')) :
+    ∃ ρ : Subst S α α, XRecordOk Γ ρ ∧
+      XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ := by
+  classical
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hlist : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ := by simp
+    have hlist' : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
+    rw [hlist] at hwf hstrat
+    rw [hlist'] at hwf'
+    rw [hlist, hlist']
+    have hX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: Γ₂ :=
+      List.mem_append_right _ (List.mem_cons_self ..)
+    obtain ⟨hX₂A, -⟩ := not_mem_xDed_of_dedVar (it := XItem.ded X₂ t) hwf rfl
+    refine ⟨oneSubst X₂ (Term.var X₁), ⟨?_, ?_⟩, xPrecOf_xVnps_coalesce hwf hwf'⟩
+    · intro p hp
+      refine oneSubst_of_ne X₂ (Term.var X₁) p.2 fun hc => hwf.not_mem_xDed hp ?_
+      have h1 : (⟨τ, X₂⟩ : Sigma α)
+          ∈ xDed ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃) :=
+        List.mem_map.mpr ⟨XItem.ded X₂ t, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+      rw [← hc] at h1
+      exact h1
+    · rintro ⟨pτ, pv⟩ hp
+      by_cases hpX : (⟨pτ, pv⟩ : Sigma α) = ⟨τ, X₂⟩
+      · obtain ⟨rfl, h0⟩ := Sigma.ext_iff.mp hpX
+        obtain rfl : pv = X₂ := eq_of_heq h0
+        dsimp only
+        rw [oneSubst_self, maxpar_var, maxar_var]
+        have h2 : parLevel ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded pv t :: Γ₃)
+            (⟨pτ, X₁⟩ : Sigma α) = 0 := by
+          by_contra hc
+          have h3 : (⟨pτ, X₁⟩ : Sigma α)
+              ∈ xPars ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded pv t :: Γ₃) :=
+            (parLevel_pos_iff _ _).mp (by omega)
+          refine hwf.not_mem_xDed h3 ?_
+          rw [xDed_append]
+          exact Or.inl (List.mem_map.mpr ⟨XItem.ded X₁ t, hX₁, rfl⟩)
+        refine ⟨by omega, ?_⟩
+        rw [dedLevel_append_of_mem _ _ _ (List.mem_map.mpr ⟨XItem.ded X₁ t, hX₁, rfl⟩),
+          dedLevel_append_ded hX₂A]
+        exact dedLevel_le_nPars _ _
+      · exact xRecordOk_of_fixed hwf hp (oneSubst_of_ne X₂ (Term.var X₁) pv hpX)
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), ⟨?_, ?_⟩,
+      xPrecOf_xVnps_imitate hwf hwf'⟩
+    · intro p hp
+      refine oneSubst_of_ne X _ p.2 fun hc => hwf.not_mem_xDed hp ?_
+      have h1 : (⟨τ, X⟩ : Sigma α)
+          ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+        List.mem_map.mpr ⟨XItem.ded X (fun j => Term.app f hf fun i => ts i j),
+          List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+      rw [← hc] at h1
+      exact h1
+    · intro p hp
+      by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
+      · subst hpX
+        rw [oneSubst_self]
+        refine ⟨?_, ?_⟩
+        · rw [maxpar_app]
+          refine Finset.sup_le fun i _ => ?_
+          rw [maxpar_var]
+          have h1 : parLevel (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+              (⟨S.argSort f i, Xs i⟩ : Sigma α) = 0 := by
+            by_contra hc
+            exact hXs i (xBound_subset_xIntro _ (xPars_subset_xBound _
+              ((parLevel_pos_iff _ _).mp (by omega))))
+          omega
+        · rw [maxar_app]
+          refine Finset.sup_le fun i _ => ?_
+          rw [maxar_var, dedLevel_eq_zero_of_not_mem]
+          · exact Nat.zero_le _
+          · intro hc
+            exact hXs i (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))
+      · exact xRecordOk_of_fixed hwf hp (oneSubst_of_ne X _ p.2 hpX)
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
+      hμimg hμvars =>
+    refine ⟨oneSubst X M, ⟨?_, ?_⟩,
+      xPrecOf_xVnps_project hwf hwf' hstrat hrule hsupp hxs hμvars⟩
+    · intro p hp
+      refine oneSubst_of_ne X M p.2 fun hc => hwf.not_mem_xDed hp ?_
+      have h1 : (⟨τ, X⟩ : Sigma α)
+          ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+        List.mem_map.mpr ⟨XItem.ded X (fun j => Term.app f hf fun i => ts i j),
+          List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+      rw [← hc] at h1
+      exact h1
+    · intro p hp
+      by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
+      · subst hpX
+        rw [oneSubst_self]
+        exact ⟨maxpar_le_dedLevel_of_recipeOpen hwf hleg,
+          maxar_le_dedLevel_of_recipeOpen hwf hleg⟩
+      · exact xRecordOk_of_fixed hwf hp (oneSubst_of_ne X M p.2 hpX)
+
+end Lemma423
+
 end Procedure
