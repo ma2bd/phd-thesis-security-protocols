@@ -290,11 +290,12 @@ termination, the NP conclusion), plus Lemma 4.6 and two modelling debts. **The a
 Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's Lemma 4.18 is done too**
 (`Procedure/SoUnif.lean`, finding 34), with Lemma 4.17(5) in the direction it needs — so the tool
 §4.4 uses at every rule is available before §4.4 is read. **And the sharp Proposition 4.19 is done**
-(`Procedure/Covering.lean`, finding 35), which was the gate finding 33 named: §4.3.5's remaining
-statements can now be stated. What is left of stage 4 — standard derivations (Table 4.3's
-priorities, a modelling piece), `cor:appl_context`'s second conclusion with `vnps` and Lemma 4.23,
-the two `prop:total_strat_*`, and Lemma 4.20's second half — can now be stated in the thesis' own
-terms:
+(`Procedure/Covering.lean`, finding 35), which was the gate finding 33 named — and with it
+**Lemma 4.23** (`Procedure/Vnps.lean`, finding 36), the `vnps` half of §4.3.5. What is left of
+stage 4 — composing Lemma 4.23 along a run (which needs `⪯` stable under substitution at the level of
+sets), `cor:appl_context`'s second conclusion, the two `prop:total_strat_*` and with them **standard
+derivations** (Table 4.3's priorities, a modelling piece), and Lemma 4.20's second half — can now be
+stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -642,6 +643,22 @@ Continuing the list of "What the prototype settled" above.
    "`M` n'est pas une variable" has to be read as "`M` is not a variable **unless it is a
    parameter**", because a `pub` item's recipe *is* a parameter and this encoding has one kind of
    variable where the thesis has three.
+
+36. **The unifier convention's second half is load-bearing, and in exchange `σ'` simplifies.**
+   §4.1 states that the unification algorithm "ne crée jamais de variables", which is two conditions:
+   the support stays inside the variables of the two terms unified, and so do the variables of the
+   *images*. Only the first was encoded (finding 25 predicted the second would be needed). Lemma 4.23
+   is where it becomes unavoidable: in the `Project` case a variable the unifier touches has to be a
+   variable of one of the two terms, or nothing bounds it, and then the thesis' three sub-cases have
+   nothing to run on. `Project` and `Fail` now carry both halves — `Fail`'s `hnorule` in step, since
+   `Procedure/Resolved.lean` derives one rule from the other's failure. What the encoding gives back
+   is a simplification the thesis does not have: the thesis' accumulated `σ'` mixes the first- and
+   second-order records, and `vnps(Σ)σ'` has to be read with both; here a *recipe* sees only the
+   second-order part, because a unifier's support avoids everything the system introduces
+   (`hxsfresh`), and a `vnps` variable is introduced by its own constraint. A second reading: `vnps`
+   is a set of *variables*, so the `maxpar` half of the generalised `⪯` is free on the left — a
+   constraint variable publishes no parameter — and every case of Lemma 4.23 comes down to the
+   thesis' disjunction "the variable is in the image, or its arity is smaller".
 
 ## Plan for the rest, and what the encoding should let us cut
 
