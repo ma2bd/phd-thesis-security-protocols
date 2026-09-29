@@ -315,4 +315,194 @@ theorem maxpar_insert_block {Δ : XSystem S α ι} (h : ∀ jt ∈ Δ, XItem.par
 
 end Insert
 
+/-! ## The arity of a constraint, against the level of a parameter
+
+For the frame's own rules `wₖ ⊩ tₖ` the sharp condition *is* the positional one: `X ⪯ wₖ` says
+`ar(X) < maxpar(wₖ)`, and `maxpar(wₖ)` is the position of the `pub` item itself. These are the two
+readings' meeting point. -/
+
+section Frame
+
+variable [DecidableEq (Sigma α)]
+
+/-- No constraint has a greater arity than the number of parameters the frame publishes. -/
+theorem dedLevel_le_nPars : ∀ (Γ : XSystem S α ι) (p : Sigma α), dedLevel Γ p ≤ nPars Γ
+  | [], p => by simp [dedLevel]
+  | it :: rest, p => by
+    by_cases hd : XItem.dedVar it = some p
+    · rw [dedLevel, dedLevel?_cons_of_dedVar hd]
+      exact Nat.zero_le _
+    · cases hpar : XItem.par it with
+      | none =>
+        rw [dedLevel, dedLevel?_cons_of_none hd hpar, nPars_cons_of_par_none hpar]
+        exact dedLevel_le_nPars rest p
+      | some q =>
+        cases it with
+        | pub w t =>
+          rw [dedLevel, dedLevel?_cons_pub w t, nPars_cons_pub]
+          have h1 := dedLevel_le_nPars rest p
+          cases hrest : dedLevel? rest p with
+          | none => simp
+          | some k =>
+            rw [dedLevel, hrest, Option.getD_some] at h1
+            simp only [Option.map_some, Option.getD_some]
+            omega
+        | _ => exact absurd hpar (by simp [XItem.par])
+
+/-- What comes after a prefix does not change the arity of a constraint the prefix introduces. -/
+theorem dedLevel?_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α), p ∈ xDed Γ₁ →
+    dedLevel? (Γ₁ ++ Γ₂) p = dedLevel? Γ₁ p
+  | [], _, p, h => absurd h (by simp)
+  | it :: rest, Γ₂, p, h => by
+    by_cases hd : XItem.dedVar it = some p
+    · rw [List.cons_append, dedLevel?_cons_of_dedVar hd, dedLevel?_cons_of_dedVar hd]
+    · have hrest : p ∈ xDed rest := by
+        obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp h
+        rcases List.mem_cons.mp hjt with rfl | hjt
+        · exact absurd heq hd
+        · exact List.mem_map.mpr ⟨jt, hjt, heq⟩
+      cases hpar : XItem.par it with
+      | none =>
+        rw [List.cons_append, dedLevel?_cons_of_none hd hpar, dedLevel?_cons_of_none hd hpar]
+        exact dedLevel?_append_of_mem rest Γ₂ p hrest
+      | some q =>
+        cases it with
+        | pub w t =>
+          rw [List.cons_append, dedLevel?_cons_pub w t, dedLevel?_cons_pub w t,
+            dedLevel?_append_of_mem rest Γ₂ p hrest]
+        | _ => exact absurd hpar (by simp [XItem.par])
+
+theorem dedLevel_append_of_mem (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) (h : p ∈ xDed Γ₁) :
+    dedLevel (Γ₁ ++ Γ₂) p = dedLevel Γ₁ p := by
+  rw [dedLevel, dedLevel, dedLevel?_append_of_mem Γ₁ Γ₂ p h]
+
+/-- The level of a parameter is the position of the item that publishes it. -/
+theorem parLevel?_append_pub {τ : S.Srt} {w : α τ} (t : Val S α ι τ) :
+    ∀ (Γ₁ Γ₂ : XSystem S α ι), (⟨τ, w⟩ : Sigma α) ∉ xPars Γ₁ →
+      parLevel? (Γ₁ ++ XItem.pub w t :: Γ₂) (⟨τ, w⟩ : Sigma α) = some (nPars Γ₁ + 1)
+  | [], Γ₂, _ => by rw [List.nil_append, parLevel?_cons_pub_self, nPars_nil]
+  | it :: rest, Γ₂, hw => by
+    have hrest : (⟨τ, w⟩ : Sigma α) ∉ xPars rest :=
+      fun hc => hw (by rw [xPars_cons]; exact Or.inr hc)
+    cases hpar : XItem.par it with
+    | none =>
+      rw [List.cons_append, parLevel?_cons_of_par_none hpar, nPars_cons_of_par_none hpar]
+      exact parLevel?_append_pub t rest Γ₂ hrest
+    | some q =>
+      cases it with
+      | pub w' t' =>
+        have hq : (⟨_, w'⟩ : Sigma α) ≠ ⟨τ, w⟩ := by
+          intro hc
+          exact hw (by rw [xPars_cons, xPars_pub, hc]; exact Or.inl rfl)
+        rw [List.cons_append, parLevel?_cons_pub_of_ne hq, parLevel?_append_pub t rest Γ₂ hrest,
+          nPars_cons_pub, Option.map_some]
+      | _ => exact absurd hpar (by simp [XItem.par])
+
+/-- **A constraint introduced before a `pub` item has smaller arity than what it publishes.** This
+is `X ⪯ wₖ` for the frame's own rules, and the one place the positional reading and the sharp one
+are the same statement. -/
+theorem dedLevel_lt_parLevel_of_mem {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {w : α τ}
+    {t : Val S α ι τ} (hw : (⟨τ, w⟩ : Sigma α) ∉ xPars Γ₁) {p : Sigma α} (hp : p ∈ xDed Γ₁) :
+    dedLevel (Γ₁ ++ XItem.pub w t :: Γ₂) p
+      < parLevel (Γ₁ ++ XItem.pub w t :: Γ₂) (⟨τ, w⟩ : Sigma α) := by
+  rw [parLevel, parLevel?_append_pub t Γ₁ Γ₂ hw, Option.getD_some,
+    dedLevel_append_of_mem Γ₁ _ p hp]
+  have h1 := dedLevel_le_nPars Γ₁ p
+  omega
+
+end Frame
+
+/-! ## Appending items -/
+
+section Append
+
+variable [DecidableEq (Sigma α)]
+
+/-- Appending items never lowers the level of a parameter. -/
+theorem parLevel_le_append (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) :
+    parLevel Γ₁ p ≤ parLevel (Γ₁ ++ Γ₂) p := by
+  by_cases hp : p ∈ xPars Γ₁
+  · rw [parLevel_append_of_mem Γ₁ Γ₂ p hp]
+  · have h1 : parLevel Γ₁ p = 0 := by
+      by_contra hc
+      exact hp ((parLevel_pos_iff Γ₁ p).mp (by omega))
+    omega
+
+theorem maxpar_le_append (Γ₁ Γ₂ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+    maxpar Γ₁ M ≤ maxpar (Γ₁ ++ Γ₂) M :=
+  Finset.sup_mono_fun fun p _ => parLevel_le_append Γ₁ Γ₂ p
+
+/-- Definition 4.6's condition survives the appending of items: the covering constraint stays, its
+arity with it, and the recipe's parameters keep their levels. -/
+theorem xRuleOk_append {Γ Δ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XRuleOk Γ M t) : XRuleOk (Γ ++ Δ) M t :=
+  xRuleOk_mono h (by rw [xPars_append]; exact Set.subset_union_left)
+    (fun _ _ hc => hc.mono (List.subset_append_left ..))
+    (fun p hp => le_of_eq (dedLevel_append_of_mem Γ Δ p hp)) (maxpar_le_append Γ Δ M)
+
+/-- **A stratified system stays stratified when items are appended**, as soon as the new items'
+own environment rules satisfy the condition. -/
+theorem XStrat.append {Γ Δ : XSystem S α ι} (h : XStrat Γ)
+    (hnew : ∀ it ∈ Δ, XItem.StratOk (Γ ++ Δ) it) : XStrat (Γ ++ Δ) := by
+  intro it hit
+  rcases List.mem_append.mp hit with hit | hit
+  · cases it with
+    | pub w t => exact xRuleOk_append (h _ hit)
+    | know M t => exact xRuleOk_append (h _ hit)
+    | _ => trivial
+  · exact hnew it hit
+
+end Append
+
+/-! ## The initial system
+
+For an initial system the two readings are the same statement: chapter 3's regularity asks each
+`pub` item's value to mention only variables the *prefix* deduces, and the prefix is exactly what
+comes before the parameter the item publishes. -/
+
+section Initial
+
+variable [DecidableEq (Sigma α)] [Nonempty ι]
+
+/-- A chapter 3 constraint covers the variable that names it. -/
+theorem xCovers_ofCSystem {Δ : CSystem S α ι} {p : Sigma α} (hp : p ∈ csDed Δ) :
+    XCovers (ofCSystem Δ) p p := by
+  obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
+  refine ⟨ofItem it, List.mem_map.mpr ⟨it, hit, rfl⟩, ?_, mem_covered_ofItem.mpr hdv⟩
+  rw [XItem.dedVar_ofItem]
+  exact hdv
+
+/-- **Chapter 3's regularity is chapter 4's stratification, sharp.** -/
+theorem xStrat_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XStrat (ofCSystem Γ) := by
+  induction Γ using List.reverseRecOn with
+  | nil =>
+    intro it hit
+    simp [ofCSystem] at hit
+  | append_singleton Δ it ih =>
+    obtain ⟨hwf, hb, hv⟩ := h.snoc_inv
+    rw [show ofCSystem (Δ ++ [it]) = ofCSystem Δ ++ [ofItem it] by simp [ofCSystem]]
+    refine (ih hwf).append fun jt hjt => ?_
+    obtain rfl : jt = ofItem it := by simpa using hjt
+    cases it with
+    | pub w t =>
+      have hnotw : (⟨_, w⟩ : Sigma α) ∉ xPars (ofCSystem Δ) := by
+        intro hc
+        have h1 : (⟨_, w⟩ : Sigma α) ∈ xBound (ofCSystem Δ) := xPars_subset_xBound _ hc
+        rw [xBound_ofCSystem] at h1
+        exact hb _ rfl h1
+      refine ⟨fun y hy => ?_, fun x hx => ?_⟩
+      · obtain rfl : y = w := by
+          rw [Term.var.injEq] at hy
+          exact hy.symm
+        rw [xPars_append]
+        exact Or.inr (by simp [xPars, ofItem, XItem.par])
+      · have hxd : x ∈ csDed Δ := hv hx
+        refine ⟨x, (xCovers_ofCSystem hxd).mono (List.subset_append_left ..), Or.inr ?_⟩
+        rw [maxpar_var]
+        exact dedLevel_lt_parLevel_of_mem (Γ₂ := []) hnotw
+          (by rw [xDed_ofCSystem]; exact hxd)
+    | _ => trivial
+
+end Initial
+
 end Procedure
