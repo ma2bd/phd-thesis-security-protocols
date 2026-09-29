@@ -568,6 +568,56 @@ theorem varFinset_of_xDed :
       rw [Val.vars_app]
       exact Set.mem_iUnion.mpr ⟨i, hsub hq⟩
 
+/-- The recipe of an environment rule is totally stratified, whichever kind of item carries it. -/
+theorem xTotStrat_of_xRule (htot : XTotStratSys Γ) {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (hrule : XRule Γ M t) : XTotStrat Γ M := by
+  rcases hrule with ⟨w, rfl, hmem⟩ | hmem
+  · exact htot _ hmem
+  · exact htot _ hmem
+
+/-- **The heart of Proposition 4.26's `Context-1` case.** In a pre-resolved stratified system all of
+whose rules are totally stratified, a recipe that deduces a value the value of one rule `M₀ ⊩ t₀`
+already carries has every variable's arity below the parameters of the recipe and of `M₀` together:
+a variable of the recipe belongs to a rule it uses, whose total stratification bounds it, or to a
+constraint — and then, the system being pre-resolved, that constraint is the one Definition 4.6 puts
+below `M₀`. -/
+theorem dedLevel_lt_of_xDed [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved Γ)
+    (hstrat : XStrat Γ) (htot : XTotStratSys Γ) {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} (hrule₀ : XRule Γ M₀ t₀) {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (hded : XDed (xFactsSyn Γ) M t) (hval : Val.vars t ⊆ Val.vars t₀)
+    {p : Sigma α} (hp : p ∈ M.varFinset) :
+    dedLevel Γ p < max (maxpar Γ M) (maxpar Γ M₀) := by
+  classical
+  rcases varFinset_of_xDed hded p hp with ⟨υ, N, s, hrule, hpN, hsub⟩ | ⟨s, hmem, hsub⟩
+  · -- a variable of a rule the deduction uses
+    have h1 : dedLevel Γ p ≤ maxar Γ N := dedLevel_le_maxar hpN
+    have h2 : XTotStrat Γ N := xTotStrat_of_xRule htot hrule
+    have h3 : maxpar Γ N ≤ maxpar Γ M := Finset.sup_mono hsub
+    rw [XTotStrat] at h2
+    have h4 : maxpar Γ M ≤ max (maxpar Γ M) (maxpar Γ M₀) := le_max_left _ _
+    omega
+  · -- the variable of a constraint it uses, which the rule's value already carries
+    obtain ⟨x, hx⟩ := hpre.varRhs _ hmem
+    subst hx
+    have hxs : (⟨p.1, x⟩ : Sigma α) ∈ Val.vars t₀ := by
+      refine hval (hsub ?_)
+      exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
+        rw [Term.varFinset_var]
+        exact Finset.mem_coe.mpr (Finset.mem_singleton_self _)⟩
+    obtain ⟨Z, hZcov, hZdisj⟩ := (xRuleOk_of_xRule hstrat hrule₀).2 _ hxs
+    obtain ⟨jt, hjt, hjd, hjcov⟩ := hZcov
+    obtain ⟨sZ, rfl⟩ := exists_val_of_dedVar hjd
+    have hjcov' : (⟨p.1, x⟩ : Sigma α) ∈ Val.vars sZ := hjcov
+    have hpZ : p = Z := eq_of_covers_of_preResolved hpre hmem hjt hjcov'
+    have h5 : maxpar Γ M₀ ≤ max (maxpar Γ M) (maxpar Γ M₀) := le_max_right _ _
+    have h6 : XTotStrat Γ M₀ := xTotStrat_of_xRule htot hrule₀
+    rw [XTotStrat] at h6
+    rcases hZdisj with hin | hlt
+    · have h7 : dedLevel Γ p ≤ maxar Γ M₀ := dedLevel_le_maxar (hpZ ▸ hin)
+      omega
+    · rw [← hpZ] at hlt
+      omega
+
 end Ded
 
 end Procedure
