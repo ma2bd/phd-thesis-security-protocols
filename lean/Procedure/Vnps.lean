@@ -802,7 +802,8 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
       rcases List.mem_append.mp hjt with hj | hj
       · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
         rfl
-      · obtain rfl : jt = XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) := by simpa using hj
+      · obtain rfl : jt = XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) := by
+          simpa using hj
         rfl
     have hXfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
         xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
@@ -953,5 +954,114 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
       · exact xRecordOk_of_fixed hwf hlev hp (oneSubst_of_ne X M pv hpX)
 
 end Lemma423
+
+/-! ## Lemma 4.23 along a run
+
+The composition. A recipe that the variables of `vnps` lie below stays one when the step's record is
+applied to it: a variable of the new `vnps` comes from an old one, whose image the recipe's instance
+contains, or whose arity bounds it — which is the thesis' "`⪯` étant un pré-ordre stable par
+substitution", read at a single recipe on the right so that no set-level stability is needed. -/
+
+section Run
+
+variable [DecidableEq (Sigma α)]
+
+/-- **One step of the induction of Corollaries 4.24 and 4.25.** -/
+theorem xPrec_xVnps_step {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} {τ : S.Srt} {N : Term S α τ}
+    (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
+    (hprec : XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ)
+    (hstart : ∀ Y ∈ xVnps Γ, Y ∈ N.varFinset ∨ dedLevel Γ Y < maxpar Γ N) :
+    ∀ Y ∈ xVnps Γ', Y ∈ (N.subst ρ).varFinset ∨
+      dedLevel Γ' Y < maxpar Γ' (N.subst ρ) := by
+  have hNle : maxpar Γ N ≤ maxpar Γ' (N.subst ρ) := by
+    have h1 : maxpar Γ N ≤ maxpar Γ (N.subst ρ) := maxpar_le_maxpar_subst hrec.1 N
+    have h2 : maxpar Γ (N.subst ρ) = maxpar Γ' (N.subst ρ) :=
+      Finset.sup_congr rfl fun q _ => (hlev.1 q).symm
+    omega
+  have hbound : maxparOf Γ' (xVnps Γ) ρ ≤ maxpar Γ' (N.subst ρ) := by
+    refine Finset.sup_le fun Z hZ => ?_
+    rcases hstart Z hZ with hin | hlt
+    · rw [maxpar_subst]
+      exact Finset.le_sup (f := fun q : Sigma α => maxpar Γ' (ρ q.1 q.2)) hin
+    · have h3 := (hrec.2 Z (mem_xDed_of_mem_xVnps hZ)).1
+      omega
+  intro Y hY
+  rcases hprec.2 Y (by rw [varsOf_idSubst]; exact hY) with hin | hlt
+  · rw [varsOf, Finset.mem_biUnion] at hin
+    obtain ⟨Z, hZ, hYZ⟩ := hin
+    rcases hstart Z hZ with hZin | hZlt
+    · exact Or.inl (mem_varFinset_subst_of_mem hZin hYZ)
+    · refine Or.inr ?_
+      have h4 : dedLevel Γ' Y ≤ maxar Γ' (ρ Z.1 Z.2) := dedLevel_le_maxar hYZ
+      have h5 := (hrec.2 Z (mem_xDed_of_mem_xVnps hZ)).2
+      omega
+  · exact Or.inr (lt_of_lt_of_le hlt hbound)
+
+variable [Kinds S]
+
+/-- A pre-resolution step keeps a system well formed. -/
+theorem xSysWF_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstep : XStep Γ (some Γ')) :
+    XSysWF Γ' := by
+  cases hstep with
+  | coalesce hne => exact xSysWF_coalesce hne hwf
+  | imitate hf hpub Xs ts hXs hXsnd => exact xSysWF_imitate hpub hXs hXsnd hwf
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh =>
+    exact xSysWF_project hwf hleg hX (imgVars_of_unif hunif hcovt) hxsnd hxsfresh
+
+/-- And stratified. -/
+theorem xStrat_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hstep : XStep Γ (some Γ')) : XStrat Γ' := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have h1 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ := by simp
+    have h2 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
+    rw [h2]
+    exact xStrat_coalesce hne (List.mem_append_right _ (List.mem_cons_self ..))
+      (h1 ▸ hwf) (h1 ▸ hstrat)
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd => exact xStrat_imitate hXs hwf hstrat
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif =>
+    exact xStrat_project hwf hstrat hrule hleg hX hunif
+
+theorem xSysWF_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hrun : XPreStar Γ Γ') :
+    XSysWF Γ' := by
+  induction hrun with
+  | refl => exact hwf
+  | tail _ hstep ih => exact xSysWF_of_step ih hstep
+
+theorem xStrat_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrun : XPreStar Γ Γ') : XStrat Γ' := by
+  induction hrun with
+  | refl => exact hstrat
+  | @tail Δ Θ hrun hstep ih =>
+    exact xStrat_of_step (xSysWF_of_preStar hwf hrun) ih hstep
+
+variable [Nonempty ι]
+
+/-- **Lemma 4.23 along a run of pre-resolution rules**: the variables the run leaves stay below the
+recipe it started under, instantiated by what the run records. -/
+theorem exists_xPrec_xVnps_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrun : XPreStar Γ Γ') {τ : S.Srt} {N : Term S α τ}
+    (hstart : ∀ Y ∈ xVnps Γ, Y ∈ N.varFinset ∨ dedLevel Γ Y < maxpar Γ N) :
+    ∃ θ : Subst S α α, ∀ Y ∈ xVnps Γ',
+      Y ∈ (N.subst θ).varFinset ∨ dedLevel Γ' Y < maxpar Γ' (N.subst θ) := by
+  induction hrun with
+  | refl =>
+    refine ⟨Term.idSubst, ?_⟩
+    simpa using hstart
+  | @tail Δ Θ hrun hstep ih =>
+    obtain ⟨θ, hθ⟩ := ih
+    obtain ⟨ρ, hlev, hrec, hprec⟩ := exists_xPrecOf_xVnps_of_step (xSysWF_of_preStar hwf hrun)
+      (xSysWF_of_step (xSysWF_of_preStar hwf hrun) hstep)
+      (xStrat_of_preStar hwf hstrat hrun) hstep
+    refine ⟨compSo θ ρ, ?_⟩
+    have h1 := xPrec_xVnps_step hlev hrec hprec hθ
+    intro Y hY
+    have h2 : (N.subst θ).subst ρ = N.subst (compSo θ ρ) := Term.subst_subst N θ ρ
+    rw [← h2]
+    exact h1 Y hY
+
+end Run
 
 end Procedure
