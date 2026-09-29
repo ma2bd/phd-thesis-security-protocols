@@ -10,6 +10,7 @@ import Procedure.Marking
 import Procedure.Nps
 import Procedure.Invariant
 import Procedure.Strat
+import Procedure.Covering
 import Procedure.Deduc
 import Procedure.Standard
 import Procedure.SoUnif
