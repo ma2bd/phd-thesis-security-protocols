@@ -7,6 +7,7 @@ import Procedure.Fresh
 import Procedure.Equations
 import Procedure.Main
 import Procedure.Marking
+import Procedure.MarkInv
 import Procedure.Nps
 import Procedure.Invariant
 import Procedure.Strat

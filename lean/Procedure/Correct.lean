@@ -1285,10 +1285,11 @@ equations' bound variables is then not a condition to check but a consequence: t
 variables, and the values the initial frame publishes are over first-order ones. This is what makes
 the statement usable now that `Context-1` and `Context-2` put equations with binders into a
 system — before them, `xBinders` was empty along every derivation. -/
-theorem sol_of_derivation_marked [VarMark S α] (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+theorem sol_of_derivation_marked {mk : Marking S α} (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hwf : SysWF Γ₀) {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ)
     {θ rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hΓ : XMarked (ι := ι) Γ) (hΓ₀ : XMarked (ι := ι) (ofCSystem Γ₀)) (hlvm : LvMarked lv)
+    (hΓ : XMarked (ι := ι) mk Γ) (hΓ₀ : XMarked (ι := ι) mk (ofCSystem Γ₀))
+    (hlvm : LvMarked mk lv)
     (hθ : ∀ (Γ' Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ' ++ Item.ded x :: Δ →
       Recipe Γ' (θ υ x))
     (hrc : RcOk rc Γ) (hsat : XSatBy E R true rc lv Γ)
