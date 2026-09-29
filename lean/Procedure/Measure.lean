@@ -1,0 +1,266 @@
+import Mathlib.Data.Multiset.DershowitzManna
+import Preliminaires.SubtermConvergent
+import Procedure.TotStrat
+
+/-!
+# §4.4's semantic termination measure
+
+Proposition 4.30 (completeness of standard derivations) is proved against a well-founded measure on
+the pairs `(λ, Σ)` with `θ, λ ⊨ Σ`. The thesis' measure has four components, controlling in turn
+
+* the reductions still possible in the first-order terms of `Σ` (`tMulti`),
+* the environment rules that are not totally stratified (`sCount`),
+* the equations `Relate` still has to add (§4.4's `r`, in the next file),
+* and the equality constraints of `𝒞` (`cCount`),
+
+compared lexicographically from left to right. This file builds the first, the second and the
+fourth, with the order theory the first one needs.
+
+## The order on the terms
+
+The thesis compares first-order terms by `→*_R ⪰_st`: `t` is above `t'` when some reduct of `t` has
+`t'` as a subterm. It is a preorder because a reduction may be pushed below a subterm
+(`⪰_st →_R ⊆ →_R ⪰_st`), and the strict part `(>_st) ∪ (→⁺_R ⪰_st)` is well founded. Rather than
+Dershowitz's general lemma, the proof here reads a pair off each term — the number of reducible
+positions of §2.7's `μ`, then the size — which decreases lexicographically: a reduction step
+decreases `μ` (Proposition 2.8's measure) and taking a subterm does not increase it, while a proper
+subterm is smaller. The multiset extension is then well founded by the same transport, over
+mathlib's Dershowitz–Manna ordering on `Multiset (ℕ ×ₗ ℕ)`.
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+/-- A first-order term with its sort, which is what the measure's first component collects. -/
+abbrev STerm (S : Signature) (α : S.Srt → Type) : Type := (τ : S.Srt) × Term S α τ
+
+section Below
+
+variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
+
+/-- **The thesis' `→*_R ⪰_st`**, read from below: `q` is a subterm of a reduct of `p`. -/
+def Below (R : Rules S α) (q p : STerm S α) : Prop :=
+  ∃ u : Term S α p.1, Relation.ReflTransGen (Step R) p.2 u ∧ q ∈ u.subterms
+
+/-- **And its strict part**: either a proper subterm, or a subterm of a proper reduct. -/
+def BelowLt (R : Rules S α) (q p : STerm S α) : Prop :=
+  (∃ u : Term S α p.1, Relation.TransGen (Step R) p.2 u ∧ q ∈ u.subterms) ∨
+    IsProperSubterm q.2 p.2
+
+theorem Below.refl (p : STerm S α) : Below R p p :=
+  ⟨p.2, Relation.ReflTransGen.refl, Term.self_mem_subterms p.2⟩
+
+theorem below_of_belowLt {q p : STerm S α} (h : BelowLt R q p) : Below R q p := by
+  rcases h with ⟨u, hred, hq⟩ | hsub
+  · exact ⟨u, hred.to_reflTransGen, hq⟩
+  · exact ⟨p.2, Relation.ReflTransGen.refl, mem_subterms_of_isProperSubterm hsub⟩
+
+/-- A subterm of a term, as a member of `st(t)`. -/
+theorem mem_subterms_of_subOrSelf {τ τ' : S.Srt} {a : Term S α τ} {b : Term S α τ'}
+    (h : SubOrSelf a b) : (⟨τ, a⟩ : STerm S α) ∈ b.subterms := by
+  cases h with
+  | refl _ => exact Term.self_mem_subterms _
+  | proper hp => exact mem_subterms_of_isProperSubterm hp
+
+/-- **A rewrite inside a subterm is a rewrite of the term**, and the reduct keeps the new subterm:
+the thesis' `⪰_st →_R ⊆ →_R ⪰_st`, which is what makes `→*_R ⪰_st` transitive. -/
+theorem exists_step_of_isProperSubterm {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
+    (hsub : IsProperSubterm u s) : ∀ {u' : Term S α τ}, Step R u u' →
+      ∃ s' : Term S α τ', Step R s s' ∧ IsProperSubterm u' s' := by
+  induction hsub with
+  | @direct υ f hf ts i =>
+    intro u' h
+    refine ⟨.app f hf (Function.update ts i u'), by simpa using Step.congr_update hf ts i h, ?_⟩
+    have hd := IsProperSubterm.direct hf (Function.update ts i u') i
+    rwa [Function.update_self] at hd
+  | @nested υ f hf ts i υ' a hi ih =>
+    intro u' h
+    obtain ⟨v, hstep, hv⟩ := ih h
+    refine ⟨.app f hf (Function.update ts i v), by simpa using Step.congr_update hf ts i hstep,
+      hv.trans ?_⟩
+    have hd := IsProperSubterm.direct hf (Function.update ts i v) i
+    rwa [Function.update_self] at hd
+
+theorem exists_step_of_subOrSelf {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
+    (hsub : SubOrSelf u s) {u' : Term S α τ} (h : Step R u u') :
+    ∃ s' : Term S α τ', Step R s s' ∧ SubOrSelf u' s' := by
+  cases hsub with
+  | refl _ => exact ⟨u', h, SubOrSelf.refl _⟩
+  | proper hp =>
+    obtain ⟨s', hstep, hs⟩ := exists_step_of_isProperSubterm hp h
+    exact ⟨s', hstep, SubOrSelf.proper hs⟩
+
+/-- **And so is a run of rewrites**, of any length … -/
+theorem exists_reflTransGen_of_subOrSelf {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
+    (hsub : SubOrSelf u s) {u' : Term S α τ} (h : Relation.ReflTransGen (Step R) u u') :
+    ∃ s' : Term S α τ', Relation.ReflTransGen (Step R) s s' ∧ SubOrSelf u' s' := by
+  induction h with
+  | refl => exact ⟨s, Relation.ReflTransGen.refl, hsub⟩
+  | @tail b c _ hstep ih =>
+    obtain ⟨s', hred, hb⟩ := ih
+    obtain ⟨s'', hstep', hc⟩ := exists_step_of_subOrSelf hb hstep
+    exact ⟨s'', hred.tail hstep', hc⟩
+
+/-- … a non-empty one included, which is what the strict part needs. -/
+theorem exists_transGen_of_subOrSelf {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
+    (hsub : SubOrSelf u s) {u' : Term S α τ} (h : Relation.TransGen (Step R) u u') :
+    ∃ s' : Term S α τ', Relation.TransGen (Step R) s s' ∧ SubOrSelf u' s' := by
+  induction h with
+  | single hstep =>
+    obtain ⟨s', hstep', hs⟩ := exists_step_of_subOrSelf hsub hstep
+    exact ⟨s', Relation.TransGen.single hstep', hs⟩
+  | @tail b c _ hstep ih =>
+    obtain ⟨s', hred, hb⟩ := ih
+    obtain ⟨s'', hstep', hc⟩ := exists_step_of_subOrSelf hb hstep
+    exact ⟨s'', hred.tail hstep', hc⟩
+
+/-- **The thesis' relation is a preorder**, which is the point of the lemmas above. -/
+theorem Below.trans {r q p : STerm S α} (hrq : Below R r q) (hqp : Below R q p) :
+    Below R r p := by
+  obtain ⟨u, hpu, hqu⟩ := hqp
+  obtain ⟨v, hqv, hrv⟩ := hrq
+  obtain ⟨u', huu', hvu'⟩ :=
+    exists_reflTransGen_of_subOrSelf (subOrSelf_of_mem_subterms hqu) hqv
+  exact ⟨u', hpu.trans huu', Term.subterms_subset (mem_subterms_of_subOrSelf hvu') hrv⟩
+
+/-- **A strict step down after any step down is strict.** -/
+theorem BelowLt.trans_below {r q p : STerm S α} (hrq : Below R r q) (hqp : BelowLt R q p) :
+    BelowLt R r p := by
+  obtain ⟨v, hqv, hrv⟩ := hrq
+  rcases hqp with ⟨u, hpu, hqu⟩ | hst
+  · -- `q` is below a proper reduct of `p`: the reduction survives
+    obtain ⟨u', huu', hvu'⟩ :=
+      exists_reflTransGen_of_subOrSelf (subOrSelf_of_mem_subterms hqu) hqv
+    exact Or.inl ⟨u', hpu.trans_left huu',
+      Term.subterms_subset (mem_subterms_of_subOrSelf hvu') hrv⟩
+  · -- `q` is a proper subterm of `p`: either nothing reduces, or the reduction survives
+    rcases Relation.reflTransGen_iff_eq_or_transGen.mp hqv with rfl | hpos
+    · exact Or.inr (IsProperSubterm.of_subOrSelf (subOrSelf_of_mem_subterms hrv) hst)
+    · obtain ⟨p', hpp', hvp'⟩ := exists_transGen_of_subOrSelf (SubOrSelf.proper hst) hpos
+      exact Or.inl ⟨p', hpp', Term.subterms_subset (mem_subterms_of_subOrSelf hvp') hrv⟩
+
+/-- The pair the well-foundedness proof reads off a term: the number of reducible positions, then
+the size. -/
+noncomputable def muSize (R : Rules S α) (p : STerm S α) : ℕ ×ₗ ℕ :=
+  toLex (mu R p.2, p.2.size)
+
+/-- A subterm has no more reducible positions than the term. -/
+theorem mu_le_of_mem_subterms {τ : S.Srt} {t : Term S α τ} {q : STerm S α}
+    (hq : q ∈ t.subterms) : mu R q.2 ≤ mu R t := by
+  cases subOrSelf_of_mem_subterms hq with
+  | refl _ => exact le_rfl
+  | proper hp => exact mu_le_of_isProperSubterm hp
+
+/-- **A strict step down decreases the pair.** -/
+theorem muSize_lt_of_belowLt (hsub : SubtermProperty R) {q p : STerm S α} (h : BelowLt R q p) :
+    muSize R q < muSize R p := by
+  have hmu : ∀ {υ : S.Srt} {a b : Term S α υ}, Relation.TransGen (Step R) a b →
+      mu R b < mu R a := by
+    intro υ a b hred
+    induction hred with
+    | single hstep => exact mu_lt_of_step hsub hstep
+    | tail _ hstep ih => exact lt_trans (mu_lt_of_step hsub hstep) ih
+  rcases h with ⟨u, hred, hq⟩ | hst
+  · -- a proper reduction: the first component already decreases
+    refine Prod.Lex.toLex_lt_toLex.mpr (Or.inl ?_)
+    exact lt_of_le_of_lt (mu_le_of_mem_subterms hq) (hmu hred)
+  · -- a proper subterm: no more reducible positions, and strictly smaller
+    refine Prod.Lex.toLex_lt_toLex.mpr ?_
+    rcases lt_or_eq_of_le (mu_le_of_isProperSubterm (R := R) hst) with hlt | heq
+    · exact Or.inl hlt
+    · exact Or.inr ⟨heq, Term.size_lt_of_isProperSubterm hst⟩
+
+/-- **So the strict part of the thesis' preorder is well founded.** -/
+theorem wellFounded_belowLt (hsub : SubtermProperty R) : WellFounded (BelowLt R) :=
+  Subrelation.wf (fun h => muSize_lt_of_belowLt hsub h)
+    (InvImage.wf (muSize R) (wellFounded_lt (α := ℕ ×ₗ ℕ)))
+
+/-- A strict step down after a strict step down is strict. -/
+theorem BelowLt.trans {r q p : STerm S α} (hrq : BelowLt R r q) (hqp : BelowLt R q p) :
+    BelowLt R r p := BelowLt.trans_below (below_of_belowLt hrq) hqp
+
+end Below
+
+/-! ## The multiset extension -/
+
+section Multi
+
+variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
+
+/-- **The multiset extension of the thesis' strict order**, read as Dershowitz and Manna do: some
+terms of `N` are replaced by finitely many terms, each strictly below one of them. -/
+def MultiLt (R : Rules S α) (M N : Multiset (STerm S α)) : Prop :=
+  ∃ X Y Z : Multiset (STerm S α), Z ≠ 0 ∧ M = X + Y ∧ N = X + Z ∧
+    ∀ y ∈ Y, ∃ z ∈ Z, BelowLt R y z
+
+/-- **And it is well founded**: `(μ, size)` maps it into mathlib's Dershowitz–Manna ordering over
+`ℕ ×ₗ ℕ`, which is well founded because that order is. -/
+theorem wellFounded_multiLt (hsub : SubtermProperty R) : WellFounded (MultiLt R) := by
+  refine Subrelation.wf (r := InvImage Multiset.IsDershowitzMannaLT (Multiset.map (muSize R)))
+    ?_ (InvImage.wf _ Multiset.wellFounded_isDershowitzMannaLT)
+  rintro M N ⟨X, Y, Z, hZ, rfl, rfl, hYZ⟩
+  refine ⟨X.map (muSize R), Y.map (muSize R), Z.map (muSize R), ?_, by simp, by simp, ?_⟩
+  · simpa using hZ
+  · intro y hy
+    obtain ⟨y', hy', rfl⟩ := Multiset.mem_map.mp hy
+    obtain ⟨z, hz, hlt⟩ := hYZ y' hy'
+    exact ⟨muSize R z, Multiset.mem_map_of_mem _ hz, muSize_lt_of_belowLt hsub hlt⟩
+
+end Multi
+
+/-! ## The components of the measure
+
+The first component collects the first-order terms of `Σλ` that are still reducible: the value of
+every environment rule — the frame's `pub` items and the derived `know` items — of every constraint,
+and the two sides of every equality and disequality constraint. The normalisation conditions and the
+records of `σ` are not in it, as in the thesis.
+-/
+
+section Components
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- The first-order terms an item puts at the top of an environment rule or a constraint. -/
+def XItem.measVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
+  | .pub (τ := τ) _ t => [⟨τ, t⟩]
+  | .ded (τ := τ) _ t => [⟨τ, t⟩]
+  | .know (τ := τ) _ t => [⟨τ, t⟩]
+  | .eq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
+  | .neq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
+  | _ => []
+
+/-- Those terms of the whole system, instantiated by `λ`, component by component. -/
+noncomputable def valTerms [Fintype ι] (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : XSystem S α ι) : Multiset (STerm S α) :=
+  (↑(Γ.flatMap XItem.measVals) : Multiset ((τ : S.Srt) × Val S α ι τ)).bind
+    fun q => (Finset.univ.val : Multiset ι).map fun i => (⟨q.1, Val.isubst lv q.2 i⟩ : STerm S α)
+
+open Classical in
+/-- **The thesis' `t(λ,Σ)`**: those of them that are not `R`-reduced. -/
+noncomputable def tMulti [Fintype ι] (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : XSystem S α ι) : Multiset (STerm S α) :=
+  (valTerms lv Γ).filter fun p => ¬ Normal R p.2
+
+/-- **The thesis' `c(Σ)`**: the number of equality constraints. -/
+def cCount (Γ : XSystem S α ι) : ℕ :=
+  Γ.countP fun it => match it with
+    | .eq _ _ => true
+    | _ => false
+
+section Strat
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+open Classical in
+/-- **The thesis' `s(Σ)`**: the number of environment rules that are *not* totally stratified — the
+cardinal of `Φ - Φ^S`. Proposition 4.28 says it is `0` or `1` on a system a standard derivation
+reaches. -/
+noncomputable def sCount (Γ : XSystem S α ι) : ℕ :=
+  Γ.countP fun it => !decide (XItem.TotStratOk Γ it)
+
+end Strat
+
+end Components
+
+end Procedure
