@@ -403,6 +403,124 @@ theorem xTotStrat_of_xDed {F : Set (XFact S α ι)} (hF : ∀ q ∈ F, XTotStrat
 
 end Towards
 
+/-! ## `lem:rfun` in general
+
+The thesis' lemma, for a step that records the equations `Ψ₀` and moves the assignment along them.
+Its hypotheses are the thesis' (ii)–(iv), read here as: the assignment absorbs the record on the
+recipes and evaluates the values as the old one did; it relates to the old one by the equations of
+`Ψ₀`, never needs more parameters, and moves only where the old one already needed as many
+parameters as `Ψ₀`. The two cases of the proof are the thesis' (1) and (2): either the equations the
+step records need more parameters than the two recipes — and then the assignment has not moved on
+them at all — or they do not, and `Ψ₀` may be added to the family that identifies the recipes.
+-/
+
+section RFunGen
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
+  {Γ : XSystem S α ι} {ρ μ rc rc' : Subst S α α}
+  {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **`lem:rfun`**: the quadruples a step's system owes are the images of those the old one owed. -/
+theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSystem S α ι}
+    (hrc' : compSo ρ rc' = rc')
+    (hvals : ∀ {υ : S.Srt} (u : Val S α ι υ),
+      Val.isubst lv' (Val.isubst (diag μ) u) = Val.isubst lv u)
+    (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
+    (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
+    (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+      maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₁ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+    (hF : ∀ q ∈ F, XTotStrat Γ q.2.1)
+    (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hwf : ∀ p : Sigma α, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
+    (hwf' : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
+    {τ : S.Srt} {t : Val S α ι τ} :
+    rStar Γ rc' lv' (xFactsSubst₂ ρ μ F) (xSubstSo ρ (Ψ₀ ++ Ψ₁)) t ⊆
+      quadSubst ρ μ '' rStar Γ rc lv F Ψ₁ t := by
+  rintro ⟨M₁', t₁', M₂', t₂'⟩ ⟨hfact, hded, ht₁, ht₂, hmiss⟩
+  -- the rule and the deduction factor through the record
+  obtain ⟨p, hp, hpq⟩ := hfact
+  rw [Sigma.mk.injEq] at hpq
+  obtain ⟨hτ, hrest⟩ := hpq
+  subst hτ
+  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, Val.isubst (diag μ) p.2.2) := eq_of_heq hrest
+  rw [Prod.mk.injEq] at h1
+  obtain ⟨rfl, rfl⟩ := h1
+  obtain ⟨M₂, t₂, rfl, rfl, hded₂⟩ := exists_xDed_of_xFactsSubst₂ hded
+  refine ⟨(p.2.1, p.2.2, M₂, t₂), ⟨hp, hded₂, ?_, ?_, ?_⟩, rfl⟩
+  · rw [← hvals p.2.2]; exact ht₁
+  · rw [← hvals t₂]; exact ht₂
+  -- and the two recipes are totally stratified, so they need the same parameters either way
+  set M₁ := p.2.1 with hM₁def
+  have hM₁ : XTotStrat Γ M₁ := hF p hp
+  have hM₂ : XTotStrat Γ M₂ := xTotStrat_of_xDed hF hded₂
+  have hsame : max (maxpar Γ (M₁.subst rc)) (maxpar Γ (M₂.subst rc))
+      = max (maxpar Γ (M₁.subst rc')) (maxpar Γ (M₂.subst rc')) := by
+    rw [max_maxpar_subst_of_totStrat hpars hwf hM₁ hM₂,
+      max_maxpar_subst_of_totStrat hpars' hwf' hM₁ hM₂]
+  have hfold : ∀ (C : Term S α p.1), (C.subst ρ).subst rc' = C.subst rc' :=
+    fun C => subst_subst_of_compSo hrc' C
+  rintro ⟨Ψ₂, hΨ₂, heqv₂, hmax₂⟩
+  by_cases hcase : maxparEqns Γ (xSubstSo rc Ψ₀)
+      ≤ max (maxpar Γ (M₁.subst rc)) (maxpar Γ (M₂.subst rc))
+  · -- the thesis' case (2): the equations the step records may be added to the family
+    have hsubapp : (Ψ₀ ++ Ψ₂ : XSystem S α ι) ⊆ Ψ₀ ++ Ψ₁ := by
+      intro x hx
+      rcases List.mem_append.mp hx with h | h
+      · exact List.mem_append_left _ h
+      · exact List.mem_append_right _ (hΨ₂ h)
+    refine hmiss ⟨xSubstSo ρ (Ψ₀ ++ Ψ₂), List.map_subset _ hsubapp, ?_, ?_⟩
+    · -- the two recipes are identified, going through the old assignment
+      rw [hfold, hfold, xSubstSo_xSubstSo_of_compSo hrc']
+      have hsub₀ : xSubstSo rc' Ψ₀ ⊆ xSubstSo rc' (Ψ₀ ++ Ψ₂) := by
+        change xSubstSo rc' Ψ₀ ⊆ (Ψ₀ ++ Ψ₂).map (XItem.substSo rc')
+        rw [List.map_append]
+        exact List.subset_append_left _ _
+      have hA : XEqv (xSubstSo rc' (Ψ₀ ++ Ψ₂)) (M₁.subst rc') (M₁.subst rc) :=
+        (xEqv_subst_of_vars (fun q => (heqv q).mono hsub₀) M₁)
+      have hB : XEqv (xSubstSo rc' (Ψ₀ ++ Ψ₂)) (M₂.subst rc) (M₂.subst rc') :=
+        (xEqv_subst_of_vars (fun q => (heqv q).mono hsub₀) M₂).symm
+      refine hA.trans ((?_ : XEqv _ (M₁.subst rc) (M₂.subst rc)).trans hB)
+      exact xEqv_of_xEqv_of_vars heqv
+        (fun Zs υ A B hmem => havoid Zs υ A B (hΨ₂ hmem)) heqv₂
+    · -- and they need at least the parameters of the enlarged family
+      rw [hfold, hfold, xSubstSo_xSubstSo_of_compSo hrc', maxparEqns_xSubstSo_append, ← hsame,
+        max_le_iff]
+      exact ⟨le_trans (maxparEqns_xSubstSo_mono hmaxpar Ψ₀) hcase,
+        le_trans (maxparEqns_xSubstSo_mono hmaxpar Ψ₂) hmax₂⟩
+  · -- the thesis' case (1): the assignment has not moved on anything the family mentions
+    rw [not_le] at hcase
+    have hfix : ∀ q : Sigma α,
+        maxpar Γ (rc q.1 q.2) ≤ max (maxpar Γ (M₁.subst rc)) (maxpar Γ (M₂.subst rc)) →
+        rc' q.1 q.2 = rc q.1 q.2 := by
+      intro q hq
+      by_contra hne
+      exact absurd (le_trans (hmove q hne) hq) (by omega)
+    have hfixM : ∀ {υ : S.Srt} (C : Term S α υ),
+        maxpar Γ (C.subst rc) ≤ max (maxpar Γ (M₁.subst rc)) (maxpar Γ (M₂.subst rc)) →
+        C.subst rc' = C.subst rc := by
+      intro υ C hC
+      refine Term.subst_congr fun q hq => ?_
+      exact hfix q (le_trans (maxpar_le_maxpar_subst_of_mem hq) hC)
+    refine hmiss ⟨xSubstSo ρ Ψ₂, List.map_subset _ (fun _ hx => List.mem_append_right _ (hΨ₂ hx)),
+      ?_, ?_⟩
+    · -- the same family identifies the images
+      rw [hfold, hfold, xSubstSo_xSubstSo_of_compSo hrc',
+        hfixM M₁ (le_max_left _ _), hfixM M₂ (le_max_right _ _)]
+      refine XEqv.congr_eqns (fun Zs υ A B hmem => ?_) heqv₂
+      obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+      have hbound := le_trans (le_maxparEqns_of_eqn_mem (Γ := Γ) (rc := rc) hmem₁) hmax₂
+      rw [← hfixM A₁ (le_trans (le_max_left _ _) hbound),
+        ← hfixM B₁ (le_trans (le_max_right _ _) hbound)]
+      exact List.mem_map.mpr ⟨XItem.eqn Zs A₁ B₁, hmem₁, rfl⟩
+    · rw [hfold, hfold, xSubstSo_xSubstSo_of_compSo hrc',
+        hfixM M₁ (le_max_left _ _), hfixM M₂ (le_max_right _ _)]
+      refine le_trans (maxparEqns_xSubstSo_mono hmaxpar Ψ₂) hmax₂
+
+end RFunGen
+
 end RFun
 
 end Procedure

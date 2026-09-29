@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-six files, ~25,300 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-six files, ~25,700 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -363,15 +363,20 @@ thesis' own terms:
 * **Stage 5 has started**: §4.4's **semantic measure** is built (`Procedure/Measure.lean`,
   finding 45) — the term preorder and its well-founded multiset extension, the four components
   `t, s, r, c`, and the lexicographic order on them, well founded. Of §4.4's three technical lemmas
-  (`Procedure/RStar.lean`), `lem:phi_strat` was already there as `xTotStrat_subst`,
-  `lem:ded_phi_sigma` is proved, and `lem:rfun` is proved **for a step that records no equation**
-  (`Ψ₀ = ∅`), which is the form six of the ten rules use. What is next is `lem:rfun` in general —
-  the case where the step adds equations and the assignment moves along them, which needs three
-  sub-lemmas the thesis leaves implicit: that the congruence lifts from the variables to a recipe,
-  that `≐_{Ψ₂λ}` is contained in `≐_{Ψ₂λ' ∪ Ψ₀λ'}`, and that a *totally stratified* recipe has the
-  same `maxpar` under both assignments (its maximum is reached at a parameter, which no assignment
-  moves) — then the ten per-rule reduction lemmas, the progression lemmas (`lem:comp_prio`,
-  `lem:comp_std`) and Proposition 4.30 itself.
+  (`Procedure/RStar.lean`), **all three are now proved**: `lem:phi_strat` was already there as
+  `xTotStrat_subst`, `lem:ded_phi_sigma` is an induction on the deduction, and `lem:rfun` is proved
+  twice — for a step that records no equation (`Ψ₀ = ∅`, the form six of the ten rules use) and in
+  general. The general case needed three sub-lemmas the thesis leaves implicit: that the congruence
+  lifts from the variables to a recipe (`xEqv_subst_of_vars`), that `≐_{Ψ₂λ}` is contained in
+  `≐_{Ψ₂λ' ∪ Ψ₀λ'}` once both assignments avoid the equations' bound variables
+  (`xEqv_of_xEqv_of_vars`, which is where `SoAvoids` earns its place: the two instantiations are
+  compared through *one* substitution that is the assignment off the bound variables and the
+  instantiation on them), and that a totally stratified recipe needs exactly the parameters it
+  mentions under any well-formed assignment (`maxpar_subst_of_totStrat`) — which is what the thesis'
+  "car `M₁` et `M₂` sont totalement stratifiés" stands for. What is next is the ten per-rule
+  reduction lemmas, whose shape `lem:comp_project` fixes — the rule's side conditions, `θ,λ' ⊨ Σ'`,
+  the measure comparison and the `R*` inclusion the later lemmas consume — then the progression
+  lemmas (`lem:comp_prio`, `lem:comp_std`) and Proposition 4.30 itself.
 * **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
