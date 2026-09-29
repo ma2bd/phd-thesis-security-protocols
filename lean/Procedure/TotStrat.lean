@@ -105,39 +105,7 @@ section Keeps
 
 variable {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
 
-/-- The environment rules of a substituted system come from the system's own. -/
-theorem mem_know_of_mem_xSubstSo {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
-    (h : XItem.know M t ∈ xSubstSo ρ Γ) :
-    ∃ M₀ : Term S α τ, XItem.know M₀ t ∈ Γ ∧ M = M₀.subst ρ := by
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
-  cases it with
-  | know M' t' =>
-    have heq' : XItem.know (M'.subst ρ) t' = XItem.know M t := heq
-    simp only [XItem.know.injEq] at heq'
-    obtain ⟨rfl, h2, h3⟩ := heq'
-    exact ⟨M', by rw [← eq_of_heq h3]; exact hit, (eq_of_heq h2).symm⟩
-  | _ => exact absurd heq (by simp [XItem.substSo])
-
-theorem mem_know_of_mem_xSubstFo {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
-    (h : XItem.know M t ∈ xSubstFo μ Γ) :
-    ∃ t₀ : Val S α ι τ, XItem.know M t₀ ∈ Γ ∧ t = Val.isubst (diag μ) t₀ := by
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
-  cases it with
-  | know M' t' =>
-    have heq' : XItem.know M' (Val.isubst (diag μ) t') = XItem.know M t := heq
-    simp only [XItem.know.injEq] at heq'
-    obtain ⟨rfl, h2, h3⟩ := heq'
-    refine ⟨t', ?_, (eq_of_heq h3).symm⟩
-    rw [← eq_of_heq h2]
-    exact hit
-  | _ => exact absurd heq (by simp [XItem.substFo])
-
 variable [DecidableEq (Sigma α)]
-
-/-- **The environment rules of the new system are the old ones, with the recipes substituted.** -/
-def XKnowFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
-  ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ' →
-    ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XItem.know M₀ t₀ ∈ Γ ∧ M = M₀.subst ρ
 
 variable [Kinds S]
 
@@ -174,6 +142,23 @@ theorem xTotStratSys_of_keeps (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLev
     intro p hp
     exact (hwf.xRecipeOpen_of_xRule (Or.inr hmem)).2 (Finset.mem_coe.mpr hp)
   | _ => trivial
+
+/-- **A pre-resolution step keeps the environment rules totally stratified.** -/
+theorem xTotStratSys_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
+    (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ')) (htot : XTotStratSys Γ) :
+    XTotStratSys Γ' := by
+  obtain ⟨ρ, hlev, hrec, hknow, -⟩ := exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
+  exact xTotStratSys_of_keeps hwf hwf' hlev hrec hknow htot
+
+/-- **And so does a whole run of them.** -/
+theorem xTotStratSys_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrun : XPreStar Γ Γ') (htot : XTotStratSys Γ) : XTotStratSys Γ' := by
+  induction hrun with
+  | refl => exact htot
+  | @tail Δ Θ hrun hstep ih =>
+    exact xTotStratSys_of_step (xSysWF_of_preStar hwf hrun)
+      (xSysWF_of_step (xSysWF_of_preStar hwf hrun) hstep)
+      (xStrat_of_preStar hwf hstrat hrun) hstep ih
 
 end Keeps
 
