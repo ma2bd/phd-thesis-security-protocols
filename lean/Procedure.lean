@@ -19,6 +19,7 @@ import Procedure.SoUnif
 import Procedure.Vnps
 import Procedure.TotStrat
 import Procedure.Measure
+import Procedure.RStar
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp
