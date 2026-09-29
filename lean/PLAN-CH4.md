@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (eleven files, ~7,300 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (fifteen files, ~12,700 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -281,8 +281,11 @@ facts) on another, so the two sequences interleave.
 
 ## Status: what is next
 
-§4.1 and §4.2 are done, for the whole rule set. What remains is stages 4 to 7 — the invariants,
-completeness, termination and the NP conclusion — plus Lemma 4.6 and two modelling debts:
+§4.1 and §4.2 are done, for the whole rule set, and so are §4.3.1 (Proposition 4.16) and §4.3.3
+(Proposition 4.19) — with which the procedure's answer is correct end to end
+(`sol_of_resolved_derivation`). What remains is the rest of stage 4 — §4.3.2's Lemma 4.15(ii) and
+Lemma 4.20's second half, §4.3.4's Lemmas 4.21/4.22 and §4.3.5's standard derivations — then stages 5
+to 7 (completeness, termination, the NP conclusion), plus Lemma 4.6 and two modelling debts:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -516,6 +519,23 @@ Continuing the list of "What the prototype settled" above.
    mentions no resolved variable (the freshness of the rule). Every one of them is a convention §4.1
    states in words; none of them is needed for soundness, which is why Proposition 4.12 never noticed
    their absence.
+
+28. **What actually closed the chain — and it was not closedness of the recipes.** Finding 26 expected
+   the last piece to be that the canonical solution's recipes are constants and parameters. They are
+   not: on a variable `σ` has resolved, the canonical recipe is the *recorded* recipe read under the
+   assignment. Two things were needed instead. First, that a satisfying pair's recipe for a variable
+   is legal **at that variable's own position** — outright for a constraint, and for a record of `σ`
+   because an open recipe legal there becomes a closed one, its second-order variables being
+   constraints that come before (`xRecipe_subst`, which §4.1 already had). Second, a positional
+   invariant: `XKeepsSo`, "every recipe the system fixes is still fixed, at a position that publishes
+   no more parameters". Read recursively along the list rather than through a splitting, it costs four
+   combinators — replace a segment, insert a block that publishes nothing, map the items, append — and
+   nine one-line rule cases; the list surgery a splitting-based reading would have forced never
+   appears. With them `sol_of_resolved_derivation` is Propositions 4.5(1) and 4.12 composed: **a
+   derivation that reaches a resolved system means the initial intruder constraint system has a
+   solution**, under §4.1's conventions and nothing else. The freshness Lemma 4.11(3) asks for comes
+   from the same construction — the canonical values are closed, each variable receiving a constant —
+   so the marking is not needed for this statement either.
 
 ## Plan for the rest, and what the encoding should let us cut
 

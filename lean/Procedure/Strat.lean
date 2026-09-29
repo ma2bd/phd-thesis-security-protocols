@@ -2743,4 +2743,405 @@ theorem xSatisfiable_of_resolved_derivation [Kinds S] [DecidableEq (Sigma α)] [
   xSatisfiable_of_resolved hRfree (xSysWF_of_derivation hwf₀ hder)
     (xSigmaOk_of_derivation hwf₀ hder) hres hc
 
+/-! ## Where a solution's recipes are legal
+
+Proposition 4.12 asks a solution's recipes to be legal *at their position in the initial system*: a
+`Recipe Γ'` for every constraint `Γ₀ = Γ' ++ X ⊩ x :: Δ`. What a derivation hands over is the
+recipes of the system it reached, legal at their position *there* — and for the record of `σ` that
+may by then have replaced the constraint. The two agree because no rule ever publishes a parameter
+in front of a constraint that did not already precede it: a rule replaces a constraint by its record
+at the very same place, inserts blocks that publish nothing, and appends. `XKeepsSo` is that
+bookkeeping, and it is the last piece the correctness chain needs.
+-/
+
+section Legal
+
+/-- The second-order variable whose recipe an item fixes: the `X` of a constraint, or of the record
+of `σ` that resolved it. A rule turns the one into the other, so this is what it keeps. -/
+def XItem.soVar : XItem S α ι → Option (Sigma α)
+  | .ded (τ := τ) X _ => some ⟨τ, X⟩
+  | .solSo (τ := τ) X _ => some ⟨τ, X⟩
+  | _ => none
+
+theorem XItem.soVar_of_dedVar {it : XItem S α ι} {p : Sigma α} (h : it.dedVar = some p) :
+    it.soVar = some p := by cases it <;> simp_all [XItem.dedVar, XItem.soVar]
+
+theorem XItem.soVar_substFo (μ : Subst S α α) (it : XItem S α ι) :
+    (XItem.substFo μ it).soVar = it.soVar := by cases it <;> rfl
+
+theorem XItem.soVar_substSo (ρ : Subst S α α) (it : XItem S α ι) :
+    (XItem.substSo ρ it).soVar = it.soVar := by cases it <;> rfl
+
+theorem XItem.soVar_narrows {ρ : ElemRepl S α} {it jt : XItem S α ι}
+    (h : XItem.Narrows ρ it jt) : jt.soVar = it.soVar := by cases h <;> rfl
+
+/-- Two items publishing the same parameter publish the same parameters. -/
+theorem xPars_one_congr {it jt : XItem S α ι} (h : XItem.par jt = XItem.par it) :
+    xPars [jt] = xPars [it] := by
+  ext q
+  simp only [xPars, List.map_cons, List.map_nil, h]
+
+/-- **Where a variable's recipe is fixed.** `XSoAt V p Γ` says that `Γ` has the item that fixes
+`p`'s recipe — its constraint, or the record of `σ` that resolved it — at a position where every
+parameter published so far lies in `V`. It is read recursively rather than through a splitting,
+because the rules rebuild the list and every combinator below is then one induction. -/
+def XSoAt (V : Set (Sigma α)) (p : Sigma α) : XSystem S α ι → Prop
+  | [] => False
+  | it :: rest => XItem.soVar it = some p ∨ (xPars [it] ⊆ V ∧ XSoAt V p rest)
+
+variable {V : Set (Sigma α)} {p : Sigma α}
+
+theorem xSoAt_nil : ¬ XSoAt V p ([] : XSystem S α ι) := id
+
+theorem xSoAt_cons {it : XItem S α ι} {Δ : XSystem S α ι} :
+    XSoAt V p (it :: Δ) ↔ XItem.soVar it = some p ∨ (xPars [it] ⊆ V ∧ XSoAt V p Δ) := Iff.rfl
+
+theorem xSoAt_append {Δ Θ : XSystem S α ι} :
+    XSoAt V p (Δ ++ Θ) ↔ XSoAt V p Δ ∨ (xPars Δ ⊆ V ∧ XSoAt V p Θ) := by
+  induction Δ with
+  | nil =>
+    refine ⟨fun h => Or.inr ⟨by rw [xPars_nil]; exact Set.empty_subset V, h⟩, ?_⟩
+    rintro (h | ⟨-, h⟩)
+    · exact absurd h xSoAt_nil
+    · exact h
+  | cons it rest ih =>
+    rw [List.cons_append, xSoAt_cons, xSoAt_cons, ih, xPars_cons it rest]
+    constructor
+    · rintro (h | ⟨hp, h | ⟨hp', h⟩⟩)
+      · exact Or.inl (Or.inl h)
+      · exact Or.inl (Or.inr ⟨hp, h⟩)
+      · exact Or.inr ⟨Set.union_subset hp hp', h⟩
+    · rintro ((h | ⟨hp, h⟩) | ⟨hp, h⟩)
+      · exact Or.inl h
+      · exact Or.inr ⟨hp, Or.inl h⟩
+      · exact Or.inr ⟨(Set.union_subset_iff.mp hp).1,
+          Or.inr ⟨(Set.union_subset_iff.mp hp).2, h⟩⟩
+
+/-- The splitting form: the item that fixes `p`'s recipe, in a prefix publishing only into `V`. -/
+theorem xSoAt_of_dec {Γ₁ : XSystem S α ι} {it : XItem S α ι} {Γ₂ : XSystem S α ι}
+    (hso : XItem.soVar it = some p) (hp : xPars Γ₁ ⊆ V) : XSoAt V p (Γ₁ ++ it :: Γ₂) :=
+  xSoAt_append.mpr (Or.inr ⟨hp, xSoAt_cons.mpr (Or.inl hso)⟩)
+
+/-- And back. -/
+theorem xSoAt_dec : ∀ {Γ : XSystem S α ι}, XSoAt V p Γ →
+    ∃ (Γ₁ : XSystem S α ι) (it : XItem S α ι) (Γ₂ : XSystem S α ι),
+      Γ = Γ₁ ++ it :: Γ₂ ∧ XItem.soVar it = some p ∧ xPars Γ₁ ⊆ V
+  | [], h => absurd h xSoAt_nil
+  | it :: rest, h => by
+    rcases xSoAt_cons.mp h with h1 | ⟨hp, h2⟩
+    · exact ⟨[], it, rest, rfl, h1, by rw [xPars_nil]; exact Set.empty_subset V⟩
+    · obtain ⟨Γ₁, jt, Γ₂, hdec, hso, hp'⟩ := xSoAt_dec h2
+      exact ⟨it :: Γ₁, jt, Γ₂, by rw [hdec]; rfl, hso, by
+        rw [xPars_cons it Γ₁]; exact Set.union_subset hp hp'⟩
+
+/-- **What every rule preserves**: each recipe the system fixes is still fixed, at a position that
+publishes no more parameters than before. -/
+def XKeepsSo (Γ Γ' : XSystem S α ι) : Prop :=
+  ∀ (V : Set (Sigma α)) (p : Sigma α), XSoAt V p Γ → XSoAt V p Γ'
+
+theorem xKeepsSo_rfl (Γ : XSystem S α ι) : XKeepsSo Γ Γ := fun _ _ h => h
+
+theorem XKeepsSo.trans {Γ Γ' Γ'' : XSystem S α ι} (h : XKeepsSo Γ Γ') (h' : XKeepsSo Γ' Γ'') :
+    XKeepsSo Γ Γ'' := fun V q hq => h' V q (h V q hq)
+
+/-- A block appended at the end changes no position. -/
+theorem xKeepsSo_tail (Γ Θ : XSystem S α ι) : XKeepsSo Γ (Γ ++ Θ) :=
+  fun _ _ h => xSoAt_append.mpr (Or.inl h)
+
+/-- A segment replaced by one that fixes the same recipes and publishes no more. -/
+theorem XKeepsSo.middle {C C' : XSystem S α ι} (h : XKeepsSo C C') (hp : xPars C' ⊆ xPars C)
+    (Δ₁ Δ₂ : XSystem S α ι) : XKeepsSo (Δ₁ ++ C ++ Δ₂) (Δ₁ ++ C' ++ Δ₂) := by
+  intro V q hq
+  rcases xSoAt_append.mp hq with h1 | ⟨hpars, h2⟩
+  · rcases xSoAt_append.mp h1 with h1' | ⟨hpars', h2'⟩
+    · exact xSoAt_append.mpr (Or.inl (xSoAt_append.mpr (Or.inl h1')))
+    · exact xSoAt_append.mpr (Or.inl (xSoAt_append.mpr (Or.inr ⟨hpars', h V q h2'⟩)))
+  · rw [xPars_append] at hpars
+    refine xSoAt_append.mpr (Or.inr ⟨?_, h2⟩)
+    rw [xPars_append]
+    exact Set.union_subset (Set.union_subset_iff.mp hpars).1
+      (hp.trans (Set.union_subset_iff.mp hpars).2)
+
+/-- One item replaced by one that fixes the same recipe. -/
+theorem xKeepsSo_one {it jt : XItem S α ι} (h : XItem.soVar jt = XItem.soVar it) :
+    XKeepsSo [it] [jt] := by
+  intro V q hq
+  rcases xSoAt_cons.mp hq with h1 | ⟨-, h2⟩
+  · exact xSoAt_cons.mpr (Or.inl (by rw [h, h1]))
+  · exact absurd h2 xSoAt_nil
+
+/-- A segment that fixes no recipe may be replaced by anything. -/
+theorem xKeepsSo_of_soVar_none {C C' : XSystem S α ι} (h : ∀ it ∈ C, XItem.soVar it = none) :
+    XKeepsSo C C' := by
+  intro V q hq
+  obtain ⟨Γ₁, it, Γ₂, hdec, hit, -⟩ := xSoAt_dec hq
+  rw [h it (by rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..))] at hit
+  exact absurd hit (by simp)
+
+/-- A pointwise change of the items, each keeping its recipe and its parameter. -/
+theorem xKeepsSo_forall₂ {P : XItem S α ι → XItem S α ι → Prop}
+    (hso : ∀ it jt : XItem S α ι, P it jt → XItem.soVar jt = XItem.soVar it)
+    (hpar : ∀ it jt : XItem S α ι, P it jt → XItem.par jt = XItem.par it) :
+    ∀ {Γ Γ' : XSystem S α ι}, List.Forall₂ P Γ Γ' → XKeepsSo Γ Γ'
+  | _, _, .nil => xKeepsSo_rfl _
+  | _, _, .cons hhd htl => by
+    intro V q hq
+    rcases xSoAt_cons.mp hq with h1 | ⟨h2, h3⟩
+    · exact xSoAt_cons.mpr (Or.inl (by rw [hso _ _ hhd, h1]))
+    · exact xSoAt_cons.mpr (Or.inr ⟨by rwa [xPars_one_congr (hpar _ _ hhd)],
+        xKeepsSo_forall₂ hso hpar htl V q h3⟩)
+
+/-- The same, for a map. -/
+theorem xKeepsSo_map {g : XItem S α ι → XItem S α ι}
+    (hso : ∀ it : XItem S α ι, XItem.soVar (g it) = XItem.soVar it)
+    (hpar : ∀ it : XItem S α ι, XItem.par (g it) = XItem.par it) :
+    ∀ Γ : XSystem S α ι, XKeepsSo Γ (Γ.map g)
+  | [] => fun _ _ h => absurd h xSoAt_nil
+  | it :: rest => by
+    intro V q hq
+    rcases xSoAt_cons.mp hq with h1 | ⟨h2, h3⟩
+    · exact xSoAt_cons.mpr (Or.inl (by rw [hso it, h1]))
+    · exact xSoAt_cons.mpr (Or.inr ⟨by rwa [xPars_one_congr (hpar it)],
+        xKeepsSo_map hso hpar rest V q h3⟩)
+
+/-- Items that publish nothing publish no more than any others. -/
+theorem xPars_subset_of_par_none {C C' : XSystem S α ι} (h : ∀ it ∈ C', XItem.par it = none) :
+    xPars C' ⊆ xPars C := by
+  rw [xPars_eq_empty h]
+  exact Set.empty_subset _
+
+/-- A block inserted in the middle, publishing nothing, keeps every position. -/
+theorem xKeepsSo_insert {Δ : XSystem S α ι} (h : ∀ it ∈ Δ, XItem.par it = none)
+    (Δ₁ Δ₂ : XSystem S α ι) : XKeepsSo (Δ₁ ++ Δ₂) (Δ₁ ++ Δ ++ Δ₂) := by
+  have h2 := XKeepsSo.middle (C := ([] : XSystem S α ι)) (C' := Δ)
+    (xKeepsSo_of_soVar_none (by simp)) (xPars_subset_of_par_none h) Δ₁ Δ₂
+  simpa using h2
+
+theorem xKeepsSo_substFo (μ : Subst S α α) (Γ : XSystem S α ι) : XKeepsSo Γ (xSubstFo μ Γ) :=
+  xKeepsSo_map (XItem.soVar_substFo μ) (XItem.par_substFo μ) Γ
+
+theorem xKeepsSo_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) : XKeepsSo Γ (xSubstSo ρ Γ) :=
+  xKeepsSo_map (XItem.soVar_substSo ρ) (XItem.par_substSo ρ) Γ
+
+section Step
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **No rule moves a recipe to a position that publishes more.** Each rule replaces the constraint
+it resolves by the record of `σ` at the same place — `Imitate` after the constraints it inserts,
+which publish nothing — narrows or substitutes the items one by one, and appends. -/
+theorem xKeepsSo_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XTrans R Γ Γ') :
+    XKeepsSo Γ Γ' := by
+  cases h with
+  | pre hpre =>
+    cases hpre with
+    | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+      have h2 := (XKeepsSo.middle (C := [XItem.ded X₂ t])
+        (C' := [XItem.solSo X₂ (Term.var X₁)]) (xKeepsSo_one rfl) (by simp)
+        (Γ₁ ++ XItem.ded X₁ t :: Γ₂) Γ₃).trans
+        (xKeepsSo_substSo (oneSubst X₂ (Term.var X₁)) _)
+      simpa using h2
+    | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+      have hmid : XKeepsSo [XItem.ded X (fun j => Term.app f hf fun i => ts i j)]
+          ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            [XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))]) := by
+        intro V q hq
+        rcases xSoAt_cons.mp hq with h1 | ⟨-, h2⟩
+        · exact xSoAt_append.mpr (Or.inr ⟨by simp, xSoAt_cons.mpr (Or.inl h1)⟩)
+        · exact absurd h2 xSoAt_nil
+      have h2 := (XKeepsSo.middle hmid (by simp) Γ₁ Γ₂).trans
+        (xKeepsSo_substSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) _)
+      simpa using h2
+    | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
+      have h2 := (((XKeepsSo.middle
+        (C := [XItem.ded X (fun j => Term.app f hf fun i => ts i j)])
+        (C' := [XItem.solSo X M]) (xKeepsSo_one rfl) (by simp) Γ₁ Γ₂).trans
+        (xKeepsSo_substSo (oneSubst X M) _)).trans (xKeepsSo_substFo μ _)).trans
+        (xKeepsSo_tail _ (xRecordsFo xs μ))
+      simpa using h2
+  | main hmain =>
+    cases hmain with
+    | @narrowing Γ Γ' ρ l μ xs hR hl hrvars hunif hnar hμ hsupp hxs hnorm hnd hfresh =>
+      exact (((xKeepsSo_forall₂ (fun _ _ h => XItem.soVar_narrows h)
+        (fun _ _ h => XItem.par_narrows h) hnar).trans
+        (xKeepsSo_tail Γ' (xNorms ρ))).trans (xKeepsSo_substFo μ _)).trans
+        (xKeepsSo_tail _ (xRecordsFo xs μ))
+    | @constrain Γ₁ Γ₂ τ u v μ xs hunif hμ hsupp hxs hnd hfresh =>
+      have hmid : XKeepsSo [XItem.eq u v] ([] : XSystem S α ι) :=
+        xKeepsSo_of_soVar_none (by
+          intro it hit
+          rw [List.mem_singleton] at hit
+          subst hit
+          rfl)
+      have h2 := (((XKeepsSo.middle hmid (by simp) Γ₁ Γ₂).trans
+        (xKeepsSo_tail _ [XItem.norm u])).trans (xKeepsSo_substFo μ _)).trans
+        (xKeepsSo_tail _ (xRecordsFo xs μ))
+      simpa using h2
+    | @relate Γ τ X₀ M₀ t₀ hrule hX₀ =>
+      exact xKeepsSo_tail _ _
+    | @discard Γ₁ Γ₂ τ M N t hded hN =>
+      have hmid : XKeepsSo [XItem.know M t] [XItem.eqn [] N M] :=
+        xKeepsSo_of_soVar_none (by
+          intro it hit
+          rw [List.mem_singleton] at hit
+          subst hit
+          rfl)
+      have h2 := XKeepsSo.middle hmid (xPars_subset_of_par_none (by
+        intro it hit
+        rw [List.mem_singleton] at hit
+        subst hit
+        rfl)) Γ₁ Γ₂
+      simpa using h2
+    | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
+        hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh =>
+      exact ((xKeepsSo_insert (par_block₁_eq_none d Ys rcp rcp') _ _).trans
+        (xKeepsSo_substFo _ _)).trans (xKeepsSo_tail _ _)
+    | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
+        hleg hcovls hYnew hYinj hxsnd hxsfresh =>
+      exact ((xKeepsSo_insert (par_block₂_eq_none d Ys rcp ctx') _ _).trans
+        (xKeepsSo_substFo _ _)).trans (xKeepsSo_tail _ _)
+
+/-- **So a derivation never does.** -/
+theorem xKeepsSo_of_derivation {R : Rules S α} {Γ Γ' : XSystem S α ι}
+    (hder : XTransStar R Γ Γ') : XKeepsSo Γ Γ' := by
+  induction hder with
+  | refl => exact xKeepsSo_rfl _
+  | tail _ hstep ih => exact ih.trans (xKeepsSo_of_step hstep)
+
+end Step
+
+/-! ### The recipes of a satisfying pair -/
+
+section Recipes
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The recipe a pair gives a variable is legal at the variable's own position**: a constraint
+says so outright, and a record of `σ` says its recipe is legal there, whose own variables are
+constraints that come before. -/
+theorem xRecipe_of_soVar (hwf : XSysWF Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R weak rc lv Γ)
+    {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι} {p : Sigma α} (hdec : Γ = Γ₁ ++ it :: Γ₂)
+    (hso : XItem.soVar it = some p) : XRecipe Γ₁ (rc p.1 p.2) := by
+  subst hdec
+  have hrun : XRunsFrom E R weak rc lv (Γ₁ ++ it :: Γ₂) [] Γ₁ :=
+    ((XRunsFrom_append (Γ₁ ++ it :: Γ₂) [] Γ₁ (it :: Γ₂)).mp hsat).1
+  have hrc₁ : RcOk rc Γ₁ := RcOk.mono (by rw [xPars_append]; exact Set.subset_union_left) hrc
+  have hok := hsat.ok_of_eq (Θ := Γ₁) (it := it) (Θ' := Γ₂) rfl
+  cases it with
+  | ded X t =>
+    rw [XItem.soVar, Option.some.injEq] at hso
+    subst hso
+    exact hok.1
+  | solSo X M =>
+    rw [XItem.soVar, Option.some.injEq] at hso
+    subst hso
+    have hM : XRecipeOpen Γ₁ M := (hwf.at_pos (Γ₁ := Γ₁) (it := XItem.solSo X M) rfl).2.2
+    have heq : rc _ X = M.subst rc := hok
+    rw [heq]
+    exact xRecipe_subst hrc₁ hrun hM
+  | _ => exact absurd hso (by simp [XItem.soVar])
+
+/-- Read at a position the system publishes only `V` before. -/
+theorem recipeIn_of_xSoAt (hwf : XSysWF Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R weak rc lv Γ)
+    {V : Set (Sigma α)} {p : Sigma α} (h : XSoAt V p Γ) : RecipeIn V (rc p.1 p.2) := by
+  obtain ⟨Γ₁, it, Γ₂, hdec, hso, hp⟩ := xSoAt_dec h
+  exact RecipeIn.mono hp (xRecipe_of_soVar hwf hrc hsat hdec hso)
+
+end Recipes
+
+end Legal
+
+/-! ## The solution of the initial system
+
+The two halves of the chain meet here. `xSatBy_canonFrom` gives the resolved system its canonical
+pair; `sol_of_derivation'` turns that pair into a solution of the initial system, provided its
+recipes are legal at their initial positions — which is `XKeepsSo` — and provided the equations the
+derivation added are fresh for the initial frame — which is `frameFresh_of_wf`, applied to the
+canonical values, closed because every variable receives a constant.
+-/
+
+section Back
+
+variable [DecidableEq (Sigma α)]
+
+/-- Instantiating under a closed assignment gives a closed value. -/
+theorem varFinset_isubst {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hlv : ∀ (τ : S.Srt) (x : α τ) (i : ι), ((lv τ x) i).varFinset = ∅) {τ : S.Srt}
+    (t : Val S α ι τ) (i : ι) : ((Val.isubst lv t) i).varFinset = ∅ := by
+  rw [Val.isubst, Term.varFinset_subst]
+  refine Finset.eq_empty_iff_forall_notMem.mpr fun q hq => ?_
+  obtain ⟨r, -, hr⟩ := Finset.mem_biUnion.mp hq
+  rw [hlv r.1 r.2 i] at hr
+  exact absurd hr (by simp)
+
+/-- **The canonical assignment's values are closed.** A variable gets its own constant, or the value
+a record of `σ` gives it read under the assignment built so far, which brings in no variable. -/
+theorem varFinset_canonFrom : ∀ (Δ : XSystem S α ι) {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ},
+      (∀ (τ : S.Srt) (x : α τ) (i : ι), ((lv τ x) i).varFinset = ∅) →
+        ∀ (τ : S.Srt) (x : α τ) (i : ι), (((canonFrom rc lv Δ).2 τ x) i).varFinset = ∅
+  | [], _, _, hlv => hlv
+  | it :: rest, rc, lv, hlv => by
+    have hstep : canonFrom rc lv (it :: rest)
+        = canonFrom (canonStep (rc, lv) it).1 (canonStep (rc, lv) it).2 rest := by
+      simp [canonFrom, List.foldl_cons]
+    rw [hstep]
+    refine varFinset_canonFrom rest ?_
+    cases it with
+    | solFo y t =>
+      intro τ x i
+      rw [canonStep_solFo_snd]
+      by_cases hxy : (⟨τ, x⟩ : Sigma α) = ⟨_, y⟩
+      · rw [Sigma.mk.injEq] at hxy
+        obtain ⟨rfl, hxy'⟩ := hxy
+        rw [eq_of_heq hxy', updSubst_self]
+        exact varFinset_isubst hlv t i
+      · rw [updSubst_of_ne _ _ _ _ hxy]
+        exact hlv τ x i
+    | _ => exact hlv
+
+variable [Kinds S]
+
+/-- The values the canonical pair of a resolved system assigns are closed. -/
+theorem varFinset_canonFrom_freshConsts {E : Rules S α} {Γ : XSystem S α ι}
+    (hc : FreshConsts E Γ) (Δ : XSystem S α ι) (τ : S.Srt) (x : α τ) (i : ι) :
+    (((canonFrom hc.rc₀ hc.lv₀ Δ).2 τ x) i).varFinset = ∅ :=
+  varFinset_canonFrom Δ (fun _ _ _ => varFinset_constTerm _ _) τ x i
+
+/-- **The procedure's answer is correct.** A derivation from an intruder constraint system that
+reaches a resolved system says that system had a solution: §4.1.1 gives the reached system its
+canonical pair — Proposition 4.5(1), which applies because well-formedness and `σ` being a
+substitution hold all along a derivation — and Proposition 4.12 carries that pair back to the
+initial system. Its recipes are legal where the initial system asks them to be because no rule
+publishes a parameter in front of a constraint that did not already precede it (`XKeepsSo`), and the
+equations the derivation collected are fresh for the initial frame because the canonical values are
+closed (`frameFresh_of_wf`). -/
+theorem sol_of_resolved_derivation [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α}
+    {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι} (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f) (hwf₀ : SysWF Γ₀)
+    (hder : XTransStar R (ofCSystem Γ₀) Γ) (hres : XResolved E R Γ) (hc : FreshConsts E Γ) :
+    ∃ θ, Sol E Γ₀ θ := by
+  classical
+  have hwf := xSysWF_of_derivation hwf₀ hder
+  obtain ⟨hrc, hsat⟩ := xSatBy_canonFrom hRfree hwf (xSigmaOk_of_derivation hwf₀ hder) hres hc
+  refine ⟨(canonFrom hc.rc₀ hc.lv₀ Γ).1,
+    sol_of_derivation' hRE hwf₀ hder ?_ ?_ hrc hsat.weaken fun p _ => XEqv.refl _⟩
+  · intro Γ' Δ υ x hΓ₀
+    have hdec : ofCSystem Γ₀
+        = ofCSystem Γ' ++ XItem.ded x (fun _ => Term.var x) :: ofCSystem Δ := by
+      rw [hΓ₀]
+      simp [ofCSystem, ofItem]
+    have hat : XSoAt (csPars Γ') (⟨υ, x⟩ : Sigma α) (ofCSystem Γ₀) := by
+      rw [hdec]
+      exact xSoAt_of_dec rfl (by rw [xPars_ofCSystem])
+    have h1 : RecipeIn (csPars Γ') ((canonFrom hc.rc₀ hc.lv₀ Γ).1 υ x) :=
+      recipeIn_of_xSoAt hwf hrc hsat (xKeepsSo_of_derivation hder _ _ hat)
+    exact ⟨h1.1, h1.2⟩
+  · intro Zs hZs
+    exact frameFresh_of_wf hwf (xPars_of_derivation hder)
+      (varFinset_canonFrom_freshConsts hc Γ) hZs
+
+end Back
+
 end Procedure

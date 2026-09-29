@@ -556,19 +556,19 @@ theorem replaceConsts_isubst_lv₀ (hc : FreshConsts E Γ) {it : XItem S α ι} 
 
 variable [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)]
 
-/-- **Proposition 4.5(1): a resolved system is satisfiable.** Every variable gets its own fresh
-free public constant — a record of `σ` giving the variable it resolves the value it records — and
-each constraint is met by the constant of the variable it deduces, a public term the attacker can
-build. The disequality constraints survive because the constants are free and pairwise distinct,
-and the normalisation constraints because no rule mentions them. -/
-theorem xSatisfiable_of_resolved {Y : Set (Sigma α)}
+/-- **The canonical pair of §4.1.1's proof satisfies a resolved system.** Every variable gets its
+own fresh free public constant — a record of `σ` giving the variable it resolves the value it
+records — and each constraint is met by the constant of the variable it deduces, a public term the
+attacker can build. The disequality constraints survive because the constants are free and pairwise
+distinct, and the normalisation constraints because no rule mentions them. The pair is named rather
+than quantified away, because the second half of the correctness chain reads its recipes. -/
+theorem xSatBy_canonFrom
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hwf : XSysWF Γ) (hσ : XSigmaOk Γ) (hres : XResolved E R Γ) (hc : FreshConsts E Γ) :
-    XSatisfiable E R Y Γ := by
+    RcOk (canonFrom hc.rc₀ hc.lv₀ Γ).1 Γ ∧
+      XSatBy E R false (canonFrom hc.rc₀ hc.lv₀ Γ).1 (canonFrom hc.rc₀ hc.lv₀ Γ).2 Γ := by
   classical
-  rw [xSatisfiable_iff]
-  refine ⟨(canonFrom hc.rc₀ hc.lv₀ Γ).1, (canonFrom hc.rc₀ hc.lv₀ Γ).2, fun p hp => ?_,
-    XRunsFrom.of_forall fun Θ it Θ' hdec => ?_⟩
+  refine ⟨fun p hp => ?_, XRunsFrom.of_forall fun Θ it Θ' hdec => ?_⟩
   · rw [canonFrom_rc_of_not_mem (hwf.not_mem_xSolvedSo hp), hc.rc₀_of_mem hp]
   subst hdec
   have hit : it ∈ Θ ++ it :: Θ' := List.mem_append_right _ (List.mem_cons_self ..)
@@ -656,6 +656,15 @@ theorem xSatisfiable_of_resolved {Y : Set (Sigma α)}
       rw [hsplit, canonFrom_rc_of_not_mem hnot, canonStep_solSo_fst, updT_self,
         subst_canonFrom hσ hc hit (fun _ h => h) hΘ]
     exact hgoal
+
+/-- **Proposition 4.5(1): a resolved system is satisfiable.** -/
+theorem xSatisfiable_of_resolved {Y : Set (Sigma α)}
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hwf : XSysWF Γ) (hσ : XSigmaOk Γ) (hres : XResolved E R Γ) (hc : FreshConsts E Γ) :
+    XSatisfiable E R Y Γ :=
+  (xSatisfiable_iff E R Y Γ).mpr
+    ⟨_, _, (xSatBy_canonFrom hRfree hwf hσ hres hc).1,
+      (xSatBy_canonFrom hRfree hwf hσ hres hc).2⟩
 
 end Main
 
