@@ -917,6 +917,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    only the *inclusions* of `lem:rfun`, so nothing downstream waits on the counting arguments, and
    the debt is one statement rather than a detour.
 
+   One note on the text: §4.4 defines the relation by "`t →*_R ⪰_st t'` ss'il existe `t''` tel que
+   `t' →*_R t''` et `t' ∈ st(t'')`", where the first condition must be `t →*_R t''` — otherwise the
+   relation is not the one the proof uses, and is not a preorder.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
