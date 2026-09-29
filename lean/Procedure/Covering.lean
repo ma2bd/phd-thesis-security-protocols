@@ -1330,4 +1330,60 @@ theorem xStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
 
 end Project
 
+/-! ## Constrain
+
+The rule drops an equation, adds a normalisation condition, substitutes the values and records the
+unifier — four steps the layers above already cover. -/
+
+section Constrain
+
+variable [DecidableEq (Sigma α)]
+
+/-- Dropping an item that publishes nothing and introduces nothing keeps a system stratified: it is
+not an item any constraint covers at, and it moves no level. -/
+theorem xStrat_remove {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι} (h : XStrat (Γ₁ ++ it :: Γ₂))
+    (hpar : XItem.par it = none) (hded : XItem.dedVar it = none) : XStrat (Γ₁ ++ Γ₂) := by
+  have hparlev : ∀ q : Sigma α, parLevel (Γ₁ ++ Γ₂) q = parLevel (Γ₁ ++ it :: Γ₂) q := by
+    intro q
+    rw [parLevel, parLevel, parLevel?_insert hpar Γ₁ Γ₂ q]
+  have hmono : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ},
+      XRuleOk (Γ₁ ++ it :: Γ₂) M t → XRuleOk (Γ₁ ++ Γ₂) M t := by
+    intro τ M t hr
+    refine xRuleOk_mono hr ?_ ?_ ?_ (le_of_eq (Finset.sup_congr rfl fun q _ => (hparlev q).symm))
+    · have h1 : xPars (Γ₁ ++ [it] ++ Γ₂) = xPars (Γ₁ ++ Γ₂) :=
+        xPars_insert (by simpa using hpar)
+      rw [show Γ₁ ++ it :: Γ₂ = Γ₁ ++ [it] ++ Γ₂ by simp, h1]
+    · intro p x hc
+      obtain ⟨jt, hjt, hd, hx⟩ := hc
+      rcases List.mem_append.mp hjt with hj | hj
+      · exact ⟨jt, List.mem_append_left _ hj, hd, hx⟩
+      · rcases List.mem_cons.mp hj with rfl | hj
+        · exact absurd (hded.symm.trans hd) (by simp)
+        · exact ⟨jt, List.mem_append_right _ hj, hd, hx⟩
+    · intro q _
+      rw [dedLevel, dedLevel, dedLevel?_insert hpar (by rw [hded]; simp) Γ₁ Γ₂]
+  intro jt hjt
+  have hold : jt ∈ Γ₁ ++ it :: Γ₂ := by
+    rcases List.mem_append.mp hjt with hj | hj
+    · exact List.mem_append_left _ hj
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+  cases jt with
+  | pub w t => exact hmono (h _ hold)
+  | know M t => exact hmono (h _ hold)
+  | _ => trivial
+
+/-- **Constrain keeps a system stratified.** -/
+theorem xStrat_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)} (h : XStrat (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    XStrat (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  have h1 : XStrat (Γ₁ ++ Γ₂) := xStrat_remove h rfl rfl
+  have h2 : XStrat (Γ₁ ++ Γ₂ ++ [XItem.norm u]) := h1.append fun jt hjt => by
+    obtain rfl : jt = XItem.norm u := by simpa using hjt
+    trivial
+  refine (h2.substFo μ).append fun jt hjt => ?_
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+  trivial
+
+end Constrain
+
 end Procedure
