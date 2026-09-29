@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-two files, ~22,300 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-two files, ~22,500 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -315,9 +315,12 @@ touch lies below the recipe of any rule whose value held the redex. Its two prem
 conventions again (finding 37): the rewrite rule's own variables are fresh for the system, and the
 unifier creates no variables.
 
-What is left of stage 4: **the capstone for both propositions** — the induction over a standard
-derivation's phases, which is now pure bookkeeping, the `d.ls ≠ []` premise having gone with
-finding 41; the **third part of Corollary 4.27** (the `k₁`/`Φ₁` refinement,
+**And both propositions now stand on a standard derivation** (`xTotStrat_of_stdStar`): phase by
+phase, with an initial system having no environment rule but its own parameters and no equation at
+all, every pre-resolved system a standard derivation reaches has all its rules and all its equations
+totally stratified. That is §4.3.5 complete, and with it §4.3 — the invariants §4.4 is written on.
+
+What is left of stage 4: the **third part of Corollary 4.27** (the `k₁`/`Φ₁` refinement,
 which says *which* rules a constraint's deduction can have used — a statement about solutions, so it
 belongs with §4.4's measure, as the corresponding parts of Corollaries 4.25 and 4.26 do);
 **Lemma 4.20's second half**; and the **`XMarked` preservation**. The rest can be stated in the
