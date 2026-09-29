@@ -400,4 +400,49 @@ theorem xTotStratSys_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α �
 
 end MainRules
 
+/-! ## What a deduction's recipe is made of
+
+The `Context-1` case of Proposition 4.26 rests on a step the thesis takes as evident: a deduction
+`M ⊩_{Φ,π} t` writes `M` as a public context over the recipes of the rules it uses and the variables
+of the constraints it uses, and `t` as the same context over their values. Read on the variables —
+which is all the proof uses — it is a short induction on the deduction. -/
+
+section Ded
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+
+/-- **Every variable of a deduction's recipe** is a variable of the recipe of a rule it uses — whose
+variables are among the recipe's own — or the variable of a constraint it uses, whose value the
+deduced value contains. -/
+theorem varFinset_of_xDed :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
+      ∀ p ∈ M.varFinset,
+        (∃ (υ : S.Srt) (N : Term S α υ) (s : Val S α ι υ), XRule Γ N s ∧ p ∈ N.varFinset ∧
+            N.varFinset ⊆ M.varFinset) ∨
+          ∃ s : Val S α ι p.1, XItem.ded p.2 s ∈ Γ ∧ Val.vars s ⊆ Val.vars t := by
+  intro τ M t h
+  induction h with
+  | @fact υ N u hmem =>
+    intro p hp
+    rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hw⟩ | hk | ⟨X, rfl, hX⟩
+    · exact Or.inl ⟨υ, Term.var w, u, Or.inl ⟨w, rfl, hw⟩, hp, subset_rfl⟩
+    · exact Or.inl ⟨υ, N, u, Or.inr hk, hp, subset_rfl⟩
+    · refine Or.inr ?_
+      rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact ⟨u, hX, subset_rfl⟩
+  | @app υ f hf hpub Ms ts hded ih =>
+    intro p hp
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hp⟩ := hp
+    rcases ih i p hp with ⟨ω, N, s, hrule, hpN, hsub⟩ | ⟨s, hmem, hsub⟩
+    · refine Or.inl ⟨ω, N, s, hrule, hpN, fun q hq => ?_⟩
+      rw [Term.varFinset_app, Finset.mem_biUnion]
+      exact ⟨i, Finset.mem_univ i, hsub hq⟩
+    · refine Or.inr ⟨s, hmem, fun q hq => ?_⟩
+      rw [Val.vars_app]
+      exact Set.mem_iUnion.mpr ⟨i, hsub hq⟩
+
+end Ded
+
 end Procedure
