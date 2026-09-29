@@ -124,6 +124,17 @@ theorem maxpar_le_subst_of_holeIn {β : S.Srt → Type} {θ : Subst S β α} {q 
     rw [Term.subst_app, maxpar_app]
     exact Finset.le_sup (f := fun j => maxpar Γ ((Ms j).subst θ)) (Finset.mem_univ i)
 
+/-- **A variable of an instantiated context comes from one of its holes.** -/
+theorem exists_holeIn_of_mem_varFinset {β : S.Srt → Type} {θ : Subst S β α} {p : Sigma α} :
+    ∀ {τ : S.Srt} (M : Term S β τ), p ∈ (M.subst θ).varFinset →
+      ∃ q : Sigma β, HoleIn q M ∧ p ∈ (θ q.1 q.2).varFinset
+  | _, .var x, h => ⟨⟨_, x⟩, rfl, h⟩
+  | _, .app f hf Ms, h => by
+    rw [Term.subst_app, Term.varFinset_app, Finset.mem_biUnion] at h
+    obtain ⟨i, -, h⟩ := h
+    obtain ⟨q, hq, hp⟩ := exists_holeIn_of_mem_varFinset (Ms i) h
+    exact ⟨q, ⟨i, hq⟩, hp⟩
+
 /-- **And a bound on every hole's image bounds the instantiated context** — a context with no hole
 being ground, which is where the bound has to be positive. -/
 theorem maxar_subst_lt_of_holes {β : S.Srt → Type} {θ : Subst S β α} {B : ℕ} (hB : 0 < B) :
@@ -233,6 +244,53 @@ section Keeps
 variable {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
 
 variable [DecidableEq (Sigma α)]
+
+/-- The condition reads only the two levels, so it travels along a rule that moves neither. -/
+theorem xTotStratEqn_congr (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
+    (hded : ∀ p : Sigma α, dedLevel Γ' p = dedLevel Γ p) {Zs : List (Sigma α)} {τ : S.Srt}
+    {M N : Term S α τ} (h : XTotStratEqn Γ Zs M N) : XTotStratEqn Γ' Zs M N := by
+  intro p hp hpZ
+  have h1 : maxpar Γ' M = maxpar Γ M := Finset.sup_congr rfl fun q _ => hpar q
+  have h2 : maxpar Γ' N = maxpar Γ N := Finset.sup_congr rfl fun q _ => hpar q
+  rw [hded p, h1, h2]
+  exact h p hp hpZ
+
+/-- **The one equation left out is totally stratified too**, and then every equation of the system
+is. -/
+theorem xTotStratEqns_of_but {τ₀ : S.Srt} {Zs₀ : List (Sigma α)} {M₀ N₀ : Term S α τ₀}
+    (htot : XTotStratEqnsBut Γ (some ⟨τ₀, Zs₀, M₀, N₀⟩)) (h₀ : XTotStratEqn Γ Zs₀ M₀ N₀) :
+    XTotStratEqns Γ := by
+  classical
+  intro it hit
+  by_cases hc : XItem.eqnData it
+      = some (⟨τ₀, Zs₀, M₀, N₀⟩ : (τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)
+  · cases it with
+    | eqn Zs M N =>
+      have hc' : (⟨_, Zs, M, N⟩ : (τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)
+          = ⟨τ₀, Zs₀, M₀, N₀⟩ := Option.some.inj hc
+      rw [Sigma.mk.injEq] at hc'
+      obtain ⟨rfl, hrest⟩ := hc'
+      have hrest' : (Zs, M, N) = (Zs₀, M₀, N₀) := eq_of_heq hrest
+      rw [Prod.mk.injEq, Prod.mk.injEq] at hrest'
+      obtain ⟨rfl, rfl, rfl⟩ := hrest'
+      exact h₀
+    | _ => exact absurd hc (by simp [XItem.eqnData])
+  · exact htot it hit hc
+
+/-- **Proposition 4.29's `Discard` case**, which needs no phase: a variable of the smaller recipe is
+one of the rule's, whose total stratification bounds it, or `N ⪯ M` bounds it outright. -/
+theorem xTotStratEqn_of_prec {τ : S.Srt} {M N : Term S α τ} (hprec : XPrec Γ N M)
+    (htotM : XTotStrat Γ M) : XTotStratEqn Γ [] N M := by
+  intro p hp _
+  have h5 : maxpar Γ M ≤ max (maxpar Γ N) (maxpar Γ M) := le_max_right _ _
+  rw [XTotStrat] at htotM
+  rcases Finset.mem_union.mp hp with hp | hp
+  · rcases hprec.2 p hp with hin | hlt
+    · have h1 : dedLevel Γ p ≤ maxar Γ M := dedLevel_le_maxar hin
+      omega
+    · omega
+  · have h1 : dedLevel Γ p ≤ maxar Γ M := dedLevel_le_maxar hp
+    omega
 
 /-- Excusing nothing is the condition on every equation. -/
 theorem xTotStratEqns_of_none (h : XTotStratEqnsBut Γ none) : XTotStratEqns Γ := by
@@ -869,6 +927,24 @@ theorem xTotStratEqnsBut_discard {τ : S.Srt} {M N : Term S α τ} {t : Val S α
       rfl
     · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
 
+/-- **Proposition 4.29 for `Discard`**: every equation of the system it produces is totally
+stratified, the one it creates included. -/
+theorem xTotStratEqns_discard {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+    {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ XItem.know M t :: Γ₂))
+    (hwf' : XSysWF (Γ₁ ++ XItem.eqn [] N M :: Γ₂))
+    (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M)
+    (htot : XTotStratSys (Γ₁ ++ XItem.know M t :: Γ₂))
+    (htote : XTotStratEqns (Γ₁ ++ XItem.know M t :: Γ₂)) :
+    XTotStratEqns (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
+  refine xTotStratEqns_of_but (xTotStratEqnsBut_discard hwf hwf' htote) ?_
+  have hknow : XItem.know M t ∈ Γ₁ ++ XItem.know M t :: Γ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
+    (it' := XItem.eqn [] N M) rfl rfl
+  exact xTotStratEqn_congr
+    (fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hf) q)
+    (fun p => dedLevel_forall₂ hf p) (xTotStratEqn_of_prec hprec (htot _ hknow))
+
 /-- **Constrain** adds none: the equation it solves is a first-order one. -/
 theorem xTotStratEqns_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
     (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
@@ -1291,6 +1367,268 @@ theorem xTotStratSys_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Dec
       ⟨XItem.ded (Ys q) (fun _ => q.2), ?_, rfl⟩)
     refine List.mem_append_left _ (List.mem_append_right _ ?_)
     rw [Decomp.block₁]
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩))
+
+/-! ### The equations the `Relate` and `Context` rules record -/
+
+/-- **Proposition 4.29's `Relate` case**: the equation between the constraint the step opens and the
+recipe it matched is totally stratified once the phase has finished. The constraint's own recipe
+deduces the matched rule's value, so the heart of the `Context-1` case bounds its variables by the
+two recipes' parameters; a variable of the matched recipe is bounded by that rule's own total
+stratification. -/
+theorem xTotStratEqn_relate_of_carries {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} (hX₀ : XItem.ded X₀ t₀ ∈ Γ) (hrule₀ : XRule Γ M₀ t₀)
+    (hrule : XRuleTo Γ Γ' ρ ν) (hcar : XCarriesDed Γ Γ' ρ ν) (hwf' : XSysWF Γ')
+    (hpre' : XPreResolved Γ') (hstrat' : XStrat Γ') (htot' : XTotStratSys Γ') :
+    XTotStratEqn Γ' [] ((Term.var X₀ : Term S α τ).subst ρ) (M₀.subst ρ) := by
+  have hrule₀' : XRule Γ' (M₀.subst ρ) (Val.isubst (diag ν) t₀) := hrule _ _ hrule₀
+  have htot₀ : XTotStrat Γ' (M₀.subst ρ) := xTotStrat_of_xRule htot' hrule₀'
+  have hded' : XDed (xFactsSyn Γ') ((Term.var X₀ : Term S α τ).subst ρ)
+      (Val.isubst (diag ν) t₀) := hcar (xDed_of_ded hX₀)
+  intro p hp _
+  have h5 : maxpar Γ' (M₀.subst ρ)
+      ≤ max (maxpar Γ' ((Term.var X₀ : Term S α τ).subst ρ)) (maxpar Γ' (M₀.subst ρ)) :=
+    le_max_right _ _
+  rcases Finset.mem_union.mp hp with hp | hp
+  · exact dedLevel_lt_of_xDed hwf' hpre' hstrat' (subset_refl _)
+      (fun _ N u _ hknow => xTotStrat_of_xRule htot' (Or.inr hknow)) hrule₀' htot₀ hded'
+      subset_rfl hp
+  · have h1 : dedLevel Γ' p ≤ maxar Γ' (M₀.subst ρ) := dedLevel_le_maxar hp
+    rw [XTotStrat] at htot₀
+    omega
+
+/-- **Proposition 4.29's `Context` case**: the equation between the two readings of the
+decomposition is totally stratified once the phase has finished. Its free variables come from the
+`lᵢ` and the `yᵢ` holes, where the two readings agree and the rule's own hole bound applies; at the
+`z_j` the left reading keeps the variable the equation binds — the records of a pre-resolution phase
+leave an equation's binders alone — and the right one holds a closed public term. -/
+theorem xTotStratEqn_inst_of_carries {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hls : d.ls ≠ [])
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (Val.isubst (diag μ) (tv q.1 q.2)))
+    (hys : ∀ q ∈ d.ys, XItem.ded (Ys q) (Val.isubst (diag μ) (fun _ => q.2)) ∈ Γ)
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hzpub : ∀ q ∈ d.zs, (rcp' q.1 q.2).varFinset = ∅)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hav : SoAvoids ρ (d.binders Ys)) (hrule : XRuleTo Γ Γ' ρ ν) (hcar : XCarriesDed Γ Γ' ρ ν)
+    (hwf' : XSysWF Γ') (hpre' : XPreResolved Γ') (hstrat' : XStrat Γ')
+    (htot' : XTotStratBut Γ' (some ⟨τ₀, (d.ctx.subst rcp').subst ρ⟩)) :
+    XTotStratEqn Γ' (d.binders Ys) ((d.ctx.subst rcp).subst ρ) ((d.ctx.subst rcp').subst ρ) := by
+  classical
+  have hinstR : (d.ctx.subst rcp').subst ρ = d.ctx.subst fun υ m => (rcp' υ m).subst ρ :=
+    Term.subst_subst _ _ _
+  have hinstL : (d.ctx.subst rcp).subst ρ = d.ctx.subst fun υ m => (rcp υ m).subst ρ :=
+    Term.subst_subst _ _ _
+  rw [hinstR] at htot'
+  have hbound : ∀ {q : Sigma (Hole S α)}, q ∈ d.ls ++ d.ys →
+      maxar Γ' ((rcp' q.1 q.2).subst ρ)
+        < maxpar Γ' (d.ctx.subst fun υ m => (rcp' υ m).subst ρ) := fun {q} hq =>
+    maxar_lt_of_hole d hproper hls hrules hys hsame hfresh hunif (fun _ => rfl) hrule hcar hwf'
+      hpre' hstrat' htot' hq
+  have hbind : ∀ q ∈ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∈ d.binders Ys := fun q hq =>
+    List.mem_map.mpr ⟨q, hq, rfl⟩
+  rw [hinstR, hinstL]
+  intro p hp hpZ
+  have hmax : maxpar Γ' (d.ctx.subst fun υ m => (rcp' υ m).subst ρ)
+      ≤ max (maxpar Γ' (d.ctx.subst fun υ m => (rcp υ m).subst ρ))
+        (maxpar Γ' (d.ctx.subst fun υ m => (rcp' υ m).subst ρ)) := le_max_right _ _
+  rcases Finset.mem_union.mp hp with hp | hp
+  · -- a variable of the reading that keeps the bound variables
+    obtain ⟨q, hqhole, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
+    rcases List.mem_append.mp (d.mem_pars_of_holeIn hqhole) with hq' | hq'
+    · have heq : (rcp' q.1 q.2).subst ρ = (rcp q.1 q.2).subst ρ := by rw [hsame q hq']
+      have h1 : dedLevel Γ' p ≤ maxar Γ' ((rcp' q.1 q.2).subst ρ) := by
+        refine dedLevel_le_maxar ?_
+        rw [heq]
+        exact hpq
+      have h2 := hbound hq'
+      omega
+    · exfalso
+      rw [hfresh q (List.mem_append_right _ hq'), Term.subst_var,
+        hav.1 ⟨q.1, Ys q⟩ (hbind q hq'), Term.varFinset_var, Finset.mem_singleton] at hpq
+      exact hpZ (hpq ▸ hbind q hq')
+  · -- and a variable of the reading the step offers
+    obtain ⟨q, hqhole, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
+    rcases List.mem_append.mp (d.mem_pars_of_holeIn hqhole) with hq' | hq'
+    · have h1 : dedLevel Γ' p ≤ maxar Γ' ((rcp' q.1 q.2).subst ρ) := dedLevel_le_maxar hpq
+      have h2 := hbound hq'
+      omega
+    · exfalso
+      rw [Term.varFinset_subst, hzpub q hq'] at hpq
+      simp at hpq
+
+/-- **The same for `Context-2`**, whose two readings instantiate two contexts with the *same*
+recipes: every free variable comes from an `lᵢ` or a `yᵢ` hole of one of them, and the holes of the
+second are holes of the decomposition. -/
+theorem xTotStratEqn_inst₂_of_carries {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hls : d.ls ≠ [])
+    (hrules : ∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (Val.isubst (diag μ) (tv q.1 q.2)))
+    (hys : ∀ q ∈ d.ys, XItem.ded (Ys q) (Val.isubst (diag μ) (fun _ => q.2)) ∈ Γ)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (hav : SoAvoids ρ (d.binders Ys)) (hrule : XRuleTo Γ Γ' ρ ν) (hcar : XCarriesDed Γ Γ' ρ ν)
+    (hwf' : XSysWF Γ') (hpre' : XPreResolved Γ') (hstrat' : XStrat Γ')
+    (htot' : XTotStratBut Γ' (some ⟨τ₀, (d.ctx.subst rcp).subst ρ⟩)) :
+    XTotStratEqn Γ' (d.binders Ys) ((d.ctx.subst rcp).subst ρ) ((ctx'.subst rcp).subst ρ) := by
+  classical
+  have hinstL : (d.ctx.subst rcp).subst ρ = d.ctx.subst fun υ m => (rcp υ m).subst ρ :=
+    Term.subst_subst _ _ _
+  have hinstR : (ctx'.subst rcp).subst ρ = ctx'.subst fun υ m => (rcp υ m).subst ρ :=
+    Term.subst_subst _ _ _
+  rw [hinstL] at htot'
+  have hbound : ∀ {q : Sigma (Hole S α)}, q ∈ d.ls ++ d.ys →
+      maxar Γ' ((rcp q.1 q.2).subst ρ)
+        < maxpar Γ' (d.ctx.subst fun υ m => (rcp υ m).subst ρ) := fun {q} hq =>
+    maxar_lt_of_hole d hproper hls hrules hys (fun _ _ => rfl) hfresh hunif (fun _ => rfl) hrule
+      hcar hwf' hpre' hstrat' htot' hq
+  have hbind : ∀ q ∈ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∈ d.binders Ys := fun q hq =>
+    List.mem_map.mpr ⟨q, hq, rfl⟩
+  rw [hinstL, hinstR]
+  intro p hp hpZ
+  have hmax : maxpar Γ' (d.ctx.subst fun υ m => (rcp υ m).subst ρ)
+      ≤ max (maxpar Γ' (d.ctx.subst fun υ m => (rcp υ m).subst ρ))
+        (maxpar Γ' (ctx'.subst fun υ m => (rcp υ m).subst ρ)) := le_max_left _ _
+  have hcase : ∀ q : Sigma (Hole S α), q ∈ d.pars → p ∈ ((rcp q.1 q.2).subst ρ).varFinset →
+      dedLevel Γ' p < maxpar Γ' (d.ctx.subst fun υ m => (rcp υ m).subst ρ) := by
+    intro q hq hpq
+    rcases List.mem_append.mp hq with hq' | hq'
+    · have h1 : dedLevel Γ' p ≤ maxar Γ' ((rcp q.1 q.2).subst ρ) := dedLevel_le_maxar hpq
+      have h2 := hbound hq'
+      omega
+    · exfalso
+      rw [hfresh q (List.mem_append_right _ hq'), Term.subst_var,
+        hav.1 ⟨q.1, Ys q⟩ (hbind q hq'), Term.varFinset_var, Finset.mem_singleton] at hpq
+      exact hpZ (hpq ▸ hbind q hq')
+  rcases Finset.mem_union.mp hp with hp | hp
+  · obtain ⟨q, hqhole, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
+    have h1 := hcase q (d.mem_pars_of_holeIn hqhole) hpq
+    omega
+  · obtain ⟨q, hqhole, hpq⟩ := exists_holeIn_of_mem_varFinset ctx' hp
+    have h1 := hcase q (hvars' q hqhole) hpq
+    omega
+
+/-! ### Proposition 4.29, rule by rule
+
+With the phase in hand, the three rules that record an equation are closed: `Relate`'s constraint
+deduces the value of the rule it matched, and the `Context` rules' equation is the pair of readings
+of their decomposition. -/
+
+/-- **Proposition 4.29's `Relate` case**, on the whole system: after the pre-resolution phase that
+follows the step, every equation is totally stratified again. -/
+theorem xTotStratEqns_relate {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
+    {Γ Θ : XSystem S α ι} (hrule₀ : XRule Γ M₀ t₀) (hwf : XSysWF Γ) (htot : XTotStratSys Γ)
+    (htote : XTotStratEqns Γ)
+    (hwf₂ : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+    (hstrat₂ : XStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+    (hrun : XPreStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Θ)
+    (hpre : XPreResolved Θ) : XTotStratEqns Θ := by
+  obtain ⟨ρ, ν, hrule, hcar, -, -, htot'⟩ :=
+    xTotStratEqnsBut_of_preStar hwf₂ hstrat₂ hrun (xTotStratEqnsBut_relate hwf hwf₂ htote)
+  simp only [Option.map_some, eqnDataSubst] at htot'
+  refine xTotStratEqns_of_but htot' ?_
+  have hX₀ : XItem.ded X₀ t₀
+      ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  have hrule₀' : XRule (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+      M₀ t₀ := by
+    rcases hrule₀ with ⟨w, hw, hmem⟩ | hmem
+    · exact Or.inl ⟨w, hw, List.mem_append_left _ hmem⟩
+    · exact Or.inr (List.mem_append_left _ hmem)
+  exact xTotStratEqn_relate_of_carries hX₀ hrule₀' hrule hcar (xSysWF_of_preStar hwf₂ hrun) hpre
+    (xStrat_of_preStar hwf₂ hstrat₂ hrun)
+    (xTotStratSys_of_preStar hwf₂ hstrat₂ hrun (xTotStratSys_relate hwf hwf₂ htot))
+
+/-- **Proposition 4.29's `Context-1` case**, on the whole system. -/
+theorem xTotStratEqns_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Γ₁ Γ₂ Θ : XSystem S α ι} {xs : List (Sigma α)} (hls : d.ls ≠ [])
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hzpub : ∀ q ∈ d.zs, (rcp' q.1 q.2).varFinset = ∅)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+    (htote : XTotStratEqns (Γ₁ ++ Γ₂))
+    (hwf₂ : XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat₂ : XStrat (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+    (hrun : XPreStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Θ)
+    (hpre : XPreResolved Θ) : XTotStratEqns Θ := by
+  -- the rule the step derives is totally stratified in `Θ`, which is Proposition 4.28
+  have htotΘ : XTotStratSys Θ := xTotStratSys_context₁ d hproper hls hrules hsame hfresh hzpub
+    hunif hYnew hwf htot hwf₂ hstrat₂ hrun hpre
+  obtain ⟨ρ, ν, hrule, hcar, -, hav, htot'⟩ := xTotStratEqnsBut_of_preStar hwf₂ hstrat₂ hrun
+    (xTotStratEqnsBut_context₁ d hYnew hwf hwf₂ htote)
+  simp only [Option.map_some, eqnDataSubst] at htot'
+  refine xTotStratEqns_of_but htot' ?_
+  have hmemeqn : XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')
+      ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ := by
+    refine List.mem_append_left _ (List.mem_map.mpr
+      ⟨XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp'), ?_, rfl⟩)
+    refine List.mem_append_left _ (List.mem_append_right _ ?_)
+    rw [Decomp.block₁]
+    exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  refine xTotStratEqn_inst_of_carries d hproper hls (fun q hq => ?_) (fun q hq => ?_) hsame hfresh
+    hzpub hunif (hav _ ⟨τ₀, _, _, hmemeqn⟩) hrule hcar (xSysWF_of_preStar hwf₂ hrun) hpre
+    (xStrat_of_preStar hwf₂ hstrat₂ hrun) (fun it hit _ => htotΘ it hit)
+  · -- the rules the step reuses are rules of the system it produces
+    rcases hrules q hq with ⟨w, hw, hmem⟩ | hmem
+    · exact Or.inl ⟨w, hw, mem_substFo_insert hmem⟩
+    · exact Or.inr (mem_substFo_insert hmem)
+  · -- and its fresh constraints are constraints there
+    refine List.mem_append_left _ (List.mem_map.mpr
+      ⟨XItem.ded (Ys q) (fun _ => q.2), ?_, rfl⟩)
+    refine List.mem_append_left _ (List.mem_append_right _ ?_)
+    rw [Decomp.block₁]
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩))
+
+/-- **Proposition 4.29's `Context-2` case**, on the whole system. -/
+theorem xTotStratEqns_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Γ₁ Γ₂ Θ : XSystem S α ι} {xs : List (Sigma α)} (hls : d.ls ≠ [])
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2))
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+    (htote : XTotStratEqns (Γ₁ ++ Γ₂))
+    (hwf₂ : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat₂ : XStrat (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hrun : XPreStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) Θ)
+    (hpre : XPreResolved Θ) : XTotStratEqns Θ := by
+  have htotΘ : XTotStratSys Θ := xTotStratSys_of_preStar hwf₂ hstrat₂ hrun
+    (xTotStratSys_context₂ d hYnew hwf hwf₂ htot)
+  obtain ⟨ρ, ν, hrule, hcar, -, hav, htot'⟩ := xTotStratEqnsBut_of_preStar hwf₂ hstrat₂ hrun
+    (xTotStratEqnsBut_context₂ d hYnew hwf hwf₂ htote)
+  simp only [Option.map_some, eqnDataSubst] at htot'
+  refine xTotStratEqns_of_but htot' ?_
+  have hmemeqn : XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)
+      ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ := by
+    refine List.mem_append_left _ (List.mem_map.mpr
+      ⟨XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp), ?_, rfl⟩)
+    refine List.mem_append_left _ (List.mem_append_right _ ?_)
+    rw [Decomp.block₂]
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  refine xTotStratEqn_inst₂_of_carries d hproper hls (fun q hq => ?_) (fun q hq => ?_) hfresh
+    hunif hvars' (hav _ ⟨τ₀, _, _, hmemeqn⟩) hrule hcar (xSysWF_of_preStar hwf₂ hrun) hpre
+    (xStrat_of_preStar hwf₂ hstrat₂ hrun) (fun it hit _ => htotΘ it hit)
+  · rcases hrules q hq with ⟨w, hw, hmem⟩ | hmem
+    · exact Or.inl ⟨w, hw, mem_substFo_insert hmem⟩
+    · exact Or.inr (mem_substFo_insert hmem)
+  · refine List.mem_append_left _ (List.mem_map.mpr
+      ⟨XItem.ded (Ys q) (fun _ => q.2), ?_, rfl⟩)
+    refine List.mem_append_left _ (List.mem_append_right _ ?_)
+    rw [Decomp.block₂]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩))
 
 end Context
