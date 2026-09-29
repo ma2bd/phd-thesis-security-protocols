@@ -234,6 +234,13 @@ variable {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
 
 variable [DecidableEq (Sigma α)]
 
+/-- Excusing nothing is the condition on every equation. -/
+theorem xTotStratEqns_of_none (h : XTotStratEqnsBut Γ none) : XTotStratEqns Γ := by
+  intro it hit
+  cases it with
+  | eqn Zs M N => exact h _ hit (by simp [XItem.eqnData])
+  | _ => trivial
+
 variable [Kinds S]
 
 /-- A `pub` item is totally stratified by itself: it publishes a parameter, and a parameter is no
@@ -400,6 +407,30 @@ theorem xTotStratBut_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat
     rw [← heq]
     exact htot''
 
+/-- **What a main rule has to do for the equations**: every equation of the new system but the one
+the rule creates is an equation of the old one, its recipes unchanged — and then the levels do the
+rest. -/
+theorem xTotStratEqnsBut_of_created (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ')
+    {e : Option ((τ : S.Srt) × List (Sigma α) × Term S α τ × Term S α τ)}
+    (hfrom : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (M N : Term S α τ),
+      XItem.eqn Zs M N ∈ Γ' → XItem.eqnData (XItem.eqn Zs M N : XItem S α ι) ≠ e →
+        XItem.eqn Zs M N ∈ Γ)
+    (htot : XTotStratEqns Γ) : XTotStratEqnsBut Γ' e := by
+  intro it hit hne
+  cases it with
+  | eqn Zs M N =>
+    have hmem := hfrom Zs _ M N hit hne
+    have h := xTotStratEqn_subst hwf' hlev (xRecordOk_idSubst hwf hlev) (soAvoids_id Zs)
+      (fun p hp => ?_) (htot _ hmem)
+    · simp only [Term.subst_id] at h
+      exact h
+    · rcases Finset.mem_union.mp hp with hp | hp
+      · rcases (hwf.recipeIn_of_eqn hmem).1.2 (Finset.mem_coe.mpr hp) with (hr | hr) | hr
+        exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
+      · rcases (hwf.recipeIn_of_eqn hmem).2.2 (Finset.mem_coe.mpr hp) with (hr | hr) | hr
+        exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
+  | _ => trivial
+
 /-- **A pre-resolution step keeps all but the one equation totally stratified**, and provides the
 record and the unifier that carry its rules and its deductions along. -/
 theorem xTotStratEqnsBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
@@ -471,19 +502,21 @@ theorem mem_substFo_insert {Γ₁ Γ₂ Δ : XSystem S α ι} {xs : List (Sigma 
   · exact List.mem_append_left _ (List.mem_append_left _ h)
   · exact List.mem_append_right _ h
 
-variable [Kinds S] [DecidableEq (Sigma α)]
+variable [DecidableEq (Sigma α)]
 
-/-- Total stratification travels through a rule that substitutes no recipe. -/
-theorem xTotStratSys_of_id (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ')
-    (hknow : XKnowFrom Γ Γ' Term.idSubst) (htot : XTotStratSys Γ) : XTotStratSys Γ' :=
-  xTotStratSys_of_keeps hwf hwf' hlev (xRecordOk_idSubst hwf hlev) hknow htot
+/-- **The levels a rule that inserts a block leaves alone**: a block that publishes nothing moves no
+parameter, and if the constraints it introduces are fresh, no old constraint gains arity. This is
+what both `Context` rules, and `Relate` as the case `Γ₂ = []`, do to the levels. -/
+theorem xLevelsOk_block {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
+    (hfr : ∀ jt ∈ Δ, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂)) :
+    XLevelsOk (Γ₁ ++ Γ₂) (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) :=
+  ⟨fun q => parLevel_insert_substFo hpar q,
+    fun _ hp => le_of_eq (dedLevel_insert_substFo hpar hfr hp)⟩
 
-/-- **Relate** appends a constraint, an equation and a normalisation condition. -/
-theorem xTotStratSys_relate {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
-    (hwf : XSysWF Γ)
-    (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
-    (htot : XTotStratSys Γ) :
-    XTotStratSys (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+/-- **Relate** appends a constraint, an equation and a normalisation condition — none of them a
+parameter, and its constraint is fresh. -/
+theorem xLevelsOk_relate {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ} :
+    XLevelsOk Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
   have hpar : ∀ jt ∈ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
       XItem.par jt = none := by
     intro jt hjt
@@ -494,44 +527,25 @@ theorem xTotStratSys_relate {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t
       · rcases List.mem_cons.mp hjt with rfl | hjt
         · rfl
         · exact absurd hjt (by simp)
-  refine xTotStratSys_of_id hwf hwf' ⟨fun q => ?_, fun p hp => ?_⟩ (fun M t hmem => ?_) htot
-  · have h1 := parLevel_insert_block hpar Γ [] q
-    simpa using h1
-  · exact le_of_eq (dedLevel_append_of_mem Γ _ p hp)
-  · rcases List.mem_append.mp hmem with hj | hj
-    · exact ⟨M, t, hj, by rw [Term.subst_id]⟩
-    · rcases List.mem_cons.mp hj with heq | hj
-      · exact absurd heq (by simp)
-      · rcases List.mem_cons.mp hj with heq | hj
-        · exact absurd heq (by simp)
-        · rcases List.mem_cons.mp hj with heq | hj
-          · exact absurd heq (by simp)
-          · exact absurd hj (by simp)
+  refine ⟨fun q => ?_, fun p hp => le_of_eq (dedLevel_append_of_mem Γ _ p hp)⟩
+  have h1 := parLevel_insert_block hpar Γ [] q
+  simpa using h1
 
-/-- **Discard** replaces an environment rule by the equation between the two recipes. -/
-theorem xTotStratSys_discard {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
-    {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ XItem.know M t :: Γ₂))
-    (hwf' : XSysWF (Γ₁ ++ XItem.eqn [] N M :: Γ₂))
-    (htot : XTotStratSys (Γ₁ ++ XItem.know M t :: Γ₂)) :
-    XTotStratSys (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
+/-- **Discard** replaces one item by another that publishes nothing and binds nothing, so no level
+moves at all. -/
+theorem xLevelsOk_discard {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+    {Γ₁ Γ₂ : XSystem S α ι} :
+    XLevelsOk (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
   have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
     (it' := XItem.eqn [] N M) rfl rfl
-  refine xTotStratSys_of_id hwf hwf'
-    ⟨fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hf) q,
-      fun p _ => le_of_eq (dedLevel_forall₂ hf p)⟩ (fun M' t' hmem => ?_) htot
-  rcases List.mem_append.mp hmem with hj | hj
-  · exact ⟨M', t', List.mem_append_left _ hj, by rw [Term.subst_id]⟩
-  · rcases List.mem_cons.mp hj with heq | hj
-    · exact absurd heq (by simp)
-    · exact ⟨M', t', List.mem_append_right _ (List.mem_cons_of_mem _ hj), by rw [Term.subst_id]⟩
+  exact ⟨fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hf) q,
+    fun p _ => le_of_eq (dedLevel_forall₂ hf p)⟩
 
-/-- **Constrain** drops the equation it solves, adds a normalisation condition, substitutes the
-values and records the unifier. -/
-theorem xTotStratSys_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
-    (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
-    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
-    (htot : XTotStratSys (Γ₁ ++ XItem.eq u v :: Γ₂)) :
-    XTotStratSys (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+/-- **Constrain** drops the equation it solves and appends a normalisation condition, then
+substitutes the values: no parameter moves and no constraint gains arity. -/
+theorem xLevelsOk_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι} :
+    XLevelsOk (Γ₁ ++ XItem.eq u v :: Γ₂)
+      (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   have hnorm : ∀ jt ∈ [XItem.norm (ι := ι) u], XItem.par jt = none := by
     intro jt hjt
     obtain rfl : jt = XItem.norm u := by simpa using hjt
@@ -541,7 +555,7 @@ theorem xTotStratSys_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ 
     intro p jt hjt
     obtain rfl : jt = XItem.norm u := by simpa using hjt
     exact ⟨rfl, by simp [XItem.dedVar]⟩
-  refine xTotStratSys_of_id hwf hwf' ⟨fun q => ?_, fun p hp => ?_⟩ (fun M t hmem => ?_) htot
+  refine ⟨fun q => ?_, fun p hp => ?_⟩
   · -- the levels of the parameters are those of the old system
     have h1 : parLevel (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) q
         = parLevel (Γ₁ ++ Γ₂ ++ [XItem.norm u]) q := by
@@ -579,6 +593,95 @@ theorem xTotStratSys_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ 
       rw [dedLevel, dedLevel, dedLevel?_insert (it := XItem.eq u v) (by simp [XItem.par])
         (by simp [XItem.dedVar]) Γ₁ Γ₂]
     rw [h1, h3, h5]
+
+/-- **Narrowing** replaces a term inside the values, appends the normalisation conditions and
+substitutes: the two selectors the levels are read off do not move. -/
+theorem xLevelsOk_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') :
+    XLevelsOk Γ (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
+  have hNpar : ∀ jt ∈ xNorms (ι := ι) ρ₀, XItem.par jt = none := by
+    intro jt hjt
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    rfl
+  have hNded : ∀ (p : Sigma α), ∀ jt ∈ xNorms (ι := ι) ρ₀,
+      XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+    intro p jt hjt
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩
+  have hsel : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
+      XItem.dedVar it = XItem.dedVar jt) Γ Γ'' :=
+    hnar.imp fun _ _ hit => ⟨(XItem.par_narrows hit).symm, (XItem.dedVar_narrows hit).symm⟩
+  refine ⟨fun q => ?_, fun p hp => ?_⟩
+  · have h1 : parLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) q
+        = parLevel (Γ'' ++ xNorms ρ₀) q := by
+      have h2 := parLevel_insert_substFo (Γ₁ := Γ'' ++ xNorms ρ₀)
+        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs) (by simp) q
+      simpa using h2
+    have h3 : parLevel (Γ'' ++ xNorms (ι := ι) ρ₀) q = parLevel Γ'' q := by
+      have h4 := parLevel_insert_block hNpar Γ'' [] q
+      simpa using h4
+    rw [h1, h3, parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hsel) q]
+  · have hp'' : p ∈ xDed Γ'' := by
+      rw [xDed_forall₂ hnar]
+      exact hp
+    have h1 : dedLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) p
+        = dedLevel (Γ'' ++ xNorms ρ₀) p := by
+      have h2 := dedLevel_insert_substFo (Γ₁ := Γ'' ++ xNorms ρ₀)
+        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs)
+        (by simp) (by simp) (p := p) (by
+          simp only [xDed_append] at *
+          tauto)
+      simpa using h2
+    have h3 : dedLevel (Γ'' ++ xNorms (ι := ι) ρ₀) p = dedLevel Γ'' p := by
+      have h4 := dedLevel_insert_block (hNded p) Γ'' []
+      simpa using h4
+    rw [h1, h3, dedLevel_forall₂ hsel p]
+
+variable [Kinds S]
+
+/-- Total stratification travels through a rule that substitutes no recipe. -/
+theorem xTotStratSys_of_id (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ')
+    (hknow : XKnowFrom Γ Γ' Term.idSubst) (htot : XTotStratSys Γ) : XTotStratSys Γ' :=
+  xTotStratSys_of_keeps hwf hwf' hlev (xRecordOk_idSubst hwf hlev) hknow htot
+
+/-- **Relate** appends a constraint, an equation and a normalisation condition. -/
+theorem xTotStratSys_relate {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
+    (hwf : XSysWF Γ)
+    (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+    (htot : XTotStratSys Γ) :
+    XTotStratSys (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+  refine xTotStratSys_of_id hwf hwf' xLevelsOk_relate (fun M t hmem => ?_) htot
+  rcases List.mem_append.mp hmem with hj | hj
+  · exact ⟨M, t, hj, by rw [Term.subst_id]⟩
+  · rcases List.mem_cons.mp hj with heq | hj
+    · exact absurd heq (by simp)
+    · rcases List.mem_cons.mp hj with heq | hj
+      · exact absurd heq (by simp)
+      · rcases List.mem_cons.mp hj with heq | hj
+        · exact absurd heq (by simp)
+        · exact absurd hj (by simp)
+
+/-- **Discard** replaces an environment rule by the equation between the two recipes. -/
+theorem xTotStratSys_discard {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+    {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ XItem.know M t :: Γ₂))
+    (hwf' : XSysWF (Γ₁ ++ XItem.eqn [] N M :: Γ₂))
+    (htot : XTotStratSys (Γ₁ ++ XItem.know M t :: Γ₂)) :
+    XTotStratSys (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
+  refine xTotStratSys_of_id hwf hwf' xLevelsOk_discard (fun M' t' hmem => ?_) htot
+  rcases List.mem_append.mp hmem with hj | hj
+  · exact ⟨M', t', List.mem_append_left _ hj, by rw [Term.subst_id]⟩
+  · rcases List.mem_cons.mp hj with heq | hj
+    · exact absurd heq (by simp)
+    · exact ⟨M', t', List.mem_append_right _ (List.mem_cons_of_mem _ hj), by rw [Term.subst_id]⟩
+
+/-- **Constrain** drops the equation it solves, adds a normalisation condition, substitutes the
+values and records the unifier. -/
+theorem xTotStratSys_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
+    (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (htot : XTotStratSys (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    XTotStratSys (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  refine xTotStratSys_of_id hwf hwf' xLevelsOk_constrain (fun M t hmem => ?_) htot
   · -- and its environment rules are the old ones
     rcases List.mem_append.mp hmem with hj | hj
     · obtain ⟨t₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
@@ -622,9 +725,7 @@ theorem xTotStratSys_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decom
     obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₂ d jt hjt p hp
     exact hYnew q (List.mem_append_left _ hq)
       (Or.inl (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-  refine xTotStratSys_of_id hwf hwf'
-    ⟨fun q => parLevel_insert_substFo (par_eq_none_of_mem_block₂ d) q,
-      fun p hp => le_of_eq (dedLevel_insert_substFo (par_eq_none_of_mem_block₂ d) hfr hp)⟩
+  refine xTotStratSys_of_id hwf hwf' (xLevelsOk_block (par_eq_none_of_mem_block₂ d) hfr)
     (fun M t hmem => ?_) htot
   rcases List.mem_append.mp hmem with hj | hj
   · obtain ⟨t₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
@@ -675,8 +776,7 @@ theorem xTotStratBut_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Dec
       (Or.inl (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
   have hlev : XLevelsOk (Γ₁ ++ Γ₂)
       (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) :=
-    ⟨fun q => parLevel_insert_substFo (par_eq_none_of_mem_block₁ d) q,
-      fun p hp => le_of_eq (dedLevel_insert_substFo (par_eq_none_of_mem_block₁ d) hfr hp)⟩
+    xLevelsOk_block (par_eq_none_of_mem_block₁ d) hfr
   intro it hit hne
   cases it with
   | pub w t => exact totStratOk_pub hwf' hit
@@ -707,51 +807,183 @@ theorem xTotStratSys_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α �
     (hwf' : XSysWF (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
     (htot : XTotStratSys Γ) :
     XTotStratSys (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
-  have hNpar : ∀ jt ∈ xNorms (ι := ι) ρ₀, XItem.par jt = none := by
-    intro jt hjt
-    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
-    rfl
-  have hNded : ∀ (p : Sigma α), ∀ jt ∈ xNorms (ι := ι) ρ₀,
-      XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
-    intro p jt hjt
-    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
-    exact ⟨rfl, by simp [XItem.dedVar]⟩
-  have hsel : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
-      XItem.dedVar it = XItem.dedVar jt) Γ Γ'' :=
-    hnar.imp fun _ _ hit => ⟨(XItem.par_narrows hit).symm, (XItem.dedVar_narrows hit).symm⟩
-  refine xTotStratSys_of_id hwf hwf' ⟨fun q => ?_, fun p hp => ?_⟩ (fun M t hmem => ?_) htot
-  · have h1 : parLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) q
-        = parLevel (Γ'' ++ xNorms ρ₀) q := by
-      have h2 := parLevel_insert_substFo (Γ₁ := Γ'' ++ xNorms ρ₀)
-        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs) (by simp) q
-      simpa using h2
-    have h3 : parLevel (Γ'' ++ xNorms (ι := ι) ρ₀) q = parLevel Γ'' q := by
-      have h4 := parLevel_insert_block hNpar Γ'' [] q
-      simpa using h4
-    rw [h1, h3, parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hsel) q]
-  · have hp'' : p ∈ xDed Γ'' := by
-      rw [xDed_forall₂ hnar]
-      exact hp
-    have h1 : dedLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) p
-        = dedLevel (Γ'' ++ xNorms ρ₀) p := by
-      have h2 := dedLevel_insert_substFo (Γ₁ := Γ'' ++ xNorms ρ₀)
-        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs)
-        (by simp) (by simp) (p := p) (by
-          simp only [xDed_append] at *
-          tauto)
-      simpa using h2
-    have h3 : dedLevel (Γ'' ++ xNorms (ι := ι) ρ₀) p = dedLevel Γ'' p := by
-      have h4 := dedLevel_insert_block (hNded p) Γ'' []
-      simpa using h4
-    rw [h1, h3, dedLevel_forall₂ hsel p]
+  refine xTotStratSys_of_id hwf hwf' (xLevelsOk_narrowing hnar) (fun M t hmem => ?_) htot
+  rcases List.mem_append.mp hmem with hj | hj
+  · obtain ⟨t₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
+    rcases List.mem_append.mp hj' with hk | hk
+    · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hk
+      obtain ⟨t₁, rfl⟩ := exists_val_of_narrows_know hnarrow
+      exact ⟨M, t₁, hit, by rw [Term.subst_id]⟩
+    · obtain ⟨i, heq⟩ := List.mem_ofFn.mp hk
+      exact absurd heq (by simp)
+  · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+    exact absurd heq (by simp)
+
+/-! ### The same for the equations
+
+Five of the six main rules leave every recipe alone, so the equations they carry over are the old
+ones; `Relate`, `Discard` and the two `Context` rules each add one, which is the exception
+Proposition 4.29(ii) names. -/
+
+/-- **Relate** adds the equation between the constraint it opens and the recipe it matched. -/
+theorem xTotStratEqnsBut_relate {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
+    (hwf : XSysWF Γ)
+    (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+    (htot : XTotStratEqns Γ) :
+    XTotStratEqnsBut (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+      (some ⟨τ, [], Term.var X₀, M₀⟩) := by
+  refine xTotStratEqnsBut_of_created hwf hwf' xLevelsOk_relate (fun Zs _ M N hmem hne => ?_) htot
+  rcases List.mem_append.mp hmem with hj | hj
+  · exact hj
+  · rcases List.mem_cons.mp hj with heq | hj
+    · exact absurd heq (by simp)
+    · rcases List.mem_cons.mp hj with heq | hj
+      · refine absurd ?_ hne
+        rw [XItem.eqn.injEq] at heq
+        obtain ⟨rfl, rfl, hM, hN⟩ := heq
+        rw [eq_of_heq hM, eq_of_heq hN]
+        rfl
+      · rcases List.mem_cons.mp hj with heq | hj
+        · exact absurd heq (by simp)
+        · exact absurd hj (by simp)
+
+/-- **Discard** replaces the rule it drops by the equation between the two recipes. -/
+theorem xTotStratEqnsBut_discard {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+    {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ XItem.know M t :: Γ₂))
+    (hwf' : XSysWF (Γ₁ ++ XItem.eqn [] N M :: Γ₂))
+    (htot : XTotStratEqns (Γ₁ ++ XItem.know M t :: Γ₂)) :
+    XTotStratEqnsBut (Γ₁ ++ XItem.eqn [] N M :: Γ₂) (some ⟨τ, [], N, M⟩) := by
+  refine xTotStratEqnsBut_of_created hwf hwf' xLevelsOk_discard
+    (fun Zs _ M' N' hmem hne => ?_) htot
+  rcases List.mem_append.mp hmem with hj | hj
+  · exact List.mem_append_left _ hj
+  · rcases List.mem_cons.mp hj with heq | hj
+    · refine absurd ?_ hne
+      rw [XItem.eqn.injEq] at heq
+      obtain ⟨rfl, rfl, hM, hN⟩ := heq
+      rw [eq_of_heq hM, eq_of_heq hN]
+      rfl
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+
+/-- **Constrain** adds none: the equation it solves is a first-order one. -/
+theorem xTotStratEqns_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
+    (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (htot : XTotStratEqns (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    XTotStratEqns (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  refine xTotStratEqns_of_none (xTotStratEqnsBut_of_created hwf hwf' xLevelsOk_constrain
+    (fun Zs _ M N hmem _ => ?_) htot)
+  rcases List.mem_append.mp hmem with hj | hj
+  · have hj' := mem_eqn_of_mem_xSubstFo hj
+    rcases List.mem_append.mp hj' with hk | hk
+    · rcases List.mem_append.mp hk with hk | hk
+      · exact List.mem_append_left _ hk
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
+    · simp at hk
+  · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+    exact absurd heq (by simp)
+
+/-- **Narrowing** adds none either, and leaves the recipes of the old ones alone. -/
+theorem xTotStratEqns_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') (hwf : XSysWF Γ)
+    (hwf' : XSysWF (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
+    (htot : XTotStratEqns Γ) :
+    XTotStratEqns (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
+  refine xTotStratEqns_of_none (xTotStratEqnsBut_of_created hwf hwf' (xLevelsOk_narrowing hnar)
+    (fun Zs _ M N hmem _ => ?_) htot)
+  rcases List.mem_append.mp hmem with hj | hj
+  · have hj' := mem_eqn_of_mem_xSubstFo hj
+    rcases List.mem_append.mp hj' with hk | hk
+    · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hk
+      obtain rfl : it = XItem.eqn Zs M N := by
+        cases hnarrow with
+        | eqn Zs M N => rfl
+      exact hit
+    · obtain ⟨i, heq⟩ := List.mem_ofFn.mp hk
+      exact absurd heq (by simp)
+  · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+    exact absurd heq (by simp)
+
+/-- **Context-2** adds the equation between the two readings of its decomposition. -/
+theorem xTotStratEqnsBut_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (htot : XTotStratEqns (Γ₁ ++ Γ₂)) :
+    XTotStratEqnsBut (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      (some ⟨τ₀, d.binders Ys, d.ctx.subst rcp, ctx'.subst rcp⟩) := by
+  refine xTotStratEqnsBut_of_created hwf hwf'
+    (xLevelsOk_block (par_eq_none_of_mem_block₂ d) (fun jt hjt p hp hc => ?_))
+    (fun Zs _ M N hmem hne => ?_) htot
+  · obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₂ d jt hjt p hp
+    exact hYnew q (List.mem_append_left _ hq)
+      (Or.inl (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
   · rcases List.mem_append.mp hmem with hj | hj
-    · obtain ⟨t₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
+    · have hj' := mem_eqn_of_mem_xSubstFo hj
       rcases List.mem_append.mp hj' with hk | hk
-      · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hk
-        obtain ⟨t₁, rfl⟩ := exists_val_of_narrows_know hnarrow
-        exact ⟨M, t₁, hit, by rw [Term.subst_id]⟩
-      · obtain ⟨i, heq⟩ := List.mem_ofFn.mp hk
-        exact absurd heq (by simp)
+      · rcases List.mem_append.mp hk with hk | hk
+        · exact List.mem_append_left _ hk
+        · refine absurd ?_ hne
+          rw [Decomp.block₂] at hk
+          rcases List.mem_append.mp hk with hm | hm
+          · rcases List.mem_append.mp hm with hm | hm
+            · obtain ⟨q, -, heq⟩ := List.mem_map.mp hm
+              exact absurd heq (by simp)
+            · obtain ⟨q, -, heq⟩ := List.mem_map.mp hm
+              exact absurd heq (by simp)
+          · obtain heq : (XItem.eqn Zs M N : XItem S α ι)
+                = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by simpa using hm
+            rw [XItem.eqn.injEq] at heq
+            obtain ⟨rfl, rfl, hM, hN⟩ := heq
+            rw [eq_of_heq hM, eq_of_heq hN]
+            rfl
+      · exact List.mem_append_right _ hk
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+
+/-- **Context-1** adds the same equation, beside the rule it derives. -/
+theorem xTotStratEqnsBut_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {Γ₁ Γ₂ : XSystem S α ι}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs})
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+    (htot : XTotStratEqns (Γ₁ ++ Γ₂)) :
+    XTotStratEqnsBut (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      (some ⟨τ₀, d.binders Ys, d.ctx.subst rcp, d.ctx.subst rcp'⟩) := by
+  refine xTotStratEqnsBut_of_created hwf hwf'
+    (xLevelsOk_block (par_eq_none_of_mem_block₁ d) (fun jt hjt p hp hc => ?_))
+    (fun Zs _ M N hmem hne => ?_) htot
+  · obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₁ d jt hjt p hp
+    exact hYnew q (List.mem_append_left _ hq)
+      (Or.inl (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+  · rcases List.mem_append.mp hmem with hj | hj
+    · have hj' := mem_eqn_of_mem_xSubstFo hj
+      rcases List.mem_append.mp hj' with hk | hk
+      · rcases List.mem_append.mp hk with hk | hk
+        · exact List.mem_append_left _ hk
+        · refine absurd ?_ hne
+          rw [Decomp.block₁] at hk
+          rcases List.mem_append.mp hk with hm | hm
+          · rcases List.mem_append.mp hm with hm | hm
+            · obtain ⟨q, -, heq⟩ := List.mem_map.mp hm
+              exact absurd heq (by simp)
+            · obtain ⟨q, -, heq⟩ := List.mem_map.mp hm
+              exact absurd heq (by simp)
+          · rcases List.mem_cons.mp hm with heq | hm
+            · exact absurd heq (by simp)
+            · obtain heq : (XItem.eqn Zs M N : XItem S α ι)
+                  = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
+                simpa using hm
+              rw [XItem.eqn.injEq] at heq
+              obtain ⟨rfl, rfl, hM, hN⟩ := heq
+              rw [eq_of_heq hM, eq_of_heq hN]
+              rfl
+      · exact List.mem_append_right _ hk
     · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
       exact absurd heq (by simp)
 
