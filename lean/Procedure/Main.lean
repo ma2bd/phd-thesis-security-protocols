@@ -508,11 +508,14 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ)
       (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ)
       (hvfo : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
-      (hlfresh : ∀ p ∈ l.varFinset, p ∉ xValVars Γ)
+      (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+      (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xValVars Γ)
       (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
         q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset) :
       XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
-  | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. -/
+  | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. §4.1's convention that the
+    unifier creates no variables is a premise here, as it is on `Project` and the other rules that
+    unify: its support *and* its images stay inside the two values it unifies. -/
     constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α}
       {xs : List (Sigma α)} (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
       (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
@@ -520,7 +523,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v)
       (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
       (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
-        q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+        q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
+      (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
       XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
         (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
   | /-- **Context-1**: a reduction takes place inside a context of terms the frame knows, and what
