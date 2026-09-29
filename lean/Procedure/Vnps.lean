@@ -1076,8 +1076,41 @@ mentions. -/
 
 section Context
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {μ : Subst S α α} {xs : List (Sigma α)}
-  {τ₀ : S.Srt} {l : Term S α τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+variable {μ : Subst S α α} {xs : List (Sigma α)} {τ₀ : S.Srt} {l : Term S α τ₀}
+  {Γ₁ Γ₂ : XSystem S α ι}
+
+/-- Records are not constraints. -/
+theorem mem_ded_records_iff {Γ : XSystem S α ι} {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} :
+    XItem.ded Y u ∈ Γ ++ xRecordsFo xs μ ↔ XItem.ded Y u ∈ Γ := by
+  constructor
+  · intro h
+    rcases List.mem_append.mp h with h | h
+    · exact h
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp h
+      exact absurd heq (by simp)
+  · exact fun h => List.mem_append_left _ h
+
+variable [DecidableEq (Sigma α)] [Nonempty ι]
+
+/-- **In a pre-resolved system, one constraint asks for a given variable.** -/
+theorem eq_of_covers_of_preResolved {Γ : XSystem S α ι} (hpre : XPreResolved Γ) {υ : S.Srt}
+    {Y y : α υ} (hY : XItem.ded Y (fun _ => Term.var y) ∈ Γ) {Zτ : S.Srt} {Zv : α Zτ}
+    {s : Val S α ι Zτ} (hZ : XItem.ded Zv s ∈ Γ) (hy : (⟨υ, y⟩ : Sigma α) ∈ Val.vars s) :
+    (⟨υ, Y⟩ : Sigma α) = ⟨Zτ, Zv⟩ := by
+  classical
+  obtain ⟨z, hz⟩ := hpre.varRhs _ hZ
+  subst hz
+  obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hy
+  rw [Term.varFinset_var, Finset.mem_coe, Finset.mem_singleton] at hi
+  obtain ⟨rfl, h2⟩ := Sigma.ext_iff.mp hi
+  obtain rfl : y = z := eq_of_heq h2
+  by_contra hne
+  have hne' : Y ≠ Zv := fun hc => hne (by rw [hc])
+  have hmem : (⟨υ, fun _ => Term.var y⟩ : XVal S α ι) ∈ xNps Γ := Or.inr ⟨Y, Zv, hY, hZ, hne'⟩
+  rw [xNps_eq_empty_of_preResolved hpre] at hmem
+  exact absurd hmem (Set.notMem_empty _)
+
+variable [Kinds S]
 
 /-- A constraint the `Context` rules insert asks for a variable hole of the decomposition. -/
 theorem exists_hole_of_mem_constraints (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
@@ -1150,6 +1183,121 @@ theorem xNps_context_eq_empty (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → �
       · have hmem' : (⟨υ, u⟩ : XVal S α ι) ∈ xNps (Γ₁ ++ Γ₂) := Or.inr ⟨Y, Z, holdY, holdZ, hYZ⟩
         rw [xNps_eq_empty_of_preResolved hpre] at hmem'
         exact absurd hmem' (Set.notMem_empty _)
+
+/-- **Corollary 4.25's second conclusion, for the system the `Context` step itself builds**: every
+variable a further pre-resolution step could touch lies below the recipe the step offers. -/
+theorem xPrec_xVnps_context (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp rcp' : Subst S (Hole S α) α}
+    {Δ : XSystem S α ι} (hpre : XPreResolved (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hblock : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Δ →
+      XItem.ded Y u ∈ d.constraints (ι := ι) Ys)
+    (hΔpar : ∀ jt ∈ Δ, XItem.par jt = none)
+    (hΔfresh : ∀ jt ∈ Δ, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ r ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xValVars (Γ₁ ++ Γ₂)) :
+    ∀ Y ∈ xVnps (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ),
+      Y ∈ (d.ctx.subst rcp').varFinset ∨
+        dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) Y
+          < maxpar (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) (d.ctx.subst rcp') := by
+  classical
+  have hempty : xNps (Γ₁ ++ Δ ++ Γ₂) = ∅ := xNps_context_eq_empty d hpre hblock hqfresh
+  -- a fresh constraint's variable is one the offered recipe mentions
+  have hfreshvar : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Δ →
+      (⟨υ, Y⟩ : Sigma α) ∈ (d.ctx.subst rcp').varFinset := by
+    intro υ Y u hu
+    obtain ⟨qt, hqt, hYq, -⟩ := exists_hole_of_mem_constraints d (hblock _ _ _ hu)
+    have hhole : HoleIn (⟨υ, qt⟩ : Sigma (Hole S α)) d.ctx :=
+      d.holeIn_of_mem_pars (by
+        rw [Decomp.pars]
+        exact List.mem_append_left _ (List.mem_append_right _ hqt))
+    have hrcp : rcp' υ qt = Term.var (Ys ⟨υ, qt⟩) := by
+      rw [hsame ⟨υ, qt⟩ (List.mem_append_right _ hqt),
+        hfresh ⟨υ, qt⟩ (List.mem_append_left _ hqt)]
+    have h1 := varFinset_subset_of_holeIn (rc := rcp') hhole
+    rw [hrcp, Term.varFinset_var] at h1
+    rw [hYq]
+    exact h1 (Finset.mem_singleton_self _)
+  -- the levels of the new system are those of the old
+  have hdedlev : ∀ p ∈ xDed (Γ₁ ++ Γ₂),
+      dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) p = dedLevel (Γ₁ ++ Γ₂) p :=
+    fun p hp => dedLevel_insert_substFo hΔpar hΔfresh hp
+  have hmaxeq : ∀ {υ : S.Srt} (N : Term S α υ),
+      maxpar (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) N = maxpar (Γ₁ ++ Γ₂) N :=
+    fun N => maxpar_insert_substFo hΔpar N
+  intro Y hY
+  -- the constraint is an old one or one of the fresh ones, with its values substituted
+  obtain ⟨v, hv, hcase⟩ := mem_xVnps.mp hY
+  have hv' : XItem.ded Y.2 v ∈ xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) := mem_ded_records_iff.mp hv
+  have hvnps : XVnpsAt (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) Y := by
+    refine ⟨v, hv', ?_⟩
+    have hnpseq : xNps (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ)
+        ⊆ xNps (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)) :=
+      xNps_mono_ded fun υ Z u hu => mem_ded_records_iff.mp hu
+    rcases hcase with hnp | ⟨x, hx, q, hq, hxq⟩
+    · exact Or.inl (hnpseq hnp)
+    · exact Or.inr ⟨x, hx, q, hnpseq hq, hxq⟩
+  rcases xVnpsAt_substFo hsupp hvnps with hY' | ⟨y, hy, hycase⟩
+  · -- the system before the unifier is pre-resolved, so this cannot happen
+    obtain ⟨u, -, hcase'⟩ := hY'
+    rcases hcase' with hnp | ⟨-, -, q, hq, -⟩
+    · rw [hempty] at hnp
+      exact absurd hnp (Set.notMem_empty _)
+    · rw [hempty] at hq
+      exact absurd hq (Set.notMem_empty _)
+  · -- so the variable its constraint asks for is one the unifier touches
+    obtain ⟨q, hq, hyq⟩ : ∃ q ∈ d.ls, (⟨Y.1, y⟩ : Sigma α)
+        ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset := by
+      rcases hycase with hmem | ⟨r, hr, hmem⟩
+      · exact hxs _ hmem
+      · exact hμvars r hr _ hmem
+    -- either its constraint is one of the fresh ones, or it is the system's own
+    have hyold : XItem.ded Y.2 (fun _ => Term.var y) ∈ Γ₁ ++ Γ₂ ∨
+        XItem.ded Y.2 (fun _ => Term.var y) ∈ Δ := by
+      rcases List.mem_append.mp hy with hj | hj
+      · rcases List.mem_append.mp hj with hj | hj
+        · exact Or.inl (List.mem_append_left _ hj)
+        · exact Or.inr hj
+      · exact Or.inl (List.mem_append_right _ hj)
+    rcases hyold with hyold | hyfr
+    · -- an old constraint
+      have hYded : Y ∈ xDed (Γ₁ ++ Γ₂) :=
+        List.mem_map.mpr ⟨XItem.ded Y.2 (fun _ => Term.var y), hyold, rfl⟩
+      have hqpars : q ∈ d.pars := by
+        rw [Decomp.pars]
+        exact List.mem_append_left _ (List.mem_append_left _ hq)
+      have hhole : HoleIn q d.ctx := d.holeIn_of_mem_pars hqpars
+      have hrcp : rcp' q.1 q.2 = rcp q.1 q.2 := hsame q (List.mem_append_left _ hq)
+      rcases hyq with hyt | hyl
+      · -- `y` is a variable of the matched value, and Definition 4.6 covers it below `rcp q`
+        obtain ⟨Z, hZcov, hZdisj⟩ := (xRuleOk_of_xRule hstrat (hrules q hq)).2 _ hyt
+        obtain ⟨jt, hjt, hjd, hjcov⟩ := hZcov
+        obtain ⟨sZ, rfl⟩ := exists_val_of_dedVar hjd
+        have hjcov' : (⟨Y.1, y⟩ : Sigma α) ∈ Val.vars sZ := hjcov
+        have hYZ : Y = Z := eq_of_covers_of_preResolved hpre hyold hjt hjcov'
+        rcases hZdisj with hin | hlt
+        · refine Or.inl ?_
+          have h1 := varFinset_subset_of_holeIn (rc := rcp') hhole
+          rw [hrcp] at h1
+          rw [hYZ]
+          exact h1 hin
+        · refine Or.inr ?_
+          have h2 := maxpar_le_of_holeIn (Γ := Γ₁ ++ Γ₂) (rc := rcp') hhole
+          rw [hrcp] at h2
+          rw [hdedlev Y hYded, hmaxeq (d.ctx.subst rcp'), hYZ]
+          omega
+      · -- `y` is a variable of a matched left-hand side, which the system does not mention
+        exfalso
+        refine hqfresh q hqpars ⟨Y.1, y⟩ (Finset.mem_coe.mp hyl) ?_
+        refine Set.mem_biUnion hyold (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩)
+        rw [Term.varFinset_var]
+        exact Finset.mem_coe.mpr (Finset.mem_singleton_self _)
+    · exact Or.inl (hfreshvar _ _ _ hyfr)
 
 end Context
 
