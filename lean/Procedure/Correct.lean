@@ -1222,7 +1222,12 @@ theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
       exact xReach_narrowing hRE hR hunif hnar hμ hsupp hreach
     | constrain hunif hμ hsupp hxs => exact xReach_constrain hunif hμ hsupp hreach
     | relate X₀ hrule hX₀ => exact xReach_relate hrule hreach
-    | discard hded => exact xReach_discard hded hreach
+    | discard hded =>
+      exact xReach_discard (hded.mono (xFactsC_mono _ _ (by
+        intro it hit
+        rcases List.mem_append.mp hit with h | h
+        · exact List.mem_append_left _ h
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)))) hreach
     | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
         hsupp hxs =>
       refine xReach_context₁ hRE hR hproper (d.varFinset_subset_lsVars ?_) hrules hfresh hsame

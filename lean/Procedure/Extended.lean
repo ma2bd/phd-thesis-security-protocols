@@ -421,6 +421,12 @@ theorem xFacts_mono (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S �
   obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
   exact List.mem_map.mpr ⟨it, h hit, hfact⟩
 
+theorem xFactsC_mono (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    {Γ Δ : XSystem S α ι} (h : Γ ⊆ Δ) : xFactsC rc lv Γ ⊆ xFactsC rc lv Δ := by
+  intro F hF
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  exact List.mem_map.mpr ⟨it, h hit, hfact⟩
+
 variable [Kinds S]
 
 /-- `M ⊩_F t`: the recipe `M` computes the value `t` out of the facts `F`. -/

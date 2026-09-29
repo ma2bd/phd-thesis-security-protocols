@@ -591,9 +591,13 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xIntro Γ) :
       XMainStep R Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀])
   | /-- **Discard**: a rule of `Φ` whose value is already deducible by a smaller recipe is
-    replaced by the equation between the two recipes. -/
+    replaced by the equation between the two recipes. The replacing recipe deduces the value from
+    the system **without** that rule — the thesis' `Φ ⊎ {M ⊩ t}`, which reads on the list as the
+    system with the item removed. Deducing it *with* the rule would make the step lose a fact of
+    `Φ` for nothing (`N = M` would fire the rule vacuously), which soundness does not notice but
+    Lemma 4.21 does. -/
     discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
-      (hded : XDed (xFactsSyn (Γ₁ ++ XItem.know M t :: Γ₂)) N t)
+      (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
       (hN : XRecipeOpen Γ₁ N) :
       XMainStep R (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
 
