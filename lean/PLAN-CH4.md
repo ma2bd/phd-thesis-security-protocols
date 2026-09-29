@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (eighteen files, ~15,450 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-two files, ~21,200 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -291,7 +291,7 @@ Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's L
 (`Procedure/SoUnif.lean`, finding 34), with Lemma 4.17(5) in the direction it needs — so the tool
 §4.4 uses at every rule is available before §4.4 is read. **And the sharp Proposition 4.19 is done**
 (`Procedure/Covering.lean`, finding 35), which was the gate finding 33 named — and with it
-**Lemma 4.23** (`Procedure/Vnps.lean`, finding 36), the `vnps` half of §4.3.5, composed along a run
+**Lemma 4.24** (`Procedure/Vnps.lean`, finding 36), the `vnps` half of §4.3.5, composed along a run
 and landed on **`cor:appl_context`'s second conclusion** (finding 37). Standard derivations are
 modelled as *phases* — a main rule on a pre-resolved system, then pre-resolution to the end, which is
 what conditions (1) of the thesis' definition gives and all §4.3.5 and §4.4 use; the priority order
@@ -661,7 +661,7 @@ Continuing the list of "What the prototype settled" above.
 36. **The unifier convention's second half is load-bearing, and in exchange `σ'` simplifies.**
    §4.1 states that the unification algorithm "ne crée jamais de variables", which is two conditions:
    the support stays inside the variables of the two terms unified, and so do the variables of the
-   *images*. Only the first was encoded (finding 25 predicted the second would be needed). Lemma 4.23
+   *images*. Only the first was encoded (finding 25 predicted the second would be needed). Lemma 4.24
    is where it becomes unavoidable: in the `Project` case a variable the unifier touches has to be a
    variable of one of the two terms, or nothing bounds it, and then the thesis' three sub-cases have
    nothing to run on. `Project` and `Fail` now carry both halves — `Fail`'s `hnorule` in step, since
@@ -671,7 +671,7 @@ Continuing the list of "What the prototype settled" above.
    second-order part, because a unifier's support avoids everything the system introduces
    (`hxsfresh`), and a `vnps` variable is introduced by its own constraint. A second reading: `vnps`
    is a set of *variables*, so the `maxpar` half of the generalised `⪯` is free on the left — a
-   constraint variable publishes no parameter — and every case of Lemma 4.23 comes down to the
+   constraint variable publishes no parameter — and every case of Lemma 4.24 comes down to the
    thesis' disjunction "the variable is in the image, or its arity is smaller". A third: the thesis
    composes the steps of a run with "`⪯` étant un pré-ordre stable par substitution", read between two
    *sets*; reading the right-hand side as the single recipe the run started under — which is all the

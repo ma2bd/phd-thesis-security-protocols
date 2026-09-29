@@ -28,7 +28,7 @@ needs a parameter published later than the constraint of any of its variables. O
 stratification pre-order is total — `M ⪯ N` is then just `maxpar(M) ≤ maxpar(N)` — which is what
 §4.4's measure rests on. And the condition survives the substitutions the rules apply: that is the
 first line of the thesis' proof of Proposition 4.28, and the arithmetic behind it is the same
-two-system reading of a step's record as Lemma 4.23's. -/
+two-system reading of a step's record as Lemma 4.24's. -/
 
 section TotStrat
 

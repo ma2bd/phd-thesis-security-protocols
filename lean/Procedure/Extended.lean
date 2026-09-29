@@ -1302,7 +1302,7 @@ inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
     the variables of its images stay inside the variables of the two terms unified: that is §4.1's
     convention that the unification algorithm "ne crée jamais de variables", of which the support
     half is `Preliminaires.exists_unifier_suppIn`. §4.3's invariants need both halves — the support
-    one for Proposition 4.16, the image one for Lemma 4.23. -/
+    one for Proposition 4.16, the image one for Lemma 4.24. -/
     project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ}
       {f : S.Op} (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
       {μ : Subst S α α} {xs : List (Sigma α)}

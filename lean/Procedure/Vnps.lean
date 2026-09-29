@@ -7,7 +7,7 @@ import Procedure.Standard
 `Procedure/Standard.lean` controls the *terms* a run of pre-resolution rules leaves not
 pre-resolved. §4.3.5 also controls the *variables*: `vnps(Σ)` is the set of second-order variables
 whose constraint asks for a term that is not pre-resolved, or for a variable of one — a superset of
-the variables a pre-resolution rule can still substitute. Lemma 4.23 says a pre-resolution step can
+the variables a pre-resolution rule can still substitute. Lemma 4.24 says a pre-resolution step can
 only lower it in the stratification pre-order, and Corollaries 4.25 and 4.26 read that along a whole
 run, which is what the completeness proof uses to bound the recipes a phase of pre-resolution can
 build.
@@ -122,7 +122,7 @@ theorem mem_xDed_of_mem_xVnps {p : Sigma α} (h : p ∈ xVnps Γ) : p ∈ xDed �
   obtain ⟨t, hmem, -⟩ := mem_xVnps.mp h
   exact List.mem_map.mpr ⟨XItem.ded p.2 t, hmem, rfl⟩
 
-/-- **The shape every case of Lemma 4.23 takes**: `vnps` is a set of constraint variables, which
+/-- **The shape every case of Lemma 4.24 takes**: `vnps` is a set of constraint variables, which
 publish no parameter, so the `maxpar` half of `⪯` is free and only the second half is at stake. -/
 theorem xPrecOf_xVnps [Kinds S] (hwf : XSysWF Γ) {Bs : Finset (Sigma α)} {θ : Subst S α α}
     (h : ∀ p ∈ xVnps Γ, (∃ q ∈ Bs, p ∈ (θ q.1 q.2).varFinset) ∨
@@ -143,7 +143,7 @@ theorem xPrecOf_xVnps [Kinds S] (hwf : XSysWF Γ) {Bs : Finset (Sigma α)} {θ :
 
 end Vnps
 
-/-! ## Lemma 4.23 for `Coalesce` and `Imitate`
+/-! ## Lemma 4.24 for `Coalesce` and `Imitate`
 
 Both rules keep the old constraints and add or remove nothing that was not already asked for: after
 `Coalesce` the variables are old ones, after `Imitate` they are old ones or the fresh variables the
@@ -271,7 +271,7 @@ end OldConstraint
 
 variable [Kinds S]
 
-/-- **Lemma 4.23 for `Coalesce`.** Its constraints are among the old ones, and the variable it
+/-- **Lemma 4.24 for `Coalesce`.** Its constraints are among the old ones, and the variable it
 resolves is not one of them, so the substitution leaves every variable of the new `vnps` alone. -/
 theorem xPrecOf_xVnps_coalesce {A Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (A ++ XItem.ded X₂ t :: Γ₃))
@@ -311,7 +311,7 @@ theorem xPrecOf_xVnps_coalesce {A Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X�
 
 variable [Nonempty ι]
 
-/-- **Lemma 4.23 for `Imitate`.** A variable of the new `vnps` is an old one, or one of the fresh
+/-- **Lemma 4.24 for `Imitate`.** A variable of the new `vnps` is an old one, or one of the fresh
 variables — and those are the variables of the recipe the step records for the constraint it
 resolved, whose value was not pre-resolved. -/
 theorem xPrecOf_xVnps_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
@@ -492,7 +492,7 @@ theorem exists_val_of_dedVar {it : XItem S α ι} {p : Sigma α}
     exact ⟨s, rfl⟩
   | _ => exact absurd h (by simp [XItem.dedVar])
 
-/-! ## Lemma 4.23 for `Project`
+/-! ## Lemma 4.24 for `Project`
 
 The case with content. The constraint the step resolves goes, and its variable `X` is the one the
 step substitutes — by the recipe `M` of the environment rule it uses. A variable of the new `vnps`
@@ -525,7 +525,7 @@ theorem mem_ded_project_iff {Γr : XSystem S α ι} {ρ : Subst S α α} {υ : S
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
 
-/-- **Lemma 4.23 for `Project`.** -/
+/-- **Lemma 4.24 for `Project`.** -/
 theorem xPrecOf_xVnps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     {M : Term S α τ} {t : Val S α ι τ}
@@ -661,7 +661,7 @@ theorem xPrecOf_xVnps_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : 
 
 end Project
 
-/-! ## Lemma 4.23
+/-! ## Lemma 4.24
 
 The three cases together. The substitution a pre-resolution step records leaves the parameters alone
 and gives each variable the system constrains a recipe legal at that variable's own arity — the
@@ -734,7 +734,7 @@ def XEqnFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
 
 end Rules
 
-section Lemma423
+section Lemma424
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
@@ -765,7 +765,7 @@ theorem xRecordOk_of_fixed {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hwf 
 
 variable [Nonempty ι]
 
-/-- **Lemma 4.23.** A pre-resolution step can only lower, in the stratification pre-order, the
+/-- **Lemma 4.24.** A pre-resolution step can only lower, in the stratification pre-order, the
 variables a further pre-resolution step could touch. -/
 theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ')) :
@@ -1171,9 +1171,9 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
           xDed_append, xDed_append]
         exact Or.inl (Or.inl hded)
 
-end Lemma423
+end Lemma424
 
-/-! ## Lemma 4.23 along a run
+/-! ## Lemma 4.24 along a run
 
 The composition. A recipe that the variables of `vnps` lie below stays one when the step's record is
 applied to it: a variable of the new `vnps` comes from an old one, whose image the recipe's instance
@@ -1257,7 +1257,7 @@ theorem xStrat_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat :
 
 variable [Nonempty ι]
 
-/-- **Lemma 4.23 along a run of pre-resolution rules**: the variables the run leaves stay below the
+/-- **Lemma 4.24 along a run of pre-resolution rules**: the variables the run leaves stay below the
 recipe it started under, instantiated by what the run records. -/
 theorem exists_xPrec_xVnps_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hrun : XPreStar Γ Γ') {τ : S.Srt} {N : Term S α τ}
