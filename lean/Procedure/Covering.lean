@@ -505,4 +505,91 @@ theorem xStrat_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XStrat (ofCSyst
 
 end Initial
 
+/-! ## Rebuilding a system around one item -/
+
+section Replace
+
+theorem forall₂_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+    (hpar : XItem.par it' = XItem.par it) (hded : XItem.dedVar it' = XItem.dedVar it) :
+    List.Forall₂ (fun jt kt => XItem.par jt = XItem.par kt ∧ XItem.dedVar jt = XItem.dedVar kt)
+      (Γ₁ ++ it' :: Γ₂) (Γ₁ ++ it :: Γ₂) :=
+  List.rel_append (List.forall₂_same.mpr fun _ _ => ⟨rfl, rfl⟩)
+    (List.Forall₂.cons ⟨hpar, hded⟩ (List.forall₂_same.mpr fun _ _ => ⟨rfl, rfl⟩))
+
+variable [DecidableEq (Sigma α)]
+
+theorem xCovers_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+    (hded : XItem.dedVar it' = XItem.dedVar it) (hcov : XItem.covered it ⊆ XItem.covered it')
+    {p x : Sigma α} (h : XCovers (Γ₁ ++ it :: Γ₂) p x) : XCovers (Γ₁ ++ it' :: Γ₂) p x := by
+  obtain ⟨jt, hjt, hd, hx⟩ := h
+  rcases List.mem_append.mp hjt with hjt | hjt
+  · exact ⟨jt, List.mem_append_left _ hjt, hd, hx⟩
+  · rcases List.mem_cons.mp hjt with rfl | hjt
+    · exact ⟨it', List.mem_append_right _ (List.mem_cons_self ..), hded.trans hd, hcov hx⟩
+    · exact ⟨jt, List.mem_append_right _ (List.mem_cons_of_mem _ hjt), hd, hx⟩
+
+/-- **Replacing an item by one that publishes and introduces the same thing, and covers as much,
+keeps a system stratified** — as soon as the new item's own environment rule, if it is one,
+satisfies Definition 4.6. -/
+theorem xStrat_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+    (h : XStrat (Γ₁ ++ it :: Γ₂)) (hpar : XItem.par it' = XItem.par it)
+    (hded : XItem.dedVar it' = XItem.dedVar it) (hcov : XItem.covered it ⊆ XItem.covered it')
+    (hnew : XItem.StratOk (Γ₁ ++ it' :: Γ₂) it') : XStrat (Γ₁ ++ it' :: Γ₂) := by
+  have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) hpar hded
+  have hfp := List.Forall₂.imp (fun _ _ hit => hit.1) hf
+  have hmono : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ},
+      XRuleOk (Γ₁ ++ it :: Γ₂) M t → XRuleOk (Γ₁ ++ it' :: Γ₂) M t := by
+    intro τ M t hr
+    refine xRuleOk_mono hr (by rw [xPars_replace hpar.symm])
+      (fun _ _ hc => xCovers_replace hded hcov hc)
+      (fun q _ => le_of_eq (dedLevel_forall₂ hf q)) (le_of_eq (maxpar_forall₂ hfp M).symm)
+  intro jt hjt
+  rcases List.mem_append.mp hjt with hjt | hjt
+  · have hold : jt ∈ Γ₁ ++ it :: Γ₂ := List.mem_append_left _ hjt
+    cases jt with
+    | pub w t => exact hmono (h _ hold)
+    | know M t => exact hmono (h _ hold)
+    | _ => trivial
+  · rcases List.mem_cons.mp hjt with rfl | hjt
+    · exact hnew
+    · have hold : jt ∈ Γ₁ ++ it :: Γ₂ :=
+        List.mem_append_right _ (List.mem_cons_of_mem _ hjt)
+      cases jt with
+      | pub w t => exact hmono (h _ hold)
+      | know M t => exact hmono (h _ hold)
+      | _ => trivial
+
+end Replace
+
+/-! ## Relate and Discard
+
+The two rules the thesis dismisses in one word. `Relate` appends a constraint, an equation and a
+normalisation condition, none of which is an environment rule; `Discard` replaces an environment
+rule by the equation between the two recipes, which is not one either. -/
+
+section RelateDiscard
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Relate keeps a system stratified.** -/
+theorem XStrat.relate {Γ : XSystem S α ι} (h : XStrat Γ) {τ : S.Srt} (X₀ : α τ)
+    (M₀ : Term S α τ) (t₀ : Val S α ι τ) :
+    XStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+  refine h.append fun jt hjt => ?_
+  rcases List.mem_cons.mp hjt with rfl | hjt
+  · trivial
+  · rcases List.mem_cons.mp hjt with rfl | hjt
+    · trivial
+    · rcases List.mem_cons.mp hjt with rfl | hjt
+      · trivial
+      · exact absurd hjt (by simp)
+
+/-- **Discard keeps a system stratified.** -/
+theorem XStrat.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (h : XStrat (Γ₁ ++ XItem.know M t :: Γ₂)) :
+    XStrat (Γ₁ ++ XItem.eqn [] N M :: Γ₂) :=
+  xStrat_replace h rfl rfl (by simp [XItem.covered]) trivial
+
+end RelateDiscard
+
 end Procedure
