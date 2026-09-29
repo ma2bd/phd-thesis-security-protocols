@@ -292,10 +292,14 @@ Lemma 4.17(1)–(4), with the bridge to the positional conditions. **§4.3.2's L
 §4.4 uses at every rule is available before §4.4 is read. **And the sharp Proposition 4.19 is done**
 (`Procedure/Covering.lean`, finding 35), which was the gate finding 33 named — and with it
 **Lemma 4.23** (`Procedure/Vnps.lean`, finding 36), the `vnps` half of §4.3.5, composed along a run
-and landed on **`cor:appl_context`'s second conclusion** (finding 37). What is left of stage 4 — the
-two `prop:total_strat_*` and with them **standard derivations** (Table 4.3's priorities, a modelling
-piece and the next real fork), and Lemma 4.20's second half — can now be stated in the thesis' own
-terms:
+and landed on **`cor:appl_context`'s second conclusion** (finding 37). Standard derivations are
+modelled as *phases* — a main rule on a pre-resolved system, then pre-resolution to the end, which is
+what conditions (1) of the thesis' definition gives and all §4.3.5 and §4.4 use; the priority order
+in full belongs with §4.5. What is left of stage 4 — the two `prop:total_strat_*` (the pieces in hand
+are the definition, the totality remark and the stability of the condition under a step's record;
+what is missing is the per-rule pass and, for `Context-1`, the thesis' decomposition of a deduction
+into public contexts over the rules and the constraints) and Lemma 4.20's second half — can now be
+stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
