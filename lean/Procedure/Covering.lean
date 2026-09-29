@@ -1889,4 +1889,68 @@ theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
 
 end Context1
 
+/-! ## Proposition 4.19, sharp
+
+Every system reachable from an initial one is stratified in the thesis' own sense: every environment
+rule's recipe is not a second-order variable, and every first-order variable of its value is covered
+by a constraint *below that recipe in the pre-order*. The three invariants of §4.3 travel together:
+`Coalesce`, `Imitate` and `Project` need well-formedness — a variable is introduced once — and
+`Narrowing` needs Proposition 4.16. -/
+
+section Prop419
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+
+/-- **Proposition 4.19 (the stratification invariant), in the form the thesis states it.** -/
+theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
+    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) : XStrat Γ := by
+  induction hder with
+  | refl => exact xStrat_ofCSystem hwf₀
+  | @tail Δ Δ' hder' hstep ih =>
+    have hok := xNpsOk_of_derivation hder'
+    have hwf := xSysWF_of_derivation hwf₀ hder'
+    cases hstep with
+    | pre hpre =>
+      cases hpre with
+      | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+        have h1 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+            = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ := by simp
+        have h2 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+            = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
+        rw [h2]
+        exact xStrat_coalesce hne (List.mem_append_right _ (List.mem_cons_self ..))
+          (h1 ▸ hwf) (h1 ▸ ih)
+      | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd => exact xStrat_imitate hXs hwf ih
+      | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif =>
+        exact xStrat_project hwf ih hrule hleg hX hunif
+    | main hmain =>
+      cases hmain with
+      | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm =>
+        exact xStrat_narrowing hrvars hunif hnar hnorm hok ih
+      | constrain hunif => exact xStrat_constrain ih
+      | @relate Γ τ X₀ M₀ t₀ hrule hX₀ => exact ih.relate X₀ M₀ t₀
+      | discard hded hN => exact ih.discard
+      | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub
+          hzc hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew =>
+        refine xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew ih
+        rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+        · exact Or.inl ⟨q, hq, hsub⟩
+        · exact Or.inr hcl
+      | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh
+          μ xs hunif hμ hsupp hxs hleg hcovls hYnew =>
+        exact xStrat_context₂ d hYnew ih
+
+/-- **The invariant as the pre-order, for a reachable system.** This is the form §4.3.5 and §4.4
+use: every variable of an environment rule's value is covered by a constraint `X ⊩ t'` with
+`X ⪯ M`. -/
+theorem xPrec_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
+    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (hrule : XRule Γ M t) :
+    (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
+      ∀ x ∈ Val.vars t, ∃ p, XCovers Γ p x ∧ XPrec Γ (Term.var p.2) M := by
+  have hr := xRuleOk_of_xRule (xStrat_of_derivation hwf₀ hder) hrule
+  exact ⟨hr.1, fun x hx => xPrec_of_xRuleOk (xSysWF_of_derivation hwf₀ hder) hr hx⟩
+
+end Prop419
+
 end Procedure
