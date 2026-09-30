@@ -428,6 +428,56 @@ theorem le_maxparEqns_of_eqn_mem {Δ : XSystem S α ι} {Zs : List (Sigma α)} {
   rw [XItem.substSo, XItem.maxparEqn] at h2
   exact h2
 
+/-- **A system reads the same under two assignments that agree on the recipes it mentions.** -/
+theorem xSubstSo_congr_recipeVars {Δ : XSystem S α ι}
+    (h : ∀ it ∈ Δ, ∀ p ∈ XItem.recipeVars it, rc' p.1 p.2 = rc p.1 p.2) :
+    xSubstSo rc' Δ = xSubstSo rc Δ := by
+  refine List.map_congr_left fun it hit => ?_
+  have hrecv := h it hit
+  cases it with
+  | know M u =>
+    rw [XItem.substSo, XItem.substSo, Term.subst_congr fun q hq =>
+      hrecv q (by rw [XItem.recipeVars]; exact Finset.mem_coe.mpr hq)]
+  | eqn Zs A B =>
+    rw [XItem.substSo, XItem.substSo,
+      Term.subst_congr (fun q hq => hrecv q (Or.inl (Finset.mem_coe.mpr hq))),
+      Term.subst_congr (fun q hq => hrecv q (Or.inr (Finset.mem_coe.mpr hq)))]
+  | solSo Y M =>
+    rw [XItem.substSo, XItem.substSo, Term.subst_congr fun q hq =>
+      hrecv q (by rw [XItem.recipeVars]; exact Finset.mem_coe.mpr hq)]
+  | _ => rfl
+
+/-- **A totally stratified equation is read the same by an assignment that moved only where it needs
+more parameters than the equation does.** This is the thesis' `Ψ₀λ = Ψ₀λ'`: a variable the equation
+mentions has its recipe below the equation's own parameters — total stratification and the
+assignment's legality — so it cannot be one of the variables whose recipe holds what moved. -/
+theorem eq_rc_of_mem_eqn {Ψ₀ : XSystem S α ι}
+    (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
+    (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+      maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
+    {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
+    (hmem : (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₀) (htot : XTotStratEqn Γ Zs A B)
+    (havoid : SoAvoids rc Zs) (havoid' : SoAvoids rc' Zs)
+    (hvars : ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs → p ∈ xPars Γ ∨ p ∈ xDed Γ)
+    {p : Sigma α} (hp : p ∈ A.varFinset ∪ B.varFinset) : rc' p.1 p.2 = rc p.1 p.2 := by
+  by_cases hZ : p ∈ Zs
+  · rw [havoid.1 p hZ, havoid'.1 p hZ]
+  rcases hvars p hp hZ with hpar | hded
+  · rw [hpars p hpar, hpars' p hpar]
+  by_contra hne
+  -- the equation needs no more parameters than the variable's own recipe, and the other way round
+  have h1 : maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2) := hmove p hne
+  have h2 : maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p := hwf p hded
+  have h3 : dedLevel Γ p < max (maxpar Γ A) (maxpar Γ B) := htot p hp hZ
+  have h4 : max (maxpar Γ A) (maxpar Γ B)
+      ≤ max (maxpar Γ (A.subst rc)) (maxpar Γ (B.subst rc)) :=
+    max_le_max (maxpar_le_maxpar_subst hpars A) (maxpar_le_maxpar_subst hpars B)
+  have h5 : max (maxpar Γ (A.subst rc)) (maxpar Γ (B.subst rc))
+      ≤ maxparEqns Γ (xSubstSo rc Ψ₀) := le_maxparEqns_of_eqn_mem hmem
+  omega
+
 /-- An assignment that needs fewer parameters variable by variable needs fewer for the family. -/
 theorem maxparEqns_xSubstSo_mono
     (hle : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) (Δ : XSystem S α ι) :
