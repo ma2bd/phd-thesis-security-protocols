@@ -1337,14 +1337,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    every unifier factors through it, `{x ↦ y}` through `θ z = y`. Its image mentions a variable
    neither term had.
 
-   So the convention picks a *particular* mgu — the one the algorithm computes — and what the
-   step-existence halves need is `exists_mgu` strengthened with the image condition, threaded through
-   `exists_mgu_aux`'s induction: variable elimination substitutes a subterm of the problem, and
-   decomposition only shrinks it, so the invariant "every image's variables are variables of the
-   problem" survives both steps. Until then every step-existence half has to take `hμvars` as a
-   hypothesis, which is what `XStep` and `XMainStep` already do — the rules state the convention as a
-   premise, so nothing is unsound; it is the *existence* of a step that cannot yet be concluded.
-   This is the last thing between `xDed_ded_cases` and the second half of `lem:comp_fail`.
+   So the convention picks a *particular* mgu — the one the algorithm computes — and **that is now
+   what `exists_mgu` returns**: `Mgu σ eqs ∧ σ.SuppIn (eqnVars eqs) ∧ σ.ImgIn (eqnVars eqs)`, the
+   last conjunct saying that what `σ` puts at a variable of the problem mentions only variables of the
+   problem. It is proved by threading one invariant through `exists_mgu_aux`'s six cases —
+   `∀ p q, q ∈ (σ p).varFinset → q = p ∨ q ∈ eqnVars eqs`, conditional in exactly the way that lets
+   the identity satisfy it — and the cases go through on the lemmas that were already there: variable
+   elimination substitutes a side of an equation (`eqnVars_map_substEqn_subset`), decomposition only
+   shrinks the problem (`eqnVars_decompose_subset`), and dropping a trivial equation does too. The one
+   piece that was missing is `Term.varFinset_substVar`: what a one-point substitution's images
+   mention is the term it puts there, or the variable itself. Restricting at the end turns the
+   conditional invariant into `ImgIn`.
+
+   So `hμvars` and `hxs` can now be *discharged* rather than assumed, and the step-existence halves —
+   starting with the second half of `lem:comp_fail` — are unblocked as far as the unifier is
+   concerned. What they still need of the *values* is finding 48's diagonality: a value is a term only
+   when `ι` is a subsingleton, and it is the values that the rules unify.
 
 ## Plan for the rest, and what the encoding should let us cut
 
