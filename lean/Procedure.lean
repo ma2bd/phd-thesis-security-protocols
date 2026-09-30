@@ -27,6 +27,7 @@ import Procedure.Discard
 import Procedure.Rank
 import Procedure.Coalesce
 import Procedure.Narrow
+import Procedure.Relate
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp
