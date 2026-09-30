@@ -332,24 +332,27 @@ assignment is applied to it. The assignment keeps the parameters, and what it pu
 variable needs no more parameters than that variable's own constraint — which total stratification
 bounds by the parameters the recipe already mentions. This is what the thesis uses when it writes
 `maxpar(M₁λ,M₂λ) = maxpar(M₁λ',M₂λ')` "car `M₁` et `M₂` sont totalement stratifiés". -/
-theorem maxpar_subst_of_totStrat (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
-    (hwf : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt}
-    {M : Term S α τ} (hM : XTotStrat Γ M) : maxpar Γ (M.subst rc) = maxpar Γ M := by
+theorem maxpar_subst_of_totStrat (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2) {τ : S.Srt}
+    {M : Term S α τ}
+    (hwf : ∀ p ∈ M.varFinset, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hM : XTotStrat Γ M) : maxpar Γ (M.subst rc) = maxpar Γ M := by
   refine le_antisymm ?_ (maxpar_le_maxpar_subst hpars M)
   rw [maxpar_subst]
   refine Finset.sup_le fun p hp => ?_
   by_cases hmem : p ∈ xPars Γ
   · rw [hpars p hmem, maxpar_var]
     exact Finset.le_sup (f := parLevel Γ) hp
-  · exact le_of_lt (lt_of_le_of_lt (hwf p hmem) (dedLevel_lt_of_totStrat hM hp))
+  · exact le_of_lt (lt_of_le_of_lt (hwf p hp hmem) (dedLevel_lt_of_totStrat hM hp))
 
 /-- And so do both recipes of a pair, which is the form the thesis' display takes. -/
 theorem max_maxpar_subst_of_totStrat (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
-    (hwf : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt}
-    {M N : Term S α τ}
+    {τ : S.Srt} {M N : Term S α τ}
+    (hwf : ∀ p : Sigma α, p ∈ M.varFinset ∨ p ∈ N.varFinset → p ∉ xPars Γ →
+      maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hM : XTotStrat Γ M) (hN : XTotStrat Γ N) :
     max (maxpar Γ (M.subst rc)) (maxpar Γ (N.subst rc)) = max (maxpar Γ M) (maxpar Γ N) := by
-  rw [maxpar_subst_of_totStrat hpars hwf hM, maxpar_subst_of_totStrat hpars hwf hN]
+  rw [maxpar_subst_of_totStrat hpars (fun p hp => hwf p (Or.inl hp)) hM,
+    maxpar_subst_of_totStrat hpars (fun p hp => hwf p (Or.inr hp)) hN]
 
 /-- An assignment that avoids an equation's bound variables composes with an instantiation of them
 into what acts as the instantiation on those variables … -/
@@ -447,6 +450,19 @@ theorem maxparEqns_xSubstSo_append (Δ₁ Δ₂ : XSystem S α ι) :
   rfl
 
 variable [Kinds S]
+
+/-- **A deduction's recipe mentions only what the rules it uses mention.** -/
+theorem varFinset_subset_of_xDed {F : Set (XFact S α ι)} {V : Set (Sigma α)}
+    (hF : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ V) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t → ↑M.varFinset ⊆ V := by
+  intro τ M t h
+  induction h with
+  | @fact υ N u hq => exact hF ⟨υ, N, u⟩ hq
+  | @app υ f hf hpub Ms ts _ ih =>
+    intro p hp
+    rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hp⟩ := hp
+    exact ih i (Finset.mem_coe.mpr hp)
 
 /-- **A deduction over totally stratified rules is totally stratified**: every variable of the
 recipe it builds has its arity below the parameters one of the rules already needs. -/
@@ -547,10 +563,11 @@ theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSys
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₁ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
     (hF : ∀ q ∈ F, XTotStrat Γ q.2.1)
+    (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
-    (hwf : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
-    (hwf' : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
+    (hwf' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
     {τ : S.Srt} {t : Val S α ι τ} :
     rStar Γ rc' lv' (xFactsSubst₂ ρ μ F) (xSubstSo ρ (Ψ₀ ++ Ψ₁)) t ⊆
       quadSubst ρ μ '' rStar Γ rc lv F Ψ₁ t := by
@@ -571,10 +588,20 @@ theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSys
   set M₁ := p.2.1 with hM₁def
   have hM₁ : XTotStrat Γ M₁ := hF p hp
   have hM₂ : XTotStrat Γ M₂ := xTotStrat_of_xDed hF hded₂
+  have hvars : ∀ q : Sigma α, q ∈ M₁.varFinset ∨ q ∈ M₂.varFinset → q ∉ xPars Γ →
+      q ∈ xDed Γ := by
+    intro q hq hqpar
+    rcases hq with hq | hq
+    · rcases hFvars p hp (Finset.mem_coe.mpr hq) with h | h
+      · exact absurd h hqpar
+      · exact h
+    · rcases varFinset_subset_of_xDed hFvars hded₂ (Finset.mem_coe.mpr hq) with h | h
+      · exact absurd h hqpar
+      · exact h
   have hsame : max (maxpar Γ (M₁.subst rc)) (maxpar Γ (M₂.subst rc))
       = max (maxpar Γ (M₁.subst rc')) (maxpar Γ (M₂.subst rc')) := by
-    rw [max_maxpar_subst_of_totStrat hpars hwf hM₁ hM₂,
-      max_maxpar_subst_of_totStrat hpars' hwf' hM₁ hM₂]
+    rw [max_maxpar_subst_of_totStrat hpars (fun q hq hqpar => hwf q (hvars q hq hqpar)) hM₁ hM₂,
+      max_maxpar_subst_of_totStrat hpars' (fun q hq hqpar => hwf' q (hvars q hq hqpar)) hM₁ hM₂]
   have hfold : ∀ (C : Term S α p.1), (C.subst ρ).subst rc' = C.subst rc' :=
     fun C => subst_subst_of_compSo hrc' C
   rintro ⟨Ψ₂, hΨ₂, heqv₂, hmax₂⟩
@@ -711,10 +738,11 @@ theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ �
       maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
-    (hwf : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
-    (hwf' : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
+    (hwf' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
     (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ))
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ (Ψ₀ ++ Γ) →
@@ -725,7 +753,7 @@ theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ �
   refine subset_trans (rStar_mono_facts hfacts) ?_
   refine subset_trans (rStar_anti_eqns heqns) ?_
   exact rStar_subst_subset_of_eqns hrc' hvals heqv hmaxpar hmove havoid
-    (fun _ hq => xTotStrat_of_mem_xFactsStrat hq) hpars hwf hpars' hwf'
+    (fun _ hq => xTotStrat_of_mem_xFactsStrat hq) hFvars hpars hwf hpars' hwf'
 
 end RFunGen
 
