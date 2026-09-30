@@ -420,6 +420,21 @@ theorem multiLt_map_filter {I : Multiset β} {f g : β → STerm S α}
     hcommon]
   exact multiLt_add_of_le_of_lt MultiLe.refl hmain
 
+open Classical in
+/-- **And the same for a family of families**, which is how a system's terms are read: item by item,
+each item's values by the assignment. -/
+theorem multiLe_bind_filter {I : Multiset β} {F G : β → Multiset (STerm S α)}
+    (h : ∀ x ∈ I, MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (G x))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (F x))) :
+    MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (I.bind G))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (I.bind F)) := by
+  induction I using Multiset.induction_on with
+  | empty => exact MultiLe.refl
+  | cons a I ih =>
+    rw [Multiset.cons_bind, Multiset.cons_bind, Multiset.filter_add, Multiset.filter_add]
+    exact MultiLe.add (h a (Multiset.mem_cons_self a I))
+      (ih fun x hx => h x (Multiset.mem_cons_of_mem hx))
+
 end Pointwise
 
 end Multi

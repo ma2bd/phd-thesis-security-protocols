@@ -268,6 +268,44 @@ theorem tMulti_lt_narrowing (hlv : compFo μ lv = lv)
 
 end Narrowing
 
+/-! ## A reduced assignment
+
+The `Context` rules are the ones whose `λ'` is not `λ`: the values themselves reduce. What that does
+to the first component is uniform — every term of `Σλ'` is a reduct of the corresponding term of
+`Σλ`, so the component does not grow, whatever the system.
+-/
+
+section Assignment
+
+variable {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+open Classical in
+/-- **A reduced assignment does not add a term the measure reads**, item by item. -/
+theorem multiLe_itemTerms_of_lv
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    (it : XItem S α ι) :
+    MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' it))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
+  rw [itemTerms, itemTerms]
+  refine multiLe_bind_filter fun q _ => ?_
+  refine multiLe_map_filter fun i _ => ?_
+  refine ⟨Val.isubst lv' q.2 i, ?_, Term.self_mem_subterms _⟩
+  exact Step.reflTransGen_subst_pointwise (fun υ y => hred υ y i) (q.2 i)
+
+/-- **So it does not add one to the system either.** -/
+theorem multiLe_tMulti_of_lv
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i)) :
+    ∀ Γ : XSystem S α ι, MultiLe R (tMulti R lv' Γ) (tMulti R lv Γ)
+  | [] => MultiLe.refl
+  | it :: Γ => by
+    classical
+    rw [tMulti_cons, tMulti_cons]
+    exact MultiLe.add (multiLe_itemTerms_of_lv hred it) (multiLe_tMulti_of_lv hred Γ)
+
+end Assignment
+
 variable [DecidableEq (Sigma α)]
 
 /-- **Coalesce loses the value of the constraint it resolves** and touches nothing else the measure
@@ -357,6 +395,7 @@ theorem tMulti_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     exact hnot (harg i j)
   rw [hsol, hX, hnew]
   simp
+
 
 
 end Reduce

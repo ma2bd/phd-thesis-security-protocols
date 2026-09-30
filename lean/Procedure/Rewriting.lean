@@ -230,6 +230,17 @@ theorem Step.reflTransGen_congr_all {R : Rules S α} {τ : S.Srt} {f : S.Op}
   have h1 := key (S.arity f)
   simpa using h1
 
+/-- **Reducing the assignment reduces every instance**: a term under one assignment reduces to the
+same term under a pointwise reduct of it. This is what §4.4's `Context` rules need, their `λ'`
+reducing the values the old assignment gave. -/
+theorem Step.reflTransGen_subst_pointwise {R : Rules S α} {σ σ' : Subst S α α}
+    (h : ∀ (υ : S.Srt) (y : α υ), Relation.ReflTransGen (Step R) (σ υ y) (σ' υ y)) :
+    ∀ {τ : S.Srt} (t : Term S α τ), Relation.ReflTransGen (Step R) (t.subst σ) (t.subst σ')
+  | _, .var x => h _ x
+  | _, .app f hf ts => by
+    rw [Term.subst_app, Term.subst_app]
+    exact Step.reflTransGen_congr_all fun i => Step.reflTransGen_subst_pointwise h (ts i)
+
 /-- **A syntactic replacement is a reduction**, as soon as what it replaces reduces, under the
 substitution, to what it puts there. This is `conv_replaces` read in one direction, which is how
 `Narrowing` changes the values of a system: `tσ ⟶*_R uσ`. -/
