@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-seven files, ~27,000 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-seven files, ~27,200 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -395,11 +395,17 @@ thesis' own terms:
   needs only `reflTransGen_synReplaces` — and the comparison of two families of terms over one index
   set does the rest, the caller splitting the system at the item whose value reduces.
 
-  What is left of the first component is the two **`Context`** rules, and they are the hard ones:
-  their `λ'` is not `λ`, the values themselves reduce (`xλ →*_R xλ'`), and the thesis' own argument
-  for them runs from §4.4's page 5130 to 5520. Then the other two conclusions of each `lem:comp_*` —
-  the step's existence, which needs §2.2's unification, and `θ,λ' ⊨ Σ'`, which is the converse
-  direction of §4.2's soundness.
+  **The two `Context` rules are done too**, and the part of their argument that looked hardest was
+  not: their `λ'` is not `λ`, but what a reducing assignment does to the first component is uniform —
+  every term of `Σλ'` is a reduct of the corresponding term of `Σλ`, whatever the system
+  (`multiLe_tMulti_of_lv`, on `Step.reflTransGen_subst_pointwise`) — and the block they insert carries
+  only instances that are already `R`-reduced. So **every rule with a successor system has its first
+  component**, and with the other three read off the shared layer, what is left of the measure
+  comparison is per-rule bookkeeping: the levels agreeing (`XLevelsOk`), the stratified rules of the
+  new system being images of the old ones, and its equations including the images of the old ones.
+
+  Then the other two conclusions of each `lem:comp_*` — the step's existence, which needs §2.2's
+  unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
 * **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
