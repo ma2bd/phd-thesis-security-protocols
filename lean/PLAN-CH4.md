@@ -1614,8 +1614,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the reduct, the old value reducing to it because the hole's value does; `covering_lt_of_uses`
    turning its used facts into the ranking; `exists_lv_of_symb` for the values; and
    `exists_xSatBy_of_constraints_reduces` to close the system. What is left of the two lemmas is the
-   step and the measure — `XSatBy.context₁`/`₂`, `measLt_context₁`/`₂`, `rFun_le_of_step'` — and
-   Lemma 4.18's comparisons carried through the record patch, which the third component wants.
+   step and the measure, and reading *those* against what is in place says what they still want:
+
+   * `XSatBy.context₁`/`₂` ask the moved assignment to absorb the step's unifier
+     (`compFo μ lv'' = lv''`). That is now available: the list bridge's absorption clause holds of
+     **any** assignment identifying the pairs, and the moved one does, the rules' values being
+     `R`-reduced and so unmoved. They also ask for the new items' conditions — the fresh `Yᵢ`'s
+     recipes deriving the `yᵢ`'s values, and the `lᵢ`'s instances being normal — which the hole data
+     and the matched rules give.
+   * `measLt_context₁`/`₂` ask for `hstrict`, a *strict* drop of the first component. What is in hand
+     is the pointwise reductions, with the strict one at the designated constraint (the redex's value
+     reduces to the reduct's). Turning that into `MultiLt R (tMulti R lv'' Γ) (tMulti R lv Γ)` is the
+     analogue of `multiLt_one_value` without a syntactic replacement — "all values reduce and one
+     strictly" — and is the one lemma the measure half still needs.
+   * `rFun_le_of_step'` wants Lemma 4.18's comparisons carried through the record patch, which is
+     bookkeeping of the same kind `comp_coalesce` already does.
 
    So the last brick of the two `Context` lemmas is the one the thesis also takes as premise data:
    **a derivation with one sub-derivation left open** — the recipe-side context `A` over a hole `W`,
