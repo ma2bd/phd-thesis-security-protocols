@@ -31,6 +31,7 @@ import Procedure.Relate
 import Procedure.Resolve
 import Procedure.Diagonal
 import Procedure.Fail
+import Procedure.Context
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp

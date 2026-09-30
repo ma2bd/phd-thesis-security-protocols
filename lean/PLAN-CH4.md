@@ -1556,6 +1556,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    take `a := l` and `b := r`, the rewrite rule itself — its variables are fresh for the system,
    which is the rules' own premise `hqfresh` — and `lv := λ ⊎ μ₀` (`updVars`, with `μ₀` the matcher),
    whose values at those variables are subterms of the rules' values' instances and so `R`-reduced.
+   **The recipe move is now built** (`exists_rc_replace_hole`, the first content of a new
+   `Procedure/Context.lean`): the designated constraint's recipe is a context `A` over the system's
+   variables and the fresh hole `W`, which the old assignment fills with the sub-recipe `M` the step
+   replaces; filling it with `N` instead, Lemma 4.18 moves the assignment to one that reads every
+   constraint's recipe that way, and what comes out is the new assignment, the designated
+   constraint's equation, the other constraints' conditions — still satisfied, their contexts being
+   unchanged — and Lemma 4.18's three comparisons, which is exactly what `rFun_le_of_step'` and
+   §4.3's arity conditions ask for. It is *simpler* than `Coalesce`'s
+   `exists_xSatBy_replace_recipe`, the hole not being a constraint of the system, and it needed the
+   reading lemma to also give the contexts' shape and legality (`exists_symb_ctx_of_xDed` now does).
+
    What is left to supply is then only the per-constraint bundle, and **half of it is now built**:
    at every constraint the step does not touch the bundle is the derivation read as a context over
    the rules it uses, in *both* readings at once, with the identity as the replacement —

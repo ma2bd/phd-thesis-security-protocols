@@ -1,0 +1,121 @@
+import Procedure.Resolve
+import Procedure.Narrow
+
+/-!
+# §4.4's two `Context` rules: the assignment the step moves to
+
+The `Context` rules are the two that both *move the values* and *move the recipes*, and the thesis'
+`lem:comp_context` builds their assignment in stages. This file is those stages, in the encoding's
+terms.
+
+The step fires at a redex inside the value a constraint's derivation computes: reading that
+derivation as a public context over the environment rules it uses, some sub-context's instance is
+not `R`-reduced. What the step offers is the same context with the *reduct* in place of that
+sub-context — a public context over the same rules, plus the closed terms it puts at the holes the
+rule's right-hand side does not see. So both the recipe and the value of the designated constraint
+change, and every other constraint follows:
+
+* the **recipes** move by Lemma 4.18 (`SoSys.exists_solves_substRhs`) at a fresh hole `W` standing
+  for the sub-recipe the step replaces — `exists_rc_replace_hole` below, which is the `Context`
+  analogue of `Coalesce`'s `exists_xSatBy_replace_recipe` and is simpler, the hole not being a
+  constraint of the system;
+* the **values** are then the solution of the first-order problem the constraints describe with
+  those new recipes, which `Procedure/Narrow.lean`'s `exists_lv_of_symb` solves.
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+section Recipes
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+
+/-- **The recipes a `Context` step moves.** The designated constraint's recipe is a context `A` over
+the system's variables and a fresh hole `W`, which the old assignment fills with the sub-recipe `M`
+the step replaces; filling it with the replacement `N` instead, Lemma 4.18 moves the assignment to
+one that reads every constraint's recipe that way. What comes out is the new assignment, the
+designated constraint's equation, the other constraints' conditions — still satisfied, their
+contexts being unchanged — and Lemma 4.18's three comparisons, which are what `lem:rfun` and the
+arity conditions of §4.3 then ask for. -/
+theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} {A : Term S α τ₀}
+    {M N : Term S α W.1} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hWd : W ∉ xDed Γ) (hWp : W ∉ xPars Γ)
+    (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed Γ)
+    (hA : (A.subst (oneSubst W.2 M)).subst rc = rc τ₀ X₀)
+    (hAshape : ∀ y : α τ₀, A.subst (oneSubst W.2 M) = Term.var y →
+      (⟨τ₀, y⟩ : Sigma α) ∈ xPars Γ)
+    (hMN : ∀ p ∈ N.varFinset,
+      (⟨W.1, M.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∉ (rc p.1 p.2).subterms) :
+    ∃ rc' : Subst S α α, RcOk rc' Γ ∧
+      rc' τ₀ X₀ = (A.subst (oneSubst W.2 N)).subst rc' ∧
+      (∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
+        (⟨τ, X⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ → XDed (xFacts rc' lv Γ) (rc' τ X) (Val.isubst lv s)) ∧
+      M.subst rc' = M.subst rc ∧ N.subst rc' = N.subst rc ∧
+      (∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+        (⟨W.1, M.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc p.1 p.2).subterms) ∧
+      (∀ {ι' : Type} {Δ : XSystem S α ι'}, XEqv Δ (M.subst rc) (N.subst rc) →
+        ∀ p : Sigma α, XEqv Δ (rc' p.1 p.2) (rc p.1 p.2)) ∧
+      ∀ {ι' : Type} {Δ : XSystem S α ι'}, maxpar Δ (N.subst rc) ≤ maxpar Δ (M.subst rc) →
+        ∀ p : Sigma α, maxpar Δ (rc' p.1 p.2) ≤ maxpar Δ (rc p.1 p.2) := by
+  classical
+  obtain ⟨U₀, C, hvars, hrhs, hCX₀, hCsubst, hCshape, hCleg, hCded⟩ :=
+    exists_soSys_override (X₀ := X₀) A hwf hstrat hrc hsat hWd
+  -- no context but the designated one mentions the hole
+  have hWnotC : ∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) →
+      (⟨W.1, W.2⟩ : Sigma α) ∉ (C p.1 p.2).varFinset := by
+    intro p hp hpX hc
+    rcases (hCleg p hp hpX).2 (Finset.mem_coe.mpr hc) with h | h
+    · exact hWp (by simpa using h)
+    · exact hWd (by simpa using h)
+  have hfix : ∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) → ∀ P : Term S α W.1,
+      (C p.1 p.2).subst (oneSubst W.2 P) = C p.1 p.2 :=
+    fun p hp hpX P => subst_oneSubst_of_not_mem (hWnotC p hp hpX)
+  -- the old assignment solves the system with the hole filled by `M`
+  have hsol : (U₀.substRhs (oneSubst W.2 M)).Solves rc := by
+    intro p hp
+    rw [SoSys.rhs_substRhs, hrhs]
+    by_cases hpX : p = (⟨τ₀, X₀⟩ : Sigma α)
+    · subst hpX
+      rw [hCX₀]
+      exact hA.symm
+    · rw [hfix p ((hvars p).mp hp) hpX M]
+      exact (hCsubst p ((hvars p).mp hp) hpX).symm
+  -- and no right-hand side is a variable the system constrains
+  have hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
+      (U₀.substRhs (oneSubst W.2 M)).rhs p.1 p.2 = Term.var y →
+        (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars := by
+    intro p hp y hy hc
+    rw [SoSys.rhs_substRhs, hrhs] at hy
+    have hpar : (⟨p.1, y⟩ : Sigma α) ∈ xPars Γ := by
+      by_cases hpX : p = (⟨τ₀, X₀⟩ : Sigma α)
+      · subst hpX
+        rw [hCX₀] at hy
+        exact hAshape y hy
+      · rw [hfix p ((hvars p).mp hp) hpX M] at hy
+        exact hCshape p ((hvars p).mp hp) hpX y hy
+    exact hwf.not_mem_xDed hpar ((hvars _).mp hc)
+  -- Lemma 4.18 at the hole
+  obtain ⟨rc', hsol', hoff, hMeq, hNeq, hchange, hEqv, hmax, -⟩ :=
+    SoSys.exists_solves_substRhs (X₀ := W) (M := M) (N := N) hsol hnv hMN
+  have hrc' : RcOk rc' Γ := by
+    intro q hq
+    rw [hoff q fun hc => hwf.not_mem_xDed hq ((hvars q).mp hc)]
+    exact hrc q hq
+  refine ⟨rc', hrc', ?_, fun τ X s hit hne => ?_, hMeq, hNeq, hchange, hEqv, hmax⟩
+  · have h1 := hsol' (⟨τ₀, X₀⟩ : Sigma α) ((hvars _).mpr hX₀)
+    rw [SoSys.rhs_substRhs, hrhs, hCX₀] at h1
+    exact h1
+  · -- the other constraints keep their contexts, so their conditions hold under the new assignment
+    have hXd : (⟨τ, X⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
+    have h1 := hsol' (⟨τ, X⟩ : Sigma α) ((hvars _).mpr hXd)
+    rw [SoSys.rhs_substRhs, hrhs, hfix ⟨τ, X⟩ hXd hne N] at h1
+    rw [h1]
+    exact hCded τ X s hit hne rc' hrc'
+
+end Recipes
+
+end Procedure

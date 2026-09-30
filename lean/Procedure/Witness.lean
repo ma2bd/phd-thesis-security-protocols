@@ -250,15 +250,22 @@ theorem exists_symb_of_xDed (hrc : RcOk rc Γ) :
 
 /-- **A derivation, read as a public context over the rules it uses, in both readings at once.**
 The recipe it builds is that context over the rules' recipes, and the value it computes is the same
-context over their values; the rules being the system's own, the context derives again under any
-well-formed assignment of recipes and any assignment of values. The last clause is the congruence
-the first-order problem's solver asks for: the value reduces as soon as the values it is built from
-do. This is `exists_ctx_of_xDed'` and `exists_symb_of_xDed` in one induction, and it is what the two
-`Context` rules need at the constraints they do not touch — there the "replacement" is the identity
-(`exists_lv_of_symb` with `w' = w`). -/
-theorem exists_symb_ctx_of_xDed {R : Rules S α} (hrc : RcOk rc Γ) :
+context over their values; the context is legal in the system and, if it is a variable at all, a
+parameter; and, the rules being the system's own, it derives again under any well-formed assignment
+of recipes and any assignment of values. The last clause is the congruence the first-order problem's
+solver asks for: the value reduces as soon as the values it is built from do.
+
+This is `exists_ctx_of_xDed'` and `exists_symb_of_xDed` in one induction, which is what the two
+`Context` rules need of every constraint: the recipe side feeds the system of second-order equations
+Lemma 4.18 moves, the value side feeds the first-order problem `exists_lv_of_symb` solves, and the
+derivation clause is what ties the two together. At the constraints the step does not touch the
+replacement is the identity. -/
+theorem exists_symb_ctx_of_xDed {R : Rules S α} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∃ (C : Term S α τ) (w : Val S α ι τ), C.subst rc = P ∧ Val.isubst lv w = v ∧
+        (∀ y : α τ, C = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
+        RecipeIn (xPars Γ ∪ xDed Γ) C ∧
         (∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
           q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ x ∈ Val.vars q.2.2 ∧
             (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms) ∧
@@ -274,9 +281,14 @@ theorem exists_symb_ctx_of_xDed {R : Rules S α} (hrc : RcOk rc Γ) :
     rcases mem_xFacts_iff.mp hmem with ⟨y, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
     · -- a parameter: the context is the parameter itself, which every well-formed assignment fixes
       have hy : (⟨τ', y⟩ : Sigma α) ∈ xPars Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
-      refine ⟨Term.var y, t, ?_, rfl, fun x hx => ⟨⟨τ', Term.var y, t⟩, ?_, hx, ?_⟩,
+      refine ⟨Term.var y, t, ?_, rfl, fun y' hy' => ?_, ⟨pubTerm_var y, fun q hq => ?_⟩,
+        fun x hx => ⟨⟨τ', Term.var y, t⟩, ?_, hx, ?_⟩,
         fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
       · rw [Term.subst_var, hrc _ hy]
+      · obtain rfl : y = y' := by simpa using hy'
+        exact hy
+      · obtain rfl : q = (⟨τ', y⟩ : Sigma α) := by simpa using hq
+        exact Or.inl hy
       · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
       · rw [Term.subst_var, hrc _ hy]
         exact Term.self_mem_subterms _
@@ -284,15 +296,21 @@ theorem exists_symb_ctx_of_xDed {R : Rules S α} (hrc : RcOk rc Γ) :
         exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨y, t, rfl, rfl, hit⟩))
       · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
           hredlv p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
-    · -- an environment rule: the context is its recipe
-      refine ⟨M, t, rfl, rfl, fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
+    · -- an environment rule: the context is its recipe, legal at its own position
+      obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
+      obtain ⟨-, -, hrecipes⟩ := hwf.at_pos hdec
+      refine ⟨M, t, rfl, rfl, fun y hy => (hstrat _ hit).1 y hy, ⟨hrecipes.1, fun q hq => ?_⟩,
+        fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
         fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
+      · rcases hrecipes.2 hq with hq' | hq'
+        · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hq')
+        · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hq')
       · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
       · exact .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩))
       · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
           hredlv p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
   | @app τ' f hf hpub Ms ts hall ih =>
-    choose Cs ws hCs hws hused hder hredw using ih
+    choose Cs ws hCs hws hCshape hCleg hused hder hredw using ih
     have hv : ∀ (lvx : ∀ τ : S.Srt, α τ → Val S α ι τ) (j : ι),
         Val.isubst lvx (fun j' => Term.app f hf fun i => ws i j') j
           = Term.app f hf fun i => Val.isubst lvx (ws i) j := by
@@ -306,13 +324,22 @@ theorem exists_symb_ctx_of_xDed {R : Rules S α} (hrc : RcOk rc Γ) :
       refine Set.mem_iUnion.mpr ⟨j, ?_⟩
       rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
       exact ⟨i', Finset.mem_univ i', Finset.mem_coe.mp hj⟩
-    refine ⟨Term.app f hf Cs, fun j => Term.app f hf fun i => ws i j, ?_, ?_, ?_,
+    refine ⟨Term.app f hf Cs, fun j => Term.app f hf fun i => ws i j, ?_, ?_,
+      fun y hy => absurd hy (by simp), ⟨?_, fun q hq => ?_⟩, ?_,
       fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
     · rw [Term.subst_app]
       exact congrArg _ (funext fun i => hCs i)
     · funext j
       rw [hv lv j]
       exact congrArg _ (funext fun i => by rw [hws i])
+    · -- the context is public, the symbol being public and its arguments' contexts so
+      intro g hg
+      rcases hg.app_inv with rfl | ⟨i, hi⟩
+      · exact hpub
+      · exact (hCleg i).1 g hi
+    · rw [Term.varFinset_app, Finset.coe_biUnion] at hq
+      obtain ⟨i, -, hq⟩ := Set.mem_iUnion₂.mp hq
+      exact (hCleg i).2 hq
     · -- the facts the arguments use are the ones the whole derivation uses
       intro x hx
       obtain ⟨j, hxj⟩ := Set.mem_iUnion.mp hx
