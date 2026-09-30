@@ -31,15 +31,16 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
 
 /-- **Lemma 4.20's second half.** -/
-theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+theorem covering_lt_of_uses (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} (h : XDed (xFacts rc lv Γ) P v) :
-    ∃ w : Val S α ι τ, Val.isubst lv w = v ∧
-      ∀ x ∈ Val.vars w, ∃ p : Sigma α, XCovers Γ p x ∧
-        (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
-          (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
-  obtain ⟨w, hw, hused⟩ := exists_symb_of_xDed hrc h
-  refine ⟨w, hw, fun x hx => ?_⟩
+    {τ : S.Srt} {P : Term S α τ} {w : Val S α ι τ}
+    (hused : ∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
+      q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ x ∈ Val.vars q.2.2 ∧
+        (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms) :
+    ∀ x ∈ Val.vars w, ∃ p : Sigma α, XCovers Γ p x ∧
+      (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
+        (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
+  intro x hx
   obtain ⟨q, hq, hxq, hsub⟩ := hused x hx
   -- the rule the derivation used is an item of the system, and stratification covers the variable
   obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hq
@@ -82,6 +83,17 @@ theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc :
     exact lt_of_lt_of_le hp (le_trans (maxpar_le_maxpar_subst hrc _) hmaxsub)
 
 
+
+/-- **Lemma 4.20's second half, read off a derivation.** -/
+theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} (h : XDed (xFacts rc lv Γ) P v) :
+    ∃ w : Val S α ι τ, Val.isubst lv w = v ∧
+      ∀ x ∈ Val.vars w, ∃ p : Sigma α, XCovers Γ p x ∧
+        (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
+          (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
+  obtain ⟨w, hw, hused⟩ := exists_symb_of_xDed hrc h
+  exact ⟨w, hw, covering_lt_of_uses hwf hstrat hrc hlevel hused⟩
 
 end Rank
 
