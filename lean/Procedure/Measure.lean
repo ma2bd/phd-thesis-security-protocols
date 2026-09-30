@@ -350,6 +350,24 @@ theorem tMulti_xSubstFo (R : Rules S α) (hlv : compFo μ lv = lv) (Γ : XSystem
   classical
   rw [tMulti, tMulti, valTerms_xSubstFo hlv]
 
+/-- **Item by item, the terms of one system are those of another**: what the rules that replace an
+item in place need, `Coalesce`, `Project`, `Discard` and `Constrain` among them. -/
+theorem valTerms_le_forall₂ {Δ Γ : XSystem S α ι}
+    (h : List.Forall₂ (fun jt it => itemTerms lv jt ≤ itemTerms lv it) Δ Γ) :
+    valTerms lv Δ ≤ valTerms lv Γ := by
+  induction h with
+  | nil => exact le_rfl
+  | cons hit _ ih =>
+    rw [valTerms_cons, valTerms_cons]
+    exact add_le_add hit ih
+
+open Classical in
+theorem tMulti_le_forall₂ {R : Rules S α} {Δ Γ : XSystem S α ι}
+    (h : List.Forall₂ (fun jt it => itemTerms lv jt ≤ itemTerms lv it) Δ Γ) :
+    tMulti R lv Δ ≤ tMulti R lv Γ := by
+  rw [tMulti, tMulti]
+  exact Multiset.filter_le_filter _ (valTerms_le_forall₂ h)
+
 end Terms
 
 /-- **The thesis' `c(Σ)`**: the number of equality constraints. -/
@@ -383,7 +401,7 @@ def cCount (Γ : XSystem S α ι) : ℕ :=
 
 section Strat
 
-variable [Kinds S] [DecidableEq (Sigma α)]
+variable [DecidableEq (Sigma α)]
 
 open Classical in
 /-- **The thesis' `s(Σ)`**: the number of environment rules that are *not* totally stratified — the
@@ -391,6 +409,15 @@ cardinal of `Φ - Φ^S`. Proposition 4.28 says it is `0` or `1` on a system a st
 reaches. -/
 noncomputable def sCount (Γ : XSystem S α ι) : ℕ :=
   Γ.countP fun it => !decide (XItem.TotStratOk Γ it)
+
+/-- **A system whose environment rules are all totally stratified has nothing to count**: with
+Proposition 4.28, this is how the second component is read on a system a standard derivation
+reaches. -/
+theorem sCount_eq_zero_of_totStratSys {Γ : XSystem S α ι} (h : XTotStratSys Γ) : sCount Γ = 0 := by
+  classical
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  simp only [decide_eq_false_iff_not, Bool.not_eq_eq_eq_not, Bool.not_true]
+  exact not_not_intro (h it hit)
 
 end Strat
 
