@@ -619,6 +619,90 @@ theorem eqn_mem_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
     ⟨XItem.substSo ρ (XItem.eqn Zs A₁ B₁),
       List.mem_map.mpr ⟨_, h Zs υ A₁ B₁ hmem₁, rfl⟩, rfl⟩)
 
+/-- **The identity substitutes nothing**, in either direction. -/
+@[simp] theorem xSubstSo_id (Γ : XSystem S α ι) : xSubstSo Term.idSubst Γ = Γ := by
+  rw [xSubstSo]
+  refine List.map_congr_left (fun it _ => ?_) |>.trans (List.map_id _)
+  cases it <;> simp [XItem.substSo, Term.subst_id]
+
+@[simp] theorem xSubstFo_id (Γ : XSystem S α ι) : xSubstFo Term.idSubst Γ = Γ := by
+  rw [xSubstFo]
+  exact List.map_congr_left (fun it _ => XItem.substFo_id it) |>.trans (List.map_id _)
+
+/-- Membership survives replacing one item by another, for an item distinct from the one
+replaced. -/
+theorem mem_replace_of_ne {Γ₁ Γ₂ : XSystem S α ι} {it jt kt : XItem S α ι}
+    (h : kt ∈ Γ₁ ++ it :: Γ₂) (hne : kt ≠ it) : kt ∈ Γ₁ ++ jt :: Γ₂ := by
+  rcases List.mem_append.mp h with h' | h'
+  · exact List.mem_append_left _ h'
+  · exact List.mem_append_right _
+      (List.mem_cons_of_mem _ ((List.mem_cons.mp h').resolve_left hne))
+
+/-- And it survives dropping one, for an item distinct from it. -/
+theorem mem_drop_of_ne {Γ₁ Γ₂ : XSystem S α ι} {it kt : XItem S α ι}
+    (h : kt ∈ Γ₁ ++ it :: Γ₂) (hne : kt ≠ it) : kt ∈ Γ₁ ++ Γ₂ := by
+  rcases List.mem_append.mp h with h' | h'
+  · exact List.mem_append_left _ h'
+  · exact List.mem_append_right _ ((List.mem_cons.mp h').resolve_left hne)
+
+/-- **`Coalesce` keeps the equations**, the constraint it resolves not being one. -/
+theorem eqn_mem_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} {ρ : Subst S α α} {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
+    (hmem : (XItem.eqn Zs A B : XItem S α ι)
+      ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    (XItem.eqn Zs A B : XItem S α ι)
+      ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)) := by
+  have hsplit : ∀ jt : XItem S α ι, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
+      = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ jt :: Γ₃ := by
+    intro jt
+    simp
+  rw [hsplit, ← List.append_nil (xSubstSo ρ ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++
+    XItem.solSo X₂ (Term.var X₁) :: Γ₃)), ← xSubstFo_id (xSubstSo ρ _)]
+  rw [hsplit] at hmem
+  exact eqn_mem_substs (fun _ _ _ _ h => mem_replace_of_ne h (by simp)) hmem
+
+/-- **`Imitate` too**, the constraints it opens and the record it keeps not being equations. -/
+theorem eqn_mem_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {M : Term S α τ} {ρ : Subst S α α}
+    {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
+    (hmem : (XItem.eqn Zs A B : XItem S α ι)
+      ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    (XItem.eqn Zs A B : XItem S α ι)
+      ∈ xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X M :: Γ₂) := by
+  rw [← List.append_nil (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+    XItem.solSo X M :: Γ₂)), ← xSubstFo_id (xSubstSo ρ _)]
+  refine eqn_mem_substs (fun _ _ _ _ h => ?_) hmem
+  refine List.mem_append.mpr ?_
+  rcases List.mem_append.mp (mem_drop_of_ne h (by simp)) with h' | h'
+  · exact Or.inl (List.mem_append_left _ h')
+  · exact Or.inr (List.mem_cons_of_mem _ h')
+
+/-- **`Project` too**, the constraint it resolves not being one. -/
+theorem eqn_mem_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {M : Term S α τ} {ρ μ : Subst S α α} {xs : List (Sigma α)}
+    {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
+    (hmem : (XItem.eqn Zs A B : XItem S α ι)
+      ∈ xSubstSo ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    (XItem.eqn Zs A B : XItem S α ι)
+      ∈ xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ :=
+  eqn_mem_substs (fun _ _ _ _ h => mem_replace_of_ne h (by simp)) hmem
+
+/-- **And `Constrain`**, the equality it solves not being an equation of `Ψ`. -/
+theorem eqn_mem_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
+    (hmem : (XItem.eqn Zs A B : XItem S α ι)
+      ∈ xSubstSo Term.idSubst (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    (XItem.eqn Zs A B : XItem S α ι)
+      ∈ xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ := by
+  rw [show (Γ₁ ++ Γ₂ ++ [XItem.norm u] : XSystem S α ι)
+      = xSubstSo Term.idSubst (Γ₁ ++ Γ₂ ++ [XItem.norm u]) from (xSubstSo_id _).symm]
+  refine eqn_mem_substs (fun _ _ _ _ h => ?_) hmem
+  exact List.mem_append_left _ (mem_drop_of_ne h (by simp))
+
 end Image
 
 section FactsStrat
@@ -659,6 +743,98 @@ theorem xFactsStrat_subset_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S �
     exact ⟨it, hΔ it hit ⟨p, hp⟩, p, hp, hqp⟩
   · rw [hE jt hjt'] at hq
     exact absurd hq (by simp)
+
+/-- **`Coalesce`'s inclusion**: the constraint it resolves offers no environment rule, so the rules
+of the new system are the old ones with the record applied to their recipes. -/
+theorem xFactsStrat_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} {ρ : Subst S α α}
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)),
+      ρ p.1 p.2 = Term.var p.2) :
+    xFactsStrat (xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      ⊆ xFactsSubst₂ ρ Term.idSubst
+        (xFactsStrat (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) := by
+  have hbridge : ∀ Δ : XSystem S α ι,
+      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α ι) := by
+    intro Δ
+    rw [xSubstFo_id, List.append_nil]
+  rw [hbridge]
+  refine xFactsStrat_subset_substs hstrat hpars (fun it hit hfact => ?_) (by simp)
+  rcases List.mem_append.mp hit with h | h
+  · exact List.mem_append_left _ h
+  rcases List.mem_cons.mp h with rfl | h
+  · exact List.mem_append_right _ (List.mem_cons_self ..)
+  refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
+  rcases List.mem_append.mp h with h' | h'
+  · exact List.mem_append_left _ h'
+  rcases List.mem_cons.mp h' with rfl | h'
+  · exact absurd hfact (by simp [XItem.fact])
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ h')
+
+/-- **`Imitate`'s**: the constraints it opens and the record it keeps offer none either. -/
+theorem xFactsStrat_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {M : Term S α τ} {ρ : Subst S α α}
+    (hstrat : XTotStratSys
+      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hpars : ∀ p ∈ xPars (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2) :
+    xFactsStrat (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X M :: Γ₂))
+      ⊆ xFactsSubst₂ ρ Term.idSubst
+        (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+  have hbridge : ∀ Δ : XSystem S α ι,
+      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α ι) := by
+    intro Δ
+    rw [xSubstFo_id, List.append_nil]
+  rw [hbridge]
+  refine xFactsStrat_subset_substs hstrat hpars (fun it hit hfact => ?_) (by simp)
+  rcases List.mem_append.mp hit with h | h
+  · rcases List.mem_append.mp h with h' | h'
+    · exact List.mem_append_left _ h'
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h'
+      exact absurd hfact (by simp [XItem.fact])
+  rcases List.mem_cons.mp h with rfl | h
+  · exact absurd hfact (by simp [XItem.fact])
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+
+/-- **`Project`'s**: the constraint it resolves goes away and the records offer nothing. -/
+theorem xFactsStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {M : Term S α τ} {ρ μ : Subst S α α} {xs : List (Sigma α)}
+    (hstrat : XTotStratSys
+      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2) :
+    xFactsStrat (xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ)
+      ⊆ xFactsSubst₂ ρ μ
+        (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+  refine xFactsStrat_subset_substs hstrat hpars (fun it hit hfact => ?_) (fun jt hjt => ?_)
+  · rcases List.mem_append.mp hit with h | h
+    · exact List.mem_append_left _ h
+    rcases List.mem_cons.mp h with rfl | h
+    · exact absurd hfact (by simp [XItem.fact])
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+  · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+    simp [XItem.fact]
+
+/-- **And `Constrain`'s**: the equality it solves offers none, and neither does the normalisation
+condition it records. -/
+theorem xFactsStrat_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    xFactsStrat (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat (Γ₁ ++ XItem.eq u v :: Γ₂)) := by
+  rw [show (Γ₁ ++ Γ₂ ++ [XItem.norm u] : XSystem S α ι)
+      = xSubstSo Term.idSubst (Γ₁ ++ Γ₂ ++ [XItem.norm u]) from (xSubstSo_id _).symm]
+  refine xFactsStrat_subset_substs hstrat (by simp) (fun it hit hfact => ?_) (fun jt hjt => ?_)
+  · rcases List.mem_append.mp hit with h | h
+    · rcases List.mem_append.mp h with h' | h'
+      · exact List.mem_append_left _ h'
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ h')
+    · rw [List.mem_singleton.mp h] at hfact
+      exact absurd hfact (by simp [XItem.fact])
+  · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+    simp [XItem.fact]
 
 end FactsStrat
 
@@ -737,12 +913,6 @@ theorem cCount_forall₂_narrows {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α
     simpa [Term.subst_id] using hp
   · intro hq
     exact ⟨q, hq, by simp [Term.subst_id]⟩
-
-/-- … and no system. -/
-@[simp] theorem xSubstSo_id (Γ : XSystem S α ι) : xSubstSo Term.idSubst Γ = Γ := by
-  rw [xSubstSo]
-  refine List.map_congr_left (fun it _ => ?_) |>.trans (List.map_id _)
-  cases it <;> simp [XItem.substSo, Term.subst_id]
 
 variable [DecidableEq (Sigma α)]
 
