@@ -113,6 +113,36 @@ theorem not_solSo_of_mem_xDed {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.S
   obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
   exact not_solSo_of_ded_mem hwf hit
 
+/-- **A record's recipe mentions only parameters and constraint variables.** -/
+theorem varFinset_subset_of_solSo_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {X : α τ}
+    {M : Term S α τ} (hit : XItem.solSo X M ∈ Γ) : ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ := by
+  obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
+  obtain ⟨-, -, hr⟩ := hwf.at_pos hdec
+  refine hr.2.trans fun q hq => ?_
+  rcases hq with hq | hq
+  · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hq)
+  · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hq)
+
+/-- **A variable an equation binds is none of the system's own**: not a parameter, not a
+constraint's, and not one the system has resolved. -/
+theorem not_mem_of_mem_binders {Γ : XSystem S α ι} (hwf : XSysWF Γ) {Zs : List (Sigma α)}
+    {τ : S.Srt} {A B : Term S α τ} (hit : XItem.eqn Zs A B ∈ Γ) {q : Sigma α} (hq : q ∈ Zs) :
+    q ∉ xPars Γ ∧ q ∉ xDed Γ ∧ ∀ M : Term S α q.1, XItem.solSo q.2 M ∉ Γ := by
+  have hqi : q ∈ XItem.intro (XItem.eqn Zs A B : XItem S α ι) := hq
+  refine ⟨fun hc => ?_, fun hc => ?_, fun M hc => ?_⟩
+  · obtain ⟨jt, hjt, hpar⟩ := List.mem_map.mp hc
+    have hb : XItem.bound jt = some q := by cases jt <;> simp_all [XItem.par, XItem.bound]
+    have heq := eq_of_intro_mem hwf hjt hit (XItem.mem_intro_of_bound hb) hqi
+    rw [heq] at hpar
+    exact absurd hpar (by simp [XItem.par])
+  · obtain ⟨jt, hjt, hd⟩ := List.mem_map.mp hc
+    have heq := eq_of_intro_mem hwf hjt hit
+      (XItem.mem_intro_of_bound (bound_of_dedVar hd)) hqi
+    rw [heq] at hd
+    exact absurd hd (by simp [XItem.dedVar])
+  · exact absurd (eq_of_intro_mem hwf hc hit
+      (XItem.mem_intro_of_bound (p := q) rfl) hqi) (by simp)
+
 /-- **And no recipe of a well-formed system mentions a variable the system has resolved**: a
 recipe reads the parameters and the constraints of its own prefix, and an equation's own binders. -/
 theorem not_solSo_of_mem_recipeVars {Γ : XSystem S α ι} (hwf : XSysWF Γ) {it : XItem S α ι}
@@ -387,7 +417,12 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
       (∀ p : Sigma α, maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc' p.1 p.2)
         ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc p.1 p.2)) ∧
       (∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
-        (⟨τ₀, M₀.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc p.1 p.2).subterms) := by
+        (⟨τ₀, M₀.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc p.1 p.2).subterms) ∧
+      (∀ p ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂),
+        ↑(rc' p.1 p.2).varFinset ⊆ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) ∧
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+        SoAvoids rc Zs → SoAvoids rc' Zs) := by
   classical
   -- what the three systems share
   have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
@@ -647,8 +682,54 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
       exact Term.subterms_subset (mem_subterms_of_mem_varFinset (σ := rc) hq) (hchange q hqne)
     · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩] at hne
       exact hchange p hne
+  -- the new recipes are closed, which is what says the new assignment is well formed
+  have hclosed : ∀ p ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂),
+      ↑(rc₂ p.1 p.2).varFinset ⊆ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := by
+    intro p hp
+    have hpv : p ∈ U₀.vars := by
+      rw [hvars]
+      exact mem_xDedList.mpr hp
+    obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+    obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
+    rw [hnorec p.1 p.2 fun M hM => not_solSo_of_ded_mem hwf hit hM, hpars]
+    exact (hP p hpv).1.2
+  -- and they avoid the variables the equations bind, as the old ones did
+  have havoid₂ : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+      SoAvoids rc Zs → SoAvoids rc₂ Zs := by
+    intro Zs υ A B hit hav
+    -- a variable of `xPars Γ` is not one of the binders
+    have hnotZ : ∀ q : Sigma α, q ∈ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) → q ∉ Zs := by
+      intro q hq hc
+      exact (not_mem_of_mem_binders hwf hit hc).1 hq
+    refine ⟨fun q hq => ?_, fun υ' y hy r hr => ?_⟩
+    · obtain ⟨hqp, hqd, hqs⟩ := not_mem_of_mem_binders hwf hit hq
+      rw [hnorec q.1 q.2 fun M hM => hqs M hM,
+        hoff q fun hc => hqd (mem_xDedList.mp (hvars ▸ hc))]
+      exact hav.1 q hq
+    · -- the image of a variable outside the binders mentions none of them
+      by_cases hres : ∃ M : Term S α υ', XItem.solSo y M ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+      · obtain ⟨M, hM⟩ := hres
+        rw [hrec υ' y M hM, Term.varFinset_subst, Finset.mem_biUnion] at hr
+        obtain ⟨q, hqM, hr⟩ := hr
+        rcases varFinset_subset_of_solSo_mem hwf hM (Finset.mem_coe.mpr hqM) with hq | hq
+        · rw [hoff q fun hc => hwf.not_mem_xDed hq (mem_xDedList.mp (hvars ▸ hc)),
+            hrc q hq, Term.varFinset_var, Finset.mem_singleton] at hr
+          exact hnotZ r (hr ▸ hq)
+        · refine hnotZ r ?_
+          refine hclosed q hq ?_
+          rw [hnorec q.1 q.2 fun P hP' => not_solSo_of_mem_xDed hwf hq hP']
+          exact Finset.mem_coe.mpr hr
+      · rw [hnorec υ' y fun M hM => hres ⟨M, hM⟩] at hr
+        by_cases hyv : (⟨υ', y⟩ : Sigma α) ∈ U₀.vars
+        · refine hnotZ r ?_
+          refine hclosed ⟨υ', y⟩ (mem_xDedList.mp (hvars ▸ hyv)) ?_
+          rw [hnorec υ' y fun M hM => hres ⟨M, hM⟩]
+          exact Finset.mem_coe.mpr hr
+        · rw [hoff ⟨υ', y⟩ hyv] at hr
+          exact hav.2 υ' y hy r hr
   -- and so the new system is satisfied
-  refine ⟨rc₂, fun q hq => ?_, ?_, hEqv₂, hmax₂, hchange₂⟩
+  refine ⟨rc₂, fun q hq => ?_, ?_, hEqv₂, hmax₂, hchange₂, hclosed, havoid₂⟩
   · have hq' : q ∈ xPars (Γ₁ ++ Γ₂) := by rw [← hpars']; exact hq
     rw [hnorec q.1 q.2 fun M hM => not_solSo_of_mem_xPars hwf (by rw [hpars]; exact hq') hM]
     exact hrcΔ q hq'
