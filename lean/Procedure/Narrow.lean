@@ -86,7 +86,8 @@ theorem exists_lv_of_symb (hwf : XSysWF Γ) (hres : XPreResolved Γ)
     (F : (∀ τ : S.Srt, α τ → Val S α ι τ) → Set (XFact S α ι))
     (Xof : ∀ τ : S.Srt, α τ → α τ) (wof w'of : ∀ τ : S.Srt, α τ → Val S α ι τ)
     (hof : ∀ (τ : S.Srt) (y : α τ) (X₀ : α τ), XItem.ded X₀ (fun _ => Term.var y) ∈ Γ →
-      X₀ = Xof τ y ∧ Val.isubst lv (wof τ y) = lv τ y ∧
+      X₀ = Xof τ y ∧
+        (∀ i : ι, Relation.ReflTransGen (Step R) (lv τ y i) (Val.isubst lv (wof τ y) i)) ∧
         Val.vars (w'of τ y) ⊆ Val.vars (wof τ y) ∪ ↑b.varFinset ∧
         (∀ z ∈ Val.vars (wof τ y), ∀ Y : α z.1, XItem.ded Y (fun _ => Term.var z.2) ∈ Γ →
           maxpar Γ (rc z.1 Y) < maxpar Γ (rc τ (Xof τ y)) ∨
@@ -208,8 +209,8 @@ theorem exists_lv_of_symb (hwf : XSysWF Γ) (hres : XPreResolved Γ)
       rintro q₂ hdown hq₂ i
       obtain ⟨X₂, hit₂⟩ := hasked_ded q₂ hq₂
       obtain ⟨rfl, hw, -, -, -, hredw⟩ := hof q₂.1 q₂.2 X₂ hit₂
-      rw [← hw, hon q₂.1 q₂.2 hq₂]
-      refine hredw lv' (fun hsub => ?_) (fun q hq i' => ?_) i
+      rw [hon q₂.1 q₂.2 hq₂]
+      refine (hw i).trans (hredw lv' (fun hsub => ?_) (fun q hq i' => ?_) i)
       · -- the redex's variables are settled: the ones it reaches are dependencies, and normal
         have hag : ∀ p ∈ a.varFinset, ∀ j : ι,
             lv' p.1 p.2 j = lv₀ p.1 p.2 j := by
@@ -288,7 +289,7 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
   -- and the data of the constraint that asks for a given variable
   have key : ∀ (τ : S.Srt) (y : α τ), ∃ (X : α τ) (w w' : Val S α ι τ),
       ∀ X₀ : α τ, XItem.ded X₀ (fun _ => Term.var y) ∈ Γ →
-        X₀ = X ∧ Val.isubst lv w = lv τ y ∧
+        X₀ = X ∧ (∀ i : ι, Relation.ReflTransGen (Step R) (lv τ y i) (Val.isubst lv w i)) ∧
           Val.vars w' ⊆ Val.vars w ∪ ↑ρ.target.varFinset ∧
           (∀ z ∈ Val.vars w, ∀ Y : α z.1, XItem.ded Y (fun _ => Term.var z.2) ∈ Γ →
             maxpar Γ (rc z.1 Y) < maxpar Γ (rc τ X) ∨
@@ -313,8 +314,8 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
       refine ⟨X, w, w', fun X₀ hit₀ => ⟨?_, ?_, hsub, ?_, fun lv'' => ?_, hredw⟩⟩
       · have h1 : (⟨τ, X₀⟩ : Sigma α) = ⟨τ, X⟩ := eq_of_asked_eq hres hit₀ hit rfl
         simpa using h1
-      · rw [hw]
-        rfl
+      · intro i
+        rw [hw, isubst_var]
       · -- Lemma 4.20's second half, at the variables the value is built from
         intro z hz Y hitY
         obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hstrat hrc hlevel hused z hz

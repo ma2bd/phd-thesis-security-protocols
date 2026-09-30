@@ -1554,7 +1554,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    as what the unfolding actually needs — *every asked variable the value is built from ranks below
    the constraint's own recipe* — rather than as the facts the value uses: the caller derives it once
    from Lemma 4.20's second half, and a value may then mention variables no constraint asks for,
-   which is what the `Context` case needs for its value-side hole.
+   which is what the `Context` case needs for its value-side hole. For the same reason the clause
+   tying an entry to the old assignment is a *reduction* (`xλ →*_R` the symbolic value's reading)
+   rather than an equality: at the designated constraint the symbolic value the solver runs on is
+   the one the *new* recipe derives, which the old value reduces to.
 
    **And the `Context` case fits that interface**, which is the simplification the reading was for:
    take `a := l` and `b := r`, the rewrite rule itself — its variables are fresh for the system,
