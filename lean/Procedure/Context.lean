@@ -116,6 +116,43 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     rw [h1]
     exact hCded τ X s hit hne rc' hrc'
 
+/-- **The recipe a `Context` step offers is below the one it replaces.** The two are the same
+public context: the step's premises make the images agree away from the holes the rule's right-hand
+side does not see, and *closed* terms stand there — so the offered recipe names a subset of the
+variables, hence needs no more parameters, and `⪰` holds by its first clause alone. -/
+theorem xPrec_subst_holes {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {rcp rcp' : Subst S (Hole S α) α}
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzcl : ∀ q ∈ d.zs, (rcp' q.1 q.2).varFinset = ∅) :
+    XPrec Γ (d.ctx.subst rcp') (d.ctx.subst rcp) := by
+  have hsub : (d.ctx.subst rcp').varFinset ⊆ (d.ctx.subst rcp).varFinset := by
+    intro p hp
+    obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
+    rcases List.mem_append.mp (d.mem_pars_of_holeIn hq) with h | h
+    · rw [hsame q h] at hpq
+      exact mem_varFinset_subst_of_holeIn hq hpq
+    · rw [hzcl q h] at hpq
+      exact absurd hpq (Finset.notMem_empty p)
+  exact ⟨Finset.sup_mono hsub, fun p hp => Or.inl (hsub hp)⟩
+
+/-- **And so no image of a variable it names holds the recipe it replaces**, which is Lemma 4.18's
+occurs-check. The replaced recipe is an application — a proper decomposition's context is not a bare
+hole — so the two clauses about a variable right-hand side are vacuous, and what is left is
+Lemma 4.17(5) (`not_mem_subterms_subst_of_xPrec`). -/
+theorem not_mem_subterms_of_subst_holes {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (hproper : d.Proper) {rcp rcp' : Subst S (Hole S α) α}
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzcl : ∀ q ∈ d.zs, (rcp' q.1 q.2).varFinset = ∅) (hrc : RcOk rc Γ)
+    (hlevel : ∀ p ∈ (d.ctx.subst rcp').varFinset, p ∉ xPars Γ →
+      maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) :
+    ∀ p ∈ (d.ctx.subst rcp').varFinset,
+      (⟨τ₀, (d.ctx.subst rcp).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∉ (rc p.1 p.2).subterms := by
+  obtain ⟨f, hf, Ds, hctx, -⟩ := d.exists_head hproper
+  refine not_mem_subterms_subst_of_xPrec (xPrec_subst_holes d hsame hzcl) (fun y hy => ?_)
+    (fun y hy => ?_) hrc hlevel
+  · exact absurd hy (by rw [hctx, Term.subst_app]; simp)
+  · exact absurd hy (by rw [hctx, Term.subst_app]; simp)
+
 end Recipes
 
 end Procedure

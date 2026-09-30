@@ -170,6 +170,21 @@ theorem exists_holeIn_of_mem_varFinset {γ : S.Srt → Type} [DecidableEq (Sigma
     obtain ⟨q, hq, hp⟩ := exists_holeIn_of_mem_varFinset (ts i) h
     exact ⟨q, ⟨i, hq⟩, hp⟩
 
+/-- **And every variable of a hole's image is a variable of the instance.** -/
+theorem mem_varFinset_subst_of_holeIn {γ : S.Srt → Type} [DecidableEq (Sigma γ)]
+    {θ : Subst S β γ} {p : Sigma γ} {q : Sigma β} :
+    ∀ {τ : S.Srt} {t : Term S β τ}, HoleIn q t → p ∈ (θ q.1 q.2).varFinset →
+      p ∈ (t.subst θ).varFinset
+  | _, .var x, h, hp => by
+    rw [holeIn_var] at h
+    subst h
+    rw [Term.subst_var]
+    exact hp
+  | _, .app f hf ts, h, hp => by
+    obtain ⟨i, hi⟩ := (holeIn_app f hf ts).mp h
+    rw [Term.subst_app, Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, mem_varFinset_subst_of_holeIn hi hp⟩
+
 /-! ## Size, read at the holes -/
 
 /-- What a hole becomes is no bigger than what the context becomes. -/

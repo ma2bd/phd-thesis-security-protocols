@@ -1566,6 +1566,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    §4.3's arity conditions ask for. It is *simpler* than `Coalesce`'s
    `exists_xSatBy_replace_recipe`, the hole not being a constraint of the system, and it needed the
    reading lemma to also give the contexts' shape and legality (`exists_symb_ctx_of_xDed` now does).
+   Its own two hypotheses come from the decomposition and are now proved as well: the offered recipe
+   is `⪰` the replaced one (`xPrec_subst_holes` — same context, images agreeing away from the `z_j`
+   where *closed* terms stand, so it names a subset of the variables) and therefore no image of a
+   variable it names holds the replaced recipe (`not_mem_subterms_of_subst_holes`, which is
+   Lemma 4.17(5); the two clauses about a variable right-hand side are vacuous, a proper
+   decomposition's context not being a bare hole). One general lemma was missing for the first:
+   every variable of a hole's image is a variable of the instance
+   (`Preliminaires.mem_varFinset_subst_of_holeIn`), the converse of the descent's
+   `exists_holeIn_of_mem_varFinset`.
 
    What is left to supply is then only the per-constraint bundle, and **half of it is now built**:
    at every constraint the step does not touch the bundle is the derivation read as a context over
