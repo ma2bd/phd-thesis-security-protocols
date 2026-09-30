@@ -61,6 +61,26 @@ theorem xDed_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R false rc lv Γ)
   obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
   exact (hsat.ok_of_eq hdec).2
 
+/-- **A well-formed system records each variable once.** -/
+theorem eq_of_solSo_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {x : α τ}
+    {M₁ M₂ : Term S α τ} (h₁ : XItem.solSo x M₁ ∈ Γ) (h₂ : XItem.solSo x M₂ ∈ Γ) : M₁ = M₂ := by
+  have heq := eq_of_bound_eq hwf h₁ h₂ (p := (⟨τ, x⟩ : Sigma α)) rfl rfl
+  simpa using heq
+
+/-- **And a variable it constrains is not one it has resolved.** -/
+theorem not_solSo_of_ded_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {x : α τ}
+    {s : Val S α ι τ} {M : Term S α τ} (hd : XItem.ded x s ∈ Γ) : XItem.solSo x M ∉ Γ := by
+  intro hc
+  have heq := eq_of_bound_eq hwf hd hc (p := (⟨τ, x⟩ : Sigma α)) rfl rfl
+  exact absurd heq (by simp)
+
+/-- **Nor one it publishes.** -/
+theorem not_solSo_of_pub_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {w : α τ}
+    {t : Val S α ι τ} {M : Term S α τ} (hp : XItem.pub w t ∈ Γ) : XItem.solSo w M ∉ Γ := by
+  intro hc
+  have heq := eq_of_bound_eq hwf hp hc (p := (⟨τ, w⟩ : Sigma α)) rfl rfl
+  exact absurd heq (by simp)
+
 /-- **An assignment that satisfies a system is legal at every constraint variable**: the thesis'
 `maxpar(Xλ) ≤ ar(X)`, which is what says `λ` is well formed. -/
 theorem maxpar_le_dedLevel_of_xSatBy {Γ : XSystem S α ι} (hwf : XSysWF Γ)
@@ -181,5 +201,48 @@ theorem exists_soSys_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M�
     exact (hCrhs τ x (List.mem_map.mpr ⟨_, hit, rfl⟩)).2.2.2 s hit rc' N hrc' hN
 
 end SoSys
+
+/-! ## Transferring satisfaction to the new system
+
+The two systems a `Discard` step relates have the same items but for one, and that one publishes
+nothing, so a run can be transferred item by item: what reads the assignment is the constraints —
+whose conditions have to be given, the frame having lost a rule — and the records, which the new
+assignment must read as equations too. Everything else reads only the values.
+-/
+
+section Transfer
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+  {rc rc' : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A run transferred to another system under another assignment.** -/
+theorem xRunsFrom_transfer {Γ Γ' : XSystem S α ι}
+    (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ) (pre tail : XSystem S α ι),
+      Γ' = pre ++ tail → XDed (xFacts rc lv Γ) (rc τ X) (Val.isubst lv s) →
+      ↑(rc τ X).varFinset ⊆ xPars pre → XItemOk E R false rc' lv Γ' pre (XItem.ded X s))
+    (hsolSo : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), rc τ X = M.subst rc →
+      rc' τ X = M.subst rc') :
+    ∀ {Δ pre pre' : XSystem S α ι}, xPars pre = xPars pre' → Γ' = pre' ++ Δ →
+      XRunsFrom E R false rc lv Γ pre Δ → XRunsFrom E R false rc' lv Γ' pre' Δ := by
+  intro Δ
+  induction Δ with
+  | nil => intro _ _ _ _ _; exact trivial
+  | cons it rest ih =>
+    intro pre pre' hpars hsplit h
+    refine ⟨?_, ih (pre := pre ++ [it]) (pre' := pre' ++ [it]) (by simp [hpars]) ?_ h.2⟩
+    · cases it with
+      | ded X s => exact hded _ X s pre' _ hsplit h.1.2 (hpars ▸ h.1.1.2)
+      | solSo X M => exact hsolSo _ X M h.1
+      | pub w t => exact trivial
+      | know M t => exact trivial
+      | eqn Zs M M' => exact trivial
+      | eq u v => exact h.1
+      | neq u v => exact h.1
+      | norm t => exact h.1
+      | solFo x t => exact h.1
+    · rw [hsplit, List.append_assoc]
+      rfl
+
+end Transfer
 
 end Procedure
