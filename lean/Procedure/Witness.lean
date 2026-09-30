@@ -151,6 +151,15 @@ theorem subst_oneSubst_of_not_mem {τ₀ : S.Srt} {x : α τ₀} {M₀ : Term S 
 
 end OneSubst
 
+/-- **An environment rule publishes no parameter**, so removing one leaves the parameters. -/
+theorem xPars_eq_of_know (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} (M₀ : Term S α τ₀)
+    (t₀ : Val S α ι τ₀) : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+  have h1 : (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ : XSystem S α ι) = Γ₁ ++ [XItem.know M₀ t₀] ++ Γ₂ := by
+    simp
+  rw [h1, xPars_append, xPars_append, xPars_append,
+    xPars_eq_empty (Γ := [XItem.know M₀ t₀]) fun it hit => by rw [List.mem_singleton.mp hit]; rfl,
+    Set.union_empty]
+
 /-! ## The context a derivation is -/
 
 section Ctx
@@ -175,13 +184,8 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
         ∀ (rc' : Subst S α α) (N : Term S α τ₀), RcOk rc' (Γ₁ ++ Γ₂) →
           XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀) →
           XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) ((C.subst (oneSubst X₀ N)).subst rc') v := by
-  -- the discarded rule publishes nothing, so the parameters are those of the rest
-  have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) := by
-    have h1 : (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ : XSystem S α ι)
-        = Γ₁ ++ [XItem.know M₀ t₀] ++ Γ₂ := by simp
-    rw [h1, xPars_append, xPars_append, xPars_append,
-      xPars_eq_empty (Γ := [XItem.know M₀ t₀]) fun it hit => by rw [List.mem_singleton.mp hit]; rfl,
-      Set.union_empty]
+  have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
+    xPars_eq_of_know Γ₁ Γ₂ M₀ t₀
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>

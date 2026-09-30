@@ -54,21 +54,107 @@ theorem eq_of_ded_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {x :
     · have h2 : (⟨τ, x⟩ : Sigma α) ∈ xDed Δ₂ := List.mem_map.mpr ⟨_, hj, rfl⟩
       exact absurd h2 hB
 
-/-- **The value a constraint's condition derives**, named, together with the way to rebuild that
-condition from a derivation of the same value: for the strong semantics the value is the item's own
-instance, for the weak one it is whatever the condition offers. -/
-theorem exists_val_of_xItemOk {Γ pre : XSystem S α ι} {τ : S.Srt} {X : α τ} {s : Val S α ι τ}
-    (h : XItemOk E R weak rc lv Γ pre (XItem.ded X s)) :
-    ∃ u : Val S α ι τ, XDed (xFacts rc lv Γ) (rc τ X) u ∧
-      ∀ (Γ' pre' : XSystem S α ι) (rc' : Subst S α α), XRecipe pre' (rc' τ X) →
-        XDed (xFacts rc' lv Γ') (rc' τ X) u →
-        XItemOk E R weak rc' lv Γ' pre' (XItem.ded X s) := by
-  cases weak with
-  | false => exact ⟨Val.isubst lv s, h.2, fun _ _ _ hleg hd => ⟨hleg, hd⟩⟩
-  | true =>
-    obtain ⟨-, u, hd, heq⟩ := h
-    exact ⟨u, hd, fun _ _ _ hleg hd' => ⟨hleg, u, hd', heq⟩⟩
+/-- **Every constraint's condition, read in the whole system.** -/
+theorem xDed_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {x : α τ}
+    {s : Val S α ι τ} (hit : XItem.ded x s ∈ Γ) :
+    XDed (xFacts rc lv Γ) (rc τ x) (Val.isubst lv s) := by
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+  exact (hsat.ok_of_eq hdec).2
 
 end Utils
+
+/-! ## The system of equations the constraints are -/
+
+section SoSys
+
+/-- A substitution instance is a variable only where the term already was one. -/
+theorem eq_var_of_subst_eq_var {σ : Subst S α α} {τ : S.Srt} {M : Term S α τ} {y : α τ}
+    (h : M.subst σ = Term.var y) : ∃ z : α τ, M = Term.var z ∧ σ τ z = Term.var y := by
+  cases M with
+  | var z => exact ⟨z, rfl, h⟩
+  | app f hf ts =>
+    rw [Term.subst_app] at h
+    exact absurd h (by simp)
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The constraints of a system, read as a system of second-order equations**, with the uses of
+one environment rule left open at a variable `X₀` fresh for the system. The assignment solves it;
+no right-hand side is a variable the system constrains, because the rules' recipes are not
+second-order variables (`XStrat`); and filling the hole with any recipe that deduces the rule's
+value from the other rules gives each constraint's condition back, under whichever assignment
+solves the system so filled. -/
+theorem exists_soSys_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} {X₀ : α τ₀}
+    (hwf : XSysWF (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∉ xVars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) :
+    ∃ U₀ : SoSys S α, U₀.vars = xDedList (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) ∧
+      (U₀.substRhs (oneSubst X₀ M₀)).Solves rc ∧
+      (∀ p ∈ U₀.vars, ∀ y : α p.1,
+        (U₀.substRhs (oneSubst X₀ M₀)).rhs p.1 p.2 = Term.var y →
+          (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars) ∧
+      ∀ (τ : S.Srt) (x : α τ) (s : Val S α ι τ),
+        XItem.ded x s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+        ∀ (rc' : Subst S α α) (N : Term S α τ₀), RcOk rc' (Γ₁ ++ Γ₂) →
+          XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀) →
+          XDed (xFacts rc' lv (Γ₁ ++ Γ₂))
+            (((U₀.rhs τ x).subst (oneSubst X₀ N)).subst rc') (Val.isubst lv s) := by
+  classical
+  have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
+    xPars_eq_of_know Γ₁ Γ₂ M₀ t₀
+  have hparsub : ∀ q : Sigma α, q ∈ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+      q ∈ xVars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := fun q hq =>
+    mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hq))
+  -- one context per constraint variable, chosen from that constraint's derivation
+  have key : ∀ (τ : S.Srt) (x : α τ), ∃ C : Term S α τ,
+      (⟨τ, x⟩ : Sigma α) ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+        (C.subst (oneSubst X₀ M₀)).subst rc = rc τ x ∧
+        (∀ y : α τ, C = Term.var y →
+          (⟨τ, y⟩ : Sigma α) = ⟨τ₀, X₀⟩ ∨ (⟨τ, y⟩ : Sigma α) ∈ xPars (Γ₁ ++ Γ₂)) ∧
+        ∀ s : Val S α ι τ, XItem.ded x s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+          ∀ (rc' : Subst S α α) (N : Term S α τ₀), RcOk rc' (Γ₁ ++ Γ₂) →
+            XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀) →
+            XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) ((C.subst (oneSubst X₀ N)).subst rc')
+              (Val.isubst lv s) := by
+    intro τ x
+    by_cases hx : (⟨τ, x⟩ : Sigma α) ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+    · obtain ⟨it, hit, hd⟩ := List.mem_map.mp hx
+      obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
+      obtain ⟨C, hC1, hC2, hC3⟩ := exists_ctx_of_xDed hrc hstrat hX₀ (xDed_of_xSatBy hsat hit)
+      refine ⟨C, fun _ => ⟨hC1, hC2, fun s' hs' rc' N hrc' hN => ?_⟩⟩
+      obtain rfl : s' = s := eq_of_ded_mem hwf hs' hit
+      exact hC3 rc' N hrc' hN
+    · exact ⟨Term.var x, fun hc => absurd hc hx⟩
+  choose Crhs hCrhs using key
+  refine ⟨⟨xDedList (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂), Crhs⟩, rfl, fun p hp => ?_, ?_, ?_⟩
+  · exact (hCrhs p.1 p.2 (mem_xDedList.mp hp)).1.symm
+  · -- no right-hand side is a variable the system constrains
+    rintro ⟨τ, x⟩ hp y hrhs
+    obtain ⟨h1, h2, -⟩ := hCrhs τ x (mem_xDedList.mp hp)
+    obtain ⟨z, hz, hσ⟩ := eq_var_of_subst_eq_var hrhs
+    have hnotded : ∀ q : Sigma α, q ∈ xPars (Γ₁ ++ Γ₂) → q ∉ xDedList
+        (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := fun q hq hc =>
+      hwf.not_mem_xDed (hpars ▸ hq) (mem_xDedList.mp hc)
+    rcases h2 z hz with heq | hzpar
+    · -- the hole: the right-hand side is the discarded rule's recipe, a parameter if a variable
+      obtain rfl : τ = τ₀ := congrArg Sigma.fst heq
+      have hzX : z = X₀ := by simpa using heq
+      rw [hzX, oneSubst_self] at hσ
+      have hstrat₀ : XRuleOk (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) M₀ t₀ :=
+        hstrat _ (List.mem_append_right _ (List.mem_cons_self ..))
+      exact hnotded ⟨_, y⟩ (hpars ▸ hstrat₀.1 y hσ)
+    · -- a parameter: it is not the fresh variable, so the right-hand side is that parameter
+      have hne : (⟨τ, z⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ := fun hc => hX₀ (hc ▸ hparsub _ (hpars ▸ hzpar))
+      rw [oneSubst_of_ne X₀ M₀ z hne] at hσ
+      have hzy : z = y := by simpa using hσ
+      exact hnotded ⟨τ, y⟩ (hzy ▸ hzpar)
+  · intro τ x s hit rc' N hrc' hN
+    exact (hCrhs τ x (List.mem_map.mpr ⟨_, hit, rfl⟩)).2.2 s hit rc' N hrc' hN
+
+end SoSys
 
 end Procedure
