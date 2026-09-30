@@ -42,6 +42,67 @@ theorem maxar_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) {τ : S.Srt} (
     maxar (xSubstSo ρ Γ) M = maxar Γ M :=
   Finset.sup_congr rfl fun p _ => dedLevel_substSo ρ Γ p
 
+/-! ## `lem:phi_strat` on the count
+
+The rules that record a recipe substitute it into the system. By `lem:phi_strat` a totally
+stratified rule stays one, so the second component of the measure — the number of rules that are
+*not* totally stratified — does not grow.
+-/
+
+/-- A totally stratified recipe stays totally stratified under a substitution that leaves the
+parameters alone and raises no arity: the form `lem:phi_strat` takes when the system's own levels
+are read on both sides. -/
+theorem xTotStrat_subst_of_arities {Γ : XSystem S α ι} {ρ : Subst S α α}
+    (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
+    (hars : ∀ p : Sigma α, maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt} {M : Term S α τ}
+    (h : XTotStrat Γ M) : XTotStrat Γ (M.subst ρ) := by
+  rcases h with hcl | hlt
+  · refine Or.inl ?_
+    rw [Term.varFinset_subst, hcl]
+    simp
+  · refine Or.inr ?_
+    have h1 : maxar Γ (M.subst ρ) ≤ maxar Γ M := by
+      rw [maxar_subst, maxar]
+      exact Finset.sup_le fun p hp => le_trans (hars p) (Finset.le_sup (f := dedLevel Γ) hp)
+    have h2 : maxpar Γ M ≤ maxpar Γ (M.subst ρ) := maxpar_le_maxpar_subst hpars M
+    omega
+
+/-- The condition read on an item, in the system with its recipes substituted. -/
+theorem xItem_totStratOk_substSo {Γ : XSystem S α ι} {ρ : Subst S α α}
+    (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
+    (hars : ∀ p : Sigma α, maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p) {it : XItem S α ι}
+    (h : XItem.TotStratOk Γ it) : XItem.TotStratOk (xSubstSo ρ Γ) (XItem.substSo ρ it) := by
+  cases it with
+  | pub w t =>
+    change XTotStrat Γ (Term.var w) at h
+    change XTotStrat (xSubstSo ρ Γ) (Term.var w)
+    refine Or.inr ?_
+    rcases h with hcl | hlt
+    · exact absurd hcl (by simp)
+    · rw [maxar_substSo, maxpar_substSo]
+      exact hlt
+  | know M t =>
+    change XTotStrat Γ M at h
+    change XTotStrat (xSubstSo ρ Γ) (M.subst ρ)
+    rcases xTotStrat_subst_of_arities hpars hars (M := M) h with hcl | hlt
+    · exact Or.inl hcl
+    · refine Or.inr ?_
+      rw [maxar_substSo, maxpar_substSo]
+      exact hlt
+  | _ => exact trivial
+
+open Classical in
+/-- **So the second component does not grow.** -/
+theorem sCount_xSubstSo_le {Γ : XSystem S α ι} {ρ : Subst S α α}
+    (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
+    (hars : ∀ p : Sigma α, maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p) :
+    sCount (xSubstSo ρ Γ) ≤ sCount Γ := by
+  rw [sCount, xSubstSo, List.countP_map]
+  refine List.countP_mono_left fun it hit hne => ?_
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not,
+    Function.comp_apply] at hne ⊢
+  exact fun hc => hne (xItem_totStratOk_substSo hpars hars hc)
+
 end Levels
 
 section Ded

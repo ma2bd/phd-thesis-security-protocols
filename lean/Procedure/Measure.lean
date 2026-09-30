@@ -277,6 +277,24 @@ theorem measVals_substFo (μ : Subst S α α) (it : XItem S α ι) :
 
 variable [Fintype ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
 
+/-- The terms one item puts at the top, instantiated. -/
+noncomputable def itemTerms (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι) :
+    Multiset (STerm S α) :=
+  (↑(XItem.measVals it) : Multiset ((τ : S.Srt) × Val S α ι τ)).bind
+    fun q => (Finset.univ.val : Multiset ι).map fun i => (⟨q.1, Val.isubst lv q.2 i⟩ : STerm S α)
+
+theorem valTerms_cons (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι)
+    (Γ : XSystem S α ι) : valTerms lv (it :: Γ) = itemTerms lv it + valTerms lv Γ := by
+  rw [valTerms, valTerms, itemTerms, List.flatMap_cons, ← Multiset.coe_add, Multiset.add_bind]
+
+open Classical in
+theorem tMulti_cons (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι)
+    (Γ : XSystem S α ι) :
+    tMulti R lv (it :: Γ)
+      = Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it) + tMulti R lv Γ := by
+  classical
+  rw [tMulti, tMulti, valTerms_cons, Multiset.filter_add]
+
 theorem valTerms_append (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ Δ : XSystem S α ι) :
     valTerms lv (Γ ++ Δ) = valTerms lv Γ + valTerms lv Δ := by
   rw [valTerms, valTerms, valTerms, List.flatMap_append, ← Multiset.coe_add, Multiset.add_bind]
@@ -339,6 +357,29 @@ def cCount (Γ : XSystem S α ι) : ℕ :=
   Γ.countP fun it => match it with
     | .eq _ _ => true
     | _ => false
+
+@[simp] theorem cCount_append (Γ Δ : XSystem S α ι) :
+    cCount (Γ ++ Δ) = cCount Γ + cCount Δ := List.countP_append ..
+
+@[simp] theorem cCount_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
+    cCount (xRecordsFo (ι := ι) xs μ) = 0 := by
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+  simp
+
+/-- Substituting the recipes changes no equality constraint. -/
+@[simp] theorem cCount_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    cCount (xSubstSo ρ Γ) = cCount Γ := by
+  rw [cCount, cCount, xSubstSo, List.countP_map]
+  refine List.countP_congr fun it _ => ?_
+  cases it <;> rfl
+
+/-- Nor does substituting the values, the constraint staying an equality constraint. -/
+@[simp] theorem cCount_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    cCount (xSubstFo μ Γ) = cCount Γ := by
+  rw [cCount, cCount, xSubstFo, List.countP_map]
+  refine List.countP_congr fun it _ => ?_
+  cases it <;> rfl
 
 section Strat
 
@@ -481,6 +522,19 @@ theorem rFun_apply (Γ : XSystem S α ι) {rc : Subst S α α}
   split
   · rfl
   · exact absurd h.support (by assumption)
+
+/-- **The third component is no greater when the quadruples are**: an inclusion into an image gives
+the inequality of the counts, the sets being finite. -/
+theorem rFun_le_of_subset {Γ Γ' : XSystem S α ι} {rc rc' : Subst S α α}
+    {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv')
+    (f : ∀ {τ : S.Srt}, Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ →
+      Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ)
+    (h : ∀ q : SVal S α ι, rSet Γ' rc' lv' q.2 ⊆ f '' rSet Γ rc lv q.2) :
+    rFun Γ' rc' lv' ≤ rFun Γ rc lv := by
+  refine Finsupp.le_def.mpr fun q => ?_
+  rw [rFun_apply Γ' hfin' q, rFun_apply Γ hfin q]
+  exact le_trans (Set.ncard_le_ncard (h q) ((hfin.sets q).image f))
+    (Set.ncard_image_le (hfin.sets q))
 
 end Missing
 
