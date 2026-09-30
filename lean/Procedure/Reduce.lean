@@ -138,6 +138,17 @@ section Assignment
 variable {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 open Classical in
+/-- **The terms the measure reads depend on the assignment only at the variables the values
+mention**, which is what a rule that *extends* the assignment at fresh variables needs: the
+extension leaves the component where it was. -/
+theorem tMulti_congr_lv {Γ : XSystem S α ι}
+    (h : ∀ q ∈ Γ.flatMap XItem.measVals, Val.isubst lv' q.2 = Val.isubst lv q.2) :
+    tMulti R lv' Γ = tMulti R lv Γ := by
+  rw [tMulti, tMulti, valTerms, valTerms]
+  refine congrArg _ (Multiset.bind_congr fun q hq => ?_)
+  exact Multiset.map_congr rfl fun i _ => by rw [h q (by simpa using hq)]
+
+open Classical in
 /-- **A reduced assignment does not add a term the measure reads**, item by item. -/
 theorem multiLe_itemTerms_of_lv
     (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
