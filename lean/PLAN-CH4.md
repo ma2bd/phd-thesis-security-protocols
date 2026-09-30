@@ -1299,10 +1299,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    per-rule lemmas feed. Reading `lem:comp_prio` says what else it will want, and it is worth having
    written down before starting it.
 
-   * Each per-rule lemma must return, besides the measure, the **`Rfun*` inclusion** the thesis lists
-     as its last conclusion: `Rfun*(λ',Φ₁σ',Ψσ',t) ⊆ Rfun*(λ,Φ₁,Ψ,t)σ'`. The seven `comp_*` lemmas
-     return `MeasLe`/`MeasLt` and stop there; the inclusion is what their `rFun_le_of_step`
-     applications prove on the way, so exposing it is a restatement, not new mathematics.
+   * Each per-rule lemma must return, besides the measure, what the thesis lists as its last
+     conclusion: that the step does not raise the **third component**. `MeasLe` does not give it —
+     the order is lexicographic, so a drop in the first component says nothing about the third — and
+     the progression lemma needs it to carry `Rfun = ∅` across the steps that follow `Relate`. **Six
+     of the seven now return it**: `comp_discard`, `comp_coalesce`, `comp_imitate`, `comp_project`
+     and `comp_constrain` return `rFun Γ' rc' lv ≤ rFun Γ rc lv`, and `comp_relate` returns the
+     stronger set inclusion `rSet Γ' rc' lv q ⊆ rSet Γ rc lv q` its own construction proves. It was
+     a restatement, as expected, except in `Discard`'s case, where the comparison lived inside
+     `measLe_discard'` and had to be split out (`rFun_le_discard'`). `Narrowing` is the exception and
+     will stay one: its measure drops on the *first* component, so the third is never compared, and
+     the thesis states its `Rfun` conclusion separately, under total stratification.
    * `lem:comp_prio`'s **case 1** is where finding 51's loop closes: if some `Rfun(λ,Σ,t) ≠ ∅`, take
      such a `t₀` **minimal for the subterm order** and apply `Relate` there. Minimality is exactly
      what makes `Rfun = ∅` at every strict subterm of `t₀` — and that is the hypothesis
