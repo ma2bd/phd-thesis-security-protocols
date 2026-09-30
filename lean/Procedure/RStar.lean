@@ -502,6 +502,33 @@ def XItem.isEqn : XItem S α ι → Bool
 
 end Levels2
 
+section FactsStrat
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+
+/-- **A rule of `Φ^S` has a totally stratified recipe**, which is what `lem:rfun` reads off the
+family it is given. -/
+theorem xTotStrat_of_mem_xFactsStrat {Γ : XSystem S α ι} {q : XFact S α ι}
+    (hq : q ∈ xFactsStrat Γ) : XTotStrat Γ q.2.1 := by
+  obtain ⟨it, hit, hstrat, hfact⟩ := hq
+  cases it with
+  | @pub τ' w u =>
+    have hf : some (⟨τ', (Term.var w, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q :=
+      hfact
+    simp only [Option.some.injEq] at hf
+    subst hf
+    exact hstrat
+  | @know τ' M u =>
+    have hf : some (⟨τ', (M.subst Term.idSubst,
+        Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact
+    simp only [Option.some.injEq] at hf
+    subst hf
+    rw [Term.subst_id]
+    exact hstrat
+  | _ => exact absurd hfact (by simp [XItem.fact])
+
+end FactsStrat
+
 section RFunGen
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
@@ -669,6 +696,36 @@ theorem rFun_le_of_step {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
   refine subset_trans (rStar_mono_facts hfacts) ?_
   refine subset_trans (rStar_anti_eqns heqns) ?_
   exact rStar_subst_subset hrcc hlvv
+
+/-- **And the same when the assignment moves**, which is `Discard`'s case: the new assignment is
+related to the old one by the equations `Ψ₀` the step records, needs no more parameters, and has
+moved only where those equations reach — Lemma 4.18's conclusions, which are `lem:rfun`'s
+hypotheses. -/
+theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
+    (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv') (hrc' : compSo ρ rc' = rc')
+    (hvals : ∀ {υ : S.Srt} (u : Val S α ι υ),
+      Val.isubst lv' (Val.isubst (diag μ) u) = Val.isubst lv u)
+    (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
+    (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
+    (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+      maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+    (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hwf : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
+    (hwf' : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
+    (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ))
+    (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ (Ψ₀ ++ Γ) →
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ') :
+    rFun Γ' rc' lv' ≤ rFun Γ rc lv := by
+  refine rFun_le_of_subset hfin hfin' (quadSubst ρ μ) fun q => ?_
+  rw [rSet, rStar_congr_levels hlev]
+  refine subset_trans (rStar_mono_facts hfacts) ?_
+  refine subset_trans (rStar_anti_eqns heqns) ?_
+  exact rStar_subst_subset_of_eqns hrc' hvals heqv hmaxpar hmove havoid
+    (fun _ hq => xTotStrat_of_mem_xFactsStrat hq) hpars hwf hpars' hwf'
 
 end RFunGen
 
