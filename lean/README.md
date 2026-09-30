@@ -1123,7 +1123,10 @@ work so far has settled and found. One prerequisite of §2.2 that chapters 2 and
 in `Preliminaires/Unification.lean`: substitution composition, support and restriction, the two ways
 a unification fails (clash and occurs check), **the existence of an idempotent most general
 unifier** — by the classical algorithm, run as a lexicographic induction on the number of variables
-and the size of the problem rather than as a function — and **Lemma 4.7**, that idempotence survives
+and the size of the problem rather than as a function, and returning §4.1's convention that the
+algorithm "ne crée jamais de variables" in both halves: the support *and the images* stay inside the
+variables of the problem, the image half being a property of the algorithm and not of most general
+unifiers in general (finding 52) — and **Lemma 4.7**, that idempotence survives
 composition. A unifier can always be taken with finite support, by restriction, which is all the
 records of `σ` need. The `Procedure` library (thirty-five files, ~32,400 lines) carries
 §4.1.1, **all ten rules** of §4.1.2, §4.2 in full, the invariants of §4.3.1, §4.3.3 — in both its
@@ -1136,7 +1139,7 @@ means the initial intruder constraint system **has a solution**:
 
 | File | Thesis | Contents |
 |---|---|---|
-| `Preliminaires/Unification.lean` | §2.2, §4.1.2 | first-order unification, which chapters 2 and 3 never needed: substitution composition, support and restriction, the two ways a unification fails, **an idempotent most general unifier** by the classical algorithm, **Lemma 4.7** (idempotence survives composition), and a unifier of finite support |
+| `Preliminaires/Unification.lean` | §2.2, §4.1.2 | first-order unification, which chapters 2 and 3 never needed: substitution composition, support and restriction, the two ways a unification fails, **an idempotent most general unifier** by the classical algorithm — whose support *and images* stay inside the variables of the problem (`SuppIn`, `ImgIn`), which is §4.1's convention that the algorithm creates no variables and is a property of *that* algorithm rather than of most general unifiers, since `{x ↦ z, y ↦ z}` is one for `f(x) =? f(y)` (finding 52) — **Lemma 4.7** (idempotence survives composition), and a unifier of finite support |
 | `Preliminaires/CommonContext.lean` | §4.1.2 | the **greatest common context** of two terms, as a term whose holes *are* the pairs of subterms they stand for — which is what makes Lemma 4.6's grouping of identical subterms happen by itself — with substitution, size and enumeration read at the holes |
 | `Procedure/Values.lean` | §3.1.4 | `=ᴱ` as an equivalence and `≠ᴱ` as a congruence for it, which chapter 3 never needed |
 | `Procedure/Rewriting.lean` | §4.1.1–§4.1.2 | a rewrite step survives the replacement of constants no rule mentions, whence normality under a fresh substitution; and a replacement `{t₀ ↦ r}` changes a term only up to `=_E` |
