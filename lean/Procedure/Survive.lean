@@ -71,6 +71,31 @@ theorem xFacts_congr_rc {Γ : XSystem S α ι}
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
     exact List.mem_map.mpr ⟨it, hit, (hitem it hit).symm ▸ hfact⟩
 
+/-- **And the values only where its own values do.** -/
+theorem xFacts_congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (h : ∀ it ∈ Γ, ∀ p ∈ XItem.valVars it, lv' p.1 p.2 = lv p.1 p.2) :
+    xFacts rc lv' Γ = xFacts rc lv Γ := by
+  have hitem : ∀ it ∈ Γ, XItem.fact rc lv' it = XItem.fact rc lv it := by
+    intro it hit
+    have hval : ∀ {υ : S.Srt} (t : Val S α ι υ), (∀ p ∈ Val.vars t, lv' p.1 p.2 = lv p.1 p.2) →
+        Val.isubst lv' t = Val.isubst lv t := by
+      intro υ t ht
+      funext i
+      exact subst_congr_of_vars fun ν y hy =>
+        congrFun (ht ⟨ν, y⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hy⟩)) i
+    cases it with
+    | pub w t => rw [XItem.fact, XItem.fact, hval t (h _ hit)]
+    | know M t => rw [XItem.fact, XItem.fact, hval t (h _ hit)]
+    | _ => rfl
+  ext F
+  constructor
+  · intro hF
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+    exact List.mem_map.mpr ⟨it, hit, (hitem it hit) ▸ hfact⟩
+  · intro hF
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+    exact List.mem_map.mpr ⟨it, hit, (hitem it hit).symm ▸ hfact⟩
+
 variable [Kinds S]
 
 /-- **And so does an item's condition.** -/
@@ -102,6 +127,51 @@ theorem XItemOk.congr_rc {Γ pre : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc'
   | norm t => exact hok
   | solFo x t => exact hok
 
+/-- **And an item's condition reads the values only at the variables the system mentions.** -/
+theorem XItemOk.congr_lv {Γ pre : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (h : ∀ p ∈ xVars Γ, lv' p.1 p.2 = lv p.1 p.2) {it : XItem S α ι} (hit : it ∈ Γ)
+    (hok : XItemOk E R weak rc lv Γ pre it) : XItemOk E R weak rc lv' Γ pre it := by
+  have hfacts : xFacts rc lv' Γ = xFacts rc lv Γ :=
+    xFacts_congr_lv fun jt hjt p hp => h p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hjt hp))
+  have hval : ∀ {υ : S.Srt} (t : Val S α ι υ), (∀ p ∈ Val.vars t, p ∈ xVars Γ) →
+      Val.isubst lv' t = Val.isubst lv t := by
+    intro υ t ht
+    funext i
+    exact subst_congr_of_vars fun ν y hy =>
+      congrFun (h ⟨ν, y⟩ (ht ⟨ν, y⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hy⟩))) i
+  have hmem : ∀ {υ : S.Srt} (t : Val S α ι υ), Val.vars t ⊆ XItem.valVars it →
+      ∀ p ∈ Val.vars t, p ∈ xVars Γ :=
+    fun t hsub p hp => mem_xVars_of_mem_xValVars (Set.mem_biUnion hit (hsub hp))
+  cases it with
+  | pub w t => exact trivial
+  | know M t => exact trivial
+  | eqn Zs M N => exact trivial
+  | @ded υ X t =>
+    simp only [XItemOk] at hok ⊢
+    rw [hfacts, hval t (hmem t (by rw [XItem.valVars]))]
+    exact hok
+  | @eq υ u v =>
+    simp only [XItemOk] at hok ⊢
+    rw [hval u (hmem u (by rw [XItem.valVars]; exact Set.subset_union_left)),
+      hval v (hmem v (by rw [XItem.valVars]; exact Set.subset_union_right))]
+    exact hok
+  | @neq υ u v =>
+    simp only [XItemOk] at hok ⊢
+    rw [hval u (hmem u (by rw [XItem.valVars]; exact Set.subset_union_left)),
+      hval v (hmem v (by rw [XItem.valVars]; exact Set.subset_union_right))]
+    exact hok
+  | @norm υ t =>
+    simp only [XItemOk] at hok ⊢
+    rw [hval t (hmem t (by rw [XItem.valVars]))]
+    exact hok
+  | @solFo υ x t =>
+    simp only [XItemOk] at hok ⊢
+    have hx : lv' υ x = lv υ x := h _
+      (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (List.mem_map.mpr ⟨_, hit, rfl⟩)))
+    rw [hx, hval t (hmem t (by rw [XItem.valVars]))]
+    exact hok
+  | solSo X M => exact hok
+
 /-- **So satisfaction reads the recipes only there**: an assignment that agrees with a satisfying
 one at the variables the system mentions satisfies it too. -/
 theorem XSatBy.congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
@@ -114,6 +184,22 @@ theorem XSatBy.congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 
     | cons it rest ih =>
       intro pre hmem hrun
       exact ⟨XItemOk.congr_rc h (hmem it (List.mem_cons_self ..)) hrun.1,
+        ih _ (fun jt hjt => hmem jt (List.mem_cons_of_mem _ hjt)) hrun.2⟩
+  exact key Γ [] (fun _ hit => hit) hsat
+
+/-- **And the values only there**, which is what a rule that *extends* the assignment at variables
+fresh for the system needs: the extension is invisible to it. -/
+theorem XSatBy.congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (h : ∀ p ∈ xVars Γ, lv' p.1 p.2 = lv p.1 p.2) (hsat : XSatBy E R weak rc lv Γ) :
+    XSatBy E R weak rc lv' Γ := by
+  have key : ∀ (Δ pre : XSystem S α ι), (∀ it ∈ Δ, it ∈ Γ) →
+      XRunsFrom E R weak rc lv Γ pre Δ → XRunsFrom E R weak rc lv' Γ pre Δ := by
+    intro Δ
+    induction Δ with
+    | nil => intro _ _ _; exact trivial
+    | cons it rest ih =>
+      intro pre hmem hrun
+      exact ⟨XItemOk.congr_lv h (hmem it (List.mem_cons_self ..)) hrun.1,
         ih _ (fun jt hjt => hmem jt (List.mem_cons_of_mem _ hjt)) hrun.2⟩
   exact key Γ [] (fun _ hit => hit) hsat
 
