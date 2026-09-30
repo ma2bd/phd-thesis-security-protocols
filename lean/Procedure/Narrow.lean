@@ -19,10 +19,17 @@ they used. That problem is in DAG-solved form — Lemma 4.20, whose second half
 it. A value here is an `ι`-indexed family, so the problem splits into one problem over *terms* per
 index, the variables being shared, and the unfolding applies index by index.
 
-This file builds that assignment and reads the constraints' conditions back off it. The
-assignment it returns is free off the variables the constraints ask for: the step's own rewrite
-rule has variables of its own, and what they are worth is the caller's business (the thesis'
-`μ₀`).
+This file builds that assignment, reads the constraints' conditions back off it, and then carries
+the *whole* system across the step. The assignment it builds is free off the variables the
+constraints ask for: the step's own rewrite rule has variables of its own, and what they are worth
+is the caller's business (the thesis' `μ₀`).
+
+What the other items need is the one property the construction gives besides the constraints:
+every value only grows by *reduction*, `xᵢλ ⟶*_R xᵢλ'`. The equations and disequations follow
+because a reduction is an `E`-equality as soon as `R` is sound for `E`; the normalisation conditions
+and the records follow because what they constrain is normal already, so the reduction there is
+empty — which is where Proposition 4.16 comes in, the records of `σ` being subterms of the
+normalised terms.
 -/
 
 namespace Procedure
@@ -231,5 +238,132 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
       exact hlv₀ τ y i
 
 end Narrow
+
+/-! ## The satisfaction the step leaves -/
+
+section Transfer
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
+
+/-- **A normalised value of a satisfied system is normal** under the assignment. -/
+theorem normal_of_mem_norm (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {t : Val S α ι τ}
+    (hit : XItem.norm t ∈ Γ) (i : ι) : Normal R (Val.isubst lv t i) := by
+  obtain ⟨pre, -, hok⟩ := XRunsFrom.exists_ok_of_mem hsat _ hit
+  exact hok i
+
+/-- **And so is every term a record binds**, which is Proposition 4.16 read under the assignment:
+the records of `σ` are subterms of the normalised terms, and a subterm of a normal term is normal.
+The indices are where the encoding asks a shade more than the thesis — `st(𝒩)` is a set of *terms*,
+so the invariant relates a component of a value to a component of *another*, and the two have to be
+brought to the same index. `hdiag` is what does it: the normalised values a procedure system carries
+are diagonal, `𝒩` being a set of terms in the first place. -/
+theorem normal_of_mem_solFo (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ)
+    (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j)
+    {τ : S.Srt} {x : α τ} {t : Val S α ι τ} (hit : XItem.solFo x t ∈ Γ) (i : ι) :
+    Normal R (Val.isubst lv t i) := by
+  obtain ⟨u, hu, i', hsub⟩ := hnps.sol ⟨τ, t⟩ ⟨x, hit⟩ i
+  rw [hdiag u.2 hu i' i] at hsub
+  exact normal_of_mem_subterms (normal_of_mem_norm hsat hu i)
+    (Term.mem_subterms_subst (fun υ z => lv υ z i) hsub)
+
+/-- **An item of the system a `Narrowing` step leaves holds under the new assignment.** The
+constraints hold by construction; the equations and disequations because the assignment only moved
+by reduction and `R` is sound for `E`; and the normalisation conditions and the records because what
+they constrain is normal already, so that the reduction is empty there. -/
+theorem XItemOk.narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreResolved Γ)
+    (hkey : ∀ σ : Subst S α α, Relation.ReflTransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst σ) (ρ.target.subst σ))
+    (hred : ∀ (τ : S.Srt) (y : α τ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
+    (hcon : ∀ (τ : S.Srt) (X x : α τ), XItem.ded X (fun _ => Term.var x) ∈ Γ →
+      XDed (xFacts rc lv' Γ') (rc τ X) (Val.isubst lv' (fun _ => Term.var x)))
+    (hsol : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    {pre pre' : XSystem S α ι} (hpars : xPars pre = xPars pre')
+    {it it' : XItem S α ι} (hmem : it ∈ Γ) (hnarr : XItem.Narrows ρ it it')
+    (h : XItemOk E R false rc lv Γ pre it) : XItemOk E R false rc lv' Γ' pre' it' := by
+  have hconv : ∀ {υ : S.Srt} {s s' : Val S α ι υ}, (∀ i, SynReplaces ρ (s i) (s' i)) →
+      Val.Eqv E (Val.isubst lv s) (Val.isubst lv' s') := fun hrep i =>
+    conv_of_reflTransGen_sound hRE (reflTransGen_of_replaces hkey hred hrep i)
+  cases hnarr with
+  | pub w _ => exact trivial
+  | know M _ => exact trivial
+  | eqn Zs M N => exact trivial
+  | @ded υ X t t' hrep =>
+    obtain ⟨y, rfl⟩ := hres.varRhs _ hmem
+    obtain rfl : t' = fun _ => (Term.var y : Term S α υ) := funext fun i => (hrep i).var_inv
+    exact ⟨xRecipe_mono hpars.subset h.1, hcon υ X y hmem⟩
+  | eq hu hv => exact ((hconv hu).symm.trans h).trans (hconv hv)
+  | neq hu hv => exact Val.Neqv.congr (hconv hu).symm (hconv hv).symm h
+  | @norm υ t =>
+    intro i
+    rw [← (h i).eq_of_reflTransGen (reflTransGen_isubst hred t i)]
+    exact h i
+  | @solFo υ y t =>
+    funext i
+    have hn : Normal R (Val.isubst lv t i) := hsol υ y t hmem i
+    have hnx : Normal R (lv υ y i) := by
+      rw [congrFun h i]
+      exact hn
+    rw [← hnx.eq_of_reflTransGen (hred υ y i),
+      ← hn.eq_of_reflTransGen (reflTransGen_isubst hred t i)]
+    exact congrFun h i
+  | solSo X M => exact h
+
+/-- **The run the step leaves**, item by item: the replacement changes no parameter, so each item
+of the new system is read at the same arity as the one it comes from. -/
+theorem xRunsFrom_narrows
+    (hitem : ∀ (pre pre' : XSystem S α ι) (it it' : XItem S α ι), xPars pre = xPars pre' →
+      it ∈ Γ → XItem.Narrows ρ it it' → XItemOk E R false rc lv Γ pre it →
+      XItemOk E R false rc lv' Γ' pre' it') :
+    ∀ {Δ Δ' : XSystem S α ι}, List.Forall₂ (XItem.Narrows ρ) Δ Δ' → Δ ⊆ Γ →
+      ∀ pre pre' : XSystem S α ι, xPars pre = xPars pre' →
+        XRunsFrom E R false rc lv Γ pre Δ → XRunsFrom E R false rc lv' Γ' pre' Δ' := by
+  intro Δ Δ' hnar
+  induction hnar with
+  | nil => intro _ _ _ _ _; exact trivial
+  | @cons it it' Δ₀ Δ₀' hhd htl ih =>
+    intro hsub pre pre' hpars h
+    refine ⟨hitem pre pre' it it' hpars (hsub (List.mem_cons_self ..)) hhd h.1,
+      ih (fun jt hjt => hsub (List.mem_cons_of_mem _ hjt)) (pre ++ [it]) (pre' ++ [it']) ?_ h.2⟩
+    rw [xPars_append, xPars_append, hpars,
+      xPars_forall₂ (List.Forall₂.cons hhd (List.Forall₂.nil))]
+
+end Transfer
+
+/-! ## `Narrowing`'s half of Proposition 4.30 -/
+
+section Sat
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
+
+/-- **A `Narrowing` step keeps the system satisfied.** The recipes are untouched — the step moves
+the values, not the derivations — and the assignment is the one the constraints' first-order problem
+gives, which only grows the values by reduction. The last hypothesis is what Proposition 4.16 buys:
+what the records of `σ` bind is already normal, so the reduction leaves them where they were
+(`normal_of_mem_solFo` derives it from `XNpsOk`). -/
+theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSysWF Γ)
+    (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hsat : XSatBy E R false rc lv Γ) (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
+    (hstep : ∀ σ : Subst S α α, Relation.ReflTransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst σ) (ρ.target.subst σ))
+    (hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ)
+    (hsol : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i)) :
+    ∃ lv' : ∀ τ : S.Srt, α τ → Val S α ι τ, XSatBy E R false rc lv' Γ' ∧
+      ∀ (τ : S.Srt) (y : α τ) (i : ι), Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i) := by
+  obtain ⟨lv', hcon, -, hred⟩ :=
+    exists_lv_narrows hwf hstrat hres hrc hlevel hsat hnar hstep hfresh lv fun _ _ _ => .refl
+  have hitem : ∀ (pre pre' : XSystem S α ι) (it it' : XItem S α ι), xPars pre = xPars pre' →
+      it ∈ Γ → XItem.Narrows ρ it it' → XItemOk E R false rc lv Γ pre it →
+      XItemOk E R false rc lv' Γ' pre' it' :=
+    fun pre pre' it it' hpars hmem hnarr hok =>
+      XItemOk.narrows hRE hres hstep hred hcon hsol hpars hmem hnarr hok
+  exact ⟨lv', xRunsFrom_narrows hitem hnar (fun _ h => h) [] [] rfl hsat, hred⟩
+
+end Sat
 
 end Procedure

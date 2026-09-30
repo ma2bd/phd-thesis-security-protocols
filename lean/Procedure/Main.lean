@@ -407,6 +407,29 @@ theorem eqv_of_replaces (hsound : ∀ p ∈ E₀, Conv E p.lhs p.rhs)
     Val.Eqv E (Val.isubst lv t) (Val.isubst lv t') :=
   fun i => conv_replaces hsound (hkey i) (h i)
 
+/-- **A replacement changes a value only by reduction**, as soon as what it replaces reduces to
+what it puts there — and the assignment may move by reduction too. This is `eqv_of_replaces` read in
+one direction, and it is what `Narrowing` needs of the values it moves. -/
+theorem reflTransGen_of_replaces {R : Rules S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hkey : ∀ σ : Subst S α α, Relation.ReflTransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst σ) (ρ.target.subst σ))
+    (hlv : ∀ (τ : S.Srt) (y : α τ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
+    {τ : S.Srt} {t t' : Val S α ι τ} (h : ∀ i, SynReplaces ρ (t i) (t' i)) (i : ι) :
+    Relation.ReflTransGen (Step R) (Val.isubst lv t i) (Val.isubst lv' t' i) := by
+  classical
+  exact (Step.reflTransGen_subst_of_varFinset (t i) fun q _ => hlv q.1 q.2 i).trans
+    (reflTransGen_synReplaces (hkey _) (h i))
+
+/-- **And an assignment that moves by reduction moves every value by reduction.** -/
+theorem reflTransGen_isubst {R : Rules S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hlv : ∀ (τ : S.Srt) (y : α τ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
+    {τ : S.Srt} (t : Val S α ι τ) (i : ι) :
+    Relation.ReflTransGen (Step R) (Val.isubst lv t i) (Val.isubst lv' t i) := by
+  classical
+  exact Step.reflTransGen_subst_of_varFinset (t i) fun q _ => hlv q.1 q.2 i
+
 /-- **An item of the image of a relation between lists comes from one of the source.** -/
 theorem exists_mem_of_forall₂_right {β γ : Type*} {R : β → γ → Prop} :
     ∀ {as : List β} {bs : List γ}, List.Forall₂ R as bs → ∀ {b : γ}, b ∈ bs → ∃ a ∈ as, R a b

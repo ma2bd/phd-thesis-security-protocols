@@ -110,6 +110,14 @@ theorem conv_of_conv_sound {E E₀ : Rules S α} (hsound : ∀ p ∈ E₀, Conv 
   | symm x y _ ih => exact Relation.EqvGen.symm _ _ ih
   | trans x y z _ _ ih1 ih2 => exact Relation.EqvGen.trans _ _ _ ih1 ih2
 
+/-- **A reduction by a sound set of rules is an `E`-equality**: the `ReflTransGen` form, which is
+how the reductions a `Narrowing` step realises satisfy the equations and disequations. -/
+theorem conv_of_reflTransGen_sound {E R : Rules S α} (hsound : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    {τ : S.Srt} {a b : Term S α τ} (h : Relation.ReflTransGen (Step R) a b) : Conv E a b := by
+  induction h with
+  | refl => exact Relation.EqvGen.refl _
+  | tail _ hst ih => exact Relation.EqvGen.trans _ _ _ ih (conv_of_step_sound hsound hst)
+
 /-- Nothing rewrites under no rule. -/
 theorem not_step_empty {τ : S.Srt} {a b : Term S α τ} : ¬ Step (∅ : Rules S α) a b := by
   intro h
