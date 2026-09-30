@@ -1296,7 +1296,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 by
    well-founded induction on `>_c` (`wellFounded_measLt`), which is what the seven — soon nine —
-   per-rule lemmas feed.
+   per-rule lemmas feed. Reading `lem:comp_prio` says what else it will want, and it is worth having
+   written down before starting it.
+
+   * Each per-rule lemma must return, besides the measure, the **`Rfun*` inclusion** the thesis lists
+     as its last conclusion: `Rfun*(λ',Φ₁σ',Ψσ',t) ⊆ Rfun*(λ,Φ₁,Ψ,t)σ'`. The seven `comp_*` lemmas
+     return `MeasLe`/`MeasLt` and stop there; the inclusion is what their `rFun_le_of_step`
+     applications prove on the way, so exposing it is a restatement, not new mathematics.
+   * `lem:comp_prio`'s **case 1** is where finding 51's loop closes: if some `Rfun(λ,Σ,t) ≠ ∅`, take
+     such a `t₀` **minimal for the subterm order** and apply `Relate` there. Minimality is exactly
+     what makes `Rfun = ∅` at every strict subterm of `t₀` — and that is the hypothesis
+     `comp_coalesce` asks for. So `Relate` first, then the priority rules, is not a convenience: it
+     is what supplies the equations `Coalesce` needs.
+   * It also wants three things this development still owes: `lem:comp_fail` — half of it is
+     `exists_xRule_of_not_pub`, the other half needs the unifier and so `Subsingleton ι` (finding
+     48); `cor:appl_relate`, which is Corollary 4.27's third part; and the **termination of the
+     priority rules**, which belongs to §4.5's decision procedure.
 
 ## Plan for the rest, and what the encoding should let us cut
 
