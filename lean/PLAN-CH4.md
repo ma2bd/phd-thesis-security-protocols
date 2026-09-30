@@ -1256,7 +1256,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    The rules left are the ones whose recipe assignment only *extends* at fresh variables — `Imitate`,
    `Relate`, `Project`, `Constrain` and the two `Context` rules — where `rFun_congr_rc` replaces the
    `Ψ₀` machinery and the measure comparisons of `Procedure/Reduce.lean` apply as they stand, their
-   two inclusions being now discharged.
+   two inclusions being now discharged. But their lemmas are **not** pure bookkeeping, and this is
+   worth saying plainly: each of them has to produce the step's own data, which is the step-existence
+   half. `Imitate` needs recipes for the fresh `Xs`, and where they come from is an inversion of the
+   derivation at an applied value — either the value is a rule of the frame, and then it is `Project`
+   or `Relate` that applies, or the recipe applies the same public symbol and its arguments derive the
+   arguments' values, which is `XDed.cases_app` (built for `exists_eqns_of_rSet_empty` and reusable
+   here). The assignment is then `rc` patched at the fresh variables, which freshness makes invisible
+   to the old system (`XSatBy.imitate`'s `hagree`). `Relate` extends at one fresh variable and has to
+   *retire a quadruple* — the third component's strict decrease, the one place a rule lowers `rFun`.
+   So the order to take them in is: the inversion first, then `Relate` (the third component), then
+   `Imitate`/`Project` (which the inversion splits between), then `Constrain` and the `Context`
+   rules.
 
 ## Plan for the rest, and what the encoding should let us cut
 
