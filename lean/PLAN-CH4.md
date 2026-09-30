@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-seven files, ~28,100 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-eight files, ~28,300 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -430,11 +430,23 @@ thesis' own terms:
   Proposition 4.28 supplies, and which makes the second component free), and for the three rules
   whose strictness is semantic, the witness the step is guessed from.
 
-  So the measure half of §4.4 is complete. What is left of stage 5 is the other two conclusions of
-  each `lem:comp_*` — the step's existence, which needs §2.2's `exists_mgu` plus deriving each rule's
-  side conditions from the solution-level hypothesis, and `θ,λ' ⊨ Σ'`, the converse direction of
-  §4.2's soundness — and then the progression lemmas `lem:comp_prio` and `lem:comp_std` and
-  Proposition 4.30 itself, by well-founded induction on `>_c` (`wellFounded_measLt`).
+  So the measure half of §4.4 is complete, and **the other half has started**
+  (`Procedure/Survive.lean`). The piece that §4.2's tools did not cover is a rule that opens a *fresh*
+  second-order variable, because the assignment of recipes then changes: `XSatBy.congr_rc` settles it
+  — satisfaction reads the recipes only at the variables the system mentions — and `XSatBy.relate`
+  uses it for `Relate`.
+
+  Reading the rules one by one, the remaining satisfaction halves fall into two groups. **`Imitate`**
+  is like `Relate`: its `λ'` extends `λ` at the fresh `Xᵢ` and keeps `λ(X)`, so `congr_rc` applies and
+  what is left is the new items' conditions. The others need more: **`Project`**, **`Constrain`**,
+  **`Narrowing`** and the two **`Context`** rules move the *values* (the unifier is applied), so their
+  `λ'` is `λ` composed with `μ` and `XSatBy.congr_assign` is the tool; and **`Discard`** is the one
+  where the facts *shrink* — the rule it removes may be what a constraint's deduction used — so its
+  `λ'` has to be rebuilt, which is exactly what the thesis does with Lemma 4.18
+  (`Procedure/SoUnif.lean`, already proved).
+
+  Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
+  well-founded induction on `>_c` (`wellFounded_measLt`).
 
   Then the other two conclusions of each `lem:comp_*` — the step's existence, which needs §2.2's
   unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
