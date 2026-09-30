@@ -21,9 +21,30 @@ open Preliminaires Specification
 
 section Survive
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
-  {E R : Rules S α} {weak : Bool} {rc rc' : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} {E R : Rules S α} {weak : Bool}
+  {rc rc' ρ : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The facts a system offers are unchanged by a record the assignment absorbs.** -/
+theorem xFacts_xSubstSo (hrc : compSo ρ rc = rc) (Γ : XSystem S α ι) :
+    xFacts rc lv (xSubstSo ρ Γ) = xFacts rc lv Γ := by
+  have hitem : ∀ it : XItem S α ι,
+      XItem.fact rc lv (XItem.substSo ρ it) = XItem.fact rc lv it := by
+    intro it
+    cases it with
+    | know M t => rw [XItem.substSo, XItem.fact, XItem.fact, subst_subst_of_compSo hrc]
+    | _ => rfl
+  ext F
+  constructor
+  · intro hF
+    obtain ⟨jt, hjt, hfact⟩ := List.mem_map.mp hF
+    obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+    exact List.mem_map.mpr ⟨it, hit, (hitem it) ▸ hfact⟩
+  · intro hF
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+    exact List.mem_map.mpr ⟨XItem.substSo ρ it, List.mem_map.mpr ⟨it, hit, rfl⟩,
+      (hitem it).symm ▸ hfact⟩
+
+variable [DecidableEq (Sigma α)]
 
 /-- **The facts a system offers read the recipes only at the variables it mentions.** -/
 theorem xFacts_congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) :
@@ -90,6 +111,99 @@ theorem XSatBy.congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 
       exact ⟨XItemOk.congr_rc h (hmem it (List.mem_cons_self ..)) hrun.1,
         ih _ (fun jt hjt => hmem jt (List.mem_cons_of_mem _ hjt)) hrun.2⟩
   exact key Γ [] (fun _ hit => hit) hsat
+
+/-! ## Replacing an item, and inserting a block
+
+`Procedure/Main.lean` reads the rules in the direction soundness needs: from the system a step
+produces to the system it started from. Completeness needs the other direction, and for the rules
+that *resolve* a constraint it is the same bookkeeping with the roles swapped — the item that
+replaces the constraint carries its own condition, and the facts do not shrink, a constraint
+offering none.
+-/
+
+/-- **Replacing one item by another whose condition holds**, the facts not shrinking. -/
+theorem XSatBy.replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
+    (hpar : XItem.par it' = XItem.par it)
+    (hok : XItemOk E R weak rc lv (Γ₁ ++ it' :: Γ₂) Γ₁ it')
+    (hfacts : xFacts rc lv (Γ₁ ++ it :: Γ₂) ⊆ xFacts rc lv (Γ₁ ++ it' :: Γ₂))
+    (h : XSatBy E R weak rc lv (Γ₁ ++ it :: Γ₂)) :
+    XSatBy E R weak rc lv (Γ₁ ++ it' :: Γ₂) := by
+  rw [XSatBy, XRunsFrom_append, XRunsFrom_cons] at h
+  rw [XSatBy, XRunsFrom_append, XRunsFrom_cons]
+  refine ⟨h.1.mono_facts hfacts, hok, XRunsFrom.mono_pre ?_ (h.2.2.mono_facts hfacts)⟩
+  simp only [List.nil_append, xPars_append, xPars_eq_of_par_eq hpar]
+  exact subset_rfl
+
+/-- **Inserting a block that runs**: if its items hold, each read in the prefix that stands before
+it, satisfaction survives. -/
+theorem XSatBy.insert_block {Γ₁ Γ₂ Δ : XSystem S α ι}
+    (hrun : XRunsFrom E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) Γ₁ Δ)
+    (h : XSatBy E R weak rc lv (Γ₁ ++ Γ₂)) : XSatBy E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) := by
+  have hassoc : (Γ₁ ++ Δ ++ Γ₂ : XSystem S α ι) = Γ₁ ++ (Δ ++ Γ₂) := List.append_assoc Γ₁ Δ Γ₂
+  rw [hassoc] at hrun
+  have hsub : xFacts rc lv (Γ₁ ++ Γ₂) ⊆ xFacts rc lv (Γ₁ ++ (Δ ++ Γ₂)) :=
+    xFacts_mono rc lv fun kt hkt => by
+      rcases List.mem_append.mp hkt with hj | hj
+      · exact List.mem_append_left _ hj
+      · exact List.mem_append_right _ (List.mem_append_right _ hj)
+  rw [XSatBy, XRunsFrom_append] at h
+  rw [XSatBy, hassoc, XRunsFrom_append, XRunsFrom_append]
+  refine ⟨h.1.mono_facts hsub, by simpa using hrun, ?_⟩
+  refine XRunsFrom.mono_pre ?_ (h.2.mono_facts hsub)
+  simp only [List.nil_append, xPars_append]
+  exact Set.subset_union_left
+
+/-! ## Substituting the recipes
+
+The rules that resolve a second-order variable apply their record to the whole system. If the
+assignment *absorbs* the record — `compSo ρ rc = rc`, the thesis' `σ'λ' = λ'` — then every recipe's
+instance is what it was, so satisfaction survives. This is the completeness counterpart of §4.2's
+reading of those rules.
+-/
+
+/-- **And so is an item's condition.** -/
+theorem XItemOk.substSo (hrc : compSo ρ rc = rc) {Γ pre : XSystem S α ι} {it : XItem S α ι}
+    (hok : XItemOk E R weak rc lv Γ pre it) :
+    XItemOk E R weak rc lv (xSubstSo ρ Γ) (xSubstSo ρ pre) (XItem.substSo ρ it) := by
+  have hfacts : xFacts rc lv (xSubstSo ρ Γ) = xFacts rc lv Γ := xFacts_xSubstSo hrc Γ
+  cases it with
+  | ded X t =>
+    simp only [XItem.substSo, XItemOk] at hok ⊢
+    refine ⟨?_, ?_⟩
+    · change RecipeIn (xPars (xSubstSo ρ pre)) (rc _ X)
+      rw [xPars_substSo]
+      exact hok.1
+    · rw [hfacts]
+      exact hok.2
+  | solSo X M =>
+    simp only [XItem.substSo, XItemOk] at hok ⊢
+    rw [subst_subst_of_compSo hrc]
+    exact hok
+  | pub w t => exact trivial
+  | know M t => exact trivial
+  | eqn Zs M N => exact trivial
+  | eq u v => exact hok
+  | neq u v => exact hok
+  | norm t => exact hok
+  | solFo x t => exact hok
+
+/-- **So satisfaction survives the record.** -/
+theorem XSatBy.substSo (hrc : compSo ρ rc = rc) {Γ : XSystem S α ι}
+    (hsat : XSatBy E R weak rc lv Γ) : XSatBy E R weak rc lv (xSubstSo ρ Γ) := by
+  have key : ∀ Δ pre : XSystem S α ι, XRunsFrom E R weak rc lv Γ pre Δ →
+      XRunsFrom E R weak rc lv (xSubstSo ρ Γ) (xSubstSo ρ pre) (xSubstSo ρ Δ) := by
+    intro Δ
+    induction Δ with
+    | nil => intro _ _; exact trivial
+    | cons it rest ih =>
+      intro pre hrun
+      refine ⟨XItemOk.substSo hrc hrun.1, ?_⟩
+      have h2 := ih (pre ++ [it]) hrun.2
+      have hmap : xSubstSo ρ (pre ++ [it]) = xSubstSo ρ pre ++ [XItem.substSo ρ it] := by
+        rw [xSubstSo, xSubstSo, List.map_append, List.map_cons, List.map_nil]
+      rw [hmap] at h2
+      exact h2
+  exact key Γ [] hsat
 
 /-! ## Relate
 
