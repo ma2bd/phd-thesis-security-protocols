@@ -1,4 +1,5 @@
 import Procedure.Main
+import Procedure.Covering
 
 /-!
 # §4.4's witnesses: a derivation read as a context over the system's own recipes
@@ -93,13 +94,23 @@ recipe that deduces the rule's value from the system *without* it gives a deriva
 any assignment, which is the point, the three lemmas that use this changing the assignment. -/
 theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
     {t₀ : Val S α ι τ₀} {X₀ : α τ₀} (hrc : RcOk rc (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
     (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∉ xVars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ},
       XDed (xFacts rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) P v →
       ∃ C : Term S α τ, (C.subst (oneSubst X₀ M₀)).subst rc = P ∧
+        (∀ y : α τ, C = Term.var y →
+          (⟨τ, y⟩ : Sigma α) = ⟨τ₀, X₀⟩ ∨ (⟨τ, y⟩ : Sigma α) ∈ xPars (Γ₁ ++ Γ₂)) ∧
         ∀ (rc' : Subst S α α) (N : Term S α τ₀), RcOk rc' (Γ₁ ++ Γ₂) →
           XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀) →
           XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) ((C.subst (oneSubst X₀ N)).subst rc') v := by
+  -- the discarded rule publishes nothing, so the parameters are those of the rest
+  have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+    have h1 : (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ : XSystem S α ι)
+        = Γ₁ ++ [XItem.know M₀ t₀] ++ Γ₂ := by simp
+    rw [h1, xPars_append, xPars_append, xPars_append,
+      xPars_eq_empty (Γ := [XItem.know M₀ t₀]) fun it hit => by rw [List.mem_singleton.mp hit]; rfl,
+      Set.union_empty]
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
@@ -114,8 +125,10 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
         rcases List.mem_append.mp hit with hj | hj
         · exact List.mem_append_left _ hj
         · exact List.mem_append_right _ ((List.mem_cons.mp hj).resolve_left (by simp))
-      refine ⟨Term.var w, ?_, fun rc' N hrc' _ => ?_⟩
+      refine ⟨Term.var w, ?_, fun y hy => ?_, fun rc' N hrc' _ => ?_⟩
       · rw [Term.subst_var, oneSubst_of_ne X₀ M₀ w hne, Term.subst_var, hrc _ hw]
+      · obtain rfl : w = y := by simpa using hy
+        exact Or.inr (hpars ▸ hw)
       · rw [Term.subst_var, oneSubst_of_ne X₀ N w hne, Term.subst_var,
           hrc' _ (List.mem_map.mpr ⟨_, hit', rfl⟩)]
         exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨w, t, rfl, rfl, hit'⟩))
@@ -128,9 +141,11 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
         obtain ⟨rfl, hpair⟩ := hfact
         have hP : M.subst rc = M₀.subst rc := congrArg Prod.fst (eq_of_heq hpair)
         have hv : Val.isubst lv t = Val.isubst lv t₀ := congrArg Prod.snd (eq_of_heq hpair)
-        refine ⟨Term.var X₀, ?_, fun rc' N _ hN => ?_⟩
+        refine ⟨Term.var X₀, ?_, fun y hy => ?_, fun rc' N _ hN => ?_⟩
         · rw [Term.subst_var, oneSubst_self]
           exact hP.symm
+        · obtain rfl : X₀ = y := by simpa using hy
+          exact Or.inl rfl
         · rw [Term.subst_var, oneSubst_self, hv]
           exact hN
       · have hit' : XItem.know M t ∈ Γ₁ ++ Γ₂ := by
@@ -142,12 +157,15 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
         have hMN : ∀ N : Term S α τ₀, M.subst (oneSubst X₀ N) = M := fun N =>
           subst_oneSubst_of_not_mem fun hc =>
             hX₀ (mem_xVars_of_mem_recipeVars hit (by rw [XItem.recipeVars]; exact hc))
-        refine ⟨M, by rw [hM], fun rc' N _ _ => ?_⟩
-        rw [hMN N]
-        exact .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit'⟩))
+        refine ⟨M, by rw [hM], fun y hy => ?_, fun rc' N _ _ => ?_⟩
+        · refine Or.inr (hpars ▸ ?_)
+          have hstratM : XRuleOk (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) M t := hstrat _ hit
+          exact hstratM.1 y hy
+        · rw [hMN N]
+          exact .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit'⟩))
   | @app τ' f hf hpub Ms ts _ ih =>
-    choose Cs hCs hCs' using ih
-    refine ⟨.app f hf Cs, ?_, fun rc' N hrc' hN => ?_⟩
+    choose Cs hCs hCsv hCs' using ih
+    refine ⟨.app f hf Cs, ?_, fun y hy => absurd hy (by simp), fun rc' N hrc' hN => ?_⟩
     · rw [Term.subst_app, Term.subst_app]
       exact congrArg _ (funext fun i => hCs i)
     · rw [Term.subst_app, Term.subst_app]

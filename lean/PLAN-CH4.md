@@ -1020,6 +1020,41 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    variable `M = Xⱼ`, which the system does constrain. `Procedure/SoUnif.lean` now carries
    hypothesis (1) in that form, which `XStrat` supplies for free.
 
+47. **What the three rules that rebuild their assignment need, and in what order.** `Coalesce`,
+   `Narrowing` and `Discard` are the rules whose `λ'` is *constructed*, and all three read the
+   hypothesis `θ, λ ⊨ Σ` the same way: each constraint's derivation is a public context over the
+   environment rules' recipes, so the constraints are a system of second-order equations — the input
+   Lemma 4.18 asks for. `Procedure/Witness.lean` makes that reading precise for `Discard`'s shape,
+   with the uses of the discarded rule left open as a fresh variable `X₀`: filling the hole with the
+   rule's own recipe gives the derivation back, filling it with any recipe that deduces the rule's
+   value from the *other* rules gives a derivation there, and this for **any** assignment of
+   recipes, which is what makes the new assignment's constraints hold.
+
+   Four things beyond that are needed for `Discard`, and the reading of the chapter that finds them
+   is worth recording.
+
+   * Hypothesis (1) of Lemma 4.18 has to be the weak one (finding 46), because a constraint whose
+     recipe is a bare parameter gives a right-hand side which is a variable.
+   * The **records** `σ` are items here, with a condition (`rc X = Mrc`) that reads the assignment,
+     and the thesis' Discard proof does not check it. It survives for a reason the encoding
+     supplies: `XSysWF`'s `RecipesOk` says an item's recipes mention only parameters and the
+     constraint variables *of its prefix*, so no item mentions a variable the system has already
+     resolved. Changing the assignment at the resolved variables is therefore invisible to every
+     other item, and the records can simply be re-satisfied by fiat — the new assignment is the one
+     Lemma 4.18 builds, patched at the resolved variables.
+   * The replacing recipe `N` may be a **constraint variable**: that is the main use of `Discard` in
+     the progression lemma, where a rule `M ⊩ x` whose value is a variable is discarded against the
+     constraint `X ⊩ x` that stratification provides. So the new recipes are justified *from each
+     other*, and the order in which is the acyclicity Lemma 4.18 already establishes: hypothesis (2)
+     — `Mλ` outside the images of `N`'s variables, which Lemma 4.17(5) reads off `N ⪯ M` — is
+     exactly what says that `X`'s own derivation does not use the discarded rule. The constraints'
+     new derivations then come by induction on the rank of the acyclic dependency
+     (`rankOk_of_acyclic`), not by a single induction on the derivation.
+   * The new recipes have to be **legal where the old ones were**, which is what Lemma 4.18's
+     `maxpar` conclusion gives once one knows the new images mention no new variable — hence the
+     extra conclusion added to it, and `subset_xPars_iff_maxpar_le` to turn the two into
+     `RecipeIn`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
