@@ -334,11 +334,18 @@ preserved too (`Procedure/KindsInv.lean`, finding 44), so the fresh constants of
 system a derivation reaches and the correctness statement builds them instead of taking them as data
 (`sol_of_resolved_derivation'`).
 
+**Lemma 4.20's second half is done too** (`Procedure/Rank.lean`): along the dependency between the
+constraints — one asks for a value another's derivation computes — the recipes get smaller, in the
+parameters they need or, those being equal, as subterms. The dependency is read on the values and the
+conclusion on the recipes; what bridges them is `XStrat`, and what makes the subterm case *strict* is
+that an environment rule's recipe is not a second-order variable. The value side of a derivation
+(`exists_symb_of_xDed`: the value it computes is a public context over the values of the rules it
+uses, whose recipes sit inside the recipe it builds) is the piece that was missing.
+
 What is left of stage 4: the **third part of Corollary 4.27** (the `k₁`/`Φ₁` refinement,
 which says *which* rules a constraint's deduction can have used — a statement about solutions, so it
-belongs with §4.4's measure, as the corresponding parts of Corollaries 4.25 and 4.26 do); and
-**Lemma 4.20's second half**. The rest can be stated in the
-thesis' own terms:
+belongs with §4.4's measure, as the corresponding parts of Corollaries 4.25 and 4.26 do). The rest
+can be stated in the thesis' own terms:
 
 * **Lemma 4.6 is done, and Definition 4.5 is restated on holes.** A decomposition is now a public
   context whose *holes are the terms they stand for* (`Procedure/Decomp.lean`, over
@@ -460,8 +467,8 @@ thesis' own terms:
   is the check that the two halves of §4.4 fit together.
 
   What is left of this half is **`Narrowing`**, the rule that moves the *values*: its `λ'` is a
-  solution of a modified DAG-solved first-order problem, so it needs Lemma 4.20's second half (one of
-  the two stage-4 leftovers) — the measure `maxpar`, then the subterm order, along the constraint
+  solution of a modified DAG-solved first-order problem, for which Lemma 4.20's second half is now
+  available (`Procedure/Rank.lean`) — the measure `maxpar`, then the subterm order, along the constraint
   dependency — and **`Coalesce`**'s and `Narrowing`'s *construction* of the assignment, which the
   thesis does by a case analysis on `maxpar(X₁λ)` and `maxpar(X₂λ)` for the former and by the DAG
   induction for the latter.
