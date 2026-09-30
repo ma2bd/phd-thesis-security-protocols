@@ -166,6 +166,38 @@ section Uses
 variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
 
+/-- **The recipe of a derivation over the rules as written is a recipe of the system**: public, and
+over the parameters and the variables the constraints introduce. The leaves are the frame's
+parameters and the derived rules' recipes, which well-formedness makes legal at their own position;
+the nodes are public symbols. -/
+theorem xRecipeOpen_of_xDed (hwf : XSysWF Γ) :
+    ∀ {τ : S.Srt} {N : Term S α τ} {w : Val S α ι τ},
+      XDed (xFacts Term.idSubst (dsubstVars S α ι) Γ) N w → XRecipeOpen Γ N := by
+  intro τ N w h
+  induction h with
+  | @fact τ' N' w' hmem =>
+    rcases mem_xFacts_iff.mp hmem with ⟨y, u, rfl, -, hit⟩ | ⟨M, u, rfl, -, hit⟩
+    · refine ⟨pubTerm_var _, fun q hq => ?_⟩
+      obtain rfl : q = ⟨τ', y⟩ := by simpa using hq
+      exact Or.inl (List.mem_map.mpr ⟨_, hit, rfl⟩)
+    · obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+      obtain ⟨-, -, hrec⟩ := hwf.at_pos hdec
+      rw [Term.subst_id]
+      refine RecipeIn.mono (fun q hq => ?_) hrec
+      rcases hq with hq | hq
+      · rw [hdec, xPars_append]
+        exact Or.inl (Or.inl hq)
+      · rw [hdec, xDed_append]
+        exact Or.inr (Or.inl hq)
+  | @app τ' f hf hpub Ns ts _ ih =>
+    refine ⟨fun g hg => ?_, fun q hq => ?_⟩
+    · rcases hg.app_inv with rfl | ⟨i, hi⟩
+      · exact hpub
+      · exact (ih i).1 g hi
+    · rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion] at hq
+      obtain ⟨i, -, hq⟩ := hq
+      exact (ih i).2 (Finset.mem_coe.mpr hq)
+
 /-- **The value a derivation computes is a public context over the values of the rules it uses**,
 and each of those rules' recipes sits inside the recipe it builds. This is the value side of
 `exists_ctx_of_xDed`, and it is what Lemma 4.20 reads the dependency between the constraints off:
