@@ -1540,13 +1540,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      solution is *DAG-solved*, so it has a solution, and that solution is the `λ'` whose values are
      the reducts — `x₀λ' = (C₀[C']_p)[t₁,…,tₘ]λ'`, one rewrite step below `x₀λ`.
 
-   So the one construction with no counterpart yet is that solution: **unfold the first-order
-   problem along the acyclic dependency**, the way `SoSys.pow`/`SoSys.newSol` unfold the
-   second-order one in `Procedure/SoUnif.lean`. `Rank.lean` supplies the acyclicity
-   (`acyclic_of_lex`) and the induction to unfold along (`induction_of_lex`); what has to be written
-   is the value-side analogue of `pow_solves` and `newSol`, and then the reduction facts
-   (`xλ''' →*_R xλ'`) that `hstrict` is spent on. That is the whole remaining content of the two
-   `Context` lemmas.
+   That solution — **unfold the first-order problem along the acyclic dependency** — turned out to be
+   *already built*, inside `Narrowing`'s construction: index by index the problem is a first-order
+   system, so `Procedure/SoUnif.lean`'s `SoSys.pow`/`newSol` solve it, and `Rank.lean` supplies the
+   acyclicity (`acyclic_of_lex`) and the induction to prove the reductions along
+   (`induction_of_lex`). It is now **factored out** as `exists_lv_of_symb`
+   (`Procedure/Narrow.lean`), with `exists_lv_narrows` a five-line application of it: the solver
+   takes, constraint by constraint, the value its derivation computes (`wof`), the value the step
+   replaces it by (`w'of`), the facts the new derivation reads (`F`, which may depend on the
+   assignment being built) and the redex/reduct pair `(a, b)` with `b`'s variables fresh for the
+   system, and returns the assignment with every constraint's condition, the agreement off the
+   asked variables, and the pointwise reductions `xλ →*_R xλ'`.
+
+   **And the `Context` case fits that interface**, which is the simplification the reading was for:
+   take `a := l` and `b := r`, the rewrite rule itself — its variables are fresh for the system,
+   which is the rules' own premise `hqfresh` — and `lv := λ ⊎ μ₀` (`updVars`, with `μ₀` the matcher),
+   whose values at those variables are subterms of the rules' values' instances and so `R`-reduced.
+   What is left to supply is then only the per-constraint bundle: `wof` from `exists_symb_of_xDed`
+   (the value a derivation computes, as a context over the rules it uses) and `w'of` the same value
+   with the redex's sub-value replaced by `r` — the `Replaces` machinery `Narrowing` already uses,
+   so the remaining piece is the `Context` analogue of `exists_symb_of_narrows`, not a new theory.
 
 ## Plan for the rest, and what the encoding should let us cut
 
