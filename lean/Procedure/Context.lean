@@ -212,4 +212,56 @@ theorem XItemOk.reduces (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreReso
 
 end Items
 
+/-! ## The premise of `lem:comp_context`
+
+The thesis' premise names a public context `C₀` over environment rules, a position `p` in it, and
+the redex `C = C₀|_p`. In this encoding that is a *derivation with one sub-derivation left open*,
+and the hole has two sides: a second-order variable `W` where the sub-recipe sits, and a
+first-order variable `h` where the value it computes sits. Filling both — the recipe by any `Q`
+that derives a value `u`, the value by `u` itself — gives back a derivation, which is the clause
+`fill` below; the old
+derivation is the case `Q := M`, `u := the redex's value`, and the step's is `Q := N`,
+`u := the reduct's`.
+
+This is the one datum the two `Context` lemmas take rather than build, exactly as the thesis does.
+Building it from a derivation is an induction on the position, and belongs with the progression
+lemma, which is what has to *guess* the step. -/
+
+section Premise
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A constraint's derivation with one sub-derivation left open.** -/
+structure CtxHole (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    {τ₀ : S.Srt} (X₀ x₀ : α τ₀) {υ : S.Srt} (W h : α υ) where
+  /-- The recipe side: the constraint's recipe, with `W` where the replaced sub-recipe sits. -/
+  ctxR : Term S α τ₀
+  /-- The value side: the value it computes, with `h` where that sub-recipe's value sits. -/
+  ctxV : Val S α ι τ₀
+  /-- The sub-recipe the step replaces, and the value it computes. -/
+  sub : Term S α υ
+  subVal : Val S α ι υ
+  /-- The recipe side reads as the constraint's recipe. -/
+  readR : (ctxR.subst (oneSubst W sub)).subst rc = rc τ₀ X₀
+  /-- Its leaves are the system's variables and the hole. -/
+  legR : RecipeIn (insert (⟨υ, W⟩ : Sigma α) (xPars Γ ∪ xDed Γ)) ctxR
+  /-- If the recipe side is a variable at all it is a parameter, which is what Lemma 4.18 asks of
+  a right-hand side. -/
+  shapeR : ∀ y : α τ₀, ctxR.subst (oneSubst W sub) = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∈ xPars Γ
+  /-- The value side reads as the constraint's value, the hole carrying the sub-recipe's value. -/
+  readV : Val.isubst (updSubst lv h subVal) ctxV = Val.isubst lv (fun _ => Term.var x₀)
+  /-- Every variable of the value side that a constraint asks for ranks below the constraint's own
+  recipe, which is Lemma 4.20's second half at this derivation. -/
+  rankV : ∀ z ∈ Val.vars ctxV, ∀ Y : α z.1, XItem.ded Y (fun _ => Term.var z.2) ∈ Γ →
+    maxpar Γ (rc z.1 Y) < maxpar Γ (rc τ₀ X₀) ∨
+      (maxpar Γ (rc z.1 Y) ≤ maxpar Γ (rc τ₀ X₀) ∧ (rc z.1 Y).size < (rc τ₀ X₀).size)
+  /-- **And filling the hole on both sides gives a derivation again**: this is the derivation the
+  premise is, read at whatever the step puts there. -/
+  fill : ∀ (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ) (Q : Term S α υ)
+    (u : Val S α ι υ), RcOk rc' Γ → XDed (xFacts rc' lv' Γ) (Q.subst rc') u →
+    XDed (xFacts rc' lv' Γ) ((ctxR.subst (oneSubst W Q)).subst rc')
+      (Val.isubst (updSubst lv' h u) ctxV)
+
+end Premise
+
 end Procedure
