@@ -1267,7 +1267,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    *retire a quadruple* — the third component's strict decrease, the one place a rule lowers `rFun`.
    So the order to take them in is: the inversion first, then `Relate` (the third component), then
    `Imitate`/`Project` (which the inversion splits between), then `Constrain` and the `Context`
-   rules.
+   rules. **The first two are done.** The inversion is `XDed.cases_app` (a derivation is a rule of the
+   frame or a public symbol applied to derivations, now stated where `XDed` is defined) read at a
+   constraint as `xDed_ded_cases`: the constraint's derivation either reads a rule — `Project` or
+   `Relate` — or applies the same symbol to recipes that derive the arguments, which is `Imitate`'s
+   data. `comp_relate` (`Procedure/Relate.lean`) is the thesis' `Relate` lemma in full: the step is
+   guessed at a missing quadruple, the assignment gives the fresh `X₀` the *derivation's* recipe, and
+   the equation the step records is the one the quadruple was missing — so the third component's
+   cardinal drops there and nowhere rises. Four of the ten rules now have their lemma: `Discard`,
+   `Narrowing`, `Coalesce`, `Relate`.
+
+   What is left for `Imitate` and `Project` splits in two. The **bookkeeping** half is the shape of
+   the three lemmas already written — the step, `XSatBy.imitate`/`XSatBy.project`, and
+   `measLe_imitate`/`measLe_project` with the two inclusions now discharged — and it asks the
+   assignment to read the record as an equation already (`rc X = f(rc X₁,…)`), which is how the step
+   was guessed. The **step-existence** half is what `xDed_ded_cases` starts: it hands over the
+   recipes `Ns` for the fresh variables, and what remains is to patch the assignment at them, which
+   freshness makes invisible to the old system.
 
 ## Plan for the rest, and what the encoding should let us cut
 
