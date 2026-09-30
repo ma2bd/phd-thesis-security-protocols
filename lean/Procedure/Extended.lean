@@ -933,6 +933,43 @@ theorem subst_updRc_of_not_mem {τ : S.Srt} {M : Term S α τ} (h : ∀ p ∈ M.
 
 end UpdRc
 
+/-- And at an injective *family* of variables: what `Imitate` gives the fresh variables it
+invents. -/
+noncomputable def updFam {n : Type} (rc : Subst S α α) (σ : n → S.Srt)
+    (ys : (k : n) → α (σ k)) (Ms : (k : n) → Term S α (σ k)) : Subst S α α := fun τ z =>
+  haveI : Decidable (∃ k, (⟨σ k, ys k⟩ : Sigma α) = ⟨τ, z⟩) := Classical.propDecidable _
+  if h : ∃ k, (⟨σ k, ys k⟩ : Sigma α) = ⟨τ, z⟩ then
+    cast (congrArg (Term S α) (congrArg Sigma.fst h.choose_spec)) (Ms h.choose)
+  else rc τ z
+
+section UpdFam
+
+variable {rc : Subst S α α} {n : Type} {σ : n → S.Srt} {ys : (k : n) → α (σ k)}
+  {Ms : (k : n) → Term S α (σ k)}
+
+/-- **At a variable of the family the update gives that variable's term**, the family listing each
+variable once. -/
+theorem updFam_of_mem (hinj : ∀ k k' : n, (⟨σ k, ys k⟩ : Sigma α) = ⟨σ k', ys k'⟩ → k = k')
+    (k : n) : updFam rc σ ys Ms (σ k) (ys k) = Ms k := by
+  classical
+  have h : ∃ k', (⟨σ k', ys k'⟩ : Sigma α) = ⟨σ k, ys k⟩ := ⟨k, rfl⟩
+  have hk : h.choose = k := hinj _ _ h.choose_spec
+  simp only [updFam, h, dite_true]
+  refine eq_of_heq ((cast_heq _ _).trans ?_)
+  rw [hk]
+
+/-- **And away from it the old one.** -/
+theorem updFam_of_not_mem {τ : S.Srt} {z : α τ}
+    (h : ∀ k : n, (⟨σ k, ys k⟩ : Sigma α) ≠ ⟨τ, z⟩) :
+    updFam rc σ ys Ms τ z = rc τ z := by
+  classical
+  have hn : ¬ ∃ k, (⟨σ k, ys k⟩ : Sigma α) = ⟨τ, z⟩ := by
+    rintro ⟨k, hk⟩
+    exact h k hk
+  simp only [updFam, hn, dite_false]
+
+end UpdFam
+
 /-- The substitution `ρ` then `rc`. -/
 def compSo (ρ rc : Subst S α α) : Subst S α α := fun τ x => (ρ τ x).subst rc
 
