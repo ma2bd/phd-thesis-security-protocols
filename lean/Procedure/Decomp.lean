@@ -706,15 +706,16 @@ variable [Kinds S]
 /-- **Lemma 4.6.** A public context over known terms that is an instance of `l` shares with `l` a
 context whose holes hold, on the context side, a public term, and on the rule side either a variable
 or a term the known terms match. -/
-theorem exists_decomp {τ₀ : S.Srt} {C l : Term S α τ₀} {ν σ : Subst S α α} (hC : PubTerm C)
-    (heq : C.subst ν = l.subst σ) :
+theorem exists_decomp [DecidableEq (Sigma α)] {τ₀ : S.Srt} {C l : Term S α τ₀}
+    {ν σ : Subst S α α} (hC : PubTerm C) (heq : C.subst ν = l.subst σ) :
     ∃ D : Ctx S α τ₀, D.fst = C ∧ D.snd = l ∧
-      AllHoles (fun q => PubTerm q.2.1 ∧
+      AllHoles (fun q => (PubTerm q.2.1 ∧ ↑(q.2.1).varFinset ⊆ (↑C.varFinset : Set (Sigma α))) ∧
         (((∃ w, q.2.1 = .var w) ∨ (∃ y, q.2.2 = .var y)) ∧
           q.2.1.subst ν = q.2.2.subst σ)) D := by
   obtain ⟨D, hfst, hsnd, hholes⟩ := exists_common_ctx (σ := ν) (θ := σ) C l heq
-  refine ⟨D, hfst, hsnd, AllHoles.and ?_ hholes⟩
-  exact allHoles_occurs_fst D fun f hf => hC f (hfst ▸ hf)
+  refine ⟨D, hfst, hsnd, AllHoles.and (AllHoles.and ?_ ?_) hholes⟩
+  · exact allHoles_occurs_fst D fun f hf => hC f (hfst ▸ hf)
+  · exact allHoles_varFinset_fst D (by rw [hfst])
 
 /-- **Lemma 4.6, as a decomposition.** A public context over known terms that is an instance of `l`
 gives a *decomposition* of `l` — proper, if the known terms are `R`-normal — in which every hole is
@@ -727,8 +728,8 @@ theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hnorm : ∀ (υ : S.Srt) (w : α υ), Normal R (ν υ w))
     (hl : ∀ y : α τ₀, l ≠ .var y) :
     ∃ d : Decomp l, d.Proper ∧ ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
-      ∃ c : Term S α q.1, PubTerm c ∧ c.subst ν = (q.2).subst σ ∧
-        ((∃ w, c = .var w) ∨ ∃ y, q.2 = .var y) := by
+      ∃ c : Term S α q.1, PubTerm c ∧ ↑c.varFinset ⊆ (↑C.varFinset : Set (Sigma α)) ∧
+        c.subst ν = (q.2).subst σ ∧ ((∃ w, c = .var w) ∨ ∃ y, q.2 = .var y) := by
   obtain ⟨D, hfst, hsnd, hholes⟩ := exists_decomp (ν := ν) (σ := σ) hC heq
   have hinst : (D.subst fun _ q => Term.var q.2).subst (fun _ m => m) = l := by
     rw [Term.subst_subst]
@@ -747,9 +748,99 @@ theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
     | app f hf Ds => exact absurd hm' (by simp [Term.subst_app])
   · obtain ⟨p, hp, rfl⟩ :=
       (holeIn_subst_var (g := fun _ (q : Term S α _ × Term S α _) => q.2)).mp hq
-    obtain ⟨hpubc, hvar, heq'⟩ := allHoles_iff.mp hholes p hp
-    exact ⟨p.2.1, hpubc, heq', hvar⟩
+    obtain ⟨⟨hpubc, hvarsc⟩, hvar, heq'⟩ := allHoles_iff.mp hholes p hp
+    exact ⟨p.2.1, hpubc, hvarsc, heq', hvar⟩
+
+/-- **The data the two `Context` rules are guessed from.** The thesis' premise is a public context
+`C = f(C'₁,…,C'ₖ)` over the values of `m` environment rules whose instance has a redex — not
+`R`-normal, while each `C'ᵢ[t₁,…,tₘ]λ` is — and its first two steps are: the redex is at the root,
+so a rule `l → r` of `R` matches it (`exists_rule_of_not_normal`, the thesis'
+`C[t₁,…,tₘ]λ = lμ₀`), and Lemma 4.6 cuts `l` along it (`exists_decomp_of_match`). The last clause is
+the thesis' three "en particulier": at a hole holding one of the `lᵢ` the matching public part is a
+*parameter*, so `lᵢμ₀` is one of the known terms — the thesis' `t_{jᵢ}λ = lᵢμ₀`, which is what the
+unifier is then taken of — and at a hole holding a variable it is a public context over them. The
+one hypothesis the thesis leaves silent is that no rule's left-hand side is a variable; with an
+`f` of arity zero nothing else rules it out. -/
+theorem exists_decomp_of_redex [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ : S.Srt} {f : S.Op}
+    {hf : S.resSort f = τ₀} {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    {ν : Subst S α α} (hC : PubTerm (Term.app f hf Cs))
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ .var y)
+    (hν : ∀ (υ : S.Srt) (w : α υ), Normal R (ν υ w))
+    (hargs : ∀ i, Normal R ((Cs i).subst ν))
+    (hred : ¬ Normal R ((Term.app f hf Cs).subst ν)) :
+    ∃ (l r : Term S α τ₀) (σ : Subst S α α) (d : Decomp l),
+      (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧ l.subst σ = (Term.app f hf Cs).subst ν ∧ d.Proper ∧
+        ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
+          ∃ c : Term S α q.1, PubTerm c ∧
+            ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+            c.subst ν = (q.2).subst σ ∧ ((∃ w, c = .var w) ∨ ∃ y, q.2 = .var y) := by
+  -- the redex is at the root: the arguments' instances are `R`-reduced
+  have hred' : ¬ Normal R (Term.app f hf fun i => (Cs i).subst ν) := by
+    rw [← Term.subst_app]
+    exact hred
+  obtain ⟨l, r, σ, hR, heq⟩ := exists_rule_of_not_normal hargs hred'
+  have heq' : (Term.app f hf Cs).subst ν = l.subst σ := by
+    rw [Term.subst_app]
+    exact heq.symm
+  obtain ⟨d, hproper, hholes⟩ :=
+    exists_decomp_of_match hC heq' hR hν (hRvar τ₀ l r hR)
+  exact ⟨l, r, σ, d, hR, heq' ▸ rfl, hproper, hholes⟩
 
 end Lemma46
+
+/-! ## The `Context` rules' data, read on the system
+
+The thesis' premise names the rules `M₁ ⊩ t₁, …, Mₘ ⊩ tₘ` and the public context `C₀` over them
+separately, and this is that premise on the list: the context is a public *term* whose variables
+stand for the rules — `rcp` gives each one's recipe and `vv` its value — so that the context's two
+readings are `C rcp` (the recipe) and the instance of `C` under the values. What comes out is
+the rule the redex uses, Lemma 4.6's decomposition of it, and, at each hole holding one of the
+`lᵢ`, *which* rule matches it — the thesis' `t_{jᵢ}λ = lᵢμ₀`, which is what the unifier of
+`Procedure/Diagonal.lean` is then taken of. -/
+
+section Redex
+
+variable [Kinds S] [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι} {R : Rules S α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The data the two `Context` rules run on.** At a hole holding one of the `lᵢ` the matching
+public part is a bare variable of the context — a *parameter*, in the thesis' reading — so that
+hole's term is matched by the value of the environment rule that variable stands for. At the other
+holes it is a public context over those same variables, which is what the rules' `rcp'` and their
+closed terms at the `z_j` are built from. -/
+theorem exists_decomp_of_rules_redex {τ₀ : S.Srt} {f : S.Op} {hf : S.resSort f = τ₀}
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {vv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (i₀ : ι) (hC : PubTerm (Term.app f hf Cs))
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ .var y)
+    (hnorm : ∀ (υ : S.Srt) (y : α υ), Normal R (Val.isubst lv (vv υ y) i₀))
+    (hargs : ∀ i, Normal R ((Cs i).subst fun υ y => Val.isubst lv (vv υ y) i₀))
+    (hred : ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀)) :
+    ∃ (l r : Term S α τ₀) (σ : Subst S α α) (d : Decomp l),
+      (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
+      l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+      (∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
+        Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ) ∧
+      ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
+        ∃ c : Term S α q.1, PubTerm c ∧
+          ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+          c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ := by
+  obtain ⟨l, r, σ, d, hR, heq, hproper, hholes⟩ :=
+    exists_decomp_of_redex (R := R) (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hRvar hnorm
+      hargs hred
+  refine ⟨l, r, σ, d, hR, hproper, heq, fun q hq => ?_,
+    fun q hq => by obtain ⟨c, hpub, hvars, hc, -⟩ := hholes q hq; exact ⟨c, hpub, hvars, hc⟩⟩
+  -- at a hole holding one of the `lᵢ` the public part cannot be the term's own variable
+  obtain ⟨c, -, hvars, hc, hcase⟩ :=
+    hholes q (d.holeIn_of_mem_pars (List.mem_append_left _ (List.mem_append_left _ hq)))
+  rcases hcase with ⟨w, rfl⟩ | ⟨y, hy⟩
+  · refine ⟨w, hvars ?_, ?_⟩
+    · rw [Finset.mem_coe, Term.varFinset_var]
+      exact Finset.mem_singleton_self _
+    · rw [← hc, Term.subst_var]
+  · exact absurd hy (d.lsApp q hq y)
+
+end Redex
 
 end Procedure

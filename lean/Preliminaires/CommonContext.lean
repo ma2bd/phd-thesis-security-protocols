@@ -247,6 +247,19 @@ theorem allHoles_occurs_fst {P : S.Op → Prop} :
     rw [Ctx.fst_app]
     exact Occurs.arg _ i hg
 
+/-- **And the same for the variables**: a hole's left reading uses only variables of the whole left
+reading, which is how a caller knows the public parts the descent leaves are over the same
+variables as the term it started from. -/
+theorem allHoles_varFinset_fst [DecidableEq (Sigma α)] {V : Set (Sigma α)} :
+    ∀ {τ : S.Srt} (D : Ctx S α τ), ↑D.fst.varFinset ⊆ V →
+      AllHoles (fun q => ↑(q.2.1).varFinset ⊆ V) D
+  | _, .var q, h => h
+  | _, .app f hf Ds, h => by
+    intro i
+    refine allHoles_varFinset_fst (Ds i) fun p hp => h ?_
+    rw [Ctx.fst_app, Term.varFinset_app, Finset.coe_biUnion]
+    exact Set.mem_biUnion (Finset.mem_coe.mpr (Finset.mem_univ i)) hp
+
 /-- And the same on the right. -/
 theorem allHoles_occurs_snd {P : S.Op → Prop} :
     ∀ {τ : S.Srt} (D : Ctx S α τ), (∀ f, Occurs f D.snd → P f) →

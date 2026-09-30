@@ -1456,7 +1456,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      forme normale, mais les `C'ᵢ[t₁,…,tₘ]λ` le sont" turned into the rule and its matcher — and
      from there **Lemma 4.6 is already a decomposition** (`exists_decomp_of_match`), proper because
      the matched terms are reduced. What is left of the bullet is the step *between* them: reading
-     the premise off a value instantiated through a context over the rules, at an index.
+     the premise off a value instantiated through a context over the rules, at an index. **That is
+     now there too** (`exists_decomp_of_rules_redex`): with the context presented as a public term
+     whose variables stand for the rules — `rcp` giving each one's recipe and `vv` its value, which
+     is the thesis' `C₀[M₁,…,Mₘ]`/`C₀[t₁,…,tₘ]` pair — the redex gives the rule, Lemma 4.6 gives
+     the decomposition, and at each `lᵢ` hole the matching public part is a bare *variable* of the
+     context, so that hole is matched by the value of the rule that variable stands for. That last
+     clause needed one strengthening of Lemma 4.6 (`exists_decomp` and `exists_decomp_of_match` now
+     also return that a hole's public part is over the context's own variables,
+     `allHoles_varFinset_fst`), without which the matching rule could not be named.
+   * **The assignment `λ ⊎ μ₀`.** The unifier is taken of the rules' values against the `lᵢ`, and
+     those live in different worlds — the values over the system's variables, the `lᵢ` over the
+     rewrite rule's, fresh for it. `updVars` (`Procedure/Extended.lean`) is the assignment changed
+     at a listed set of variables, and `isubst_updVars_eq_of_match` is the bridge: extended by the
+     matcher at the rule's variables, the assignment identifies each rule's value with the part of
+     the rule it matched, as *values*. That is the input of the list unifier, and it is the thesis'
+     `λ''`.
    * **The unifier `μ = mgu((t_{j₁},…,t_{jₙ}),(l₁,…,lₙ))`.** Built, and in exactly the list form
      the rules ask for (`exists_unifier_of_isubst_eqs`, finding 52), with the absorption
      `compFo μ lv' = lv'` that `measLt_context₁`/`₂` want of the moved assignment.

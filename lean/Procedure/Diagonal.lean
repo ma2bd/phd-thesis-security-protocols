@@ -137,6 +137,27 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
     rw [this]
     exact hunif
 
+/-- **The matcher extends the assignment to the rewrite rule's own variables**, and then the value
+of an environment rule and the part of the rule it matched are identified — which is what the
+unifier of a `Narrowing` or `Context` step is taken of (the thesis' `t_{jᵢ}λ = lᵢμ₀`, read as one
+equation between *values*). Freshness makes the two sides independent: the value's variables are
+the system's, the matched term's are the rule's. -/
+theorem isubst_updVars_eq_of_match [DecidableEq (Sigma α)]
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {V : Finset (Sigma α)} {σ : Subst S α α} (i₀ : ι)
+    {τ : S.Srt} {t : Val S α ι τ} {m : Term S α τ} (ht : ∀ p ∈ Val.vars t, p ∉ V)
+    (hm : ∀ p ∈ m.varFinset, p ∈ V) (heq : Val.isubst lv t i₀ = m.subst σ) :
+    Val.isubst (updVars lv V (diag σ)) t
+      = Val.isubst (updVars lv V (diag σ)) (fun _ => m) := by
+  have hmv : ∀ p ∈ Val.vars (fun _ => m : Val S α ι τ), p ∈ V := by
+    intro p hp
+    rw [Val.vars, Set.mem_iUnion] at hp
+    obtain ⟨i, hi⟩ := hp
+    exact hm p (Finset.mem_coe.mp hi)
+  rw [isubst_updVars_of_not_mem ht, isubst_updVars_of_subset hmv]
+  funext j
+  rw [val_apply_eq (Val.isubst lv t) j i₀, heq]
+  rfl
+
 /-- **The same for a *system* of value equations.** The two `Context` rules unify `n` pairs at once
 (their premise `hunif` runs over the decomposition's `lᵢ`), and with one index each pair is one
 first-order equation, so §2.2's algorithm applies to the list unchanged — support, images and

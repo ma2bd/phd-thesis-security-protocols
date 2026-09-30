@@ -874,6 +874,42 @@ theorem compFo_of_mgu {μ : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S
   funext i
   exact (hm.general (fun υ z => lv υ z i) (h i) τ x).symm
 
+/-! ### The assignment extended at a listed set of variables
+
+A rule that rewrites — `Narrowing`, and the two `Context` rules — matches a rewrite rule whose own
+variables are fresh for the system, so the assignment the completeness proof moves to is the
+thesis' `λ ⊎ μ₀`: `λ` where the system reads it, and the matcher on the rule's variables. -/
+
+/-- The assignment, changed at a listed set of variables. -/
+noncomputable def updVars [DecidableEq (Sigma α)] (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (V : Finset (Sigma α)) (vs : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    ∀ τ : S.Srt, α τ → Val S α ι τ := fun τ y =>
+  if (⟨τ, y⟩ : Sigma α) ∈ V then vs τ y else lv τ y
+
+section UpdVars
+
+variable [DecidableEq (Sigma α)] {lv vs : ∀ τ : S.Srt, α τ → Val S α ι τ} {V : Finset (Sigma α)}
+
+@[simp] theorem updVars_of_mem {τ : S.Srt} {y : α τ} (h : (⟨τ, y⟩ : Sigma α) ∈ V) :
+    updVars lv V vs τ y = vs τ y := by simp [updVars, h]
+
+@[simp] theorem updVars_of_not_mem {τ : S.Srt} {y : α τ} (h : (⟨τ, y⟩ : Sigma α) ∉ V) :
+    updVars lv V vs τ y = lv τ y := by simp [updVars, h]
+
+/-- **A value the update does not reach is read as before.** -/
+theorem isubst_updVars_of_not_mem {τ : S.Srt} {t : Val S α ι τ}
+    (h : ∀ p ∈ Val.vars t, p ∉ V) : Val.isubst (updVars lv V vs) t = Val.isubst lv t :=
+  funext fun i => subst_congr_of_vars fun υ y hy =>
+    congrFun (updVars_of_not_mem (h ⟨υ, y⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hy⟩))) i
+
+/-- **And one it reaches everywhere is read by the update.** -/
+theorem isubst_updVars_of_subset {τ : S.Srt} {t : Val S α ι τ}
+    (h : ∀ p ∈ Val.vars t, p ∈ V) : Val.isubst (updVars lv V vs) t = Val.isubst vs t :=
+  funext fun i => subst_congr_of_vars fun υ y hy =>
+    congrFun (updVars_of_mem (h ⟨υ, y⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hy⟩))) i
+
+end UpdVars
+
 /-- The substitution `ρ` then `rc`. -/
 def compSo (ρ rc : Subst S α α) : Subst S α α := fun τ x => (ρ τ x).subst rc
 
