@@ -1,5 +1,6 @@
 import Procedure.Witness
 import Procedure.Measure
+import Procedure.Nps
 
 /-!
 # §4.3.3's Lemma 4.20, second half: the dependency between the constraints decreases
@@ -80,6 +81,55 @@ theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc :
     refine Or.inl (lt_of_le_of_lt (hlevel p (mem_xDed_of_xCovers hcov)) ?_)
     exact lt_of_lt_of_le hp (le_trans (maxpar_le_maxpar_subst hrc _) hmaxsub)
 
+
+
 end Rank
+
+/-! ## The first-order problem a pre-resolved system describes
+
+`Narrowing`'s construction solves the first-order problem the constraints of a pre-resolved system
+describe: each constraint asks for a variable, and the value its derivation computes says what that
+variable is. Lemma 4.20's second half is what makes the problem *acyclic*, once the constraint that
+covers a variable is read off pre-resolvedness — there each variable is asked by exactly one
+constraint.
+-/
+
+section PreResolved
+
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+
+/-- **In a pre-resolved system the constraint that covers a variable is the one that asks for
+it.** -/
+theorem eq_of_xCovers_of_preResolved (hres : XPreResolved Γ) {τ : S.Srt} {Y y : α τ}
+    (hitY : XItem.ded Y (fun _ => Term.var y) ∈ Γ) {p : Sigma α}
+    (hcov : XCovers Γ p (⟨τ, y⟩ : Sigma α)) : p = ⟨τ, Y⟩ := by
+  obtain ⟨it, hit, hd, hy⟩ := hcov
+  obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
+  obtain ⟨z, rfl⟩ : ∃ z : α p.1, s = fun _ => Term.var z := hres.varRhs _ hit
+  obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hy
+  rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi
+  have hzy : (⟨p.1, z⟩ : Sigma α) = ⟨τ, y⟩ := hi.symm
+  by_cases hne : (XItem.ded p.2 (fun _ => Term.var z) : XItem S α ι)
+      = XItem.ded Y (fun _ => Term.var y)
+  · have h1 : (some ⟨p.1, p.2⟩ : Option (Sigma α)) = some ⟨τ, Y⟩ := congrArg XItem.dedVar hne
+    exact Option.some.inj h1
+  · -- two constraints asking for the same variable would cover it both, which is forbidden
+    have hmem₁ : (⟨τ, y⟩ : Sigma α)
+        ∈ XItem.covered (XItem.ded p.2 (fun _ => Term.var z) : XItem S α ι) := by
+      rw [XItem.covered]
+      exact Set.mem_iUnion.mpr ⟨i, by
+        rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton]
+        exact hzy.symm⟩
+    have hmem₂ : (⟨τ, y⟩ : Sigma α)
+        ∈ XItem.covered (XItem.ded Y (fun _ => Term.var y) : XItem S α ι) := by
+      rw [XItem.covered]
+      exact Set.mem_iUnion.mpr ⟨i, by
+        rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton]⟩
+    obtain ⟨Δ₁, Δ₂, Δ₃, hs⟩ := exists_split hit hitY hne
+    rcases hs with hs | hs
+    · exact absurd hmem₂ (Set.disjoint_left.mp (hres.disj Δ₁ Δ₂ Δ₃ _ _ hs) hmem₁)
+    · exact absurd hmem₁ (Set.disjoint_left.mp (hres.disj Δ₁ Δ₂ Δ₃ _ _ hs) hmem₂)
+
+end PreResolved
 
 end Procedure
