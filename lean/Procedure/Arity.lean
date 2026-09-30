@@ -555,12 +555,16 @@ theorem XPrec.app {τ : S.Srt} {f : S.Op} (hf : S.resSort f = τ)
       omega
 
 /-- **Lemma 4.17(3)**: and a well-formed substitution — one that leaves the parameters alone and
-gives every variable a recipe legal at that variable's own arity. -/
+gives every *second-order* variable a recipe legal at that variable's own arity. A parameter needs
+no clause of its own: its image being itself, the first half of `M₁ ⪯ M₂` already bounds the
+parameters `M₁` names by what `M₂` asks for. The thesis states the condition for every variable of
+`M₁`, which for a parameter would read `parlevel(w) ≤ 0` (finding 46 of `PLAN-CH4.md`). -/
 theorem XPrec.subst {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term S α τ₂} (h : XPrec Γ M₁ M₂)
     (hpars : ∀ p ∈ xPars Γ, σ p.1 p.2 = Term.var p.2)
-    (hlevel : ∀ p ∈ M₁.varFinset, maxpar Γ (σ p.1 p.2) ≤ dedLevel Γ p)
-    (harity : ∀ p ∈ M₁.varFinset, maxar Γ (σ p.1 p.2) ≤ dedLevel Γ p) :
+    (hlevel : ∀ p ∈ M₁.varFinset, p ∉ xPars Γ → maxpar Γ (σ p.1 p.2) ≤ dedLevel Γ p)
+    (harity : ∀ p ∈ M₁.varFinset, p ∉ xPars Γ → maxar Γ (σ p.1 p.2) ≤ dedLevel Γ p) :
     XPrec Γ (M₁.subst σ) (M₂.subst σ) := by
+  classical
   have hM₂ : maxpar Γ M₂ ≤ maxpar Γ (M₂.subst σ) := maxpar_le_maxpar_subst hpars M₂
   refine ⟨?_, fun q hq => ?_⟩
   · rw [maxpar_subst]
@@ -568,7 +572,12 @@ theorem XPrec.subst {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term 
     rcases h.2 p hp with hmem | hlt
     · rw [maxpar_subst]
       exact Finset.le_sup (f := fun q => maxpar Γ (σ q.1 q.2)) hmem
-    · exact le_trans (le_trans (hlevel p hp) (Nat.le_of_lt hlt)) hM₂
+    · by_cases hppar : p ∈ xPars Γ
+      · have h1 : parLevel Γ (⟨p.1, p.2⟩ : Sigma α) ≤ maxpar Γ M₁ := parLevel_le_maxpar hp
+        have h2 := h.1
+        rw [hpars p hppar, maxpar_var]
+        omega
+      · exact le_trans (le_trans (hlevel p hp hppar) (Nat.le_of_lt hlt)) hM₂
   · -- a variable of the substituted term comes from one of the variables
     rw [Term.varFinset_subst, Finset.mem_biUnion] at hq
     obtain ⟨p, hp, hq⟩ := hq
@@ -577,9 +586,14 @@ theorem XPrec.subst {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term 
       rw [Term.varFinset_subst, Finset.mem_biUnion]
       exact ⟨p, hmem, hq⟩
     · refine Or.inr ?_
-      have h1 : dedLevel Γ q ≤ maxar Γ (σ p.1 p.2) := dedLevel_le_maxar hq
-      have h2 : maxar Γ (σ p.1 p.2) ≤ dedLevel Γ p := harity p hp
-      omega
+      by_cases hppar : p ∈ xPars Γ
+      · rw [hpars p hppar, Term.varFinset_var, Finset.mem_singleton] at hq
+        subst hq
+        have hlt' : dedLevel Γ (⟨p.1, p.2⟩ : Sigma α) < maxpar Γ M₂ := hlt
+        omega
+      · have h1 : dedLevel Γ q ≤ maxar Γ (σ p.1 p.2) := dedLevel_le_maxar hq
+        have h2 : maxar Γ (σ p.1 p.2) ≤ dedLevel Γ p := harity p hp hppar
+        omega
 
 /-- **Lemma 4.17(4)(i)**: what `X ⪯ M` says. -/
 theorem xPrec_var_iff {τ : S.Srt} {x : α τ} {τ' : S.Srt} {M : Term S α τ'} :

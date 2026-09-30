@@ -146,7 +146,7 @@ theorem exists_soSys_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M�
             (((U₀.rhs τ x).subst (oneSubst X₀ N)).subst rc') (Val.isubst lv s) := by
   classical
   have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
-    xPars_eq_of_know Γ₁ Γ₂ M₀ t₀
+    xPars_eq_of_par_none rfl Γ₁ Γ₂
   have hparsub : ∀ q : Sigma α, q ∈ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
       q ∈ xVars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := fun q hq =>
     mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hq))

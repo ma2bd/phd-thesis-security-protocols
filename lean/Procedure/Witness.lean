@@ -151,23 +151,21 @@ theorem subst_oneSubst_of_not_mem {τ₀ : S.Srt} {x : α τ₀} {M₀ : Term S 
 
 end OneSubst
 
-/-- **An environment rule publishes no parameter**, so removing one leaves the parameters. -/
-theorem xPars_eq_of_know (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} (M₀ : Term S α τ₀)
-    (t₀ : Val S α ι τ₀) : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) := by
-  have h1 : (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ : XSystem S α ι) = Γ₁ ++ [XItem.know M₀ t₀] ++ Γ₂ := by
-    simp
+/-- **An item that publishes no parameter leaves the parameters where they were.** -/
+theorem xPars_eq_of_par_none {it : XItem S α ι} (h : XItem.par it = none) (Γ₁ Γ₂ : XSystem S α ι) :
+    xPars (Γ₁ ++ it :: Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+  have h1 : (Γ₁ ++ it :: Γ₂ : XSystem S α ι) = Γ₁ ++ [it] ++ Γ₂ := by simp
   rw [h1, xPars_append, xPars_append, xPars_append,
-    xPars_eq_empty (Γ := [XItem.know M₀ t₀]) fun it hit => by rw [List.mem_singleton.mp hit]; rfl,
+    xPars_eq_empty (Γ := [it]) fun jt hjt => by rw [List.mem_singleton.mp hjt]; exact h,
     Set.union_empty]
 
-/-- **And it introduces no constraint variable.** -/
-theorem xDed_eq_of_know (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} (M₀ : Term S α τ₀)
-    (t₀ : Val S α ι τ₀) : xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xDed (Γ₁ ++ Γ₂) := by
-  have h1 : (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ : XSystem S α ι) = Γ₁ ++ [XItem.know M₀ t₀] ++ Γ₂ := by
-    simp
-  have h2 : xDed ([XItem.know M₀ t₀] : XSystem S α ι) = ∅ := by
+/-- **And one that introduces no constraint leaves the constraint variables.** -/
+theorem xDed_eq_of_dedVar_none {it : XItem S α ι} (h : XItem.dedVar it = none)
+    (Γ₁ Γ₂ : XSystem S α ι) : xDed (Γ₁ ++ it :: Γ₂) = xDed (Γ₁ ++ Γ₂) := by
+  have h1 : (Γ₁ ++ it :: Γ₂ : XSystem S α ι) = Γ₁ ++ [it] ++ Γ₂ := by simp
+  have h2 : xDed ([it] : XSystem S α ι) = ∅ := by
     ext q
-    simp [xDed, XItem.dedVar]
+    simp [xDed, h]
   rw [h1, xDed_append, xDed_append, xDed_append, h2, Set.union_empty]
 
 /-! ## The context a derivation is -/
@@ -198,9 +196,9 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
             XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀)) →
           XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) ((C.subst (oneSubst X₀ N)).subst rc') v := by
   have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
-    xPars_eq_of_know Γ₁ Γ₂ M₀ t₀
+    xPars_eq_of_par_none rfl Γ₁ Γ₂
   have hdedeq : xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xDed (Γ₁ ++ Γ₂) :=
-    xDed_eq_of_know Γ₁ Γ₂ M₀ t₀
+    xDed_eq_of_dedVar_none rfl Γ₁ Γ₂
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
