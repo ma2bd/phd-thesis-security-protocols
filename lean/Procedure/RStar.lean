@@ -844,6 +844,35 @@ derivations of one value have `≐`-equal recipes, by an induction that meets th
 one of the two is a rule of the frame.
 -/
 
+section Cut
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- **Cutting a derived equation**: what one equation proves, the equations that prove *it* prove.
+An equation with no bound variables has only itself for an instance, so a proof that uses it uses it
+as it stands. -/
+theorem XEqv.cut {Δ : XSystem S α ι} {τ₀ : S.Srt} {A B : Term S α τ₀} (hAB : XEqv Δ A B) :
+    ∀ {τ : S.Srt} {M N : Term S α τ},
+      XEqv ([XItem.eqn [] A B] : XSystem S α ι) M N → XEqv Δ M N := by
+  classical
+  intro τ M N h
+  induction h with
+  | @step Zs υ M₀ N₀ hit σ hσ =>
+    have hsing := List.mem_singleton.mp hit
+    simp only [XItem.eqn.injEq] at hsing
+    obtain ⟨rfl, rfl, hM, hN⟩ := hsing
+    rw [Term.subst_eq_self_of_eq_var (fun p _ => hσ p.1 p.2 (by simp)),
+      Term.subst_eq_self_of_eq_var (fun p _ => hσ p.1 p.2 (by simp))]
+    obtain rfl : M₀ = A := eq_of_heq hM
+    obtain rfl : N₀ = B := eq_of_heq hN
+    exact hAB
+  | refl M => exact .refl M
+  | symm _ ih => exact ih.symm
+  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  | app hf Ms Ns _ ih => exact .app hf Ms Ns ih
+
+end Cut
+
 section Inv
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [Nonempty ι]
