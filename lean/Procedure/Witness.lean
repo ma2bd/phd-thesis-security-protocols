@@ -123,6 +123,42 @@ theorem XDed.inst_of_syn_of_cons {V : Set (Sigma α)} (hrc : RcOk rc Γ)
 
 end Inst
 
+/-! ## A derivation read as written -/
+
+section Syn
+
+variable [Kinds S] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {Γ : XSystem S α ι}
+
+/-- **A derivation over the instantiated rules comes from one over the rules as written.** The
+recipe and the value it relates are the instances of a syntactic recipe and a syntactic value, and
+the derivation is the same tree — only its leaves are read differently. This is what the third
+component of the measure needs of a derivation: its quadruples are syntactic. -/
+theorem exists_syn_of_xDed (hrc : RcOk rc Γ) :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
+      ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = P ∧ Val.isubst lv w = v ∧
+        XDed (xFacts Term.idSubst (dsubstVars S α ι) Γ) N w := by
+  intro τ P v h
+  induction h with
+  | @fact τ' P' v' hmem =>
+    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
+    · refine ⟨Term.var w, t, ?_, rfl, .fact ?_⟩
+      · rw [Term.subst_var, hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+    · exact ⟨M, t, rfl, rfl, .fact (List.mem_map.mpr ⟨_, hit,
+        by simp [XItem.fact, Val.isubst_dsubstVars]⟩)⟩
+  | @app τ' f hf hpub Ms ts _ ih =>
+    choose Ns ws hNs hws hded using ih
+    refine ⟨.app f hf Ns, fun j => Term.app f hf fun i => ws i j, ?_, ?_,
+      .app hf hpub _ _ hded⟩
+    · rw [Term.subst_app]
+      exact congrArg _ (funext fun i => hNs i)
+    · funext j
+      rw [Val.isubst, Term.subst_app]
+      exact congrArg _ (funext fun i => congrFun (hws i) j)
+
+end Syn
+
 /-! ## What a derivation uses -/
 
 section Uses
