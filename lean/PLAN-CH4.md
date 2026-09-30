@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-six files, ~25,700 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-six files, ~26,100 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -374,9 +374,19 @@ thesis' own terms:
   instantiation on them), and that a totally stratified recipe needs exactly the parameters it
   mentions under any well-formed assignment (`maxpar_subst_of_totStrat`) — which is what the thesis'
   "car `M₁` et `M₂` sont totalement stratifiés" stands for. What is next is the ten per-rule
-  reduction lemmas, whose shape `lem:comp_project` fixes — the rule's side conditions, `θ,λ' ⊨ Σ'`,
-  the measure comparison and the `R*` inclusion the later lemmas consume — then the progression
-  lemmas (`lem:comp_prio`, `lem:comp_std`) and Proposition 4.30 itself.
+  reduction lemmas, whose shape `lem:comp_project` fixes: the rule's side conditions, `θ,λ' ⊨ Σ'`,
+  the measure comparison and the `R*` inclusion the later lemmas consume. **The shared layer for the
+  measure comparison is now built**: the lexicographic reading of the four components
+  (`measLe_of_components`, and one lemma per component for the strict case), the term multiset item
+  by item (`tMulti_le_forall₂`) with the facts that a unifier the assignment absorbs and the records
+  a step keeps change nothing, the equality constraints under both substitutions, the second
+  component read off Proposition 4.28 (`sCount_eq_zero_of_totStratSys`), and — the substantial one —
+  `rFun_le_of_step`, which turns `lem:rfun` into the comparison of the third component given three
+  facts about a step: the levels are read in either system (`XLevelsOk`), its totally stratified
+  rules are images of the old ones, and its equations include the images of the old ones. So each
+  per-rule measure lemma is now the rule's own bookkeeping plus those three facts, and what is left
+  besides is the other two conclusions — the step's existence, which needs §2.2's unification, and
+  `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
 * **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 

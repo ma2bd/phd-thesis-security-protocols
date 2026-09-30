@@ -475,6 +475,32 @@ step records need more parameters than the two recipes — and then the assignme
 them at all — or they do not, and `Ψ₀` may be added to the family that identifies the recipes.
 -/
 
+section Levels2
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+
+theorem maxpar_congr_levels {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ') {τ : S.Srt}
+    (M : Term S α τ) : maxpar Γ' M = maxpar Γ M :=
+  Finset.sup_congr rfl fun p _ => hlev.1 p
+
+theorem maxparEqns_congr_levels {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ') :
+    ∀ Δ : XSystem S α ι, maxparEqns Γ' Δ = maxparEqns Γ Δ
+  | [] => rfl
+  | it :: Δ => by
+    rw [maxparEqns_cons, maxparEqns_cons, maxparEqns_congr_levels hlev Δ]
+    refine congrArg (fun n => max n (maxparEqns Γ Δ)) ?_
+    cases it with
+    | eqn Zs A B =>
+      rw [XItem.maxparEqn, XItem.maxparEqn, maxpar_congr_levels hlev, maxpar_congr_levels hlev]
+    | _ => rfl
+
+/-- Whether an item is an equation, as a decision the lists can filter on. -/
+def XItem.isEqn : XItem S α ι → Bool
+  | .eqn _ _ _ => true
+  | _ => false
+
+end Levels2
+
 section RFunGen
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
@@ -579,6 +605,69 @@ theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSys
     · rw [hfold, hfold, xSubstSo_xSubstSo_of_compSo hrc',
         hfixM M₁ (le_max_left _ _), hfixM M₂ (le_max_right _ _)]
       refine le_trans (maxparEqns_xSubstSo_mono hmaxpar Ψ₂) hmax₂
+
+/-! ## The third component at a step
+
+What a rule does to the quadruples is what `lem:rfun` describes, once three things are said: the
+levels are read in either system (no rule moves a parameter), the totally stratified rules of the
+new system are images of the old ones — the thesis' `(Φ')^S = Φ^S σ'` — and its equations include
+the images of the old ones. Then the third component does not grow.
+-/
+
+/-- **The quadruples do not depend on where the levels are read.** -/
+theorem rStar_congr_levels {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
+    {F : Set (XFact S α ι)} {Ψ : XSystem S α ι} {τ : S.Srt} {t : Val S α ι τ} :
+    rStar Γ' rc lv F Ψ t = rStar Γ rc lv F Ψ t := by
+  ext q
+  rw [rStar, rStar, Set.mem_ofPred_eq, Set.mem_ofPred_eq]
+  refine and_congr_right fun _ => and_congr_right fun _ => and_congr_right fun _ =>
+    and_congr_right fun _ => not_congr (exists_congr fun Ψ₀ => and_congr_right fun _ =>
+      and_congr_right fun _ => ?_)
+  rw [maxparEqns_congr_levels hlev, maxpar_congr_levels hlev, maxpar_congr_levels hlev]
+
+/-- More rules, more quadruples. -/
+theorem rStar_mono_facts {Γ : XSystem S α ι} {F F' : Set (XFact S α ι)} (h : F ⊆ F')
+    {Ψ : XSystem S α ι} {τ : S.Srt} {t : Val S α ι τ} :
+    rStar Γ rc lv F Ψ t ⊆ rStar Γ rc lv F' Ψ t := by
+  rintro q ⟨hq₁, hq₂, hq₃, hq₄, hq₅⟩
+  exact ⟨h hq₁, hq₂.mono h, hq₃, hq₄, hq₅⟩
+
+/-- More equations, fewer: an equation the system has is one that may identify two recipes. -/
+theorem rStar_anti_eqns {Γ : XSystem S α ι} {F : Set (XFact S α ι)} {Ψ Ψ' : XSystem S α ι}
+    (h : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ')
+    {τ : S.Srt} {t : Val S α ι τ} : rStar Γ rc lv F Ψ' t ⊆ rStar Γ rc lv F Ψ t := by
+  rintro q ⟨hq₁, hq₂, hq₃, hq₄, hq₅⟩
+  refine ⟨hq₁, hq₂, hq₃, hq₄, ?_⟩
+  rintro ⟨Ψ₀, hΨ₀, heq, hmax⟩
+  refine hq₅ ⟨Ψ₀.filter XItem.isEqn, ?_, ?_, ?_⟩
+  · intro x hx
+    obtain ⟨hxΨ, hxeq⟩ := List.mem_filter.mp hx
+    cases x with
+    | eqn Zs A B => exact h Zs _ A B (hΨ₀ hxΨ)
+    | _ => exact absurd hxeq (by simp [XItem.isEqn])
+  · refine XEqv.congr_eqns (fun Zs υ A B hmem => ?_) heq
+    obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+    refine List.mem_map.mpr ⟨XItem.eqn Zs A₁ B₁, List.mem_filter.mpr ⟨hmem₁, ?_⟩, rfl⟩
+    simp [XItem.isEqn]
+  · refine le_trans (maxparEqns_le fun jt hjt => ?_) hmax
+    obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+    exact le_maxparEqns_of_mem (Γ := Γ)
+      (List.mem_map.mpr ⟨it, (List.mem_filter.mp hit).1, rfl⟩)
+
+/-- **The third component does not grow at a step.** -/
+theorem rFun_le_of_step {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
+    (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc lv) (hrcc : compSo ρ rc = rc)
+    (hlvv : compFo μ lv = lv)
+    (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ))
+    (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ Γ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ') :
+    rFun Γ' rc lv ≤ rFun Γ rc lv := by
+  refine rFun_le_of_subset hfin hfin' (quadSubst ρ μ) fun q => ?_
+  rw [rSet, rStar_congr_levels hlev]
+  refine subset_trans (rStar_mono_facts hfacts) ?_
+  refine subset_trans (rStar_anti_eqns heqns) ?_
+  exact rStar_subst_subset hrcc hlvv
 
 end RFunGen
 
