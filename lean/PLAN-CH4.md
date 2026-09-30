@@ -514,15 +514,20 @@ can be stated in the thesis' own terms:
   had normal instances, the rule's own are fresh — so `compFo_of_mgu` (which is just `Mgu.general`
   read index by index, no idempotence needed) absorbs the unifier.
 
-  What is left for `Narrowing` is the assembly `comp_narrow`, the analogue of `comp_discard`: the
-  step applies, the assignment survives it, and the measure drops. The measure side is in place for a
-  *moved* assignment (`measLt_narrowing`, whose first component now reads the replacement and the
-  assignment's own reduction together — and only the first component is ever compared, the step being
-  strict). The one gap is the **witness** of the strict decrease: the multiset order drops when a
-  reducible term is replaced by a *different* term below it, and "different" is what a `ReflTransGen`
-  does not give. It needs the reduction at the guessed item to be *strict* — a `TransGen` variant of
-  `reflTransGen_of_replaces`, available as soon as the replacement fires (`HasMatch`) — and then
-  termination to rule out `t₀λ = rλ'`.
+  **And `Narrowing`'s lemma is assembled** (`exists_xSatBy_measLt_narrowing`), the analogue of
+  `comp_discard` less the step itself — `XMainStep.narrowing`'s sixteen side conditions are its own
+  business, and what the lemma asks for is what the thesis' proof uses: the invariants, the rule and
+  the match the step was guessed from, the occurrence of the redex in the value that guess came from,
+  and the unifier's *most*-generality. Two things made the measure side work. First, only the **first**
+  component is ever compared, the step being strict, so the moved assignment costs nothing: the
+  comparison reads the replacement and the assignment's own reduction together
+  (`multiLe_itemTerms_narrows`, `measLt_narrowing`, with `reflTransGen_of_replaces` in place of
+  `reflTransGen_synReplaces`). Second, the **witness** of the strict decrease: the multiset order drops
+  when a reducible term is replaced by a *different* term below it, and "different" is what a
+  reduction in *some* steps does not give. `transGen_synReplaces` gives the strict reduction as soon
+  as the replacement fires (`HasMatch`), and `ne_of_transGen` turns it into the inequality, `muSize`
+  dropping along a strict reduction. So the witness is read off the one fact the step is guessed
+  from — the redex occurs in the value (`exists_wit_of_hasMatch`).
 
   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
   well-founded induction on `>_c` (`wellFounded_measLt`).
