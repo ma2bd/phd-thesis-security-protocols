@@ -1614,7 +1614,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    reduction is sound for `E`, and the normalisation conditions and the first-order records because
    what they constrain is normal already, so the reduction is empty there. The constraints and the
    resolution records stay the caller's business, as they are in `exists_xSatBy_of_constraints`,
-   which is the lemma that patches `σ`'s records and which `Discard` and `Coalesce` already use.
+   which is the lemma that patches `σ`'s records and which `Discard` and `Coalesce` already use —
+   and which now has the version this needs: `exists_xSatBy_of_constraints_reduces`, the same
+   statement with the values allowed to *reduce*, resting on `xRunsFrom_reduces` (the run
+   transferred item by item, the prefixes not moving, the `Context` rules changing no item).
 
    One more small package was wanted, and is now there: the construction *extends* the assignment at
    the rewrite rule's own variables (`λ ⊎ μ₀`), and the old system must not notice. That is

@@ -173,16 +173,17 @@ caller's business (`hcon`), and so are the resolution records (`hrec`), the reci
 what this settles is everything else: the equalities and disequalities, because a reduction is sound
 for `E`; and the normalisation conditions and the first-order records, because what they constrain
 is normal already, so the reduction is empty there. -/
-theorem XItemOk.reduces (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreResolved Γ)
+theorem XItemOk.reduces {it : XItem S α ι} (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hres : XPreResolved Γ)
     (hred : ∀ (τ : S.Srt) (y : α τ) (i : ι),
       Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
-    (hcon : ∀ (τ : S.Srt) (X x : α τ), XItem.ded X (fun _ => Term.var x) ∈ Γ →
-      XItemOk E R false rc' lv' Γ' pre' (XItem.ded X (fun _ => Term.var x) : XItem S α ι))
+    (hcon : ∀ (τ : S.Srt) (X x : α τ), it = (XItem.ded X (fun _ => Term.var x) : XItem S α ι) →
+      XItemOk E R false rc' lv' Γ' pre' it)
     (hsol : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
       ∀ i : ι, Normal R (Val.isubst lv t i))
     (hrec : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), XItem.solSo X M ∈ Γ →
       rc' τ X = M.subst rc')
-    {it : XItem S α ι} (hmem : it ∈ Γ) (h : XItemOk E R false rc lv Γ pre it) :
+    (hmem : it ∈ Γ) (h : XItemOk E R false rc lv Γ pre it) :
     XItemOk E R false rc' lv' Γ' pre' it := by
   have hconv : ∀ {υ : S.Srt} (u : Val S α ι υ), Val.Eqv E (Val.isubst lv u) (Val.isubst lv' u) :=
     fun u i => conv_of_reflTransGen_sound hRE (reflTransGen_isubst hred u i)
@@ -192,7 +193,7 @@ theorem XItemOk.reduces (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreReso
   | eqn Zs M N => exact trivial
   | @ded υ X t =>
     obtain ⟨x, rfl⟩ := hres.varRhs _ hmem
-    exact hcon υ X x hmem
+    exact hcon υ X x rfl
   | eq u v => exact ((hconv u).symm.trans h).trans (hconv v)
   | neq u v => exact Val.Neqv.congr (hconv u).symm (hconv v).symm h
   | @norm υ t =>
@@ -209,6 +210,116 @@ theorem XItemOk.reduces (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreReso
       ← hn.eq_of_reflTransGen (reflTransGen_isubst hred t i)]
     exact congrFun h i
   | solSo X M => exact hrec _ X M hmem
+
+/-- **The run the step leaves, item by item.** The prefix each item is read at does not move — the
+`Context` rules change no item of the system — so the only clauses to re-establish are the
+constraints' (`hded`, at the prefix each one sits at) and the records' (`hrec`). -/
+theorem xRunsFrom_reduces (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreResolved Γ)
+    (hred : ∀ (τ : S.Srt) (y : α τ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
+    (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hded : ∀ (τ : S.Srt) (X x : α τ) (p tail : XSystem S α ι),
+      Γ = p ++ XItem.ded X (fun _ => Term.var x) :: tail →
+      XItemOk E R false rc' lv' Γ' p (XItem.ded X (fun _ => Term.var x) : XItem S α ι))
+    (hrec : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), XItem.solSo X M ∈ Γ →
+      rc' τ X = M.subst rc') :
+    ∀ {Δ p tail : XSystem S α ι}, Γ = p ++ Δ ++ tail →
+      XRunsFrom E R false rc lv Γ p Δ → XRunsFrom E R false rc' lv' Γ' p Δ := by
+  intro Δ
+  induction Δ with
+  | nil => intro _ _ _ _; exact trivial
+  | cons it rest ih =>
+    intro p tail hsplit h
+    have hsplit' : Γ = p ++ it :: (rest ++ tail) := by
+      rw [hsplit]
+      simp
+    have hmem : it ∈ Γ := by
+      rw [hsplit']
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    refine ⟨XItemOk.reduces hRE hres hred (fun τ X x hit => ?_) hsolnorm hrec hmem h.1,
+      ih (p := p ++ [it]) (tail := tail) (by rw [hsplit]; simp) h.2⟩
+    subst hit
+    exact hded τ X x p (rest ++ tail) hsplit'
+
+/-- **The whole system, satisfied by the moved assignment.** This is
+`exists_xSatBy_of_constraints` with the values allowed to *reduce*: the constraints' conditions are
+the caller's (`hded`), the records of `σ` are patched here, and everything else is
+`XItemOk.reduces`. -/
+theorem exists_xSatBy_of_constraints_reduces {rc₁ : Subst S α α} (hwf : XSysWF Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hres : XPreResolved Γ)
+    (hred : ∀ (τ : S.Srt) (y : α τ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
+    (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hrc₁ : RcOk rc₁ Γ)
+    (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
+      XDed (xFacts rc₁ lv' Γ) (rc₁ τ X) (Val.isubst lv' s))
+    (hleg₁ : ∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (rc₁ p.1 p.2))
+    (hmax : ∀ p ∈ xDed Γ, maxpar Γ (rc₁ p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) :
+    ∃ rc₂ : Subst S α α,
+      (∀ (τ : S.Srt) (x : α τ), (∀ M : Term S α τ, XItem.solSo x M ∉ Γ) → rc₂ τ x = rc₁ τ x) ∧
+      (∀ (τ : S.Srt) (x : α τ) (M : Term S α τ), XItem.solSo x M ∈ Γ → rc₂ τ x = M.subst rc₁) ∧
+      RcOk rc₂ Γ ∧ XSatBy E R false rc₂ lv' Γ := by
+  classical
+  -- the assignment, patched at the variables the system has resolved
+  have hpatch : ∀ (τ : S.Srt) (x : α τ), ∃ P : Term S α τ,
+      (∀ M : Term S α τ, XItem.solSo x M ∈ Γ → P = M.subst rc₁) ∧
+        ((∀ M : Term S α τ, XItem.solSo x M ∉ Γ) → P = rc₁ τ x) := by
+    intro τ x
+    by_cases hx : ∃ M : Term S α τ, XItem.solSo x M ∈ Γ
+    · obtain ⟨M, hM⟩ := hx
+      refine ⟨M.subst rc₁, fun M' hM' => ?_, fun hc => absurd hM (hc M)⟩
+      rw [eq_of_solSo_mem hwf hM' hM]
+    · exact ⟨rc₁ τ x, fun M hM => absurd ⟨M, hM⟩ hx, fun _ => rfl⟩
+  choose rc₂ hrec hnorec using hpatch
+  have hfacts₂ : xFacts rc₂ lv' Γ = xFacts rc₁ lv' Γ :=
+    xFacts_congr_rc fun it hit q hq =>
+      hnorec q.1 q.2 fun P hP' => not_solSo_of_mem_recipeVars hwf hit hq hP'
+  have hrcok₂ : RcOk rc₂ Γ := by
+    intro q hq
+    rw [hnorec q.1 q.2 fun M hM => not_solSo_of_mem_xPars hwf hq hM]
+    exact hrc₁ q hq
+  refine ⟨rc₂, hnorec, hrec, hrcok₂, ?_⟩
+  -- the constraints hold at their own positions, and the records by construction
+  have hded₂ : ∀ (τ : S.Srt) (X x : α τ) (p tail : XSystem S α ι),
+      Γ = p ++ XItem.ded X (fun _ => Term.var x) :: tail →
+      XItemOk E R false rc₂ lv' Γ p (XItem.ded X (fun _ => Term.var x) : XItem S α ι) := by
+    intro τ X x p tail hsplit
+    have hit : XItem.ded X (fun _ => Term.var x) ∈ Γ := by
+      rw [hsplit]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    have hXd : (⟨τ, X⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
+    have hrc₂X : rc₂ τ X = rc₁ τ X :=
+      hnorec τ X fun M hM => not_solSo_of_ded_mem hwf hit hM
+    -- the old condition gives the legality the new recipe inherits, position by position
+    obtain ⟨hlegold, -⟩ := hsat.ok_of_eq hsplit
+    have hbr := subset_xPars_iff_maxpar_le (Γ₁ := p)
+      (Γ₂ := XItem.ded X (fun _ => Term.var x) :: tail) (M := rc τ X)
+      (hlegold.2.trans (by rw [xPars_append]; exact Set.subset_union_left))
+    have hmaxold : maxpar (p ++ XItem.ded X (fun _ => Term.var x) :: tail) (rc τ X) ≤ nPars p :=
+      hbr.mp hlegold.2
+    have hvarsX : ↑(rc₂ τ X).varFinset
+        ⊆ xPars (p ++ XItem.ded X (fun _ => Term.var x) :: tail) := by
+      rw [hrc₂X, ← hsplit]
+      exact (hleg₁ _ hXd).2
+    refine ⟨⟨by rw [hrc₂X]; exact (hleg₁ _ hXd).1,
+      (subset_xPars_iff_maxpar_le hvarsX).mpr ?_⟩, ?_⟩
+    · rw [← hsplit] at hmaxold ⊢
+      rw [hrc₂X]
+      exact le_trans (hmax _ hXd) hmaxold
+    · rw [hrc₂X, hfacts₂]
+      exact hded τ X _ hit
+  have hsolSo₂ : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), XItem.solSo X M ∈ Γ →
+      rc₂ τ X = M.subst rc₂ := by
+    intro τ X M hit
+    rw [hrec τ X M hit]
+    refine (Term.subst_congr fun q hq => ?_).symm
+    exact hnorec q.1 q.2 fun P hP' =>
+      not_solSo_of_mem_recipeVars hwf hit (Finset.mem_coe.mpr hq) hP'
+  exact xRunsFrom_reduces hRE hres hred hsolnorm hded₂ hsolSo₂ (p := []) (tail := [])
+    (by simp) hsat
 
 end Items
 
