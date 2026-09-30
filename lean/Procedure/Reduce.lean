@@ -53,6 +53,19 @@ theorem tMulti_le_remove (Γ₁ Γ₂ : XSystem S α ι) (it : XItem S α ι) :
     Multiset.le_add_left _ _
   exact add_le_add le_rfl h
 
+/-- **A system whose terms are all `R`-reduced carries none the measure reads.** -/
+theorem tMulti_eq_zero_of_normal {Δ : XSystem S α ι}
+    (h : ∀ it ∈ Δ, ∀ q ∈ XItem.measVals it, ∀ i : ι, Normal R (Val.isubst lv q.2 i)) :
+    tMulti R lv Δ = 0 := by
+  classical
+  rw [tMulti]
+  refine Multiset.filter_eq_nil.mpr fun p hp => ?_
+  rw [valTerms, Multiset.mem_bind] at hp
+  obtain ⟨q, hq, hpq⟩ := hp
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hq)
+  obtain ⟨i, -, rfl⟩ := Multiset.mem_map.mp hpq
+  exact not_not_intro (h it hit q hqit i)
+
 /-! ## The rules that drop a value -/
 
 /-- **Discard loses the value of the rule it drops**: the equation it records has none. -/
@@ -397,6 +410,89 @@ theorem tMulti_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
   simp
 
 
+
+/-! ## The Context rules
+
+They insert a block and leave the rest of the system alone, up to the unifier and the assignment.
+The block carries only terms whose instances are `R`-reduced: the variables of the matched `lᵢ`,
+which the step records as normalisation conditions, and — for `Context-1` — the rewrite rule's
+right-hand side, which the subterm property puts inside one of them. So the first component does not
+grow, the rest of the system being read under an assignment that only reduces.
+-/
+
+section Context
+
+variable [Kinds S] {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ₀ : S.Srt} {l : Term S α τ₀}
+  {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+
+/-- The block `Context-1` inserts carries no term the measure reads. -/
+theorem tMulti_block₁_eq_zero (d : Decomp l) {r : Term S α τ₀}
+    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv υ y i))
+    (hr : ∀ i : ι, Normal R (r.subst fun υ y => lv υ y i)) :
+    tMulti R lv (d.block₁ (ι := ι) Ys rcp rcp' r) = 0 := by
+  refine tMulti_eq_zero_of_normal fun it hit q hq i => ?_
+  rw [Decomp.block₁] at hit
+  rcases List.mem_append.mp hit with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · rw [Decomp.constraints] at hj
+      obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hj
+      obtain rfl : q = ⟨q'.1, fun _ => q'.2⟩ := by simpa [XItem.measVals] using hq
+      exact hys q' hq' i
+    · rw [Decomp.norms] at hj
+      obtain ⟨q', -, rfl⟩ := List.mem_map.mp hj
+      exact absurd hq (by simp [XItem.measVals])
+  rcases List.mem_cons.mp hj with rfl | hj
+  · obtain rfl : q = ⟨τ₀, fun _ => r⟩ := by simpa [XItem.measVals] using hq
+    exact hr i
+  · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
+      simpa using hj
+    exact absurd hq (by simp [XItem.measVals])
+
+/-- And so does the block `Context-2` inserts, which derives no rule. -/
+theorem tMulti_block₂_eq_zero (d : Decomp l) {ctx' : Term S (Hole S α) τ₀}
+    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv υ y i)) :
+    tMulti R lv (d.block₂ (ι := ι) Ys rcp ctx') = 0 := by
+  refine tMulti_eq_zero_of_normal fun it hit q hq i => ?_
+  rw [Decomp.block₂] at hit
+  rcases List.mem_append.mp hit with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · rw [Decomp.constraints] at hj
+      obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hj
+      obtain rfl : q = ⟨q'.1, fun _ => q'.2⟩ := by simpa [XItem.measVals] using hq
+      exact hys q' hq' i
+    · rw [Decomp.norms] at hj
+      obtain ⟨q', -, rfl⟩ := List.mem_map.mp hj
+      exact absurd hq (by simp [XItem.measVals])
+  · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
+      simpa using hj
+    exact absurd hq (by simp [XItem.measVals])
+
+/-- **Context-1 does not add a term the measure reads.** -/
+theorem tMulti_le_context₁ (d : Decomp l) {r : Term S α τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+    {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
+    (hr : ∀ i : ι, Normal R (r.subst fun υ y => lv' υ y i)) :
+    MultiLe R (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+      (tMulti R lv (Γ₁ ++ Γ₂)) := by
+  rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv', tMulti_append,
+    tMulti_append, tMulti_block₁_eq_zero d hys hr, add_zero, tMulti_append]
+  exact MultiLe.add (multiLe_tMulti_of_lv hred Γ₁) (multiLe_tMulti_of_lv hred Γ₂)
+
+/-- **And neither does Context-2.** -/
+theorem tMulti_le_context₂ (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+    {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i)) :
+    MultiLe R (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+      (tMulti R lv (Γ₁ ++ Γ₂)) := by
+  rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv', tMulti_append,
+    tMulti_append, tMulti_block₂_eq_zero d hys, add_zero, tMulti_append]
+  exact MultiLe.add (multiLe_tMulti_of_lv hred Γ₁) (multiLe_tMulti_of_lv hred Γ₂)
+
+end Context
 
 end Reduce
 
