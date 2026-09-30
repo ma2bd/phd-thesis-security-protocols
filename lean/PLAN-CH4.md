@@ -1604,6 +1604,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    derivation it is an induction on the position, and that belongs with the progression lemma, which
    is what has to *guess* the step.
 
+   The other thing the assembly needs is the **items** read again at the moved assignment, and that
+   is now proved: `XItemOk.reduces` (`Procedure/Context.lean`) is `Narrowing`'s `XItemOk.narrows`
+   with the identity as the replacement — the equalities and disequalities survive because a
+   reduction is sound for `E`, and the normalisation conditions and the first-order records because
+   what they constrain is normal already, so the reduction is empty there. The constraints and the
+   resolution records stay the caller's business, as they are in `exists_xSatBy_of_constraints`,
+   which is the lemma that patches `σ`'s records and which `Discard` and `Coalesce` already use.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

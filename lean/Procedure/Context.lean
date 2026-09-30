@@ -155,4 +155,61 @@ theorem not_mem_subterms_of_subst_holes {τ₀ : S.Srt} {l : Term S α τ₀} (d
 
 end Recipes
 
+/-! ## The items a reduction of the values leaves alone
+
+The `Context` rules do not touch the items of the system: what moves is the assignment, the
+designated constraint's value being replaced by its reduct and the recipes following. So the other
+items' conditions have to be read again at the moved assignment, and this is that reading — the
+counterpart of `Procedure/Narrow.lean`'s `XItemOk.narrows`, with the identity as the replacement.
+-/
+
+section Items
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc rc' : Subst S α α}
+  {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ Γ' pre pre' : XSystem S α ι}
+
+/-- **An item holds again under an assignment whose values only reduced.** The constraints are the
+caller's business (`hcon`), and so are the resolution records (`hrec`), the recipes having moved;
+what this settles is everything else: the equalities and disequalities, because a reduction is sound
+for `E`; and the normalisation conditions and the first-order records, because what they constrain
+is normal already, so the reduction is empty there. -/
+theorem XItemOk.reduces (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreResolved Γ)
+    (hred : ∀ (τ : S.Srt) (y : α τ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
+    (hcon : ∀ (τ : S.Srt) (X x : α τ), XItem.ded X (fun _ => Term.var x) ∈ Γ →
+      XItemOk E R false rc' lv' Γ' pre' (XItem.ded X (fun _ => Term.var x) : XItem S α ι))
+    (hsol : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hrec : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), XItem.solSo X M ∈ Γ →
+      rc' τ X = M.subst rc')
+    {it : XItem S α ι} (hmem : it ∈ Γ) (h : XItemOk E R false rc lv Γ pre it) :
+    XItemOk E R false rc' lv' Γ' pre' it := by
+  have hconv : ∀ {υ : S.Srt} (u : Val S α ι υ), Val.Eqv E (Val.isubst lv u) (Val.isubst lv' u) :=
+    fun u i => conv_of_reflTransGen_sound hRE (reflTransGen_isubst hred u i)
+  cases it with
+  | pub w t => exact trivial
+  | know M t => exact trivial
+  | eqn Zs M N => exact trivial
+  | @ded υ X t =>
+    obtain ⟨x, rfl⟩ := hres.varRhs _ hmem
+    exact hcon υ X x hmem
+  | eq u v => exact ((hconv u).symm.trans h).trans (hconv v)
+  | neq u v => exact Val.Neqv.congr (hconv u).symm (hconv v).symm h
+  | @norm υ t =>
+    intro i
+    rw [← (h i).eq_of_reflTransGen (reflTransGen_isubst hred t i)]
+    exact h i
+  | @solFo υ y t =>
+    funext i
+    have hn : Normal R (Val.isubst lv t i) := hsol υ y t hmem i
+    have hnx : Normal R (lv υ y i) := by
+      rw [congrFun h i]
+      exact hn
+    rw [← hnx.eq_of_reflTransGen (hred υ y i),
+      ← hn.eq_of_reflTransGen (reflTransGen_isubst hred t i)]
+    exact congrFun h i
+  | solSo X M => exact hrec _ X M hmem
+
+end Items
+
 end Procedure
