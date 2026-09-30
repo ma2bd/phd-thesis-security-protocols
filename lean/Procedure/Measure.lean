@@ -286,6 +286,102 @@ theorem multiLt_add_of_lt_of_le {M N M' N' : Multiset (STerm S α)} (h : MultiLt
   · exact h.add_right M'
   · exact h.add h'
 
+/-! ### Two families of terms, compared term by term
+
+`Narrowing` replaces every term of the system by a reduct. The comparison of the two multisets is
+read off the index set they are both images of: where the term did not change it contributes the
+same element to both, and where it did, the new one is strictly below the old — and the filter keeps
+the
+old one as soon as it keeps the new, since what is below an `R`-reduced term is `R`-reduced.
+-/
+
+section Pointwise
+
+variable {β : Type} {R : Rules S α}
+
+/-- A member of `st(t)` is `t` or a proper subterm of it. -/
+theorem eq_or_isProperSubterm_of_mem_subterms :
+    ∀ {τ : S.Srt} {t : Term S α τ} {q : STerm S α}, q ∈ t.subterms →
+      q = ⟨τ, t⟩ ∨ IsProperSubterm q.2 t
+  | _, .var x, q, hq => Or.inl (by simpa using hq)
+  | _, .app f hf ts, q, hq => by
+    rw [Term.subterms_app, Set.mem_insert_iff] at hq
+    rcases hq with rfl | hq
+    · exact Or.inl rfl
+    · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hq
+      rcases eq_or_isProperSubterm_of_mem_subterms hi with rfl | hp
+      · exact Or.inr (IsProperSubterm.direct hf ts i)
+      · exact Or.inr (hp.trans (IsProperSubterm.direct hf ts i))
+
+/-- A term below another one is either it or strictly below it. -/
+theorem eq_or_belowLt_of_below {q p : STerm S α} (h : Below R q p) : q = p ∨ BelowLt R q p := by
+  obtain ⟨u, hred, hq⟩ := h
+  rcases Relation.reflTransGen_iff_eq_or_transGen.mp hred with rfl | hpos
+  · rcases eq_or_isProperSubterm_of_mem_subterms hq with rfl | hp
+    · exact Or.inl rfl
+    · exact Or.inr (Or.inr hp)
+  · exact Or.inr (Or.inl ⟨u, hpos, hq⟩)
+
+/-- And what is below an `R`-reduced term is `R`-reduced: such a term does not reduce, so its only
+reduct is itself, and a subterm of a normal term is normal. -/
+theorem normal_of_below {q p : STerm S α} (h : Below R q p) (hp : Normal R p.2) :
+    Normal R q.2 := by
+  obtain ⟨u, hred, hq⟩ := h
+  rcases Relation.reflTransGen_iff_eq_or_transGen.mp hred with rfl | hpos
+  · rcases eq_or_isProperSubterm_of_mem_subterms hq with rfl | hsub
+    · exact hp
+    · exact hp.of_isProperSubterm hsub
+  · obtain ⟨c, hstep, -⟩ := Relation.TransGen.head'_iff.mp hpos
+    exact absurd hstep (hp c)
+
+open Classical in
+/-- **Two families of terms over one index set, compared term by term**: the reducible ones of the
+first are no more than those of the second. -/
+theorem multiLe_map_filter {I : Multiset β} {f g : β → STerm S α}
+    (hle : ∀ x ∈ I, Below R (g x) (f x)) :
+    MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (I.map g))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (I.map f)) := by
+  -- split the index set at the terms the change leaves alone
+  have hsplit : I.filter (fun x => g x = f x) + I.filter (fun x => ¬ (g x = f x)) = I :=
+    Multiset.filter_add_not _ I
+  have hcommon : Multiset.filter (fun p => ¬ Normal R p.2)
+        ((I.filter fun x => g x = f x).map g)
+      = Multiset.filter (fun p => ¬ Normal R p.2) ((I.filter fun x => g x = f x).map f) :=
+    congrArg _ (Multiset.map_congr rfl fun x hx => (Multiset.mem_filter.mp hx).2)
+  -- and the terms that changed are strictly below the ones they replace
+  have hmain : MultiLe R
+      (Multiset.filter (fun p => ¬ Normal R p.2) ((I.filter fun x => ¬ (g x = f x)).map g))
+      (Multiset.filter (fun p => ¬ Normal R p.2) ((I.filter fun x => ¬ (g x = f x)).map f)) := by
+    by_cases hZ : Multiset.filter (fun p => ¬ Normal R p.2)
+        ((I.filter fun x => ¬ (g x = f x)).map f) = 0
+    · -- nothing reducible was replaced, so nothing reducible appeared
+      refine Or.inl ?_
+      rw [hZ]
+      refine Multiset.eq_zero_of_forall_notMem fun y hy => ?_
+      obtain ⟨hy', hyn⟩ := Multiset.mem_filter.mp hy
+      obtain ⟨x, hx, rfl⟩ := Multiset.mem_map.mp hy'
+      have hfn : ¬ Normal R (f x).2 := fun hc =>
+        hyn (normal_of_below (hle x (Multiset.mem_of_mem_filter hx)) hc)
+      have hmem : f x ∈ Multiset.filter (fun p => ¬ Normal R p.2)
+          ((I.filter fun x => ¬ (g x = f x)).map f) :=
+        Multiset.mem_filter.mpr ⟨Multiset.mem_map_of_mem _ hx, hfn⟩
+      rw [hZ] at hmem
+      exact absurd hmem (by simp)
+    · refine Or.inr ⟨0, _, _, hZ, (zero_add _).symm, (zero_add _).symm, fun y hy => ?_⟩
+      obtain ⟨hy', hyn⟩ := Multiset.mem_filter.mp hy
+      obtain ⟨x, hx, rfl⟩ := Multiset.mem_map.mp hy'
+      have hbelow := hle x (Multiset.mem_of_mem_filter hx)
+      have hfn : ¬ Normal R (f x).2 := fun hc => hyn (normal_of_below hbelow hc)
+      refine ⟨f x, Multiset.mem_filter.mpr ⟨Multiset.mem_map_of_mem _ hx, hfn⟩, ?_⟩
+      rcases eq_or_belowLt_of_below hbelow with heq | hlt
+      · exact absurd heq (Multiset.mem_filter.mp hx).2
+      · exact hlt
+  rw [← hsplit, Multiset.map_add, Multiset.map_add, Multiset.filter_add, Multiset.filter_add,
+    hcommon]
+  exact MultiLe.add MultiLe.refl hmain
+
+end Pointwise
+
 end Multi
 
 /-! ## The components of the measure
