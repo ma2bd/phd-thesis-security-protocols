@@ -1328,6 +1328,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      priority rules**, which belongs to §4.5's decision procedure. The third part of Corollary 4.27
      (the `k₁`/`Φ₁` refinement) is owed to `Narrowing`'s last conclusion, not to this lemma.
 
+52. **The mgu's images are a choice, not a theorem, and that is where the step-existence halves
+   will stall.** Every rule that unifies carries §4.1's convention that the unifier "creates no
+   variables": its support *and the variables of its images* stay inside the two terms it unified
+   (`hxs`, `hμvars`). The support half is a theorem — restriction, `exists_unifier_suppIn` — and
+   `exists_mgu` already returns it (`σ.SuppIn (eqnVars eqs)`). The image half is **not**. Unifying
+   `f(x)` with `f(y)`, the substitution `{x ↦ z, y ↦ z}` for a fresh `z` is a *most general* unifier:
+   every unifier factors through it, `{x ↦ y}` through `θ z = y`. Its image mentions a variable
+   neither term had.
+
+   So the convention picks a *particular* mgu — the one the algorithm computes — and what the
+   step-existence halves need is `exists_mgu` strengthened with the image condition, threaded through
+   `exists_mgu_aux`'s induction: variable elimination substitutes a subterm of the problem, and
+   decomposition only shrinks it, so the invariant "every image's variables are variables of the
+   problem" survives both steps. Until then every step-existence half has to take `hμvars` as a
+   hypothesis, which is what `XStep` and `XMainStep` already do — the rules state the convention as a
+   premise, so nothing is unsound; it is the *existence* of a step that cannot yet be concluded.
+   This is the last thing between `xDed_ded_cases` and the second half of `lem:comp_fail`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
