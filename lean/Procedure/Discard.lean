@@ -303,24 +303,32 @@ section Transfer
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
   {rc rc' : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **A run transferred to another system under another assignment.** -/
+/-- **A run transferred to another system under another assignment.** The items are the same, and
+the prefixes publish the same parameters; what has to be given is the constraints' conditions —
+theirs is the only one that reads the frame — and the records', the new assignment having to read
+them as equations too. -/
 theorem xRunsFrom_transfer {Γ Γ' : XSystem S α ι}
     (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ) (pre tail : XSystem S α ι),
-      Γ' = pre ++ tail → XDed (xFacts rc lv Γ) (rc τ X) (Val.isubst lv s) →
+      Γ' = pre ++ XItem.ded X s :: tail →
+      XDed (xFacts rc lv Γ) (rc τ X) (Val.isubst lv s) →
       ↑(rc τ X).varFinset ⊆ xPars pre → XItemOk E R false rc' lv Γ' pre (XItem.ded X s))
-    (hsolSo : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ), rc τ X = M.subst rc →
-      rc' τ X = M.subst rc') :
-    ∀ {Δ pre pre' : XSystem S α ι}, xPars pre = xPars pre' → Γ' = pre' ++ Δ →
+    (hsolSo : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ) (pre tail : XSystem S α ι),
+      Γ' = pre ++ XItem.solSo X M :: tail → rc τ X = M.subst rc → rc' τ X = M.subst rc') :
+    ∀ {Δ pre pre' tail : XSystem S α ι}, xPars pre = xPars pre' → Γ' = pre' ++ Δ ++ tail →
       XRunsFrom E R false rc lv Γ pre Δ → XRunsFrom E R false rc' lv Γ' pre' Δ := by
   intro Δ
   induction Δ with
-  | nil => intro _ _ _ _ _; exact trivial
+  | nil => intro _ _ _ _ _ _; exact trivial
   | cons it rest ih =>
-    intro pre pre' hpars hsplit h
-    refine ⟨?_, ih (pre := pre ++ [it]) (pre' := pre' ++ [it]) (by simp [hpars]) ?_ h.2⟩
+    intro pre pre' tail hpars hsplit h
+    have hsplit' : Γ' = pre' ++ it :: (rest ++ tail) := by
+      rw [hsplit]
+      simp
+    refine ⟨?_, ih (pre := pre ++ [it]) (pre' := pre' ++ [it]) (tail := tail)
+      (by simp [hpars]) ?_ h.2⟩
     · cases it with
-      | ded X s => exact hded _ X s pre' _ hsplit h.1.2 (hpars ▸ h.1.1.2)
-      | solSo X M => exact hsolSo _ X M h.1
+      | ded X s => exact hded _ X s pre' _ hsplit' h.1.2 (hpars ▸ h.1.1.2)
+      | solSo X M => exact hsolSo _ X M pre' _ hsplit' h.1
       | pub w t => exact trivial
       | know M t => exact trivial
       | eqn Zs M M' => exact trivial
@@ -328,9 +336,269 @@ theorem xRunsFrom_transfer {Γ Γ' : XSystem S α ι}
       | neq u v => exact h.1
       | norm t => exact h.1
       | solFo x t => exact h.1
-    · rw [hsplit, List.append_assoc]
-      rfl
+    · rw [hsplit]
+      simp
 
 end Transfer
+
+/-! ## The assignment a `Discard` step leaves
+
+Everything is in place. The constraints of the system are a system of second-order equations with
+the discarded rule at a hole (`exists_soSys_discard`); Lemma 4.18 solves the system with the
+replacing recipe at the hole instead, and its conclusions say the new assignment agrees with the old
+away from the constraints, leaves the two recipes alone, asks for no more parameters and invents no
+variable. What is left is to read that back as satisfaction: each constraint's recipe derives its
+value, by induction on the rank of the dependency the lemma's acyclicity gives — the induction is
+needed because the replacing recipe may itself be a constraint's, which is how the progression lemma
+uses `Discard`; each record is re-established by fiat, which no other item notices because no recipe
+of a well-formed system mentions a variable the system has resolved; and the new recipes are legal
+where the old ones were by the `maxpar` conclusion, read through `subset_xPars_iff_maxpar_le`.
+
+The one thing the statement carries that the thesis does not is the fresh variable `X₀`: the hole
+needs a name, and this encoding has no supply of fresh variables of its own.
+-/
+
+section Main
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The assignment survives a `Discard` step.** -/
+theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} {X₀ : α τ₀}
+    (hwf : XSysWF (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∉ xVars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hN : XRecipeOpen Γ₁ N) (hprec : XPrec (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) N M₀)
+    (hM₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∉ N.varFinset)
+    (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t₀)
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) :
+    ∃ rc' : Subst S α α, RcOk rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
+      XSatBy E R false rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) := by
+  classical
+  -- what the three systems share
+  have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
+    xPars_eq_of_par_none rfl Γ₁ Γ₂
+  have hpars' : xPars (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
+    xPars_eq_of_par_none rfl Γ₁ Γ₂
+  have hdedeq : xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xDed (Γ₁ ++ Γ₂) :=
+    xDed_eq_of_dedVar_none rfl Γ₁ Γ₂
+  have hlev : XLevelsOk (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) :=
+    xLevelsOk_discard
+  -- the replacing recipe reads the parameters and the constraints
+  have hdedN : ∀ p ∈ N.varFinset, p ∉ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+      p ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := by
+    intro p hp hppar
+    rcases hN.2 (Finset.mem_coe.mpr hp) with h | h
+    · refine absurd ?_ hppar
+      rw [hpars, xPars_append]
+      exact Or.inl h
+    · rw [hdedeq, xDed_append]
+      exact Or.inl h
+  -- so the assignment is legal at its variables, in both readings Lemma 4.17 asks for
+  have hlevelN : ∀ p ∈ N.varFinset, p ∉ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+      maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) p := fun p hp hppar =>
+    maxpar_le_dedLevel_of_xSatBy hwf hsat (hdedN p hp hppar)
+  have harityN : ∀ p ∈ N.varFinset, p ∉ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+      maxar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) p := by
+    intro p hp hppar
+    rw [maxar_eq_zero_of_xSatBy hwf hsat (hdedN p hp hppar)]
+    exact Nat.zero_le _
+  -- Lemma 4.17: the replacing recipe needs no more parameters, and the discarded one's value is
+  -- outside the images of its variables
+  have hprec' : XPrec (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (N.subst rc) (M₀.subst rc) :=
+    hprec.subst hrc hlevelN harityN
+  have hMN : ∀ p ∈ N.varFinset,
+      (⟨τ₀, M₀.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∉ (rc p.1 p.2).subterms :=
+    not_mem_subterms_subst_of_xPrec hprec hM₀
+      (fun y hy => (hstrat _ (List.mem_append_right _ (List.mem_cons_self ..))).1 y hy)
+      hrc hlevelN
+  -- the system of equations, and the assignment Lemma 4.18 builds
+  obtain ⟨U₀, hvars, hsol, hnv, hlegrhs, hreinst⟩ := exists_soSys_discard hwf hstrat hrc hX₀ hsat
+  obtain ⟨rc₁, hsol₁, hoff, hM₀eq, hNeq, -, hEqv, hmaxle, -⟩ :=
+    SoSys.exists_solves_substRhs (X₀ := (⟨τ₀, X₀⟩ : Sigma α)) hsol hnv hMN
+  have hnotv : ∀ q : Sigma α, q ∈ xPars (Γ₁ ++ Γ₂) → q ∉ U₀.vars := by
+    intro q hq hc
+    refine hwf.not_mem_xDed ?_ (mem_xDedList.mp (hvars ▸ hc))
+    rw [hpars]
+    exact hq
+  have hrcΔ : RcOk rc₁ (Γ₁ ++ Γ₂) := by
+    intro q hq
+    rw [hoff q (hnotv q hq)]
+    exact hrc q (by rw [hpars]; exact hq)
+  have hrank : (U₀.substRhs (oneSubst X₀ N)).RankOk (U₀.substRhs (oneSubst X₀ N)).rank :=
+    SoSys.rankOk_of_acyclic
+      (SoSys.acyclic_substRhs (X₀ := (⟨τ₀, X₀⟩ : Sigma α)) (N := N) hsol hnv hMN)
+  -- the hole's variable is not one of the replacing recipe's
+  have hN' : RecipeIn (xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂)) N := by
+    refine RecipeIn.mono ?_ hN
+    intro q hq
+    rcases hq with hq | hq
+    · exact Or.inl (by rw [xPars_append]; exact Or.inl hq)
+    · exact Or.inr (by rw [xDed_append]; exact Or.inl hq)
+  -- each constraint's recipe is a legal recipe and derives its value, by induction on the rank
+  have main : ∀ p ∈ U₀.vars,
+      (∀ q ∈ U₀.vars, (U₀.substRhs (oneSubst X₀ N)).rank q
+            < (U₀.substRhs (oneSubst X₀ N)).rank p →
+          RecipeIn (xPars (Γ₁ ++ Γ₂)) (rc₁ q.1 q.2) ∧
+            ∀ s : Val S α ι q.1, XItem.ded q.2 s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+              XDed (xFacts rc₁ lv (Γ₁ ++ Γ₂)) (rc₁ q.1 q.2) (Val.isubst lv s)) →
+      RecipeIn (xPars (Γ₁ ++ Γ₂)) (rc₁ p.1 p.2) ∧
+        ∀ s : Val S α ι p.1, XItem.ded p.2 s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+          XDed (xFacts rc₁ lv (Γ₁ ++ Γ₂)) (rc₁ p.1 p.2) (Val.isubst lv s) := by
+    intro p hp ih
+    have hrhsleg : RecipeIn (xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂))
+        ((U₀.substRhs (oneSubst X₀ N)).rhs p.1 p.2) := by
+      rw [SoSys.rhs_substRhs]
+      refine recipeIn_subst (hlegrhs p hp).1 fun r hr => ?_
+      by_cases hrX : r = (⟨τ₀, X₀⟩ : Sigma α)
+      · rw [hrX, oneSubst_self]
+        exact hN'
+      · rw [oneSubst_of_ne X₀ N r.2 hrX]
+        refine ⟨pubTerm_var _, fun q hq => ?_⟩
+        obtain rfl : q = r := by simpa using hq
+        rcases (hlegrhs p hp).2 hr with h | h
+        · exact h
+        · exact absurd (by simpa using h) hrX
+    have hleg₁ : RecipeIn (xPars (Γ₁ ++ Γ₂)) (rc₁ p.1 p.2) := by
+      rw [hsol₁ p hp]
+      refine recipeIn_subst hrhsleg.1 fun q hq => ?_
+      by_cases hqv : q ∈ U₀.vars
+      · exact (ih q hqv (hrank p hp q hq hqv)).1
+      · rcases hrhsleg.2 hq with h | h
+        · rw [hoff q hqv, hrc q (by rw [hpars]; exact h)]
+          refine ⟨pubTerm_var _, fun r hr => ?_⟩
+          obtain rfl : r = q := by simpa using hr
+          exact h
+        · refine absurd ?_ hqv
+          rw [hvars]
+          exact mem_xDedList.mpr (by rw [hdedeq]; exact h)
+    refine ⟨hleg₁, fun s hit => ?_⟩
+    rw [hsol₁ p hp]
+    refine hreinst p.1 p.2 s hit rc₁ N hrcΔ fun hX₀in => ?_
+    refine XDed.inst_of_syn_of_cons hrcΔ (fun τ x s' hxN hit' => ?_) hded subset_rfl
+    have hitΓ : XItem.ded x s' ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := by
+      rcases List.mem_append.mp hit' with h | h
+      · exact List.mem_append_left _ h
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+    have hxv : (⟨τ, x⟩ : Sigma α) ∈ U₀.vars := by
+      rw [hvars]
+      exact mem_xDedList.mpr (List.mem_map.mpr ⟨_, hitΓ, rfl⟩)
+    have hqin : (⟨τ, x⟩ : Sigma α) ∈ ((U₀.substRhs (oneSubst X₀ N)).rhs p.1 p.2).varFinset := by
+      rw [SoSys.rhs_substRhs, Term.varFinset_subst, Finset.mem_biUnion]
+      exact ⟨⟨τ₀, X₀⟩, hX₀in, by rw [oneSubst_self]; exact hxN⟩
+    exact (ih _ hxv (hrank p hp _ hqin hxv)).2 s' hitΓ
+  have hall : ∀ n : ℕ, ∀ p ∈ U₀.vars, (U₀.substRhs (oneSubst X₀ N)).rank p ≤ n →
+      RecipeIn (xPars (Γ₁ ++ Γ₂)) (rc₁ p.1 p.2) ∧
+        ∀ s : Val S α ι p.1, XItem.ded p.2 s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+          XDed (xFacts rc₁ lv (Γ₁ ++ Γ₂)) (rc₁ p.1 p.2) (Val.isubst lv s) := by
+    intro n
+    induction n with
+    | zero =>
+      intro p hp hrk
+      exact main p hp fun q hq hlt => absurd (lt_of_lt_of_le hlt hrk) (Nat.not_lt_zero _)
+    | succ n ih =>
+      intro p hp hrk
+      exact main p hp fun q hq hlt => ih q hq (by omega)
+  have hP : ∀ p ∈ U₀.vars,
+      RecipeIn (xPars (Γ₁ ++ Γ₂)) (rc₁ p.1 p.2) ∧
+        ∀ s : Val S α ι p.1, XItem.ded p.2 s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+          XDed (xFacts rc₁ lv (Γ₁ ++ Γ₂)) (rc₁ p.1 p.2) (Val.isubst lv s) :=
+    fun p hp => hall _ p hp le_rfl
+  -- the records: the new assignment reads them as equations by construction
+  have hpatch : ∀ (τ : S.Srt) (x : α τ), ∃ P : Term S α τ,
+      (∀ M : Term S α τ, XItem.solSo x M ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) → P = M.subst rc₁) ∧
+        ((∀ M : Term S α τ, XItem.solSo x M ∉ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) → P = rc₁ τ x) := by
+    intro τ x
+    by_cases hx : ∃ M : Term S α τ, XItem.solSo x M ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+    · obtain ⟨M, hM⟩ := hx
+      refine ⟨M.subst rc₁, fun M' hM' => ?_, fun hc => absurd hM (hc M)⟩
+      rw [eq_of_solSo_mem hwf hM' hM]
+    · exact ⟨rc₁ τ x, fun M hM => absurd ⟨M, hM⟩ hx, fun _ => rfl⟩
+  choose rc₂ hrec hnorec using hpatch
+  -- the facts do not notice the patch
+  have hfacts₂ : xFacts rc₂ lv (Γ₁ ++ Γ₂) = xFacts rc₁ lv (Γ₁ ++ Γ₂) := by
+    refine xFacts_congr_rc fun it hit q hq => ?_
+    have hitΓ : it ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := by
+      rcases List.mem_append.mp hit with h | h
+      · exact List.mem_append_left _ h
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+    exact hnorec q.1 q.2 fun P hP' => not_solSo_of_mem_recipeVars hwf hitΓ hq hP'
+  -- the new recipes are legal where the old ones were
+  have hmaxinput : maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (N.subst rc)
+      ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (M₀.subst rc) := by
+    rw [maxpar_congr_levels hlev, maxpar_congr_levels hlev]
+    exact hprec'.1
+  have hded₂ : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ) (pre tail : XSystem S α ι),
+      (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) = pre ++ XItem.ded X s :: tail →
+      XDed (xFacts rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) (rc τ X) (Val.isubst lv s) →
+      ↑(rc τ X).varFinset ⊆ xPars pre →
+      XItemOk E R false rc₂ lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) pre (XItem.ded X s) := by
+    intro τ X s pre tail hsplit _ hlegold
+    have hitΓ' : XItem.ded X s ∈ (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) := by
+      rw [hsplit]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    have hitΓ : XItem.ded X s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := by
+      rcases List.mem_append.mp hitΓ' with h | h
+      · exact List.mem_append_left _ h
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _
+          ((List.mem_cons.mp h).resolve_left (by simp)))
+    have hXv : (⟨τ, X⟩ : Sigma α) ∈ U₀.vars := by
+      rw [hvars]
+      exact mem_xDedList.mpr (List.mem_map.mpr ⟨_, hitΓ, rfl⟩)
+    obtain ⟨hleg₁, hder₁⟩ := hP _ hXv
+    have hrc₂X : rc₂ τ X = rc₁ τ X :=
+      hnorec τ X fun M hM => not_solSo_of_ded_mem hwf hitΓ hM
+    have hvarsX : ↑(rc₂ τ X).varFinset ⊆ xPars (pre ++ XItem.ded X s :: tail) := by
+      rw [hrc₂X, ← hsplit, hpars']
+      exact hleg₁.2
+    have hbr := subset_xPars_iff_maxpar_le (Γ₁ := pre) (Γ₂ := XItem.ded X s :: tail)
+      (M := rc τ X) (hlegold.trans (by rw [xPars_append]; exact Set.subset_union_left))
+    have hmaxold : maxpar (pre ++ XItem.ded X s :: tail) (rc τ X) ≤ nPars pre := hbr.mp hlegold
+    have hmaxnew : maxpar (pre ++ XItem.ded X s :: tail) (rc₂ τ X) ≤ nPars pre := by
+      rw [← hsplit] at hmaxold ⊢
+      rw [hrc₂X]
+      exact le_trans (hmaxle hmaxinput ⟨τ, X⟩) hmaxold
+    refine ⟨⟨by rw [hrc₂X]; exact hleg₁.1,
+      (subset_xPars_iff_maxpar_le hvarsX).mpr hmaxnew⟩, ?_⟩
+    rw [hrc₂X, xFacts_cons_of_fact_none rfl Γ₁ Γ₂, hfacts₂]
+    exact hder₁ s hitΓ
+  have hsolSo₂ : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ) (pre tail : XSystem S α ι),
+      (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) = pre ++ XItem.solSo X M :: tail →
+      rc τ X = M.subst rc → rc₂ τ X = M.subst rc₂ := by
+    intro τ X M pre tail hsplit _
+    have hitΓ' : XItem.solSo X M ∈ (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) := by
+      rw [hsplit]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    have hitΓ : XItem.solSo X M ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := by
+      rcases List.mem_append.mp hitΓ' with h | h
+      · exact List.mem_append_left _ h
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _
+          ((List.mem_cons.mp h).resolve_left (by simp)))
+    rw [hrec τ X M hitΓ]
+    refine (Term.subst_congr fun q hq => ?_).symm
+    exact hnorec q.1 q.2 fun P hP' =>
+      not_solSo_of_mem_recipeVars hwf hitΓ (Finset.mem_coe.mpr hq) hP'
+  -- and so the new system is satisfied
+  refine ⟨rc₂, fun q hq => ?_, ?_⟩
+  · have hq' : q ∈ xPars (Γ₁ ++ Γ₂) := by rw [← hpars']; exact hq
+    rw [hnorec q.1 q.2 fun M hM => not_solSo_of_mem_xPars hwf (by rw [hpars]; exact hq') hM]
+    exact hrcΔ q hq'
+  · have hp₁ : xPars ([XItem.know M₀ t₀] : XSystem S α ι) = ∅ :=
+      xPars_eq_empty fun it hit => by rw [List.mem_singleton.mp hit]; rfl
+    have hp₂ : xPars ([XItem.eqn [] N M₀] : XSystem S α ι) = ∅ :=
+      xPars_eq_empty fun it hit => by rw [List.mem_singleton.mp hit]; rfl
+    rw [XSatBy, XRunsFrom_append, XRunsFrom_cons] at hsat
+    rw [XSatBy, XRunsFrom_append, XRunsFrom_cons]
+    refine ⟨xRunsFrom_transfer hded₂ hsolSo₂ (pre := []) (pre' := [])
+      (tail := XItem.eqn [] N M₀ :: Γ₂) rfl (by simp) hsat.1, trivial, ?_⟩
+    refine xRunsFrom_transfer hded₂ hsolSo₂ (pre := [] ++ Γ₁ ++ [XItem.know M₀ t₀])
+      (pre' := [] ++ Γ₁ ++ [XItem.eqn [] N M₀]) (tail := []) ?_ (by simp) hsat.2.2
+    simp [xPars_append, hp₁, hp₂]
+
+end Main
 
 end Procedure
