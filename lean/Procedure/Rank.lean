@@ -168,6 +168,34 @@ theorem exists_val_lt_of_ded [Kinds S] {E R : Rules S α} {rc : Subst S α α}
     · exact Or.inl hlt
     · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hsub⟩
 
+/-- **Distinct constraints of a pre-resolved system ask for distinct variables.** The values being
+`ι`-indexed families, this needs `ι` to have an index at all: for an empty `ι` every value is the
+empty family and a constraint asks for nothing. -/
+theorem eq_of_asked_eq [Nonempty ι] (hres : XPreResolved Γ) {τ υ : S.Srt} {X : α τ} {Y : α υ}
+    {x : α τ}
+    {y : α υ} (hitX : XItem.ded X (fun _ => Term.var x) ∈ Γ)
+    (hitY : XItem.ded Y (fun _ => Term.var y) ∈ Γ) (h : (⟨τ, x⟩ : Sigma α) = ⟨υ, y⟩) :
+    (⟨τ, X⟩ : Sigma α) = ⟨υ, Y⟩ := by
+  refine eq_of_xCovers_of_preResolved hres hitY ⟨_, hitX, rfl, ?_⟩
+  rw [XItem.covered, ← h]
+  exact Set.mem_iUnion.mpr ⟨Classical.arbitrary _, by
+    rw [Finset.mem_coe, Term.varFinset_var]
+    exact Finset.mem_singleton_self _⟩
+
+/-- **A relation that decreases a pair of numbers lexicographically has no cycle.** This is how the
+measure of Lemma 4.20's second half gives the acyclicity an unfolding asks for. -/
+theorem acyclic_of_lex {A : Type*} {Dep : A → A → Prop} {f g : A → ℕ}
+    (h : ∀ a b : A, Dep a b → f a < f b ∨ (f a ≤ f b ∧ g a < g b)) (a : A) :
+    ¬ Relation.TransGen Dep a a := by
+  have key : ∀ a b : A, Relation.TransGen Dep a b → f a < f b ∨ (f a ≤ f b ∧ g a < g b) := by
+    intro a b hab
+    induction hab with
+    | single hd => exact h _ _ hd
+    | tail _ hd ih =>
+      rcases ih with h1 | ⟨h1, h1'⟩ <;> rcases h _ _ hd with h2 | ⟨h2, h2'⟩ <;> omega
+  intro hc
+  rcases key a a hc with h1 | ⟨h1, h2⟩ <;> omega
+
 end PreResolved
 
 end Procedure
