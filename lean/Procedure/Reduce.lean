@@ -509,10 +509,10 @@ section Comparison
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 /-- The identity substitution is absorbed by any assignment of recipes … -/
-@[simp] theorem compSo_idSubst (rc : Subst S α α) : compSo Term.idSubst rc = rc := rfl
+@[simp] theorem compSo_id (rc : Subst S α α) : compSo Term.idSubst rc = rc := rfl
 
 /-- … and by any assignment of values. -/
-@[simp] theorem compFo_idSubst (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+@[simp] theorem compFo_id (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     compFo Term.idSubst lv = lv := rfl
 
 variable [DecidableEq (Sigma α)]
