@@ -436,14 +436,26 @@ thesis' own terms:
   — satisfaction reads the recipes only at the variables the system mentions — and `XSatBy.relate`
   uses it for `Relate`.
 
-  Reading the rules one by one, the remaining satisfaction halves fall into two groups. **`Imitate`**
-  is like `Relate`: its `λ'` extends `λ` at the fresh `Xᵢ` and keeps `λ(X)`, so `congr_rc` applies and
-  what is left is the new items' conditions. The others need more: **`Project`**, **`Constrain`**,
-  **`Narrowing`** and the two **`Context`** rules move the *values* (the unifier is applied), so their
-  `λ'` is `λ` composed with `μ` and `XSatBy.congr_assign` is the tool; and **`Discard`** is the one
-  where the facts *shrink* — the rule it removes may be what a constraint's deduction used — so its
-  `λ'` has to be rebuilt, which is exactly what the thesis does with Lemma 4.18
-  (`Procedure/SoUnif.lean`, already proved).
+  **Nine of the ten rules' satisfaction halves are now proved.** `Relate` and **`Imitate`** extend
+  `λ` at fresh variables, so `congr_rc` applies and what is left is the new items' conditions;
+  **`Coalesce`**, **`Project`** and `Imitate` share one piece of bookkeeping — replace the constraint
+  by its record and apply it (`XSatBy.resolve`) — and what each asks of the assignment is that it
+  already read the record as an equation; **`Project`**, **`Constrain`** and the two **`Context`**
+  rules also unify, and there `λ` needs no change at all, an idempotent most general unifier dividing
+  every unifier, so `compFo μ λ = λ` — the hypothesis the measure comparisons already carry — makes
+  the records hold and `XSatBy_substFo` reads the substituted system (`XSatBy.substFo_records`).
+  **`Discard`** is the one whose `λ'` had to be *built*, and it is done
+  (`Procedure/Discard.lean`, `exists_xSatBy_discard`), on the reading of `θ, λ ⊨ Σ` that
+  `Procedure/Witness.lean` supplies — each constraint's derivation as a public context over the
+  rules' recipes, with the discarded rule at a hole — and Lemma 4.18. What that took beyond the
+  thesis' text is finding 47.
+
+  What is left of this half is **`Narrowing`**, the rule that moves the *values*: its `λ'` is a
+  solution of a modified DAG-solved first-order problem, so it needs Lemma 4.20's second half (one of
+  the two stage-4 leftovers) — the measure `maxpar`, then the subterm order, along the constraint
+  dependency — and **`Coalesce`**'s and `Narrowing`'s *construction* of the assignment, which the
+  thesis does by a case analysis on `maxpar(X₁λ)` and `maxpar(X₂λ)` for the former and by the DAG
+  induction for the latter.
 
   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
   well-founded induction on `>_c` (`wellFounded_measLt`).
