@@ -1204,6 +1204,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    normal", so the debt is one invariant and is stated where it is owed. It is finding 48's
    diagonality again, at the normalisation conditions this time rather than at the unifiers.
 
+51. **The priority rules' third component is where the measure feeds back into the construction,
+   and the thesis says so by a hypothesis.** `Coalesce` replaces one constraint's recipe by the
+   other's, so the recipe assignment *moves* — and `rFun_le_of_step'` then asks that the two be
+   `≐`-equal over a set `Ψ₀` of the system's **own** equations (`XEqv (xSubstSo rc' Ψ₀)`). Nothing
+   in the rule records such an equation. What the thesis' `lem:comp_coalesce` does is take it as a
+   hypothesis: sets `Φ₀ ⊆ Φ`, `Ψ₀ ⊆ Ψ` with both recipes deducing the constrained value over `Φ₀`,
+   `Ψ₀` totally stratified, and — the real condition — **`Rfun*(λ,Φ₀,Ψ₀,t₀) = ∅` for every
+   `t₀ ∈ st(tλ)`**: the quadruple the two derivations form is *not* missing an equation, so some
+   subset of `Ψ₀` identifies the two recipes. `Relate` is the rule that empties `Rfun*`, and
+   `lem:comp_prio` is what applies it first.
+
+   So the satisfaction halves do not by themselves give the per-rule lemmas for the priority rules:
+   `exists_xSatBy_coalesce` has to be read together with an `Rfun* = ∅` hypothesis, and the step from
+   that hypothesis to `heqv` is the last piece of §4.4 before the progression lemmas. What is *not*
+   blocked: the rules whose recipe assignment does not move. `measLe_coalesce` as stated (with
+   `compSo ρ rc = rc`) is exactly the thesis' case 1, `X₁λ = X₂λ`; `Imitate`, `Relate` and the
+   `Context` rules only *extend* the assignment at fresh variables, which `rFun_congr_rc` handles.
+   The two inclusions `lem:rfun` asks of those rules are now discharged
+   (`xFactsStrat_coalesce`/`_imitate`/`_project`/`_constrain` and `eqn_mem_*`), on the observation
+   that along a standard derivation the second component is zero, so `Φ^S` is `Φ` and the inclusion
+   is a membership chase (`xFactsStrat_subset_of_totStratSys`).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
