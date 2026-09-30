@@ -580,6 +580,57 @@ end Context
 
 end Reduce
 
+/-! ## `Φ^S` along a step -/
+
+section Image
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- **And what a substituted item offers is the image of what it offered**: the recipes take `ρ` and
+the values take `μ`, which is what `xFactsSubst₂` does to a fact. A parameter's recipe is untouched,
+`ρ` fixing the parameters. -/
+theorem fact_substFo_substSo {Γ : XSystem S α ι} {ρ μ : Subst S α α}
+    (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2) {it : XItem S α ι} (hit : it ∈ Γ)
+    {q : XFact S α ι}
+    (hq : XItem.fact Term.idSubst (dsubstVars S α ι)
+      (XItem.substFo μ (XItem.substSo ρ it)) = some q) :
+    ∃ p : XFact S α ι, XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
+      q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩ := by
+  cases it with
+  | @pub τ w t =>
+    refine ⟨⟨τ, Term.var w, t⟩, by simp [XItem.fact], ?_⟩
+    rw [Term.subst_var, hpars ⟨τ, w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+    simpa [XItem.substSo, XItem.substFo, XItem.fact] using hq.symm
+  | @know τ M t =>
+    refine ⟨⟨τ, M, t⟩, by simp [XItem.fact], ?_⟩
+    simpa [XItem.substSo, XItem.substFo, XItem.fact] using hq.symm
+  | _ => exact absurd hq (by simp [XItem.substSo, XItem.substFo, XItem.fact])
+
+end Image
+
+section FactsStrat
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+
+/-- **So when the old system's rules are all totally stratified, `Φ^S` is `Φ`** and the inclusion
+`lem:rfun` asks for says only that every rule of the new system is the image of one of the old.
+That is the setting of Proposition 4.28 — along a standard derivation the second component of the
+measure is zero — and it is what makes the third component's comparison per rule a membership
+chase instead of a stratification argument. -/
+theorem xFactsStrat_subset_of_totStratSys {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+    (hstrat : XTotStratSys Γ)
+    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α ι,
+      XItem.fact Term.idSubst (dsubstVars S α ι) jt = some q →
+      ∃ it ∈ Γ, ∃ p : XFact S α ι,
+        XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
+          q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩) :
+    xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ) := by
+  rintro q ⟨jt, hjt, -, hq⟩
+  obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hq
+  exact ⟨p, ⟨it, hit, hstrat it hit, hp⟩, rfl⟩
+
+end FactsStrat
+
 /-! ## The witness a `Narrowing` step gives -/
 
 section Witness
