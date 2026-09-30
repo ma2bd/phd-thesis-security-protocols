@@ -113,6 +113,23 @@ theorem pow_of_mem {p : Sigma α} (hp : p ∈ U.vars) (k : ℕ) :
     pow U (k + 1) p.1 p.2 = (U.rhs p.1 p.2).subst (pow U k) := by
   rw [pow_succ, compSo, step_of_mem hp]
 
+/-- **The unfolding invents no variable**: a variable of an unfolded image is the variable itself,
+or one of a right-hand side. -/
+theorem varFinset_pow_subset : ∀ (k : ℕ) (p q : Sigma α), q ∈ (pow U k p.1 p.2).varFinset →
+    q = p ∨ ∃ r ∈ U.vars, q ∈ (U.rhs r.1 r.2).varFinset
+  | 0, p, q, hq => by
+    rw [pow_zero, Term.idSubst, Term.varFinset_var, Finset.mem_singleton] at hq
+    exact Or.inl hq
+  | k + 1, p, q, hq => by
+    by_cases hp : p ∈ U.vars
+    · rw [pow_of_mem hp k, Term.varFinset_subst, Finset.mem_biUnion] at hq
+      obtain ⟨r, hr, hq⟩ := hq
+      rcases varFinset_pow_subset k r q hq with rfl | h
+      · exact Or.inr ⟨p, hp, hr⟩
+      · exact Or.inr h
+    · rw [pow_of_not_mem hp (k + 1), Term.varFinset_var, Finset.mem_singleton] at hq
+      exact Or.inl hq
+
 /-- Only the variables the system constrains can see their image change. -/
 theorem mem_vars_of_pow_subst_ne {lam : Subst S α α} {k : ℕ} {p : Sigma α}
     (h : (pow U k p.1 p.2).subst lam ≠ lam p.1 p.2) : p ∈ U.vars := by
@@ -660,11 +677,13 @@ solution `λ'` of that system. It agrees with `λ` away from the variables the s
 (d), leaves `Mλ` (b) and `Nλ` (c) alone, changes an image only where `Mλ` is inside it, only along
 the equation `Mλ ≐ Nλ` — which by (b) and (c) is the equation `Mλ' ≐ Nλ'` — and never asks for
 more parameters, this last point under the other half of hypothesis (2). Conclusion (a) is about
-domains, which this encoding does not track. The thesis asks of the right-hand sides that none be
-a variable at all; that is more than its own applications have, a constraint's recipe being
-allowed to be a bare parameter, and more than the proof uses — what it needs is that a right-hand
-side which is a variable is not one of the variables the system constrains (finding 46 of
-`PLAN-CH4.md`). -/
+domains, which this encoding does not track; in its place comes the last conclusion, that the
+unfolding invents no variable — every variable of a new image is one of the old image or of a new
+right-hand side's instance — which is how a caller knows the new recipes are still legal where the
+old ones were. The thesis asks of the right-hand sides that none be a variable at all; that is
+more than its own applications have, a constraint's recipe being allowed to be a bare parameter,
+and more than the proof uses — what it needs is that a right-hand side which is a variable is not
+one of the variables the system constrains (finding 46 of `PLAN-CH4.md`). -/
 theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
@@ -680,13 +699,17 @@ theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term
       (∀ {ι : Type} {Γ : XSystem S α ι}, XEqv Γ (M.subst lam) (N.subst lam) →
         ∀ p : Sigma α, XEqv Γ (lam' p.1 p.2) (lam p.1 p.2)) ∧
       (∀ {ι : Type} {Γ : XSystem S α ι}, maxpar Γ (N.subst lam) ≤ maxpar Γ (M.subst lam) →
-        ∀ p : Sigma α, maxpar Γ (lam' p.1 p.2) ≤ maxpar Γ (lam p.1 p.2)) := by
+        ∀ p : Sigma α, maxpar Γ (lam' p.1 p.2) ≤ maxpar Γ (lam p.1 p.2)) ∧
+      (∀ p q : Sigma α, q ∈ (lam' p.1 p.2).varFinset →
+        q ∈ (lam p.1 p.2).varFinset ∨ ∃ r ∈ U₀.vars,
+          q ∈ (((U₀.rhs r.1 r.2).subst (oneSubst X₀.2 N)).subst lam).varFinset) := by
   classical
   have hrank : (U₀.substRhs (oneSubst X₀.2 N)).RankOk (U₀.substRhs (oneSubst X₀.2 N)).rank :=
     rankOk_of_acyclic (acyclic_substRhs hsol hnv hMN)
   obtain ⟨k, hk⟩ := exists_rank_bound (U₀.substRhs (oneSubst X₀.2 N))
   refine ⟨(U₀.substRhs (oneSubst X₀.2 N)).newSol k lam,
-    solves_newSol (pow_solves hrank hk) lam, fun p hp => newSol_of_not_mem hp, ?_, ?_, ?_, ?_, ?_⟩
+    solves_newSol (pow_solves hrank hk) lam, fun p hp => newSol_of_not_mem hp, ?_, ?_, ?_, ?_, ?_,
+    ?_⟩
   · refine subst_congr_of_vars fun υ y hy => ?_
     rw [newSol, compSo]
     exact pow_subst_eq_of_mem_varFinset hsol hnv (N := N) k hy
@@ -702,6 +725,14 @@ theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term
   · intro _ _ hmax p
     rw [newSol, compSo]
     exact maxpar_pow_subst_le hsol hMN hmax k p
+  · intro p q hq
+    rw [newSol, compSo, Term.varFinset_subst, Finset.mem_biUnion] at hq
+    obtain ⟨s, hs, hq⟩ := hq
+    rcases varFinset_pow_subset (U := U₀.substRhs (oneSubst X₀.2 N)) k p s hs with rfl | ⟨r, hr, hs⟩
+    · exact Or.inl hq
+    · refine Or.inr ⟨r, hr, ?_⟩
+      rw [Term.varFinset_subst, Finset.mem_biUnion]
+      exact ⟨s, hs, hq⟩
 
 end Main
 
