@@ -749,18 +749,36 @@ section Prec
 variable [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι} {σ : Subst S α α}
 
 /-- **Lemma 4.17(5), the direction the completeness proof uses**: when `M₁ ⪯ M₂` and `M₂` is not a
-variable of `M₁`, no image of a variable of `M₁` holds `M₂σ`. A variable of `M₁` is either one of
-`M₂`'s — and then its image is a node of `M₂σ`, so holding `M₂σ` would make the two equal, hence
-`M₂` that very variable, which the hypothesis forbids — or of too small an arity for its image to
-need the parameters `M₂σ` needs. -/
+variable of `M₁`, no image of a variable of `M₁` holds `M₂σ`. A variable of `M₁` is either a
+parameter — and then its image is itself, so holding `M₂σ` would make `M₂` that parameter, which
+the hypothesis forbids — or one of `M₂`'s, and then its image is a node of `M₂σ`, so holding `M₂σ`
+would make the two equal, hence `M₂` that very variable — or of too small an arity for its image
+to need the parameters `M₂σ` needs. The parameters are the case the thesis leaves out, reading
+`M₂` as a term that is not a variable at all (finding 46 of `PLAN-CH4.md`); here the level
+condition is asked of the second-order variables only, which is all an assignment satisfies, and
+`M₂` is asked not to be a second-order variable, which is what stratification gives. -/
 theorem not_mem_subterms_subst_of_xPrec {τ₁ τ₂ : S.Srt} {M₁ : Term S α τ₁} {M₂ : Term S α τ₂}
     (h : XPrec Γ M₁ M₂) (hnot : ∀ y : α τ₂, M₂ = Term.var y → (⟨τ₂, y⟩ : Sigma α) ∉ M₁.varFinset)
+    (hpar₂ : ∀ y : α τ₂, M₂ = Term.var y → (⟨τ₂, y⟩ : Sigma α) ∈ xPars Γ)
     (hpars : ∀ p ∈ xPars Γ, σ p.1 p.2 = Term.var p.2)
-    (hlevel : ∀ p ∈ M₁.varFinset, maxpar Γ (σ p.1 p.2) ≤ dedLevel Γ p) :
+    (hlevel : ∀ p ∈ M₁.varFinset, p ∉ xPars Γ → maxpar Γ (σ p.1 p.2) ≤ dedLevel Γ p) :
     ∀ p ∈ M₁.varFinset,
       (⟨τ₂, M₂.subst σ⟩ : (υ : S.Srt) × Term S α υ) ∉ (σ p.1 p.2).subterms := by
   classical
   intro p hp hin
+  -- a parameter's image is itself, so the whole recipe would be that parameter
+  by_cases hppar : p ∈ xPars Γ
+  · rw [hpars p hppar, Term.subterms_var, Set.mem_singleton_iff, Sigma.mk.injEq] at hin
+    obtain ⟨rfl, hin⟩ := hin
+    have h2 : M₂.subst σ = Term.var p.2 := eq_of_heq hin
+    cases hM : M₂ with
+    | var z =>
+      rw [hM, Term.subst_var, hpars ⟨_, z⟩ (hpar₂ z hM)] at h2
+      obtain rfl : z = p.2 := by simpa using h2
+      exact hnot p.2 hM hp
+    | app f hf ts =>
+      rw [hM, Term.subst_app] at h2
+      exact absurd h2 (by simp)
   rcases h.2 p hp with hmem | hlt
   · by_cases hMv : ∀ y : α τ₂, M₂ ≠ Term.var y
     · have hps : IsProperSubterm (σ p.1 p.2) (M₂.subst σ) :=
@@ -772,7 +790,7 @@ theorem not_mem_subterms_subst_of_xPrec {τ₁ τ₂ : S.Srt} {M₁ : Term S α 
       rw [Term.varFinset_var, Finset.mem_singleton] at hmem
       exact hnot y rfl (hmem ▸ hp)
   · have h1 : maxpar Γ (M₂.subst σ) ≤ maxpar Γ (σ p.1 p.2) := maxpar_le_of_mem_subterms hin
-    have h2 := hlevel p hp
+    have h2 := hlevel p hp hppar
     have h3 : maxpar Γ M₂ ≤ maxpar Γ (M₂.subst σ) := maxpar_le_maxpar_subst hpars M₂
     omega
 
