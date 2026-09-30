@@ -1612,6 +1612,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    resolution records stay the caller's business, as they are in `exists_xSatBy_of_constraints`,
    which is the lemma that patches `σ`'s records and which `Discard` and `Coalesce` already use.
 
+   One more small package was wanted, and is now there: the construction *extends* the assignment at
+   the rewrite rule's own variables (`λ ⊎ μ₀`), and the old system must not notice. That is
+   `xFacts_congr_lv`, `XItemOk.congr_lv` and `XSatBy.congr_lv` (`Procedure/Survive.lean`) — the
+   value-side counterparts of the `congr_rc` family: the facts a system offers, an item's condition
+   and satisfaction itself read the values only at the variables the system mentions.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
