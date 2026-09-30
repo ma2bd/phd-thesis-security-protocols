@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-seven files, ~27,200 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-seven files, ~27,400 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -403,6 +403,15 @@ thesis' own terms:
   component**, and with the other three read off the shared layer, what is left of the measure
   comparison is per-rule bookkeeping: the levels agreeing (`XLevelsOk`), the stratified rules of the
   new system being images of the old ones, and its equations including the images of the old ones.
+
+  **The first full per-rule comparison is assembled**: `measLe_discard`, which is the rule where
+  every component is an equality or a drop. It fixes the interface for the other eight: the levels
+  agreeing gives the second component (`sCount_replace_le`, on `xItem_totStratOk_congr` — total
+  stratification reads only the levels), the fourth is `cCount_replace`, and the third is
+  `rFun_le_of_step` with the rule's own record, the identity simplifications (`compSo_id`,
+  `compFo_id`, `xFactsSubst₂_id`, `xSubstSo_id`) making the rules that substitute nothing immediate.
+  What each of the remaining rules still needs is its own two inclusions — its totally stratified
+  rules being images of the old ones, and its equations including the images of the old ones.
 
   Then the other two conclusions of each `lem:comp_*` — the step's existence, which needs §2.2's
   unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
