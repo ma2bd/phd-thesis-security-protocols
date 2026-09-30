@@ -542,6 +542,44 @@ theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S �
 
 end AfterRelate
 
+section Semantic
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- **The semantic reading of Corollary 4.25**: what the run leaves not pre-resolved is, under an
+assignment that absorbs the records, a *strict* subterm of the value the `Relate` step published.
+This is the form the progression lemma uses it in — it is what confines the pre-resolution rules
+that follow a `Relate` step to the subterms of one value, and so makes `Coalesce`'s semantic
+condition hold wherever that rule applies syntactically.
+
+The indices are where the encoding is more careful than the thesis, as in finding 50: `ValsInStrict`
+relates a component of one value to a component of *another*, so what comes out is a strict subterm
+of the `j`-th component of `t₀` **read at the index `i` the left-hand side was read at**. For
+`ι = Unit` that is the thesis' statement; for a bi-process it is the honest version of it. -/
+theorem isProperSubterm_of_valsInStrict {T : Set (XVal S α ι)} {μ : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ₀ : S.Srt} {t₀ : Val S α ι τ₀}
+    (hlv : compFo μ lv = lv) (h : ValsInStrict T (valImg μ {(⟨τ₀, t₀⟩ : XVal S α ι)}))
+    {p : XVal S α ι} (hp : p ∈ T) (i : ι) :
+    ∃ j : ι, IsProperSubterm (Val.isubst lv p.2 i)
+      ((t₀ j).subst fun υ y => lv υ y i) := by
+  classical
+  obtain ⟨q, hq, j, hsub⟩ := h p hp i
+  obtain ⟨r, hr, rfl⟩ := hq
+  obtain rfl : r = (⟨τ₀, t₀⟩ : XVal S α ι) := hr
+  -- the unifier the run applied is absorbed, so it leaves the instances where they were
+  have hcomp : ∀ {υ : S.Srt} (C : Term S α υ),
+      (C.subst μ).subst (fun υ' y => lv υ' y i) = C.subst fun υ' y => lv υ' y i := by
+    intro υ C
+    rw [Term.subst_subst]
+    exact Term.subst_congr fun r _ => congrFun (congrFun (congrFun hlv r.1) r.2) i
+  refine ⟨j, ?_⟩
+  have h1 : IsProperSubterm ((p.2 i).subst fun υ' y => lv υ' y i)
+      (((t₀ j).subst μ).subst fun υ' y => lv υ' y i) := hsub.subst _
+  rw [hcomp (t₀ j)] at h1
+  exact h1
+
+end Semantic
+
 /-! ## Corollary 4.26: the run that follows a `Context` rule -/
 
 section AfterContext
