@@ -245,7 +245,8 @@ first kind remain — and those make the image strictly bigger, which no cycle c
 theorem acyclic_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
-      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y)
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 = Term.var y →
+        (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars)
     (hMN : ∀ p ∈ N.varFinset,
       (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms) :
     ∀ p ∈ U₀.vars, ¬ Relation.TransGen (U₀.substRhs (oneSubst X₀.2 N)).Dep p p := by
@@ -269,13 +270,17 @@ theorem acyclic_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α 
       rw [oneSubst_of_ne X₀.2 M r.2 hrX, Term.varFinset_var, Finset.mem_singleton]
       exact hq
   -- a variable of the old right-hand side has its image a strict subterm
-  have hstrict : ∀ q p : Sigma α, p ∈ U₀.vars →
+  have hstrict : ∀ q p : Sigma α, p ∈ U₀.vars → q ∈ U₀.vars →
       q ∈ ((U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2).varFinset →
       IsProperSubterm (lam q.1 q.2) (lam p.1 p.2) := by
-    intro q p hpv hq
+    intro q p hpv hqv hq
+    have hnv' : ∀ y : α p.1, (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y := by
+      intro y hy
+      rw [hy, Term.varFinset_var, Finset.mem_singleton] at hq
+      exact hnv p hpv y hy (hq ▸ hqv)
     have h1 : lam p.1 p.2 = ((U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2).subst lam := hsol p hpv
     rw [h1]
-    exact isProperSubterm_subst_of_mem_varFinset (fun y => hnv p hpv y) hq
+    exact isProperSubterm_subst_of_mem_varFinset hnv' hq
   -- and when `X₀` occurs there, `Mλ` is inside the image
   have hinside : ∀ p : Sigma α, p ∈ U₀.vars → X₀ ∈ (U₀.rhs p.1 p.2).varFinset →
       (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms := by
@@ -296,7 +301,7 @@ theorem acyclic_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α 
       intro hin
       obtain ⟨hqv, hpv, hcase⟩ := hcases _ _ hdep
       rcases hcase with hi | ⟨hN, -⟩
-      · have hps := hstrict _ _ hpv hi
+      · have hps := hstrict _ _ hpv hqv hi
         exact ⟨subterms_subset_of_isProperSubterm hps hin, Term.size_lt_of_isProperSubterm hps⟩
       · exact absurd hin (hMN q hN)
     | @tail r p hqr hrp ih =>
@@ -304,7 +309,7 @@ theorem acyclic_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α 
       obtain ⟨hinr, hsr⟩ := ih hin
       obtain ⟨hrv, hpv, hcase⟩ := hcases _ _ hrp
       rcases hcase with hi | ⟨hN, -⟩
-      · have hps := hstrict _ _ hpv hi
+      · have hps := hstrict _ _ hpv hrv hi
         exact ⟨subterms_subset_of_isProperSubterm hps hinr,
           lt_trans hsr (Term.size_lt_of_isProperSubterm hps)⟩
       · exact absurd hinr (hMN _ hN)
@@ -318,13 +323,13 @@ theorem acyclic_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α 
       intro hout
       obtain ⟨hqv, hpv, hcase⟩ := hcases _ _ hdep
       rcases hcase with hi | ⟨hN, hX⟩
-      · exact Term.size_lt_of_isProperSubterm (hstrict _ _ hpv hi)
+      · exact Term.size_lt_of_isProperSubterm (hstrict _ _ hpv hqv hi)
       · exact absurd (hinside p hpv hX) hout
     | @tail r p hqr hrp ih =>
       intro hout
       obtain ⟨hrv, hpv, hcase⟩ := hcases _ _ hrp
       rcases hcase with hi | ⟨hN, hX⟩
-      · have hps := hstrict _ _ hpv hi
+      · have hps := hstrict _ _ hpv hrv hi
         refine lt_trans (ih fun hc => hout ?_) (Term.size_lt_of_isProperSubterm hps)
         exact subterms_subset_of_isProperSubterm hps hc
       · exact absurd (hinside p hpv hX) hout
@@ -408,7 +413,8 @@ is inside it — strictly, unless the variable's own right-hand side is where `X
 theorem pow_subst_ne_cases {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
-      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y) :
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 = Term.var y →
+        (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars) :
     ∀ (j : ℕ) (p : Sigma α),
       ((U₀.substRhs (oneSubst X₀.2 N)).pow j p.1 p.2).subst lam ≠ lam p.1 p.2 →
       (X₀ ∈ (U₀.rhs p.1 p.2).varFinset ∧
@@ -450,6 +456,14 @@ theorem pow_subst_ne_cases {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S �
         exact h2
       · -- otherwise the change is inside a strict subterm of the image
         refine Or.inr ?_
+        have hrne' : ((U₀.substRhs (oneSubst X₀.2 N)).pow j r.1 r.2).subst lam ≠ lam r.1 r.2 := by
+          intro hc
+          refine hrne ?_
+          rw [oneSubst_of_ne X₀.2 N r.2 hrX, Term.subst_var, compSo,
+            oneSubst_of_ne X₀.2 M r.2 hrX, Term.subst_var]
+          exact hc
+        have hrv : r ∈ U₀.vars :=
+          mem_vars_of_pow_subst_ne (U := U₀.substRhs (oneSubst X₀.2 N)) hrne'
         have hstrict : IsProperSubterm (lam r.1 r.2) (lam p.1 p.2) := by
           have h3 : lam p.1 p.2 = ((U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2).subst lam :=
             hsol p hmem
@@ -457,14 +471,13 @@ theorem pow_subst_ne_cases {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S �
             rw [rhs_substRhs, Term.varFinset_subst, Finset.mem_biUnion]
             refine ⟨r, hr, ?_⟩
             rw [oneSubst_of_ne X₀.2 M r.2 hrX, Term.varFinset_var, Finset.mem_singleton]
+          have hnv' : ∀ y : α p.1,
+              (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y := by
+            intro y hy
+            rw [hy, Term.varFinset_var, Finset.mem_singleton] at h4
+            exact hnv p hmem y hy (h4 ▸ hrv)
           rw [h3]
-          exact isProperSubterm_subst_of_mem_varFinset (fun y => hnv p hmem y) h4
-        have hrne' : ((U₀.substRhs (oneSubst X₀.2 N)).pow j r.1 r.2).subst lam ≠ lam r.1 r.2 := by
-          intro hc
-          refine hrne ?_
-          rw [oneSubst_of_ne X₀.2 N r.2 hrX, Term.subst_var, compSo,
-            oneSubst_of_ne X₀.2 M r.2 hrX, Term.subst_var]
-          exact hc
+          exact isProperSubterm_subst_of_mem_varFinset hnv' h4
         have hin : (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam r.1 r.2).subterms := by
           rcases ih r hrne' with ⟨-, hc⟩ | hc
           · exact hc
@@ -476,12 +489,13 @@ theorem pow_subst_ne_cases {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S �
 /-- **Conclusion (b) of Lemma 4.18, read variable by variable**: the unfolding leaves the image of
 every variable of `M` alone. By point (f) a change would put `Mλ` inside that image, while the image
 is already a node of `Mλ`; the two are then the same term, so `M` is that very variable and its
-right-hand side is `X₀` itself — which makes the right-hand side of `M`'s equation a variable,
-against hypothesis (1). -/
+right-hand side is `X₀` itself — which makes the right-hand side of `M`'s equation the variable `M`
+itself, one the system constrains, against hypothesis (1). -/
 theorem pow_subst_eq_of_mem_varFinset {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
-      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y)
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 = Term.var y →
+        (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars)
     (k : ℕ) {q : Sigma α} (hq : q ∈ M.varFinset) :
     ((U₀.substRhs (oneSubst X₀.2 N)).pow k q.1 q.2).subst lam = lam q.1 q.2 := by
   classical
@@ -520,7 +534,7 @@ theorem pow_subst_eq_of_mem_varFinset {U₀ : SoSys S α} {X₀ : Sigma α} {M N
         rw [hRz, Term.varFinset_var, Finset.mem_singleton] at hX₀
         have hxz : x₀ = z := by simpa using hX₀
         subst hxz
-        refine hnv ⟨τ₀, y⟩ hqv y ?_
+        refine absurd hqv (hnv ⟨τ₀, y⟩ hqv y ?_)
         rw [rhs_substRhs, hRz, Term.subst_var, oneSubst_self]
   · exact absurd (Term.size_lt_of_isProperSubterm
       (IsProperSubterm.of_subOrSelf hsub hps)) (lt_irrefl _)
@@ -530,7 +544,8 @@ recipe's value inside that image. This is point (f) with its two cases merged. -
 theorem mem_subterms_of_pow_subst_ne {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
-      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y) (j : ℕ) (p : Sigma α)
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 = Term.var y →
+        (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars) (j : ℕ) (p : Sigma α)
     (hne : ((U₀.substRhs (oneSubst X₀.2 N)).pow j p.1 p.2).subst lam ≠ lam p.1 p.2) :
     (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∈ (lam p.1 p.2).subterms := by
   rcases pow_subst_ne_cases hsol hnv j p hne with ⟨-, hin⟩ | hps
@@ -639,17 +654,22 @@ theorem exists_rank_bound (U : SoSys S α) : ∃ k : ℕ, ∀ p ∈ U.vars, U.ra
   omega
 
 /-- **Lemma 4.18.** From a solution `λ` of the system where `X₀` is replaced by `M` — no right-hand
-side being a variable, and `Mλ` lying outside the images of `N`'s variables — the unfolding of the
-system where `X₀` is replaced by `N`, composed with `λ`, is a solution `λ'` of that system. It
-agrees with `λ` away from the variables the system constrains (d), leaves `Mλ` (b) and `Nλ` (c)
-alone, changes an image only where `Mλ` is inside it, only along the equation `Mλ ≐ Nλ` — which
-by (b) and (c) is the equation `Mλ' ≐ Nλ'` — and never asks for more parameters, this last point
-under the other half of hypothesis (2). Conclusion (a) is about domains, which this encoding does
-not track. -/
+side being a variable *the system constrains*, and `Mλ` lying outside the images of `N`'s
+variables — the unfolding of the system where `X₀` is replaced by `N`, composed with `λ`, is a
+solution `λ'` of that system. It agrees with `λ` away from the variables the system constrains
+(d), leaves `Mλ` (b) and `Nλ` (c) alone, changes an image only where `Mλ` is inside it, only along
+the equation `Mλ ≐ Nλ` — which by (b) and (c) is the equation `Mλ' ≐ Nλ'` — and never asks for
+more parameters, this last point under the other half of hypothesis (2). Conclusion (a) is about
+domains, which this encoding does not track. The thesis asks of the right-hand sides that none be
+a variable at all; that is more than its own applications have, a constraint's recipe being
+allowed to be a bare parameter, and more than the proof uses — what it needs is that a right-hand
+side which is a variable is not one of the variables the system constrains (finding 46 of
+`PLAN-CH4.md`). -/
 theorem exists_solves_substRhs {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
     (hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
-      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 ≠ Term.var y)
+      (U₀.substRhs (oneSubst X₀.2 M)).rhs p.1 p.2 = Term.var y →
+        (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars)
     (hMN : ∀ p ∈ N.varFinset,
       (⟨X₀.1, M.subst lam⟩ : (τ : S.Srt) × Term S α τ) ∉ (lam p.1 p.2).subterms) :
     ∃ lam' : Subst S α α, (U₀.substRhs (oneSubst X₀.2 N)).Solves lam' ∧

@@ -1005,6 +1005,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `t' →*_R t''` et `t' ∈ st(t'')`", where the first condition must be `t →*_R t''` — otherwise the
    relation is not the one the proof uses, and is not a preorder.
 
+46. **Hypothesis (1) of Lemma 4.18 is stronger than its own applications can supply.** The lemma
+   asks that no right-hand side of `U₀{X₀ ↦ M}` be a variable, and justifies it at each use by
+   Proposition 4.13, "pour tout `(M ⊩ t) ∈ Φ`, `M` n'est pas une variable". But the frame's
+   *parameters* are rules `w ⊩ t` whose recipe is a variable — which is why the sharp invariant
+   `XRuleOk` states Proposition 4.13's first clause as "if `M` is a variable then it is a parameter
+   of the system". So a constraint whose recipe is a bare parameter gives the system a right-hand
+   side which *is* a variable, and hypothesis (1) fails, in Discard's application as in Coalesce's.
+
+   What the proof uses is weaker, and true: a right-hand side which is a variable is not one of the
+   variables the system constrains. The acyclicity argument's case (i) starts from `Xᵢ ∈ var(rhs j)`
+   with `Xᵢ` a variable of the system, so a right-hand side that is a *parameter* cannot produce a
+   dependency at all; and conclusion (b)'s contradiction is with the right-hand side being the
+   variable `M = Xⱼ`, which the system does constrain. `Procedure/SoUnif.lean` now carries
+   hypothesis (1) in that form, which `XStrat` supplies for free.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
