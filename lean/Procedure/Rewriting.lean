@@ -241,6 +241,20 @@ theorem Step.reflTransGen_subst_pointwise {R : Rules S α} {σ σ' : Subst S α 
     rw [Term.subst_app, Term.subst_app]
     exact Step.reflTransGen_congr_all fun i => Step.reflTransGen_subst_pointwise h (ts i)
 
+/-- The same, asking the reductions only at the variables the term mentions. -/
+theorem Step.reflTransGen_subst_of_varFinset [DecidableEq (Sigma α)] {R : Rules S α}
+    {σ σ' : Subst S α α} :
+    ∀ {τ : S.Srt} (t : Term S α τ),
+      (∀ p ∈ t.varFinset, Relation.ReflTransGen (Step R) (σ p.1 p.2) (σ' p.1 p.2)) →
+      Relation.ReflTransGen (Step R) (t.subst σ) (t.subst σ')
+  | _, .var x, h => h ⟨_, x⟩ (by rw [Term.varFinset_var]; exact Finset.mem_singleton_self _)
+  | _, .app f hf ts, h => by
+    rw [Term.subst_app, Term.subst_app]
+    refine Step.reflTransGen_congr_all fun i =>
+      Step.reflTransGen_subst_of_varFinset (ts i) fun p hp => h p ?_
+    rw [Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, hp⟩
+
 /-- **A syntactic replacement is a reduction**, as soon as what it replaces reduces, under the
 substitution, to what it puts there. This is `conv_replaces` read in one direction, which is how
 `Narrowing` changes the values of a system: `tσ ⟶*_R uσ`. -/
