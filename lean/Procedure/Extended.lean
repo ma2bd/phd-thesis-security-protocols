@@ -910,6 +910,29 @@ theorem isubst_updVars_of_subset {τ : S.Srt} {t : Val S α ι τ}
 
 end UpdVars
 
+/-- And the assignment of *recipes*, changed at a listed set of variables: what a rule that invents
+second-order variables gives them. -/
+noncomputable def updRc [DecidableEq (Sigma α)] (rc : Subst S α α) (V : Finset (Sigma α))
+    (rs : Subst S α α) : Subst S α α := fun τ y =>
+  if (⟨τ, y⟩ : Sigma α) ∈ V then rs τ y else rc τ y
+
+section UpdRc
+
+variable [DecidableEq (Sigma α)] {rc rs : Subst S α α} {V : Finset (Sigma α)}
+
+@[simp] theorem updRc_of_mem {τ : S.Srt} {y : α τ} (h : (⟨τ, y⟩ : Sigma α) ∈ V) :
+    updRc rc V rs τ y = rs τ y := by simp [updRc, h]
+
+@[simp] theorem updRc_of_not_mem {τ : S.Srt} {y : α τ} (h : (⟨τ, y⟩ : Sigma α) ∉ V) :
+    updRc rc V rs τ y = rc τ y := by simp [updRc, h]
+
+/-- **A recipe the update does not reach is read as before.** -/
+theorem subst_updRc_of_not_mem {τ : S.Srt} {M : Term S α τ} (h : ∀ p ∈ M.varFinset, p ∉ V) :
+    M.subst (updRc rc V rs) = M.subst rc :=
+  subst_congr_of_vars fun υ y hy => updRc_of_not_mem (h ⟨υ, y⟩ hy)
+
+end UpdRc
+
 /-- The substitution `ρ` then `rc`. -/
 def compSo (ρ rc : Subst S α α) : Subst S α α := fun τ x => (ρ τ x).subst rc
 
@@ -1293,6 +1316,17 @@ section RecipeSubst
 
 variable [DecidableEq (Sigma α)]
 
+/-- The assignment leaves the parameters alone: they are the thesis' constants `𝒲`. -/
+def RcOk (rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
+  ∀ p ∈ xPars Γ, rc p.1 p.2 = .var p.2
+
+/-- **The parameters keep themselves under an update** that leaves them alone: what a rule that
+invents second-order variables does to the assignment of recipes. -/
+theorem rcOk_updRc {rc rs : Subst S α α} {V : Finset (Sigma α)} {Γ : XSystem S α ι}
+    (hrc : RcOk rc Γ) (hV : ∀ p ∈ xPars Γ, p ∉ V) : RcOk (updRc rc V rs) Γ := fun p hp => by
+  rw [updRc_of_not_mem (hV p hp)]
+  exact hrc p hp
+
 /-- Publicity of a substituted term needs only the variables that occur in it. -/
 theorem pubTerm_subst_of_varFinset [Kinds S] {θ : Subst S α α} :
     ∀ {τ : S.Srt} {t : Term S α τ}, PubTerm t →
@@ -1329,10 +1363,6 @@ theorem XRunsFrom.exists_ok_of_mem {Γ : XSystem S α ι} :
       · refine fun p hp => Or.inr ?_
         rw [xPars_cons]
         exact Or.inr hp
-
-/-- The assignment leaves the parameters alone: they are the thesis' constants `𝒲`. -/
-def RcOk (rc : Subst S α α) (Γ : XSystem S α ι) : Prop :=
-  ∀ p ∈ xPars Γ, rc p.1 p.2 = .var p.2
 
 /-- **A public term over recipes is a recipe.** This is how every rule that builds a recipe out of
 smaller ones — `Imitate`, and the two `Context` rules through their decomposition — knows that what
