@@ -487,9 +487,23 @@ can be stated in the thesis' own terms:
   * the **bookkeeping** after the solution is `XSatBy.substFo_records` (the unifier and its records)
     and `exists_xSatBy_of_constraints` (the constraints' conditions into satisfaction).
 
-  What it still needs is the transfer of a *derivation* along the replacement — the same context
-  derives the replaced value from the replaced rules — and the thesis' four properties of `λ'`
-  (`xᵢλ →*_R xᵢλ'`, equality on `st(𝒩)`, and the clause that says where the two differ).
+  The **transfer of a derivation** along the replacement is done as well (`exists_symb_of_narrows`):
+  the recipe is unchanged, and what it derives in the new system is the value its own context computes
+  from the *replaced* rules — which is what the first-order problem takes as its right-hand sides.
+  Note what it is not: the replacement of the value the derivation computed. The context may build an
+  occurrence of the redex that no rule carried, which is exactly why the thesis relates the two values
+  by a *reduction*. Note also that the new values mention the rewrite rule's own variables
+  (`vars(w') ⊆ vars(w) ∪ vars(r)`), and that those are fresh for the system — which is why they create
+  no dependency in the first-order problem.
+
+  So what is left of `Narrowing` is: assembling the per-index `SoSys` (the asked variables as its
+  variables, the replaced values as its right-hand sides) and reading `pow_solves` back as the
+  constraints' conditions; then the thesis' four properties of the `λ'` it gives — `xᵢλ →*_R xᵢλ'`,
+  equality where the redex does not occur, and the clause that says where the two differ — which are
+  what the *other* items need: the equalities and disequalities because `λ'` is `=ᴱ`-equal to `λ`, the
+  normalisation conditions and the records because they only mention variables in `st(𝒩)`
+  (Proposition 4.16). The acyclicity those inductions run on is in place (`exists_val_lt_of_ded`,
+  `eq_of_asked_eq`, `acyclic_of_lex`).
 
   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
   well-founded induction on `>_c` (`wellFounded_measLt`).
