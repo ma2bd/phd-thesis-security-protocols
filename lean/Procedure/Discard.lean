@@ -61,6 +61,23 @@ theorem xDed_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R false rc lv Γ)
   obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
   exact (hsat.ok_of_eq hdec).2
 
+/-- **An assignment that satisfies a system is legal at every constraint variable**: the thesis'
+`maxpar(Xλ) ≤ ar(X)`, which is what says `λ` is well formed. -/
+theorem maxpar_le_dedLevel_of_xSatBy {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hsat : XSatBy E R weak rc lv Γ) {p : Sigma α} (hp : p ∈ xDed Γ) :
+    maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p := by
+  obtain ⟨τ, x⟩ := p
+  obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+  obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+  obtain ⟨hleg, -⟩ := hsat.ok_of_eq hdec
+  have hXA : (⟨τ, x⟩ : Sigma α) ∉ xDed Δ₁ := (not_mem_xDed_of_dedVar (hdec ▸ hwf) rfl).1
+  have hsub : ↑(rc τ x).varFinset ⊆ xPars Δ₁ := hleg.2
+  rw [hdec, dedLevel_append_ded hXA]
+  refine (subset_xPars_iff_maxpar_le (hsub.trans ?_)).mp hsub
+  rw [xPars_append]
+  exact Set.subset_union_left
+
 end Utils
 
 /-! ## The system of equations the constraints are -/
@@ -82,7 +99,8 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 /-- **The constraints of a system, read as a system of second-order equations**, with the uses of
 one environment rule left open at a variable `X₀` fresh for the system. The assignment solves it;
 no right-hand side is a variable the system constrains, because the rules' recipes are not
-second-order variables (`XStrat`); and filling the hole with any recipe that deduces the rule's
+second-order variables (`XStrat`); each right-hand side is a public term over the parameters, the
+constraint variables and the hole; and filling the hole with any recipe that deduces the rule's
 value from the other rules gives each constraint's condition back, under whichever assignment
 solves the system so filled. -/
 theorem exists_soSys_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
@@ -97,10 +115,13 @@ theorem exists_soSys_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M�
       (∀ p ∈ U₀.vars, ∀ y : α p.1,
         (U₀.substRhs (oneSubst X₀ M₀)).rhs p.1 p.2 = Term.var y →
           (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars) ∧
+      (∀ p ∈ U₀.vars, RecipeIn (xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂) ∪ {(⟨τ₀, X₀⟩ : Sigma α)})
+        (U₀.rhs p.1 p.2)) ∧
       ∀ (τ : S.Srt) (x : α τ) (s : Val S α ι τ),
         XItem.ded x s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
         ∀ (rc' : Subst S α α) (N : Term S α τ₀), RcOk rc' (Γ₁ ++ Γ₂) →
-          XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀) →
+          ((⟨τ₀, X₀⟩ : Sigma α) ∈ (U₀.rhs τ x).varFinset →
+            XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀)) →
           XDed (xFacts rc' lv (Γ₁ ++ Γ₂))
             (((U₀.rhs τ x).subst (oneSubst X₀ N)).subst rc') (Val.isubst lv s) := by
   classical
@@ -115,22 +136,26 @@ theorem exists_soSys_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M�
         (C.subst (oneSubst X₀ M₀)).subst rc = rc τ x ∧
         (∀ y : α τ, C = Term.var y →
           (⟨τ, y⟩ : Sigma α) = ⟨τ₀, X₀⟩ ∨ (⟨τ, y⟩ : Sigma α) ∈ xPars (Γ₁ ++ Γ₂)) ∧
+        RecipeIn (xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂) ∪ {(⟨τ₀, X₀⟩ : Sigma α)}) C ∧
         ∀ s : Val S α ι τ, XItem.ded x s ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
           ∀ (rc' : Subst S α α) (N : Term S α τ₀), RcOk rc' (Γ₁ ++ Γ₂) →
-            XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀) →
+            ((⟨τ₀, X₀⟩ : Sigma α) ∈ C.varFinset →
+              XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) (N.subst rc') (Val.isubst lv t₀)) →
             XDed (xFacts rc' lv (Γ₁ ++ Γ₂)) ((C.subst (oneSubst X₀ N)).subst rc')
               (Val.isubst lv s) := by
     intro τ x
     by_cases hx : (⟨τ, x⟩ : Sigma α) ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
     · obtain ⟨it, hit, hd⟩ := List.mem_map.mp hx
       obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
-      obtain ⟨C, hC1, hC2, hC3⟩ := exists_ctx_of_xDed hrc hstrat hX₀ (xDed_of_xSatBy hsat hit)
-      refine ⟨C, fun _ => ⟨hC1, hC2, fun s' hs' rc' N hrc' hN => ?_⟩⟩
+      obtain ⟨C, hC1, hC2, hC3, hC4⟩ :=
+        exists_ctx_of_xDed hwf hstrat hrc hX₀ (xDed_of_xSatBy hsat hit)
+      refine ⟨C, fun _ => ⟨hC1, hC2, hC3, fun s' hs' rc' N hrc' hN => ?_⟩⟩
       obtain rfl : s' = s := eq_of_ded_mem hwf hs' hit
-      exact hC3 rc' N hrc' hN
+      exact hC4 rc' N hrc' hN
     · exact ⟨Term.var x, fun hc => absurd hc hx⟩
   choose Crhs hCrhs using key
-  refine ⟨⟨xDedList (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂), Crhs⟩, rfl, fun p hp => ?_, ?_, ?_⟩
+  refine ⟨⟨xDedList (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂), Crhs⟩, rfl, fun p hp => ?_, ?_,
+    fun p hp => (hCrhs p.1 p.2 (mem_xDedList.mp hp)).2.2.1, ?_⟩
   · exact (hCrhs p.1 p.2 (mem_xDedList.mp hp)).1.symm
   · -- no right-hand side is a variable the system constrains
     rintro ⟨τ, x⟩ hp y hrhs
@@ -153,7 +178,7 @@ theorem exists_soSys_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M�
       have hzy : z = y := by simpa using hσ
       exact hnotded ⟨τ, y⟩ (hzy ▸ hzpar)
   · intro τ x s hit rc' N hrc' hN
-    exact (hCrhs τ x (List.mem_map.mpr ⟨_, hit, rfl⟩)).2.2 s hit rc' N hrc' hN
+    exact (hCrhs τ x (List.mem_map.mpr ⟨_, hit, rfl⟩)).2.2.2 s hit rc' N hrc' hN
 
 end SoSys
 
