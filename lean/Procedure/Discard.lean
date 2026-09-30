@@ -13,7 +13,10 @@ the public contexts the derivations are, and replace `M₀` by `N` in the right-
 
 This file carries that out. `Procedure/Witness.lean` supplies the contexts, with the uses of the
 discarded rule left open at a fresh variable `X₀`; this file builds the system, checks Lemma 4.18's
-two hypotheses, and reads its conclusions back as `θ, λ' ⊨ Σ'`.
+two hypotheses, and reads its conclusions back as `θ, λ' ⊨ Σ'`. On the way it collects the machinery
+the *other* two rules that rebuild their assignment need as well — the binding discipline of a
+well-formed system, and `exists_xSatBy_of_constraints`, which turns "every constraint's recipe
+derives its value" into satisfaction of the whole system.
 
 Everything here is the **strong** semantics (`weak = false`): §4.4 is written on `⊨`, and the
 weak one — which allows a constraint to be met up to `=ᴱ` — would make the collapse of `⊩_{Φλ,𝒞λ}`
@@ -374,6 +377,83 @@ theorem xRunsFrom_transfer {Γ Γ' : XSystem S α ι}
       | solFo x t => exact h.1
     · rw [hsplit]
       simp
+
+/-- **Satisfaction from the constraints alone.** An assignment that fixes the parameters, derives
+every constraint's value from the frame, and asks for no more parameters than the old one satisfies
+the whole system — once it is patched at the variables the system has *resolved*, which no other
+item notices because no recipe of a well-formed system mentions one. This is what the three rules that
+rebuild their assignment end with; the thesis' "les autres contraintes étant satisfaites par
+construction" (finding 47). -/
+theorem exists_xSatBy_of_constraints {Γ : XSystem S α ι} {rc rc₁ : Subst S α α} (hwf : XSysWF Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hrc₁ : RcOk rc₁ Γ)
+    (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
+      XDed (xFacts rc₁ lv Γ) (rc₁ τ X) (Val.isubst lv s))
+    (hleg₁ : ∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (rc₁ p.1 p.2))
+    (hmax : ∀ p ∈ xDed Γ, maxpar Γ (rc₁ p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) :
+    ∃ rc₂ : Subst S α α,
+      (∀ (τ : S.Srt) (x : α τ), (∀ M : Term S α τ, XItem.solSo x M ∉ Γ) → rc₂ τ x = rc₁ τ x) ∧
+      (∀ (τ : S.Srt) (x : α τ) (M : Term S α τ), XItem.solSo x M ∈ Γ → rc₂ τ x = M.subst rc₁) ∧
+      RcOk rc₂ Γ ∧ XSatBy E R false rc₂ lv Γ := by
+  classical
+  -- the assignment, patched at the variables the system has resolved
+  have hpatch : ∀ (τ : S.Srt) (x : α τ), ∃ P : Term S α τ,
+      (∀ M : Term S α τ, XItem.solSo x M ∈ Γ → P = M.subst rc₁) ∧
+        ((∀ M : Term S α τ, XItem.solSo x M ∉ Γ) → P = rc₁ τ x) := by
+    intro τ x
+    by_cases hx : ∃ M : Term S α τ, XItem.solSo x M ∈ Γ
+    · obtain ⟨M, hM⟩ := hx
+      refine ⟨M.subst rc₁, fun M' hM' => ?_, fun hc => absurd hM (hc M)⟩
+      rw [eq_of_solSo_mem hwf hM' hM]
+    · exact ⟨rc₁ τ x, fun M hM => absurd ⟨M, hM⟩ hx, fun _ => rfl⟩
+  choose rc₂ hrec hnorec using hpatch
+  -- no recipe of the system notices the patch
+  have hfacts₂ : xFacts rc₂ lv Γ = xFacts rc₁ lv Γ :=
+    xFacts_congr_rc fun it hit q hq =>
+      hnorec q.1 q.2 fun P hP' => not_solSo_of_mem_recipeVars hwf hit hq hP'
+  have hrcok₂ : RcOk rc₂ Γ := by
+    intro q hq
+    rw [hnorec q.1 q.2 fun M hM => not_solSo_of_mem_xPars hwf hq hM]
+    exact hrc₁ q hq
+  refine ⟨rc₂, hnorec, hrec, hrcok₂, ?_⟩
+  -- the constraints hold at their own positions, and the records by construction
+  have hded₂ : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ) (pre tail : XSystem S α ι),
+      Γ = pre ++ XItem.ded X s :: tail →
+      XDed (xFacts rc lv Γ) (rc τ X) (Val.isubst lv s) →
+      ↑(rc τ X).varFinset ⊆ xPars pre →
+      XItemOk E R false rc₂ lv Γ pre (XItem.ded X s) := by
+    intro τ X s pre tail hsplit _ hlegold
+    have hit : XItem.ded X s ∈ Γ := by
+      rw [hsplit]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    have hXd : (⟨τ, X⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
+    have hrc₂X : rc₂ τ X = rc₁ τ X :=
+      hnorec τ X fun M hM => not_solSo_of_ded_mem hwf hit hM
+    have hbr := subset_xPars_iff_maxpar_le (Γ₁ := pre) (Γ₂ := XItem.ded X s :: tail)
+      (M := rc τ X) (hlegold.trans (by rw [xPars_append]; exact Set.subset_union_left))
+    have hmaxold : maxpar (pre ++ XItem.ded X s :: tail) (rc τ X) ≤ nPars pre := hbr.mp hlegold
+    have hvarsX : ↑(rc₂ τ X).varFinset ⊆ xPars (pre ++ XItem.ded X s :: tail) := by
+      rw [hrc₂X, ← hsplit]
+      exact (hleg₁ _ hXd).2
+    refine ⟨⟨by rw [hrc₂X]; exact (hleg₁ _ hXd).1,
+      (subset_xPars_iff_maxpar_le hvarsX).mpr ?_⟩, ?_⟩
+    · rw [← hsplit] at hmaxold ⊢
+      rw [hrc₂X]
+      exact le_trans (hmax _ hXd) hmaxold
+    · rw [hrc₂X, hfacts₂]
+      exact hded τ X s hit
+  have hsolSo₂ : ∀ (τ : S.Srt) (X : α τ) (M : Term S α τ) (pre tail : XSystem S α ι),
+      Γ = pre ++ XItem.solSo X M :: tail → rc τ X = M.subst rc → rc₂ τ X = M.subst rc₂ := by
+    intro τ X M pre tail hsplit _
+    have hit : XItem.solSo X M ∈ Γ := by
+      rw [hsplit]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    rw [hrec τ X M hit]
+    refine (Term.subst_congr fun q hq => ?_).symm
+    exact hnorec q.1 q.2 fun P hP' =>
+      not_solSo_of_mem_recipeVars hwf hit (Finset.mem_coe.mpr hq) hP'
+  have h := xRunsFrom_transfer hded₂ hsolSo₂ (Δ := Γ) (pre := []) (pre' := []) (tail := [])
+    rfl (by simp) hsat
+  exact h
 
 end Transfer
 
