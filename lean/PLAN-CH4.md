@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-seven files, ~27,600 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-seven files, ~28,100 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -419,11 +419,22 @@ thesis' own terms:
   so its second component may rise by one — the strict first component decides instead, the
   lexicographic order reading it first.
 
-  So seven comparisons are left, and only two need new mathematics: **`Relate`**'s strict third
-  component (the thesis' `R(λ',Σ',tλ) ⊆ R(λ,Σ,tλ) − {(M,t,N,s)}`: the quadruple the step retires is
-  gone, which turns the pointwise `≤` of `rFun` into `<`) and the **`Context`** rules' strict first
-  component (the redex disappears, as in `Narrowing`). `Coalesce`, `Imitate`, `Project` and
-  `Narrowing` are bookkeeping on the pattern the two assembled ones set.
+  **All nine comparisons are now assembled** (`Procedure/Reduce.lean`): `measLe_discard`,
+  `measLe_coalesce`, `measLe_imitate`, `measLe_project`, `measLe_narrowing`, `measLt_constrain`,
+  `measLt_narrowing`, `measLt_relate`, `measLt_context₁`, `measLt_context₂`. Where each rule's strict
+  decrease lives is now on record: the fourth component for `Constrain`, the third for `Relate` — the
+  quadruple it retires, `rFun_lt_of_subset_of_lt` turning the pointwise `≤` into `<` — and the first
+  for `Narrowing` and the two `Context` rules, a redex disappearing. Each lemma's hypotheses are what
+  the completeness proof will have in hand: the assignment absorbing the record (`compSo`, `compFo`),
+  `XLevelsOk`, the two inclusions `lem:rfun` needs, `XTotStratSys` on both systems (which
+  Proposition 4.28 supplies, and which makes the second component free), and for the three rules
+  whose strictness is semantic, the witness the step is guessed from.
+
+  So the measure half of §4.4 is complete. What is left of stage 5 is the other two conclusions of
+  each `lem:comp_*` — the step's existence, which needs §2.2's `exists_mgu` plus deriving each rule's
+  side conditions from the solution-level hypothesis, and `θ,λ' ⊨ Σ'`, the converse direction of
+  §4.2's soundness — and then the progression lemmas `lem:comp_prio` and `lem:comp_std` and
+  Proposition 4.30 itself, by well-founded induction on `>_c` (`wellFounded_measLt`).
 
   Then the other two conclusions of each `lem:comp_*` — the step's existence, which needs §2.2's
   unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
