@@ -90,6 +90,29 @@ theorem itemTerms_neq {υ : S.Srt} (u v : Val S α ι υ) :
         + (Finset.univ.val : Multiset ι).map (fun i => (⟨υ, Val.isubst lv v i⟩ : STerm S α)) := by
   simp [itemTerms, XItem.measVals, Multiset.bind, Multiset.join]
 
+open Classical in
+/-- **Relate changes no term the measure reads.** The value of the constraint it opens is one the
+system already knows and its instance is `R`-reduced — which is the thesis' own hypothesis on the
+rule, `tλ` being in normal form — so the filter drops it, and the equation and the normalisation
+condition it records carry no term at all. -/
+theorem tMulti_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} (hnorm : ∀ i : ι, Normal R (Val.isubst lv t₀ i)) :
+    tMulti R lv (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+      = tMulti R lv Γ := by
+  rw [tMulti_append]
+  have hded : Multiset.filter (fun p => ¬ Normal R p.2)
+      (itemTerms lv (XItem.ded X₀ t₀ : XItem S α ι)) = 0 := by
+    refine Multiset.filter_eq_nil.mpr fun p hp => ?_
+    simp only [itemTerms, XItem.measVals, Multiset.coe_singleton, Multiset.singleton_bind,
+      Multiset.mem_map] at hp
+    obtain ⟨i, -, rfl⟩ := hp
+    exact not_not_intro (hnorm i)
+  have htail : tMulti R lv
+      ([XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] : XSystem S α ι) = 0 := by
+    rw [tMulti_cons, hded, Multiset.zero_add, tMulti_cons, tMulti_cons]
+    simp [itemTerms, XItem.measVals, tMulti, valTerms]
+  rw [htail, add_zero]
+
 /-! ## Narrowing
 
 The one rule among those that record no equation whose first component *decreases*. Every term of
