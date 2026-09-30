@@ -91,6 +91,52 @@ theorem XSatBy.congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 
         ih _ (fun jt hjt => hmem jt (List.mem_cons_of_mem _ hjt)) hrun.2⟩
   exact key Γ [] (fun _ hit => hit) hsat
 
+/-! ## Relate
+
+The rule that opens a fresh second-order variable and records what it is equal to. Its three items
+hold for the assignment extended at that variable: the constraint by the deduction the step was
+guessed from, the equation freely — `Ψ` carries no condition on the assignment, the thesis' relation
+between `θ` and `λ` being a separate clause — and the normalisation condition because the value's
+instance is `R`-reduced.
+-/
+
+/-- **The assignment survives a `Relate` step.** -/
+theorem XSatBy.relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
+    (hrecipe : XRecipe Γ (rc' τ X₀))
+    (hded : XDed (xFacts rc' lv Γ) (rc' τ X₀) (Val.isubst lv t₀))
+    (hnorm : ∀ i : ι, Normal R (Val.isubst lv t₀ i)) (hsat : XSatBy E R weak rc lv Γ) :
+    XSatBy E R weak rc' lv
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+  -- the old items do not notice the new variable
+  have h0 : XSatBy E R weak rc' lv Γ := hsat.congr_rc hagree
+  -- the constraint the step opens, read in any system that contains the old one
+  have hok₁ : ∀ Δ : XSystem S α ι, Γ ⊆ Δ →
+      XItemOk E R weak rc' lv Δ Γ (XItem.ded X₀ t₀ : XItem S α ι) := by
+    intro Δ hsub
+    have hmono : XDed (xFacts rc' lv Δ) (rc' τ X₀) (Val.isubst lv t₀) :=
+      hded.mono (xFacts_mono rc' lv hsub)
+    cases weak with
+    | true => exact ⟨hrecipe, Val.isubst lv t₀, hmono, Val.Eqv.refl _⟩
+    | false => exact ⟨hrecipe, hmono⟩
+  -- and the three items go in one at a time
+  have h1 : XSatBy E R weak rc' lv (Γ ++ [XItem.ded X₀ t₀]) := by
+    have := XSatBy.insert_one (Γ₁ := Γ) (Γ₂ := []) (it := XItem.ded X₀ t₀)
+      (hok₁ _ (by simp)) (by simpa using h0)
+    simpa using this
+  have h2 : XSatBy E R weak rc' lv
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀]) := by
+    have := XSatBy.insert_one (Γ₁ := Γ ++ [XItem.ded X₀ t₀]) (Γ₂ := [])
+      (it := (XItem.eqn [] (Term.var X₀) M₀ : XItem S α ι)) trivial (by simpa using h1)
+    simpa using this
+  have := XSatBy.insert_one
+    (Γ₁ := Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀]) (Γ₂ := [])
+    (it := (XItem.norm t₀ : XItem S α ι)) ?_ (by simpa using h2)
+  · simpa using this
+  · cases weak with
+    | true => exact trivial
+    | false => exact hnorm
+
 end Survive
 
 end Procedure
