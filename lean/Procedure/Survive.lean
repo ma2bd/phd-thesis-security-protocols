@@ -24,27 +24,25 @@ section Survive
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} {E R : Rules S α} {weak : Bool}
   {rc rc' ρ : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **The facts a system offers are unchanged by a record the assignment absorbs.** -/
-theorem xFacts_xSubstSo (hrc : compSo ρ rc = rc) (Γ : XSystem S α ι) :
-    xFacts rc lv (xSubstSo ρ Γ) = xFacts rc lv Γ := by
-  have hitem : ∀ it : XItem S α ι,
-      XItem.fact rc lv (XItem.substSo ρ it) = XItem.fact rc lv it := by
-    intro it
-    cases it with
-    | know M t => rw [XItem.substSo, XItem.fact, XItem.fact, subst_subst_of_compSo hrc]
-    | _ => rfl
-  ext F
-  constructor
-  · intro hF
-    obtain ⟨jt, hjt, hfact⟩ := List.mem_map.mp hF
-    obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
-    exact List.mem_map.mpr ⟨it, hit, (hitem it) ▸ hfact⟩
-  · intro hF
-    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
-    exact List.mem_map.mpr ⟨XItem.substSo ρ it, List.mem_map.mpr ⟨it, hit, rfl⟩,
-      (hitem it).symm ▸ hfact⟩
+/-! ## Substituting the recipes
+
+The rules that resolve a second-order variable apply their record to the whole system. If the
+assignment *absorbs* the record — the thesis' `σ'λ' = λ'` — then every recipe's instance is what it
+was, so satisfaction survives; that is `XSatBy_substSo` of `Procedure/Extended.lean`, an
+equivalence, and §4.2 read it in the other direction. All that is missing here is the bridge
+between the two ways the condition is written: `SoClosed`, as that file states it, and
+`compSo ρ rc = rc`, as §4.4's toolkit carries it. -/
+theorem soClosed_of_compSo (hrc : compSo ρ rc = rc) : SoClosed ρ rc :=
+  fun τ y => congrFun (congrFun hrc τ) y
+
+/-- **Items that offer no fact change none.** -/
+theorem xFacts_insert_of_fact_none {Δ : XSystem S α ι}
+    (hΔ : ∀ it ∈ Δ, XItem.fact rc lv it = none) (Γ₁ Γ₂ : XSystem S α ι) :
+    xFacts rc lv (Γ₁ ++ Δ ++ Γ₂) = xFacts rc lv (Γ₁ ++ Γ₂) := by
+  rw [xFacts_append, xFacts_append, xFacts_append, xFacts_eq_empty rc lv hΔ, Set.union_empty]
 
 variable [DecidableEq (Sigma α)]
+
 
 /-- **The facts a system offers read the recipes only at the variables it mentions.** -/
 theorem xFacts_congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) :
@@ -153,57 +151,16 @@ theorem XSatBy.insert_block {Γ₁ Γ₂ Δ : XSystem S α ι}
   simp only [List.nil_append, xPars_append]
   exact Set.subset_union_left
 
-/-! ## Substituting the recipes
-
-The rules that resolve a second-order variable apply their record to the whole system. If the
-assignment *absorbs* the record — `compSo ρ rc = rc`, the thesis' `σ'λ' = λ'` — then every recipe's
-instance is what it was, so satisfaction survives. This is the completeness counterpart of §4.2's
-reading of those rules.
--/
-
-/-- **And so is an item's condition.** -/
-theorem XItemOk.substSo (hrc : compSo ρ rc = rc) {Γ pre : XSystem S α ι} {it : XItem S α ι}
-    (hok : XItemOk E R weak rc lv Γ pre it) :
-    XItemOk E R weak rc lv (xSubstSo ρ Γ) (xSubstSo ρ pre) (XItem.substSo ρ it) := by
-  have hfacts : xFacts rc lv (xSubstSo ρ Γ) = xFacts rc lv Γ := xFacts_xSubstSo hrc Γ
-  cases it with
-  | ded X t =>
-    simp only [XItem.substSo, XItemOk] at hok ⊢
-    refine ⟨?_, ?_⟩
-    · change RecipeIn (xPars (xSubstSo ρ pre)) (rc _ X)
-      rw [xPars_substSo]
-      exact hok.1
-    · rw [hfacts]
-      exact hok.2
-  | solSo X M =>
-    simp only [XItem.substSo, XItemOk] at hok ⊢
-    rw [subst_subst_of_compSo hrc]
-    exact hok
-  | pub w t => exact trivial
-  | know M t => exact trivial
-  | eqn Zs M N => exact trivial
-  | eq u v => exact hok
-  | neq u v => exact hok
-  | norm t => exact hok
-  | solFo x t => exact hok
-
-/-- **So satisfaction survives the record.** -/
-theorem XSatBy.substSo (hrc : compSo ρ rc = rc) {Γ : XSystem S α ι}
-    (hsat : XSatBy E R weak rc lv Γ) : XSatBy E R weak rc lv (xSubstSo ρ Γ) := by
-  have key : ∀ Δ pre : XSystem S α ι, XRunsFrom E R weak rc lv Γ pre Δ →
-      XRunsFrom E R weak rc lv (xSubstSo ρ Γ) (xSubstSo ρ pre) (xSubstSo ρ Δ) := by
-    intro Δ
-    induction Δ with
-    | nil => intro _ _; exact trivial
-    | cons it rest ih =>
-      intro pre hrun
-      refine ⟨XItemOk.substSo hrc hrun.1, ?_⟩
-      have h2 := ih (pre ++ [it]) hrun.2
-      have hmap : xSubstSo ρ (pre ++ [it]) = xSubstSo ρ pre ++ [XItem.substSo ρ it] := by
-        rw [xSubstSo, xSubstSo, List.map_append, List.map_cons, List.map_nil]
-      rw [hmap] at h2
-      exact h2
-  exact key Γ [] hsat
+/-- **A block whose items all hold at the prefix it starts from runs.** Reading an item further
+along only offers more parameters, so nothing has to be said about what the block itself publishes —
+unlike `XRunsFrom.ok_of_mem_of_noPars`, which goes the other way. -/
+theorem XRunsFrom.of_forall_mem {Γ : XSystem S α ι} :
+    ∀ {pre Δ : XSystem S α ι}, (∀ it ∈ Δ, XItemOk E R weak rc lv Γ pre it) →
+      XRunsFrom E R weak rc lv Γ pre Δ
+  | _, [], _ => trivial
+  | _, _ :: _, h => ⟨h _ (List.mem_cons_self ..), XRunsFrom.of_forall_mem fun jt hjt =>
+      XItemOk.mono_pre (by rw [xPars_append]; exact Set.subset_union_left)
+        (h jt (List.mem_cons_of_mem _ hjt))⟩
 
 /-! ## Relate
 
@@ -250,6 +207,74 @@ theorem XSatBy.relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ :
   · cases weak with
     | true => exact trivial
     | false => exact hnorm
+
+/-! ## Imitate
+
+The rule that lets the attacker apply a public symbol. Its `λ'` sends the fresh `Xᵢ` to the recipes
+the old `λ(X)` was built from — the hypothesis `λ'(X) = f(λ'(X₁),…,λ'(Xₙ))`, which is at once what
+the record asks of the assignment and what makes the new constraints add up to the old one — and
+keeps `λ` elsewhere. So the old items do not notice, the record is absorbed, and what is left is the
+new constraints' own conditions, read at the position the old constraint stood in.
+-/
+
+/-- **The assignment survives an `Imitate` step.** -/
+theorem XSatBy.imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    (hf : S.resSort f = τ) {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hagree : ∀ p ∈ xVars (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂),
+      rc' p.1 p.2 = rc p.1 p.2)
+    (hX : rc' τ X = .app f hf fun i => rc' _ (Xs i))
+    (hnew : ∀ i, XItemOk E R weak rc' lv
+      (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) Γ₁
+      (XItem.ded (Xs i) (ts i)))
+    (hsat : XSatBy E R weak rc lv
+      (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) :
+    XSatBy E R weak rc' lv (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)) := by
+  set N : Term S α τ := .app f hf fun i => .var (Xs i) with hN
+  set D : XSystem S α ι := List.ofFn fun i => XItem.ded (Xs i) (ts i) with hD
+  -- the record is absorbed: that is the hypothesis on `λ'(X)`
+  have hsc : SoClosed (oneSubst X N) rc' := by
+    refine soClosed_oneSubst ?_
+    rw [hX, hN, Term.subst_app]
+    exact congrArg _ (funext fun i => (Term.subst_var ..).symm)
+  rw [XSatBy_substSo hsc]
+  -- the facts are those of the two blocks the step does not touch
+  have hfnone : ∀ it : XItem S α ι, XItem.fact rc' lv it = none →
+      xFacts rc' lv (Γ₁ ++ it :: Γ₂) = xFacts rc' lv (Γ₁ ++ Γ₂) := by
+    intro it hit
+    have h := xFacts_insert_of_fact_none (Δ := [it]) (by simpa using hit) Γ₁ Γ₂
+    simpa using h
+  have hold : xFacts rc' lv (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
+      = xFacts rc' lv (Γ₁ ++ Γ₂) := hfnone _ rfl
+  have hmid : xFacts rc' lv (Γ₁ ++ XItem.solSo X N :: Γ₂) = xFacts rc' lv (Γ₁ ++ Γ₂) :=
+    hfnone _ rfl
+  have hnewf : xFacts rc' lv (Γ₁ ++ D ++ XItem.solSo X N :: Γ₂) = xFacts rc' lv (Γ₁ ++ Γ₂) := by
+    have h1 : (Γ₁ ++ D ++ XItem.solSo X N :: Γ₂ : XSystem S α ι)
+        = Γ₁ ++ (D ++ [XItem.solSo X N]) ++ Γ₂ := by simp
+    rw [h1]
+    refine xFacts_insert_of_fact_none (fun it hit => ?_) Γ₁ Γ₂
+    rcases List.mem_append.mp hit with hit | hit
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+      rfl
+    · rw [List.mem_singleton.mp hit]
+      rfl
+  -- the old items do not notice the fresh variables
+  have h0 : XSatBy E R weak rc' lv
+      (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) := hsat.congr_rc hagree
+  -- the constraint becomes the record it is resolved by
+  have h1 : XSatBy E R weak rc' lv (Γ₁ ++ XItem.solSo X N :: Γ₂) := by
+    refine XSatBy.replace (it := XItem.ded X fun j => .app f hf fun i => ts i j) rfl ?_
+      (hold.trans hmid.symm).subset h0
+    change rc' τ X = N.subst rc'
+    rw [hX, hN, Term.subst_app]
+    exact congrArg _ (funext fun i => (Term.subst_var ..).symm)
+  -- and the fresh constraints go in, each read where the old one stood
+  refine XSatBy.insert_block (Γ₁ := Γ₁) (Γ₂ := XItem.solSo X N :: Γ₂) (Δ := D) ?_ h1
+  refine XRunsFrom.of_forall_mem fun it hit => ?_
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+  exact (hnew i).mono_facts (hold.trans hnewf.symm).subset
 
 end Survive
 
