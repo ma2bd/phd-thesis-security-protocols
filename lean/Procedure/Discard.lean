@@ -664,6 +664,91 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
       (pre' := [] ++ Γ₁ ++ [XItem.eqn [] N M₀]) (tail := []) ?_ (by simp) hsat.2.2
     simp [xPars_append, hp₁, hp₂]
 
+/-! ## The measure, read at the assignment the step leaves
+
+`Procedure/Reduce.lean` compares the measure for an assignment that does not move, which is what the
+other priority rules have. `Discard`'s does move, and the third component is the one that notices:
+`lem:rfun` in its general form (`rFun_le_of_step'`) takes exactly the three conclusions Lemma 4.18
+gives — the two assignments related by the recorded equation, the new one needing no more
+parameters, and it having moved only where the equation reaches.
+-/
+
+section Meas
+
+variable [Fintype ι]
+
+/-- **`Discard` does not raise the measure, read at the assignment it leaves.** -/
+theorem measLe_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} {rc' : Subst S α α}
+    (hfin : RFinite (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv)
+    (hfin' : RFinite (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv)
+    (hFvars : ∀ q ∈ xFactsStrat (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂), ↑(q.2.1).varFinset
+      ⊆ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) ∪ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+      SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+    (hpars : RcOk rc (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hpars' : RcOk rc' (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hwf : ∀ p ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂),
+      maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) p)
+    (hwf' : ∀ p ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂),
+      maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc' p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) p)
+    (hNM : maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (N.subst rc)
+      ≤ maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (M₀.subst rc))
+    (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' ([XItem.eqn [] N M₀] : XSystem S α ι))
+      (rc' p.1 p.2) (rc p.1 p.2))
+    (hmaxpar : ∀ p : Sigma α, maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc' p.1 p.2)
+      ≤ maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2))
+    (hchange : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+      (⟨τ₀, M₀.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc p.1 p.2).subterms) :
+    MeasLe R (measOf R rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
+      (measOf R rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) := by
+  classical
+  have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M₀ t₀)
+    (it' := (XItem.eqn [] N M₀ : XItem S α ι)) rfl rfl
+  have hpar : ∀ q : Sigma α, parLevel (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) q
+      = parLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) q :=
+    fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ h => h.1) hf) q
+  have hdedlev : ∀ q : Sigma α, dedLevel (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) q
+      = dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) q := fun q => dedLevel_forall₂ hf q
+  refine measLe_of_components (MultiLe.of_le tMulti_le_discard)
+    (sCount_replace_le hpar hdedlev trivial) ?_ (le_of_eq (cCount_replace rfl))
+  refine rFun_le_of_step' (ρ := Term.idSubst) (μ := Term.idSubst)
+    (Ψ₀ := ([XItem.eqn [] N M₀] : XSystem S α ι)) xLevelsOk_discard hfin hfin' rfl
+    (fun u => by rw [isubst_diag_id]) heqv hmaxpar ?_ havoid hFvars hpars hwf hpars' hwf' ?_ ?_
+  · -- the assignment has moved only where the recorded equation reaches
+    intro p hne
+    have h2 : maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (M₀.subst rc)
+        ≤ maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2) :=
+      maxpar_le_of_mem_subterms (hchange p hne)
+    rw [xSubstSo, List.map_cons, List.map_nil, maxparEqns_cons, maxparEqns_nil, XItem.substSo,
+      XItem.maxparEqn]
+    omega
+  · -- the rules of the new system are the rules of the old one
+    rw [xFactsSubst₂_id]
+    rintro q ⟨it, hit, hstrat, hfact⟩
+    refine ⟨it, ?_, (xItem_totStratOk_congr hpar hdedlev it).mp hstrat, hfact⟩
+    rcases List.mem_append.mp hit with hj | hj
+    · exact List.mem_append_left _ hj
+    rcases List.mem_cons.mp hj with rfl | hj
+    · exact absurd hfact (by simp [XItem.fact])
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+  · -- and its equations include the old ones and the one the step records
+    intro Zs υ A B hmem
+    rw [xSubstSo_id] at hmem
+    rcases List.mem_append.mp hmem with hj | hj
+    · rw [List.mem_singleton.mp hj]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    · rcases List.mem_append.mp hj with hk | hk
+      · exact List.mem_append_left _ hk
+      rcases List.mem_cons.mp hk with heq | hk
+      · exact absurd heq (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
+
+end Meas
+
 end Main
 
 end Procedure
