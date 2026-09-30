@@ -1128,7 +1128,7 @@ algorithm "ne crée jamais de variables" in both halves: the support *and the im
 variables of the problem, the image half being a property of the algorithm and not of most general
 unifiers in general (finding 52) — and **Lemma 4.7**, that idempotence survives
 composition. A unifier can always be taken with finite support, by restriction, which is all the
-records of `σ` need. The `Procedure` library (thirty-eight files, ~33,300 lines) carries
+records of `σ` need. The `Procedure` library (thirty-eight files, ~33,700 lines) carries
 §4.1.1, **all ten rules** of §4.1.2, §4.2 in full, the invariants of §4.3.1, §4.3.3 — in both its
 positional and its **sharp** reading — §4.3.4, and **§4.3.5 in full**: Lemmas 4.23 and 4.24, the two
 conclusions of Corollaries 4.25 to 4.27, and **Propositions 4.28 and 4.29** both rule by rule and
