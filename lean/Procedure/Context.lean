@@ -494,6 +494,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     (hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ) :
     ∃ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ ∧
       XSatBy E R false rc'' lv'' Γ ∧
+      (∀ (τ : S.Srt) (y : α τ), (∀ X : α τ, XItem.ded X (fun _ => Term.var y) ∉ Γ) →
+        lv'' τ y = lv₀ τ y) ∧
       ∀ (τ : S.Srt) (y : α τ) (i : ι),
         Relation.ReflTransGen (Step R) (lv₁ τ y i) (lv'' τ y i) := by
   classical
@@ -621,8 +623,133 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
   obtain ⟨rc₂, -, -, hrcok₂, hsat₂⟩ :=
     exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') hwf hsat hRE hres hredsys
       hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p)
-  exact ⟨rc₂, lv', hrcok₂, hsat₂, hred'⟩
+  exact ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred'⟩
 
 end Assignment
+
+/-! ## `Context-2`'s lemma
+
+The thesis' lemma for the rule that learns no new rule: the step applies, the assignment survives
+it, and the measure drops. The assignment is `exists_xSatBy_context`'s — what is assumed here is
+what that lemma returns, in the style of the other per-rule lemmas, plus the step's own premises. -/
+
+section Rule
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
+
+/-- **The thesis' `Context-2` lemma**, given the assignment the step moves to: the step applies, the
+moved assignment satisfies the system it produces, and the measure drops on its first component —
+the values having reduced, strictly at the constraint the step was guessed from. -/
+theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+    (ctx' : Term S (Hole S α) τ₀) (hpub' : PubTerm ctx')
+    (hinst' : ctx'.subst (fun _ m => m) = r)
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (rcp : Subst S (Hole S α) α) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hYfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    {xs : List (Sigma α)}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    -- the assignment the step moves to, which `exists_xSatBy_context` builds
+    {rc₂ rc₃ : Subst S α α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂))
+    (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₃ p.1 p.2 = rc₂ p.1 p.2)
+    (hlv' : compFo μ lv' = lv')
+    (hys : ∀ q ∈ d.ys, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
+      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+    (hls : ∀ q ∈ d.ls, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
+      (XItem.norm (fun _ => q.2) : XItem S α ι))
+    (hysnorm : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun ν z => lv' ν z i))
+    (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
+    XMainStep R (Γ₁ ++ Γ₂)
+        (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
+      XSatBy E R false rc₃ lv'
+        (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
+      MeasLt R
+        (measOf R rc₃ lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+        (measOf R rc lv (Γ₁ ++ Γ₂)) :=
+  ⟨XMainStep.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hYfresh hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+    XSatBy.context₂ xs hagree hlv' hμ hys hls hsat₂,
+    measLt_context₂ d hlv' hysnorm hstrict⟩
+
+/-- **And the thesis' `Context-1` lemma**, the same with the rule the step derives: its right-hand
+side is a subterm of one of the `lᵢ` — or closed and reduced — so the attacker cannot build the
+reduct otherwise, and the step hands it the rule `M' ⊩ r` that does. What is assumed of the
+assignment is again what `exists_xSatBy_context` returns. -/
+theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+    (hrsub : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
+      (r.varFinset = ∅ ∧ Normal R r))
+    (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hYfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
+    (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
+    {xs : List (Sigma α)}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    {rc₂ rc₃ : Subst S α α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂))
+    (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₃ p.1 p.2 = rc₂ p.1 p.2)
+    (hlv' : compFo μ lv' = lv')
+    (hys : ∀ q ∈ d.ys, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
+      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+    (hls : ∀ q ∈ d.ls, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
+      (XItem.norm (fun _ => q.2) : XItem S α ι))
+    (hysnorm : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun ν z => lv' ν z i))
+    (hrnorm : ∀ i : ι, Normal R (r.subst fun ν z => lv' ν z i))
+    (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
+    XMainStep R (Γ₁ ++ Γ₂)
+        (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) ∧
+      XSatBy E R false rc₃ lv'
+        (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) ∧
+      MeasLt R
+        (measOf R rc₃ lv'
+          (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+        (measOf R rc lv (Γ₁ ++ Γ₂)) :=
+  ⟨XMainStep.context₁ hR d hproper hrsub rcp rcp' zc Ys hrules hYfresh hsame hzpub hzc hzfix
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+    XSatBy.context₁ xs hagree hlv' hμ hys hls hsat₂,
+    measLt_context₁ d hlv' hysnorm hrnorm hstrict⟩
+
+end Rule
 
 end Procedure
