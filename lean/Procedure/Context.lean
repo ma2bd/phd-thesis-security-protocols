@@ -670,7 +670,7 @@ theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
       ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
     -- the assignment the step moves to, which `exists_xSatBy_context` builds
     {rc₂ rc₃ : Subst S α α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂))
+    (hrc₂ : RcOk rc₂ (Γ₁ ++ Γ₂)) (hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂))
     (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₃ p.1 p.2 = rc₂ p.1 p.2)
     (hlv' : compFo μ lv' = lv')
     (hys : ∀ q ∈ d.ys, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
@@ -681,15 +681,20 @@ theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
     (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
     XMainStep R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
+      RcOk rc₃ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
       XSatBy E R false rc₃ lv'
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
       MeasLt R
         (measOf R rc₃ lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
-        (measOf R rc lv (Γ₁ ++ Γ₂)) :=
-  ⟨XMainStep.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hYfresh hunif hμ hsupp
-      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+        (measOf R rc lv (Γ₁ ++ Γ₂)) := by
+  refine ⟨XMainStep.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hYfresh hunif hμ
+      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars, fun p hp => ?_,
     XSatBy.context₂ xs hagree hlv' hμ hys hls hsat₂,
     measLt_context₂ d hlv' hysnorm hstrict⟩
+  -- the step publishes nothing, so the parameters are the old ones and the extension misses them
+  rw [xPars_insert_substFo (par_eq_none_of_mem_block₂ d)] at hp
+  rw [hagree p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hp)))]
+  exact hrc₂ p hp
 
 /-- **And the thesis' `Context-1` lemma**, the same with the rule the step derives: its right-hand
 side is a subterm of one of the `lᵢ` — or closed and reduced — so the attacker cannot build the
@@ -727,7 +732,7 @@ theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
     (hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
       ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
     {rc₂ rc₃ : Subst S α α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂))
+    (hrc₂ : RcOk rc₂ (Γ₁ ++ Γ₂)) (hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂))
     (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₃ p.1 p.2 = rc₂ p.1 p.2)
     (hlv' : compFo μ lv' = lv')
     (hys : ∀ q ∈ d.ys, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
@@ -739,16 +744,20 @@ theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
     (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
     XMainStep R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) ∧
+      RcOk rc₃ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) ∧
       XSatBy E R false rc₃ lv'
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) ∧
       MeasLt R
         (measOf R rc₃ lv'
           (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
-        (measOf R rc lv (Γ₁ ++ Γ₂)) :=
-  ⟨XMainStep.context₁ hR d hproper hrsub rcp rcp' zc Ys hrules hYfresh hsame hzpub hzc hzfix
-      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
-    XSatBy.context₁ xs hagree hlv' hμ hys hls hsat₂,
+        (measOf R rc lv (Γ₁ ++ Γ₂)) := by
+  refine ⟨XMainStep.context₁ hR d hproper hrsub rcp rcp' zc Ys hrules hYfresh hsame hzpub hzc
+      hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+    fun p hp => ?_, XSatBy.context₁ xs hagree hlv' hμ hys hls hsat₂,
     measLt_context₁ d hlv' hysnorm hrnorm hstrict⟩
+  rw [xPars_insert_substFo (par_eq_none_of_mem_block₁ d)] at hp
+  rw [hagree p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hp)))]
+  exact hrc₂ p hp
 
 end Rule
 
