@@ -1442,7 +1442,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    of it — so that hypothesis, too, is now discharged rather than assumed wherever the unifier comes
    from the bridge. And since the two `Context` rules unify a whole *list* of value pairs at once,
    the bridge has a list version with the same conclusions read against the union of the pairs'
-   variables (`exists_unifier_of_isubst_eqs`), which is their premise `hunif` exactly.
+   variables (`exists_unifier_of_isubst_eqs`), which is their premise `hunif` exactly — and whose
+   absorption clause is stated for **any** assignment that identifies the pairs, not just the one at
+   hand, because the assignment the step moves to is not the one the unifier was taken of. (It
+   identifies them all the same: the values it unifies are the environment rules', which are
+   `R`-reduced, so a reducing assignment leaves their instances where they are.)
 
 54. **The two `Context` rules' `λ'` is a chain of four constructions, and three of them are already
    built.** This is the last per-rule gap, and reading the thesis' proof

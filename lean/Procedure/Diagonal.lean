@@ -172,7 +172,8 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, ∃ e ∈ es,
         q ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧
-      compFo μ lv = lv := by
+      ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+        (∀ e ∈ es, Val.isubst lv₂ e.2.1 = Val.isubst lv₂ e.2.2) → compFo μ lv₂ = lv₂ := by
   classical
   set i₀ := Classical.arbitrary ι with hi₀
   set eqs : List (Rule S α) := es.map (fun e => ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩) with heqs
@@ -203,7 +204,7 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
     fun e he => (isubst_diag_eq_iff i₀).mpr (hm.unifies ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩
       (by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩)),
     fun p hp => ?_, fun p hp => ?_, Finset.nodup_toList _, fun p hp q hq => ?_,
-    fun p hp q hq => ?_, compFo_of_mgu hm fun i => ?_⟩
+    fun p hp q hq => ?_, fun lv₂ heq₂ => compFo_of_mgu hm fun i e he => ?_⟩
   · by_cases hpv : p ∈ eqnVars eqs
     · by_contra hc
       exact hp (Finset.mem_toList.mpr (Finset.mem_filter.mpr ⟨hpv, hc⟩))
@@ -214,11 +215,15 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
     obtain ⟨-, hqne⟩ := Finset.mem_filter.mp (Finset.mem_toList.mp hcq)
     exact hqne (Term.eq_var_of_subst_eq_self (hm.idempotent p.1 p.2) q hq)
   · exact (hvars q).mp (himg p (Finset.mem_filter.mp (Finset.mem_toList.mp hp)).1 q hq)
-  · have : (fun (υ : S.Srt) (z : α υ) => lv υ z i) = fun υ z => lv υ z i₀ := by
-      funext υ z
-      rw [Subsingleton.elim i i₀]
-    rw [this]
-    exact hunif
+  · -- and every assignment that identifies the pairs absorbs the most general unifier
+    rw [heqs] at he
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    have h1 := congrFun (heq₂ e' he') i
+    rw [Val.isubst, Val.isubst] at h1
+    change Term.subst (fun υ z => lv₂ υ z i) (e'.2.1 i₀)
+      = Term.subst (fun υ z => lv₂ υ z i) (e'.2.2 i₀)
+    rw [val_apply_eq e'.2.1 i₀ i, val_apply_eq e'.2.2 i₀ i]
+    exact h1
 
 end Diagonal
 
