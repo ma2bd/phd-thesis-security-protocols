@@ -580,6 +580,34 @@ end Context
 
 end Reduce
 
+/-! ## The witness a `Narrowing` step gives -/
+
+section Witness
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} {R : Rules S α}
+  {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {ρ₀ : ElemRepl S α}
+
+/-- **The witness of the strict decrease**: at the component where the redex occurs, what the step
+leaves is a *different* term — a strict reduction cannot come back — and what it replaces was
+reducible, there being a step out of it. So the hypothesis the strict comparisons ask for is read
+off the one fact that `Narrowing` is guessed from: the redex occurs in the value. -/
+theorem exists_wit_of_hasMatch (hsub : SubtermProperty R)
+    (hkey : ∀ i : ι, Relation.TransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i)) {i₀ : ι}
+    (hm : HasMatch (∅ : Rules S α) ρ₀ (u i₀)) :
+    ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i) := by
+  have h1 : Relation.TransGen (Step R) (Val.isubst lv u i₀) (Val.isubst lv' u' i₀) :=
+    transGen_of_replaces hkey hred hrep hm
+  refine ⟨i₀, ne_of_transGen hsub h1, fun hn => ?_⟩
+  obtain ⟨c, hstep, -⟩ := Relation.TransGen.head'_iff.mp h1
+  exact absurd hstep (hn c)
+
+end Witness
+
 /-! ## The measure comparison, rule by rule
 
 With the first component in hand and the other three read off the shared layer, a rule's comparison

@@ -173,6 +173,14 @@ theorem muSize_lt_of_belowLt (hsub : SubtermProperty R) {q p : STerm S α} (h : 
     · exact Or.inl hlt
     · exact Or.inr ⟨heq, Term.size_lt_of_isProperSubterm hst⟩
 
+/-- **A strict reduction changes the term**: the pair drops, so the two cannot be equal. This is
+what turns a reduction "in some steps" into the strict inequality the multiset order asks for. -/
+theorem ne_of_transGen (hsub : SubtermProperty R) {τ : S.Srt} {a b : Term S α τ}
+    (h : Relation.TransGen (Step R) a b) : b ≠ a := by
+  rintro rfl
+  exact absurd (muSize_lt_of_belowLt hsub
+    (Or.inl ⟨b, h, Term.self_mem_subterms b⟩ : BelowLt R ⟨τ, b⟩ ⟨τ, b⟩)) (lt_irrefl _)
+
 /-- **So the strict part of the thesis' preorder is well founded.** -/
 theorem wellFounded_belowLt (hsub : SubtermProperty R) : WellFounded (BelowLt R) :=
   Subrelation.wf (fun h => muSize_lt_of_belowLt hsub h)

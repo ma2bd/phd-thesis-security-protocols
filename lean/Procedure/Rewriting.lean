@@ -308,6 +308,40 @@ theorem reflTransGen_synReplaces' [DecidableEq (Sigma α)] {R : Rules S α} {ρ 
     rw [Term.varFinset_app, Finset.mem_biUnion]
     exact ⟨i, Finset.mem_univ i, hp⟩
 
+/-- **A replacement that fires is a *strict* reduction.** The occurrence it replaces is rewritten,
+and what the replacement does elsewhere only adds steps. This is the witness `Narrowing`'s measure
+decrease needs: the multiset order drops when a reducible term is replaced by a *different* term
+below it, and "different" is exactly what a reduction in *some* steps does not give. -/
+theorem transGen_synReplaces {R : Rules S α} {ρ : ElemRepl S α} {σ : Subst S α α}
+    (hkey : Relation.TransGen (Step R) ((Term.app ρ.head rfl ρ.args).subst σ)
+      (ρ.target.subst σ)) {τ : S.Srt} {t u : Term S α τ} (h : SynReplaces ρ t u) :
+    HasMatch (∅ : Rules S α) ρ t → Relation.TransGen (Step R) (t.subst σ) (u.subst σ) := by
+  induction h with
+  | var x => exact fun hm => absurd hm HasMatch.var_inv
+  | @hit υ s hτ hm =>
+    cases hτ
+    obtain ⟨hτ', ws, rfl, hall⟩ := hm
+    have hws : ws = ρ.args := funext fun i => conv_empty_iff.mp (hall i)
+    subst hws
+    exact fun _ => hkey
+  | @miss υ f hf ts us hmiss hall ih =>
+    classical
+    intro hm
+    rcases HasMatch.app_inv hm with hc | ⟨i, hi⟩
+    · exact absurd hc hmiss
+    -- the argument the replacement fires in takes a step, the others only follow
+    simp only [Term.subst_app]
+    refine Relation.TransGen.trans_left
+      (b := Term.app f hf (Function.update (fun j => (ts j).subst σ) i ((us i).subst σ))) ?_
+      (Step.reflTransGen_congr_all fun j => ?_)
+    · have h1 := Step.transGen_congr_update hf (fun j => (ts j).subst σ) i (ih i hi)
+      rwa [Function.update_eq_self] at h1
+    · by_cases hji : j = i
+      · subst hji
+        rw [Function.update_self]
+      · rw [Function.update_of_ne hji]
+        exact reflTransGen_synReplaces hkey.to_reflTransGen (hall j)
+
 end Reduce
 
 /-- **Substituting constants the rules do not mention keeps a term normal.** This is the line

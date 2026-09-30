@@ -422,6 +422,22 @@ theorem reflTransGen_of_replaces {R : Rules S α} {lv' : ∀ τ : S.Srt, α τ �
   exact (Step.reflTransGen_subst_of_varFinset (t i) fun q _ => hlv q.1 q.2 i).trans
     (reflTransGen_synReplaces (hkey i) (h i))
 
+/-- **And it is a *strict* reduction where the replacement fires**: the occurrence it replaces is
+rewritten. This is the witness the measure's first component needs of a `Narrowing` step. -/
+theorem transGen_of_replaces {R : Rules S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hkey : ∀ i : ι, Relation.TransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv' υ z i)
+      (ρ.target.subst fun υ z => lv' υ z i))
+    (hlv : ∀ (τ : S.Srt) (y : α τ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
+    {τ : S.Srt} {t t' : Val S α ι τ} (h : ∀ i, SynReplaces ρ (t i) (t' i)) {i : ι}
+    (hm : HasMatch (∅ : Rules S α) ρ (t i)) :
+    Relation.TransGen (Step R) (Val.isubst lv t i) (Val.isubst lv' t' i) := by
+  classical
+  exact Relation.TransGen.trans_right
+    (Step.reflTransGen_subst_of_varFinset (t i) fun q _ => hlv q.1 q.2 i)
+    (transGen_synReplaces (hkey i) (h i) hm)
+
 /-- **And an assignment that moves by reduction moves every value by reduction.** -/
 theorem reflTransGen_isubst {R : Rules S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
     (hlv : ∀ (τ : S.Srt) (y : α τ) (i : ι),
