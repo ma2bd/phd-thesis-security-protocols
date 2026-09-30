@@ -589,8 +589,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 /-- **And what a substituted item offers is the image of what it offered**: the recipes take `ρ` and
 the values take `μ`, which is what `xFactsSubst₂` does to a fact. A parameter's recipe is untouched,
 `ρ` fixing the parameters. -/
-theorem fact_substFo_substSo {Γ : XSystem S α ι} {ρ μ : Subst S α α}
-    (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2) {it : XItem S α ι} (hit : it ∈ Γ)
+theorem fact_substFo_substSo {Δ : XSystem S α ι} {ρ μ : Subst S α α}
+    (hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2) {it : XItem S α ι} (hit : it ∈ Δ)
     {q : XFact S α ι}
     (hq : XItem.fact Term.idSubst (dsubstVars S α ι)
       (XItem.substFo μ (XItem.substSo ρ it)) = some q) :
@@ -605,6 +605,19 @@ theorem fact_substFo_substSo {Γ : XSystem S α ι} {ρ μ : Subst S α α}
     refine ⟨⟨τ, M, t⟩, by simp [XItem.fact], ?_⟩
     simpa [XItem.substSo, XItem.substFo, XItem.fact] using hq.symm
   | _ => exact absurd hq (by simp [XItem.substSo, XItem.substFo, XItem.fact])
+
+/-- **And the equations it keeps**: an equation of the old system, read under the substitution of
+the recipes, is one of the new system's as soon as the item it comes from is still there. -/
+theorem eqn_mem_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
+    (h : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → (XItem.eqn Zs A B : XItem S α ι) ∈ Δ)
+    {Zs : List (Sigma α)} {υ : S.Srt} {A B : Term S α υ}
+    (hmem : (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ Γ) :
+    (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstFo μ (xSubstSo ρ Δ) ++ E := by
+  obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+  exact List.mem_append_left _ (List.mem_map.mpr
+    ⟨XItem.substSo ρ (XItem.eqn Zs A₁ B₁),
+      List.mem_map.mpr ⟨_, h Zs υ A₁ B₁ hmem₁, rfl⟩, rfl⟩)
 
 end Image
 
@@ -628,6 +641,24 @@ theorem xFactsStrat_subset_of_totStratSys {Γ Γ' : XSystem S α ι} {ρ μ : Su
   rintro q ⟨jt, hjt, -, hq⟩
   obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hq
   exact ⟨p, ⟨it, hit, hstrat it hit, hp⟩, rfl⟩
+
+/-- **The inclusion `lem:rfun` asks for, for a rule that substitutes and inserts.** The new system
+is the old one's items — some of them replaced by items that offer no environment rule — read under
+the two substitutions, followed by a block that offers none either. -/
+theorem xFactsStrat_subset_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
+    (hstrat : XTotStratSys Γ) (hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2)
+    (hΔ : ∀ it ∈ Δ, (∃ q : XFact S α ι,
+      XItem.fact Term.idSubst (dsubstVars S α ι) it = some q) → it ∈ Γ)
+    (hE : ∀ jt ∈ E, XItem.fact Term.idSubst (dsubstVars S α ι) jt = none) :
+    xFactsStrat (xSubstFo μ (xSubstSo ρ Δ) ++ E) ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ) := by
+  refine xFactsStrat_subset_of_totStratSys hstrat fun jt hjt q hq => ?_
+  rcases List.mem_append.mp hjt with hjt' | hjt'
+  · obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hjt'
+    obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hit₀
+    obtain ⟨p, hp, hqp⟩ := fact_substFo_substSo hpars hit hq
+    exact ⟨it, hΔ it hit ⟨p, hp⟩, p, hp, hqp⟩
+  · rw [hE jt hjt'] at hq
+    exact absurd hq (by simp)
 
 end FactsStrat
 
