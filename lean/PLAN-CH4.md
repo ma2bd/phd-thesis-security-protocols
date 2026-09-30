@@ -190,7 +190,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-six files, ~26,100 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (twenty-seven files, ~26,700 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -384,9 +384,18 @@ thesis' own terms:
   `rFun_le_of_step`, which turns `lem:rfun` into the comparison of the third component given three
   facts about a step: the levels are read in either system (`XLevelsOk`), its totally stratified
   rules are images of the old ones, and its equations include the images of the old ones. So each
-  per-rule measure lemma is now the rule's own bookkeeping plus those three facts, and what is left
-  besides is the other two conclusions — the step's existence, which needs §2.2's unification, and
-  `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
+  per-rule measure lemma is now the rule's own bookkeeping plus those three facts. **Five of the ten
+  rules have their first component done** (`Procedure/Reduce.lean`): `Discard`, `Constrain`,
+  `Coalesce` and `Project` only lose terms, and `Imitate` changes the component not at all — the
+  values it inserts are the arguments of the value it resolves, whose instance is `R`-reduced by
+  `prop:inv_calN`, so the filter drops them along with it. For `Narrowing`'s strict decrease the
+  machinery is in place — the multiset extension's non-strict part with its behaviour under addition,
+  and the comparison of two families of terms over one index set (`multiLe_map_filter`) — and what is
+  left is the assembly, which needs the `TransGen` form of "a replacement is a reduction" (the
+  `ReflTransGen` one is `reflTransGen_synReplaces`) and the strictness witness the rule's premises
+  give. Then `Relate` and the two `Context` rules, and then the other two conclusions of each
+  `lem:comp_*` — the step's existence, which needs §2.2's unification, and `θ,λ' ⊨ Σ'`, which is the
+  converse direction of §4.2's soundness.
 * **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
