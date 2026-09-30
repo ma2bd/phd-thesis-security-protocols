@@ -1004,4 +1004,36 @@ theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
 
 end Missing
 
+/-! ## A minimal value whose equations are missing
+
+`lem:comp_prio`'s first case takes a closed `R`-reduced `t₀` with `R(λ,Σ,t₀) ≠ ∅` **minimal for the
+subterm order** and applies `Relate` there: minimality is exactly what makes the sets empty at every
+*strict* subterm of `t₀`, which is what the lemmas of the rules that follow it ask for. The subterm
+order on values is the order on their components (finding 48), and the minimal element exists
+because the size of a component drops along it. -/
+
+section Minimal
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
+  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **Some value misses an equation, so a minimal one does.** The index is an argument rather than
+an instance: at `ι = Unit` it is the only one, and the statement is the thesis'. -/
+theorem exists_rSet_nonempty_min {Γ : XSystem S α ι} (i₀ : ι)
+    (h : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty) :
+    ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty ∧
+      ∀ (υ : S.Srt) (u : Val S α ι υ), IsProperSubterm (u i₀) (q.2 i₀) → rSet Γ rc lv u = ∅ := by
+  classical
+  have hex : ∃ n : ℕ, ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty ∧ (q.2 i₀).size = n := by
+    obtain ⟨q, hq⟩ := h
+    exact ⟨(q.2 i₀).size, q, hq, rfl⟩
+  obtain ⟨q, hq, hsize⟩ := Nat.find_spec hex
+  refine ⟨q, hq, fun υ u hu => ?_⟩
+  by_contra hc
+  refine Nat.find_min hex (m := (u i₀).size) ?_ ⟨⟨υ, u⟩, Set.nonempty_iff_ne_empty.mpr hc, rfl⟩
+  have h1 := Term.size_lt_of_isProperSubterm hu
+  omega
+
+end Minimal
+
 end Procedure

@@ -1314,7 +1314,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      such a `t₀` **minimal for the subterm order** and apply `Relate` there. Minimality is exactly
      what makes `Rfun = ∅` at every strict subterm of `t₀` — and that is the hypothesis
      `comp_coalesce` asks for. So `Relate` first, then the priority rules, is not a convenience: it
-     is what supplies the equations `Coalesce` needs.
+     is what supplies the equations `Coalesce` needs. That entry point is now available
+     (`exists_rSet_nonempty_min`): the subterm order on values is the order on their components
+     (finding 48) and a component's size drops along it, so a value missing an equation gives a
+     minimal one, with the sets empty at every strict subterm.
    * It also wants `cor:appl_relate` — which is **Corollary 4.25 and is already proved**
      (`xNps_strict_of_relate`); an earlier note here mislabelled it as a part of Corollary 4.27. What
      was missing was its *semantic* reading, the form the progression lemma actually cites: under an
@@ -1424,7 +1427,44 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the way: the assignment *absorbs* the unifier (`compFo μ lv = lv`, by `compFo_of_mgu` read at the
    one index), which is what `comp_project`, `comp_constrain` and both `Context` measure lemmas ask
    of it — so that hypothesis, too, is now discharged rather than assumed wherever the unifier comes
-   from the bridge.
+   from the bridge. And since the two `Context` rules unify a whole *list* of value pairs at once,
+   the bridge has a list version with the same conclusions read against the union of the pairs'
+   variables (`exists_unifier_of_isubst_eqs`), which is their premise `hunif` exactly.
+
+54. **The two `Context` rules' `λ'` is a chain of four constructions, and three of them are already
+   built.** This is the last per-rule gap, and reading the thesis' proof
+   (`lem:comp_context`, six pages) says what it is made of, so it is worth writing down before
+   starting it. The thesis moves the assignment in stages — `λ ⤳ λ''` (the unifier and the fresh
+   variables), `λ'' ⤳ λ'''` (the same at the constraint that the step's recipe replaces) and
+   `λ''' ⤳ λ'` (Lemma 4.18 at `ᵊ''`) — and each stage has a tool here:
+
+   * **The equation system `ᵊ`.** "Quitte à augmenter `m`, on peut supposer qu'il existe des
+     contextes publics `C₁,…,C_k` tels que `λ` est solution de `ᵊ`" is, in this encoding,
+     `exists_ctx_of_xDed'`: a constraint's recipe under the assignment is the instance `Cρ` of a
+     recipe `C` legal in the system, and `C` still derives the value under any other legal `ρ`. Built
+     (`Procedure/Witness.lean`).
+   * **The decomposition and the rewrite step.** `l = D[l₁,…,lₙ,y₁,…,y_p,z₁,…,z_q]` is
+     `Procedure/Decomp.lean`'s `Decomp`, with `Proper`, `block₁`, `block₂`, `ys`, `ls`, `zs`, `pars`.
+     What is **missing** is the step that produces it: from "`C[t₁,…,tₘ]λ` is not `R`-normal while
+     each `C'ᵢ[t₁,…,tₘ]λ` is" to a fresh rule `l → r` of `R` and a closed `μ₀` with
+     `C[t₁,…,tₘ]λ = lμ₀`, and then to the decomposition's `t_{jᵢ}λ = lᵢμ₀`. That is the
+     *matching* half of narrowing, and `Procedure/Narrow.lean`'s `exists_lv_narrows` is the pattern
+     to follow — there the redex is inside one value and the replacement is elementary; here it is
+     inside a *context over the rules* and the replacement inserts a block.
+   * **The unifier `μ = mgu((t_{j₁},…,t_{jₙ}),(l₁,…,lₙ))`.** Built, and in exactly the list form
+     the rules ask for (`exists_unifier_of_isubst_eqs`, finding 52), with the absorption
+     `compFo μ lv' = lv'` that `measLt_context₁`/`₂` want of the moved assignment.
+   * **Lemma 4.18 at `ᵊ''`.** "Le lemme `lem:so_unif` implique l'existence d'un `λ'`" is
+     `Procedure/SoUnif.lean`'s `exists_solves_substRhs`, with all five conclusions plus the
+     no-new-variables one. Built, and already used by `comp_discard`.
+
+   So what the two lemmas still need is the *second* bullet — the redex and its decomposition — and
+   then the assembly, whose two ends are in place: `XSatBy.context₁`/`XSatBy.context₂` take the moved
+   assignment and the new items' conditions, and `measLt_context₁`/`measLt_context₂` take the strict
+   decrease of the first component, which is where the rewrite step is spent ("par un raisonnement
+   similaire au cas de la règle `Narrowing`"). Note that the thesis' own measure argument for
+   `Context` is *not* the third component: `tfun` drops, as for `Narrowing`, and that is why the
+   `hstrict` hypothesis is stated on `tMulti`.
 
 ## Plan for the rest, and what the encoding should let us cut
 

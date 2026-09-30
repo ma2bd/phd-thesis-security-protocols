@@ -137,6 +137,68 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
     rw [this]
     exact hunif
 
+/-- **The same for a *system* of value equations.** The two `Context` rules unify `n` pairs at once
+(their premise `hunif` runs over the decomposition's `lᵢ`), and with one index each pair is one
+first-order equation, so §2.2's algorithm applies to the list unchanged — support, images and
+absorption included, now read against the union of the pairs' variables. -/
+theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ))
+    (heq : ∀ e ∈ es, Val.isubst lv e.2.1 = Val.isubst lv e.2.2) :
+    ∃ (μ : Subst S α α) (xs : List (Sigma α)),
+      (∀ e ∈ es, Val.isubst (diag μ) e.2.1 = Val.isubst (diag μ) e.2.2) ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, ∃ e ∈ es, p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, ∃ e ∈ es,
+        q ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧
+      compFo μ lv = lv := by
+  classical
+  set i₀ := Classical.arbitrary ι with hi₀
+  set eqs : List (Rule S α) := es.map (fun e => ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩) with heqs
+  -- the variables of the problem are the pairs'
+  have hvars : ∀ p : Sigma α,
+      p ∈ eqnVars eqs ↔ ∃ e ∈ es, p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2 := by
+    intro p
+    rw [mem_eqnVars_iff]
+    constructor
+    · rintro ⟨e, he, hp⟩
+      rw [heqs] at he
+      obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+      refine ⟨e', he', ?_⟩
+      rw [vars_eq_varFinset e'.2.1 i₀, vars_eq_varFinset e'.2.2 i₀]
+      simpa using hp
+    · rintro ⟨e, he, hp⟩
+      refine ⟨⟨e.1, e.2.1 i₀, e.2.2 i₀⟩, by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩, ?_⟩
+      rw [vars_eq_varFinset e.2.1 i₀, vars_eq_varFinset e.2.2 i₀] at hp
+      simpa using hp
+  -- the assignment is a unifier of it, read at the one index
+  have hunif : UnifiesAll (fun υ y => lv υ y i₀) eqs := by
+    intro e he
+    rw [heqs] at he
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    exact (isubst_eq_iff i₀).mp (heq e' he')
+  obtain ⟨μ, hm, hsupp, himg⟩ := exists_mgu ⟨_, hunif⟩
+  refine ⟨μ, ((eqnVars eqs).filter fun p => μ p.1 p.2 ≠ Term.var p.2).toList,
+    fun e he => (isubst_diag_eq_iff i₀).mpr (hm.unifies ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩
+      (by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩)),
+    fun p hp => ?_, fun p hp => ?_, Finset.nodup_toList _, fun p hp q hq => ?_,
+    fun p hp q hq => ?_, compFo_of_mgu hm fun i => ?_⟩
+  · by_cases hpv : p ∈ eqnVars eqs
+    · by_contra hc
+      exact hp (Finset.mem_toList.mpr (Finset.mem_filter.mpr ⟨hpv, hc⟩))
+    · exact hsupp p hpv
+  · exact (hvars p).mp (Finset.mem_filter.mp (Finset.mem_toList.mp hp)).1
+  · obtain ⟨hpv, hpne⟩ := Finset.mem_filter.mp (Finset.mem_toList.mp hp)
+    intro hcq
+    obtain ⟨-, hqne⟩ := Finset.mem_filter.mp (Finset.mem_toList.mp hcq)
+    exact hqne (Term.eq_var_of_subst_eq_self (hm.idempotent p.1 p.2) q hq)
+  · exact (hvars q).mp (himg p (Finset.mem_filter.mp (Finset.mem_toList.mp hp)).1 q hq)
+  · have : (fun (υ : S.Srt) (z : α υ) => lv υ z i) = fun υ z => lv υ z i₀ := by
+      funext υ z
+      rw [Subsingleton.elim i i₀]
+    rw [this]
+    exact hunif
+
 end Diagonal
 
 end Procedure
