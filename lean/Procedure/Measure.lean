@@ -380,6 +380,46 @@ theorem multiLe_map_filter {I : Multiset β} {f g : β → STerm S α}
     hcommon]
   exact MultiLe.add MultiLe.refl hmain
 
+open Classical in
+/-- **And strictly, when one of them actually changed** at an index the filter keeps. -/
+theorem multiLt_map_filter {I : Multiset β} {f g : β → STerm S α}
+    (hle : ∀ x ∈ I, Below R (g x) (f x))
+    (hwit : ∃ x ∈ I, g x ≠ f x ∧ ¬ Normal R (f x).2) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (I.map g))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (I.map f)) := by
+  obtain ⟨x₀, hx₀, hne₀, hn₀⟩ := hwit
+  have hsplit : I.filter (fun x => g x = f x) + I.filter (fun x => ¬ (g x = f x)) = I :=
+    Multiset.filter_add_not _ I
+  have hcommon : Multiset.filter (fun p => ¬ Normal R p.2)
+        ((I.filter fun x => g x = f x).map g)
+      = Multiset.filter (fun p => ¬ Normal R p.2) ((I.filter fun x => g x = f x).map f) :=
+    congrArg _ (Multiset.map_congr rfl fun x hx => (Multiset.mem_filter.mp hx).2)
+  -- the witness keeps the changed part non-empty
+  have hZ : Multiset.filter (fun p => ¬ Normal R p.2)
+      ((I.filter fun x => ¬ (g x = f x)).map f) ≠ 0 := by
+    intro hc
+    have hmem : f x₀ ∈ Multiset.filter (fun p => ¬ Normal R p.2)
+        ((I.filter fun x => ¬ (g x = f x)).map f) :=
+      Multiset.mem_filter.mpr
+        ⟨Multiset.mem_map_of_mem _ (Multiset.mem_filter.mpr ⟨hx₀, hne₀⟩), hn₀⟩
+    rw [hc] at hmem
+    exact absurd hmem (by simp)
+  have hmain : MultiLt R
+      (Multiset.filter (fun p => ¬ Normal R p.2) ((I.filter fun x => ¬ (g x = f x)).map g))
+      (Multiset.filter (fun p => ¬ Normal R p.2) ((I.filter fun x => ¬ (g x = f x)).map f)) := by
+    refine ⟨0, _, _, hZ, (zero_add _).symm, (zero_add _).symm, fun y hy => ?_⟩
+    obtain ⟨hy', hyn⟩ := Multiset.mem_filter.mp hy
+    obtain ⟨x, hx, rfl⟩ := Multiset.mem_map.mp hy'
+    have hbelow := hle x (Multiset.mem_of_mem_filter hx)
+    have hfn : ¬ Normal R (f x).2 := fun hc => hyn (normal_of_below hbelow hc)
+    refine ⟨f x, Multiset.mem_filter.mpr ⟨Multiset.mem_map_of_mem _ hx, hfn⟩, ?_⟩
+    rcases eq_or_belowLt_of_below hbelow with heq | hlt
+    · exact absurd heq (Multiset.mem_filter.mp hx).2
+    · exact hlt
+  rw [← hsplit, Multiset.map_add, Multiset.map_add, Multiset.filter_add, Multiset.filter_add,
+    hcommon]
+  exact multiLt_add_of_le_of_lt MultiLe.refl hmain
+
 end Pointwise
 
 end Multi
