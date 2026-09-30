@@ -50,16 +50,16 @@ theorem xFacts_cons_of_fact_none {it : XItem S α ι} (hit : XItem.fact rc lv it
 variable [DecidableEq (Sigma α)]
 
 
-/-- **The facts a system offers read the recipes only at the variables it mentions.** -/
-theorem xFacts_congr_rc {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) :
+/-- **The facts a system offers read the recipes only where its own recipes do.** -/
+theorem xFacts_congr_rc {Γ : XSystem S α ι}
+    (h : ∀ it ∈ Γ, ∀ p ∈ XItem.recipeVars it, rc' p.1 p.2 = rc p.1 p.2) :
     xFacts rc' lv Γ = xFacts rc lv Γ := by
   have hitem : ∀ it ∈ Γ, XItem.fact rc' lv it = XItem.fact rc lv it := by
     intro it hit
     cases it with
     | know M t =>
       have hM : M.subst rc' = M.subst rc :=
-        Term.subst_congr fun p hp =>
-          h p (mem_xVars_of_mem_recipeVars hit (Finset.mem_coe.mpr hp))
+        Term.subst_congr fun p hp => h _ hit p (Finset.mem_coe.mpr hp)
       rw [XItem.fact, XItem.fact, hM]
     | _ => rfl
   ext F
@@ -77,7 +77,8 @@ variable [Kinds S]
 theorem XItemOk.congr_rc {Γ pre : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2)
     {it : XItem S α ι} (hit : it ∈ Γ) (hok : XItemOk E R weak rc lv Γ pre it) :
     XItemOk E R weak rc' lv Γ pre it := by
-  have hfacts : xFacts rc' lv Γ = xFacts rc lv Γ := xFacts_congr_rc h
+  have hfacts : xFacts rc' lv Γ = xFacts rc lv Γ :=
+    xFacts_congr_rc fun jt hjt p hp => h p (mem_xVars_of_mem_recipeVars hjt hp)
   cases it with
   | ded X t =>
     have hX : rc' _ X = rc _ X := h _ (mem_xVars_of_dedVar hit rfl)
