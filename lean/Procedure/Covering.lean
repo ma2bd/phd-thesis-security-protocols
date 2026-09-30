@@ -678,6 +678,20 @@ theorem dedLevel?_append_of_not_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : S
         cases dedLevel? Γ₂ p <;> simp [Nat.add_assoc]
       | _ => exact absurd hpar (by simp [XItem.par])
 
+/-- **A constraint the prefix does not introduce has its arity beyond what the prefix publishes.**
+Read contrapositively — which is how the rules read it — a constraint variable whose arity is below
+`nPars Γ₁` is introduced *in* `Γ₁`. This is the converse of the step
+`maxar_le_dedLevel_of_recipeOpen` takes on a variable, and what an **open** recipe needs to have its
+positional legality read off its arities. -/
+theorem nPars_le_dedLevel_of_not_mem (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) (hnot : p ∉ xDed Γ₁)
+    (h : p ∈ xDed (Γ₁ ++ Γ₂)) : nPars Γ₁ ≤ dedLevel (Γ₁ ++ Γ₂) p := by
+  obtain ⟨k, hk⟩ := dedLevel?_isSome_of_mem Γ₂ p (by
+    rw [xDed_append] at h
+    exact h.resolve_left hnot)
+  rw [dedLevel, dedLevel?_append_of_not_mem Γ₁ Γ₂ p hnot, hk]
+  simp only [Option.map_some, Option.getD_some]
+  omega
+
 /-- Inside a block that publishes nothing, every constraint has the block's own arity. -/
 theorem dedLevel?_eq_zero_of_par_none : ∀ {Δ : XSystem S α ι}, (∀ jt ∈ Δ, XItem.par jt = none) →
     ∀ {p : Sigma α}, p ∈ xDed Δ → dedLevel? Δ p = some 0
@@ -794,6 +808,44 @@ theorem maxar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
     exact Nat.zero_le _
   · rw [dedLevel_append_of_mem Γ₁ _ q hp]
     exact dedLevel_le_nPars Γ₁ q
+
+/-- **A well-formed system introduces a constraint variable on one side of a split only.** -/
+theorem not_mem_xDed_of_mem_xDed {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) {p : Sigma α}
+    (h₁ : p ∈ xDed Γ₁) (h₂ : p ∈ xDed Γ₂) : False := by
+  obtain ⟨jt, hjt, hdj⟩ := List.mem_map.mp h₁
+  obtain ⟨it, hit, hdi⟩ := List.mem_map.mp h₂
+  obtain ⟨B₁, B₂, hB⟩ := List.append_of_mem hjt
+  obtain ⟨A₁, A₂, hA⟩ := List.append_of_mem hit
+  exact hwf.intro_ne (Γ₁ := B₁) (Γ₂ := B₂ ++ A₁) (Γ₃ := A₂) (by rw [hB, hA]; simp)
+    (XItem.mem_intro_of_bound (bound_of_dedVar hdj))
+    (XItem.mem_intro_of_bound (bound_of_dedVar hdi))
+
+/-- **The first-order variables of a rule legal at a position are covered by that position's
+prefix.** This is Proposition 4.19's invariant read forwards: the constraint it produces for a
+variable of the value either occurs in the recipe — and then the prefix introduces it, the recipe
+being legal there — or has its arity below what the prefix publishes, and
+`nPars_le_dedLevel_of_not_mem` puts it in the prefix again. Either way the constraint that covers
+the variable stands before the position, which is `Project`'s and `Fail`'s side condition
+`var(t) ⊆ var(𝒞₁)`. -/
+theorem subset_xCovered_of_xRuleOk {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (hok : XRuleOk (Γ₁ ++ Γ₂) M t)
+    (hM : ↑M.varFinset ⊆ xPars Γ₁ ∪ xDed Γ₁) (hle : maxpar (Γ₁ ++ Γ₂) M ≤ nPars Γ₁) :
+    Val.vars t ⊆ xCovered Γ₁ := by
+  intro x hx
+  obtain ⟨p, hcov, hcase⟩ := hok.2 x hx
+  have hded : p ∈ xDed (Γ₁ ++ Γ₂) := mem_xDed_of_xCovers hcov
+  have hp₁ : p ∈ xDed Γ₁ := by
+    rcases hcase with hmem | hlt
+    · rcases hM hmem with hpar | hp
+      · exact (hwf.not_mem_xDed (by rw [xPars_append]; exact Or.inl hpar) hded).elim
+      · exact hp
+    · by_contra hc
+      have h1 := nPars_le_dedLevel_of_not_mem Γ₁ Γ₂ p hc hded
+      omega
+  obtain ⟨it, hit, hd, hxit⟩ := hcov
+  rcases List.mem_append.mp hit with hit₁ | hit₂
+  · exact Set.mem_biUnion hit₁ hxit
+  · exact (not_mem_xDed_of_mem_xDed hwf hp₁ (List.mem_map.mpr ⟨it, hit₂, hd⟩)).elim
 
 end Arities
 

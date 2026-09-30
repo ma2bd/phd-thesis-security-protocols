@@ -133,6 +133,41 @@ theorem xPrec_iff_of_totStrat {Γ : XSystem S α ι} {τ τ' : S.Srt} {M : Term 
   have h1 := dedLevel_lt_of_totStrat hM hp
   omega
 
+/-! ### The bridge to positional legality, for an *open* recipe
+
+`subset_xPars_iff_maxpar_le` reads `maxpar(M) ≤ ar(X)` positionally for a **closed** recipe: its
+variables are parameters, and a parameter of level at most `nPars Γ₁` is published in `Γ₁`. An open
+recipe also names constraint variables, and for those the bound that places them in `Γ₁` is the one
+total stratification supplies: `dedLevel(Y) < maxpar(M)`. Together they say that a totally
+stratified recipe of `maxpar` at most `nPars Γ₁` is legal *at that position* — the step the thesis
+takes in one line in `lem:comp_fail`, "par bonne formation de λ, et comme `M` est totalement
+stratifié". -/
+
+/-- **A totally stratified recipe that needs only the prefix's parameters lives on the prefix's
+variables.** -/
+theorem subset_vars_of_totStrat {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    (hM : ↑M.varFinset ⊆ xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂)) (hstrat : XTotStrat (Γ₁ ++ Γ₂) M)
+    (hle : maxpar (Γ₁ ++ Γ₂) M ≤ nPars Γ₁) : ↑M.varFinset ⊆ xPars Γ₁ ∪ xDed Γ₁ := by
+  intro q hq
+  have hq' : q ∈ M.varFinset := Finset.mem_coe.mp hq
+  rcases hM hq with hpar | hded
+  · by_cases hmem : q ∈ xPars Γ₁
+    · exact Or.inl hmem
+    · have h1 := nPars_lt_parLevel_of_not_mem Γ₁ Γ₂ q hmem hpar
+      have h2 : parLevel (Γ₁ ++ Γ₂) q ≤ maxpar (Γ₁ ++ Γ₂) M := parLevel_le_maxpar hq'
+      omega
+  · by_cases hmem : q ∈ xDed Γ₁
+    · exact Or.inr hmem
+    · have h1 := nPars_le_dedLevel_of_not_mem Γ₁ Γ₂ q hmem hded
+      have h2 : dedLevel (Γ₁ ++ Γ₂) q < maxpar (Γ₁ ++ Γ₂) M := dedLevel_lt_of_totStrat hstrat hq'
+      omega
+
+/-- **And so it is a recipe at that position** — the form the rules ask for. -/
+theorem recipeIn_of_totStrat [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    (hM : RecipeIn (xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂)) M) (hstrat : XTotStrat (Γ₁ ++ Γ₂) M)
+    (hle : maxpar (Γ₁ ++ Γ₂) M ≤ nPars Γ₁) : RecipeIn (xPars Γ₁ ∪ xDed Γ₁) M :=
+  ⟨hM.1, subset_vars_of_totStrat hM.2 hstrat hle⟩
+
 /-! ### Arities through a context over holes
 
 The recipe a `Context` rule offers is a public context instantiated at its holes, and the holes

@@ -1323,10 +1323,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      again — `ValsInStrict` relates a component of one value to a component of another, so the
      subterm is of the `j`-th component of `t₀` read at the index the left-hand side was read at, and
      for `ι = Unit` that is the thesis' statement exactly.
-   * And two things it still owes: `lem:comp_fail` — half of it is `exists_xRule_of_not_pub`, the
-     other half needs the unifier and so `Subsingleton ι` (finding 48) — and the **termination of the
-     priority rules**, which belongs to §4.5's decision procedure. The third part of Corollary 4.27
-     (the `k₁`/`Φ₁` refinement) is owed to `Narrowing`'s last conclusion, not to this lemma.
+   * `lem:comp_fail` is now proved (`comp_fail`, finding 52's brick and finding 53's hypothesis), so
+     what this lemma still owes is the **termination of the priority rules**, which belongs to
+     §4.5's decision procedure. The third part of Corollary 4.27 (the `k₁`/`Φ₁` refinement) is owed
+     to `Narrowing`'s last conclusion, not to this lemma.
 
 52. **The mgu's images are a choice, not a theorem, and that is where the step-existence halves
    will stall.** Every rule that unifies carries §4.1's convention that the unifier "creates no
@@ -1363,16 +1363,59 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    avoid `xs` (idempotence) and stay inside those same variables. That is the whole unifier half of
    any step-existence proof, once and for all.
 
-   What `lem:comp_fail` still needs is one brick of the *arity* layer, and it is worth naming because
-   it is not the unifier: the thesis argues that the rule the derivation used is legal at the
+   What `lem:comp_fail` still needed was one brick of the *arity* layer, and it is worth naming
+   because it is not the unifier: the thesis argues that the rule the derivation used is legal at the
    constraint's position from `maxar(M) < maxpar(M) ≤ ar(X)` — total stratification plus the
    well-formedness of the assignment. The development's legality is *positional*
-   (`RecipeIn (xPars Γ₁ ∪ xDed Γ₁) M`), and the bridge between the two exists only for **closed**
-   recipes (`subset_xPars_iff_maxpar_le`). The open-recipe version needs one lemma the arity layer
-   does not have: a constraint variable whose `dedLevel` is below `nPars Γ₁` is introduced *in* `Γ₁`.
-   With it, `comp_fail` is an assembly: `exists_xRule_of_not_pub` gives the rule,
+   (`RecipeIn (xPars Γ₁ ∪ xDed Γ₁) M`), and the bridge between the two existed only for **closed**
+   recipes (`subset_xPars_iff_maxpar_le`). The open-recipe version needed one lemma the arity layer
+   did not have: a constraint variable whose `dedLevel` is below `nPars Γ₁` is introduced *in* `Γ₁`.
+
+   **Both are now there.** The brick is `nPars_le_dedLevel_of_not_mem` (`Procedure/Covering.lean`),
+   three lines off `dedLevel?_append_of_not_mem`: a constraint the prefix does not introduce has its
+   arity beyond what the prefix publishes. On top of it sit the two lemmas the rule wanted, and they
+   are the two halves of the thesis' one-line step:
+
+   * `subset_vars_of_totStrat` (`Procedure/TotStrat.lean`) — a totally stratified recipe whose
+     `maxpar` is at most `nPars Γ₁` lives on `xPars Γ₁ ∪ xDed Γ₁`. Parameters go through the closed
+     bridge; constraint variables go through the brick, the bound that places them being
+     `dedLevel(Y) < maxpar(M)`, which is exactly total stratification.
+   * `subset_xCovered_of_xRuleOk` (`Procedure/Covering.lean`) — the *same* two bounds put the
+     constraints that cover the rule's value before the position, so `Project`'s and `Fail`'s
+     `var(t) ⊆ var(𝒞₁)` is Proposition 4.19's invariant read forwards, not an extra hypothesis.
+
+   With them `comp_fail` is the assembly it promised to be (`Procedure/Fail.lean`):
+   `exists_xRule_of_not_pub` gives the rule, the two lemmas give its legality and its coverage,
    `exists_unifier_of_isubst_eq` gives the unifier, and `Fail`'s premise denies exactly their
-   conjunction.
+   conjunction — except for one hypothesis the encoding adds, which is finding 53.
+
+53. **`Fail`'s premise carries `Project`'s bookkeeping, and that is where the one-type encoding is
+   paid for.** `Fail` goes to `⊥`, so nothing has to survive it; but its premise is the *negation of
+   `Project`'s applicability*, and `Project` carries conditions that exist only to keep §4.3's
+   invariants along the step: the unifier leaves the variables the system has already resolved alone
+   (`FoOk`), and it moves no variable the system **introduces** (`hxsfresh`, and the `xSolved` half
+   of `hμimg`). To contradict the premise those conditions must be *supplied*, so `comp_fail` takes
+   one hypothesis the thesis never states:
+
+   ```lean
+   hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
+   ```
+
+   — no variable of the values is a variable the system introduces. Everything else follows:
+   `xs` and the variables of `μ`'s images stay inside the two values unified (finding 52), and what
+   a system records as resolved it introduced (`xSolved_subset_xIntro`), the record `Project` would
+   write being the constraint's own variable (`xSolved_replace_subset_xIntro`).
+
+   The hypothesis is §4.1's separation of the kinds of variable, and it is **not** a theorem of this
+   encoding: `Marking.lean`'s fourth kind, `VKind.both`, is precisely the name a chapter-3 constraint
+   `X ⊩ x` uses on both sides, and for such a name `hsep` is false — `x` is a variable of its own
+   constraint's value and the variable that constraint introduces. So `comp_fail` holds in the
+   thesis' setting (three disjoint kinds) and its hypothesis is exactly what the strict marking
+   gives. That confirms, from a third direction, the recommendation of the parameters-as-constants
+   experiment above: the conflation that costs something is not parameters-as-variables but
+   first-order-versus-second-order, and the fix is to mark the two kinds and carry the disjointness
+   once. Until that is done, `hsep` is the honest form of the thesis' silence — and the same
+   hypothesis will be wanted by any *step-existence* proof that has to produce `Project`.
 
 ## Plan for the rest, and what the encoding should let us cut
 
