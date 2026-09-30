@@ -868,6 +868,28 @@ theorem measLe_of_components {m m' : MeasC S α ι}
             simp_all)
   · exact .of_lt (measLt_of_t ht)
 
+/-- **The measure drops when the fourth component does** and the first three do not grow: this is
+what `Constrain` produces. -/
+theorem measLt_of_le_of_lt_c {m m' : MeasC S α ι} (ht : MultiLe R m.tPart m'.tPart)
+    (hs : m.sPart ≤ m'.sPart) (hr : m.rPart ≤ m'.rPart) (hc : m.cPart < m'.cPart) :
+    MeasLt R m m' := by
+  rcases ht with ht | ht
+  · rcases lt_or_eq_of_le hs with hs' | hs'
+    · exact measLt_of_s ht hs'
+    · rcases lt_or_eq_of_le hr with hr' | hr'
+      · exact measLt_of_r ht hs' hr'
+      · exact measLt_of_c ht hs' hr' hc
+  · exact measLt_of_t ht
+
+/-- **And when the third does**, which is what `Relate` produces. -/
+theorem measLt_of_le_of_lt_r {m m' : MeasC S α ι} (ht : MultiLe R m.tPart m'.tPart)
+    (hs : m.sPart ≤ m'.sPart) (hr : m.rPart < m'.rPart) : MeasLt R m m' := by
+  rcases ht with ht | ht
+  · rcases lt_or_eq_of_le hs with hs' | hs'
+    · exact measLt_of_s ht hs'
+    · exact measLt_of_r ht hs' hr
+  · exact measLt_of_t ht
+
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
 
 /-- **`m_c(λ, Σ)`**: the measure of a pair, as §4.4 defines it. -/

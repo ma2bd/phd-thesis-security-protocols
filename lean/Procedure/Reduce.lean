@@ -577,6 +577,31 @@ theorem sCount_replace_le {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι
     simp [hjt]
   omega
 
+open Classical in
+/-- **The second component does not grow** when the new system is the old one's items, a sublist of
+them mapped by something that keeps the recipes, together with items whose stratification is free —
+which is what every rule but `Context-1` does to the environment rules. -/
+theorem sCount_le_append_map {Γ Δ E : XSystem S α ι} {f : XItem S α ι → XItem S α ι}
+    (hsub : Δ.Sublist Γ)
+    (hstrat : ∀ it ∈ Δ, XItem.TotStratOk Γ it → XItem.TotStratOk (Δ.map f ++ E) (f it))
+    (hE : ∀ it ∈ E, XItem.TotStratOk (Δ.map f ++ E) it) :
+    sCount (Δ.map f ++ E) ≤ sCount Γ := by
+  rw [sCount, List.countP_append]
+  have hE0 : E.countP (fun it => !decide (XItem.TotStratOk (Δ.map f ++ E) it)) = 0 := by
+    refine List.countP_eq_zero.mpr fun it hit => ?_
+    simp [hE it hit]
+  rw [hE0, Nat.add_zero, List.countP_map]
+  refine le_trans (List.countP_mono_left fun it hit hne => ?_) hsub.countP_le
+  simp only [Function.comp_apply, Bool.not_eq_eq_eq_not, Bool.not_true,
+    decide_eq_false_iff_not] at hne ⊢
+  exact fun hc => hne (hstrat it hit hc)
+
+/-- On a system all of whose environment rules are totally stratified, every rule is in `Φ^S`. -/
+theorem mem_xFactsStrat_of_totStratSys {Γ : XSystem S α ι} (h : XTotStratSys Γ)
+    {it : XItem S α ι} (hit : it ∈ Γ) {q : XFact S α ι}
+    (hq : XItem.fact Term.idSubst (dsubstVars S α ι) it = some q) : q ∈ xFactsStrat Γ :=
+  ⟨it, hit, h it hit, hq⟩
+
 variable [Kinds S] {R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} [Fintype ι]
 
@@ -622,6 +647,40 @@ theorem measLe_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term 
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
   · -- and the equality constraints are as many
     exact le_of_eq (cCount_replace rfl)
+
+/-- **Constrain lowers the measure**: it solves an equality constraint, so the fourth component
+drops, while the first three do not grow — the unifier being absorbed by the assignment, and both
+systems having all their environment rules totally stratified. -/
+theorem measLt_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv = lv)
+    (hfin : RFinite (Γ₁ ++ XItem.eq u v :: Γ₂) rc lv)
+    (hfin' : RFinite (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv)
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hstrat' : XTotStratSys (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (hfacts : xFactsStrat (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat (Γ₁ ++ XItem.eq u v :: Γ₂)))
+    (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo Term.idSubst (Γ₁ ++ XItem.eq u v :: Γ₂) →
+      (XItem.eqn Zs A B : XItem S α ι)
+        ∈ xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) :
+    MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+      (measOf R rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) := by
+  refine measLt_of_le_of_lt_c (MultiLe.of_le (tMulti_le_constrain hlv)) ?_ ?_ ?_
+  · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
+      sCount_eq_zero_of_totStratSys hstrat']
+  · exact rFun_le_of_step xLevelsOk_constrain hfin hfin' rfl hlv hfacts heqns
+  · -- one equality constraint fewer
+    rw [measOf, measOf]
+    change cCount (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+      < cCount (Γ₁ ++ (XItem.eq u v : XItem S α ι) :: Γ₂)
+    have h1 : cCount ([XItem.norm u] : XSystem S α ι) = 0 := by simp [cCount, XItem.isEq]
+    have h2 : cCount (Γ₁ ++ (XItem.eq u v : XItem S α ι) :: Γ₂)
+        = cCount Γ₁ + (1 + cCount Γ₂) := by
+      simp only [cCount, List.countP_append, List.countP_cons, XItem.isEq, ite_true]
+      omega
+    rw [cCount_append, cCount_xRecordsFo, Nat.add_zero, cCount_xSubstFo, cCount_append,
+      cCount_append, h1, h2]
+    omega
 
 end Comparison
 
