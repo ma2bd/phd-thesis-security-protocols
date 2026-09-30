@@ -282,6 +282,32 @@ theorem reflTransGen_synReplaces {R : Rules S α} {ρ : ElemRepl S α} {σ : Sub
     simp only [Term.subst_app]
     exact Step.reflTransGen_congr_all ih
 
+/-- **The same, asking the key reduction only where the replacement can fire.** A replacement fires
+at a syntactic occurrence of `f(t₁,…,tₙ)`, so every variable of that term is a variable of the term
+being rewritten; asking the reduction only then is what lets `Narrowing` build its assignment, where
+the reduction at the *new* assignment is only available at the variables the construction has
+already settled. -/
+theorem reflTransGen_synReplaces' [DecidableEq (Sigma α)] {R : Rules S α} {ρ : ElemRepl S α}
+    {σ : Subst S α α} :
+    ∀ {τ : S.Srt} {t u : Term S α τ}, SynReplaces ρ t u →
+      ((Term.app ρ.head rfl ρ.args).varFinset ⊆ t.varFinset →
+        Relation.ReflTransGen (Step R) ((Term.app ρ.head rfl ρ.args).subst σ)
+          (ρ.target.subst σ)) →
+      Relation.ReflTransGen (Step R) (t.subst σ) (u.subst σ)
+  | _, _, _, .var x, _ => .refl
+  | _, _, _, .hit hτ hm, hkey => by
+    cases hτ
+    obtain ⟨hτ', ws, rfl, hall⟩ := hm
+    have hws : ws = ρ.args := funext fun i => conv_empty_iff.mp (hall i)
+    subst hws
+    exact hkey (le_refl _)
+  | _, _, _, .miss hm hall, hkey => by
+    simp only [Term.subst_app]
+    refine Step.reflTransGen_congr_all fun i =>
+      reflTransGen_synReplaces' (hall i) fun hsub => hkey (hsub.trans fun p hp => ?_)
+    rw [Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, hp⟩
+
 end Reduce
 
 /-- **Substituting constants the rules do not mention keeps a term normal.** This is the line

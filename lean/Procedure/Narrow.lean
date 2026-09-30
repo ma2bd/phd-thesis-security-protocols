@@ -38,6 +38,22 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+section Asked
+
+variable [DecidableEq (Sigma α)] [Nonempty ι] {Γ : XSystem S α ι}
+
+/-- **A variable a constraint asks for is a variable of the system**, that constraint's own value
+mentioning it. -/
+theorem mem_xVars_of_ded {υ : S.Srt} {X y : α υ}
+    (hit : XItem.ded X (fun _ => Term.var y) ∈ Γ) : (⟨υ, y⟩ : Sigma α) ∈ xVars Γ := by
+  refine mem_xVars_of_mem_xValVars (Set.mem_biUnion hit ?_)
+  rw [XItem.valVars]
+  exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
+    rw [Finset.mem_coe, Term.varFinset_var]
+    exact Finset.mem_singleton_self _⟩
+
+end Asked
+
 section Narrow
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α} {rc : Subst S α α}
@@ -45,18 +61,28 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α} {rc
 
 /-- **The assignment a `Narrowing` step leaves, at the constraints.** Every constraint of the system
 the step produces is satisfied by it, the recipes being the ones the step does not touch; and every
-value only grows by reduction, which is the thesis' `xᵢλ ⟶*_R xᵢλ'`. The step's rewrite rule is
-asked to be an `R`-reduction at every instance, which is what it is: a rule of `R` read through the
-substitution the step guessed. -/
+value only grows by reduction, which is the thesis' `xᵢλ ⟶*_R xᵢλ'`.
+
+The step's rewrite rule is asked to be an `R`-reduction **at the assignment given**, which is what
+the thesis' premises give: the redex's instance `t₀λ` is `lμ₀`, and the rule of `R` applies to it.
+That the same holds at the assignment being built is *proved*, not assumed, and this is the one
+place the construction has to be careful: the reduction at the new assignment justifies the
+replacement inside a value, and it is only available once the variables of the redex are settled —
+which they are, those the replacement reaches being dependencies of the value it fires in, and their
+instances being normal already (`hnorm₀`). -/
 theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ)
     (hrc : RcOk rc Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
-    (hstep : ∀ σ : Subst S α α, Relation.ReflTransGen (Step R)
-      ((Term.app ρ.head rfl ρ.args).subst σ) (ρ.target.subst σ))
     (hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ)
+    (hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι,
+      Normal R (lv p.1 p.2 i))
     (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
     (hlv₀ : ∀ (τ : S.Srt) (y : α τ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv τ y i) (lv₀ τ y i)) :
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv₀ τ y i))
+    (hagree₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, lv₀ p.1 p.2 = lv p.1 p.2)
+    (hkey₀ : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv₀ υ z i)
+      (ρ.target.subst fun υ z => lv₀ υ z i)) :
     ∃ lv' : ∀ τ : S.Srt, α τ → Val S α ι τ,
       (∀ (τ : S.Srt) (X x : α τ), XItem.ded X (fun _ => Term.var x) ∈ Γ →
         XDed (xFacts rc lv' Γ') (rc τ X) (Val.isubst lv' (fun _ => Term.var x))) ∧
@@ -90,6 +116,10 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
           (∀ lv'' : ∀ υ : S.Srt, α υ → Val S α ι υ,
             XDed (xFacts rc lv'' Γ') (rc τ X) (Val.isubst lv'' w')) ∧
           ∀ lv'' : ∀ υ : S.Srt, α υ → Val S α ι υ,
+            ((∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ Val.vars w) →
+              ∀ i : ι, Relation.ReflTransGen (Step R)
+                ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv'' υ z i)
+                (ρ.target.subst fun υ z => lv'' υ z i)) →
             (∀ q ∈ Val.vars w, ∀ i : ι,
               Relation.ReflTransGen (Step R) (lv q.1 q.2 i) (lv'' q.1 q.2 i)) →
             ∀ i : ι,
@@ -99,8 +129,7 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
     · obtain ⟨X, hit⟩ := h
       obtain ⟨C, w, w', hC, hw, hsub, hused, hder, hredw⟩ :=
         exists_symb_of_narrows hnar hrc (xDed_of_xSatBy hsat hit)
-      refine ⟨X, w, w', fun X₀ hit₀ =>
-        ⟨?_, ?_, hsub, ?_, fun lv'' => ?_, fun lv'' hlv'' => hredw lv'' (fun i => hstep _) hlv''⟩⟩
+      refine ⟨X, w, w', fun X₀ hit₀ => ⟨?_, ?_, hsub, ?_, fun lv'' => ?_, hredw⟩⟩
       · have h1 : (⟨τ, X₀⟩ : Sigma α) = ⟨τ, X⟩ := eq_of_asked_eq hres hit₀ hit rfl
         simpa using h1
       · rw [hw]
@@ -155,12 +184,7 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
         Set.mem_iUnion.mpr ⟨j, Finset.mem_coe.mpr hdep⟩
       rcases hsub h1 with h2 | h2
       · exact h2
-      · refine absurd ?_ (hfresh q₁ (Finset.mem_coe.mp h2))
-        exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit₁
-          (by rw [XItem.valVars]
-              exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
-                rw [Finset.mem_coe, Term.varFinset_var]
-                exact Finset.mem_singleton_self _⟩))
+      · exact absurd (mem_xVars_of_ded hit₁) (hfresh q₁ (Finset.mem_coe.mp h2))
     obtain ⟨p, hcovp, hlt⟩ :=
       covering_lt_of_uses hwf hstrat hrc hlevel hused q₁ hq₁w
     obtain rfl : p = (⟨q₁.1, Xof q₁.1 q₁.2⟩ : Sigma α) :=
@@ -217,11 +241,31 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
       obtain ⟨X₂, hit₂⟩ := hasked_ded q₂ hq₂
       obtain ⟨rfl, hw, -, -, -, hredw⟩ := hof q₂.1 q₂.2 X₂ hit₂
       rw [← hw, hon q₂.1 q₂.2 hq₂]
-      refine hredw lv' (fun q hq i' => ?_) i
-      by_cases hqa : q ∈ asked
-      · exact hdown q ⟨hqa, hq₂, hq⟩ hqa i'
-      · rw [hoff q.1 q.2 hqa]
-        exact hlv₀ q.1 q.2 i'
+      refine hredw lv' (fun hsub => ?_) (fun q hq i' => ?_) i
+      · -- the redex's variables are settled: the ones it reaches are dependencies, and normal
+        have hag : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ j : ι,
+            lv' p.1 p.2 j = lv₀ p.1 p.2 j := by
+          intro p hp j
+          by_cases hpa : p ∈ asked
+          · rw [hagree₀ p hp]
+            exact ((hnorm₀ p hp j).eq_of_reflTransGen (hdown p ⟨hpa, hq₂, hsub p hp⟩ hpa j)).symm
+          · rw [hoff p.1 p.2 hpa]
+        intro j
+        have h1 : (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv' υ z j)
+            = (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv₀ υ z j) :=
+          Term.subst_congr fun p hp => hag p hp j
+        have h2 : ρ.target.subst (fun υ z => lv' υ z j)
+            = ρ.target.subst (fun υ z => lv₀ υ z j) :=
+          Term.subst_congr fun p hp => by
+            refine congrFun (hoff p.1 p.2 fun hc => ?_) j
+            obtain ⟨X, hit⟩ := hasked_ded p hc
+            exact hfresh p (Finset.mem_coe.mp hp) (mem_xVars_of_ded hit)
+        rw [h1, h2]
+        exact hkey₀ j
+      · by_cases hqa : q ∈ asked
+        · exact hdown q ⟨hqa, hq₂, hq⟩ hqa i'
+        · rw [hoff q.1 q.2 hqa]
+          exact hlv₀ q.1 q.2 i'
   refine ⟨lv', fun τ X x hit => ?_, fun τ y hy => ?_, fun τ y i => ?_⟩
   · -- the constraint's condition, which is what the problem's equation says
     obtain ⟨rfl, -, -, -, hder, -⟩ := hof τ x X hit
@@ -272,8 +316,9 @@ constraints hold by construction; the equations and disequations because the ass
 by reduction and `R` is sound for `E`; and the normalisation conditions and the records because what
 they constrain is normal already, so that the reduction is empty there. -/
 theorem XItemOk.narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreResolved Γ)
-    (hkey : ∀ σ : Subst S α α, Relation.ReflTransGen (Step R)
-      ((Term.app ρ.head rfl ρ.args).subst σ) (ρ.target.subst σ))
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv' υ z i)
+      (ρ.target.subst fun υ z => lv' υ z i))
     (hred : ∀ (τ : S.Srt) (y : α τ) (i : ι),
       Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
     (hcon : ∀ (τ : S.Srt) (X x : α τ), XItem.ded X (fun _ => Term.var x) ∈ Γ →
@@ -361,9 +406,11 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
     (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
-    (hstep : ∀ σ : Subst S α α, Relation.ReflTransGen (Step R)
-      ((Term.app ρ.head rfl ρ.args).subst σ) (ρ.target.subst σ))
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv υ z i)
+      (ρ.target.subst fun υ z => lv υ z i))
     (hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ)
+    (hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι, Normal R (lv p.1 p.2 i))
     (hsol : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
       ∀ i : ι, Normal R (Val.isubst lv t i))
     (hargs : ∀ (i : Fin (S.arity ρ.head)) (j : ι), Normal R (dsubst lv (ρ.args i) j)) :
@@ -371,13 +418,29 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
       (∀ (τ : S.Srt) (y : α τ) (i : ι), Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i)) ∧
       ∀ (μ : Subst S α α) (xs : List (Sigma α)), compFo μ lv' = lv' → FoOk μ (Γ' ++ xNorms ρ) →
         XSatBy E R false rc lv' (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
-  obtain ⟨lv', hcon, -, hred⟩ :=
-    exists_lv_narrows hwf hstrat hres hrc hlevel hsat hnar hstep hfresh lv fun _ _ _ => .refl
+  obtain ⟨lv', hcon, hoff, hred⟩ :=
+    exists_lv_narrows hwf hstrat hres hrc hlevel hsat hnar hfresh hnorm₀ lv
+      (fun _ _ _ => .refl) (fun _ _ => rfl) hkey
+  -- the redex's variables were normal, so the reduction left them alone: the rule still applies
+  have hkey' : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv' υ z i)
+      (ρ.target.subst fun υ z => lv' υ z i) := by
+    intro i
+    have h1 : (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv' υ z i)
+        = (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv υ z i) :=
+      Term.subst_congr fun p hp =>
+        ((hnorm₀ p hp i).eq_of_reflTransGen (hred p.1 p.2 i)).symm
+    have h2 : ρ.target.subst (fun υ z => lv' υ z i)
+        = ρ.target.subst (fun υ z => lv υ z i) :=
+      Term.subst_congr fun p hp => congrFun
+        (hoff p.1 p.2 fun X hit => hfresh p (Finset.mem_coe.mpr hp) (mem_xVars_of_ded hit)) i
+    rw [h1, h2]
+    exact hkey i
   have hitem : ∀ (pre pre' : XSystem S α ι) (it it' : XItem S α ι), xPars pre = xPars pre' →
       it ∈ Γ → XItem.Narrows ρ it it' → XItemOk E R false rc lv Γ pre it →
       XItemOk E R false rc lv' Γ' pre' it' :=
     fun pre pre' it it' hpars hmem hnarr hok =>
-      XItemOk.narrows hRE hres hstep hred hcon hsol hpars hmem hnarr hok
+      XItemOk.narrows hRE hres hkey' hred hcon hsol hpars hmem hnarr hok
   have hsat' : XSatBy E R false rc lv' Γ' :=
     xRunsFrom_narrows hitem hnar (fun _ h => h) [] [] rfl hsat
   -- the arguments the step records were normal already, so the reduction left them alone
