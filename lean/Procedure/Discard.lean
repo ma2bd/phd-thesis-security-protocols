@@ -382,10 +382,12 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
     (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) :
     ∃ rc' : Subst S α α, RcOk rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
       XSatBy E R false rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
-      (∀ p : Sigma α, XEqv (xSubstSo rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
+      (∀ p : Sigma α, XEqv (xSubstSo rc' ([XItem.eqn [] N M₀] : XSystem S α ι))
         (rc' p.1 p.2) (rc p.1 p.2)) ∧
       (∀ p : Sigma α, maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc' p.1 p.2)
-        ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc p.1 p.2)) := by
+        ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc p.1 p.2)) ∧
+      (∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+        (⟨τ₀, M₀.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc p.1 p.2).subterms) := by
   classical
   -- what the three systems share
   have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
@@ -428,7 +430,7 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
       hrc hlevelN
   -- the system of equations, and the assignment Lemma 4.18 builds
   obtain ⟨U₀, hvars, hsol, hnv, hlegrhs, hreinst⟩ := exists_soSys_discard hwf hstrat hrc hX₀ hsat
-  obtain ⟨rc₁, hsol₁, hoff, hM₀eq, hNeq, -, hEqv, hmaxle, -⟩ :=
+  obtain ⟨rc₁, hsol₁, hoff, hM₀eq, hNeq, hchange, hEqv, hmaxle, -⟩ :=
     SoSys.exists_solves_substRhs (X₀ := (⟨τ₀, X₀⟩ : Sigma α)) hsol hnv hMN
   have hnotv : ∀ q : Sigma α, q ∈ xPars (Γ₁ ++ Γ₂) → q ∉ U₀.vars := by
     intro q hq hc
@@ -604,15 +606,15 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
     · exact not_solSo_of_mem_xDed hwf (by rw [hdedeq, xDed_append]; exact Or.inl h) hP'
   have hM₀eq₂ : M₀.subst rc₂ = M₀.subst rc := by rw [Term.subst_congr hM₀vars, hM₀eq]
   have hNeq₂ : N.subst rc₂ = N.subst rc := by rw [Term.subst_congr hNvars, hNeq]
-  have hinput : XEqv (xSubstSo rc₂ (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
+  have hinput : XEqv (xSubstSo rc₂ ([XItem.eqn [] N M₀] : XSystem S α ι))
       (M₀.subst rc) (N.subst rc) := by
-    have h := XEqv.step (Γ := xSubstSo rc₂ (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂)) (Zs := [])
+    have h := XEqv.step (Γ := xSubstSo rc₂ ([XItem.eqn [] N M₀] : XSystem S α ι)) (Zs := [])
       (M := N.subst rc₂) (N := M₀.subst rc₂)
-      (List.mem_map.mpr ⟨XItem.eqn [] N M₀,
-        List.mem_append_right _ (List.mem_cons_self ..), rfl⟩) Term.idSubst fun υ y _ => rfl
+      (List.mem_map.mpr ⟨XItem.eqn [] N M₀, List.mem_singleton_self _, rfl⟩) Term.idSubst
+      fun υ y _ => rfl
     rw [Term.subst_id, Term.subst_id, hM₀eq₂, hNeq₂] at h
     exact h.symm
-  have hEqv₂ : ∀ p : Sigma α, XEqv (xSubstSo rc₂ (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
+  have hEqv₂ : ∀ p : Sigma α, XEqv (xSubstSo rc₂ ([XItem.eqn [] N M₀] : XSystem S α ι))
       (rc₂ p.1 p.2) (rc p.1 p.2) := by
     intro p
     by_cases hres : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
@@ -630,8 +632,23 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
       exact maxpar_subst_le_subst fun q _ => hmaxle hmaxinput q
     · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩]
       exact hmaxle hmaxinput p
+  have hchange₂ : ∀ p : Sigma α, rc₂ p.1 p.2 ≠ rc p.1 p.2 →
+      (⟨τ₀, M₀.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc p.1 p.2).subterms := by
+    intro p hne
+    by_cases hres : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+    · obtain ⟨M, hM⟩ := hres
+      rw [hrec p.1 p.2 M hM, eq_subst_of_solSo_mem hsat hM] at hne
+      rw [eq_subst_of_solSo_mem hsat hM]
+      have hex : ∃ q ∈ M.varFinset, rc₁ q.1 q.2 ≠ rc q.1 q.2 := by
+        by_contra hc
+        push Not at hc
+        exact hne (Term.subst_congr hc)
+      obtain ⟨q, hq, hqne⟩ := hex
+      exact Term.subterms_subset (mem_subterms_of_mem_varFinset (σ := rc) hq) (hchange q hqne)
+    · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩] at hne
+      exact hchange p hne
   -- and so the new system is satisfied
-  refine ⟨rc₂, fun q hq => ?_, ?_, hEqv₂, hmax₂⟩
+  refine ⟨rc₂, fun q hq => ?_, ?_, hEqv₂, hmax₂, hchange₂⟩
   · have hq' : q ∈ xPars (Γ₁ ++ Γ₂) := by rw [← hpars']; exact hq
     rw [hnorec q.1 q.2 fun M hM => not_solSo_of_mem_xPars hwf (by rw [hpars]; exact hq') hM]
     exact hrcΔ q hq'
