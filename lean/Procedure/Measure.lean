@@ -224,6 +224,68 @@ what `Narrowing` does. -/
 theorem multiLt_of_replace {X Y Z : Multiset (STerm S α)} (hZ : Z ≠ 0)
     (h : ∀ y ∈ Y, ∃ z ∈ Z, BelowLt R y z) : MultiLt R (X + Y) (X + Z) := ⟨X, Y, Z, hZ, rfl, rfl, h⟩
 
+/-- **The multiset extension's non-strict part**, which is what a rule that changes the terms of one
+item and leaves the others produces. -/
+def MultiLe (R : Rules S α) (M N : Multiset (STerm S α)) : Prop := M = N ∨ MultiLt R M N
+
+theorem MultiLe.refl {M : Multiset (STerm S α)} : MultiLe R M M := Or.inl rfl
+
+theorem MultiLe.of_le {M N : Multiset (STerm S α)} (h : M ≤ N) : MultiLe R M N :=
+  multiLt_or_eq_of_le h
+
+theorem MultiLe.of_lt {M N : Multiset (STerm S α)} (h : MultiLt R M N) : MultiLe R M N := Or.inr h
+
+/-- Both parts are stable under adding a common multiset, and compose with it. -/
+theorem MultiLt.add {M N M' N' : Multiset (STerm S α)} (h : MultiLt R M N)
+    (h' : MultiLt R M' N') : MultiLt R (M + M') (N + N') := by
+  obtain ⟨X, Y, Z, hZ, rfl, rfl, hYZ⟩ := h
+  obtain ⟨X', Y', Z', hZ', rfl, rfl, hYZ'⟩ := h'
+  refine ⟨X + X', Y + Y', Z + Z', ?_, by rw [add_add_add_comm], by rw [add_add_add_comm], ?_⟩
+  · intro hc
+    refine hZ (Multiset.le_zero.mp ?_)
+    rw [← hc]
+    exact Multiset.le_add_right _ _
+  · intro y hy
+    rcases Multiset.mem_add.mp hy with hy' | hy'
+    · obtain ⟨z, hz, hlt⟩ := hYZ y hy'
+      exact ⟨z, Multiset.mem_add.mpr (Or.inl hz), hlt⟩
+    · obtain ⟨z, hz, hlt⟩ := hYZ' y hy'
+      exact ⟨z, Multiset.mem_add.mpr (Or.inr hz), hlt⟩
+
+theorem MultiLt.add_left {M N : Multiset (STerm S α)} (K : Multiset (STerm S α))
+    (h : MultiLt R M N) : MultiLt R (K + M) (K + N) := by
+  obtain ⟨X, Y, Z, hZ, rfl, rfl, hYZ⟩ := h
+  exact ⟨K + X, Y, Z, hZ, by rw [add_assoc], by rw [add_assoc], hYZ⟩
+
+theorem MultiLt.add_right {M N : Multiset (STerm S α)} (h : MultiLt R M N)
+    (K : Multiset (STerm S α)) : MultiLt R (M + K) (N + K) := by
+  obtain ⟨X, Y, Z, hZ, rfl, rfl, hYZ⟩ := h
+  refine ⟨X + K, Y, Z, hZ, ?_, ?_, hYZ⟩ <;> rw [add_right_comm]
+
+theorem MultiLe.add {M N M' N' : Multiset (STerm S α)} (h : MultiLe R M N) (h' : MultiLe R M' N') :
+    MultiLe R (M + M') (N + N') := by
+  rcases h with rfl | h
+  · rcases h' with rfl | h'
+    · exact .refl
+    · exact .of_lt (h'.add_left M)
+  · rcases h' with rfl | h'
+    · exact .of_lt (h.add_right M')
+    · exact .of_lt (h.add h')
+
+/-- **And one strict step anywhere makes the sum strict**, which is how a rule that reduces one term
+is read on the whole system. -/
+theorem multiLt_add_of_le_of_lt {M N M' N' : Multiset (STerm S α)} (h : MultiLe R M N)
+    (h' : MultiLt R M' N') : MultiLt R (M + M') (N + N') := by
+  rcases h with rfl | h
+  · exact h'.add_left M
+  · exact h.add h'
+
+theorem multiLt_add_of_lt_of_le {M N M' N' : Multiset (STerm S α)} (h : MultiLt R M N)
+    (h' : MultiLe R M' N') : MultiLt R (M + M') (N + N') := by
+  rcases h' with rfl | h'
+  · exact h.add_right M'
+  · exact h.add h'
+
 end Multi
 
 /-! ## The components of the measure
