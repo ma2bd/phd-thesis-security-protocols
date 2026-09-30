@@ -1,16 +1,19 @@
 import Procedure.Relate
 
 /-!
-# §4.4's `Imitate` and `Project`: resolving a constraint
+# §4.4's `Imitate`, `Project` and `Constrain`: the rules a record or a unifier settles
 
-Both rules replace a constraint `X ⊩ t` by a record `X := M` and apply it — `Imitate` with `M` the
-public symbol applied to fresh variables, `Project` with `M` an environment rule's recipe. What both
-ask of the assignment is that it read the record as an equation already, `θ(X) = Mθ`, which is how
-the step was guessed: `Procedure/Witness.lean`'s `xDed_ded_cases` splits a constraint's derivation
-between the two, handing `Imitate` the recipes of the fresh variables and `Project` the rule.
+`Imitate` and `Project` replace a constraint `X ⊩ t` by a record `X := M` and apply it — `Imitate`
+with `M` the public symbol applied to fresh variables, `Project` with `M` an environment rule's
+recipe. What both ask of the assignment is that it read the record as an equation already,
+`θ(X) = Mθ`, which is how the step was guessed: `Procedure/Witness.lean`'s `xDed_ded_cases` splits a
+constraint's derivation between the two, handing `Imitate` the recipes of the fresh variables and
+`Project` the rule. `Constrain` solves an equality constraint by unification, and what it asks is
+the same in the first-order direction: the assignment absorbs the unifier.
 
 So the assignment does not move, and what is left is the bookkeeping the other rules' lemmas do:
-the step applies, the assignment survives it, and the measure does not rise. The two inclusions the
+the step applies, the assignment survives it, and the measure does not rise — for `Constrain` it
+*drops*, on the fourth component, there being one equality constraint fewer. The two inclusions the
 third component asks for are `Procedure/Reduce.lean`'s.
 -/
 
@@ -104,7 +107,7 @@ theorem comp_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
   refine ⟨.imitate hf hpub Xs ts hXs hXsnd,
     XSatBy.imitate hf (fun p _ => rfl) hX hnew hsat, ?_⟩
   exact measLe_imitate hnorm hfin hfin' hstrat hstrat' hlev hrcabs
-    (xFactsStrat_imitate hstrat hparsρ) (fun Zs υ A B h => eqn_mem_imitate h)
+    (xFactsStrat_imitate hstrat hparsρ) fun _ _ _ _ h => eqn_mem_imitate h
 
 end Imitate
 
@@ -184,8 +187,47 @@ theorem comp_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M
   refine ⟨.project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars,
     XSatBy.project xs hXrec hlv hμ hsat, ?_⟩
   exact measLe_project hlv hrcabs hfin hfin' hstrat hstrat' hlev
-    (xFactsStrat_project hstrat hparsρ) (fun Zs υ A B h => eqn_mem_project h)
+    (xFactsStrat_project hstrat hparsρ) fun _ _ _ _ h => eqn_mem_project h
 
 end Project
+
+/-! ## Constrain -/
+
+section Constrain
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
+
+/-- **The thesis' `Constrain` lemma**: the step applies, the assignment survives it, and the
+measure *drops* — one equality constraint fewer, the first three components not rising. What the
+lemma asks beyond the rule's own premises is that the assignment absorb the unifier (`hlv`), which
+is how the step was guessed, and that the value it normalises be normal under it (`hnorm`). -/
+theorem comp_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {xs : List (Sigma α)}
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hxsnd : xs.Nodup)
+    (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
+      q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (hlv : compFo μ lv = lv) (hnorm : ∀ i : ι, Normal R (Val.isubst lv u i))
+    (hfin : RFinite (Γ₁ ++ XItem.eq u v :: Γ₂) rc lv)
+    (hfin' : RFinite (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv)
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hstrat' : XTotStratSys (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
+        (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      XSatBy E R false rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+        (measOf R rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) :=
+  ⟨.constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars,
+    XSatBy.constrain xs hlv hμ hnorm hsat,
+    measLt_constrain hlv hfin hfin' hstrat hstrat' (xFactsStrat_constrain hstrat)
+      fun _ _ _ _ h => eqn_mem_constrain h⟩
+
+end Constrain
 
 end Procedure
