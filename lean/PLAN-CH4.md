@@ -1226,17 +1226,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that along a standard derivation the second component is zero, so `Φ^S` is `Φ` and the inclusion
    is a membership chase (`xFactsStrat_subset_of_totStratSys`).
 
-   The step from `Rfun* = ∅` to `heqv` is the one piece of §4.4 that is still real mathematics, and
-   the thesis' proof of `lem:comp_coalesce` says what it is. The two recipes `X₁λ` and `X₂λ` are
-   written over a **common context** `D` — `Preliminaires/CommonContext.lean` — whose holes each
-   carry a parameter `w` on one side and a context over the rules on the other; at each such hole the
-   two sides derive the *same subterm of `tλ`*, so `Rfun*(λ,Φ₀,Ψ₀,·) = ∅` hands over a subset
-   `Ψ^i_k ⊆ Ψ₀` identifying them, with `maxpar(Ψ^i_kλ) ≤ maxpar` of the two recipes. Their union
-   `Ψ₀'` identifies `X₁λ` with `X₂λ` and keeps the bound. Then total stratification of `Ψ₀'` gives
-   `Ψ₀'λ = Ψ₀'λ'`: an equation of `Ψ₀'` has `maxar < maxpar ≤ maxpar(X₂λ)`, so `X₂λ` is not a
-   subterm of what its variables are worth, and the change of assignment does not reach it. That is
-   the shape to formalise, and it is the last thing between the satisfaction halves and
-   `lem:comp_prio`.
+   **That step is now done**, and it came out shorter than the thesis' proof of it. The thesis
+   compares the two recipes over their greatest common context (`Preliminaires/CommonContext.lean`),
+   reading off an equation subset at each hole where one side is a parameter. In this encoding the two
+   derivations are `XDed` *trees* over the same facts, so a simultaneous induction on them **is** that
+   descent: where one of the two is a leaf — a rule of the frame — the quadruple the two form is
+   exactly one the hypothesis says is not missing; where both apply a public symbol it is the same
+   symbol, the value settling it, and the arguments are handled by the induction, the concatenation of
+   the subsets carrying the `maxpar` bound (`exists_eqns_of_rSet_empty`). No common context is needed.
+   The three bricks around it: `exists_syn_of_xDed` reads a derivation over the *instantiated* rules
+   as one over the rules as written, which is the form the quadruples take; `XEqv.cut` replaces the
+   step's own equation `X₁θ ≐ X₂θ` by the subset that proves it; and `eq_rc_of_mem_eqn` is the thesis'
+   `Ψ₀λ = Ψ₀λ'`, a totally stratified equation being fixed by an assignment that only moved where it
+   needs more parameters than the equation does. `exists_eqns_replace_recipe` assembles them into
+   exactly what `rFun_le_of_step'` asks of a step that moves the recipes, and `measLe_coalesce'`
+   compares the measure at the recipes the step leaves.
+
+   What is left for `Coalesce` is the link: `exists_xSatBy_coalesce` currently returns only `RcOk` and
+   the satisfaction, dropping what `exists_xSatBy_replace_recipe` proves besides — the `XEqv` over the
+   one equation, the `maxpar` comparison and the change clause. Exposing those through the trichotomy
+   (in the equal-recipes case the assignment does not move, so they are trivial) gives `comp_coalesce`
+   from `measLe_coalesce'` and `XStep.coalesce`, and with it the first of the priority rules' lemmas.
 
 ## Plan for the rest, and what the encoding should let us cut
 
