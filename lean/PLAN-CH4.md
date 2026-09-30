@@ -450,6 +450,15 @@ thesis' own terms:
   rules' recipes, with the discarded rule at a hole — and Lemma 4.18. What that took beyond the
   thesis' text is finding 47.
 
+  **And one rule's lemma is now complete end to end** (`comp_discard`): for `Discard`, the step
+  applies, the assignment survives, and the measure does not rise — the thesis' three conclusions,
+  in one statement whose hypotheses are the rule's own side conditions and the invariants a reachable
+  system has. Assembling it is what showed that the measure comparisons of `Procedure/Reduce.lean`
+  are for an assignment that does *not* move, which is right for the other priority rules and wrong
+  for `Discard`; the third component's comparison for a moved assignment is `lem:rfun` in its general
+  form, and `rFun_le_of_step'` wraps it. Its hypotheses are exactly Lemma 4.18's conclusions, which
+  is the check that the two halves of §4.4 fit together.
+
   What is left of this half is **`Narrowing`**, the rule that moves the *values*: its `λ'` is a
   solution of a modified DAG-solved first-order problem, so it needs Lemma 4.20's second half (one of
   the two stage-4 leftovers) — the measure `maxpar`, then the subterm order, along the constraint
@@ -1031,6 +1040,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    dependency at all; and conclusion (b)'s contradiction is with the right-hand side being the
    variable `M = Xⱼ`, which the system does constrain. `Procedure/SoUnif.lean` now carries
    hypothesis (1) in that form, which `XStrat` supplies for free.
+
+   **The same mismatch runs through §4.3's arithmetic, and the same repair fixes it.** The thesis'
+   other standing condition on an assignment is that it be *well formed*: `maxpar(Xλ) ≤ ar(X)` for
+   every variable. Read literally in this encoding — where the assignment is a total substitution and
+   the parameters are variables — it is false twice over: at a *parameter* `w` it reads
+   `parlevel(w) ≤ 0`, and at a variable the system has already *resolved* it reads
+   `maxpar(Mλ) ≤ 0`. What the proofs use is the condition at the **constraint** variables, together
+   with the fact that a recipe mentions only parameters and constraint variables — which is
+   `XSysWF`'s `RecipesOk`. So Lemma 4.17(3) (`XPrec.subst`), Lemma 4.17(5)
+   (`not_mem_subterms_subst_of_xPrec`) and `lem:rfun` in its general form
+   (`rStar_subst_subset_of_eqns`) now ask for the level condition off the parameters, or at
+   `xDed Γ` with the recipes' variables known to lie in `xPars Γ ∪ xDed Γ`. Each of the three
+   arguments already treated the parameters separately, or could: the first half of `M₁ ⪯ M₂` bounds
+   the parameters `M₁` names by what `M₂` asks for, and `maxar` of a closed recipe is `0`.
 
 47. **What the three rules that rebuild their assignment need, and in what order.** `Coalesce`,
    `Narrowing` and `Discard` are the rules whose `λ'` is *constructed*, and all three read the
