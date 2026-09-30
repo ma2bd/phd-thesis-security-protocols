@@ -216,6 +216,33 @@ theorem Step.of_isProperSubterm {R : Rules S α} {τ τ' : S.Srt} {u : Term S α
     obtain ⟨t, ht⟩ := ih h
     exact ⟨.app f hf (Function.update ts i t), by simpa using Step.congr_update hf ts i ht⟩
 
+/-- **A term whose arguments are `R`-reduced but which is not is a redex at the root.** Every step
+uses a rule, and the subterm that rule matches is the term itself or one inside an argument, where
+a step is what normality forbids. This is what the two `Context` rules are guessed from — the
+thesis' "il existe une règle fraîche `l → r` telle que `C[t₁,…,tₘ]λ = lμ₀`", whose premise is
+exactly that the immediate subcontexts' instances are in normal form. -/
+theorem exists_rule_of_not_normal {R : Rules S α} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (hargs : ∀ i, Normal R (ts i))
+    (h : ¬ Normal R (Term.app f hf ts)) :
+    ∃ (l r : Term S α τ) (σ : Subst S α α), (⟨τ, l, r⟩ : Rule S α) ∈ R ∧
+      l.subst σ = Term.app f hf ts := by
+  obtain ⟨u, hu⟩ : ∃ u, Step R (Term.app f hf ts) u := by
+    by_contra hc
+    exact h fun u hstep => hc ⟨u, hstep⟩
+  obtain ⟨υ, l, r, hR, w, hw, σ, hwσ⟩ := hu.exists_rule
+  have hstep : Step R w (r.subst σ) := by
+    rw [hwσ]
+    exact Step.rule σ hR
+  cases hw with
+  | refl _ => exact ⟨l, r, σ, hR, hwσ.symm⟩
+  | proper hsub =>
+    exfalso
+    cases hsub with
+    | direct _ _ i => exact hargs i _ hstep
+    | nested _ _ i hsub' =>
+      obtain ⟨t', ht'⟩ := Step.of_isProperSubterm hsub' hstep
+      exact hargs i t' ht'
+
 /-- Every term encompasses itself. -/
 theorem Encompasses.refl {τ : S.Srt} (s : Term S α τ) : Encompasses s s :=
   ⟨s, SubOrSelf.refl _, Term.idSubst, (Term.subst_id s).symm⟩

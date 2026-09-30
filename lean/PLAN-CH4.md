@@ -1450,7 +1450,13 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      `C[t₁,…,tₘ]λ = lμ₀`, and then to the decomposition's `t_{jᵢ}λ = lᵢμ₀`. That is the
      *matching* half of narrowing, and `Procedure/Narrow.lean`'s `exists_lv_narrows` is the pattern
      to follow — there the redex is inside one value and the replacement is elementary; here it is
-     inside a *context over the rules* and the replacement inserts a block.
+     inside a *context over the rules* and the replacement inserts a block. Its **first** step is
+     now there: a term whose arguments are `R`-reduced but which is not is a redex at the root
+     (`Preliminaires.exists_rule_of_not_normal`), which is the premise "`C[t₁,…,tₘ]λ` n'est pas en
+     forme normale, mais les `C'ᵢ[t₁,…,tₘ]λ` le sont" turned into the rule and its matcher — and
+     from there **Lemma 4.6 is already a decomposition** (`exists_decomp_of_match`), proper because
+     the matched terms are reduced. What is left of the bullet is the step *between* them: reading
+     the premise off a value instantiated through a context over the rules, at an index.
    * **The unifier `μ = mgu((t_{j₁},…,t_{jₙ}),(l₁,…,lₙ))`.** Built, and in exactly the list form
      the rules ask for (`exists_unifier_of_isubst_eqs`, finding 52), with the absorption
      `compFo μ lv' = lv'` that `measLt_context₁`/`₂` want of the moved assignment.
