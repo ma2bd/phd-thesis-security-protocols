@@ -1090,6 +1090,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      extra conclusion added to it, and `subset_xPars_iff_maxpar_le` to turn the two into
      `RecipeIn`.
 
+48. **The rules that unify are *diagonal*, and that is the thesis' setting rather than this
+   encoding's.** A value here is an `ι`-indexed family (`ι = Unit` for a process, `ι = Bool` for a
+   bi-process), and the four rules that unify apply a substitution of *terms*, read into the values
+   by `diag` — the same term in every component (`Val.isubst (diag μ)`, `xSubstFo`, `xRecordsFo`).
+   For `ι = Unit`, which is the thesis' `μ = mgu(t,t')`, that is exact. For a larger `ι` it is a
+   restriction: an assignment gives each variable a *family*, so the components' unification problems
+   have independent solutions, and asking for one term per variable asks more.
+
+   Soundness does not notice — a rule that applies less often is still sound, and §4.2 is proved for
+   every `ι`. Completeness does: the step-existence half of `Project`, `Constrain`, `Narrowing` and
+   the two `Context` rules has to *produce* the unifier from the assignment, and what the assignment
+   offers is one unifier per component. So those halves will carry `Subsingleton ι` — the thesis'
+   own setting — unless the rules are generalised to substitutions of values, which is a change to
+   §4.1's tables rather than to §4.4. Note where the line falls: the *satisfaction* halves are
+   unaffected, because they take "the assignment absorbs the unifier" (`compFo μ λ = λ`) as a
+   hypothesis, and that condition is about one `μ` whatever `ι` is.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
