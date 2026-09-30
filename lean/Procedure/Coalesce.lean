@@ -517,6 +517,62 @@ theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : 
     rw [hswap]
     exact XEqv.cut hAB' (heqv₁ p)
 
+/-- **The assignment a `Coalesce` step leaves, with what the measure reads off it.** The
+construction is the one of `exists_xSatBy_coalesce`; what is added is the family of equations the
+system already has that identifies the recipe the step moved with the one it kept, which is what the
+third component of the measure asks for — and in the case where the two recipes were equal already
+there is nothing to identify, the assignment not moving. -/
+theorem exists_xSatBy_eqns_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (htotsys : XTotStratSys Γ) (htoteqn : XTotStratEqns Γ)
+    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
+        p ∈ xPars Γ ∨ p ∈ xDed Γ)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
+    (hsat : XSatBy E R false rc lv Γ) :
+    ∃ (rc' : Subst S α α) (Ψ₀ : XSystem S α ι), RcOk rc' Γ ∧ XSatBy E R false rc' lv Γ ∧
+      rc' τ X₂ = rc' τ X₁ ∧
+      (∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2)) ∧
+      (∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) ∧
+      (∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+        maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2)) ∧
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₀ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ) ∧
+      ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc' Zs := by
+  have hitX₁ : XItem.ded X₁ t ∈ Γ := by
+    rw [hdec]
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  have hitX₂ : XItem.ded X₂ t ∈ Γ := by
+    rw [hdec]
+    refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  rcases coalesce_cases Γ (rc τ X₁) (rc τ X₂) with heq | ⟨hmax, hnot⟩ | ⟨hmax, hnot⟩
+  · -- the recipes were equal already: the assignment does not move
+    exact ⟨rc, [], hrc, hsat, heq.symm, fun p => .refl _, fun p => le_rfl,
+      fun p hne => absurd rfl hne, fun Zs υ A B hmem => absurd hmem (by simp),
+      fun Zs υ A B hit => havoid Zs υ A B hit⟩
+  · obtain ⟨rc', hrcok', hsat', heq', heqv₁, hmaxpar, hchange, hclosed, havoid'⟩ :=
+      exists_xSatBy_replace_recipe (Xa := X₂) (Xb := X₁) hwf hstrat hrc hitX₂ hitX₁ hmax hnot hsat
+    obtain ⟨Ψ₀, hΨ₀, heqv, hmove⟩ :=
+      exists_eqns_replace_recipe (Xa := X₂) (Xb := X₁) htotsys htoteqn hrc hrcok' hwfrc hveqn
+        (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
+        hempty hitX₂ hitX₁ hmax hsat heqv₁ hchange
+    exact ⟨rc', Ψ₀, hrcok', hsat', heq', heqv, hmaxpar, hmove, hΨ₀,
+      fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩
+  · obtain ⟨rc', hrcok', hsat', heq', heqv₁, hmaxpar, hchange, hclosed, havoid'⟩ :=
+      exists_xSatBy_replace_recipe (Xa := X₁) (Xb := X₂) hwf hstrat hrc hitX₁ hitX₂ hmax hnot hsat
+    obtain ⟨Ψ₀, hΨ₀, heqv, hmove⟩ :=
+      exists_eqns_replace_recipe (Xa := X₁) (Xb := X₂) htotsys htoteqn hrc hrcok' hwfrc hveqn
+        (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
+        hempty hitX₁ hitX₂ hmax hsat heqv₁ hchange
+    exact ⟨rc', Ψ₀, hrcok', hsat', heq'.symm, heqv, hmaxpar, hmove, hΨ₀,
+      fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩
+
 end Eqns
 
 /-! ## The measure at the recipes the step leaves -/
@@ -599,5 +655,88 @@ theorem measLe_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
     exact le_of_eq (cCount_replace rfl)
 
 end Meas
+
+/-! ## The thesis' lemma -/
+
+section Comp
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Fintype ι] {E R : Rules S α}
+  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The thesis' `Coalesce` lemma**, in the three conclusions this development has: the step
+applies, the assignment survives it, and the measure does not rise. Two of its hypotheses are the
+thesis' own and belong to the rule: the two constraints ask for the same value, and no quadruple is
+missing an equation — which is what `Relate` arranges and what the progression lemma will supply.
+The rest are the invariants a reachable system has. -/
+theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+    (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+    (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (htotsys : XTotStratSys Γ) (htoteqn : XTotStratEqns Γ)
+    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
+        p ∈ xPars Γ ∨ p ∈ xDed Γ)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hfin : RFinite Γ rc lv)
+    (hfin' : ∀ rc' : Subst S α α, RFinite (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv)
+    (hstrat' : XTotStratSys (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    (hlev : XLevelsOk Γ (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    (hsat : XSatBy E R false rc lv Γ) :
+    XStep Γ (some (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) ∧
+      ∃ rc' : Subst S α α,
+        RcOk rc' (xSubstSo (oneSubst X₂ (Term.var X₁))
+          (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) ∧
+        XSatBy E R false rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
+          (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) ∧
+        MeasLe R (measOf R rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
+            (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+          (measOf R rc lv Γ) := by
+  subst hdec
+  have hitX₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by
+    refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  have hXbd : (⟨τ, X₂⟩ : Sigma α)
+      ∈ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
+    List.mem_map.mpr ⟨_, hitX₂, rfl⟩
+  have hassoc : ∀ it : XItem S α ι,
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ it :: Γ₃) : XSystem S α ι)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ it :: Γ₃ := fun it => by simp
+  have hparsmod : xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))
+      = xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
+    rw [hassoc, hassoc,
+      xPars_eq_of_par_none (it := (XItem.solSo X₂ (Term.var X₁) : XItem S α ι)) rfl,
+      xPars_eq_of_par_none (it := (XItem.ded X₂ t : XItem S α ι)) rfl]
+  refine ⟨.coalesce hne, ?_⟩
+  obtain ⟨rc', Ψ₀, hrcok', hsat', heq', heqv, hmaxpar, hmove, hΨ₀, havoid'⟩ :=
+    exists_xSatBy_eqns_coalesce rfl hwf hstrat hrc htotsys htoteqn hwfrc hveqn havoid hempty hsat
+  -- the record the step keeps is absorbed by the assignment it leaves
+  have hcompSo : compSo (oneSubst X₂ (Term.var X₁)) rc' = rc' := by
+    funext υ y
+    by_cases hy : (⟨υ, y⟩ : Sigma α) = ⟨τ, X₂⟩
+    · obtain rfl : υ = τ := congrArg Sigma.fst hy
+      obtain rfl : y = X₂ := by simpa using hy
+      rw [compSo, oneSubst_self, Term.subst_var]
+      exact heq'.symm
+    · rw [compSo, oneSubst_of_ne X₂ (Term.var X₁) y hy, Term.subst_var]
+  have hrcok'' : RcOk rc' (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+    intro q hq
+    rw [xPars_substSo, hparsmod] at hq
+    exact hrcok' q hq
+  refine ⟨rc', hrcok'', XSatBy.coalesce heq' hsat', ?_⟩
+  exact measLe_coalesce' hfin (hfin' rc') htotsys hstrat' hlev hcompSo
+    (by rw [hparsmod]; exact fun hc => hwf.not_mem_xDed hc hXbd) hFvars
+    (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit⟩) hrc hwfrc hrcok'
+    (fun p hp => le_trans (hmaxpar p) (hwfrc p hp)) heqv hmaxpar hmove hΨ₀
+
+end Comp
 
 end Procedure
