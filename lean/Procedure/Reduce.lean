@@ -317,6 +317,44 @@ theorem multiLe_tMulti_of_lv
     rw [tMulti_cons, tMulti_cons]
     exact MultiLe.add (multiLe_itemTerms_of_lv hred it) (multiLe_tMulti_of_lv hred Γ)
 
+open Classical in
+/-- **The strict decrease at one item whose value the assignment reduces**: a constraint, which is
+where a `Context` step is guessed. -/
+theorem multiLt_itemTerms_ded_of_lv
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} {X : α υ} {u : Val S α ι υ}
+    (hwit : ∃ i : ι, Val.isubst lv' u i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv' (XItem.ded X u : XItem S α ι)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv (XItem.ded X u : XItem S α ι))) := by
+  obtain ⟨i₀, hne, hn⟩ := hwit
+  have hmain : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
+      ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u i⟩ : STerm S α)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
+    refine multiLt_map_filter (f := fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))
+      (g := fun i => (⟨υ, Val.isubst lv' u i⟩ : STerm S α)) (fun i _ => ?_) ?_
+    · exact ⟨Val.isubst lv' u i, Step.reflTransGen_subst_pointwise (fun ν y => hred ν y i) (u i),
+        Term.self_mem_subterms _⟩
+    · refine ⟨i₀, Finset.mem_val.mpr (Finset.mem_univ i₀), ?_, hn⟩
+      simpa using hne
+  simpa [itemTerms, XItem.measVals] using hmain
+
+open Classical in
+/-- **So the system's terms strictly decrease** when one of its items' do. -/
+theorem multiLt_tMulti_of_lv
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
+    (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' it))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it))) :
+    MultiLt R (tMulti R lv' (Γ₁ ++ it :: Γ₂)) (tMulti R lv (Γ₁ ++ it :: Γ₂)) := by
+  rw [tMulti_append, tMulti_append, tMulti_cons, tMulti_cons]
+  exact multiLt_add_of_le_of_lt (multiLe_tMulti_of_lv hred Γ₁)
+    (multiLt_add_of_lt_of_le hstrict (multiLe_tMulti_of_lv hred Γ₂))
+
 end Assignment
 
 variable [DecidableEq (Sigma α)]
@@ -491,6 +529,32 @@ theorem tMulti_le_context₂ (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {�
   rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv', tMulti_append,
     tMulti_append, tMulti_block₂_eq_zero d hys, add_zero, tMulti_append]
   exact MultiLe.add (multiLe_tMulti_of_lv hred Γ₁) (multiLe_tMulti_of_lv hred Γ₂)
+
+open Classical in
+/-- **Context-1 lowers the first component** as soon as the assignment strictly reduces the system's
+terms — which is what the step is guessed from, a redex inside the values disappearing. -/
+theorem tMulti_lt_context₁ (d : Decomp l) {r : Term S α τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+    {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
+    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
+    (hr : ∀ i : ι, Normal R (r.subst fun υ y => lv' υ y i))
+    (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
+    MultiLt R (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+        ++ xRecordsFo xs μ)) (tMulti R lv (Γ₁ ++ Γ₂)) := by
+  rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv', tMulti_append,
+    tMulti_append, tMulti_block₁_eq_zero d hys hr, add_zero, ← tMulti_append]
+  exact hstrict
+
+open Classical in
+/-- **And so does Context-2.** -/
+theorem tMulti_lt_context₂ (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {Γ₁ Γ₂ : XSystem S α ι}
+    {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
+    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
+    (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
+    MultiLt R (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+        ++ xRecordsFo xs μ)) (tMulti R lv (Γ₁ ++ Γ₂)) := by
+  rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv', tMulti_append,
+    tMulti_append, tMulti_block₂_eq_zero d hys, add_zero, ← tMulti_append]
+  exact hstrict
 
 end Context
 
@@ -874,6 +938,57 @@ theorem measLt_narrowing {ρ₀ : ElemRepl S α} {Γ₁ Γ₂ Γ₁'' Γ₂'' : 
         (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ₀) ++ xRecordsFo xs μ))
       (measOf R rc lv (Γ₁ ++ it :: Γ₂)) :=
   measLt_of_t (tMulti_lt_narrowing hlv hkey hnar₁ hnar₂ hstrict)
+
+/-! ### The rules that record an equation -/
+
+open Classical in
+/-- **Relate lowers the measure**: it retires one of the quadruples the equations owed, and changes
+nothing the first, second or fourth component reads — the value of the constraint it opens having an
+`R`-reduced instance. -/
+theorem measLt_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} {rc' : Subst S α α}
+    (hnorm : ∀ i : ι, Normal R (Val.isubst lv t₀ i))
+    (hfin : RFinite Γ rc lv)
+    (hfin' : RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv)
+    (hstrat : XTotStratSys Γ)
+    (hstrat' : XTotStratSys (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+      XItem.norm t₀]))
+    (hle : ∀ q : SVal S α ι,
+      rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv q.2
+        ⊆ rSet Γ rc lv q.2)
+    (q₀ : SVal S α ι)
+    (hlt : (rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+        rc' lv q₀.2).ncard < (rSet Γ rc lv q₀.2).ncard) :
+    MeasLt R (measOf R rc' lv
+        (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+      (measOf R rc lv Γ) := by
+  refine measLt_of_le_of_lt_r (Or.inl (tMulti_relate hnorm)) ?_ ?_
+  · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
+      sCount_eq_zero_of_totStratSys hstrat']
+  · exact rFun_lt_of_subset_of_lt hfin hfin' hle q₀ hlt
+
+/-- **Context-1 lowers the measure**, the first component deciding. -/
+theorem measLt_context₁ {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {rc' μ : Subst S α α} {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l) {r : Term S α τ₀}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {Γ₁ Γ₂ : XSystem S α ι} {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
+    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
+    (hr : ∀ i : ι, Normal R (r.subst fun υ y => lv' υ y i))
+    (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
+    MeasLt R (measOf R rc' lv' (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+        ++ xRecordsFo xs μ)) (measOf R rc lv (Γ₁ ++ Γ₂)) :=
+  measLt_of_t (tMulti_lt_context₁ d hlv' hys hr hstrict)
+
+/-- **And so does Context-2.** -/
+theorem measLt_context₂ {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {rc' μ : Subst S α α} {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l) {ctx' : Term S (Hole S α) τ₀}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {Γ₁ Γ₂ : XSystem S α ι} {xs : List (Sigma α)} (hlv' : compFo μ lv' = lv')
+    (hys : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun υ y => lv' υ y i))
+    (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
+    MeasLt R (measOf R rc' lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+        ++ xRecordsFo xs μ)) (measOf R rc lv (Γ₁ ++ Γ₂)) :=
+  measLt_of_t (tMulti_lt_context₂ d hlv' hys hstrict)
 
 end Comparison
 

@@ -791,6 +791,20 @@ theorem rFun_le_of_subset {Γ Γ' : XSystem S α ι} {rc rc' : Subst S α α}
   exact le_trans (Set.ncard_le_ncard (h q) ((hfin.sets q).image f))
     (Set.ncard_image_le (hfin.sets q))
 
+/-- **And it drops when one quadruple is retired**: the sets grow nowhere and lose an element
+somewhere, which is what `Relate` does — the equation it records identifies the two recipes the
+quadruple was about. -/
+theorem rFun_lt_of_subset_of_lt {Γ Γ' : XSystem S α ι} {rc rc' : Subst S α α}
+    {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv')
+    (hle : ∀ q : SVal S α ι, rSet Γ' rc' lv' q.2 ⊆ rSet Γ rc lv q.2) (q₀ : SVal S α ι)
+    (hlt : (rSet Γ' rc' lv' q₀.2).ncard < (rSet Γ rc lv q₀.2).ncard) :
+    rFun Γ' rc' lv' < rFun Γ rc lv := by
+  refine lt_of_le_of_ne (rFun_le_of_subset hfin hfin' id fun q => ?_) fun hc => ?_
+  · rw [Set.image_id]
+    exact hle q
+  · rw [← rFun_apply Γ' hfin' q₀, ← rFun_apply Γ hfin q₀, hc] at hlt
+    exact absurd hlt (lt_irrefl _)
+
 end Missing
 
 /-! ## The measure, and its well-foundedness -/
