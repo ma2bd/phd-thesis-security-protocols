@@ -724,6 +724,81 @@ theorem rFun_le_of_step {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
   refine subset_trans (rStar_anti_eqns heqns) ?_
   exact rStar_subst_subset hrcc hlvv
 
+/-- **The third component reads the assignment only at the variables the system mentions.** This is
+what the rules that *extend* the assignment at a fresh variable need: the old system's quadruples
+are the same read at either assignment, so their comparison is the one `Procedure/Reduce.lean`
+proves. -/
+theorem rSet_congr_rc {Γ : XSystem S α ι}
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Val S α ι τ) :
+    rSet Γ rc' lv t = rSet Γ rc lv t := by
+  -- the recipes of the system, and those the quadruples name, read the same either way
+  have hss : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ xVars Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
+      ∀ Δ : XSystem S α ι, (∀ it ∈ Δ, it ∈ Γ) → xSubstSo σ₁ Δ = xSubstSo σ₂ Δ := by
+    intro σ₁ σ₂ hag Δ hsub
+    refine List.map_congr_left fun it hit => ?_
+    have hrecv : ∀ p ∈ XItem.recipeVars it, σ₁ p.1 p.2 = σ₂ p.1 p.2 := fun p hp =>
+      hag p (mem_xVars_of_mem_recipeVars (hsub it hit) hp)
+    cases it with
+    | know M u =>
+      rw [XItem.substSo, XItem.substSo, Term.subst_congr fun q hq =>
+        hrecv q (by rw [XItem.recipeVars]; exact Finset.mem_coe.mpr hq)]
+    | eqn Zs A B =>
+      rw [XItem.substSo, XItem.substSo,
+        Term.subst_congr (fun q hq => hrecv q (Or.inl (Finset.mem_coe.mpr hq))),
+        Term.subst_congr (fun q hq => hrecv q (Or.inr (Finset.mem_coe.mpr hq)))]
+    | solSo Y M =>
+      rw [XItem.substSo, XItem.substSo, Term.subst_congr fun q hq =>
+        hrecv q (by rw [XItem.recipeVars]; exact Finset.mem_coe.mpr hq)]
+    | _ => rfl
+  have key : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ xVars Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
+      ∀ q : Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ,
+        q ∈ rSet Γ σ₁ lv t → q ∈ rSet Γ σ₂ lv t := by
+    intro σ₁ σ₂ hag q hmem
+    obtain ⟨hfact, hded, ht₁, ht₂, hmiss⟩ := hmem
+    -- the two recipes of the quadruple are the system's own
+    have hbound : ∀ p : Sigma α, p ∈ xPars Γ ∪ xDed Γ → p ∈ xVars Γ := by
+      intro p hp
+      rcases hp with hp | hp
+      · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hp))
+      · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp))
+    have h1 : (q.1).subst σ₁ = (q.1).subst σ₂ :=
+      Term.subst_congr fun p hp =>
+        hag p (hbound p (hFvars _ hfact (Finset.mem_coe.mpr hp)))
+    have h2 : (q.2.2.1).subst σ₁ = (q.2.2.1).subst σ₂ :=
+      Term.subst_congr fun p hp =>
+        hag p (hbound p (varFinset_subset_of_xDed
+          (fun r hr => hFvars r hr) hded (Finset.mem_coe.mpr hp)))
+    refine ⟨hfact, hded, ht₁, ht₂, ?_⟩
+    rintro ⟨Ψ₀, hΨ₀, heqv, hmax⟩
+    refine hmiss ⟨Ψ₀, hΨ₀, ?_, ?_⟩
+    · rw [hss σ₁ σ₂ hag Ψ₀ fun it hit => hΨ₀ hit, h1, h2]
+      exact heqv
+    · rw [hss σ₁ σ₂ hag Ψ₀ fun it hit => hΨ₀ hit, h1, h2]
+      exact hmax
+  exact Set.eq_of_subset_of_subset (key rc' rc hagree)
+    (key rc rc' fun p hp => (hagree p hp).symm)
+
+/-- **And so does the component itself.** -/
+theorem rFun_congr_rc {Γ : XSystem S α ι}
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) : rFun Γ rc' lv = rFun Γ rc lv := by
+  have h : ∀ (υ : S.Srt) (u : Val S α ι υ), rSet Γ rc' lv u = rSet Γ rc lv u :=
+    fun _ u => rSet_congr_rc hFvars hagree u
+  have hsets : {q : SVal S α ι | (rSet Γ rc' lv q.2).Nonempty}
+      = {q : SVal S α ι | (rSet Γ rc lv q.2).Nonempty} := by
+    ext q
+    simp only [Set.mem_ofPred_eq, h]
+  refine Finsupp.ext fun q => ?_
+  rw [rFun, rFun]
+  split <;> split
+  · simp only [Finsupp.onFinset_apply, h]
+  · rename_i hpos hneg
+    exact absurd (hsets ▸ hpos) hneg
+  · rename_i hneg hpos
+    exact absurd (hsets.symm ▸ hpos) hneg
+  · rfl
+
 /-- **And the same when the assignment moves**, which is `Discard`'s case: the new assignment is
 related to the old one by the equations `Ψ₀` the step records, needs no more parameters, and has
 moved only where those equations reach — Lemma 4.18's conclusions, which are `lem:rfun`'s
