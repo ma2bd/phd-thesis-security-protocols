@@ -508,7 +508,21 @@ can be stated in the thesis' own terms:
   there is empty — no invariance argument needed, just `Normal.eq_of_reflTransGen`. Proposition 4.16
   is what places the records inside `st(𝒩)`; finding 50 says what the encoding asks of it there.
   The step's own bookkeeping — the arguments it records as reduced, the unifier and its records —
-  follows `Constrain`'s shape (`XSatBy.narrowing`).
+  follows `Constrain`'s shape (`XSatBy.narrowing`), and the hypothesis every unifying rule asks of
+  the assignment is *proved* here rather than assumed: `compFo_narrows` shows the new assignment
+  unifies the redex with the rule's left-hand side exactly as the old one did — the redex's variables
+  had normal instances, the rule's own are fresh — so `compFo_of_mgu` (which is just `Mgu.general`
+  read index by index, no idempotence needed) absorbs the unifier.
+
+  What is left for `Narrowing` is the assembly `comp_narrow`, the analogue of `comp_discard`: the
+  step applies, the assignment survives it, and the measure drops. The measure side is in place for a
+  *moved* assignment (`measLt_narrowing`, whose first component now reads the replacement and the
+  assignment's own reduction together — and only the first component is ever compared, the step being
+  strict). The one gap is the **witness** of the strict decrease: the multiset order drops when a
+  reducible term is replaced by a *different* term below it, and "different" is what a `ReflTransGen`
+  does not give. It needs the reduction at the guessed item to be *strict* — a `TransGen` variant of
+  `reflTransGen_of_replaces`, available as soon as the replacement fires (`HasMatch`) — and then
+  termination to rule out `t₀λ = rλ'`.
 
   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
   well-founded induction on `>_c` (`wellFounded_measLt`).
