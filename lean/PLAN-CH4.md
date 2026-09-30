@@ -1525,6 +1525,29 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    (`XSatBy.context₁`), and spend the reduction on `hstrict` (`measLt_context₁`). Everything that
    feeds it — redex, decomposition, matching rules, hole data, unifier, `λ ⊎ μ₀` — is built.
 
+   **The first step of it is built too** (`exists_soSys_override`, `Procedure/Coalesce.lean`): the
+   constraints as a system of second-order equations with the designated constraint's right-hand
+   side *given* — the abstracted context `C₀[W]_p` the premise names — the rest being
+   `exists_soSys_coalesce`'s construction and nothing excluded from its variables, the hole `W`
+   being fresh. And reading the thesis' `λ''' ⤳ λ'` step once more sharpens what is left, because it
+   cites *two* lemmas, not one:
+
+   * `lem:so_unif` is Lemma 4.18 (`exists_solves_substRhs`), which moves the **recipes**: from a
+     solution of the system with `W ↦ C''[M₁,…,Mₘ]` to one of the system with
+     `W ↦ C'[M₁,…,Mₘ]`. Built.
+   * `lem:rank` is **Lemma 4.20** (`Procedure/Rank.lean`, both halves), and its role here is the
+     **values**: the first-order problem `xᵢ =? Cᵢ[t₁,…,tₘ]` that goes with the new second-order
+     solution is *DAG-solved*, so it has a solution, and that solution is the `λ'` whose values are
+     the reducts — `x₀λ' = (C₀[C']_p)[t₁,…,tₘ]λ'`, one rewrite step below `x₀λ`.
+
+   So the one construction with no counterpart yet is that solution: **unfold the first-order
+   problem along the acyclic dependency**, the way `SoSys.pow`/`SoSys.newSol` unfold the
+   second-order one in `Procedure/SoUnif.lean`. `Rank.lean` supplies the acyclicity
+   (`acyclic_of_lex`) and the induction to unfold along (`induction_of_lex`); what has to be written
+   is the value-side analogue of `pow_solves` and `newSol`, and then the reduction facts
+   (`xλ''' →*_R xλ'`) that `hstrict` is spent on. That is the whole remaining content of the two
+   `Context` lemmas.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

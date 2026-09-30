@@ -71,6 +71,40 @@ theorem exists_soSys_coalesce {Γ : XSystem S α ι} {τ₀ : S.Srt} {Y₁ Y₂ 
   · rw [List.mem_filter, mem_xDedList, decide_eq_true_eq]
   · exact (hC τ x (List.mem_map.mpr ⟨_, hit, rfl⟩)).2.2.2 s hit rc' hrc'
 
+/-- **The same, with one right-hand side given.** The two `Context` rules do not read the
+designated constraint's context off its own derivation: the step's premise names it — the public
+context with the redex at a position, abstracted at a fresh variable `W` (the thesis' `C₀[W]_p`) —
+and it is that context the system must carry, `W` being the variable Lemma 4.18 then substitutes at.
+So the system is `exists_soSys_coalesce`'s, overridden at that one constraint; nothing is excluded
+from its variables, the hole being fresh. -/
+theorem exists_soSys_override {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α}
+    (A : Term S α τ₀) (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hWd : W ∉ xDed Γ) :
+    ∃ (U₀ : SoSys S α) (C : Subst S α α), (∀ p : Sigma α, p ∈ U₀.vars ↔ p ∈ xDed Γ) ∧
+      U₀.rhs = C ∧ C τ₀ X₀ = A ∧
+      (∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) → (C p.1 p.2).subst rc = rc p.1 p.2) ∧
+      (∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) → ∀ y : α p.1, C p.1 p.2 = Term.var y →
+        (⟨p.1, y⟩ : Sigma α) ∈ xPars Γ) ∧
+      (∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) → RecipeIn (xPars Γ ∪ xDed Γ) (C p.1 p.2)) ∧
+      ∀ (τ : S.Srt) (x : α τ) (s : Val S α ι τ), XItem.ded x s ∈ Γ →
+        (⟨τ, x⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ → ∀ rc' : Subst S α α, RcOk rc' Γ →
+          XDed (xFacts rc' lv Γ) ((C τ x).subst rc') (Val.isubst lv s) := by
+  obtain ⟨U₀, C, hvars, hrhs, hCsubst, hCshape, hCleg, hCded⟩ :=
+    exists_soSys_coalesce (τ₀ := W.1) (Y₁ := W.2) (Y₂ := W.2) hwf hstrat hrc hsat
+  have hne : ∀ p : Sigma α, p ∈ xDed Γ → p ≠ W := fun p hp hc => hWd (hc ▸ hp)
+  refine ⟨⟨U₀.vars, updT C X₀ A⟩, updT C X₀ A, fun p => ?_, rfl, updT_self C X₀ A,
+    fun p hp hpX => ?_, fun p hp hpX => ?_, fun p hp hpX => ?_, fun τ x s hit hxX rc' hrc' => ?_⟩
+  · rw [hvars p]
+    exact ⟨fun h => h.1, fun h => ⟨h, hne p h, hne p h⟩⟩
+  · rw [updT_of_ne C X₀ A p.2 hpX]
+    exact hCsubst p hp
+  · rw [updT_of_ne C X₀ A p.2 hpX]
+    exact hCshape p hp
+  · rw [updT_of_ne C X₀ A p.2 hpX]
+    exact hCleg p hp
+  · rw [updT_of_ne C X₀ A x hxX]
+    exact hCded τ x s hit rc' hrc'
+
 end SoSys
 
 section Cases
