@@ -1585,6 +1585,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    where the replacement is the redex's sub-value by `r` — the `Replaces` machinery `Narrowing`
    already uses, so it is the `Context` analogue of `exists_symb_of_narrows`, not a new theory.
 
+   Reading that half against the two rules settles one more thing worth recording, because it is
+   what makes the *two* `Context` rules two: the constraint's new recipe is `A[W ↦ N]` where `N` is
+   the recipe the step **offers**, and the value it must derive is the reduct's. For `Context-2` that
+   recipe is `ctx'.subst rcp`, the reduct's own context over the *old* rules, and the old facts
+   derive it — which is why that rule adds no rule. For `Context-1` the reduct is a subterm of one of
+   the `lᵢ` and *not* otherwise derivable, so the recipe is `M' = d.ctx.subst rcp'` and the fact
+   `M' ⊩ r` the step inserts is what derives it — which is why that rule adds one. Both then run the
+   value solver with the *new* system's facts, which is what its `F` parameter is for.
+
+   So the last brick of the two `Context` lemmas is the one the thesis also takes as premise data:
+   **a derivation with one sub-derivation left open** — the recipe-side context `A` over a hole `W`,
+   the value-side context over the value that sub-derivation computes, and the clause that filling
+   both with a derivation of the reduct gives a derivation of the replaced value. It is the
+   generalisation of `exists_ctx_of_xDed` (which leaves open the uses of one *environment rule*) to
+   a *position*, and the thesis' premise names that position ("une position `p` dans `C₀`"). Written
+   as a hypothesis of `comp_context₁`/`comp_context₂` it is faithful to the thesis; produced from a
+   derivation it is an induction on the position, and that belongs with the progression lemma, which
+   is what has to *guess* the step.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
