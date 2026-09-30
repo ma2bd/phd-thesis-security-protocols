@@ -484,4 +484,85 @@ theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : 
 
 end Eqns
 
+/-! ## The measure at the recipes the step leaves -/
+
+section Meas
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {R : Rules S α}
+  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **`Coalesce` does not raise the measure, read at the recipes it leaves.** The comparisons of
+`Procedure/Reduce.lean` are for an assignment of recipes that does not move, which is right for the
+step's first, second and fourth components and wrong for the third: the step replaces one
+constraint's recipe by the other's. So the third component is `lem:rfun` in its general form, with
+the equations `exists_eqns_replace_recipe` reads off the system. -/
+theorem measLe_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+    {rc' : Subst S α α} {Ψ₀ : XSystem S α ι}
+    (hfin : RFinite (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) rc lv)
+    (hfin' : RFinite (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv)
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    (hstrat' : XTotStratSys (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    (hrc' : compSo (oneSubst X₂ (Term.var X₁)) rc' = rc')
+    (hX₂ : (⟨τ, X₂⟩ : Sigma α)
+      ∉ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+    (hFvars : ∀ q ∈ xFactsStrat (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
+      ↑(q.2.1).varFinset ⊆ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+        ∪ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) →
+      SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+    (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
+      rc p.1 p.2 = Term.var p.2)
+    (hwf : ∀ p ∈ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
+      maxpar (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) (rc p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) p)
+    (hpars' : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
+      rc' p.1 p.2 = Term.var p.2)
+    (hwf' : ∀ p ∈ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
+      maxpar (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) (rc' p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) p)
+    (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
+    (hmaxpar : ∀ p : Sigma α,
+      maxpar (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) (rc' p.1 p.2)
+        ≤ maxpar (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) (rc p.1 p.2))
+    (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+      maxparEqns (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) (xSubstSo rc Ψ₀)
+        ≤ maxpar (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) (rc p.1 p.2))
+    (hΨ₀ : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₀ →
+      (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    MeasLe R (measOf R rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+      (measOf R rc lv (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) := by
+  have hsplit : ∀ jt : XItem S α ι, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
+      = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ jt :: Γ₃ := by
+    intro jt
+    simp
+  have hparsρ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)),
+      oneSubst X₂ (Term.var X₁) p.1 p.2 = Term.var p.2 :=
+    fun p hp => oneSubst_of_ne X₂ (Term.var X₁) p.2 fun hc => hX₂ (hc ▸ hp)
+  refine measLe_of_components (MultiLe.of_le tMulti_le_coalesce) ?_ ?_ ?_
+  · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
+      sCount_eq_zero_of_totStratSys hstrat']
+  · refine rFun_le_of_step' (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
+      hlev hfin hfin' hrc' (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove havoid hFvars
+      hpars hwf hpars' hwf' (xFactsStrat_coalesce hstrat hparsρ) ?_
+    -- the equations of the old system and of the family are the new system's
+    intro Zs υ A B hmem
+    obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+    rcases List.mem_append.mp hmem₁ with h | h
+    · exact eqn_mem_coalesce (List.mem_map.mpr ⟨_, hΨ₀ Zs υ A₁ B₁ h, rfl⟩)
+    · exact eqn_mem_coalesce (List.mem_map.mpr ⟨_, h, rfl⟩)
+  · rw [measOf, measOf]
+    change cCount (xSubstSo (oneSubst X₂ (Term.var X₁)) _) ≤ cCount _
+    rw [cCount_xSubstSo, hsplit, hsplit]
+    exact le_of_eq (cCount_replace rfl)
+
+end Meas
+
 end Procedure
