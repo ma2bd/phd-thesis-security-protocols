@@ -393,4 +393,95 @@ theorem exists_xSatBy_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.
 
 end Main
 
+/-! ## The equations the step's recipes need
+
+The third component of the measure asks that the recipe the step moves be `≐`-equal to the one it
+replaces over equations the system *already* has — nothing in `Coalesce` records one. The thesis
+asks for that by a hypothesis: no quadruple is missing an equation. This section reads it off.
+-/
+
+section Eqns
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α}
+  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The recipes of two constraints on one value are identified by equations the system has**, as
+soon as no quadruple is missing one: the two derivations read as written are two derivations of one
+value, so `exists_eqns_of_rSet_empty` gives the subset; `XEqv.cut` carries it to every recipe the
+step moved; and the subset is read the same under either assignment, its equations being totally
+stratified (`eq_rc_of_mem_eqn`). What comes out is exactly what `rFun_le_of_step'` asks of a step
+that moves the recipes. -/
+theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : α τ}
+    {t : Val S α ι τ} {rc' : Subst S α α}
+    (hstrat : XTotStratSys Γ) (htot : XTotStratEqns Γ) (hrc : RcOk rc Γ) (hrc' : RcOk rc' Γ)
+    (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hvars : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
+        p ∈ xPars Γ ∨ p ∈ xDed Γ)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
+    (hita : XItem.ded Xa t ∈ Γ) (hitb : XItem.ded Xb t ∈ Γ)
+    (hmaxle : maxpar Γ (rc τ Xb) ≤ maxpar Γ (rc τ Xa)) (hsat : XSatBy E R false rc lv Γ)
+    (heqv₁ : ∀ p : Sigma α, XEqv ([XItem.eqn [] (rc τ Xa) (rc τ Xb)] : XSystem S α ι)
+      (rc' p.1 p.2) (rc p.1 p.2))
+    (hchange : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+      (⟨τ, rc τ Xa⟩ : STerm S α) ∈ (rc p.1 p.2).subterms) :
+    ∃ Ψ₀ : XSystem S α ι,
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₀ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ) ∧
+      (∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2)) ∧
+      ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+        maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2) := by
+  classical
+  -- the two constraints' derivations, read as written
+  obtain ⟨Na, wa, hNa, hwa, hdeda⟩ := exists_syn_of_xDed hrc (xDed_of_xSatBy hsat hita)
+  obtain ⟨Nb, wb, hNb, hwb, hdedb⟩ := exists_syn_of_xDed hrc (xDed_of_xSatBy hsat hitb)
+  have hup : xFacts Term.idSubst (dsubstVars S α ι) Γ ⊆ xFactsStrat Γ := by
+    intro q hq
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hq
+    exact ⟨it, hit, hstrat it hit, hfact⟩
+  obtain ⟨Ψ₀, hsub, hAB, hmax⟩ :=
+    exists_eqns_of_rSet_empty hempty (hdeda.mono hup) (hdedb.mono hup) (hwa.trans hwb.symm)
+  rw [hNa, hNb] at hAB hmax
+  -- dropping what is not an equation only lowers the bound
+  have hfiltle : maxparEqns Γ (xSubstSo rc (Ψ₀.filter XItem.isEqn))
+      ≤ maxparEqns Γ (xSubstSo rc Ψ₀) := by
+    refine maxparEqns_le fun jt hjt => ?_
+    obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+    exact le_maxparEqns_of_mem (List.mem_map.mpr ⟨it, (List.mem_filter.mp hit).1, rfl⟩)
+  have hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+      maxparEqns Γ (xSubstSo rc (Ψ₀.filter XItem.isEqn)) ≤ maxpar Γ (rc p.1 p.2) := by
+    intro p hne
+    refine le_trans hfiltle (le_trans hmax ?_)
+    rw [max_eq_left hmaxle]
+    exact maxpar_le_of_mem_subterms (hchange p hne)
+  -- only its equations matter, and they are the system's own
+  refine ⟨Ψ₀.filter XItem.isEqn, fun Zs υ A B hmem => hsub (List.mem_filter.mp hmem).1, ?_, hmove⟩
+  · -- every recipe the step moved is identified, the one equation it used being proved by them
+    intro p
+    have hAB' : XEqv (xSubstSo rc (Ψ₀.filter XItem.isEqn)) (rc τ Xa) (rc τ Xb) := by
+      refine XEqv.congr_eqns (fun Zs υ A B hmem => ?_) hAB
+      obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+      exact List.mem_map.mpr ⟨XItem.eqn Zs A₁ B₁,
+        List.mem_filter.mpr ⟨hmem₁, by simp [XItem.isEqn]⟩, rfl⟩
+    have hswap : xSubstSo rc' (Ψ₀.filter XItem.isEqn) = xSubstSo rc (Ψ₀.filter XItem.isEqn) := by
+      refine xSubstSo_congr_recipeVars fun it hit q hq => ?_
+      obtain ⟨hitΨ, hiteqn⟩ := List.mem_filter.mp hit
+      cases it with
+      | eqn Zs A B =>
+        refine eq_rc_of_mem_eqn (Ψ₀ := Ψ₀.filter XItem.isEqn) hrc hrc' hwf hmove
+          (List.mem_filter.mpr ⟨hitΨ, hiteqn⟩) (htot _ (hsub hitΨ))
+          (havoid _ _ _ _ (hsub hitΨ)).1 (havoid _ _ _ _ (hsub hitΨ)).2
+          (hvars _ _ _ _ (hsub hitΨ)) ?_
+        rw [XItem.recipeVars] at hq
+        rcases hq with h | h
+        · exact Finset.mem_union_left _ (Finset.mem_coe.mp h)
+        · exact Finset.mem_union_right _ (Finset.mem_coe.mp h)
+      | _ => exact absurd hiteqn (by simp [XItem.isEqn])
+    rw [hswap]
+    exact XEqv.cut hAB' (heqv₁ p)
+
+end Eqns
+
 end Procedure
