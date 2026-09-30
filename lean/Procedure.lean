@@ -24,6 +24,7 @@ import Procedure.Reduce
 import Procedure.Survive
 import Procedure.Witness
 import Procedure.Discard
+import Procedure.Rank
 import Procedure.Correct
 import Procedure.Initial
 import Procedure.Decomp

@@ -1,0 +1,85 @@
+import Procedure.Witness
+import Procedure.Measure
+
+/-!
+# §4.3.3's Lemma 4.20, second half: the dependency between the constraints decreases
+
+Lemma 4.20's first half says that the first-order problem a satisfied system's constraints describe
+is in DAG-solved form, which in this encoding is `XSysWF`'s positional discipline (finding 24). Its
+second half is the *measure* that says so, and it is what §4.4's constructions need: along the
+dependency — a constraint asks for a value the derivation of another constraint computes — the
+recipes get smaller, either in the parameters they need or, those being equal, as subterms.
+
+The dependency is read on the values, the conclusion on the recipes, and what bridges them is
+Proposition 4.19 in its sharp form (`XStrat`): every variable an environment rule's value mentions
+is covered by a constraint `X ⪯ M`, so either `X` occurs in the rule's recipe — and then `Xλ` is a
+*proper* subterm of the recipe the derivation builds, the rule's recipe not being a second-order
+variable — or its arity is below the parameters the rule needs, and `Xλ`, being legal at that arity,
+needs strictly fewer.
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+section Rank
+
+variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+
+/-- **Lemma 4.20's second half.** -/
+theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} (h : XDed (xFacts rc lv Γ) P v) :
+    ∃ w : Val S α ι τ, Val.isubst lv w = v ∧
+      ∀ x ∈ Val.vars w, ∃ p : Sigma α, XCovers Γ p x ∧
+        (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
+          (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
+  obtain ⟨w, hw, hused⟩ := exists_symb_of_xDed hrc h
+  refine ⟨w, hw, fun x hx => ?_⟩
+  obtain ⟨q, hq, hxq, hsub⟩ := hused x hx
+  -- the rule the derivation used is an item of the system, and stratification covers the variable
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hq
+  have hrule : XRuleOk Γ q.2.1 q.2.2 := by
+    cases it with
+    | @pub τ' w' u =>
+      have hf : some (⟨τ', (Term.var w', Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι)
+          = some q := hfact
+      simp only [Option.some.injEq, Val.isubst_dsubstVars] at hf
+      subst hf
+      exact hstrat _ hit
+    | @know τ' M u =>
+      have hf : some (⟨τ', (M.subst Term.idSubst,
+          Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact
+      simp only [Option.some.injEq, Val.isubst_dsubstVars, Term.subst_id] at hf
+      subst hf
+      exact hstrat _ hit
+    | _ => exact absurd hfact (by simp [XItem.fact])
+  obtain ⟨p, hcov, hp⟩ := hrule.2 x hxq
+  refine ⟨p, hcov, ?_⟩
+  -- the rule's recipe needs no more parameters than the recipe the derivation builds
+  have hmaxsub : maxpar Γ ((q.2.1).subst rc) ≤ maxpar Γ P := maxpar_le_of_mem_subterms hsub
+  rcases hp with hp | hp
+  · -- the constraint's variable occurs in the rule's recipe: its image is a proper subterm
+    have hpded : p ∈ xDed Γ := mem_xDed_of_xCovers hcov
+    have hnv : ∀ y : α q.1, q.2.1 ≠ Term.var y := by
+      intro y hy
+      rw [hy, Term.varFinset_var, Finset.mem_singleton] at hp
+      exact hwf.not_mem_xDed (hrule.1 y hy) (hp ▸ hpded)
+    have hps : IsProperSubterm (rc p.1 p.2) ((q.2.1).subst rc) :=
+      isProperSubterm_subst_of_mem_varFinset hnv hp
+    refine Or.inr ⟨le_trans (maxpar_le_of_mem_subterms
+      (mem_subterms_of_isProperSubterm hps)) hmaxsub, ?_⟩
+    rcases eq_or_isProperSubterm_of_mem_subterms hsub with heq | hlt
+    · obtain ⟨rfl, heq2⟩ := Sigma.mk.injEq .. ▸ heq
+      exact (eq_of_heq heq2 : (q.2.1).subst rc = P) ▸ hps
+    · exact hps.trans hlt
+  · -- or its arity is below the parameters the rule needs
+    refine Or.inl (lt_of_le_of_lt (hlevel p (mem_xDed_of_xCovers hcov)) ?_)
+    exact lt_of_lt_of_le hp (le_trans (maxpar_le_maxpar_subst hrc _) hmaxsub)
+
+end Rank
+
+end Procedure

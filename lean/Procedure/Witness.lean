@@ -107,6 +107,54 @@ theorem XDed.inst_of_syn_of_cons {V : Set (Sigma α)} (hrc : RcOk rc Γ)
 
 end Inst
 
+/-! ## What a derivation uses -/
+
+section Uses
+
+variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+
+/-- **The value a derivation computes is a public context over the values of the rules it uses**,
+and each of those rules' recipes sits inside the recipe it builds. This is the value side of
+`exists_ctx_of_xDed`, and it is what Lemma 4.20 reads the dependency between the constraints off:
+the dependency is on the values, the comparison it concludes on the recipes. -/
+theorem exists_symb_of_xDed (hrc : RcOk rc Γ) :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
+      ∃ w : Val S α ι τ, Val.isubst lv w = v ∧
+        ∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
+          q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ x ∈ Val.vars q.2.2 ∧
+            (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms := by
+  intro τ P v h
+  induction h with
+  | @fact τ' P' v' hmem =>
+    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
+    · refine ⟨t, rfl, fun x hx => ⟨⟨τ', Term.var w, t⟩, ?_, hx, ?_⟩⟩
+      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+      · rw [Term.subst_var, hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+        exact Term.self_mem_subterms _
+    · refine ⟨t, rfl, fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, ?_⟩⟩
+      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+      · exact Term.self_mem_subterms _
+  | @app τ' f hf hpub Ms ts _ ih =>
+    choose ws hws hused using ih
+    refine ⟨fun j => Term.app f hf fun i => ws i j, ?_, fun x hx => ?_⟩
+    · funext j
+      rw [Val.isubst, Term.subst_app]
+      refine congrArg _ (funext fun i => ?_)
+      have h1 : Val.isubst lv (ws i) j = ts i j := by rw [hws i]
+      exact h1
+    · obtain ⟨j, hxj⟩ := Set.mem_iUnion.mp hx
+      rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion] at hxj
+      obtain ⟨i, -, hxj⟩ := hxj
+      obtain ⟨q, hq, hxq, hsub⟩ := hused i x (Set.mem_iUnion.mpr ⟨j, Finset.mem_coe.mpr hxj⟩)
+      have hmem : (⟨S.argSort f i, Ms i⟩ : (υ : S.Srt) × Term S α υ)
+          ∈ (Term.app f hf Ms).subterms := by
+        rw [Term.subterms_app]
+        exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+      exact ⟨q, hq, hxq, Term.subterms_subset hmem hsub⟩
+
+end Uses
+
 /-! ## A recipe the designated variable does not occur in -/
 
 section OneSubst
