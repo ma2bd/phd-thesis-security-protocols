@@ -1,5 +1,6 @@
 import Procedure.Main
 import Procedure.Covering
+import Procedure.Deduc
 
 /-!
 # §4.4's witnesses: a derivation read as a context over the system's own recipes
@@ -63,7 +64,77 @@ theorem mem_xFacts_iff {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} :
     · exact List.mem_map.mpr ⟨_, hit, rfl⟩
     · exact List.mem_map.mpr ⟨_, hit, rfl⟩
 
+/-- **And with the constraints as well**, which is `⊩_{Φ,𝒞}`. -/
+theorem mem_xFactsC_iff {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} :
+    (⟨τ, P, v⟩ : XFact S α ι) ∈ xFactsC rc lv Γ ↔
+      (⟨τ, P, v⟩ : XFact S α ι) ∈ xFacts rc lv Γ ∨
+        ∃ (X : α τ) (s : Val S α ι τ), P = rc τ X ∧ v = Val.isubst lv s ∧ XItem.ded X s ∈ Γ := by
+  constructor
+  · intro h
+    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp h
+    cases it with
+    | @ded τ' X u =>
+      have hf : some (⟨τ', (rc τ' X, Val.isubst lv u)⟩ : XFact S α ι) = some ⟨τ, (P, v)⟩ := hfact
+      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
+      obtain ⟨rfl, h2⟩ := hf
+      have hP : rc τ' X = P := congrArg Prod.fst (eq_of_heq h2)
+      have hv : Val.isubst lv u = v := congrArg Prod.snd (eq_of_heq h2)
+      exact Or.inr ⟨X, u, hP.symm, hv.symm, hit⟩
+    | @pub τ' w u => exact Or.inl (List.mem_map.mpr ⟨_, hit, hfact⟩)
+    | @know τ' M u => exact Or.inl (List.mem_map.mpr ⟨_, hit, hfact⟩)
+    | _ => exact absurd hfact (by simp [XItem.factC, XItem.fact])
+  · rintro (h | ⟨X, s, rfl, rfl, hit⟩)
+    · exact xFacts_subset_xFactsC rc lv Γ h
+    · exact List.mem_map.mpr ⟨_, hit, rfl⟩
+
 end Facts
+
+/-! ## Reading a derivation under the assignment -/
+
+section Inst
+
+variable [Kinds S] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+
+/-- **A derivation read on the system as written instantiates**: `⊩_{Φ,𝒞}` becomes `⊩_{Φλ,𝒞λ}`. -/
+theorem XDed.inst_of_syn (hrc : RcOk rc Γ) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
+      XDed (xFactsC rc lv Γ) (M.subst rc) (Val.isubst lv t) := by
+  intro τ M t h
+  induction h with
+  | @fact τ' M' t' hmem =>
+    rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨X, rfl, hit⟩
+    · rw [Term.subst_var, hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+      exact .fact (xFacts_subset_xFactsC rc lv Γ
+        (mem_xFacts_iff.mpr (Or.inl ⟨w, t', rfl, rfl, hit⟩)))
+    · exact .fact (xFacts_subset_xFactsC rc lv Γ
+        (mem_xFacts_iff.mpr (Or.inr ⟨M', t', rfl, rfl, hit⟩)))
+    · rw [Term.subst_var]
+      exact .fact (mem_xFactsC_iff.mpr (Or.inr ⟨X, t', rfl, rfl, hit⟩))
+  | @app τ' f hf hpub Ms ts _ ih =>
+    rw [Term.subst_app]
+    have hval : Val.isubst lv (fun j => Term.app f hf fun i => ts i j)
+        = fun j => Term.app f hf fun i => Val.isubst lv (ts i) j := by
+      funext j
+      rw [Val.isubst, Term.subst_app]
+      rfl
+    rw [hval]
+    exact .app hf hpub _ _ ih
+
+/-- **When every constraint's recipe deduces its own value from the rules alone, `⊩_{Φλ,𝒞λ}` is
+`⊩_{Φλ}`**: each use of a constraint is replaced by that constraint's derivation. -/
+theorem XDed.of_factsC (hc : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
+      XDed (xFacts rc lv Γ) (rc τ X) (Val.isubst lv s)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsC rc lv Γ) M t →
+      XDed (xFacts rc lv Γ) M t := by
+  intro τ M t h
+  induction h with
+  | @fact τ' M' t' hmem =>
+    rcases mem_xFactsC_iff.mp hmem with h | ⟨X, s, rfl, rfl, hit⟩
+    · exact .fact h
+    · exact hc _ X s hit
+  | app hf hpub Ms ts _ ih => exact .app hf hpub _ _ ih
+
+end Inst
 
 /-! ## A recipe the designated variable does not occur in -/
 
