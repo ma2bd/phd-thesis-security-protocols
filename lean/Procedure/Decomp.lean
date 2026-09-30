@@ -179,6 +179,58 @@ theorem updHoles_of_not_mem {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {qs 
 
 end UpdHoles
 
+/-! ## Fresh variables, one per hole
+
+The two `Context` rules choose a fresh variable for each hole the rewrite rule's own variables
+stand at — the thesis' `Y₁,…,Y_p`, `Z₁,…,Z_q`, "des variables fraîches d'arité `ar(X₀)`". The
+holes are listed without repetition, so what the rules ask for is one variable per hole, all
+distinct and all outside a finite set. -/
+
+section FreshHoles
+
+variable {ι : Type}
+
+/-- **One fresh variable per hole**, pairwise distinct and outside a finite set. -/
+theorem exists_fresh_holes [∀ τ : S.Srt, Infinite (α τ)] :
+    ∀ (qs : List (Sigma (Hole S α))), qs.Nodup → ∀ {V : Set (Sigma α)}, V.Finite →
+      ∃ Ys : (q : Sigma (Hole S α)) → α q.1, (∀ q ∈ qs, (⟨q.1, Ys q⟩ : Sigma α) ∉ V) ∧
+        ∀ q ∈ qs, ∀ q' ∈ qs, (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q'
+  | [], _, _, _ => ⟨fun q => Classical.arbitrary (α q.1), by simp, by simp⟩
+  | q :: rest, hnd, V, hV => by
+    classical
+    obtain ⟨hq, hndrest⟩ := List.nodup_cons.mp hnd
+    obtain ⟨Ys', hfresh', hinj'⟩ := exists_fresh_holes rest hndrest hV
+    -- a variable of the head hole's sort, fresh for `V` and for what the tail chose
+    have hfin : ((fun q' : Sigma (Hole S α) => (⟨q'.1, Ys' q'⟩ : Sigma α)) ''
+        {x : Sigma (Hole S α) | x ∈ rest}).Finite :=
+      Set.Finite.image _ rest.finite_toSet
+    obtain ⟨y, hy⟩ := exists_fresh_sigma (hV.union hfin) q.1
+    refine ⟨fun q₀ => if h : q₀ = q then cast (congrArg α (congrArg Sigma.fst h).symm) y
+      else Ys' q₀, fun q₀ hq₀ => ?_, fun q₀ hq₀ q₁ hq₁ heq => ?_⟩
+    · by_cases h : q₀ = q
+      · subst h
+        simpa using fun hc => hy (Set.mem_union_left _ hc)
+      · simp only [h, dite_false]
+        exact hfresh' q₀ ((List.mem_cons.mp hq₀).resolve_left h)
+    · -- the head's variable is none of the tail's, so the two holes are the same
+      by_cases h₀ : q₀ = q
+      · by_cases h₁ : q₁ = q
+        · rw [h₀, h₁]
+        · subst h₀
+          simp only [dite_true, h₁, dite_false, cast_eq] at heq
+          exact absurd (hy (Set.mem_union_right _ ⟨q₁, (List.mem_cons.mp hq₁).resolve_left h₁,
+            heq.symm⟩)) not_false
+      · by_cases h₁ : q₁ = q
+        · subst h₁
+          simp only [dite_true, h₀, dite_false, cast_eq] at heq
+          exact absurd (hy (Set.mem_union_right _ ⟨q₀, (List.mem_cons.mp hq₀).resolve_left h₀,
+            heq⟩)) not_false
+        · simp only [h₀, h₁, dite_false] at heq
+          exact hinj' q₀ ((List.mem_cons.mp hq₀).resolve_left h₀) q₁
+            ((List.mem_cons.mp hq₁).resolve_left h₁) heq
+
+end FreshHoles
+
 section Decompositions
 
 variable [Kinds S] [DecidableEq (Sigma α)]
@@ -842,5 +894,113 @@ theorem exists_decomp_of_rules_redex {τ₀ : S.Srt} {f : S.Op} {hf : S.resSort 
   · exact absurd hy (d.lsApp q hq y)
 
 end Redex
+
+/-! ## The hole data a `Context` step runs on
+
+What the rules ask for at the holes is four functions: the recipe each hole offers (`rcp`), the
+value it stands for (`tv`), the recipe the *offered* term has at the holes the right-hand side does
+not see (`rcp'`, a closed public term there) and the substitution `zc` that puts those terms in.
+Given a matching environment rule at each `lᵢ` — which is what `exists_decomp_of_rules_redex`
+delivers — and a closed public term of each sort, the thesis' "constante fixée `c_τ`", this
+assembles all four, with one fresh variable at each of the other holes. -/
+
+section HoleData
+
+variable [Kinds S] [DecidableEq (Sigma α)] {ι : Type} {Γ Γ₁ : XSystem S α ι}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {σ : Subst S α α}
+
+/-- **The four hole functions, assembled**, with every premise the two `Context` rules read off
+them. -/
+theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hls : ∀ q ∈ d.ls, ∃ (M : Term S α q.1) (t : Val S α ι q.1), XRule Γ M t ∧
+      XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧ Val.isubst lv t i₀ = (q.2).subst σ)
+    {V : Set (Sigma α)} (hV : V.Finite) :
+    ∃ (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
+      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1),
+      (∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2)) ∧
+      (∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q)) ∧
+      (∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2) ∧
+      (∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅) ∧
+      (∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2) ∧
+      (∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2) ∧
+      (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)) ∧
+      (∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁) ∧
+      (∀ q ∈ d.ls, Val.isubst lv (tv q.1 q.2) i₀ = (q.2).subst σ) ∧
+      (∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ V) ∧
+      ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+        (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q' := by
+  classical
+  -- the three lists are disjoint, the decomposition listing each hole once
+  obtain ⟨hnd₁, hndzs, hdz⟩ := List.nodup_append.mp d.nodup
+  obtain ⟨-, hndys, hdy⟩ := List.nodup_append.mp hnd₁
+  have hlsz : ∀ q : Sigma (Hole S α), q ∈ d.ls → q ∈ d.zs → False :=
+    fun q h₁ h₂ => hdz q (List.mem_append_left _ h₁) q h₂ rfl
+  have hysz : ∀ q : Sigma (Hole S α), q ∈ d.ys → q ∈ d.zs → False :=
+    fun q h₁ h₂ => hdz q (List.mem_append_right _ h₁) q h₂ rfl
+  have hlsy : ∀ q : Sigma (Hole S α), q ∈ d.ls → q ∈ d.ys → False :=
+    fun q h₁ h₂ => hdy q h₁ q h₂ rfl
+  -- the fresh variables, the closed terms, and the rules the `lᵢ` are matched by
+  obtain ⟨Ys, hYnew, hYinj⟩ := exists_fresh_holes (d.ys ++ d.zs)
+    (List.nodup_append.mpr ⟨hndys, hndzs, fun a ha b hb =>
+      hdz a (List.mem_append_right _ ha) b hb⟩) hV
+  choose cs hcs using hconst
+  have htot : ∀ q : Sigma (Hole S α), ∃ (M : Term S α q.1) (t : Val S α ι q.1), q ∈ d.ls →
+      XRule Γ M t ∧ XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧
+        Val.isubst lv t i₀ = (q.2).subst σ := by
+    intro q
+    by_cases h : q ∈ d.ls
+    · obtain ⟨M, t, hM⟩ := hls q h
+      exact ⟨M, t, fun _ => hM⟩
+    · exact ⟨Term.var (Classical.arbitrary (α q.1)),
+        fun _ => Term.var (Classical.arbitrary (α q.1)), fun hc => absurd hc h⟩
+  choose Mf tf hMf using htot
+  refine ⟨fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then Mf ⟨υ, m⟩
+      else Term.var (Ys ⟨υ, m⟩),
+    fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.zs then cs υ
+      else if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then Mf ⟨υ, m⟩ else Term.var (Ys ⟨υ, m⟩),
+    fun υ y => if (⟨υ, Term.var y⟩ : Sigma (Hole S α)) ∈ d.zs then cs υ else Term.var y,
+    fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then tf ⟨υ, m⟩ else fun _ => m, Ys,
+    fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_,
+    fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, hYnew, hYinj⟩
+  · simp only [Sigma.eta, hq, ite_true]
+    exact (hMf q hq).1
+  · rcases List.mem_append.mp hq with h | h
+    · simp only [Sigma.eta, show (q ∈ d.ls) = False from eq_false fun hc => hlsy q hc h, ite_false]
+    · simp only [Sigma.eta, show (q ∈ d.ls) = False from eq_false fun hc => hlsz q hc h, ite_false]
+  · rcases List.mem_append.mp hq with h | h
+    · simp only [Sigma.eta, show (q ∈ d.zs) = False from eq_false (hlsz q h), ite_false]
+    · simp only [Sigma.eta, show (q ∈ d.zs) = False from eq_false (hysz q h), ite_false]
+  · simp only [Sigma.eta, hq, ite_true]
+    exact hcs q.1
+  · obtain ⟨⟨z, hz⟩, -⟩ := d.zsVar q hq
+    have hq' : (⟨q.1, Term.var z⟩ : Sigma (Hole S α)) ∈ d.zs := by
+      rw [← hz]
+      exact hq
+    rw [hz, Term.subst_var]
+    simp only [hq', ite_true]
+  · -- `zc` fixes the `lᵢ` and the `yᵢ`, the `z_j` being variables of neither
+    refine Eq.trans (subst_congr_of_vars (σ' := Term.idSubst) fun υ y hy => ?_) (Term.subst_id _)
+    refine ite_eq_right fun hc => ?_
+    obtain ⟨-, hzls⟩ := d.zsVar _ hc
+    rcases List.mem_append.mp hq with h | h
+    · exact hzls q h ⟨y, rfl, hy⟩
+    · -- a `yᵢ` hole and a `z_j` hole holding the same variable are the same hole
+      obtain ⟨y', hy'⟩ := d.exists_var_of_mem (List.mem_append_left _ h)
+      rw [hy', Term.varFinset_var, Finset.mem_singleton] at hy
+      have h1 : (⟨υ, Term.var y⟩ : Sigma (Hole S α)) = ⟨q.1, Term.var y'⟩ :=
+        congrArg (fun p : Sigma α => (⟨p.1, Term.var p.2⟩ : Sigma (Hole S α))) hy
+      have h2 : q = (⟨q.1, Term.var y'⟩ : Sigma (Hole S α)) := by rw [← hy']
+      refine hysz q h ?_
+      rw [h2, ← h1]
+      exact hc
+  · simp only [Sigma.eta, hq, ite_true]
+    exact (hMf q hq).2.1
+  · simp only [Sigma.eta, hq, ite_true]
+    exact (hMf q hq).2.2.1
+  · simp only [Sigma.eta, hq, ite_true]
+    exact (hMf q hq).2.2.2
+
+end HoleData
 
 end Procedure

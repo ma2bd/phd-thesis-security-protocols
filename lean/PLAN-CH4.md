@@ -1500,6 +1500,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Context` is *not* the third component: `tfun` drops, as for `Narrowing`, and that is why the
    `hstrict` hypothesis is stated on `tMulti`.
 
+   **The hole data is now built too** (`exists_hole_data`, `Procedure/Decomp.lean`): given a matching
+   environment rule at each `lᵢ` — which is what `exists_decomp_of_rules_redex` delivers — and a
+   closed public term of each sort (the thesis' "constante fixée `c_τ`"), it assembles the four hole
+   functions `rcp`, `rcp'`, `zc`, `tv` and the fresh `Ys`, with *every* premise the two rules read
+   off them: the rules at the `lᵢ`, the fresh variables elsewhere, the closed terms at the `z_j` and
+   `zc` fixing the `lᵢ` and `yᵢ` (the `z_j` being variables of neither). The freshness tool it rests
+   on is `exists_fresh_holes`, one fresh variable per hole, pairwise distinct and outside a finite
+   set.
+
+   **And there is one design question left to settle before the assembly, which is worth stating
+   sharply.** The thesis' `λ'` *moves the recipe of `X₀`*: its system `ᵊ'` reads
+   `X₀ =? C₀'[M₁,…,Mₘ,M']`, the new rule `M' ⊩ r` being what derives the *reduct* now standing at
+   `x₀λ'`, and that move is exactly what Lemma 4.18 (`exists_solves_substRhs`) is for. But
+   `XSatBy.context₁`/`XSatBy.context₂` ask `hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc' p = rc p` — the new
+   recipe assignment *extends* the old at the fresh `Yᵢ`, `Z_j` and moves nowhere else — while the
+   measure lemmas ask the values to have strictly dropped. Those two cannot both hold of the thesis'
+   `λ'` unless the reduct is derived by the *old* recipe, which is what a **weak** solution allows
+   (finding 14's cut rule: `R ⊆ E`, so the old recipe still computes an `=ᴱ`-equal value). So before
+   writing `comp_context₁`, decide which of the two the encoding takes: relax `hagree` to Lemma
+   4.18's conclusions (recipes related by the equation the step records, `maxpar` not rising), or
+   state the two `Context` lemmas for weak solutions and let the cut rule do the work. The rest of
+   the assembly — `hys`, `hls`, `hstrict` — hangs off that choice, and the reading of the thesis
+   suggests the first: its `λ'` is a *strong* solution of `Σ'`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
