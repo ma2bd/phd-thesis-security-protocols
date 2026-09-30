@@ -591,6 +591,12 @@ def XItem.isEq : XItem S α ι → Bool
 /-- **The thesis' `c(Σ)`**: the number of equality constraints. -/
 def cCount (Γ : XSystem S α ι) : ℕ := Γ.countP XItem.isEq
 
+/-- An item that is not an equality constraint does not count. -/
+theorem cCount_cons_of_not_isEq {it : XItem S α ι} (h : XItem.isEq it = false)
+    (Γ : XSystem S α ι) : cCount (it :: Γ) = cCount Γ := by
+  rw [cCount, List.countP_cons, h, cCount]
+  simp
+
 /-- Replacing an item by one of the same kind leaves the count alone. -/
 theorem cCount_replace {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι}
     (h : XItem.isEq jt = XItem.isEq it) :

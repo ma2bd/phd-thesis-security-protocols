@@ -515,6 +515,25 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 @[simp] theorem compFo_id (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     compFo Term.idSubst lv = lv := rfl
 
+/-! ### The rules that substitute and drop -/
+
+/-- The fourth component is blind to what a `Narrowing` step does to the values. -/
+theorem cCount_forall₂_narrows {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') : cCount Γ'' = cCount Γ := by
+  induction hnar with
+  | nil => rfl
+  | @cons it jt Δ Δ'' hit _ ih =>
+    rw [cCount, cCount, List.countP_cons, List.countP_cons]
+    have h : XItem.isEq jt = XItem.isEq it := by cases hit <;> rfl
+    rw [h]
+    exact congrArg (fun n => n + _) ih
+
+/-- The normalisation conditions a step records are not equality constraints. -/
+@[simp] theorem cCount_xNorms {ρ₀ : ElemRepl S α} : cCount (xNorms (ι := ι) ρ₀) = 0 := by
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+  simp [XItem.isEq]
+
 /-- The identity substitution changes no set of rules … -/
 @[simp] theorem xFactsSubst₂_id (F : Set (XFact S α ι)) :
     xFactsSubst₂ Term.idSubst Term.idSubst F = F := by
@@ -680,6 +699,98 @@ theorem measLt_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
       omega
     rw [cCount_append, cCount_xRecordsFo, Nat.add_zero, cCount_xSubstFo, cCount_append,
       cCount_append, h1, h2]
+    omega
+
+/-- **Coalesce does not raise the measure**: it loses the value of the constraint it resolves and
+substitutes recipes, which no component but the first reads. -/
+theorem measLe_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+    (hfin : RFinite (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) rc lv)
+    (hfin' : RFinite (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc lv)
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    (hstrat' : XTotStratSys (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    (hrc : compSo (oneSubst X₂ (Term.var X₁)) rc = rc)
+    (hfacts : xFactsStrat (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      ⊆ xFactsSubst₂ (oneSubst X₂ (Term.var X₁)) Term.idSubst
+        (xFactsStrat (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))))
+    (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo (oneSubst X₂ (Term.var X₁))
+          (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) →
+      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) :
+    MeasLe R (measOf R rc lv (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+      (measOf R rc lv (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) := by
+  have hsplit : ∀ jt : XItem S α ι, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ jt :: Γ₃)
+      = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ jt :: Γ₃ := by
+    intro jt
+    simp
+  refine measLe_of_components (MultiLe.of_le tMulti_le_coalesce) ?_ ?_ ?_
+  · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
+      sCount_eq_zero_of_totStratSys hstrat']
+  · exact rFun_le_of_step hlev hfin hfin' hrc rfl hfacts heqns
+  · rw [measOf, measOf]
+    change cCount (xSubstSo (oneSubst X₂ (Term.var X₁)) _) ≤ cCount _
+    rw [cCount_xSubstSo, hsplit, hsplit]
+    exact le_of_eq (cCount_replace rfl)
+
+/-- **Imitate does not raise it either**, changing no term at all. -/
+theorem measLe_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hnorm : ∀ j : ι,
+      Normal R ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j))
+    (hfin : RFinite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv)
+    (hfin' : RFinite (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) rc lv)
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hstrat' : XTotStratSys (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+    (hrc : compSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) rc = rc)
+    (hfacts : xFactsStrat (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      ⊆ xFactsSubst₂ (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) Term.idSubst
+        (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)))
+    (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι)
+          ∈ xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) →
+      (XItem.eqn Zs A B : XItem S α ι)
+        ∈ xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+          (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) :
+    MeasLe R (measOf R rc lv (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+      (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+  refine measLe_of_components (Or.inl (tMulti_imitate hnorm)) ?_ ?_ ?_
+  · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
+      sCount_eq_zero_of_totStratSys hstrat']
+  · exact rFun_le_of_step hlev hfin hfin' hrc rfl hfacts heqns
+  · rw [measOf, measOf]
+    change cCount (xSubstSo _ _)
+      ≤ cCount (Γ₁ ++ (XItem.ded X fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    have hofFn : cCount ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι) = 0 := by
+      refine List.countP_eq_zero.mpr fun it hit => ?_
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+      simp [XItem.isEq]
+    rw [cCount_xSubstSo, cCount_append, cCount_append, hofFn,
+      cCount_cons_of_not_isEq
+        (it := XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) (by simp [XItem.isEq]),
+      cCount_append, cCount_cons_of_not_isEq
+        (it := XItem.ded X fun j => Term.app f hf fun i => ts i j) (by simp [XItem.isEq])]
     omega
 
 end Comparison
