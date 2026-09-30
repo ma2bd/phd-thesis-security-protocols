@@ -1509,20 +1509,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    on is `exists_fresh_holes`, one fresh variable per hole, pairwise distinct and outside a finite
    set.
 
-   **And there is one design question left to settle before the assembly, which is worth stating
-   sharply.** The thesis' `λ'` *moves the recipe of `X₀`*: its system `ᵊ'` reads
-   `X₀ =? C₀'[M₁,…,Mₘ,M']`, the new rule `M' ⊩ r` being what derives the *reduct* now standing at
-   `x₀λ'`, and that move is exactly what Lemma 4.18 (`exists_solves_substRhs`) is for. But
-   `XSatBy.context₁`/`XSatBy.context₂` ask `hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc' p = rc p` — the new
-   recipe assignment *extends* the old at the fresh `Yᵢ`, `Z_j` and moves nowhere else — while the
-   measure lemmas ask the values to have strictly dropped. Those two cannot both hold of the thesis'
-   `λ'` unless the reduct is derived by the *old* recipe, which is what a **weak** solution allows
-   (finding 14's cut rule: `R ⊆ E`, so the old recipe still computes an `=ᴱ`-equal value). So before
-   writing `comp_context₁`, decide which of the two the encoding takes: relax `hagree` to Lemma
-   4.18's conclusions (recipes related by the equation the step records, `maxpar` not rising), or
-   state the two `Context` lemmas for weak solutions and let the cut rule do the work. The rest of
-   the assembly — `hys`, `hls`, `hstrict` — hangs off that choice, and the reading of the thesis
-   suggests the first: its `λ'` is a *strong* solution of `Σ'`.
+   **What is left is one construction, and it is worth naming exactly.** The thesis' `λ'` *moves the
+   recipe of `X₀`*: its system `ᵊ'` reads `X₀ =? C₀'[M₁,…,Mₘ,M']`, the new rule `M' ⊩ r` being what
+   derives the *reduct* now standing at `x₀λ'`. That move is not optional: the measure's first
+   component drops only because the values reduce ("par un raisonnement similaire au cas de la règle
+   `Narrowing`"), and once `x₀λ` is replaced by its reduct the old recipe no longer derives it — the
+   new rule does. `XSatBy.context₁`/`XSatBy.context₂` only *extend* the recipe assignment at the
+   fresh `Yᵢ`, `Z_j` (their `hagree`), so the move has to happen **before** them, on the old system:
+   what is needed is the `Context` analogue of `Coalesce`'s `exists_xSatBy_replace_recipe`, and it
+   has the same two ingredients — the constraints read as a system of second-order equations
+   (`exists_soSys_coalesce`, which for `Context` must abstract the offered sub-recipe `C''[M₁,…,Mₘ]`
+   at a *fresh hole*, the thesis' page of preparation before `ᵊ''`) and then Lemma 4.18
+   (`exists_solves_substRhs`) at that hole, replacing the hole's image `C''[M₁,…,Mₘ]` by
+   `C'[M₁,…,Mₘ]`. With that in hand the assembly is: move the assignment, insert the block
+   (`XSatBy.context₁`), and spend the reduction on `hstrict` (`measLt_context₁`). Everything that
+   feeds it — redex, decomposition, matching rules, hole data, unifier, `λ ⊎ μ₀` — is built.
 
 ## Plan for the rest, and what the encoding should let us cut
 
