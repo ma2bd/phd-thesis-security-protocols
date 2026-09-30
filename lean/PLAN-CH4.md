@@ -1226,6 +1226,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that along a standard derivation the second component is zero, so `Φ^S` is `Φ` and the inclusion
    is a membership chase (`xFactsStrat_subset_of_totStratSys`).
 
+   The step from `Rfun* = ∅` to `heqv` is the one piece of §4.4 that is still real mathematics, and
+   the thesis' proof of `lem:comp_coalesce` says what it is. The two recipes `X₁λ` and `X₂λ` are
+   written over a **common context** `D` — `Preliminaires/CommonContext.lean` — whose holes each
+   carry a parameter `w` on one side and a context over the rules on the other; at each such hole the
+   two sides derive the *same subterm of `tλ`*, so `Rfun*(λ,Φ₀,Ψ₀,·) = ∅` hands over a subset
+   `Ψ^i_k ⊆ Ψ₀` identifying them, with `maxpar(Ψ^i_kλ) ≤ maxpar` of the two recipes. Their union
+   `Ψ₀'` identifies `X₁λ` with `X₂λ` and keeps the bound. Then total stratification of `Ψ₀'` gives
+   `Ψ₀'λ = Ψ₀'λ'`: an equation of `Ψ₀'` has `maxar < maxpar ≤ maxpar(X₂λ)`, so `X₂λ` is not a
+   subterm of what its variables are worth, and the change of assignment does not reach it. That is
+   the shape to formalise, and it is the last thing between the satisfaction halves and
+   `lem:comp_prio`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
