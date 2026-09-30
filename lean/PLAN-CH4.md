@@ -1550,7 +1550,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    replaces it by (`w'of`), the facts the new derivation reads (`F`, which may depend on the
    assignment being built) and the redex/reduct pair `(a, b)` with `b`'s variables fresh for the
    system, and returns the assignment with every constraint's condition, the agreement off the
-   asked variables, and the pointwise reductions `xλ →*_R xλ'`.
+   asked variables, and the pointwise reductions `xλ →*_R xλ'`. Its acyclicity hypothesis is stated
+   as what the unfolding actually needs — *every asked variable the value is built from ranks below
+   the constraint's own recipe* — rather than as the facts the value uses: the caller derives it once
+   from Lemma 4.20's second half, and a value may then mention variables no constraint asks for,
+   which is what the `Context` case needs for its value-side hole.
 
    **And the `Context` case fits that interface**, which is the simplification the reading was for:
    take `a := l` and `b := r`, the rewrite rule itself — its variables are fresh for the system,
