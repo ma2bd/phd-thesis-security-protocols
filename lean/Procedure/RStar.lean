@@ -967,7 +967,7 @@ theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
   | fact hmem => exact fun h₂ hval => hpair hmem h₂ hval
   | @app τ' f hf hpub Ms ts hall ih =>
     intro N₂ v₂ h₂ hval
-    rcases h₂.cases_app with hmem | ⟨g, hg, Ns, ss, rfl, rfl, hall'⟩
+    rcases h₂.cases_app with hmem | ⟨g, hg, Ns, ss, -, rfl, rfl, hall'⟩
     · obtain ⟨Ψ₀, hsub, heqv, hmax⟩ := hpair hmem (.app hf hpub Ms ts hall) hval.symm
       exact ⟨Ψ₀, hsub, heqv.symm, le_trans hmax (le_of_eq (max_comm _ _))⟩
     -- the two values have the same head, so the arguments' instances agree

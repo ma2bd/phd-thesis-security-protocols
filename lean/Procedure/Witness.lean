@@ -381,11 +381,11 @@ theorem xDed_ded_cases {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = �
     (hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Γ) :
     (⟨τ, rc τ X, Val.isubst lv (fun j => Term.app f hf fun i => ts i j)⟩ : XFact S α ι)
         ∈ xFacts rc lv Γ ∨
-      ∃ Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i), rc τ X = Term.app f hf Ns ∧
-        ∀ i, XDed (xFacts rc lv Γ) (Ns i) (Val.isubst lv (ts i)) := by
-  rcases (xDed_of_xSatBy hsat hit).cases_app with hmem | ⟨g, hg, Ns, ss, hNs, hss, hall⟩
+      Kinds.Pub f ∧ ∃ Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i),
+        rc τ X = Term.app f hf Ns ∧
+          ∀ i, XDed (xFacts rc lv Γ) (Ns i) (Val.isubst lv (ts i)) := by
+  rcases (xDed_of_xSatBy hsat hit).cases_app with hmem | ⟨g, hg, Ns, ss, hpub, hNs, hss, hall⟩
   · exact Or.inl hmem
-  refine Or.inr ?_
   -- the value determines the symbol
   have hfg : f = g := by
     have hj := congrFun hss (Classical.arbitrary ι)
@@ -398,7 +398,7 @@ theorem xDed_ded_cases {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = �
     have hj := congrFun hss j
     rw [Val.isubst, Term.subst_app, Term.app.injEq] at hj
     exact congrFun (eq_of_heq hj.2) i
-  exact ⟨Ns, hNs, fun i => (hargs i) ▸ hall i⟩
+  exact Or.inr ⟨hpub, Ns, hNs, fun i => (hargs i) ▸ hall i⟩
 
 end Split
 

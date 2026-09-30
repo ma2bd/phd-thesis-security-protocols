@@ -508,11 +508,12 @@ theorem XDed.cases_app {F : Set (XFact S α ι)} {τ : S.Srt} {N : Term S α τ}
     (h : XDed F N v) :
     (⟨τ, N, v⟩ : XFact S α ι) ∈ F ∨
       ∃ (f : S.Op) (hf : S.resSort f = τ) (Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
-        (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)), N = Term.app f hf Ns ∧
-          v = (fun j => Term.app f hf fun i => ts i j) ∧ ∀ i, XDed F (Ns i) (ts i) := by
+        (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)), Kinds.Pub f ∧
+          N = Term.app f hf Ns ∧ v = (fun j => Term.app f hf fun i => ts i j) ∧
+            ∀ i, XDed F (Ns i) (ts i) := by
   cases h with
   | fact hmem => exact Or.inl hmem
-  | app hf hpub Ns ts hall => exact Or.inr ⟨_, hf, Ns, ts, rfl, rfl, hall⟩
+  | app hf hpub Ns ts hall => exact Or.inr ⟨_, hf, Ns, ts, hpub, rfl, rfl, hall⟩
 
 /-- **Deducibility survives substituting the recipes**, as soon as every fact's recipe, substituted,
 still computes that fact's value. -/
