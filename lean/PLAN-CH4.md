@@ -1295,8 +1295,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    having no successor system.
 
    Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 by
-   well-founded induction on `>_c` (`wellFounded_measLt`), which is what the seven — soon nine —
-   per-rule lemmas feed. Reading `lem:comp_prio` says what else it will want, and it is worth having
+   well-founded induction on `>_c` (`wellFounded_measLt`), which is what the per-rule lemmas — all
+   ten of them now — feed. Reading `lem:comp_prio` says what else it will want, and it is worth having
    written down before starting it.
 
    **`lem:comp_prio`'s first case is now assembled** (`exists_relate_of_rSet_nonempty`,
