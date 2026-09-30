@@ -1299,9 +1299,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    written down before starting it.
 
    So what the chapter still owes, after the ten rules, is: `lem:comp_prio`'s remaining cases (its
-   first is `exists_relate_of_rSet_nonempty`; the next one wants the three pre-resolution rules
-   dispatched under `exists_xStep_of_not_preResolved`, each with its own invariants, and then the
-   **termination of the priority rules**, which is §4.5's); `lem:comp_std` with the subsumption order
+   first is `exists_relate_of_rSet_nonempty`; the next one dispatches the three pre-resolution rules
+   on the *derivation* rather than on the step — `xDed_ded_cases` is what splits them, since a
+   constraint whose derivation reads a fact has no `Imitate` data to offer — and then the
+   **termination of the priority rules**, which is §4.5's. The first branch of that dispatch is now
+   in place: `exists_imitate_data` gives the fresh variables the derivation's own recipes
+   (`updFam`, the update at an injective family), so the extension is invisible to the old system
+   and each new constraint's condition is one of the sub-derivations, legal at the position the step
+   inserts it at because its recipe is an argument of the one the constraint already had); `lem:comp_std` with the subsumption order
    the stopping condition needs; Proposition 4.30 by well-founded induction on `>_c`; Corollary
    4.27's third part and the `Φ₁` refinement the progression lemma reads; and `RFinite`'s two
    counting arguments (finding 45).

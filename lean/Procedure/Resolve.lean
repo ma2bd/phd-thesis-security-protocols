@@ -109,6 +109,75 @@ theorem xLevelsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
 
 end Levels
 
+/-! ## The data the derivation's inversion hands `Imitate` -/
+
+section ImitateData
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The data `Imitate`'s lemma asks of the assignment.** The constraint's derivation applies the
+symbol to recipes that derive the arguments' values — `xDed_ded_cases`'s second case — and the
+step's fresh variables are given exactly those recipes. The extension is invisible to the old
+system, and each new constraint's condition is one of those sub-derivations, legal at the position
+the step inserts it at because its recipe is an argument of the one the constraint already had. -/
+theorem exists_imitate_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hrc : RcOk rc (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hsat : XSatBy E R false rc lv
+      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j)
+    (hNs : rc τ X = Term.app f hf Ns)
+    (hded : ∀ i, XDed (xFacts rc lv
+      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      (Ns i) (Val.isubst lv (ts i))) :
+    ∃ rc₁ : Subst S α α,
+      (∀ p ∈ xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
+        rc₁ p.1 p.2 = rc p.1 p.2) ∧
+      RcOk rc₁ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) ∧
+      rc₁ τ X = Term.app f hf (fun i => rc₁ (S.argSort f i) (Xs i)) ∧
+      ∀ i, XItemOk E R false rc₁ lv
+        (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) Γ₁
+        (XItem.ded (Xs i) (ts i)) := by
+  classical
+  set Γ : XSystem S α ι := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+    with hΓ
+  -- the constraint's own legality, which its arguments inherit
+  have hlegX : XRecipe Γ₁ (rc τ X) := (hsat.ok_of_eq hΓ).1
+  refine ⟨updFam rc (fun i => S.argSort f i) Xs Ns, fun p hp => ?_, ?_, ?_, fun i => ?_⟩
+  · exact updFam_of_not_mem fun i hc => hXs i (hc ▸ hp)
+  · intro q hq
+    rw [updFam_of_not_mem fun i hc =>
+      hXs i (hc ▸ mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hq)))]
+    exact hrc q hq
+  · have hX : (⟨τ, X⟩ : Sigma α) ∈ xVars Γ :=
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _
+        (List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩)))
+    rw [updFam_of_not_mem fun i hc => hXs i (hc ▸ hX), hNs]
+    exact congrArg _ (funext fun i => (updFam_of_mem hXsnd i).symm)
+  · -- the new constraint: its recipe is an argument of the old one, and it derives the value
+    have hval : updFam rc (fun i => S.argSort f i) Xs Ns (S.argSort f i) (Xs i) = Ns i :=
+      updFam_of_mem hXsnd i
+    simp only [XItemOk, hval]
+    refine ⟨⟨fun g hg => hlegX.1 g ?_, fun p hp => ?_⟩, ?_⟩
+    · rw [hNs]
+      exact Occurs.arg Ns i hg
+    · refine hlegX.2 ?_
+      rw [hNs, Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+      exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hp⟩
+    · have hfacts : xFacts (updFam rc (fun i => S.argSort f i) Xs Ns) lv Γ = xFacts rc lv Γ :=
+        xFacts_congr_rc fun it hit p hp =>
+          updFam_of_not_mem fun k hc =>
+            hXs k (hc ▸ mem_xVars_of_mem_recipeVars hit hp)
+      rw [hfacts]
+      exact hded i
+
+end ImitateData
+
 section Imitate
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {E R : Rules S α} {rc : Subst S α α}
