@@ -333,19 +333,20 @@ variable needs no more parameters than that variable's own constraint — which 
 bounds by the parameters the recipe already mentions. This is what the thesis uses when it writes
 `maxpar(M₁λ,M₂λ) = maxpar(M₁λ',M₂λ')` "car `M₁` et `M₂` sont totalement stratifiés". -/
 theorem maxpar_subst_of_totStrat (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
-    (hwf : ∀ p : Sigma α, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt} {M : Term S α τ}
-    (hM : XTotStrat Γ M) : maxpar Γ (M.subst rc) = maxpar Γ M := by
+    (hwf : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt}
+    {M : Term S α τ} (hM : XTotStrat Γ M) : maxpar Γ (M.subst rc) = maxpar Γ M := by
   refine le_antisymm ?_ (maxpar_le_maxpar_subst hpars M)
   rw [maxpar_subst]
   refine Finset.sup_le fun p hp => ?_
   by_cases hmem : p ∈ xPars Γ
   · rw [hpars p hmem, maxpar_var]
     exact Finset.le_sup (f := parLevel Γ) hp
-  · exact le_of_lt (lt_of_le_of_lt (hwf p) (dedLevel_lt_of_totStrat hM hp))
+  · exact le_of_lt (lt_of_le_of_lt (hwf p hmem) (dedLevel_lt_of_totStrat hM hp))
 
 /-- And so do both recipes of a pair, which is the form the thesis' display takes. -/
 theorem max_maxpar_subst_of_totStrat (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
-    (hwf : ∀ p : Sigma α, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt} {M N : Term S α τ}
+    (hwf : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) {τ : S.Srt}
+    {M N : Term S α τ}
     (hM : XTotStrat Γ M) (hN : XTotStrat Γ N) :
     max (maxpar Γ (M.subst rc)) (maxpar Γ (N.subst rc)) = max (maxpar Γ M) (maxpar Γ N) := by
   rw [maxpar_subst_of_totStrat hpars hwf hM, maxpar_subst_of_totStrat hpars hwf hN]
@@ -520,9 +521,9 @@ theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSys
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₁ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
     (hF : ∀ q ∈ F, XTotStrat Γ q.2.1)
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
-    (hwf : ∀ p : Sigma α, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hwf : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
-    (hwf' : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
+    (hwf' : ∀ p : Sigma α, p ∉ xPars Γ → maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
     {τ : S.Srt} {t : Val S α ι τ} :
     rStar Γ rc' lv' (xFactsSubst₂ ρ μ F) (xSubstSo ρ (Ψ₀ ++ Ψ₁)) t ⊆
       quadSubst ρ μ '' rStar Γ rc lv F Ψ₁ t := by
