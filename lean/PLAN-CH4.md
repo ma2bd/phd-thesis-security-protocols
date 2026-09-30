@@ -1286,18 +1286,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Imitate` (which it hands the recipes of the fresh variables) and `Project` (which it hands the
    rule that meets the constraint).
 
-   What is left is the two **`Context`** rules, and what they need is not bookkeeping either: like
-   `Narrowing` they *move the values*, so each needs its own `λ'` — the analogue of
-   `exists_lv_narrows` for a block insertion rather than a replacement — together with the strict
-   decrease of the first component that `measLt_context₁`/`measLt_context₂` take as `hstrict`. The
-   satisfaction halves (`XSatBy.context₁`, `XSatBy.context₂`) and the measure comparisons are in
-   place and are stated for exactly that moved assignment; `Fail` needs no lemma of this shape,
-   having no successor system.
+   **And the two `Context` rules are done too** (`comp_context₁`, `comp_context₂`,
+   `Procedure/Context.lean`), so **all ten rules have the thesis' lemma**. What they needed was not
+   bookkeeping either: like `Narrowing` they *move the values*, so each needed its own `λ'` — which
+   is `exists_xSatBy_context`, the chain finding 54 records — together with the strict decrease of the
+   first component that `measLt_context₁`/`measLt_context₂` take as `hstrict`. `Fail` needs no lemma
+   of this shape, having no successor system; its lemma is that it does *not* apply.
 
    Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 by
    well-founded induction on `>_c` (`wellFounded_measLt`), which is what the per-rule lemmas — all
    ten of them now — feed. Reading `lem:comp_prio` says what else it will want, and it is worth having
    written down before starting it.
+
+   So what the chapter still owes, after the ten rules, is: `lem:comp_prio`'s remaining cases (its
+   first is `exists_relate_of_rSet_nonempty`; the next one wants the three pre-resolution rules
+   dispatched under `exists_xStep_of_not_preResolved`, each with its own invariants, and then the
+   **termination of the priority rules**, which is §4.5's); `lem:comp_std` with the subsumption order
+   the stopping condition needs; Proposition 4.30 by well-founded induction on `>_c`; Corollary
+   4.27's third part and the `Φ₁` refinement the progression lemma reads; and `RFinite`'s two
+   counting arguments (finding 45).
 
    **`lem:comp_prio`'s first case is now assembled** (`exists_relate_of_rSet_nonempty`,
    `Procedure/Relate.lean`): a system missing an equation admits a `Relate` step at a value minimal
