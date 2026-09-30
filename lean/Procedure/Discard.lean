@@ -57,13 +57,6 @@ theorem eq_of_ded_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {x :
     · have h2 : (⟨τ, x⟩ : Sigma α) ∈ xDed Δ₂ := List.mem_map.mpr ⟨_, hj, rfl⟩
       exact absurd h2 hB
 
-/-- **Every constraint's condition, read in the whole system.** -/
-theorem xDed_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {x : α τ}
-    {s : Val S α ι τ} (hit : XItem.ded x s ∈ Γ) :
-    XDed (xFacts rc lv Γ) (rc τ x) (Val.isubst lv s) := by
-  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
-  exact (hsat.ok_of_eq hdec).2
-
 /-- **A well-formed system records each variable once.** -/
 theorem eq_of_solSo_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {x : α τ}
     {M₁ M₂ : Term S α τ} (h₁ : XItem.solSo x M₁ ∈ Γ) (h₂ : XItem.solSo x M₂ ∈ Γ) : M₁ = M₂ := by

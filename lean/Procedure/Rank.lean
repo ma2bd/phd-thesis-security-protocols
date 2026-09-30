@@ -130,6 +130,32 @@ theorem eq_of_xCovers_of_preResolved (hres : XPreResolved Γ) {τ : S.Srt} {Y y 
     · exact absurd hmem₂ (Set.disjoint_left.mp (hres.disj Δ₁ Δ₂ Δ₃ _ _ hs) hmem₁)
     · exact absurd hmem₁ (Set.disjoint_left.mp (hres.disj Δ₁ Δ₂ Δ₃ _ _ hs) hmem₂)
 
+/-- **The first-order problem a pre-resolved satisfied system describes is acyclic**: the value one
+constraint's derivation computes mentions only variables that constraints with a *smaller* recipe
+ask for — smaller in the parameters it needs or, those being equal, in size. This is Lemma 4.20's second
+half in the form `Narrowing`'s construction uses it: the measure is what lets the values be defined
+by an induction along the constraints. -/
+theorem exists_val_lt_of_ded [Kinds S] {E R : Rules S α} {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (hres : XPreResolved Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {X x : α τ}
+    (hit : XItem.ded X (fun _ => Term.var x) ∈ Γ) :
+    ∃ w : Val S α ι τ, Val.isubst lv w = lv τ x ∧
+      ∀ (υ : S.Srt) (Y y : α υ), XItem.ded Y (fun _ => Term.var y) ∈ Γ →
+        (⟨υ, y⟩ : Sigma α) ∈ Val.vars w →
+          maxpar Γ (rc υ Y) < maxpar Γ (rc τ X) ∨
+            (maxpar Γ (rc υ Y) ≤ maxpar Γ (rc τ X) ∧ (rc υ Y).size < (rc τ X).size) := by
+  obtain ⟨w, hw, hcov⟩ :=
+    exists_covering_lt_of_xDed hwf hstrat hrc hlevel (xDed_of_xSatBy hsat hit)
+  refine ⟨w, ?_, fun υ Y y hitY hy => ?_⟩
+  · rw [hw]
+    rfl
+  · obtain ⟨p, hcovp, hlt⟩ := hcov ⟨υ, y⟩ hy
+    obtain rfl : p = (⟨υ, Y⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitY hcovp
+    rcases hlt with hlt | ⟨hle, hsub⟩
+    · exact Or.inl hlt
+    · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hsub⟩
+
 end PreResolved
 
 end Procedure

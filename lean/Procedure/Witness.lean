@@ -66,6 +66,22 @@ theorem mem_xFacts_iff {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} :
 
 end Facts
 
+/-! ## What satisfaction gives of a constraint -/
+
+section Constraints
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **Every constraint's condition, read in the whole system.** -/
+theorem xDed_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {x : α τ}
+    {s : Val S α ι τ} (hit : XItem.ded x s ∈ Γ) :
+    XDed (xFacts rc lv Γ) (rc τ x) (Val.isubst lv s) := by
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+  exact (hsat.ok_of_eq hdec).2
+
+end Constraints
+
 /-! ## Reading a derivation under the assignment -/
 
 section Inst
