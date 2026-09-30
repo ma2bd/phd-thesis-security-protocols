@@ -73,6 +73,34 @@ theorem exists_soSys_coalesce {Γ : XSystem S α ι} {τ₀ : S.Srt} {Y₁ Y₂ 
 
 end SoSys
 
+section Cases
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The thesis' three cases are exhaustive.** Either the two recipes are the same, or one of them
+needs no more parameters than the other and does not hold it — which is what the construction asks:
+if it did hold it, it would be a *proper* subterm, and then it is the other one that needs no more
+parameters and cannot hold it, by size. -/
+theorem coalesce_cases (Γ : XSystem S α ι) {τ : S.Srt} (a b : Term S α τ) :
+    a = b ∨ (maxpar Γ a ≤ maxpar Γ b ∧ (⟨τ, b⟩ : STerm S α) ∉ a.subterms) ∨
+      (maxpar Γ b ≤ maxpar Γ a ∧ (⟨τ, a⟩ : STerm S α) ∉ b.subterms) := by
+  classical
+  by_cases hab : a = b
+  · exact Or.inl hab
+  by_cases hba : (⟨τ, b⟩ : STerm S α) ∈ a.subterms
+  · refine Or.inr (Or.inr ⟨maxpar_le_of_mem_subterms hba, fun hc => ?_⟩)
+    have h1 : b.size < a.size := by
+      rcases eq_or_isProperSubterm_of_mem_subterms hba with heq | h
+      · exact absurd (by simpa using heq : b = a).symm hab
+      · exact Term.size_lt_of_isProperSubterm h
+    have h2 : a.size ≤ b.size := Term.size_le_of_mem_subterms hc
+    omega
+  · by_cases hmax : maxpar Γ a ≤ maxpar Γ b
+    · exact Or.inr (Or.inl ⟨hmax, hba⟩)
+    · exact Or.inr (Or.inr ⟨by omega, fun hc => hmax (maxpar_le_of_mem_subterms hc)⟩)
+
+end Cases
+
 /-! ## The assignment the step leaves -/
 
 section Main
@@ -80,150 +108,133 @@ section Main
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
   {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **The assignment survives a `Coalesce` step**, in the thesis' case 2: the recipe kept needs no
-more parameters than the one resolved, and does not hold it. Lemma 4.18 then moves the other
-constraints from the second recipe to the first, and the record `X₂ := X₁` is satisfied by
-construction. -/
-theorem exists_xSatBy_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
-    {t : Val S α ι τ} (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
-    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
-    (hmaxle : maxpar Γ (rc τ X₁) ≤ maxpar Γ (rc τ X₂))
-    (hnotsub : (⟨τ, rc τ X₂⟩ : STerm S α) ∉ (rc τ X₁).subterms)
+/-- **The construction both cases of the thesis' proof use**: the recipe of one of the two
+constraints — `Xa`'s, the one that needs *more* parameters and does not sit inside the other — is
+replaced by the other's, and the remaining constraints follow it by Lemma 4.18. The assignment it
+builds identifies the two recipes, which is what the record `X₂ := X₁` asks. -/
+theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : α τ}
+    {t : Val S α ι τ} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (hita : XItem.ded Xa t ∈ Γ) (hitb : XItem.ded Xb t ∈ Γ)
+    (hmaxle : maxpar Γ (rc τ Xb) ≤ maxpar Γ (rc τ Xa))
+    (hnotsub : (⟨τ, rc τ Xa⟩ : STerm S α) ∉ (rc τ Xb).subterms)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ rc' : Subst S α α,
-      RcOk rc' (xSubstSo (oneSubst X₂ (Term.var X₁))
-        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) ∧
-      XSatBy E R false rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
-        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+    ∃ rc' : Subst S α α, RcOk rc' Γ ∧ XSatBy E R false rc' lv Γ ∧ rc' τ Xa = rc' τ Xb := by
   classical
-  -- the two constraints of the step
-  have hitX₁ : XItem.ded X₁ t ∈ Γ := by
-    rw [hdec]
-    exact List.mem_append_right _ (List.mem_cons_self ..)
-  have hitX₂ : XItem.ded X₂ t ∈ Γ := by
-    rw [hdec]
-    refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
-    exact List.mem_append_right _ (List.mem_cons_self ..)
-  have hX₁d : (⟨τ, X₁⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hitX₁, rfl⟩
-  have hX₂d : (⟨τ, X₂⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hitX₂, rfl⟩
-  -- the constraints as a system of equations
+  have hXad : (⟨τ, Xa⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hita, rfl⟩
+  have hXbd : (⟨τ, Xb⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hitb, rfl⟩
+  -- the constraints as a system of equations, the two of the step left out
   obtain ⟨U₀, C, hvars, hrhs, hCsubst, hCshape, hCleg, hCded⟩ :=
-    exists_soSys_coalesce (Y₁ := X₁) (Y₂ := X₂) hwf hstrat hrc hsat
-  have hX₁not : (⟨τ, X₁⟩ : Sigma α) ∉ U₀.vars := fun hc => ((hvars _).mp hc).2.1 rfl
-  have hX₂not : (⟨τ, X₂⟩ : Sigma α) ∉ U₀.vars := fun hc => ((hvars _).mp hc).2.2 rfl
+    exists_soSys_coalesce (Y₁ := Xa) (Y₂ := Xb) hwf hstrat hrc hsat
+  have hXanot : (⟨τ, Xa⟩ : Sigma α) ∉ U₀.vars := fun hc => ((hvars _).mp hc).2.1 rfl
+  have hXbnot : (⟨τ, Xb⟩ : Sigma α) ∉ U₀.vars := fun hc => ((hvars _).mp hc).2.2 rfl
   -- Lemma 4.18's hypotheses
-  have hsc : SoClosed (oneSubst X₂ (C τ X₂)) rc :=
-    soClosed_oneSubst (hCsubst _ hX₂d).symm
-  have hsol : (U₀.substRhs (oneSubst X₂ (C τ X₂))).Solves rc := by
+  have hsc : SoClosed (oneSubst Xa (C τ Xa)) rc := soClosed_oneSubst (hCsubst _ hXad).symm
+  have hsol : (U₀.substRhs (oneSubst Xa (C τ Xa))).Solves rc := by
     intro p hp
     rw [SoSys.rhs_substRhs, hrhs, subst_substSo hsc, hCsubst p ((hvars p).mp hp).1]
   have hnv : ∀ p ∈ U₀.vars, ∀ y : α p.1,
-      (U₀.substRhs (oneSubst X₂ (C τ X₂))).rhs p.1 p.2 = Term.var y →
+      (U₀.substRhs (oneSubst Xa (C τ Xa))).rhs p.1 p.2 = Term.var y →
         (⟨p.1, y⟩ : Sigma α) ∉ U₀.vars := by
     intro p hp y hy hc
     rw [SoSys.rhs_substRhs, hrhs] at hy
     obtain ⟨z, hz, hσ⟩ := eq_var_of_subst_eq_var hy
     have hzpar : (⟨p.1, z⟩ : Sigma α) ∈ xPars Γ := hCshape p ((hvars p).mp hp).1 z hz
-    have hne : (⟨p.1, z⟩ : Sigma α) ≠ ⟨τ, X₂⟩ := fun hcc =>
-      hwf.not_mem_xDed hzpar (hcc ▸ hX₂d)
-    rw [oneSubst_of_ne X₂ (C τ X₂) z hne] at hσ
+    have hne : (⟨p.1, z⟩ : Sigma α) ≠ ⟨τ, Xa⟩ := fun hcc =>
+      hwf.not_mem_xDed hzpar (hcc ▸ hXad)
+    rw [oneSubst_of_ne Xa (C τ Xa) z hne] at hσ
     obtain rfl : z = y := by simpa using hσ
     exact hwf.not_mem_xDed hzpar ((hvars _).mp hc).1
-  have hMN : ∀ q ∈ (C τ X₁).varFinset,
-      (⟨τ, (C τ X₂).subst rc⟩ : STerm S α) ∉ (rc q.1 q.2).subterms := by
+  have hMN : ∀ q ∈ (C τ Xb).varFinset,
+      (⟨τ, (C τ Xa).subst rc⟩ : STerm S α) ∉ (rc q.1 q.2).subterms := by
     intro q hq hcon
-    rw [hCsubst _ hX₂d] at hcon
+    rw [hCsubst _ hXad] at hcon
     refine hnotsub ?_
-    have h1 : (⟨q.1, rc q.1 q.2⟩ : STerm S α) ∈ ((C τ X₁).subst rc).subterms :=
+    have h1 : (⟨q.1, rc q.1 q.2⟩ : STerm S α) ∈ ((C τ Xb).subst rc).subterms :=
       mem_subterms_of_mem_varFinset hq
-    rw [hCsubst _ hX₁d] at h1
+    rw [hCsubst _ hXbd] at h1
     exact Term.subterms_subset h1 hcon
-  -- the assignment Lemma 4.18 builds, and the one the record asks for
+  -- the assignment Lemma 4.18 builds, read through the record
   obtain ⟨lam1, hsol₁, hoff, hMeq, hNeq, hchange, hEqv, hmax₁, hvarinc⟩ :=
-    SoSys.exists_solves_substRhs (X₀ := (⟨τ, X₂⟩ : Sigma α)) (M := C τ X₂) (N := C τ X₁)
+    SoSys.exists_solves_substRhs (X₀ := (⟨τ, Xa⟩ : Sigma α)) (M := C τ Xa) (N := C τ Xb)
       hsol hnv hMN
-  have hlam1X₁ : lam1 τ X₁ = rc τ X₁ := hoff _ hX₁not
-  have hNeq' : (C τ X₁).subst lam1 = rc τ X₁ := by rw [hNeq, hCsubst _ hX₁d]
-  set lam : Subst S α α := compSo (oneSubst X₂ (Term.var X₁)) lam1 with hlamdef
-  have hlamX₂ : lam τ X₂ = lam1 τ X₁ := by
-    rw [hlamdef, compSo, oneSubst_self, Term.subst_var]
-  have hlamne : ∀ p : Sigma α, p ≠ (⟨τ, X₂⟩ : Sigma α) → lam p.1 p.2 = lam1 p.1 p.2 := by
+  have hNeq' : (C τ Xb).subst lam1 = rc τ Xb := by rw [hNeq, hCsubst _ hXbd]
+  set lam : Subst S α α := compSo (oneSubst Xa (C τ Xb)) lam1 with hlamdef
+  have hlamXa : lam τ Xa = rc τ Xb := by
+    rw [hlamdef, compSo, oneSubst_self, hNeq']
+  have hlamne : ∀ p : Sigma α, p ≠ (⟨τ, Xa⟩ : Sigma α) → lam p.1 p.2 = lam1 p.1 p.2 := by
     intro p hp
-    rw [hlamdef, compSo, oneSubst_of_ne X₂ (Term.var X₁) p.2 hp, Term.subst_var]
-  -- the resolved recipe does not occur in the one kept
-  have hX₂notC₁ : (⟨τ, X₂⟩ : Sigma α) ∉ (C τ X₁).varFinset := by
-    intro hcon
-    exact hMN _ hcon (by rw [hCsubst _ hX₂d]; exact Term.self_mem_subterms _)
-  have hC₁lam : (C τ X₁).subst lam = rc τ X₁ := by
-    rw [← hNeq']
-    refine Term.subst_congr fun q hq => ?_
-    exact hlamne q fun hc => hX₂notC₁ (hc ▸ hq)
+    rw [hlamdef, compSo, oneSubst_of_ne Xa (C τ Xb) p.2 hp, Term.subst_var]
+  have hlamXb : lam τ Xb = rc τ Xb := by
+    have hne : (⟨τ, Xb⟩ : Sigma α) ≠ ⟨τ, Xa⟩ := by
+      intro hc
+      obtain rfl : Xb = Xa := by simpa using hc
+      exact hnotsub (Term.self_mem_subterms _)
+    rw [hlamne _ hne, hoff _ hXbnot]
   -- every constraint's recipe is its context read under the new assignment
   have hkey : ∀ p ∈ U₀.vars, lam p.1 p.2 = (C p.1 p.2).subst lam := by
     intro p hp
-    have h1 : lam1 p.1 p.2 = ((C p.1 p.2).subst (oneSubst X₂ (C τ X₁))).subst lam1 := by
+    have h1 : lam1 p.1 p.2 = ((C p.1 p.2).subst (oneSubst Xa (C τ Xb))).subst lam1 := by
       have h2 := hsol₁ p hp
       rwa [SoSys.rhs_substRhs, hrhs] at h2
-    rw [hlamne p fun hc => hX₂not (hc ▸ hp), h1, hlamdef, Term.subst_subst]
-    refine Term.subst_congr fun q hq => ?_
-    by_cases hqX₂ : q = (⟨τ, X₂⟩ : Sigma α)
-    · rw [hqX₂, oneSubst_self, compSo, oneSubst_self, Term.subst_var, hNeq', hlam1X₁]
-    · rw [oneSubst_of_ne _ _ _ hqX₂, Term.subst_var, compSo, oneSubst_of_ne _ _ _ hqX₂,
-        Term.subst_var]
+    rw [hlamne p fun hc => hXanot (hc ▸ hp), h1, hlamdef, Term.subst_subst]
+    rfl
+  -- the replaced recipe does not occur in the one that replaces it
+  have hXanotCb : (⟨τ, Xa⟩ : Sigma α) ∉ (C τ Xb).varFinset := by
+    intro hcon
+    exact hMN _ hcon (by rw [hCsubst _ hXad]; exact Term.self_mem_subterms _)
+  have hCblam : (C τ Xb).subst lam = rc τ Xb := by
+    rw [← hNeq']
+    exact Term.subst_congr fun q hq => hlamne q fun hc => hXanotCb (hc ▸ hq)
   -- the new assignment fixes the parameters
   have hrclam : RcOk lam Γ := by
     intro q hq
-    have hqne : q ≠ (⟨τ, X₂⟩ : Sigma α) := fun hc => hwf.not_mem_xDed hq (hc ▸ hX₂d)
+    have hqne : q ≠ (⟨τ, Xa⟩ : Sigma α) := fun hc => hwf.not_mem_xDed hq (hc ▸ hXad)
     rw [hlamne q hqne, hoff q fun hc => hwf.not_mem_xDed hq ((hvars q).mp hc).1]
     exact hrc q hq
-  have hX₁₂ : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩ := by
-    intro hc
-    obtain rfl : X₁ = X₂ := by simpa using hc
-    exact hnotsub (Term.self_mem_subterms _)
-  -- the constraint the step keeps holds under the new assignment, and so the other one does
-  have hX₁ded : XDed (xFacts lam lv Γ) (rc τ X₁) (Val.isubst lv t) := by
-    rw [← hC₁lam]
-    exact hCded τ X₁ t hitX₁ lam hrclam
+  -- the constraint whose recipe is kept holds, and so the other one does
+  have hXbded : XDed (xFacts lam lv Γ) (rc τ Xb) (Val.isubst lv t) := by
+    rw [← hCblam]
+    exact hCded τ Xb t hitb lam hrclam
   have hded₂ : ∀ (υ : S.Srt) (Y : α υ) (s : Val S α ι υ), XItem.ded Y s ∈ Γ →
       XDed (xFacts lam lv Γ) (lam υ Y) (Val.isubst lv s) := by
     intro υ Y s hit
     have hYd : (⟨υ, Y⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
-    by_cases hY₂ : (⟨υ, Y⟩ : Sigma α) = ⟨τ, X₂⟩
-    · obtain rfl : υ = τ := congrArg Sigma.fst hY₂
-      obtain rfl : Y = X₂ := by simpa using hY₂
-      obtain rfl : s = t := eq_of_ded_mem hwf hit hitX₂
-      rw [hlamX₂, hlam1X₁]
-      exact hX₁ded
-    · by_cases hY₁ : (⟨υ, Y⟩ : Sigma α) = ⟨τ, X₁⟩
-      · obtain rfl : υ = τ := congrArg Sigma.fst hY₁
-        obtain rfl : Y = X₁ := by simpa using hY₁
-        obtain rfl : s = t := eq_of_ded_mem hwf hit hitX₁
-        rw [hlamne _ hY₂, hlam1X₁]
-        exact hX₁ded
-      · rw [hkey _ ((hvars _).mpr ⟨hYd, hY₁, hY₂⟩)]
+    by_cases hYa : (⟨υ, Y⟩ : Sigma α) = ⟨τ, Xa⟩
+    · obtain rfl : υ = τ := congrArg Sigma.fst hYa
+      obtain rfl : Y = Xa := by simpa using hYa
+      obtain rfl : s = t := eq_of_ded_mem hwf hit hita
+      rw [hlamXa]
+      exact hXbded
+    · by_cases hYb : (⟨υ, Y⟩ : Sigma α) = ⟨τ, Xb⟩
+      · obtain rfl : υ = τ := congrArg Sigma.fst hYb
+        obtain rfl : Y = Xb := by simpa using hYb
+        obtain rfl : s = t := eq_of_ded_mem hwf hit hitb
+        rw [hlamXb]
+        exact hXbded
+      · rw [hkey _ ((hvars _).mpr ⟨hYd, hYa, hYb⟩)]
         exact hCded υ Y s hit lam hrclam
   -- the new recipes are legal, by induction on the rank of the dependency
-  have hrank : (U₀.substRhs (oneSubst X₂ (C τ X₁))).RankOk
-      (U₀.substRhs (oneSubst X₂ (C τ X₁))).rank :=
+  have hrank : (U₀.substRhs (oneSubst Xa (C τ Xb))).RankOk
+      (U₀.substRhs (oneSubst Xa (C τ Xb))).rank :=
     SoSys.rankOk_of_acyclic
-      (SoSys.acyclic_substRhs (X₀ := (⟨τ, X₂⟩ : Sigma α)) (N := C τ X₁) hsol hnv hMN)
+      (SoSys.acyclic_substRhs (X₀ := (⟨τ, Xa⟩ : Sigma α)) (N := C τ Xb) hsol hnv hMN)
   have hlegrc : ∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (rc p.1 p.2) := fun p hp =>
     recipeIn_of_xSatBy hsat hp
-  have hC₁leg : RecipeIn (xPars Γ ∪ xDed Γ) (C τ X₁) := hCleg _ hX₁d
+  have hCbleg : RecipeIn (xPars Γ ∪ xDed Γ) (C τ Xb) := hCleg _ hXbd
   have hmain : ∀ p ∈ U₀.vars,
-      (∀ q ∈ U₀.vars, (U₀.substRhs (oneSubst X₂ (C τ X₁))).rank q
-            < (U₀.substRhs (oneSubst X₂ (C τ X₁))).rank p →
+      (∀ q ∈ U₀.vars, (U₀.substRhs (oneSubst Xa (C τ Xb))).rank q
+            < (U₀.substRhs (oneSubst Xa (C τ Xb))).rank p →
           RecipeIn (xPars Γ) (lam1 q.1 q.2)) →
       RecipeIn (xPars Γ) (lam1 p.1 p.2) := by
     intro p hp ih
     have hrhsleg : RecipeIn (xPars Γ ∪ xDed Γ)
-        ((U₀.substRhs (oneSubst X₂ (C τ X₁))).rhs p.1 p.2) := by
+        ((U₀.substRhs (oneSubst Xa (C τ Xb))).rhs p.1 p.2) := by
       rw [SoSys.rhs_substRhs, hrhs]
       refine recipeIn_subst (hCleg p ((hvars p).mp hp).1).1 fun r hr => ?_
-      by_cases hrX : r = (⟨τ, X₂⟩ : Sigma α)
+      by_cases hrX : r = (⟨τ, Xa⟩ : Sigma α)
       · rw [hrX, oneSubst_self]
-        exact hC₁leg
-      · rw [oneSubst_of_ne X₂ (C τ X₁) r.2 hrX]
+        exact hCbleg
+      · rw [oneSubst_of_ne Xa (C τ Xb) r.2 hrX]
         refine ⟨pubTerm_var _, fun q hq => ?_⟩
         obtain rfl : q = r := by simpa using hq
         exact (hCleg p ((hvars p).mp hp).1).2 hr
@@ -239,7 +250,7 @@ theorem exists_xSatBy_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.
       · rw [hoff q hqv]
         exact hlegrc q hqd
   have hall : ∀ n : ℕ, ∀ p ∈ U₀.vars,
-      (U₀.substRhs (oneSubst X₂ (C τ X₁))).rank p ≤ n → RecipeIn (xPars Γ) (lam1 p.1 p.2) := by
+      (U₀.substRhs (oneSubst Xa (C τ Xb))).rank p ≤ n → RecipeIn (xPars Γ) (lam1 p.1 p.2) := by
     intro n
     induction n with
     | zero =>
@@ -250,32 +261,52 @@ theorem exists_xSatBy_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.
       exact hmain p hp fun q hq hlt => ih q hq (by omega)
   have hleglam : ∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (lam p.1 p.2) := by
     intro p hp
-    by_cases hp₂ : p = (⟨τ, X₂⟩ : Sigma α)
-    · rw [hp₂, hlamX₂, hlam1X₁]
-      exact hlegrc _ hX₁d
-    · rw [hlamne p hp₂]
-      by_cases hp₁ : p = (⟨τ, X₁⟩ : Sigma α)
-      · rw [hp₁, hlam1X₁]
-        exact hlegrc _ hX₁d
-      · exact hall _ p ((hvars p).mpr ⟨hp, hp₁, hp₂⟩) le_rfl
+    by_cases hpa : p = (⟨τ, Xa⟩ : Sigma α)
+    · rw [hpa, hlamXa]
+      exact hlegrc _ hXbd
+    · rw [hlamne p hpa]
+      by_cases hpb : p = (⟨τ, Xb⟩ : Sigma α)
+      · rw [hpb, hoff _ hXbnot]
+        exact hlegrc _ hXbd
+      · exact hall _ p ((hvars p).mpr ⟨hp, hpa, hpb⟩) le_rfl
   -- and ask for no more parameters than the old ones
-  have hmaxinput : maxpar Γ ((C τ X₁).subst rc) ≤ maxpar Γ ((C τ X₂).subst rc) := by
-    rw [hCsubst _ hX₁d, hCsubst _ hX₂d]
+  have hmaxinput : maxpar Γ ((C τ Xb).subst rc) ≤ maxpar Γ ((C τ Xa).subst rc) := by
+    rw [hCsubst _ hXbd, hCsubst _ hXad]
     exact hmaxle
   have hmaxlam : ∀ p ∈ xDed Γ, maxpar Γ (lam p.1 p.2) ≤ maxpar Γ (rc p.1 p.2) := by
     intro p hp
-    by_cases hp₂ : p = (⟨τ, X₂⟩ : Sigma α)
-    · rw [hp₂, hlamX₂, hlam1X₁]
+    by_cases hpa : p = (⟨τ, Xa⟩ : Sigma α)
+    · rw [hpa, hlamXa]
       exact hmaxle
-    · rw [hlamne p hp₂]
+    · rw [hlamne p hpa]
       exact hmax₁ hmaxinput p
   -- so the whole system is satisfied, once the records are patched
   obtain ⟨rc₂, hnorec, hrec, hrcok₂, hsat₂⟩ :=
     exists_xSatBy_of_constraints hwf hsat hrclam hded₂ hleglam hmaxlam
-  have hrc₂eq : rc₂ τ X₂ = rc₂ τ X₁ := by
-    rw [hnorec τ X₂ fun M => not_solSo_of_ded_mem hwf hitX₂,
-      hnorec τ X₁ fun M => not_solSo_of_ded_mem hwf hitX₁, hlamX₂, hlamne _ hX₁₂]
-  -- and the parameters are those of the system the step started from
+  refine ⟨rc₂, hrcok₂, hsat₂, ?_⟩
+  rw [hnorec τ Xa fun M => not_solSo_of_ded_mem hwf hita,
+    hnorec τ Xb fun M => not_solSo_of_ded_mem hwf hitb, hlamXa, hlamXb]
+
+/-- **The assignment survives a `Coalesce` step.** The thesis' case analysis is complete: either the
+two recipes already agree, and the assignment does not move, or one of them is replaced by the other
+(`exists_xSatBy_replace_recipe`), the cases being exhaustive by `coalesce_cases`. -/
+theorem exists_xSatBy_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) :
+    ∃ rc' : Subst S α α,
+      RcOk rc' (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) ∧
+      XSatBy E R false rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+  have hitX₁ : XItem.ded X₁ t ∈ Γ := by
+    rw [hdec]
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  have hitX₂ : XItem.ded X₂ t ∈ Γ := by
+    rw [hdec]
+    refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  -- the parameters of the system the step produces are those of the one it started from
   have hassoc : ∀ it : XItem S α ι,
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ it :: Γ₃) : XSystem S α ι)
         = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ it :: Γ₃ := fun it => by simp
@@ -284,8 +315,19 @@ theorem exists_xSatBy_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.
     rw [xPars_substSo, hdec, hassoc, hassoc,
       xPars_eq_of_par_none (it := (XItem.solSo X₂ (Term.var X₁) : XItem S α ι)) rfl,
       xPars_eq_of_par_none (it := (XItem.ded X₂ t : XItem S α ι)) rfl]
-  refine ⟨rc₂, fun q hq => hrcok₂ q (by rw [← hparsΓ']; exact hq), ?_⟩
-  exact XSatBy.coalesce hrc₂eq (hdec ▸ hsat₂)
+  -- the construction, in whichever of the three cases holds
+  obtain ⟨rc', hrcok', hsat', heq'⟩ :
+      ∃ rc' : Subst S α α, RcOk rc' Γ ∧ XSatBy E R false rc' lv Γ ∧ rc' τ X₂ = rc' τ X₁ := by
+    rcases coalesce_cases Γ (rc τ X₁) (rc τ X₂) with heq | ⟨hmax, hnot⟩ | ⟨hmax, hnot⟩
+    · exact ⟨rc, hrc, hsat, heq.symm⟩
+    · obtain ⟨rc', h₁, h₂, h₃⟩ :=
+        exists_xSatBy_replace_recipe (Xa := X₂) (Xb := X₁) hwf hstrat hrc hitX₂ hitX₁ hmax hnot hsat
+      exact ⟨rc', h₁, h₂, h₃⟩
+    · obtain ⟨rc', h₁, h₂, h₃⟩ :=
+        exists_xSatBy_replace_recipe (Xa := X₁) (Xb := X₂) hwf hstrat hrc hitX₁ hitX₂ hmax hnot hsat
+      exact ⟨rc', h₁, h₂, h₃.symm⟩
+  exact ⟨rc', fun q hq => hrcok' q (by rw [← hparsΓ']; exact hq),
+    XSatBy.coalesce heq' (hdec ▸ hsat')⟩
 
 end Main
 
