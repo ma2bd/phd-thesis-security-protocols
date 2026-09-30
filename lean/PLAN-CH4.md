@@ -1354,6 +1354,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    concerned. What they still need of the *values* is finding 48's diagonality: a value is a term only
    when `ι` is a subsingleton, and it is the values that the rules unify.
 
+   **That bridge is now built** (`Procedure/Diagonal.lean`): with one index a value is its own
+   component, so `Val.vars` is a `varFinset` and unifying two values diagonally is unifying two
+   terms (`isubst_diag_eq_iff`). Put together with the strengthened `exists_mgu`, that gives
+   `exists_unifier_of_isubst_eq`: from an assignment that identifies two values, a `μ` and a list
+   `xs` satisfying **every** side condition the rules carry — `μ` unifies the values diagonally, is
+   the identity off `xs`, has `xs` inside the two values' variables and `xs.Nodup`, and its images
+   avoid `xs` (idempotence) and stay inside those same variables. That is the whole unifier half of
+   any step-existence proof, once and for all.
+
+   What `lem:comp_fail` still needs is one brick of the *arity* layer, and it is worth naming because
+   it is not the unifier: the thesis argues that the rule the derivation used is legal at the
+   constraint's position from `maxar(M) < maxpar(M) ≤ ar(X)` — total stratification plus the
+   well-formedness of the assignment. The development's legality is *positional*
+   (`RecipeIn (xPars Γ₁ ∪ xDed Γ₁) M`), and the bridge between the two exists only for **closed**
+   recipes (`subset_xPars_iff_maxpar_le`). The open-recipe version needs one lemma the arity layer
+   does not have: a constraint variable whose `dedLevel` is below `nPars Γ₁` is introduced *in* `Γ₁`.
+   With it, `comp_fail` is an assembly: `exists_xRule_of_not_pub` gives the rule,
+   `exists_unifier_of_isubst_eq` gives the unifier, and `Fail`'s premise denies exactly their
+   conjunction.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
