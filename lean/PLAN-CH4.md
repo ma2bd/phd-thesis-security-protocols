@@ -474,10 +474,22 @@ can be stated in the thesis' own terms:
   parameters than the old one satisfies the whole system, once it is patched at the variables the
   system has resolved.
 
-  What is left of this half is **`Narrowing`**, the rule that moves the *values*: its `λ'` is a
-  solution of a modified DAG-solved *first-order* problem, so it needs a first-order analogue of
-  `Procedure/SoUnif.lean`'s unfolding, over values; Lemma 4.20's second half, which gives its
-  acyclicity, is now available (`Procedure/Rank.lean`).
+  What is left of this half is **`Narrowing`**, the rule that moves the *values*. Its `λ'` is a
+  solution of the first-order problem the constraints describe, with the rules' values replaced by
+  their reducts, and three of its four ingredients are in place:
+
+  * the problem's **acyclicity** is Lemma 4.20's second half, in the form
+    `exists_val_lt_of_ded` — the value one constraint's derivation computes mentions only variables
+    asked by constraints with a strictly smaller recipe, `maxpar` first and size second;
+  * the **unfolding** that solves an acyclic system is `Procedure/SoUnif.lean`'s, which is stated for
+    substitutions of *terms* and so applies index by index: a value here is an `ι`-indexed family, and
+    the problem splits into one term problem per index, the variables being shared;
+  * the **bookkeeping** after the solution is `XSatBy.substFo_records` (the unifier and its records)
+    and `exists_xSatBy_of_constraints` (the constraints' conditions into satisfaction).
+
+  What it still needs is the transfer of a *derivation* along the replacement — the same context
+  derives the replaced value from the replaced rules — and the thesis' four properties of `λ'`
+  (`xᵢλ →*_R xᵢλ'`, equality on `st(𝒩)`, and the clause that says where the two differ).
 
   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
   well-founded induction on `>_c` (`wellFounded_measLt`).
