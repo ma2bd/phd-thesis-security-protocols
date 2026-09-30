@@ -166,6 +166,12 @@ theorem maxpar_le_dedLevel_of_xSatBy {Γ : XSystem S α ι} (hwf : XSysWF Γ)
   rw [xPars_append]
   exact Set.subset_union_left
 
+/-- **A record's condition, read off satisfaction.** -/
+theorem eq_subst_of_solSo_mem {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Γ) {τ : S.Srt}
+    {X : α τ} {M : Term S α τ} (hit : XItem.solSo X M ∈ Γ) : rc τ X = M.subst rc := by
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+  exact hsat.ok_of_eq hdec
+
 /-- **And its recipes are closed**: every variable they mention is a parameter. -/
 theorem varFinset_subset_xPars_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Γ)
     {p : Sigma α} (hp : p ∈ xDed Γ) : ↑(rc p.1 p.2).varFinset ⊆ xPars Γ := by
@@ -375,7 +381,11 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
     (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t₀)
     (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) :
     ∃ rc' : Subst S α α, RcOk rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
-      XSatBy E R false rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) := by
+      XSatBy E R false rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
+      (∀ p : Sigma α, XEqv (xSubstSo rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
+        (rc' p.1 p.2) (rc p.1 p.2)) ∧
+      (∀ p : Sigma α, maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc' p.1 p.2)
+        ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc p.1 p.2)) := by
   classical
   -- what the three systems share
   have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
@@ -582,8 +592,46 @@ theorem exists_xSatBy_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M
     refine (Term.subst_congr fun q hq => ?_).symm
     exact hnorec q.1 q.2 fun P hP' =>
       not_solSo_of_mem_recipeVars hwf hitΓ (Finset.mem_coe.mpr hq) hP'
+  -- the new assignment is related to the old one by the equation the step records
+  have hM₀vars : ∀ q ∈ M₀.varFinset, rc₂ q.1 q.2 = rc₁ q.1 q.2 := fun q hq =>
+    hnorec q.1 q.2 fun P hP' => not_solSo_of_mem_recipeVars hwf
+      (List.mem_append_right _ (List.mem_cons_self ..)) (Finset.mem_coe.mpr hq) hP'
+  have hNvars : ∀ q ∈ N.varFinset, rc₂ q.1 q.2 = rc₁ q.1 q.2 := by
+    intro q hq
+    refine hnorec q.1 q.2 fun P hP' => ?_
+    rcases hN.2 (Finset.mem_coe.mpr hq) with h | h
+    · exact not_solSo_of_mem_xPars hwf (by rw [hpars, xPars_append]; exact Or.inl h) hP'
+    · exact not_solSo_of_mem_xDed hwf (by rw [hdedeq, xDed_append]; exact Or.inl h) hP'
+  have hM₀eq₂ : M₀.subst rc₂ = M₀.subst rc := by rw [Term.subst_congr hM₀vars, hM₀eq]
+  have hNeq₂ : N.subst rc₂ = N.subst rc := by rw [Term.subst_congr hNvars, hNeq]
+  have hinput : XEqv (xSubstSo rc₂ (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
+      (M₀.subst rc) (N.subst rc) := by
+    have h := XEqv.step (Γ := xSubstSo rc₂ (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂)) (Zs := [])
+      (M := N.subst rc₂) (N := M₀.subst rc₂)
+      (List.mem_map.mpr ⟨XItem.eqn [] N M₀,
+        List.mem_append_right _ (List.mem_cons_self ..), rfl⟩) Term.idSubst fun υ y _ => rfl
+    rw [Term.subst_id, Term.subst_id, hM₀eq₂, hNeq₂] at h
+    exact h.symm
+  have hEqv₂ : ∀ p : Sigma α, XEqv (xSubstSo rc₂ (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
+      (rc₂ p.1 p.2) (rc p.1 p.2) := by
+    intro p
+    by_cases hres : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+    · obtain ⟨M, hM⟩ := hres
+      rw [hrec p.1 p.2 M hM, eq_subst_of_solSo_mem hsat hM]
+      exact XEqv.subst_congr_of_vars fun q _ => hEqv hinput q
+    · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩]
+      exact hEqv hinput p
+  have hmax₂ : ∀ p : Sigma α, maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc₂ p.1 p.2)
+      ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc p.1 p.2) := by
+    intro p
+    by_cases hres : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+    · obtain ⟨M, hM⟩ := hres
+      rw [hrec p.1 p.2 M hM, eq_subst_of_solSo_mem hsat hM]
+      exact maxpar_subst_le_subst fun q _ => hmaxle hmaxinput q
+    · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩]
+      exact hmaxle hmaxinput p
   -- and so the new system is satisfied
-  refine ⟨rc₂, fun q hq => ?_, ?_⟩
+  refine ⟨rc₂, fun q hq => ?_, ?_, hEqv₂, hmax₂⟩
   · have hq' : q ∈ xPars (Γ₁ ++ Γ₂) := by rw [← hpars']; exact hq
     rw [hnorec q.1 q.2 fun M hM => not_solSo_of_mem_xPars hwf (by rw [hpars]; exact hq') hM]
     exact hrcΔ q hq'
