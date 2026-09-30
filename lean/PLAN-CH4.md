@@ -1613,8 +1613,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    derivation under the *new* recipes — for the designated one through `CtxHole.fill`, filled with
    the reduct, the old value reducing to it because the hole's value does; `covering_lt_of_uses`
    turning its used facts into the ranking; `exists_lv_of_symb` for the values; and
-   `exists_xSatBy_of_constraints_reduces` to close the system. What is left of the two lemmas is the
-   step and the measure, and reading *those* against what is in place says what they still want:
+   `exists_xSatBy_of_constraints_reduces` to close the system.
+
+   **And with it the two lemmas are proved** (`comp_context₁`, `comp_context₂`), in the style of the
+   other per-rule lemmas — the step's own premises and the moved assignment assumed, the three
+   conclusions delivered: the step applies (`XMainStep.context₁`/`₂`), the assignment satisfies the
+   system it produces (`XSatBy.context₁`/`₂`), and the measure drops on its first component
+   (`measLt_context₁`/`₂`), the values having reduced and strictly at the constraint the step was
+   guessed from. So **all ten rules of §4.1.2 now have the thesis' lemma**. They owe the third
+   component nothing: the measure is lexicographic and the *first* component drops, so the third is
+   never compared — `Narrowing`'s situation exactly (`measLt_of_t`). What the thesis states
+   separately for `Context` is not an `ℝ`-inclusion but the **Φ₁-emptiness** conclusion
+   ("`ℝ*(λ', Φ₁μ, Ψ, t) = ∅`"), which is the progression lemma's bookkeeping and belongs with
+   Corollary 4.27's third part, not with the measure.
+
+   For the record, what the two halves rest on:
 
    * `XSatBy.context₁`/`₂` ask the moved assignment to absorb the step's unifier
      (`compFo μ lv'' = lv''`). That is now available: the list bridge's absorption clause holds of
