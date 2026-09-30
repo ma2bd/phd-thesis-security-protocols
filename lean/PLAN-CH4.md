@@ -1277,13 +1277,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    cardinal drops there and nowhere rises. Four of the ten rules now have their lemma: `Discard`,
    `Narrowing`, `Coalesce`, `Relate`.
 
-   What is left for `Imitate` and `Project` splits in two. The **bookkeeping** half is the shape of
-   the three lemmas already written — the step, `XSatBy.imitate`/`XSatBy.project`, and
-   `measLe_imitate`/`measLe_project` with the two inclusions now discharged — and it asks the
-   assignment to read the record as an equation already (`rc X = f(rc X₁,…)`), which is how the step
-   was guessed. The **step-existence** half is what `xDed_ded_cases` starts: it hands over the
-   recipes `Ns` for the fresh variables, and what remains is to patch the assignment at them, which
-   freshness makes invisible to the old system.
+   **`Imitate`, `Project` and `Constrain` are done too** (`Procedure/Resolve.lean`), so **seven of
+   the ten rules have the thesis' lemma**: `Discard`, `Narrowing`, `Coalesce`, `Relate`, `Imitate`,
+   `Project`, `Constrain`. The three new ones are the rules whose assignment does not move, and what
+   they ask of it is that it read the record as an equation already — `rc X = Mrc` for the two that
+   resolve a constraint, `compFo μ lv = lv` for the two that unify — which is how the step was
+   guessed. `xDed_ded_cases` is what guesses it: it splits a constraint's derivation between
+   `Imitate` (which it hands the recipes of the fresh variables) and `Project` (which it hands the
+   rule that meets the constraint).
+
+   What is left is the two **`Context`** rules, and what they need is not bookkeeping either: like
+   `Narrowing` they *move the values*, so each needs its own `λ'` — the analogue of
+   `exists_lv_narrows` for a block insertion rather than a replacement — together with the strict
+   decrease of the first component that `measLt_context₁`/`measLt_context₂` take as `hstrict`. The
+   satisfaction halves (`XSatBy.context₁`, `XSatBy.context₂`) and the measure comparisons are in
+   place and are stated for exactly that moved assignment; `Fail` needs no lemma of this shape,
+   having no successor system.
+
+   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 by
+   well-founded induction on `>_c` (`wellFounded_measLt`), which is what the seven — soon nine —
+   per-rule lemmas feed.
 
 ## Plan for the rest, and what the encoding should let us cut
 
