@@ -304,6 +304,53 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
       rw [Term.varFinset_app, Finset.mem_biUnion]
       exact ⟨i, Finset.mem_univ i, hi⟩
 
+/-- **A derivation, read as a public context over the system's own recipes**, with nothing left
+open. This is the reading `Coalesce` and `Narrowing` need — there the constraints' recipes are the
+system of equations, and the variable Lemma 4.18 replaces is one the system already has. -/
+theorem exists_ctx_of_xDed' {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrc : RcOk rc Γ) :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
+      ∃ C : Term S α τ, C.subst rc = P ∧
+        (∀ y : α τ, C = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
+        RecipeIn (xPars Γ ∪ xDed Γ) C ∧
+        ∀ rc' : Subst S α α, RcOk rc' Γ → XDed (xFacts rc' lv Γ) (C.subst rc') v := by
+  intro τ P v h
+  induction h with
+  | @fact τ' P' v' hmem =>
+    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
+    · have hw : (⟨τ', w⟩ : Sigma α) ∈ xPars Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
+      refine ⟨Term.var w, ?_, fun y hy => ?_, ⟨pubTerm_var w, fun q hq => ?_⟩,
+        fun rc' hrc' => ?_⟩
+      · rw [Term.subst_var, hrc _ hw]
+      · obtain rfl : w = y := by simpa using hy
+        exact hw
+      · obtain rfl : q = ⟨τ', w⟩ := by simpa using hq
+        exact Or.inl hw
+      · rw [Term.subst_var, hrc' _ hw]
+        exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨w, t, rfl, rfl, hit⟩))
+    · obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
+      obtain ⟨-, -, hrecipes⟩ := hwf.at_pos hdec
+      refine ⟨M, rfl, fun y hy => (hstrat _ hit).1 y hy, ⟨hrecipes.1, fun q hq => ?_⟩,
+        fun rc' _ => .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩))⟩
+      rcases hrecipes.2 hq with hq' | hq'
+      · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hq')
+      · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hq')
+  | @app τ' f hf hpub Ms ts _ ih =>
+    choose Cs hCs hCsv hCsr hCs' using ih
+    refine ⟨.app f hf Cs, ?_, fun y hy => absurd hy (by simp), ⟨?_, fun q hq => ?_⟩,
+      fun rc' hrc' => ?_⟩
+    · rw [Term.subst_app]
+      exact congrArg _ (funext fun i => hCs i)
+    · intro g hg
+      rcases hg.app_inv with rfl | ⟨i, hi⟩
+      · exact hpub
+      · exact (hCsr i).1 g hi
+    · rw [Term.varFinset_app, Finset.coe_biUnion] at hq
+      obtain ⟨i, -, hq⟩ := Set.mem_iUnion₂.mp hq
+      exact (hCsr i).2 hq
+    · rw [Term.subst_app]
+      exact .app hf hpub _ _ fun i => hCs' i rc' hrc'
+
 end Ctx
 
 end Procedure
