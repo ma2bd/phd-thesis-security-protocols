@@ -205,17 +205,22 @@ theorem eq_subst_of_solSo_mem {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc 
   obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
   exact hsat.ok_of_eq hdec
 
-/-- **And its recipes are closed**: every variable they mention is a parameter. -/
-theorem varFinset_subset_xPars_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Γ)
-    {p : Sigma α} (hp : p ∈ xDed Γ) : ↑(rc p.1 p.2).varFinset ⊆ xPars Γ := by
+/-- **And its recipes are legal**: public terms over the parameters. -/
+theorem recipeIn_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Γ)
+    {p : Sigma α} (hp : p ∈ xDed Γ) : RecipeIn (xPars Γ) (rc p.1 p.2) := by
   obtain ⟨τ, x⟩ := p
   obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
   obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
   obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
   obtain ⟨hleg, -⟩ := hsat.ok_of_eq hdec
-  refine hleg.2.trans ?_
+  refine ⟨hleg.1, hleg.2.trans ?_⟩
   rw [hdec, xPars_append]
   exact Set.subset_union_left
+
+/-- **In particular they are closed**: every variable they mention is a parameter. -/
+theorem varFinset_subset_xPars_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Γ)
+    {p : Sigma α} (hp : p ∈ xDed Γ) : ↑(rc p.1 p.2).varFinset ⊆ xPars Γ :=
+  (recipeIn_of_xSatBy hsat hp).2
 
 /-- **So they ask for no constraint's arity**: the thesis' `maxar(Xλ) = 0`. -/
 theorem maxar_eq_zero_of_xSatBy {Γ : XSystem S α ι} (hwf : XSysWF Γ)
