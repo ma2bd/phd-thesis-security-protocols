@@ -410,7 +410,6 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
       ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv υ z i)
       (ρ.target.subst fun υ z => lv υ z i))
     (hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ)
-    (hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι, Normal R (lv p.1 p.2 i))
     (hsol : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
       ∀ i : ι, Normal R (Val.isubst lv t i))
     (hargs : ∀ (i : Fin (S.arity ρ.head)) (j : ι), Normal R (dsubst lv (ρ.args i) j)) :
@@ -418,6 +417,14 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
       (∀ (τ : S.Srt) (y : α τ) (i : ι), Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i)) ∧
       ∀ (μ : Subst S α α) (xs : List (Sigma α)), compFo μ lv' = lv' → FoOk μ (Γ' ++ xNorms ρ) →
         XSatBy E R false rc lv' (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
+  -- a variable of the redex has a normal instance, being a variable of one of the arguments
+  have hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι,
+      Normal R (lv p.1 p.2 i) := by
+    intro p hp i
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨k, -, hk⟩ := hp
+    exact normal_of_mem_subterms (hargs k i)
+      (mem_subterms_of_mem_varFinset (σ := fun υ z => lv υ z i) hk)
   obtain ⟨lv', hcon, hoff, hred⟩ :=
     exists_lv_narrows hwf hstrat hres hrc hlevel hsat hnar hfresh hnorm₀ lv
       (fun _ _ _ => .refl) (fun _ _ => rfl) hkey
