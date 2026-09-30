@@ -1417,6 +1417,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    once. Until that is done, `hsep` is the honest form of the thesis' silence — and the same
    hypothesis will be wanted by any *step-existence* proof that has to produce `Project`.
 
+   The payoff is immediate, and it is the statement the progression lemmas open with: with Lemma 4.8
+   (`xPreResolved_iff`, "pre-resolved exactly when no pre-resolution rule applies")
+   `comp_fail` gives **progress** — a satisfied system is pre-resolved or steps, and never to `⊥`
+   (`exists_xStep_of_not_preResolved`). One more clause was worth adding to finding 48's bridge on
+   the way: the assignment *absorbs* the unifier (`compFo μ lv = lv`, by `compFo_of_mgu` read at the
+   one index), which is what `comp_project`, `comp_constrain` and both `Context` measure lemmas ask
+   of it — so that hypothesis, too, is now discharged rather than assumed wherever the unifier comes
+   from the bridge.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

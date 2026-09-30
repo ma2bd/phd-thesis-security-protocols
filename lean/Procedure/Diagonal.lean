@@ -86,7 +86,9 @@ theorem isubst_eq_iff {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Sr
 With one index the problem is a first-order one, so §2.2's algorithm gives a most general unifier
 whose support *and* images lie inside the two values' variables — §4.1's convention in both halves
 (finding 52) — and its support, listed, is the `xs` the rules record. What comes out is exactly the
-list of side conditions `XStep.project`, `XMainStep.constrain` and their fellows carry. -/
+list of side conditions `XStep.project`, `XMainStep.constrain` and their fellows carry, the last
+clause being the one they ask of the *assignment*: it absorbs the unifier (`compFo_of_mgu`, read at
+the one index), so the rules that unify do not move the values. -/
 theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt} {u v : Val S α ι τ}
     (heq : Val.isubst lv u = Val.isubst lv v) :
@@ -95,7 +97,8 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
       (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
       (∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) ∧ xs.Nodup ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
-      ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v := by
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) ∧
+      compFo μ lv = lv := by
   classical
   set i₀ := Classical.arbitrary ι with hi₀
   set eqs : List (Rule S α) := [(⟨τ, u i₀, v i₀⟩ : Rule S α)] with heqs
@@ -113,7 +116,7 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
   refine ⟨μ, ((eqnVars eqs).filter fun p => μ p.1 p.2 ≠ Term.var p.2).toList,
     (isubst_diag_eq_iff i₀).mpr (hm.unifies _ (List.mem_singleton_self _)),
     fun p hp => ?_, fun p hp => ?_, Finset.nodup_toList _, fun p hp q hq => ?_,
-    fun p hp q hq => ?_⟩
+    fun p hp q hq => ?_, compFo_of_mgu hm fun i => ?_⟩
   · -- off the support the unifier is the identity
     by_cases hpv : p ∈ eqnVars eqs
     · by_contra hc
@@ -127,6 +130,12 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
     exact hqne (Term.eq_var_of_subst_eq_self (hm.idempotent p.1 p.2) q hq)
   · exact (hvars q).mp
       (himg p (Finset.mem_filter.mp (Finset.mem_toList.mp hp)).1 q hq)
+  · -- the assignment is the *same* unifier at every index, so it absorbs the most general one
+    have : (fun (υ : S.Srt) (z : α υ) => lv υ z i) = fun υ z => lv υ z i₀ := by
+      funext υ z
+      rw [Subsingleton.elim i i₀]
+    rw [this]
+    exact hunif
 
 end Diagonal
 

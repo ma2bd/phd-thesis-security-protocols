@@ -133,7 +133,7 @@ theorem comp_fail {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     have hcovt : Val.vars t ⊆ xCovered Γ₁ :=
       subset_xCovered_of_xRuleOk hwf (xRuleOk_of_xRule hstrat hrule) hleg.2 hmaxpar
     -- `t₀λ = tλ` makes the two values unifiable, and with one index that is a unifier of terms
-    obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars⟩ := exists_unifier_of_isubst_eq heq
+    obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, -⟩ := exists_unifier_of_isubst_eq heq
     -- the bookkeeping: what the unifier moves is a variable of the values, which `hsep` frees
     have hval : ∀ p ∈ Val.vars t ∪
         Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ),
@@ -155,6 +155,22 @@ theorem comp_fail {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     refine hnorule M t hrule hleg hXM hcovt μ xs hfo hsupp hxs hnd hfresh
       (fun p hp q hq => ⟨himg p hp q hq, fun hc => hsep q (hval q (hvars p hp q hq))
         (xSolved_subset_xIntro _ hc)⟩) hvars hunif
+
+/-- **A satisfied system is pre-resolved or steps** — and never to `⊥`. Lemma 4.8 says a system is
+pre-resolved exactly when no pre-resolution rule applies, so a system that is not pre-resolved
+admits *some* rule; `comp_fail` rules out the one that fails. This is the form the progression
+lemmas open with: along a derivation from a satisfiable system the pre-resolution phase always has a
+rule to run, and `Fail` is not it. -/
+theorem exists_xStep_of_not_preResolved [∀ τ : S.Srt, Infinite (α τ)] {Γ : XSystem S α ι}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hres : ¬ XPreResolved Γ) : ∃ Γ' : XSystem S α ι, XStep Γ (some Γ') := by
+  obtain ⟨r, hstep⟩ : ∃ r, XStep Γ r := by
+    by_contra hc
+    exact hres ((xPreResolved_iff hwf).mpr fun r hr => hc ⟨r, hr⟩)
+  cases r with
+  | none => exact absurd hstep (comp_fail hwf hstrat htot hrc hsat hsep)
+  | some Γ' => exact ⟨Γ', hstep⟩
 
 end Fail
 
