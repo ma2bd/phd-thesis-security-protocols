@@ -850,6 +850,17 @@ def diag (μ : Subst S α α) : ∀ τ : S.Srt, α τ → Val S α ι τ := fun 
 def compFo (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     ∀ τ : S.Srt, α τ → Val S α ι τ := fun τ x => dsubst lv (μ τ x)
 
+/-- **An assignment that unifies absorbs the most general unifier**, component by component: this
+is `Mgu.general` read at each index, and it is what every rule that unifies asks of the assignment
+(`hlv : compFo μ lv = lv`). Note that idempotence is not needed — being *most general* says
+directly that the assignment is one of the unifier's instances. -/
+theorem compFo_of_mgu {μ : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {eqs : List (Rule S α)} (hm : Mgu μ eqs)
+    (h : ∀ i : ι, UnifiesAll (fun υ z => lv υ z i) eqs) : compFo μ lv = lv := by
+  funext τ x
+  funext i
+  exact (hm.general (fun υ z => lv υ z i) (h i) τ x).symm
+
 /-- The substitution `ρ` then `rc`. -/
 def compSo (ρ rc : Subst S α α) : Subst S α α := fun τ x => (ρ τ x).subst rc
 

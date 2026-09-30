@@ -283,6 +283,43 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
 
 end Narrow
 
+/-! ## The unifier the step applies -/
+
+section Absorb
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+  {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
+
+/-- **The assignment a `Narrowing` step leaves unifies what the step unified**, so it absorbs the
+step's own unifier — which is what `XSatBy.narrowing` asks of it. The redex's instance is unchanged
+because its variables had normal instances already, and the rule's own variables are untouched
+because they are fresh for the system; so the new assignment unifies the redex with the rule's
+left-hand side just as the old one did, and a most general unifier has it as an instance. -/
+theorem compFo_narrows {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α}
+    (hmgu : Mgu μ [(⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α)])
+    (hmatch : ∀ i : ι, (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv υ z i)
+      = l.subst (fun υ z => lv υ z i))
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι, Normal R (lv p.1 p.2 i))
+    (hred : ∀ (τ : S.Srt) (y : α τ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i))
+    (hfix : ∀ p : Sigma α, p ∉ xVars Γ → lv' p.1 p.2 = lv p.1 p.2) :
+    compFo μ lv' = lv' := by
+  refine compFo_of_mgu hmgu fun i e he => ?_
+  obtain rfl : e = (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α) :=
+    List.mem_singleton.mp he
+  have h1 : (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv' υ z i)
+      = (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv υ z i) :=
+    Term.subst_congr fun p hp => ((hnorm₀ p hp i).eq_of_reflTransGen (hred p.1 p.2 i)).symm
+  have h2 : l.subst (fun υ z => lv' υ z i) = l.subst (fun υ z => lv υ z i) :=
+    Term.subst_congr fun p hp => congrFun (hfix p (hlfresh p (Finset.mem_coe.mpr hp))) i
+  change (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv' υ z i)
+    = l.subst (fun υ z => lv' υ z i)
+  rw [h1, h2]
+  exact hmatch i
+
+end Absorb
+
 /-! ## The satisfaction the step leaves -/
 
 section Transfer
@@ -415,6 +452,7 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
     (hargs : ∀ (i : Fin (S.arity ρ.head)) (j : ι), Normal R (dsubst lv (ρ.args i) j)) :
     ∃ lv' : ∀ τ : S.Srt, α τ → Val S α ι τ, XSatBy E R false rc lv' Γ' ∧
       (∀ (τ : S.Srt) (y : α τ) (i : ι), Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i)) ∧
+      (∀ p : Sigma α, p ∉ xVars Γ → lv' p.1 p.2 = lv p.1 p.2) ∧
       ∀ (μ : Subst S α α) (xs : List (Sigma α)), compFo μ lv' = lv' → FoOk μ (Γ' ++ xNorms ρ) →
         XSatBy E R false rc lv' (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
   -- a variable of the redex has a normal instance, being a variable of one of the arguments
@@ -457,7 +495,9 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
       reflTransGen_isubst hred (fun _ : ι => ρ.args i) j
     rw [← (hargs i j).eq_of_reflTransGen h1]
     exact hargs i j
-  exact ⟨lv', hsat', hred, fun μ xs hlv hμ => XSatBy.narrowing xs hlv hμ hargs' hsat'⟩
+  exact ⟨lv', hsat', hred,
+    fun p hp => hoff p.1 p.2 fun X hit => hp (mem_xVars_of_ded hit),
+    fun μ xs hlv hμ => XSatBy.narrowing xs hlv hμ hargs' hsat'⟩
 
 end Sat
 
