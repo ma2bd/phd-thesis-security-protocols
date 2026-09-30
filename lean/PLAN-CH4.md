@@ -474,9 +474,9 @@ can be stated in the thesis' own terms:
   parameters than the old one satisfies the whole system, once it is patched at the variables the
   system has resolved.
 
-  What is left of this half is **`Narrowing`**, the rule that moves the *values*. Its `λ'` is a
+  The last of the ten is **`Narrowing`**, the rule that moves the *values*. Its `λ'` is a
   solution of the first-order problem the constraints describe, with the rules' values replaced by
-  their reducts, and three of its four ingredients are in place:
+  their reducts, and its ingredients are:
 
   * the problem's **acyclicity** is Lemma 4.20's second half, in the form
     `exists_val_lt_of_ded` — the value one constraint's derivation computes mentions only variables
@@ -496,14 +496,19 @@ can be stated in the thesis' own terms:
   (`vars(w') ⊆ vars(w) ∪ vars(r)`), and that those are fresh for the system — which is why they create
   no dependency in the first-order problem.
 
-  So what is left of `Narrowing` is: assembling the per-index `SoSys` (the asked variables as its
-  variables, the replaced values as its right-hand sides) and reading `pow_solves` back as the
-  constraints' conditions; then the thesis' four properties of the `λ'` it gives — `xᵢλ →*_R xᵢλ'`,
-  equality where the redex does not occur, and the clause that says where the two differ — which are
-  what the *other* items need: the equalities and disequalities because `λ'` is `=ᴱ`-equal to `λ`, the
-  normalisation conditions and the records because they only mention variables in `st(𝒩)`
-  (Proposition 4.16). The acyclicity those inductions run on is in place (`exists_val_lt_of_ded`,
-  `eq_of_asked_eq`, `acyclic_of_lex`).
+  **`Narrowing`'s half is now done too** (`Procedure/Narrow.lean`), so all ten satisfaction halves
+  are in place. Its `λ'` is the per-index `SoSys`' solution (`exists_lv_narrows`: the asked variables
+  as the problem's variables, the replaced values as its right-hand sides, `pow_solves` read back as
+  the constraints' conditions), and the property that carries the *other* items is a single one:
+  every value only grows by **reduction**, `xᵢλ ⟶*_R xᵢλ'`. The same lexicographic measure that
+  excludes cycles gives the induction it is proved by (`induction_of_lex`, the companion of
+  `acyclic_of_lex`). From it: the equalities and disequalities because a reduction is an
+  `E`-equality when `R` is sound for `E` (`conv_of_reflTransGen_sound`), and the normalisation
+  conditions and the records because what they constrain is **normal already**, so that the reduction
+  there is empty — no invariance argument needed, just `Normal.eq_of_reflTransGen`. Proposition 4.16
+  is what places the records inside `st(𝒩)`; finding 50 says what the encoding asks of it there.
+  The step's own bookkeeping — the arguments it records as reduced, the unifier and its records —
+  follows `Constrain`'s shape (`XSatBy.narrowing`).
 
   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
   well-founded induction on `>_c` (`wellFounded_measLt`).
@@ -1160,6 +1165,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `exists_xSatBy_coalesce` asks only for the invariants — and it makes the construction one lemma
    (`exists_xSatBy_replace_recipe`) applied twice with the two constraints exchanged, rather than two
    cases written out.
+
+50. **Proposition 4.16 bounds a value's component by a component of *another* value, and
+   `Narrowing` needs the two indices to agree.** The invariant is `nps(Σ) ⊆ st(𝒩)` and
+   `supp(σ)σ ⊆ st(𝒩)`, where `st(𝒩)` is a set of **terms**; a value here is an `ι`-indexed family, so
+   `ValsIn T T'` reads "every component of every value of `T` is a subterm of *some* component of
+   *some* value of `T'`" — the index on the right is existential and unrelated to the one on the left.
+
+   That is faithful to the thesis, and it is exactly one step short of what `Narrowing`'s soundness
+   for the **records** needs. The thesis says: "par la proposition 4.16, les variables
+   `x ∈ var(supp(σ)σ)` satisfient `x ∈ st(𝒩)` et par conséquent `xλ' = xλ`" — the reduction
+   `xλ ⟶*_R xλ'` being empty because `xλ` is a subterm of a normal term. Under the assignment that
+   argument needs the *same* index on both sides: `Normal R ((u i')λᵢ)` is what bounds
+   `(t i)λᵢ`, and satisfaction gives `Normal R ((u i')λᵢ')`. What closes the gap is that the
+   normalised values a procedure system carries are **diagonal** — `𝒩` is a set of terms in the
+   thesis, and `xNorms` builds `fun _ => ρ.args i` — so `u i' = u i` and the two indices can be
+   brought together. `normal_of_mem_solFo` takes that diagonality as a hypothesis (`hdiag`); the
+   satisfaction half itself (`exists_xSatBy_narrows`) takes the conclusion, "what the records bind is
+   normal", so the debt is one invariant and is stated where it is owed. It is finding 48's
+   diagonality again, at the normalisation conditions this time rather than at the unifiers.
 
 ## Plan for the rest, and what the encoding should let us cut
 
