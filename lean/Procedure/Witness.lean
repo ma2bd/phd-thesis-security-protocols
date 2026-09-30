@@ -192,8 +192,15 @@ theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
         (∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
           q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ x ∈ Val.vars q.2.2 ∧
             (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms) ∧
-        ∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ' →
-          XDed (xFacts rc'' lv'' Γ') (C.subst rc'') (Val.isubst lv'' w') := by
+        (∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ' →
+          XDed (xFacts rc'' lv'' Γ') (C.subst rc'') (Val.isubst lv'' w')) ∧
+        ∀ lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ,
+          (∀ i : ι, Relation.ReflTransGen (Step R)
+            ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv'' υ z i)
+            (ρ.target.subst fun υ z => lv'' υ z i)) →
+          (∀ q ∈ Val.vars w, ∀ i : ι,
+            Relation.ReflTransGen (Step R) (lv q.1 q.2 i) (lv'' q.1 q.2 i)) →
+          ∀ i : ι, Relation.ReflTransGen (Step R) (Val.isubst lv w i) (Val.isubst lv'' w' i) := by
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
@@ -202,7 +209,8 @@ theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
       obtain ⟨t', rfl, hrep⟩ := hnarr.pub_fwd
       have hwp : (⟨τ', w⟩ : Sigma α) ∈ xPars Γ' := List.mem_map.mpr ⟨_, hjt, rfl⟩
       refine ⟨Term.var w, t, t', ?_, rfl, ?_,
-        fun x hx => ⟨⟨τ', Term.var w, t⟩, ?_, hx, ?_⟩, fun rc'' lv'' hrc'' => ?_⟩
+        fun x hx => ⟨⟨τ', Term.var w, t⟩, ?_, hx, ?_⟩, fun rc'' lv'' hrc'' => ?_,
+        fun lv'' hkey hlv i => ?_⟩
       · rw [Term.subst_var, hrc _ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
       · intro x hx
         obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hx
@@ -214,19 +222,26 @@ theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
         exact Term.self_mem_subterms _
       · rw [Term.subst_var, hrc'' _ hwp]
         exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨w, t', rfl, rfl, hjt⟩))
+      · exact (Step.reflTransGen_subst_of_varFinset (t i) fun q hq =>
+          hlv q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩) i).trans
+          (reflTransGen_synReplaces (hkey i) (hrep i))
     · obtain ⟨jt, hjt, hnarr⟩ := exists_mem_of_forall₂_left hnar hit
       obtain ⟨t', rfl, hrep⟩ := hnarr.know_fwd
       refine ⟨M, t, t', rfl, rfl, ?_,
         fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
-        fun rc'' lv'' _ => .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t', rfl, rfl, hjt⟩))⟩
+        fun rc'' lv'' _ => .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t', rfl, rfl, hjt⟩)),
+        fun lv'' hkey hlv i => ?_⟩
       · intro x hx
         obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hx
         rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with h | ⟨h, -⟩
         · exact Or.inl (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr h⟩)
         · exact Or.inr (Finset.mem_coe.mpr h)
       · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+      · exact (Step.reflTransGen_subst_of_varFinset (t i) fun q hq =>
+          hlv q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩) i).trans
+          (reflTransGen_synReplaces (hkey i) (hrep i))
   | @app τ' f hf hpub Ms ts _ ih =>
-    choose Cs ws ws' hCs hws hwsub hused hCs' using ih
+    choose Cs ws ws' hCs hws hwsub hused hCs' hred using ih
     have hvalgen : ∀ (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ)
         (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
         Val.isubst lv'' (fun j => Term.app f hf fun i => us i j)
@@ -237,7 +252,7 @@ theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
       rfl
     refine ⟨.app f hf Cs, fun j => Term.app f hf fun i => ws i j,
       fun j => Term.app f hf fun i => ws' i j, ?_, ?_, ?_, fun x hx => ?_,
-      fun rc'' lv'' hrc'' => ?_⟩
+      fun rc'' lv'' hrc'' => ?_, fun lv'' hkey hlv j => ?_⟩
     · rw [Term.subst_app]
       exact congrArg _ (funext fun i => hCs i)
     · rw [hvalgen lv ws]
@@ -263,6 +278,12 @@ theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
       exact ⟨q, hq, hxq, Term.subterms_subset hmem hsub⟩
     · rw [Term.subst_app, hvalgen lv'' ws']
       exact .app hf hpub _ _ fun i => hCs' i rc'' lv'' hrc''
+    · rw [hvalgen lv ws, hvalgen lv'' ws']
+      refine Step.reflTransGen_congr_all fun i => hred i lv'' hkey (fun q hq => ?_) j
+      obtain ⟨j₀, hj₀⟩ := Set.mem_iUnion.mp hq
+      refine hlv q (Set.mem_iUnion.mpr ⟨j₀, ?_⟩)
+      rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+      exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj₀⟩
 
 end Narrows
 

@@ -196,6 +196,37 @@ theorem acyclic_of_lex {A : Type*} {Dep : A → A → Prop} {f g : A → ℕ}
   intro hc
   rcases key a a hc with h1 | ⟨h1, h2⟩ <;> omega
 
+/-- **The same comparison gives an induction principle.** A property a point inherits from the
+points it depends on then holds everywhere, the lexicographic measure being well founded. This is
+how `Narrowing` proves the reductions its new assignment realises: the value of a constrained
+variable reduces because the values it is built from do. -/
+theorem induction_of_lex {A : Type*} {Dep : A → A → Prop} {f g : A → ℕ} {P : A → Prop}
+    (h : ∀ a b : A, Dep a b → f a < f b ∨ (f a ≤ f b ∧ g a < g b))
+    (hstep : ∀ b : A, (∀ a : A, Dep a b → P a) → P b) (a : A) : P a := by
+  -- the inner measure, for a point all of whose strictly smaller outer measures are settled
+  have inner : ∀ m : ℕ, (∀ b : A, f b < m → P b) → ∀ n : ℕ, ∀ b : A, f b ≤ m → g b ≤ n → P b := by
+    intro m ihm n
+    induction n with
+    | zero =>
+      intro b hm hn
+      refine hstep b fun c hc => ?_
+      rcases h _ _ hc with h1 | ⟨-, h2⟩
+      · exact ihm c (by omega)
+      · exact absurd hn (by omega)
+    | succ n ihn =>
+      intro b hm hn
+      refine hstep b fun c hc => ?_
+      rcases h _ _ hc with h1 | ⟨h1, h2⟩
+      · exact ihm c (by omega)
+      · exact ihn c (by omega) (by omega)
+  -- and the outer one, which the inner induction settles
+  have outer : ∀ m : ℕ, ∀ b : A, f b < m → P b := by
+    intro m
+    induction m with
+    | zero => exact fun b hb => absurd hb (by omega)
+    | succ m ihm => exact fun b hb => inner m ihm (g b) b (by omega) le_rfl
+  exact outer (f a + 1) a (by omega)
+
 end PreResolved
 
 end Procedure
