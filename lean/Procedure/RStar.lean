@@ -834,4 +834,113 @@ end RFunGen
 
 end RFun
 
+/-! ## The equations the system already has
+
+`Coalesce` replaces one constraint's recipe by the other's, so the recipe assignment *moves*, and
+the third component's comparison then asks that the two recipes be `≐`-equal over equations the
+system **already** has. The thesis asks for that by a hypothesis: no quadruple is missing an
+equation at the value the two constraints ask for. This is what that hypothesis gives — two
+derivations of one value have `≐`-equal recipes, by an induction that meets the hypothesis wherever
+one of the two is a rule of the frame.
+-/
+
+section Inv
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [Nonempty ι]
+
+/-- **Inverting a derivation at an applied value**: either the value is a rule of the frame, or the
+recipe applies the same symbol to recipes that derive the arguments. The symbol is the same because
+the value determines it — which is why an index is needed to read it at. -/
+theorem XDed.app_inv {F : Set (XFact S α ι)} {τ : S.Srt} {N : Term S α τ} {v : Val S α ι τ}
+    (h : XDed F N v) {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hv : v = fun j => Term.app f hf fun i => ts i j) :
+    (⟨τ, N, v⟩ : XFact S α ι) ∈ F ∨
+      ∃ Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i),
+        N = Term.app f hf Ns ∧ ∀ i, XDed F (Ns i) (ts i) := by
+  cases h with
+  | fact hmem => exact Or.inl hmem
+  | @app τ₂ g hg hpub Ns ss hall =>
+    refine Or.inr ?_
+    have hgf : g = f := by
+      have hj := congrFun hv (Classical.arbitrary ι)
+      rw [Term.app.injEq] at hj
+      exact hj.1
+    subst hgf
+    have hts : ss = ts := by
+      funext i j
+      have hj := congrFun hv j
+      rw [Term.app.injEq] at hj
+      exact congrFun (eq_of_heq hj.2) i
+    subst hts
+    exact ⟨Ns, rfl, hall⟩
+
+end Inv
+
+section Missing
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
+  [Nonempty ι] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **Two derivations of one value have `≐`-equal recipes** when no quadruple is missing an
+equation: where one of them is a rule of the frame the hypothesis applies to the quadruple the two
+form, and where both apply a public symbol it is the same symbol — the value settles it — so the
+arguments are settled by induction and the union of the subsets carries the bound. -/
+theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+    ∀ {τ : S.Srt} {N₁ : Term S α τ} {v : Val S α ι τ}, XDed (xFactsStrat Γ) N₁ v →
+      ∀ {N₂ : Term S α τ}, XDed (xFactsStrat Γ) N₂ v →
+        ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
+          maxparEqns Γ (xSubstSo rc Ψ₀)
+            ≤ max (maxpar Γ (N₁.subst rc)) (maxpar Γ (N₂.subst rc)) := by
+  -- one of the two being a rule of the frame, the hypothesis applies to the quadruple
+  have hpair : ∀ {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ},
+      (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsStrat Γ → XDed (xFactsStrat Γ) N t →
+      ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (M.subst rc) (N.subst rc) ∧
+        maxparEqns Γ (xSubstSo rc Ψ₀)
+          ≤ max (maxpar Γ (M.subst rc)) (maxpar Γ (N.subst rc)) := by
+    intro τ M N t hmem hded
+    by_contra hc
+    have hin : (M, t, N, t) ∈ rSet Γ rc lv (Val.isubst lv t) := ⟨hmem, hded, rfl, rfl, hc⟩
+    rw [hempty ⟨τ, Val.isubst lv t⟩] at hin
+    exact absurd hin (Set.notMem_empty _)
+  intro τ N₁ v h₁
+  induction h₁ with
+  | fact hmem => exact fun h₂ => hpair hmem h₂
+  | @app τ' f hf hpub Ms ts hall ih =>
+    intro N₂ h₂
+    rcases h₂.app_inv rfl with hmem | ⟨Ns, rfl, hall'⟩
+    · obtain ⟨Ψ₀, hsub, heqv, hmax⟩ := hpair hmem (.app hf hpub Ms ts hall)
+      exact ⟨Ψ₀, hsub, heqv.symm, le_trans hmax (le_of_eq (max_comm _ _))⟩
+    · -- the arguments, and the union of what they need
+      choose Ψs hsubs heqvs hmaxs using fun i => ih i (hall' i)
+      refine ⟨(List.ofFn Ψs).flatten, ?_, ?_, ?_⟩
+      · intro it hit
+        obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hΔ
+        exact hsubs i hit'
+      · rw [Term.subst_app, Term.subst_app]
+        refine XEqv.app hf _ _ fun i => (heqvs i).mono ?_
+        intro it hit
+        obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hit
+        exact List.mem_map.mpr ⟨it₀,
+          List.mem_flatten.mpr ⟨Ψs i, List.mem_ofFn.mpr ⟨i, rfl⟩, hit₀⟩, rfl⟩
+      · refine maxparEqns_le fun jt hjt => ?_
+        obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+        obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hΔ
+        refine le_trans (le_maxparEqns_of_mem (Γ := Γ) (List.mem_map.mpr ⟨it, hit', rfl⟩)) ?_
+        have hsub₁ : (⟨S.argSort f i, (Ms i).subst rc⟩ : (υ : S.Srt) × Term S α υ)
+            ∈ ((Term.app f hf Ms).subst rc).subterms := by
+          rw [Term.subst_app, Term.subterms_app]
+          exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+        have hsub₂ : (⟨S.argSort f i, (Ns i).subst rc⟩ : (υ : S.Srt) × Term S α υ)
+            ∈ ((Term.app f hf Ns).subst rc).subterms := by
+          rw [Term.subst_app, Term.subterms_app]
+          exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+        exact le_trans (hmaxs i) (max_le_max (maxpar_le_of_mem_subterms hsub₁)
+          (maxpar_le_of_mem_subterms hsub₂))
+
+end Missing
+
 end Procedure
