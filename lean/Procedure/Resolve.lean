@@ -71,7 +71,11 @@ theorem comp_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
           (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
             (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
               XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
-        (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+        (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) ∧
+      rFun (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) rc lv
+        ≤ rFun (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv := by
   -- the record is one the assignment reads as an equation
   have hrcabs : compSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) rc = rc := by
     funext υ y
@@ -105,8 +109,10 @@ theorem comp_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
     rw [← hparsmod]
     exact hc ▸ hp
   refine ⟨.imitate hf hpub Xs ts hXs hXsnd,
-    XSatBy.imitate hf (fun p _ => rfl) hX hnew hsat, ?_⟩
-  exact measLe_imitate hnorm hfin hfin' hstrat hstrat' hlev hrcabs
+    XSatBy.imitate hf (fun p _ => rfl) hX hnew hsat,
+    measLe_imitate hnorm hfin hfin' hstrat hstrat' hlev hrcabs
+      (xFactsStrat_imitate hstrat hparsρ) (fun _ _ _ _ h => eqn_mem_imitate h), ?_⟩
+  exact rFun_le_of_step hlev hfin hfin' hrcabs rfl
     (xFactsStrat_imitate hstrat hparsρ) fun _ _ _ _ h => eqn_mem_imitate h
 
 end Imitate
@@ -161,7 +167,10 @@ theorem comp_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M
       MeasLe R (measOf R rc lv
           (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
             ++ xRecordsFo xs μ))
-        (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+        (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) ∧
+      rFun (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+            ++ xRecordsFo xs μ) rc lv
+        ≤ rFun (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv := by
   -- the record is one the assignment reads as an equation
   have hrcabs : compSo (oneSubst X M) rc = rc := by
     funext υ y
@@ -185,8 +194,10 @@ theorem comp_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M
     rw [← hparsmod]
     exact hc ▸ hp
   refine ⟨.project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars,
-    XSatBy.project xs hXrec hlv hμ hsat, ?_⟩
-  exact measLe_project hlv hrcabs hfin hfin' hstrat hstrat' hlev
+    XSatBy.project xs hXrec hlv hμ hsat,
+    measLe_project hlv hrcabs hfin hfin' hstrat hstrat' hlev
+      (xFactsStrat_project hstrat hparsρ) (fun _ _ _ _ h => eqn_mem_project h), ?_⟩
+  exact rFun_le_of_step hlev hfin hfin' hrcabs hlv
     (xFactsStrat_project hstrat hparsρ) fun _ _ _ _ h => eqn_mem_project h
 
 end Project
@@ -222,10 +233,14 @@ theorem comp_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S
         (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
       XSatBy E R false rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
       MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
-        (measOf R rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) :=
+        (measOf R rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+      rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv
+        ≤ rFun (Γ₁ ++ XItem.eq u v :: Γ₂) rc lv :=
   ⟨.constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars,
     XSatBy.constrain xs hlv hμ hnorm hsat,
     measLt_constrain hlv hfin hfin' hstrat hstrat' (xFactsStrat_constrain hstrat)
+      (fun _ _ _ _ h => eqn_mem_constrain h),
+    rFun_le_of_step xLevelsOk_constrain hfin hfin' rfl hlv (xFactsStrat_constrain hstrat)
       fun _ _ _ _ h => eqn_mem_constrain h⟩
 
 end Constrain

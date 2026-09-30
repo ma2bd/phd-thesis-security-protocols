@@ -70,6 +70,9 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
         RcOk rc' (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
         XSatBy E R false rc' lv
           (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
+        (∀ q : SVal S α ι,
+          rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv q.2
+            ⊆ rSet Γ rc lv q.2) ∧
         MeasLt R
           (measOf R rc' lv (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
             XItem.norm t₀]))
@@ -166,8 +169,8 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
       rw [xSubstSo, List.map_cons, List.map_nil, maxparEqns_cons, maxparEqns_nil, XItem.substSo,
         XItem.maxparEqn, Term.subst_var, hrcX₀, ← hM₂eq]
       omega
-  refine measLt_relate hnorm hfin (hfin' rc') hstrat
-    (xTotStratSys_relate hwf hwf' hstrat) hle ⟨τ, Val.isubst lv t₀⟩ ?_
+  refine ⟨hle, measLt_relate hnorm hfin (hfin' rc') hstrat
+    (xTotStratSys_relate hwf hwf' hstrat) hle ⟨τ, Val.isubst lv t₀⟩ ?_⟩
   refine Set.ncard_lt_ncard ⟨hle ⟨τ, Val.isubst lv t₀⟩, fun hc => hqout (hc ?_)⟩
     (hfin.sets ⟨τ, Val.isubst lv t₀⟩)
   exact ⟨hfact₀, hded₂, rfl, ht₂, hmiss⟩

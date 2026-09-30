@@ -698,7 +698,10 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
           (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) ∧
         MeasLe R (measOf R rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
             (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
-          (measOf R rc lv Γ) := by
+          (measOf R rc lv Γ) ∧
+        rFun (xSubstSo (oneSubst X₂ (Term.var X₁))
+            (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv
+          ≤ rFun Γ rc lv := by
   subst hdec
   have hitX₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by
     refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
@@ -731,11 +734,30 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
     intro q hq
     rw [xPars_substSo, hparsmod] at hq
     exact hrcok' q hq
-  refine ⟨rc', hrcok'', XSatBy.coalesce heq' hsat', ?_⟩
-  exact measLe_coalesce' hfin (hfin' rc') htotsys hstrat' hlev hcompSo
-    (by rw [hparsmod]; exact fun hc => hwf.not_mem_xDed hc hXbd) hFvars
-    (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit⟩) hrc hwfrc hrcok'
-    (fun p hp => le_trans (hmaxpar p) (hwfrc p hp)) heqv hmaxpar hmove hΨ₀
+  have hX₂par : (⟨τ, X₂⟩ : Sigma α)
+      ∉ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)) := by
+    rw [hparsmod]
+    exact fun hc => hwf.not_mem_xDed hc hXbd
+  have hparsρ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t ::
+      (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)),
+      oneSubst X₂ (Term.var X₁) p.1 p.2 = Term.var p.2 :=
+    fun p hp => oneSubst_of_ne X₂ (Term.var X₁) p.2 fun hc => hX₂par (hc ▸ hp)
+  have havoid₂ : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) →
+      SoAvoids rc Zs ∧ SoAvoids rc' Zs :=
+    fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit⟩
+  refine ⟨rc', hrcok'', XSatBy.coalesce heq' hsat',
+    measLe_coalesce' hfin (hfin' rc') htotsys hstrat' hlev hcompSo hX₂par hFvars havoid₂ hrc
+      hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp)) heqv hmaxpar hmove hΨ₀, ?_⟩
+  refine rFun_le_of_step' (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
+    hlev hfin (hfin' rc') hcompSo (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove havoid₂
+    hFvars hrc hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp))
+    (xFactsStrat_coalesce htotsys hparsρ) ?_
+  intro Zs υ A B hmem
+  obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+  rcases List.mem_append.mp hmem₁ with h | h
+  · exact eqn_mem_coalesce (List.mem_map.mpr ⟨_, hΨ₀ Zs υ A₁ B₁ h, rfl⟩)
+  · exact eqn_mem_coalesce (List.mem_map.mpr ⟨_, h, rfl⟩)
 
 end Comp
 
