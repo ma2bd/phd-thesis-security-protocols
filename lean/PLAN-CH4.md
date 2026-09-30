@@ -1242,11 +1242,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    exactly what `rFun_le_of_step'` asks of a step that moves the recipes, and `measLe_coalesce'`
    compares the measure at the recipes the step leaves.
 
-   What is left for `Coalesce` is the link: `exists_xSatBy_coalesce` currently returns only `RcOk` and
-   the satisfaction, dropping what `exists_xSatBy_replace_recipe` proves besides — the `XEqv` over the
-   one equation, the `maxpar` comparison and the change clause. Exposing those through the trichotomy
-   (in the equal-recipes case the assignment does not move, so they are trivial) gives `comp_coalesce`
-   from `measLe_coalesce'` and `XStep.coalesce`, and with it the first of the priority rules' lemmas.
+   **And `Coalesce`'s lemma is assembled** (`comp_coalesce`): the step applies, the assignment
+   survives it, and the measure does not rise. Two things had to be added to the construction for
+   that. `exists_xSatBy_replace_recipe` now also returns that the new recipes of the constraints read
+   the **parameters only** — which its own rank induction already proved and threw away — and that
+   they **avoid the variables the equations bind**, as the old ones did, which is what `lem:rfun`
+   asks of both assignments. `exists_xSatBy_eqns_coalesce` then carries the trichotomy's three cases
+   to one statement: in the equal-recipes case the assignment does not move and the family of
+   equations is empty; in the other two it is the family `exists_eqns_replace_recipe` reads off the
+   system. So three of the ten rules now have the thesis' lemma in full — `Discard`, `Narrowing`,
+   `Coalesce`.
+
+   The rules left are the ones whose recipe assignment only *extends* at fresh variables — `Imitate`,
+   `Relate`, `Project`, `Constrain` and the two `Context` rules — where `rFun_congr_rc` replaces the
+   `Ψ₀` machinery and the measure comparisons of `Procedure/Reduce.lean` apply as they stand, their
+   two inclusions being now discharged.
 
 ## Plan for the rest, and what the encoding should let us cut
 
