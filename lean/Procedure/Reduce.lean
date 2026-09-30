@@ -793,6 +793,88 @@ theorem measLe_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
         (it := XItem.ded X fun j => Term.app f hf fun i => ts i j) (by simp [XItem.isEq])]
     omega
 
+/-- **Project does not raise the measure**: it loses the value of the constraint it resolves,
+records a recipe for it, and unifies — and the assignment absorbs the unifier. -/
+theorem measLe_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv = lv)
+    (hrc : compSo (oneSubst X M) rc = rc)
+    (hfin : RFinite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv)
+    (hfin' : RFinite (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ) rc lv)
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hstrat' : XTotStratSys (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ))
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ))
+    (hfacts : xFactsStrat (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ)
+      ⊆ xFactsSubst₂ (oneSubst X M) μ
+        (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)))
+    (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo (oneSubst X M)
+          (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) →
+      (XItem.eqn Zs A B : XItem S α ι)
+        ∈ xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) :
+    MeasLe R (measOf R rc lv (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ))
+      (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+  refine measLe_of_components (MultiLe.of_le (tMulti_le_project hlv)) ?_ ?_ ?_
+  · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
+      sCount_eq_zero_of_totStratSys hstrat']
+  · exact rFun_le_of_step hlev hfin hfin' hrc hlv hfacts heqns
+  · rw [measOf, measOf]
+    change cCount (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ)
+      ≤ cCount (Γ₁ ++ (XItem.ded X fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    rw [cCount_append, cCount_xRecordsFo, Nat.add_zero, cCount_xSubstFo, cCount_xSubstSo,
+      cCount_append, cCount_cons_of_not_isEq (it := XItem.solSo X M) (by simp [XItem.isEq]),
+      cCount_append, cCount_cons_of_not_isEq
+        (it := XItem.ded X fun j => Term.app f hf fun i => ts i j) (by simp [XItem.isEq])]
+
+/-- **Narrowing does not raise the measure** … -/
+theorem measLe_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι} {μ : Subst S α α}
+    {xs : List (Sigma α)} (hlv : compFo μ lv = lv)
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
+      (ρ₀.target.subst fun υ y => lv υ y i))
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
+    (hfin : RFinite Γ rc lv)
+    (hfin' : RFinite (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) rc lv)
+    (hstrat : XTotStratSys Γ)
+    (hstrat' : XTotStratSys (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
+    (hfacts : xFactsStrat (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ)
+      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat Γ))
+    (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo Term.idSubst Γ →
+      (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) :
+    MeasLe R (measOf R rc lv (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
+      (measOf R rc lv Γ) := by
+  refine measLe_of_components (tMulti_le_narrowing hlv hkey hnar) ?_ ?_ ?_
+  · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
+      sCount_eq_zero_of_totStratSys hstrat']
+  · exact rFun_le_of_step (xLevelsOk_narrowing hnar) hfin hfin' rfl hlv hfacts heqns
+  · rw [measOf, measOf]
+    change cCount (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) ≤ cCount Γ
+    rw [cCount_append, cCount_xRecordsFo, Nat.add_zero, cCount_xSubstFo, cCount_append,
+      cCount_xNorms, Nat.add_zero, cCount_forall₂_narrows hnar]
+
+open Classical in
+/-- **And it lowers it** where the step was guessed from, the first component deciding. -/
+theorem measLt_narrowing {ρ₀ : ElemRepl S α} {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α ι}
+    {it jt : XItem S α ι} {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv = lv)
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
+      (ρ₀.target.subst fun υ y => lv υ y i))
+    (hnar₁ : List.Forall₂ (XItem.Narrows ρ₀) Γ₁ Γ₁'')
+    (hnar₂ : List.Forall₂ (XItem.Narrows ρ₀) Γ₂ Γ₂'')
+    (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv jt))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it))) :
+    MeasLt R (measOf R rc lv
+        (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ₀) ++ xRecordsFo xs μ))
+      (measOf R rc lv (Γ₁ ++ it :: Γ₂)) :=
+  measLt_of_t (tMulti_lt_narrowing hlv hkey hnar₁ hnar₂ hstrict)
+
 end Comparison
 
 
