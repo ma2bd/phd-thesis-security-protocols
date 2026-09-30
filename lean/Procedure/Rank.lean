@@ -132,8 +132,8 @@ theorem eq_of_xCovers_of_preResolved (hres : XPreResolved Γ) {τ : S.Srt} {Y y 
 
 /-- **The first-order problem a pre-resolved satisfied system describes is acyclic**: the value one
 constraint's derivation computes mentions only variables that constraints with a *smaller* recipe
-ask for — smaller in the parameters it needs or, those being equal, in size. This is Lemma 4.20's second
-half in the form `Narrowing`'s construction uses it: the measure is what lets the values be defined
+ask for — smaller in the parameters it needs or, those being equal, in size. This is Lemma 4.20's
+second half in the form `Narrowing`'s construction uses it: the measure is what lets the values be defined
 by an induction along the constraints. -/
 theorem exists_val_lt_of_ded [Kinds S] {E R : Rules S α} {rc : Subst S α α}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
