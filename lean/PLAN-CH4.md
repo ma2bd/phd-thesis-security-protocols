@@ -466,12 +466,18 @@ can be stated in the thesis' own terms:
   form, and `rFun_le_of_step'` wraps it. Its hypotheses are exactly Lemma 4.18's conclusions, which
   is the check that the two halves of §4.4 fit together.
 
+  **`Coalesce`'s construction is done too** (`Procedure/Coalesce.lean`): the recipe that needs more
+  parameters is replaced by the other, the remaining constraints follow by Lemma 4.18, and the case
+  analysis is complete — finding 49 says why the thesis' cases are not a trichotomy and what the
+  trichotomy is. The piece the three rebuilding rules share is `exists_xSatBy_of_constraints`: an
+  assignment that fixes the parameters, derives every constraint's value and asks for no more
+  parameters than the old one satisfies the whole system, once it is patched at the variables the
+  system has resolved.
+
   What is left of this half is **`Narrowing`**, the rule that moves the *values*: its `λ'` is a
-  solution of a modified DAG-solved first-order problem, for which Lemma 4.20's second half is now
-  available (`Procedure/Rank.lean`) — the measure `maxpar`, then the subterm order, along the constraint
-  dependency — and **`Coalesce`**'s and `Narrowing`'s *construction* of the assignment, which the
-  thesis does by a case analysis on `maxpar(X₁λ)` and `maxpar(X₂λ)` for the former and by the DAG
-  induction for the latter.
+  solution of a modified DAG-solved *first-order* problem, so it needs a first-order analogue of
+  `Procedure/SoUnif.lean`'s unfolding, over values; Lemma 4.20's second half, which gives its
+  acyclicity, is now available (`Procedure/Rank.lean`).
 
   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
   well-founded induction on `>_c` (`wellFounded_measLt`).
@@ -1113,6 +1119,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    §4.1's tables rather than to §4.4. Note where the line falls: the *satisfaction* halves are
    unaffected, because they take "the assignment absorbs the unifier" (`compFo μ λ = λ`) as a
    hypothesis, and that condition is about one `μ` whatever `ι` is.
+
+49. **`Coalesce`'s case analysis is not the trichotomy it looks like, and the clean one is
+   provable.** The thesis distinguishes: (1) `X₁λ = X₂λ`; (2) `maxpar(X₁λ) ≤ maxpar(X₂λ)`; (3)
+   `maxpar(X₁λ) > maxpar(X₂λ)` *or* `X₂λ` a strict subterm of `X₁λ`. Case 2's proof then asserts that
+   `X₂λ` is not a subterm of `X₁λ` — which its own condition does not give; what makes the argument
+   correct is that case 3 catches exactly that exception, so cases 2 and 3 overlap and the reader has
+   to take 3 first.
+
+   The statement that *is* a trichotomy is: either the two recipes are equal, or one of them needs no
+   more parameters than the other **and does not hold it**. It is exhaustive (`coalesce_cases`): if
+   one holds the other it holds it as a proper subterm, so it needs at least as many parameters and,
+   by size, cannot be held in return. That makes `Coalesce`'s half of the lemma *unconditional* —
+   `exists_xSatBy_coalesce` asks only for the invariants — and it makes the construction one lemma
+   (`exists_xSatBy_replace_recipe`) applied twice with the two constraints exchanged, rather than two
+   cases written out.
 
 ## Plan for the rest, and what the encoding should let us cut
 
