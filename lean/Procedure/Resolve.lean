@@ -23,6 +23,92 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+/-! ## The levels the rules that resolve a constraint leave alone -/
+
+section Levels
+
+variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α}
+
+/-- **The levels `Project` leaves alone**, which is the `hlev` hypothesis of its lemma: no parameter
+moves (`parLevel_project`), and the only constraint whose arity changes is the one the step
+resolves — the new system does not introduce it at all, its item being a record now. -/
+theorem xLevelsOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+    {M : Term S α τ} {xs : List (Sigma α)} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) :
+    XLevelsOk (Γ₁ ++ XItem.ded X t₀ :: Γ₂)
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) := by
+  refine ⟨fun q => parLevel_project q, fun p hp => ?_⟩
+  by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
+  · subst hpX
+    refine le_of_eq_of_le (dedLevel_eq_zero_of_not_mem ?_) (Nat.zero_le _)
+    rw [xDed_append, xDed_substFo, xDed_substSo,
+      xDed_eq_of_dedVar_none (it := XItem.solSo X M) rfl Γ₁ Γ₂]
+    intro hc
+    rcases hc with hc | hc
+    · obtain ⟨h1, h2⟩ := not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl
+      rw [xDed_append] at hc
+      exact hc.elim h1 h2
+    · obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
+      exact (dedVar_ne_of_mem_records _ jt hjt).2 hdv
+  · exact le_of_eq (dedLevel_project hpX)
+
+/-- **And the levels `Imitate` leaves alone**: its block publishes nothing and the constraints it
+inserts are fresh, so no old constraint gains arity — and the one it resolves, again, is no longer a
+constraint at all. -/
+theorem xLevelsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
+  classical
+  set M₀ := (Term.app f hf fun i => Term.var (Xs i)) with hM₀
+  set t₀ : Val S α ι τ := (fun j => Term.app f hf fun i => ts i j) with ht₀
+  set Δ : XSystem S α ι :=
+    (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++ [XItem.solSo X M₀] with hΔ
+  have hsys : Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++ XItem.solSo X M₀ :: Γ₂
+      = Γ₁ ++ Δ ++ Γ₂ := by simp [hΔ]
+  have hpar : ∀ jt ∈ Δ, XItem.par jt = none := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with h | h
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h
+      rfl
+    · obtain rfl : jt = XItem.solSo X M₀ := by simpa using h
+      rfl
+  refine ⟨fun q => ?_, fun p hp => ?_⟩
+  · rw [parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) (forall₂_substSo _ _)) q, hsys,
+      parLevel_replace_block (it := XItem.ded X t₀) rfl hpar q]
+  -- an old constraint is none of the fresh ones
+  have hne : ∀ jt ∈ Δ, XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+    intro jt hjt
+    refine ⟨hpar jt hjt, ?_⟩
+    rcases List.mem_append.mp hjt with h | h
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h
+      intro hc
+      rw [XItem.dedVar, Option.some.injEq] at hc
+      exact hXs i (hc ▸ mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp)))
+    · obtain rfl : jt = XItem.solSo X M₀ := by simpa using h
+      simp [XItem.dedVar]
+  rw [dedLevel_forall₂ (forall₂_substSo _ _) p, hsys]
+  by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
+  · subst hpX
+    refine le_of_eq_of_le (dedLevel_eq_zero_of_not_mem ?_) (Nat.zero_le _)
+    rw [xDed_append, xDed_append]
+    intro hc
+    obtain ⟨h1, h2⟩ := not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl
+    rcases hc with (hc | hc) | hc
+    · exact h1 hc
+    · obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
+      exact (hne jt hjt).2 hdv
+    · exact h2 hc
+  · exact le_of_eq (dedLevel_replace_block (it := XItem.ded X t₀) rfl
+      (by simpa [XItem.dedVar] using fun hc => hpX hc.symm) hne)
+
+end Levels
+
 section Imitate
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {E R : Rules S α} {rc : Subst S α α}

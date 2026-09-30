@@ -175,6 +175,65 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
     (hfin.sets ⟨τ, Val.isubst lv t₀⟩)
   exact ⟨hfact₀, hded₂, rfl, ht₂, hmiss⟩
 
+/-! ## `lem:comp_prio`'s first case
+
+The progression lemma opens by asking whether some closed `R`-reduced `t` has `R(λ,Σ,t) ≠ ∅`. If one
+does, a **subterm-minimal** one does (`exists_rSet_nonempty_min`), and `Relate` applies there: the
+quadruple it retires is the one that was missing, and minimality is what makes the missing sets
+empty at every *strict* subterm — which is the hypothesis the rules that run after it ask for. This
+is that case, assembled. -/
+
+section Prio
+
+variable [∀ τ : S.Srt, Infinite (α τ)] {Γ : XSystem S α ι}
+
+/-- **The first case of the progression lemma**: a system missing an equation admits a `Relate`
+step, at a value minimal for the subterm order — the assignment survives it, the measure drops, and
+below that value nothing is missing any more. The normality hypothesis is the thesis' reading of
+`ℝ(λ,Σ,t)` at *`R`-reduced* `t` only: it is the environment rules' values that index the set, and
+along a standard derivation those are reduced. -/
+theorem exists_relate_of_rSet_nonempty (i₀ : ι) (hwf : XSysWF Γ) (hrc : RcOk rc Γ)
+    (hstrat : XTotStratSys Γ)
+    (hnormrules : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
+      ∀ i, Normal R (Val.isubst lv t i))
+    (hfin : RFinite Γ rc lv)
+    (hfin' : ∀ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ) (rc' : Subst S α α),
+      RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv)
+    (hsat : XSatBy E R false rc lv Γ)
+    (hne : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty) :
+    ∃ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ) (rc' : Subst S α α),
+      XMainStep R Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
+        RcOk rc' (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
+        XSatBy E R false rc' lv
+          (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
+        MeasLt R (measOf R rc' lv
+            (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+          (measOf R rc lv Γ) ∧
+        ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
+          rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv u
+            = ∅ := by
+  classical
+  -- a minimal value missing an equation, and the quadruple it misses
+  obtain ⟨q, hq, hmin⟩ := exists_rSet_nonempty_min i₀ hne
+  obtain ⟨⟨M₁, t₁, M₂, t₂⟩, hfact, hded, hval₁, hval₂, hno⟩ := hq
+  -- the rule whose value indexes the set, and that value is reduced
+  have hrule₁ : XRule Γ M₁ t₁ := xRule_of_mem_xFactsStrat hfact
+  have hnorm : ∀ i, Normal R (Val.isubst lv t₁ i) := hnormrules _ M₁ t₁ hrule₁
+  obtain ⟨X₀, hX₀⟩ := exists_fresh_sigma (xVars_finite Γ) q.1
+  have hq' : ((M₁, t₁, M₂, t₂) :
+      Term S α q.1 × Val S α ι q.1 × Term S α q.1 × Val S α ι q.1)
+      ∈ rSet Γ rc lv (Val.isubst lv t₁) := by
+    rw [hval₁]
+    exact ⟨hfact, hded, hval₁, hval₂, hno⟩
+  obtain ⟨hstep, rc', hrc', hsat', hsub, hlt⟩ :=
+    comp_relate hwf (hwf.relate hrule₁ fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)) hrc hstrat
+      hX₀ hnorm hfin (fun rc'' => hfin' q.1 X₀ M₁ t₁ rc'') hq' hsat
+  refine ⟨q.1, X₀, M₁, t₁, rc', hstep, hrc', hsat', hlt, fun ν u hu => ?_⟩
+  refine Set.subset_eq_empty (hsub ⟨ν, u⟩) (hmin ν u ?_)
+  rwa [hval₁] at hu
+
+end Prio
+
 end Relate
 
 end Procedure

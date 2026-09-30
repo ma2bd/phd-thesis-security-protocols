@@ -1299,6 +1299,19 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    per-rule lemmas feed. Reading `lem:comp_prio` says what else it will want, and it is worth having
    written down before starting it.
 
+   **`lem:comp_prio`'s first case is now assembled** (`exists_relate_of_rSet_nonempty`,
+   `Procedure/Relate.lean`): a system missing an equation admits a `Relate` step at a value minimal
+   for the subterm order — the assignment survives, the measure drops, and below that value nothing
+   is missing any more, which is the hypothesis the rules that run after it ask for. Its one
+   hypothesis beyond the invariants is the thesis' own restriction of `ℝ(λ,Σ,t)` to *`R`-reduced*
+   `t`: the values that index the set are the environment rules', and along a standard derivation
+   those are reduced. What the *second* case still wants, before the priority rules can be run to
+   saturation, is their **termination** (§4.5's debt) — the per-rule lemmas themselves are in place,
+   and so now is the `hlev` hypothesis each of them takes: `xLevelsOk_coalesce`,
+   `xLevelsOk_imitate` and `xLevelsOk_project` say that a pre-resolution step moves no parameter's
+   level and lowers no constraint's arity but that of the variable it resolves, which has none in
+   the new system.
+
    * Each per-rule lemma must return, besides the measure, what the thesis lists as its last
      conclusion: that the step does not raise the **third component**. `MeasLe` does not give it —
      the order is lexicographic, so a drop in the first component says nothing about the third — and
