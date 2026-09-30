@@ -330,6 +330,19 @@ theorem xRunsFrom_narrows
     rw [xPars_append, xPars_append, hpars,
       xPars_forall₂ (List.Forall₂.cons hhd (List.Forall₂.nil))]
 
+/-- **The bookkeeping that follows the replacement**: the step records the narrowed term's
+arguments as reduced and applies the unifier. This is `Constrain`'s shape — a normalisation
+condition and a unifier — with the conditions read under the assignment the replacement left. -/
+theorem XSatBy.narrowing {μ : Subst S α α} (xs : List (Sigma α)) (hlv : compFo μ lv = lv)
+    (hμ : FoOk μ (Γ ++ xNorms ρ))
+    (hargs : ∀ (i : Fin (S.arity ρ.head)) (j : ι), Normal R (dsubst lv (ρ.args i) j))
+    (hsat : XSatBy E R false rc lv Γ) :
+    XSatBy E R false rc lv (xSubstFo μ (Γ ++ xNorms ρ) ++ xRecordsFo xs μ) := by
+  refine XSatBy.substFo_records hlv hμ xs
+    (XSatBy.append_tail (XRunsFrom.of_forall_mem fun it hit => ?_) hsat)
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+  exact hargs i
+
 end Transfer
 
 /-! ## `Narrowing`'s half of Proposition 4.30 -/
@@ -352,9 +365,12 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
       ((Term.app ρ.head rfl ρ.args).subst σ) (ρ.target.subst σ))
     (hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ)
     (hsol : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
-      ∀ i : ι, Normal R (Val.isubst lv t i)) :
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hargs : ∀ (i : Fin (S.arity ρ.head)) (j : ι), Normal R (dsubst lv (ρ.args i) j)) :
     ∃ lv' : ∀ τ : S.Srt, α τ → Val S α ι τ, XSatBy E R false rc lv' Γ' ∧
-      ∀ (τ : S.Srt) (y : α τ) (i : ι), Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i) := by
+      (∀ (τ : S.Srt) (y : α τ) (i : ι), Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i)) ∧
+      ∀ (μ : Subst S α α) (xs : List (Sigma α)), compFo μ lv' = lv' → FoOk μ (Γ' ++ xNorms ρ) →
+        XSatBy E R false rc lv' (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) := by
   obtain ⟨lv', hcon, -, hred⟩ :=
     exists_lv_narrows hwf hstrat hres hrc hlevel hsat hnar hstep hfresh lv fun _ _ _ => .refl
   have hitem : ∀ (pre pre' : XSystem S α ι) (it it' : XItem S α ι), xPars pre = xPars pre' →
@@ -362,7 +378,16 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
       XItemOk E R false rc lv' Γ' pre' it' :=
     fun pre pre' it it' hpars hmem hnarr hok =>
       XItemOk.narrows hRE hres hstep hred hcon hsol hpars hmem hnarr hok
-  exact ⟨lv', xRunsFrom_narrows hitem hnar (fun _ h => h) [] [] rfl hsat, hred⟩
+  have hsat' : XSatBy E R false rc lv' Γ' :=
+    xRunsFrom_narrows hitem hnar (fun _ h => h) [] [] rfl hsat
+  -- the arguments the step records were normal already, so the reduction left them alone
+  have hargs' : ∀ (i : Fin (S.arity ρ.head)) (j : ι), Normal R (dsubst lv' (ρ.args i) j) := by
+    intro i j
+    have h1 : Relation.ReflTransGen (Step R) (dsubst lv (ρ.args i) j) (dsubst lv' (ρ.args i) j) :=
+      reflTransGen_isubst hred (fun _ : ι => ρ.args i) j
+    rw [← (hargs i j).eq_of_reflTransGen h1]
+    exact hargs i j
+  exact ⟨lv', hsat', hred, fun μ xs hlv hμ => XSatBy.narrowing xs hlv hμ hargs' hsat'⟩
 
 end Sat
 
