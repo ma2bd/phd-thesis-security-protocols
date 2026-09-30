@@ -118,7 +118,12 @@ theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb 
     (hmaxle : maxpar Γ (rc τ Xb) ≤ maxpar Γ (rc τ Xa))
     (hnotsub : (⟨τ, rc τ Xa⟩ : STerm S α) ∉ (rc τ Xb).subterms)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ rc' : Subst S α α, RcOk rc' Γ ∧ XSatBy E R false rc' lv Γ ∧ rc' τ Xa = rc' τ Xb := by
+    ∃ rc' : Subst S α α, RcOk rc' Γ ∧ XSatBy E R false rc' lv Γ ∧ rc' τ Xa = rc' τ Xb ∧
+      (∀ p : Sigma α, XEqv ([XItem.eqn [] (rc τ Xa) (rc τ Xb)] : XSystem S α ι)
+        (rc' p.1 p.2) (rc p.1 p.2)) ∧
+      (∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) ∧
+      (∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+        (⟨τ, rc τ Xa⟩ : STerm S α) ∈ (rc p.1 p.2).subterms) := by
   classical
   have hXad : (⟨τ, Xa⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hita, rfl⟩
   have hXbd : (⟨τ, Xb⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hitb, rfl⟩
@@ -283,9 +288,66 @@ theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb 
   -- so the whole system is satisfied, once the records are patched
   obtain ⟨rc₂, hnorec, hrec, hrcok₂, hsat₂⟩ :=
     exists_xSatBy_of_constraints hwf hsat hrclam hded₂ hleglam hmaxlam
-  refine ⟨rc₂, hrcok₂, hsat₂, ?_⟩
-  rw [hnorec τ Xa fun M => not_solSo_of_ded_mem hwf hita,
-    hnorec τ Xb fun M => not_solSo_of_ded_mem hwf hitb, hlamXa, hlamXb]
+  -- what the measure comparison reads off the construction: the equation between the two recipes
+  have hstep : XEqv ([XItem.eqn [] (rc τ Xa) (rc τ Xb)] : XSystem S α ι) (rc τ Xa) (rc τ Xb) := by
+    have h := XEqv.step (Γ := ([XItem.eqn [] (rc τ Xa) (rc τ Xb)] : XSystem S α ι)) (Zs := [])
+      (M := rc τ Xa) (N := rc τ Xb) (List.mem_singleton_self _) Term.idSubst fun υ y _ => rfl
+    rwa [Term.subst_id, Term.subst_id] at h
+  have hinput : XEqv ([XItem.eqn [] (rc τ Xa) (rc τ Xb)] : XSystem S α ι)
+      ((C τ Xa).subst rc) ((C τ Xb).subst rc) := by
+    rw [hCsubst _ hXad, hCsubst _ hXbd]
+    exact hstep
+  have hEqvlam : ∀ p : Sigma α, XEqv ([XItem.eqn [] (rc τ Xa) (rc τ Xb)] : XSystem S α ι)
+      (lam p.1 p.2) (rc p.1 p.2) := by
+    intro p
+    by_cases hpa : p = (⟨τ, Xa⟩ : Sigma α)
+    · rw [hpa, hlamXa]
+      exact hstep.symm
+    · rw [hlamne p hpa]
+      exact hEqv hinput p
+  have hmaxlamall : ∀ p : Sigma α, maxpar Γ (lam p.1 p.2) ≤ maxpar Γ (rc p.1 p.2) := by
+    intro p
+    by_cases hpa : p = (⟨τ, Xa⟩ : Sigma α)
+    · rw [hpa, hlamXa]
+      exact hmaxle
+    · rw [hlamne p hpa]
+      exact hmax₁ hmaxinput p
+  have hchangelam : ∀ p : Sigma α, lam p.1 p.2 ≠ rc p.1 p.2 →
+      (⟨τ, rc τ Xa⟩ : STerm S α) ∈ (rc p.1 p.2).subterms := by
+    intro p hne
+    by_cases hpa : p = (⟨τ, Xa⟩ : Sigma α)
+    · rw [hpa]
+      exact Term.self_mem_subterms _
+    · rw [hlamne p hpa] at hne
+      have h := hchange p hne
+      rwa [hCsubst _ hXad] at h
+  refine ⟨rc₂, hrcok₂, hsat₂, ?_, fun p => ?_, fun p => ?_, fun p hne => ?_⟩
+  · rw [hnorec τ Xa fun M => not_solSo_of_ded_mem hwf hita,
+      hnorec τ Xb fun M => not_solSo_of_ded_mem hwf hitb, hlamXa, hlamXb]
+  · by_cases hres : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ Γ
+    · obtain ⟨M, hM⟩ := hres
+      rw [hrec p.1 p.2 M hM, eq_subst_of_solSo_mem hsat hM]
+      exact XEqv.subst_congr_of_vars fun q _ => hEqvlam q
+    · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩]
+      exact hEqvlam p
+  · by_cases hres : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ Γ
+    · obtain ⟨M, hM⟩ := hres
+      rw [hrec p.1 p.2 M hM, eq_subst_of_solSo_mem hsat hM]
+      exact maxpar_subst_le_subst fun q _ => hmaxlamall q
+    · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩]
+      exact hmaxlamall p
+  · by_cases hres : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ Γ
+    · obtain ⟨M, hM⟩ := hres
+      rw [hrec p.1 p.2 M hM, eq_subst_of_solSo_mem hsat hM] at hne
+      rw [eq_subst_of_solSo_mem hsat hM]
+      have hex : ∃ q ∈ M.varFinset, lam q.1 q.2 ≠ rc q.1 q.2 := by
+        by_contra hc
+        push Not at hc
+        exact hne (Term.subst_congr hc)
+      obtain ⟨q, hq, hqne⟩ := hex
+      exact Term.subterms_subset (mem_subterms_of_mem_varFinset (σ := rc) hq) (hchangelam q hqne)
+    · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩] at hne
+      exact hchangelam p hne
 
 /-- **The assignment survives a `Coalesce` step.** The thesis' case analysis is complete: either the
 two recipes already agree, and the assignment does not move, or one of them is replaced by the other
@@ -320,10 +382,10 @@ theorem exists_xSatBy_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.
       ∃ rc' : Subst S α α, RcOk rc' Γ ∧ XSatBy E R false rc' lv Γ ∧ rc' τ X₂ = rc' τ X₁ := by
     rcases coalesce_cases Γ (rc τ X₁) (rc τ X₂) with heq | ⟨hmax, hnot⟩ | ⟨hmax, hnot⟩
     · exact ⟨rc, hrc, hsat, heq.symm⟩
-    · obtain ⟨rc', h₁, h₂, h₃⟩ :=
+    · obtain ⟨rc', h₁, h₂, h₃, -⟩ :=
         exists_xSatBy_replace_recipe (Xa := X₂) (Xb := X₁) hwf hstrat hrc hitX₂ hitX₁ hmax hnot hsat
       exact ⟨rc', h₁, h₂, h₃⟩
-    · obtain ⟨rc', h₁, h₂, h₃⟩ :=
+    · obtain ⟨rc', h₁, h₂, h₃, -⟩ :=
         exists_xSatBy_replace_recipe (Xa := X₁) (Xb := X₂) hwf hstrat hrc hitX₁ hitX₂ hmax hnot hsat
       exact ⟨rc', h₁, h₂, h₃.symm⟩
   exact ⟨rc', fun q hq => hrcok' q (by rw [← hparsΓ']; exact hq),
