@@ -123,7 +123,10 @@ theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb 
         (rc' p.1 p.2) (rc p.1 p.2)) ∧
       (∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) ∧
       (∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
-        (⟨τ, rc τ Xa⟩ : STerm S α) ∈ (rc p.1 p.2).subterms) := by
+        (⟨τ, rc τ Xa⟩ : STerm S α) ∈ (rc p.1 p.2).subterms) ∧
+      (∀ p ∈ xDed Γ, ↑(rc' p.1 p.2).varFinset ⊆ xPars Γ) ∧
+      ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs → SoAvoids rc' Zs := by
   classical
   have hXad : (⟨τ, Xa⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hita, rfl⟩
   have hXbd : (⟨τ, Xb⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hitb, rfl⟩
@@ -321,7 +324,11 @@ theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb 
     · rw [hlamne p hpa] at hne
       have h := hchange p hne
       rwa [hCsubst _ hXad] at h
-  refine ⟨rc₂, hrcok₂, hsat₂, ?_, fun p => ?_, fun p => ?_, fun p hne => ?_⟩
+  -- off the constraints, the assignment is the old one
+  have hlamoff : ∀ p : Sigma α, p ∉ xDed Γ → lam p.1 p.2 = rc p.1 p.2 := by
+    intro p hp
+    rw [hlamne p fun hc => hp (hc ▸ hXad), hoff p fun hc => hp ((hvars p).mp hc).1]
+  refine ⟨rc₂, hrcok₂, hsat₂, ?_, fun p => ?_, fun p => ?_, fun p hne => ?_, fun p hp => ?_, ?_⟩
   · rw [hnorec τ Xa fun M => not_solSo_of_ded_mem hwf hita,
       hnorec τ Xb fun M => not_solSo_of_ded_mem hwf hitb, hlamXa, hlamXb]
   · by_cases hres : ∃ M : Term S α p.1, XItem.solSo p.2 M ∈ Γ
@@ -348,6 +355,34 @@ theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb 
       exact Term.subterms_subset (mem_subterms_of_mem_varFinset (σ := rc) hq) (hchangelam q hqne)
     · rw [hnorec p.1 p.2 fun M hM => hres ⟨M, hM⟩] at hne
       exact hchangelam p hne
+  · -- the new recipes of the constraints read the parameters only
+    obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+    obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
+    rw [hnorec p.1 p.2 fun M => not_solSo_of_ded_mem hwf hit]
+    exact (hleglam p hp).2
+  · -- and they avoid the variables the equations bind, as the old ones did
+    intro Zs υ A B hit hav
+    have hnotZ : ∀ q : Sigma α, q ∈ xPars Γ → q ∉ Zs := fun q hq hc =>
+      (not_mem_of_mem_binders hwf hit hc).1 hq
+    refine ⟨fun q hq => ?_, fun υ' y hy r hr => ?_⟩
+    · obtain ⟨hqp, hqd, hqs⟩ := not_mem_of_mem_binders hwf hit hq
+      rw [hnorec q.1 q.2 hqs, hlamoff q hqd]
+      exact hav.1 q hq
+    · -- the image of a variable outside the binders mentions none of them
+      by_cases hres : ∃ M : Term S α υ', XItem.solSo y M ∈ Γ
+      · obtain ⟨M, hM⟩ := hres
+        rw [hrec υ' y M hM, Term.varFinset_subst, Finset.mem_biUnion] at hr
+        obtain ⟨q, hqM, hr⟩ := hr
+        rcases varFinset_subset_of_solSo_mem hwf hM (Finset.mem_coe.mpr hqM) with hq | hq
+        · rw [hlamoff q fun hc => hwf.not_mem_xDed hq hc, hrc q hq, Term.varFinset_var,
+            Finset.mem_singleton] at hr
+          exact hnotZ r (hr ▸ hq)
+        · exact hnotZ r ((hleglam q hq).2 (Finset.mem_coe.mpr hr))
+      · rw [hnorec υ' y fun M hM => hres ⟨M, hM⟩] at hr
+        by_cases hyd : (⟨υ', y⟩ : Sigma α) ∈ xDed Γ
+        · exact hnotZ r ((hleglam _ hyd).2 (Finset.mem_coe.mpr hr))
+        · rw [hlamoff ⟨υ', y⟩ hyd] at hr
+          exact hav.2 υ' y hy r hr
 
 /-- **The assignment survives a `Coalesce` step.** The thesis' case analysis is complete: either the
 two recipes already agree, and the assignment does not move, or one of them is replaced by the other
