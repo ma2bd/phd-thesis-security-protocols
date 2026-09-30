@@ -49,9 +49,12 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     (hAshape : ∀ y : α τ₀, A.subst (oneSubst W.2 M) = Term.var y →
       (⟨τ₀, y⟩ : Sigma α) ∈ xPars Γ)
     (hMN : ∀ p ∈ N.varFinset,
-      (⟨W.1, M.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∉ (rc p.1 p.2).subterms) :
+      (⟨W.1, M.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∉ (rc p.1 p.2).subterms)
+    (hAleg : RecipeIn (insert W (xPars Γ ∪ xDed Γ)) A)
+    (hNleg : RecipeIn (xPars Γ ∪ xDed Γ) N) :
     ∃ rc' : Subst S α α, RcOk rc' Γ ∧
       rc' τ₀ X₀ = (A.subst (oneSubst W.2 N)).subst rc' ∧
+      (∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (rc' p.1 p.2)) ∧
       (∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
         (⟨τ, X⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ → XDed (xFacts rc' lv Γ) (rc' τ X) (Val.isubst lv s)) ∧
       M.subst rc' = M.subst rc ∧ N.subst rc' = N.subst rc ∧
@@ -105,7 +108,59 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     intro q hq
     rw [hoff q fun hc => hwf.not_mem_xDed hq ((hvars q).mp hc)]
     exact hrc q hq
-  refine ⟨rc', hrc', ?_, fun τ X s hit hne => ?_, hMeq, hNeq, hchange, hEqv, hmax⟩
+  -- the new recipes are legal, by induction on the rank of the dependency
+  have hrank : (U₀.substRhs (oneSubst W.2 N)).RankOk (U₀.substRhs (oneSubst W.2 N)).rank :=
+    SoSys.rankOk_of_acyclic (SoSys.acyclic_substRhs (X₀ := W) (N := N) hsol hnv hMN)
+  have hlegrc : ∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (rc p.1 p.2) := fun p hp =>
+    recipeIn_of_xSatBy hsat hp
+  have hrhsleg : ∀ p ∈ U₀.vars,
+      RecipeIn (xPars Γ ∪ xDed Γ) ((U₀.substRhs (oneSubst W.2 N)).rhs p.1 p.2) := by
+    intro p hp
+    rw [SoSys.rhs_substRhs, hrhs]
+    by_cases hpX : p = (⟨τ₀, X₀⟩ : Sigma α)
+    · subst hpX
+      rw [hCX₀]
+      refine recipeIn_subst hAleg.1 fun q hq => ?_
+      by_cases hqW : q = W
+      · subst hqW
+        rw [oneSubst_self]
+        exact hNleg
+      · rw [oneSubst_of_ne W.2 N q.2 fun hc => hqW (by simpa using hc)]
+        refine ⟨pubTerm_var _, fun r hr => ?_⟩
+        obtain rfl : r = q := by simpa using hr
+        rcases hAleg.2 hq with h | h
+        · exact absurd (by simpa using h) hqW
+        · exact h
+    · rw [hfix p ((hvars p).mp hp) hpX N]
+      exact hCleg p ((hvars p).mp hp) hpX
+  have hmain : ∀ p ∈ U₀.vars,
+      (∀ q ∈ U₀.vars, (U₀.substRhs (oneSubst W.2 N)).rank q
+          < (U₀.substRhs (oneSubst W.2 N)).rank p → RecipeIn (xPars Γ) (rc' q.1 q.2)) →
+      RecipeIn (xPars Γ) (rc' p.1 p.2) := by
+    intro p hp ih
+    rw [hsol' p hp]
+    refine recipeIn_subst (hrhsleg p hp).1 fun q hq => ?_
+    by_cases hqv : q ∈ U₀.vars
+    · exact ih q hqv (hrank p hp q hq hqv)
+    · rcases (hrhsleg p hp).2 hq with hqp | hqd
+      · rw [hoff q hqv, hrc q hqp]
+        refine ⟨pubTerm_var _, fun r hr => ?_⟩
+        obtain rfl : r = q := by simpa using hr
+        exact hqp
+      · rw [hoff q hqv]
+        exact hlegrc q hqd
+  have hall : ∀ n : ℕ, ∀ p ∈ U₀.vars,
+      (U₀.substRhs (oneSubst W.2 N)).rank p ≤ n → RecipeIn (xPars Γ) (rc' p.1 p.2) := by
+    intro n
+    induction n with
+    | zero =>
+      intro p hp hrk
+      exact hmain p hp fun q hq hlt => absurd (lt_of_lt_of_le hlt hrk) (Nat.not_lt_zero _)
+    | succ n ih =>
+      intro p hp hrk
+      exact hmain p hp fun q hq hlt => ih q hq (by omega)
+  refine ⟨rc', hrc', ?_, fun p hp => hall _ p ((hvars p).mpr hp) le_rfl,
+    fun τ X s hit hne => ?_, hMeq, hNeq, hchange, hEqv, hmax⟩
   · have h1 := hsol' (⟨τ₀, X₀⟩ : Sigma α) ((hvars _).mpr hX₀)
     rw [SoSys.rhs_substRhs, hrhs, hCX₀] at h1
     exact h1
