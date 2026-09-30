@@ -171,6 +171,56 @@ theorem exists_symb_of_xDed (hrc : RcOk rc Γ) :
 
 end Uses
 
+/-! ## A derivation carried along the replacement -/
+
+section Narrows
+
+variable [Kinds S] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
+
+/-- **A derivation carries to the system a `Narrowing` step produces**: the recipe is unchanged, and
+what it derives there is the value the derivation's own context computes from the *replaced*
+rules — which is what the first-order problem `Narrowing` solves takes as its right-hand sides.
+Note that this is not the replacement of the value the derivation computed: the context may
+build an occurrence of the redex that the rules did not carry, which is why the thesis relates
+the two by a *reduction* and not by the replacement. The conclusion holds for every assignment,
+the context's leaves being rules of the new system. -/
+theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hrc : RcOk rc Γ) :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
+      ∃ (C : Term S α τ) (w' : Val S α ι τ), C.subst rc = P ∧
+        ∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ' →
+          XDed (xFacts rc'' lv'' Γ') (C.subst rc'') (Val.isubst lv'' w') := by
+  intro τ P v h
+  induction h with
+  | @fact τ' P' v' hmem =>
+    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
+    · obtain ⟨jt, hjt, hnarr⟩ := exists_mem_of_forall₂_left hnar hit
+      obtain ⟨t', rfl, -⟩ := hnarr.pub_fwd
+      have hw' : (⟨τ', w⟩ : Sigma α) ∈ xPars Γ' := List.mem_map.mpr ⟨_, hjt, rfl⟩
+      refine ⟨Term.var w, t', ?_, fun rc'' lv'' hrc'' => ?_⟩
+      · rw [Term.subst_var, hrc _ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+      · rw [Term.subst_var, hrc'' _ hw']
+        exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨w, t', rfl, rfl, hjt⟩))
+    · obtain ⟨jt, hjt, hnarr⟩ := exists_mem_of_forall₂_left hnar hit
+      obtain ⟨t', rfl, -⟩ := hnarr.know_fwd
+      exact ⟨M, t', rfl, fun rc'' lv'' _ =>
+        .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t', rfl, rfl, hjt⟩))⟩
+  | @app τ' f hf hpub Ms ts _ ih =>
+    choose Cs ws hCs hCs' using ih
+    refine ⟨.app f hf Cs, fun j => Term.app f hf fun i => ws i j, ?_, fun rc'' lv'' hrc'' => ?_⟩
+    · rw [Term.subst_app]
+      exact congrArg _ (funext fun i => hCs i)
+    · rw [Term.subst_app]
+      have hval : Val.isubst lv'' (fun j => Term.app f hf fun i => ws i j)
+          = fun j => Term.app f hf fun i => Val.isubst lv'' (ws i) j := by
+        funext j
+        rw [Val.isubst, Term.subst_app]
+        rfl
+      rw [hval]
+      exact .app hf hpub _ _ fun i => hCs' i rc'' lv'' hrc''
+
+end Narrows
+
 /-! ## A recipe the designated variable does not occur in -/
 
 section OneSubst
