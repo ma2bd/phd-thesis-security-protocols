@@ -381,8 +381,8 @@ theorem xRunsFrom_transfer {Γ Γ' : XSystem S α ι}
 /-- **Satisfaction from the constraints alone.** An assignment that fixes the parameters, derives
 every constraint's value from the frame, and asks for no more parameters than the old one satisfies
 the whole system — once it is patched at the variables the system has *resolved*, which no other
-item notices because no recipe of a well-formed system mentions one. This is what the three rules that
-rebuild their assignment end with; the thesis' "les autres contraintes étant satisfaites par
+item notices because no recipe of a well-formed system mentions one. This is what the three rules
+that rebuild their assignment end with; the thesis' "les autres contraintes étant satisfaites par
 construction" (finding 47). -/
 theorem exists_xSatBy_of_constraints {Γ : XSystem S α ι} {rc rc₁ : Subst S α α} (hwf : XSysWF Γ)
     (hsat : XSatBy E R false rc lv Γ) (hrc₁ : RcOk rc₁ Γ)
