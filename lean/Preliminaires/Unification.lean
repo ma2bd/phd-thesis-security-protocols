@@ -62,6 +62,13 @@ def Subst.SuppIn (σ : Subst S α α) (V : Finset (Sigma α)) : Prop :=
 theorem Subst.SuppIn.mono {σ : Subst S α α} {V W : Finset (Sigma α)} (hsub : V ⊆ W)
     (h : σ.SuppIn V) : σ.SuppIn W := fun p hp => h p fun hc => hp (hsub hc)
 
+/-- **The images stay inside `V`**: what the substitution puts at a variable of `V` mentions only
+variables of `V`. This is the other half of §4.1's convention that the unification algorithm "ne
+crée jamais de variables" — the half that is a property of the algorithm rather than a theorem about
+most general unifiers (finding 52 of `PLAN-CH4.md`). -/
+def Subst.ImgIn [DecidableEq (Sigma α)] (σ : Subst S α α) (V : Finset (Sigma α)) : Prop :=
+  ∀ p ∈ V, ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ V
+
 /-- `σ` restricted to `V`. -/
 noncomputable def Subst.restrict [DecidableEq (Sigma α)] (σ : Subst S α α)
     (V : Finset (Sigma α)) : Subst S α α :=
@@ -551,7 +558,8 @@ variable [DecidableEq (Sigma α)]
 
 /-- The algorithm, as an induction on the number of variables and then on the size. -/
 theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).card ≤ n →
-    (∃ θ : Subst S α α, UnifiesAll θ eqs) → ∃ σ : Subst S α α, Mgu σ eqs := by
+    (∃ θ : Subst S α α, UnifiesAll θ eqs) → ∃ σ : Subst S α α, Mgu σ eqs ∧
+      ∀ p q : Sigma α, q ∈ (σ p.1 p.2).varFinset → q = p ∨ q ∈ eqnVars eqs := by
   intro n
   induction n with
   | zero =>
@@ -559,7 +567,7 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
     intro eqs hcard hu
     obtain ⟨θ, hθ⟩ := hu
     have hempty : eqnVars eqs = ∅ := Finset.card_eq_zero.mp (Nat.le_zero.mp hcard)
-    refine ⟨Term.idSubst, mgu_id fun e he => ?_⟩
+    refine ⟨Term.idSubst, mgu_id fun e he => ?_, fun p q hq => Or.inl (by simpa using hq)⟩
     obtain ⟨hl, hr⟩ := varFinset_subset_eqnVars he
     have hl' : e.lhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hl)
     have hr' : e.rhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hr)
@@ -570,13 +578,15 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
   | succ n ihn =>
     have inner : ∀ (m : Nat) (eqs : List (Rule S α)), (eqnVars eqs).card ≤ n + 1 →
         eqnSize eqs ≤ m → (∃ θ : Subst S α α, UnifiesAll θ eqs) →
-        ∃ σ : Subst S α α, Mgu σ eqs := by
+        ∃ σ : Subst S α α, Mgu σ eqs ∧
+          ∀ p q : Sigma α, q ∈ (σ p.1 p.2).varFinset → q = p ∨ q ∈ eqnVars eqs := by
       intro m
       induction m with
       | zero =>
         intro eqs _ hsize _
         cases eqs with
-        | nil => exact ⟨Term.idSubst, mgu_id (by simp)⟩
+        | nil =>
+          exact ⟨Term.idSubst, mgu_id (by simp), fun p q hq => Or.inl (by simpa using hq)⟩
         | cons e rest =>
           rw [eqnSize_cons] at hsize
           have h1 := Term.size_pos e.lhs
@@ -585,7 +595,8 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
       | succ m ihm =>
         intro eqs hcard hsize hu
         cases eqs with
-        | nil => exact ⟨Term.idSubst, mgu_id (by simp)⟩
+        | nil =>
+          exact ⟨Term.idSubst, mgu_id (by simp), fun p q hq => Or.inl (by simpa using hq)⟩
         | cons e rest =>
           obtain ⟨θ, hθ⟩ := hu
           obtain ⟨υ, t, u⟩ := e
@@ -601,9 +612,10 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
           by_cases htu : t = u
           · -- a trivial equation: drop it
             subst htu
-            obtain ⟨σ, hm⟩ := ihm rest hcardR hsizeR
+            obtain ⟨σ, hm, himg⟩ := ihm rest hcardR hsizeR
               ⟨θ, fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
-            exact ⟨σ, hm.congr fun θ' => (unifiesAll_drop_head θ').symm⟩
+            refine ⟨σ, hm.congr fun θ' => (unifiesAll_drop_head θ').symm, fun p q hq => ?_⟩
+            exact (himg p q hq).imp id fun h => Finset.mem_union_right _ h
           · cases t with
             | var x =>
               by_cases hx : (⟨υ, x⟩ : Sigma α) ∈ u.varFinset
@@ -620,12 +632,21 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
                     cases eq_of_heq h2
                     rw [Subst.comp, Term.substVar_self, ← hθx]
                   · rw [Subst.comp, Term.substVar_of_ne _ _ _ hy, Term.subst_var]
-                obtain ⟨σ, hm⟩ := ihn (rest.map (substEqn (Term.substVar x u)))
+                obtain ⟨σ, hm, himg⟩ := ihn (rest.map (substEqn (Term.substVar x u)))
                   (Nat.lt_succ_iff.mp (lt_of_lt_of_le (card_eqnVars_lt_of_elim hx rest) hcard))
                   ⟨θ, by
                     rw [unifiesAll_map_substEqn, hρθ]
                     exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
-                exact ⟨_, Mgu.elim hx hm⟩
+                refine ⟨_, Mgu.elim hx hm, fun p q hq => ?_⟩
+                -- what the elimination puts there is the equation's other side
+                rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
+                obtain ⟨r, hr, hq⟩ := hq
+                rcases himg r q hq with heq | hmem
+                · rcases Term.varFinset_substVar x u p.2 hr with hru | hrp
+                  · exact Or.inr (heq ▸ Finset.mem_union_left _ (Finset.mem_union_right _ hru))
+                  · exact Or.inl (heq.trans hrp)
+                · exact Or.inr (Finset.mem_of_mem_erase
+                    (eqnVars_map_substEqn_subset hx rest hmem))
             | app f hf ts =>
               cases u with
               | var y =>
@@ -643,36 +664,48 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
                       cases eq_of_heq h2
                       rw [Subst.comp, Term.substVar_self, ← hθy]
                     · rw [Subst.comp, Term.substVar_of_ne _ _ _ hy', Term.subst_var]
+                  have hsame : eqnVars ((⟨υ, Term.var y, Term.app f hf ts⟩ : Rule S α) :: rest)
+                      = eqnVars ((⟨υ, Term.app f hf ts, Term.var y⟩ : Rule S α) :: rest) := by
+                    rw [eqnVars_cons, eqnVars_cons]
+                    change (Term.var y).varFinset ∪ (Term.app f hf ts).varFinset ∪ _
+                      = (Term.app f hf ts).varFinset ∪ (Term.var y).varFinset ∪ _
+                    rw [Finset.union_comm (Term.var y).varFinset]
                   have hcard' : (eqnVars (rest.map
                       (substEqn (Term.substVar y (Term.app f hf ts))))).card ≤ n := by
                     have hlt : (eqnVars (rest.map
                         (substEqn (Term.substVar y (Term.app f hf ts))))).card
                         < (eqnVars ((⟨υ, Term.var y, Term.app f hf ts⟩ : Rule S α) :: rest)).card :=
                       card_eqnVars_lt_of_elim hy rest
-                    have hsame : eqnVars ((⟨υ, Term.var y, Term.app f hf ts⟩ : Rule S α) :: rest)
-                        = eqnVars ((⟨υ, Term.app f hf ts, Term.var y⟩ : Rule S α) :: rest) := by
-                      rw [eqnVars_cons, eqnVars_cons]
-                      change (Term.var y).varFinset ∪ (Term.app f hf ts).varFinset ∪ _
-                        = (Term.app f hf ts).varFinset ∪ (Term.var y).varFinset ∪ _
-                      rw [Finset.union_comm (Term.var y).varFinset]
                     rw [hsame] at hlt
                     omega
-                  obtain ⟨σ, hm⟩ := ihn (rest.map (substEqn (Term.substVar y (Term.app f hf ts))))
+                  obtain ⟨σ, hm, himg⟩ :=
+                    ihn (rest.map (substEqn (Term.substVar y (Term.app f hf ts))))
                     hcard'
                     ⟨θ, by
                       rw [unifiesAll_map_substEqn, hρθ]
                       exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
-                  exact ⟨_, Mgu.elim' hy hm⟩
+                  refine ⟨_, Mgu.elim' hy hm, fun p q hq => ?_⟩
+                  rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
+                  obtain ⟨r, hr, hq⟩ := hq
+                  rcases himg r q hq with heq | hmem
+                  · rcases Term.varFinset_substVar y (Term.app f hf ts) p.2 hr with hru | hrp
+                    · exact Or.inr (heq ▸ Finset.mem_union_left _ (Finset.mem_union_left _ hru))
+                    · exact Or.inl (heq.trans hrp)
+                  · refine Or.inr ?_
+                    have h1 := Finset.mem_of_mem_erase
+                      (eqnVars_map_substEqn_subset hy rest hmem)
+                    rwa [hsame] at h1
               | app g hg us =>
                 by_cases hfg : f = g
                 · -- decompose
                   subst hfg
-                  obtain ⟨σ, hm⟩ := ihm
+                  obtain ⟨σ, hm, himg⟩ := ihm
                     ((List.ofFn fun i => (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest)
                     (le_trans (Finset.card_le_card (eqnVars_decompose_subset rest)) hcard)
                     (Nat.lt_succ_iff.mp (lt_of_lt_of_le (eqnSize_decompose_lt rest) hsize))
                     ⟨θ, (unifiesAll_decompose θ).mp hθ⟩
-                  exact ⟨σ, hm.congr fun θ' => (unifiesAll_decompose θ').symm⟩
+                  refine ⟨σ, hm.congr fun θ' => (unifiesAll_decompose θ').symm, fun p q hq => ?_⟩
+                  exact (himg p q hq).imp id fun h => eqnVars_decompose_subset rest h
                 · -- the head symbols clash, so there was no unifier
                   exact absurd (hθ _ (List.mem_cons_self ..)) (not_unifies_app_of_ne hfg θ)
     intro eqs hcard hu
@@ -684,9 +717,13 @@ unifier it means, by an orientation convention ("l'algorithme substitue en prior
 son second argument"): a proof that needs that convention will have to add it, since a most general
 unifier is unique only up to a renaming. -/
 theorem exists_mgu {eqs : List (Rule S α)} (h : ∃ θ : Subst S α α, UnifiesAll θ eqs) :
-    ∃ σ : Subst S α α, Mgu σ eqs ∧ σ.SuppIn (eqnVars eqs) := by
-  obtain ⟨σ, hm⟩ := exists_mgu_aux (eqnVars eqs).card eqs le_rfl h
-  exact ⟨σ.restrict (eqnVars eqs), hm.restrict, σ.suppIn_restrict _⟩
+    ∃ σ : Subst S α α, Mgu σ eqs ∧ σ.SuppIn (eqnVars eqs) ∧ σ.ImgIn (eqnVars eqs) := by
+  obtain ⟨σ, hm, himg⟩ := exists_mgu_aux (eqnVars eqs).card eqs le_rfl h
+  refine ⟨σ.restrict (eqnVars eqs), hm.restrict, σ.suppIn_restrict _, fun p hp q hq => ?_⟩
+  have hres : (σ.restrict (eqnVars eqs)) p.1 p.2 = σ p.1 p.2 := by
+    simp [Subst.restrict, hp]
+  rw [hres] at hq
+  exact (himg p q hq).elim (fun h1 => h1 ▸ hp) id
 
 end Existence
 

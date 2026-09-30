@@ -168,6 +168,20 @@ theorem exists_var_of_size_eq_one {τ : S.Srt} {t : Term S α τ} (h : t.size = 
     obtain ⟨y, hy⟩ := hne
     simp [varFinset_app, Finset.univ_eq_empty] at hy
 
+/-- **What a one-point substitution's images mention**: the term it puts there, or the variable
+itself. -/
+theorem varFinset_substVar {υ₀ υ : S.Srt} (x : α υ₀) (t : Term S α υ₀)
+    (w : α υ) {r : Sigma α} (hr : r ∈ (substVar x t υ w).varFinset) :
+    r ∈ t.varFinset ∨ r = (⟨υ, w⟩ : Sigma α) := by
+  by_cases h : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩
+  · refine Or.inl ?_
+    obtain ⟨rfl, h2⟩ := Sigma.mk.injEq .. ▸ h
+    obtain rfl : w = x := eq_of_heq h2
+    rwa [substVar_self] at hr
+  · refine Or.inr ?_
+    rw [substVar_of_ne x t w h, varFinset_var, Finset.mem_singleton] at hr
+    exact hr
+
 /-- A substitution that is the identity on the variables of a term leaves it unchanged. -/
 theorem subst_eq_self_of_eq_var {τ : S.Srt} {t : Term S α τ} {ρ : Subst S α α}
     (h : ∀ x ∈ t.varFinset, ρ x.1 x.2 = .var x.2) : t.subst ρ = t := by
