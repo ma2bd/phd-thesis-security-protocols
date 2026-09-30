@@ -1315,10 +1315,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      what makes `Rfun = ∅` at every strict subterm of `t₀` — and that is the hypothesis
      `comp_coalesce` asks for. So `Relate` first, then the priority rules, is not a convenience: it
      is what supplies the equations `Coalesce` needs.
-   * It also wants three things this development still owes: `lem:comp_fail` — half of it is
-     `exists_xRule_of_not_pub`, the other half needs the unifier and so `Subsingleton ι` (finding
-     48); `cor:appl_relate`, which is Corollary 4.27's third part; and the **termination of the
-     priority rules**, which belongs to §4.5's decision procedure.
+   * It also wants `cor:appl_relate` — which is **Corollary 4.25 and is already proved**
+     (`xNps_strict_of_relate`); an earlier note here mislabelled it as a part of Corollary 4.27. What
+     was missing was its *semantic* reading, the form the progression lemma actually cites: under an
+     assignment that absorbs the records, what the run leaves not pre-resolved is a strict subterm of
+     the value `Relate` published (`isProperSubterm_of_valsInStrict`). The index there is finding 50
+     again — `ValsInStrict` relates a component of one value to a component of another, so the
+     subterm is of the `j`-th component of `t₀` read at the index the left-hand side was read at, and
+     for `ι = Unit` that is the thesis' statement exactly.
+   * And two things it still owes: `lem:comp_fail` — half of it is `exists_xRule_of_not_pub`, the
+     other half needs the unifier and so `Subsingleton ι` (finding 48) — and the **termination of the
+     priority rules**, which belongs to §4.5's decision procedure. The third part of Corollary 4.27
+     (the `k₁`/`Φ₁` refinement) is owed to `Narrowing`'s last conclusion, not to this lemma.
 
 ## Plan for the rest, and what the encoding should let us cut
 
