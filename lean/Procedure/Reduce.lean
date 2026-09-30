@@ -126,161 +126,6 @@ theorem tMulti_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ :
     simp [itemTerms, XItem.measVals, tMulti, valTerms]
   rw [htail, add_zero]
 
-/-! ## Narrowing
-
-The one rule among those that record no equation whose first component *decreases*. Every term of
-the system becomes a reduct of itself — that is `reflTransGen_synReplaces`, given that the redex
-reduces to the rule's right-hand side under the assignment — and at the place the step was guessed
-from, a proper reduct.
--/
-
-section Narrowing
-
-variable {ρ₀ : ElemRepl S α}
-
-open Classical in
-/-- **A narrowed item's reducible terms are no more than the item's**, term by term. -/
-theorem multiLe_itemTerms_narrows
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
-    {it jt : XItem S α ι} (h : XItem.Narrows ρ₀ it jt) :
-    MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv jt))
-      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
-  -- one value at a time: what the replacement puts there is a reduct
-  have hval : ∀ {υ : S.Srt} (u u' : Val S α ι υ), (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
-      MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2)
-          ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u' i⟩ : STerm S α)))
-        (Multiset.filter (fun p => ¬ Normal R p.2)
-          ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
-    intro υ u u' hrep
-    refine multiLe_map_filter fun i _ => ?_
-    exact ⟨Val.isubst lv u' i, reflTransGen_synReplaces (hkey i) (hrep i),
-      Term.self_mem_subterms _⟩
-  cases h with
-  | pub w hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
-  | ded X hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
-  | know M hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
-  | eq hu hv =>
-    rw [itemTerms_eq, itemTerms_eq, Multiset.filter_add, Multiset.filter_add]
-    exact MultiLe.add (hval _ _ hu) (hval _ _ hv)
-  | neq hu hv =>
-    rw [itemTerms_neq, itemTerms_neq, Multiset.filter_add, Multiset.filter_add]
-    exact MultiLe.add (hval _ _ hu) (hval _ _ hv)
-  | eqn Zs M N => exact MultiLe.refl
-  | norm u => exact MultiLe.refl
-  | solFo x u => exact MultiLe.refl
-  | solSo X M => exact MultiLe.refl
-
-/-- **So the narrowed system's are no more than the system's.** -/
-theorem multiLe_tMulti_narrows
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
-    {Γ Γ'' : XSystem S α ι} (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') :
-    MultiLe R (tMulti R lv Γ'') (tMulti R lv Γ) := by
-  induction hnar with
-  | nil => exact MultiLe.refl
-  | cons hit _ ih =>
-    rw [tMulti_cons, tMulti_cons]
-    exact MultiLe.add (multiLe_itemTerms_narrows hkey hit) ih
-
-/-- The normalisation conditions a `Narrowing` step records carry no term the measure reads. -/
-@[simp] theorem tMulti_xNorms : tMulti R lv (xNorms (ι := ι) ρ₀) = 0 := by
-  classical
-  rw [tMulti, valTerms]
-  have h : (xNorms (ι := ι) ρ₀).flatMap XItem.measVals = [] := by
-    refine List.eq_nil_iff_forall_not_mem.mpr fun q hq => ?_
-    obtain ⟨it, hit, hq'⟩ := List.mem_flatMap.mp hq
-    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
-    exact absurd hq' (by simp [XItem.measVals])
-  rw [h]
-  simp
-
-/-- **Narrowing does not add a term the measure reads.** -/
-theorem tMulti_le_narrowing (hlv : compFo μ lv = lv)
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
-    {Γ Γ'' : XSystem S α ι} (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
-    {xs : List (Sigma α)} :
-    MultiLe R (tMulti R lv (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
-      (tMulti R lv Γ) := by
-  rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv, tMulti_append,
-    tMulti_xNorms, add_zero]
-  exact multiLe_tMulti_narrows hkey hnar
-
-open Classical in
-/-- **The strict decrease at one value**: the replacement makes its instance a proper reduct at some
-component, and that instance was reducible. -/
-theorem multiLt_one_value
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
-    {υ : S.Srt} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hwit : ∃ i : ι, Val.isubst lv u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
-    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u' i⟩ : STerm S α)))
-      (Multiset.filter (fun p => ¬ Normal R p.2)
-        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
-  obtain ⟨i₀, hne, hn⟩ := hwit
-  refine multiLt_map_filter (f := fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))
-    (g := fun i => (⟨υ, Val.isubst lv u' i⟩ : STerm S α)) (fun i _ => ?_) ?_
-  · exact ⟨Val.isubst lv u' i, reflTransGen_synReplaces (hkey i) (hrep i),
-      Term.self_mem_subterms _⟩
-  · refine ⟨i₀, Finset.mem_val.mpr (Finset.mem_univ i₀), ?_, hn⟩
-    simpa using hne
-
-open Classical in
-/-- The same for a constraint, which is where a `Narrowing` step is usually guessed. -/
-theorem multiLt_itemTerms_ded
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
-    {υ : S.Srt} {X : α υ} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hwit : ∃ i : ι, Val.isubst lv u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
-    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.ded X u' : XItem S α ι)))
-      (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.ded X u : XItem S α ι))) := by
-  simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hrep hwit
-
-open Classical in
-/-- And for an environment rule. -/
-theorem multiLt_itemTerms_know
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
-    {υ : S.Srt} {M : Term S α υ} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hwit : ∃ i : ι, Val.isubst lv u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
-    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.know M u' : XItem S α ι)))
-      (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.know M u : XItem S α ι))) := by
-  simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hrep hwit
-
-open Classical in
-/-- **Narrowing decreases the first component**, the system split at the item the step was guessed
-from: everything else is no greater, and there the terms strictly decrease. -/
-theorem tMulti_lt_narrowing (hlv : compFo μ lv = lv)
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
-    {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α ι} {it jt : XItem S α ι}
-    (hnar₁ : List.Forall₂ (XItem.Narrows ρ₀) Γ₁ Γ₁'')
-    (hnar₂ : List.Forall₂ (XItem.Narrows ρ₀) Γ₂ Γ₂'')
-    (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv jt))
-      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)))
-    {xs : List (Sigma α)} :
-    MultiLt R (tMulti R lv (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ₀) ++ xRecordsFo xs μ))
-      (tMulti R lv (Γ₁ ++ it :: Γ₂)) := by
-  rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv, tMulti_append,
-    tMulti_xNorms, add_zero, tMulti_append, tMulti_append, tMulti_cons, tMulti_cons]
-  exact multiLt_add_of_le_of_lt (multiLe_tMulti_narrows hkey hnar₁)
-    (multiLt_add_of_lt_of_le hstrict (multiLe_tMulti_narrows hkey hnar₂))
-
-end Narrowing
-
 /-! ## A reduced assignment
 
 The `Context` rules are the ones whose `λ'` is not `λ`: the values themselves reduce. What that does
@@ -356,6 +201,181 @@ theorem multiLt_tMulti_of_lv
     (multiLt_add_of_lt_of_le hstrict (multiLe_tMulti_of_lv hred Γ₂))
 
 end Assignment
+
+/-! ## Narrowing
+
+The one rule among those that record no equation whose first component *decreases*. Every term of
+the system becomes a reduct of itself — that is `reflTransGen_of_replaces`, given that the redex
+reduces to the rule's right-hand side under the assignment — and at the place the step was guessed
+from, a proper reduct.
+
+The step moves the assignment as well (`Procedure/Narrow.lean` builds the new one), so the two
+movements are read together: a term of the new system under the new assignment is a reduct of the
+corresponding term of the old system under the old one, the replacement and the assignment each
+contributing a reduction. Taking the two assignments equal gives the statements back for a step
+that leaves the assignment alone.
+-/
+
+section Narrowing
+
+variable {ρ₀ : ElemRepl S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+open Classical in
+/-- **A narrowed item's reducible terms are no more than the item's**, term by term. -/
+theorem multiLe_itemTerms_narrows
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {it jt : XItem S α ι} (h : XItem.Narrows ρ₀ it jt) :
+    MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
+  -- one value at a time: what the replacement puts there is a reduct
+  have hval : ∀ {υ : S.Srt} (u u' : Val S α ι υ), (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
+      MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2)
+          ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)))
+        (Multiset.filter (fun p => ¬ Normal R p.2)
+          ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
+    intro υ u u' hrep
+    refine multiLe_map_filter fun i _ => ?_
+    exact ⟨Val.isubst lv' u' i, reflTransGen_of_replaces hkey hred hrep i,
+      Term.self_mem_subterms _⟩
+  cases h with
+  | pub w hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
+  | ded X hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
+  | know M hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
+  | eq hu hv =>
+    rw [itemTerms_eq, itemTerms_eq, Multiset.filter_add, Multiset.filter_add]
+    exact MultiLe.add (hval _ _ hu) (hval _ _ hv)
+  | neq hu hv =>
+    rw [itemTerms_neq, itemTerms_neq, Multiset.filter_add, Multiset.filter_add]
+    exact MultiLe.add (hval _ _ hu) (hval _ _ hv)
+  | eqn Zs M N => exact multiLe_itemTerms_of_lv hred _
+  | norm u => exact multiLe_itemTerms_of_lv hred _
+  | solFo x u => exact multiLe_itemTerms_of_lv hred _
+  | solSo X M => exact multiLe_itemTerms_of_lv hred _
+
+/-- **So the narrowed system's are no more than the system's.** -/
+theorem multiLe_tMulti_narrows
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {Γ Γ'' : XSystem S α ι} (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') :
+    MultiLe R (tMulti R lv' Γ'') (tMulti R lv Γ) := by
+  induction hnar with
+  | nil => exact multiLe_tMulti_of_lv hred []
+  | cons hit _ ih =>
+    rw [tMulti_cons, tMulti_cons]
+    exact MultiLe.add (multiLe_itemTerms_narrows hkey hred hit) ih
+
+/-- The normalisation conditions a `Narrowing` step records carry no term the measure reads. -/
+@[simp] theorem tMulti_xNorms : tMulti R lv (xNorms (ι := ι) ρ₀) = 0 := by
+  classical
+  rw [tMulti, valTerms]
+  have h : (xNorms (ι := ι) ρ₀).flatMap XItem.measVals = [] := by
+    refine List.eq_nil_iff_forall_not_mem.mpr fun q hq => ?_
+    obtain ⟨it, hit, hq'⟩ := List.mem_flatMap.mp hq
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+    exact absurd hq' (by simp [XItem.measVals])
+  rw [h]
+  simp
+
+/-- **Narrowing does not add a term the measure reads.** -/
+theorem tMulti_le_narrowing (hlv : compFo μ lv' = lv')
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {Γ Γ'' : XSystem S α ι} (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
+    {xs : List (Sigma α)} :
+    MultiLe R (tMulti R lv' (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
+      (tMulti R lv Γ) := by
+  rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv, tMulti_append,
+    tMulti_xNorms, add_zero]
+  exact multiLe_tMulti_narrows hkey hred hnar
+
+open Classical in
+/-- **The strict decrease at one value**: the replacement makes its instance a proper reduct at some
+component, and that instance was reducible. -/
+theorem multiLt_one_value
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
+    (hwit : ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
+        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
+  obtain ⟨i₀, hne, hn⟩ := hwit
+  refine multiLt_map_filter (f := fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))
+    (g := fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)) (fun i _ => ?_) ?_
+  · exact ⟨Val.isubst lv' u' i, reflTransGen_of_replaces hkey hred hrep i,
+      Term.self_mem_subterms _⟩
+  · refine ⟨i₀, Finset.mem_val.mpr (Finset.mem_univ i₀), ?_, hn⟩
+    simpa using hne
+
+open Classical in
+/-- The same for a constraint, which is where a `Narrowing` step is usually guessed. -/
+theorem multiLt_itemTerms_ded
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} {X : α υ} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
+    (hwit : ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv' (XItem.ded X u' : XItem S α ι)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv (XItem.ded X u : XItem S α ι))) := by
+  simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hred hrep hwit
+
+open Classical in
+/-- And for an environment rule. -/
+theorem multiLt_itemTerms_know
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} {M : Term S α υ} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
+    (hwit : ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv' (XItem.know M u' : XItem S α ι)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv (XItem.know M u : XItem S α ι))) := by
+  simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hred hrep hwit
+
+open Classical in
+/-- **Narrowing decreases the first component**, the system split at the item the step was guessed
+from: everything else is no greater, and there the terms strictly decrease. -/
+theorem tMulti_lt_narrowing (hlv : compFo μ lv' = lv')
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α ι} {it jt : XItem S α ι}
+    (hnar₁ : List.Forall₂ (XItem.Narrows ρ₀) Γ₁ Γ₁'')
+    (hnar₂ : List.Forall₂ (XItem.Narrows ρ₀) Γ₂ Γ₂'')
+    (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)))
+    {xs : List (Sigma α)} :
+    MultiLt R (tMulti R lv' (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ₀) ++ xRecordsFo xs μ))
+      (tMulti R lv (Γ₁ ++ it :: Γ₂)) := by
+  rw [tMulti_append, tMulti_xRecordsFo, add_zero, tMulti_xSubstFo _ hlv, tMulti_append,
+    tMulti_xNorms, add_zero, tMulti_append, tMulti_append, tMulti_cons, tMulti_cons]
+  exact multiLt_add_of_le_of_lt (multiLe_tMulti_narrows hkey hred hnar₁)
+    (multiLt_add_of_lt_of_le hstrict (multiLe_tMulti_narrows hkey hred hnar₂))
+
+end Narrowing
 
 variable [DecidableEq (Sigma α)]
 
@@ -914,7 +934,7 @@ theorem measLe_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι} {μ
       (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) :
     MeasLe R (measOf R rc lv (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
       (measOf R rc lv Γ) := by
-  refine measLe_of_components (tMulti_le_narrowing hlv hkey hnar) ?_ ?_ ?_
+  refine measLe_of_components (tMulti_le_narrowing hlv hkey (fun _ _ _ => .refl) hnar) ?_ ?_ ?_
   · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
       sCount_eq_zero_of_totStratSys hstrat']
   · exact rFun_le_of_step (xLevelsOk_narrowing hnar) hfin hfin' rfl hlv hfacts heqns
@@ -924,20 +944,25 @@ theorem measLe_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι} {μ
       cCount_xNorms, Nat.add_zero, cCount_forall₂_narrows hnar]
 
 open Classical in
-/-- **And it lowers it** where the step was guessed from, the first component deciding. -/
-theorem measLt_narrowing {ρ₀ : ElemRepl S α} {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α ι}
-    {it jt : XItem S α ι} {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv = lv)
+/-- **And it lowers it** where the step was guessed from, the first component deciding — which is
+why the moved assignment costs nothing here: the other three components never have to be compared,
+and the first one reads the two movements together. -/
+theorem measLt_narrowing {ρ₀ : ElemRepl S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α ι}
+    {it jt : XItem S α ι} {μ : Subst S α α} {xs : List (Sigma α)} (hlv : compFo μ lv' = lv')
     (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv υ y i)
-      (ρ₀.target.subst fun υ y => lv υ y i))
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
     (hnar₁ : List.Forall₂ (XItem.Narrows ρ₀) Γ₁ Γ₁'')
     (hnar₂ : List.Forall₂ (XItem.Narrows ρ₀) Γ₂ Γ₂'')
-    (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv jt))
+    (hstrict : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
       (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it))) :
-    MeasLt R (measOf R rc lv
+    MeasLt R (measOf R rc lv'
         (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ₀) ++ xRecordsFo xs μ))
       (measOf R rc lv (Γ₁ ++ it :: Γ₂)) :=
-  measLt_of_t (tMulti_lt_narrowing hlv hkey hnar₁ hnar₂ hstrict)
+  measLt_of_t (tMulti_lt_narrowing hlv hkey hred hnar₁ hnar₂ hstrict)
 
 /-! ### The rules that record an equation -/
 
