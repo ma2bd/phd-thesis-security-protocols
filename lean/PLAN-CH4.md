@@ -1601,6 +1601,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `M' ⊩ r` the step inserts is what derives it — which is why that rule adds one. Both then run the
    value solver with the *new* system's facts, which is what its `F` parameter is for.
 
+   **And the assignment is built** (`exists_xSatBy_context`, `Procedure/Context.lean`): from the
+   premise `c`, the offered recipe `N` and the reduct `u` it derives, and the extended assignment
+   `λ ⊎ μ₀`, it returns the pair the step needs — the recipes Lemma 4.18 moved, the values the
+   first-order problem solves for, and the pointwise reductions the measure is spent on. The chain
+   inside is the one the reading predicted: the recipe move; each constraint's entry read off its
+   derivation under the *new* recipes — for the designated one through `CtxHole.fill`, filled with
+   the reduct, the old value reducing to it because the hole's value does; `covering_lt_of_uses`
+   turning its used facts into the ranking; `exists_lv_of_symb` for the values; and
+   `exists_xSatBy_of_constraints_reduces` to close the system. What is left of the two lemmas is the
+   step and the measure — `XSatBy.context₁`/`₂`, `measLt_context₁`/`₂`, `rFun_le_of_step'` — and
+   Lemma 4.18's comparisons carried through the record patch, which the third component wants.
+
    So the last brick of the two `Context` lemmas is the one the thesis also takes as premise data:
    **a derivation with one sub-derivation left open** — the recipe-side context `A` over a hole `W`,
    the value-side context over the value that sub-derivation computes, and the clause that filling
