@@ -515,6 +515,22 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 @[simp] theorem compFo_id (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     compFo Term.idSubst lv = lv := rfl
 
+/-- The identity substitution changes no set of rules … -/
+@[simp] theorem xFactsSubst₂_id (F : Set (XFact S α ι)) :
+    xFactsSubst₂ Term.idSubst Term.idSubst F = F := by
+  ext q
+  constructor
+  · rintro ⟨p, hp, rfl⟩
+    simpa [Term.subst_id] using hp
+  · intro hq
+    exact ⟨q, hq, by simp [Term.subst_id]⟩
+
+/-- … and no system. -/
+@[simp] theorem xSubstSo_id (Γ : XSystem S α ι) : xSubstSo Term.idSubst Γ = Γ := by
+  rw [xSubstSo]
+  refine List.map_congr_left (fun it _ => ?_) |>.trans (List.map_id _)
+  cases it <;> simp [XItem.substSo, Term.subst_id]
+
 variable [DecidableEq (Sigma α)]
 
 /-- Total stratification reads only the levels, so two systems with the same levels count the same
@@ -546,6 +562,66 @@ theorem sCount_congr {Γ Γ' : XSystem S α ι}
   refine List.countP_congr fun it _ => ?_
   simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]
   exact not_congr (xItem_totStratOk_congr hpar hded it)
+
+open Classical in
+/-- **Replacing an item by one that is totally stratified does not raise the second component**, the
+levels being the same on both sides. -/
+theorem sCount_replace_le {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι}
+    (hpar : ∀ q : Sigma α, parLevel (Γ₁ ++ jt :: Γ₂) q = parLevel (Γ₁ ++ it :: Γ₂) q)
+    (hded : ∀ q : Sigma α, dedLevel (Γ₁ ++ jt :: Γ₂) q = dedLevel (Γ₁ ++ it :: Γ₂) q)
+    (hjt : XItem.TotStratOk (Γ₁ ++ it :: Γ₂) jt) :
+    sCount (Γ₁ ++ jt :: Γ₂) ≤ sCount (Γ₁ ++ it :: Γ₂) := by
+  rw [sCount_congr hpar hded, sCount, List.countP_append, List.countP_append, List.countP_cons,
+    List.countP_cons]
+  have h0 : (if (!decide (XItem.TotStratOk (Γ₁ ++ it :: Γ₂) jt)) = true then 1 else 0) = 0 := by
+    simp [hjt]
+  omega
+
+variable [Kinds S] {R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} [Fintype ι]
+
+/-- **Discard does not raise the measure**: it drops the value of the rule it removes, records an
+equation in its place, and moves nothing else — not the levels, so the same rules count as totally
+stratified, not the equality constraints, and not the quadruples, by `lem:rfun` with an identity
+record. -/
+theorem measLe_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+    (hfin : RFinite (Γ₁ ++ XItem.know M t :: Γ₂) rc lv)
+    (hfin' : RFinite (Γ₁ ++ XItem.eqn [] N M :: Γ₂) rc lv) :
+    MeasLe R (measOf R rc lv (Γ₁ ++ XItem.eqn [] N M :: Γ₂))
+      (measOf R rc lv (Γ₁ ++ XItem.know M t :: Γ₂)) := by
+  classical
+  set Γ := Γ₁ ++ XItem.know M t :: Γ₂ with hΓ
+  set Γ' := Γ₁ ++ (XItem.eqn [] N M : XItem S α ι) :: Γ₂ with hΓ'
+  -- the two systems bind the same variables at the same places
+  have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
+    (it' := (XItem.eqn [] N M : XItem S α ι)) rfl rfl
+  have hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q :=
+    fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ h => h.1) hf) q
+  have hded : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q := fun q => dedLevel_forall₂ hf q
+  refine measLe_of_components ?_ ?_ ?_ ?_
+  · exact MultiLe.of_le tMulti_le_discard
+  · -- the rules that are not totally stratified: one fewer rule, the same levels
+    exact sCount_replace_le hpar hded trivial
+  · -- the quadruples, by `lem:rfun` with the identity record
+    refine rFun_le_of_step (ρ := Term.idSubst) (μ := Term.idSubst) ?_ hfin hfin' rfl rfl ?_ ?_
+    · exact xLevelsOk_discard
+    · rw [xFactsSubst₂_id]
+      rintro q ⟨it, hit, hstrat, hfact⟩
+      refine ⟨it, ?_, (xItem_totStratOk_congr hpar hded it).mp hstrat, hfact⟩
+      rcases List.mem_append.mp hit with hj | hj
+      · exact List.mem_append_left _ hj
+      rcases List.mem_cons.mp hj with rfl | hj
+      · exact absurd hfact (by simp [XItem.fact])
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+    · intro Zs υ A B hmem
+      rw [xSubstSo_id, hΓ] at hmem
+      rcases List.mem_append.mp hmem with hj | hj
+      · exact List.mem_append_left _ hj
+      rcases List.mem_cons.mp hj with heq | hj
+      · exact absurd heq (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+  · -- and the equality constraints are as many
+    exact le_of_eq (cCount_replace rfl)
 
 end Comparison
 

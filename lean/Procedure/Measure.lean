@@ -583,11 +583,20 @@ theorem tMulti_le_forall₂ {R : Rules S α} {Δ Γ : XSystem S α ι}
 
 end Terms
 
+/-- Whether an item is an equality constraint. -/
+def XItem.isEq : XItem S α ι → Bool
+  | .eq _ _ => true
+  | _ => false
+
 /-- **The thesis' `c(Σ)`**: the number of equality constraints. -/
-def cCount (Γ : XSystem S α ι) : ℕ :=
-  Γ.countP fun it => match it with
-    | .eq _ _ => true
-    | _ => false
+def cCount (Γ : XSystem S α ι) : ℕ := Γ.countP XItem.isEq
+
+/-- Replacing an item by one of the same kind leaves the count alone. -/
+theorem cCount_replace {Γ₁ Γ₂ : XSystem S α ι} {it jt : XItem S α ι}
+    (h : XItem.isEq jt = XItem.isEq it) :
+    cCount (Γ₁ ++ jt :: Γ₂) = cCount (Γ₁ ++ it :: Γ₂) := by
+  rw [cCount, cCount, List.countP_append, List.countP_append, List.countP_cons,
+    List.countP_cons, h]
 
 @[simp] theorem cCount_append (Γ Δ : XSystem S α ι) :
     cCount (Γ ++ Δ) = cCount Γ + cCount Δ := List.countP_append ..
@@ -596,7 +605,7 @@ def cCount (Γ : XSystem S α ι) : ℕ :=
     cCount (xRecordsFo (ι := ι) xs μ) = 0 := by
   refine List.countP_eq_zero.mpr fun it hit => ?_
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
-  simp
+  simp [XItem.isEq]
 
 /-- Substituting the recipes changes no equality constraint. -/
 @[simp] theorem cCount_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
