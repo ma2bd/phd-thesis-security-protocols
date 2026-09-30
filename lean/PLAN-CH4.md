@@ -1556,10 +1556,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    take `a := l` and `b := r`, the rewrite rule itself — its variables are fresh for the system,
    which is the rules' own premise `hqfresh` — and `lv := λ ⊎ μ₀` (`updVars`, with `μ₀` the matcher),
    whose values at those variables are subterms of the rules' values' instances and so `R`-reduced.
-   What is left to supply is then only the per-constraint bundle: `wof` from `exists_symb_of_xDed`
-   (the value a derivation computes, as a context over the rules it uses) and `w'of` the same value
-   with the redex's sub-value replaced by `r` — the `Replaces` machinery `Narrowing` already uses,
-   so the remaining piece is the `Context` analogue of `exists_symb_of_narrows`, not a new theory.
+   What is left to supply is then only the per-constraint bundle, and **half of it is now built**:
+   at every constraint the step does not touch the bundle is the derivation read as a context over
+   the rules it uses, in *both* readings at once, with the identity as the replacement —
+   `exists_symb_ctx_of_xDed` (`Procedure/Witness.lean`), which is `exists_ctx_of_xDed'` and
+   `exists_symb_of_xDed` in one induction, plus the congruence the solver asks for (the value
+   reduces as soon as the values it is built from do). The other half is the designated constraint,
+   where the replacement is the redex's sub-value by `r` — the `Replaces` machinery `Narrowing`
+   already uses, so it is the `Context` analogue of `exists_symb_of_narrows`, not a new theory.
 
 ## Plan for the rest, and what the encoding should let us cut
 

@@ -248,6 +248,93 @@ theorem exists_symb_of_xDed (hrc : RcOk rc Γ) :
         exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
       exact ⟨q, hq, hxq, Term.subterms_subset hmem hsub⟩
 
+/-- **A derivation, read as a public context over the rules it uses, in both readings at once.**
+The recipe it builds is that context over the rules' recipes, and the value it computes is the same
+context over their values; the rules being the system's own, the context derives again under any
+well-formed assignment of recipes and any assignment of values. The last clause is the congruence
+the first-order problem's solver asks for: the value reduces as soon as the values it is built from
+do. This is `exists_ctx_of_xDed'` and `exists_symb_of_xDed` in one induction, and it is what the two
+`Context` rules need at the constraints they do not touch — there the "replacement" is the identity
+(`exists_lv_of_symb` with `w' = w`). -/
+theorem exists_symb_ctx_of_xDed {R : Rules S α} (hrc : RcOk rc Γ) :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
+      ∃ (C : Term S α τ) (w : Val S α ι τ), C.subst rc = P ∧ Val.isubst lv w = v ∧
+        (∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
+          q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ x ∈ Val.vars q.2.2 ∧
+            (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms) ∧
+        (∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ →
+          XDed (xFacts rc'' lv'' Γ) (C.subst rc'') (Val.isubst lv'' w)) ∧
+        ∀ lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ,
+          (∀ q ∈ Val.vars w, ∀ i : ι,
+            Relation.ReflTransGen (Step R) (lv q.1 q.2 i) (lv'' q.1 q.2 i)) →
+          ∀ i : ι, Relation.ReflTransGen (Step R) (Val.isubst lv w i) (Val.isubst lv'' w i) := by
+  intro τ P v h
+  induction h with
+  | @fact τ' P' v' hmem =>
+    rcases mem_xFacts_iff.mp hmem with ⟨y, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
+    · -- a parameter: the context is the parameter itself, which every well-formed assignment fixes
+      have hy : (⟨τ', y⟩ : Sigma α) ∈ xPars Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
+      refine ⟨Term.var y, t, ?_, rfl, fun x hx => ⟨⟨τ', Term.var y, t⟩, ?_, hx, ?_⟩,
+        fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
+      · rw [Term.subst_var, hrc _ hy]
+      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+      · rw [Term.subst_var, hrc _ hy]
+        exact Term.self_mem_subterms _
+      · rw [Term.subst_var, hrc'' _ hy]
+        exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨y, t, rfl, rfl, hit⟩))
+      · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
+          hredlv p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
+    · -- an environment rule: the context is its recipe
+      refine ⟨M, t, rfl, rfl, fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
+        fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
+      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+      · exact .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩))
+      · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
+          hredlv p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
+  | @app τ' f hf hpub Ms ts hall ih =>
+    choose Cs ws hCs hws hused hder hredw using ih
+    have hv : ∀ (lvx : ∀ τ : S.Srt, α τ → Val S α ι τ) (j : ι),
+        Val.isubst lvx (fun j' => Term.app f hf fun i => ws i j') j
+          = Term.app f hf fun i => Val.isubst lvx (ws i) j := by
+      intro lvx j
+      rw [Val.isubst, Term.subst_app]
+      rfl
+    have hvars : ∀ (i' : Fin (S.arity f)) (q : Sigma α), q ∈ Val.vars (ws i') →
+        q ∈ Val.vars (fun j => Term.app f hf fun i => ws i j : Val S α ι τ') := by
+      intro i' q hq
+      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hq
+      refine Set.mem_iUnion.mpr ⟨j, ?_⟩
+      rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+      exact ⟨i', Finset.mem_univ i', Finset.mem_coe.mp hj⟩
+    refine ⟨Term.app f hf Cs, fun j => Term.app f hf fun i => ws i j, ?_, ?_, ?_,
+      fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
+    · rw [Term.subst_app]
+      exact congrArg _ (funext fun i => hCs i)
+    · funext j
+      rw [hv lv j]
+      exact congrArg _ (funext fun i => by rw [hws i])
+    · -- the facts the arguments use are the ones the whole derivation uses
+      intro x hx
+      obtain ⟨j, hxj⟩ := Set.mem_iUnion.mp hx
+      rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion] at hxj
+      obtain ⟨i, -, hxj⟩ := hxj
+      obtain ⟨q, hq, hxq, hsub⟩ := hused i x (Set.mem_iUnion.mpr ⟨j, Finset.mem_coe.mpr hxj⟩)
+      refine ⟨q, hq, hxq, ?_⟩
+      have hmem : (⟨S.argSort f i, Ms i⟩ : (υ : S.Srt) × Term S α υ)
+          ∈ (Term.app f hf Ms).subterms := by
+        rw [Term.subterms_app]
+        exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+      exact Term.subterms_subset hmem hsub
+    · -- the derivation applies the same public symbol
+      have hval : Val.isubst lv'' (fun j => Term.app f hf fun i => ws i j : Val S α ι τ')
+          = fun j => Term.app f hf fun i => Val.isubst lv'' (ws i) j := funext (hv lv'')
+      rw [Term.subst_app, hval]
+      exact XDed.app hf hpub _ _ fun i => hder i rc'' lv'' hrc''
+    · -- and the value reduces argument by argument
+      rw [hv lv i, hv lv'' i]
+      exact Step.reflTransGen_congr_all fun i' =>
+        hredw i' lv'' (fun q hq => hredlv q (hvars i' q hq)) i
+
 end Uses
 
 /-! ## A derivation carried along the replacement -/
