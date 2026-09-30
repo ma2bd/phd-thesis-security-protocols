@@ -382,11 +382,11 @@ theorem XSatBy.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
 
 /-! ## The Context rules
 
-Both insert a block at the position the step chooses — a constraint for each variable of the `lᵢ`, a
-normalisation condition for each `lᵢ`, an equation between the two recipes, and, for `Context-1`,
-the rule it derives — open a fresh second-order variable for each hole, and apply a unifier. The three
-ingredients are already here: `congr_rc` for the fresh variables, `insert_block` for the block and
-`substFo_records` for the unifier.
+Both insert a block at the position the step chooses — a constraint for each variable of the `lᵢ`,
+a normalisation condition for each `lᵢ`, an equation between the two recipes, and, for
+`Context-1`, the rule it derives — open a fresh second-order variable for each hole, and apply a
+unifier. The three ingredients are already here: `congr_rc` for the fresh variables,
+`insert_block` for the block and `substFo_records` for the unifier.
 -/
 
 /-- **The shape the two `Context` rules share.** -/
