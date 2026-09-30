@@ -754,6 +754,34 @@ gives — the two assignments related by the recorded equation, the new one need
 parameters, and it having moved only where the equation reaches.
 -/
 
+/-- **A rule of `Φ^S` mentions only parameters and constraint variables.** -/
+theorem varFinset_subset_of_mem_xFactsStrat {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    {q : XFact S α ι} (hq : q ∈ xFactsStrat Γ) : ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ := by
+  obtain ⟨it, hit, -, hfact⟩ := hq
+  obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
+  obtain ⟨-, -, hr⟩ := hwf.at_pos hdec
+  cases it with
+  | @pub τ' w u =>
+    have hf : some (⟨τ', (Term.var w, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q :=
+      hfact
+    simp only [Option.some.injEq] at hf
+    subst hf
+    intro r hr'
+    rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hr'
+    subst hr'
+    exact Or.inl (List.mem_map.mpr ⟨XItem.pub w u, hit, rfl⟩)
+  | @know τ' M u =>
+    have hf : some (⟨τ', (M.subst Term.idSubst,
+        Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact
+    simp only [Option.some.injEq] at hf
+    subst hf
+    rw [Term.subst_id]
+    refine hr.2.trans fun r hr' => ?_
+    rcases hr' with hr' | hr'
+    · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hr')
+    · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hr')
+  | _ => exact absurd hfact (by simp [XItem.fact])
+
 section Meas
 
 variable [Fintype ι]
@@ -827,6 +855,81 @@ theorem measLe_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N 
       rcases List.mem_cons.mp hk with heq | hk
       · exact absurd heq (by simp)
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
+
+/-- **The thesis' `Discard` lemma**, in the three conclusions this development has: the step
+applies, the assignment survives it, and the measure does not rise. The two side conditions of the
+rule are the thesis' — a recipe `N` that deduces the discarded rule's value from the others, and
+`N ⪯ M₀` — and what the lemma asks beyond them is the invariants a reachable system has: it is well
+formed and stratified, the assignment is legal and avoids the equations' binders, and the third
+component is finite (finding 45). -/
+theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} {X₀ : α τ₀}
+    (hwf : XSysWF (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∉ xVars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂))
+    (hN : XRecipeOpen Γ₁ N) (hprec : XPrec (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) N M₀)
+    (hM₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∉ N.varFinset)
+    (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t₀)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) → SoAvoids rc Zs)
+    (hfin : RFinite (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv)
+    (hfin' : ∀ rc' : Subst S α α, RFinite (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv)
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) :
+    XMainStep R (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
+      ∃ rc' : Subst S α α, RcOk rc' (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
+        XSatBy E R false rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) ∧
+        MeasLe R (measOf R rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
+          (measOf R rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) := by
+  refine ⟨.discard hded hN hprec, ?_⟩
+  obtain ⟨rc', hrcok', hsat', hEqv, hmax, hchange, hclosed, havoid'⟩ :=
+    exists_xSatBy_discard hwf hstrat hrc hX₀ hN hprec hM₀ hded hsat
+  refine ⟨rc', hrcok', hsat', ?_⟩
+  have hpars : xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
+    xPars_eq_of_par_none rfl Γ₁ Γ₂
+  have hpars' : xPars (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) = xPars (Γ₁ ++ Γ₂) :=
+    xPars_eq_of_par_none rfl Γ₁ Γ₂
+  have hdedeq : xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) = xDed (Γ₁ ++ Γ₂) :=
+    xDed_eq_of_dedVar_none rfl Γ₁ Γ₂
+  have hlev : XLevelsOk (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) :=
+    xLevelsOk_discard
+  -- the assignment is legal at the constraint variables, and so is the one the step leaves
+  have hwfrc : ∀ p ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂),
+      maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) p :=
+    fun p hp => maxpar_le_dedLevel_of_xSatBy hwf hsat hp
+  have hmaxΓ : ∀ p : Sigma α, maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc' p.1 p.2)
+      ≤ maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2) := by
+    intro p
+    rw [← maxpar_congr_levels hlev, ← maxpar_congr_levels hlev]
+    exact hmax p
+  have hwfrc' : ∀ p ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂),
+      maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc' p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) p :=
+    fun p hp => le_trans (hmaxΓ p) (hwfrc p hp)
+  have hparsrc' : RcOk rc' (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := by
+    intro q hq
+    exact hrcok' q (by rw [hpars']; rw [hpars] at hq; exact hq)
+  -- the replacing recipe needs no more parameters than the one it replaces
+  have hdedN : ∀ p ∈ N.varFinset, p ∉ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+      p ∈ xDed (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) := by
+    intro p hp hppar
+    rcases hN.2 (Finset.mem_coe.mpr hp) with h | h
+    · refine absurd ?_ hppar
+      rw [hpars, xPars_append]
+      exact Or.inl h
+    · rw [hdedeq, xDed_append]
+      exact Or.inl h
+  have hNM : maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (N.subst rc)
+      ≤ maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (M₀.subst rc) :=
+    (hprec.subst hrc (fun p hp hppar => hwfrc p (hdedN p hp hppar))
+      (fun p hp hppar => by
+        rw [maxar_eq_zero_of_xSatBy hwf hsat (hdedN p hp hppar)]
+        exact Nat.zero_le _)).1
+  exact measLe_discard' hfin (hfin' rc')
+    (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq)
+    (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
+    hrc hparsrc' hwfrc hwfrc' hNM hEqv hmaxΓ hchange
 
 end Meas
 
