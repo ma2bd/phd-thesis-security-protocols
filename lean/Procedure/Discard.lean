@@ -81,6 +81,74 @@ theorem not_solSo_of_pub_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Sr
   have heq := eq_of_bound_eq hwf hp hc (p := (⟨τ, w⟩ : Sigma α)) rfl rfl
   exact absurd heq (by simp)
 
+/-- **A well-formed system introduces each variable once**: two of its items that introduce the
+same variable are the same item. This is the `intro` reading of `eq_of_bound_eq`, which the
+equations need — they introduce the variables they bind without binding them. -/
+theorem eq_of_intro_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {it jt : XItem S α ι} {p : Sigma α}
+    (hit : it ∈ Γ) (hjt : jt ∈ Γ) (hi : p ∈ XItem.intro it) (hj : p ∈ XItem.intro jt) :
+    it = jt := by
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+  obtain ⟨h1, h2⟩ := not_mem_xIntro_of_intro (hdec ▸ hwf) hi
+  rcases List.mem_append.mp (hdec ▸ hjt) with hj' | hj'
+  · exact absurd (mem_xIntro_of_mem hj' hj) h1
+  · rcases List.mem_cons.mp hj' with heq | hj'
+    · exact heq.symm
+    · exact absurd (mem_xIntro_of_mem hj' hj) h2
+
+/-- **A parameter is not a variable the system has resolved.** -/
+theorem not_solSo_of_mem_xPars {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {x : α τ}
+    (hq : (⟨τ, x⟩ : Sigma α) ∈ xPars Γ) {M : Term S α τ} : XItem.solSo x M ∉ Γ := by
+  intro hM
+  obtain ⟨it, hit, hpar⟩ := List.mem_map.mp hq
+  have hb : XItem.bound it = some (⟨τ, x⟩ : Sigma α) := by
+    cases it <;> simp_all [XItem.par, XItem.bound]
+  have heq := eq_of_bound_eq hwf hit hM hb (p := (⟨τ, x⟩ : Sigma α)) rfl
+  rw [heq] at hpar
+  exact absurd hpar (by simp [XItem.par])
+
+/-- **Nor is a variable it constrains.** -/
+theorem not_solSo_of_mem_xDed {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {x : α τ}
+    (hq : (⟨τ, x⟩ : Sigma α) ∈ xDed Γ) {M : Term S α τ} : XItem.solSo x M ∉ Γ := by
+  obtain ⟨it, hit, hd⟩ := List.mem_map.mp hq
+  obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
+  exact not_solSo_of_ded_mem hwf hit
+
+/-- **And no recipe of a well-formed system mentions a variable the system has resolved**: a
+recipe reads the parameters and the constraints of its own prefix, and an equation's own binders. -/
+theorem not_solSo_of_mem_recipeVars {Γ : XSystem S α ι} (hwf : XSysWF Γ) {it : XItem S α ι}
+    (hit : it ∈ Γ) {τ : S.Srt} {x : α τ} (hx : (⟨τ, x⟩ : Sigma α) ∈ XItem.recipeVars it)
+    {M : Term S α τ} : XItem.solSo x M ∉ Γ := by
+  obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
+  obtain ⟨-, -, hr⟩ := hwf.at_pos hdec
+  have hmonoP : xPars A ⊆ xPars Γ := by
+    rw [hdec, xPars_append]
+    exact Set.subset_union_left
+  have hmonoD : xDed A ⊆ xDed Γ := by
+    rw [hdec, xDed_append]
+    exact Set.subset_union_left
+  have hcase : ∀ q : Sigma α, q ∈ xPars A ∪ xDed A → ∀ P : Term S α q.1,
+      XItem.solSo q.2 P ∉ Γ := by
+    intro q hq P
+    rcases hq with hq | hq
+    · exact not_solSo_of_mem_xPars hwf (hmonoP hq)
+    · exact not_solSo_of_mem_xDed hwf (hmonoD hq)
+  cases it with
+  | know M' t => exact hcase _ (hr.2 hx) M
+  | solSo Y M' => exact hcase _ (hr.2 hx) M
+  | eqn Zs M' N' =>
+    rcases hx with hx | hx
+    · rcases hr.1.2 hx with h | h
+      · exact hcase _ h M
+      · intro hM
+        exact absurd (eq_of_intro_mem hwf hit hM h
+          (XItem.mem_intro_of_bound (p := (⟨τ, x⟩ : Sigma α)) rfl)) (by simp)
+    · rcases hr.2.2 hx with h | h
+      · exact hcase _ h M
+      · intro hM
+        exact absurd (eq_of_intro_mem hwf hit hM h
+          (XItem.mem_intro_of_bound (p := (⟨τ, x⟩ : Sigma α)) rfl)) (by simp)
+  | _ => exact absurd hx (by simp [XItem.recipeVars])
+
 /-- **An assignment that satisfies a system is legal at every constraint variable**: the thesis'
 `maxpar(Xλ) ≤ ar(X)`, which is what says `λ` is well formed. -/
 theorem maxpar_le_dedLevel_of_xSatBy {Γ : XSystem S α ι} (hwf : XSysWF Γ)
@@ -97,6 +165,26 @@ theorem maxpar_le_dedLevel_of_xSatBy {Γ : XSystem S α ι} (hwf : XSysWF Γ)
   refine (subset_xPars_iff_maxpar_le (hsub.trans ?_)).mp hsub
   rw [xPars_append]
   exact Set.subset_union_left
+
+/-- **And its recipes are closed**: every variable they mention is a parameter. -/
+theorem varFinset_subset_xPars_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Γ)
+    {p : Sigma α} (hp : p ∈ xDed Γ) : ↑(rc p.1 p.2).varFinset ⊆ xPars Γ := by
+  obtain ⟨τ, x⟩ := p
+  obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+  obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+  obtain ⟨hleg, -⟩ := hsat.ok_of_eq hdec
+  refine hleg.2.trans ?_
+  rw [hdec, xPars_append]
+  exact Set.subset_union_left
+
+/-- **So they ask for no constraint's arity**: the thesis' `maxar(Xλ) = 0`. -/
+theorem maxar_eq_zero_of_xSatBy {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hsat : XSatBy E R weak rc lv Γ) {p : Sigma α} (hp : p ∈ xDed Γ) :
+    maxar Γ (rc p.1 p.2) = 0 := by
+  refine Nat.le_zero.mp (Finset.sup_le fun q hq => ?_)
+  exact le_of_eq (dedLevel_eq_zero_of_not_mem
+    (hwf.not_mem_xDed (varFinset_subset_xPars_of_xSatBy hsat hp (Finset.mem_coe.mpr hq))))
 
 end Utils
 
