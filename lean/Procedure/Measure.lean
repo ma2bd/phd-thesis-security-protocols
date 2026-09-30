@@ -209,6 +209,21 @@ theorem wellFounded_multiLt (hsub : SubtermProperty R) : WellFounded (MultiLt R)
     obtain ⟨z, hz, hlt⟩ := hYZ y' hy'
     exact ⟨muSize R z, Multiset.mem_map_of_mem _ hz, muSize_lt_of_belowLt hsub hlt⟩
 
+/-- **Dropping terms makes the multiset no greater**: a sub-multiset is either the multiset itself
+or strictly below it, taking `Y` empty in Dershowitz and Manna's reading. -/
+theorem multiLt_or_eq_of_le {M N : Multiset (STerm S α)} (h : M ≤ N) :
+    M = N ∨ MultiLt R M N := by
+  obtain ⟨Z, rfl⟩ := exists_add_of_le h
+  by_cases hZ : Z = 0
+  · rw [hZ]
+    exact Or.inl (by simp)
+  · exact Or.inr ⟨M, 0, Z, hZ, by simp, rfl, by simp⟩
+
+/-- **Replacing terms by terms strictly below them** makes the multiset strictly smaller, which is
+what `Narrowing` does. -/
+theorem multiLt_of_replace {X Y Z : Multiset (STerm S α)} (hZ : Z ≠ 0)
+    (h : ∀ y ∈ Y, ∃ z ∈ Z, BelowLt R y z) : MultiLt R (X + Y) (X + Z) := ⟨X, Y, Z, hZ, rfl, rfl, h⟩
+
 end Multi
 
 /-! ## The components of the measure
@@ -243,6 +258,81 @@ open Classical in
 noncomputable def tMulti [Fintype ι] (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
     (Γ : XSystem S α ι) : Multiset (STerm S α) :=
   (valTerms lv Γ).filter fun p => ¬ Normal R p.2
+
+/-! ### How the terms move
+
+A rule's lemma reads the first component off `Σλ`, so what matters is the multiset of λ-instances:
+appending items adds theirs, the records a step keeps carry none, substituting the recipes changes
+none, and a unifier the assignment absorbs changes none either — which is why the component is so
+often unchanged.
+-/
+
+section Terms
+
+/-- What an item puts at the top, read through a unifier: the images of what it put there. -/
+theorem measVals_substFo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.measVals (XItem.substFo μ it)
+      = (XItem.measVals it).map fun q => ⟨q.1, Val.isubst (diag μ) q.2⟩ := by
+  cases it <;> rfl
+
+variable [Fintype ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
+
+theorem valTerms_append (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ Δ : XSystem S α ι) :
+    valTerms lv (Γ ++ Δ) = valTerms lv Γ + valTerms lv Δ := by
+  rw [valTerms, valTerms, valTerms, List.flatMap_append, ← Multiset.coe_add, Multiset.add_bind]
+
+theorem tMulti_append (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ Δ : XSystem S α ι) : tMulti R lv (Γ ++ Δ) = tMulti R lv Γ + tMulti R lv Δ := by
+  classical
+  rw [tMulti, tMulti, tMulti, valTerms_append, Multiset.filter_add]
+
+/-- The records of `σ` carry no term the measure reads. -/
+@[simp] theorem valTerms_xRecordsFo (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (xs : List (Sigma α)) (μ : Subst S α α) : valTerms lv (xRecordsFo (ι := ι) xs μ) = 0 := by
+  rw [valTerms]
+  have h : (xRecordsFo (ι := ι) xs μ).flatMap XItem.measVals = [] := by
+    refine List.eq_nil_iff_forall_not_mem.mpr fun q hq => ?_
+    obtain ⟨it, hit, hq'⟩ := List.mem_flatMap.mp hq
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    exact absurd hq' (by simp [XItem.measVals])
+  rw [h]
+  simp
+
+@[simp] theorem tMulti_xRecordsFo (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (xs : List (Sigma α)) (μ : Subst S α α) : tMulti R lv (xRecordsFo (ι := ι) xs μ) = 0 := by
+  classical
+  rw [tMulti, valTerms_xRecordsFo]
+  simp
+
+/-- Substituting the recipes changes no value, so no term either. -/
+theorem valTerms_xSubstSo (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (ρ : Subst S α α)
+    (Γ : XSystem S α ι) : valTerms lv (xSubstSo ρ Γ) = valTerms lv Γ := by
+  rw [valTerms, valTerms, xSubstSo, List.flatMap_map]
+  refine congrArg _ (congrArg _ (List.flatMap_congr fun it _ => ?_))
+  cases it <;> rfl
+
+theorem tMulti_xSubstSo (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (ρ : Subst S α α)
+    (Γ : XSystem S α ι) : tMulti R lv (xSubstSo ρ Γ) = tMulti R lv Γ := by
+  classical
+  rw [tMulti, tMulti, valTerms_xSubstSo]
+
+/-- And a unifier the assignment absorbs changes no term of `Σλ`. -/
+theorem valTerms_xSubstFo (hlv : compFo μ lv = lv) (Γ : XSystem S α ι) :
+    valTerms lv (xSubstFo μ Γ) = valTerms lv Γ := by
+  have hlist : (xSubstFo μ Γ).flatMap XItem.measVals
+      = (Γ.flatMap XItem.measVals).map fun q => ⟨q.1, Val.isubst (diag μ) q.2⟩ := by
+    rw [xSubstFo, List.flatMap_map, List.map_flatMap]
+    exact List.flatMap_congr fun it _ => measVals_substFo μ it
+  rw [valTerms, valTerms, hlist, ← Multiset.map_coe, Multiset.bind_map]
+  refine Multiset.bind_congr fun q _ => ?_
+  rw [isubst_diag, hlv]
+
+theorem tMulti_xSubstFo (R : Rules S α) (hlv : compFo μ lv = lv) (Γ : XSystem S α ι) :
+    tMulti R lv (xSubstFo μ Γ) = tMulti R lv Γ := by
+  classical
+  rw [tMulti, tMulti, valTerms_xSubstFo hlv]
+
+end Terms
 
 /-- **The thesis' `c(Σ)`**: the number of equality constraints. -/
 def cCount (Γ : XSystem S α ι) : ℕ :=
@@ -425,6 +515,55 @@ the numbers, and the finitely supported functions under the pointwise order. -/
 theorem wellFounded_measLt (hsub : SubtermProperty R) : WellFounded (MeasLt (ι := ι) R) :=
   InvImage.wf _ ((wellFounded_multiLt hsub).prod_lex
     (wellFounded_lt.prod_lex (wellFounded_lt.prod_lex wellFounded_lt)))
+
+/-- **The measure's non-strict comparison**, the thesis' `≥_c` read as `≤`. -/
+def MeasLe (R : Rules S α) (m m' : MeasC S α ι) : Prop := m = m' ∨ MeasLt R m m'
+
+theorem MeasLe.refl (m : MeasC S α ι) : MeasLe R m m := Or.inl rfl
+
+theorem MeasLe.of_lt {m m' : MeasC S α ι} (h : MeasLt R m m') : MeasLe R m m' := Or.inr h
+
+/-! ### Reading the comparison off the components
+
+A rule's lemma compares the four components; these are the four ways the lexicographic order lets
+that conclude, and the `≤` version each priority rule produces.
+-/
+
+theorem measLt_of_t {m m' : MeasC S α ι} (h : MultiLt R m.tPart m'.tPart) : MeasLt R m m' :=
+  Prod.Lex.left _ _ h
+
+theorem measLt_of_s {m m' : MeasC S α ι} (ht : m.tPart = m'.tPart) (h : m.sPart < m'.sPart) :
+    MeasLt R m m' := by
+  rw [MeasLt, InvImage, MeasC.tuple, MeasC.tuple, ht]
+  exact Prod.Lex.right _ (Prod.Lex.left _ _ h)
+
+theorem measLt_of_r {m m' : MeasC S α ι} (ht : m.tPart = m'.tPart) (hs : m.sPart = m'.sPart)
+    (h : m.rPart < m'.rPart) : MeasLt R m m' := by
+  rw [MeasLt, InvImage, MeasC.tuple, MeasC.tuple, ht, hs]
+  exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ h))
+
+theorem measLt_of_c {m m' : MeasC S α ι} (ht : m.tPart = m'.tPart) (hs : m.sPart = m'.sPart)
+    (hr : m.rPart = m'.rPart) (h : m.cPart < m'.cPart) : MeasLt R m m' := by
+  rw [MeasLt, InvImage, MeasC.tuple, MeasC.tuple, ht, hs, hr]
+  exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ h))
+
+/-- **Componentwise, the measure is no greater**: every component compared at large is enough, the
+lexicographic order reading the first strict one. -/
+theorem measLe_of_components {m m' : MeasC S α ι}
+    (ht : m.tPart = m'.tPart ∨ MultiLt R m.tPart m'.tPart) (hs : m.sPart ≤ m'.sPart)
+    (hr : m.rPart ≤ m'.rPart) (hc : m.cPart ≤ m'.cPart) : MeasLe R m m' := by
+  rcases ht with ht | ht
+  · rcases lt_or_eq_of_le hs with hs' | hs'
+    · exact .of_lt (measLt_of_s ht hs')
+    · rcases lt_or_eq_of_le hr with hr' | hr'
+      · exact .of_lt (measLt_of_r ht hs' hr')
+      · rcases lt_or_eq_of_le hc with hc' | hc'
+        · exact .of_lt (measLt_of_c ht hs' hr' hc')
+        · exact Or.inl (by
+            cases m
+            cases m'
+            simp_all)
+  · exact .of_lt (measLt_of_t ht)
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
 
