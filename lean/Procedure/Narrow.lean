@@ -74,8 +74,7 @@ clause). The one delicate point is that the reduction has to hold at the assignm
 that is proved rather than assumed: the variables of the redex `a` are settled, those the
 replacement reaches being dependencies of the value it fires in and their instances being normal
 already (`hnorm₀`). -/
-theorem exists_lv_of_symb (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ)
-    (hrc : RcOk rc Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+theorem exists_lv_of_symb (hwf : XSysWF Γ) (hres : XPreResolved Γ)
     {υ₀ : S.Srt} {a b : Term S α υ₀} (hfresh : ∀ p ∈ b.varFinset, p ∉ xVars Γ)
     (hnorm₀ : ∀ p ∈ a.varFinset, ∀ i : ι, Normal R (lv p.1 p.2 i))
     (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
@@ -89,9 +88,10 @@ theorem exists_lv_of_symb (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
     (hof : ∀ (τ : S.Srt) (y : α τ) (X₀ : α τ), XItem.ded X₀ (fun _ => Term.var y) ∈ Γ →
       X₀ = Xof τ y ∧ Val.isubst lv (wof τ y) = lv τ y ∧
         Val.vars (w'of τ y) ⊆ Val.vars (wof τ y) ∪ ↑b.varFinset ∧
-        (∀ z ∈ Val.vars (wof τ y), ∃ q : XFact S α ι,
-          q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ z ∈ Val.vars q.2.2 ∧
-            (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc τ (Xof τ y)).subterms) ∧
+        (∀ z ∈ Val.vars (wof τ y), ∀ Y : α z.1, XItem.ded Y (fun _ => Term.var z.2) ∈ Γ →
+          maxpar Γ (rc z.1 Y) < maxpar Γ (rc τ (Xof τ y)) ∨
+            (maxpar Γ (rc z.1 Y) ≤ maxpar Γ (rc τ (Xof τ y)) ∧
+              (rc z.1 Y).size < (rc τ (Xof τ y)).size)) ∧
         (∀ lv'' : ∀ υ : S.Srt, α υ → Val S α ι υ,
           XDed (F lv'') (rc τ (Xof τ y)) (Val.isubst lv'' (w'of τ y))) ∧
         ∀ lv'' : ∀ υ : S.Srt, α υ → Val S α ι υ,
@@ -155,7 +155,7 @@ theorem exists_lv_of_symb (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
     rintro q₁ q₂ ⟨hq₁, hq₂, hdep⟩
     obtain ⟨X₂, hit₂⟩ := hasked_ded q₂ hq₂
     obtain ⟨X₁, hit₁⟩ := hasked_ded q₁ hq₁
-    obtain ⟨rfl, -, hsub, hused, -, -⟩ := hof q₂.1 q₂.2 X₂ hit₂
+    obtain ⟨rfl, -, hsub, hrank, -, -⟩ := hof q₂.1 q₂.2 X₂ hit₂
     obtain ⟨rfl, -, -, -, -, -⟩ := hof q₁.1 q₁.2 X₁ hit₁
     -- the dependency lies in the old value, the rule's own variables being fresh
     have hq₁w : q₁ ∈ Val.vars (wof q₂.1 q₂.2) := by
@@ -164,13 +164,7 @@ theorem exists_lv_of_symb (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
       rcases hsub h1 with h2 | h2
       · exact h2
       · exact absurd (mem_xVars_of_ded hit₁) (hfresh q₁ (Finset.mem_coe.mp h2))
-    obtain ⟨p, hcovp, hlt⟩ :=
-      covering_lt_of_uses hwf hstrat hrc hlevel hused q₁ hq₁w
-    obtain rfl : p = (⟨q₁.1, Xof q₁.1 q₁.2⟩ : Sigma α) :=
-      eq_of_xCovers_of_preResolved hres hit₁ hcovp
-    rcases hlt with hlt | ⟨hle, hps⟩
-    · exact Or.inl hlt
-    · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hps⟩
+    exact hrank q₁ hq₁w (Xof q₁.1 q₁.2) hit₁
   -- so it has a solution, index by index
   have hsol : ∀ j : ι, ∃ σ : Subst S α α, (U j).Solves σ ∧
       ∀ p : Sigma α, p ∉ (U j).vars → σ p.1 p.2 = lv₀ p.1 p.2 j := by
@@ -207,14 +201,9 @@ theorem exists_lv_of_symb (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
       rintro q₁ q₂ ⟨hq₁, hq₂, hdep⟩
       obtain ⟨X₂, hit₂⟩ := hasked_ded q₂ hq₂
       obtain ⟨X₁, hit₁⟩ := hasked_ded q₁ hq₁
-      obtain ⟨rfl, -, -, hused, -, -⟩ := hof q₂.1 q₂.2 X₂ hit₂
+      obtain ⟨rfl, -, -, hrank, -, -⟩ := hof q₂.1 q₂.2 X₂ hit₂
       obtain ⟨rfl, -, -, -, -, -⟩ := hof q₁.1 q₁.2 X₁ hit₁
-      obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hstrat hrc hlevel hused q₁ hdep
-      obtain rfl : p = (⟨q₁.1, Xof q₁.1 q₁.2⟩ : Sigma α) :=
-        eq_of_xCovers_of_preResolved hres hit₁ hcovp
-      rcases hlt with hlt | ⟨hle, hps⟩
-      · exact Or.inl hlt
-      · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hps⟩
+      exact hrank q₁ hdep (Xof q₁.1 q₁.2) hit₁
     · -- so it suffices that the replacement is a reduction and the values it reaches into reduce
       rintro q₂ hdown hq₂ i
       obtain ⟨X₂, hit₂⟩ := hasked_ded q₂ hq₂
@@ -301,9 +290,10 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
       ∀ X₀ : α τ, XItem.ded X₀ (fun _ => Term.var y) ∈ Γ →
         X₀ = X ∧ Val.isubst lv w = lv τ y ∧
           Val.vars w' ⊆ Val.vars w ∪ ↑ρ.target.varFinset ∧
-          (∀ z ∈ Val.vars w, ∃ q : XFact S α ι,
-            q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ z ∈ Val.vars q.2.2 ∧
-              (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc τ X).subterms) ∧
+          (∀ z ∈ Val.vars w, ∀ Y : α z.1, XItem.ded Y (fun _ => Term.var z.2) ∈ Γ →
+            maxpar Γ (rc z.1 Y) < maxpar Γ (rc τ X) ∨
+              (maxpar Γ (rc z.1 Y) ≤ maxpar Γ (rc τ X) ∧
+                (rc z.1 Y).size < (rc τ X).size)) ∧
           (∀ lv'' : ∀ υ : S.Srt, α υ → Val S α ι υ,
             XDed (xFacts rc lv'' Γ') (rc τ X) (Val.isubst lv'' w')) ∧
           ∀ lv'' : ∀ υ : S.Srt, α υ → Val S α ι υ,
@@ -325,14 +315,18 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
         simpa using h1
       · rw [hw]
         rfl
-      · intro z hz
-        obtain ⟨q, hq, hzq, hqsub⟩ := hused z hz
-        exact ⟨q, hq, hzq, hqsub⟩
+      · -- Lemma 4.20's second half, at the variables the value is built from
+        intro z hz Y hitY
+        obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hstrat hrc hlevel hused z hz
+        obtain rfl : p = (⟨z.1, Y⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitY hcovp
+        rcases hlt with hlt | ⟨hle, hps⟩
+        · exact Or.inl hlt
+        · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hps⟩
       · rw [← hC]
         exact hder rc lv'' hrc'
     · exact ⟨y, fun _ => Term.var y, fun _ => Term.var y, fun X₀ hit₀ => absurd ⟨X₀, hit₀⟩ h⟩
   choose Xof wof w'of hof using key
-  exact exists_lv_of_symb hwf hstrat hres hrc hlevel hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀
+  exact exists_lv_of_symb hwf hres hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀
     (fun lv'' => xFacts rc lv'' Γ') Xof wof w'of hof
 
 end Narrow
