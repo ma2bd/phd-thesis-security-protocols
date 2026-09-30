@@ -543,6 +543,15 @@ theorem xTotStrat_of_mem_xFactsStrat {Γ : XSystem S α ι} {q : XFact S α ι}
     exact hstrat
   | _ => exact absurd hfact (by simp [XItem.fact])
 
+/-- An argument's recipe needs no more parameters than the application's. -/
+theorem maxpar_arg_le {Γ : XSystem S α ι} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {Ms : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} (i : Fin (S.arity f))
+    (σ : Subst S α α) :
+    maxpar Γ ((Ms i).subst σ) ≤ maxpar Γ ((Term.app f hf Ms).subst σ) := by
+  refine maxpar_le_of_mem_subterms (q := ⟨S.argSort f i, (Ms i).subst σ⟩) ?_
+  rw [Term.subst_app, Term.subterms_app]
+  exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+
 end FactsStrat
 
 section RFunGen
@@ -875,34 +884,19 @@ end Cut
 
 section Inv
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [Nonempty ι]
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S]
 
-/-- **Inverting a derivation at an applied value**: either the value is a rule of the frame, or the
-recipe applies the same symbol to recipes that derive the arguments. The symbol is the same because
-the value determines it — which is why an index is needed to read it at. -/
-theorem XDed.app_inv {F : Set (XFact S α ι)} {τ : S.Srt} {N : Term S α τ} {v : Val S α ι τ}
-    (h : XDed F N v) {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hv : v = fun j => Term.app f hf fun i => ts i j) :
+/-- **A derivation is a rule of the frame or a public symbol applied to derivations**, which is what
+the inductive says read as a case analysis. -/
+theorem XDed.cases_app {F : Set (XFact S α ι)} {τ : S.Srt} {N : Term S α τ} {v : Val S α ι τ}
+    (h : XDed F N v) :
     (⟨τ, N, v⟩ : XFact S α ι) ∈ F ∨
-      ∃ Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i),
-        N = Term.app f hf Ns ∧ ∀ i, XDed F (Ns i) (ts i) := by
+      ∃ (f : S.Op) (hf : S.resSort f = τ) (Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+        (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)), N = Term.app f hf Ns ∧
+          v = (fun j => Term.app f hf fun i => ts i j) ∧ ∀ i, XDed F (Ns i) (ts i) := by
   cases h with
   | fact hmem => exact Or.inl hmem
-  | @app τ₂ g hg hpub Ns ss hall =>
-    refine Or.inr ?_
-    have hgf : g = f := by
-      have hj := congrFun hv (Classical.arbitrary ι)
-      rw [Term.app.injEq] at hj
-      exact hj.1
-    subst hgf
-    have hts : ss = ts := by
-      funext i j
-      have hj := congrFun hv j
-      rw [Term.app.injEq] at hj
-      exact congrFun (eq_of_heq hj.2) i
-    subst hts
-    exact ⟨Ns, rfl, hall⟩
+  | app hf hpub Ns ts hall => exact Or.inr ⟨_, hf, Ns, ts, rfl, rfl, hall⟩
 
 end Inv
 
@@ -917,32 +911,47 @@ form, and where both apply a public symbol it is the same symbol — the value s
 arguments are settled by induction and the union of the subsets carries the bound. -/
 theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
     (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
-    ∀ {τ : S.Srt} {N₁ : Term S α τ} {v : Val S α ι τ}, XDed (xFactsStrat Γ) N₁ v →
-      ∀ {N₂ : Term S α τ}, XDed (xFactsStrat Γ) N₂ v →
+    ∀ {τ : S.Srt} {N₁ : Term S α τ} {v₁ : Val S α ι τ}, XDed (xFactsStrat Γ) N₁ v₁ →
+      ∀ {N₂ : Term S α τ} {v₂ : Val S α ι τ}, XDed (xFactsStrat Γ) N₂ v₂ →
+        Val.isubst lv v₁ = Val.isubst lv v₂ →
         ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
           maxparEqns Γ (xSubstSo rc Ψ₀)
             ≤ max (maxpar Γ (N₁.subst rc)) (maxpar Γ (N₂.subst rc)) := by
   -- one of the two being a rule of the frame, the hypothesis applies to the quadruple
-  have hpair : ∀ {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ},
-      (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsStrat Γ → XDed (xFactsStrat Γ) N t →
+  have hpair : ∀ {τ : S.Srt} {M N : Term S α τ} {t₁ t₂ : Val S α ι τ},
+      (⟨τ, M, t₁⟩ : XFact S α ι) ∈ xFactsStrat Γ → XDed (xFactsStrat Γ) N t₂ →
+      Val.isubst lv t₁ = Val.isubst lv t₂ →
       ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (M.subst rc) (N.subst rc) ∧
         maxparEqns Γ (xSubstSo rc Ψ₀)
           ≤ max (maxpar Γ (M.subst rc)) (maxpar Γ (N.subst rc)) := by
-    intro τ M N t hmem hded
+    intro τ M N t₁ t₂ hmem hded hval
     by_contra hc
-    have hin : (M, t, N, t) ∈ rSet Γ rc lv (Val.isubst lv t) := ⟨hmem, hded, rfl, rfl, hc⟩
-    rw [hempty ⟨τ, Val.isubst lv t⟩] at hin
+    have hin : (M, t₁, N, t₂) ∈ rSet Γ rc lv (Val.isubst lv t₁) :=
+      ⟨hmem, hded, rfl, hval.symm, hc⟩
+    rw [hempty ⟨τ, Val.isubst lv t₁⟩] at hin
     exact absurd hin (Set.notMem_empty _)
-  intro τ N₁ v h₁
+  intro τ N₁ v₁ h₁
   induction h₁ with
-  | fact hmem => exact fun h₂ => hpair hmem h₂
+  | fact hmem => exact fun h₂ hval => hpair hmem h₂ hval
   | @app τ' f hf hpub Ms ts hall ih =>
-    intro N₂ h₂
-    rcases h₂.app_inv rfl with hmem | ⟨Ns, rfl, hall'⟩
-    · obtain ⟨Ψ₀, hsub, heqv, hmax⟩ := hpair hmem (.app hf hpub Ms ts hall)
+    intro N₂ v₂ h₂ hval
+    rcases h₂.cases_app with hmem | ⟨g, hg, Ns, ss, rfl, rfl, hall'⟩
+    · obtain ⟨Ψ₀, hsub, heqv, hmax⟩ := hpair hmem (.app hf hpub Ms ts hall) hval.symm
       exact ⟨Ψ₀, hsub, heqv.symm, le_trans hmax (le_of_eq (max_comm _ _))⟩
+    -- the two values have the same head, so the arguments' instances agree
+    have hgf : g = f := by
+      have hj := congrFun hval (Classical.arbitrary ι)
+      rw [Val.isubst, Val.isubst, Term.subst_app, Term.subst_app, Term.app.injEq] at hj
+      exact hj.1.symm
+    subst hgf
+    have hargs : ∀ i, Val.isubst lv (ts i) = Val.isubst lv (ss i) := by
+      intro i
+      funext j
+      have hj := congrFun hval j
+      rw [Val.isubst, Val.isubst, Term.subst_app, Term.subst_app, Term.app.injEq] at hj
+      exact congrFun (eq_of_heq hj.2) i
     · -- the arguments, and the union of what they need
-      choose Ψs hsubs heqvs hmaxs using fun i => ih i (hall' i)
+      choose Ψs hsubs heqvs hmaxs using fun i => ih i (hall' i) (hargs i)
       refine ⟨(List.ofFn Ψs).flatten, ?_, ?_, ?_⟩
       · intro it hit
         obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
@@ -959,16 +968,7 @@ theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
         obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
         obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hΔ
         refine le_trans (le_maxparEqns_of_mem (Γ := Γ) (List.mem_map.mpr ⟨it, hit', rfl⟩)) ?_
-        have hsub₁ : (⟨S.argSort f i, (Ms i).subst rc⟩ : (υ : S.Srt) × Term S α υ)
-            ∈ ((Term.app f hf Ms).subst rc).subterms := by
-          rw [Term.subst_app, Term.subterms_app]
-          exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
-        have hsub₂ : (⟨S.argSort f i, (Ns i).subst rc⟩ : (υ : S.Srt) × Term S α υ)
-            ∈ ((Term.app f hf Ns).subst rc).subterms := by
-          rw [Term.subst_app, Term.subterms_app]
-          exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
-        exact le_trans (hmaxs i) (max_le_max (maxpar_le_of_mem_subterms hsub₁)
-          (maxpar_le_of_mem_subterms hsub₂))
+        exact le_trans (hmaxs i) (max_le_max (maxpar_arg_le i rc) (maxpar_arg_le i rc))
 
 end Missing
 
