@@ -64,6 +64,17 @@ theorem mem_xFacts_iff {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} :
     · exact List.mem_map.mpr ⟨_, hit, rfl⟩
     · exact List.mem_map.mpr ⟨_, hit, rfl⟩
 
+/-- **A constraint met by a rule of the frame**, which is the shape `Project` is guessed from: the
+rule's recipe is the constraint's own recipe read through the assignment, and its value computes the
+same thing. -/
+theorem exists_xRule_of_mem_xFacts (hrc : RcOk rc Γ) {τ : S.Srt} {P : Term S α τ}
+    {v : Val S α ι τ} (hmem : (⟨τ, P, v⟩ : XFact S α ι) ∈ xFacts rc lv Γ) :
+    ∃ (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t ∧ P = M.subst rc ∧ Val.isubst lv t = v := by
+  rcases mem_xFacts_iff.mp hmem with ⟨y, u, rfl, rfl, hit⟩ | ⟨M, u, rfl, rfl, hit⟩
+  · refine ⟨Term.var y, u, Or.inl ⟨y, rfl, hit⟩, ?_, rfl⟩
+    rw [Term.subst_var, hrc ⟨τ, y⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+  · exact ⟨M, u, Or.inr hit, rfl, rfl⟩
+
 end Facts
 
 /-! ## What satisfaction gives of a constraint -/
@@ -399,6 +410,19 @@ theorem xDed_ded_cases {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = �
     rw [Val.isubst, Term.subst_app, Term.app.injEq] at hj
     exact congrFun (eq_of_heq hj.2) i
   exact Or.inr ⟨hpub, Ns, hNs, fun i => (hargs i) ▸ hall i⟩
+
+/-- **A constraint whose head is not public is met by a rule of the frame.** The derivation's root
+cannot apply the symbol, that step asking for a public one, so it reads a fact. This is the half of
+the thesis' `lem:comp_fail` that does not need the unifier: `Fail`'s premise denies exactly this. -/
+theorem exists_xRule_of_not_pub {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hnpub : ¬ Kinds.Pub f)
+    (hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Γ) :
+    ∃ (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t ∧ rc τ X = M.subst rc ∧
+      Val.isubst lv t = Val.isubst lv (fun j => Term.app f hf fun i => ts i j) := by
+  rcases xDed_ded_cases hsat hit with hmem | ⟨hpub, -⟩
+  · exact exists_xRule_of_mem_xFacts hrc hmem
+  · exact absurd hpub hnpub
 
 end Split
 
