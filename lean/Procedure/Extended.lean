@@ -502,6 +502,18 @@ theorem XDed.mono {F F' : Set (XFact S α ι)} (hsub : F ⊆ F') {τ : S.Srt} {M
   | fact hk => exact .fact (hsub hk)
   | app hf hpub Ms ts _ ih => exact .app hf hpub Ms ts ih
 
+/-- **A derivation is a rule of the frame or a public symbol applied to derivations**, which is what
+the inductive says read as a case analysis. -/
+theorem XDed.cases_app {F : Set (XFact S α ι)} {τ : S.Srt} {N : Term S α τ} {v : Val S α ι τ}
+    (h : XDed F N v) :
+    (⟨τ, N, v⟩ : XFact S α ι) ∈ F ∨
+      ∃ (f : S.Op) (hf : S.resSort f = τ) (Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+        (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)), N = Term.app f hf Ns ∧
+          v = (fun j => Term.app f hf fun i => ts i j) ∧ ∀ i, XDed F (Ns i) (ts i) := by
+  cases h with
+  | fact hmem => exact Or.inl hmem
+  | app hf hpub Ns ts hall => exact Or.inr ⟨_, hf, Ns, ts, rfl, rfl, hall⟩
+
 /-- **Deducibility survives substituting the recipes**, as soon as every fact's recipe, substituted,
 still computes that fact's value. -/
 theorem XDed.substSo_of_facts {F F' : Set (XFact S α ι)} {ρ : Subst S α α}

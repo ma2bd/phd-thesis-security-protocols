@@ -932,24 +932,6 @@ theorem XEqv.cut {Δ : XSystem S α ι} {τ₀ : S.Srt} {A B : Term S α τ₀} 
 
 end Cut
 
-section Inv
-
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S]
-
-/-- **A derivation is a rule of the frame or a public symbol applied to derivations**, which is what
-the inductive says read as a case analysis. -/
-theorem XDed.cases_app {F : Set (XFact S α ι)} {τ : S.Srt} {N : Term S α τ} {v : Val S α ι τ}
-    (h : XDed F N v) :
-    (⟨τ, N, v⟩ : XFact S α ι) ∈ F ∨
-      ∃ (f : S.Op) (hf : S.resSort f = τ) (Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
-        (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)), N = Term.app f hf Ns ∧
-          v = (fun j => Term.app f hf fun i => ts i j) ∧ ∀ i, XDed F (Ns i) (ts i) := by
-  cases h with
-  | fact hmem => exact Or.inl hmem
-  | app hf hpub Ns ts hall => exact Or.inr ⟨_, hf, Ns, ts, rfl, rfl, hall⟩
-
-end Inv
-
 section Missing
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]

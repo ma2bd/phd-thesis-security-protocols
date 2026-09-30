@@ -363,6 +363,45 @@ theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
 
 end Narrows
 
+/-! ## Where a constraint's derivation splits the pre-resolution rules -/
+
+section Split
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+
+/-- **The case analysis the pre-resolution rules are guessed by.** A constraint asks for a value
+headed by a symbol; its derivation either reads a rule of the frame — and then it is `Project` (or,
+failing the side conditions, `Relate`) that applies — or applies that same symbol to recipes that
+derive the arguments' values, which is what `Imitate` needs. The symbol is the same because the
+value determines it, and reading the value takes an index. -/
+theorem xDed_ded_cases {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hsat : XSatBy E R false rc lv Γ)
+    (hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Γ) :
+    (⟨τ, rc τ X, Val.isubst lv (fun j => Term.app f hf fun i => ts i j)⟩ : XFact S α ι)
+        ∈ xFacts rc lv Γ ∨
+      ∃ Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i), rc τ X = Term.app f hf Ns ∧
+        ∀ i, XDed (xFacts rc lv Γ) (Ns i) (Val.isubst lv (ts i)) := by
+  rcases (xDed_of_xSatBy hsat hit).cases_app with hmem | ⟨g, hg, Ns, ss, hNs, hss, hall⟩
+  · exact Or.inl hmem
+  refine Or.inr ?_
+  -- the value determines the symbol
+  have hfg : f = g := by
+    have hj := congrFun hss (Classical.arbitrary ι)
+    rw [Val.isubst, Term.subst_app, Term.app.injEq] at hj
+    exact hj.1
+  subst hfg
+  have hargs : ∀ i, Val.isubst lv (ts i) = ss i := by
+    intro i
+    funext j
+    have hj := congrFun hss j
+    rw [Val.isubst, Term.subst_app, Term.app.injEq] at hj
+    exact congrFun (eq_of_heq hj.2) i
+  exact ⟨Ns, hNs, fun i => (hargs i) ▸ hall i⟩
+
+end Split
+
 /-! ## A recipe the designated variable does not occur in -/
 
 section OneSubst
