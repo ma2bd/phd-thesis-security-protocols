@@ -496,4 +496,58 @@ end Context
 
 end Reduce
 
+/-! ## The measure comparison, rule by rule
+
+With the first component in hand and the other three read off the shared layer, a rule's comparison
+is its own bookkeeping: that the levels agree, so that the same rules count as totally stratified on
+both sides, that the equality constraints are as many, and that `lem:rfun` applies. These are the
+pieces that reading does not depend on the rule.
+-/
+
+section Comparison
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- The identity substitution is absorbed by any assignment of recipes … -/
+@[simp] theorem compSo_idSubst (rc : Subst S α α) : compSo Term.idSubst rc = rc := rfl
+
+/-- … and by any assignment of values. -/
+@[simp] theorem compFo_idSubst (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    compFo Term.idSubst lv = lv := rfl
+
+variable [DecidableEq (Sigma α)]
+
+/-- Total stratification reads only the levels, so two systems with the same levels count the same
+rules. -/
+theorem xItem_totStratOk_congr {Γ Γ' : XSystem S α ι}
+    (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
+    (hded : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q) (it : XItem S α ι) :
+    XItem.TotStratOk Γ' it ↔ XItem.TotStratOk Γ it := by
+  have hmaxpar : ∀ {τ : S.Srt} (M : Term S α τ), maxpar Γ' M = maxpar Γ M :=
+    fun M => Finset.sup_congr rfl fun q _ => hpar q
+  have hmaxar : ∀ {τ : S.Srt} (M : Term S α τ), maxar Γ' M = maxar Γ M :=
+    fun M => Finset.sup_congr rfl fun q _ => hded q
+  cases it with
+  | pub w t =>
+    change XTotStrat Γ' (Term.var w) ↔ XTotStrat Γ (Term.var w)
+    rw [XTotStrat, XTotStrat, hmaxpar, hmaxar]
+  | know M t =>
+    change XTotStrat Γ' M ↔ XTotStrat Γ M
+    rw [XTotStrat, XTotStrat, hmaxpar, hmaxar]
+  | _ => exact Iff.rfl
+
+open Classical in
+/-- So the second component is read on either system. -/
+theorem sCount_congr {Γ Γ' : XSystem S α ι}
+    (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
+    (hded : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q) :
+    sCount Γ' = Γ'.countP fun it => !decide (XItem.TotStratOk Γ it) := by
+  rw [sCount]
+  refine List.countP_congr fun it _ => ?_
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]
+  exact not_congr (xItem_totStratOk_congr hpar hded it)
+
+end Comparison
+
+
 end Procedure
