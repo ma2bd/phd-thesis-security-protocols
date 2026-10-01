@@ -1785,6 +1785,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    only reduces (`multiLe_one_value`, extracted from `multiLe_itemTerms_narrows`). The old statement
    survives as the `ded` corollary, two lines.
 
+58. **Lemma 4.6 asked for normality everywhere, and the thesis asks it only of the known terms.**
+   `exists_decomp_of_match`'s properness clause rested on `∀ υ w, Normal R (ν υ w)` — the matching
+   substitution normal at *every* variable — where the thesis has "les `t₁λ`, …, `tₘλ` sont
+   `R`-réduits", the values of the rules the context stands over and nothing else. The gap is not
+   cosmetic: the progression lemma's third case can only supply normality at the context's variables
+   (the minimal term's own instance is *not* reduced, and neither are the values of the constraints
+   below it), so with the old statement the `Context` branch could not be fed at all. The single use
+   of the hypothesis is `ne_var_of_normal`, and there the variable is the one at the decomposition's
+   only hole, hence a variable of the context — so the sharp form is
+   `∀ p ∈ C.varFinset, Normal R (ν p.1 p.2)`, with `D.fst = C` passed alongside, and it carries
+   through `exists_decomp_of_redex` and `exists_decomp_of_rules_redex` unchanged.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

@@ -735,10 +735,13 @@ What the holes say is exactly the thesis' three "en particulier" clauses:
 section Lemma46
 
 /-- **A decomposition is proper as soon as the known terms are `R`-normal**: a single hole would
-make the rule's left-hand side one of those terms, and it is a redex. -/
-theorem ne_var_of_normal {R : Rules S α} {τ₀ : S.Srt} {l r : Term S α τ₀} {ν σ : Subst S α α}
-    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hnorm : ∀ (υ : S.Srt) (w : α υ), Normal R (ν υ w))
-    (hl : ∀ y : α τ₀, l ≠ .var y) {D : Ctx S α τ₀} (hsnd : D.snd = l)
+make the rule's left-hand side one of those terms, and it is a redex. Normality is asked only at the
+*context's own* variables, which is what the thesis has — "les `t₁λ`, …, `tₘλ` sont `R`-réduits",
+the rules' values and nothing else. -/
+theorem ne_var_of_normal [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ : S.Srt}
+    {C l r : Term S α τ₀} {ν σ : Subst S α α} (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    (hnorm : ∀ p ∈ C.varFinset, Normal R (ν p.1 p.2))
+    (hl : ∀ y : α τ₀, l ≠ .var y) {D : Ctx S α τ₀} (hfst : D.fst = C) (hsnd : D.snd = l)
     (hholes : AllHoles (fun q => ((∃ w, q.2.1 = .var w) ∨ (∃ y, q.2.2 = .var y)) ∧
       q.2.1.subst ν = q.2.2.subst σ) D) :
     ∀ q : Term S α τ₀ × Term S α τ₀, D ≠ Term.var q := by
@@ -746,7 +749,10 @@ theorem ne_var_of_normal {R : Rules S α} {τ₀ : S.Srt} {l r : Term S α τ₀
   subst hq
   obtain ⟨hvar, heq'⟩ := hholes
   rcases hvar with ⟨w, hw⟩ | ⟨y, hy⟩
-  · refine hnorm τ₀ w (r.subst σ) ?_
+  · have hwC : (⟨τ₀, w⟩ : Sigma α) ∈ C.varFinset := by
+      rw [← hfst, Ctx.fst_var, hw, Term.varFinset_var]
+      exact Finset.mem_singleton_self _
+    refine hnorm ⟨τ₀, w⟩ hwC (r.subst σ) ?_
     rw [hw, Term.subst_var] at heq'
     rw [heq', Ctx.snd_var] at *
     rw [hsnd]
@@ -777,7 +783,7 @@ is a parameter, so the term is one of the known ones; at a hole holding a variab
 the two readings of its `D₀` are `Ctx.fst` and `Ctx.snd`. -/
 theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ : S.Srt}
     {C l r : Term S α τ₀} {ν σ : Subst S α α} (hC : PubTerm C) (heq : C.subst ν = l.subst σ)
-    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hnorm : ∀ (υ : S.Srt) (w : α υ), Normal R (ν υ w))
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hnorm : ∀ p ∈ C.varFinset, Normal R (ν p.1 p.2))
     (hl : ∀ y : α τ₀, l ≠ .var y) :
     ∃ d : Decomp l, d.Proper ∧ ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
       ∃ c : Term S α q.1, PubTerm c ∧ ↑c.varFinset ⊆ (↑C.varFinset : Set (Sigma α)) ∧
@@ -796,7 +802,8 @@ theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
     intro m hm
     have hm' : (D.subst fun _ q => Term.var q.2) = Term.var m := hm
     cases D with
-    | var p => exact ne_var_of_normal hR hnorm hl hsnd (hholes.mono fun _ hq => hq.2) p rfl
+    | var p =>
+      exact ne_var_of_normal hR hnorm hl hfst hsnd (hholes.mono fun _ hq => hq.2) p rfl
     | app f hf Ds => exact absurd hm' (by simp [Term.subst_app])
   · obtain ⟨p, hp, rfl⟩ :=
       (holeIn_subst_var (g := fun _ (q : Term S α _ × Term S α _) => q.2)).mp hq
@@ -818,7 +825,7 @@ theorem exists_decomp_of_redex [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
     {ν : Subst S α α} (hC : PubTerm (Term.app f hf Cs))
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ .var y)
-    (hν : ∀ (υ : S.Srt) (w : α υ), Normal R (ν υ w))
+    (hν : ∀ p ∈ (Term.app f hf Cs).varFinset, Normal R (ν p.1 p.2))
     (hargs : ∀ i, Normal R ((Cs i).subst ν))
     (hred : ¬ Normal R ((Term.app f hf Cs).subst ν)) :
     ∃ (l r : Term S α τ₀) (σ : Subst S α α) (d : Decomp l),
@@ -866,7 +873,7 @@ theorem exists_decomp_of_rules_redex {τ₀ : S.Srt} {f : S.Op} {hf : S.resSort 
     (i₀ : ι) (hC : PubTerm (Term.app f hf Cs))
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ .var y)
-    (hnorm : ∀ (υ : S.Srt) (y : α υ), Normal R (Val.isubst lv (vv υ y) i₀))
+    (hnorm : ∀ p ∈ (Term.app f hf Cs).varFinset, Normal R (Val.isubst lv (vv p.1 p.2) i₀))
     (hargs : ∀ i, Normal R ((Cs i).subst fun υ y => Val.isubst lv (vv υ y) i₀))
     (hred : ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀)) :
     ∃ (l r : Term S α τ₀) (σ : Subst S α α) (d : Decomp l),
