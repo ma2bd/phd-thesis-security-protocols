@@ -72,6 +72,21 @@ theorem Normal.eq_of_reflTransGen {a b : α} (ha : Normal r a) (h : ReflTransGen
   · rfl
   · exact absurd hac (ha c)
 
+/-- **A terminating relation has no cycles**: two terms that reduce to each other are equal. This
+is what reads a *strict* decrease off a reduction: a value that reduces to another and back has not
+moved. -/
+theorem Terminating.eq_of_reflTransGen (h : Terminating r) {a b : α} (hab : ReflTransGen r a b)
+    (hba : ReflTransGen r b a) : a = b := by
+  have key : ∀ x : α, ¬ Relation.TransGen r x x := by
+    intro x
+    refine h.induction (C := fun x => ¬ Relation.TransGen r x x) x ?_
+    intro z ih hcyc
+    obtain ⟨y, hzy, hyz⟩ := Relation.TransGen.head'_iff.mp hcyc
+    exact ih y hzy (Relation.TransGen.tail' hyz hzy)
+  rcases Relation.reflTransGen_iff_eq_or_transGen.mp hab with rfl | hpos
+  · rfl
+  · exact absurd (hpos.trans_right hba) (key _)
+
 /-- **Newman's lemma**: a terminating, locally confluent relation is confluent. -/
 theorem newman (hterm : Terminating r) (hloc : LocallyConfluent r) : Confluent r := by
   intro a
