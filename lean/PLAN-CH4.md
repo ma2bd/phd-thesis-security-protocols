@@ -2041,6 +2041,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    It is the same lesson once more: the thesis reads "strictement" off the picture of a context with
    something in its hole, and the encoding has to be told that the hole is there.
 
+   **The gap is closed.** `exists_ctxHole` returns the occurrence, `ARS` gained the acyclicity it
+   needed (`Terminating.eq_of_reflTransGen`: a term that reduces to another and back has not moved),
+   and `exists_xSatBy_context` now takes the occurrence, `Terminating R`, the reduct's normality and
+   the redex's non-normality, and returns `∃ j, λ'(x₀) j ≠ λ(x₀) j` — which is `hwit` for
+   `multiLt_tMulti_context`, hence `comp_context₁`'s `hstrict`. The argument is the one above:
+   `subst_eq_of_subst_eq` at the hole says the two readings of the context differ there, and the
+   cycle `λx₀ ⟶* v ⟶* λ'x₀ = λx₀` is impossible.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
