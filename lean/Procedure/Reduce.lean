@@ -1130,6 +1130,40 @@ theorem xFactsBelow_subset_substs {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α
   refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
   exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
 
+/-- **The same inclusion with one rule excused.** `Φ^S` is by definition the *totally stratified*
+rules, so a rule Proposition 4.28 excuses is not in the old system's frame at all — which is why the
+rule the new system offers in its place has to be kept out of the **cut**, and `hexc` is exactly
+that: the excused recipe needs more than `k` parameters. Below the cut nothing is excused and the
+inclusion is the plain one (finding 76). -/
+theorem xFactsBelow_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
+    {ρ μ : Subst S α α} {k : ℕ}
+    {e : Option ((τ : S.Srt) × Term S α τ)} (hwf : XSysWF Γ) (hstrat : XTotStratBut Γ e)
+    (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
+    (hexc : ∀ q ∈ e, k < maxpar Γ q.2)
+    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α ι,
+      XItem.fact Term.idSubst (dsubstVars S α ι) jt = some q →
+      ∃ it ∈ Γ, ∃ p : XFact S α ι,
+        XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
+          q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩) :
+    xFactsBelow Γ' k ⊆ xFactsSubst₂ ρ μ (xFactsBelow Γ k) := by
+  rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk⟩
+  obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hfact
+  have hpk : maxpar Γ p.2.1 ≤ k := by
+    refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
+    exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
+  refine ⟨p, ⟨⟨it, hit, ?_, hp⟩, hpk⟩, rfl⟩
+  cases it with
+  | pub w t => exact totStratOk_pub hwf hit
+  | know M t =>
+    refine hstrat _ hit fun hc => ?_
+    have hpe : p = (⟨_, M, t⟩ : XFact S α ι) := by
+      simpa [XItem.fact] using hp.symm
+    have hlt := hexc _ (Option.mem_def.mpr hc.symm)
+    rw [hpe] at hpk
+    simp only at hpk hlt
+    omega
+  | _ => exact absurd hp (by simp [XItem.fact])
+
 /-- **`Coalesce`'s inclusion**: the constraint it resolves offers no environment rule, so the rules
 of the new system are the old ones with the record applied to their recipes. -/
 theorem xFactsStrat_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
@@ -1195,6 +1229,126 @@ theorem xFactsStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
       ⊆ xFactsSubst₂ ρ μ
         (xFactsStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
   refine xFactsStrat_subset_substs hstrat hpars (fun it hit hfact => ?_) (fun jt hjt => ?_)
+  · rcases List.mem_append.mp hit with h | h
+    · exact List.mem_append_left _ h
+    rcases List.mem_cons.mp h with rfl | h
+    · exact absurd hfact (by simp [XItem.fact])
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+  · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+    simp [XItem.fact]
+
+/-- **The same for a rule that substitutes and inserts**, on the cut and with one rule excused:
+this is `xFactsStrat_subset_substs` read through `xFactsBelow_subset_of_totStratBut`. -/
+theorem xFactsBelow_subset_substs_but [Kinds S] {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
+    {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)} (hwf : XSysWF Γ)
+    (hstrat : XTotStratBut Γ e) (hlev : XLevelsOk Γ (xSubstFo μ (xSubstSo ρ Δ) ++ E))
+    (hparsΓ : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
+    (hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2)
+    (hexc : ∀ q ∈ e, k < maxpar Γ q.2)
+    (hΔ : ∀ it ∈ Δ, (∃ q : XFact S α ι,
+      XItem.fact Term.idSubst (dsubstVars S α ι) it = some q) → it ∈ Γ)
+    (hE : ∀ jt ∈ E, XItem.fact Term.idSubst (dsubstVars S α ι) jt = none) :
+    xFactsBelow (xSubstFo μ (xSubstSo ρ Δ) ++ E) k ⊆ xFactsSubst₂ ρ μ (xFactsBelow Γ k) := by
+  refine xFactsBelow_subset_of_totStratBut hwf hstrat hlev hparsΓ hexc fun jt hjt q hq => ?_
+  rcases List.mem_append.mp hjt with hjt' | hjt'
+  · obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hjt'
+    obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hit₀
+    obtain ⟨p, hp, hqp⟩ := fact_substFo_substSo hpars hit hq
+    exact ⟨it, hΔ it hit ⟨p, hp⟩, p, hp, hqp⟩
+  · rw [hE jt hjt'] at hq
+    exact absurd hq (by simp)
+
+/-- **`Coalesce`'s inclusion on the cut**, with one rule excused. -/
+theorem xFactsBelow_coalesce_but [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} {ρ : Subst S α α} {k : ℕ} {e : Option ((υ : S.Srt) × Term S α υ)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    (hstrat : XTotStratBut (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) e)
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
+      ρ p.1 p.2 = Term.var p.2)
+    (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)),
+      ρ p.1 p.2 = Term.var p.2)
+    (hexc : ∀ q ∈ e, k < maxpar (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) q.2) :
+    xFactsBelow
+        (xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) k
+      ⊆ xFactsSubst₂ ρ Term.idSubst
+        (xFactsBelow (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) k) := by
+  have hbridge : ∀ Δ : XSystem S α ι,
+      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α ι) := by
+    intro Δ
+    rw [xSubstFo_id, List.append_nil]
+  rw [hbridge] at hlev ⊢
+  refine xFactsBelow_subset_substs_but hwf hstrat hlev hparsΓ hpars hexc
+    (fun it hit hfact => ?_) (by simp)
+  rcases List.mem_append.mp hit with h | h
+  · exact List.mem_append_left _ h
+  rcases List.mem_cons.mp h with rfl | h
+  · exact List.mem_append_right _ (List.mem_cons_self ..)
+  refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
+  rcases List.mem_append.mp h with h' | h'
+  · exact List.mem_append_left _ h'
+  rcases List.mem_cons.mp h' with rfl | h'
+  · exact absurd hfact (by simp [XItem.fact])
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ h')
+
+/-- **`Imitate`'s**, the same way. -/
+theorem xFactsBelow_imitate_but [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {M : Term S α τ}
+    {ρ : Subst S α α} {k : ℕ} {e : Option ((υ : S.Srt) × Term S α υ)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hstrat : XTotStratBut
+      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) e)
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X M :: Γ₂)))
+    (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
+      ρ p.1 p.2 = Term.var p.2)
+    (hpars : ∀ p ∈ xPars (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+      XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2)
+    (hexc : ∀ q ∈ e,
+      k < maxpar (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) q.2) :
+    xFactsBelow (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X M :: Γ₂)) k
+      ⊆ xFactsSubst₂ ρ Term.idSubst
+        (xFactsBelow (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) k) := by
+  have hbridge : ∀ Δ : XSystem S α ι,
+      xSubstSo ρ Δ = xSubstFo Term.idSubst (xSubstSo ρ Δ) ++ ([] : XSystem S α ι) := by
+    intro Δ
+    rw [xSubstFo_id, List.append_nil]
+  rw [hbridge] at hlev ⊢
+  refine xFactsBelow_subset_substs_but hwf hstrat hlev hparsΓ hpars hexc
+    (fun it hit hfact => ?_) (by simp)
+  rcases List.mem_append.mp hit with h | h
+  · rcases List.mem_append.mp h with h' | h'
+    · exact List.mem_append_left _ h'
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h'
+      exact absurd hfact (by simp [XItem.fact])
+  rcases List.mem_cons.mp h with rfl | h
+  · exact absurd hfact (by simp [XItem.fact])
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+
+/-- **And `Project`'s**, where the unifier is applied as well. -/
+theorem xFactsBelow_project_but [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {M : Term S α τ} {ρ μ : Subst S α α} {xs : List (Sigma α)} {k : ℕ}
+    {e : Option ((υ : S.Srt) × Term S α υ)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hstrat : XTotStratBut
+      (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) e)
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ))
+    (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
+      ρ p.1 p.2 = Term.var p.2)
+    (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2)
+    (hexc : ∀ q ∈ e,
+      k < maxpar (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) q.2) :
+    xFactsBelow (xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) k
+      ⊆ xFactsSubst₂ ρ μ
+        (xFactsBelow (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) k) := by
+  refine xFactsBelow_subset_substs_but hwf hstrat hlev hparsΓ hpars hexc
+    (fun it hit hfact => ?_) (fun jt hjt => ?_)
   · rcases List.mem_append.mp hit with h | h
     · exact List.mem_append_left _ h
     rcases List.mem_cons.mp h with rfl | h
