@@ -831,6 +831,100 @@ theorem rFun_lt_of_subset_of_lt {Γ Γ' : XSystem S α ι} {rc rc' : Subst S α 
 
 end Missing
 
+/-! ## Counting the derivations of a value
+
+The thesis justifies the finiteness of `R(λ,Σ,t)` in one sentence — "car d'une part `Φ^S` est fini,
+et d'autre part il existe un nombre fini de `t₂` tels que `t₂λ = t`, puis un nombre fini de `M₂`
+tels que `M₂ ⊩_{Φ^S} t₂`" — and these are those two counts (finding 45). The second is the one with
+content: the *instance* a derivation computes says whether the derivation can end with a public
+application and, if it does, what its arguments' instances are, so the count is a structural
+induction on that instance over a finite set of facts. -/
+
+section Counting
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- The elements a list of options carries are finitely many. -/
+theorem finite_some_mem {β : Type} (l : List (Option β)) : {q : β | some q ∈ l}.Finite := by
+  classical
+  refine Set.Finite.ofFinset (l.filterMap id).toFinset fun q => ?_
+  simp [List.mem_filterMap]
+
+/-- **The facts a system offers are finitely many**, being read off its items. -/
+theorem xFacts_finite (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : XSystem S α ι) : (xFacts rc lv Γ).Finite :=
+  finite_some_mem (Γ.map (XItem.fact rc lv))
+
+/-- **And so are its totally stratified ones.** -/
+theorem xFactsStrat_finite [DecidableEq (Sigma α)] (Γ : XSystem S α ι) :
+    (xFactsStrat Γ).Finite := by
+  refine Set.Finite.subset
+    (finite_some_mem (Γ.map (XItem.fact Term.idSubst (dsubstVars S α ι)))) ?_
+  intro q hq
+  obtain ⟨it, hit, -, hfact⟩ := hq
+  exact List.mem_map.mpr ⟨it, hit, hfact⟩
+
+/-- The pairs a fact of a finite set offers are finitely many. -/
+theorem facts_pairs_finite {F : Set (XFact S α ι)} (hF : F.Finite) (τ : S.Srt) :
+    {p : Term S α τ × Val S α ι τ | (⟨τ, p.1, p.2⟩ : XFact S α ι) ∈ F}.Finite := by
+  refine Set.Finite.of_finite_image (f := fun p : Term S α τ × Val S α ι τ =>
+    (⟨τ, p.1, p.2⟩ : XFact S α ι)) (hF.subset ?_) ?_
+  · intro q hq
+    obtain ⟨p, hp, rfl⟩ := hq
+    exact hp
+  · intro p₁ _ p₂ _ h
+    simpa using h
+
+variable [Kinds S]
+
+/-- **Finitely many derivations compute a given value**, read at the one index: a derivation of a
+*variable* instance can only be a fact, and one of an application is either a fact or that
+application over derivations of the arguments' instances. -/
+theorem finite_xDed_eq [Subsingleton ι] {F : Set (XFact S α ι)} (hF : F.Finite) (i₀ : ι)
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} :
+    ∀ {τ : S.Srt} (u : Term S α τ),
+      {p : Term S α τ × Val S α ι τ | XDed F p.1 p.2 ∧ Val.isubst lv p.2 i₀ = u}.Finite := by
+  intro τ u
+  induction u with
+  | var x =>
+    -- only a fact can compute a variable
+    refine (facts_pairs_finite hF _).subset ?_
+    intro p hp
+    obtain ⟨M, t₂⟩ := p
+    obtain ⟨hded, hval⟩ := hp
+    cases hded with
+    | fact h => exact h
+    | app hf hpub Ms ts hall =>
+      rw [Val.isubst, Term.subst_app] at hval
+      exact absurd hval (by simp)
+  | @app τ' f hf us ih =>
+    refine (Set.Finite.union (facts_pairs_finite hF _)
+      (((Set.Finite.pi fun i => ih i).image fun g =>
+        ((Term.app f hf fun i => (g i).1 : Term S α τ'),
+          (fun j => Term.app f hf fun i => (g i).2 j : Val S α ι τ'))))).subset ?_
+    intro p hp
+    obtain ⟨M, t₂⟩ := p
+    obtain ⟨hded, hval⟩ := hp
+    cases hded with
+    | fact h => exact Or.inl h
+    | @app τ'' g hg hpub Ms ts hall =>
+      refine Or.inr ?_
+      -- the instance's head is the derivation's, and its arguments are theirs
+      rw [Val.isubst, Term.subst_app] at hval
+      obtain ⟨hgf, hus⟩ :
+          g = f ∧ HEq (fun i => (ts i i₀).subst fun υ y => lv υ y i₀) us := by
+        subst hg
+        simpa using hval
+      subst hgf
+      obtain rfl : (fun i => (ts i i₀).subst fun υ y => lv υ y i₀) = us := eq_of_heq hus
+      refine ⟨fun i => (Ms i, ts i), fun i _ => ⟨hall i, rfl⟩, ?_⟩
+      refine Prod.ext rfl ?_
+      funext j
+      rw [Subsingleton.elim j i₀]
+
+end Counting
+
+
 /-! ## The measure, and its well-foundedness -/
 
 section MeasC
