@@ -1,4 +1,5 @@
 import Procedure.Relate
+import Procedure.Diagonal
 
 /-!
 # §4.4's `Imitate`, `Project` and `Constrain`: the rules a record or a unifier settles
@@ -399,5 +400,73 @@ theorem comp_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S
       fun _ _ _ _ h => eqn_mem_constrain h⟩
 
 end Constrain
+
+
+/-! ## `lem:comp_prio`'s second case
+
+When nothing is missing an equation any more and every first-order term of the system is already
+`R`-reduced — the thesis' `t(λ,Σ) = ∅` — a pre-resolved satisfied system that is not *resolved*
+owes an equality constraint (`exists_eq_of_not_resolved`). Its two sides being reduced, the solution
+makes them **equal**, not merely convertible (`eq_of_conv_of_normal`, where `R` is the convergent
+presentation of `E`), so they pose a unification problem — and `Constrain` is the rule that solves
+it. -/
+
+section Prio
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The second case of the progression lemma**: a system whose terms are all reduced and which is
+pre-resolved and satisfied but not resolved admits a `Constrain` step — the assignment survives it,
+the measure drops, and nothing becomes missing. `hsep` is the same price as `Fail`'s, §4.1's
+separation of the kinds of variable at the variables the unifier moves, and `hfin'` is `RFinite` at
+the successor, which §4.5's counting gives for every reachable system. -/
+theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
+    (hER : ∀ p ∈ E, Conv R p.lhs p.rhs) (hconf : Confluent R) (hwf : XSysWF Γ)
+    (hstrat : XTotStratSys Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (hfin : RFinite Γ rc lv)
+    (hfin' : ∀ Δ : XSystem S α ι, XMainStep R Γ Δ → RFinite Δ rc lv)
+    (hsat : XSatBy E R false rc lv Γ) (hpre : XPreResolved Γ) (hres : ¬ XResolved E R Γ)
+    (hnorm : tMulti R lv Γ = 0) :
+    ∃ Γ' : XSystem S α ι, XMainStep R Γ Γ' ∧ XSatBy E R false rc lv Γ' ∧
+      MeasLt R (measOf R rc lv Γ') (measOf R rc lv Γ) ∧ rFun Γ' rc lv ≤ rFun Γ rc lv := by
+  classical
+  -- the equality constraint a solution still leaves open
+  obtain ⟨Γ₁, Γ₂, τ, u, v, rfl⟩ := exists_eq_of_not_resolved hpre hsat hres
+  have hmem : XItem.eq u v ∈ Γ₁ ++ XItem.eq u v :: Γ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  -- both its sides are reduced, so the solution makes them equal, not merely convertible
+  have hnu : ∀ i : ι, Normal R (Val.isubst lv u i) := fun i =>
+    normal_of_tMulti_eq_zero hnorm hmem (q := ⟨τ, u⟩) (by simp [XItem.measVals]) i
+  have hnv : ∀ i : ι, Normal R (Val.isubst lv v i) := fun i =>
+    normal_of_tMulti_eq_zero hnorm hmem (q := ⟨τ, v⟩) (by simp [XItem.measVals]) i
+  have heqv : Val.Eqv E (Val.isubst lv u) (Val.isubst lv v) := hsat.ok_of_eq rfl
+  have heq : Val.isubst lv u = Val.isubst lv v :=
+    funext fun i => eq_of_conv_of_normal hER hconf (heqv i) (hnu i) (hnv i)
+  -- which with one index is a unification problem, and the assignment absorbs its solution
+  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv⟩ := exists_unifier_of_isubst_eq heq
+  -- the bookkeeping: what the unifier moves is a variable of the two sides, which `hsep` frees
+  have hval : ∀ p ∈ Val.vars u ∪ Val.vars v,
+      p ∈ xValVars (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+    rintro p (hp | hp)
+    · exact Set.mem_biUnion hmem (Set.mem_union_left _ hp)
+    · exact Set.mem_biUnion hmem (Set.mem_union_right _ hp)
+  have hfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂) :=
+    fun p hp => hsep p (hval p (hxs p hp))
+  have hfo : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) := fun p hp =>
+    hsupp p fun hc => hfresh p hc (xIntro_constrain_subset (xSolved_subset_xIntro _ hp))
+  have hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
+      q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂) :=
+    fun p hp q hq => ⟨himg p hp q hq, fun hc => hsep q (hval q (hvars p hp q hq))
+      (xSolved_subset_xIntro _ hc)⟩
+  -- and the rule's own lemma does the rest
+  have hstep : XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
+      (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) :=
+    .constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars
+  obtain ⟨-, hsat', hlt, hle⟩ :=
+    comp_constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars hlv hnu hfin (hfin' _ hstep)
+      hstrat (xTotStratSys_constrain hwf (hwf.constrain hnd hfresh) hstrat) hsat
+  exact ⟨_, hstep, hsat', hlt, hle⟩
+
+end Prio
 
 end Procedure

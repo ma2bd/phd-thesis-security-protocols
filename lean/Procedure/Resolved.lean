@@ -668,4 +668,87 @@ theorem xSatisfiable_of_resolved {Y : Set (Sigma α)}
 
 end Main
 
+/-! ## The records a system keeps -/
+
+section Solved
+
+theorem bound_of_solvedVar {it : XItem S α ι} {p : Sigma α} (h : XItem.solvedVar it = some p) :
+    XItem.bound it = some p := by cases it <;> simp_all [XItem.solvedVar, XItem.bound]
+
+/-- **What a system records as resolved it introduces.** -/
+theorem xSolved_subset_xIntro (Γ : XSystem S α ι) : xSolved Γ ⊆ xIntro Γ := fun p hp => by
+  obtain ⟨it, hit, hs⟩ := List.mem_map.mp hp
+  exact mem_xIntro_of_mem hit (XItem.mem_intro_of_bound (bound_of_solvedVar hs))
+
+theorem solvedVar_substSo (ρ : Subst S α α) (it : XItem S α ι) :
+    XItem.solvedVar (XItem.substSo ρ it) = XItem.solvedVar it := by cases it <;> rfl
+
+@[simp] theorem xSolved_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xSolved (xSubstSo ρ Γ) = xSolved Γ := by
+  ext p
+  simp only [xSolved, Set.mem_ofPred_eq, xSubstSo, List.map_map, Function.comp_def,
+    solvedVar_substSo]
+
+/-- And the record `Project` would write is the variable the constraint it resolves introduced. -/
+theorem xSolved_replace_subset_xIntro {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {M : Term S α τ} {t : Val S α ι τ} :
+    xSolved (Γ₁ ++ XItem.solSo X M :: Γ₂) ⊆ xIntro (Γ₁ ++ XItem.ded X t :: Γ₂) := by
+  intro p hp
+  obtain ⟨it, hit, hs⟩ := List.mem_map.mp hp
+  rcases List.mem_append.mp hit with h | h
+  · exact mem_xIntro_of_mem (List.mem_append_left _ h)
+      (XItem.mem_intro_of_bound (bound_of_solvedVar hs))
+  · rcases List.mem_cons.mp h with rfl | h
+    · rw [XItem.solvedVar, Option.some.injEq] at hs
+      subst hs
+      exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
+        (XItem.mem_intro_of_bound (rfl : XItem.bound (XItem.ded X t) = some ⟨τ, X⟩))
+    · exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _ h))
+        (XItem.mem_intro_of_bound (bound_of_solvedVar hs))
+
+end Solved
+
+/-! ## What a satisfied system still owes to be resolved -/
+
+/-- A disequation an assignment satisfies holds outright, conversion being stable under
+substitution. -/
+theorem neqv_of_isubst {E : Rules S α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt}
+    {u v : Val S α ι τ} (h : Val.Neqv E (Val.isubst lv u) (Val.isubst lv v)) : Val.Neqv E u v :=
+  fun i hc => h i (conv_subst hc _)
+
+/-- And a term whose instance is normal is normal, reduction being stable under substitution. -/
+theorem normal_of_isubst {R : Rules S α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt}
+    {t : Val S α ι τ} (h : ∀ i, Normal R ((Val.isubst lv t) i)) (i : ι) : Normal R (t i) :=
+  fun _u hu => h i _ (hu.subst _)
+
+section NotResolved
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A satisfied pre-resolved system that is not resolved has an equality constraint.** Of
+Definition 4.4's three further conditions, two are met by the items themselves as soon as the
+assignment meets them — conversion and reduction are both stable under substitution — so what a
+solution leaves open is exactly `𝒞`'s equations. This is the entry point of `lem:comp_prio`'s
+second case, where `Constrain` is the rule that runs. -/
+theorem exists_eq_of_not_resolved {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hres : ¬ XResolved E R Γ) :
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ), Γ = Γ₁ ++ XItem.eq u v :: Γ₂ := by
+  have hc : ∃ it ∈ Γ, XItem.IsEq it := by
+    by_contra hc
+    refine hres ⟨hpre, fun it hit h => hc ⟨it, hit, h⟩, ?_, ?_⟩
+    · intro τ u v hmem
+      obtain ⟨Θ, Θ', hsplit⟩ := List.append_of_mem hmem
+      exact neqv_of_isubst (hsat.ok_of_eq hsplit)
+    · intro τ t hmem
+      obtain ⟨Θ, Θ', hsplit⟩ := List.append_of_mem hmem
+      exact normal_of_isubst (hsat.ok_of_eq hsplit)
+  obtain ⟨it, hit, heq⟩ := hc
+  obtain ⟨Γ₁, Γ₂, hsplit⟩ := List.append_of_mem hit
+  cases it with
+  | eq u v => exact ⟨Γ₁, Γ₂, _, u, v, hsplit⟩
+  | _ => exact heq.elim
+
+end NotResolved
+
 end Procedure

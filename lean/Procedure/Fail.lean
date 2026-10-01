@@ -41,46 +41,6 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-! ## The records a system keeps -/
-
-section Solved
-
-theorem bound_of_solvedVar {it : XItem S α ι} {p : Sigma α} (h : XItem.solvedVar it = some p) :
-    XItem.bound it = some p := by cases it <;> simp_all [XItem.solvedVar, XItem.bound]
-
-/-- **What a system records as resolved it introduces.** -/
-theorem xSolved_subset_xIntro (Γ : XSystem S α ι) : xSolved Γ ⊆ xIntro Γ := fun p hp => by
-  obtain ⟨it, hit, hs⟩ := List.mem_map.mp hp
-  exact mem_xIntro_of_mem hit (XItem.mem_intro_of_bound (bound_of_solvedVar hs))
-
-theorem solvedVar_substSo (ρ : Subst S α α) (it : XItem S α ι) :
-    XItem.solvedVar (XItem.substSo ρ it) = XItem.solvedVar it := by cases it <;> rfl
-
-@[simp] theorem xSolved_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
-    xSolved (xSubstSo ρ Γ) = xSolved Γ := by
-  ext p
-  simp only [xSolved, Set.mem_ofPred_eq, xSubstSo, List.map_map, Function.comp_def,
-    solvedVar_substSo]
-
-/-- And the record `Project` would write is the variable the constraint it resolves introduced. -/
-theorem xSolved_replace_subset_xIntro {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
-    {M : Term S α τ} {t : Val S α ι τ} :
-    xSolved (Γ₁ ++ XItem.solSo X M :: Γ₂) ⊆ xIntro (Γ₁ ++ XItem.ded X t :: Γ₂) := by
-  intro p hp
-  obtain ⟨it, hit, hs⟩ := List.mem_map.mp hp
-  rcases List.mem_append.mp hit with h | h
-  · exact mem_xIntro_of_mem (List.mem_append_left _ h)
-      (XItem.mem_intro_of_bound (bound_of_solvedVar hs))
-  · rcases List.mem_cons.mp h with rfl | h
-    · rw [XItem.solvedVar, Option.some.injEq] at hs
-      subst hs
-      exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
-        (XItem.mem_intro_of_bound (rfl : XItem.bound (XItem.ded X t) = some ⟨τ, X⟩))
-    · exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _ h))
-        (XItem.mem_intro_of_bound (bound_of_solvedVar hs))
-
-end Solved
-
 /-! ## Lemma `lem:comp_fail` -/
 
 section Fail

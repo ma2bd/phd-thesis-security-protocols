@@ -118,6 +118,15 @@ theorem conv_of_reflTransGen_sound {E R : Rules S α} (hsound : ∀ p ∈ R, Con
   | refl => exact Relation.EqvGen.refl _
   | tail _ hst ih => exact Relation.EqvGen.trans _ _ _ ih (conv_of_step_sound hsound hst)
 
+/-- **Convertible terms that are reduced are equal**, when `R` proves `E`'s axioms and is
+confluent — the direction of "`R` is a convergent presentation of `E`" that the procedure needs to
+turn an equality constraint its solution satisfies into a *unification* problem. The other
+direction, that a reduction is an `E`-equality, is `conv_of_reflTransGen_sound` above. -/
+theorem eq_of_conv_of_normal {E R : Rules S α} (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) {τ : S.Srt} {s t : Term S α τ} (h : Conv E s t) (hs : Normal R s)
+    (ht : Normal R t) : s = t :=
+  ARS.eq_of_eqvGen_of_normal (hconf τ) hs ht (conv_of_conv_sound hER h)
+
 /-- Nothing rewrites under no rule. -/
 theorem not_step_empty {τ : S.Srt} {a b : Term S α τ} : ¬ Step (∅ : Rules S α) a b := by
   intro h

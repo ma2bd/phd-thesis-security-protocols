@@ -66,6 +66,20 @@ theorem tMulti_eq_zero_of_normal {Δ : XSystem S α ι}
   obtain ⟨i, -, rfl⟩ := Multiset.mem_map.mp hpq
   exact not_not_intro (h it hit q hqit i)
 
+open Classical in
+/-- **And conversely**: the thesis' `t(λ,Σ) = ∅` says every term of the system is `R`-reduced under
+the assignment, which is how the progression lemma reads the first component. -/
+theorem normal_of_tMulti_eq_zero {Δ : XSystem S α ι} (h : tMulti R lv Δ = 0) {it : XItem S α ι}
+    (hit : it ∈ Δ) {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) (i : ι) :
+    Normal R (Val.isubst lv q.2 i) := by
+  by_contra hc
+  have hmem : (⟨q.1, Val.isubst lv q.2 i⟩ : STerm S α) ∈ tMulti R lv Δ := by
+    rw [tMulti, Multiset.mem_filter, valTerms, Multiset.mem_bind]
+    exact ⟨⟨q, Multiset.mem_coe.mpr (List.mem_flatMap.mpr ⟨it, hit, hq⟩),
+      Multiset.mem_map.mpr ⟨i, by simp, rfl⟩⟩, hc⟩
+  rw [h] at hmem
+  exact absurd hmem (Multiset.notMem_zero _)
+
 /-! ## The rules that drop a value -/
 
 /-- **Discard loses the value of the rule it drops**: the equation it records has none. -/

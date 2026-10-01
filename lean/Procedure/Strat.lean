@@ -643,6 +643,15 @@ end Records
 
 /-! ## Constrain -/
 
+/-- **What `Constrain` leaves introduces no more than what it had**: the equation it deletes
+introduced nothing, and the normalisation condition it appends introduces nothing either. -/
+theorem xIntro_constrain_subset {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} :
+    xIntro (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ⊆ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+  intro q hq
+  simp only [xIntro_append, xIntro_cons, xIntro_nil, XItem.intro_norm, XItem.intro_eq,
+    Set.union_empty, Set.empty_union, Set.mem_union] at hq ⊢
+  exact hq
+
 section Constrain
 
 variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
@@ -664,14 +673,9 @@ theorem XSysWF.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
     · simp [xPars, xDed, XItem.par, XItem.dedVar]
   have h2 : XSysWF ((Γ₁ ++ Γ₂) ++ [XItem.norm u]) :=
     h1.snoc (fun p hp => absurd hp (by simp)) (by simp [XItem.ruleVars]) trivial
-  have hsub : xIntro ((Γ₁ ++ Γ₂) ++ [XItem.norm u]) ⊆ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂) := by
-    intro q hq
-    simp only [xIntro_append, xIntro_cons, xIntro_nil, XItem.intro_norm, XItem.intro_eq,
-      Set.union_empty, Set.empty_union, Set.mem_union] at hq ⊢
-    exact hq
   refine (h2.substFo μ).append_records hnd fun p hp hc => ?_
   rw [xIntro_substFo] at hc
-  exact hfresh p hp (hsub hc)
+  exact hfresh p hp (xIntro_constrain_subset hc)
 
 end Constrain
 
