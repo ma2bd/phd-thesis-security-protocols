@@ -2227,20 +2227,43 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `xTotStrat_of_xRule htot hrule` — total stratification *of the rule the constraint's derivation
    used*. So the fix is to weaken those two to take that rule's own condition, and then the phase's
    invariant is the excused form together with whatever says the excused rule is not the one a
-   constraint's derivation reads. Whether that last part holds — whether a constraint can be met,
-   in the middle of the phase, by the very rule `Context-1` has just published — is the question to
-   settle next; the thesis does not ask it, because for it `Σ` is reachable and Proposition 4.28
-   applies to reachable systems without further thought.
+   constraint's derivation reads.
+
+   **And the thesis says exactly that, in the third conclusion of `cor:appl_context`** (and of
+   `cor:appl_relate` and `cor:appl_narrowing`), which is the one part of those corollaries this
+   development had left out: for every constraint `X ⊩ t` of the system the run reaches, if
+   `t ∈ nps(Σ')` then `Xλ' ⊢_{(Φ₁σ')λ'} tλ'`, where `Φ₁ = {(M ⊩ t) ∈ Φ | maxpar(M) ≤ k'}` is carved
+   out of the frame of the system *before* the step — so it excludes the rule `Context-1` has just
+   published. Its proof is two steps, and both have their ingredients here already:
+
+   * every rule the derivation reads has `Mλ'` a **subterm** of `Xλ'`, so `maxpar(M) ≤ ar(X)`
+     (`exists_symb_ctx_of_xDed` for the subterm, and `ar(X)` bounding it is the `levels` field of
+     `XPhaseOk`); and `t ∈ nps(Σ')` gives `X ∈ vnps(Σ')`, hence `X ⪯ M'σ'` — the corollary's
+     *second* conclusion, which is proved (`xPrec_xVnps_step` and its run-level form) — so
+     `ar(X) ≤ maxpar(M')` or `ar(X) ≤ maxar(M')`, both `≤ k'`;
+   * and the new rule itself is excluded because `M'λ'` would then be a subterm of `Xλ'`, which
+     `lem:ordering` contradicts against `X ⪯ M'σ'` and `M' ≠ X`.
+
+   So the question raised above has an answer in the thesis, and the formalisation's gap is exactly
+   the corollaries' third conclusion — a bounded piece, not a new argument.
 
    The rest of `XPhaseOk` travels across a main step by the lemmas already proved
    (`xSysWF_of_derivation`, `xStrat_of_derivation`, `xKindsOk_of_mainStep` for the kinds), so this
    one condition is what stands between `exists_preResolved` and an unconditional Proposition 4.30
    for priority-respecting derivations.
 
-   **The first move is made**: `xRecipeOpen_of_used` and `exists_project_data` now ask for the total
-   stratification of *the rule the derivation used* (`XTotStrat Γ M`) instead of the whole system's,
-   so what the dispatch needs of Proposition 4.28 is explicit and minimal, and
-   `xTotStrat_of_xRule_but` is already there to supply it from the excused form. What still reads
+   **The first two moves are made.** `xRecipeOpen_of_used` and `exists_project_data` now ask for the
+   total stratification of *the rule the derivation used* (`XTotStrat Γ M`) instead of the whole
+   system's, so what the dispatch needs of Proposition 4.28 is explicit and minimal, and
+   `xTotStrat_of_xRule_but` is already there to supply it from the excused form. And the whole
+   `Coalesce` chain is now **relativised to a frame subset** `F`: `exists_eqns_of_rSet_empty_on`
+   reads its hypothesis as `rStar Γ θ λ F Γ` — the thesis' `Rfun*(λ, Φ₀, Ψ₀, t)`, whose frame
+   parameter `rStar` already had — and asks for the two constraints' derivations over `F`;
+   `exists_eqns_replace_recipe`, `exists_xSatBy_eqns_coalesce`, `comp_coalesce` and the dispatch
+   thread `F` and the derivations, the global reading (`F = Φ^S`, the derivations from satisfaction)
+   being the instantiation `exists_syn_strat_of_sat`. So the only thing still missing on this side is
+   the *provider*: the corollaries' third conclusion, which hands the dispatch the restricted
+   derivations. What still reads
    the system-wide condition is the *measure*, in two places: the second component is discharged by
    `sCount_eq_zero_of_totStratSys` (zero on both sides), which under the excused form must become
    the inequality `sCount Δ ≤ sCount Γ` — the general tool for that is `sCount_le_append_map`, which
