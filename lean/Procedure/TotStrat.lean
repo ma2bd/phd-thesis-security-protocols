@@ -90,6 +90,11 @@ which is all the condition reads of it. -/
 def XTotStratBut (Γ : XSystem S α ι) (e : Option ((τ : S.Srt) × Term S α τ)) : Prop :=
   ∀ it ∈ Γ, XItem.knowRecipe it ≠ e → XItem.TotStratOk Γ it
 
+/-- **Fewer items to stratify**: whatever is excused, a system all of whose rules are totally
+stratified satisfies the excused form. -/
+theorem XTotStratSys.but {Γ : XSystem S α ι} {e : Option ((τ : S.Srt) × Term S α τ)}
+    (htot : XTotStratSys Γ) : XTotStratBut Γ e := fun it hit _ => htot it hit
+
 /-- **A totally stratified equation** (Proposition 4.29(i)): every variable the equation does not
 bind has the arity of its constraint below the parameters the two recipes need. Read as the thesis
 reads it — a `∀` over the variables, so an equation between closed recipes qualifies. -/
@@ -412,6 +417,19 @@ theorem xTotStratSys_of_but (hwf : XSysWF Γ) {τ₀ : S.Srt} {M₀ : Term S α 
     | pub w t => exact totStratOk_pub hwf hit
     | _ => exact absurd hc (by simp [XItem.knowRecipe])
   · exact htot it hit hc
+
+/-- **And with nothing excused it is Proposition 4.28 itself.** `XTotStratBut Γ none` constrains
+only the `know` items — `knowRecipe it ≠ none` says `it` *is* one — and a published term's recipe is
+a parameter, which is totally stratified in any well-formed system. So the excused form is the one
+statement the pre-resolution phase has to carry, whether or not a `Context-1` step opened it
+(finding 76). -/
+theorem xTotStratSys_of_but_none (hwf : XSysWF Γ) (htot : XTotStratBut Γ none) :
+    XTotStratSys Γ := by
+  intro it hit
+  cases it with
+  | pub w t => exact totStratOk_pub hwf hit
+  | know M t => exact htot _ hit (by simp [XItem.knowRecipe])
+  | _ => trivial
 
 /-- An environment rule other than the one left out is totally stratified. -/
 theorem xTotStrat_of_xRule_but (hwf : XSysWF Γ) {τ₀ : S.Srt} {M₀ : Term S α τ₀}
