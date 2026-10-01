@@ -102,6 +102,34 @@ theorem xDedSize_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
   simp only [xDedSize_substSo, xDedSize_append, xDedSize_cons, hargs, hhead, hsol]
   omega
 
+/-- **And when its unifier moves nothing, `Project` drops the first measure instead**: the system is
+untouched and the constraint becomes a record of `σ`. -/
+theorem xDedSize_project_nil {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {X : α τ} {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    (hsupp : ∀ p : Sigma α, μ p.1 p.2 = Term.var p.2) :
+    xDedSize (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo ([] : List (Sigma α)) μ)
+      < xDedSize (Γ₁ ++
+          XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+  have hμ : μ = Term.idSubst := by
+    funext υ y
+    exact hsupp ⟨υ, y⟩
+  have hid : xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      = xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂) := by
+    rw [hμ, xSubstFo]
+    exact (List.map_congr_left fun it _ => XItem.substFo_id it).trans (List.map_id _)
+  have hrec : xRecordsFo ([] : List (Sigma α)) μ = ([] : XSystem S α ι) := rfl
+  have hpos : 0 < ∑ i : ι, (Term.app f hf fun k => ts k i).size :=
+    Finset.sum_pos (fun i _ => Term.size_pos _) Finset.univ_nonempty
+  have hone : XItem.dedSize
+      (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)
+      = ∑ i : ι, (Term.app f hf fun k => ts k i).size := rfl
+  have hsol : XItem.dedSize (XItem.solSo X M : XItem S α ι) = 0 := rfl
+  rw [hid, hrec, List.append_nil]
+  simp only [xDedSize_substSo, xDedSize_append, xDedSize_cons, hone, hsol]
+  omega
+
 end Drop
 
 /-! ## The drop `Project` makes
