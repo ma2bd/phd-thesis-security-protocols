@@ -184,7 +184,9 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α 
 /-- **The third conclusion of Corollaries 4.25 to 4.27, its first half**: a constraint is derivable
 from the rules whose recipes need at most `ar(X)` parameters. With the corollary's *second*
 conclusion — which bounds `ar(X)` by `k'` for every variable the run leaves unresolved — this is the
-thesis' `Xλ' ⊢_{(Φ₁σ')λ'} tλ'` but for the exclusion of the rule the step published. -/
+thesis' `Xλ' ⊢_{(Φ₁σ')λ'} tλ'` but for the exclusion of the rule the step published. It is the whole
+of the third conclusion for `cor:appl_relate` and `cor:appl_narrowing`, whose steps publish no
+recipe; `Context-1`'s needs the exclusion too, which is `exists_xDed_restricted_ne`. -/
 theorem exists_xDed_restricted {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotStratSys Λ)
     (hrc : RcOk rc Λ) (hsat : XSatBy E R false rc lv Λ)
     (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
@@ -205,22 +207,30 @@ pre-resolution phase a constraint on a value that is not pre-resolved is derivab
 whose recipes need at most `k` parameters **and are not the one the step published**. The second
 half is the thesis' own argument: the rules the derivation reads are nodes of the constraint's own
 recipe, and Lemma 4.17(5) (`not_mem_subterms_subst_of_xPrec`) says the published recipe is not one
-of those, `X ⪯ M'σ'` holding and `M'` not being `X`. With it, what the dispatch needs of
-Proposition 4.28 is available in the middle of the phase, where total stratification holds only
-with that one rule excused (finding 66). -/
-theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotStratSys Λ)
+of those, `X ⪯ M'σ'` holding and `M'` not being `X`.
+
+What this is *for* is that it asks of Proposition 4.28 only the **excused** form
+(`XTotStratBut Λ (some ⟨τ₀, M₀⟩)`): the derivation is read first over the system's rules as
+written, where nothing is asked of them, then restricted, and only then are the rules it keeps
+shown to be totally stratified — which they are, the excused one being exactly the one the
+restriction has dropped. That is what makes the dispatch available in the middle of a phase opened
+by `Context-1` (finding 66). -/
+theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    (hbut : XTotStratBut Λ (some ⟨τ₀, M₀⟩))
     (hrc : RcOk rc Λ) (hsat : XSatBy E R false rc lv Λ)
     (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
     {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (hit : XItem.ded Y u ∈ Λ)
     (hbound : dedLevel Λ (⟨υ, Y⟩ : Sigma α) ≤ k)
-    {τ₀ : S.Srt} {M₀ : Term S α τ₀} (hprec : XPrec Λ (Term.var Y : Term S α υ) M₀)
+    (hprec : XPrec Λ (Term.var Y : Term S α υ) M₀)
     (hne : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ≠ ⟨υ, Y⟩)
     (hpar₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∈ xPars Λ) :
     ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
       Val.isubst lv w = Val.isubst lv u ∧
       XDed {q : XFact S α ι | (q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k) ∧
         (⟨q.1, q.2.1⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨τ₀, M₀⟩} N w := by
-  obtain ⟨N, w, hN, hw, hded⟩ := exists_xDed_restricted hstrat hrc hsat hlevels hit hbound
+  have hYd : (⟨υ, Y⟩ : Sigma α) ∈ xDed Λ := List.mem_map.mpr ⟨_, hit, rfl⟩
+  -- the derivation as written, over the system's own rules
+  obtain ⟨N, w, hN, hw, hded⟩ := exists_syn_of_xDed hrc (xDed_of_xSatBy hsat hit)
   -- the published recipe is no node of the constraint's own, by Lemma 4.17(5)
   have hout : (⟨τ₀, M₀.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc υ Y).subterms := by
     refine not_mem_subterms_subst_of_xPrec hprec (fun y hy hc => hne y hy ?_) hpar₀ hrc
@@ -229,14 +239,36 @@ theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTo
       exact hc
     · rw [Term.varFinset_var, Finset.mem_singleton] at hp
       subst hp
-      exact hlevels _ (List.mem_map.mpr ⟨_, hit, rfl⟩)
-  refine ⟨N, w, hN, hw, (xDed_restrict_sub (Q := N) hded (Term.self_mem_subterms _)).mono ?_⟩
-  rintro q ⟨hq, hsub⟩
-  refine ⟨hq, fun hc => hout ?_⟩
-  rw [← hN]
-  have h1 := Term.mem_subterms_subst rc hsub
-  rw [hc] at h1
-  exact h1
+      exact hlevels _ hYd
+  -- restrict it by the parameters the recipe allows, then to its own nodes
+  have hle : maxpar Λ N ≤ k := by
+    refine le_trans (maxpar_le_maxpar_subst hrc N) ?_
+    rw [hN]
+    exact le_trans (hlevels _ hYd) hbound
+  have h2 := xDed_restrict_sub (Q := N) (xDed_restrict_maxpar k hded hle)
+    (Term.self_mem_subterms _)
+  refine ⟨N, w, hN, hw, h2.mono ?_⟩
+  rintro q ⟨⟨hqsyn, hqmax⟩, hqsub⟩
+  -- a node of the recipe is not the published one
+  have hqne : (⟨q.1, q.2.1⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨τ₀, M₀⟩ := by
+    intro hc
+    refine hout ?_
+    rw [← hN]
+    have h3 := Term.mem_subterms_subst rc hqsub
+    rw [hc] at h3
+    exact h3
+  -- and the rule it comes from is one the excused form stratifies
+  obtain ⟨it, hit', hfact⟩ := List.mem_map.mp hqsyn
+  refine ⟨⟨⟨it, hit', hbut it hit' ?_, hfact⟩, hqmax⟩, hqne⟩
+  intro hc
+  cases it with
+  | know M t =>
+    rw [XItem.knowRecipe, Option.some.injEq] at hc
+    refine hqne ?_
+    rw [XItem.fact, Option.some.injEq] at hfact
+    rw [← hfact, Term.subst_id]
+    exact hc
+  | _ => exact absurd hc (by simp [XItem.knowRecipe])
 
 /-- **And so the dispatch has its restricted derivations.** With the corollaries' *second*
 conclusion in hand — every variable the run leaves unresolved is `⪯ M₀`, which is what
@@ -245,7 +277,7 @@ conclusion in hand — every variable the run leaves unresolved is `⪯ M₀`, w
 other than the one the step published. The two readings of `X ⪯ M₀` both bound the constraint's
 arity by `k`, by `maxpar M₀` in one case and by `maxar M₀` in the other. -/
 theorem exists_dedF_of_xVnps {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
-    (hwf : XSysWF Λ) (hstrat : XTotStratSys Λ) (hrc : RcOk rc Λ)
+    (hwf : XSysWF Λ) (hbut : XTotStratBut Λ (some ⟨τ₀, M₀⟩)) (hrc : RcOk rc Λ)
     (hsat : XSatBy E R false rc lv Λ)
     (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
     (hprec : ∀ Y ∈ xVnps Λ, Y ∈ M₀.varFinset ∨ dedLevel Λ Y < maxpar Λ M₀)
@@ -277,7 +309,7 @@ theorem exists_dedF_of_xVnps {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M
     · rw [Term.varFinset_var, Finset.mem_singleton] at hp
       subst hp
       exact hcase
-  refine exists_xDed_restricted_ne hstrat hrc hsat hlevels hit hbound hprec' ?_ hpar₀
+  refine exists_xDed_restricted_ne hbut hrc hsat hlevels hit hbound hprec' ?_ hpar₀
   exact fun y hy hc => hwf.not_mem_xDed (hpar₀ y hy) (hc ▸ hYd)
 
 end Restrict
