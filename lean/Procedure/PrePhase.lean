@@ -1272,8 +1272,9 @@ runs of the three, `Discard` removing a rule and so breaking the transfer they r
 theorem exists_prioResolved_seq (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
     (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ XDiscardStar Λ₁ Λ ∧
-      XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ XPreResolved Λ₁ ∧
+      XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
+      XSatBy E R false rc' lv Λ ∧
       (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
@@ -1281,7 +1282,7 @@ theorem exists_prioResolved_seq (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S
     exists_preResolved i₀ Γ rc hinv hrc hsat hempty
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hempty₂, hle₂, hr₂, ht₂⟩ :=
     exists_discarded i₀ Λ₁ rc₁ hinv₁ hpre₁ hrc₁ hsat₁ hempty₁
-  exact ⟨Λ₁, Λ, rc₂, hrun, hdisc, hres, hinv₂, hrc₂, hsat₂, hempty₂,
+  exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hempty₂,
     MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁⟩
 
 end Seq
