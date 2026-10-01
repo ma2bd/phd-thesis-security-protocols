@@ -207,6 +207,26 @@ theorem xLevelsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
     obtain rfl : jt = XItem.solSo X₂ (Term.var X₁) := by simpa using hjt
     exact ⟨rfl, by simp [XItem.dedVar]⟩
 
+
+/-- **And the record it applies is legal at the arities**, read at the same shape: this is
+`xRecordOk_coalesce` with the two constraints' positions written as the rule writes them. It is what
+gives the equations a phase carries their total stratification at the system the step leaves
+(`xTotStratEqn_subst`, finding 69). -/
+theorem xRecordOk_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    XRecordOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      (oneSubst X₂ (Term.var X₁)) := by
+  have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
+  have hassoc : ∀ it : XItem S α ι,
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ it :: Γ₃) : XSystem S α ι)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ it :: Γ₃ := fun it => by simp
+  rw [hassoc (XItem.ded X₂ t)] at hwf
+  rw [hassoc (XItem.ded X₂ t), hassoc (XItem.solSo X₂ (Term.var X₁))] at hlev
+  rw [hassoc (XItem.ded X₂ t), hassoc (XItem.solSo X₂ (Term.var X₁))]
+  exact xRecordOk_coalesce hwf hlev
+
 /-- **A constraint the step leaves is one the old system had, and not the one it resolved.** -/
 theorem mem_xDed_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))

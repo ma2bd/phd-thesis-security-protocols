@@ -617,9 +617,13 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
         (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
       (∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv) ∧
-      ∃ ρ : Subst S α α, ∀ (υ : S.Srt) (u : Val S α ι υ),
-        rStar Δ rc' lv (xFactsStrat Δ) (xSubstSo ρ Ψ) u
-          ⊆ quadSubst ρ Term.idSubst '' rStar Γ rc lv (xFactsStrat Γ) Ψ u := by
+      ∃ Ψ' : XSystem S α ι,
+        (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+          (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ' → (XItem.eqn Zs A B : XItem S α ι) ∈ Δ) ∧
+        (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+          (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ' → XTotStratEqn Δ Zs A B) ∧
+        ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
+          rStar Δ rc' lv (xFactsStrat Δ) Ψ' u = ∅ := by
   subst hdec
   have hitX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
     List.mem_append_right _ (List.mem_cons_self ..)
@@ -650,7 +654,7 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
     (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
   have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
   refine ⟨_, rc', hstep, hrc', hsat', hle, hr, MultiLe.of_le tMulti_le_coalesce, ?_, ?_,
-    ⟨Term.idSubst, ?_, compFo_id lv⟩, oneSubst X₂ (Term.var X₁), hrstar⟩
+    ⟨Term.idSubst, ?_, compFo_id lv⟩, xSubstSo (oneSubst X₂ (Term.var X₁)) Ψ, ?_, ?_, ?_⟩
   · -- the levels are the old ones, and the recipes need no more parameters than before
     intro p hp
     obtain ⟨hpΓ, hpX₂⟩ := mem_xDed_coalesce hwf hp
@@ -672,6 +676,30 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
               (List.mem_append_right _ (List.mem_cons_of_mem _ h)))
   · rw [valImg_id]
     exact ValsIn.of_subset xNps_coalesce
+  · -- the equations the phase carries travel to the system the step leaves
+    intro Zs υ A B hmem
+    obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+    exact eqn_mem_coalesce (List.mem_map.mpr ⟨_, hΨ Zs υ A₁ B₁ hmem₁, rfl⟩)
+  · -- and stay totally stratified, the record being legal at the arities
+    intro Zs υ A B hmem
+    obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+    have hmemΓ := hΨ Zs υ A₁ B₁ hmem₁
+    have hZs : Zs ∈ xBinders (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
+      ⟨υ, A₁, B₁, hmemΓ⟩
+    refine xTotStratEqn_subst (xSysWF_of_step hwf hstep) hlev (xRecordOk_coalesce' hwf)
+      (soAvoids_oneSubst hwf (mem_xDed_of_mem hitX₂) hZs fun q hq => ?_) (fun q hq => ?_)
+      (htoteqn Zs υ A₁ B₁ hmem₁)
+    · rw [Term.varFinset_var, Finset.mem_singleton] at hq
+      subst hq
+      exact fun hc => not_mem_xDed_of_binder hwf hZs hc (mem_xDed_of_mem hitX₁)
+    · by_cases hqZ : q ∈ Zs
+      · exact Or.inr (Or.inr hqZ)
+      · exact (hveqn Zs υ A₁ B₁ hmemΓ q hq hqZ).imp id Or.inl
+  · -- and the quadruples they leave missing are the images of the old ones, so none
+    intro υ u h₀
+    refine Set.subset_eq_empty (hrstar υ u) ?_
+    rw [h₀]
+    exact Set.image_empty _
 
 end Coalesced
 
