@@ -576,11 +576,13 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
         p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) ∨
           p ∈ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
     fun _ _ _ _ hit p hp hZ => mem_pars_or_ded_of_mem_eqn hwf hit hp hZ
-  obtain ⟨-, rc', hrc', hsat', hle, hr, hmaxpar, havoid', hrstar⟩ :=
-    comp_coalesce rfl hne hwf hstrat hrc htot heqn.mem heqn.tot
+  obtain ⟨-, rc', hrc', hsat', hmeas, hmaxpar, havoid', hrstar₀⟩ :=
+    comp_coalesce rfl hne hwf hstrat hrc (e := none) htot.but heqn.mem heqn.tot
     hwfrc hveqn havoid hPclosed hempty hPt hdedt
     (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) (rFinite_all i₀ _ rc lv)
-    (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
+    (fun rc'' => rFinite_all i₀ _ rc'' lv) (fun _ => htot') (xLevelsOk_coalesce hwf) hsat
+  obtain ⟨hle, hr⟩ := hmeas rfl
+  have hrstar := fun (k : ℕ) => hrstar₀ k (fun q hq => absurd hq (by simp))
   have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
   refine ⟨_, rc', hstep, hrc', hsat', hle, hr, MultiLe.of_le tMulti_le_coalesce, ?_, ?_,
     ⟨Term.idSubst, ?_, compFo_id lv⟩, xSubstSo (oneSubst X₂ (Term.var X₁)) Ψ,

@@ -865,7 +865,7 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
     (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
     (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
-    (htotsys : XTotStratSys Γ)
+    {e : Option ((υ : S.Srt) × Term S α υ)} (htotsys : XTotStratBut Γ e)
     (hΨ : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ)
     (htoteqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
@@ -889,7 +889,7 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
     (hfin : RFinite Γ rc lv)
     (hfin' : ∀ rc' : Subst S α α, RFinite (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv)
-    (hstrat' : XTotStratSys (xSubstSo (oneSubst X₂ (Term.var X₁))
+    (hstrat' : e = none → XTotStratSys (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
     (hlev : XLevelsOk Γ (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
@@ -901,16 +901,16 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
           (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) ∧
         XSatBy E R false rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
           (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) ∧
-        MeasLe R (measOf R rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (e = none → MeasLe R (measOf R rc' lv (xSubstSo (oneSubst X₂ (Term.var X₁))
             (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
-          (measOf R rc lv Γ) ∧
-        rFun (xSubstSo (oneSubst X₂ (Term.var X₁))
-            (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv
-          ≤ rFun Γ rc lv ∧
+            (measOf R rc lv Γ) ∧
+          rFun (xSubstSo (oneSubst X₂ (Term.var X₁))
+              (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv
+            ≤ rFun Γ rc lv) ∧
         (∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) ∧
         (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
           (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc' Zs) ∧
-        ∀ (k : ℕ) (υ : S.Srt) (u : Val S α ι υ),
+        ∀ (k : ℕ), (∀ q ∈ e, k < maxpar Γ q.2) → ∀ (υ : S.Srt) (u : Val S α ι υ),
           rStar (xSubstSo (oneSubst X₂ (Term.var X₁))
               (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv
               (xFactsBelow (xSubstSo (oneSubst X₂ (Term.var X₁))
@@ -968,32 +968,35 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₀ →
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
     fun Zs υ A B hit => hΨ Zs υ A B (hΨ₀ Zs υ A B hit)
-  refine ⟨rc', hrcok'', XSatBy.coalesce heq' hsat',
-    measLe_coalesce' hfin (hfin' rc') htotsys hstrat' hlev hcompSo hX₂par hFvars havoid₂ hrc
-      hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp)) heqv hmaxpar hmove hΨ₀Γ, ?_,
-    hmaxpar, havoid', fun k υ u => ?_⟩
-  · refine rFun_le_of_step' (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
+  have hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
+      oneSubst X₂ (Term.var X₁) p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    refine hparsρ p ?_
+    rw [hparsmod]
+    exact hp
+  refine ⟨rc', hrcok'', XSatBy.coalesce heq' hsat', fun he => ⟨?_, ?_⟩,
+    hmaxpar, havoid', fun k hexc υ u => ?_⟩
+  · subst he
+    exact measLe_coalesce' hfin (hfin' rc') (xTotStratSys_of_but_none hwf htotsys)
+      (hstrat' rfl) hlev hcompSo hX₂par hFvars havoid₂ hrc
+      hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp)) heqv hmaxpar hmove hΨ₀Γ
+  · subst he
+    refine rFun_le_of_step' (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
       hlev hfin (hfin' rc') hcompSo (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove havoid₂
       hFvars hrc hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp))
-      (xFactsStrat_coalesce htotsys hparsρ) ?_
+      (xFactsStrat_coalesce (xTotStratSys_of_but_none hwf htotsys) hparsρ) ?_
     intro Zs υ A B hmem
     obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
     rcases List.mem_append.mp hmem₁ with h | h
     · exact eqn_mem_coalesce (List.mem_map.mpr ⟨_, hΨ₀Γ Zs υ A₁ B₁ h, rfl⟩)
     · exact eqn_mem_coalesce (List.mem_map.mpr ⟨_, h, rfl⟩)
   -- and the quadruples the step leaves at those equations are the images of the old ones
-  · have hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
-        oneSubst X₂ (Term.var X₁) p.1 p.2 = Term.var p.2 := by
-      intro p hp
-      refine hparsρ p ?_
-      rw [hparsmod]
-      exact hp
-    refine rStar_le_of_step (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
+  · refine rStar_le_of_step (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
       hlev hcompSo (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove
       (fun Zs υ A B hit => havoid₂ Zs υ A B (hΨ Zs υ A B hit))
       (fun q hq => xTotStrat_of_mem_xFactsStrat hq.1) (fun q hq => hFvars q hq.1) hrc hwfrc
       hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp))
-      (xFactsBelow_subset_substs hlev hparsΓ (xFactsStrat_coalesce htotsys hparsρ)) ?_
+      (xFactsBelow_coalesce_but hwf htotsys hlev hparsΓ hparsρ hexc) ?_
     intro Zs υ A B hmem
     obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
     rcases List.mem_append.mp hmem₁ with h | h
