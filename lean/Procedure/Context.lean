@@ -440,11 +440,13 @@ structure CtxHole (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.S
     maxpar Γ (rc z.1 Y) < maxpar Γ (rc τ₀ X₀) ∨
       (maxpar Γ (rc z.1 Y) ≤ maxpar Γ (rc τ₀ X₀) ∧ (rc z.1 Y).size < (rc τ₀ X₀).size)
   /-- **And filling the hole on both sides gives a derivation again**: this is the derivation the
-  premise is, read at whatever the step puts there. -/
-  fill : ∀ (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ) (Q : Term S α υ)
-    (u : Val S α ι υ), RcOk rc' Γ → XDed (xFacts rc' lv' Γ) (Q.subst rc') u →
-    XDed (xFacts rc' lv' Γ) ((ctxR.subst (oneSubst W Q)).subst rc')
-      (Val.isubst (updSubst lv' h u) ctxV)
+  premise is, read at whatever the step puts there. The facts are any set containing the system's,
+  because `Context-1`'s offered recipe derives the reduct only through the rule that step *adds*
+  (finding 59). -/
+  fill : ∀ (F : Set (XFact S α ι)) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Q : Term S α υ) (u : Val S α ι υ), RcOk rc' Γ → xFacts rc' lv' Γ ⊆ F →
+    XDed F (Q.subst rc') u →
+    XDed F ((ctxR.subst (oneSubst W Q)).subst rc') (Val.isubst (updSubst lv' h u) ctxV)
 
 end Premise
 
@@ -550,7 +552,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
                 exact Finset.mem_singleton_self _⟩))
           refine ⟨Val.isubst (updSubst lv₁ hh u) c.ctxV, ?_, fun i => ?_⟩
           · rw [hX₀eq]
-            exact c.fill rc' lv₁ N u hrc' (hNded rc' lv₁ hrc')
+            exact c.fill _ rc' lv₁ N u hrc' subset_rfl (hNded rc' lv₁ hrc')
           · -- the old value is the same context with the redex, which reduces to the reduct
             have hagree : ∀ z ∈ Val.vars c.ctxV,
                 (updSubst lv hh c.subVal) z.1 z.2 = lv₁ z.1 z.2 := by
@@ -1054,7 +1056,7 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
       · exact Or.inl hlt
       · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hps⟩
   · -- and filling the hole on both sides gives a derivation again
-    intro rc' lv' Q u hrc' hQ
+    intro F rc' lv' Q u hrc' hFsub hQ
     have hQR : (D.subst (updT rcp W (Term.var W))).subst (oneSubst W Q)
         = D.subst (updT rcp W Q) := by
       rw [Term.subst_subst]
@@ -1067,7 +1069,7 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
         refine oneSubst_of_ne _ _ _ fun hc => ?_
         exact hW (hc ▸ hrecvars p ((hDvars p hp).resolve_right hpW) q hq)
     rw [hQR]
-    refine xDed_subst_of_pub (F := xFacts rc' lv' Γ) (rc' := rc') (lv' := updSubst lv' h u)
+    refine xDed_subst_of_pub (F := F) (rc' := rc') (lv' := updSubst lv' h u)
       (ρ := updT rcp W Q) (vs := updSubst vv W fun _ => Term.var h) hDpub fun p hp => ?_
     by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
     · subst hpW
@@ -1081,7 +1083,7 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
         refine congrFun (updSubst_of_ne _ _ _ _ fun hc => ?_) i
         exact hh (hc ▸ hvalvars p hpC q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩))
       rw [hval]
-      exact XDed.fact (mem_xFacts_of_xRule hrc' (hrules p hpC))
+      exact XDed.fact (hFsub (mem_xFacts_of_xRule hrc' (hrules p hpC)))
 
 end Hole
 
