@@ -2638,6 +2638,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    read on the **cut**, as `xFactsBelow_subset_narrowing` already is: a rule of the new system below
    the cut is the image of a rule of the old one below the cut, the excused one being above it.
 
+77. **What the excused form costs, measured.** Finding 76's restructuring was started and the first
+   half is done: `xFactsBelow_subset_of_totStratBut` reads the frame inclusion on the **cut** with
+   one rule excused (a fact below the cut whose preimage is the excused rule would make that rule's
+   recipe need at most `k` parameters, which `hexc` forbids), its three per-rule instances are
+   `xFactsBelow_coalesce_but`/`_imitate_but`/`_project_but`, and the three completeness lemmas
+   `comp_coalesce`/`comp_imitate`/`comp_project` now take `XTotStratBut Γ e` and deliver
+
+   * the step, the solution and the first component of the measure **unconditionally**;
+   * the `Rfun*` inclusion on the cut, on the one hypothesis `∀ q ∈ e, k < maxpar Γ q.2`;
+   * `MeasLe` and `rFun ≤` only when `e = none` — which is finding 67 made precise: the measure's
+     *third* component is read over the whole of `Φ^S`, and a rule Proposition 4.28 excuses may
+     enter it when the step's record makes it totally stratified, so `rFun` may rise. The phase a
+     `Context-1` step opens therefore carries only the first component, which is all its case of
+     `lem:comp_prio` spends.
+
+   What is **not** done, and is the next concrete step: the *dispatch* still reads a constraint's
+   derivation over the whole frame (`xDed_ded_cases`, hence `exists_project_data` asking
+   `XTotStrat Γ M` of the rule `Project` reads). With a rule excused that rule may be the excused
+   one, and the thesis' answer is the one already formalised for the `Coalesce` branch: read the
+   derivation over the **restricted** frame (`exists_xDed_restricted_ne`, finding 66), where
+   `lem:ordering` keeps the published recipe out. So `exists_pre_step_of_app` has to take the
+   restricted derivation as its input instead of `xDed_ded_cases`'s full one, and
+   `exists_imitate_data`/`exists_project_data` have to be read at the sub-recipes of *that*
+   derivation rather than of `σ(X)`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
