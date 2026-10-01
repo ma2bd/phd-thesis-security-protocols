@@ -2247,6 +2247,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    So the question raised above has an answer in the thesis, and the formalisation's gap is exactly
    the corollaries' third conclusion — a bounded piece, not a new argument.
 
+   **It is now proved** (`exists_xDed_restricted`, `exists_xDed_restricted_ne`,
+   `exists_dedF_of_xVnps`), and the order the pieces go in is the point. The derivation is read
+   first over the system's rules **as written**, where nothing is asked of them
+   (`exists_syn_of_xDed`); then restricted twice — by the parameters the constraint's arity allows
+   (`xDed_restrict_maxpar`, which was already in `Procedure/RStar.lean` waiting for this) and to the
+   *nodes* of the constraint's own recipe (`xDed_restrict_sub`, new); then the published recipe is
+   excluded, because a node of the recipe cannot be it (Lemma 4.17(5),
+   `not_mem_subterms_subst_of_xPrec`, with `X ⪯ M₀` from the corollary's second conclusion and
+   `M₀ ≠ X` from `M₀` being a parameter where `X` is a constraint's variable); and only *then* are
+   the rules that survive shown totally stratified — which they are under the **excused** form
+   `XTotStratBut Λ (some ⟨τ₀, M₀⟩)`, the excused rule being exactly the one the restriction dropped.
+   Reading them in the other order is what had forced the system-wide condition.
+
+   The two bounds the second conclusion gives — `ar(X) < maxpar(M₀)` or `X ∈ var(M₀)` — both land on
+   `ar(X) ≤ k`, by `maxpar M₀ ≤ k` in one case and `maxar M₀ ≤ k` (through `dedLevel_le_maxar`) in
+   the other, which is why the thesis asks `k'` to bound both.
+
    The rest of `XPhaseOk` travels across a main step by the lemmas already proved
    (`xSysWF_of_derivation`, `xStrat_of_derivation`, `xKindsOk_of_mainStep` for the kinds), so this
    one condition is what stands between `exists_preResolved` and an unconditional Proposition 4.30
