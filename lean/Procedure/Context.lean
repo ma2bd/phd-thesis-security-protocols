@@ -1115,6 +1115,82 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
 
 end Hole
 
+section Assign
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The assignment a `Context` step extends at the rewrite rule's own variables**: the matcher,
+read as a constant family. The rule's variables being fresh for the system — §4.1's renaming
+convention — the extension is invisible to it, which is what `XSatBy.congr_lv` asks; and on the
+rule's own terms it computes the matched value, which is what both of the block's own conditions are
+read at. -/
+theorem exists_lv_match {Γ : XSystem S α ι} (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (σ : Subst S α α) (V : Finset (Sigma α)) (hV : ∀ p ∈ V, p ∉ xVars Γ) :
+    ∃ lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      (∀ p ∈ xVars Γ, lv₁ p.1 p.2 = lv p.1 p.2) ∧
+      (∀ p ∈ V, lv₁ p.1 p.2 = fun _ => σ p.1 p.2) ∧
+      ∀ {τ : S.Srt} (m : Term S α τ), ↑m.varFinset ⊆ (V : Set (Sigma α)) →
+        Val.isubst lv₁ (fun _ => m : Val S α ι τ) = fun _ => m.subst σ := by
+  classical
+  have key : ∀ (τ : S.Srt) (z : α τ),
+      (fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ V then (fun _ => σ τ z) else lv τ z : ∀ τ : S.Srt,
+          α τ → Val S α ι τ) τ z
+        = if (⟨τ, z⟩ : Sigma α) ∈ V then (fun _ => σ τ z) else lv τ z := fun _ _ => rfl
+  refine ⟨fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ V then (fun _ => σ τ z) else lv τ z,
+    fun p hp => ?_, fun p hp => ?_, fun m hm => ?_⟩
+  · rw [key]
+    split_ifs with h
+    · exact absurd hp (hV p h)
+    · rfl
+  · rw [key]
+    split_ifs with h
+    · rfl
+    · exact absurd hp h
+  · funext i
+    rw [Val.isubst]
+    refine Term.subst_congr fun p hp => ?_
+    split_ifs with h
+    · rfl
+    · exact absurd (hm hp) h
+
+/-- **The recipes a `Context` step gives its fresh second-order variables**: at a hole, the public
+context the hole's matched value is computed by, read over the rules' own recipes and then through
+the assignment. The fresh variables not being parameters, the extension keeps the assignment
+well formed — and the contexts being over the *rules'* variables, what it puts there is already
+closed under it, which is the form a fresh constraint's condition is read in. -/
+theorem exists_rc_match {Γ : XSystem S α ι} {rc : Subst S α α} (hrc : RcOk rc Γ)
+    (W : Finset (Sigma α)) (hW : ∀ p ∈ W, p ∉ xPars Γ) (Q : ∀ p : Sigma α, Term S α p.1)
+    (hQ : ∀ p ∈ W, ∀ z ∈ (Q p).varFinset, z ∉ W) :
+    ∃ rc' : Subst S α α, RcOk rc' Γ ∧ (∀ p : Sigma α, p ∉ W → rc' p.1 p.2 = rc p.1 p.2) ∧
+      ∀ p ∈ W, rc' p.1 p.2 = (Q p).subst rc' := by
+  classical
+  have key : ∀ (τ : S.Srt) (z : α τ),
+      (fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ W then (Q ⟨τ, z⟩).subst rc else rc τ z :
+          Subst S α α) τ z
+        = if (⟨τ, z⟩ : Sigma α) ∈ W then (Q ⟨τ, z⟩).subst rc else rc τ z := fun _ _ => rfl
+  refine ⟨fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ W then (Q ⟨τ, z⟩).subst rc else rc τ z,
+    fun p hp => ?_, fun p hp => ?_, fun p hp => ?_⟩
+  · rw [key]
+    split_ifs with h
+    · exact absurd hp (hW p h)
+    · exact hrc p hp
+  · rw [key]
+    split_ifs with h
+    · exact absurd h hp
+    · rfl
+  · have heq : (Q p).subst rc = (Q p).subst
+        (fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ W then (Q ⟨τ, z⟩).subst rc else rc τ z) :=
+      Term.subst_congr fun z hz => by
+        split_ifs with h
+        · exact absurd h (hQ p hp z hz)
+        · rfl
+    rw [key]
+    split_ifs with h
+    · exact heq
+    · exact absurd hp h
+
+end Assign
+
 section Reduced
 
 variable [DecidableEq (Sigma α)] {R : Rules S α}
