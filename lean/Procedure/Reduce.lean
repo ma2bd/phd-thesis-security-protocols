@@ -1222,6 +1222,56 @@ theorem xFactsStrat_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v 
   · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
     simp [XItem.fact]
 
+/-- **And `Narrowing`'s**, on the restricted frame. The replacement rewrites the values, so a rule
+whose value holds the redex is *not* the image of the rule it came from — the thesis' `Φ₀`, which
+its `Φ₁` takes out by hand. Here the cut at `k` does it: a rule of `Φ₀` is totally stratified, so
+it needs more parameters than Corollary 4.27 allows what the step leaves unresolved, and the
+hypothesis `hk` is exactly that reading. Below the cut nothing is replaced, and the inclusion is
+the one `lem:rfun` asks for. -/
+theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+    {μ : Subst S α α} {xs : List (Sigma α)} {k : ℕ}
+    (hstrat : XTotStratSys Γ) (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
+    (hk : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+      (∃ i : ι, (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ :
+        (υ : S.Srt) × Term S α υ) ∈ (t i).subterms) → k < maxpar Γ M) :
+    xFactsBelow (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) k
+      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat Γ) := by
+  rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk⟩
+  rw [maxpar_congr_levels (xLevelsOk_narrowing hnar)] at hqk
+  rcases List.mem_append.mp hjt with hjt' | hjt'
+  · obtain ⟨it'', hit'', rfl⟩ := List.mem_map.mp hjt'
+    rcases List.mem_append.mp hit'' with h | h
+    · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar h
+      -- below the cut the replacement found nothing, so the value is the one it was
+      have key : ∀ {τ : S.Srt} (M : Term S α τ) (t t' : Val S α ι τ), XRule Γ M t →
+          (∀ i, SynReplaces ρ₀ (t i) (t' i)) → maxpar Γ M ≤ k → t' = t := by
+        intro τ M t t' hrule hr hle
+        refine funext fun i => eq_of_synReplaces (hr i) fun hc => ?_
+        have hlt := hk τ M t hrule ⟨i, hc⟩
+        omega
+      cases hnarrow with
+      | @pub τ w t t' hr =>
+        have hqe : q = ⟨τ, Term.var w, Val.isubst (diag μ) t'⟩ := by
+          simpa [XItem.substFo, XItem.fact] using hfact.symm
+        have ht : t' = t :=
+          key (Term.var w) t t' (Or.inl ⟨w, rfl, hit⟩) hr (by rw [hqe] at hqk; simpa using hqk)
+        refine ⟨⟨τ, Term.var w, t⟩, ⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, ?_⟩
+        rw [hqe, ht]
+        simp
+      | @know τ M t t' hr =>
+        have hqe : q = ⟨τ, M, Val.isubst (diag μ) t'⟩ := by
+          simpa [XItem.substFo, XItem.fact] using hfact.symm
+        have ht : t' = t :=
+          key M t t' (Or.inr hit) hr (by rw [hqe] at hqk; simpa using hqk)
+        refine ⟨⟨τ, M, t⟩, ⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, ?_⟩
+        rw [hqe, ht]
+        simp
+      | _ => exact absurd hfact (by simp [XItem.substFo, XItem.fact])
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h
+      exact absurd hfact (by simp [XItem.substFo, XItem.fact])
+  · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hjt'
+    exact absurd hfact (by simp [XItem.fact])
+
 end FactsStrat
 
 /-! ## The witness a `Narrowing` step gives -/
