@@ -81,6 +81,78 @@ def XFresh (Γ : XSystem S α ι) : Prop :=
 
 end Resolved
 
+/-! ## Pre-resolvedness as a `Pairwise` -/
+
+section Pairwise
+
+variable [DecidableEq (Sigma α)]
+
+/-- Two members of a list at distinct positions are a two-element sublist of it, and conversely:
+the form `XPreResolved`'s second field takes and the form `List.Pairwise` takes. -/
+theorem sublist_pair_iff {β : Type} {l : List β} {a b : β} :
+    List.Sublist [a, b] l ↔ ∃ A B C : List β, l = A ++ a :: (B ++ b :: C) := by
+  constructor
+  · intro h
+    induction l with
+    | nil => exact absurd h (by simp)
+    | cons x l ih =>
+      rcases List.sublist_cons_iff.mp h with h' | ⟨t, ht, h'⟩
+      · obtain ⟨A, B, C, hdec⟩ := ih h'
+        exact ⟨x :: A, B, C, by rw [hdec]; simp⟩
+      · obtain ⟨rfl, rfl⟩ : a = x ∧ t = [b] := by
+          refine ⟨?_, ?_⟩
+          · exact (by simpa using congrArg List.head? ht.symm : x = a).symm
+          · simpa using congrArg List.tail ht.symm
+        obtain ⟨B, C, hdec⟩ := List.append_of_mem (List.singleton_sublist.mp h')
+        exact ⟨[], B, C, by rw [hdec]; simp⟩
+  · rintro ⟨A, B, C, rfl⟩
+    refine List.Sublist.trans ?_ (List.sublist_append_right A (a :: (B ++ b :: C)))
+    refine List.cons_sublist_cons.mpr ?_
+    exact List.singleton_sublist.mpr (List.mem_append_right _ (List.mem_cons_self ..))
+
+/-- **Pre-resolvedness, read as a `Pairwise`**: `List.Pairwise`'s API — in particular
+`List.pairwise_append` — is what makes a rule's preservation of it a short argument. -/
+theorem xPreResolved_iff_pairwise {Γ : XSystem S α ι} :
+    XPreResolved Γ ↔ (∀ it ∈ Γ, XItem.VarRhs it) ∧
+      Γ.Pairwise fun it it' => Disjoint (XItem.covered it) (XItem.covered it') := by
+  constructor
+  · intro h
+    refine ⟨h.varRhs, List.pairwise_iff_forall_sublist.mpr fun hsub => ?_⟩
+    obtain ⟨A, B, C, hdec⟩ := sublist_pair_iff.mp hsub
+    exact h.disj A B C _ _ hdec
+  · rintro ⟨hvar, hpw⟩
+    exact ⟨hvar, fun A B C it it' hdec =>
+      List.pairwise_iff_forall_sublist.mp hpw (sublist_pair_iff.mpr ⟨A, B, C, hdec⟩)⟩
+
+/-- **A block of constraints asking for fresh, pairwise distinct variables keeps a system
+pre-resolved.** This is what the two `Context` rules need of the system they build, before the
+unifier: the constraints they insert ask for the decomposition's variable holes, distinct because
+the decomposition lists each hole once and fresh by §4.1's renaming convention. -/
+theorem xPreResolved_insert {Γ₁ Γ₂ Δ : XSystem S α ι} (hpre : XPreResolved (Γ₁ ++ Γ₂))
+    (hvarΔ : ∀ it ∈ Δ, XItem.VarRhs it)
+    (hpwΔ : Δ.Pairwise fun it it' => Disjoint (XItem.covered it) (XItem.covered it'))
+    (hdisj : ∀ it ∈ Δ, ∀ jt ∈ Γ₁ ++ Γ₂, Disjoint (XItem.covered it) (XItem.covered jt)) :
+    XPreResolved (Γ₁ ++ Δ ++ Γ₂) := by
+  rw [xPreResolved_iff_pairwise] at hpre
+  obtain ⟨hvar, hpw⟩ := hpre
+  rw [List.pairwise_append] at hpw
+  obtain ⟨hpw₁, hpw₂, hcross⟩ := hpw
+  rw [xPreResolved_iff_pairwise, List.append_assoc, List.pairwise_append,
+    List.pairwise_append]
+  refine ⟨fun it hit => ?_, hpw₁, ⟨hpwΔ, hpw₂, fun a ha b hb => ?_⟩, fun a ha b hb => ?_⟩
+  · rcases List.mem_append.mp hit with hit | hit
+    · exact hvar it (List.mem_append_left _ hit)
+    · rcases List.mem_append.mp hit with hit | hit
+      · exact hvarΔ it hit
+      · exact hvar it (List.mem_append_right _ hit)
+  · exact hdisj a ha b (List.mem_append_right _ hb)
+  · rcases List.mem_append.mp hb with hb | hb
+    · exact (hdisj b hb a (List.mem_append_left _ ha)).symm
+    · exact hcross a ha b hb
+
+end Pairwise
+
+
 /-! ## Lemma 4.8: pre-resolved is saturated
 
 A system is pre-resolved exactly when no pre-resolution rule applies to it. The second half reads

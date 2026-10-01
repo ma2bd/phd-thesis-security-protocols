@@ -1862,6 +1862,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    extended at the `Yᵢ` — invisible to the old system (`XSatBy.congr_rc`), and what makes `hys`,
    the fresh constraints' own condition, provable at the same time.
 
+   **The fix is in, end to end**: `CtxHole.fill` reads any fact set containing the system's,
+   `exists_xSatBy_of_constraints_reduces` and `exists_xSatBy_context` take the system the facts are
+   read in (`Γf`) and conclude with the old items' conditions read there, `comp_context₁`/`₂` take
+   the new system satisfied before the unifier, and `XSatBy.of_runs_insert` glues the two halves —
+   the old items' conditions and the block's — into it, which is the definition unfolded plus
+   "a longer prefix publishes at least as much". The reduct is passed **symbolically** (`uv`, a value
+   over the rule's own variables) so that the offered recipe's derivation of it holds under any
+   assignment, which is what the value solver quantifies over. What remains for case 3(b) is the
+   wiring: the ~30 step premises from the hole data, and the invariants of the system the step builds
+   (`xSysWF_context₁`, `xStrat_context₁`, `xTotStratSys_context₁` are there; pre-resolvedness is now
+   `xPreResolved_insert`, read through `xPreResolved_iff_pairwise` — pre-resolvedness as a
+   `List.Pairwise`, which is the form that makes a rule's preservation of it a three-line argument
+   and which the development had been doing without).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
