@@ -80,8 +80,6 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
-      ∀ i : ι, Normal R (Val.isubst lv t i))
     (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ y : α υ, t ≠ fun _ => Term.var y)
     (hne : tMulti R lv Γ ≠ 0) :
@@ -113,7 +111,9 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
     obtain ⟨X₀, hit⟩ := hded
     obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
       exists_context_step i₀ hsub hterm hRvar hfresh hconst hwf hstrat hres htot hsig hrc hlevel
-        hsat hRE hsep hsolnorm hrulesnv hit hnn hminw hsame
+        hsat hRE hsep
+        (fun υ y t hit' i => normal_of_mem_solFo hsat hnps
+          (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i) hrulesnv hit hnn hminw hsame
     exact ⟨Δ, rc', lv', Or.inr hstep, hrc', hsat', hlt⟩
   · -- a variable no constraint asks for: normalise its value, the system not moving
     have hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
@@ -179,8 +179,6 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
       ∀ i, Normal R (Val.isubst lv t i))
     (hsig : XSigmaOk Γ)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
-      ∀ i : ι, Normal R (Val.isubst lv t i))
     (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ y : α υ, t ≠ fun _ => Term.var y)
     (hnotres : ¬ XResolved E R Γ) :
@@ -200,7 +198,7 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
     exact ⟨Δ, rc, lv, Or.inr hstep, hrc', hsat', hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     exact exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres htot
-      hsig hrc hnps hlevel hsat hsep hconst hsolnorm hrulesnv hz
+      hsig hrc hnps hlevel hsat hsep hconst hrulesnv hz
 
 end Cases
 
