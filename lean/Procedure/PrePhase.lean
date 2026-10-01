@@ -622,6 +622,44 @@ theorem exists_pre_step_below (i₀ : ι) {Γ : XSystem S α ι} {τ₀ : S.Srt}
 
 end Dispatch
 
+section Invariant
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+
+/-- **What the three lemmas ask of the system and of the assignment**, gathered: this is the
+invariant the pre-resolution phase carries. Four of the five conditions are about the system alone
+and two are about the pair — the arity bound on the recipes and their avoidance of the equations'
+bound variables, which the thesis never states because its `θ, λ ⊨ Σ` is a solution of a *reachable*
+system. -/
+structure XPhaseOk (Γ : XSystem S α ι) (rc : Subst S α α) : Prop where
+  /-- The system is well formed, which is §4.3's stratification invariant. -/
+  wf : XSysWF Γ
+  /-- And stratified in the sense of Proposition 4.19. -/
+  strat : XStrat Γ
+  /-- Its environment rules are totally stratified (Proposition 4.28). -/
+  tot : XTotStratSys Γ
+  /-- And so are its equations (Proposition 4.29). -/
+  toteqn : XTotStratEqns Γ
+  /-- §4.1's kinds of variable are separated (finding 53). -/
+  sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
+  /-- Each recipe needs no more parameters than its constraint's arity. -/
+  levels : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p
+  /-- And none of them mentions an equation's bound variables. -/
+  avoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+    (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs
+
+/-- **A pre-resolution step keeps all of it.** -/
+theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
+    {rc rc' : Subst S α α} (h : XPhaseOk Γ rc) (hstep : XStep Γ (some Δ))
+    (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
+    (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOk Δ rc' :=
+  ⟨xSysWF_of_step h.wf hstep, xStrat_of_step h.wf h.strat hstep,
+    xTotStratSys_of_step h.wf (xSysWF_of_step h.wf hstep) h.strat hstep h.tot,
+    xTotStratEqns_of_step h.wf h.strat hstep h.toteqn, sep_of_step hstep h.sep, hlevels, havoids⟩
+
+end Invariant
+
 section Phase
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] {E R : Rules S α}
@@ -630,20 +668,20 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] {E R : Ru
 /-- **The pre-resolution phase.** From a step for every system that is not pre-resolved — the
 dispatch of the three lemmas — a run to a pre-resolved system, with a solution and the measure not
 raised. The assignment of values does not move: none of the three rules touches it. -/
-theorem exists_preResolved_of_steps {Inv : XSystem S α ι → Prop}
-    (hstep : ∀ (Γ : XSystem S α ι) (rc : Subst S α α), Inv Γ → RcOk rc Γ →
+theorem exists_preResolved_of_steps {Inv : XSystem S α ι → Subst S α α → Prop}
+    (hstep : ∀ (Γ : XSystem S α ι) (rc : Subst S α α), Inv Γ rc → RcOk rc Γ →
       XSatBy E R false rc lv Γ → ¬ XPreResolved Γ →
-      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Inv Δ ∧ RcOk rc' Δ ∧
+      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Inv Δ rc' ∧ RcOk rc' Δ ∧
         XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
         rFun Δ rc' lv ≤ rFun Γ rc lv)
-    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : Inv Γ) (hrc : RcOk rc Γ)
+    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : Inv Γ rc) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ Inv Λ ∧
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ Inv Λ rc' ∧
       RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv := by
   refine wellFounded_preMeas.induction
-    (C := fun Θ => ∀ rc₀ : Subst S α α, Inv Θ → RcOk rc₀ Θ → XSatBy E R false rc₀ lv Θ →
-      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ XPreResolved Λ ∧ Inv Λ ∧
+    (C := fun Θ => ∀ rc₀ : Subst S α α, Inv Θ rc₀ → RcOk rc₀ Θ → XSatBy E R false rc₀ lv Θ →
+      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ XPreResolved Λ ∧ Inv Λ rc' ∧
         RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
         MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧ rFun Λ rc' lv ≤ rFun Θ rc₀ lv)
     Γ ?_ rc hinv hrc hsat
@@ -655,6 +693,35 @@ theorem exists_preResolved_of_steps {Inv : XSystem S α ι → Prop}
     ih Δ (preMeas_lt_of_xStep hstepΔ) rc₁ hinvΔ hrcΔ hsatΔ
   exact ⟨Λ, rc₂, XPreStar.head hstepΔ hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ, MeasLe.trans hleΛ hleΔ,
     le_trans hrΛ hrΔ⟩
+
+/-- **The pre-resolution phase, with nothing left as a hypothesis but the solution**: a satisfied
+system with the invariant reaches a pre-resolved one by a run of the pre-resolution rules, keeping
+a solution, the invariant, and the measure. This is `lem:comp_prio`'s second half, discharged. -/
+theorem exists_preResolved [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ XPhaseOk Λ rc' ∧
+      RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv := by
+  -- the sets stay empty along the run, the third component's inequality being pointwise
+  have hstep : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α),
+      (XPhaseOk Θ rc₀ ∧ ∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) → RcOk rc₀ Θ →
+      XSatBy E R false rc₀ lv Θ → ¬ XPreResolved Θ →
+      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α), XStep Θ (some Δ) ∧
+        (XPhaseOk Δ rc₁ ∧ ∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅) ∧ RcOk rc₁ Δ ∧
+        XSatBy E R false rc₁ lv Δ ∧ MeasLe R (measOf R rc₁ lv Δ) (measOf R rc₀ lv Θ) ∧
+        rFun Δ rc₁ lv ≤ rFun Θ rc₀ lv := by
+    intro Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
+    obtain ⟨hokΘ, hemptyΘ⟩ := hinvΘ
+    obtain ⟨Δ, rc₁, hstepΔ, hrc₁, hsat₁, hle, hr, hlevels, havoids, -⟩ :=
+      exists_pre_step_of_rSet_empty i₀ hokΘ.wf hokΘ.strat hokΘ.tot hokΘ.toteqn hrcΘ hsatΘ
+        hokΘ.sep hokΘ.levels hokΘ.avoids hemptyΘ hpre
+    refine ⟨Δ, rc₁, hstepΔ, ⟨hokΘ.step hstepΔ hlevels havoids, fun q => ?_⟩, hrc₁, hsat₁, hle, hr⟩
+    exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv) (rFinite_all i₀ Δ rc₁ lv) hr
+      (hemptyΘ q)
+  obtain ⟨Λ, rc', hrun, hpreΛ, ⟨hokΛ, -⟩, hrcΛ, hsatΛ, hle, hr⟩ :=
+    exists_preResolved_of_steps hstep Γ rc ⟨hinv, hempty⟩ hrc hsat
+  exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hle, hr⟩
 
 end Phase
 
