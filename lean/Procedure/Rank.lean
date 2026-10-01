@@ -33,7 +33,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
 /-- **Lemma 4.20's second half.** -/
 theorem covering_lt_of_uses (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    {τ : S.Srt} {P : Term S α τ} {w : Val S α ι τ}
+    {τ υ : S.Srt} {P : Term S α τ} {w : Val S α ι υ}
     (hused : ∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
       q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ x ∈ Val.vars q.2.2 ∧
         (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms) :

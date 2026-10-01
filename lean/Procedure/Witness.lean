@@ -76,13 +76,12 @@ theorem mem_xFacts_of_xRule (hrc : RcOk rc Γ) {τ : S.Srt} {M : Term S α τ} {
 /-- **A public context over facts of the system derives**: this is the reading of
 `exists_pub_ctx_of_xDed` in the other direction, and the clause the `Context` rules' premise carries
 as `fill` — the derivation read again at whatever the step puts at the hole. -/
-theorem xDed_subst_of_pub [Kinds S] [DecidableEq (Sigma α)] {rc' : Subst S α α}
-    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {ρ : Subst S α α}
+theorem xDed_subst_of_pub [Kinds S] [DecidableEq (Sigma α)] {F : Set (XFact S α ι)}
+    {rc' : Subst S α α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {ρ : Subst S α α}
     {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} :
     ∀ {τ : S.Srt} {D : Term S α τ}, PubTerm D →
-      (∀ p ∈ D.varFinset, XDed (xFacts rc' lv' Γ) ((ρ p.1 p.2).subst rc')
-        (Val.isubst lv' (vs p.1 p.2))) →
-      XDed (xFacts rc' lv' Γ) ((D.subst ρ).subst rc') (Val.isubst lv' (dsubst vs D))
+      (∀ p ∈ D.varFinset, XDed F ((ρ p.1 p.2).subst rc') (Val.isubst lv' (vs p.1 p.2))) →
+      XDed F ((D.subst ρ).subst rc') (Val.isubst lv' (dsubst vs D))
   | _, .var x, _, hall => by
     refine hall ⟨_, x⟩ ?_
     rw [Term.varFinset_var]

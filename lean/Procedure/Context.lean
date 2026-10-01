@@ -779,6 +779,27 @@ the reduction happens and `Narrowing`, not `Context`, would be the rule. -/
 
 section Abstract
 
+/-- **A public term stays public under a substitution that is public at its own variables.** The
+global form (`Specification.PubTerm.subst`) asks publicness everywhere, which a context over the
+system's recipes cannot give: off its own variables the assignment is arbitrary. -/
+theorem pubTerm_subst_of_vars [Kinds S] [DecidableEq (Sigma α)] {σ : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, PubTerm t →
+      (∀ p ∈ t.varFinset, PubTerm (σ p.1 p.2)) → PubTerm (t.subst σ)
+  | _, .var x, _, hσ => by
+    refine hσ ⟨_, x⟩ ?_
+    rw [Term.varFinset_var]
+    exact Finset.mem_singleton_self _
+  | _, .app f hf ts, ht, hσ => by
+    rw [Term.subst_app]
+    intro g hg
+    cases hg with
+    | head _ => exact ht _ (Occurs.head hf ts)
+    | arg _ i hi =>
+      refine pubTerm_subst_of_vars (fun g' hg' => ht g' (Occurs.arg ts i hg')) (fun p hp => ?_) _ hi
+      refine hσ p ?_
+      rw [Term.varFinset_app]
+      exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
+
 /-- A replacement by a public target keeps a public term public. -/
 theorem pubTerm_of_replaces [Kinds S] {E : Rules S α} {ρ : ElemRepl S α}
     (htarget : PubTerm ρ.target)
@@ -850,6 +871,207 @@ theorem subst_oneSubst_of_synReplaces {f : S.Op}
     exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hc⟩
 
 end Abstract
+
+section Hole
+
+variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The `Context` rules' premise, built from the constraint's derivation.** The hole is opened by
+replacing the sub-context the step fires at by a fresh variable throughout — `W` on the recipe side,
+`h` on the value side — and every clause the premise carries is then a computation on that
+replacement, except the ranking, which is Lemma 4.20's second half at the rules the context stands
+over (`covering_lt_of_uses`), and the derivation clause, which is the context read as a derivation
+again (`xDed_subst_of_pub`). -/
+theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {f : S.Op}
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {C : Term S α τ₀}
+    {rcp : Subst S α α} {vv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hC : PubTerm C) (hCrec : (C.subst rcp).subst rc = rc τ₀ X₀)
+    (hCval : Val.isubst lv (dsubst vv C) = lv τ₀ x₀)
+    (hrules : ∀ p ∈ C.varFinset, XRule Γ (rcp p.1 p.2) (vv p.1 p.2))
+    {W h : α (S.resSort f)} (hW : (⟨S.resSort f, W⟩ : Sigma α) ∉ xVars Γ)
+    (hWC : (⟨S.resSort f, W⟩ : Sigma α) ∉ C.varFinset)
+    (hh : (⟨S.resSort f, h⟩ : Sigma α) ∉ xVars Γ) :
+    ∃ c : CtxHole Γ rc lv X₀ x₀ W h,
+      c.sub = (Term.app f rfl Cs).subst rcp ∧
+        c.subVal = Val.isubst lv (dsubst vv (Term.app f rfl Cs)) := by
+  classical
+  -- the abstraction of the sub-context at `W`, and its inverse
+  obtain ⟨D, hD⟩ := Replaces.total (E := (∅ : Rules S α)) (ElemRepl.mk f Cs (Term.var W)) C
+  have hDC : D.subst (oneSubst W (Term.app f rfl Cs)) = C :=
+    subst_oneSubst_of_synReplaces hD hWC
+  have hDpub : PubTerm D := pubTerm_of_replaces (pubTerm_var W) hD hC
+  have hDvars : ∀ p ∈ D.varFinset, p ∈ C.varFinset ∨ p = (⟨S.resSort f, W⟩ : Sigma α) := by
+    intro p hp
+    rcases varFinset_of_replaces hD p hp with hc | hc
+    · exact Or.inl hc
+    · rw [Term.varFinset_var, Finset.mem_singleton] at hc
+      exact Or.inr hc
+  -- the rules' recipes and values live on the system's own variables
+  have hrecvars : ∀ p ∈ C.varFinset, ∀ q ∈ (rcp p.1 p.2).varFinset, q ∈ xVars Γ := by
+    intro p hp q hq
+    rcases (hwf.xRecipeOpen_of_xRule (hrules p hp)).2 (Finset.mem_coe.mpr hq) with hc | hc
+    · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hc))
+    · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))
+  have hvalvars : ∀ p ∈ C.varFinset, ∀ q ∈ Val.vars (vv p.1 p.2), q ∈ xVars Γ := by
+    intro p hp q hq
+    rcases hrules p hp with ⟨w, -, hit⟩ | hit
+    · exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit hq)
+    · exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit hq)
+  -- the recipe side, with the hole filled again
+  have hkeyR : (D.subst (updT rcp W (Term.var W))).subst
+      (oneSubst W ((Term.app f rfl Cs).subst rcp)) = C.subst rcp := by
+    rw [Term.subst_subst, ← hDC, Term.subst_subst]
+    refine Term.subst_congr fun p hp => ?_
+    by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
+    · subst hpW
+      rw [updT_self, oneSubst_self, Term.subst_var, oneSubst_self]
+    · rw [updT_of_ne _ _ _ _ hpW, oneSubst_of_ne _ _ _ hpW, Term.subst_var]
+      refine Term.subst_eq_self_of_eq_var fun q hq => ?_
+      refine oneSubst_of_ne _ _ _ fun hc => ?_
+      exact hW (hc ▸ hrecvars p ((hDvars p hp).resolve_right hpW) q hq)
+  -- and the value side
+  have hkeyV : ∀ i : ι,
+      (dsubst (updSubst vv W (fun _ => Term.var h)) D i).subst
+          (fun ν z => updSubst lv h (Val.isubst lv (dsubst vv (Term.app f rfl Cs))) ν z i)
+        = (dsubst vv C i).subst fun ν z => lv ν z i := by
+    intro i
+    rw [dsubst, dsubst, Term.subst_subst, ← hDC, Term.subst_subst, Term.subst_subst]
+    refine Term.subst_congr fun p hp => ?_
+    by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
+    · subst hpW
+      rw [updSubst_self, oneSubst_self]
+      change (Term.var h).subst _ = _
+      rw [Term.subst_var, updSubst_self, Val.isubst, dsubst, Term.subst_subst]
+    · rw [updSubst_of_ne _ _ _ _ hpW, oneSubst_of_ne _ _ _ hpW, Term.subst_var]
+      refine Term.subst_congr fun q hq => ?_
+      refine congrFun (updSubst_of_ne lv h
+        (Val.isubst lv (dsubst vv (Term.app f rfl Cs))) q.2 fun hc => ?_) i
+      refine hh (hc ▸ hvalvars p ((hDvars p hp).resolve_right hpW) q ?_)
+      exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩
+  refine ⟨{ ctxR := D.subst (updT rcp W (Term.var W))
+            ctxV := dsubst (updSubst vv W (fun _ => Term.var h)) D
+            sub := (Term.app f rfl Cs).subst rcp
+            subVal := Val.isubst lv (dsubst vv (Term.app f rfl Cs))
+            readR := by rw [hkeyR, hCrec]
+            legR := ?_
+            shapeR := ?_
+            readV := ?_
+            varsV := ?_
+            rankV := ?_
+            fill := ?_ }, rfl, rfl⟩
+  · -- the recipe side is legal, the hole included
+    refine ⟨pubTerm_subst_of_vars hDpub fun p hp => ?_, fun q hq => ?_⟩
+    · by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
+      · subst hpW
+        rw [updT_self]
+        exact pubTerm_var W
+      · rw [updT_of_ne _ _ _ _ hpW]
+        exact (hwf.xRecipeOpen_of_xRule (hrules p ((hDvars p hp).resolve_right hpW))).1
+    · rw [Finset.mem_coe, Term.varFinset_subst] at hq
+      obtain ⟨p, hp, hqp⟩ := Finset.mem_biUnion.mp hq
+      by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
+      · subst hpW
+        rw [updT_self, Term.varFinset_var, Finset.mem_singleton] at hqp
+        exact Set.mem_insert_iff.mpr (Or.inl hqp)
+      · rw [updT_of_ne _ _ _ _ hpW] at hqp
+        refine Set.mem_insert_iff.mpr (Or.inr ?_)
+        exact (hwf.xRecipeOpen_of_xRule
+          (hrules p ((hDvars p hp).resolve_right hpW))).2 (Finset.mem_coe.mpr hqp)
+  · -- a variable right-hand side is a parameter, the rule's recipe being one
+    intro y hy
+    rw [hkeyR] at hy
+    obtain ⟨z, hCz, hrz⟩ := eq_var_of_subst_eq_var hy
+    have hzC : (⟨τ₀, z⟩ : Sigma α) ∈ C.varFinset := by
+      rw [hCz, Term.varFinset_var]
+      exact Finset.mem_singleton_self _
+    exact (xRuleOk_of_xRule hstrat (hrules ⟨τ₀, z⟩ hzC)).1 y hrz
+  · -- the value side reads as the constraint's value
+    funext i
+    rw [Val.isubst, hkeyV i, isubst_var]
+    exact congrFun hCval i
+  · -- its variables are the rules' values' and the hole's
+    intro z hz
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hz
+    rw [Finset.mem_coe, dsubst, Term.varFinset_subst] at hi
+    obtain ⟨p, hp, hzp⟩ := Finset.mem_biUnion.mp hi
+    by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
+    · subst hpW
+      rw [updSubst_self] at hzp
+      show z ∈ xVars Γ ∨ z = (⟨S.resSort f, h⟩ : Sigma α)
+      rw [Term.varFinset_var, Finset.mem_singleton] at hzp
+      exact Or.inr hzp
+    · rw [updSubst_of_ne _ _ _ _ hpW] at hzp
+      exact Or.inl (hvalvars p ((hDvars p hp).resolve_right hpW) z
+        (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hzp⟩))
+  · -- the ranking, at the rules the context stands over
+    intro z hz Y hitY
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hz
+    rw [Finset.mem_coe, dsubst, Term.varFinset_subst] at hi
+    obtain ⟨p, hp, hzp⟩ := Finset.mem_biUnion.mp hi
+    by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
+    · -- the hole's own variable: no constraint of the system asks for it
+      subst hpW
+      rw [updSubst_self, Term.varFinset_var, Finset.mem_singleton] at hzp
+      subst hzp
+      exact absurd (mem_xVars_of_mem_xValVars (Set.mem_biUnion hitY
+        (Set.mem_iUnion.mpr ⟨i, by
+          rw [Finset.mem_coe, Term.varFinset_var]
+          exact Finset.mem_singleton_self _⟩))) hh
+    · rw [updSubst_of_ne _ _ _ _ hpW] at hzp
+      have hpC := (hDvars p hp).resolve_right hpW
+      have hused : ∀ x ∈ Val.vars (vv p.1 p.2), ∃ q : XFact S α ι,
+          q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ x ∈ Val.vars q.2.2 ∧
+            (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc τ₀ X₀).subterms := by
+        intro x hx
+        refine ⟨⟨p.1, rcp p.1 p.2, vv p.1 p.2⟩, ?_, hx, ?_⟩
+        · rcases hrules p hpC with ⟨w, hw, hit⟩ | hit
+          · exact List.mem_map.mpr ⟨_, hit, by
+              simp [XItem.fact, Val.isubst_dsubstVars, hw]⟩
+          · exact List.mem_map.mpr ⟨_, hit, by
+              simp [XItem.fact, Val.isubst_dsubstVars]⟩
+        · rw [← hCrec]
+          exact Term.mem_subterms_subst rc (mem_subterms_of_mem_varFinset hpC)
+      obtain ⟨q, hcovq, hlt⟩ :=
+        covering_lt_of_uses (P := rc τ₀ X₀) (w := vv p.1 p.2) hwf hstrat hrc hlevel hused z
+        (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hzp⟩)
+      obtain rfl : q = (⟨z.1, Y⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitY hcovq
+      rcases hlt with hlt | ⟨hle, hps⟩
+      · exact Or.inl hlt
+      · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hps⟩
+  · -- and filling the hole on both sides gives a derivation again
+    intro rc' lv' Q u hrc' hQ
+    have hQR : (D.subst (updT rcp W (Term.var W))).subst (oneSubst W Q)
+        = D.subst (updT rcp W Q) := by
+      rw [Term.subst_subst]
+      refine Term.subst_congr fun p hp => ?_
+      by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
+      · subst hpW
+        rw [updT_self, updT_self, Term.subst_var, oneSubst_self]
+      · rw [updT_of_ne _ _ _ _ hpW, updT_of_ne _ _ _ _ hpW]
+        refine Term.subst_eq_self_of_eq_var fun q hq => ?_
+        refine oneSubst_of_ne _ _ _ fun hc => ?_
+        exact hW (hc ▸ hrecvars p ((hDvars p hp).resolve_right hpW) q hq)
+    rw [hQR]
+    refine xDed_subst_of_pub (F := xFacts rc' lv' Γ) (rc' := rc') (lv' := updSubst lv' h u)
+      (ρ := updT rcp W Q) (vs := updSubst vv W fun _ => Term.var h) hDpub fun p hp => ?_
+    by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
+    · subst hpW
+      rw [updT_self, updSubst_self, isubst_var, updSubst_self]
+      exact hQ
+    · rw [updT_of_ne _ _ _ _ hpW, updSubst_of_ne _ _ _ _ hpW]
+      have hpC := (hDvars p hp).resolve_right hpW
+      have hval : Val.isubst (updSubst lv' h u) (vv p.1 p.2) = Val.isubst lv' (vv p.1 p.2) := by
+        funext i
+        refine Term.subst_congr fun q hq => ?_
+        refine congrFun (updSubst_of_ne _ _ _ _ fun hc => ?_) i
+        exact hh (hc ▸ hvalvars p hpC q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩))
+      rw [hval]
+      exact XDed.fact (mem_xFacts_of_xRule hrc' (hrules p hpC))
+
+end Hole
 
 section Redex
 
