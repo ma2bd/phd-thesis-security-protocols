@@ -1085,6 +1085,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    only the *inclusions* of `lem:rfun`, so nothing downstream waits on the counting arguments, and
    the debt is one statement rather than a detour.
 
+   **The debt is now paid** (`rFinite_all`, `Procedure/Measure.lean`): `RFinite` holds of *every*
+   pair `(λ, Σ)`, so the hypothesis every per-rule lemma carries is discharged once and for all. The
+   two counts came out as the thesis says, and the second is the only one with content: the
+   *instance* a derivation computes says whether the derivation can end with a public application
+   and, if it does, what its arguments' instances are, so the count is a structural induction on
+   that instance over a finite set of facts (`finite_xDed_eq` — a derivation of a *variable*
+   instance can only be a fact; one of an application is a fact or that application over derivations
+   of the arguments' instances, which are strictly smaller). The first is the finiteness of `Φ^S`
+   (`xFactsStrat_finite`, the image of a list) and of the pairs one of its facts offers
+   (`facts_pairs_finite`). The support count is the same observation once more: a value with a
+   missing equation is the instance of one of the system's own facts.
+
    One note on the text: §4.4 defines the relation by "`t →*_R ⪰_st t'` ss'il existe `t''` tel que
    `t' →*_R t''` et `t' ∈ st(t'')`", where the first condition must be `t →*_R t''` — otherwise the
    relation is not the one the proof uses, and is not a preorder.
