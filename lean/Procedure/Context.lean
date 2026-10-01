@@ -777,10 +777,9 @@ sub-context's own value it is the clause that no non-variable term of the system
 which is what rules out the context being a bare hole, where the rules' own values would be where
 the reduction happens and `Narrowing`, not `Context`, would be the rule. -/
 
-section Redex
+section Abstract
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
-  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable [DecidableEq (Sigma α)]
 
 /-- **Abstracting a sub-context at a fresh variable is undone by filling that variable.** The
 `Context` rules' premise is a derivation with one sub-derivation left open, and the hole is opened
@@ -814,6 +813,13 @@ theorem subst_oneSubst_of_synReplaces {f : S.Op}
     refine congrArg _ (funext fun i => ih i fun hc => hW ?_)
     rw [Term.varFinset_app]
     exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hc⟩
+
+end Abstract
+
+section Redex
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The data the two `Context` rules are guessed from, read on the system.** -/
 theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
