@@ -2004,6 +2004,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    globally — "the offered recipe is a recipe", "`N ⪯ M`" — is, where it is used, a condition on each
    variable separately, and the per-variable form is the one a step that invents variables can meet.
 
+   With those in, the chain is written down to the dichotomy and its `Context-1` branch has its
+   first eight premises; the rest of the branch has a named source for each. Two further pieces came
+   out of writing it: the hole data now carries whatever the caller knows of the rule it supplies at
+   a hole (`exists_hole_data`'s `P`), which is how the occurs-check recognises a hole's recipe as one
+   of the replaced context's own; and the recipe assignment is extended at a *family* of fresh
+   variables rather than a set (`exists_rc_fam`, on `updFam`), which removes the choice function the
+   set form needed. The condition that the new system mentions no variable the old one resolves is
+   `solSo_not_mem_context₁`, read off Definition 4.1's `XSigmaOk` and the freshness of the `Yᵢ`.
+   Two standing invariants the assembly consumes are worth naming because the progression lemma does
+   not carry them yet: `XTotStratSys Γ` (for `xRecipeOpen_of_used`) and `XSigmaOk Γ` (for the
+   condition just named).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
