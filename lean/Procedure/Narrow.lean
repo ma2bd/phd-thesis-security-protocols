@@ -1069,8 +1069,8 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
       ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
         l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
         ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
-    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
-    (hnps : XNpsOk Γ)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hres : XPreResolved Γ)
+    (hrc : RcOk rc Γ) (hnps : XNpsOk Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hit : it ∈ Γ) (hq : (⟨υ₀, w⟩ : (τ : S.Srt) × Val S α ι τ) ∈ XItem.measVals it)
@@ -1079,7 +1079,16 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)) :
     ∃ (Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XNarrowStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv' Γ' ∧
-        MultiLt R (tMulti R lv' Γ') (tMulti R lv Γ) := by
+        MultiLt R (tMulti R lv' Γ') (tMulti R lv Γ) ∧
+        ∀ (k : ℕ) (Ψ : XSystem S α ι),
+          (∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+            (∃ i : ι, (⟨S.resSort f, Term.app f rfl ws⟩ : (ν : S.Srt) × Term S α ν)
+              ∈ (t i).subterms) → k < maxpar Γ M) →
+          (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+            (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
+            (XItem.eqn Zs A B : XItem S α ι) ∈ Γ) →
+          ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
+            rStar Γ' rc lv' (xFactsBelow Γ' k) (Γ'.filter XItem.isEqn) u = ∅ := by
   classical
   -- the term is one of the system's, so a fresh rule matches it under `λ ⊎ μ₀`
   have hst : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ i₀ :=
@@ -1179,18 +1188,24 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
       xPars_xNorms, Set.union_empty, xPars_forall₂ hnar]
   refine ⟨lv', .mk hR (hRvar _ l r hR) (Finset.coe_subset.mp hrvarsS) hunif hnar hμfo
     hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars,
-    RcOk.mono hpars.subset hrc, hsat', ?_⟩
-  -- the first component drops, the extension of the assignment having changed nothing
-  have hcongr : tMulti R lv₀ (Γ₁ ++ it :: Γ₂) = tMulti R lv (Γ₁ ++ it :: Γ₂) := by
-    refine tMulti_congr_lv fun q hq' => funext fun i => Term.subst_congr fun p hp => ?_
-    obtain ⟨jt', hjt', hq''⟩ := List.mem_flatMap.mp hq'
-    refine congrFun (hoff p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hjt'
-      (vars_subset_valVars_of_mem_measVals hq'' ?_)))) i
-    exact Set.mem_iUnion.mpr ⟨i, by simpa using hp⟩
-  rw [← hcongr]
-  refine tMulti_lt_narrowing hlvabs' (fun i => (hkeyt i).to_reflTransGen) hred' hnar₁ hnar₂ ?_
-  exact multiLt_itemTerms_narrows_mem hsub hkeyt hred' hjt hq
-    (hasMatch_of_mem_subterms hoccur matches_self)
+    RcOk.mono hpars.subset hrc, hsat', ?_, fun k Ψ hk hΨ υ u hempty => ?_⟩
+  · -- the first component drops, the extension of the assignment having changed nothing
+    have hcongr : tMulti R lv₀ (Γ₁ ++ it :: Γ₂) = tMulti R lv (Γ₁ ++ it :: Γ₂) := by
+      refine tMulti_congr_lv fun q hq' => funext fun i => Term.subst_congr fun p hp => ?_
+      obtain ⟨jt', hjt', hq''⟩ := List.mem_flatMap.mp hq'
+      refine congrFun (hoff p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hjt'
+        (vars_subset_valVars_of_mem_measVals hq'' ?_)))) i
+      exact Set.mem_iUnion.mpr ⟨i, by simpa using hp⟩
+    rw [← hcongr]
+    refine tMulti_lt_narrowing hlvabs' (fun i => (hkeyt i).to_reflTransGen) hred' hnar₁ hnar₂ ?_
+    exact multiLt_itemTerms_narrows_mem hsub hkeyt hred' hjt hq
+      (hasMatch_of_mem_subterms hoccur matches_self)
+  -- and the assignment does not move where the restricted frame's values are read
+  refine rStar_eq_empty_narrowing htot hnar hlvabs' hk (fun τ M t hrule hmax p hp => ?_) hΨ hempty
+  have hpV : p ∈ xFrameVars (Γ₁ ++ it :: Γ₂) k := ⟨τ, M, t, hrule, hmax, hp⟩
+  rw [hstable (xFrameVars (Γ₁ ++ it :: Γ₂) k)
+    (xFrameVars_closed hstrat htot hres hrc hlevel hk) p hpV]
+  exact hoff p (mem_xVars_of_mem_xValVars (xFrameVars_subset_xValVars hpV))
 
 end Prio
 

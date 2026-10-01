@@ -139,9 +139,9 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
           ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)
         rw [Term.subst_app]
         exact IsProperSubterm.direct rfl (fun j => (ws j).subst fun υ y => lv υ y i₀) i
-    obtain ⟨Δ, lv', hstep, hrc', hsat', hlt⟩ :=
-      exists_narrowing_of_redex i₀ hsub hRE hRvar hfresh hwf hstrat hres hrc hnps hlevel hsat
-        hsep hit hqit hoccur hargs hred
+    obtain ⟨Δ, lv', hstep, hrc', hsat', hlt, -⟩ :=
+      exists_narrowing_of_redex i₀ hsub hRE hRvar hfresh hwf hstrat htot hres hrc hnps hlevel
+        hsat hsep hit hqit hoccur hargs hred
     exact ⟨Δ, rc, lv', Or.inr hstep.toMainStep, hrc', hsat', hlt⟩
   obtain ⟨τ₀, x₀, hst, hnn, hminw, hsame⟩ := hvar
   by_cases hded : ∃ X₀ : α τ₀, XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ
