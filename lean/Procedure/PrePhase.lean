@@ -1004,6 +1004,82 @@ theorem exists_prio_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} 
 
 end PrioStep
 
+section PrioResolved
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **Saturated for the priority rules** (Table 4.3): pre-resolved, and no environment rule the
+procedure has published asks for a bare variable — `lem:comp_prio`'s property (a). The second
+condition is what `Discard` is for, and what the phase delivers by running it to exhaustion
+(finding 68). -/
+structure XPrioResolved (Γ : XSystem S α ι) : Prop where
+  /-- No pre-resolution rule applies. -/
+  pre : XPreResolved Γ
+  /-- And no published rule has a variable for its value. -/
+  rules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ →
+    ∀ y : α τ, t ≠ fun _ => Term.var y
+
+/-- **A satisfied system not saturated for the priority rules admits a priority step**, keeping the
+solution, the invariant and the measure: a pre-resolution rule where it is not pre-resolved, and
+`Discard` where a published rule asks for a variable. -/
+theorem exists_prio_step_of_not_prioResolved (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) (hres : ¬ XPrioResolved Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XPrioStep Γ Δ ∧ XPhaseOk Δ rc' ∧ RcOk rc' Δ ∧
+      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv := by
+  classical
+  by_cases hpre : XPreResolved Γ
+  · -- pre-resolved, so it is a published rule with a variable value that stops it
+    obtain ⟨τ₀, M₀, t₀, hit, x₀, rfl⟩ :
+        ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀), XItem.know M₀ t₀ ∈ Γ ∧
+          ∃ y : α τ₀, t₀ = fun _ => Term.var y := by
+      by_contra hc
+      refine hres ⟨hpre, fun τ M t hit y hy => hc ⟨τ, M, t, hit, y, hy⟩⟩
+    obtain ⟨Γ₁, Γ₂, hdec⟩ := List.append_of_mem hit
+    obtain ⟨Δ, rc', hstep, hinv', hrc', hsat', hle, hr⟩ :=
+      exists_prio_step_discard i₀ hdec hinv hpre hrc hsat
+    exact ⟨Δ, rc', hstep, hinv', hrc', hsat', hle, hr⟩
+  · -- not pre-resolved, so one of the three rules applies
+    obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, -, hlevels, havoids, -⟩ :=
+      exists_pre_step_of_rSet_empty i₀ hinv.wf hinv.strat hinv.tot hinv.toteqn hrc hsat hinv.sep
+        hinv.levels hinv.avoids hempty hpre
+    exact ⟨Δ, rc', .pre hstep, hinv.step hstep hlevels havoids, hrc', hsat', hle, hr⟩
+
+/-- **The priority phase**: a satisfied system reaches one saturated for the four priority rules,
+keeping a solution, the invariant and the measure. The induction is §4.1.3's, with `Discard`'s own
+line in front of it (`prioMeas`). -/
+theorem exists_prioResolved (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPrioStar Γ Λ ∧ XPrioResolved Λ ∧
+      XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv := by
+  refine wellFounded_prioMeas.induction
+    (C := fun Θ => ∀ rc₀ : Subst S α α, XPhaseOk Θ rc₀ → RcOk rc₀ Θ →
+      XSatBy E R false rc₀ lv Θ → (∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) →
+      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPrioStar Θ Λ ∧ XPrioResolved Λ ∧
+        XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+        (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
+        MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧ rFun Λ rc' lv ≤ rFun Θ rc₀ lv)
+    Γ ?_ rc hinv hrc hsat hempty
+  intro Θ ih rc₀ hinvΘ hrcΘ hsatΘ hemptyΘ
+  by_cases hres : XPrioResolved Θ
+  · exact ⟨Θ, rc₀, .refl Θ, hres, hinvΘ, hrcΘ, hsatΘ, hemptyΘ, MeasLe.refl _, le_refl _⟩
+  obtain ⟨Δ, rc₁, hstep, hinvΔ, hrcΔ, hsatΔ, hleΔ, hrΔ⟩ :=
+    exists_prio_step_of_not_prioResolved i₀ hinvΘ hrcΘ hsatΘ hemptyΘ hres
+  have hemptyΔ : ∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅ := fun q =>
+    rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv) (rFinite_all i₀ Δ rc₁ lv) hrΔ (hemptyΘ q)
+  obtain ⟨Λ, rc₂, hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hemptyΛ, hleΛ, hrΛ⟩ :=
+    ih Δ (prioMeas_lt_of_xPrioStep hstep) rc₁ hinvΔ hrcΔ hsatΔ hemptyΔ
+  exact ⟨Λ, rc₂, XPrioStar.head hstep hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hemptyΛ,
+    MeasLe.trans hleΛ hleΔ, le_trans hrΛ hrΔ⟩
+
+end PrioResolved
+
 section Phase
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] {E R : Rules S α}
