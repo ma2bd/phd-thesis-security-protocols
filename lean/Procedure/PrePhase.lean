@@ -314,6 +314,83 @@ theorem exists_dedF_of_xVnps {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M
 
 end Restrict
 
+section DiscardData
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+
+/-- **The data `Discard` needs, from a rule whose value is a variable.** This is
+`lem:comp_prio`'s property (a) read as a step: if an environment rule asks for a bare variable,
+the stratification invariant (Proposition 4.19) hands over a constraint `X ⊩ x` with `X ⪯ M`, which
+is exactly what `Discard` reads — so no *saturated* system has such a rule (finding 68).
+
+Where the two readings of the invariant meet is pre-resolvedness: well-formedness puts a constraint
+covering `x` in the prefix, and Proposition 4.19 puts one with `X ⪯ M` somewhere; a pre-resolved
+system has at most one constraint covering `x`, so they are the same. -/
+theorem exists_discard_data {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ : Term S α τ₀} {x₀ : α τ₀}
+    (hdec : Γ = Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hpre : XPreResolved Γ) :
+    ∃ X : α τ₀, XItem.ded X (fun _ => Term.var x₀) ∈ Γ₁ ∧
+      XRecipeOpen Γ₁ (Term.var X : Term S α τ₀) ∧
+      XPrec Γ (Term.var X : Term S α τ₀) M₀ ∧
+      ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∉ (Term.var X : Term S α τ₀).varFinset := by
+  subst hdec
+  have hit : XItem.know M₀ (fun _ => Term.var x₀ : Val S α ι τ₀)
+      ∈ Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  have hx₀ : (⟨τ₀, x₀⟩ : Sigma α) ∈ Val.vars (fun _ => Term.var x₀ : Val S α ι τ₀) :=
+    Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩
+  -- well-formedness puts a constraint covering `x₀` in the prefix
+  obtain ⟨-, hv, -⟩ := hwf.at_pos (Γ₁ := Γ₁) (Γ₂ := Γ₂) rfl
+  obtain ⟨jt, hjt, hcov⟩ := Set.mem_iUnion₂.mp (hv hx₀)
+  -- Proposition 4.19 puts one whose variable is `⪯ M₀`
+  obtain ⟨-, hrule⟩ := hstrat _ hit
+  obtain ⟨p, ⟨kt, hkt, hkd, hkcov⟩, hprec⟩ := hrule _ hx₀
+  -- and a pre-resolved system has only one constraint covering it, so they agree
+  have hsame : jt = kt := by
+    by_contra hne
+    obtain ⟨A, B, C, hsplit⟩ := exists_split (List.mem_append_left _ hjt) hkt hne
+    rcases hsplit with ⟨hsplit⟩ | ⟨hsplit⟩
+    · exact Set.disjoint_left.mp (hpre.disj A B C jt kt hsplit) hcov hkcov
+    · exact Set.disjoint_left.mp (hpre.disj A B C kt jt hsplit) hkcov hcov
+  subst hsame
+  -- the constraint is on a variable, so it asks for `x₀` itself
+  obtain ⟨X, hX⟩ : ∃ X : α τ₀, jt = XItem.ded X (fun _ => Term.var x₀) := by
+    cases jt with
+    | ded Y u =>
+      obtain ⟨y, rfl⟩ := hpre.varRhs _ (List.mem_append_left _ hjt)
+      have hy : (⟨τ₀, x₀⟩ : Sigma α) = ⟨_, y⟩ := by
+        simpa [XItem.covered, Val.vars] using hcov
+      obtain ⟨rfl, hyv⟩ := Sigma.mk.injEq .. ▸ hy
+      obtain rfl : y = x₀ := by simpa using hyv.symm
+      exact ⟨Y, rfl⟩
+    | _ => exact absurd hcov (by simp [XItem.covered])
+  subst hX
+  obtain rfl : p = (⟨τ₀, X⟩ : Sigma α) := by simpa [XItem.dedVar] using hkd.symm
+  refine ⟨X, hjt, ⟨pubTerm_var X, ?_⟩, ⟨?_, fun q hq => ?_⟩, fun y hy => ?_⟩
+  · intro q hq
+    rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hq
+    exact Or.inr (hq ▸ List.mem_map.mpr ⟨_, hjt, rfl⟩)
+  · -- the constraint's variable is no parameter, so it needs none
+    rw [maxpar_var]
+    have hnp : (⟨τ₀, X⟩ : Sigma α)
+        ∉ xPars (Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂) := by
+      refine fun hc => hwf.not_mem_xDed hc ?_
+      exact List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, hkd⟩
+    have h0 : parLevel (Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
+        (⟨τ₀, X⟩ : Sigma α) = 0 := by
+      by_contra hc
+      exact hnp ((parLevel_pos_iff _ (⟨τ₀, X⟩ : Sigma α)).mp (by omega))
+    rw [h0]
+    exact Nat.zero_le _
+  · rw [Term.varFinset_var, Finset.mem_singleton] at hq
+    exact hq ▸ hprec
+  · -- and a rule's recipe that is a variable is a parameter, which `X` is not
+    refine fun hc => hwf.not_mem_xDed ((hstrat _ hit).1 y hy) ?_
+    rw [Term.varFinset_var, Finset.mem_singleton] at hc
+    exact hc ▸ List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, hkd⟩
+
+end DiscardData
+
 section Shape
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι]
