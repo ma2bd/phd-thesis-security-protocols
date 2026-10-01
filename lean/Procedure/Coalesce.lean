@@ -137,6 +137,31 @@ end Cases
 
 /-! ## The levels the step leaves alone -/
 
+section Arities
+
+variable [DecidableEq (Sigma α)]
+
+/-- **And the arity of every constraint but the one it resolves is the same**, which is the sharp
+form `xLevelsOk_coalesce` weakens: the step replaces one item by a record, which neither publishes
+nor constrains. -/
+theorem dedLevel_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} {p : Sigma α} (hp : p ≠ (⟨τ, X₂⟩ : Sigma α)) :
+    dedLevel (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) p
+      = dedLevel (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) p := by
+  set A : XSystem S α ι := Γ₁ ++ XItem.ded X₁ t :: Γ₂ with hA
+  have hold : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+      = A ++ XItem.ded X₂ t :: Γ₃ := by simp [hA]
+  have hnew : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+      = A ++ [XItem.solSo X₂ (Term.var X₁)] ++ Γ₃ := by simp [hA]
+  rw [dedLevel_forall₂ (forall₂_substSo _ _) p, hnew, hold]
+  refine dedLevel_replace_block (it := XItem.ded X₂ t) rfl
+    (by simpa [XItem.dedVar] using fun hc => hp hc.symm) fun jt hjt => ?_
+  obtain rfl : jt = XItem.solSo (ι := ι) X₂ (Term.var X₁) := by simpa using hjt
+  exact ⟨rfl, by simp [XItem.dedVar]⟩
+
+end Arities
+
 section Levels
 
 variable [Kinds S] [DecidableEq (Sigma α)]
@@ -181,6 +206,29 @@ theorem xLevelsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
       (by simpa [XItem.dedVar] using fun hc => hpX hc.symm) fun jt hjt => ?_)
     obtain rfl : jt = XItem.solSo X₂ (Term.var X₁) := by simpa using hjt
     exact ⟨rfl, by simp [XItem.dedVar]⟩
+
+/-- **A constraint the step leaves is one the old system had, and not the one it resolved.** -/
+theorem mem_xDed_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    {p : Sigma α} (hp : p ∈ xDed (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) :
+    p ∈ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) ∧
+      p ≠ (⟨τ, X₂⟩ : Sigma α) := by
+  set A : XSystem S α ι := Γ₁ ++ XItem.ded X₁ t :: Γ₂ with hA
+  have hold : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+      = A ++ XItem.ded X₂ t :: Γ₃ := by simp [hA]
+  have hnew : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+      = A ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp [hA]
+  rw [xDed_substSo, hnew, xDed_eq_of_dedVar_none (it := XItem.solSo X₂ (Term.var X₁)) rfl] at hp
+  obtain ⟨h1, h2⟩ := not_mem_xDed_of_dedVar (Γ₁ := A) (it := XItem.ded X₂ t) (hold ▸ hwf) rfl
+  rw [xDed_append] at hp
+  refine ⟨?_, ?_⟩
+  · rw [hold, xDed_append]
+    rcases hp with hc | hc
+    · exact Or.inl hc
+    · exact Or.inr (List.mem_cons_of_mem _ hc)
+  · rintro rfl
+    exact hp.elim h1 h2
 
 end Levels
 
@@ -803,7 +851,10 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
           (measOf R rc lv Γ) ∧
         rFun (xSubstSo (oneSubst X₂ (Term.var X₁))
             (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv
-          ≤ rFun Γ rc lv := by
+          ≤ rFun Γ rc lv ∧
+        (∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) ∧
+        ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+          (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc' Zs := by
   subst hdec
   have hitX₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by
     refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
@@ -851,7 +902,8 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
     fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit⟩
   refine ⟨rc', hrcok'', XSatBy.coalesce heq' hsat',
     measLe_coalesce' hfin (hfin' rc') htotsys hstrat' hlev hcompSo hX₂par hFvars havoid₂ hrc
-      hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp)) heqv hmaxpar hmove hΨ₀, ?_⟩
+      hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp)) heqv hmaxpar hmove hΨ₀, ?_,
+    hmaxpar, havoid'⟩
   refine rFun_le_of_step' (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
     hlev hfin (hfin' rc') hcompSo (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove havoid₂
     hFvars hrc hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp))

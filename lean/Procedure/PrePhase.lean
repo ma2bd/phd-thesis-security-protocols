@@ -26,6 +26,60 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+section Pieces
+
+/-- **An equation of a system a unifier has gone through is one of its equations**, with the same
+bound variables: what `Project` appends records no equation. -/
+theorem exists_eqn_of_mem_project {Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+    {Zs : List (Sigma α)} {τ : S.Srt} {A B : Term S α τ}
+    (h : (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstFo μ Δ ++ xRecordsFo xs μ) :
+    ∃ (A₁ B₁ : Term S α τ), (XItem.eqn Zs A₁ B₁ : XItem S α ι) ∈ Δ := by
+  rcases List.mem_append.mp h with hmem | hmem
+  · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hmem
+    cases jt with
+    | eqn Zs₁ A₁ B₁ =>
+      rw [XItem.substFo, XItem.eqn.injEq] at hje
+      obtain ⟨hτ, hZs, -, -⟩ := hje
+      subst hτ
+      subst hZs
+      exact ⟨A₁, B₁, hjt⟩
+    | _ => exact absurd hje (by simp [XItem.substFo])
+  · obtain ⟨q, -, hq⟩ := List.mem_map.mp hmem
+    exact absurd hq (by simp)
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The assignment `Imitate` extends still avoids an equation's bound variables**: it moves only
+at the fresh variables, and what it puts there are the arguments of a recipe it already read, whose
+variables the old assignment kept away from the binders. -/
+theorem soAvoids_imitate {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)} {rc rc₁ : Subst S α α}
+    {Zs : List (Sigma α)}
+    (hmove : ∀ p : Sigma α, (∀ i, p ≠ (⟨S.argSort f i, Xs i⟩ : Sigma α)) →
+      rc₁ p.1 p.2 = rc p.1 p.2)
+    (hX : rc₁ τ X = Term.app f hf fun i => rc₁ (S.argSort f i) (Xs i))
+    (hrcX : rc₁ τ X = rc τ X) (hXZ : (⟨τ, X⟩ : Sigma α) ∉ Zs)
+    (hfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ Zs) (h : SoAvoids rc Zs) :
+    SoAvoids rc₁ Zs := by
+  -- the arguments' recipes are read inside the one the resolved variable had
+  have hargs : ∀ (i : Fin (S.arity f)) (q : Sigma α),
+      q ∈ (rc₁ (S.argSort f i) (Xs i)).varFinset → q ∈ (rc τ X).varFinset := by
+    intro i q hq
+    rw [← hrcX, hX, Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, hq⟩
+  refine ⟨fun p hp => ?_, fun υ y hy q hq => ?_⟩
+  · rw [hmove p fun i hc => hfresh i (hc ▸ hp)]
+    exact h.1 p hp
+  · by_cases hyX : ∃ i, (⟨υ, y⟩ : Sigma α) = (⟨S.argSort f i, Xs i⟩ : Sigma α)
+    · obtain ⟨i, hi⟩ := hyX
+      obtain ⟨rfl, hv⟩ := Sigma.mk.injEq .. ▸ hi
+      obtain rfl : y = Xs i := by simpa using hv
+      exact h.2 τ X hXZ q (hargs i q hq)
+    · rw [hmove ⟨υ, y⟩ fun i hc => hyX ⟨i, hc⟩] at hq
+      exact h.2 υ y hy q hq
+
+end Pieces
+
 section WellFormed
 
 variable [Kinds S] [DecidableEq (Sigma α)]
@@ -49,6 +103,76 @@ theorem mem_pars_or_ded_of_mem_eqn {Γ : XSystem S α ι} (hwf : XSysWF Γ) {Zs 
     · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hmem)
     · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hmem)
   · exact absurd hmem hZ
+
+/-- **And a constraint the step leaves is one the old system had, not the one it resolved.** -/
+theorem mem_xDed_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) {p : Sigma α}
+    (hp : p ∈ xDed (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ)) :
+    p ∈ xDed (Γ₁ ++ XItem.ded X t₀ :: Γ₂) ∧ p ≠ (⟨τ, X⟩ : Sigma α) := by
+  rw [xDed_append, xDed_substFo, xDed_substSo,
+    xDed_eq_of_dedVar_none (it := XItem.solSo X M) rfl Γ₁ Γ₂] at hp
+  have hrec : p ∉ xDed (xRecordsFo (ι := ι) xs μ) := by
+    intro hc
+    obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
+    exact (dedVar_ne_of_mem_records p jt hjt).2 hdv
+  have hp' : p ∈ xDed (Γ₁ ++ Γ₂) := hp.elim id fun hc => absurd hc hrec
+  obtain ⟨h1, h2⟩ := not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl
+  rw [xDed_append] at hp'
+  refine ⟨?_, ?_⟩
+  · rw [xDed_append]
+    exact hp'.elim Or.inl fun hc => Or.inr (List.mem_cons_of_mem _ hc)
+  · rintro rfl
+    exact hp'.elim h1 h2
+
+/-- **A constraint `Imitate` leaves is an old one or one of the step's own.** -/
+theorem mem_xDed_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    {p : Sigma α} (hp : p ∈ xDed (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))) :
+    (p ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) ∧
+        p ≠ (⟨τ, X⟩ : Sigma α)) ∨
+      ∃ i, p = (⟨S.argSort f i, Xs i⟩ : Sigma α) := by
+  rw [xDed_substSo] at hp
+  obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hp
+  have hXnot : p = (⟨τ, X⟩ : Sigma α) →
+      jt ∈ Γ₁ ++ Γ₂ → False := by
+    intro hpX hmem
+    obtain ⟨h1, h2⟩ := not_mem_xDed_of_dedVar
+      (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) hwf rfl
+    rcases List.mem_append.mp hmem with h | h
+    · exact h1 (List.mem_map.mpr ⟨jt, h, hpX ▸ hdv⟩)
+    · exact h2 (List.mem_map.mpr ⟨jt, h, hpX ▸ hdv⟩)
+  rcases List.mem_append.mp hjt with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · exact Or.inl ⟨List.mem_map.mpr ⟨jt, List.mem_append_left _ hj, hdv⟩,
+        fun hc => hXnot hc (List.mem_append_left _ hj)⟩
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
+      rw [XItem.dedVar, Option.some.injEq] at hdv
+      exact Or.inr ⟨i, hdv.symm⟩
+  · rcases List.mem_cons.mp hj with rfl | hj
+    · exact absurd hdv (by simp [XItem.dedVar])
+    · exact Or.inl ⟨List.mem_map.mpr ⟨jt, List.mem_append_right _ (List.mem_cons_of_mem _ hj), hdv⟩,
+        fun hc => hXnot hc (List.mem_append_right _ hj)⟩
+
+/-- **A constraint's variable is not an equation's bound variable**: a well-formed system
+introduces each variable once. -/
+theorem not_mem_binders_of_bound {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι} {p : Sigma α}
+    (hwf : XSysWF (Γ₁ ++ it :: Γ₂)) (hb : XItem.bound it = some p) {Zs : List (Sigma α)}
+    {υ : S.Srt} {A B : Term S α υ} (hit : (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ it :: Γ₂) :
+    p ∉ Zs := by
+  obtain ⟨h1, h2⟩ := not_mem_xIntro_of_intro hwf (XItem.mem_intro_of_bound hb)
+  intro hpZ
+  rcases List.mem_append.mp hit with h | h
+  · exact h1 (mem_xIntro_of_mem h hpZ)
+  · rcases List.mem_cons.mp h with heq | h
+    · rw [← heq] at hb
+      exact absurd hb (by simp [XItem.bound])
+    · exact h2 (mem_xIntro_of_mem h hpZ)
 
 end WellFormed
 
@@ -202,6 +326,9 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
       ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv := by
   subst hdec
   have hstep : XStep (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
@@ -214,13 +341,34 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
         p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) ∨
           p ∈ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
     fun _ _ _ _ hit p hp hZ => mem_pars_or_ded_of_mem_eqn hwf hit hp hZ
-  obtain ⟨-, rc', hrc', hsat', hle, hr⟩ := comp_coalesce rfl hne hwf hstrat hrc htot htoteqn
+  obtain ⟨-, rc', hrc', hsat', hle, hr, hmaxpar, havoid'⟩ :=
+    comp_coalesce rfl hne hwf hstrat hrc htot htoteqn
     hwfrc hveqn havoid hPclosed hempty hPt
     (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) (rFinite_all i₀ _ rc lv)
     (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
-  refine ⟨_, rc', hstep, hrc', hsat', hle, hr, Term.idSubst, ?_, compFo_id lv⟩
-  rw [valImg_id]
-  exact ValsIn.of_subset xNps_coalesce
+  have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
+  refine ⟨_, rc', hstep, hrc', hsat', hle, hr, ?_, ?_, Term.idSubst, ?_, compFo_id lv⟩
+  · -- the levels are the old ones, and the recipes need no more parameters than before
+    intro p hp
+    obtain ⟨hpΓ, hpX₂⟩ := mem_xDed_coalesce hwf hp
+    rw [maxpar_congr_levels hlev, dedLevel_coalesce hpX₂]
+    exact le_trans (hmaxpar p) (hwfrc p hpΓ)
+  · -- and the equations are the old ones, their bound variables included
+    intro Zs υ A B hmem
+    obtain ⟨A₁, B₁, hmem₁, -, -⟩ := exists_eqn_of_mem_xSubstSo hmem
+    refine havoid' Zs υ A₁ B₁ ?_
+    rcases List.mem_append.mp hmem₁ with h | h
+    · exact List.mem_append_left _ h
+    · rcases List.mem_cons.mp h with heq | h
+      · exact absurd heq (by simp)
+      · rcases List.mem_append.mp h with h | h
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ h))
+        · rcases List.mem_cons.mp h with heq | h
+          · exact absurd heq (by simp)
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _
+              (List.mem_append_right _ (List.mem_cons_of_mem _ h)))
+  · rw [valImg_id]
+    exact ValsIn.of_subset xNps_coalesce
 
 end Coalesced
 
@@ -241,10 +389,16 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
     {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hrc : RcOk rc Γ)
-    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) :
+    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
       ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv := by
   subst hdec
   have hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j)
@@ -263,14 +417,31 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
     obtain ⟨-, hsat', hle, hr⟩ := comp_project hf ts hwf hrule hleg hXM hcovt hunif hμ hsupp hxs
       hnd hfresh himg hvars hXrc hlv (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv) htot htot'
       (xLevelsOk_project hwf) hsat
-    refine ⟨_, rc, hstep, ?_, hsat', hle, hr, μ, xNps_project hunif hsupp hxs, hlv⟩
-    intro p hp
-    rw [xPars_project (t₀ := fun j => Term.app f hf fun i => ts i j)] at hp
-    exact hrc p hp
+    refine ⟨_, rc, hstep, ?_, hsat', hle, hr, ?_, ?_, μ, xNps_project hunif hsupp hxs, hlv⟩
+    · intro p hp
+      rw [xPars_project (t₀ := fun j => Term.app f hf fun i => ts i j)] at hp
+      exact hrc p hp
+    · -- the levels are the old ones, and the assignment has not moved
+      intro p hp
+      obtain ⟨hpΓ, hpX⟩ := mem_xDed_project hwf hp
+      rw [maxpar_project (t₀ := fun j => Term.app f hf fun i => ts i j) (xs := xs),
+        dedLevel_project (t₀ := fun j => Term.app f hf fun i => ts i j) hpX]
+      exact hwfrc p hpΓ
+    · -- and the equations are the images of the old ones, bound variables and all
+      intro Zs υ A B hmem
+      obtain ⟨A₁, B₁, hmem₁⟩ := exists_eqn_of_mem_project hmem
+      obtain ⟨A₂, B₂, hmem₂, -, -⟩ := exists_eqn_of_mem_xSubstSo hmem₁
+      refine havoid Zs υ A₂ B₂ ?_
+      rcases List.mem_append.mp hmem₂ with h | h
+      · exact List.mem_append_left _ h
+      · rcases List.mem_cons.mp h with heq | h
+        · exact absurd heq (by simp)
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
   · -- the derivation applies the symbol: `Imitate`, the arguments' recipes going to fresh variables
     obtain ⟨Xs, hXs, hXsnd⟩ := exists_fresh_family (fun i => S.argSort f i)
       (xVars_finite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
-    obtain ⟨rc₁, hagree, hrc₁, hX, hnew⟩ := exists_imitate_data hrc hsat hXs hXsnd hNs hded
+    obtain ⟨rc₁, hagree, hmove, hrc₁, hX, hnew⟩ :=
+      exists_imitate_data hrc hsat hXs hXsnd hNs hded
     have hstep : XStep (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
           (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
@@ -280,7 +451,11 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
     obtain ⟨-, hsat', hle, hr⟩ := comp_imitate hf hpub Xs hwf hXs hXsnd hX hnew
       (rFinite_all i₀ _ rc₁ lv) (rFinite_all i₀ _ rc₁ lv) htot htot'
       (xLevelsOk_imitate hwf hXs) (hsat.congr_rc hagree)
-    refine ⟨_, rc₁, hstep, ?_, hsat', ?_, ?_, Term.idSubst, ?_, compFo_id lv⟩
+    have hlev := xLevelsOk_imitate (ι := ι) hwf hXs
+    have hXd : (⟨τ, X⟩ : Sigma α)
+        ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+      List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+    refine ⟨_, rc₁, hstep, ?_, hsat', ?_, ?_, ?_, ?_, Term.idSubst, ?_, compFo_id lv⟩
     · intro p hp
       rw [xPars_substSo, xPars_imitate] at hp
       exact hrc₁ p hp
@@ -288,6 +463,40 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
       exact hle
     · rw [← rFun_congr_rc (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) hagree]
       exact hr
+    · -- the old constraints keep their arity, and the fresh ones get the resolved one's
+      intro p hp
+      rw [maxpar_congr_levels hlev]
+      rcases mem_xDed_imitate hwf hp with ⟨hpΓ, hpX⟩ | ⟨i, rfl⟩
+      · have hpv : p ∈ xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+          mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hpΓ))
+        rw [hagree p hpv, dedLevel_imitate hpX fun i hc => hXs i (hc ▸ hpv)]
+        exact hwfrc p hpΓ
+      · rw [dedLevel_imitate_fresh hwf hXs i]
+        refine le_trans ?_ (hwfrc _ hXd)
+        rw [← hagree _ (mem_xVars_of_mem_xIntro
+          (xBound_subset_xIntro _ (xDed_subset_xBound _ hXd))), hX]
+        refine maxpar_le_of_mem_subterms (q := ⟨S.argSort f i, rc₁ (S.argSort f i) (Xs i)⟩) ?_
+        rw [Term.subterms_app]
+        exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+    · -- and the equations are the old ones, read under an assignment that has not moved on them
+      intro Zs υ A B hmem
+      obtain ⟨A₁, B₁, hmem₁, -, -⟩ := exists_eqn_of_mem_xSubstSo hmem
+      have hold : (XItem.eqn Zs A₁ B₁ : XItem S α ι)
+          ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by
+        rcases List.mem_append.mp hmem₁ with h | h
+        · rcases List.mem_append.mp h with h | h
+          · exact List.mem_append_left _ h
+          · obtain ⟨i, hi⟩ := List.mem_ofFn.mp h
+            exact absurd hi (by simp)
+        · rcases List.mem_cons.mp h with heq | h
+          · exact absurd heq (by simp)
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+      refine soAvoids_imitate hmove hX
+        (hagree _ (mem_xVars_of_mem_xIntro
+          (xBound_subset_xIntro _ (xDed_subset_xBound _ hXd))))
+        (not_mem_binders_of_bound hwf rfl hold)
+        (fun i hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_mem hold hc)))
+        (havoid Zs υ A₁ B₁ hold)
     · rw [valImg_id]
       exact xNps_imitate
 
@@ -311,10 +520,13 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
       ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv := by
   rcases exists_dec_of_not_preResolved hwf hres with
     ⟨Γ₁, Γ₂, τ, X, f, hf, ts, hdec⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hdec, hne⟩
-  · exact exists_pre_step_of_app i₀ hdec hwf hstrat htot hrc hsat hsep
+  · exact exists_pre_step_of_app i₀ hdec hwf hstrat htot hrc hsat hsep hwfrc havoid
   · refine exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc htot htoteqn hwfrc havoid
       hPclosed hempty ?_ hsat
     refine hPnps ⟨τ, t⟩ (Or.inr ⟨X₁, X₂, ?_, ?_, fun hc => hne (by rw [hc])⟩)
@@ -338,6 +550,9 @@ theorem exists_pre_step_of_rSet_empty (i₀ : ι) {Γ : XSystem S α ι}
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
       ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv :=
   exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc havoid
     (P := fun _ => True) (fun _ _ _ _ _ _ => trivial) (fun q _ => hempty q) (fun _ _ => trivial)
@@ -363,6 +578,9 @@ theorem exists_pre_step_of_rSet_empty_below (i₀ : ι) {Γ : XSystem S α ι} {
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
       ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv :=
   exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc havoid
     (P := fun q => IsProperSubterm (q.2 i₀) (w i₀))
@@ -389,12 +607,15 @@ theorem exists_pre_step_below (i₀ : ι) {Γ : XSystem S α ι} {τ₀ : S.Srt}
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
       (∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) → rSet Δ rc' lv u = ∅) ∧
       ∀ q ∈ xNps Δ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀) := by
-  obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, μ, hvals, hlv⟩ :=
+  obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, hwfrc', havoid'', μ, hvals, hlv⟩ :=
     exists_pre_step_of_rSet_empty_below i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc
       havoid hempty hnps hres
-  refine ⟨Δ, rc', hstep, hrc', hsat', hle, hr, fun ν u hu => ?_,
+  refine ⟨Δ, rc', hstep, hrc', hsat', hle, hr, hwfrc', havoid'', fun ν u hu => ?_,
     isProperSubterm_isubst_of_valsIn i₀ hlv hvals hnps⟩
   exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Γ rc lv) (rFinite_all i₀ Δ rc' lv) hr
     (hempty ν u hu)

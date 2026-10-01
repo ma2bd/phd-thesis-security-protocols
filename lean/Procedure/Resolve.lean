@@ -46,6 +46,32 @@ theorem xPars_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {
     Set.union_empty]
   exact (xPars_append ..).symm
 
+variable [DecidableEq (Sigma α)]
+
+/-- **The arity of every constraint `Imitate` leaves but the one it resolves**, in the sharp form
+`xLevelsOk_imitate` weakens. -/
+theorem dedLevel_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {p : Sigma α}
+    (hp : p ≠ (⟨τ, X⟩ : Sigma α)) (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ p) :
+    dedLevel (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) p
+      = dedLevel (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) p := by
+  have hsys : Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+      XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂
+      = Γ₁ ++ ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        [XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))]) ++ Γ₂ := by simp
+  rw [dedLevel_forall₂ (forall₂_substSo _ _) p, hsys]
+  refine dedLevel_replace_block (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) rfl
+    (by simpa [XItem.dedVar] using fun hc => hp hc.symm) fun jt hjt => ?_
+  rcases List.mem_append.mp hjt with hj | hj
+  · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
+    exact ⟨rfl, by simpa [XItem.dedVar] using hXs i⟩
+  · obtain rfl : jt = XItem.solSo (ι := ι) X (Term.app f hf fun i => Term.var (Xs i)) := by
+      simpa using hj
+    exact ⟨rfl, by simp [XItem.dedVar]⟩
+
 end Pars
 
 section Levels
@@ -130,6 +156,42 @@ theorem xLevelsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
   · exact le_of_eq (dedLevel_replace_block (it := XItem.ded X t₀) rfl
       (by simpa [XItem.dedVar] using fun hc => hpX hc.symm) hne)
 
+/-- **And the fresh constraints get the arity of the one the step resolves**: the block sits where
+that constraint stood, so the parameters published before them are the same. -/
+theorem dedLevel_imitate_fresh {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (i : Fin (S.arity f)) :
+    dedLevel (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+        (⟨S.argSort f i, Xs i⟩ : Sigma α)
+      = dedLevel (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+        (⟨τ, X⟩ : Sigma α) := by
+  have hsys : Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+      XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂
+      = Γ₁ ++ ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        [XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))]) ++ Γ₂ := by simp
+  have hfresh₁ : (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xDed Γ₁ := fun hc =>
+    hXs i (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _
+      (by rw [xDed_append]; exact Or.inl hc))))
+  have hXnot : (⟨τ, X⟩ : Sigma α) ∉ xDed Γ₁ :=
+    (not_mem_xDed_of_dedVar (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) hwf
+      rfl).1
+  rw [dedLevel_forall₂ (forall₂_substSo _ _) _, hsys, dedLevel_append_ded hXnot]
+  refine dedLevel_append_block (fun jt hjt => ?_) hfresh₁ ?_
+  · rcases List.mem_append.mp hjt with hj | hj
+    · obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hj
+      rfl
+    · obtain rfl : jt = XItem.solSo (ι := ι) X (Term.app f hf fun i => Term.var (Xs i)) := by
+        simpa using hj
+      rfl
+  · refine List.mem_map.mpr ⟨XItem.ded (Xs i) (ts i), ?_, rfl⟩
+    exact List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)
+
 end Levels
 
 /-! ## The data the derivation's inversion hands `Imitate` -/
@@ -161,6 +223,8 @@ theorem exists_imitate_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     ∃ rc₁ : Subst S α α,
       (∀ p ∈ xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
         rc₁ p.1 p.2 = rc p.1 p.2) ∧
+      (∀ p : Sigma α, (∀ i, p ≠ (⟨S.argSort f i, Xs i⟩ : Sigma α)) →
+        rc₁ p.1 p.2 = rc p.1 p.2) ∧
       RcOk rc₁ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) ∧
       rc₁ τ X = Term.app f hf (fun i => rc₁ (S.argSort f i) (Xs i)) ∧
       ∀ i, XItemOk E R false rc₁ lv
@@ -171,8 +235,10 @@ theorem exists_imitate_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     with hΓ
   -- the constraint's own legality, which its arguments inherit
   have hlegX : XRecipe Γ₁ (rc τ X) := (hsat.ok_of_eq hΓ).1
-  refine ⟨updFam rc (fun i => S.argSort f i) Xs Ns, fun p hp => ?_, ?_, ?_, fun i => ?_⟩
+  refine ⟨updFam rc (fun i => S.argSort f i) Xs Ns, fun p hp => ?_, fun p hp => ?_, ?_, ?_,
+    fun i => ?_⟩
   · exact updFam_of_not_mem fun i hc => hXs i (hc ▸ hp)
+  · exact updFam_of_not_mem fun i hc => hp i hc.symm
   · intro q hq
     rw [updFam_of_not_mem fun i hc =>
       hXs i (hc ▸ mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hq)))]
