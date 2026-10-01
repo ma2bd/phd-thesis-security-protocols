@@ -1164,6 +1164,53 @@ theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
         exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
       · exact havoid' Zs υ A B (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
 
+/-- **`Constrain` keeps the whole invariant**, Proposition 4.29 included: it records no equation,
+only the first-order solution of the equality it solves, so the equations are the old ones read
+under a unifier the assignment absorbs. The arities do not move either — the item it removes is an
+equality constraint, which has neither a parameter nor a constraint variable
+(`dedLevel_constrain`) — and the assignment of recipes does not move at all, so the avoidance is
+the old one read at the old equations. -/
+theorem XPhaseOk.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)} {rc : Subst S α α}
+    (h : XPhaseOk (Γ₁ ++ XItem.eq u v :: Γ₂) rc)
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hxsnd : xs.Nodup)
+    (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
+      q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
+    XPhaseOk (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc := by
+  have hwf' := h.wf.constrain (μ := μ) hxsnd hxsfresh
+  refine ⟨⟨hwf', xStrat_constrain h.strat, xTotStratSys_constrain h.wf hwf' h.tot,
+    sep_constrain hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars h.sep,
+    xNpsOk_constrain hunif hsupp hxs h.nps,
+    xValsOk_of_step h.vals (XTrans.main (R := (∅ : Rules S α))
+      (.constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars)), ?_, ?_⟩,
+    xTotStratEqns_constrain h.wf hwf' h.toteqn⟩
+  · -- the constraints and their arities are the old ones
+    intro p hp
+    have hpΓ := mem_xDed_constrain (u := u) hp
+    have hpΓ' : p ∈ xDed (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+      obtain ⟨jt, hjt, hjd⟩ := List.mem_map.mp hpΓ
+      rcases List.mem_append.mp hjt with hk | hk
+      · exact List.mem_map.mpr ⟨jt, List.mem_append_left _ hk, hjd⟩
+      · exact List.mem_map.mpr ⟨jt, List.mem_append_right _ (List.mem_cons_of_mem _ hk), hjd⟩
+    rw [maxpar_congr_levels xLevelsOk_constrain, dedLevel_constrain (v := v) hpΓ]
+    exact h.levels p hpΓ'
+  · -- and the equations are the old ones, read under an assignment that has not moved
+    intro Zs υ A B hmem
+    rcases List.mem_append.mp hmem with hj | hj
+    · have hj' := mem_eqn_of_mem_xSubstFo hj
+      rcases List.mem_append.mp hj' with hk | hk
+      · rcases List.mem_append.mp hk with hk | hk
+        · exact h.avoids Zs υ A B (List.mem_append_left _ hk)
+        · exact h.avoids Zs υ A B (List.mem_append_right _ (List.mem_cons_of_mem _ hk))
+      · simp at hk
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+
 /-- **And the equations it inherits are the ones it reads `Rfun*` over**: the step appends, so the
 levels do not move at any variable an old equation mentions — the one it introduces is fresh — and
 Proposition 4.29 travels to each of them. The equation the step *records* is not among them, which

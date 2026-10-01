@@ -193,9 +193,9 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
     exact ⟨_, rc', lv, Or.inr hstep, hrc', hsat', Or.inl hlt⟩
   by_cases hz : tMulti R lv Γ = 0
   · -- **case 2**: everything is reduced, so what is left is an equality constraint
-    obtain ⟨Δ, hstep, hrc', hsat', hlt, -⟩ :=
+    obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, μ, zs, rfl, -, -, -, -, -, -, -, -, hstep, hrc', hsat', hlt, -⟩ :=
       exists_constrain_of_not_resolved hER hconf hwf hrc htot hsep i₀ hsat hres hnotres hz
-    exact ⟨Δ, rc, lv, Or.inr hstep, hrc', hsat', Or.inl hlt⟩
+    exact ⟨_, rc, lv, Or.inr hstep, hrc', hsat', Or.inl hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     obtain ⟨Δ, rc', lv', hmove, hrc', hsat', hlt⟩ :=
       exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres htot

@@ -1269,8 +1269,28 @@ the two `prop:total_strat_*` and Corollary 4.27 use. -/
 
 section Levels
 
-variable [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι} {μ : Subst S α α}
-  {xs : List (Sigma α)}
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The constraints of the system `Constrain` leaves are the old ones**: the records it appends
+are first-order and bind nothing, and the equality it solves was never a constraint. -/
+theorem mem_xDed_constrain {τ : S.Srt} {u : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
+    {p : Sigma α}
+    (hp : p ∈ xDed (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)) :
+    p ∈ xDed (Γ₁ ++ Γ₂) := by
+  rw [xDed_append, xDed_substFo] at hp
+  rcases hp with hp | hp
+  · obtain ⟨jt, hjt, hjd⟩ := List.mem_map.mp hp
+    rcases List.mem_append.mp hjt with hj | hj
+    · rcases List.mem_append.mp hj with hk | hk
+      · exact List.mem_map.mpr ⟨jt, List.mem_append_left _ hk, hjd⟩
+      · exact List.mem_map.mpr ⟨jt, List.mem_append_right _ hk, hjd⟩
+    · obtain rfl : jt = XItem.norm u := by simpa using hj
+      exact absurd hjd (by simp [XItem.dedVar])
+  · obtain ⟨jt, hjt, hjd⟩ := List.mem_map.mp hp
+    obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+    exact absurd hjd (by simp [XItem.dedVar])
+
+variable [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
 
 /-- **The levels a rule that inserts a block leaves alone**: a block that publishes nothing moves no
 parameter, and if the constraints it introduces are fresh, no old constraint gains arity. This is
@@ -1361,6 +1381,32 @@ theorem xLevelsOk_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : X
       rw [dedLevel, dedLevel, dedLevel?_insert (it := XItem.eq u v) (by simp [XItem.par])
         (by simp [XItem.dedVar]) Γ₁ Γ₂]
     rw [h1, h3, h5]
+
+/-- **And their arities are the old ones**, which `XLevelsOk`'s inequality states only one way. -/
+theorem dedLevel_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
+    {p : Sigma α} (hp : p ∈ xDed (Γ₁ ++ Γ₂)) :
+    dedLevel (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) p
+      = dedLevel (Γ₁ ++ XItem.eq u v :: Γ₂) p := by
+  have hnormd : ∀ (q : Sigma α), ∀ jt ∈ [XItem.norm (ι := ι) u],
+      XItem.par jt = none ∧ XItem.dedVar jt ≠ some q := by
+    intro q jt hjt
+    obtain rfl : jt = XItem.norm u := by simpa using hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩
+  have h1 : dedLevel (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) p
+      = dedLevel (Γ₁ ++ Γ₂ ++ [XItem.norm u]) p := by
+    have h2 := dedLevel_insert_substFo (Γ₁ := Γ₁ ++ Γ₂ ++ [XItem.norm u])
+      (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs)
+      (by simp) (by simp) (p := p) (by
+        simp only [xDed_append] at hp ⊢
+        tauto)
+    simpa using h2
+  have h3 : dedLevel (Γ₁ ++ Γ₂ ++ [XItem.norm u]) p = dedLevel (Γ₁ ++ Γ₂) p := by
+    have h4 := dedLevel_insert_block (hnormd p) (Γ₁ ++ Γ₂) []
+    simpa using h4
+  have h5 : dedLevel (Γ₁ ++ Γ₂) p = dedLevel (Γ₁ ++ XItem.eq u v :: Γ₂) p := by
+    rw [dedLevel, dedLevel, dedLevel?_insert (it := XItem.eq u v) (by simp [XItem.par])
+      (by simp [XItem.dedVar]) Γ₁ Γ₂]
+  rw [h1, h3, h5]
 
 /-- **Narrowing** replaces a term inside the values, appends the normalisation conditions and
 substitutes: the two selectors the levels are read off do not move. -/

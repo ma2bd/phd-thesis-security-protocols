@@ -419,6 +419,52 @@ theorem sep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
     exact not_mem_xValVars_substFo hsupp hμimg (hpjt ▸ hq) hp
 
 
+/-- **`Constrain` keeps the two kinds separated.** It removes an equality constraint and
+substitutes the unifier it found; the variables that unifier moves are the two values' own and are
+gone from the values after it, so the records it leaves introduce nothing a value still mentions. -/
+theorem sep_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.eq u v :: Γ₂),
+      p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ),
+      p ∉ xIntro (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  set Γ : XSystem S α ι := Γ₁ ++ XItem.eq u v :: Γ₂ with hΓ
+  have heq : XItem.eq u v ∈ Γ := by
+    rw [hΓ]
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  have htwo : ∀ p ∈ Val.vars u ∪ Val.vars v, p ∈ xValVars Γ := fun p hp =>
+    Set.mem_biUnion heq hp
+  have hmem : ∀ jt ∈ Γ₁ ++ Γ₂ ++ [XItem.norm u], jt ∈ Γ ∨ jt = XItem.norm u := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · rcases List.mem_append.mp hj with hk | hk
+      · exact Or.inl (by rw [hΓ]; exact List.mem_append_left _ hk)
+      · exact Or.inl (by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hk))
+    · exact Or.inr (by simpa using hj)
+  have hsub : xValVars (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ⊆ xValVars Γ := by
+    refine xValVars_subset_of_items fun jt hjt => ?_
+    rcases hmem jt hjt with hj | rfl
+    · exact valVars_subset_xValVars hj
+    · exact fun q hq => htwo q (Set.mem_union_left _ hq)
+  intro p hp hc
+  have hpΓ : p ∈ xValVars Γ :=
+    mem_of_mem_xValVars_substFo hsupp (fun q hq r hr => htwo r (hμvars q hq r hr)) hsub
+      (fun q hq => htwo q (hxs q hq)) hp
+  rw [xIntro_append, xIntro_substFo] at hc
+  rcases hc with hc | hc
+  · obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+    rcases hmem jt hjt with hj | rfl
+    · exact h p hpΓ (mem_xIntro_of_mem hj hpjt)
+    · exact absurd hpjt (by simp [XItem.intro, XItem.bound])
+  · obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hjt
+    rw [XItem.intro_solFo, Set.mem_singleton_iff] at hpjt
+    exact not_mem_xValVars_substFo hsupp hμimg (hpjt ▸ hq) hp
+
 /-! ## The pre-resolution rules -/
 
 /-- **Coalesce keeps the two kinds disjoint.** It adds no value — the constraint it resolves loses

@@ -530,8 +530,21 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
     (hstrat : XTotStratSys Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (i₀ : ι)
     (hsat : XSatBy E R false rc lv Γ) (hpre : XPreResolved Γ) (hres : ¬ XResolved E R Γ)
     (hnorm : tMulti R lv Γ = 0) :
-    ∃ Γ' : XSystem S α ι, XMainStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv Γ' ∧
-      MeasLt R (measOf R rc lv Γ') (measOf R rc lv Γ) ∧ rFun Γ' rc lv ≤ rFun Γ rc lv := by
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ) (μ : Subst S α α)
+      (xs : List (Sigma α)), Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧
+      Val.isubst (diag μ) u = Val.isubst (diag μ) v ∧
+      FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) ∧
+      XMainStep R Γ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      RcOk rc (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      XSatBy E R false rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+        (measOf R rc lv Γ) ∧
+      rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv ≤ rFun Γ rc lv := by
   classical
   have hfin : RFinite Γ rc lv := rFinite_all i₀ Γ rc lv
   have hfin' : ∀ Δ : XSystem S α ι, XMainStep R Γ Δ → RFinite Δ rc lv :=
@@ -577,7 +590,8 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
     rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
       xPars_append, xPars_cons_of_par_none rfl, xPars_nil, Set.union_empty,
       xPars_append, xPars_cons_of_par_none rfl]
-  exact ⟨_, hstep, RcOk.mono hpars.subset hrc, hsat', hlt, hle⟩
+  exact ⟨Γ₁, Γ₂, τ, u, v, μ, xs, rfl, hunif, hfo, hsupp, hxs, hnd, hfresh, hμimg, hvars,
+    hstep, RcOk.mono hpars.subset hrc, hsat', hlt, hle⟩
 
 end Prio
 
