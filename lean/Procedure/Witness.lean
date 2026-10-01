@@ -917,6 +917,9 @@ theorem exists_ctx_of_xDed' {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : X
       ∃ C : Term S α τ, C.subst rc = P ∧
         (∀ y : α τ, C = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
         RecipeIn (xPars Γ ∪ xDed Γ) C ∧
+        ((∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν), XRule Γ M t →
+            ∀ q ∈ M.varFinset, dedLevel Γ q < maxpar Γ M) →
+          ∀ q ∈ C.varFinset, dedLevel Γ q < maxpar Γ C) ∧
         ∀ rc' : Subst S α α, RcOk rc' Γ → XDed (xFacts rc' lv Γ) (C.subst rc') v := by
   intro τ P v h
   induction h with
@@ -924,7 +927,7 @@ theorem exists_ctx_of_xDed' {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : X
     rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
     · have hw : (⟨τ', w⟩ : Sigma α) ∈ xPars Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
       refine ⟨Term.var w, ?_, fun y hy => ?_, ⟨pubTerm_var w, fun q hq => ?_⟩,
-        fun rc' hrc' => ?_⟩
+        fun htot => htot τ' (Term.var w) t (Or.inl ⟨w, rfl, hit⟩), fun rc' hrc' => ?_⟩
       · rw [Term.subst_var, hrc _ hw]
       · obtain rfl : w = y := by simpa using hy
         exact hw
@@ -935,14 +938,15 @@ theorem exists_ctx_of_xDed' {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : X
     · obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
       obtain ⟨-, -, hrecipes⟩ := hwf.at_pos hdec
       refine ⟨M, rfl, fun y hy => (hstrat _ hit).1 y hy, ⟨hrecipes.1, fun q hq => ?_⟩,
+        fun htot => htot τ' M t (Or.inr hit),
         fun rc' _ => .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩))⟩
       rcases hrecipes.2 hq with hq' | hq'
       · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hq')
       · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hq')
   | @app τ' f hf hpub Ms ts _ ih =>
-    choose Cs hCs hCsv hCsr hCs' using ih
+    choose Cs hCs hCsv hCsr hCst hCs' using ih
     refine ⟨.app f hf Cs, ?_, fun y hy => absurd hy (by simp), ⟨?_, fun q hq => ?_⟩,
-      fun rc' hrc' => ?_⟩
+      fun htot q hq => ?_, fun rc' hrc' => ?_⟩
     · rw [Term.subst_app]
       exact congrArg _ (funext fun i => hCs i)
     · intro g hg
@@ -952,6 +956,11 @@ theorem exists_ctx_of_xDed' {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : X
     · rw [Term.varFinset_app, Finset.coe_biUnion] at hq
       obtain ⟨i, -, hq⟩ := Set.mem_iUnion₂.mp hq
       exact (hCsr i).2 hq
+    · rw [Term.varFinset_app, Finset.mem_biUnion] at hq
+      obtain ⟨i, -, hq⟩ := hq
+      refine lt_of_lt_of_le (hCst i htot q hq) ?_
+      rw [maxpar_app]
+      exact Finset.le_sup (f := fun j => maxpar Γ (Cs j)) (Finset.mem_univ i)
     · rw [Term.subst_app]
       exact .app hf hpub _ _ fun i => hCs' i rc' hrc'
 

@@ -43,6 +43,7 @@ theorem exists_soSys_coalesce {Γ : XSystem S α ι} {τ₀ : S.Srt} {Y₁ Y₂ 
       (∀ p ∈ xDed Γ, (C p.1 p.2).subst rc = rc p.1 p.2) ∧
       (∀ p ∈ xDed Γ, ∀ y : α p.1, C p.1 p.2 = Term.var y → (⟨p.1, y⟩ : Sigma α) ∈ xPars Γ) ∧
       (∀ p ∈ xDed Γ, RecipeIn (xPars Γ ∪ xDed Γ) (C p.1 p.2)) ∧
+      (XTotStratSys Γ → ∀ p ∈ xDed Γ, XTotStrat Γ (C p.1 p.2)) ∧
       (∀ (τ : S.Srt) (x : α τ) (s : Val S α ι τ), XItem.ded x s ∈ Γ →
         ∀ rc' : Subst S α α, RcOk rc' Γ →
           XDed (xFacts rc' lv Γ) ((C τ x).subst rc') (Val.isubst lv s)) := by
@@ -52,24 +53,28 @@ theorem exists_soSys_coalesce {Γ : XSystem S α ι} {τ₀ : S.Srt} {Y₁ Y₂ 
         C.subst rc = rc τ x ∧
         (∀ y : α τ, C = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
         RecipeIn (xPars Γ ∪ xDed Γ) C ∧
+        (XTotStratSys Γ → XTotStrat Γ C) ∧
         ∀ s : Val S α ι τ, XItem.ded x s ∈ Γ → ∀ rc' : Subst S α α, RcOk rc' Γ →
           XDed (xFacts rc' lv Γ) (C.subst rc') (Val.isubst lv s) := by
     intro τ x
     by_cases hx : (⟨τ, x⟩ : Sigma α) ∈ xDed Γ
     · obtain ⟨it, hit, hd⟩ := List.mem_map.mp hx
       obtain ⟨s, rfl⟩ := exists_val_of_dedVar hd
-      obtain ⟨C, hC1, hC2, hC3, hC4⟩ :=
+      obtain ⟨C, hC1, hC2, hC3, hCt, hC4⟩ :=
         exists_ctx_of_xDed' hwf hstrat hrc (xDed_of_xSatBy hsat hit)
-      refine ⟨C, fun _ => ⟨hC1, hC2, hC3, fun s' hs' rc' hrc' => ?_⟩⟩
+      refine ⟨C, fun _ => ⟨hC1, hC2, hC3, fun htot => xTotStrat_of_forall (hCt
+        fun ν M t hrule q hq => dedLevel_lt_of_totStrat (xTotStrat_of_xRule htot hrule) hq),
+        fun s' hs' rc' hrc' => ?_⟩⟩
       obtain rfl : s' = s := eq_of_ded_mem hwf hs' hit
       exact hC4 rc' hrc'
     · exact ⟨Term.var x, fun hc => absurd hc hx⟩
   choose C hC using key
   refine ⟨⟨(xDedList Γ).filter fun p => decide (p ≠ ⟨τ₀, Y₁⟩ ∧ p ≠ ⟨τ₀, Y₂⟩), C⟩,
     C, fun p => ?_, rfl, fun p hp => (hC p.1 p.2 hp).1, fun p hp => (hC p.1 p.2 hp).2.1,
-    fun p hp => (hC p.1 p.2 hp).2.2.1, fun τ x s hit rc' hrc' => ?_⟩
+    fun p hp => (hC p.1 p.2 hp).2.2.1, fun htot p hp => (hC p.1 p.2 hp).2.2.2.1 htot,
+    fun τ x s hit rc' hrc' => ?_⟩
   · rw [List.mem_filter, mem_xDedList, decide_eq_true_eq]
-  · exact (hC τ x (List.mem_map.mpr ⟨_, hit, rfl⟩)).2.2.2 s hit rc' hrc'
+  · exact (hC τ x (List.mem_map.mpr ⟨_, hit, rfl⟩)).2.2.2.2 s hit rc' hrc'
 
 /-- **The same, with one right-hand side given.** The two `Context` rules do not read the
 designated constraint's context off its own derivation: the step's premise names it — the public
@@ -86,14 +91,17 @@ theorem exists_soSys_override {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α 
       (∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) → ∀ y : α p.1, C p.1 p.2 = Term.var y →
         (⟨p.1, y⟩ : Sigma α) ∈ xPars Γ) ∧
       (∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) → RecipeIn (xPars Γ ∪ xDed Γ) (C p.1 p.2)) ∧
+      (XTotStratSys Γ →
+        ∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) → XTotStrat Γ (C p.1 p.2)) ∧
       ∀ (τ : S.Srt) (x : α τ) (s : Val S α ι τ), XItem.ded x s ∈ Γ →
         (⟨τ, x⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ → ∀ rc' : Subst S α α, RcOk rc' Γ →
           XDed (xFacts rc' lv Γ) ((C τ x).subst rc') (Val.isubst lv s) := by
-  obtain ⟨U₀, C, hvars, hrhs, hCsubst, hCshape, hCleg, hCded⟩ :=
+  obtain ⟨U₀, C, hvars, hrhs, hCsubst, hCshape, hCleg, hCtot, hCded⟩ :=
     exists_soSys_coalesce (τ₀ := W.1) (Y₁ := W.2) (Y₂ := W.2) hwf hstrat hrc hsat
   have hne : ∀ p : Sigma α, p ∈ xDed Γ → p ≠ W := fun p hp hc => hWd (hc ▸ hp)
   refine ⟨⟨U₀.vars, updT C X₀ A⟩, updT C X₀ A, fun p => ?_, rfl, updT_self C X₀ A,
-    fun p hp hpX => ?_, fun p hp hpX => ?_, fun p hp hpX => ?_, fun τ x s hit hxX rc' hrc' => ?_⟩
+    fun p hp hpX => ?_, fun p hp hpX => ?_, fun p hp hpX => ?_, fun htot p hp hpX => ?_,
+    fun τ x s hit hxX rc' hrc' => ?_⟩
   · rw [hvars p]
     exact ⟨fun h => h.1, fun h => ⟨h, hne p h, hne p h⟩⟩
   · rw [updT_of_ne C X₀ A p.2 hpX]
@@ -102,6 +110,8 @@ theorem exists_soSys_override {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α 
     exact hCshape p hp
   · rw [updT_of_ne C X₀ A p.2 hpX]
     exact hCleg p hp
+  · rw [updT_of_ne C X₀ A p.2 hpX]
+    exact hCtot htot p hp
   · rw [updT_of_ne C X₀ A x hxX]
     exact hCded τ x s hit rc' hrc'
 
@@ -282,7 +292,7 @@ theorem exists_xSatBy_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb 
   have hXad : (⟨τ, Xa⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hita, rfl⟩
   have hXbd : (⟨τ, Xb⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hitb, rfl⟩
   -- the constraints as a system of equations, the two of the step left out
-  obtain ⟨U₀, C, hvars, hrhs, hCsubst, hCshape, hCleg, hCded⟩ :=
+  obtain ⟨U₀, C, hvars, hrhs, hCsubst, hCshape, hCleg, -, hCded⟩ :=
     exists_soSys_coalesce (Y₁ := Xa) (Y₂ := Xb) hwf hstrat hrc hsat
   have hXanot : (⟨τ, Xa⟩ : Sigma α) ∉ U₀.vars := fun hc => ((hvars _).mp hc).2.1 rfl
   have hXbnot : (⟨τ, Xb⟩ : Sigma α) ∉ U₀.vars := fun hc => ((hvars _).mp hc).2.2 rfl

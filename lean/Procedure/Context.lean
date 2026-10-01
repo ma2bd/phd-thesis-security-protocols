@@ -43,6 +43,8 @@ contexts being unchanged — and Lemma 4.18's three comparisons, which are what 
 arity conditions of §4.3 then ask for. -/
 theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} {A : Term S α τ₀}
     {M N : Term S α W.1} (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+    (htot : XTotStratSys Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) (hWd : W ∉ xDed Γ) (hWp : W ∉ xPars Γ)
     (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed Γ)
     (hA : (A.subst (oneSubst W.2 M)).subst rc = rc τ₀ X₀)
@@ -63,10 +65,12 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
         (⟨W.1, M.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc p.1 p.2).subterms) ∧
       (∀ {ι' : Type} {Δ : XSystem S α ι'}, XEqv Δ (M.subst rc) (N.subst rc) →
         ∀ p : Sigma α, XEqv Δ (rc' p.1 p.2) (rc p.1 p.2)) ∧
-      ∀ {ι' : Type} {Δ : XSystem S α ι'}, maxpar Δ (N.subst rc) ≤ maxpar Δ (M.subst rc) →
-        ∀ p : Sigma α, maxpar Δ (rc' p.1 p.2) ≤ maxpar Δ (rc p.1 p.2) := by
+      (∀ {ι' : Type} {Δ : XSystem S α ι'}, maxpar Δ (N.subst rc) ≤ maxpar Δ (M.subst rc) →
+        ∀ p : Sigma α, maxpar Δ (rc' p.1 p.2) ≤ maxpar Δ (rc p.1 p.2)) ∧
+      ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+        p = (⟨τ₀, X₀⟩ : Sigma α) ∨ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α) < dedLevel Γ p := by
   classical
-  obtain ⟨U₀, C, hvars, hrhs, hCX₀, hCsubst, hCshape, hCleg, hCded⟩ :=
+  obtain ⟨U₀, C, hvars, hrhs, hCX₀, hCsubst, hCshape, hCleg, hCtot, hCded⟩ :=
     exists_soSys_override (X₀ := X₀) A hwf hstrat hrc hsat hWd
   -- no context but the designated one mentions the hole
   have hWnotC : ∀ p ∈ xDed Γ, p ≠ (⟨τ₀, X₀⟩ : Sigma α) →
@@ -171,8 +175,59 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     | succ n ih =>
       intro p hp hrk
       exact hmain p hp fun q hq hlt => ih q hq (by omega)
+  -- **The arity reading of Lemma 4.18's movement clause** (finding 79). A recipe that moved has
+  -- a *variable of its own context* that moved: the two assignments solve the same right-hand
+  -- side, which for every constraint but the designated one is the context unchanged. That
+  -- variable is no parameter — a parameter is its own recipe under either assignment — so total
+  -- stratification of the context puts its arity strictly below the context's `maxpar`, hence
+  -- below the constraint's own arity. Reading this down the chain, the only recipes that move are
+  -- the designated constraint's and those of *strictly larger* arity, which is the thesis'
+  -- `X_iλ'' ≠ X_iλ ⟹ X_i = X_0 ∨ ar(X_0) < ar(X_i)`.
+  have hstep : ∀ p : Sigma α, p ≠ (⟨τ₀, X₀⟩ : Sigma α) → rc' p.1 p.2 ≠ rc p.1 p.2 →
+      ∃ z ∈ (C p.1 p.2).varFinset, dedLevel Γ z < dedLevel Γ p ∧ rc' z.1 z.2 ≠ rc z.1 z.2 := by
+    intro p hpX hne
+    by_cases hpd : p ∈ xDed Γ
+    · have h1 : rc' p.1 p.2 = (C p.1 p.2).subst rc' := by
+        rw [hsol' p ((hvars p).mpr hpd), SoSys.rhs_substRhs, hrhs, hfix p hpd hpX N]
+      have h2 : rc p.1 p.2 = (C p.1 p.2).subst rc := (hCsubst p hpd hpX).symm
+      have h3 : ∃ z ∈ (C p.1 p.2).varFinset, rc' z.1 z.2 ≠ rc z.1 z.2 := by
+        by_contra hc
+        refine hne ?_
+        rw [h1, h2]
+        refine Term.subst_congr fun z hz => ?_
+        by_contra hz2
+        exact hc ⟨z, hz, hz2⟩
+      obtain ⟨z, hz, hzne⟩ := h3
+      refine ⟨z, hz, ?_, hzne⟩
+      have h4 : dedLevel Γ z < maxpar Γ (C p.1 p.2) :=
+        dedLevel_lt_of_totStrat (hCtot htot p hpd hpX) hz
+      have h5 : maxpar Γ (C p.1 p.2) ≤ maxpar Γ ((C p.1 p.2).subst rc) :=
+        maxpar_le_maxpar_subst hrc _
+      rw [hCsubst p hpd hpX] at h5
+      have h6 := hlevel p hpd
+      omega
+    · exact absurd (hoff p fun hc => hpd ((hvars p).mp hc)) hne
+  have harity : ∀ (n : ℕ) (p : Sigma α), dedLevel Γ p ≤ n → rc' p.1 p.2 ≠ rc p.1 p.2 →
+      p = (⟨τ₀, X₀⟩ : Sigma α) ∨ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α) < dedLevel Γ p := by
+    intro n
+    induction n with
+    | zero =>
+      intro p hp hne
+      by_cases hpX : p = (⟨τ₀, X₀⟩ : Sigma α)
+      · exact Or.inl hpX
+      · obtain ⟨z, -, hlt, -⟩ := hstep p hpX hne
+        omega
+    | succ n ih =>
+      intro p hp hne
+      by_cases hpX : p = (⟨τ₀, X₀⟩ : Sigma α)
+      · exact Or.inl hpX
+      · obtain ⟨z, -, hlt, hzne⟩ := hstep p hpX hne
+        rcases ih z (by omega) hzne with rfl | hlt'
+        · exact Or.inr hlt
+        · exact Or.inr (by omega)
   refine ⟨rc', hrc', ?_, fun p hp => hall _ p ((hvars p).mpr hp) le_rfl,
-    fun τ X s hit hne => ?_, hMeq, hNeq, hchange, hEqv, hmax⟩
+    fun τ X s hit hne => ?_, hMeq, hNeq, hchange, hEqv, hmax,
+    fun p hne => harity (dedLevel Γ p) p le_rfl hne⟩
   · have h1 := hsol' (⟨τ₀, X₀⟩ : Sigma α) ((hvars _).mpr hX₀)
     rw [SoSys.rhs_substRhs, hrhs, hCX₀] at h1
     exact h1
@@ -506,6 +561,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     {Γf : XSystem S α ι}
     {lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ} (c : CtxHole Γ rc lv X₀ x₀ W hh)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (htot : XTotStratSys Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     -- the system the step builds, whose facts the moved derivations are read in
     (hΓsub : ∀ it ∈ Γ, it ∈ Γf) (hlegf : XRulesLegal Γf) (hparsf : xPars Γf ⊆ xPars Γ)
@@ -545,6 +601,9 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       (∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ Γ) →
         (⟨υ, c.sub.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc p.1 p.2).subterms →
           rc'' p.1 p.2 = rc p.1 p.2) ∧
+      (∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ Γ) →
+        rc'' p.1 p.2 ≠ rc p.1 p.2 →
+          p = (⟨τ₀, X₀⟩ : Sigma α) ∨ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α) < dedLevel Γ p) ∧
       (∀ (k : ℕ) (V : Set (Sigma α)),
         (∀ p ∈ V, ∀ X : α p.1, XItem.ded X (fun _ => Term.var p.2) ∈ Γ →
           (⟨p.1, X⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ ∧ dedLevel Γ (⟨p.1, X⟩ : Sigma α) ≤ k ∧
@@ -559,9 +618,10 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     hW (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hc)))
   have hX₀d : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hX₀, rfl⟩
   -- the recipes move
-  obtain ⟨rc', hrc', hX₀eq, hleg', hother, hMeq, hNeq, hchange, hEqv, hmax⟩ :=
+  obtain ⟨rc', hrc', hX₀eq, hleg', hother, hMeq, hNeq, hchange, hEqv, hmax, harity⟩ :=
     exists_rc_replace_hole (X₀ := X₀) (W := (⟨υ, W⟩ : Sigma α)) (A := c.ctxR) (M := c.sub)
-      (N := N) hwf hstrat hrc hsat hWd hWp hX₀d c.readR c.shapeR hMN c.legR hNpub hNvars
+      (N := N) hwf hstrat hrc htot hlevel hsat hWd hWp hX₀d c.readR c.shapeR hMN c.legR hNpub
+      hNvars
   have hlevel' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p := fun p hp =>
     le_trans (hmax hmaxN p) (hlevel p hp)
   -- the system the step builds reads the same recipes, its parameters being the old ones
@@ -713,13 +773,16 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
   obtain ⟨rc₂, hrc₂off, -, hrcok₂, hsat₂⟩ :=
     exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γf) hwf hsat hRE hres
       hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p) hΓext
-  refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', fun p hps hpsub => ?_,
+  refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', fun p hps hpsub => ?_, fun p hps hne => ?_,
     fun k V hV p hp => ?_, ?_⟩
   · -- away from what the system resolves and from the recipes the replaced one sits in, the
     -- assignment has not moved
     rw [hrc₂off p.1 p.2 hps]
     by_contra hc
     exact hpsub (hchange p hc)
+  · -- and a recipe that *did* move is the designated constraint's or one of larger arity
+    rw [hrc₂off p.1 p.2 hps] at hne
+    exact harity p hne
   · -- and where the frame below the cut is read it has not moved either: the constraints there
     -- are untouched, and the rules their recipes reach stay below the cut
     refine hstable V (fun q hq X hitX => ⟨rfl, fun z hz => ?_,

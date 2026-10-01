@@ -557,13 +557,14 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       intro i
       rw [hsubl i, huvσ]
       exact Relation.ReflTransGen.single (Step.rule σ hR)
-    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hstable, hmoved⟩ :=
+    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hrcmove, hstable, hmoved⟩ :=
       exists_xSatBy_context (Γf := Γ₁ ++ d.block₂ Ys rp ctx'
           ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (N := ctx'.subst rp) (uv := dsubstH (fun q => dsubst vv (cf q)) ctx')
         (pat := l) (tgt := r)
         (lv₁ := updSubst lv₁ hh c.subVal)
-        c hwf hstrat hres hrc₁ hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE hsolnorm
+        c hwf hstrat hres hrc₁ htot hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE
+        hsolnorm
         (fun hc => hWfresh (Or.inl hc)) (fun hc => hhfresh (Or.inl hc)) hit hNpub hNvars hMN
         hmaxN hNded hredex hterm hholeocc hmove hlv₂Γ
         (updSubst_self lv₁ hh c.subVal) hnorm₀ hkey₀
@@ -837,12 +838,13 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       intro i hceq
       rw [hsubl i, congrFun (hlv₂m r hrvars) i] at hceq
       exact (hterm (S.resSort f)).irrefl (hceq ▸ Step.rule σ hR)
-    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hstable, hmoved⟩ :=
+    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hrcmove, hstable, hmoved⟩ :=
       exists_xSatBy_context (Γf := Γ₁ ++ d.block₁ Ys rp rp' r ++
           (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (N := d.ctx.subst rp') (uv := fun _ => r) (pat := l) (tgt := r)
         (lv₁ := updSubst lv₁ hh c.subVal)
-        c hwf hstrat hres hrc₁ hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE hsolnorm
+        c hwf hstrat hres hrc₁ htot hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE
+        hsolnorm
         (fun hc => hWfresh (Or.inl hc)) (fun hc => hhfresh (Or.inl hc)) hit hNpub hNvars hMN
         hmaxN (fun rc'' lv'' _ _ => xDed_offered_context₁ d Ys rp rp' rc'' lv'') hredex hterm
         hholeocc hmove hlv₂Γ
