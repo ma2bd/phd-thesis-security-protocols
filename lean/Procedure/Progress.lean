@@ -418,6 +418,52 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
 
 end Relate
 
+/-! ## `lem:comp_prio`'s second case, whole
+
+Every first-order term of the system is reduced, so what a satisfied but unresolved system still
+owes is an equality constraint; `Constrain` solves it by syntactic unification, and the phase that
+follows runs on the whole class of `R`-reduced values — the class the complement of the first case
+hands over. `Constrain` records no equation, so Proposition 4.29 travels with the rest of the
+invariant and the phase needs nothing extra (`XPhaseOk.constrain`).
+-/
+
+section Constrain
+
+variable [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **The progression lemma's second case, whole**: `Constrain` solves the equality constraint a
+reduced system still owes, and the four priority rules then run to saturation — keeping the
+solution, the invariant and property (a), and lowering the measure. -/
+theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc)
+    (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
+    (hnotres : ¬ XResolved E R Γ) (hz : tMulti R lv Γ = 0) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧
+      XPrioResolved Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      MeasLt R (measOf R rc' lv Λ) (measOf R rc lv Γ) := by
+  obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, μ, zs, rfl, hunif, hfo, hsupp, hxs, hnd, hfresh, hμimg, hvars,
+      hstep, hrc', hsat', hlt, hle⟩ :=
+    exists_constrain_of_not_resolved hER hconf hinv.wf hrc hinv.tot hinv.sep i₀ hsat hpre.pre
+      hnotres hz
+  have hinv' := hinv.constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars
+  have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i))
+      (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo zs μ) rc lv := by
+    refine ⟨_, xEqnsOk_self hinv'.toteqn, fun q hq => ?_, fun q hq i => ?_⟩
+    · rw [rStar_filter_isEqn]
+      exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv) hle
+        (hempty q hq)
+    · exact normal_of_mem_xNps hsat' hinv'.nps
+        (fun u _ j k => by rw [Subsingleton.elim j k]) hq i
+  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hle₂, -, -⟩ :=
+    exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) _ rc hinv'.toXPhaseOkBut hrc'
+      hsat' hdata
+      (fun _ hrun' _ => xTotStratEqns_of_preStar hinv'.wf hinv'.strat hrun' hinv'.toteqn)
+  exact ⟨Λ, rc₂, .phase (.refl _) hpre.pre hstep hrun hpre₁ hdisc, hinv₂, hres, hrc₂, hsat₂,
+    MeasLe.trans_lt hle₂ hlt⟩
+
+end Constrain
+
 end Prio
 
 end Procedure
