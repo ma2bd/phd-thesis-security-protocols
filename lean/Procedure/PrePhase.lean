@@ -1665,7 +1665,7 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
     {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} (hinv : XPhaseOkBut Γ rc) (heqn : XEqnsOk Ψ Γ)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
-      rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅)
+      (∀ i, Normal R (u i)) → rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅)
     (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
     (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
@@ -1681,7 +1681,7 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
   by_cases hpre : XPreResolved Γ
   · -- a pre-resolved system leaves nothing not pre-resolved, so the phase is empty
     refine ⟨Γ, rc, .refl Γ, hpre, hinv, hrc, hsat,
-      ⟨Ψ, heqn, fun q hq => hempty q.1 q.2 hq.1, fun q hq => ?_⟩,
+      ⟨Ψ, heqn, fun q hq => hempty q.1 q.2 hq.1 hq.2, fun q hq => ?_⟩,
       MeasLe.refl _, le_refl _, MultiLe.refl⟩
     rw [xNps_eq_empty_of_preResolved hpre] at hq
     exact absurd hq (Set.notMem_empty _)
@@ -1691,7 +1691,7 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
   have hokΔ := hinv.step hstep hlevels havoids
   have hdataΔ : XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
         ∀ i, Normal R (q.2 i)) Δ rc₁ lv :=
-    ⟨Ψ', heqn', fun q hq => htr q.1 q.2 (hempty q.1 q.2 hq.1), fun q hq =>
+    ⟨Ψ', heqn', fun q hq => htr q.1 q.2 (hempty q.1 q.2 hq.1 hq.2), fun q hq =>
       ⟨hnps q hq, fun i => normal_of_mem_xNps hsat₁ hokΔ.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hq i⟩⟩
   obtain ⟨Λ, rc₂, hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hleΛ, hrΛ, htΛ⟩ :=
@@ -1709,7 +1709,7 @@ theorem exists_prioResolved_seq_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) 
     {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} (hinv : XPhaseOkBut Γ rc) (heqn : XEqnsOk Ψ Γ)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
-      rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅)
+      (∀ i, Normal R (u i)) → rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅)
     (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
     (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →

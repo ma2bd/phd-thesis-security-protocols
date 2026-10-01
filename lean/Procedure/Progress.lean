@@ -375,6 +375,49 @@ theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt,
       (fun _ hrun' _ => xTotStratEqns_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.toteqn)
   exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, hle, ht⟩
 
+/-! ## `lem:comp_prio`'s first case, whole
+
+A reduced value misses an equation, `Relate` retires it, and the priority phase that follows runs
+inside `sst(t₀)`. Every piece of that is now a theorem: the step and the minimality
+(`exists_relate_of_rSet_nonempty`), what the step leaves (`single_of_relate`), the invariant bar
+Proposition 4.29 and the equations it inherits (`XPhaseOkBut.relate`, `xEqnsOk_relate`), the phase
+itself (`exists_prioResolved_seq_of_single`), and Proposition 4.29 at the pre-resolved end
+(`xTotStratEqns_relate`). What is left as a hypothesis is `lem:comp_prio`'s property (a) read at
+*every* rule rather than at the published ones — `XPrioResolved` gives it for `know` items, and the
+`pub` half is a condition on the initial system.
+-/
+
+section Relate
+
+variable [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **The progression lemma's first case, whole**: a reduced value misses an equation, so a
+subterm-minimal one does, `Relate` retires the quadruple it misses, and the four priority rules run
+to saturation inside `sst(t₀)` — keeping the solution, the invariant and property (a), and lowering
+the measure. -/
+theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc)
+    (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hrules : ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ), XRule Γ M u →
+      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
+    (hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧
+      XPrioResolved Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      MeasLt R (measOf R rc' lv Λ) (measOf R rc lv Γ) := by
+  obtain ⟨υ, X₀, M₀, t₀, rc₁, hstep, hrc₁, hsat₁, hlt, hrule, hX₀, hrcne, hrecipe, hempty⟩ :=
+    exists_relate_of_rSet_nonempty i₀ hinv.wf hrc hinv.tot hsat hmiss
+  obtain ⟨hsingle, hone, hΦ'⟩ := single_of_relate rfl hpre.pre hrule hrules
+  have hokΔ := hinv.toXPhaseOkBut.relate hrule hX₀ hrcne (xRecipe_open hrecipe)
+  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hle, -, -⟩ :=
+    exists_prioResolved_seq_of_single i₀ _ (Γ.filter XItem.isEqn) rc₁ hokΔ
+      (xEqnsOk_relate hinv.wf hX₀ hinv.toteqn) hrc₁ hsat₁
+      (fun ν u hu hun => hempty ν u hun hu) hsingle hone hΦ'
+      (fun _ hrun' hpre' => xTotStratEqns_relate hrule hinv.wf hinv.tot hinv.toteqn
+        hokΔ.wf hokΔ.strat hrun' hpre')
+  exact ⟨Λ, rc₂, .phase (.refl Γ) hpre.pre hstep hrun hpre₁ hdisc, hinv₂, hres, hrc₂, hsat₂,
+    MeasLe.trans_lt hle hlt⟩
+
+end Relate
+
 end Prio
 
 end Procedure
