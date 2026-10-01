@@ -1286,4 +1286,34 @@ theorem exists_preResolved_tMulti [Subsingleton ι] [∀ τ : S.Srt, Infinite (�
 
 end Phase
 
+section Seq
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The priority phase of a standard derivation, as the thesis runs it**: the pre-resolution
+rules to saturation, and then `Discard` to exhaustion. What comes out is saturated for all four
+priority rules — pre-resolved *and* with no published rule asking for a bare variable, which is
+`lem:comp_prio`'s property (a) — with the solution, the invariant, the quadruples' emptiness and the
+measure in both its readings.
+
+Running them in this order is what keeps Corollaries 4.25 to 4.27 applicable: they are stated for
+runs of the three, `Discard` removing a rule and so breaking the transfer they rest on. -/
+theorem exists_prioResolved_seq (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ XDiscardStar Λ₁ Λ ∧
+      XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  obtain ⟨Λ₁, rc₁, hrun, hpre₁, hinv₁, hrc₁, hsat₁, hempty₁, hle₁, hr₁, ht₁⟩ :=
+    exists_preResolved i₀ Γ rc hinv hrc hsat hempty
+  obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hempty₂, hle₂, hr₂, ht₂⟩ :=
+    exists_discarded i₀ Λ₁ rc₁ hinv₁ hpre₁ hrc₁ hsat₁ hempty₁
+  exact ⟨Λ₁, Λ, rc₂, hrun, hdisc, hres, hinv₂, hrc₂, hsat₂, hempty₂,
+    MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁⟩
+
+end Seq
+
 end Procedure
