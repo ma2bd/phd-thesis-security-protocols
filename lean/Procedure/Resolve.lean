@@ -424,13 +424,15 @@ the successor, which §4.5's counting gives for every reachable system. -/
 theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
     (hER : ∀ p ∈ E, Conv R p.lhs p.rhs) (hconf : Confluent R) (hwf : XSysWF Γ)
     (hrc : RcOk rc Γ)
-    (hstrat : XTotStratSys Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (hfin : RFinite Γ rc lv)
-    (hfin' : ∀ Δ : XSystem S α ι, XMainStep R Γ Δ → RFinite Δ rc lv)
+    (hstrat : XTotStratSys Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (i₀ : ι)
     (hsat : XSatBy E R false rc lv Γ) (hpre : XPreResolved Γ) (hres : ¬ XResolved E R Γ)
     (hnorm : tMulti R lv Γ = 0) :
     ∃ Γ' : XSystem S α ι, XMainStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv Γ' ∧
       MeasLt R (measOf R rc lv Γ') (measOf R rc lv Γ) ∧ rFun Γ' rc lv ≤ rFun Γ rc lv := by
   classical
+  have hfin : RFinite Γ rc lv := rFinite_all i₀ Γ rc lv
+  have hfin' : ∀ Δ : XSystem S α ι, XMainStep R Γ Δ → RFinite Δ rc lv :=
+    fun Δ _ => rFinite_all i₀ Δ rc lv
   -- the equality constraint a solution still leaves open
   obtain ⟨Γ₁, Γ₂, τ, u, v, rfl⟩ := exists_eq_of_not_resolved hpre hsat hres
   have hmem : XItem.eq u v ∈ Γ₁ ++ XItem.eq u v :: Γ₂ :=

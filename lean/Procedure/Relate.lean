@@ -192,13 +192,11 @@ step, at a value minimal for the subterm order — the assignment survives it, t
 below that value nothing is missing any more. The normality hypothesis is the thesis' reading of
 `ℝ(λ,Σ,t)` at *`R`-reduced* `t` only: it is the environment rules' values that index the set, and
 along a standard derivation those are reduced. -/
-theorem exists_relate_of_rSet_nonempty (i₀ : ι) (hwf : XSysWF Γ) (hrc : RcOk rc Γ)
+theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSysWF Γ)
+    (hrc : RcOk rc Γ)
     (hstrat : XTotStratSys Γ)
     (hnormrules : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ i, Normal R (Val.isubst lv t i))
-    (hfin : RFinite Γ rc lv)
-    (hfin' : ∀ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ) (rc' : Subst S α α),
-      RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv)
     (hsat : XSatBy E R false rc lv Γ)
     (hne : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty) :
     ∃ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ) (rc' : Subst S α α),
@@ -213,6 +211,11 @@ theorem exists_relate_of_rSet_nonempty (i₀ : ι) (hwf : XSysWF Γ) (hrc : RcOk
           rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv u
             = ∅ := by
   classical
+  have hfin : RFinite Γ rc lv := rFinite_all i₀ Γ rc lv
+  have hfin' : ∀ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ)
+      (rc' : Subst S α α),
+      RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv :=
+    fun υ X₀ M₀ t₀ rc' => rFinite_all i₀ _ rc' lv
   -- a minimal value missing an equation, and the quadruple it misses
   obtain ⟨q, hq, hmin⟩ := exists_rSet_nonempty_min i₀ hne
   obtain ⟨⟨M₁, t₁, M₂, t₂⟩, hfact, hded, hval₁, hval₂, hno⟩ := hq

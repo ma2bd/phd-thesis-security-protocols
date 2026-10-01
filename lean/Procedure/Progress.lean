@@ -179,11 +179,6 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hnormrules : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ i, Normal R (Val.isubst lv t i))
-    (hfin : RFinite Γ rc lv)
-    (hfinrel : ∀ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ)
-      (rc' : Subst S α α),
-      RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv)
-    (hfinmain : ∀ Δ : XSystem S α ι, XMainStep R Γ Δ → RFinite Δ rc lv)
     (hcontext : ∀ (τ₀ : S.Srt) (X₀ x₀ : α τ₀),
       XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ → ¬ Normal R (lv τ₀ x₀ i₀) →
       (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
@@ -202,13 +197,12 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
   by_cases hmiss : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty
   · -- **case 1**: a value misses an equation, and `Relate` retires the quadruple it misses
     obtain ⟨υ, X₀, M₀, t₀, rc', hstep, hrc', hsat', hlt, -⟩ :=
-      exists_relate_of_rSet_nonempty i₀ hwf hrc htot hnormrules hfin hfinrel hsat hmiss
+      exists_relate_of_rSet_nonempty i₀ hwf hrc htot hnormrules hsat hmiss
     exact ⟨_, rc', lv, Or.inr hstep, hrc', hsat', hlt⟩
   by_cases hz : tMulti R lv Γ = 0
   · -- **case 2**: everything is reduced, so what is left is an equality constraint
     obtain ⟨Δ, hstep, hrc', hsat', hlt, -⟩ :=
-      exists_constrain_of_not_resolved hER hconf hwf hrc htot hsep hfin hfinmain hsat hres
-        hnotres hz
+      exists_constrain_of_not_resolved hER hconf hwf hrc htot hsep i₀ hsat hres hnotres hz
     exact ⟨Δ, rc, lv, Or.inr hstep, hrc', hsat', hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     exact exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres hrc
