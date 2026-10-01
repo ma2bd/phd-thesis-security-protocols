@@ -468,7 +468,7 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-      rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
         (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
@@ -502,7 +502,8 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
     (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) (rFinite_all i₀ _ rc lv)
     (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
   have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
-  refine ⟨_, rc', hstep, hrc', hsat', hle, hr, ?_, ?_, Term.idSubst, ?_, compFo_id lv⟩
+  refine ⟨_, rc', hstep, hrc', hsat', hle, hr, MultiLe.of_le tMulti_le_coalesce, ?_, ?_,
+    Term.idSubst, ?_, compFo_id lv⟩
   · -- the levels are the old ones, and the recipes need no more parameters than before
     intro p hp
     obtain ⟨hpΓ, hpX₂⟩ := mem_xDed_coalesce hwf hp
@@ -550,7 +551,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-      rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
         (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
@@ -573,7 +574,8 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
     obtain ⟨-, hsat', hle, hr⟩ := comp_project hf ts hwf hrule hleg hXM hcovt hunif hμ hsupp hxs
       hnd hfresh himg hvars hXrc hlv (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv) htot htot'
       (xLevelsOk_project hwf) hsat
-    refine ⟨_, rc, hstep, ?_, hsat', hle, hr, ?_, ?_, μ, xNps_project hunif hsupp hxs, hlv⟩
+    refine ⟨_, rc, hstep, ?_, hsat', hle, hr, MultiLe.of_le (tMulti_le_project hlv), ?_, ?_, μ,
+      xNps_project hunif hsupp hxs, hlv⟩
     · intro p hp
       rw [xPars_project (t₀ := fun j => Term.app f hf fun i => ts i j)] at hp
       exact hrc p hp
@@ -611,7 +613,8 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
     have hXd : (⟨τ, X⟩ : Sigma α)
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
-    refine ⟨_, rc₁, hstep, ?_, hsat', ?_, ?_, ?_, ?_, Term.idSubst, ?_, compFo_id lv⟩
+    refine ⟨_, rc₁, hstep, ?_, hsat', ?_, ?_, tMulti_le_imitate, ?_, ?_, Term.idSubst, ?_,
+      compFo_id lv⟩
     · intro p hp
       rw [xPars_substSo, xPars_imitate] at hp
       exact hrc₁ p hp
@@ -680,7 +683,7 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-      rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
         (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
@@ -710,7 +713,7 @@ theorem exists_pre_step_of_rSet_empty (i₀ : ι) {Γ : XSystem S α ι}
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-      rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
         (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
@@ -739,7 +742,7 @@ theorem exists_pre_step_of_rSet_empty_below (i₀ : ι) {Γ : XSystem S α ι} {
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-      rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
         (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
@@ -769,16 +772,16 @@ theorem exists_pre_step_below (i₀ : ι) {Γ : XSystem S α ι} {τ₀ : S.Srt}
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-      rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
         (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
       (∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) → rSet Δ rc' lv u = ∅) ∧
       ∀ q ∈ xNps Δ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀) := by
-  obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, hwfrc', havoid'', μ, hvals, hlv⟩ :=
+  obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, ht, hwfrc', havoid'', μ, hvals, hlv⟩ :=
     exists_pre_step_of_rSet_empty_below i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc
       havoid hempty hnps hres
-  refine ⟨Δ, rc', hstep, hrc', hsat', hle, hr, hwfrc', havoid'', fun ν u hu => ?_,
+  refine ⟨Δ, rc', hstep, hrc', hsat', hle, hr, ht, hwfrc', havoid'', fun ν u hu => ?_,
     isProperSubterm_isubst_of_valsIn i₀ hlv hvals hnps⟩
   exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Γ rc lv) (rFinite_all i₀ Δ rc' lv) hr
     (hempty ν u hu)
@@ -876,7 +879,7 @@ theorem exists_preResolved [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] 
         rFun Δ rc₁ lv ≤ rFun Θ rc₀ lv := by
     intro Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
     obtain ⟨hokΘ, hemptyΘ⟩ := hinvΘ
-    obtain ⟨Δ, rc₁, hstepΔ, hrc₁, hsat₁, hle, hr, hlevels, havoids, -⟩ :=
+    obtain ⟨Δ, rc₁, hstepΔ, hrc₁, hsat₁, hle, hr, -, hlevels, havoids, -⟩ :=
       exists_pre_step_of_rSet_empty i₀ hokΘ.wf hokΘ.strat hokΘ.tot hokΘ.toteqn hrcΘ hsatΘ
         hokΘ.sep hokΘ.levels hokΘ.avoids hemptyΘ hpre
     refine ⟨Δ, rc₁, hstepΔ, ⟨hokΘ.step hstepΔ hlevels havoids, fun q => ?_⟩, hrc₁, hsat₁, hle, hr⟩
@@ -885,6 +888,51 @@ theorem exists_preResolved [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] 
   obtain ⟨Λ, rc', hrun, hpreΛ, ⟨hokΛ, -⟩, hrcΛ, hsatΛ, hle, hr⟩ :=
     exists_preResolved_of_steps hstep Γ rc ⟨hinv, hempty⟩ hrc hsat
   exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hle, hr⟩
+
+/-- **The phase, read on the first component alone.** This is the comparison a phase opened by
+`Narrowing` or by a `Context` rule needs: those steps drop the *first* component strictly, which the
+lexicographic order reads before all the others, so what the run after them has to promise is only
+that the first component does not rise — and that is what the three rules give **unconditionally**,
+no stratification and no measure bookkeeping (`tMulti_le_coalesce`, `tMulti_le_imitate`,
+`tMulti_le_project`).
+
+That is what gets the phase past finding 67: a `Context-1` step publishes a rule, and when the run
+resolves the constraint that rule was waiting on, the rule becomes totally stratified and joins the
+frame the *third* component is read over — so the third component may rise inside such a phase, and
+no reading of `≥_c` per step survives it. The first component does. -/
+theorem exists_preResolved_tMulti [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ XPhaseOk Λ rc' ∧
+      RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  have hstep : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α),
+      (XPhaseOk Θ rc₀ ∧ ∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) → RcOk rc₀ Θ →
+      XSatBy E R false rc₀ lv Θ → ¬ XPreResolved Θ →
+      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α), XStep Θ (some Δ) ∧
+        (XPhaseOk Δ rc₁ ∧ ∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅) ∧ RcOk rc₁ Δ ∧
+        XSatBy E R false rc₁ lv Δ ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Θ) := by
+    intro Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
+    obtain ⟨hokΘ, hemptyΘ⟩ := hinvΘ
+    obtain ⟨Δ, rc₁, hstepΔ, hrc₁, hsat₁, -, hr, ht, hlevels, havoids, -⟩ :=
+      exists_pre_step_of_rSet_empty i₀ hokΘ.wf hokΘ.strat hokΘ.tot hokΘ.toteqn hrcΘ hsatΘ
+        hokΘ.sep hokΘ.levels hokΘ.avoids hemptyΘ hpre
+    refine ⟨Δ, rc₁, hstepΔ, ⟨hokΘ.step hstepΔ hlevels havoids, fun q => ?_⟩, hrc₁, hsat₁, ht⟩
+    exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv) (rFinite_all i₀ Δ rc₁ lv) hr
+      (hemptyΘ q)
+  -- the induction is §4.1.3's again, only the comparison it carries is lighter
+  refine wellFounded_preMeas.induction
+    (C := fun Θ => ∀ rc₀ : Subst S α α, (XPhaseOk Θ rc₀ ∧ ∀ q : SVal S α ι,
+        rSet Θ rc₀ lv q.2 = ∅) → RcOk rc₀ Θ → XSatBy E R false rc₀ lv Θ →
+      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ XPreResolved Λ ∧ XPhaseOk Λ rc' ∧
+        RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Θ))
+    Γ ?_ rc ⟨hinv, hempty⟩ hrc hsat
+  intro Θ ih rc₀ hinvΘ hrcΘ hsatΘ
+  by_cases hpre : XPreResolved Θ
+  · exact ⟨Θ, rc₀, .refl Θ, hpre, hinvΘ.1, hrcΘ, hsatΘ, MultiLe.refl⟩
+  obtain ⟨Δ, rc₁, hstepΔ, hinvΔ, hrcΔ, hsatΔ, htΔ⟩ := hstep Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
+  obtain ⟨Λ, rc₂, hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, htΛ⟩ :=
+    ih Δ (preMeas_lt_of_xStep hstepΔ) rc₁ hinvΔ hrcΔ hsatΔ
+  exact ⟨Λ, rc₂, XPreStar.head hstepΔ hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, MultiLe.trans htΛ htΔ⟩
 
 end Phase
 

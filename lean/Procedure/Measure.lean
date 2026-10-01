@@ -271,6 +271,14 @@ theorem MultiLe.of_le {M N : Multiset (STerm S α)} (h : M ≤ N) : MultiLe R M 
 
 theorem MultiLe.of_lt {M N : Multiset (STerm S α)} (h : MultiLt R M N) : MultiLe R M N := Or.inr h
 
+theorem MultiLe.trans {M N P : Multiset (STerm S α)} (h : MultiLe R M N) (h' : MultiLe R N P) :
+    MultiLe R M P := by
+  rcases h with rfl | hlt
+  · exact h'
+  · rcases h' with rfl | hlt'
+    · exact Or.inr hlt
+    · exact Or.inr (hlt.trans hlt')
+
 /-- Both parts are stable under adding a common multiset, and compose with it. -/
 theorem MultiLt.add {M N M' N' : Multiset (STerm S α)} (h : MultiLt R M N)
     (h' : MultiLt R M' N') : MultiLt R (M + M') (N + N') := by
