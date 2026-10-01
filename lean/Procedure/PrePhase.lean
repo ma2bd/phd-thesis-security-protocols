@@ -104,6 +104,45 @@ theorem exists_dec_of_not_preResolved {Γ : XSystem S α ι} (hwf : XSysWF Γ)
 
 end Shape
 
+section Coalesced
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **And two constraints asking for one value are settled by `Coalesce`**: the recipe that needs
+more parameters is replaced by the other, which the equations the system already has identify it
+with. The semantic condition is `hempty` — no quadruple is missing an equation — and it is where
+this reading is coarser than the thesis', whose `Rfun(λ,Σ,t) = ∅` is asked only of the subterms of
+one value. -/
+theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+    (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ) (htot : XTotStratSys Γ)
+    (htoteqn : XTotStratEqns Γ)
+    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
+        p ∈ xPars Γ ∨ p ∈ xDed Γ)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hsat : XSatBy E R false rc lv Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv := by
+  subst hdec
+  have hstep : XStep (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (some (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) := .coalesce hne
+  have htot' := xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep htot
+  obtain ⟨-, rc', hrc', hsat', hle, hr⟩ := comp_coalesce rfl hne hwf hstrat hrc htot htoteqn
+    hwfrc hveqn havoid hempty hFvars (rFinite_all i₀ _ rc lv) (fun rc'' => rFinite_all i₀ _ rc'' lv)
+    htot' (xLevelsOk_coalesce hwf) hsat
+  exact ⟨_, rc', hstep, hrc', hsat', hle, hr⟩
+
+end Coalesced
+
 section Dispatch
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
@@ -168,6 +207,31 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
       exact hle
     · rw [← rFun_congr_rc hFvars hagree]
       exact hr
+
+/-- **A satisfied system that is not pre-resolved admits a pre-resolution step**, keeping a solution
+and without raising the measure: Lemma 4.8 says which shape the system has, and the three lemmas
+settle each shape. This is the dispatch `lem:comp_prio` runs the priority phase on. -/
+theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (htoteqn : XTotStratEqns Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
+        p ∈ xPars Γ ∨ p ∈ xDed Γ)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hres : ¬ XPreResolved Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv := by
+  rcases exists_dec_of_not_preResolved hwf hres with
+    ⟨Γ₁, Γ₂, τ, X, f, hf, ts, hdec⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hdec, hne⟩
+  · exact exists_pre_step_of_app i₀ hdec hwf hstrat htot hrc hsat hsep hFvars
+  · exact exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc htot htoteqn hwfrc hveqn havoid
+      hempty hFvars hsat
 
 end Dispatch
 
