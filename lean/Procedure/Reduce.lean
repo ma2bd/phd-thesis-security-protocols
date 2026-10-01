@@ -775,6 +775,73 @@ theorem tMulti_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
 
 
 
+/-- **And it does not raise the component when that value still reduces**: the terms `Imitate`
+inserts are the arguments of the one it loses, so each is a *proper subterm* of it — strictly below
+it for the thesis' order, and reducible only if it is. So the comparison needs no normality
+hypothesis, which is what the thesis' own statement of the lemma says, its
+"`f(t₁,…,tₙ)λ` est `𝓡`-réduit" being struck out. -/
+theorem tMulti_le_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    MultiLe R (tMulti R lv (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+      (tMulti R lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
+  classical
+  by_cases hnorm : ∀ j : ι,
+      Normal R ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j)
+  · exact Or.inl (tMulti_imitate hnorm)
+  -- the arguments' instances are proper subterms of the value's
+  have hsub : ∀ (i : Fin (S.arity f)) (j : ι),
+      IsProperSubterm ((Val.isubst lv (ts i)) j)
+        ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j) := by
+    intro i j
+    have hval : (Val.isubst lv (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) j
+        = Term.app f hf fun i => (ts i j).subst fun υ y => lv υ y j := rfl
+    rw [hval]
+    exact IsProperSubterm.direct hf (fun k => (ts k j).subst fun υ y => lv υ y j) i
+  have hsol : Multiset.filter (fun p => ¬ Normal R p.2)
+      (itemTerms lv (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) : XItem S α ι))
+      = 0 := by
+    simp [itemTerms, XItem.measVals]
+  have hLHS : tMulti R lv (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      = tMulti R lv Γ₁ + tMulti R lv Γ₂
+        + tMulti R lv ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι) := by
+    rw [tMulti_xSubstSo, tMulti_append, tMulti_append, tMulti_cons, hsol, zero_add]
+    exact add_right_comm _ _ _
+  have hRHS : tMulti R lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      = tMulti R lv Γ₁ + tMulti R lv Γ₂
+        + Multiset.filter (fun p => ¬ Normal R p.2)
+          (itemTerms lv (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)) := by
+    rw [tMulti_append, tMulti_cons, ← add_assoc]
+    exact add_right_comm _ _ _
+  -- the value's own reducible instances, which are what the step loses
+  have hmemold : ∀ j : ι,
+      ¬ Normal R ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j) →
+      (⟨τ, (Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j⟩ : STerm S α)
+        ∈ Multiset.filter (fun p => ¬ Normal R p.2)
+          (itemTerms lv (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)) := by
+    intro j hj
+    simp [itemTerms, XItem.measVals, Multiset.mem_filter, hj]
+  obtain ⟨j₀, hj₀⟩ := not_forall.mp hnorm
+  refine Or.inr ⟨tMulti R lv Γ₁ + tMulti R lv Γ₂,
+    tMulti R lv ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι),
+    Multiset.filter (fun p => ¬ Normal R p.2)
+      (itemTerms lv (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)),
+    fun hc => ?_, hLHS, hRHS, fun y hy => ?_⟩
+  · exact absurd (hc ▸ hmemold j₀ hj₀) (Multiset.notMem_zero _)
+  -- and each term it inserts is strictly below the one it lost, at the same index
+  rw [tMulti, valTerms, Multiset.mem_filter, Multiset.mem_bind] at hy
+  obtain ⟨⟨q, hq, hyq⟩, hynot⟩ := hy
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hq)
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+  obtain rfl : q = ⟨S.argSort f i, ts i⟩ := by simpa [XItem.measVals] using hqit
+  obtain ⟨j, -, rfl⟩ := Multiset.mem_map.mp hyq
+  refine ⟨_, hmemold j fun hc => hynot ?_, Or.inr (hsub i j)⟩
+  exact hc.of_isProperSubterm (hsub i j)
+
 /-! ## The Context rules
 
 They insert a block and leave the rest of the system alone, up to the unifier and the assignment.
@@ -1520,12 +1587,11 @@ theorem measLe_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁
     rw [cCount_xSubstSo, hsplit, hsplit]
     exact le_of_eq (cCount_replace rfl)
 
-/-- **Imitate does not raise it either**, changing no term at all. -/
+/-- **Imitate does not raise it either**: it changes no term when the value it resolves is
+`R`-reduced, and loses that value for its arguments when it is not. -/
 theorem measLe_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
     {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    (hnorm : ∀ j : ι,
-      Normal R ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j))
     (hfin : RFinite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv)
     (hfin' : RFinite (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
@@ -1556,7 +1622,7 @@ theorem measLe_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
         (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
       (measOf R rc lv (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) := by
-  refine measLe_of_components (Or.inl (tMulti_imitate hnorm)) ?_ ?_ ?_
+  refine measLe_of_components tMulti_le_imitate ?_ ?_ ?_
   · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
       sCount_eq_zero_of_totStratSys hstrat']
   · exact rFun_le_of_step hlev hfin hfin' hrc rfl hfacts heqns

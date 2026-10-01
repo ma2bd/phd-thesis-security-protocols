@@ -200,8 +200,6 @@ theorem comp_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
     (hnew : ∀ i, XItemOk E R false rc lv
       (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) Γ₁
       (XItem.ded (Xs i) (ts i)))
-    (hnorm : ∀ j : ι,
-      Normal R ((Val.isubst lv (fun j => Term.app f hf fun i => ts i j) : Val S α ι τ) j))
     (hfin : RFinite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv)
     (hfin' : RFinite (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
@@ -266,7 +264,7 @@ theorem comp_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
     exact hc ▸ hp
   refine ⟨.imitate hf hpub Xs ts hXs hXsnd,
     XSatBy.imitate hf (fun p _ => rfl) hX hnew hsat,
-    measLe_imitate hnorm hfin hfin' hstrat hstrat' hlev hrcabs
+    measLe_imitate hfin hfin' hstrat hstrat' hlev hrcabs
       (xFactsStrat_imitate hstrat hparsρ) (fun _ _ _ _ h => eqn_mem_imitate h), ?_⟩
   exact rFun_le_of_step hlev hfin hfin' hrcabs rfl
     (xFactsStrat_imitate hstrat hparsρ) fun _ _ _ _ h => eqn_mem_imitate h
