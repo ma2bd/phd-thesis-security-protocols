@@ -688,9 +688,11 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
           ++ xRecordsFo xs μ)) :=
       .project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hnd hfresh himg hvars
     have htot' := xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep htot
-    obtain ⟨-, hsat', hle, hr, hrstar⟩ := comp_project hf ts hwf hrule hleg hXM hcovt hunif hμ
+    obtain ⟨-, hsat', hmeas, hrstar₀⟩ := comp_project hf ts hwf hrule hleg hXM hcovt hunif hμ
       hsupp hxs hnd hfresh himg hvars hXrc hlv (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv)
-      htot htot' (xLevelsOk_project hwf) hsat
+      (e := none) htot.but (fun _ => htot') (xLevelsOk_project hwf) hsat
+    obtain ⟨hle, hr⟩ := hmeas rfl
+    have hrstar := fun (k : ℕ) => hrstar₀ k (fun q hq => absurd hq (by simp))
     have hXd : (⟨τ, X⟩ : Sigma α)
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
@@ -755,9 +757,11 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
             XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))) :=
       .imitate hf hpub Xs ts hXs hXsnd
     have htot' := xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep htot
-    obtain ⟨-, hsat', hle, hr, hrstar⟩ := comp_imitate hf hpub Xs hwf hXs hXsnd hX hnew
-      (rFinite_all i₀ _ rc₁ lv) (rFinite_all i₀ _ rc₁ lv) htot htot'
-      (xLevelsOk_imitate hwf hXs) (hsat.congr_rc hagree)
+    obtain ⟨-, hsat', hmeas, hrstar₀⟩ := comp_imitate hf hpub Xs hwf hXs hXsnd hX hnew
+      (rFinite_all i₀ _ rc₁ lv) (rFinite_all i₀ _ rc₁ lv) (e := none) htot.but
+      (fun _ => htot') (xLevelsOk_imitate hwf hXs) (hsat.congr_rc hagree)
+    obtain ⟨hle, hr⟩ := hmeas rfl
+    have hrstar := fun (k : ℕ) => hrstar₀ k (fun q hq => absurd hq (by simp))
     have hlev := xLevelsOk_imitate (ι := ι) hwf hXs
     have hXd : (⟨τ, X⟩ : Sigma α)
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
