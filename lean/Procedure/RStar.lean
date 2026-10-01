@@ -968,26 +968,27 @@ of closed values closed under taking an argument — the thesis takes "being a s
 being the value `Relate` fired at, which is what makes `lem:comp_prio`'s first case work
 (finding 64). -/
 theorem exists_eqns_of_rSet_empty_on {Γ : XSystem S α ι} {P : SVal S α ι → Prop}
+    {F : Set (XFact S α ι)}
     (hclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
       (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
       P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
-    (hempty : ∀ q : SVal S α ι, P q → rSet Γ rc lv q.2 = ∅) :
-    ∀ {τ : S.Srt} {N₁ : Term S α τ} {v₁ : Val S α ι τ}, XDed (xFactsStrat Γ) N₁ v₁ →
-      ∀ {N₂ : Term S α τ} {v₂ : Val S α ι τ}, XDed (xFactsStrat Γ) N₂ v₂ →
+    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Γ q.2 = ∅) :
+    ∀ {τ : S.Srt} {N₁ : Term S α τ} {v₁ : Val S α ι τ}, XDed F N₁ v₁ →
+      ∀ {N₂ : Term S α τ} {v₂ : Val S α ι τ}, XDed F N₂ v₂ →
         Val.isubst lv v₁ = Val.isubst lv v₂ → P ⟨τ, Val.isubst lv v₁⟩ →
         ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
           maxparEqns Γ (xSubstSo rc Ψ₀)
             ≤ max (maxpar Γ (N₁.subst rc)) (maxpar Γ (N₂.subst rc)) := by
   -- one of the two being a rule of the frame, the hypothesis applies to the quadruple
   have hpair : ∀ {τ : S.Srt} {M N : Term S α τ} {t₁ t₂ : Val S α ι τ},
-      (⟨τ, M, t₁⟩ : XFact S α ι) ∈ xFactsStrat Γ → XDed (xFactsStrat Γ) N t₂ →
+      (⟨τ, M, t₁⟩ : XFact S α ι) ∈ F → XDed F N t₂ →
       Val.isubst lv t₁ = Val.isubst lv t₂ → P ⟨τ, Val.isubst lv t₁⟩ →
       ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (M.subst rc) (N.subst rc) ∧
         maxparEqns Γ (xSubstSo rc Ψ₀)
           ≤ max (maxpar Γ (M.subst rc)) (maxpar Γ (N.subst rc)) := by
     intro τ M N t₁ t₂ hmem hded hval hP
     by_contra hc
-    have hin : (M, t₁, N, t₂) ∈ rSet Γ rc lv (Val.isubst lv t₁) :=
+    have hin : (M, t₁, N, t₂) ∈ rStar Γ rc lv F Γ (Val.isubst lv t₁) :=
       ⟨hmem, hded, rfl, hval.symm, hc⟩
     rw [hempty ⟨τ, Val.isubst lv t₁⟩ hP] at hin
     exact absurd hin (Set.notMem_empty _)
@@ -1048,8 +1049,8 @@ theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
     ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
       maxparEqns Γ (xSubstSo rc Ψ₀)
         ≤ max (maxpar Γ (N₁.subst rc)) (maxpar Γ (N₂.subst rc)) :=
-  exists_eqns_of_rSet_empty_on (P := fun _ => True) (fun _ _ _ _ _ _ => trivial)
-    (fun q _ => hempty q) h₁ h₂ hval trivial
+  exists_eqns_of_rSet_empty_on (P := fun _ => True) (F := xFactsStrat Γ)
+    (fun _ _ _ _ _ _ => trivial) (fun q _ => hempty q) h₁ h₂ hval trivial
 
 end Missing
 

@@ -568,8 +568,24 @@ asks for that by a hypothesis: no quadruple is missing an equation. This section
 
 section Eqns
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
   {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A satisfied constraint's derivation, read over the system's own totally stratified rules.**
+This is the global reading of what the thesis' `cor:appl_*` give in restricted form: the third
+conclusion of Corollaries 4.25 to 4.27 says the derivation can be read over a *subset* of the frame,
+which is what `exists_eqns_replace_recipe` is stated over (finding 66). -/
+theorem exists_syn_strat_of_sat {Γ : XSystem S α ι} (hstrat : XTotStratSys Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {Y : α τ} {u : Val S α ι τ}
+    (hit : XItem.ded Y u ∈ Γ) :
+    ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ Y ∧
+      Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsStrat Γ) N w := by
+  obtain ⟨N, w, hN, hw, hded⟩ := exists_syn_of_xDed hrc (xDed_of_xSatBy hsat hit)
+  refine ⟨N, w, hN, hw, hded.mono fun q hq => ?_⟩
+  obtain ⟨it, hit', hfact⟩ := List.mem_map.mp hq
+  exact ⟨it, hit', hstrat it hit', hfact⟩
+
+variable [Nonempty ι]
 
 /-- **The recipes of two constraints on one value are identified by equations the system has**, as
 soon as no quadruple is missing one: the two derivations read as written are two derivations of one
@@ -578,8 +594,8 @@ step moved; and the subset is read the same under either assignment, its equatio
 stratified (`eq_rc_of_mem_eqn`). What comes out is exactly what `rFun_le_of_step'` asks of a step
 that moves the recipes. -/
 theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : α τ}
-    {t : Val S α ι τ} {rc' : Subst S α α}
-    (hstrat : XTotStratSys Γ) (htot : XTotStratEqns Γ) (hrc : RcOk rc Γ) (hrc' : RcOk rc' Γ)
+    {t : Val S α ι τ} {rc' : Subst S α α} {F : Set (XFact S α ι)}
+    (htot : XTotStratEqns Γ) (hrc : RcOk rc Γ) (hrc' : RcOk rc' Γ)
     (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hvars : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
@@ -590,10 +606,13 @@ theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : 
     (hPclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
       (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
       P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
-    (hempty : ∀ q : SVal S α ι, P q → rSet Γ rc lv q.2 = ∅)
+    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Γ q.2 = ∅)
     (hPt : P ⟨τ, Val.isubst lv t⟩)
-    (hita : XItem.ded Xa t ∈ Γ) (hitb : XItem.ded Xb t ∈ Γ)
-    (hmaxle : maxpar Γ (rc τ Xb) ≤ maxpar Γ (rc τ Xa)) (hsat : XSatBy E R false rc lv Γ)
+    (hdeda : ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ Xa ∧
+      Val.isubst lv w = Val.isubst lv t ∧ XDed F N w)
+    (hdedb : ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ Xb ∧
+      Val.isubst lv w = Val.isubst lv t ∧ XDed F N w)
+    (hmaxle : maxpar Γ (rc τ Xb) ≤ maxpar Γ (rc τ Xa))
     (heqv₁ : ∀ p : Sigma α, XEqv ([XItem.eqn [] (rc τ Xa) (rc τ Xb)] : XSystem S α ι)
       (rc' p.1 p.2) (rc p.1 p.2))
     (hchange : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
@@ -605,19 +624,14 @@ theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : 
       ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
         maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2) := by
   classical
-  -- the two constraints' derivations, read as written
-  obtain ⟨Na, wa, hNa, hwa, hdeda⟩ := exists_syn_of_xDed hrc (xDed_of_xSatBy hsat hita)
-  obtain ⟨Nb, wb, hNb, hwb, hdedb⟩ := exists_syn_of_xDed hrc (xDed_of_xSatBy hsat hitb)
-  have hup : xFacts Term.idSubst (dsubstVars S α ι) Γ ⊆ xFactsStrat Γ := by
-    intro q hq
-    obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hq
-    exact ⟨it, hit, hstrat it hit, hfact⟩
+  -- the two constraints' derivations, read over the rules the restriction allows
+  obtain ⟨Na, wa, hNa, hwa, hdeda⟩ := hdeda
+  obtain ⟨Nb, wb, hNb, hwb, hdedb⟩ := hdedb
   have hPa : P ⟨τ, Val.isubst lv wa⟩ := by
     rw [hwa]
     exact hPt
   obtain ⟨Ψ₀, hsub, hAB, hmax⟩ :=
-    exists_eqns_of_rSet_empty_on hPclosed hempty (hdeda.mono hup) (hdedb.mono hup)
-      (hwa.trans hwb.symm) hPa
+    exists_eqns_of_rSet_empty_on hPclosed hempty hdeda hdedb (hwa.trans hwb.symm) hPa
   rw [hNa, hNb] at hAB hmax
   -- dropping what is not an equation only lowers the bound
   have hfiltle : maxparEqns Γ (xSubstSo rc (Ψ₀.filter XItem.isEqn))
@@ -704,17 +718,19 @@ theorem exists_xSatBy_eqns_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ
   · obtain ⟨rc', hrcok', hsat', heq', heqv₁, hmaxpar, hchange, hclosed, havoid'⟩ :=
       exists_xSatBy_replace_recipe (Xa := X₂) (Xb := X₁) hwf hstrat hrc hitX₂ hitX₁ hmax hnot hsat
     obtain ⟨Ψ₀, hΨ₀, heqv, hmove⟩ :=
-      exists_eqns_replace_recipe (Xa := X₂) (Xb := X₁) htotsys htoteqn hrc hrcok' hwfrc hveqn
+      exists_eqns_replace_recipe (Xa := X₂) (Xb := X₁) htoteqn hrc hrcok' hwfrc hveqn
         (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
-        hPclosed hempty hPt hitX₂ hitX₁ hmax hsat heqv₁ hchange
+        hPclosed hempty hPt (exists_syn_strat_of_sat htotsys hrc hsat hitX₂)
+        (exists_syn_strat_of_sat htotsys hrc hsat hitX₁) hmax heqv₁ hchange
     exact ⟨rc', Ψ₀, hrcok', hsat', heq', heqv, hmaxpar, hmove, hΨ₀,
       fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩
   · obtain ⟨rc', hrcok', hsat', heq', heqv₁, hmaxpar, hchange, hclosed, havoid'⟩ :=
       exists_xSatBy_replace_recipe (Xa := X₁) (Xb := X₂) hwf hstrat hrc hitX₁ hitX₂ hmax hnot hsat
     obtain ⟨Ψ₀, hΨ₀, heqv, hmove⟩ :=
-      exists_eqns_replace_recipe (Xa := X₁) (Xb := X₂) htotsys htoteqn hrc hrcok' hwfrc hveqn
+      exists_eqns_replace_recipe (Xa := X₁) (Xb := X₂) htoteqn hrc hrcok' hwfrc hveqn
         (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
-        hPclosed hempty hPt hitX₁ hitX₂ hmax hsat heqv₁ hchange
+        hPclosed hempty hPt (exists_syn_strat_of_sat htotsys hrc hsat hitX₁)
+        (exists_syn_strat_of_sat htotsys hrc hsat hitX₂) hmax heqv₁ hchange
     exact ⟨rc', Ψ₀, hrcok', hsat', heq'.symm, heqv, hmaxpar, hmove, hΨ₀,
       fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩
 
