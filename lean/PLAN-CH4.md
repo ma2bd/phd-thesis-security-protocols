@@ -2681,6 +2681,41 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `exists_imitate_data`/`exists_project_data` have to be read at the sub-recipes of *that*
    derivation rather than of `σ(X)`.
 
+78. **Two notes on `lem:comp_context`'s text, one of them a slip.** The `Context` lemma is where
+   the thesis handles the assignment moving, and reading its proof against finding 75 turned up
+   two things.
+
+   * **The struck-out line.** The statement's conclusion once read "pour tout `X ∈ var(Σ)`,
+     `Xλ′ = Xλ`", and the source has it commented out with the author's own mark
+     `% <= faux !!` (`procedure.tex:5128`), together with the weaker "`xλ ⟶*_ℛ xλ′`" below it.
+     So the author found, and recorded, that a `Context` step moves the assignment on variables of
+     the system — which is exactly why the lemma's `Rfun*` conclusion has to be read at `Φ₁` and
+     not at `var(Σ)`, and why finding 75's agreement has to be *proved* per frame rather than
+     assumed globally. It also explains a structural asymmetry that is easy to mistake for an
+     oversight: `lem:comp_narrowing` concludes with an **inclusion**
+     `Rfun*(λ′,Φ₁σ′,Ψσ′,t) ⊆ Rfun*(λ,Φ₁,Ψ,t)σ′`, while `lem:comp_context` concludes with the
+     **absolute** `Rfun*(λ′,Φ₁μ,Ψ,t) = ∅`. The `Context` lemma takes
+     `Rfun(λ,Σ,t) = ∅` as a hypothesis and consumes it, chaining `lem:rfun` twice — once at the
+     stage `λ′′` where only the *recipes* have moved (`xλ′′ = xλ` for every first-order `x`), and
+     once from `λ′′′` to `λ′` where the values move.
+
+   * **A slip in the second chaining step.** That last step reads: "De même pour toute équation
+     `∀β. N ≐ N′` dans `Ψ` … telle que `(maxpar(∀β. N ≐ N′)λ′) < ar(X₀)`, on a
+     `(∀β. N ≐ N′)λ′ = (∀β. N ≐ N′)λ′′`. Ainsi … `Rfun*(λ′′,Φ₁,Ψ,t) = ∅` implique
+     `Rfun*(λ′,Φ₁,Ψ,t) = ∅`". The inequality is **strict where the use needs it non-strict**:
+     `Φ₁` is cut at `maxpar(M) ≤ ar(X₀)`, so a quadruple's two recipes satisfy
+     `maxpar(Mᵢλ) ≤ ar(X₀)`, and `Rfun*`'s own side condition admits a family `Ψ₀` with
+     `maxpar(Ψ₀λ) ≤ max(maxpar(M₁λ), maxpar(M₂λ)) ≤ ar(X₀)`. An equation sitting at
+     `maxpar = ar(X₀)` is therefore allowed into the family but is not covered by the clause as
+     stated, so the "Ainsi" does not follow literally.
+
+     The repair is the same argument with `≤`: the equations of `Ψ` are totally stratified by
+     hypothesis, so each variable `X` of such an equation has
+     `ar(X) < max(maxpar(N), maxpar(N′)) ≤ ar(X₀)`; and the movement clause the proof has just
+     established says a variable moves only if it *is* `X₀` or has `ar(X₀) < ar(X)`, neither of
+     which `ar(X) < ar(X₀)` allows. So the clause holds for `≤ ar(X₀)` and the chaining goes
+     through. Nothing downstream changes; the development should state it with `≤`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
