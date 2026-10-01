@@ -786,6 +786,25 @@ theorem xFrameVars_subset_xValVars {Γ : XSystem S α ι} {k : ℕ} :
   · exact Set.mem_biUnion hw hp
   · exact Set.mem_biUnion hk hp
 
+/-- **A constraint on a variable the frame below the cut mentions sits *strictly* below the cut.**
+This is the stratification half of the arity chase `lem:comp_narrowing` and `lem:comp_context` both
+run: the rule the variable comes from is totally stratified, so both readings of `X ⪯ M` put the
+constraint's arity below that rule's `maxpar`, which the cut bounds. -/
+theorem dedLevel_lt_of_mem_xFrameVars {Γ : XSystem S α ι} {k : ℕ}
+    (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hres : XPreResolved Γ)
+    {p : Sigma α} (hp : p ∈ xFrameVars Γ k) {X : α p.1}
+    (hitX : XItem.ded X (fun _ => Term.var p.2) ∈ Γ) :
+    dedLevel Γ (⟨p.1, X⟩ : Sigma α) < k := by
+  obtain ⟨τ₁, M₁, t₁, hrule₁, hmax₁, hp₁⟩ := hp
+  obtain ⟨q, hcov, hcase⟩ := (xRuleOk_of_xRule hstrat hrule₁).2 p hp₁
+  obtain rfl : q = (⟨p.1, X⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitX hcov
+  rcases hcase with hin | hlt
+  · rcases xTotStrat_of_xRule htot hrule₁ with hnone | hlt'
+    · rw [hnone] at hin
+      exact absurd hin (by simp)
+    · exact lt_of_lt_of_le (lt_of_le_of_lt (dedLevel_le_maxar hin) hlt') hmax₁
+  · exact lt_of_lt_of_le hlt hmax₁
+
 /-- **And it is closed under what a constraint's own derivation reads.** This is the arity chase the
 last paragraph of `lem:comp_narrowing`'s proof runs: a variable of `var(Φ₁)` is asked for by a
 constraint whose arity is *below* the `maxpar` of the rule it comes from — strictly, the rule being
@@ -804,17 +823,9 @@ theorem xFrameVars_closed {Γ : XSystem S α ι} {k : ℕ}
         (∀ z ∈ Val.vars u, z ∈ xFrameVars Γ k) ∧
           ∀ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ :
             (ν : S.Srt) × Term S α ν) ∉ (u i).subterms := by
-  rintro p ⟨τ₁, M₁, t₁, hrule₁, hmax₁, hp₁⟩ X hitX υ M u hrule hsubt
-  -- the constraint that asks for the variable sits strictly below the rule it comes from
-  obtain ⟨q, hcov, hcase⟩ := (xRuleOk_of_xRule hstrat hrule₁).2 p hp₁
-  obtain rfl : q = (⟨p.1, X⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitX hcov
-  have hlt : dedLevel Γ (⟨p.1, X⟩ : Sigma α) < maxpar Γ M₁ := by
-    rcases hcase with hin | hlt
-    · rcases xTotStrat_of_xRule htot hrule₁ with hnone | hlt'
-      · rw [hnone] at hin
-        exact absurd hin (by simp)
-      · exact lt_of_le_of_lt (dedLevel_le_maxar hin) hlt'
-    · exact hlt
+  intro p hp X hitX υ M u hrule hsubt
+  -- the constraint that asks for the variable sits strictly below the cut
+  have hlt := dedLevel_lt_of_mem_xFrameVars hstrat htot hres hp hitX
   -- so every rule its recipe reads stays below the cut
   have hle : maxpar Γ M ≤ k := by
     have h1 : maxpar Γ M ≤ maxpar Γ (M.subst rc) := maxpar_le_maxpar_subst hrc M
