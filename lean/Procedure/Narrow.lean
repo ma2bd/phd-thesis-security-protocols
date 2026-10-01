@@ -534,6 +534,72 @@ theorem exists_narrows_system {ρ : ElemRepl S α} :
 
 end Total
 
+/-! ## The rule the step is guessed from
+
+`lem:comp_prio`'s third case picks a term `t₀ = f(t₁,…,tₙ)` of the system whose instance is not
+`R`-reduced and whose arguments' instances are, and the thesis reads off it: "il existe une règle
+fraîche `l → r` issue de `R` telle que `t₀λ = lμ₀`". Two sentences are packed in there. The redex is
+at the **root** (`exists_rule_of_not_normal`), so some rule of `R` matches it; and the rule is taken
+**fresh**, which is a property of `R` and of the system, not something the encoding can produce — so
+it is a hypothesis here, as the same convention is a premise of the rules (finding 37).
+
+What the step then runs on is not `λ` but `λ ⊎ μ₀`, the assignment extended at the rule's own
+variables by the matcher — the `Context` rules' `λ ⊎ μ₀` exactly. The extension is invisible to the
+system (`XSatBy.congr_lv`), and under it the match is an equality of *values*, which is the form
+`exists_xSatBy_narrowing` and `XMainStep.narrowing` read. -/
+
+section Redex
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The fresh rule the redex matches, and the assignment that matches it.** `hfresh` is §4.1's
+"quitte à renommer les variables de la règle", read where it is used: every match of a rule of `R`
+is a match of a rule of `R` whose left-hand side avoids the system's variables. -/
+theorem exists_fresh_match {Γ : XSystem S α ι} (i₀ : ι) {f : S.Op}
+    {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hst : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ i₀)
+    (hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀))
+    (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)) :
+    ∃ (l r : Term S α (S.resSort f)) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      (⟨S.resSort f, l, r⟩ : Rule S α) ∈ R ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
+        (∀ p ∈ xVars Γ, lv₀ p.1 p.2 = lv p.1 p.2) ∧
+        ∀ i : ι, (Term.app f rfl ws).subst (fun υ y => lv₀ υ y i)
+          = l.subst (fun υ y => lv₀ υ y i) := by
+  classical
+  -- the redex is at the root, so a rule of `R` matches it
+  have hred' : ¬ Normal R (Term.app f rfl fun i => (ws i).subst fun υ y => lv υ y i₀) := by
+    rw [← Term.subst_app]
+    exact hred
+  obtain ⟨l₀, r₀, σ₀, hR₀, heq₀⟩ := exists_rule_of_not_normal hargs hred'
+  -- and a fresh rule of `R` matches it too
+  obtain ⟨l, r, σ, hR, hmatchσ, hlfresh, hrvars⟩ := hfresh _ l₀ r₀ σ₀ hR₀
+  -- the assignment extended at the rule's variables by the matcher
+  refine ⟨l, r, updVars lv l.varFinset (fun τ y _ => σ τ y), hR, hlfresh, hrvars, ?_, ?_⟩
+  · exact fun p hp => updVars_of_not_mem fun hc => hlfresh p hc hp
+  -- under it the match is an equality of values, the redex's variables being the system's
+  have hwsvars : ∀ p ∈ (Term.app f rfl ws).varFinset, p ∈ xVars Γ :=
+    fun p hp => mem_xVars_of_mem_varFinset_xSt hst hp
+  intro i
+  rw [Subsingleton.elim i i₀]
+  have h1 : (Term.app f rfl ws).subst (fun υ y => updVars lv l.varFinset
+      (fun τ y _ => σ τ y) υ y i₀) = (Term.app f rfl ws).subst fun υ y => lv υ y i₀ := by
+    refine Term.subst_congr fun p hp => ?_
+    rw [updVars_of_not_mem fun hc => hlfresh p hc (hwsvars p (Finset.mem_coe.mp hp))]
+  have h2 : l.subst (fun υ y => updVars lv l.varFinset (fun τ y _ => σ τ y) υ y i₀)
+      = l.subst σ := by
+    refine Term.subst_congr fun p hp => ?_
+    rw [updVars_of_mem (Finset.mem_coe.mp hp)]
+  rw [h1, h2, hmatchσ, heq₀, Term.subst_app]
+
+end Redex
+
 /-! ## `Narrowing`'s half of Proposition 4.30 -/
 
 section Sat

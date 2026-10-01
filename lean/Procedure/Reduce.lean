@@ -71,6 +71,37 @@ theorem mem_xSt_of_mem_subterms {Γ : XSystem S α ι} {i : ι} {q w : STerm S �
   obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
   exact Set.mem_biUnion hp (Term.subterms_subset hqp hw)
 
+/-- The values the measure reads are the item's values. -/
+theorem vars_subset_valVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem S α ι}
+    {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) :
+    Val.vars q.2 ⊆ XItem.valVars it := by
+  cases it with
+  | pub w t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
+               exact subset_rfl
+  | ded X t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
+               exact subset_rfl
+  | know M t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
+                exact subset_rfl
+  | eq u v =>
+    rcases (by simpa [XItem.measVals] using hq : q = ⟨_, u⟩ ∨ q = ⟨_, v⟩) with rfl | rfl
+    · exact Set.subset_union_left
+    · exact Set.subset_union_right
+  | neq u v =>
+    rcases (by simpa [XItem.measVals] using hq : q = ⟨_, u⟩ ∨ q = ⟨_, v⟩) with rfl | rfl
+    · exact Set.subset_union_left
+    · exact Set.subset_union_right
+  | _ => exact absurd hq (by simp [XItem.measVals])
+
+/-- **So a term of the system has only the system's variables.** -/
+theorem mem_xVars_of_mem_varFinset_xSt [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+    {i : ι} {q : STerm S α} (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
+    p ∈ xVars Γ := by
+  obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+  obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp (by simpa using hw)
+  refine mem_xVars_of_mem_xValVars (Set.mem_biUnion hit ?_)
+  refine vars_subset_valVars_of_mem_measVals hwit ?_
+  exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hqw hp)⟩
+
 end St
 
 section Minimal
