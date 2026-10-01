@@ -2066,12 +2066,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    recipe's own variables, which the occurs-check supplies), and the solver's clause that the
    recipes have not moved away from what the system resolves is returned rather than discarded.
 
-   What is left of case 3(b) is the **`Context-2` branch**, where the reduct is a public context over
-   the same holes. It runs the same chain with `N := ctx'[rcp]`, and the one tool it needs that the
-   `Context-1` branch did not is a *hole-context* reading of a derivation: `xDed_subst_of_pub` lifts
-   a derivation along a public term over *variables*, and here the context is over the
-   decomposition's holes, each hole's recipe deriving that hole's value — the matched rules' by
-   `.fact`, the variable holes' by the public sub-context Lemma 4.6 left there.
+   **Case 3(b) is now complete**, both branches, in `Procedure/ContextStep.lean`
+   (`exists_context_step`, about a thousand lines), and `exists_progress_of_tMulti_ne_zero` no longer
+   takes the `Context` branch as a hypothesis. The `Context-2` branch needed one tool the
+   `Context-1` branch did not — a *hole-context* reading of a derivation
+   (`xDed_subst_holes_of_pub`): `xDed_subst_of_pub` lifts a derivation along a public term over
+   *variables*, and `Context-2`'s offered recipe is a context over the decomposition's holes. Two
+   small facts made both branches share their work: a matched hole's public part is a **bare
+   parameter** (`exists_decomp_of_rules_redex` now says so), so *every* hole's recipe reads as that
+   hole's own context over the rules' recipes; and the strictness asks only that the reduct **differ**
+   from the redex, which `Terminating.irrefl` gives for `Context-2` where the reduct need not be
+   reduced.
+
+   What remains of §4.4 is `lem:comp_std` and, with it, Proposition 4.30's standard half; the
+   invariants the chain consumes (`XTotStratSys`, `XSigmaOk`, the reduced solutions, the rules'
+   values not being variables, a closed public term of each sort) now sit as hypotheses of
+   `exists_progress_of_tMulti_ne_zero` and `exists_main_of_not_resolved`, to be discharged from the
+   derivation when the phases are assembled.
 
 ## Plan for the rest, and what the encoding should let us cut
 
