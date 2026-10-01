@@ -1,0 +1,1011 @@
+import Procedure.Context
+import Procedure.FreeVars
+
+/-!
+# §4.4.3's case 3(b): the `Context` rules, guessed from the system
+
+`lem:comp_prio`'s third case picks a term of the system whose instance still reduces and is minimal
+for the subterm order, and when that term is a *variable a constraint asks for* the rule that fires
+is one of the two `Context` rules. This file is that case, end to end: from the constraint and the
+minimality it was chosen with, a main step, a pair satisfying the system it produces, and a measure
+that drops.
+
+The chain is the one `PLAN-CH4.md`'s findings 59–62 record. The constraint's derivation is read as a
+public context over the rules it uses and the redex is cut out of it
+(`exists_context_data`); the rules the context stands over are legal at the constraint's own
+position (`xRecipeOpen_of_pub_ctx`); the hole data is assembled with the fresh second-order
+variables (`exists_hole_data`), each carrying the public sub-context Lemma 4.6 left at its hole; the
+assignment is extended at the rewrite rule's own variables by the matcher (`exists_lv_match`) and at
+the hole by the redex's value; the unifier of the matched subterms with the matched rules' values is
+taken (`exists_unifier_context`); the fresh variables get the holes' own contexts for recipes
+(`exists_rc_fam`); the premise structure is built (`exists_ctxHole`); the pair the step moves to is
+built (`exists_xSatBy_context`); the block's own two conditions are checked
+(`xItemOk_ded_hole`, `xItemOk_norm_hole`) and glued to the old items' (`xSatBy_block₁`/`₂`); and the
+thesis' two lemmas (`comp_context₁`, `comp_context₂`) close it.
+
+Both `Context` rules are here, dispatched on `decomp_rule_cases`: the reduct is a public context
+over the decomposition's holes — and then no rule is learnt — or it sits strictly inside one of
+them, and the step adds the rule that derives it.
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+section Assemble
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **`lem:comp_prio`'s third case at a variable a constraint asks for.** The system has a
+constraint `X₀ ⊩ x₀` whose value still reduces, and no term of the system below it does
+(`hmin`, `hsame` are the minimality the dispatch chose it with); then one of the two `Context` rules
+applies, the pair it moves to satisfies the system it produces, and the measure drops. -/
+theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
+    (hsubp : SubtermProperty R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (htot : XTotStratSys Γ)
+    (hsig : XSigmaOk Γ)
+    (hrc : RcOk rc Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hsat : XSatBy E R false rc lv Γ) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
+      ∀ y : α υ, t ≠ fun _ => Term.var y)
+    {τ₀ : S.Srt} {X₀ x₀ : α τ₀} (hit : XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ)
+    (hnn : ¬ Normal R (lv τ₀ x₀ i₀))
+    (hmin : ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+      Normal R (w.2.subst fun υ y => lv υ y i₀))
+    (hsame : ∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+      (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+      Normal R (w.2.subst fun υ y => lv υ y i₀)) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XMainStep R Γ Δ ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
+        MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ) := by
+  classical
+  -- the designated constraint's position in the list
+  obtain ⟨Γ₁, Γ₂, hsplit⟩ := List.append_of_mem hit
+  subst hsplit
+  -- the constraint's derivation read as a public context, and Lemma 4.6's cut along it
+  obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
+    hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes⟩ :=
+    exists_context_data i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
+  subst hf
+  -- the rules the context stands over are legal and covered at the insertion point
+  have hlegvv : ∀ p ∈ C.varFinset,
+      XRecipeOpen Γ₁ (rcp p.1 p.2) ∧ Val.vars (vv p.1 p.2) ⊆ xCovered Γ₁ :=
+    fun p hp => xRecipeOpen_of_pub_ctx hwf hstrat htot hrc hsat hCrec hrules hp
+  have hvarsC : ∀ p ∈ (Term.app f rfl Cs).varFinset, p ∈ C.varFinset :=
+    fun p hp => Term.varFinset_subset_of_mem_subterms hmemC hp
+  -- the public context each hole's matched value is computed by
+  have htotholes : ∀ q : Sigma (Hole S α), ∃ c : Term S α q.1,
+      HoleIn q d.ctx → PubTerm c ∧
+        (↑c.varFinset : Set (Sigma α)) ⊆ ↑(Term.app f rfl Cs).varFinset ∧
+        (⟨q.1, c⟩ : (ν : S.Srt) × Term S α ν) ∈ (Term.app f rfl Cs).subterms ∧
+        c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ ∧
+        (q ∈ d.ls → ∃ w : α q.1, c = Term.var w) := by
+    intro q
+    by_cases hq : HoleIn q d.ctx
+    · obtain ⟨c, h1, h2, h3, h4, h5⟩ := hholes q hq
+      exact ⟨c, fun _ => ⟨h1, h2, h3, h4, h5⟩⟩
+    · exact ⟨Term.var (Classical.arbitrary (α q.1)), fun hc => absurd hc hq⟩
+  choose cf hcf using htotholes
+  -- and it is a *proper* sub-context of the redex's, so the recipe it carries is smaller
+  have hcfproper : ∀ q ∈ d.pars, IsProperSubterm (cf q) (Term.app f rfl Cs) := by
+    intro q hq
+    exact isProperSubterm_of_hole_ctx d hproper hmatch hq
+      (hcf q (d.holeIn_of_mem_pars hq)).2.2.1 (hcf q (d.holeIn_of_mem_pars hq)).2.2.2.1
+  have hlsp : ∀ q ∈ d.ls, q ∈ d.pars := fun q hq => by
+    rw [Decomp.pars]
+    exact List.mem_append_left _ (List.mem_append_left _ hq)
+  have hlsdata : ∀ q ∈ d.ls, ∃ (M : Term S α q.1) (t : Val S α ι q.1),
+      XRule (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) M t ∧
+        XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧
+        Val.isubst lv t i₀ = (q.2).subst σ ∧
+        (fun (q' : Sigma (Hole S α)) (M' : Term S α q'.1) => M' = (cf q').subst rcp) q M := by
+    intro q hq
+    obtain ⟨w, hcfw⟩ := (hcf q (d.holeIn_of_mem_pars (hlsp q hq))).2.2.2.2 hq
+    have hwmem : (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f rfl Cs).varFinset :=
+      Finset.mem_coe.mp ((hcf q (d.holeIn_of_mem_pars (hlsp q hq))).2.1 (Finset.mem_coe.mpr (by
+        rw [hcfw, Term.varFinset_var]
+        exact Finset.mem_singleton_self _)))
+    refine ⟨(cf q).subst rcp, dsubst vv (cf q), ?_, ?_, ?_, ?_, rfl⟩
+    · rw [hcfw, Term.subst_var, dsubst_var]
+      exact hrules _ (hvarsC _ hwmem)
+    · rw [hcfw, Term.subst_var]
+      exact (hlegvv _ (hvarsC _ hwmem)).1
+    · rw [hcfw, dsubst_var]
+      exact (hlegvv _ (hvarsC _ hwmem)).2
+    · have h1 : Val.isubst lv (dsubst vv (cf q)) i₀
+          = (cf q).subst fun υ y => Val.isubst lv (vv υ y) i₀ := by
+        rw [Val.isubst, dsubst, Term.subst_subst]
+        rfl
+      rw [h1]
+      exact (hcf q (d.holeIn_of_mem_pars (hlsp q hq))).2.2.2.1
+  -- the fresh variables stay clear of the system and of the rule's own variables
+  have hVfin : (xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+      ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α))).Finite :=
+    (xVars_finite _).union
+      (Set.Finite.biUnion d.pars.finite_toSet fun q' _ => (q'.2).varFinset.finite_toSet)
+  obtain ⟨rp, rp', zc, tv, Ys, hrulesls, hYfresh, hsameH, hzpub, hzc, hzfix, hlegls, hcovls,
+    hmatchls, hPls, hYnew, hYinj⟩ :=
+    exists_hole_data (P := fun (q' : Sigma (Hole S α)) (M' : Term S α q'.1) =>
+        M' = (cf q').subst rcp) i₀ d hconst hlsdata hVfin
+  -- the assignment extended at the rewrite rule's own variables by the matcher
+  obtain ⟨lv₁, hlv₁Γ, hlv₁V, hlv₁m⟩ := exists_lv_match lv σ l.varFinset hlfresh
+  have hholevars : ∀ q ∈ d.pars, (↑(q.2).varFinset : Set (Sigma α)) ⊆ ↑l.varFinset :=
+    fun q hq => d.varFinset_subset_of_mem_pars hq
+  have htvΓ : ∀ q ∈ d.ls, Val.isubst lv₁ (tv q.1 q.2) = Val.isubst lv (tv q.1 q.2) :=
+    fun q hq => isubst_congr_of_vars fun p hp => hlv₁Γ p
+      (mem_xVars_of_mem_xCovered (by
+        rw [xCovered_append]
+        exact Or.inl (hcovls q hq hp)))
+  have hunif₀ : ∀ q ∈ d.ls, Val.isubst lv₁ (tv q.1 q.2)
+      = Val.isubst lv₁ (fun _ => q.2 : Val S α ι q.1) := by
+    intro q hq
+    rw [htvΓ q hq, hlv₁m (q.2) (hholevars q (by
+      rw [Decomp.pars]
+      exact List.mem_append_left _ (List.mem_append_left _ hq)))]
+    rw [val_eq_diag (Val.isubst lv (tv q.1 q.2)) i₀, hmatchls q hq]
+  -- the problem's variables are outside what the system introduces
+  have hintro : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)),
+      p ∉ xIntro (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+    intro q hq p hp
+    rcases hp with hp | hp
+    · exact hsep p (mem_xValVars_of_mem_xCovered (by
+        rw [xCovered_append]
+        exact Or.inl (hcovls q hq hp)))
+    · exact fun hc => hlfresh p (Finset.mem_coe.mp (hholevars q (by
+        rw [Decomp.pars]
+        exact List.mem_append_left _ (List.mem_append_left _ hq)) hp))
+        (mem_xVars_of_mem_xIntro hc)
+  -- and the unifier of the matched subterms with the matched rules' values
+  obtain ⟨μ, xs, hunif, hsupp, hxs, hxsnd, hxsfresh, hμimg, hμvars, habs⟩ :=
+    exists_unifier_context d hunif₀ hintro
+  -- the fresh second-order variables are outside the system
+  have hYΓ : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α)
+      ∉ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+    fun q hq hc => hYnew q hq (Or.inl hc)
+  -- the recipes the step gives them: those contexts, over the rules' own recipes
+  obtain ⟨rc₁, hrc₁, hrc₁off, hrc₁Y⟩ :=
+    exists_rc_fam hrc (n := {q : Sigma (Hole S α) // q ∈ d.ys ++ d.zs})
+      (fun k => k.1.1) (fun k => Ys k.1) (fun k => ((cf k.1).subst rcp).subst rc)
+      (fun k k' h => Subtype.ext (hYinj k.1 k.2 k'.1 k'.2 h))
+      (fun k hc => hYΓ k.1 k.2
+        (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hc))))
+  have hrc₁Γ : ∀ p ∈ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+      rc₁ p.1 p.2 = rc p.1 p.2 :=
+    fun p hp => hrc₁off p fun k hc => hYΓ k.1 k.2 (hc ▸ hp)
+  -- the extension is invisible to the old system
+  have hdedΓ : ∀ p ∈ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+      p ∈ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+    fun p hp => mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp))
+  have hlevel₁ : ∀ p ∈ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+      maxpar (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) (rc₁ p.1 p.2)
+        ≤ dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) p := by
+    intro p hp
+    rw [hrc₁Γ p (hdedΓ p hp)]
+    exact hlevel p hp
+  have hrecvars : ∀ p ∈ C.varFinset, ∀ q ∈ (rcp p.1 p.2).varFinset,
+      q ∈ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+    intro p hp q hq
+    rcases (hwf.xRecipeOpen_of_xRule (hrules p hp)).2 (Finset.mem_coe.mpr hq) with hc | hc
+    · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hc))
+    · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))
+  have hCrec₁ : (C.subst rcp).subst rc₁ = rc₁ τ₀ X₀ := by
+    rw [hrc₁Γ (⟨τ₀, X₀⟩ : Sigma α) (hdedΓ _ (List.mem_map.mpr ⟨_, hit, rfl⟩)), ← hCrec]
+    refine Term.subst_congr fun q hq => ?_
+    rw [Term.varFinset_subst, Finset.mem_biUnion] at hq
+    obtain ⟨p, hp, hq⟩ := hq
+    exact hrc₁Γ q (hrecvars p hp q hq)
+  have hsat₁ : XSatBy E R false rc₁ lv
+      (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := hsat.congr_rc hrc₁Γ
+  -- the two fresh variables the hole is opened at
+  obtain ⟨W, hWfresh⟩ := exists_fresh_sigma
+    ((xVars_finite (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)).union
+      C.varFinset.finite_toSet) (S.resSort f)
+  obtain ⟨hh, hhfresh⟩ := exists_fresh_sigma
+    ((xVars_finite (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)).union
+      l.varFinset.finite_toSet) (S.resSort f)
+  obtain ⟨c, hcsub, hcsubVal, hholeocc⟩ :=
+    exists_ctxHole (Cs := Cs) (W := W) (h := hh) hwf hstrat hres hrc₁ hlevel₁ hC hCrec₁ hCval
+      hrules hmemC (fun hc => hWfresh (Or.inl hc))
+      (fun hc => hWfresh (Or.inr (Finset.mem_coe.mpr hc))) (fun hc => hhfresh (Or.inl hc))
+  -- the assignment extended once more, at the hole's own value
+  have hhne : ∀ p ∈ l.varFinset, p ≠ (⟨S.resSort f, hh⟩ : Sigma α) :=
+    fun p hp hc => hhfresh (Or.inr (Finset.mem_coe.mpr (hc ▸ hp)))
+  have hlv₂Γ : ∀ p ∈ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+      updSubst lv₁ hh c.subVal p.1 p.2 = lv p.1 p.2 := by
+    intro p hp
+    rw [updSubst_of_ne _ _ _ _ (fun hc => hhfresh (Or.inl (hc ▸ hp)))]
+    exact hlv₁Γ p hp
+  have hlv₂l : ∀ p ∈ l.varFinset,
+      updSubst lv₁ hh c.subVal p.1 p.2 = fun _ => σ p.1 p.2 := by
+    intro p hp
+    rw [updSubst_of_ne _ _ _ _ (hhne p hp)]
+    exact hlv₁V p hp
+  have hlv₂m : ∀ {τ : S.Srt} (m : Term S α τ), ↑m.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) →
+      Val.isubst (updSubst lv₁ hh c.subVal) (fun _ => m : Val S α ι τ) = fun _ => m.subst σ := by
+    intro τ m hm
+    funext i
+    rw [Val.isubst]
+    refine Term.subst_congr fun p hp => ?_
+    exact congrFun (hlv₂l p (Finset.mem_coe.mp (hm hp))) i
+  have hmonoΓ₁ : xPars Γ₁ ∪ xDed Γ₁
+      ⊆ xPars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        ∪ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+    simp only [xPars_append, xDed_append]
+    intro p hp
+    simp only [Set.mem_union] at hp ⊢
+    tauto
+  have hnorm₀ : ∀ p ∈ l.varFinset, ∀ i : ι,
+      Normal R (updSubst lv₁ hh c.subVal p.1 p.2 i) := by
+    intro p hp i
+    rw [hlv₂l p hp]
+    obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset (θ := fun _ m => m) d.ctx
+      (by rw [d.inst]; exact hp)
+    exact normal_of_mem_subterms (hnormpars q (d.mem_pars_of_holeIn hq))
+      (q := ⟨p.1, σ p.1 p.2⟩) (mem_subterms_of_mem_varFinset hpq)
+  have hkey₀ : ∀ i : ι, Relation.ReflTransGen (Step R)
+      (l.subst fun ν z => updSubst lv₁ hh c.subVal ν z i)
+      (r.subst fun ν z => updSubst lv₁ hh c.subVal ν z i) := by
+    intro i
+    have h1 : l.subst (fun ν z => updSubst lv₁ hh c.subVal ν z i) = l.subst σ :=
+      congrFun (hlv₂m l (fun p hp => hp)) i
+    have h2 : r.subst (fun ν z => updSubst lv₁ hh c.subVal ν z i) = r.subst σ :=
+      congrFun (hlv₂m r hrvars) i
+    rw [h1, h2]
+    exact Relation.ReflTransGen.single (Step.rule σ hR)
+  have hyzp : ∀ q ∈ d.ys ++ d.zs, q ∈ d.pars := by
+    intro q hq
+    rw [Decomp.pars]
+    rcases List.mem_append.mp hq with h | h
+    · exact List.mem_append_left _ (List.mem_append_right _ h)
+    · exact List.mem_append_right _ h
+  have hYrc₁ : ∀ q ∈ d.ys ++ d.zs, rc₁ q.1 (Ys q) = ((cf q).subst rcp).subst rc₁ := by
+    intro q hq
+    rw [hrc₁Y ⟨q, hq⟩]
+    refine Term.subst_congr fun z hz => ?_
+    rw [Term.varFinset_subst, Finset.mem_biUnion] at hz
+    obtain ⟨p, hp, hz⟩ := hz
+    exact (hrc₁Γ z (hrecvars p (hvarsC p ((hcf q (d.holeIn_of_mem_pars (hyzp q hq))).2.1
+      (Finset.mem_coe.mpr hp))) z hz)).symm
+  have hsubl : ∀ i : ι, c.subVal i = l.subst σ := by
+    intro i
+    have h1 : c.subVal i
+        = (Term.app f rfl Cs).subst (fun υ y => Val.isubst lv (vv υ y) i) := by
+      rw [hcsubVal, Val.isubst, dsubst, Term.subst_subst]
+      rfl
+    rw [h1, Subsingleton.elim i i₀, ← hmatch]
+  have hpars' : ∀ q ∈ d.pars, q ∈ d.ls ++ d.ys ++ d.zs := fun q hq => by
+    rw [Decomp.pars] at hq; exact hq
+  have hunif₂ : ∀ q ∈ d.ls, Val.isubst (updSubst lv₁ hh c.subVal) (tv q.1 q.2)
+      = Val.isubst (updSubst lv₁ hh c.subVal) (fun _ => q.2 : Val S α ι q.1) := by
+    intro q hq
+    have h1 : Val.isubst (updSubst lv₁ hh c.subVal) (tv q.1 q.2)
+        = Val.isubst lv₁ (tv q.1 q.2) :=
+      isubst_congr_of_vars fun p hp => updSubst_of_ne _ _ _ _ fun hceq =>
+        hhfresh (Or.inl (hceq ▸ mem_xVars_of_mem_xCovered (by
+          rw [xCovered_append]
+          exact Or.inl (hcovls q hq hp))))
+    have h2 : Val.isubst (updSubst lv₁ hh c.subVal) (fun _ => q.2 : Val S α ι q.1)
+        = Val.isubst lv₁ (fun _ => q.2) := by
+      refine isubst_congr_of_vars fun p hp => ?_
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+      exact updSubst_of_ne _ _ _ _ (hhne p (Finset.mem_coe.mp (hholevars q (hlsp q hq)
+        (Finset.mem_coe.mpr (by simpa using hi)))))
+    rw [h1, h2]
+    exact hunif₀ q hq
+  have hx₀Γ : (⟨τ₀, x₀⟩ : Sigma α)
+      ∈ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+    mem_xVars_of_mem_xValVars (Set.mem_biUnion hit (by
+      rw [XItem.valVars]
+      exact Set.mem_iUnion.mpr ⟨i₀, by
+        rw [Finset.mem_coe, Term.varFinset_var]
+        exact Finset.mem_singleton_self _⟩))
+  have hnosol : ∀ p ∈ xPars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        ∪ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+      ∀ M : Term S α p.1,
+        XItem.solSo p.2 M ∉ Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂ := by
+    intro p hp M hM
+    have hsolSo : p ∈ xSolvedSo (Γ₁ ++
+        (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+      List.mem_map.mpr ⟨XItem.solSo p.2 M, hM, rfl⟩
+    rcases hp with hc | hc
+    · exact hwf.not_mem_xSolvedSo hc hsolSo
+    · obtain ⟨it, hit', hdv⟩ := List.mem_map.mp hc
+      exact hsig.deds it hit' p hdv hsolSo
+  have hparsΓ₁ : xPars Γ₁
+      ⊆ xPars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+    rw [xPars_append]
+    exact Set.subset_union_left
+  have hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset,
+      p ∉ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+    fun q hq p hp => hlfresh p (Finset.mem_coe.mp (hholevars q hq (Finset.mem_coe.mpr hp)))
+  -- what the fresh variables' recipes are, and where a hole's recipe names the system's variables
+  have hYrecipe : ∀ q ∈ d.ys ++ d.zs,
+      XRecipe (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        (rc₁ q.1 (Ys q)) := by
+    intro q hq
+    rw [hrc₁Y ⟨q, hq⟩]
+    refine xRecipe_subst hrc hsat (recipeIn_subst
+      (hcf q (d.holeIn_of_mem_pars (hyzp q hq))).1 fun p hp => ?_)
+    exact RecipeIn.mono hmonoΓ₁
+      (hlegvv p (hvarsC p ((hcf q (d.holeIn_of_mem_pars (hyzp q hq))).2.1 hp))).1
+  have hdisp : ∀ p ∈ xPars (Γ₁
+      ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ∪ xDed (Γ₁ ++ (XItem.ded X₀
+      (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+      p ∈ xDed (Γ₁
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ∨ RecipeIn (xPars (Γ₁ ++
+          (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)) (rc₁ p.1 p.2) := by
+    intro p hp
+    rcases hp with hc | hc
+    · refine Or.inr ?_
+      rw [hrc₁Γ p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hc))),
+        hrc p hc]
+      refine ⟨pubTerm_var _, fun z hz => ?_⟩
+      obtain rfl : z = p := by simpa using hz
+      exact hc
+    · exact Or.inl hc
+  have hNvarsOf : ∀ {τ : S.Srt} (D : Term S (Hole S α) τ) (rr : Subst S (Hole S α) α),
+      (∀ q : Sigma (Hole S α), HoleIn q D → q ∈ d.pars) →
+      (∀ q ∈ d.ls, rr q.1 q.2 = rp q.1 q.2) →
+      (∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rr q.1 q.2).varFinset, p = (⟨q.1, Ys q⟩ : Sigma α)) →
+      ∀ p ∈ (D.subst rr).varFinset,
+        p ∈ xDed (Γ₁
+            ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ∨ RecipeIn (xPars (Γ₁ ++
+            (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)) (rc₁ p.1 p.2) := by
+    intro τ D rr hD hlseq hyzeq p hp
+    obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset D hp
+    rcases List.mem_append.mp (hpars' q (hD q hq)) with h | h
+    · rcases List.mem_append.mp h with h | h
+      · rw [hlseq q h] at hpq
+        exact hdisp p (hmonoΓ₁ ((hlegls q h).2 (Finset.mem_coe.mpr hpq)))
+      · obtain rfl := hyzeq q (List.mem_append_left _ h) p hpq
+        exact Or.inr (hYrecipe q (List.mem_append_left _ h))
+    · obtain rfl := hyzeq q (List.mem_append_right _ h) p hpq
+      exact Or.inr (hYrecipe q (List.mem_append_right _ h))
+  have hrppub : ∀ q ∈ d.pars, PubTerm (rp q.1 q.2) := by
+    intro q hq
+    rcases List.mem_append.mp (hpars' q hq) with h | h
+    · rcases List.mem_append.mp h with h | h
+      · exact (hlegls q h).1
+      · rw [hYfresh q (List.mem_append_left _ h)]
+        exact pubTerm_var _
+    · rw [hYfresh q (List.mem_append_right _ h)]
+      exact pubTerm_var _
+  have hrp : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rp q.1 q.2).varFinset,
+      p = (⟨q.1, Ys q⟩ : Sigma α) := by
+    intro q hq p hp
+    rw [hYfresh q hq, Term.varFinset_var, Finset.mem_singleton] at hp
+    exact hp
+  have hrp' : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rp' q.1 q.2).varFinset,
+      p = (⟨q.1, Ys q⟩ : Sigma α) := by
+    intro q hq p hp
+    rcases List.mem_append.mp hq with h | h
+    · rw [hsameH q (List.mem_append_right _ h), hYfresh q (List.mem_append_left _ h),
+        Term.varFinset_var, Finset.mem_singleton] at hp
+      exact hp
+    · rw [(hzpub q h).2] at hp
+      exact absurd hp (Finset.notMem_empty p)
+  have hYnotin : ∀ q ∈ d.ys ++ d.zs,
+      (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ q.1 (Ys q)).subterms := by
+    intro q hq
+    rw [hcsub, hYrc₁ q hq]
+    exact not_mem_subterms_of_isProperSubterm
+      (((hcfproper q (hyzp q hq)).subst rcp).subst rc₁)
+  have hcfnotin : ∀ q ∈ d.pars, ∀ z ∈ ((cf q).subst rcp).varFinset,
+      (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ z.1 z.2).subterms := by
+    intro q hq z hz
+    rw [hcsub]
+    exact not_mem_subterms_of_isProperSubterm
+      (isProperSubterm_rc_of_hole (hcf q (d.holeIn_of_mem_pars hq)).2.1 hz)
+  have hdvΓ : ∀ q ∈ d.pars, ∀ p ∈ Val.vars (dsubst vv (cf q)), p ∈ xVars (Γ₁
+      ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+    intro q hq p hp
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+    rw [Finset.mem_coe, dsubst, Term.varFinset_subst, Finset.mem_biUnion] at hi
+    obtain ⟨z, hz, hi⟩ := hi
+    rcases hrules z (hvarsC z ((hcf q (d.holeIn_of_mem_pars hq)).2.1 hz)) with ⟨w, -, hit'⟩ | hit'
+    · exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit'
+        (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hi⟩))
+    · exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit'
+        (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hi⟩))
+  have hdvσ : ∀ q ∈ d.pars,
+      Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf q)) = fun _ => (q.2).subst σ := by
+    intro q hq
+    have h1 : Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf q))
+        = Val.isubst lv (dsubst vv (cf q)) :=
+      isubst_congr_of_vars fun p hp => hlv₂Γ p (hdvΓ q hq p hp)
+    rw [h1]
+    funext i
+    have h2 : Val.isubst lv (dsubst vv (cf q)) i
+        = (cf q).subst fun υ z => Val.isubst lv (vv υ z) i := by
+      rw [Val.isubst, dsubst, Term.subst_subst]
+      rfl
+    rw [h2, Subsingleton.elim i i₀, (hcf q (d.holeIn_of_mem_pars hq)).2.2.2.1]
+  -- at a hole holding one of the matched terms the public part is a bare parameter
+  have hPlsw : ∀ q ∈ d.ls, ∃ w : α q.1,
+      (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f rfl Cs).varFinset ∧ rp q.1 q.2 = rcp q.1 w := by
+    intro q hq
+    obtain ⟨w, hcfw⟩ := (hcf q (d.holeIn_of_mem_pars (hlsp q hq))).2.2.2.2 hq
+    refine ⟨w, Finset.mem_coe.mp ((hcf q (d.holeIn_of_mem_pars (hlsp q hq))).2.1
+      (Finset.mem_coe.mpr (by
+        rw [hcfw, Term.varFinset_var]
+        exact Finset.mem_singleton_self _))), ?_⟩
+    rw [hPls q hq, hcfw, Term.subst_var]
+  -- so every hole's recipe, read through an assignment that resolves the fresh variables the way
+  -- the step chose, is that hole's own context over the rules' recipes
+  have hrpcf : ∀ (rc'' : Subst S α α),
+      (∀ q' ∈ d.ys ++ d.zs, rc'' q'.1 (Ys q') = ((cf q').subst rcp).subst rc'') →
+      ∀ q ∈ d.pars, (rp q.1 q.2).subst rc'' = ((cf q).subst rcp).subst rc'' := by
+    intro rc'' hY q hq
+    rcases List.mem_append.mp (hpars' q hq) with h | h
+    · rcases List.mem_append.mp h with h | h
+      · rw [hPls q h]
+      · rw [hYfresh q (List.mem_append_left _ h), Term.subst_var]
+        exact hY q (List.mem_append_left _ h)
+    · rw [hYfresh q (List.mem_append_right _ h), Term.subst_var]
+      exact hY q (List.mem_append_right _ h)
+  -- what the rewrite rule's right-hand side is: a context over the holes, or inside one of them
+  rcases decomp_rule_cases hsubp hR d with hctx2 | hrsub
+  · -- `Context-2`: the reduct is a public context over the same holes, so no rule is learnt
+    obtain ⟨ctx', hctx'pub, hctx'inst, hctx'vars⟩ := hctx2
+    have hΓsub : ∀ it ∈ Γ₁
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂, it ∈ Γ₁ ++ d.block₂ Ys rp
+        ctx' ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂ := by
+      intro it hit'
+      rcases List.mem_append.mp hit' with h | h
+      · exact List.mem_append_left _ (List.mem_append_left _ h)
+      · exact List.mem_append_right _ h
+    have hlegf : XRulesLegal (Γ₁ ++ d.block₂ Ys rp ctx'
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+      xRulesLegal_context₂ d hwf hstrat
+    have hparsf : xPars (Γ₁ ++ d.block₂ Ys rp ctx'
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ⊆ xPars (Γ₁ ++ (XItem.ded X₀
+        (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+      simp only [xPars_append, Decomp.xPars_block₂]
+      intro p hp
+      simp only [Set.mem_union, Set.mem_empty_iff_false, or_false] at hp ⊢
+      tauto
+    have hstratf := xRuleOkOn_context₂ (Γ₁ := Γ₁)
+        (Γ₂ := (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) (rcp := rp) (ctx' := ctx')
+      (Ys := Ys) d hstrat
+    have hΓext := solSo_not_mem_context₂ (ctx' := ctx') d hctx'vars hYfresh hlegls hYΓ hwf hsig
+    -- the recipe the step offers: the reduct's own context over the holes
+    have hNpub : PubTerm (ctx'.subst rp) :=
+      (recipeIn_subst_holes (V := Set.univ) hctx'pub (allHoles_iff.mpr fun q hq =>
+        ⟨hrppub q (hctx'vars q hq), fun p _ => Set.mem_univ p⟩)).1
+    have hNvars := hNvarsOf ctx' rp hctx'vars (fun _ _ => rfl) hrp
+    have hcmp := not_mem_subterms_and_subset_of_isProperSubterm
+      (isProperSubterm_rc_ctx (rr := rp) (rc' := rc₁) (cf := cf) (D := ctx') d hctx'vars hPlsw
+        hrp hYrc₁ (fun q hq => hcfproper q (hyzp q hq)))
+    have hMN : ∀ p ∈ (ctx'.subst rp).varFinset,
+        (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ p.1 p.2).subterms := by
+      intro p hp
+      rw [hcsub]
+      exact hcmp.1 p hp
+    have hmaxN : ∀ {ι' : Type} {Δ : XSystem S α ι'},
+        maxpar Δ ((ctx'.subst rp).subst rc₁) ≤ maxpar Δ (c.sub.subst rc₁) := by
+      intro ι' Δ
+      rw [hcsub, maxpar, maxpar]
+      exact Finset.sup_mono hcmp.2
+    -- which derives the reduct, hole by hole
+    have hNded : ∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        RcOk rc'' (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) →
+        (∀ p : Sigma α,
+          (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ p.1 p.2).subterms →
+            rc'' p.1 p.2 = rc₁ p.1 p.2) →
+        XDed (xFacts rc'' lv'' (Γ₁ ++ d.block₂ Ys rp ctx'
+            ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂))
+          ((ctx'.subst rp).subst rc'')
+          (Val.isubst lv'' (dsubstH (fun q => dsubst vv (cf q)) ctx')) := by
+      intro rc'' lv'' hrc'' hag
+      have hY : ∀ q ∈ d.ys ++ d.zs, rc'' q.1 (Ys q) = ((cf q).subst rcp).subst rc'' := by
+        intro q hq
+        rw [hag (⟨q.1, Ys q⟩ : Sigma α) (hYnotin q hq), hYrc₁ q hq]
+        exact Term.subst_congr fun z hz => (hag z (hcfnotin q (hyzp q hq) z hz)).symm
+      rw [Term.subst_subst, isubst_dsubstH]
+      refine xDed_subst_holes_of_pub hctx'pub (allHoles_iff.mpr fun q hq => ?_)
+      have hqp := hctx'vars q hq
+      rw [hrpcf rc'' hY q hqp]
+      refine xDed_pub_ctx_of_xRules (hcf q (d.holeIn_of_mem_pars hqp)).1 (fun p hp => ?_) rc''
+        lv'' (RcOk.mono hparsf hrc'')
+      rcases hrules p (hvarsC p ((hcf q (d.holeIn_of_mem_pars hqp)).2.1 hp)) with
+        ⟨w, hw, hit'⟩ | hit'
+      · exact Or.inl ⟨w, hw, hΓsub _ hit'⟩
+      · exact Or.inr (hΓsub _ hit')
+    -- and the redex reduces to it
+    have huvσ : Val.isubst (updSubst lv₁ hh c.subVal)
+        (dsubstH (fun q => dsubst vv (cf q)) ctx') = fun _ => r.subst σ := by
+      rw [isubst_dsubstH]
+      funext i
+      have h1 : dsubstH
+            (fun q => Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf q))) ctx' i
+          = ctx'.subst fun υ m =>
+              Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf ⟨υ, m⟩)) i := rfl
+      have h2 : ctx'.subst (fun υ (m : Hole S α υ) =>
+            Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf ⟨υ, m⟩)) i)
+          = ctx'.subst fun υ (m : Hole S α υ) => m.subst σ :=
+        Term.subst_congr_holes (allHoles_iff.mpr fun q hq =>
+          congrFun (hdvσ q (hctx'vars q hq)) i)
+      rw [h1, h2, ← hctx'inst, Term.subst_subst]
+    have hmove : ∀ i : ι, c.subVal i
+        ≠ Val.isubst (updSubst lv₁ hh c.subVal)
+            (dsubstH (fun q => dsubst vv (cf q)) ctx') i := by
+      intro i hceq
+      rw [hsubl i, huvσ] at hceq
+      exact (hterm (S.resSort f)).irrefl (hceq ▸ Step.rule σ hR)
+    have hredex : ∀ i : ι, Relation.ReflTransGen (Step R) (c.subVal i)
+        (Val.isubst (updSubst lv₁ hh c.subVal)
+          (dsubstH (fun q => dsubst vv (cf q)) ctx') i) := by
+      intro i
+      rw [hsubl i, huvσ]
+      exact Relation.ReflTransGen.single (Step.rule σ hR)
+    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hmoved⟩ :=
+      exists_xSatBy_context (Γf := Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        (N := ctx'.subst rp) (uv := dsubstH (fun q => dsubst vv (cf q)) ctx')
+        (pat := l) (tgt := r)
+        (lv₁ := updSubst lv₁ hh c.subVal) (lv₀ := updSubst lv₁ hh c.subVal)
+        c hwf hstrat hres hrc₁ hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE hsolnorm
+        (fun hc => hWfresh (Or.inl hc)) (fun hc => hhfresh (Or.inl hc)) hit hNpub hNvars hMN
+        hmaxN hNded hredex hterm hholeocc hmove hlv₂Γ
+        (updSubst_self lv₁ hh c.subVal) hnorm₀ (fun _ _ _ => Relation.ReflTransGen.refl)
+        (fun _ _ => rfl) hkey₀
+        (fun p hp => hlfresh p (Finset.mem_coe.mp (hrvars (Finset.mem_coe.mpr hp))))
+    -- the unifier is well formed for the system the step builds: the block resolves nothing
+    have hsolv : ∀ p ∈ xSolved (Γ₁ ++ d.block₂ Ys rp ctx'
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+        p ∈ xSolved (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+      intro p hp
+      obtain ⟨it, hit', hsv⟩ := List.mem_map.mp hp
+      rcases List.mem_append.mp hit' with h | h
+      · rcases List.mem_append.mp h with h | h
+        · exact List.mem_map.mpr ⟨it, List.mem_append_left _ h, hsv⟩
+        · exfalso
+          rw [Decomp.block₂] at h
+          rcases List.mem_append.mp h with h | h
+          · rcases List.mem_append.mp h with h | h
+            · obtain ⟨q, -, rfl⟩ := List.mem_map.mp h
+              exact absurd hsv (by simp [XItem.solvedVar])
+            · obtain ⟨q, -, rfl⟩ := List.mem_map.mp h
+              exact absurd hsv (by simp [XItem.solvedVar])
+          · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rp) (ctx'.subst rp) := by
+              simpa using h
+            exact absurd hsv (by simp [XItem.solvedVar])
+      · exact List.mem_map.mpr ⟨it, List.mem_append_right _ h, hsv⟩
+    have hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rp ctx'
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := fun p hp =>
+      hsupp p fun hc => hxsfresh p hc (xSolved_subset_xIntro _ (hsolv p hp))
+    -- the moved assignment keeps the matcher at the rule's own variables
+    have hlv'l : ∀ p ∈ l.varFinset, lv' p.1 p.2 = fun _ => σ p.1 p.2 := by
+      intro p hp
+      rw [hoff' p.1 p.2 fun X hX => hlfresh p hp (mem_xVars_of_ded hX)]
+      exact hlv₂l p hp
+    have hunif' : ∀ q ∈ d.ls, Val.isubst lv' (tv q.1 q.2)
+        = Val.isubst lv' (fun _ => q.2 : Val S α ι q.1) := by
+      intro q hq
+      have hnq : ∀ i : ι, Normal R (Val.isubst (updSubst lv₁ hh c.subVal) (tv q.1 q.2) i) := by
+        intro i
+        rw [hunif₂ q hq, congrFun (hlv₂m (q.2) (hholevars q (hlsp q hq))) i]
+        exact hnormpars q (hlsp q hq)
+      have h1 : Val.isubst lv' (tv q.1 q.2)
+          = Val.isubst (updSubst lv₁ hh c.subVal) (tv q.1 q.2) :=
+        isubst_eq_of_normal (fun p _ i => hred' p.1 p.2 i) hnq
+      have h2 : Val.isubst lv' (fun _ => q.2 : Val S α ι q.1)
+          = Val.isubst (updSubst lv₁ hh c.subVal) (fun _ => q.2) := by
+        refine isubst_congr_of_vars fun p hp => ?_
+        obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+        have hpl : p ∈ l.varFinset :=
+          Finset.mem_coe.mp (hholevars q (hlsp q hq) (Finset.mem_coe.mpr (by simpa using hi)))
+        rw [hlv'l p hpl, hlv₂l p hpl]
+      rw [h1, h2, hunif₂ q hq]
+    have hlv'abs : compFo μ lv' = lv' := habs lv' hunif'
+    -- the block's normalisation conditions at the moved assignment
+    have hysnorm : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun ν z => lv' ν z i) := by
+      intro q hq i
+      have hqp : q ∈ d.pars := hyzp q (List.mem_append_left _ hq)
+      have h1 : (q.2).subst (fun ν z => lv' ν z i) = (q.2).subst σ :=
+        Term.subst_congr fun p hp =>
+          congrFun (hlv'l p (Finset.mem_coe.mp (hholevars q hqp (Finset.mem_coe.mpr hp)))) i
+      rw [h1]
+      exact hnormpars q hqp
+    -- and the strict drop at the constraint the step was guessed from
+    have hstrict : MultiLt R (tMulti R lv' (Γ₁
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)) (tMulti R lv (Γ₁ ++
+        (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)) := by
+      obtain ⟨j, hj⟩ := hmoved
+      have hcon : tMulti R (updSubst lv₁ hh c.subVal) (Γ₁
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+          = tMulti R lv (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+        refine tMulti_congr_lv fun q hq => isubst_congr_of_vars fun p hp => ?_
+        obtain ⟨it', hit', hq'⟩ := List.mem_flatMap.mp hq
+        exact hlv₂Γ p (mem_xVars_of_mem_xValVars
+          (Set.mem_biUnion hit' (vars_subset_valVars_of_mem_measVals hq' hp)))
+      rw [← hcon]
+      refine multiLt_tMulti_context hred' ⟨j, ?_, ?_⟩
+      · rw [congrFun (hlv₂Γ _ hx₀Γ) j]
+        exact hj
+      · rw [congrFun (hlv₂Γ _ hx₀Γ) j, Subsingleton.elim j i₀]
+        exact hnn
+    -- the recipes the holes' contexts name have not moved, and neither have the fresh variables'
+    have hrcfix : ∀ q ∈ d.ys, ∀ z ∈ ((cf q).subst rcp).varFinset, rc₂ z.1 z.2 = rc₁ z.1 z.2 := by
+      intro q hq z hz
+      have hqp : q ∈ d.pars := hyzp q (List.mem_append_left _ hq)
+      refine hrcsame z (fun M hM => ?_) (hcfnotin q hqp z hz)
+      rw [Term.varFinset_subst, Finset.mem_biUnion] at hz
+      obtain ⟨p, hp, hz'⟩ := hz
+      refine hnosol z ?_ M hM
+      exact hmonoΓ₁
+        ((hlegvv p (hvarsC p ((hcf q (d.holeIn_of_mem_pars hqp)).2.1
+          (Finset.mem_coe.mpr hp)))).1.2 (Finset.mem_coe.mpr hz'))
+    have hrc₂Y : ∀ q ∈ d.ys, rc₂ q.1 (Ys q) = rc₁ q.1 (Ys q) := fun q hq =>
+      hrcsame (⟨q.1, Ys q⟩ : Sigma α)
+        (fun M hM => hYΓ q (List.mem_append_left _ hq)
+          (mem_xVars_of_mem_xIntro (Set.mem_biUnion hM (by simp))))
+        (hYnotin q (List.mem_append_left _ hq))
+    have hrun₁ : XRunsFrom E R false rc₂ lv' (Γ₁ ++ d.block₂ Ys rp ctx'
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) [] Γ₁ :=
+      (XRunsFrom_append _ _ _ _).mp hrun' |>.1
+    -- the block's own two conditions at the moved pair
+    have hys : ∀ q ∈ d.ys, XItemOk E R false rc₂ lv'
+        (Γ₁ ++ d.block₂ Ys rp ctx' ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        Γ₁ (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι) := by
+      intro q hq
+      have hqp : q ∈ d.pars := hyzp q (List.mem_append_left _ hq)
+      have hcfq := hcf q (d.holeIn_of_mem_pars hqp)
+      obtain ⟨y, hy⟩ := d.exists_var_of_mem (List.mem_append_left _ hq)
+      have hopen : XRecipeOpen Γ₁ ((cf q).subst rcp) :=
+        recipeIn_subst hcfq.1 fun p hp => (hlegvv p (hvarsC p (hcfq.2.1 hp))).1
+      have hrcY : rc₂ q.1 (Ys q) = ((cf q).subst rcp).subst rc₂ := by
+        rw [hrc₂Y q hq, hYrc₁ q (List.mem_append_left _ hq)]
+        exact Term.subst_congr fun z hz => (hrcfix q hq z hz).symm
+      have hyl : (⟨q.1, y⟩ : Sigma α) ∈ l.varFinset :=
+        Finset.mem_coe.mp (hholevars q hqp (Finset.mem_coe.mpr (by
+          rw [hy, Term.varFinset_var]
+          exact Finset.mem_singleton_self _)))
+      have hdvold : Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf q))
+          = fun _ => σ q.1 y := by
+        rw [hdvσ q hqp, hy, Term.subst_var]
+      have hnσ : Normal R (σ q.1 y) := by
+        have h4 := hnormpars q hqp
+        rwa [hy, Term.subst_var] at h4
+      have hval : Val.isubst lv' (dsubst vv (cf q)) = lv' q.1 y := by
+        have hn : ∀ i : ι,
+            Normal R (Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf q)) i) := by
+          intro i
+          rw [hdvold]
+          exact hnσ
+        rw [isubst_eq_of_normal (fun p _ i => hred' p.1 p.2 i) hn, hdvold,
+          hlv'l (⟨q.1, y⟩ : Sigma α) hyl]
+      rw [hy]
+      refine xItemOk_ded_hole (c := cf q) (ρ := rcp) (vs := vv) hcfq.1 (fun p hp => ?_)
+        (RcOk.mono hparsf hrc₂) hrcY ?_ hval
+      · rcases hrules p (hvarsC p (hcfq.2.1 hp)) with ⟨w, hw, hit'⟩ | hit'
+        · exact Or.inl ⟨w, hw, hΓsub _ hit'⟩
+        · exact Or.inr (hΓsub _ hit')
+      · rw [hrcY]
+        exact xRecipe_subst (RcOk.mono hparsΓ₁ hrc₂) hrun₁ hopen
+    have hls : ∀ q ∈ d.ls, XItemOk E R false rc₂ lv'
+        (Γ₁ ++ d.block₂ Ys rp ctx' ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        Γ₁ (XItem.norm (fun _ => q.2) : XItem S α ι) := by
+      intro q hq
+      refine xItemOk_norm_hole (lv := updSubst lv₁ hh c.subVal)
+        (fun p _ i => hred' p.1 p.2 i) fun i => ?_
+      rw [congrFun (hlv₂m (q.2) (hholevars q (hlsp q hq))) i]
+      exact hnormpars q (hlsp q hq)
+    have hsatnew := xSatBy_block₂ hrun' hys hls
+    refine ⟨xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ, rc₂, lv',
+        ?_⟩
+    refine comp_context₂ hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
+      hunif hμ hsupp hxs hlegls hcovls (fun q hq hc => ?_) hYinj hxsnd hxsfresh hμimg
+      (fun q hq p hp => fun hc => hqfresh q hq p hp
+        (mem_xVars_of_mem_xIntro (xSolved_subset_xIntro _ hc)))
+      hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hstrict
+    rcases hc with hc | hc
+    · rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl hc)
+      · obtain ⟨q', hq', hp'⟩ := hxs _ hc
+        rcases hp' with hp' | hp'
+        · exact hYnew q hq (Or.inl (mem_xVars_of_mem_xCovered (by
+            rw [xCovered_append]
+            exact Or.inl (hcovls q' hq' hp'))))
+        · exact hYnew q hq (Or.inr (Set.mem_biUnion (hlsp q' hq') hp'))
+    · exact hYnew q hq (Or.inr hc)
+  · -- `Context-1`: the step adds the rule that derives the reduct
+    have hΓsub : ∀ it ∈ Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂,
+        it ∈ Γ₁ ++ d.block₁ Ys rp rp' r ++
+          (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂ := by
+      intro it hit'
+      rcases List.mem_append.mp hit' with h | h
+      · exact List.mem_append_left _ (List.mem_append_left _ h)
+      · exact List.mem_append_right _ h
+    have hlegf : XRulesLegal (Γ₁ ++ d.block₁ Ys rp rp' r ++
+        (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+      xRulesLegal_context₁ d hproper hsameH hYfresh hzpub hlegls hwf hstrat
+    have hparsf : xPars (Γ₁ ++ d.block₁ Ys rp rp' r ++
+          (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        ⊆ xPars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+      simp only [xPars_append, Decomp.xPars_block₁]
+      intro p hp
+      simp only [Set.mem_union, Set.mem_empty_iff_false, or_false] at hp ⊢
+      tauto
+    have hrcov : ∀ p ∈ r.varFinset,
+        p ∉ xCovered (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+      fun p hp hc => hlfresh p (Finset.mem_coe.mp (hrvars (Finset.mem_coe.mpr hp)))
+        (mem_xVars_of_mem_xCovered hc)
+    have hstratf := xRuleOkOn_context₁ (Γ₁ := Γ₁)
+      (Γ₂ := (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) (rcp := rp) (rcp' := rp')
+      (Ys := Ys) d hproper hrcov hstrat
+    have hΓext := solSo_not_mem_context₁ (r := r) d hsameH hYfresh
+      (fun q hq => (hzpub q hq).2) hlegls hYΓ hwf hsig
+    -- the reduct's own variables, and the normality the minimal redex leaves below it
+    -- the recipe the step offers: public, and over variables the old assignment already resolves
+    have hNpub : PubTerm (d.ctx.subst rp') :=
+      (recipeIn_ctx (V := Set.univ) d
+        (fun q hq => ⟨by rw [hsameH q (List.mem_append_left _ hq)]; exact (hlegls q hq).1,
+          fun p _ => Set.mem_univ p⟩)
+        (fun q hq => ⟨by
+            rw [hsameH q (List.mem_append_right _ hq), hYfresh q (List.mem_append_left _ hq)]
+            exact pubTerm_var _,
+          fun p _ => Set.mem_univ p⟩)
+        (fun q hq => ⟨(hzpub q hq).1, fun p _ => Set.mem_univ p⟩)).1
+    have hNvars := hNvarsOf d.ctx rp' (fun q hq => d.mem_pars_of_holeIn hq)
+      (fun q hq => hsameH q (List.mem_append_left _ hq)) hrp'
+    have hPls' : ∀ q ∈ d.ls, ∃ w : α q.1,
+        (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f rfl Cs).varFinset ∧ rp' q.1 q.2 = rcp q.1 w := by
+      intro q hq
+      obtain ⟨w, hw, hrp⟩ := hPlsw q hq
+      exact ⟨w, hw, by rw [hsameH q (List.mem_append_left _ hq), hrp]⟩
+    have hcmp := not_mem_subterms_and_subset_of_isProperSubterm
+      (isProperSubterm_rc_ctx (rr := rp') (rc' := rc₁) (cf := cf) (D := d.ctx) d
+        (fun q hq => d.mem_pars_of_holeIn hq) hPls' hrp' hYrc₁
+        (fun q hq => hcfproper q (hyzp q hq)))
+    have hMN : ∀ p ∈ (d.ctx.subst rp').varFinset,
+        (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ p.1 p.2).subterms := by
+      intro p hp
+      rw [hcsub]
+      exact hcmp.1 p hp
+    have hmaxN : ∀ {ι' : Type} {Δ : XSystem S α ι'},
+        maxpar Δ ((d.ctx.subst rp').subst rc₁) ≤ maxpar Δ (c.sub.subst rc₁) := by
+      intro ι' Δ
+      rw [hcsub, maxpar, maxpar]
+      exact Finset.sup_mono hcmp.2
+    -- the redex reduces to the reduct the offered recipe derives
+    have hredex : ∀ i : ι, Relation.ReflTransGen (Step R) (c.subVal i)
+        (Val.isubst (updSubst lv₁ hh c.subVal)
+          (fun _ => r : Val S α ι (S.resSort f)) i) := by
+      intro i
+      have h1 : c.subVal i
+          = (Term.app f rfl Cs).subst (fun υ y => Val.isubst lv (vv υ y) i) := by
+        rw [hcsubVal, Val.isubst, dsubst, Term.subst_subst]
+        rfl
+      have h2 : Val.isubst (updSubst lv₁ hh c.subVal)
+          (fun _ => r : Val S α ι (S.resSort f)) i = r.subst σ := congrFun (hlv₂m r hrvars) i
+      rw [h1, h2, Subsingleton.elim i i₀, ← hmatch]
+      exact Relation.ReflTransGen.single (Step.rule σ hR)
+    -- and the assignment the step moves to
+    have hrnormσ : Normal R (r.subst σ) := normal_subst_of_rsub d hnormpars hrsub
+    have hmove : ∀ i : ι, c.subVal i
+        ≠ Val.isubst (updSubst lv₁ hh c.subVal) (fun _ => r : Val S α ι (S.resSort f)) i := by
+      intro i hceq
+      rw [hsubl i, congrFun (hlv₂m r hrvars) i] at hceq
+      exact (hterm (S.resSort f)).irrefl (hceq ▸ Step.rule σ hR)
+    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hmoved⟩ :=
+      exists_xSatBy_context (Γf := Γ₁ ++ d.block₁ Ys rp rp' r ++
+          (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        (N := d.ctx.subst rp') (uv := fun _ => r) (pat := l) (tgt := r)
+        (lv₁ := updSubst lv₁ hh c.subVal) (lv₀ := updSubst lv₁ hh c.subVal)
+        c hwf hstrat hres hrc₁ hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE hsolnorm
+        (fun hc => hWfresh (Or.inl hc)) (fun hc => hhfresh (Or.inl hc)) hit hNpub hNvars hMN
+        hmaxN (fun rc'' lv'' _ _ => xDed_offered_context₁ d Ys rp rp' rc'' lv'') hredex hterm
+        hholeocc hmove hlv₂Γ
+        (updSubst_self lv₁ hh c.subVal) hnorm₀ (fun _ _ _ => Relation.ReflTransGen.refl)
+        (fun _ _ => rfl) hkey₀
+        (fun p hp => hlfresh p (Finset.mem_coe.mp (hrvars (Finset.mem_coe.mpr hp))))
+    -- the unifier is well formed for the system the step builds: the block resolves nothing
+    have hsolv : ∀ p ∈ xSolved (Γ₁ ++ d.block₁ Ys rp rp' r ++
+        (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+        p ∈ xSolved (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+      intro p hp
+      obtain ⟨it, hit, hsv⟩ := List.mem_map.mp hp
+      rcases List.mem_append.mp hit with h | h
+      · rcases List.mem_append.mp h with h | h
+        · exact List.mem_map.mpr ⟨it, List.mem_append_left _ h, hsv⟩
+        · exfalso
+          rw [Decomp.block₁] at h
+          rcases List.mem_append.mp h with h | h
+          · rcases List.mem_append.mp h with h | h
+            · obtain ⟨q, -, rfl⟩ := List.mem_map.mp h
+              exact absurd hsv (by simp [XItem.solvedVar])
+            · obtain ⟨q, -, rfl⟩ := List.mem_map.mp h
+              exact absurd hsv (by simp [XItem.solvedVar])
+          · rcases List.mem_cons.mp h with rfl | h
+            · exact absurd hsv (by simp [XItem.solvedVar])
+            · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rp) (d.ctx.subst rp') := by
+                simpa using h
+              exact absurd hsv (by simp [XItem.solvedVar])
+      · exact List.mem_map.mpr ⟨it, List.mem_append_right _ h, hsv⟩
+    have hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rp rp' r ++
+        (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := fun p hp =>
+      hsupp p fun hc => hxsfresh p hc (xSolved_subset_xIntro _ (hsolv p hp))
+    -- the unification equations, read at the assignment the step starts from
+    -- the moved assignment keeps the matcher at the rule's own variables
+    have hlv'l : ∀ p ∈ l.varFinset, lv' p.1 p.2 = fun _ => σ p.1 p.2 := by
+      intro p hp
+      rw [hoff' p.1 p.2 fun X hX => hlfresh p hp (mem_xVars_of_ded hX)]
+      exact hlv₂l p hp
+    have hunif' : ∀ q ∈ d.ls, Val.isubst lv' (tv q.1 q.2)
+        = Val.isubst lv' (fun _ => q.2 : Val S α ι q.1) := by
+      intro q hq
+      have hnq : ∀ i : ι, Normal R (Val.isubst (updSubst lv₁ hh c.subVal) (tv q.1 q.2) i) := by
+        intro i
+        rw [hunif₂ q hq, congrFun (hlv₂m (q.2) (hholevars q (hlsp q hq))) i]
+        exact hnormpars q (hlsp q hq)
+      have h1 : Val.isubst lv' (tv q.1 q.2)
+          = Val.isubst (updSubst lv₁ hh c.subVal) (tv q.1 q.2) :=
+        isubst_eq_of_normal (fun p _ i => hred' p.1 p.2 i) hnq
+      have h2 : Val.isubst lv' (fun _ => q.2 : Val S α ι q.1)
+          = Val.isubst (updSubst lv₁ hh c.subVal) (fun _ => q.2) := by
+        refine isubst_congr_of_vars fun p hp => ?_
+        obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+        have hpl : p ∈ l.varFinset :=
+          Finset.mem_coe.mp (hholevars q (hlsp q hq) (Finset.mem_coe.mpr (by simpa using hi)))
+        rw [hlv'l p hpl, hlv₂l p hpl]
+      rw [h1, h2, hunif₂ q hq]
+    have hlv'abs : compFo μ lv' = lv' := habs lv' hunif'
+    -- the block's normalisation conditions at the moved assignment
+    have hysnorm : ∀ q ∈ d.ys, ∀ i : ι,
+        Normal R ((q.2).subst fun ν z => lv' ν z i) := by
+      intro q hq i
+      have hqp : q ∈ d.pars := by
+        rw [Decomp.pars]
+        exact List.mem_append_left _ (List.mem_append_right _ hq)
+      have h1 : (q.2).subst (fun ν z => lv' ν z i) = (q.2).subst σ :=
+        Term.subst_congr fun p hp =>
+          congrFun (hlv'l p (Finset.mem_coe.mp (hholevars q hqp (Finset.mem_coe.mpr hp)))) i
+      rw [h1]
+      exact hnormpars q hqp
+    have hrnorm : ∀ i : ι, Normal R (r.subst fun ν z => lv' ν z i) := by
+      intro i
+      have h1 : r.subst (fun ν z => lv' ν z i) = r.subst σ :=
+        Term.subst_congr fun p hp =>
+          congrFun (hlv'l p (Finset.mem_coe.mp (hrvars (Finset.mem_coe.mpr hp)))) i
+      rw [h1]
+      exact hrnormσ
+    -- and the strict drop at the constraint the step was guessed from
+    have hstrict : MultiLt R
+        (tMulti R lv' (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂))
+        (tMulti R lv (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)) := by
+      obtain ⟨j, hj⟩ := hmoved
+      have hcon : tMulti R (updSubst lv₁ hh c.subVal)
+            (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+          = tMulti R lv (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+        refine tMulti_congr_lv fun q hq => isubst_congr_of_vars fun p hp => ?_
+        obtain ⟨it', hit', hq'⟩ := List.mem_flatMap.mp hq
+        exact hlv₂Γ p (mem_xVars_of_mem_xValVars
+          (Set.mem_biUnion hit' (vars_subset_valVars_of_mem_measVals hq' hp)))
+      rw [← hcon]
+      refine multiLt_tMulti_context hred' ⟨j, ?_, ?_⟩
+      · rw [congrFun (hlv₂Γ _ hx₀Γ) j]
+        exact hj
+      · rw [congrFun (hlv₂Γ _ hx₀Γ) j, Subsingleton.elim j i₀]
+        exact hnn
+    -- nothing the old system resolves is named by a rule's recipe
+    -- so the recipes the holes' contexts name have not moved, and neither have the fresh variables'
+    have hrcfix : ∀ q ∈ d.ys, ∀ z ∈ ((cf q).subst rcp).varFinset, rc₂ z.1 z.2 = rc₁ z.1 z.2 := by
+      intro q hq z hz
+      have hqp : q ∈ d.pars := by
+        rw [Decomp.pars]
+        exact List.mem_append_left _ (List.mem_append_right _ hq)
+      refine hrcsame z (fun M hM => ?_) (hcfnotin q hqp z hz)
+      rw [Term.varFinset_subst, Finset.mem_biUnion] at hz
+      obtain ⟨p, hp, hz'⟩ := hz
+      refine hnosol z ?_ M hM
+      exact hmonoΓ₁
+        ((hlegvv p (hvarsC p ((hcf q (d.holeIn_of_mem_pars hqp)).2.1
+          (Finset.mem_coe.mpr hp)))).1.2 (Finset.mem_coe.mpr hz'))
+    have hrc₂Y : ∀ q ∈ d.ys, rc₂ q.1 (Ys q) = rc₁ q.1 (Ys q) := by
+      intro q hq
+      have hqp : q ∈ d.pars := by
+        rw [Decomp.pars]
+        exact List.mem_append_left _ (List.mem_append_right _ hq)
+      exact hrcsame (⟨q.1, Ys q⟩ : Sigma α)
+        (fun M hM => hYΓ q (List.mem_append_left _ hq)
+          (mem_xVars_of_mem_xIntro (Set.mem_biUnion hM (by simp))))
+        (hYnotin q (List.mem_append_left _ hq))
+    -- the prefix the block is inserted at runs under the moved assignment
+    have hrun₁ : XRunsFrom E R false rc₂ lv' (Γ₁ ++ d.block₁ Ys rp rp' r ++
+        (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) [] Γ₁ :=
+      (XRunsFrom_append _ _ _ _).mp hrun' |>.1
+    -- the block's own two conditions at the moved pair
+    have hys : ∀ q ∈ d.ys, XItemOk E R false rc₂ lv'
+        (Γ₁ ++ d.block₁ Ys rp rp' r ++
+          (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        Γ₁ (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι) := by
+      intro q hq
+      have hqp : q ∈ d.pars := by
+        rw [Decomp.pars]
+        exact List.mem_append_left _ (List.mem_append_right _ hq)
+      have hcfq := hcf q (d.holeIn_of_mem_pars hqp)
+      obtain ⟨y, hy⟩ := d.exists_var_of_mem (List.mem_append_left _ hq)
+      have hopen : XRecipeOpen Γ₁ ((cf q).subst rcp) :=
+        recipeIn_subst hcfq.1 fun p hp => (hlegvv p (hvarsC p (hcfq.2.1 hp))).1
+      have hrcY : rc₂ q.1 (Ys q) = ((cf q).subst rcp).subst rc₂ := by
+        rw [hrc₂Y q hq, hYrc₁ q (List.mem_append_left _ hq)]
+        exact Term.subst_congr fun z hz => (hrcfix q hq z hz).symm
+      have hyl : (⟨q.1, y⟩ : Sigma α) ∈ l.varFinset :=
+        Finset.mem_coe.mp (hholevars q hqp (Finset.mem_coe.mpr (by
+          rw [hy, Term.varFinset_var]
+          exact Finset.mem_singleton_self _)))
+      have hdvold : Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf q))
+          = fun _ => σ q.1 y := by
+        rw [hdvσ q hqp, hy, Term.subst_var]
+      have hnσ : Normal R (σ q.1 y) := by
+        have h4 := hnormpars q hqp
+        rwa [hy, Term.subst_var] at h4
+      have hval : Val.isubst lv' (dsubst vv (cf q)) = lv' q.1 y := by
+        have hn : ∀ i : ι,
+            Normal R (Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf q)) i) := by
+          intro i
+          rw [hdvold]
+          exact hnσ
+        rw [isubst_eq_of_normal (fun p _ i => hred' p.1 p.2 i) hn, hdvold,
+          hlv'l (⟨q.1, y⟩ : Sigma α) hyl]
+      rw [hy]
+      refine xItemOk_ded_hole (c := cf q) (ρ := rcp) (vs := vv) hcfq.1 (fun p hp => ?_)
+        (RcOk.mono hparsf hrc₂) hrcY ?_ hval
+      · rcases hrules p (hvarsC p (hcfq.2.1 hp)) with ⟨w, hw, hit'⟩ | hit'
+        · exact Or.inl ⟨w, hw, hΓsub _ hit'⟩
+        · exact Or.inr (hΓsub _ hit')
+      · rw [hrcY]
+        exact xRecipe_subst (RcOk.mono hparsΓ₁ hrc₂) hrun₁ hopen
+    have hls : ∀ q ∈ d.ls, XItemOk E R false rc₂ lv'
+        (Γ₁ ++ d.block₁ Ys rp rp' r ++
+          (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        Γ₁ (XItem.norm (fun _ => q.2) : XItem S α ι) := by
+      intro q hq
+      refine xItemOk_norm_hole (lv := updSubst lv₁ hh c.subVal)
+        (fun p _ i => hred' p.1 p.2 i) fun i => ?_
+      rw [congrFun (hlv₂m (q.2) (hholevars q (hlsp q hq))) i]
+      exact hnormpars q (hlsp q hq)
+    -- the system the step builds is satisfied by the pair it leaves
+    have hsatnew := xSatBy_block₁ hrun' hys hls
+    -- the holes' variables are fresh for the system, and so are the unifier's
+    refine ⟨xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++
+        (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ,
+      rc₂, lv', ?_⟩
+    refine comp_context₁ hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
+      hunif hμ hsupp hxs hlegls hcovls (fun q hq hc => ?_) hYinj hxsnd hxsfresh hμimg
+      (fun q hq p hp => fun hc => hqfresh q hq p hp
+        (mem_xVars_of_mem_xIntro (xSolved_subset_xIntro _ hc)))
+      hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hrnorm hstrict
+    -- the fresh variables avoid the unifier's support too, its variables being the system's or
+    -- the holes' own
+    rcases hc with hc | hc
+    · rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl hc)
+      · obtain ⟨q', hq', hp'⟩ := hxs _ hc
+        rcases hp' with hp' | hp'
+        · exact hYnew q hq (Or.inl (mem_xVars_of_mem_xCovered (by
+            rw [xCovered_append]
+            exact Or.inl (hcovls q' hq' hp'))))
+        · exact hYnew q hq (Or.inr (Set.mem_biUnion (hlsp q' hq') hp'))
+    · exact hYnew q hq (Or.inr hc)
+
+end Assemble
+
+end Procedure
