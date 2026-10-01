@@ -1941,10 +1941,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    fresh constraint's condition is read in), and the value assignment extended at the rewrite rule's
    own variables by the matcher (`exists_lv_match` — `lv₁ ν z = fun _ => σ ν z`, which identifies
    `isubst lv₁ (fun _ => q.2)` with `(q.2)σ` and so lets both of the block's conditions be read at
-   it, while leaving the old system untouched by §4.1's renaming convention). What is left for case
-   3(b) is the chain of applications itself: `exists_context_data` → `exists_rc_match`,
-   `exists_lv_match` → `exists_ctxHole` → `exists_xSatBy_context` → `xSatBy_block₁` →
-   `comp_context₁`, with the premises of each read off the one before.
+   it, while leaving the old system untouched by §4.1's renaming convention).
+
+   With those, `comp_context₁`'s thirty-four premises now all have a source:
+
+   * the hole functions and the fresh `Yᵢ` — `exists_hole_data`, whose own input (a matching rule at
+     each `lᵢ`, legal and covered *at the insertion point*) is `exists_context_data`'s plus
+     `xRecipeOpen_of_pub_ctx`: each rule's recipe sits inside the designated constraint's, so
+     `xRecipeOpen_of_used` applies;
+   * the renaming convention — `exists_context_data` now takes `hfresh` (the same hypothesis
+     `exists_fresh_match` takes for case 3(c)) and returns the rule with its variables outside
+     `xVars Γ`, which `Decomp.varFinset_subset_of_mem_pars` carries to every hole;
+   * the unifier and the seven premises read off it — `exists_unifier_context`;
+   * the premise `c` and the offered recipe — `exists_ctxHole`, with `xPrec_subst_holes` and
+     `not_mem_subterms_of_subst_holes` for Lemma 4.18's two comparisons, and
+     `xDed_offered_context₁` for the derivation of the reduct (the single fact the block inserts);
+   * the moved assignment — `exists_xSatBy_context`, now asking of the new system only the two
+     per-rule conditions above;
+   * the new system satisfied before the unifier — `xSatBy_block₁` on `xItemOk_ded_hole` and
+     `xItemOk_norm_hole`;
+   * the two normalisation conditions of the measure lemma — `Decomp.normal_subst_of_mem_pars` and
+     `normal_subst_of_rsub`; and the strict drop — `multiLt_tMulti_context`.
+
+   What is left is the chain of applications itself, which is one long proof: split the system at the
+   designated constraint, run the list above in order, and read each stage's premises off the one
+   before.
 
 ## Plan for the rest, and what the encoding should let us cut
 
