@@ -487,6 +487,53 @@ theorem XSatBy.narrowing {μ : Subst S α α} (xs : List (Sigma α)) (hlv : comp
 
 end Transfer
 
+section Total
+
+/-! ## The system the replacement leaves
+
+`Narrowing`'s premise names the system `Σ{t₀ ↦ r}` as a *relation* — `Forall₂ (XItem.Narrows ρ)` —
+because the replacement is defined inductively, not as a function. What the progression lemma needs
+is that such a system exists, which is §2.5's `Replaces.total` read item by item. -/
+
+/-- **A value has a replacement**, component by component. -/
+theorem exists_synReplaces_val {ρ : ElemRepl S α} {τ : S.Srt} (t : Val S α ι τ) :
+    ∃ t' : Val S α ι τ, ∀ i, SynReplaces ρ (t i) (t' i) := by
+  classical
+  exact ⟨fun i => (Replaces.total (E := (∅ : Rules S α)) ρ (t i)).choose,
+    fun i => (Replaces.total (E := (∅ : Rules S α)) ρ (t i)).choose_spec⟩
+
+/-- **And so has an item**: the equations, the normalisation conditions and the records of `σ` keep
+theirs, as §4.1.2 asks. -/
+theorem exists_narrows {ρ : ElemRepl S α} (it : XItem S α ι) :
+    ∃ jt : XItem S α ι, XItem.Narrows ρ it jt := by
+  cases it with
+  | pub w t => obtain ⟨t', ht⟩ := exists_synReplaces_val (ρ := ρ) t; exact ⟨_, .pub w ht⟩
+  | ded X t => obtain ⟨t', ht⟩ := exists_synReplaces_val (ρ := ρ) t; exact ⟨_, .ded X ht⟩
+  | know M t => obtain ⟨t', ht⟩ := exists_synReplaces_val (ρ := ρ) t; exact ⟨_, .know M ht⟩
+  | eq u v =>
+    obtain ⟨u', hu⟩ := exists_synReplaces_val (ρ := ρ) u
+    obtain ⟨v', hv⟩ := exists_synReplaces_val (ρ := ρ) v
+    exact ⟨_, .eq hu hv⟩
+  | neq u v =>
+    obtain ⟨u', hu⟩ := exists_synReplaces_val (ρ := ρ) u
+    obtain ⟨v', hv⟩ := exists_synReplaces_val (ρ := ρ) v
+    exact ⟨_, .neq hu hv⟩
+  | eqn Zs M N => exact ⟨_, .eqn Zs M N⟩
+  | norm t => exact ⟨_, .norm t⟩
+  | solFo x t => exact ⟨_, .solFo x t⟩
+  | solSo X M => exact ⟨_, .solSo X M⟩
+
+/-- **So the whole system has one.** -/
+theorem exists_narrows_system {ρ : ElemRepl S α} :
+    ∀ Γ : XSystem S α ι, ∃ Γ'' : XSystem S α ι, List.Forall₂ (XItem.Narrows ρ) Γ Γ''
+  | [] => ⟨[], List.Forall₂.nil⟩
+  | it :: Γ => by
+    obtain ⟨jt, hjt⟩ := exists_narrows (ρ := ρ) it
+    obtain ⟨Γ'', hΓ⟩ := exists_narrows_system Γ
+    exact ⟨jt :: Γ'', List.Forall₂.cons hjt hΓ⟩
+
+end Total
+
 /-! ## `Narrowing`'s half of Proposition 4.30 -/
 
 section Sat

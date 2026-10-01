@@ -1055,6 +1055,34 @@ theorem exists_wit_of_hasMatch (hsub : SubtermProperty R)
   obtain ⟨c, hstep, -⟩ := Relation.TransGen.head'_iff.mp h1
   exact absurd hstep (hn c)
 
+/-- **The redex occurs in the value, read off a subterm.** `Narrowing` is guessed from a term of
+the system whose instance reduces, and what the strict decrease asks for is that the step's
+replacement fire in the value — which it does as soon as the term the replacement names is one of
+the value's subterms. -/
+theorem hasMatch_of_mem_subterms {E : Rules S α} {ρ : ElemRepl S α} :
+    ∀ {τ : S.Srt} {t : Term S α τ} {q : (υ : S.Srt) × Term S α υ}, q ∈ t.subterms →
+      ρ.Matches E q.2 → HasMatch E ρ t
+  | _, .var x, q, hq, hm => by
+    obtain rfl : q = ⟨_, Term.var x⟩ := hq
+    obtain ⟨hτ, ts, heq, -⟩ := hm
+    exact absurd heq (by simp)
+  | _, .app f hf ts, q, hq, hm => by
+    rw [Term.subterms_app, Set.mem_insert_iff] at hq
+    rcases hq with rfl | hq
+    · obtain ⟨hτ, ws, heq, hconv⟩ := hm
+      have heq' : (Term.app f hf ts : Term S α _) = Term.app ρ.head hτ ws := heq
+      rw [heq']
+      exact HasMatch.here hτ ws hconv
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨i, hi⟩ := hq
+      exact .inArg hf ts i (hasMatch_of_mem_subterms hi hm)
+
+/-- And the replacement a term names matches that term. -/
+theorem matches_self {E : Rules S α} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {r : Term S α (S.resSort f)} :
+    (ElemRepl.mk f ws r).Matches E (Term.app f hf ws) :=
+  ⟨hf, ws, rfl, fun _ => Relation.EqvGen.refl _⟩
+
 end Witness
 
 /-! ## The measure comparison, rule by rule
