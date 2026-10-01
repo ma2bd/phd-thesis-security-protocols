@@ -995,4 +995,51 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
 
 end Comp
 
+/-! ## The equations a phase carries -/
+
+section Eqns
+
+/-- **A list of equations stays one under a substitution of recipes.** -/
+theorem isEqn_substSo {ρ : Subst S α α} {Ψ : XSystem S α ι} (h : ∀ it ∈ Ψ, XItem.isEqn it) :
+    ∀ it ∈ xSubstSo ρ Ψ, XItem.isEqn it := by
+  intro it hit
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  have hj := h jt hjt
+  cases jt with
+  | eqn Zs A B => rfl
+  | _ => exact absurd hj (by simp [XItem.isEqn])
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The equations a phase carries**: a list of equations of the system, each one totally
+stratified. This is the thesis' `Ψ` in `Rfun*(λ, Φ₁, Ψ, t)` — the equations the system had *before*
+the main rule that opened the phase, which are the ones Proposition 4.29 covers, the one that rule
+records being in flight until the constraint it created is resolved (finding 69). -/
+structure XEqnsOk (Ψ Γ : XSystem S α ι) : Prop where
+  /-- Every item of it is an equation. -/
+  isEqn : ∀ it ∈ Ψ, XItem.isEqn it
+  /-- They are the system's own. -/
+  mem : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+    (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ
+  /-- And each is totally stratified. -/
+  tot : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+    (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B
+
+/-- **So the list is a sublist of the system**, which is what the quadruples' congruence reads. -/
+theorem XEqnsOk.sub {Ψ Γ : XSystem S α ι} (h : XEqnsOk Ψ Γ) : ∀ it ∈ Ψ, it ∈ Γ := by
+  intro it hit
+  have hiseqn := h.isEqn it hit
+  cases it with
+  | eqn Zs A B => exact h.mem Zs _ A B hit
+  | _ => exact absurd hiseqn (by simp [XItem.isEqn])
+
+/-- **Every equation of the system is one it may carry**, which is the form the phase has where no
+main rule has recorded one. -/
+theorem xEqnsOk_self {Γ : XSystem S α ι} (htot : XTotStratEqns Γ) :
+    XEqnsOk (Γ.filter XItem.isEqn) Γ := by
+  refine ⟨fun it hit => (List.mem_filter.mp hit).2, fun Zs υ A B hit =>
+    (List.mem_filter.mp hit).1, fun Zs υ A B hit => htot _ (List.mem_filter.mp hit).1⟩
+
+end Eqns
+
 end Procedure

@@ -809,6 +809,16 @@ theorem rStar_anti_eqns {Γ : XSystem S α ι} {F : Set (XFact S α ι)} {Ψ Ψ'
     exact le_maxparEqns_of_mem (Γ := Γ)
       (List.mem_map.mpr ⟨it, (List.mem_filter.mp hit).1, rfl⟩)
 
+/-- **And the quadruples do not see the items that are not equations**, so reading `Rfun*` over the
+system's own equations is reading it over the system. -/
+theorem rStar_filter_isEqn {Γ : XSystem S α ι} {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {F : Set (XFact S α ι)} {τ : S.Srt}
+    {t : Val S α ι τ} :
+    rStar Γ rc lv F (Γ.filter XItem.isEqn) t = rStar Γ rc lv F Γ t :=
+  Set.eq_of_subset_of_subset
+    (rStar_anti_eqns fun _ _ _ _ h => List.mem_filter.mpr ⟨h, rfl⟩)
+    (rStar_anti_eqns fun _ _ _ _ h => (List.mem_filter.mp h).1)
+
 /-- **`lem:rfun` with `Ψ₀` empty, at a named set of equations**: this is the form the three
 pre-resolution rules and the main rules that record no equation have, and the form the progression
 lemma carries between phases (finding 69). -/
