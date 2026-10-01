@@ -527,47 +527,6 @@ section Prio
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- **A step of the priority phase**: a pre-resolution rule, or `Discard`. Table 4.3 reads the
-priority rules as Table 4.1's together with `Discard`, and §4.4 needs that: saturation for them is
-what gives `lem:comp_prio` its property (a). -/
-inductive XPrioStep : XSystem S α ι → XSystem S α ι → Prop
-  | /-- A pre-resolution rule. -/
-    pre {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) : XPrioStep Γ Δ
-  | /-- `Discard`, which turns an environment rule into the equation that makes it redundant. -/
-    discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
-      (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
-      (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
-      XPrioStep (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
-
-/-- A `Discard` step of the priority phase is a main rule of the procedure. -/
-theorem XPrioStep.toMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XPrioStep Γ Δ) :
-    XStep Γ (some Δ) ∨ XMainStep R Γ Δ := by
-  cases h with
-  | pre h => exact Or.inl h
-  | discard hded hN hprec => exact Or.inr (.discard hded hN hprec)
-
-/-- **A run of the priority rules.** -/
-inductive XPrioStar : XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XPrioStar Γ Γ
-  | tail {Γ Δ Θ : XSystem S α ι} (h : XPrioStar Γ Δ) (hstep : XPrioStep Δ Θ) : XPrioStar Γ Θ
-
-/-- Such a run can be extended at its head. -/
-theorem XPrioStar.head {Γ Δ Θ : XSystem S α ι} (hstep : XPrioStep Γ Δ) (h : XPrioStar Δ Θ) :
-    XPrioStar Γ Θ := by
-  induction h with
-  | refl => exact (XPrioStar.refl Γ).tail hstep
-  | tail _ hstep' ih => exact ih.tail hstep'
-
-/-- And it is a derivation of the procedure. -/
-theorem XPrioStar.toTransStar {R : Rules S α} {Γ Θ : XSystem S α ι} (h : XPrioStar Γ Θ) :
-    XTransStar R Γ Θ := by
-  induction h with
-  | refl => exact .refl
-  | tail _ hstep ih =>
-    rcases hstep.toMainStep (R := R) with hpre | hmain
-    · exact ih.tail (.pre hpre)
-    · exact ih.tail (.main hmain)
-
 variable [Fintype ι] [Nonempty ι]
 
 /-- **The measure of §4.1.3, with `Discard`'s own line in front**: the number of environment rules,
