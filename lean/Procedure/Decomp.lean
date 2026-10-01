@@ -1062,7 +1062,9 @@ value it stands for (`tv`), the recipe the *offered* term has at the holes the r
 not see (`rcp'`, a closed public term there) and the substitution `zc` that puts those terms in.
 Given a matching environment rule at each `lᵢ` — which is what `exists_decomp_of_rules_redex`
 delivers — and a closed public term of each sort, the thesis' "constante fixée `c_τ`", this
-assembles all four, with one fresh variable at each of the other holes. -/
+assembles all four, with one fresh variable at each of the other holes. Whatever else the caller
+knows of the rule it supplies at a hole travels with it (`P`), which is how the occurs-check reads
+the recipe there as one of the replaced context's own. -/
 
 section HoleData
 
@@ -1073,8 +1075,10 @@ variable [Kinds S] [DecidableEq (Sigma α)] {ι : Type} {Γ Γ₁ : XSystem S α
 them. -/
 theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    {P : ∀ τ : S.Srt, Term S α τ → Prop}
     (hls : ∀ q ∈ d.ls, ∃ (M : Term S α q.1) (t : Val S α ι q.1), XRule Γ M t ∧
-      XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧ Val.isubst lv t i₀ = (q.2).subst σ)
+      XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧ Val.isubst lv t i₀ = (q.2).subst σ ∧
+      P q.1 M)
     {V : Set (Sigma α)} (hV : V.Finite) :
     ∃ (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
       (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1),
@@ -1087,6 +1091,7 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
       (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)) ∧
       (∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁) ∧
       (∀ q ∈ d.ls, Val.isubst lv (tv q.1 q.2) i₀ = (q.2).subst σ) ∧
+      (∀ q ∈ d.ls, P q.1 (rcp q.1 q.2)) ∧
       (∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ V) ∧
       ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
         (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q' := by
@@ -1107,7 +1112,7 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
   choose cs hcs using hconst
   have htot : ∀ q : Sigma (Hole S α), ∃ (M : Term S α q.1) (t : Val S α ι q.1), q ∈ d.ls →
       XRule Γ M t ∧ XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧
-        Val.isubst lv t i₀ = (q.2).subst σ := by
+        Val.isubst lv t i₀ = (q.2).subst σ ∧ P q.1 M := by
     intro q
     by_cases h : q ∈ d.ls
     · obtain ⟨M, t, hM⟩ := hls q h
@@ -1122,7 +1127,7 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
     fun υ y => if (⟨υ, Term.var y⟩ : Sigma (Hole S α)) ∈ d.zs then cs υ else Term.var y,
     fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then tf ⟨υ, m⟩ else fun _ => m, Ys,
     fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_,
-    fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, hYnew, hYinj⟩
+    fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, hYnew, hYinj⟩
   · simp only [Sigma.eta, hq, ite_true]
     exact (hMf q hq).1
   · rcases List.mem_append.mp hq with h | h
@@ -1159,7 +1164,9 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
   · simp only [Sigma.eta, hq, ite_true]
     exact (hMf q hq).2.2.1
   · simp only [Sigma.eta, hq, ite_true]
-    exact (hMf q hq).2.2.2
+    exact (hMf q hq).2.2.2.1
+  · simp only [Sigma.eta, hq, ite_true]
+    exact (hMf q hq).2.2.2.2
 
 end HoleData
 
