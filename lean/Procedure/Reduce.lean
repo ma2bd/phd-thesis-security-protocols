@@ -149,6 +149,73 @@ theorem exists_mem_xSt_not_normal_min [Subsingleton ι] {Γ : XSystem S α ι} (
   have h1 := Term.size_lt_of_isProperSubterm hlt
   omega
 
+/-- **And the minimum can be chosen by *shape*.** `lem:comp_prio`'s third case dispatches on
+whether the minimal term is a variable, and the two branches ask for different things: at an
+application `Narrowing` needs every term below the redex to be reduced, and at a variable the
+`Context` rules need that *and* that no non-variable term of the system computes the same value —
+otherwise the public context the constraint's derivation gives could be a bare hole, which has no
+internal position for the step to fire at. Minimising the instance's size over all the system's
+terms and then asking whether a non-variable term attains the minimum settles both at once. -/
+theorem exists_mem_xSt_min_cases [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
+    (h : tMulti R lv Γ ≠ 0) :
+    (∃ (f : S.Op) (ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
+        (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ i₀ ∧
+        ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀) ∧
+        ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀)
+            ((Term.app f rfl ws).subst fun υ y => lv υ y i₀) →
+          Normal R (w.2.subst fun υ y => lv υ y i₀)) ∨
+      ∃ (τ₀ : S.Srt) (x₀ : α τ₀), (⟨τ₀, Term.var x₀⟩ : STerm S α) ∈ xSt Γ i₀ ∧
+        ¬ Normal R (lv τ₀ x₀ i₀) ∧
+        (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+          Normal R (w.2.subst fun υ y => lv υ y i₀)) ∧
+        ∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+          (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+          Normal R (w.2.subst fun υ y => lv υ y i₀) := by
+  classical
+  have hex : ∃ n : ℕ, ∃ q ∈ xSt Γ i₀, ¬ Normal R (q.2.subst fun υ y => lv υ y i₀) ∧
+      (q.2.subst fun υ y => lv υ y i₀).size = n := by
+    obtain ⟨q, hq, hnot⟩ := exists_mem_xSt_not_normal i₀ h
+    exact ⟨_, q, hq, hnot, rfl⟩
+  obtain ⟨q, hq, hnot, hsize⟩ := Nat.find_spec hex
+  -- nothing with a reducible instance is smaller than the minimum
+  have hmin : ∀ w ∈ xSt Γ i₀, (w.2.subst fun υ y => lv υ y i₀).size < Nat.find hex →
+      Normal R (w.2.subst fun υ y => lv υ y i₀) := by
+    intro w hw hlt
+    by_contra hc
+    exact Nat.find_min hex hlt ⟨w, hw, hc, rfl⟩
+  by_cases hca : ∃ q' ∈ xSt Γ i₀, (¬ ∃ y : α q'.1, q'.2 = Term.var y) ∧
+      ¬ Normal R (q'.2.subst fun υ y => lv υ y i₀) ∧
+      (q'.2.subst fun υ y => lv υ y i₀).size = Nat.find hex
+  · -- a non-variable term attains the minimum: the redex is at its root
+    obtain ⟨⟨υ, t⟩, hq', hnv, hnot', hsz'⟩ := hca
+    cases t with
+    | var y => exact absurd ⟨y, rfl⟩ hnv
+    | app f hf ws =>
+      subst hf
+      have hsz : ((Term.app f rfl ws).subst fun υ' y => lv υ' y i₀).size = Nat.find hex := hsz'
+      refine Or.inl ⟨f, ws, hq', hnot', fun w hw hlt => ?_⟩
+      refine hmin w hw ?_
+      have h1 := Term.size_lt_of_isProperSubterm hlt
+      omega
+  · -- every term attaining the minimum is a variable, and `q` is one
+    obtain ⟨τ₀, t⟩ := q
+    have hvar : ∃ y : α τ₀, t = Term.var y := by
+      by_contra hc
+      exact hca ⟨⟨τ₀, t⟩, hq, hc, hnot, hsize⟩
+    obtain ⟨x₀, rfl⟩ := hvar
+    have hsz : (lv τ₀ x₀ i₀).size = Nat.find hex := hsize
+    refine Or.inr ⟨τ₀, x₀, hq, hnot, fun w hw hlt => ?_, fun w hw hnv heq => ?_⟩
+    · refine hmin w hw ?_
+      have h1 := Term.size_lt_of_isProperSubterm hlt
+      omega
+    · by_contra hc
+      refine hca ⟨w, hw, fun hcc => ?_, hc, ?_⟩
+      · obtain ⟨y, hy⟩ := hcc
+        exact hnv y hy
+      · have h1 : (w.2.subst fun υ y => lv υ y i₀).size = (lv τ₀ x₀ i₀).size :=
+          congrArg (fun r : STerm S α => r.2.size) heq
+        omega
+
 end Minimal
 
 section Reduce
