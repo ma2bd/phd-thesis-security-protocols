@@ -939,8 +939,11 @@ replacing the sub-context the step fires at by a fresh variable throughout — `
 `h` on the value side — and every clause the premise carries is then a computation on that
 replacement, except the ranking, which is Lemma 4.20's second half at the rules the context stands
 over (`covering_lt_of_uses`), and the derivation clause, which is the context read as a derivation
-again (`xDed_subst_of_pub`). -/
-theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {f : S.Op}
+again (`xDed_subst_of_pub`). The last conclusion is that the hole **occurs** on the value side: the
+replacement fired, the sub-context being a subterm of the context
+(`Replaces.subset_varFinset_of_hasMatch`), and that is what the measure's strict drop is read at —
+the constraint's value holds the redex where the step leaves the reduct. -/
+theorem exists_ctxHole [Nonempty ι] {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {f : S.Op}
     {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {C : Term S α τ₀}
     {rcp : Subst S α α} {vv : ∀ υ : S.Srt, α υ → Val S α ι υ}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
@@ -948,12 +951,14 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
     (hC : PubTerm C) (hCrec : (C.subst rcp).subst rc = rc τ₀ X₀)
     (hCval : Val.isubst lv (dsubst vv C) = lv τ₀ x₀)
     (hrules : ∀ p ∈ C.varFinset, XRule Γ (rcp p.1 p.2) (vv p.1 p.2))
+    (hmemC : (⟨S.resSort f, Term.app f rfl Cs⟩ : (ν : S.Srt) × Term S α ν) ∈ C.subterms)
     {W h : α (S.resSort f)} (hW : (⟨S.resSort f, W⟩ : Sigma α) ∉ xVars Γ)
     (hWC : (⟨S.resSort f, W⟩ : Sigma α) ∉ C.varFinset)
     (hh : (⟨S.resSort f, h⟩ : Sigma α) ∉ xVars Γ) :
     ∃ c : CtxHole Γ rc lv X₀ x₀ W h,
       c.sub = (Term.app f rfl Cs).subst rcp ∧
-        c.subVal = Val.isubst lv (dsubst vv (Term.app f rfl Cs)) := by
+        c.subVal = Val.isubst lv (dsubst vv (Term.app f rfl Cs)) ∧
+        (⟨S.resSort f, h⟩ : Sigma α) ∈ Val.vars c.ctxV := by
   classical
   -- the abstraction of the sub-context at `W`, and its inverse
   obtain ⟨D, hD⟩ := Replaces.total (E := (∅ : Rules S α)) (ElemRepl.mk f Cs (Term.var W)) C
@@ -1018,7 +1023,7 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
             readV := ?_
             varsV := ?_
             rankV := ?_
-            fill := ?_ }, rfl, rfl⟩
+            fill := ?_ }, rfl, rfl, ?_⟩
   · -- the recipe side is legal, the hole included
     refine ⟨pubTerm_subst_of_vars hDpub fun p hp => ?_, fun q hq => ?_⟩
     · by_cases hpW : p = (⟨S.resSort f, W⟩ : Sigma α)
@@ -1129,6 +1134,20 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
         exact hh (hc ▸ hvalvars p hpC q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩))
       rw [hval]
       exact XDed.fact (hFsub (mem_xFacts_of_xRule hrc' (hrules p hpC)))
+  · -- the hole occurs on the value side: the replacement fired at the sub-context
+    have hWD : (⟨S.resSort f, W⟩ : Sigma α) ∈ D.varFinset :=
+      Replaces.subset_varFinset_of_hasMatch hD (hasMatch_of_mem_subterms hmemC matches_self)
+        (by rw [Term.varFinset_var]; exact Finset.mem_singleton_self _)
+    change (⟨S.resSort f, h⟩ : Sigma α)
+      ∈ Val.vars (dsubst (updSubst vv W (fun _ => Term.var h)) D)
+    refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
+    have h1 : dsubst (updSubst vv W (fun _ => Term.var h)) D (Classical.arbitrary ι)
+        = D.subst fun υ x =>
+            updSubst vv W (fun _ => Term.var h) υ x (Classical.arbitrary ι) := rfl
+    rw [Finset.mem_coe, h1, Term.varFinset_subst, Finset.mem_biUnion]
+    refine ⟨(⟨S.resSort f, W⟩ : Sigma α), hWD, ?_⟩
+    simp only [updSubst_self, Term.varFinset_var]
+    exact Finset.mem_singleton_self _
 
 end Hole
 
