@@ -494,6 +494,20 @@ theorem subClosed_properSubterm (i₀ : ι) {τ₀ : S.Srt} (w : Val S α ι τ�
     SubClosed i₀ fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (w i₀) :=
   fun _ _ _ _ hsub hv => IsProperSubterm.of_subOrSelf hsub hv
 
+/-- **And the `R`-reduced values are a class**, which is the one the thesis reads `Rfun` at
+throughout: "pour tout `t` clos `R`-réduit". A subterm of a reduced term is reduced
+(`Normal.of_isProperSubterm`). -/
+theorem subClosed_normal [Subsingleton ι] (i₀ : ι) (R : Rules S α) :
+    SubClosed i₀ fun q : SVal S α ι => ∀ i, Normal R (q.2 i) := by
+  intro _ _ v u hsub hv i
+  rw [Subsingleton.elim i i₀]
+  exact normal_of_mem_subterms (hv i₀) (mem_subterms_of_subOrSelf hsub)
+
+/-- **An intersection of classes is a class.** -/
+theorem SubClosed.and {i₀ : ι} {P Q : SVal S α ι → Prop} (hP : SubClosed i₀ P)
+    (hQ : SubClosed i₀ Q) : SubClosed i₀ fun q => P q ∧ Q q :=
+  fun υ ν v u hsub h => ⟨hP υ ν v u hsub h.1, hQ υ ν v u hsub h.2⟩
+
 /-- **An argument of a value of the class is one too**, which is the form the dispatch of the three
 rules asks for it in. -/
 theorem SubClosed.arg {i₀ : ι} {P : SVal S α ι → Prop} (h : SubClosed i₀ P) :

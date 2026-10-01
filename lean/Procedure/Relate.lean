@@ -195,10 +195,8 @@ along a standard derivation those are reduced. -/
 theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSysWF Γ)
     (hrc : RcOk rc Γ)
     (hstrat : XTotStratSys Γ)
-    (hnormrules : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
-      ∀ i, Normal R (Val.isubst lv t i))
     (hsat : XSatBy E R false rc lv Γ)
-    (hne : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty) :
+    (hne : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty) :
     ∃ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ) (rc' : Subst S α α),
       XMainStep R Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
         RcOk rc' (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
@@ -207,7 +205,8 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
         MeasLt R (measOf R rc' lv
             (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
           (measOf R rc lv Γ) ∧
-        ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
+        ∀ (ν : S.Srt) (u : Val S α ι ν), (∀ i, Normal R (u i)) →
+          IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
           rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv u
             = ∅ := by
   classical
@@ -216,12 +215,12 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
       (rc' : Subst S α α),
       RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv :=
     fun υ X₀ M₀ t₀ rc' => rFinite_all i₀ _ rc' lv
-  -- a minimal value missing an equation, and the quadruple it misses
-  obtain ⟨q, hq, hmin⟩ := exists_rSet_nonempty_min i₀ hne
+  -- a minimal *reduced* value missing an equation, and the quadruple it misses
+  obtain ⟨q, hqn, hq, hmin⟩ := exists_rSet_nonempty_min_on i₀ hne
   obtain ⟨⟨M₁, t₁, M₂, t₂⟩, hfact, hded, hval₁, hval₂, hno⟩ := hq
-  -- the rule whose value indexes the set, and that value is reduced
+  -- the rule whose value indexes the set, and that value is reduced because the index is
   have hrule₁ : XRule Γ M₁ t₁ := xRule_of_mem_xFactsStrat hfact
-  have hnorm : ∀ i, Normal R (Val.isubst lv t₁ i) := hnormrules _ M₁ t₁ hrule₁
+  have hnorm : ∀ i, Normal R (Val.isubst lv t₁ i) := fun i => hval₁ ▸ hqn i
   obtain ⟨X₀, hX₀⟩ := exists_fresh_sigma (xVars_finite Γ) q.1
   have hq' : ((M₁, t₁, M₂, t₂) :
       Term S α q.1 × Val S α ι q.1 × Term S α q.1 × Val S α ι q.1)
@@ -231,8 +230,8 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
   obtain ⟨hstep, rc', hrc', hsat', hsub, hlt⟩ :=
     comp_relate hwf (hwf.relate hrule₁ fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)) hrc hstrat
       hX₀ hnorm hfin (fun rc'' => hfin' q.1 X₀ M₁ t₁ rc'') hq' hsat
-  refine ⟨q.1, X₀, M₁, t₁, rc', hstep, hrc', hsat', hlt, fun ν u hu => ?_⟩
-  refine Set.subset_eq_empty (hsub ⟨ν, u⟩) (hmin ν u ?_)
+  refine ⟨q.1, X₀, M₁, t₁, rc', hstep, hrc', hsat', hlt, fun ν u hun hu => ?_⟩
+  refine Set.subset_eq_empty (hsub ⟨ν, u⟩) (hmin ν u hun ?_)
   rwa [hval₁] at hu
 
 end Prio

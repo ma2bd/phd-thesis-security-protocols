@@ -176,8 +176,6 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
     (hrc : RcOk rc Γ) (hnps : XNpsOk Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
-    (hnormrules : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
-      ∀ i, Normal R (Val.isubst lv t i))
     (hsig : XSigmaOk Γ)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
     (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
@@ -188,10 +186,10 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
         (MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ) ∨
           MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ)) := by
   classical
-  by_cases hmiss : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty
-  · -- **case 1**: a value misses an equation, and `Relate` retires the quadruple it misses
+  by_cases hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty
+  · -- **case 1**: a reduced value misses an equation, and `Relate` retires the quadruple it misses
     obtain ⟨υ, X₀, M₀, t₀, rc', hstep, hrc', hsat', hlt, -⟩ :=
-      exists_relate_of_rSet_nonempty i₀ hwf hrc htot hnormrules hsat hmiss
+      exists_relate_of_rSet_nonempty i₀ hwf hrc htot hsat hmiss
     exact ⟨_, rc', lv, Or.inr hstep, hrc', hsat', Or.inl hlt⟩
   by_cases hz : tMulti R lv Γ = 0
   · -- **case 2**: everything is reduced, so what is left is an equality constraint
@@ -278,17 +276,17 @@ phase a `Context-1` step opens needs: the rule it publishes joins the frame the 
 counts over as soon as the run makes it totally stratified, so the third component may rise there,
 and no reading of `≥_c` per step would survive. -/
 theorem exists_phase_of_main_of_step
-    {Inv : XSystem S α ι → Subst S α α → (∀ τ : S.Srt, α τ → Val S α ι τ) → Prop}
+    {Inv Data : XSystem S α ι → Subst S α α → (∀ τ : S.Srt, α τ → Val S α ι τ) → Prop}
     (hmain : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι),
       Inv Γ₀ rc₀ lv₀ → XPrioResolved Γ₀ → RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ →
       ¬ XResolved E R Γ₀ →
       ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
-        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ Inv Δ rc₁ lv₁ ∧ RcOk rc₁ Δ ∧
+        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ Inv Δ rc₁ lv₁ ∧ Data Δ rc₁ lv₁ ∧ RcOk rc₁ Δ ∧
           XSatBy E R false rc₁ lv₁ Δ ∧
           (MeasLt R (measOf R rc₁ lv₁ Δ) (measOf R rc₀ lv₀ Γ₀) ∨
             MultiLt R (tMulti R lv₁ Δ) (tMulti R lv₀ Γ₀)))
     (hphase : ∀ (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Δ : XSystem S α ι) (rc₁ : Subst S α α),
-      Inv Δ rc₁ lv₀ → RcOk rc₁ Δ → XSatBy E R false rc₁ lv₀ Δ →
+      Inv Δ rc₁ lv₀ → Data Δ rc₁ lv₀ → RcOk rc₁ Δ → XSatBy E R false rc₁ lv₀ Δ →
       ∃ (Λ₁ Λ : XSystem S α ι) (rc₂ : Subst S α α), XPreStar Δ Λ₁ ∧ XPreResolved Λ₁ ∧
         XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ Inv Λ rc₂ lv₀ ∧ RcOk rc₂ Λ ∧
         XSatBy E R false rc₂ lv₀ Λ ∧ MeasLe R (measOf R rc₂ lv₀ Λ) (measOf R rc₁ lv₀ Δ) ∧
@@ -299,7 +297,7 @@ theorem exists_phase_of_main_of_step
     ∃ (Λ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ₀ Λ ∧ Inv Λ rc₁ lv₁ ∧ XPrioResolved Λ ∧ RcOk rc₁ Λ ∧
       XSatBy E R false rc₁ lv₁ Λ ∧ MeasLt R (measOf R rc₁ lv₁ Λ) (measOf R rc₀ lv₀ Γ₀) := by
-  obtain ⟨Δ, rc₁, lv₁, hmove, hinvΔ, hrcΔ, hsatΔ, hdrop⟩ :=
+  obtain ⟨Δ, rc₁, lv₁, hmove, hinvΔ, hdataΔ, hrcΔ, hsatΔ, hdrop⟩ :=
     hmain rc₀ lv₀ Γ₀ hinv hpre hrc hsat hnotres
   rcases hmove with rfl | hstepΔ
   · -- the assignment moved and the system did not, so the phase is empty
@@ -308,7 +306,7 @@ theorem exists_phase_of_main_of_step
     · exact hlt
     · exact measLt_of_t hlt
   obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hresΛ, hinvΛ, hrcΛ, hsatΛ, hleΛ, htΛ⟩ :=
-    hphase lv₁ Δ rc₁ hinvΔ hrcΔ hsatΔ
+    hphase lv₁ Δ rc₁ hinvΔ hdataΔ hrcΔ hsatΔ
   refine ⟨Λ, rc₂, lv₁, .phase (.refl Γ₀) hpre.pre hstepΔ hrun hpre₁ hdisc, hinvΛ, hresΛ, hrcΛ,
     hsatΛ, ?_⟩
   rcases hdrop with hlt | hlt
@@ -318,18 +316,18 @@ theorem exists_phase_of_main_of_step
 /-- **Proposition 4.30 for derivations respecting the priorities, from the two steps**: a solution
 of a pre-resolved system is a solution of a resolved one a standard derivation reaches. -/
 theorem exists_resolved_of_main_of_step
-    {Inv : XSystem S α ι → Subst S α α → (∀ τ : S.Srt, α τ → Val S α ι τ) → Prop}
+    {Inv Data : XSystem S α ι → Subst S α α → (∀ τ : S.Srt, α τ → Val S α ι τ) → Prop}
     (hsub : SubtermProperty R)
     (hmain : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι),
       Inv Γ₀ rc₀ lv₀ → XPrioResolved Γ₀ → RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ →
       ¬ XResolved E R Γ₀ →
       ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
-        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ Inv Δ rc₁ lv₁ ∧ RcOk rc₁ Δ ∧
+        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ Inv Δ rc₁ lv₁ ∧ Data Δ rc₁ lv₁ ∧ RcOk rc₁ Δ ∧
           XSatBy E R false rc₁ lv₁ Δ ∧
           (MeasLt R (measOf R rc₁ lv₁ Δ) (measOf R rc₀ lv₀ Γ₀) ∨
             MultiLt R (tMulti R lv₁ Δ) (tMulti R lv₀ Γ₀)))
     (hphase : ∀ (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Δ : XSystem S α ι) (rc₁ : Subst S α α),
-      Inv Δ rc₁ lv₀ → RcOk rc₁ Δ → XSatBy E R false rc₁ lv₀ Δ →
+      Inv Δ rc₁ lv₀ → Data Δ rc₁ lv₀ → RcOk rc₁ Δ → XSatBy E R false rc₁ lv₀ Δ →
       ∃ (Λ₁ Λ : XSystem S α ι) (rc₂ : Subst S α α), XPreStar Δ Λ₁ ∧ XPreResolved Λ₁ ∧
         XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ Inv Λ rc₂ lv₀ ∧ RcOk rc₂ Λ ∧
         XSatBy E R false rc₂ lv₀ Λ ∧ MeasLe R (measOf R rc₂ lv₀ Λ) (measOf R rc₁ lv₀ Δ) ∧
@@ -344,32 +342,37 @@ theorem exists_resolved_of_main_of_step
     hinv hpre hrc hsat
 
 /-- **Proposition 4.30 for derivations respecting the priorities, from the main rule alone.** The
-phase after the step is a theorem (`exists_prioResolved_seq`), so what the induction still asks for
-is one main step on a system saturated for the four priority rules: it must carry the invariant the
-four lemmas read (`XPhaseOk`, with the quadruples all settled) and lower the measure, outright or on
-the first component. -/
+phase after the step is a theorem (`exists_prioResolved_seq_of_preData`), so what the induction
+still asks for is one main step on a system saturated for the four priority rules: it must carry
+the invariant the four lemmas read (`XPhaseOk`), hand the phase a **class** of values with no
+quadruple missing an equation and holding of everything the system leaves not pre-resolved
+(`SubClosed`, `XPreData`), and lower the measure, outright or on the first component.
+
+Which class is what separates `lem:comp_prio`'s cases: the `R`-reduced values where `Relate` has
+been run to exhaustion, and `sst(t₀)` where it has just fired (findings 69 to 71). -/
 theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
     (i₀ : ι) (hsub : SubtermProperty R)
     (hmain : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι),
-      (XPhaseOk Γ₀ rc₀ ∧ ∀ q : SVal S α ι, rSet Γ₀ rc₀ lv₀ q.2 = ∅) → XPrioResolved Γ₀ →
-      RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ → ¬ XResolved E R Γ₀ →
+      XPhaseOk Γ₀ rc₀ → XPrioResolved Γ₀ → RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ →
+      ¬ XResolved E R Γ₀ →
       ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
-        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧
-          (XPhaseOk Δ rc₁ ∧ ∀ q : SVal S α ι, rSet Δ rc₁ lv₁ q.2 = ∅) ∧ RcOk rc₁ Δ ∧
+        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ XPhaseOk Δ rc₁ ∧
+          (∃ P : SVal S α ι → Prop, SubClosed i₀ P ∧ XPreData P Δ rc₁ lv₁) ∧ RcOk rc₁ Δ ∧
           XSatBy E R false rc₁ lv₁ Δ ∧
           (MeasLt R (measOf R rc₁ lv₁ Δ) (measOf R rc₀ lv₀ Γ₀) ∨
             MultiLt R (tMulti R lv₁ Δ) (tMulti R lv₀ Γ₀)))
-    {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc)
-    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
+    {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ := by
   refine exists_resolved_of_main_of_step
-    (Inv := fun Θ rc₀ lv₀ => XPhaseOk Θ rc₀ ∧ ∀ q : SVal S α ι, rSet Θ rc₀ lv₀ q.2 = ∅)
-    hsub hmain (fun lv₀ Δ rc₁ hinvΔ hrcΔ hsatΔ => ?_) ⟨hinv, hempty⟩ hpre hrc hsat
-  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, hemptyΛ, hle, -, ht⟩ :=
-    exists_prioResolved_seq i₀ Δ rc₁ hinvΔ.1 hrcΔ hsatΔ hinvΔ.2
-  exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, ⟨hokΛ, hemptyΛ⟩, hrcΛ, hsatΛ, hle, ht⟩
+    (Inv := fun Θ rc₀ _ => XPhaseOk Θ rc₀)
+    (Data := fun Θ rc₀ lv₀ => ∃ P : SVal S α ι → Prop, SubClosed i₀ P ∧ XPreData P Θ rc₀ lv₀)
+    hsub hmain (fun lv₀ Δ rc₁ hinvΔ hdataΔ hrcΔ hsatΔ => ?_) hinv hpre hrc hsat
+  obtain ⟨P, hP, hdata⟩ := hdataΔ
+  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, -, hle, -, ht⟩ :=
+    exists_prioResolved_seq_of_preData i₀ hP Δ rc₁ hinvΔ hrcΔ hsatΔ hdata
+  exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, hle, ht⟩
 
 end Prio
 

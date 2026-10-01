@@ -2457,6 +2457,36 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    determined by the step — the rule requires it to unify, not to be most general — so no lemma
    about `XStep` alone can produce the pair.
 
+71. **`Rfun` is read at closed `R`-reduced values only, and that one restriction removes a
+   hypothesis that is not an invariant.** `exists_main_of_not_resolved` was carrying `hnormrules`:
+   every environment rule's value has an `R`-normal instance. `Relate`'s completeness lemma needs
+   it, because the step records `𝒩 ∪ {t₀}` and a solution of the new system must make `t₀` normal.
+   But it is **false** as an invariant of the derivation: `Context-1` publishes a rule whose value is
+   a rewrite rule's right-hand side instance, and nothing makes that normal — the same reason
+   property (a) is not an invariant (finding 68).
+
+   The thesis never needs it, and the reason is in the quantifier: `Rfun(λ,Σ,t)` is only ever read
+   "pour tout `t` clos `ℛ`-réduit". Restricting the dispatch's first case to `ℛ`-reduced indices
+   makes the value `Relate` fires at reduced *by construction* — it is the index — and `hnormrules`
+   disappears. What it costs is a class argument in the minimality lemma
+   (`exists_rSet_nonempty_min_on`), because the minimality the rules that follow need is minimality
+   among the reduced values, not among all of them.
+
+   And the complementary case is exactly a `SubClosed` class: a subterm of a reduced term is reduced
+   (`subClosed_normal`). So the progression lemma's three cases run the priority phase in three
+   classes — the reduced values (cases 2 and 3), `sst(t₀)` (case 1), and their intersection where
+   both apply (`SubClosed.and`) — and the one thing `Coalesce` reads of the class is available for
+   free: `lem:comp_coalesce`'s proof opens with "`tλ` est bien `ℛ`-réduit du fait que `θ,λ ⊨ Σ` et
+   `t ∈ nps(Σ) ⊆ st(𝒩)`", which is Proposition 4.16 plus the `𝒩` items of the solution
+   (`normal_of_mem_xNps`). That is `XPreData`'s second field, discharged for the reduced class
+   whatever the system.
+
+   So `exists_resolved_of_main` now asks the main rule for the invariant and for **some** class with
+   its data, and the phase after it is `exists_prioResolved_seq_of_preData`. What is left of
+   `lem:comp_prio` is the per-rule work: `XPhaseOk` across the five main rules — where `Relate` and
+   the two `Context` rules need the excused form of Proposition 4.29, finding 69 — and the class's
+   emptiness across them, which is finding 69's `(Φ₁μ, Ψ)`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

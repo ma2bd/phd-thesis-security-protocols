@@ -416,6 +416,19 @@ theorem normal_of_mem_solFo (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ
   exact normal_of_mem_subterms (normal_of_mem_norm hsat hu i)
     (Term.mem_subterms_subst (fun υ z => lv υ z i) hsub)
 
+/-- **And so is every value the system leaves not pre-resolved**, which is the observation
+`lem:comp_coalesce`'s proof opens with: "`tλ` est bien `R`-réduit du fait que `θ,λ ⊨ Σ` et
+`t ∈ nps(Σ) ⊆ st(𝒩)`". It is why `Coalesce`'s semantic condition asks for nothing about the
+*rules*: the thesis' `Rfun` is read at closed `R`-reduced values only, and the values the rule fires
+at are reduced for this reason (finding 71). -/
+theorem normal_of_mem_xNps (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ)
+    (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j)
+    {q : XVal S α ι} (hq : q ∈ xNps Γ) (i : ι) : Normal R (Val.isubst lv q.2 i) := by
+  obtain ⟨u, hu, i', hsub⟩ := hnps.nps q hq i
+  rw [hdiag u.2 hu i' i] at hsub
+  exact normal_of_mem_subterms (normal_of_mem_norm hsat hu i)
+    (Term.mem_subterms_subst (fun υ z => lv υ z i) hsub)
+
 /-- **An item of the system a `Narrowing` step leaves holds under the new assignment.** The
 constraints hold by construction; the equations and disequations because the assignment only moved
 by reduction and `R` is sound for `E`; and the normalisation conditions and the records because what

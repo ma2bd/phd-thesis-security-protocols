@@ -1090,22 +1090,36 @@ section Minimal
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
   {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **Some value misses an equation, so a minimal one does.** The index is an argument rather than
-an instance: at `ι = Unit` it is the only one, and the statement is the thesis'. -/
+/-- **Some value of a class misses an equation, so a minimal one does.** The index is an argument
+rather than an instance: at `ι = Unit` it is the only one, and the statement is the thesis'. The
+class is there because the thesis' `Rfun` is read at closed **`R`-reduced** values only, and so the
+minimality it needs is minimality among those (finding 71). -/
+theorem exists_rSet_nonempty_min_on {Γ : XSystem S α ι} (i₀ : ι) {Q : SVal S α ι → Prop}
+    (h : ∃ q : SVal S α ι, Q q ∧ (rSet Γ rc lv q.2).Nonempty) :
+    ∃ q : SVal S α ι, Q q ∧ (rSet Γ rc lv q.2).Nonempty ∧
+      ∀ (υ : S.Srt) (u : Val S α ι υ), Q ⟨υ, u⟩ → IsProperSubterm (u i₀) (q.2 i₀) →
+        rSet Γ rc lv u = ∅ := by
+  classical
+  have hex : ∃ n : ℕ, ∃ q : SVal S α ι, (Q q ∧ (rSet Γ rc lv q.2).Nonempty)
+      ∧ (q.2 i₀).size = n := by
+    obtain ⟨q, hQ, hq⟩ := h
+    exact ⟨(q.2 i₀).size, q, ⟨hQ, hq⟩, rfl⟩
+  obtain ⟨q, ⟨hQ, hq⟩, hsize⟩ := Nat.find_spec hex
+  refine ⟨q, hQ, hq, fun υ u hQu hu => ?_⟩
+  by_contra hc
+  refine Nat.find_min hex (m := (u i₀).size) ?_
+    ⟨⟨υ, u⟩, ⟨hQu, Set.nonempty_iff_ne_empty.mpr hc⟩, rfl⟩
+  have h1 := Term.size_lt_of_isProperSubterm hu
+  omega
+
+/-- **And with no class at all**, which is the form that reads every value. -/
 theorem exists_rSet_nonempty_min {Γ : XSystem S α ι} (i₀ : ι)
     (h : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty) :
     ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty ∧
       ∀ (υ : S.Srt) (u : Val S α ι υ), IsProperSubterm (u i₀) (q.2 i₀) → rSet Γ rc lv u = ∅ := by
-  classical
-  have hex : ∃ n : ℕ, ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty ∧ (q.2 i₀).size = n := by
-    obtain ⟨q, hq⟩ := h
-    exact ⟨(q.2 i₀).size, q, hq, rfl⟩
-  obtain ⟨q, hq, hsize⟩ := Nat.find_spec hex
-  refine ⟨q, hq, fun υ u hu => ?_⟩
-  by_contra hc
-  refine Nat.find_min hex (m := (u i₀).size) ?_ ⟨⟨υ, u⟩, Set.nonempty_iff_ne_empty.mpr hc, rfl⟩
-  have h1 := Term.size_lt_of_isProperSubterm hu
-  omega
+  obtain ⟨q, -, hq, hmin⟩ :=
+    exists_rSet_nonempty_min_on (Q := fun _ => True) i₀ (h.imp fun _ hq => ⟨trivial, hq⟩)
+  exact ⟨q, hq, fun υ u hu => hmin υ u trivial hu⟩
 
 end Minimal
 
