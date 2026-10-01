@@ -2336,6 +2336,37 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    worth a look before it is assumed, since `Context-1` publishes a rule whose value is the rewrite
    rule's right-hand side, and nothing says that is not a variable.
 
+68. **`Discard` is a priority rule, and that is what makes `lem:comp_prio`'s property (a)
+   true.** The pre-resolution rules this development models as `XStep` are Table 4.1's — `Coalesce`,
+   `Imitate`, `Project`, `Fail` — and `XPreResolved` is saturation for those. But §4.1.3 is explicit
+   that "les règles prioritaires des dérivations standard" are "les règles de pré-résolution
+   (table 4.1) **et la règle `Discard`** (table 4.2)" (`procedure.tex:1817`), and gives `Discard`
+   its own line of the termination argument: it "fait décroître strictement le cardinal de `Φ`, tout
+   en laissant le système pré-résolu".
+
+   Why §4.4 needs it: `lem:comp_prio`'s proof opens by establishing property **(a)**, "pour tout
+   `M ⊩ t` dans `Φ`, `t` n'est pas une variable", and the justification is exactly `Discard`'s
+   saturation — "s'il existe une règle `M ⊩ x` dans `Φ`, alors l'invariant de stratification
+   implique l'existence d'une contrainte `X ⊩ x` dans `𝒞` telle que `X ⪯ M`; par conséquent la règle
+   `Discard` s'applique; contradiction". Property (a) is what this development carries as the
+   hypothesis `hrulesnv`, and it is *not* an invariant of the pre-resolution rules alone: a
+   `Context-1` step publishes a rule whose value is the rewrite rule's right-hand side `r`, and
+   `r` may be a variable — the rule's premise allows `r` to be any *strict* subterm of a matched
+   `lᵢ`, variables included.
+
+   So the priority phase runs four rules, not three, and the first half of that is now in place
+   (`XPrioStep`, `prioMeas`, `wellFounded_prioMeas`): the measure is the number of environment rules
+   (`xKnowSize`) before §4.1.3's pair, `Discard` dropping the first and the pre-resolution rules
+   leaving it alone — none of them adds or removes a rule, which is a two-line `countP` computation
+   per rule once the substitutions are seen through.
+
+   What remains is to run the phase on `XPrioStep` rather than `XStep`: `XStdStar`'s `hrun` and the
+   dispatch's "not pre-resolved ⟹ a step applies" both have to be read for the four rules, and
+   saturation then delivers property (a) alongside pre-resolvedness. `comp_discard` — the rule's own
+   completeness lemma, with the assignment it builds — has been proved since the `Discard` stretch,
+   so the step itself is available; what the phase needs of it is the same three solution-side
+   conditions the other rules now carry.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
