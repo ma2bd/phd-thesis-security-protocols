@@ -544,6 +544,9 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
         lv'' τ y = lv₀ τ y) ∧
       (∀ (τ : S.Srt) (y : α τ) (i : ι),
         Relation.ReflTransGen (Step R) (lv₁ τ y i) (lv'' τ y i)) ∧
+      (∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ Γ) →
+        (⟨υ, c.sub.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc p.1 p.2).subterms →
+          rc'' p.1 p.2 = rc p.1 p.2) ∧
       ∃ j : ι, lv'' τ₀ x₀ j ≠ lv τ₀ x₀ j := by
   classical
   have hWd : (⟨υ, W⟩ : Sigma α) ∉ xDed Γ := fun hc =>
@@ -693,10 +696,15 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     intro τ X s hit
     obtain ⟨x, rfl⟩ := hres.varRhs _ hit
     exact hcon' τ X x hit
-  obtain ⟨rc₂, -, -, hrcok₂, hsat₂⟩ :=
+  obtain ⟨rc₂, hrc₂off, -, hrcok₂, hsat₂⟩ :=
     exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γf) hwf hsat hRE hres
       hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p) hΓext
-  refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', ?_⟩
+  refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', fun p hps hpsub => ?_, ?_⟩
+  · -- away from what the system resolves and from the recipes the replaced one sits in, the
+    -- assignment has not moved
+    rw [hrc₂off p.1 p.2 hps]
+    by_contra hc
+    exact hpsub (hchange p hc)
   -- and the designated constraint's value *moved*: the hole held a redex where the reduct now
   -- stands, and a value that reduced to another and back would not have moved at all
   obtain ⟨j, hj⟩ := (hof τ₀ x₀ X₀ hX₀).2.2.2.2.2 rfl
@@ -1550,6 +1558,26 @@ theorem solSo_not_mem_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
             · exact hold q hc hsol
             · exact hfreshY q' hq' hsol
   · exact hsig.recipes it (List.mem_append_right _ h) q hq hsol
+
+/-- **A recipe read through a public context over the replaced one's own holes is strictly inside
+it.** This is the occurs-check at a sub-context of the redex, and it is also what says the step's
+*new* recipes agree with the old ones at the variables such a context names: Lemma 4.18 moves a
+recipe only where the replaced one sits inside it. -/
+theorem isProperSubterm_rc_of_hole {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {rcp rc' : Subst S α α} {τ : S.Srt}
+    {c : Term S α τ} (hcsub : ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)))
+    {p : Sigma α} (hp : p ∈ (c.subst rcp).varFinset) :
+    IsProperSubterm (rc' p.1 p.2) (((Term.app f hf Cs).subst rcp).subst rc') := by
+  rw [Term.varFinset_subst, Finset.mem_biUnion] at hp
+  obtain ⟨z, hz, hp⟩ := hp
+  refine IsProperSubterm.of_subOrSelf
+    (subOrSelf_of_mem_subterms (mem_subterms_of_mem_varFinset hp)) ?_
+  have h1 : IsProperSubterm ((Term.var z.2 : Term S α z.1).subst rcp)
+      ((Term.app f hf Cs).subst rcp) :=
+    (isProperSubterm_var_of_mem_varFinset
+      (Finset.mem_coe.mp (hcsub (Finset.mem_coe.mpr hz)))).subst rcp
+  rw [Term.subst_var] at h1
+  exact h1.subst rc'
 
 /-- **The occurs-check a `Context` step spends.** The recipe the step offers is the decomposition's
 public context over the matched rules' recipes, the fresh second-order variables and closed terms,
