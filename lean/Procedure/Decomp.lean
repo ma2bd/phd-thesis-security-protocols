@@ -810,6 +810,71 @@ theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
     obtain ⟨⟨hpubc, hvarsc⟩, hvar, heq'⟩ := allHoles_iff.mp hholes p hp
     exact ⟨p.2.1, hpubc, hvarsc, heq', hvar⟩
 
+/-- **A subterm of a public context's instance is either the instance of a sub-context, or a
+subterm of what one of the holes holds.** This is the descent the two `Context` rules are
+distinguished by: the thesis' case (1) is where the rule's right-hand side is a context over the
+decomposition's holes, and its case (2) where it sits strictly inside one of them. -/
+theorem pubCtx_cases_of_mem_subterms {τ₀ : S.Srt} :
+    ∀ {D : Term S (Hole S α) τ₀}, PubTerm D → ∀ {υ : S.Srt} {r : Term S α υ},
+      (⟨υ, r⟩ : (ν : S.Srt) × Term S α ν) ∈ (D.subst fun _ m => m).subterms →
+        (∃ ctx' : Term S (Hole S α) υ, PubTerm ctx' ∧ (ctx'.subst fun _ m => m) = r ∧
+          ∀ q : Sigma (Hole S α), HoleIn q ctx' → HoleIn q D) ∨
+        ∃ q : Sigma (Hole S α), HoleIn q D ∧
+          (⟨υ, r⟩ : (ν : S.Srt) × Term S α ν) ∈ (q.2).subterms
+  | .var m, _, υ, r, hr => Or.inr ⟨⟨τ₀, m⟩, rfl, hr⟩
+  | .app f hf Ds, hD, υ, r, hr => by
+    rw [Term.subst_app, Term.subterms_app, Set.mem_insert_iff] at hr
+    rcases hr with heq | hr
+    · have h1 : (⟨τ₀, Term.app f hf fun i => (Ds i).subst fun _ m => m⟩ :
+          (ν : S.Srt) × Term S α ν) = ⟨υ, r⟩ := heq.symm
+      have h2 : τ₀ = υ := congrArg (fun q : (ν : S.Srt) × Term S α ν => q.1) h1
+      subst h2
+      refine Or.inl ⟨Term.app f hf Ds, hD, ?_, fun q hq => hq⟩
+      rw [Term.subst_app]
+      simpa using h1
+    · rw [Set.mem_iUnion] at hr
+      obtain ⟨i, hi⟩ := hr
+      rcases pubCtx_cases_of_mem_subterms (D := Ds i)
+          (fun g hg => hD g (Occurs.arg Ds i hg)) hi with
+        ⟨ctx', hpub', hinst', hholes'⟩ | ⟨q, hq, hrq⟩
+      · exact Or.inl ⟨ctx', hpub', hinst', fun q hq => ⟨i, hholes' q hq⟩⟩
+      · exact Or.inr ⟨q, ⟨i, hq⟩, hrq⟩
+
+/-- **And on a decomposition**: a subterm of the left-hand side is a public context over the
+decomposition's holes, or a *proper* subterm of one of the non-variable ones — which is exactly the
+thesis' two cases for the rule's right-hand side. -/
+theorem decomp_cases_of_mem_subterms [DecidableEq (Sigma α)] {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {υ : S.Srt} {r : Term S α υ}
+    (hr : (⟨υ, r⟩ : (ν : S.Srt) × Term S α ν) ∈ l.subterms) :
+    (∃ ctx' : Term S (Hole S α) υ, PubTerm ctx' ∧ (ctx'.subst fun _ m => m) = r ∧
+      ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars) ∨
+    ∃ q ∈ d.ls, (⟨υ, r⟩ : (ν : S.Srt) × Term S α ν) ∈ (q.2).subterms ∧
+      (⟨υ, r⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨q.1, q.2⟩ := by
+  rw [← d.inst] at hr
+  rcases pubCtx_cases_of_mem_subterms d.pubCtx hr with
+    ⟨ctx', hpub', hinst', hholes'⟩ | ⟨q, hq, hrq⟩
+  · exact Or.inl ⟨ctx', hpub', hinst', fun q' hq' => (d.mem_pars q').mp (hholes' q' hq')⟩
+  -- at a hole, either the subterm is the hole's own term — a bare hole is a context too — or it
+  -- sits strictly inside it, which only a non-variable hole has room for
+  by_cases hrq' : (⟨υ, r⟩ : (ν : S.Srt) × Term S α ν) = ⟨q.1, q.2⟩
+  · obtain ⟨hs, hv⟩ := Sigma.mk.injEq .. ▸ hrq'
+    subst hs
+    obtain rfl : r = q.2 := eq_of_heq hv
+    refine Or.inl ⟨Term.var q.2, pubTerm_var _, rfl, fun q' hq' => ?_⟩
+    rw [holeIn_var] at hq'
+    subst hq'
+    exact (d.mem_pars _).mp hq
+  · rcases List.mem_append.mp ((d.mem_pars q).mp hq) with hqls | hqyz
+    · rcases List.mem_append.mp hqls with hqls | hqys
+      · exact Or.inr ⟨q, hqls, hrq, hrq'⟩
+      · -- a `yᵢ` is a variable, so the subterm is the variable itself
+        obtain ⟨p, -, y, hy, -⟩ := d.ysVar q hqys
+        rw [hy, Term.subterms_var, Set.mem_singleton_iff] at hrq
+        exact absurd (hy ▸ hrq) hrq'
+    · obtain ⟨⟨y, hy⟩, -⟩ := d.zsVar q hqyz
+      rw [hy, Term.subterms_var, Set.mem_singleton_iff] at hrq
+      exact absurd (hy ▸ hrq) hrq'
+
 /-- **A public context whose instance reduces has a sub-context at whose root it reduces**: the
 thesis' "il existe une position `p` de profondeur maximale et interne à `C₀` telle que
 `C₀[t₁,…,tₘ]|_p λ` est réductible". Depth-maximality is what the conclusion carries — at the
