@@ -126,6 +126,14 @@ theorem eqv_dsubstH {E : Rules S α}
     rw [dsubstH_app, dsubstH_app]
     exact conv_congr fun i => eqv_dsubstH (h i) j
 
+/-- Instantiating the values at the holes commutes with reading the context. -/
+theorem isubst_dsubstH (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (vs : (q : Sigma (Hole S α)) → Val S α ι q.1) {τ : S.Srt} (D : Term S (Hole S α) τ) :
+    Val.isubst lv (dsubstH vs D) = dsubstH (fun q => Val.isubst lv (vs q)) D := by
+  funext i
+  rw [Val.isubst, dsubstH, dsubstH, Term.subst_subst]
+  rfl
+
 /-- **A public context over deducible values is deducible**, up to `=ᴱ`: the `xDed_inst` of
 `Extended.lean`, read at the holes. -/
 theorem xDed_inst_holes [Kinds S] {E : Rules S α} {F : Set (XFact S α ι)}

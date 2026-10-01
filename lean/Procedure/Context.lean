@@ -1589,34 +1589,107 @@ theorem solSo_not_mem_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
             · exact hfreshY q' hq' hsol
   · exact hsig.recipes it (List.mem_append_right _ h) q hq hsol
 
-/-- **The occurs-check a `Context` step spends.** The recipe the step offers is the decomposition's
-public context over the matched rules' recipes, the fresh second-order variables and closed terms,
-and each variable's image sits *strictly inside* the recipe the step replaces: at a hole holding one
-of the matched terms because that hole's recipe is one of the replaced context's own, and at a
-variable hole because what the step gives the fresh variable there is the public sub-context
-Lemma 4.6 left at that hole — a proper sub-context of the replaced one. Read through
-`not_mem_subterms_and_subset_of_isProperSubterm` this is both of Lemma 4.18's comparisons. -/
+/-- **A `Context-2` block mentions no variable the system resolves** either: its only recipes are
+the ones the equation records, over the matched rules' and its own fresh variables. -/
+theorem solSo_not_mem_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1} {rp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀}
+    (hctx'vars : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (hYfresh : ∀ q ∈ d.ys ++ d.zs, rp q.1 q.2 = Term.var (Ys q))
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rp q.1 q.2))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (hsig : XSigmaOk (Γ₁ ++ Γ₂)) :
+    ∀ it ∈ Γ₁ ++ d.block₂ Ys rp ctx' ++ Γ₂, ∀ q ∈ XItem.recipeVars it,
+      ∀ M : Term S α q.1, XItem.solSo q.2 M ∉ Γ₁ ++ Γ₂ := by
+  have hctxvar : ∀ {τ : S.Srt} (D : Term S (Hole S α) τ),
+      (∀ q : Sigma (Hole S α), HoleIn q D → q ∈ d.pars) →
+      ∀ p ∈ (D.subst rp).varFinset,
+        p ∈ xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂) ∨
+          ∃ q ∈ d.ys ++ d.zs, p = (⟨q.1, Ys q⟩ : Sigma α) := by
+    intro τ D hD p hp
+    obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset D hp
+    rcases List.mem_append.mp (hD q hq) with h | h
+    · rcases List.mem_append.mp h with h | h
+      · refine Or.inl ?_
+        rcases (hleg q h).2 (Finset.mem_coe.mpr hpq) with hc | hc
+        · exact Or.inl (by rw [xPars_append]; exact Or.inl hc)
+        · exact Or.inr (by rw [xDed_append]; exact Or.inl hc)
+      · rw [hYfresh q (List.mem_append_left _ h), Term.varFinset_var,
+          Finset.mem_singleton] at hpq
+        exact Or.inr ⟨q, List.mem_append_left _ h, hpq⟩
+    · rw [hYfresh q (List.mem_append_right _ h), Term.varFinset_var,
+        Finset.mem_singleton] at hpq
+      exact Or.inr ⟨q, List.mem_append_right _ h, hpq⟩
+  have hold : ∀ p ∈ xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂), p ∉ xSolvedSo (Γ₁ ++ Γ₂) := by
+    intro p hp
+    rcases hp with hp | hp
+    · exact hwf.not_mem_xSolvedSo hp
+    · obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
+      exact hsig.deds it hit p hdv
+  have hfreshY : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xSolvedSo (Γ₁ ++ Γ₂) := by
+    intro q hq hc
+    obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hc
+    refine hYnew q hq (mem_xVars_of_mem_xIntro (Set.mem_biUnion hit ?_))
+    cases it with
+    | solSo X M =>
+      rw [XItem.solvedSo, Option.some.injEq] at hdv
+      rw [← hdv]
+      simp
+    | _ => exact absurd hdv (by simp [XItem.solvedSo])
+  intro it hit q hq M hsolSo
+  have hsol : q ∈ xSolvedSo (Γ₁ ++ Γ₂) :=
+    List.mem_map.mpr ⟨XItem.solSo q.2 M, hsolSo, rfl⟩
+  rcases List.mem_append.mp hit with h | h
+  · rcases List.mem_append.mp h with h | h
+    · exact hsig.recipes it (List.mem_append_left _ h) q hq hsol
+    · rw [Decomp.block₂] at h
+      rcases List.mem_append.mp h with h | h
+      · rcases List.mem_append.mp h with h | h
+        · obtain ⟨q', -, rfl⟩ := List.mem_map.mp h
+          exact absurd hq (by simp [XItem.recipeVars])
+        · obtain ⟨q', -, rfl⟩ := List.mem_map.mp h
+          exact absurd hq (by simp [XItem.recipeVars])
+      · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rp) (ctx'.subst rp) := by
+          simpa using h
+        rw [XItem.recipeVars] at hq
+        rcases hq with hq | hq
+        · rcases hctxvar d.ctx (fun q' hq' => d.mem_pars_of_holeIn hq') q hq with
+            hc | ⟨q', hq', rfl⟩
+          · exact hold q hc hsol
+          · exact hfreshY q' hq' hsol
+        · rcases hctxvar ctx' hctx'vars q hq with hc | ⟨q', hq', rfl⟩
+          · exact hold q hc hsol
+          · exact hfreshY q' hq' hsol
+  · exact hsig.recipes it (List.mem_append_right _ h) q hq hsol
+
+/-- **The occurs-check a `Context` step spends.** The recipe the step offers is a public context
+over the decomposition's holes, and each variable's image sits *strictly inside* the recipe the step
+replaces: at a hole holding one of the matched terms because that hole's recipe is one of the
+replaced context's own, and at a variable hole because what the step gives the fresh variable there
+is the public sub-context Lemma 4.6 left at that hole — a proper sub-context of the replaced one.
+Read through `not_mem_subterms_and_subset_of_isProperSubterm` this is both of Lemma 4.18's
+comparisons. The context is any public one over the holes, which covers `Context-1`'s reading of the
+decomposition and `Context-2`'s reading of the right-hand side alike. -/
 theorem isProperSubterm_rc_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
-    {rp rp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rr : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
     {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {rcp rc' : Subst S α α}
-    {cf : (q : Sigma (Hole S α)) → Term S α q.1}
-    (hsame : ∀ q ∈ d.ls ++ d.ys, rp' q.1 q.2 = rp q.1 q.2)
-    (hYfresh : ∀ q ∈ d.ys ++ d.zs, rp q.1 q.2 = Term.var (Ys q))
-    (hzcl : ∀ q ∈ d.zs, (rp' q.1 q.2).varFinset = ∅)
+    {cf : (q : Sigma (Hole S α)) → Term S α q.1} {τ : S.Srt} {D : Term S (Hole S α) τ}
+    (hDpars : ∀ q : Sigma (Hole S α), HoleIn q D → q ∈ d.pars)
     (hls : ∀ q ∈ d.ls, ∃ w : α q.1,
-      (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧ rp q.1 q.2 = rcp q.1 w)
-    (hys : ∀ q ∈ d.ys, rc' q.1 (Ys q) = ((cf q).subst rcp).subst rc')
-    (hcf : ∀ q ∈ d.ys, IsProperSubterm (cf q) (Term.app f hf Cs)) :
-    ∀ p ∈ (d.ctx.subst rp').varFinset,
+      (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧ rr q.1 q.2 = rcp q.1 w)
+    (hyz : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rr q.1 q.2).varFinset, p = (⟨q.1, Ys q⟩ : Sigma α))
+    (hys : ∀ q ∈ d.ys ++ d.zs, rc' q.1 (Ys q) = ((cf q).subst rcp).subst rc')
+    (hcf : ∀ q ∈ d.ys ++ d.zs, IsProperSubterm (cf q) (Term.app f hf Cs)) :
+    ∀ p ∈ (D.subst rr).varFinset,
       IsProperSubterm (rc' p.1 p.2) (((Term.app f hf Cs).subst rcp).subst rc') := by
   intro p hp
-  obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
-  rcases List.mem_append.mp (d.mem_pars_of_holeIn hq) with h | h
+  obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset D hp
+  rcases List.mem_append.mp (hDpars q hq) with h | h
   · rcases List.mem_append.mp h with h | h
     · -- a hole holding one of the matched terms: its recipe is one of the replaced context's own
       obtain ⟨w, hw, hrp⟩ := hls q h
-      rw [hsame q (List.mem_append_left _ h), hrp] at hpq
+      rw [hrp] at hpq
       refine IsProperSubterm.of_subOrSelf
         (subOrSelf_of_mem_subterms (mem_subterms_of_mem_varFinset hpq)) ?_
       have h1 : IsProperSubterm ((Term.var w : Term S α q.1).subst rcp)
@@ -1625,13 +1698,12 @@ theorem isProperSubterm_rc_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp
       rw [Term.subst_var] at h1
       exact h1.subst rc'
     · -- a variable hole: the step's recipe there is a proper sub-context of the replaced one
-      rw [hsame q (List.mem_append_right _ h), hYfresh q (List.mem_append_left _ h),
-        Term.varFinset_var, Finset.mem_singleton] at hpq
-      subst hpq
-      rw [hys q h]
-      exact ((hcf q h).subst rcp).subst rc'
-  · rw [hzcl q h] at hpq
-    exact absurd hpq (Finset.notMem_empty p)
+      obtain rfl := hyz q (List.mem_append_left _ h) p hpq
+      rw [hys q (List.mem_append_left _ h)]
+      exact ((hcf q (List.mem_append_left _ h)).subst rcp).subst rc'
+  · obtain rfl := hyz q (List.mem_append_right _ h) p hpq
+    rw [hys q (List.mem_append_right _ h)]
+    exact ((hcf q (List.mem_append_right _ h)).subst rcp).subst rc'
 
 /-- **What `Context-1` offers at the hole derives the reduct from the facts the step leaves.** The
 offered recipe is the recipe of the rule the step adds and the reduct is that rule's own right-hand
