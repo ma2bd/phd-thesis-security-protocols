@@ -1164,6 +1164,122 @@ theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
         exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
       · exact havoid' Zs υ A B (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
 
+/-- **And the equations it inherits are the ones it reads `Rfun*` over**: the step appends, so the
+levels do not move at any variable an old equation mentions — the one it introduces is fresh — and
+Proposition 4.29 travels to each of them. The equation the step *records* is not among them, which
+is the point (finding 69). -/
+theorem xEqnsOk_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} (hwf : XSysWF Γ) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
+    (htot : XTotStratEqns Γ) :
+    XEqnsOk (Γ.filter XItem.isEqn)
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+  refine ⟨fun it hit => (List.mem_filter.mp hit).2,
+    fun Zs υ A B hit => List.mem_append_left _ (List.mem_filter.mp hit).1,
+    fun Zs υ A B hit p hp hpZ => ?_⟩
+  have hmem := (List.mem_filter.mp hit).1
+  have hvars := mem_pars_or_ded_of_mem_eqn hwf hmem hp hpZ
+  have hpne : p ≠ (⟨τ, X₀⟩ : Sigma α) := by
+    refine fun hc => hX₀ (hc ▸ mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ ?_))
+    rcases hvars with hpp | hpd
+    · exact xPars_subset_xBound _ hpp
+    · exact xDed_subset_xBound _ hpd
+  have hd : dedLevel (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) p
+      = dedLevel Γ p := by
+    rcases hvars with hpp | hpd
+    · rw [dedLevel_eq_zero_of_not_mem ?_, dedLevel_eq_zero_of_not_mem (hwf.not_mem_xDed hpp)]
+      rw [xDed_append]
+      rintro (hc | hc)
+      · exact hwf.not_mem_xDed hpp hc
+      · obtain ⟨jt, hjt, hb⟩ := List.mem_map.mp hc
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+        rcases hjt with rfl | rfl | rfl
+        · exact hpne (by simpa [XItem.dedVar] using hb.symm)
+        · exact absurd hb (by simp [XItem.dedVar])
+        · exact absurd hb (by simp [XItem.dedVar])
+    · exact dedLevel_append_of_mem _ _ _ hpd
+  rw [hd, maxpar_congr_levels xLevelsOk_relate, maxpar_congr_levels xLevelsOk_relate]
+  exact htot _ hmem p hp hpZ
+
+/-- **`Relate` keeps the invariant bar Proposition 4.29** — which it breaks, by design: the equation
+it records relates the constraint it has just introduced, whose arity is the largest in the system,
+to the recipe of the rule it fired at, so that arity is not *below* the parameters the two sides
+need (finding 69). Everything else travels: the three system-side conditions by their own per-rule
+lemmas, the kinds' separation because the value it publishes is one the system already had and the
+variable it introduces is fresh, the arity bound because the recipe the assignment gives that
+variable is a recipe at the end of the system, and the avoidance because the assignment moves only
+there. -/
+theorem XPhaseOkBut.relate {Γ : XSystem S α ι} {rc rc' : Subst S α α} {τ : S.Srt}
+    {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ} (h : XPhaseOkBut Γ rc)
+    (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
+    (hrcne : ∀ p : Sigma α, p ≠ (⟨τ, X₀⟩ : Sigma α) → rc' p.1 p.2 = rc p.1 p.2)
+    (hopen : XRecipeOpen Γ (rc' τ X₀)) :
+    XPhaseOkBut (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' := by
+  have hwf' := h.wf.relate hrule fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)
+  -- the value the step publishes is the rule's own, so it adds no first-order variable
+  have hvalt₀ : Val.vars t₀ ⊆ xValVars Γ := by
+    rcases hrule with ⟨w, rfl, hmem⟩ | hmem
+    · exact fun q hq => Set.mem_biUnion hmem hq
+    · exact fun q hq => Set.mem_biUnion hmem hq
+  have hval : ∀ jt ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
+      XItem.valVars jt ⊆ xValVars Γ := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · exact fun q hq => Set.mem_biUnion hj hq
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+      rcases hj with rfl | rfl | rfl
+      exacts [hvalt₀, by simp [XItem.valVars], hvalt₀]
+  refine ⟨hwf', h.strat.relate X₀ M₀ t₀, xTotStratSys_relate h.wf hwf' h.tot, ?_,
+    xNpsOk_relate h.nps,
+    xValsOk_of_step h.vals (XTrans.main (R := (∅ : Rules S α)) (.relate X₀ hrule hX₀)), ?_, ?_⟩
+  · -- the only variable the step introduces is the fresh one, which no value mentions
+    refine sep_of_items hval (fun jt hjt p hp => ?_) h.sep
+    rcases List.mem_append.mp hjt with hj | hj
+    · exact Or.inl (mem_xIntro_of_mem hj hp)
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+      rcases hj with rfl | rfl | rfl
+      · obtain rfl : p = (⟨τ, X₀⟩ : Sigma α) := by simpa [XItem.intro, XItem.bound] using hp
+        exact Or.inr fun hc => hX₀ (Or.inl (Or.inl (xValVars_subset_of_items hval hc)))
+      · exact absurd hp (by simp [XItem.intro])
+      · exact absurd hp (by simp [XItem.intro, XItem.bound])
+  · -- the levels do not move, and the fresh constraint takes the whole system for its arity
+    intro p hp
+    rw [xDed_append] at hp
+    rcases hp with hpΓ | hp
+    · have hpne : p ≠ (⟨τ, X₀⟩ : Sigma α) := fun hc => hX₀ (hc ▸
+        mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hpΓ)))
+      rw [hrcne p hpne, maxpar_congr_levels xLevelsOk_relate,
+        dedLevel_append_of_mem _ _ _ hpΓ]
+      exact h.levels p hpΓ
+    · obtain ⟨jt, hjt, hb⟩ := List.mem_map.mp hp
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+      rcases hjt with rfl | rfl | rfl
+      · obtain rfl : p = (⟨τ, X₀⟩ : Sigma α) := by simpa [XItem.dedVar] using hb.symm
+        exact maxpar_le_dedLevel_of_recipeOpen hwf' hopen
+      · exact absurd hb (by simp [XItem.dedVar])
+      · exact absurd hb (by simp [XItem.dedVar])
+  · -- and the equation it records binds nothing, while the old ones are read as before
+    intro Zs υ A B hmem
+    rcases List.mem_append.mp hmem with hj | hj
+    · refine ⟨fun p hp => ?_, fun ν y hy q hq => ?_⟩
+      · rw [hrcne p fun hc => hX₀ (hc ▸ mem_xVars_of_mem_xIntro (mem_xIntro_of_mem hj hp))]
+        exact (h.avoids Zs υ A B hj).1 p hp
+      · by_cases hyX : (⟨ν, y⟩ : Sigma α) = (⟨τ, X₀⟩ : Sigma α)
+        · obtain ⟨rfl, hy'⟩ := Sigma.mk.injEq .. ▸ hyX
+          obtain rfl : y = X₀ := eq_of_heq hy'
+          intro hcq
+          rcases hopen.2 (Finset.mem_coe.mpr hq) with hqp | hqd
+          · exact not_mem_xPars_of_binder h.wf ⟨υ, A, B, hj⟩ hcq hqp
+          · exact not_mem_xDed_of_binder h.wf ⟨υ, A, B, hj⟩ hcq hqd
+        · rw [hrcne ⟨ν, y⟩ hyX] at hq
+          exact (h.avoids Zs υ A B hj).2 ν y hy q hq
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+      rcases hj with heq | heq | heq
+      · exact absurd heq (by simp)
+      · obtain ⟨rfl, hZs, -, -⟩ := XItem.eqn.injEq .. ▸ heq
+        subst hZs
+        exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
+      · exact absurd heq (by simp)
+
 variable [Nonempty ι]
 
 /-- **A pre-resolution step keeps all of it.** -/
@@ -1556,25 +1672,32 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
       ∀ (i : ι) (y : α υ), u i ≠ Term.var y) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧
       XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
-      XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀)) Λ rc' lv ∧
+      XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
+        ∀ i, Normal R (q.2 i)) Λ rc' lv ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  have hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j :=
+    fun _ _ i j => by rw [Subsingleton.elim i j]
   by_cases hpre : XPreResolved Γ
   · -- a pre-resolved system leaves nothing not pre-resolved, so the phase is empty
     refine ⟨Γ, rc, .refl Γ, hpre, hinv, hrc, hsat,
-      ⟨Ψ, heqn, fun q hq => hempty q.1 q.2 hq, fun q hq => ?_⟩,
+      ⟨Ψ, heqn, fun q hq => hempty q.1 q.2 hq.1, fun q hq => ?_⟩,
       MeasLe.refl _, le_refl _, MultiLe.refl⟩
     rw [xNps_eq_empty_of_preResolved hpre] at hq
     exact absurd hq (Set.notMem_empty _)
   obtain ⟨Δ, rc₁, hstep, hrc₁, hsat₁, hle₁, hr₁, ht₁, hlevels, havoids, hnps, Ψ', heqn', htr⟩ :=
     exists_pre_step_of_single i₀ hinv.wf hinv.strat hinv.tot heqn hrc hsat
       hinv.sep hinv.levels hinv.avoids hsingle hone hΦ hpre
-  have hdataΔ : XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀)
-      (Val.isubst lv t₀ i₀)) Δ rc₁ lv :=
-    ⟨Ψ', heqn', fun q hq => htr q.1 q.2 (hempty q.1 q.2 hq), hnps⟩
+  have hokΔ := hinv.step hstep hlevels havoids
+  have hdataΔ : XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
+        ∀ i, Normal R (q.2 i)) Δ rc₁ lv :=
+    ⟨Ψ', heqn', fun q hq => htr q.1 q.2 (hempty q.1 q.2 hq.1), fun q hq =>
+      ⟨hnps q hq, fun i => normal_of_mem_xNps hsat₁ hokΔ.nps
+        (fun u _ j k => by rw [Subsingleton.elim j k]) hq i⟩⟩
   obtain ⟨Λ, rc₂, hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hleΛ, hrΛ, htΛ⟩ :=
-    exists_preResolved_of_preData i₀ (subClosed_properSubterm i₀ (Val.isubst lv t₀)) Δ rc₁
-      (hinv.step hstep hlevels havoids) hrc₁ hsat₁ hdataΔ
+    exists_preResolved_of_preData i₀
+      ((subClosed_properSubterm i₀ (Val.isubst lv t₀)).and (subClosed_normal i₀ R)) Δ rc₁
+      hokΔ hrc₁ hsat₁ hdataΔ
   exact ⟨Λ, rc₂, XPreStar.head hstep hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ,
     MeasLe.trans hleΛ hle₁, le_trans hrΛ hr₁, MultiLe.trans htΛ ht₁⟩
 

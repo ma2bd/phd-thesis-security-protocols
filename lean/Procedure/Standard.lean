@@ -954,4 +954,53 @@ end AfterContext
 
 
 
+/-! ## Normality under the assignment
+
+Proposition 4.16 says that everything the system leaves not pre-resolved, and everything its
+records bind, is a subterm of a term of `𝒩`. A solution makes `𝒩`'s terms `R`-reduced, so it makes
+all of those reduced too — which is the observation `lem:comp_coalesce`'s proof opens with, and what
+lets the progression lemma read `Rfun` at reduced values only (finding 71).
+-/
+
+section Normal
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+
+/-- **A normalised value of a satisfied system is normal** under the assignment. -/
+theorem normal_of_mem_norm (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {t : Val S α ι τ}
+    (hit : XItem.norm t ∈ Γ) (i : ι) : Normal R (Val.isubst lv t i) := by
+  obtain ⟨pre, -, hok⟩ := XRunsFrom.exists_ok_of_mem hsat _ hit
+  exact hok i
+
+/-- **And so is every term a record binds**, which is Proposition 4.16 read under the assignment:
+the records of `σ` are subterms of the normalised terms, and a subterm of a normal term is normal.
+The indices are where the encoding asks a shade more than the thesis — `st(𝒩)` is a set of *terms*,
+so the invariant relates a component of a value to a component of *another*, and the two have to be
+brought to the same index. `hdiag` is what does it: the normalised values a procedure system carries
+are diagonal, `𝒩` being a set of terms in the first place. -/
+theorem normal_of_mem_solFo (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ)
+    (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j)
+    {τ : S.Srt} {x : α τ} {t : Val S α ι τ} (hit : XItem.solFo x t ∈ Γ) (i : ι) :
+    Normal R (Val.isubst lv t i) := by
+  obtain ⟨u, hu, i', hsub⟩ := hnps.sol ⟨τ, t⟩ ⟨x, hit⟩ i
+  rw [hdiag u.2 hu i' i] at hsub
+  exact normal_of_mem_subterms (normal_of_mem_norm hsat hu i)
+    (Term.mem_subterms_subst (fun υ z => lv υ z i) hsub)
+
+/-- **And so is every value the system leaves not pre-resolved**, which is the observation
+`lem:comp_coalesce`'s proof opens with: "`tλ` est bien `R`-réduit du fait que `θ,λ ⊨ Σ` et
+`t ∈ nps(Σ) ⊆ st(𝒩)`". It is why `Coalesce`'s semantic condition asks for nothing about the
+*rules*: the thesis' `Rfun` is read at closed `R`-reduced values only, and the values the rule fires
+at are reduced for this reason (finding 71). -/
+theorem normal_of_mem_xNps (hsat : XSatBy E R false rc lv Γ) (hnps : XNpsOk Γ)
+    (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j)
+    {q : XVal S α ι} (hq : q ∈ xNps Γ) (i : ι) : Normal R (Val.isubst lv q.2 i) := by
+  obtain ⟨u, hu, i', hsub⟩ := hnps.nps q hq i
+  rw [hdiag u.2 hu i' i] at hsub
+  exact normal_of_mem_subterms (normal_of_mem_norm hsat hu i)
+    (Term.mem_subterms_subst (fun υ z => lv υ z i) hsub)
+
+end Normal
+
 end Procedure

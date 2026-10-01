@@ -81,7 +81,9 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
         MeasLt R
           (measOf R rc' lv (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
             XItem.norm t₀]))
-          (measOf R rc lv Γ) := by
+          (measOf R rc lv Γ) ∧
+        (∀ p : Sigma α, p ≠ (⟨τ, X₀⟩ : Sigma α) → rc' p.1 p.2 = rc p.1 p.2) ∧
+        XRecipe Γ (rc' τ X₀) := by
   classical
   obtain ⟨hfact₀, hded₂, -, ht₂, hmiss⟩ := hq
   refine ⟨.relate X₀ (xRule_of_mem_xFactsStrat hfact₀) hX₀, ?_⟩
@@ -183,8 +185,9 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
       rw [xSubstSo, List.map_cons, List.map_nil, maxparEqns_cons, maxparEqns_nil, XItem.substSo,
         XItem.maxparEqn, Term.subst_var, hrcX₀, ← hM₂eq]
       omega
-  refine ⟨hle, hleΨ, measLt_relate hnorm hfin (hfin' rc') hstrat
-    (xTotStratSys_relate hwf hwf' hstrat) hle ⟨τ, Val.isubst lv t₀⟩ ?_⟩
+  refine ⟨hle, hleΨ, ?_, hrcne, hrecipe⟩
+  refine measLt_relate hnorm hfin (hfin' rc') hstrat
+    (xTotStratSys_relate hwf hwf' hstrat) hle ⟨τ, Val.isubst lv t₀⟩ ?_
   refine Set.ncard_lt_ncard ⟨hle ⟨τ, Val.isubst lv t₀⟩, fun hc => hqout (hc ?_)⟩
     (hfin.sets ⟨τ, Val.isubst lv t₀⟩)
   exact ⟨hfact₀, hded₂, rfl, ht₂, hmiss⟩
@@ -219,6 +222,9 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
         MeasLt R (measOf R rc' lv
             (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
           (measOf R rc lv Γ) ∧
+        XRule Γ M₀ t₀ ∧ (⟨υ, X₀⟩ : Sigma α) ∉ xVars Γ ∧
+        (∀ p : Sigma α, p ≠ (⟨υ, X₀⟩ : Sigma α) → rc' p.1 p.2 = rc p.1 p.2) ∧
+        XRecipe Γ (rc' υ X₀) ∧
         ∀ (ν : S.Srt) (u : Val S α ι ν), (∀ i, Normal R (u i)) →
           IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
           rStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
@@ -242,10 +248,11 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
       ∈ rSet Γ rc lv (Val.isubst lv t₁) := by
     rw [hval₁]
     exact ⟨hfact, hded, hval₁, hval₂, hno⟩
-  obtain ⟨hstep, rc', hrc', hsat', -, hsub, hlt⟩ :=
+  obtain ⟨hstep, rc', hrc', hsat', -, hsub, hlt, hrcne, hrecipe⟩ :=
     comp_relate hwf (hwf.relate hrule₁ fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)) hrc hstrat
       hX₀ hnorm hfin (fun rc'' => hfin' q.1 X₀ M₁ t₁ rc'') hq' hsat
-  refine ⟨q.1, X₀, M₁, t₁, rc', hstep, hrc', hsat', hlt, fun ν u hun hu => ?_⟩
+  refine ⟨q.1, X₀, M₁, t₁, rc', hstep, hrc', hsat', hlt, hrule₁, hX₀, hrcne, hrecipe,
+    fun ν u hun hu => ?_⟩
   refine Set.subset_eq_empty (hsub ν u) (hmin ν u hun ?_)
   rwa [hval₁] at hu
 
