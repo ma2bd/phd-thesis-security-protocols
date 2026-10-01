@@ -818,6 +818,73 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
 
 end Assignment
 
+/-! ## `Context-2` and the frame below the cut
+
+The last thing the phase a `Context-2` step opens needs is `lem:comp_context`'s final conclusion:
+the quadruples the restricted frame still owes, at the equations the system *already* carried, are
+none. The step inserts a block that offers no rule, so the new frame is the image of the old one
+(`xFactsStrat_context₂`); it publishes nothing and its constraints are fresh, so the levels are the
+old ones (`xLevelsOk_block`); and it moves neither the values nor the recipes the frame below the
+cut reads, which is what `rStar_subst_subset_of_below` consumes. -/
+
+section Below
+
+variable [Kinds S] [DecidableEq (Sigma α)] {rc rc' : Subst S α α}
+  {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **A `Context-2` step owes no quadruple at the equations it carried.** This is the thesis'
+`Rfun*(λ′, Φ₁μ, Ψ, t) = ∅` for the case that learns no rule (`procedure.tex:5136`), read as the
+congruence findings 78 and 79 make it: `Ψ` is the *old* list of equations, not enlarged by the one
+the step records, and the hypothesis consumed is `R(λ,Σ,t) = ∅` at the unrestricted frame. -/
+theorem rStar_eq_empty_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {Ψ : XSystem S α ι} {k : ℕ} {V : Set (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+    (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ₁ ++ Γ₂)
+    (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn (Γ₁ ++ Γ₂) Zs A B)
+    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ Γ₂))
+    (hlevel : ∀ p ∈ xDed (Γ₁ ++ Γ₂),
+      maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2) ≤ dedLevel (Γ₁ ++ Γ₂) p)
+    (hmaxpar : ∀ p : Sigma α,
+      maxpar (Γ₁ ++ Γ₂) (rc' p.1 p.2) ≤ maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2))
+    (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ xFactsBelow (Γ₁ ++ Γ₂) k, ∀ p ∈ Val.vars q.2.2,
+      lv' p.1 p.2 = lv p.1 p.2)
+    (hfix : ∀ p ∈ V, (p ∈ xDed (Γ₁ ++ Γ₂) → dedLevel (Γ₁ ++ Γ₂) p < k) →
+      rc' p.1 p.2 = rc p.1 p.2)
+    (hFV : ∀ q ∈ xFactsBelow (Γ₁ ++ Γ₂) k, (↑(q.2.1).varFinset : Set (Sigma α)) ⊆ V)
+    (hΨV : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
+      (↑A.varFinset : Set (Sigma α)) ⊆ V ∧ (↑B.varFinset : Set (Sigma α)) ⊆ V)
+    {υ : S.Srt} {u : Val S α ι υ}
+    (hempty : rStar (Γ₁ ++ Γ₂) rc lv (xFactsStrat (Γ₁ ++ Γ₂)) Ψ u = ∅) :
+    rStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) rc' lv'
+        (xFactsBelow (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) k) Ψ u
+      = ∅ := by
+  have hlev : XLevelsOk (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
+    xLevelsOk_block (par_eq_none_of_mem_block₂ d) hfr
+  have h0 : rStar (Γ₁ ++ Γ₂) rc lv (xFactsBelow (Γ₁ ++ Γ₂) k) Ψ u = ∅ :=
+    Set.subset_eq_empty (rStar_mono_facts fun r hr => hr.1) hempty
+  have h1 : quadSubst Term.idSubst μ ''
+      rStar (Γ₁ ++ Γ₂) rc lv (xFactsBelow (Γ₁ ++ Γ₂) k) Ψ u = ∅ := by
+    rw [h0, Set.image_empty]
+  refine Set.subset_eq_empty ?_ h1
+  rw [rStar_congr_levels hlev]
+  refine subset_trans (rStar_mono_facts
+    (xFactsBelow_subset_substs hlev (by simp) (xFactsStrat_context₂ d htot))) ?_
+  refine subset_trans ?_ (rStar_subst_subset_of_below (ρ := Term.idSubst)
+    (F := xFactsBelow (Γ₁ ++ Γ₂) k) (Ψ := Ψ) (V := V) (lv := lv) (lv' := lv') (k := k)
+    hwf hΨΓ (compSo_id rc') hlv' hagree hfix hFV hΨV hmaxpar htoteq (fun q hq => hq.2)
+    (fun q hq => xTotStrat_of_mem_xFactsStrat hq.1)
+    (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq.1) hrc hlevel)
+  rw [xSubstSo_id]
+
+end Below
+
 /-! ## `Context-2`'s lemma
 
 The thesis' lemma for the rule that learns no new rule: the step applies, the assignment survives
