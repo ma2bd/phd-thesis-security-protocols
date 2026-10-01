@@ -2315,6 +2315,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    like the natural invariant is too strong, and the composition the thesis actually performs is
    coarser — the strict drop of one component against the non-increase of that same component.
 
+   **And with that the priority half of Proposition 4.30 rests on the main rule alone**
+   (`exists_resolved_of_main`): `exists_phase_of_main_of_step` now takes the main step's drop as a
+   *disjunction* — the whole measure, or the first component — and picks the matching reading of the
+   phase, both of which are theorems. What the statement still asks for is one main step on a
+   pre-resolved system, carrying `XPhaseOk` and the quadruples' emptiness and lowering the measure
+   in one of the two readings. The invariant also had to move from the system to the triple
+   `(Σ, θ, λ)`: two of its seven conditions are about the assignment and the emptiness is about both
+   assignments, so `Inv : XSystem → Subst → (∀ τ, α τ → Val) → Prop` throughout.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
