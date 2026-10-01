@@ -104,7 +104,7 @@ theorem xDedSize_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
 
 /-- **And when its unifier moves nothing, `Project` drops the first measure instead**: the system is
 untouched and the constraint becomes a record of `σ`. -/
-theorem xDedSize_project_nil {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+theorem xDedSize_project_nil [DecidableEq (Sigma α)] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
     {X : α τ} {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
     (hsupp : ∀ p : Sigma α, μ p.1 p.2 = Term.var p.2) :
