@@ -1,4 +1,5 @@
 import Procedure.Standard
+import Procedure.KindsInv
 
 /-!
 # §4.1.3's termination of the priority rules
@@ -102,5 +103,120 @@ theorem xDedSize_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
   omega
 
 end Drop
+
+/-! ## The drop `Project` makes
+
+`Project` is the rule whose drop is on the other component: its unifier resolves the variables of
+its support, and those leave the values for good. When the support is empty the unifier is the
+identity and the rule simply turns a constraint into a record, so the first measure drops instead.
+-/
+
+section Values
+
+variable [DecidableEq (Sigma α)]
+
+/-- A second-order substitution leaves the values alone. -/
+theorem xValVars_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xValVars (xSubstSo ρ Γ) = xValVars Γ := by
+  ext p
+  simp only [xValVars, xSubstSo, Set.mem_iUnion, exists_prop]
+  constructor
+  · rintro ⟨it, hit, hp⟩
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rw [XItem.valVars_substSo] at hp
+    exact ⟨jt, hjt, hp⟩
+  · rintro ⟨it, hit, hp⟩
+    refine ⟨XItem.substSo ρ it, List.mem_map.mpr ⟨it, hit, rfl⟩, ?_⟩
+    rwa [XItem.valVars_substSo]
+
+end Values
+
+section Project
+
+variable [Finite ι] [DecidableEq (Sigma α)]
+
+/-- The first-order variables the system's values mention and `σ` has not resolved: what `Project`
+consumes when its unifier moves something. -/
+def xUnsolvedFo (Γ : XSystem S α ι) : Set (Sigma α) := xValVars Γ \ xSolved Γ
+
+theorem xUnsolvedFo_finite (Γ : XSystem S α ι) : (xUnsolvedFo Γ).Finite :=
+  Set.Finite.subset (Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.valVars_finite it)
+    fun _ hp => hp.1
+
+/-- **`Project` consumes the variables its unifier moves.** They are variables the old values
+mention and `σ` had not resolved, the records resolve them, and the unifier's images avoid them — so
+they leave the unresolved set for good, and nothing new enters it. -/
+theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hxsfresh : ∀ p ∈ xs,
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hne : xs ≠ []) :
+    (xUnsolvedFo (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ)).ncard
+      < (xUnsolvedFo (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)).ncard := by
+  classical
+  set Γ : XSystem S α ι :=
+    Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ with hΓ
+  set Δ : XSystem S α ι := xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂) with hΔdef
+  -- the problem's variables are the system's own
+  have hprob : Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) ⊆ xValVars Γ := by
+    intro p hp
+    rcases hp with hp | hp
+    · rcases hrule with ⟨w, -, hit⟩ | hit
+      · exact Set.mem_biUnion hit hp
+      · exact Set.mem_biUnion hit hp
+    · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp
+  have hΔsub : xValVars Δ ⊆ xValVars Γ := by
+    rw [hΔdef, xValVars_substSo]
+    intro p hp
+    obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
+    rcases List.mem_append.mp hit with h | h
+    · exact Set.mem_biUnion (List.mem_append_left _ h) hp
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact absurd hp (by simp [XItem.valVars])
+      · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _ h)) hp
+  -- the records resolve the support, and the old records survive
+  have hsolv : xSolved Γ ⊆ xSolved (xSubstFo μ Δ ++ xRecordsFo xs μ) := by
+    intro p hp
+    obtain ⟨it, hit, hs⟩ := List.mem_map.mp hp
+    rcases List.mem_append.mp hit with h | h
+    · refine List.mem_map.mpr ⟨XItem.substFo μ (XItem.substSo (oneSubst X M) it), ?_, ?_⟩
+      · exact List.mem_append_left _ (List.mem_map.mpr ⟨_,
+          List.mem_map.mpr ⟨it, List.mem_append_left _ h, rfl⟩, rfl⟩)
+      · rw [show ∀ jt : XItem S α ι, XItem.solvedVar (XItem.substFo μ jt)
+            = XItem.solvedVar jt from fun jt => by cases jt <;> rfl, solvedVar_substSo]
+        exact hs
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact absurd hs (by simp [XItem.solvedVar])
+      · refine List.mem_map.mpr ⟨XItem.substFo μ (XItem.substSo (oneSubst X M) it), ?_, ?_⟩
+        · exact List.mem_append_left _ (List.mem_map.mpr ⟨_,
+            List.mem_map.mpr ⟨it, List.mem_append_right _ (List.mem_cons_of_mem _ h), rfl⟩, rfl⟩)
+        · rw [show ∀ jt : XItem S α ι, XItem.solvedVar (XItem.substFo μ jt)
+              = XItem.solvedVar jt from fun jt => by cases jt <;> rfl, solvedVar_substSo]
+          exact hs
+  -- so the unresolved set shrinks, and it loses the support
+  have hmono : xUnsolvedFo (xSubstFo μ Δ ++ xRecordsFo xs μ) ⊆ xUnsolvedFo Γ := by
+    intro p hp
+    exact ⟨mem_of_mem_xValVars_substFo hsupp
+      (fun q hq r hr => hprob (hμvars q hq r hr)) hΔsub (fun q hq => hprob (hxs q hq)) hp.1,
+      fun hc => hp.2 (hsolv hc)⟩
+  obtain ⟨p₀, hp₀⟩ := List.exists_mem_of_ne_nil xs hne
+  have hp₀old : p₀ ∈ xUnsolvedFo Γ :=
+    ⟨hprob (hxs p₀ hp₀), fun hc => hxsfresh p₀ hp₀ (xSolved_subset_xIntro _ hc)⟩
+  have hp₀new : p₀ ∉ xUnsolvedFo (xSubstFo μ Δ ++ xRecordsFo xs μ) := fun hc =>
+    not_mem_xValVars_substFo hsupp hμimg hp₀ hc.1
+  exact Set.ncard_lt_ncard ⟨hmono, fun hc => hp₀new (hc hp₀old)⟩ (xUnsolvedFo_finite Γ)
+
+end Project
 
 end Procedure
