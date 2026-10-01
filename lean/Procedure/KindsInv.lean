@@ -209,6 +209,17 @@ theorem xValVars_subset_of_items {Δ : XSystem S α ι} {V : Set (Sigma α)}
 theorem valVars_subset_xValVars {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) :
     XItem.valVars it ⊆ xValVars Γ := fun _ hp => Set.mem_biUnion hit hp
 
+/-- **The separation, read item by item.** -/
+theorem sep_of_items {Γ Δ : XSystem S α ι}
+    (hval : ∀ jt ∈ Δ, XItem.valVars jt ⊆ xValVars Γ)
+    (hintro : ∀ jt ∈ Δ, ∀ p ∈ XItem.intro jt, p ∈ xIntro Γ ∨ p ∉ xValVars Δ)
+    (h : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) : ∀ p ∈ xValVars Δ, p ∉ xIntro Δ := by
+  intro p hp hc
+  obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+  rcases hintro jt hjt p hpjt with h1 | h1
+  · exact h p (xValVars_subset_of_items hval hp) h1
+  · exact h1 hp
+
 /-- A second-order substitution leaves the values alone. -/
 theorem xValVars_xSubstSo (ρ : Subst S α α) (Δ : XSystem S α ι) :
     xValVars (xSubstSo ρ Δ) = xValVars Δ := by
@@ -224,6 +235,189 @@ theorem xValVars_xSubstSo (ρ : Subst S α α) (Δ : XSystem S α ι) :
     refine Set.mem_biUnion (List.mem_map.mpr ⟨jt, hjt, rfl⟩) ?_
     rw [XItem.valVars_substSo]
     exact hp
+
+/-! ### §4.1's separation of the kinds, as an invariant
+
+The condition `hsep` of `lem:comp_project`'s encoding — no variable a value mentions is one the
+system introduces — is the price §4.1's three kinds of variable are paid with (finding 53). It is a
+condition on the system alone, and the pre-resolution rules keep it: they add no value the old
+system did not have, and what they introduce is either a variable the old system already introduced
+or one the step invents, which no value of the new system mentions.
+-/
+
+/-- **Coalesce keeps it**: the constraint it resolves becomes a record, which carries no value and
+introduces the same variable. -/
+theorem sep_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+    (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
+      p ∉ xIntro (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    ∀ p ∈ xValVars (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))),
+      p ∉ xIntro (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+  -- the two systems have the same items but for the one the step replaces
+  have hmem : ∀ jt ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃),
+      jt ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) ∨
+        jt = XItem.solSo X₂ (Term.var X₁) := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · exact Or.inl (List.mem_append_left _ hj)
+    · rcases List.mem_cons.mp hj with rfl | hj
+      · exact Or.inl (List.mem_append_right _ (List.mem_cons_self ..))
+      · rcases List.mem_append.mp hj with hj | hj
+        · exact Or.inl (List.mem_append_right _ (List.mem_cons_of_mem _
+            (List.mem_append_left _ hj)))
+        · rcases List.mem_cons.mp hj with rfl | hj
+          · exact Or.inr rfl
+          · exact Or.inl (List.mem_append_right _ (List.mem_cons_of_mem _
+              (List.mem_append_right _ (List.mem_cons_of_mem _ hj))))
+  have hX₂ : (⟨τ, X₂⟩ : Sigma α)
+      ∈ xIntro (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
+    mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _
+      (List.mem_append_right _ (List.mem_cons_self ..)))) (by simp)
+  refine sep_of_items (fun jt hjt => ?_) (fun jt hjt p hp => Or.inl ?_) h
+  · obtain ⟨kt, hkt, rfl⟩ := List.mem_map.mp hjt
+    rw [XItem.valVars_substSo]
+    rcases hmem kt hkt with hk | rfl
+    · exact valVars_subset_xValVars hk
+    · simp [XItem.valVars]
+  · obtain ⟨kt, hkt, rfl⟩ := List.mem_map.mp hjt
+    rw [XItem.intro_substSo] at hp
+    rcases hmem kt hkt with hk | rfl
+    · exact mem_xIntro_of_mem hk hp
+    · rw [XItem.intro_solSo, Set.mem_singleton_iff] at hp
+      exact hp ▸ hX₂
+
+/-- **Imitate keeps it**: the values it inserts are the arguments of the one it resolves, and the
+variables it introduces are fresh for the whole system. -/
+theorem sep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    ∀ p ∈ xValVars (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)),
+      p ∉ xIntro (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
+  set Γ : XSystem S α ι := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+    with hΓ
+  have hitX : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Γ := by
+    rw [hΓ]
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  -- the items of the new system: the old ones, the arguments' constraints, and the record
+  have hmem : ∀ jt ∈ Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+      XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂,
+      jt ∈ Γ ∨ (∃ i, jt = XItem.ded (Xs i) (ts i)) ∨
+        jt = XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · rcases List.mem_append.mp hj with hj | hj
+      · exact Or.inl (by rw [hΓ]; exact List.mem_append_left _ hj)
+      · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
+        exact Or.inr (Or.inl ⟨i, rfl⟩)
+    · rcases List.mem_cons.mp hj with rfl | hj
+      · exact Or.inr (Or.inr rfl)
+      · exact Or.inl (by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hj))
+  -- an argument's variables are the resolved value's
+  have hargs : ∀ i, XItem.valVars (XItem.ded (Xs i) (ts i) : XItem S α ι) ⊆ xValVars Γ := by
+    intro i p hp
+    refine valVars_subset_xValVars hitX ?_
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
+    refine Set.mem_iUnion.mpr ⟨j, ?_⟩
+    rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj⟩
+  have hvalΔ : ∀ jt ∈ xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂),
+      XItem.valVars jt ⊆ xValVars Γ := by
+    intro jt hjt
+    obtain ⟨kt, hkt, rfl⟩ := List.mem_map.mp hjt
+    rw [XItem.valVars_substSo]
+    rcases hmem kt hkt with hk | ⟨i, rfl⟩ | rfl
+    · exact valVars_subset_xValVars hk
+    · exact hargs i
+    · simp [XItem.valVars]
+  refine sep_of_items hvalΔ (fun jt hjt p hp => ?_) h
+  obtain ⟨kt, hkt, rfl⟩ := List.mem_map.mp hjt
+  rw [XItem.intro_substSo] at hp
+  rcases hmem kt hkt with hk | ⟨i, rfl⟩ | rfl
+  · exact Or.inl (mem_xIntro_of_mem hk hp)
+  · rw [XItem.intro_ded, Set.mem_singleton_iff] at hp
+    subst hp
+    refine Or.inr fun hc => hXs i ?_
+    exact Set.mem_union_left _ (Set.mem_union_left _ (xValVars_subset_of_items hvalΔ hc))
+  · rw [XItem.intro_solSo, Set.mem_singleton_iff] at hp
+    exact Or.inl (hp ▸ mem_xIntro_of_mem hitX (by simp))
+
+/-- **Project keeps it**: the values it substitutes keep their variables inside the two it unifies,
+which are the system's own, and what it records is a variable the unifier has removed from the
+values for good. -/
+theorem sep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (h : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    ∀ p ∈ xValVars (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ),
+      p ∉ xIntro (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) := by
+  set Γ : XSystem S α ι := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+    with hΓ
+  have hXded : XItem.ded X (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) ∈ Γ := by
+    rw [hΓ]
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  -- the two values the unifier works on are the system's own
+  have htwo : ∀ p ∈ Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ), p ∈ xValVars Γ := by
+    intro p hp
+    rcases Set.mem_union _ _ _ |>.mp hp with hp | hp
+    · rcases hrule with ⟨w, -, hw⟩ | hw
+      · exact Set.mem_biUnion hw hp
+      · exact Set.mem_biUnion hw hp
+    · exact Set.mem_biUnion hXded hp
+  have hmem : ∀ jt ∈ Γ₁ ++ XItem.solSo X M :: Γ₂, jt ∈ Γ ∨ jt = XItem.solSo X M := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · exact Or.inl (by rw [hΓ]; exact List.mem_append_left _ hj)
+    rcases List.mem_cons.mp hj with rfl | hj
+    · exact Or.inr rfl
+    · exact Or.inl (by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hj))
+  -- the values of the substituted system stay inside the old ones' variables
+  have hsub : xValVars (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ⊆ xValVars Γ := by
+    rw [xValVars_xSubstSo]
+    refine xValVars_subset_of_items fun jt hjt => ?_
+    rcases hmem jt hjt with hj | rfl
+    · exact valVars_subset_xValVars hj
+    · simp [XItem.valVars]
+  intro p hp hc
+  have hpΓ : p ∈ xValVars Γ :=
+    mem_of_mem_xValVars_substFo hsupp (fun q hq r hr => htwo r (hμvars q hq r hr)) hsub
+      (fun q hq => htwo q (hxs q hq)) hp
+  -- what the step introduces: the old variables, and the records' own
+  rw [xIntro_append, xIntro_substFo, xIntro_substSo] at hc
+  rcases hc with hc | hc
+  · obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+    rcases hmem jt hjt with hj | rfl
+    · exact h p hpΓ (mem_xIntro_of_mem hj hpjt)
+    · rw [XItem.intro_solSo, Set.mem_singleton_iff] at hpjt
+      exact h p hpΓ (hpjt ▸ mem_xIntro_of_mem hXded (by simp))
+  · -- a record's variable is one the unifier moved, and those are gone from the values
+    obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hjt
+    rw [XItem.intro_solFo, Set.mem_singleton_iff] at hpjt
+    exact not_mem_xValVars_substFo hsupp hμimg (hpjt ▸ hq) hp
+
 
 /-! ## The pre-resolution rules -/
 
@@ -730,7 +924,18 @@ theorem xKindsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l :
     · exact Or.inl ⟨t, hj, fun h => h⟩
     · exact Or.inr ((hblock _ hj).2 υ Y t rfl)
 
+
 /-! ## Along a derivation -/
+
+/-- **A pre-resolution rule keeps §4.1's separation of the kinds**, so the condition the three
+completeness lemmas carry is an invariant of the phase and not a hypothesis of each step. -/
+theorem sep_of_step {Γ Γ' : XSystem S α ι} (hstep : XStep Γ (some Γ'))
+    (h : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) : ∀ p ∈ xValVars Γ', p ∉ xIntro Γ' := by
+  cases hstep with
+  | coalesce hne => exact sep_coalesce h
+  | imitate hf hpub Xs ts hXs hXsnd => exact sep_imitate hXs h
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+    exact sep_project hrule hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars h
 
 /-- **A pre-resolution rule keeps the two kinds disjoint.** -/
 theorem xKindsOk_of_step {Γ Γ' : XSystem S α ι} (hstep : XStep Γ (some Γ')) (h : XKindsOk Γ) :
