@@ -72,9 +72,11 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       Normal R (w.2.subst fun υ y => lv υ y i₀)) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       ((XContext₂Step R Γ Δ ∧
-            ∀ k ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α), ∀ q ∈ xFactsBelow Γ k,
-              (∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) ∧
-                ∀ p ∈ (q.2.1).varFinset, rc' p.1 p.2 = rc p.1 p.2) ∨
+            ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
+              (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+                (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
+              ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
+                rStar Δ rc' lv' (xFactsBelow Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅) ∨
           XMainStep R Γ Δ) ∧
         RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
         MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
@@ -558,7 +560,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       intro i
       rw [hsubl i, huvσ]
       exact Relation.ReflTransGen.single (Step.rule σ hR)
-    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hrcmove, hstable, hmoved⟩ :=
+    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hrcmove, hrcmax, hstable,
+      hmoved⟩ :=
       exists_xSatBy_context (Γf := Γ₁ ++ d.block₂ Ys rp ctx'
           ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (N := ctx'.subst rp) (uv := dsubstH (fun q => dsubst vv (cf q)) ctx')
@@ -744,10 +747,9 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     have hagreef : ∀ k ≤ dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (⟨τ₀, X₀⟩ : Sigma α),
         ∀ q ∈ xFactsBelow (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k,
-          (∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) ∧
-            ∀ p ∈ (q.2.1).varFinset, rc₂ p.1 p.2 = rc p.1 p.2 := by
+          ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2 := by
       intro k hk q hq
-      refine ⟨fun p hp => ?_, fun p hp => ?_⟩
+      refine fun p hp => ?_
       · have hclosed := hstable k (xFrameVars (Γ₁
             ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k)
           fun p' hp' X hitX => by
@@ -759,35 +761,34 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
           ⟨q.1, q.2.1, q.2.2, xRule_of_mem_xFactsStrat hq.1, hq.2, hp⟩
         rw [hclosed p hpv]
         exact hlv₂Γ p (mem_xVars_of_mem_xValVars (xFrameVars_subset_xValVars hpv))
-      · -- and the recipes have not moved either: total stratification puts the variable's own
-        -- arity strictly below the cut, and `hrcmove` confines the move to the designated
-        -- constraint and the arities above it (finding 79)
-        have hlt : dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) p
-            < dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
-              (⟨τ₀, X₀⟩ : Sigma α) :=
-          lt_of_lt_of_le (lt_of_lt_of_le (dedLevel_lt_of_totStrat
-            (xTotStrat_of_mem_xFactsStrat hq.1) hp) hq.2) hk
-        rcases xRule_of_mem_xFactsStrat hq.1 with ⟨w, hw, hit'⟩ | hit'
-        · have hpar : p ∈ xPars (Γ₁
-              ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
-            rw [hw, Term.varFinset_var, Finset.mem_singleton] at hp
-            rw [hp]
-            exact List.mem_map.mpr ⟨_, hit', rfl⟩
-          rw [hrc₂ p hpar, hrc p hpar]
-        · have hps : ∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁
-              ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
-            fun M => not_solSo_of_mem_recipeVars hwf hit' (Finset.mem_coe.mpr hp)
-          have hpvars : p ∈ xVars (Γ₁
-              ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
-            mem_xVars_of_mem_recipeVars hit' (Finset.mem_coe.mpr hp)
-          by_contra hne
-          rcases hrcmove p hps (fun hc => hne (hc.trans (hrc₁Γ p hpvars))) with heq | hgt
-          · rw [heq] at hlt
-            omega
-          · omega
+    -- the block introduces only fresh constraints, so the levels are the old ones
+    have hfrΓ : ∀ jt ∈ d.block₂ (ι := ι) Ys rp ctx', ∀ p : Sigma α,
+        XItem.dedVar jt = some p →
+        p ∉ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+      intro jt hjt p hp
+      rw [Decomp.block₂] at hjt
+      rcases List.mem_append.mp hjt with hj | hj
+      · rcases List.mem_append.mp hj with hj | hj
+        · rw [Decomp.constraints] at hj
+          obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
+          obtain rfl : (⟨q.1, Ys q⟩ : Sigma α) = p := by simpa [XItem.dedVar] using hp
+          exact fun hc => hYnewf q (List.mem_append_left _ hq) (Or.inl (Or.inl
+            (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))))
+        · rw [Decomp.norms] at hj
+          obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
+          exact absurd hp (by simp [XItem.dedVar])
+      · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rp) (ctx'.subst rp) := by
+          simpa using hj
+        exact absurd hp (by simp [XItem.dedVar])
+    have hX₀d : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed (Γ₁
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+      List.mem_map.mpr ⟨_, hit, rfl⟩
     exact ⟨Or.inl ⟨.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
       hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
-      hagreef⟩, hrcokf, hsatf, hltf⟩
+      fun Ψ hΨΓ htoteq ν w hempty => rStar_eq_empty_context₂_of_move d hwf htot hX₀d hΨΓ htoteq
+        hfrΓ hrc hlevel hrc₁Γ hrcmax hrcmove hlv'abs
+        (fun q hq => hagreef _ le_rfl q hq) hempty⟩,
+      hrcokf, hsatf, hltf⟩
   · -- `Context-1`: the step adds the rule that derives the reduct
     have hΓsub : ∀ it ∈ Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂,
         it ∈ Γ₁ ++ d.block₁ Ys rp rp' r ++
@@ -867,7 +868,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       intro i hceq
       rw [hsubl i, congrFun (hlv₂m r hrvars) i] at hceq
       exact (hterm (S.resSort f)).irrefl (hceq ▸ Step.rule σ hR)
-    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hrcmove, hstable, hmoved⟩ :=
+    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hrcmove, hrcmax, hstable,
+      hmoved⟩ :=
       exists_xSatBy_context (Γf := Γ₁ ++ d.block₁ Ys rp rp' r ++
           (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (N := d.ctx.subst rp') (uv := fun _ => r) (pat := l) (tgt := r)

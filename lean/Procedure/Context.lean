@@ -604,6 +604,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       (∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ Γ) →
         rc'' p.1 p.2 ≠ rc p.1 p.2 →
           p = (⟨τ₀, X₀⟩ : Sigma α) ∨ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α) < dedLevel Γ p) ∧
+      (∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ Γ) →
+        maxpar Γ (rc'' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) ∧
       (∀ (k : ℕ) (V : Set (Sigma α)),
         (∀ p ∈ V, ∀ X : α p.1, XItem.ded X (fun _ => Term.var p.2) ∈ Γ →
           (⟨p.1, X⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ ∧ dedLevel Γ (⟨p.1, X⟩ : Sigma α) ≤ k ∧
@@ -774,7 +776,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γf) hwf hsat hRE hres
       hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p) hΓext
   refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', fun p hps hpsub => ?_, fun p hps hne => ?_,
-    fun k V hV p hp => ?_, ?_⟩
+    fun p hps => ?_, fun k V hV p hp => ?_, ?_⟩
   · -- away from what the system resolves and from the recipes the replaced one sits in, the
     -- assignment has not moved
     rw [hrc₂off p.1 p.2 hps]
@@ -783,6 +785,9 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
   · -- and a recipe that *did* move is the designated constraint's or one of larger arity
     rw [hrc₂off p.1 p.2 hps] at hne
     exact harity p hne
+  · -- nor does any of them need more parameters than it did
+    rw [hrc₂off p.1 p.2 hps]
+    exact hmax hmaxN p
   · -- and where the frame below the cut is read it has not moved either: the constraints there
     -- are untouched, and the rules their recipes reach stay below the cut
     refine hstable V (fun q hq X hitX => ⟨rfl, fun z hz => ?_,
@@ -882,6 +887,78 @@ theorem rStar_eq_empty_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt
     (fun q hq => xTotStrat_of_mem_xFactsStrat hq.1)
     (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq.1) hrc hlevel)
   rw [xSubstSo_id]
+
+/-- **And the same read off the step's own data.** The two sets the previous lemma is parametrised
+by are determined by the system: the variables the frame and the carried equations can see are the
+system's own and none of them is resolved (`not_solSo_of_mem_xPars`,
+`not_solSo_of_mem_recipeVars`), and there the recipes have not moved — which is Lemma 4.18's
+movement clause in the arity form finding 79 gives it, the designated constraint's own arity being
+the cut. -/
+theorem rStar_eq_empty_context₂_of_move {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {ν₀ : S.Srt} {l : Term S α ν₀} (d : Decomp l) {ctx' : Term S (Hole S α) ν₀}
+    {rcp : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {Ψ : XSystem S α ι} {rc₁ : Subst S α α}
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+    (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed (Γ₁ ++ Γ₂))
+    (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ₁ ++ Γ₂)
+    (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn (Γ₁ ++ Γ₂) Zs A B)
+    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ Γ₂))
+    (hlevel : ∀ p ∈ xDed (Γ₁ ++ Γ₂),
+      maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2) ≤ dedLevel (Γ₁ ++ Γ₂) p)
+    (hrc₁Γ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₁ p.1 p.2 = rc p.1 p.2)
+    (hmaxpar : ∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)) →
+      maxpar (Γ₁ ++ Γ₂) (rc' p.1 p.2) ≤ maxpar (Γ₁ ++ Γ₂) (rc₁ p.1 p.2))
+    (hmove : ∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)) →
+      rc' p.1 p.2 ≠ rc₁ p.1 p.2 →
+      p = (⟨τ₀, X₀⟩ : Sigma α) ∨
+        dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α) < dedLevel (Γ₁ ++ Γ₂) p)
+    (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ xFactsBelow (Γ₁ ++ Γ₂) (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α)),
+      ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    {υ : S.Srt} {u : Val S α ι υ}
+    (hempty : rStar (Γ₁ ++ Γ₂) rc lv (xFactsStrat (Γ₁ ++ Γ₂)) Ψ u = ∅) :
+    rStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) rc' lv'
+        (xFactsBelow (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+          (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅ := by
+  classical
+  refine rStar_eq_empty_context₂ (V := {p : Sigma α | p ∈ xVars (Γ₁ ++ Γ₂) ∧
+      ∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)}) d hwf htot hΨΓ htoteq hfr hrc hlevel
+    ?_ hlv' hagree ?_ ?_ ?_ hempty
+  · -- the parameters the equations need, read at either assignment
+    intro p hp
+    rw [← hrc₁Γ p hp.1]
+    exact hmaxpar p hp.2
+  · -- the recipes have not moved below the cut
+    intro p hp hdl
+    by_contra hne
+    rcases hmove p hp.2 (fun hc => hne (hc.trans (hrc₁Γ p hp.1))) with heq | hgt
+    · rw [heq] at hdl
+      exact absurd (hdl hX₀) (by omega)
+    · have hpd : p ∈ xDed (Γ₁ ++ Γ₂) := by
+        by_contra hc
+        rw [dedLevel_eq_zero_of_not_mem hc] at hgt
+        omega
+      exact absurd (hdl hpd) (by omega)
+  · -- the frame's recipes name the system's own variables, none of them resolved
+    intro q hq p hp
+    rcases xRule_of_mem_xFactsStrat hq.1 with ⟨w, hw, hit'⟩ | hit'
+    · rw [hw, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp
+      have hpar : p ∈ xPars (Γ₁ ++ Γ₂) := by
+        rw [hp]
+        exact List.mem_map.mpr ⟨_, hit', rfl⟩
+      exact ⟨mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xPars_subset_xBound _ hpar)), fun M => not_solSo_of_mem_xPars hwf hpar⟩
+    · exact ⟨mem_xVars_of_mem_recipeVars hit' hp, fun M =>
+        not_solSo_of_mem_recipeVars hwf hit' hp⟩
+  · -- and so do the equations the phase carries
+    intro Zs υ' A B hmem
+    exact ⟨fun p hp => ⟨mem_xVars_of_mem_recipeVars (hΨΓ _ hmem) (Or.inl hp),
+        fun M => not_solSo_of_mem_recipeVars hwf (hΨΓ _ hmem) (Or.inl hp)⟩,
+      fun p hp => ⟨mem_xVars_of_mem_recipeVars (hΨΓ _ hmem) (Or.inr hp),
+        fun M => not_solSo_of_mem_recipeVars hwf (hΨΓ _ hmem) (Or.inr hp)⟩⟩
 
 end Below
 
