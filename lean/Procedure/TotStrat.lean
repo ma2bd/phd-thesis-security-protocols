@@ -1126,6 +1126,29 @@ theorem xRecipeOpen_of_used {E R : Rules S α} {rc : Subst S α α}
         (xTotStrat_of_xRule htot hrule) hmaxpar⟩
   exact ⟨hleg, subset_xCovered_of_xRuleOk hwf (xRuleOk_of_xRule hstrat hrule) hleg.2 hmaxpar⟩
 
+/-- **And so is every rule the constraint's derivation, read as a public context, stands over.** The
+context being over the rules' own recipes, each of those sits inside the constraint's recipe, which
+is the one hypothesis `xRecipeOpen_of_used` needs. This is what `exists_hole_data` and the two
+`Context` rules ask of the matched rules. -/
+theorem xRecipeOpen_of_pub_ctx {E R : Rules S α} {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {t₀ : Val S α ι τ₀} (hwf : XSysWF (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (htot : XTotStratSys (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    {C : Term S α τ₀} {rcp : Subst S α α} {vv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hCrec : (C.subst rcp).subst rc = rc τ₀ X₀)
+    (hrules : ∀ p ∈ C.varFinset,
+      XRule (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (rcp p.1 p.2) (vv p.1 p.2))
+    {p : Sigma α} (hp : p ∈ C.varFinset) :
+    XRecipeOpen Γ₁ (rcp p.1 p.2) ∧ Val.vars (vv p.1 p.2) ⊆ xCovered Γ₁ := by
+  refine xRecipeOpen_of_used hwf hstrat htot hrc hsat (hrules p hp) ?_
+  have h2 : (⟨p.1, rcp p.1 p.2⟩ : (ν : S.Srt) × Term S α ν) ∈ (C.subst rcp).subterms :=
+    mem_subterms_of_mem_varFinset hp
+  rw [← hCrec]
+  exact Term.mem_subterms_subst rc h2
+
 end Ded
 
 /-! ## The rule a `Context-1` step derives
