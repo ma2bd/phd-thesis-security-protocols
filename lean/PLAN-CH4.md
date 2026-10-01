@@ -1935,14 +1935,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    reduced and not merely reducible. `xSatBy_block₁`/`₂` then glue the block's conditions to the old
    items' through `XSatBy.of_runs_insert`.
 
-   What is left of the wiring is the *choice* of the two assignments the chain starts from, and it is
-   one statement each: the recipe assignment extended at the `Yᵢ` by the holes' contexts read over
-   the rules' recipes (`rc (Yᵢ) = (cᵢ[rcp]) rc`, legal at the insertion point because the matched
-   rules are, and invisible to the old system by `XSatBy.congr_rc`), and the value assignment
-   extended at the rewrite rule's own variables by the matcher (`lv₁ ν z = fun _ => σ ν z`, which is
-   what identifies `isubst lv₁ (fun _ => q.2)` with `(q.2)σ` and so lets both of the block's
-   conditions be read at it). With those two, `exists_context_data` → `exists_ctxHole` →
-   `exists_xSatBy_context` → `xSatBy_block₁` → `comp_context₁` is a chain of applications.
+   The two assignments the chain starts from are named too: the recipe assignment extended at the
+   `Yᵢ` by the holes' contexts read over the rules' recipes (`exists_rc_match` — what it puts there
+   is already closed under it, the contexts being over the *rules'* variables, which is the form a
+   fresh constraint's condition is read in), and the value assignment extended at the rewrite rule's
+   own variables by the matcher (`exists_lv_match` — `lv₁ ν z = fun _ => σ ν z`, which identifies
+   `isubst lv₁ (fun _ => q.2)` with `(q.2)σ` and so lets both of the block's conditions be read at
+   it, while leaving the old system untouched by §4.1's renaming convention). What is left for case
+   3(b) is the chain of applications itself: `exists_context_data` → `exists_rc_match`,
+   `exists_lv_match` → `exists_ctxHole` → `exists_xSatBy_context` → `xSatBy_block₁` →
+   `comp_context₁`, with the premises of each read off the one before.
 
 ## Plan for the rest, and what the encoding should let us cut
 
