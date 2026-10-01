@@ -357,7 +357,7 @@ theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt,
       ¬ XResolved E R Γ₀ →
       ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
         (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ XPhaseOk Δ rc₁ ∧
-          (∃ P : SVal S α ι → Prop, SubClosed i₀ P ∧ XPreData P Δ rc₁ lv₁) ∧ RcOk rc₁ Δ ∧
+          (∃ P : SVal S α ι → Prop, SubClosed i₀ P ∧ XPreRun P Δ rc₁ lv₁) ∧ RcOk rc₁ Δ ∧
           XSatBy E R false rc₁ lv₁ Δ ∧
           (MeasLt R (measOf R rc₁ lv₁ Δ) (measOf R rc₀ lv₀ Γ₀) ∨
             MultiLt R (tMulti R lv₁ Δ) (tMulti R lv₀ Γ₀)))
@@ -367,11 +367,12 @@ theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt,
       XStdStar R Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ := by
   refine exists_resolved_of_main_of_step
     (Inv := fun Θ rc₀ _ => XPhaseOk Θ rc₀)
-    (Data := fun Θ rc₀ lv₀ => ∃ P : SVal S α ι → Prop, SubClosed i₀ P ∧ XPreData P Θ rc₀ lv₀)
+    (Data := fun Θ rc₀ lv₀ => ∃ P : SVal S α ι → Prop, SubClosed i₀ P ∧ XPreRun P Θ rc₀ lv₀)
     hsub hmain (fun lv₀ Δ rc₁ hinvΔ hdataΔ hrcΔ hsatΔ => ?_) hinv hpre hrc hsat
   obtain ⟨P, hP, hdata⟩ := hdataΔ
   obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, -, hle, -, ht⟩ :=
-    exists_prioResolved_seq_of_preData i₀ hP Δ rc₁ hinvΔ hrcΔ hsatΔ hdata
+    exists_prioResolved_seq_of_preData i₀ hP Δ rc₁ hinvΔ.toXPhaseOkBut hrcΔ hsatΔ hdata
+      (fun _ hrun' _ => xTotStratEqns_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.toteqn)
   exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, hle, ht⟩
 
 end Prio

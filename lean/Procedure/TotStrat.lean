@@ -604,6 +604,15 @@ theorem xTotStratEqns_of_step [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat �
     ((XPreStar.refl Γ).tail hstep) (xTotStratEqnsBut_of_eqns h)
   exact xTotStratEqns_of_none (by simpa using h₁)
 
+/-- **And a whole run of them**, which is what the pre-resolution phase of a case that records no
+equation needs at its end: Proposition 4.29 held when the phase opened, so it holds when it
+closes. -/
+theorem xTotStratEqns_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrun : XPreStar Γ Γ') (h : XTotStratEqns Γ) : XTotStratEqns Γ' := by
+  obtain ⟨ρ, μ, -, -, -, -, h₁⟩ := xTotStratEqnsBut_of_preStar (e := none) hwf hstrat hrun
+    (xTotStratEqnsBut_of_eqns h)
+  exact xTotStratEqns_of_none (by simpa using h₁)
+
 end Keeps
 
 /-! ## The rules that substitute no recipe
