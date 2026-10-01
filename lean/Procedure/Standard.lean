@@ -59,6 +59,20 @@ theorem not_mem_subterms_of_isProperSubterm {τ τ' : S.Srt} {a : Term S α τ} 
   have h2 : a.size < b.size := Term.size_lt_of_isProperSubterm h
   omega
 
+/-- **The two comparisons Lemma 4.18 asks of a replacement.** When every variable of the offered
+recipe has its image a *proper* subterm of the recipe the step replaces, no image holds that recipe
+— the occurs-check — and the offered recipe, read through the assignment, names a subset of its
+variables, so it needs no parameter the replaced one does not. -/
+theorem not_mem_subterms_and_subset_of_isProperSubterm [DecidableEq (Sigma α)] {τ υ : S.Srt}
+    {u : Term S α υ} {N : Term S α τ} {rc : Subst S α α}
+    (h : ∀ p ∈ N.varFinset, IsProperSubterm (rc p.1 p.2) u) :
+    (∀ p ∈ N.varFinset, (⟨υ, u⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc p.1 p.2).subterms) ∧
+      (N.subst rc).varFinset ⊆ u.varFinset := by
+  refine ⟨fun p hp => not_mem_subterms_of_isProperSubterm (h p hp), fun q hq => ?_⟩
+  rw [Term.varFinset_subst, Finset.mem_biUnion] at hq
+  obtain ⟨p, hp, hq⟩ := hq
+  exact Term.varFinset_subset_of_mem_subterms (mem_subterms_of_isProperSubterm (h p hp)) hq
+
 /-- **A variable of a term is a node of it**: the term itself when it is that variable, and a proper
 subterm of it otherwise. -/
 theorem subOrSelf_var_of_mem_varFinset [DecidableEq (Sigma α)] :
