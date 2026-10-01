@@ -48,6 +48,17 @@ theorem subset_xCovered_of_mem {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
     (h : XItem.ded X t ∈ Γ) : Val.vars t ⊆ xCovered Γ :=
   fun _ hp => Set.mem_biUnion h hp
 
+/-- **A constraint that asks for a variable covers it** — as soon as there is an index at all, which
+any variable of any value hands over. This is the side condition Lemma 4.20's ranking is read
+through: it only ever ranks the variables the system already covers. -/
+theorem mem_xCovered_of_ded_var {τ : S.Srt} {X y : α τ}
+    (h : XItem.ded X (fun _ => Term.var y : Val S α ι τ) ∈ Γ) {υ : S.Srt} {w : Val S α ι υ}
+    {x : Sigma α} (hx : x ∈ Val.vars w) : (⟨τ, y⟩ : Sigma α) ∈ xCovered Γ := by
+  obtain ⟨i, -⟩ := Set.mem_iUnion.mp hx
+  refine subset_xCovered_of_mem h (Set.mem_iUnion.mpr ⟨i, ?_⟩)
+  rw [Finset.mem_coe, Term.varFinset_var]
+  exact Finset.mem_singleton_self _
+
 end Covered
 
 section Positions

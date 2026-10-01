@@ -45,6 +45,19 @@ def XRuleOk (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α
     ∀ x ∈ Val.vars t, ∃ p, XCovers Γ p x ∧
       (p ∈ M.varFinset ∨ dedLevel Γ p < maxpar Γ M)
 
+/-- **The same condition, read only at the variables the system already covers.** This is all
+Lemma 4.20's ranking ever looks at — the clause it feeds quantifies over the variables a constraint
+of the system asks for — and it is what the rule a `Context` step *adds* satisfies **before** the
+unifier has run: that rule's value is the rewrite rule's own right-hand side, whose variables are
+fresh for the system, so the condition on them is vacuous (finding 60). -/
+def XRuleOkOn (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
+  (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
+    ∀ x ∈ Val.vars t, x ∈ xCovered Γ → ∃ p, XCovers Γ p x ∧
+      (p ∈ M.varFinset ∨ dedLevel Γ p < maxpar Γ M)
+
+theorem XRuleOk.on {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XRuleOk Γ M t) : XRuleOkOn Γ M t := ⟨h.1, fun x hx _ => h.2 x hx⟩
+
 /-- The condition read on an item: the environment rules are the `pub` and `know` items, the recipe
 of a `pub` item being the parameter it publishes. -/
 def XItem.StratOk (Γ : XSystem S α ι) : XItem S α ι → Prop

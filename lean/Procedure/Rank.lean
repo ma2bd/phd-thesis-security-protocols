@@ -33,19 +33,19 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
 /-- **Lemma 4.20's second half.** -/
 theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (hstrat : ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν), XRule Γf M t → XRuleOk Γ M t)
+    (hstrat : ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν), XRule Γf M t → XRuleOkOn Γ M t)
     {τ υ : S.Srt} {P : Term S α τ} {w : Val S α ι υ}
     (hused : ∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
       q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γf ∧ x ∈ Val.vars q.2.2 ∧
         (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms) :
-    ∀ x ∈ Val.vars w, ∃ p : Sigma α, XCovers Γ p x ∧
+    ∀ x ∈ Val.vars w, x ∈ xCovered Γ → ∃ p : Sigma α, XCovers Γ p x ∧
       (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
         (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
-  intro x hx
+  intro x hx hxcov
   obtain ⟨q, hq, hxq, hsub⟩ := hused x hx
   -- the rule the derivation used is an item of the system, and stratification covers the variable
   obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hq
-  have hrule : XRuleOk Γ q.2.1 q.2.2 := by
+  have hrule : XRuleOkOn Γ q.2.1 q.2.2 := by
     cases it with
     | @pub τ' w' u =>
       have hf : some (⟨τ', (Term.var w', Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι)
@@ -60,7 +60,7 @@ theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcO
       subst hf
       exact hstrat _ _ _ (Or.inr hit)
     | _ => exact absurd hfact (by simp [XItem.fact])
-  obtain ⟨p, hcov, hp⟩ := hrule.2 x hxq
+  obtain ⟨p, hcov, hp⟩ := hrule.2 x hxq hxcov
   refine ⟨p, hcov, ?_⟩
   -- the rule's recipe needs no more parameters than the recipe the derivation builds
   have hmaxsub : maxpar Γ ((q.2.1).subst rc) ≤ maxpar Γ P := maxpar_le_of_mem_subterms hsub
@@ -90,12 +90,12 @@ theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc :
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} (h : XDed (xFacts rc lv Γ) P v) :
     ∃ w : Val S α ι τ, Val.isubst lv w = v ∧
-      ∀ x ∈ Val.vars w, ∃ p : Sigma α, XCovers Γ p x ∧
+      ∀ x ∈ Val.vars w, x ∈ xCovered Γ → ∃ p : Sigma α, XCovers Γ p x ∧
         (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
           (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
   obtain ⟨w, hw, hused⟩ := exists_symb_of_xDed hrc h
   exact ⟨w, hw, covering_lt_of_uses hwf hrc hlevel
-    (fun ν M t hrule => xRuleOk_of_xRule hstrat hrule) hused⟩
+    (fun ν M t hrule => (xRuleOk_of_xRule hstrat hrule).on) hused⟩
 
 end Rank
 
@@ -164,7 +164,7 @@ theorem exists_val_lt_of_ded [Kinds S] {E R : Rules S α} {rc : Subst S α α}
   refine ⟨w, ?_, fun υ Y y hitY hy => ?_⟩
   · rw [hw]
     rfl
-  · obtain ⟨p, hcovp, hlt⟩ := hcov ⟨υ, y⟩ hy
+  · obtain ⟨p, hcovp, hlt⟩ := hcov ⟨υ, y⟩ hy (mem_xCovered_of_ded_var hitY hy)
     obtain rfl : p = (⟨υ, Y⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitY hcovp
     rcases hlt with hlt | ⟨hle, hsub⟩
     · exact Or.inl hlt

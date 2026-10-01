@@ -631,7 +631,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       · rw [hw]
         exact hredv i
       · obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwff hrcf' hlevelf
-          (fun ν M t hrule => xRuleOk_of_xRule hstratf hrule) hused z hz
+          (fun ν M t hrule => (xRuleOk_of_xRule hstratf hrule).on) hused z hz
+          (mem_xCovered_of_ded_var (hΓsub _ hitY) hz)
         obtain rfl : p = (⟨z.1, Y⟩ : Sigma α) :=
           eq_of_xCovers_of_preResolved hresf (hΓsub _ hitY) hcovp
         rw [maxpar_congr_levels hlev, maxpar_congr_levels hlev] at hlt
@@ -1084,8 +1085,9 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
           exact Term.mem_subterms_subst rc (mem_subterms_of_mem_varFinset hpC)
       obtain ⟨q, hcovq, hlt⟩ :=
         covering_lt_of_uses (P := rc τ₀ X₀) (w := vv p.1 p.2) hwf hrc hlevel
-          (fun ν M t hrule => xRuleOk_of_xRule hstrat hrule) hused z
+          (fun ν M t hrule => (xRuleOk_of_xRule hstrat hrule).on) hused z
         (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hzp⟩)
+        (mem_xCovered_of_ded_var hitY (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hzp⟩))
       obtain rfl : q = (⟨z.1, Y⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitY hcovq
       rcases hlt with hlt | ⟨hle, hps⟩
       · exact Or.inl hlt

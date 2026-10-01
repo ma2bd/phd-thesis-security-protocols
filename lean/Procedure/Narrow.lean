@@ -320,7 +320,8 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
       · -- Lemma 4.20's second half, at the variables the value is built from
         intro z hz Y hitY
         obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hrc hlevel
-          (fun ν M t hrule => xRuleOk_of_xRule hstrat hrule) hused z hz
+          (fun ν M t hrule => (xRuleOk_of_xRule hstrat hrule).on) hused z hz
+          (mem_xCovered_of_ded_var hitY hz)
         obtain rfl : p = (⟨z.1, Y⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitY hcovp
         rcases hlt with hlt | ⟨hle, hps⟩
         · exact Or.inl hlt
