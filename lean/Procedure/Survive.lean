@@ -577,6 +577,38 @@ theorem XSatBy.context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : T
     XSatBy E R weak rc' lv (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
   XSatBy.insert_block_substFo xs hagree hlv hμ (xRunsFrom_block₂ hys hls) hsat
 
+/-! ### The two halves, read in the system the step builds
+
+`XSatBy.context₁`/`₂` above read the old items' conditions in the *old* system and transfer them.
+That is not available to `Context-1`, whose designated constraint is met only through the rule the
+step adds (finding 59), so the old items' conditions are read in the new system from the start —
+which is what `exists_xSatBy_context` returns. Gluing them to the block's own conditions is then the
+definition unfolded: `XSatBy.of_runs_insert`. -/
+
+/-- **The system a `Context-1` step builds is satisfied**, the old items' conditions being read
+there and the block's two own conditions holding. -/
+theorem xSatBy_block₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    (hold : XRunsFrom E R weak rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) [] (Γ₁ ++ Γ₂))
+    (hys : ∀ q ∈ d.ys, XItemOk E R weak rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
+      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+    (hls : ∀ q ∈ d.ls, XItemOk E R weak rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
+      (XItem.norm (fun _ => q.2) : XItem S α ι)) :
+    XSatBy E R weak rc lv (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) :=
+  XSatBy.of_runs_insert hold (xRunsFrom_block₁ hys hls)
+
+/-- **And so is the one a `Context-2` step builds.** -/
+theorem xSatBy_block₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀}
+    (hold : XRunsFrom E R weak rc lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) [] (Γ₁ ++ Γ₂))
+    (hys : ∀ q ∈ d.ys, XItemOk E R weak rc lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
+      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
+    (hls : ∀ q ∈ d.ls, XItemOk E R weak rc lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
+      (XItem.norm (fun _ => q.2) : XItem S α ι)) :
+    XSatBy E R weak rc lv (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) :=
+  XSatBy.of_runs_insert hold (xRunsFrom_block₂ hys hls)
+
 end Survive
 
 end Procedure

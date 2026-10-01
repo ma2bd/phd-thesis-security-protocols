@@ -1154,6 +1154,18 @@ theorem xItemOk_ded_hole {Γf Γ₁ : XSystem S α ι} {rc' : Subst S α α}
   rw [isubst_var, ← hval, hrcY]
   exact xDed_pub_ctx_of_xRules hc hrules rc' lv' hrc'
 
+/-- **And so does a normalisation condition of the block.** The matched subterm is reduced where the
+step reads it, and the reduction the step spends leaves it there. -/
+theorem xItemOk_norm_hole {Γf Γ₁ : XSystem S α ι} {rc' : Subst S α α}
+    {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {υ : S.Srt} {m : Term S α υ}
+    (hred : ∀ p ∈ Val.vars (fun _ => m : Val S α ι υ), ∀ i : ι,
+      Relation.ReflTransGen (Step R) (lv p.1 p.2 i) (lv' p.1 p.2 i))
+    (hnorm : ∀ i : ι, Normal R (Val.isubst lv (fun _ => m : Val S α ι υ) i)) :
+    XItemOk E R false rc' lv' Γf Γ₁ (XItem.norm (fun _ => m) : XItem S α ι) := by
+  change ∀ i : ι, Normal R (Val.isubst lv' (fun _ => m : Val S α ι υ) i)
+  rw [isubst_eq_of_normal hred hnorm]
+  exact hnorm
+
 /-- **What a proper decomposition's holes are matched to is reduced.** The context being proper,
 every hole sits strictly below its root, so what the hole becomes is a *proper* subterm of the
 redex — hence a subterm of one of its arguments, which the depth-maximal position was chosen to have
