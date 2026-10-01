@@ -905,10 +905,14 @@ theorem XPhaseOk.sigma {Γ : XSystem S α ι} {rc : Subst S α α} (h : XPhaseOk
 it reads becomes an equation, so the levels do not move (`xLevelsOk_discard`), no value appears, and
 the equation it records binds nothing — `SoAvoids θ []` holding of any assignment. -/
 theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} {rc : Subst S α α} (h : XPhaseOk (Γ₁ ++ XItem.know M t :: Γ₂) rc)
+    {t : Val S α ι τ} {rc rc' : Subst S α α} (h : XPhaseOk (Γ₁ ++ XItem.know M t :: Γ₂) rc)
     (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
-    (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
-    XPhaseOk (Γ₁ ++ XItem.eqn [] N M :: Γ₂) rc := by
+    (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M)
+    (hmaxpar : ∀ p : Sigma α, maxpar (Γ₁ ++ XItem.eqn [] N M :: Γ₂) (rc' p.1 p.2)
+      ≤ maxpar (Γ₁ ++ XItem.eqn [] N M :: Γ₂) (rc p.1 p.2))
+    (havoid' : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M t :: Γ₂) → SoAvoids rc' Zs) :
+    XPhaseOk (Γ₁ ++ XItem.eqn [] N M :: Γ₂) rc' := by
   have hwf' : XSysWF (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := h.wf.discard hN
   refine ⟨hwf', h.strat.discard, xTotStratSys_discard h.wf hwf' h.tot,
     xTotStratEqns_discard h.wf hwf' hprec h.tot h.toteqn, ?_, xNpsOk_discard h.nps,
@@ -936,17 +940,18 @@ theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
     have hpold : p ∈ xDed (Γ₁ ++ XItem.know (ι := ι) M t :: Γ₂) := by
       rw [xDed_eq_of_dedVar_none (it := XItem.know (ι := ι) M t) rfl Γ₁ Γ₂]
       rwa [xDed_eq_of_dedVar_none (it := XItem.eqn (ι := ι) [] N M) rfl Γ₁ Γ₂] at hp
+    refine le_trans (hmaxpar p) ?_
     rw [maxpar_congr_levels (xLevelsOk_discard (ι := ι) (M := M) (N := N) (t := t)), hdedlev]
     exact h.levels p hpold
   · -- and the equation it records binds nothing
     intro Zs υ A B hmem
     rcases List.mem_append.mp hmem with hj | hj
-    · exact h.avoids Zs υ A B (List.mem_append_left _ hj)
+    · exact havoid' Zs υ A B (List.mem_append_left _ hj)
     · rcases List.mem_cons.mp hj with heq | hj
       · obtain ⟨rfl, hZs, -, -⟩ := XItem.eqn.injEq .. ▸ heq
         subst hZs
         exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
-      · exact h.avoids Zs υ A B (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
+      · exact havoid' Zs υ A B (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
 
 variable [Nonempty ι]
 
@@ -963,6 +968,41 @@ theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
     xValsOk_of_step h.vals (XTrans.pre (R := (∅ : Rules S α)) hstep), hlevels, havoids⟩
 
 end Invariant
+
+section PrioStep
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A rule whose value is a variable is one `Discard` removes**, keeping the solution and the
+measure: the data of `exists_discard_data` is what `comp_discard` reads, and the invariant travels
+by `XPhaseOk.discard`. With the dispatch of the three pre-resolution rules this is the whole
+priority phase's step (finding 68). -/
+theorem exists_prio_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {M₀ : Term S α τ₀} {x₀ : α τ₀}
+    (hdec : Γ = Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
+    (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XPrioStep Γ Δ ∧ XPhaseOk Δ rc' ∧ RcOk rc' Δ ∧
+      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv := by
+  obtain ⟨X, hX, hN, hprec, hM₀⟩ := exists_discard_data hdec hinv.wf hinv.strat hpre
+  subst hdec
+  -- the construction asks for one fresh variable
+  obtain ⟨X₀, hX₀⟩ := exists_fresh_sigma
+    (xVars_finite (Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)) τ₀
+  -- and the constraint is the fact the step reads
+  have hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) (Term.var X : Term S α τ₀)
+      (fun _ => Term.var x₀ : Val S α ι τ₀) :=
+    .fact (mem_xFactsSyn_iff.mpr (Or.inr (Or.inr ⟨X, rfl, List.mem_append_left _ hX⟩)))
+  obtain ⟨-, rc', hrc', hsat', hle, hr, hmaxpar, havoid'⟩ :=
+    comp_discard (X₀ := X₀) hinv.wf hinv.strat hrc hX₀ hN hprec hM₀ hded hinv.avoids
+      (rFinite_all i₀ _ rc lv) (fun rc'' => rFinite_all i₀ _ rc'' lv) hsat
+  exact ⟨_, rc', .discard hded hN hprec, hinv.discard hded hN hprec hmaxpar havoid', hrc',
+    hsat', hle, hr⟩
+
+end PrioStep
 
 section Phase
 

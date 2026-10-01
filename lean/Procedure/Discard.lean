@@ -1002,7 +1002,12 @@ theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : T
         MeasLe R (measOf R rc' lv (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂))
           (measOf R rc lv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) ∧
         rFun (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv
-          ≤ rFun (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv := by
+          ≤ rFun (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv ∧
+        (∀ p : Sigma α, maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc' p.1 p.2)
+          ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc p.1 p.2)) ∧
+        ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+          (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+            SoAvoids rc' Zs := by
   refine ⟨.discard hded hN hprec, ?_⟩
   obtain ⟨rc', hrcok', hsat', hEqv, hmax, hchange, hclosed, havoid'⟩ :=
     exists_xSatBy_discard hwf hstrat hrc hX₀ hN hprec hM₀ hded hsat
@@ -1055,7 +1060,8 @@ theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : T
     rFun_le_discard' hfin (hfin' rc')
       (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq)
       (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
-      hrc hparsrc' hwfrc hwfrc' hNM hEqv hmaxΓ hchange⟩
+      hrc hparsrc' hwfrc hwfrc' hNM hEqv hmaxΓ hchange,
+    hmax, fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩
 
 end Meas
 
