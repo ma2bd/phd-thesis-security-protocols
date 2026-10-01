@@ -596,6 +596,14 @@ theorem xTotStratEqnsBut_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XS
     rw [← heq]
     exact htot''
 
+/-- **So one pre-resolution step keeps the equations totally stratified**, which is the form the
+pre-resolution phase's invariant asks for: a step is a run of length one. -/
+theorem xTotStratEqns_of_step [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hstep : XStep Γ (some Γ')) (h : XTotStratEqns Γ) : XTotStratEqns Γ' := by
+  obtain ⟨ρ, μ, -, -, -, -, h₁⟩ := xTotStratEqnsBut_of_preStar (e := none) hwf hstrat
+    ((XPreStar.refl Γ).tail hstep) (xTotStratEqnsBut_of_eqns h)
+  exact xTotStratEqns_of_none (by simpa using h₁)
+
 end Keeps
 
 /-! ## The rules that substitute no recipe

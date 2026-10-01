@@ -2154,6 +2154,42 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    phase (`exists_preResolved_of_steps`) threads that inequality beside the measure, where the
    thesis threads `Rfun* ⊆ Rfun*`.
 
+   **The localisation is done** (`exists_eqns_of_rSet_empty_on`, and the four `Coalesce`
+   signatures): the hypothesis is now a property `P` of closed values, closed under taking an
+   argument, with the induction asking it only at the value the two derivations compute. The two
+   readings the two cases need are both available (`exists_pre_step_of_rSet_empty`,
+   `exists_pre_step_of_rSet_empty_below`), and the dispatch asks for the property only on
+   `nps(Σ)` — where `Coalesce` can fire — rather than everywhere.
+
+   **And both conditions of the first case are self-propagating** (`exists_pre_step_below`), which
+   is the part that was not obvious: the emptiness travels because the third component's inequality
+   is *pointwise* (`rSet_eq_empty_of_rFun_le`), and the bound travels because Lemma 4.15(i)'s
+   transfer moves it (`isProperSubterm_isubst_of_valsIn`) — for which the dispatch now returns the
+   step's own unifier together with the fact that the assignment absorbs it, the two things
+   `xNps_of_pre` leaves existential. What case 1 still needs is its *first* step: at the system
+   `Relate` has just produced, the bound is not yet strict (the only value not pre-resolved is the
+   one it published), and strictness appears after one step — the thesis' "le premier pas est le
+   lemme 4.15(ii), le reste 4.15(i)". `xNps_strict_of_single` is that first step, and what it does
+   not say is that the assignment absorbs the unifier *it* chose; reading it semantically is what
+   remains.
+
+65. **What the progression lemma's `Inv` has to contain, and how much of it is free.** Assembling
+   `lem:comp_prio` (`exists_phase_of_main_of_step`) left an abstract invariant, and the dispatch
+   fixes its contents: the system's well-formedness, stratification, total stratification of the
+   rules and of the equations, §4.1's separation of the kinds (`hsep`), the assignment's arity bound
+   (`hwfrc`) and its avoidance of the equations' bound variables (`havoid`). Of those, four are
+   already known to travel along a pre-resolution step — `xSysWF_of_step`, `xStrat_of_step`,
+   `xTotStratSys_of_step` and (new) `xTotStratEqns_of_step`, a run of length one through
+   `xTotStratEqnsBut_of_preStar` — and two conditions that *looked* like invariants are not
+   conditions at all: the equations' free variables being parameters or constraint variables is
+   well-formedness read at the item (`mem_pars_or_ded_of_mem_eqn`), and the same for an environment
+   rule's recipe (`varFinset_subset_of_mem_xFactsStrat`, which was already there). So what is left
+   to discharge is three conditions on the *solution*, not on the system — and that is the right
+   place for them: they are what the thesis never states, because its `θ, λ ⊨ Σ` is a solution of a
+   reachable system and ours is any pair.
+
+
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
