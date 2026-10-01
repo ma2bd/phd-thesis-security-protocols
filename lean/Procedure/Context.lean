@@ -1297,6 +1297,88 @@ theorem Decomp.normal_subst_of_mem_pars {R : Rules S α} {τ₀ : S.Srt}
 
 end Matched
 
+/-! ### The unifier the step takes
+
+The two rules unify the matched subterms with the matched rules' values — one first-order equation
+per hole holding an `lᵢ`, which is what §2.2's algorithm runs on — and the premises they read off it
+are its absorption of the moved assignment, its support, and the two conditions on its images that
+the records `xSysWF_context` inserts ask for. The second of those needs nothing of the unifier: its
+images' variables are the problem's own, and the problem is over the matched subterms' and the
+matched rules' values' variables, which the step's freshness premises keep out of what the system
+introduces. -/
+
+section Unifier
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Nonempty ι]
+
+/-- **The unifier a `Context` step takes**, with the premises the two rules read off it. -/
+theorem exists_unifier_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (heq : ∀ q ∈ d.ls, Val.isubst lv (tv q.1 q.2) = Val.isubst lv (fun _ => q.2))
+    (hintro : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)),
+      p ∉ xIntro (Γ₁ ++ Γ₂)) :
+    ∃ (μ : Subst S α α) (xs : List (Sigma α)),
+      (∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)) ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂)) ∧
+      (∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
+        ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) ∧
+      ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+        (∀ q ∈ d.ls, Val.isubst lv₂ (tv q.1 q.2) = Val.isubst lv₂ (fun _ => q.2)) →
+          compFo μ lv₂ = lv₂ := by
+  classical
+  -- one equation per hole holding an `lᵢ`
+  set es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ) :=
+    d.ls.map (fun q => ⟨q.1, tv q.1 q.2, fun _ => q.2⟩) with hes
+  have hmemes : ∀ e ∈ es, ∃ q ∈ d.ls,
+      (⟨q.1, tv q.1 q.2, fun _ => q.2⟩ : (τ : S.Srt) × Val S α ι τ × Val S α ι τ) = e := by
+    intro e he
+    rw [hes] at he
+    exact List.mem_map.mp he
+  have hesmem : ∀ q ∈ d.ls,
+      (⟨q.1, tv q.1 q.2, fun _ => q.2⟩ : (τ : S.Srt) × Val S α ι τ × Val S α ι τ) ∈ es :=
+    fun q hq => by rw [hes]; exact List.mem_map.mpr ⟨q, hq, rfl⟩
+  -- the variables of one equation are the matched rule's value's and the subterm's
+  have hvarse : ∀ q : Sigma (Hole S α),
+      Val.vars (tv q.1 q.2) ∪ Val.vars (fun _ => q.2 : Val S α ι q.1)
+        = Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)) := by
+    intro q
+    rw [vars_eq_varFinset (fun _ => q.2 : Val S α ι q.1) (Classical.arbitrary ι)]
+  obtain ⟨μ, xs, hunif, hsupp, hxs, hxsnd, himg, hμvars, habs⟩ :=
+    exists_unifier_of_isubst_eqs (lv := lv) es fun e he => by
+      obtain ⟨q, hq, rfl⟩ := hmemes e he
+      exact heq q hq
+  have hxs' : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)) := by
+    intro p hp
+    obtain ⟨e, he, hpe⟩ := hxs p hp
+    obtain ⟨q, hq, rfl⟩ := hmemes e he
+    exact ⟨q, hq, (hvarse q) ▸ hpe⟩
+  have hμvars' : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset, ∃ q ∈ d.ls,
+      r' ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)) := by
+    intro p hp r' hr'
+    obtain ⟨e, he, hre⟩ := hμvars p hp r' hr'
+    obtain ⟨q, hq, rfl⟩ := hmemes e he
+    exact ⟨q, hq, (hvarse q) ▸ hre⟩
+  refine ⟨μ, xs, fun q hq => hunif _ (hesmem q hq), hsupp, hxs', hxsnd, ?_, ?_, ?_, ?_⟩
+  · intro p hp
+    obtain ⟨q, hq, hpq⟩ := hxs' p hp
+    exact hintro q hq p hpq
+  · intro p hp q hq
+    refine ⟨himg p hp q hq, fun hc => ?_⟩
+    obtain ⟨q', hq', hqq⟩ := hμvars' p hp q hq
+    exact hintro q' hq' q hqq (xSolved_subset_xIntro _ hc)
+  · exact hμvars'
+  · intro lv₂ h
+    exact habs lv₂ fun e he => by
+      obtain ⟨q, hq, rfl⟩ := hmemes e he
+      exact h q hq
+
+end Unifier
+
 section Redex
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
