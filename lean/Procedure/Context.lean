@@ -1262,6 +1262,25 @@ theorem normal_subst_of_rsub {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp
     rw [h1]
     exact hr
 
+/-- **The public part Lemma 4.6 leaves at a hole is a *proper* sub-context of the redex's.** It is a
+sub-context, and it cannot be the whole one: its instance is what the hole was matched to, which is
+strictly smaller than the redex. This is what makes the recipe a step gives the hole's fresh
+second-order variable strictly smaller than the recipe it replaces. -/
+theorem isProperSubterm_of_hole_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (hproper : d.Proper) {σ ν : Subst S α α} {f : S.Op} {hf : S.resSort f = τ₀}
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hmatch : l.subst σ = (Term.app f hf Cs).subst ν)
+    {q : Sigma (Hole S α)} (hq : q ∈ d.pars) {c : Term S α q.1}
+    (hsub : (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms)
+    (hc : c.subst ν = (q.2).subst σ) : IsProperSubterm c (Term.app f hf Cs) := by
+  rcases eq_or_isProperSubterm_of_mem_subterms hsub with heq | hps
+  · exfalso
+    have h1 := congrArg (fun p : (υ : S.Srt) × Term S α υ => (p.2.subst ν).size) heq
+    simp only at h1
+    rw [hc, ← hmatch] at h1
+    exact absurd h1 (Nat.ne_of_lt (d.size_subst_lt_of_mem_pars hproper hq))
+  · exact hps
+
 /-- **What a proper decomposition's holes are matched to is reduced.** The context being proper,
 every hole sits strictly below its root, so what the hole becomes is a *proper* subterm of the
 redex — hence a subterm of one of its arguments, which the depth-maximal position was chosen to have
