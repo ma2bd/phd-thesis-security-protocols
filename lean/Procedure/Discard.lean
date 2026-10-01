@@ -888,8 +888,18 @@ theorem rFun_le_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N
       ≤ maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2))
     (hchange : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
       (⟨τ₀, M₀.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc p.1 p.2).subterms) :
-    rFun (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv
-      ≤ rFun (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv := by
+    (rFun (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv ≤ rFun (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv) ∧
+      ∀ (k : ℕ) (Ψ : XSystem S α ι),
+        (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+          (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
+          (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+        ∀ (υ : S.Srt) (u : Val S α ι υ),
+          rStar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv
+              (xFactsBelow (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) k)
+              ((Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂).filter XItem.isEqn) u
+            ⊆ quadSubst Term.idSubst Term.idSubst ''
+                rStar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv
+                  (xFactsBelow (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) k) Ψ u := by
   classical
   have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M₀ t₀)
     (it' := (XItem.eqn [] N M₀ : XItem S α ι)) rfl rfl
@@ -898,10 +908,10 @@ theorem rFun_le_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N
     fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ h => h.1) hf) q
   have hdedlev : ∀ q : Sigma α, dedLevel (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) q
       = dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) q := fun q => dedLevel_forall₂ hf q
-  refine rFun_le_of_step' (ρ := Term.idSubst) (μ := Term.idSubst)
-    (Ψ₀ := ([XItem.eqn [] N M₀] : XSystem S α ι)) xLevelsOk_discard hfin hfin' rfl
-    (fun u => by rw [isubst_diag_id]) heqv hmaxpar ?_ havoid hFvars hpars hwf hpars' hwf' ?_ ?_
-  · -- the assignment has moved only where the recorded equation reaches
+  -- the assignment has moved only where the recorded equation reaches
+  have hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
+      maxparEqns (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (xSubstSo rc ([XItem.eqn [] N M₀] : XSystem S α ι))
+        ≤ maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2) := by
     intro p hne
     have h2 : maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (M₀.subst rc)
         ≤ maxpar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) (rc p.1 p.2) :=
@@ -909,7 +919,9 @@ theorem rFun_le_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N
     rw [xSubstSo, List.map_cons, List.map_nil, maxparEqns_cons, maxparEqns_nil, XItem.substSo,
       XItem.maxparEqn]
     omega
-  · -- the rules of the new system are the rules of the old one
+  -- the rules of the new system are the rules of the old one
+  have hfacts : xFactsStrat (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂)
+      ⊆ xFactsSubst₂ Term.idSubst Term.idSubst (xFactsStrat (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) := by
     rw [xFactsSubst₂_id]
     rintro q ⟨it, hit, hstrat, hfact⟩
     refine ⟨it, ?_, (xItem_totStratOk_congr hpar hdedlev it).mp hstrat, hfact⟩
@@ -918,17 +930,41 @@ theorem rFun_le_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N
     rcases List.mem_cons.mp hj with rfl | hj
     · exact absurd hfact (by simp [XItem.fact])
     · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
-  · -- and its equations include the old ones and the one the step records
-    intro Zs υ A B hmem
+  -- and the equations of the new system are the old ones and the one the step records
+  have hnew : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.know M₀ t₀ :: Γ₂ ∨
+        (XItem.eqn Zs A B : XItem S α ι) = XItem.eqn [] N M₀ →
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂ := by
+    rintro Zs υ A B (hk | heq)
+    · rcases List.mem_append.mp hk with hk | hk
+      · exact List.mem_append_left _ hk
+      rcases List.mem_cons.mp hk with heq' | hk
+      · exact absurd heq' (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
+    · rw [heq]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+  refine ⟨rFun_le_of_step' (ρ := Term.idSubst) (μ := Term.idSubst)
+    (Ψ₀ := ([XItem.eqn [] N M₀] : XSystem S α ι)) xLevelsOk_discard hfin hfin' rfl
+    (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove havoid hFvars hpars hwf hpars' hwf'
+    hfacts ?_, fun k Ψ hΨ υ u => ?_⟩
+  · intro Zs υ A B hmem
     rw [xSubstSo_id] at hmem
     rcases List.mem_append.mp hmem with hj | hj
-    · rw [List.mem_singleton.mp hj]
-      exact List.mem_append_right _ (List.mem_cons_self ..)
-    · rcases List.mem_append.mp hj with hk | hk
-      · exact List.mem_append_left _ hk
-      rcases List.mem_cons.mp hk with heq | hk
-      · exact absurd heq (by simp)
-      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
+    · exact hnew Zs υ A B (Or.inr (List.mem_singleton.mp hj))
+    · exact hnew Zs υ A B (Or.inl hj)
+  -- the same inclusion, at the restricted frame and the equations the phase carries
+  · refine rStar_le_of_step (ρ := Term.idSubst) (μ := Term.idSubst)
+      (Ψ₀ := ([XItem.eqn [] N M₀] : XSystem S α ι)) xLevelsOk_discard rfl
+      (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove
+      (fun Zs υ A B hit => havoid Zs υ A B (hΨ Zs υ A B hit))
+      (fun q hq => xTotStrat_of_mem_xFactsStrat hq.1) (fun q hq => hFvars q hq.1) hpars hwf
+      hpars' hwf' (xFactsBelow_subset_substs xLevelsOk_discard (fun p _ => rfl) hfacts) ?_
+    intro Zs υ A B hmem
+    rw [xSubstSo_id] at hmem
+    refine List.mem_filter.mpr ⟨?_, rfl⟩
+    rcases List.mem_append.mp hmem with hj | hj
+    · exact hnew Zs υ A B (Or.inr (List.mem_singleton.mp hj))
+    · exact hnew Zs υ A B (Or.inl (hΨ Zs υ A B hj))
 
 section Meas
 
@@ -973,7 +1009,8 @@ theorem measLe_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N 
       = dedLevel (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) q := fun q => dedLevel_forall₂ hf q
   exact measLe_of_components (MultiLe.of_le tMulti_le_discard)
     (sCount_replace_le hpar hdedlev trivial)
-    (rFun_le_discard' hfin hfin' hFvars havoid hpars hpars' hwf hwf' hNM heqv hmaxpar hchange)
+    (rFun_le_discard' hfin hfin' hFvars havoid hpars hpars' hwf hwf' hNM heqv hmaxpar
+      hchange).1
     (le_of_eq (cCount_replace rfl))
 
 /-- **The thesis' `Discard` lemma**, in the three conclusions this development has: the step
@@ -1005,9 +1042,19 @@ theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : T
           ≤ rFun (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv ∧
         (∀ p : Sigma α, maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc' p.1 p.2)
           ≤ maxpar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) (rc p.1 p.2)) ∧
-        ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-          (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
-            SoAvoids rc' Zs := by
+        (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+          (XItem.eqn Zs A B : XItem S α ι) ∈ (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) → SoAvoids rc' Zs) ∧
+        ∀ (k : ℕ) (Ψ : XSystem S α ι),
+          (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+            (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
+            (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) →
+          ∀ (υ : S.Srt) (u : Val S α ι υ),
+            rStar (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) rc' lv
+                (xFactsBelow (Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂) k)
+                ((Γ₁ ++ XItem.eqn [] N M₀ :: Γ₂).filter XItem.isEqn) u
+              ⊆ quadSubst Term.idSubst Term.idSubst ''
+                  rStar (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) rc lv
+                    (xFactsBelow (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) k) Ψ u := by
   refine ⟨.discard hded hN hprec, ?_⟩
   obtain ⟨rc', hrcok', hsat', hEqv, hmax, hchange, hclosed, havoid'⟩ :=
     exists_xSatBy_discard hwf hstrat hrc hX₀ hN hprec hM₀ hded hsat
@@ -1057,11 +1104,15 @@ theorem comp_discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N : T
       (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq)
       (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
       hrc hparsrc' hwfrc hwfrc' hNM hEqv hmaxΓ hchange,
-    rFun_le_discard' hfin (hfin' rc')
+    (rFun_le_discard' hfin (hfin' rc')
       (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq)
       (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
-      hrc hparsrc' hwfrc hwfrc' hNM hEqv hmaxΓ hchange,
-    hmax, fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩
+      hrc hparsrc' hwfrc hwfrc' hNM hEqv hmaxΓ hchange).1,
+    hmax, fun Zs υ A B hit => havoid' Zs υ A B hit (havoid Zs υ A B hit),
+    (rFun_le_discard' hfin (hfin' rc')
+      (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq)
+      (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
+      hrc hparsrc' hwfrc hwfrc' hNM hEqv hmaxΓ hchange).2⟩
 
 end Meas
 

@@ -793,6 +793,15 @@ def xFactsStrat (Γ : XSystem S α ι) : Set (XFact S α ι) :=
   {q | ∃ it ∈ Γ, XItem.TotStratOk Γ it ∧
     XItem.fact Term.idSubst (dsubstVars S α ι) it = some q}
 
+/-- **The thesis' `Φ₁`**: the rules of `Φ^S` whose recipes need at most `k` parameters. This is
+the frame the phase of `lem:comp_prio`'s third case reads `Rfun*` over, `k` being the bound
+Corollaries 4.26 and 4.27 put on the arity of what the step leaves unresolved. Restricting the
+frame only makes more quadruples missing, so the emptiness it asks for is stronger than
+`R(λ,Σ,t) = ∅` — which is why the first two cases, where the frame is unrestricted, can hand it
+over (`rStar_mono_facts`). -/
+def xFactsBelow (Γ : XSystem S α ι) (k : ℕ) : Set (XFact S α ι) :=
+  {q | q ∈ xFactsStrat Γ ∧ maxpar Γ q.2.1 ≤ k}
+
 /-- **The thesis' `R*(λ, Φ₀, Ψ₀, t)`**: the quadruples `(M₁,t₁,M₂,t₂)` the equations still owe. -/
 def rStar (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
     (F : Set (XFact S α ι)) (Ψ : XSystem S α ι) {τ : S.Srt} (t : Val S α ι τ) :

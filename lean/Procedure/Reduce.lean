@@ -1117,6 +1117,19 @@ theorem xFactsStrat_subset_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S �
   · rw [hE jt hjt'] at hq
     exact absurd hq (by simp)
 
+/-- **And the same for the restricted frame**: a rule of the new system whose recipe needs at most
+`k` parameters is the image of one whose own recipe needs at most `k`, because a record that leaves
+the parameters alone can only *raise* what a recipe needs. -/
+theorem xFactsBelow_subset_substs {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α} {k : ℕ}
+    (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
+    (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ)) :
+    xFactsBelow Γ' k ⊆ xFactsSubst₂ ρ μ (xFactsBelow Γ k) := by
+  rintro q ⟨hq, hqk⟩
+  obtain ⟨p, hp, rfl⟩ := hfacts hq
+  refine ⟨p, ⟨hp, ?_⟩, rfl⟩
+  refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
+  exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
+
 /-- **`Coalesce`'s inclusion**: the constraint it resolves offers no environment rule, so the rules
 of the new system are the old ones with the record applied to their recipes. -/
 theorem xFactsStrat_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}

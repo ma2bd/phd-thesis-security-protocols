@@ -357,7 +357,8 @@ theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt,
       ¬ XResolved E R Γ₀ →
       ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
         (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ XPhaseOk Δ rc₁ ∧
-          (∃ P : SVal S α ι → Prop, SubClosed i₀ P ∧ XPreRun P Δ rc₁ lv₁) ∧ RcOk rc₁ Δ ∧
+          (∃ (P : SVal S α ι → Prop) (k : ℕ), SubClosed i₀ P ∧ XPreRun P k Δ rc₁ lv₁) ∧
+          RcOk rc₁ Δ ∧
           XSatBy E R false rc₁ lv₁ Δ ∧
           (MeasLt R (measOf R rc₁ lv₁ Δ) (measOf R rc₀ lv₀ Γ₀) ∨
             MultiLt R (tMulti R lv₁ Δ) (tMulti R lv₀ Γ₀)))
@@ -367,9 +368,10 @@ theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt,
       XStdStar R Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ := by
   refine exists_resolved_of_main_of_step
     (Inv := fun Θ rc₀ _ => XPhaseOk Θ rc₀)
-    (Data := fun Θ rc₀ lv₀ => ∃ P : SVal S α ι → Prop, SubClosed i₀ P ∧ XPreRun P Θ rc₀ lv₀)
+    (Data := fun Θ rc₀ lv₀ =>
+      ∃ (P : SVal S α ι → Prop) (k : ℕ), SubClosed i₀ P ∧ XPreRun P k Θ rc₀ lv₀)
     hsub hmain (fun lv₀ Δ rc₁ hinvΔ hdataΔ hrcΔ hsatΔ => ?_) hinv hpre hrc hsat
-  obtain ⟨P, hP, hdata⟩ := hdataΔ
+  obtain ⟨P, k, hP, hdata⟩ := hdataΔ
   obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, -, hle, -, ht⟩ :=
     exists_prioResolved_seq_of_preData i₀ hP Δ rc₁ hinvΔ.toXPhaseOkBut hrcΔ hsatΔ hdata
       (fun _ hrun' _ => xTotStratEqns_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.toteqn)
@@ -410,7 +412,9 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
   obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hle, -, -⟩ :=
     exists_prioResolved_seq_of_single i₀ _ (Γ.filter XItem.isEqn) rc₁ hokΔ
       (xEqnsOk_relate hinv.wf hX₀ hinv.toteqn) hrc₁ hsat₁
-      (fun ν u hu hun => hempty ν u hun hu) hsingle hone hΦ'
+      (fun p hp => Finset.le_sup hp)
+      (fun ν u hu hun => Set.subset_eq_empty (rStar_mono_facts fun r hr => hr.1)
+        (hempty ν u hun hu)) hsingle hone hΦ'
       (fun _ hrun' hpre' => xTotStratEqns_relate hrule hinv.wf hinv.tot hinv.toteqn
         hokΔ.wf hokΔ.strat hrun' hpre')
   exact ⟨Λ, rc₂, .phase (.refl Γ) hpre.pre hstep hrun hpre₁ hdisc, hinv₂, hres, hrc₂, hsat₂,
@@ -447,12 +451,15 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
     exists_constrain_of_not_resolved hER hconf hinv.wf hrc hinv.tot hinv.sep i₀ hsat hpre.pre
       hnotres hz
   have hinv' := hinv.constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars
+  set Γ' := xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo zs μ with hΓ'
   have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i))
-      (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo zs μ) rc lv := by
-    refine ⟨_, xEqnsOk_self hinv'.toteqn, fun q hq => ?_, fun q hq i => ?_⟩
+      ((xVnps Γ').sup (dedLevel Γ')) Γ' rc lv := by
+    refine ⟨_, xEqnsOk_self hinv'.toteqn, fun p hp => Finset.le_sup hp, fun q hq => ?_,
+      fun q hq i => ?_⟩
     · rw [rStar_filter_isEqn]
-      exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv) hle
-        (hempty q hq)
+      exact Set.subset_eq_empty (rStar_mono_facts fun r hr => hr.1)
+        (rSet_eq_empty_of_rFun_le (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv) hle
+          (hempty q hq))
     · exact normal_of_mem_xNps hsat' hinv'.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hq i
   obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hle₂, -, -⟩ :=

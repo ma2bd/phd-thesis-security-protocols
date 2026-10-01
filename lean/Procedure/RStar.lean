@@ -822,13 +822,14 @@ theorem rStar_filter_isEqn {Γ : XSystem S α ι} {rc : Subst S α α}
 /-- **`lem:rfun` with `Ψ₀` empty, at a named set of equations**: this is the form the three
 pre-resolution rules and the main rules that record no equation have, and the form the progression
 lemma carries between phases (finding 69). -/
-theorem rStar_le_of_step_simple {Γ Γ' Ψ Ψ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
+theorem rStar_le_of_step_simple {Γ Γ' Ψ Ψ' : XSystem S α ι} {F F' : Set (XFact S α ι)}
+    (hlev : XLevelsOk Γ Γ')
     (hrcc : compSo ρ rc = rc) (hlvv : compFo μ lv = lv)
-    (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ))
+    (hfacts : F' ⊆ xFactsSubst₂ ρ μ F)
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ')
     {τ : S.Srt} {t : Val S α ι τ} :
-    rStar Γ' rc lv (xFactsStrat Γ') Ψ' t ⊆ quadSubst ρ μ '' rStar Γ rc lv (xFactsStrat Γ) Ψ t := by
+    rStar Γ' rc lv F' Ψ' t ⊆ quadSubst ρ μ '' rStar Γ rc lv F Ψ t := by
   rw [rStar_congr_levels hlev]
   refine subset_trans (rStar_mono_facts hfacts) ?_
   refine subset_trans (rStar_anti_eqns heqns) ?_
@@ -849,10 +850,11 @@ theorem rFun_le_of_step {Γ Γ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
 what the rules that *extend* the assignment at a fresh variable need: the old system's quadruples
 are the same read at either assignment, so their comparison is the one `Procedure/Reduce.lean`
 proves. -/
-theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} (hΨ : ∀ it ∈ Ψ, it ∈ Γ)
-    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} {F : Set (XFact S α ι)}
+    (hΨ : ∀ it ∈ Ψ, it ∈ Γ)
+    (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Val S α ι τ) :
-    rStar Γ rc' lv (xFactsStrat Γ) Ψ t = rStar Γ rc lv (xFactsStrat Γ) Ψ t := by
+    rStar Γ rc' lv F Ψ t = rStar Γ rc lv F Ψ t := by
   -- the recipes of the system, and those the quadruples name, read the same either way
   have hss : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ xVars Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
       ∀ Δ : XSystem S α ι, (∀ it ∈ Δ, it ∈ Γ) → xSubstSo σ₁ Δ = xSubstSo σ₂ Δ := by
@@ -874,7 +876,7 @@ theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} (hΨ : ∀ it ∈ Ψ, it ∈ Γ
     | _ => rfl
   have key : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ xVars Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
       ∀ q : Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ,
-        q ∈ rStar Γ σ₁ lv (xFactsStrat Γ) Ψ t → q ∈ rStar Γ σ₂ lv (xFactsStrat Γ) Ψ t := by
+        q ∈ rStar Γ σ₁ lv F Ψ t → q ∈ rStar Γ σ₂ lv F Ψ t := by
     intro σ₁ σ₂ hag q hmem
     obtain ⟨hfact, hded, ht₁, ht₂, hmiss⟩ := hmem
     -- the two recipes of the quadruple are the system's own
@@ -942,7 +944,8 @@ The thesis states exactly this — `Rfun*(λ', Φ₁σ', (Ψ₀ ∪ Ψ₁)σ', t
 the system's own equations is finding 69: the equation a `Relate` or a `Context` step records is not
 totally stratified until the constraint it created is resolved, and the completeness lemma of
 `Coalesce` reads total stratification off `Ψ`. -/
-theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
+theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} {F F' : Set (XFact S α ι)}
+    (hlev : XLevelsOk Γ Γ')
     (hrc' : compSo ρ rc' = rc')
     (hvals : ∀ {υ : S.Srt} (u : Val S α ι υ),
       Val.isubst lv' (Val.isubst (diag μ) u) = Val.isubst lv u)
@@ -952,23 +955,23 @@ theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} (hlev : XLev
       maxparEqns Γ (xSubstSo rc Ψ₀) ≤ maxpar Γ (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ₁ → SoAvoids rc Zs ∧ SoAvoids rc' Zs)
-    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hF : ∀ q ∈ F, XTotStrat Γ q.2.1)
+    (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
     (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hpars' : ∀ p ∈ xPars Γ, rc' p.1 p.2 = Term.var p.2)
     (hwf' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p)
-    (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ))
+    (hfacts : F' ⊆ xFactsSubst₂ ρ μ F)
     (heqns : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstSo ρ (Ψ₀ ++ Ψ₁) →
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ')
     {τ : S.Srt} {t : Val S α ι τ} :
-    rStar Γ' rc' lv' (xFactsStrat Γ') Ψ' t
-      ⊆ quadSubst ρ μ '' rStar Γ rc lv (xFactsStrat Γ) Ψ₁ t := by
+    rStar Γ' rc' lv' F' Ψ' t ⊆ quadSubst ρ μ '' rStar Γ rc lv F Ψ₁ t := by
   rw [rStar_congr_levels hlev]
   refine subset_trans (rStar_mono_facts hfacts) ?_
   refine subset_trans (rStar_anti_eqns heqns) ?_
-  exact rStar_subst_subset_of_eqns hrc' hvals heqv hmaxpar hmove havoid
-    (fun _ hq => xTotStrat_of_mem_xFactsStrat hq) hFvars hpars hwf hpars' hwf'
+  exact rStar_subst_subset_of_eqns hrc' hvals heqv hmaxpar hmove havoid hF hFvars hpars hwf
+    hpars' hwf'
 
 /-- **And the same when the assignment moves**, which is `Discard`'s case: the new assignment is
 related to the old one by the equations `Ψ₀` the step records, needs no more parameters, and has
@@ -995,8 +998,8 @@ theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ �
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ') :
     rFun Γ' rc' lv' ≤ rFun Γ rc lv :=
   rFun_le_of_subset hfin hfin' (quadSubst ρ μ) fun _ =>
-    rStar_le_of_step hlev hrc' hvals heqv hmaxpar hmove havoid hFvars hpars hwf hpars' hwf'
-      hfacts heqns
+    rStar_le_of_step hlev hrc' hvals heqv hmaxpar hmove havoid
+      (fun _ hq => xTotStrat_of_mem_xFactsStrat hq) hFvars hpars hwf hpars' hwf' hfacts heqns
 
 end RFunGen
 

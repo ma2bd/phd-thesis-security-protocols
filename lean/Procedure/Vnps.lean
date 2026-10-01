@@ -1259,6 +1259,32 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
           xDed_append, xDed_append]
         exact Or.inl (Or.inl hded)
 
+/-- **The arity bound on what a step leaves not pre-resolved travels along the step**, which is the
+second conclusion of Corollaries 4.26 and 4.27 read at one pre-resolution rule. Lemma 4.24 puts
+every variable the new system leaves unresolved below the old ones in the stratification pre-order,
+and the record the step applies is legal at *their* arities (`XRecordOk`), so either way the new
+arity is under the same bound. This is what lets the frame the phase reads `Rfun*` over stay
+restricted to the rules of `≤ k` parameters — the thesis' `Φ₁`. -/
+theorem dedLevel_le_of_step {Γ Γ' : XSystem S α ι} {k : ℕ} (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
+    (hstrat : XStrat Γ) (hstep : XStep Γ (some Γ'))
+    (harity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k) : ∀ p ∈ xVnps Γ', dedLevel Γ' p ≤ k := by
+  obtain ⟨ρ, μ, -, hrec, -, -, hprec, -⟩ := exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
+  -- the record's images need no more parameters, and no more arity, than the constraints they go to
+  have hbound : ∀ q ∈ xVnps Γ, maxar Γ' (ρ q.1 q.2) ≤ k ∧ maxpar Γ' (ρ q.1 q.2) ≤ k := by
+    intro q hq
+    obtain ⟨t, hit, -⟩ := mem_xVnps.mp hq
+    have hqd : q ∈ xDed Γ := mem_xDed_of_mem hit
+    exact ⟨le_trans (hrec.2 q hqd).2 (harity q hq), le_trans (hrec.2 q hqd).1 (harity q hq)⟩
+  intro p hp
+  have hpv : p ∈ varsOf (xVnps Γ') Term.idSubst := by
+    refine Finset.mem_biUnion.mpr ⟨p, hp, ?_⟩
+    simp [Term.idSubst]
+  rcases hprec.2 p hpv with hc | hc
+  · obtain ⟨q, hq, hpq⟩ := Finset.mem_biUnion.mp hc
+    exact le_trans (dedLevel_le_maxar hpq) (hbound q hq).1
+  · refine le_of_lt (lt_of_lt_of_le hc ?_)
+    exact Finset.sup_le fun q hq => (hbound q hq).2
+
 end Lemma424
 
 /-! ### What the main rules do to the levels
