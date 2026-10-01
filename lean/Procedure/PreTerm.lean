@@ -217,6 +217,84 @@ theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     not_mem_xValVars_substFo hsupp hμimg hp₀ hc.1
   exact Set.ncard_lt_ncard ⟨hmono, fun hc => hp₀new (hc hp₀old)⟩ (xUnsolvedFo_finite Γ)
 
+/-- **The unresolved set only shrinks** when the values do not grow and the records only
+accumulate: what `Coalesce` and `Imitate` need of the component they do not spend. -/
+theorem xUnsolvedFo_ncard_le {Γ Δ : XSystem S α ι} (hval : xValVars Δ ⊆ xValVars Γ)
+    (hsol : xSolved Γ ⊆ xSolved Δ) : (xUnsolvedFo Δ).ncard ≤ (xUnsolvedFo Γ).ncard :=
+  Set.ncard_le_ncard (fun _ hp => ⟨hval hp.1, fun hc => hp.2 (hsol hc)⟩) (xUnsolvedFo_finite Γ)
+
+/-- **`Coalesce` does not add an unresolved variable**: the term the two constraints shared is still
+asked for by the one that stays, and the other's variable becomes a record. -/
+theorem xUnsolvedFo_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (ρ : Subst S α α) :
+    (xUnsolvedFo (xSubstSo ρ
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))).ncard
+      ≤ (xUnsolvedFo (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))).ncard := by
+  refine xUnsolvedFo_ncard_le ?_ ?_
+  · rw [xValVars_substSo]
+    intro p hp
+    obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
+    rcases List.mem_append.mp hit with h | h
+    · exact Set.mem_biUnion (List.mem_append_left _ h) hp
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp
+      · rcases List.mem_append.mp h with h | h
+        · exact Set.mem_biUnion (List.mem_append_right _
+            (List.mem_cons_of_mem _ (List.mem_append_left _ h))) hp
+        · rcases List.mem_cons.mp h with rfl | h
+          · exact absurd hp (by simp [XItem.valVars])
+          · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _
+              (List.mem_append_right _ (List.mem_cons_of_mem _ h)))) hp
+  · rw [xSolved_substSo]
+    intro p hp
+    obtain ⟨it, hit, hs⟩ := List.mem_map.mp hp
+    refine List.mem_map.mpr ⟨it, ?_, hs⟩
+    rcases List.mem_append.mp hit with h | h
+    · exact List.mem_append_left _ h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact List.mem_append_right _ (List.mem_cons_self ..)
+      · rcases List.mem_append.mp h with h | h
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ h))
+        · rcases List.mem_cons.mp h with rfl | h
+          · exact absurd hs (by simp [XItem.solvedVar])
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _
+              (List.mem_append_right _ (List.mem_cons_of_mem _ h)))
+
+/-- **Nor does `Imitate`**: the fresh constraints ask for the arguments of the term the old one
+asked for. -/
+theorem xUnsolvedFo_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} (ρ : Subst S α α) :
+    (xUnsolvedFo (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))).ncard
+      ≤ (xUnsolvedFo (Γ₁ ++
+          XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)).ncard := by
+  refine xUnsolvedFo_ncard_le ?_ ?_
+  · rw [xValVars_substSo]
+    intro p hp
+    obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
+    rcases List.mem_append.mp hit with h | h
+    · rcases List.mem_append.mp h with h | h
+      · exact Set.mem_biUnion (List.mem_append_left _ h) hp
+      · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp h
+        refine Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) ?_
+        obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
+        refine Set.mem_iUnion.mpr ⟨j, ?_⟩
+        rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+        exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj⟩
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact absurd hp (by simp [XItem.valVars])
+      · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _ h)) hp
+  · intro p hp
+    rw [xSolved_substSo]
+    obtain ⟨it, hit, hs⟩ := List.mem_map.mp hp
+    refine List.mem_map.mpr ⟨it, ?_, hs⟩
+    rcases List.mem_append.mp hit with h | h
+    · exact List.mem_append_left _ (List.mem_append_left _ h)
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact absurd hs (by simp [XItem.solvedVar])
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+
 end Project
 
 end Procedure
