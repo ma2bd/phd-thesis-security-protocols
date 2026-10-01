@@ -1117,6 +1117,24 @@ end Hole
 
 section Assign
 
+/-- **The recipes a `Context` step gives its fresh second-order variables**: at each hole, the
+public context the hole's matched value is computed by, read over the rules' own recipes and then
+through the assignment. The fresh variables not being parameters, the extension keeps the assignment
+well formed, and away from them it changes nothing — which is what makes it invisible to the old
+system (`XSatBy.congr_rc`). -/
+theorem exists_rc_fam {Γ : XSystem S α ι} {rc : Subst S α α} (hrc : RcOk rc Γ) {n : Type}
+    (srt : n → S.Srt) (ys : (k : n) → α (srt k)) (Qs : (k : n) → Term S α (srt k))
+    (hinj : ∀ k k' : n, (⟨srt k, ys k⟩ : Sigma α) = ⟨srt k', ys k'⟩ → k = k')
+    (hpar : ∀ k : n, (⟨srt k, ys k⟩ : Sigma α) ∉ xPars Γ) :
+    ∃ rc' : Subst S α α, RcOk rc' Γ ∧
+      (∀ p : Sigma α, (∀ k : n, (⟨srt k, ys k⟩ : Sigma α) ≠ p) → rc' p.1 p.2 = rc p.1 p.2) ∧
+      ∀ k : n, rc' (srt k) (ys k) = Qs k :=
+  ⟨updFam rc srt ys Qs,
+    fun p hp => by
+      rw [updFam_of_not_mem fun k hc => hpar k (hc ▸ hp)]
+      exact hrc p hp,
+    fun p hp => updFam_of_not_mem hp, updFam_of_mem hinj⟩
+
 variable [DecidableEq (Sigma α)]
 
 /-- **The assignment a `Context` step extends at the rewrite rule's own variables**: the matcher,
@@ -1152,42 +1170,6 @@ theorem exists_lv_match {Γ : XSystem S α ι} (lv : ∀ τ : S.Srt, α τ → V
     split_ifs with h
     · rfl
     · exact absurd (hm hp) h
-
-/-- **The recipes a `Context` step gives its fresh second-order variables**: at a hole, the public
-context the hole's matched value is computed by, read over the rules' own recipes and then through
-the assignment. The fresh variables not being parameters, the extension keeps the assignment
-well formed — and the contexts being over the *rules'* variables, what it puts there is already
-closed under it, which is the form a fresh constraint's condition is read in. -/
-theorem exists_rc_match {Γ : XSystem S α ι} {rc : Subst S α α} (hrc : RcOk rc Γ)
-    (W : Finset (Sigma α)) (hW : ∀ p ∈ W, p ∉ xPars Γ) (Q : ∀ p : Sigma α, Term S α p.1)
-    (hQ : ∀ p ∈ W, ∀ z ∈ (Q p).varFinset, z ∉ W) :
-    ∃ rc' : Subst S α α, RcOk rc' Γ ∧ (∀ p : Sigma α, p ∉ W → rc' p.1 p.2 = rc p.1 p.2) ∧
-      ∀ p ∈ W, rc' p.1 p.2 = (Q p).subst rc' := by
-  classical
-  have key : ∀ (τ : S.Srt) (z : α τ),
-      (fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ W then (Q ⟨τ, z⟩).subst rc else rc τ z :
-          Subst S α α) τ z
-        = if (⟨τ, z⟩ : Sigma α) ∈ W then (Q ⟨τ, z⟩).subst rc else rc τ z := fun _ _ => rfl
-  refine ⟨fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ W then (Q ⟨τ, z⟩).subst rc else rc τ z,
-    fun p hp => ?_, fun p hp => ?_, fun p hp => ?_⟩
-  · rw [key]
-    split_ifs with h
-    · exact absurd hp (hW p h)
-    · exact hrc p hp
-  · rw [key]
-    split_ifs with h
-    · exact absurd h hp
-    · rfl
-  · have heq : (Q p).subst rc = (Q p).subst
-        (fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ W then (Q ⟨τ, z⟩).subst rc else rc τ z) :=
-      Term.subst_congr fun z hz => by
-        split_ifs with h
-        · exact absurd h (hQ p hp z hz)
-        · rfl
-    rw [key]
-    split_ifs with h
-    · exact heq
-    · exact absurd hp h
 
 end Assign
 
