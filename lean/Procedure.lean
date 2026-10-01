@@ -15,6 +15,7 @@ import Procedure.KindsInv
 import Procedure.Covering
 import Procedure.Deduc
 import Procedure.Standard
+import Procedure.PreTerm
 import Procedure.SoUnif
 import Procedure.Vnps
 import Procedure.TotStrat
