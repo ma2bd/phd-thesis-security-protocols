@@ -824,8 +824,6 @@ well-formedness read at the item (`xSigmaOk_of_vals`). -/
 theorem XPhaseOk.sigma {Γ : XSystem S α ι} {rc : Subst S α α} (h : XPhaseOk Γ rc) :
     XSigmaOk Γ := xSigmaOk_of_vals h.wf h.vals
 
-variable [Nonempty ι]
-
 /-- **`Discard` keeps it too**, which is what lets the priority phase run the four rules: the rule
 it reads becomes an equation, so the levels do not move (`xLevelsOk_discard`), no value appears, and
 the equation it records binds nothing — `SoAvoids θ []` holding of any assignment. -/
@@ -872,6 +870,8 @@ theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
         subst hZs
         exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
       · exact h.avoids Zs υ A B (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
+
+variable [Nonempty ι]
 
 /-- **A pre-resolution step keeps all of it.** -/
 theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
