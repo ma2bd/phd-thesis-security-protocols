@@ -1323,9 +1323,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    contradict `Fail`'s premise — from a rule meeting the constraint it returns `Project`'s positional
    legality, coverage, unifier and bookkeeping, for an *arbitrary* value, nothing in it looking at
    the constraint's head); `lem:comp_std` with the subsumption order
-   the stopping condition needs; Proposition 4.30 by well-founded induction on `>_c`; Corollary
-   4.27's third part and the `Φ₁` refinement the progression lemma reads; and `RFinite`'s two
-   counting arguments (finding 45).
+   the stopping condition needs; Proposition 4.30 by well-founded induction on `>_c`; and Corollary
+   4.27's third part with the `Φ₁` refinement the progression lemma reads. (`RFinite`'s two counting
+   arguments and Proposition 4.30's induction are done — `rFinite_all` and
+   `exists_resolved_of_phase`.)
 
    **`lem:comp_prio`'s second and third cases now have their entry points.** Case 2 is
    `exists_constrain_of_not_resolved` (`Procedure/Resolve.lean`): a pre-resolved satisfied system
