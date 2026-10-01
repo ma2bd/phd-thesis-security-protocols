@@ -416,6 +416,18 @@ theorem multiLt_tMulti_of_lv
   exact multiLt_add_of_le_of_lt (multiLe_tMulti_of_lv hred Γ₁)
     (multiLt_add_of_lt_of_le hstrict (multiLe_tMulti_of_lv hred Γ₂))
 
+open Classical in
+/-- **The strict drop a `Context` step spends.** The assignment reduces everywhere, and at the
+constraint the step was guessed from it moves a value that was reducible — which is what the step is
+guessed from. -/
+theorem multiLt_tMulti_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    (hwit : ∃ i : ι, lv' τ₀ x₀ i ≠ lv τ₀ x₀ i ∧ ¬ Normal R (lv τ₀ x₀ i)) :
+    MultiLt R (tMulti R lv' (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂))
+      (tMulti R lv (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)) :=
+  multiLt_tMulti_of_lv hred (multiLt_itemTerms_ded_of_lv hred (by simpa using hwit))
+
 end Assignment
 
 /-! ## Narrowing

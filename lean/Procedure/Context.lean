@@ -1242,6 +1242,27 @@ theorem xItemOk_norm_hole {Γf Γ₁ : XSystem S α ι} {rc' : Subst S α α}
   rw [isubst_eq_of_normal hred hnorm]
   exact hnorm
 
+/-- **And so is the rule a `Context-1` step learns.** Its right-hand side is either a proper subterm
+of one of the matched subterms — which are reduced — or closed and reduced already: that is the
+dichotomy `decomp_rule_cases` carries, and it is where the subterm property is spent. -/
+theorem normal_subst_of_rsub {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) {σ : Subst S α α}
+    (hnorm : ∀ q ∈ d.pars, Normal R ((q.2).subst σ))
+    (hrsub : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
+      (r.varFinset = ∅ ∧ Normal R r)) :
+    Normal R (r.subst σ) := by
+  rcases hrsub with ⟨q, hq, hsub, -⟩ | ⟨hnil, hr⟩
+  · refine normal_of_mem_subterms
+      (hnorm q (by rw [Decomp.pars]; exact List.mem_append_left _ (List.mem_append_left _ hq)))
+      (q := ⟨τ₀, r.subst σ⟩) ?_
+    exact Term.mem_subterms_subst σ hsub
+  · have h1 : r.subst σ = r := by
+      rw [show r.subst σ = r.subst Term.idSubst from Term.subst_congr fun p hp => by
+        rw [hnil] at hp
+        exact absurd hp (by simp), Term.subst_id]
+    rw [h1]
+    exact hr
+
 /-- **What a proper decomposition's holes are matched to is reduced.** The context being proper,
 every hole sits strictly below its root, so what the hole becomes is a *proper* subterm of the
 redex — hence a subterm of one of its arguments, which the depth-maximal position was chosen to have
