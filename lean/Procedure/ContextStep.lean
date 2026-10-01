@@ -71,7 +71,11 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
       Normal R (w.2.subst fun υ y => lv υ y i₀)) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      (XContext₂Step R Γ Δ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
+      ((XContext₂Step R Γ Δ ∧
+            ∀ k ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α), ∀ q ∈ xFactsBelow Γ k,
+              ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) ∨
+          XMainStep R Γ Δ) ∧
+        RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
         MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
   classical
   -- the designated constraint's position in the list
@@ -731,9 +735,29 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       comp_context₂ hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
         hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo
         hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hstrict
-    exact ⟨Or.inl (.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
-      hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars),
-      hrcokf, hsatf, hltf⟩
+    -- the assignment the step moves to is the old one on the frame below the designated
+    -- constraint's arity: every variable such a rule asks for is one a *lower* constraint
+    -- introduces (`dedLevel_lt_of_mem_xFrameVars`), and the block carries no rule of its own
+    -- (`xRule_block₂`), so the frame is closed under what the construction of `λ'` reads
+    have hagreef : ∀ k ≤ dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+        (⟨τ₀, X₀⟩ : Sigma α),
+        ∀ q ∈ xFactsBelow (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k,
+          ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2 := by
+      intro k hk q hq p hp
+      have hclosed := hstable k (xFrameVars (Γ₁
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k)
+        fun p' hp' X hitX => by
+          have hlt := dedLevel_lt_of_mem_xFrameVars hstrat htot hres hp' hitX
+          exact ⟨fun hc => absurd (hc ▸ hlt) (by omega), by omega,
+            fun ν M u hrule hle z hz => ⟨ν, M, u, xRule_block₂ d hrule, hle, hz⟩⟩
+      have hpv : p ∈ xFrameVars (Γ₁
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k :=
+        ⟨q.1, q.2.1, q.2.2, xRule_of_mem_xFactsStrat hq.1, hq.2, hp⟩
+      rw [hclosed p hpv]
+      exact hlv₂Γ p (mem_xVars_of_mem_xValVars (xFrameVars_subset_xValVars hpv))
+    exact ⟨Or.inl ⟨.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
+      hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+      hagreef⟩, hrcokf, hsatf, hltf⟩
   · -- `Context-1`: the step adds the rule that derives the reduct
     have hΓsub : ∀ it ∈ Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂,
         it ∈ Γ₁ ++ d.block₁ Ys rp rp' r ++

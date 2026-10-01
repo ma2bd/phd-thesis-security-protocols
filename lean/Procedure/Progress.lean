@@ -152,7 +152,7 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
         hsat hRE hsep
         (fun υ y t hit' i => normal_of_mem_solFo hsat hnps
           (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i) hrulesnv hit hnn hminw hsame
-    exact ⟨Δ, rc', lv', Or.inr (hstep.elim (·.toMainStep) id), hrc', hsat', hlt⟩
+    exact ⟨Δ, rc', lv', Or.inr (hstep.elim (·.1.toMainStep) id), hrc', hsat', hlt⟩
   · -- a variable no constraint asks for: normalise its value, the system not moving
     have hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
         (⟨τ₀, x₀⟩ : Sigma α) ∉ Val.vars t := by
