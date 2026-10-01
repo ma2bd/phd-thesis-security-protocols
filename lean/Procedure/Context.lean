@@ -1460,6 +1460,32 @@ theorem exists_unifier_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
 
 end Unifier
 
+section Inside
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A recipe read through a public context over the replaced one's own holes is strictly inside
+it.** This is the occurs-check at a sub-context of the redex, and it is also what says the step's
+*new* recipes agree with the old ones at the variables such a context names: Lemma 4.18 moves a
+recipe only where the replaced one sits inside it. -/
+theorem isProperSubterm_rc_of_hole {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {rcp rc' : Subst S α α} {τ : S.Srt}
+    {c : Term S α τ} (hcsub : ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)))
+    {p : Sigma α} (hp : p ∈ (c.subst rcp).varFinset) :
+    IsProperSubterm (rc' p.1 p.2) (((Term.app f hf Cs).subst rcp).subst rc') := by
+  rw [Term.varFinset_subst, Finset.mem_biUnion] at hp
+  obtain ⟨z, hz, hp⟩ := hp
+  refine IsProperSubterm.of_subOrSelf
+    (subOrSelf_of_mem_subterms (mem_subterms_of_mem_varFinset hp)) ?_
+  have h1 : IsProperSubterm ((Term.var z.2 : Term S α z.1).subst rcp)
+      ((Term.app f hf Cs).subst rcp) :=
+    (isProperSubterm_var_of_mem_varFinset
+      (Finset.mem_coe.mp (hcsub (Finset.mem_coe.mpr hz)))).subst rcp
+  rw [Term.subst_var] at h1
+  exact h1.subst rc'
+
+end Inside
+
 section Offered
 
 variable [Kinds S] [DecidableEq (Sigma α)]
@@ -1558,26 +1584,6 @@ theorem solSo_not_mem_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
             · exact hold q hc hsol
             · exact hfreshY q' hq' hsol
   · exact hsig.recipes it (List.mem_append_right _ h) q hq hsol
-
-/-- **A recipe read through a public context over the replaced one's own holes is strictly inside
-it.** This is the occurs-check at a sub-context of the redex, and it is also what says the step's
-*new* recipes agree with the old ones at the variables such a context names: Lemma 4.18 moves a
-recipe only where the replaced one sits inside it. -/
-theorem isProperSubterm_rc_of_hole {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
-    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {rcp rc' : Subst S α α} {τ : S.Srt}
-    {c : Term S α τ} (hcsub : ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)))
-    {p : Sigma α} (hp : p ∈ (c.subst rcp).varFinset) :
-    IsProperSubterm (rc' p.1 p.2) (((Term.app f hf Cs).subst rcp).subst rc') := by
-  rw [Term.varFinset_subst, Finset.mem_biUnion] at hp
-  obtain ⟨z, hz, hp⟩ := hp
-  refine IsProperSubterm.of_subOrSelf
-    (subOrSelf_of_mem_subterms (mem_subterms_of_mem_varFinset hp)) ?_
-  have h1 : IsProperSubterm ((Term.var z.2 : Term S α z.1).subst rcp)
-      ((Term.app f hf Cs).subst rcp) :=
-    (isProperSubterm_var_of_mem_varFinset
-      (Finset.mem_coe.mp (hcsub (Finset.mem_coe.mpr hz)))).subst rcp
-  rw [Term.subst_var] at h1
-  exact h1.subst rc'
 
 /-- **The occurs-check a `Context` step spends.** The recipe the step offers is the decomposition's
 public context over the matched rules' recipes, the fresh second-order variables and closed terms,
