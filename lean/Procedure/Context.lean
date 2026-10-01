@@ -464,15 +464,28 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {E R : Rules S α} {rc
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
 
 /-- **The assignment a `Context` step moves to.** The step's premise is `c`; `N` is the recipe it
-offers and `u` the reduct that recipe derives; `λ₁` is `λ ⊎ μ₀`, the assignment extended at the
-rewrite rule's own variables, and `λ₀` is where the hole's value has been reduced. What comes out is
-the pair the step needs: the recipes Lemma 4.18 moved, the values the first-order problem solves
-for, and the reductions the measure is spent on. -/
+offers and `uv` the reduct that recipe derives, read symbolically so that the derivation holds under
+*any* assignment; `λ₁` is `λ ⊎ μ₀`, the assignment extended at the rewrite rule's own variables, and
+`λ₀` is where the hole's value has been reduced. The derivations are read in the facts of `Γf`, the
+system the step **builds**, because `Context-1`'s offered recipe derives the reduct only through the
+rule that step adds (finding 59); what comes out is the pair the step needs — the recipes Lemma 4.18
+moved, the values the first-order problem solves for, the reductions the measure is spent on — with
+the old items' conditions read in `Γf`, which is what `comp_context₁`/`₂` now ask for. -/
 theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt} {W hh : α υ}
-    {N : Term S α υ} {u : Val S α ι υ} {ρ : ElemRepl S α}
+    {N : Term S α υ} {uv : Val S α ι υ} {ρ : ElemRepl S α} {Γf : XSystem S α ι}
     {lv₁ lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ} (c : CtxHole Γ rc lv X₀ x₀ W hh)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    -- the system the step builds, whose facts the moved derivations are read in
+    (hΓsub : ∀ it ∈ Γ, it ∈ Γf) (hwff : XSysWF Γf) (hstratf : XStrat Γf)
+    (hresf : XPreResolved Γf) (hparsf : xPars Γf ⊆ xPars Γ)
+    (hparlev : ∀ q : Sigma α, parLevel Γf q = parLevel Γ q)
+    (hdedlev : ∀ p ∈ xDed Γ, dedLevel Γf p = dedLevel Γ p)
+    (hΓext : ∀ it ∈ Γf, ∀ q ∈ XItem.recipeVars it, ∀ M : Term S α q.1,
+      XItem.solSo q.2 M ∉ Γ)
+    (hlevelY : ∀ p ∈ xDed Γf, p ∉ xDed Γ → maxpar Γf (rc p.1 p.2) ≤ dedLevel Γf p)
+    (hYsub : ∀ p ∈ xDed Γf, p ∉ xDed Γ →
+      (⟨υ, c.sub.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc p.1 p.2).subterms)
     (hsat : XSatBy E R false rc lv Γ) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
       ∀ i : ι, Normal R (Val.isubst lv t i))
@@ -484,8 +497,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     (hmaxN : ∀ {ι' : Type} {Δ : XSystem S α ι'},
       maxpar Δ (N.subst rc) ≤ maxpar Δ (c.sub.subst rc))
     (hNded : ∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ →
-      XDed (xFacts rc'' lv'' Γ) (N.subst rc'') u)
-    (hredex : ∀ i : ι, Relation.ReflTransGen (Step R) (c.subVal i) (u i))
+      XDed (xFacts rc'' lv'' Γf) (N.subst rc'') (Val.isubst lv'' uv))
+    (hredex : ∀ i : ι, Relation.ReflTransGen (Step R) (c.subVal i) (Val.isubst lv₁ uv i))
     (hlv₁Γ : ∀ p ∈ xVars Γ, lv₁ p.1 p.2 = lv p.1 p.2) (hlv₁h : lv₁ υ hh = c.subVal)
     (hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι, Normal R (lv₁ p.1 p.2 i))
     (hlv₀ : ∀ (τ : S.Srt) (y : α τ) (i : ι),
@@ -496,7 +509,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       (ρ.target.subst fun ν z => lv₀ ν z i))
     (hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ) :
     ∃ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ ∧
-      XSatBy E R false rc'' lv'' Γ ∧
+      XRunsFrom E R false rc'' lv'' Γf [] Γ ∧
       (∀ (τ : S.Srt) (y : α τ), (∀ X : α τ, XItem.ded X (fun _ => Term.var y) ∉ Γ) →
         lv'' τ y = lv₀ τ y) ∧
       ∀ (τ : S.Srt) (y : α τ) (i : ι),
@@ -513,6 +526,23 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       (N := N) hwf hstrat hrc hsat hWd hWp hX₀d c.readR c.shapeR hMN c.legR hNleg
   have hlevel' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p := fun p hp =>
     le_trans (hmax hmaxN p) (hlevel p hp)
+  -- the same at the system the step builds: it publishes no parameter, so the levels agree, and
+  -- the fresh constraints' recipes are the caller's
+  have hlev : XLevelsOk Γ Γf := ⟨hparlev, fun p hp => le_of_eq (hdedlev p hp)⟩
+  have hrcf' : RcOk rc' Γf := RcOk.mono hparsf hrc'
+  have hfsub : ∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      xFacts rc'' lv'' Γ ⊆ xFacts rc'' lv'' Γf :=
+    fun rc'' lv'' => xFacts_mono rc'' lv'' hΓsub
+  have hlevelf : ∀ p ∈ xDed Γf, maxpar Γf (rc' p.1 p.2) ≤ dedLevel Γf p := by
+    intro p hp
+    by_cases hpΓ : p ∈ xDed Γ
+    · rw [maxpar_congr_levels hlev, hdedlev p hpΓ]
+      exact hlevel' p hpΓ
+    · have hrcp : rc' p.1 p.2 = rc p.1 p.2 := by
+        by_contra hc
+        exact hYsub p hp hpΓ (hchange p hc)
+      rw [hrcp]
+      exact hlevelY p hp hpΓ
   -- the extension at the rule's variables is invisible to the system
   have hfactsext : ∀ rc'' : Subst S α α, xFacts rc'' lv₁ Γ = xFacts rc'' lv Γ := fun rc'' =>
     xFacts_congr_lv fun it hit p hp =>
@@ -527,7 +557,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
             (maxpar Γ (rc' z.1 Y) ≤ maxpar Γ (rc' τ X) ∧
               (rc' z.1 Y).size < (rc' τ X).size)) ∧
         (∀ lv'' : ∀ ν : S.Srt, α ν → Val S α ι ν,
-          XDed (xFacts rc' lv'' Γ) (rc' τ X) (Val.isubst lv'' w)) ∧
+          XDed (xFacts rc' lv'' Γf) (rc' τ X) (Val.isubst lv'' w)) ∧
         ∀ lv'' : ∀ ν : S.Srt, α ν → Val S α ι ν,
           (∀ q ∈ Val.vars w, ∀ i : ι,
             Relation.ReflTransGen (Step R) (lv₁ q.1 q.2 i) (lv'' q.1 q.2 i)) →
@@ -536,7 +566,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     by_cases hy : ∃ X : α τ, XItem.ded X (fun _ => Term.var y) ∈ Γ
     · obtain ⟨X, hit⟩ := hy
       -- the value the new recipe derives, and the reduction the old value makes to it
-      have hstep : ∃ v : Val S α ι τ, XDed (xFacts rc' lv₁ Γ) (rc' τ X) v ∧
+      have hstep : ∃ v : Val S α ι τ, XDed (xFacts rc' lv₁ Γf) (rc' τ X) v ∧
           ∀ i : ι, Relation.ReflTransGen (Step R) (lv₁ τ y i) (v i) := by
         by_cases hXX₀ : (⟨τ, X⟩ : Sigma α) = ⟨τ₀, X₀⟩
         · -- the designated constraint: the step's recipe derives the reduct in place
@@ -551,9 +581,10 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
               exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
                 rw [Finset.mem_coe, Term.varFinset_var]
                 exact Finset.mem_singleton_self _⟩))
-          refine ⟨Val.isubst (updSubst lv₁ hh u) c.ctxV, ?_, fun i => ?_⟩
+          refine ⟨Val.isubst (updSubst lv₁ hh (Val.isubst lv₁ uv)) c.ctxV, ?_, fun i => ?_⟩
           · rw [hX₀eq]
-            exact c.fill _ rc' lv₁ N u hrc' subset_rfl (hNded rc' lv₁ hrc')
+            exact c.fill _ rc' lv₁ N (Val.isubst lv₁ uv) hrc' (hfsub rc' lv₁)
+              (hNded rc' lv₁ hrc')
           · -- the old value is the same context with the redex, which reduces to the reduct
             have hagree : ∀ z ∈ Val.vars c.ctxV,
                 (updSubst lv hh c.subVal) z.1 z.2 = lv₁ z.1 z.2 := by
@@ -585,30 +616,35 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
           have h1 : XDed (xFacts rc' lv Γ) (rc' τ X) (lv τ y) := by
             have h2 := hother τ X (fun _ => Term.var y) hit hXX₀
             rwa [isubst_var] at h2
-          rw [hfactsext rc', hlv₁Γ ⟨τ, y⟩ hyΓ]
-          exact h1
+          have h3 : XDed (xFacts rc' lv₁ Γ) (rc' τ X) (lv τ y) := by
+            rw [hfactsext rc']
+            exact h1
+          rw [hlv₁Γ ⟨τ, y⟩ hyΓ]
+          exact XDed.mono (hfsub rc' lv₁) h3
       obtain ⟨v, hdedv, hredv⟩ := hstep
       obtain ⟨C, w, hC, hw, -, -, hused, hder, hcong⟩ :=
-        exists_symb_ctx_of_xDed (R := R) hwf hstrat hrc' hdedv
+        exists_symb_ctx_of_xDed (R := R) hwff hstratf hrcf' hdedv
       refine ⟨X, w, fun X' hit' => ⟨?_, fun i => ?_, fun z hz Y hitY => ?_, fun lv'' => ?_,
         fun lv'' hredlv => hcong lv'' hredlv⟩⟩
       · have h1 : (⟨τ, X'⟩ : Sigma α) = ⟨τ, X⟩ := eq_of_asked_eq hres hit' hit rfl
         simpa using h1
       · rw [hw]
         exact hredv i
-      · obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hstrat hrc' hlevel' hused z hz
-        obtain rfl : p = (⟨z.1, Y⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitY hcovp
+      · obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwff hstratf hrcf' hlevelf hused z hz
+        obtain rfl : p = (⟨z.1, Y⟩ : Sigma α) :=
+          eq_of_xCovers_of_preResolved hresf (hΓsub _ hitY) hcovp
+        rw [maxpar_congr_levels hlev, maxpar_congr_levels hlev] at hlt
         rcases hlt with hlt | ⟨hle, hps⟩
         · exact Or.inl hlt
         · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hps⟩
       · rw [← hC]
-        exact hder rc' lv'' hrc'
+        exact hder rc' lv'' hrcf'
     · exact ⟨y, fun _ => Term.var y, fun X' hit' => absurd ⟨X', hit'⟩ hy⟩
   choose Xof wof hof using key
   -- the first-order problem, solved
   obtain ⟨lv', hcon', hoff', hred'⟩ :=
     exists_lv_of_symb (lv := lv₁) (a := Term.app ρ.head rfl ρ.args) (b := ρ.target) hwf hres
-      hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀ (fun lv'' => xFacts rc' lv'' Γ) Xof wof wof
+      hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀ (fun lv'' => xFacts rc' lv'' Γf) Xof wof wof
       fun τ y X' hit => ⟨(hof τ y X' hit).1, (hof τ y X' hit).2.1, Set.subset_union_left,
         (hof τ y X' hit).2.2.1, (hof τ y X' hit).2.2.2.1,
         fun lv'' _ hredlv => (hof τ y X' hit).2.2.2.2 lv'' hredlv⟩
@@ -619,14 +655,13 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     rw [← hlv₁Γ p hp]
     exact hred' p.1 p.2 i
   have hded' : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
-      XDed (xFacts rc' lv' Γ) (rc' τ X) (Val.isubst lv' s) := by
+      XDed (xFacts rc' lv' Γf) (rc' τ X) (Val.isubst lv' s) := by
     intro τ X s hit
     obtain ⟨x, rfl⟩ := hres.varRhs _ hit
     exact hcon' τ X x hit
   obtain ⟨rc₂, -, -, hrcok₂, hsat₂⟩ :=
-    exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γ) hwf hsat hRE hres
-      hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p)
-      fun it hit q hq M hM => not_solSo_of_mem_recipeVars hwf hit hq hM
+    exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γf) hwf hsat hRE hres
+      hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p) hΓext
   exact ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred'⟩
 
 end Assignment
