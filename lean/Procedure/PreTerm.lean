@@ -355,4 +355,86 @@ theorem xUnsolvedFo_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
 
 end Project
 
+/-! ## The measure, and the termination it gives -/
+
+section Run
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- A run of the pre-resolution rules can be extended at its head. -/
+theorem XPreStar.head {Γ Δ Θ : XSystem S α ι} (hstep : XStep Γ (some Δ))
+    (h : XPreStar Δ Θ) : XPreStar Γ Θ := by
+  induction h with
+  | refl => exact (XPreStar.refl Γ).tail hstep
+  | tail _ hstep' ih => exact ih.tail hstep'
+
+end Run
+
+section Measure
+
+variable [Fintype ι] [DecidableEq (Sigma α)]
+
+/-- **The measure of §4.1.3**: the unresolved first-order variables, then the total size of the
+right-hand sides of the constraints, read lexicographically. -/
+noncomputable def preMeas (Γ : XSystem S α ι) : ℕ × ℕ :=
+  ((xUnsolvedFo Γ).ncard, xDedSize Γ)
+
+theorem prodLex_of_le_of_lt {a b c d : ℕ} (h : a ≤ c) (h' : b < d) :
+    Prod.Lex (· < ·) (· < ·) (a, b) (c, d) := by
+  rcases lt_or_eq_of_le h with hlt | rfl
+  · exact Prod.Lex.left _ _ hlt
+  · exact Prod.Lex.right _ h'
+
+/-- **So the pre-resolution rules terminate**: the thesis' three lines, read as well-foundedness. -/
+theorem wellFounded_preMeas :
+    WellFounded fun Γ Δ : XSystem S α ι =>
+      Prod.Lex (· < ·) (· < ·) (preMeas Γ) (preMeas Δ) :=
+  InvImage.wf preMeas (WellFounded.prod_lex wellFounded_lt wellFounded_lt)
+
+end Measure
+
+section Saturate
+
+variable [Kinds S] [Fintype ι] [Nonempty ι] [DecidableEq (Sigma α)]
+
+/-- **Every pre-resolution rule spends the measure**: `Coalesce` and `Imitate` on its second
+component, `Project` on the first when its unifier moves something and on the second otherwise. -/
+theorem preMeas_lt_of_xStep {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) :
+    Prod.Lex (· < ·) (· < ·) (preMeas Δ) (preMeas Γ) := by
+  cases h with
+  | coalesce hne => exact prodLex_of_le_of_lt (xUnsolvedFo_coalesce _) (xDedSize_coalesce _)
+  | imitate hf hpub Xs ts hXs hXsnd =>
+    exact prodLex_of_le_of_lt (xUnsolvedFo_imitate _) (xDedSize_imitate _)
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
+      hμimg hμvars =>
+    by_cases hnil : xs = []
+    · subst hnil
+      exact prodLex_of_le_of_lt
+        (Set.ncard_le_ncard (xUnsolvedFo_project hrule hsupp hxs hμvars) (xUnsolvedFo_finite _))
+        (xDedSize_project_nil fun p => hsupp p (by simp))
+    · exact Prod.Lex.left _ _ (xUnsolvedFo_project_lt hrule hsupp hxs hxsfresh
+        (fun p hp q hq => (hμimg p hp q hq).1) hμvars hnil)
+
+end Saturate
+
+section Pre
+
+variable [Kinds S] [Finite ι] [Nonempty ι] [DecidableEq (Sigma α)]
+
+/-- **And a run of them reaches a system no further step applies to.** -/
+theorem exists_preSaturated (Γ : XSystem S α ι) :
+    ∃ Λ : XSystem S α ι, XPreStar Γ Λ ∧ ∀ Θ : XSystem S α ι, ¬ XStep Λ (some Θ) := by
+  have := Fintype.ofFinite ι
+  refine wellFounded_preMeas.induction
+    (C := fun Δ => ∃ Λ : XSystem S α ι, XPreStar Δ Λ ∧
+      ∀ Θ : XSystem S α ι, ¬ XStep Λ (some Θ)) Γ ?_
+  intro Δ ih
+  by_cases hstep : ∃ Θ : XSystem S α ι, XStep Δ (some Θ)
+  · obtain ⟨Θ, hΘ⟩ := hstep
+    obtain ⟨Λ, hrun, hsat⟩ := ih Θ (preMeas_lt_of_xStep hΘ)
+    exact ⟨Λ, XPreStar.head hΘ hrun, hsat⟩
+  · exact ⟨Δ, .refl Δ, fun Θ hc => hstep ⟨Θ, hc⟩⟩
+
+end Pre
+
 end Procedure
