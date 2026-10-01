@@ -1115,9 +1115,44 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
 
 end Hole
 
+section Reduced
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **A reduced value is its own reduct**: a reduction of the assignment leaves it where it stands.
+This is what makes the reduction a `Context` step spends invisible at the matched subterms, which
+the depth-maximal position was chosen to have reduced. -/
+theorem isubst_eq_of_normal {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt}
+    {t : Val S α ι τ}
+    (hred : ∀ p ∈ Val.vars t, ∀ i : ι,
+      Relation.ReflTransGen (Step R) (lv p.1 p.2 i) (lv' p.1 p.2 i))
+    (hnorm : ∀ i : ι, Normal R (Val.isubst lv t i)) : Val.isubst lv' t = Val.isubst lv t := by
+  funext i
+  refine ((hnorm i).eq_of_reflTransGen ?_).symm
+  exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
+    hred p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
+
+end Reduced
+
 section Matched
 
-variable [Kinds S] [DecidableEq (Sigma α)]
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+
+/-- **A fresh constraint of a `Context` block holds at the assignment the step moves to.** Its
+recipe is the public context the hole's matched value is computed by, read over the rules the
+designated constraint's derivation used; the value that context computes is what the hole was
+matched to, and nothing of the assignment enters but that it keeps the parameters. The step's own
+reduction leaves that value alone (`isubst_eq_of_normal`), the matched subterms being reduced. -/
+theorem xItemOk_ded_hole {Γf Γ₁ : XSystem S α ι} {rc' : Subst S α α}
+    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {ρ : Subst S α α}
+    {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} {υ : S.Srt} {Y y : α υ} {c : Term S α υ}
+    (hc : PubTerm c) (hrules : ∀ p ∈ c.varFinset, XRule Γf (ρ p.1 p.2) (vs p.1 p.2))
+    (hrc' : RcOk rc' Γf) (hrcY : rc' υ Y = (c.subst ρ).subst rc')
+    (hleg : XRecipe Γ₁ (rc' υ Y)) (hval : Val.isubst lv' (dsubst vs c) = lv' υ y) :
+    XItemOk E R false rc' lv' Γf Γ₁ (XItem.ded Y (fun _ => Term.var y) : XItem S α ι) := by
+  refine ⟨hleg, ?_⟩
+  rw [isubst_var, ← hval, hrcY]
+  exact xDed_pub_ctx_of_xRules hc hrules rc' lv' hrc'
 
 /-- **What a proper decomposition's holes are matched to is reduced.** The context being proper,
 every hole sits strictly below its root, so what the hole becomes is a *proper* subterm of the
