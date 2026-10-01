@@ -51,6 +51,40 @@ theorem subterms_subset_of_isProperSubterm {τ τ' : S.Srt} {a : Term S α τ} {
     (h : IsProperSubterm a b) : a.subterms ⊆ b.subterms :=
   Term.subterms_subset (mem_subterms_of_isProperSubterm h)
 
+/-- **And a term is not a node of a proper subterm of itself**: the occurs-check, read on sizes. -/
+theorem not_mem_subterms_of_isProperSubterm {τ τ' : S.Srt} {a : Term S α τ} {b : Term S α τ'}
+    (h : IsProperSubterm a b) : (⟨τ', b⟩ : (υ : S.Srt) × Term S α υ) ∉ a.subterms := by
+  intro hc
+  have h1 : b.size ≤ a.size := Term.size_le_of_mem_subterms hc
+  have h2 : a.size < b.size := Term.size_lt_of_isProperSubterm h
+  omega
+
+/-- **A variable of a term is a node of it**: the term itself when it is that variable, and a proper
+subterm of it otherwise. -/
+theorem subOrSelf_var_of_mem_varFinset [DecidableEq (Sigma α)] :
+    ∀ {τ : S.Srt} {t : Term S α τ} {p : Sigma α}, p ∈ t.varFinset →
+      SubOrSelf (Term.var p.2 : Term S α p.1) t
+  | _, .var x, p, hp => by
+    obtain rfl : p = ⟨_, x⟩ := by simpa using hp
+    exact .refl _
+  | _, .app f hf ts, p, hp => by
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hp⟩ := hp
+    exact .proper (IsProperSubterm.of_subOrSelf (subOrSelf_var_of_mem_varFinset hp)
+      (IsProperSubterm.direct hf ts i))
+
+/-- **So a variable of an application is a proper subterm of it** — and what a substitution puts
+there sits strictly inside the instance, which is how a recipe read at one hole is compared with the
+one read at the whole context. -/
+theorem isProperSubterm_var_of_mem_varFinset [DecidableEq (Sigma α)] {τ : S.Srt} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {p : Sigma α}
+    (hp : p ∈ (Term.app f hf ts).varFinset) :
+    IsProperSubterm (Term.var p.2 : Term S α p.1) (Term.app f hf ts) := by
+  rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+  obtain ⟨i, -, hp⟩ := hp
+  exact IsProperSubterm.of_subOrSelf (subOrSelf_var_of_mem_varFinset hp)
+    (IsProperSubterm.direct hf ts i)
+
 /-- A node of a term's dag is the term itself or one of its proper subterms. -/
 theorem subOrSelf_of_mem_subterms : ∀ {τ : S.Srt} {t : Term S α τ}
     {q : (υ : S.Srt) × Term S α υ}, q ∈ t.subterms → SubOrSelf q.2 t
