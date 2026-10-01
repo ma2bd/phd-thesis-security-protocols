@@ -820,6 +820,20 @@ theorem maxpar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι} {τ : S
       exact h1 ((parLevel_pos_iff _ q).mp (by omega))
     omega
 
+/-- **The same with the disjointness given directly** rather than read off well-formedness. This is
+what a system built by *inserting a block* needs: its well-formedness is known only once the step's
+record has been applied, and the arities are read before that. -/
+theorem maxar_le_nPars_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι}
+    (hdisj : ∀ z ∈ xPars Γ₁, z ∉ xDed (Γ₁ ++ Γ₂)) {υ : S.Srt} {M : Term S α υ}
+    (hM : XRecipeOpen Γ₁ M) : maxar (Γ₁ ++ Γ₂) M ≤ nPars Γ₁ := by
+  rw [maxar]
+  refine Finset.sup_le fun q hq => ?_
+  rcases hM.2 hq with hp | hp
+  · rw [dedLevel_eq_zero_of_not_mem (hdisj q hp)]
+    exact Nat.zero_le _
+  · rw [dedLevel_append_of_mem Γ₁ _ q hp]
+    exact dedLevel_le_nPars Γ₁ q
+
 /-- And the thesis' `maxar(M) ≤ ar(X)`. -/
 theorem maxar_le_dedLevel_of_recipeOpen {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t :: Γ₂)) {υ : S.Srt} {M : Term S α υ}
