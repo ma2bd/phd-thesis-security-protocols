@@ -922,6 +922,40 @@ theorem finite_xDed_eq [Subsingleton ι] {F : Set (XFact S α ι)} (hF : F.Finit
       funext j
       rw [Subsingleton.elim j i₀]
 
+variable [DecidableEq (Sigma α)]
+
+/-- **Each set of missing equations is finite**: its first pair is one of the system's facts and its
+second is a derivation computing the same value, and both are finitely many. -/
+theorem rFinite_sets [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (q : SVal S α ι) : (rSet Γ rc lv q.2).Finite := by
+  refine (Set.Finite.image (fun x : (Term S α q.1 × Val S α ι q.1) ×
+      (Term S α q.1 × Val S α ι q.1) => (x.1.1, x.1.2, x.2.1, x.2.2))
+    (Set.Finite.prod (facts_pairs_finite (xFactsStrat_finite Γ) q.1)
+      (finite_xDed_eq (lv := lv) (xFactsStrat_finite Γ) i₀ (q.2 i₀)))).subset ?_
+  intro p hp
+  obtain ⟨hfact, hded, hval₁, hval₂, -⟩ := hp
+  exact ⟨((p.1, p.2.1), (p.2.2.1, p.2.2.2)), ⟨hfact, hded, congrFun hval₂ i₀⟩, rfl⟩
+
+/-- **And only finitely many values have one**: a value with a missing equation is the instance of
+one of the system's own facts. -/
+theorem rFinite_support (Γ : XSystem S α ι) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    {q : SVal S α ι | (rSet Γ rc lv q.2).Nonempty}.Finite := by
+  refine ((xFactsStrat_finite Γ).image fun F =>
+    (⟨F.1, Val.isubst lv F.2.2⟩ : SVal S α ι)).subset ?_
+  intro q hq
+  obtain ⟨p, hfact, -, hval₁, -, -⟩ := hq
+  refine ⟨⟨q.1, p.1, p.2.1⟩, hfact, ?_⟩
+  change (⟨q.1, Val.isubst lv p.2.1⟩ : SVal S α ι) = q
+  rw [hval₁]
+
+/-- **The third component's finiteness, discharged.** The thesis' two counting arguments
+(finding 45) are `facts_pairs_finite` and `finite_xDed_eq`, so the hypothesis every per-rule lemma
+carries holds of every pair `(λ, Σ)`. -/
+theorem rFinite_all [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : RFinite Γ rc lv :=
+  ⟨rFinite_sets i₀ Γ rc lv, rFinite_support Γ rc lv⟩
+
 end Counting
 
 
