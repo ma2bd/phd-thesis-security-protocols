@@ -497,7 +497,8 @@ those variables are fresh for the old system — covered only once the unifier h
 the matched terms (finding 60). Reading the ranking at the *old* system is what makes the fresh
 constraints' own recipes irrelevant to it, which is why no condition on them is left here. -/
 theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt} {W hh : α υ}
-    {N : Term S α υ} {uv : Val S α ι υ} {ρ : ElemRepl S α} {Γf : XSystem S α ι}
+    {N : Term S α υ} {uv : Val S α ι υ} {υ₂ : S.Srt} {pat tgt : Term S α υ₂}
+    {Γf : XSystem S α ι}
     {lv₁ lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ} (c : CtxHole Γ rc lv X₀ x₀ W hh)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
@@ -522,14 +523,13 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       XDed (xFacts rc'' lv'' Γf) (N.subst rc'') (Val.isubst lv'' uv))
     (hredex : ∀ i : ι, Relation.ReflTransGen (Step R) (c.subVal i) (Val.isubst lv₁ uv i))
     (hlv₁Γ : ∀ p ∈ xVars Γ, lv₁ p.1 p.2 = lv p.1 p.2) (hlv₁h : lv₁ υ hh = c.subVal)
-    (hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι, Normal R (lv₁ p.1 p.2 i))
+    (hnorm₀ : ∀ p ∈ pat.varFinset, ∀ i : ι, Normal R (lv₁ p.1 p.2 i))
     (hlv₀ : ∀ (τ : S.Srt) (y : α τ) (i : ι),
       Relation.ReflTransGen (Step R) (lv₁ τ y i) (lv₀ τ y i))
-    (hagree₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, lv₀ p.1 p.2 = lv₁ p.1 p.2)
+    (hagree₀ : ∀ p ∈ pat.varFinset, lv₀ p.1 p.2 = lv₁ p.1 p.2)
     (hkey₀ : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ.head rfl ρ.args).subst fun ν z => lv₀ ν z i)
-      (ρ.target.subst fun ν z => lv₀ ν z i))
-    (hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ) :
+      (pat.subst fun ν z => lv₀ ν z i) (tgt.subst fun ν z => lv₀ ν z i))
+    (hfresh : ∀ p ∈ tgt.varFinset, p ∉ xVars Γ) :
     ∃ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ ∧
       XRunsFrom E R false rc'' lv'' Γf [] Γ ∧
       (∀ (τ : S.Srt) (y : α τ), (∀ X : α τ, XItem.ded X (fun _ => Term.var y) ∉ Γ) →
@@ -653,7 +653,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
   choose Xof wof hof using key
   -- the first-order problem, solved
   obtain ⟨lv', hcon', hoff', hred'⟩ :=
-    exists_lv_of_symb (lv := lv₁) (a := Term.app ρ.head rfl ρ.args) (b := ρ.target) hwf hres
+    exists_lv_of_symb (lv := lv₁) (a := pat) (b := tgt) hwf hres
       hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀ (fun lv'' => xFacts rc' lv'' Γf) Xof wof wof
       fun τ y X' hit => ⟨(hof τ y X' hit).1, (hof τ y X' hit).2.1, Set.subset_union_left,
         (hof τ y X' hit).2.2.1, (hof τ y X' hit).2.2.2.1,
