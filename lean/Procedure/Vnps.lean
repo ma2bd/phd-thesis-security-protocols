@@ -1404,6 +1404,33 @@ theorem xStrat_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat :
   | @tail Δ Θ hrun hstep ih =>
     exact xStrat_of_step (xSysWF_of_preStar hwf hrun) ih hstep
 
+/-- **And so does a `Discard` step**, which only turns a rule into an equation. -/
+theorem xSysWF_of_prioStep {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstep : XPrioStep Γ Γ') :
+    XSysWF Γ' := by
+  cases hstep with
+  | pre h => exact xSysWF_of_step hwf h
+  | discard hded hN hprec => exact hwf.discard hN
+
+theorem xStrat_of_prioStep {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hstep : XPrioStep Γ Γ') : XStrat Γ' := by
+  cases hstep with
+  | pre h => exact xStrat_of_step hwf hstrat h
+  | discard hded hN hprec => exact hstrat.discard
+
+/-- **Well-formedness and stratification along a run of the four priority rules.** -/
+theorem xSysWF_of_prioStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hrun : XPrioStar Γ Γ') :
+    XSysWF Γ' := by
+  induction hrun with
+  | refl => exact hwf
+  | tail _ hstep ih => exact xSysWF_of_prioStep ih hstep
+
+theorem xStrat_of_prioStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrun : XPrioStar Γ Γ') : XStrat Γ' := by
+  induction hrun with
+  | refl => exact hstrat
+  | @tail Δ Θ hrun hstep ih =>
+    exact xStrat_of_prioStep (xSysWF_of_prioStar hwf hrun) ih hstep
+
 variable [Nonempty ι]
 
 /-- **Lemma 4.24 along a run of pre-resolution rules**: the variables the run leaves stay below the

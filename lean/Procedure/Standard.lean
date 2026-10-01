@@ -453,6 +453,47 @@ theorem XPrioStar.toTransStar {R : Rules S α} {Γ Θ : XSystem S α ι} (h : XP
     · exact ih.tail (.pre hpre)
     · exact ih.tail (.main hmain)
 
+/-- **A `Discard` step on its own.** The thesis' phase runs the pre-resolution rules to saturation
+and *then* `Discard` ("et enfin le lemme~\ref{lem:comp_discard}"), which is also why Corollaries
+4.25 to 4.27 are stated for runs of the three: `Discard` removes a rule, so the transfer those
+corollaries rest on — every rule of the new system is an image of an old one — is not available
+across it. -/
+inductive XDiscardStep : XSystem S α ι → XSystem S α ι → Prop
+  | mk {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+      (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
+      (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
+      XDiscardStep (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
+
+/-- **A run of `Discard` steps.** -/
+inductive XDiscardStar : XSystem S α ι → XSystem S α ι → Prop
+  | refl (Γ : XSystem S α ι) : XDiscardStar Γ Γ
+  | tail {Γ Δ Θ : XSystem S α ι} (h : XDiscardStar Γ Δ) (hstep : XDiscardStep Δ Θ) :
+      XDiscardStar Γ Θ
+
+theorem XDiscardStar.head {Γ Δ Θ : XSystem S α ι} (hstep : XDiscardStep Γ Δ)
+    (h : XDiscardStar Δ Θ) : XDiscardStar Γ Θ := by
+  induction h with
+  | refl => exact (XDiscardStar.refl Γ).tail hstep
+  | tail _ hstep' ih => exact ih.tail hstep'
+
+/-- A `Discard` step is a main rule of the procedure, and a priority rule. -/
+theorem XDiscardStep.toMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+    XMainStep R Γ Δ := by
+  cases h with
+  | mk hded hN hprec => exact .discard hded hN hprec
+
+theorem XDiscardStep.toPrioStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+    XPrioStep Γ Δ := by
+  cases h with
+  | mk hded hN hprec => exact .discard hded hN hprec
+
+/-- And such a run is a derivation. -/
+theorem XDiscardStar.toTransStar {R : Rules S α} {Γ Θ : XSystem S α ι} (h : XDiscardStar Γ Θ) :
+    XTransStar R Γ Θ := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hstep ih => exact ih.tail (.main hstep.toMainStep)
+
 /-- A run of the pre-resolution rules is one of the priority rules. -/
 theorem XPreStar.toPrioStar {Γ Γ' : XSystem S α ι} (h : XPreStar Γ Γ') : XPrioStar Γ Γ' := by
   induction h with
