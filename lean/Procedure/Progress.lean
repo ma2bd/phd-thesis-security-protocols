@@ -1,4 +1,4 @@
-import Procedure.FreeVars
+import Procedure.ContextStep
 
 /-!
 # §4.4's conclusion: Proposition 4.30 by well-founded induction on `>_c`
@@ -59,11 +59,12 @@ branch no non-variable term of the system computes the same value. -/
 section Case3
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
-  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The third case of the progression lemma**: a system some of whose terms still reduce admits a
 main step, or a move of the assignment alone, that keeps the solution and lowers the measure. The
-`Context` branch is the hypothesis `hcontext`; `hfresh` is §4.1's renaming convention and `hsep` the
+`Context` branch is `exists_context_step`; `hfresh` is §4.1's renaming convention and `hsep` the
 separation of the kinds of variable. -/
 theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
     (hsub : SubtermProperty R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hterm : Terminating R)
@@ -74,20 +75,15 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
       ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
         l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
         ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
-    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
-    (hnps : XNpsOk Γ)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (htot : XTotStratSys Γ)
+    (hsig : XSigmaOk Γ) (hrc : RcOk rc Γ) (hnps : XNpsOk Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
-    (hcontext : ∀ (τ₀ : S.Srt) (X₀ x₀ : α τ₀),
-      XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ → ¬ Normal R (lv τ₀ x₀ i₀) →
-      (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
-        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
-      (∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
-        (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
-        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
-      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-        XMainStep R Γ Δ ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
-          MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ))
+    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
+      ∀ y : α υ, t ≠ fun _ => Term.var y)
     (hne : tMulti R lv Γ ≠ 0) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       (Δ = Γ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
@@ -115,7 +111,9 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
   by_cases hded : ∃ X₀ : α τ₀, XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ
   · -- a variable a constraint asks for: the `Context` rules
     obtain ⟨X₀, hit⟩ := hded
-    obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ := hcontext τ₀ X₀ x₀ hit hnn hminw hsame
+    obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
+      exists_context_step i₀ hsub hterm hRvar hfresh hconst hwf hstrat hres htot hsig hrc hlevel
+        hsat hRE hsep hsolnorm hrulesnv hit hnn hminw hsame
     exact ⟨Δ, rc', lv', Or.inr hstep, hrc', hsat', hlt⟩
   · -- a variable no constraint asks for: normalise its value, the system not moving
     have hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
@@ -179,16 +177,12 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hnormrules : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ i, Normal R (Val.isubst lv t i))
-    (hcontext : ∀ (τ₀ : S.Srt) (X₀ x₀ : α τ₀),
-      XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ → ¬ Normal R (lv τ₀ x₀ i₀) →
-      (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
-        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
-      (∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
-        (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
-        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
-      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-        XMainStep R Γ Δ ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
-          MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ))
+    (hsig : XSigmaOk Γ)
+    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
+      ∀ y : α υ, t ≠ fun _ => Term.var y)
     (hnotres : ¬ XResolved E R Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       (Δ = Γ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
@@ -205,8 +199,8 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
       exists_constrain_of_not_resolved hER hconf hwf hrc htot hsep i₀ hsat hres hnotres hz
     exact ⟨Δ, rc, lv, Or.inr hstep, hrc', hsat', hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
-    exact exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres hrc
-      hnps hlevel hsat hsep hcontext hz
+    exact exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres htot
+      hsig hrc hnps hlevel hsat hsep hconst hsolnorm hrulesnv hz
 
 end Cases
 
