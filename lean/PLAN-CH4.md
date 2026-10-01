@@ -1837,6 +1837,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    anything. `Context-2` is unaffected: its offered recipe derives the reduct from the old facts, the
    reduct being a context over the same rules, which is why that rule adds none.
 
+   **Three of the pieces are in**: `CtxHole.fill` reads any fact set containing the system's,
+   `exists_xSatBy_of_constraints_reduces` separates the system its facts are read in from the items
+   it closes (concluding `XRunsFrom … Γf [] Γ`, with the one extra hypothesis that no variable the
+   system *resolves* is a recipe variable of the extended system — which for a `Context` block holds,
+   its recipes being the matched rules' and the fresh second-order variables'), and
+   `comp_context₁`/`₂` now take the **new** system satisfied before the unifier, which drops
+   `XSatBy.insert_block` from their proofs rather than adding anything.
+
+   Reading the last piece to the end settles one choice and turns up one more input. The `CtxHole`
+   route — building the designated constraint's entry from the premise instead of by inversion —
+   fails on the *ranking*: `rankV` compares the constraints' **old** recipes where the value solver
+   asks for the comparison at the **new** ones, and a new recipe may have smaller `maxpar` than the
+   old, so the old comparison does not transport. The inversion route works, and
+   `covering_lt_of_uses` gives the comparison at the new recipes directly from the stratification of
+   the rules the derivation used — which is why `rankV` sits unused in the premise structure today.
+   So it is the inversion, at the new system; and what that needs, besides the new system's
+   well-formedness, stratification and pre-resolvedness, is the thing the assembly does not yet
+   name: **the fresh second-order variables' recipes are an input, not an output.** The rule
+   `Context-1` adds has `M' = D[M_{j₁},…,Y₁,…,Y_p,c₁,…,c_q]` for its recipe, so the `Yᵢ` occur in a
+   *fact* the designated constraint's derivation uses; `covering_lt_of_uses` then reads their level,
+   and the thesis' "variables fraîches d'arité `ar(X₀)`" is exactly the bound that makes it go
+   through. The assignment construction must therefore run with the recipe assignment already
+   extended at the `Yᵢ` — invisible to the old system (`XSatBy.congr_rc`), and what makes `hys`,
+   the fresh constraints' own condition, provable at the same time.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
