@@ -558,12 +558,11 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
           ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (N := ctx'.subst rp) (uv := dsubstH (fun q => dsubst vv (cf q)) ctx')
         (pat := l) (tgt := r)
-        (lv₁ := updSubst lv₁ hh c.subVal) (lv₀ := updSubst lv₁ hh c.subVal)
+        (lv₁ := updSubst lv₁ hh c.subVal)
         c hwf hstrat hres hrc₁ hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE hsolnorm
         (fun hc => hWfresh (Or.inl hc)) (fun hc => hhfresh (Or.inl hc)) hit hNpub hNvars hMN
         hmaxN hNded hredex hterm hholeocc hmove hlv₂Γ
-        (updSubst_self lv₁ hh c.subVal) hnorm₀ (fun _ _ _ => Relation.ReflTransGen.refl)
-        (fun _ _ => rfl) hkey₀
+        (updSubst_self lv₁ hh c.subVal) hnorm₀ hkey₀
         (fun p hp => hlfresh p (Finset.mem_coe.mp (hrvars (Finset.mem_coe.mpr hp))))
     -- the unifier is well formed for the system the step builds: the block resolves nothing
     have hsolv : ∀ p ∈ xSolved (Γ₁ ++ d.block₂ Ys rp ctx'
@@ -818,13 +817,12 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       exists_xSatBy_context (Γf := Γ₁ ++ d.block₁ Ys rp rp' r ++
           (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (N := d.ctx.subst rp') (uv := fun _ => r) (pat := l) (tgt := r)
-        (lv₁ := updSubst lv₁ hh c.subVal) (lv₀ := updSubst lv₁ hh c.subVal)
+        (lv₁ := updSubst lv₁ hh c.subVal)
         c hwf hstrat hres hrc₁ hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE hsolnorm
         (fun hc => hWfresh (Or.inl hc)) (fun hc => hhfresh (Or.inl hc)) hit hNpub hNvars hMN
         hmaxN (fun rc'' lv'' _ _ => xDed_offered_context₁ d Ys rp rp' rc'' lv'') hredex hterm
         hholeocc hmove hlv₂Γ
-        (updSubst_self lv₁ hh c.subVal) hnorm₀ (fun _ _ _ => Relation.ReflTransGen.refl)
-        (fun _ _ => rfl) hkey₀
+        (updSubst_self lv₁ hh c.subVal) hnorm₀ hkey₀
         (fun p hp => hlfresh p (Finset.mem_coe.mp (hrvars (Finset.mem_coe.mpr hp))))
     -- the unifier is well formed for the system the step builds: the block resolves nothing
     have hsolv : ∀ p ∈ xSolved (Γ₁ ++ d.block₁ Ys rp rp' r ++

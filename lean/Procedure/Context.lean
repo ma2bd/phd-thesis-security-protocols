@@ -504,7 +504,7 @@ constraints' own recipes irrelevant to it, which is why no condition on them is 
 theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt} {W hh : α υ}
     {N : Term S α υ} {uv : Val S α ι υ} {υ₂ : S.Srt} {pat tgt : Term S α υ₂}
     {Γf : XSystem S α ι}
-    {lv₁ lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ} (c : CtxHole Γ rc lv X₀ x₀ W hh)
+    {lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ} (c : CtxHole Γ rc lv X₀ x₀ W hh)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     -- the system the step builds, whose facts the moved derivations are read in
@@ -533,16 +533,13 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     (hmove : ∀ i : ι, c.subVal i ≠ Val.isubst lv₁ uv i)
     (hlv₁Γ : ∀ p ∈ xVars Γ, lv₁ p.1 p.2 = lv p.1 p.2) (hlv₁h : lv₁ υ hh = c.subVal)
     (hnorm₀ : ∀ p ∈ pat.varFinset, ∀ i : ι, Normal R (lv₁ p.1 p.2 i))
-    (hlv₀ : ∀ (τ : S.Srt) (y : α τ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv₁ τ y i) (lv₀ τ y i))
-    (hagree₀ : ∀ p ∈ pat.varFinset, lv₀ p.1 p.2 = lv₁ p.1 p.2)
     (hkey₀ : ∀ i : ι, Relation.ReflTransGen (Step R)
-      (pat.subst fun ν z => lv₀ ν z i) (tgt.subst fun ν z => lv₀ ν z i))
+      (pat.subst fun ν z => lv₁ ν z i) (tgt.subst fun ν z => lv₁ ν z i))
     (hfresh : ∀ p ∈ tgt.varFinset, p ∉ xVars Γ) :
     ∃ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ ∧
       XRunsFrom E R false rc'' lv'' Γf [] Γ ∧
       (∀ (τ : S.Srt) (y : α τ), (∀ X : α τ, XItem.ded X (fun _ => Term.var y) ∉ Γ) →
-        lv'' τ y = lv₀ τ y) ∧
+        lv'' τ y = lv₁ τ y) ∧
       (∀ (τ : S.Srt) (y : α τ) (i : ι),
         Relation.ReflTransGen (Step R) (lv₁ τ y i) (lv'' τ y i)) ∧
       (∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ Γ) →
@@ -684,7 +681,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
   -- the first-order problem, solved
   obtain ⟨lv', hcon', hoff', hon', hred', -⟩ :=
     exists_lv_of_symb (lv := lv₁) (a := pat) (b := tgt) hwf hres
-      hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀ (fun lv'' => xFacts rc' lv'' Γf) Xof wof wof
+      hfresh hnorm₀ lv₁ (fun _ _ _ => Relation.ReflTransGen.refl) (fun _ _ => rfl) hkey₀
+      (fun lv'' => xFacts rc' lv'' Γf) Xof wof wof
       fun τ y X' hit => ⟨(hof τ y X' hit).1, (hof τ y X' hit).2.1, Set.subset_union_left,
         (hof τ y X' hit).2.2.1, (hof τ y X' hit).2.2.2.1,
         fun lv'' _ hredlv => (hof τ y X' hit).2.2.2.2.1 lv'' hredlv⟩
