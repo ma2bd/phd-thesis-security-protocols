@@ -1116,10 +1116,10 @@ variable [Kinds S] [DecidableEq (Sigma α)] {ι : Type} {Γ Γ₁ : XSystem S α
 them. -/
 theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    {P : ∀ τ : S.Srt, Term S α τ → Prop}
+    {P : (q : Sigma (Hole S α)) → Term S α q.1 → Prop}
     (hls : ∀ q ∈ d.ls, ∃ (M : Term S α q.1) (t : Val S α ι q.1), XRule Γ M t ∧
       XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧ Val.isubst lv t i₀ = (q.2).subst σ ∧
-      P q.1 M)
+      P q M)
     {V : Set (Sigma α)} (hV : V.Finite) :
     ∃ (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
       (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1),
@@ -1132,7 +1132,7 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
       (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)) ∧
       (∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁) ∧
       (∀ q ∈ d.ls, Val.isubst lv (tv q.1 q.2) i₀ = (q.2).subst σ) ∧
-      (∀ q ∈ d.ls, P q.1 (rcp q.1 q.2)) ∧
+      (∀ q ∈ d.ls, P q (rcp q.1 q.2)) ∧
       (∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ V) ∧
       ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
         (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q' := by
@@ -1153,7 +1153,7 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
   choose cs hcs using hconst
   have htot : ∀ q : Sigma (Hole S α), ∃ (M : Term S α q.1) (t : Val S α ι q.1), q ∈ d.ls →
       XRule Γ M t ∧ XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧
-        Val.isubst lv t i₀ = (q.2).subst σ ∧ P q.1 M := by
+        Val.isubst lv t i₀ = (q.2).subst σ ∧ P q M := by
     intro q
     by_cases h : q ∈ d.ls
     · obtain ⟨M, t, hM⟩ := hls q h
