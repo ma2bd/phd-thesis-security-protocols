@@ -2607,6 +2607,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `isubst_congr_of_xDed` is what makes it work: a value the frame *computes* is built from the
    frame's own values, so agreeing on their variables is enough.
 
+76. **The `Context` branch needs no excluded set either, but it does need Proposition 4.28 in its
+   excused form inside the phase.** Two things were expected to be hard here and only one is.
+
+   * The rule `Context-1` publishes, `M′ ⊩ rμ`, has to be kept out of the frame — and the cut at
+     `k` does it, for the same reason as finding 74 *once the rule is totally stratified*, and
+     `xFactsStrat` does it when it is not: `Φ^S` is by definition the *totally stratified* rules, so
+     a rule Proposition 4.28 excuses is not in the frame at all. Either way no explicit exclusion
+     is carried, and `exists_xDed_restricted_ne`'s `≠` is a *consequence* rather than a parameter
+     (`XDed.mono` drops it).
+   * What does not go away is finding 66 read on the *invariant*: `xTotStratSys_context₁` concludes
+     `XTotStratSys` only at the **pre-resolved end** of the phase, so `XPhaseOkBut`'s field
+     `tot : XTotStratSys Γ` is false in the middle of a `Context-1` phase. The three intermediate
+     systems satisfy only `XTotStratBut Θ (some ⟨ν, M′ρ⟩)`.
+
+   So the restructuring the branch asks for is: **move `tot` out of `XPhaseOkBut` and into
+   `XPreData`**, as `XTotStratBut Γ exc` with `exc` existentially quantified by `XPreRun` beside
+   `Ψ` (each step substituting the excused recipe by its own record), together with the datum the
+   thesis propagates in its place — `∀ Y ∈ vnps(Γ), Y ⪯ M₀` (`xPrec_xVnps_step`) — from which
+   `exists_dedF_of_xVnps` re-derives at each step the restricted derivation the dispatch reads.
+   With `exc = none` this is exactly what the three discharged branches carry now.
+
+   The per-rule frame inclusions (`xFactsStrat_coalesce`/`_imitate`/`_project`) then have to be
+   read on the **cut**, as `xFactsBelow_subset_narrowing` already is: a rule of the new system below
+   the cut is the image of a rule of the old one below the cut, the excused one being above it.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
