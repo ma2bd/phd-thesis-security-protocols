@@ -64,10 +64,11 @@ value is left arbitrary, since nothing here looks at the constraint's head. -/
 theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
     {M : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hstrat : XStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
-    (htot : XTotStratSys (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) (hrc : RcOk rc (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
     (hsep : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂), p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
-    (hrule : XRule (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M t) (hXrc : rc τ X = M.subst rc)
+    (hrule : XRule (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M t)
+    (htotM : XTotStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M) (hXrc : rc τ X = M.subst rc)
     (heq : Val.isubst lv t = Val.isubst lv t₀) :
     XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧ Val.vars t ⊆ xCovered Γ₁ ∧
       ∃ (μ : Subst S α α) (xs : List (Sigma α)),
@@ -84,7 +85,7 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     List.mem_append_right _ (List.mem_cons_self ..)
   -- `Xλ = Mλ` bounds the parameters `M` needs by the constraint's arity, which total
   -- stratification turns into positional legality
-  obtain ⟨hleg, hcovt⟩ := xRecipeOpen_of_used hwf hstrat htot hrc hsat hrule
+  obtain ⟨hleg, hcovt⟩ := xRecipeOpen_of_used hwf hstrat hrc hsat hrule htotM
     (hXrc ▸ Term.self_mem_subterms _)
   -- the constraint's own variable is not one of the recipe's
   have hXM : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset := by
@@ -131,7 +132,7 @@ theorem comp_fail {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     obtain ⟨M, t, hrule, hXrc, heq⟩ := exists_xRule_of_not_pub hrc hsat hnpub hit
     -- and the rule carries `Project`'s data, which `Fail`'s premise denies
     obtain ⟨hleg, hXM, hcovt, μ, xs, hunif, hfo, hsupp, hxs, hnd, hfresh, himg, hvars, -⟩ :=
-      exists_project_data hwf hstrat htot hrc hsat hsep hrule hXrc heq
+      exists_project_data hwf hstrat hrc hsat hsep hrule (xTotStrat_of_xRule htot hrule) hXrc heq
     exact hnorule M t hrule hleg hXM hcovt μ xs hfo hsupp hxs hnd hfresh himg hvars hunif
 
 /-- **A satisfied system is pre-resolved or steps** — and never to `⊥`. Lemma 4.8 says a system is

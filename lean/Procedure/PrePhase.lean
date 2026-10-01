@@ -408,7 +408,8 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
   · -- the derivation reads a rule of the frame: `Project`, with the rule's own value
     obtain ⟨M, t, hrule, hXrc, heq⟩ := exists_xRule_of_mem_xFacts hrc hmem
     obtain ⟨hleg, hXM, hcovt, μ, xs, hunif, hμ, hsupp, hxs, hnd, hfresh, himg, hvars, hlv⟩ :=
-      exists_project_data hwf hstrat htot hrc hsat hsep hrule hXrc heq
+      exists_project_data hwf hstrat hrc hsat hsep hrule (xTotStrat_of_xRule htot hrule) hXrc
+        heq
     have hstep : XStep (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
           ++ xRecordsFo xs μ)) :=

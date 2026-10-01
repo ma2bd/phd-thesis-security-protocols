@@ -2237,6 +2237,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    one condition is what stands between `exists_preResolved` and an unconditional Proposition 4.30
    for priority-respecting derivations.
 
+   **The first move is made**: `xRecipeOpen_of_used` and `exists_project_data` now ask for the total
+   stratification of *the rule the derivation used* (`XTotStrat Γ M`) instead of the whole system's,
+   so what the dispatch needs of Proposition 4.28 is explicit and minimal, and
+   `xTotStrat_of_xRule_but` is already there to supply it from the excused form. What still reads
+   the system-wide condition is the *measure*, in two places: the second component is discharged by
+   `sCount_eq_zero_of_totStratSys` (zero on both sides), which under the excused form must become
+   the inequality `sCount Δ ≤ sCount Γ` — the general tool for that is `sCount_le_append_map`, which
+   is written for exactly "every rule but `Context-1`" — and the third needs the new system's
+   totally stratified rules to be images of the old ones (`xFactsStrat_imitate` and its siblings),
+   which is read off the same condition. Those two are the remaining work, and they are bookkeeping
+   rather than a new argument.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
