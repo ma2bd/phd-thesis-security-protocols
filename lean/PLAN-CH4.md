@@ -2509,6 +2509,58 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    invariant *without* Proposition 4.29, which `xTotStratEqns_relate` restores at the pre-resolved
    end, and the `Discard` phase that follows has it again.
 
+72. **Property (a) splits in two here, and the thesis' `Φ` does not.** `lem:comp_prio`'s property
+   (a) — "pour tout `M ⊩ t` dans `Φ`, `t` n'est pas une variable" — is about the whole frame, and
+   the thesis gets it from `Discard`'s saturation because its `Discard` reads `Φ ⊎ {M ⊩ t}`: any
+   element of the frame. In this encoding the frame is two kinds of item — `pub w t`, which both
+   *declares the parameter* `w` and publishes `t`, and `know M t`, the rules `Context-1` adds — and
+   `XDiscardStep` reads only the second. It has to: removing a `pub` item would remove a parameter
+   and move every level in the system, where the thesis' parameters are constants of the signature
+   and removing a rule from `Φ` costs nothing. (This is the same conflation as §5's, the one that
+   `RcOk` pays for.)
+
+   So `XPrioResolved` carries property (a) for the published rules only, and the `pub` half is an
+   extra hypothesis of `exists_phase_of_relate` and `exists_phase_of_constrain` (`hrules`). It is
+   **not** a free invariant: a `Narrowing` step replaces a term by a rewrite rule's right-hand side,
+   and that may be a variable — `dec(enc(x,y),y) → x` — so a `pub` item's value can *become* one.
+
+   Where it bites is `single_of_relate`: if the value `Relate` fires at is a variable `x`, then
+   Proposition 4.19 already gives a constraint `X ⋑ x`, so after the step two constraints ask for
+   `x` and `Coalesce` fires there — at `x` itself, which is not a *strict* subterm of the value the
+   step fired at, so the class `sst(t₀)` does not cover it. Worth noting about the text: the
+   `Relate` rule of Table 4.2 has the premise `t ∉ 𝒳` **struck out** (`procedure.tex:1282`), the
+   same editing mark as `Imitate`'s normality hypothesis in finding 63 — the author considered
+   asking for it on the rule and chose to get it from property (a) instead.
+
+   The options, in the order they look cheapest: make `Relate` ask for a non-variable value, which
+   is the struck-out premise and is what the dispatch of case 1 can provide (a quadruple at a
+   *reduced* value whose rule has a variable value is one `Discard` or Proposition 4.19 settles);
+   or give `XDiscardStep` a second constructor for `pub` items that keeps the parameter and replaces
+   only the published value; or carry the `pub` half as a condition on the initial system together
+   with a `Narrowing`-side argument that the rewrite rules' right-hand sides are not variables,
+   which is a condition on `R` the thesis does not make.
+
+73. **Two of `lem:comp_prio`'s three cases are now theorems.** `exists_phase_of_relate` and
+   `exists_phase_of_constrain` each take a satisfied system saturated for the four priority rules
+   and deliver a standard derivation to another one, with the solution, the invariant and property
+   (a) kept and the measure dropped. What went into them, beyond the per-rule completeness lemmas:
+
+   * `XPhaseOk` split into `XPhaseOkBut` and Proposition 4.29, because the phase a `Relate` step
+     opens cannot carry 4.29 (finding 69); `XPreData` grew the equations it reads `Rfun*` over, and
+     `XPreRun` carries them existentially along the run, each step replacing them by their own
+     image;
+   * `XPhaseOkBut.relate` and `xEqnsOk_relate` for the first case, `XPhaseOk.constrain` for the
+     second — the three new side conditions per rule being the kinds' separation
+     (`sep_constrain`), the arity bound (`dedLevel_constrain`, `mem_xDed_constrain`, and
+     `maxpar_le_dedLevel_of_recipeOpen` for `Relate`'s fresh constraint, whose recipe is legal at
+     the end of the system) and the avoidance of the equations' binders;
+   * Proposition 4.29 restored at the pre-resolved end: `xTotStratEqns_of_preStar` where the phase
+     opened with it, `xTotStratEqns_relate` where it did not.
+
+   What is left: the third case — `Narrowing` and the two `Context` rules, where the `Φ₁`
+   restriction of Corollaries 4.26 and 4.27 is what the phase runs on — and the `pub` half of
+   property (a) (finding 72), which both discharged cases still take as a hypothesis.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
