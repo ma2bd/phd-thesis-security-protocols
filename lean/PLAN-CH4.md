@@ -2752,6 +2752,52 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    resolved (finding 69) — so `XEqnsOk Ψ′ Δ` would fail. The congruence form concludes at the old
    equations alone, which is exactly what `XPreData.eqns` asks for.
 
+80. **The `Context` block assigns the equation's own bound variables, and the invariant forbids
+   that.** With the transfer and the cut in place, the only thing left between `exists_context_step`
+   and `exists_phase_of_context₂` is the invariant at the system the step produces, and
+   `XPhaseOkBut.context₂` asks for its eighth field:
+   `avoids : ∀ (eqn Zs A B) ∈ Δ, SoAvoids rc' Zs` — no assignment touches an equation's binders,
+   which is how this encoding says "the `Z_j` of `∀Z₁,…,Z_q. M ≐ M'` are bound".
+
+   The equation a `Context` step records has `Zs = d.binders Ys`, the fresh variables standing at
+   the decomposition's `z_1,…,z_q` holes, and `exists_context_step` **does** assign them: the
+   recipes come from `exists_rc_fam` over all of `d.ys ++ d.zs`, each `Y` getting
+   `((cf q).subst rcp).subst rc`, the public sub-context Lemma 4.6 left at its hole. Those values
+   survive into the step's `rc'` (the solver leaves everything outside `xDed Γ` alone), so
+   `SoAvoids rc' (d.binders Ys)` fails on its first clause and `avoids` cannot hold at `Δ`.
+
+   The thesis does not have this problem, and the reason is worth recording: there the `Z_j` are
+   **never in `dom(λ)`**. What plays the part of their recipes is a *separate* substitution,
+   `μ₁ = {Z_i ↦ D_i[M_1,…,M_m]}λ''` (`procedure.tex:5470`), used only to read `M` at one place; and
+   the recipe the step offers the designated constraint is `C'' = D[α''_1,…,α''_n,D'_1,…,D'_{p+q}]`
+   — a public context over the **original** `M_1,…,M_m`, mentioning neither the `Y_i` nor the `Z_j`.
+   This development instead names those sub-contexts by fresh second-order variables and assigns
+   them, which is what makes the offered recipe `ctx'.subst rcp` mention the binders.
+
+   Two ways out, neither yet tried:
+
+   * **Excuse the last recorded equation's binders**, exactly as the total stratification of
+     equations is already excused while the constraints a step created are unresolved (finding 69):
+     `avoids` becomes an "all but one" condition, re-established at the end of the pre-resolution
+     run. This is the smaller change and it matches the shape the invariant already has twice
+     (`XTotStratBut`, `XTotStratEqnsBut`), but it has to be checked against every use of
+     `SoAvoids` — `compSo_of_mem_binders` is reading an equation under an instantiation of its
+     binders, and a capture there would be unsound, not merely unprovable.
+
+   * **Build the offered recipe the way the thesis does**, over the rules' own recipes, so the
+     `Z_j` are never assigned: substitute the `d.zs` holes by `(cf q).subst rcp` rather than by
+     `Term.var (Ys q)`. The instantiated recipe is the *same term* — that is precisely what
+     `rc₁ (Ys q) = ((cf q).subst rcp).subst rc` says — so the derivation of the reduct and the
+     measure argument are untouched. What needs checking is the recorded equation: `hEqv` licenses
+     the recipe move through `M ≐ M'`, and if the offered recipe is no longer `M'` itself, the
+     equation that identifies the two readings has to be re-chosen. Note `Context-1` already does
+     this at its own `d.zs` holes, where `rcp'` gives them closed public recipes (`hzpub`), so the
+     machinery for it exists.
+
+   Until this is settled, `exists_context_step` hands out everything a phase needs — the step, the
+   pair, the measure drop, the cut `ar(X₀)`, the arity bound at it and the `Rfun*` transfer — and
+   `exists_phase_of_context₂` is the one statement still missing from `lem:comp_prio`'s third case.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
