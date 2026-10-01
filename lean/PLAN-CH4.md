@@ -2461,8 +2461,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    hypothesis that is not an invariant.** `exists_main_of_not_resolved` was carrying `hnormrules`:
    every environment rule's value has an `R`-normal instance. `Relate`'s completeness lemma needs
    it, because the step records `𝒩 ∪ {t₀}` and a solution of the new system must make `t₀` normal.
-   But it is **false** as an invariant of the derivation: `Context-1` publishes a rule whose value is
-   a rewrite rule's right-hand side instance, and nothing makes that normal — the same reason
+   But it is **false** as an invariant of the derivation: `Context-1` publishes a rule whose value
+   is a rewrite rule's right-hand side instance, and nothing makes that normal — the same reason
    property (a) is not an invariant (finding 68).
 
    The thesis never needs it, and the reason is in the quantifier: `Rfun(λ,Σ,t)` is only ever read
@@ -2486,6 +2486,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `lem:comp_prio` is the per-rule work: `XPhaseOk` across the five main rules — where `Relate` and
    the two `Context` rules need the excused form of Proposition 4.29, finding 69 — and the class's
    emptiness across them, which is finding 69's `(Φ₁μ, Ψ)`.
+
+   **Where this stands.** The per-step half of finding 69 is done. The chain
+   `exists_eqns_of_rSet_empty_on` → `exists_eqns_replace_recipe` → `exists_xSatBy_eqns_coalesce` →
+   `comp_coalesce` → `exists_pre_step_of_same` now reads `Rfun*` over a named `Ψ` whose equations
+   are the system's own and totally stratified (`XEqnsOk`), and each of the three pre-resolution
+   rules carries `Ψ` to `Ψρ` — the equations stay the system's own (`eqn_mem_coalesce`,
+   `eqn_mem_imitate`, `eqn_mem_project`), stay totally stratified (`xTotStratEqn_subst`) and the
+   quadruples they leave missing are the images of the old ones (`rStar_le_of_step`,
+   `rStar_le_of_step_simple`, new conclusions of the three completeness lemmas).
+
+   The one thing that had to be built for it: **the record a rule applies has to be named, not
+   existential.** Proposition 4.24 (`exists_xPrecOf_xVnps_of_step`) hands over `ρ` and `μ` under an
+   `∃`, and `xTotStratEqn_subst` wants the *same* `ρ` the completeness lemma substitutes — a
+   `project` step's `μ` is not even determined by the step, the rule asking only that it unify. So
+   the second conclusion of Proposition 4.24 is now a lemma per rule, at the rule's own `ρ`
+   (`xRecordOk_coalesce`, `xRecordOk_imitate`, `xRecordOk_project`), and Proposition 4.24 is their
+   assembly.
+
+   What is left of finding 69 is the **run**: `XPreData` has to carry `Ψ` (existentially) so that
+   the induction propagates it, and `XPhaseOk` then splits — the pre-resolution phase runs on the
+   invariant *without* Proposition 4.29, which `xTotStratEqns_relate` restores at the pre-resolved
+   end, and the `Discard` phase that follows has it again.
 
 ## Plan for the rest, and what the encoding should let us cut
 
