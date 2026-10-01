@@ -1431,6 +1431,39 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
   · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hjt'
     exact absurd hfact (by simp [XItem.fact])
 
+/-- **`Context-2`'s inclusion**: the block it inserts offers no environment rule — constraints,
+normalisation conditions and the equation between the two readings of the decomposition — so the
+rules of the new system are the old ones with the unifier applied to their values. `Context-1`'s is
+the one that needs the excused form, its block carrying the rule the step derives (finding 76). -/
+theorem xFactsStrat_context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hstrat : XTotStratSys (Γ₁ ++ Γ₂)) :
+    xFactsStrat (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat (Γ₁ ++ Γ₂)) := by
+  rw [show (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂ : XSystem S α ι)
+      = xSubstSo Term.idSubst (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) from (xSubstSo_id _).symm]
+  refine xFactsStrat_subset_substs hstrat (by simp) (fun it hit hfact => ?_) (fun jt hjt => ?_)
+  · rcases List.mem_append.mp hit with h | h
+    · rcases List.mem_append.mp h with h | h
+      · exact List.mem_append_left _ h
+      · -- no item of the block offers a rule
+        rw [Decomp.block₂] at h
+        rcases List.mem_append.mp h with hj | hj
+        · rcases List.mem_append.mp hj with hj | hj
+          · rw [Decomp.constraints] at hj
+            obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
+            exact absurd hfact (by simp [XItem.fact])
+          · rw [Decomp.norms] at hj
+            obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
+            exact absurd hfact (by simp [XItem.fact])
+        · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
+            simpa using hj
+          exact absurd hfact (by simp [XItem.fact])
+    · exact List.mem_append_right _ h
+  · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+    simp [XItem.fact]
+
 end FactsStrat
 
 /-! ## The witness a `Narrowing` step gives -/
