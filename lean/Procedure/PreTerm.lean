@@ -355,6 +355,89 @@ theorem xUnsolvedFo_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
 
 end Project
 
+/-! ## `Discard` is a priority rule too
+
+§4.1.3 reads "les règles prioritaires" as the pre-resolution rules of Table 4.1 **and `Discard`**
+(Table 4.2), and gives `Discard` its own line: it "fait décroître strictement le cardinal de `Φ`,
+tout en laissant le système pré-résolu". So the priority phase runs four rules, and the measure is
+the number of environment rules before §4.1.3's pair — the pre-resolution rules leaving that number
+alone, since none of them adds or removes a rule. Finding 68 says why this matters for §4.4:
+`lem:comp_prio`'s property (a), that no environment rule has a variable for its value, is exactly
+what `Discard`'s saturation gives.
+-/
+
+section Rules
+
+/-- An environment rule of the frame. -/
+def XItem.isKnow : XItem S α ι → Bool
+  | .know _ _ => true
+  | _ => false
+
+/-- The number of environment rules a system carries. -/
+def xKnowSize (Γ : XSystem S α ι) : ℕ := Γ.countP XItem.isKnow
+
+@[simp] theorem xKnowSize_nil : xKnowSize ([] : XSystem S α ι) = 0 := rfl
+
+theorem xKnowSize_cons (it : XItem S α ι) (Γ : XSystem S α ι) :
+    xKnowSize (it :: Γ) = (if XItem.isKnow it then 1 else 0) + xKnowSize Γ := by
+  rw [xKnowSize, List.countP_cons, xKnowSize]
+  split <;> omega
+
+theorem xKnowSize_append (Γ Δ : XSystem S α ι) :
+    xKnowSize (Γ ++ Δ) = xKnowSize Γ + xKnowSize Δ := List.countP_append ..
+
+@[simp] theorem xKnowSize_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xKnowSize (xSubstSo ρ Γ) = xKnowSize Γ := by
+  rw [xKnowSize, xKnowSize, xSubstSo, List.countP_map]
+  refine List.countP_congr fun it _ => ?_
+  cases it <;> rfl
+
+@[simp] theorem xKnowSize_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xKnowSize (xSubstFo μ Γ) = xKnowSize Γ := by
+  rw [xKnowSize, xKnowSize, xSubstFo, List.countP_map]
+  refine List.countP_congr fun it _ => ?_
+  cases it <;> rfl
+
+theorem xKnowSize_records (xs : List (Sigma α)) (μ : Subst S α α) :
+    xKnowSize (xRecordsFo (ι := ι) xs μ) = 0 := by
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+  simp [XItem.isKnow]
+
+/-- **No pre-resolution rule touches the number of environment rules**: each replaces a constraint
+by records and constraints, and substitutes the recipes. -/
+theorem xKnowSize_of_xStep [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S α ι}
+    (h : XStep Γ (some Δ)) : xKnowSize Δ = xKnowSize Γ := by
+  cases h with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    rw [xKnowSize_substSo, xKnowSize_append, xKnowSize_cons, xKnowSize_append, xKnowSize_cons,
+      xKnowSize_append, xKnowSize_cons, xKnowSize_append, xKnowSize_cons]
+    simp [XItem.isKnow]
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    rw [xKnowSize_substSo, xKnowSize_append, xKnowSize_append, xKnowSize_cons, xKnowSize_append,
+      xKnowSize_cons]
+    have hofFn : xKnowSize ((List.ofFn fun i => XItem.ded (Xs i) (ts i)) : XSystem S α ι) = 0 := by
+      refine List.countP_eq_zero.mpr fun it hit => ?_
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+      simp [XItem.isKnow]
+    rw [hofFn]
+    simp [XItem.isKnow]
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
+      hμimg hμvars =>
+    rw [xKnowSize_append, xKnowSize_records, xKnowSize_substFo, xKnowSize_substSo,
+      xKnowSize_append, xKnowSize_cons, xKnowSize_append, xKnowSize_cons]
+    simp [XItem.isKnow]
+
+/-- **And `Discard` drops it**: the rule it reads becomes an equation. -/
+theorem xKnowSize_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} :
+    xKnowSize (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
+      < xKnowSize (Γ₁ ++ XItem.know M t :: Γ₂) := by
+  rw [xKnowSize_append, xKnowSize_cons, xKnowSize_append, xKnowSize_cons]
+  simp [XItem.isKnow]
+
+end Rules
+
 /-! ## The measure, and the termination it gives -/
 
 section Run
@@ -435,6 +518,69 @@ theorem exists_preSaturated (Γ : XSystem S α ι) :
     exact ⟨Λ, XPreStar.head hΘ hrun, hsat⟩
   · exact ⟨Δ, .refl Δ, fun Θ hc => hstep ⟨Θ, hc⟩⟩
 
+
 end Pre
+
+/-! ## The priority rules of a standard derivation, `Discard` included -/
+
+section Prio
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A step of the priority phase**: a pre-resolution rule, or `Discard`. Table 4.3 reads the
+priority rules as Table 4.1's together with `Discard`, and §4.4 needs that: saturation for them is
+what gives `lem:comp_prio` its property (a). -/
+inductive XPrioStep : XSystem S α ι → XSystem S α ι → Prop
+  | /-- A pre-resolution rule. -/
+    pre {Γ Δ : XSystem S α ι} (h : XStep Γ (some Δ)) : XPrioStep Γ Δ
+  | /-- `Discard`, which turns an environment rule into the equation that makes it redundant. -/
+    discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
+      (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
+      (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
+      XPrioStep (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
+
+/-- A `Discard` step of the priority phase is a main rule of the procedure. -/
+theorem XPrioStep.toMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XPrioStep Γ Δ) :
+    XStep Γ (some Δ) ∨ XMainStep R Γ Δ := by
+  cases h with
+  | pre h => exact Or.inl h
+  | discard hded hN hprec => exact Or.inr (.discard hded hN hprec)
+
+variable [Fintype ι] [Nonempty ι]
+
+/-- **The measure of §4.1.3, with `Discard`'s own line in front**: the number of environment rules,
+then the pair of §4.1.3. `Discard` drops the first and the pre-resolution rules leave it alone. -/
+noncomputable def prioMeas (Γ : XSystem S α ι) : ℕ × ℕ × ℕ :=
+  (xKnowSize Γ, preMeas Γ)
+
+theorem prodLex_of_le_of_lex {a c : ℕ} {b d : ℕ × ℕ} (h : a ≤ c)
+    (h' : Prod.Lex (· < ·) (· < ·) b d) :
+    Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)) (a, b) (c, d) := by
+  rcases lt_or_eq_of_le h with hlt | rfl
+  · exact Prod.Lex.left _ _ hlt
+  · exact Prod.Lex.right _ h'
+
+/-- **Every priority rule spends it.** -/
+theorem prioMeas_lt_of_xPrioStep {Γ Δ : XSystem S α ι} (h : XPrioStep Γ Δ) :
+    Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)) (prioMeas Δ) (prioMeas Γ) := by
+  cases h with
+  | pre hstep =>
+    exact prodLex_of_le_of_lex (le_of_eq (xKnowSize_of_xStep hstep)) (preMeas_lt_of_xStep hstep)
+  | @discard Γ₁ Γ₂ τ M N t hded hN hprec => exact Prod.Lex.left _ _ xKnowSize_discard
+
+end Prio
+
+section PrioWF
+
+variable [Fintype ι] [DecidableEq (Sigma α)]
+
+/-- **So the priority rules terminate**, `Discard` included. -/
+theorem wellFounded_prioMeas :
+    WellFounded fun Γ Δ : XSystem S α ι =>
+      Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)) (prioMeas Γ) (prioMeas Δ) :=
+  InvImage.wf prioMeas
+    (WellFounded.prod_lex wellFounded_lt (WellFounded.prod_lex wellFounded_lt wellFounded_lt))
+
+end PrioWF
 
 end Procedure
