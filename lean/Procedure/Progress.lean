@@ -464,6 +464,38 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
 
 end Constrain
 
+/-! ## `lem:comp_prio`'s third case, the branch that moves no item
+
+A term of the system still reduces, and the rule to fire is read off the shape of a minimal such
+term. Where that term is a **variable no constraint asks for**, nothing is published and nothing is
+resolved: only the assignment of values moves, by normalising it there. So the phase has length
+zero — the system is the one it was, still saturated for the four priority rules — and the invariant
+comes through untouched, reading as it does the system and the recipes but never the values.
+-/
+
+section FreeVars
+
+variable [Subsingleton ι]
+
+/-- **The progression lemma's third case, in the branch where the term that still reduces is a
+variable no constraint asks for**: a phase of length zero, lowering the first component. -/
+theorem exists_phase_of_norm_free_vars (i₀ : ι) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hterm : Terminating R) {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc)
+    (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    {τ₀ : S.Srt} {x₀ : α τ₀}
+    (hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
+      (⟨τ₀, x₀⟩ : Sigma α) ∉ Val.vars t)
+    (hmem : ∃ it ∈ Γ, ∃ q ∈ XItem.measVals it, (⟨τ₀, x₀⟩ : Sigma α) ∈ Val.vars q.2)
+    (hnn : ¬ Normal R (lv τ₀ x₀ i₀)) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
+      XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ) := by
+  obtain ⟨lv', hsat', hlt⟩ :=
+    comp_norm_free_vars hRE hterm hinv.strat hinv.nps hpre.pre hsat hfree hmem i₀ hnn
+  exact ⟨Γ, rc, lv', .refl Γ, hinv, hpre, hrc, hsat', measLt_of_t hlt⟩
+
+end FreeVars
+
 end Prio
 
 end Procedure
