@@ -582,14 +582,19 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
           (∀ q ∈ Val.vars w, ∀ i : ι,
             Relation.ReflTransGen (Step R) (lv₁ q.1 q.2 i) (lv'' q.1 q.2 i)) →
           ∀ i : ι, Relation.ReflTransGen (Step R) (Val.isubst lv₁ w i) (Val.isubst lv'' w i)) ∧
-        ((⟨τ, X'⟩ : Sigma α) = ⟨τ₀, X₀⟩ → ∃ j : ι, Val.isubst lv₁ w j ≠ lv₁ τ y j) := by
+        ((⟨τ, X'⟩ : Sigma α) = ⟨τ₀, X₀⟩ → ∃ j : ι, Val.isubst lv₁ w j ≠ lv₁ τ y j) ∧
+        (∀ z ∈ Val.vars w, ∃ q : XFact S α ι,
+          q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γf ∧ z ∈ Val.vars q.2.2 ∧
+            (⟨q.1, (q.2.1).subst rc'⟩ : (ν : S.Srt) × Term S α ν) ∈ (rc' τ X).subterms) ∧
+        ((⟨τ, X'⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ → Val.isubst lv₁ w = lv₁ τ y) := by
     intro τ y
     by_cases hy : ∃ X : α τ, XItem.ded X (fun _ => Term.var y) ∈ Γ
     · obtain ⟨X, hit⟩ := hy
       -- the value the new recipe derives, and the reduction the old value makes to it
       have hstep : ∃ v : Val S α ι τ, XDed (xFacts rc' lv₁ Γf) (rc' τ X) v ∧
           (∀ i : ι, Relation.ReflTransGen (Step R) (lv₁ τ y i) (v i)) ∧
-          ((⟨τ, X⟩ : Sigma α) = ⟨τ₀, X₀⟩ → ∃ j : ι, v j ≠ lv₁ τ y j) := by
+          ((⟨τ, X⟩ : Sigma α) = ⟨τ₀, X₀⟩ → ∃ j : ι, v j ≠ lv₁ τ y j) ∧
+          ((⟨τ, X⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ → v = lv₁ τ y) := by
         by_cases hXX₀ : (⟨τ, X⟩ : Sigma α) = ⟨τ₀, X₀⟩
         · -- the designated constraint: the step's recipe derives the reduct in place
           obtain rfl : τ = τ₀ := congrArg Sigma.fst hXX₀
@@ -617,7 +622,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
                 congrFun (hagree ⟨ν, z⟩ (Set.mem_iUnion.mpr ⟨j, by simpa using hz⟩)) j
             rw [← h1, c.readV, isubst_var, hlv₁Γ _ hyΓ]
           refine ⟨Val.isubst (updSubst lv₁ hh (Val.isubst lv₁ uv)) c.ctxV, ?_, fun i => ?_,
-            fun _ => ?_⟩
+            fun _ => ?_, fun hc => absurd rfl hc⟩
           · rw [hX₀eq]
             refine c.fill _ rc' lv₁ N (Val.isubst lv₁ uv) hrc' (hfsub rc' lv₁)
               (hNded rc' lv₁ hrc' fun p hp => ?_)
@@ -645,7 +650,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
               exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
                 rw [Finset.mem_coe, Term.varFinset_var]
                 exact Finset.mem_singleton_self _⟩))
-          refine ⟨lv₁ τ y, ?_, fun i => Relation.ReflTransGen.refl, fun hc => absurd hc hXX₀⟩
+          refine ⟨lv₁ τ y, ?_, fun i => Relation.ReflTransGen.refl, fun hc => absurd hc hXX₀,
+            fun _ => rfl⟩
           have h1 : XDed (xFacts rc' lv Γ) (rc' τ X) (lv τ y) := by
             have h2 := hother τ X (fun _ => Term.var y) hit hXX₀
             rwa [isubst_var] at h2
@@ -654,7 +660,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
             exact h1
           rw [hlv₁Γ ⟨τ, y⟩ hyΓ]
           exact XDed.mono (hfsub rc' lv₁) h3
-      obtain ⟨v, hdedv, hredv, hvne⟩ := hstep
+      obtain ⟨v, hdedv, hredv, hvne, hvfix⟩ := hstep
       obtain ⟨C, w, hC, hw, -, -, hused, hder, hcong⟩ :=
         exists_symb_ctx_of_xDed (R := R) hlegf hrcf' hdedv
       refine ⟨X, w, fun X' hit' => ?_⟩
@@ -662,7 +668,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
         have h1 : (⟨τ, X'⟩ : Sigma α) = ⟨τ, X⟩ := eq_of_asked_eq hres hit' hit rfl
         simpa using h1
       refine ⟨hXX', fun i => ?_, fun z hz Y hitY => ?_, fun lv'' => ?_,
-        (fun lv'' hredlv => hcong lv'' hredlv), fun heq => ?_⟩
+        (fun lv'' hredlv => hcong lv'' hredlv), fun heq => ?_, hused,
+        fun hne => hw.trans (hvfix (hXX' ▸ hne))⟩
       · rw [hw]
         exact hredv i
       · obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hrc' hlevel' hstratf hused z hz
@@ -708,7 +715,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     exact hpsub (hchange p hc)
   -- and the designated constraint's value *moved*: the hole held a redex where the reduct now
   -- stands, and a value that reduced to another and back would not have moved at all
-  obtain ⟨j, hj⟩ := (hof τ₀ x₀ X₀ hX₀).2.2.2.2.2 rfl
+  obtain ⟨j, hj⟩ := (hof τ₀ x₀ X₀ hX₀).2.2.2.2.2.1 rfl
   have hx₀Γ : (⟨τ₀, x₀⟩ : Sigma α) ∈ xVars Γ :=
     mem_xVars_of_mem_xValVars (Set.mem_biUnion hX₀ (by
       rw [XItem.valVars]
