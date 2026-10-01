@@ -42,7 +42,7 @@ theorem XStdStar.trans {Γ Δ Θ : XSystem S α ι} (h : XStdStar R Γ Δ) (h' :
     XStdStar R Γ Θ := by
   induction h' with
   | refl => exact h
-  | phase _ hpre hstep hrun hres ih => exact .phase ih hpre hstep hrun hres
+  | phase _ hpre hstep hrun hres hdisc ih => exact .phase ih hpre hstep hrun hres hdisc
 
 end Standard
 
@@ -314,12 +314,12 @@ theorem exists_phase_of_main_of_step
   rcases hdrop with hlt | hlt
   · -- the measure itself dropped, so the run is read on all four components
     obtain ⟨Λ, rc₂, hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ, hleΛ⟩ := hphase lv₁ Δ rc₁ hinvΔ hrcΔ hsatΔ
-    exact ⟨Λ, rc₂, lv₁, .phase (.refl Γ₀) hpre hstepΔ hrun hpreΛ, hinvΛ, hpreΛ, hrcΛ, hsatΛ,
-      MeasLe.trans_lt hleΛ hlt⟩
+    exact ⟨Λ, rc₂, lv₁, .phase (.refl Γ₀) hpre hstepΔ hrun hpreΛ (.refl Λ), hinvΛ, hpreΛ, hrcΛ,
+      hsatΛ, MeasLe.trans_lt hleΛ hlt⟩
   · -- the first component dropped, and the run does not raise it
     obtain ⟨Λ, rc₂, hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ, htΛ⟩ := hphaseT lv₁ Δ rc₁ hinvΔ hrcΔ hsatΔ
-    exact ⟨Λ, rc₂, lv₁, .phase (.refl Γ₀) hpre hstepΔ hrun hpreΛ, hinvΛ, hpreΛ, hrcΛ, hsatΛ,
-      measLt_of_t (MultiLe.trans_lt htΛ hlt)⟩
+    exact ⟨Λ, rc₂, lv₁, .phase (.refl Γ₀) hpre hstepΔ hrun hpreΛ (.refl Λ), hinvΛ, hpreΛ, hrcΛ,
+      hsatΛ, measLt_of_t (MultiLe.trans_lt htΛ hlt)⟩
 
 /-- **Proposition 4.30 for derivations respecting the priorities, from the two steps**: a solution
 of a pre-resolved system is a solution of a resolved one a standard derivation reaches. -/

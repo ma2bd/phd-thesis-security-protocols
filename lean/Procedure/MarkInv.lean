@@ -1459,16 +1459,28 @@ theorem exists_xMarked_of_transStar {R : Rules S α} {mk : Marking S α} {Γ Γ'
     obtain ⟨mk₁, h₁⟩ := ih
     exact exists_xMarked_of_trans hstep h₁
 
+/-- **And so is one a run of `Discard` steps reaches.** -/
+theorem exists_xMarked_of_discardStar {R : Rules S α} {mk : Marking S α}
+    {Γ Γ' : XSystem S α ι} (hrun : XDiscardStar Γ Γ') (hmk : XMarked mk Γ) :
+    ∃ mk' : Marking S α, XMarked mk' Γ' := by
+  induction hrun with
+  | refl => exact ⟨mk, hmk⟩
+  | tail _ hstep ih =>
+    obtain ⟨mk₁, h₁⟩ := ih
+    obtain ⟨mk₂, -, h₂⟩ := exists_xMarked_of_mainStep (R := R) hstep.toMainStep h₁
+    exact ⟨mk₂, h₂⟩
+
 /-- **And so is one a standard derivation reaches**, at the end of a phase or inside the run of the
 phase it is in. -/
 theorem exists_xMarked_of_stdStar {R : Rules S α} {mk : Marking S α} {Γ Γ' : XSystem S α ι}
     (hstd : XStdStar R Γ Γ') (hmk : XMarked mk Γ) : ∃ mk' : Marking S α, XMarked mk' Γ' := by
   induction hstd with
   | refl => exact ⟨mk, hmk⟩
-  | phase _ _ hstep hrun _ ih =>
+  | phase _ _ hstep hrun _ hdisc ih =>
     obtain ⟨mk₁, h₁⟩ := ih
     obtain ⟨mk₂, -, h₂⟩ := exists_xMarked_of_mainStep hstep h₁
-    exact exists_xMarked_of_preStar hrun h₂
+    obtain ⟨mk₃, h₃⟩ := exists_xMarked_of_preStar hrun h₂
+    exact exists_xMarked_of_discardStar (R := R) hdisc h₃
 
 theorem exists_xMarked_of_stdReach {R : Rules S α} {mk : Marking S α} {Γ Γ' : XSystem S α ι}
     (hreach : XStdReach R Γ Γ') (hmk : XMarked mk Γ) : ∃ mk' : Marking S α, XMarked mk' Γ' := by
@@ -1478,6 +1490,11 @@ theorem exists_xMarked_of_stdReach {R : Rules S α} {mk : Marking S α} {Γ Γ' 
     obtain ⟨mk₁, h₁⟩ := exists_xMarked_of_stdStar h hmk
     obtain ⟨mk₂, -, h₂⟩ := exists_xMarked_of_mainStep hstep h₁
     exact exists_xMarked_of_preStar hrun h₂
+  | discarding h _ hstep hrun hdisc =>
+    obtain ⟨mk₁, h₁⟩ := exists_xMarked_of_stdStar h hmk
+    obtain ⟨mk₂, -, h₂⟩ := exists_xMarked_of_mainStep hstep h₁
+    obtain ⟨mk₃, h₃⟩ := exists_xMarked_of_preStar hrun h₂
+    exact exists_xMarked_of_discardStar (R := R) hdisc h₃
 
 /-- **Every system a derivation reaches is marked**, starting from an initial one: §4.1's typing
 discipline is not a convention one has to carry by hand but a property of the procedure. -/

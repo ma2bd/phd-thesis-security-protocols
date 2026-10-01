@@ -879,6 +879,29 @@ theorem xTotStratEqns_discard {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι
     (fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hf) q)
     (fun p => dedLevel_forall₂ hf p) (xTotStratEqn_of_prec hprec (htot _ hknow))
 
+
+/-- **Total stratification, of the rules and of the equations, along a run of `Discard` steps.** -/
+theorem xTotStratSys_of_discardStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ)
+    (hrun : XDiscardStar Γ Γ') (htot : XTotStratSys Γ) : XTotStratSys Γ' := by
+  induction hrun with
+  | refl => exact htot
+  | @tail Δ Θ hrun hstep ih =>
+    have hwfΔ : XSysWF Δ := xSysWF_of_discardStar hwf hrun
+    cases hstep with
+    | mk hded hN hprec => exact xTotStratSys_discard hwfΔ (hwfΔ.discard hN) ih
+
+theorem xTotStratEqns_of_discardStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ)
+    (hrun : XDiscardStar Γ Γ') (htot : XTotStratSys Γ) (htote : XTotStratEqns Γ) :
+    XTotStratEqns Γ' := by
+  induction hrun with
+  | refl => exact htote
+  | @tail Δ Θ hrun hstep ih =>
+    have hwfΔ : XSysWF Δ := xSysWF_of_discardStar hwf hrun
+    have htotΔ : XTotStratSys Δ := xTotStratSys_of_discardStar hwf hrun htot
+    cases hstep with
+    | mk hded hN hprec =>
+      exact xTotStratEqns_discard hwfΔ (hwfΔ.discard hN) hprec htotΔ ih
+
 /-- **Constrain** adds none: the equation it solves is a first-order one. -/
 theorem xTotStratEqns_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
     (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
@@ -1638,17 +1661,25 @@ phase that follows the step is what removes it. -/
 theorem xTotStrat_of_stdStar {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {Λ : XSystem S α ι}
     (hstd : XStdStar R (ofCSystem Γ₀) Λ) (hpre : XPreResolved Λ) :
     XTotStratSys Λ ∧ XTotStratEqns Λ := by
+  -- the `Discard` run that closes a phase keeps both, so each case may be read at its end
+  have hpush : ∀ {Λ₁ Λ₂ : XSystem S α ι}, XSysWF Λ₁ → XDiscardStar Λ₁ Λ₂ →
+      XTotStratSys Λ₁ ∧ XTotStratEqns Λ₁ → XTotStratSys Λ₂ ∧ XTotStratEqns Λ₂ := by
+    intro Λ₁ Λ₂ hwf₁ hdisc h
+    exact ⟨xTotStratSys_of_discardStar hwf₁ hdisc h.1,
+      xTotStratEqns_of_discardStar hwf₁ hdisc h.1 h.2⟩
   induction hstd with
   | refl =>
     exact ⟨xTotStratSys_ofCSystem (xSysWF_ofCSystem hwf₀), xTotStratEqns_ofCSystem⟩
-  | @phase Δ Θ Λ' h hpreΔ hstep hrun hres ih =>
+  | @phase Δ Θ Λ₁ Λ' h hpreΔ hstep hrun hres hdisc ih =>
     obtain ⟨htot, htote⟩ := ih hpreΔ
+    refine hpush (xSysWF_of_derivation hwf₀
+      ((h.toTransStar.tail (.main hstep)).trans hrun.toTransStar)) hdisc ?_
     have hwf : XSysWF Δ := xSysWF_of_derivation hwf₀ h.toTransStar
     have hstrat : XStrat Δ := xStrat_of_derivation hwf₀ h.toTransStar
     have hwfΘ : XSysWF Θ := xSysWF_of_derivation hwf₀ (h.toTransStar.tail (.main hstep))
     have hstratΘ : XStrat Θ := xStrat_of_derivation hwf₀ (h.toTransStar.tail (.main hstep))
     -- the equations of a system the run reaches, given those of the system it starts from
-    have hrunEqns : XTotStratEqns Θ → XTotStratEqns Λ' := by
+    have hrunEqns : XTotStratEqns Θ → XTotStratEqns Λ₁ := by
       intro h₀
       obtain ⟨ρ, ν, -, -, -, -, h₁⟩ :=
         xTotStratEqnsBut_of_preStar (e := none) hwfΘ hstratΘ hrun (xTotStratEqnsBut_of_eqns h₀)

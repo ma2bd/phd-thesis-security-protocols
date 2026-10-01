@@ -1007,19 +1007,7 @@ end PrioStep
 
 section DiscardPhase
 
-variable [DecidableEq (Sigma α)]
-
-/-- **Dropping an item keeps a system pre-resolved.** -/
-theorem xPreResolved_remove {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
-    (hpre : XPreResolved (Γ₁ ++ it :: Γ₂)) : XPreResolved (Γ₁ ++ Γ₂) := by
-  rw [xPreResolved_iff_pairwise] at hpre ⊢
-  refine ⟨fun jt hjt => ?_, hpre.2.sublist ?_⟩
-  · rcases List.mem_append.mp hjt with hj | hj
-    · exact hpre.1 jt (List.mem_append_left _ hj)
-    · exact hpre.1 jt (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
-  · exact (List.Sublist.refl Γ₁).append (List.sublist_cons_self it Γ₂)
-
-variable [Kinds S]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **A `Discard` step drops the number of environment rules**, which is how §4.1.3 reads its
 termination. -/
@@ -1027,24 +1015,6 @@ theorem xKnowSize_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ
     xKnowSize Δ < xKnowSize Γ := by
   cases h with
   | mk hded hN hprec => exact xKnowSize_discard
-
-/-- **`Discard` leaves the system pre-resolved**, which is §4.1.3's own remark: it replaces a rule
-by an equation, and neither is a constraint — so neither covers anything. -/
-theorem xPreResolved_discard {Γ Δ : XSystem S α ι} (hstep : XDiscardStep Γ Δ)
-    (hpre : XPreResolved Γ) : XPreResolved Δ := by
-  cases hstep with
-  | @mk Γ₁ Γ₂ τ M N t hded hN hprec =>
-    have hrest : XPreResolved (Γ₁ ++ Γ₂) := xPreResolved_remove hpre
-    have hins := xPreResolved_insert (Δ := [XItem.eqn (ι := ι) [] N M]) hrest
-      (fun jt hjt => by
-        obtain rfl : jt = XItem.eqn (ι := ι) [] N M := by simpa using hjt
-        trivial)
-      (by simp)
-      (fun jt hjt kt _ => by
-        obtain rfl : jt = XItem.eqn (ι := ι) [] N M := by simpa using hjt
-        rw [show XItem.covered (XItem.eqn (ι := ι) [] N M) = ∅ from by simp [XItem.covered]]
-        exact disjoint_bot_left)
-    simpa using hins
 
 end DiscardPhase
 

@@ -1404,6 +1404,23 @@ theorem xStrat_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat :
   | @tail Δ Θ hrun hstep ih =>
     exact xStrat_of_step (xSysWF_of_preStar hwf hrun) ih hstep
 
+/-- **Well-formedness and stratification along a run of `Discard` steps.** -/
+theorem xSysWF_of_discardStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ)
+    (hrun : XDiscardStar Γ Γ') : XSysWF Γ' := by
+  induction hrun with
+  | refl => exact hwf
+  | tail _ hstep ih =>
+    cases hstep with
+    | mk hded hN hprec => exact ih.discard hN
+
+theorem xStrat_of_discardStar {Γ Γ' : XSystem S α ι} (hstrat : XStrat Γ)
+    (hrun : XDiscardStar Γ Γ') : XStrat Γ' := by
+  induction hrun with
+  | refl => exact hstrat
+  | tail _ hstep ih =>
+    cases hstep with
+    | mk hded hN hprec => exact ih.discard
+
 /-- **And so does a `Discard` step**, which only turns a rule into an equation. -/
 theorem xSysWF_of_prioStep {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstep : XPrioStep Γ Γ') :
     XSysWF Γ' := by
@@ -2001,10 +2018,12 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 /-- **A standard derivation, phase by phase.** -/
 inductive XStdStar (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
   | refl (Γ : XSystem S α ι) : XStdStar R Γ Γ
-  | /-- One phase: a main rule on a pre-resolved system, then pre-resolution to the end. -/
-    phase {Γ Δ Θ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
-      (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ) (hres : XPreResolved Λ) :
-      XStdStar R Γ Λ
+  | /-- One phase: a main rule on a pre-resolved system, then the priority rules to the end — the
+    pre-resolution rules to saturation and then `Discard`, which is the order the thesis runs them
+    in and the one Corollaries 4.25 to 4.27 are stated for (finding 68). -/
+    phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
+      (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁)
+      (hdisc : XDiscardStar Λ₁ Λ) : XStdStar R Γ Λ
 
 /-- A system such a derivation passes through: the end of a phase, or a point inside the run of the
 one it is in. -/
@@ -2012,14 +2031,18 @@ inductive XStdReach (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
   | phases {Γ Δ : XSystem S α ι} (h : XStdStar R Γ Δ) : XStdReach R Γ Δ
   | inside {Γ Δ Θ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
       (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ) : XStdReach R Γ Λ
+  | /-- Or inside the `Discard` run that closes it. -/
+    discarding {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
+      (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ₁) (hdisc : XDiscardStar Λ₁ Λ) :
+      XStdReach R Γ Λ
 
 /-- A standard derivation is a derivation. -/
 theorem XStdStar.toTransStar {Γ Γ' : XSystem S α ι} (h : XStdStar R Γ Γ') :
     XTransStar R Γ Γ' := by
   induction h with
   | refl => exact .refl
-  | phase _ hpre hstep hrun hres ih =>
-    exact (ih.tail (.main hstep)).trans hrun.toTransStar
+  | phase _ hpre hstep hrun hres hdisc ih =>
+    exact ((ih.tail (.main hstep)).trans hrun.toTransStar).trans hdisc.toTransStar
 
 /-- And so is a point inside one. -/
 theorem XStdReach.toTransStar {Γ Γ' : XSystem S α ι} (h : XStdReach R Γ Γ') :
@@ -2028,6 +2051,8 @@ theorem XStdReach.toTransStar {Γ Γ' : XSystem S α ι} (h : XStdReach R Γ Γ'
   | phases h => exact h.toTransStar
   | inside h hpre hstep hrun =>
     exact ((h.toTransStar).tail (.main hstep)).trans hrun.toTransStar
+  | discarding h hpre hstep hrun hdisc =>
+    exact (((h.toTransStar).tail (.main hstep)).trans hrun.toTransStar).trans hdisc.toTransStar
 
 end Standard
 
