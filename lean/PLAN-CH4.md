@@ -1936,7 +1936,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    items' through `XSatBy.of_runs_insert`.
 
    The two assignments the chain starts from are named too: the recipe assignment extended at the
-   `Yᵢ` by the holes' contexts read over the rules' recipes (`exists_rc_match` — what it puts there
+   `Yᵢ` by the holes' contexts read over the rules' recipes (`exists_rc_fam` — what it puts there
    is already closed under it, the contexts being over the *rules'* variables, which is the form a
    fresh constraint's condition is read in), and the value assignment extended at the rewrite rule's
    own variables by the matcher (`exists_lv_match` — `lv₁ ν z = fun _ => σ ν z`, which identifies
