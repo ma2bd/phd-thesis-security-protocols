@@ -984,8 +984,9 @@ theorem exists_prio_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} 
     (hdec : Γ = Γ₁ ++ XItem.know M₀ (fun _ => Term.var x₀) :: Γ₂)
     (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XPrioStep Γ Δ ∧ XPhaseOk Δ rc' ∧ RcOk rc' Δ ∧
-      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XDiscardStep Γ Δ ∧ XPhaseOk Δ rc' ∧
+      RcOk rc' Δ ∧ XSatBy E R false rc' lv Δ ∧
+      MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) := by
   obtain ⟨X, hX, hN, hprec, hM₀⟩ := exists_discard_data hdec hinv.wf hinv.strat hpre
   subst hdec
@@ -999,7 +1000,7 @@ theorem exists_prio_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} 
   obtain ⟨-, rc', hrc', hsat', hle, hr, hmaxpar, havoid'⟩ :=
     comp_discard (X₀ := X₀) hinv.wf hinv.strat hrc hX₀ hN hprec hM₀ hded hinv.avoids
       (rFinite_all i₀ _ rc lv) (fun rc'' => rFinite_all i₀ _ rc'' lv) hsat
-  exact ⟨_, rc', .discard hded hN hprec, hinv.discard hded hN hprec hmaxpar havoid', hrc',
+  exact ⟨_, rc', .mk hded hN hprec, hinv.discard hded hN hprec hmaxpar havoid', hrc',
     hsat', hle, hr, MultiLe.of_le tMulti_le_discard⟩
 
 end PrioStep
@@ -1019,6 +1020,13 @@ theorem xPreResolved_remove {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι}
   · exact (List.Sublist.refl Γ₁).append (List.sublist_cons_self it Γ₂)
 
 variable [Kinds S]
+
+/-- **A `Discard` step drops the number of environment rules**, which is how §4.1.3 reads its
+termination. -/
+theorem xKnowSize_of_xDiscardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+    xKnowSize Δ < xKnowSize Γ := by
+  cases h with
+  | mk hded hN hprec => exact xKnowSize_discard
 
 /-- **`Discard` leaves the system pre-resolved**, which is §4.1.3's own remark: it replaces a rule
 by an equation, and neither is a constraint — so neither covers anything. -/
@@ -1075,7 +1083,8 @@ theorem exists_prio_step_of_not_prioResolved (i₀ : ι) {Γ : XSystem S α ι} 
       by_contra hc
       refine hres ⟨hpre, fun τ M t hit y hy => hc ⟨τ, M, t, hit, y, hy⟩⟩
     obtain ⟨Γ₁, Γ₂, hdec⟩ := List.append_of_mem hit
-    exact exists_prio_step_discard i₀ hdec hinv hpre hrc hsat
+    obtain ⟨Δ, rc', hstep, hrest⟩ := exists_prio_step_discard i₀ hdec hinv hpre hrc hsat
+    exact ⟨Δ, rc', hstep.toPrioStep, hrest⟩
   · -- not pre-resolved, so one of the three rules applies
     obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, ht, hlevels, havoids, -⟩ :=
       exists_pre_step_of_rSet_empty i₀ hinv.wf hinv.strat hinv.tot hinv.toteqn hrc hsat hinv.sep
@@ -1113,6 +1122,49 @@ theorem exists_prioResolved (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α 
   obtain ⟨Λ, rc₂, hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hemptyΛ, hleΛ, hrΛ, htΛ⟩ :=
     ih Δ (prioMeas_lt_of_xPrioStep hstep) rc₁ hinvΔ hrcΔ hsatΔ hemptyΔ
   exact ⟨Λ, rc₂, XPrioStar.head hstep hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hemptyΛ,
+    MeasLe.trans hleΛ hleΔ, le_trans hrΛ hrΔ, MultiLe.trans htΛ htΔ⟩
+
+/-- **The `Discard` phase**: from a pre-resolved satisfied system, a run of `Discard` steps to one
+where no published rule asks for a bare variable — `lem:comp_prio`'s property (a) — keeping the
+solution, the invariant, the quadruples' emptiness and the measure in both its readings. The
+induction is on the number of environment rules, §4.1.3's own line for the rule, and
+pre-resolvedness survives (`xPreResolved_discard`), so the phase this follows is not undone. -/
+theorem exists_discarded (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
+      XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  refine (InvImage.wf (xKnowSize (S := S) (α := α) (ι := ι)) wellFounded_lt).induction
+    (C := fun Θ => ∀ rc₀ : Subst S α α, XPhaseOk Θ rc₀ → XPreResolved Θ → RcOk rc₀ Θ →
+      XSatBy E R false rc₀ lv Θ → (∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) →
+      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Θ Λ ∧ XPrioResolved Λ ∧
+        XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+        (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
+        MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧ rFun Λ rc' lv ≤ rFun Θ rc₀ lv ∧
+        MultiLe R (tMulti R lv Λ) (tMulti R lv Θ))
+    Γ ?_ rc hinv hpre hrc hsat hempty
+  intro Θ ih rc₀ hinvΘ hpreΘ hrcΘ hsatΘ hemptyΘ
+  by_cases hres : XPrioResolved Θ
+  · exact ⟨Θ, rc₀, .refl Θ, hres, hinvΘ, hrcΘ, hsatΘ, hemptyΘ, MeasLe.refl _, le_refl _,
+      MultiLe.refl⟩
+  -- a published rule asks for a variable, so `Discard` reads it
+  obtain ⟨τ₀, M₀, t₀, hit, x₀, rfl⟩ :
+      ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀), XItem.know M₀ t₀ ∈ Θ ∧
+        ∃ y : α τ₀, t₀ = fun _ => Term.var y := by
+    by_contra hc
+    exact hres ⟨hpreΘ, fun τ M t hit y hy => hc ⟨τ, M, t, hit, y, hy⟩⟩
+  obtain ⟨Γ₁, Γ₂, hdec⟩ := List.append_of_mem hit
+  obtain ⟨Δ, rc₁, hstep, hinvΔ, hrcΔ, hsatΔ, hleΔ, hrΔ, htΔ⟩ :=
+    exists_prio_step_discard i₀ hdec hinvΘ hpreΘ hrcΘ hsatΘ
+  have hemptyΔ : ∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅ := fun q =>
+    rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv) (rFinite_all i₀ Δ rc₁ lv) hrΔ (hemptyΘ q)
+  obtain ⟨Λ, rc₂, hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hemptyΛ, hleΛ, hrΛ, htΛ⟩ :=
+    ih Δ (xKnowSize_of_xDiscardStep hstep) rc₁ hinvΔ (xPreResolved_discard hstep hpreΘ) hrcΔ
+      hsatΔ hemptyΔ
+  exact ⟨Λ, rc₂, XDiscardStar.head hstep hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hemptyΛ,
     MeasLe.trans hleΛ hleΔ, le_trans hrΛ hrΔ, MultiLe.trans htΛ htΔ⟩
 
 end PrioResolved
