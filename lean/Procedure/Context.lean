@@ -848,7 +848,7 @@ theorem rStar_eq_empty_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt
     (hrc : RcOk rc (Γ₁ ++ Γ₂))
     (hlevel : ∀ p ∈ xDed (Γ₁ ++ Γ₂),
       maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2) ≤ dedLevel (Γ₁ ++ Γ₂) p)
-    (hmaxpar : ∀ p : Sigma α,
+    (hmaxpar : ∀ p ∈ V,
       maxpar (Γ₁ ++ Γ₂) (rc' p.1 p.2) ≤ maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2))
     (hlv' : compFo μ lv' = lv')
     (hagree : ∀ q ∈ xFactsBelow (Γ₁ ++ Γ₂) k, ∀ p ∈ Val.vars q.2.2,

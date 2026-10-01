@@ -547,6 +547,27 @@ theorem maxparEqns_xSubstSo_mono
       le_trans (maxpar_subst_le_subst fun p _ => hle p) (le_max_right _ _)⟩
   | _ => exact Nat.zero_le _
 
+/-- **The same reading the assignments only where the equations look.** This is the form the
+`Context` branch needs: there the two assignments differ at a step's own fresh variables as well,
+and those the equations the phase carries do not mention. -/
+theorem maxparEqns_xSubstSo_mono_of_vars {V : Set (Sigma α)}
+    (hle : ∀ p ∈ V, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) {Δ : XSystem S α ι}
+    (hV : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ →
+      (↑A.varFinset : Set (Sigma α)) ⊆ V ∧ (↑B.varFinset : Set (Sigma α)) ⊆ V) :
+    maxparEqns Γ (xSubstSo rc' Δ) ≤ maxparEqns Γ (xSubstSo rc Δ) := by
+  refine maxparEqns_le fun jt hjt => ?_
+  obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+  refine le_trans ?_ (le_maxparEqns_of_mem (Γ := Γ) (List.mem_map.mpr ⟨it, hit, rfl⟩))
+  cases it with
+  | eqn Zs A B =>
+    rw [XItem.substSo, XItem.substSo, XItem.maxparEqn, XItem.maxparEqn, max_le_iff]
+    refine ⟨le_trans (maxpar_subst_le_subst fun p hp =>
+        hle p ((hV Zs _ A B hit).1 (Finset.mem_coe.mpr hp))) (le_max_left _ _),
+      le_trans (maxpar_subst_le_subst fun p hp =>
+        hle p ((hV Zs _ A B hit).2 (Finset.mem_coe.mpr hp))) (le_max_right _ _)⟩
+  | _ => exact Nat.zero_le _
+
 theorem maxparEqns_xSubstSo_append (Δ₁ Δ₂ : XSystem S α ι) :
     maxparEqns Γ (xSubstSo rc (Δ₁ ++ Δ₂))
       = max (maxparEqns Γ (xSubstSo rc Δ₁)) (maxparEqns Γ (xSubstSo rc Δ₂)) := by
@@ -845,7 +866,7 @@ theorem rStar_subst_subset_of_below {F : Set (XFact S α ι)} {Ψ : XSystem S α
     (hΨV : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
       (↑A.varFinset : Set (Sigma α)) ⊆ V ∧ (↑B.varFinset : Set (Sigma α)) ⊆ V)
-    (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
+    (hmaxpar : ∀ p ∈ V, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
     (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B)
     (hFk : ∀ q ∈ F, maxpar Γ q.2.1 ≤ k)
@@ -932,7 +953,8 @@ theorem rStar_subst_subset_of_below {F : Set (XFact S α ι)} {Ψ : XSystem S α
       ← hfixM B₁ (hΨV Zs υ A₁ B₁ (hΨ₂ hmem₁)).2 (hAB B₁ (Or.inr rfl))]
     exact List.mem_map.mpr ⟨XItem.eqn Zs A₁ B₁, hmem₁, rfl⟩
   · rw [hfold, hfold, xSubstSo_xSubstSo_of_compSo hrc', hM₁fix, hM₂fix]
-    exact le_trans (maxparEqns_xSubstSo_mono hmaxpar Ψ₂) hmax₂
+    refine le_trans (maxparEqns_xSubstSo_mono_of_vars hmaxpar
+      (fun Zs ν A B hmem => hΨV Zs ν A B (hΨ₂ hmem))) hmax₂
 
 /-! ## The third component at a step
 
