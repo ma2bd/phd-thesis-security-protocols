@@ -1876,6 +1876,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `List.Pairwise`, which is the form that makes a rule's preservation of it a three-line argument
    and which the development had been doing without).
 
+   One brick inside that wiring is worth naming, because the existing lemma does not give it: the
+   invariants of the system the step builds are proved for the system **after** the unifier
+   (`xSysWF_context`'s conclusion is `xSubstFo μ (…) ++ xRecordsFo xs μ`, and its hypothesis on the
+   block is stated with `imgVars μ`), whereas the facts the designated constraint's derivation needs
+   live in the system **before** it. The pre-unifier system is well formed — the new rule's recipe
+   mentions the fresh `Yᵢ`, which the block's own constraints introduce before it, and its value `r`
+   has its variables among the `yᵢ`, which those constraints cover (that is `xSysWF_context₁`'s
+   `hrvars` premise read without `μ`) — so what is missing is the *statement*, not the fact. The
+   alternative, if that proof is not worth redoing, is to ask `exists_symb_ctx_of_xDed` for the two
+   per-fact conditions it actually uses — each rule's recipe legal at its position and Proposition
+   4.19 at it — instead of the whole system's well-formedness and stratification.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
