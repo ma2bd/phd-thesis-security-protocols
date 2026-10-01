@@ -678,6 +678,41 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
       XMainStep R (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
 
+/-- **The `Narrowing` rule read as a relation of its own**, its premises bundled. `XMainStep`'s
+constructor carries all of them, but a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without
+answering for the other five rules; so the statements that need the rule's data — the invariant it
+keeps and Corollary 4.27 — are stated of this. -/
+inductive XNarrowStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
+  | mk {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)}
+      {μ : Subst S α α} {xs : List (Sigma α)}
+      (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
+      (hl : ∀ y : α (S.resSort ρ.head), l ≠ .var y)
+      (hrvars : ρ.target.varFinset ⊆ l.varFinset)
+      (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
+      (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms ρ))
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+      (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+      (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+        (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+          ∉ (t i).subterms)
+      (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ)
+      (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ)
+      (hvfo : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
+      (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+      (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xValVars Γ)
+      (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset) :
+      XNarrowStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
+
+/-- **And it is a main step.** -/
+theorem XNarrowStep.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
+    (h : XNarrowStep R Γ Γ') : XMainStep R Γ Γ' := by
+  cases h with
+  | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
+      hμvars =>
+    exact .narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo
+      hlfresh ht₀vars hμvars
+
 end Rules
 
 /-! ## The four rules are sound -/

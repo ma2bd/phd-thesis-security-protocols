@@ -935,20 +935,8 @@ theorem xTotStratEqns_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α 
     (hwf' : XSysWF (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ))
     (htot : XTotStratEqns Γ) :
     XTotStratEqns (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
-  refine xTotStratEqns_of_none (xTotStratEqnsBut_of_created hwf hwf' (xLevelsOk_narrowing hnar)
-    (fun Zs _ M N hmem _ => ?_) htot)
-  rcases List.mem_append.mp hmem with hj | hj
-  · have hj' := mem_eqn_of_mem_xSubstFo hj
-    rcases List.mem_append.mp hj' with hk | hk
-    · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hk
-      obtain rfl : it = XItem.eqn Zs M N := by
-        cases hnarrow with
-        | eqn Zs M N => rfl
-      exact hit
-    · obtain ⟨i, heq⟩ := List.mem_ofFn.mp hk
-      exact absurd heq (by simp)
-  · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
-    exact absurd heq (by simp)
+  exact xTotStratEqns_of_none (xTotStratEqnsBut_of_created hwf hwf' (xLevelsOk_narrowing hnar)
+    (fun _ _ _ _ hmem _ => eqn_mem_of_narrowing hnar hmem) htot)
 
 /-- **Context-2** adds the equation between the two readings of its decomposition. -/
 theorem xTotStratEqnsBut_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)

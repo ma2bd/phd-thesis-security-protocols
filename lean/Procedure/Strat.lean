@@ -1382,6 +1382,23 @@ theorem xIntro_forall₂ : ∀ {B A : XSystem S α ι}, List.Forall₂ (XItem.Na
   | _, _, .cons hhd htl => by
     rw [xIntro_cons, xIntro_cons, XItem.intro_narrows hhd, xIntro_forall₂ htl]
 
+/-- **The constraints of a narrowed system are the old ones**: the replacement rewrites an item
+into one with the same selectors, and the blocks the rule appends — the normalisation conditions
+and the records — constrain nothing. -/
+theorem mem_xDed_narrowing {μ : Subst S α α} {xs : List (Sigma α)} {B A : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ) B A) {p : Sigma α}
+    (hp : p ∈ xDed (xSubstFo μ (A ++ xNorms ρ) ++ xRecordsFo (ι := ι) xs μ)) :
+    p ∈ xDed B := by
+  rw [xDed_append, xDed_substFo, xDed_append, xDed_forall₂ hnar] at hp
+  rcases hp with (hp | hp) | hp
+  · exact hp
+  · obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+    exact absurd hd (by simp [XItem.dedVar])
+  · obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+    obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+    exact absurd hd (by simp [XItem.dedVar])
+
 variable [DecidableEq (Sigma α)]
 
 /-- And, on a system whose non-pre-resolved terms are inside `st(𝒩)`, it changes no constraint's

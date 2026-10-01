@@ -46,6 +46,43 @@ theorem XStdStar.trans {Γ Δ Θ : XSystem S α ι} (h : XStdStar R Γ Δ) (h' :
 
 end Standard
 
+/-! ## `lem:comp_prio`'s third case, the `Narrowing` branch
+
+A term of the system still reduces and it is no variable, so it occurs in an environment rule or in
+an equality constraint, and `Narrowing` guesses the reduction. The invariant comes through by the
+`*_narrowing` lemmas of §4.3; `Narrowing` records no equation, so Proposition 4.29 travels with the
+rest of it.
+-/
+
+section Narrowing
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {rc : Subst S α α}
+
+/-- **A `Narrowing` step keeps the whole invariant.** Eight of the nine conditions are the
+`*_narrowing` lemmas of §4.3; the ninth, the arity bound on the recipes, holds because the step
+neither publishes a parameter nor touches a constraint — the levels are the levels
+(`dedLevel_narrowing`) and the record is untouched. -/
+theorem XPhaseOk.narrowing {Γ Δ : XSystem S α ι} (h : XPhaseOk Γ rc)
+    (hstep : XNarrowStep R Γ Δ) : XPhaseOk Δ rc := by
+  cases hstep with
+  | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
+      hμvars =>
+    have hwf' := xSysWF_narrowing hrvars hunif hnar hnorm hxsnd hxsfresh h.nps h.wf
+    refine ⟨⟨hwf', xStrat_narrowing hrvars hunif hnar hnorm h.nps h.strat,
+      xTotStratSys_narrowing hnar h.wf hwf' h.tot,
+      sep_narrowing hrvars hnar hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hlfresh
+        ht₀vars h.sep,
+      xNpsOk_narrowing hl hunif hnar hsupp hxs hnorm h.nps,
+      xValsOk_of_step h.vals (XTrans.main (.narrowing hR hl hrvars hunif hnar hμ hsupp hxs
+        hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars hμvars)),
+      fun p hp => ?_, fun Zs υ A B hmem => h.avoids Zs υ A B (eqn_mem_of_narrowing hnar hmem)⟩,
+      xTotStratEqns_narrowing hnar h.wf hwf' h.toteqn⟩
+    have hpΓ := mem_xDed_narrowing hnar hp
+    rw [maxpar_congr_levels (xLevelsOk_narrowing hnar), dedLevel_narrowing hnar hpΓ]
+    exact h.levels p hpΓ
+
+end Narrowing
+
 /-! ## `lem:comp_prio`'s third case, dispatched on the minimal term
 
 The case picks a term of the system whose instance still reduces and is **minimal** for the subterm
@@ -105,7 +142,7 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
     obtain ⟨Δ, lv', hstep, hrc', hsat', hlt⟩ :=
       exists_narrowing_of_redex i₀ hsub hRE hRvar hfresh hwf hstrat hres hrc hnps hlevel hsat
         hsep hit hqit hoccur hargs hred
-    exact ⟨Δ, rc, lv', Or.inr hstep, hrc', hsat', hlt⟩
+    exact ⟨Δ, rc, lv', Or.inr hstep.toMainStep, hrc', hsat', hlt⟩
   obtain ⟨τ₀, x₀, hst, hnn, hminw, hsame⟩ := hvar
   by_cases hded : ∃ X₀ : α τ₀, XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ
   · -- a variable a constraint asks for: the `Context` rules

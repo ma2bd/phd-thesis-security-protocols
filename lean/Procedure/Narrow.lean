@@ -873,7 +873,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     (hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀))
     (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)) :
     ∃ (Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      XMainStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv' Γ' ∧
+      XNarrowStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv' Γ' ∧
         MultiLt R (tMulti R lv' Γ') (tMulti R lv Γ) := by
   classical
   -- the term is one of the system's, so a fresh rule matches it under `λ ⊎ μ₀`
@@ -972,7 +972,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
       = xPars (Γ₁ ++ it :: Γ₂) := by
     rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
       xPars_xNorms, Set.union_empty, xPars_forall₂ hnar]
-  refine ⟨lv', .narrowing hR (hRvar _ l r hR) (Finset.coe_subset.mp hrvarsS) hunif hnar hμfo
+  refine ⟨lv', .mk hR (hRvar _ l r hR) (Finset.coe_subset.mp hrvarsS) hunif hnar hμfo
     hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars,
     RcOk.mono hpars.subset hrc, hsat', ?_⟩
   -- the first component drops, the extension of the assignment having changed nothing

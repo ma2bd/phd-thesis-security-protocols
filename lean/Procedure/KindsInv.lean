@@ -209,6 +209,51 @@ theorem xValVars_subset_of_items {Δ : XSystem S α ι} {V : Set (Sigma α)}
 theorem valVars_subset_xValVars {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) :
     XItem.valVars it ⊆ xValVars Γ := fun _ hp => Set.mem_biUnion hit hp
 
+/-- **Where the values of a narrowed system live**: the replacement puts the rewrite rule's
+right-hand side in, whose variables are the left-hand side's, and the step records the redex's
+arguments, whose variables the system already had. -/
+theorem xValVars_narrows {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ₀.head)}
+    (hrvars : ρ₀.target.varFinset ⊆ l.varFinset)
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
+    (ht₀vars : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, p ∈ xValVars Γ) :
+    xValVars (Γ'' ++ xNorms (ι := ι) ρ₀) ⊆ xValVars Γ ∪ ↑l.varFinset := by
+  refine xValVars_subset_of_items fun jt hjt => ?_
+  rcases List.mem_append.mp hjt with hj | hj
+  · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hj
+    intro p hp
+    have hval : ∀ {υ : S.Srt} {u u' : Val S α ι υ}, (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
+        (∀ q ∈ Val.vars u, q ∈ XItem.valVars it) → p ∈ Val.vars u' →
+        p ∈ xValVars Γ ∪ (↑l.varFinset : Set (Sigma α)) := by
+      intro υ u u' hrep hsub hpu
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hpu
+      rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with hold | ⟨hp', -⟩
+      · exact Or.inl (Set.mem_biUnion hit
+          (hsub p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hold⟩)))
+      · exact Or.inr (Finset.mem_coe.mpr (hrvars hp'))
+    cases hnarrow with
+    | pub w hr => exact hval hr (fun _ hq => hq) hp
+    | ded X hr => exact hval hr (fun _ hq => hq) hp
+    | know M hr => exact hval hr (fun _ hq => hq) hp
+    | eq hu hv =>
+      rcases hp with hp | hp
+      · exact hval hu (fun _ hq => Or.inl hq) hp
+      · exact hval hv (fun _ hq => Or.inr hq) hp
+    | neq hu hv =>
+      rcases hp with hp | hp
+      · exact hval hu (fun _ hq => Or.inl hq) hp
+      · exact hval hv (fun _ hq => Or.inr hq) hp
+    | norm u => exact Or.inl (Set.mem_biUnion hit hp)
+    | solFo x u => exact Or.inl (Set.mem_biUnion hit hp)
+    | eqn Zs M N => exact absurd hp (by simp [XItem.valVars])
+    | solSo X M => exact absurd hp (by simp [XItem.valVars])
+  · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
+    intro p hp
+    obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
+    refine Or.inl (ht₀vars p ?_)
+    rw [Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj'⟩
+
 /-- **The separation, read item by item.** -/
 theorem sep_of_items {Γ Δ : XSystem S α ι}
     (hval : ∀ jt ∈ Δ, XItem.valVars jt ⊆ xValVars Γ)
@@ -465,6 +510,48 @@ theorem sep_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S 
     rw [XItem.intro_solFo, Set.mem_singleton_iff] at hpjt
     exact not_mem_xValVars_substFo hsupp hμimg (hpjt ▸ hq) hp
 
+/-- **`Narrowing` keeps the two kinds separated.** The values it leaves are the old ones with the
+rewrite rule's right-hand side put in — whose variables are the rule's own, fresh for the system —
+and then the unifier applied; the variables that unifier moves are gone from the values, so the
+records it leaves introduce nothing a value still mentions. -/
+theorem sep_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ₀.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrvars : ρ₀.target.varFinset ⊆ l.varFinset)
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'')
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (ht₀vars : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset, p ∈ xValVars Γ)
+    (h : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) :
+    ∀ p ∈ xValVars (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ),
+      p ∉ xIntro (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) := by
+  have hredex : ∀ p ∈ (Term.app ρ₀.head rfl ρ₀.args).varFinset ∪ l.varFinset,
+      p ∈ xValVars Γ ∪ (↑l.varFinset : Set (Sigma α)) := by
+    intro p hp
+    rcases Finset.mem_union.mp hp with hp | hp
+    · exact Or.inl (ht₀vars p hp)
+    · exact Or.inr (Finset.mem_coe.mpr hp)
+  intro p hp hc
+  have hpV : p ∈ xValVars Γ ∪ (↑l.varFinset : Set (Sigma α)) :=
+    mem_of_mem_xValVars_substFo hsupp (fun q hq r hr => hredex r (hμvars q hq r hr))
+      (xValVars_narrows hrvars hnar ht₀vars) (fun q hq => hredex q (hxs q hq)) hp
+  rw [xIntro_append, xIntro_substFo, xIntro_append, xIntro_forall₂ hnar] at hc
+  -- the blocks the rule adds introduce nothing, and the records introduce what the unifier moved
+  rcases hc with (hc | hc) | hc
+  · rcases hpV with hpΓ | hpl
+    · exact h p hpΓ hc
+    · exact hlfresh p (Finset.mem_coe.mp hpl) (mem_xVars_of_mem_xIntro hc)
+  · obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    exact absurd hpjt (by simp)
+  · obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hjt
+    rw [XItem.intro_solFo, Set.mem_singleton_iff] at hpjt
+    exact not_mem_xValVars_substFo hsupp hμimg (hpjt ▸ hq) hp
+
 /-! ## The pre-resolution rules -/
 
 /-- **Coalesce keeps the two kinds disjoint.** It adds no value — the constraint it resolves loses
@@ -714,43 +801,8 @@ theorem xKindsOk_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
     rcases Finset.mem_union.mp hp with hp | hp
     · exact Or.inl (ht₀vars p hp)
     · exact Or.inr (Finset.mem_coe.mpr hp)
-  refine xKindsOk_substFo (V := V) hsupp (fun p hp q hq => hredex q (hμvars p hp q hq)) hμimg ?_
-    (fun p hp => hredex p (hxs p hp)) ?_ ?_ h
-  · -- the values of the narrowed system, and the conditions the step records
-    refine xValVars_subset_of_items fun jt hjt => ?_
-    rcases List.mem_append.mp hjt with hj | hj
-    · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hj
-      intro p hp
-      have hval : ∀ {υ : S.Srt} {u u' : Val S α ι υ}, (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
-          (∀ q ∈ Val.vars u, q ∈ XItem.valVars it) → p ∈ Val.vars u' → p ∈ V := by
-        intro υ u u' hrep hsub hpu
-        obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hpu
-        rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with hold | ⟨hp', -⟩
-        · exact Or.inl (Set.mem_biUnion hit
-            (hsub p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hold⟩)))
-        · exact Or.inr (Finset.mem_coe.mpr (hrvars hp'))
-      cases hnarrow with
-      | pub w hr => exact hval hr (fun _ hq => hq) hp
-      | ded X hr => exact hval hr (fun _ hq => hq) hp
-      | know M hr => exact hval hr (fun _ hq => hq) hp
-      | eq hu hv =>
-        rcases hp with hp | hp
-        · exact hval hu (fun _ hq => Or.inl hq) hp
-        · exact hval hv (fun _ hq => Or.inr hq) hp
-      | neq hu hv =>
-        rcases hp with hp | hp
-        · exact hval hu (fun _ hq => Or.inl hq) hp
-        · exact hval hv (fun _ hq => Or.inr hq) hp
-      | norm u => exact Or.inl (Set.mem_biUnion hit hp)
-      | solFo x u => exact Or.inl (Set.mem_biUnion hit hp)
-      | eqn Zs M N => exact absurd hp (by simp [XItem.valVars])
-      | solSo X M => exact absurd hp (by simp [XItem.valVars])
-    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
-      intro p hp
-      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
-      refine hredex p (Finset.mem_union_left _ ?_)
-      rw [Term.varFinset_app, Finset.mem_biUnion]
-      exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj'⟩
+  refine xKindsOk_substFo (V := V) hsupp (fun p hp q hq => hredex q (hμvars p hp q hq)) hμimg
+    (xValVars_narrows hrvars hnar ht₀vars) (fun p hp => hredex p (hxs p hp)) ?_ ?_ h
   · -- what the set holds: the old values' variables, and the rule's own
     intro p hp
     rcases hp with hp | hp

@@ -722,6 +722,26 @@ theorem mem_eqn_of_mem_xSubstFo {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term 
     exact hit
   | _ => exact absurd heq (by simp [XItem.substFo])
 
+/-- **`Narrowing` carries no equation over**: the replacement and the unifier are both first-order,
+so the equations of the system it leaves are the ones the system had. -/
+theorem eqn_mem_of_narrowing {ρ₀ : ElemRepl S α} {Γ'' : XSystem S α ι} {xs : List (Sigma α)}
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') {Zs : List (Sigma α)} {υ : S.Srt}
+    {M N : Term S α υ}
+    (hmem : (XItem.eqn Zs M N : XItem S α ι)
+      ∈ xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) :
+    (XItem.eqn Zs M N : XItem S α ι) ∈ Γ := by
+  rcases List.mem_append.mp hmem with hj | hj
+  · rcases List.mem_append.mp (mem_eqn_of_mem_xSubstFo hj) with hk | hk
+    · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hk
+      obtain rfl : it = XItem.eqn Zs M N := by
+        cases hnarrow with
+        | eqn Zs M N => rfl
+      exact hit
+    · obtain ⟨i, heq⟩ := List.mem_ofFn.mp hk
+      exact absurd heq (by simp)
+  · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+    exact absurd heq (by simp)
+
 /-- **The environment rules of the new system are the old ones, with the recipes substituted.** -/
 def XKnowFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
   ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ' →
@@ -1434,6 +1454,35 @@ theorem dedLevel_constrain {τ : S.Srt} {u v : Val S α ι τ} {Γ₁ Γ₂ : XS
       (by simp [XItem.dedVar]) Γ₁ Γ₂]
   rw [h1, h3, h5]
 
+/-- **And they keep their arity.** This is the equality `XLevelsOk` reads as an inequality, and the
+form the invariant's arity bound needs. -/
+theorem dedLevel_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') {p : Sigma α} (hp : p ∈ xDed Γ) :
+    dedLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) p = dedLevel Γ p := by
+  have hNded : ∀ (q : Sigma α), ∀ jt ∈ xNorms (ι := ι) ρ₀,
+      XItem.par jt = none ∧ XItem.dedVar jt ≠ some q := by
+    intro q jt hjt
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩
+  have hsel : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
+      XItem.dedVar it = XItem.dedVar jt) Γ Γ'' :=
+    hnar.imp fun _ _ hit => ⟨(XItem.par_narrows hit).symm, (XItem.dedVar_narrows hit).symm⟩
+  have hp'' : p ∈ xDed Γ'' := by
+    rw [xDed_forall₂ hnar]
+    exact hp
+  have h1 : dedLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) p
+      = dedLevel (Γ'' ++ xNorms ρ₀) p := by
+    have h2 := dedLevel_insert_substFo (Γ₁ := Γ'' ++ xNorms ρ₀)
+      (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs)
+      (by simp) (by simp) (p := p) (by
+        simp only [xDed_append] at *
+        tauto)
+    simpa using h2
+  have h3 : dedLevel (Γ'' ++ xNorms (ι := ι) ρ₀) p = dedLevel Γ'' p := by
+    have h4 := dedLevel_insert_block (hNded p) Γ'' []
+    simpa using h4
+  rw [h1, h3, dedLevel_forall₂ hsel p]
+
 /-- **Narrowing** replaces a term inside the values, appends the normalisation conditions and
 substitutes: the two selectors the levels are read off do not move. -/
 theorem xLevelsOk_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
@@ -1443,11 +1492,6 @@ theorem xLevelsOk_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
     intro jt hjt
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
     rfl
-  have hNded : ∀ (p : Sigma α), ∀ jt ∈ xNorms (ι := ι) ρ₀,
-      XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
-    intro p jt hjt
-    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
-    exact ⟨rfl, by simp [XItem.dedVar]⟩
   have hsel : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) Γ Γ'' :=
     hnar.imp fun _ _ hit => ⟨(XItem.par_narrows hit).symm, (XItem.dedVar_narrows hit).symm⟩
@@ -1461,21 +1505,7 @@ theorem xLevelsOk_narrowing {ρ₀ : ElemRepl S α} {Γ Γ'' : XSystem S α ι}
       have h4 := parLevel_insert_block hNpar Γ'' [] q
       simpa using h4
     rw [h1, h3, parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hsel) q]
-  · have hp'' : p ∈ xDed Γ'' := by
-      rw [xDed_forall₂ hnar]
-      exact hp
-    have h1 : dedLevel (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo (ι := ι) xs μ) p
-        = dedLevel (Γ'' ++ xNorms ρ₀) p := by
-      have h2 := dedLevel_insert_substFo (Γ₁ := Γ'' ++ xNorms ρ₀)
-        (Γ₂ := ([] : XSystem S α ι)) (Δ := ([] : XSystem S α ι)) (μ := μ) (xs := xs)
-        (by simp) (by simp) (p := p) (by
-          simp only [xDed_append] at *
-          tauto)
-      simpa using h2
-    have h3 : dedLevel (Γ'' ++ xNorms (ι := ι) ρ₀) p = dedLevel Γ'' p := by
-      have h4 := dedLevel_insert_block (hNded p) Γ'' []
-      simpa using h4
-    rw [h1, h3, dedLevel_forall₂ hsel p]
+  · exact le_of_eq (dedLevel_narrowing hnar hp)
 
 end Levels
 
