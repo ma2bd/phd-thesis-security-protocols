@@ -2289,6 +2289,32 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    which is read off the same condition. Those two are the remaining work, and they are bookkeeping
    rather than a new argument.
 
+67. **The measure's third component can *rise* inside a phase a `Context-1` step opens, and the
+   first component is what carries that phase.** The third component is read over the system's
+   totally stratified rules. A `Context-1` step publishes a rule that is not yet totally stratified
+   — that is finding 66 — and it *becomes* so during the run, as soon as the pre-resolution rules
+   resolve the constraint whose arity was blocking it (which is why Proposition 4.28 is proved at
+   pre-resolved systems and finding 38 reads the hole bound only at the end of the phase). At that
+   step the frame the third component counts over grows, and the count may grow with it. So no
+   reading of `≥_c` *per pre-resolution step* survives such a phase, and `lem:rfun`'s own statement
+   shows why the thesis does not notice: it compares `Rfun*` relative to a *fixed* set `Φ₁` of
+   totally stratified rules on both sides (`procedure.tex:4315`), and getting from there to the
+   measure's own `r(λ,Σ)` needs `Φ'^S ⊆ (Φ^S)σ'` — exactly the inclusion our per-rule lemmas carry
+   as the hypothesis `hfacts`, and exactly what fails for the rule that has just become stratified.
+
+   What carries the phase instead is the **first** component. `Narrowing` and the two `Context`
+   rules drop it *strictly* — that is where their own `MeasLt` lives — and the lexicographic order
+   reads it before everything else, so all the run after them has to promise is that the first
+   component does not rise. That the three pre-resolution rules give **unconditionally**: no
+   stratification, no levels, no `rFun` bookkeeping, just `tMulti_le_coalesce`,
+   `tMulti_le_imitate` and `tMulti_le_project` (`exists_preResolved_tMulti`). The full `≥_c` per
+   step is still what the phases opened by `Relate` and `Constrain` want, and there the difficulty
+   does not arise: those rules publish no recipe, so total stratification holds throughout.
+
+   The lesson is the same shape as findings 63 and 64: a per-step reading of the measure that looks
+   like the natural invariant is too strong, and the composition the thesis actually performs is
+   coarser — the strict drop of one component against the non-increase of that same component.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
