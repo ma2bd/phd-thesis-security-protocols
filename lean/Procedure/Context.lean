@@ -530,8 +530,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       XDed (xFacts rc'' lv'' Γf) (N.subst rc'') (Val.isubst lv'' uv))
     (hredex : ∀ i : ι, Relation.ReflTransGen (Step R) (c.subVal i) (Val.isubst lv₁ uv i))
     (hterm : Terminating R) (hholeocc : (⟨υ, hh⟩ : Sigma α) ∈ Val.vars c.ctxV)
-    (huvnorm : ∀ i : ι, Normal R (Val.isubst lv₁ uv i))
-    (hsubnn : ∀ i : ι, ¬ Normal R (c.subVal i))
+    (hmove : ∀ i : ι, c.subVal i ≠ Val.isubst lv₁ uv i)
     (hlv₁Γ : ∀ p ∈ xVars Γ, lv₁ p.1 p.2 = lv p.1 p.2) (hlv₁h : lv₁ υ hh = c.subVal)
     (hnorm₀ : ∀ p ∈ pat.varFinset, ∀ i : ι, Normal R (lv₁ p.1 p.2 i))
     (hlv₀ : ∀ (τ : S.Srt) (y : α τ) (i : ι),
@@ -641,7 +640,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
             have h2 := subst_eq_of_subst_eq (t := c.ctxV j) hc (⟨υ, hh⟩ : Sigma α)
               (Finset.mem_coe.mp hj)
             rw [updSubst_self, hlv₁h] at h2
-            exact hsubnn j (h2 ▸ huvnorm j)
+            exact hmove j h2.symm
         · -- every other constraint keeps its value, its context being untouched
           have hyΓ : (⟨τ, y⟩ : Sigma α) ∈ xVars Γ :=
             mem_xVars_of_mem_xValVars (Set.mem_biUnion hit (by
