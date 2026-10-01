@@ -753,8 +753,25 @@ end Redex
 
 section RFun
 
+variable {ρ : ElemRepl S α}
+
+/-- **A rule of the frame survives the replacement**, its recipe untouched. -/
+theorem exists_xRule_narrowing {Γ Γ'' : XSystem S α ι} {μ : Subst S α α}
+    {xs : List (Sigma α)} (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'')
+    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XRule Γ M t) :
+    ∃ t' : Val S α ι τ, XRule (xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ) M t' := by
+  rcases h with ⟨w, rfl, hw⟩ | hk
+  · obtain ⟨jt, hjt, hnarrow⟩ := exists_mem_of_forall₂_left hnar hw
+    obtain ⟨t', rfl, -⟩ := hnarrow.pub_fwd
+    exact ⟨Val.isubst (diag μ) t', Or.inl ⟨w, rfl,
+      List.mem_append_left _ (List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, rfl⟩)⟩⟩
+  · obtain ⟨jt, hjt, hnarrow⟩ := exists_mem_of_forall₂_left hnar hk
+    obtain ⟨t', rfl, -⟩ := hnarrow.know_fwd
+    exact ⟨Val.isubst (diag μ) t',
+      Or.inr (List.mem_append_left _ (List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, rfl⟩))⟩
+
 variable [DecidableEq (Sigma α)] {rc : Subst S α α}
-  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {ρ : ElemRepl S α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The thesis' `var(Φ₁)`**: a variable the value of a rule below the cut mentions. -/
 def xFrameVars (Γ : XSystem S α ι) (k : ℕ) : Set (Sigma α) :=
@@ -810,6 +827,46 @@ theorem xFrameVars_closed {Γ : XSystem S α ι} {k : ℕ}
   omega
 
 variable [Kinds S]
+
+/-- **Corollary 4.27's second conclusion, as the cut the restricted frame is taken at.** The
+corollary bounds the arity of every constraint a further pre-resolution step could touch by the
+`maxpar` of *any* rule whose value held the redex; so the largest of those arities is below it, and
+**strictly** — the rule being totally stratified, both readings of `X ⪯ M` give a strict bound
+(finding 74). The bound is read on a system a pre-resolution rule can still fire on, which is where
+the corollary says anything at all: on a pre-resolved one `vnps` is empty. -/
+theorem sup_dedLevel_lt_maxpar_narrowing [Nonempty ι] [Subsingleton ι] {Γ Γ'' Δ : XSystem S α ι}
+    {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hdec : Δ = xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ)
+    (hwf' : XSysWF Δ) (htot' : XTotStratSys Δ) (hstrat : XStrat Γ) (hpre : XPreResolved Γ)
+    (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'')
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xValVars Γ)
+    (hres' : ¬ XPreResolved Δ)
+    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (hrule : XRule Γ M t)
+    (hredex : ∃ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ :
+      (ν : S.Srt) × Term S α ν) ∈ (t i).subterms) :
+    (xVnps Δ).sup (dedLevel Δ) < maxpar Γ M := by
+  subst hdec
+  have hprec := xPrec_xVnps_narrowing hpre hstrat hnar hrule hredex hsupp hxs hμvars hlfresh
+  obtain ⟨t', hrule'⟩ := exists_xRule_narrowing (μ := μ) (xs := xs) hnar hrule
+  have htotM := xTotStrat_of_xRule htot' hrule'
+  -- a rule whose value held the redex has a parameter, and the arities stay strictly below it
+  have hbound : ∀ Z ∈ xVnps (xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ),
+      dedLevel (xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ) Z
+        < maxpar (xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ) M := by
+    intro Z hZ
+    rcases hprec Z hZ with hin | hlt
+    · rcases htotM with hnone | hlt'
+      · rw [hnone] at hin
+        exact absurd hin (by simp)
+      · exact lt_of_le_of_lt (dedLevel_le_maxar hin) hlt'
+    · exact hlt
+  obtain ⟨Y, hY⟩ := xVnps_nonempty_of_not_preResolved hwf' hres'
+  rw [← maxpar_congr_levels (xLevelsOk_narrowing hnar) M]
+  exact (Finset.sup_lt_iff (lt_of_le_of_lt (Nat.zero_le _) (hbound Y hY))).mpr hbound
 
 /-- **Corollary 4.27's third conclusion, in the form the phase reads it**: the quadruples the system
 a `Narrowing` step leaves owes over the restricted frame are the images of those it owed before, so
@@ -1080,15 +1137,14 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     ∃ (Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XNarrowStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv' Γ' ∧
         MultiLt R (tMulti R lv' Γ') (tMulti R lv Γ) ∧
-        ∀ (k : ℕ) (Ψ : XSystem S α ι),
-          (∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
-            (∃ i : ι, (⟨S.resSort f, Term.app f rfl ws⟩ : (ν : S.Srt) × Term S α ν)
-              ∈ (t i).subterms) → k < maxpar Γ M) →
+        ∀ Ψ : XSystem S α ι,
           (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
             (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
             (XItem.eqn Zs A B : XItem S α ι) ∈ Γ) →
+          ¬ XPreResolved Γ' →
           ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
-            rStar Γ' rc lv' (xFactsBelow Γ' k) (Γ'.filter XItem.isEqn) u = ∅ := by
+            rStar Γ' rc lv' (xFactsBelow Γ' ((xVnps Γ').sup (dedLevel Γ')))
+              (Γ'.filter XItem.isEqn) u = ∅ := by
   classical
   -- the term is one of the system's, so a fresh rule matches it under `λ ⊎ μ₀`
   have hst : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ i₀ :=
@@ -1186,9 +1242,15 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
       = xPars (Γ₁ ++ it :: Γ₂) := by
     rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
       xPars_xNorms, Set.union_empty, xPars_forall₂ hnar]
+  -- the invariants of the system the step leaves, which Corollary 4.27's bound is read on
+  have hwf' : XSysWF (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ) ++ xRecordsFo xs μ) :=
+    xSysWF_narrowing (Finset.coe_subset.mp hrvarsS) hunif hnar hnormN hnd hxsfresh hnps hwf
+  have htot' := xTotStratSys_narrowing hnar hwf hwf' htot
+  have hlfvals : ∀ p ∈ l.varFinset, p ∉ xValVars (Γ₁ ++ it :: Γ₂) :=
+    fun p hp hc => hlfresh p hp (mem_xVars_of_mem_xValVars hc)
   refine ⟨lv', .mk hR (hRvar _ l r hR) (Finset.coe_subset.mp hrvarsS) hunif hnar hμfo
     hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars,
-    RcOk.mono hpars.subset hrc, hsat', ?_, fun k Ψ hk hΨ υ u hempty => ?_⟩
+    RcOk.mono hpars.subset hrc, hsat', ?_, fun Ψ hΨ hres' υ u hempty => ?_⟩
   · -- the first component drops, the extension of the assignment having changed nothing
     have hcongr : tMulti R lv₀ (Γ₁ ++ it :: Γ₂) = tMulti R lv (Γ₁ ++ it :: Γ₂) := by
       refine tMulti_congr_lv fun q hq' => funext fun i => Term.subst_congr fun p hp => ?_
@@ -1201,9 +1263,17 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     exact multiLt_itemTerms_narrows_mem hsub hkeyt hred' hjt hq
       (hasMatch_of_mem_subterms hoccur matches_self)
   -- and the assignment does not move where the restricted frame's values are read
+  have hk : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule (Γ₁ ++ it :: Γ₂) M t →
+      (∃ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ :
+        (ν : S.Srt) × Term S α ν) ∈ (t i).subterms) →
+      (xVnps (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ) ++ xRecordsFo xs μ)).sup
+          (dedLevel (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ) ++ xRecordsFo xs μ))
+        < maxpar (Γ₁ ++ it :: Γ₂) M :=
+    fun τ M t hrule hredex => sup_dedLevel_lt_maxpar_narrowing rfl hwf' htot' hstrat hres hnar
+      hsupp hxs hvars hlfvals hres' hrule hredex
   refine rStar_eq_empty_narrowing htot hnar hlvabs' hk (fun τ M t hrule hmax p hp => ?_) hΨ hempty
-  have hpV : p ∈ xFrameVars (Γ₁ ++ it :: Γ₂) k := ⟨τ, M, t, hrule, hmax, hp⟩
-  rw [hstable (xFrameVars (Γ₁ ++ it :: Γ₂) k)
+  have hpV : p ∈ xFrameVars (Γ₁ ++ it :: Γ₂) _ := ⟨τ, M, t, hrule, hmax, hp⟩
+  rw [hstable (xFrameVars (Γ₁ ++ it :: Γ₂) _)
     (xFrameVars_closed hstrat htot hres hrc hlevel hk) p hpV]
   exact hoff p (mem_xVars_of_mem_xValVars (xFrameVars_subset_xValVars hpV))
 
