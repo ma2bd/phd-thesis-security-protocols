@@ -1,5 +1,6 @@
 import Procedure.Rank
 import Procedure.Discard
+import Procedure.Diagonal
 
 /-!
 # §4.4's `Narrowing`: the assignment rebuilt
@@ -777,6 +778,154 @@ theorem exists_xSatBy_measLt_narrowing [Fintype ι] {Γ₁ Γ₂ Γ₁'' Γ₂''
     hnar₂ ?_⟩
   exact multiLt_itemTerms_ded (fun i => (hkeyt i).to_reflTransGen) hred hrep
     (exists_wit_of_hasMatch hsub hkeyt hred hrep hm)
+
+/-! ## `lem:comp_prio`'s third case, at a non-variable term
+
+The case picks a term of the system whose instance still reduces, **minimal** for the subterm
+order, and dispatches on its shape. When it is not a variable, `Narrowing` is the rule: the redex is
+at the root (minimality makes the arguments' instances reduced), a fresh rule of `R` matches it, the
+unifier of the two is the step's `μ`, and the replacement `Σ{t₀ ↦ r}` is the system it produces.
+This is that case, assembled — with the decrease read at the item the term was found in, which is
+where the thesis reads it ("`t₀` est sous-terme de `Φ`, de `𝒞_=` ou de `𝒞_≠`"). -/
+
+section Prio
+
+variable [Fintype ι] [Subsingleton ι]
+
+/-- **The third case of the progression lemma, at a non-variable term**: a `Narrowing` step applies
+at the redex, the assignment survives it and the measure drops. `hfresh` is §4.1's renaming
+convention and `hsep` the separation of the kinds of variable that `Fail` and `Project` also ask
+for; everything else is the invariants and the redex itself. -/
+theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i₀ : ι) {f : S.Op}
+    {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {w : Val S α ι (S.resSort f)}
+    (hsub : SubtermProperty R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hnps : XNpsOk Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hit : it ∈ Γ) (hq : (⟨S.resSort f, w⟩ : (τ : S.Srt) × Val S α ι τ) ∈ XItem.measVals it)
+    (hoccur : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ (w i₀).subterms)
+    (hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀))
+    (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)) :
+    ∃ (Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XMainStep R Γ Γ' ∧ XSatBy E R false rc lv' Γ' ∧
+        MeasLt R (measOf R rc lv' Γ') (measOf R rc lv Γ) := by
+  classical
+  -- the term is one of the system's, so a fresh rule matches it under `λ ⊎ μ₀`
+  have hst : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ i₀ :=
+    Set.mem_biUnion (List.mem_flatMap.mpr ⟨it, hit, hq⟩) hoccur
+  obtain ⟨l, r, lv₀, hR, hlfresh, hrvarsS, hoff, hmatch⟩ :=
+    exists_fresh_match i₀ hfresh hst hargs hred
+  set ρ : ElemRepl S α := ⟨f, ws, r⟩ with hρdef
+  have hsat₀ : XSatBy E R false rc lv₀ Γ := hsat.congr_lv hoff
+  -- the redex's variables are the system's, the rule's are fresh
+  have ht₀vars : ∀ p ∈ (Term.app f rfl ws).varFinset, p ∈ xValVars Γ :=
+    fun p hp => mem_xValVars_of_mem_varFinset_xSt hst hp
+  have hVsep : ∀ p ∈ (Term.app f rfl ws).varFinset ∪ l.varFinset, p ∉ xIntro Γ := by
+    intro p hp
+    rcases Finset.mem_union.mp hp with hp | hp
+    · exact hsep p (ht₀vars p hp)
+    · exact fun hc => hlfresh p hp (mem_xVars_of_mem_xIntro hc)
+  -- the unifier of the redex and the rule, which the extended assignment absorbs
+  have heqv : Val.isubst lv₀ (fun _ => Term.app f rfl ws : Val S α ι (S.resSort f))
+      = Val.isubst lv₀ (fun _ => l) := funext fun i => hmatch i
+  obtain ⟨μ, xs, hunifv, hsupp, hxsv, hnd, himg, hvarsv, hlvabs, hmguv⟩ :=
+    exists_unifier_of_isubst_eq heqv
+  have hV : ∀ p : Sigma α,
+      p ∈ Val.vars (fun _ => Term.app f rfl ws : Val S α ι (S.resSort f))
+          ∪ Val.vars (fun _ => l : Val S α ι (S.resSort f)) →
+        p ∈ (Term.app f rfl ws).varFinset ∪ l.varFinset := by
+    intro p hp
+    rw [vars_eq_varFinset _ i₀, vars_eq_varFinset _ i₀] at hp
+    exact Finset.mem_union.mpr hp
+  have hxs : ∀ p ∈ xs, p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset :=
+    fun p hp => hV p (hxsv p hp)
+  have hvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset :=
+    fun p hp q hqq => hV q (hvarsv p hp q hqq)
+  have hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ := fun p hp => hVsep p (hxs p hp)
+  have hvfo : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ :=
+    fun p hp hc => hVsep p hp (xSolved_subset_xIntro _ hc)
+  have hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ :=
+    fun p hp q hqq => ⟨himg p hp q hqq,
+      fun hc => hVsep q (hvars p hp q hqq) (xSolved_subset_xIntro _ hc)⟩
+  have hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ := by
+    have h1 := congrFun hunifv i₀
+    rwa [isubst_diag_eq μ _ i₀ i₀, isubst_diag_eq μ _ i₀ i₀] at h1
+  -- the system the replacement leaves, split at the item the redex was found in
+  obtain ⟨Γ₁, Γ₂, rfl⟩ := List.append_of_mem hit
+  obtain ⟨Γ₁'', hnar₁⟩ := exists_narrows_system (ρ := ρ) Γ₁
+  obtain ⟨Γ₂'', hnar₂⟩ := exists_narrows_system (ρ := ρ) Γ₂
+  obtain ⟨jt, hjt⟩ := exists_narrows (ρ := ρ) it
+  have hnar : List.Forall₂ (XItem.Narrows ρ) (Γ₁ ++ it :: Γ₂) (Γ₁'' ++ jt :: Γ₂'') :=
+    List.rel_append hnar₁ (List.Forall₂.cons hjt hnar₂)
+  -- the bookkeeping the step's premises ask for
+  have hintro : xIntro (Γ₁'' ++ jt :: Γ₂'' ++ xNorms ρ) = xIntro (Γ₁ ++ it :: Γ₂) := by
+    rw [xIntro_append, xIntro_forall₂ hnar]
+    have hnorms : xIntro (xNorms (ι := ι) ρ) = ∅ := by
+      refine Set.eq_empty_iff_forall_notMem.mpr fun p hp => ?_
+      obtain ⟨jt', hjt', hp'⟩ := Set.mem_iUnion₂.mp hp
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt'
+      exact absurd hp' (by simp [XItem.intro, XItem.bound])
+    rw [hnorms, Set.union_empty]
+  have hμfo : FoOk μ (Γ₁'' ++ jt :: Γ₂'' ++ xNorms ρ) := by
+    intro p hp
+    refine hsupp p fun hc => hxsfresh p hc ?_
+    rw [← hintro]
+    exact xSolved_subset_xIntro _ hp
+  have hsol : ∀ (υ : S.Srt) (x : α υ) (t : Val S α ι υ),
+      XItem.solFo x t ∈ (Γ₁ ++ it :: Γ₂) → ∀ i : ι, Normal R (Val.isubst lv₀ t i) :=
+    fun υ x t hmem i => normal_of_mem_solFo hsat₀ hnps
+      (fun u _ j k => by rw [Subsingleton.elim j k]) hmem i
+  have hargs₀ : ∀ (i : Fin (S.arity ρ.head)) (j : ι), Normal R (dsubst lv₀ (ρ.args i) j) := by
+    intro i j
+    have h1 : dsubst lv₀ (ws i) j = (ws i).subst fun υ y => lv υ y i₀ := by
+      rw [Subsingleton.elim j i₀]
+      refine Term.subst_congr fun p hp => ?_
+      have hpp : p ∈ (Term.app f rfl ws).varFinset := by
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
+      exact congrFun (hoff p (mem_xVars_of_mem_xValVars (ht₀vars p hpp))) i₀
+    rw [h1]
+    exact hargs i
+  have hnormN : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ (Γ₁ ++ it :: Γ₂) → ∀ i : ι,
+      (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+        ∉ (t i).subterms := by
+    intro υ t hmem i hc
+    refine hred ?_
+    have hn : Normal R (Val.isubst lv t i) := normal_of_mem_norm hsat hmem i
+    have hsubt := Term.mem_subterms_subst (fun υ' y => lv υ' y i) hc
+    rw [Subsingleton.elim i i₀] at hsubt
+    exact normal_of_mem_subterms (by rw [Subsingleton.elim i₀ i]; exact hn) hsubt
+  -- and the step, the assignment and the measure
+  refine ⟨xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ) ++ xRecordsFo xs μ, ?_⟩
+  obtain ⟨lv', hsat', hlvabs', hred', hkeyt⟩ :=
+    exists_xSatBy_narrowing xs hRE hwf hstrat hres hrc hlevel hsat₀ hnar hR hmatch
+      (Finset.coe_subset.mp hrvarsS) hlfresh (hmguv i₀) hμfo hsol hargs₀
+  refine ⟨lv', .narrowing hR (hRvar _ l r hR) (Finset.coe_subset.mp hrvarsS) hunif hnar hμfo
+    hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars, hsat', ?_⟩
+  -- the first component drops, the extension of the assignment having changed nothing
+  have hcongr : tMulti R lv₀ (Γ₁ ++ it :: Γ₂) = tMulti R lv (Γ₁ ++ it :: Γ₂) := by
+    refine tMulti_congr_lv fun q hq' => funext fun i => Term.subst_congr fun p hp => ?_
+    obtain ⟨jt', hjt', hq''⟩ := List.mem_flatMap.mp hq'
+    refine congrFun (hoff p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hjt'
+      (vars_subset_valVars_of_mem_measVals hq'' ?_)))) i
+    exact Set.mem_iUnion.mpr ⟨i, by simpa using hp⟩
+  refine measLt_of_t ?_
+  rw [show (measOf R rc lv (Γ₁ ++ it :: Γ₂)).tPart = tMulti R lv (Γ₁ ++ it :: Γ₂) from rfl,
+    ← hcongr]
+  refine tMulti_lt_narrowing hlvabs' (fun i => (hkeyt i).to_reflTransGen) hred' hnar₁ hnar₂ ?_
+  exact multiLt_itemTerms_narrows_mem hsub hkeyt hred' hjt hq
+    (hasMatch_of_mem_subterms hoccur matches_self)
+
+end Prio
 
 end Sat
 

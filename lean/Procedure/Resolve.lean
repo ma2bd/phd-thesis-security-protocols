@@ -443,7 +443,7 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
   have heq : Val.isubst lv u = Val.isubst lv v :=
     funext fun i => eq_of_conv_of_normal hER hconf (heqv i) (hnu i) (hnv i)
   -- which with one index is a unification problem, and the assignment absorbs its solution
-  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv⟩ := exists_unifier_of_isubst_eq heq
+  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, -⟩ := exists_unifier_of_isubst_eq heq
   -- the bookkeeping: what the unifier moves is a variable of the two sides, which `hsep` frees
   have hval : ∀ p ∈ Val.vars u ∪ Val.vars v,
       p ∈ xValVars (Γ₁ ++ XItem.eq u v :: Γ₂) := by

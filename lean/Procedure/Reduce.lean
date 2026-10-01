@@ -92,15 +92,20 @@ theorem vars_subset_valVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem
     · exact Set.subset_union_right
   | _ => exact absurd hq (by simp [XItem.measVals])
 
-/-- **So a term of the system has only the system's variables.** -/
-theorem mem_xVars_of_mem_varFinset_xSt [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+/-- **So a term of the system has only the system's own value variables.** -/
+theorem mem_xValVars_of_mem_varFinset_xSt [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
     {i : ι} {q : STerm S α} (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
-    p ∈ xVars Γ := by
+    p ∈ xValVars Γ := by
   obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
   obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp (by simpa using hw)
-  refine mem_xVars_of_mem_xValVars (Set.mem_biUnion hit ?_)
-  refine vars_subset_valVars_of_mem_measVals hwit ?_
+  refine Set.mem_biUnion hit (vars_subset_valVars_of_mem_measVals hwit ?_)
   exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hqw hp)⟩
+
+/-- And so only the system's variables. -/
+theorem mem_xVars_of_mem_varFinset_xSt [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+    {i : ι} {q : STerm S α} (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
+    p ∈ xVars Γ :=
+  mem_xVars_of_mem_xValVars (mem_xValVars_of_mem_varFinset_xSt hq hp)
 
 end St
 
@@ -1113,6 +1118,67 @@ theorem matches_self {E : Rules S α} {τ : S.Srt} {f : S.Op} {hf : S.resSort f 
     {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {r : Term S α (S.resSort f)} :
     (ElemRepl.mk f ws r).Matches E (Term.app f hf ws) :=
   ⟨hf, ws, rfl, fun _ => Relation.EqvGen.refl _⟩
+
+open Classical in
+/-- **The strict decrease at the item the step was guessed from, whatever kind of item it is.**
+`Narrowing` is guessed from a term of the system, and §4.4 reads the decrease wherever that term
+sits: in an environment rule, a constraint, an equality or a disequality. The witness is the
+occurrence of the redex in the value (`HasMatch`), and the other values of the same item only
+reduce. -/
+theorem multiLt_itemTerms_narrows_mem [Fintype ι] (hsub : SubtermProperty R)
+    (hkeyt : ∀ i : ι, Relation.TransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {it jt : XItem S α ι} (hnar : XItem.Narrows ρ₀ it jt) {υ : S.Srt} {w : Val S α ι υ}
+    (hq : (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) ∈ XItem.measVals it) {i₀ : ι}
+    (hm : HasMatch (∅ : Rules S α) ρ₀ (w i₀)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
+  have hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ' y => lv' υ' y i)
+      (ρ₀.target.subst fun υ' y => lv' υ' y i) := fun i => (hkeyt i).to_reflTransGen
+  -- in each case the value the redex sits in is one of the item's, and `w` is it
+  have hval : ∀ {ν : S.Srt} (u : Val S α ι ν),
+      (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, u⟩ → ∃ h : υ = ν, h ▸ w = u := by
+    intro ν u heq
+    obtain ⟨rfl, hh⟩ := Sigma.mk.injEq .. ▸ heq
+    exact ⟨rfl, eq_of_heq hh⟩
+  cases hnar with
+  | pub x hrep =>
+    obtain ⟨rfl, rfl⟩ := hval _ (by simpa [XItem.measVals] using hq)
+    exact multiLt_itemTerms_pub hkey hred hrep (exists_wit_of_hasMatch hsub hkeyt hred hrep hm)
+  | ded X hrep =>
+    obtain ⟨rfl, rfl⟩ := hval _ (by simpa [XItem.measVals] using hq)
+    exact multiLt_itemTerms_ded hkey hred hrep (exists_wit_of_hasMatch hsub hkeyt hred hrep hm)
+  | know M hrep =>
+    obtain ⟨rfl, rfl⟩ := hval _ (by simpa [XItem.measVals] using hq)
+    exact multiLt_itemTerms_know hkey hred hrep (exists_wit_of_hasMatch hsub hkeyt hred hrep hm)
+  | @eq ν u u' v v' hu hv =>
+    rcases (by simpa [XItem.measVals] using hq :
+        (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, u⟩ ∨
+          (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, v⟩) with hc | hc
+    · obtain ⟨rfl, rfl⟩ := hval _ hc
+      exact multiLt_itemTerms_eq hkey hred hu hv
+        (Or.inl (exists_wit_of_hasMatch hsub hkeyt hred hu hm))
+    · obtain ⟨rfl, rfl⟩ := hval _ hc
+      exact multiLt_itemTerms_eq hkey hred hu hv
+        (Or.inr (exists_wit_of_hasMatch hsub hkeyt hred hv hm))
+  | @neq ν u u' v v' hu hv =>
+    rcases (by simpa [XItem.measVals] using hq :
+        (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, u⟩ ∨
+          (⟨υ, w⟩ : (τ : S.Srt) × Val S α ι τ) = ⟨ν, v⟩) with hc | hc
+    · obtain ⟨rfl, rfl⟩ := hval _ hc
+      exact multiLt_itemTerms_neq hkey hred hu hv
+        (Or.inl (exists_wit_of_hasMatch hsub hkeyt hred hu hm))
+    · obtain ⟨rfl, rfl⟩ := hval _ hc
+      exact multiLt_itemTerms_neq hkey hred hu hv
+        (Or.inr (exists_wit_of_hasMatch hsub hkeyt hred hv hm))
+  | eqn Zs M N => exact absurd hq (by simp [XItem.measVals])
+  | norm t => exact absurd hq (by simp [XItem.measVals])
+  | solFo x t => exact absurd hq (by simp [XItem.measVals])
+  | solSo X M => exact absurd hq (by simp [XItem.measVals])
 
 end Witness
 

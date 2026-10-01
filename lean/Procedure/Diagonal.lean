@@ -98,7 +98,7 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
       (∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) ∧ xs.Nodup ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) ∧
-      compFo μ lv = lv := by
+      compFo μ lv = lv ∧ ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)] := by
   classical
   set i₀ := Classical.arbitrary ι with hi₀
   set eqs : List (Rule S α) := [(⟨τ, u i₀, v i₀⟩ : Rule S α)] with heqs
@@ -116,7 +116,7 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
   refine ⟨μ, ((eqnVars eqs).filter fun p => μ p.1 p.2 ≠ Term.var p.2).toList,
     (isubst_diag_eq_iff i₀).mpr (hm.unifies _ (List.mem_singleton_self _)),
     fun p hp => ?_, fun p hp => ?_, Finset.nodup_toList _, fun p hp q hq => ?_,
-    fun p hp q hq => ?_, compFo_of_mgu hm fun i => ?_⟩
+    fun p hp q hq => ?_, compFo_of_mgu hm fun i => ?_, fun i => ?_⟩
   · -- off the support the unifier is the identity
     by_cases hpv : p ∈ eqnVars eqs
     · by_contra hc
@@ -136,6 +136,9 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
       rw [Subsingleton.elim i i₀]
     rw [this]
     exact hunif
+  · -- and it is a *most general* unifier of the pair, read at any index
+    rw [Subsingleton.elim i i₀]
+    exact hm
 
 /-- **The matcher extends the assignment to the rewrite rule's own variables**, and then the value
 of an environment rule and the part of the rule it matched are identified — which is what the

@@ -108,7 +108,7 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
   have hcovt : Val.vars t ⊆ xCovered Γ₁ :=
     subset_xCovered_of_xRuleOk hwf (xRuleOk_of_xRule hstrat hrule) hleg.2 hmaxpar
   -- `t₀λ = tλ` makes the two values unifiable, and with one index that is a unifier of terms
-  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv⟩ := exists_unifier_of_isubst_eq heq
+  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, -⟩ := exists_unifier_of_isubst_eq heq
   -- the bookkeeping: what the unifier moves is a variable of the values, which `hsep` frees
   have hval : ∀ p ∈ Val.vars t ∪ Val.vars t₀,
       p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by

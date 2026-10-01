@@ -1328,7 +1328,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    subterm order** (`xSt`, `exists_mem_xSt_not_normal_min`): minimality is what makes the *other*
    terms of the system that sit below it reduced, so the reduction it admits is at its root. Its
    sub-case (a) is `comp_norm_free_vars` (`Procedure/FreeVars.lean`), the one lemma of §4.4 that is
-   not about a rule at all.
+   not about a rule at all, and its sub-case **(c) is now assembled** too
+   (`exists_narrowing_of_redex`, `Procedure/Narrow.lean`): at a non-variable term the redex is at
+   the root, a fresh rule of `R` matches it (`exists_fresh_match`, with the renaming convention as a
+   hypothesis), the unifier of the two is the step's `μ` — and it comes with the *most*-generality
+   the assignment's absorption needs, which the diagonal bridge now returns — the replacement
+   `Σ{t₀ ↦ r}` exists item by item (`exists_narrows_system`), and the decrease is read at the item
+   the term was found in (`multiLt_itemTerms_narrows_mem`). What remains of case 3 is sub-case (b),
+   the `Context` rules, whose own data chain finding 54 records.
 
    **And the layer above the progression lemma is built** (`exists_resolved_of_phase`,
    `Procedure/Progress.lean`): the thesis' "sachant que `>_c` est bien fondé, on conclut" is one
