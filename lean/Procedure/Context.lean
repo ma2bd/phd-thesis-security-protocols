@@ -782,6 +782,39 @@ section Redex
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
   {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
+/-- **Abstracting a sub-context at a fresh variable is undone by filling that variable.** The
+`Context` rules' premise is a derivation with one sub-derivation left open, and the hole is opened
+exactly this way: replace the sub-context by a fresh variable throughout (§2.5's replacement, read
+syntactically), and filling the variable with the sub-context again gives the context back. -/
+theorem subst_oneSubst_of_synReplaces {f : S.Op}
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {W : α (S.resSort f)} :
+    ∀ {τ : S.Srt} {C D : Term S α τ},
+      SynReplaces (ElemRepl.mk f Cs (Term.var W)) C D →
+      (⟨S.resSort f, W⟩ : Sigma α) ∉ C.varFinset →
+      D.subst (oneSubst W (Term.app f rfl Cs)) = C := by
+  intro τ C D h
+  induction h with
+  | var x =>
+    intro hW
+    rw [Term.varFinset_var, Finset.mem_singleton] at hW
+    exact oneSubst_of_ne W (Term.app f rfl Cs) x fun hc => hW hc.symm
+  | @hit τ' t hτ hm =>
+    intro _
+    have ht : t = Term.app f hτ Cs := by
+      obtain ⟨hτ'', ts, rfl, hconv⟩ := hm
+      have hts : ts = Cs := funext fun i => conv_empty_iff.mp (hconv i)
+      rw [hts]
+    rw [ht]
+    clear ht hm
+    cases hτ
+    simp
+  | @miss τ' g hg ts us hm hall ih =>
+    intro hW
+    rw [Term.subst_app]
+    refine congrArg _ (funext fun i => ih i fun hc => hW ?_)
+    rw [Term.varFinset_app]
+    exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hc⟩
+
 /-- **The data the two `Context` rules are guessed from, read on the system.** -/
 theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
