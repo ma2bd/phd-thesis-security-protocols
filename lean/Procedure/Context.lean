@@ -1465,6 +1465,7 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
         ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
           ∃ c : Term S α q.1, PubTerm c ∧
             ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+            (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
             c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ := by
   classical
   -- the constraint's derivation, read as a public context over the rules it uses

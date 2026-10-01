@@ -744,6 +744,21 @@ What the holes say is exactly the thesis' three "en particulier" clauses:
 
 section Lemma46
 
+/-- **A hole's left reading is a subterm of the whole left reading.** The descent of Lemma 4.6 goes
+down both terms at once, so what it leaves in a hole on the context side is a *sub-context* of the
+context it started from — not merely a public term over the same variables. That is what a step
+reading a recipe at one of the holes needs: the recipe it builds there is strictly smaller than the
+one it replaces, which is the occurs-check `Context-1` spends. -/
+theorem allHoles_mem_subterms_fst :
+    ∀ {τ : S.Srt} (D : Ctx S α τ),
+      AllHoles (fun q => (⟨q.1, q.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ D.fst.subterms) D
+  | _, .var q => Term.self_mem_subterms _
+  | _, .app f hf Ds => by
+    intro i
+    refine AllHoles.mono (fun q hq => ?_) (allHoles_mem_subterms_fst (Ds i))
+    rw [Ctx.fst_app, Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hq⟩)
+
 /-- **What a hole becomes is a subterm of what the context becomes.** -/
 theorem mem_subterms_subst_of_holeIn {β : S.Srt → Type} {σ : Subst S β α} {q : Sigma β} :
     ∀ {τ : S.Srt} {t : Term S β τ}, HoleIn q t →
@@ -786,18 +801,20 @@ theorem ne_var_of_normal [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ : S.Sr
 variable [Kinds S]
 
 /-- **Lemma 4.6.** A public context over known terms that is an instance of `l` shares with `l` a
-context whose holes hold, on the context side, a public term, and on the rule side either a variable
-or a term the known terms match. -/
+context whose holes hold, on the context side, a public sub-context, and on the rule side either a
+variable or a term the known terms match. -/
 theorem exists_decomp [DecidableEq (Sigma α)] {τ₀ : S.Srt} {C l : Term S α τ₀}
     {ν σ : Subst S α α} (hC : PubTerm C) (heq : C.subst ν = l.subst σ) :
     ∃ D : Ctx S α τ₀, D.fst = C ∧ D.snd = l ∧
-      AllHoles (fun q => (PubTerm q.2.1 ∧ ↑(q.2.1).varFinset ⊆ (↑C.varFinset : Set (Sigma α))) ∧
+      AllHoles (fun q => (PubTerm q.2.1 ∧ ↑(q.2.1).varFinset ⊆ (↑C.varFinset : Set (Sigma α)) ∧
+          (⟨q.1, q.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ C.subterms) ∧
         (((∃ w, q.2.1 = .var w) ∨ (∃ y, q.2.2 = .var y)) ∧
           q.2.1.subst ν = q.2.2.subst σ)) D := by
   obtain ⟨D, hfst, hsnd, hholes⟩ := exists_common_ctx (σ := ν) (θ := σ) C l heq
-  refine ⟨D, hfst, hsnd, AllHoles.and (AllHoles.and ?_ ?_) hholes⟩
+  refine ⟨D, hfst, hsnd, AllHoles.and (AllHoles.and ?_ (AllHoles.and ?_ ?_)) hholes⟩
   · exact allHoles_occurs_fst D fun f hf => hC f (hfst ▸ hf)
   · exact allHoles_varFinset_fst D (by rw [hfst])
+  · exact (allHoles_mem_subterms_fst D).mono fun q hq => hfst ▸ hq
 
 /-- **Lemma 4.6, as a decomposition.** A public context over known terms that is an instance of `l`
 gives a *decomposition* of `l` — proper, if the known terms are `R`-normal — in which every hole is
@@ -811,6 +828,7 @@ theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
     (hl : ∀ y : α τ₀, l ≠ .var y) :
     ∃ d : Decomp l, d.Proper ∧ ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
       ∃ c : Term S α q.1, PubTerm c ∧ ↑c.varFinset ⊆ (↑C.varFinset : Set (Sigma α)) ∧
+        (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ C.subterms ∧
         c.subst ν = (q.2).subst σ ∧ ((∃ w, c = .var w) ∨ ∃ y, q.2 = .var y) := by
   obtain ⟨D, hfst, hsnd, hholes⟩ := exists_decomp (ν := ν) (σ := σ) hC heq
   have hinst : (D.subst fun _ q => Term.var q.2).subst (fun _ m => m) = l := by
@@ -831,8 +849,8 @@ theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
     | app f hf Ds => exact absurd hm' (by simp [Term.subst_app])
   · obtain ⟨p, hp, rfl⟩ :=
       (holeIn_subst_var (g := fun _ (q : Term S α _ × Term S α _) => q.2)).mp hq
-    obtain ⟨⟨hpubc, hvarsc⟩, hvar, heq'⟩ := allHoles_iff.mp hholes p hp
-    exact ⟨p.2.1, hpubc, hvarsc, heq', hvar⟩
+    obtain ⟨⟨hpubc, hvarsc, hsubc⟩, hvar, heq'⟩ := allHoles_iff.mp hholes p hp
+    exact ⟨p.2.1, hpubc, hvarsc, hsubc, heq', hvar⟩
 
 /-- **A subterm of a public context's instance is either the instance of a sub-context, or a
 subterm of what one of the holes holds.** This is the descent the two `Context` rules are
@@ -956,6 +974,7 @@ theorem exists_decomp_of_redex [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
         ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
           ∃ c : Term S α q.1, PubTerm c ∧
             ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+            (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
             c.subst ν = (q.2).subst σ ∧ ((∃ w, c = .var w) ∨ ∃ y, q.2 = .var y) := by
   -- the redex is at the root: the arguments' instances are `R`-reduced
   have hred' : ¬ Normal R (Term.app f hf fun i => (Cs i).subst ν) := by
@@ -1015,14 +1034,17 @@ theorem exists_decomp_of_rules_redex {τ₀ : S.Srt} {f : S.Op} {hf : S.resSort 
       ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
         ∃ c : Term S α q.1, PubTerm c ∧
           ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+          (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
           c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ := by
   obtain ⟨l, r, σ, d, hR, heq, hproper, hlfresh, hrvars, hholes⟩ :=
     exists_decomp_of_redex (R := R) (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hRvar hfresh
       hnorm hargs hred
   refine ⟨l, r, σ, d, hR, hproper, heq, hlfresh, hrvars, fun q hq => ?_,
-    fun q hq => by obtain ⟨c, hpub, hvars, hc, -⟩ := hholes q hq; exact ⟨c, hpub, hvars, hc⟩⟩
+    fun q hq => by
+      obtain ⟨c, hpub, hvars, hsub, hc, -⟩ := hholes q hq
+      exact ⟨c, hpub, hvars, hsub, hc⟩⟩
   -- at a hole holding one of the `lᵢ` the public part cannot be the term's own variable
-  obtain ⟨c, -, hvars, hc, hcase⟩ :=
+  obtain ⟨c, -, hvars, -, hc, hcase⟩ :=
     hholes q (d.holeIn_of_mem_pars (List.mem_append_left _ (List.mem_append_left _ hq)))
   rcases hcase with ⟨w, rfl⟩ | ⟨y, hy⟩
   · refine ⟨w, hvars ?_, ?_⟩
