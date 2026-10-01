@@ -508,6 +508,68 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
 
 end Constrain
 
+/-! ## `lem:comp_prio`'s third case, the `Narrowing` branch, whole
+
+A term of the system still reduces and is not a variable, so it occurs in an environment rule or in
+an equality constraint and `Narrowing` guesses the reduction. What the phase that follows runs on is
+the **restricted** frame: the step rewrites the values, so a rule whose value held the redex is no
+longer the image of the rule it came from, and Corollary 4.27 is what keeps those rules out. Its
+three conclusions are `xNps_of_narrowing`, `sup_dedLevel_lt_maxpar_narrowing` and
+`rStar_eq_empty_narrowing`, and the one new thing the step costs is that the assignment *moves*:
+the restricted frame is exactly the part of the system where it does not (finding 75).
+-/
+
+section NarrowPhase
+
+variable [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **The progression lemma's third case, in the `Narrowing` branch**: the step guesses the
+reduction and the four priority rules then run to saturation, keeping the solution, the invariant
+and property (a), and lowering the measure's first component. -/
+theorem exists_phase_of_narrowing (i₀ : ι) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    {Γ : XSystem S α ι} {it : XItem S α ι} {f : S.Op}
+    {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {υ₀ : S.Srt} {w : Val S α ι υ₀}
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ)
+    (hit : it ∈ Γ) (hq : (⟨υ₀, w⟩ : (τ : S.Srt) × Val S α ι τ) ∈ XItem.measVals it)
+    (hoccur : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ (w i₀).subterms)
+    (hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀))
+    (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀))
+    (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
+      XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ) := by
+  obtain ⟨Δ, lv', hstep, hrcΔ, hsatΔ, hlt, htr⟩ :=
+    exists_narrowing_of_redex i₀ hsub hRE hRvar hfresh hinv.wf hinv.strat hinv.tot hpre.pre hrc
+      hinv.nps hinv.levels hsat hinv.sep hit hq hoccur hargs hred
+  have hinvΔ : XPhaseOk Δ rc := hinv.narrowing hstep
+  have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i))
+      ((xVnps Δ).sup (dedLevel Δ)) Δ rc lv' := by
+    refine ⟨_, xEqnsOk_self hinvΔ.toteqn, fun p hp => Finset.le_sup hp,
+      fun hres q hq' => ?_, fun q hq' i => ?_⟩
+    · refine htr (Γ.filter XItem.isEqn) (fun Zs ν A B h => (List.mem_filter.mp h).1) hres
+        q.1 q.2 ?_
+      rw [rStar_filter_isEqn]
+      exact hempty q hq'
+    · exact normal_of_mem_xNps hsatΔ hinvΔ.nps
+        (fun u _ j l => by rw [Subsingleton.elim j l]) hq' i
+  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hle₂, -, -⟩ :=
+    exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc hinvΔ.toXPhaseOkBut hrcΔ
+      hsatΔ hdata
+      (fun _ hrun' _ => xTotStratEqns_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.toteqn)
+  exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc, hinv₂, hres,
+    hrc₂, hsat₂, MeasLe.trans_lt hle₂ (measLt_of_t hlt)⟩
+
+end NarrowPhase
+
 /-! ## `lem:comp_prio`'s third case, the branch that moves no item
 
 A term of the system still reduces, and the rule to fire is read off the shape of a minimal such
