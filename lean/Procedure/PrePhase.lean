@@ -1211,26 +1211,30 @@ theorem exists_preResolved [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] 
     (hsat : XSatBy E R false rc lv Γ) (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ XPhaseOk Λ rc' ∧
       RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
-      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv := by
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
   -- the sets stay empty along the run, the third component's inequality being pointwise
   have hstep : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α),
-      (XPhaseOk Θ rc₀ ∧ ∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) → RcOk rc₀ Θ →
+      (XPhaseOk Θ rc₀ ∧ (∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) ∧
+        MultiLe R (tMulti R lv Θ) (tMulti R lv Γ)) → RcOk rc₀ Θ →
       XSatBy E R false rc₀ lv Θ → ¬ XPreResolved Θ →
       ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α), XStep Θ (some Δ) ∧
-        (XPhaseOk Δ rc₁ ∧ ∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅) ∧ RcOk rc₁ Δ ∧
+        (XPhaseOk Δ rc₁ ∧ (∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅) ∧
+          MultiLe R (tMulti R lv Δ) (tMulti R lv Γ)) ∧ RcOk rc₁ Δ ∧
         XSatBy E R false rc₁ lv Δ ∧ MeasLe R (measOf R rc₁ lv Δ) (measOf R rc₀ lv Θ) ∧
         rFun Δ rc₁ lv ≤ rFun Θ rc₀ lv := by
     intro Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
-    obtain ⟨hokΘ, hemptyΘ⟩ := hinvΘ
-    obtain ⟨Δ, rc₁, hstepΔ, hrc₁, hsat₁, hle, hr, -, hlevels, havoids, -⟩ :=
+    obtain ⟨hokΘ, hemptyΘ, htΘ⟩ := hinvΘ
+    obtain ⟨Δ, rc₁, hstepΔ, hrc₁, hsat₁, hle, hr, ht, hlevels, havoids, -⟩ :=
       exists_pre_step_of_rSet_empty i₀ hokΘ.wf hokΘ.strat hokΘ.tot hokΘ.toteqn hrcΘ hsatΘ
         hokΘ.sep hokΘ.levels hokΘ.avoids hemptyΘ hpre
-    refine ⟨Δ, rc₁, hstepΔ, ⟨hokΘ.step hstepΔ hlevels havoids, fun q => ?_⟩, hrc₁, hsat₁, hle, hr⟩
+    refine ⟨Δ, rc₁, hstepΔ, ⟨hokΘ.step hstepΔ hlevels havoids, fun q => ?_,
+      MultiLe.trans ht htΘ⟩, hrc₁, hsat₁, hle, hr⟩
     exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv) (rFinite_all i₀ Δ rc₁ lv) hr
       (hemptyΘ q)
-  obtain ⟨Λ, rc', hrun, hpreΛ, ⟨hokΛ, hemptyΛ⟩, hrcΛ, hsatΛ, hle, hr⟩ :=
-    exists_preResolved_of_steps hstep Γ rc ⟨hinv, hempty⟩ hrc hsat
-  exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hemptyΛ, hle, hr⟩
+  obtain ⟨Λ, rc', hrun, hpreΛ, ⟨hokΛ, hemptyΛ, htΛ⟩, hrcΛ, hsatΛ, hle, hr⟩ :=
+    exists_preResolved_of_steps hstep Γ rc ⟨hinv, hempty, MultiLe.refl⟩ hrc hsat
+  exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hemptyΛ, hle, hr, htΛ⟩
 
 /-- **The phase, read on the first component alone.** This is the comparison a phase opened by
 `Narrowing` or by a `Context` rule needs: those steps drop the *first* component strictly, which the
