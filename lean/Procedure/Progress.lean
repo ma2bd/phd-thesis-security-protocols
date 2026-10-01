@@ -350,6 +350,39 @@ theorem exists_resolved_of_main_of_step
       exists_phase_of_main_of_step hmain hphase hphaseT rc₀ lv₀ Γ₀ h₁ h₂ h₃ h₄ h₅)
     hinv hpre hrc hsat
 
+/-- **Proposition 4.30 for derivations respecting the priorities, from the main rule alone.** Both
+readings of the phase are now theorems (`exists_preResolved` and `exists_preResolved_tMulti`), so
+what the induction still asks for is one main step on a pre-resolved system: it must carry the
+invariant the three pre-resolution lemmas read (`XPhaseOk`, with the quadruples all settled) and
+lower the measure, outright or on the first component. -/
+theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+    (i₀ : ι)
+    (hsub : SubtermProperty R)
+    (hmain : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι),
+      (XPhaseOk Γ₀ rc₀ ∧ ∀ q : SVal S α ι, rSet Γ₀ rc₀ lv₀ q.2 = ∅) → XPreResolved Γ₀ →
+      RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ → ¬ XResolved E R Γ₀ →
+      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧
+          (XPhaseOk Δ rc₁ ∧ ∀ q : SVal S α ι, rSet Δ rc₁ lv₁ q.2 = ∅) ∧ RcOk rc₁ Δ ∧
+          XSatBy E R false rc₁ lv₁ Δ ∧
+          (MeasLt R (measOf R rc₁ lv₁ Δ) (measOf R rc₀ lv₀ Γ₀) ∨
+            MultiLt R (tMulti R lv₁ Δ) (tMulti R lv₀ Γ₀)))
+    {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ := by
+  refine exists_resolved_of_main_of_step
+    (Inv := fun Θ rc₀ lv₀ => XPhaseOk Θ rc₀ ∧ ∀ q : SVal S α ι, rSet Θ rc₀ lv₀ q.2 = ∅)
+    hsub hmain (fun lv₀ Δ rc₁ hinvΔ hrcΔ hsatΔ => ?_)
+    (fun lv₀ Δ rc₁ hinvΔ hrcΔ hsatΔ => ?_) ⟨hinv, hempty⟩ hpre hrc hsat
+  · obtain ⟨Λ, rc₂, hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hemptyΛ, hle, -⟩ :=
+      exists_preResolved i₀ Δ rc₁ hinvΔ.1 hrcΔ hsatΔ hinvΔ.2
+    exact ⟨Λ, rc₂, hrun, hpreΛ, ⟨hokΛ, hemptyΛ⟩, hrcΛ, hsatΛ, hle⟩
+  · obtain ⟨Λ, rc₂, hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hemptyΛ, ht⟩ :=
+      exists_preResolved_tMulti i₀ Δ rc₁ hinvΔ.1 hrcΔ hsatΔ hinvΔ.2
+    exact ⟨Λ, rc₂, hrun, hpreΛ, ⟨hokΛ, hemptyΛ⟩, hrcΛ, hsatΛ, ht⟩
+
 end Prio
 
 end Procedure
