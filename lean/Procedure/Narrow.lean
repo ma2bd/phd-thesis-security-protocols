@@ -815,7 +815,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     (hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀))
     (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)) :
     ∃ (Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      XMainStep R Γ Γ' ∧ XSatBy E R false rc lv' Γ' ∧
+      XMainStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv' Γ' ∧
         MeasLt R (measOf R rc lv' Γ') (measOf R rc lv Γ) := by
   classical
   -- the term is one of the system's, so a fresh rule matches it under `λ ⊎ μ₀`
@@ -909,8 +909,14 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
   obtain ⟨lv', hsat', hlvabs', hred', hkeyt⟩ :=
     exists_xSatBy_narrowing xs hRE hwf hstrat hres hrc hlevel hsat₀ hnar hR hmatch
       (Finset.coe_subset.mp hrvarsS) hlfresh (hmguv i₀) hμfo hsol hargs₀
+  -- the step publishes the parameters the system published, so the recipes stay legal
+  have hpars : xPars (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ) ++ xRecordsFo xs μ)
+      = xPars (Γ₁ ++ it :: Γ₂) := by
+    rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
+      xPars_xNorms, Set.union_empty, xPars_forall₂ hnar]
   refine ⟨lv', .narrowing hR (hRvar _ l r hR) (Finset.coe_subset.mp hrvarsS) hunif hnar hμfo
-    hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars, hsat', ?_⟩
+    hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars,
+    RcOk.mono hpars.subset hrc, hsat', ?_⟩
   -- the first component drops, the extension of the assignment having changed nothing
   have hcongr : tMulti R lv₀ (Γ₁ ++ it :: Γ₂) = tMulti R lv (Γ₁ ++ it :: Γ₂) := by
     refine tMulti_congr_lv fun q hq' => funext fun i => Term.subst_congr fun p hp => ?_

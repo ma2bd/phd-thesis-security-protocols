@@ -1337,6 +1337,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the term was found in (`multiLt_itemTerms_narrows_mem`). What remains of case 3 is sub-case (b),
    the `Context` rules, whose own data chain finding 54 records.
 
+   **And the three cases now sit together** (`exists_main_of_not_resolved`,
+   `Procedure/Progress.lean`): the case analysis is the thesis' own three questions in turn, and
+   writing it settled two things the per-case lemmas had to be adjusted for. The cases must agree on
+   what they *return*, and that is `(Δ = Γ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy … ∧ MeasLt …`:
+   the disjunction because `Normalize-free-variables` moves no system, and the recipe assignment
+   because `Relate` and the `Context` rules open fresh second-order variables while `Constrain` and
+   `Narrowing` keep the one they have — whose legality at the new system is then a parameter count
+   (`RcOk.mono` with `xPars_forall₂`, `xPars_substFo`, `xPars_xNorms`), now returned by both data
+   lemmas. What separates this from `lem:comp_prio` itself is only what the thesis does *after* the
+   case analysis: run the priority rules to saturation, which needs their termination (§4.5) and the
+   `ℝ`-emptiness the step leaves below the value it fired at.
+
    **And the layer above the progression lemma is built** (`exists_resolved_of_phase`,
    `Procedure/Progress.lean`): the thesis' "sachant que `>_c` est bien fondé, on conclut" is one
    induction, and taking the progression lemma's conclusion as a hypothesis — with the invariants the

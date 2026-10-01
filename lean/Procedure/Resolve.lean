@@ -423,11 +423,12 @@ separation of the kinds of variable at the variables the unifier moves, and `hfi
 the successor, which §4.5's counting gives for every reachable system. -/
 theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
     (hER : ∀ p ∈ E, Conv R p.lhs p.rhs) (hconf : Confluent R) (hwf : XSysWF Γ)
+    (hrc : RcOk rc Γ)
     (hstrat : XTotStratSys Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (hfin : RFinite Γ rc lv)
     (hfin' : ∀ Δ : XSystem S α ι, XMainStep R Γ Δ → RFinite Δ rc lv)
     (hsat : XSatBy E R false rc lv Γ) (hpre : XPreResolved Γ) (hres : ¬ XResolved E R Γ)
     (hnorm : tMulti R lv Γ = 0) :
-    ∃ Γ' : XSystem S α ι, XMainStep R Γ Γ' ∧ XSatBy E R false rc lv Γ' ∧
+    ∃ Γ' : XSystem S α ι, XMainStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv Γ' ∧
       MeasLt R (measOf R rc lv Γ') (measOf R rc lv Γ) ∧ rFun Γ' rc lv ≤ rFun Γ rc lv := by
   classical
   -- the equality constraint a solution still leaves open
@@ -465,7 +466,13 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
   obtain ⟨-, hsat', hlt, hle⟩ :=
     comp_constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars hlv hnu hfin (hfin' _ hstep)
       hstrat (xTotStratSys_constrain hwf (hwf.constrain hnd hfresh) hstrat) hsat
-  exact ⟨_, hstep, hsat', hlt, hle⟩
+  -- the step publishes the parameters the system published, so the recipes stay legal
+  have hpars : xPars (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+      = xPars (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+    rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
+      xPars_append, xPars_cons_of_par_none rfl, xPars_nil, Set.union_empty,
+      xPars_append, xPars_cons_of_par_none rfl]
+  exact ⟨_, hstep, RcOk.mono hpars.subset hrc, hsat', hlt, hle⟩
 
 end Prio
 

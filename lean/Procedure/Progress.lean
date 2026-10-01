@@ -85,13 +85,13 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
       (∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
         (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
         Normal R (w.2.subst fun υ y => lv υ y i₀)) →
-      ∃ (Δ : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-        XMainStep R Γ Δ ∧ XSatBy E R false rc lv' Δ ∧
-          MeasLt R (measOf R rc lv' Δ) (measOf R rc lv Γ))
+      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        XMainStep R Γ Δ ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
+          MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ))
     (hne : tMulti R lv Γ ≠ 0) :
-    ∃ (Δ : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      (Δ = Γ ∨ XMainStep R Γ Δ) ∧ XSatBy E R false rc lv' Δ ∧
-        MeasLt R (measOf R rc lv' Δ) (measOf R rc lv Γ) := by
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      (Δ = Γ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
+        MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ) := by
   classical
   rcases exists_mem_xSt_min_cases i₀ hne with ⟨f, ws, hst, hred, hminw⟩ | hvar
   · -- a non-variable term: `Narrowing` at the redex it carries
@@ -107,16 +107,16 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
           ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)
         rw [Term.subst_app]
         exact IsProperSubterm.direct rfl (fun j => (ws j).subst fun υ y => lv υ y i₀) i
-    obtain ⟨Δ, lv', hstep, hsat', hlt⟩ :=
+    obtain ⟨Δ, lv', hstep, hrc', hsat', hlt⟩ :=
       exists_narrowing_of_redex i₀ hsub hRE hRvar hfresh hwf hstrat hres hrc hnps hlevel hsat
         hsep hit hqit hoccur hargs hred
-    exact ⟨Δ, lv', Or.inr hstep, hsat', hlt⟩
+    exact ⟨Δ, rc, lv', Or.inr hstep, hrc', hsat', hlt⟩
   obtain ⟨τ₀, x₀, hst, hnn, hminw, hsame⟩ := hvar
   by_cases hded : ∃ X₀ : α τ₀, XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ
   · -- a variable a constraint asks for: the `Context` rules
     obtain ⟨X₀, hit⟩ := hded
-    obtain ⟨Δ, lv', hstep, hsat', hlt⟩ := hcontext τ₀ X₀ x₀ hit hnn hminw hsame
-    exact ⟨Δ, lv', Or.inr hstep, hsat', hlt⟩
+    obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ := hcontext τ₀ X₀ x₀ hit hnn hminw hsame
+    exact ⟨Δ, rc', lv', Or.inr hstep, hrc', hsat', hlt⟩
   · -- a variable no constraint asks for: normalise its value, the system not moving
     have hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
         (⟨τ₀, x₀⟩ : Sigma α) ∉ Val.vars t := by
@@ -138,9 +138,83 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
       exact Finset.mem_singleton_self _
     obtain ⟨lv', hsat', hlt⟩ :=
       comp_norm_free_vars hRE hterm hstrat hnps hres hsat hfree hmem i₀ hnn
-    exact ⟨Γ, lv', Or.inl rfl, hsat', hlt⟩
+    exact ⟨Γ, rc, lv', Or.inl rfl, hrc, hsat', hlt⟩
 
 end Case3
+
+/-! ## The three cases together
+
+`lem:comp_prio` opens on three questions in turn: is some closed reduced value **missing an
+equation** (then `Relate`), are all the system's first-order terms already **reduced** (then an
+equality constraint is left and `Constrain` solves it), or does some term still reduce (then the
+third case's dispatch). This is that case analysis, with the `Context` branch still a hypothesis.
+
+What the thesis does *after* this — run the priority rules to saturation, which needs their
+termination (§4.5) and the `ℝ`-emptiness this step leaves below the value it fired at — is what
+separates this from `lem:comp_prio` itself. -/
+
+section Cases
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A satisfied system that is not resolved admits a main step, or a move of the assignment, that
+keeps the solution and lowers the measure.** The three cases of `lem:comp_prio` are `Relate` at a
+value missing an equation, `Constrain` at the equality constraint a reduced system still owes, and
+the third case's dispatch. -/
+theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
+    (hsub : SubtermProperty R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hER : ∀ p ∈ E, Conv R p.lhs p.rhs) (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hres : XPreResolved Γ)
+    (hrc : RcOk rc Γ) (hnps : XNpsOk Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hnormrules : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
+      ∀ i, Normal R (Val.isubst lv t i))
+    (hfin : RFinite Γ rc lv)
+    (hfinrel : ∀ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ)
+      (rc' : Subst S α α),
+      RFinite (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv)
+    (hfinmain : ∀ Δ : XSystem S α ι, XMainStep R Γ Δ → RFinite Δ rc lv)
+    (hcontext : ∀ (τ₀ : S.Srt) (X₀ x₀ : α τ₀),
+      XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ → ¬ Normal R (lv τ₀ x₀ i₀) →
+      (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
+      (∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+        (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
+      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        XMainStep R Γ Δ ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
+          MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ))
+    (hnotres : ¬ XResolved E R Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      (Δ = Γ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
+        MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ) := by
+  classical
+  by_cases hmiss : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty
+  · -- **case 1**: a value misses an equation, and `Relate` retires the quadruple it misses
+    obtain ⟨υ, X₀, M₀, t₀, rc', hstep, hrc', hsat', hlt, -⟩ :=
+      exists_relate_of_rSet_nonempty i₀ hwf hrc htot hnormrules hfin hfinrel hsat hmiss
+    exact ⟨_, rc', lv, Or.inr hstep, hrc', hsat', hlt⟩
+  by_cases hz : tMulti R lv Γ = 0
+  · -- **case 2**: everything is reduced, so what is left is an equality constraint
+    obtain ⟨Δ, hstep, hrc', hsat', hlt, -⟩ :=
+      exists_constrain_of_not_resolved hER hconf hwf hrc htot hsep hfin hfinmain hsat hres
+        hnotres hz
+    exact ⟨Δ, rc, lv, Or.inr hstep, hrc', hsat', hlt⟩
+  · -- **case 3**: some term still reduces, and the dispatch picks the rule
+    exact exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres hrc
+      hnps hlevel hsat hsep hcontext hz
+
+end Cases
 
 /-! ## Proposition 4.30, modulo the progression lemma -/
 
