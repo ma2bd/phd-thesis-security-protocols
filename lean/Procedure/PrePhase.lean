@@ -808,6 +808,8 @@ structure XPhaseOk (Γ : XSystem S α ι) (rc : Subst S α α) : Prop where
   toteqn : XTotStratEqns Γ
   /-- §4.1's kinds of variable are separated (finding 53). -/
   sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
+  /-- And what the system leaves not pre-resolved sits inside what it normalises (Lemma 4.15). -/
+  nps : XNpsOk Γ
   /-- Each recipe needs no more parameters than its constraint's arity. -/
   levels : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p
   /-- And none of them mentions an equation's bound variables. -/
@@ -822,7 +824,8 @@ theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
       (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOk Δ rc' :=
   ⟨xSysWF_of_step h.wf hstep, xStrat_of_step h.wf h.strat hstep,
     xTotStratSys_of_step h.wf (xSysWF_of_step h.wf hstep) h.strat hstep h.tot,
-    xTotStratEqns_of_step h.wf h.strat hstep h.toteqn, sep_of_step hstep h.sep, hlevels, havoids⟩
+    xTotStratEqns_of_step h.wf h.strat hstep h.toteqn, sep_of_step hstep h.sep,
+    xNpsOk_of_step hstep h.nps, hlevels, havoids⟩
 
 end Invariant
 

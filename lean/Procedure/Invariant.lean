@@ -397,6 +397,15 @@ theorem xNpsOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
         fun x hx => absurd (congrFun hx i) (by simp)⟩
     exact (((valsIn_varImg hunif hxs hold).trans (hok.nps.subst μ)).mono_right hN) p hp i
 
+/-- **So a pre-resolution step preserves the invariant.** -/
+theorem xNpsOk_of_step [Kinds S] {Γ Γ' : XSystem S α ι} (hstep : XStep Γ (some Γ'))
+    (hok : XNpsOk Γ) : XNpsOk Γ' := by
+  cases hstep with
+  | coalesce hne => exact xNpsOk_coalesce hok
+  | imitate hf hpub Xs ts hXs hXsnd => exact xNpsOk_imitate hok
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+    exact xNpsOk_project hunif hsupp hxs hok
+
 end Rules
 
 /-! ## The main rules that do not substitute -/
