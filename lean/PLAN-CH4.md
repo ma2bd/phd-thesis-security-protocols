@@ -2716,6 +2716,42 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      which `ar(X) < ar(X₀)` allows. So the clause holds for `≤ ar(X₀)` and the chaining goes
      through. Nothing downstream changes; the development should state it with `≤`.
 
+79. **Where the arity form of Lemma 4.18's movement clause comes from, and what it buys.**
+   Finding 78's repair needs the clause "a recipe moves only at `X₀` or above its arity" as a
+   *statement about the construction*, not as a consequence of the subterm clause the development
+   already had (`rc' p ≠ rc p → C''[M₁,…,M_m]λ ∈ st(rc p)`). The thesis gets it from "la remarque
+   initiale sur la forme du système `𝒰`" — inequality `eq:sigma_tot_strat`, `procedure.tex:5163`:
+   if `x_i ∈ var(C_j[t₁,…,t_m])` or `X_i ∈ var(C_j[M₁,…,M_m])` then
+   `ar(X_i) < maxpar(C_j[M₁,…,M_m]) ≤ ar(X_j)`. So the *contexts* the second-order system is built
+   from are themselves totally stratified, and the movement propagates down a strictly decreasing
+   chain of arities to `X₀`.
+
+   In the development that inequality was **missing from the construction**: the contexts come from
+   `exists_ctx_of_xDed'`, which read a derivation as a public context over the system's own recipes
+   and recorded only that the context is a recipe at its position (`RecipeIn (xPars Γ ∪ xDed Γ)`).
+   The inequality is one extra conclusion of that induction — at a `pub` item the context is the
+   parameter itself, at a `know` item it is the rule's own recipe, and both are totally stratified
+   as soon as the *system* is; the public-application case takes the `sup`. Threading it through
+   `exists_soSys_coalesce`, `exists_soSys_override` and `exists_rc_replace_hole` then gives the
+   arity form by induction on `ar(p)`.
+
+   One design point is worth recording. `Coalesce`'s completeness lemma runs in the phase a
+   `Context-1` step opens, where Proposition 4.28 holds only in the **excused** form
+   (`XTotStratBut Γ e`, finding 76) — so `XTotStratSys Γ` cannot be made a hypothesis of
+   `exists_soSys_coalesce` without weakening what `comp_coalesce` can be called with. The
+   conclusion is therefore stated **conditionally**, `XTotStratSys Γ → ∀ p ∈ xDed Γ, …`: the
+   context family is built regardless, and the stratification of it is available exactly when the
+   caller has the full invariant, which is where `Context` reads it and `Coalesce` never does.
+
+   What this buys is finding 78's reading of the whole second chaining step: with the arity form,
+   a `Context-2` step moves **neither** the values **nor** the recipes that the frame below the cut
+   reads, so the thesis' `Rfun*(λ″,Φ₁,Ψ,t) = ∅ ⟹ Rfun*(λ′,Φ₁,Ψ,t) = ∅` is a *congruence*, not an
+   inclusion modulo the recorded equation. That matters for more than elegance: the inclusion form
+   (`rStar_le_of_step`) can only conclude at a `Ψ′` that **contains** the equation the step
+   records, and that equation is not totally stratified until the constraints the step created are
+   resolved (finding 69) — so `XEqnsOk Ψ′ Δ` would fail. The congruence form concludes at the old
+   equations alone, which is exactly what `XPreData.eqns` asks for.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
