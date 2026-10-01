@@ -1965,7 +1965,44 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    What is left is the chain of applications itself, which is one long proof: split the system at the
    designated constraint, run the list above in order, and read each stage's premises off the one
-   before.
+   before. Writing it out turned up two things the statements did not have; they are finding 61.
+
+61. **The recipe `Context-1` offers is not legal in the old system, and the occurs-check that lets
+   Lemma 4.18 move it is a *sub-context* statement Lemma 4.6 was not making.** Both came out of
+   writing case 3(b)'s chain of applications to the point where each premise has to be produced.
+
+   *The legality.* `exists_rc_replace_hole` asked `RecipeIn (xPars Γ ∪ xDed Γ) N` of the recipe the
+   step offers. `Context-1`'s offered recipe is the rule it adds — `D[M_{j₁},…,Y₁,…,c₁,…]` — and the
+   `Yᵢ` are the step's **own fresh** second-order variables, which the old system neither publishes
+   nor constrains. The condition was too strong for no reason: all the proof uses `N`'s legality for
+   is the rank induction that shows every *new* recipe is a closed recipe over the parameters, and
+   there a variable outside `xDed Γ` is handled by "the assignment does not move it", so what it
+   needs of such a variable is only that the **old** assignment already send it to a closed recipe.
+   That is exactly the shape in which a step's fresh second-order variables arrive (finding 59: their
+   recipes are an input), so `hNleg` becomes `PubTerm N` plus
+   `∀ p ∈ N.varFinset, p ∈ xDed Γ ∨ RecipeIn (xPars Γ) (rc p.1 p.2)`, and nothing in the proof gets
+   longer.
+
+   *The occurs-check.* Lemma 4.18 also asks that no image of a variable the offered recipe names hold
+   the recipe it replaces. For `Context-2` that is `xPrec_subst_holes` and
+   `not_mem_subterms_of_subst_holes` — the two recipes are the same context, so the arities settle it.
+   For `Context-1` the two are *different* contexts: the replaced one is the redex's own
+   `C₀|_p[M₁,…]`, the offered one the decomposition's `D[…]`, and the arity route does not apply —
+   the fresh `Yᵢ` have no arity in the old system at all. What does settle it is **size**: every
+   variable of the offered recipe has its image a *proper* subterm of the replaced recipe's image,
+   at a matched hole because that hole's recipe is one of the replaced context's own, and at a
+   variable hole because the recipe the step puts there is the public part Lemma 4.6 left at that
+   hole. For that last step the public part has to be a **sub-context of the redex's context**, and
+   Lemma 4.6 was only claiming it was a public term over the same variables. It *is* a sub-context —
+   the descent of the greatest common context goes down both terms at once
+   (`allHoles_mem_subterms_fst`) — so the fix is to say so, and then properness is a size argument
+   on the instances (`isProperSubterm_of_hole_ctx`, on `Decomp.size_subst_lt_of_mem_pars`). Both of
+   Lemma 4.18's comparisons then come off the one condition
+   (`not_mem_subterms_and_subset_of_isProperSubterm`, `isProperSubterm_rc_ctx`).
+
+   The general shape of the correction is the same as finding 60's: a condition the thesis states
+   globally — "the offered recipe is a recipe", "`N ⪯ M`" — is, where it is used, a condition on each
+   variable separately, and the per-variable form is the one a step that invents variables can meet.
 
 ## Plan for the rest, and what the encoding should let us cut
 
