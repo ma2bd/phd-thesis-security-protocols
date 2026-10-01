@@ -203,6 +203,60 @@ theorem maxar_subst_lt_of_holes {β : S.Srt → Type} {θ : Subst S β α} {B : 
     rw [Term.subst_app, maxar_app, Finset.sup_lt_iff hB]
     exact fun i _ => maxar_subst_lt_of_holes hB (Ms i) fun q hq => h q ⟨i, hq⟩
 
+/-- **A bound on every hole's image bounds the instantiated context.** This is the `≤` reading of
+`maxar_subst_lt_of_holes`, and it is the one a cut taken *at* a designated constraint's arity needs:
+the fresh second-order variables a `Context` step introduces carry exactly that arity, so the bound
+is reached rather than strict. No positivity is asked of it — a context with no hole is ground, and
+a ground recipe needs no parameter at all. -/
+theorem maxpar_subst_le_of_holes {β : S.Srt → Type} {θ : Subst S β α} {B : ℕ} :
+    ∀ {τ : S.Srt} (M : Term S β τ), (∀ q : Sigma β, HoleIn q M → maxpar Γ (θ q.1 q.2) ≤ B) →
+      maxpar Γ (M.subst θ) ≤ B
+  | _, .var x, h => h ⟨_, x⟩ rfl
+  | _, .app f hf Ms, h => by
+    rw [Term.subst_app, maxpar_app]
+    exact Finset.sup_le fun i _ => maxpar_subst_le_of_holes (Ms i) fun q hq => h q ⟨i, hq⟩
+
+/-- The same for the arities of the second-order variables the instantiated context mentions. -/
+theorem maxar_subst_le_of_holes {β : S.Srt → Type} {θ : Subst S β α} {B : ℕ} :
+    ∀ {τ : S.Srt} (M : Term S β τ), (∀ q : Sigma β, HoleIn q M → maxar Γ (θ q.1 q.2) ≤ B) →
+      maxar Γ (M.subst θ) ≤ B
+  | _, .var x, h => h ⟨_, x⟩ rfl
+  | _, .app f hf Ms, h => by
+    rw [Term.subst_app, maxar_app]
+    exact Finset.sup_le fun i _ => maxar_subst_le_of_holes (Ms i) fun q hq => h q ⟨i, hq⟩
+
+/-- **The recipe a `Context` step offers needs no parameter published after the designated
+constraint**, which is the thesis' `maxpar(M) ≤ ar(X₀)`. The step builds it out of the
+decomposition's holes, and there are only two kinds: at a matched rule the hole's image is a recipe
+legal where the constraint stands (`maxpar_le_dedLevel_of_recipeOpen`), and at a fresh
+second-order variable it is that variable, which no `pub` item introduces. Together with the
+companion reading of `maxar` this is what makes `ar(X₀)` the cut the phase a `Context` step opens
+runs at. -/
+theorem maxpar_ctx_subst_le [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {t : Val S α ι τ₀} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X₀ t :: Γ₂))
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYpar : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xPars (Γ₁ ++ XItem.ded X₀ t :: Γ₂))
+    {υ : S.Srt} (M : Term S (Hole S α) υ)
+    (hM : ∀ q : Sigma (Hole S α), HoleIn q M → q ∈ d.pars) :
+    maxpar (Γ₁ ++ XItem.ded X₀ t :: Γ₂) (M.subst rcp)
+      ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
+  refine maxpar_subst_le_of_holes M fun q hq => ?_
+  have hcase : q ∈ d.ls ∨ q ∈ d.ys ++ d.zs := by
+    rcases List.mem_append.mp (hM q hq) with hq' | hq'
+    · exact (List.mem_append.mp hq').imp id (List.mem_append_left _)
+    · exact Or.inr (List.mem_append_right _ hq')
+  rcases hcase with hq' | hq'
+  · exact maxpar_le_dedLevel_of_recipeOpen hwf (hleg q hq')
+  · rw [hfresh q hq', maxpar_var]
+    have h0 : parLevel (Γ₁ ++ XItem.ded X₀ t :: Γ₂) (⟨q.1, Ys q⟩ : Sigma α) = 0 := by
+      by_contra hc
+      exact hYpar q hq' ((parLevel_pos_iff _ _).mp (by omega))
+    omega
+
 variable [Kinds S]
 
 /-- **Total stratification survives a step's record**: the images are legal at each variable's own
