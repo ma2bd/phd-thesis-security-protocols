@@ -800,6 +800,18 @@ theorem pubTerm_subst_of_vars [Kinds S] [DecidableEq (Sigma α)] {σ : Subst S �
       rw [Term.varFinset_app]
       exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
 
+/-- A closed term has no variables: with infinitely many variables of each sort, a term fixed by
+every substitution is fixed by one that moves any variable it has. -/
+theorem varFinset_eq_empty_of_isGround [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)]
+    {τ : S.Srt} {t : Term S α τ} (h : IsGround t) :
+    t.varFinset = ∅ := by
+  refine Finset.eq_empty_iff_forall_notMem.mpr fun p hp => ?_
+  obtain ⟨y, hy⟩ := exists_ne p.2
+  have h1 : (oneSubst p.2 (Term.var y)) p.1 p.2 = Term.var p.2 :=
+    Term.eq_var_of_subst_eq_self (h _) p hp
+  rw [oneSubst_self] at h1
+  exact hy (by simpa using h1)
+
 /-- A replacement by a public target keeps a public term public. -/
 theorem pubTerm_of_replaces [Kinds S] {E : Rules S α} {ρ : ElemRepl S α}
     (htarget : PubTerm ρ.target)
@@ -1077,6 +1089,24 @@ section Redex
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
   {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The two `Context` rules' dichotomy, as the thesis states it.** `R` having the subterm
+property, the rule's right-hand side is either a public context over the decomposition's holes —
+case (1), where `Context-2` fires, nothing new being learnt — or a *proper* subterm of one of the
+non-variable holes, or closed and normal: case (2), where `Context-1` fires and the step adds the
+rule that derives it. -/
+theorem decomp_rule_cases {R : Rules S α} (hsubp : SubtermProperty R) {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) :
+    (∃ ctx' : Term S (Hole S α) τ₀, PubTerm ctx' ∧ (ctx'.subst fun _ m => m) = r ∧
+      ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars) ∨
+    ((∃ q ∈ d.ls, (⟨τ₀, r⟩ : (ν : S.Srt) × Term S α ν) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨q.1, q.2⟩) ∨
+      (r.varFinset = ∅ ∧ Normal R r)) := by
+  rcases hsubp ⟨τ₀, l, r⟩ hR with hps | ⟨hground, hnorm⟩
+  · rcases decomp_cases_of_mem_subterms d (mem_subterms_of_isProperSubterm hps) with hc | hc
+    · exact Or.inl hc
+    · exact Or.inr (Or.inl hc)
+  · exact Or.inr (Or.inr ⟨varFinset_eq_empty_of_isGround hground, hnorm⟩)
 
 /-- **The data the two `Context` rules are guessed from, read on the system.** -/
 theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
