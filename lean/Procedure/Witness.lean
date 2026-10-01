@@ -64,6 +64,41 @@ theorem mem_xFacts_iff {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} :
     · exact List.mem_map.mpr ⟨_, hit, rfl⟩
     · exact List.mem_map.mpr ⟨_, hit, rfl⟩
 
+/-- **An environment rule of the system is a fact of it**, read under the assignment. For a
+parameter that is the well-formedness of the recipes: the parameter's own recipe is itself. -/
+theorem mem_xFacts_of_xRule (hrc : RcOk rc Γ) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XRule Γ M t) : (⟨τ, M.subst rc, Val.isubst lv t⟩ : XFact S α ι) ∈ xFacts rc lv Γ := by
+  rcases h with ⟨w, rfl, hit⟩ | hit
+  · refine mem_xFacts_iff.mpr (Or.inl ⟨w, t, ?_, rfl, hit⟩)
+    rw [Term.subst_var, hrc ⟨τ, w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+  · exact mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩)
+
+/-- **A public context over facts of the system derives**: this is the reading of
+`exists_pub_ctx_of_xDed` in the other direction, and the clause the `Context` rules' premise carries
+as `fill` — the derivation read again at whatever the step puts at the hole. -/
+theorem xDed_subst_of_pub [Kinds S] [DecidableEq (Sigma α)] {rc' : Subst S α α}
+    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {ρ : Subst S α α}
+    {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} :
+    ∀ {τ : S.Srt} {D : Term S α τ}, PubTerm D →
+      (∀ p ∈ D.varFinset, XDed (xFacts rc' lv' Γ) ((ρ p.1 p.2).subst rc')
+        (Val.isubst lv' (vs p.1 p.2))) →
+      XDed (xFacts rc' lv' Γ) ((D.subst ρ).subst rc') (Val.isubst lv' (dsubst vs D))
+  | _, .var x, _, hall => by
+    refine hall ⟨_, x⟩ ?_
+    rw [Term.varFinset_var]
+    exact Finset.mem_singleton_self _
+  | _, .app f hf Ds, hD, hall => by
+    have hval : Val.isubst lv' (dsubst vs (Term.app f hf Ds))
+        = fun j => Term.app f hf fun i => Val.isubst lv' (dsubst vs (Ds i)) j := by
+      funext j
+      rw [dsubst_app, Val.isubst, Term.subst_app]
+      rfl
+    rw [Term.subst_app, Term.subst_app, hval]
+    refine XDed.app hf (hD f (Occurs.head hf Ds)) _ _ fun i => ?_
+    refine xDed_subst_of_pub (fun g hg => hD g (Occurs.arg Ds i hg)) fun p hp => hall p ?_
+    rw [Term.varFinset_app]
+    exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
+
 /-- **A constraint met by a rule of the frame**, which is the shape `Project` is guessed from: the
 rule's recipe is the constraint's own recipe read through the assignment, and its value computes the
 same thing. -/
