@@ -38,6 +38,83 @@ theorem forall₂_replace_of_refl {P : XItem S α ι → XItem S α ι → Prop}
 
 end Replace
 
+/-! ## The terms of a system, and a minimal one whose instance is reducible
+
+`lem:comp_prio`'s third case takes a term `t₀ ∈ st(Σ)` whose instance `t₀λ` is **not** `R`-reduced,
+minimal for the subterm order, and dispatches on where that term sits: a variable no constraint
+deduces (`Norm-free-vars`), a variable some constraint deduces (the `Context` rules), or a
+non-variable term of an environment rule or an equality constraint (`Narrowing`). Minimality is
+what the rule's lemma asks for: it makes the *other* terms of the system whose instances sit below
+`t₀λ` reduced, so the reduction `t₀λ` admits is at its root.
+
+`st(Σ)` is read at one index, as finding 48 reads everything: a term of the system is a subterm of
+one of the components of the values the system carries — the very values the measure's first
+component reads. -/
+
+section St
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- **The thesis' `st(Σ)`, at the index the values are read at.** -/
+def xSt (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
+  ⋃ q ∈ Γ.flatMap XItem.measVals, Term.subterms (q.2 i)
+
+/-- A value of the system is one of its terms. -/
+theorem mem_xSt_of_mem_measVals {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
+    {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) (i : ι) :
+    (⟨q.1, q.2 i⟩ : STerm S α) ∈ xSt Γ i :=
+  Set.mem_biUnion (List.mem_flatMap.mpr ⟨it, hit, hq⟩) (Term.self_mem_subterms _)
+
+/-- And so is each of its subterms. -/
+theorem mem_xSt_of_mem_subterms {Γ : XSystem S α ι} {i : ι} {q w : STerm S α} (hq : q ∈ xSt Γ i)
+    (hw : w ∈ q.2.subterms) : w ∈ xSt Γ i := by
+  obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
+  exact Set.mem_biUnion hp (Term.subterms_subset hqp hw)
+
+end St
+
+section Minimal
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Fintype ι] {R : Rules S α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A system whose measure carries a term has one whose instance is reducible.** This is the
+negation of `tMulti_eq_zero_of_normal`, read at the one index. -/
+theorem exists_mem_xSt_not_normal [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
+    (h : tMulti R lv Γ ≠ 0) :
+    ∃ q ∈ xSt Γ i₀, ¬ Normal R (q.2.subst fun υ y => lv υ y i₀) := by
+  classical
+  obtain ⟨p, hp⟩ := Multiset.exists_mem_of_ne_zero h
+  rw [tMulti, Multiset.mem_filter, valTerms, Multiset.mem_bind] at hp
+  obtain ⟨⟨q, hq, hpq⟩, hnot⟩ := hp
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (Multiset.mem_coe.mp hq)
+  obtain ⟨i, -, rfl⟩ := Multiset.mem_map.mp hpq
+  refine ⟨⟨q.1, q.2 i₀⟩, mem_xSt_of_mem_measVals hit hqit i₀, ?_⟩
+  rwa [Subsingleton.elim i₀ i]
+
+/-- **So it has a minimal one**: no term of the system whose instance is a *proper* subterm of this
+one's is reducible. The size of the instance drops along the subterm order, which is what makes the
+minimum exist. -/
+theorem exists_mem_xSt_not_normal_min [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
+    (h : tMulti R lv Γ ≠ 0) :
+    ∃ q ∈ xSt Γ i₀, ¬ Normal R (q.2.subst fun υ y => lv υ y i₀) ∧
+      ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀)
+          (q.2.subst fun υ y => lv υ y i₀) →
+        Normal R (w.2.subst fun υ y => lv υ y i₀) := by
+  classical
+  have hex : ∃ n : ℕ, ∃ q ∈ xSt Γ i₀, ¬ Normal R (q.2.subst fun υ y => lv υ y i₀) ∧
+      (q.2.subst fun υ y => lv υ y i₀).size = n := by
+    obtain ⟨q, hq, hnot⟩ := exists_mem_xSt_not_normal i₀ h
+    exact ⟨_, q, hq, hnot, rfl⟩
+  obtain ⟨q, hq, hnot, hsize⟩ := Nat.find_spec hex
+  refine ⟨q, hq, hnot, fun w hw hlt => ?_⟩
+  by_contra hc
+  refine Nat.find_min hex (m := (w.2.subst fun υ y => lv υ y i₀).size) ?_ ⟨w, hw, hc, rfl⟩
+  have h1 := Term.size_lt_of_isProperSubterm hlt
+  omega
+
+end Minimal
+
 section Reduce
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Fintype ι] {R : Rules S α}
