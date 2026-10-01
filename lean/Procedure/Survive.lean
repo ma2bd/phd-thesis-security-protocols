@@ -256,6 +256,23 @@ theorem XSatBy.insert_block {Γ₁ Γ₂ Δ : XSystem S α ι}
   simp only [List.nil_append, xPars_append]
   exact Set.subset_union_left
 
+/-- **Inserting a block when the old items' conditions are already read in the new system**: the
+form `Context-1` needs, its own added rule being what derives the reduct, so that the designated
+constraint's condition cannot be read in the old system at all (finding 59). Everything is in the
+definition: a run of the concatenation is the runs of the parts, and a longer prefix publishes at
+least as much. -/
+theorem XSatBy.of_runs_insert {Γ₁ Γ₂ Δ : XSystem S α ι}
+    (hold : XRunsFrom E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) [] (Γ₁ ++ Γ₂))
+    (hblock : XRunsFrom E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) Γ₁ Δ) :
+    XSatBy E R weak rc lv (Γ₁ ++ Δ ++ Γ₂) := by
+  have hassoc : (Γ₁ ++ Δ ++ Γ₂ : XSystem S α ι) = Γ₁ ++ (Δ ++ Γ₂) := List.append_assoc Γ₁ Δ Γ₂
+  rw [hassoc] at hold hblock
+  rw [XRunsFrom_append] at hold
+  rw [XSatBy, hassoc, XRunsFrom_append, XRunsFrom_append]
+  refine ⟨hold.1, by simpa using hblock, XRunsFrom.mono_pre ?_ (by simpa using hold.2)⟩
+  simp only [List.nil_append, xPars_append]
+  exact Set.subset_union_left
+
 /-- **A block whose items all hold at the prefix it starts from runs.** Reading an item further
 along only offers more parameters, so nothing has to be said about what the block itself publishes —
 unlike `XRunsFrom.ok_of_mem_of_noPars`, which goes the other way. -/
