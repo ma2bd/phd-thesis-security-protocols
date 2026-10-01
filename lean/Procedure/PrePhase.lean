@@ -176,6 +176,32 @@ theorem not_mem_binders_of_bound {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S �
 
 end WellFormed
 
+section Restrict
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The third conclusion of Corollaries 4.25 to 4.27, its first half**: a constraint is derivable
+from the rules whose recipes need at most `ar(X)` parameters. With the corollary's *second*
+conclusion — which bounds `ar(X)` by `k'` for every variable the run leaves unresolved — this is the
+thesis' `Xλ' ⊢_{(Φ₁σ')λ'} tλ'` but for the exclusion of the rule the step published. -/
+theorem exists_xDed_restricted {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotStratSys Λ)
+    (hrc : RcOk rc Λ) (hsat : XSatBy E R false rc lv Λ)
+    (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
+    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (hit : XItem.ded Y u ∈ Λ)
+    (hbound : dedLevel Λ (⟨υ, Y⟩ : Sigma α) ≤ k) :
+    ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
+      Val.isubst lv w = Val.isubst lv u ∧
+      XDed {q : XFact S α ι | q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k} N w := by
+  obtain ⟨N, w, hN, hw, hded⟩ := exists_syn_strat_of_sat hstrat hrc hsat hit
+  refine ⟨N, w, hN, hw, xDed_restrict_maxpar k hded ?_⟩
+  -- the recipe as written needs no more parameters than its instance, which the arity bounds
+  refine le_trans (maxpar_le_maxpar_subst hrc N) ?_
+  rw [hN]
+  exact le_trans (hlevels ⟨υ, Y⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)) hbound
+
+end Restrict
+
 section Shape
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι]
