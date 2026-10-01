@@ -1382,6 +1382,50 @@ section Offered
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
+/-- **The occurs-check a `Context` step spends.** The recipe the step offers is the decomposition's
+public context over the matched rules' recipes, the fresh second-order variables and closed terms,
+and each variable's image sits *strictly inside* the recipe the step replaces: at a hole holding one
+of the matched terms because that hole's recipe is one of the replaced context's own, and at a
+variable hole because what the step gives the fresh variable there is the public sub-context
+Lemma 4.6 left at that hole — a proper sub-context of the replaced one. Read through
+`not_mem_subterms_and_subset_of_isProperSubterm` this is both of Lemma 4.18's comparisons. -/
+theorem isProperSubterm_rc_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {rp rp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {rcp rc' : Subst S α α}
+    {cf : (q : Sigma (Hole S α)) → Term S α q.1}
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rp' q.1 q.2 = rp q.1 q.2)
+    (hYfresh : ∀ q ∈ d.ys ++ d.zs, rp q.1 q.2 = Term.var (Ys q))
+    (hzcl : ∀ q ∈ d.zs, (rp' q.1 q.2).varFinset = ∅)
+    (hls : ∀ q ∈ d.ls, ∃ w : α q.1,
+      (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧ rp q.1 q.2 = rcp q.1 w)
+    (hys : ∀ q ∈ d.ys, rc' q.1 (Ys q) = ((cf q).subst rcp).subst rc')
+    (hcf : ∀ q ∈ d.ys, IsProperSubterm (cf q) (Term.app f hf Cs)) :
+    ∀ p ∈ (d.ctx.subst rp').varFinset,
+      IsProperSubterm (rc' p.1 p.2) (((Term.app f hf Cs).subst rcp).subst rc') := by
+  intro p hp
+  obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
+  rcases List.mem_append.mp (d.mem_pars_of_holeIn hq) with h | h
+  · rcases List.mem_append.mp h with h | h
+    · -- a hole holding one of the matched terms: its recipe is one of the replaced context's own
+      obtain ⟨w, hw, hrp⟩ := hls q h
+      rw [hsame q (List.mem_append_left _ h), hrp] at hpq
+      refine IsProperSubterm.of_subOrSelf
+        (subOrSelf_of_mem_subterms (mem_subterms_of_mem_varFinset hpq)) ?_
+      have h1 : IsProperSubterm ((Term.var w : Term S α q.1).subst rcp)
+          ((Term.app f hf Cs).subst rcp) :=
+        (isProperSubterm_var_of_mem_varFinset (p := (⟨q.1, w⟩ : Sigma α)) hw).subst rcp
+      rw [Term.subst_var] at h1
+      exact h1.subst rc'
+    · -- a variable hole: the step's recipe there is a proper sub-context of the replaced one
+      rw [hsame q (List.mem_append_right _ h), hYfresh q (List.mem_append_left _ h),
+        Term.varFinset_var, Finset.mem_singleton] at hpq
+      subst hpq
+      rw [hys q h]
+      exact ((hcf q h).subst rcp).subst rc'
+  · rw [hzcl q h] at hpq
+    exact absurd hpq (Finset.notMem_empty p)
+
 /-- **What `Context-1` offers at the hole derives the reduct from the facts the step leaves.** The
 offered recipe is the recipe of the rule the step adds and the reduct is that rule's own right-hand
 side, so the derivation is the single fact the block inserts — under *any* assignment of recipes and
