@@ -2360,12 +2360,35 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    leaving it alone — none of them adds or removes a rule, which is a two-line `countP` computation
    per rule once the substitutions are seen through.
 
-   What remains is to run the phase on `XPrioStep` rather than `XStep`: `XStdStar`'s `hrun` and the
-   dispatch's "not pre-resolved ⟹ a step applies" both have to be read for the four rules, and
-   saturation then delivers property (a) alongside pre-resolvedness. `comp_discard` — the rule's own
-   completeness lemma, with the assignment it builds — has been proved since the `Discard` stretch,
-   so the step itself is available; what the phase needs of it is the same three solution-side
-   conditions the other rules now carry.
+   **And the phase now runs the four rules** (`XPrioResolved`, `exists_prio_step_of_not_prioResolved`,
+   `exists_prioResolved`): saturation for them is pre-resolvedness *and* property (a), the dispatch
+   picks a pre-resolution rule where the system is not pre-resolved and `Discard` where a published
+   rule asks for a variable, and the run carries the invariant, the solution, the quadruples'
+   emptiness and **both** readings of the measure at once — `≥_c` and the first component. Three
+   pieces went into it:
+
+   * `exists_discard_data`, which is the thesis' property-(a) argument: from a rule `M₀ ⊩ x₀` whose
+     value is a bare variable, Proposition 4.19 hands over a constraint with `X ⪯ M₀` and
+     well-formedness hands over one *in the prefix*, which is what `Discard`'s positional legality
+     needs — and they are the same constraint because a **pre-resolved** system has at most one
+     constraint covering a variable. Without pre-resolvedness the two readings could pick different
+     constraints and the data would not assemble, which is why the dispatch reaches for `Discard`
+     only after the pre-resolution rules are exhausted;
+   * `XPhaseOk.discard`, the invariant across a `Discard` step: the levels do not move
+     (`dedLevel_forall₂` gives an equality, not just `XLevelsOk`'s inequality), no value appears, and
+     the equation it records binds nothing, so avoidance is free; the new assignment's two facts are
+     the ones `comp_discard` had been computing and discarding, now returned;
+   * `prioMeas` and `wellFounded_prioMeas` for the induction.
+
+   What remains is to read **`XStdStar`** for the four rules — its `hrun` is an `XPreStar`, and the
+   phase now produces an `XPrioStar`. `XPrioStep`/`XPrioStar` would move to `Procedure/Standard.lean`
+   (everything their constructors need is already in scope there), and then the run-level lemmas
+   `xSysWF_of_preStar`, `xStrat_of_preStar`, `xTotStratSys_of_preStar`, `xTotStratBut_of_preStar`,
+   `xTotStratEqnsBut_of_preStar` and `exists_xPrec_xVnps_of_preStar` each need their `Discard` case —
+   one new case per induction, with the per-rule lemmas (`xSysWF.discard`, `XStrat.discard`,
+   `xTotStratSys_discard`, `xTotStratEqns_discard`) already proved. Lemma 4.24 for `Discard` is the
+   one that has no per-rule form yet, and it should be short: the rule touches no constraint, so
+   `vnps` and the levels are unchanged.
 
 ## Plan for the rest, and what the encoding should let us cut
 
