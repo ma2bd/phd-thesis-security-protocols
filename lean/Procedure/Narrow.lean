@@ -797,7 +797,7 @@ at the redex, the assignment survives it and the measure drops. `hfresh` is §4.
 convention and `hsep` the separation of the kinds of variable that `Fail` and `Project` also ask
 for; everything else is the invariants and the redex itself. -/
 theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i₀ : ι) {f : S.Op}
-    {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {w : Val S α ι (S.resSort f)}
+    {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {υ₀ : S.Srt} {w : Val S α ι υ₀}
     (hsub : SubtermProperty R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
@@ -810,7 +810,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     (hnps : XNpsOk Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
-    (hit : it ∈ Γ) (hq : (⟨S.resSort f, w⟩ : (τ : S.Srt) × Val S α ι τ) ∈ XItem.measVals it)
+    (hit : it ∈ Γ) (hq : (⟨υ₀, w⟩ : (τ : S.Srt) × Val S α ι τ) ∈ XItem.measVals it)
     (hoccur : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ (w i₀).subterms)
     (hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀))
     (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)) :

@@ -45,6 +45,103 @@ theorem XStdStar.trans {Γ Δ Θ : XSystem S α ι} (h : XStdStar R Γ Δ) (h' :
 
 end Standard
 
+/-! ## `lem:comp_prio`'s third case, dispatched on the minimal term
+
+The case picks a term of the system whose instance still reduces and is **minimal** for the subterm
+order, and reads the rule off its shape: a non-variable term is a redex at the root and `Narrowing`
+fires there (`exists_narrowing_of_redex`); a variable that no constraint asks for may simply be
+normalised (`comp_norm_free_vars`); and a variable some constraint asks for is where the `Context`
+rules fire, which is the one branch this file takes as a hypothesis — finding 54 is its data chain.
+The dichotomy that makes the dispatch sound is `exists_mem_xSt_min_cases`: minimising the instance's
+size and *then* asking whether a non-variable term attains the minimum, so that in the variable
+branch no non-variable term of the system computes the same value. -/
+
+section Case3
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The third case of the progression lemma**: a system some of whose terms still reduce admits a
+main step, or a move of the assignment alone, that keeps the solution and lowers the measure. The
+`Context` branch is the hypothesis `hcontext`; `hfresh` is §4.1's renaming convention and `hsep` the
+separation of the kinds of variable. -/
+theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
+    (hsub : SubtermProperty R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hnps : XNpsOk Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hcontext : ∀ (τ₀ : S.Srt) (X₀ x₀ : α τ₀),
+      XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ → ¬ Normal R (lv τ₀ x₀ i₀) →
+      (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
+      (∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+        (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
+      ∃ (Δ : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        XMainStep R Γ Δ ∧ XSatBy E R false rc lv' Δ ∧
+          MeasLt R (measOf R rc lv' Δ) (measOf R rc lv Γ))
+    (hne : tMulti R lv Γ ≠ 0) :
+    ∃ (Δ : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      (Δ = Γ ∨ XMainStep R Γ Δ) ∧ XSatBy E R false rc lv' Δ ∧
+        MeasLt R (measOf R rc lv' Δ) (measOf R rc lv Γ) := by
+  classical
+  rcases exists_mem_xSt_min_cases i₀ hne with ⟨f, ws, hst, hred, hminw⟩ | hvar
+  · -- a non-variable term: `Narrowing` at the redex it carries
+    obtain ⟨q, hq, hoccur⟩ := Set.mem_iUnion₂.mp hst
+    obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (by simpa using hq)
+    have hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀) := by
+      intro i
+      refine hminw ⟨S.argSort f i, ws i⟩ ?_ ?_
+      · exact mem_xSt_of_mem_subterms hst (by
+          rw [Term.subterms_app]
+          exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩))
+      · change IsProperSubterm ((ws i).subst fun υ y => lv υ y i₀)
+          ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)
+        rw [Term.subst_app]
+        exact IsProperSubterm.direct rfl (fun j => (ws j).subst fun υ y => lv υ y i₀) i
+    obtain ⟨Δ, lv', hstep, hsat', hlt⟩ :=
+      exists_narrowing_of_redex i₀ hsub hRE hRvar hfresh hwf hstrat hres hrc hnps hlevel hsat
+        hsep hit hqit hoccur hargs hred
+    exact ⟨Δ, lv', Or.inr hstep, hsat', hlt⟩
+  obtain ⟨τ₀, x₀, hst, hnn, hminw, hsame⟩ := hvar
+  by_cases hded : ∃ X₀ : α τ₀, XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ
+  · -- a variable a constraint asks for: the `Context` rules
+    obtain ⟨X₀, hit⟩ := hded
+    obtain ⟨Δ, lv', hstep, hsat', hlt⟩ := hcontext τ₀ X₀ x₀ hit hnn hminw hsame
+    exact ⟨Δ, lv', Or.inr hstep, hsat', hlt⟩
+  · -- a variable no constraint asks for: normalise its value, the system not moving
+    have hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
+        (⟨τ₀, x₀⟩ : Sigma α) ∉ Val.vars t := by
+      intro υ X t hmem hc
+      obtain ⟨y, rfl⟩ := hres.varRhs _ hmem
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hc
+      have hy : (⟨τ₀, x₀⟩ : Sigma α) = ⟨υ, y⟩ := by simpa using hi
+      have hυ : υ = τ₀ := (congrArg Sigma.fst hy).symm
+      subst hυ
+      have hxy : y = x₀ := by simpa using hy.symm
+      subst hxy
+      exact hded ⟨X, hmem⟩
+    have hmem : ∃ it ∈ Γ, ∃ q ∈ XItem.measVals it, (⟨τ₀, x₀⟩ : Sigma α) ∈ Val.vars q.2 := by
+      obtain ⟨q, hq, hoccur⟩ := Set.mem_iUnion₂.mp hst
+      obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (by simpa using hq)
+      refine ⟨it, hit, q, hqit, Set.mem_iUnion.mpr ⟨i₀, ?_⟩⟩
+      refine Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hoccur ?_)
+      rw [Term.varFinset_var]
+      exact Finset.mem_singleton_self _
+    obtain ⟨lv', hsat', hlt⟩ :=
+      comp_norm_free_vars hRE hterm hstrat hnps hres hsat hfree hmem i₀ hnn
+    exact ⟨Γ, lv', Or.inl rfl, hsat', hlt⟩
+
+end Case3
+
 /-! ## Proposition 4.30, modulo the progression lemma -/
 
 section Complete
