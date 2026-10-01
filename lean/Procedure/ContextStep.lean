@@ -553,7 +553,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       intro i
       rw [hsubl i, huvσ]
       exact Relation.ReflTransGen.single (Step.rule σ hR)
-    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hmoved⟩ :=
+    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hstable, hmoved⟩ :=
       exists_xSatBy_context (Γf := Γ₁ ++ d.block₂ Ys rp ctx'
           ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (N := ctx'.subst rp) (uv := dsubstH (fun q => dsubst vv (cf q)) ctx')
@@ -813,7 +813,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       intro i hceq
       rw [hsubl i, congrFun (hlv₂m r hrvars) i] at hceq
       exact (hterm (S.resSort f)).irrefl (hceq ▸ Step.rule σ hR)
-    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hmoved⟩ :=
+    obtain ⟨rc₂, lv', hrc₂, hrun', hoff', hred', hrcsame, hstable, hmoved⟩ :=
       exists_xSatBy_context (Γf := Γ₁ ++ d.block₁ Ys rp rp' r ++
           (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (N := d.ctx.subst rp') (uv := fun _ => r) (pat := l) (tgt := r)

@@ -545,6 +545,12 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       (∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ Γ) →
         (⟨υ, c.sub.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc p.1 p.2).subterms →
           rc'' p.1 p.2 = rc p.1 p.2) ∧
+      (∀ (k : ℕ) (V : Set (Sigma α)),
+        (∀ p ∈ V, ∀ X : α p.1, XItem.ded X (fun _ => Term.var p.2) ∈ Γ →
+          (⟨p.1, X⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ ∧ dedLevel Γ (⟨p.1, X⟩ : Sigma α) ≤ k ∧
+            ∀ (ν : S.Srt) (M : Term S α ν) (u : Val S α ι ν), XRule Γf M u →
+              maxpar Γ M ≤ k → ∀ z ∈ Val.vars u, z ∈ V) →
+        ∀ p ∈ V, lv'' p.1 p.2 = lv₁ p.1 p.2) ∧
       ∃ j : ι, lv'' τ₀ x₀ j ≠ lv τ₀ x₀ j := by
   classical
   have hWd : (⟨υ, W⟩ : Sigma α) ∉ xDed Γ := fun hc =>
@@ -686,7 +692,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     · exact ⟨y, fun _ => Term.var y, fun X' hit' => absurd ⟨X', hit'⟩ hy⟩
   choose Xof wof hof using key
   -- the first-order problem, solved
-  obtain ⟨lv', hcon', hoff', hon', hred', -⟩ :=
+  obtain ⟨lv', hcon', hoff', hon', hred', hstable⟩ :=
     exists_lv_of_symb (lv := lv₁) (a := pat) (b := tgt) hwf hres
       hfresh hnorm₀ lv₁ (fun _ _ _ => Relation.ReflTransGen.refl) (fun _ _ => rfl) hkey₀
       (fun lv'' => xFacts rc' lv'' Γf) Xof wof wof
@@ -707,12 +713,30 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
   obtain ⟨rc₂, hrc₂off, -, hrcok₂, hsat₂⟩ :=
     exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γf) hwf hsat hRE hres
       hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p) hΓext
-  refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', fun p hps hpsub => ?_, ?_⟩
+  refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', fun p hps hpsub => ?_,
+    fun k V hV p hp => ?_, ?_⟩
   · -- away from what the system resolves and from the recipes the replaced one sits in, the
     -- assignment has not moved
     rw [hrc₂off p.1 p.2 hps]
     by_contra hc
     exact hpsub (hchange p hc)
+  · -- and where the frame below the cut is read it has not moved either: the constraints there
+    -- are untouched, and the rules their recipes reach stay below the cut
+    refine hstable V (fun q hq X hitX => ⟨rfl, fun z hz => ?_,
+      (hof q.1 q.2 X hitX).2.2.2.2.2.2.2 (hV q hq X hitX).1⟩) p hp
+    have hXeq : Xof q.1 q.2 = X := ((hof q.1 q.2 X hitX).1).symm
+    obtain ⟨r, hr, hzr, hsub⟩ := (hof q.1 q.2 X hitX).2.2.2.2.2.2.1 z hz
+    obtain ⟨M, u, hrule, hM, hu⟩ := exists_xRule_of_mem_xFacts (fun _ _ => rfl) hr
+    rw [Term.subst_id] at hM
+    rw [Val.isubst_dsubstVars] at hu
+    refine (hV q hq X hitX).2.2 r.1 M u hrule ?_ z ?_
+    · refine le_trans (maxpar_le_maxpar_subst hrc' M) (le_trans ?_ (hV q hq X hitX).2.1)
+      refine le_trans (maxpar_le_of_mem_subterms (q := ⟨r.1, M.subst rc'⟩) ?_)
+        (hlevel' _ (List.mem_map.mpr ⟨_, hitX, rfl⟩))
+      rw [← hM, ← hXeq]
+      exact hsub
+    · rw [hu]
+      exact hzr
   -- and the designated constraint's value *moved*: the hole held a redex where the reduct now
   -- stands, and a value that reduced to another and back would not have moved at all
   obtain ⟨j, hj⟩ := (hof τ₀ x₀ X₀ hX₀).2.2.2.2.2.1 rfl
