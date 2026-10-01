@@ -71,7 +71,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
       Normal R (w.2.subst fun υ y => lv υ y i₀)) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      XMainStep R Γ Δ ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
+      (XContext₂Step R Γ Δ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
         MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
   classical
   -- the designated constraint's position in the list
@@ -710,21 +710,31 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     refine ⟨xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
         ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ, rc₂, lv',
         ?_⟩
-    refine comp_context₂ hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
-      hunif hμ hsupp hxs hlegls hcovls (fun q hq hc => ?_) hYinj hxsnd hxsfresh hμimg
-      (fun q hq p hp => fun hc => hqfresh q hq p hp
-        (mem_xVars_of_mem_xIntro (xSolved_subset_xIntro _ hc)))
-      hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hstrict
-    rcases hc with hc | hc
-    · rcases hc with hc | hc
-      · exact hYnew q hq (Or.inl hc)
-      · obtain ⟨q', hq', hp'⟩ := hxs _ hc
-        rcases hp' with hp' | hp'
-        · exact hYnew q hq (Or.inl (mem_xVars_of_mem_xCovered (by
-            rw [xCovered_append]
-            exact Or.inl (hcovls q' hq' hp'))))
-        · exact hYnew q hq (Or.inr (Set.mem_biUnion (hlsp q' hq') hp'))
-    · exact hYnew q hq (Or.inr hc)
+    have hYnewf : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+          ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α)) := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · rcases hc with hc | hc
+        · exact hYnew q hq (Or.inl hc)
+        · obtain ⟨q', hq', hp'⟩ := hxs _ hc
+          rcases hp' with hp' | hp'
+          · exact hYnew q hq (Or.inl (mem_xVars_of_mem_xCovered (by
+              rw [xCovered_append]
+              exact Or.inl (hcovls q' hq' hp'))))
+          · exact hYnew q hq (Or.inr (Set.mem_biUnion (hlsp q' hq') hp'))
+      · exact hYnew q hq (Or.inr hc)
+    have hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset,
+        p ∉ xSolved (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+      fun q hq p hp hc => hqfresh q hq p hp
+        (mem_xVars_of_mem_xIntro (xSolved_subset_xIntro _ hc))
+    obtain ⟨-, hrcokf, hsatf, hltf⟩ :=
+      comp_context₂ hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
+        hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo
+        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hstrict
+    exact ⟨Or.inl (.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
+      hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars),
+      hrcokf, hsatf, hltf⟩
   · -- `Context-1`: the step adds the rule that derives the reduct
     have hΓsub : ∀ it ∈ Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂,
         it ∈ Γ₁ ++ d.block₁ Ys rp rp' r ++
@@ -988,23 +998,31 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     refine ⟨xSubstFo μ (Γ₁ ++ d.block₁ Ys rp rp' r ++
         (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ,
       rc₂, lv', ?_⟩
-    refine comp_context₁ hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
-      hunif hμ hsupp hxs hlegls hcovls (fun q hq hc => ?_) hYinj hxsnd hxsfresh hμimg
-      (fun q hq p hp => fun hc => hqfresh q hq p hp
-        (mem_xVars_of_mem_xIntro (xSolved_subset_xIntro _ hc)))
-      hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hrnorm hstrict
     -- the fresh variables avoid the unifier's support too, its variables being the system's or
     -- the holes' own
-    rcases hc with hc | hc
-    · rcases hc with hc | hc
-      · exact hYnew q hq (Or.inl hc)
-      · obtain ⟨q', hq', hp'⟩ := hxs _ hc
-        rcases hp' with hp' | hp'
-        · exact hYnew q hq (Or.inl (mem_xVars_of_mem_xCovered (by
-            rw [xCovered_append]
-            exact Or.inl (hcovls q' hq' hp'))))
-        · exact hYnew q hq (Or.inr (Set.mem_biUnion (hlsp q' hq') hp'))
-    · exact hYnew q hq (Or.inr hc)
+    have hYnewf : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+          ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α)) := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · rcases hc with hc | hc
+        · exact hYnew q hq (Or.inl hc)
+        · obtain ⟨q', hq', hp'⟩ := hxs _ hc
+          rcases hp' with hp' | hp'
+          · exact hYnew q hq (Or.inl (mem_xVars_of_mem_xCovered (by
+              rw [xCovered_append]
+              exact Or.inl (hcovls q' hq' hp'))))
+          · exact hYnew q hq (Or.inr (Set.mem_biUnion (hlsp q' hq') hp'))
+      · exact hYnew q hq (Or.inr hc)
+    have hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset,
+        p ∉ xSolved (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+      fun q hq p hp hc => hqfresh q hq p hp
+        (mem_xVars_of_mem_xIntro (xSolved_subset_xIntro _ hc))
+    obtain ⟨hstepf, hrcokf, hsatf, hltf⟩ :=
+      comp_context₁ hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
+        hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo
+        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hrnorm hstrict
+    exact ⟨Or.inr hstepf, hrcokf, hsatf, hltf⟩
 
 end Assemble
 

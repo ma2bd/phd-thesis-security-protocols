@@ -678,6 +678,53 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
       XMainStep R (Γ₁ ++ XItem.know M t :: Γ₂) (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
 
+/-- **The `Context-2` rule read as a relation of its own**, its premises bundled, for the same
+reason `XNarrowStep` is: a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without answering
+for the other five rules, and the invariant this one keeps is read off its data. `Context-2` is the
+half of §4.1's `Context` that adds **no** environment rule, so Proposition 4.28 survives it
+(`xTotStratSys_context₂`) and the phase it opens needs nothing of §4.3 that the other branches do
+not (finding 76). -/
+inductive XContext₂Step (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
+  | mk {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+      (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+      (ctx' : Term S (Hole S α) τ₀) (hpub' : PubTerm ctx')
+      (hinst' : ctx'.subst (fun _ m => m) = r)
+      (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+      (rcp : Subst S (Hole S α) α) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+      (Ys : (q : Sigma (Hole S α)) → α q.1)
+      (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+      (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+      {μ : Subst S α α} {xs : List (Sigma α)}
+      (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+        = Val.isubst (diag μ) (fun _ => q.2))
+      (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
+      (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+      (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+      (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+      (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+      (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+        (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+      (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂))
+      (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
+        q ∉ xSolved (Γ₁ ++ Γ₂))
+      (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
+      (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+      (hμvars : ∀ p ∈ xs, ∀ r ∈ (μ p.1 p.2).varFinset,
+        ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+      XContext₂Step R (Γ₁ ++ Γ₂)
+        (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+
+/-- **And it is a main step.** -/
+theorem XContext₂Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
+    (h : XContext₂Step R Γ Γ') : XMainStep R Γ Γ' := by
+  cases h with
+  | mk hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
+      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    exact .context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+
 /-- **The `Narrowing` rule read as a relation of its own**, its premises bundled. `XMainStep`'s
 constructor carries all of them, but a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without
 answering for the other five rules; so the statements that need the rule's data — the invariant it
