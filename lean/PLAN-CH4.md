@@ -2049,6 +2049,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `subst_eq_of_subst_eq` at the hole says the two readings of the context differ there, and the
    cycle `λx₀ ⟶* v ⟶* λ'x₀ = λx₀` is impossible.
 
+   **With that, case 3(b)'s `Context-1` branch is written end to end.** The chain runs: split the
+   system at the designated constraint; `exists_context_data`; the reused rules' legality at the
+   insertion point (`xRecipeOpen_of_pub_ctx`); `exists_hole_data` carrying "this hole's recipe is
+   one of the replaced context's own"; `exists_lv_match` for the matcher and `updSubst` for the
+   hole's value; `exists_unifier_context`; `exists_rc_fam` for the fresh second-order variables'
+   recipes, read off the holes' own sub-contexts; `exists_ctxHole`; `exists_xSatBy_context` with
+   Lemma 4.18's two comparisons off `isProperSubterm_rc_ctx`, the reduct derived by
+   `xDed_offered_context₁` and the rewrite step at the extended assignment; then the block's own two
+   conditions (`xItemOk_ded_hole` with the recipe shown unmoved — the occurs-check again, through
+   `isProperSubterm_rc_of_hole` and the new "where the step leaves the recipes alone" clause —
+   and `xItemOk_norm_hole`), `xSatBy_block₁`, and `comp_context₁`.
+
+   Two further weakenings came out of it: `exists_xSatBy_context` now asks the offered recipe's
+   derivation only of the assignments the step can reach (those agreeing with the old one at the
+   recipe's own variables, which the occurs-check supplies), and the solver's clause that the
+   recipes have not moved away from what the system resolves is returned rather than discarded.
+
+   What is left of case 3(b) is the **`Context-2` branch**, where the reduct is a public context over
+   the same holes. It runs the same chain with `N := ctx'[rcp]`, and the one tool it needs that the
+   `Context-1` branch did not is a *hole-context* reading of a derivation: `xDed_subst_of_pub` lifts
+   a derivation along a public term over *variables*, and here the context is over the
+   decomposition's holes, each hole's recipe deriving that hole's value — the matched rules' by
+   `.fact`, the variable holes' by the public sub-context Lemma 4.6 left there.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
