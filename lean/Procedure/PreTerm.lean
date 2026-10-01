@@ -157,19 +157,9 @@ theorem xValVars_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
     refine ⟨XItem.substSo ρ it, List.mem_map.mpr ⟨it, hit, rfl⟩, ?_⟩
     rwa [XItem.valVars_substSo]
 
-end Values
-
-section Project
-
-variable [Finite ι] [DecidableEq (Sigma α)]
-
 /-- The first-order variables the system's values mention and `σ` has not resolved: what `Project`
 consumes when its unifier moves something. -/
 def xUnsolvedFo (Γ : XSystem S α ι) : Set (Sigma α) := xValVars Γ \ xSolved Γ
-
-theorem xUnsolvedFo_finite (Γ : XSystem S α ι) : (xUnsolvedFo Γ).Finite :=
-  Set.Finite.subset (Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.valVars_finite it)
-    fun _ hp => hp.1
 
 /-- **`Project` consumes the variables its unifier moves.** They are variables the old values
 mention and `σ` had not resolved, the records resolve them, and the unifier's images avoid them — so
@@ -182,15 +172,11 @@ theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
       Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
-    (hxsfresh : ∀ p ∈ xs,
-      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
-    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪
-      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
-    (hne : xs ≠ []) :
-    (xUnsolvedFo (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
-        xRecordsFo xs μ)).ncard
-      < (xUnsolvedFo (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)).ncard := by
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) :
+    xUnsolvedFo (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ)
+      ⊆ xUnsolvedFo (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
   classical
   set Γ : XSystem S α ι :=
     Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ with hΓ
@@ -238,12 +224,56 @@ theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     exact ⟨mem_of_mem_xValVars_substFo hsupp
       (fun q hq r hr => hprob (hμvars q hq r hr)) hΔsub (fun q hq => hprob (hxs q hq)) hp.1,
       fun hc => hp.2 (hsolv hc)⟩
+  exact hmono
+
+end Values
+
+section Project
+
+variable [Finite ι] [DecidableEq (Sigma α)]
+
+theorem xUnsolvedFo_finite (Γ : XSystem S α ι) : (xUnsolvedFo Γ).Finite :=
+  Set.Finite.subset (Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.valVars_finite it)
+    fun _ hp => hp.1
+
+/-- **And strictly, when the unifier moves something**: the variable it moves was unresolved and is
+not any more. -/
+theorem xUnsolvedFo_project_lt {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hxsfresh : ∀ p ∈ xs,
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hne : xs ≠ []) :
+    (xUnsolvedFo (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ)).ncard
+      < (xUnsolvedFo (Γ₁ ++
+          XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)).ncard := by
+  have hmono := xUnsolvedFo_project hrule hsupp hxs hμvars
+  have hprob : Val.vars t ∪
+      Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)
+        ⊆ xValVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+    intro p hp
+    rcases hp with hp | hp
+    · rcases hrule with ⟨w, -, hit⟩ | hit
+      · exact Set.mem_biUnion hit hp
+      · exact Set.mem_biUnion hit hp
+    · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp
   obtain ⟨p₀, hp₀⟩ := List.exists_mem_of_ne_nil xs hne
-  have hp₀old : p₀ ∈ xUnsolvedFo Γ :=
+  have hp₀old : p₀ ∈ xUnsolvedFo (Γ₁ ++
+      XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
     ⟨hprob (hxs p₀ hp₀), fun hc => hxsfresh p₀ hp₀ (xSolved_subset_xIntro _ hc)⟩
-  have hp₀new : p₀ ∉ xUnsolvedFo (xSubstFo μ Δ ++ xRecordsFo xs μ) := fun hc =>
+  have hp₀new : p₀ ∉ xUnsolvedFo (xSubstFo μ
+      (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) := fun hc =>
     not_mem_xValVars_substFo hsupp hμimg hp₀ hc.1
-  exact Set.ncard_lt_ncard ⟨hmono, fun hc => hp₀new (hc hp₀old)⟩ (xUnsolvedFo_finite Γ)
+  exact Set.ncard_lt_ncard ⟨hmono, fun hc => hp₀new (hc hp₀old)⟩ (xUnsolvedFo_finite _)
 
 /-- **The unresolved set only shrinks** when the values do not grow and the records only
 accumulate: what `Coalesce` and `Imitate` need of the component they do not spend. -/
