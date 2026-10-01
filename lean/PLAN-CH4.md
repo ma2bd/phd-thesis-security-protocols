@@ -2402,6 +2402,61 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    theorem. Property (a) comes out of the phase rather than going in, which is what finding 68 was
    about.
 
+69. **The pair `(Φ₁μ, Ψ)` the thesis carries into the priority phase is load-bearing, and `Ψ` is
+   the half the formalisation had hard-coded.** `lem:comp_prio` states each case's conclusion for a
+   *named* frame and a *named* set of equations: case 1 gives `Rfun*(λ₁, Φ^S, Ψ, t) = ∅` for
+   `t ∈ sst(t₀)`, cases 3(b) and 3(c) give `Rfun*(λ₁, Φ₁μ, Ψ, t₀) = ∅` with "`Φ₁μ` et `Ψ` sont
+   totalement stratifiés et contenus dans `Σ₁`". In every case `Ψ` is the **old** equations, not the
+   system's; the equation the step itself records is deliberately left out.
+
+   The reason is sharp, and it is the thing that blocks the naive reading. The equation a `Relate`
+   step records is `X₀ ≐ M₀`, and `XTotStratEqn` asks every variable it does not bind to have its
+   constraint's arity *below* the parameters the two sides need — which for `X₀`, the constraint
+   variable the step just introduced, is false: `dedLevel X₀` is the largest level in the system and
+   `maxpar M₀` is at most that. So `XTotStratEqns` **fails immediately after `Relate`**, and
+   `xTotStratEqns_relate` is correspondingly stated only for the *pre-resolved end* of the run that
+   follows (`XTotStratEqnsBut` carries the excused equation in between). The same holds of the two
+   `Context` rules. Since `comp_coalesce` was asking for `XTotStratEqns Γ`, the pre-resolution phase
+   of `lem:comp_prio`'s first and third cases could not even be stated.
+
+   Where the hypothesis actually goes is one place: `exists_eqns_replace_recipe` feeds it to
+   `eq_rc_of_mem_eqn`, for the equations of the family `Ψ₀` that `exists_eqns_of_rSet_empty_on`
+   produces — and that family is a subset of whatever `rStar`'s `Ψ` argument is. So relativising the
+   **equations** exactly as the frame was already relativised (finding 64) is enough: the chain
+   `exists_eqns_of_rSet_empty_on` → `exists_eqns_replace_recipe` → `exists_xSatBy_eqns_coalesce` →
+   `comp_coalesce` → `exists_pre_step_of_same` → `exists_pre_step_of_not_preResolved` now takes a
+   `Ψ ⊆ Γ` with `∀ it ∈ Ψ, XItem.TotStratEqnOk Γ it`, and reads `hempty` at
+   `rStar Γ rc lv F Ψ`. The global instance passes `Ψ := Γ` and recovers what was there.
+
+   Note which way the strength goes: **fewer** equations means **more** missing quadruples
+   (`rStar_anti_eqns`), so `rStar Γ rc lv F Ψ = ∅` is *stronger* than `rSet Γ rc lv = ∅`. That is
+   why the emptiness can no longer be propagated along a step by the third component's inequality
+   (`rSet_eq_empty_of_rFun_le`), which is about the global `rSet`: each rule has to propagate the
+   relativised set itself, through `lem:rfun` (`rStar_subst_subset_of_eqns`) with `Ψ₀` the equations
+   the step records and `Ψ₁` the ones it carries. That is the remaining piece of
+   `lem:comp_prio` — and it is also what the thesis means by writing `Φ₁μ` and `Ψσ₂` rather than
+   `Φ₂` and `Ψ₂`.
+
+70. **The step the thesis never writes down: the first pre-resolution step after `Relate`.**
+   `cor:appl_relate` (Corollary 4.25) is stated for a run of **one or more** pre-resolution rules
+   — `XPrePlus` — and that is not an accident of the statement. Right after a `Relate` step the
+   system has exactly one value not pre-resolved, the value `t₀` the step published, so `sst(t₀)`
+   does **not** contain it and the class the phase runs in cannot cover the first step. What makes
+   the first step free is that only `Coalesce` reads the class, `Coalesce` needs two constraints on
+   one value, and `Relate` leaves exactly one constraint asking for `t₀` (`single_of_relate`, which
+   is property (a) again: `t₀` is no variable, so no constraint of the pre-resolved system already
+   asked for it). So the dispatch of `exists_dec_of_not_preResolved` can only return the
+   `Project`/`Imitate` shape, and that shape asks nothing of the quadruples
+   (`exists_pre_step_of_single`). From the second step on, Lemma 4.15(ii) has put everything
+   strictly below `t₀` and the class `sst(t₀)` carries the rest (`exists_preResolved_of_single`).
+
+   Getting that in place needed Lemma 4.15(ii) split into its two live cases
+   (`xNps_strict_imitate`, `xNps_strict_project`), because the strictness and the fact that the
+   solution absorbs the step's unifier (`compFo μ lv = lv`) have to hold of the **same** `μ`, and
+   that `μ` is only pinned once the step is in constructor form. A `project` step's `μ` is *not*
+   determined by the step — the rule requires it to unify, not to be most general — so no lemma
+   about `XStep` alone can produce the pair.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

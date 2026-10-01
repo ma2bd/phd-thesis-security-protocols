@@ -599,7 +599,7 @@ end Runs
 
 section AfterRelate
 
-variable [DecidableEq (Sigma α)] [Nonempty ι] {Γ' Δ : XSystem S α ι}
+variable [DecidableEq (Sigma α)] [Nonempty ι] {Γ Γ' Δ : XSystem S α ι}
 
 /-- **A pre-resolved system has nothing not pre-resolved**: the easy half of §4.3.1's remark, which
 needs no well-formedness — two constraints on the same variable would have their covered variables
@@ -652,21 +652,21 @@ theorem valsIn_xNps_insert {Δ : XSystem S α ι} {T : Set (XVal S α ι)}
     rw [xNps_eq_empty_of_preResolved hpre] at hmem'
     exact absurd hmem' (Set.notMem_empty _)
 
-variable [Kinds S]
-
-/-- **Corollary 4.25 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ⊩ t₀` of a
-pre-resolved system whose rules all have non-variable values, the pre-resolution rules that follow
-leave only *strict* subterms of `t₀`, instantiated, not pre-resolved. The first step is Lemma
-4.15(ii) — the system has exactly one term not pre-resolved, the one `Relate` published, and one
-constraint asking for it — and the rest is Lemma 4.15(i), a subterm of a strict subterm being a
-strict subterm. -/
-theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
-    (hwf : XSysWF (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+/-- **What a `Relate` step leaves**: exactly one value not pre-resolved — the one it published —
+with exactly one constraint asking for it, and the same environment rules as before. These are the
+three hypotheses Lemma 4.15(ii) reads, and `lem:comp_prio`'s property (a) is what makes the first
+two true: the published value is no variable, so no constraint of the pre-resolved system already
+asks for it. -/
+theorem single_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
+    (hdec : Γ = Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
     (hpre : XPreResolved Δ) (ht₀ : XRule Δ M₀ t₀)
     (hΦ : ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ), XRule Δ M u →
-      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
-    (hder : XPrePlus (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Γ') :
-    ∃ μ : Subst S α α, ValsInStrict (xNps Γ') (valImg μ {(⟨τ₀, t₀⟩ : XVal S α ι)}) := by
+      ∀ (i : ι) (y : α υ), u i ≠ Term.var y) :
+    (∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι)) ∧
+      (∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z) ∧
+      ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ), XRule Γ M u →
+        ∀ (i : ι) (y : α υ), u i ≠ Term.var y := by
+  subst hdec
   have hvar : ∀ (i : ι) (y : α τ₀), t₀ i ≠ Term.var y := hΦ _ M₀ t₀ ht₀
   -- the constraints of the system `Relate` produced are those of `Δ` and the new one
   have hcases : ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ),
@@ -754,6 +754,24 @@ theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S �
           · exact absurd heq (by simp)
           · rw [List.mem_singleton] at h2
             exact absurd h2 (by simp)
+  exact ⟨hsingle, hone, hΦ'⟩
+
+variable [Kinds S]
+
+/-- **Corollary 4.25 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ⊩ t₀` of a
+pre-resolved system whose rules all have non-variable values, the pre-resolution rules that follow
+leave only *strict* subterms of `t₀`, instantiated, not pre-resolved. The first step is Lemma
+4.15(ii) — the system has exactly one term not pre-resolved, the one `Relate` published, and one
+constraint asking for it — and the rest is Lemma 4.15(i), a subterm of a strict subterm being a
+strict subterm. -/
+theorem xNps_strict_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
+    (hwf : XSysWF (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+    (hpre : XPreResolved Δ) (ht₀ : XRule Δ M₀ t₀)
+    (hΦ : ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ), XRule Δ M u →
+      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
+    (hder : XPrePlus (Δ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Γ') :
+    ∃ μ : Subst S α α, ValsInStrict (xNps Γ') (valImg μ {(⟨τ₀, t₀⟩ : XVal S α ι)}) := by
+  obtain ⟨hsingle, hone, hΦ'⟩ := single_of_relate (X₀ := X₀) (M₀ := M₀) rfl hpre ht₀ hΦ
   -- the first step is Lemma 4.15(ii), the rest Lemma 4.15(i)
   induction hder with
   | single hstep => exact xNps_strict_of_single hwf hsingle hone hΦ' hstep

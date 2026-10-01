@@ -593,9 +593,10 @@ value, so `exists_eqns_of_rSet_empty` gives the subset; `XEqv.cut` carries it to
 step moved; and the subset is read the same under either assignment, its equations being totally
 stratified (`eq_rc_of_mem_eqn`). What comes out is exactly what `rFun_le_of_step'` asks of a step
 that moves the recipes. -/
-theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : α τ}
+theorem exists_eqns_replace_recipe {Γ Ψ : XSystem S α ι} {τ : S.Srt} {Xa Xb : α τ}
     {t : Val S α ι τ} {rc' : Subst S α α} {F : Set (XFact S α ι)}
-    (htot : XTotStratEqns Γ) (hrc : RcOk rc Γ) (hrc' : RcOk rc' Γ)
+    (hΨ : Ψ ⊆ Γ) (htot : ∀ it ∈ Ψ, XItem.TotStratEqnOk Γ it)
+    (hrc : RcOk rc Γ) (hrc' : RcOk rc' Γ)
     (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hvars : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
@@ -606,7 +607,7 @@ theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : 
     (hPclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
       (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
       P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
-    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Γ q.2 = ∅)
+    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Ψ q.2 = ∅)
     (hPt : P ⟨τ, Val.isubst lv t⟩)
     (hdeda : ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ Xa ∧
       Val.isubst lv w = Val.isubst lv t ∧ XDed F N w)
@@ -646,7 +647,8 @@ theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : 
     rw [max_eq_left hmaxle]
     exact maxpar_le_of_mem_subterms (hchange p hne)
   -- only its equations matter, and they are the system's own
-  refine ⟨Ψ₀.filter XItem.isEqn, fun Zs υ A B hmem => hsub (List.mem_filter.mp hmem).1, ?_, hmove⟩
+  refine ⟨Ψ₀.filter XItem.isEqn,
+    fun Zs υ A B hmem => hΨ (hsub (List.mem_filter.mp hmem).1), ?_, hmove⟩
   · -- every recipe the step moved is identified, the one equation it used being proved by them
     intro p
     have hAB' : XEqv (xSubstSo rc (Ψ₀.filter XItem.isEqn)) (rc τ Xa) (rc τ Xb) := by
@@ -661,8 +663,8 @@ theorem exists_eqns_replace_recipe {Γ : XSystem S α ι} {τ : S.Srt} {Xa Xb : 
       | eqn Zs A B =>
         refine eq_rc_of_mem_eqn (Ψ₀ := Ψ₀.filter XItem.isEqn) hrc hrc' hwf hmove
           (List.mem_filter.mpr ⟨hitΨ, hiteqn⟩) (htot _ (hsub hitΨ))
-          (havoid _ _ _ _ (hsub hitΨ)).1 (havoid _ _ _ _ (hsub hitΨ)).2
-          (hvars _ _ _ _ (hsub hitΨ)) ?_
+          (havoid _ _ _ _ (hΨ (hsub hitΨ))).1 (havoid _ _ _ _ (hΨ (hsub hitΨ))).2
+          (hvars _ _ _ _ (hΨ (hsub hitΨ))) ?_
         rw [XItem.recipeVars] at hq
         rcases hq with h | h
         · exact Finset.mem_union_left _ (Finset.mem_coe.mp h)
@@ -676,10 +678,11 @@ construction is the one of `exists_xSatBy_coalesce`; what is added is the family
 system already has that identifies the recipe the step moved with the one it kept, which is what the
 third component of the measure asks for — and in the case where the two recipes were equal already
 there is nothing to identify, the assignment not moving. -/
-theorem exists_xSatBy_eqns_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+theorem exists_xSatBy_eqns_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} {F : Set (XFact S α ι)}
     (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
-    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ) (htoteqn : XTotStratEqns Γ)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ) (hΨ : Ψ ⊆ Γ)
+    (htoteqn : ∀ it ∈ Ψ, XItem.TotStratEqnOk Γ it)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
@@ -690,7 +693,7 @@ theorem exists_xSatBy_eqns_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ
     (hPclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
       (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
       P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
-    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Γ q.2 = ∅)
+    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Ψ q.2 = ∅)
     (hPt : P ⟨τ, Val.isubst lv t⟩)
     (hdedF : ∀ Y : α τ, XItem.ded Y t ∈ Γ →
       ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ Y ∧
@@ -721,7 +724,7 @@ theorem exists_xSatBy_eqns_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ
   · obtain ⟨rc', hrcok', hsat', heq', heqv₁, hmaxpar, hchange, hclosed, havoid'⟩ :=
       exists_xSatBy_replace_recipe (Xa := X₂) (Xb := X₁) hwf hstrat hrc hitX₂ hitX₁ hmax hnot hsat
     obtain ⟨Ψ₀, hΨ₀, heqv, hmove⟩ :=
-      exists_eqns_replace_recipe (Xa := X₂) (Xb := X₁) htoteqn hrc hrcok' hwfrc hveqn
+      exists_eqns_replace_recipe (Xa := X₂) (Xb := X₁) hΨ htoteqn hrc hrcok' hwfrc hveqn
         (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
         hPclosed hempty hPt (hdedF X₂ hitX₂) (hdedF X₁ hitX₁) hmax heqv₁ hchange
     exact ⟨rc', Ψ₀, hrcok', hsat', heq', heqv, hmaxpar, hmove, hΨ₀,
@@ -729,7 +732,7 @@ theorem exists_xSatBy_eqns_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ
   · obtain ⟨rc', hrcok', hsat', heq', heqv₁, hmaxpar, hchange, hclosed, havoid'⟩ :=
       exists_xSatBy_replace_recipe (Xa := X₁) (Xb := X₂) hwf hstrat hrc hitX₁ hitX₂ hmax hnot hsat
     obtain ⟨Ψ₀, hΨ₀, heqv, hmove⟩ :=
-      exists_eqns_replace_recipe (Xa := X₁) (Xb := X₂) htoteqn hrc hrcok' hwfrc hveqn
+      exists_eqns_replace_recipe (Xa := X₁) (Xb := X₂) hΨ htoteqn hrc hrcok' hwfrc hveqn
         (fun Zs υ A B hit => ⟨havoid Zs υ A B hit, havoid' Zs υ A B hit (havoid Zs υ A B hit)⟩)
         hPclosed hempty hPt (hdedF X₁ hitX₁) (hdedF X₂ hitX₂) hmax heqv₁ hchange
     exact ⟨rc', Ψ₀, hrcok', hsat', heq'.symm, heqv, hmaxpar, hmove, hΨ₀,
@@ -830,12 +833,13 @@ applies, the assignment survives it, and the measure does not rise. Two of its h
 thesis' own and belong to the rule: the two constraints ask for the same value, and no quadruple is
 missing an equation — which is what `Relate` arranges and what the progression lemma will supply.
 The rest are the invariants a reachable system has. -/
-theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
-    {F : Set (XFact S α ι)}
+theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} {F : Set (XFact S α ι)}
     (hdec : Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
     (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
-    (htotsys : XTotStratSys Γ) (htoteqn : XTotStratEqns Γ)
+    (htotsys : XTotStratSys Γ) (hΨ : Ψ ⊆ Γ)
+    (htoteqn : ∀ it ∈ Ψ, XItem.TotStratEqnOk Γ it)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
@@ -846,7 +850,7 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
     (hPclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
       (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
       P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
-    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Γ q.2 = ∅)
+    (hempty : ∀ q : SVal S α ι, P q → rStar Γ rc lv F Ψ q.2 = ∅)
     (hPt : P ⟨τ, Val.isubst lv t⟩)
     (hdedF : ∀ Y : α τ, XItem.ded Y t ∈ Γ →
       ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ Y ∧
@@ -893,7 +897,7 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
       xPars_eq_of_par_none (it := (XItem.ded X₂ t : XItem S α ι)) rfl]
   refine ⟨.coalesce hne, ?_⟩
   obtain ⟨rc', Ψ₀, hrcok', hsat', heq', heqv, hmaxpar, hmove, hΨ₀, havoid'⟩ :=
-    exists_xSatBy_eqns_coalesce rfl hwf hstrat hrc htoteqn hwfrc hveqn havoid hPclosed
+    exists_xSatBy_eqns_coalesce rfl hwf hstrat hrc hΨ htoteqn hwfrc hveqn havoid hPclosed
       hempty hPt hdedF hsat
   -- the record the step keeps is absorbed by the assignment it leaves
   have hcompSo : compSo (oneSubst X₂ (Term.var X₁)) rc' = rc' := by
