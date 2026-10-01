@@ -1,4 +1,5 @@
 import Procedure.ContextStep
+import Procedure.PrePhase
 
 /-!
 # §4.4's conclusion: Proposition 4.30 by well-founded induction on `>_c`
@@ -242,5 +243,76 @@ theorem exists_resolved_of_phase {Inv : XSystem S α ι → Prop} (hsub : Subter
   exact ⟨Λ', rc₂, lv₂, hstd.trans hstd', hresΛ', hrcΛ', hsatΛ'⟩
 
 end Complete
+
+/-! ## `lem:comp_prio`, assembled from its two halves
+
+A phase is a main rule on a pre-resolved system and then the pre-resolution rules to the end, so the
+progression lemma is the main step (`exists_main_of_not_resolved`) followed by the run
+(`exists_preResolved_of_steps`). What the composition needs beyond the two is the transitivity of
+`>_c`, the main step being strict and the run only non-increasing — and the observation that a step
+which moves the assignment and not the system leaves the phase empty, the system being pre-resolved
+already. -/
+
+section Prio
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] {E R : Rules S α}
+  {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **One phase**, in exactly the shape `exists_resolved_of_phase` asks for. `Inv` is whatever the
+two halves ask of the system besides pre-resolvedness: the main step reads it, the run carries
+it. -/
+theorem exists_phase_of_main_of_step {Inv : XSystem S α ι → Prop}
+    (hmain : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι),
+      Inv Γ₀ → XPreResolved Γ₀ → RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ →
+      ¬ XResolved E R Γ₀ →
+      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ Inv Δ ∧ RcOk rc₁ Δ ∧ XSatBy E R false rc₁ lv₁ Δ ∧
+          MeasLt R (measOf R rc₁ lv₁ Δ) (measOf R rc₀ lv₀ Γ₀))
+    (hstep : ∀ (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι) (rc₀ : Subst S α α),
+      Inv Γ₀ → RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ → ¬ XPreResolved Γ₀ →
+      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α), XStep Γ₀ (some Δ) ∧ Inv Δ ∧ RcOk rc₁ Δ ∧
+        XSatBy E R false rc₁ lv₀ Δ ∧ MeasLe R (measOf R rc₁ lv₀ Δ) (measOf R rc₀ lv₀ Γ₀) ∧
+        rFun Δ rc₁ lv₀ ≤ rFun Γ₀ rc₀ lv₀)
+    (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι)
+    (hinv : Inv Γ₀) (hpre : XPreResolved Γ₀) (hrc : RcOk rc₀ Γ₀)
+    (hsat : XSatBy E R false rc₀ lv₀ Γ₀) (hnotres : ¬ XResolved E R Γ₀) :
+    ∃ (Λ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ₀ Λ ∧ Inv Λ ∧ XPreResolved Λ ∧ RcOk rc₁ Λ ∧ XSatBy E R false rc₁ lv₁ Λ ∧
+        MeasLt R (measOf R rc₁ lv₁ Λ) (measOf R rc₀ lv₀ Γ₀) := by
+  obtain ⟨Δ, rc₁, lv₁, hmove, hinvΔ, hrcΔ, hsatΔ, hltΔ⟩ :=
+    hmain rc₀ lv₀ Γ₀ hinv hpre hrc hsat hnotres
+  rcases hmove with rfl | hstepΔ
+  · -- the assignment moved and the system did not, so the phase is empty
+    exact ⟨Δ, rc₁, lv₁, .refl Δ, hinvΔ, hpre, hrcΔ, hsatΔ, hltΔ⟩
+  obtain ⟨Λ, rc₂, hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ, hleΛ, -⟩ :=
+    exists_preResolved_of_steps (fun Γ rc h₁ h₂ h₃ h₄ => hstep lv₁ Γ rc h₁ h₂ h₃ h₄)
+      Δ rc₁ hinvΔ hrcΔ hsatΔ
+  exact ⟨Λ, rc₂, lv₁, .phase (.refl Γ₀) hpre hstepΔ hrun hpreΛ, hinvΛ, hpreΛ, hrcΛ, hsatΛ,
+    MeasLe.trans_lt hleΛ hltΔ⟩
+
+/-- **Proposition 4.30 for derivations respecting the priorities, from the two steps**: a solution
+of a pre-resolved system is a solution of a resolved one a standard derivation reaches. -/
+theorem exists_resolved_of_main_of_step {Inv : XSystem S α ι → Prop} (hsub : SubtermProperty R)
+    (hmain : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι),
+      Inv Γ₀ → XPreResolved Γ₀ → RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ →
+      ¬ XResolved E R Γ₀ →
+      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α) (lv₁ : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        (Δ = Γ₀ ∨ XMainStep R Γ₀ Δ) ∧ Inv Δ ∧ RcOk rc₁ Δ ∧ XSatBy E R false rc₁ lv₁ Δ ∧
+          MeasLt R (measOf R rc₁ lv₁ Δ) (measOf R rc₀ lv₀ Γ₀))
+    (hstep : ∀ (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ₀ : XSystem S α ι) (rc₀ : Subst S α α),
+      Inv Γ₀ → RcOk rc₀ Γ₀ → XSatBy E R false rc₀ lv₀ Γ₀ → ¬ XPreResolved Γ₀ →
+      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α), XStep Γ₀ (some Δ) ∧ Inv Δ ∧ RcOk rc₁ Δ ∧
+        XSatBy E R false rc₁ lv₀ Δ ∧ MeasLe R (measOf R rc₁ lv₀ Δ) (measOf R rc₀ lv₀ Γ₀) ∧
+        rFun Δ rc₁ lv₀ ≤ rFun Γ₀ rc₀ lv₀)
+    {Γ : XSystem S α ι} (hinv : Inv Γ) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ :=
+  exists_resolved_of_phase hsub
+    (fun rc₀ lv₀ Γ₀ h₁ h₂ h₃ h₄ h₅ =>
+      exists_phase_of_main_of_step hmain hstep rc₀ lv₀ Γ₀ h₁ h₂ h₃ h₄ h₅)
+    hinv hpre hrc hsat
+
+end Prio
 
 end Procedure
