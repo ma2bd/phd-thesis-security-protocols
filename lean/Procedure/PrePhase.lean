@@ -471,16 +471,49 @@ end Shape
 
 section Below
 
-variable [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+variable {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **The bound travels along a step's `nps` transfer.** Lemma 4.15(i) says a pre-resolution step
-leaves not pre-resolved only *instances* of what was not pre-resolved before, so a bound on the old
-values bounds the new ones — the step's unifier costing nothing, the assignment absorbing it. -/
-theorem isProperSubterm_isubst_of_valsIn (i₀ : ι) {μ : Subst S α α} {τ₀ : S.Srt}
-    {w : Val S α ι τ₀} {T T' : Set (XVal S α ι)} (hlv : compFo μ lv = lv)
+/-- **The class of values the pre-resolution phase runs in**: closed under passing to a subterm,
+read at the one index the encoding reads values at. The thesis names two of these and never the
+notion — *every* value, when no quadruple anywhere is missing an equation, and `sst(t₀)`, the strict
+subterms of the value a `Relate` step fired at, when the quadruples are missing one only above it.
+Only `Coalesce` reads the class, and all it reads is that the arguments of a value in it are in it
+(finding 64). -/
+def SubClosed (i₀ : ι) (P : SVal S α ι → Prop) : Prop :=
+  ∀ (υ ν : S.Srt) (v : Val S α ι υ) (u : Val S α ι ν), SubOrSelf (u i₀) (v i₀) → P ⟨υ, v⟩ →
+    P ⟨ν, u⟩
+
+/-- **Every value is a class**, which is the one the progression lemma's second and third cases
+run in. -/
+theorem subClosed_true (i₀ : ι) : SubClosed i₀ (fun _ : SVal S α ι => True) :=
+  fun _ _ _ _ _ _ => trivial
+
+/-- **And the strict subterms of one value are a class**, which is the one its first case runs in:
+the thesis' `sst(t₀)`. -/
+theorem subClosed_properSubterm (i₀ : ι) {τ₀ : S.Srt} (w : Val S α ι τ₀) :
+    SubClosed i₀ fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (w i₀) :=
+  fun _ _ _ _ hsub hv => IsProperSubterm.of_subOrSelf hsub hv
+
+/-- **An argument of a value of the class is one too**, which is the form the dispatch of the three
+rules asks for it in. -/
+theorem SubClosed.arg {i₀ : ι} {P : SVal S α ι → Prop} (h : SubClosed i₀ P) :
+    ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
+      (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+      P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩ :=
+  fun υ _f hf us hP i =>
+    h υ _ _ _ (SubOrSelf.proper (IsProperSubterm.direct hf (fun k => us k i₀) i)) hP
+
+variable [Subsingleton ι]
+
+/-- **The class travels along a step's `nps` transfer.** Lemma 4.15(i) says a pre-resolution step
+leaves not pre-resolved only *instances* of what was not pre-resolved before, so a class the old
+values lie in holds of the new ones too — the step's unifier costing nothing, the assignment
+absorbing it. -/
+theorem SubClosed.valsIn {i₀ : ι} {P : SVal S α ι → Prop} (hP : SubClosed i₀ P)
+    {μ : Subst S α α} {T T' : Set (XVal S α ι)} (hlv : compFo μ lv = lv)
     (h : ValsIn T (valImg μ T'))
-    (hbound : ∀ q ∈ T', IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀)) :
-    ∀ q ∈ T, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀) := by
+    (hbound : ∀ q ∈ T', P ⟨q.1, Val.isubst lv q.2⟩) :
+    ∀ q ∈ T, P ⟨q.1, Val.isubst lv q.2⟩ := by
   intro q hq
   obtain ⟨t, ht, i', hmem⟩ := h q hq i₀
   obtain ⟨p, hp, rfl⟩ := ht
@@ -491,7 +524,7 @@ theorem isProperSubterm_isubst_of_valsIn (i₀ : ι) {μ : Subst S α α} {τ₀
     rw [isubst_diag, hlv]
   rw [show (Val.isubst (diag μ) p.2 i₀).subst (fun υ y => lv υ y i₀)
       = Val.isubst lv (Val.isubst (diag μ) p.2) i₀ from rfl, hval] at hsub
-  exact IsProperSubterm.of_subOrSelf hsub (hbound p hp)
+  exact hP p.1 q.1 _ _ hsub (hbound p hp)
 
 end Below
 
@@ -510,6 +543,23 @@ theorem rSet_eq_empty_of_rFun_le {Γ Δ : XSystem S α ι} {rc' : Subst S α α}
   rw [rFun_apply Δ hfin', rFun_apply Γ hfin, h] at hcard
   simp only [Set.ncard_empty, Nat.le_zero] at hcard
   exact (Set.ncard_eq_zero (hfin'.sets ⟨ν, u⟩)).mp hcard
+
+/-- **What the pre-resolution phase needs beyond the invariant**: no quadruple at a value of the
+class is missing an equation, and the class holds of every value the system leaves not pre-resolved.
+The thesis states the pair twice over — once trivially, where `Relate` has been run to exhaustion,
+and once for `sst(t₀)`, where the two conditions are `eq:rfun_zero_relate` and `cor:appl_relate`. -/
+structure XPreData (P : SVal S α ι → Prop) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : Prop where
+  /-- No quadruple at a value of the class is missing an equation. -/
+  empty : ∀ q : SVal S α ι, P q → rSet Γ rc lv q.2 = ∅
+  /-- And everything the system leaves not pre-resolved is in it. -/
+  nps : ∀ q ∈ xNps Γ, P ⟨q.1, Val.isubst lv q.2⟩
+
+/-- **Where no quadruple anywhere is missing an equation, the class is everything**: the form the
+progression lemma's second and third cases have. -/
+theorem xPreData_true {Γ : XSystem S α ι}
+    (h : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+    XPreData (fun _ => True) Γ rc lv := ⟨fun q _ => h q, fun _ _ => trivial⟩
 
 end BelowEmpty
 
@@ -800,69 +850,6 @@ theorem exists_pre_step_of_rSet_empty (i₀ : ι) {Γ : XSystem S α ι}
     (fun q _ => hempty q) (fun _ _ => trivial)
     (fun _ _ _ hit _ => exists_syn_strat_of_sat htot hrc hsat hit) hres
 
-/-- **And the form its first case has**: `Relate` leaves the quadruples missing an equation only
-*above* the value it fired at (`exists_relate_of_rSet_nonempty`'s last conclusion, the thesis'
-`eq:rfun_zero_relate`), and `cor:appl_relate` says the pre-resolution rules that follow fire only at
-values strictly below it. Being a proper subterm of that value is closed under taking an argument,
-which is all the dispatch asks of the property. -/
-theorem exists_pre_step_of_rSet_empty_below (i₀ : ι) {Γ : XSystem S α ι} {τ₀ : S.Srt}
-    {w : Val S α ι τ₀}
-    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (htoteqn : XTotStratEqns Γ)
-    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
-    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
-    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
-    (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) →
-      rSet Γ rc lv u = ∅)
-    (hnps : ∀ q ∈ xNps Γ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀))
-    (hres : ¬ XPreResolved Γ) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
-      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-      rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
-      (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
-      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
-      ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv :=
-  exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc havoid
-    (P := fun q => IsProperSubterm (q.2 i₀) (w i₀)) (F := xFactsStrat Γ)
-    (fun _ _ hf us h i => (IsProperSubterm.direct hf (fun k => us k i₀) i).trans h)
-    (fun q hq => hempty q.1 q.2 hq) hnps
-    (fun _ _ _ hit _ => exists_syn_strat_of_sat htot hrc hsat hit) hres
-
-/-- **And the two conditions of that first case propagate along the phase.** The thesis says it in
-two steps — the lemmas' `Rfun* ⊆ Rfun*` keeps the sets below `t₀` empty, and `cor:appl_relate` keeps
-the rules firing below `t₀` — and here both are read off the step: the third component's inequality
-is pointwise, so an empty set stays empty (`rSet_eq_empty_of_rFun_le`), and Lemma 4.15(i)'s transfer
-moves the bound (`isProperSubterm_isubst_of_valsIn`). So the whole pre-resolution phase of
-`lem:comp_prio`'s first case runs on this one statement. -/
-theorem exists_pre_step_below (i₀ : ι) {Γ : XSystem S α ι} {τ₀ : S.Srt} {w : Val S α ι τ₀}
-    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (htoteqn : XTotStratEqns Γ)
-    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
-    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
-    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
-    (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) →
-      rSet Γ rc lv u = ∅)
-    (hnps : ∀ q ∈ xNps Γ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀))
-    (hres : ¬ XPreResolved Γ) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
-      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-      rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
-      (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
-      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-        (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
-      (∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) → rSet Δ rc' lv u = ∅) ∧
-      ∀ q ∈ xNps Δ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀) := by
-  obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, ht, hwfrc', havoid'', μ, hvals, hlv⟩ :=
-    exists_pre_step_of_rSet_empty_below i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc
-      havoid hempty hnps hres
-  refine ⟨Δ, rc', hstep, hrc', hsat', hle, hr, ht, hwfrc', havoid'', fun ν u hu => ?_,
-    isProperSubterm_isubst_of_valsIn i₀ hlv hvals hnps⟩
-  exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Γ rc lv) (rFinite_all i₀ Δ rc' lv) hr
-    (hempty ν u hu)
-
 end Dispatch
 
 section Invariant
@@ -968,6 +955,35 @@ theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
     xValsOk_of_step h.vals (XTrans.pre (R := (∅ : Rules S α)) hstep), hlevels, havoids⟩
 
 end Invariant
+
+section PreData
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A pre-resolution step, with everything it has to carry.** This is the dispatch of the three
+lemmas read at the invariant and at the class: the step keeps the invariant (`XPhaseOk.step`), the
+quadruples at the class stay empty — the third component's inequality being pointwise
+(`rSet_eq_empty_of_rFun_le`) — and the class still holds of what the step leaves not pre-resolved
+(`SubClosed.valsIn`). The two readings the thesis uses are the two classes of `SubClosed`, so this
+one statement runs the pre-resolution phase of all three cases of `lem:comp_prio`. -/
+theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} (hP : SubClosed i₀ P)
+    {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hdata : XPreData P Γ rc lv) (hres : ¬ XPreResolved Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ XPhaseOk Δ rc' ∧ RcOk rc' Δ ∧
+      XSatBy E R false rc' lv Δ ∧ XPreData P Δ rc' lv ∧
+      MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧ rFun Δ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) := by
+  obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, ht, hlevels, havoids, μ, hvals, hlv⟩ :=
+    exists_pre_step_of_not_preResolved i₀ hinv.wf hinv.strat hinv.tot hinv.toteqn hrc hsat
+      hinv.sep hinv.levels hinv.avoids (P := P) (F := xFactsStrat Γ) hP.arg hdata.empty hdata.nps
+      (fun _ _ _ hit _ => exists_syn_strat_of_sat hinv.tot hrc hsat hit) hres
+  exact ⟨Δ, rc', hstep, hinv.step hstep hlevels havoids, hrc', hsat',
+    ⟨fun q hq => rSet_eq_empty_of_rFun_le (rFinite_all i₀ Γ rc lv) (rFinite_all i₀ Δ rc' lv) hr
+      (hdata.empty q hq), hP.valsIn hlv hvals hdata.nps⟩, hle, hr, ht⟩
+
+end PreData
 
 section PrioStep
 
@@ -1096,29 +1112,28 @@ theorem exists_prioResolved (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α 
 
 /-- **The `Discard` phase**: from a pre-resolved satisfied system, a run of `Discard` steps to one
 where no published rule asks for a bare variable — `lem:comp_prio`'s property (a) — keeping the
-solution, the invariant, the quadruples' emptiness and the measure in both its readings. The
-induction is on the number of environment rules, §4.1.3's own line for the rule, and
-pre-resolvedness survives (`xPreResolved_discard`), so the phase this follows is not undone. -/
-theorem exists_discarded (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
-    (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
-    (hsat : XSatBy E R false rc lv Γ) (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+solution, the invariant, the class and the measure in both its readings. The induction is on the
+number of environment rules, §4.1.3's own line for the rule, and pre-resolvedness survives
+(`xPreResolved_discard`), so the phase this follows is not undone — which is also why the class
+costs nothing here: a pre-resolved system leaves nothing not pre-resolved. -/
+theorem exists_discarded_of_preData (i₀ : ι) {P : SVal S α ι → Prop} (Γ : XSystem S α ι)
+    (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hdata : XPreData P Γ rc lv) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
-      XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
-      (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
+      XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreData P Λ rc' lv ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
   refine (InvImage.wf (xKnowSize (S := S) (α := α) (ι := ι)) wellFounded_lt).induction
     (C := fun Θ => ∀ rc₀ : Subst S α α, XPhaseOk Θ rc₀ → XPreResolved Θ → RcOk rc₀ Θ →
-      XSatBy E R false rc₀ lv Θ → (∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) →
+      XSatBy E R false rc₀ lv Θ → XPreData P Θ rc₀ lv →
       ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Θ Λ ∧ XPrioResolved Λ ∧
-        XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
-        (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
+        XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreData P Λ rc' lv ∧
         MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧ rFun Λ rc' lv ≤ rFun Θ rc₀ lv ∧
         MultiLe R (tMulti R lv Λ) (tMulti R lv Θ))
-    Γ ?_ rc hinv hpre hrc hsat hempty
-  intro Θ ih rc₀ hinvΘ hpreΘ hrcΘ hsatΘ hemptyΘ
+    Γ ?_ rc hinv hpre hrc hsat hdata
+  intro Θ ih rc₀ hinvΘ hpreΘ hrcΘ hsatΘ hdataΘ
   by_cases hres : XPrioResolved Θ
-  · exact ⟨Θ, rc₀, .refl Θ, hres, hinvΘ, hrcΘ, hsatΘ, hemptyΘ, MeasLe.refl _, le_refl _,
+  · exact ⟨Θ, rc₀, .refl Θ, hres, hinvΘ, hrcΘ, hsatΘ, hdataΘ, MeasLe.refl _, le_refl _,
       MultiLe.refl⟩
   -- a published rule asks for a variable, so `Discard` reads it
   obtain ⟨τ₀, M₀, t₀, hit, x₀, rfl⟩ :
@@ -1129,13 +1144,29 @@ theorem exists_discarded (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
   obtain ⟨Γ₁, Γ₂, hdec⟩ := List.append_of_mem hit
   obtain ⟨Δ, rc₁, hstep, hinvΔ, hrcΔ, hsatΔ, hleΔ, hrΔ, htΔ⟩ :=
     exists_prio_step_discard i₀ hdec hinvΘ hpreΘ hrcΘ hsatΘ
-  have hemptyΔ : ∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅ := fun q =>
-    rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv) (rFinite_all i₀ Δ rc₁ lv) hrΔ (hemptyΘ q)
-  obtain ⟨Λ, rc₂, hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hemptyΛ, hleΛ, hrΛ, htΛ⟩ :=
-    ih Δ (xKnowSize_of_xDiscardStep hstep) rc₁ hinvΔ (xPreResolved_discard hstep hpreΘ) hrcΔ
-      hsatΔ hemptyΔ
-  exact ⟨Λ, rc₂, XDiscardStar.head hstep hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hemptyΛ,
+  have hpreΔ : XPreResolved Δ := xPreResolved_discard hstep hpreΘ
+  have hdataΔ : XPreData P Δ rc₁ lv := by
+    refine ⟨fun q hq => rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv)
+      (rFinite_all i₀ Δ rc₁ lv) hrΔ (hdataΘ.empty q hq), fun q hq => ?_⟩
+    rw [xNps_eq_empty_of_preResolved hpreΔ] at hq
+    exact absurd hq (Set.notMem_empty _)
+  obtain ⟨Λ, rc₂, hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hdataΛ, hleΛ, hrΛ, htΛ⟩ :=
+    ih Δ (xKnowSize_of_xDiscardStep hstep) rc₁ hinvΔ hpreΔ hrcΔ hsatΔ hdataΔ
+  exact ⟨Λ, rc₂, XDiscardStar.head hstep hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hdataΛ,
     MeasLe.trans hleΛ hleΔ, le_trans hrΛ hrΔ, MultiLe.trans htΛ htΔ⟩
+
+/-- **And its form where no quadruple anywhere is missing an equation.** -/
+theorem exists_discarded (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
+      XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  obtain ⟨Λ, rc', hrun, hresΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hle, hr, ht⟩ :=
+    exists_discarded_of_preData i₀ Γ rc hinv hpre hrc hsat (xPreData_true hempty)
+  exact ⟨Λ, rc', hrun, hresΛ, hokΛ, hrcΛ, hsatΛ, fun q => hdataΛ.empty q trivial, hle, hr, ht⟩
 
 end PrioResolved
 
@@ -1145,37 +1176,62 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] {E R : Ru
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **The pre-resolution phase.** From a step for every system that is not pre-resolved — the
-dispatch of the three lemmas — a run to a pre-resolved system, with a solution and the measure not
-raised. The assignment of values does not move: none of the three rules touches it. -/
+dispatch of the three lemmas — a run to a pre-resolved system, with a solution and neither reading
+of the measure raised. The assignment of values does not move: none of the three rules touches
+it. -/
 theorem exists_preResolved_of_steps {Inv : XSystem S α ι → Subst S α α → Prop}
     (hstep : ∀ (Γ : XSystem S α ι) (rc : Subst S α α), Inv Γ rc → RcOk rc Γ →
       XSatBy E R false rc lv Γ → ¬ XPreResolved Γ →
       ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Inv Δ rc' ∧ RcOk rc' Δ ∧
         XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
-        rFun Δ rc' lv ≤ rFun Γ rc lv)
+        rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ))
     (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : Inv Γ rc) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ Inv Λ rc' ∧
       RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
-      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv := by
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
   refine wellFounded_preMeas.induction
     (C := fun Θ => ∀ rc₀ : Subst S α α, Inv Θ rc₀ → RcOk rc₀ Θ → XSatBy E R false rc₀ lv Θ →
       ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ XPreResolved Λ ∧ Inv Λ rc' ∧
         RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
-        MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧ rFun Λ rc' lv ≤ rFun Θ rc₀ lv)
+        MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧ rFun Λ rc' lv ≤ rFun Θ rc₀ lv ∧
+        MultiLe R (tMulti R lv Λ) (tMulti R lv Θ))
     Γ ?_ rc hinv hrc hsat
   intro Θ ih rc₀ hinvΘ hrcΘ hsatΘ
   by_cases hpre : XPreResolved Θ
-  · exact ⟨Θ, rc₀, .refl Θ, hpre, hinvΘ, hrcΘ, hsatΘ, MeasLe.refl _, le_refl _⟩
-  obtain ⟨Δ, rc₁, hstepΔ, hinvΔ, hrcΔ, hsatΔ, hleΔ, hrΔ⟩ := hstep Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
-  obtain ⟨Λ, rc₂, hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ, hleΛ, hrΛ⟩ :=
+  · exact ⟨Θ, rc₀, .refl Θ, hpre, hinvΘ, hrcΘ, hsatΘ, MeasLe.refl _, le_refl _, MultiLe.refl⟩
+  obtain ⟨Δ, rc₁, hstepΔ, hinvΔ, hrcΔ, hsatΔ, hleΔ, hrΔ, htΔ⟩ :=
+    hstep Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
+  obtain ⟨Λ, rc₂, hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ, hleΛ, hrΛ, htΛ⟩ :=
     ih Δ (preMeas_lt_of_xStep hstepΔ) rc₁ hinvΔ hrcΔ hsatΔ
   exact ⟨Λ, rc₂, XPreStar.head hstepΔ hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ, MeasLe.trans hleΛ hleΔ,
-    le_trans hrΛ hrΔ⟩
+    le_trans hrΛ hrΔ, MultiLe.trans htΛ htΔ⟩
 
 /-- **The pre-resolution phase, with nothing left as a hypothesis but the solution**: a satisfied
-system with the invariant reaches a pre-resolved one by a run of the pre-resolution rules, keeping
-a solution, the invariant, and the measure. This is `lem:comp_prio`'s second half, discharged. -/
+system carrying the invariant and the class reaches a pre-resolved one by a run of the
+pre-resolution rules, keeping a solution, the invariant, the class, and the measure in both its
+readings. This is `lem:comp_prio`'s second half, discharged — and discharged for all three of its
+cases at once, the class being the only thing that separates them (finding 64). -/
+theorem exists_preResolved_of_preData [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    {P : SVal S α ι → Prop} (hP : SubClosed i₀ P) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hdata : XPreData P Γ rc lv) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ XPhaseOk Λ rc' ∧
+      RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreData P Λ rc' lv ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  obtain ⟨Λ, rc', hrun, hpreΛ, ⟨hokΛ, hdataΛ⟩, hrcΛ, hsatΛ, hle, hr, ht⟩ :=
+    exists_preResolved_of_steps (Inv := fun Θ rc₀ => XPhaseOk Θ rc₀ ∧ XPreData P Θ rc₀ lv)
+      (fun Θ rc₀ h hrcΘ hsatΘ hpre => by
+        obtain ⟨Δ, rc₁, hstepΔ, hokΔ, hrcΔ, hsatΔ, hdataΔ, hleΔ, hrΔ, htΔ⟩ :=
+          exists_pre_step_of_preData i₀ hP h.1 hrcΘ hsatΘ h.2 hpre
+        exact ⟨Δ, rc₁, hstepΔ, ⟨hokΔ, hdataΔ⟩, hrcΔ, hsatΔ, hleΔ, hrΔ, htΔ⟩)
+      Γ rc ⟨hinv, hdata⟩ hrc hsat
+  exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hle, hr, ht⟩
+
+/-- **And its form where no quadruple anywhere is missing an equation**, which is the shape the
+progression lemma's second and third cases hand it. -/
 theorem exists_preResolved [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
     (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
@@ -1183,76 +1239,10 @@ theorem exists_preResolved [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] 
       RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
-  -- the sets stay empty along the run, the third component's inequality being pointwise
-  have hstep : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α),
-      (XPhaseOk Θ rc₀ ∧ (∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) ∧
-        MultiLe R (tMulti R lv Θ) (tMulti R lv Γ)) → RcOk rc₀ Θ →
-      XSatBy E R false rc₀ lv Θ → ¬ XPreResolved Θ →
-      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α), XStep Θ (some Δ) ∧
-        (XPhaseOk Δ rc₁ ∧ (∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅) ∧
-          MultiLe R (tMulti R lv Δ) (tMulti R lv Γ)) ∧ RcOk rc₁ Δ ∧
-        XSatBy E R false rc₁ lv Δ ∧ MeasLe R (measOf R rc₁ lv Δ) (measOf R rc₀ lv Θ) ∧
-        rFun Δ rc₁ lv ≤ rFun Θ rc₀ lv := by
-    intro Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
-    obtain ⟨hokΘ, hemptyΘ, htΘ⟩ := hinvΘ
-    obtain ⟨Δ, rc₁, hstepΔ, hrc₁, hsat₁, hle, hr, ht, hlevels, havoids, -⟩ :=
-      exists_pre_step_of_rSet_empty i₀ hokΘ.wf hokΘ.strat hokΘ.tot hokΘ.toteqn hrcΘ hsatΘ
-        hokΘ.sep hokΘ.levels hokΘ.avoids hemptyΘ hpre
-    refine ⟨Δ, rc₁, hstepΔ, ⟨hokΘ.step hstepΔ hlevels havoids, fun q => ?_,
-      MultiLe.trans ht htΘ⟩, hrc₁, hsat₁, hle, hr⟩
-    exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv) (rFinite_all i₀ Δ rc₁ lv) hr
-      (hemptyΘ q)
-  obtain ⟨Λ, rc', hrun, hpreΛ, ⟨hokΛ, hemptyΛ, htΛ⟩, hrcΛ, hsatΛ, hle, hr⟩ :=
-    exists_preResolved_of_steps hstep Γ rc ⟨hinv, hempty, MultiLe.refl⟩ hrc hsat
-  exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hemptyΛ, hle, hr, htΛ⟩
-
-/-- **The phase, read on the first component alone.** This is the comparison a phase opened by
-`Narrowing` or by a `Context` rule needs: those steps drop the *first* component strictly, which the
-lexicographic order reads before all the others, so what the run after them has to promise is only
-that the first component does not rise — and that is what the three rules give **unconditionally**,
-no stratification and no measure bookkeeping (`tMulti_le_coalesce`, `tMulti_le_imitate`,
-`tMulti_le_project`).
-
-That is what gets the phase past finding 67: a `Context-1` step publishes a rule, and when the run
-resolves the constraint that rule was waiting on, the rule becomes totally stratified and joins the
-frame the *third* component is read over — so the third component may rise inside such a phase, and
-no reading of `≥_c` per step survives it. The first component does. -/
-theorem exists_preResolved_tMulti [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
-    (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ)
-    (hsat : XSatBy E R false rc lv Γ) (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ XPhaseOk Λ rc' ∧
-      RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
-      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
-  have hstep : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α),
-      (XPhaseOk Θ rc₀ ∧ ∀ q : SVal S α ι, rSet Θ rc₀ lv q.2 = ∅) → RcOk rc₀ Θ →
-      XSatBy E R false rc₀ lv Θ → ¬ XPreResolved Θ →
-      ∃ (Δ : XSystem S α ι) (rc₁ : Subst S α α), XStep Θ (some Δ) ∧
-        (XPhaseOk Δ rc₁ ∧ ∀ q : SVal S α ι, rSet Δ rc₁ lv q.2 = ∅) ∧ RcOk rc₁ Δ ∧
-        XSatBy E R false rc₁ lv Δ ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Θ) := by
-    intro Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
-    obtain ⟨hokΘ, hemptyΘ⟩ := hinvΘ
-    obtain ⟨Δ, rc₁, hstepΔ, hrc₁, hsat₁, -, hr, ht, hlevels, havoids, -⟩ :=
-      exists_pre_step_of_rSet_empty i₀ hokΘ.wf hokΘ.strat hokΘ.tot hokΘ.toteqn hrcΘ hsatΘ
-        hokΘ.sep hokΘ.levels hokΘ.avoids hemptyΘ hpre
-    refine ⟨Δ, rc₁, hstepΔ, ⟨hokΘ.step hstepΔ hlevels havoids, fun q => ?_⟩, hrc₁, hsat₁, ht⟩
-    exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Θ rc₀ lv) (rFinite_all i₀ Δ rc₁ lv) hr
-      (hemptyΘ q)
-  -- the induction is §4.1.3's again, only the comparison it carries is lighter
-  refine wellFounded_preMeas.induction
-    (C := fun Θ => ∀ rc₀ : Subst S α α, (XPhaseOk Θ rc₀ ∧ ∀ q : SVal S α ι,
-        rSet Θ rc₀ lv q.2 = ∅) → RcOk rc₀ Θ → XSatBy E R false rc₀ lv Θ →
-      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ XPreResolved Λ ∧ XPhaseOk Λ rc' ∧
-        RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
-        MultiLe R (tMulti R lv Λ) (tMulti R lv Θ))
-    Γ ?_ rc ⟨hinv, hempty⟩ hrc hsat
-  intro Θ ih rc₀ hinvΘ hrcΘ hsatΘ
-  by_cases hpre : XPreResolved Θ
-  · exact ⟨Θ, rc₀, .refl Θ, hpre, hinvΘ.1, hrcΘ, hsatΘ, hinvΘ.2, MultiLe.refl⟩
-  obtain ⟨Δ, rc₁, hstepΔ, hinvΔ, hrcΔ, hsatΔ, htΔ⟩ := hstep Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
-  obtain ⟨Λ, rc₂, hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hemptyΛ, htΛ⟩ :=
-    ih Δ (preMeas_lt_of_xStep hstepΔ) rc₁ hinvΔ hrcΔ hsatΔ
-  exact ⟨Λ, rc₂, XPreStar.head hstepΔ hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hemptyΛ,
-    MultiLe.trans htΛ htΔ⟩
+  obtain ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hle, hr, ht⟩ :=
+    exists_preResolved_of_preData i₀ (subClosed_true i₀) Γ rc hinv hrc hsat
+      (xPreData_true hempty)
+  exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, fun q => hdataΛ.empty q trivial, hle, hr, ht⟩
 
 end Phase
 
@@ -1264,11 +1254,28 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingl
 /-- **The priority phase of a standard derivation, as the thesis runs it**: the pre-resolution
 rules to saturation, and then `Discard` to exhaustion. What comes out is saturated for all four
 priority rules — pre-resolved *and* with no published rule asking for a bare variable, which is
-`lem:comp_prio`'s property (a) — with the solution, the invariant, the quadruples' emptiness and the
-measure in both its readings.
+`lem:comp_prio`'s property (a) — with the solution, the invariant, the class and the measure in both
+its readings.
 
 Running them in this order is what keeps Corollaries 4.25 to 4.27 applicable: they are stated for
 runs of the three, `Discard` removing a rule and so breaking the transfer they rest on. -/
+theorem exists_prioResolved_seq_of_preData (i₀ : ι) {P : SVal S α ι → Prop}
+    (hP : SubClosed i₀ P) (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOk Γ rc)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hdata : XPreData P Γ rc lv) :
+    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ XPreResolved Λ₁ ∧
+      XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
+      XSatBy E R false rc' lv Λ ∧ XPreData P Λ rc' lv ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
+      MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
+  obtain ⟨Λ₁, rc₁, hrun, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hle₁, hr₁, ht₁⟩ :=
+    exists_preResolved_of_preData i₀ hP Γ rc hinv hrc hsat hdata
+  obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂⟩ :=
+    exists_discarded_of_preData i₀ Λ₁ rc₁ hinv₁ hpre₁ hrc₁ hsat₁ hdata₁
+  exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
+    MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁⟩
+
+/-- **And its form where no quadruple anywhere is missing an equation**, which is what the
+progression lemma's second and third cases hand it. -/
 theorem exists_prioResolved_seq (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
     (hinv : XPhaseOk Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
@@ -1278,12 +1285,11 @@ theorem exists_prioResolved_seq (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S
       (∀ q : SVal S α ι, rSet Λ rc' lv q.2 = ∅) ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
-  obtain ⟨Λ₁, rc₁, hrun, hpre₁, hinv₁, hrc₁, hsat₁, hempty₁, hle₁, hr₁, ht₁⟩ :=
-    exists_preResolved i₀ Γ rc hinv hrc hsat hempty
-  obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hempty₂, hle₂, hr₂, ht₂⟩ :=
-    exists_discarded i₀ Λ₁ rc₁ hinv₁ hpre₁ hrc₁ hsat₁ hempty₁
-  exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hempty₂,
-    MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁⟩
+  obtain ⟨Λ₁, Λ, rc', hrun, hpre₁, hdisc, hres, hok, hrc', hsat', hdata, hle, hr, ht⟩ :=
+    exists_prioResolved_seq_of_preData i₀ (subClosed_true i₀) Γ rc hinv hrc hsat
+      (xPreData_true hempty)
+  exact ⟨Λ₁, Λ, rc', hrun, hpre₁, hdisc, hres, hok, hrc', hsat',
+    fun q => hdata.empty q trivial, hle, hr, ht⟩
 
 end Seq
 
