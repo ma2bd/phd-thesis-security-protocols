@@ -1920,6 +1920,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    stands only for the *derivation* — the added rule's recipe does mention the `Yᵢ`, and the
    assignment must be extended there — and not for the ranking, which never looks at them.
 
+   Both conditions are now proved of a block (`xRulesLegal_context₁`/`₂`, `xRuleOkOn_context₁`/`₂`,
+   off `xRule_block₁`/`₂`: the block publishes no parameter and `Context-1` adds exactly one rule),
+   and with them `exists_xSatBy_context` reads the derivations in the system the step builds without
+   ever asking that system to be well formed. The block's own two items are in too: the
+   normalisation conditions, because **what a proper decomposition's holes are matched to is
+   reduced** (`Decomp.normal_subst_of_mem_pars` — the context being proper the hole sits strictly
+   below its root, so its matched value is a proper subterm of the redex, hence inside one of the
+   arguments `exists_subctx_redex` chose depth-maximally to have reduced), which `exists_context_data`
+   now exports; and the fresh constraints, each with the hole's own public context for its recipe
+   (`xItemOk_ded_hole`, on `xDed_pub_ctx_of_xRules`: a public context over the system's own rules
+   derives under *any* assignment). The step's own reduction leaves both alone, a reduced value being
+   its own reduct (`isubst_eq_of_normal`) — which is the reason the matched subterms had to be known
+   reduced and not merely reducible. `xSatBy_block₁`/`₂` then glue the block's conditions to the old
+   items' through `XSatBy.of_runs_insert`.
+
+   What is left of the wiring is the *choice* of the two assignments the chain starts from, and it is
+   one statement each: the recipe assignment extended at the `Yᵢ` by the holes' contexts read over
+   the rules' recipes (`rc (Yᵢ) = (cᵢ[rcp]) rc`, legal at the insertion point because the matched
+   rules are, and invisible to the old system by `XSatBy.congr_rc`), and the value assignment
+   extended at the rewrite rule's own variables by the matcher (`lv₁ ν z = fun _ => σ ν z`, which is
+   what identifies `isubst lv₁ (fun _ => q.2)` with `(q.2)σ` and so lets both of the block's
+   conditions be read at it). With those two, `exists_context_data` → `exists_ctxHole` →
+   `exists_xSatBy_context` → `xSatBy_block₁` → `comp_context₁` is a chain of applications.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
