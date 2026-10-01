@@ -2380,15 +2380,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      the ones `comp_discard` had been computing and discarding, now returned;
    * `prioMeas` and `wellFounded_prioMeas` for the induction.
 
-   What remains is to read **`XStdStar`** for the four rules — its `hrun` is an `XPreStar`, and the
-   phase now produces an `XPrioStar`. `XPrioStep`/`XPrioStar` would move to `Procedure/Standard.lean`
-   (everything their constructors need is already in scope there), and then the run-level lemmas
-   `xSysWF_of_preStar`, `xStrat_of_preStar`, `xTotStratSys_of_preStar`, `xTotStratBut_of_preStar`,
-   `xTotStratEqnsBut_of_preStar` and `exists_xPrec_xVnps_of_preStar` each need their `Discard` case —
-   one new case per induction, with the per-rule lemmas (`xSysWF.discard`, `XStrat.discard`,
-   `xTotStratSys_discard`, `xTotStratEqns_discard`) already proved. Lemma 4.24 for `Discard` is the
-   one that has no per-rule form yet, and it should be short: the rule touches no constraint, so
-   `vnps` and the levels are unchanged.
+   **And `XStdStar` now reads a phase for the four rules**, in the order the thesis runs them: a
+   main rule, the pre-resolution rules to saturation, *then* `Discard` to exhaustion
+   (`XDiscardStep`, `XDiscardStar`, `exists_discarded`, `exists_prioResolved_seq`). Running them
+   sequentially rather than interleaved is what keeps Corollaries 4.25 to 4.27 usable: they are
+   stated for runs of the three, and `Discard` *removes* a rule, so `XRuleTo` — every rule of the
+   new system is an image of an old one, which those corollaries rest on — is exactly what fails
+   across it. Reading that off the thesis' own "on utilise successivement le lemme~\ref{lem:comp_coalesce}
+   … et enfin le lemme~\ref{lem:comp_discard}" saved the interleaved version's whole difficulty.
+
+   What the change cost: `XPreResolved` travels along the `Discard` run (`xPreResolved_discard`, on
+   `xPreResolved_insert` and a new `xPreResolved_remove` — the rule it reads and the equation it
+   leaves both cover nothing), and four run-level lemmas gained their `Discard` form
+   (`xSysWF_of_discardStar`, `xStrat_of_discardStar`, `xTotStratSys_of_discardStar`,
+   `xTotStratEqns_of_discardStar`, plus `exists_xMarked_of_discardStar` for the marking). The
+   `XPreStar` lemmas the corollaries use are untouched.
+
+   **So Proposition 4.30's priority half now rests on the main rule alone, on a system saturated for
+   all four priority rules** (`exists_resolved_of_main`): one main step carrying `XPhaseOk` and the
+   quadruples' emptiness and lowering the measure in either reading, and the phase after it is a
+   theorem. Property (a) comes out of the phase rather than going in, which is what finding 68 was
+   about.
 
 ## Plan for the rest, and what the encoding should let us cut
 
