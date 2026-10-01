@@ -364,6 +364,164 @@ theorem exists_symb_ctx_of_xDed {R : Rules S α} (hwf : XSysWF Γ) (hstrat : XSt
 
 end Uses
 
+/-! ## A derivation read as the thesis' public context over the rules
+
+`lem:comp_prio`'s third case names "un contexte public `C₀`, des règles `M₁ ⊩ t₁`, …, `Mₘ ⊩ tₘ`"
+with `X₀λ = C₀[M₁,…,Mₘ]λ` and `x₀λ = C₀[t₁,…,tₘ]λ`. That is this reading: the context is a public
+term whose *variables* stand for the rules — one fresh variable per use — with `rcp` giving each
+one's recipe and `vv` its value, which is the form `Procedure/Decomp.lean`'s
+`exists_decomp_of_rules_redex` takes. It differs from `exists_symb_ctx_of_xDed` exactly there: that
+one substitutes the rules into the context, this one keeps them at its leaves, which is what lets
+Lemma 4.6 cut a rewrite rule along the context.
+
+The variables are chosen fresh for whatever finite set the caller names — the avoid-set is
+quantified *inside* the statement, so that the arguments of an application can be given pairwise
+distinct variables, each fresh for what the others chose. -/
+
+section PubCtx
+
+variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+
+/-- **A derivation, read as a public context over fresh variables standing for the rules it
+uses.** The recipe side is the context filled with the rules' recipes *as written* and then read
+under `rc`, which is the form the `Context` rules' own recipes take. -/
+theorem exists_pub_ctx_of_xDed (hrc : RcOk rc Γ) :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
+      ∀ V : Set (Sigma α), V.Finite →
+        ∃ (C : Term S α τ) (rcp : Subst S α α) (vv : ∀ υ : S.Srt, α υ → Val S α ι υ),
+          PubTerm C ∧ (∀ p ∈ C.varFinset, p ∉ V) ∧ (C.subst rcp).subst rc = P ∧
+            Val.isubst lv (dsubst vv C) = v ∧
+            ∀ p ∈ C.varFinset, XRule Γ (rcp p.1 p.2) (vv p.1 p.2) := by
+  intro τ P v h
+  induction h with
+  | @fact τ' M t hmem =>
+    -- a fact: one fresh variable, carrying the rule it is
+    intro V hV
+    classical
+    obtain ⟨y, hy⟩ := exists_fresh_sigma hV τ'
+    obtain ⟨w, t', rfl, rfl, hit⟩ | ⟨M', t', rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    · refine ⟨Term.var y, updT Term.idSubst y (Term.var w), updSubst lv y t',
+        pubTerm_var y, ?_, by simp [hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)], by simp, ?_⟩
+      · intro p hp
+        rw [Term.varFinset_var, Finset.mem_singleton] at hp
+        exact hp ▸ hy
+      · intro p hp
+        rw [Term.varFinset_var, Finset.mem_singleton] at hp
+        subst hp
+        rw [updT_self, updSubst_self]
+        exact Or.inl ⟨w, rfl, hit⟩
+    · refine ⟨Term.var y, updT Term.idSubst y M', updSubst lv y t',
+        pubTerm_var y, ?_, by simp, by simp, ?_⟩
+      · intro p hp
+        rw [Term.varFinset_var, Finset.mem_singleton] at hp
+        exact hp ▸ hy
+      · intro p hp
+        rw [Term.varFinset_var, Finset.mem_singleton] at hp
+        subst hp
+        rw [updT_self, updSubst_self]
+        exact Or.inr hit
+  | @app τ' f hf hpub Ms ts hall ih =>
+    intro V hV
+    classical
+    -- the arguments' contexts, each fresh for the ones already chosen
+    have key : ∀ js : List (Fin (S.arity f)),
+        ∃ (Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (rcp : Subst S α α)
+          (vv : ∀ υ : S.Srt, α υ → Val S α ι υ),
+          ∀ i ∈ js, PubTerm (Cs i) ∧ (∀ p ∈ (Cs i).varFinset, p ∉ V) ∧
+            ((Cs i).subst rcp).subst rc = Ms i ∧ Val.isubst lv (dsubst vv (Cs i)) = ts i ∧
+            ∀ p ∈ (Cs i).varFinset, XRule Γ (rcp p.1 p.2) (vv p.1 p.2) := by
+      intro js
+      induction js with
+      | nil => exact ⟨fun i => Term.var (Classical.arbitrary _), Term.idSubst, lv, by simp⟩
+      | cons j rest ihrest =>
+        obtain ⟨Cs, rcp, vv, hCs⟩ := ihrest
+        have hfin : (V ∪ ⋃ i ∈ rest, (↑(Cs i).varFinset : Set (Sigma α))).Finite :=
+          hV.union (Set.Finite.biUnion rest.finite_toSet fun i _ => (Cs i).varFinset.finite_toSet)
+        obtain ⟨Cj, rcpj, vvj, hpubj, hfreshj, hrcpj, hvvj, hrulej⟩ := ih j _ hfin
+        refine ⟨Function.update Cs j Cj,
+          fun υ y => if (⟨υ, y⟩ : Sigma α) ∈ Cj.varFinset then rcpj υ y else rcp υ y,
+          fun υ y => if (⟨υ, y⟩ : Sigma α) ∈ Cj.varFinset then vvj υ y else vv υ y, ?_⟩
+        -- the merged assignments are the head's on its variables and the tail's off them
+        have hinR : ∀ p : Sigma α, p ∈ Cj.varFinset →
+            (if (⟨p.1, p.2⟩ : Sigma α) ∈ Cj.varFinset then rcpj p.1 p.2 else rcp p.1 p.2)
+              = rcpj p.1 p.2 := fun p hp => by simp [hp]
+        have hinV : ∀ p : Sigma α, p ∈ Cj.varFinset →
+            (if (⟨p.1, p.2⟩ : Sigma α) ∈ Cj.varFinset then vvj p.1 p.2 else vv p.1 p.2)
+              = vvj p.1 p.2 := fun p hp => by simp [hp]
+        have houtR : ∀ p : Sigma α, p ∉ Cj.varFinset →
+            (if (⟨p.1, p.2⟩ : Sigma α) ∈ Cj.varFinset then rcpj p.1 p.2 else rcp p.1 p.2)
+              = rcp p.1 p.2 := fun p hp => by simp [hp]
+        have houtV : ∀ p : Sigma α, p ∉ Cj.varFinset →
+            (if (⟨p.1, p.2⟩ : Sigma α) ∈ Cj.varFinset then vvj p.1 p.2 else vv p.1 p.2)
+              = vv p.1 p.2 := fun p hp => by simp [hp]
+        -- the head's clauses, at its own variables
+        have hhead : PubTerm Cj ∧ (∀ p ∈ Cj.varFinset, p ∉ V) ∧
+            ((Cj.subst fun υ y =>
+              if (⟨υ, y⟩ : Sigma α) ∈ Cj.varFinset then rcpj υ y else rcp υ y).subst rc) = Ms j ∧
+            Val.isubst lv (dsubst (fun υ y =>
+              if (⟨υ, y⟩ : Sigma α) ∈ Cj.varFinset then vvj υ y else vv υ y) Cj) = ts j ∧
+            ∀ p ∈ Cj.varFinset,
+              XRule Γ (if (⟨p.1, p.2⟩ : Sigma α) ∈ Cj.varFinset then rcpj p.1 p.2 else rcp p.1 p.2)
+                (if (⟨p.1, p.2⟩ : Sigma α) ∈ Cj.varFinset then vvj p.1 p.2 else vv p.1 p.2) := by
+          refine ⟨hpubj, fun p hp hc => hfreshj p hp (Set.mem_union_left _ hc), ?_, ?_, ?_⟩
+          · rw [← hrcpj]
+            exact congrArg _ (Term.subst_congr fun p hp => hinR p (Finset.mem_coe.mp hp))
+          · rw [← hvvj]
+            exact congrArg _ (funext fun i' =>
+              Term.subst_congr fun p hp => congrFun (hinV p (Finset.mem_coe.mp hp)) i')
+          · intro p hp
+            rw [hinR p hp, hinV p hp]
+            exact hrulej p hp
+        intro i hi
+        by_cases hij : i = j
+        · subst hij
+          rw [Function.update_self]
+          exact hhead
+        -- the tail: its variables miss the head's, so the merge leaves them alone
+        have hoff : ∀ p ∈ (Cs i).varFinset, p ∉ Cj.varFinset := by
+          intro p hp hc
+          exact hfreshj p hc (Set.mem_union_right _
+            (Set.mem_biUnion ((List.mem_cons.mp hi).resolve_left hij) (Finset.mem_coe.mpr hp)))
+        obtain ⟨hpubi, hfreshi, hrcpi, hvvi, hrulei⟩ :=
+          hCs i ((List.mem_cons.mp hi).resolve_left hij)
+        rw [Function.update_of_ne hij]
+        refine ⟨hpubi, hfreshi, ?_, ?_, ?_⟩
+        · rw [← hrcpi]
+          exact congrArg _ (Term.subst_congr fun p hp =>
+            houtR p (hoff p (Finset.mem_coe.mp hp)))
+        · rw [← hvvi]
+          exact congrArg _ (funext fun i' => Term.subst_congr fun p hp =>
+            congrFun (houtV p (hoff p (Finset.mem_coe.mp hp))) i')
+        · intro p hp
+          simp only [houtR p (hoff p hp), houtV p (hoff p hp)]
+          exact hrulei p hp
+    obtain ⟨Cs, rcp, vv, hCs⟩ := key (List.finRange (S.arity f))
+    have hall' : ∀ i, PubTerm (Cs i) ∧ (∀ p ∈ (Cs i).varFinset, p ∉ V) ∧
+        ((Cs i).subst rcp).subst rc = Ms i ∧ Val.isubst lv (dsubst vv (Cs i)) = ts i ∧
+        ∀ p ∈ (Cs i).varFinset, XRule Γ (rcp p.1 p.2) (vv p.1 p.2) :=
+      fun i => hCs i (List.mem_finRange i)
+    refine ⟨Term.app f hf Cs, rcp, vv, ?_, ?_, ?_, ?_, ?_⟩
+    · intro g hg
+      cases hg with
+      | head _ => exact hpub
+      | arg _ i hi => exact (hall' i).1 g hi
+    · intro p hp
+      rw [Term.varFinset_app] at hp
+      obtain ⟨i, -, hpi⟩ := Finset.mem_biUnion.mp hp
+      exact (hall' i).2.1 p hpi
+    · rw [Term.subst_app, Term.subst_app]
+      exact congrArg _ (funext fun i => (hall' i).2.2.1)
+    · funext j
+      rw [Val.isubst, dsubst_app, Term.subst_app]
+      exact congrArg _ (funext fun i => congrFun (hall' i).2.2.2.1 j)
+    · intro p hp
+      rw [Term.varFinset_app] at hp
+      obtain ⟨i, -, hpi⟩ := Finset.mem_biUnion.mp hp
+      exact (hall' i).2.2.2.2 p hpi
+
+end PubCtx
+
 /-! ## A derivation carried along the replacement -/
 
 section Narrows
