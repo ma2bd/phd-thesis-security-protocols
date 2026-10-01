@@ -621,6 +621,29 @@ theorem xDed_restrict_maxpar [Kinds S] {Γ : XSystem S α ι} {F : Set (XFact S 
 
 end FactsStrat
 
+section Nodes
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- **And the frame may be restricted to the rules whose recipes are nodes of the one being
+derived**, which is the other half of the `Φ₁` refinement: it is what rules out the recipe a
+`Context-1` step has just published, no node of a constraint's recipe being it (Lemma 4.17(5)). -/
+theorem xDed_restrict_sub [Kinds S] {F : Set (XFact S α ι)} {τ₀ : S.Srt} {Q : Term S α τ₀} :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed F P v →
+      (⟨τ, P⟩ : (υ : S.Srt) × Term S α υ) ∈ Q.subterms →
+      XDed {q : XFact S α ι | q ∈ F ∧
+        (⟨q.1, q.2.1⟩ : (υ : S.Srt) × Term S α υ) ∈ Q.subterms} P v := by
+  intro τ P v h
+  induction h with
+  | @fact τ' M t hmem => exact fun hP => XDed.fact ⟨hmem, hP⟩
+  | @app τ' f hf hpub Ms ts hall ih =>
+    intro hP
+    refine XDed.app hf hpub Ms ts fun i => ih i (Term.subterms_subset hP ?_)
+    rw [Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+
+end Nodes
+
 section RFunGen
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]

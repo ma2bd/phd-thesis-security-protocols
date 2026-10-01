@@ -200,6 +200,44 @@ theorem exists_xDed_restricted {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotSt
   rw [hN]
   exact le_trans (hlevels ⟨υ, Y⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)) hbound
 
+/-- **The third conclusion of Corollaries 4.25 to 4.27**, in full: in the middle of a
+pre-resolution phase a constraint on a value that is not pre-resolved is derivable from the rules
+whose recipes need at most `k` parameters **and are not the one the step published**. The second
+half is the thesis' own argument: the rules the derivation reads are nodes of the constraint's own
+recipe, and Lemma 4.17(5) (`not_mem_subterms_subst_of_xPrec`) says the published recipe is not one
+of those, `X ⪯ M'σ'` holding and `M'` not being `X`. With it, what the dispatch needs of
+Proposition 4.28 is available in the middle of the phase, where total stratification holds only
+with that one rule excused (finding 66). -/
+theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotStratSys Λ)
+    (hrc : RcOk rc Λ) (hsat : XSatBy E R false rc lv Λ)
+    (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
+    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ} (hit : XItem.ded Y u ∈ Λ)
+    (hbound : dedLevel Λ (⟨υ, Y⟩ : Sigma α) ≤ k)
+    {τ₀ : S.Srt} {M₀ : Term S α τ₀} (hprec : XPrec Λ (Term.var Y : Term S α υ) M₀)
+    (hne : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ≠ ⟨υ, Y⟩)
+    (hpar₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∈ xPars Λ) :
+    ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
+      Val.isubst lv w = Val.isubst lv u ∧
+      XDed {q : XFact S α ι | (q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k) ∧
+        (⟨q.1, q.2.1⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨τ₀, M₀⟩} N w := by
+  obtain ⟨N, w, hN, hw, hded⟩ := exists_xDed_restricted hstrat hrc hsat hlevels hit hbound
+  -- the published recipe is no node of the constraint's own, by Lemma 4.17(5)
+  have hout : (⟨τ₀, M₀.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc υ Y).subterms := by
+    refine not_mem_subterms_subst_of_xPrec hprec (fun y hy hc => hne y hy ?_) hpar₀ hrc
+      (fun p hp _ => ?_) (⟨υ, Y⟩ : Sigma α) (by simp)
+    · rw [Term.varFinset_var, Finset.mem_singleton] at hc
+      exact hc
+    · rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact hlevels _ (List.mem_map.mpr ⟨_, hit, rfl⟩)
+  refine ⟨N, w, hN, hw, (xDed_restrict_sub (Q := N) hded (Term.self_mem_subterms _)).mono ?_⟩
+  rintro q ⟨hq, hsub⟩
+  refine ⟨hq, fun hc => hout ?_⟩
+  rw [← hN]
+  have h1 := Term.mem_subterms_subst rc hsub
+  rw [hc] at h1
+  exact h1
+
 end Restrict
 
 section Shape
