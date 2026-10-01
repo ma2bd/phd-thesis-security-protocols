@@ -1379,6 +1379,28 @@ theorem exists_unifier_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
 
 end Unifier
 
+section Offered
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **What `Context-1` offers at the hole derives the reduct from the facts the step leaves.** The
+offered recipe is the recipe of the rule the step adds and the reduct is that rule's own right-hand
+side, so the derivation is the single fact the block inserts — under *any* assignment of recipes and
+values, which is what the value solver quantifies over. This is finding 59 in one line: the recipe
+`Context-1` offers derives the reduct only through the rule that step adds, and that is why the
+rule's completeness has to be read in the system the step builds. -/
+theorem xDed_offered_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+    (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    XDed (xFacts rc' lv' (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
+      ((d.ctx.subst rcp').subst rc') (Val.isubst lv' (fun _ => r)) := by
+  refine .fact (mem_xFacts_iff.mpr (Or.inr ⟨d.ctx.subst rcp', fun _ => r, rfl, rfl, ?_⟩))
+  refine List.mem_append_left _ (List.mem_append_right _ ?_)
+  rw [Decomp.block₁]
+  exact List.mem_append_right _ (List.mem_cons_self ..)
+
+end Offered
+
 section Redex
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
