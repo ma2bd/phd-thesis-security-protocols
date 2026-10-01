@@ -1398,6 +1398,101 @@ section Offered
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
+/-- **A `Context-1` block mentions no variable the system resolves** — the condition
+`exists_xSatBy_of_constraints_reduces` asks of the system whose facts the moved derivations are read
+in. The block's own recipes are the matched rules', which Definition 4.1's condition on `σ` keeps
+clear of what `σ` resolves, and its fresh second-order variables, which the system does not mention
+at all; its constraints and normalisation conditions carry no recipe. -/
+theorem solSo_not_mem_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1} {rp rp' : Subst S (Hole S α) α}
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rp' q.1 q.2 = rp q.1 q.2)
+    (hYfresh : ∀ q ∈ d.ys ++ d.zs, rp q.1 q.2 = Term.var (Ys q))
+    (hzcl : ∀ q ∈ d.zs, (rp' q.1 q.2).varFinset = ∅)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rp q.1 q.2))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (hsig : XSigmaOk (Γ₁ ++ Γ₂)) :
+    ∀ it ∈ Γ₁ ++ d.block₁ Ys rp rp' r ++ Γ₂, ∀ q ∈ XItem.recipeVars it,
+      ∀ M : Term S α q.1, XItem.solSo q.2 M ∉ Γ₁ ++ Γ₂ := by
+  -- the variables the block's two recipes name: the old system's, and its own fresh ones
+  have hctxvar : ∀ rr : Subst S (Hole S α) α, (∀ q ∈ d.ls, rr q.1 q.2 = rp q.1 q.2) →
+      (∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rr q.1 q.2).varFinset, p = (⟨q.1, Ys q⟩ : Sigma α)) →
+      ∀ p ∈ (d.ctx.subst rr).varFinset,
+        p ∈ xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂) ∨
+          ∃ q ∈ d.ys ++ d.zs, p = (⟨q.1, Ys q⟩ : Sigma α) := by
+    intro rr h1 h2 p hp
+    obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp
+    rcases List.mem_append.mp (d.mem_pars_of_holeIn hq) with h | h
+    · rcases List.mem_append.mp h with h | h
+      · rw [h1 q h] at hpq
+        refine Or.inl ?_
+        rcases (hleg q h).2 (Finset.mem_coe.mpr hpq) with hc | hc
+        · exact Or.inl (by rw [xPars_append]; exact Or.inl hc)
+        · exact Or.inr (by rw [xDed_append]; exact Or.inl hc)
+      · exact Or.inr ⟨q, List.mem_append_left _ h, h2 q (List.mem_append_left _ h) p hpq⟩
+    · exact Or.inr ⟨q, List.mem_append_right _ h, h2 q (List.mem_append_right _ h) p hpq⟩
+  have hrp : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rp q.1 q.2).varFinset,
+      p = (⟨q.1, Ys q⟩ : Sigma α) := by
+    intro q hq p hp
+    rw [hYfresh q hq, Term.varFinset_var, Finset.mem_singleton] at hp
+    exact hp
+  have hrp' : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rp' q.1 q.2).varFinset,
+      p = (⟨q.1, Ys q⟩ : Sigma α) := by
+    intro q hq p hp
+    rcases List.mem_append.mp hq with h | h
+    · rw [hsame q (List.mem_append_right _ h)] at hp
+      exact hrp q (List.mem_append_left _ h) p hp
+    · rw [hzcl q h] at hp
+      exact absurd hp (Finset.notMem_empty p)
+  -- a variable of either kind is unresolved: the old ones by Definition 4.1, the fresh ones by
+  -- freshness
+  have hold : ∀ p ∈ xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂), p ∉ xSolvedSo (Γ₁ ++ Γ₂) := by
+    intro p hp
+    rcases hp with hp | hp
+    · exact hwf.not_mem_xSolvedSo hp
+    · obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
+      exact hsig.deds it hit p hdv
+  have hfreshY : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xSolvedSo (Γ₁ ++ Γ₂) := by
+    intro q hq hc
+    obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hc
+    refine hYnew q hq (mem_xVars_of_mem_xIntro (Set.mem_biUnion hit ?_))
+    cases it with
+    | solSo X M =>
+      rw [XItem.solvedSo, Option.some.injEq] at hdv
+      rw [← hdv]
+      simp
+    | _ => exact absurd hdv (by simp [XItem.solvedSo])
+  intro it hit q hq M hsolSo
+  have hsol : q ∈ xSolvedSo (Γ₁ ++ Γ₂) :=
+    List.mem_map.mpr ⟨XItem.solSo q.2 M, hsolSo, rfl⟩
+  rcases List.mem_append.mp hit with h | h
+  · rcases List.mem_append.mp h with h | h
+    · exact hsig.recipes it (List.mem_append_left _ h) q hq hsol
+    · rw [Decomp.block₁] at h
+      rcases List.mem_append.mp h with h | h
+      · rcases List.mem_append.mp h with h | h
+        · obtain ⟨q', -, rfl⟩ := List.mem_map.mp h
+          exact absurd hq (by simp [XItem.recipeVars])
+        · obtain ⟨q', -, rfl⟩ := List.mem_map.mp h
+          exact absurd hq (by simp [XItem.recipeVars])
+      · rcases List.mem_cons.mp h with rfl | h
+        · rw [XItem.recipeVars] at hq
+          rcases hctxvar rp' (fun q' hq' => hsame q' (List.mem_append_left _ hq')) hrp' q hq with
+            hc | ⟨q', hq', rfl⟩
+          · exact hold q hc hsol
+          · exact hfreshY q' hq' hsol
+        · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rp) (d.ctx.subst rp') := by
+            simpa using h
+          rw [XItem.recipeVars] at hq
+          rcases hq with hq | hq
+          · rcases hctxvar rp (fun _ _ => rfl) hrp q hq with hc | ⟨q', hq', rfl⟩
+            · exact hold q hc hsol
+            · exact hfreshY q' hq' hsol
+          · rcases hctxvar rp' (fun q' hq' => hsame q' (List.mem_append_left _ hq')) hrp' q hq with
+              hc | ⟨q', hq', rfl⟩
+            · exact hold q hc hsol
+            · exact hfreshY q' hq' hsol
+  · exact hsig.recipes it (List.mem_append_right _ h) q hq hsol
+
 /-- **The occurs-check a `Context` step spends.** The recipe the step offers is the decomposition's
 public context over the matched rules' recipes, the fresh second-order variables and closed terms,
 and each variable's image sits *strictly inside* the recipe the step replaces: at a hole holding one
