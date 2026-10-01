@@ -1797,6 +1797,33 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `∀ p ∈ C.varFinset, Normal R (ν p.1 p.2)`, with `D.fst = C` passed alongside, and it carries
    through `exists_decomp_of_redex` and `exists_decomp_of_rules_redex` unchanged.
 
+59. **`Context-1`'s completeness cannot read the designated constraint in the old system, because
+   the rule it adds is what derives the reduct.** Reading the assembly against `comp_context₁`
+   turned up a mis-stated hypothesis. The lemma asks for
+   `hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂)` — the *old* system satisfied by the moved pair —
+   and that is exactly what the intended use cannot give. In `Context-1` the step's offered recipe is
+   `M' = D[M_{j₁},…,Y₁,…,c₁,…,c_q]`, a public context over recipes the frame already has, and the
+   value it must derive is the rewrite rule's right-hand side `r`, a **proper subterm of one of the
+   matched values**. The attacker can *compute* `M'λ` and `M'λ →_R rλ`, but `XDed` is the syntactic
+   deduction — public applications over the facts — and the step from `l` to `r` is the rewriting, so
+   `M'` derives `r` only through the fact `M' ⊩ r` that the step **adds**. That is why `Context-1`
+   adds a rule at all (`dec(enc(a,k),k) → a`: knowing `enc(a,k)` and `k` gives `a`, and the recipe is
+   `dec(M₁,M₂)`), and it is finding 8's observation read on the completeness side: `Context-1` is the
+   one rule whose *assignment* half is non-local.
+
+   What the statements should say is available in the encoding without new machinery, because
+   `XRunsFrom E R weak rc lv Γ pre Δ` already separates **the system the facts are read in** (`Γ`)
+   from **the items being run** (`Δ`): the designated constraint's condition belongs in the *new*
+   system's facts, the other items' conditions transfer to it because facts only grow
+   (`XDed.mono`, `XRunsFrom.mono_facts`) and a longer prefix publishes at least as much
+   (`XRunsFrom.mono_pre`). So `exists_xSatBy_context` should conclude
+   `XRunsFrom E R false rc'' lv'' Γ⁺ [] Γ` for the extended system `Γ⁺`, `CtxHole.fill` should read
+   any fact set containing the system's — which is how `exists_ctxHole` proves it anyway
+   (`xDed_subst_of_pub` is stated with the facts abstract) — and `XSatBy.context₁`/`₂` should take
+   the block already inserted, which drops `XSatBy.insert_block` from their proofs rather than adding
+   anything. `Context-2` is unaffected: its offered recipe derives the reduct from the old facts, the
+   reduct being a context over the same rules, which is why that rule adds none.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
