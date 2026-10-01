@@ -249,6 +249,57 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
       exact List.mem_append_right _
         (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
 
+/-- **The dispatch where no quadruple anywhere is missing an equation**, which is the form the
+progression lemma's second and third cases have, `Relate` having been run to exhaustion. -/
+theorem exists_pre_step_of_rSet_empty (i₀ : ι) {Γ : XSystem S α ι}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (htoteqn : XTotStratEqns Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
+        p ∈ xPars Γ ∨ p ∈ xDed Γ)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hres : ¬ XPreResolved Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv :=
+  exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc hveqn havoid
+    (P := fun _ => True) (fun _ _ _ _ _ _ => trivial) (fun q _ => hempty q) (fun _ _ => trivial)
+    hFvars hres
+
+/-- **And the form its first case has**: `Relate` leaves the quadruples missing an equation only
+*above* the value it fired at (`exists_relate_of_rSet_nonempty`'s last conclusion, the thesis'
+`eq:rfun_zero_relate`), and `cor:appl_relate` says the pre-resolution rules that follow fire only at
+values strictly below it. Being a proper subterm of that value is closed under taking an argument,
+which is all the dispatch asks of the property. -/
+theorem exists_pre_step_of_rSet_empty_below (i₀ : ι) {Γ : XSystem S α ι} {τ₀ : S.Srt}
+    {w : Val S α ι τ₀}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (htoteqn : XTotStratEqns Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
+        p ∈ xPars Γ ∨ p ∈ xDed Γ)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
+    (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) →
+      rSet Γ rc lv u = ∅)
+    (hnps : ∀ q ∈ xNps Γ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀))
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hres : ¬ XPreResolved Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv :=
+  exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc hveqn havoid
+    (P := fun q => IsProperSubterm (q.2 i₀) (w i₀))
+    (fun _ _ hf us h i => (IsProperSubterm.direct hf (fun k => us k i₀) i).trans h)
+    (fun q hq => hempty q.1 q.2 hq) hnps hFvars hres
+
 end Dispatch
 
 section Phase
