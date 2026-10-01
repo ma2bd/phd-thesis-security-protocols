@@ -73,7 +73,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       ((XContext₂Step R Γ Δ ∧
             ∀ k ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α), ∀ q ∈ xFactsBelow Γ k,
-              ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) ∨
+              (∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) ∧
+                ∀ p ∈ (q.2.1).varFinset, rc' p.1 p.2 = rc p.1 p.2) ∨
           XMainStep R Γ Δ) ∧
         RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
         MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
@@ -743,19 +744,47 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     have hagreef : ∀ k ≤ dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (⟨τ₀, X₀⟩ : Sigma α),
         ∀ q ∈ xFactsBelow (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k,
-          ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2 := by
-      intro k hk q hq p hp
-      have hclosed := hstable k (xFrameVars (Γ₁
-          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k)
-        fun p' hp' X hitX => by
-          have hlt := dedLevel_lt_of_mem_xFrameVars hstrat htot hres hp' hitX
-          exact ⟨fun hc => absurd (hc ▸ hlt) (by omega), by omega,
-            fun ν M u hrule hle z hz => ⟨ν, M, u, xRule_block₂ d hrule, hle, hz⟩⟩
-      have hpv : p ∈ xFrameVars (Γ₁
-          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k :=
-        ⟨q.1, q.2.1, q.2.2, xRule_of_mem_xFactsStrat hq.1, hq.2, hp⟩
-      rw [hclosed p hpv]
-      exact hlv₂Γ p (mem_xVars_of_mem_xValVars (xFrameVars_subset_xValVars hpv))
+          (∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) ∧
+            ∀ p ∈ (q.2.1).varFinset, rc₂ p.1 p.2 = rc p.1 p.2 := by
+      intro k hk q hq
+      refine ⟨fun p hp => ?_, fun p hp => ?_⟩
+      · have hclosed := hstable k (xFrameVars (Γ₁
+            ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k)
+          fun p' hp' X hitX => by
+            have hlt := dedLevel_lt_of_mem_xFrameVars hstrat htot hres hp' hitX
+            exact ⟨fun hc => absurd (hc ▸ hlt) (by omega), by omega,
+              fun ν M u hrule hle z hz => ⟨ν, M, u, xRule_block₂ d hrule, hle, hz⟩⟩
+        have hpv : p ∈ xFrameVars (Γ₁
+            ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k :=
+          ⟨q.1, q.2.1, q.2.2, xRule_of_mem_xFactsStrat hq.1, hq.2, hp⟩
+        rw [hclosed p hpv]
+        exact hlv₂Γ p (mem_xVars_of_mem_xValVars (xFrameVars_subset_xValVars hpv))
+      · -- and the recipes have not moved either: total stratification puts the variable's own
+        -- arity strictly below the cut, and `hrcmove` confines the move to the designated
+        -- constraint and the arities above it (finding 79)
+        have hlt : dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) p
+            < dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+              (⟨τ₀, X₀⟩ : Sigma α) :=
+          lt_of_lt_of_le (lt_of_lt_of_le (dedLevel_lt_of_totStrat
+            (xTotStrat_of_mem_xFactsStrat hq.1) hp) hq.2) hk
+        rcases xRule_of_mem_xFactsStrat hq.1 with ⟨w, hw, hit'⟩ | hit'
+        · have hpar : p ∈ xPars (Γ₁
+              ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+            rw [hw, Term.varFinset_var, Finset.mem_singleton] at hp
+            rw [hp]
+            exact List.mem_map.mpr ⟨_, hit', rfl⟩
+          rw [hrc₂ p hpar, hrc p hpar]
+        · have hps : ∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁
+              ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+            fun M => not_solSo_of_mem_recipeVars hwf hit' (Finset.mem_coe.mpr hp)
+          have hpvars : p ∈ xVars (Γ₁
+              ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+            mem_xVars_of_mem_recipeVars hit' (Finset.mem_coe.mpr hp)
+          by_contra hne
+          rcases hrcmove p hps (fun hc => hne (hc.trans (hrc₁Γ p hpvars))) with heq | hgt
+          · rw [heq] at hlt
+            omega
+          · omega
     exact ⟨Or.inl ⟨.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
       hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
       hagreef⟩, hrcokf, hsatf, hltf⟩
