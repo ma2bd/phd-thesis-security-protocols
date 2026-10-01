@@ -674,13 +674,10 @@ theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
       ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
     -- the assignment the step moves to, which `exists_xSatBy_context` builds
     {rc₂ rc₃ : Subst S α α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hrc₂ : RcOk rc₂ (Γ₁ ++ Γ₂)) (hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂))
+    (hrc₂ : RcOk rc₂ (Γ₁ ++ Γ₂))
     (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₃ p.1 p.2 = rc₂ p.1 p.2)
     (hlv' : compFo μ lv' = lv')
-    (hys : ∀ q ∈ d.ys, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
-      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
-    (hls : ∀ q ∈ d.ls, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) Γ₁
-      (XItem.norm (fun _ => q.2) : XItem S α ι))
+    (hsatnew : XSatBy E R false rc₃ lv' (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
     (hysnorm : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun ν z => lv' ν z i))
     (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
     XMainStep R (Γ₁ ++ Γ₂)
@@ -693,7 +690,7 @@ theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
         (measOf R rc lv (Γ₁ ++ Γ₂)) := by
   refine ⟨XMainStep.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hYfresh hunif hμ
       hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars, fun p hp => ?_,
-    XSatBy.context₂ xs hagree hlv' hμ hys hls hsat₂,
+    XSatBy.substFo_records hlv' hμ xs hsatnew,
     measLt_context₂ d hlv' hysnorm hstrict⟩
   -- the step publishes nothing, so the parameters are the old ones and the extension misses them
   rw [xPars_insert_substFo (par_eq_none_of_mem_block₂ d)] at hp
@@ -703,7 +700,9 @@ theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
 /-- **And the thesis' `Context-1` lemma**, the same with the rule the step derives: its right-hand
 side is a subterm of one of the `lᵢ` — or closed and reduced — so the attacker cannot build the
 reduct otherwise, and the step hands it the rule `M' ⊩ r` that does. What is assumed of the
-assignment is again what `exists_xSatBy_context` returns. -/
+assignment is the **new** system satisfied before the unifier is applied — not the old one, because
+the rule this step adds is what derives the reduct, so the designated constraint's condition can
+only be read where that rule is (finding 59). -/
 theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
     (hrsub : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
@@ -736,13 +735,10 @@ theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
     (hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
       ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
     {rc₂ rc₃ : Subst S α α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hrc₂ : RcOk rc₂ (Γ₁ ++ Γ₂)) (hsat₂ : XSatBy E R false rc₂ lv' (Γ₁ ++ Γ₂))
+    (hrc₂ : RcOk rc₂ (Γ₁ ++ Γ₂))
     (hagree : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₃ p.1 p.2 = rc₂ p.1 p.2)
     (hlv' : compFo μ lv' = lv')
-    (hys : ∀ q ∈ d.ys, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
-      (XItem.ded (Ys q) (fun _ => q.2) : XItem S α ι))
-    (hls : ∀ q ∈ d.ls, XItemOk E R false rc₃ lv' (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) Γ₁
-      (XItem.norm (fun _ => q.2) : XItem S α ι))
+    (hsatnew : XSatBy E R false rc₃ lv' (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
     (hysnorm : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun ν z => lv' ν z i))
     (hrnorm : ∀ i : ι, Normal R (r.subst fun ν z => lv' ν z i))
     (hstrict : MultiLt R (tMulti R lv' (Γ₁ ++ Γ₂)) (tMulti R lv (Γ₁ ++ Γ₂))) :
@@ -757,7 +753,7 @@ theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
         (measOf R rc lv (Γ₁ ++ Γ₂)) := by
   refine ⟨XMainStep.context₁ hR d hproper hrsub rcp rcp' zc Ys hrules hYfresh hsame hzpub hzc
       hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
-    fun p hp => ?_, XSatBy.context₁ xs hagree hlv' hμ hys hls hsat₂,
+    fun p hp => ?_, XSatBy.substFo_records hlv' hμ xs hsatnew,
     measLt_context₁ d hlv' hysnorm hrnorm hstrict⟩
   rw [xPars_insert_substFo (par_eq_none_of_mem_block₁ d)] at hp
   rw [hagree p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hp)))]
