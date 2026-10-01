@@ -271,6 +271,12 @@ theorem MultiLe.of_le {M N : Multiset (STerm S α)} (h : M ≤ N) : MultiLe R M 
 
 theorem MultiLe.of_lt {M N : Multiset (STerm S α)} (h : MultiLt R M N) : MultiLe R M N := Or.inr h
 
+theorem MultiLe.trans_lt {M N P : Multiset (STerm S α)} (h : MultiLe R M N)
+    (h' : MultiLt R N P) : MultiLt R M P := by
+  rcases h with rfl | hlt
+  · exact h'
+  · exact hlt.trans h'
+
 theorem MultiLe.trans {M N P : Multiset (STerm S α)} (h : MultiLe R M N) (h' : MultiLe R N P) :
     MultiLe R M P := by
   rcases h with rfl | hlt
