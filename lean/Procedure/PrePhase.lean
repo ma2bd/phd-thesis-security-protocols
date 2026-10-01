@@ -573,8 +573,12 @@ structure XPreData (P : SVal S α ι → Prop) (k : ℕ) (Ψ Γ : XSystem S α �
   conclusion of Corollaries 4.26 and 4.27 and what makes the restricted frame enough. -/
   arity : ∀ p ∈ xVnps Γ, dedLevel Γ p ≤ k
   /-- No quadruple at a value of the class is missing one of the equations, read over the frame
-  restricted to the rules of at most `k` parameters — the thesis' `Φ₁`. -/
-  empty : ∀ q : SVal S α ι, P q → rStar Γ rc lv (xFactsBelow Γ k) Ψ q.2 = ∅
+  restricted to the rules of at most `k` parameters — the thesis' `Φ₁`. It is asked only while a
+  pre-resolution rule can still fire: on a pre-resolved system nothing reads it, and the bound `k`
+  Corollary 4.27 gives is vacuous there (`xVnps` being empty, the corollary says nothing about the
+  arities of the rules whose value held the redex). -/
+  empty : ¬ XPreResolved Γ →
+    ∀ q : SVal S α ι, P q → rStar Γ rc lv (xFactsBelow Γ k) Ψ q.2 = ∅
   /-- And everything the system leaves not pre-resolved is in the class. -/
   nps : ∀ q ∈ xNps Γ, P ⟨q.1, Val.isubst lv q.2⟩
 
@@ -1330,12 +1334,13 @@ theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : 
   obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, ht, hlevels, havoids, ⟨μ, hvals, hlv⟩,
       Ψ', heqn', htr⟩ :=
     exists_pre_step_of_not_preResolved i₀ hinv.wf hinv.strat hinv.tot hdata.eqns hrc hsat
-      hinv.sep hinv.levels hinv.avoids (P := P) (k := k) hP.arg hdata.empty hdata.nps
+      hinv.sep hinv.levels hinv.avoids (P := P) (k := k) hP.arg (hdata.empty hres) hdata.nps
       hdata.arity hres
   exact ⟨Δ, rc', hstep, hinv.step hstep hlevels havoids, hrc', hsat',
     ⟨Ψ', heqn',
       dedLevel_le_of_step hinv.wf (xSysWF_of_step hinv.wf hstep) hinv.strat hstep hdata.arity,
-      fun q hq => htr q.1 q.2 (hdata.empty q hq), hP.valsIn hlv hvals hdata.nps⟩, hle, hr, ht⟩
+      fun _ q hq => htr q.1 q.2 (hdata.empty hres q hq),
+      hP.valsIn hlv hvals hdata.nps⟩, hle, hr, ht⟩
 
 end PreData
 
@@ -1452,7 +1457,7 @@ theorem exists_discarded_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k :
   have hdataΔ : XPreRun P k Δ rc₁ lv := by
     obtain ⟨ΨΘ, hdataΘ⟩ := hdataΘ
     refine ⟨Δ.filter XItem.isEqn, xEqnsOk_self hinvΔ.toteqn, ?_,
-      fun q hq => htrΔ k ΨΘ hdataΘ.eqns.mem q.1 q.2 (hdataΘ.empty q hq), ?_⟩
+      fun hc => absurd hpreΔ hc, ?_⟩
     · intro p hp
       obtain ⟨t, -, hc | ⟨x, -, q, hq, -⟩⟩ := mem_xVnps.mp hp
       · rw [hnpsΔ] at hc
@@ -1592,7 +1597,7 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
   by_cases hpre : XPreResolved Γ
   · -- a pre-resolved system leaves nothing not pre-resolved, so the phase is empty
     refine ⟨Γ, rc, .refl Γ, hpre, hinv, hrc, hsat,
-      ⟨Ψ, heqn, harity, fun q hq => hempty q.1 q.2 hq.1 hq.2, fun q hq => ?_⟩,
+      ⟨Ψ, heqn, harity, fun hc => absurd hpre hc, fun q hq => ?_⟩,
       MeasLe.refl _, le_refl _, MultiLe.refl⟩
     rw [xNps_eq_empty_of_preResolved hpre] at hq
     exact absurd hq (Set.notMem_empty _)
@@ -1604,7 +1609,7 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
         ∀ i, Normal R (q.2 i)) k Δ rc₁ lv :=
     ⟨Ψ', heqn',
       dedLevel_le_of_step hinv.wf (xSysWF_of_step hinv.wf hstep) hinv.strat hstep harity,
-      fun q hq => htr q.1 q.2 (hempty q.1 q.2 hq.1 hq.2), fun q hq =>
+      fun _ q hq => htr q.1 q.2 (hempty q.1 q.2 hq.1 hq.2), fun q hq =>
       ⟨hnps q hq, fun i => normal_of_mem_xNps hsat₁ hokΔ.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hq i⟩⟩
   obtain ⟨Λ, rc₂, hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hleΛ, hrΛ, htΛ⟩ :=

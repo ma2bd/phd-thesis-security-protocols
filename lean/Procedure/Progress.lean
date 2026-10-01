@@ -491,7 +491,7 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
   set Γ' := xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo zs μ with hΓ'
   have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i))
       ((xVnps Γ').sup (dedLevel Γ')) Γ' rc lv := by
-    refine ⟨_, xEqnsOk_self hinv'.toteqn, fun p hp => Finset.le_sup hp, fun q hq => ?_,
+    refine ⟨_, xEqnsOk_self hinv'.toteqn, fun p hp => Finset.le_sup hp, fun _ q hq => ?_,
       fun q hq i => ?_⟩
     · rw [rStar_filter_isEqn]
       exact Set.subset_eq_empty (rStar_mono_facts fun r hr => hr.1)
