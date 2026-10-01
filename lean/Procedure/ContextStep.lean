@@ -72,6 +72,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       Normal R (w.2.subst fun υ y => lv υ y i₀)) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       ((XContext₂Step R Γ Δ ∧
+            (∀ p ∈ xVnps Δ, dedLevel Δ p ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α)) ∧
             ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
               (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
                 (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
@@ -785,6 +786,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       List.mem_map.mpr ⟨_, hit, rfl⟩
     exact ⟨Or.inl ⟨.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
       hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+      dedLevel_xVnps_le_context₂ d hres hstrat hwf hrulesls hYfresh hlegls hYΓ hsupp hxs hμvars
+        (fun q hq p hp hc => hqfresh q hq p hp (mem_xVars_of_mem_xValVars hc)),
       fun Ψ hΨΓ htoteq ν w hempty => rStar_eq_empty_context₂_of_move d hwf htot hX₀d hΨΓ htoteq
         hfrΓ hrc hlevel hrc₁Γ hrcmax hrcmove hlv'abs
         (fun q hq => hagreef _ le_rfl q hq) hempty⟩,
