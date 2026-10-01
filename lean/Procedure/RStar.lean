@@ -602,6 +602,23 @@ theorem maxpar_arg_le {Γ : XSystem S α ι} {τ : S.Srt} {f : S.Op} {hf : S.res
   rw [Term.subst_app, Term.subterms_app]
   exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
 
+/-- **A derivation uses only facts whose recipes its own recipe contains**, so the frame may be
+restricted to the rules of small enough `maxpar` without losing the derivation. This is the step the
+thesis' `Φ₁` refinement rests on — "`X λ' ⊩_{(Φ₁σ')λ'} sλ'`", the rules of arity at most `k₁` being
+the only ones a constraint of that arity can use (`cor:appl_narrowing`'s third conclusion). -/
+theorem xDed_restrict_maxpar [Kinds S] {Γ : XSystem S α ι} {F : Set (XFact S α ι)} (k : ℕ) :
+    ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed F P v → maxpar Γ P ≤ k →
+      XDed {q : XFact S α ι | q ∈ F ∧ maxpar Γ q.2.1 ≤ k} P v := by
+  intro τ P v h
+  induction h with
+  | @fact τ' M t hmem => exact fun hP => XDed.fact ⟨hmem, hP⟩
+  | @app τ' f hf hpub Ms ts hall ih =>
+    intro hP
+    refine XDed.app hf hpub Ms ts fun i => ih i (le_trans ?_ hP)
+    refine maxpar_le_of_mem_subterms (q := ⟨S.argSort f i, Ms i⟩) ?_
+    rw [Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩)
+
 end FactsStrat
 
 section RFunGen
