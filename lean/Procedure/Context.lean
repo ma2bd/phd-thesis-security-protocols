@@ -779,7 +779,42 @@ the reduction happens and `Narrowing`, not `Context`, would be the rule. -/
 
 section Abstract
 
+/-- A replacement by a public target keeps a public term public. -/
+theorem pubTerm_of_replaces [Kinds S] {E : Rules S α} {ρ : ElemRepl S α}
+    (htarget : PubTerm ρ.target)
+    {τ : S.Srt} {C D : Term S α τ} (h : Replaces E ρ C D) (hC : PubTerm C) : PubTerm D := by
+  induction h with
+  | var x => exact hC
+  | @hit τ' t hτ hm =>
+    subst hτ
+    exact htarget
+  | @miss τ' g hg ts us hm hall ih =>
+    intro g' hg'
+    cases hg' with
+    | head _ => exact hC _ (Occurs.head hg ts)
+    | arg _ i hi => exact ih i (fun g'' hg'' => hC g'' (Occurs.arg ts i hg'')) _ hi
+
 variable [DecidableEq (Sigma α)]
+
+/-- And its variables are the term's or the target's. -/
+theorem varFinset_of_replaces {E : Rules S α} {ρ : ElemRepl S α} :
+    ∀ {τ : S.Srt} {C D : Term S α τ}, Replaces E ρ C D →
+      ∀ p ∈ D.varFinset, p ∈ C.varFinset ∨ p ∈ ρ.target.varFinset := by
+  intro τ C D h
+  induction h with
+  | var x => exact fun p hp => Or.inl hp
+  | @hit τ' t hτ hm =>
+    subst hτ
+    exact fun p hp => Or.inr hp
+  | @miss τ' g hg ts us hm hall ih =>
+    intro p hp
+    rw [Term.varFinset_app] at hp
+    obtain ⟨i, -, hpi⟩ := Finset.mem_biUnion.mp hp
+    rcases ih i p hpi with hc | hc
+    · refine Or.inl ?_
+      rw [Term.varFinset_app]
+      exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hc⟩
+    · exact Or.inr hc
 
 /-- **Abstracting a sub-context at a fresh variable is undone by filling that variable.** The
 `Context` rules' premise is a derivation with one sub-derivation left open, and the hole is opened
