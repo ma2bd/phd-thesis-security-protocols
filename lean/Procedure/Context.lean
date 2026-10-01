@@ -761,4 +761,104 @@ theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
 
 end Rule
 
+/-! ## `lem:comp_prio`'s third case, at a variable a constraint asks for
+
+The case picks a *variable* `x₀` whose value still reduces, and the thesis reads off the constraint
+`X₀ ⊩ x₀` that asks for it: "il existe un contexte public `C₀`, des règles `M₁ ⊩ t₁`, …, `Mₘ ⊩ tₘ`
+telles que `X₀λ = C₀[M₁,…,Mₘ]λ` et `x₀λ = C₀[t₁,…,tₘ]λ`" — which is
+`Procedure/Witness.lean`'s `exists_pub_ctx_of_xDed` — and then, the `tᵢλ` being reduced by the
+minimality `x₀` was chosen with, "une position `p` de profondeur maximale et interne à `C₀` telle
+que `C₀[t₁,…,tₘ]|_p λ` est réductible", which is `exists_subctx_redex`. Lemma 4.6 cuts the rewrite
+rule along that sub-context (`exists_decomp_of_rules_redex`), and what comes out is the premise data
+of the two `Context` rules.
+
+Minimality enters twice: at a *proper* subterm it is the clause the dispatch carries, and at the
+sub-context's own value it is the clause that no non-variable term of the system computes `x₀λ` —
+which is what rules out the context being a bare hole, where the rules' own values would be where
+the reduction happens and `Narrowing`, not `Context`, would be the rule. -/
+
+section Redex
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The data the two `Context` rules are guessed from, read on the system.** -/
+theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
+      ∀ y : α υ, t ≠ fun _ => Term.var y)
+    (hit : XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ) (hnn : ¬ Normal R (lv τ₀ x₀ i₀))
+    (hmin : ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+      Normal R (w.2.subst fun υ y => lv υ y i₀))
+    (hsame : ∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+      (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+      Normal R (w.2.subst fun υ y => lv υ y i₀)) :
+    ∃ (C : Term S α τ₀) (rcp : Subst S α α) (vv : ∀ υ : S.Srt, α υ → Val S α ι υ)
+      (υ₁ : S.Srt) (f : S.Op) (hf : S.resSort f = υ₁)
+      (Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+      (l r : Term S α υ₁) (σ : Subst S α α) (d : Decomp l),
+      PubTerm C ∧ (∀ p ∈ C.varFinset, p ∉ xVars Γ) ∧
+        (C.subst rcp).subst rc = rc τ₀ X₀ ∧ Val.isubst lv (dsubst vv C) = lv τ₀ x₀ ∧
+        (∀ p ∈ C.varFinset, XRule Γ (rcp p.1 p.2) (vv p.1 p.2)) ∧
+        (∀ p ∈ C.varFinset, Normal R (Val.isubst lv (vv p.1 p.2) i₀)) ∧
+        (⟨υ₁, Term.app f hf Cs⟩ : (ν : S.Srt) × Term S α ν) ∈ C.subterms ∧
+        PubTerm (Term.app f hf Cs) ∧
+        ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (⟨υ₁, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
+        l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
+          Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ) ∧
+        ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
+          ∃ c : Term S α q.1, PubTerm c ∧
+            ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+            c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ := by
+  classical
+  -- the constraint's derivation, read as a public context over the rules it uses
+  obtain ⟨C, rcp, vv, hC, hCfresh, hCrec, hCval, hrules⟩ :=
+    exists_pub_ctx_of_xDed hrc (xDed_of_xSatBy hsat hit) (xVars Γ) (xVars_finite Γ)
+  -- the value side, read at the one index: `x₀λ = C₀[t₁,…,tₘ]λ`
+  have hinst : C.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = lv τ₀ x₀ i₀ := by
+    have h1 : Val.isubst lv (dsubst vv C) i₀ = lv τ₀ x₀ i₀ := by
+      rw [hCval]
+      rfl
+    rwa [Val.isubst, dsubst, Term.subst_subst] at h1
+  -- the rules' values are reduced, by the minimality `x₀` was chosen with
+  have hnormvv : ∀ p ∈ C.varFinset, Normal R (Val.isubst lv (vv p.1 p.2) i₀) := by
+    intro p hp
+    have hrule := hrules p hp
+    -- the value is a term of the system
+    have hst : (⟨p.1, (vv p.1 p.2) i₀⟩ : STerm S α) ∈ xSt Γ i₀ := by
+      rcases hrule with ⟨w, -, hmem⟩ | hmem
+      · exact mem_xSt_of_mem_measVals hmem (by rw [XItem.measVals]; exact List.mem_singleton_self _)
+          i₀
+      · exact mem_xSt_of_mem_measVals hmem (by rw [XItem.measVals]; exact List.mem_singleton_self _)
+          i₀
+    have hnv : ∀ y : α p.1, (vv p.1 p.2) i₀ ≠ Term.var y := by
+      intro y hy
+      refine hrulesnv p.1 _ _ hrule y ?_
+      rw [val_eq_diag (vv p.1 p.2) i₀, hy]
+    -- and its instance is `x₀λ` itself or a proper subterm of it
+    have hsub : (⟨p.1, Val.isubst lv (vv p.1 p.2) i₀⟩ : STerm S α)
+        ∈ (lv τ₀ x₀ i₀).subterms := by
+      rw [← hinst]
+      exact mem_subterms_of_mem_varFinset hp
+    rcases eq_or_isProperSubterm_of_mem_subterms hsub with heq | hlt
+    · exact hsame _ hst hnv heq
+    · exact hmin _ hst hlt
+  -- the sub-context the reduction happens at, and Lemma 4.6's cut of the rule along it
+  obtain ⟨υ₁, f, hf, Cs, hmemC, hCspub, hCsred, hCsargs⟩ :=
+    exists_subctx_redex (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hnormvv
+      (by rw [hinst]; exact hnn)
+  have hvars : ∀ p ∈ (Term.app f hf Cs).varFinset, p ∈ C.varFinset :=
+    fun p hp => Term.varFinset_subset_of_mem_subterms hmemC hp
+  obtain ⟨l, r, σ, d, hR, hproper, hmatch, hls, hholes⟩ :=
+    exists_decomp_of_rules_redex i₀ hCspub hRvar (fun p hp => hnormvv p (hvars p hp)) hCsargs
+      hCsred
+  exact ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
+    hmemC, hCspub, hCsred, hR, hproper, hmatch, hls, hholes⟩
+
+end Redex
+
 end Procedure
