@@ -1330,6 +1330,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    sub-case (a) is `comp_norm_free_vars` (`Procedure/FreeVars.lean`), the one lemma of §4.4 that is
    not about a rule at all.
 
+   **And the layer above the progression lemma is built** (`exists_resolved_of_phase`,
+   `Procedure/Progress.lean`): the thesis' "sachant que `>_c` est bien fondé, on conclut" is one
+   induction, and taking the progression lemma's conclusion as a hypothesis — with the invariants the
+   cases need left abstract — makes it independent of the cases that remain. What comes out is
+   Proposition 4.30 for derivations respecting the priorities, which is what `XStdStar` records; the
+   stopping condition (`lem:comp_std`) is a separate argument, on the derivation's *length*. Two
+   things the writing settled: the phase, not the single step, is the right unit for the hypothesis
+   (`XStdStar`'s own constructor is a phase, so the composition is `XStdStar.trans`), and the
+   measure's well-foundedness enters exactly once, through `R`'s subterm property.
+
    **`lem:comp_prio`'s first case is now assembled** (`exists_relate_of_rSet_nonempty`,
    `Procedure/Relate.lean`): a system missing an equation admits a `Relate` step at a value minimal
    for the subterm order — the assignment survives, the measure drops, and below that value nothing
