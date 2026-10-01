@@ -838,6 +838,120 @@ theorem xKindsOk_ofCSystem {Γ₀ : CSystem S α ι} : XKindsOk (ofCSystem Γ₀
 
 variable [Kinds S]
 
+/-- **The two `Context` rules keep the kinds separated**, read at the block either of them inserts.
+The values it carries are built from the holes' matched terms, whose variables `hqfresh` puts
+outside the system, and what it introduces are the fresh variables the step invents, which `hYnew`
+puts outside the system *and* outside the unifier's support — so no value of the new system
+mentions them. -/
+theorem sep_context_block {Γ₁ Γ₂ B : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hBval : ∀ jt ∈ B, XItem.valVars jt ⊆ ⋃ q ∈ d.pars, ↑(q.2).varFinset)
+    (hBintro : ∀ p ∈ xIntro B, ∃ q ∈ d.ys ++ d.zs, p = (⟨q.1, Ys q⟩ : Sigma α))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ p' ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, p' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (h : ∀ p ∈ xValVars (Γ₁ ++ Γ₂), p ∉ xIntro (Γ₁ ++ Γ₂)) :
+    ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ),
+      p ∉ xIntro (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) := by
+  have hLmem : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset,
+      p ∈ xValVars (Γ₁ ++ Γ₂) ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α)) :=
+    fun q hq p hp => Or.inr (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
+  have htv : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xValVars (Γ₁ ++ Γ₂) := by
+    intro q hq
+    rcases hrules q hq with ⟨w, -, hw⟩ | hw
+    · exact valVars_subset_xValVars hw
+    · exact valVars_subset_xValVars hw
+  have hset : ∀ p : Sigma α, (∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) →
+      p ∈ xValVars (Γ₁ ++ Γ₂) ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α)) := by
+    rintro p ⟨q, hq, hp⟩
+    rcases hp with hp | hp
+    · exact Or.inl (htv q hq hp)
+    · exact hLmem q (List.mem_append_left _ (List.mem_append_left _ hq)) p (Finset.mem_coe.mp hp)
+  have hmem : ∀ jt ∈ Γ₁ ++ B ++ Γ₂, jt ∈ Γ₁ ++ Γ₂ ∨ jt ∈ B := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · rcases List.mem_append.mp hj with hj | hj
+      · exact Or.inl (List.mem_append_left _ hj)
+      · exact Or.inr hj
+    · exact Or.inl (List.mem_append_right _ hj)
+  have hvalsub : xValVars (Γ₁ ++ B ++ Γ₂)
+      ⊆ xValVars (Γ₁ ++ Γ₂) ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α)) := by
+    refine xValVars_subset_of_items fun jt hjt => ?_
+    rcases hmem jt hjt with hj | hj
+    · exact fun p hp => Or.inl (Set.mem_biUnion hj hp)
+    · exact fun p hp => Or.inr (hBval jt hj hp)
+  intro p hp hc
+  have hpV := mem_of_mem_xValVars_substFo hsupp
+    (fun q hq r hr => hset r (hμvars q hq r hr)) hvalsub (fun q hq => hset q (hxs q hq)) hp
+  rw [xIntro_append, xIntro_substFo] at hc
+  rcases hc with hc | hc
+  · obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+    rcases hmem jt hjt with hj | hj
+    · -- an item of the old system introduces it, and both halves of the set exclude that
+      rcases hpV with hpval | hppar
+      · exact h p hpval (Set.mem_iUnion₂.mpr ⟨jt, hj, hpjt⟩)
+      · obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hppar
+        exact hqfresh q hq p (Finset.mem_coe.mp hpq)
+          (mem_xVars_of_mem_xIntro (Set.mem_iUnion₂.mpr ⟨jt, hj, hpjt⟩))
+    · -- or the block does, and then it is one of the fresh variables the step invented
+      obtain ⟨q, hq, rfl⟩ := hBintro p (Set.mem_iUnion₂.mpr ⟨jt, hj, hpjt⟩)
+      rcases hpV with hpval | hppar
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xValVars hpval)))
+      · exact hYnew q hq (Or.inr hppar)
+  · obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hc
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hjt
+    rw [XItem.intro_solFo, Set.mem_singleton_iff] at hpjt
+    exact not_mem_xValVars_substFo hsupp hμimg (hpjt ▸ hq) hp
+
+/-- **`Context-1` keeps them separated**, its block being one of the two. -/
+theorem sep_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hrvars : ↑r.varFinset ⊆ d.lsVars)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ p' ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, p' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (h : ∀ p ∈ xValVars (Γ₁ ++ Γ₂), p ∉ xIntro (Γ₁ ++ Γ₂)) :
+    ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ),
+      p ∉ xIntro (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) :=
+  sep_context_block d (d.valVars_block₁ Ys rcp rcp' hrvars)
+    (fun _ hp => d.mem_intro_block₁ Ys rcp rcp' r hp) hrules hsupp hxs hμimg hμvars hYnew
+    hqfresh h
+
+/-- **And `Context-2` the same**, its block being the other. -/
+theorem sep_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ p' ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, p' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (h : ∀ p ∈ xValVars (Γ₁ ++ Γ₂), p ∉ xIntro (Γ₁ ++ Γ₂)) :
+    ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ),
+      p ∉ xIntro (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
+  sep_context_block d (d.valVars_block₂ Ys rcp ctx')
+    (fun _ hp => d.mem_intro_block₂ Ys rcp ctx' hp) hrules hsupp hxs hμimg hμvars hYnew
+    hqfresh h
+
 /-- **Context-1 keeps the two kinds disjoint.** The values it inserts are the terms its
 decomposition's holes hold and the rewrite rule's right-hand side, whose variables are the rule's
 own and fresh for the system; the variables its constraints ask for are fresh for those too. -/

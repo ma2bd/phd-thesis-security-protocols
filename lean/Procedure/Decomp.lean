@@ -475,6 +475,90 @@ theorem xFacts_block₁ (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀
     · exact absurd hfact (by simp [XItem.fact])
     · exact absurd hit (by simp)
 
+/-- **The values the block carries are built from the holes' matched terms**: the constraints ask
+for them, the normalisation conditions record them, and the rule `Context-1` derives has a value
+whose variables the right-hand side keeps inside the `lᵢ`. -/
+theorem valVars_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) :
+    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx',
+      XItem.valVars jt ⊆ ⋃ q ∈ d.pars, ↑(q.2).varFinset := by
+  intro jt hjt
+  rw [block₂] at hjt
+  rcases List.mem_append.mp hjt with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · rw [constraints] at hj
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
+      intro p hp
+      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
+      exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_right _ hq)) hj'
+    · rw [norms] at hj
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
+      intro p hp
+      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
+      exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_left _ hq)) hj'
+  · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
+      simpa using hj
+    simp [XItem.valVars]
+
+/-- The same for `Context-1`'s block, whose extra item is the rule it derives. -/
+theorem valVars_block₁ (rcp rcp' : Subst S (Hole S α) α) {r : Term S α τ₀}
+    (hrvars : ↑r.varFinset ⊆ d.lsVars) :
+    ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r,
+      XItem.valVars jt ⊆ ⋃ q ∈ d.pars, ↑(q.2).varFinset := by
+  intro jt hjt
+  rw [block₁] at hjt
+  rcases List.mem_append.mp hjt with hj | hj
+  · refine valVars_block₂ d Ys rcp d.ctx jt ?_
+    rw [block₂]
+    exact List.mem_append_left _ hj
+  · rcases List.mem_cons.mp hj with rfl | hj
+    · intro p hp
+      obtain ⟨j, hj'⟩ := Set.mem_iUnion.mp hp
+      obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp (hrvars hj')
+      exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_left _ hq)) hpq
+    · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
+        simpa using hj
+      simp [XItem.valVars]
+
+/-- **And it introduces only the fresh variables the step invents**: the constraints introduce the
+`Yᵢ` and the equation binds the `Z_j`. -/
+theorem mem_intro_block₂ (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀)
+    {p : Sigma α} (hp : p ∈ xIntro (d.block₂ (ι := ι) Ys rcp ctx')) :
+    ∃ q ∈ d.ys ++ d.zs, p = (⟨q.1, Ys q⟩ : Sigma α) := by
+  obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hp
+  rw [block₂] at hjt
+  rcases List.mem_append.mp hjt with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · rw [constraints] at hj
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
+      rw [XItem.intro_ded, Set.mem_singleton_iff] at hpjt
+      exact ⟨q, List.mem_append_left _ hq, hpjt⟩
+    · rw [norms] at hj
+      obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
+      exact absurd hpjt (by simp)
+  · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
+      simpa using hj
+    rw [XItem.intro_eqn] at hpjt
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hpjt
+    exact ⟨q, List.mem_append_right _ hq, rfl⟩
+
+/-- The same for `Context-1`'s block: the rule it derives introduces nothing. -/
+theorem mem_intro_block₁ (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀)
+    {p : Sigma α} (hp : p ∈ xIntro (d.block₁ (ι := ι) Ys rcp rcp' r)) :
+    ∃ q ∈ d.ys ++ d.zs, p = (⟨q.1, Ys q⟩ : Sigma α) := by
+  obtain ⟨jt, hjt, hpjt⟩ := Set.mem_iUnion₂.mp hp
+  rw [block₁] at hjt
+  rcases List.mem_append.mp hjt with hj | hj
+  · refine mem_intro_block₂ d Ys rcp d.ctx (Set.mem_iUnion₂.mpr ⟨jt, ?_, hpjt⟩)
+    rw [block₂]
+    exact List.mem_append_left _ hj
+  · rcases List.mem_cons.mp hj with rfl | hj
+    · exact absurd hpjt (by simp)
+    · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
+        simpa using hj
+      rw [XItem.intro_eqn] at hpjt
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hpjt
+      exact ⟨q, List.mem_append_right _ hq, rfl⟩
+
 end Block
 
 /-! ## The two computations the `Context` rules rest on
