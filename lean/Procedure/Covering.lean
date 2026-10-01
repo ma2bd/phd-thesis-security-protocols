@@ -116,6 +116,21 @@ theorem xRuleOk_of_xRule {Γ : XSystem S α ι} (h : XStrat Γ) {τ : S.Srt} {M 
   · exact h _ hw
   · exact h _ hk
 
+/-- **What inverting a derivation asks of the rules it may use**: each one's recipe is legal in the
+system and is not a second-order variable unless it is a parameter. Both are consequences of
+well-formedness and stratification (`xRulesLegal_of_wf`), but they are *all* the inversion uses —
+which is what matters for a system a `Context` step has built and the unifier has not yet closed.
+There the rule the step adds has the rewrite rule's own right-hand side as its value, whose
+variables the system covers only through the unifier, so that system is not yet well formed and not
+yet stratified; its rules' *recipes*, on the other hand, are legal where they stand (finding 60). -/
+def XRulesLegal [Kinds S] (Γ : XSystem S α ι) : Prop :=
+  ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+    (∀ y : α τ, M = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧ XRecipeOpen Γ M
+
+theorem xRulesLegal_of_wf [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ) :
+    XRulesLegal Γ :=
+  fun _ _ _ hrule => ⟨(xRuleOk_of_xRule hstrat hrule).1, hwf.xRecipeOpen_of_xRule hrule⟩
+
 /-- **The condition travels to a system that covers as much and whose levels have not moved.** -/
 theorem xRuleOk_mono {Γ Γ' : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
     (h : XRuleOk Γ M t) (hpars : xPars Γ ⊆ xPars Γ')

@@ -470,22 +470,27 @@ offers and `uv` the reduct that recipe derives, read symbolically so that the de
 system the step **builds**, because `Context-1`'s offered recipe derives the reduct only through the
 rule that step adds (finding 59); what comes out is the pair the step needs — the recipes Lemma 4.18
 moved, the values the first-order problem solves for, the reductions the measure is spent on — with
-the old items' conditions read in `Γf`, which is what `comp_context₁`/`₂` now ask for. -/
+the old items' conditions read in `Γf`, which is what `comp_context₁`/`₂` now ask for.
+
+What is asked of `Γf` is deliberately less than its well-formedness: its rules' *recipes* are legal
+where they stand (`XRulesLegal`), and each rule satisfies Proposition 4.19 **at the variables the
+old system covers** (`XRuleOkOn Γ`). That is all the inversion of the designated constraint's
+derivation and Lemma 4.20's ranking use, and it is all a `Context-1` block satisfies before the
+unifier has run: the rule the step adds has the rewrite rule's own right-hand side as its value, and
+those variables are fresh for the old system — covered only once the unifier has sent them inside
+the matched terms (finding 60). Reading the ranking at the *old* system is what makes the fresh
+constraints' own recipes irrelevant to it, which is why no condition on them is left here. -/
 theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt} {W hh : α υ}
     {N : Term S α υ} {uv : Val S α ι υ} {ρ : ElemRepl S α} {Γf : XSystem S α ι}
     {lv₁ lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ} (c : CtxHole Γ rc lv X₀ x₀ W hh)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
     -- the system the step builds, whose facts the moved derivations are read in
-    (hΓsub : ∀ it ∈ Γ, it ∈ Γf) (hwff : XSysWF Γf) (hstratf : XStrat Γf)
-    (hresf : XPreResolved Γf) (hparsf : xPars Γf ⊆ xPars Γ)
-    (hparlev : ∀ q : Sigma α, parLevel Γf q = parLevel Γ q)
-    (hdedlev : ∀ p ∈ xDed Γ, dedLevel Γf p = dedLevel Γ p)
+    (hΓsub : ∀ it ∈ Γ, it ∈ Γf) (hlegf : XRulesLegal Γf) (hparsf : xPars Γf ⊆ xPars Γ)
+    (hstratf : ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν), XRule Γf M t →
+      XRuleOkOn Γ M t)
     (hΓext : ∀ it ∈ Γf, ∀ q ∈ XItem.recipeVars it, ∀ M : Term S α q.1,
       XItem.solSo q.2 M ∉ Γ)
-    (hlevelY : ∀ p ∈ xDed Γf, p ∉ xDed Γ → maxpar Γf (rc p.1 p.2) ≤ dedLevel Γf p)
-    (hYsub : ∀ p ∈ xDed Γf, p ∉ xDed Γ →
-      (⟨υ, c.sub.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc p.1 p.2).subterms)
     (hsat : XSatBy E R false rc lv Γ) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
       ∀ i : ι, Normal R (Val.isubst lv t i))
@@ -526,23 +531,11 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       (N := N) hwf hstrat hrc hsat hWd hWp hX₀d c.readR c.shapeR hMN c.legR hNleg
   have hlevel' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p := fun p hp =>
     le_trans (hmax hmaxN p) (hlevel p hp)
-  -- the same at the system the step builds: it publishes no parameter, so the levels agree, and
-  -- the fresh constraints' recipes are the caller's
-  have hlev : XLevelsOk Γ Γf := ⟨hparlev, fun p hp => le_of_eq (hdedlev p hp)⟩
+  -- the system the step builds reads the same recipes, its parameters being the old ones
   have hrcf' : RcOk rc' Γf := RcOk.mono hparsf hrc'
   have hfsub : ∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       xFacts rc'' lv'' Γ ⊆ xFacts rc'' lv'' Γf :=
     fun rc'' lv'' => xFacts_mono rc'' lv'' hΓsub
-  have hlevelf : ∀ p ∈ xDed Γf, maxpar Γf (rc' p.1 p.2) ≤ dedLevel Γf p := by
-    intro p hp
-    by_cases hpΓ : p ∈ xDed Γ
-    · rw [maxpar_congr_levels hlev, hdedlev p hpΓ]
-      exact hlevel' p hpΓ
-    · have hrcp : rc' p.1 p.2 = rc p.1 p.2 := by
-        by_contra hc
-        exact hYsub p hp hpΓ (hchange p hc)
-      rw [hrcp]
-      exact hlevelY p hp hpΓ
   -- the extension at the rule's variables is invisible to the system
   have hfactsext : ∀ rc'' : Subst S α α, xFacts rc'' lv₁ Γ = xFacts rc'' lv Γ := fun rc'' =>
     xFacts_congr_lv fun it hit p hp =>
@@ -623,19 +616,17 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
           exact XDed.mono (hfsub rc' lv₁) h3
       obtain ⟨v, hdedv, hredv⟩ := hstep
       obtain ⟨C, w, hC, hw, -, -, hused, hder, hcong⟩ :=
-        exists_symb_ctx_of_xDed (R := R) hwff hstratf hrcf' hdedv
+        exists_symb_ctx_of_xDed (R := R) hlegf hrcf' hdedv
       refine ⟨X, w, fun X' hit' => ⟨?_, fun i => ?_, fun z hz Y hitY => ?_, fun lv'' => ?_,
         fun lv'' hredlv => hcong lv'' hredlv⟩⟩
       · have h1 : (⟨τ, X'⟩ : Sigma α) = ⟨τ, X⟩ := eq_of_asked_eq hres hit' hit rfl
         simpa using h1
       · rw [hw]
         exact hredv i
-      · obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwff hrcf' hlevelf
-          (fun ν M t hrule => (xRuleOk_of_xRule hstratf hrule).on) hused z hz
-          (mem_xCovered_of_ded_var (hΓsub _ hitY) hz)
+      · obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hrc' hlevel' hstratf hused z hz
+          (mem_xCovered_of_ded_var hitY hz)
         obtain rfl : p = (⟨z.1, Y⟩ : Sigma α) :=
-          eq_of_xCovers_of_preResolved hresf (hΓsub _ hitY) hcovp
-        rw [maxpar_congr_levels hlev, maxpar_congr_levels hlev] at hlt
+          eq_of_xCovers_of_preResolved hres hitY hcovp
         rcases hlt with hlt | ⟨hle, hps⟩
         · exact Or.inl hlt
         · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hps⟩

@@ -293,9 +293,13 @@ This is `exists_ctx_of_xDed'` and `exists_symb_of_xDed` in one induction, which 
 `Context` rules need of every constraint: the recipe side feeds the system of second-order equations
 Lemma 4.18 moves, the value side feeds the first-order problem `exists_lv_of_symb` solves, and the
 derivation clause is what ties the two together. At the constraints the step does not touch the
-replacement is the identity. -/
-theorem exists_symb_ctx_of_xDed {R : Rules S α} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
-    (hrc : RcOk rc Γ) :
+replacement is the identity.
+
+What it asks of the system is only `XRulesLegal` — each rule's recipe legal where it stands, and not
+a second-order variable unless a parameter — and not its well-formedness, because the system a
+`Context` step builds is read here before the unifier has closed it and is not yet well formed
+(finding 60). -/
+theorem exists_symb_ctx_of_xDed {R : Rules S α} (hleg : XRulesLegal Γ) (hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∃ (C : Term S α τ) (w : Val S α ι τ), C.subst rc = P ∧ Val.isubst lv w = v ∧
         (∀ y : α τ, C = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
@@ -330,15 +334,11 @@ theorem exists_symb_ctx_of_xDed {R : Rules S α} (hwf : XSysWF Γ) (hstrat : XSt
         exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨y, t, rfl, rfl, hit⟩))
       · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
           hredlv p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
-    · -- an environment rule: the context is its recipe, legal at its own position
-      obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
-      obtain ⟨-, -, hrecipes⟩ := hwf.at_pos hdec
-      refine ⟨M, t, rfl, rfl, fun y hy => (hstrat _ hit).1 y hy, ⟨hrecipes.1, fun q hq => ?_⟩,
+    · -- an environment rule: the context is its recipe, legal where the rule stands
+      obtain ⟨hshape, hrecipe⟩ := hleg _ M t (Or.inr hit)
+      refine ⟨M, t, rfl, rfl, hshape, hrecipe,
         fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
         fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
-      · rcases hrecipes.2 hq with hq' | hq'
-        · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hq')
-        · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hq')
       · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
       · exact .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩))
       · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
