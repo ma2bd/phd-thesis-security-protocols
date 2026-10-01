@@ -122,6 +122,19 @@ theorem mem_xDed_of_mem_xVnps {p : Sigma α} (h : p ∈ xVnps Γ) : p ∈ xDed �
   obtain ⟨t, hmem, -⟩ := mem_xVnps.mp h
   exact List.mem_map.mpr ⟨XItem.ded p.2 t, hmem, rfl⟩
 
+/-- **The cut the restricted frame is taken at, read off `X ⪯ M₀`.** Both readings of the
+pre-order put a constraint's arity under `max (maxpar M₀) (maxar M₀)`, which is the thesis' `k'` in
+`cor:appl_context`; so Corollaries 4.26 and 4.27's second conclusion is exactly the `arity` field
+the pre-resolution phase carries. `Narrowing`'s cut is the *strict* refinement of this, which total
+stratification buys (finding 74). -/
+theorem dedLevel_le_of_xPrec {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    (hprec : ∀ Y ∈ xVnps Γ, Y ∈ M₀.varFinset ∨ dedLevel Γ Y < maxpar Γ M₀) :
+    ∀ Y ∈ xVnps Γ, dedLevel Γ Y ≤ max (maxpar Γ M₀) (maxar Γ M₀) := by
+  intro Y hY
+  rcases hprec Y hY with hin | hlt
+  · exact le_trans (dedLevel_le_maxar hin) (le_max_right _ _)
+  · omega
+
 /-- **The shape every case of Lemma 4.24 takes**: `vnps` is a set of constraint variables, which
 publish no parameter, so the `maxpar` half of `⪯` is free and only the second half is at stake. -/
 theorem xPrecOf_xVnps [Kinds S] (hwf : XSysWF Γ) {Bs : Finset (Sigma α)} {θ : Subst S α α}
