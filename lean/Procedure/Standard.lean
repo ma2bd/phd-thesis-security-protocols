@@ -210,6 +210,160 @@ theorem xNps_eq_empty_of_single {τ₀ : S.Srt} {X : α τ₀} {t₀ : Val S α 
   · exact not_mem_ded_of_wf hwf (hone Y (hsub _ _ _ hmem) ▸ hmem)
   · exact not_mem_ded_of_wf hwf (hone Y (hsub _ _ _ hY) ▸ hY)
 
+/-- **Lemma 4.15(ii) for `Imitate`**: the rule leaves the term's arguments, which are strict
+subterms of it, and the constraints it keeps are pre-resolved (`xNps_eq_empty_of_single`), so they
+leave nothing. The first-order substitution is the identity — `Imitate` unifies nothing. -/
+theorem xNps_strict_imitate {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {Δ₁ Δ₂ : XSystem S α ι}
+    {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hdec : Γ = Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂)
+    (hwf : XSysWF Γ) (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
+    (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z) :
+    ValsInStrict (xNps (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Δ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Δ₂)))
+      (valImg Term.idSubst {(⟨τ₀, t₀⟩ : XVal S α ι)}) := by
+  subst hdec
+  rintro ⟨υ, v⟩ hp i
+  have hmemX : XItem.ded X (fun j => Term.app f hf fun k => ts k j) ∈
+      Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  have hnpsX : (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι) ∈
+      xNps (Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂) :=
+    Or.inl ⟨X, hmemX, fun x hx => absurd (congrFun hx i) (by simp)⟩
+  have heq := hsingle _ hnpsX
+  rw [Sigma.mk.injEq] at heq
+  obtain ⟨rfl, heq2⟩ := heq
+  have hfts : (fun j => Term.app f hf fun k => ts k j) = t₀ := eq_of_heq heq2
+  subst hfts
+  have hempty : xNps (Δ₁ ++ Δ₂) = ∅ :=
+    xNps_eq_empty_of_single hwf hsingle fun Y hY => hone Y X hY hmemX
+  -- the constraints of the new system are the old ones and the arguments of the term
+  rw [xNps_xSubstSo] at hp
+  have hold : ∀ (ω : S.Srt) (Y : α ω) (u : Val S α ι ω),
+      XItem.ded Y u ∈ Δ₁ ++ (List.ofFn fun k => XItem.ded (Xs k) (ts k)) ++
+        XItem.solSo X (Term.app f hf fun k => Term.var (Xs k)) :: Δ₂ →
+      (∃ k, (⟨ω, u⟩ : XVal S α ι) = ⟨_, ts k⟩) ∨ XItem.ded Y u ∈ Δ₁ ++ Δ₂ := by
+    intro ω Y u hmem
+    rcases List.mem_append.mp hmem with h1 | h1
+    · rcases List.mem_append.mp h1 with h2 | h2
+      · exact Or.inr (List.mem_append_left _ h2)
+      · obtain ⟨k, hk⟩ := List.mem_ofFn.mp h2
+        rw [XItem.ded.injEq] at hk
+        obtain ⟨rfl, -, hu⟩ := hk
+        exact Or.inl ⟨k, by rw [eq_of_heq hu]⟩
+    · rcases List.mem_cons.mp h1 with h2 | h2
+      · exact absurd h2 (by simp)
+      · exact Or.inr (List.mem_append_right _ h2)
+  have hkey : ∃ k, (⟨υ, v⟩ : XVal S α ι) = ⟨_, ts k⟩ := by
+    rcases hp with ⟨Y, hmem, hvarp⟩ | ⟨Y, Z, hY, hZ, hYZ⟩
+    · rcases hold _ _ _ hmem with hk | hk
+      · exact hk
+      · have hmem' : (⟨υ, v⟩ : XVal S α ι) ∈ xNps (Δ₁ ++ Δ₂) := Or.inl ⟨Y, hk, hvarp⟩
+        rw [hempty] at hmem'
+        exact absurd hmem' (Set.notMem_empty _)
+    · rcases hold _ _ _ hY with hk | hk
+      · exact hk
+      rcases hold _ _ _ hZ with hk' | hk'
+      · exact hk'
+      have hmem' : (⟨υ, v⟩ : XVal S α ι) ∈ xNps (Δ₁ ++ Δ₂) := Or.inr ⟨Y, Z, hk, hk', hYZ⟩
+      rw [hempty] at hmem'
+      exact absurd hmem' (Set.notMem_empty _)
+  obtain ⟨k, hk⟩ := hkey
+  rw [Sigma.mk.injEq] at hk
+  obtain ⟨rfl, hk2⟩ := hk
+  have hv : v = ts k := eq_of_heq hk2
+  refine ⟨⟨τ, Val.isubst (diag (Term.idSubst : Subst S α α))
+      (fun j => Term.app f hf fun l => ts l j)⟩, mem_valImg (Set.mem_singleton _), i, ?_⟩
+  dsimp only
+  rw [isubst_diag_id, hv]
+  exact IsProperSubterm.direct hf (fun l => ts l i) k
+
+/-- **Lemma 4.15(ii) for `Project`**: the rule leaves the images of its unifier, whose support lies
+in the variables of the two terms it unifies — and neither is a variable, the constraint's value
+being the one term not pre-resolved and the rule's value being no variable either (property (a)), so
+each image is a *strict* subterm of the instance. -/
+theorem xNps_strict_project {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} {Δ₁ Δ₂ : XSystem S α ι}
+    {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hdec : Γ = Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂)
+    (hwf : XSysWF Γ) (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
+    (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
+    (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
+      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
+    (hrule : XRule Γ M t)
+    (hunif : Val.isubst (diag μ) t
+      = Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j)) :
+    ValsInStrict (xNps (xSubstFo μ (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂)) ++
+        xRecordsFo xs μ))
+      (valImg μ {(⟨τ₀, t₀⟩ : XVal S α ι)}) := by
+  subst hdec
+  rintro ⟨υ, v⟩ hp i
+  have hmemX : XItem.ded X (fun j => Term.app f hf fun k => ts k j) ∈
+      Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  have hnpsX : (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι) ∈
+      xNps (Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂) :=
+    Or.inl ⟨X, hmemX, fun x hx => absurd (congrFun hx i) (by simp)⟩
+  have heq := hsingle _ hnpsX
+  rw [Sigma.mk.injEq] at heq
+  obtain ⟨rfl, heq2⟩ := heq
+  have hfts : (fun j => Term.app f hf fun k => ts k j) = t₀ := eq_of_heq heq2
+  subst hfts
+  have hempty : xNps (Δ₁ ++ Δ₂) = ∅ :=
+    xNps_eq_empty_of_single hwf hsingle fun Y hY => hone Y X hY hmemX
+  have hrec : xNps (xSubstFo μ (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂)) ++
+      xRecordsFo xs μ) ⊆
+        xNps (xSubstFo μ (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂))) := by
+    refine xNps_mono_ded fun ω Y u hmem => ?_
+    rcases List.mem_append.mp hmem with h1 | h1
+    · exact h1
+    · obtain ⟨q, -, hq⟩ := List.mem_map.mp h1
+      exact absurd hq (by simp)
+  have hxsub : xNps (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂))
+      ⊆ xNps (Δ₁ ++ Δ₂) := by
+    rw [xNps_xSubstSo]
+    refine xNps_mono_ded fun ω Y u hmem => ?_
+    rcases List.mem_append.mp hmem with h1 | h1
+    · exact List.mem_append_left _ h1
+    · rcases List.mem_cons.mp h1 with h2 | h2
+      · exact absurd h2 (by simp)
+      · exact List.mem_append_right _ h2
+  rcases (xNps_xSubstFo hsupp) (hrec hp) with hcase | hcase
+  · obtain ⟨q, hq, hveq⟩ := hcase
+    have hmem' := hxsub hq
+    rw [hempty] at hmem'
+    exact absurd hmem' (Set.notMem_empty _)
+  · obtain ⟨q, hq, hveq⟩ := hcase
+    rw [Sigma.mk.injEq] at hveq
+    obtain ⟨rfl, hveq2⟩ := hveq
+    have hv : v = fun _ => μ q.1 q.2 := eq_of_heq hveq2
+    refine ⟨⟨τ, Val.isubst (diag μ) (fun j => Term.app f hf fun l => ts l j)⟩,
+      mem_valImg (Set.mem_singleton _), ?_⟩
+    rcases hxs q hq with hvar | hvar
+    · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hvar
+      refine ⟨j, ?_⟩
+      have h1 : IsProperSubterm (μ q.1 q.2) ((t j).subst μ) :=
+        isProperSubterm_subst_of_mem_varFinset (fun y => hΦ _ M t hrule j y)
+          (Finset.mem_coe.mp hj)
+      have h2 : (t j).subst μ = (Term.app f hf fun l => ts l j).subst μ := by
+        have h3 := congrFun hunif j
+        rw [isubst_diag_apply, isubst_diag_apply] at h3
+        exact h3
+      rw [h2] at h1
+      dsimp only
+      rw [hv, isubst_diag_apply]
+      exact h1
+    · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hvar
+      refine ⟨j, ?_⟩
+      dsimp only
+      rw [hv, isubst_diag_apply]
+      exact isProperSubterm_subst_of_mem_varFinset (fun y => by simp) (Finset.mem_coe.mp hj)
+
 /-- **Lemma 4.15(ii)**: when a single value of the system is not pre-resolved, and a single
 constraint asks for it, a pre-resolution step leaves only *strict* subterms of it, instantiated,
 not pre-resolved. `Coalesce` cannot apply — it asks for two constraints on the same term — `Imitate`
@@ -240,124 +394,9 @@ theorem xNps_strict_of_single {τ₀ : S.Srt} {t₀ : Val S α ι τ₀} (hwf : 
     subst ht
     exact hne (by rw [hone X₁ X₂ hmem₁ hmem₂])
   | @imitate Δ₁ Δ₂ τ X f hf hpub Xs ts hXs hXsnd =>
-    refine ⟨Term.idSubst, ?_⟩
-    rintro ⟨υ, v⟩ hp i
-    have hmemX : XItem.ded X (fun j => Term.app f hf fun k => ts k j) ∈
-        Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂ :=
-      List.mem_append_right _ (List.mem_cons_self ..)
-    have hnpsX : (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι) ∈
-        xNps (Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂) :=
-      Or.inl ⟨X, hmemX, fun x hx => absurd (congrFun hx i) (by simp)⟩
-    have heq := hsingle _ hnpsX
-    rw [Sigma.mk.injEq] at heq
-    obtain ⟨rfl, heq2⟩ := heq
-    have hfts : (fun j => Term.app f hf fun k => ts k j) = t₀ := eq_of_heq heq2
-    subst hfts
-    have hempty : xNps (Δ₁ ++ Δ₂) = ∅ :=
-      xNps_eq_empty_of_single hwf hsingle fun Y hY => hone Y X hY hmemX
-    -- the constraints of the new system are the old ones and the arguments of the term
-    rw [xNps_xSubstSo] at hp
-    have hold : ∀ (ω : S.Srt) (Y : α ω) (u : Val S α ι ω),
-        XItem.ded Y u ∈ Δ₁ ++ (List.ofFn fun k => XItem.ded (Xs k) (ts k)) ++
-          XItem.solSo X (Term.app f hf fun k => Term.var (Xs k)) :: Δ₂ →
-        (∃ k, (⟨ω, u⟩ : XVal S α ι) = ⟨_, ts k⟩) ∨ XItem.ded Y u ∈ Δ₁ ++ Δ₂ := by
-      intro ω Y u hmem
-      rcases List.mem_append.mp hmem with h1 | h1
-      · rcases List.mem_append.mp h1 with h2 | h2
-        · exact Or.inr (List.mem_append_left _ h2)
-        · obtain ⟨k, hk⟩ := List.mem_ofFn.mp h2
-          rw [XItem.ded.injEq] at hk
-          obtain ⟨rfl, -, hu⟩ := hk
-          exact Or.inl ⟨k, by rw [eq_of_heq hu]⟩
-      · rcases List.mem_cons.mp h1 with h2 | h2
-        · exact absurd h2 (by simp)
-        · exact Or.inr (List.mem_append_right _ h2)
-    have hkey : ∃ k, (⟨υ, v⟩ : XVal S α ι) = ⟨_, ts k⟩ := by
-      rcases hp with ⟨Y, hmem, hvarp⟩ | ⟨Y, Z, hY, hZ, hYZ⟩
-      · rcases hold _ _ _ hmem with hk | hk
-        · exact hk
-        · have hmem' : (⟨υ, v⟩ : XVal S α ι) ∈ xNps (Δ₁ ++ Δ₂) := Or.inl ⟨Y, hk, hvarp⟩
-          rw [hempty] at hmem'
-          exact absurd hmem' (Set.notMem_empty _)
-      · rcases hold _ _ _ hY with hk | hk
-        · exact hk
-        rcases hold _ _ _ hZ with hk' | hk'
-        · exact hk'
-        have hmem' : (⟨υ, v⟩ : XVal S α ι) ∈ xNps (Δ₁ ++ Δ₂) := Or.inr ⟨Y, Z, hk, hk', hYZ⟩
-        rw [hempty] at hmem'
-        exact absurd hmem' (Set.notMem_empty _)
-    obtain ⟨k, hk⟩ := hkey
-    rw [Sigma.mk.injEq] at hk
-    obtain ⟨rfl, hk2⟩ := hk
-    have hv : v = ts k := eq_of_heq hk2
-    refine ⟨⟨τ, Val.isubst (diag (Term.idSubst : Subst S α α))
-        (fun j => Term.app f hf fun l => ts l j)⟩, mem_valImg (Set.mem_singleton _), i, ?_⟩
-    dsimp only
-    rw [isubst_diag_id, hv]
-    exact IsProperSubterm.direct hf (fun l => ts l i) k
+    exact ⟨Term.idSubst, xNps_strict_imitate rfl hwf hsingle hone⟩
   | @project Δ₁ Δ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
-    refine ⟨μ, ?_⟩
-    rintro ⟨υ, v⟩ hp i
-    have hmemX : XItem.ded X (fun j => Term.app f hf fun k => ts k j) ∈
-        Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂ :=
-      List.mem_append_right _ (List.mem_cons_self ..)
-    have hnpsX : (⟨τ, fun j => Term.app f hf fun k => ts k j⟩ : XVal S α ι) ∈
-        xNps (Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Δ₂) :=
-      Or.inl ⟨X, hmemX, fun x hx => absurd (congrFun hx i) (by simp)⟩
-    have heq := hsingle _ hnpsX
-    rw [Sigma.mk.injEq] at heq
-    obtain ⟨rfl, heq2⟩ := heq
-    have hfts : (fun j => Term.app f hf fun k => ts k j) = t₀ := eq_of_heq heq2
-    subst hfts
-    have hempty : xNps (Δ₁ ++ Δ₂) = ∅ :=
-      xNps_eq_empty_of_single hwf hsingle fun Y hY => hone Y X hY hmemX
-    have hrec : xNps (xSubstFo μ (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂)) ++
-        xRecordsFo xs μ) ⊆
-          xNps (xSubstFo μ (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂))) := by
-      refine xNps_mono_ded fun ω Y u hmem => ?_
-      rcases List.mem_append.mp hmem with h1 | h1
-      · exact h1
-      · obtain ⟨q, -, hq⟩ := List.mem_map.mp h1
-        exact absurd hq (by simp)
-    have hxsub : xNps (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂))
-        ⊆ xNps (Δ₁ ++ Δ₂) := by
-      rw [xNps_xSubstSo]
-      refine xNps_mono_ded fun ω Y u hmem => ?_
-      rcases List.mem_append.mp hmem with h1 | h1
-      · exact List.mem_append_left _ h1
-      · rcases List.mem_cons.mp h1 with h2 | h2
-        · exact absurd h2 (by simp)
-        · exact List.mem_append_right _ h2
-    rcases (xNps_xSubstFo hsupp) (hrec hp) with hcase | hcase
-    · obtain ⟨q, hq, hveq⟩ := hcase
-      have hmem' := hxsub hq
-      rw [hempty] at hmem'
-      exact absurd hmem' (Set.notMem_empty _)
-    · obtain ⟨q, hq, hveq⟩ := hcase
-      rw [Sigma.mk.injEq] at hveq
-      obtain ⟨rfl, hveq2⟩ := hveq
-      have hv : v = fun _ => μ q.1 q.2 := eq_of_heq hveq2
-      refine ⟨⟨τ, Val.isubst (diag μ) (fun j => Term.app f hf fun l => ts l j)⟩,
-        mem_valImg (Set.mem_singleton _), ?_⟩
-      rcases hxs q hq with hvar | hvar
-      · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hvar
-        refine ⟨j, ?_⟩
-        have h1 : IsProperSubterm (μ q.1 q.2) ((t j).subst μ) :=
-          isProperSubterm_subst_of_mem_varFinset (fun y => hΦ _ M t hrule j y)
-            (Finset.mem_coe.mp hj)
-        have h2 : (t j).subst μ = (Term.app f hf fun l => ts l j).subst μ := by
-          have h3 := congrFun hunif j
-          rw [isubst_diag_apply, isubst_diag_apply] at h3
-          exact h3
-        rw [h2] at h1
-        dsimp only
-        rw [hv, isubst_diag_apply]
-        exact h1
-      · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hvar
-        refine ⟨j, ?_⟩
-        dsimp only
-        rw [hv, isubst_diag_apply]
-        exact isProperSubterm_subst_of_mem_varFinset (fun y => by simp) (Finset.mem_coe.mp hj)
+    exact ⟨μ, xNps_strict_project rfl hwf hsingle hone hΦ hrule hunif hsupp hxs⟩
 
 end Single
 
