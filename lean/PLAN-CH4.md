@@ -2214,6 +2214,29 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
 
 
+66. **The phase's invariant cannot ask for total stratification at the point where the phase
+   opens** — and that is not a defect of the encoding but the place where the thesis' "soit `Σ` un
+   système accessible" hides something. Proposition 4.28 is proved for a *pre-resolved* system, and
+   for `Context-1` it has to be: that rule adds a recipe of its own, and the recipe is totally
+   stratified only once the pre-resolution run has finished (finding 38). So right after a
+   `Context-1` step what holds is `XTotStratBut Γ (some e)`, total stratification with that one rule
+   excused, and the pre-resolution phase opens there.
+
+   Where this bites is small and precise. The dispatch uses total stratification exactly once, in
+   `exists_project_data`, which passes it to `xRecipeOpen_of_used`, which uses it exactly once, as
+   `xTotStrat_of_xRule htot hrule` — total stratification *of the rule the constraint's derivation
+   used*. So the fix is to weaken those two to take that rule's own condition, and then the phase's
+   invariant is the excused form together with whatever says the excused rule is not the one a
+   constraint's derivation reads. Whether that last part holds — whether a constraint can be met,
+   in the middle of the phase, by the very rule `Context-1` has just published — is the question to
+   settle next; the thesis does not ask it, because for it `Σ` is reachable and Proposition 4.28
+   applies to reachable systems without further thought.
+
+   The rest of `XPhaseOk` travels across a main step by the lemmas already proved
+   (`xSysWF_of_derivation`, `xStrat_of_derivation`, `xKindsOk_of_mainStep` for the kinds), so this
+   one condition is what stands between `exists_preResolved` and an unconditional Proposition 4.30
+   for priority-respecting derivations.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
