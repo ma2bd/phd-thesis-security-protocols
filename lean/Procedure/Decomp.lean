@@ -285,6 +285,17 @@ theorem mem_pars_of_holeIn {q : Sigma (Hole S α)} (hq : HoleIn q d.ctx) : q ∈
 theorem holeIn_of_mem_pars {q : Sigma (Hole S α)} (hq : q ∈ d.pars) : HoleIn q d.ctx :=
   (d.mem_pars q).mpr hq
 
+/-- **A hole's own variables are variables of the term the context decomposes** — so §4.1's renaming
+convention, taken at the rule, is read at every hole of the decomposition. -/
+theorem varFinset_subset_of_mem_pars {q : Sigma (Hole S α)} (hq : q ∈ d.pars) :
+    ↑(q.2).varFinset ⊆ (↑l.varFinset : Set (Sigma α)) := by
+  intro p hp
+  have h1 : p ∈ (d.ctx.subst (fun _ m => m)).varFinset :=
+    mem_varFinset_subst_of_holeIn (θ := fun _ m => m) (d.holeIn_of_mem_pars hq)
+      (Finset.mem_coe.mp hp)
+  rw [d.inst] at h1
+  exact Finset.mem_coe.mpr h1
+
 /-- A hole of the `yᵢ` or the `z_j` holds a variable. -/
 theorem exists_var_of_mem {q : Sigma (Hole S α)} (hq : q ∈ d.ys ++ d.zs) :
     ∃ y : α q.1, q.2 = .var y := by
@@ -928,14 +939,20 @@ one hypothesis the thesis leaves silent is that no rule's left-hand side is a va
 `f` of arity zero nothing else rules it out. -/
 theorem exists_decomp_of_redex [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ : S.Srt} {f : S.Op}
     {hf : S.resSort f = τ₀} {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
-    {ν : Subst S α α} (hC : PubTerm (Term.app f hf Cs))
+    {ν : Subst S α α} {V : Set (Sigma α)} (hC : PubTerm (Term.app f hf Cs))
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ .var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ V) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
     (hν : ∀ p ∈ (Term.app f hf Cs).varFinset, Normal R (ν p.1 p.2))
     (hargs : ∀ i, Normal R ((Cs i).subst ν))
     (hred : ¬ Normal R ((Term.app f hf Cs).subst ν)) :
     ∃ (l r : Term S α τ₀) (σ : Subst S α α) (d : Decomp l),
       (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧ l.subst σ = (Term.app f hf Cs).subst ν ∧ d.Proper ∧
+        (∀ p ∈ l.varFinset, p ∉ V) ∧ ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
         ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
           ∃ c : Term S α q.1, PubTerm c ∧
             ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
@@ -944,13 +961,15 @@ theorem exists_decomp_of_redex [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
   have hred' : ¬ Normal R (Term.app f hf fun i => (Cs i).subst ν) := by
     rw [← Term.subst_app]
     exact hred
-  obtain ⟨l, r, σ, hR, heq⟩ := exists_rule_of_not_normal hargs hred'
+  obtain ⟨l₀, r₀, σ₀, hR₀, heq₀⟩ := exists_rule_of_not_normal hargs hred'
+  -- and the rule may be taken with its variables fresh: §4.1's renaming convention
+  obtain ⟨l, r, σ, hR, hmatchσ, hlfresh, hrvars⟩ := hfresh _ l₀ r₀ σ₀ hR₀
   have heq' : (Term.app f hf Cs).subst ν = l.subst σ := by
-    rw [Term.subst_app]
-    exact heq.symm
+    rw [Term.subst_app, hmatchσ]
+    exact heq₀.symm
   obtain ⟨d, hproper, hholes⟩ :=
     exists_decomp_of_match hC heq' hR hν (hRvar τ₀ l r hR)
-  exact ⟨l, r, σ, d, hR, heq' ▸ rfl, hproper, hholes⟩
+  exact ⟨l, r, σ, d, hR, heq' ▸ rfl, hproper, hlfresh, hrvars, hholes⟩
 
 end Lemma46
 
@@ -976,25 +995,31 @@ holes it is a public context over those same variables, which is what the rules'
 closed terms at the `z_j` are built from. -/
 theorem exists_decomp_of_rules_redex {τ₀ : S.Srt} {f : S.Op} {hf : S.resSort f = τ₀}
     {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {vv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (i₀ : ι) (hC : PubTerm (Term.app f hf Cs))
+    {V : Set (Sigma α)} (i₀ : ι) (hC : PubTerm (Term.app f hf Cs))
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ .var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ V) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
     (hnorm : ∀ p ∈ (Term.app f hf Cs).varFinset, Normal R (Val.isubst lv (vv p.1 p.2) i₀))
     (hargs : ∀ i, Normal R ((Cs i).subst fun υ y => Val.isubst lv (vv υ y) i₀))
     (hred : ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀)) :
     ∃ (l r : Term S α τ₀) (σ : Subst S α α) (d : Decomp l),
       (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
       l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+      (∀ p ∈ l.varFinset, p ∉ V) ∧ ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
       (∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
         Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ) ∧
       ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
         ∃ c : Term S α q.1, PubTerm c ∧
           ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
           c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ := by
-  obtain ⟨l, r, σ, d, hR, heq, hproper, hholes⟩ :=
-    exists_decomp_of_redex (R := R) (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hRvar hnorm
-      hargs hred
-  refine ⟨l, r, σ, d, hR, hproper, heq, fun q hq => ?_,
+  obtain ⟨l, r, σ, d, hR, heq, hproper, hlfresh, hrvars, hholes⟩ :=
+    exists_decomp_of_redex (R := R) (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hRvar hfresh
+      hnorm hargs hred
+  refine ⟨l, r, σ, d, hR, hproper, heq, hlfresh, hrvars, fun q hq => ?_,
     fun q hq => by obtain ⟨c, hpub, hvars, hc, -⟩ := hholes q hq; exact ⟨c, hpub, hvars, hc⟩⟩
   -- at a hole holding one of the `lᵢ` the public part cannot be the term's own variable
   obtain ⟨c, -, hvars, hc, hcase⟩ :=

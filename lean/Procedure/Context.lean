@@ -1320,11 +1320,20 @@ theorem decomp_rule_cases {R : Rules S α} (hsubp : SubtermProperty R) {τ₀ : 
     · exact Or.inr (Or.inl hc)
   · exact Or.inr (Or.inr ⟨varFinset_eq_empty_of_isGround hground, hnorm⟩)
 
-/-- **The data the two `Context` rules are guessed from, read on the system.** -/
+/-- **The data the two `Context` rules are guessed from, read on the system.** `hfresh` is §4.1's
+"quitte à renommer les variables de la règle" read where it is used — the same hypothesis
+`exists_fresh_match` takes for case 3(c) — and `Decomp.varFinset_subset_of_mem_pars` carries it from
+the rule to every hole of the decomposition, which is the freshness the two rules' premises ask of
+the `lᵢ`, the `yⱼ` and the `z_k`. -/
 theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {X₀ x₀ : α τ₀}
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
     (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ y : α υ, t ≠ fun _ => Term.var y)
     (hit : XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ) (hnn : ¬ Normal R (lv τ₀ x₀ i₀))
@@ -1346,6 +1355,7 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
         ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀) ∧
         (⟨υ₁, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
         l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧ ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
         (∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
           Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ) ∧
         (∀ q ∈ d.pars, Normal R ((q.2).subst σ)) ∧
@@ -1392,11 +1402,11 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
       (by rw [hinst]; exact hnn)
   have hvars : ∀ p ∈ (Term.app f hf Cs).varFinset, p ∈ C.varFinset :=
     fun p hp => Term.varFinset_subset_of_mem_subterms hmemC hp
-  obtain ⟨l, r, σ, d, hR, hproper, hmatch, hls, hholes⟩ :=
-    exists_decomp_of_rules_redex i₀ hCspub hRvar (fun p hp => hnormvv p (hvars p hp)) hCsargs
-      hCsred
+  obtain ⟨l, r, σ, d, hR, hproper, hmatch, hlfresh, hrvars, hls, hholes⟩ :=
+    exists_decomp_of_rules_redex i₀ hCspub hRvar hfresh (fun p hp => hnormvv p (hvars p hp))
+      hCsargs hCsred
   exact ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
-    hmemC, hCspub, hCsred, hR, hproper, hmatch,
+    hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars,
     hls, fun q hq => d.normal_subst_of_mem_pars hproper hmatch hCsargs hq, hholes⟩
 
 end Redex
