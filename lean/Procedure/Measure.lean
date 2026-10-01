@@ -443,6 +443,22 @@ theorem multiLe_bind_filter {I : Multiset β} {F G : β → Multiset (STerm S α
     exact MultiLe.add (h a (Multiset.mem_cons_self a I))
       (ih fun x hx => h x (Multiset.mem_cons_of_mem hx))
 
+open Classical in
+/-- **And strictly, as soon as one member of the family drops strictly.** This is the shape the
+first component takes when the assignment moves at the value of one item only. -/
+theorem multiLt_bind_filter {I : Multiset β} {F G : β → Multiset (STerm S α)}
+    (h : ∀ x ∈ I, MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (G x))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (F x)))
+    (hwit : ∃ x ∈ I, MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (G x))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (F x))) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (I.bind G))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (I.bind F)) := by
+  obtain ⟨x₀, hx₀, hlt⟩ := hwit
+  obtain ⟨I', rfl⟩ := Multiset.exists_cons_of_mem hx₀
+  rw [Multiset.cons_bind, Multiset.cons_bind, Multiset.filter_add, Multiset.filter_add]
+  exact multiLt_add_of_lt_of_le hlt
+    (multiLe_bind_filter fun x hx => h x (Multiset.mem_cons_of_mem hx))
+
 end Pointwise
 
 end Multi

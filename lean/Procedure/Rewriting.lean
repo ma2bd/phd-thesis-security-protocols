@@ -99,6 +99,26 @@ theorem replaceConsts_subst_inv [DecidableEq (Sigma α)] {σ : Subst S α α}
   rw [replaceConsts_subst ht]
   exact Term.subst_eq_self_of_eq_var hσ
 
+/-- **Two substitutions whose instances of a term agree, agree at the term's variables.** This is
+the converse of `subst_congr_of_vars`, and it is what reads the strict decrease of the measure's
+first component off a variable the assignment moves. -/
+theorem subst_eq_of_subst_eq [DecidableEq (Sigma α)] {σ σ' : Subst S α α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, t.subst σ = t.subst σ' →
+      ∀ p ∈ t.varFinset, σ p.1 p.2 = σ' p.1 p.2
+  | _, .var x, h, p, hp => by
+    rw [Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact h
+  | _, .app f hf ts, h, p, hp => by
+    rw [Term.varFinset_app] at hp
+    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hp
+    have h' : (fun j => (ts j).subst σ) = fun j => (ts j).subst σ' := by
+      have h'' : Term.app f hf (fun j => (ts j).subst σ)
+          = Term.app f hf (fun j => (ts j).subst σ') := h
+      simp only [Term.app.injEq, heq_eq_eq, true_and] at h''
+      exact h''
+    exact subst_eq_of_subst_eq (congrFun h' i) p hi
+
 /-! ## Replacing a subterm by an `E`-equal one -/
 
 /-- A sound set of axioms only proves `E`-equalities: the `Conv` form of `conv_of_step_sound`. -/

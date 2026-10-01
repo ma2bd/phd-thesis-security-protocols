@@ -265,8 +265,29 @@ theorem multiLe_tMulti_of_lv
     exact MultiLe.add (multiLe_itemTerms_of_lv hred it) (multiLe_tMulti_of_lv hred Γ)
 
 open Classical in
-/-- **The strict decrease at one item whose value the assignment reduces**: a constraint, which is
-where a `Context` step is guessed. -/
+/-- **The strict decrease at one value of one item the assignment reduces**: the value is one the
+measure reads, and at one index its instance both moves and was reducible. -/
+theorem multiLt_itemTerms_of_lv
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {it : XItem S α ι} {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it)
+    (hwit : ∃ i : ι, Val.isubst lv' q.2 i ≠ Val.isubst lv q.2 i ∧
+      ¬ Normal R (Val.isubst lv q.2 i)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' it))
+      (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
+  obtain ⟨i₀, hne, hn⟩ := hwit
+  have hbelow : ∀ (p : (τ : S.Srt) × Val S α ι τ) (i : ι),
+      Below R (⟨p.1, Val.isubst lv' p.2 i⟩ : STerm S α) ⟨p.1, Val.isubst lv p.2 i⟩ :=
+    fun p i => ⟨Val.isubst lv' p.2 i,
+      Step.reflTransGen_subst_pointwise (fun υ y => hred υ y i) (p.2 i),
+      Term.self_mem_subterms _⟩
+  rw [itemTerms, itemTerms]
+  refine multiLt_bind_filter (fun p _ => multiLe_map_filter fun i _ => hbelow p i)
+    ⟨q, Multiset.mem_coe.mpr hq, multiLt_map_filter (fun i _ => hbelow q i) ?_⟩
+  exact ⟨i₀, Finset.mem_val.mpr (Finset.mem_univ i₀), by simpa using hne, hn⟩
+
+open Classical in
+/-- **In particular at a constraint**, which is where a `Context` step is guessed. -/
 theorem multiLt_itemTerms_ded_of_lv
     (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
       Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
@@ -275,19 +296,9 @@ theorem multiLt_itemTerms_ded_of_lv
     MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
         (itemTerms lv' (XItem.ded X u : XItem S α ι)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.ded X u : XItem S α ι))) := by
-  obtain ⟨i₀, hne, hn⟩ := hwit
-  have hmain : MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-      ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u i⟩ : STerm S α)))
-      (Multiset.filter (fun p => ¬ Normal R p.2)
-        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
-    refine multiLt_map_filter (f := fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))
-      (g := fun i => (⟨υ, Val.isubst lv' u i⟩ : STerm S α)) (fun i _ => ?_) ?_
-    · exact ⟨Val.isubst lv' u i, Step.reflTransGen_subst_pointwise (fun ν y => hred ν y i) (u i),
-        Term.self_mem_subterms _⟩
-    · refine ⟨i₀, Finset.mem_val.mpr (Finset.mem_univ i₀), ?_, hn⟩
-      simpa using hne
-  simpa [itemTerms, XItem.measVals] using hmain
+        (itemTerms lv (XItem.ded X u : XItem S α ι))) :=
+  multiLt_itemTerms_of_lv hred (q := ⟨υ, u⟩)
+    (by rw [XItem.measVals]; exact List.mem_singleton.mpr rfl) hwit
 
 open Classical in
 /-- **So the system's terms strictly decrease** when one of its items' do. -/

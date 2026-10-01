@@ -71,9 +71,15 @@ theorem xFacts_congr_rc {Γ : XSystem S α ι}
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
     exact List.mem_map.mpr ⟨it, hit, (hitem it hit).symm ▸ hfact⟩
 
-/-- **And the values only where its own values do.** -/
-theorem xFacts_congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (h : ∀ it ∈ Γ, ∀ p ∈ XItem.valVars it, lv' p.1 p.2 = lv p.1 p.2) :
+/-- The variables an item's *environment rule* mentions are among the ones its values do. -/
+theorem ruleVars_subset_valVars (it : XItem S α ι) : XItem.ruleVars it ⊆ XItem.valVars it := by
+  cases it <;> simp [XItem.ruleVars, XItem.valVars]
+
+/-- **And the values only where its *environment rules'* values do.** The facts are the rules, so
+a variable only a constraint or an equation mentions may move without the facts noticing — which is
+what `Normalize-free-variables` does. -/
+theorem xFacts_congr_lv_of_ruleVars {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (h : ∀ it ∈ Γ, ∀ p ∈ XItem.ruleVars it, lv' p.1 p.2 = lv p.1 p.2) :
     xFacts rc lv' Γ = xFacts rc lv Γ := by
   have hitem : ∀ it ∈ Γ, XItem.fact rc lv' it = XItem.fact rc lv it := by
     intro it hit
@@ -95,6 +101,12 @@ theorem xFacts_congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → 
   · intro hF
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
     exact List.mem_map.mpr ⟨it, hit, (hitem it hit).symm ▸ hfact⟩
+
+/-- **And so, the values only where its own values do.** -/
+theorem xFacts_congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (h : ∀ it ∈ Γ, ∀ p ∈ XItem.valVars it, lv' p.1 p.2 = lv p.1 p.2) :
+    xFacts rc lv' Γ = xFacts rc lv Γ :=
+  xFacts_congr_lv_of_ruleVars fun it hit p hp => h it hit p (ruleVars_subset_valVars it hp)
 
 variable [Kinds S]
 

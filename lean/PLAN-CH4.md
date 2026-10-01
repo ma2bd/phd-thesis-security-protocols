@@ -1302,14 +1302,33 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    first is `exists_relate_of_rSet_nonempty`; the next one dispatches the three pre-resolution rules
    on the *derivation* rather than on the step — `xDed_ded_cases` is what splits them, since a
    constraint whose derivation reads a fact has no `Imitate` data to offer — and then the
-   **termination of the priority rules**, which is §4.5's. The first branch of that dispatch is now
+   **termination of the priority rules**, which is §4.5's. Both branches of that dispatch are now
    in place: `exists_imitate_data` gives the fresh variables the derivation's own recipes
    (`updFam`, the update at an injective family), so the extension is invisible to the old system
    and each new constraint's condition is one of the sub-derivations, legal at the position the step
-   inserts it at because its recipe is an argument of the one the constraint already had); `lem:comp_std` with the subsumption order
+   inserts it at because its recipe is an argument of the one the constraint already had; and
+   `exists_project_data` is the other, factored out of `comp_fail`'s proof, which built it inline to
+   contradict `Fail`'s premise — from a rule meeting the constraint it returns `Project`'s positional
+   legality, coverage, unifier and bookkeeping, for an *arbitrary* value, nothing in it looking at
+   the constraint's head); `lem:comp_std` with the subsumption order
    the stopping condition needs; Proposition 4.30 by well-founded induction on `>_c`; Corollary
    4.27's third part and the `Φ₁` refinement the progression lemma reads; and `RFinite`'s two
    counting arguments (finding 45).
+
+   **`lem:comp_prio`'s second and third cases now have their entry points.** Case 2 is
+   `exists_constrain_of_not_resolved` (`Procedure/Resolve.lean`): a pre-resolved satisfied system
+   that is not *resolved* owes an equality constraint, because the other two conditions of
+   Definition 4.4 are met by the items themselves as soon as the assignment meets them — conversion
+   and reduction are both stable under substitution (`exists_eq_of_not_resolved`). With `t(λ,Σ) = ∅`
+   its two sides are reduced, so the solution makes them **equal** and not merely convertible, which
+   is a unification problem `Constrain` solves. That step needs the direction of "`R` is a convergent
+   presentation of `E`" the rest of the chapter never used — `eq_of_conv_of_normal`, convertible
+   reduced terms are equal — and it comes in as a hypothesis, as `hRE` does in the other direction.
+   Case 3 opens on a term of the system whose instance still reduces, taken **minimal for the
+   subterm order** (`xSt`, `exists_mem_xSt_not_normal_min`): minimality is what makes the *other*
+   terms of the system that sit below it reduced, so the reduction it admits is at its root. Its
+   sub-case (a) is `comp_norm_free_vars` (`Procedure/FreeVars.lean`), the one lemma of §4.4 that is
+   not about a rule at all.
 
    **`lem:comp_prio`'s first case is now assembled** (`exists_relate_of_rSet_nonempty`,
    `Procedure/Relate.lean`): a system missing an equation admits a `Relate` step at a value minimal
@@ -1681,6 +1700,45 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `xFacts_congr_lv`, `XItemOk.congr_lv` and `XSatBy.congr_lv` (`Procedure/Survive.lean`) — the
    value-side counterparts of the `congr_rc` family: the facts a system offers, an item's condition
    and satisfaction itself read the values only at the variables the system mentions.
+
+55. **`Normalize-free-variables` is not a rule, and that is why the progression lemma concludes
+   with `Σ ⟹* Σ'` and not with a step.** `lem:comp_norm_free_vars` moves the *assignment* and
+   leaves the system where it is: a variable `x₀` the system mentions but that no deduction
+   constraint asks for has its value replaced by its `R`-normal form. Three things the thesis'
+   one-line proof leaves implicit come out of writing it (`comp_norm_free_vars`,
+   `Procedure/FreeVars.lean`):
+
+   * The stratification invariant is used in the *sharp* direction. "`x₀ ∉ var(Φ)`" is read off
+     Proposition 4.19's second clause — a variable of a rule's value is **covered** by a constraint —
+     so the hypothesis to carry is "no constraint's value mentions `x₀`", and `x₀ ∉ var(Φ)` follows
+     (`xRuleOk_of_xRule`), not the other way round.
+   * The facts must be shown not to move, and `xFacts_congr_lv` as it stood was too blunt: it asks
+     agreement at *every* item's values, and here `x₀` is a variable of an equation. The sharp form
+     is `xFacts_congr_lv_of_ruleVars` — the facts are the environment rules, so they read the values
+     only at `var(Φ)` — with the old statement a corollary.
+   * The measure's drop has to name an item the **first component reads**. The thesis says
+     `x₀ ∈ var(𝒞)`, but `var(𝒞)` includes the normalisation conditions and the records of `σ`, whose
+     values `t(λ,Σ)` does not count. That is not a gap: under a satisfying assignment those values
+     are *normal* (`normal_of_mem_norm`, `normal_of_mem_solFo`), so a variable occurring only there
+     has a normal value and the case does not arise. The encoding asks for the sharp reading
+     (`hmem`, an item of `measVals`), and the strict decrease then needs one term lemma chapter 2
+     did not have: two substitutions whose instances of a term agree agree at its variables
+     (`subst_eq_of_subst_eq`), which is what makes the moved instance *different* from the old one.
+
+   Everything else is `Context`'s own transfer along a reduced assignment (`xRunsFrom_reduces`),
+   which is the point: the one lemma of §4.4 that is not about a rule is the one that uses the
+   `Context` rules' bookkeeping with the replacement empty.
+
+56. **Case 3(c)'s enumeration omits the disequality constraints.** `lem:comp_prio`'s third case
+   opens on a term of `st(Σ)` whose instance is not `R`-reduced, and sub-case (c) is "si `t₀` est un
+   terme non variable apparaissant dans une règle d'environnement de `Φ` ou dans une contrainte
+   d'égalité de `𝒞`". But what opens the case is `t(λ,Σ) ≠ ∅`, and `t(λ,Σ)` counts the two sides of
+   the **disequality** constraints as well (its fourth line, §4.4's definition) — so a non-variable
+   term with a reducible instance may sit in a disequation and in nothing else. Nothing breaks:
+   `Narrowing` replaces the term throughout the system and `lem:comp_narrowing` does not read which
+   item it came from, so the case holds as stated with the disequations added to the list. The
+   encoding takes the shape, not the position, as the dispatch (`xSt`,
+   `exists_mem_xSt_not_normal_min`): a variable goes to (a) or (b), anything else to (c).
 
 ## Plan for the rest, and what the encoding should let us cut
 
