@@ -961,39 +961,52 @@ section Missing
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
   [Nonempty ι] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **Two derivations of one value have `≐`-equal recipes** when no quadruple is missing an
-equation: where one of them is a rule of the frame the hypothesis applies to the quadruple the two
-form, and where both apply a public symbol it is the same symbol — the value settles it — so the
-arguments are settled by induction and the union of the subsets carries the bound. -/
-theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
-    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) :
+/-- **Two derivations of one value have `≐`-equal recipes**, and the hypothesis is needed only at
+the value they derive and the values *below* it: the induction descends into the arguments, and it
+is there, not everywhere, that the quadruples must not be missing an equation. `P` is any property
+of closed values closed under taking an argument — the thesis takes "being a subterm of `t₀`", `t₀`
+being the value `Relate` fired at, which is what makes `lem:comp_prio`'s first case work
+(finding 64). -/
+theorem exists_eqns_of_rSet_empty_on {Γ : XSystem S α ι} {P : SVal S α ι → Prop}
+    (hclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
+      (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+      P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
+    (hempty : ∀ q : SVal S α ι, P q → rSet Γ rc lv q.2 = ∅) :
     ∀ {τ : S.Srt} {N₁ : Term S α τ} {v₁ : Val S α ι τ}, XDed (xFactsStrat Γ) N₁ v₁ →
       ∀ {N₂ : Term S α τ} {v₂ : Val S α ι τ}, XDed (xFactsStrat Γ) N₂ v₂ →
-        Val.isubst lv v₁ = Val.isubst lv v₂ →
+        Val.isubst lv v₁ = Val.isubst lv v₂ → P ⟨τ, Val.isubst lv v₁⟩ →
         ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
           maxparEqns Γ (xSubstSo rc Ψ₀)
             ≤ max (maxpar Γ (N₁.subst rc)) (maxpar Γ (N₂.subst rc)) := by
   -- one of the two being a rule of the frame, the hypothesis applies to the quadruple
   have hpair : ∀ {τ : S.Srt} {M N : Term S α τ} {t₁ t₂ : Val S α ι τ},
       (⟨τ, M, t₁⟩ : XFact S α ι) ∈ xFactsStrat Γ → XDed (xFactsStrat Γ) N t₂ →
-      Val.isubst lv t₁ = Val.isubst lv t₂ →
+      Val.isubst lv t₁ = Val.isubst lv t₂ → P ⟨τ, Val.isubst lv t₁⟩ →
       ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (M.subst rc) (N.subst rc) ∧
         maxparEqns Γ (xSubstSo rc Ψ₀)
           ≤ max (maxpar Γ (M.subst rc)) (maxpar Γ (N.subst rc)) := by
-    intro τ M N t₁ t₂ hmem hded hval
+    intro τ M N t₁ t₂ hmem hded hval hP
     by_contra hc
     have hin : (M, t₁, N, t₂) ∈ rSet Γ rc lv (Val.isubst lv t₁) :=
       ⟨hmem, hded, rfl, hval.symm, hc⟩
-    rw [hempty ⟨τ, Val.isubst lv t₁⟩] at hin
+    rw [hempty ⟨τ, Val.isubst lv t₁⟩ hP] at hin
     exact absurd hin (Set.notMem_empty _)
   intro τ N₁ v₁ h₁
   induction h₁ with
-  | fact hmem => exact fun h₂ hval => hpair hmem h₂ hval
+  | fact hmem => exact fun h₂ hval hP => hpair hmem h₂ hval hP
   | @app τ' f hf hpub Ms ts hall ih =>
-    intro N₂ v₂ h₂ hval
+    intro N₂ v₂ h₂ hval hP
     rcases h₂.cases_app with hmem | ⟨g, hg, Ns, ss, -, rfl, rfl, hall'⟩
-    · obtain ⟨Ψ₀, hsub, heqv, hmax⟩ := hpair hmem (.app hf hpub Ms ts hall) hval.symm
+    · obtain ⟨Ψ₀, hsub, heqv, hmax⟩ :=
+        hpair hmem (.app hf hpub Ms ts hall) hval.symm (hval ▸ hP)
       exact ⟨Ψ₀, hsub, heqv.symm, le_trans hmax (le_of_eq (max_comm _ _))⟩
+    -- the property descends to the arguments
+    have hPargs : ∀ i, P ⟨S.argSort f i, Val.isubst lv (ts i)⟩ := by
+      refine hclosed τ' f hf (fun i => Val.isubst lv (ts i)) ?_
+      refine Eq.mp (congrArg (fun u => P ⟨τ', u⟩) ?_) hP
+      funext j
+      rw [Val.isubst, Term.subst_app]
+      rfl
     -- the two values have the same head, so the arguments' instances agree
     have hgf : g = f := by
       have hj := congrFun hval (Classical.arbitrary ι)
@@ -1007,7 +1020,7 @@ theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
       rw [Val.isubst, Val.isubst, Term.subst_app, Term.subst_app, Term.app.injEq] at hj
       exact congrFun (eq_of_heq hj.2) i
     · -- the arguments, and the union of what they need
-      choose Ψs hsubs heqvs hmaxs using fun i => ih i (hall' i) (hargs i)
+      choose Ψs hsubs heqvs hmaxs using fun i => ih i (hall' i) (hargs i) (hPargs i)
       refine ⟨(List.ofFn Ψs).flatten, ?_, ?_, ?_⟩
       · intro it hit
         obtain ⟨Δ, hΔ, hit'⟩ := List.mem_flatten.mp hit
@@ -1025,6 +1038,18 @@ theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
         obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hΔ
         refine le_trans (le_maxparEqns_of_mem (Γ := Γ) (List.mem_map.mpr ⟨it, hit', rfl⟩)) ?_
         exact le_trans (hmaxs i) (max_le_max (maxpar_arg_le i rc) (maxpar_arg_le i rc))
+
+/-- **The same with the hypothesis read everywhere**, which is the form the dispatch has where the
+progression lemma has already run `Relate` to exhaustion. -/
+theorem exists_eqns_of_rSet_empty {Γ : XSystem S α ι}
+    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅) {τ : S.Srt} {N₁ : Term S α τ}
+    {v₁ : Val S α ι τ} (h₁ : XDed (xFactsStrat Γ) N₁ v₁) {N₂ : Term S α τ} {v₂ : Val S α ι τ}
+    (h₂ : XDed (xFactsStrat Γ) N₂ v₂) (hval : Val.isubst lv v₁ = Val.isubst lv v₂) :
+    ∃ Ψ₀ : XSystem S α ι, Ψ₀ ⊆ Γ ∧ XEqv (xSubstSo rc Ψ₀) (N₁.subst rc) (N₂.subst rc) ∧
+      maxparEqns Γ (xSubstSo rc Ψ₀)
+        ≤ max (maxpar Γ (N₁.subst rc)) (maxpar Γ (N₂.subst rc)) :=
+  exists_eqns_of_rSet_empty_on (P := fun _ => True) (fun _ _ _ _ _ _ => trivial)
+    (fun q _ => hempty q) h₁ h₂ hval trivial
 
 end Missing
 
