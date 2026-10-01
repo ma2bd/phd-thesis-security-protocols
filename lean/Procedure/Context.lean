@@ -50,8 +50,9 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
       (⟨τ₀, y⟩ : Sigma α) ∈ xPars Γ)
     (hMN : ∀ p ∈ N.varFinset,
       (⟨W.1, M.subst rc⟩ : (υ : S.Srt) × Term S α υ) ∉ (rc p.1 p.2).subterms)
-    (hAleg : RecipeIn (insert W (xPars Γ ∪ xDed Γ)) A)
-    (hNleg : RecipeIn (xPars Γ ∪ xDed Γ) N) :
+    (hAleg : RecipeIn (insert W (xPars Γ ∪ xDed Γ)) A) (hNpub : PubTerm N)
+    (hNvars : ∀ p ∈ N.varFinset,
+      p ∈ xDed Γ ∨ RecipeIn (xPars Γ) (rc p.1 p.2)) :
     ∃ rc' : Subst S α α, RcOk rc' Γ ∧
       rc' τ₀ X₀ = (A.subst (oneSubst W.2 N)).subst rc' ∧
       (∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (rc' p.1 p.2)) ∧
@@ -113,8 +114,22 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     SoSys.rankOk_of_acyclic (SoSys.acyclic_substRhs (X₀ := W) (N := N) hsol hnv hMN)
   have hlegrc : ∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (rc p.1 p.2) := fun p hp =>
     recipeIn_of_xSatBy hsat hp
+  -- the variables a new right-hand side may name: those the system constrains, and those the
+  -- *old* assignment already sends to a closed recipe — which is where a step's own fresh
+  -- second-order variables sit (finding 59)
+  set V : Set (Sigma α) := {p : Sigma α | p ∈ xDed Γ ∨ RecipeIn (xPars Γ) (rc p.1 p.2)} with hV
+  have hVmono : xPars Γ ∪ xDed Γ ⊆ V := by
+    intro p hp
+    rcases hp with hp | hp
+    · refine Or.inr ⟨?_, fun r hr => ?_⟩
+      · rw [hrc p hp]
+        exact pubTerm_var _
+      · rw [hrc p hp] at hr
+        obtain rfl : r = p := by simpa using hr
+        exact hp
+    · exact Or.inl hp
   have hrhsleg : ∀ p ∈ U₀.vars,
-      RecipeIn (xPars Γ ∪ xDed Γ) ((U₀.substRhs (oneSubst W.2 N)).rhs p.1 p.2) := by
+      RecipeIn V ((U₀.substRhs (oneSubst W.2 N)).rhs p.1 p.2) := by
     intro p hp
     rw [SoSys.rhs_substRhs, hrhs]
     by_cases hpX : p = (⟨τ₀, X₀⟩ : Sigma α)
@@ -124,15 +139,15 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
       by_cases hqW : q = W
       · subst hqW
         rw [oneSubst_self]
-        exact hNleg
+        exact ⟨hNpub, fun r hr => hNvars r (Finset.mem_coe.mp hr)⟩
       · rw [oneSubst_of_ne W.2 N q.2 fun hc => hqW (by simpa using hc)]
         refine ⟨pubTerm_var _, fun r hr => ?_⟩
         obtain rfl : r = q := by simpa using hr
         rcases hAleg.2 hq with h | h
         · exact absurd (by simpa using h) hqW
-        · exact h
+        · exact hVmono h
     · rw [hfix p ((hvars p).mp hp) hpX N]
-      exact hCleg p ((hvars p).mp hp) hpX
+      exact RecipeIn.mono hVmono (hCleg p ((hvars p).mp hp) hpX)
   have hmain : ∀ p ∈ U₀.vars,
       (∀ q ∈ U₀.vars, (U₀.substRhs (oneSubst W.2 N)).rank q
           < (U₀.substRhs (oneSubst W.2 N)).rank p → RecipeIn (xPars Γ) (rc' q.1 q.2)) →
@@ -142,13 +157,10 @@ theorem exists_rc_replace_hole {τ₀ : S.Srt} {X₀ : α τ₀} {W : Sigma α} 
     refine recipeIn_subst (hrhsleg p hp).1 fun q hq => ?_
     by_cases hqv : q ∈ U₀.vars
     · exact ih q hqv (hrank p hp q hq hqv)
-    · rcases (hrhsleg p hp).2 hq with hqp | hqd
-      · rw [hoff q hqv, hrc q hqp]
-        refine ⟨pubTerm_var _, fun r hr => ?_⟩
-        obtain rfl : r = q := by simpa using hr
-        exact hqp
-      · rw [hoff q hqv]
-        exact hlegrc q hqd
+    · rw [hoff q hqv]
+      rcases (hrhsleg p hp).2 hq with hqd | hqrc
+      · exact absurd ((hvars q).mpr hqd) hqv
+      · exact hqrc
   have hall : ∀ n : ℕ, ∀ p ∈ U₀.vars,
       (U₀.substRhs (oneSubst W.2 N)).rank p ≤ n → RecipeIn (xPars Γ) (rc' p.1 p.2) := by
     intro n
@@ -470,7 +482,11 @@ offers and `uv` the reduct that recipe derives, read symbolically so that the de
 system the step **builds**, because `Context-1`'s offered recipe derives the reduct only through the
 rule that step adds (finding 59); what comes out is the pair the step needs — the recipes Lemma 4.18
 moved, the values the first-order problem solves for, the reductions the measure is spent on — with
-the old items' conditions read in `Γf`, which is what `comp_context₁`/`₂` now ask for.
+the old items' conditions read in `Γf`, which is what `comp_context₁`/`₂` now ask for. The offered
+recipe is asked only to be public and to name variables the *old* assignment already sends to a
+closed recipe — which is where the fresh second-order variables of the block sit, their recipes
+being an input of the step (finding 59) — and not to be legal in the old system, which for
+`Context-1` it is not.
 
 What is asked of `Γf` is deliberately less than its well-formedness: its rules' *recipes* are legal
 where they stand (`XRulesLegal`), and each rule satisfies Proposition 4.19 **at the variables the
@@ -496,7 +512,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       ∀ i : ι, Normal R (Val.isubst lv t i))
     (hW : (⟨υ, W⟩ : Sigma α) ∉ xVars Γ) (hhfresh : (⟨υ, hh⟩ : Sigma α) ∉ xVars Γ)
     (hX₀ : XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ)
-    (hNleg : RecipeIn (xPars Γ ∪ xDed Γ) N)
+    (hNpub : PubTerm N)
+    (hNvars : ∀ p ∈ N.varFinset, p ∈ xDed Γ ∨ RecipeIn (xPars Γ) (rc p.1 p.2))
     (hMN : ∀ p ∈ N.varFinset,
       (⟨υ, c.sub.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc p.1 p.2).subterms)
     (hmaxN : ∀ {ι' : Type} {Δ : XSystem S α ι'},
@@ -528,7 +545,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
   -- the recipes move
   obtain ⟨rc', hrc', hX₀eq, hleg', hother, hMeq, hNeq, hchange, hEqv, hmax⟩ :=
     exists_rc_replace_hole (X₀ := X₀) (W := (⟨υ, W⟩ : Sigma α)) (A := c.ctxR) (M := c.sub)
-      (N := N) hwf hstrat hrc hsat hWd hWp hX₀d c.readR c.shapeR hMN c.legR hNleg
+      (N := N) hwf hstrat hrc hsat hWd hWp hX₀d c.readR c.shapeR hMN c.legR hNpub hNvars
   have hlevel' : ∀ p ∈ xDed Γ, maxpar Γ (rc' p.1 p.2) ≤ dedLevel Γ p := fun p hp =>
     le_trans (hmax hmaxN p) (hlevel p hp)
   -- the system the step builds reads the same recipes, its parameters being the old ones

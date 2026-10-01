@@ -356,11 +356,16 @@ theorem XItem.covered_subset_valVars [DecidableEq (Sigma α)] (it : XItem S α �
     it.covered ⊆ it.valVars := by
   cases it <;> simp [XItem.covered, XItem.valVars]
 
-/-- **A variable the constraints ask for is one the system mentions.** -/
-theorem mem_xVars_of_mem_xCovered [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
-    (h : p ∈ xCovered Γ) : p ∈ xVars Γ := by
+/-- **A variable the constraints ask for is one the system's values mention.** -/
+theorem mem_xValVars_of_mem_xCovered [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
+    (h : p ∈ xCovered Γ) : p ∈ xValVars Γ := by
   obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp h
-  exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit (it.covered_subset_valVars hp))
+  exact Set.mem_biUnion hit (it.covered_subset_valVars hp)
+
+/-- **And so one the system mentions.** -/
+theorem mem_xVars_of_mem_xCovered [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
+    (h : p ∈ xCovered Γ) : p ∈ xVars Γ :=
+  mem_xVars_of_mem_xValVars (mem_xValVars_of_mem_xCovered h)
 
 @[simp] theorem xPars_append (Γ Δ : XSystem S α ι) : xPars (Γ ++ Δ) = xPars Γ ∪ xPars Δ := by
   ext p; simp [xPars, List.mem_append]
