@@ -2561,6 +2561,13 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    restriction of Corollaries 4.26 and 4.27 is what the phase runs on — and the `pub` half of
    property (a) (finding 72), which both discharged cases still take as a hypothesis.
 
+   *Since:* the third case's `Narrowing` branch is a theorem too (`exists_phase_of_narrowing`),
+   on findings 74 and 75, and so is the branch that moves no item
+   (`exists_phase_of_norm_free_vars`). What is left of `lem:comp_prio` is the two `Context` rules,
+   where the frame has to exclude the rule the step *publishes* and the cut at `k` cannot do it —
+   Proposition 4.28 excuses exactly that rule (finding 66), so `exists_xDed_restricted_ne`'s
+   explicit `≠` is what the `Context` branch will carry.
+
 74. **The thesis' `Φ₀` need not be taken out of the frame by hand: the cut at `k` already does
    it.** `cor:appl_narrowing` restricts the frame to
    `Φ₁ = {(M ⊩ t) ∈ Φ - Φ₀ | maxpar(M) ≤ k₁}` where `Φ₀` is the rules whose value contains the
