@@ -238,6 +238,48 @@ theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTo
   rw [hc] at h1
   exact h1
 
+/-- **And so the dispatch has its restricted derivations.** With the corollaries' *second*
+conclusion in hand — every variable the run leaves unresolved is `⪯ M₀`, which is what
+`xPrec_xVnps_step` composes along the run — this is the hypothesis
+`exists_pre_step_of_not_preResolved` asks for, over the thesis' `Φ₁`: the rules of arity at most `k`
+other than the one the step published. The two readings of `X ⪯ M₀` both bound the constraint's
+arity by `k`, by `maxpar M₀` in one case and by `maxar M₀` in the other. -/
+theorem exists_dedF_of_xVnps {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    (hwf : XSysWF Λ) (hstrat : XTotStratSys Λ) (hrc : RcOk rc Λ)
+    (hsat : XSatBy E R false rc lv Λ)
+    (hlevels : ∀ p ∈ xDed Λ, maxpar Λ (rc p.1 p.2) ≤ dedLevel Λ p)
+    (hprec : ∀ Y ∈ xVnps Λ, Y ∈ M₀.varFinset ∨ dedLevel Λ Y < maxpar Λ M₀)
+    (hk : maxpar Λ M₀ ≤ k) (hkar : maxar Λ M₀ ≤ k)
+    (hpar₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∈ xPars Λ) :
+    ∀ (υ : S.Srt) (Y : α υ) (u : Val S α ι υ), XItem.ded Y u ∈ Λ →
+      (⟨υ, u⟩ : XVal S α ι) ∈ xNps Λ →
+      ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
+        Val.isubst lv w = Val.isubst lv u ∧
+        XDed {q : XFact S α ι | (q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k) ∧
+          (⟨q.1, q.2.1⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨τ₀, M₀⟩} N w := by
+  intro υ Y u hit hnps
+  have hYd : (⟨υ, Y⟩ : Sigma α) ∈ xDed Λ := List.mem_map.mpr ⟨_, hit, rfl⟩
+  -- the constraint's variable is one the run leaves unresolved, so it is `⪯ M₀`
+  have hYv : (⟨υ, Y⟩ : Sigma α) ∈ xVnps Λ := mem_xVnps.mpr ⟨u, hit, Or.inl hnps⟩
+  have hcase := hprec _ hYv
+  have hbound : dedLevel Λ (⟨υ, Y⟩ : Sigma α) ≤ k := by
+    rcases hcase with hin | hlt
+    · exact le_trans (dedLevel_le_maxar hin) hkar
+    · omega
+  -- and `⪯` itself, the constraint's variable being no parameter
+  have hpar : parLevel Λ (⟨υ, Y⟩ : Sigma α) = 0 := by
+    by_contra hc
+    exact hwf.not_mem_xDed ((parLevel_pos_iff Λ _).mp (by omega)) hYd
+  have hprec' : XPrec Λ (Term.var Y : Term S α υ) M₀ := by
+    refine ⟨?_, fun p hp => ?_⟩
+    · rw [maxpar_var, hpar]
+      exact Nat.zero_le _
+    · rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact hcase
+  refine exists_xDed_restricted_ne hstrat hrc hsat hlevels hit hbound hprec' ?_ hpar₀
+  exact fun y hy hc => hwf.not_mem_xDed (hpar₀ y hy) (hc ▸ hYd)
+
 end Restrict
 
 section Shape
