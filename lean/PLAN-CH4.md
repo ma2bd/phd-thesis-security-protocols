@@ -2321,8 +2321,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    phase, both of which are theorems. What the statement still asks for is one main step on a
    pre-resolved system, carrying `XPhaseOk` and the quadruples' emptiness and lowering the measure
    in one of the two readings. The invariant also had to move from the system to the triple
-   `(Σ, θ, λ)`: two of its seven conditions are about the assignment and the emptiness is about both
+   `(Σ, θ, λ)`: two of its conditions are about the assignment and the emptiness is about both
    assignments, so `Inv : XSystem → Subst → (∀ τ, α τ → Val) → Prop` throughout.
+
+   `XPhaseOk` now has nine fields, every one of them preserved by a pre-resolution step
+   (`XPhaseOk.step`): well-formedness, stratification, Propositions 4.28 and 4.29, §4.1's
+   separation of the kinds, Lemma 4.15's `nps` invariant (`xNpsOk_of_step`, new — the three
+   per-rule lemmas were already there), the values not mentioning a resolved variable
+   (`xValsOk_of_step`, which gives `XSigmaOk` through `xSigmaOk_of_vals`), the arity bound on the
+   recipes and their avoidance of the equations' binders. Between them they supply *every*
+   system-side hypothesis `exists_main_of_not_resolved` reads. What the main step's own invariant
+   still needs is the two conditions on the rules — their values not being variables, and their
+   instances being `R`-reduced — and the ten rules' preservation proofs; the first of those two is
+   worth a look before it is assumed, since `Context-1` publishes a rule whose value is the rewrite
+   rule's right-hand side, and nothing says that is not a variable.
 
 ## Plan for the rest, and what the encoding should let us cut
 
