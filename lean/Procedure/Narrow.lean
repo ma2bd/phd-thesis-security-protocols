@@ -749,6 +749,106 @@ theorem exists_fresh_match {Γ : XSystem S α ι} (i₀ : ι) {f : S.Op}
 
 end Redex
 
+/-! ## Corollary 4.27's third conclusion -/
+
+section RFun
+
+variable [DecidableEq (Sigma α)] {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {ρ : ElemRepl S α}
+
+/-- **The thesis' `var(Φ₁)`**: a variable the value of a rule below the cut mentions. -/
+def xFrameVars (Γ : XSystem S α ι) (k : ℕ) : Set (Sigma α) :=
+  {p | ∃ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t ∧ maxpar Γ M ≤ k ∧
+    p ∈ Val.vars t}
+
+/-- It is a set of value variables, which is where the matcher's agreement is read. -/
+theorem xFrameVars_subset_xValVars {Γ : XSystem S α ι} {k : ℕ} :
+    xFrameVars Γ k ⊆ xValVars Γ := by
+  rintro p ⟨τ, M, t, hrule, -, hp⟩
+  rcases hrule with ⟨w, rfl, hw⟩ | hk
+  · exact Set.mem_biUnion hw hp
+  · exact Set.mem_biUnion hk hp
+
+/-- **And it is closed under what a constraint's own derivation reads.** This is the arity chase the
+last paragraph of `lem:comp_narrowing`'s proof runs: a variable of `var(Φ₁)` is asked for by a
+constraint whose arity is *below* the `maxpar` of the rule it comes from — strictly, the rule being
+totally stratified — so every rule the constraint's recipe reads stays below the cut, and with it
+every variable of that rule's value. The redex is then nowhere in those values, which is the
+hypothesis `hk`. -/
+theorem xFrameVars_closed {Γ : XSystem S α ι} {k : ℕ}
+    (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hk : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+      (∃ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ :
+        (ν : S.Srt) × Term S α ν) ∈ (t i).subterms) → k < maxpar Γ M) :
+    ∀ p ∈ xFrameVars Γ k, ∀ X : α p.1, XItem.ded X (fun _ => Term.var p.2) ∈ Γ →
+      ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ), XRule Γ M u →
+        (⟨υ, M.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∈ (rc p.1 X).subterms →
+        (∀ z ∈ Val.vars u, z ∈ xFrameVars Γ k) ∧
+          ∀ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ :
+            (ν : S.Srt) × Term S α ν) ∉ (u i).subterms := by
+  rintro p ⟨τ₁, M₁, t₁, hrule₁, hmax₁, hp₁⟩ X hitX υ M u hrule hsubt
+  -- the constraint that asks for the variable sits strictly below the rule it comes from
+  obtain ⟨q, hcov, hcase⟩ := (xRuleOk_of_xRule hstrat hrule₁).2 p hp₁
+  obtain rfl : q = (⟨p.1, X⟩ : Sigma α) := eq_of_xCovers_of_preResolved hres hitX hcov
+  have hlt : dedLevel Γ (⟨p.1, X⟩ : Sigma α) < maxpar Γ M₁ := by
+    rcases hcase with hin | hlt
+    · rcases xTotStrat_of_xRule htot hrule₁ with hnone | hlt'
+      · rw [hnone] at hin
+        exact absurd hin (by simp)
+      · exact lt_of_le_of_lt (dedLevel_le_maxar hin) hlt'
+    · exact hlt
+  -- so every rule its recipe reads stays below the cut
+  have hle : maxpar Γ M ≤ k := by
+    have h1 : maxpar Γ M ≤ maxpar Γ (M.subst rc) := maxpar_le_maxpar_subst hrc M
+    have h2 : maxpar Γ (M.subst rc) ≤ maxpar Γ (rc p.1 X) := maxpar_le_of_mem_subterms hsubt
+    have h3 : maxpar Γ (rc p.1 X) ≤ dedLevel Γ (⟨p.1, X⟩ : Sigma α) :=
+      hlevel _ (List.mem_map.mpr ⟨_, hitX, rfl⟩)
+    omega
+  refine ⟨fun z hz => ⟨υ, M, u, hrule, hle, hz⟩, fun i hc => ?_⟩
+  have hgt := hk υ M u hrule ⟨i, hc⟩
+  omega
+
+variable [Kinds S]
+
+/-- **Corollary 4.27's third conclusion, in the form the phase reads it**: the quadruples the system
+a `Narrowing` step leaves owes over the restricted frame are the images of those it owed before, so
+if there were none there are none. Three things make it work: the cut at `k` keeps only the rules
+the replacement did not touch (`xFactsBelow_subset_narrowing`, finding 74), the step records no
+equation (`mem_eqn_narrowing`), and the assignment does not move where the frame's values are read
+(`hagree`, finding 75). -/
+theorem rStar_eq_empty_narrowing {Γ Γ'' : XSystem S α ι} {μ : Subst S α α}
+    {xs : List (Sigma α)} {k : ℕ} {Ψ : XSystem S α ι}
+    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (htot : XTotStratSys Γ) (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'')
+    (hlv' : compFo μ lv' = lv')
+    (hk : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+      (∃ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ :
+        (ν : S.Srt) × Term S α ν) ∈ (t i).subterms) → k < maxpar Γ M)
+    (hagree : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t →
+      maxpar Γ M ≤ k → ∀ p ∈ Val.vars t, lv' p.1 p.2 = lv p.1 p.2)
+    (hΨ : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → (XItem.eqn Zs A B : XItem S α ι) ∈ Γ)
+    {υ : S.Srt} {u : Val S α ι υ} (hempty : rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅) :
+    rStar (xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ) rc lv'
+      (xFactsBelow (xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ) k)
+      ((xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ).filter XItem.isEqn) u = ∅ := by
+  have h0 : rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ :=
+    Set.subset_eq_empty (rStar_mono_facts fun r hr => hr.1) hempty
+  have h1 : quadSubst Term.idSubst μ '' rStar Γ rc lv (xFactsBelow Γ k) Ψ u = ∅ := by
+    rw [h0, Set.image_empty]
+  refine Set.subset_eq_empty ?_ h1
+  rw [rStar_congr_levels (xLevelsOk_narrowing hnar)]
+  refine subset_trans (rStar_anti_eqns fun Zs ν A B hΨ₀ =>
+    List.mem_filter.mpr ⟨mem_eqn_narrowing hnar (hΨ Zs ν A B hΨ₀), rfl⟩) ?_
+  refine subset_trans (rStar_mono_facts (xFactsBelow_subset_narrowing htot hnar hk)) ?_
+  refine subset_trans ?_ (rStar_subst_subset_of_agree (ρ := Term.idSubst)
+    (F := xFactsBelow Γ k) (Ψ := Ψ) (lv' := lv') (compSo_id rc) hlv'
+    fun q hq p hp => hagree q.1 q.2.1 q.2.2 (xRule_of_mem_xFactsStrat hq.1) hq.2 p hp)
+  rw [xSubstSo_id]
+
+end RFun
+
 /-! ## `Narrowing`'s half of Proposition 4.30 -/
 
 section Sat

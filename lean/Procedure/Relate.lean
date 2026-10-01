@@ -23,21 +23,6 @@ section Rule
 
 variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
 
-/-- **A rule of `Φ^S` is a rule of the frame.** -/
-theorem xRule_of_mem_xFactsStrat {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
-    (h : (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsStrat Γ) : XRule Γ M t := by
-  obtain ⟨it, hit, -, hfact⟩ := h
-  have hmem : (⟨τ, M, t⟩ : XFact S α ι) ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ :=
-    List.mem_map.mpr ⟨it, hit, hfact⟩
-  rcases mem_xFacts_iff.mp hmem with ⟨y, u, rfl, hu, hit'⟩ | ⟨N, u, rfl, hu, hit'⟩
-  · rw [Val.isubst_dsubstVars] at hu
-    subst hu
-    exact Or.inl ⟨y, rfl, hit'⟩
-  · rw [Val.isubst_dsubstVars] at hu
-    subst hu
-    rw [Term.subst_id]
-    exact Or.inr hit'
-
 end Rule
 
 /-! ## The thesis' lemma -/

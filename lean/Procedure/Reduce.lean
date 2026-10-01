@@ -1235,7 +1235,7 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
       (∃ i : ι, (⟨S.resSort ρ₀.head, Term.app ρ₀.head rfl ρ₀.args⟩ :
         (υ : S.Srt) × Term S α υ) ∈ (t i).subterms) → k < maxpar Γ M) :
     xFactsBelow (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) k
-      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsStrat Γ) := by
+      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsBelow Γ k) := by
   rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk⟩
   rw [maxpar_congr_levels (xLevelsOk_narrowing hnar)] at hqk
   rcases List.mem_append.mp hjt with hjt' | hjt'
@@ -1253,17 +1253,22 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
       | @pub τ w t t' hr =>
         have hqe : q = ⟨τ, Term.var w, Val.isubst (diag μ) t'⟩ := by
           simpa [XItem.substFo, XItem.fact] using hfact.symm
-        have ht : t' = t :=
-          key (Term.var w) t t' (Or.inl ⟨w, rfl, hit⟩) hr (by rw [hqe] at hqk; simpa using hqk)
-        refine ⟨⟨τ, Term.var w, t⟩, ⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, ?_⟩
+        have hmax : maxpar Γ (Term.var w : Term S α τ) ≤ k := by
+          rw [hqe] at hqk
+          simpa using hqk
+        have ht : t' = t := key (Term.var w) t t' (Or.inl ⟨w, rfl, hit⟩) hr hmax
+        refine ⟨⟨τ, Term.var w, t⟩,
+          ⟨⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, hmax⟩, ?_⟩
         rw [hqe, ht]
         simp
       | @know τ M t t' hr =>
         have hqe : q = ⟨τ, M, Val.isubst (diag μ) t'⟩ := by
           simpa [XItem.substFo, XItem.fact] using hfact.symm
-        have ht : t' = t :=
-          key M t t' (Or.inr hit) hr (by rw [hqe] at hqk; simpa using hqk)
-        refine ⟨⟨τ, M, t⟩, ⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, ?_⟩
+        have hmax : maxpar Γ M ≤ k := by
+          rw [hqe] at hqk
+          simpa using hqk
+        have ht : t' = t := key M t t' (Or.inr hit) hr hmax
+        refine ⟨⟨τ, M, t⟩, ⟨⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, hmax⟩, ?_⟩
         rw [hqe, ht]
         simp
       | _ => exact absurd hfact (by simp [XItem.substFo, XItem.fact])

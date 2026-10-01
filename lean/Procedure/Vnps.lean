@@ -742,6 +742,18 @@ theorem eqn_mem_of_narrowing {ρ₀ : ElemRepl S α} {Γ'' : XSystem S α ι} {x
   · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
     exact absurd heq (by simp)
 
+/-- **And it keeps the ones it had**: the replacement rewrites an equation into itself, and so does
+the unifier. -/
+theorem mem_eqn_narrowing {ρ₀ : ElemRepl S α} {Γ'' : XSystem S α ι} {xs : List (Sigma α)}
+    (hnar : List.Forall₂ (XItem.Narrows ρ₀) Γ Γ'') {Zs : List (Sigma α)} {υ : S.Srt}
+    {M N : Term S α υ} (hmem : (XItem.eqn Zs M N : XItem S α ι) ∈ Γ) :
+    (XItem.eqn Zs M N : XItem S α ι) ∈ xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ := by
+  obtain ⟨jt, hjt, hnarrow⟩ := exists_mem_of_forall₂_left hnar hmem
+  obtain rfl : jt = XItem.eqn Zs M N := by
+    cases hnarrow with
+    | eqn Zs M N => rfl
+  exact List.mem_append_left _ (List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, rfl⟩)
+
 /-- **The environment rules of the new system are the old ones, with the recipes substituted.** -/
 def XKnowFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
   ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ' →
