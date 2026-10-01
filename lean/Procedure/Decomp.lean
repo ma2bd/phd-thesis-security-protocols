@@ -1072,14 +1072,18 @@ theorem exists_decomp_of_rules_redex {τ₀ : S.Srt} {f : S.Op} {hf : S.resSort 
         ∃ c : Term S α q.1, PubTerm c ∧
           ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
           (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
-          c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ := by
+          c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ ∧
+          (q ∈ d.ls → ∃ w : α q.1, c = Term.var w) := by
   obtain ⟨l, r, σ, d, hR, heq, hproper, hlfresh, hrvars, hholes⟩ :=
     exists_decomp_of_redex (R := R) (ν := fun υ y => Val.isubst lv (vv υ y) i₀) hC hRvar hfresh
       hnorm hargs hred
   refine ⟨l, r, σ, d, hR, hproper, heq, hlfresh, hrvars, fun q hq => ?_,
     fun q hq => by
-      obtain ⟨c, hpub, hvars, hsub, hc, -⟩ := hholes q hq
-      exact ⟨c, hpub, hvars, hsub, hc⟩⟩
+      obtain ⟨c, hpub, hvars, hsub, hc, hcase⟩ := hholes q hq
+      refine ⟨c, hpub, hvars, hsub, hc, fun hls' => ?_⟩
+      rcases hcase with hw | ⟨y, hy⟩
+      · exact hw
+      · exact absurd hy (d.lsApp q hls' y)⟩
   -- at a hole holding one of the `lᵢ` the public part cannot be the term's own variable
   obtain ⟨c, -, hvars, -, hc, hcase⟩ :=
     hholes q (d.holeIn_of_mem_pars (List.mem_append_left _ (List.mem_append_left _ hq)))
