@@ -2626,7 +2626,13 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Ψ` (each step substituting the excused recipe by its own record), together with the datum the
    thesis propagates in its place — `∀ Y ∈ vnps(Γ), Y ⪯ M₀` (`xPrec_xVnps_step`) — from which
    `exists_dedF_of_xVnps` re-derives at each step the restricted derivation the dispatch reads.
-   With `exc = none` this is exactly what the three discharged branches carry now.
+
+   And **one statement does for both cases**: `XTotStratBut Γ none` constrains only the `know`
+   items, because `knowRecipe it ≠ none` says `it` *is* one, and a published term's recipe is a
+   parameter, which is totally stratified in any well-formed system. So
+   `xTotStratSys_of_but_none` turns the excused form at `none` back into Proposition 4.28 and
+   `XTotStratSys.but` goes the other way — no third notion is needed, and the three discharged
+   branches instantiate `exc := none`.
 
    The per-rule frame inclusions (`xFactsStrat_coalesce`/`_imitate`/`_project`) then have to be
    read on the **cut**, as `xFactsBelow_subset_narrowing` already is: a rule of the new system below
