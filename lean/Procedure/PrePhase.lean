@@ -1213,6 +1213,72 @@ theorem XPhaseOkBut.relate {Γ : XSystem S α ι} {rc rc' : Subst S α α} {τ :
         exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
       · exact absurd heq (by simp)
 
+/-- **The equations a `Context-2` step carries**: the ones the system had. Its substitution is
+first-order, so it leaves them where they are, and the block it inserts publishes no parameter and
+binds only fresh variables, so no level moves and they stay totally stratified. The equation the
+step *records* is not among them — that is finding 69, and it is why the phase reads `Rfun*` over a
+named list rather than over the system's own equations. -/
+theorem xEqnsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (htot : XTotStratEqns (Γ₁ ++ Γ₂)) :
+    XEqnsOk ((Γ₁ ++ Γ₂).filter XItem.isEqn)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  have hlev : XLevelsOk (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
+    xLevelsOk_block (par_eq_none_of_mem_block₂ d) hfr
+  refine ⟨fun it hit => (List.mem_filter.mp hit).2, fun Zs υ A B hit => ?_,
+    fun Zs υ A B hit => ?_⟩
+  · refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.eqn Zs A B, ?_, rfl⟩)
+    rcases List.mem_append.mp (List.mem_filter.mp hit).1 with h | h
+    · exact List.mem_append_left _ (List.mem_append_left _ h)
+    · exact List.mem_append_right _ h
+  · have hmem := (List.mem_filter.mp hit).1
+    have h := xTotStratEqn_subst hwf' hlev (xRecordOk_idSubst hwf hlev) (soAvoids_id Zs)
+      (fun p hp => ?_) (htot _ hmem)
+    · simp only [Term.subst_id] at h
+      exact h
+    · rcases Finset.mem_union.mp hp with hp | hp
+      · rcases (hwf.recipeIn_of_eqn hmem).1.2 (Finset.mem_coe.mpr hp) with (hr | hr) | hr
+        exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
+      · rcases (hwf.recipeIn_of_eqn hmem).2.2 (Finset.mem_coe.mpr hp) with (hr | hr) | hr
+        exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
+
+/-- **A `Context-2` step keeps the invariant bar Proposition 4.29.** It adds no environment rule,
+so Proposition 4.28 survives it (`xTotStratSys_context₂`) and the phase it opens is the one the
+other branches run — which is why `Context-2` costs none of the excused machinery `Context-1` asks
+for (finding 76). Proposition 4.29 is the exception, the step recording an equation between the two
+readings of its decomposition; `xEqnsOk_context₂` is what the phase carries instead. -/
+theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc' : Subst S α α}
+    (h : XPhaseOkBut Γ rc) (hstep : XContext₂Step R Γ Δ)
+    (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
+    (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnew q hq (Or.inl (Or.inr hc))
+    have hwf' := xSysWF_context₂ (μ := μ) h.wf hpub' hvars' hfresh hleg hYnew' hYinj hxsnd
+      hxsfresh
+    exact ⟨hwf', xStrat_context₂ d hYnew' h.strat,
+      xTotStratSys_context₂ d hYnew' h.wf hwf' h.tot,
+      sep_context₂ d hrules hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hYnew
+        hqfresh h.sep,
+      xNpsOk_context₂ hunif hsupp hxs h.nps,
+      xValsOk_of_step h.vals (XTrans.main (.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp
+        Ys hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
+        hqfresh hμvars)),
+      hlevels, havoids⟩
+
 variable [Nonempty ι]
 
 /-- **A pre-resolution step keeps all of it.** -/
