@@ -31,11 +31,12 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
 
 /-- **Lemma 4.20's second half.** -/
-theorem covering_lt_of_uses (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ)
+theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcOk rc Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hstrat : ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν), XRule Γf M t → XRuleOk Γ M t)
     {τ υ : S.Srt} {P : Term S α τ} {w : Val S α ι υ}
     (hused : ∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
-      q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ ∧ x ∈ Val.vars q.2.2 ∧
+      q ∈ xFacts Term.idSubst (dsubstVars S α ι) Γf ∧ x ∈ Val.vars q.2.2 ∧
         (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ P.subterms) :
     ∀ x ∈ Val.vars w, ∃ p : Sigma α, XCovers Γ p x ∧
       (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
@@ -51,13 +52,13 @@ theorem covering_lt_of_uses (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk r
           = some q := hfact
       simp only [Option.some.injEq, Val.isubst_dsubstVars] at hf
       subst hf
-      exact hstrat _ hit
+      exact hstrat _ _ _ (Or.inl ⟨w', rfl, hit⟩)
     | @know τ' M u =>
       have hf : some (⟨τ', (M.subst Term.idSubst,
           Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact
       simp only [Option.some.injEq, Val.isubst_dsubstVars, Term.subst_id] at hf
       subst hf
-      exact hstrat _ hit
+      exact hstrat _ _ _ (Or.inr hit)
     | _ => exact absurd hfact (by simp [XItem.fact])
   obtain ⟨p, hcov, hp⟩ := hrule.2 x hxq
   refine ⟨p, hcov, ?_⟩
@@ -93,7 +94,8 @@ theorem exists_covering_lt_of_xDed (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc :
         (maxpar Γ (rc p.1 p.2) < maxpar Γ P ∨
           (maxpar Γ (rc p.1 p.2) ≤ maxpar Γ P ∧ IsProperSubterm (rc p.1 p.2) P)) := by
   obtain ⟨w, hw, hused⟩ := exists_symb_of_xDed hrc h
-  exact ⟨w, hw, covering_lt_of_uses hwf hstrat hrc hlevel hused⟩
+  exact ⟨w, hw, covering_lt_of_uses hwf hrc hlevel
+    (fun ν M t hrule => xRuleOk_of_xRule hstrat hrule) hused⟩
 
 end Rank
 
