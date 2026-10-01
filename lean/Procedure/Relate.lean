@@ -73,6 +73,11 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
         (∀ q : SVal S α ι,
           rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv q.2
             ⊆ rSet Γ rc lv q.2) ∧
+        (∀ (υ : S.Srt) (u : Val S α ι υ),
+          rStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
+              (xFactsStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+              (Γ.filter XItem.isEqn) u
+            ⊆ rSet Γ rc lv u) ∧
         MeasLt R
           (measOf R rc' lv (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
             XItem.norm t₀]))
@@ -141,14 +146,23 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
     · exact ⟨it, hj, hstrat it hj, hfact⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl <;> exact absurd hfact (by simp [XItem.fact])
+  -- the quadruples read over the equations the system had *before* the step (finding 69)
+  have hleΨ : ∀ (υ : S.Srt) (u : Val S α ι υ),
+      rStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
+          (xFactsStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+          (Γ.filter XItem.isEqn) u
+        ⊆ rSet Γ rc lv u := by
+    intro υ u
+    rw [rStar_congr_levels xLevelsOk_relate]
+    refine subset_trans (rStar_mono_facts hfactsub) ?_
+    rw [rStar_congr_rc (fun it hit => (List.mem_filter.mp hit).1) hFvars hagree,
+      rStar_filter_isEqn]
+    exact subset_rfl
   have hle : ∀ q : SVal S α ι,
       rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv q.2
-        ⊆ rSet Γ rc lv q.2 := by
-    intro q
-    rw [rSet, rStar_congr_levels xLevelsOk_relate]
-    refine subset_trans (rStar_mono_facts hfactsub) ?_
-    refine subset_trans (rStar_anti_eqns fun Zs υ A B h => List.mem_append_left _ h) ?_
-    rw [← rSet, rSet_congr_rc hFvars hagree]
+        ⊆ rSet Γ rc lv q.2 := fun q =>
+    subset_trans (rStar_anti_eqns fun _ _ _ _ h =>
+      List.mem_append_left _ (List.mem_filter.mp h).1) (hleΨ q.1 q.2)
   -- the quadruple is no longer missing: the equation the step records identifies its recipes
   have hqout : ((M₀, t₀, M₂, t₂) : Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ)
       ∉ rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
@@ -169,7 +183,7 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
       rw [xSubstSo, List.map_cons, List.map_nil, maxparEqns_cons, maxparEqns_nil, XItem.substSo,
         XItem.maxparEqn, Term.subst_var, hrcX₀, ← hM₂eq]
       omega
-  refine ⟨hle, measLt_relate hnorm hfin (hfin' rc') hstrat
+  refine ⟨hle, hleΨ, measLt_relate hnorm hfin (hfin' rc') hstrat
     (xTotStratSys_relate hwf hwf' hstrat) hle ⟨τ, Val.isubst lv t₀⟩ ?_⟩
   refine Set.ncard_lt_ncard ⟨hle ⟨τ, Val.isubst lv t₀⟩, fun hc => hqout (hc ?_)⟩
     (hfin.sets ⟨τ, Val.isubst lv t₀⟩)
@@ -207,8 +221,9 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
           (measOf R rc lv Γ) ∧
         ∀ (ν : S.Srt) (u : Val S α ι ν), (∀ i, Normal R (u i)) →
           IsProperSubterm (u i₀) (Val.isubst lv t₀ i₀) →
-          rSet (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv u
-            = ∅ := by
+          rStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) rc' lv
+              (xFactsStrat (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+                XItem.norm t₀])) (Γ.filter XItem.isEqn) u = ∅ := by
   classical
   have hfin : RFinite Γ rc lv := rFinite_all i₀ Γ rc lv
   have hfin' : ∀ (υ : S.Srt) (X₀ : α υ) (M₀ : Term S α υ) (t₀ : Val S α ι υ)
@@ -227,11 +242,11 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
       ∈ rSet Γ rc lv (Val.isubst lv t₁) := by
     rw [hval₁]
     exact ⟨hfact, hded, hval₁, hval₂, hno⟩
-  obtain ⟨hstep, rc', hrc', hsat', hsub, hlt⟩ :=
+  obtain ⟨hstep, rc', hrc', hsat', -, hsub, hlt⟩ :=
     comp_relate hwf (hwf.relate hrule₁ fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)) hrc hstrat
       hX₀ hnorm hfin (fun rc'' => hfin' q.1 X₀ M₁ t₁ rc'') hq' hsat
   refine ⟨q.1, X₀, M₁, t₁, rc', hstep, hrc', hsat', hlt, fun ν u hun hu => ?_⟩
-  refine Set.subset_eq_empty (hsub ⟨ν, u⟩) (hmin ν u hun ?_)
+  refine Set.subset_eq_empty (hsub ν u) (hmin ν u hun ?_)
   rwa [hval₁] at hu
 
 end Prio
