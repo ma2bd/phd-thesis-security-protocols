@@ -317,8 +317,8 @@ theorem xRunsFrom_reduces (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreRe
 `exists_xSatBy_of_constraints` with the values allowed to *reduce*: the constraints' conditions are
 the caller's (`hded`), the records of `σ` are patched here, and everything else is
 `XItemOk.reduces`. -/
-theorem exists_xSatBy_of_constraints_reduces {rc₁ : Subst S α α} (hwf : XSysWF Γ)
-    (hsat : XSatBy E R false rc lv Γ) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+theorem exists_xSatBy_of_constraints_reduces {rc₁ : Subst S α α} {Γf : XSystem S α ι}
+    (hwf : XSysWF Γ) (hsat : XSatBy E R false rc lv Γ) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hres : XPreResolved Γ)
     (hred : ∀ p ∈ xVars Γ, ∀ i : ι,
       Relation.ReflTransGen (Step R) (lv p.1 p.2 i) (lv' p.1 p.2 i))
@@ -326,13 +326,15 @@ theorem exists_xSatBy_of_constraints_reduces {rc₁ : Subst S α α} (hwf : XSys
       ∀ i : ι, Normal R (Val.isubst lv t i))
     (hrc₁ : RcOk rc₁ Γ)
     (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
-      XDed (xFacts rc₁ lv' Γ) (rc₁ τ X) (Val.isubst lv' s))
+      XDed (xFacts rc₁ lv' Γf) (rc₁ τ X) (Val.isubst lv' s))
     (hleg₁ : ∀ p ∈ xDed Γ, RecipeIn (xPars Γ) (rc₁ p.1 p.2))
-    (hmax : ∀ p ∈ xDed Γ, maxpar Γ (rc₁ p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) :
+    (hmax : ∀ p ∈ xDed Γ, maxpar Γ (rc₁ p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
+    (hΓext : ∀ it ∈ Γf, ∀ q ∈ XItem.recipeVars it, ∀ M : Term S α q.1,
+      XItem.solSo q.2 M ∉ Γ) :
     ∃ rc₂ : Subst S α α,
       (∀ (τ : S.Srt) (x : α τ), (∀ M : Term S α τ, XItem.solSo x M ∉ Γ) → rc₂ τ x = rc₁ τ x) ∧
       (∀ (τ : S.Srt) (x : α τ) (M : Term S α τ), XItem.solSo x M ∈ Γ → rc₂ τ x = M.subst rc₁) ∧
-      RcOk rc₂ Γ ∧ XSatBy E R false rc₂ lv' Γ := by
+      RcOk rc₂ Γ ∧ XRunsFrom E R false rc₂ lv' Γf [] Γ := by
   classical
   -- the assignment, patched at the variables the system has resolved
   have hpatch : ∀ (τ : S.Srt) (x : α τ), ∃ P : Term S α τ,
@@ -345,9 +347,8 @@ theorem exists_xSatBy_of_constraints_reduces {rc₁ : Subst S α α} (hwf : XSys
       rw [eq_of_solSo_mem hwf hM' hM]
     · exact ⟨rc₁ τ x, fun M hM => absurd ⟨M, hM⟩ hx, fun _ => rfl⟩
   choose rc₂ hrec hnorec using hpatch
-  have hfacts₂ : xFacts rc₂ lv' Γ = xFacts rc₁ lv' Γ :=
-    xFacts_congr_rc fun it hit q hq =>
-      hnorec q.1 q.2 fun P hP' => not_solSo_of_mem_recipeVars hwf hit hq hP'
+  have hfacts₂ : xFacts rc₂ lv' Γf = xFacts rc₁ lv' Γf :=
+    xFacts_congr_rc fun it hit q hq => hnorec q.1 q.2 (hΓext it hit q hq)
   have hrcok₂ : RcOk rc₂ Γ := by
     intro q hq
     rw [hnorec q.1 q.2 fun M hM => not_solSo_of_mem_xPars hwf hq hM]
@@ -356,7 +357,7 @@ theorem exists_xSatBy_of_constraints_reduces {rc₁ : Subst S α α} (hwf : XSys
   -- the constraints hold at their own positions, and the records by construction
   have hded₂ : ∀ (τ : S.Srt) (X x : α τ) (p tail : XSystem S α ι),
       Γ = p ++ XItem.ded X (fun _ => Term.var x) :: tail →
-      XItemOk E R false rc₂ lv' Γ p (XItem.ded X (fun _ => Term.var x) : XItem S α ι) := by
+      XItemOk E R false rc₂ lv' Γf p (XItem.ded X (fun _ => Term.var x) : XItem S α ι) := by
     intro τ X x p tail hsplit
     have hit : XItem.ded X (fun _ => Term.var x) ∈ Γ := by
       rw [hsplit]
@@ -623,8 +624,9 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     obtain ⟨x, rfl⟩ := hres.varRhs _ hit
     exact hcon' τ X x hit
   obtain ⟨rc₂, -, -, hrcok₂, hsat₂⟩ :=
-    exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') hwf hsat hRE hres hredsys
-      hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p)
+    exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γ) hwf hsat hRE hres
+      hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p)
+      fun it hit q hq M hM => not_solSo_of_mem_recipeVars hwf hit hq hM
   exact ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred'⟩
 
 end Assignment
