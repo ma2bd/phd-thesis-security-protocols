@@ -525,6 +525,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     (hmaxN : ∀ {ι' : Type} {Δ : XSystem S α ι'},
       maxpar Δ (N.subst rc) ≤ maxpar Δ (c.sub.subst rc))
     (hNded : ∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ →
+      (∀ p ∈ N.varFinset, rc'' p.1 p.2 = rc p.1 p.2) →
       XDed (xFacts rc'' lv'' Γf) (N.subst rc'') (Val.isubst lv'' uv))
     (hredex : ∀ i : ι, Relation.ReflTransGen (Step R) (c.subVal i) (Val.isubst lv₁ uv i))
     (hterm : Terminating R) (hholeocc : (⟨υ, hh⟩ : Sigma α) ∈ Val.vars c.ctxV)
@@ -621,8 +622,10 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
           refine ⟨Val.isubst (updSubst lv₁ hh (Val.isubst lv₁ uv)) c.ctxV, ?_, fun i => ?_,
             fun _ => ?_⟩
           · rw [hX₀eq]
-            exact c.fill _ rc' lv₁ N (Val.isubst lv₁ uv) hrc' (hfsub rc' lv₁)
-              (hNded rc' lv₁ hrc')
+            refine c.fill _ rc' lv₁ N (Val.isubst lv₁ uv) hrc' (hfsub rc' lv₁)
+              (hNded rc' lv₁ hrc' fun p hp => ?_)
+            by_contra hc
+            exact hMN p hp (hchange p hc)
           · -- the old value is the same context with the redex, which reduces to the reduct
             rw [← hold]
             refine Step.reflTransGen_subst_of_varFinset (c.ctxV i) fun q hq => ?_
