@@ -217,6 +217,34 @@ theorem wellFounded_multiLt (hsub : SubtermProperty R) : WellFounded (MultiLt R)
     obtain ⟨z, hz, hlt⟩ := hYZ y' hy'
     exact ⟨muSize R z, Multiset.mem_map_of_mem _ hz, muSize_lt_of_belowLt hsub hlt⟩
 
+/-- **And the extension is transitive**, which the well-foundedness does not give: this is
+Dershowitz and Manna's own argument, which mathlib has for the extension of a `Preorder`'s `<`
+(`Multiset.IsDershowitzMannaLT.trans`) and which is replayed here over `BelowLt`, our order not
+being a `Preorder`'s. The witness is `X₁ ∩ X₂`, with the terms `N` lost on the right and the terms
+it still had on the left. -/
+theorem MultiLt.trans {M N P : Multiset (STerm S α)} (h : MultiLt R M N) (h' : MultiLt R N P) :
+    MultiLt R M P := by
+  classical
+  obtain ⟨X₁, Y₁, Z₁, -, rfl, rfl, hYZ₁⟩ := h
+  obtain ⟨X₂, Y₂, Z₂, hZ₂, hXZXY, rfl, hYZ₂⟩ := h'
+  rw [add_comm X₁, add_comm X₂] at hXZXY
+  refine ⟨X₁ ∩ X₂, Y₁ + (Y₂ - Z₁), Z₂ + (Z₁ - Y₂), ?_, ?_, ?_, ?_⟩
+  · simp [hZ₂]
+  · rwa [← add_assoc, add_right_comm, Multiset.inter_add_sub_of_add_eq_add]
+  · rw [← add_assoc, add_right_comm, add_left_inj, Multiset.inter_comm,
+      Multiset.inter_add_sub_of_add_eq_add]
+    rwa [eq_comm]
+  simp only [Multiset.mem_add, or_imp, forall_and]
+  refine ⟨fun y hy => ?_, fun y hy => ?_⟩
+  · obtain ⟨z, hz, hyz⟩ := hYZ₁ y hy
+    by_cases hzY : z ∈ Y₂
+    · obtain ⟨w, hw, hzw⟩ := hYZ₂ z hzY
+      exact ⟨w, Or.inl hw, hyz.trans hzw⟩
+    · refine ⟨z, Or.inr ?_, hyz⟩
+      rwa [Multiset.mem_sub, Multiset.count_eq_zero_of_notMem hzY, Multiset.count_pos]
+  · obtain ⟨z, hz, hyz⟩ := hYZ₂ y (Multiset.mem_of_le (Multiset.sub_le_self ..) hy)
+    exact ⟨z, Or.inl hz, hyz⟩
+
 /-- **Dropping terms makes the multiset no greater**: a sub-multiset is either the multiset itself
 or strictly below it, taking `Y` empty in Dershowitz and Manna's reading. -/
 theorem multiLt_or_eq_of_le {M N : Multiset (STerm S α)} (h : M ≤ N) :
@@ -997,6 +1025,33 @@ def MeasLe (R : Rules S α) (m m' : MeasC S α ι) : Prop := m = m' ∨ MeasLt R
 theorem MeasLe.refl (m : MeasC S α ι) : MeasLe R m m := Or.inl rfl
 
 theorem MeasLe.of_lt {m m' : MeasC S α ι} (h : MeasLt R m m') : MeasLe R m m' := Or.inr h
+
+/-- **The order is transitive**, which the well-foundedness does not give and which composing a
+phase needs: a main rule's strict drop followed by the pre-resolution run's. Each component is
+transitive — the multiset extension by `MultiLt.trans` — and the lexicographic order of transitive
+relations is transitive. -/
+theorem MeasLt.trans {m m' m'' : MeasC S α ι} (h : MeasLt R m m') (h' : MeasLt R m' m'') :
+    MeasLt R m m'' := by
+  have htm : IsTrans (Multiset (STerm S α)) (MultiLt R) := ⟨fun _ _ _ => MultiLt.trans⟩
+  exact Prod.Lex.trans h h'
+
+theorem MeasLt.trans_le {m m' m'' : MeasC S α ι} (h : MeasLt R m m') (h' : MeasLe R m' m'') :
+    MeasLt R m m'' := by
+  rcases h' with rfl | hlt
+  · exact h
+  · exact h.trans hlt
+
+theorem MeasLe.trans_lt {m m' m'' : MeasC S α ι} (h : MeasLe R m m') (h' : MeasLt R m' m'') :
+    MeasLt R m m'' := by
+  rcases h with rfl | hlt
+  · exact h'
+  · exact hlt.trans h'
+
+theorem MeasLe.trans {m m' m'' : MeasC S α ι} (h : MeasLe R m m') (h' : MeasLe R m' m'') :
+    MeasLe R m m'' := by
+  rcases h with rfl | hlt
+  · exact h'
+  · exact Or.inr (hlt.trans_le h')
 
 /-! ### Reading the comparison off the components
 

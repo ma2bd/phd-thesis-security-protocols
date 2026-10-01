@@ -32,6 +32,7 @@ import Procedure.Relate
 import Procedure.Resolve
 import Procedure.Diagonal
 import Procedure.Fail
+import Procedure.PrePhase
 import Procedure.Context
 import Procedure.ContextStep
 import Procedure.FreeVars
