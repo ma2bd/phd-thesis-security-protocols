@@ -602,6 +602,200 @@ theorem exists_phase_of_norm_free_vars (i₀ : ι) (hRE : ∀ p ∈ R, Conv E p.
 
 end FreeVars
 
+/-! ## `lem:comp_prio`'s third case, dispatched
+
+The case picks a term of the system whose instance still reduces and is **minimal** for the subterm
+order, and reads the rule off its shape: a non-variable term is a redex at the root and `Narrowing`
+fires there, a variable no constraint asks for may simply be normalised, and a variable some
+constraint asks for is where the two `Context` rules fire — the one branch still taken as a
+hypothesis, and the only thing `lem:comp_prio` is still missing.
+-/
+
+section Case3Phase
+
+variable [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **The progression lemma's third case, whole but for the `Context` rules**: a system some of
+whose terms still reduce admits a phase of a standard derivation that keeps the solution, the
+invariant and property (a), and lowers the measure. -/
+theorem exists_phase_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
+    (hsub : SubtermProperty R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ)
+    (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
+    (hcontext : ∀ (τ₀ : S.Srt) (X₀ x₀ : α τ₀), XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ →
+      ¬ Normal R (lv τ₀ x₀ i₀) →
+      (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
+      (∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+        (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+        Normal R (w.2.subst fun υ y => lv υ y i₀)) →
+      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
+        XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ))
+    (hne : tMulti R lv Γ ≠ 0) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
+      XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ) := by
+  classical
+  rcases exists_mem_xSt_min_cases i₀ hne with ⟨f, ws, hst, hred, hminw⟩ | hvar
+  · -- a non-variable term: `Narrowing` at the redex it carries
+    obtain ⟨q, hq, hoccur⟩ := Set.mem_iUnion₂.mp hst
+    obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (by simpa using hq)
+    have hargs : ∀ i, Normal R ((ws i).subst fun υ y => lv υ y i₀) := by
+      intro i
+      refine hminw ⟨S.argSort f i, ws i⟩ ?_ ?_
+      · exact mem_xSt_of_mem_subterms hst (by
+          rw [Term.subterms_app]
+          exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, Term.self_mem_subterms _⟩))
+      · change IsProperSubterm ((ws i).subst fun υ y => lv υ y i₀)
+          ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)
+        rw [Term.subst_app]
+        exact IsProperSubterm.direct rfl (fun j => (ws j).subst fun υ y => lv υ y i₀) i
+    exact exists_phase_of_narrowing i₀ hsub hRE hRvar hfresh hinv hpre hrc hsat hit hqit hoccur
+      hargs hred hempty
+  obtain ⟨τ₀, x₀, hst, hnn, hminw, hsame⟩ := hvar
+  by_cases hded : ∃ X₀ : α τ₀, XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ
+  · -- a variable a constraint asks for: the `Context` rules
+    obtain ⟨X₀, hit⟩ := hded
+    exact hcontext τ₀ X₀ x₀ hit hnn hminw hsame
+  · -- a variable no constraint asks for: normalise its value, the system not moving
+    have hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
+        (⟨τ₀, x₀⟩ : Sigma α) ∉ Val.vars t := by
+      intro υ X t hmem hc
+      obtain ⟨y, rfl⟩ := hpre.pre.varRhs _ hmem
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hc
+      have hy : (⟨τ₀, x₀⟩ : Sigma α) = ⟨υ, y⟩ := by simpa using hi
+      have hυ : υ = τ₀ := (congrArg Sigma.fst hy).symm
+      subst hυ
+      have hxy : y = x₀ := by simpa using hy.symm
+      subst hxy
+      exact hded ⟨X, hmem⟩
+    have hmem : ∃ it ∈ Γ, ∃ q ∈ XItem.measVals it, (⟨τ₀, x₀⟩ : Sigma α) ∈ Val.vars q.2 := by
+      obtain ⟨q, hq, hoccur⟩ := Set.mem_iUnion₂.mp hst
+      obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (by simpa using hq)
+      refine ⟨it, hit, q, hqit, Set.mem_iUnion.mpr ⟨i₀, ?_⟩⟩
+      refine Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hoccur ?_)
+      rw [Term.varFinset_var]
+      exact Finset.mem_singleton_self _
+    exact exists_phase_of_norm_free_vars i₀ hRE hterm hinv hpre hrc hsat hfree hmem hnn
+
+end Case3Phase
+
+/-! ## `lem:comp_prio`, assembled from its cases
+
+The three questions the lemma opens on — a reduced value **missing an equation**, a system whose
+terms are all **reduced**, or a term that still reduces — are now three theorems and one hypothesis,
+the `Context` branch. Two conditions are carried beside the invariant: property (a) read at *every*
+rule of the frame (finding 72), and §4.1's renaming convention, both of which are statements about
+the system reached rather than about a single step, so the induction of Proposition 4.30 carries
+them as hypotheses on the derivation.
+-/
+
+section Cases
+
+variable [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **`lem:comp_prio`'s property (a), read at every rule of the frame**: no rule the system has, be
+it published (`pub`) or derived (`know`), asks for a bare variable. `XPrioResolved` gives the `know`
+half, which is what `Discard` is for; the `pub` half is finding 72, and it is a condition on the
+derivation rather than an invariant of one system. -/
+def XRulesNv (Γ : XSystem S α ι) : Prop :=
+  ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ), XRule Γ M u →
+    ∀ (i : ι) (y : α υ), u i ≠ Term.var y
+
+/-- **§4.1's renaming convention**, read at the system reached: a rewrite rule of `R` may be taken
+with its variables fresh for the system. -/
+def XRulesFresh (R : Rules S α) (Γ : XSystem S α ι) : Prop :=
+  ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α), (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+    ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+      l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+      ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α))
+
+/-- **What the `Context` branch of the progression lemma has still to deliver**: at a variable some
+constraint asks for whose value still reduces, minimally so, a phase of a standard derivation that
+keeps the solution, the invariant and property (a), and lowers the measure. -/
+def XContextPhase (E R : Rules S α) (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : Prop :=
+  ∀ (τ₀ : S.Srt) (X₀ x₀ : α τ₀), XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ →
+    ¬ Normal R (lv τ₀ x₀ i₀) →
+    (∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+      Normal R (w.2.subst fun υ y => lv υ y i₀)) →
+    (∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+      (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+      Normal R (w.2.subst fun υ y => lv υ y i₀)) →
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
+      XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ)
+
+/-- **`lem:comp_prio`, with only the `Context` branch left as a hypothesis**: a satisfied system
+saturated for the four priority rules and not resolved admits a phase of a standard derivation that
+keeps the solution, the invariant and property (a), and lowers the measure. -/
+theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : XRulesFresh R Γ) (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hrules : XRulesNv Γ)
+    (hcontext : XContextPhase E R i₀ Γ rc lv) (hnotres : ¬ XResolved E R Γ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
+      XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ) := by
+  classical
+  by_cases hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty
+  · -- **case 1**: a reduced value misses an equation, and `Relate` retires the quadruple
+    obtain ⟨Λ, rc', hrun, hinv', hres', hrc', hsat', hlt⟩ :=
+      exists_phase_of_relate i₀ hinv hpre hrc hsat hrules hmiss
+    exact ⟨Λ, rc', lv, hrun, hinv', hres', hrc', hsat', hlt⟩
+  have hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅ := by
+    intro q hq
+    by_contra hc
+    exact hmiss ⟨q, hq, Set.nonempty_iff_ne_empty.mpr hc⟩
+  by_cases hz : tMulti R lv Γ = 0
+  · -- **case 2**: everything is reduced, so what is left is an equality constraint
+    obtain ⟨Λ, rc', hrun, hinv', hres', hrc', hsat', hlt⟩ :=
+      exists_phase_of_constrain i₀ hER hconf hinv hpre hrc hsat hempty hnotres hz
+    exact ⟨Λ, rc', lv, hrun, hinv', hres', hrc', hsat', hlt⟩
+  · -- **case 3**: some term still reduces, and the dispatch picks the rule
+    exact exists_phase_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hinv hpre hrc hsat
+      hempty hcontext hz
+
+/-- **Proposition 4.30 for derivations respecting the priorities, modulo the `Context` branch**: a
+solution of a system saturated for the four priority rules is a solution of a *resolved* one
+reachable from it by a standard derivation. The three conditions the induction carries beside the
+invariant — property (a) at every rule, §4.1's renaming convention, and the `Context` branch — are
+read at every system the derivation reaches, which is what makes them hypotheses about the
+*derivation* and not about a step. -/
+theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R Γ Θ → XRulesFresh R Θ)
+    (hrules : ∀ Θ : XSystem S α ι, XStdStar R Γ Θ → XRulesNv Θ)
+    (hcontext : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α)
+      (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ), XStdStar R Γ Θ → XContextPhase E R i₀ Θ rc₀ lv₀)
+    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ := by
+  refine exists_resolved_of_phase (Inv := fun Θ rc₀ _ => XPhaseOk Θ rc₀ ∧ XStdStar R Γ Θ) hsub
+    (fun rc₀ lv₀ Θ hinvΘ hpreΘ hrcΘ hsatΘ hnotresΘ => ?_) ⟨hinv, .refl Γ⟩ hpre hrc hsat
+  obtain ⟨Λ, rc₁, lv₁, hrun, hinvΛ, hpreΛ, hrcΛ, hsatΛ, hlt⟩ :=
+    exists_phase_of_cases i₀ hsub hRE hER hconf hterm hRvar (hfresh Θ hinvΘ.2) hinvΘ.1 hpreΘ
+      hrcΘ hsatΘ (hrules Θ hinvΘ.2) (hcontext Θ rc₀ lv₀ hinvΘ.2) hnotresΘ
+  exact ⟨Λ, rc₁, lv₁, hrun, ⟨hinvΛ, hinvΘ.2.trans hrun⟩, hpreΛ, hrcΛ, hsatΛ, hlt⟩
+
+end Cases
+
 end Prio
 
 end Procedure
