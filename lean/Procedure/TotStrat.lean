@@ -1091,6 +1091,41 @@ theorem dedLevel_lt_of_xDed [Nonempty ι] (hwf : XSysWF Γ) (hpre : XPreResolved
     · rw [← hpZ] at hlt
       omega
 
+/-- **A rule a constraint's derivation uses is legal at the constraint's own position.** The
+constraint's recipe is legal there — that is what satisfaction says — so the parameters it needs are
+bounded by what the prefix publishes; a rule the derivation uses has its recipe *inside* that one,
+so the same bound holds of it, and total stratification turns the bound into **positional**
+legality: the thesis' "par bonne formation de `λ`, et comme `M` est totalement stratifié". The same
+bound and Proposition 4.19's invariant put the constraints that cover the rule's value before the
+position too. This is `lem:comp_fail`'s one line, read at a rule the derivation merely *uses* rather
+than ends with, which is what the `Context` rules need of every rule their context stands over. -/
+theorem xRecipeOpen_of_used {E R : Rules S α} {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {t₀ : Val S α ι τ₀} (hwf : XSysWF (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (htot : XTotStratSys (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    {υ : S.Srt} {M : Term S α υ} {t : Val S α ι υ}
+    (hrule : XRule (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) M t)
+    (hsub : (⟨υ, M.subst rc⟩ : (ν : S.Srt) × Term S α ν) ∈ (rc τ₀ X₀).subterms) :
+    XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ := by
+  have hXrec : XRecipe Γ₁ (rc τ₀ X₀) := (hsat.ok_of_eq rfl).1
+  have hmaxpar : maxpar (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) M ≤ nPars Γ₁ := by
+    have h1 : maxpar (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (rc τ₀ X₀) ≤ nPars Γ₁ :=
+      (subset_xPars_iff_maxpar_le (fun p hp => by
+        rw [xPars_append]
+        exact Or.inl (hXrec.2 hp))).mp hXrec.2
+    have h2 : maxpar (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (M.subst rc)
+        ≤ maxpar (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (rc τ₀ X₀) := maxpar_le_of_mem_subterms hsub
+    have h3 := maxpar_le_maxpar_subst (Γ := Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) hrc M
+    omega
+  have hleg : XRecipeOpen Γ₁ M :=
+    ⟨(hwf.xRecipeOpen_of_xRule hrule).1,
+      subset_vars_of_totStrat (hwf.xRecipeOpen_of_xRule hrule).2
+        (xTotStrat_of_xRule htot hrule) hmaxpar⟩
+  exact ⟨hleg, subset_xCovered_of_xRuleOk hwf (xRuleOk_of_xRule hstrat hrule) hleg.2 hmaxpar⟩
+
 end Ded
 
 /-! ## The rule a `Context-1` step derives

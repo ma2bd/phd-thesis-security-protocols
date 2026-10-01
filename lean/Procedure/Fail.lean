@@ -82,21 +82,10 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
         compFo μ lv = lv := by
   have hit : XItem.ded X t₀ ∈ Γ₁ ++ XItem.ded X t₀ :: Γ₂ :=
     List.mem_append_right _ (List.mem_cons_self ..)
-  -- `Xλ = Mλ` bounds the parameters `M` needs by the constraint's arity
-  have hXrec : XRecipe Γ₁ (rc τ X) := (hsat.ok_of_eq rfl).1
-  have hmaxpar : maxpar (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M ≤ nPars Γ₁ := by
-    have h1 : maxpar (Γ₁ ++ XItem.ded X t₀ :: Γ₂) (rc τ X) ≤ nPars Γ₁ :=
-      (subset_xPars_iff_maxpar_le (fun p hp => by
-        rw [xPars_append]
-        exact Or.inl (hXrec.2 hp))).mp hXrec.2
-    rw [hXrc] at h1
-    have h2 := maxpar_le_maxpar_subst (Γ := Γ₁ ++ XItem.ded X t₀ :: Γ₂) hrc M
-    omega
-  -- so the recipe is legal at the constraint's position, `M` being totally stratified
-  have hleg : XRecipeOpen Γ₁ M :=
-    ⟨(hwf.xRecipeOpen_of_xRule hrule).1,
-      subset_vars_of_totStrat (hwf.xRecipeOpen_of_xRule hrule).2
-        (xTotStrat_of_xRule htot hrule) hmaxpar⟩
+  -- `Xλ = Mλ` bounds the parameters `M` needs by the constraint's arity, which total
+  -- stratification turns into positional legality
+  obtain ⟨hleg, hcovt⟩ := xRecipeOpen_of_used hwf hstrat htot hrc hsat hrule
+    (hXrc ▸ Term.self_mem_subterms _)
   -- the constraint's own variable is not one of the recipe's
   have hXM : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset := by
     intro hc
@@ -104,9 +93,6 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     · exact hwf.not_mem_xDed (by rw [xPars_append]; exact Or.inl hpar)
         (List.mem_map.mpr ⟨_, hit, rfl⟩)
     · exact (not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl).1 hded
-  -- and Proposition 4.19's invariant puts the constraints that cover `t` before the position
-  have hcovt : Val.vars t ⊆ xCovered Γ₁ :=
-    subset_xCovered_of_xRuleOk hwf (xRuleOk_of_xRule hstrat hrule) hleg.2 hmaxpar
   -- `t₀λ = tλ` makes the two values unifiable, and with one index that is a unifier of terms
   obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, -⟩ := exists_unifier_of_isubst_eq heq
   -- the bookkeeping: what the unifier moves is a variable of the values, which `hsep` frees
