@@ -546,6 +546,28 @@ theorem XPrioStep.toMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XPr
   | pre h => exact Or.inl h
   | discard hded hN hprec => exact Or.inr (.discard hded hN hprec)
 
+/-- **A run of the priority rules.** -/
+inductive XPrioStar : XSystem S α ι → XSystem S α ι → Prop
+  | refl (Γ : XSystem S α ι) : XPrioStar Γ Γ
+  | tail {Γ Δ Θ : XSystem S α ι} (h : XPrioStar Γ Δ) (hstep : XPrioStep Δ Θ) : XPrioStar Γ Θ
+
+/-- Such a run can be extended at its head. -/
+theorem XPrioStar.head {Γ Δ Θ : XSystem S α ι} (hstep : XPrioStep Γ Δ) (h : XPrioStar Δ Θ) :
+    XPrioStar Γ Θ := by
+  induction h with
+  | refl => exact (XPrioStar.refl Γ).tail hstep
+  | tail _ hstep' ih => exact ih.tail hstep'
+
+/-- And it is a derivation of the procedure. -/
+theorem XPrioStar.toTransStar {R : Rules S α} {Γ Θ : XSystem S α ι} (h : XPrioStar Γ Θ) :
+    XTransStar R Γ Θ := by
+  induction h with
+  | refl => exact .refl
+  | tail _ hstep ih =>
+    rcases hstep.toMainStep (R := R) with hpre | hmain
+    · exact ih.tail (.pre hpre)
+    · exact ih.tail (.main hmain)
+
 variable [Fintype ι] [Nonempty ι]
 
 /-- **The measure of §4.1.3, with `Discard`'s own line in front**: the number of environment rules,

@@ -826,6 +826,53 @@ theorem XPhaseOk.sigma {Γ : XSystem S α ι} {rc : Subst S α α} (h : XPhaseOk
 
 variable [Nonempty ι]
 
+/-- **`Discard` keeps it too**, which is what lets the priority phase run the four rules: the rule
+it reads becomes an equation, so the levels do not move (`xLevelsOk_discard`), no value appears, and
+the equation it records binds nothing — `SoAvoids θ []` holding of any assignment. -/
+theorem XPhaseOk.discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} {rc : Subst S α α} (h : XPhaseOk (Γ₁ ++ XItem.know M t :: Γ₂) rc)
+    (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
+    (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
+    XPhaseOk (Γ₁ ++ XItem.eqn [] N M :: Γ₂) rc := by
+  have hwf' : XSysWF (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := h.wf.discard hN
+  refine ⟨hwf', h.strat.discard, xTotStratSys_discard h.wf hwf' h.tot,
+    xTotStratEqns_discard h.wf hwf' hprec h.tot h.toteqn, ?_, xNpsOk_discard h.nps,
+    xValsOk_of_step h.vals (XTrans.main (R := (∅ : Rules S α)) (.discard hded hN hprec)),
+    ?_, ?_⟩
+  · -- the rule it reads carries the only value that disappears
+    refine sep_of_items (fun jt hjt => ?_) (fun jt hjt p hp => Or.inl ?_) h.sep
+    · rcases List.mem_append.mp hjt with hj | hj
+      · exact valVars_subset_xValVars (List.mem_append_left _ hj)
+      · rcases List.mem_cons.mp hj with rfl | hj
+        · simp [XItem.valVars]
+        · exact valVars_subset_xValVars (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
+    · rcases List.mem_append.mp hjt with hj | hj
+      · exact mem_xIntro_of_mem (List.mem_append_left _ hj) hp
+      · rcases List.mem_cons.mp hj with rfl | hj
+        · rw [XItem.intro_eqn] at hp
+          exact absurd hp (by simp)
+        · exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _ hj)) hp
+  · -- the levels are the old ones, item for item
+    intro p hp
+    have hf := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know (ι := ι) M t)
+      (it' := XItem.eqn [] N M) rfl rfl
+    have hdedlev : dedLevel (Γ₁ ++ XItem.eqn [] N M :: Γ₂) p
+        = dedLevel (Γ₁ ++ XItem.know M t :: Γ₂) p := dedLevel_forall₂ hf p
+    have hpold : p ∈ xDed (Γ₁ ++ XItem.know (ι := ι) M t :: Γ₂) := by
+      rw [xDed_eq_of_dedVar_none (it := XItem.know (ι := ι) M t) rfl Γ₁ Γ₂]
+      rwa [xDed_eq_of_dedVar_none (it := XItem.eqn (ι := ι) [] N M) rfl Γ₁ Γ₂] at hp
+    rw [maxpar_congr_levels (xLevelsOk_discard (ι := ι) (M := M) (N := N) (t := t)), hdedlev]
+    exact h.levels p hpold
+  · -- and the equation it records binds nothing
+    intro Zs υ A B hmem
+    rcases List.mem_append.mp hmem with hj | hj
+    · exact h.avoids Zs υ A B (List.mem_append_left _ hj)
+    · rcases List.mem_cons.mp hj with heq | hj
+      · obtain ⟨rfl, hZs, -, -⟩ := XItem.eqn.injEq .. ▸ heq
+        subst hZs
+        exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
+      · exact h.avoids Zs υ A B (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
+
 /-- **A pre-resolution step keeps all of it.** -/
 theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
     {rc rc' : Subst S α α} (h : XPhaseOk Γ rc) (hstep : XStep Γ (some Δ))
