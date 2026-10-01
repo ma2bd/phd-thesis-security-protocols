@@ -759,6 +759,19 @@ theorem allHoles_mem_subterms_fst :
     rw [Ctx.fst_app, Term.subterms_app]
     exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hq⟩)
 
+/-- **What a proper decomposition's hole is matched to is strictly smaller than the term it
+decomposes.** The context not being a bare hole, the hole sits strictly below its root. -/
+theorem Decomp.size_subst_lt_of_mem_pars [Kinds S] [DecidableEq (Sigma α)] {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l) (hproper : d.Proper) {σ : Subst S α α}
+    {q : Sigma (Hole S α)} (hq : q ∈ d.pars) : ((q.2).subst σ).size < (l.subst σ).size := by
+  obtain ⟨g, hg, Ds, hctx, -⟩ := d.exists_head hproper
+  have hinst : d.ctx.subst (fun υ (m : Hole S α υ) => m.subst σ) = l.subst σ := by
+    have h1 : (d.ctx.subst (fun _ m => m)).subst σ = l.subst σ := by rw [d.inst]
+    rwa [Term.subst_subst] at h1
+  rw [← hinst, hctx]
+  exact Term.size_subst_lt_of_holeIn (σ := fun υ (m : Hole S α υ) => m.subst σ)
+    (hctx ▸ d.holeIn_of_mem_pars hq)
+
 /-- **What a hole becomes is a subterm of what the context becomes.** -/
 theorem mem_subterms_subst_of_holeIn {β : S.Srt → Type} {σ : Subst S β α} {q : Sigma β} :
     ∀ {τ : S.Srt} {t : Term S β τ}, HoleIn q t →

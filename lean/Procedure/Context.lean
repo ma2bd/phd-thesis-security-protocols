@@ -1275,16 +1275,13 @@ theorem Decomp.normal_subst_of_mem_pars {R : Rules S α} {τ₀ : S.Srt}
     (hargs : ∀ i, Normal R ((Cs i).subst ν)) {q : Sigma (Hole S α)} (hq : q ∈ d.pars) :
     Normal R ((q.2).subst σ) := by
   have hhole : HoleIn q d.ctx := d.holeIn_of_mem_pars hq
-  obtain ⟨g, hg, Ds, hctx, -⟩ := d.exists_head hproper
   have hinst : d.ctx.subst (fun υ (m : Hole S α υ) => m.subst σ) = l.subst σ := by
     have h1 : (d.ctx.subst (fun _ m => m)).subst σ = l.subst σ := by rw [d.inst]
     rwa [Term.subst_subst] at h1
   have hsub : (⟨q.1, (q.2).subst σ⟩ : (υ : S.Srt) × Term S α υ) ∈ (l.subst σ).subterms := by
     rw [← hinst]
     exact mem_subterms_subst_of_holeIn (σ := fun υ (m : Hole S α υ) => m.subst σ) hhole
-  have hlt : ((q.2).subst σ).size < (l.subst σ).size := by
-    rw [← hinst, hctx]
-    exact Term.size_subst_lt_of_holeIn (σ := fun υ (m : Hole S α υ) => m.subst σ) (hctx ▸ hhole)
+  have hlt : ((q.2).subst σ).size < (l.subst σ).size := d.size_subst_lt_of_mem_pars hproper hq
   rw [hmatch, Term.subst_app, Term.subterms_app] at hsub
   rw [hmatch, Term.subst_app] at hlt
   rcases hsub with heq | hin
