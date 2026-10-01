@@ -1192,6 +1192,28 @@ theorem hasMatch_of_mem_subterms {E : Rules S α} {ρ : ElemRepl S α} :
       obtain ⟨i, hi⟩ := hq
       exact .inArg hf ts i (hasMatch_of_mem_subterms hi hm)
 
+/-- **A replacement with something to replace puts its target's variables into the result.** The
+descent stops at the first match on each branch, and there the target is what stands — so the
+variables the replacement *introduces* are visibly there, which is how a step that marks a position
+with a fresh variable knows the mark occurs. -/
+theorem Replaces.subset_varFinset_of_hasMatch [DecidableEq (Sigma α)] {ρ : ElemRepl S α} :
+    ∀ {τ : S.Srt} {C D : Term S α τ}, Replaces E ρ C D → HasMatch E ρ C →
+      ρ.target.varFinset ⊆ D.varFinset := by
+  intro τ C D h
+  induction h with
+  | var x => exact fun hm => absurd hm HasMatch.var_inv
+  | @hit τ' t hτ hm =>
+    intro _
+    subst hτ
+    exact subset_rfl
+  | @miss τ' f hf ts us hnm hall ih =>
+    intro hm
+    rcases hm.app_inv with hc | ⟨i, hi⟩
+    · exact absurd hc hnm
+    · refine (ih i hi).trans ?_
+      rw [Term.varFinset_app]
+      exact Finset.subset_biUnion_of_mem (fun j => (us j).varFinset) (Finset.mem_univ i)
+
 /-- And the replacement a term names matches that term. -/
 theorem matches_self {E : Rules S α} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
     {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {r : Term S α (S.resSort f)} :
