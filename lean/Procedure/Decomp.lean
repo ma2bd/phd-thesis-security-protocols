@@ -142,6 +142,22 @@ theorem xDed_inst_holes [Kinds S] {E : Rules S α} {F : Set (XFact S α ι)}
     rw [Term.subst_app]
     exact .app hf (hD f (Occurs.head hf Ds)) _ _ fun i => (key i).choose_spec.1
 
+/-- **And exactly, when each hole's recipe derives that hole's own value**: `xDed_subst_of_pub`
+read at the holes rather than at the variables, which is the form a step's offered recipe takes
+when the reduct is a public context over the decomposition's holes. -/
+theorem xDed_subst_holes_of_pub [Kinds S] {F : Set (XFact S α ι)} {σ : Subst S (Hole S α) α}
+    {vs : (q : Sigma (Hole S α)) → Val S α ι q.1} :
+    ∀ {τ : S.Srt} {D : Term S (Hole S α) τ}, PubTerm D →
+      AllHoles (fun q => XDed F (σ q.1 q.2) (vs q)) D →
+      XDed F (D.subst σ) (dsubstH vs D)
+  | _, .var _, _, h => h
+  | _, .app f hf Ds, hD, h => by
+    have hval : dsubstH vs (Term.app f hf Ds)
+        = fun j => Term.app f hf fun i => dsubstH vs (Ds i) j := rfl
+    rw [Term.subst_app, hval]
+    exact .app hf (hD f (Occurs.head hf Ds)) _ _ fun i =>
+      xDed_subst_holes_of_pub (fun g hg => hD g (Occurs.arg Ds i hg)) (h i)
+
 end DsubstH
 
 /-! ## Extending the assignment at the variables some holes hold
