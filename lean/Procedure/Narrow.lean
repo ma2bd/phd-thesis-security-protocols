@@ -109,6 +109,8 @@ theorem exists_lv_of_symb (hwf : XSysWF Γ) (hres : XPreResolved Γ)
         XDed (F lv') (rc τ X) (Val.isubst lv' (fun _ => Term.var x))) ∧
       (∀ (τ : S.Srt) (y : α τ), (∀ X : α τ, XItem.ded X (fun _ => Term.var y) ∉ Γ) →
         lv' τ y = lv₀ τ y) ∧
+      (∀ (τ : S.Srt) (X x : α τ), XItem.ded X (fun _ => Term.var x) ∈ Γ →
+        lv' τ x = Val.isubst lv' (w'of τ x)) ∧
       ∀ (τ : S.Srt) (y : α τ) (i : ι),
         Relation.ReflTransGen (Step R) (lv τ y i) (lv' τ y i) := by
   classical
@@ -236,7 +238,8 @@ theorem exists_lv_of_symb (hwf : XSysWF Γ) (hres : XPreResolved Γ)
         · exact hdown q ⟨hqa, hq₂, hq⟩ hqa i'
         · rw [hoff q.1 q.2 hqa]
           exact hlv₀ q.1 q.2 i'
-  refine ⟨lv', fun τ X x hit => ?_, fun τ y hy => ?_, fun τ y i => ?_⟩
+  refine ⟨lv', fun τ X x hit => ?_, fun τ y hy => ?_,
+    fun τ X x hit => hon τ x (hasked_mem τ X x hit), fun τ y i => ?_⟩
   · -- the constraint's condition, which is what the problem's equation says
     obtain ⟨rfl, -, -, -, hder, -⟩ := hof τ x X hit
     rw [isubst_var, hon τ x (hasked_mem τ _ x hit)]
@@ -330,8 +333,10 @@ theorem exists_lv_narrows (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreRes
         exact hder rc lv'' hrc'
     · exact ⟨y, fun _ => Term.var y, fun _ => Term.var y, fun X₀ hit₀ => absurd ⟨X₀, hit₀⟩ h⟩
   choose Xof wof w'of hof using key
-  exact exists_lv_of_symb hwf hres hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀
-    (fun lv'' => xFacts rc lv'' Γ') Xof wof w'of hof
+  obtain ⟨lv', hcon, hoff, -, hred⟩ :=
+    exists_lv_of_symb hwf hres hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀
+      (fun lv'' => xFacts rc lv'' Γ') Xof wof w'of hof
+  exact ⟨lv', hcon, hoff, hred⟩
 
 end Narrow
 

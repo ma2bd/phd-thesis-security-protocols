@@ -652,7 +652,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     · exact ⟨y, fun _ => Term.var y, fun X' hit' => absurd ⟨X', hit'⟩ hy⟩
   choose Xof wof hof using key
   -- the first-order problem, solved
-  obtain ⟨lv', hcon', hoff', hred'⟩ :=
+  obtain ⟨lv', hcon', hoff', hon', hred'⟩ :=
     exists_lv_of_symb (lv := lv₁) (a := pat) (b := tgt) hwf hres
       hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀ (fun lv'' => xFacts rc' lv'' Γf) Xof wof wof
       fun τ y X' hit => ⟨(hof τ y X' hit).1, (hof τ y X' hit).2.1, Set.subset_union_left,
