@@ -2188,6 +2188,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    place for them: they are what the thesis never states, because its `θ, λ ⊨ Σ` is a solution of a
    reachable system and ours is any pair.
 
+   **All three are now discharged, and the pre-resolution phase has no hypotheses left but the
+   solution** (`XPhaseOk`, `XPhaseOk.step`, `exists_preResolved`). The separation of the kinds is a
+   condition on the system and travels by the same two shapes `XKindsOk` does (`sep_of_step`, on
+   `sep_of_items`: the rules add no value the old system did not have, and what they introduce is
+   either already introduced or invented fresh — for `Project`, a variable its unifier has removed
+   from the values for good). The two conditions on the pair travel because each rule says how the
+   assignment moves: `Coalesce`'s new recipes need no more parameters than the old ones
+   (`hmaxpar`, which its lemma now returns) and the levels do not change (`dedLevel_coalesce`,
+   `mem_xDed_coalesce`); `Project` does not move the assignment at all and leaves the levels alone
+   (`dedLevel_project`, `mem_xDed_project`); and `Imitate` moves it only at its fresh variables,
+   where what it puts is an *argument* of the recipe the resolved variable had — so the parameters
+   it needs are no more than that recipe's, and the fresh constraints inherit the arity of the one
+   the step resolved, the block standing where it stood (`dedLevel_imitate`,
+   `dedLevel_imitate_fresh`, `mem_xDed_imitate`, `soAvoids_imitate`). Two of the three conditions
+   were, pleasingly, *not* conditions: an equation's free variables being parameters or constraint
+   variables is well-formedness read at the item, and the same for an environment rule's recipe.
+
+   The phase's invariant had to be read at the pair, not at the system: `exists_preResolved_of_steps`
+   now takes `Inv : XSystem → Subst → Prop`. And the `rSet`-emptiness travels with it, by the same
+   pointwise reading of the third component (`rSet_eq_empty_of_rFun_le`) that finding 64 describes.
+   What is left for Proposition 4.30 to stand on its own is the **main** rules' side: that a main
+   step keeps `XPhaseOk`, and the invariants `exists_main_of_not_resolved` reads besides it
+   (`XNpsOk`, `XSigmaOk`, the rules' values not being variables, a closed public term of each sort).
+
 
 
 ## Plan for the rest, and what the encoding should let us cut
