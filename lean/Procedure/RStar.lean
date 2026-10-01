@@ -875,6 +875,13 @@ theorem rFun_congr_rc {Γ : XSystem S α ι}
     exact absurd (hsets.symm ▸ hpos) hneg
   · rfl
 
+/-- **So does the whole measure**, the other three components not reading the recipes at all. -/
+theorem measOf_congr_rc {R : Rules S α} [Fintype ι]
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) :
+    measOf R rc' lv Γ = measOf R rc lv Γ := by
+  rw [measOf, measOf, rFun_congr_rc hFvars hagree]
+
 /-- **And the same when the assignment moves**, which is `Discard`'s case: the new assignment is
 related to the old one by the equations `Ψ₀` the step records, needs no more parameters, and has
 moved only where those equations reach — Lemma 4.18's conclusions, which are `lem:rfun`'s

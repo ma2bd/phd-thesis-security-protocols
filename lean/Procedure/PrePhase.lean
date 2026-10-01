@@ -26,6 +26,151 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+section Shape
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι]
+
+/-- **Why a system fails to be pre-resolved**, in the shape the rules read: either a constraint
+asks for an application, or two constraints ask for the same variable. This is Lemma 4.8's hard
+half (`xVarRhs_of_not_xStep`, `xDisj_of_not_xStep`) read forwards — there the conclusion was that
+some rule applies, here it is the data the rule applies to, because the rule the *solution* dictates
+is not the one the syntax offers. -/
+theorem exists_dec_of_not_preResolved {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hres : ¬ XPreResolved Γ) :
+    (∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (f : S.Op) (hf : S.resSort f = τ)
+      (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+        Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) ∨
+      ∃ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (τ : S.Srt) (X₁ X₂ : α τ) (t : Val S α ι τ),
+        Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) ∧
+          (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩ := by
+  classical
+  by_cases hvar : ∀ it ∈ Γ, XItem.VarRhs it
+  · -- every constraint asks for a variable, so it is the disjointness that fails
+    refine Or.inr ?_
+    obtain ⟨Γ₁, Γ₂, Γ₃, it, it', hdec, hdisj⟩ : ∃ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (it it' : XItem S α ι),
+        Γ = Γ₁ ++ it :: (Γ₂ ++ it' :: Γ₃) ∧ ¬ Disjoint (XItem.covered it) (XItem.covered it') := by
+      by_contra hc
+      refine hres ⟨hvar, fun Γ₁ Γ₂ Γ₃ it it' hdec => ?_⟩
+      by_contra hd
+      exact hc ⟨Γ₁, Γ₂, Γ₃, it, it', hdec, hd⟩
+    have hmem : it ∈ Γ := by
+      rw [hdec]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    have hmem' : it' ∈ Γ := by
+      rw [hdec]
+      exact List.mem_append_right _
+        (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
+    obtain ⟨p, hp, hp'⟩ := Set.not_disjoint_iff.mp hdisj
+    -- a covered variable makes both items constraints, and on the same variable
+    cases it with
+    | ded X₁ t₁ =>
+      cases it' with
+      | ded X₂ t₂ =>
+        obtain ⟨x₁, rfl⟩ := hvar _ hmem
+        obtain ⟨x₂, rfl⟩ := hvar _ hmem'
+        have hx₁ : p = (⟨_, x₁⟩ : Sigma α) := by
+          simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
+            Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp
+          exact hp
+        have hx₂ : p = (⟨_, x₂⟩ : Sigma α) := by
+          simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
+            Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp'
+          exact hp'
+        obtain ⟨rfl, hxv⟩ := Sigma.mk.injEq .. ▸ hx₁.symm.trans hx₂
+        obtain rfl : x₁ = x₂ := by simpa using hxv
+        exact ⟨Γ₁, Γ₂, Γ₃, _, X₁, X₂, _, hdec, fun hc =>
+          hwf.bound_ne hdec (p := ⟨_, X₁⟩) rfl (by rw [XItem.bound, ← hc])⟩
+      | _ => simp [XItem.covered] at hp'
+    | _ => simp [XItem.covered] at hp
+  · -- some constraint asks for an application
+    refine Or.inl ?_
+    obtain ⟨it, hit, hnv⟩ : ∃ it ∈ Γ, ¬ XItem.VarRhs it := by
+      by_contra hc
+      exact hvar fun it hit => not_not.mp fun hn => hc ⟨it, hit, hn⟩
+    obtain ⟨Γ₁, Γ₂, rfl⟩ := List.append_of_mem hit
+    cases it with
+    | ded X t =>
+      cases ht : t (Classical.arbitrary ι) with
+      | var x =>
+        exact absurd ⟨x, funext fun i => by
+          rw [Subsingleton.elim i (Classical.arbitrary ι), ht]⟩ hnv
+      | app f hf us =>
+        refine ⟨Γ₁, Γ₂, _, X, f, hf, fun i _ => us i, ?_⟩
+        have hshape : t = fun j => Term.app f hf fun i => (fun _ : ι => us i) j := by
+          funext j
+          rw [Subsingleton.elim j (Classical.arbitrary ι), ht]
+        rw [hshape]
+    | _ => exact absurd trivial hnv
+
+end Shape
+
+section Dispatch
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **A constraint whose right-hand side is an application is settled by `Imitate` or `Project`**,
+and which of the two is read off the solution (`xDed_ded_cases`): the constraint's derivation either
+reads a rule of the frame, and then `Project` unifies the constraint's value with the rule's; or it
+applies the symbol to recipes deriving the arguments' values, and then `Imitate` hands those recipes
+to fresh variables. `Fail` is the third possibility, which `comp_fail` excludes, so nothing else can
+happen. The assignment of recipes moves only in the second case, and only at the fresh variables —
+which is why the measure is read at the old one through `measOf_congr_rc`. -/
+theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+      XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
+      rFun Δ rc' lv ≤ rFun Γ rc lv := by
+  subst hdec
+  have hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j)
+      ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  rcases xDed_ded_cases hsat hit with hmem | ⟨hpub, Ns, hNs, hded⟩
+  · -- the derivation reads a rule of the frame: `Project`, with the rule's own value
+    obtain ⟨M, t, hrule, hXrc, heq⟩ := exists_xRule_of_mem_xFacts hrc hmem
+    obtain ⟨hleg, hXM, hcovt, μ, xs, hunif, hμ, hsupp, hxs, hnd, hfresh, himg, hvars, hlv⟩ :=
+      exists_project_data hwf hstrat htot hrc hsat hsep hrule hXrc heq
+    have hstep : XStep (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+        (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+          ++ xRecordsFo xs μ)) :=
+      .project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hnd hfresh himg hvars
+    have htot' := xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep htot
+    obtain ⟨-, hsat', hle, hr⟩ := comp_project hf ts hwf hrule hleg hXM hcovt hunif hμ hsupp hxs
+      hnd hfresh himg hvars hXrc hlv (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv) htot htot'
+      (xLevelsOk_project hwf) hsat
+    refine ⟨_, rc, hstep, ?_, hsat', hle, hr⟩
+    intro p hp
+    rw [xPars_project (t₀ := fun j => Term.app f hf fun i => ts i j)] at hp
+    exact hrc p hp
+  · -- the derivation applies the symbol: `Imitate`, the arguments' recipes going to fresh variables
+    obtain ⟨Xs, hXs, hXsnd⟩ := exists_fresh_family (fun i => S.argSort f i)
+      (xVars_finite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    obtain ⟨rc₁, hagree, hrc₁, hX, hnew⟩ := exists_imitate_data hrc hsat hXs hXsnd hNs hded
+    have hstep : XStep (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+        (some (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+          (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))) :=
+      .imitate hf hpub Xs ts hXs hXsnd
+    have htot' := xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep htot
+    obtain ⟨-, hsat', hle, hr⟩ := comp_imitate hf hpub Xs hwf hXs hXsnd hX hnew
+      (rFinite_all i₀ _ rc₁ lv) (rFinite_all i₀ _ rc₁ lv) htot htot'
+      (xLevelsOk_imitate hwf hXs) (hsat.congr_rc hagree)
+    refine ⟨_, rc₁, hstep, ?_, hsat', ?_, ?_⟩
+    · intro p hp
+      rw [xPars_substSo, xPars_imitate] at hp
+      exact hrc₁ p hp
+    · rw [← measOf_congr_rc hFvars hagree]
+      exact hle
+    · rw [← rFun_congr_rc hFvars hagree]
+      exact hr
+
+end Dispatch
+
 section Phase
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] {E R : Rules S α}

@@ -24,7 +24,29 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-! ## The levels the rules that resolve a constraint leave alone -/
+/-! ## The parameters and the levels the rules that resolve a constraint leave alone -/
+
+section Pars
+
+/-- **The parameters `Imitate` leaves alone**: the constraints it inserts have none and the record
+it leaves behind has none either, so the assignment of recipes stays well formed. -/
+theorem xPars_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    xPars (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)
+      = xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+  rw [xPars_eq_of_par_none (it := XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) rfl
+      (Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) Γ₂,
+    xPars_eq_of_par_none (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) rfl Γ₁ Γ₂,
+    xPars_append, xPars_append,
+    xPars_eq_empty (Γ := List.ofFn fun i => XItem.ded (Xs i) (ts i)) (fun it hit => by
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+      rfl),
+    Set.union_empty]
+  exact (xPars_append ..).symm
+
+end Pars
 
 section Levels
 
@@ -243,18 +265,7 @@ theorem comp_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f
   have hXd : (⟨τ, X⟩ : Sigma α)
       ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
     List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
-  have hparsmod : xPars (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
-        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)
-      = xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
-    rw [xPars_eq_of_par_none (it := XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) rfl
-        (Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) Γ₂,
-      xPars_eq_of_par_none (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) rfl Γ₁ Γ₂,
-      xPars_append, xPars_append,
-      xPars_eq_empty (Γ := List.ofFn fun i => XItem.ded (Xs i) (ts i)) (fun it hit => by
-        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
-        rfl),
-      Set.union_empty]
-    exact (xPars_append ..).symm
+  have hparsmod := xPars_imitate (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (hf := hf) (Xs := Xs) (ts := ts)
   have hparsρ : ∀ p ∈ xPars (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
       XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂),
       oneSubst X (Term.app f hf fun i => Term.var (Xs i)) p.1 p.2 = Term.var p.2 := by
