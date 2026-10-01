@@ -257,6 +257,51 @@ theorem maxpar_ctx_subst_le [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S
       exact hYpar q hq' ((parLevel_pos_iff _ _).mp (by omega))
     omega
 
+/-- **And the other reading of that recipe, in the system the step builds**: the thesis'
+`maxar(M) ≤ ar(X₀)`. A hole carrying a matched rule's recipe gives the bound as before
+(`maxar_le_dedLevel_of_recipeOpen`); a hole carrying one of the step's own fresh second-order
+variables gives it *exactly*, the block that introduces them publishing nothing and standing
+immediately before the designated constraint — this is the thesis' "variables fraîches d'arité
+`ar(X₀)`". A fresh variable the block does **not** constrain (a binder of the equation the step
+records) has arity zero. -/
+theorem maxar_ctx_subst_le [Kinds S] {Γ₁ Θ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {t : Val S α ι τ₀} {ν₀ : S.Srt} {l : Term S α ν₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    (hwf : XSysWF (Γ₁ ++ Θ ++ XItem.ded X₀ t :: Γ₂))
+    (hpar : ∀ jt ∈ Θ, XItem.par jt = none)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen (Γ₁ ++ Θ) (rcp q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYΓ : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ XItem.ded X₀ t :: Γ₂))
+    {υ : S.Srt} (M : Term S (Hole S α) υ)
+    (hM : ∀ q : Sigma (Hole S α), HoleIn q M → q ∈ d.pars) :
+    maxar (Γ₁ ++ Θ ++ XItem.ded X₀ t :: Γ₂) (M.subst rcp)
+      ≤ dedLevel (Γ₁ ++ Θ ++ XItem.ded X₀ t :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
+  refine maxar_subst_le_of_holes M fun q hq => ?_
+  have hcase : q ∈ d.ls ∨ q ∈ d.ys ++ d.zs := by
+    rcases List.mem_append.mp (hM q hq) with hq' | hq'
+    · exact (List.mem_append.mp hq').imp id (List.mem_append_left _)
+    · exact Or.inr (List.mem_append_right _ hq')
+  rcases hcase with hq' | hq'
+  · exact maxar_le_dedLevel_of_recipeOpen hwf (hleg q hq')
+  · rw [hfresh q hq', maxar_var]
+    have hX₀ : dedLevel (Γ₁ ++ Θ ++ XItem.ded X₀ t :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α)
+        = nPars (Γ₁ ++ Θ) :=
+      dedLevel_append_ded (not_mem_xDed_of_dedVar (it := XItem.ded X₀ t) hwf rfl).1
+    have hnotΓ₁ : (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed Γ₁ := fun hc =>
+      hYΓ q hq' (by rw [xDed_append]; exact Or.inl hc)
+    by_cases hmem : (⟨q.1, Ys q⟩ : Sigma α) ∈ xDed Θ
+    · rw [dedLevel_append_block hpar hnotΓ₁ hmem, hX₀, nPars_append]
+      omega
+    · have hnot : (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Θ ++ XItem.ded X₀ t :: Γ₂) := by
+        rw [xDed_append, xDed_append]
+        rintro ((h | h) | h)
+        · exact hnotΓ₁ h
+        · exact hmem h
+        · exact hYΓ q hq' (by rw [xDed_append]; exact Or.inr h)
+      rw [dedLevel_eq_zero_of_not_mem hnot]
+      exact Nat.zero_le _
+
 variable [Kinds S]
 
 /-- **Total stratification survives a step's record**: the images are legal at each variable's own

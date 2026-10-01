@@ -1709,6 +1709,24 @@ theorem maxpar_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt 
     maxpar (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) N = maxpar (Γ₁ ++ Γ₂) N :=
   Finset.sup_congr rfl fun q _ => parLevel_insert_substFo hpar q
 
+/-- **The records and the unifier leave every arity where it was**, read at *any* variable — not
+only at one the old system constrains. The substitution of values changes no constraint, and the
+records introduce none; so the system to read the arities of a step's own fresh constraints in is
+the block-inserted one. -/
+theorem dedLevel_substFo_records {Θ : XSystem S α ι} {p : Sigma α} :
+    dedLevel (xSubstFo μ Θ ++ xRecordsFo xs μ) p = dedLevel Θ p := by
+  have h1 : dedLevel (xSubstFo μ Θ ++ xRecordsFo (ι := ι) xs μ) p = dedLevel (xSubstFo μ Θ) p := by
+    have h2 := dedLevel_insert_block (Δ := xRecordsFo (ι := ι) xs μ)
+      (dedVar_ne_of_mem_records p) (xSubstFo μ Θ) []
+    simpa using h2
+  rw [h1]
+  exact dedLevel_forall₂ (forall₂_substFo μ Θ) p
+
+/-- And so the arities a recipe mentions are the same read either way. -/
+theorem maxar_substFo_records {Θ : XSystem S α ι} {υ : S.Srt} (N : Term S α υ) :
+    maxar (xSubstFo μ Θ ++ xRecordsFo xs μ) N = maxar Θ N :=
+  Finset.sup_congr rfl fun _ _ => dedLevel_substFo_records
+
 theorem dedLevel_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
     (hfresh : ∀ jt ∈ Δ, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
     {p : Sigma α} (hp : p ∈ xDed (Γ₁ ++ Γ₂)) :
