@@ -60,6 +60,105 @@ theorem xRule_of_mem_xFactsStrat {τ : S.Srt} {M : Term S α τ} {t : Val S α �
 
 end Rule
 
+section Shape
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι]
+
+/-- **Why a system fails to be pre-resolved**, in the shape the rules read: either a constraint
+asks for an application, or two constraints ask for the same variable. This is Lemma 4.8's hard
+half (`xVarRhs_of_not_xStep`, `xDisj_of_not_xStep`) read forwards — there the conclusion was that
+some rule applies, here it is the data the rule applies to, because the rule the *solution* dictates
+is not the one the syntax offers. -/
+theorem exists_dec_of_not_preResolved {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hres : ¬ XPreResolved Γ) :
+    (∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (f : S.Op) (hf : S.resSort f = τ)
+      (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+        Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) ∨
+      ∃ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (τ : S.Srt) (X₁ X₂ : α τ) (t : Val S α ι τ),
+        Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) ∧
+          (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩ := by
+  classical
+  by_cases hvar : ∀ it ∈ Γ, XItem.VarRhs it
+  · -- every constraint asks for a variable, so it is the disjointness that fails
+    refine Or.inr ?_
+    obtain ⟨Γ₁, Γ₂, Γ₃, it, it', hdec, hdisj⟩ : ∃ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (it it' : XItem S α ι),
+        Γ = Γ₁ ++ it :: (Γ₂ ++ it' :: Γ₃) ∧ ¬ Disjoint (XItem.covered it) (XItem.covered it') := by
+      by_contra hc
+      refine hres ⟨hvar, fun Γ₁ Γ₂ Γ₃ it it' hdec => ?_⟩
+      by_contra hd
+      exact hc ⟨Γ₁, Γ₂, Γ₃, it, it', hdec, hd⟩
+    have hmem : it ∈ Γ := by
+      rw [hdec]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    have hmem' : it' ∈ Γ := by
+      rw [hdec]
+      exact List.mem_append_right _
+        (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
+    obtain ⟨p, hp, hp'⟩ := Set.not_disjoint_iff.mp hdisj
+    -- a covered variable makes both items constraints, and on the same variable
+    cases it with
+    | ded X₁ t₁ =>
+      cases it' with
+      | ded X₂ t₂ =>
+        obtain ⟨x₁, rfl⟩ := hvar _ hmem
+        obtain ⟨x₂, rfl⟩ := hvar _ hmem'
+        have hx₁ : p = (⟨_, x₁⟩ : Sigma α) := by
+          simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
+            Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp
+          exact hp
+        have hx₂ : p = (⟨_, x₂⟩ : Sigma α) := by
+          simp only [XItem.covered, Val.vars, Set.mem_iUnion, Term.varFinset_var,
+            Finset.coe_singleton, Set.mem_singleton_iff, exists_const] at hp'
+          exact hp'
+        obtain ⟨rfl, hxv⟩ := Sigma.mk.injEq .. ▸ hx₁.symm.trans hx₂
+        obtain rfl : x₁ = x₂ := by simpa using hxv
+        exact ⟨Γ₁, Γ₂, Γ₃, _, X₁, X₂, _, hdec, fun hc =>
+          hwf.bound_ne hdec (p := ⟨_, X₁⟩) rfl (by rw [XItem.bound, ← hc])⟩
+      | _ => simp [XItem.covered] at hp'
+    | _ => simp [XItem.covered] at hp
+  · -- some constraint asks for an application
+    refine Or.inl ?_
+    obtain ⟨it, hit, hnv⟩ : ∃ it ∈ Γ, ¬ XItem.VarRhs it := by
+      by_contra hc
+      exact hvar fun it hit => not_not.mp fun hn => hc ⟨it, hit, hn⟩
+    obtain ⟨Γ₁, Γ₂, rfl⟩ := List.append_of_mem hit
+    cases it with
+    | ded X t =>
+      cases ht : t (Classical.arbitrary ι) with
+      | var x =>
+        exact absurd ⟨x, funext fun i => by
+          rw [Subsingleton.elim i (Classical.arbitrary ι), ht]⟩ hnv
+      | app f hf us =>
+        refine ⟨Γ₁, Γ₂, _, X, f, hf, fun i _ => us i, ?_⟩
+        have hshape : t = fun j => Term.app f hf fun i => (fun _ : ι => us i) j := by
+          funext j
+          rw [Subsingleton.elim j (Classical.arbitrary ι), ht]
+        rw [hshape]
+    | _ => exact absurd trivial hnv
+
+/-- **And then it has a constraint on something it leaves unresolved.** This is what makes
+Corollary 4.27's bound on the arities say anything: on a *pre-resolved* system `vnps` is empty and
+the bound is vacuous, which is why the restricted frame's emptiness is asked only of a system a
+pre-resolution rule can still fire on. -/
+theorem xVnps_nonempty_of_not_preResolved {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hres : ¬ XPreResolved Γ) : (xVnps Γ).Nonempty := by
+  rcases exists_dec_of_not_preResolved hwf hres with
+    ⟨Γ₁, Γ₂, τ, X, f, hf, ts, rfl⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, rfl, hne⟩
+  · have hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j)
+        ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
+      List.mem_append_right _ (List.mem_cons_self ..)
+    refine ⟨⟨τ, X⟩, mem_xVnps.mpr ⟨_, hit, Or.inl (Or.inl ⟨X, hit, fun x hc => ?_⟩)⟩⟩
+    exact absurd (congrFun hc (Classical.arbitrary ι)) (by simp)
+  · have hit₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
+      List.mem_append_right _ (List.mem_cons_self ..)
+    have hit₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
+      List.mem_append_right _ (List.mem_cons_of_mem _
+        (List.mem_append_right _ (List.mem_cons_self ..)))
+    exact ⟨⟨τ, X₁⟩, mem_xVnps.mpr ⟨t, hit₁,
+      Or.inl (Or.inr ⟨X₁, X₂, hit₁, hit₂, fun hc => hne (by rw [hc])⟩)⟩⟩
+
+end Shape
+
 section Utils
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
