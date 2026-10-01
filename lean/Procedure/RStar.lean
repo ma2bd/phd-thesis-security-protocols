@@ -818,6 +818,122 @@ theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSys
         hfixM M₁ (le_max_left _ _), hfixM M₂ (le_max_right _ _)]
       refine le_trans (maxparEqns_xSubstSo_mono hmaxpar Ψ₂) hmax₂
 
+/-- **`lem:rfun` where the step does not move the recipes the restricted frame reads.** This is the
+form the `Context` branch of the progression lemma needs, and it differs from
+`rStar_subst_subset_of_eqns` in its **conclusion**: the family of equations a new quadruple is
+missing is drawn from the images of the *old* equations alone, the one the step records not being
+needed. That matters, because the equation a `Context` step records is not totally stratified until
+the constraints the step created are resolved (finding 69), so it cannot be part of the list a
+phase carries.
+
+The thesis' second chaining step in `lem:comp_context` is exactly this (findings 78 and 79). The
+frame is cut at `maxpar(M) ≤ k` and is totally stratified, so every variable it can reach has the
+arity of its own constraint *strictly* below `k`: in a rule's own recipe directly, in the recipe a
+derivation over the frame builds because every variable of that recipe is a variable of one of the
+rules used (`exists_fact_of_xDed`), and in an equation `Rfun*`'s side condition admits because that
+condition bounds the equation's `maxpar` by the two recipes'. An equation's *bound* variables no
+constraint introduces at all (`not_mem_xDed_of_binder`), so there the condition is vacuous. A step
+whose recipes move only at arity `k` and above therefore leaves every one of them alone. -/
+theorem rStar_subst_subset_of_below {F : Set (XFact S α ι)} {Ψ : XSystem S α ι} {k : ℕ}
+    {V : Set (Sigma α)}
+    (hwfΓ : XSysWF Γ) (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ)
+    (hrc' : compSo ρ rc' = rc')
+    (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    (hfix : ∀ p ∈ V, (p ∈ xDed Γ → dedLevel Γ p < k) → rc' p.1 p.2 = rc p.1 p.2)
+    (hFV : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ V)
+    (hΨV : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ →
+      (↑A.varFinset : Set (Sigma α)) ⊆ V ∧ (↑B.varFinset : Set (Sigma α)) ⊆ V)
+    (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
+    (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B)
+    (hFk : ∀ q ∈ F, maxpar Γ q.2.1 ≤ k)
+    (hF : ∀ q ∈ F, XTotStrat Γ q.2.1)
+    (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (hpars : ∀ p ∈ xPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hwf : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    {τ : S.Srt} {t : Val S α ι τ} :
+    rStar Γ rc' lv' (xFactsSubst₂ ρ μ F) (xSubstSo ρ Ψ) t ⊆
+      quadSubst ρ μ '' rStar Γ rc lv F Ψ t := by
+  rintro ⟨M₁', t₁', M₂', t₂'⟩ ⟨hfact, hded, ht₁, ht₂, hmiss⟩
+  -- the rule and the deduction factor through the record
+  obtain ⟨p, hp, hpq⟩ := hfact
+  rw [Sigma.mk.injEq] at hpq
+  obtain ⟨hτ, hrest⟩ := hpq
+  subst hτ
+  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, Val.isubst (diag μ) p.2.2) := eq_of_heq hrest
+  rw [Prod.mk.injEq] at h1
+  obtain ⟨rfl, rfl⟩ := h1
+  obtain ⟨M₂, t₂, rfl, rfl, hded₂⟩ := exists_xDed_of_xFactsSubst₂ hded
+  refine ⟨(p.2.1, p.2.2, M₂, t₂), ⟨hp, hded₂, ?_, ?_, ?_⟩, rfl⟩
+  · rw [← isubst_congr_of_xDed hagree (XDed.fact hp), ← isubst_isubst_of_compFo (μ := μ) hlv']
+    exact ht₁
+  · rw [← isubst_congr_of_xDed hagree hded₂, ← isubst_isubst_of_compFo (μ := μ) hlv']
+    exact ht₂
+  set M₁ := p.2.1 with hM₁def
+  have hM₁ : XTotStrat Γ M₁ := hF p hp
+  have hM₂ : XTotStrat Γ M₂ := xTotStrat_of_xDed hF hded₂
+  -- every variable the frame can reach has its own constraint strictly below the cut
+  have hbelow : ∀ q : Sigma α, q ∈ M₁.varFinset ∨ q ∈ M₂.varFinset →
+      q ∈ xDed Γ → dedLevel Γ q < k := by
+    intro q hq _
+    rcases hq with hq | hq
+    · exact lt_of_lt_of_le (dedLevel_lt_of_totStrat hM₁ hq) (hFk p hp)
+    · obtain ⟨G, hG, hqG, -, -⟩ := exists_fact_of_xDed hded₂ q hq
+      exact lt_of_lt_of_le (dedLevel_lt_of_totStrat (hF G hG) hqG) (hFk G hG)
+  have hM₂V : (↑M₂.varFinset : Set (Sigma α)) ⊆ V := by
+    intro q hq
+    obtain ⟨G, hG, hqG, -, -⟩ := exists_fact_of_xDed hded₂ q (Finset.mem_coe.mp hq)
+    exact hFV G hG (Finset.mem_coe.mpr hqG)
+  have hfixM : ∀ {υ : S.Srt} (C : Term S α υ), (↑C.varFinset : Set (Sigma α)) ⊆ V →
+      (∀ q ∈ C.varFinset, q ∈ xDed Γ → dedLevel Γ q < k) → C.subst rc' = C.subst rc :=
+    fun C hV h => Term.subst_congr fun q hq => hfix q (hV (Finset.mem_coe.mpr hq)) (h q hq)
+  have hfold : ∀ C : Term S α p.1, (C.subst ρ).subst rc' = C.subst rc' :=
+    fun C => subst_subst_of_compSo hrc' C
+  have hM₁fix : M₁.subst rc' = M₁.subst rc :=
+    hfixM M₁ (hFV p hp) fun q hq => hbelow q (Or.inl hq)
+  have hM₂fix : M₂.subst rc' = M₂.subst rc := hfixM M₂ hM₂V fun q hq => hbelow q (Or.inr hq)
+  -- and the two recipes need no parameter beyond the cut, so neither does the family
+  have hvars : ∀ q : Sigma α, q ∈ M₁.varFinset ∨ q ∈ M₂.varFinset → q ∉ xPars Γ →
+      q ∈ xDed Γ := by
+    intro q hq hqpar
+    rcases hq with hq | hq
+    · exact (hFvars p hp (Finset.mem_coe.mpr hq)).resolve_left hqpar
+    · exact (varFinset_subset_of_xDed hFvars hded₂ (Finset.mem_coe.mpr hq)).resolve_left hqpar
+  have hM₂k : maxpar Γ M₂ ≤ k := by
+    rw [maxpar]
+    refine Finset.sup_le fun q hq => ?_
+    obtain ⟨G, hG, hqG, -, -⟩ := exists_fact_of_xDed hded₂ q hq
+    exact le_trans (parLevel_le_maxpar hqG) (hFk G hG)
+  have hsame : max (maxpar Γ (M₁.subst rc)) (maxpar Γ (M₂.subst rc)) ≤ k := by
+    rw [max_maxpar_subst_of_totStrat hpars (fun q hq hqpar => hwf q (hvars q hq hqpar)) hM₁ hM₂]
+    exact max_le (hFk p hp) hM₂k
+  rintro ⟨Ψ₂, hΨ₂, heqv₂, hmax₂⟩
+  refine hmiss ⟨xSubstSo ρ Ψ₂, List.map_subset _ hΨ₂, ?_, ?_⟩
+  · rw [hfold, hfold, xSubstSo_xSubstSo_of_compSo hrc', hM₁fix, hM₂fix]
+    refine XEqv.congr_eqns (fun Zs υ A B hmem => ?_) heqv₂
+    obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
+    have hbound := le_trans (le_maxparEqns_of_eqn_mem (Γ := Γ) (rc := rc) hmem₁) hmax₂
+    have hAB : ∀ C : Term S α υ, (C = A₁ ∨ C = B₁) →
+        ∀ q ∈ C.varFinset, q ∈ xDed Γ → dedLevel Γ q < k := by
+      intro C hC q hq hqd
+      have hZ : q ∉ Zs := fun hc =>
+        not_mem_xDed_of_binder hwfΓ ⟨υ, A₁, B₁, hΨΓ _ (hΨ₂ hmem₁)⟩ hc hqd
+      have hmem' : q ∈ A₁.varFinset ∪ B₁.varFinset := by
+        rcases hC with rfl | rfl
+        · exact Finset.mem_union_left _ hq
+        · exact Finset.mem_union_right _ hq
+      refine lt_of_lt_of_le (htoteq Zs υ A₁ B₁ (hΨ₂ hmem₁) q hmem' hZ) ?_
+      refine le_trans (max_le_max (maxpar_le_maxpar_subst hpars A₁)
+        (maxpar_le_maxpar_subst hpars B₁)) ?_
+      exact le_trans hbound hsame
+    rw [← hfixM A₁ (hΨV Zs υ A₁ B₁ (hΨ₂ hmem₁)).1 (hAB A₁ (Or.inl rfl)),
+      ← hfixM B₁ (hΨV Zs υ A₁ B₁ (hΨ₂ hmem₁)).2 (hAB B₁ (Or.inr rfl))]
+    exact List.mem_map.mpr ⟨XItem.eqn Zs A₁ B₁, hmem₁, rfl⟩
+  · rw [hfold, hfold, xSubstSo_xSubstSo_of_compSo hrc', hM₁fix, hM₂fix]
+    exact le_trans (maxparEqns_xSubstSo_mono hmaxpar Ψ₂) hmax₂
+
 /-! ## The third component at a step
 
 What a rule does to the quadruples is what `lem:rfun` describes, once three things are said: the
