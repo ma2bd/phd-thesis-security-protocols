@@ -2016,6 +2016,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    not carry them yet: `XTotStratSys Γ` (for `xRecipeOpen_of_used`) and `XSigmaOk Γ` (for the
    condition just named).
 
+62. **The measure's strict drop needs the hole to *occur*, which the premise did not record.**
+   `comp_context₁`'s `hstrict` is the thesis' "les valeurs ayant réduit, strictement à la contrainte
+   choisie", and strictness is the one thing the chain could not produce. What
+   `exists_xSatBy_context` returns of the moved assignment is that every value reduces
+   (`λ ⟶*_R λ'`); the measure asks, at the designated constraint, that it reduce **strictly**, and
+   nothing in either statement says the value moved at all.
+
+   Running the argument down shows what is missing and where. The constraint's value is
+   `ctxV` read with the redex at the hole, and the step's is the same `ctxV` with the *reduct*
+   there; the redex is not `R`-reduced and the reduct is (`normal_subst_of_rsub`), so the two differ
+   — **provided the hole occurs in `ctxV`**. The premise structure `CtxHole` does not say it does:
+   it is a context with a distinguished variable, and nothing forbids the variable from being absent.
+   It does occur, because the hole is opened by *replacing* the sub-context throughout and the
+   sub-context is a subterm of the constraint's recipe-context, so the replacement fired — which is
+   `Replaces.subset_varFinset_of_hasMatch`, a fact about replacements that was not stated:
+   where a replacement fires, its target's variables are visible in the result. `exists_ctxHole` now
+   returns the occurrence, so what remains is the inequality itself, and it is one argument:
+   `subst_eq_of_subst_eq` (two substitutions agreeing on an instance agree at each variable of it)
+   at the hole, plus the termination of `R` to rule out a cycle `λ x₀ ⟶* v ⟶* λ x₀`. That needs
+   `exists_xSatBy_context` to carry four more inputs — the hole's occurrence, `Terminating R`, the
+   reduct's normality and the redex's non-normality — and to return the strict move.
+
+   It is the same lesson once more: the thesis reads "strictement" off the picture of a context with
+   something in its hole, and the encoding has to be told that the hole is there.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
