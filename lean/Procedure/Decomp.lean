@@ -810,6 +810,34 @@ theorem exists_decomp_of_match [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ 
     obtain ⟨⟨hpubc, hvarsc⟩, hvar, heq'⟩ := allHoles_iff.mp hholes p hp
     exact ⟨p.2.1, hpubc, hvarsc, heq', hvar⟩
 
+/-- **A public context whose instance reduces has a sub-context at whose root it reduces**: the
+thesis' "il existe une position `p` de profondeur maximale et interne à `C₀` telle que
+`C₀[t₁,…,tₘ]|_p λ` est réductible". Depth-maximality is what the conclusion carries — at the
+sub-context the arguments' instances are reduced — and the descent stops before the context's
+variables, whose values are reduced by the minimality the progression lemma chose them with. -/
+theorem exists_subctx_redex [DecidableEq (Sigma α)] {R : Rules S α} {ν : Subst S α α} :
+    ∀ {τ : S.Srt} {C : Term S α τ}, PubTerm C →
+      (∀ p ∈ C.varFinset, Normal R (ν p.1 p.2)) → ¬ Normal R (C.subst ν) →
+        ∃ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
+          (Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)),
+          (⟨υ, Term.app f hf Cs⟩ : (ν' : S.Srt) × Term S α ν') ∈ C.subterms ∧
+            PubTerm (Term.app f hf Cs) ∧ ¬ Normal R ((Term.app f hf Cs).subst ν) ∧
+            ∀ i, Normal R ((Cs i).subst ν)
+  | _, .var x, _, hnorm, hred => absurd (hnorm ⟨_, x⟩ (by simp)) hred
+  | τ, .app f hf Cs, hC, hnorm, hred => by
+    classical
+    by_cases hargs : ∀ i, Normal R ((Cs i).subst ν)
+    · exact ⟨τ, f, hf, Cs, Term.self_mem_subterms _, hC, hred, hargs⟩
+    · obtain ⟨i, hi⟩ := not_forall.mp hargs
+      obtain ⟨υ, g, hg, Ds, hmem, hpub, hred', hargs'⟩ :=
+        exists_subctx_redex (C := Cs i) (fun f' hf' => hC f' (Occurs.arg Cs i hf'))
+          (fun p hp => hnorm p (by
+            rw [Term.varFinset_app]
+            exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩)) hi
+      refine ⟨υ, g, hg, Ds, ?_, hpub, hred', hargs'⟩
+      rw [Term.subterms_app]
+      exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, hmem⟩)
+
 /-- **The data the two `Context` rules are guessed from.** The thesis' premise is a public context
 `C = f(C'₁,…,C'ₖ)` over the values of `m` environment rules whose instance has a redex — not
 `R`-normal, while each `C'ᵢ[t₁,…,tₘ]λ` is — and its first two steps are: the redex is at the root,
