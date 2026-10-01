@@ -236,6 +236,61 @@ section RFun
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
   {Γ : XSystem S α ι} {ρ μ rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
+/-- **A value the frame computes is built from the frame's own values**, so two assignments that
+agree on the variables those values mention agree on it. This is what `Narrowing` needs of
+`lem:rfun`: its step *moves* the assignment, and the restricted frame is exactly the part of the
+system where it does not (Corollary 4.27). -/
+theorem isubst_congr_of_xDed {F : Set (XFact S α ι)} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
+      Val.isubst lv' t = Val.isubst lv t := by
+  intro τ M t h
+  induction h with
+  | @fact υ N u hq =>
+    refine funext fun i => Term.subst_congr fun q hq' => ?_
+    exact congrFun (hagree ⟨υ, N, u⟩ hq q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq'⟩)) i
+  | @app υ f hf hpub Ms ts _ ih =>
+    funext i
+    simp only [Val.isubst, Term.subst_app]
+    exact congrArg _ (funext fun k => congrFun (ih k) i)
+
+/-- **`lem:rfun` when the assignment itself moves**: the quadruples the system owes after the step
+are the images of those it owed before, as soon as the two assignments agree on the variables the
+frame's values mention. With `lv' = lv` this is `rStar_subst_subset`. -/
+theorem rStar_subst_subset_of_agree {F : Set (XFact S α ι)} {Ψ : XSystem S α ι}
+    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hrc : compSo ρ rc = rc) (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    {τ : S.Srt} {t : Val S α ι τ} :
+    rStar Γ rc lv' (xFactsSubst₂ ρ μ F) (xSubstSo ρ Ψ) t ⊆
+      quadSubst ρ μ '' rStar Γ rc lv F Ψ t := by
+  rintro ⟨M₁', t₁', M₂', t₂'⟩ ⟨hfact, hded, ht₁, ht₂, hmiss⟩
+  -- the rule and the deduction factor through the record
+  obtain ⟨p, hp, hpq⟩ := hfact
+  rw [Sigma.mk.injEq] at hpq
+  obtain ⟨hτ, hrest⟩ := hpq
+  subst hτ
+  have h1 : (M₁', t₁') = ((p.2.1).subst ρ, Val.isubst (diag μ) p.2.2) := eq_of_heq hrest
+  rw [Prod.mk.injEq] at h1
+  obtain ⟨rfl, rfl⟩ := h1
+  obtain ⟨M₂, t₂, rfl, rfl, hded₂⟩ := exists_xDed_of_xFactsSubst₂ hded
+  refine ⟨(p.2.1, p.2.2, M₂, t₂), ⟨hp, hded₂, ?_, ?_, ?_⟩, rfl⟩
+  · rw [← isubst_congr_of_xDed hagree (XDed.fact hp),
+      ← isubst_isubst_of_compFo (μ := μ) hlv']
+    exact ht₁
+  · rw [← isubst_congr_of_xDed hagree hded₂, ← isubst_isubst_of_compFo (μ := μ) hlv']
+    exact ht₂
+  · -- and an equation that would identify the two recipes would identify their images
+    rintro ⟨Ψ₂, hΨ₂, heqv, hmax⟩
+    refine hmiss ⟨xSubstSo ρ Ψ₂, ?_, ?_, ?_⟩
+    · exact List.map_subset _ hΨ₂
+    · rw [xSubstSo_xSubstSo_of_compSo hrc, subst_subst_of_compSo hrc,
+        subst_subst_of_compSo hrc]
+      exact heqv
+    · rw [xSubstSo_xSubstSo_of_compSo hrc, subst_subst_of_compSo hrc,
+        subst_subst_of_compSo hrc]
+      exact hmax
+
 /-- **`lem:rfun` with `Ψ₀` empty**: the quadruples the system owes after a step that records no
 equation are the images of those it owed before. -/
 theorem rStar_subst_subset {F : Set (XFact S α ι)} {Ψ : XSystem S α ι}

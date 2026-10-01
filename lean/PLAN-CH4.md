@@ -2561,6 +2561,45 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    restriction of Corollaries 4.26 and 4.27 is what the phase runs on — and the `pub` half of
    property (a) (finding 72), which both discharged cases still take as a hypothesis.
 
+74. **The thesis' `Φ₀` need not be taken out of the frame by hand: the cut at `k` already does
+   it.** `cor:appl_narrowing` restricts the frame to
+   `Φ₁ = {(M ⊩ t) ∈ Φ - Φ₀ | maxpar(M) ≤ k₁}` where `Φ₀` is the rules whose value contains the
+   redex and `k₁ = min {maxpar(M₀) | (M₀ ⊩ t₀') ∈ Φ₀}`, and the exclusion of `Φ₀` is argued
+   separately, by `lem:ordering`. It is not needed. Every rule of a system reached by a standard
+   derivation is *totally stratified* (Proposition 4.28), `maxar(M₀) < maxpar(M₀)`, so both readings
+   of `X ⪯ M₀σ'` give `ar(X) < maxpar(M₀)` — **strictly** — and the rules the derivation of a
+   constraint reads satisfy `maxpar(M) ≤ ar(X) < maxpar(M₀)`. So they are not in `Φ₀` already.
+
+   This is what lets the restricted frame stay a function of the system and a number
+   (`xFactsBelow Γ k`, finding 71's `(F, k)` layer) instead of carrying an excluded set along the
+   run. `xFactsBelow_subset_narrowing` is the inclusion in that form: its one hypothesis is
+   "every rule whose value holds the redex needs more than `k` parameters", and below the cut the
+   replacement `{t₀ ↦ r}` has done nothing, so the frame of the new system is the image of the
+   frame of the old. `Context-1`'s exclusion is **not** of this kind, because the rule it publishes
+   is the one Proposition 4.28 excuses (finding 66) — that is why `exists_xDed_restricted_ne` keeps
+   an explicit `≠`.
+
+75. **`Narrowing` moves the assignment, and the restricted frame is exactly where it does not.**
+   This is the one place `lem:rfun` cannot be applied as it stands: the thesis' inclusion
+   `Rfun*(λ', Φ₁σ', Ψσ', t) ⊆ Rfun*(λ, Φ₁, Ψ, t)σ'` compares two *different* assignments, and
+   the proof of `lem:comp_narrowing` discharges it with one sentence — "on vérifie que pour tout
+   `x ∈ var(Φ₁)`, `xλ' = xλ`" — whose argument is the same arity chase as above.
+
+   In the development that sentence costs three new conclusions, all of them in the construction of
+   `λ'` rather than in the rule's lemma:
+
+   * `exists_symb_of_narrows` now says *why* the replacement changed a value: if no rule whose
+     recipe is a node of the constraint's own has the redex in its value, then `w' = w`;
+   * `exists_lv_of_symb` turns that into an invariant-set statement — for any `V` closed under
+     "the variables of the rules a constraint of `V` reads", on which the replacement does nothing,
+     `λ'` agrees with `λ`;
+   * `exists_lv_narrows` instantiates it with the rules themselves (`XRule Γ M u` and
+     `⟨υ, Mσ⟩ ∈ st(σ X)`), which is the form the caller can discharge from stratification.
+
+   `rStar_subst_subset_of_agree` is then `lem:rfun` relativised to that agreement, and
+   `isubst_congr_of_xDed` is what makes it work: a value the frame *computes* is built from the
+   frame's own values, so agreeing on their variables is enough.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
