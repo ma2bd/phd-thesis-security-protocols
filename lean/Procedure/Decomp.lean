@@ -713,7 +713,6 @@ end OfCtx
 
 end Decomp
 
-
 /-! ## Lemma 4.6: a match of a rule against a public context comes from a decomposition
 
 Lemma 4.6 is the converse of Definition 4.5, and the reason decompositions are the right notion:
@@ -733,6 +732,20 @@ What the holes say is exactly the thesis' three "en particulier" clauses:
 -/
 
 section Lemma46
+
+/-- **What a hole becomes is a subterm of what the context becomes.** -/
+theorem mem_subterms_subst_of_holeIn {β : S.Srt → Type} {σ : Subst S β α} {q : Sigma β} :
+    ∀ {τ : S.Srt} {t : Term S β τ}, HoleIn q t →
+      (⟨q.1, σ q.1 q.2⟩ : (υ : S.Srt) × Term S α υ) ∈ (t.subst σ).subterms
+  | _, .var x, h => by
+    rw [holeIn_var] at h
+    subst h
+    rw [Term.subst_var]
+    exact Term.self_mem_subterms _
+  | _, .app f hf ts, h => by
+    obtain ⟨i, hi⟩ := (holeIn_app f hf ts).mp h
+    rw [Term.subst_app, Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, mem_subterms_subst_of_holeIn hi⟩)
 
 /-- **A decomposition is proper as soon as the known terms are `R`-normal**: a single hole would
 make the rule's left-hand side one of those terms, and it is a redex. Normality is asked only at the

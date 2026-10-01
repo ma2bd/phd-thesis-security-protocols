@@ -98,6 +98,18 @@ theorem xDed_subst_of_pub [Kinds S] [DecidableEq (Sigma α)] {F : Set (XFact S �
     rw [Term.varFinset_app]
     exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
 
+/-- **A public context over the system's own rules derives, under any assignment.** This is the
+form the three constructions of §4.4 read a derivation in: the recipe side is the context over the
+rules' recipes, the value side the same context over their values, and nothing about the assignment
+enters but that it keeps the parameters. It is what gives a fresh second-order variable of a
+`Context` step its recipe: the public context the hole's matched value is computed by. -/
+theorem xDed_pub_ctx_of_xRules [Kinds S] [DecidableEq (Sigma α)] {ρ : Subst S α α}
+    {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt} {D : Term S α τ} (hD : PubTerm D)
+    (hrules : ∀ p ∈ D.varFinset, XRule Γ (ρ p.1 p.2) (vs p.1 p.2)) (rc' : Subst S α α)
+    (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ) (hrc' : RcOk rc' Γ) :
+    XDed (xFacts rc' lv' Γ) ((D.subst ρ).subst rc') (Val.isubst lv' (dsubst vs D)) :=
+  xDed_subst_of_pub hD fun p hp => .fact (mem_xFacts_of_xRule hrc' (hrules p hp))
+
 /-- **A constraint met by a rule of the frame**, which is the shape `Project` is guessed from: the
 rule's recipe is the constraint's own recipe read through the assignment, and its value computes the
 same thing. -/

@@ -1115,6 +1115,44 @@ theorem exists_ctxHole {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ x₀ : α τ
 
 end Hole
 
+section Matched
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **What a proper decomposition's holes are matched to is reduced.** The context being proper,
+every hole sits strictly below its root, so what the hole becomes is a *proper* subterm of the
+redex — hence a subterm of one of its arguments, which the depth-maximal position was chosen to have
+reduced (`exists_subctx_redex`'s last clause). This is the thesis' "`l₁, …, lₙ` réduits", the
+normalisation conditions a `Context` block carries; and it is also what makes the reduction the step
+spends invisible at the holes, a reduced term being its own reduct. -/
+theorem Decomp.normal_subst_of_mem_pars {R : Rules S α} {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l) (hproper : d.Proper) {σ : Subst S α α} {f : S.Op}
+    {hf : S.resSort f = τ₀} {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    {ν : Subst S α α} (hmatch : l.subst σ = (Term.app f hf Cs).subst ν)
+    (hargs : ∀ i, Normal R ((Cs i).subst ν)) {q : Sigma (Hole S α)} (hq : q ∈ d.pars) :
+    Normal R ((q.2).subst σ) := by
+  have hhole : HoleIn q d.ctx := d.holeIn_of_mem_pars hq
+  obtain ⟨g, hg, Ds, hctx, -⟩ := d.exists_head hproper
+  have hinst : d.ctx.subst (fun υ (m : Hole S α υ) => m.subst σ) = l.subst σ := by
+    have h1 : (d.ctx.subst (fun _ m => m)).subst σ = l.subst σ := by rw [d.inst]
+    rwa [Term.subst_subst] at h1
+  have hsub : (⟨q.1, (q.2).subst σ⟩ : (υ : S.Srt) × Term S α υ) ∈ (l.subst σ).subterms := by
+    rw [← hinst]
+    exact mem_subterms_subst_of_holeIn (σ := fun υ (m : Hole S α υ) => m.subst σ) hhole
+  have hlt : ((q.2).subst σ).size < (l.subst σ).size := by
+    rw [← hinst, hctx]
+    exact Term.size_subst_lt_of_holeIn (σ := fun υ (m : Hole S α υ) => m.subst σ) (hctx ▸ hhole)
+  rw [hmatch, Term.subst_app, Term.subterms_app] at hsub
+  rw [hmatch, Term.subst_app] at hlt
+  rcases hsub with heq | hin
+  · have h1 := congrArg (fun p : (υ : S.Srt) × Term S α υ => p.2.size) heq
+    simp only at h1
+    omega
+  · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hin
+    exact normal_of_mem_subterms (hargs i) hi
+
+end Matched
+
 section Redex
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
@@ -1166,6 +1204,7 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
         l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
         (∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
           Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ) ∧
+        (∀ q ∈ d.pars, Normal R ((q.2).subst σ)) ∧
         ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
           ∃ c : Term S α q.1, PubTerm c ∧
             ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
@@ -1213,7 +1252,8 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
     exists_decomp_of_rules_redex i₀ hCspub hRvar (fun p hp => hnormvv p (hvars p hp)) hCsargs
       hCsred
   exact ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
-    hmemC, hCspub, hCsred, hR, hproper, hmatch, hls, hholes⟩
+    hmemC, hCspub, hCsred, hR, hproper, hmatch,
+    hls, fun q hq => d.normal_subst_of_mem_pars hproper hmatch hCsargs hq, hholes⟩
 
 end Redex
 
