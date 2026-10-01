@@ -125,7 +125,12 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
         p ∈ xPars Γ ∨ p ∈ xDed Γ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
-    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
+    {P : SVal S α ι → Prop}
+    (hPclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
+      (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+      P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
+    (hempty : ∀ q : SVal S α ι, P q → rSet Γ rc lv q.2 = ∅)
+    (hPt : P ⟨τ, Val.isubst lv t⟩)
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
@@ -137,8 +142,8 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) := .coalesce hne
   have htot' := xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep htot
   obtain ⟨-, rc', hrc', hsat', hle, hr⟩ := comp_coalesce rfl hne hwf hstrat hrc htot htoteqn
-    hwfrc hveqn havoid hempty hFvars (rFinite_all i₀ _ rc lv) (fun rc'' => rFinite_all i₀ _ rc'' lv)
-    htot' (xLevelsOk_coalesce hwf) hsat
+    hwfrc hveqn havoid hPclosed hempty hPt hFvars (rFinite_all i₀ _ rc lv)
+    (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
   exact ⟨_, rc', hstep, hrc', hsat', hle, hr⟩
 
 end Coalesced
@@ -221,7 +226,12 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
         p ∈ xPars Γ ∨ p ∈ xDed Γ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
-    (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
+    {P : SVal S α ι → Prop}
+    (hPclosed : ∀ (υ : S.Srt) (f : S.Op) (hf : S.resSort f = υ)
+      (us : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+      P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
+    (hempty : ∀ q : SVal S α ι, P q → rSet Γ rc lv q.2 = ∅)
+    (hPnps : ∀ q ∈ xNps Γ, P ⟨q.1, Val.isubst lv q.2⟩)
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
@@ -230,8 +240,14 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
   rcases exists_dec_of_not_preResolved hwf hres with
     ⟨Γ₁, Γ₂, τ, X, f, hf, ts, hdec⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hdec, hne⟩
   · exact exists_pre_step_of_app i₀ hdec hwf hstrat htot hrc hsat hsep hFvars
-  · exact exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc htot htoteqn hwfrc hveqn havoid
-      hempty hFvars hsat
+  · refine exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc htot htoteqn hwfrc hveqn havoid
+      hPclosed hempty ?_ hFvars hsat
+    refine hPnps ⟨τ, t⟩ (Or.inr ⟨X₁, X₂, ?_, ?_, fun hc => hne (by rw [hc])⟩)
+    · rw [hdec]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    · rw [hdec]
+      exact List.mem_append_right _
+        (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
 
 end Dispatch
 
