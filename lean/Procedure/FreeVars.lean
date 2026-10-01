@@ -67,7 +67,7 @@ theorem comp_norm_free_vars (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hterm : Ter
     (hmem : ∃ it ∈ Γ, ∃ q ∈ XItem.measVals it, (⟨τ₀, x₀⟩ : Sigma α) ∈ Val.vars q.2)
     (i₀ : ι) (hnn : ¬ Normal R (lv τ₀ x₀ i₀)) :
     ∃ lv' : ∀ τ : S.Srt, α τ → Val S α ι τ, XSatBy E R false rc lv' Γ ∧
-      MeasLt R (measOf R rc lv' Γ) (measOf R rc lv Γ) := by
+      MultiLt R (tMulti R lv' Γ) (tMulti R lv Γ) := by
   classical
   set lv' := updVars lv {(⟨τ₀, x₀⟩ : Sigma α)} (normLv hterm lv) with hlv'
   -- the assignment moves at `x₀` only, and there by reduction
@@ -137,7 +137,7 @@ theorem comp_norm_free_vars (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hterm : Ter
   obtain ⟨i₁, hvar'⟩ := Set.mem_iUnion.mp hvar
   rw [Subsingleton.elim i₁ i₀] at hvar'
   obtain ⟨Γ₁, Γ₂, rfl⟩ := List.append_of_mem hit
-  refine measLt_of_t (multiLt_tMulti_of_lv hred (multiLt_itemTerms_of_lv hred hq ⟨i₀, ?_, ?_⟩))
+  refine multiLt_tMulti_of_lv hred (multiLt_itemTerms_of_lv hred hq ⟨i₀, ?_, ?_⟩)
   · intro hc
     have h1 : lv' τ₀ x₀ i₀ = lv τ₀ x₀ i₀ :=
       subst_eq_of_subst_eq (t := q.2 i₀) (σ := fun υ y => lv' υ y i₀)

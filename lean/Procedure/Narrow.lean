@@ -895,7 +895,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     (hred : ¬ Normal R ((Term.app f rfl ws).subst fun υ y => lv υ y i₀)) :
     ∃ (Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XMainStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv' Γ' ∧
-        MeasLt R (measOf R rc lv' Γ') (measOf R rc lv Γ) := by
+        MultiLt R (tMulti R lv' Γ') (tMulti R lv Γ) := by
   classical
   -- the term is one of the system's, so a fresh rule matches it under `λ ⊎ μ₀`
   have hst : (⟨S.resSort f, Term.app f rfl ws⟩ : STerm S α) ∈ xSt Γ i₀ :=
@@ -1003,9 +1003,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     refine congrFun (hoff p (mem_xVars_of_mem_xValVars (Set.mem_biUnion hjt'
       (vars_subset_valVars_of_mem_measVals hq'' ?_)))) i
     exact Set.mem_iUnion.mpr ⟨i, by simpa using hp⟩
-  refine measLt_of_t ?_
-  rw [show (measOf R rc lv (Γ₁ ++ it :: Γ₂)).tPart = tMulti R lv (Γ₁ ++ it :: Γ₂) from rfl,
-    ← hcongr]
+  rw [← hcongr]
   refine tMulti_lt_narrowing hlvabs' (fun i => (hkeyt i).to_reflTransGen) hred' hnar₁ hnar₂ ?_
   exact multiLt_itemTerms_narrows_mem hsub hkeyt hred' hjt hq
     (hasMatch_of_mem_subterms hoccur matches_self)

@@ -72,7 +72,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       Normal R (w.2.subst fun υ y => lv υ y i₀)) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XMainStep R Γ Δ ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
-        MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ) := by
+        MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
   classical
   -- the designated constraint's position in the list
   obtain ⟨Γ₁, Γ₂, hsplit⟩ := List.append_of_mem hit

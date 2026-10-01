@@ -780,13 +780,13 @@ theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
       RcOk rc₃ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
       XSatBy E R false rc₃ lv'
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
-      MeasLt R
-        (measOf R rc₃ lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
-        (measOf R rc lv (Γ₁ ++ Γ₂)) := by
+      MultiLt R
+        (tMulti R lv' (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+        (tMulti R lv (Γ₁ ++ Γ₂)) := by
   refine ⟨XMainStep.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hYfresh hunif hμ
       hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars, fun p hp => ?_,
     XSatBy.substFo_records hlv' hμ xs hsatnew,
-    measLt_context₂ d hlv' hysnorm hstrict⟩
+    tMulti_lt_context₂ d hlv' hysnorm hstrict⟩
   -- the step publishes nothing, so the parameters are the old ones and the extension misses them
   rw [xPars_insert_substFo (par_eq_none_of_mem_block₂ d)] at hp
   rw [hagree p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hp)))]
@@ -842,14 +842,14 @@ theorem comp_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
       RcOk rc₃ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) ∧
       XSatBy E R false rc₃ lv'
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) ∧
-      MeasLt R
-        (measOf R rc₃ lv'
+      MultiLt R
+        (tMulti R lv'
           (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
-        (measOf R rc lv (Γ₁ ++ Γ₂)) := by
+        (tMulti R lv (Γ₁ ++ Γ₂)) := by
   refine ⟨XMainStep.context₁ hR d hproper hrsub rcp rcp' zc Ys hrules hYfresh hsame hzpub hzc
       hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
     fun p hp => ?_, XSatBy.substFo_records hlv' hμ xs hsatnew,
-    measLt_context₁ d hlv' hysnorm hrnorm hstrict⟩
+    tMulti_lt_context₁ d hlv' hysnorm hrnorm hstrict⟩
   rw [xPars_insert_substFo (par_eq_none_of_mem_block₁ d)] at hp
   rw [hagree p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hp)))]
   exact hrc₂ p hp

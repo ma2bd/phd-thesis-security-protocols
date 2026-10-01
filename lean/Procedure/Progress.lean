@@ -86,7 +86,7 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
     (hne : tMulti R lv Γ ≠ 0) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       (Δ = Γ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
-        MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ) := by
+        MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
   classical
   rcases exists_mem_xSt_min_cases i₀ hne with ⟨f, ws, hst, hred, hminw⟩ | hvar
   · -- a non-variable term: `Narrowing` at the redex it carries
@@ -185,21 +185,24 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
     (hnotres : ¬ XResolved E R Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       (Δ = Γ ∨ XMainStep R Γ Δ) ∧ RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
-        MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ) := by
+        (MeasLt R (measOf R rc' lv' Δ) (measOf R rc lv Γ) ∨
+          MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ)) := by
   classical
   by_cases hmiss : ∃ q : SVal S α ι, (rSet Γ rc lv q.2).Nonempty
   · -- **case 1**: a value misses an equation, and `Relate` retires the quadruple it misses
     obtain ⟨υ, X₀, M₀, t₀, rc', hstep, hrc', hsat', hlt, -⟩ :=
       exists_relate_of_rSet_nonempty i₀ hwf hrc htot hnormrules hsat hmiss
-    exact ⟨_, rc', lv, Or.inr hstep, hrc', hsat', hlt⟩
+    exact ⟨_, rc', lv, Or.inr hstep, hrc', hsat', Or.inl hlt⟩
   by_cases hz : tMulti R lv Γ = 0
   · -- **case 2**: everything is reduced, so what is left is an equality constraint
     obtain ⟨Δ, hstep, hrc', hsat', hlt, -⟩ :=
       exists_constrain_of_not_resolved hER hconf hwf hrc htot hsep i₀ hsat hres hnotres hz
-    exact ⟨Δ, rc, lv, Or.inr hstep, hrc', hsat', hlt⟩
+    exact ⟨Δ, rc, lv, Or.inr hstep, hrc', hsat', Or.inl hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
-    exact exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres htot
-      hsig hrc hnps hlevel hsat hsep hconst hrulesnv hz
+    obtain ⟨Δ, rc', lv', hmove, hrc', hsat', hlt⟩ :=
+      exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres htot
+        hsig hrc hnps hlevel hsat hsep hconst hrulesnv hz
+    exact ⟨Δ, rc', lv', hmove, hrc', hsat', Or.inr hlt⟩
 
 end Cases
 
