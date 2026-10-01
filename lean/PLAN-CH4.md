@@ -1750,6 +1750,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    encoding takes the shape, not the position, as the dispatch (`xSt`,
    `exists_mem_xSt_not_normal_min`): a variable goes to (a) or (b), anything else to (c).
 
+57. **`Narrowing`'s lemma was readable only at a deduction constraint, and that is not where the
+   thesis applies it.** The encoded lemma (`exists_xSatBy_measLt_narrowing`) split the system at a
+   `ded X u` item and read the strict decrease of the first component there, from the one fact the
+   step is guessed from — the redex occurs in `u` (`HasMatch`). But `lem:comp_prio`'s case 3 runs
+   `Narrowing` on a **pre-resolved** system, where every constraint's value is a bare variable, so
+   the redex occurs in no constraint's value at all; the thesis' own proof says where it does occur:
+   "comme `t₀` est sous-terme de `Φ`, de `𝒞_=` ou de `𝒞_≠`". The construction never needed the item:
+   it is `exists_xSatBy_narrowing` now, which returns the new assignment, the absorption of the
+   unifier, the pointwise reductions and the reduction the rule still performs — and the measure is
+   the caller's two lines, `measLt_narrowing` (already stated at an arbitrary item) with the
+   per-item strict comparison. Those comparisons are now complete:
+   `multiLt_itemTerms_pub`/`_know`/`_ded` for the one-value items and
+   `multiLt_itemTerms_eq`/`_neq` for the two-sided ones, where the side that did not hold the redex
+   only reduces (`multiLe_one_value`, extracted from `multiLe_itemTerms_narrows`). The old statement
+   survives as the `ded` corollary, two lines.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

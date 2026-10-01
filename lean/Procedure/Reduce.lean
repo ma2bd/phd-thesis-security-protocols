@@ -334,6 +334,24 @@ section Narrowing
 variable {ρ₀ : ElemRepl S α} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 open Classical in
+/-- **A narrowed value's reducible terms are no more than the value's**, component by component:
+what the replacement puts there is a reduct. -/
+theorem multiLe_one_value
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} (u u' : Val S α ι υ) (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i)) :
+    MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2)
+        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
+  refine multiLe_map_filter fun i _ => ?_
+  exact ⟨Val.isubst lv' u' i, reflTransGen_of_replaces hkey hred hrep i,
+    Term.self_mem_subterms _⟩
+
+open Classical in
 /-- **A narrowed item's reducible terms are no more than the item's**, term by term. -/
 theorem multiLe_itemTerms_narrows
     (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
@@ -344,16 +362,12 @@ theorem multiLe_itemTerms_narrows
     {it jt : XItem S α ι} (h : XItem.Narrows ρ₀ it jt) :
     MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv' jt))
       (Multiset.filter (fun p => ¬ Normal R p.2) (itemTerms lv it)) := by
-  -- one value at a time: what the replacement puts there is a reduct
   have hval : ∀ {υ : S.Srt} (u u' : Val S α ι υ), (∀ i, SynReplaces ρ₀ (u i) (u' i)) →
       MultiLe R (Multiset.filter (fun p => ¬ Normal R p.2)
           ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv' u' i⟩ : STerm S α)))
         (Multiset.filter (fun p => ¬ Normal R p.2)
-          ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) := by
-    intro υ u u' hrep
-    refine multiLe_map_filter fun i _ => ?_
-    exact ⟨Val.isubst lv' u' i, reflTransGen_of_replaces hkey hred hrep i,
-      Term.self_mem_subterms _⟩
+          ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) :=
+    fun u u' hrep => multiLe_one_value hkey hred u u' hrep
   cases h with
   | pub w hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
   | ded X hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
@@ -465,6 +479,70 @@ theorem multiLt_itemTerms_know
       (Multiset.filter (fun p => ¬ Normal R p.2)
         (itemTerms lv (XItem.know M u : XItem S α ι))) := by
   simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hred hrep hwit
+
+open Classical in
+/-- And for a parameter the frame publishes. -/
+theorem multiLt_itemTerms_pub
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} {w : α υ} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
+    (hwit : ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv' (XItem.pub w u' : XItem S α ι)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv (XItem.pub w u : XItem S α ι))) := by
+  simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hred hrep hwit
+
+open Classical in
+/-- And for an equality constraint, whose *other* side only reduces. -/
+theorem multiLt_itemTerms_eq
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} {u u' v v' : Val S α ι υ} (hu : ∀ i, SynReplaces ρ₀ (u i) (u' i))
+    (hv : ∀ i, SynReplaces ρ₀ (v i) (v' i))
+    (hwit : (∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧
+        ¬ Normal R (Val.isubst lv u i)) ∨
+      ∃ i : ι, Val.isubst lv' v' i ≠ Val.isubst lv v i ∧ ¬ Normal R (Val.isubst lv v i)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv' (XItem.eq u' v' : XItem S α ι)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv (XItem.eq u v : XItem S α ι))) := by
+  rw [itemTerms_eq, itemTerms_eq, Multiset.filter_add, Multiset.filter_add]
+  rcases hwit with hwit | hwit
+  · exact multiLt_add_of_lt_of_le (multiLt_one_value hkey hred hu hwit)
+      (multiLe_one_value hkey hred v v' hv)
+  · exact multiLt_add_of_le_of_lt (multiLe_one_value hkey hred u u' hu)
+      (multiLt_one_value hkey hred hv hwit)
+
+open Classical in
+/-- And for a disequality constraint. -/
+theorem multiLt_itemTerms_neq
+    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
+      (ρ₀.target.subst fun υ y => lv' υ y i))
+    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
+      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
+    {υ : S.Srt} {u u' v v' : Val S α ι υ} (hu : ∀ i, SynReplaces ρ₀ (u i) (u' i))
+    (hv : ∀ i, SynReplaces ρ₀ (v i) (v' i))
+    (hwit : (∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧
+        ¬ Normal R (Val.isubst lv u i)) ∨
+      ∃ i : ι, Val.isubst lv' v' i ≠ Val.isubst lv v i ∧ ¬ Normal R (Val.isubst lv v i)) :
+    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv' (XItem.neq u' v' : XItem S α ι)))
+      (Multiset.filter (fun p => ¬ Normal R p.2)
+        (itemTerms lv (XItem.neq u v : XItem S α ι))) := by
+  rw [itemTerms_neq, itemTerms_neq, Multiset.filter_add, Multiset.filter_add]
+  rcases hwit with hwit | hwit
+  · exact multiLt_add_of_lt_of_le (multiLt_one_value hkey hred hu hwit)
+      (multiLe_one_value hkey hred v v' hv)
+  · exact multiLt_add_of_le_of_lt (multiLe_one_value hkey hred u u' hu)
+      (multiLt_one_value hkey hred hv hwit)
 
 open Classical in
 /-- **Narrowing decreases the first component**, the system split at the item the step was guessed

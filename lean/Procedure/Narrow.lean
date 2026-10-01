@@ -553,11 +553,77 @@ theorem exists_xSatBy_narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSy
     fun p hp => hoff p.1 p.2 fun X hit => hp (mem_xVars_of_ded hit),
     fun μ xs hlv hμ => XSatBy.narrowing xs hlv hμ hargs' hsat'⟩
 
+/-- **The assignment a `Narrowing` step leaves, with the rule still firing under it.** This is the
+construction the thesis' `Narrowing` lemma rests on, read at no particular item: from the
+invariants, the rule and the match the step was guessed from, and the unifier's *most*-generality,
+it returns the new assignment — satisfying the system the step produces, every value a reduct of the
+old one — together with the reduction the rule still performs under it, which is where the measure's
+first component is spent. Which item the decrease is read at is the caller's business, and that is
+the point: the thesis applies the lemma at an environment rule, an equality or a disequality
+constraint, never at a deduction constraint, whose value is a *variable* in the pre-resolved system
+the progression lemma runs it on. -/
+theorem exists_xSatBy_narrowing {Γ Γ'' : XSystem S α ι}
+    {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} (xs : List (Sigma α))
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hres : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hsat : XSatBy E R false rc lv Γ) (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'')
+    (hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R)
+    (hmatch : ∀ i : ι, (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv υ z i)
+      = l.subst (fun υ z => lv υ z i))
+    (hrvars : ρ.target.varFinset ⊆ l.varFinset)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (hmgu : Mgu μ [(⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α)])
+    (hμ : FoOk μ (Γ'' ++ xNorms ρ))
+    (hsol : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hargs : ∀ (i : Fin (S.arity ρ.head)) (j : ι), Normal R (dsubst lv (ρ.args i) j)) :
+    ∃ lv' : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      XSatBy E R false rc lv' (xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ) ∧
+        compFo μ lv' = lv' ∧
+        (∀ (υ : S.Srt) (y : α υ) (i : ι),
+          Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i)) ∧
+        ∀ i : ι, Relation.TransGen (Step R)
+          ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv' υ z i)
+          (ρ.target.subst fun υ z => lv' υ z i) := by
+  have hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars Γ := fun p hp => hlfresh p (hrvars hp)
+  have hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι,
+      Normal R (lv p.1 p.2 i) := fun p hp i => normal_of_mem_varFinset_args hargs hp i
+  -- the rule applies to the redex's instance, which is the match the step was guessed from
+  have hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv υ z i)
+      (ρ.target.subst fun υ z => lv υ z i) := by
+    intro i
+    rw [hmatch i]
+    exact .single (Step.rule _ hR)
+  obtain ⟨lv', hsat', hred, hfix, hμclause⟩ :=
+    exists_xSatBy_narrows hRE hwf hstrat hres hrc hlevel hsat hnar hkey hfresh hsol hargs
+  -- the new assignment still unifies the redex with the rule, so it absorbs the unifier
+  have hlvabs : compFo μ lv' = lv' := compFo_narrows hmgu hmatch hlfresh hnorm₀ hred hfix
+  -- and the rule still applies under it, in one step
+  have hkeyt : ∀ i : ι, Relation.TransGen (Step R)
+      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv' υ z i)
+      (ρ.target.subst fun υ z => lv' υ z i) := by
+    intro i
+    have h0 : (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv' υ z i)
+        = (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv υ z i) :=
+      Term.subst_congr fun p hp => ((hnorm₀ p hp i).eq_of_reflTransGen (hred p.1 p.2 i)).symm
+    have h1 : (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv' υ z i)
+        = l.subst (fun υ z => lv υ z i) := h0.trans (hmatch i)
+    have h2 : ρ.target.subst (fun υ z => lv' υ z i)
+        = ρ.target.subst (fun υ z => lv υ z i) :=
+      Term.subst_congr fun p hp => congrFun (hfix p (hfresh p hp)) i
+    rw [h1, h2]
+    exact .single (Step.rule _ hR)
+  exact ⟨lv', hμclause μ xs hlvabs hμ, hlvabs, hred, hkeyt⟩
+
 /-- **The thesis' `Narrowing` lemma, less the step itself**: the assignment survives the step and
 the measure drops. The step is `XMainStep.narrowing`, whose side conditions are its own business;
 what is asked here is what the thesis' proof of the lemma uses — the invariants, the rule and the
 match the step was guessed from, the occurrence of the redex in the value that guess came from, and
-the unifier's *most*-generality, which is what lets the new assignment absorb it. -/
+the unifier's *most*-generality, which is what lets the new assignment absorb it. This is the form
+with the decrease read at a *constraint*; the general one above is `exists_xSatBy_narrowing`, and
+the per-item strict comparisons of `Procedure/Reduce.lean` are what the other items take. -/
 theorem exists_xSatBy_measLt_narrowing [Fintype ι] {Γ₁ Γ₂ Γ₁'' Γ₂'' : XSystem S α ι}
     {τ₀ : S.Srt} {X : α τ₀} {u u' : Val S α ι τ₀} {l : Term S α (S.resSort ρ.head)}
     {μ : Subst S α α} (xs : List (Sigma α)) {i₀ : ι}
@@ -591,38 +657,11 @@ theorem exists_xSatBy_measLt_narrowing [Fintype ι] {Γ₁ Γ₂ Γ₁'' Γ₂''
   have hnar : List.Forall₂ (XItem.Narrows ρ) (Γ₁ ++ XItem.ded X u :: Γ₂)
       (Γ₁'' ++ XItem.ded X u' :: Γ₂'') :=
     List.rel_append hnar₁ (List.Forall₂.cons (XItem.Narrows.ded X hrep) hnar₂)
-  have hfresh : ∀ p ∈ ρ.target.varFinset, p ∉ xVars (Γ₁ ++ XItem.ded X u :: Γ₂) :=
-    fun p hp => hlfresh p (hrvars hp)
-  have hnorm₀ : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, ∀ i : ι,
-      Normal R (lv p.1 p.2 i) := fun p hp i => normal_of_mem_varFinset_args hargs hp i
-  -- the rule applies to the redex's instance, which is the match the step was guessed from
-  have hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv υ z i)
-      (ρ.target.subst fun υ z => lv υ z i) := by
-    intro i
-    rw [hmatch i]
-    exact .single (Step.rule _ hR)
-  obtain ⟨lv', hsat', hred, hfix, hμclause⟩ :=
-    exists_xSatBy_narrows hRE hwf hstrat hres hrc hlevel hsat hnar hkey hfresh hsol hargs
-  -- the new assignment still unifies the redex with the rule, so it absorbs the unifier
-  have hlvabs : compFo μ lv' = lv' := compFo_narrows hmgu hmatch hlfresh hnorm₀ hred hfix
-  -- and the rule still applies under it, in one step
-  have hkeyt : ∀ i : ι, Relation.TransGen (Step R)
-      ((Term.app ρ.head rfl ρ.args).subst fun υ z => lv' υ z i)
-      (ρ.target.subst fun υ z => lv' υ z i) := by
-    intro i
-    have h0 : (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv' υ z i)
-        = (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv υ z i) :=
-      Term.subst_congr fun p hp => ((hnorm₀ p hp i).eq_of_reflTransGen (hred p.1 p.2 i)).symm
-    have h1 : (Term.app ρ.head rfl ρ.args).subst (fun υ z => lv' υ z i)
-        = l.subst (fun υ z => lv υ z i) := h0.trans (hmatch i)
-    have h2 : ρ.target.subst (fun υ z => lv' υ z i)
-        = ρ.target.subst (fun υ z => lv υ z i) :=
-      Term.subst_congr fun p hp => congrFun (hfix p (hfresh p hp)) i
-    rw [h1, h2]
-    exact .single (Step.rule _ hR)
-  refine ⟨lv', hμclause μ xs hlvabs hμ,
-    measLt_narrowing hlvabs (fun i => (hkeyt i).to_reflTransGen) hred hnar₁ hnar₂ ?_⟩
+  obtain ⟨lv', hsat', hlvabs, hred, hkeyt⟩ :=
+    exists_xSatBy_narrowing xs hRE hwf hstrat hres hrc hlevel hsat hnar hR hmatch hrvars hlfresh
+      hmgu hμ hsol hargs
+  refine ⟨lv', hsat', measLt_narrowing hlvabs (fun i => (hkeyt i).to_reflTransGen) hred hnar₁
+    hnar₂ ?_⟩
   exact multiLt_itemTerms_ded (fun i => (hkeyt i).to_reflTransGen) hred hrep
     (exists_wit_of_hasMatch hsub hkeyt hred hrep hm)
 
