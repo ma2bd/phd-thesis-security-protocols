@@ -833,7 +833,7 @@ theorem measLe_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
   · rw [measOf, measOf, sCount_eq_zero_of_totStratSys hstrat,
       sCount_eq_zero_of_totStratSys hstrat']
   · refine rFun_le_of_step' (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
-      hlev hfin hfin' hrc' (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove havoid hFvars
+      hlev hfin hfin' hrc' (compFo_id lv) (fun _ _ _ _ => rfl) heqv hmaxpar hmove havoid hFvars
       hpars hwf hpars' hwf' (xFactsStrat_coalesce hstrat hparsρ) ?_
     -- the equations of the old system and of the family are the new system's
     intro Zs υ A B hmem
@@ -982,7 +982,8 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
       hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp)) heqv hmaxpar hmove hΨ₀Γ
   · subst he
     refine rFun_le_of_step' (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
-      hlev hfin (hfin' rc') hcompSo (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove havoid₂
+      hlev hfin (hfin' rc') hcompSo (compFo_id lv) (fun _ _ _ _ => rfl) heqv hmaxpar hmove
+      havoid₂
       hFvars hrc hwfrc hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp))
       (xFactsStrat_coalesce (xTotStratSys_of_but_none hwf htotsys) hparsρ) ?_
     intro Zs υ A B hmem
@@ -992,7 +993,7 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
     · exact eqn_mem_coalesce (List.mem_map.mpr ⟨_, h, rfl⟩)
   -- and the quadruples the step leaves at those equations are the images of the old ones
   · refine rStar_le_of_step (ρ := oneSubst X₂ (Term.var X₁)) (μ := Term.idSubst) (Ψ₀ := Ψ₀)
-      hlev hcompSo (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove
+      hlev hcompSo (compFo_id lv) (fun _ _ _ _ => rfl) heqv hmaxpar hmove
       (fun Zs υ A B hit => havoid₂ Zs υ A B (hΨ Zs υ A B hit))
       (fun q hq => xTotStrat_of_mem_xFactsStrat hq.1) (fun q hq => hFvars q hq.1) hrc hwfrc
       hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp))

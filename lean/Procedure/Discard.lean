@@ -1065,7 +1065,7 @@ theorem rFun_le_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N
       exact List.mem_append_right _ (List.mem_cons_self ..)
   refine ⟨rFun_le_of_step' (ρ := Term.idSubst) (μ := Term.idSubst)
     (Ψ₀ := ([XItem.eqn [] N M₀] : XSystem S α ι)) xLevelsOk_discard hfin hfin' rfl
-    (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove havoid hFvars hpars hwf hpars' hwf'
+    (compFo_id lv) (fun _ _ _ _ => rfl) heqv hmaxpar hmove havoid hFvars hpars hwf hpars' hwf'
     hfacts ?_, fun k Ψ hΨ υ u => ?_⟩
   · intro Zs υ A B hmem
     rw [xSubstSo_id] at hmem
@@ -1075,7 +1075,7 @@ theorem rFun_le_discard' {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N
   -- the same inclusion, at the restricted frame and the equations the phase carries
   · refine rStar_le_of_step (ρ := Term.idSubst) (μ := Term.idSubst)
       (Ψ₀ := ([XItem.eqn [] N M₀] : XSystem S α ι)) xLevelsOk_discard rfl
-      (fun u => by rw [isubst_diag_id]) heqv hmaxpar hmove
+      (compFo_id lv) (fun _ _ _ _ => rfl) heqv hmaxpar hmove
       (fun Zs υ A B hit => havoid Zs υ A B (hΨ Zs υ A B hit))
       (fun q hq => xTotStrat_of_mem_xFactsStrat hq.1) (fun q hq => hFvars q hq.1) hpars hwf
       hpars' hwf' (xFactsBelow_subset_substs xLevelsOk_discard (fun p _ => rfl) hfacts) ?_

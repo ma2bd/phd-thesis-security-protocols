@@ -708,8 +708,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableE
 /-- **`lem:rfun`**: the quadruples a step's system owes are the images of those the old one owed. -/
 theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSystem S α ι}
     (hrc' : compSo ρ rc' = rc')
-    (hvals : ∀ {υ : S.Srt} (u : Val S α ι υ),
-      Val.isubst lv' (Val.isubst (diag μ) u) = Val.isubst lv u)
+    (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
     (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
     (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
@@ -736,8 +736,11 @@ theorem rStar_subst_subset_of_eqns {F : Set (XFact S α ι)} {Ψ₀ Ψ₁ : XSys
   obtain ⟨rfl, rfl⟩ := h1
   obtain ⟨M₂, t₂, rfl, rfl, hded₂⟩ := exists_xDed_of_xFactsSubst₂ hded
   refine ⟨(p.2.1, p.2.2, M₂, t₂), ⟨hp, hded₂, ?_, ?_, ?_⟩, rfl⟩
-  · rw [← hvals p.2.2]; exact ht₁
-  · rw [← hvals t₂]; exact ht₂
+  · rw [← isubst_congr_of_xDed hagree (XDed.fact hp),
+      ← isubst_isubst_of_compFo (μ := μ) hlv']
+    exact ht₁
+  · rw [← isubst_congr_of_xDed hagree hded₂, ← isubst_isubst_of_compFo (μ := μ) hlv']
+    exact ht₂
   -- and the two recipes are totally stratified, so they need the same parameters either way
   set M₁ := p.2.1 with hM₁def
   have hM₁ : XTotStrat Γ M₁ := hF p hp
@@ -1002,8 +1005,8 @@ totally stratified until the constraint it created is resolved, and the complete
 theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} {F F' : Set (XFact S α ι)}
     (hlev : XLevelsOk Γ Γ')
     (hrc' : compSo ρ rc' = rc')
-    (hvals : ∀ {υ : S.Srt} (u : Val S α ι υ),
-      Val.isubst lv' (Val.isubst (diag μ) u) = Val.isubst lv u)
+    (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ F, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
     (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
     (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
@@ -1025,8 +1028,8 @@ theorem rStar_le_of_step {Γ Γ' Ψ₀ Ψ₁ Ψ' : XSystem S α ι} {F F' : Set 
   rw [rStar_congr_levels hlev]
   refine subset_trans (rStar_mono_facts hfacts) ?_
   refine subset_trans (rStar_anti_eqns heqns) ?_
-  exact rStar_subst_subset_of_eqns hrc' hvals heqv hmaxpar hmove havoid hF hFvars hpars hwf
-    hpars' hwf'
+  exact rStar_subst_subset_of_eqns hrc' hlv' hagree heqv hmaxpar hmove havoid hF hFvars hpars
+    hwf hpars' hwf'
 
 /-- **And the same when the assignment moves**, which is `Discard`'s case: the new assignment is
 related to the old one by the equations `Ψ₀` the step records, needs no more parameters, and has
@@ -1034,8 +1037,8 @@ moved only where those equations reach — Lemma 4.18's conclusions, which are `
 hypotheses. -/
 theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ Γ')
     (hfin : RFinite Γ rc lv) (hfin' : RFinite Γ' rc' lv') (hrc' : compSo ρ rc' = rc')
-    (hvals : ∀ {υ : S.Srt} (u : Val S α ι υ),
-      Val.isubst lv' (Val.isubst (diag μ) u) = Val.isubst lv u)
+    (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ xFactsStrat Γ, ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
     (heqv : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (hmaxpar : ∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2))
     (hmove : ∀ p : Sigma α, rc' p.1 p.2 ≠ rc p.1 p.2 →
@@ -1053,7 +1056,7 @@ theorem rFun_le_of_step' {Γ Γ' Ψ₀ : XSystem S α ι} (hlev : XLevelsOk Γ �
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ') :
     rFun Γ' rc' lv' ≤ rFun Γ rc lv :=
   rFun_le_of_subset hfin hfin' (quadSubst ρ μ) fun _ =>
-    rStar_le_of_step hlev hrc' hvals heqv hmaxpar hmove havoid
+    rStar_le_of_step hlev hrc' hlv' hagree heqv hmaxpar hmove havoid
       (fun _ hq => xTotStrat_of_mem_xFactsStrat hq) hFvars hpars hwf hpars' hwf' hfacts heqns
 
 end RFunGen
