@@ -486,7 +486,12 @@ the old items' conditions read in `Γf`, which is what `comp_context₁`/`₂` n
 recipe is asked only to be public and to name variables the *old* assignment already sends to a
 closed recipe — which is where the fresh second-order variables of the block sit, their recipes
 being an input of the step (finding 59) — and not to be legal in the old system, which for
-`Context-1` it is not.
+`Context-1` it is not. The last conclusion is the one the **measure** needs: at the designated
+constraint the value does not merely reduce but *moves*. The hole holds a redex where the step
+leaves the reduct, so the two readings of the context differ there (`subst_eq_of_subst_eq`), and a
+value that reduced to another and back would not have moved at all
+(`ARS.Terminating.eq_of_reflTransGen`) — which is why the hole's occurrence and the termination of
+`R` are inputs (finding 62).
 
 What is asked of `Γf` is deliberately less than its well-formedness: its rules' *recipes* are legal
 where they stand (`XRulesLegal`), and each rule satisfies Proposition 4.19 **at the variables the
@@ -522,6 +527,9 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
     (hNded : ∀ (rc'' : Subst S α α) (lv'' : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc'' Γ →
       XDed (xFacts rc'' lv'' Γf) (N.subst rc'') (Val.isubst lv'' uv))
     (hredex : ∀ i : ι, Relation.ReflTransGen (Step R) (c.subVal i) (Val.isubst lv₁ uv i))
+    (hterm : Terminating R) (hholeocc : (⟨υ, hh⟩ : Sigma α) ∈ Val.vars c.ctxV)
+    (huvnorm : ∀ i : ι, Normal R (Val.isubst lv₁ uv i))
+    (hsubnn : ∀ i : ι, ¬ Normal R (c.subVal i))
     (hlv₁Γ : ∀ p ∈ xVars Γ, lv₁ p.1 p.2 = lv p.1 p.2) (hlv₁h : lv₁ υ hh = c.subVal)
     (hnorm₀ : ∀ p ∈ pat.varFinset, ∀ i : ι, Normal R (lv₁ p.1 p.2 i))
     (hlv₀ : ∀ (τ : S.Srt) (y : α τ) (i : ι),
@@ -534,8 +542,9 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       XRunsFrom E R false rc'' lv'' Γf [] Γ ∧
       (∀ (τ : S.Srt) (y : α τ), (∀ X : α τ, XItem.ded X (fun _ => Term.var y) ∉ Γ) →
         lv'' τ y = lv₀ τ y) ∧
-      ∀ (τ : S.Srt) (y : α τ) (i : ι),
-        Relation.ReflTransGen (Step R) (lv₁ τ y i) (lv'' τ y i) := by
+      (∀ (τ : S.Srt) (y : α τ) (i : ι),
+        Relation.ReflTransGen (Step R) (lv₁ τ y i) (lv'' τ y i)) ∧
+      ∃ j : ι, lv'' τ₀ x₀ j ≠ lv τ₀ x₀ j := by
   classical
   have hWd : (⟨υ, W⟩ : Sigma α) ∉ xDed Γ := fun hc =>
     hW (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
@@ -568,16 +577,18 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
               (rc' z.1 Y).size < (rc' τ X).size)) ∧
         (∀ lv'' : ∀ ν : S.Srt, α ν → Val S α ι ν,
           XDed (xFacts rc' lv'' Γf) (rc' τ X) (Val.isubst lv'' w)) ∧
-        ∀ lv'' : ∀ ν : S.Srt, α ν → Val S α ι ν,
+        (∀ lv'' : ∀ ν : S.Srt, α ν → Val S α ι ν,
           (∀ q ∈ Val.vars w, ∀ i : ι,
             Relation.ReflTransGen (Step R) (lv₁ q.1 q.2 i) (lv'' q.1 q.2 i)) →
-          ∀ i : ι, Relation.ReflTransGen (Step R) (Val.isubst lv₁ w i) (Val.isubst lv'' w i) := by
+          ∀ i : ι, Relation.ReflTransGen (Step R) (Val.isubst lv₁ w i) (Val.isubst lv'' w i)) ∧
+        ((⟨τ, X'⟩ : Sigma α) = ⟨τ₀, X₀⟩ → ∃ j : ι, Val.isubst lv₁ w j ≠ lv₁ τ y j) := by
     intro τ y
     by_cases hy : ∃ X : α τ, XItem.ded X (fun _ => Term.var y) ∈ Γ
     · obtain ⟨X, hit⟩ := hy
       -- the value the new recipe derives, and the reduction the old value makes to it
       have hstep : ∃ v : Val S α ι τ, XDed (xFacts rc' lv₁ Γf) (rc' τ X) v ∧
-          ∀ i : ι, Relation.ReflTransGen (Step R) (lv₁ τ y i) (v i) := by
+          (∀ i : ι, Relation.ReflTransGen (Step R) (lv₁ τ y i) (v i)) ∧
+          ((⟨τ, X⟩ : Sigma α) = ⟨τ₀, X₀⟩ → ∃ j : ι, v j ≠ lv₁ τ y j) := by
         by_cases hXX₀ : (⟨τ, X⟩ : Sigma α) = ⟨τ₀, X₀⟩
         · -- the designated constraint: the step's recipe derives the reduct in place
           obtain rfl : τ = τ₀ := congrArg Sigma.fst hXX₀
@@ -591,30 +602,39 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
               exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
                 rw [Finset.mem_coe, Term.varFinset_var]
                 exact Finset.mem_singleton_self _⟩))
-          refine ⟨Val.isubst (updSubst lv₁ hh (Val.isubst lv₁ uv)) c.ctxV, ?_, fun i => ?_⟩
+          have hagree : ∀ z ∈ Val.vars c.ctxV,
+              (updSubst lv hh c.subVal) z.1 z.2 = lv₁ z.1 z.2 := by
+            intro z hz
+            rcases c.varsV z hz with hzv | rfl
+            · have hzne : z ≠ (⟨υ, hh⟩ : Sigma α) := fun hc => hhfresh (hc ▸ hzv)
+              rw [updSubst_of_ne _ _ _ _ hzne, hlv₁Γ z hzv]
+            · rw [updSubst_self, hlv₁h]
+          have hold : Val.isubst lv₁ c.ctxV = lv₁ τ y := by
+            have h1 : Val.isubst (updSubst lv hh c.subVal) c.ctxV = Val.isubst lv₁ c.ctxV := by
+              funext j
+              exact subst_congr_of_vars fun ν z hz =>
+                congrFun (hagree ⟨ν, z⟩ (Set.mem_iUnion.mpr ⟨j, by simpa using hz⟩)) j
+            rw [← h1, c.readV, isubst_var, hlv₁Γ _ hyΓ]
+          refine ⟨Val.isubst (updSubst lv₁ hh (Val.isubst lv₁ uv)) c.ctxV, ?_, fun i => ?_,
+            fun _ => ?_⟩
           · rw [hX₀eq]
             exact c.fill _ rc' lv₁ N (Val.isubst lv₁ uv) hrc' (hfsub rc' lv₁)
               (hNded rc' lv₁ hrc')
           · -- the old value is the same context with the redex, which reduces to the reduct
-            have hagree : ∀ z ∈ Val.vars c.ctxV,
-                (updSubst lv hh c.subVal) z.1 z.2 = lv₁ z.1 z.2 := by
-              intro z hz
-              rcases c.varsV z hz with hzv | rfl
-              · have hzne : z ≠ (⟨υ, hh⟩ : Sigma α) := fun hc => hhfresh (hc ▸ hzv)
-                rw [updSubst_of_ne _ _ _ _ hzne, hlv₁Γ z hzv]
-              · rw [updSubst_self, hlv₁h]
-            have hold : Val.isubst lv₁ c.ctxV = lv₁ τ y := by
-              have h1 : Val.isubst (updSubst lv hh c.subVal) c.ctxV = Val.isubst lv₁ c.ctxV := by
-                funext j
-                exact subst_congr_of_vars fun ν z hz =>
-                  congrFun (hagree ⟨ν, z⟩ (Set.mem_iUnion.mpr ⟨j, by simpa using hz⟩)) j
-              rw [← h1, c.readV, isubst_var, hlv₁Γ _ hyΓ]
             rw [← hold]
             refine Step.reflTransGen_subst_of_varFinset (c.ctxV i) fun q hq => ?_
             by_cases hqh : q = (⟨υ, hh⟩ : Sigma α)
             · rw [hqh, updSubst_self, hlv₁h]
               exact hredex i
             · rw [updSubst_of_ne _ _ _ _ hqh]
+          · -- and it moved, the hole holding a redex where the reduct now stands
+            obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hholeocc
+            refine ⟨j, fun hc => ?_⟩
+            rw [← hold] at hc
+            have h2 := subst_eq_of_subst_eq (t := c.ctxV j) hc (⟨υ, hh⟩ : Sigma α)
+              (Finset.mem_coe.mp hj)
+            rw [updSubst_self, hlv₁h] at h2
+            exact hsubnn j (h2 ▸ huvnorm j)
         · -- every other constraint keeps its value, its context being untouched
           have hyΓ : (⟨τ, y⟩ : Sigma α) ∈ xVars Γ :=
             mem_xVars_of_mem_xValVars (Set.mem_biUnion hit (by
@@ -622,7 +642,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
               exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
                 rw [Finset.mem_coe, Term.varFinset_var]
                 exact Finset.mem_singleton_self _⟩))
-          refine ⟨lv₁ τ y, ?_, fun i => Relation.ReflTransGen.refl⟩
+          refine ⟨lv₁ τ y, ?_, fun i => Relation.ReflTransGen.refl, fun hc => absurd hc hXX₀⟩
           have h1 : XDed (xFacts rc' lv Γ) (rc' τ X) (lv τ y) := by
             have h2 := hother τ X (fun _ => Term.var y) hit hXX₀
             rwa [isubst_var] at h2
@@ -631,13 +651,15 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
             exact h1
           rw [hlv₁Γ ⟨τ, y⟩ hyΓ]
           exact XDed.mono (hfsub rc' lv₁) h3
-      obtain ⟨v, hdedv, hredv⟩ := hstep
+      obtain ⟨v, hdedv, hredv, hvne⟩ := hstep
       obtain ⟨C, w, hC, hw, -, -, hused, hder, hcong⟩ :=
         exists_symb_ctx_of_xDed (R := R) hlegf hrcf' hdedv
-      refine ⟨X, w, fun X' hit' => ⟨?_, fun i => ?_, fun z hz Y hitY => ?_, fun lv'' => ?_,
-        fun lv'' hredlv => hcong lv'' hredlv⟩⟩
-      · have h1 : (⟨τ, X'⟩ : Sigma α) = ⟨τ, X⟩ := eq_of_asked_eq hres hit' hit rfl
+      refine ⟨X, w, fun X' hit' => ?_⟩
+      have hXX' : X' = X := by
+        have h1 : (⟨τ, X'⟩ : Sigma α) = ⟨τ, X⟩ := eq_of_asked_eq hres hit' hit rfl
         simpa using h1
+      refine ⟨hXX', fun i => ?_, fun z hz Y hitY => ?_, fun lv'' => ?_,
+        (fun lv'' hredlv => hcong lv'' hredlv), fun heq => ?_⟩
       · rw [hw]
         exact hredv i
       · obtain ⟨p, hcovp, hlt⟩ := covering_lt_of_uses hwf hrc' hlevel' hstratf hused z hz
@@ -649,6 +671,8 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
         · exact Or.inr ⟨hle, Term.size_lt_of_isProperSubterm hps⟩
       · rw [← hC]
         exact hder rc' lv'' hrcf'
+      · obtain ⟨j, hj⟩ := hvne (hXX' ▸ heq)
+        exact ⟨j, by rw [hw]; exact hj⟩
     · exact ⟨y, fun _ => Term.var y, fun X' hit' => absurd ⟨X', hit'⟩ hy⟩
   choose Xof wof hof using key
   -- the first-order problem, solved
@@ -657,7 +681,7 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
       hfresh hnorm₀ lv₀ hlv₀ hagree₀ hkey₀ (fun lv'' => xFacts rc' lv'' Γf) Xof wof wof
       fun τ y X' hit => ⟨(hof τ y X' hit).1, (hof τ y X' hit).2.1, Set.subset_union_left,
         (hof τ y X' hit).2.2.1, (hof τ y X' hit).2.2.2.1,
-        fun lv'' _ hredlv => (hof τ y X' hit).2.2.2.2 lv'' hredlv⟩
+        fun lv'' _ hredlv => (hof τ y X' hit).2.2.2.2.1 lv'' hredlv⟩
   -- and the whole system, satisfied by the pair the step leaves
   have hredsys : ∀ p ∈ xVars Γ, ∀ i : ι,
       Relation.ReflTransGen (Step R) (lv p.1 p.2 i) (lv' p.1 p.2 i) := by
@@ -672,7 +696,22 @@ theorem exists_xSatBy_context {τ₀ : S.Srt} {X₀ x₀ : α τ₀} {υ : S.Srt
   obtain ⟨rc₂, -, -, hrcok₂, hsat₂⟩ :=
     exists_xSatBy_of_constraints_reduces (rc₁ := rc') (lv' := lv') (Γf := Γf) hwf hsat hRE hres
       hredsys hsolnorm hrc' hded' hleg' (fun p hp => hmax hmaxN p) hΓext
-  exact ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred'⟩
+  refine ⟨rc₂, lv', hrcok₂, hsat₂, hoff', hred', ?_⟩
+  -- and the designated constraint's value *moved*: the hole held a redex where the reduct now
+  -- stands, and a value that reduced to another and back would not have moved at all
+  obtain ⟨j, hj⟩ := (hof τ₀ x₀ X₀ hX₀).2.2.2.2.2 rfl
+  have hx₀Γ : (⟨τ₀, x₀⟩ : Sigma α) ∈ xVars Γ :=
+    mem_xVars_of_mem_xValVars (Set.mem_biUnion hX₀ (by
+      rw [XItem.valVars]
+      exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by
+        rw [Finset.mem_coe, Term.varFinset_var]
+        exact Finset.mem_singleton_self _⟩))
+  refine ⟨j, fun hc => ?_⟩
+  have hlvx : lv τ₀ x₀ j = lv₁ τ₀ x₀ j := (congrFun (hlv₁Γ _ hx₀Γ) j).symm
+  have hca : Val.isubst lv' (wof τ₀ x₀) j = lv₁ τ₀ x₀ j := by
+    rw [← congrFun (hon' τ₀ X₀ x₀ hX₀) j, hc, hlvx]
+  exact hj (((hterm τ₀).eq_of_reflTransGen ((hof τ₀ x₀ X₀ hX₀).2.1 j)
+    (hca ▸ (hof τ₀ x₀ X₀ hX₀).2.2.2.2.1 lv' (fun q _ i => hred' q.1 q.2 i) j)).symm)
 
 end Assignment
 
