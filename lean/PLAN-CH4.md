@@ -1880,13 +1880,45 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    invariants of the system the step builds are proved for the system **after** the unifier
    (`xSysWF_context`'s conclusion is `xSubstFo μ (…) ++ xRecordsFo xs μ`, and its hypothesis on the
    block is stated with `imgVars μ`), whereas the facts the designated constraint's derivation needs
-   live in the system **before** it. The pre-unifier system is well formed — the new rule's recipe
-   mentions the fresh `Yᵢ`, which the block's own constraints introduce before it, and its value `r`
-   has its variables among the `yᵢ`, which those constraints cover (that is `xSysWF_context₁`'s
-   `hrvars` premise read without `μ`) — so what is missing is the *statement*, not the fact. The
-   alternative, if that proof is not worth redoing, is to ask `exists_symb_ctx_of_xDed` for the two
-   per-fact conditions it actually uses — each rule's recipe legal at its position and Proposition
-   4.19 at it — instead of the whole system's well-formedness and stratification.
+   live in the system **before** it. Reading that brick to the end is finding 60 below, and it
+   settles it the other way round from what this paragraph first guessed: the pre-unifier system is
+   *not* well formed, and the way through is that nothing here ever asked it to be.
+
+60. **The system a `Context` step builds is well formed and stratified only *after* the unifier —
+   and what reading the designated constraint there needs is less than either.** The two invariant
+   lemmas are stated for the closed system (`xSysWF_context₁`, `xStrat_context₁` conclude about
+   `xSubstFo μ (Γ₁ ++ block ++ Γ₂) ++ xRecordsFo xs μ`), and `μ := idSubst`, `xs := []` *looks* like
+   it would specialise them to the pre-unifier system — `xSubstFo_id` is already there. It does not,
+   and not for a bookkeeping reason: both proofs spend `hunif` (`tv q = q.2` once `μ` is applied) at
+   exactly one item, the rule the step adds. `Context-1`'s side condition puts the rewrite rule's
+   right-hand side `r` **inside one of the matched subterms `lᵢ`** (`hr`, `hrvars`), so `var(r)` is
+   a set of the rewrite rule's *own* variables — fresh for the system by the renaming convention —
+   and the block's own constraints cover the *variable* holes `yⱼ`, not those. So the pre-unifier
+   system fails `XSysWF`'s coverage clause and `XStrat`'s covering clause at that one item, and it
+   is the unifier that repairs both, by sending `lᵢ` to the matched rule's value, whose variables the
+   system does cover (`hcovls`). Finding 59's last paragraph had this backwards.
+
+   What saves the assembly is that neither consumer ever needed the repaired version.
+   * The **inversion** of the designated constraint's derivation (`exists_symb_ctx_of_xDed`) used
+     well-formedness and stratification only to say, of each rule the derivation may use, that its
+     recipe is legal where it stands and is not a second-order variable unless it is a parameter.
+     That is now `XRulesLegal`, a per-rule condition, and the pre-unifier block does satisfy it: its
+     recipes are the matched rules' own, the fresh `Yᵢ` its constraints introduce before it, and
+     closed public terms at the holes the right-hand side does not see.
+   * **Lemma 4.20's ranking** (`covering_lt_of_uses`) is read at the **old** system, not at the new
+     one. Its conclusion ranks a variable only when a constraint of the old system asks for it, so
+     the condition it needs of a rule is Proposition 4.19 *at the variables the old system covers*
+     (`XRuleOkOn`, reached from a constraint through `mem_xCovered_of_ded_var`) — which the rule the
+     step adds satisfies vacuously, its value's variables being fresh. This is the better reading
+     for a second reason: the fresh constraints' own recipes never enter the ranking, so
+     `exists_xSatBy_context` loses the level agreement between the two systems (`hparlev`,
+     `hdedlev`, `hlevelY`) and the condition that no fresh recipe contains the replaced one
+     (`hYsub`), along with the new system's pre-resolvedness (`hresf`). Four of the hypotheses the
+     wiring would have had to discharge were artefacts of reading the ranking in the wrong system.
+
+   So finding 59's note that "the fresh second-order variables' recipes are an input, not an output"
+   stands only for the *derivation* — the added rule's recipe does mention the `Yᵢ`, and the
+   assignment must be extended there — and not for the ranking, which never looks at them.
 
 ## Plan for the rest, and what the encoding should let us cut
 

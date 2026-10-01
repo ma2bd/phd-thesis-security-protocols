@@ -2010,6 +2010,136 @@ theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
           simpa using hj
         trivial
 
+/-! ### What the block satisfies before the unifier
+
+`xSysWF_context₁` and `xStrat_context₁` above are statements about the system the step leaves once
+the unifier has run, and that is not an accident of their formulation: the rule a `Context-1` step
+derives has the rewrite rule's own right-hand side for its value, and the system covers those
+variables only through the unifier (finding 60). The facts the designated constraint's derivation
+is read in, on the other hand, live in the system **before** it. What that reading needs is the two
+per-rule conditions below, and both hold where the block stands. -/
+
+/-- A proper decomposition's context is an application, so no reading of it is a variable. -/
+theorem subst_ctx_ne_var {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} (hproper : d.Proper)
+    (rc : Subst S (Hole S α) α) (y : α τ₀) : d.ctx.subst rc ≠ Term.var y := by
+  cases hctx : d.ctx with
+  | var m => exact absurd hctx (hproper m)
+  | app g hg ms =>
+    rw [Term.subst_app]
+    simp
+
+/-- **The environment rules of the system a `Context-1` step builds** are the old ones and the rule
+the step derives: the block publishes no parameter, and its other items — the fresh constraints, the
+normalisation conditions, the equation between the two readings of the recipe — carry no rule. -/
+theorem xRule_block₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ}
+    (h : XRule (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) M t) :
+    XRule (Γ₁ ++ Γ₂) M t ∨
+      (XItem.know M t : XItem S α ι) = XItem.know (d.ctx.subst rcp') (fun _ => r) := by
+  have hsplit : ∀ jt : XItem S α ι, jt ∈ Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂ →
+      jt ∈ Γ₁ ++ Γ₂ ∨ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · exact (List.mem_append.mp hj).imp (List.mem_append_left _) id
+    · exact Or.inl (List.mem_append_right _ hj)
+  rcases h with ⟨w, rfl, hmem⟩ | hmem
+  · rcases hsplit _ hmem with hj | hj
+    · exact Or.inl (Or.inl ⟨w, rfl, hj⟩)
+    · exact absurd (par_eq_none_of_mem_block₁ d _ hj) (by simp [XItem.par])
+  · rcases hsplit _ hmem with hj | hj
+    · exact Or.inl (Or.inr hj)
+    · rw [Decomp.block₁] at hj
+      rcases List.mem_append.mp hj with hj | hj
+      · rcases List.mem_append.mp hj with hj | hj
+        · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
+          exact absurd hq (by simp)
+        · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
+          exact absurd hq (by simp)
+      · rcases List.mem_cons.mp hj with hq | hj
+        · exact Or.inr hq
+        · simp at hj
+
+/-- **A `Context-1` step leaves every environment rule's recipe legal where it stands.** This is
+the part of well-formedness that inverting a constraint's derivation uses, and unlike
+well-formedness itself it holds of the block before the unifier has run: the rule the step derives
+has the decomposition's public context for its recipe, read over the matched rules' own recipes,
+the fresh constraints' variables, and closed public terms at the holes the right-hand side does not
+see. -/
+theorem xRulesLegal_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (d : Decomp l) (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α}
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂)) :
+    XRulesLegal (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) := by
+  have hparsΘ : xPars (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+    simp [xPars_append]
+  have hmono : xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂)
+      ⊆ xPars (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂)
+        ∪ xDed (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) := by
+    simp only [xPars_append, xDed_append]
+    intro p hp
+    simp only [Set.mem_union] at hp ⊢
+    tauto
+  have hmono₁ : xPars Γ₁ ∪ xDed Γ₁
+      ⊆ xPars (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂)
+        ∪ xDed (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) := by
+    simp only [xPars_append, xDed_append]
+    intro p hp
+    simp only [Set.mem_union] at hp ⊢
+    tauto
+  have hmemC : ∀ q ∈ d.ys, XItem.ded (Ys q) (fun _ => q.2 : Val S α ι q.1)
+      ∈ Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂ := by
+    intro q hq
+    refine List.mem_append_left _ (List.mem_append_right _ ?_)
+    rw [Decomp.block₁]
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩))
+  intro ν M t hrule
+  rcases xRule_block₁ d hrule with hold | heq
+  · -- a rule of the old system: its recipe is legal there, and the block publishes no parameter
+    refine ⟨fun y hy => ?_, RecipeIn.mono hmono (hwf.xRecipeOpen_of_xRule hold)⟩
+    rw [hparsΘ]
+    exact (xRuleOk_of_xRule hstrat hold).1 y hy
+  · -- the rule the step derives
+    obtain ⟨rfl, hM, -⟩ : ν = τ₀ ∧ HEq M (d.ctx.subst rcp') ∧ HEq t (fun _ => r : Val S α ι τ₀) :=
+      by simpa using heq
+    obtain rfl : M = d.ctx.subst rcp' := eq_of_heq hM
+    refine ⟨fun y hy => absurd hy (subst_ctx_ne_var hproper rcp' y), recipeIn_ctx d ?_ ?_ ?_⟩
+    · intro q hq
+      rw [hsame q (List.mem_append_left _ hq)]
+      exact RecipeIn.mono hmono₁ (hleg q hq)
+    · intro q hq
+      rw [hsame q (List.mem_append_right _ hq), hfresh q (List.mem_append_left _ hq)]
+      exact recipeIn_var_Ys (hmemC q hq)
+    · intro q hq
+      refine ⟨(hzpub q hq).1, ?_⟩
+      rw [(hzpub q hq).2]
+      exact fun p hp => absurd hp (by simp)
+
+/-- **And it leaves every environment rule satisfying Proposition 4.19 at the variables the old
+system covers.** The rule the step derives satisfies it vacuously: its value is the rewrite rule's
+own right-hand side, whose variables the renaming convention keeps out of the old system. This, and
+not the new system's stratification, is what Lemma 4.20's ranking reads. -/
+theorem xRuleOkOn_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (d : Decomp l) (hproper : d.Proper) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α}
+    (hrfresh : ∀ p ∈ r.varFinset, p ∉ xCovered (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂)) :
+    ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν),
+      XRule (Γ₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ₂) M t → XRuleOkOn (Γ₁ ++ Γ₂) M t := by
+  intro ν M t hrule
+  rcases xRule_block₁ d hrule with hold | heq
+  · exact (xRuleOk_of_xRule hstrat hold).on
+  · obtain ⟨rfl, hM, ht⟩ : ν = τ₀ ∧ HEq M (d.ctx.subst rcp') ∧ HEq t (fun _ => r : Val S α ι τ₀) :=
+      by simpa using heq
+    obtain rfl : M = d.ctx.subst rcp' := eq_of_heq hM
+    obtain rfl : t = fun _ => r := eq_of_heq ht
+    refine ⟨fun y hy => absurd hy (subst_ctx_ne_var hproper rcp' y), fun x hx hxcov => ?_⟩
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hx
+    exact absurd hxcov (hrfresh x (Finset.mem_coe.mp hi))
+
 end Context1
 
 /-! ## Proposition 4.19, sharp

@@ -351,6 +351,17 @@ theorem xBound_subset_xIntro (Γ : XSystem S α ι) : xBound Γ ⊆ xIntro Γ :=
 def xCovered [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
   ⋃ it ∈ Γ, XItem.covered it
 
+/-- What a constraint asks a recipe for, its value mentions. -/
+theorem XItem.covered_subset_valVars [DecidableEq (Sigma α)] (it : XItem S α ι) :
+    it.covered ⊆ it.valVars := by
+  cases it <;> simp [XItem.covered, XItem.valVars]
+
+/-- **A variable the constraints ask for is one the system mentions.** -/
+theorem mem_xVars_of_mem_xCovered [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
+    (h : p ∈ xCovered Γ) : p ∈ xVars Γ := by
+  obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp h
+  exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit (it.covered_subset_valVars hp))
+
 @[simp] theorem xPars_append (Γ Δ : XSystem S α ι) : xPars (Γ ++ Δ) = xPars Γ ∪ xPars Δ := by
   ext p; simp [xPars, List.mem_append]
 
