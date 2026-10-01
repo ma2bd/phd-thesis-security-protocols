@@ -790,7 +790,7 @@ end Dispatch
 
 section Invariant
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- **What the three lemmas ask of the system and of the assignment**, gathered: this is the
 invariant the pre-resolution phase carries. Four of the five conditions are about the system alone
@@ -810,11 +810,21 @@ structure XPhaseOk (Γ : XSystem S α ι) (rc : Subst S α α) : Prop where
   sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
   /-- And what the system leaves not pre-resolved sits inside what it normalises (Lemma 4.15). -/
   nps : XNpsOk Γ
+  /-- No value mentions a variable the records have resolved, which with well-formedness is all
+  `XSigmaOk` asks (`xSigmaOk_of_vals`). -/
+  vals : XValsOk Γ
   /-- Each recipe needs no more parameters than its constraint's arity. -/
   levels : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p
   /-- And none of them mentions an equation's bound variables. -/
   avoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
     (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs
+
+/-- **And `σ` is well formed**, which is what `XSigmaOk` says: its other conditions are
+well-formedness read at the item (`xSigmaOk_of_vals`). -/
+theorem XPhaseOk.sigma {Γ : XSystem S α ι} {rc : Subst S α α} (h : XPhaseOk Γ rc) :
+    XSigmaOk Γ := xSigmaOk_of_vals h.wf h.vals
+
+variable [Nonempty ι]
 
 /-- **A pre-resolution step keeps all of it.** -/
 theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
@@ -825,7 +835,8 @@ theorem XPhaseOk.step {Γ Δ : XSystem S α ι}
   ⟨xSysWF_of_step h.wf hstep, xStrat_of_step h.wf h.strat hstep,
     xTotStratSys_of_step h.wf (xSysWF_of_step h.wf hstep) h.strat hstep h.tot,
     xTotStratEqns_of_step h.wf h.strat hstep h.toteqn, sep_of_step hstep h.sep,
-    xNpsOk_of_step hstep h.nps, hlevels, havoids⟩
+    xNpsOk_of_step hstep h.nps,
+    xValsOk_of_step h.vals (XTrans.pre (R := (∅ : Rules S α)) hstep), hlevels, havoids⟩
 
 end Invariant
 
