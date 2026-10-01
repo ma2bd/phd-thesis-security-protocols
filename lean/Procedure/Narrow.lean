@@ -549,6 +549,78 @@ variables by the matcher — the `Context` rules' `λ ⊎ μ₀` exactly. The ex
 system (`XSatBy.congr_lv`), and under it the match is an equality of *values*, which is the form
 `exists_xSatBy_narrowing` and `XMainStep.narrowing` read. -/
 
+section Variant
+
+variable [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α}
+
+/-- **§4.1's "quitte à renommer les variables de la règle", discharged.** If `R` is closed under
+renaming its rules' variables — which is what taking the rules *up to renaming* means — then every
+match of a rule of `R` is a match of a rule of `R` whose variables avoid any finite set. This is the
+hypothesis `exists_fresh_match` and the progression lemma's third case take; what it costs is an
+injective family of fresh variables (`exists_fresh_holes`, read at the rule's variables *as terms*)
+and the update at such a family (`updFam`), which is the matcher read on the variant. -/
+theorem exists_fresh_variant
+    (hRren : ∀ (ν : S.Srt) (l r : Term S α ν), (⟨ν, l, r⟩ : Rule S α) ∈ R →
+      ∀ ren : Subst S α α, (∀ p : Sigma α, ∃ y : α p.1, ren p.1 p.2 = Term.var y) →
+        (⟨ν, l.subst ren, r.subst ren⟩ : Rule S α) ∈ R)
+    (hRvars : ∀ (ν : S.Srt) (l r : Term S α ν), (⟨ν, l, r⟩ : Rule S α) ∈ R →
+      r.varFinset ⊆ l.varFinset)
+    {V : Set (Sigma α)} (hV : V.Finite) (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α)
+    (hR : (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R) :
+    ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+      l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ V) ∧
+      ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) := by
+  classical
+  -- one fresh variable per variable of the rule, the variables read as holes
+  have hnd : (l₀.varFinset.toList.map fun p => (⟨p.1, Term.var p.2⟩ : Sigma (Hole S α))).Nodup := by
+    refine List.Nodup.map (fun p p' h => ?_) (Finset.nodup_toList _)
+    have h1 : p.1 = p'.1 := congrArg (fun q : Sigma (Hole S α) => q.1) h
+    obtain ⟨υ', y⟩ := p
+    obtain ⟨υ'', y'⟩ := p'
+    subst h1
+    simpa using h
+  obtain ⟨Ys, hYfresh, hYinj⟩ := exists_fresh_holes _ hnd hV
+  have hmemq : ∀ p ∈ l₀.varFinset, (⟨p.1, Term.var p.2⟩ : Sigma (Hole S α))
+      ∈ l₀.varFinset.toList.map fun p' => (⟨p'.1, Term.var p'.2⟩ : Sigma (Hole S α)) :=
+    fun p hp => List.mem_map.mpr ⟨p, Finset.mem_toList.mpr hp, rfl⟩
+  -- the renaming, and the matcher read on the variant
+  refine ⟨l₀.subst (fun ν y => Term.var (Ys ⟨ν, Term.var y⟩)),
+    r₀.subst (fun ν y => Term.var (Ys ⟨ν, Term.var y⟩)),
+    updFam Term.idSubst (fun k : {p : Sigma α // p ∈ l₀.varFinset} => k.1.1)
+      (fun k => Ys ⟨k.1.1, Term.var k.1.2⟩) (fun k => σ₀ k.1.1 k.1.2),
+    hRren υ l₀ r₀ hR _ (fun p => ⟨Ys ⟨p.1, Term.var p.2⟩, rfl⟩), ?_, ?_, ?_⟩
+  · -- the variant's instance under it is the rule's own
+    have hinj : ∀ k k' : {p : Sigma α // p ∈ l₀.varFinset},
+        (⟨k.1.1, Ys ⟨k.1.1, Term.var k.1.2⟩⟩ : Sigma α)
+          = ⟨k'.1.1, Ys ⟨k'.1.1, Term.var k'.1.2⟩⟩ → k = k' := by
+      intro k k' heq
+      have h1 := hYinj _ (hmemq k.1 k.2) _ (hmemq k'.1 k'.2) heq
+      refine Subtype.ext ?_
+      have h2 : k.1.1 = k'.1.1 := congrArg (fun q : Sigma (Hole S α) => q.1) h1
+      obtain ⟨⟨ν, y⟩, hy⟩ := k
+      obtain ⟨⟨ν', y'⟩, hy'⟩ := k'
+      subst h2
+      simpa using h1
+    rw [Term.subst_subst]
+    refine Term.subst_congr fun p hp => ?_
+    rw [Term.subst_var]
+    exact updFam_of_mem hinj ⟨p, Finset.mem_coe.mp hp⟩
+  · -- its variables are the fresh ones
+    intro p hp
+    rw [Term.varFinset_subst] at hp
+    obtain ⟨x, hx, hpx⟩ := Finset.mem_biUnion.mp hp
+    rw [Term.varFinset_var, Finset.mem_singleton] at hpx
+    subst hpx
+    exact hYfresh _ (hmemq x hx)
+  · -- and the right-hand side still has no others
+    intro p hp
+    rw [Finset.mem_coe, Term.varFinset_subst] at hp
+    obtain ⟨x, hx, hpx⟩ := Finset.mem_biUnion.mp hp
+    rw [Finset.mem_coe, Term.varFinset_subst]
+    exact Finset.mem_biUnion.mpr ⟨x, hRvars υ l₀ r₀ hR hx, hpx⟩
+
+end Variant
+
 section Redex
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
