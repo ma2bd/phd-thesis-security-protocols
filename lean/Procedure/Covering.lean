@@ -1846,6 +1846,63 @@ theorem xStrat_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : T
         simpa using hj
       trivial
 
+/-- **The environment rules of the system a `Context-2` step builds are the old ones**: its block
+publishes no parameter and derives no rule. -/
+theorem xRule_block₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XRule (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) M t) : XRule (Γ₁ ++ Γ₂) M t := by
+  have hsplit : ∀ jt : XItem S α ι, jt ∈ Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂ →
+      jt ∈ Γ₁ ++ Γ₂ ∨ jt ∈ d.block₂ (ι := ι) Ys rcp ctx' := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · exact (List.mem_append.mp hj).imp (List.mem_append_left _) id
+    · exact Or.inl (List.mem_append_right _ hj)
+  rcases h with ⟨w, rfl, hmem⟩ | hmem
+  · rcases hsplit _ hmem with hj | hj
+    · exact Or.inl ⟨w, rfl, hj⟩
+    · exact absurd (par_eq_none_of_mem_block₂ d _ hj) (by simp [XItem.par])
+  · rcases hsplit _ hmem with hj | hj
+    · exact Or.inr hj
+    · rw [Decomp.block₂] at hj
+      rcases List.mem_append.mp hj with hj | hj
+      · rcases List.mem_append.mp hj with hj | hj
+        · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
+          exact absurd hq (by simp)
+        · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
+          exact absurd hq (by simp)
+      · simp at hj
+
+/-- **So `Context-2` leaves both of the per-rule conditions the inversion of a constraint's
+derivation needs** exactly where the old system had them — which is the rule's whole point: it
+learns no new rule, so its offered recipe derives the reduct from the facts the system already
+had (finding 59). -/
+theorem xRulesLegal_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} (hwf : XSysWF (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂)) :
+    XRulesLegal (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) := by
+  have hparsΘ : xPars (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) = xPars (Γ₁ ++ Γ₂) := by
+    simp [xPars_append]
+  have hmono : xPars (Γ₁ ++ Γ₂) ∪ xDed (Γ₁ ++ Γ₂)
+      ⊆ xPars (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂)
+        ∪ xDed (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) := by
+    simp only [xPars_append, xDed_append]
+    intro p hp
+    simp only [Set.mem_union] at hp ⊢
+    tauto
+  intro ν M t hrule
+  have hold := xRule_block₂ d hrule
+  refine ⟨fun y hy => ?_, RecipeIn.mono hmono (hwf.xRecipeOpen_of_xRule hold)⟩
+  rw [hparsΘ]
+  exact (xRuleOk_of_xRule hstrat hold).1 y hy
+
+theorem xRuleOkOn_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} (hstrat : XStrat (Γ₁ ++ Γ₂)) :
+    ∀ (ν : S.Srt) (M : Term S α ν) (t : Val S α ι ν),
+      XRule (Γ₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ₂) M t → XRuleOkOn (Γ₁ ++ Γ₂) M t :=
+  fun _ _ _ hrule => (xRuleOk_of_xRule hstrat (xRule_block₂ d hrule)).on
+
 end Context2
 
 /-! ## Context-1
