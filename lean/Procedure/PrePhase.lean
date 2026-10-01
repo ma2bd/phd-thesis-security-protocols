@@ -26,6 +26,32 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+section WellFormed
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **An equation's free variables are parameters or constraint variables**, which is one of the
+conditions `Coalesce`'s lemma asks of the system: well-formedness says the equation's two recipes
+are legal where it stands, its own bound variables excepted, and legality is exactly this. So the
+condition is not an extra invariant to carry — the companion fact for the environment rules is
+`varFinset_subset_of_mem_xFactsStrat`. -/
+theorem mem_pars_or_ded_of_mem_eqn {Γ : XSystem S α ι} (hwf : XSysWF Γ) {Zs : List (Sigma α)}
+    {υ : S.Srt} {A B : Term S α υ} (hit : (XItem.eqn Zs A B : XItem S α ι) ∈ Γ) {p : Sigma α}
+    (hp : p ∈ A.varFinset ∪ B.varFinset) (hZ : p ∉ Zs) : p ∈ xPars Γ ∨ p ∈ xDed Γ := by
+  obtain ⟨Θ, Θ', hdec⟩ := List.append_of_mem hit
+  obtain ⟨-, -, hr⟩ := hwf.at_pos hdec
+  have hmem : p ∈ xPars Θ ∪ xDed Θ ∪ {q : Sigma α | q ∈ Zs} := by
+    rcases Finset.mem_union.mp hp with h | h
+    · exact hr.1.2 (Finset.mem_coe.mpr h)
+    · exact hr.2.2 (Finset.mem_coe.mpr h)
+  rcases hmem with hmem | hmem
+  · rcases hmem with hmem | hmem
+    · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hmem)
+    · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hmem)
+  · exact absurd hmem hZ
+
+end WellFormed
+
 section Shape
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι]
@@ -164,9 +190,6 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hrc : RcOk rc Γ) (htot : XTotStratSys Γ)
     (htoteqn : XTotStratEqns Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
-        p ∈ xPars Γ ∨ p ∈ xDed Γ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
     {P : SVal S α ι → Prop}
@@ -175,7 +198,6 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
       P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
     (hempty : ∀ q : SVal S α ι, P q → rSet Γ rc lv q.2 = ∅)
     (hPt : P ⟨τ, Val.isubst lv t⟩)
-    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
@@ -186,8 +208,15 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ : XSystem S α
       (some (xSubstSo (oneSubst X₂ (Term.var X₁))
         (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) := .coalesce hne
   have htot' := xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep htot
+  have hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
+      ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
+        p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) ∨
+          p ∈ xDed (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
+    fun _ _ _ _ hit p hp hZ => mem_pars_or_ded_of_mem_eqn hwf hit hp hZ
   obtain ⟨-, rc', hrc', hsat', hle, hr⟩ := comp_coalesce rfl hne hwf hstrat hrc htot htoteqn
-    hwfrc hveqn havoid hPclosed hempty hPt hFvars (rFinite_all i₀ _ rc lv)
+    hwfrc hveqn havoid hPclosed hempty hPt
+    (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) (rFinite_all i₀ _ rc lv)
     (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
   refine ⟨_, rc', hstep, hrc', hsat', hle, hr, Term.idSubst, ?_, compFo_id lv⟩
   rw [valImg_id]
@@ -212,8 +241,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
     {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     (hdec : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hrc : RcOk rc Γ)
-    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
-    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ) :
+    (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
@@ -256,9 +284,9 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} {�
     · intro p hp
       rw [xPars_substSo, xPars_imitate] at hp
       exact hrc₁ p hp
-    · rw [← measOf_congr_rc hFvars hagree]
+    · rw [← measOf_congr_rc (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) hagree]
       exact hle
-    · rw [← rFun_congr_rc hFvars hagree]
+    · rw [← rFun_congr_rc (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) hagree]
       exact hr
     · rw [valImg_id]
       exact xNps_imitate
@@ -271,9 +299,6 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
-        p ∈ xPars Γ ∨ p ∈ xDed Γ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
     {P : SVal S α ι → Prop}
@@ -282,7 +307,6 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
       P ⟨υ, fun j => Term.app f hf fun i => us i j⟩ → ∀ i, P ⟨S.argSort f i, us i⟩)
     (hempty : ∀ q : SVal S α ι, P q → rSet Γ rc lv q.2 = ∅)
     (hPnps : ∀ q ∈ xNps Γ, P ⟨q.1, Val.isubst lv q.2⟩)
-    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
@@ -290,9 +314,9 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ : XSystem S α ι}
       ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv := by
   rcases exists_dec_of_not_preResolved hwf hres with
     ⟨Γ₁, Γ₂, τ, X, f, hf, ts, hdec⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hdec, hne⟩
-  · exact exists_pre_step_of_app i₀ hdec hwf hstrat htot hrc hsat hsep hFvars
-  · refine exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc htot htoteqn hwfrc hveqn havoid
-      hPclosed hempty ?_ hFvars hsat
+  · exact exists_pre_step_of_app i₀ hdec hwf hstrat htot hrc hsat hsep
+  · refine exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc htot htoteqn hwfrc havoid
+      hPclosed hempty ?_ hsat
     refine hPnps ⟨τ, t⟩ (Or.inr ⟨X₁, X₂, ?_, ?_, fun hc => hne (by rw [hc])⟩)
     · rw [hdec]
       exact List.mem_append_right _ (List.mem_cons_self ..)
@@ -307,21 +331,17 @@ theorem exists_pre_step_of_rSet_empty (i₀ : ι) {Γ : XSystem S α ι}
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
-        p ∈ xPars Γ ∨ p ∈ xDed Γ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
     (hempty : ∀ q : SVal S α ι, rSet Γ rc lv q.2 = ∅)
-    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
       ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv :=
-  exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc hveqn havoid
+  exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc havoid
     (P := fun _ => True) (fun _ _ _ _ _ _ => trivial) (fun q _ => hempty q) (fun _ _ => trivial)
-    hFvars hres
+    hres
 
 /-- **And the form its first case has**: `Relate` leaves the quadruples missing an equation only
 *above* the value it fired at (`exists_relate_of_rSet_nonempty`'s last conclusion, the thesis'
@@ -334,24 +354,20 @@ theorem exists_pre_step_of_rSet_empty_below (i₀ : ι) {Γ : XSystem S α ι} {
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
-        p ∈ xPars Γ ∨ p ∈ xDed Γ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
     (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) →
       rSet Γ rc lv u = ∅)
     (hnps : ∀ q ∈ xNps Γ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀))
-    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧
       ∃ μ : Subst S α α, ValsIn (xNps Δ) (valImg μ (xNps Γ)) ∧ compFo μ lv = lv :=
-  exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc hveqn havoid
+  exists_pre_step_of_not_preResolved i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc havoid
     (P := fun q => IsProperSubterm (q.2 i₀) (w i₀))
     (fun _ _ hf us h i => (IsProperSubterm.direct hf (fun k => us k i₀) i).trans h)
-    (fun q hq => hempty q.1 q.2 hq) hnps hFvars hres
+    (fun q hq => hempty q.1 q.2 hq) hnps hres
 
 /-- **And the two conditions of that first case propagate along the phase.** The thesis says it in
 two steps — the lemmas' `Rfun* ⊆ Rfun*` keeps the sets below `t₀` empty, and `cor:appl_relate` keeps
@@ -364,15 +380,11 @@ theorem exists_pre_step_below (i₀ : ι) {Γ : XSystem S α ι} {τ₀ : S.Srt}
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hwfrc : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
-    (hveqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
-      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → ∀ p ∈ A.varFinset ∪ B.varFinset, p ∉ Zs →
-        p ∈ xPars Γ ∨ p ∈ xDed Γ)
     (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs)
     (hempty : ∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) →
       rSet Γ rc lv u = ∅)
     (hnps : ∀ q ∈ xNps Γ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀))
-    (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
     (hres : ¬ XPreResolved Γ) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
@@ -380,8 +392,8 @@ theorem exists_pre_step_below (i₀ : ι) {Γ : XSystem S α ι} {τ₀ : S.Srt}
       (∀ (ν : S.Srt) (u : Val S α ι ν), IsProperSubterm (u i₀) (w i₀) → rSet Δ rc' lv u = ∅) ∧
       ∀ q ∈ xNps Δ, IsProperSubterm (Val.isubst lv q.2 i₀) (w i₀) := by
   obtain ⟨Δ, rc', hstep, hrc', hsat', hle, hr, μ, hvals, hlv⟩ :=
-    exists_pre_step_of_rSet_empty_below i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc hveqn
-      havoid hempty hnps hFvars hres
+    exists_pre_step_of_rSet_empty_below i₀ hwf hstrat htot htoteqn hrc hsat hsep hwfrc
+      havoid hempty hnps hres
   refine ⟨Δ, rc', hstep, hrc', hsat', hle, hr, fun ν u hu => ?_,
     isProperSubterm_isubst_of_valsIn i₀ hlv hvals hnps⟩
   exact rSet_eq_empty_of_rFun_le (rFinite_all i₀ Γ rc lv) (rFinite_all i₀ Δ rc' lv) hr
