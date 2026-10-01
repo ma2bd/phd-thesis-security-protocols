@@ -2610,12 +2610,19 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 76. **The `Context` branch needs no excluded set either, but it does need Proposition 4.28 in its
    excused form inside the phase.** Two things were expected to be hard here and only one is.
 
-   * The rule `Context-1` publishes, `M′ ⊩ rμ`, has to be kept out of the frame — and the cut at
-     `k` does it, for the same reason as finding 74 *once the rule is totally stratified*, and
-     `xFactsStrat` does it when it is not: `Φ^S` is by definition the *totally stratified* rules, so
-     a rule Proposition 4.28 excuses is not in the frame at all. Either way no explicit exclusion
-     is carried, and `exists_xDed_restricted_ne`'s `≠` is a *consequence* rather than a parameter
-     (`XDed.mono` drops it).
+   * The rule `Context-1` publishes, `M′ ⊩ rμ`, has to be kept out of the frame. Two mechanisms
+     offer themselves and **neither is enough on its own**: the cut at `k` excludes it once the
+     rule is totally stratified (finding 74's argument), and `Φ^S` excludes it when it is not,
+     being by definition the *totally stratified* rules. But the frame of this development is
+     *reconstructed from the system* (`xFactsBelow Γ k`), where the thesis' `Φ₁σ′` is the **image**
+     of a fixed subset of `Φ`; and the two readings part company exactly here. If `M′` is not
+     totally stratified in `Γ` but its image is in `Γ′` — which Proposition 4.28(ii) permits, being
+     an alternative and not a negation — then the image is in `Γ′`'s reconstructed frame while its
+     preimage is not in `Γ`'s, and the inclusion `lem:rfun` rests on fails. So the excluded recipe
+     **is** carried: `xFactsBelow Γ k` has to become `xFactsAway Γ k e`, the cut minus the one
+     recipe `e`, with `e` substituted by each step's record. With the exclusion in the frame the
+     inclusion is clean and needs no arity side condition at all: a fact of `Γ′` below the cut and
+     away from `eρ` has a preimage away from `e`, which `XTotStratBut Γ e` stratifies.
    * What does not go away is finding 66 read on the *invariant*: `xTotStratSys_context₁` concludes
      `XTotStratSys` only at the **pre-resolved end** of the phase, so `XPhaseOkBut`'s field
      `tot : XTotStratSys Γ` is false in the middle of a `Context-1` phase. The three intermediate
@@ -2633,6 +2640,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `xTotStratSys_of_but_none` turns the excused form at `none` back into Proposition 4.28 and
    `XTotStratSys.but` goes the other way — no third notion is needed, and the three discharged
    branches instantiate `exc := none`.
+
+   **And only `Context-1` needs any of it.** `Context-2` adds no environment rule, so Proposition
+   4.28 holds of every system of the phase it opens (`xTotStratSys_context₂`) and its branch runs
+   on the machinery the other three use. Splitting the two is therefore the cheapest way in:
+   `exists_context_step` decides between them internally, and its conclusion has to be split by
+   which rule fired before either branch can be discharged.
 
    The per-rule frame inclusions (`xFactsStrat_coalesce`/`_imitate`/`_project`) then have to be
    read on the **cut**, as `xFactsBelow_subset_narrowing` already is: a rule of the new system below
@@ -2652,6 +2665,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      enter it when the step's record makes it totally stratified, so `rFun` may rise. The phase a
      `Context-1` step opens therefore carries only the first component, which is all its case of
      `lem:comp_prio` spends.
+
+   The `hexc` form those lemmas were given is the *weaker* reading of finding 76 and is
+   superseded by `xFactsAway`: with the excluded recipe inside the frame the hypothesis
+   `∀ q ∈ e, k < maxpar Γ q.2` disappears. What stands either way is that the measure's third
+   component is only available at `e = none`.
 
    What is **not** done, and is the next concrete step: the *dispatch* still reads a constraint's
    derivation over the whole frame (`xDed_ded_cases`, hence `exists_project_data` asking
