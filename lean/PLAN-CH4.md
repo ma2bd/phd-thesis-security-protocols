@@ -532,6 +532,30 @@ can be stated in the thesis' own terms:
   Then the progression lemmas `lem:comp_prio` and `lem:comp_std`, and Proposition 4.30 itself, by
   well-founded induction on `>_c` (`wellFounded_measLt`).
 
+  **§4.1.3's termination of the priority rules is done** (`Procedure/PreTerm.lean`): the pair
+  (unresolved first-order variables, total size of the constraints' right-hand sides), read
+  lexicographically, drops at every pre-resolution rule — `Coalesce` and `Imitate` on the second
+  component, `Project` on the first when its unifier moves something and on the second when it does
+  not — so a run of them reaches a system no rule applies to (`exists_preSaturated`).
+
+  **And `lem:comp_prio` is assembled** (`Procedure/PrePhase.lean`, `Procedure/Progress.lean`): a
+  phase is the main step (`exists_main_of_not_resolved`) and then the pre-resolution rules to the
+  end, so the progression lemma is their composition, and `exists_resolved_of_main_of_step` reduces
+  Proposition 4.30 for priority-respecting derivations to **two** inputs: a main step from a
+  non-resolved pre-resolved satisfied system, and a pre-resolution step from a non-pre-resolved
+  satisfied one. Three pieces were needed. First, the **dispatch**
+  (`exists_pre_step_of_not_preResolved`): Lemma 4.8 read forwards says *why* a system is not
+  pre-resolved — a constraint asks for an application, or two constraints ask for one variable
+  (`exists_dec_of_not_preResolved`) — and `xDed_ded_cases` picks the rule the *solution* dictates,
+  `Project` where the derivation reads a rule of the frame and `Imitate` where it applies the
+  symbol, with `comp_fail` excluding the third possibility. Second, the **phase**
+  (`exists_preResolved_of_steps`): the induction on §4.1.3's measure, carrying an abstract invariant
+  and the solution, with the `rFun` inequality beside the measure (finding 64 says why). Third, the
+  **transitivity of `>_c`** (`MeasLt.trans`), which well-foundedness does not give: the multiset
+  extension's transitivity is Dershowitz and Manna's own argument, replayed over `BelowLt` because
+  our order is not a `Preorder`'s `<`. What the composition still asks of its two inputs is the
+  invariants, which sit in the abstract `Inv` — findings 63 and 64 are what assembling it taught.
+
   Then the other two conclusions of each `lem:comp_*` — the step's existence, which needs §2.2's
   unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
 * **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
@@ -2083,6 +2107,52 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    values not being variables, a closed public term of each sort) now sit as hypotheses of
    `exists_progress_of_tMulti_ne_zero` and `exists_main_of_not_resolved`, to be discharged from the
    derivation when the phases are assembled.
+
+63. **`Imitate`'s lemma needs no normality hypothesis, and the thesis knew it.** Our
+   `comp_imitate` asked that the value it resolves have an `R`-reduced instance (`hnorm`), which is
+   what made the first component *equal* on both sides: the rule's constraint and the ones it
+   inserts all carry reduced values, so the filter drops them together (`tMulti_imitate`). The
+   thesis' own statement of `lem:comp_imitate` has that hypothesis **struck out** (`%  \item
+   $f(t_1,\ldots,t_n)\lambda$ est $\calR$-réduit`), and the reason it can be is that the other case
+   is a *drop*: when the value still reduces, the step loses it and gains its arguments' values,
+   each a **proper subterm** of it — strictly below it for §4.4's order, and reducible only if it is
+   (`tMulti_le_imitate`). So the comparison is `MultiLe` in all cases, by a two-line case analysis
+   on the value's normality.
+
+   The hypothesis had to go, not just could: the dispatch that picks the rule
+   (`exists_pre_step_of_app`) meets a constraint asking for an application *in the middle of a
+   pre-resolution phase*, where nothing says its value is reduced — the phase runs after a main
+   rule, and `tMulti ≠ 0` is precisely the case the main rules are for. The lesson is the mirror of
+   finding 39's: a hypothesis that makes a component *equal* can be hiding a case where the
+   component strictly drops, and the dispatch is where you find out which.
+
+64. **`Coalesce`'s semantic condition is read at one value, not at all of them — and the thesis is
+   explicit about it.** Our `comp_coalesce` asks `∀ q, rSet Γ θ λ q = ∅`: no quadruple anywhere is
+   missing an equation. What the proof uses it for is `exists_eqns_of_rSet_empty`, and that
+   induction consults it only at the values of the two constraints' derivations and their
+   sub-derivations — that is, at **subterms of the coalesced value**. The thesis' `lem:comp_prio`
+   is written to supply exactly that much and no more: in case 1, `Relate` fires at a value `t₀`
+   chosen *minimal* for the subterm order, which gives
+   `Rfun*(λ₁,Φ,Ψ,t) = ∅` for every `t ∈ sst(t₀)` (the thesis' equation `eq:rfun_zero_relate`); that
+   property *propagates* along the pre-resolution run by the three lemmas' own `Rfun*` inclusions;
+   and `cor:appl_relate` says `Coalesce` can only fire at a term whose value lies in `sst(t₀)`. So
+   "les conditions sémantiques du lemme de complétude de `Coalesce` sont toujours vérifiées lorsque
+   cette règle s'applique".
+
+   Under the global reading the dispatch is sound where our progression lemma already has every
+   `rSet` empty — cases 2 and 3, which run under `¬ ∃ q, (rSet Γ θ λ q).Nonempty` — but **not after
+   a `Relate` step**, which lowers the sets without emptying them. Closing that is three pieces:
+   localise `exists_eqns_of_rSet_empty` to the subterms of one value (its induction already
+   descends into sub-values, so the invariant is "the value is a subterm of `t₀`"), thread the
+   localised condition through the four `Coalesce` lemmas, and read `cor:appl_relate`'s bound on
+   where the rule can fire. Until then, the phase's per-step hypothesis carries the global form,
+   and what is lost is case 1 of the progression lemma, not the architecture.
+
+   Note what makes the propagation work at all in our encoding: the `rFun Σ' θ' λ ≤ rFun Σ θ λ`
+   that every per-rule lemma returns and that `rFun_le_of_step` proves. With all sets empty,
+   `rFun = 0`, and the inequality carries emptiness to the successor — which is why the pre-resolution
+   phase (`exists_preResolved_of_steps`) threads that inequality beside the measure, where the
+   thesis threads `Rfun* ⊆ Rfun*`.
 
 ## Plan for the rest, and what the encoding should let us cut
 
