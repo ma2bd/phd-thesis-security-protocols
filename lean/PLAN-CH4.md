@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-seven files, ~49,000 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-seven files, ~49,100 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -611,17 +611,30 @@ can be stated in the thesis' own terms:
   contribute nothing on their own. This one turned out *not* to need the decision finding 85 flags
   — that decision is about the subsumption order's arity-preserving renamings, not about `ar`.
 
-  The **sixth**, `qadd(Σ)`, is the one that is not finished, and it stopped on something worth
-  deciding rather than guessing. `Qadd(Σ)` is the *directly addable* equations
-  (procedure.tex:6159–6237): three clauses, one per rule that records an equation. Clause (a),
-  `Discard`'s, is **done** (`xQaddDiscardSet`), with its finiteness — the rule `M ▷ t` is one of
-  the system's own facts and the recipes deriving a given value are finitely many, which is the
-  thesis' own counting argument and is `finite_xDed_eq` from §4.4. Clauses (b) and (c) are
-  `Context-2`'s and `Context-1`'s, equations `∀Z₁,…,Z_q. M ⋈ N` over fresh second-order variables,
-  and read literally in this encoding `Qadd(Σ)` is **infinite** — see finding 86. The thesis fixes
-  a finite set `𝒴` of second-order variables, this encoding has an infinite supply per sort because
-  freshness runs on it, and so the binders can be chosen in infinitely many ways. Only the binders
-  break; the recipe count is untouched. Finding 86 sets out the three ways out and what each costs.
+  The **sixth**, `qadd(Σ)`, needed a decision first (finding 86): read with the binders of
+  `∀Z̄. M ⋈ N` existential, `Qadd(Σ)` is **infinite** in this encoding and `qadd(Σ)` is not a number
+  at all, because the thesis fixes a *finite* set `𝒴` of second-order variables where this encoding
+  has an infinite supply per sort — freshness runs on it. The decision taken is to name the binders
+  by a family `Z` **fixed once**, which is the same device at the level this encoding works at: it
+  counts the equations up to the names of their binders, which is what `∀Z̄. M ⋈ N` means, and needs
+  no quotient. With that, all three clauses are defined — (a) `Discard`'s (`xQaddDiscardSet`, with
+  its finiteness: the rule `M ▷ t` is one of the system's own facts and the recipes deriving a given
+  value are finitely many, which is `finite_xDed_eq` from §4.4), (b) `Context-2`'s and (c)
+  `Context-1`'s (`XQaddContext₂`, `XQaddContext₁`, over the shared `XQaddCtxOk`).
+
+  **And the measure is assembled** (`measT`, `MeasT`). Unlike §4.4's `>_c`, whose first component is
+  a multiset of terms under `→*_R ⪰_st` and whose third is a `Finsupp`, every component here is a
+  natural number, so the order is the plain lexicographic one on `ℕ⁷` and **`wellFounded_measT`
+  depends on no axioms at all** — it is an instance rather than an argument, where `>_c`'s
+  well-foundedness took `wellFounded_belowLt → wellFounded_multiLt → wellFounded_measLt`.
+
+  What is left of the measure is the finiteness of `Qadd(Σ)`'s two `Context` clauses. Beyond the two
+  counting arguments already in hand it needs one thing the development does not have: that a rule
+  of `R` admit finitely many **decompositions**. The thesis asserts it in passing — "le nombre de
+  décompositions de règles dans `𝓡` est fini" (procedure.tex:1700–1704) — and it is true (a
+  decomposition is a cut of `l` at finitely many positions, and the partition of the holes is
+  determined by the conditions up to the order of the three lists), but it is a proof of its own.
+  After that, `lem:term_princ`.
 * **Stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
@@ -3438,9 +3451,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      of variable means the supply cannot be made finite for the second-order variables alone
      without splitting the kinds — which is the parameters-and-kinds experiment finding 53 names.
 
-   My own reading is that the first is right and the third is what the thesis would do if it were
-   being formalised from scratch; the second is the one to take if §4.5 is wanted quickly. Nothing
-   else in the measure is affected — the other six components are built.
+   **Decided: the first, implemented by the second's technique.** The binders are named by a family
+   `Z` fixed once, passed to `Qadd` and to the measure, which is this encoding's stand-in for the
+   thesis' `𝒴`: it counts the equations up to the names of their binders — what `∀Z̄. M ⋈ N` means —
+   and needs no `Quotient`, so nothing that reads equations syntactically elsewhere pays. All three
+   clauses are defined on that basis (`xQaddSet`), and `measT` carries `Z` as a parameter, exactly
+   as the thesis carries its fixed `𝒴`.
+
+   One further reading went with it. The thesis asks the `Z̄` to be "d'arité `k₀`"; arity is
+   positional here and the `Z̄` sit in no system, so the condition is dropped. It only *shrinks*
+   `Qadd(Σ)`, so it cannot make the component too small — but a larger set is one more thing to
+   re-check when `lem:term_princ`'s `qadd(Σ₂) ≤ qadd(Σ)` is proved, and the file says so where the
+   definition is.
 
 ## Plan for the rest, and what the encoding should let us cut
 
