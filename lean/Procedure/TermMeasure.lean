@@ -1,4 +1,5 @@
 import Procedure.Reduce
+import Mathlib.Algebra.BigOperators.Finprod
 
 /-!
 # §4.5's syntactic measure, component by component
@@ -127,6 +128,121 @@ theorem xNarr_le_of_subset {Γ Δ : XSystem S α ι} {i : ι} (hst : xSt Δ i �
     (xNarrSet_finite Γ i)
 
 end Narr
+
+/-! ## The third component: how visible the secrets are -/
+
+section Strict
+
+/-- **The strict subterms of a finite set of values are finitely many**, which is what makes the
+secrets a finite set and so `ℓ(Σ)` a finite sum. -/
+theorem termSubsStrict_finite [Finite ι] {T : Set (XVal S α ι)} (hT : T.Finite) :
+    (termSubsStrict T).Finite := by
+  refine Set.Finite.subset
+    (hT.biUnion fun t _ => Set.finite_iUnion fun i => Term.subterms_finite (t.2 i)) ?_
+  rintro q ⟨t, ht, i, hsub⟩
+  exact Set.mem_biUnion ht
+    (Set.mem_iUnion.mpr ⟨i, mem_subterms_of_subOrSelf (SubOrSelf.proper hsub)⟩)
+
+end Strict
+
+section Secrets
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- The values of `Φ^𝒩` — the right-hand sides of the environment rules the invariant of §4.3
+controls. -/
+def xPhiNormVals (R : Rules S α) (Γ : XSystem S α ι) : Set (XVal S α ι) :=
+  {p | ∃ M : Term S α p.1, XRule Γ M p.2 ∧ XNormBased R Γ p.2}
+
+theorem xPhiNormVals_subset (Γ : XSystem S α ι) :
+    xPhiNormVals R Γ ⊆ {p : XVal S α ι | p ∈ Γ.flatMap XItem.measVals} := by
+  rintro ⟨τ, t⟩ ⟨M, hrule, -⟩
+  exact List.mem_flatMap.mpr ⟨XItem.know M t, hrule, by simp [XItem.measVals]⟩
+
+theorem xPhiNormVals_finite (Γ : XSystem S α ι) : (xPhiNormVals R Γ).Finite :=
+  (List.finite_toSet _).subset (xPhiNormVals_subset Γ)
+
+/-- **`𝓡^∅`** (procedure.tex:6045–6047): the right-hand sides of `R` that are closed and
+`R`-reduced. For a subterm-convergent `R` every right-hand side is a strict subterm of its own
+left-hand side or one of these, which is why these terms are secrets outright: nothing in the
+system has to produce them, a rule can hand one over at any time. -/
+def xRulesClosedRhs (R : Rules S α) : Set (STerm S α) :=
+  {q | (∃ p ∈ R, (⟨p.sort, p.rhs⟩ : STerm S α) = q) ∧ ClosedRed R q}
+
+theorem xRulesClosedRhs_finite (hR : R.Finite) : (xRulesClosedRhs R).Finite :=
+  (hR.image fun p => (⟨p.sort, p.rhs⟩ : STerm S α)).subset <| by
+    rintro q ⟨⟨p, hp, rfl⟩, -⟩
+    exact ⟨p, hp, rfl⟩
+
+end Secrets
+
+section Level
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **`t` is visible at level `k`** (procedure.tex:6109–6115): some recipe `N` derives it from
+`Φ^𝒩, 𝒞` with `maxar(N) < k` and `maxpar(N) ≤ k`. The thesis is explicit that the notion is read
+in the **empty** equational theory and over the narrowed environment rules only, which is what
+`XDed` over `xFactsNorm` is.
+
+The term is read as the value that is *constant* at it. With `ι` a subsingleton — which is what
+§4.4 and §4.5 both work under — a value is a term and this is the thesis' statement verbatim; read
+at several indices it asks for the derivation at every one of them. -/
+def XVisibleAt (R : Rules S α) (Γ : XSystem S α ι) (q : STerm S α) (k : ℕ) : Prop :=
+  ∃ N : Term S α q.1, XDed (xFactsNorm R Γ) N (fun _ => q.2) ∧
+    maxar Γ N < k ∧ maxpar Γ N ≤ k
+
+/-- **The level of a term**, `ℓ(Σ,t)`: the least `k` it is visible at, and `k₀ + 1` when it is
+visible at none — `k₀` being the number of parameters the frame publishes (`nPars`). The union with
+`{k₀+1}` is what makes the set non-empty, so `sInf` is a genuine minimum. -/
+noncomputable def xLevel (R : Rules S α) (Γ : XSystem S α ι) (q : STerm S α) : ℕ :=
+  sInf ({k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1})
+
+/-- **The level is at most `k₀ + 1`**, which is the thesis' remark that `ℓ(Σ,t) = k₀ + 1` exactly
+when `t` is visible at no level. -/
+theorem xLevel_le (Γ : XSystem S α ι) (q : STerm S α) : xLevel R Γ q ≤ nPars Γ + 1 :=
+  Nat.sInf_le (Or.inr rfl)
+
+/-- **A level it is visible at bounds the level**, which is how the per-rule lemmas lower this
+component: exhibit the recipe the step has just made available. -/
+theorem xLevel_le_of_visibleAt {Γ : XSystem S α ι} {q : STerm S α} {k : ℕ}
+    (h : XVisibleAt R Γ q k) : xLevel R Γ q ≤ k :=
+  Nat.sInf_le (Or.inl h)
+
+/-- **The secrets of `Σ`** (procedure.tex:6089–6103): a closed reduced right-hand side of `R`, or a
+**strict** subterm `t` of the value `t₀` of a rule `M₀ ▷ t₀` of `Φ^𝒩` such that (ii) no constraint
+`X ▷? s` with `X ⪯ M₀` already asks for something `t` sits strictly inside, and (iii) no recipe
+`N ⪯ M₀` derives `t` from `Φ^𝒩, 𝒞`. A secret is a term "intéressant à deviner" for the attacker —
+one the procedure has not yet handed it a way to build. -/
+def xSecrSet (R : Rules S α) (Γ : XSystem S α ι) : Set (STerm S α) :=
+  xRulesClosedRhs R ∪
+    {q | ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀),
+        XRule Γ M₀ t₀ ∧ XNormBased R Γ t₀ ∧
+        (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
+        (∀ (υ : S.Srt) (X : α υ) (s : Val S α ι υ), XItem.ded X s ∈ Γ →
+          XPrec Γ (Term.var X : Term S α υ) M₀ → ∀ i : ι, ¬ IsProperSubterm q.2 (s i)) ∧
+        ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R Γ) N (fun _ => q.2)}
+
+/-- **A secret is a closed reduced right-hand side or a strict subterm of a rule's value**, which
+is where its finiteness comes from. -/
+theorem xSecrSet_subset (Γ : XSystem S α ι) :
+    xSecrSet R Γ ⊆ xRulesClosedRhs R ∪ termSubsStrict (xPhiNormVals R Γ) := by
+  rintro q (hq | ⟨τ₀, M₀, t₀, hrule, hnb, ⟨i, hsub⟩, -, -⟩)
+  · exact Or.inl hq
+  · exact Or.inr ⟨⟨τ₀, t₀⟩, ⟨M₀, hrule, hnb⟩, i, hsub⟩
+
+theorem xSecrSet_finite [Finite ι] (hR : R.Finite) (Γ : XSystem S α ι) :
+    (xSecrSet R Γ).Finite :=
+  ((xRulesClosedRhs_finite hR).union
+    (termSubsStrict_finite (xPhiNormVals_finite Γ))).subset (xSecrSet_subset Γ)
+
+/-- **The global level** `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, the measure's third component. It is the
+one component that measures *progress in learning*: each rule the procedure derives makes some
+secret visible at a lower level, and a secret visible nowhere contributes `k₀ + 1`. -/
+noncomputable def xLevelSum (R : Rules S α) (Γ : XSystem S α ι) : ℕ :=
+  ∑ᶠ q ∈ xSecrSet R Γ, xLevel R Γ q
+
+end Level
 
 /-! ## The fourth component: the matches a `Context` rule has still to try -/
 
