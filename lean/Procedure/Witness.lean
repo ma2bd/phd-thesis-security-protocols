@@ -214,6 +214,34 @@ theorem exists_syn_of_xDed (hrc : RcOk rc Γ) :
       rw [Val.isubst, Term.subst_app]
       exact congrArg _ (funext fun i => congrFun (hws i) j)
 
+/-- **And back**: a derivation over the system *as written* instantiates to one over the system
+under the assignment. This is `exists_syn_of_xDed`'s converse, and it is what the dispatch needs
+once it reads the **restricted** derivation rather than computing the full one — `Imitate`'s
+premises are stated at the instantiated frame (finding 77). A published parameter is its own
+recipe either way, which is the one place `RcOk` is read. -/
+theorem xDed_inst_of_syn (hrc : RcOk rc Γ) :
+    ∀ {τ : S.Srt} {N : Term S α τ} {w : Val S α ι τ},
+      XDed (xFacts Term.idSubst (dsubstVars S α ι) Γ) N w →
+        XDed (xFacts rc lv Γ) (N.subst rc) (Val.isubst lv w) := by
+  intro τ N w h
+  induction h with
+  | @fact τ' N₀ w₀ hmem =>
+    rcases mem_xFacts_iff.mp hmem with ⟨y, u, rfl, rfl, hit⟩ | ⟨M, u, rfl, rfl, hit⟩
+    · refine .fact (mem_xFacts_iff.mpr (Or.inl ⟨y, u, ?_, ?_, hit⟩))
+      · rw [Term.subst_var, hrc ⟨τ', y⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
+      · rw [Val.isubst_dsubstVars]
+    · refine .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, u, ?_, ?_, hit⟩))
+      · rw [Term.subst_id]
+      · rw [Val.isubst_dsubstVars]
+  | @app τ' f hf hpub Ns ts hall ih =>
+    have hval : Val.isubst lv (fun j => Term.app f hf fun i => ts i j)
+        = fun j => Term.app f hf fun i => Val.isubst lv (ts i) j := by
+      funext j
+      rw [Val.isubst, Term.subst_app]
+      rfl
+    rw [Term.subst_app, hval]
+    exact .app hf hpub _ _ ih
+
 /-- **The same case analysis read over a *restricted* frame, at a derivation the recipe need not
 be.** This is what the dispatch has to take as its input once a rule is excused (findings 66
 and 77): in the middle of a `Context-1` phase the derivation `lem:ordering` leaves is over the
