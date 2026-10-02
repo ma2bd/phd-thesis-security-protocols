@@ -566,23 +566,62 @@ can be stated in the thesis' own terms:
   with a **seven-component** syntactic measure `𝔪_t = (narr, c, ℓ, nmatch, nres, qadd, sar)`
   (procedure.tex:6252–6267), a different measure from §4.4's semantic `>_c` — the thesis says why
   both exist, "nous trouvons plus instructif de prouver la propriété de complétude indépendamment
-  de la terminaison" (procedure.tex:4107–4113). `Procedure/TermMeasure.lean` builds the components.
-  Two are done. The **first**, `narr(Σ)`, the *narrowable* terms `st¹(Φ; 𝒞) − st(𝒩) − 𝓕[∅]↓_R`,
-  comes out of a pleasant coincidence: `Procedure/Reduce.lean`'s `xSt` **is** the thesis' `st¹(Φ; 𝒞)`
-  and not its `st(Σ)`, because it reads the items' `measVals` — a constraint's value, a rule's
-  value, both sides of an equality or a disequality, and *not* a normality condition's term nor a
-  record's — which is exactly the set `Narr(Σ)` is cut out of. (For `lem:comp_prio`'s third case the
+  de la terminaison" (procedure.tex:4107–4113). `Procedure/TermMeasure.lean` builds the components,
+  and **six of the seven are done**.
+
+  The **first**, `narr(Σ)`, the *narrowable* terms `st¹(Φ; 𝒞) − st(𝒩) − 𝓕[∅]↓_R`, comes out of a
+  pleasant coincidence: `Procedure/Reduce.lean`'s `xSt` **is** the thesis' `st¹(Φ; 𝒞)` and not its
+  `st(Σ)`, because it reads the items' `measVals` — a constraint's value, a rule's value, both
+  sides of an equality or a disequality, and *not* a normality condition's term nor a record's —
+  which is exactly the set `Narr(Σ)` is cut out of. (For `lem:comp_prio`'s third case the
   difference does not show, so the file that defines `xSt` calls it `st(Σ)`.) It needed `xSt` to be
   **finite** (`xSt_finite`), without which `ncard` says nothing, and `st(𝒩)` as a set of its own
-  (`xStNorm`). The **fifth**, `nres(Σ) = card(var¹(Φ; 𝒞))`, is read over the same `measVals`, where
-  `xValVars` is broader — it reads the normality conditions and the records too. The **second**,
-  `c(Σ)`, is free: the thesis says outright it is the one `>_c` already uses ("comme précédemment"),
-  so it is `cCount`. One reading to record there: `cCount` counts *items* where the thesis counts
-  the elements of a set `𝒞_=`, so two syntactically equal equality constraints count twice here and
-  once there — the conservative direction, since a count that can only be larger is harder to lower,
-  and every rule that touches `𝒞_=` removes a named item. What is left of the measure is `ℓ` (secret
-  visibility), `nmatch`, `qadd` and `sar`; `sar = Σ_{X ∈ var*(Σ)} ar(X)` is the one that will have
-  to decide something, `ar` being read off the chronology here (see finding 85).
+  (`xStNorm`).
+
+  The **second**, `c(Σ)`, is free: the thesis says outright it is the one `>_c` already uses ("comme
+  précédemment"), so it is `cCount`. One reading to record there: `cCount` counts *items* where the
+  thesis counts the elements of a set `𝒞_=`, so two syntactically equal equality constraints count
+  twice here and once there — the conservative direction, since a count that can only be larger is
+  harder to lower, and every rule that touches `𝒞_=` removes a named item.
+
+  The **third**, `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, is the one that measures *progress in learning*.
+  It needed the secrets (`xSecrSet`: a closed `R`-reduced right-hand side of `R`, or a strict
+  subterm of the value of a rule of `Φ^𝒩` that no constraint below `M₀` already asks for and no
+  recipe below `M₀` derives), their finiteness, and the level of a term (`xLevel`, an `sInf` over
+  the levels it is visible at, unioned with `{k₀+1}` so the set is non-empty and the infimum a
+  genuine minimum, `k₀` being `nPars`). Two pieces were already in hand: `Φ^𝒩` as a set of facts
+  (`xFactsNorm`, from §4.3.4) and Definition 4.6's `⪯` (`XPrec`). One reading: a term is read as the
+  value *constant* at it, so `▷_{Φ^𝒩,𝒞}` applies unchanged — with `ι` a subsingleton, which §4.4
+  and §4.5 both work under, that is the thesis' statement verbatim.
+
+  The **fourth**, `nmatch(Σ)`, the pairs `(t, l')` with `t` the value of a rule of `Φ^𝒩`, `l'` a
+  strict subterm of a left-hand side of `R`, and `t` not an instance of `l'`. This is the one place
+  `R` has to be **finite**, through `st(R)` (`xStRules`) — §4.4 never needed it (finding 83), and
+  §4.1.2's tripartition says so. The non-instance condition is read at `STerm` equality, so a pair
+  whose sorts differ satisfies it for nothing, which is right.
+
+  The **fifth**, `nres(Σ) = card(var¹(Φ; 𝒞))`, reads over the same `measVals`, where `xValVars` is
+  broader — it takes in the normality conditions and the records too.
+
+  The **seventh**, `sar(Σ) = ∑_{X ∈ var*(Σ)} ar(X)`, needed `var*(Σ) = var(Φ; Ψ; 𝒞; 𝒩; 𝒴σ)`
+  (procedure.tex:6246), which is every item's variables except that a **first-order** record
+  contributes none, `𝒴σ` reading `σ` at the second-order variables only. Summing over all of
+  `var*(Σ)` rather than over its second-order variables comes to the same thing here: `ar` is
+  `dedLevel`, which is `0` at a variable no constraint introduces, so the first-order ones
+  contribute nothing on their own. This one turned out *not* to need the decision finding 85 flags
+  — that decision is about the subsumption order's arity-preserving renamings, not about `ar`.
+
+  What is left is the **sixth**, `qadd(Σ)`, the *directly addable* equations (procedure.tex:6159–6237):
+  three clauses, one per rule that records an equation. Clause (a), `Discard`'s, is immediate —
+  `∃ t, (M ▷ t) ∈ Φ ∧ N ▷_{Φ,𝒞} t`. Clauses (b) and (c) are `Context-2`'s and `Context-1`'s, and
+  they are the work: each asks for a proper decomposition of a rule of `R`, a substitution `μ` with
+  `supp(μ) ⊆ var(l) − {z̄}` and `var({l̄, ȳ}μ) ⊆ var(Σ)`, fresh `Z̄` of arity `k₀`, and the recipe
+  `M = D[M₁,…,Mₙ,N₁,…,N_p,Z₁…Z_q]` with `Mᵢ ▷ lᵢμ ∈ Φ` and `Nⱼ ▷_{Φ,𝒞} yⱼμ`. All the pieces are in
+  hand (`Decomp`, `Decomp.Proper`, `XRule`, `XDed`), but the conditions are a deliberate syntactic
+  **over-approximation** of what the `Context` rules actually require — chosen so that `Qadd(Σ)` is
+  finite — so they cannot be read off `XMainStep.context₁/₂`, whose twenty-five hypotheses carry
+  legality, coverage and freshness the definition does not ask for. Writing them out is the next
+  unit, and the thesis' finiteness lemma for `Qadd(Σ)` comes with it.
 * **Stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
