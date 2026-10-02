@@ -2704,10 +2704,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      (`exists_xDed_restricted`, which asks `XTotStratSys Γ`), and in the middle of a `Context-1`
      phase only `XTotStratBut Γ exc` holds. The replacement is `exists_xDed_restricted_ne` —
      already stated at `xFactsAway Λ k (some ⟨τ₀, M₀⟩)`, which is independent confirmation that
-     the away-frame is the right notion — with `exists_imitate_data` and `exists_project_data`
-     read at the sub-recipes of *that* derivation. Only once the dispatch takes the restricted
-     derivation can `tot` move out of `XPhaseOkBut` into `XPreData`, which is finding 76's second
-     bullet.
+     the away-frame is the right notion. Only once the dispatch takes the restricted derivation
+     can `tot` move out of `XPhaseOkBut` into `XPreData`, which is finding 76's second bullet.
+
+     The inversion that redesign consumes is now in place: `xDed_away_cases` reads the root of a
+     derivation over **any** frame, at a recipe `N` that merely *instantiates* to `σ(X)` rather
+     than being it — either the root reads a rule of that frame, or it applies a public symbol to
+     recipes derived over it, the arguments agreeing with the constraint's only *under the
+     assignment*, which is all `Imitate`'s premises read of them. Two things make the rewiring
+     from there smaller than it looks. Away-frame membership **carries** total stratification of
+     the recipe (`xFactsStrat` is by definition the totally stratified rules), so
+     `exists_project_data`'s `XTotStrat Γ M` comes from `xTotStrat_of_mem_xFactsStrat` and no
+     longer needs `XTotStratSys Γ` at all — which is exactly the hypothesis that could not be had;
+     and `XRule Γ M t` comes from `xRule_of_mem_xFactsStrat` the same way. What is left to check
+     is `exists_imitate_data`, which wants its sub-derivations instantiated
+     (`XDed (xFacts rc lv Γ) ((Ns i).subst rc) (Val.isubst lv (ts i))`) where the restricted one
+     gives them syntactic.
 
    What is **not** done, and is the next concrete step: the *dispatch* still reads a constraint's
    derivation over the whole frame (`xDed_ded_cases`, hence `exists_project_data` asking
