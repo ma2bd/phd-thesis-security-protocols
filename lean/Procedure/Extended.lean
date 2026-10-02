@@ -116,8 +116,11 @@ theorem exists_fresh_family [∀ τ : S.Srt, Infinite (α τ)] :
 
 /-- One line of an extended constraint system (Definition 4.1), in chronological order. -/
 inductive XItem (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
-  | /-- `wₖ ▷ t`: the frame publishes `t` under the parameter `w`. -/
-    pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) : XItem S α ι
+  | /-- `wₖ`: the frame publishes a **new parameter**, and nothing else. The rule `wₖ ▷ t` that
+    goes with it is an ordinary `know` item beside it — the thesis' `Discard` removes `M ▷ t` from
+    `Φ` while the parameter stays in `𝒲`, and here the two live in one list, so they have to be two
+    items for the rule to be removable without renumbering every later arity (finding 72). -/
+    pub {τ : S.Srt} (w : α τ) : XItem S α ι
   | /-- `X ▷? t`: the attacker must build `t`, by a recipe of arity the number of `pub` items
     before this one. -/
     ded {τ : S.Srt} (X : α τ) (t : Val S α ι τ) : XItem S α ι
@@ -144,7 +147,7 @@ namespace XItem
 
 /-- The parameter an item publishes, if any. -/
 def par : XItem S α ι → Option (Sigma α)
-  | .pub (τ := τ) w _ => some ⟨τ, w⟩
+  | .pub (τ := τ) w => some ⟨τ, w⟩
   | _ => none
 
 /-- The second-order variable an item introduces, if any. -/
@@ -155,7 +158,7 @@ def dedVar : XItem S α ι → Option (Sigma α)
 /-- The variable an item binds: a parameter, a second-order variable, or a resolved variable.
 Well-formed systems bind each variable once. -/
 def bound : XItem S α ι → Option (Sigma α)
-  | .pub (τ := τ) w _ => some ⟨τ, w⟩
+  | .pub (τ := τ) w => some ⟨τ, w⟩
   | .ded (τ := τ) X _ => some ⟨τ, X⟩
   | .solFo (τ := τ) x _ => some ⟨τ, x⟩
   | .solSo (τ := τ) X _ => some ⟨τ, X⟩
@@ -174,7 +177,6 @@ def covered : XItem S α ι → Set (Sigma α)
 /-- The first-order variables of an item's *environment rule*, if it is one. The stratification
 invariant of §4.3 constrains exactly these. -/
 def ruleVars : XItem S α ι → Set (Sigma α)
-  | .pub _ t => Val.vars t
   | .know _ t => Val.vars t
   | _ => ∅
 
@@ -187,7 +189,7 @@ def recipeVars : XItem S α ι → Set (Sigma α)
 
 /-- The first-order variables an item's values mention. -/
 def valVars : XItem S α ι → Set (Sigma α)
-  | .pub _ t => Val.vars t
+  | .pub _ => ∅
   | .ded _ t => Val.vars t
   | .eq u v => Val.vars u ∪ Val.vars v
   | .neq u v => Val.vars u ∪ Val.vars v
@@ -259,8 +261,9 @@ theorem mem_xVars_of_mem_recipeVars [DecidableEq (Sigma α)] {Γ : XSystem S α 
 theorem XItem.mem_intro_of_bound {it : XItem S α ι} {p : Sigma α} (h : it.bound = some p) :
     p ∈ it.intro := by cases it <;> simp_all [XItem.intro, XItem.bound]
 
-@[simp] theorem XItem.intro_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
-    (XItem.pub w t).intro = {(⟨τ, w⟩ : Sigma α)} := by ext p; simp [XItem.intro, XItem.bound]
+@[simp] theorem XItem.intro_pub {τ : S.Srt} (w : α τ) :
+    (XItem.pub w : XItem S α ι).intro = {(⟨τ, w⟩ : Sigma α)} := by
+  ext p; simp [XItem.intro, XItem.bound]
 
 @[simp] theorem XItem.intro_ded {τ : S.Srt} (X : α τ) (t : Val S α ι τ) :
     (XItem.ded X t).intro = {(⟨τ, X⟩ : Sigma α)} := by ext p; simp [XItem.intro, XItem.bound]
@@ -335,7 +338,7 @@ theorem XItem.valVars_finite [DecidableEq (Sigma α)] [Finite ι] (it : XItem S 
   have hval : ∀ {τ : S.Srt} (t : Val S α ι τ), (Val.vars t).Finite := fun t =>
     Set.finite_iUnion fun i => (t i).varFinset.finite_toSet
   cases it with
-  | pub w t => exact hval t
+  | pub w => exact Set.finite_empty
   | ded X t => exact hval t
   | eq u v => exact (hval u).union (hval v)
   | neq u v => exact (hval u).union (hval v)
@@ -470,7 +473,6 @@ the relation `▷_{Φ,𝒞}`, which also uses the constraints, is `XItem.factC` 
 side conditions of the rules. -/
 def XItem.fact (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     XItem S α ι → Option (XFact S α ι)
-  | .pub (τ := τ) w t => some ⟨τ, .var w, Val.isubst lv t⟩
   | .know (τ := τ) M t => some ⟨τ, M.subst rc, Val.isubst lv t⟩
   | _ => none
 
@@ -571,9 +573,9 @@ section Reads
 variable [Kinds S] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
   {Γ : XSystem S α ι}
 
-/-- A `pub` item offers its value under its own parameter. -/
-theorem xDed_pub {τ : S.Srt} {w : α τ} {t : Val S α ι τ} (hmem : XItem.pub w t ∈ Γ) :
-    XDed (xFacts rc lv Γ) (.var w) (Val.isubst lv t) :=
+/-- A `know` item offers its value under its own recipe. -/
+theorem xDed_know {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (hmem : XItem.know M t ∈ Γ) :
+    XDed (xFacts rc lv Γ) (M.subst rc) (Val.isubst lv t) :=
   .fact (List.mem_map.mpr ⟨_, hmem, rfl⟩)
 
 /-- **A deduction reads only the facts whose recipe its own recipe contains.** A recipe names the
@@ -723,7 +725,7 @@ extension of `σ` to `=_E`, and drop the normalisation conditions. `Γ` is the w
 item, which is what fixes the arity of its second-order variable. -/
 def XItemOk (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ pre : XSystem S α ι) : XItem S α ι → Prop
-  | .pub _ _ => True
+  | .pub _ => True
   | .ded X t =>
       XRecipe pre (rc _ X) ∧
         (match weak with
@@ -1017,7 +1019,7 @@ theorem oneSubst_of_ne [DecidableEq (Sigma α)] {τ₀ τ : S.Srt} (x : α τ₀
 
 /-- `Σμ` for a first-order `μ`: the values are substituted, the recipes untouched. -/
 def XItem.substFo (μ : Subst S α α) : XItem S α ι → XItem S α ι
-  | .pub w t => .pub w (Val.isubst (diag μ) t)
+  | .pub w => .pub w
   | .ded X t => .ded X (Val.isubst (diag μ) t)
   | .eq u v => .eq (Val.isubst (diag μ) u) (Val.isubst (diag μ) v)
   | .neq u v => .neq (Val.isubst (diag μ) u) (Val.isubst (diag μ) v)
@@ -1129,8 +1131,9 @@ end Subst
   rw [show (it :: Γ : XSystem S α ι) = [it] ++ Γ from rfl, xCovered_append, xCovered_singleton]
 
 
-@[simp] theorem xPars_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) :
-    xPars [XItem.pub w t] = {(⟨τ, w⟩ : Sigma α)} := by ext p; simp [xPars, XItem.par]
+@[simp] theorem xPars_pub {τ : S.Srt} (w : α τ) :
+    xPars [(XItem.pub w : XItem S α ι)] = {(⟨τ, w⟩ : Sigma α)} := by
+  ext p; simp [xPars, XItem.par]
 
 @[simp] theorem xPars_ded {τ : S.Srt} (X : α τ) (t : Val S α ι τ) :
     xPars [XItem.ded X t] = ∅ := by ext p; simp [xPars, XItem.par]
@@ -1478,7 +1481,7 @@ variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- `(M ▷ t) ∈ Φ`: an environment rule of the system, from the frame or derived. -/
 def XRule (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
-  (∃ w : α τ, M = .var w ∧ XItem.pub w t ∈ Γ) ∨ XItem.know M t ∈ Γ
+  XItem.know M t ∈ Γ
 
 /-- Three of the pre-resolution rules of Table 4.1. -/
 inductive XStep : XSystem S α ι → Option (XSystem S α ι) → Prop
@@ -1795,27 +1798,12 @@ theorem project_sound {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {
   -- the rule's fact, in the original system
   have hfact : (⟨τ, M.subst rc, Val.isubst lv' t⟩ : XFact S α ι)
       ∈ xFacts rc lv' (Γ₁ ++ XItem.ded X v :: Γ₂) := by
-    rcases hrule with ⟨w, rfl, hw⟩ | hk
-    · refine List.mem_map.mpr ⟨XItem.pub w t, ?_, ?_⟩
-      · rcases List.mem_append.mp hw with h1 | h1
-        · exact List.mem_append.mpr (Or.inl h1)
-        · rcases List.mem_cons.mp h1 with h2 | h2
-          · exact absurd h2 (by simp)
-          · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
-      · have hw' : (⟨τ, w⟩ : Sigma α) ∈ xPars (Γ₁ ++ XItem.ded X v :: Γ₂) := by
-          refine List.mem_map.mpr ⟨XItem.pub w t, ?_, rfl⟩
-          rcases List.mem_append.mp hw with h1 | h1
-          · exact List.mem_append.mpr (Or.inl h1)
-          · rcases List.mem_cons.mp h1 with h2 | h2
-            · exact absurd h2 (by simp)
-            · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
-        rw [XItem.fact, Term.subst_var, hrc ⟨τ, w⟩ hw']
-    · refine List.mem_map.mpr ⟨XItem.know M t, ?_, rfl⟩
-      rcases List.mem_append.mp hk with h1 | h1
-      · exact List.mem_append.mpr (Or.inl h1)
-      · rcases List.mem_cons.mp h1 with h2 | h2
-        · exact absurd h2 (by simp)
-        · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
+    refine List.mem_map.mpr ⟨XItem.know M t, ?_, rfl⟩
+    rcases List.mem_append.mp hrule with h1 | h1
+    · exact List.mem_append.mpr (Or.inl h1)
+    · rcases List.mem_cons.mp h1 with h2 | h2
+      · exact absurd h2 (by simp)
+      · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
   -- rebuild the run
   rw [XSatBy, XRunsFrom_append, XRunsFrom_cons] at h₀
   obtain ⟨hΓ₁, -, htail⟩ := h₀
@@ -2012,81 +2000,148 @@ stratification condition `XSysWF`, which is the point of the encoding. -/
 
 section OfCSystem
 
-/-- Chapter 3's items as extended ones. A constraint `X ▷? x` keeps chapter 3's reading, where the
-second-order variable is named by the variable it deduces. -/
-def ofItem : Item S α ι → XItem S α ι
-  | .pub w t => .pub w t
-  | .ded x => .ded x (fun _ => .var x)
-  | .eq u v => .eq u v
-  | .neq u v => .neq u v
+/-- Chapter 3's items as extended ones. A `pub` item becomes **two**: the parameter it declares,
+which is what the arities count, and the rule it offers, which is an ordinary `know` item like any
+rule the procedure derives — so that `Discard` can reach it (finding 72).
+
+A constraint `X ▷? x` keeps chapter 3's reading, where the second-order variable is named by the
+variable it deduces. -/
+def ofItem : Item S α ι → List (XItem S α ι)
+  | .pub (τ := τ) w t => [.pub w, .know (Term.var w : Term S α τ) t]
+  | .ded x => [.ded x (fun _ => .var x)]
+  | .eq u v => [.eq u v]
+  | .neq u v => [.neq u v]
 
 /-- An intruder constraint system as an extended one. -/
-def ofCSystem (Γ : CSystem S α ι) : XSystem S α ι := Γ.map ofItem
+def ofCSystem (Γ : CSystem S α ι) : XSystem S α ι := Γ.flatMap ofItem
 
-@[simp] theorem XItem.par_ofItem (it : Item S α ι) : (ofItem it).par = it.par := by
-  cases it <;> rfl
+@[simp] theorem ofCSystem_nil : ofCSystem ([] : CSystem S α ι) = [] := rfl
 
-@[simp] theorem XItem.bound_ofItem (it : Item S α ι) : (ofItem it).bound = it.bound := by
-  cases it <;> rfl
+@[simp] theorem ofCSystem_cons (it : Item S α ι) (Γ : CSystem S α ι) :
+    ofCSystem (it :: Γ) = ofItem it ++ ofCSystem Γ := rfl
+
+@[simp] theorem ofCSystem_append (Γ Δ : CSystem S α ι) :
+    ofCSystem (Γ ++ Δ) = ofCSystem Γ ++ ofCSystem Δ := List.flatMap_append ..
+
+@[simp] theorem ofCSystem_singleton (it : Item S α ι) : ofCSystem [it] = ofItem it := by
+  simp [ofCSystem]
+
+/-! ### The selectors read the same on both sides
+
+The `know` item an embedded `pub` carries declares nothing, so each selector sees exactly what it
+saw of the one chapter-3 item it came from. -/
+
+@[simp] theorem xPars_ofItem (it : Item S α ι) : xPars (ofItem it) = {p | it.par = some p} := by
+  cases it <;> ext p <;> simp [ofItem, xPars, XItem.par, Item.par]
+
+@[simp] theorem xDed_ofItem (it : Item S α ι) : xDed (ofItem it) = {p | it.dedVar = some p} := by
+  cases it <;> ext p <;> simp [ofItem, xDed, XItem.dedVar, Item.dedVar]
+
+@[simp] theorem xBound_ofItem (it : Item S α ι) :
+    xBound (ofItem it) = {p | it.bound = some p} := by
+  cases it <;> ext p <;> simp [ofItem, xBound, XItem.bound, Item.bound]
+
+@[simp] theorem xIntro_ofItem (it : Item S α ι) :
+    xIntro (ofItem it) = {p | it.bound = some p} := by
+  cases it <;> ext p <;> simp [ofItem, xIntro, XItem.intro, XItem.bound, Item.bound]
 
 @[simp] theorem xPars_ofCSystem (Γ : CSystem S α ι) : xPars (ofCSystem Γ) = csPars Γ := by
-  ext p
-  simp only [xPars, csPars, ofCSystem, List.map_map, Function.comp_def, XItem.par_ofItem]
-
-@[simp] theorem XItem.dedVar_ofItem (it : Item S α ι) : (ofItem it).dedVar = it.dedVar := by
-  cases it <;> rfl
-
-theorem XItem.intro_ofItem (it : Item S α ι) :
-    (ofItem (ι := ι) it).intro = {p | (ofItem (ι := ι) it).bound = some p} := by
-  cases it <;> rfl
-
-theorem xIntro_ofCSystem (Γ : CSystem S α ι) : xIntro (ofCSystem Γ) = xBound (ofCSystem Γ) := by
-  refine Set.Subset.antisymm ?_ (xBound_subset_xIntro _)
-  intro p hp
-  obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
-  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-  rw [XItem.intro_ofItem] at hp'
-  exact List.mem_map.mpr ⟨ofItem jt, hit, hp'⟩
+  induction Γ with
+  | nil => simp [xPars, csPars]
+  | cons it Δ ih =>
+    rw [ofCSystem_cons, xPars_append, ih, xPars_ofItem]
+    ext p
+    simp [csPars, eq_comm]
 
 @[simp] theorem xDed_ofCSystem (Γ : CSystem S α ι) : xDed (ofCSystem Γ) = csDed Γ := by
-  ext p
-  simp only [xDed, csDed, ofCSystem, List.map_map, Function.comp_def, XItem.dedVar_ofItem]
+  induction Γ with
+  | nil => simp [xDed, csDed]
+  | cons it Δ ih =>
+    rw [ofCSystem_cons, xDed_append, ih, xDed_ofItem]
+    ext p
+    simp [csDed, eq_comm]
 
 @[simp] theorem xBound_ofCSystem (Γ : CSystem S α ι) : xBound (ofCSystem Γ) = csBound Γ := by
-  ext p
-  simp only [xBound, csBound, ofCSystem, List.map_map, Function.comp_def, XItem.bound_ofItem]
+  induction Γ with
+  | nil => simp [xBound, csBound]
+  | cons it Δ ih =>
+    rw [ofCSystem_cons, xBound_append, ih, xBound_ofItem]
+    ext p
+    simp [csBound, eq_comm]
+
+theorem xIntro_ofCSystem (Γ : CSystem S α ι) : xIntro (ofCSystem Γ) = xBound (ofCSystem Γ) := by
+  induction Γ with
+  | nil => simp [xIntro, xBound]
+  | cons it Δ ih =>
+    rw [ofCSystem_cons, xIntro_append, xBound_append, ih, xIntro_ofItem, xBound_ofItem]
 
 section Covered
 
 variable [DecidableEq (Sigma α)] [Nonempty ι]
 
-/-- The variables a chapter 3 constraint covers are the one it asks a recipe for. -/
-theorem mem_covered_ofItem {it : Item S α ι} {p : Sigma α} :
-    p ∈ (ofItem it).covered ↔ it.dedVar = some p := by
+/-- The variable a chapter 3 constraint covers is the one it asks a recipe for. -/
+@[simp] theorem xCovered_ofItem (it : Item S α ι) :
+    xCovered (ofItem it) = {p | it.dedVar = some p} := by
   cases it with
   | ded x =>
-    simp only [ofItem, XItem.covered, Val.vars, Item.dedVar, Set.mem_iUnion, Term.varFinset_var,
-      Finset.coe_singleton, Set.mem_singleton_iff, exists_const, Option.some.injEq]
+    ext p
+    simp only [ofItem, xCovered, XItem.covered, Val.vars, Item.dedVar, Set.mem_iUnion,
+      Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff, exists_const,
+      Option.some.injEq, List.mem_singleton, Set.iUnion_iUnion_eq_left]
     exact ⟨fun h => h.symm, fun h => h.symm⟩
-  | _ => simp [ofItem, XItem.covered, Item.dedVar]
+  | _ => ext p; simp [ofItem, xCovered, XItem.covered, Item.dedVar]
 
 @[simp] theorem xCovered_ofCSystem (Γ : CSystem S α ι) : xCovered (ofCSystem Γ) = csDed Γ := by
-  ext p
-  constructor
-  · intro hp
-    obtain ⟨it, hit, hcov⟩ := Set.mem_iUnion₂.mp hp
-    obtain ⟨it', hit', rfl⟩ := List.mem_map.mp hit
-    exact List.mem_map.mpr ⟨it', hit', mem_covered_ofItem.mp hcov⟩
-  · intro hp
-    obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
-    exact Set.mem_iUnion₂.mpr
-      ⟨ofItem it, List.mem_map.mpr ⟨it, hit, rfl⟩, mem_covered_ofItem.mpr hdv⟩
+  induction Γ with
+  | nil => simp [xCovered, csDed]
+  | cons it Δ ih =>
+    rw [ofCSystem_cons, xCovered_append, ih, xCovered_ofItem]
+    ext p
+    simp [csDed, eq_comm]
 
 end Covered
 
 section WF
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **One chapter-3 item appended, well-formedly.** For a `pub` the two items go on in order: the
+parameter, which declares a variable and offers no rule, and then the rule, whose recipe is that
+very parameter — legal because the parameter has just been published — and whose values chapter 3's
+regularity already placed. -/
+theorem xSysWF_append_ofItem {Γ : XSystem S α ι} {it : Item S α ι} (h : XSysWF Γ)
+    (hb : ∀ p, it.bound = some p → p ∉ xIntro Γ)
+    (hv : Item.varSet it ⊆ xCovered Γ) : XSysWF (Γ ++ ofItem it) := by
+  cases it with
+  | pub w t =>
+    have h₁ : XSysWF (Γ ++ [(XItem.pub w : XItem S α ι)]) :=
+      .snoc h (fun p hp => hb p (by simpa [Item.bound, eq_comm] using hp))
+        (by simp [XItem.ruleVars]) trivial
+    have hgoal : Γ ++ ofItem (Item.pub w t) =
+        (Γ ++ [(XItem.pub w : XItem S α ι)]) ++ [XItem.know (Term.var w) t] := by
+      simp [ofItem]
+    rw [hgoal]
+    refine .snoc h₁ (by simp [XItem.intro, XItem.bound]) ?_ ⟨pubTerm_var _, ?_⟩
+    · rw [xCovered_append]
+      exact (hv.trans Set.subset_union_left : Item.varSet (Item.pub w t) ⊆ _)
+    · simp only [Term.varFinset_var, Finset.coe_singleton, Set.singleton_subset_iff]
+      exact Or.inl (by simp)
+  | ded x =>
+    have hgoal : Γ ++ ofItem (Item.ded x) =
+        Γ ++ [XItem.ded x (fun _ => (Term.var x : Term S α _))] := by simp [ofItem]
+    rw [hgoal]
+    exact .snoc h (fun p hp => hb p (by simpa [Item.bound, eq_comm] using hp))
+      (by simp [XItem.ruleVars]) trivial
+  | eq u v =>
+    have hgoal : Γ ++ ofItem (Item.eq u v) = Γ ++ [XItem.eq u v] := by simp [ofItem]
+    rw [hgoal]
+    exact .snoc h (by simp [XItem.intro, XItem.bound]) (by simp [XItem.ruleVars]) trivial
+  | neq u v =>
+    have hgoal : Γ ++ ofItem (Item.neq u v) = Γ ++ [XItem.neq u v] := by simp [ofItem]
+    rw [hgoal]
+    exact .snoc h (by simp [XItem.intro, XItem.bound]) (by simp [XItem.ruleVars]) trivial
+
+variable [Nonempty ι]
 
 /-- **Chapter 3's regularity is chapter 4's stratification.** -/
 theorem xSysWF_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XSysWF (ofCSystem Γ) := by
@@ -2094,17 +2149,12 @@ theorem xSysWF_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XSysWF (ofCSyst
   | nil => exact .nil
   | append_singleton Δ it ih =>
     obtain ⟨hwf, hb, hv⟩ := h.snoc_inv
-    have hmap : ofCSystem (Δ ++ [it]) = ofCSystem Δ ++ [ofItem it] := by simp [ofCSystem]
-    rw [hmap]
-    refine .snoc (ih hwf) (fun p hp => ?_) ?_ ?_
-    · rw [XItem.intro_ofItem] at hp
-      rw [XItem.bound_ofItem] at hp
-      rw [xIntro_ofCSystem, xBound_ofCSystem]
+    rw [ofCSystem_append, ofCSystem_singleton]
+    refine xSysWF_append_ofItem (ih hwf) (fun p hp => ?_) ?_
+    · rw [xIntro_ofCSystem, xBound_ofCSystem]
       exact hb p hp
     · rw [xCovered_ofCSystem]
-      refine subset_trans ?_ hv
-      cases it <;> simp [ofItem, XItem.ruleVars, Item.varSet]
-    · cases it <;> trivial
+      exact hv
 
 end WF
 

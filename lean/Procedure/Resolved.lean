@@ -452,7 +452,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 
 /-- A symbol occurs in an item. -/
 def XItem.OccursOp (f : S.Op) : XItem S α ι → Prop
-  | .pub _ t => ∃ i, Occurs f (t i)
+  | .pub _ => False
   | .ded _ t => ∃ i, Occurs f (t i)
   | .eq u v => (∃ i, Occurs f (u i)) ∨ ∃ i, Occurs f (v i)
   | .neq u v => (∃ i, Occurs f (u i)) ∨ ∃ i, Occurs f (v i)
@@ -667,7 +667,7 @@ theorem xSatBy_canonFrom
   have hit : it ∈ Θ ++ it :: Θ' := List.mem_append_right _ (List.mem_cons_self ..)
   have hΘ : Θ ⊆ Θ ++ it :: Θ' := fun _ h => List.mem_append_left _ h
   cases it with
-  | pub w t => trivial
+  | pub w => trivial
   | know M t => trivial
   | eqn Zs M N => trivial
   | eq u v => exact absurd (trivial : XItem.IsEq (XItem.eq u v)) (hres.noEq _ hit)

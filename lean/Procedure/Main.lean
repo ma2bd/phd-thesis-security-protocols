@@ -196,8 +196,7 @@ def XFactsEqv (E : Rules S α) (F F' : Set (XFact S α ι)) : Prop :=
 been applied — which is all the replacement of `Narrowing` achieves. -/
 inductive XItem.EqvVals (E : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     XItem S α ι → XItem S α ι → Prop
-  | pub {τ : S.Srt} (w : α τ) {t t' : Val S α ι τ}
-      (h : Val.Eqv E (Val.isubst lv t) (Val.isubst lv t')) : EqvVals E lv (.pub w t) (.pub w t')
+  | pub {τ : S.Srt} (w : α τ) : EqvVals E lv (.pub w) (.pub w)
   | ded {τ : S.Srt} (X : α τ) {t t' : Val S α ι τ}
       (h : Val.Eqv E (Val.isubst lv t) (Val.isubst lv t')) : EqvVals E lv (.ded X t) (.ded X t')
   | eq {τ : S.Srt} {u u' v v' : Val S α ι τ}
@@ -224,7 +223,7 @@ inductive XItem.EqvVals (E : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S �
 theorem XItem.EqvVals.symm {it it' : XItem S α ι} (h : XItem.EqvVals E lv it it') :
     XItem.EqvVals E lv it' it := by
   cases h with
-  | pub w h => exact .pub w h.symm
+  | pub w => exact .pub w
   | ded X h => exact .ded X h.symm
   | eq hu hv => exact .eq hu.symm hv.symm
   | neq hu hv => exact .neq hu.symm hv.symm
@@ -249,10 +248,7 @@ theorem XItem.EqvVals.fact_eqv {it it' : XItem S α ι} (h : XItem.EqvVals E lv 
     {p : XFact S α ι} (hp : XItem.fact rc lv it = some p) :
     ∃ u', XItem.fact rc lv it' = some ⟨p.1, p.2.1, u'⟩ ∧ Val.Eqv E p.2.2 u' := by
   cases h with
-  | pub w h =>
-    rw [XItem.fact] at hp
-    cases Option.some.inj hp
-    exact ⟨_, rfl, h⟩
+  | pub w => exact absurd hp (by simp [XItem.fact])
   | know M h =>
     rw [XItem.fact] at hp
     cases Option.some.inj hp
@@ -344,11 +340,7 @@ theorem xFactsEqv_of_eqv (h : ∀ (τ : S.Srt) (x : α τ), Val.Eqv E (lv τ x) 
   intro p hp
   obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hp
   cases it with
-  | pub w t =>
-    rw [XItem.fact] at hfact
-    cases Option.some.inj hfact
-    exact ⟨Val.isubst lv' t, List.mem_map.mpr ⟨XItem.pub w t, hit, rfl⟩,
-      Val.eqv_isubst fun q _ => h q.1 q.2⟩
+  | pub w => exact absurd hfact (by simp [XItem.fact])
   | know M t =>
     rw [XItem.fact] at hfact
     cases Option.some.inj hfact
@@ -461,8 +453,7 @@ theorem exists_mem_of_forall₂_right {β γ : Type*} {R : β → γ → Prop} :
 the equations of `Ψ`, the normalisation conditions of `𝒩` and the records of `σ` are left
 alone. -/
 inductive XItem.Narrows (ρ : ElemRepl S α) : XItem S α ι → XItem S α ι → Prop
-  | pub {τ : S.Srt} (w : α τ) {t t' : Val S α ι τ} (h : ∀ i, SynReplaces ρ (t i) (t' i)) :
-      Narrows ρ (.pub w t) (.pub w t')
+  | pub {τ : S.Srt} (w : α τ) : Narrows ρ (.pub w) (.pub w)
   | ded {τ : S.Srt} (X : α τ) {t t' : Val S α ι τ} (h : ∀ i, SynReplaces ρ (t i) (t' i)) :
       Narrows ρ (.ded X t) (.ded X t')
   | eq {τ : S.Srt} {u u' v v' : Val S α ι τ} (hu : ∀ i, SynReplaces ρ (u i) (u' i))
@@ -483,7 +474,7 @@ theorem XItem.Narrows.eqvVals
     {it it' : XItem S α ι} (h : XItem.Narrows ρ it it') : XItem.EqvVals E lv it it' := by
   have hsound : ∀ p ∈ (∅ : Rules S α), Conv E p.lhs p.rhs := by simp
   cases h with
-  | pub w h => exact .pub w (eqv_of_replaces hsound hkey h)
+  | pub w => exact .pub w
   | ded X h => exact .ded X (eqv_of_replaces hsound hkey h)
   | eq hu hv => exact .eq (eqv_of_replaces hsound hkey hu) (eqv_of_replaces hsound hkey hv)
   | neq hu hv => exact .neq (eqv_of_replaces hsound hkey hu) (eqv_of_replaces hsound hkey hv)
@@ -912,17 +903,12 @@ theorem context₂_sound {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Te
 recipe the step reuses is the fact's own recipe. -/
 theorem context_fact_of_mem_ls {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
     {d : Decomp l} {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
-    (hrc : RcOk rc (Γ₁ ++ Γ₂))
+    (_hrc : RcOk rc (Γ₁ ++ Γ₂))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
     (⟨q.1, (rcp q.1 q.2).subst rc, Val.isubst lv (tv q.1 q.2)⟩ : XFact S α ι)
       ∈ xFacts rc lv (Γ₁ ++ Γ₂) := by
-  rcases hrules q hq with ⟨w, hw, hmem⟩ | hmem
-  · have hpar : (⟨q.1, w⟩ : Sigma α) ∈ xPars (Γ₁ ++ Γ₂) :=
-      List.mem_map.mpr ⟨XItem.pub w (tv q.1 q.2), hmem, rfl⟩
-    refine List.mem_map.mpr ⟨XItem.pub w (tv q.1 q.2), hmem, ?_⟩
-    rw [XItem.fact, hw, Term.subst_var, hrc _ hpar]
-  · exact List.mem_map.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hmem, rfl⟩
+  exact List.mem_map.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq, rfl⟩
 
 /-- **The fresh constraints of a `Context-1` step are met without the rule that step derives.** The
 recipe the rule offers is the decomposition's context instantiated, so it is strictly larger than

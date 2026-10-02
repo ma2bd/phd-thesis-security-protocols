@@ -39,7 +39,7 @@ theorem Val.mem_varsFinset {τ : S.Srt} {t : Val S α ι τ} {p : Sigma α} (h :
 
 /-- The variables an item mentions. -/
 def XItem.varsFinset : XItem S α ι → Finset (Sigma α)
-  | .pub (τ := τ) w t => insert ⟨τ, w⟩ (Val.varsFinset t)
+  | .pub (τ := τ) w => {⟨τ, w⟩}
   | .ded (τ := τ) X t => insert ⟨τ, X⟩ (Val.varsFinset t)
   | .eq u v => Val.varsFinset u ∪ Val.varsFinset v
   | .neq u v => Val.varsFinset u ∪ Val.varsFinset v
@@ -69,7 +69,7 @@ theorem mem_xVarFinset_of_valVars {Γ : XSystem S α ι} {p : Sigma α} (hp : p 
   obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
   refine mem_xVarFinset hit ?_
   cases it with
-  | pub w t => exact Finset.mem_insert_of_mem (Val.mem_varsFinset hp')
+  | pub w => exact absurd hp' (by simp [XItem.valVars])
   | ded X t => exact Finset.mem_insert_of_mem (Val.mem_varsFinset hp')
   | eq u v =>
     rcases hp' with h | h
@@ -103,7 +103,7 @@ theorem Val.mem_opsFinset {τ : S.Srt} {t : Val S α ι τ} {f : S.Op} (i : ι)
 
 /-- The symbols an item mentions. -/
 def XItem.opsFinset : XItem S α ι → Finset S.Op
-  | .pub _ t => Val.opsFinset t
+  | .pub _ => ∅
   | .ded _ t => Val.opsFinset t
   | .eq u v => Val.opsFinset u ∪ Val.opsFinset v
   | .neq u v => Val.opsFinset u ∪ Val.opsFinset v
@@ -133,9 +133,7 @@ theorem mem_xOpFinset_of_occursOp {Γ : XSystem S α ι} {f : S.Op} (h : xOccurs
   obtain ⟨it, hit, hocc⟩ := h
   refine mem_xOpFinset hit ?_
   cases it with
-  | pub w t =>
-    obtain ⟨i, hi⟩ := hocc
-    exact Val.mem_opsFinset i hi
+  | pub w => exact absurd hocc (by simp [XItem.OccursOp])
   | ded X t =>
     obtain ⟨i, hi⟩ := hocc
     exact Val.mem_opsFinset i hi
@@ -168,7 +166,7 @@ end Symbols
 
 /-- The variables an item's values mention, as a finite set. -/
 def XItem.valVarsFinset [DecidableEq (Sigma α)] [Fintype ι] : XItem S α ι → Finset (Sigma α)
-  | .pub _ t => Val.varsFinset t
+  | .pub _ => ∅
   | .ded _ t => Val.varsFinset t
   | .eq u v => Val.varsFinset u ∪ Val.varsFinset v
   | .neq u v => Val.varsFinset u ∪ Val.varsFinset v
@@ -207,6 +205,7 @@ theorem XItem.mem_valVarsFinset_iff {it : XItem S α ι} {p : Sigma α} :
         Or.inr (by simpa [Val.varsFinset, Val.vars] using h)]
     · rintro (h | h)
       exacts [Or.inl (Val.mem_varsFinset h), Or.inr (Val.mem_varsFinset h)]
+  | pub w => simp [XItem.valVarsFinset, XItem.valVars]
   | _ =>
     simp only [XItem.valVarsFinset, XItem.valVars]
     exact ⟨fun h => by simpa [Val.varsFinset, Val.vars] using h, Val.mem_varsFinset⟩

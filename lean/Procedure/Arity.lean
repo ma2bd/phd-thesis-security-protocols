@@ -34,8 +34,8 @@ def nPars (Γ : XSystem S α ι) : ℕ := (Γ.filter fun it => (XItem.par it).is
     (Γ : XSystem S α ι) : nPars (it :: Γ) = nPars Γ := by
   simp [nPars, h]
 
-@[simp] theorem nPars_cons_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) (Γ : XSystem S α ι) :
-    nPars (XItem.pub w t :: Γ) = nPars Γ + 1 := by
+@[simp] theorem nPars_cons_pub {τ : S.Srt} (w : α τ) (Γ : XSystem S α ι) :
+    nPars (XItem.pub w :: Γ) = nPars Γ + 1 := by
   simp [nPars, XItem.par]
 
 @[simp] theorem nPars_append (Γ Δ : XSystem S α ι) : nPars (Γ ++ Δ) = nPars Γ + nPars Δ := by
@@ -84,14 +84,14 @@ theorem parLevel?_cons_of_par_none {it : XItem S α ι} (h : XItem.par it = none
     (Γ : XSystem S α ι) (p : Sigma α) : parLevel? (it :: Γ) p = parLevel? Γ p := by
   rw [parLevel?, h]
 
-theorem parLevel?_cons_pub_self {τ : S.Srt} (w : α τ) (t : Val S α ι τ) (Γ : XSystem S α ι) :
-    parLevel? (XItem.pub w t :: Γ) (⟨τ, w⟩ : Sigma α) = some 1 := by
+theorem parLevel?_cons_pub_self {τ : S.Srt} (w : α τ) (Γ : XSystem S α ι) :
+    parLevel? (XItem.pub w :: Γ) (⟨τ, w⟩ : Sigma α) = some 1 := by
   rw [parLevel?, XItem.par]
   simp
 
-theorem parLevel?_cons_pub_of_ne {τ : S.Srt} {w : α τ} {t : Val S α ι τ} {p : Sigma α}
+theorem parLevel?_cons_pub_of_ne {τ : S.Srt} {w : α τ} {p : Sigma α}
     (h : (⟨τ, w⟩ : Sigma α) ≠ p) (Γ : XSystem S α ι) :
-    parLevel? (XItem.pub w t :: Γ) p = (parLevel? Γ p).map (· + 1) := by
+    parLevel? (XItem.pub w :: Γ) p = (parLevel? Γ p).map (· + 1) := by
   rw [parLevel?, XItem.par]
   simp [h]
 
@@ -105,9 +105,9 @@ theorem dedLevel?_cons_of_none {it : XItem S α ι} {p : Sigma α} (hd : XItem.d
   rw [dedLevel?]
   simp [hd, hp]
 
-theorem dedLevel?_cons_pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) {p : Sigma α}
+theorem dedLevel?_cons_pub {τ : S.Srt} (w : α τ) {p : Sigma α}
     (Γ : XSystem S α ι) :
-    dedLevel? (XItem.pub w t :: Γ) p = (dedLevel? Γ p).map (· + 1) := by
+    dedLevel? (XItem.pub w :: Γ) p = (dedLevel? Γ p).map (· + 1) := by
   rw [dedLevel?]
   simp [XItem.dedVar, XItem.par]
 
@@ -199,7 +199,7 @@ theorem parLevel?_pos : ∀ (Γ : XSystem S α ι) (p : Sigma α) (k : ℕ),
       exact parLevel?_pos rest p k h
     | some q =>
       cases it with
-      | pub w t =>
+      | pub w =>
         rw [XItem.par, Option.some.injEq] at hpar
         subst hpar
         by_cases hq : (⟨_, w⟩ : Sigma α) = p
@@ -229,20 +229,20 @@ theorem parLevel_cons_of_par_none {it : XItem S α ι} (h : XItem.par it = none)
     (Γ : XSystem S α ι) (p : Sigma α) : parLevel (it :: Γ) p = parLevel Γ p := by
   rw [parLevel, parLevel?_cons_of_par_none h, parLevel]
 
-@[simp] theorem parLevel_cons_pub_self {τ : S.Srt} (w : α τ) (t : Val S α ι τ)
-    (Γ : XSystem S α ι) : parLevel (XItem.pub w t :: Γ) (⟨τ, w⟩ : Sigma α) = 1 := by
+@[simp] theorem parLevel_cons_pub_self {τ : S.Srt} (w : α τ)
+    (Γ : XSystem S α ι) : parLevel (XItem.pub w :: Γ) (⟨τ, w⟩ : Sigma α) = 1 := by
   rw [parLevel, parLevel?_cons_pub_self]
   rfl
 
-theorem parLevel_cons_pub_of_ne_none {τ : S.Srt} {w : α τ} {t : Val S α ι τ} {p : Sigma α}
+theorem parLevel_cons_pub_of_ne_none {τ : S.Srt} {w : α τ} {p : Sigma α}
     (h : (⟨τ, w⟩ : Sigma α) ≠ p) {Γ : XSystem S α ι} (hp : parLevel? Γ p = none) :
-    parLevel (XItem.pub w t :: Γ) p = 0 := by
+    parLevel (XItem.pub w :: Γ) p = 0 := by
   rw [parLevel, parLevel?_cons_pub_of_ne h, hp]
   rfl
 
-theorem parLevel_cons_pub_of_ne_some {τ : S.Srt} {w : α τ} {t : Val S α ι τ} {p : Sigma α}
+theorem parLevel_cons_pub_of_ne_some {τ : S.Srt} {w : α τ} {p : Sigma α}
     (h : (⟨τ, w⟩ : Sigma α) ≠ p) {Γ : XSystem S α ι} {k : ℕ} (hp : parLevel? Γ p = some k) :
-    parLevel (XItem.pub w t :: Γ) p = parLevel Γ p + 1 := by
+    parLevel (XItem.pub w :: Γ) p = parLevel Γ p + 1 := by
   rw [parLevel, parLevel?_cons_pub_of_ne h, hp, parLevel, hp]
   rfl
 
@@ -257,7 +257,7 @@ theorem parLevel_pos_iff : ∀ (Γ : XSystem S α ι) (p : Sigma α), 0 < parLev
       exact parLevel_pos_iff rest p
     | some q =>
       cases it with
-      | pub w t =>
+      | pub w =>
         rw [XItem.par, Option.some.injEq] at hpar
         subst hpar
         by_cases hq : (⟨_, w⟩ : Sigma α) = p
@@ -292,7 +292,7 @@ theorem parLevel_le_nPars : ∀ (Γ : XSystem S α ι) (p : Sigma α), parLevel 
       exact parLevel_le_nPars rest p
     | some q =>
       cases it with
-      | pub w t =>
+      | pub w =>
         rw [XItem.par, Option.some.injEq] at hpar
         subst hpar
         by_cases hq : (⟨_, w⟩ : Sigma α) = p
@@ -324,7 +324,7 @@ theorem parLevel_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma 
         parLevel_append_of_mem rest Γ₂ p hrest]
     | some q =>
       cases it with
-      | pub w t =>
+      | pub w =>
         rw [XItem.par, Option.some.injEq] at hpar
         subst hpar
         by_cases hq : (⟨_, w⟩ : Sigma α) = p
@@ -372,7 +372,7 @@ theorem nPars_lt_parLevel_of_not_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : 
       exact nPars_lt_parLevel_of_not_mem rest Γ₂ p hnotrest hmem
     | some q =>
       cases it with
-      | pub w t =>
+      | pub w =>
         rw [XItem.par, Option.some.injEq] at hpar
         subst hpar
         have hq : (⟨_, w⟩ : Sigma α) ≠ p := by
@@ -423,9 +423,9 @@ theorem dedLevel_cons_of_none {it : XItem S α ι} {p : Sigma α} (hd : XItem.de
     (hp : XItem.par it = none) (Γ : XSystem S α ι) : dedLevel (it :: Γ) p = dedLevel Γ p := by
   rw [dedLevel, dedLevel?_cons_of_none hd hp, dedLevel]
 
-theorem dedLevel_cons_pub_of_some {τ : S.Srt} (w : α τ) (t : Val S α ι τ) {p : Sigma α}
+theorem dedLevel_cons_pub_of_some {τ : S.Srt} (w : α τ) {p : Sigma α}
     {Γ : XSystem S α ι} {k : ℕ} (h : dedLevel? Γ p = some k) :
-    dedLevel (XItem.pub w t :: Γ) p = dedLevel Γ p + 1 := by
+    dedLevel (XItem.pub w :: Γ) p = dedLevel Γ p + 1 := by
   rw [dedLevel, dedLevel?_cons_pub, h, dedLevel, h]
   rfl
 
@@ -446,7 +446,7 @@ theorem dedLevel?_isSome_of_mem : ∀ (Γ : XSystem S α ι) (p : Sigma α), p �
     | none => exact ⟨k, by rw [dedLevel?_cons_of_none hd hpar, hk]⟩
     | some q =>
       cases it with
-      | pub w t => exact ⟨k + 1, by rw [dedLevel?_cons_pub, hk]; rfl⟩
+      | pub w => exact ⟨k + 1, by rw [dedLevel?_cons_pub, hk]; rfl⟩
       | _ => exact absurd hpar (by simp [XItem.par])
 
 /-- **`ar(X)` is the number of parameters published before `X`'s constraint.** -/
@@ -473,11 +473,11 @@ theorem dedLevel_eq_nPars : ∀ (Γ₁ : XSystem S α ι) {Γ₂ : XSystem S α 
         dedLevel_eq_nPars rest hrest]
     | some q =>
       cases it with
-      | pub w t' =>
+      | pub w =>
         obtain ⟨k, hk⟩ := dedLevel?_isSome_of_mem (rest ++ XItem.ded X t :: Γ₂) ⟨τ, X⟩
           (List.mem_map.mpr ⟨XItem.ded X t,
             List.mem_append_right _ (List.mem_cons_self ..), rfl⟩)
-        rw [List.cons_append, dedLevel_cons_pub_of_some w t' hk, nPars_cons_pub,
+        rw [List.cons_append, dedLevel_cons_pub_of_some w hk, nPars_cons_pub,
           dedLevel_eq_nPars rest hrest]
       | _ => exact absurd hpar (by simp [XItem.par])
 

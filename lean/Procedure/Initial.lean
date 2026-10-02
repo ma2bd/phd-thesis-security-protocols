@@ -172,24 +172,49 @@ section Frame
 
 variable {Γ : CSystem S α ι}
 
-/-- Only a `pub` item of chapter 3 becomes a `pub` item here. -/
-theorem mem_ofCSystem_pub {τ : S.Srt} {w : α τ} {t : Val S α ι τ}
-    (h : XItem.pub w t ∈ ofCSystem Γ) : Item.pub w t ∈ Γ := by
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
+/-- Only a chapter-3 `pub` item becomes a rule here, and it becomes the `know` item of its pair. -/
+theorem mem_ofCSystem_know {τ : S.Srt} {w : α τ} {t : Val S α ι τ}
+    (h : XItem.know (Term.var w) t ∈ ofCSystem Γ) : Item.pub w t ∈ Γ := by
+  obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
   cases it with
   | pub w' t' =>
     rw [ofItem] at heq
-    simp only [XItem.pub.injEq] at heq
-    obtain ⟨rfl, h2, h3⟩ := heq
-    rw [eq_of_heq h2, eq_of_heq h3] at hit
-    exact hit
+    simp only [List.mem_cons, List.mem_singleton, XItem.know.injEq] at heq
+    rcases heq with heq | ⟨rfl, h2, h3⟩
+    · exact absurd heq (by simp)
+    · rw [Term.var.injEq] at h2
+      rw [h2, eq_of_heq h3] at hit
+      exact hit
   | _ => exact absurd heq (by simp [ofItem])
 
-/-- An initial system offers no derived environment rule. -/
-theorem xNoKnow_ofCSystem (Γ : CSystem S α ι) : XNoKnow (ofCSystem Γ) := by
+/-- **An initial system's rules are a frame**: every one of them has a parameter for its recipe. -/
+theorem xIsFrame_ofCSystem (Γ : CSystem S α ι) : XIsFrame (ofCSystem Γ) := by
   intro τ M t h
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
-  cases it <;> exact absurd heq (by simp [ofItem])
+  obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
+  cases it with
+  | pub w' t' =>
+    rw [ofItem] at heq
+    simp only [List.mem_cons, List.mem_singleton] at heq
+    rcases heq with heq | heq
+    · exact absurd heq (by simp)
+    · simp only [XItem.know.injEq] at heq
+      obtain ⟨rfl, h2, -⟩ := heq
+      exact ⟨w', h2.symm⟩
+  | _ => exact absurd heq (by simp [ofItem])
+
+/-- And the parameters it gives values to are the ones it declares. -/
+theorem xFrameVars_ofCSystem (Γ : CSystem S α ι) :
+    xFrameVars (ofCSystem Γ) = xPars (ofCSystem Γ) := by
+  induction Γ with
+  | nil => ext p; simp [xFrameVars, xPars]
+  | cons it Δ ih =>
+    rw [ofCSystem_cons, xPars_append, ← ih]
+    have hfv : ∀ jt : XSystem S α ι, xFrameVars (ofItem it ++ jt) =
+        xFrameVars (ofItem it) ∪ xFrameVars jt := by
+      intro jt; ext p; simp [xFrameVars, List.mem_append]
+    rw [hfv]
+    congr 1
+    cases it <;> (ext p; simp [ofItem, xFrameVars, xPars, XItem.frameVar, XItem.par])
 
 variable [DecidableEq (Sigma α)] {θ : Subst S α α}
 
@@ -246,12 +271,12 @@ section Sound
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {θ : Subst S α α}
 
 /-- Chapter 3's condition on an item gives Definition 4.3's, in the embedded system. -/
-theorem xItemOk_ofItem {Γ₀ Γ Δ : CSystem S α ι} {it : Item S α ι} (hdec : Γ₀ = Γ ++ it :: Δ)
+theorem xRunsFrom_ofItem {Γ₀ Γ Δ : CSystem S α ι} {it : Item S α ι} (hdec : Γ₀ = Γ ++ it :: Δ)
     (hwf : SysWF Γ₀) (hok : ItemOk E θ Γ it) :
-    XItemOk E R false θ (fo θ Γ₀) (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) := by
+    XRunsFrom E R false θ (fo θ Γ₀) (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) := by
   have hassoc : Γ₀ = (Γ ++ [it]) ++ Δ := by rw [hdec, List.append_assoc, List.singleton_append]
   cases it with
-  | pub w t => exact trivial
+  | pub w t => exact ⟨trivial, trivial, trivial⟩
   | @ded τ x =>
     have hrec : Recipe Γ (θ τ x) := hok
     -- the recipe is legal where the constraint stands, and in the whole system
