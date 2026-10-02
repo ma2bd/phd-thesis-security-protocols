@@ -561,8 +561,8 @@ theorem xCarriesDed_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M 
 
 /-- **A pre-resolution step carries the environment rules**, since it keeps every item but the
 constraint it resolves, and an environment rule is never that constraint. -/
-theorem xRuleTo_of_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
-    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+theorem xRuleTo_of_resolve (_hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
+    {v : Val S α ι τ₀} (_hXv : XItem.ded X v ∈ Γ)
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ') :
     XRuleTo Γ Γ' (oneSubst X M) μ := by
@@ -1180,9 +1180,8 @@ theorem xDedNorm_of_xDed : ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι 
   induction h with
   | @fact υ N u hmem =>
     intro hnb
-    rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨X, rfl, hit⟩
-    · exact xDedNorm_of_xRule (Or.inl ⟨w, rfl, hit⟩) hnb
-    · exact xDedNorm_of_xRule (Or.inr hit) hnb
+    rcases mem_xFactsSyn_iff.mp hmem with hit | ⟨X, rfl, hit⟩
+    · exact xDedNorm_of_xRule hit hnb
     · exact xDedNorm_of_ded hit
   | @app υ f hf hpubf Ms ts _ ih =>
     intro hnb
@@ -1232,44 +1231,29 @@ theorem xCarriesNorm_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M
       · simp only [XItem.substSo, XItem.substFo] at hc
         exact hc
   · refine xDedNorm_of_xRule ?_ (hnb.map hnorms)
-    rcases hrule with ⟨w, hM, hit⟩ | hit
-    · refine Or.inl ⟨w, ?_, ?_⟩
-      · rw [show N = Term.var w from hM, Term.subst_var, oneSubst_of_ne X M w fun hc =>
-          hwf.not_mem_xDed (mem_xPars_of_mem hit) (hc ▸ mem_xDed_of_mem hXv)]
-      · rcases hkeep _ hit with hc | hc
-        · exact absurd hc (by simp)
-        · simp only [XItem.substSo, XItem.substFo] at hc
-          exact hc
-    · refine Or.inr ?_
-      rcases hkeep _ hit with hc | hc
-      · exact absurd hc (by simp)
-      · simp only [XItem.substSo, XItem.substFo] at hc
-        exact hc
+    rcases hkeep _ hrule with hc | hc
+    · exact absurd hc (by simp)
+    · simp only [XItem.substSo, XItem.substFo] at hc
+      exact hc
 
 /-- **The shape of a main rule's carrying of `Φ^𝒩`**: no recipe is resolved, and the values of the
 facts are only substituted — `Narrowing` included, since it reaches neither the constraints nor the
 rules `Φ^𝒩` keeps. -/
 theorem xCarriesNorm_keep
-    (hpub : ∀ {τ : S.Srt} (w : α τ) (u : Val S α ι τ), XItem.pub w u ∈ Γ →
-      XNormBased R Γ u → XItem.pub w (Val.isubst (diag μ) u) ∈ Γ')
     (hknow : ∀ {τ : S.Srt} (N : Term S α τ) (u : Val S α ι τ), XItem.know N u ∈ Γ →
       XNormBased R Γ u → ∃ N' : Term S α τ, XEqv Γ' N N' ∧
         XDed (xFactsNorm R Γ') N' (Val.isubst (diag μ) u))
     (hded : ∀ {τ : S.Srt} (Y : α τ) (u : Val S α ι τ), XItem.ded Y u ∈ Γ →
       XItem.ded Y (Val.isubst (diag μ) u) ∈ Γ')
-    (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ') :
+    (_hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ') :
     XCarriesNorm R Γ Γ' Term.idSubst μ := by
   refine xCarriesNorm_of_facts (fun N u hmem => ?_)
   rcases hmem with ⟨Y, hM, hit⟩ | ⟨hrule, hnb⟩
   · refine ⟨N, by rw [Term.subst_id]; exact .refl _, ?_⟩
     rw [show N = Term.var Y from hM]
     exact xDedNorm_of_ded (hded Y u hit)
-  · rcases hrule with ⟨w, hM, hit⟩ | hit
-    · refine ⟨N, by rw [Term.subst_id]; exact .refl _, ?_⟩
-      refine xDedNorm_of_xRule (Or.inl ⟨w, ?_, hpub w u hit hnb⟩) (hnb.map hnorms)
-      exact hM
-    · obtain ⟨N', heqv, hded'⟩ := hknow N u hit hnb
-      exact ⟨N', by rwa [Term.subst_id], hded'⟩
+  · obtain ⟨N', heqv, hded'⟩ := hknow N u hrule hnb
+    exact ⟨N', by rwa [Term.subst_id], hded'⟩
 
 /-- **Lemma 4.21's second line for the pre-resolution rules.** `Project` is where Proposition 4.16
 enters: the value it resolves is not pre-resolved, so `𝒩` covers it, and the environment rule it
@@ -1404,23 +1388,14 @@ theorem xCarriesNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (s
     rw [← hunif]
     refine xDedNorm_of_xRule ?_ (by rw [hunif]; exact hnb.map (valImg_xNormVals_of_keep hkeep
       (by simp)))
-    rcases hrule with ⟨w, rfl, hit⟩ | hit
-    · refine Or.inl ⟨w, rfl, List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.substSo (oneSubst X (Term.var w)) (XItem.pub w t),
-          List.mem_map.mpr ⟨XItem.pub w t, ?_, rfl⟩, rfl⟩)⟩
-      rcases List.mem_append.mp hit with h1 | h1
-      · exact List.mem_append_left _ h1
-      rcases List.mem_cons.mp h1 with h2 | h2
-      · exact absurd h2 (by simp)
-      · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
-    · refine Or.inr (List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr ⟨XItem.know M t, ?_, rfl⟩,
-          by simp [XItem.substSo, XItem.substFo, hMfix]⟩))
-      rcases List.mem_append.mp hit with h1 | h1
-      · exact List.mem_append_left _ h1
-      rcases List.mem_cons.mp h1 with h2 | h2
-      · exact absurd h2 (by simp)
-      · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+    refine List.mem_append_left _ (List.mem_map.mpr
+      ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr ⟨XItem.know M t, ?_, rfl⟩,
+        by simp [XItem.substSo, XItem.substFo, hMfix]⟩)
+    rcases List.mem_append.mp hrule with h1 | h1
+    · exact List.mem_append_left _ h1
+    rcases List.mem_cons.mp h1 with h2 | h2
+    · exact absurd h2 (by simp)
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
 
 /-- **Lemma 4.21's second line for the main rules.** `Narrowing` is the case the sharper statement
 is for: what it replaces is a subterm of no normalisation constraint, hence of no value of `Φ^𝒩`
@@ -1441,7 +1416,7 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
         exact List.mem_append_left _ (List.mem_map.mpr
           ⟨XItem.norm p.2, List.mem_append_left _ hjt, rfl⟩)
     refine ⟨Term.idSubst, μ, xCarriesEqns_of_eqn (fun Zs _ => soAvoids_id Zs)
-      (fun Zs τ' N₁ N₂ hit => ?_), xCarriesNorm_keep (fun w u hit hnb => ?_)
+      (fun Zs τ' N₁ N₂ hit => ?_), xCarriesNorm_keep
       (fun N u hit hnb => ?_) (fun Y u hit => ?_) hnorms⟩
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       rw [hnarrow.eqn_fwd] at hjt
@@ -1449,19 +1424,12 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
       exact List.mem_append_left _ (List.mem_map.mpr
         ⟨XItem.eqn Zs N₁ N₂, List.mem_append_left _ hjt, rfl⟩)
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
-      obtain ⟨u', rfl, hrep⟩ := hnarrow.pub_fwd
-      have hfix : u' = u := funext fun i =>
-        eq_of_synReplaces (hrep i) (not_mem_subterms_of_normBased hR hunif hnorm hnb i)
-      subst hfix
-      exact List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.pub w u', List.mem_append_left _ hjt, rfl⟩)
-    · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       obtain ⟨u', rfl, hrep⟩ := hnarrow.know_fwd
       have hfix : u' = u := funext fun i =>
         eq_of_synReplaces (hrep i) (not_mem_subterms_of_normBased hR hunif hnorm hnb i)
       subst hfix
-      refine ⟨N, .refl _, xDedNorm_of_xRule (Or.inr (List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.know N u', List.mem_append_left _ hjt, rfl⟩))) (hnb.map hnorms)⟩
+      refine ⟨N, .refl _, xDedNorm_of_xRule (List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.know N u', List.mem_append_left _ hjt, rfl⟩)) (hnb.map hnorms)⟩
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       obtain ⟨u', rfl, hrep⟩ := hnarrow.ded_fwd
       have hfix : u' = u := funext fun i =>
@@ -1490,24 +1458,21 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
       · exact absurd hc (hne u v)
       · rwa [XItem.substSo_id] at hc
     refine ⟨Term.idSubst, μ, xCarriesEqns_of_keep (fun Zs _ => soAvoids_id Zs) hkeep (by simp),
-      xCarriesNorm_keep (fun w u₀ hit _ => ?_) (fun N u₀ hit hnb => ?_) (fun Y u₀ hit => ?_)
+      xCarriesNorm_keep (fun N u₀ hit hnb => ?_) (fun Y u₀ hit => ?_)
       (valImg_xNormVals_of_keep hkeep (by simp))⟩
-    · simpa [XItem.substFo] using hmem _ hit (by simp)
-    · refine ⟨N, .refl _, xDedNorm_of_xRule (Or.inr ?_)
+    · refine ⟨N, .refl _, xDedNorm_of_xRule ?_
         (hnb.map (valImg_xNormVals_of_keep hkeep (by simp)))⟩
-      simpa [XItem.substFo] using hmem _ hit (by simp)
+      exact List.mem_append.mpr (by simpa [XItem.substFo] using hmem _ hit (by simp))
     · simpa [XItem.substFo] using hmem _ hit (by simp)
   | relate X₀ hrule hX₀ =>
     refine ⟨Term.idSubst, Term.idSubst, xCarriesEqns_of_eqn (fun Zs _ => soAvoids_id Zs)
-      (fun Zs τ' N₁ N₂ hit => ?_), xCarriesNorm_keep (fun w u hit _ => ?_) (fun N u hit hnb => ?_)
+      (fun Zs τ' N₁ N₂ hit => ?_), xCarriesNorm_keep (fun N u hit hnb => ?_)
       (fun Y u hit => ?_) ?_⟩
     · rw [Term.subst_id, Term.subst_id]
       exact List.mem_append_left _ hit
-    · rw [isubst_diag_id]
-      exact List.mem_append_left _ hit
     · refine ⟨N, .refl _, ?_⟩
       rw [isubst_diag_id]
-      exact xDedNorm_of_xRule (Or.inr (List.mem_append_left _ hit))
+      exact xDedNorm_of_xRule (List.mem_append_left _ hit)
         (hnb.mono (xNormVals_mono fun _ h => List.mem_append_left _ h))
     · rw [isubst_diag_id]
       exact List.mem_append_left _ hit
@@ -1542,12 +1507,8 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
       exact hnormsub
     refine ⟨Term.idSubst, Term.idSubst,
       xCarriesEqns_of_keep (fun Zs _ => soAvoids_id Zs) hkeep (by simp),
-      xCarriesNorm_keep (fun w u hit _ => ?_) (fun N₀ u hit hnb => ?_) (fun Y u hit => ?_)
+      xCarriesNorm_keep (fun N₀ u hit hnb => ?_) (fun Y u hit => ?_)
       hnorms⟩
-    · rw [isubst_diag_id]
-      rcases hkeep _ hit with hc | hc
-      · exact absurd hc (by simp)
-      · rwa [XItem.substSo_id, XItem.substFo_id] at hc
     · rcases hkeep _ hit with hc | hc
       · rw [XItem.know.injEq] at hc
         obtain ⟨rfl, hc1, hc2⟩ := hc
@@ -1564,7 +1525,7 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
           rwa [Term.subst_id, Term.subst_id] at h1
         · rw [isubst_diag_id]
           exact xDedNorm_of_xDed (hded.mono hsub) (hnb.mono hnormsub)
-      · refine ⟨N₀, .refl _, xDedNorm_of_xRule (Or.inr ?_) (hnb.map hnorms)⟩
+      · refine ⟨N₀, .refl _, xDedNorm_of_xRule ?_ (hnb.map hnorms)⟩
         rw [isubst_diag_id]
         rwa [XItem.substSo_id, XItem.substFo_id] at hc
     · rw [isubst_diag_id]
@@ -1585,13 +1546,12 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
       rintro q ⟨p, hp, rfl⟩
       exact hkeep _ hp
     refine ⟨Term.idSubst, μ, xCarriesEqns_of_eqn (fun Zs _ => soAvoids_id Zs)
-      (fun Zs τ' N₁ N₂ hit => ?_), xCarriesNorm_keep (fun w u hit _ => ?_) (fun N u hit hnb => ?_)
+      (fun Zs τ' N₁ N₂ hit => ?_), xCarriesNorm_keep (fun N u hit hnb => ?_)
       (fun Y u hit => ?_) hnorms⟩
     · rw [Term.subst_id, Term.subst_id]
       simpa [XItem.substFo] using hkeep _ hit
-    · simpa [XItem.substFo] using hkeep _ hit
-    · exact ⟨N, .refl _, xDedNorm_of_xRule (Or.inr (by simpa [XItem.substFo] using hkeep _ hit))
-        (hnb.map hnorms)⟩
+    · exact ⟨N, .refl _, xDedNorm_of_xRule
+        (List.mem_append.mpr (by simpa [XItem.substFo] using hkeep _ hit)) (hnb.map hnorms)⟩
     · simpa [XItem.substFo] using hkeep _ hit
   | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo =>
@@ -1607,13 +1567,12 @@ theorem xCarriesNorm_of_main (hok : XNpsOk Γ) (h : XMainStep R Γ Γ') :
       rintro q ⟨p, hp, rfl⟩
       exact hkeep _ hp
     refine ⟨Term.idSubst, μ, xCarriesEqns_of_eqn (fun Zs _ => soAvoids_id Zs)
-      (fun Zs τ' N₁ N₂ hit => ?_), xCarriesNorm_keep (fun w u hit _ => ?_) (fun N u hit hnb => ?_)
+      (fun Zs τ' N₁ N₂ hit => ?_), xCarriesNorm_keep (fun N u hit hnb => ?_)
       (fun Y u hit => ?_) hnorms⟩
     · rw [Term.subst_id, Term.subst_id]
       simpa [XItem.substFo] using hkeep _ hit
-    · simpa [XItem.substFo] using hkeep _ hit
-    · exact ⟨N, .refl _, xDedNorm_of_xRule (Or.inr (by simpa [XItem.substFo] using hkeep _ hit))
-        (hnb.map hnorms)⟩
+    · exact ⟨N, .refl _, xDedNorm_of_xRule
+        (List.mem_append.mpr (by simpa [XItem.substFo] using hkeep _ hit)) (hnb.map hnorms)⟩
     · simpa [XItem.substFo] using hkeep _ hit
 
 end NormRules
