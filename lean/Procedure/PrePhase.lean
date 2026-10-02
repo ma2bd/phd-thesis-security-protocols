@@ -1327,24 +1327,25 @@ theorem XPhaseOkBut.relate {Γ : XSystem S α ι} {rc rc' : Subst S α α} {τ :
         exact ⟨fun p hp => absurd hp (by simp), fun υ y _ p _ => by simp⟩
       · exact absurd heq (by simp)
 
-/-- **The equations a `Context-2` step carries**: the ones the system had. Its substitution is
+/-- **The equations a `Context` step carries**: the ones the system had. Its substitution is
 first-order, so it leaves them where they are, and the block it inserts publishes no parameter and
 binds only fresh variables, so no level moves and they stay totally stratified. The equation the
 step *records* is not among them — that is finding 69, and it is why the phase reads `Rfun*` over a
-named list rather than over the system's own equations. -/
-theorem xEqnsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
-    {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
-    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+named list rather than over the system's own equations.
+
+Read at the block abstractly, because the two `Context` rules insert different ones and the
+argument sees neither: all it asks is that the block publish no parameter and bind nothing the
+system already constrains. -/
+theorem xEqnsOk_block {Γ₁ Γ₂ Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
     (hwf : XSysWF (Γ₁ ++ Γ₂))
-    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
-    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
-      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ))
+    (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
+    (hfr : ∀ jt ∈ Δ, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
     (htot : XTotStratEqns (Γ₁ ++ Γ₂)) :
     XEqnsOk ((Γ₁ ++ Γ₂).filter XItem.isEqn)
-      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+      (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) := by
   have hlev : XLevelsOk (Γ₁ ++ Γ₂)
-      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
-    xLevelsOk_block (par_eq_none_of_mem_block₂ d) hfr
+      (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) := xLevelsOk_block hpar hfr
   refine ⟨fun it hit => (List.mem_filter.mp hit).2, fun Zs υ A B hit => ?_,
     fun Zs υ A B hit => ?_⟩
   · refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.eqn Zs A B, ?_, rfl⟩)
@@ -1361,6 +1362,76 @@ theorem xEqnsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : 
         exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
       · rcases (hwf.recipeIn_of_eqn hmem).2.2 (Finset.mem_coe.mpr hp) with (hr | hr) | hr
         exacts [Or.inl hr, Or.inr (Or.inl hr), Or.inr (Or.inr hr)]
+
+/-- **At `Context-2`'s block.** -/
+theorem xEqnsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (htot : XTotStratEqns (Γ₁ ++ Γ₂)) :
+    XEqnsOk ((Γ₁ ++ Γ₂).filter XItem.isEqn)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
+  xEqnsOk_block hwf hwf' (par_eq_none_of_mem_block₂ d) hfr htot
+
+/-- **And at `Context-1`'s**, which has the published rule and its equation in it besides. -/
+theorem xEqnsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {rcp rcp' : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+    (hfr : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (htot : XTotStratEqns (Γ₁ ++ Γ₂)) :
+    XEqnsOk ((Γ₁ ++ Γ₂).filter XItem.isEqn)
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) :=
+  xEqnsOk_block hwf hwf' (par_eq_none_of_mem_block₁ d) hfr htot
+
+/-- **A `Context-1` step keeps the invariant bar Propositions 4.28 and 4.29.** The seven conditions
+are the `*_context₁` lemmas of §4.3 and §4.1 read at the block it inserts, with the arity bound and
+the avoidance read off the step's own account of the assignment. Both propositions are exceptions —
+the rule it publishes and the equation it records are stratified only once the phase that follows
+has reached a pre-resolved system — and that is exactly why they are not fields here (findings 66,
+69 and 76). -/
+theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc' : Subst S α α}
+    (h : XPhaseOkBut Γ rc) (hstep : XContext₁Step R Γ Δ)
+    (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
+    (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
+      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars =>
+    have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
+      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
+      · intro p hp
+        rw [hcl] at hp
+        exact absurd hp (by simp)
+    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnew q hq (Or.inl (Or.inr hc))
+    refine ⟨xSysWF_context₁ h.wf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+        hxsnd hxsfresh,
+      xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' h.strat,
+      sep_context₁ d ?_ hrules hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hYnew
+        hqfresh h.sep,
+      xNpsOk_context₁ hunif hsupp hxs h.nps,
+      xValsOk_of_step h.vals (XTrans.main (.context₁ hR d hproper hr rcp rcp' zc Ys hrules
+        hfresh hsame hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd
+        hxsfresh hμimg hqfo hqfresh hμvars)),
+      hlevels, havoids⟩
+    · rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+      · exact Or.inl ⟨q, hq, hsub⟩
+      · exact Or.inr hcl
+    · intro p hp
+      obtain ⟨q, hq, hpq⟩ := hrvars p (Finset.mem_coe.mp hp)
+      exact Set.mem_biUnion hq (Finset.mem_coe.mpr hpq)
 
 /-- **A `Context-2` step keeps the invariant bar Proposition 4.29.** It adds no environment rule,
 so Proposition 4.28 survives it (`xTotStratSys_context₂`) and the phase it opens is the one the
@@ -1391,6 +1462,37 @@ theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
         Ys hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
         hqfresh hμvars)),
       hlevels, havoids⟩
+
+/-- **The constraints of the block a `Context-1` step inserts are its own**, the other two items
+being a published rule and an equation. -/
+theorem mem_constraints_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ}
+    (h : XItem.ded Y u ∈ d.block₁ (ι := ι) Ys rcp rcp' r) :
+    XItem.ded Y u ∈ d.constraints (ι := ι) Ys := by
+  rw [Decomp.block₁] at h
+  rcases List.mem_append.mp h with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · exact hj
+    · rw [Decomp.norms] at hj
+      obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+    rcases hj with heq | heq
+    exacts [absurd heq (by simp), absurd heq (by simp)]
+
+/-- **And they are fresh**, which is what the levels and the equations of the system a `Context-1`
+step builds are read with. -/
+theorem dedVar_block₁_fresh {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (d : Decomp l) {rcp rcp' : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xIntro (Γ₁ ++ Γ₂)) :
+    ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂) := by
+  intro jt hjt p hp hc
+  obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₁ d jt hjt p hp
+  exact hYnew q (List.mem_append_left _ hq)
+    (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))
 
 /-- **The block's own constraints are fresh**, which is what the levels and the equations of the
 system a `Context-2` step builds are read with. -/
@@ -1434,6 +1536,31 @@ theorem XContext₂Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
     exact xEqnsOk_context₂ d hwf
       (xSysWF_context₂ (μ := μ) hwf hpub' hvars' hfresh hleg hYnew' hYinj hxsnd hxsfresh)
       (dedVar_block₂_fresh d fun q hq hc => hYnew' q hq (Or.inl hc)) htot
+
+/-- **The equations the phase a `Context-1` step opens carries are the ones the system had.** -/
+theorem XContext₁Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
+    (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (htot : XTotStratEqns Γ) :
+    XEqnsOk (Γ.filter XItem.isEqn) Δ := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
+      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars =>
+    have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
+      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
+      · intro p hp
+        rw [hcl] at hp
+        exact absurd hp (by simp)
+    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnew q hq (Or.inl (Or.inr hc))
+    exact xEqnsOk_context₁ d hwf
+      (xSysWF_context₁ hwf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj hxsnd
+        hxsfresh)
+      (dedVar_block₁_fresh d fun q hq hc => hYnew' q hq (Or.inl hc)) htot
 
 /-- **A pre-resolution step keeps all of it.** Proposition 4.28 is not among the fields any more
 (findings 66 and 76), so nothing here reads it: what the step does to the excused form is the
@@ -1487,6 +1614,124 @@ theorem XContext₂Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι
     have hwf' := xSysWF_context₂ (μ := μ) hwf hpub' hvars' hfresh hleg hYnew' hYinj hxsnd hxsfresh
     exact xTotStratSys_of_preStar hwf' (xStrat_context₂ d hYnew' hstrat) hrun
       (xTotStratSys_context₂ d hYnew' hwf hwf' htot)
+
+/-! ### What a `Context-1` step hands the phase it opens
+
+The step publishes a rule and records an equation, neither of which is totally stratified yet, so
+the phase that follows runs with both **excused** — the rule out of its frame and the equation out
+of the list it reads `Rfun*` over. What the step has to supply beyond the invariant is therefore the
+excused form of Proposition 4.28 at the recipe it published (`xTotStratBut_context₁`) and what
+Corollary 4.25 says about that recipe (`xPrec_xVnps_context`); both propositions then come back at
+the pre-resolved end. -/
+
+/-- **And the recipe it publishes, with everything the phase knows about it**: Proposition 4.28
+with that one rule excused, and Corollary 4.25's second conclusion read at it. The second clause of
+`XAwayOk` is free here, the decomposition's context being no bare hole (`Decomp.Proper`), so the
+recipe the step offers is an application and not a variable at all. -/
+theorem XContext₁Step.awayData {R : Rules S α} {Γ Δ : XSystem S α ι}
+    (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (htot : XTotStratSys Γ) (hpre : XPreResolved Γ) :
+    ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀),
+      XTotStratBut Δ (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν)) ∧
+        XAwayOk Δ (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν)) := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
+      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars =>
+    have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
+      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
+      · intro p hp
+        rw [hcl] at hp
+        exact absurd hp (by simp)
+    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnew q hq (Or.inl (Or.inr hc))
+    have hwf' := xSysWF_context₁ hwf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+      hxsnd hxsfresh
+    refine ⟨τ₀, d.ctx.subst rcp', xTotStratBut_context₁ d hYnew' hwf hwf' htot, ?_⟩
+    intro q hq
+    obtain rfl : (⟨τ₀, d.ctx.subst rcp'⟩ : (ν : S.Srt) × Term S α ν) = q :=
+      Option.some.inj (Option.mem_def.mp hq)
+    refine ⟨xPrec_xVnps_context d hpre hstrat
+      (fun _ _ _ hu => mem_constraints_of_mem_block₁ d hu) (par_eq_none_of_mem_block₁ d)
+      (dedVar_block₁_fresh d fun q' hq' hc => hYnew' q' hq' (Or.inl hc)) hrules hsame hfresh
+      hsupp hxs hμvars
+      (fun q' hq' p hp hc => hqfresh q' hq' p hp (mem_xVars_of_mem_xValVars hc)),
+      fun y hy => ?_⟩
+    -- the decomposition's context is no bare hole, so what the step offers is an application
+    exfalso
+    cases hctx : d.ctx with
+    | var m => exact hproper m hctx
+    | app f hf ts =>
+      rw [hctx, Term.subst_app] at hy
+      exact absurd hy (by simp)
+
+/-- **And Proposition 4.28 comes back at the pre-resolved end of the phase it opens**, the rule it
+published becoming totally stratified as soon as the constraints it created are resolved — which is
+finding 66, and the reason the phase can run with it excused at all. -/
+theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
+    (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (htot : XTotStratSys Γ) (hrun : XPreStar Δ Θ) (hpre : XPreResolved Θ) :
+    XTotStratSys Θ := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
+      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars =>
+    have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
+      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
+      · intro p hp
+        rw [hcl] at hp
+        exact absurd hp (by simp)
+    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnew q hq (Or.inl (Or.inr hc))
+    have hwf' := xSysWF_context₁ hwf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+      hxsnd hxsfresh
+    refine xTotStratSys_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2)
+      hunif hYnew' hwf htot hwf' ?_ hrun hpre
+    refine xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' hstrat
+    rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+    · exact Or.inl ⟨q, hq, hsub⟩
+    · exact Or.inr hcl
+
+/-- **And so does Proposition 4.29**, the equation it records between the two readings of its
+decomposition (finding 69). -/
+theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α ι}
+    (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (htot : XTotStratSys Γ) (htote : XTotStratEqns Γ)
+    (hrun : XPreStar Δ Θ) (hpre : XPreResolved Θ) : XTotStratEqns Θ := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
+      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars =>
+    have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
+      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
+      · intro p hp
+        rw [hcl] at hp
+        exact absurd hp (by simp)
+    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnew q hq (Or.inl (Or.inr hc))
+    have hwf' := xSysWF_context₁ hwf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+      hxsnd hxsfresh
+    refine xTotStratEqns_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2)
+      hunif hYnew' hwf htot htote hwf' ?_ hrun hpre
+    refine xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' hstrat
+    rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+    · exact Or.inl ⟨q, hq, hsub⟩
+    · exact Or.inr hcl
 
 /-- **And with Propositions 4.28 and 4.29 it keeps those too**, which is the form a phase opened by
 a rule that publishes no recipe and records no equation uses. -/

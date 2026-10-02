@@ -663,6 +663,59 @@ theorem exists_phase_of_context₂ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
   exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc, hinv₂, hres,
     hrc₂, hsat₂, MeasLe.trans_lt (hmeas₂ trivial).1 (measLt_of_t hlt)⟩
 
+/-- **The progression lemma's third case, in the `Context-1` branch**: the same statement, with the
+rule the step publishes excused throughout the phase. Its hypotheses are word for word the
+`Context-2` ones — the `Rfun*` transfer included, because a smaller frame can only leave *more*
+quadruples missing, so the cut at `ar(X₀)` with nothing excused implies the cut with the published
+rule kept out (`rStar_mono_facts`).
+
+What is different is inside: Propositions 4.28 and 4.29 are not available at `Δ`, only their
+excused forms (`XContext₁Step.awayData`), and they come back at the pre-resolved end
+(`XContext₁Step.totStratSys`, `.totStratEqns`). So the phase runs at `b := False` and is carried by
+the measure's **first** component alone, which is finding 67 — and which is all the statement needs,
+the step's own drop being in `tMulti`. -/
+theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : Subst S α α}
+    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {k : ℕ}
+    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hstep : XContext₁Step R Γ Δ)
+    (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
+    (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs)
+    (harity : ∀ p ∈ xVnps Δ, dedLevel Δ p ≤ k)
+    (htr : ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
+      ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
+        rStar Δ rc' lv' (xFactsBelow Δ k) Ψ u = ∅)
+    (hrc' : RcOk rc' Δ) (hsat' : XSatBy E R false rc' lv' Δ)
+    (hlt : MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ))
+    (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ : XSystem S α ι) (rc₂ : Subst S α α) (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XPhaseOk Λ rc₂ ∧ XPrioResolved Λ ∧ RcOk rc₂ Λ ∧
+      XSatBy E R false rc₂ lv₂ Λ ∧ MeasLt R (measOf R rc₂ lv₂ Λ) (measOf R rc lv Γ) := by
+  have hinvΔ : XPhaseOkBut Δ rc' := hinv.toXPhaseOkBut.context₁ hstep hlevels havoids
+  obtain ⟨τ₀, M₀, hbut, haway⟩ := hstep.awayData hinv.wf hinv.strat hinv.tot hpre.pre
+  have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i)) k Δ rc' lv' False := by
+    refine ⟨Γ.filter XItem.isEqn, some ⟨τ₀, M₀⟩,
+      ⟨hstep.eqnsOk hinv.wf hinv.toteqn, hbut, haway, harity, fun _ q hq => ?_,
+        fun q hq i => ?_⟩, fun hb => absurd hb not_false⟩
+    · -- the away-frame is inside the cut, so the emptiness at the cut is enough
+      have hsub : xFactsAway Δ k (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν))
+          ⊆ xFactsBelow Δ k := fun r hr => ⟨hr.1, hr.2.1, by simp⟩
+      refine Set.subset_eq_empty (rStar_mono_facts hsub) ?_
+      refine htr (Γ.filter XItem.isEqn) (fun it hit => (List.mem_filter.mp hit).1)
+        (fun Zs υ A B hit => hinv.toteqn _ (List.mem_filter.mp hit).1) q.1 q.2 ?_
+      rw [rStar_filter_isEqn]
+      exact hempty q hq
+    · exact normal_of_mem_xNps hsat' hinvΔ.nps
+        (fun u _ j l => by rw [Subsingleton.elim j l]) hq i
+  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, -, ht₂⟩ :=
+    exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
+      (fun _ hrun' hpre' => hstep.totStratSys hinv.wf hinv.strat hinv.tot hrun' hpre')
+      (fun _ hrun' hpre' => hstep.totStratEqns hinv.wf hinv.strat hinv.tot hinv.toteqn hrun'
+        hpre')
+  exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc, hinv₂, hres,
+    hrc₂, hsat₂, measLt_of_t (ht₂.trans_lt hlt)⟩
+
 end ContextPhase
 
 /-! ## `lem:comp_prio`'s third case, dispatched

@@ -2771,12 +2771,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      flag rather than duplicating the four run lemmas keeps `exists_preResolved_of_steps` a single
      induction.
 
-   What the phase still has to be *given*, for a `Context-1` step, is `XAwayOk Δ (some ⟨τ₀, M₀⟩)`
-   at the system the step builds — Corollary 4.25's second conclusion at the recipe it publishes,
-   which `exists_xPrec_xVnps_of_context` is the run-level form of — together with
-   `XTotStratBut Δ (some ⟨τ₀, M₀⟩)` (`xTotStratBut_context₁`) and `XTotStratSys` at the
-   pre-resolved end (`xTotStratSys_context₁`, already proved). That is `exists_phase_of_context₁`,
-   and nothing in the phase is in its way any more.
+   **And `exists_phase_of_context₁` is proved**, on the same hypotheses as its `Context-2` twin —
+   word for word, including the `Rfun*` transfer. That last point was not expected and is worth
+   recording: the transfer is stated at the cut with *nothing* excused
+   (`rStar Δ rc' lv' (xFactsBelow Δ k) Ψ u = ∅`), and the away-frame version follows by
+   `rStar_mono_facts`, because `rStar` is **monotone** in the frame — a smaller frame can only
+   leave more quadruples missing, so the cut with the published rule kept out is the weaker
+   statement. So excusing a rule costs the `Context-1` branch nothing at the interface; all of it
+   is paid inside, where Propositions 4.28 and 4.29 hold only in their excused forms
+   (`XContext₁Step.awayData`) and come back at the pre-resolved end
+   (`XContext₁Step.totStratSys`, `.totStratEqns`).
+
+   The second clause of `XAwayOk` — a bare-variable recipe is a parameter — is also free for
+   `Context-1`, and for a reason the thesis never has to say: the recipe the step offers is
+   `C[M₁,…,M_m]` with `C` the decomposition's context, and `Decomp.Proper` says `C` is no bare
+   hole, so the recipe is an application and not a variable at all. Had it been one it would have
+   been a *fresh constraint* variable `Yⱼ`, and `lem:ordering`'s occurs-check would have had
+   nothing to stand on.
+
+   What is left of `lem:comp_prio` is one thing: `exists_context_step`'s `Context-1` branch has to
+   hand out what its `Context-2` branch already does — the invariant's two conditions on the pair,
+   the arity bound at the cut, and the `Rfun*` transfer.
 
 78. **Two notes on `lem:comp_context`'s text, one of them a slip.** The `Context` lemma is where
    the thesis handles the assignment moving, and reading its proof against finding 75 turned up
