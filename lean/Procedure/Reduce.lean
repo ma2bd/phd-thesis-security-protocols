@@ -1164,6 +1164,41 @@ theorem xFactsBelow_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
     omega
   | _ => exact absurd hp (by simp [XItem.fact])
 
+/-- **The inclusion with the excused recipe kept inside the frame** (finding 76), which is the
+form the phase a `Context-1` step opens needs and which supersedes the arity side condition
+`hexc` above: a fact of the new system below the cut and **away from** the image of the excused
+recipe has a preimage below the cut and away from the excused recipe itself, and that preimage
+`XTotStratBut Γ e` stratifies. No arity condition is left — the exclusion does the work the
+condition was there for, and at `e = none` this is the plain inclusion. -/
+theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
+    {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
+    (hwf : XSysWF Γ) (hstrat : XTotStratBut Γ e)
+    (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
+    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α ι,
+      XItem.fact Term.idSubst (dsubstVars S α ι) jt = some q →
+      ∃ it ∈ Γ, ∃ p : XFact S α ι,
+        XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
+          q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩) :
+    xFactsAway Γ' k (eSubst ρ e) ⊆ xFactsSubst₂ ρ μ (xFactsAway Γ k e) := by
+  rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk, hqe⟩
+  obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hfact
+  have hpk : maxpar Γ p.2.1 ≤ k := by
+    refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
+    exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
+  have hpe : some (⟨p.1, p.2.1⟩ : (τ : S.Srt) × Term S α τ) ≠ e := by
+    intro hc
+    exact hqe (by simp [eSubst, ← hc])
+  refine ⟨p, ⟨⟨it, hit, ?_, hp⟩, hpk, hpe⟩, rfl⟩
+  cases it with
+  | pub w t => exact totStratOk_pub hwf hit
+  | know M t =>
+    refine hstrat _ hit fun hc => hpe ?_
+    have hpeq : p = (⟨_, M, t⟩ : XFact S α ι) := by
+      simpa [XItem.fact] using hp.symm
+    rw [hpeq]
+    exact hc
+  | _ => exact absurd hp (by simp [XItem.fact])
+
 /-- **`Coalesce`'s inclusion**: the constraint it resolves offers no environment rule, so the rules
 of the new system are the old ones with the record applied to their recipes. -/
 theorem xFactsStrat_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}

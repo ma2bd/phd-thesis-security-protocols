@@ -2671,6 +2671,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `∀ q ∈ e, k < maxpar Γ q.2` disappears. What stands either way is that the measure's third
    component is only available at `e = none`.
 
+   **The frame itself is now that one notion.** `xFactsAway Γ k e` is the cut minus the recipe
+   `e`, `eSubst` carries `e` along a step's record, and `xFactsBelow Γ k` is an **abbreviation**
+   for `xFactsAway Γ k none` — so the three discharged branches read the same definition as the
+   `Context-1` branch will, and no conversion lemma stands between them. Two things fell out of
+   that: `exists_xDed_restricted_ne`, which already spelled the away-frame out by hand, is now
+   stated at `xFactsAway Λ k (some ⟨τ₀, M₀⟩)`; and the `e`-general inclusion
+   `xFactsAway_subset_of_totStratBut` is *shorter* than the `hexc` one it supersedes — the arity
+   argument disappears, a fact away from `eρ` having a preimage away from `e` by `Option.map`
+   alone.
+
+   What is left of this half is the **threading**, which is mechanical and wide rather than
+   deep: `xFactsBelow_subset_substs_but` and its three per-rule instances
+   (`_coalesce_but`/`_imitate_but`/`_project_but`) have to be restated at `xFactsAway`, the three
+   `comp_*` lemmas' `Rfun*` conclusions follow, and then `XPreData` gains `exc` beside `Ψ` —
+   existentially quantified by `XPreRun`, with `empty` read at `xFactsAway Γ k exc` and `tot`
+   moved in from `XPhaseOkBut` as `XTotStratBut Γ exc` (finding 76's second bullet).
+
    What is **not** done, and is the next concrete step: the *dispatch* still reads a constraint's
    derivation over the whole frame (`xDed_ded_cases`, hence `exists_project_data` asking
    `XTotStrat Γ M` of the rule `Project` reads). With a rule excused that rule may be the excused
