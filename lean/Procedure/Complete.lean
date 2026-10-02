@@ -113,6 +113,44 @@ theorem forall₂_ofItemW_agree [DecidableEq (Sigma α)] (it : Item S α ι) :
     (ofItemW (ι := ι) W it).map XItem.par = (ofItem (ι := ι) it).map XItem.par := by
   cases it <;> rfl
 
+/-- The `⋃`-style selectors split over an append. -/
+theorem xValVars_append [DecidableEq (Sigma α)] (A B : XSystem S α ι) :
+    xValVars (A ++ B) = xValVars A ∪ xValVars B := by
+  ext p
+  simp only [xValVars, Set.mem_iUnion, Set.mem_union, exists_prop, List.mem_append]
+  constructor
+  · rintro ⟨it, hit | hit, hp⟩
+    exacts [Or.inl ⟨it, hit, hp⟩, Or.inr ⟨it, hit, hp⟩]
+  · rintro (⟨it, hit, hp⟩ | ⟨it, hit, hp⟩)
+    exacts [⟨it, Or.inl hit, hp⟩, ⟨it, Or.inr hit, hp⟩]
+
+theorem xSolVals_append (A B : XSystem S α ι) :
+    xSolVals (A ++ B) = xSolVals A ∪ xSolVals B := by
+  ext p
+  constructor
+  · rintro ⟨x, hx⟩
+    rcases List.mem_append.mp hx with h | h
+    exacts [Or.inl ⟨x, h⟩, Or.inr ⟨x, h⟩]
+  · rintro (⟨x, hx⟩ | ⟨x, hx⟩)
+    exacts [⟨x, List.mem_append_left _ hx⟩, ⟨x, List.mem_append_right _ hx⟩]
+
+/-- Nor the parameters, the values, or the coverings — only the constraint's own name. -/
+@[simp] theorem xPars_ofItemW (it : Item S α ι) :
+    xPars (ofItemW (ι := ι) W it) = xPars (ofItem (ι := ι) it) := by
+  cases it <;> (ext p; simp [ofItemW, ofItem, xPars, XItem.par])
+
+@[simp] theorem xValVars_ofItemW [DecidableEq (Sigma α)] (it : Item S α ι) :
+    xValVars (ofItemW (ι := ι) W it) = xValVars (ofItem (ι := ι) it) := by
+  cases it <;> (ext p; simp [ofItemW, ofItem, xValVars, XItem.valVars])
+
+@[simp] theorem xCovered_ofItemW [DecidableEq (Sigma α)] (it : Item S α ι) :
+    xCovered (ofItemW (ι := ι) W it) = xCovered (ofItem (ι := ι) it) := by
+  cases it <;> (ext p; simp [ofItemW, ofItem, xCovered, XItem.covered])
+
+@[simp] theorem xSolVals_ofItemW (it : Item S α ι) :
+    xSolVals (ofItemW (ι := ι) W it) = ∅ := by
+  cases it <;> (ext p; simp [ofItemW, ofItem, xSolVals])
+
 /-- The renaming changes no parameter, so no level moves. -/
 theorem forall₂_ofItemW (Γ : CSystem S α ι) :
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt) (ofCSystemW W Γ) (ofCSystem Γ) := by
@@ -131,10 +169,15 @@ theorem parLevel_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) (p :
     parLevel (ofCSystemW W Γ) p = parLevel (ofCSystem Γ) p :=
   parLevel_forall₂ (forall₂_ofItemW Γ) p
 
+theorem xPars_ofCSystemW' (Γ : CSystem S α ι) :
+    xPars (ofCSystemW W Γ) = xPars (ofCSystem Γ) := by
+  induction Γ with
+  | nil => rfl
+  | cons it Δ ih => rw [ofCSystemW_cons, ofCSystem_cons, xPars_append, xPars_append, ih,
+      xPars_ofItemW]
+
 @[simp] theorem xPars_ofCSystemW (Γ : CSystem S α ι) : xPars (ofCSystemW W Γ) = csPars Γ := by
-  ext p
-  simp only [xPars, csPars, ofCSystemW, List.map_map, Function.comp_def, par_ofItemW,
-    XItem.par_ofItem]
+  rw [xPars_ofCSystemW', xPars_ofCSystem]
 
 /-! ### What it moves -/
 
@@ -143,40 +186,34 @@ second-order name. -/
 theorem ded_ofCSystemW {Γ : CSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
     (h : XItem.ded X t ∈ ofCSystemW W Γ) :
     ∃ x : α τ, X = W τ x ∧ t = (fun _ => Term.var x) ∧ Item.ded x ∈ Γ := by
-  obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp h
+  obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp h
   cases jt with
   | ded y =>
-    rw [ofItemW, XItem.ded.injEq] at heq
+    have heq : XItem.ded X t = XItem.ded (W _ y) (fun _ => (Term.var y : Term S α _)) := by
+      simpa [ofItemW] using hmem
+    rw [XItem.ded.injEq] at heq
     obtain ⟨rfl, hX, ht⟩ := heq
-    exact ⟨y, (eq_of_heq hX).symm, (eq_of_heq ht).symm, hjt⟩
-  | pub w u => exact absurd heq (by simp [ofItemW])
-  | eq u v => exact absurd heq (by simp [ofItemW])
-  | neq u v => exact absurd heq (by simp [ofItemW])
+    exact ⟨y, eq_of_heq hX, eq_of_heq ht, hjt⟩
+  | pub w u =>
+    simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with heq | heq <;> exact absurd heq (by simp)
+  | eq u v => exact absurd hmem (by simp [ofItemW, ofItem])
+  | neq u v => exact absurd hmem (by simp [ofItemW, ofItem])
 
 @[simp] theorem xValVars_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
     xValVars (ofCSystemW W Γ) = xValVars (ofCSystem Γ) := by
-  ext p
-  simp only [xValVars, ofCSystemW, ofCSystem, Set.mem_iUnion, exists_prop]
-  constructor
-  · rintro ⟨it, hit, hp⟩
-    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-    exact ⟨ofItem jt, List.mem_map.mpr ⟨jt, hjt, rfl⟩, (valVars_ofItemW jt) ▸ hp⟩
-  · rintro ⟨it, hit, hp⟩
-    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-    exact ⟨ofItemW W jt, List.mem_map.mpr ⟨jt, hjt, rfl⟩, (valVars_ofItemW jt).symm ▸ hp⟩
+  induction Γ with
+  | nil => rfl
+  | cons it Δ ih => rw [ofCSystemW_cons, ofCSystem_cons, xValVars_append, xValVars_append, ih,
+      xValVars_ofItemW]
 
 @[simp] theorem xCovered_ofCSystemW [DecidableEq (Sigma α)] [Nonempty ι] (Γ : CSystem S α ι) :
     xCovered (ofCSystemW W Γ) = csDed Γ := by
   have heq : xCovered (ofCSystemW W Γ) = xCovered (ofCSystem Γ) := by
-    ext p
-    simp only [xCovered, ofCSystemW, ofCSystem, Set.mem_iUnion, exists_prop]
-    constructor
-    · rintro ⟨it, hit, hp⟩
-      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-      exact ⟨ofItem jt, List.mem_map.mpr ⟨jt, hjt, rfl⟩, (covered_ofItemW jt) ▸ hp⟩
-    · rintro ⟨it, hit, hp⟩
-      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-      exact ⟨ofItemW W jt, List.mem_map.mpr ⟨jt, hjt, rfl⟩, (covered_ofItemW jt).symm ▸ hp⟩
+    induction Γ with
+    | nil => rfl
+    | cons it Δ ih => rw [ofCSystemW_cons, ofCSystem_cons, xCovered_append, xCovered_append,
+        ih, xCovered_ofItemW]
   rw [heq, xCovered_ofCSystem]
 
 /-! ### The freshness the two names ask for -/
@@ -191,120 +228,131 @@ structure WFresh [DecidableEq (Sigma α)] (W : ∀ τ : S.Srt, α τ → α τ)
   /-- And injective, so distinct constraints keep distinct names. -/
   inj : ∀ (τ : S.Srt) (x y : α τ), W τ x = W τ y → x = y
 
+@[simp] theorem xDed_ofItemW (it : Item S α ι) :
+    xDed (ofItemW (ι := ι) W it) =
+      {p : Sigma α | ∃ q, it.dedVar = some q ∧ p = ⟨q.1, W q.1 q.2⟩} := by
+  cases it <;> (ext p; simp [ofItemW, ofItem, xDed, XItem.dedVar, Item.dedVar, eq_comm])
+
 @[simp] theorem xDed_ofCSystemW (Γ : CSystem S α ι) :
     xDed (ofCSystemW W Γ) = {p : Sigma α | ∃ q ∈ csDed Γ, p = ⟨q.1, W q.1 q.2⟩} := by
-  ext p
-  constructor
-  · rintro hp
-    obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
-    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-    cases jt with
-    | ded x =>
-      refine ⟨⟨_, x⟩, List.mem_map.mpr ⟨Item.ded x, hjt, rfl⟩, ?_⟩
-      simpa [ofItemW, XItem.dedVar] using hd.symm
-    | pub w t => exact absurd hd (by simp [ofItemW, XItem.dedVar])
-    | eq u v => exact absurd hd (by simp [ofItemW, XItem.dedVar])
-    | neq u v => exact absurd hd (by simp [ofItemW, XItem.dedVar])
-  · rintro ⟨q, hq, rfl⟩
-    obtain ⟨it, hit, hd⟩ := List.mem_map.mp hq
-    cases it with
-    | ded x =>
-      obtain rfl : (⟨_, x⟩ : Sigma α) = q := by simpa [Item.dedVar] using hd
-      exact List.mem_map.mpr ⟨ofItemW W (Item.ded x), List.mem_map.mpr ⟨_, hit, rfl⟩, rfl⟩
-    | pub w t => exact absurd hd (by simp [Item.dedVar])
-    | eq u v => exact absurd hd (by simp [Item.dedVar])
-    | neq u v => exact absurd hd (by simp [Item.dedVar])
+  induction Γ with
+  | nil => ext p; simp [xDed, csDed]
+  | cons it Δ ih =>
+    rw [ofCSystemW_cons, xDed_append, ih, xDed_ofItemW]
+    ext p
+    simp only [Set.mem_union, Set.mem_ofPred_eq, csDed, List.map_cons, List.mem_cons]
+    constructor
+    · rintro (⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩)
+      exacts [⟨q, Or.inl hq.symm, rfl⟩, ⟨q, Or.inr hq, rfl⟩]
+    · rintro ⟨q, hq | hq, rfl⟩
+      exacts [Or.inl ⟨q, hq.symm, rfl⟩, Or.inr ⟨q, hq, rfl⟩]
+
+@[simp] theorem xIntro_ofItemW (it : Item S α ι) :
+    xIntro (ofItemW (ι := ι) W it) =
+      {p : Sigma α | it.par = some p} ∪
+        {p : Sigma α | ∃ q, it.dedVar = some q ∧ p = ⟨q.1, W q.1 q.2⟩} := by
+  cases it <;>
+    (ext p; simp [ofItemW, ofItem, xIntro, XItem.intro, XItem.bound, Item.par, Item.dedVar,
+      eq_comm])
 
 theorem xIntro_ofCSystemW (Γ : CSystem S α ι) :
     xIntro (ofCSystemW W Γ) = csPars Γ ∪ {p : Sigma α | ∃ q ∈ csDed Γ, p = ⟨q.1, W q.1 q.2⟩} := by
-  classical
-  ext p
-  constructor
-  · intro hp
-    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
-    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-    cases jt with
-    | pub w t =>
-      refine Or.inl (List.mem_map.mpr ⟨Item.pub w t, hjt, ?_⟩)
-      simpa [ofItemW, XItem.intro, XItem.bound, Item.par, eq_comm] using hp'
-    | ded x =>
-      refine Or.inr ⟨⟨_, x⟩, List.mem_map.mpr ⟨Item.ded x, hjt, rfl⟩, ?_⟩
-      simpa [ofItemW, XItem.intro, XItem.bound] using hp'
-    | eq u v => exact absurd hp' (by simp [ofItemW, XItem.intro, XItem.bound])
-    | neq u v => exact absurd hp' (by simp [ofItemW, XItem.intro, XItem.bound])
-  · rintro (hp | ⟨q, hq, rfl⟩)
-    · obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
-      cases it with
-      | pub w t =>
-        obtain rfl : (⟨_, w⟩ : Sigma α) = p := by simpa [Item.par] using hd
-        exact Set.mem_iUnion₂.mpr ⟨ofItemW W (Item.pub w t), List.mem_map.mpr ⟨_, hit, rfl⟩,
-          by simp [ofItemW, XItem.intro, XItem.bound]⟩
-      | ded x => exact absurd hd (by simp [Item.par])
-      | eq u v => exact absurd hd (by simp [Item.par])
-      | neq u v => exact absurd hd (by simp [Item.par])
-    · obtain ⟨it, hit, hd⟩ := List.mem_map.mp hq
-      cases it with
-      | ded x =>
-        obtain rfl : (⟨_, x⟩ : Sigma α) = q := by simpa [Item.dedVar] using hd
-        exact Set.mem_iUnion₂.mpr ⟨ofItemW W (Item.ded x), List.mem_map.mpr ⟨_, hit, rfl⟩,
-          by simp [ofItemW, XItem.intro, XItem.bound]⟩
-      | pub w t => exact absurd hd (by simp [Item.dedVar])
-      | eq u v => exact absurd hd (by simp [Item.dedVar])
-      | neq u v => exact absurd hd (by simp [Item.dedVar])
+  induction Γ with
+  | nil => ext p; simp [xIntro, csPars, csDed]
+  | cons it Δ ih =>
+    rw [ofCSystemW_cons, xIntro_append, ih, xIntro_ofItemW]
+    ext p
+    simp only [Set.mem_union, Set.mem_ofPred_eq, csPars, csDed, List.map_cons, List.mem_cons]
+    constructor
+    · rintro ((hp | ⟨q, hq, rfl⟩) | (hp | ⟨q, hq, rfl⟩))
+      exacts [Or.inl (Or.inl hp.symm), Or.inr ⟨q, Or.inl hq.symm, rfl⟩,
+        Or.inl (Or.inr hp), Or.inr ⟨q, Or.inr hq, rfl⟩]
+    · rintro ((hp | hp) | ⟨q, hq | hq, rfl⟩)
+      exacts [Or.inl (Or.inl hp.symm), Or.inr (Or.inl hp),
+        Or.inl (Or.inr ⟨q, hq.symm, rfl⟩), Or.inr (Or.inr ⟨q, hq, rfl⟩)]
 
 @[simp] theorem xSolVals_ofCSystemW (Γ : CSystem S α ι) : xSolVals (ofCSystemW W Γ) = ∅ := by
   ext q
   simp only [Set.mem_empty_iff_false, iff_false]
   rintro ⟨x, hx⟩
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hx
-  cases it <;> exact absurd heq (by simp [ofItemW])
+  obtain ⟨it, -, hmem⟩ := List.mem_flatMap.mp hx
+  cases it <;> exact absurd hmem (by simp [ofItemW, ofItem])
 
 /-- **It resolves nothing.** -/
 theorem xValsOk_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
     XValsOk (ofCSystemW W Γ) := by
   intro it hit p hp hc
   obtain ⟨jt, hjt, hs⟩ := List.mem_map.mp hc
-  obtain ⟨kt, -, rfl⟩ := List.mem_map.mp hjt
-  exact absurd hs (by simp)
+  obtain ⟨kt, -, hmem⟩ := List.mem_flatMap.mp hjt
+  cases kt with
+  | pub w t =>
+    simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with rfl | rfl <;> simp [XItem.solvedFo] at hs
+  | _ =>
+    simp only [ofItemW, ofItem, List.mem_singleton] at hmem
+    subst hmem
+    simp [XItem.solvedFo] at hs
 
 /-- **And carries no equation.** -/
 theorem noEqn_ofCSystemW (Γ : CSystem S α ι) (Zs : List (Sigma α)) (τ : S.Srt)
     (M N : Term S α τ) : XItem.eqn Zs M N ∉ ofCSystemW W Γ := by
   intro h
-  obtain ⟨it, -, heq⟩ := List.mem_map.mp h
-  cases it <;> exact absurd heq (by simp [ofItemW])
+  obtain ⟨it, -, hmem⟩ := List.mem_flatMap.mp h
+  cases it <;> exact absurd hmem (by simp [ofItemW, ofItem])
 
-/-- **Nor a rule the procedure derived.** -/
-theorem xNoKnow_ofCSystemW (Γ : CSystem S α ι) : XNoKnow (ofCSystemW W Γ) := by
+/-- **And its rules are a frame**: each one's recipe is the parameter beside it. -/
+theorem xIsFrame_ofCSystemW (Γ : CSystem S α ι) : XIsFrame (ofCSystemW W Γ) := by
   intro τ M t h
-  obtain ⟨it, -, heq⟩ := List.mem_map.mp h
-  cases it <;> exact absurd heq (by simp [ofItemW])
+  obtain ⟨it, -, hmem⟩ := List.mem_flatMap.mp h
+  cases it with
+  | pub w' t' =>
+    simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with heq | heq
+    · exact absurd heq (by simp)
+    · injection heq with h1 h2 h3
+      subst h1
+      exact ⟨w', eq_of_heq h2⟩
+  | _ => exact absurd hmem (by simp [ofItemW, ofItem])
 
 /-- **And its equations are totally stratified**, there being none. -/
 theorem xTotStratEqns_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
     XTotStratEqns (ofCSystemW W Γ) := by
   intro it hit
-  obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
-  cases jt <;> trivial
+  obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
+  cases jt with
+  | pub w t =>
+    simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with rfl | rfl <;> trivial
+  | _ =>
+    simp only [ofItemW, ofItem, List.mem_singleton] at hmem
+    subst hmem
+    trivial
 
 /-- **A value's variable is a constraint's**, which is chapter 3's well-formedness. -/
 theorem xValVars_subset_csDed [DecidableEq (Sigma α)] {Γ : CSystem S α ι} (hwf : SysWF Γ) :
     xValVars (ofCSystem Γ) ⊆ csDed Γ := by
   intro p hp
   obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
-  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp hit
   cases jt with
   | ded x =>
+    obtain rfl : it = XItem.ded x (fun _ => (Term.var x : Term S α _)) := by
+      simpa [ofItem] using hmem
     obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp'
     simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi
     rw [hi]
     exact List.mem_map.mpr ⟨Item.ded x, hjt, rfl⟩
   | pub w t =>
-    exact hwf.varSet_subset _ hjt (by simpa [ofItem, XItem.valVars, Item.varSet] using hp')
+    simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with rfl | rfl
+    · exact absurd hp' (by simp [XItem.valVars])
+    · exact hwf.varSet_subset _ hjt (by simpa [XItem.valVars, Item.varSet] using hp')
   | eq u v =>
-    exact hwf.varSet_subset _ hjt (by simpa [ofItem, XItem.valVars, Item.varSet] using hp')
+    obtain rfl : it = XItem.eq u v := by simpa [ofItem] using hmem
+    exact hwf.varSet_subset _ hjt (by simpa [XItem.valVars, Item.varSet] using hp')
   | neq u v =>
-    exact hwf.varSet_subset _ hjt (by simpa [ofItem, XItem.valVars, Item.varSet] using hp')
+    obtain rfl : it = XItem.neq u v := by simpa [ofItem] using hmem
+    exact hwf.varSet_subset _ hjt (by simpa [XItem.valVars, Item.varSet] using hp')
 
 /-- **It leaves nothing not pre-resolved**, each constraint asking for the variable it covers. -/
 theorem xNpsOk_ofCSystemW (Γ : CSystem S α ι) : XNpsOk (ofCSystemW W Γ) := by
@@ -330,7 +378,8 @@ theorem xCovers_ofCSystemW [Nonempty ι] {Γ : CSystem S α ι} {x : Sigma α} (
   cases it with
   | ded y =>
     obtain rfl : (⟨_, y⟩ : Sigma α) = x := by simpa [Item.dedVar] using hd
-    refine ⟨ofItemW W (Item.ded y), List.mem_map.mpr ⟨_, hit, rfl⟩, rfl, ?_⟩
+    refine ⟨XItem.ded (W _ y) (fun _ => Term.var y),
+      List.mem_flatMap.mpr ⟨_, hit, by simp [ofItemW]⟩, rfl, ?_⟩
     exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩
   | pub w t => exact absurd hd (by simp [Item.dedVar])
   | eq u v => exact absurd hd (by simp [Item.dedVar])
@@ -354,6 +403,41 @@ theorem sep_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ
 
 /-- **The renamed system is well formed**: the only thing the renaming changes is which variable a
 constraint introduces, and the new one is fresh. -/
+theorem xSysWF_append_ofItemW [Kinds S] {Γ : XSystem S α ι} {it : Item S α ι} (h : XSysWF Γ)
+    (hbp : ∀ p, it.par = some p → p ∉ xIntro Γ)
+    (hbd : ∀ q, it.dedVar = some q → (⟨q.1, W q.1 q.2⟩ : Sigma α) ∉ xIntro Γ)
+    (hv : Item.varSet it ⊆ xCovered Γ) : XSysWF (Γ ++ ofItemW W it) := by
+  cases it with
+  | pub w t =>
+    have h₁ : XSysWF (Γ ++ [(XItem.pub w : XItem S α ι)]) :=
+      .snoc h (fun p hp => hbp p (by simpa [Item.par, eq_comm] using hp))
+        (by simp [XItem.ruleVars]) trivial
+    have hgoal : Γ ++ ofItemW W (Item.pub w t) =
+        (Γ ++ [(XItem.pub w : XItem S α ι)]) ++ [XItem.know (Term.var w) t] := by
+      simp [ofItemW, ofItem]
+    rw [hgoal]
+    refine .snoc h₁ (by simp [XItem.intro, XItem.bound]) ?_ ⟨pubTerm_var _, ?_⟩
+    · rw [xCovered_append]
+      exact (hv.trans Set.subset_union_left : Item.varSet (Item.pub w t) ⊆ _)
+    · simp only [Term.varFinset_var, Finset.coe_singleton, Set.singleton_subset_iff]
+      exact Or.inl (by simp)
+  | ded x =>
+    have hgoal : Γ ++ ofItemW W (Item.ded x) =
+        Γ ++ [XItem.ded (W _ x) (fun _ => (Term.var x : Term S α _))] := rfl
+    rw [hgoal]
+    refine .snoc h (fun p hp => ?_) (by simp [XItem.ruleVars]) trivial
+    obtain rfl : (⟨_, W _ x⟩ : Sigma α) = p := by
+      simpa [XItem.intro, XItem.bound, eq_comm] using hp
+    exact hbd ⟨_, x⟩ rfl
+  | eq u v =>
+    have hgoal : Γ ++ ofItemW W (Item.eq u v) = Γ ++ [XItem.eq u v] := by simp [ofItemW, ofItem]
+    rw [hgoal]
+    exact .snoc h (by simp [XItem.intro, XItem.bound]) (by simp [XItem.ruleVars]) trivial
+  | neq u v =>
+    have hgoal : Γ ++ ofItemW W (Item.neq u v) = Γ ++ [XItem.neq u v] := by simp [ofItemW, ofItem]
+    rw [hgoal]
+    exact .snoc h (by simp [XItem.intro, XItem.bound]) (by simp [XItem.ruleVars]) trivial
+
 theorem xSysWF_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : WFresh W Γ)
     (h : SysWF Γ) :
     XSysWF (ofCSystemW W Γ) := by
@@ -363,54 +447,30 @@ theorem xSysWF_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : W
     obtain ⟨hwf, hb, hv⟩ := h.snoc_inv
     have hWΔ : WFresh W Δ := by
       refine ⟨fun τ x hc => hW.fresh τ x ?_, hW.inj⟩
-      have hsub : ofCSystem Δ ⊆ ofCSystem (Δ ++ [it]) := by
-        rw [show ofCSystem (Δ ++ [it]) = ofCSystem Δ ++ [ofItem it] by simp [ofCSystem]]
-        exact List.subset_append_left ..
-      exact xVars_mono hsub hc
-    have hmap : ofCSystemW W (Δ ++ [it]) = ofCSystemW W Δ ++ [ofItemW W it] := by
-      simp [ofCSystemW]
-    rw [hmap]
-    refine .snoc (ih hWΔ hwf) (fun p hp => ?_) ?_ (recipesOk_ofItemW _ it)
+      exact xVars_mono (by rw [ofCSystem_append]; exact List.subset_append_left ..) hc
+    rw [ofCSystemW_append, ofCSystemW_singleton]
+    refine xSysWF_append_ofItemW (ih hWΔ hwf) (fun p hp => ?_) (fun q hq => ?_) ?_
     · rw [xIntro_ofCSystemW]
-      rintro (hcp | ⟨⟨ν, z⟩, hq, rfl⟩)
-      · -- chapter 3's own names are bound once, and the new ones are fresh
-        cases it with
-        | pub w t =>
-          obtain rfl : (⟨_, w⟩ : Sigma α) = p := by
-            simpa [ofItemW, XItem.intro, XItem.bound, eq_comm] using hp
-          exact hb _ rfl (csPars_subset_csBound _ hcp)
-        | ded x =>
-          obtain rfl : (⟨_, W _ x⟩ : Sigma α) = p := by
-            simpa [ofItemW, XItem.intro, XItem.bound, eq_comm] using hp
-          refine hW.fresh _ x (mem_xVars_of_mem_xIntro ?_)
-          rw [xIntro_ofCSystem, xBound_ofCSystem]
-          refine csPars_subset_csBound _ ?_
-          rw [csPars_append]
-          exact Or.inl hcp
-        | eq u v => exact absurd hp (by simp [ofItemW, XItem.intro, XItem.bound])
-        | neq u v => exact absurd hp (by simp [ofItemW, XItem.intro, XItem.bound])
-      · cases it with
-        | pub w t =>
-          have heq : (⟨ν, W ν z⟩ : Sigma α) = ⟨_, w⟩ := by
-            simpa [ofItemW, XItem.intro, XItem.bound] using hp
-          refine hW.fresh ν z (mem_xVars_of_mem_xIntro ?_)
-          rw [heq, xIntro_ofCSystem, xBound_ofCSystem]
-          refine csPars_subset_csBound _ ?_
-          rw [csPars_append]
-          exact Or.inr (by simp [csPars, Item.par])
-        | ded x =>
-          have heq : (⟨ν, W ν z⟩ : Sigma α) = ⟨_, W _ x⟩ := by
-            simpa [ofItemW, XItem.intro, XItem.bound] using hp
-          rw [Sigma.mk.injEq] at heq
-          obtain ⟨rfl, heq₂⟩ := heq
-          obtain rfl : z = x := hW.inj _ z x (eq_of_heq heq₂)
-          exact hb _ rfl (csDed_subset_csBound _ hq)
-        | eq u v => exact absurd hp (by simp [ofItemW, XItem.intro, XItem.bound])
-        | neq u v => exact absurd hp (by simp [ofItemW, XItem.intro, XItem.bound])
+      rintro (hcp | ⟨⟨ν, z⟩, hqd, rfl⟩)
+      · refine hb _ ?_ (csPars_subset_csBound _ hcp)
+        cases it <;> simp_all [Item.par, Item.bound]
+      · refine hW.fresh ν z (mem_xVars_of_mem_xIntro ?_)
+        rw [xIntro_ofCSystem, xBound_ofCSystem]
+        refine csPars_subset_csBound _ ?_
+        rw [csPars_append]
+        exact Or.inr (by simp [csPars, ← hp])
+    · rw [xIntro_ofCSystemW]
+      rintro (hcp | ⟨⟨ν, z⟩, hqd, heq⟩)
+      · refine hW.fresh _ q.2 (mem_xVars_of_mem_xIntro ?_)
+        rw [xIntro_ofCSystem, xBound_ofCSystem]
+        exact csPars_subset_csBound _ (by rw [csPars_append]; exact Or.inl hcp)
+      · rw [Sigma.mk.injEq] at heq
+        obtain ⟨rfl, heq₂⟩ := heq
+        obtain rfl : z = q.2 := (hW.inj _ q.2 z (eq_of_heq heq₂)).symm
+        refine hb _ ?_ (csDed_subset_csBound _ hqd)
+        cases it <;> simp_all [Item.dedVar, Item.bound]
     · rw [xCovered_ofCSystemW]
-      refine subset_trans ?_ hv
-      rw [ruleVars_ofItemW]
-      cases it <;> simp [ofItem, XItem.ruleVars, Item.varSet]
+      exact hv
 
 /-- **And stratified**, Proposition 4.19's base case: a published value's variables are asked for by
 constraints standing *before* the item that publishes them, so their arity is below the parameter's
@@ -426,42 +486,52 @@ theorem xStrat_ofCSystemW [Kinds S] [Nonempty ι] {Γ : CSystem S α ι} (hW : W
     obtain ⟨hwf, hb, hv⟩ := h.snoc_inv
     have hWΔ : WFresh W Δ := by
       refine ⟨fun τ x hc => hW.fresh τ x ?_, hW.inj⟩
-      have hsub : ofCSystem Δ ⊆ ofCSystem (Δ ++ [it]) := by
-        rw [show ofCSystem (Δ ++ [it]) = ofCSystem Δ ++ [ofItem it] by simp [ofCSystem]]
-        exact List.subset_append_left ..
-      exact xVars_mono hsub hc
-    rw [show ofCSystemW W (Δ ++ [it]) = ofCSystemW W Δ ++ [ofItemW W it] by simp [ofCSystemW]]
+      exact xVars_mono (by rw [ofCSystem_append]; exact List.subset_append_left ..) hc
+    rw [ofCSystemW_append, ofCSystemW_singleton]
     refine (ih hWΔ hwf).append fun jt hjt => ?_
-    obtain rfl : jt = ofItemW W it := by simpa using hjt
     cases it with
     | pub w t =>
       have hnotw : (⟨_, w⟩ : Sigma α) ∉ xPars (ofCSystemW W Δ) := by
         rw [xPars_ofCSystemW]
         exact fun hc => hb _ rfl (csPars_subset_csBound _ hc)
+      simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hjt
+      rcases hjt with rfl | rfl
+      · trivial
       refine ⟨fun y hy => ?_, fun x hx => ?_⟩
       · obtain rfl : y = w := by
           rw [Term.var.injEq] at hy
           exact hy.symm
         rw [xPars_append]
-        exact Or.inr (by simp [xPars, ofItemW, XItem.par])
-      · have hxd : x ∈ csDed Δ := hv (by simpa [ofItemW, XItem.ruleVars, Item.varSet] using hx)
+        exact Or.inr (by simp [xPars, ofItemW, ofItem, XItem.par])
+      · have hxd : x ∈ csDed Δ := hv (by simpa [XItem.ruleVars, Item.varSet] using hx)
         refine ⟨⟨x.1, W x.1 x.2⟩,
           (xCovers_ofCSystemW hxd).mono (List.subset_append_left ..), Or.inr ?_⟩
-        rw [maxpar_var]
-        refine dedLevel_lt_parLevel_of_mem (Γ₂ := []) hnotw ?_
+        rw [maxpar_var, show ofItemW W (Item.pub w t) =
+          (XItem.pub w : XItem S α ι) :: [XItem.know (Term.var w) t] from rfl]
+        refine dedLevel_lt_parLevel_of_mem (Γ₂ := [XItem.know (Term.var w) t]) hnotw ?_
         rw [xDed_ofCSystemW]
         exact ⟨x, hxd, rfl⟩
-    | _ => trivial
+    | _ =>
+      simp only [ofItemW, ofItem, List.mem_singleton] at hjt
+      subst hjt
+      trivial
 
 /-- **Its environment rules are its parameters**, which are totally stratified by themselves. -/
 theorem xTotStratSys_ofCSystemW [Kinds S] {Γ : CSystem S α ι}
     (hwf : XSysWF (ofCSystemW W Γ)) :
     XTotStratSys (ofCSystemW W Γ) := by
   intro it hit
-  obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
+  obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp hit
   cases jt with
-  | pub w t => exact totStratOk_pub hwf hit
-  | _ => trivial
+  | pub w t =>
+    simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with rfl | rfl
+    · trivial
+    · exact totStratOk_pub hwf (List.mem_flatMap.mpr ⟨_, hjt, by simp [ofItemW, ofItem]⟩)
+  | _ =>
+    simp only [ofItemW, ofItem, List.mem_singleton] at hmem
+    subst hmem
+    trivial
 
 end Rename
 
@@ -480,23 +550,35 @@ variable {W : ∀ τ : S.Srt, α τ → α τ} {E R : Rules S α} {rc rc' : Subs
 /-- The facts a system offers do not depend on the second-order names of its constraints: an
 initial system's rules are its `pub` items, and their recipes are the parameters themselves. -/
 theorem xFacts_ofCSystemW (Γ : CSystem S α ι) (rc rc' : Subst S α α)
+    (hrc : ∀ p ∈ csPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hrc' : ∀ p ∈ csPars Γ, rc' p.1 p.2 = Term.var p.2)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     xFacts rc' lv (ofCSystemW W Γ) = xFacts rc lv (ofCSystem Γ) := by
-  have hitem : ∀ it : Item S α ι,
-      XItem.fact rc' lv (ofItemW W it) = XItem.fact rc lv (ofItem it) := by
-    intro it
-    cases it <;> rfl
+  have hmap : ∀ Δ : CSystem S α ι, (∀ p ∈ csPars Δ, rc p.1 p.2 = Term.var p.2) →
+      (∀ p ∈ csPars Δ, rc' p.1 p.2 = Term.var p.2) →
+      (ofCSystemW W Δ).map (XItem.fact rc' lv) = (ofCSystem Δ).map (XItem.fact rc lv) := by
+    intro Δ
+    induction Δ with
+    | nil => intro _ _; rfl
+    | cons it Η ih =>
+      intro h1 h2
+      have hsub : ∀ p ∈ csPars Η, p ∈ csPars (it :: Η) := fun p hp =>
+        List.mem_map.mpr (by
+          obtain ⟨jt, hjt, hd⟩ := List.mem_map.mp hp
+          exact ⟨jt, List.mem_cons_of_mem _ hjt, hd⟩)
+      rw [ofCSystemW_cons, ofCSystem_cons, List.map_append, List.map_append,
+        ih (fun p hp => h1 p (hsub p hp)) (fun p hp => h2 p (hsub p hp))]
+      congr 1
+      cases it with
+      | pub w t =>
+        have hmem : (⟨_, w⟩ : Sigma α) ∈ csPars (Item.pub w t :: Η) :=
+          List.mem_map.mpr ⟨Item.pub w t, List.mem_cons_self .., rfl⟩
+        simp only [ofItemW, ofItem, List.map_cons, List.map_nil, XItem.fact, Term.subst_var,
+          h1 _ hmem, h2 _ hmem]
+      | _ => rfl
+  rw [xFacts, xFacts]
   ext F
-  rw [xFacts, xFacts, Set.mem_ofPred_eq, Set.mem_ofPred_eq]
-  constructor
-  · intro h
-    obtain ⟨it, hit, hf⟩ := List.mem_map.mp h
-    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-    exact List.mem_map.mpr ⟨ofItem jt, List.mem_map.mpr ⟨jt, hjt, rfl⟩, (hitem jt) ▸ hf⟩
-  · intro h
-    obtain ⟨it, hit, hf⟩ := List.mem_map.mp h
-    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-    exact List.mem_map.mpr ⟨ofItemW W jt, List.mem_map.mpr ⟨jt, hjt, rfl⟩, (hitem jt).symm ▸ hf⟩
+  rw [Set.mem_ofPred_eq, Set.mem_ofPred_eq, hmap Γ hrc hrc']
 
 open scoped Classical in
 /-- The assignment read at the second-order names: `W x` gets what `x` had, and everything else is
@@ -522,47 +604,56 @@ theorem rcW_of_not_mem_range {rc : Subst S α α} {τ : S.Srt} {y : α τ}
     exact absurd h' h
   · rfl
 
-/-- **An item's condition travels to the two names**: the only thing it reads differently is the
-recipe of the constraint, and that is the one place the re-indexed assignment is made to agree. -/
-theorem xItemOk_ofItemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ Γ : CSystem S α ι}
+/-- **A run over one item's images travels to the two names**: the only thing it reads differently
+is the recipe of the constraint, and that is the one place the re-indexed assignment is made to
+agree. -/
+theorem xRunsFrom_ofItemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ Γ : CSystem S α ι}
     {it : Item S α ι}
     (hrc : ∀ (τ : S.Srt) (x : α τ), rc' τ (W τ x) = rc τ x)
-    (hok : XItemOk E R false rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it)) :
-    XItemOk E R false rc' lv (ofCSystemW W Γ₀) (ofCSystemW W Γ) (ofItemW W it) := by
+    (hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2)
+    (hpar' : ∀ p ∈ csPars Γ₀, rc' p.1 p.2 = Term.var p.2)
+    (hok : XRunsFrom E R false rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it)) :
+    XRunsFrom E R false rc' lv (ofCSystemW W Γ₀) (ofCSystemW W Γ) (ofItemW W it) := by
   cases it with
-  | pub w t => exact trivial
+  | pub w t => exact ⟨trivial, trivial, trivial⟩
   | @ded τ x =>
-    simp only [ofItemW, ofItem, XItemOk] at hok ⊢
-    rw [hrc τ x, xFacts_ofCSystemW Γ₀ rc rc' lv]
-    refine ⟨⟨hok.1.1, ?_⟩, hok.2⟩
-    rw [xPars_ofCSystemW, ← xPars_ofCSystem]
-    exact hok.1.2
-  | eq u v => exact hok
-  | neq u v => exact hok
+    refine ⟨?_, trivial⟩
+    have hok' := hok.1
+    simp only [XItemOk] at hok' ⊢
+    rw [hrc τ x, xFacts_ofCSystemW Γ₀ rc rc' hpar hpar' lv]
+    refine ⟨⟨hok'.1.1, ?_⟩, hok'.2⟩
+    rw [xPars_ofCSystemW']
+    exact hok'.1.2
+  | eq u v => exact ⟨hok.1, trivial⟩
+  | neq u v => exact ⟨hok.1, trivial⟩
 
 /-- **And so does the run.** -/
 theorem xRunsFrom_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ₀ : CSystem S α ι}
-    (hrc : ∀ (τ : S.Srt) (x : α τ), rc' τ (W τ x) = rc τ x) :
+    (hrc : ∀ (τ : S.Srt) (x : α τ), rc' τ (W τ x) = rc τ x)
+    (hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2)
+    (hpar' : ∀ p ∈ csPars Γ₀, rc' p.1 p.2 = Term.var p.2) :
     ∀ {Γ Δ : CSystem S α ι},
       XRunsFrom E R false rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofCSystem Δ) →
       XRunsFrom E R false rc' lv (ofCSystemW W Γ₀) (ofCSystemW W Γ) (ofCSystemW W Δ)
   | _, [], _ => trivial
   | Γ, it :: Δ, hrun => by
-    refine ⟨xItemOk_ofItemW hrc hrun.1, ?_⟩
-    have h2 := xRunsFrom_ofCSystemW (Γ₀ := Γ₀) (Γ := Γ ++ [it]) (Δ := Δ) hrc
-      (by rw [show ofCSystem (Γ ++ [it]) = ofCSystem Γ ++ [ofItem it] by simp [ofCSystem]]
-          exact hrun.2)
-    rwa [show ofCSystemW W (Γ ++ [it]) = ofCSystemW W Γ ++ [ofItemW W it] by simp [ofCSystemW]]
-      at h2
+    rw [ofCSystem_cons, XRunsFrom_append] at hrun
+    rw [ofCSystemW_cons, XRunsFrom_append]
+    refine ⟨xRunsFrom_ofItemW hrc hpar hpar' hrun.1, ?_⟩
+    have h2 := xRunsFrom_ofCSystemW (Γ₀ := Γ₀) (Γ := Γ ++ [it]) (Δ := Δ) hrc hpar hpar'
+      (by rw [ofCSystem_append, ofCSystem_singleton]; exact hrun.2)
+    rwa [ofCSystemW_append, ofCSystemW_singleton] at h2
 
 /-- **The solution, at the two names.** -/
 theorem xSatBy_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ : CSystem S α ι}
     (hrc : ∀ (τ : S.Srt) (x : α τ), rc' τ (W τ x) = rc τ x)
+    (hpar : ∀ p ∈ csPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hpar' : ∀ p ∈ csPars Γ, rc' p.1 p.2 = Term.var p.2)
     (hsat : XSatBy E R false rc lv (ofCSystem Γ)) :
     XSatBy E R false rc' lv (ofCSystemW W Γ) := by
-  have h := xRunsFrom_ofCSystemW (Γ₀ := Γ) (Γ := []) (Δ := Γ) (rc' := rc') hrc
-    (by simpa [XSatBy, ofCSystem] using hsat)
-  simpa [XSatBy, ofCSystemW] using h
+  have h := xRunsFrom_ofCSystemW (Γ₀ := Γ) (Γ := []) (Δ := Γ) (rc' := rc') hrc hpar hpar'
+    (by simpa [XSatBy] using hsat)
+  simpa [XSatBy] using h
 
 /-- **And it is the identity on the parameters**, the new names being fresh. -/
 theorem rcOk_rcW [DecidableEq (Sigma α)] {Γ : CSystem S α ι} (hW : WFresh W Γ)
@@ -590,51 +681,85 @@ theorem xPreResolved_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf :
     XPreResolved (ofCSystemW W Γ) := by
   have hwfX : XSysWF (ofCSystemW W Γ) := xSysWF_ofCSystemW hW hwf
   refine ⟨fun it hit => ?_, fun Γ₁ Γ₂ Γ₃ it it' hdec => Set.disjoint_left.mpr fun p hp hp' => ?_⟩
-  · obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
+  · obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
     cases jt with
-    | ded x => exact ⟨x, rfl⟩
-    | pub w t => trivial
-    | eq u v => trivial
-    | neq u v => trivial
+    | ded x =>
+      obtain rfl : it = XItem.ded (W _ x) (fun _ => (Term.var x : Term S α _)) := by
+        simpa [ofItemW] using hmem
+      exact ⟨x, rfl⟩
+    | pub w t =>
+      simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+      rcases hmem with rfl | rfl <;> trivial
+    | _ =>
+      simp only [ofItemW, ofItem, List.mem_singleton] at hmem
+      subst hmem
+      trivial
+  -- the two items cover something, so both are constraints, and then they are the same one
   have hit : it ∈ ofCSystemW W Γ := by
-    rw [hdec]
-    exact List.mem_append_right _ (List.mem_cons_self ..)
+    rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..)
   have hit' : it' ∈ ofCSystemW W Γ := by
     rw [hdec]
     exact List.mem_append_right _
       (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
-  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-  obtain ⟨jt', hjt', rfl⟩ := List.mem_map.mp hit'
-  have hdec' : ofCSystemW W Γ = (Γ₁ ++ ofItemW W jt :: Γ₂) ++ ofItemW W jt' :: Γ₃ := by
+  obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp hit
+  obtain ⟨jt', hjt', hmem'⟩ := List.mem_flatMap.mp hit'
+  have hded : ∀ {kt : Item S α ι} {ut : XItem S α ι}, ut ∈ ofItemW (ι := ι) W kt →
+      (XItem.covered ut).Nonempty → ∃ (ν : S.Srt) (x : α ν), kt = Item.ded x ∧
+        ut = XItem.ded (W ν x) (fun _ => (Term.var x : Term S α ν)) := by
+    intro kt ut hu ⟨q, hq⟩
+    cases kt with
+    | ded x =>
+      obtain rfl : ut = XItem.ded (W _ x) (fun _ => (Term.var x : Term S α _)) := by
+        simpa [ofItemW] using hu
+      exact ⟨_, x, rfl, rfl⟩
+    | pub w t =>
+      simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hu
+      rcases hu with rfl | rfl <;> exact absurd hq (by simp [XItem.covered])
+    | _ =>
+      simp only [ofItemW, ofItem, List.mem_singleton] at hu
+      subst hu
+      exact absurd hq (by simp [XItem.covered])
+  obtain ⟨ν, x, rfl, rfl⟩ := hded hmem ⟨p, hp⟩
+  obtain ⟨ν', x', rfl, rfl⟩ := hded hmem' ⟨p, hp'⟩
+  have hdec' : ofCSystemW W Γ =
+      (Γ₁ ++ XItem.ded (W _ x) (fun _ => (Term.var x : Term S α _)) :: Γ₂) ++
+        XItem.ded (W _ x') (fun _ => (Term.var x' : Term S α _)) :: Γ₃ := by
     rw [hdec]; simp
   obtain ⟨hb, -, -⟩ := hwfX.at_pos hdec'
-  cases jt with
-  | ded x =>
-    cases jt' with
-    | ded x' =>
-      -- the two constraints cover the same variable, so they are the same one
-      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
-      obtain ⟨i', hi'⟩ := Set.mem_iUnion.mp hp'
-      simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi hi'
-      rw [hi] at hi'
-      rw [Sigma.mk.injEq] at hi'
-      obtain ⟨rfl, hx⟩ := hi'
-      obtain rfl : x = x' := eq_of_heq hx
-      refine hb (⟨_, W _ x⟩ : Sigma α) (by simp [ofItemW, XItem.intro, XItem.bound]) ?_
-      exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
-        (by simp [ofItemW, XItem.intro, XItem.bound])
-    | pub w t => exact absurd hp' (by simp [ofItemW, XItem.covered])
-    | eq u v => exact absurd hp' (by simp [ofItemW, XItem.covered])
-    | neq u v => exact absurd hp' (by simp [ofItemW, XItem.covered])
-  | pub w t => exact absurd hp (by simp [ofItemW, XItem.covered])
-  | eq u v => exact absurd hp (by simp [ofItemW, XItem.covered])
-  | neq u v => exact absurd hp (by simp [ofItemW, XItem.covered])
+  -- the two constraints cover the same variable, so they carry the same name
+  obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+  obtain ⟨i', hi'⟩ := Set.mem_iUnion.mp hp'
+  simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi hi'
+  rw [hi] at hi'
+  rw [Sigma.mk.injEq] at hi'
+  obtain ⟨rfl, hx⟩ := hi'
+  obtain rfl : x = x' := eq_of_heq hx
+  refine hb (⟨_, W _ x⟩ : Sigma α) (by simp [XItem.intro, XItem.bound]) ?_
+  exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
+    (by simp [XItem.intro, XItem.bound])
 
-/-- **And saturated for the four priority rules**, having no derived rule. -/
-theorem xPrioResolved_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ) :
-    XPrioResolved (ofCSystemW W Γ) :=
-  ⟨xPreResolved_ofCSystemW hW hwf, fun τ M t hit _ =>
-    absurd hit (xNoKnow_ofCSystemW Γ τ M t)⟩
+/-- **Property (a) at an initial system**: no published value is a bare variable. The thesis does
+not assume this — it runs `Discard` first, its `Φ` holding the `pub` rules — and since the split of
+`pub` (finding 72) this encoding's `Φ` holds them too, so the entry point owes the same step. -/
+def CsRulesNv (Γ : CSystem S α ι) : Prop :=
+  ∀ (τ : S.Srt) (w : α τ) (t : Val S α ι τ), Item.pub w t ∈ Γ →
+    ∀ (i : ι) (y : α τ), t i ≠ Term.var y
+
+/-- **And saturated for the four priority rules**, given property (a) at its published values. -/
+theorem xPrioResolved_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ)
+    (hnv : CsRulesNv Γ) : XPrioResolved (ofCSystemW W Γ) := by
+  refine ⟨xPreResolved_ofCSystemW hW hwf, fun τ M t hit y hc => ?_⟩
+  obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp hit
+  cases jt with
+  | pub w t' =>
+    simp only [ofItemW, ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with heq | heq
+    · exact absurd heq (by simp)
+    · injection heq with h1 h2 h3
+      subst h1
+      obtain rfl : t = t' := eq_of_heq h3
+      exact hnv _ w t hjt (Classical.arbitrary ι) y (by rw [hc])
+  | _ => exact absurd hmem (by simp [ofItemW, ofItem])
 
 /-- **And the whole of the invariant `lem:comp_prio` reads** — `sep` included, which is the point
 of the two names (finding 53). -/
@@ -660,8 +785,15 @@ variable [DecidableEq (Sigma α)]
 theorem xValsOk_ofCSystem (Γ : CSystem S α ι) : XValsOk (ofCSystem Γ) := by
   intro it hit p hp hc
   obtain ⟨jt, hjt, hs⟩ := List.mem_map.mp hc
-  obtain ⟨kt, -, rfl⟩ := List.mem_map.mp hjt
-  cases kt <;> exact absurd hs (by simp [ofItem, XItem.solvedFo])
+  obtain ⟨kt, -, hmem⟩ := List.mem_flatMap.mp hjt
+  cases kt with
+  | pub w t =>
+    simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with rfl | rfl <;> simp [XItem.solvedFo] at hs
+  | _ =>
+    simp only [ofItem, List.mem_singleton] at hmem
+    subst hmem
+    simp [XItem.solvedFo] at hs
 
 variable [Kinds S]
 
@@ -693,30 +825,54 @@ theorem xPreResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) :
     XPreResolved (ofCSystem Γ) := by
   refine xPreResolved_of_covered_subset_intro (xSysWF_ofCSystem hwf) (fun it hit => ?_)
     (fun it hit => ?_)
-  · obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
-    cases jt with
-    | ded x => exact ⟨x, rfl⟩
-    | pub w t => trivial
-    | eq u v => trivial
-    | neq u v => trivial
-  · obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
+  · obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
     cases jt with
     | ded x =>
+      obtain rfl : it = XItem.ded x (fun _ => (Term.var x : Term S α _)) := by
+        simpa [ofItem] using hmem
+      exact ⟨x, rfl⟩
+    | pub w t =>
+      simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+      rcases hmem with rfl | rfl <;> trivial
+    | _ =>
+      simp only [ofItem, List.mem_singleton] at hmem
+      subst hmem
+      trivial
+  · obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
+    cases jt with
+    | ded x =>
+      obtain rfl : it = XItem.ded x (fun _ => (Term.var x : Term S α _)) := by
+        simpa [ofItem] using hmem
       intro p hp
       obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
       simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hi
       rw [hi]
-      simp [ofItem, XItem.intro, XItem.bound]
-    | pub w t => exact fun p hp => absurd hp (by simp [ofItem, XItem.covered])
-    | eq u v => exact fun p hp => absurd hp (by simp [ofItem, XItem.covered])
-    | neq u v => exact fun p hp => absurd hp (by simp [ofItem, XItem.covered])
+      simp [XItem.intro, XItem.bound]
+    | pub w t =>
+      simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+      rcases hmem with rfl | rfl <;>
+        exact fun p hp => absurd hp (by simp [XItem.covered])
+    | _ =>
+      simp only [ofItem, List.mem_singleton] at hmem
+      subst hmem
+      exact fun p hp => absurd hp (by simp [XItem.covered])
 
 /-- **And saturated for the four priority rules**, property (a) having nothing to say of a system
 with no derived rule. -/
-theorem xPrioResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) :
-    XPrioResolved (ofCSystem Γ) :=
-  ⟨xPreResolved_ofCSystem hwf, fun τ M t hit _ =>
-    absurd hit (xNoKnow_ofCSystem Γ τ M t)⟩
+theorem xPrioResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) (hnv : CsRulesNv Γ) :
+    XPrioResolved (ofCSystem Γ) := by
+  refine ⟨xPreResolved_ofCSystem hwf, fun τ M t hit y hc => ?_⟩
+  obtain ⟨jt, hjt, hmem⟩ := List.mem_flatMap.mp hit
+  cases jt with
+  | pub w t' =>
+    simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with heq | heq
+    · exact absurd heq (by simp)
+    · injection heq with h1 h2 h3
+      subst h1
+      obtain rfl : t = t' := eq_of_heq h3
+      exact hnv _ w t hjt (Classical.arbitrary ι) y (by rw [hc])
+  | _ => exact absurd hmem (by simp [ofItem])
 
 /-- **The whole of the invariant `lem:comp_prio` reads, at an initial system** — bar the separation
 of the kinds, which is finding 53 and is taken as a hypothesis. Everything else is a theorem: the
@@ -760,7 +916,7 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
+    (hwf : SysWF Γ₀) (hnv : CsRulesNv Γ₀) (hsol : Sol E Γ₀ θ)
     (hsep : ∀ p ∈ xValVars (ofCSystem Γ₀), p ∉ xIntro (ofCSystem Γ₀))
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystem Γ₀) Θ → XRulesFresh R Θ)
     (hrules : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystem Γ₀) Θ → XRulesNv Θ) :
@@ -771,9 +927,9 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ₀ →
       θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
   have hsat : XSatBy E R false (rcOfSol Γ₀ θ) (fo (rcOfSol Γ₀ θ) Γ₀) (ofCSystem Γ₀) :=
-    xSatBy_ofCSystem hwf ((Sol_congr hagree).mp hsol)
+    xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol)
   exact exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar hfresh hrules hconst
-    (xPhaseOk_ofCSystem hwf hsat hsep) (xPrioResolved_ofCSystem hwf) rcOk_rcOfSol hsat
+    (xPhaseOk_ofCSystem hwf hsat hsep) (xPrioResolved_ofCSystem hwf hnv) rcOk_rcOfSol hsat
 
 set_option linter.unusedFintypeInType false in
 /-- **Proposition 4.30 (completeness of standard derivations)**: let `R` be subterm-convergent,
@@ -798,7 +954,7 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hnv : CsRulesNv Γ₀) (hsol : Sol E Γ₀ θ)
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ)
     (hrules : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesNv Θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
@@ -807,13 +963,19 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
   -- the solution's recipes, with the parameters keeping themselves, re-indexed along `W`
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ₀ →
       θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
+  have hpar : ∀ p ∈ csPars Γ₀, rcOfSol Γ₀ θ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    exact rcOk_rcOfSol p (by rw [xPars_ofCSystem]; exact hp)
+  have hpar' : ∀ p ∈ csPars Γ₀, rcW W (rcOfSol Γ₀ θ) p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    exact rcOk_rcW hW (rcOfSol Γ₀ θ) p (by rw [xPars_ofCSystemW]; exact hp)
   have hsat₀ : XSatBy E R false (rcOfSol Γ₀ θ) (fo (rcOfSol Γ₀ θ) Γ₀) (ofCSystem Γ₀) :=
-    xSatBy_ofCSystem hwf ((Sol_congr hagree).mp hsol)
+    xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol)
   have hsat : XSatBy E R false (rcW W (rcOfSol Γ₀ θ)) (fo (rcOfSol Γ₀ θ) Γ₀)
       (ofCSystemW W Γ₀) :=
-    xSatBy_ofCSystemW (fun τ x => rcW_apply hW.inj _ x) hsat₀
+    xSatBy_ofCSystemW (fun τ x => rcW_apply hW.inj _ x) hpar hpar' hsat₀
   exact exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar hfresh hrules hconst
-    (xPhaseOk_ofCSystemW hW hwf hsat) (xPrioResolved_ofCSystemW hW hwf)
+    (xPhaseOk_ofCSystemW hW hwf hsat) (xPrioResolved_ofCSystemW hW hwf hnv)
     (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
 
 set_option linter.unusedFintypeInType false in
@@ -844,7 +1006,7 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hnv : CsRulesNv Γ₀) (hsol : Sol E Γ₀ θ)
     (hrules : ∀ Θ : XSystem S α ι,
       XStdStar (renClosure R) (ofCSystemW W Γ₀) Θ → XRulesNv Θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
@@ -853,7 +1015,7 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
   exists_resolved_of_initial i₀ (subtermProperty_renClosure hsub)
     (conv_of_mem_renClosure hRE) (fun p hp => conv_renClosure_iff.mpr (hER p hp))
     (confluent_renClosure_iff.mpr hconf) (terminating_renClosure_iff.mpr hterm)
-    (lhs_ne_var_renClosure hRvar) hconst hW hwf hsol
+    (lhs_ne_var_renClosure hRvar) hconst hW hwf hnv hsol
     (fun Θ _ => xRulesFresh_renClosure_of_subtermProperty hsub Θ) hrules
 
 end Completeness
