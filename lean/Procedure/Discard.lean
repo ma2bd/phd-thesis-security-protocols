@@ -68,9 +68,8 @@ variables the system has *introduced*, and it is the one thing the equation a `C
 records needs of the pair that `RcOk` does not give — `RcOk` constrains the assignment at the
 **parameters** only, while that equation is the first in the development to bind anything and its
 binders are fresh (finding 80). It is carried as a side condition of `lem:comp_prio`'s `Context`
-branch, as `XRulesNv` is for property (a), rather than as a ninth condition the whole
-pre-resolution layer would have to maintain. It subsumes `XPhaseOkBut.avoids`, and an initial
-system satisfies it with the identity. -/
+branch rather than as a ninth condition the whole pre-resolution layer would have to maintain. It
+subsumes `XPhaseOkBut.avoids`, and an initial system satisfies it with the identity. -/
 def XRcOff (Γ : XSystem S α ι) (rc : Subst S α α) : Prop :=
   ∀ p : Sigma α, XRcAway Γ p →
     rc p.1 p.2 = Term.var p.2 ∧ ∀ q : Sigma α, q ≠ p → p ∉ (rc q.1 q.2).varFinset

@@ -12,28 +12,30 @@ constraint systems read as an extended one (`ofCSystem`) — and the statement t
 
 The thesis gets there by running `Discard` first: "étant donné un système initial (et donc
 pré-résolu) `Σ₀`, la seule règle prioritaire pouvant s'appliquer est `Discard`"
-(`procedure.tex:5913`). Here there is nothing to run: `XPrioResolved` reads property (a) at the
-rules the *procedure* has derived (`know` items), and an initial system has none
-(`xNoKnow_ofCSystem`), so it is saturated for the four priority rules as it stands. That is the one
-place the conflation finding 72 describes pays off rather than costing.
+(`procedure.tex:5913`). Since the split of the `pub` item (finding 72) this encoding's frame holds
+exactly the rules the thesis' `Φ` does — a published value is a `know` item standing *beside* the
+parameter it declares, not inside it — so `Discard` can reach them and the entry point owes the
+same step. Until it is run, property (a) at an initial system is assumed (`CsRulesNv`).
 
-What the statement carries beside the solution are the three conventions of §4.1 that this encoding
-has to state because it has one kind of variable where the thesis has three. Two are conditions on
-every system the derivation reaches, and one is a condition on the initial system alone:
+What the statement carries beside the solution are the conventions of §4.1 that this encoding has
+to state because it has one kind of variable where the thesis has three:
 
-* **property (a) at every rule of the frame** (`XRulesNv`, finding 72) — the thesis has it from
-  `Discard`'s saturation over the whole of `Φ`, which this encoding cannot run on a `pub` item
-  because that item both publishes a value and declares a parameter;
+* **property (a) at the initial system's published values** (`CsRulesNv`, finding 72) — the thesis
+  has it from `Discard`'s saturation, which is what this entry point still owes. At every *later*
+  system it is `XPrioResolved.rules`, which every phase re-establishes, so it is no longer a
+  condition on the derivation: with the `pub` item split, a rule of the frame *is* a `know` item
+  and `Discard` carries property (a) on its own (finding 84);
 * **the renaming convention** (`XRulesFresh`) — a rewrite rule may be taken with its variables
-  fresh for the system;
+  fresh for the system. Discharged in `exists_resolved_of_initial_renClosure`: §4.1.2's rules read
+  a "règle fraîche issue de `R`", so the set they read is `renClosure R`, over which the convention
+  is a theorem (finding 83);
 * **the separation of the kinds of variable** (finding 53) — no value mentions a variable the
   system introduces. This one is *false* of `ofCSystem Γ₀` as it stands, and for a reason the
   encoding is explicit about (`Procedure/Marking.lean`'s `VKind.both`): chapter 3's constraint
   `X ▷? x` is written with one name, `XItem.ded x (fun _ => .var x)`, so `x` is both a variable of
-  its own constraint's value and the variable that constraint introduces. The thesis' two names
-  would give it; recovering it here is the renaming the plan's parameters-and-kinds experiment
-  calls for, and it is the one thing between this statement and Proposition 4.30 as the thesis
-  states it.
+  its own constraint's value and the variable that constraint introduces. Discharged in
+  `exists_resolved_of_initial` by reading the initial system with the thesis' **two** names
+  (`ofCSystemW`), which is what §4.1 gives.
 -/
 
 namespace Procedure
@@ -857,8 +859,7 @@ theorem xPreResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) :
       subst hmem
       exact fun p hp => absurd hp (by simp [XItem.covered])
 
-/-- **And saturated for the four priority rules**, property (a) having nothing to say of a system
-with no derived rule. -/
+/-- **And saturated for the four priority rules**, given property (a) at its published values. -/
 theorem xPrioResolved_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) (hnv : CsRulesNv Γ) :
     XPrioResolved (ofCSystem Γ) := by
   refine ⟨xPreResolved_ofCSystem hwf, fun τ M t hit y hc => ?_⟩
@@ -918,8 +919,7 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
     (hwf : SysWF Γ₀) (hnv : CsRulesNv Γ₀) (hsol : Sol E Γ₀ θ)
     (hsep : ∀ p ∈ xValVars (ofCSystem Γ₀), p ∉ xIntro (ofCSystem Γ₀))
-    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystem Γ₀) Θ → XRulesFresh R Θ)
-    (hrules : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystem Γ₀) Θ → XRulesNv Θ) :
+    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystem Γ₀) Θ → XRulesFresh R Θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R (ofCSystem Γ₀) Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv' Λ := by
@@ -928,7 +928,7 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
       θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
   have hsat : XSatBy E R false (rcOfSol Γ₀ θ) (fo (rcOfSol Γ₀ θ) Γ₀) (ofCSystem Γ₀) :=
     xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol)
-  exact exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar hfresh hrules hconst
+  exact exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar hfresh hconst
     (xPhaseOk_ofCSystem hwf hsat hsep) (xPrioResolved_ofCSystem hwf hnv) rcOk_rcOfSol hsat
 
 set_option linter.unusedFintypeInType false in
@@ -940,9 +940,9 @@ The initial system is read with the thesis' two names (`ofCSystemW`), `W` being 
 variables its constraints carry — fresh for the system and distinct from one another, which is what
 `WFresh` says and what §4.1 gives. (Such a `W` exists whenever the supply of variables of each sort
 is infinite; the thesis does not construct it either, its initial system simply comes with the two
-names.) With them `XPhaseOkBut.sep` is a theorem, so the only conditions left beside the solution
-are the two that are about the *rules* of `R`: property (a) at every rule of the frame (finding 72)
-and §4.1's renaming convention for rewrite rules.
+names.) With them `XPhaseOkBut.sep` is a theorem, so what is left beside the solution is §4.1's
+renaming convention for rewrite rules, and property (a) at the initial system's published values —
+the step the thesis takes by running `Discard` first.
 
 Standard is read as §4.3.5 and §4.4 need it — a main rule on a pre-resolved system, then the
 priority rules to the end (`XStdStar`). The thesis' `lem:comp_std`, which adds the *stopping
@@ -955,8 +955,7 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
       ∀ y : α υ, l' ≠ Term.var y)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hnv : CsRulesNv Γ₀) (hsol : Sol E Γ₀ θ)
-    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ)
-    (hrules : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesNv Θ) :
+    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R (ofCSystemW W Γ₀) Λ ∧ XResolved E R Λ ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv' Λ := by
@@ -974,7 +973,7 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
   have hsat : XSatBy E R false (rcW W (rcOfSol Γ₀ θ)) (fo (rcOfSol Γ₀ θ) Γ₀)
       (ofCSystemW W Γ₀) :=
     xSatBy_ofCSystemW (fun τ x => rcW_apply hW.inj _ x) hpar hpar' hsat₀
-  exact exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar hfresh hrules hconst
+  exact exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar hfresh hconst
     (xPhaseOk_ofCSystemW hW hwf hsat) (xPrioResolved_ofCSystemW hW hwf hnv)
     (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
 
@@ -997,8 +996,9 @@ the rules and asks finiteness only of §4.5's termination and §4.6's conclusion
 "correcte pour tout système `R`, complète pour tout système `R` sous-terme-convergent, et termine
 pour tout système `R` sous-terme-convergent *et* fini".
 
-What is left beside the solution is finding 72's property (a), which is about the systems a
-derivation reaches and not about `R`. -/
+What is left beside the solution is property (a) at the initial system's published values
+(`CsRulesNv`), which is what the thesis' opening `Discard` phase delivers and what this entry point
+still owes. -/
 theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α ι}
     {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
@@ -1006,9 +1006,7 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hnv : CsRulesNv Γ₀) (hsol : Sol E Γ₀ θ)
-    (hrules : ∀ Θ : XSystem S α ι,
-      XStdStar (renClosure R) (ofCSystemW W Γ₀) Θ → XRulesNv Θ) :
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hnv : CsRulesNv Γ₀) (hsol : Sol E Γ₀ θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosure R) Λ ∧
         RcOk rc' Λ ∧ XSatBy E (renClosure R) false rc' lv' Λ :=
@@ -1016,7 +1014,7 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
     (conv_of_mem_renClosure hRE) (fun p hp => conv_renClosure_iff.mpr (hER p hp))
     (confluent_renClosure_iff.mpr hconf) (terminating_renClosure_iff.mpr hterm)
     (lhs_ne_var_renClosure hRvar) hconst hW hwf hnv hsol
-    (fun Θ _ => xRulesFresh_renClosure_of_subtermProperty hsub Θ) hrules
+    (fun Θ _ => xRulesFresh_renClosure_of_subtermProperty hsub Θ)
 
 end Completeness
 
