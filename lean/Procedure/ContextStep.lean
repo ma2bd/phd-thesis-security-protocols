@@ -82,7 +82,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
                 (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
               ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
                 rStar Δ rc' lv' (xFactsBelow Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅) ∨
-          XMainStep R Γ Δ) ∧
+          XContext₁Step R Γ Δ) ∧
         RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
         MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
   classical
@@ -1277,7 +1277,9 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       comp_context₁ hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
         hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo
         hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hrnorm hstrict
-    exact ⟨Or.inr hstepf, hrcokf, hsatf, hltf⟩
+    exact ⟨Or.inr (.mk hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
+      hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars),
+      hrcokf, hsatf, hltf⟩
 
 end Assemble
 
