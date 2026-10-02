@@ -40,38 +40,27 @@ variable {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {�
 assignment. -/
 theorem mem_xFacts_iff {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ} :
     (⟨τ, P, v⟩ : XFact S α ι) ∈ xFacts rc lv Γ ↔
-      (∃ (w : α τ) (t : Val S α ι τ), P = .var w ∧ v = Val.isubst lv t ∧ XItem.pub w t ∈ Γ) ∨
-        ∃ (M : Term S α τ) (t : Val S α ι τ), P = M.subst rc ∧ v = Val.isubst lv t ∧
-          XItem.know M t ∈ Γ := by
+      ∃ (M : Term S α τ) (t : Val S α ι τ), P = M.subst rc ∧ v = Val.isubst lv t ∧
+        XItem.know M t ∈ Γ := by
   constructor
   · intro h
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp h
     cases it with
-    | @pub τ' w u =>
-      have hf : some (⟨τ', (Term.var w, Val.isubst lv u)⟩ : XFact S α ι) = some ⟨τ, (P, v)⟩ := hfact
-      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
-      obtain ⟨rfl, h2⟩ := hf
-      obtain ⟨hP, hu⟩ := Prod.ext_iff.mp (eq_of_heq h2)
-      exact Or.inl ⟨w, u, hP.symm, hu.symm, hit⟩
     | @know τ' N u =>
       have hf : some (⟨τ', (N.subst rc, Val.isubst lv u)⟩ : XFact S α ι) = some ⟨τ, (P, v)⟩ := hfact
       simp only [Option.some.injEq, Sigma.mk.injEq] at hf
       obtain ⟨rfl, h2⟩ := hf
       obtain ⟨hP, hu⟩ := Prod.ext_iff.mp (eq_of_heq h2)
-      exact Or.inr ⟨N, u, hP.symm, hu.symm, hit⟩
+      exact ⟨N, u, hP.symm, hu.symm, hit⟩
     | _ => exact absurd hfact (by simp [XItem.fact])
-  · rintro (⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩)
-    · exact List.mem_map.mpr ⟨_, hit, rfl⟩
-    · exact List.mem_map.mpr ⟨_, hit, rfl⟩
+  · rintro ⟨M, t, rfl, rfl, hit⟩
+    exact List.mem_map.mpr ⟨_, hit, rfl⟩
 
 /-- **An environment rule of the system is a fact of it**, read under the assignment. For a
 parameter that is the well-formedness of the recipes: the parameter's own recipe is itself. -/
-theorem mem_xFacts_of_xRule (hrc : RcOk rc Γ) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
-    (h : XRule Γ M t) : (⟨τ, M.subst rc, Val.isubst lv t⟩ : XFact S α ι) ∈ xFacts rc lv Γ := by
-  rcases h with ⟨w, rfl, hit⟩ | hit
-  · refine mem_xFacts_iff.mpr (Or.inl ⟨w, t, ?_, rfl, hit⟩)
-    rw [Term.subst_var, hrc ⟨τ, w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-  · exact mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩)
+theorem mem_xFacts_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XRule Γ M t) : (⟨τ, M.subst rc, Val.isubst lv t⟩ : XFact S α ι) ∈ xFacts rc lv Γ :=
+  mem_xFacts_iff.mpr ⟨M, t, rfl, rfl, h⟩
 
 /-- **A public context over facts of the system derives**: this is the reading of
 `exists_pub_ctx_of_xDed` in the other direction, and the clause the `Context` rules' premise carries
@@ -106,20 +95,18 @@ enters but that it keeps the parameters. It is what gives a fresh second-order v
 theorem xDed_pub_ctx_of_xRules [Kinds S] [DecidableEq (Sigma α)] {ρ : Subst S α α}
     {vs : ∀ τ : S.Srt, α τ → Val S α ι τ} {τ : S.Srt} {D : Term S α τ} (hD : PubTerm D)
     (hrules : ∀ p ∈ D.varFinset, XRule Γ (ρ p.1 p.2) (vs p.1 p.2)) (rc' : Subst S α α)
-    (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ) (hrc' : RcOk rc' Γ) :
+    (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ) (_hrc' : RcOk rc' Γ) :
     XDed (xFacts rc' lv' Γ) ((D.subst ρ).subst rc') (Val.isubst lv' (dsubst vs D)) :=
-  xDed_subst_of_pub hD fun p hp => .fact (mem_xFacts_of_xRule hrc' (hrules p hp))
+  xDed_subst_of_pub hD fun p hp => .fact (mem_xFacts_of_xRule (hrules p hp))
 
 /-- **A constraint met by a rule of the frame**, which is the shape `Project` is guessed from: the
 rule's recipe is the constraint's own recipe read through the assignment, and its value computes the
 same thing. -/
-theorem exists_xRule_of_mem_xFacts (hrc : RcOk rc Γ) {τ : S.Srt} {P : Term S α τ}
+theorem exists_xRule_of_mem_xFacts (_hrc : RcOk rc Γ) {τ : S.Srt} {P : Term S α τ}
     {v : Val S α ι τ} (hmem : (⟨τ, P, v⟩ : XFact S α ι) ∈ xFacts rc lv Γ) :
     ∃ (M : Term S α τ) (t : Val S α ι τ), XRule Γ M t ∧ P = M.subst rc ∧ Val.isubst lv t = v := by
-  rcases mem_xFacts_iff.mp hmem with ⟨y, u, rfl, rfl, hit⟩ | ⟨M, u, rfl, rfl, hit⟩
-  · refine ⟨Term.var y, u, Or.inl ⟨y, rfl, hit⟩, ?_, rfl⟩
-    rw [Term.subst_var, hrc ⟨τ, y⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-  · exact ⟨M, u, Or.inr hit, rfl, rfl⟩
+  obtain ⟨M, u, rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+  exact ⟨M, u, hit, rfl, rfl⟩
 
 end Facts
 
@@ -150,7 +137,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
 `▷_{Φ,𝒞}` becomes `▷_{Φλ}`, each use of a constraint replaced by that constraint's own derivation —
 which is asked for only at the constraints the recipe names, so that a caller can supply them by an
 induction of its own. -/
-theorem XDed.inst_of_syn_of_cons {V : Set (Sigma α)} (hrc : RcOk rc Γ)
+theorem XDed.inst_of_syn_of_cons {V : Set (Sigma α)} (_hrc : RcOk rc Γ)
     (hc : ∀ (τ : S.Srt) (x : α τ) (s : Val S α ι τ), (⟨τ, x⟩ : Sigma α) ∈ V →
       XItem.ded x s ∈ Γ → XDed (xFacts rc lv Γ) (rc τ x) (Val.isubst lv s)) :
     ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsSyn Γ) M t →
@@ -159,10 +146,8 @@ theorem XDed.inst_of_syn_of_cons {V : Set (Sigma α)} (hrc : RcOk rc Γ)
   induction h with
   | @fact τ' M' t' hmem =>
     intro hV
-    rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨x, rfl, hit⟩
-    · rw [Term.subst_var, hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-      exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨w, t', rfl, rfl, hit⟩))
-    · exact .fact (mem_xFacts_iff.mpr (Or.inr ⟨M', t', rfl, rfl, hit⟩))
+    rcases mem_xFactsSyn_iff.mp hmem with hit | ⟨x, rfl, hit⟩
+    · exact .fact (mem_xFacts_iff.mpr ⟨M', t', rfl, rfl, hit⟩)
     · rw [Term.subst_var]
       exact hc τ' x t' (hV (by simp)) hit
   | @app τ' f hf hpub Ms ts _ ih =>
@@ -191,19 +176,16 @@ variable [Kinds S] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α
 recipe and the value it relates are the instances of a syntactic recipe and a syntactic value, and
 the derivation is the same tree — only its leaves are read differently. This is what the third
 component of the measure needs of a derivation: its quadruples are syntactic. -/
-theorem exists_syn_of_xDed (hrc : RcOk rc Γ) :
+theorem exists_syn_of_xDed (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = P ∧ Val.isubst lv w = v ∧
         XDed (xFacts Term.idSubst (dsubstVars S α ι) Γ) N w := by
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
-    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
-    · refine ⟨Term.var w, t, ?_, rfl, .fact ?_⟩
-      · rw [Term.subst_var, hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
-    · exact ⟨M, t, rfl, rfl, .fact (List.mem_map.mpr ⟨_, hit,
-        by simp [XItem.fact, Val.isubst_dsubstVars]⟩)⟩
+    obtain ⟨M, t, rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    exact ⟨M, t, rfl, rfl, .fact (List.mem_map.mpr ⟨_, hit,
+      by simp [XItem.fact, Val.isubst_dsubstVars]⟩)⟩
   | @app τ' f hf hpub Ms ts _ ih =>
     choose Ns ws hNs hws hded using ih
     refine ⟨.app f hf Ns, fun j => Term.app f hf fun i => ws i j, ?_, ?_,
@@ -219,20 +201,17 @@ under the assignment. This is `exists_syn_of_xDed`'s converse, and it is what th
 once it reads the **restricted** derivation rather than computing the full one — `Imitate`'s
 premises are stated at the instantiated frame (finding 77). A published parameter is its own
 recipe either way, which is the one place `RcOk` is read. -/
-theorem xDed_inst_of_syn (hrc : RcOk rc Γ) :
+theorem xDed_inst_of_syn (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {N : Term S α τ} {w : Val S α ι τ},
       XDed (xFacts Term.idSubst (dsubstVars S α ι) Γ) N w →
         XDed (xFacts rc lv Γ) (N.subst rc) (Val.isubst lv w) := by
   intro τ N w h
   induction h with
   | @fact τ' N₀ w₀ hmem =>
-    rcases mem_xFacts_iff.mp hmem with ⟨y, u, rfl, rfl, hit⟩ | ⟨M, u, rfl, rfl, hit⟩
-    · refine .fact (mem_xFacts_iff.mpr (Or.inl ⟨y, u, ?_, ?_, hit⟩))
-      · rw [Term.subst_var, hrc ⟨τ', y⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-      · rw [Val.isubst_dsubstVars]
-    · refine .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, u, ?_, ?_, hit⟩))
-      · rw [Term.subst_id]
-      · rw [Val.isubst_dsubstVars]
+    obtain ⟨M, u, rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    refine .fact (mem_xFacts_iff.mpr ⟨M, u, ?_, ?_, hit⟩)
+    · rw [Term.subst_id]
+    · rw [Val.isubst_dsubstVars]
   | @app τ' f hf hpub Ns ts hall ih =>
     have hval : Val.isubst lv (fun j => Term.app f hf fun i => ts i j)
         = fun j => Term.app f hf fun i => Val.isubst lv (ts i) j := by
@@ -298,19 +277,16 @@ theorem xRecipeOpen_of_xDed (hwf : XSysWF Γ) :
   intro τ N w h
   induction h with
   | @fact τ' N' w' hmem =>
-    rcases mem_xFacts_iff.mp hmem with ⟨y, u, rfl, -, hit⟩ | ⟨M, u, rfl, -, hit⟩
-    · refine ⟨pubTerm_var _, fun q hq => ?_⟩
-      obtain rfl : q = ⟨τ', y⟩ := by simpa using hq
-      exact Or.inl (List.mem_map.mpr ⟨_, hit, rfl⟩)
-    · obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
-      obtain ⟨-, -, hrec⟩ := hwf.at_pos hdec
-      rw [Term.subst_id]
-      refine RecipeIn.mono (fun q hq => ?_) hrec
-      rcases hq with hq | hq
-      · rw [hdec, xPars_append]
-        exact Or.inl (Or.inl hq)
-      · rw [hdec, xDed_append]
-        exact Or.inr (Or.inl hq)
+    obtain ⟨M, u, rfl, -, hit⟩ := mem_xFacts_iff.mp hmem
+    obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+    obtain ⟨-, -, hrec⟩ := hwf.at_pos hdec
+    rw [Term.subst_id]
+    refine RecipeIn.mono (fun q hq => ?_) hrec
+    rcases hq with hq | hq
+    · rw [hdec, xPars_append]
+      exact Or.inl (Or.inl hq)
+    · rw [hdec, xDed_append]
+      exact Or.inr (Or.inl hq)
   | @app τ' f hf hpub Ns ts _ ih =>
     refine ⟨fun g hg => ?_, fun q hq => ?_⟩
     · rcases hg.app_inv with rfl | ⟨i, hi⟩
@@ -324,7 +300,7 @@ theorem xRecipeOpen_of_xDed (hwf : XSysWF Γ) :
 and each of those rules' recipes sits inside the recipe it builds. This is the value side of
 `exists_ctx_of_xDed`, and it is what Lemma 4.20 reads the dependency between the constraints off:
 the dependency is on the values, the comparison it concludes on the recipes. -/
-theorem exists_symb_of_xDed (hrc : RcOk rc Γ) :
+theorem exists_symb_of_xDed (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∃ w : Val S α ι τ, Val.isubst lv w = v ∧
         ∀ x ∈ Val.vars w, ∃ q : XFact S α ι,
@@ -333,14 +309,10 @@ theorem exists_symb_of_xDed (hrc : RcOk rc Γ) :
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
-    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
-    · refine ⟨t, rfl, fun x hx => ⟨⟨τ', Term.var w, t⟩, ?_, hx, ?_⟩⟩
-      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
-      · rw [Term.subst_var, hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-        exact Term.self_mem_subterms _
-    · refine ⟨t, rfl, fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, ?_⟩⟩
-      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
-      · exact Term.self_mem_subterms _
+    obtain ⟨M, t, rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    refine ⟨t, rfl, fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, ?_⟩⟩
+    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+    · exact Term.self_mem_subterms _
   | @app τ' f hf hpub Ms ts _ ih =>
     choose ws hws hused using ih
     refine ⟨fun j => Term.app f hf fun i => ws i j, ?_, fun x hx => ?_⟩
@@ -376,7 +348,7 @@ What it asks of the system is only `XRulesLegal` — each rule's recipe legal wh
 a second-order variable unless a parameter — and not its well-formedness, because the system a
 `Context` step builds is read here before the unifier has closed it and is not yet well formed
 (finding 60). -/
-theorem exists_symb_ctx_of_xDed {R : Rules S α} (hleg : XRulesLegal Γ) (hrc : RcOk rc Γ) :
+theorem exists_symb_ctx_of_xDed {R : Rules S α} (hleg : XRulesLegal Γ) (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∃ (C : Term S α τ) (w : Val S α ι τ), C.subst rc = P ∧ Val.isubst lv w = v ∧
         (∀ y : α τ, C = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
@@ -393,33 +365,16 @@ theorem exists_symb_ctx_of_xDed {R : Rules S α} (hleg : XRulesLegal Γ) (hrc : 
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
-    rcases mem_xFacts_iff.mp hmem with ⟨y, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
-    · -- a parameter: the context is the parameter itself, which every well-formed assignment fixes
-      have hy : (⟨τ', y⟩ : Sigma α) ∈ xPars Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
-      refine ⟨Term.var y, t, ?_, rfl, fun y' hy' => ?_, ⟨pubTerm_var y, fun q hq => ?_⟩,
-        fun x hx => ⟨⟨τ', Term.var y, t⟩, ?_, hx, ?_⟩,
-        fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
-      · rw [Term.subst_var, hrc _ hy]
-      · obtain rfl : y = y' := by simpa using hy'
-        exact hy
-      · obtain rfl : q = (⟨τ', y⟩ : Sigma α) := by simpa using hq
-        exact Or.inl hy
-      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
-      · rw [Term.subst_var, hrc _ hy]
-        exact Term.self_mem_subterms _
-      · rw [Term.subst_var, hrc'' _ hy]
-        exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨y, t, rfl, rfl, hit⟩))
-      · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
-          hredlv p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
-    · -- an environment rule: the context is its recipe, legal where the rule stands
-      obtain ⟨hshape, hrecipe⟩ := hleg _ M t (Or.inr hit)
-      refine ⟨M, t, rfl, rfl, hshape, hrecipe,
-        fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
-        fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
-      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
-      · exact .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩))
-      · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
-          hredlv p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
+    obtain ⟨M, t, rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    -- an environment rule: the context is its recipe, legal where the rule stands
+    obtain ⟨hshape, hrecipe⟩ := hleg _ M t hit
+    refine ⟨M, t, rfl, rfl, hshape, hrecipe,
+      fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
+      fun rc'' lv'' hrc'' => ?_, fun lv'' hredlv i => ?_⟩
+    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+    · exact .fact (mem_xFacts_iff.mpr ⟨M, t, rfl, rfl, hit⟩)
+    · exact Step.reflTransGen_subst_of_varFinset (t i) fun p hp =>
+        hredlv p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩) i
   | @app τ' f hf hpub Ms ts hall ih =>
     choose Cs ws hCs hws hCshape hCleg hused hder hredw using ih
     have hv : ∀ (lvx : ∀ τ : S.Srt, α τ → Val S α ι τ) (j : ι),
@@ -497,7 +452,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [∀ τ : S.Srt, Infinite (α τ)] {
 /-- **A derivation, read as a public context over fresh variables standing for the rules it
 uses.** The recipe side is the context filled with the rules' recipes *as written* and then read
 under `rc`, which is the form the `Context` rules' own recipes take. -/
-theorem exists_pub_ctx_of_xDed (hrc : RcOk rc Γ) :
+theorem exists_pub_ctx_of_xDed (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∀ V : Set (Sigma α), V.Finite →
         ∃ (C : Term S α τ) (rcp : Subst S α α) (vv : ∀ υ : S.Srt, α υ → Val S α ι υ),
@@ -511,27 +466,17 @@ theorem exists_pub_ctx_of_xDed (hrc : RcOk rc Γ) :
     intro V hV
     classical
     obtain ⟨y, hy⟩ := exists_fresh_sigma hV τ'
-    obtain ⟨w, t', rfl, rfl, hit⟩ | ⟨M', t', rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
-    · refine ⟨Term.var y, updT Term.idSubst y (Term.var w), updSubst lv y t',
-        pubTerm_var y, ?_, by simp [hrc ⟨τ', w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)], by simp, ?_⟩
-      · intro p hp
-        rw [Term.varFinset_var, Finset.mem_singleton] at hp
-        exact hp ▸ hy
-      · intro p hp
-        rw [Term.varFinset_var, Finset.mem_singleton] at hp
-        subst hp
-        rw [updT_self, updSubst_self]
-        exact Or.inl ⟨w, rfl, hit⟩
-    · refine ⟨Term.var y, updT Term.idSubst y M', updSubst lv y t',
-        pubTerm_var y, ?_, by simp, by simp, ?_⟩
-      · intro p hp
-        rw [Term.varFinset_var, Finset.mem_singleton] at hp
-        exact hp ▸ hy
-      · intro p hp
-        rw [Term.varFinset_var, Finset.mem_singleton] at hp
-        subst hp
-        rw [updT_self, updSubst_self]
-        exact Or.inr hit
+    obtain ⟨M', t', rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    refine ⟨Term.var y, updT Term.idSubst y M', updSubst lv y t',
+      pubTerm_var y, ?_, by simp, by simp, ?_⟩
+    · intro p hp
+      rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      exact hp ▸ hy
+    · intro p hp
+      rw [Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      rw [updT_self, updSubst_self]
+      exact hit
   | @app τ' f hf hpub Ms ts hall ih =>
     intro V hV
     classical
@@ -647,7 +592,7 @@ Note that this is not the replacement of the value the derivation computed: the 
 build an occurrence of the redex that the rules did not carry, which is why the thesis relates
 the two by a *reduction* and not by the replacement. The conclusion holds for every assignment,
 the context's leaves being rules of the new system. -/
-theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hrc : RcOk rc Γ) :
+theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∃ (C : Term S α τ) (w w' : Val S α ι τ), C.subst rc = P ∧ Val.isubst lv w = v ∧
         Val.vars w' ⊆ Val.vars w ∪ ↑ρ.target.varFinset ∧
@@ -671,50 +616,24 @@ theorem exists_symb_of_narrows (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ')
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
-    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
-    · obtain ⟨jt, hjt, hnarr⟩ := exists_mem_of_forall₂_left hnar hit
-      obtain ⟨t', rfl, hrep⟩ := hnarr.pub_fwd
-      have hwp : (⟨τ', w⟩ : Sigma α) ∈ xPars Γ' := List.mem_map.mpr ⟨_, hjt, rfl⟩
-      refine ⟨Term.var w, t, t', ?_, rfl, ?_,
-        fun x hx => ⟨⟨τ', Term.var w, t⟩, ?_, hx, ?_⟩, fun rc'' lv'' hrc'' => ?_,
-        fun lv'' hkey hlv i => ?_, fun hno => ?_⟩
-      · rw [Term.subst_var, hrc _ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-      · intro x hx
-        obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hx
-        rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with h | ⟨h, -⟩
-        · exact Or.inl (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr h⟩)
-        · exact Or.inr (Finset.mem_coe.mpr h)
-      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
-      · rw [Term.subst_var, hrc _ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-        exact Term.self_mem_subterms _
-      · rw [Term.subst_var, hrc'' _ hwp]
-        exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨w, t', rfl, rfl, hjt⟩))
-      · exact (Step.reflTransGen_subst_of_varFinset (t i) fun q hq =>
-          hlv q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩) i).trans
-          (reflTransGen_synReplaces' (hrep i) fun hsub =>
-            hkey (fun p hp => Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (hsub hp)⟩) i)
-      · -- the published value has no redex in it, so the replacement left it alone
-        refine funext fun i => eq_of_synReplaces (hrep i) (hno τ' (Term.var w) t
-          (Or.inl ⟨w, rfl, hit⟩) ?_ i)
-        rw [Term.subst_var, hrc _ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-        exact Term.self_mem_subterms _
-    · obtain ⟨jt, hjt, hnarr⟩ := exists_mem_of_forall₂_left hnar hit
-      obtain ⟨t', rfl, hrep⟩ := hnarr.know_fwd
-      refine ⟨M, t, t', rfl, rfl, ?_,
-        fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
-        fun rc'' lv'' _ => .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t', rfl, rfl, hjt⟩)),
-        fun lv'' hkey hlv i => ?_, fun hno => funext fun i =>
-          eq_of_synReplaces (hrep i) (hno τ' M t (Or.inr hit) (Term.self_mem_subterms _) i)⟩
-      · intro x hx
-        obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hx
-        rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with h | ⟨h, -⟩
-        · exact Or.inl (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr h⟩)
-        · exact Or.inr (Finset.mem_coe.mpr h)
-      · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
-      · exact (Step.reflTransGen_subst_of_varFinset (t i) fun q hq =>
-          hlv q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩) i).trans
-          (reflTransGen_synReplaces' (hrep i) fun hsub =>
-            hkey (fun p hp => Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (hsub hp)⟩) i)
+    obtain ⟨M, t, rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    obtain ⟨jt, hjt, hnarr⟩ := exists_mem_of_forall₂_left hnar hit
+    obtain ⟨t', rfl, hrep⟩ := hnarr.know_fwd
+    refine ⟨M, t, t', rfl, rfl, ?_,
+      fun x hx => ⟨⟨τ', M, t⟩, ?_, hx, Term.self_mem_subterms _⟩,
+      fun rc'' lv'' _ => .fact (mem_xFacts_iff.mpr ⟨M, t', rfl, rfl, hjt⟩),
+      fun lv'' hkey hlv i => ?_, fun hno => funext fun i =>
+        eq_of_synReplaces (hrep i) (hno τ' M t hit (Term.self_mem_subterms _) i)⟩
+    · intro x hx
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hx
+      rcases varFinset_synReplaces (hrep i) (Finset.mem_coe.mp hi) with h | ⟨h, -⟩
+      · exact Or.inl (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr h⟩)
+      · exact Or.inr (Finset.mem_coe.mpr h)
+    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.fact, Val.isubst_dsubstVars]⟩
+    · exact (Step.reflTransGen_subst_of_varFinset (t i) fun q hq =>
+        hlv q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩) i).trans
+        (reflTransGen_synReplaces' (hrep i) fun hsub =>
+          hkey (fun p hp => Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (hsub hp)⟩) i)
   | @app τ' f hf hpub Ms ts _ ih =>
     choose Cs ws ws' hCs hws hwsub hused hCs' hred hfix using ih
     have hmemM : ∀ i, (⟨S.argSort f i, Ms i⟩ : (υ : S.Srt) × Term S α υ)
@@ -890,71 +809,51 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
-    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
-    · -- a parameter: the context is the parameter itself, which every well-formed assignment fixes
-      have hw : (⟨τ', w⟩ : Sigma α) ∈ xPars (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) :=
-        List.mem_map.mpr ⟨_, hit, rfl⟩
-      have hne : (⟨τ', w⟩ : Sigma α) ≠ ⟨τ₀, X₀⟩ := fun hc =>
-        hX₀ (hc ▸ mem_xVars_of_mem_xIntro
-          (Set.mem_biUnion hit (XItem.mem_intro_of_bound rfl)))
-      have hit' : XItem.pub w t ∈ Γ₁ ++ Γ₂ := by
+    obtain ⟨M, t, rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    -- an environment rule: the designated one leaves the hole, the others their own recipe
+    by_cases hdisc : (XItem.know M t : XItem S α ι) = XItem.know M₀ t₀
+    · -- the designated rule: the context is the hole, and the two values agree
+      have hfact : XItem.fact rc lv (XItem.know M t) = XItem.fact rc lv (XItem.know M₀ t₀) :=
+        congrArg _ hdisc
+      simp only [XItem.fact, Option.some.injEq, Sigma.mk.injEq] at hfact
+      obtain ⟨rfl, hpair⟩ := hfact
+      have hP : M.subst rc = M₀.subst rc := congrArg Prod.fst (eq_of_heq hpair)
+      have hv : Val.isubst lv t = Val.isubst lv t₀ := congrArg Prod.snd (eq_of_heq hpair)
+      refine ⟨Term.var X₀, ?_, fun y hy => ?_, ⟨pubTerm_var X₀, fun q hq => ?_⟩,
+        fun rc' N _ hN => ?_⟩
+      · rw [Term.subst_var, oneSubst_self]
+        exact hP.symm
+      · obtain rfl : X₀ = y := by simpa using hy
+        exact Or.inl rfl
+      · obtain rfl : q = ⟨_, X₀⟩ := by simpa using hq
+        exact Or.inr rfl
+      · rw [Term.subst_var, oneSubst_self, hv]
+        exact hN (by simp)
+    · obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+      obtain ⟨-, -, hrecipes⟩ := hwf.at_pos hdec
+      have hit' : XItem.know M t ∈ Γ₁ ++ Γ₂ := by
         rcases List.mem_append.mp hit with hj | hj
         · exact List.mem_append_left _ hj
-        · exact List.mem_append_right _ ((List.mem_cons.mp hj).resolve_left (by simp))
-      refine ⟨Term.var w, ?_, fun y hy => ?_, ⟨pubTerm_var w, fun q hq => ?_⟩,
-        fun rc' N hrc' _ => ?_⟩
-      · rw [Term.subst_var, oneSubst_of_ne X₀ M₀ w hne, Term.subst_var, hrc _ hw]
-      · obtain rfl : w = y := by simpa using hy
-        exact Or.inr (hpars ▸ hw)
-      · obtain rfl : q = ⟨τ', w⟩ := by simpa using hq
-        exact Or.inl (Or.inl (hpars ▸ hw))
-      · rw [Term.subst_var, oneSubst_of_ne X₀ N w hne, Term.subst_var,
-          hrc' _ (List.mem_map.mpr ⟨_, hit', rfl⟩)]
-        exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨w, t, rfl, rfl, hit'⟩))
-    · -- an environment rule: the designated one leaves the hole, the others their own recipe
-      by_cases hdisc : (XItem.know M t : XItem S α ι) = XItem.know M₀ t₀
-      · -- the designated rule: the context is the hole, and the two values agree
-        have hfact : XItem.fact rc lv (XItem.know M t) = XItem.fact rc lv (XItem.know M₀ t₀) :=
-          congrArg _ hdisc
-        simp only [XItem.fact, Option.some.injEq, Sigma.mk.injEq] at hfact
-        obtain ⟨rfl, hpair⟩ := hfact
-        have hP : M.subst rc = M₀.subst rc := congrArg Prod.fst (eq_of_heq hpair)
-        have hv : Val.isubst lv t = Val.isubst lv t₀ := congrArg Prod.snd (eq_of_heq hpair)
-        refine ⟨Term.var X₀, ?_, fun y hy => ?_, ⟨pubTerm_var X₀, fun q hq => ?_⟩,
-          fun rc' N _ hN => ?_⟩
-        · rw [Term.subst_var, oneSubst_self]
-          exact hP.symm
-        · obtain rfl : X₀ = y := by simpa using hy
-          exact Or.inl rfl
-        · obtain rfl : q = ⟨_, X₀⟩ := by simpa using hq
-          exact Or.inr rfl
-        · rw [Term.subst_var, oneSubst_self, hv]
-          exact hN (by simp)
-      · obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
-        obtain ⟨-, -, hrecipes⟩ := hwf.at_pos hdec
-        have hit' : XItem.know M t ∈ Γ₁ ++ Γ₂ := by
-          rcases List.mem_append.mp hit with hj | hj
-          · exact List.mem_append_left _ hj
-          · exact List.mem_append_right _ ((List.mem_cons.mp hj).resolve_left hdisc)
-        have hM : M.subst (oneSubst X₀ M₀) = M := subst_oneSubst_of_not_mem fun hc =>
+        · exact List.mem_append_right _ ((List.mem_cons.mp hj).resolve_left hdisc)
+      have hM : M.subst (oneSubst X₀ M₀) = M := subst_oneSubst_of_not_mem fun hc =>
+        hX₀ (mem_xVars_of_mem_recipeVars hit (by rw [XItem.recipeVars]; exact hc))
+      have hMN : ∀ N : Term S α τ₀, M.subst (oneSubst X₀ N) = M := fun N =>
+        subst_oneSubst_of_not_mem fun hc =>
           hX₀ (mem_xVars_of_mem_recipeVars hit (by rw [XItem.recipeVars]; exact hc))
-        have hMN : ∀ N : Term S α τ₀, M.subst (oneSubst X₀ N) = M := fun N =>
-          subst_oneSubst_of_not_mem fun hc =>
-            hX₀ (mem_xVars_of_mem_recipeVars hit (by rw [XItem.recipeVars]; exact hc))
-        refine ⟨M, by rw [hM], fun y hy => ?_, ⟨hrecipes.1, fun q hq => ?_⟩,
-          fun rc' N _ _ => ?_⟩
-        · refine Or.inr (hpars ▸ ?_)
-          have hstratM : XRuleOk (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) M t := hstrat _ hit
-          exact hstratM.1 y hy
-        · rcases hrecipes.2 hq with hq' | hq'
-          · refine Or.inl (Or.inl (hpars ▸ ?_))
-            rw [hdec, xPars_append]
-            exact Or.inl hq'
-          · refine Or.inl (Or.inr (hdedeq ▸ ?_))
-            rw [hdec, xDed_append]
-            exact Or.inl hq'
-        · rw [hMN N]
-          exact .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit'⟩))
+      refine ⟨M, by rw [hM], fun y hy => ?_, ⟨hrecipes.1, fun q hq => ?_⟩,
+        fun rc' N _ _ => ?_⟩
+      · refine Or.inr (hpars ▸ ?_)
+        have hstratM : XRuleOk (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) M t := hstrat _ hit
+        exact hstratM.1 y hy
+      · rcases hrecipes.2 hq with hq' | hq'
+        · refine Or.inl (Or.inl (hpars ▸ ?_))
+          rw [hdec, xPars_append]
+          exact Or.inl hq'
+        · refine Or.inl (Or.inr (hdedeq ▸ ?_))
+          rw [hdec, xDed_append]
+          exact Or.inl hq'
+      · rw [hMN N]
+        exact .fact (mem_xFacts_iff.mpr ⟨M, t, rfl, rfl, hit'⟩)
   | @app τ' f hf hpub Ms ts _ ih =>
     choose Cs hCs hCsv hCsr hCs' using ih
     refine ⟨.app f hf Cs, ?_, fun y hy => absurd hy (by simp), ⟨?_, fun q hq => ?_⟩,
@@ -977,7 +876,7 @@ theorem exists_ctx_of_xDed {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀
 open. This is the reading `Coalesce` and `Narrowing` need — there the constraints' recipes are the
 system of equations, and the variable Lemma 4.18 replaces is one the system already has. -/
 theorem exists_ctx_of_xDed' {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
-    (hrc : RcOk rc Γ) :
+    (_hrc : RcOk rc Γ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed (xFacts rc lv Γ) P v →
       ∃ C : Term S α τ, C.subst rc = P ∧
         (∀ y : α τ, C = Term.var y → (⟨τ, y⟩ : Sigma α) ∈ xPars Γ) ∧
@@ -989,25 +888,15 @@ theorem exists_ctx_of_xDed' {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : X
   intro τ P v h
   induction h with
   | @fact τ' P' v' hmem =>
-    rcases mem_xFacts_iff.mp hmem with ⟨w, t, rfl, rfl, hit⟩ | ⟨M, t, rfl, rfl, hit⟩
-    · have hw : (⟨τ', w⟩ : Sigma α) ∈ xPars Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
-      refine ⟨Term.var w, ?_, fun y hy => ?_, ⟨pubTerm_var w, fun q hq => ?_⟩,
-        fun htot => htot τ' (Term.var w) t (Or.inl ⟨w, rfl, hit⟩), fun rc' hrc' => ?_⟩
-      · rw [Term.subst_var, hrc _ hw]
-      · obtain rfl : w = y := by simpa using hy
-        exact hw
-      · obtain rfl : q = ⟨τ', w⟩ := by simpa using hq
-        exact Or.inl hw
-      · rw [Term.subst_var, hrc' _ hw]
-        exact .fact (mem_xFacts_iff.mpr (Or.inl ⟨w, t, rfl, rfl, hit⟩))
-    · obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
-      obtain ⟨-, -, hrecipes⟩ := hwf.at_pos hdec
-      refine ⟨M, rfl, fun y hy => (hstrat _ hit).1 y hy, ⟨hrecipes.1, fun q hq => ?_⟩,
-        fun htot => htot τ' M t (Or.inr hit),
-        fun rc' _ => .fact (mem_xFacts_iff.mpr (Or.inr ⟨M, t, rfl, rfl, hit⟩))⟩
-      rcases hrecipes.2 hq with hq' | hq'
-      · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hq')
-      · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hq')
+    obtain ⟨M, t, rfl, rfl, hit⟩ := mem_xFacts_iff.mp hmem
+    obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
+    obtain ⟨-, -, hrecipes⟩ := hwf.at_pos hdec
+    refine ⟨M, rfl, fun y hy => (hstrat _ hit).1 y hy, ⟨hrecipes.1, fun q hq => ?_⟩,
+      fun htot => htot τ' M t hit,
+      fun rc' _ => .fact (mem_xFacts_iff.mpr ⟨M, t, rfl, rfl, hit⟩)⟩
+    rcases hrecipes.2 hq with hq' | hq'
+    · exact Or.inl (by rw [hdec, xPars_append]; exact Or.inl hq')
+    · exact Or.inr (by rw [hdec, xDed_append]; exact Or.inl hq')
   | @app τ' f hf hpub Ms ts _ ih =>
     choose Cs hCs hCsv hCsr hCst hCs' using ih
     refine ⟨.app f hf Cs, ?_, fun y hy => absurd hy (by simp), ⟨?_, fun q hq => ?_⟩,

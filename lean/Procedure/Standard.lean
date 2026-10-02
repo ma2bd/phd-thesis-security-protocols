@@ -735,25 +735,14 @@ theorem single_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ�
       ∀ (i : ι) (y : α υ), u i ≠ Term.var y := by
     intro υ M u hrule
     refine hΦ υ M u ?_
-    rcases hrule with ⟨w, rfl, hmem⟩ | hmem
-    · refine Or.inl ⟨w, rfl, ?_⟩
-      rcases List.mem_append.mp hmem with h | h
-      · exact h
-      · rcases List.mem_cons.mp h with heq | h1
+    rcases List.mem_append.mp hrule with h | h
+    · exact h
+    · rcases List.mem_cons.mp h with heq | h1
+      · exact absurd heq (by simp)
+      · rcases List.mem_cons.mp h1 with heq | h2
         · exact absurd heq (by simp)
-        · rcases List.mem_cons.mp h1 with heq | h2
-          · exact absurd heq (by simp)
-          · rw [List.mem_singleton] at h2
-            exact absurd h2 (by simp)
-    · refine Or.inr ?_
-      rcases List.mem_append.mp hmem with h | h
-      · exact h
-      · rcases List.mem_cons.mp h with heq | h1
-        · exact absurd heq (by simp)
-        · rcases List.mem_cons.mp h1 with heq | h2
-          · exact absurd heq (by simp)
-          · rw [List.mem_singleton] at h2
-            exact absurd h2 (by simp)
+        · rw [List.mem_singleton] at h2
+          exact absurd h2 (by simp)
   exact ⟨hsingle, hone, hΦ'⟩
 
 variable [Kinds S]
