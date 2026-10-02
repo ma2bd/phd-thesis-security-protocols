@@ -87,6 +87,27 @@ section Pairwise
 
 variable [DecidableEq (Sigma α)]
 
+/-- **Where a system reads the assignment**: at its parameters, at its constraints, at the
+variables its records resolve, and at the recipes its items carry. Those are the only four places
+`XItemOk` and `rStar` name `rc`, so two assignments agreeing there are indistinguishable to the
+system — which is what makes the thesis' convention that `dom(λ)` is the second-order variables the
+system has *introduced* free rather than a hypothesis (finding 80). -/
+def XRcDom (Γ : XSystem S α ι) : Set (Sigma α) :=
+  xPars Γ ∪ xDed Γ ∪ xSolvedSo Γ ∪ {p : Sigma α | ∃ it ∈ Γ, p ∈ XItem.recipeVars it}
+
+theorem mem_xRcDom_of_mem_xPars {Γ : XSystem S α ι} {p : Sigma α} (h : p ∈ xPars Γ) :
+    p ∈ XRcDom Γ := Or.inl (Or.inl (Or.inl h))
+
+theorem mem_xRcDom_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (h : p ∈ xDed Γ) :
+    p ∈ XRcDom Γ := Or.inl (Or.inl (Or.inr h))
+
+theorem mem_xRcDom_of_mem_xSolvedSo {Γ : XSystem S α ι} {p : Sigma α} (h : p ∈ xSolvedSo Γ) :
+    p ∈ XRcDom Γ := Or.inl (Or.inr h)
+
+theorem mem_xRcDom_of_mem_recipeVars {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
+    {p : Sigma α} (h : p ∈ XItem.recipeVars it) : p ∈ XRcDom Γ := Or.inr ⟨it, hit, h⟩
+
+
 /-- Two members of a list at distinct positions are a two-element sublist of it, and conversely:
 the form `XPreResolved`'s second field takes and the form `List.Pairwise` takes. -/
 theorem sublist_pair_iff {β : Type} {l : List β} {a b : β} :

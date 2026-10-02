@@ -142,7 +142,8 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
     intro υ u
     rw [rStar_congr_levels xLevelsOk_relate]
     refine subset_trans (rStar_mono_facts hfactsub) ?_
-    rw [rStar_congr_rc (fun it hit => (List.mem_filter.mp hit).1) hFvars hagree,
+    rw [rStar_congr_rc (fun it hit => (List.mem_filter.mp hit).1) hFvars
+        (fun p hp => hagree p (mem_xVars_of_mem_xRcDom hp)),
       rStar_filter_isEqn]
     exact subset_rfl
   have hle : ∀ q : SVal S α ι,

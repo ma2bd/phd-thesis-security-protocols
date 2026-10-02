@@ -1049,15 +1049,15 @@ proves. -/
 theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} {F : Set (XFact S α ι)}
     (hΨ : ∀ it ∈ Ψ, it ∈ Γ)
     (hFvars : ∀ q ∈ F, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
-    (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Val S α ι τ) :
+    (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Val S α ι τ) :
     rStar Γ rc' lv F Ψ t = rStar Γ rc lv F Ψ t := by
   -- the recipes of the system, and those the quadruples name, read the same either way
-  have hss : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ xVars Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
+  have hss : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ XRcDom Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
       ∀ Δ : XSystem S α ι, (∀ it ∈ Δ, it ∈ Γ) → xSubstSo σ₁ Δ = xSubstSo σ₂ Δ := by
     intro σ₁ σ₂ hag Δ hsub
     refine List.map_congr_left fun it hit => ?_
     have hrecv : ∀ p ∈ XItem.recipeVars it, σ₁ p.1 p.2 = σ₂ p.1 p.2 := fun p hp =>
-      hag p (mem_xVars_of_mem_recipeVars (hsub it hit) hp)
+      hag p (mem_xRcDom_of_mem_recipeVars (hsub it hit) hp)
     cases it with
     | know M u =>
       rw [XItem.substSo, XItem.substSo, Term.subst_congr fun q hq =>
@@ -1070,17 +1070,16 @@ theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} {F : Set (XFact S α ι)}
       rw [XItem.substSo, XItem.substSo, Term.subst_congr fun q hq =>
         hrecv q (by rw [XItem.recipeVars]; exact Finset.mem_coe.mpr hq)]
     | _ => rfl
-  have key : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ xVars Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
+  have key : ∀ (σ₁ σ₂ : Subst S α α), (∀ p ∈ XRcDom Γ, σ₁ p.1 p.2 = σ₂ p.1 p.2) →
       ∀ q : Term S α τ × Val S α ι τ × Term S α τ × Val S α ι τ,
         q ∈ rStar Γ σ₁ lv F Ψ t → q ∈ rStar Γ σ₂ lv F Ψ t := by
     intro σ₁ σ₂ hag q hmem
     obtain ⟨hfact, hded, ht₁, ht₂, hmiss⟩ := hmem
     -- the two recipes of the quadruple are the system's own
-    have hbound : ∀ p : Sigma α, p ∈ xPars Γ ∪ xDed Γ → p ∈ xVars Γ := by
+    have hbound : ∀ p : Sigma α, p ∈ xPars Γ ∪ xDed Γ → p ∈ XRcDom Γ := by
       intro p hp
       rcases hp with hp | hp
-      · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hp))
-      · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp))
+      exacts [mem_xRcDom_of_mem_xPars hp, mem_xRcDom_of_mem_xDed hp]
     have h1 : (q.1).subst σ₁ = (q.1).subst σ₂ :=
       Term.subst_congr fun p hp =>
         hag p (hbound p (hFvars _ hfact (Finset.mem_coe.mpr hp)))
@@ -1101,14 +1100,14 @@ theorem rStar_congr_rc {Γ Ψ : XSystem S α ι} {F : Set (XFact S α ι)}
 /-- **And so does `R(λ,Σ,t)`**, which is it at the system's own equations. -/
 theorem rSet_congr_rc {Γ : XSystem S α ι}
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
-    (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Val S α ι τ) :
+    (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) {τ : S.Srt} (t : Val S α ι τ) :
     rSet Γ rc' lv t = rSet Γ rc lv t :=
   rStar_congr_rc (fun _ hit => hit) hFvars hagree t
 
 /-- **And so does the component itself.** -/
 theorem rFun_congr_rc {Γ : XSystem S α ι}
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
-    (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) : rFun Γ rc' lv = rFun Γ rc lv := by
+    (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) : rFun Γ rc' lv = rFun Γ rc lv := by
   have h : ∀ (υ : S.Srt) (u : Val S α ι υ), rSet Γ rc' lv u = rSet Γ rc lv u :=
     fun _ u => rSet_congr_rc hFvars hagree u
   have hsets : {q : SVal S α ι | (rSet Γ rc' lv q.2).Nonempty}
@@ -1128,7 +1127,7 @@ theorem rFun_congr_rc {Γ : XSystem S α ι}
 /-- **So does the whole measure**, the other three components not reading the recipes at all. -/
 theorem measOf_congr_rc {R : Rules S α} [Fintype ι]
     (hFvars : ∀ q ∈ xFactsStrat Γ, ↑(q.2.1).varFinset ⊆ xPars Γ ∪ xDed Γ)
-    (hagree : ∀ p ∈ xVars Γ, rc' p.1 p.2 = rc p.1 p.2) :
+    (hagree : ∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) :
     measOf R rc' lv Γ = measOf R rc lv Γ := by
   rw [measOf, measOf, rFun_congr_rc hFvars hagree]
 

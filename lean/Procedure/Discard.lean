@@ -410,6 +410,78 @@ theorem recipeIn_of_mem_xSolvedSo {Γ : XSystem S α ι} (hwf : XSysWF Γ)
       exact hqp⟩
   · exact recipeIn_of_xSatBy hsat hqd
 
+/-! ### Trimming the assignment to where the system reads it
+
+The thesis' `λ` is a substitution, so its domain is a *set*: the second-order variables the system
+has introduced, and nothing else. Here `rc` is a total function, so that convention has to be
+imposed — and `XRcOff` is what imposes it. The point of this section is that it costs nothing: an
+assignment may always be trimmed to the identity away from the three places `XItemOk` reads it
+(`XSatBy.congr_rc_of_dom`), and the trimmed one satisfies the convention. So `XRcOff` is not a
+hypothesis the `Context` branch has to be given after all (finding 80). -/
+
+/-- **The assignment may be taken to be the identity away from where the system reads it.** It is
+read at a constraint's own variable, at a record's own variable and at the recipes the items carry,
+and a well-formed system keeps all three inside its parameters, its constraints and the variables
+its own equations bind (`XSysWF.recipeVars_subset`). Trimming it elsewhere leaves the solution, the
+legality and the arity bound where they were — and the recipes of `Φ^S` with them, which is what
+makes the measure the same — while the trimmed assignment satisfies `XRcOff`.
+
+The two clauses hold for the two kinds of variable `XRcAway` names, and for different reasons. A
+variable the system does not mention is outside the trimmed domain, so it is its own recipe; and a
+recipe of the trimmed domain lives on the parameters (`recipeIn_of_xSatBy`,
+`recipeIn_of_mem_xSolvedSo`) or is a variable's own, so it cannot name it. An equation's binder may
+well be inside the domain — an equation is allowed to name its own binders — and there both clauses
+are the avoidance the pair already satisfies. -/
+theorem exists_rcOff_of_satBy {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R weak rc lv Γ)
+    (havoid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc Zs) :
+    ∃ rc' : Subst S α α, (∀ p ∈ XRcDom Γ, rc' p.1 p.2 = rc p.1 p.2) ∧
+      RcOk rc' Γ ∧ XSatBy E R weak rc' lv Γ ∧ XRcOff Γ rc' := by
+  classical
+  refine ⟨fun υ y => if (⟨υ, y⟩ : Sigma α) ∈ XRcDom Γ then rc υ y else Term.var y,
+    fun p hp => by simp only [hp, ite_true], fun p hp => ?_, ?_, ?_⟩
+  · -- a parameter is its own recipe either way
+    simp only [mem_xRcDom_of_mem_xPars hp, ite_true]
+    exact hrc p hp
+  · refine XSatBy.congr_rc_of_dom
+      (fun p hp => by simp only [mem_xRcDom_of_mem_xDed hp, ite_true])
+      (fun p hp => by simp only [mem_xRcDom_of_mem_xSolvedSo hp, ite_true])
+      (fun jt hjt p hp => by simp only [mem_xRcDom_of_mem_recipeVars hjt hp, ite_true]) hsat
+  -- a recipe the system reads lives on the parameters, or is the variable's own
+  have hvars : ∀ q ∈ XRcDom Γ, ∀ p ∈ (rc q.1 q.2).varFinset, p ∈ xPars Γ ∨ p = q := by
+    intro q hq p hp
+    rcases hq with ((hq | hq) | hq) | ⟨jt, hjt, hq⟩
+    · rw [hrc q hq, Term.varFinset_var, Finset.mem_singleton] at hp
+      exact Or.inr (by rw [hp])
+    · exact Or.inl ((recipeIn_of_xSatBy hsat hq).2 (Finset.mem_coe.mpr hp))
+    · exact Or.inl ((recipeIn_of_mem_xSolvedSo hwf hsat hrc hq).2 (Finset.mem_coe.mpr hp))
+    rcases hwf.recipeVars_subset hjt hq with hq' | ⟨Zs, ⟨υ, A, B, hZs⟩, hqZ⟩
+    · rcases hq' with hq' | hq'
+      · rw [hrc q hq', Term.varFinset_var, Finset.mem_singleton] at hp
+        exact Or.inr (by rw [hp])
+      · exact Or.inl ((recipeIn_of_xSatBy hsat hq').2 (Finset.mem_coe.mpr hp))
+    · rw [(havoid Zs υ A B hZs).1 q hqZ, Term.varFinset_var, Finset.mem_singleton] at hp
+      exact Or.inr (by rw [hp])
+  intro p hpaway
+  obtain ⟨hppar, -, -⟩ := not_mem_of_rcAway hwf hpaway
+  refine ⟨?_, fun q hqne hq => ?_⟩
+  · -- the variable's own recipe: outside the domain it is itself, and a binder is itself anyway
+    by_cases hpD : p ∈ XRcDom Γ
+    · simp only [hpD, ite_true]
+      rcases hpaway with hp | ⟨Zs, ⟨υ, A, B, hZs⟩, hpZ⟩
+      · exact absurd (mem_xVars_of_mem_xRcDom hpD) hp
+      · exact (havoid Zs υ A B hZs).1 p hpZ
+    · simp only [hpD, ite_false]
+  · -- and no other recipe names it
+    by_cases hqD : q ∈ XRcDom Γ
+    · simp only [hqD, ite_true] at hq
+      rcases hvars q hqD p hq with h | h
+      · exact hppar h
+      · exact hqne h.symm
+    · simp only [hqD, ite_false, Term.varFinset_var, Finset.mem_singleton] at hq
+      exact hqne (by rw [hq])
+
 /-- **In particular they are closed**: every variable they mention is a parameter. -/
 theorem varFinset_subset_xPars_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Γ)
     {p : Sigma α} (hp : p ∈ xDed Γ) : ↑(rc p.1 p.2).varFinset ⊆ xPars Γ :=

@@ -106,6 +106,47 @@ theorem XSysWF.xRecipeOpen_of_xRule (h : XSysWF Γ) {τ : S.Srt} {M : Term S α 
     · exact Or.inl (by rw [xPars_append]; exact Or.inl hp)
     · exact Or.inr (by rw [xDed_append]; exact Or.inl hp)
 
+/-- **Every recipe a well-formed system carries lives on its parameters, its constraints and the
+variables its own equations bind.** The three kinds of item that carry a recipe are the rules, the
+records and the equations, and well-formedness asks each to be legal where it stands; only an
+equation may name a variable of neither of the first two kinds, and then it is one of its own
+binders. -/
+theorem XSysWF.recipeVars_subset (h : XSysWF Γ) {it : XItem S α ι} (hit : it ∈ Γ) :
+    XItem.recipeVars it
+      ⊆ xPars Γ ∪ xDed Γ ∪ {p : Sigma α | ∃ Zs ∈ xBinders Γ, p ∈ Zs} := by
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+  obtain ⟨-, -, hr⟩ := h.at_pos hdec
+  have hpar : xPars Δ₁ ⊆ xPars Γ := by
+    rw [hdec, xPars_append]
+    exact Set.subset_union_left
+  have hded : xDed Δ₁ ⊆ xDed Γ := by
+    rw [hdec, xDed_append]
+    exact Set.subset_union_left
+  cases it with
+  | know M t =>
+    intro p hp
+    rcases hr.2 hp with hq | hq
+    exacts [Or.inl (Or.inl (hpar hq)), Or.inl (Or.inr (hded hq))]
+  | solSo X M =>
+    intro p hp
+    rcases hr.2 hp with hq | hq
+    exacts [Or.inl (Or.inl (hpar hq)), Or.inl (Or.inr (hded hq))]
+  | eqn Zs M N =>
+    intro p hp
+    have hq : p ∈ xPars Δ₁ ∪ xDed Δ₁ ∪ {q : Sigma α | q ∈ Zs} := by
+      rcases hp with hp | hp
+      exacts [hr.1.2 hp, hr.2.2 hp]
+    rcases hq with hq | hq
+    · rcases hq with hq | hq
+      exacts [Or.inl (Or.inl (hpar hq)), Or.inl (Or.inr (hded hq))]
+    · exact Or.inr ⟨Zs, ⟨_, M, N, hit⟩, hq⟩
+  | pub w t => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
+  | ded X t => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
+  | eq u v => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
+  | neq u v => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
+  | norm t => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
+  | solFo x t => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
+
 /-- **And so are the two recipes of an equation**, its own bound variables allowed. -/
 theorem XSysWF.recipeIn_of_eqn (h : XSysWF Γ) {Zs : List (Sigma α)} {τ : S.Srt}
     {M N : Term S α τ} (hmem : XItem.eqn Zs M N ∈ Γ) :
@@ -2250,6 +2291,17 @@ theorem bound_of_solvedFo {it : XItem S α ι} {p : Sigma α} (h : XItem.solvedF
 
 theorem bound_of_solvedSo {it : XItem S α ι} {p : Sigma α} (h : XItem.solvedSo it = some p) :
     XItem.bound it = some p := by cases it <;> simp_all [XItem.solvedSo, XItem.bound]
+
+/-- **And all four are variables the system mentions.** -/
+theorem mem_xVars_of_mem_xRcDom [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
+    (h : p ∈ XRcDom Γ) : p ∈ xVars Γ := by
+  rcases h with ((h | h) | h) | ⟨it, hit, h⟩
+  · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ h))
+  · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ h))
+  · obtain ⟨jt, hjt, hs⟩ := List.mem_map.mp h
+    exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (List.mem_map.mpr ⟨jt, hjt, bound_of_solvedSo hs⟩))
+  · exact mem_xVars_of_mem_recipeVars hit h
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 

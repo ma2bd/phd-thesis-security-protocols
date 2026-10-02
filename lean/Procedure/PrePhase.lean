@@ -866,9 +866,11 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       intro hnone
       obtain ⟨hle, hr⟩ := hmeas hnone
       refine ⟨?_, ?_⟩
-      · rw [← measOf_congr_rc (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) hagree]
+      · rw [← measOf_congr_rc (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq)
+          (fun p hp => hagree p (mem_xVars_of_mem_xRcDom hp))]
         exact hle
-      · rw [← rFun_congr_rc (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) hagree]
+      · rw [← rFun_congr_rc (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq)
+          (fun p hp => hagree p (mem_xVars_of_mem_xRcDom hp))]
         exact hr
     · -- the old constraints keep their arity, and the fresh ones get the resolved one's
       intro p hp
@@ -933,7 +935,8 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       refine Set.subset_eq_empty (hrstar k Ψ υ u) ?_
       rw [rStar_congr_rc (F := xFactsAway
           (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) k exc) heqn.sub
-        (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq.1) hagree, h₀]
+        (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq.1)
+        (fun p hp => hagree p (mem_xVars_of_mem_xRcDom hp)), h₀]
       exact Set.image_empty _
 
 /-- **A satisfied system that is not pre-resolved admits a pre-resolution step**, keeping a solution

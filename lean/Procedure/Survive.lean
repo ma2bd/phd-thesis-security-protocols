@@ -139,6 +139,57 @@ theorem XItemOk.congr_rc {Γ pre : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc'
   | norm t => exact hok
   | solFo x t => exact hok
 
+/-- **And it reads them only where the system actually puts a recipe.** This is the sharp reading
+of the lemma above, and the three places `XItemOk` names `rc` at: a constraint's own variable, a
+record's own variable, and the recipes the items carry. Nothing else is read — a parameter's rule is
+the parameter itself, not its image — so an assignment may be *trimmed* to the identity everywhere
+else without disturbing the solution, which is the thesis' convention that `dom(λ)` is the
+second-order variables the system has introduced (finding 80). -/
+theorem XItemOk.congr_rc_of_dom {Γ pre : XSystem S α ι}
+    (hded : ∀ p ∈ xDed Γ, rc' p.1 p.2 = rc p.1 p.2)
+    (hsol : ∀ p ∈ xSolvedSo Γ, rc' p.1 p.2 = rc p.1 p.2)
+    (hrec : ∀ jt ∈ Γ, ∀ p ∈ XItem.recipeVars jt, rc' p.1 p.2 = rc p.1 p.2)
+    {it : XItem S α ι} (hit : it ∈ Γ) (hok : XItemOk E R weak rc lv Γ pre it) :
+    XItemOk E R weak rc' lv Γ pre it := by
+  have hfacts : xFacts rc' lv Γ = xFacts rc lv Γ := xFacts_congr_rc hrec
+  cases it with
+  | ded X t =>
+    have hX : rc' _ X = rc _ X := hded _ (List.mem_map.mpr ⟨_, hit, rfl⟩)
+    simp only [XItemOk] at hok ⊢
+    rw [hX, hfacts]
+    exact hok
+  | solSo X M =>
+    have hX : rc' _ X = rc _ X := hsol _ (List.mem_map.mpr ⟨_, hit, rfl⟩)
+    have hM : M.subst rc' = M.subst rc :=
+      Term.subst_congr fun p hp => hrec _ hit p (Finset.mem_coe.mpr hp)
+    simp only [XItemOk] at hok ⊢
+    rw [hX, hM]
+    exact hok
+  | pub w t => exact trivial
+  | know M t => exact trivial
+  | eqn Zs M N => exact trivial
+  | eq u v => exact hok
+  | neq u v => exact hok
+  | norm t => exact hok
+  | solFo x t => exact hok
+
+/-- **And so does the solution.** -/
+theorem XSatBy.congr_rc_of_dom {Γ : XSystem S α ι}
+    (hded : ∀ p ∈ xDed Γ, rc' p.1 p.2 = rc p.1 p.2)
+    (hsol : ∀ p ∈ xSolvedSo Γ, rc' p.1 p.2 = rc p.1 p.2)
+    (hrec : ∀ jt ∈ Γ, ∀ p ∈ XItem.recipeVars jt, rc' p.1 p.2 = rc p.1 p.2)
+    (hsat : XSatBy E R weak rc lv Γ) : XSatBy E R weak rc' lv Γ := by
+  have key : ∀ (Δ pre : XSystem S α ι), (∀ it ∈ Δ, it ∈ Γ) →
+      XRunsFrom E R weak rc lv Γ pre Δ → XRunsFrom E R weak rc' lv Γ pre Δ := by
+    intro Δ
+    induction Δ with
+    | nil => intro _ _ _; exact trivial
+    | cons it rest ih =>
+      intro pre hmem hrun
+      exact ⟨XItemOk.congr_rc_of_dom hded hsol hrec (hmem it (List.mem_cons_self ..)) hrun.1,
+        ih _ (fun jt hjt => hmem jt (List.mem_cons_of_mem _ hjt)) hrun.2⟩
+  exact key Γ [] (fun _ hit => hit) hsat
+
 /-- **And an item's condition reads the values only at the variables the system mentions.** -/
 theorem XItemOk.congr_lv {Γ pre : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
     (h : ∀ p ∈ xVars Γ, lv' p.1 p.2 = lv p.1 p.2) {it : XItem S α ι} (hit : it ∈ Γ)

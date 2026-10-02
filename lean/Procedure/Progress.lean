@@ -855,32 +855,52 @@ priority rules then run to saturation — `exists_phase_of_context₂` where no 
 (findings 66, 67 and 76).
 
 With this `lem:comp_prio` has no hypothesis left about the rules of `R` beyond the three §4.1
-asks for — the subterm property, termination, and the renaming convention — together with the two
-conditions on the system the induction carries (property (a) at every rule, finding 72) and the
-recipes' keeping clear of the equations' binders (`XRcOff`, finding 80). -/
+asks for — the subterm property, termination, and the renaming convention — together with one
+condition on the system the induction carries, property (a) at every rule (finding 72).
+
+The side condition finding 80 carried, that the recipes keep clear of the equations' bound
+variables, is **discharged here**: the assignment is trimmed to the identity away from the four
+places the system reads it (`exists_rcOff_of_satBy`), which changes neither the solution nor the
+arity bound nor the measure, and the trimmed one satisfies the condition. That is the thesis'
+convention that `dom(λ)` is the second-order variables the system has introduced, read off the
+encoding instead of assumed. -/
 theorem xContextPhase_of_data {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
     (hterm : Terminating R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hfresh : XRulesFresh R Γ)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ) (hoff : XRcOff Γ rc)
+    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hrules : XRulesNv Γ)
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
     XContextPhase E R i₀ Γ rc lv := by
   intro τ₀ X₀ x₀ hit hnn hmin hsame
+  -- the assignment trimmed to where the system reads it, which the `Context` rules need
+  obtain ⟨rc₀, hagree, hrc₀, hsat₀, hoff⟩ :=
+    exists_rcOff_of_satBy hinv.wf hrc hsat hinv.avoids
+  have hFvars : ∀ q ∈ xFactsStrat Γ, (↑(q.2.1).varFinset : Set (Sigma α)) ⊆ xPars Γ ∪ xDed Γ :=
+    fun q hq => varFinset_subset_of_mem_xFactsStrat hinv.wf hq
+  have hmeas : measOf R rc₀ lv Γ = measOf R rc lv Γ := measOf_congr_rc hFvars hagree
+  have hinv₀ : XPhaseOk Γ rc₀ :=
+    ⟨⟨hinv.wf, hinv.strat, hinv.sep, hinv.nps, hinv.vals,
+      fun p hp => by rw [hagree p (mem_xRcDom_of_mem_xDed hp)]; exact hinv.levels p hp,
+      fun Zs υ A B hmem => soAvoids_of_rcOff hoff fun p hpZ => Or.inr ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩⟩,
+      hinv.tot, hinv.toteqn⟩
   obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
     exists_context_step i₀ hsub hterm hRvar hfresh hconst hinv.wf hinv.strat hpre.pre hinv.tot
-      hinv.sigma hrc hinv.levels hoff hsat hRE hinv.sep
-      (fun υ y t hit' i => normal_of_mem_solFo hsat hinv.nps
+      hinv.sigma hrc₀ hinv₀.levels hoff hsat₀ hRE hinv.sep
+      (fun υ y t hit' i => normal_of_mem_solFo hsat₀ hinv.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i)
       (fun υ M u hrule y hc => hrules υ M u hrule i₀ y (by rw [hc])) hit hnn hmin hsame
+  have hempty₀ : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc₀ lv q.2 = ∅ :=
+    fun q hq => by rw [rSet_congr_rc hFvars hagree]; exact hempty q hq
+  rw [← hmeas]
   rcases hstep with ⟨hstep₂, hlevels, havoids, harity, htr⟩ |
     ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr⟩
-  · exact exists_phase_of_context₂ i₀ hinv hpre hstep₂ hlevels havoids harity htr hrc' hsat'
-      hlt hempty
-  · exact exists_phase_of_context₁ i₀ hinv hpre hstep₁ hlevels havoids harity hbut haway htr
-      hrc' hsat' hlt hempty
+  · exact exists_phase_of_context₂ i₀ hinv₀ hpre hstep₂ hlevels havoids harity htr hrc' hsat'
+      hlt hempty₀
+  · exact exists_phase_of_context₁ i₀ hinv₀ hpre hstep₁ hlevels havoids harity hbut haway htr
+      hrc' hsat' hlt hempty₀
 
 /-- **`lem:comp_prio`, assembled**: a satisfied system saturated for the four priority rules and
 not resolved admits a phase of a standard derivation that keeps the solution, the invariant and
@@ -896,7 +916,7 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
       ∀ y : α υ, l' ≠ Term.var y)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
     (hfresh : XRulesFresh R Γ) (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ)
-    (hrc : RcOk rc Γ) (hoff : XRcOff Γ rc) (hsat : XSatBy E R false rc lv Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hrules : XRulesNv Γ) (hnotres : ¬ XResolved E R Γ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
@@ -918,7 +938,7 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     exact ⟨Λ, rc', lv, hrun, hinv', hres', hrc', hsat', hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     exact exists_phase_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hinv hpre hrc hsat
-      hempty (xContextPhase_of_data i₀ hsub hterm hRE hRvar hfresh hconst hinv hpre hrc hoff
+      hempty (xContextPhase_of_data i₀ hsub hterm hRE hRvar hfresh hconst hinv hpre hrc
         hsat hrules hempty) hz
 
 set_option linter.unusedFintypeInType false in
@@ -940,8 +960,6 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R Γ Θ → XRulesFresh R Θ)
     (hrules : ∀ Θ : XSystem S α ι, XStdStar R Γ Θ → XRulesNv Θ)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
-    (hoff : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α), XStdStar R Γ Θ → XPhaseOk Θ rc₀ →
-      RcOk rc₀ Θ → XRcOff Θ rc₀)
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
@@ -950,7 +968,7 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
     (fun rc₀ lv₀ Θ hinvΘ hpreΘ hrcΘ hsatΘ hnotresΘ => ?_) ⟨hinv, .refl Γ⟩ hpre hrc hsat
   obtain ⟨Λ, rc₁, lv₁, hrun, hinvΛ, hpreΛ, hrcΛ, hsatΛ, hlt⟩ :=
     exists_phase_of_cases i₀ hsub hRE hER hconf hterm hRvar hconst (hfresh Θ hinvΘ.2) hinvΘ.1
-      hpreΘ hrcΘ (hoff Θ rc₀ hinvΘ.2 hinvΘ.1 hrcΘ) hsatΘ (hrules Θ hinvΘ.2) hnotresΘ
+      hpreΘ hrcΘ hsatΘ (hrules Θ hinvΘ.2) hnotresΘ
   exact ⟨Λ, rc₁, lv₁, hrun, ⟨hinvΛ, hinvΘ.2.trans hrun⟩, hpreΛ, hrcΛ, hsatΛ, hlt⟩
 
 end Cases
