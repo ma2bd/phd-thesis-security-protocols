@@ -118,6 +118,23 @@ theorem mem_subterms_subst_of_mem_varFinset [DecidableEq (Sigma α)] (σ : Subst
 
 end Subterms
 
+/-- **For a first-order term, a hole is a variable occurrence.** `substsFrom` is stated over an
+arbitrary variable type so that it serves both the contexts and the terms; read at the terms, its
+hole condition is this. -/
+theorem holeIn_of_mem_varFinset [DecidableEq (Sigma α)] {τ : S.Srt} {t : Term S α τ}
+    {p : Sigma α} (hp : p ∈ t.varFinset) : HoleIn p t := by
+  obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset (θ := Term.idSubst) t
+    (by rwa [Term.subst_id])
+  rw [Term.idSubst, Term.varFinset_var, Finset.mem_singleton] at hpq
+  exact hpq ▸ hq
+
+/-- **And conversely.** -/
+theorem mem_varFinset_of_holeIn [DecidableEq (Sigma α)] {τ : S.Srt} {t : Term S α τ}
+    {p : Sigma α} (hp : HoleIn p t) : p ∈ t.varFinset := by
+  have h := mem_varFinset_subst_of_holeIn (θ := Term.idSubst) hp
+    (p := p) (by rw [Term.idSubst, Term.varFinset_var]; exact Finset.mem_singleton_self _)
+  rwa [Term.subst_id] at h
+
 /-! ## Filling a term's holes from a finite set -/
 
 section Fills

@@ -1,5 +1,6 @@
 import Procedure.Reduce
 import Procedure.Fresh
+import Procedure.DecompFinite
 import Mathlib.Algebra.BigOperators.Finprod
 
 /-!
@@ -503,6 +504,137 @@ def XQaddContext₁ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (�
       (∀ p : Sigma α, (∀ q ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) ≠ p) → cst p.1 p.2 = Term.var p.2) ∧
       e = XItem.eqn (d.binders Z) (d.ctx.subst rcp) ((d.ctx.subst rcp).subst cst)
 
+end QaddCtx
+
+/-! ### The finiteness of the two `Context` clauses -/
+
+section Cands
+
+/-- The recipes the rules of `Φ` carry, which is what a clause puts at an `lᵢ`. -/
+def xRuleRecipes (Γ : XSystem S α ι) : Set ((υ : S.Srt) × Term S α υ) :=
+  {q | ∃ t : Val S α ι q.1, XRule Γ q.2 t}
+
+theorem xRuleRecipes_finite (Γ : XSystem S α ι) : (xRuleRecipes Γ).Finite := by
+  refine Set.Finite.subset (Set.Finite.image (fun F : XFact S α ι =>
+    (⟨F.1, F.2.1⟩ : (υ : S.Srt) × Term S α υ))
+    (xFacts_finite Term.idSubst (dsubstVars S α ι) Γ)) ?_
+  rintro q ⟨t, hrule⟩
+  refine ⟨⟨q.1, q.2, t⟩, ?_, rfl⟩
+  refine List.mem_map.mpr ⟨XItem.know q.2 t, hrule, ?_⟩
+  simp [XItem.fact, Term.subst_id, Val.isubst_dsubstVars]
+
+end Cands
+
+section CandsCtx
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+theorem xZFacts_finite {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Z : (q : Sigma (Hole S α)) → α q.1) : (xZFacts (ι := ι) d Z).Finite := by
+  refine Set.Finite.subset (Set.Finite.image
+    (fun q : Sigma (Hole S α) => (⟨q.1, Term.var (Z q), fun _ => q.2⟩ : XFact S α ι))
+    d.zs.finite_toSet) ?_
+  rintro F ⟨q, hq, rfl⟩
+  exact ⟨q, hq, rfl⟩
+
+/-- **The terms `μ` can take at the variables of a rule**: a subterm of the value of a rule of `Φ`,
+at a variable of one of the `lᵢ`, or the variable itself, at one of the `z_k` — `μ` being the
+identity there. -/
+def xValCands (Γ : XSystem S α ι) (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
+    Set ((υ : S.Srt) × Term S α υ) :=
+  xSt Γ i₀ ∪ {q | ∃ z ∈ d.zs, q = ⟨z.1, z.2⟩}
+
+theorem xValCands_finite (Γ : XSystem S α ι) (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) : (xValCands Γ i₀ d).Finite :=
+  (xSt_finite Γ i₀).union (Set.Finite.subset
+    (Set.Finite.image (fun z : Sigma (Hole S α) => (⟨z.1, z.2⟩ : (υ : S.Srt) × Term S α υ))
+      d.zs.finite_toSet) (by rintro q ⟨z, hz, rfl⟩; exact ⟨z, hz, rfl⟩))
+
+/-- **And the recipes it can put at the holes**: the recipe of a rule of `Φ` at an `lᵢ`, a recipe
+deriving a subterm of the value of one at a `yⱼ`, and the binder itself at a `z_k`. -/
+def xHoleCands (Γ : XSystem S α ι) (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Z : (q : Sigma (Hole S α)) → α q.1) : Set ((υ : S.Srt) × Term S α υ) :=
+  xRuleRecipes Γ ∪
+    {q | ∃ v : Val S α ι q.1, XDed (xFactsSyn Γ) q.2 v ∧
+      (⟨q.1, v i₀⟩ : (υ : S.Srt) × Term S α υ) ∈ xSt Γ i₀} ∪
+    {q | ∃ z ∈ d.zs, q = ⟨z.1, Term.var (Z z)⟩}
+
+theorem xHoleCands_finite [Subsingleton ι] (Γ : XSystem S α ι) (i₀ : ι) {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l) (Z : (q : Sigma (Hole S α)) → α q.1) :
+    (xHoleCands Γ i₀ d Z).Finite :=
+  ((xRuleRecipes_finite Γ).union
+    (finite_recipes_of_vals i₀ (xFactsC_finite Term.idSubst (dsubstVars S α ι) Γ)
+      (xSt_finite Γ i₀))).union
+    (Set.Finite.subset (Set.Finite.image
+      (fun z : Sigma (Hole S α) => (⟨z.1, Term.var (Z z)⟩ : (υ : S.Srt) × Term S α υ))
+      d.zs.finite_toSet) (by rintro q ⟨z, hz, rfl⟩; exact ⟨z, hz, rfl⟩))
+
+end CandsCtx
+
+section CandsOk
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- **The recipe for `l` is the context filled from `xHoleCands`**, which `XQaddCtxOk` pins hole by
+hole: a rule's recipe at an `lᵢ`, a recipe of `μ y` at a `yⱼ` — and `μ y` is a subterm of the value
+the rule at the `lᵢ` it sits in carries — and the binder at a `z_k`. -/
+theorem mem_substsFrom_ctx_of_qaddCtxOk [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι)
+    {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {μ : Subst S α α}
+    {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    (hok : XQaddCtxOk Γ d μ Z rcp) :
+    d.ctx.subst rcp ∈ substsFrom d.ctx (xHoleCands Γ i₀ d Z) := by
+  obtain ⟨-, -, -, -, hls, hys, hzs⟩ := hok
+  refine ⟨rcp, fun q hq => ?_, rfl⟩
+  have hmem : q ∈ d.pars := d.mem_pars_of_holeIn hq
+  rw [Decomp.pars_eq, List.mem_append, List.mem_append] at hmem
+  rcases hmem with (hq' | hq') | hq'
+  · exact Or.inl (Or.inl ⟨_, hls q hq'⟩)
+  · obtain ⟨p, hp, y, hy, hyp⟩ := d.ysVar q hq'
+    refine Or.inl (Or.inr ⟨fun _ => q.2.subst μ, hys q hq', ?_⟩)
+    have hval : (⟨p.1, p.2.subst μ⟩ : (υ : S.Srt) × Term S α υ) ∈ xSt Γ i₀ :=
+      mem_xSt_of_mem_measVals (it := XItem.know (rcp p.1 p.2) (fun _ => p.2.subst μ))
+        (hls p hp) (q := ⟨p.1, fun _ => p.2.subst μ⟩) (by simp [XItem.measVals]) i₀
+    refine mem_xSt_of_mem_subterms hval ?_
+    rw [hy]
+    exact mem_subterms_subst_of_mem_varFinset μ hyp
+  · exact Or.inr ⟨q, hq', by rw [hzs q hq']⟩
+
+/-- **And the instance `rμ` is `r` filled from `xValCands`**, as soon as `var(r) ⊆ var(l)`: every
+variable of `l` is a variable of one of the `lᵢ` or one of the `z_k`
+(`Decomp.varFinset_subset_lsVars_union_zsVars`), `μ` carries the first kind into a subterm of a
+value of `Φ`, and it is the identity on the second. -/
+theorem mem_substsFrom_rhs_of_qaddCtxOk {Γ : XSystem S α ι} (i₀ : ι)
+    {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l} {μ : Subst S α α}
+    {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    (hok : XQaddCtxOk Γ d μ Z rcp)
+    (hrv : (↑r.varFinset : Set (Sigma α)) ⊆ (↑l.varFinset : Set (Sigma α))) :
+    r.subst μ ∈ substsFrom r (xValCands Γ i₀ d) := by
+  obtain ⟨-, hsupp, -, -, hls, -, -⟩ := hok
+  refine ⟨μ, fun q hq => ?_, rfl⟩
+  have hql : q ∈ d.lsVars ∪ d.zsVars :=
+    d.varFinset_subset_lsVars_union_zsVars (hrv (mem_varFinset_of_holeIn hq))
+  rcases hql with hql | hql
+  · obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hql
+    have hval : (⟨p.1, p.2.subst μ⟩ : (υ : S.Srt) × Term S α υ) ∈ xSt Γ i₀ :=
+      mem_xSt_of_mem_measVals (it := XItem.know (rcp p.1 p.2) (fun _ => p.2.subst μ))
+        (hls p hp) (q := ⟨p.1, fun _ => p.2.subst μ⟩) (by simp [XItem.measVals]) i₀
+    exact Or.inl (mem_xSt_of_mem_subterms hval
+      (mem_subterms_subst_of_mem_varFinset μ (Finset.mem_coe.mp hqp)))
+  · obtain ⟨z, hz, hqz⟩ := Set.mem_iUnion₂.mp hql
+    obtain ⟨y, hy⟩ := (d.zsVar z hz).1
+    rw [hy, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff] at hqz
+    have hz2 : (⟨z.1, z.2⟩ : (υ : S.Srt) × Term S α υ) = ⟨q.1, Term.var q.2⟩ := by
+      rw [hqz, hy]
+    refine Or.inr ⟨z, hz, ?_⟩
+    rw [hsupp q (Or.inr ⟨z, hz, hz2⟩)]
+    exact hz2.symm
+
+end CandsOk
+
+section QaddSet
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+
 /-- **`Qadd(Σ)`**, the equations directly addable to `Σ`: the three clauses, with the ones the
 system already carries taken away — the thesis' "elle n'appartient pas à `Ψ`". -/
 def xQaddSet (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι) :
@@ -527,7 +659,7 @@ theorem xQaddSet_subset (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1
   · exact Or.inl (Or.inr h)
   · exact Or.inr h
 
-end QaddCtx
+end QaddSet
 
 /-! ## The seventh component: the arities of the unresolved second-order variables -/
 
