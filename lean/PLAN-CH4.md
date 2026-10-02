@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-seven files, ~49,100 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-eight files, ~49,300 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -628,13 +628,37 @@ can be stated in the thesis' own terms:
   depends on no axioms at all** — it is an instance rather than an argument, where `>_c`'s
   well-foundedness took `wellFounded_belowLt → wellFounded_multiLt → wellFounded_measLt`.
 
-  What is left of the measure is the finiteness of `Qadd(Σ)`'s two `Context` clauses. Beyond the two
-  counting arguments already in hand it needs one thing the development does not have: that a rule
-  of `R` admit finitely many **decompositions**. The thesis asserts it in passing — "le nombre de
-  décompositions de règles dans `𝓡` est fini" (procedure.tex:1700–1704) — and it is true (a
-  decomposition is a cut of `l` at finitely many positions, and the partition of the holes is
-  determined by the conditions up to the order of the three lists), but it is a proof of its own.
-  After that, `lem:term_princ`.
+  What is left of the measure is the finiteness of `Qadd(Σ)`'s two `Context` clauses, and **its
+  ingredients are now all in place** (`Procedure/DecompFinite.lean`, plus two lemmas in
+  `Procedure/TermMeasure.lean`):
+
+  * **a rule has finitely many decompositions** (`decomp_univ_finite`, `Decomp.finite`), which the
+    thesis asserts in passing — "le nombre de décompositions de règles dans `𝓡` est fini"
+    (procedure.tex:1700–1704) — and which nothing in §4.1 to §4.4 needed. The content is
+    `ctxsOver_finite`: a decomposition's context is a term over *holes that are the terms they stand
+    for* (finding 16), tied to `l` by nothing but "reading every hole as its term gives `l` back", so
+    the induction on `l` is immediate and the bound is `2^|pos(l)|`. The three lists then add
+    nothing: `mem_pars` makes their concatenation range over the holes of the context and `nodup`
+    keeps it repetition-free, so only the order is free, and a repetition-free list over a given one
+    is a permutation of one of its sublists (`finite_nodup_subset`). Everything else the structure
+    carries is a proposition, so the data determines it;
+  * **filling a term's holes from a finite set gives finitely many instances**
+    (`substsFrom_finite`), which serves twice over: read at the holes it is "the recipes
+    `D[M₁,…,Mₙ]` with each `Mᵢ` drawn from a finite set", and read at the variables it is "the
+    instances `rμ` with `μ` drawn from one";
+  * **substituting carries the subterms along** (`mem_subterms_subst_of_mem_varFinset`) — the other
+    inclusion from `Bounds.subterms_subst`, and the one the bound needs: the value `μ` puts at a
+    variable of `lᵢ` is a subterm of `lᵢμ`, which the clause has made the value of a rule of `Φ`,
+    so it lies in `st(Σ)`;
+  * **and finitely many recipes derive finitely many values** (`finite_recipes_of_vals`), which is
+    the thesis' `(card(Φ) + card(𝒞) + 1)^{|t|}` read over a set of values rather than one.
+
+  What the assembly still wants is one structural fact about a decomposition: that
+  `var(l) ⊆ var(l̄) ∪ {z̄}`, so that `μ` — the identity on the `z̄` — carries `var(r)` into
+  `st(Σ)` together with the `z̄` themselves. Clause (c) has it already in the form it needs
+  (`Decomp.varFinset_subset_lsVars`, whose hypothesis is exactly clause (c)'s `r ∈ sst(l̄) ∪ 𝓡^∅`);
+  clause (b), which asks only that `N` derive `rμ`, needs the version through `var(l)`. After that,
+  `lem:term_princ`.
 * **Stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
