@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (twenty-eight files, ~28,300 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-five files, ~48,100 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -564,6 +564,23 @@ can be stated in the thesis' own terms:
   unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
 * **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
+
+**Stage 5's main statement is done.** `exists_resolved_of_initial_renClosure`
+(`Procedure/Complete.lean`) is **Proposition 4.30 with no condition beside the solution**: given a
+subterm-convergent `R` (with `E` and `R` mutually convertible, no rule with a variable for its
+left-hand side, and a public closed constant at each sort), chapter 3's well-formedness, the two
+second-order names §4.1 gives an initial system, and `θ ⊨ Σ₀`, there is a resolved `Λ` with
+`Σ₀ ⟹* Λ` by a standard derivation and `θ, λ' ⊨ Λ`. The three conventions of §4.1 that were
+hypotheses are each discharged — property (a) by the opening `Discard` run (finding 84), the
+separation of the kinds of variable by the two names (finding 82), and the renaming convention by
+the renaming closure (finding 83) — and `R` may be **finite**, as §4.1.2's own tripartition says
+it may be.
+
+What is left of §4.4 is `lem:comp_std`, the *stopping condition* on top of standardness, which
+belongs with §4.5's termination because that is the only place that needs it; and
+`prop:syst_equiv_sub`. The one thing not constructed is `W`, the family of second-order names: it
+exists whenever each sort's supply of variables is infinite, and the thesis does not construct it
+either — its initial system simply comes with the two names.
 
 ## Findings so far, beyond the prototype's
 
@@ -2544,6 +2561,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    with a `Narrowing`-side argument that the rewrite rules' right-hand sides are not variables,
    which is a condition on `R` the thesis does not make.
 
+   **Resolved by finding 84**, and by none of those three: the conflation itself was removed. A
+   `pub` item declares the parameter and nothing else; the value it published is an ordinary
+   `know (var w) t` item standing beside it, which `XDiscardStep` already reads. The frame is then
+   one kind of item, property (a) does not split, and the whole of this finding is a note on what
+   the conflation cost while it lasted.
+
 73. **Two of `lem:comp_prio`'s three cases are now theorems.** `exists_phase_of_relate` and
    `exists_phase_of_constrain` each take a satisfied system saturated for the four priority rules
    and deliver a standard derivation to another one, with the solution, the invariant and property
@@ -3071,6 +3094,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    has none, so it is saturated for the four priority rules as it stands. The conflation finding 72
    charges for is, at this one point, a saving.
 
+   **This half is withdrawn by finding 84.** It was a saving bought with the conflation, and with
+   the conflation gone the entry point owes the thesis' opening `Discard` run — and takes it. The
+   saving was illusory in a second way too: `XStdStar` had an *empty* base case, so a derivation
+   from an initial system could not run a priority rule before its first main rule at all, which is
+   not the thesis' notion of standard. Finding 84 makes the opening run the base case.
+
    **What is left between `exists_resolved_of_initial` and the thesis' Proposition 4.30 are three
    conventions of §4.1**, and all three are consequences of the thesis having three kinds of
    variable where this encoding has one:
@@ -3141,7 +3170,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    (`exists_fresh_ren`), and the closure is closed under renaming (`mem_renClosure_subst`). The
    result is `xRulesFresh_renClosure` and, with it,
    **`exists_resolved_of_initial_renClosure`** — Proposition 4.30 with nothing left beside the
-   solution but finding 72's property (a), which is about the systems reached and not about `R`.
+   solution but finding 72's property (a), which is about the systems reached and not about `R`,
+   and which finding 84 then removes as well.
 
    Two things fell out on the way. *The induction needs no injectivity.* The renaming and the
    substitution that undoes it are built in one `Finset` induction, each step choosing a variable
@@ -3166,6 +3196,70 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `wellFounded_measLt`) and its decrease at a `Narrowing` or `Context` step are the subterm
    property itself. Freeing completeness of it would mean a different measure, not a different
    bookkeeping.
+
+84. **The `pub` item was doing two jobs, and splitting them removes the last condition from
+   Proposition 4.30.** Two questions arrived together — *could `XRulesFresh` be weakened to
+   `∀ (know M t) ∈ Φ, ∀ i y, t i ≠ y`?* and *why were `pub` and `know` distinguished in the first
+   place?* — and they have one answer, because the proposed weakening is literally
+   `XPrioResolved.rules` and becomes correct exactly when the distinction is undone.
+
+   *Why they were distinguished.* `pub` items are the **arity ruler**: `parLevel` counts them, and
+   `dedLevel X` counts those standing before `X`'s constraint, which is how a recipe's legality is
+   read. A rule the procedure *derives* must not advance that count. The thesis has no such
+   tension — its parameters are constants of the signature, its `Φ` a set of rules — so its
+   `Discard` reads any element of `Φ`, while `XDiscardStep` could only read a `know` item, since
+   removing a `pub` would renumber every level after it. That is finding 72 in one sentence.
+
+   *The fix is to stop conflating the two jobs.* `XItem.pub w` now declares the parameter `w` and
+   **carries no value**; the value it used to publish is an ordinary `know (var w) t` item standing
+   beside it. So `ofItem (.pub w t) = [.pub w, .know (var w) t]`, `ofItem` becomes list-valued and
+   `ofCSystem` a `flatMap`. Nothing about arity changes — the ruler is still the `pub` items — and
+   `Discard` can now reach a published rule, because it *is* a `know` item, removing it leaves the
+   parameter and its level in place, and what replaces it is the equation `N ⋈ var w`.
+
+   *What collapses.* `XRule Γ M t` is now definitionally `XItem.know M t ∈ Γ`: the frame is one
+   kind of item. Property (a) stops splitting, so `XRulesNv` — the "`pub` half", carried through
+   `lem:comp_prio` and Proposition 4.30 as a condition on the **derivation** — is deleted outright:
+   it *is* `XPrioResolved.rules`, differing only in whether the index of `ι` is quantified inside
+   or outside the inequality, and `ι` is a subsingleton. Every phase re-establishes
+   `XPrioResolved`, so nothing has to be carried. About forty proofs shortened and eleven
+   hypotheses disappeared.
+
+   *What it cost.* Four lemmas gained an `RcOk` hypothesis (`xDed_xEval`, `xDed_eq_xEval` and the
+   two around them): a `know` fact carries `(var w).subst rc` where a `pub` fact carried the bare
+   parameter, and `RcOk` is what says those are the same. `XNoKnow` — "this system has no derived
+   rule", true of an initial system before the split — became `XIsFrame`, "every rule's recipe is a
+   bare parameter", which is the property that was actually being used. And `FrameFresh.not_val`
+   now quantifies over `know` items. The bulk of the work was neither: it was the embedding
+   reshaping, `List.mem_map` becoming `List.mem_flatMap` at some 400 sites and about forty
+   inductions over `ofCSystem` regaining their shape. 34 files, ±1700 lines.
+
+   *And the entry point owes the thesis' opening `Discard` run* — which is the right outcome, not a
+   cost. §4.4's priority order puts the priority rules **above** the main ones, so a standard
+   derivation opens with them, and from an initial system that is `Discard` alone: "étant donné un
+   système initial (et donc pré-résolu) `Σ₀`, la seule règle prioritaire pouvant s'appliquer est
+   `Discard`" (procedure.tex:5913). `XStdStar`'s base case was `refl`, an empty derivation, which
+   could not express that; it is now `start (hdisc : XDiscardStar Γ Λ)`, with `refl` recovered as
+   the empty run and `tailDiscard` extending whichever run a derivation ends with. The two
+   inductions over `XStdStar` (`exists_xMarked_of_stdStar`, `xTotStrat_of_stdStar`) each needed one
+   line, the `Discard`-preservation lemmas being already in hand from the run that closes a phase.
+   `exists_discarded_of_preResolved` runs the opening phase: no class data has to be supplied,
+   because a pre-resolved system leaves nothing not pre-resolved and every condition the run's data
+   asks of a class is then vacuous.
+
+   **So `exists_resolved_of_initial_renClosure` now has no condition beside the solution.** Its
+   hypotheses are subterm-convergence of `R`, `E` and `R` mutually convertible, no rule of `R` with
+   a variable for its left-hand side, a public closed constant at each sort, the two names `W`
+   fresh for the system, chapter 3's well-formedness, and `θ ⊨ Σ₀`. Property (a) comes from the
+   opening `Discard` run (this finding), the separation of the kinds of variable from the two names
+   (finding 82), and the renaming convention from the closure (finding 83). That is Proposition
+   4.30 as the thesis states it.
+
+   **Note on the text.** Nothing here is a slip of the thesis'; the conflation was the encoding's.
+   But it is worth recording that the thesis' three kinds of variable are load-bearing in a way
+   §4.1 does not advertise: the single reason `Discard` may remove any rule of `Φ` is that `Φ`'s
+   recipes are built over *constants*, so no rule carries a declaration. An encoding that makes the
+   parameters variables has to keep the declaration and the rule apart by hand.
 
 ## Plan for the rest, and what the encoding should let us cut
 
