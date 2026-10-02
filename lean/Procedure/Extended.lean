@@ -238,6 +238,17 @@ def xVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
 theorem mem_xVars_of_mem_xIntro [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
     (h : p ∈ xIntro Γ) : p ∈ xVars Γ := Or.inr h
 
+/-- And it grows with the system. -/
+theorem xVars_mono [DecidableEq (Sigma α)] {Γ Δ : XSystem S α ι} (h : Γ ⊆ Δ) :
+    xVars Γ ⊆ xVars Δ := by
+  rintro p ((hp | hp) | hp)
+  · obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    exact Or.inl (Or.inl (Set.mem_iUnion₂.mpr ⟨it, h hit, hp'⟩))
+  · obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    exact Or.inl (Or.inr (Set.mem_iUnion₂.mpr ⟨it, h hit, hp'⟩))
+  · obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    exact Or.inr (Set.mem_iUnion₂.mpr ⟨it, h hit, hp'⟩)
+
 theorem mem_xVars_of_mem_xValVars [DecidableEq (Sigma α)] {Γ : XSystem S α ι} {p : Sigma α}
     (h : p ∈ xValVars Γ) : p ∈ xVars Γ := Or.inl (Or.inl h)
 

@@ -3080,11 +3080,37 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      constraint introduces — and `XPhaseOkBut.sep` says no value mentions a variable the system
      introduces. `Marking.lean`'s `VKind.both` is the encoding's own name for that case.
 
-   Recovering `sep` is the renaming the parameters-and-kinds experiment below calls for: give each
-   chapter-3 constraint two names, a fresh second-order variable and the first-order variable it
-   deduces, and transport `Initial.lean`'s solution correspondence (Lemma 4.11) along it. It is the
-   one piece of Proposition 4.30 that asks for a change to the *encoding* rather than a proof, which
-   is why it is stated as a hypothesis here rather than guessed at.
+   **And `sep` is now a theorem too, by giving the initial system the thesis' two names**
+   (`ofCSystemW`, `sep_ofCSystemW`). The embedding takes the second-order variables as data — a
+   family `W` fresh for the system and injective on its constraints, which is exactly what §4.1
+   provides and what `ofItem`'s one-name reading threw away — and with them the separation of the
+   kinds falls out of chapter 3's own well-formedness: a value's variable is some constraint's
+   (`SysWF.varSet_subset`, and for a `ded` item its own), a parameter is no constraint's
+   (`SysWF.csDed_not_csPars`), and the new second-order names are fresh.
+
+   What that cost, and what it did not, is worth recording. It did **not** need `Initial.lean`'s
+   solution correspondence redone: the renaming moves only *where* a constraint's recipe is looked
+   up, so re-indexing the assignment along `W` (`rcW`) transports `XSatBy` item by item
+   (`xItemOk_ofItemW`), because a `pub` item's rule is the parameter *itself* and not its image —
+   so the frame is literally the same set of facts (`xFacts_ofCSystemW`) — and the parameters a
+   prefix publishes are unchanged (`xPars_ofCSystemW`). What it did need was the invariant proved
+   afresh at the renamed system: well-formedness and Proposition 4.19 by the same inductions as
+   before with freshness and injectivity in place of the identity, and pre-resolvedness, where the
+   *new* argument is the sharp one — two constraints covering the same variable would carry the
+   same second-order name, which injectivity turns into the same item, which well-formedness
+   forbids. In the one-name reading that step was `covered ⊆ intro`; with two names it is
+   `covered ⊆ W⁻¹(intro)`, and injectivity is what makes it work.
+
+   So **Proposition 4.30 now carries exactly two conditions beside the solution**, and both are
+   about the rules of `R` rather than about the system: `XRulesNv` (property (a) at every rule of
+   the frame, finding 72 — the one real gap) and `XRulesFresh` (§4.1's renaming convention for
+   rewrite rules). The one-name statement is kept as `exists_resolved_of_initial_of_sep`, where the
+   separation has to be assumed, because it records what `ofItem`'s conflation costs.
+
+   The one thing not constructed is `W` itself: an injection of each sort's variables into the
+   complement of a finite set. It exists whenever the supply is infinite, and the thesis does not
+   construct it either — its initial system simply comes with the two names — so it is data of the
+   statement rather than a gap in it.
 
 ## Plan for the rest, and what the encoding should let us cut
 
