@@ -73,14 +73,7 @@ theorem xItem_totStratOk_substSo {Γ : XSystem S α ι} {ρ : Subst S α α}
     (hars : ∀ p : Sigma α, maxar Γ (ρ p.1 p.2) ≤ dedLevel Γ p) {it : XItem S α ι}
     (h : XItem.TotStratOk Γ it) : XItem.TotStratOk (xSubstSo ρ Γ) (XItem.substSo ρ it) := by
   cases it with
-  | pub w t =>
-    change XTotStrat Γ (Term.var w) at h
-    change XTotStrat (xSubstSo ρ Γ) (Term.var w)
-    refine Or.inr ?_
-    rcases h with hcl | hlt
-    · exact absurd hcl (by simp)
-    · rw [maxar_substSo, maxpar_substSo]
-      exact hlt
+  | pub w => trivial
   | know M t =>
     change XTotStrat Γ M at h
     change XTotStrat (xSubstSo ρ Γ) (M.subst ρ)
@@ -654,12 +647,6 @@ theorem xTotStrat_of_mem_xFactsStrat {Γ : XSystem S α ι} {q : XFact S α ι}
     (hq : q ∈ xFactsStrat Γ) : XTotStrat Γ q.2.1 := by
   obtain ⟨it, hit, hstrat, hfact⟩ := hq
   cases it with
-  | @pub τ' w u =>
-    have hf : some (⟨τ', (Term.var w, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q :=
-      hfact
-    simp only [Option.some.injEq] at hf
-    subst hf
-    exact hstrat
   | @know τ' M u =>
     have hf : some (⟨τ', (M.subst Term.idSubst,
         Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact

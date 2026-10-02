@@ -47,18 +47,12 @@ theorem covering_lt_of_uses {Γf : XSystem S α ι} (hwf : XSysWF Γ) (hrc : RcO
   obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hq
   have hrule : XRuleOkOn Γ q.2.1 q.2.2 := by
     cases it with
-    | @pub τ' w' u =>
-      have hf : some (⟨τ', (Term.var w', Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι)
-          = some q := hfact
-      simp only [Option.some.injEq, Val.isubst_dsubstVars] at hf
-      subst hf
-      exact hstrat _ _ _ (Or.inl ⟨w', rfl, hit⟩)
     | @know τ' M u =>
       have hf : some (⟨τ', (M.subst Term.idSubst,
           Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact
       simp only [Option.some.injEq, Val.isubst_dsubstVars, Term.subst_id] at hf
       subst hf
-      exact hstrat _ _ _ (Or.inr hit)
+      exact hstrat _ _ _ hit
     | _ => exact absurd hfact (by simp [XItem.fact])
   obtain ⟨p, hcov, hp⟩ := hrule.2 x hxq hxcov
   refine ⟨p, hcov, ?_⟩
