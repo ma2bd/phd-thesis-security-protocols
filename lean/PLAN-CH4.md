@@ -2794,8 +2794,62 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      this at its own `d.zs` holes, where `rcp'` gives them closed public recipes (`hzpub`), so the
      machinery for it exists.
 
-   Until this is settled, `exists_context_step` hands out everything a phase needs — the step, the
-   pair, the measure drop, the cut `ar(X₀)`, the arity bound at it and the `Rfun*` transfer — and
+   **Both were tried, and here is what they come to.**
+
+   *The first does not work.* An exemption in `avoids` could never be **discharged**: the four
+   pre-resolution rules move the assignment only at *constraint* variables, and the `Z_j` are not
+   constraints, so `rc (Y_q) ≠ Y_q` would survive to the end of the phase and into every later one
+   — where `rFun_le_of_step'` asks `SoAvoids rc Zs` of **all** of the system's equations, not only
+   of those the phase carries. So the exemption would have to be permanent and accumulating, and
+   the one place `SoAvoids`'s first clause does work — `xEqv_of_xEqv_of_vars`, reading an equation
+   under an instantiation of its binders — needs it for every equation a quadruple's witness
+   family may use.
+
+   *The second is done.* `Context-2` now offers the reduct's context with each hole carrying its
+   **own** public sub-context over the rules' recipes (`rpc` in `exists_context_step`) instead of
+   the fresh variable the block names it by, which is the thesis' `C''` to the letter; the
+   instantiated recipe is the same term — that is what `rc₁ (Y_q) = ((cf q)ρ)rc` said — so the
+   derivation of the reduct is *shorter* than before, and `isProperSubterm_rc_ctx`'s hole clause
+   now reads "whatever the step offers at a variable hole is a proper sub-context of the replaced
+   one", whether it names it or carries it. The assignment is accordingly extended only at the
+   `d.ys`, the constraints the block really introduces; the variables the recorded equation binds
+   get nothing.
+
+   **What is left is not about the Context rules at all.** With the recipe fixed, the first clause
+   of `SoAvoids` needs `rc (Y_q) = Y_q` at a variable *fresh for the system*, and the second needs
+   no `rc`-image to mention one. Neither follows from `RcOk`, which constrains the assignment at
+   the **parameters** only: at a variable the system does not mention, `rc` is unconstrained, and
+   no amount of freshness fixes that, the set of variables where `rc` is not the identity not being
+   finite. The missing condition is the encoding's reading of the thesis' convention that `dom(λ)`
+   is the second-order variables the system has *introduced*:
+
+   > away from the constraints and the variables the records have resolved, the assignment is the
+   > identity.
+
+   That is what makes both clauses hold, for *any* equation with fresh binders: a binder is neither
+   a constraint (`not_mem_xDed_of_binder`) nor resolved, so it is its own recipe; and a variable
+   whose recipe is not itself is a constraint's or a resolved one's, whose recipe is closed over
+   the parameters, which a binder is not (`not_mem_xPars_of_binder`). Before the `Context` rules
+   every recorded equation bound nothing and both clauses were vacuous, which is why nothing has
+   needed it so far.
+
+   Making it a ninth field of `XPhaseOkBut` was tried and **reverted**, because maintaining it is a
+   layer of its own: `Coalesce` moves a variable *out* of `xDed` while keeping its recipe, so the
+   condition has to excuse `xSolvedSo` as well, and then every one of
+   `exists_xSatBy_replace_recipe`, the four `exists_pre_step_of_*`, their dispatch and
+   `comp_discard` has to export "the new assignment agrees with the old away from the constraints"
+   — which each of them has internally (`SoSys.exists_solves_substRhs`'s `hoff`) but none of them
+   states. Two small converse lemmas the field would need are kept
+   (`mem_xDed_constrain'`, `mem_xDed_narrowing'`).
+
+   The cheap staging is therefore to carry it **as a side condition of the `Context` branch**,
+   exactly as `XRulesNv` is carried for property (a) (finding 72): `XContextPhase` is already a
+   hypothesis of `exists_phase_of_cases`, so `exists_phase_of_context₂` may assume the condition of
+   the system it is given and hand it on, and the whole family of side conditions gets discharged
+   together when the `Context` branch is closed.
+
+   Until then, `exists_context_step` hands out everything a phase needs — the step, the pair, the
+   measure drop, the cut `ar(X₀)`, the arity bound at it and the `Rfun*` transfer — and
    `exists_phase_of_context₂` is the one statement still missing from `lem:comp_prio`'s third case.
 
 ## Plan for the rest, and what the encoding should let us cut

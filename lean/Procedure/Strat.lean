@@ -1382,6 +1382,14 @@ theorem xIntro_forall₂ : ∀ {B A : XSystem S α ι}, List.Forall₂ (XItem.Na
   | _, _, .cons hhd htl => by
     rw [xIntro_cons, xIntro_cons, XItem.intro_narrows hhd, xIntro_forall₂ htl]
 
+/-- And conversely every old constraint survives, which is what reading the assignment *away from*
+the constraints needs (finding 80). -/
+theorem mem_xDed_narrowing' {μ : Subst S α α} {xs : List (Sigma α)} {B A : XSystem S α ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ) B A) {p : Sigma α} (hp : p ∈ xDed B) :
+    p ∈ xDed (xSubstFo μ (A ++ xNorms ρ) ++ xRecordsFo (ι := ι) xs μ) := by
+  rw [xDed_append, xDed_substFo, xDed_append, xDed_forall₂ hnar]
+  exact Or.inl (Or.inl hp)
+
 /-- **The constraints of a narrowed system are the old ones**: the replacement rewrites an item
 into one with the same selectors, and the blocks the rule appends — the normalisation conditions
 and the records — constrain nothing. -/

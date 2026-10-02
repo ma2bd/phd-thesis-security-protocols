@@ -1342,6 +1342,15 @@ section Levels
 
 variable {μ : Subst S α α} {xs : List (Sigma α)}
 
+/-- And conversely, which is what reading the assignment *away from* the constraints needs
+(finding 80). -/
+theorem mem_xDed_constrain' {τ : S.Srt} {u : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
+    {p : Sigma α} (hp : p ∈ xDed (Γ₁ ++ Γ₂)) :
+    p ∈ xDed (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  rw [xDed_append, xDed_substFo]
+  obtain ⟨jt, hjt, hjd⟩ := List.mem_map.mp hp
+  exact Or.inl (List.mem_map.mpr ⟨jt, List.mem_append_left _ hjt, hjd⟩)
+
 /-- **The constraints of the system `Constrain` leaves are the old ones**: the records it appends
 are first-order and bind nothing, and the equality it solves was never a constraint. -/
 theorem mem_xDed_constrain {τ : S.Srt} {u : Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
