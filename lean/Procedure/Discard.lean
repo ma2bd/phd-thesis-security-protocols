@@ -49,14 +49,11 @@ theorem xRule_of_mem_xFactsStrat {τ : S.Srt} {M : Term S α τ} {t : Val S α �
   obtain ⟨it, hit, -, hfact⟩ := h
   have hmem : (⟨τ, M, t⟩ : XFact S α ι) ∈ xFacts Term.idSubst (dsubstVars S α ι) Γ :=
     List.mem_map.mpr ⟨it, hit, hfact⟩
-  rcases mem_xFacts_iff.mp hmem with ⟨y, u, rfl, hu, hit'⟩ | ⟨N, u, rfl, hu, hit'⟩
-  · rw [Val.isubst_dsubstVars] at hu
-    subst hu
-    exact Or.inl ⟨y, rfl, hit'⟩
-  · rw [Val.isubst_dsubstVars] at hu
-    subst hu
-    rw [Term.subst_id]
-    exact Or.inr hit'
+  obtain ⟨N, u, rfl, hu, hit'⟩ := mem_xFacts_iff.mp hmem
+  rw [Val.isubst_dsubstVars] at hu
+  subst hu
+  rw [Term.subst_id]
+  exact hit'
 
 /-- **The variables the assignment is asked to keep clear of**: those the system does not mention,
 and those its equations **bind**. -/
@@ -223,7 +220,7 @@ theorem not_solSo_of_ded_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Sr
 
 /-- **Nor one it publishes.** -/
 theorem not_solSo_of_pub_mem {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt} {w : α τ}
-    {t : Val S α ι τ} {M : Term S α τ} (hp : XItem.pub w t ∈ Γ) : XItem.solSo w M ∉ Γ := by
+    {M : Term S α τ} (hp : (XItem.pub w : XItem S α ι) ∈ Γ) : XItem.solSo w M ∉ Γ := by
   intro hc
   have heq := eq_of_bound_eq hwf hp hc (p := (⟨τ, w⟩ : Sigma α)) rfl rfl
   exact absurd heq (by simp)
@@ -638,7 +635,7 @@ theorem xRunsFrom_transfer {Γ Γ' : XSystem S α ι}
     · cases it with
       | ded X s => exact hded _ X s pre' _ hsplit' h.1.2 (hpars ▸ h.1.1.2)
       | solSo X M => exact hsolSo _ X M pre' _ hsplit' h.1
-      | pub w t => exact trivial
+      | pub w => exact trivial
       | know M t => exact trivial
       | eqn Zs M M' => exact trivial
       | eq u v => exact h.1
@@ -1111,15 +1108,6 @@ theorem varFinset_subset_of_mem_xFactsStrat {Γ : XSystem S α ι} (hwf : XSysWF
   obtain ⟨A, B, hdec⟩ := List.append_of_mem hit
   obtain ⟨-, -, hr⟩ := hwf.at_pos hdec
   cases it with
-  | @pub τ' w u =>
-    have hf : some (⟨τ', (Term.var w, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q :=
-      hfact
-    simp only [Option.some.injEq] at hf
-    subst hf
-    intro r hr'
-    rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hr'
-    subst hr'
-    exact Or.inl (List.mem_map.mpr ⟨XItem.pub w u, hit, rfl⟩)
   | @know τ' M u =>
     have hf : some (⟨τ', (M.subst Term.idSubst,
         Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some q := hfact
