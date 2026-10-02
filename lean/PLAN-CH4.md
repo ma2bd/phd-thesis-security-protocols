@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-six files, ~48,300 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-seven files, ~48,600 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -562,7 +562,28 @@ can be stated in the thesis' own terms:
 
   Then the other two conclusions of each `lem:comp_*` — the step's existence, which needs §2.2's
   unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
-* **Stage 6** (§4.5's termination), **stage 7** (§4.6's NP conclusion) — read below for what the
+* **Stage 6** (§4.5's termination) **has started**: §4.5 bounds the main rules other than `Discard`
+  with a **seven-component** syntactic measure `𝔪_t = (narr, c, ℓ, nmatch, nres, qadd, sar)`
+  (procedure.tex:6252–6267), a different measure from §4.4's semantic `>_c` — the thesis says why
+  both exist, "nous trouvons plus instructif de prouver la propriété de complétude indépendamment
+  de la terminaison" (procedure.tex:4107–4113). `Procedure/TermMeasure.lean` builds the components.
+  Two are done. The **first**, `narr(Σ)`, the *narrowable* terms `st¹(Φ; 𝒞) − st(𝒩) − 𝓕[∅]↓_R`,
+  comes out of a pleasant coincidence: `Procedure/Reduce.lean`'s `xSt` **is** the thesis' `st¹(Φ; 𝒞)`
+  and not its `st(Σ)`, because it reads the items' `measVals` — a constraint's value, a rule's
+  value, both sides of an equality or a disequality, and *not* a normality condition's term nor a
+  record's — which is exactly the set `Narr(Σ)` is cut out of. (For `lem:comp_prio`'s third case the
+  difference does not show, so the file that defines `xSt` calls it `st(Σ)`.) It needed `xSt` to be
+  **finite** (`xSt_finite`), without which `ncard` says nothing, and `st(𝒩)` as a set of its own
+  (`xStNorm`). The **fifth**, `nres(Σ) = card(var¹(Φ; 𝒞))`, is read over the same `measVals`, where
+  `xValVars` is broader — it reads the normality conditions and the records too. The **second**,
+  `c(Σ)`, is free: the thesis says outright it is the one `>_c` already uses ("comme précédemment"),
+  so it is `cCount`. One reading to record there: `cCount` counts *items* where the thesis counts
+  the elements of a set `𝒞_=`, so two syntactically equal equality constraints count twice here and
+  once there — the conservative direction, since a count that can only be larger is harder to lower,
+  and every rule that touches `𝒞_=` removes a named item. What is left of the measure is `ℓ` (secret
+  visibility), `nmatch`, `qadd` and `sar`; `sar = Σ_{X ∈ var*(Σ)} ar(X)` is the one that will have
+  to decide something, `ar` being read off the chronology here (see finding 85).
+* **Stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
 **Stage 5's main statement is done.** `exists_resolved_of_initial_renClosure`
