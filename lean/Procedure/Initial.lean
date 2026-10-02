@@ -213,28 +213,28 @@ theorem xIsFrame_ofCSystem (Γ : CSystem S α ι) : XIsFrame (ofCSystem Γ) := b
   | _ => exact absurd heq (by simp [ofItem])
 
 /-- And the parameters it gives values to are the ones it declares. -/
-theorem xFrameVars_ofCSystem (Γ : CSystem S α ι) :
-    xFrameVars (ofCSystem Γ) = xPars (ofCSystem Γ) := by
+theorem xFrameDom_ofCSystem (Γ : CSystem S α ι) :
+    xFrameDom (ofCSystem Γ) = xPars (ofCSystem Γ) := by
   induction Γ with
-  | nil => ext p; simp [xFrameVars, xPars]
+  | nil => ext p; simp [xFrameDom, xPars]
   | cons it Δ ih =>
     rw [ofCSystem_cons, xPars_append, ← ih]
-    have hfv : ∀ jt : XSystem S α ι, xFrameVars (ofItem it ++ jt) =
-        xFrameVars (ofItem it) ∪ xFrameVars jt := by
-      intro jt; ext p; simp [xFrameVars, List.mem_append]
+    have hfv : ∀ jt : XSystem S α ι, xFrameDom (ofItem it ++ jt) =
+        xFrameDom (ofItem it) ∪ xFrameDom jt := by
+      intro jt; ext p; simp [xFrameDom, List.mem_append]
     rw [hfv]
     congr 1
-    cases it <;> (ext p; simp [ofItem, xFrameVars, xPars, XItem.frameVar, XItem.par])
+    cases it <;> (ext p; simp [ofItem, xFrameDom, xPars, XItem.frameVar, XItem.par])
 
 variable [DecidableEq (Sigma α)] {θ : Subst S α α}
 
 /-- **The frame of the embedded system is chapter 3's first-order solution on the parameters.** -/
 theorem xFrame_ofCSystem (hwf : SysWF Γ) {τ : S.Srt} {w : α τ} (h : (⟨τ, w⟩ : Sigma α) ∈ csPars Γ) :
     xFrame (ofCSystem Γ) (fo θ Γ) τ w = fo θ Γ τ w := by
-  have hfv : (⟨τ, w⟩ : Sigma α) ∈ xFrameVars (ofCSystem Γ) := by
-    rw [xFrameVars_ofCSystem, xPars_ofCSystem]
+  have hfv : (⟨τ, w⟩ : Sigma α) ∈ xFrameDom (ofCSystem Γ) := by
+    rw [xFrameDom_ofCSystem, xPars_ofCSystem]
     exact h
-  obtain ⟨t, hmem, heq⟩ := xFrame_of_mem_xFrameVars (lv := fo θ Γ) hfv
+  obtain ⟨t, hmem, heq⟩ := xFrame_of_mem_xFrameDom (lv := fo θ Γ) hfv
   rw [heq, ← hwf.fo_pub (mem_ofCSystem_know hmem)]
 
 /-- Hence a recipe evaluates in it as it does in chapter 3. -/
@@ -308,7 +308,7 @@ theorem xRunsFrom_ofItem {Γ₀ Γ Δ : CSystem S α ι} {it : Item S α ι} (hd
     rw [hval, hx, ← xEval_ofCSystem hwf hrec₀]
     refine xDed_xEval ?_ (fun p hp => ?_) ⟨hrec₀.1, by rw [xPars_ofCSystem]; exact hrec₀.2⟩
     · exact hrc
-    · rw [xFrameVars_ofCSystem]; exact hp
+    · rw [xFrameDom_ofCSystem]; exact hp
   | eq u v =>
     have heq : Val.Eqv E (Val.isubst (fo θ Γ) u) (Val.isubst (fo θ Γ) v) := hok
     have hu : Val.vars u ⊆ csDed Γ := fun p hp =>
@@ -595,10 +595,10 @@ theorem xSatBy_of_xEqv {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) {θ' : Subs
     XSatBy E R true θ' lv (ofCSystem Γ₀) := by
   have hfacts : xFacts θ' lv (ofCSystem Γ₀) = xFacts rc lv (ofCSystem Γ₀) :=
     xFacts_ofCSystem_congr Γ₀ θ' rc hrc' hrc lv
-  have hfrpar : xFrameVars (ofCSystem Γ₀) ⊆ xPars (ofCSystem Γ₀) := by
-    rw [xFrameVars_ofCSystem]
-  have hparfr : ∀ p ∈ xPars (ofCSystem Γ₀), p ∈ xFrameVars (ofCSystem Γ₀) := by
-    rw [xFrameVars_ofCSystem]
+  have hfrpar : xFrameDom (ofCSystem Γ₀) ⊆ xPars (ofCSystem Γ₀) := by
+    rw [xFrameDom_ofCSystem]
+  have hparfr : ∀ p ∈ xPars (ofCSystem Γ₀), p ∈ xFrameDom (ofCSystem Γ₀) := by
+    rw [xFrameDom_ofCSystem]
     exact fun _ hp => hp
   have hpar₀ : ∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ),
       XItem.know (Term.var w) t ∈ ofCSystem Γ₀ → (⟨υ, w⟩ : Sigma α) ∈ xPars (ofCSystem Γ₀) :=

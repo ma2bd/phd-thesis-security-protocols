@@ -506,7 +506,7 @@ theorem XItemOk.narrows (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hres : XPreReso
       Val.Eqv E (Val.isubst lv s) (Val.isubst lv' s') := fun hrep i =>
     conv_of_reflTransGen_sound hRE (reflTransGen_of_replaces hkey hred hrep i)
   cases hnarr with
-  | pub w _ => exact trivial
+  | pub w => exact trivial
   | know M _ => exact trivial
   | eqn Zs M N => exact trivial
   | @ded υ X t t' hrep =>
@@ -584,7 +584,7 @@ theirs, as §4.1.2 asks. -/
 theorem exists_narrows {ρ : ElemRepl S α} (it : XItem S α ι) :
     ∃ jt : XItem S α ι, XItem.Narrows ρ it jt := by
   cases it with
-  | pub w t => obtain ⟨t', ht⟩ := exists_synReplaces_val (ρ := ρ) t; exact ⟨_, .pub w ht⟩
+  | pub w => exact ⟨_, .pub w⟩
   | ded X t => obtain ⟨t', ht⟩ := exists_synReplaces_val (ρ := ρ) t; exact ⟨_, .ded X ht⟩
   | know M t => obtain ⟨t', ht⟩ := exists_synReplaces_val (ρ := ρ) t; exact ⟨_, .know M ht⟩
   | eq u v =>
@@ -760,15 +760,10 @@ theorem exists_xRule_narrowing {Γ Γ'' : XSystem S α ι} {μ : Subst S α α}
     {xs : List (Sigma α)} (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'')
     {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XRule Γ M t) :
     ∃ t' : Val S α ι τ, XRule (xSubstFo μ (Γ'' ++ xNorms ρ) ++ xRecordsFo xs μ) M t' := by
-  rcases h with ⟨w, rfl, hw⟩ | hk
-  · obtain ⟨jt, hjt, hnarrow⟩ := exists_mem_of_forall₂_left hnar hw
-    obtain ⟨t', rfl, -⟩ := hnarrow.pub_fwd
-    exact ⟨Val.isubst (diag μ) t', Or.inl ⟨w, rfl,
-      List.mem_append_left _ (List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, rfl⟩)⟩⟩
-  · obtain ⟨jt, hjt, hnarrow⟩ := exists_mem_of_forall₂_left hnar hk
-    obtain ⟨t', rfl, -⟩ := hnarrow.know_fwd
-    exact ⟨Val.isubst (diag μ) t',
-      Or.inr (List.mem_append_left _ (List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, rfl⟩))⟩
+  obtain ⟨jt, hjt, hnarrow⟩ := exists_mem_of_forall₂_left hnar h
+  obtain ⟨t', rfl, -⟩ := hnarrow.know_fwd
+  exact ⟨Val.isubst (diag μ) t',
+    List.mem_append_left _ (List.mem_map.mpr ⟨_, List.mem_append_left _ hjt, rfl⟩)⟩
 
 variable [DecidableEq (Sigma α)] {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -782,9 +777,7 @@ def xFrameVars (Γ : XSystem S α ι) (k : ℕ) : Set (Sigma α) :=
 theorem xFrameVars_subset_xValVars {Γ : XSystem S α ι} {k : ℕ} :
     xFrameVars Γ k ⊆ xValVars Γ := by
   rintro p ⟨τ, M, t, hrule, -, hp⟩
-  rcases hrule with ⟨w, rfl, hw⟩ | hk
-  · exact Set.mem_biUnion hw hp
-  · exact Set.mem_biUnion hk hp
+  exact Set.mem_biUnion hrule hp
 
 /-- **A constraint on a variable the frame below the cut mentions sits *strictly* below the cut.**
 This is the stratification half of the arity chase `lem:comp_narrowing` and `lem:comp_context` both

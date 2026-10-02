@@ -100,9 +100,7 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
   have hval : ∀ p ∈ Val.vars t ∪ Val.vars t₀,
       p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by
     rintro p (hp | hp)
-    · rcases hrule with ⟨w, -, hmem⟩ | hmem
-      · exact Set.mem_biUnion hmem hp
-      · exact Set.mem_biUnion hmem hp
+    · exact Set.mem_biUnion hrule hp
     · exact Set.mem_biUnion hit hp
   have hfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂) :=
     fun p hp => hsep p (hval p (hxs p hp))

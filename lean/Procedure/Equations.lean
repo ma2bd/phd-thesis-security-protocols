@@ -45,11 +45,11 @@ def XItem.frameVar : XItem S α ι → Option (Sigma α)
   | _ => none
 
 /-- The parameters the frame gives a value to. -/
-def xFrameVars (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.frameVar}
+def xFrameDom (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.frameVar}
 
-@[simp] theorem xFrameVars_cons (it : XItem S α ι) (Γ : XSystem S α ι) :
-    xFrameVars (it :: Γ) = {p | XItem.frameVar it = some p} ∪ xFrameVars Γ := by
-  ext p; simp [xFrameVars, eq_comm]
+@[simp] theorem xFrameDom_cons (it : XItem S α ι) (Γ : XSystem S α ι) :
+    xFrameDom (it :: Γ) = {p | XItem.frameVar it = some p} ∪ xFrameDom Γ := by
+  ext p; simp [xFrameDom, eq_comm]
 
 variable [DecidableEq (Sigma α)] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
@@ -89,19 +89,19 @@ theorem xEval_apply (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (i : 
 
 /-- The frame leaves a variable it gives no value alone. -/
 theorem xFrame_eq_var {Γ : XSystem S α ι} {υ : S.Srt} {y : α υ}
-    (h : (⟨υ, y⟩ : Sigma α) ∉ xFrameVars Γ) : xFrame Γ lv υ y = fun _ => .var y := by
+    (h : (⟨υ, y⟩ : Sigma α) ∉ xFrameDom Γ) : xFrame Γ lv υ y = fun _ => .var y := by
   induction Γ with
   | nil => rfl
   | cons it Γ ih =>
-    have h' : (⟨υ, y⟩ : Sigma α) ∉ xFrameVars Γ := fun hc => h (by
-      rw [xFrameVars_cons]
+    have h' : (⟨υ, y⟩ : Sigma α) ∉ xFrameDom Γ := fun hc => h (by
+      rw [xFrameDom_cons]
       exact Or.inr hc)
     by_cases hfv : XItem.frameVar it = none
     · rw [xFrame_cons_of_frameVar_none hfv]
       exact ih h'
     · obtain ⟨q, hq⟩ := Option.ne_none_iff_exists'.mp hfv
       have hne : q ≠ ⟨υ, y⟩ := fun hc => h (by
-        rw [xFrameVars_cons]
+        rw [xFrameDom_cons]
         exact Or.inl (hc ▸ hq))
       cases it with
       | know M t =>
@@ -218,8 +218,8 @@ theorem xFrame_know_mem {Γ : XSystem S α ι} {τ : S.Srt} {w : α τ} {t : Val
       | _ => exact key (xFrame_cons_of_frameVar_none rfl Γ)
 
 /-- The same, read off the parameters the frame gives values to. -/
-theorem xFrame_of_mem_xFrameVars {Γ : XSystem S α ι} {τ : S.Srt} {w : α τ}
-    (h : (⟨τ, w⟩ : Sigma α) ∈ xFrameVars Γ) :
+theorem xFrame_of_mem_xFrameDom {Γ : XSystem S α ι} {τ : S.Srt} {w : α τ}
+    (h : (⟨τ, w⟩ : Sigma α) ∈ xFrameDom Γ) :
     ∃ t : Val S α ι τ, XItem.know (Term.var w) t ∈ Γ ∧ xFrame Γ lv τ w = Val.isubst lv t := by
   obtain ⟨it, hit, hfv⟩ := List.mem_map.mp h
   cases it with
@@ -256,11 +256,11 @@ variable [Kinds S]
 
 /-- **A recipe computes its evaluation**, the assignment keeping the parameters. -/
 theorem xDed_xEval {Γ : XSystem S α ι} (hrc : RcOk rc Γ)
-    (hfr : ∀ p ∈ xPars Γ, p ∈ xFrameVars Γ) :
+    (hfr : ∀ p ∈ xPars Γ, p ∈ xFrameDom Γ) :
     ∀ {τ : S.Srt} {M : Term S α τ}, XRecipe Γ M → XDed (xFacts rc lv Γ) M (xEval Γ lv M)
   | _, .var w, hM => by
     have hmemP : (⟨_, w⟩ : Sigma α) ∈ xPars Γ := hM.2 (by simp)
-    obtain ⟨t, hmem, heq⟩ := xFrame_of_mem_xFrameVars (lv := lv) (hfr _ hmemP)
+    obtain ⟨t, hmem, heq⟩ := xFrame_of_mem_xFrameDom (lv := lv) (hfr _ hmemP)
     have heq2 : xEval Γ lv (Term.var w) = Val.isubst lv t := by rw [xEval, dsubst_var, heq]
     rw [heq2]
     refine .fact (List.mem_map.mpr ⟨XItem.know (Term.var w) t, hmem, ?_⟩)
@@ -526,7 +526,7 @@ section Context
 variable [DecidableEq (Sigma α)] {E : Rules S α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **`lem:context_equations`**: equations valid in the frame turn `⋈_Ψ` into `=ᴱ`. -/
-theorem xEval_eqv {Γ Δ : XSystem S α ι} (hfrpar : xFrameVars Γ ⊆ xPars Γ)
+theorem xEval_eqv {Γ Δ : XSystem S α ι} (hfrpar : xFrameDom Γ ⊆ xPars Γ)
     (hfresh : ∀ Zs ∈ xBinders Δ, FrameFresh Γ lv Zs)
     (hvalid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), XItem.eqn Zs M N ∈ Δ →
       Val.Eqv E (xEval Γ lv M) (xEval Γ lv N))
