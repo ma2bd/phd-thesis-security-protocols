@@ -146,12 +146,11 @@ theorem RcOk.mono {rc : Subst S α α} {Γ Δ : XSystem S α ι} (hsub : xPars �
 /-- The parameters of a system are those of its `pub` items, so surgery on other items leaves
 them alone. -/
 theorem xPars_subset_of_pub {Γ Δ : XSystem S α ι}
-    (h : ∀ (τ : S.Srt) (w : α τ) (t : Val S α ι τ), XItem.pub w t ∈ Γ →
-      ∃ t' : Val S α ι τ, XItem.pub w t' ∈ Δ) : xPars Γ ⊆ xPars Δ := by
+    (h : ∀ (τ : S.Srt) (w : α τ), (XItem.pub w : XItem S α ι) ∈ Γ →
+      (XItem.pub w : XItem S α ι) ∈ Δ) : xPars Γ ⊆ xPars Δ := by
   intro p hp
   obtain ⟨τ, w⟩ := p
-  obtain ⟨t, ht⟩ := mem_xPars_iff.mp hp
-  exact mem_xPars_iff.mpr (h τ w t ht)
+  exact mem_xPars_iff.mpr (h τ w (mem_xPars_iff.mp hp))
 
 /-! ## What the replacement of `Narrowing` preserves -/
 
@@ -169,15 +168,14 @@ theorem forall₂_narrows_eqn {ρ : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α 
 
 /-- And it publishes the same parameters. -/
 theorem forall₂_narrows_pub {ρ : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α ι},
-    List.Forall₂ (XItem.Narrows ρ) Γ Γ' → ∀ (τ : S.Srt) (w : α τ) (t : Val S α ι τ),
-      XItem.pub w t ∈ Γ → ∃ t' : Val S α ι τ, XItem.pub w t' ∈ Γ'
-  | _, _, .nil, _, _, _, hit => absurd hit (by simp)
-  | _, _, .cons hhd htl, τ, w, t, hit => by
+    List.Forall₂ (XItem.Narrows ρ) Γ Γ' → ∀ (τ : S.Srt) (w : α τ),
+      (XItem.pub w : XItem S α ι) ∈ Γ → (XItem.pub w : XItem S α ι) ∈ Γ'
+  | _, _, .nil, _, _, hit => absurd hit (by simp)
+  | _, _, .cons hhd htl, τ, w, hit => by
     rcases List.mem_cons.mp hit with rfl | hit
     · cases hhd with
-      | pub w' h => exact ⟨_, List.mem_cons_self ..⟩
-    · obtain ⟨t', ht'⟩ := forall₂_narrows_pub htl τ w t hit
-      exact ⟨t', List.mem_cons_of_mem _ ht'⟩
+      | pub w' => exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (forall₂_narrows_pub htl τ w hit)
 
 /-! ## The five locally sound rules -/
 
@@ -198,9 +196,9 @@ theorem coalesce_sol {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X�
   have hMρ : (Term.var X₁).subst (oneSubst X₂ (Term.var X₁)) = Term.var X₁ := by
     rw [Term.subst_var, oneSubst_of_ne _ _ _ hne]
   have hX : rc τ X₂ = (Term.var X₁).subst rc := solSo_rc hMρ (by rw [← hS0]; exact hsat)
-  refine ⟨rc, lv, RcOk.mono (xPars_subset_of_pub fun υ w tw hw => ?_) hrc,
+  refine ⟨rc, lv, RcOk.mono (xPars_subset_of_pub fun υ w hw => ?_) hrc,
     coalesce_sound hne hsat, ?_⟩
-  · refine ⟨tw, List.mem_map.mpr ⟨XItem.pub w tw, ?_, rfl⟩⟩
+  · refine List.mem_map.mpr ⟨XItem.pub w, ?_, rfl⟩
     rcases List.mem_append.mp hw with h1 | h1
     · exact List.mem_append.mpr (Or.inl h1)
     · rcases List.mem_cons.mp h1 with h2 | h2
@@ -243,9 +241,9 @@ theorem imitate_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f 
     exact congrArg _ (funext fun i => by
       rw [Term.subst_var, oneSubst_of_ne _ _ _ (hXs i)])
   have hX : rc τ X = M.subst rc := solSo_rc hMρ hsat
-  refine ⟨rc, lv, RcOk.mono (xPars_subset_of_pub fun υ w tw hw => ?_) hrc,
+  refine ⟨rc, lv, RcOk.mono (xPars_subset_of_pub fun υ w hw => ?_) hrc,
     imitate_sound hpub hXs hsat, ?_⟩
-  · refine ⟨tw, List.mem_map.mpr ⟨XItem.pub w tw, ?_, rfl⟩⟩
+  · refine List.mem_map.mpr ⟨XItem.pub w, ?_, rfl⟩
     rcases List.mem_append.mp hw with h1 | h1
     · exact List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inl h1)))
     · rcases List.mem_cons.mp h1 with h2 | h2
@@ -277,7 +275,7 @@ theorem project_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
     Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne _ _ _ fun hc => hXM (hc ▸ hp)
   have hX : rc τ X = M.subst rc := solSo_rc hMρ ((XSatBy_substFo hμ).mp hsat)
   have hrc' : RcOk rc (Γ₁ ++ XItem.ded X v :: Γ₂) :=
-    RcOk.mono (xPars_subset_of_pub fun υ w tw hw => ?_) hrc
+    RcOk.mono (xPars_subset_of_pub fun υ w hw => ?_) hrc
   · refine ⟨rc, compFo μ lv, hrc', project_sound hrule hleg hXM hunif hμ hrc' hsat, ?_⟩
     have hl1 : XLinked Y θ rc (Γ₁ ++ XItem.solSo X M :: Γ₂) :=
       (xLinked_substSo (soClosed_oneSubst hX) _).mp (xLinked_of_substFo hlink)
@@ -287,9 +285,8 @@ theorem project_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
     · rcases List.mem_cons.mp h1 with rfl | h1
       · exact absurd hEqn (by simp [XItem.IsEqn])
       · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h1))
-  · refine ⟨Val.isubst (diag μ) tw, List.mem_map.mpr
-      ⟨XItem.substSo (oneSubst X M) (XItem.pub w tw), List.mem_map.mpr ⟨XItem.pub w tw, ?_, rfl⟩,
-        rfl⟩⟩
+  · refine List.mem_map.mpr ⟨XItem.substSo (oneSubst X M) (XItem.pub w),
+      List.mem_map.mpr ⟨XItem.pub w, ?_, rfl⟩, rfl⟩
     rcases List.mem_append.mp hw with h1 | h1
     · exact List.mem_append.mpr (Or.inl h1)
     · rcases List.mem_cons.mp h1 with h2 | h2
@@ -306,11 +303,10 @@ theorem narrowing_sol {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
     (h : XSol E R true Y θ (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ))) :
     XSol E R true Y θ Γ := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
-  refine ⟨rc, compFo μ lv, RcOk.mono (xPars_subset_of_pub fun υ w tw hw => ?_) hrc,
+  refine ⟨rc, compFo μ lv, RcOk.mono (xPars_subset_of_pub fun υ w hw => ?_) hrc,
     narrowing_sound hRE hR hunif hnar hμ hsat, ?_⟩
-  · obtain ⟨t', ht'⟩ := forall₂_narrows_pub hnar υ w tw hw
-    exact ⟨Val.isubst (diag μ) t', List.mem_map.mpr ⟨XItem.pub w t',
-      List.mem_append.mpr (Or.inl ht'), rfl⟩⟩
+  · exact List.mem_map.mpr ⟨XItem.pub w,
+      List.mem_append.mpr (Or.inl (forall₂_narrows_pub hnar υ w hw)), rfl⟩
   · refine xLinked_mono (fun it hit hEqn => ?_) (xLinked_of_substFo hlink)
     rcases List.mem_append.mp hit with h1 | h1
     · exact forall₂_narrows_eqn hnar it h1 hEqn
@@ -324,9 +320,9 @@ theorem constrain_sol {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S 
     (h : XSol E R true Y θ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))) :
     XSol E R true Y θ (Γ₁ ++ XItem.eq u v :: Γ₂) := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := h
-  refine ⟨rc, compFo μ lv, RcOk.mono (xPars_subset_of_pub fun υ w tw hw => ?_) hrc,
+  refine ⟨rc, compFo μ lv, RcOk.mono (xPars_subset_of_pub fun υ w hw => ?_) hrc,
     constrain_sound hunif hμ hsat, ?_⟩
-  · refine ⟨Val.isubst (diag μ) tw, List.mem_map.mpr ⟨XItem.pub w tw, ?_, rfl⟩⟩
+  · refine List.mem_map.mpr ⟨XItem.pub w, ?_, rfl⟩
     rcases List.mem_append.mp hw with h1 | h1
     · exact List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inl h1)))
     · rcases List.mem_cons.mp h1 with h2 | h2
@@ -480,18 +476,22 @@ theorem xEqns_of_mem (hreach : XReach E R Γ₀ Γ)
 computes in itself what it says, and it has no equation. -/
 theorem xReach_ofCSystem (hwf : SysWF Γ₀) : XReach E R Γ₀ (ofCSystem Γ₀) where
   phiOk := by
-    intro rc lv _ _
+    intro rc lv hrc _
     refine ⟨fun F hF => ?_, fun Zs υ M N hmem => ?_⟩
     · obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
-      obtain ⟨it₀, hit₀, rfl⟩ := List.mem_map.mp hit
-      cases it₀ with
-      | pub w t =>
-        have hf : some (⟨_, (Term.var w, Val.isubst lv t)⟩ : XFact S α ι) = some F := hfact
+      cases it with
+      | know M t =>
+        obtain ⟨w, rfl⟩ := xIsFrame_ofCSystem Γ₀ _ M t hit
+        have hf : some (⟨_, ((Term.var w).subst rc, Val.isubst lv t)⟩ : XFact S α ι) = some F :=
+          hfact
         cases Option.some.inj hf
-        have hmem : XItem.pub w t ∈ ofCSystem Γ₀ := List.mem_map.mpr ⟨_, hit₀, rfl⟩
-        rw [xEval, dsubst_var, xFrame_pub (xFrameFun_ofCSystem hwf) hmem]
+        have hpar : (⟨_, w⟩ : Sigma α) ∈ xPars (ofCSystem Γ₀) := by
+          rw [xPars_ofCSystem]
+          exact mem_csPars_iff.mpr ⟨t, mem_ofCSystem_know hit⟩
+        rw [Term.subst_var, hrc _ hpar, xEval, dsubst_var,
+          xFrame_know (xFrameFun_ofCSystem hwf) hit]
         exact Val.Eqv.refl _
-      | _ => exact absurd hfact (by simp [ofItem, XItem.fact])
+      | _ => exact absurd hfact (by simp [XItem.fact])
     · obtain ⟨it, hit, heq⟩ := List.mem_map.mp hmem
       cases it with
       | eqn Zs' M' N' => exact absurd hit (noEqn_ofCSystem Γ₀ Zs' _ M' N')
@@ -758,8 +758,8 @@ theorem xReach_narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
   have hrcOk : ∀ rc : Subst S α α,
       RcOk rc (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) → RcOk rc Γ := by
     intro rc hrc
-    refine RcOk.mono (le_trans (xPars_subset_of_pub fun υ w tw hw =>
-      forall₂_narrows_pub hnar υ w tw hw) ?_) hrc
+    refine RcOk.mono (le_trans (xPars_subset_of_pub fun υ w hw =>
+      forall₂_narrows_pub hnar υ w hw) ?_) hrc
     rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
       xPars_xNorms, Set.union_empty]
   refine hreach.step hsound hrcOk (fun rc lv _ hsat => ?_)
@@ -829,13 +829,8 @@ theorem xReach_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ :
       rw [xFacts_append, hBfacts rc lv, Set.union_empty] at hdedu
       exact Val.Eqv.trans (xEval_of_xDed hfa hdedu) heqv
     have hvalM : Val.Eqv E (xEval (ofCSystem Γ₀) lv (M₀.subst rc)) (Val.isubst lv t₀) := by
-      rcases hrule with ⟨w, rfl, hw⟩ | hk
-      · have hfact : (⟨τ, Term.var w, Val.isubst lv t₀⟩ : XFact S α ι) ∈ xFacts rc lv Γ :=
-          List.mem_map.mpr ⟨XItem.pub w t₀, hw, rfl⟩
-        rw [Term.subst_var, hrcOk rc hrc ⟨τ, w⟩ (List.mem_map.mpr ⟨XItem.pub w t₀, hw, rfl⟩)]
-        exact hfa ⟨τ, Term.var w, Val.isubst lv t₀⟩ hfact
-      · exact hfa ⟨τ, M₀.subst rc, Val.isubst lv t₀⟩
-          (List.mem_map.mpr ⟨XItem.know M₀ t₀, hk, rfl⟩)
+      exact hfa ⟨τ, M₀.subst rc, Val.isubst lv t₀⟩
+        (List.mem_map.mpr ⟨XItem.know M₀ t₀, hrule, rfl⟩)
     -- and it is the one the membership names
     rw [hB] at h1
     simp only [List.map_cons, List.map_nil, XItem.substSo] at h1
@@ -1204,19 +1199,11 @@ theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
         (fun i => ne_of_fresh_ded fun hc => hXs i (mem_xVars_of_mem_xIntro hc)) hreach
     | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp =>
       refine xReach_project ?_ hleg hX hunif hμ hsupp hreach
-      rcases hrule with ⟨w, rfl, hw⟩ | hk
-      · refine Or.inl ⟨w, rfl, ?_⟩
-        rcases List.mem_append.mp hw with h1 | h1
-        · exact List.mem_append.mpr (Or.inl h1)
-        · rcases List.mem_cons.mp h1 with h2 | h2
-          · exact absurd h2 (by simp)
-          · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
-      · refine Or.inr ?_
-        rcases List.mem_append.mp hk with h1 | h1
-        · exact List.mem_append.mpr (Or.inl h1)
-        · rcases List.mem_cons.mp h1 with h2 | h2
-          · exact absurd h2 (by simp)
-          · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
+      rcases List.mem_append.mp hrule with h1 | h1
+      · exact List.mem_append.mpr (Or.inl h1)
+      · rcases List.mem_cons.mp h1 with h2 | h2
+        · exact absurd h2 (by simp)
+        · exact List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ h2))
   | main h =>
     cases h with
     | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm =>
@@ -1259,12 +1246,14 @@ theorem sol_of_derivation' (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF 
     (hθ : ∀ (Γ' Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ' ++ Item.ded x :: Δ →
       Recipe Γ' (θ υ x))
     (hfresh : ∀ Zs ∈ xBinders Γ, FrameFresh (ofCSystem Γ₀) lv Zs)
+    (hpars : xPars (ofCSystem Γ₀) ⊆ xPars Γ) (hrcθ : RcOk θ (ofCSystem Γ₀))
     (hrc : RcOk rc Γ) (hsat : XSatBy E R true rc lv Γ)
     (hlink : XLinked (csDed Γ₀) θ rc Γ) : Sol E Γ₀ θ := by
   have hreach := xReach_of_derivation hRE hwf hder
   obtain ⟨-, hfb⟩ := hreach.phiOk rc lv hrc hsat
-  refine sol_of_xSatBy hwf (xSatBy_of_xEqv hwf hfb ?_
-    (fun υ x hx => hlink ⟨υ, x⟩ hx) hθ (hreach.sound rc lv hrc hsat))
+  have hrc₀ : RcOk rc (ofCSystem Γ₀) := RcOk.mono hpars hrc
+  refine sol_of_xSatBy hwf hrcθ (xSatBy_of_xEqv hwf hfb ?_
+    (fun υ x hx => hlink ⟨υ, x⟩ hx) hθ hrc₀ hrcθ (hreach.sound rc lv hrc hsat))
   intro Zs hZs
   exact hfresh Zs (by rwa [xBinders_xSubstSo] at hZs)
 
@@ -1276,9 +1265,10 @@ theorem sol_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF �
       Recipe Γ' (θ υ x))
     (hfresh : ∀ lv : ∀ τ : S.Srt, α τ → Val S α ι τ,
       ∀ Zs ∈ xBinders Γ, FrameFresh (ofCSystem Γ₀) lv Zs)
+    (hpars : xPars (ofCSystem Γ₀) ⊆ xPars Γ) (hrcθ : RcOk θ (ofCSystem Γ₀))
     (hsol : XSol E R true (csDed Γ₀) θ Γ) : Sol E Γ₀ θ := by
   obtain ⟨rc, lv, hrc, hsat, hlink⟩ := hsol
-  exact sol_of_derivation' hRE hwf hder hθ (hfresh lv) hrc hsat hlink
+  exact sol_of_derivation' hRE hwf hder hθ (hfresh lv) hpars hrcθ hrc hsat hlink
 
 /-- **Proposition 4.12's conclusion, under a marking.** The freshness Lemma 4.11(3) asks of the
 equations' bound variables is then not a condition to check but a consequence: they are second-order
@@ -1292,10 +1282,11 @@ theorem sol_of_derivation_marked {mk : Marking S α} (hRE : ∀ p ∈ R, Conv E 
     (hlvm : LvMarked mk lv)
     (hθ : ∀ (Γ' Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ' ++ Item.ded x :: Δ →
       Recipe Γ' (θ υ x))
+    (hpars : xPars (ofCSystem Γ₀) ⊆ xPars Γ) (hrcθ : RcOk θ (ofCSystem Γ₀))
     (hrc : RcOk rc Γ) (hsat : XSatBy E R true rc lv Γ)
     (hlink : XLinked (csDed Γ₀) θ rc Γ) : Sol E Γ₀ θ :=
   sol_of_derivation' hRE hwf hder hθ
-    (fun Zs hZs => frameFresh_of_marked hΓ₀ hlvm (hΓ.binders Zs hZs)) hrc hsat hlink
+    (fun Zs hZs => frameFresh_of_marked hΓ₀ hlvm (hΓ.binders Zs hZs)) hpars hrcθ hrc hsat hlink
 
 end Correction
 
