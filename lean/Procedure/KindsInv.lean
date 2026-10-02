@@ -232,7 +232,7 @@ theorem xValVars_narrows {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
           (hsub p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hold⟩)))
       · exact Or.inr (Finset.mem_coe.mpr (hrvars hp'))
     cases hnarrow with
-    | pub w hr => exact hval hr (fun _ hq => hq) hp
+    | pub w => exact absurd hp (by simp [XItem.valVars])
     | ded X hr => exact hval hr (fun _ hq => hq) hp
     | know M hr => exact hval hr (fun _ hq => hq) hp
     | eq hu hv =>
@@ -427,9 +427,7 @@ theorem sep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t 
       Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ), p ∈ xValVars Γ := by
     intro p hp
     rcases Set.mem_union _ _ _ |>.mp hp with hp | hp
-    · rcases hrule with ⟨w, -, hw⟩ | hw
-      · exact Set.mem_biUnion hw hp
-      · exact Set.mem_biUnion hw hp
+    · exact Set.mem_biUnion hrule hp
     · exact Set.mem_biUnion hXded hp
   have hmem : ∀ jt ∈ Γ₁ ++ XItem.solSo X M :: Γ₂, jt ∈ Γ ∨ jt = XItem.solSo X M := by
     intro jt hjt
@@ -660,9 +658,7 @@ theorem xKindsOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
       Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ), p ∈ xValVars Γ := by
     intro p hp
     rcases Set.mem_union _ _ _ |>.mp hp with hp | hp
-    · rcases hrule with ⟨w, -, hw⟩ | hw
-      · exact Set.mem_biUnion hw hp
-      · exact Set.mem_biUnion hw hp
+    · exact Set.mem_biUnion hrule hp
     · exact Set.mem_biUnion hXded hp
   have hmem : ∀ jt ∈ Γ₁ ++ XItem.solSo X M :: Γ₂, jt ∈ Γ ∨ jt = XItem.solSo X M := by
     intro jt hjt
@@ -746,9 +742,7 @@ theorem xKindsOk_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀
     (h : XKindsOk Γ) :
     XKindsOk (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
   have ht₀ : Val.vars t₀ ⊆ xValVars Γ := by
-    rcases hrule with ⟨w, -, hw⟩ | hw
-    · exact valVars_subset_xValVars hw
-    · exact valVars_subset_xValVars hw
+    exact valVars_subset_xValVars hrule
   have hmem : ∀ jt ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
       jt ∈ Γ ∨ jt = XItem.ded X₀ t₀ ∨ jt = XItem.eqn [] (Term.var X₀) M₀ ∨
         jt = XItem.norm t₀ := by
@@ -827,14 +821,24 @@ theorem xKindsOk_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRepl S α}
 constraint with the value its variable deduces. -/
 theorem xKindsOk_ofCSystem {Γ₀ : CSystem S α ι} : XKindsOk (ofCSystem Γ₀) := by
   intro it hit τ X t heq
-  obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
+  obtain ⟨jt, -, hmem⟩ := List.mem_flatMap.mp hit
   cases jt with
   | ded x =>
-    rw [ofItem, XItem.ded.injEq] at heq
+    obtain rfl : it = XItem.ded x (fun _ => (Term.var x : Term S α _)) := by
+      simpa [ofItem] using hmem
+    rw [XItem.ded.injEq] at heq
     obtain ⟨rfl, hX, ht⟩ := heq
     obtain rfl : x = X := eq_of_heq hX
     exact Or.inr (eq_of_heq ht).symm
-  | _ => exact absurd heq (by simp [ofItem])
+  | pub w t =>
+    simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with rfl | rfl <;> exact absurd heq (by simp)
+  | eq u v =>
+    obtain rfl : it = XItem.eq u v := by simpa [ofItem] using hmem
+    exact absurd heq (by simp)
+  | neq u v =>
+    obtain rfl : it = XItem.neq u v := by simpa [ofItem] using hmem
+    exact absurd heq (by simp)
 
 variable [Kinds S]
 
@@ -865,9 +869,7 @@ theorem sep_context_block {Γ₁ Γ₂ B : XSystem S α ι} {τ₀ : S.Srt} {l :
     fun q hq p hp => Or.inr (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
   have htv : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xValVars (Γ₁ ++ Γ₂) := by
     intro q hq
-    rcases hrules q hq with ⟨w, -, hw⟩ | hw
-    · exact valVars_subset_xValVars hw
-    · exact valVars_subset_xValVars hw
+    exact valVars_subset_xValVars (hrules q hq)
   have hset : ∀ p : Sigma α, (∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) →
       p ∈ xValVars (Γ₁ ++ Γ₂) ∪ ⋃ q' ∈ d.pars, (↑(q'.2).varFinset : Set (Sigma α)) := by
     rintro p ⟨q, hq, hp⟩
@@ -980,9 +982,7 @@ theorem xKindsOk_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r
     Or.inr (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
   have htv : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xValVars Γ := by
     intro q hq
-    rcases hrules q hq with ⟨w, -, hw⟩ | hw
-    · exact valVars_subset_xValVars hw
-    · exact valVars_subset_xValVars hw
+    exact valVars_subset_xValVars (hrules q hq)
   have hset : ∀ p : Sigma α,
       (∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) → p ∈ V := by
     rintro p ⟨q, hq, hp⟩
@@ -1075,9 +1075,7 @@ theorem xKindsOk_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l :
     Or.inr (Set.mem_biUnion hq (Finset.mem_coe.mpr hp))
   have htv : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xValVars Γ := by
     intro q hq
-    rcases hrules q hq with ⟨w, -, hw⟩ | hw
-    · exact valVars_subset_xValVars hw
-    · exact valVars_subset_xValVars hw
+    exact valVars_subset_xValVars (hrules q hq)
   have hset : ∀ p : Sigma α,
       (∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) → p ∈ V := by
     rintro p ⟨q, hq, hp⟩
