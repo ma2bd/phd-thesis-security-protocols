@@ -71,12 +71,12 @@ theorem XReduces.app {R : Rules S α} {τ : S.Srt} {f : S.Op} (hf : S.resSort f 
     XItem.substFo (Term.idSubst : Subst S α α) it = it := by
   cases it <;> simp [XItem.substFo]
 
-/-- A `pub` item is narrowed to a `pub` item publishing the same parameter. -/
-theorem XItem.Narrows.pub_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {w : α τ} {t : Val S α ι τ}
-    {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.pub w t) jt) :
-    ∃ t' : Val S α ι τ, jt = XItem.pub w t' ∧ ∀ i, SynReplaces ρ₀ (t i) (t' i) := by
+/-- A `pub` item is narrowed to itself: it carries no value. -/
+theorem XItem.Narrows.pub_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {w : α τ}
+    {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.pub w) jt) :
+    jt = XItem.pub w := by
   cases h with
-  | pub w₀ h₀ => exact ⟨_, rfl, h₀⟩
+  | pub w₀ => rfl
 
 /-- A rule of `Φ` keeps its recipe. -/
 theorem XItem.Narrows.know_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}
@@ -130,24 +130,11 @@ variable {Γ Γ' : XSystem S α ι}
 /-- **What a syntactic fact of a system is**: an environment rule, or a constraint. -/
 theorem mem_xFactsSyn_iff {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} :
     (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ ↔
-      (∃ w : α τ, M = .var w ∧ XItem.pub w t ∈ Γ) ∨ XItem.know M t ∈ Γ ∨
-        ∃ X : α τ, M = .var X ∧ XItem.ded X t ∈ Γ := by
+      XItem.know M t ∈ Γ ∨ ∃ X : α τ, M = .var X ∧ XItem.ded X t ∈ Γ := by
   constructor
   · intro h
     obtain ⟨it, hit, hfact⟩ := List.mem_map.mp h
     cases it with
-    | @pub τ' w u =>
-      have hf : some (⟨τ', (Term.var w, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι)
-        = some ⟨τ, (M, t)⟩ := hfact
-      simp only [Option.some.injEq, Sigma.mk.injEq] at hf
-      obtain ⟨rfl, h2⟩ := hf
-      have h3 := eq_of_heq h2
-      rw [Prod.ext_iff] at h3
-      obtain ⟨hM, hu⟩ := h3
-      simp only [Val.isubst_dsubstVars] at hM hu
-      subst hM
-      subst hu
-      exact Or.inl ⟨w, rfl, hit⟩
     | @ded τ' X u =>
       have hf : some (⟨τ', (Term.var X, Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι)
         = some ⟨τ, (M, t)⟩ := hfact
@@ -159,7 +146,7 @@ theorem mem_xFactsSyn_iff {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} :
       simp only [Val.isubst_dsubstVars] at hM hu
       subst hM
       subst hu
-      exact Or.inr (Or.inr ⟨X, rfl, hit⟩)
+      exact Or.inr ⟨X, rfl, hit⟩
     | @know τ' N u =>
       have hf : some (⟨τ', (N.subst Term.idSubst,
           Val.isubst (dsubstVars S α ι) u)⟩ : XFact S α ι) = some ⟨τ, (M, t)⟩ := hfact
@@ -171,36 +158,27 @@ theorem mem_xFactsSyn_iff {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} :
       simp only [Val.isubst_dsubstVars, Term.subst_id] at hM hu
       subst hM
       subst hu
-      exact Or.inr (Or.inl hit)
+      exact Or.inl hit
     | _ => exact absurd hfact (by simp [XItem.factC, XItem.fact])
-  · rintro (⟨w, rfl, hit⟩ | hit | ⟨X, rfl, hit⟩)
-    · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC, XItem.fact]⟩
+  · rintro (hit | ⟨X, rfl, hit⟩)
     · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC, XItem.fact]⟩
     · exact List.mem_map.mpr ⟨_, hit, by simp [XItem.factC]⟩
 
 variable [Kinds S]
 
-/-- A published value is deducible by its parameter. -/
-theorem xDed_of_pub {τ : S.Srt} {w : α τ} {t : Val S α ι τ} (h : XItem.pub w t ∈ Γ) :
-    XDed (xFactsSyn Γ) (.var w) t :=
-  .fact (mem_xFactsSyn_iff.mpr (Or.inl ⟨w, rfl, h⟩))
-
-/-- As is the value of an environment rule, by its recipe. -/
+/-- The value of an environment rule is deducible by its recipe. -/
 theorem xDed_of_know {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XItem.know M t ∈ Γ) :
     XDed (xFactsSyn Γ) M t :=
-  .fact (mem_xFactsSyn_iff.mpr (Or.inr (Or.inl h)))
+  .fact (mem_xFactsSyn_iff.mpr (Or.inl h))
 
 /-- And the value of a constraint, by its variable. -/
 theorem xDed_of_ded {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (h : XItem.ded X t ∈ Γ) :
     XDed (xFactsSyn Γ) (.var X) t :=
-  .fact (mem_xFactsSyn_iff.mpr (Or.inr (Or.inr ⟨X, rfl, h⟩)))
+  .fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨X, rfl, h⟩))
 
 /-- An environment rule of the system is a fact of it. -/
 theorem xDed_of_xRule {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : XRule Γ M t) :
-    XDed (xFactsSyn Γ) M t := by
-  rcases h with ⟨w, rfl, hit⟩ | hit
-  · exact xDed_of_pub hit
-  · exact xDed_of_know hit
+    XDed (xFactsSyn Γ) M t := xDed_of_know h
 
 end Facts
 
@@ -368,15 +346,10 @@ theorem mem_xBinders_of_xEqnTo (h : XEqnTo Γ Γ' ρ) {Zs : List (Sigma α)}
 
 /-- It is enough to carry the two kinds of item an environment rule can be. -/
 theorem xRuleTo_of_items
-    (hpub : ∀ (υ : S.Srt) (w : α υ) (u : Val S α ι υ), XItem.pub w u ∈ Γ →
-      ρ υ w = Term.var w ∧ XItem.pub w (Val.isubst (diag μ) u) ∈ Γ')
     (hknow : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∈ Γ →
       XItem.know (N.subst ρ) (Val.isubst (diag μ) u) ∈ Γ') : XRuleTo Γ Γ' ρ μ := by
   intro τ M t hrule
-  rcases hrule with ⟨w, rfl, hmem⟩ | hmem
-  · obtain ⟨h1, h2⟩ := hpub _ w t hmem
-    exact Or.inl ⟨w, by rw [Term.subst_var, h1], h2⟩
-  · exact Or.inr (hknow _ M t hmem)
+  exact hknow τ M t hrule
 
 end Rules
 
@@ -521,16 +494,7 @@ theorem xCarries_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : T
     · exact absurd hc (by simp)
     · simp only [XItem.substSo, XItem.substFo] at hc
       exact hc
-  rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨Y, rfl, hit⟩
-  · refine ⟨(Term.var w).subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_,
-      XReduces.refl R _⟩
-    rw [Term.subst_var, oneSubst_of_ne X M w fun hc =>
-      hwf.not_mem_xDed (mem_xPars_of_mem hit) (hc ▸ mem_xDed_of_mem hXv)]
-    refine xDed_of_pub ?_
-    rcases hkeep _ hit with hc | hc
-    · exact absurd hc (by simp)
-    · simp only [XItem.substSo, XItem.substFo] at hc
-      exact hc
+  rcases mem_xFactsSyn_iff.mp hmem with hit | ⟨Y, rfl, hit⟩
   · refine ⟨N.subst (oneSubst X M), Val.isubst (diag μ) u, .refl _, ?_, XReduces.refl R _⟩
     refine xDed_of_know ?_
     rcases hkeep _ hit with hc | hc
@@ -570,14 +534,7 @@ theorem xCarriesDed_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M 
     (hres : XDed (xFactsSyn Γ') M (Val.isubst (diag μ) v)) :
     XCarriesDed Γ Γ' (oneSubst X M) μ := by
   refine XDed.map_of_facts (fun τ N u hmem => ?_)
-  rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨Y, rfl, hit⟩
-  · rw [Term.subst_var, oneSubst_of_ne X M w fun hc =>
-      hwf.not_mem_xDed (mem_xPars_of_mem hit) (hc ▸ mem_xDed_of_mem hXv)]
-    refine xDed_of_pub ?_
-    rcases hkeep _ hit with hc | hc
-    · exact absurd hc (by simp)
-    · simp only [XItem.substSo, XItem.substFo] at hc
-      exact hc
+  rcases mem_xFactsSyn_iff.mp hmem with hit | ⟨Y, rfl, hit⟩
   · refine xDed_of_know ?_
     rcases hkeep _ hit with hc | hc
     · exact absurd hc (by simp)
@@ -609,17 +566,11 @@ theorem xRuleTo_of_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M :
     (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ') :
     XRuleTo Γ Γ' (oneSubst X M) μ := by
-  refine xRuleTo_of_items (fun υ w u hmem => ⟨oneSubst_of_ne X M w fun hc =>
-    hwf.not_mem_xDed (mem_xPars_of_mem hmem) (hc ▸ mem_xDed_of_mem hXv), ?_⟩)
-    (fun υ N u hmem => ?_)
-  · rcases hkeep _ hmem with hc | hc
-    · exact absurd hc (by simp)
-    · simp only [XItem.substSo, XItem.substFo] at hc
-      exact hc
-  · rcases hkeep _ hmem with hc | hc
-    · exact absurd hc (by simp)
-    · simp only [XItem.substSo, XItem.substFo] at hc
-      exact hc
+  refine xRuleTo_of_items (fun υ N u hmem => ?_)
+  rcases hkeep _ hmem with hc | hc
+  · exact absurd hc (by simp)
+  · simp only [XItem.substSo, XItem.substFo] at hc
+    exact hc
 
 /-- **The two halves together**, which is how a step's package states them: one record and one
 unifier carry the environment rules and the deductions alike. -/
@@ -730,23 +681,14 @@ theorem exists_resolve_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
       · exact Or.inl rfl
       · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
     · rw [← hunif]
-      rcases hrule with ⟨w, rfl, hit⟩ | hit
-      · refine xDed_of_pub (List.mem_append_left _ (List.mem_map.mpr
-          ⟨XItem.substSo (oneSubst X (Term.var w)) (XItem.pub w t),
-            List.mem_map.mpr ⟨XItem.pub w t, ?_, rfl⟩, rfl⟩))
-        rcases List.mem_append.mp hit with h1 | h1
-        · exact List.mem_append_left _ h1
-        rcases List.mem_cons.mp h1 with h2 | h2
-        · exact absurd h2 (by simp)
-        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
-      · refine xDed_of_know (List.mem_append_left _ (List.mem_map.mpr
-          ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr
-            ⟨XItem.know M t, ?_, rfl⟩, by simp [XItem.substSo, XItem.substFo, hMfix]⟩))
-        rcases List.mem_append.mp hit with h1 | h1
-        · exact List.mem_append_left _ h1
-        rcases List.mem_cons.mp h1 with h2 | h2
-        · exact absurd h2 (by simp)
-        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+      refine xDed_of_know (List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr
+          ⟨XItem.know M t, ?_, rfl⟩, by simp [XItem.substSo, XItem.substFo, hMfix]⟩))
+      rcases List.mem_append.mp hrule with h1 | h1
+      · exact List.mem_append_left _ h1
+      rcases List.mem_cons.mp h1 with h2 | h2
+      · exact absurd h2 (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
 
 /-- **Lemma 4.21 for the pre-resolution rules.** -/
 theorem xCarries_of_pre (hwf : XSysWF Γ) (h : XStep Γ (some Γ')) :
@@ -775,8 +717,6 @@ rule that replaces a fact's *recipe*, by one the equation it records relates to 
 theorem xCarries_of_facts_id
     (heqn : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (N₁ N₂ : Term S α τ),
       XItem.eqn Zs N₁ N₂ ∈ Γ → XItem.eqn Zs N₁ N₂ ∈ Γ')
-    (hpub : ∀ {τ : S.Srt} (w : α τ) (u : Val S α ι τ), XItem.pub w u ∈ Γ →
-      ∃ u' : Val S α ι τ, XItem.pub w u' ∈ Γ' ∧ XReduces R (Val.isubst (diag μ) u) u')
     (hknow : ∀ {τ : S.Srt} (N : Term S α τ) (u : Val S α ι τ), XItem.know N u ∈ Γ →
       ∃ (N' : Term S α τ) (u' : Val S α ι τ), XEqv Γ' N N' ∧ XDed (xFactsSyn Γ') N' u' ∧
         XReduces R (Val.isubst (diag μ) u) u')
@@ -788,11 +728,7 @@ theorem xCarries_of_facts_id
     (fun M t hmem => ?_)
   · rw [Term.subst_id, Term.subst_id]
     exact heqn Zs τ N₁ N₂ hit
-  rcases mem_xFactsSyn_iff.mp hmem with ⟨w, rfl, hit⟩ | hit | ⟨Y, rfl, hit⟩
-  · obtain ⟨u', hu', hred⟩ := hpub w t hit
-    refine ⟨Term.var w, u', ?_, xDed_of_pub hu', hred⟩
-    rw [Term.subst_id]
-    exact .refl _
+  rcases mem_xFactsSyn_iff.mp hmem with hit | ⟨Y, rfl, hit⟩
   · obtain ⟨N', u', heqv, hded', hred⟩ := hknow M t hit
     refine ⟨N', u', ?_, hded', hred⟩
     rwa [Term.subst_id]
