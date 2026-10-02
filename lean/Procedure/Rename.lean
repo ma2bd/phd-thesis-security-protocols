@@ -390,7 +390,93 @@ stopping condition has no two equal systems either. -/
 theorem XSubsumes.refl (Γ : XSystem S α ι) : XSubsumes Γ Γ :=
   ⟨fun _ x => x, fun _ _ _ h => h, by rw [xRen_id], fun it hit _ => by rwa [xRen_id] at hit⟩
 
+/-- **A renaming does not turn a normality condition into anything else**, so it commutes with
+dropping them. -/
+@[simp] theorem XItem.isNorm_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.isNorm (XItem.ren ρ it) = XItem.isNorm it := by
+  cases it <;> rfl
+
+theorem xDropNorm_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xDropNorm (xRen ρ Γ) = xRen ρ (xDropNorm Γ) := by
+  rw [xDropNorm, xDropNorm, xRen, xRen, List.filter_map]
+  congr 1
+  exact List.filter_congr fun it _ => by rw [Function.comp_apply, XItem.isNorm_ren]
+
+theorem Ren.sigma_injective {ρ : Ren S α} (hρ : ρ.Injective) :
+    Function.Injective fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) :=
+  fun p q h => by by_contra hc; exact Ren.sigma_ne hρ hc h
+
+theorem xDropNorm_cons_norm {it : XItem S α ι} (h : XItem.isNorm it = true)
+    (Γ : XSystem S α ι) : xDropNorm (it :: Γ) = xDropNorm Γ := by
+  rw [xDropNorm, List.filter_cons, xDropNorm]
+  simp [h]
+
+theorem xDropNorm_cons_not_norm {it : XItem S α ι} (h : XItem.isNorm it = false)
+    (Γ : XSystem S α ι) : xDropNorm (it :: Γ) = it :: xDropNorm Γ := by
+  rw [xDropNorm, List.filter_cons, xDropNorm]
+  simp [h]
+
+/-- A normality condition asks for nothing. -/
+theorem XItem.varRhs_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+    XItem.VarRhs it := by
+  cases it <;> simp_all [XItem.isNorm, XItem.VarRhs]
+
+/-- **Adding normality conditions back cannot break a pairwise condition** that holds of them
+anyway — and a normality condition covers nothing, so disjointness holds of it. -/
+theorem pairwise_of_pairwise_xDropNorm {P : XItem S α ι → XItem S α ι → Prop}
+    (hn : ∀ it jt : XItem S α ι, XItem.isNorm it = true ∨ XItem.isNorm jt = true → P it jt) :
+    ∀ Γ : XSystem S α ι, (xDropNorm Γ).Pairwise P → Γ.Pairwise P := by
+  intro Γ
+  induction Γ with
+  | nil => exact fun _ => List.Pairwise.nil
+  | cons it rest ih =>
+    intro hpw
+    by_cases hit : XItem.isNorm it = true
+    · rw [xDropNorm_cons_norm hit] at hpw
+      exact List.Pairwise.cons (fun jt _ => hn it jt (Or.inl hit)) (ih hpw)
+    · rw [xDropNorm_cons_not_norm (by simpa using hit), List.pairwise_cons] at hpw
+      refine List.Pairwise.cons (fun jt hjt => ?_) (ih hpw.2)
+      by_cases hjn : XItem.isNorm jt = true
+      · exact hn it jt (Or.inr hjn)
+      · exact hpw.1 jt (List.mem_filter.mpr ⟨hjt, by simpa using hjn⟩)
+
 variable [DecidableEq (Sigma α)]
+
+/-- And it covers nothing. -/
+theorem XItem.covered_eq_empty_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+    XItem.covered it = (∅ : Set (Sigma α)) := by
+  cases it <;> first | rfl | simp_all [XItem.isNorm]
+
+/-- **`prop:syst_equiv_sub` (1), the pre-resolved clause**: a system subsuming a pre-resolved one is
+pre-resolved. Read through `xPreResolved_iff_pairwise`, the two halves are the two readings a
+renaming transports — whether a constraint asks for a variable, and which variables it covers —
+and the normality conditions that `𝒩` carries slack at are harmless, covering nothing. -/
+theorem XSubsumes.preResolved {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+    (hpre : XPreResolved Γ') : XPreResolved Γ := by
+  obtain ⟨ρ, hρ, heq, -⟩ := h
+  obtain ⟨hvar', hpw'⟩ := xPreResolved_iff_pairwise.mp hpre
+  refine xPreResolved_iff_pairwise.mpr ⟨fun it hit => ?_, ?_⟩
+  · by_cases hn : XItem.isNorm it = true
+    · exact XItem.varRhs_of_isNorm hn
+    · refine (XItem.varRhs_ren hρ it).mp (hvar' _ ?_)
+      have hmem : XItem.ren ρ it ∈ xDropNorm (xRen ρ Γ) :=
+        List.mem_filter.mpr ⟨mem_xRen_of_mem hit, by simpa using hn⟩
+      rw [heq] at hmem
+      exact (List.mem_filter.mp hmem).1
+  · have hdrop : (xDropNorm Γ').Pairwise
+        fun it it' => Disjoint (XItem.covered it) (XItem.covered it') :=
+      hpw'.sublist List.filter_sublist
+    rw [← heq, xDropNorm_xRen, xRen, List.pairwise_map] at hdrop
+    refine pairwise_of_pairwise_xDropNorm (fun it jt hor => ?_) Γ ?_
+    · rcases hor with hor | hor
+      · rw [XItem.covered_eq_empty_of_isNorm hor]
+        exact disjoint_bot_left
+      · rw [XItem.covered_eq_empty_of_isNorm hor]
+        exact disjoint_bot_right
+    · refine hdrop.imp fun {it jt} hd => ?_
+      rw [XItem.covered_ren, XItem.covered_ren,
+        Set.disjoint_image_iff (Ren.sigma_injective hρ)] at hd
+      exact hd
 
 /-- **And the arity readings agree across it**, which is what `lem:term_princ` reads of it. -/
 theorem parLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
