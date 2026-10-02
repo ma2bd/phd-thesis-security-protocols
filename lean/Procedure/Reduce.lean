@@ -76,8 +76,7 @@ theorem vars_subset_valVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem
     {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) :
     Val.vars q.2 ⊆ XItem.valVars it := by
   cases it with
-  | pub w t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
-               exact subset_rfl
+  | pub w => exact absurd hq (by simp [XItem.measVals])
   | ded X t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
                exact subset_rfl
   | know M t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
@@ -484,7 +483,7 @@ theorem multiLe_itemTerms_narrows
           ((Finset.univ.val : Multiset ι).map fun i => (⟨υ, Val.isubst lv u i⟩ : STerm S α))) :=
     fun u u' hrep => multiLe_one_value hkey hred u u' hrep
   cases h with
-  | pub w hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
+  | pub w => simp [itemTerms, XItem.measVals, MultiLe]
   | ded X hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
   | know M hrep => simpa [itemTerms, XItem.measVals] using hval _ _ hrep
   | eq hu hv =>
@@ -593,22 +592,6 @@ theorem multiLt_itemTerms_know
         (itemTerms lv' (XItem.know M u' : XItem S α ι)))
       (Multiset.filter (fun p => ¬ Normal R p.2)
         (itemTerms lv (XItem.know M u : XItem S α ι))) := by
-  simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hred hrep hwit
-
-open Classical in
-/-- And for a parameter the frame publishes. -/
-theorem multiLt_itemTerms_pub
-    (hkey : ∀ i : ι, Relation.ReflTransGen (Step R)
-      ((Term.app ρ₀.head rfl ρ₀.args).subst fun υ y => lv' υ y i)
-      (ρ₀.target.subst fun υ y => lv' υ y i))
-    (hred : ∀ (υ : S.Srt) (y : α υ) (i : ι),
-      Relation.ReflTransGen (Step R) (lv υ y i) (lv' υ y i))
-    {υ : S.Srt} {w : α υ} {u u' : Val S α ι υ} (hrep : ∀ i, SynReplaces ρ₀ (u i) (u' i))
-    (hwit : ∃ i : ι, Val.isubst lv' u' i ≠ Val.isubst lv u i ∧ ¬ Normal R (Val.isubst lv u i)) :
-    MultiLt R (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv' (XItem.pub w u' : XItem S α ι)))
-      (Multiset.filter (fun p => ¬ Normal R p.2)
-        (itemTerms lv (XItem.pub w u : XItem S α ι))) := by
   simpa [itemTerms, XItem.measVals] using multiLt_one_value hkey hred hrep hwit
 
 open Classical in
@@ -963,17 +946,13 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 the values take `μ`, which is what `xFactsSubst₂` does to a fact. A parameter's recipe is untouched,
 `ρ` fixing the parameters. -/
 theorem fact_substFo_substSo {Δ : XSystem S α ι} {ρ μ : Subst S α α}
-    (hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2) {it : XItem S α ι} (hit : it ∈ Δ)
+    (_hpars : ∀ p ∈ xPars Δ, ρ p.1 p.2 = Term.var p.2) {it : XItem S α ι} (hit : it ∈ Δ)
     {q : XFact S α ι}
     (hq : XItem.fact Term.idSubst (dsubstVars S α ι)
       (XItem.substFo μ (XItem.substSo ρ it)) = some q) :
     ∃ p : XFact S α ι, XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
       q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩ := by
   cases it with
-  | @pub τ w t =>
-    refine ⟨⟨τ, Term.var w, t⟩, by simp [XItem.fact], ?_⟩
-    rw [Term.subst_var, hpars ⟨τ, w⟩ (List.mem_map.mpr ⟨_, hit, rfl⟩)]
-    simpa [XItem.substSo, XItem.substFo, XItem.fact] using hq.symm
   | @know τ M t =>
     refine ⟨⟨τ, M, t⟩, by simp [XItem.fact], ?_⟩
     simpa [XItem.substSo, XItem.substFo, XItem.fact] using hq.symm
@@ -1141,7 +1120,7 @@ itself, and that preimage `XTotStratBut Γ e` stratifies. At `e = none` nothing 
 is the plain inclusion. -/
 theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
     {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
-    (hwf : XSysWF Γ) (hstrat : XTotStratBut Γ e)
+    (_hwf : XSysWF Γ) (hstrat : XTotStratBut Γ e)
     (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
     (himg : ∀ jt ∈ Γ', ∀ q : XFact S α ι,
       XItem.fact Term.idSubst (dsubstVars S α ι) jt = some q →
@@ -1159,7 +1138,7 @@ theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
     exact hqe (by simp [eSubst, ← hc])
   refine ⟨p, ⟨⟨it, hit, ?_, hp⟩, hpk, hpe⟩, rfl⟩
   cases it with
-  | pub w t => exact totStratOk_pub hwf hit
+  | pub w => trivial
   | know M t =>
     refine hstrat _ hit fun hc => hpe ?_
     have hpeq : p = (⟨_, M, t⟩ : XFact S α ι) := by
@@ -1428,24 +1407,15 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
         have hlt := hk τ M t hrule ⟨i, hc⟩
         omega
       cases hnarrow with
-      | @pub τ w t t' hr =>
-        have hqe : q = ⟨τ, Term.var w, Val.isubst (diag μ) t'⟩ := by
-          simpa [XItem.substFo, XItem.fact] using hfact.symm
-        have hmax : maxpar Γ (Term.var w : Term S α τ) ≤ k := by
-          rw [hqe] at hqk
-          simpa using hqk
-        have ht : t' = t := key (Term.var w) t t' (Or.inl ⟨w, rfl, hit⟩) hr hmax
-        refine ⟨⟨τ, Term.var w, t⟩,
-          ⟨⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, hmax, by simp⟩, ?_⟩
-        rw [hqe, ht]
-        simp
+      | @pub τ w =>
+        exact absurd hfact (by simp [XItem.substFo, XItem.fact])
       | @know τ M t t' hr =>
         have hqe : q = ⟨τ, M, Val.isubst (diag μ) t'⟩ := by
           simpa [XItem.substFo, XItem.fact] using hfact.symm
         have hmax : maxpar Γ M ≤ k := by
           rw [hqe] at hqk
           simpa using hqk
-        have ht : t' = t := key M t t' (Or.inr hit) hr hmax
+        have ht : t' = t := key M t t' hit hr hmax
         refine ⟨⟨τ, M, t⟩, ⟨⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, hmax, by simp⟩, ?_⟩
         rw [hqe, ht]
         simp
@@ -1643,9 +1613,7 @@ theorem multiLt_itemTerms_narrows_mem [Fintype ι] (hsub : SubtermProperty R)
     obtain ⟨rfl, hh⟩ := Sigma.mk.injEq .. ▸ heq
     exact ⟨rfl, eq_of_heq hh⟩
   cases hnar with
-  | pub x hrep =>
-    obtain ⟨rfl, rfl⟩ := hval _ (by simpa [XItem.measVals] using hq)
-    exact multiLt_itemTerms_pub hkey hred hrep (exists_wit_of_hasMatch hsub hkeyt hred hrep hm)
+  | pub x => exact absurd hq (by simp [XItem.measVals])
   | ded X hrep =>
     obtain ⟨rfl, rfl⟩ := hval _ (by simpa [XItem.measVals] using hq)
     exact multiLt_itemTerms_ded hkey hred hrep (exists_wit_of_hasMatch hsub hkeyt hred hrep hm)
@@ -1740,9 +1708,6 @@ theorem xItem_totStratOk_congr {Γ Γ' : XSystem S α ι}
   have hmaxar : ∀ {τ : S.Srt} (M : Term S α τ), maxar Γ' M = maxar Γ M :=
     fun M => Finset.sup_congr rfl fun q _ => hded q
   cases it with
-  | pub w t =>
-    change XTotStrat Γ' (Term.var w) ↔ XTotStrat Γ (Term.var w)
-    rw [XTotStrat, XTotStrat, hmaxpar, hmaxar]
   | know M t =>
     change XTotStrat Γ' M ↔ XTotStrat Γ M
     rw [XTotStrat, XTotStrat, hmaxpar, hmaxar]
