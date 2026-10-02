@@ -214,6 +214,43 @@ theorem exists_syn_of_xDed (hrc : RcOk rc Γ) :
       rw [Val.isubst, Term.subst_app]
       exact congrArg _ (funext fun i => congrFun (hws i) j)
 
+/-- **The same case analysis read over a *restricted* frame, at a derivation the recipe need not
+be.** This is what the dispatch has to take as its input once a rule is excused (findings 66
+and 77): in the middle of a `Context-1` phase the derivation `lem:ordering` leaves is over the
+frame with the published recipe kept out, and it is written in a recipe `N` that merely
+*instantiates* to `σ(X)` rather than being it. The root then either reads a rule **of that frame**
+— and the step is `Project`, at that rule rather than at whatever `σ(X)` happens to name — or
+applies a public symbol to recipes derived over it, and the step is `Imitate`. The arguments the
+sub-derivations compute need only agree with the constraint's *under the assignment*, which is all
+`Imitate`'s premises read of them. -/
+theorem xDed_away_cases [Nonempty ι] {F : Set (XFact S α ι)} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {N : Term S α τ} {w : Val S α ι τ} (hN : N.subst rc = rc τ X)
+    (hw : Val.isubst lv w = Val.isubst lv (fun j => Term.app f hf fun i => ts i j))
+    (hded : XDed F N w) :
+    (∃ (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F ∧
+        rc τ X = M.subst rc ∧
+        Val.isubst lv t = Val.isubst lv (fun j => Term.app f hf fun i => ts i j)) ∨
+      Kinds.Pub f ∧ ∃ Ns : (i : Fin (S.arity f)) → Term S α (S.argSort f i),
+        rc τ X = Term.app f hf (fun i => (Ns i).subst rc) ∧
+          ∃ ss : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i),
+            (∀ i, Val.isubst lv (ss i) = Val.isubst lv (ts i)) ∧ ∀ i, XDed F (Ns i) (ss i) := by
+  rcases hded.cases_app with hmem | ⟨g, hg, Ns, ss, hpub, hNs, hss, hall⟩
+  · exact Or.inl ⟨N, w, hmem, hN.symm, hw⟩
+  subst hss
+  -- the value determines the symbol
+  have hfg : f = g := by
+    have hj := congrFun hw (Classical.arbitrary ι)
+    rw [Val.isubst, Val.isubst, Term.subst_app, Term.subst_app, Term.app.injEq] at hj
+    exact hj.1.symm
+  subst hfg
+  refine Or.inr ⟨hpub, Ns, ?_, ss, fun i => ?_, hall⟩
+  · rw [← hN, hNs, Term.subst_app]
+  · funext j
+    have hj := congrFun hw j
+    rw [Val.isubst, Val.isubst, Term.subst_app, Term.subst_app, Term.app.injEq] at hj
+    exact congrFun (eq_of_heq hj.2) i
+
 end Syn
 
 /-! ## What a derivation uses -/
