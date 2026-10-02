@@ -920,14 +920,15 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
         (∀ p : Sigma α, maxpar Γ (rc' p.1 p.2) ≤ maxpar Γ (rc p.1 p.2)) ∧
         (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
           (XItem.eqn Zs A B : XItem S α ι) ∈ Γ → SoAvoids rc' Zs) ∧
-        ∀ (k : ℕ), (∀ q ∈ e, k < maxpar Γ q.2) → ∀ (υ : S.Srt) (u : Val S α ι υ),
+        ∀ (k : ℕ) (υ : S.Srt) (u : Val S α ι υ),
           rStar (xSubstSo (oneSubst X₂ (Term.var X₁))
               (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) rc' lv
-              (xFactsBelow (xSubstSo (oneSubst X₂ (Term.var X₁))
-                (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) k)
+              (xFactsAway (xSubstSo (oneSubst X₂ (Term.var X₁))
+                (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) k
+                (eSubst (oneSubst X₂ (Term.var X₁)) e))
               (xSubstSo (oneSubst X₂ (Term.var X₁)) Ψ) u
             ⊆ quadSubst (oneSubst X₂ (Term.var X₁)) Term.idSubst ''
-                rStar Γ rc lv (xFactsBelow Γ k) Ψ u := by
+                rStar Γ rc lv (xFactsAway Γ k e) Ψ u := by
   subst hdec
   have hitX₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by
     refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
@@ -985,7 +986,7 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
     rw [hparsmod]
     exact hp
   refine ⟨rc', hrcok'', XSatBy.coalesce heq' hsat', fun he => ⟨?_, ?_⟩,
-    hmaxpar, havoid', fun k hexc υ u => ?_⟩
+    hmaxpar, havoid', fun k υ u => ?_⟩
   · subst he
     exact measLe_coalesce' hfin (hfin' rc') (xTotStratSys_of_but_none hwf htotsys)
       (hstrat' rfl) hlev hcompSo hX₂par hFvars havoid₂ hrc
@@ -1007,7 +1008,7 @@ theorem comp_coalesce {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S α ι} {τ : S.Srt} {
       (fun Zs υ A B hit => havoid₂ Zs υ A B (hΨ Zs υ A B hit))
       (fun q hq => xTotStrat_of_mem_xFactsStrat hq.1) (fun q hq => hFvars q hq.1) hrc hwfrc
       hrcok' (fun p hp => le_trans (hmaxpar p) (hwfrc p hp))
-      (xFactsBelow_coalesce_but hwf htotsys hlev hparsΓ hparsρ hexc) ?_
+      (xFactsAway_coalesce_but hwf htotsys hlev hparsΓ hparsρ) ?_
     intro Zs υ A B hmem
     obtain ⟨A₁, B₁, hmem₁, rfl, rfl⟩ := exists_eqn_of_mem_xSubstSo hmem
     rcases List.mem_append.mp hmem₁ with h | h

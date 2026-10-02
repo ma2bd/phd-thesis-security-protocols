@@ -582,7 +582,7 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
     (fun _ hq => varFinset_subset_of_mem_xFactsStrat hwf hq) (rFinite_all i₀ _ rc lv)
     (fun rc'' => rFinite_all i₀ _ rc'' lv) (fun _ => htot') (xLevelsOk_coalesce hwf) hsat
   obtain ⟨hle, hr⟩ := hmeas rfl
-  have hrstar := fun (k : ℕ) => hrstar₀ k (fun q hq => absurd hq (by simp))
+  have hrstar := hrstar₀
   have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
   refine ⟨_, rc', hstep, hrc', hsat', hle, hr, MultiLe.of_le tMulti_le_coalesce, ?_, ?_,
     ⟨Term.idSubst, ?_, compFo_id lv⟩, xSubstSo (oneSubst X₂ (Term.var X₁)) Ψ,
@@ -692,7 +692,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       hsupp hxs hnd hfresh himg hvars hXrc hlv (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv)
       (e := none) htot.but (fun _ => htot') (xLevelsOk_project hwf) hsat
     obtain ⟨hle, hr⟩ := hmeas rfl
-    have hrstar := fun (k : ℕ) => hrstar₀ k (fun q hq => absurd hq (by simp))
+    have hrstar := hrstar₀
     have hXd : (⟨τ, X⟩ : Sigma α)
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
@@ -761,7 +761,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
       (rFinite_all i₀ _ rc₁ lv) (rFinite_all i₀ _ rc₁ lv) (e := none) htot.but
       (fun _ => htot') (xLevelsOk_imitate hwf hXs) (hsat.congr_rc hagree)
     obtain ⟨hle, hr⟩ := hmeas rfl
-    have hrstar := fun (k : ℕ) => hrstar₀ k (fun q hq => absurd hq (by simp))
+    have hrstar := hrstar₀
     have hlev := xLevelsOk_imitate (ι := ι) hwf hXs
     have hXd : (⟨τ, X⟩ : Sigma α)
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
