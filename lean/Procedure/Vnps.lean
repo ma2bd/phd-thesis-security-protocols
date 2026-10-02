@@ -777,6 +777,69 @@ def XEqnFrom (Γ Γ' : XSystem S α ι) (ρ : Subst S α α) : Prop :=
   ∀ (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ), XItem.eqn Zs M N ∈ Γ' →
     ∃ M₀ N₀ : Term S α τ, XItem.eqn Zs M₀ N₀ ∈ Γ ∧ M = M₀.subst ρ ∧ N = N₀.subst ρ
 
+/-- **`Coalesce` offers the old rules and no other**: it replaces a constraint by a record, and a
+record is not a rule. Read with `xRecordOk_coalesce` this is what carries Proposition 4.28 in its
+excused form across the step (`xTotStratBut_of_keeps`), at the record the step actually makes
+rather than at an unnamed one — which is what a phase with a rule excused needs in order to take
+its next step (findings 76 and 77). -/
+theorem xKnowFrom_coalesce [DecidableEq (Sigma α)] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt}
+    {X₁ X₂ : α τ} {t : Val S α ι τ} :
+    XKnowFrom ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃)
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))
+      (oneSubst X₂ (Term.var X₁)) := by
+  intro υ M u hmem
+  obtain ⟨M₀, hmem', rfl⟩ := mem_know_of_mem_xSubstSo hmem
+  refine ⟨M₀, u, ?_, rfl⟩
+  rcases List.mem_append.mp hmem' with hj | hj
+  · exact List.mem_append_left _ hj
+  · rcases List.mem_cons.mp hj with heq | hj
+    · exact absurd heq (by simp)
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+
+/-- **`Imitate`'s**: the constraints it inserts are not rules either. -/
+theorem xKnowFrom_imitate [DecidableEq (Sigma α)] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {f : S.Op} {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    XKnowFrom (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) := by
+  intro υ M u hmem
+  obtain ⟨M₀, hmem', rfl⟩ := mem_know_of_mem_xSubstSo hmem
+  refine ⟨M₀, u, ?_, rfl⟩
+  rcases List.mem_append.mp hmem' with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · exact List.mem_append_left _ hj
+    · obtain ⟨i, hi⟩ := List.mem_ofFn.mp hj
+      exact absurd hi (by simp)
+  · rcases List.mem_cons.mp hj with heq | hj
+    · exact absurd heq (by simp)
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
+
+/-- **And `Project`'s**, where the unifier is applied as well and the records it appends are
+first-order. -/
+theorem xKnowFrom_project [DecidableEq (Sigma α)] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {μ : Subst S α α} {xs : List (Sigma α)} :
+    XKnowFrom (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ) (oneSubst X M) := by
+  intro υ N u hmem
+  rcases List.mem_append.mp hmem with hj | hj
+  · obtain ⟨u₀, hj', rfl⟩ := mem_know_of_mem_xSubstFo hj
+    obtain ⟨N₀, hj'', rfl⟩ := mem_know_of_mem_xSubstSo hj'
+    refine ⟨N₀, u₀, ?_, rfl⟩
+    rcases List.mem_append.mp hj'' with hk | hk
+    · exact List.mem_append_left _ hk
+    · rcases List.mem_cons.mp hk with heq | hk
+      · exact absurd heq (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hk)
+  · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+    exact absurd heq (by simp)
+
 end Rules
 
 section Lemma424
