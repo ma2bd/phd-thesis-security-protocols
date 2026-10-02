@@ -90,7 +90,7 @@ theorem xFacts_congr_lv_of_ruleVars {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt
       exact subst_congr_of_vars fun ν y hy =>
         congrFun (ht ⟨ν, y⟩ (Set.mem_iUnion.mpr ⟨i, by simpa using hy⟩)) i
     cases it with
-    | pub w t => rw [XItem.fact, XItem.fact, hval t (h _ hit)]
+    | pub w => rfl
     | know M t => rw [XItem.fact, XItem.fact, hval t (h _ hit)]
     | _ => rfl
   ext F
@@ -131,7 +131,7 @@ theorem XItemOk.congr_rc {Γ pre : XSystem S α ι} (h : ∀ p ∈ xVars Γ, rc'
     simp only [XItemOk] at hok ⊢
     rw [hX, hM]
     exact hok
-  | pub w t => exact trivial
+  | pub w => exact trivial
   | know M t => exact trivial
   | eqn Zs M N => exact trivial
   | eq u v => exact hok
@@ -165,7 +165,7 @@ theorem XItemOk.congr_rc_of_dom {Γ pre : XSystem S α ι}
     simp only [XItemOk] at hok ⊢
     rw [hX, hM]
     exact hok
-  | pub w t => exact trivial
+  | pub w => exact trivial
   | know M t => exact trivial
   | eqn Zs M N => exact trivial
   | eq u v => exact hok
@@ -206,7 +206,7 @@ theorem XItemOk.congr_lv {Γ pre : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ
       ∀ p ∈ Val.vars t, p ∈ xVars Γ :=
     fun t hsub p hp => mem_xVars_of_mem_xValVars (Set.mem_biUnion hit (hsub hp))
   cases it with
-  | pub w t => exact trivial
+  | pub w => exact trivial
   | know M t => exact trivial
   | eqn Zs M N => exact trivial
   | @ded υ X t =>
