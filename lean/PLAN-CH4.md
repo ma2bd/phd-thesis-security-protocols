@@ -2739,15 +2739,44 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      instantiate `exc := none` throughout, where the away-frame is the cut and the measures come
      back unconditionally.
 
-   What is **not** done, and is the next concrete step: the *dispatch* still reads a constraint's
-   derivation over the whole frame (`xDed_ded_cases`, hence `exists_project_data` asking
-   `XTotStrat Γ M` of the rule `Project` reads). With a rule excused that rule may be the excused
-   one, and the thesis' answer is the one already formalised for the `Coalesce` branch: read the
-   derivation over the **restricted** frame (`exists_xDed_restricted_ne`, finding 66), where
-   `lem:ordering` keeps the published recipe out. So `exists_pre_step_of_app` has to take the
-   restricted derivation as its input instead of `xDed_ded_cases`'s full one, and
-   `exists_imitate_data`/`exists_project_data` have to be read at the sub-recipes of *that*
-   derivation rather than of `σ(X)`.
+   **And the refactor is done.** The pre-resolution phase now runs with a rule excused throughout,
+   and three things about the shape it took are worth recording.
+
+   * **The excused recipe's own bookkeeping had to become an invariant** (`XAwayOk`), and it is
+     *not* what `exists_dedF_of_xVnps` was first written to take. That lemma asked for
+     `maxpar(M₀) ≤ k` and `maxar(M₀) ≤ k` — the two readings of `X ⪯ M₀` by which the corollary
+     bounds the unresolved constraints' arity. Neither survives a step: `xPrec_xVnps_step`'s own
+     first line is `maxpar(Γ, N) ≤ maxpar(Γ′, Nρ)`, so a record can only *raise* `maxpar(M₀)`.
+     What does survive is the bound on the constraints themselves, which the phase already
+     carries as `XPreData.arity`; so the lemma was restated to read the arity bound from the
+     phase and to ask of `M₀` only the two clauses that *are* preserved — Corollary 4.25's second
+     conclusion (`xPrec_xVnps_step`) and "a recipe that is a bare variable is a parameter", which
+     holds because a record fixes the parameters (`XRecordOk`'s first component) and the levels
+     keep them (`XLevelsOk`'s first). That is `xAwayOk_of_record`, and the three per-rule readings
+     of it come for free from the named `xPrecOf_xVnps_*` lemmas that were already there.
+
+   * **Proposition 4.28 left `XPhaseOkBut` and joined `XPreData`**, which is what finding 76
+     predicted and what the type-checker insists on: the excused recipe moves by each step's
+     record, exactly as the equations `Ψ` do, so it belongs with the frame data (`k`, `Ψ`, `exc`)
+     and not with the conditions on the system alone. `XPhaseOkBut` is down to seven fields and
+     three of its preservation lemmas (`relate`, `context₂`, `step`) got *shorter*. `XPhaseOk`
+     keeps 4.28 — the three cases that publish no recipe have it throughout — so the `Discard`
+     phase and the three discharged branches read it from there.
+
+   * **Finding 67's cost is one `Prop` parameter.** `XPreRun` now carries a flag `b` with
+     `b → exc = none`, and every `MeasLe`/`rFun ≤` conclusion from the dispatch up to
+     `exists_prioResolved_seq_of_preData` is guarded by it. The three discharged branches pass
+     `b := True` and read the measure off `hmeas trivial`; a `Context-1` phase will pass
+     `b := False` and be carried by `MultiLe`, which stays unconditional throughout. Threading a
+     flag rather than duplicating the four run lemmas keeps `exists_preResolved_of_steps` a single
+     induction.
+
+   What the phase still has to be *given*, for a `Context-1` step, is `XAwayOk Δ (some ⟨τ₀, M₀⟩)`
+   at the system the step builds — Corollary 4.25's second conclusion at the recipe it publishes,
+   which `exists_xPrec_xVnps_of_context` is the run-level form of — together with
+   `XTotStratBut Δ (some ⟨τ₀, M₀⟩)` (`xTotStratBut_context₁`) and `XTotStratSys` at the
+   pre-resolved end (`xTotStratSys_context₁`, already proved). That is `exists_phase_of_context₁`,
+   and nothing in the phase is in its way any more.
 
 78. **Two notes on `lem:comp_context`'s text, one of them a slip.** The `Context` lemma is where
    the thesis handles the assignment moving, and reading its proof against finding 75 turned up

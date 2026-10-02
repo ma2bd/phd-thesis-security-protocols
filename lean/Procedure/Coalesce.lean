@@ -237,6 +237,47 @@ theorem xRecordOk_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {
   rw [hassoc (XItem.ded X₂ t), hassoc (XItem.solSo X₂ (Term.var X₁))]
   exact xRecordOk_coalesce hwf hlev
 
+/-- **And so is the excused form of Proposition 4.28 that the step carries**, at the same shape:
+this is `xTotStratBut_coalesce` with the two constraints' positions written as the rule writes
+them, which is how the dispatch of the three lemmas hands the step in (findings 76 and 77). -/
+theorem xTotStratBut_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    (hwf' : XSysWF (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    {e : Option ((υ : S.Srt) × Term S α υ)}
+    (htot : XTotStratBut (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) e) :
+    XTotStratBut (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      (eSubst (oneSubst X₂ (Term.var X₁)) e) := by
+  have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
+  have hassoc : ∀ it : XItem S α ι,
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ it :: Γ₃) : XSystem S α ι)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ it :: Γ₃ := fun it => by simp
+  rw [hassoc (XItem.ded X₂ t)] at hwf htot
+  rw [hassoc (XItem.ded X₂ t), hassoc (XItem.solSo X₂ (Term.var X₁))] at hlev
+  rw [hassoc (XItem.solSo X₂ (Term.var X₁))] at hwf' ⊢
+  exact xTotStratBut_coalesce hwf hwf' hlev htot
+
+/-- **And so is what the phase carries about the excused rule itself**, at the same shape: the
+record's own reading of Corollary 4.25's second conclusion (`xAwayOk_of_record`), with the
+re-association `xPrecOf_xVnps_coalesce` is stated up to. -/
+theorem xAwayOk_coalesce' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    (hwf' : XSysWF (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    {e : Option ((υ : S.Srt) × Term S α υ)}
+    (haway : XAwayOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) e) :
+    XAwayOk (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      (eSubst (oneSubst X₂ (Term.var X₁)) e) := by
+  have hassoc : ∀ it : XItem S α ι,
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ it :: Γ₃) : XSystem S α ι)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ it :: Γ₃ := fun it => by simp
+  have hprec := xPrecOf_xVnps_coalesce (A := Γ₁ ++ XItem.ded X₁ t :: Γ₂)
+    (by rw [← hassoc]; exact hwf) (by rw [← hassoc]; exact hwf')
+  rw [← hassoc (XItem.ded X₂ t), ← hassoc (XItem.solSo X₂ (Term.var X₁))] at hprec
+  exact xAwayOk_of_record (xLevelsOk_coalesce hwf) (xRecordOk_coalesce' hwf) hprec haway
+
 /-- **A constraint the step leaves is one the old system had, and not the one it resolved.** -/
 theorem mem_xDed_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
     {t : Val S α ι τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))

@@ -1649,6 +1649,43 @@ theorem xPrec_xVnps_step {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} {τ : S
       omega
   · exact Or.inr (lt_of_lt_of_le hlt hbound)
 
+/-- **What a phase with one rule excused carries about that rule**, beyond Proposition 4.28 in its
+excused form: Corollary 4.25's second conclusion read at the excused recipe — everything the system
+leaves unresolved is `⪯` it — together with the one thing `lem:ordering`'s occurs-check needs, that
+a recipe which is a bare variable is a *parameter* and so no constraint's. Between them they are
+exactly the input `exists_dedF_of_xVnps` turns into the restricted derivation the dispatch inverts,
+and the arity bound they used to carry with them is the phase's own (`XPreData.arity`).
+
+Nothing is asked where nothing is excused, which is why the three cases of `lem:comp_prio` that
+publish no recipe can hand this over for free (finding 76). -/
+def XAwayOk (Γ : XSystem S α ι) (exc : Option ((ν : S.Srt) × Term S α ν)) : Prop :=
+  ∀ q ∈ exc, (∀ Y ∈ xVnps Γ, Y ∈ q.2.varFinset ∨ dedLevel Γ Y < maxpar Γ q.2) ∧
+    ∀ y : α q.1, q.2 = Term.var y → (⟨q.1, y⟩ : Sigma α) ∈ xPars Γ
+
+/-- **And it travels by the step's record.** The first clause is `xPrec_xVnps_step`, Corollary
+4.25's own induction; the second is the record leaving the parameters alone — so a recipe that was a
+parameter still is, and one that was an application still is. -/
+theorem xAwayOk_of_record {Γ Γ' : XSystem S α ι} {ρ : Subst S α α} (hlev : XLevelsOk Γ Γ')
+    (hrec : XRecordOk Γ Γ' ρ) (hprec : XPrecOf Γ' (xVnps Γ') Term.idSubst (xVnps Γ) ρ)
+    {exc : Option ((ν : S.Srt) × Term S α ν)} (h : XAwayOk Γ exc) :
+    XAwayOk Γ' (exc.map fun q => ⟨q.1, (q.2).subst ρ⟩) := by
+  rintro ⟨ν, M⟩ hq
+  obtain ⟨⟨ν₀, M₀⟩, hq₀, heq⟩ := Option.mem_map.mp hq
+  obtain ⟨rfl, hM⟩ := Sigma.mk.injEq .. ▸ heq
+  obtain rfl : M = M₀.subst ρ := (eq_of_heq hM).symm
+  obtain ⟨hstart, hpar⟩ := h _ hq₀
+  refine ⟨xPrec_xVnps_step hlev hrec hprec hstart, fun y hy => ?_⟩
+  -- a bare variable is a parameter, which the record fixes and the levels keep
+  cases M₀ with
+  | var z =>
+    rw [Term.subst_var, hrec.1 _ (hpar z rfl)] at hy
+    rw [Term.var.injEq] at hy
+    subst hy
+    refine (parLevel_pos_iff Γ' _).mp ?_
+    rw [hlev.1]
+    exact (parLevel_pos_iff Γ _).mpr (hpar z rfl)
+  | app f hf Ns => exact absurd hy (by rw [Term.subst_app]; simp)
+
 variable [Kinds S]
 
 /-- A pre-resolution step keeps a system well formed. -/
