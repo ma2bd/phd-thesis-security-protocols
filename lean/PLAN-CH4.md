@@ -5,11 +5,15 @@ subterm-convergent rewrite system, satisfiability of intruder constraint systems
 S-equivalence of positive systems is in co-NP. The proof is a procedure of syntactic
 transformations on *extended* constraint systems `Σ = Φ; Ψ; 𝒞; 𝒩; σ`:
 
-* **Φ** — environment rules `M ⊩ t`: the attacker knows `t` by the recipe `M`;
-* **Ψ** — equations `∀β. M ≐ N` between second-order terms (the `∀` is there for termination);
-* **𝒞** — chapter 3's constraints `X ⊩ t`, `u =ᴱ? v`, `u ≠ᴱ? v`;
+* **Φ** — environment rules `M ▷ t`: the attacker knows `t` by the recipe `M`;
+* **Ψ** — equations `∀β. M ⋈ N` between second-order terms (the `∀` is there for termination);
+* **𝒞** — chapter 3's constraints `X ▷? t`, `u =ᴱ? v`, `u ≠ᴱ? v`;
 * **𝒩** — terms required to be `R`-normal;
 * **σ** — the idempotent substitution collecting the values of resolved variables.
+
+*Notation follows the thesis' own macros: `▷` (`\ded`) for a fact of the frame and for the
+derivability relation `▷_{Φ,𝒞}`, `▷?` (`\cded`) for a constraint, `⋈` (`\qded`) for an
+equation between recipes, and `≐` (`\eqq`) for an equation of `E` between first-order terms.*
 
 Ten rules act on them: **pre-resolution** (Project, Imitate, Coalesce, Fail, Narrowing,
 Constrain) and **main** (Context-1, Context-2, Relate, Discard); *standard derivations* add rule
@@ -40,12 +44,12 @@ semantically by `Recipe Γ (θ x)` over the **prefix** `Γ`. Chapter 4 keeps tha
 ```lean
 /-- One line of an extended constraint system, in chronological order. -/
 inductive XItem (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
-  | pub  {τ : S.Srt} (w : α τ) (t : Val S α ι τ)                -- Φ₀: wₖ ⊩ t, the frame
-  | ded  {τ : S.Srt} (X : α τ) (t : Val S α ι τ)                -- 𝒞: X ⊩ t, ar X = #pub before
+  | pub  {τ : S.Srt} (w : α τ) (t : Val S α ι τ)                -- Φ₀: wₖ ▷ t, the frame
+  | ded  {τ : S.Srt} (X : α τ) (t : Val S α ι τ)                -- 𝒞: X ▷? t, ar X = #pub before
   | eq   {τ : S.Srt} (u v : Val S α ι τ)                        -- 𝒞: u =ᴱ? v
   | neq  {τ : S.Srt} (u v : Val S α ι τ)                        -- 𝒞: u ≠ᴱ? v
-  | know {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ)         -- Φ: a derived rule M ⊩ t
-  | eqn  (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ)   -- Ψ: ∀Zs. M ≐ N
+  | know {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ)         -- Φ: a derived rule M ▷ t
+  | eqn  (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ)   -- Ψ: ∀Zs. M ⋈ N
   | norm {τ : S.Srt} (t : Val S α ι τ)                          -- 𝒩: t is R-normal
   | solFo {τ : S.Srt} (x : α τ) (t : Val S α ι τ)               -- σ, first-order part
   | solSo {τ : S.Srt} (X : α τ) (M : Term S α τ)                -- σ, second-order part
@@ -107,7 +111,7 @@ before it"). Nothing already built is lost, and `⪯` becomes term-local again.
    factoring property, and take a canonical `mgu` by classical choice — no algorithm is needed,
    the development being noncomputable throughout. Plus `lem:comp_idempot`.
 2. **The second-order layer** (~700–1000 lines): `Recipe'` and its monotonicity, the stratification
-   pre-order `⪯` (`def:ordering`, `lem:ordering`), the relations `⊩_{Φ,𝒞}` and `≐_Ψ`. `≐_Ψ` is
+   pre-order `⪯` (`def:ordering`, `lem:ordering`), the relations `▷_{Φ,𝒞}` and `⋈_Ψ`. `⋈_Ψ` is
    defined with positions, which this development lacks: it becomes a congruence closure, as
    chapter 2 already does for `→_R`.
 3. **Decompositions of rewrite rules** + `lem:decomp` (~400–700 lines). Contexts are terms over
@@ -118,7 +122,7 @@ before it"). Nothing already built is lost, and `⪯` becomes term-local again.
 | # | Content | Est. | Ends in |
 |---|---|---|---|
 | 0 | the three prerequisites | ~2k | reusable infrastructure |
-| 1 | extended systems, `⊩_{Φ,𝒞}`, `≐_Ψ`, solutions `θ,λ ⊨ Σ` and weak solutions `⊨♯`, `lem:subst_equations`, `lem:context_equations`, `lem:sol_faibles`, `lem:inv_simples`, embedding of chapter 3's systems | ~1.5k | the procedure's specification stated |
+| 1 | extended systems, `▷_{Φ,𝒞}`, `⋈_Ψ`, solutions `θ,λ ⊨ Σ` and weak solutions `⊨♯`, `lem:subst_equations`, `lem:context_equations`, `lem:sol_faibles`, `lem:inv_simples`, embedding of chapter 3's systems | ~1.5k | the procedure's specification stated |
 | 2 | pre-resolved/resolved/standard systems, `lem:preres_sat`, **`prop:syst_resolus`(1)** (every resolved system is satisfiable), and (2) as a syntactic criterion | ~1k | the first real theorem of the chapter |
 | 3 | the ten rules + **soundness** (`prop:correction`) + standard preservation (`prop:syst_standard`) | ~2.5–3.5k | "the procedure never invents solutions" |
 | 4 | invariants (§4.3): `lem:nps`, `prop:inv_calN`, **`prop:inv_strat`**, `lem:so_unif`, `lem:rank`, `lem:inv_deduc_local/global`, `cor:appl_*`, `prop:total_strat_*` | ~3–4k | the invariants completeness needs |
@@ -152,7 +156,7 @@ new `Procedure` library), containing
 
 * `XItem`/`XSystem` and the derived notions `xPars`, `xDed`, `xBound`, `xCovered`, `RecipeIn`,
   `XRecipe`, `XRecipeOpen`;
-* deducibility `M ⊩_{Φ,𝒞} t` as the closure of the facts a system offers (`xFacts`, `XDed`), which
+* deducibility `M ▷_{Φ,𝒞} t` as the closure of the facts a system offers (`xFacts`, `XDed`), which
   replaces the thesis' quantification over public contexts;
 * the solution semantics: `XItemOk` (Definition 4.3 and, under the `weak` flag, Definition 4.9),
   `XRunsFrom`, `XSatBy`, `XSatisfiable`, with `XRunsFrom_append` and the monotonicity lemmas;
@@ -181,7 +185,7 @@ new `Procedure` library), containing
    substitution the rule applied (`SoClosed`), so Coalesce and Imitate need no change of
    assignment at all; Project composes with the unifier.
 6. **Two readings of Definition 4.3 had to be corrected** while proving soundness: condition (i)
-   is `Xλ ⊩_{Φλ} tλ`, deducibility from the **environment rules alone** (the relation `⊩_{Φ,𝒞}`,
+   is `Xλ ▷_{Φλ} tλ`, deducibility from the **environment rules alone** (the relation `▷_{Φ,𝒞}`,
    which also uses the constraints, serves the side conditions of Discard, not the semantics); and
    **nothing at all is required of `Φ`** — the parameters are constants, so a `pub` item imposes no
    condition on a solution. Both corrections simplified everything downstream.
@@ -203,7 +207,7 @@ facts) on another, so the two sequences interleave.
   only up to `=_E` when `t₀σ =_E rσ` (`conv_replaces`), which is what `Narrowing` needs.
 * **`Extended.lean`** — Definition 4.1 (`XItem`, `XSystem`), the derived notions (`xPars`, `xDed`,
   `xBound`, `xCovered`, `XRecipe`, `XRecipeOpen`), Definition 4.2's deducibility as the closure of
-  the facts a system offers (`xFacts` for `Φ`, `xFactsC` for `Φ,𝒞`) and its congruence `≐_Ψ`
+  the facts a system offers (`xFacts` for `Φ`, `xFactsC` for `Φ,𝒞`) and its congruence `⋈_Ψ`
   (`XEqv`), Definitions 4.3 and 4.9 (`XItemOk`, `XRunsFrom`, `XSatBy`, `XSol`, `XSatisfiable`) with
   the link between `θ` and the assignment (`XLinked`), substitution through a system with its two
   composition theorems (`XSatBy_substSo`, `XSatBy_substFo`), the stratification invariant as a
@@ -228,9 +232,9 @@ facts) on another, so the two sequences interleave.
   Constrain, Relate, Discard — **with their soundness for the assignment**.
 * **`Equations.lean`** — the frame as a substitution (`xFrame`) and the interpretation `M[Φλ]`
   (`xEval`), **Lemma 4.2** (`XEqv.substSo`: the congruence survives a substitution) and
-  **Lemma 4.3** (`xEval_eqv`: equations valid in the frame turn `≐_Ψ` into `=ᴱ`), and the
+  **Lemma 4.3** (`xEval_eqv`: equations valid in the frame turn `⋈_Ψ` into `=ᴱ`), and the
   identification of **deducibility from a frame with evaluation** (`xDed_xEval`,
-  `xDed_eq_xEval`) — the thesis' "lorsque `Φ = {w₁ ⊩ t₁, …}`, on a `M ⊩_Φ t` ssi `M[Φ] = t`".
+  `xDed_eq_xEval`) — the thesis' "lorsque `Φ = {w₁ ▷ t₁, …}`, on a `M ▷_Φ t` ssi `M[Φ] = t`".
 * **`Initial.lean`** — **the bridge to chapter 3**: an initial system is an intruder constraint
   system read through `ofCSystem`, and the reading is faithful semantically. Every solution
   chapter 3 gives such a system is one Definition 4.3 gives the extended system
@@ -239,8 +243,8 @@ facts) on another, so the two sequences interleave.
   everything the system deduces — whence **`sol_iff_xSol`** (chapter 3's solutions *are* chapter
   4's) and **Lemma 4.11(2)** (`xSatBy_false_of_true`, `xSol_true_iff_false`: over an initial system
   the weak solutions are the solutions). The crux is that the two chapters read a constraint
-  differently — chapter 3 *defines* the value of `x` in `X ⊩ x` by evaluating the recipe, chapter 4
-  *requires* `Xλ ⊩_{Φλ} xλ` — and they agree because over a frame deducibility is evaluation.
+  differently — chapter 3 *defines* the value of `x` in `X ▷? x` by evaluating the recipe, chapter 4
+  *requires* `Xλ ▷_{Φλ} xλ` — and they agree because over a frame deducibility is evaluation.
 * **`Main.lean`, continued** — the weak semantics is `=ᴱ`-invariant in the *assignment* as well
   (`XSatBy.congr_assign`), and the records `σ` keeps for a unifier (`xRecordsFo`) turn the
   soundness of Project, Narrowing and Constrain into the thesis' own form, where the assignment
@@ -276,7 +280,7 @@ facts) on another, so the two sequences interleave.
   means for a system and for an assignment to respect it (`XMarked`, `RcMarked`, `LvMarked`), and the
   two conditions it discharges: the parameters keep themselves (`rcOk_of_marked`) and the bound
   variables of an equation are fresh for the frame (`frameFresh_of_marked`). There are four kinds,
-  not three: `ofItem` writes the thesis' initial constraint `Xᵏ ⊩ xᵏ` with a single variable, so one
+  not three: `ofItem` writes the thesis' initial constraint `Xᵏ ▷? xᵏ` with a single variable, so one
   name is used on both sides and the conditions read the two *sides* — `IsVal`, `IsRcp` — rather than
   the kinds (finding 43).
 * **`Examples.lean`** — the first *executed* statements about the rules, over the signature of
@@ -374,8 +378,8 @@ can be stated in the thesis' own terms:
   `xTotStrat_subst`, `lem:ded_phi_sigma` is an induction on the deduction, and `lem:rfun` is proved
   twice — for a step that records no equation (`Ψ₀ = ∅`, the form six of the ten rules use) and in
   general. The general case needed three sub-lemmas the thesis leaves implicit: that the congruence
-  lifts from the variables to a recipe (`xEqv_subst_of_vars`), that `≐_{Ψ₂λ}` is contained in
-  `≐_{Ψ₂λ' ∪ Ψ₀λ'}` once both assignments avoid the equations' bound variables
+  lifts from the variables to a recipe (`xEqv_subst_of_vars`), that `⋈_{Ψ₂λ}` is contained in
+  `⋈_{Ψ₂λ' ∪ Ψ₀λ'}` once both assignments avoid the equations' bound variables
   (`xEqv_of_xEqv_of_vars`, which is where `SoAvoids` earns its place: the two instantiations are
   compared through *one* substitution that is the assignment off the bound variables and the
   instantiation on them), and that a totally stratified recipe needs exactly the parameters it
@@ -605,7 +609,7 @@ Continuing the list of "What the prototype settled" above.
 
 13. **Running the rules is cheap; the friction is all in their results.** A three-step derivation —
    `Imitate`, `Coalesce`, `Project` — now runs in `Procedure/Examples.lean` on the system
-   `w₀ ⊩ #(n,n); X ⊩ #(#(n,n),#(n,n))`, ending in a resolved system. What it taught:
+   `w₀ ▷ #(n,n); X ▷? #(#(n,n),#(n,n))`, ending in a resolved system. What it taught:
    - **The patterns are free.** Each rule matches a system split around a constraint; every one of
      those splittings held by `rfl`, provided the constraint's value is written as a tuple of its
      components (`fun i => val (args a b i)`). What costs a `simp` is the system the rule
@@ -632,7 +636,7 @@ Continuing the list of "What the prototype settled" above.
      constant would make `Imitate` and `Project` hit the same edge).
    - **`Fail`'s premise is usable.** It quantifies over every environment rule, every legal recipe
      and every well-formed finitely-supported unifier, which looked like the most suspicious premise
-     in the rule set; on `w₀ ⊩ n¹; X ⊩ n²` it came down to "the one value published differs from the
+     in the rule set; on `w₀ ▷ n¹; X ▷? n²` it came down to "the one value published differs from the
      one asked for", in three lines (`step_fail`). And the system is independently unsatisfiable
      (`not_satisfiable_failSys`) by the lemma of finding 12 — the two statements Lemma 4.37 has to
      connect, now both available on an example.
@@ -675,7 +679,7 @@ Continuing the list of "What the prototype settled" above.
    the rules.
 18. **Definition 4.5's `ysVar` is what makes the `Context` rules keep the invariant — no freshness
    needed.** The obvious worry about `Context-1` and `Context-2` is that they insert constraints
-   `Yᵢ ⊩ yᵢ` over the variables of a *fresh* rule, and that the invariant must know those variables
+   `Yᵢ ▷? yᵢ` over the variables of a *fresh* rule, and that the invariant must know those variables
    are new. It does not: Definition 4.5 asks each `yᵢ` to be a variable of one of the matched `lᵢ`,
    and the `lᵢ` are exactly what the step adds to `𝒩`, so `yᵢμ` is a subterm of `lᵢμ` whether or not
    the unifier moves it. The same clause is what makes the two `Context` rules a single lemma
@@ -790,7 +794,7 @@ Continuing the list of "What the prototype settled" above.
    so the marking is not needed for this statement either.
 
 29. **`Discard` was too permissive, and Lemma 4.21 is what noticed.** The thesis writes the rule on
-   `Φ ⊎ {M ⊩ t}` with premise `N ⊩_{Φ,𝒞} t`: the replacing recipe must compute the value **without**
+   `Φ ⊎ {M ▷ t}` with premise `N ▷_{Φ,𝒞} t`: the replacing recipe must compute the value **without**
    the rule being discarded. The encoding had asked for the derivation in the whole system, so
    `N = M` fired the rule vacuously and the step lost a fact of `Φ` for nothing. Soundness never
    noticed — Proposition 4.12 only says the child has no new solutions, and dropping a rule of `Φ`
@@ -834,7 +838,7 @@ Continuing the list of "What the prototype settled" above.
 33. **§4.3.5's remaining statements need the *sharp* Proposition 4.19, and the catch of §1 is now
    load-bearing.** `cor:appl_context`'s second conclusion — `vnps(Σ') ⪯ M₀σ'` — and the two
    `prop:total_strat_*` need Proposition 4.19's covering condition in the form the thesis states it:
-   every variable of an environment rule's value is covered by a constraint `X ⊩ t'` **with
+   every variable of an environment rule's value is covered by a constraint `X ▷? t'` **with
    `X ⪯ M`**. `XSysWF` carries the weaker positional reading, "covered by a constraint *before the
    item*", which is what §4.1's applications need and what the nine preservation proofs establish.
    The two are genuinely different statements (one is about positions in the list, the other about
@@ -857,9 +861,9 @@ Continuing the list of "What the prototype settled" above.
    it, one under `Mλ ∈ st(·)` and one under its negation. Point (f) then carries three conclusions
    at once — (b), (c) and (e)'s last item. Three encoding readings: conclusion (a) is about domains,
    which total substitutions do not track; the two conclusions that mention a system (the equation
-   `≐` and the `maxpar` inequality) are stated with that system quantified **inside** the
-   existential, because the equation `Mλ ≐ Nλ` lives in the system the rule is about to build, not
-   in the one the lemma is applied to; and `≐_Ψ` was missing the congruence the conclusion needs —
+   `⋈` and the `maxpar` inequality) are stated with that system quantified **inside** the
+   existential, because the equation `Mλ ⋈ Nλ` lives in the system the rule is about to build, not
+   in the one the lemma is applied to; and `⋈_Ψ` was missing the congruence the conclusion needs —
    substitutions related at each variable of a term build related instances of it
    (`XEqv.subst_congr_of_vars`).
 
@@ -962,7 +966,7 @@ Continuing the list of "What the prototype settled" above.
    and §4.3's invariants use. The two are independent: the positional one says *which* variables `N`
    may use, the pre-order says how their levels compare to `M`'s, and a recipe legal at the position
    may perfectly well need a parameter published later than any of `M`'s. Proposition 4.29 needs the
-   pre-order, and only it: the equation `N ≐ M` the rule creates is totally stratified because a
+   pre-order, and only it: the equation `N ⋈ M` the rule creates is totally stratified because a
    variable of `N` is one of `M` — whose arity the rule's own total stratification bounds — or has its
    arity below `maxpar(M)` outright. So `N ⪯ M` is now a premise of the rule beside the positional
    one, and neither implies the other.
@@ -976,7 +980,7 @@ Note that *stratified* is not defined by a definition at all: the thesis states 
 Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 4.19".
 
 40. **What Proposition 4.29 needs beyond Proposition 4.28: the records have to leave an equation's
-   binders alone.** The thesis' condition (i) on `∀β.M ≐ N` quantifies over `var(M,N) - β`, so
+   binders alone.** The thesis' condition (i) on `∀β.M ⋈ N` quantifies over `var(M,N) - β`, so
    carrying it through a pre-resolution phase needs to know that the phase's records do not touch
    `β` — otherwise a variable the condition excuses could reappear, under the record, as one it does
    not. Each rule's record is a `oneSubst` at the constraint it resolves, and an equation's bound
@@ -1005,8 +1009,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    Such steps cannot simply be forbidden: they are **needed for completeness**. Take a private
    constant `k` and a public rule `f(c) → k` with `c` public. The attacker computes `f(c)` and
-   obtains `k`, but no recipe *evaluates* to `k` in the frame, so a constraint `X ⊩ k` can only be
-   met by the environment rule `f(c) ⊩ k` that a ground `Context-1` step adds. Adding `d.ls ≠ []` to
+   obtains `k`, but no recipe *evaluates* to `k` in the frame, so a constraint `X ▷? k` can only be
+   met by the environment rule `f(c) ▷ k` that a ground `Context-1` step adds. Adding `d.ls ≠ []` to
    the rule would lose that solution.
 
    What is wrong is the statement, and the thesis' own use of it says how to fix it: every use asks
@@ -1040,7 +1044,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    Lemma 4.8's construction of an `Imitate` step now uses it.
 
 43. **The encoding's initial constraint uses one variable where the thesis uses two, and a
-   three-way partition of the unknowns cannot fit it.** `ofItem` writes the thesis' `Xᵏ ⊩ xᵏ` as
+   three-way partition of the unknowns cannot fit it.** `ofItem` writes the thesis' `Xᵏ ▷? xᵏ` as
    `XItem.ded x (fun _ => .var x)` — "the second-order variable is named by the variable it
    deduces" — because in an initial system that variable has no other work to do. But then `x` is a
    variable of its own constraint's *value*, which `XMarked.vals` asks to be first-order, and the
@@ -1080,7 +1084,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    rests on carry it. A rule that invents a constraint makes it ask for a variable fresh for
    `var(Σ)`, so no value can mention it; and a unifier's images avoid its support, so a variable the
    unifier moves leaves the values *for good*, which is what lets an old constraint of the degenerate
-   shape `X ⊩ X` be substituted without breaking the condition. Two lemmas about
+   shape `X ▷? X` be substituted without breaking the condition. Two lemmas about
    `Σμ ++ σ(xs, μ)` carry the four unifying rules; `Narrowing` needs besides that a variable has no
    redex, so a constraint on one is left alone (`Replaces.var_inv`). With the initial system — where
    every constraint is written with the value its variable deduces — the invariant gives
@@ -1101,7 +1105,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    The third component is the only one with a debt. The thesis' `R(λ,Σ,t)` — the pairs of rules the
    equations do not yet identify — is finite "car d'une part `Φ^S` est fini, et d'autre part il
    existe un nombre fini de `t₂` tels que `t₂λ = t`, puis un nombre fini de `M₂` tels que
-   `M₂ ⊩_{Φ^S} t₂`": two counting arguments, each a line in the text and each a small development
+   `M₂ ▷_{Φ^S} t₂`": two counting arguments, each a line in the text and each a small development
    here (the values `t₂` are the *foldings* of a closed term along a finite domain; the recipes are
    the decompositions of a term as a public context over finitely many rules). The choice made is to
    define `R*` faithfully as a set, count it with `Set.ncard`, and carry the two finiteness facts as
@@ -1127,8 +1131,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
 46. **Hypothesis (1) of Lemma 4.18 is stronger than its own applications can supply.** The lemma
    asks that no right-hand side of `U₀{X₀ ↦ M}` be a variable, and justifies it at each use by
-   Proposition 4.13, "pour tout `(M ⊩ t) ∈ Φ`, `M` n'est pas une variable". But the frame's
-   *parameters* are rules `w ⊩ t` whose recipe is a variable — which is why the sharp invariant
+   Proposition 4.13, "pour tout `(M ▷ t) ∈ Φ`, `M` n'est pas une variable". But the frame's
+   *parameters* are rules `w ▷ t` whose recipe is a variable — which is why the sharp invariant
    `XRuleOk` states Proposition 4.13's first clause as "if `M` is a variable then it is a parameter
    of the system". So a constraint whose recipe is a bare parameter gives the system a right-hand
    side which *is* a variable, and hypothesis (1) fails, in Discard's application as in Coalesce's.
@@ -1177,8 +1181,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      other item, and the records can simply be re-satisfied by fiat — the new assignment is the one
      Lemma 4.18 builds, patched at the resolved variables.
    * The replacing recipe `N` may be a **constraint variable**: that is the main use of `Discard` in
-     the progression lemma, where a rule `M ⊩ x` whose value is a variable is discarded against the
-     constraint `X ⊩ x` that stratification provides. So the new recipes are justified *from each
+     the progression lemma, where a rule `M ▷ x` whose value is a variable is discarded against the
+     constraint `X ▷? x` that stratification provides. So the new recipes are justified *from each
      other*, and the order in which is the acyclicity Lemma 4.18 already establishes: hypothesis (2)
      — `Mλ` outside the images of `N`'s variables, which Lemma 4.17(5) reads off `N ⪯ M` — is
      exactly what says that `X`'s own derivation does not use the discarded rule. The constraints'
@@ -1243,7 +1247,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 51. **The priority rules' third component is where the measure feeds back into the construction,
    and the thesis says so by a hypothesis.** `Coalesce` replaces one constraint's recipe by the
    other's, so the recipe assignment *moves* — and `rFun_le_of_step'` then asks that the two be
-   `≐`-equal over a set `Ψ₀` of the system's **own** equations (`XEqv (xSubstSo rc' Ψ₀)`). Nothing
+   `⋈`-equal over a set `Ψ₀` of the system's **own** equations (`XEqv (xSubstSo rc' Ψ₀)`). Nothing
    in the rule records such an equation. What the thesis' `lem:comp_coalesce` does is take it as a
    hypothesis: sets `Φ₀ ⊆ Φ`, `Ψ₀ ⊆ Ψ` with both recipes deducing the constrained value over `Φ₀`,
    `Ψ₀` totally stratified, and — the real condition — **`Rfun*(λ,Φ₀,Ψ₀,t₀) = ∅` for every
@@ -1272,7 +1276,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the subsets carrying the `maxpar` bound (`exists_eqns_of_rSet_empty`). No common context is needed.
    The three bricks around it: `exists_syn_of_xDed` reads a derivation over the *instantiated* rules
    as one over the rules as written, which is the form the quadruples take; `XEqv.cut` replaces the
-   step's own equation `X₁θ ≐ X₂θ` by the subset that proves it; and `eq_rc_of_mem_eqn` is the thesis'
+   step's own equation `X₁θ ⋈ X₂θ` by the subset that proves it; and `eq_rc_of_mem_eqn` is the thesis'
    `Ψ₀λ = Ψ₀λ'`, a totally stratified equation being fixed by an assignment that only moved where it
    needs more parameters than the equation does. `exists_eqns_replace_recipe` assembles them into
    exactly what `rFun_le_of_step'` asks of a step that moves the recipes, and `measLe_coalesce'`
@@ -1521,7 +1525,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    The hypothesis is §4.1's separation of the kinds of variable, and it is **not** a theorem of this
    encoding: `Marking.lean`'s fourth kind, `VKind.both`, is precisely the name a chapter-3 constraint
-   `X ⊩ x` uses on both sides, and for such a name `hsep` is false — `x` is a variable of its own
+   `X ▷? x` uses on both sides, and for such a name `hsep` is false — `x` is a variable of its own
    constraint's value and the variable that constraint introduces. So `comp_fail` holds in the
    thesis' setting (three disjoint kinds) and its hypothesis is exactly what the strict marking
    gives. That confirms, from a third direction, the recommendation of the parameters-as-constants
@@ -1611,7 +1615,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    set.
 
    **What is left is one construction, and it is worth naming exactly.** The thesis' `λ'` *moves the
-   recipe of `X₀`*: its system `ᵊ'` reads `X₀ =? C₀'[M₁,…,Mₘ,M']`, the new rule `M' ⊩ r` being what
+   recipe of `X₀`*: its system `ᵊ'` reads `X₀ =? C₀'[M₁,…,Mₘ,M']`, the new rule `M' ▷ r` being what
    derives the *reduct* now standing at `x₀λ'`. That move is not optional: the measure's first
    component drops only because the values reduce ("par un raisonnement similaire au cas de la règle
    `Narrowing`"), and once `x₀λ` is replaced by its reduct the old recipe no longer derives it — the
@@ -1699,7 +1703,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    recipe is `ctx'.subst rcp`, the reduct's own context over the *old* rules, and the old facts
    derive it — which is why that rule adds no rule. For `Context-1` the reduct is a subterm of one of
    the `lᵢ` and *not* otherwise derivable, so the recipe is `M' = d.ctx.subst rcp'` and the fact
-   `M' ⊩ r` the step inserts is what derives it — which is why that rule adds one. Both then run the
+   `M' ▷ r` the step inserts is what derives it — which is why that rule adds one. Both then run the
    value solver with the *new* system's facts, which is what its `F` parameter is for.
 
    **And the assignment is built** (`exists_xSatBy_context`, `Procedure/Context.lean`): from the
@@ -1843,7 +1847,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    value it must derive is the rewrite rule's right-hand side `r`, a **proper subterm of one of the
    matched values**. The attacker can *compute* `M'λ` and `M'λ →_R rλ`, but `XDed` is the syntactic
    deduction — public applications over the facts — and the step from `l` to `r` is the rewriting, so
-   `M'` derives `r` only through the fact `M' ⊩ r` that the step **adds**. That is why `Context-1`
+   `M'` derives `r` only through the fact `M' ▷ r` that the step **adds**. That is why `Context-1`
    adds a rule at all (`dec(enc(a,k),k) → a`: knowing `enc(a,k)` and `k` gives `a`, and the recipe is
    `dec(M₁,M₂)`), and it is finding 8's observation read on the completeness side: `Context-1` is the
    one rule whose *assignment* half is non-local.
@@ -2231,8 +2235,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    **And the thesis says exactly that, in the third conclusion of `cor:appl_context`** (and of
    `cor:appl_relate` and `cor:appl_narrowing`), which is the one part of those corollaries this
-   development had left out: for every constraint `X ⊩ t` of the system the run reaches, if
-   `t ∈ nps(Σ')` then `Xλ' ⊢_{(Φ₁σ')λ'} tλ'`, where `Φ₁ = {(M ⊩ t) ∈ Φ | maxpar(M) ≤ k'}` is carved
+   development had left out: for every constraint `X ▷? t` of the system the run reaches, if
+   `t ∈ nps(Σ')` then `Xλ' ⊢_{(Φ₁σ')λ'} tλ'`, where `Φ₁ = {(M ▷ t) ∈ Φ | maxpar(M) ≤ k'}` is carved
    out of the frame of the system *before* the step — so it excludes the rule `Context-1` has just
    published. Its proof is two steps, and both have their ingredients here already:
 
@@ -2345,9 +2349,9 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    en laissant le système pré-résolu".
 
    Why §4.4 needs it: `lem:comp_prio`'s proof opens by establishing property **(a)**, "pour tout
-   `M ⊩ t` dans `Φ`, `t` n'est pas une variable", and the justification is exactly `Discard`'s
-   saturation — "s'il existe une règle `M ⊩ x` dans `Φ`, alors l'invariant de stratification
-   implique l'existence d'une contrainte `X ⊩ x` dans `𝒞` telle que `X ⪯ M`; par conséquent la règle
+   `M ▷ t` dans `Φ`, `t` n'est pas une variable", and the justification is exactly `Discard`'s
+   saturation — "s'il existe une règle `M ▷ x` dans `Φ`, alors l'invariant de stratification
+   implique l'existence d'une contrainte `X ▷? x` dans `𝒞` telle que `X ⪯ M`; par conséquent la règle
    `Discard` s'applique; contradiction". Property (a) is what this development carries as the
    hypothesis `hrulesnv`, and it is *not* an invariant of the pre-resolution rules alone: a
    `Context-1` step publishes a rule whose value is the rewrite rule's right-hand side `r`, and
@@ -2367,7 +2371,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    emptiness and **both** readings of the measure at once — `≥_c` and the first component. Three
    pieces went into it:
 
-   * `exists_discard_data`, which is the thesis' property-(a) argument: from a rule `M₀ ⊩ x₀` whose
+   * `exists_discard_data`, which is the thesis' property-(a) argument: from a rule `M₀ ▷ x₀` whose
      value is a bare variable, Proposition 4.19 hands over a constraint with `X ⪯ M₀` and
      well-formedness hands over one *in the prefix*, which is what `Discard`'s positional legality
      needs — and they are the same constraint because a **pre-resolved** system has at most one
@@ -2410,7 +2414,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    system's; the equation the step itself records is deliberately left out.
 
    The reason is sharp, and it is the thing that blocks the naive reading. The equation a `Relate`
-   step records is `X₀ ≐ M₀`, and `XTotStratEqn` asks every variable it does not bind to have its
+   step records is `X₀ ⋈ M₀`, and `XTotStratEqn` asks every variable it does not bind to have its
    constraint's arity *below* the parameters the two sides need — which for `X₀`, the constraint
    variable the step just introduced, is false: `dedLevel X₀` is the largest level in the system and
    `maxpar M₀` is at most that. So `XTotStratEqns` **fails immediately after `Relate`**, and
@@ -2510,8 +2514,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    end, and the `Discard` phase that follows has it again.
 
 72. **Property (a) splits in two here, and the thesis' `Φ` does not.** `lem:comp_prio`'s property
-   (a) — "pour tout `M ⊩ t` dans `Φ`, `t` n'est pas une variable" — is about the whole frame, and
-   the thesis gets it from `Discard`'s saturation because its `Discard` reads `Φ ⊎ {M ⊩ t}`: any
+   (a) — "pour tout `M ▷ t` dans `Φ`, `t` n'est pas une variable" — is about the whole frame, and
+   the thesis gets it from `Discard`'s saturation because its `Discard` reads `Φ ⊎ {M ▷ t}`: any
    element of the frame. In this encoding the frame is two kinds of item — `pub w t`, which both
    *declares the parameter* `w` and publishes `t`, and `know M t`, the rules `Context-1` adds — and
    `XDiscardStep` reads only the second. It has to: removing a `pub` item would remove a parameter
@@ -2570,8 +2574,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
 74. **The thesis' `Φ₀` need not be taken out of the frame by hand: the cut at `k` already does
    it.** `cor:appl_narrowing` restricts the frame to
-   `Φ₁ = {(M ⊩ t) ∈ Φ - Φ₀ | maxpar(M) ≤ k₁}` where `Φ₀` is the rules whose value contains the
-   redex and `k₁ = min {maxpar(M₀) | (M₀ ⊩ t₀') ∈ Φ₀}`, and the exclusion of `Φ₀` is argued
+   `Φ₁ = {(M ▷ t) ∈ Φ - Φ₀ | maxpar(M) ≤ k₁}` where `Φ₀` is the rules whose value contains the
+   redex and `k₁ = min {maxpar(M₀) | (M₀ ▷ t₀') ∈ Φ₀}`, and the exclusion of `Φ₀` is argued
    separately, by `lem:ordering`. It is not needed. Every rule of a system reached by a standard
    derivation is *totally stratified* (Proposition 4.28), `maxar(M₀) < maxpar(M₀)`, so both readings
    of `X ⪯ M₀σ'` give `ar(X) < maxpar(M₀)` — **strictly** — and the rules the derivation of a
@@ -2610,7 +2614,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 76. **The `Context` branch needs no excluded set either, but it does need Proposition 4.28 in its
    excused form inside the phase.** Two things were expected to be hard here and only one is.
 
-   * The rule `Context-1` publishes, `M′ ⊩ rμ`, has to be kept out of the frame. Two mechanisms
+   * The rule `Context-1` publishes, `M′ ▷ rμ`, has to be kept out of the frame. Two mechanisms
      offer themselves and **neither is enough on its own**: the cut at `k` excludes it once the
      rule is totally stratified (finding 74's argument), and `Φ^S` excludes it when it is not,
      being by definition the *totally stratified* rules. But the frame of this development is
@@ -2801,7 +2805,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `exists_xSatBy_context`'s stability clause at `V := xFrameVars(Σ, k)` — the variables of the
    values of the rules of `maxpar ≤ k` — and that clause asks `V` to be **closed** under the rules
    of the system the step *builds*. For `Context-2` that is immediate (`xRule_block₂`: its block
-   derives no rule). For `Context-1` it is false as stated: the block publishes `C[M₁,…,M_m] ⊩ r`,
+   derives no rule). For `Context-1` it is false as stated: the block publishes `C[M₁,…,M_m] ▷ r`,
    whose `maxpar` is at most `ar(X₀) = k` (that is `maxpar_ctx_subst_le`), so the clause does reach
    it, and `r`'s variables are **not** in `xFrameVars(Σ, k)` — §4.1's renaming convention makes the
    rewrite rule's variables fresh for the system.
@@ -2832,8 +2836,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      once from `λ′′′` to `λ′` where the values move.
 
    * **A slip in the second chaining step.** That last step reads: "De même pour toute équation
-     `∀β. N ≐ N′` dans `Ψ` … telle que `(maxpar(∀β. N ≐ N′)λ′) < ar(X₀)`, on a
-     `(∀β. N ≐ N′)λ′ = (∀β. N ≐ N′)λ′′`. Ainsi … `Rfun*(λ′′,Φ₁,Ψ,t) = ∅` implique
+     `∀β. N ⋈ N′` dans `Ψ` … telle que `(maxpar(∀β. N ⋈ N′)λ′) < ar(X₀)`, on a
+     `(∀β. N ⋈ N′)λ′ = (∀β. N ⋈ N′)λ′′`. Ainsi … `Rfun*(λ′′,Φ₁,Ψ,t) = ∅` implique
      `Rfun*(λ′,Φ₁,Ψ,t) = ∅`". The inequality is **strict where the use needs it non-strict**:
      `Φ₁` is cut at `maxpar(M) ≤ ar(X₀)`, so a quadruple's two recipes satisfy
      `maxpar(Mᵢλ) ≤ ar(X₀)`, and `Rfun*`'s own side condition admits a family `Ψ₀` with
@@ -2889,7 +2893,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    and `exists_phase_of_context₂` is the invariant at the system the step produces, and
    `XPhaseOkBut.context₂` asks for its eighth field:
    `avoids : ∀ (eqn Zs A B) ∈ Δ, SoAvoids rc' Zs` — no assignment touches an equation's binders,
-   which is how this encoding says "the `Z_j` of `∀Z₁,…,Z_q. M ≐ M'` are bound".
+   which is how this encoding says "the `Z_j` of `∀Z₁,…,Z_q. M ⋈ M'` are bound".
 
    The equation a `Context` step records has `Zs = d.binders Ys`, the fresh variables standing at
    the decomposition's `z_1,…,z_q` holes, and `exists_context_step` **does** assign them: the
@@ -2921,7 +2925,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      `Term.var (Ys q)`. The instantiated recipe is the *same term* — that is precisely what
      `rc₁ (Ys q) = ((cf q).subst rcp).subst rc` says — so the derivation of the reduct and the
      measure argument are untouched. What needs checking is the recorded equation: `hEqv` licenses
-     the recipe move through `M ≐ M'`, and if the offered recipe is no longer `M'` itself, the
+     the recipe move through `M ⋈ M'`, and if the offered recipe is no longer `M'` itself, the
      equation that identifies the two readings has to be re-chosen. Note `Context-1` already does
      this at its own `d.zs` holes, where `rcp'` gives them closed public recipes (`hzpub`), so the
      machinery for it exists.
@@ -3075,7 +3079,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    * `XRulesFresh` — a rewrite rule may be taken with its variables fresh for the system;
    * **the separation of the kinds** (finding 53), which is new to this list and is the sharpest of
      the three, because it is *false* of the embedding rather than merely unprovable:
-     `ofItem (.ded x) = XItem.ded x (fun _ => .var x)` writes chapter 3's constraint `X ⊩ x` with a
+     `ofItem (.ded x) = XItem.ded x (fun _ => .var x)` writes chapter 3's constraint `X ▷? x` with a
      single name, so `x` is both a variable of its own constraint's value and the variable that
      constraint introduces — and `XPhaseOkBut.sep` says no value mentions a variable the system
      introduces. `Marking.lean`'s `VKind.both` is the encoding's own name for that case.
@@ -3123,8 +3127,8 @@ survives. Below is what the reading of §4.3–§4.5 says, block by block.
 
 ### 1. Stratification (§4.3): Definition 4.6, Lemma 4.17, Propositions 4.19, Lemma 4.20
 
-The invariant (Proposition 4.19) is: for every rule `M ⊩ t` of `Φ`, `M` is not a variable and every
-`x ∈ var(t)` is covered by a constraint `X ⊩ t'` of `𝒞` with **`X ⪯ M`** — that is, `X ∈ var(M)` or
+The invariant (Proposition 4.19) is: for every rule `M ▷ t` of `Φ`, `M` is not a variable and every
+`x ∈ var(t)` is covered by a constraint `X ▷? t'` of `𝒞` with **`X ⪯ M`** — that is, `X ∈ var(M)` or
 `ar(X) < maxpar(M)`. Its two uses are Lemma 4.20 (the first-order problem is in DAG-solved form, so
 a solution is determined by its second-order part) and the inductions of §4.4–§4.5.
 
@@ -3165,11 +3169,11 @@ estimates. Two things to do before starting:
   at any position", and `k = k₀` is "insert at the end".
 
   **That remark is false as stated, and `Procedure/Examples.lean` now says so.** Learning a value
-  early in the trace is not the same as learning it at the end: a constraint `Y ⊩ y` with `ar(Y) = k`
+  early in the trace is not the same as learning it at the end: a constraint `Y ▷? y` with `ar(Y) = k`
   says `y` is deducible *from the first `k` messages*, and one with `ar(Y) = k₀` says only that it is
   deducible from the whole frame. `satisfiable_not_perm_invariant` exhibits two systems that are
   permutations of one another — the same three items, one `ded` and two `pub` — of which the one
-  asking `X ⊩ #(n¹,n²)` after both names are published is satisfiable and the one asking it while
+  asking `X ▷? #(n¹,n²)` after both names are published is satisfiable and the one asking it while
   only `n¹` is out is not. Satisfiability is therefore not a property of the *set* of items, and no
   arity "subsumes" another: the solution sets are ordered, `k = k₀` being the weakest demand, but
   they are not equal — and the witness needs no equational theory (`E = R = ∅`), the mechanism being
