@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~50,300 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~50,600 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3460,9 +3460,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    conditions at all (`parLevel_xDropNorm`, `dedLevel_xDropNorm`), which is what lets `𝒩` carry
    slack without disturbing arity.
 
-   What is left is `prop:syst_equiv_sub` (1)–(6) over it: (4) and (5) — resolvedness and solutions
-   transported backwards — are what `lem:comp_std` consumes as its `hsub`, and (6) is `XReplays`,
-   the ten per-rule replays.
+   **And two of `prop:syst_equiv_sub`'s clauses are proved over it.** (1)'s pre-resolved half
+   (`XSubsumes.preResolved`) goes through `xPreResolved_iff_pairwise` — the idiom that file provides
+   exactly so that transfers are short: the two halves are the two readings a renaming transports,
+   whether a constraint asks for a variable (`XItem.varRhs_ren`, where injectivity is what gives
+   the converse — a renamed value is a variable only if the value was, and its components agree
+   only because `ρ` conflates nothing) and which variables it covers (`XItem.covered_ren`), and the
+   normality conditions `𝒩` carries slack at are harmless because they cover nothing. And (4)
+   (`XSubsumes.resolved`) adds the three remaining clauses of Definition 4.4: the equality
+   constraints and the disequalities transport because the four components agree, and the normality
+   conditions carry the slack **the right way** — `Σ`'s are among `Σ'`'s, so `Σ` has fewer
+   conditions to meet, which is exactly why the thesis' `𝒩ρ ⊆ 𝒩'` points as it does.
+
+   What is left is (5), every solution of `Σ'` being one of `Σ` — the semantics under a renaming,
+   which is the substantial one, since `XSatBy` is where the whole invariant lives — and (6),
+   `XReplays`, the ten per-rule replays. Together they are what `lem:comp_std` consumes as its
+   `hsub` and `hlift`, after which the stopping condition is a theorem at the concrete order.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
    is not.** §4.5's measure has `qadd(Σ) = card(Qadd(Σ))` for its sixth component, `Qadd(Σ)` being
