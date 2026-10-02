@@ -81,6 +81,50 @@ theorem ctxsOver_finite {τ : S.Srt} (l : Term S α τ) : (ctxsOver l).Finite :=
 
 end Ctxs
 
+/-! ## Filling a term's holes from a finite set -/
+
+section Fills
+
+variable {β : S.Srt → Type}
+
+/-- **The instances of `t` whose values at the holes come from `C`.** Read at `β = Hole S α` this is
+"the recipes `D[M₁,…,Mₙ]` with each `Mᵢ` drawn from `C`", which is how `Qadd`'s clauses build the
+recipe for a rule's left-hand side; read at `β = α` it is "the instances `rμ` with `μ` drawn from
+`C`", which is how they reach its right-hand side. Both are needed, and both are finite as soon as
+`C` is — which is the combinatorial content of the thesis' bound on `Qadd(Σ)`. -/
+def substsFrom {τ : S.Srt} (t : Term S β τ) (C : Set ((υ : S.Srt) × Term S α υ)) :
+    Set (Term S α τ) :=
+  {u | ∃ σ : Subst S β α,
+    (∀ q : Sigma β, HoleIn q t → (⟨q.1, σ q.1 q.2⟩ : (υ : S.Srt) × Term S α υ) ∈ C) ∧
+    u = t.subst σ}
+
+/-- **And there are finitely many of them**: at a hole the instance is one of `C`'s own terms, and
+at an application it is the symbol applied to instances of the arguments. -/
+theorem substsFrom_finite {C : Set ((υ : S.Srt) × Term S α υ)} (hC : C.Finite) :
+    ∀ {τ : S.Srt} (t : Term S β τ), (substsFrom (α := α) t C).Finite := by
+  intro τ t
+  induction t with
+  | @var τ' x =>
+    have hfin : {u : Term S α τ' | (⟨τ', u⟩ : (υ : S.Srt) × Term S α υ) ∈ C}.Finite := by
+      refine Set.Finite.of_finite_image (f := fun u : Term S α τ' =>
+        (⟨τ', u⟩ : (υ : S.Srt) × Term S α υ)) (hC.subset ?_) ?_
+      · rintro q ⟨u, hu, rfl⟩
+        exact hu
+      · intro u _ u' _ h
+        simpa only [Sigma.mk.injEq, heq_eq_eq, true_and] using h
+    refine hfin.subset ?_
+    rintro u ⟨σ, hσ, rfl⟩
+    exact hσ ⟨τ', x⟩ ((holeIn_var x).mpr rfl)
+  | @app τ' f hf ts ih =>
+    refine Set.Finite.subset (Set.Finite.image (fun us => Term.app f hf us)
+      (Set.Finite.pi fun i => ih i)) ?_
+    rintro u ⟨σ, hσ, rfl⟩
+    refine ⟨fun i => (ts i).subst σ, fun i _ => ⟨σ, fun q hq => hσ q ?_, rfl⟩, ?_⟩
+    · exact (holeIn_app f hf ts).mpr ⟨i, hq⟩
+    · rw [Term.subst_app]
+
+end Fills
+
 /-! ## The lists a decomposition carries -/
 
 section Lists
