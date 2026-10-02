@@ -1130,12 +1130,15 @@ theorem xFactsBelow_subset_substs {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α
   refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
   exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
 
-/-- **The inclusion with the excused recipe kept inside the frame** (finding 76), which is the
-form the phase a `Context-1` step opens needs and which supersedes the arity side condition
-`hexc` above: a fact of the new system below the cut and **away from** the image of the excused
-recipe has a preimage below the cut and away from the excused recipe itself, and that preimage
-`XTotStratBut Γ e` stratifies. No arity condition is left — the exclusion does the work the
-condition was there for, and at `e = none` this is the plain inclusion. -/
+/-- **The inclusion with the excused recipe kept inside the frame** (finding 76). `Φ^S` is by
+definition the *totally stratified* rules, so a rule Proposition 4.28 excuses is not in the old
+system's frame at all; and because this development **reconstructs** the frame from the system
+where the thesis takes the image of a fixed subset of `Φ`, the rule the new system offers in its
+place has to be kept out — not out of the *cut* by an arity side condition, but out of the
+**frame**. Then the inclusion is immediate: a fact of the new system below the cut and away from
+the image of the excused recipe has a preimage below the cut and away from the excused recipe
+itself, and that preimage `XTotStratBut Γ e` stratifies. At `e = none` nothing is excused and this
+is the plain inclusion. -/
 theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
     {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
     (hwf : XSysWF Γ) (hstrat : XTotStratBut Γ e)
@@ -1239,7 +1242,7 @@ theorem xFactsStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     simp [XItem.fact]
 
 /-- **The same for a rule that substitutes and inserts**, on the cut and with one rule excused:
-this is `xFactsStrat_subset_substs` read through `xFactsBelow_subset_of_totStratBut`. -/
+this is `xFactsStrat_subset_substs` read through `xFactsAway_subset_of_totStratBut`. -/
 theorem xFactsAway_subset_substs_but [Kinds S] {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
     {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)} (hwf : XSysWF Γ)
     (hstrat : XTotStratBut Γ e) (hlev : XLevelsOk Γ (xSubstFo μ (xSubstSo ρ Δ) ++ E))
@@ -1269,8 +1272,7 @@ theorem xFactsAway_coalesce_but [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α ι} 
     (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
       ρ p.1 p.2 = Term.var p.2)
     (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)),
-      ρ p.1 p.2 = Term.var p.2)
-    :
+      ρ p.1 p.2 = Term.var p.2) :
     xFactsAway
         (xSubstSo ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) k
         (eSubst ρ e)
@@ -1308,8 +1310,7 @@ theorem xFactsAway_imitate_but [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S
     (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
       ρ p.1 p.2 = Term.var p.2)
     (hpars : ∀ p ∈ xPars (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
-      XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2)
-    :
+      XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2) :
     xFactsAway (xSubstSo ρ (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X M :: Γ₂)) k (eSubst ρ e)
       ⊆ xFactsSubst₂ ρ Term.idSubst
@@ -1342,8 +1343,7 @@ theorem xFactsAway_project_but [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S
       (xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ))
     (hparsΓ : ∀ p ∈ xPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
       ρ p.1 p.2 = Term.var p.2)
-    (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2)
-    :
+    (hpars : ∀ p ∈ xPars (Γ₁ ++ XItem.solSo X M :: Γ₂), ρ p.1 p.2 = Term.var p.2) :
     xFactsAway (xSubstFo μ (xSubstSo ρ (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) k
         (eSubst ρ e)
       ⊆ xFactsSubst₂ ρ μ
