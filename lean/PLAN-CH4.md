@@ -628,37 +628,44 @@ can be stated in the thesis' own terms:
   depends on no axioms at all** — it is an instance rather than an argument, where `>_c`'s
   well-foundedness took `wellFounded_belowLt → wellFounded_multiLt → wellFounded_measLt`.
 
-  What is left of the measure is the finiteness of `Qadd(Σ)`'s two `Context` clauses, and **its
-  ingredients are now all in place** (`Procedure/DecompFinite.lean`, plus two lemmas in
-  `Procedure/TermMeasure.lean`):
+  **And `Qadd(Σ)` is finite**, which is the thesis' own lemma (procedure.tex:6207–6234) and what
+  makes `qadd(Σ)` a number — so §4.5's measure is complete. Four things went into it, two of them
+  facts the thesis asserts in passing and §4.1 to §4.4 never needed:
 
-  * **a rule has finitely many decompositions** (`decomp_univ_finite`, `Decomp.finite`), which the
-    thesis asserts in passing — "le nombre de décompositions de règles dans `𝓡` est fini"
-    (procedure.tex:1700–1704) — and which nothing in §4.1 to §4.4 needed. The content is
-    `ctxsOver_finite`: a decomposition's context is a term over *holes that are the terms they stand
-    for* (finding 16), tied to `l` by nothing but "reading every hole as its term gives `l` back", so
-    the induction on `l` is immediate and the bound is `2^|pos(l)|`. The three lists then add
-    nothing: `mem_pars` makes their concatenation range over the holes of the context and `nodup`
-    keeps it repetition-free, so only the order is free, and a repetition-free list over a given one
-    is a permutation of one of its sublists (`finite_nodup_subset`). Everything else the structure
-    carries is a proposition, so the data determines it;
+  * **a rule has finitely many decompositions** (`Procedure/DecompFinite.lean`,
+    `decomp_univ_finite`): "le nombre de décompositions de règles dans `𝓡` est fini"
+    (procedure.tex:1700–1704). The content is `ctxsOver_finite`, and finding 16 is what makes it
+    three lines: a decomposition's context is a term over *holes that are the terms they stand
+    for*, tied to `l` by nothing but "reading every hole as its term gives `l` back", so the
+    induction on `l` is immediate and the bound is `2^|pos(l)|`. The three lists add nothing —
+    `mem_pars` makes their concatenation range over the holes and `nodup` keeps it repetition-free,
+    so only the order is free, and a repetition-free list over a given one is a permutation of one
+    of its sublists (`finite_nodup_subset`). Everything else the structure carries is a
+    proposition, so the data determines it;
   * **filling a term's holes from a finite set gives finitely many instances**
-    (`substsFrom_finite`), which serves twice over: read at the holes it is "the recipes
-    `D[M₁,…,Mₙ]` with each `Mᵢ` drawn from a finite set", and read at the variables it is "the
-    instances `rμ` with `μ` drawn from one";
-  * **substituting carries the subterms along** (`mem_subterms_subst_of_mem_varFinset`) — the other
-    inclusion from `Bounds.subterms_subst`, and the one the bound needs: the value `μ` puts at a
-    variable of `lᵢ` is a subterm of `lᵢμ`, which the clause has made the value of a rule of `Φ`,
-    so it lies in `st(Σ)`;
-  * **and finitely many recipes derive finitely many values** (`finite_recipes_of_vals`), which is
-    the thesis' `(card(Φ) + card(𝒞) + 1)^{|t|}` read over a set of values rather than one.
+    (`substsFrom_finite`), stated over an arbitrary variable type so that it serves twice: at the
+    holes it counts the recipes `D[M₁,…,Mₙ]`, at the variables the instances `rμ`;
+  * **substituting carries the subterms along** (`mem_subterms_subst_of_mem_varFinset`) — the
+    inclusion `Bounds.subterms_subst` does *not* give, and the one the bound needs: the value `μ`
+    puts at a variable of `lᵢ` is a subterm of `lᵢμ`, which the clause has made the value of a rule
+    of `Φ`, so it lands in `st(Σ)`;
+  * **and `var(l) ⊆ var(l̄) ∪ {z̄}`** for a decomposition
+    (`Decomp.varFinset_subset_lsVars_union_zsVars`): the `yⱼ` contribute nothing of their own,
+    being variables of the `lᵢ` already. With `var(r) ⊆ var(l)` from the subterm property, that is
+    what puts `rμ` in a finite set — `μ` carrying `var(l̄)` into `st(Σ)` and being the identity on
+    the `z̄`.
 
-  What the assembly still wants is one structural fact about a decomposition: that
-  `var(l) ⊆ var(l̄) ∪ {z̄}`, so that `μ` — the identity on the `z̄` — carries `var(r)` into
-  `st(Σ)` together with the `z̄` themselves. Clause (c) has it already in the form it needs
-  (`Decomp.varFinset_subset_lsVars`, whose hypothesis is exactly clause (c)'s `r ∈ sst(l̄) ∪ 𝓡^∅`);
-  clause (b), which asks only that `N` derive `rμ`, needs the version through `var(l)`. After that,
-  `lem:term_princ`.
+  Clause (c) needed the same decision as the binders, for the same reason: the thesis writes
+  `N = M{Zₖ ↦ c_{sort(Zₖ)}}` with one closed public constant `c_τ` **fixed** per sort, and a sort
+  has in general infinitely many closed public terms, so read existentially the clause is infinite.
+  The constants are therefore a parameter `C` beside `Z`, which also makes `N` a *function* of `M`
+  and clause (c) the easy one. §4.4 already carries the family's existence as `hconst`.
+
+  What is left of §4.5 is `lem:term_princ` itself (procedure.tex:6873–6894) and the induction over
+  it: along a priority-respecting derivation with the stopping condition, from one system saturated
+  for the priority rules to the next, `Σ >_t Σ'`. That is a per-rule analysis like §4.4's, and it
+  is where the concrete subsumption order finding 85 discusses finally has to be built, the
+  stopping condition being one of its hypotheses.
 * **Stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
@@ -3487,6 +3494,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Qadd(Σ)`, so it cannot make the component too small — but a larger set is one more thing to
    re-check when `lem:term_princ`'s `qadd(Σ₂) ≤ qadd(Σ)` is proved, and the file says so where the
    definition is.
+
+   **And the same decision had to be taken a second time, for clause (c)'s constants.** The thesis
+   writes `N = M{Zₖ ↦ c_{sort(Zₖ)}}`, where `c_τ` is "the" closed public constant of sort `τ` — one
+   per sort, fixed. A sort has in general infinitely many closed public terms, so read
+   existentially that clause is infinite for exactly the reason the binders were. The constants are
+   therefore a parameter `C` beside `Z`, which is faithful (§4.4 already carries the family's
+   existence as `hconst`) and has a side benefit: `N` becomes a *function* of `M`, so clause (c) is
+   the easy one of the three. **With that, `Qadd(Σ)` is finite** (`xQaddSet_finite`) and the
+   measure's sixth component is a number.
 
 ## Plan for the rest, and what the encoding should let us cut
 
