@@ -186,9 +186,7 @@ theorem xUnsolvedFo_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
       Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ) ⊆ xValVars Γ := by
     intro p hp
     rcases hp with hp | hp
-    · rcases hrule with ⟨w, -, hit⟩ | hit
-      · exact Set.mem_biUnion hit hp
-      · exact Set.mem_biUnion hit hp
+    · exact Set.mem_biUnion hrule hp
     · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp
   have hΔsub : xValVars Δ ⊆ xValVars Γ := by
     rw [hΔdef, xValVars_substSo]
@@ -262,9 +260,7 @@ theorem xUnsolvedFo_project_lt {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
         ⊆ xValVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
     intro p hp
     rcases hp with hp | hp
-    · rcases hrule with ⟨w, -, hit⟩ | hit
-      · exact Set.mem_biUnion hit hp
-      · exact Set.mem_biUnion hit hp
+    · exact Set.mem_biUnion hrule hp
     · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp
   obtain ⟨p₀, hp₀⟩ := List.exists_mem_of_ne_nil xs hne
   have hp₀old : p₀ ∈ xUnsolvedFo (Γ₁ ++

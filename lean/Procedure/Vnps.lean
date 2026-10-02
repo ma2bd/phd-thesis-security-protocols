@@ -1323,23 +1323,14 @@ theorem exists_xPrecOf_xVnps_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ
       · exact Or.inl rfl
       · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
     · rw [← hunif]
-      rcases hrule with ⟨w, rfl, hit⟩ | hit
-      · refine xDed_of_pub (List.mem_append_left _ (List.mem_map.mpr
-          ⟨XItem.substSo (oneSubst X (Term.var w)) (XItem.pub w t),
-            List.mem_map.mpr ⟨XItem.pub w t, ?_, rfl⟩, rfl⟩))
-        rcases List.mem_append.mp hit with h1 | h1
-        · exact List.mem_append_left _ h1
-        rcases List.mem_cons.mp h1 with h2 | h2
-        · exact absurd h2 (by simp)
-        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
-      · refine xDed_of_know (List.mem_append_left _ (List.mem_map.mpr
-          ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr
-            ⟨XItem.know M t, ?_, rfl⟩, by simp [XItem.substSo, XItem.substFo, hMfix]⟩))
-        rcases List.mem_append.mp hit with h1 | h1
-        · exact List.mem_append_left _ h1
-        rcases List.mem_cons.mp h1 with h2 | h2
-        · exact absurd h2 (by simp)
-        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+      refine xDed_of_know (List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr
+          ⟨XItem.know M t, ?_, rfl⟩, by simp [XItem.substSo, XItem.substFo, hMfix]⟩))
+      rcases List.mem_append.mp hrule with h1 | h1
+      · exact List.mem_append_left _ h1
+      rcases List.mem_cons.mp h1 with h2 | h2
+      · exact absurd h2 (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
     · intro Zs υ N₁ N₂ hmem
       rcases List.mem_append.mp hmem with hj | hj
       · obtain ⟨M₀, N₀, hj', rfl, rfl⟩ := mem_eqn_of_mem_xSubstSo (mem_eqn_of_mem_xSubstFo hj)
