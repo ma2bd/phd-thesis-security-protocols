@@ -402,6 +402,21 @@ section Qadd
 
 variable [Kinds S]
 
+/-- **The recipes deriving one of finitely many values are finitely many.** The thesis' own count
+is `(card(Φ) + card(𝒞) + 1)^{|t|}` for one value `t` (procedure.tex:6210–6215); read over a finite
+set of values it is what bounds the recipes `Qadd`'s clauses put at the holes of a decomposition —
+the value at a hole being a subterm of the value of a rule of `Φ`. -/
+theorem finite_recipes_of_vals [Subsingleton ι] (i₀ : ι) {F : Set (XFact S α ι)} (hF : F.Finite)
+    {V : Set ((υ : S.Srt) × Term S α υ)} (hV : V.Finite) :
+    {p : (υ : S.Srt) × Term S α υ | ∃ v : Val S α ι p.1,
+        XDed F p.2 v ∧ (⟨p.1, v i₀⟩ : (υ : S.Srt) × Term S α υ) ∈ V}.Finite := by
+  refine Set.Finite.subset (Set.Finite.biUnion hV fun q _ =>
+    Set.Finite.image (fun p : Term S α q.1 × Val S α ι q.1 =>
+      (⟨q.1, p.1⟩ : (υ : S.Srt) × Term S α υ))
+      (finite_xDed_eq (lv := dsubstVars S α ι) hF i₀ q.2)) ?_
+  rintro p ⟨v, hded, hmem⟩
+  exact Set.mem_biUnion hmem ⟨(p.2, v), ⟨hded, by rw [Val.isubst_dsubstVars]⟩, rfl⟩
+
 /-- **Clause (a) of `Qadd(Σ)`** (procedure.tex:6163–6165), the equation a `Discard` step records:
 `M ⋈ N` where some rule `M ▷ t` of `Φ` has a value that `N` already derives from `Φ, 𝒞`. The clause
 binds no variable, which is why it is the one of the three that this encoding states as it stands —

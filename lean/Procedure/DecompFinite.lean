@@ -81,6 +81,43 @@ theorem ctxsOver_finite {τ : S.Srt} (l : Term S α τ) : (ctxsOver l).Finite :=
 
 end Ctxs
 
+/-! ## Substituting carries the subterms along -/
+
+section Subterms
+
+/-- **A subterm substituted is a subterm of the substituted term.** `Bounds.subterms_subst` is the
+other inclusion — where a subterm of `tσ` can come from; this is the one `Qadd`'s bound needs: the
+value `σ` puts at a variable of `lᵢ` is a subterm of `lᵢσ`, which the clause has made the value of a
+rule of `Φ`. -/
+theorem mem_subterms_subst_of_mem (σ : Subst S α α) :
+    ∀ {τ : S.Srt} {t : Term S α τ} {q : (υ : S.Srt) × Term S α υ}, q ∈ t.subterms →
+      (⟨q.1, q.2.subst σ⟩ : (υ : S.Srt) × Term S α υ) ∈ (t.subst σ).subterms := by
+  intro τ t
+  induction t with
+  | var x =>
+    intro q hq
+    rw [Term.subterms_var, Set.mem_singleton_iff] at hq
+    subst hq
+    exact Term.self_mem_subterms _
+  | app f hf ts ih =>
+    intro q hq
+    rw [Term.subterms_app] at hq
+    rcases hq with hq | hq
+    · subst hq
+      rw [Term.subst_app]
+      exact Term.self_mem_subterms _
+    · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hq
+      rw [Term.subst_app, Term.subterms_app]
+      exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, ih i hi⟩)
+
+/-- **And so is the value put at one of a term's variables.** -/
+theorem mem_subterms_subst_of_mem_varFinset [DecidableEq (Sigma α)] (σ : Subst S α α)
+    {τ υ : S.Srt} {t : Term S α τ} {y : α υ} (hy : (⟨υ, y⟩ : Sigma α) ∈ t.varFinset) :
+    (⟨υ, σ υ y⟩ : (ν : S.Srt) × Term S α ν) ∈ (t.subst σ).subterms :=
+  mem_subterms_subst_of_mem σ (Term.var_mem_subterms hy)
+
+end Subterms
+
 /-! ## Filling a term's holes from a finite set -/
 
 section Fills
