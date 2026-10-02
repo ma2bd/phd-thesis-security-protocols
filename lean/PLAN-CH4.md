@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-seven files, ~48,600 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-seven files, ~49,000 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -611,17 +611,17 @@ can be stated in the thesis' own terms:
   contribute nothing on their own. This one turned out *not* to need the decision finding 85 flags
   — that decision is about the subsumption order's arity-preserving renamings, not about `ar`.
 
-  What is left is the **sixth**, `qadd(Σ)`, the *directly addable* equations (procedure.tex:6159–6237):
-  three clauses, one per rule that records an equation. Clause (a), `Discard`'s, is immediate —
-  `∃ t, (M ▷ t) ∈ Φ ∧ N ▷_{Φ,𝒞} t`. Clauses (b) and (c) are `Context-2`'s and `Context-1`'s, and
-  they are the work: each asks for a proper decomposition of a rule of `R`, a substitution `μ` with
-  `supp(μ) ⊆ var(l) − {z̄}` and `var({l̄, ȳ}μ) ⊆ var(Σ)`, fresh `Z̄` of arity `k₀`, and the recipe
-  `M = D[M₁,…,Mₙ,N₁,…,N_p,Z₁…Z_q]` with `Mᵢ ▷ lᵢμ ∈ Φ` and `Nⱼ ▷_{Φ,𝒞} yⱼμ`. All the pieces are in
-  hand (`Decomp`, `Decomp.Proper`, `XRule`, `XDed`), but the conditions are a deliberate syntactic
-  **over-approximation** of what the `Context` rules actually require — chosen so that `Qadd(Σ)` is
-  finite — so they cannot be read off `XMainStep.context₁/₂`, whose twenty-five hypotheses carry
-  legality, coverage and freshness the definition does not ask for. Writing them out is the next
-  unit, and the thesis' finiteness lemma for `Qadd(Σ)` comes with it.
+  The **sixth**, `qadd(Σ)`, is the one that is not finished, and it stopped on something worth
+  deciding rather than guessing. `Qadd(Σ)` is the *directly addable* equations
+  (procedure.tex:6159–6237): three clauses, one per rule that records an equation. Clause (a),
+  `Discard`'s, is **done** (`xQaddDiscardSet`), with its finiteness — the rule `M ▷ t` is one of
+  the system's own facts and the recipes deriving a given value are finitely many, which is the
+  thesis' own counting argument and is `finite_xDed_eq` from §4.4. Clauses (b) and (c) are
+  `Context-2`'s and `Context-1`'s, equations `∀Z₁,…,Z_q. M ⋈ N` over fresh second-order variables,
+  and read literally in this encoding `Qadd(Σ)` is **infinite** — see finding 86. The thesis fixes
+  a finite set `𝒴` of second-order variables, this encoding has an infinite supply per sort because
+  freshness runs on it, and so the binders can be chosen in infinitely many ways. Only the binders
+  break; the recipe count is untouched. Finding 86 sets out the three ways out and what each costs.
 * **Stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
@@ -3398,6 +3398,49 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    condition is a hypothesis of `lem:term_princ` and a conclusion of `lem:comp_std`, the trade is
    real in both directions, and it should be settled with §4.5's cases in hand rather than before
    them. `lem:comp_std` is already proved for either.
+
+86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
+   is not.** §4.5's measure has `qadd(Σ) = card(Qadd(Σ))` for its sixth component, `Qadd(Σ)` being
+   the equations *directly addable* to `Σ` (procedure.tex:6159–6237) — three clauses, one for each
+   rule that records an equation. Clause (a), `Discard`'s, binds no variable and is done
+   (`xQaddDiscardSet`, with its finiteness: the rule `M ▷ t` is one of the system's own facts and
+   the recipes deriving a given value are finitely many). Clauses (b) and (c) are `Context-2`'s and
+   `Context-1`'s, and each is an equation `∀Z₁,…,Z_q. M ⋈ N` over **fresh** second-order variables
+   `Z̄` "deux à deux distinctes, d'arité `k₀`".
+
+   Read literally in this encoding, `Qadd(Σ)` is **infinite**, and `qadd(Σ)` is therefore not a
+   number. The thesis fixes once and for all the parameters `w₁,…,w_{k₀}` and a **finite** set
+   `𝒴 ⊆ 𝒳` of second-order variables with `maxar(𝒴) ≤ k₀` (procedure.tex:66–76), reserving
+   `M, N, …` for second-order terms over them; that is what bounds the choices of `Z̄`. This
+   encoding has one supply of variables per sort and it is infinite (`[∀ τ, Infinite (α τ)]`),
+   because that is what every freshness argument of §4.3 and §4.4 draws on — so there are
+   infinitely many choices of `Z̄`, each giving a different `XItem.eqn`, the item carrying its
+   binders by name.
+
+   Worth being precise about what does *not* break: the counting argument for the **recipes** is
+   untouched. The thesis bounds `{N | N ▷_{Φ,𝒞} t}` by `(card(Φ) + card(𝒞) + 1)^{|t|}`, and that is
+   exactly `finite_xDed_eq`'s content — already proved for §4.4's third component (finding 45) —
+   which does not care how many variables there are, a derivation being built from the facts and
+   the public symbols. It is the **binders** alone.
+
+   Three ways out, of different cost, and this is a decision rather than a mechanical step:
+
+   * read `Qadd(Σ)` **modulo renaming of the binders**, which is what `∀Z̄. M ⋈ N` means anyway.
+     The faithful reading. It wants an α-equivalence on equation items, and `Ψ` is compared
+     syntactically elsewhere in the development, so the cost is in the places that already read
+     equations.
+   * **canonicalise** the binders — make `Z̄` a function of the decomposition rather than an
+     existential. Cheap, and the freshness machinery for it is in hand (`exists_fresh_ren`), but it
+     defines a *smaller* set than the thesis', so `lem:term_princ`'s `qadd(Σ₂) ≤ qadd(Σ)` has to be
+     rechecked against it rather than transported.
+   * give the encoding a **finite second-order supply**, as the thesis has. Faithful, and a large
+     change: `Infinite (α τ)` is what freshness runs on throughout §4.3 and §4.4, and the one kind
+     of variable means the supply cannot be made finite for the second-order variables alone
+     without splitting the kinds — which is the parameters-and-kinds experiment finding 53 names.
+
+   My own reading is that the first is right and the third is what the thesis would do if it were
+   being formalised from scratch; the second is the one to take if §4.5 is wanted quickly. Nothing
+   else in the measure is affected — the other six components are built.
 
 ## Plan for the rest, and what the encoding should let us cut
 
