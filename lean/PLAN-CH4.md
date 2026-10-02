@@ -3474,7 +3474,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    What is left is (5), every solution of `Σ'` being one of `Σ` — the semantics under a renaming,
    which is the substantial one, since `XSatBy` is where the whole invariant lives — and (6),
-   `XReplays`, the ten per-rule replays. Together they are what `lem:comp_std` consumes as its
+   `XReplays`, the ten per-rule replays.
+
+   The device for (5) is in place: **invertible** renamings (`RenInv`, the thesis' "renommage
+   inversible") and `xRen_xRen`, which undoes one. It is what spares the semantic transport from
+   being proved twice. `XItemOk` reads the assignments at an item's *binder* — `rc _ X` at a
+   constraint, `lv _ x` at a record — so transporting a solution of `Γ` to one of `xRen ρ Γ` means
+   re-indexing them through `ρ`, which needs `ρ⁻¹` to define at all; with an inverse in hand the
+   backward direction (5) asks for is the forward one applied at `σ`, since
+   `xRen σ (xRen ρ Γ) = Γ`. Invertibility is not a restriction: the thesis asks it only on
+   `var*(Σ)`, a finite set, and an injection on a finite subset of an infinite one extends to a
+   bijection. Together they are what `lem:comp_std` consumes as its
    `hsub` and `hlift`, after which the stopping condition is a theorem at the concrete order.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
