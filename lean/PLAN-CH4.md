@@ -2681,12 +2681,33 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    argument disappears, a fact away from `eρ` having a preimage away from `e` by `Option.map`
    alone.
 
-   What is left of this half is the **threading**, which is mechanical and wide rather than
-   deep: `xFactsBelow_subset_substs_but` and its three per-rule instances
-   (`_coalesce_but`/`_imitate_but`/`_project_but`) have to be restated at `xFactsAway`, the three
-   `comp_*` lemmas' `Rfun*` conclusions follow, and then `XPreData` gains `exc` beside `Ψ` —
-   existentially quantified by `XPreRun`, with `empty` read at `xFactsAway Γ k exc` and `tot`
-   moved in from `XPhaseOkBut` as `XTotStratBut Γ exc` (finding 76's second bullet).
+   **The threading is done and `hexc` is gone from the development.**
+   `xFactsAway_subset_substs_but` and its three per-rule instances
+   (`xFactsAway_coalesce_but`/`_imitate_but`/`_project_but`) are stated at the away-frame, and the
+   three `comp_*` lemmas now deliver their `Rfun*` inclusion **unconditionally** —
+   `∀ k υ u, rStar Δ … (xFactsAway Δ k (eSubst ρ e)) … ⊆ … rStar Γ … (xFactsAway Γ k e) …` — in
+   place of the arity-conditioned form. The three discharged branches read it at `e = none`, where
+   `eSubst ρ none = none` and the away-frame is the cut by definition, so their call sites simply
+   lost an argument. What stands unchanged is that `MeasLe` and `rFun ≤` are available only at
+   `e = none` (finding 67).
+
+   What is left is one structural step and one with content in it.
+
+   * **`XPreData` gains `exc` beside `Ψ`**, existentially quantified by `XPreRun`, with `empty`
+     read at `xFactsAway Γ k exc` and each step carrying `exc` to `eSubst ρ exc`. The three
+     branches instantiate `exc := none`. Because `MeasLe` and `rFun ≤` are unavailable at
+     `exc ≠ none`, the dispatch's and the run's measure conclusions have to become conditional on
+     `exc = none`, which is what makes the `Context-1` phase spend its first component only.
+   * **The dispatch has to read the restricted derivation** (finding 77's last paragraph). This is
+     the step with content, and it is what blocks `Context-1` rather than any of the above:
+     `exists_pre_step_of_app` reads a constraint's derivation over the *whole* frame
+     (`exists_xDed_restricted`, which asks `XTotStratSys Γ`), and in the middle of a `Context-1`
+     phase only `XTotStratBut Γ exc` holds. The replacement is `exists_xDed_restricted_ne` —
+     already stated at `xFactsAway Λ k (some ⟨τ₀, M₀⟩)`, which is independent confirmation that
+     the away-frame is the right notion — with `exists_imitate_data` and `exists_project_data`
+     read at the sub-recipes of *that* derivation. Only once the dispatch takes the restricted
+     derivation can `tot` move out of `XPhaseOkBut` into `XPreData`, which is finding 76's second
+     bullet.
 
    What is **not** done, and is the next concrete step: the *dispatch* still reads a constraint's
    derivation over the whole frame (`xDed_ded_cases`, hence `exists_project_data` asking
