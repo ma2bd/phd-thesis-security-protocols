@@ -519,7 +519,6 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 /-- The first-order terms an item puts at the top of an environment rule or a constraint. -/
 def XItem.measVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
-  | .pub (τ := τ) _ t => [⟨τ, t⟩]
   | .ded (τ := τ) _ t => [⟨τ, t⟩]
   | .know (τ := τ) _ t => [⟨τ, t⟩]
   | .eq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
@@ -552,7 +551,7 @@ section Terms
 theorem measVals_substFo (μ : Subst S α α) (it : XItem S α ι) :
     XItem.measVals (XItem.substFo μ it)
       = (XItem.measVals it).map fun q => ⟨q.1, Val.isubst (diag μ) q.2⟩ := by
-  cases it <;> rfl
+  cases it <;> simp [XItem.substFo, XItem.measVals]
 
 variable [Fintype ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α}
 
@@ -606,7 +605,7 @@ theorem valTerms_xSubstSo (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (ρ : 
     (Γ : XSystem S α ι) : valTerms lv (xSubstSo ρ Γ) = valTerms lv Γ := by
   rw [valTerms, valTerms, xSubstSo, List.flatMap_map]
   refine congrArg _ (congrArg _ (List.flatMap_congr fun it _ => ?_))
-  cases it <;> rfl
+  cases it <;> simp [XItem.substSo, XItem.measVals]
 
 theorem tMulti_xSubstSo (R : Rules S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (ρ : Subst S α α)
     (Γ : XSystem S α ι) : tMulti R lv (xSubstSo ρ Γ) = tMulti R lv Γ := by
