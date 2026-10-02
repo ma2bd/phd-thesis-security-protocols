@@ -1,0 +1,180 @@
+import Procedure.Complete
+
+/-!
+# §4.4's stopping condition: `lem:comp_std`
+
+`Procedure/Complete.lean` proves Proposition 4.30 for derivations **respecting the priorities**.
+The thesis' definition of a *standard* derivation asks for one thing more, and `lem:comp_std` is
+the step that supplies it. The definition has three points:
+
+* **(1)** a rule fires only on a system saturated for the rules above it;
+* **(2)** the **stopping condition**: for `1 ≤ i < j ≤ n`, `Σᵢ ≱ Σⱼ`;
+* **(3)** `Discard` is applied to the environment rules most recently added.
+
+Points (1) and (3) are conditions on a *step* — on the pair `(Σᵢ₋₁, Σᵢ)` and the rule — and
+"respecte les priorités entre règles" is exactly (1) and (3). So they belong in the step relation,
+and that is how they are read here: a derivation respecting the priorities is a chain over a step
+relation that already carries them. (`XStdStar` reads the same thing as *phases*, which is the shape
+§4.3.5 and §4.4 want; the list is the shape this argument wants, because its induction is on the
+derivation's **length** and its hypothesis is about two systems that are not adjacent.)
+
+Point (2) is the only one that is not about a step, and it is the content of this file. A derivation
+is written as the list of systems it passes through — `List.IsChain Step L` with
+`L.head? = some Σ₀` and `L.getLast? = some Σ`, so the number of steps is `L.length - 1` — and the
+stopping condition is read on that list in the development's usual idiom for "two positions, in
+this order": the shape `XPreResolved.disj` uses.
+
+The argument asks only two things of the subsumption relation, and nothing at all of the rules, so
+it is proved for an abstract `Step` and an abstract `Sub`:
+
+* `Sub` transports backwards whatever the conclusion claims of the end of the derivation — which is
+  `prop:syst_equiv_sub` (4) and (5) together: if `Σ ≥ Σ'` and `Σ'` is resolved then `Σ` is
+  resolved, and every solution of `Σ'` is a solution of `Σ`;
+* a step taken by a subsumed system is **replayed** by the system subsuming it, by the same rule —
+  `prop:syst_equiv_sub` (6).
+
+**Note on the text.** `prop:syst_equiv_sub` (6) reads: assume `Σ ≥ Σ'`; if `Σ' ⟹ Σ₁'` by a rule
+`R`, then there is `Σ₁` with `Σ₁' ≥ Σ₁` and `Σ ⟹ Σ₁` by the same rule. **The inequality is the
+wrong way round.** It should be `Σ₁ ≥ Σ₁'`: the system that subsumes steps to a system that
+subsumes, because `Σ'` is `Σ` renamed with extra normality conditions and extra records, and a rule
+reading `Φ', Ψ', 𝒞'` reads `Φ, Ψ, 𝒞` renamed, so what it leaves behind still has the extra
+bookkeeping on the primed side. The thesis' own proof of `lem:comp_std` uses the corrected form —
+it concludes `Σ' ≥ Σ` from `Σ₁ ≥ Σ₂` and `Σ₂ ⟹* Σ`, which is the subsumer stepping to a subsumer,
+iterated — and read as printed the induction cannot even be stated, since `Σ₁' ≥ Σ₁` would hand the
+next step a hypothesis pointing the other way. So (6) is read here as `Σ₁ ≥ Σ₁'` (`XReplays`), and
+(4) and (5) are what the first hypothesis transports.
+
+One gain over the thesis' statement comes free. Point (2) is asked only from `Σ₁` on, the initial
+system excluded. The argument does not need the exclusion — replaying from `Σ₀` is replaying from
+the start of the derivation, which is where it starts anyway — so what comes out here is the
+stopping condition at **every** pair of positions, `Σ₀` included.
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+/-! ## The stopping condition on a derivation written out -/
+
+section Loop
+
+variable {Sys : Type} {Step Sub : Sys → Sys → Prop}
+
+/-- **The stopping condition** (point (2) of the definition of a standard derivation), read on the
+list of systems a derivation passes through: no system of the list subsumes a later one. -/
+def NoLoop (Sub : Sys → Sys → Prop) (L : List Sys) : Prop :=
+  ∀ (L₁ L₂ L₃ : List Sys) (a b : Sys), L = L₁ ++ a :: (L₂ ++ b :: L₃) → ¬ Sub a b
+
+/-- **Why a derivation fails it**: two positions, in order, the first subsuming the second. -/
+theorem exists_loop_of_not_noLoop {L : List Sys} (h : ¬ NoLoop Sub L) :
+    ∃ (L₁ L₂ L₃ : List Sys) (a b : Sys), L = L₁ ++ a :: (L₂ ++ b :: L₃) ∧ Sub a b := by
+  by_contra hc
+  exact h fun L₁ L₂ L₃ a b hdec hsub => hc ⟨L₁, L₂, L₃, a, b, hdec, hsub⟩
+
+/-- **The last system of a list is the last of any suffix it ends with.** -/
+theorem getLast?_append_cons (L₁ : List Sys) (a : Sys) (l : List Sys) :
+    (L₁ ++ a :: l).getLast? = (a :: l).getLast? := by
+  rw [List.getLast?_append, List.getLast?_eq_some_getLast (List.cons_ne_nil a l)]
+  rfl
+
+/-- **A subsuming system replays a step taken by the system it subsumes**, by the same rule —
+`prop:syst_equiv_sub` (6), with the inequality the way its own use needs it (see the note in the
+file header). -/
+def XReplays (Step Sub : Sys → Sys → Prop) : Prop :=
+  ∀ a b d : Sys, Sub a b → Step b d → ∃ c : Sys, Step a c ∧ Sub c d
+
+/-- **And so it replays a whole derivation**, step for step: the run from `b` is run again from
+`a`, at the same length, and what the original ends at is subsumed by what the replay ends at. This
+is the thesis' "par une récurrence évidente". -/
+theorem exists_replay (hlift : XReplays Step Sub) :
+    ∀ (l : List Sys) (a b : Sys), Sub a b → List.IsChain Step (b :: l) →
+      ∃ l' : List Sys, List.IsChain Step (a :: l') ∧ l'.length = l.length ∧
+        Sub ((a :: l').getLast (List.cons_ne_nil a l'))
+          ((b :: l).getLast (List.cons_ne_nil b l)) := by
+  intro l
+  induction l with
+  | nil => exact fun a b hsub _ => ⟨[], List.isChain_singleton a, rfl, hsub⟩
+  | cons d t ih =>
+    intro a b hsub hchain
+    rw [List.isChain_cons_cons] at hchain
+    obtain ⟨c, hac, hcd⟩ := hlift a b d hsub hchain.1
+    obtain ⟨t', hchain', hlen, hlast⟩ := ih c d hcd hchain.2
+    refine ⟨c :: t', List.isChain_cons_cons.mpr ⟨hac, hchain'⟩, by simp [hlen], ?_⟩
+    rwa [List.getLast_cons_cons, List.getLast_cons_cons]
+
+end Loop
+
+/-! ## `lem:comp_std` -/
+
+section Std
+
+variable {Sys : Type} {Step Sub : Sys → Sys → Prop} {Good : Sys → Prop}
+
+/-- **`lem:comp_std`**: a derivation whose end carries `Good` can be replaced by one of no greater
+length, from the same system, whose end carries `Good` and which satisfies the **stopping
+condition**.
+
+The derivation is the list of systems it passes through, so the number of steps is `L.length - 1`,
+and `Step` is whatever each step is asked to respect — points (1) and (3) of the definition of a
+standard derivation being conditions on a step, they belong there. `Good` is what the thesis
+carries along: that the end is resolved and that `θ` satisfies it. What is asked of the subsumption
+relation is that it transport `Good` backwards (`prop:syst_equiv_sub` (4) and (5)) and that it
+replay a step (`prop:syst_equiv_sub` (6), corrected).
+
+The induction is the thesis' own, on the length: a derivation failing the stopping condition reads
+`Σ₀ ⟹* Σ₁ ⟹⁺ Σ₂ ⟹* Σ` with `Σ₁ ≥ Σ₂`, the tail from `Σ₂` is replayed from `Σ₁`, and what comes
+out is strictly shorter because the run from `Σ₁` to `Σ₂` that it skips has at least one step. -/
+theorem exists_noLoop_of_chain (hsub : ∀ a b : Sys, Sub a b → Good b → Good a)
+    (hlift : XReplays Step Sub) :
+    ∀ (L : List Sys) (Γ Δ : Sys), List.IsChain Step L → L.head? = some Γ →
+      L.getLast? = some Δ → Good Δ →
+      ∃ (L' : List Sys) (Δ' : Sys), List.IsChain Step L' ∧ L'.head? = some Γ ∧
+        L'.getLast? = some Δ' ∧ L'.length ≤ L.length ∧ NoLoop Sub L' ∧ Good Δ' := by
+  intro L
+  refine (InvImage.wf (List.length (α := Sys)) wellFounded_lt).induction
+    (C := fun L => ∀ Γ Δ : Sys, List.IsChain Step L → L.head? = some Γ →
+      L.getLast? = some Δ → Good Δ →
+      ∃ (L' : List Sys) (Δ' : Sys), List.IsChain Step L' ∧ L'.head? = some Γ ∧
+        L'.getLast? = some Δ' ∧ L'.length ≤ L.length ∧ NoLoop Sub L' ∧ Good Δ') L ?_
+  clear L
+  intro L ih Γ Δ hchain hhead hlast hgood
+  by_cases hnl : NoLoop Sub L
+  · exact ⟨L, Δ, hchain, hhead, hlast, le_refl _, hnl, hgood⟩
+  -- the derivation loops: `L = L₁ ++ a :: (L₂ ++ b :: L₃)` with `a` subsuming `b`
+  obtain ⟨L₁, L₂, L₃, a, b, rfl, hab⟩ := exists_loop_of_not_noLoop hnl
+  obtain ⟨hc₁, hc₂, hjoin⟩ := List.isChain_append.mp hchain
+  have hc₃ : List.IsChain Step (b :: L₃) :=
+    (List.isChain_append.mp (List.isChain_cons.mp hc₂).2).2.1
+  obtain ⟨L₃', hchain', hlen, hsubLast⟩ := exists_replay hlift L₃ a b hab hc₃
+  -- the shortened derivation: the prefix up to `a`, and then the replayed tail
+  have hMchain : List.IsChain Step (L₁ ++ a :: L₃') := by
+    refine hc₁.append hchain' ?_
+    intro x hx y hy
+    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hy
+    subst hy
+    exact hjoin x hx a (by simp)
+  have hMhead : (L₁ ++ a :: L₃').head? = some Γ := by
+    rw [List.head?_append, List.head?_cons]
+    rw [List.head?_append, List.head?_cons] at hhead
+    exact hhead
+  have hMlast : (L₁ ++ a :: L₃').getLast? =
+      some ((a :: L₃').getLast (List.cons_ne_nil a L₃')) := by
+    rw [getLast?_append_cons, List.getLast?_eq_some_getLast]
+  -- the end of the replay subsumes the end of the original, so it carries `Good` too
+  have hΔ : (b :: L₃).getLast (List.cons_ne_nil b L₃) = Δ := by
+    have hdecl : (L₁ ++ a :: (L₂ ++ b :: L₃)).getLast? = (b :: L₃).getLast? := by
+      rw [getLast?_append_cons, ← List.cons_append, getLast?_append_cons]
+    rw [hdecl, List.getLast?_eq_some_getLast (List.cons_ne_nil b L₃)] at hlast
+    exact Option.some_inj.mp hlast
+  have hgood' : Good ((a :: L₃').getLast (List.cons_ne_nil a L₃')) :=
+    hsub _ _ (hΔ ▸ hsubLast) hgood
+  have hlt : (L₁ ++ a :: L₃').length < (L₁ ++ a :: (L₂ ++ b :: L₃)).length := by
+    simp only [List.length_append, List.length_cons, hlen]
+    omega
+  obtain ⟨L'', Δ'', hchain'', hhead'', hlast'', hle'', hnl'', hgood''⟩ :=
+    ih (L₁ ++ a :: L₃') hlt Γ _ hMchain hMhead hMlast hgood'
+  exact ⟨L'', Δ'', hchain'', hhead'', hlast'', le_trans hle'' hlt.le, hnl'', hgood''⟩
+
+end Std
+
+end Procedure
