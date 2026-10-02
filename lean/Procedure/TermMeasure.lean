@@ -428,6 +428,92 @@ theorem xQaddDiscardSet_finite [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α 
 
 end Qadd
 
+section QaddCtx
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- **The constraints the binders contribute**, `{Zₖ ▷? zₖ}`: clause (b) looks for a recipe of
+`rμ` over `Φ, 𝒞` *and* these. -/
+def xZFacts {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Z : (q : Sigma (Hole S α)) → α q.1) : Set (XFact S α ι) :=
+  {F | ∃ q ∈ d.zs, F = ⟨q.1, Term.var (Z q), fun _ => q.2⟩}
+
+/-- **What clauses (b) and (c) share** (procedure.tex:6167–6181 and 6183–6198): a proper
+decomposition `l = D[l̄, ȳ, z̄]` of a rule's left-hand side, a substitution `μ` moving only
+variables of `l` that are none of the `z̄`, whose images on the `l̄` and the `ȳ` stay inside the
+variables the system already has, binders `Z̄` pairwise distinct, and a recipe assignment giving
+each `lᵢ` a rule
+of `Φ`, each `yⱼ` a derivation over `Φ, 𝒞`, and each `zₖ` its own binder — so that the recipe for
+`l` is `M = D[M₁,…,Mₙ,N₁,…,N_p,Z₁…Z_q]`, which is `d.ctx.subst rcp`.
+
+Two readings to record. The binders are **named by a family `Z` fixed once**, which is this
+encoding's stand-in for the thesis' finite `𝒴`: read with the binders existential, `Qadd(Σ)` is
+infinite here and `qadd(Σ)` is not a number at all (finding 86). And the thesis' "`Z̄` d'arité
+`k₀`" is dropped, arity being positional here and the `Z̄` sitting in no system — it is a condition
+that only *shrinks* the set, so it is one to re-check when `lem:term_princ` is proved rather than a
+difference that could make the component too small. -/
+def XQaddCtxOk (Γ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (μ : Subst S α α) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (rcp : Subst S (Hole S α) α) : Prop :=
+  d.Proper ∧
+  (∀ p : Sigma α, (p ∉ l.varFinset ∨
+      ∃ q ∈ d.zs, (⟨q.1, q.2⟩ : STerm S α) = ⟨p.1, Term.var p.2⟩) →
+    μ p.1 p.2 = Term.var p.2) ∧
+  (∀ q ∈ d.ls ++ d.ys, ∀ p ∈ (q.2.subst μ).varFinset, p ∈ xVarFinset Γ) ∧
+  (∀ q ∈ d.zs, ∀ q' ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) = ⟨q'.1, Z q'⟩ → q = q') ∧
+  (∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (fun _ => q.2.subst μ)) ∧
+  (∀ q ∈ d.ys, XDed (xFactsSyn Γ) (rcp q.1 q.2) (fun _ => q.2.subst μ)) ∧
+  (∀ q ∈ d.zs, rcp q.1 q.2 = Term.var (Z q))
+
+/-- **Clause (b)**, `Context-2`'s equation: `∀Z̄. M ⋈ N` where `N` derives `rμ` from `Φ, 𝒞` together
+with the constraints the binders carry. -/
+def XQaddContext₂ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι)
+    (e : XItem S α ι) : Prop :=
+  ∃ (τ₀ : S.Srt) (l r : Term S α τ₀), (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧
+    ∃ (d : Decomp l) (μ : Subst S α α) (rcp : Subst S (Hole S α) α) (N : Term S α τ₀),
+      XQaddCtxOk Γ d μ Z rcp ∧
+      XDed (xFactsSyn Γ ∪ xZFacts d Z) N (fun _ => r.subst μ) ∧
+      e = XItem.eqn (d.binders Z) (d.ctx.subst rcp) N
+
+/-- **Clause (c)**, `Context-1`'s equation: the same data, with `r` a strict subterm of the `lᵢ` or
+a closed reduced right-hand side of `R`, and the other side of the equation `M` with its binders
+replaced by public closed constants. -/
+def XQaddContext₁ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι)
+    (e : XItem S α ι) : Prop :=
+  ∃ (τ₀ : S.Srt) (l r : Term S α τ₀), (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧
+    ∃ (d : Decomp l) (μ : Subst S α α) (rcp : Subst S (Hole S α) α) (cst : Subst S α α),
+      XQaddCtxOk Γ d μ Z rcp ∧
+      ((∃ q ∈ d.ls, IsProperSubterm r q.2) ∨ (⟨τ₀, r⟩ : STerm S α) ∈ xRulesClosedRhs R) ∧
+      (∀ q ∈ d.zs, PubTerm (cst q.1 (Z q)) ∧ (cst q.1 (Z q)).varFinset = ∅) ∧
+      (∀ p : Sigma α, (∀ q ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) ≠ p) → cst p.1 p.2 = Term.var p.2) ∧
+      e = XItem.eqn (d.binders Z) (d.ctx.subst rcp) ((d.ctx.subst rcp).subst cst)
+
+/-- **`Qadd(Σ)`**, the equations directly addable to `Σ`: the three clauses, with the ones the
+system already carries taken away — the thesis' "elle n'appartient pas à `Ψ`". -/
+def xQaddSet (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι) :
+    Set (XItem S α ι) :=
+  {e | e ∉ Γ ∧ (e ∈ xQaddDiscardSet Γ ∨ XQaddContext₂ R Z Γ e ∨ XQaddContext₁ R Z Γ e)}
+
+/-- **And their number**, the measure's sixth component. -/
+noncomputable def xQadd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (Γ : XSystem S α ι) : ℕ := (xQaddSet R Z Γ).ncard
+
+/-- **The clause `Discard` contributes is finite**, which is the part of the thesis' finiteness
+lemma that needs nothing but its two counting arguments. What the other two clauses need beyond
+them is that a rule of `R` have finitely many **decompositions** — which the thesis asserts in
+passing, "le nombre de décompositions de règles dans `𝓡` est fini" (procedure.tex:1700–1704), and
+which is not yet proved here. -/
+theorem xQaddSet_subset (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (Γ : XSystem S α ι) :
+    xQaddSet R Z Γ ⊆ xQaddDiscardSet Γ ∪ {e | XQaddContext₂ R Z Γ e} ∪
+      {e | XQaddContext₁ R Z Γ e} := by
+  rintro e ⟨-, h | h | h⟩
+  · exact Or.inl (Or.inl h)
+  · exact Or.inl (Or.inr h)
+  · exact Or.inr h
+
+end QaddCtx
+
 /-! ## The seventh component: the arities of the unresolved second-order variables -/
 
 section Sar
