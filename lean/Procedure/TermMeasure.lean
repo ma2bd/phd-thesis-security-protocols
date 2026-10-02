@@ -352,6 +352,82 @@ theorem xNres_le_of_subset [Finite ι] {Γ Δ : XSystem S α ι} (h : xNresSet �
 
 end Nres
 
+/-! ## The sixth component: the equations a rule could add
+
+`Qadd(Σ)` is the set of equations *directly addable* to `Σ` (procedure.tex:6159–6237): three
+clauses, one for each rule that records an equation. Clause (a) is `Discard`'s and binds no
+variable; clauses (b) and (c) are `Context-2`'s and `Context-1`'s, and each is an equation
+`∀Z₁,…,Z_q. M ⋈ N` over **fresh** second-order variables `Z̄` "deux à deux distinctes, d'arité
+`k₀`".
+
+Clause (a) is below. Clauses (b) and (c) are **not statable as the thesis writes them** in this
+encoding, and the reason is worth recording rather than patched over.
+
+The thesis fixes, once and for all, parameters `w₁,…,w_{k₀}` and a **finite** set `𝒴 ⊆ 𝒳` of
+second-order variables with `maxar(𝒴) ≤ k₀` (procedure.tex:66–76), and reserves `M, N, …` for
+second-order terms over them. That is exactly what makes `Qadd(Σ)` finite, and finiteness is what
+`qadd(Σ) = card(Qadd(Σ))` needs to be a number at all: for each decomposition and each `μ` there are
+finitely many choices of `Z̄` because there are finitely many second-order variables to choose from.
+
+This encoding has one supply of variables per sort and it is **infinite**
+(`[∀ τ, Infinite (α τ)]`), which is what every freshness argument of §4.3 and §4.4 draws on. So the
+choices of `Z̄` are infinite, each gives a different `XItem.eqn` — the item carries its binders by
+name — and `Qadd(Σ)` read literally is infinite. The counting argument for the *recipes* survives
+untouched (`finite_xDed_eq` is exactly the thesis' `(card(Φ)+card(𝒞)+1)^{|t|}` bound, and it does
+not care how many variables there are); it is the **binders** alone that break.
+
+Three ways out, of quite different cost, and the choice should be made deliberately:
+
+* read `Qadd(Σ)` **modulo renaming of the binders**, which is what `∀Z̄. M ⋈ N` means anyway — the
+  faithful reading, but it wants an α-equivalence on equation items, and `Ψ` is compared
+  syntactically elsewhere in the development;
+* **canonicalise** the binders, making `Z̄` a function of the decomposition rather than an
+  existential — cheap, but it defines a smaller set than the thesis', so `lem:term_princ`'s
+  inequality has to be rechecked against it;
+* give the encoding a finite second-order supply as the thesis has — faithful, and a large change,
+  since `Infinite (α τ)` is what freshness runs on throughout.
+-/
+
+section FactsFinite
+
+/-- **The facts of `Φ, 𝒞` are finitely many**, read off the list as every other reading of it is.
+`Procedure/Measure.lean` has this for `Φ` and for `Φ^S`; `Qadd`'s clauses read `Φ, 𝒞`. -/
+theorem xFactsC_finite (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : XSystem S α ι) : (xFactsC rc lv Γ).Finite :=
+  finite_some_mem (Γ.map (XItem.factC rc lv))
+
+end FactsFinite
+
+section Qadd
+
+variable [Kinds S]
+
+/-- **Clause (a) of `Qadd(Σ)`** (procedure.tex:6163–6165), the equation a `Discard` step records:
+`M ⋈ N` where some rule `M ▷ t` of `Φ` has a value that `N` already derives from `Φ, 𝒞`. The clause
+binds no variable, which is why it is the one of the three that this encoding states as it stands —
+see the note at the head of this section on the other two. -/
+def xQaddDiscardSet (Γ : XSystem S α ι) : Set (XItem S α ι) :=
+  {e | ∃ (τ : S.Srt) (M N : Term S α τ) (t : Val S α ι τ),
+    e = XItem.eqn [] M N ∧ XRule Γ M t ∧ XDed (xFactsSyn Γ) N t}
+
+/-- **And they are finitely many.** The rule `M ▷ t` is one of the system's own facts, and for a
+given value the recipes deriving it are finitely many — the thesis' own two counting arguments,
+which `Procedure/Measure.lean` already has as `facts_pairs_finite` and `finite_xDed_eq`. -/
+theorem xQaddDiscardSet_finite [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α ι) :
+    (xQaddDiscardSet Γ).Finite := by
+  classical
+  refine Set.Finite.subset (Set.Finite.biUnion
+    (xFacts_finite Term.idSubst (dsubstVars S α ι) Γ) fun F _ =>
+      Set.Finite.image (fun p : Term S α F.1 × Val S α ι F.1 => XItem.eqn [] F.2.1 p.1)
+        (finite_xDed_eq (lv := dsubstVars S α ι) (xFactsC_finite Term.idSubst
+          (dsubstVars S α ι) Γ) i₀ (Val.isubst (dsubstVars S α ι) F.2.2 i₀))) ?_
+  rintro e ⟨τ, M, N, t, rfl, hrule, hded⟩
+  refine Set.mem_biUnion (x := (⟨τ, M, t⟩ : XFact S α ι)) ?_ ⟨(N, t), ⟨hded, rfl⟩, rfl⟩
+  refine List.mem_map.mpr ⟨XItem.know M t, hrule, ?_⟩
+  simp [XItem.fact, Term.subst_id, Val.isubst_dsubstVars]
+
+end Qadd
+
 /-! ## The seventh component: the arities of the unresolved second-order variables -/
 
 section Sar
