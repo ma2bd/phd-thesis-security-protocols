@@ -3002,6 +3002,44 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Context-2`'s is now stated — an `XContext₁Step` bundle beside `XContext₂Step`, since
    `exists_context_step` still returns that branch as a bare `XMainStep`.
 
+81. **`lem:comp_prio` is proved, all four branches** (`exists_phase_of_cases`), and with it
+   Proposition 4.30's priority half (`exists_resolved_of_cases`). What the statement still carries
+   beside the invariant is **three** conditions, and all three are statements about the system the
+   derivation has reached rather than about a single step — which is why they are hypotheses on the
+   derivation and not fields of `XPhaseOk`:
+
+   * **property (a) at every rule of the frame** (`XRulesNv`): `XPrioResolved` gives the `know`
+     half, which is what `Discard` is for (finding 68), and the `pub` half is finding 72 — the
+     thesis' `Discard` reads any element of `Φ`, where this encoding's `pub` item is both a
+     published term and a parameter declaration, so removing it would move every level;
+   * **§4.1's renaming convention** (`XRulesFresh`): a rewrite rule may be taken with its variables
+     fresh for the system;
+   * **the recipes' keeping clear of the equations' bound variables** (`XRcOff`, finding 80), which
+     is the encoding's reading of the thesis' convention that `dom(λ)` is the second-order
+     variables the system has *introduced*.
+
+   The last two are conventions of the thesis read at the system reached; the first is the one that
+   is a genuine gap in the thesis' own argument. None of them is about the `Context` rules any
+   more.
+
+   **What the `Context-1` wiring actually cost**, now that it is done, is worth recording against
+   the estimate: no new mathematics, and three shapes of generalisation. (i) Four lemmas had to be
+   restated **at the block abstractly** rather than at `Context-2`'s — `xEqnsOk_block`,
+   `dedLevel_xVnps_le_context`, `rStar_eq_empty_block` and `rStar_eq_empty_block_of_move` — each
+   then instantiated twice; the two `Context` rules differ only in which items the block holds, and
+   none of the four arguments looks at them. (ii) Two per-hole bounds had to admit a **closed
+   public term** where they asked for a fresh second-order variable (`maxpar_ctx_subst_le`,
+   `maxar_ctx_subst_le`), which is finding 41's case again: a `Context-1` step drops the `z_j`
+   holes and puts closed terms there, and a closed term contributes nothing to either bound.
+   (iii) One frame inclusion is genuinely new rather than a renaming
+   (`xFactsAway_subset_of_totStratSys`, `xFactsAway_context₁`): where `Context-2`'s rules are the
+   old ones under the unifier, `Context-1`'s are the old ones *plus the one it publishes*, and the
+   away-frame is exactly the frame that leaves that one out — so `himg` is asked only of the items
+   the frame still reads, and the published rule is precisely the item it is not asked of.
+
+   Everything else was textual. The one semantic surprise was the stability set recorded in
+   finding 77's last paragraph.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

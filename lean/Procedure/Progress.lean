@@ -152,7 +152,8 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
         hoff hsat hRE hsep
         (fun υ y t hit' i => normal_of_mem_solFo hsat hnps
           (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i) hrulesnv hit hnn hminw hsame
-    exact ⟨Δ, rc', lv', Or.inr (hstep.elim (·.1.toMainStep) (·.toMainStep)), hrc', hsat', hlt⟩
+    exact ⟨Δ, rc', lv', Or.inr (hstep.elim (·.1.toMainStep) (·.1.toMainStep)), hrc', hsat',
+      hlt⟩
   · -- a variable no constraint asks for: normalise its value, the system not moving
     have hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
         (⟨τ₀, x₀⟩ : Sigma α) ∉ Val.vars t := by
@@ -847,17 +848,56 @@ def XContextPhase (E R : Rules S α) (i₀ : ι) (Γ : XSystem S α ι) (rc : Su
       XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ)
 
-/-- **`lem:comp_prio`, with only the `Context` branch left as a hypothesis**: a satisfied system
-saturated for the four priority rules and not resolved admits a phase of a standard derivation that
-keeps the solution, the invariant and property (a), and lowers the measure. -/
+/-- **And the `Context` branch delivers it** (`lem:comp_context`, both halves): the step is taken
+with everything `exists_context_step` proves of it, and whichever of the two rules fired, the four
+priority rules then run to saturation — `exists_phase_of_context₂` where no rule is published,
+`exists_phase_of_context₁` where one is, and there the phase runs with it excused throughout
+(findings 66, 67 and 76).
+
+With this `lem:comp_prio` has no hypothesis left about the rules of `R` beyond the three §4.1
+asks for — the subterm property, termination, and the renaming convention — together with the two
+conditions on the system the induction carries (property (a) at every rule, finding 72) and the
+recipes' keeping clear of the equations' binders (`XRcOff`, finding 80). -/
+theorem xContextPhase_of_data {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
+    (hterm : Terminating R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : XRulesFresh R Γ)
+    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ) (hoff : XRcOff Γ rc)
+    (hsat : XSatBy E R false rc lv Γ) (hrules : XRulesNv Γ)
+    (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
+    XContextPhase E R i₀ Γ rc lv := by
+  intro τ₀ X₀ x₀ hit hnn hmin hsame
+  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
+    exists_context_step i₀ hsub hterm hRvar hfresh hconst hinv.wf hinv.strat hpre.pre hinv.tot
+      hinv.sigma hrc hinv.levels hoff hsat hRE hinv.sep
+      (fun υ y t hit' i => normal_of_mem_solFo hsat hinv.nps
+        (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i)
+      (fun υ M u hrule y hc => hrules υ M u hrule i₀ y (by rw [hc])) hit hnn hmin hsame
+  rcases hstep with ⟨hstep₂, hlevels, havoids, harity, htr⟩ |
+    ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr⟩
+  · exact exists_phase_of_context₂ i₀ hinv hpre hstep₂ hlevels havoids harity htr hrc' hsat'
+      hlt hempty
+  · exact exists_phase_of_context₁ i₀ hinv hpre hstep₁ hlevels havoids harity hbut haway htr
+      hrc' hsat' hlt hempty
+
+/-- **`lem:comp_prio`, assembled**: a satisfied system saturated for the four priority rules and
+not resolved admits a phase of a standard derivation that keeps the solution, the invariant and
+property (a), and lowers the measure. All four branches are theorems now — `Relate`, `Constrain`,
+and the third case's `Narrowing`, `Normalize-free-variables` and the two `Context` rules. What is
+left beside the invariant are three conditions on the system reached rather than on a step:
+property (a) at every rule of the frame (finding 72), §4.1's renaming convention, and the recipes'
+keeping clear of the equations' bound variables (finding 80). -/
 theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
+    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
     (hfresh : XRulesFresh R Γ) (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ)
-    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hrules : XRulesNv Γ)
-    (hcontext : XContextPhase E R i₀ Γ rc lv) (hnotres : ¬ XResolved E R Γ) :
+    (hrc : RcOk rc Γ) (hoff : XRcOff Γ rc) (hsat : XSatBy E R false rc lv Γ)
+    (hrules : XRulesNv Γ) (hnotres : ¬ XResolved E R Γ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ) := by
@@ -878,14 +918,20 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     exact ⟨Λ, rc', lv, hrun, hinv', hres', hrc', hsat', hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     exact exists_phase_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hinv hpre hrc hsat
-      hempty hcontext hz
+      hempty (xContextPhase_of_data i₀ hsub hterm hRE hRvar hfresh hconst hinv hpre hrc hoff
+        hsat hrules hempty) hz
 
-/-- **Proposition 4.30 for derivations respecting the priorities, modulo the `Context` branch**: a
-solution of a system saturated for the four priority rules is a solution of a *resolved* one
-reachable from it by a standard derivation. The three conditions the induction carries beside the
-invariant — property (a) at every rule, §4.1's renaming convention, and the `Context` branch — are
-read at every system the derivation reaches, which is what makes them hypotheses about the
-*derivation* and not about a step. -/
+set_option linter.unusedFintypeInType false in
+/-- **Proposition 4.30 for derivations respecting the priorities**: a solution of a system
+saturated for the four priority rules is a solution of a *resolved* one reachable from it by a
+standard derivation. The three conditions the induction carries beside the invariant — property (a)
+at every rule (finding 72), §4.1's renaming convention, and the recipes' keeping clear of the
+equations' binders (finding 80) — are read at every system the derivation reaches, which is what
+makes them hypotheses about the *derivation* and not about a step.
+
+The statement no longer mentions the measure — with the `Context` branch discharged, nothing in it
+does — but the induction still runs on it, so `Fintype ι` remains a hypothesis of the proof and the
+linter has to be told that this is deliberate. -/
 theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
     (hconf : Confluent R) (hterm : Terminating R)
@@ -893,8 +939,9 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
       ∀ y : α υ, l' ≠ Term.var y)
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R Γ Θ → XRulesFresh R Θ)
     (hrules : ∀ Θ : XSystem S α ι, XStdStar R Γ Θ → XRulesNv Θ)
-    (hcontext : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α)
-      (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ), XStdStar R Γ Θ → XContextPhase E R i₀ Θ rc₀ lv₀)
+    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hoff : ∀ (Θ : XSystem S α ι) (rc₀ : Subst S α α), XStdStar R Γ Θ → XPhaseOk Θ rc₀ →
+      RcOk rc₀ Θ → XRcOff Θ rc₀)
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
@@ -902,8 +949,8 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
   refine exists_resolved_of_phase (Inv := fun Θ rc₀ _ => XPhaseOk Θ rc₀ ∧ XStdStar R Γ Θ) hsub
     (fun rc₀ lv₀ Θ hinvΘ hpreΘ hrcΘ hsatΘ hnotresΘ => ?_) ⟨hinv, .refl Γ⟩ hpre hrc hsat
   obtain ⟨Λ, rc₁, lv₁, hrun, hinvΛ, hpreΛ, hrcΛ, hsatΛ, hlt⟩ :=
-    exists_phase_of_cases i₀ hsub hRE hER hconf hterm hRvar (hfresh Θ hinvΘ.2) hinvΘ.1 hpreΘ
-      hrcΘ hsatΘ (hrules Θ hinvΘ.2) (hcontext Θ rc₀ lv₀ hinvΘ.2) hnotresΘ
+    exists_phase_of_cases i₀ hsub hRE hER hconf hterm hRvar hconst (hfresh Θ hinvΘ.2) hinvΘ.1
+      hpreΘ hrcΘ (hoff Θ rc₀ hinvΘ.2 hinvΘ.1 hrcΘ) hsatΘ (hrules Θ hinvΘ.2) hnotresΘ
   exact ⟨Λ, rc₁, lv₁, hrun, ⟨hinvΛ, hinvΘ.2.trans hrun⟩, hpreΛ, hrcΛ, hsatΛ, hlt⟩
 
 end Cases
