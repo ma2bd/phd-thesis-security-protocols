@@ -433,11 +433,9 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
     rw [Finset.mem_coe, dsubst, Term.varFinset_subst, Finset.mem_biUnion] at hi
     obtain ⟨z, hz, hi⟩ := hi
-    rcases hrules z (hvarsC z ((hcf q (d.holeIn_of_mem_pars hq)).2.1 hz)) with ⟨w, -, hit'⟩ | hit'
-    · exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit'
-        (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hi⟩))
-    · exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit'
-        (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hi⟩))
+    exact mem_xVars_of_mem_xValVars (Set.mem_biUnion
+      (hrules z (hvarsC z ((hcf q (d.holeIn_of_mem_pars hq)).2.1 hz)))
+      (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hi⟩))
   have hdvσ : ∀ q ∈ d.pars,
       Val.isubst (updSubst lv₁ hh c.subVal) (dsubst vv (cf q)) = fun _ => (q.2).subst σ := by
     intro q hq
@@ -540,10 +538,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       rw [hrpc q]
       refine xDed_pub_ctx_of_xRules (hcf q (d.holeIn_of_mem_pars hqp)).1 (fun p hp => ?_) rc''
         lv'' (RcOk.mono hparsf hrc'')
-      rcases hrules p (hvarsC p ((hcf q (d.holeIn_of_mem_pars hqp)).2.1 hp)) with
-        ⟨w, hw, hit'⟩ | hit'
-      · exact Or.inl ⟨w, hw, hΓsub _ hit'⟩
-      · exact Or.inr (hΓsub _ hit')
+      exact hΓsub _ (hrules p (hvarsC p ((hcf q (d.holeIn_of_mem_pars hqp)).2.1 hp)))
     -- and the redex reduces to it
     have huvσ : Val.isubst (updSubst lv₁ hh c.subVal)
         (dsubstH (fun q => dsubst vv (cf q)) ctx') = fun _ => r.subst σ := by
@@ -713,9 +708,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       rw [hy]
       refine xItemOk_ded_hole (c := cf q) (ρ := rcp) (vs := vv) hcfq.1 (fun p hp => ?_)
         (RcOk.mono hparsf hrc₂) (hrcY q hq) ?_ hval
-      · rcases hrules p (hvarsC p (hcfq.2.1 hp)) with ⟨w, hw, hit'⟩ | hit'
-        · exact Or.inl ⟨w, hw, hΓsub _ hit'⟩
-        · exact Or.inr (hΓsub _ hit')
+      · exact hΓsub _ (hrules p (hvarsC p (hcfq.2.1 hp)))
       · rw [hrcY q hq]
         exact xRecipe_subst (RcOk.mono hparsΓ₁ hrc₂) hrun₁ hopen
     have hls : ∀ q ∈ d.ls, XItemOk E R false rc₂ lv'
@@ -1246,9 +1239,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       rw [hy]
       refine xItemOk_ded_hole (c := cf q) (ρ := rcp) (vs := vv) hcfq.1 (fun p hp => ?_)
         (RcOk.mono hparsf hrc₂) hrcY ?_ hval
-      · rcases hrules p (hvarsC p (hcfq.2.1 hp)) with ⟨w, hw, hit'⟩ | hit'
-        · exact Or.inl ⟨w, hw, hΓsub _ hit'⟩
-        · exact Or.inr (hΓsub _ hit')
+      · exact hΓsub _ (hrules p (hvarsC p (hcfq.2.1 hp)))
       · rw [hrcY]
         exact xRecipe_subst (RcOk.mono hparsΓ₁ hrc₂) hrun₁ hopen
     have hls : ∀ q ∈ d.ls, XItemOk E R false rc₂ lv'

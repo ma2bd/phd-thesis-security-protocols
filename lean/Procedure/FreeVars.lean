@@ -95,8 +95,7 @@ theorem comp_norm_free_vars (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hterm : Ter
   have hfacts : xFacts rc lv' Γ = xFacts rc lv Γ := by
     refine xFacts_congr_lv_of_ruleVars fun it hit p hp => hne p.1 p.2 fun hcp => ?_
     cases it with
-    | pub w t => exact hrulefree _ (Term.var w) t (Or.inl ⟨w, rfl, hit⟩) (hcp ▸ hp)
-    | know M t => exact hrulefree _ M t (Or.inr hit) (hcp ▸ hp)
+    | know M t => exact hrulefree _ M t hit (hcp ▸ hp)
     | _ => simp [XItem.ruleVars] at hp
   -- the records of `σ` bind normal values, and the recipes do not move at all
   have hsolnorm : ∀ (υ : S.Srt) (y : α υ) (t : Val S α ι υ), XItem.solFo y t ∈ Γ →
