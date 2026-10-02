@@ -102,9 +102,11 @@ theorem forall₂_ofItemW_agree [DecidableEq (Sigma α)] (it : Item S α ι) :
     refine List.Forall₂.cons ⟨rfl, rfl, rfl, ?_, rfl, ?_⟩ List.Forall₂.nil
     · simp [XItem.covered, Val.vars]
     · simp [XItem.valVars, Val.vars]
-  | _ =>
-    rw [ofItemW_of_ne_ded (by simp)]
-    exact List.forall₂_same.mpr fun _ _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | pub w t =>
+    exact List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+      (List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ List.Forall₂.nil)
+  | eq u v => exact List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ List.Forall₂.nil
+  | neq u v => exact List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ List.Forall₂.nil
 
 /-- A `pub` item's images are the same on both sides. -/
 @[simp] theorem par_ofItemW (it : Item S α ι) :
@@ -121,9 +123,9 @@ theorem forall₂_ofItemW (Γ : CSystem S α ι) :
     refine List.rel_append ?_ ih
     cases it with
     | ded x => exact List.Forall₂.cons rfl List.Forall₂.nil
-    | _ =>
-      rw [ofItemW_of_ne_ded (by simp)]
-      exact List.forall₂_same.mpr fun _ _ => rfl
+    | pub w t => exact List.Forall₂.cons rfl (List.Forall₂.cons rfl List.Forall₂.nil)
+    | eq u v => exact List.Forall₂.cons rfl List.Forall₂.nil
+    | neq u v => exact List.Forall₂.cons rfl List.Forall₂.nil
 
 theorem parLevel_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) (p : Sigma α) :
     parLevel (ofCSystemW W Γ) p = parLevel (ofCSystem Γ) p :=
