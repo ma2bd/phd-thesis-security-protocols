@@ -56,51 +56,74 @@ So the embedding below takes the second-order names as data, a family `W` fresh 
 injective on its constraints. It is the thesis' initial system to the letter, and with it `sep` is a
 theorem rather than a hypothesis (finding 53). -/
 
+variable {W : ∀ τ : S.Srt, α τ → α τ}
+
 /-- Chapter 3's item read with the thesis' two names. -/
-def ofItemW (W : ∀ τ : S.Srt, α τ → α τ) : Item S α ι → XItem S α ι
-  | .pub w t => .pub w t
-  | .ded (τ := τ) x => .ded (W τ x) (fun _ => .var x)
-  | .eq u v => .eq u v
-  | .neq u v => .neq u v
+def ofItemW (W : ∀ τ : S.Srt, α τ → α τ) : Item S α ι → List (XItem S α ι)
+  | .ded (τ := τ) x => [.ded (W τ x) (fun _ => .var x)]
+  | it => ofItem it
 
 /-- And the system. -/
 def ofCSystemW (W : ∀ τ : S.Srt, α τ → α τ) (Γ : CSystem S α ι) : XSystem S α ι :=
-  Γ.map (ofItemW W)
+  Γ.flatMap (ofItemW W)
 
-variable {W : ∀ τ : S.Srt, α τ → α τ}
+@[simp] theorem ofCSystemW_nil : ofCSystemW W ([] : CSystem S α ι) = [] := rfl
 
-/-! ### What the renaming leaves alone -/
+@[simp] theorem ofCSystemW_cons (it : Item S α ι) (Γ : CSystem S α ι) :
+    ofCSystemW W (it :: Γ) = ofItemW W it ++ ofCSystemW W Γ := rfl
 
+@[simp] theorem ofCSystemW_append (Γ Δ : CSystem S α ι) :
+    ofCSystemW W (Γ ++ Δ) = ofCSystemW W Γ ++ ofCSystemW W Δ := List.flatMap_append ..
+
+@[simp] theorem ofCSystemW_singleton (it : Item S α ι) :
+    ofCSystemW W [it] = ofItemW W it := by simp [ofCSystemW]
+
+@[simp] theorem ofItemW_of_ne_ded {it : Item S α ι} (h : ∀ (τ : S.Srt) (x : α τ),
+    it ≠ Item.ded x) : ofItemW W it = ofItem it := by
+  cases it with
+  | ded x => exact absurd rfl (h _ x)
+  | _ => rfl
+
+/-! ### What the renaming leaves alone
+
+`ofItemW` differs from `ofItem` only at a constraint, and there only in the *name* of the
+second-order variable — so the two lists have the same length and agree, item by item, on
+everything but that name. -/
+
+/-- The two readings agree pointwise on every selector but the constraint's own variable. -/
+theorem forall₂_ofItemW_agree [DecidableEq (Sigma α)] (it : Item S α ι) :
+    List.Forall₂ (fun jt kt : XItem S α ι =>
+        XItem.par jt = XItem.par kt ∧ XItem.solvedFo jt = none ∧ XItem.solvedSo jt = none ∧
+          XItem.covered jt = XItem.covered kt ∧ XItem.ruleVars jt = XItem.ruleVars kt ∧
+          XItem.valVars jt = XItem.valVars kt)
+      (ofItemW (ι := ι) W it) (ofItem (ι := ι) it) := by
+  cases it with
+  | ded x =>
+    refine List.Forall₂.cons ⟨rfl, rfl, rfl, ?_, rfl, ?_⟩ List.Forall₂.nil
+    · simp [XItem.covered, Val.vars]
+    · simp [XItem.valVars, Val.vars]
+  | _ =>
+    rw [ofItemW_of_ne_ded (by simp)]
+    exact List.forall₂_same.mpr fun _ _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- A `pub` item's images are the same on both sides. -/
 @[simp] theorem par_ofItemW (it : Item S α ι) :
-    XItem.par (ofItemW (ι := ι) W it) = XItem.par (ofItem (ι := ι) it) := by cases it <;> rfl
-
-@[simp] theorem solvedFo_ofItemW (it : Item S α ι) :
-    XItem.solvedFo (ofItemW (ι := ι) W it) = none := by cases it <;> rfl
-
-@[simp] theorem solvedSo_ofItemW (it : Item S α ι) :
-    XItem.solvedSo (ofItemW (ι := ι) W it) = none := by cases it <;> rfl
-
-@[simp] theorem covered_ofItemW [DecidableEq (Sigma α)] (it : Item S α ι) :
-    XItem.covered (ofItemW (ι := ι) W it) = XItem.covered (ofItem (ι := ι) it) := by
+    (ofItemW (ι := ι) W it).map XItem.par = (ofItem (ι := ι) it).map XItem.par := by
   cases it <;> rfl
-
-@[simp] theorem ruleVars_ofItemW [DecidableEq (Sigma α)] (it : Item S α ι) :
-    XItem.ruleVars (ofItemW (ι := ι) W it) = XItem.ruleVars (ofItem (ι := ι) it) := by
-  cases it <;> rfl
-
-@[simp] theorem valVars_ofItemW [DecidableEq (Sigma α)] (it : Item S α ι) :
-    XItem.valVars (ofItemW (ι := ι) W it) = XItem.valVars (ofItem (ι := ι) it) := by
-  cases it <;> rfl
-
-theorem recipesOk_ofItemW [Kinds S] [DecidableEq (Sigma α)] (Γ : XSystem S α ι)
-    (it : Item S α ι) : XItem.RecipesOk Γ (ofItemW W it) := by cases it <;> trivial
 
 /-- The renaming changes no parameter, so no level moves. -/
 theorem forall₂_ofItemW (Γ : CSystem S α ι) :
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt) (ofCSystemW W Γ) (ofCSystem Γ) := by
   induction Γ with
   | nil => exact List.Forall₂.nil
-  | cons it rest ih => exact List.Forall₂.cons (par_ofItemW it) ih
+  | cons it rest ih =>
+    rw [ofCSystemW_cons, ofCSystem_cons]
+    refine List.rel_append ?_ ih
+    cases it with
+    | ded x => exact List.Forall₂.cons rfl List.Forall₂.nil
+    | _ =>
+      rw [ofItemW_of_ne_ded (by simp)]
+      exact List.forall₂_same.mpr fun _ _ => rfl
 
 theorem parLevel_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι) (p : Sigma α) :
     parLevel (ofCSystemW W Γ) p = parLevel (ofCSystem Γ) p :=
