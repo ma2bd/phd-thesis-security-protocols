@@ -83,6 +83,25 @@ def xRen (ρ : Ren S α) (Γ : XSystem S α ι) : XSystem S α ι := Γ.map (XIt
 theorem mem_xRen_of_mem {ρ : Ren S α} {it : XItem S α ι} {Γ : XSystem S α ι} (h : it ∈ Γ) :
     XItem.ren ρ it ∈ xRen ρ Γ := List.mem_map_of_mem h
 
+/-- The identity renaming is the identity substitution. -/
+@[simp] theorem Ren.toSubst_id :
+    (Ren.toSubst (fun _ x => x) : Subst S α α) = Term.idSubst := rfl
+
+/-- A value is unchanged by the identity renaming. -/
+theorem Val.isubst_renId {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (diag (Term.idSubst : Subst S α α)) t = t := by
+  funext i
+  rw [Val.isubst]
+  exact Term.subst_id _
+
+/-- **And so is an item**, and a system. -/
+@[simp] theorem XItem.ren_id (it : XItem S α ι) :
+    XItem.ren (fun _ x => x) it = it := by
+  cases it <;> simp [XItem.ren, Val.isubst_renId, List.map_id'']
+
+@[simp] theorem xRen_id (Γ : XSystem S α ι) : xRen (fun _ x => x) Γ = Γ := by
+  rw [xRen, List.map_id'' XItem.ren_id]
+
 end Act
 
 /-! ## The positional readings survive -/
@@ -184,5 +203,137 @@ theorem dedLevel_xRen {ρ : Ren S α} (hρ : ρ.Injective) (Γ : XSystem S α ι
   rw [dedLevel, dedLevel, dedLevel?_xRen hρ]
 
 end Levels
+
+/-! ## The levels ignore the normality conditions -/
+
+section Drop
+
+/-- **Whether an item is a normality condition**, as a `Bool` so that it can filter a list. -/
+def XItem.isNorm : XItem S α ι → Bool
+  | .norm _ => true
+  | _ => false
+
+/-- **The system without its normality conditions** — the thesis' `Φ; Ψ; 𝒞; σ`, which its
+subsumption order asks to agree *exactly* where it asks only `𝒩ρ ⊆ 𝒩'` of the rest. -/
+def xDropNorm (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !XItem.isNorm it
+
+@[simp] theorem xDropNorm_nil : xDropNorm ([] : XSystem S α ι) = [] := rfl
+
+variable [DecidableEq (Sigma α)]
+
+theorem parLevel?_cons_none {it : XItem S α ι} (h : XItem.par it = none) (Γ : XSystem S α ι)
+    (p : Sigma α) : parLevel? (it :: Γ) p = parLevel? Γ p := by
+  rw [parLevel?, h]
+
+theorem parLevel?_cons_congr (it : XItem S α ι) {Γ Δ : XSystem S α ι} {p : Sigma α}
+    (h : parLevel? Γ p = parLevel? Δ p) : parLevel? (it :: Γ) p = parLevel? (it :: Δ) p := by
+  rw [parLevel?, parLevel?, h]
+
+theorem dedLevel?_cons_none {it : XItem S α ι} (hp : XItem.par it = none)
+    (hd : XItem.dedVar it = none) (Γ : XSystem S α ι) (p : Sigma α) :
+    dedLevel? (it :: Γ) p = dedLevel? Γ p := by
+  rw [dedLevel?, hd, hp]
+  simp
+
+theorem dedLevel?_cons_congr (it : XItem S α ι) {Γ Δ : XSystem S α ι} {p : Sigma α}
+    (h : dedLevel? Γ p = dedLevel? Δ p) : dedLevel? (it :: Γ) p = dedLevel? (it :: Δ) p := by
+  rw [dedLevel?, dedLevel?, h]
+
+/-- **Removing items that declare no parameter leaves the parameter levels alone.** -/
+theorem parLevel?_filter (f : XItem S α ι → Bool) :
+    ∀ (Γ : XSystem S α ι), (∀ it ∈ Γ, f it = false → XItem.par it = none) →
+      ∀ p : Sigma α, parLevel? (Γ.filter f) p = parLevel? Γ p := by
+  intro Γ
+  induction Γ with
+  | nil => intro _ p; rfl
+  | cons it rest ih =>
+    intro hf p
+    have hrest : ∀ jt ∈ rest, f jt = false → XItem.par jt = none :=
+      fun jt hjt => hf jt (List.mem_cons_of_mem it hjt)
+    rw [List.filter_cons]
+    by_cases hit : f it = true
+    · simp only [hit]
+      exact parLevel?_cons_congr it (ih hrest p)
+    · simp only [hit]
+      rw [parLevel?_cons_none (hf it (List.mem_cons_self ..) (by simpa using hit))]
+      exact ih hrest p
+
+/-- **And the arities too**, a normality condition introducing no variable either. -/
+theorem dedLevel?_filter (f : XItem S α ι → Bool) :
+    ∀ (Γ : XSystem S α ι),
+      (∀ it ∈ Γ, f it = false → XItem.par it = none ∧ XItem.dedVar it = none) →
+      ∀ p : Sigma α, dedLevel? (Γ.filter f) p = dedLevel? Γ p := by
+  intro Γ
+  induction Γ with
+  | nil => intro _ p; rfl
+  | cons it rest ih =>
+    intro hf p
+    have hrest : ∀ jt ∈ rest, f jt = false →
+        XItem.par jt = none ∧ XItem.dedVar jt = none :=
+      fun jt hjt => hf jt (List.mem_cons_of_mem it hjt)
+    rw [List.filter_cons]
+    by_cases hit : f it = true
+    · simp only [hit]
+      exact dedLevel?_cons_congr it (ih hrest p)
+    · obtain ⟨hpar, hded⟩ := hf it (List.mem_cons_self ..) (by simpa using hit)
+      simp only [hit]
+      rw [dedLevel?_cons_none hpar hded]
+      exact ih hrest p
+
+/-- **So a parameter's level is read off the system without its normality conditions.** -/
+theorem parLevel_xDropNorm (Γ : XSystem S α ι) (p : Sigma α) :
+    parLevel (xDropNorm Γ) p = parLevel Γ p := by
+  rw [parLevel, parLevel, xDropNorm,
+    parLevel?_filter _ Γ (fun it _ h => by cases it <;> simp_all [XItem.isNorm, XItem.par])]
+
+/-- **And so is an arity.** -/
+theorem dedLevel_xDropNorm (Γ : XSystem S α ι) (p : Sigma α) :
+    dedLevel (xDropNorm Γ) p = dedLevel Γ p := by
+  rw [dedLevel, dedLevel, xDropNorm,
+    dedLevel?_filter _ Γ
+      (fun it _ h => by cases it <;> simp_all [XItem.isNorm, XItem.par, XItem.dedVar])]
+
+end Drop
+
+/-! ## The subsumption order -/
+
+section Subsume
+
+/-- **`Σ ≥ Σ'`** (procedure.tex:1652–1660): there is an invertible renaming `ρ` carrying `Φ, Ψ, 𝒞`
+and `σ` onto `Φ', Ψ', 𝒞', σ'` and `𝒩` into `𝒩'`.
+
+Read on the list, "the four components agree" is that the two systems agree once their normality
+conditions are dropped — and *in order*, which is how this encoding says what the thesis says with
+its separate `ar`: a `pub` item is never a normality condition, so the order of the parameters is
+part of the agreement and the levels come out equal on both sides
+(`parLevel_subsumes`, `dedLevel_subsumes`). That is the thesis' "renommage **bien formé**", and it
+is a theorem here rather than a clause. -/
+def XSubsumes (Γ Γ' : XSystem S α ι) : Prop :=
+  ∃ ρ : Ren S α, ρ.Injective ∧ xDropNorm (xRen ρ Γ) = xDropNorm Γ' ∧
+    ∀ it ∈ xRen ρ Γ, XItem.isNorm it → it ∈ Γ'
+
+/-- **It is reflexive**, the identity renaming doing nothing — so a derivation satisfying the
+stopping condition has no two equal systems either. -/
+theorem XSubsumes.refl (Γ : XSystem S α ι) : XSubsumes Γ Γ :=
+  ⟨fun _ x => x, fun _ _ _ h => h, by rw [xRen_id], fun it hit _ => by rwa [xRen_id] at hit⟩
+
+variable [DecidableEq (Sigma α)]
+
+/-- **And the arity readings agree across it**, which is what `lem:term_princ` reads of it. -/
+theorem parLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
+    ∃ ρ : Ren S α, ρ.Injective ∧
+      ∀ p : Sigma α, parLevel Γ' ⟨p.1, ρ p.1 p.2⟩ = parLevel Γ p := by
+  obtain ⟨ρ, hρ, heq, -⟩ := h
+  refine ⟨ρ, hρ, fun p => ?_⟩
+  rw [← parLevel_xDropNorm Γ', ← heq, parLevel_xDropNorm, parLevel_xRen hρ]
+
+theorem dedLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
+    ∃ ρ : Ren S α, ρ.Injective ∧
+      ∀ p : Sigma α, dedLevel Γ' ⟨p.1, ρ p.1 p.2⟩ = dedLevel Γ p := by
+  obtain ⟨ρ, hρ, heq, -⟩ := h
+  refine ⟨ρ, hρ, fun p => ?_⟩
+  rw [← dedLevel_xDropNorm Γ', ← heq, dedLevel_xDropNorm, dedLevel_xRen hρ]
+
+end Subsume
 
 end Procedure
