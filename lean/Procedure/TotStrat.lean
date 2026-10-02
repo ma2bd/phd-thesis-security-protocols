@@ -234,12 +234,12 @@ companion reading of `maxar` this is what makes `ar(X₀)` the cut the phase a `
 runs at. -/
 theorem maxpar_ctx_subst_le [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     {t : Val S α ι τ₀} {ν₀ : S.Srt} {l : Term S α ν₀} (d : Decomp l)
-    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {rcp : Subst S (Hole S α) α}
     (hwf : XSysWF (Γ₁ ++ XItem.ded X₀ t :: Γ₂))
     (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
-    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
-    (hYpar : ∀ q ∈ d.ys ++ d.zs,
-      (⟨q.1, Ys q⟩ : Sigma α) ∉ xPars (Γ₁ ++ XItem.ded X₀ t :: Γ₂))
+    (hyz : ∀ q ∈ d.ys ++ d.zs, (rcp q.1 q.2).varFinset = ∅ ∨
+      ∃ y : α q.1, rcp q.1 q.2 = Term.var y ∧
+        (⟨q.1, y⟩ : Sigma α) ∉ xPars (Γ₁ ++ XItem.ded X₀ t :: Γ₂))
     {υ : S.Srt} (M : Term S (Hole S α) υ)
     (hM : ∀ q : Sigma (Hole S α), HoleIn q M → q ∈ d.pars) :
     maxpar (Γ₁ ++ XItem.ded X₀ t :: Γ₂) (M.subst rcp)
@@ -251,10 +251,13 @@ theorem maxpar_ctx_subst_le [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S
     · exact Or.inr (List.mem_append_right _ hq')
   rcases hcase with hq' | hq'
   · exact maxpar_le_dedLevel_of_recipeOpen hwf (hleg q hq')
-  · rw [hfresh q hq', maxpar_var]
-    have h0 : parLevel (Γ₁ ++ XItem.ded X₀ t :: Γ₂) (⟨q.1, Ys q⟩ : Sigma α) = 0 := by
+  rcases hyz q hq' with hcl | ⟨y, hy, hypar⟩
+  · rw [maxpar, hcl, Finset.sup_empty]
+    exact Nat.zero_le _
+  · rw [hy, maxpar_var]
+    have h0 : parLevel (Γ₁ ++ XItem.ded X₀ t :: Γ₂) (⟨q.1, y⟩ : Sigma α) = 0 := by
       by_contra hc
-      exact hYpar q hq' ((parLevel_pos_iff _ _).mp (by omega))
+      exact hypar ((parLevel_pos_iff _ _).mp (by omega))
     omega
 
 /-- **And the other reading of that recipe, in the system a `Context` step builds**: the thesis'
@@ -267,13 +270,13 @@ constrain (a binder of the equation the step records) has arity zero. The disjoi
 parameters need is an input, the system's own well-formedness being available only after the step's
 record has been applied. -/
 theorem maxar_ctx_subst_le [Kinds S] {Γ₁ Θ Γ₂ : XSystem S α ι} {ν₀ : S.Srt} {l : Term S α ν₀}
-    (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    (d : Decomp l) {rcp : Subst S (Hole S α) α}
     (hpar : ∀ jt ∈ Θ, XItem.par jt = none)
     (hdisj : ∀ z ∈ xPars Γ₁, z ∉ xDed (Γ₁ ++ Θ ++ Γ₂))
     (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
-    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
-    (hYΓ₁ : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed Γ₁)
-    (hYΓ₂ : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed Γ₂)
+    (hyz : ∀ q ∈ d.ys ++ d.zs, (rcp q.1 q.2).varFinset = ∅ ∨
+      ∃ y : α q.1, rcp q.1 q.2 = Term.var y ∧
+        (⟨q.1, y⟩ : Sigma α) ∉ xDed Γ₁ ∧ (⟨q.1, y⟩ : Sigma α) ∉ xDed Γ₂)
     {υ : S.Srt} (M : Term S (Hole S α) υ)
     (hM : ∀ q : Sigma (Hole S α), HoleIn q M → q ∈ d.pars) :
     maxar (Γ₁ ++ Θ ++ Γ₂) (M.subst rcp) ≤ nPars Γ₁ := by
@@ -287,15 +290,18 @@ theorem maxar_ctx_subst_le [Kinds S] {Γ₁ Θ Γ₂ : XSystem S α ι} {ν₀ :
     refine maxar_le_nPars_of_recipeOpen (fun z hz hc => hdisj z hz ?_) (hleg q hq')
     rw [show (Γ₁ ++ Θ ++ Γ₂ : XSystem S α ι) = Γ₁ ++ (Θ ++ Γ₂) by simp]
     exact hc
-  · rw [hfresh q hq', maxar_var]
-    by_cases hmem : (⟨q.1, Ys q⟩ : Sigma α) ∈ xDed Θ
-    · rw [dedLevel_append_block hpar (hYΓ₁ q hq') hmem]
-    · have hnot : (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Θ ++ Γ₂) := by
+  rcases hyz q hq' with hcl | ⟨y, hy, hYΓ₁, hYΓ₂⟩
+  · rw [maxar, hcl, Finset.sup_empty]
+    exact Nat.zero_le _
+  · rw [hy, maxar_var]
+    by_cases hmem : (⟨q.1, y⟩ : Sigma α) ∈ xDed Θ
+    · rw [dedLevel_append_block hpar hYΓ₁ hmem]
+    · have hnot : (⟨q.1, y⟩ : Sigma α) ∉ xDed (Γ₁ ++ Θ ++ Γ₂) := by
         rw [xDed_append, xDed_append]
         rintro ((h | h) | h)
-        · exact hYΓ₁ q hq' h
+        · exact hYΓ₁ h
         · exact hmem h
-        · exact hYΓ₂ q hq' h
+        · exact hYΓ₂ h
       rw [dedLevel_eq_zero_of_not_mem hnot]
       exact Nat.zero_le _
 
@@ -1793,10 +1799,102 @@ theorem xTotStratEqns_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Deco
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩))
 
 /-- **Corollary 4.26's bound at the designated constraint's own arity.** This is the cut the phase
-a `Context-2` step opens runs at, and the thesis takes it at `k' = ar(X₀)`
-(`cor:appl_context`): everything a further pre-resolution step could touch is a variable of the
-recipe the step offered, and so has arity at most `maxar` of it, or has arity strictly below what
-that recipe needs in parameters — and both readings are bounded by `ar(X₀)`. -/
+a `Context` step opens runs at, and the thesis takes it at `k' = ar(X₀)` (`cor:appl_context`):
+everything a further pre-resolution step could touch is a variable of the recipe the step offered,
+and so has arity at most `maxar` of it, or has arity strictly below what that recipe needs in
+parameters — and both readings are bounded by `ar(X₀)`.
+
+Read at the block abstractly, the two `Context` rules inserting different ones: all it asks is that
+the block publish no parameter, that its only constraints be the decomposition's own, and that it
+bind nothing the system already mentions. The recipe the step offers is `d.ctx.subst rcp'`, where
+`rcp'` carries a matched rule's recipe at each hole of `d.ls` and, at the others, either a fresh
+second-order variable or a closed term — which is the one place `Context-1` differs, its `z_j`
+holes taking closed public terms (finding 41). -/
+theorem dedLevel_xVnps_le_context {Γ₁ Γ₂ Θ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {t₀ : Val S α ι τ₀} {ν₀ : S.Srt} {l : Term S α ν₀} (d : Decomp l)
+    {rcp rcp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {xs : List (Sigma α)}
+    (hpre : XPreResolved (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hpar : ∀ jt ∈ Θ, XItem.par jt = none)
+    (hblockded : ∀ (ν : S.Srt) (Y : α ν) (u : Val S α ι ν), XItem.ded Y u ∈ Θ →
+      XItem.ded Y u ∈ d.constraints (ι := ι) Ys)
+    (hblockvars : ∀ jt ∈ Θ, ∀ z : Sigma α, XItem.dedVar jt = some z →
+      z ∉ xVars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hyz : ∀ q ∈ d.ys ++ d.zs, (rcp' q.1 q.2).varFinset = ∅ ∨
+      ∃ y : α q.1, rcp' q.1 q.2 = Term.var y ∧
+        (⟨q.1, y⟩ : Sigma α) ∉ xVars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ r ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset,
+      p ∉ xValVars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂)) :
+    ∀ p ∈ xVnps (xSubstFo μ (Γ₁ ++ Θ ++ XItem.ded X₀ t₀ :: Γ₂) ++ xRecordsFo xs μ),
+      dedLevel (xSubstFo μ (Γ₁ ++ Θ ++ XItem.ded X₀ t₀ :: Γ₂) ++ xRecordsFo xs μ) p
+        ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
+  intro p hp
+  have hX₀d : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) :=
+    List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+  have hblockfresh : ∀ jt ∈ Θ, ∀ z : Sigma α,
+      XItem.dedVar jt = some z → z ∉ xDed (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) :=
+    fun jt hjt z hz hc => hblockvars jt hjt z hz
+      (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+  -- the recipes the holes of `d.ls` carry are legal at the insertion point under `rcp'` too
+  have hleg' : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp' q.1 q.2) := by
+    intro q hq
+    rw [hsame q (List.mem_append_left _ hq)]
+    exact hleg q hq
+  have hdisj : ∀ z ∈ xPars Γ₁, z ∉ xDed (Γ₁ ++ Θ ++ XItem.ded X₀ t₀ :: Γ₂) := by
+    intro z hz hc
+    have hzΓ : z ∈ xPars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) := by
+      rw [xPars_append]
+      exact Or.inl hz
+    rw [xDed_append, xDed_append] at hc
+    rcases hc with (h | h) | h
+    · exact hwf.not_mem_xDed hzΓ (by rw [xDed_append]; exact Or.inl h)
+    · obtain ⟨jt, hjt, hd⟩ := List.mem_map.mp h
+      exact hblockvars jt hjt z hd (mem_xVars_of_mem_xIntro
+        (xBound_subset_xIntro _ (xPars_subset_xBound _ hzΓ)))
+    · exact hwf.not_mem_xDed hzΓ (by rw [xDed_append]; exact Or.inr h)
+  have hX₀Γ₁ : (⟨τ₀, X₀⟩ : Sigma α) ∉ xDed Γ₁ :=
+    (not_mem_xDed_of_dedVar (it := XItem.ded X₀ t₀) hwf rfl).1
+  have hlevX₀ : dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) = nPars Γ₁ :=
+    dedLevel_append_ded hX₀Γ₁
+  -- the two bounds on the recipe the step offers
+  have hmaxar : maxar (xSubstFo μ (Γ₁ ++ Θ ++ XItem.ded X₀ t₀ :: Γ₂) ++ xRecordsFo xs μ)
+        (d.ctx.subst rcp')
+      ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
+    rw [maxar_substFo_records, hlevX₀]
+    refine maxar_ctx_subst_le d hpar hdisj hleg' (fun q hq => (hyz q hq).imp id ?_) d.ctx
+      fun q hq => d.mem_pars_of_holeIn hq
+    rintro ⟨y, hy, hyv⟩
+    refine ⟨y, hy, fun hc => hyv ?_, fun hc => hyv ?_⟩
+    · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _
+        (by rw [xDed_append]; exact Or.inl hc)))
+    · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _
+        (by rw [xDed_append]; exact Or.inr hc)))
+  have hmaxpar : maxpar (xSubstFo μ (Γ₁ ++ Θ ++ XItem.ded X₀ t₀ :: Γ₂) ++ xRecordsFo xs μ)
+        (d.ctx.subst rcp')
+      ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
+    rw [maxpar_insert_substFo hpar]
+    refine maxpar_ctx_subst_le d hwf hleg' (fun q hq => (hyz q hq).imp id ?_) d.ctx
+      fun q hq => d.mem_pars_of_holeIn hq
+    rintro ⟨y, hy, hyv⟩
+    exact ⟨y, hy, fun hc => hyv (mem_xVars_of_mem_xIntro
+      (xBound_subset_xIntro _ (xPars_subset_xBound _ hc)))⟩
+  rcases xPrec_xVnps_context d hpre hstrat hblockded hpar hblockfresh
+      hrules hsame hfresh hsupp hxs hμvars hqfresh p hp with hvar | hlt
+  · exact le_trans (dedLevel_le_maxar hvar) hmaxar
+  · omega
+
+/-- **At `Context-2`'s block**, where the step offers the decomposition's context read at the very
+recipes it matched. -/
 theorem dedLevel_xVnps_le_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     {t₀ : Val S α ι τ₀} {ν₀ : S.Srt} {l : Term S α ν₀} (d : Decomp l)
     {ctx' : Term S (Hole S α) ν₀} {rcp : Subst S (Hole S α) α}
@@ -1820,22 +1918,12 @@ theorem dedLevel_xVnps_le_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.
         ++ xRecordsFo xs μ),
       dedLevel (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ XItem.ded X₀ t₀ :: Γ₂)
           ++ xRecordsFo xs μ) p
-        ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
-  intro p hp
-  -- the fresh constraints of the block, and the freshness the levels are read with
-  have hX₀d : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) :=
-    List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
-  have hYded : ∀ q ∈ d.ys ++ d.zs,
-      (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) := fun q hq hc =>
-    hYΓ q hq (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-  have hYpar : ∀ q ∈ d.ys ++ d.zs,
-      (⟨q.1, Ys q⟩ : Sigma α) ∉ xPars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) := fun q hq hc =>
-    hYΓ q hq (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hc)))
-  have hblockded : ∀ (ν : S.Srt) (Y : α ν) (u : Val S α ι ν),
-      XItem.ded Y u ∈ d.block₂ (ι := ι) Ys rcp ctx' →
-      XItem.ded Y u ∈ d.constraints (ι := ι) Ys := by
-    intro ν Y u hu
-    rw [Decomp.block₂] at hu
+        ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) :=
+  by
+  refine dedLevel_xVnps_le_context d hpre hstrat hwf (par_eq_none_of_mem_block₂ d)
+    (fun _ _ _ hu => ?_) (fun jt hjt z hz => ?_) hrules (fun _ _ => rfl) hfresh hleg
+    (fun q hq => Or.inr ⟨Ys q, hfresh q hq, hYΓ q hq⟩) hsupp hxs hμvars hqfresh
+  · rw [Decomp.block₂] at hu
     rcases List.mem_append.mp hu with hj | hj
     · rcases List.mem_append.mp hj with hj | hj
       · exact hj
@@ -1843,61 +1931,56 @@ theorem dedLevel_xVnps_le_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.
         obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
         exact absurd hq (by simp)
     · exact absurd hj (by simp)
-  have hblockvars : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ r : Sigma α,
-      XItem.dedVar jt = some r → r ∉ xVars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) := by
-    intro jt hjt r hr
-    rw [Decomp.block₂] at hjt
+  · rw [Decomp.block₂] at hjt
     rcases List.mem_append.mp hjt with hj | hj
     · rcases List.mem_append.mp hj with hj | hj
       · rw [Decomp.constraints] at hj
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
-        obtain rfl : (⟨q.1, Ys q⟩ : Sigma α) = r := by simpa [XItem.dedVar] using hr
+        obtain rfl : (⟨q.1, Ys q⟩ : Sigma α) = z := by simpa [XItem.dedVar] using hz
         exact hYΓ q (List.mem_append_left _ hq)
       · rw [Decomp.norms] at hj
         obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
-        exact absurd hr (by simp [XItem.dedVar])
+        exact absurd hz (by simp [XItem.dedVar])
     · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
         simpa using hj
-      exact absurd hr (by simp [XItem.dedVar])
-  have hblockfresh : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ r : Sigma α,
-      XItem.dedVar jt = some r → r ∉ xDed (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) :=
-    fun jt hjt r hr hc => hblockvars jt hjt r hr
-      (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
-  have hdisj : ∀ z ∈ xPars Γ₁,
-      z ∉ xDed (Γ₁ ++ d.block₂ Ys rcp ctx' ++ XItem.ded X₀ t₀ :: Γ₂) := by
-    intro z hz hc
-    have hzΓ : z ∈ xPars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) := by
-      rw [xPars_append]
-      exact Or.inl hz
-    rw [xDed_append, xDed_append] at hc
-    rcases hc with (h | h) | h
-    · exact hwf.not_mem_xDed hzΓ (by rw [xDed_append]; exact Or.inl h)
-    · obtain ⟨jt, hjt, hd⟩ := List.mem_map.mp h
-      exact hblockvars jt hjt z hd (mem_xVars_of_mem_xIntro
-        (xBound_subset_xIntro _ (xPars_subset_xBound _ hzΓ)))
-    · exact hwf.not_mem_xDed hzΓ (by rw [xDed_append]; exact Or.inr h)
-  have hX₀Γ₁ : (⟨τ₀, X₀⟩ : Sigma α) ∉ xDed Γ₁ :=
-    (not_mem_xDed_of_dedVar (it := XItem.ded X₀ t₀) hwf rfl).1
-  have hlevX₀ : dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) = nPars Γ₁ :=
-    dedLevel_append_ded hX₀Γ₁
-  -- the two bounds on the recipe the step offers
-  have hmaxar : maxar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ XItem.ded X₀ t₀ :: Γ₂)
-        ++ xRecordsFo xs μ) (d.ctx.subst rcp)
-      ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
-    rw [maxar_substFo_records, hlevX₀]
-    exact maxar_ctx_subst_le d (par_eq_none_of_mem_block₂ d) hdisj hleg hfresh
-      (fun q hq hc => hYded q hq (by rw [xDed_append]; exact Or.inl hc))
-      (fun q hq hc => hYded q hq (by rw [xDed_append]; exact Or.inr hc))
-      d.ctx fun q hq => d.mem_pars_of_holeIn hq
-  have hmaxpar : maxpar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ XItem.ded X₀ t₀ :: Γ₂)
-        ++ xRecordsFo xs μ) (d.ctx.subst rcp)
-      ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
-    rw [maxpar_insert_substFo (par_eq_none_of_mem_block₂ d)]
-    exact maxpar_ctx_subst_le d hwf hleg hfresh hYpar d.ctx fun q hq => d.mem_pars_of_holeIn hq
-  rcases xPrec_xVnps_context d hpre hstrat hblockded (par_eq_none_of_mem_block₂ d) hblockfresh
-      hrules (fun _ _ => rfl) hfresh hsupp hxs hμvars hqfresh p hp with hvar | hlt
-  · exact le_trans (dedLevel_le_maxar hvar) hmaxar
-  · omega
+      exact absurd hz (by simp [XItem.dedVar])
+
+/-- **And at `Context-1`'s**, where the holes it drops take closed public terms instead — which
+contribute nothing to either bound, and are the case finding 41 adds to the thesis'. -/
+theorem dedLevel_xVnps_le_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {t₀ : Val S α ι τ₀} {ν₀ : S.Srt} {l r : Term S α ν₀} (d : Decomp l)
+    {rcp rcp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {xs : List (Sigma α)}
+    (hpre : XPreResolved (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hzpub : ∀ q ∈ d.zs, (rcp' q.1 q.2).varFinset = ∅)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hYΓ : ∀ q ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset,
+      p ∉ xValVars (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂)) :
+    ∀ p ∈ xVnps (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ XItem.ded X₀ t₀ :: Γ₂)
+        ++ xRecordsFo xs μ),
+      dedLevel (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ XItem.ded X₀ t₀ :: Γ₂)
+          ++ xRecordsFo xs μ) p
+        ≤ dedLevel (Γ₁ ++ XItem.ded X₀ t₀ :: Γ₂) (⟨τ₀, X₀⟩ : Sigma α) := by
+  refine dedLevel_xVnps_le_context d hpre hstrat hwf (par_eq_none_of_mem_block₁ d)
+    (fun _ _ _ hu => mem_constraints_of_mem_block₁ d hu)
+    (fun jt hjt z hz => ?_) hrules hsame hfresh hleg (fun q hq => ?_) hsupp hxs hμvars hqfresh
+  · obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₁ d jt hjt z hz
+    exact hYΓ q (List.mem_append_left _ hq)
+  · rcases List.mem_append.mp hq with hq' | hq'
+    · refine Or.inr ⟨Ys q, ?_, hYΓ q hq⟩
+      rw [hsame q (List.mem_append_right _ hq'), hfresh q hq]
+    · exact Or.inl (hzpub q hq')
 
 end Context
 

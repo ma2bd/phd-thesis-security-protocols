@@ -1463,24 +1463,6 @@ theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
         hqfresh hμvars)),
       hlevels, havoids⟩
 
-/-- **The constraints of the block a `Context-1` step inserts are its own**, the other two items
-being a published rule and an equation. -/
-theorem mem_constraints_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
-    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
-    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ}
-    (h : XItem.ded Y u ∈ d.block₁ (ι := ι) Ys rcp rcp' r) :
-    XItem.ded Y u ∈ d.constraints (ι := ι) Ys := by
-  rw [Decomp.block₁] at h
-  rcases List.mem_append.mp h with hj | hj
-  · rcases List.mem_append.mp hj with hj | hj
-    · exact hj
-    · rw [Decomp.norms] at hj
-      obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
-      exact absurd heq (by simp)
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-    rcases hj with heq | heq
-    exacts [absurd heq (by simp), absurd heq (by simp)]
-
 /-- **And they are fresh**, which is what the levels and the equations of the system a `Context-1`
 step builds are read with. -/
 theorem dedVar_block₁_fresh {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}

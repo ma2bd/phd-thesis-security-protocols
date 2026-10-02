@@ -1988,6 +1988,24 @@ theorem par_eq_none_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d :
         simpa using hj
       rfl
 
+/-- **The constraints of the block a `Context-1` step inserts are its own**, the other two items
+being a published rule and an equation. -/
+theorem mem_constraints_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {υ : S.Srt} {Y : α υ} {u : Val S α ι υ}
+    (h : XItem.ded Y u ∈ d.block₁ (ι := ι) Ys rcp rcp' r) :
+    XItem.ded Y u ∈ d.constraints (ι := ι) Ys := by
+  rw [Decomp.block₁] at h
+  rcases List.mem_append.mp h with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · exact hj
+    · rw [Decomp.norms] at hj
+      obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+    rcases hj with heq | heq
+    exacts [absurd heq (by simp), absurd heq (by simp)]
+
 /-- And its constraints are the fresh ones the rule chose. -/
 theorem dedVar_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α} :
