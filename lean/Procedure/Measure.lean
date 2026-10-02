@@ -795,8 +795,10 @@ def xFactsStrat (Γ : XSystem S α ι) : Set (XFact S α ι) :=
 
 /-- **The excused recipe, carried along a step's record.** A phase a `Context-1` step opens keeps
 one recipe out of the frame, and each pre-resolution step of that phase substitutes its own record
-into it. -/
-def eSubst (ρ : Subst S α α) (e : Option ((τ : S.Srt) × Term S α τ)) :
+into it. This is the very map `xTotStratBut_of_step` already carries the excused rule along by, so
+reading that lemma's conclusion as `XTotStratBut Γ' (eSubst ρ e)` is a matter of notation; it is an
+`abbrev` so that the two spellings are interchangeable. -/
+abbrev eSubst (ρ : Subst S α α) (e : Option ((τ : S.Srt) × Term S α τ)) :
     Option ((τ : S.Srt) × Term S α τ) :=
   e.map fun q => ⟨q.1, (q.2).subst ρ⟩
 

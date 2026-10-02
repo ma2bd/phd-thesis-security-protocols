@@ -2716,10 +2716,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      the recipe (`xFactsStrat` is by definition the totally stratified rules), so
      `exists_project_data`'s `XTotStrat Γ M` comes from `xTotStrat_of_mem_xFactsStrat` and no
      longer needs `XTotStratSys Γ` at all — which is exactly the hypothesis that could not be had;
-     and `XRule Γ M t` comes from `xRule_of_mem_xFactsStrat` the same way. What is left to check
-     is `exists_imitate_data`, which wants its sub-derivations instantiated
+     and `XRule Γ M t` comes from `xRule_of_mem_xFactsStrat` the same way. And
+     `exists_imitate_data`, which wants its sub-derivations instantiated
      (`XDed (xFacts rc lv Γ) ((Ns i).subst rc) (Val.isubst lv (ts i))`) where the restricted one
-     gives them syntactic.
+     gives them syntactic, is served by `xDed_inst_of_syn` — `exists_syn_of_xDed`'s converse — the
+     pointwise agreement of the arguments under the assignment being a rewrite away.
+
+     **So every ingredient the refactor needs now exists**, and one of them was already there:
+     `xTotStratBut_of_step` carries the excused rule along a pre-resolution step by exactly the map
+     `eSubst` is — its conclusion *is* `XTotStratBut Γ' (eSubst ρ e)`, checked, with no conversion
+     — which is what lets a phase iterate with `exc` in hand. The list is: `xFactsAway` and its
+     four inclusions, `xDed_away_cases`, `xDed_inst_of_syn`, `xTotStratBut_of_step`, and
+     `exists_xDed_restricted_ne` for the input.
+
+     What is left is one refactor of the pre-resolution phase, which has to be done in one go
+     because its parts move together: `exists_pre_step_of_app` takes the restricted derivation and
+     `XTotStratBut Γ exc` in place of `XTotStratSys Γ`; `exists_pre_step_of_same` is generalised
+     the same way (it already consumes a restricted derivation, finding 66); both make their
+     `MeasLe` and `rFun ≤` conclusions conditional on `exc = none` and hand out the excused recipe
+     the step leaves (`exc'`, with `XTotStratBut Δ exc'`); the dispatch threads it; and `XPreData`
+     gains `exc` beside `Ψ`, with `tot` moved in from `XPhaseOkBut`. The three discharged branches
+     instantiate `exc := none` throughout, where the away-frame is the cut and the measures come
+     back unconditionally.
 
    What is **not** done, and is the next concrete step: the *dispatch* still reads a constraint's
    derivation over the whole frame (`xDed_ded_cases`, hence `exists_project_data` asking
