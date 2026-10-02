@@ -605,6 +605,67 @@ theorem xTotStratBut_of_step [Nonempty ι] (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
     exists_xPrecOf_xVnps_of_step hwf hwf' hstrat hstep
   exact ⟨ρ, μ, hrule, hded, xTotStratBut_of_keeps hwf hwf' hlev hrec hknow htot⟩
 
+/-- **`Coalesce` keeps all but the one rule totally stratified, at its *own* record.** This is
+`xTotStratBut_of_step` with the record named rather than existential, which is what a phase that
+excuses a rule needs: the frame it reads `Rfun*` over travels by the same record, so the excused
+recipe has to be carried by that one and not by an unnamed one (findings 76 and 77). -/
+theorem xTotStratBut_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ}
+    (hwf : XSysWF ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃))
+    (hwf' : XSysWF (xSubstSo (oneSubst X₂ (Term.var X₁))
+      ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+    (hlev : XLevelsOk ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃)
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+    {e : Option ((υ : S.Srt) × Term S α υ)}
+    (htot : XTotStratBut ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃) e) :
+    XTotStratBut (xSubstSo (oneSubst X₂ (Term.var X₁))
+        ((Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))
+      (e.map fun q => ⟨q.1, (q.2).subst (oneSubst X₂ (Term.var X₁))⟩) :=
+  xTotStratBut_of_keeps hwf hwf' hlev (xRecordOk_coalesce hwf hlev) xKnowFrom_coalesce htot
+
+/-- **`Imitate`'s**, the same way. -/
+theorem xTotStratBut_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hwf' : XSysWF (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+    {e : Option ((υ : S.Srt) × Term S α υ)}
+    (htot : XTotStratBut (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) e) :
+    XTotStratBut (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      (e.map fun q => ⟨q.1,
+        (q.2).subst (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))⟩) :=
+  xTotStratBut_of_keeps hwf hwf' hlev (xRecordOk_imitate hwf hXs hlev) xKnowFrom_imitate htot
+
+/-- **And `Project`'s**, where the unifier is applied as well. -/
+theorem xTotStratBut_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ))
+    (hleg : XRecipeOpen Γ₁ M)
+    (hlev : XLevelsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ))
+    {e : Option ((υ : S.Srt) × Term S α υ)}
+    (htot : XTotStratBut (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) e) :
+    XTotStratBut (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ)
+      (e.map fun q => ⟨q.1, (q.2).subst (oneSubst X M)⟩) :=
+  xTotStratBut_of_keeps hwf hwf' hlev (xRecordOk_project hwf hwf' hleg hlev)
+    xKnowFrom_project htot
+
 /-- **And so does a whole run of them**, the records and the unifiers composing. -/
 theorem xTotStratBut_of_preStar [Nonempty ι] (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hrun : XPreStar Γ Γ') {e : Option ((τ : S.Srt) × Term S α τ)} (htot : XTotStratBut Γ e) :
