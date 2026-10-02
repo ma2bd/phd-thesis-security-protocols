@@ -190,6 +190,36 @@ theorem Decomp.nodup_holeList {l : Term S α τ₀} (d : Decomp l)
     m.Nodup ∧ ∀ q ∈ m, q ∈ holeList d.ctx :=
   ⟨hm.nodup d.nodup, fun _ hq => mem_holeList.mpr (d.holeIn_of_mem_pars (hm.subset hq))⟩
 
+/-- **The `z̄`'s own variables.** A hole of `d.zs` holds a variable, so this is the set
+`{z₁,…,z_q}` itself, written the way `Decomp.lsVars` writes `var(l₁,…,lₙ)`. -/
+def Decomp.zsVars {l : Term S α τ₀} (d : Decomp l) : Set (Sigma α) :=
+  ⋃ q ∈ d.zs, ↑(q.2).varFinset
+
+/-- **`var(l) ⊆ var(l̄) ∪ {z̄}`.** Every variable of the decomposed term is a variable of one of the
+`lᵢ` or one of the `z_j`; the `yⱼ` contribute nothing of their own, being variables of the `lᵢ`
+already (`ysVar`). The reading of `l` off the holes is `varFinset_subst_holes`, applied at the
+substitution that sends every hole to the term it stands for — which is `Decomp.inst`.
+
+This is what `Qadd`'s `Context-2` clause needs of its `μ`: `μ` is the identity on the `z̄`, and on
+`var(l̄)` it carries each variable into a subterm of the value of a rule of `Φ`, so `rμ` is built
+from a finite set of terms whenever `var(r) ⊆ var(l)` — which subterm-convergence gives. -/
+theorem Decomp.varFinset_subset_lsVars_union_zsVars {l : Term S α τ₀} (d : Decomp l) :
+    (↑l.varFinset : Set (Sigma α)) ⊆ d.lsVars ∪ d.zsVars := by
+  have h := varFinset_subst_holes (σ := fun _ m => m) (V := d.lsVars ∪ d.zsVars) (D := d.ctx)
+    (allHoles_iff.mpr fun q hq => ?_)
+  · rw [d.inst] at h
+    exact h
+  have hmem : q ∈ d.pars := d.mem_pars_of_holeIn hq
+  rw [Decomp.pars_eq, List.mem_append, List.mem_append] at hmem
+  rcases hmem with (hq' | hq') | hq'
+  · exact fun p hp => Or.inl (Set.mem_biUnion hq' hp)
+  · obtain ⟨p, hp, y, hy, hyp⟩ := d.ysVar q hq'
+    refine fun r hr => Or.inl (Set.mem_biUnion hp ?_)
+    rw [hy, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff] at hr
+    rw [hr]
+    exact Finset.mem_coe.mpr hyp
+  · exact fun p hp => Or.inr (Set.mem_biUnion hq' hp)
+
 /-- **A rule has finitely many decompositions**, which is the fact §4.5 asserts in passing
 (procedure.tex:1700–1704). The context is one of finitely many (`ctxsOver_finite`), the three lists
 are repetition-free over its holes, and everything else the structure carries is a proposition — so
