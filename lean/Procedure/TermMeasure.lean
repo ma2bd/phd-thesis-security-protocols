@@ -1,6 +1,7 @@
 import Procedure.Reduce
 import Procedure.Fresh
 import Procedure.DecompFinite
+import Procedure.RuleFresh
 import Mathlib.Algebra.BigOperators.Finprod
 
 /-!
@@ -491,18 +492,28 @@ def XQaddContext₂ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (�
       XDed (xFactsSyn Γ ∪ xZFacts d Z) N (fun _ => r.subst μ) ∧
       e = XItem.eqn (d.binders Z) (d.ctx.subst rcp) N
 
+/-- **The substitution clause (c) closes the binders with**: the fixed constant of its sort at each
+`Zₖ`, and the identity elsewhere. The thesis writes `N = M{Zₖ ↦ c_{sort(Zₖ)}}`, with one closed
+public constant `c_τ` fixed per sort — the same device as the fixed `𝒴` (finding 86), and §4.4
+already carries the family's existence as a hypothesis (`hconst`). Taking it as a parameter rather
+than existentially is what makes `N` a *function* of `M`, and so `Qadd(Σ)` finite: a sort has in
+general infinitely many closed public terms. -/
+noncomputable def cstOf {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Z : (q : Sigma (Hole S α)) → α q.1) (C : (τ : S.Srt) → Term S α τ) : Subst S α α :=
+  open scoped Classical in
+  fun υ y => if ∃ q ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) = ⟨υ, y⟩ then C υ else Term.var y
+
 /-- **Clause (c)**, `Context-1`'s equation: the same data, with `r` a strict subterm of the `lᵢ` or
 a closed reduced right-hand side of `R`, and the other side of the equation `M` with its binders
-replaced by public closed constants. -/
-def XQaddContext₁ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι)
-    (e : XItem S α ι) : Prop :=
+closed off by the fixed constants. -/
+def XQaddContext₁ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) (e : XItem S α ι) : Prop :=
   ∃ (τ₀ : S.Srt) (l r : Term S α τ₀), (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧
-    ∃ (d : Decomp l) (μ : Subst S α α) (rcp : Subst S (Hole S α) α) (cst : Subst S α α),
+    ∃ (d : Decomp l) (μ : Subst S α α) (rcp : Subst S (Hole S α) α),
       XQaddCtxOk Γ d μ Z rcp ∧
       ((∃ q ∈ d.ls, IsProperSubterm r q.2) ∨ (⟨τ₀, r⟩ : STerm S α) ∈ xRulesClosedRhs R) ∧
-      (∀ q ∈ d.zs, PubTerm (cst q.1 (Z q)) ∧ (cst q.1 (Z q)).varFinset = ∅) ∧
-      (∀ p : Sigma α, (∀ q ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) ≠ p) → cst p.1 p.2 = Term.var p.2) ∧
-      e = XItem.eqn (d.binders Z) (d.ctx.subst rcp) ((d.ctx.subst rcp).subst cst)
+      e = XItem.eqn (d.binders Z) (d.ctx.subst rcp)
+        ((d.ctx.subst rcp).subst (cstOf d Z C))
 
 end QaddCtx
 
@@ -631,19 +642,85 @@ theorem mem_substsFrom_rhs_of_qaddCtxOk {Γ : XSystem S α ι} (i₀ : ι)
 
 end CandsOk
 
+section RecipeCount
+
+variable [Kinds S] [Subsingleton ι]
+
+/-- **The recipe count at a fixed sort**, which is the form the `Context` clauses read it in. -/
+theorem finite_recipes_of_vals' (i₀ : ι) {F : Set (XFact S α ι)} (hF : F.Finite)
+    {τ : S.Srt} {V : Set (Term S α τ)} (hV : V.Finite) :
+    {N : Term S α τ | ∃ v : Val S α ι τ, XDed F N v ∧ v i₀ ∈ V}.Finite := by
+  refine Set.Finite.subset (Set.Finite.biUnion hV fun u _ =>
+    Set.Finite.image (fun p : Term S α τ × Val S α ι τ => p.1)
+      (finite_xDed_eq (lv := dsubstVars S α ι) hF i₀ u)) ?_
+  rintro N ⟨v, hded, hmem⟩
+  exact Set.mem_biUnion hmem ⟨(N, v), ⟨hded, by rw [Val.isubst_dsubstVars]⟩, rfl⟩
+
+end RecipeCount
+
+section QaddFinite
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α}
+
+/-- **Clause (b) is finite.** Everything is now in place: finitely many rules, finitely many
+decompositions of each (`Decomp.finite`), the recipe for `l` filled from a finite set
+(`mem_substsFrom_ctx_of_qaddCtxOk`, `substsFrom_finite`), and finitely many recipes for `rμ` —
+itself one of finitely many terms, `var(r) ⊆ var(l)` coming from the subterm property. -/
+theorem xQaddContext₂_finite (i₀ : ι) (hR : R.Finite) (hsub : SubtermProperty R)
+    (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι) :
+    {e | XQaddContext₂ R Z Γ e}.Finite := by
+  refine Set.Finite.subset (Set.Finite.biUnion hR fun p _ =>
+    Set.Finite.biUnion (Set.finite_univ (α := Decomp p.lhs)) fun d _ =>
+      Set.Finite.image (fun MN : Term S α p.sort × Term S α p.sort =>
+        XItem.eqn (ι := ι) (d.binders Z) MN.1 MN.2)
+        (Set.Finite.prod (substsFrom_finite (xHoleCands_finite Γ i₀ d Z) d.ctx)
+          (finite_recipes_of_vals' i₀
+            ((xFactsC_finite Term.idSubst (dsubstVars S α ι) Γ).union (xZFacts_finite d Z))
+            (substsFrom_finite (xValCands_finite Γ i₀ d) p.rhs)))) ?_
+  rintro e ⟨τ₀, l, r, hmem, d, μ, rcp, N, hok, hded, rfl⟩
+  exact Set.mem_biUnion (x := (⟨τ₀, l, r⟩ : Rule S α)) hmem
+    (Set.mem_biUnion (x := d) (Set.mem_univ d)
+      ⟨(d.ctx.subst rcp, N), ⟨mem_substsFrom_ctx_of_qaddCtxOk i₀ hok,
+        ⟨fun _ => r.subst μ, hded,
+          mem_substsFrom_rhs_of_qaddCtxOk i₀ hok (rhsVars_of_subtermProperty hsub _ hmem)⟩⟩, rfl⟩)
+
+end QaddFinite
+
+section QaddFinite₁
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Subsingleton ι] {R : Rules S α}
+
+/-- **And clause (c) is too**, more easily: its other side is a *function* of the first, the
+binders being closed off by the fixed constants. -/
+theorem xQaddContext₁_finite (i₀ : ι) (hR : R.Finite)
+    (Z : (q : Sigma (Hole S α)) → α q.1) (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) :
+    {e | XQaddContext₁ R Z C Γ e}.Finite := by
+  refine Set.Finite.subset (Set.Finite.biUnion hR fun p _ =>
+    Set.Finite.biUnion (Set.finite_univ (α := Decomp p.lhs)) fun d _ =>
+      Set.Finite.image (fun M : Term S α p.sort =>
+        XItem.eqn (ι := ι) (d.binders Z) M (M.subst (cstOf d Z C)))
+        (substsFrom_finite (xHoleCands_finite Γ i₀ d Z) d.ctx)) ?_
+  rintro e ⟨τ₀, l, r, hmem, d, μ, rcp, hok, -, rfl⟩
+  exact Set.mem_biUnion (x := (⟨τ₀, l, r⟩ : Rule S α)) hmem
+    (Set.mem_biUnion (x := d) (Set.mem_univ d)
+      ⟨d.ctx.subst rcp, mem_substsFrom_ctx_of_qaddCtxOk i₀ hok, rfl⟩)
+
+end QaddFinite₁
+
 section QaddSet
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
 
 /-- **`Qadd(Σ)`**, the equations directly addable to `Σ`: the three clauses, with the ones the
 system already carries taken away — the thesis' "elle n'appartient pas à `Ψ`". -/
-def xQaddSet (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι) :
-    Set (XItem S α ι) :=
-  {e | e ∉ Γ ∧ (e ∈ xQaddDiscardSet Γ ∨ XQaddContext₂ R Z Γ e ∨ XQaddContext₁ R Z Γ e)}
+def xQaddSet (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) : Set (XItem S α ι) :=
+  {e | e ∉ Γ ∧ (e ∈ xQaddDiscardSet Γ ∨ XQaddContext₂ R Z Γ e ∨ XQaddContext₁ R Z C Γ e)}
 
 /-- **And their number**, the measure's sixth component. -/
 noncomputable def xQadd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (Γ : XSystem S α ι) : ℕ := (xQaddSet R Z Γ).ncard
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) : ℕ := (xQaddSet R Z C Γ).ncard
 
 /-- **The clause `Discard` contributes is finite**, which is the part of the thesis' finiteness
 lemma that needs nothing but its two counting arguments. What the other two clauses need beyond
@@ -651,13 +728,25 @@ them is that a rule of `R` have finitely many **decompositions** — which the t
 passing, "le nombre de décompositions de règles dans `𝓡` est fini" (procedure.tex:1700–1704), and
 which is not yet proved here. -/
 theorem xQaddSet_subset (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (Γ : XSystem S α ι) :
-    xQaddSet R Z Γ ⊆ xQaddDiscardSet Γ ∪ {e | XQaddContext₂ R Z Γ e} ∪
-      {e | XQaddContext₁ R Z Γ e} := by
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) :
+    xQaddSet R Z C Γ ⊆ xQaddDiscardSet Γ ∪ {e | XQaddContext₂ R Z Γ e} ∪
+      {e | XQaddContext₁ R Z C Γ e} := by
   rintro e ⟨-, h | h | h⟩
   · exact Or.inl (Or.inl h)
   · exact Or.inl (Or.inr h)
   · exact Or.inr h
+
+/-- **`Qadd(Σ)` is finite**, which is the thesis' own lemma (procedure.tex:6207–6234) and what makes
+`qadd(Σ)` a number. The three clauses are finite one by one: `Discard`'s by the two counting
+arguments §4.4 already had, and the two `Context` ones by those together with the finiteness of the
+decompositions of a rule — asserted in passing by the thesis, and proved here
+(`Procedure/DecompFinite.lean`). -/
+theorem xQaddSet_finite [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {R : Rules S α}
+    (hR : R.Finite) (hsub : SubtermProperty R) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) : (xQaddSet R Z C Γ).Finite :=
+  (((xQaddDiscardSet_finite i₀ Γ).union
+    (xQaddContext₂_finite i₀ hR hsub Z Γ)).union
+      (xQaddContext₁_finite i₀ hR Z C Γ)).subset (xQaddSet_subset R Z C Γ)
 
 end QaddSet
 
@@ -743,18 +832,19 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
 Two of the seven are read at an index, as everything in this development is (finding 48): the
 narrowable terms and the matches a `Context` rule has still to try. The binders of `Qadd`'s
 equations are named by the family `Z`, fixed once — this encoding's stand-in for the thesis' finite
-set `𝒴` of second-order variables (finding 86). -/
+set `𝒴` of second-order variables (finding 86) — and `C` is the family of closed public constants
+its `Context-1` clause closes them off with, fixed the same way. -/
 noncomputable def measT (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
-    (Γ : XSystem S α ι) (i : ι) : MeasT :=
-  (xNarr R Γ i, cCount Γ, xLevelSum R Γ, xNmatch R Γ i, xNres Γ, xQadd R Z Γ, xSar Γ)
+    (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) (i : ι) : MeasT :=
+  (xNarr R Γ i, cCount Γ, xLevelSum R Γ, xNmatch R Γ i, xNres Γ, xQadd R Z C Γ, xSar Γ)
 
 /-- **A drop in the first component is a drop in the measure** — the case most of §4.5's per-rule
 lemmas are in, `Narrowing` and the `Context` rules consuming a narrowable term. The deeper
 components are reached through `Prod.Lex.right`, as the thesis reaches them: equality on the
 earlier ones and a strict drop on the next. -/
 theorem measT_lt_of_narr {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {Γ Δ : XSystem S α ι} {i : ι} (h : xNarr R Δ i < xNarr R Γ i) :
-    measT R Z Δ i < measT R Z Γ i :=
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (h : xNarr R Δ i < xNarr R Γ i) : measT R Z C Δ i < measT R Z C Γ i :=
   Prod.Lex.left _ _ h
 
 end Meas
