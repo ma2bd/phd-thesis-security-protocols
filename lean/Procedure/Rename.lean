@@ -107,6 +107,55 @@ theorem Val.isubst_renId {τ : S.Srt} (t : Val S α ι τ) :
 @[simp] theorem xRen_id (Γ : XSystem S α ι) : xRen (fun _ x => x) Γ = Γ := by
   rw [xRen, List.map_id'' XItem.ren_id]
 
+/-- **An injective renaming.** What the positional readings need, in a form an induction can
+carry. -/
+def Ren.Injective (ρ : Ren S α) : Prop := ∀ (τ : S.Srt) (x y : α τ), ρ τ x = ρ τ y → x = y
+
+/-- **An invertible renaming**, the thesis' "renommage inversible": one with a two-sided inverse.
+On an infinite supply of variables an injection need not be one, but the thesis asks invertibility
+only on `var*(Σ)` — a finite set — and an injection on a finite set extends to a bijection, so
+asking it of the whole map loses nothing. -/
+structure RenInv (ρ σ : Ren S α) : Prop where
+  left : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x
+  right : ∀ (τ : S.Srt) (x : α τ), ρ τ (σ τ x) = x
+
+theorem RenInv.injective {ρ σ : Ren S α} (h : RenInv ρ σ) : Ren.Injective ρ :=
+  fun τ x y hc => by rw [← h.left τ x, hc, h.left]
+
+theorem RenInv.symm {ρ σ : Ren S α} (h : RenInv ρ σ) : RenInv σ ρ := ⟨h.right, h.left⟩
+
+/-- **Undoing a renaming on a term.** -/
+theorem Term.subst_ren_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
+    {τ : S.Srt} (t : Term S α τ) : (t.subst ρ.toSubst).subst σ.toSubst = t := by
+  rw [Term.subst_subst]
+  have hid : (fun (υ : S.Srt) (x : α υ) => Term.subst σ.toSubst (ρ.toSubst υ x))
+      = (Term.idSubst : Subst S α α) := by
+    funext υ x
+    change Term.subst σ.toSubst (Term.var (ρ υ x)) = Term.var x
+    rw [Term.subst_var, Ren.toSubst_apply, h]
+  rw [hid, Term.subst_id]
+
+/-- **And on a value.** -/
+theorem Val.isubst_ren_ren {ρ σ : Ren S α}
+    (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (diag σ.toSubst) (Val.isubst (diag ρ.toSubst) t) = t := by
+  funext i
+  rw [Val.isubst, Val.isubst]
+  exact Term.subst_ren_ren h (t i)
+
+/-- **So a renaming undone is the identity**, item by item. -/
+theorem XItem.ren_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
+    (it : XItem S α ι) : XItem.ren σ (XItem.ren ρ it) = it := by
+  cases it <;>
+    simp [XItem.ren, h, Term.subst_ren_ren h, Val.isubst_ren_ren h, List.map_map,
+      Function.comp_def, List.map_id'']
+
+/-- **And so is a renamed system undone.** -/
+theorem xRen_xRen {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
+    (Γ : XSystem S α ι) : xRen σ (xRen ρ Γ) = Γ := by
+  rw [xRen, xRen, List.map_map]
+  exact List.map_id'' (fun it => XItem.ren_ren h it) Γ
+
 end Act
 
 /-! ## The positional readings survive -/
@@ -135,11 +184,6 @@ section Levels
     by_cases h : (XItem.par it).isSome = true
     · simp [h, ih]
     · simp [h, ih]
-
-/-- **An injective renaming.** The thesis asks `ρ|_{var*(Σ)}` to be invertible; asking it of the
-whole map loses nothing, each sort's supply of variables being infinite, and it is what the
-positional readings need in a form an induction can carry. -/
-def Ren.Injective (ρ : Ren S α) : Prop := ∀ (τ : S.Srt) (x y : α τ), ρ τ x = ρ τ y → x = y
 
 theorem Ren.sigma_ne {ρ : Ren S α} (hρ : ρ.Injective) :
     ∀ {p q : Sigma α}, p ≠ q → (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ≠ ⟨q.1, ρ q.1 q.2⟩ := by
