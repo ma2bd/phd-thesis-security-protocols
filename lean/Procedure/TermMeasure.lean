@@ -1,4 +1,5 @@
 import Procedure.Reduce
+import Procedure.Fresh
 import Mathlib.Algebra.BigOperators.Finprod
 
 /-!
@@ -350,5 +351,64 @@ theorem xNres_le_of_subset [Finite ι] {Γ Δ : XSystem S α ι} (h : xNresSet �
   Set.ncard_le_ncard h (xNresSet_finite Γ)
 
 end Nres
+
+/-! ## The seventh component: the arities of the unresolved second-order variables -/
+
+section Sar
+
+variable [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- **What one item contributes to `var*(Σ)`**: all of its variables, except that a
+**first-order** record contributes none. The thesis' `var*(Σ) = var(Φ; Ψ; 𝒞; 𝒩; 𝒴σ)`
+(procedure.tex:6246) reads `σ` at the second-order variables only, and those are the `solSo`
+records. -/
+def XItem.varsStarFinset : XItem S α ι → Finset (Sigma α)
+  | .solFo _ _ => ∅
+  | it => it.varsFinset
+
+/-- **`var*(Σ)`**, the variables the measure's last component sums over. -/
+def xVarStarFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
+  Γ.foldr (fun it acc => XItem.varsStarFinset it ∪ acc) ∅
+
+theorem mem_xVarStarFinset {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ) {p : Sigma α}
+    (hp : p ∈ XItem.varsStarFinset it) : p ∈ xVarStarFinset Γ := by
+  induction Γ with
+  | nil => exact absurd hit (by simp)
+  | cons it₀ rest ih =>
+    rw [xVarStarFinset, List.foldr_cons]
+    rcases List.mem_cons.mp hit with rfl | hit'
+    · exact Finset.mem_union_left _ hp
+    · exact Finset.mem_union_right _ (ih hit')
+
+/-- **And it is no more than the variables the system mentions**, an item's star-contribution being
+its own variables or nothing. -/
+theorem xVarStarFinset_subset (Γ : XSystem S α ι) : xVarStarFinset Γ ⊆ xVarFinset Γ := by
+  intro p hp
+  induction Γ with
+  | nil => exact absurd hp (by simp [xVarStarFinset])
+  | cons it rest ih =>
+    rw [xVarStarFinset, List.foldr_cons, Finset.mem_union] at hp
+    rw [xVarFinset, List.foldr_cons, Finset.mem_union]
+    rcases hp with hp | hp
+    · refine Or.inl ?_
+      cases it with
+      | solFo x t => exact absurd hp (by simp [XItem.varsStarFinset])
+      | _ => exact hp
+    · exact Or.inr (ih hp)
+
+/-- **`sar(Σ) = ∑_{X ∈ var*(Σ)} ar(X)`** (procedure.tex:6239–6246), the measure's seventh and last
+component. The thesis sums over the *second-order* variables of `var*(Σ)`, and summing over all of
+them comes to the same thing here: `ar(X)` is `dedLevel`, which is `0` at a variable no constraint
+introduces (`Procedure/Arity.lean`), so the first-order ones contribute nothing on their own. -/
+def xSar (Γ : XSystem S α ι) : ℕ := ∑ p ∈ xVarStarFinset Γ, dedLevel Γ p
+
+/-- **The last component drops with the variables it is read over**, at a step that leaves the
+arities alone — which is what a record of the solution does, every rule that creates one being a
+rule that resolves a variable. -/
+theorem xSar_le_of_subset {Γ Δ : XSystem S α ι} (hvars : xVarStarFinset Δ ⊆ xVarStarFinset Γ)
+    (hlev : ∀ p ∈ xVarStarFinset Δ, dedLevel Δ p ≤ dedLevel Γ p) : xSar Δ ≤ xSar Γ :=
+  le_trans (Finset.sum_le_sum hlev) (Finset.sum_le_sum_of_subset hvars)
+
+end Sar
 
 end Procedure
