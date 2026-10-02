@@ -2791,7 +2791,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    What is left of `lem:comp_prio` is one thing: `exists_context_step`'s `Context-1` branch has to
    hand out what its `Context-2` branch already does — the invariant's two conditions on the pair,
-   the arity bound at the cut, and the `Rfun*` transfer.
+   the arity bound at the cut, and the `Rfun*` transfer. Everything those rest on is now in place
+   and stated at the block rather than at `Context-2`'s: `dedLevel_xVnps_le_context` with its two
+   instances, `rStar_eq_empty_block(_of_move)` with its two, `xEqnsOk_block`, the frame inclusion
+   `xFactsAway_context₁`, and `xAwayOk_context₁`.
+
+   One thing the wiring will need that is *not* a renaming, and that is worth setting down before
+   it is done. The `Context-2` branch shows `λ′ = λ` on the frame below the cut by instantiating
+   `exists_xSatBy_context`'s stability clause at `V := xFrameVars(Σ, k)` — the variables of the
+   values of the rules of `maxpar ≤ k` — and that clause asks `V` to be **closed** under the rules
+   of the system the step *builds*. For `Context-2` that is immediate (`xRule_block₂`: its block
+   derives no rule). For `Context-1` it is false as stated: the block publishes `C[M₁,…,M_m] ⊩ r`,
+   whose `maxpar` is at most `ar(X₀) = k` (that is `maxpar_ctx_subst_le`), so the clause does reach
+   it, and `r`'s variables are **not** in `xFrameVars(Σ, k)` — §4.1's renaming convention makes the
+   rewrite rule's variables fresh for the system.
+
+   The repair is to enlarge the set: `V := xFrameVars(Σ, k) ∪ var(r)`. It still satisfies the two
+   conditions the clause asks of its members, and for the added variables *vacuously*, by the very
+   freshness that broke the closure — no constraint of the system asks for a variable of `r`, so
+   there is nothing to check. This is a small thing but it is the one place where `Context-1`'s
+   extra rule is felt in the construction of `λ′` rather than in the stratification bookkeeping,
+   and it is invisible in the thesis, which never names the set its `λ′ = λ` is read over.
 
 78. **Two notes on `lem:comp_context`'s text, one of them a slip.** The `Context` lemma is where
    the thesis handles the assignment moving, and reading its proof against finding 75 turned up
