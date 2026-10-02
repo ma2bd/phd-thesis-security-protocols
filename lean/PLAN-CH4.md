@@ -2848,9 +2848,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the system it is given and hand it on, and the whole family of side conditions gets discharged
    together when the `Context` branch is closed.
 
-   Until then, `exists_context_step` hands out everything a phase needs — the step, the pair, the
-   measure drop, the cut `ar(X₀)`, the arity bound at it and the `Rfun*` transfer — and
-   `exists_phase_of_context₂` is the one statement still missing from `lem:comp_prio`'s third case.
+   **That is what was done, and it closes the `Context-2` half.** The side condition is `XRcOff`:
+   a variable the system does not mention, or one its equations *bind*, is its own recipe and
+   occurs in no other variable's recipe (`XRcAway`, `soAvoids_of_rcOff`). It subsumes
+   `XPhaseOkBut.avoids`, an initial system satisfies it with the identity, and it is carried as a
+   hypothesis of `exists_context_step` — so `exists_phase_of_context₂` assumes it of the system it
+   is given, exactly as `exists_phase_of_relate` assumes `XRulesNv`.
+
+   With it, `exists_context_step` now hands out, beside the step and the pair, **everything the
+   phase after a `Context-2` step needs**: the measure drop, the cut `ar(X₀)`, Corollary 4.26's
+   bound at it, the `Rfun*` transfer, and the invariant's two conditions on the pair — the arity
+   bound on the recipes (`hlevelsΔ`, read at the block's fresh constraints through
+   `maxpar_le_dedLevel_of_recipeOpen`) and the avoidance (`havoidsΔ`). `exists_phase_of_context₂`
+   assembles them: the invariant survives (`XPhaseOkBut.context₂`), the phase carries the
+   equations the system already had (`XContext₂Step.eqnsOk`), the quadruples at the class stay
+   empty, and Proposition 4.29 comes back at the pre-resolved end
+   (`XContext₂Step.totStratEqns`, finding 69).
+
+   What is left of `lem:comp_prio`'s third case is therefore **`Context-1` alone**: finding 76's
+   `xFactsAway Γ k e` frame, finding 77's restricted dispatch, and — to state its phase the way
+   `Context-2`'s is now stated — an `XContext₁Step` bundle beside `XContext₂Step`, since
+   `exists_context_step` still returns that branch as a bare `XMainStep`.
 
 ## Plan for the rest, and what the encoding should let us cut
 
