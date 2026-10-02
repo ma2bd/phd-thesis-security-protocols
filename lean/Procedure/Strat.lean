@@ -32,8 +32,8 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 variable {Γ : XSystem S α ι}
 
 /-- A published parameter is a parameter of the system. -/
-theorem mem_xPars_of_mem {τ : S.Srt} {w : α τ} {t : Val S α ι τ} (h : XItem.pub w t ∈ Γ) :
-    (⟨τ, w⟩ : Sigma α) ∈ xPars Γ := List.mem_map.mpr ⟨XItem.pub w t, h, rfl⟩
+theorem mem_xPars_of_mem {τ : S.Srt} {w : α τ} (h : (XItem.pub w : XItem S α ι) ∈ Γ) :
+    (⟨τ, w⟩ : Sigma α) ∈ xPars Γ := List.mem_map.mpr ⟨XItem.pub w, h, rfl⟩
 
 /-- A constraint's variable is one of the system's. -/
 theorem mem_xDed_of_mem {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (h : XItem.ded X t ∈ Γ) :
@@ -91,13 +91,7 @@ this is immediate; for a rule the system derived, it is the legality the rule's 
 carries, read at the end of the list. -/
 theorem XSysWF.xRecipeOpen_of_xRule (h : XSysWF Γ) {τ : S.Srt} {M : Term S α τ}
     {t : Val S α ι τ} (hrule : XRule Γ M t) : XRecipeOpen Γ M := by
-  rcases hrule with ⟨w, rfl, hmem⟩ | hmem
-  · refine ⟨pubTerm_var w, ?_⟩
-    intro p hp
-    rw [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp
-    subst hp
-    exact Or.inl (mem_xPars_of_mem hmem)
-  · obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hmem
+  · obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hrule
     obtain ⟨-, -, hr⟩ := h.at_pos hdec
     refine RecipeIn.mono ?_ hr
     rw [hdec]
@@ -140,7 +134,7 @@ theorem XSysWF.recipeVars_subset (h : XSysWF Γ) {it : XItem S α ι} (hit : it 
     · rcases hq with hq | hq
       exacts [Or.inl (Or.inl (hpar hq)), Or.inl (Or.inr (hded hq))]
     · exact Or.inr ⟨Zs, ⟨_, M, N, hit⟩, hq⟩
-  | pub w t => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
+  | pub w => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
   | ded X t => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
   | eq u v => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
   | neq u v => exact fun p hp => absurd hp (by simp [XItem.recipeVars])
@@ -282,7 +276,6 @@ theorem Val.vars_isubst_diag (μ : Subst S α α) {τ : S.Srt} (t : Val S α ι 
 theorem XItem.ruleVars_substFo (μ : Subst S α α) (it : XItem S α ι) :
     XItem.ruleVars (XItem.substFo μ it) = imgVars μ (XItem.ruleVars it) := by
   cases it with
-  | pub w t => exact Val.vars_isubst_diag μ t
   | know M t => exact Val.vars_isubst_diag μ t
   | _ => simp only [XItem.substFo, XItem.ruleVars, imgVars, Set.biUnion_empty]
 
@@ -1534,7 +1527,7 @@ theorem imgVars_ruleVars_narrows {it jt : XItem S α ι} (hjt : XItem.Narrows ρ
     (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ) :
     imgVars μ (XItem.ruleVars it) ⊆ imgVars μ (XItem.ruleVars jt) := by
   cases hjt with
-  | pub w hrep => exact imgVars_vars_synReplaces hrep hrvars hunif
+  | pub w => simp [XItem.ruleVars, imgVars]
   | know M hrep => exact imgVars_vars_synReplaces hrep hrvars hunif
   | _ => exact fun p hp => absurd hp (by simp [XItem.ruleVars, imgVars])
 
@@ -2433,7 +2426,7 @@ def XValsOk (Γ : XSystem S α ι) : Prop :=
 theorem XItem.valVars_substFo (μ : Subst S α α) (it : XItem S α ι) :
     XItem.valVars (XItem.substFo μ it) = imgVars μ (XItem.valVars it) := by
   cases it with
-  | pub w t => exact Val.vars_isubst_diag μ t
+  | pub w => simp [XItem.substFo, XItem.valVars, imgVars]
   | ded X t => exact Val.vars_isubst_diag μ t
   | know M t => exact Val.vars_isubst_diag μ t
   | norm t => exact Val.vars_isubst_diag μ t
@@ -2544,7 +2537,7 @@ theorem valVars_narrows {ρ : ElemRepl S α} {it it' : XItem S α ι} (h : XItem
     · exact Or.inl (Val.mem_vars_of_mem_varFinset hc)
     · exact Or.inr (Finset.mem_coe.mpr hc)
   cases h with
-  | pub w hrep => exact hval hrep
+  | pub w => simp
   | ded X hrep => exact hval hrep
   | know M hrep => exact hval hrep
   | eq hu hv =>
@@ -2723,8 +2716,7 @@ theorem xValsOk_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (hold : XVal
           exact absurd heq (by simp [XItem.solvedFo])
     | @relate Γ τ X₀ M₀ t₀ hrule hX₀ =>
       have hitem : ∃ jt ∈ Γ, XItem.valVars jt = Val.vars t₀ := by
-        rcases hrule with ⟨w, -, hw⟩ | hk
-        exacts [⟨XItem.pub w t₀, hw, rfl⟩, ⟨XItem.know M₀ t₀, hk, rfl⟩]
+        exact ⟨XItem.know M₀ t₀, hrule, rfl⟩
       obtain ⟨jt₀, hjt₀, hval₀⟩ := hitem
       refine xValsOk_of_items (Γ := Γ) (fun it hit p hp => ?_) ?_
       · rcases List.mem_append.mp hit with hit' | hit'
@@ -2837,8 +2829,9 @@ theorem xValsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {
   | refl =>
     intro it hit p hp hc
     obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hc
-    obtain ⟨kt, -, rfl⟩ := List.mem_map.mp hjt
-    exact absurd heq (by cases kt <;> simp [ofItem, XItem.solvedFo])
+    obtain ⟨kt, -, hmem⟩ := List.mem_flatMap.mp hjt
+    cases kt <;> (simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem) <;>
+      rcases hmem with rfl | rfl <;> exact absurd heq (by simp [XItem.solvedFo])
   | tail _ hstep ih => exact xValsOk_of_step ih hstep
 
 /-- **The records of `σ` are a substitution, all along a derivation** — `XSigmaOk`, which is what
@@ -3242,7 +3235,8 @@ theorem sol_of_resolved_derivation [Nonempty ι] [∀ τ : S.Srt, Infinite (α �
   have hwf := xSysWF_of_derivation hwf₀ hder
   obtain ⟨hrc, hsat⟩ := xSatBy_canonFrom hRfree hwf (xSigmaOk_of_derivation hwf₀ hder) hres hc
   refine ⟨(canonFrom hc.rc₀ hc.lv₀ Γ).1,
-    sol_of_derivation' hRE hwf₀ hder ?_ ?_ hrc hsat.weaken fun p _ => XEqv.refl _⟩
+    sol_of_derivation' hRE hwf₀ hder ?_ ?_ (xPars_of_derivation hder)
+      (RcOk.mono (xPars_of_derivation hder) hrc) hrc hsat.weaken fun p _ => XEqv.refl _⟩
   · intro Γ' Δ υ x hΓ₀
     have hdec : ofCSystem Γ₀
         = ofCSystem Γ' ++ XItem.ded x (fun _ => Term.var x) :: ofCSystem Δ := by

@@ -271,13 +271,14 @@ theorem xNormVals_xSubstSo {ρ : Subst S α α} {Γ : XSystem S α ι} :
 /-- A constraint of an initial system asks for the variable it binds. -/
 theorem ded_ofCSystem {Γ : CSystem S α ι} {τ : S.Srt} {X : α τ} {v : Val S α ι τ}
     (h : XItem.ded X v ∈ ofCSystem Γ) : v = fun _ => Term.var X := by
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
+  obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
   cases it with
   | ded x =>
-    have heq' : XItem.ded x (fun _ => Term.var x : Val S α ι _) = XItem.ded X v := heq
+    have heq' : XItem.ded X v = XItem.ded x (fun _ => Term.var x : Val S α ι _) := by
+      simpa [ofItem] using heq
     simp only [XItem.ded.injEq] at heq'
     obtain ⟨rfl, h2, h3⟩ := heq'
-    rw [← eq_of_heq h3, ← eq_of_heq h2]
+    rw [eq_of_heq h3, eq_of_heq h2]
   | _ => exact absurd heq (by simp [ofItem])
 
 /-- An initial system records nothing. -/
@@ -285,7 +286,7 @@ theorem xSolVals_ofCSystem (Γ : CSystem S α ι) : xSolVals (ofCSystem Γ) = �
   ext q
   simp only [Set.mem_empty_iff_false, iff_false]
   rintro ⟨x, hx⟩
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hx
+  obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp hx
   cases it <;> exact absurd heq (by simp [ofItem])
 
 /-- **Proposition 4.16, the base case.** An initial system has no non-pre-resolved term — each of
