@@ -602,6 +602,60 @@ theorem exists_phase_of_norm_free_vars (i₀ : ι) (hRE : ∀ p ∈ R, Conv E p.
 
 end FreeVars
 
+/-! ## `lem:comp_prio`'s third case, the `Context-2` branch, whole
+
+The step is taken, and what the phase after it runs on is the frame cut at the **designated
+constraint's own arity** — the thesis' `Φ₁ = {(M ⊩ t) ∈ Φ | maxpar(M) ≤ ar(X₀)}`. Everything the
+pre-resolution run then needs of the step is what `exists_context_step` hands out with it: the two
+conditions of the invariant that read the pair, Corollary 4.26's bound at the cut, and the
+`Rfun*` transfer, which for this branch is a *congruence* and so closes at the equations the
+system already carried (findings 78–80). Proposition 4.29 comes back at the pre-resolved end,
+which is finding 69.
+-/
+
+section ContextPhase
+
+variable [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+
+/-- **The progression lemma's third case, in the `Context-2` branch**: the step is given with what
+`exists_context_step` proves of it, and the four priority rules then run to saturation — keeping
+the solution, the invariant and property (a), and lowering the measure's first component. -/
+theorem exists_phase_of_context₂ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : Subst S α α}
+    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {k : ℕ}
+    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hstep : XContext₂Step R Γ Δ)
+    (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
+    (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs)
+    (harity : ∀ p ∈ xVnps Δ, dedLevel Δ p ≤ k)
+    (htr : ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
+      (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
+      ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
+        rStar Δ rc' lv' (xFactsBelow Δ k) Ψ u = ∅)
+    (hrc' : RcOk rc' Δ) (hsat' : XSatBy E R false rc' lv' Δ)
+    (hlt : MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ))
+    (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
+    ∃ (Λ : XSystem S α ι) (rc₂ : Subst S α α) (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R Γ Λ ∧ XPhaseOk Λ rc₂ ∧ XPrioResolved Λ ∧ RcOk rc₂ Λ ∧
+      XSatBy E R false rc₂ lv₂ Λ ∧ MeasLt R (measOf R rc₂ lv₂ Λ) (measOf R rc lv Γ) := by
+  have hinvΔ : XPhaseOkBut Δ rc' := hinv.toXPhaseOkBut.context₂ hstep hlevels havoids
+  have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i)) k Δ rc' lv' := by
+    refine ⟨Γ.filter XItem.isEqn, hstep.eqnsOk hinv.wf hinv.toteqn, harity,
+      fun _ q hq => ?_, fun q hq i => ?_⟩
+    · refine htr (Γ.filter XItem.isEqn) (fun it hit => (List.mem_filter.mp hit).1)
+        (fun Zs υ A B hit => hinv.toteqn _ (List.mem_filter.mp hit).1) q.1 q.2 ?_
+      rw [rStar_filter_isEqn]
+      exact hempty q hq
+    · exact normal_of_mem_xNps hsat' hinvΔ.nps
+        (fun u _ j l => by rw [Subsingleton.elim j l]) hq i
+  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hle₂, -, -⟩ :=
+    exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
+      (fun _ hrun' hpre' => hstep.totStratEqns hinv.wf hinv.strat hinv.tot hinv.toteqn hrun' hpre')
+  exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc, hinv₂, hres,
+    hrc₂, hsat₂, MeasLe.trans_lt hle₂ (measLt_of_t hlt)⟩
+
+end ContextPhase
+
 /-! ## `lem:comp_prio`'s third case, dispatched
 
 The case picks a term of the system whose instance still reduces and is **minimal** for the subterm
