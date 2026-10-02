@@ -883,7 +883,7 @@ theorem rStar_eq_empty_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt
     (xFactsBelow_subset_substs hlev (by simp) (xFactsStrat_context₂ d htot))) ?_
   refine subset_trans ?_ (rStar_subst_subset_of_below (ρ := Term.idSubst)
     (F := xFactsBelow (Γ₁ ++ Γ₂) k) (Ψ := Ψ) (V := V) (lv := lv) (lv' := lv') (k := k)
-    hwf hΨΓ (compSo_id rc') hlv' hagree hfix hFV hΨV hmaxpar htoteq (fun q hq => hq.2)
+    hwf hΨΓ (compSo_id rc') hlv' hagree hfix hFV hΨV hmaxpar htoteq (fun q hq => hq.2.1)
     (fun q hq => xTotStrat_of_mem_xFactsStrat hq.1)
     (fun q hq => varFinset_subset_of_mem_xFactsStrat hwf hq.1) hrc hlevel)
   rw [xSubstSo_id]

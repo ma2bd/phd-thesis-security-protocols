@@ -912,7 +912,7 @@ theorem rStar_eq_empty_narrowing {Γ Γ'' : XSystem S α ι} {μ : Subst S α α
   refine subset_trans (rStar_mono_facts (xFactsBelow_subset_narrowing htot hnar hk)) ?_
   refine subset_trans ?_ (rStar_subst_subset_of_agree (ρ := Term.idSubst)
     (F := xFactsBelow Γ k) (Ψ := Ψ) (lv' := lv') (compSo_id rc) hlv'
-    fun q hq p hp => hagree q.1 q.2.1 q.2.2 (xRule_of_mem_xFactsStrat hq.1) hq.2 p hp)
+    fun q hq p hp => hagree q.1 q.2.1 q.2.2 (xRule_of_mem_xFactsStrat hq.1) hq.2.1 p hp)
   rw [xSubstSo_id]
 
 end RFun

@@ -757,7 +757,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
               fun ν M u hrule hle z hz => ⟨ν, M, u, xRule_block₂ d hrule, hle, hz⟩⟩
         have hpv : p ∈ xFrameVars (Γ₁
             ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) k :=
-          ⟨q.1, q.2.1, q.2.2, xRule_of_mem_xFactsStrat hq.1, hq.2, hp⟩
+          ⟨q.1, q.2.1, q.2.2, xRule_of_mem_xFactsStrat hq.1, hq.2.1, hp⟩
         rw [hclosed p hpv]
         exact hlv₂Γ p (mem_xVars_of_mem_xValVars (xFrameVars_subset_xValVars hpv))
     -- the block introduces only fresh constraints, so the levels are the old ones

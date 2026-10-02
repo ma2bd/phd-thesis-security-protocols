@@ -793,14 +793,33 @@ def xFactsStrat (Γ : XSystem S α ι) : Set (XFact S α ι) :=
   {q | ∃ it ∈ Γ, XItem.TotStratOk Γ it ∧
     XItem.fact Term.idSubst (dsubstVars S α ι) it = some q}
 
+/-- **The excused recipe, carried along a step's record.** A phase a `Context-1` step opens keeps
+one recipe out of the frame, and each pre-resolution step of that phase substitutes its own record
+into it. -/
+def eSubst (ρ : Subst S α α) (e : Option ((τ : S.Srt) × Term S α τ)) :
+    Option ((τ : S.Srt) × Term S α τ) :=
+  e.map fun q => ⟨q.1, (q.2).subst ρ⟩
+
+/-- **The thesis' `Φ₁` with one recipe kept out.** The frame the phase a `Context-1` step opens
+reads `Rfun*` over is the cut *minus the rule that step created*. Keeping it out of the **frame**,
+rather than out of the cut by an arity side condition, is finding 76: this development
+reconstructs the frame from the system (`xFactsStrat`), where the thesis' `Φ₁σ′` is the image of a
+fixed subset of `Φ`, and the two readings part company exactly at a rule that is not totally
+stratified in the old system while its image is in the new one — which Proposition 4.28(ii)
+permits. With the exclusion inside the frame the inclusion `lem:rfun` rests on is clean and needs
+no arity condition at all. -/
+def xFactsAway (Γ : XSystem S α ι) (k : ℕ) (e : Option ((τ : S.Srt) × Term S α τ)) :
+    Set (XFact S α ι) :=
+  {q | q ∈ xFactsStrat Γ ∧ maxpar Γ q.2.1 ≤ k ∧
+    some (⟨q.1, q.2.1⟩ : (τ : S.Srt) × Term S α τ) ≠ e}
+
 /-- **The thesis' `Φ₁`**: the rules of `Φ^S` whose recipes need at most `k` parameters. This is
 the frame the phase of `lem:comp_prio`'s third case reads `Rfun*` over, `k` being the bound
 Corollaries 4.26 and 4.27 put on the arity of what the step leaves unresolved. Restricting the
 frame only makes more quadruples missing, so the emptiness it asks for is stronger than
 `R(λ,Σ,t) = ∅` — which is why the first two cases, where the frame is unrestricted, can hand it
 over (`rStar_mono_facts`). -/
-def xFactsBelow (Γ : XSystem S α ι) (k : ℕ) : Set (XFact S α ι) :=
-  {q | q ∈ xFactsStrat Γ ∧ maxpar Γ q.2.1 ≤ k}
+abbrev xFactsBelow (Γ : XSystem S α ι) (k : ℕ) : Set (XFact S α ι) := xFactsAway Γ k none
 
 /-- **The thesis' `R*(λ, Φ₀, Ψ₀, t)`**: the quadruples `(M₁,t₁,M₂,t₂)` the equations still owe. -/
 def rStar (Γ : XSystem S α ι) (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)

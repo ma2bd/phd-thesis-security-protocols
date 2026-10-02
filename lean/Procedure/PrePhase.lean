@@ -194,9 +194,11 @@ theorem exists_xDed_restricted {Λ : XSystem S α ι} {k : ℕ} (hstrat : XTotSt
     (hbound : dedLevel Λ (⟨υ, Y⟩ : Sigma α) ≤ k) :
     ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
       Val.isubst lv w = Val.isubst lv u ∧
-      XDed {q : XFact S α ι | q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k} N w := by
+      XDed (xFactsBelow Λ k) N w := by
   obtain ⟨N, w, hN, hw, hded⟩ := exists_syn_strat_of_sat hstrat hrc hsat hit
-  refine ⟨N, w, hN, hw, xDed_restrict_maxpar k hded ?_⟩
+  have hmono : {q : XFact S α ι | q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k} ⊆ xFactsBelow Λ k :=
+    fun r hr => ⟨hr.1, hr.2, by simp⟩
+  refine ⟨N, w, hN, hw, XDed.mono hmono (xDed_restrict_maxpar k hded ?_)⟩
   -- the recipe as written needs no more parameters than its instance, which the arity bounds
   refine le_trans (maxpar_le_maxpar_subst hrc N) ?_
   rw [hN]
@@ -226,8 +228,7 @@ theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Sr
     (hpar₀ : ∀ y : α τ₀, M₀ = Term.var y → (⟨τ₀, y⟩ : Sigma α) ∈ xPars Λ) :
     ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
       Val.isubst lv w = Val.isubst lv u ∧
-      XDed {q : XFact S α ι | (q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k) ∧
-        (⟨q.1, q.2.1⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨τ₀, M₀⟩} N w := by
+      XDed (xFactsAway Λ k (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) N w := by
   have hYd : (⟨υ, Y⟩ : Sigma α) ∈ xDed Λ := List.mem_map.mpr ⟨_, hit, rfl⟩
   -- the derivation as written, over the system's own rules
   obtain ⟨N, w, hN, hw, hded⟩ := exists_syn_of_xDed hrc (xDed_of_xSatBy hsat hit)
@@ -259,7 +260,7 @@ theorem exists_xDed_restricted_ne {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Sr
     exact h3
   -- and the rule it comes from is one the excused form stratifies
   obtain ⟨it, hit', hfact⟩ := List.mem_map.mp hqsyn
-  refine ⟨⟨⟨it, hit', hbut it hit' ?_, hfact⟩, hqmax⟩, hqne⟩
+  refine ⟨⟨it, hit', hbut it hit' ?_, hfact⟩, hqmax, fun hc => hqne (by simpa using hc)⟩
   intro hc
   cases it with
   | know M t =>
@@ -287,8 +288,7 @@ theorem exists_dedF_of_xVnps {Λ : XSystem S α ι} {k : ℕ} {τ₀ : S.Srt} {M
       (⟨υ, u⟩ : XVal S α ι) ∈ xNps Λ →
       ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
         Val.isubst lv w = Val.isubst lv u ∧
-        XDed {q : XFact S α ι | (q ∈ xFactsStrat Λ ∧ maxpar Λ q.2.1 ≤ k) ∧
-          (⟨q.1, q.2.1⟩ : (ν : S.Srt) × Term S α ν) ≠ ⟨τ₀, M₀⟩} N w := by
+        XDed (xFactsAway Λ k (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) N w := by
   intro υ Y u hit hnps
   have hYd : (⟨υ, Y⟩ : Sigma α) ∈ xDed Λ := List.mem_map.mpr ⟨_, hit, rfl⟩
   -- the constraint's variable is one the run leaves unresolved, so it is `⪯ M₀`

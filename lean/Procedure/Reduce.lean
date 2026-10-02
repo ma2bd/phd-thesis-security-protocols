@@ -1124,9 +1124,9 @@ theorem xFactsBelow_subset_substs {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α
     (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
     (hfacts : xFactsStrat Γ' ⊆ xFactsSubst₂ ρ μ (xFactsStrat Γ)) :
     xFactsBelow Γ' k ⊆ xFactsSubst₂ ρ μ (xFactsBelow Γ k) := by
-  rintro q ⟨hq, hqk⟩
+  rintro q ⟨hq, hqk, -⟩
   obtain ⟨p, hp, rfl⟩ := hfacts hq
-  refine ⟨p, ⟨hp, ?_⟩, rfl⟩
+  refine ⟨p, ⟨hp, ?_, by simp⟩, rfl⟩
   refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
   exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
 
@@ -1146,12 +1146,12 @@ theorem xFactsBelow_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
         XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
           q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩) :
     xFactsBelow Γ' k ⊆ xFactsSubst₂ ρ μ (xFactsBelow Γ k) := by
-  rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk⟩
+  rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk, -⟩
   obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hfact
   have hpk : maxpar Γ p.2.1 ≤ k := by
     refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
     exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
-  refine ⟨p, ⟨⟨it, hit, ?_, hp⟩, hpk⟩, rfl⟩
+  refine ⟨p, ⟨⟨it, hit, ?_, hp⟩, hpk, by simp⟩, rfl⟩
   cases it with
   | pub w t => exact totStratOk_pub hwf hit
   | know M t =>
@@ -1390,7 +1390,7 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
         (υ : S.Srt) × Term S α υ) ∈ (t i).subterms) → k < maxpar Γ M) :
     xFactsBelow (xSubstFo μ (Γ'' ++ xNorms ρ₀) ++ xRecordsFo xs μ) k
       ⊆ xFactsSubst₂ Term.idSubst μ (xFactsBelow Γ k) := by
-  rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk⟩
+  rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk, -⟩
   rw [maxpar_congr_levels (xLevelsOk_narrowing hnar)] at hqk
   rcases List.mem_append.mp hjt with hjt' | hjt'
   · obtain ⟨it'', hit'', rfl⟩ := List.mem_map.mp hjt'
@@ -1412,7 +1412,7 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
           simpa using hqk
         have ht : t' = t := key (Term.var w) t t' (Or.inl ⟨w, rfl, hit⟩) hr hmax
         refine ⟨⟨τ, Term.var w, t⟩,
-          ⟨⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, hmax⟩, ?_⟩
+          ⟨⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, hmax, by simp⟩, ?_⟩
         rw [hqe, ht]
         simp
       | @know τ M t t' hr =>
@@ -1422,7 +1422,7 @@ theorem xFactsBelow_subset_narrowing {Γ Γ'' : XSystem S α ι} {ρ₀ : ElemRe
           rw [hqe] at hqk
           simpa using hqk
         have ht : t' = t := key M t t' (Or.inr hit) hr hmax
-        refine ⟨⟨τ, M, t⟩, ⟨⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, hmax⟩, ?_⟩
+        refine ⟨⟨τ, M, t⟩, ⟨⟨_, hit, hstrat _ hit, by simp [XItem.fact]⟩, hmax, by simp⟩, ?_⟩
         rw [hqe, ht]
         simp
       | _ => exact absurd hfact (by simp [XItem.substFo, XItem.fact])
