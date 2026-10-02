@@ -573,4 +573,43 @@ theorem xSar_le_of_subset {Γ Δ : XSystem S α ι} (hvars : xVarStarFinset Δ �
 
 end Sar
 
+/-! ## The measure, assembled -/
+
+section Meas
+
+/-- **The seven components, lexicographically.** Unlike §4.4's `>_c`, whose first component is a
+multiset of terms under `→*_R ⪰_st` and whose third is a `Finsupp`, every component here is a
+natural number — so the order is the plain lexicographic one on `ℕ⁷` and its well-foundedness is
+an instance rather than an argument. -/
+abbrev MeasT : Type := ℕ ×ₗ ℕ ×ₗ ℕ ×ₗ ℕ ×ₗ ℕ ×ₗ ℕ ×ₗ ℕ
+
+/-- **`>_t` is well founded**, which is all §4.5 asks of the measure: the induction that iterates
+`lem:term_princ` runs on it. -/
+theorem wellFounded_measT : WellFounded (fun m m' : MeasT => m < m') :=
+  inferInstance
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- **§4.5's termination measure** (procedure.tex:6252–6267):
+`𝔪_t(Σ) = (narr(Σ), c(Σ), ℓ(Σ), nmatch(Σ), nres(Σ), qadd(Σ), sar(Σ))`.
+
+Two of the seven are read at an index, as everything in this development is (finding 48): the
+narrowable terms and the matches a `Context` rule has still to try. The binders of `Qadd`'s
+equations are named by the family `Z`, fixed once — this encoding's stand-in for the thesis' finite
+set `𝒴` of second-order variables (finding 86). -/
+noncomputable def measT (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (Γ : XSystem S α ι) (i : ι) : MeasT :=
+  (xNarr R Γ i, cCount Γ, xLevelSum R Γ, xNmatch R Γ i, xNres Γ, xQadd R Z Γ, xSar Γ)
+
+/-- **A drop in the first component is a drop in the measure** — the case most of §4.5's per-rule
+lemmas are in, `Narrowing` and the `Context` rules consuming a narrowable term. The deeper
+components are reached through `Prod.Lex.right`, as the thesis reaches them: equality on the
+earlier ones and a strict drop on the next. -/
+theorem measT_lt_of_narr {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {Γ Δ : XSystem S α ι} {i : ι} (h : xNarr R Δ i < xNarr R Γ i) :
+    measT R Z Δ i < measT R Z Γ i :=
+  Prod.Lex.left _ _ h
+
+end Meas
+
 end Procedure
