@@ -115,7 +115,7 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
         ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (htot : XTotStratSys Γ)
     (hsig : XSigmaOk Γ) (hrc : RcOk rc Γ) (hnps : XNpsOk Γ)
-    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) (hoff : XRcOff Γ rc)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
     (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
@@ -149,7 +149,7 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
     obtain ⟨X₀, hit⟩ := hded
     obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
       exists_context_step i₀ hsub hterm hRvar hfresh hconst hwf hstrat hres htot hsig hrc hlevel
-        hsat hRE hsep
+        hoff hsat hRE hsep
         (fun υ y t hit' i => normal_of_mem_solFo hsat hnps
           (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i) hrulesnv hit hnn hminw hsame
     exact ⟨Δ, rc', lv', Or.inr (hstep.elim (·.1.toMainStep) id), hrc', hsat', hlt⟩
@@ -211,7 +211,7 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
         ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (htot : XTotStratSys Γ) (hres : XPreResolved Γ)
     (hrc : RcOk rc Γ) (hnps : XNpsOk Γ)
-    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) (hoff : XRcOff Γ rc)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hsig : XSigmaOk Γ)
     (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
@@ -236,7 +236,7 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     obtain ⟨Δ, rc', lv', hmove, hrc', hsat', hlt⟩ :=
       exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres htot
-        hsig hrc hnps hlevel hsat hsep hconst hrulesnv hz
+        hsig hrc hnps hlevel hoff hsat hsep hconst hrulesnv hz
     exact ⟨Δ, rc', lv', hmove, hrc', hsat', Or.inr hlt⟩
 
 end Cases

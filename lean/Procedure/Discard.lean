@@ -361,6 +361,22 @@ theorem recipeIn_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv 
   rw [hdec, xPars_append]
   exact Set.subset_union_left
 
+/-- **A variable the assignment keeps clear of is none of the three kinds the system introduces**:
+not a parameter, not a constraint, and not one the records have resolved. For a variable the system
+does not mention this is immediate; for an equation's binder it is §4.1's freshness convention,
+read off well-formedness. -/
+theorem not_mem_of_rcAway {Γ : XSystem S α ι} (hwf : XSysWF Γ) {p : Sigma α}
+    (hp : XRcAway Γ p) : p ∉ xPars Γ ∧ p ∉ xDed Γ ∧ p ∉ xSolvedSo Γ := by
+  rcases hp with hp | ⟨Zs, hZs, hpZ⟩
+  · refine ⟨fun hc => hp (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (xPars_subset_xBound _ hc))), fun hc => hp (mem_xVars_of_mem_xIntro
+      (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))), fun hc => hp ?_⟩
+    obtain ⟨it, hit, hs⟩ := List.mem_map.mp hc
+    exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (List.mem_map.mpr ⟨it, hit, bound_of_solvedSo hs⟩))
+  · exact ⟨not_mem_xPars_of_binder hwf hZs hpZ, not_mem_xDed_of_binder hwf hZs hpZ,
+      not_mem_xSolvedSo_of_binder hwf hZs hpZ⟩
+
 /-- **And so is what the records have fixed**: a record's own recipe is legal where it stands, so
 what the assignment puts at a variable `σ` has resolved is closed over the parameters too. -/
 theorem recipeIn_of_mem_xSolvedSo {Γ : XSystem S α ι} (hwf : XSysWF Γ)

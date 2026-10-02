@@ -57,6 +57,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (htot : XTotStratSys Γ)
     (hsig : XSigmaOk Γ)
     (hrc : RcOk rc Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hoff : XRcOff Γ rc)
     (hsat : XSatBy E R false rc lv Γ) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
@@ -72,6 +73,9 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       Normal R (w.2.subst fun υ y => lv υ y i₀)) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       ((XContext₂Step R Γ Δ ∧
+            (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+            (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+              (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
             (∀ p ∈ xVnps Δ, dedLevel Δ p ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α)) ∧
             ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
               (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
@@ -658,6 +662,10 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         (fun M hM => hYΓ q (List.mem_append_left _ hq)
           (mem_xVars_of_mem_xIntro (Set.mem_biUnion hM (by simp))))
         (hYnotin q hq)
+    have hrcY : ∀ q ∈ d.ys, rc₂ q.1 (Ys q) = ((cf q).subst rcp).subst rc₂ := by
+      intro q hq
+      rw [hrc₂Y q hq, hYrc₁ q hq]
+      exact Term.subst_congr fun z hz => (hrcfix q hq z hz).symm
     have hrun₁ : XRunsFrom E R false rc₂ lv' (Γ₁ ++ d.block₂ Ys rp ctx'
         ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) [] Γ₁ :=
       (XRunsFrom_append _ _ _ _).mp hrun' |>.1
@@ -671,9 +679,6 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       obtain ⟨y, hy⟩ := d.exists_var_of_mem (List.mem_append_left _ hq)
       have hopen : XRecipeOpen Γ₁ ((cf q).subst rcp) :=
         recipeIn_subst hcfq.1 fun p hp => (hlegvv p (hvarsC p (hcfq.2.1 hp))).1
-      have hrcY : rc₂ q.1 (Ys q) = ((cf q).subst rcp).subst rc₂ := by
-        rw [hrc₂Y q hq, hYrc₁ q hq]
-        exact Term.subst_congr fun z hz => (hrcfix q hq z hz).symm
       have hyl : (⟨q.1, y⟩ : Sigma α) ∈ l.varFinset :=
         Finset.mem_coe.mp (hholevars q hqp (Finset.mem_coe.mpr (by
           rw [hy, Term.varFinset_var]
@@ -694,11 +699,11 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
           hlv'l (⟨q.1, y⟩ : Sigma α) hyl]
       rw [hy]
       refine xItemOk_ded_hole (c := cf q) (ρ := rcp) (vs := vv) hcfq.1 (fun p hp => ?_)
-        (RcOk.mono hparsf hrc₂) hrcY ?_ hval
+        (RcOk.mono hparsf hrc₂) (hrcY q hq) ?_ hval
       · rcases hrules p (hvarsC p (hcfq.2.1 hp)) with ⟨w, hw, hit'⟩ | hit'
         · exact Or.inl ⟨w, hw, hΓsub _ hit'⟩
         · exact Or.inr (hΓsub _ hit')
-      · rw [hrcY]
+      · rw [hrcY q hq]
         exact xRecipe_subst (RcOk.mono hparsΓ₁ hrc₂) hrun₁ hopen
     have hls : ∀ q ∈ d.ls, XItemOk E R false rc₂ lv'
         (Γ₁ ++ d.block₂ Ys rp ctx' ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
@@ -777,8 +782,197 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     have hX₀d : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed (Γ₁
         ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
       List.mem_map.mpr ⟨_, hit, rfl⟩
+    -- the system the step produces is well formed, which the two conditions on the pair read
+    have hYnew'f : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+          ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnewf q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnewf q hq (Or.inl (Or.inr hc))
+    have hwfΔ := xSysWF_context₂ (μ := μ) (xs := xs) (d := d) hwf hctx'pub hctx'vars hYfresh
+      hlegls hYnew'f hYinj hxsnd hxsfresh
+    -- the constraints and the records of the old system survive, and no parameter is published
+    have hdedmono : ∀ p : Sigma α,
+        p ∈ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) →
+        p ∈ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ) := by
+      intro p hp
+      rw [xDed_append, xDed_substFo]
+      obtain ⟨it, hit', hd⟩ := List.mem_map.mp hp
+      exact Or.inl (List.mem_map.mpr ⟨it, hΓsub it hit', hd⟩)
+    have hsolmono : ∀ p : Sigma α,
+        p ∈ xSolvedSo (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) →
+        p ∈ xSolvedSo (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ) := by
+      intro p hp
+      obtain ⟨it, hit', hs⟩ := List.mem_map.mp hp
+      refine List.mem_map.mpr ⟨XItem.substFo μ it, List.mem_append_left _
+        (List.mem_map.mpr ⟨it, hΓsub it hit', rfl⟩), ?_⟩
+      rw [show XItem.solvedSo (XItem.substFo μ it) = XItem.solvedSo it from by
+        cases it <;> rfl]
+      exact hs
+    have hparsΔ : ∀ p : Sigma α,
+        p ∈ xPars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ) →
+        p ∈ xPars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
+      intro p hp
+      rwa [xPars_insert_substFo (par_eq_none_of_mem_block₂ d)] at hp
+    -- away from the constraints and the records the assignment has not moved at all
+    have hdedY : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∈ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+        ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ) := by
+      intro q hq
+      rw [xDed_append, xDed_substFo]
+      refine Or.inl (List.mem_map.mpr ⟨XItem.ded (Ys q) (fun _ => q.2), ?_, rfl⟩)
+      refine List.mem_append_left _ (List.mem_append_right _ ?_)
+      rw [Decomp.block₂]
+      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩))
+    have hfix₂ : ∀ q : Sigma α,
+        q ∉ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ) →
+        q ∉ xSolvedSo (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) →
+        rc₂ q.1 q.2 = rc q.1 q.2 := by
+      intro q hqd hqs
+      have hqΓ : q ∉ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+        fun hc => hqd (hdedmono q hc)
+      have h₁ : rc₂ q.1 q.2 = rc₁ q.1 q.2 := by
+        by_contra hne
+        rcases hrcmove q (fun M hM => hqs (List.mem_map.mpr ⟨_, hM, rfl⟩)) hne with heq | hgt
+        · exact hqΓ (heq ▸ hX₀d)
+        · rw [dedLevel_eq_zero_of_not_mem hqΓ] at hgt
+          omega
+      rw [h₁]
+      exact hrc₁off q fun k hc => hqd (hc ▸ hdedY k.1 k.2)
+    have hdedinv : ∀ p : Sigma α, p ∈ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ) →
+        p ∈ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ∨
+          ∃ q ∈ d.ys, p = (⟨q.1, Ys q⟩ : Sigma α) := by
+      intro p hp
+      rw [xDed_append, xDed_substFo] at hp
+      rcases hp with hp | hp
+      · obtain ⟨it, hit', hd⟩ := List.mem_map.mp hp
+        rcases List.mem_append.mp hit' with hj | hj
+        · rcases List.mem_append.mp hj with hj | hj
+          · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_left _ hj, hd⟩)
+          · refine Or.inr ?_
+            rw [Decomp.block₂] at hj
+            rcases List.mem_append.mp hj with hk | hk
+            · rcases List.mem_append.mp hk with hk | hk
+              · rw [Decomp.constraints] at hk
+                obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hk
+                exact ⟨q, hq, by simpa [XItem.dedVar] using hd.symm⟩
+              · rw [Decomp.norms] at hk
+                obtain ⟨q, -, rfl⟩ := List.mem_map.mp hk
+                exact absurd hd (by simp [XItem.dedVar])
+            · obtain rfl : it = XItem.eqn (d.binders Ys) (d.ctx.subst rp) (ctx'.subst rp) := by
+                simpa using hk
+              exact absurd hd (by simp [XItem.dedVar])
+        · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_right _ hj, hd⟩)
+      · obtain ⟨it, hit', hd⟩ := List.mem_map.mp hp
+        obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit'
+        exact absurd hd (by simp [XItem.dedVar])
+    -- and every variable an equation of the new system binds is one it keeps clear of
+    have hbind : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+        (XItem.eqn Zs A B : XItem S α ι) ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ →
+        ∀ p ∈ Zs, XRcAway (Γ₁
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) p := by
+      intro Zs υ A B hmem p hpZ
+      rcases List.mem_append.mp hmem with hj | hj
+      · rcases List.mem_append.mp (mem_eqn_of_mem_xSubstFo hj) with hk | hk
+        · rcases List.mem_append.mp hk with hk | hk
+          · exact Or.inr ⟨Zs, ⟨υ, A, B, List.mem_append_left _ hk⟩, hpZ⟩
+          · -- in the block: its constraints and normalisation conditions are not equations
+            rw [Decomp.block₂] at hk
+            rcases List.mem_append.mp hk with hk | hk
+            · rcases List.mem_append.mp hk with hk | hk
+              · rw [Decomp.constraints] at hk
+                obtain ⟨q, -, heq⟩ := List.mem_map.mp hk
+                exact absurd heq (by simp)
+              · rw [Decomp.norms] at hk
+                obtain ⟨q, -, heq⟩ := List.mem_map.mp hk
+                exact absurd heq (by simp)
+            · obtain ⟨rfl, -, -, -⟩ := XItem.eqn.injEq .. ▸ (show
+                (XItem.eqn Zs A B : XItem S α ι)
+                  = XItem.eqn (d.binders Ys) (d.ctx.subst rp) (ctx'.subst rp) by simpa using hk)
+              have hpZ' : p ∈ d.zs.map (fun q' => (⟨q'.1, Ys q'⟩ : Sigma α)) := hpZ
+              obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hpZ'
+              exact Or.inl (hYΓ q (List.mem_append_right _ hq))
+        · exact Or.inr ⟨Zs, ⟨υ, A, B, List.mem_append_right _ hk⟩, hpZ⟩
+      · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+        exact absurd heq (by simp)
+    -- so it keeps clear of what it kept clear of, which is what the equations ask (finding 80)
+    have hoffΔ : ∀ p : Sigma α,
+        (∃ Zs ∈ xBinders (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+          ++ xRecordsFo xs μ), p ∈ Zs) →
+        rc₂ p.1 p.2 = Term.var p.2 ∧
+          ∀ q : Sigma α, q ≠ p → p ∉ (rc₂ q.1 q.2).varFinset := by
+      intro p hp
+      obtain ⟨hppar, hpded, -⟩ := not_mem_of_rcAway hwfΔ (Or.inr hp)
+      obtain ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩ := hp
+      have hpΓ : XRcAway (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) p :=
+        hbind Zs υ A B hmem p hpZ
+      have hpsolΓ := (not_mem_of_rcAway hwf hpΓ).2.2
+      refine ⟨by rw [hfix₂ p hpded hpsolΓ]; exact (hoff p hpΓ).1, fun q hqne hq => ?_⟩
+      by_cases hqd : q ∈ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ)
+      · exact hppar ((recipeIn_of_xSatBy hsatf hqd).2 (Finset.mem_coe.mpr hq))
+      by_cases hqs : q ∈ xSolvedSo (Γ₁
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+      · exact hppar ((recipeIn_of_mem_xSolvedSo hwfΔ hsatf hrcokf (hsolmono q hqs)).2
+          (Finset.mem_coe.mpr hq))
+      · rw [hfix₂ q hqd hqs] at hq
+        exact (hoff p hpΓ).2 q hqne hq
+    -- each recipe of the new system needs no parameter published after its own constraint: the
+    -- old ones by the old reading, the block's because what it offers at a hole is legal at the
+    -- position the block is inserted at
+    have hlevel₂ : ∀ p ∈ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
+        maxpar (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) (rc₂ p.1 p.2)
+          ≤ dedLevel (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) p :=
+      fun p hp => by
+        refine le_trans (hrcmax p fun M hM => not_mem_xSolvedSo_of_mem_xDed hwf hp
+          (List.mem_map.mpr ⟨_, hM, rfl⟩)) ?_
+        rw [hrc₁Γ p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp)))]
+        exact hlevel p hp
+    have hboundY : ∀ q ∈ d.ys,
+        maxpar (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+          (rc₂ q.1 (Ys q)) ≤ nPars Γ₁ := by
+      intro q hq
+      rw [hrcY q hq, maxpar_subst]
+      refine Finset.sup_le fun z hz => ?_
+      rcases (hcfopen q (hyzp q (List.mem_append_left _ hq))).2 (Finset.mem_coe.mpr hz) with h | h
+      · rw [hrc₂ z (hparsΓ₁ h), maxpar_var, parLevel_append_of_mem Γ₁ _ z h]
+        exact parLevel_le_nPars Γ₁ z
+      · refine le_trans (hlevel₂ z ?_) ?_
+        · rw [xDed_append]
+          exact Or.inl h
+        · rw [dedLevel_append_of_mem Γ₁ _ z h]
+          exact dedLevel_le_nPars Γ₁ z
+    have hlevelsΔ : ∀ p ∈ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+          ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ++ xRecordsFo xs μ),
+        maxpar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+            ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+          ++ xRecordsFo xs μ) (rc₂ p.1 p.2)
+          ≤ dedLevel (xSubstFo μ (Γ₁ ++ d.block₂ Ys rp ctx'
+            ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
+            ++ xRecordsFo xs μ) p := by
+      intro p hp
+      rw [maxpar_insert_substFo (par_eq_none_of_mem_block₂ d)]
+      rcases hdedinv p hp with hpΓ | ⟨q, hq, rfl⟩
+      · rw [dedLevel_insert_substFo (par_eq_none_of_mem_block₂ d) hfrΓ hpΓ]
+        exact hlevel₂ p hpΓ
+      · rw [dedLevel_substFo_records, dedLevel_append_block (par_eq_none_of_mem_block₂ d)
+          (fun hc => hYΓ q (List.mem_append_left _ hq) (mem_xVars_of_mem_xIntro
+            (xBound_subset_xIntro _ (xDed_subset_xBound _ (by rw [xDed_append]; exact Or.inl hc)))))
+          (List.mem_map.mpr ⟨XItem.ded (Ys q) (fun _ => q.2), List.mem_append_left _
+            (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩)), rfl⟩)]
+        exact hboundY q hq
     exact ⟨Or.inl ⟨.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
       hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+      hlevelsΔ,
+      fun Zs υ A B hmem => soAvoids_of_rcOff hoffΔ
+        (fun p hpZ => ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩),
       dedLevel_xVnps_le_context₂ d hres hstrat hwf hrulesls hYfresh hlegls hYΓ hsupp hxs hμvars
         (fun q hq p hp hc => hqfresh q hq p hp (mem_xVars_of_mem_xValVars hc)),
       fun Ψ hΨΓ htoteq ν w hempty => rStar_eq_empty_context₂_of_move d hwf htot hX₀d hΨΓ htoteq
