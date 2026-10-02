@@ -58,6 +58,37 @@ theorem xRule_of_mem_xFactsStrat {τ : S.Srt} {M : Term S α τ} {t : Val S α �
     rw [Term.subst_id]
     exact Or.inr hit'
 
+/-- **The variables the assignment is asked to keep clear of**: those the system does not mention,
+and those its equations **bind**. -/
+def XRcAway (Γ : XSystem S α ι) (p : Sigma α) : Prop :=
+  p ∉ xVars Γ ∨ ∃ Zs ∈ xBinders Γ, p ∈ Zs
+
+/-- **And the assignment keeps clear of them**: each is its own recipe, and no *other* variable's
+recipe mentions it.
+
+This is the encoding's reading of the thesis' convention that `dom(λ)` is the second-order
+variables the system has *introduced*, and it is the one thing the equation a `Context` step
+records needs of the pair that `RcOk` does not give — `RcOk` constrains the assignment at the
+**parameters** only, while that equation is the first in the development to bind anything and its
+binders are fresh (finding 80). It is carried as a side condition of `lem:comp_prio`'s `Context`
+branch, as `XRulesNv` is for property (a), rather than as a ninth condition the whole
+pre-resolution layer would have to maintain. It subsumes `XPhaseOkBut.avoids`, and an initial
+system satisfies it with the identity. -/
+def XRcOff (Γ : XSystem S α ι) (rc : Subst S α α) : Prop :=
+  ∀ p : Sigma α, XRcAway Γ p →
+    rc p.1 p.2 = Term.var p.2 ∧ ∀ q : Sigma α, q ≠ p → p ∉ (rc q.1 q.2).varFinset
+
+/-- **So the assignment avoids any list of variables it keeps clear of**, which is what an
+equation's binders are — whether the system already had the equation or the step records it with
+fresh ones. The reading is stated at a predicate so that it serves at both systems of a step. -/
+theorem soAvoids_of_rcOff {rc : Subst S α α} {P : Sigma α → Prop}
+    (hoff : ∀ p : Sigma α, P p → rc p.1 p.2 = Term.var p.2 ∧
+      ∀ q : Sigma α, q ≠ p → p ∉ (rc q.1 q.2).varFinset)
+    {Zs : List (Sigma α)} (hZs : ∀ p ∈ Zs, P p) : SoAvoids rc Zs :=
+  ⟨fun p hp => (hoff p (hZs p hp)).1,
+    fun υ y hy q hq hc =>
+      (hoff q (hZs q hc)).2 ⟨υ, y⟩ (fun hceq => hy (by rw [hceq]; exact hc)) hq⟩
+
 end Rule
 
 section Shape
@@ -329,6 +360,39 @@ theorem recipeIn_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv 
   refine ⟨hleg.1, hleg.2.trans ?_⟩
   rw [hdec, xPars_append]
   exact Set.subset_union_left
+
+/-- **And so is what the records have fixed**: a record's own recipe is legal where it stands, so
+what the assignment puts at a variable `σ` has resolved is closed over the parameters too. -/
+theorem recipeIn_of_mem_xSolvedSo {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hsat : XSatBy E R weak rc lv Γ) (hrc : RcOk rc Γ)
+    {p : Sigma α} (hp : p ∈ xSolvedSo Γ) : RecipeIn (xPars Γ) (rc p.1 p.2) := by
+  obtain ⟨τ, x⟩ := p
+  obtain ⟨it, hit, hd⟩ := List.mem_map.mp hp
+  obtain ⟨M, rfl⟩ : ∃ M : Term S α τ, it = XItem.solSo x M := by
+    cases it with
+    | solSo X M =>
+      simp only [XItem.solvedSo, Option.some.injEq] at hd
+      obtain ⟨rfl, hX⟩ := Sigma.mk.injEq .. ▸ hd
+      obtain rfl : X = x := eq_of_heq hX
+      exact ⟨M, rfl⟩
+    | _ => exact absurd hd (by simp [XItem.solvedSo])
+  obtain ⟨Δ₁, Δ₂, hdec⟩ := List.append_of_mem hit
+  have hok : rc τ x = M.subst rc := hsat.ok_of_eq hdec
+  obtain ⟨-, -, hleg⟩ := hwf.at_pos hdec
+  have hmono : xPars Δ₁ ∪ xDed Δ₁ ⊆ xPars Γ ∪ xDed Γ := by
+    rw [hdec]
+    intro r hr
+    rcases hr with hr | hr
+    · exact Or.inl (by rw [xPars_append]; exact Or.inl hr)
+    · exact Or.inr (by rw [xDed_append]; exact Or.inl hr)
+  rw [hok]
+  refine recipeIn_subst hleg.1 fun q hq => ?_
+  rcases hmono (hleg.2 (Finset.mem_coe.mpr hq)) with hqp | hqd
+  · rw [hrc q hqp]
+    exact ⟨pubTerm_var _, fun r hr => by
+      obtain rfl : r = q := by simpa using hr
+      exact hqp⟩
+  · exact recipeIn_of_xSatBy hsat hqd
 
 /-- **In particular they are closed**: every variable they mention is a parameter. -/
 theorem varFinset_subset_xPars_of_xSatBy {Γ : XSystem S α ι} (hsat : XSatBy E R weak rc lv Γ)
