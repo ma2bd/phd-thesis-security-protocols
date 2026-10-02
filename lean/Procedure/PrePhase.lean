@@ -1606,52 +1606,6 @@ excused form of Proposition 4.28 at the recipe it published (`xTotStratBut_conte
 Corollary 4.25 says about that recipe (`xPrec_xVnps_context`); both propositions then come back at
 the pre-resolved end. -/
 
-/-- **And the recipe it publishes, with everything the phase knows about it**: Proposition 4.28
-with that one rule excused, and Corollary 4.25's second conclusion read at it. The second clause of
-`XAwayOk` is free here, the decomposition's context being no bare hole (`Decomp.Proper`), so the
-recipe the step offers is an application and not a variable at all. -/
-theorem XContext₁Step.awayData {R : Rules S α} {Γ Δ : XSystem S α ι}
-    (hstep : XContext₁Step R Γ Δ) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
-    (htot : XTotStratSys Γ) (hpre : XPreResolved Γ) :
-    ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀),
-      XTotStratBut Δ (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν)) ∧
-        XAwayOk Δ (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν)) := by
-  cases hstep with
-  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
-      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
-      hμvars =>
-    have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
-      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
-      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
-      · intro p hp
-        rw [hcl] at hp
-        exact absurd hp (by simp)
-    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
-        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
-      intro q hq hc
-      rcases hc with hc | hc
-      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
-      · exact hYnew q hq (Or.inl (Or.inr hc))
-    have hwf' := xSysWF_context₁ hwf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
-      hxsnd hxsfresh
-    refine ⟨τ₀, d.ctx.subst rcp', xTotStratBut_context₁ d hYnew' hwf hwf' htot, ?_⟩
-    intro q hq
-    obtain rfl : (⟨τ₀, d.ctx.subst rcp'⟩ : (ν : S.Srt) × Term S α ν) = q :=
-      Option.some.inj (Option.mem_def.mp hq)
-    refine ⟨xPrec_xVnps_context d hpre hstrat
-      (fun _ _ _ hu => mem_constraints_of_mem_block₁ d hu) (par_eq_none_of_mem_block₁ d)
-      (dedVar_block₁_fresh d fun q' hq' hc => hYnew' q' hq' (Or.inl hc)) hrules hsame hfresh
-      hsupp hxs hμvars
-      (fun q' hq' p hp hc => hqfresh q' hq' p hp (mem_xVars_of_mem_xValVars hc)),
-      fun y hy => ?_⟩
-    -- the decomposition's context is no bare hole, so what the step offers is an application
-    exfalso
-    cases hctx : d.ctx with
-    | var m => exact hproper m hctx
-    | app f hf ts =>
-      rw [hctx, Term.subst_app] at hy
-      exact absurd hy (by simp)
-
 /-- **And Proposition 4.28 comes back at the pre-resolved end of the phase it opens**, the rule it
 published becoming totally stratified as soon as the constraints it created are resolved — which is
 finding 66, and the reason the phase can run with it excused at all. -/

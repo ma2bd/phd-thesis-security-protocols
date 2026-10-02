@@ -664,28 +664,29 @@ theorem exists_phase_of_context₂ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
     hrc₂, hsat₂, MeasLe.trans_lt (hmeas₂ trivial).1 (measLt_of_t hlt)⟩
 
 /-- **The progression lemma's third case, in the `Context-1` branch**: the same statement, with the
-rule the step publishes excused throughout the phase. Its hypotheses are word for word the
-`Context-2` ones — the `Rfun*` transfer included, because a smaller frame can only leave *more*
-quadruples missing, so the cut at `ar(X₀)` with nothing excused implies the cut with the published
-rule kept out (`rStar_mono_facts`).
+rule the step publishes excused throughout the phase. Its hypotheses are the `Context-2` ones
+with that rule named: Proposition 4.28 holds of the system the step builds only with the recipe it
+published left out (`xTotStratBut_context₁`), what Corollary 4.25 says about that recipe comes with
+it (`xAwayOk_context₁`), and the `Rfun*` transfer is read over the frame that leaves it out
+(`rStar_eq_empty_context₁_of_move`). Both propositions come back at the pre-resolved end
+(`XContext₁Step.totStratSys`, `.totStratEqns`).
 
-What is different is inside: Propositions 4.28 and 4.29 are not available at `Δ`, only their
-excused forms (`XContext₁Step.awayData`), and they come back at the pre-resolved end
-(`XContext₁Step.totStratSys`, `.totStratEqns`). So the phase runs at `b := False` and is carried by
-the measure's **first** component alone, which is finding 67 — and which is all the statement needs,
-the step's own drop being in `tMulti`. -/
+So the phase runs at `b := False` and is carried by the measure's **first** component alone, which
+is finding 67 — and which is all the statement needs, the step's own drop being in `tMulti`. -/
 theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : Subst S α α}
-    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {k : ℕ}
+    {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {k : ℕ} {ν₀ : S.Srt} {M₀ : Term S α ν₀}
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hstep : XContext₁Step R Γ Δ)
     (hlevels : ∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p)
     (havoids : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs)
     (harity : ∀ p ∈ xVnps Δ, dedLevel Δ p ≤ k)
+    (hbut : XTotStratBut Δ (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν)))
+    (haway : XAwayOk Δ (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν)))
     (htr : ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
       (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
         (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
       ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
-        rStar Δ rc' lv' (xFactsBelow Δ k) Ψ u = ∅)
+        rStar Δ rc' lv' (xFactsAway Δ k (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) Ψ u = ∅)
     (hrc' : RcOk rc' Δ) (hsat' : XSatBy E R false rc' lv' Δ)
     (hlt : MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ))
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
@@ -693,16 +694,11 @@ theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
       XStdStar R Γ Λ ∧ XPhaseOk Λ rc₂ ∧ XPrioResolved Λ ∧ RcOk rc₂ Λ ∧
       XSatBy E R false rc₂ lv₂ Λ ∧ MeasLt R (measOf R rc₂ lv₂ Λ) (measOf R rc lv Γ) := by
   have hinvΔ : XPhaseOkBut Δ rc' := hinv.toXPhaseOkBut.context₁ hstep hlevels havoids
-  obtain ⟨τ₀, M₀, hbut, haway⟩ := hstep.awayData hinv.wf hinv.strat hinv.tot hpre.pre
   have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i)) k Δ rc' lv' False := by
-    refine ⟨Γ.filter XItem.isEqn, some ⟨τ₀, M₀⟩,
+    refine ⟨Γ.filter XItem.isEqn, some ⟨ν₀, M₀⟩,
       ⟨hstep.eqnsOk hinv.wf hinv.toteqn, hbut, haway, harity, fun _ q hq => ?_,
         fun q hq i => ?_⟩, fun hb => absurd hb not_false⟩
-    · -- the away-frame is inside the cut, so the emptiness at the cut is enough
-      have hsub : xFactsAway Δ k (some (⟨τ₀, M₀⟩ : (ν : S.Srt) × Term S α ν))
-          ⊆ xFactsBelow Δ k := fun r hr => ⟨hr.1, hr.2.1, by simp⟩
-      refine Set.subset_eq_empty (rStar_mono_facts hsub) ?_
-      refine htr (Γ.filter XItem.isEqn) (fun it hit => (List.mem_filter.mp hit).1)
+    · refine htr (Γ.filter XItem.isEqn) (fun it hit => (List.mem_filter.mp hit).1)
         (fun Zs υ A B hit => hinv.toteqn _ (List.mem_filter.mp hit).1) q.1 q.2 ?_
       rw [rStar_filter_isEqn]
       exact hempty q hq

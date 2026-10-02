@@ -942,6 +942,41 @@ theorem eq_recipe_of_know_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (
       rw [eq_of_heq hM]
     · simp at hj
 
+/-- **What the phase a `Context-1` step opens knows about the recipe it published**: Corollary
+4.25's second conclusion read at that recipe (`xPrec_xVnps_context`), with the clause
+`lem:ordering`'s occurs-check needs — a bare-variable recipe is a parameter — free, the
+decomposition's context being no bare hole (`Decomp.Proper`), so what the step offers is an
+application and not a variable at all. -/
+theorem xAwayOk_context₁ [Nonempty ι] {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    (hproper : d.Proper)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Γ₁ Γ₂ : XSystem S α ι}
+    (hpre : XPreResolved (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hblockfresh : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xValVars (Γ₁ ++ Γ₂)) :
+    XAwayOk (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      (some (⟨τ₀, d.ctx.subst rcp'⟩ : (ν : S.Srt) × Term S α ν)) := by
+  intro q hq
+  obtain rfl : (⟨τ₀, d.ctx.subst rcp'⟩ : (ν : S.Srt) × Term S α ν) = q :=
+    Option.some.inj (Option.mem_def.mp hq)
+  refine ⟨xPrec_xVnps_context d hpre hstrat
+    (fun _ _ _ hu => mem_constraints_of_mem_block₁ d hu) (par_eq_none_of_mem_block₁ d)
+    hblockfresh hrules hsame hfresh hsupp hxs hμvars hqfresh, fun y hy => ?_⟩
+  exfalso
+  cases hctx : d.ctx with
+  | var m => exact hproper m hctx
+  | app f hf ts =>
+    rw [hctx, Term.subst_app] at hy
+    exact absurd hy (by simp)
+
 /-- **Context-1** inserts the one environment rule that need not be totally stratified yet: every
 other rule of the new system is one of the old, its recipe unchanged. -/
 theorem xTotStratBut_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)

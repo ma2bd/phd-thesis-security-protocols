@@ -1168,6 +1168,29 @@ theorem xFactsAway_subset_of_totStratBut [Kinds S] {Γ Γ' : XSystem S α ι}
     exact hc
   | _ => exact absurd hp (by simp [XItem.fact])
 
+/-- **And the inclusion a step that *publishes* a recipe needs** (findings 66 and 76). There the
+old system has nothing excused — a `Context-1` step fires on a pre-resolved system, where
+Proposition 4.28 holds in full — and it is the **new** frame that keeps one recipe out: the one the
+step just published, which has no preimage. So `himg` is asked only of the items the new frame
+still reads, and the rule the step added is exactly the one it is not asked of. -/
+theorem xFactsAway_subset_of_totStratSys [Kinds S] {Γ Γ' : XSystem S α ι}
+    {ρ μ : Subst S α α} {k : ℕ} {e : Option ((τ : S.Srt) × Term S α τ)}
+    (hstrat : XTotStratSys Γ)
+    (hlev : XLevelsOk Γ Γ') (hpars : ∀ p ∈ xPars Γ, ρ p.1 p.2 = Term.var p.2)
+    (himg : ∀ jt ∈ Γ', ∀ q : XFact S α ι,
+      XItem.fact Term.idSubst (dsubstVars S α ι) jt = some q →
+      some (⟨q.1, q.2.1⟩ : (τ : S.Srt) × Term S α τ) ≠ e →
+      ∃ it ∈ Γ, ∃ p : XFact S α ι,
+        XItem.fact Term.idSubst (dsubstVars S α ι) it = some p ∧
+          q = ⟨p.1, (p.2.1).subst ρ, Val.isubst (diag μ) p.2.2⟩) :
+    xFactsAway Γ' k e ⊆ xFactsSubst₂ ρ μ (xFactsBelow Γ k) := by
+  rintro q ⟨⟨jt, hjt, -, hfact⟩, hqk, hqe⟩
+  obtain ⟨it, hit, p, hp, rfl⟩ := himg jt hjt q hfact hqe
+  have hpk : maxpar Γ p.2.1 ≤ k := by
+    refine le_trans (le_trans (maxpar_le_maxpar_subst hpars p.2.1) ?_) hqk
+    exact le_of_eq (Finset.sup_congr rfl fun r _ => (hlev.1 r).symm)
+  exact ⟨p, ⟨⟨it, hit, hstrat it hit, hp⟩, hpk, by simp⟩, rfl⟩
+
 /-- **`Coalesce`'s inclusion**: the constraint it resolves offers no environment rule, so the rules
 of the new system are the old ones with the record applied to their recipes. -/
 theorem xFactsStrat_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
@@ -1464,6 +1487,56 @@ theorem xFactsStrat_context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ 
     · exact List.mem_append_right _ h
   · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
     simp [XItem.fact]
+
+/-- **`Context-1`'s inclusion, with the recipe it publishes kept out of the new frame** (finding
+76): every *other* rule of the system it builds is an old one with the unifier applied to its
+value. The published rule is the only item of the block that offers a rule at all, and `xFactsAway`
+is precisely the frame that leaves it out — which is why the old system can be read with nothing
+excused, as a pre-resolved system must be. -/
+theorem xFactsAway_context₁ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (d : Decomp l) {rcp rcp' : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)} {k : ℕ}
+    (hstrat : XTotStratSys (Γ₁ ++ Γ₂))
+    (hlev : XLevelsOk (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)) :
+    xFactsAway (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) k
+        (some (⟨τ₀, d.ctx.subst rcp'⟩ : (ν : S.Srt) × Term S α ν))
+      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsBelow (Γ₁ ++ Γ₂) k) := by
+  refine xFactsAway_subset_of_totStratSys hstrat hlev (by simp) (fun jt hjt q hq hqe => ?_)
+  rcases List.mem_append.mp hjt with hj | hj
+  · obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hj
+    -- the preimage's own fact, the record being the identity on recipes
+    have hq' : XItem.fact Term.idSubst (dsubstVars S α ι)
+        (XItem.substFo μ (XItem.substSo Term.idSubst it)) = some q := by
+      rwa [XItem.substSo_id]
+    obtain ⟨p, hp, hqp⟩ := fact_substFo_substSo (ρ := Term.idSubst) (by simp) hit hq'
+    refine ⟨it, ?_, p, hp, hqp⟩
+    rcases List.mem_append.mp hit with h | h
+    · rcases List.mem_append.mp h with h | h
+      · exact List.mem_append_left _ h
+      -- the block: only the rule it publishes offers a fact, and that one is excluded
+      exfalso
+      rw [Decomp.block₁] at h
+      rcases List.mem_append.mp h with hk | hk
+      · rcases List.mem_append.mp hk with hk | hk
+        · rw [Decomp.constraints] at hk
+          obtain ⟨q', -, rfl⟩ := List.mem_map.mp hk
+          exact absurd hp (by simp [XItem.fact])
+        · rw [Decomp.norms] at hk
+          obtain ⟨q', -, rfl⟩ := List.mem_map.mp hk
+          exact absurd hp (by simp [XItem.fact])
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
+        rcases hk with rfl | rfl
+        · refine hqe ?_
+          obtain rfl : p = (⟨τ₀, d.ctx.subst rcp',
+              dsubst (dsubstVars S α ι) r⟩ : XFact S α ι) := by
+            simpa [XItem.fact] using hp.symm
+          rw [hqp]
+          simp
+        · exact absurd hp (by simp [XItem.fact])
+    · exact List.mem_append_right _ h
+  · obtain ⟨q', -, rfl⟩ := List.mem_map.mp hj
+    exact absurd hq (by simp [XItem.fact])
 
 end FactsStrat
 

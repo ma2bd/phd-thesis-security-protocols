@@ -837,19 +837,26 @@ section Below
 variable [Kinds S] [DecidableEq (Sigma α)] {rc rc' : Subst S α α}
   {lv lv' : ∀ τ : S.Srt, α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
 
-/-- **A `Context-2` step owes no quadruple at the equations it carried.** This is the thesis'
+/-- **A `Context` step owes no quadruple at the equations it carried.** This is the thesis'
 `Rfun*(λ′, Φ₁μ, Ψ, t) = ∅` for the case that learns no rule (`procedure.tex:5136`), read as the
 congruence findings 78 and 79 make it: `Ψ` is the *old* list of equations, not enlarged by the one
-the step records, and the hypothesis consumed is `R(λ,Σ,t) = ∅` at the unrestricted frame. -/
-theorem rStar_eq_empty_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
-    (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {rcp : Subst S (Hole S α) α}
-    {Ys : (q : Sigma (Hole S α)) → α q.1} {Ψ : XSystem S α ι} {k : ℕ} {V : Set (Sigma α)}
-    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+the step records, and the hypothesis consumed is `R(λ,Σ,t) = ∅` at the unrestricted frame.
+
+Read at the block abstractly, and at an **away**-frame: the two `Context` rules insert different
+blocks, and the one that publishes a recipe needs that recipe kept out of the new frame, which is
+the only thing the inclusion `hfacts` has to say (findings 66 and 76). -/
+theorem rStar_eq_empty_block {Γ₁ Γ₂ Θ : XSystem S α ι}
+    {Ψ : XSystem S α ι} {k : ℕ} {V : Set (Sigma α)}
+    {exc : Option ((τ : S.Srt) × Term S α τ)}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
     (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ₁ ++ Γ₂)
     (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn (Γ₁ ++ Γ₂) Zs A B)
-    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+    (hpar : ∀ jt ∈ Θ, XItem.par jt = none)
+    (hfr : ∀ jt ∈ Θ, ∀ p : Sigma α,
       XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hfacts : xFactsAway (xSubstFo μ (Γ₁ ++ Θ ++ Γ₂) ++ xRecordsFo xs μ) k exc
+      ⊆ xFactsSubst₂ Term.idSubst μ (xFactsBelow (Γ₁ ++ Γ₂) k))
     (hrc : RcOk rc (Γ₁ ++ Γ₂))
     (hlevel : ∀ p ∈ xDed (Γ₁ ++ Γ₂),
       maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2) ≤ dedLevel (Γ₁ ++ Γ₂) p)
@@ -866,12 +873,11 @@ theorem rStar_eq_empty_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt
       (↑A.varFinset : Set (Sigma α)) ⊆ V ∧ (↑B.varFinset : Set (Sigma α)) ⊆ V)
     {υ : S.Srt} {u : Val S α ι υ}
     (hempty : rStar (Γ₁ ++ Γ₂) rc lv (xFactsStrat (Γ₁ ++ Γ₂)) Ψ u = ∅) :
-    rStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) rc' lv'
-        (xFactsBelow (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) k) Ψ u
+    rStar (xSubstFo μ (Γ₁ ++ Θ ++ Γ₂) ++ xRecordsFo xs μ) rc' lv'
+        (xFactsAway (xSubstFo μ (Γ₁ ++ Θ ++ Γ₂) ++ xRecordsFo xs μ) k exc) Ψ u
       = ∅ := by
   have hlev : XLevelsOk (Γ₁ ++ Γ₂)
-      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
-    xLevelsOk_block (par_eq_none_of_mem_block₂ d) hfr
+      (xSubstFo μ (Γ₁ ++ Θ ++ Γ₂) ++ xRecordsFo xs μ) := xLevelsOk_block hpar hfr
   have h0 : rStar (Γ₁ ++ Γ₂) rc lv (xFactsBelow (Γ₁ ++ Γ₂) k) Ψ u = ∅ :=
     Set.subset_eq_empty (rStar_mono_facts fun r hr => hr.1) hempty
   have h1 : quadSubst Term.idSubst μ ''
@@ -879,8 +885,7 @@ theorem rStar_eq_empty_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt
     rw [h0, Set.image_empty]
   refine Set.subset_eq_empty ?_ h1
   rw [rStar_congr_levels hlev]
-  refine subset_trans (rStar_mono_facts
-    (xFactsBelow_subset_substs hlev (by simp) (xFactsStrat_context₂ d htot))) ?_
+  refine subset_trans (rStar_mono_facts hfacts) ?_
   refine subset_trans ?_ (rStar_subst_subset_of_below (ρ := Term.idSubst)
     (F := xFactsBelow (Γ₁ ++ Γ₂) k) (Ψ := Ψ) (V := V) (lv := lv) (lv' := lv') (k := k)
     hwf hΨΓ (compSo_id rc') hlv' hagree hfix hFV hΨV hmaxpar htoteq (fun q hq => hq.2.1)
@@ -894,17 +899,21 @@ system's own and none of them is resolved (`not_solSo_of_mem_xPars`,
 `not_solSo_of_mem_recipeVars`), and there the recipes have not moved — which is Lemma 4.18's
 movement clause in the arity form finding 79 gives it, the designated constraint's own arity being
 the cut. -/
-theorem rStar_eq_empty_context₂_of_move {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
-    {ν₀ : S.Srt} {l : Term S α ν₀} (d : Decomp l) {ctx' : Term S (Hole S α) ν₀}
-    {rcp : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+theorem rStar_eq_empty_block_of_move {Γ₁ Γ₂ Θ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
     {Ψ : XSystem S α ι} {rc₁ : Subst S α α}
-    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+    {exc : Option ((τ : S.Srt) × Term S α τ)}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
     (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed (Γ₁ ++ Γ₂))
     (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ₁ ++ Γ₂)
     (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
       (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn (Γ₁ ++ Γ₂) Zs A B)
-    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+    (hpar : ∀ jt ∈ Θ, XItem.par jt = none)
+    (hfr : ∀ jt ∈ Θ, ∀ p : Sigma α,
       XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hfacts : xFactsAway (xSubstFo μ (Γ₁ ++ Θ ++ Γ₂) ++ xRecordsFo xs μ)
+        (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α)) exc
+      ⊆ xFactsSubst₂ Term.idSubst μ
+        (xFactsBelow (Γ₁ ++ Γ₂) (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α))))
     (hrc : RcOk rc (Γ₁ ++ Γ₂))
     (hlevel : ∀ p ∈ xDed (Γ₁ ++ Γ₂),
       maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2) ≤ dedLevel (Γ₁ ++ Γ₂) p)
@@ -920,13 +929,13 @@ theorem rStar_eq_empty_context₂_of_move {Γ₁ Γ₂ : XSystem S α ι} {τ₀
       ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
     {υ : S.Srt} {u : Val S α ι υ}
     (hempty : rStar (Γ₁ ++ Γ₂) rc lv (xFactsStrat (Γ₁ ++ Γ₂)) Ψ u = ∅) :
-    rStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) rc' lv'
-        (xFactsBelow (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
-          (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅ := by
+    rStar (xSubstFo μ (Γ₁ ++ Θ ++ Γ₂) ++ xRecordsFo xs μ) rc' lv'
+        (xFactsAway (xSubstFo μ (Γ₁ ++ Θ ++ Γ₂) ++ xRecordsFo xs μ)
+          (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α)) exc) Ψ u = ∅ := by
   classical
-  refine rStar_eq_empty_context₂ (V := {p : Sigma α | p ∈ xVars (Γ₁ ++ Γ₂) ∧
-      ∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)}) d hwf htot hΨΓ htoteq hfr hrc hlevel
-    ?_ hlv' hagree ?_ ?_ ?_ hempty
+  refine rStar_eq_empty_block (V := {p : Sigma α | p ∈ xVars (Γ₁ ++ Γ₂) ∧
+      ∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)}) hwf hΨΓ htoteq hpar hfr hfacts
+    hrc hlevel ?_ hlv' hagree ?_ ?_ ?_ hempty
   · -- the parameters the equations need, read at either assignment
     intro p hp
     rw [← hrc₁Γ p hp.1]
@@ -959,6 +968,79 @@ theorem rStar_eq_empty_context₂_of_move {Γ₁ Γ₂ : XSystem S α ι} {τ₀
         fun M => not_solSo_of_mem_recipeVars hwf (hΨΓ _ hmem) (Or.inl hp)⟩,
       fun p hp => ⟨mem_xVars_of_mem_recipeVars (hΨΓ _ hmem) (Or.inr hp),
         fun M => not_solSo_of_mem_recipeVars hwf (hΨΓ _ hmem) (Or.inr hp)⟩⟩
+
+/-- **At `Context-2`'s block**, which offers no rule, so nothing has to be kept out of the new
+frame: its rules are the old ones with the unifier applied to their values. -/
+theorem rStar_eq_empty_context₂_of_move {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {ν₀ : S.Srt} {l : Term S α ν₀} (d : Decomp l) {ctx' : Term S (Hole S α) ν₀}
+    {rcp : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {Ψ : XSystem S α ι} {rc₁ : Subst S α α}
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+    (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed (Γ₁ ++ Γ₂))
+    (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ₁ ++ Γ₂)
+    (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn (Γ₁ ++ Γ₂) Zs A B)
+    (hfr : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ Γ₂))
+    (hlevel : ∀ p ∈ xDed (Γ₁ ++ Γ₂),
+      maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2) ≤ dedLevel (Γ₁ ++ Γ₂) p)
+    (hrc₁Γ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₁ p.1 p.2 = rc p.1 p.2)
+    (hmaxpar : ∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)) →
+      maxpar (Γ₁ ++ Γ₂) (rc' p.1 p.2) ≤ maxpar (Γ₁ ++ Γ₂) (rc₁ p.1 p.2))
+    (hmove : ∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)) →
+      rc' p.1 p.2 ≠ rc₁ p.1 p.2 →
+      p = (⟨τ₀, X₀⟩ : Sigma α) ∨
+        dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α) < dedLevel (Γ₁ ++ Γ₂) p)
+    (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ xFactsBelow (Γ₁ ++ Γ₂) (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α)),
+      ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    {υ : S.Srt} {u : Val S α ι υ}
+    (hempty : rStar (Γ₁ ++ Γ₂) rc lv (xFactsStrat (Γ₁ ++ Γ₂)) Ψ u = ∅) :
+    rStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) rc' lv'
+        (xFactsBelow (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+          (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅ :=
+  rStar_eq_empty_block_of_move hwf hX₀ hΨΓ htoteq (par_eq_none_of_mem_block₂ d) hfr
+    (xFactsBelow_subset_substs (xLevelsOk_block (par_eq_none_of_mem_block₂ d) hfr) (by simp)
+      (xFactsStrat_context₂ d htot))
+    hrc hlevel hrc₁Γ hmaxpar hmove hlv' hagree hempty
+
+/-- **And at `Context-1`'s**, where the rule the step publishes is kept out of the frame
+(`xFactsAway_context₁`) — the one difference between the two branches at this point, and the whole
+of what excusing a rule costs the thesis' `Rfun*(λ′, Φ₁μ, Ψ, t) = ∅` (findings 66 and 76). -/
+theorem rStar_eq_empty_context₁_of_move {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
+    {ν₀ : S.Srt} {l r : Term S α ν₀} (d : Decomp l)
+    {rcp rcp' : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {Ψ : XSystem S α ι} {rc₁ : Subst S α α}
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (htot : XTotStratSys (Γ₁ ++ Γ₂))
+    (hX₀ : (⟨τ₀, X₀⟩ : Sigma α) ∈ xDed (Γ₁ ++ Γ₂))
+    (hΨΓ : ∀ it ∈ Ψ, it ∈ Γ₁ ++ Γ₂)
+    (htoteq : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+      (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn (Γ₁ ++ Γ₂) Zs A B)
+    (hfr : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p : Sigma α,
+      XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ Γ₂))
+    (hlevel : ∀ p ∈ xDed (Γ₁ ++ Γ₂),
+      maxpar (Γ₁ ++ Γ₂) (rc p.1 p.2) ≤ dedLevel (Γ₁ ++ Γ₂) p)
+    (hrc₁Γ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), rc₁ p.1 p.2 = rc p.1 p.2)
+    (hmaxpar : ∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)) →
+      maxpar (Γ₁ ++ Γ₂) (rc' p.1 p.2) ≤ maxpar (Γ₁ ++ Γ₂) (rc₁ p.1 p.2))
+    (hmove : ∀ p : Sigma α, (∀ M : Term S α p.1, XItem.solSo p.2 M ∉ (Γ₁ ++ Γ₂)) →
+      rc' p.1 p.2 ≠ rc₁ p.1 p.2 →
+      p = (⟨τ₀, X₀⟩ : Sigma α) ∨
+        dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α) < dedLevel (Γ₁ ++ Γ₂) p)
+    (hlv' : compFo μ lv' = lv')
+    (hagree : ∀ q ∈ xFactsBelow (Γ₁ ++ Γ₂) (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α)),
+      ∀ p ∈ Val.vars q.2.2, lv' p.1 p.2 = lv p.1 p.2)
+    {υ : S.Srt} {u : Val S α ι υ}
+    (hempty : rStar (Γ₁ ++ Γ₂) rc lv (xFactsStrat (Γ₁ ++ Γ₂)) Ψ u = ∅) :
+    rStar (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) rc' lv'
+        (xFactsAway (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+          (dedLevel (Γ₁ ++ Γ₂) (⟨τ₀, X₀⟩ : Sigma α))
+          (some (⟨ν₀, d.ctx.subst rcp'⟩ : (ν : S.Srt) × Term S α ν))) Ψ u = ∅ :=
+  rStar_eq_empty_block_of_move hwf hX₀ hΨΓ htoteq (par_eq_none_of_mem_block₁ d) hfr
+    (xFactsAway_context₁ d htot (xLevelsOk_block (par_eq_none_of_mem_block₁ d) hfr))
+    hrc hlevel hrc₁Γ hmaxpar hmove hlv' hagree hempty
 
 end Below
 
