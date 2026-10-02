@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-eight files, ~49,900 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~50,100 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3432,16 +3432,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    branch being "there is `Y ∈ var*(Σ)` with `ar(Yρ) < ar(Y)`". So "bien formé" is
    *arity-preserving*, and `var*(Σ) = var(Φ; Ψ; 𝒞; 𝒩; 𝒴σ)` (procedure.tex:6246).
 
-   That is the one place this encoding will have to decide something the thesis does not. Arity is
-   read off the **chronology** here — `parLevel` counts `pub` items, `dedLevel X` counts those
-   before `X`'s constraint — where the thesis reads it off a function `ar` carried beside the
-   system. So "arity-preserving renaming" becomes a condition relating the two systems' layouts,
-   and the choice is between reading `≥` on the five *readings* (faithful, relates more pairs, so a
-   stronger stopping condition and a harder (6)) and reading it on the **list** item by item
-   (relates fewer pairs, so an easier (6) and a weaker stopping condition). Since the stopping
-   condition is a hypothesis of `lem:term_princ` and a conclusion of `lem:comp_std`, the trade is
-   real in both directions, and it should be settled with §4.5's cases in hand rather than before
-   them. `lem:comp_std` is already proved for either.
+   I left this as a decision between two readings of `≥` — on the five components as *sets*, or on
+   the **list** item by item — because arity is read off the chronology here (`parLevel` counts
+   `pub` items, `dedLevel X` counts those before `X`'s constraint) where the thesis reads it off a
+   function `ar` carried beside the system. **That was the wrong framing, and there is no choice to
+   make.** The renaming acts on a whole system, binders included (`Procedure/Rename.lean`'s `xRen`
+   — a thing the development had never needed, every substitution it applies to a system so far
+   substituting *into* it and leaving the binders alone), and a renaming does not reorder a list.
+   So the positional readings survive by construction: `nPars_xRen` for `k₀`, and `parLevel_xRen`
+   and `dedLevel_xRen` for the levels — the last two needing only that the renaming be
+   **injective**.
+
+   And that is the point: the arity clause is not an extra condition on `ρ` at all. It is the
+   thesis' "renommage **bien formé**", which the thesis can leave to those two words because `ar`
+   is data it carries; here it has to be written out, and once written out it is a *consequence* of
+   invertibility rather than an assumption beside it. The alternative branch at the one place the
+   thesis builds a subsumption confirms the reading — "sinon, il existe `Y ∈ var*(Σ)` tel que
+   `ar(Yρ) < ar(Y)`" (procedure.tex:7040–7043) is exactly the failure of `dedLevel_xRen`.
+
+   What is left for the concrete `≥` is the five components themselves, and then
+   `prop:syst_equiv_sub` (1)–(6) over it.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
    is not.** §4.5's measure has `qadd(Σ) = card(Qadd(Σ))` for its sixth component, `Qadd(Σ)` being
