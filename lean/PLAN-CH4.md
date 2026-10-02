@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-five files, ~48,100 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-six files, ~48,300 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -576,11 +576,20 @@ separation of the kinds of variable by the two names (finding 82), and the renam
 the renaming closure (finding 83) — and `R` may be **finite**, as §4.1.2's own tripartition says
 it may be.
 
-What is left of §4.4 is `lem:comp_std`, the *stopping condition* on top of standardness, which
-belongs with §4.5's termination because that is the only place that needs it; and
-`prop:syst_equiv_sub`. The one thing not constructed is `W`, the family of second-order names: it
-exists whenever each sort's supply of variables is infinite, and the thesis does not construct it
-either — its initial system simply comes with the two names.
+**And `lem:comp_std` is proved** (`Procedure/Subsume.lean`, finding 85), from the two properties
+of the subsumption order it needs and nothing else: a derivation is read as the list of systems it
+passes through, the stopping condition is read on that list, and what comes out — of *any*
+derivation keeping the solution, which is the form procedure.tex:1706–1713 states — is a derivation
+of no greater length that loops nowhere and whose end still carries what the subsumption order
+transports. Points (1) and (3) of standardness are conditions on a step and belong in the step
+relation; point (2) is the only one this argument is about.
+
+What is left of §4.4 is the **concrete** subsumption order and `prop:syst_equiv_sub` (1)–(6) for
+it, which belongs with §4.5: its only other consumer is `lem:term_princ`'s stopping-condition
+hypothesis, and finding 85 records what the thesis' own use of it pins down. The one thing not
+constructed is `W`, the family of second-order names: it exists whenever each sort's supply of
+variables is infinite, and the thesis does not construct it either — its initial system simply
+comes with the two names.
 
 ## Findings so far, beyond the prototype's
 
@@ -3260,6 +3269,74 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    §4.1 does not advertise: the single reason `Discard` may remove any rule of `Φ` is that `Φ`'s
    recipes are built over *constants*, so no rule carries a declaration. An encoding that makes the
    parameters variables has to keep the declaration and the rule apart by hand.
+
+85. **`lem:comp_std` is proved, and `prop:syst_equiv_sub`(6) is stated with its inequality
+   reversed.** The step from "respecting the priorities" to *standard* is the thesis' three-point
+   definition (procedure.tex:1738–1757), and the three points are not of the same kind. Points (1)
+   — a rule fires only on a system saturated for the rules above it — and (3) — `Discard` goes to
+   the most recently added environment rules — are conditions on a **step**, on the pair
+   `(Σᵢ₋₁, Σᵢ)` and the rule; "respecte les priorités entre règles" is exactly those two. Point (2),
+   the **stopping condition** `∀ 1 ≤ i < j ≤ n, Σᵢ ≱ Σⱼ`, is the only one that is not, and it is
+   the only one `lem:comp_std` is about.
+
+   So (1) and (3) belong in the step relation, and point (2) wants a derivation **written out**:
+   `Procedure/Subsume.lean` reads a derivation as the list of systems it passes through
+   (`List.IsChain Step L`, `L.head? = some Σ₀`, `L.getLast? = some Σ`, so the number of steps is
+   `L.length - 1`), with the stopping condition on that list in the development's usual idiom for
+   "two positions, in this order" — the shape `XPreResolved.disj` uses. `XStdStar` reads the same
+   notion as *phases*, which is what §4.3.5 and §4.4 want; the list is what *this* argument wants,
+   because its induction is on the derivation's **length** and its hypothesis is about two systems
+   that are not adjacent. `exists_chain_of_transStar` and `transStar_of_chain` are the two
+   directions of the bridge.
+
+   The argument then asks **two** things of the subsumption order and nothing at all of the rules,
+   so `exists_noLoop_of_chain` is proved for an abstract `Step` and an abstract `Sub`: that `Sub`
+   transports backwards whatever the conclusion claims of the end of the derivation, which is
+   `prop:syst_equiv_sub` (4) and (5) together; and that a step taken by a subsumed system is
+   replayed, by the same rule, by the system subsuming it — `XReplays`, which is (6). The induction
+   is the thesis' own.
+
+   **The slip.** `prop:syst_equiv_sub`(6) reads: assume `Σ ≥ Σ'`; if `Σ' ⟹ Σ₁'` by a rule **R**,
+   then there is `Σ₁` with **`Σ₁' ≥ Σ₁`** and `Σ ⟹ Σ₁` by the same rule. The inequality is the
+   wrong way round; it should be `Σ₁ ≥ Σ₁'`. `Σ'` is `Σ` renamed with extra normality conditions
+   and extra records, a rule reading `Φ', Ψ', 𝒞'` reads `Φ, Ψ, 𝒞` renamed, and what it leaves
+   behind still has the extra bookkeeping on the primed side — so the subsumer steps to a subsumer.
+   The thesis' own proof of `lem:comp_std` uses the corrected form: from `Σ₁ ≥ Σ₂` and
+   `Σ₂ ⟹* Σ` it concludes `Σ' ≥ Σ` for the replay `Σ₁ ⟹* Σ'`, which is the subsumer stepping to a
+   subsumer, iterated. Read as printed the induction cannot even be stated — `Σ₁' ≥ Σ₁` hands the
+   next step a hypothesis pointing the other way — so this is a typo rather than a mathematical
+   gap, but it is the hypothesis the whole lemma turns on. `XReplays` is (6) corrected.
+
+   **And one gain comes free.** Point (2) is asked only from `Σ₁` on, the initial system excluded.
+   The argument does not need the exclusion: replaying from `Σ₀` is replaying from where the
+   derivation starts anyway. What comes out here is the stopping condition at **every** pair of
+   positions, `Σ₀` included — and, because nothing in the argument is about standardness, it comes
+   out of *any* derivation, which is the form the thesis states at procedure.tex:1706–1713
+   ("toute dérivation `Σ₀ ⟹* Σ₁` vérifiant `θ ⊨ Σ₀` et `θ ⊨ Σ₁` peut être transformée…"):
+   `exists_noLoop_of_transStar`.
+
+   **What the concrete `≥` has to be**, read off its only two consumers. Besides `lem:comp_std`,
+   the subsumption order enters exactly once more: as the stopping-condition **hypothesis** of
+   `lem:term_princ` (procedure.tex:6873–6894), where the proof's job is to *establish* a
+   subsumption and contradict it. §4.5's termination itself runs on its own seven-component
+   syntactic measure `𝔪_t` (procedure.tex:6252–6267) and not on `≥` at all, so `≥` has no other
+   obligations. At the one place a subsumption is built (procedure.tex:7026–7042, the `Discard`
+   case) the five components come out **equal** — `Σ₂ = Φρ; Ψρ; 𝒞ρ; 𝒩ρ; σρ` — so the `𝒩ρ ⊆ 𝒩'`
+   slack of the definition is never exercised there, and the entire content of the step is the side
+   condition: whether `ρ|_{var*(Σ)}` is a **well-formed invertible renaming**, the alternative
+   branch being "there is `Y ∈ var*(Σ)` with `ar(Yρ) < ar(Y)`". So "bien formé" is
+   *arity-preserving*, and `var*(Σ) = var(Φ; Ψ; 𝒞; 𝒩; 𝒴σ)` (procedure.tex:6246).
+
+   That is the one place this encoding will have to decide something the thesis does not. Arity is
+   read off the **chronology** here — `parLevel` counts `pub` items, `dedLevel X` counts those
+   before `X`'s constraint — where the thesis reads it off a function `ar` carried beside the
+   system. So "arity-preserving renaming" becomes a condition relating the two systems' layouts,
+   and the choice is between reading `≥` on the five *readings* (faithful, relates more pairs, so a
+   stronger stopping condition and a harder (6)) and reading it on the **list** item by item
+   (relates fewer pairs, so an easier (6) and a weaker stopping condition). Since the stopping
+   condition is a hypothesis of `lem:term_princ` and a conclusion of `lem:comp_std`, the trade is
+   real in both directions, and it should be settled with §4.5's cases in hand rather than before
+   them. `lem:comp_std` is already proved for either.
 
 ## Plan for the rest, and what the encoding should let us cut
 
