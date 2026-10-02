@@ -36,6 +36,7 @@ import Procedure.PrePhase
 import Procedure.Context
 import Procedure.ContextStep
 import Procedure.FreeVars
+import Procedure.RuleFresh
 import Procedure.Progress
 import Procedure.Correct
 import Procedure.Initial

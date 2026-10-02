@@ -13,5 +13,6 @@ import Preliminaires.MultiReplacement
 import Preliminaires.Degenerate
 import Preliminaires.ModuloE
 import Preliminaires.SubtermConvergent
+import Preliminaires.RuleRenaming
 import Preliminaires.NoFreeSymbols
 import Preliminaires.Counterexample

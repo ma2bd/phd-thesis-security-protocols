@@ -3116,6 +3116,57 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    construct it either — its initial system simply comes with the two names — so it is data of the
    statement rather than a gap in it.
 
+83. **§4.1's renaming convention is not a hypothesis about `R` — it is a reading of the rules, and
+   `R` may be finite.** The question was whether `XRulesFresh R Γ` follows from `R` being finite.
+   It does not, and the reason is worth recording, because the answer runs the other way: for a
+   finite `R` with a rule that has a variable, `XRulesFresh R Γ` is **false** at every `Γ` that
+   mentions that rule's variables — and a derivation *creates* such a `Γ`, a `Narrowing` or
+   `Context` step planting a renamed copy of the rule's variables into the system it reaches.
+   So finiteness is not a weakening of that hypothesis; it is incompatible with it.
+
+   The mistake was in the shape of the hypothesis, not in the hypothesis. §4.1.2's three
+   rewriting rules do not read a rule of `R`: each has the premise "`l → r` **règle fraîche issue
+   de `R`**" (procedure.tex:1232, 1244, 1264), and §4.1.2 defines that as "une règle de la forme
+   `lρ → rρ` où `(l → r) ∈ ℛ` [et] `ρ` est un renommage frais". The set the rules read is therefore
+   the **renaming closure** of `R`, not `R`, and `XRulesFresh` was patching that mismatch from the
+   outside.
+
+   `Preliminaires/RuleRenaming.lean` builds the closure (`renClosure`) and shows it costs nothing:
+   `Step (renClosure R) = Step R` **as relations** (`step_renClosure`), applying a renamed rule
+   under `σ` being applying the rule under `ρσ`. So `Normal`, `Conv`, `Confluent`, `Terminating`,
+   `SubtermProperty`, "no left-hand side is a variable" and `var(r) ⊆ var(l)` all transfer in both
+   directions, each hypothesis is asked of `R` itself, and a derivation over `renClosure R` is
+   exactly the thesis' derivation over `R`. Then `Procedure/RuleFresh.lean` discharges the fresh
+   half: a system mentions finitely many variables, so a rule's variables can be renamed off them
+   (`exists_fresh_ren`), and the closure is closed under renaming (`mem_renClosure_subst`). The
+   result is `xRulesFresh_renClosure` and, with it,
+   **`exists_resolved_of_initial_renClosure`** — Proposition 4.30 with nothing left beside the
+   solution but finding 72's property (a), which is about the systems reached and not about `R`.
+
+   Two things fell out on the way. *The induction needs no injectivity.* The renaming and the
+   substitution that undoes it are built in one `Finset` induction, each step choosing a variable
+   fresh for the images already used; what the rules want of a fresh variant is not that its
+   variables be distinct but that the old instance be recovered through it, and that is what the
+   invariant carries. *And `var(r) ⊆ var(l)` is free.* §4.1.2 reads it off convergence; for a
+   subterm-convergent system `rhsVars_of_subtermProperty` reads it off the subterm property, a
+   right-hand side being a proper subterm of the left or closed.
+
+   **Note on the text.** §4.1.2 asks the fresh renaming to have domain "`var(l,r) = var(r)`
+   (`ℛ` étant convergent)". The parenthesis is right and the equation is a slip for
+   `var(l,r) = var(l)`: it is `var(r) ⊆ var(l)` that convergence gives, a rule creating a variable
+   on the right being non-terminating.
+
+   **And on the finiteness axis the development was already at the thesis' precision.** §4.1.2
+   announces the tripartition outright — "correcte pour tout système de réécriture `ℛ`, […]
+   complète pour tout système `ℛ` sous-terme-convergent, et termine pour tout système `ℛ`
+   sous-terme-convergent *et* fini" (procedure.tex:884–888) — and nothing in §4.2, §4.3 or §4.4
+   assumes `R` finite, nor does any theorem here. Subterm-convergence, on the other hand, cannot
+   be pushed into §4.5: §4.4's measure has `→*_R ⪰_st` as its first component, and both the
+   well-foundedness of that order (`wellFounded_belowLt` → `wellFounded_multiLt` →
+   `wellFounded_measLt`) and its decrease at a `Narrowing` or `Context` step are the subterm
+   property itself. Freeing completeness of it would mean a different measure, not a different
+   bookkeeping.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

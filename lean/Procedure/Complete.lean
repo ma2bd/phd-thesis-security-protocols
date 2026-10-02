@@ -791,6 +791,46 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
     (xPhaseOk_ofCSystemW hW hwf hsat) (xPrioResolved_ofCSystemW hW hwf)
     (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
 
+set_option linter.unusedFintypeInType false in
+
+/-- **Proposition 4.30 with §4.1's renaming convention discharged**, and so with no hypothesis left
+about `R` beyond subterm-convergence — in particular **`R` may be finite**.
+
+§4.1.2's `Narrowing` and `Context` rules do not read a rule of `R`: each asks for a "règle fraîche
+issue de `R`", a renaming of a rule of `R` with fresh variables. So the system the rules read is
+`renClosure R`, and a derivation over it is exactly the thesis' derivation over `R`. Over the
+closure the convention is a theorem (`xRulesFresh_renClosure_of_subtermProperty`), and the closure
+costs nothing: `→_{renClosure R}` is literally `→_R`, so each hypothesis below is asked of `R`
+itself and transported.
+
+Read against `R` the convention was not merely unproved but **false** for a finite `R` with a rule
+that has a variable — a derivation plants a renamed copy of that rule's variables into the system
+it reaches, after which no rule of `R` is fresh for it. That is why the thesis puts the renaming in
+the rules and asks finiteness only of §4.5's termination and §4.6's conclusion, never of §4.4:
+"correcte pour tout système `R`, complète pour tout système `R` sous-terme-convergent, et termine
+pour tout système `R` sous-terme-convergent *et* fini".
+
+What is left beside the solution is finding 72's property (a), which is about the systems a
+derivation reaches and not about `R`. -/
+theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α ι}
+    {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
+    (hrules : ∀ Θ : XSystem S α ι,
+      XStdStar (renClosure R) (ofCSystemW W Γ₀) Θ → XRulesNv Θ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosure R) Λ ∧
+        RcOk rc' Λ ∧ XSatBy E (renClosure R) false rc' lv' Λ :=
+  exists_resolved_of_initial i₀ (subtermProperty_renClosure hsub)
+    (conv_of_mem_renClosure hRE) (fun p hp => conv_renClosure_iff.mpr (hER p hp))
+    (confluent_renClosure_iff.mpr hconf) (terminating_renClosure_iff.mpr hterm)
+    (lhs_ne_var_renClosure hRvar) hconst hW hwf hsol
+    (fun Θ _ => xRulesFresh_renClosure_of_subtermProperty hsub Θ) hrules
+
 end Completeness
 
 end Procedure

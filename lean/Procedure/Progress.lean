@@ -1,5 +1,6 @@
 import Procedure.ContextStep
 import Procedure.PrePhase
+import Procedure.RuleFresh
 
 /-!
 # §4.4's conclusion: Proposition 4.30 by well-founded induction on `>_c`
@@ -823,14 +824,6 @@ derivation rather than an invariant of one system. -/
 def XRulesNv (Γ : XSystem S α ι) : Prop :=
   ∀ (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ), XRule Γ M u →
     ∀ (i : ι) (y : α υ), u i ≠ Term.var y
-
-/-- **§4.1's renaming convention**, read at the system reached: a rewrite rule of `R` may be taken
-with its variables fresh for the system. -/
-def XRulesFresh (R : Rules S α) (Γ : XSystem S α ι) : Prop :=
-  ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α), (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
-    ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
-      l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
-      ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α))
 
 /-- **What the `Context` branch of the progression lemma has still to deliver**: at a variable some
 constraint asks for whose value still reduces, minimally so, a phase of a standard derivation that
