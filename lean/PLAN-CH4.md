@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~50,100 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~50,300 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3450,8 +3450,19 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    thesis builds a subsumption confirms the reading — "sinon, il existe `Y ∈ var*(Σ)` tel que
    `ar(Yρ) < ar(Y)`" (procedure.tex:7040–7043) is exactly the failure of `dedLevel_xRen`.
 
-   What is left for the concrete `≥` is the five components themselves, and then
-   `prop:syst_equiv_sub` (1)–(6) over it.
+   **And the concrete `≥` is defined** (`XSubsumes`). Read on the list, "the four components agree
+   and `𝒩ρ ⊆ 𝒩'`" is: the two systems agree once their normality conditions are dropped
+   (`xDropNorm`), *in order*, and `Γ'`'s normality conditions include the renamed ones. Keeping the
+   order is how this encoding says what the thesis says with its separate `ar` — a `pub` item is
+   never a normality condition, so the order of the parameters is part of the agreement — and the
+   arity clause then comes out as `parLevel_subsumes` and `dedLevel_subsumes`, the two readings
+   agreeing across the order. That needed one more fact: the levels do not see the normality
+   conditions at all (`parLevel_xDropNorm`, `dedLevel_xDropNorm`), which is what lets `𝒩` carry
+   slack without disturbing arity.
+
+   What is left is `prop:syst_equiv_sub` (1)–(6) over it: (4) and (5) — resolvedness and solutions
+   transported backwards — are what `lem:comp_std` consumes as its `hsub`, and (6) is `XReplays`,
+   the ten per-rule replays.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
    is not.** §4.5's measure has `qadd(Σ) = card(Qadd(Σ))` for its sixth component, `Qadd(Σ)` being
