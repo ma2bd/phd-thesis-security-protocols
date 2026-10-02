@@ -42,7 +42,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 theorem XStdStar.trans {Γ Δ Θ : XSystem S α ι} (h : XStdStar R Γ Δ) (h' : XStdStar R Δ Θ) :
     XStdStar R Γ Θ := by
   induction h' with
-  | refl => exact h
+  | start hdisc => exact h.tailDiscard hdisc
   | phase _ hpre hstep hrun hres hdisc ih => exact .phase ih hpre hstep hrun hres hdisc
 
 end Standard

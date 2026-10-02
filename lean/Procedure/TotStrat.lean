@@ -2059,8 +2059,9 @@ theorem xTotStrat_of_stdStar {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {�
     exact ⟨xTotStratSys_of_discardStar hwf₁ hdisc h.1,
       xTotStratEqns_of_discardStar hwf₁ hdisc h.1 h.2⟩
   induction hstd with
-  | refl =>
-    exact ⟨xTotStratSys_ofCSystem (xSysWF_ofCSystem hwf₀), xTotStratEqns_ofCSystem⟩
+  | start hdisc =>
+    exact hpush (xSysWF_ofCSystem hwf₀) hdisc
+      ⟨xTotStratSys_ofCSystem (xSysWF_ofCSystem hwf₀), xTotStratEqns_ofCSystem⟩
   | @phase Δ Θ Λ₁ Λ' h hpreΔ hstep hrun hres hdisc ih =>
     obtain ⟨htot, htote⟩ := ih hpreΔ
     refine hpush (xSysWF_of_derivation hwf₀

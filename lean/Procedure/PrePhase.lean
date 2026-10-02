@@ -1860,6 +1860,34 @@ theorem exists_discarded_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k :
   exact ⟨Λ, rc₂, XDiscardStar.head hstep hrun, hresΛ, hinvΛ, hrcΛ, hsatΛ, hdataΛ,
     MeasLe.trans hleΛ hleΔ, le_trans hrΛ hrΔ, MultiLe.trans htΛ htΔ⟩
 
+/-- **The same phase at a system that is already pre-resolved**, which is the one the thesis opens
+a derivation with: "étant donné un système initial (et donc pré-résolu) `Σ₀`, la seule règle
+prioritaire pouvant s'appliquer est `Discard`" (`procedure.tex:5913`). No class has to be supplied:
+a pre-resolved system leaves nothing not pre-resolved, so every condition the run's data asks of
+one is vacuous — which is the same observation the induction above makes at each of its steps. -/
+theorem exists_discarded_of_preResolved (i₀ : ι) (Γ : XSystem S α ι) (rc : Subst S α α)
+    (hinv : XPhaseOk Γ rc) (hpre : XPreResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XDiscardStar Γ Λ ∧ XPrioResolved Λ ∧
+      XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) := by
+  have hnps : xNps Γ = ∅ := xNps_eq_empty_of_preResolved hpre
+  have hdata : XPreRun (fun _ => True) 0 Γ rc lv True := by
+    refine ⟨Γ.filter XItem.isEqn, none, ⟨xEqnsOk_self hinv.toteqn, hinv.tot.but,
+      by simp [XAwayOk], ?_, fun hc => absurd hpre hc, ?_⟩, fun _ => rfl⟩
+    · intro p hp
+      obtain ⟨t, -, hc | ⟨x, -, q, hq, -⟩⟩ := mem_xVnps.mp hp
+      · rw [hnps] at hc
+        exact absurd hc (Set.notMem_empty _)
+      · rw [hnps] at hq
+        exact absurd hq (Set.notMem_empty _)
+    · intro q hq
+      rw [hnps] at hq
+      exact absurd hq (Set.notMem_empty _)
+  obtain ⟨Λ, rc', hrun, hres, hinvΛ, hrcΛ, hsatΛ, -, hle, -, -⟩ :=
+    exists_discarded_of_preData i₀ Γ rc hinv hpre hrc hsat hdata
+  exact ⟨Λ, rc', hrun, hres, hinvΛ, hrcΛ, hsatΛ, hle⟩
+
 end PrioResolved
 
 section Phase

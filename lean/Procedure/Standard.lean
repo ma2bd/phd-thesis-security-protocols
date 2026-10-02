@@ -531,6 +531,12 @@ theorem XDiscardStar.head {Γ Δ Θ : XSystem S α ι} (hstep : XDiscardStep Γ 
   | refl => exact (XDiscardStar.refl Γ).tail hstep
   | tail _ hstep' ih => exact ih.tail hstep'
 
+theorem XDiscardStar.trans {Γ Δ Θ : XSystem S α ι} (h : XDiscardStar Γ Δ)
+    (h' : XDiscardStar Δ Θ) : XDiscardStar Γ Θ := by
+  induction h' with
+  | refl => exact h
+  | tail _ hstep ih => exact ih.tail hstep
+
 /-- A `Discard` step is a main rule of the procedure, and a priority rule. -/
 theorem XDiscardStep.toMainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
     XMainStep R Γ Δ := by

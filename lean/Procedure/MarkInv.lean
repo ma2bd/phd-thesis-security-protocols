@@ -1501,7 +1501,7 @@ phase it is in. -/
 theorem exists_xMarked_of_stdStar {R : Rules S α} {mk : Marking S α} {Γ Γ' : XSystem S α ι}
     (hstd : XStdStar R Γ Γ') (hmk : XMarked mk Γ) : ∃ mk' : Marking S α, XMarked mk' Γ' := by
   induction hstd with
-  | refl => exact ⟨mk, hmk⟩
+  | start hdisc => exact exists_xMarked_of_discardStar (R := R) hdisc hmk
   | phase _ _ hstep hrun _ hdisc ih =>
     obtain ⟨mk₁, h₁⟩ := ih
     obtain ⟨mk₂, -, h₂⟩ := exists_xMarked_of_mainStep hstep h₁

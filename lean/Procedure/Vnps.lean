@@ -2332,13 +2332,27 @@ variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 
 /-- **A standard derivation, phase by phase.** -/
 inductive XStdStar (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XStdStar R Γ Γ
+  | /-- The priority rules run **before** the first main rule too: the order puts them above it, so
+    a derivation opens with them, and from an *initial* — hence pre-resolved — system that is a run
+    of `Discard` alone (`procedure.tex:5913`). The reflexive case is the empty run. -/
+    start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdStar R Γ Λ
   | /-- One phase: a main rule on a pre-resolved system, then the priority rules to the end — the
     pre-resolution rules to saturation and then `Discard`, which is the order the thesis runs them
     in and the one Corollaries 4.25 to 4.27 are stated for (finding 68). -/
     phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdStar R Γ Δ) (hpre : XPreResolved Δ)
       (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁)
       (hdisc : XDiscardStar Λ₁ Λ) : XStdStar R Γ Λ
+
+/-- **The empty derivation**, which is the opening run taken to be of length zero. -/
+theorem XStdStar.refl (Γ : XSystem S α ι) : XStdStar R Γ Γ := .start (.refl Γ)
+
+/-- **And a `Discard` run extends the one a derivation ends with**, whether that is the opening run
+or the one closing its last phase. -/
+theorem XStdStar.tailDiscard {Γ Δ Θ : XSystem S α ι} (h : XStdStar R Γ Δ)
+    (hd : XDiscardStar Δ Θ) : XStdStar R Γ Θ := by
+  cases h with
+  | start hdisc => exact .start (hdisc.trans hd)
+  | phase h hpre hstep hrun hres hdisc => exact .phase h hpre hstep hrun hres (hdisc.trans hd)
 
 /-- A system such a derivation passes through: the end of a phase, or a point inside the run of the
 one it is in. -/
@@ -2355,7 +2369,7 @@ inductive XStdReach (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
 theorem XStdStar.toTransStar {Γ Γ' : XSystem S α ι} (h : XStdStar R Γ Γ') :
     XTransStar R Γ Γ' := by
   induction h with
-  | refl => exact .refl
+  | start hdisc => exact hdisc.toTransStar
   | phase _ hpre hstep hrun hres hdisc ih =>
     exact ((ih.tail (.main hstep)).trans hrun.toTransStar).trans hdisc.toTransStar
 
