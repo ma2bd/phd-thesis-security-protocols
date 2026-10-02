@@ -61,7 +61,6 @@ theorem XRuleOk.on {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} {t : V
 /-- The condition read on an item: the environment rules are the `pub` and `know` items, the recipe
 of a `pub` item being the parameter it publishes. -/
 def XItem.StratOk (Γ : XSystem S α ι) : XItem S α ι → Prop
-  | .pub (τ := τ) w t => XRuleOk Γ (Term.var w : Term S α τ) t
   | .know M t => XRuleOk Γ M t
   | _ => True
 
@@ -112,9 +111,7 @@ theorem xPrec_of_xRuleOk [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ 
 /-- The condition on an environment rule of the system, whichever kind of item carries it. -/
 theorem xRuleOk_of_xRule {Γ : XSystem S α ι} (h : XStrat Γ) {τ : S.Srt} {M : Term S α τ}
     {t : Val S α ι τ} (hr : XRule Γ M t) : XRuleOk Γ M t := by
-  rcases hr with ⟨w, rfl, hw⟩ | hk
-  · exact h _ hw
-  · exact h _ hk
+  exact h _ hr
 
 /-- **What inverting a derivation asks of the rules it may use**: each one's recipe is legal in the
 system and is not a second-order variable unless it is a parameter. Both are consequences of
@@ -272,7 +269,6 @@ theorem XStrat.substFo {Γ : XSystem S α ι} (h : XStrat Γ) (μ : Subst S α �
   intro jt hjt
   obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
   cases it with
-  | pub w t => exact xRuleOk_substFo (h _ hit) μ
   | know M t => exact xRuleOk_substFo (h _ hit) μ
   | _ => trivial
 
@@ -413,8 +409,8 @@ theorem dedLevel_le_nPars : ∀ (Γ : XSystem S α ι) (p : Sigma α), dedLevel 
         exact dedLevel_le_nPars rest p
       | some q =>
         cases it with
-        | pub w t =>
-          rw [dedLevel, dedLevel?_cons_pub w t, nPars_cons_pub]
+        | pub w =>
+          rw [dedLevel, dedLevel?_cons_pub w, nPars_cons_pub]
           have h1 := dedLevel_le_nPars rest p
           cases hrest : dedLevel? rest p with
           | none => simp
@@ -442,8 +438,8 @@ theorem dedLevel?_append_of_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma
         exact dedLevel?_append_of_mem rest Γ₂ p hrest
       | some q =>
         cases it with
-        | pub w t =>
-          rw [List.cons_append, dedLevel?_cons_pub w t, dedLevel?_cons_pub w t,
+        | pub w =>
+          rw [List.cons_append, dedLevel?_cons_pub w, dedLevel?_cons_pub w,
             dedLevel?_append_of_mem rest Γ₂ p hrest]
         | _ => exact absurd hpar (by simp [XItem.par])
 
@@ -452,9 +448,9 @@ theorem dedLevel_append_of_mem (Γ₁ Γ₂ : XSystem S α ι) (p : Sigma α) (h
   rw [dedLevel, dedLevel, dedLevel?_append_of_mem Γ₁ Γ₂ p h]
 
 /-- The level of a parameter is the position of the item that publishes it. -/
-theorem parLevel?_append_pub {τ : S.Srt} {w : α τ} (t : Val S α ι τ) :
+theorem parLevel?_append_pub {τ : S.Srt} {w : α τ} :
     ∀ (Γ₁ Γ₂ : XSystem S α ι), (⟨τ, w⟩ : Sigma α) ∉ xPars Γ₁ →
-      parLevel? (Γ₁ ++ XItem.pub w t :: Γ₂) (⟨τ, w⟩ : Sigma α) = some (nPars Γ₁ + 1)
+      parLevel? (Γ₁ ++ XItem.pub w :: Γ₂) (⟨τ, w⟩ : Sigma α) = some (nPars Γ₁ + 1)
   | [], Γ₂, _ => by rw [List.nil_append, parLevel?_cons_pub_self, nPars_nil]
   | it :: rest, Γ₂, hw => by
     have hrest : (⟨τ, w⟩ : Sigma α) ∉ xPars rest :=
@@ -462,14 +458,14 @@ theorem parLevel?_append_pub {τ : S.Srt} {w : α τ} (t : Val S α ι τ) :
     cases hpar : XItem.par it with
     | none =>
       rw [List.cons_append, parLevel?_cons_of_par_none hpar, nPars_cons_of_par_none hpar]
-      exact parLevel?_append_pub t rest Γ₂ hrest
+      exact parLevel?_append_pub rest Γ₂ hrest
     | some q =>
       cases it with
-      | pub w' t' =>
+      | pub w' =>
         have hq : (⟨_, w'⟩ : Sigma α) ≠ ⟨τ, w⟩ := by
           intro hc
           exact hw (by rw [xPars_cons, xPars_pub, hc]; exact Or.inl rfl)
-        rw [List.cons_append, parLevel?_cons_pub_of_ne hq, parLevel?_append_pub t rest Γ₂ hrest,
+        rw [List.cons_append, parLevel?_cons_pub_of_ne hq, parLevel?_append_pub rest Γ₂ hrest,
           nPars_cons_pub, Option.map_some]
       | _ => exact absurd hpar (by simp [XItem.par])
 
@@ -477,10 +473,10 @@ theorem parLevel?_append_pub {τ : S.Srt} {w : α τ} (t : Val S α ι τ) :
 is `X ⪯ wₖ` for the frame's own rules, and the one place the positional reading and the sharp one
 are the same statement. -/
 theorem dedLevel_lt_parLevel_of_mem {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {w : α τ}
-    {t : Val S α ι τ} (hw : (⟨τ, w⟩ : Sigma α) ∉ xPars Γ₁) {p : Sigma α} (hp : p ∈ xDed Γ₁) :
-    dedLevel (Γ₁ ++ XItem.pub w t :: Γ₂) p
-      < parLevel (Γ₁ ++ XItem.pub w t :: Γ₂) (⟨τ, w⟩ : Sigma α) := by
-  rw [parLevel, parLevel?_append_pub t Γ₁ Γ₂ hw, Option.getD_some,
+    (hw : (⟨τ, w⟩ : Sigma α) ∉ xPars Γ₁) {p : Sigma α} (hp : p ∈ xDed Γ₁) :
+    dedLevel (Γ₁ ++ XItem.pub w :: Γ₂) p
+      < parLevel (Γ₁ ++ XItem.pub w :: Γ₂) (⟨τ, w⟩ : Sigma α) := by
+  rw [parLevel, parLevel?_append_pub Γ₁ Γ₂ hw, Option.getD_some,
     dedLevel_append_of_mem Γ₁ _ p hp]
   have h1 := dedLevel_le_nPars Γ₁ p
   omega
@@ -522,7 +518,7 @@ theorem XStrat.append {Γ Δ : XSystem S α ι} (h : XStrat Γ)
   intro it hit
   rcases List.mem_append.mp hit with hit | hit
   · cases it with
-    | pub w t => exact xRuleOk_append (h _ hit)
+    | pub w => trivial
     | know M t => exact xRuleOk_append (h _ hit)
     | _ => trivial
   · exact hnew it hit
@@ -543,9 +539,14 @@ variable [DecidableEq (Sigma α)] [Nonempty ι]
 theorem xCovers_ofCSystem {Δ : CSystem S α ι} {p : Sigma α} (hp : p ∈ csDed Δ) :
     XCovers (ofCSystem Δ) p p := by
   obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
-  refine ⟨ofItem it, List.mem_map.mpr ⟨it, hit, rfl⟩, ?_, mem_covered_ofItem.mpr hdv⟩
-  rw [XItem.dedVar_ofItem]
-  exact hdv
+  cases it with
+  | ded x =>
+    rw [Item.dedVar, Option.some.injEq] at hdv
+    subst hdv
+    exact ⟨XItem.ded x (fun _ => Term.var x),
+      List.mem_flatMap.mpr ⟨Item.ded x, hit, by simp [ofItem]⟩, rfl, by
+        simp [XItem.covered, Val.vars]⟩
+  | _ => exact absurd hdv (by simp [Item.dedVar])
 
 /-- **Chapter 3's regularity is chapter 4's stratification, sharp.** -/
 theorem xStrat_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XStrat (ofCSystem Γ) := by
@@ -555,9 +556,8 @@ theorem xStrat_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XStrat (ofCSyst
     simp [ofCSystem] at hit
   | append_singleton Δ it ih =>
     obtain ⟨hwf, hb, hv⟩ := h.snoc_inv
-    rw [show ofCSystem (Δ ++ [it]) = ofCSystem Δ ++ [ofItem it] by simp [ofCSystem]]
+    rw [ofCSystem_append, ofCSystem_singleton]
     refine (ih hwf).append fun jt hjt => ?_
-    obtain rfl : jt = ofItem it := by simpa using hjt
     cases it with
     | pub w t =>
       have hnotw : (⟨_, w⟩ : Sigma α) ∉ xPars (ofCSystem Δ) := by
@@ -565,6 +565,9 @@ theorem xStrat_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XStrat (ofCSyst
         have h1 : (⟨_, w⟩ : Sigma α) ∈ xBound (ofCSystem Δ) := xPars_subset_xBound _ hc
         rw [xBound_ofCSystem] at h1
         exact hb _ rfl h1
+      simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hjt
+      rcases hjt with rfl | rfl
+      · trivial
       refine ⟨fun y hy => ?_, fun x hx => ?_⟩
       · obtain rfl : y = w := by
           rw [Term.var.injEq] at hy
@@ -573,10 +576,14 @@ theorem xStrat_ofCSystem {Γ : CSystem S α ι} (h : SysWF Γ) : XStrat (ofCSyst
         exact Or.inr (by simp [xPars, ofItem, XItem.par])
       · have hxd : x ∈ csDed Δ := hv hx
         refine ⟨x, (xCovers_ofCSystem hxd).mono (List.subset_append_left ..), Or.inr ?_⟩
-        rw [maxpar_var]
-        exact dedLevel_lt_parLevel_of_mem (Γ₂ := []) hnotw
+        rw [maxpar_var, show ofItem (Item.pub w t) =
+          (XItem.pub w : XItem S α ι) :: [XItem.know (Term.var w) t] from rfl]
+        exact dedLevel_lt_parLevel_of_mem (Γ₂ := [XItem.know (Term.var w) t]) hnotw
           (by rw [xDed_ofCSystem]; exact hxd)
-    | _ => trivial
+    | _ =>
+      simp only [ofItem, List.mem_singleton] at hjt
+      subst hjt
+      trivial
 
 end Initial
 
@@ -622,7 +629,7 @@ theorem xStrat_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
   rcases List.mem_append.mp hjt with hjt | hjt
   · have hold : jt ∈ Γ₁ ++ it :: Γ₂ := List.mem_append_left _ hjt
     cases jt with
-    | pub w t => exact hmono (h _ hold)
+    | pub w => trivial
     | know M t => exact hmono (h _ hold)
     | _ => trivial
   · rcases List.mem_cons.mp hjt with rfl | hjt
@@ -630,7 +637,7 @@ theorem xStrat_replace {Γ₁ Γ₂ : XSystem S α ι} {it it' : XItem S α ι}
     · have hold : jt ∈ Γ₁ ++ it :: Γ₂ :=
         List.mem_append_right _ (List.mem_cons_of_mem _ hjt)
       cases jt with
-      | pub w t => exact hmono (h _ hold)
+      | pub w => trivial
       | know M t => exact hmono (h _ hold)
       | _ => trivial
 
@@ -700,8 +707,8 @@ theorem dedLevel?_append_of_not_mem : ∀ (Γ₁ Γ₂ : XSystem S α ι) (p : S
         dedLevel?_append_of_not_mem rest Γ₂ p hrest]
     | some q =>
       cases it with
-      | pub w t =>
-        rw [List.cons_append, dedLevel?_cons_pub w t, dedLevel?_append_of_not_mem rest Γ₂ p hrest,
+      | pub w =>
+        rw [List.cons_append, dedLevel?_cons_pub w, dedLevel?_append_of_not_mem rest Γ₂ p hrest,
           nPars_cons_pub]
         cases dedLevel? Γ₂ p <;> simp [Nat.add_assoc]
       | _ => exact absurd hpar (by simp [XItem.par])
@@ -768,8 +775,8 @@ theorem dedLevel?_eq_none_of_not_mem : ∀ (Γ : XSystem S α ι) (p : Sigma α)
       exact dedLevel?_eq_none_of_not_mem rest p hrest
     | some q =>
       cases it with
-      | pub w t =>
-        rw [dedLevel?_cons_pub w t, dedLevel?_eq_none_of_not_mem rest p hrest]
+      | pub w =>
+        rw [dedLevel?_cons_pub w, dedLevel?_eq_none_of_not_mem rest p hrest]
         rfl
       | _ => exact absurd hpar (by simp [XItem.par])
 
@@ -1055,12 +1062,7 @@ theorem xStrat_coalesce {A Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α
   rcases hcase with rfl | hold
   · trivial
   · cases kt with
-    | pub w t' =>
-      have h1 : (Term.var w).subst ρ = Term.var w := by
-        rw [Term.subst_var, hρpars ⟨_, w⟩ (mem_xPars_of_mem hold)]
-      have h2 := hmain (Term.var w) t' (h _ hold)
-      rw [h1] at h2
-      exact h2
+    | pub w => trivial
     | know M t' => exact hmain M t' (h _ hold)
     | _ => trivial
 
@@ -1222,12 +1224,7 @@ theorem xStrat_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     · obtain rfl : kt = XItem.solSo X N := by simpa using hk
       trivial
   · cases kt with
-    | pub w t' =>
-      have h1 : (Term.var w).subst ρ = Term.var w := by
-        rw [Term.subst_var, hρpars ⟨_, w⟩ (mem_xPars_of_mem hold)]
-      have h2 := hmain (Term.var w) t' (h _ hold)
-      rw [h1] at h2
-      exact h2
+    | pub w => trivial
     | know M t' => exact hmain M t' (h _ hold)
     | _ => trivial
 
@@ -1474,12 +1471,7 @@ theorem xStrat_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     rcases hcase with rfl | hold
     · trivial
     · cases kt with
-      | pub w s₀ =>
-        have h1 : (Term.var w).subst ρ = Term.var w := by
-          rw [Term.subst_var, hρpars ⟨_, w⟩ (mem_xPars_of_mem hold)]
-        have h2 := hmain (Term.var w) s₀ (h _ hold)
-        rw [h1] at h2
-        exact h2
+      | pub w => trivial
       | know M₀ s₀ => exact hmain M₀ s₀ (h _ hold)
       | _ => trivial
   · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
@@ -1525,7 +1517,7 @@ theorem xStrat_remove {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α ι} (h : 
     · exact List.mem_append_left _ hj
     · exact List.mem_append_right _ (List.mem_cons_of_mem _ hj)
   cases jt with
-  | pub w t => exact hmono (h _ hold)
+  | pub w => trivial
   | know M t => exact hmono (h _ hold)
   | _ => trivial
 
@@ -1677,7 +1669,7 @@ theorem xStrat_narrowing {Γ Γ' : XSystem S α ι}
     rcases List.mem_append.mp hjt with hj | hj
     · obtain ⟨it, hit, hnarrow⟩ := exists_mem_of_forall₂_right hnar hj
       cases hnarrow with
-      | pub w hrep => exact hmain (Term.var w) _ _ hrep (h _ hit)
+      | pub w => trivial
       | know M₀ hrep => exact hmain M₀ _ _ hrep (h _ hit)
       | _ => trivial
     · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hj
@@ -1802,7 +1794,7 @@ theorem xStrat_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (h : XStrat (Γ
     rcases hcase with hk | hold
     · exact hnew kt hk
     · cases kt with
-      | pub w s₀ => exact hmain (Term.var w) s₀ (h _ hold)
+      | pub w => trivial
       | know M₀ s₀ => exact hmain M₀ s₀ (h _ hold)
       | _ => trivial
   · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hn
@@ -1890,20 +1882,16 @@ theorem xRule_block₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term
     rcases List.mem_append.mp hjt with hj | hj
     · exact (List.mem_append.mp hj).imp (List.mem_append_left _) id
     · exact Or.inl (List.mem_append_right _ hj)
-  rcases h with ⟨w, rfl, hmem⟩ | hmem
-  · rcases hsplit _ hmem with hj | hj
-    · exact Or.inl ⟨w, rfl, hj⟩
-    · exact absurd (par_eq_none_of_mem_block₂ d _ hj) (by simp [XItem.par])
-  · rcases hsplit _ hmem with hj | hj
-    · exact Or.inr hj
-    · rw [Decomp.block₂] at hj
-      rcases List.mem_append.mp hj with hj | hj
-      · rcases List.mem_append.mp hj with hj | hj
-        · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
-          exact absurd hq (by simp)
-        · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
-          exact absurd hq (by simp)
-      · simp at hj
+  rcases hsplit _ h with hj | hj
+  · exact hj
+  · rw [Decomp.block₂] at hj
+    rcases List.mem_append.mp hj with hj | hj
+    · rcases List.mem_append.mp hj with hj | hj
+      · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
+        exact absurd hq (by simp)
+      · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
+        exact absurd hq (by simp)
+    · simp at hj
 
 /-- **So `Context-2` leaves both of the per-rule conditions the inversion of a constraint's
 derivation needs** exactly where the old system had them — which is the rule's whole point: it
@@ -2150,22 +2138,18 @@ theorem xRule_block₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Te
     rcases List.mem_append.mp hjt with hj | hj
     · exact (List.mem_append.mp hj).imp (List.mem_append_left _) id
     · exact Or.inl (List.mem_append_right _ hj)
-  rcases h with ⟨w, rfl, hmem⟩ | hmem
-  · rcases hsplit _ hmem with hj | hj
-    · exact Or.inl (Or.inl ⟨w, rfl, hj⟩)
-    · exact absurd (par_eq_none_of_mem_block₁ d _ hj) (by simp [XItem.par])
-  · rcases hsplit _ hmem with hj | hj
-    · exact Or.inl (Or.inr hj)
-    · rw [Decomp.block₁] at hj
-      rcases List.mem_append.mp hj with hj | hj
-      · rcases List.mem_append.mp hj with hj | hj
-        · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
-          exact absurd hq (by simp)
-        · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
-          exact absurd hq (by simp)
-      · rcases List.mem_cons.mp hj with hq | hj
-        · exact Or.inr hq
-        · simp at hj
+  rcases hsplit _ h with hj | hj
+  · exact Or.inl hj
+  · rw [Decomp.block₁] at hj
+    rcases List.mem_append.mp hj with hj | hj
+    · rcases List.mem_append.mp hj with hj | hj
+      · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
+        exact absurd hq (by simp)
+      · obtain ⟨q, -, hq⟩ := List.mem_map.mp hj
+        exact absurd hq (by simp)
+    · rcases List.mem_cons.mp hj with hq | hj
+      · exact Or.inr hq
+      · simp at hj
 
 /-- **A `Context-1` step leaves every environment rule's recipe legal where it stands.** This is
 the part of well-formedness that inverting a constraint's derivation uses, and unlike
