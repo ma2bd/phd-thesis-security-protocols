@@ -412,6 +412,76 @@ theorem XItem.varRhs_ren {ρ : Ren S α} (hρ : ρ.Injective) (it : XItem S α �
 
 end ReadingsNoDec
 
+/-! ## The recipes a renaming carries -/
+
+section Pars
+
+/-- **The parameters of a renamed system are the renamed parameters.** -/
+theorem xPars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xPars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xPars Γ := by
+  ext q
+  constructor
+  · intro hq
+    obtain ⟨it, hit, hpar⟩ := List.mem_map.mp hq
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rw [XItem.par_ren] at hpar
+    cases hp : XItem.par jt with
+    | none =>
+      rw [hp] at hpar
+      exact absurd hpar (by simp)
+    | some p =>
+      rw [hp] at hpar
+      simp only [Option.map_some, Option.some.injEq] at hpar
+      exact ⟨p, List.mem_map.mpr ⟨jt, hjt, hp⟩, hpar⟩
+  · rintro ⟨p, hp, rfl⟩
+    obtain ⟨jt, hjt, hpar⟩ := List.mem_map.mp hp
+    refine List.mem_map.mpr ⟨XItem.ren ρ jt, List.mem_map_of_mem hjt, ?_⟩
+    rw [XItem.par_ren, hpar]
+    rfl
+
+end Pars
+
+section Vars
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The variables of a renamed term are the renamed variables.** -/
+theorem Term.varFinset_ren (ρ : Ren S α) {τ : S.Srt} (M : Term S α τ) :
+    (↑(M.subst ρ.toSubst).varFinset : Set (Sigma α))
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' ↑M.varFinset := by
+  ext q
+  simp only [Term.varFinset_subst, Finset.coe_biUnion, Finset.mem_coe, Set.mem_iUnion,
+    Ren.toSubst_apply, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff,
+    Set.mem_image, exists_prop]
+  exact ⟨fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩, fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩⟩
+
+end Vars
+
+section Pub
+
+variable [Kinds S]
+
+/-- **A renamed term is public if the term was**, a renaming introducing no symbol. -/
+theorem pubTerm_ren (ρ : Ren S α) {τ : S.Srt} {M : Term S α τ} (h : PubTerm M) :
+    PubTerm (M.subst ρ.toSubst) :=
+  h.subst fun υ w f hf => by rw [Ren.toSubst_apply] at hf; cases hf
+
+end Pub
+
+section Recipes
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **So a recipe stays a recipe** at the renamed system — the clause `XItemOk` reads of a
+constraint before it reads the derivation. -/
+theorem xRecipe_ren {ρ : Ren S α} {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    (h : XRecipe Γ M) : XRecipe (xRen ρ Γ) (M.subst ρ.toSubst) := by
+  refine ⟨pubTerm_ren ρ h.1, ?_⟩
+  rw [Term.varFinset_ren, xPars_xRen]
+  exact Set.image_mono h.2
+
+end Recipes
+
 /-! ## The subsumption order -/
 
 section Subsume
