@@ -128,6 +128,72 @@ theorem xNarr_le_of_subset {Γ Δ : XSystem S α ι} {i : ι} (hst : xSt Δ i �
 
 end Narr
 
+/-! ## The fourth component: the matches a `Context` rule has still to try -/
+
+section StRules
+
+variable {R : Rules S α}
+
+/-- **`st(R)`**: the subterms of the rules of `R`, both sides. §4.5's bounds are read over it, and
+it is finite exactly when `R` is — which is the one place §4.5 needs `R` **finite** and §4.4 never
+did (finding 83). -/
+def xStRules (R : Rules S α) : Set (STerm S α) :=
+  ⋃ p ∈ R, (Term.subterms p.lhs ∪ Term.subterms p.rhs)
+
+theorem xStRules_finite (hR : R.Finite) : (xStRules R).Finite :=
+  hR.biUnion fun p _ => (Term.subterms_finite p.lhs).union (Term.subterms_finite p.rhs)
+
+/-- A strict subterm of a left-hand side is one of them. -/
+theorem mem_xStRules_of_isProperSubterm_lhs {p : Rule S α} (hp : p ∈ R) {q : STerm S α}
+    (h : IsProperSubterm q.2 p.lhs) : q ∈ xStRules R :=
+  Set.mem_biUnion hp (Or.inl (mem_subterms_of_subOrSelf (SubOrSelf.proper h)))
+
+end StRules
+
+section Nmatch
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **`Nmatch(Σ)`** (procedure.tex:6132–6145): the pairs `(t, l')` where `t` is the value of a rule
+of `Φ^𝒩`, `l'` is a **strict** subterm of the left-hand side of a rule of `R`, and `t` is *not* an
+instance of `l'`. They are the matches a `Context` rule might still have to try and that the system
+has not yet ruled out, and `nmatch(Σ)` counts them.
+
+The non-instance condition is read at `STerm` equality rather than at the sort of `l'`, so a pair
+whose two sorts differ satisfies it for nothing — which is right, no substitution turning a term of
+one sort into a term of another. -/
+def xNmatchSet (R : Rules S α) (Γ : XSystem S α ι) (i : ι) : Set (STerm S α × STerm S α) :=
+  {q | (∃ (M : Term S α q.1.1) (t : Val S α ι q.1.1),
+          XRule Γ M t ∧ XNormBased R Γ t ∧ t i = q.1.2) ∧
+       (∃ p ∈ R, IsProperSubterm q.2.2 p.lhs) ∧
+       ∀ μ : Subst S α α, (⟨q.2.1, q.2.2.subst μ⟩ : STerm S α) ≠ q.1}
+
+/-- **And their number**, the measure's fourth component. -/
+noncomputable def xNmatch (R : Rules S α) (Γ : XSystem S α ι) (i : ι) : ℕ :=
+  (xNmatchSet R Γ i).ncard
+
+/-- **A pair of `Nmatch(Σ)` is a term of `Φ; 𝒞` and a subterm of a rule**, which is where the
+thesis' bound `nmatch(Σ) ≤ |Σ|¹_st |R|_st` comes from. -/
+theorem xNmatchSet_subset (Γ : XSystem S α ι) (i : ι) :
+    xNmatchSet R Γ i ⊆ xSt Γ i ×ˢ xStRules R := by
+  rintro q ⟨⟨M, t, hrule, -, ht⟩, ⟨p, hp, hsub⟩, -⟩
+  refine ⟨?_, mem_xStRules_of_isProperSubterm_lhs hp hsub⟩
+  have h : (⟨q.1.1, t i⟩ : STerm S α) ∈ xSt Γ i :=
+    mem_xSt_of_mem_measVals (it := XItem.know M t) hrule (q := ⟨q.1.1, t⟩)
+      (by simp [XItem.measVals]) i
+  rwa [ht] at h
+
+theorem xNmatchSet_finite (hR : R.Finite) (Γ : XSystem S α ι) (i : ι) :
+    (xNmatchSet R Γ i).Finite :=
+  ((xSt_finite Γ i).prod (xStRules_finite hR)).subset (xNmatchSet_subset Γ i)
+
+/-- **The fourth component can only drop with the pairs it is read over.** -/
+theorem xNmatch_le_of_subset (hR : R.Finite) {Γ Δ : XSystem S α ι} {i : ι}
+    (h : xNmatchSet R Δ i ⊆ xNmatchSet R Γ i) : xNmatch R Δ i ≤ xNmatch R Γ i :=
+  Set.ncard_le_ncard h (xNmatchSet_finite hR Γ i)
+
+end Nmatch
+
 /-! ## The fifth component: the unresolved first-order variables -/
 
 section Nres
