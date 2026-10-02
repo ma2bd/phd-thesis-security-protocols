@@ -440,6 +440,27 @@ theorem pairwise_of_pairwise_xDropNorm {P : XItem S α ι → XItem S α ι → 
       · exact hn it jt (Or.inr hjn)
       · exact hpw.1 jt (List.mem_filter.mpr ⟨hjt, by simpa using hjn⟩)
 
+/-- **A non-normality item of `Σ` has its renaming in `Σ'`** — the four components the order asks
+to agree exactly. -/
+theorem mem_of_not_isNorm {Γ Γ' : XSystem S α ι} {ρ : Ren S α}
+    (heq : xDropNorm (xRen ρ Γ) = xDropNorm Γ') {it : XItem S α ι} (hit : it ∈ Γ)
+    (hn : XItem.isNorm it = false) : XItem.ren ρ it ∈ Γ' := by
+  have hmem : XItem.ren ρ it ∈ xDropNorm (xRen ρ Γ) :=
+    List.mem_filter.mpr ⟨mem_xRen_of_mem hit, by simp [hn]⟩
+  rw [heq] at hmem
+  exact (List.mem_filter.mp hmem).1
+
+/-- **Normality reflects along a substitution**: a step at `t` is a step at `tσ`. -/
+theorem normal_of_normal_subst {R : Rules S α} {τ : S.Srt} {t : Term S α τ} {σ : Subst S α α}
+    (h : Normal R (t.subst σ)) : Normal R t := fun _u hu => h _ (hu.subst σ)
+
+/-- **And so does a disequality**, `=ᴱ` being a congruence. -/
+theorem neqv_of_neqv_ren {E : Rules S α} {ρ : Ren S α} {τ : S.Srt} {u v : Val S α ι τ}
+    (h : Val.Neqv E (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v)) :
+    Val.Neqv E u v := fun i hc => h i (by
+  rw [Val.isubst, Val.isubst]
+  exact conv_subst hc _)
+
 variable [DecidableEq (Sigma α)]
 
 /-- And it covers nothing. -/
@@ -477,6 +498,20 @@ theorem XSubsumes.preResolved {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
       rw [XItem.covered_ren, XItem.covered_ren,
         Set.disjoint_image_iff (Ren.sigma_injective hρ)] at hd
       exact hd
+
+/-- **`prop:syst_equiv_sub` (4)**: if `Σ'` is resolved and `Σ ≥ Σ'`, then `Σ` is resolved. The four
+components agree, so the equality constraints and the disequalities transport; the normality
+conditions are the one place the order carries slack, and it carries it the right way — `Σ`'s are
+among `Σ'`'s, so `Σ` has fewer conditions to meet. -/
+theorem XSubsumes.resolved {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
+    (hres : XResolved E R Γ') : XResolved E R Γ := by
+  obtain ⟨ρ, hρ, heq, hnorm⟩ := h
+  refine ⟨XSubsumes.preResolved ⟨ρ, hρ, heq, hnorm⟩ hres.pre, fun it hit hiseq => ?_,
+    fun {τ u v} hmem => ?_, fun {τ t} hmem i => ?_⟩
+  · refine hres.noEq _ (mem_of_not_isNorm heq hit ?_) ((XItem.isEq_ren ρ it).mpr hiseq)
+    cases it <;> simp_all [XItem.isNorm, XItem.IsEq]
+  · exact neqv_of_neqv_ren (hres.neq (mem_of_not_isNorm heq hmem rfl))
+  · exact normal_of_normal_subst (hres.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i)
 
 /-- **And the arity readings agree across it**, which is what `lem:term_princ` reads of it. -/
 theorem parLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
