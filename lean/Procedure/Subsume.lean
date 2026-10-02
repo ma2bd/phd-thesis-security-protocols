@@ -177,4 +177,69 @@ theorem exists_noLoop_of_chain (hsub : ∀ a b : Sys, Sub a b → Good b → Goo
 
 end Std
 
+/-! ## The derivations of the development, written out -/
+
+section Deriv
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
+  {R : Rules S α}
+
+/-- **A derivation written out**: the list of systems it passes through. `XTransStar` is a
+reflexive-transitive closure and so forgets them, which is what this argument cannot afford. -/
+theorem exists_chain_of_transStar {Γ Δ : XSystem S α ι} (h : XTransStar R Γ Δ) :
+    ∃ L : List (XSystem S α ι), List.IsChain (XTrans R) L ∧ L.head? = some Γ ∧
+      L.getLast? = some Δ := by
+  induction h with
+  | refl => exact ⟨[Γ], List.isChain_singleton Γ, rfl, rfl⟩
+  | @tail Δ₁ Δ₂ _ hstep ih =>
+    obtain ⟨L, hchain, hhead, hlast⟩ := ih
+    refine ⟨L ++ [Δ₂], hchain.append (List.isChain_singleton Δ₂) ?_, ?_, ?_⟩
+    · intro x hx y hy
+      rw [hlast, Option.mem_def, Option.some.injEq] at hx
+      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hy
+      subst hx
+      subst hy
+      exact hstep
+    · rw [List.head?_append, hhead]
+      rfl
+    · rw [List.getLast?_append]
+      rfl
+
+/-- **And a list of systems is a derivation.** -/
+theorem transStar_of_chain : ∀ (L : List (XSystem S α ι)) (Γ Δ : XSystem S α ι),
+    List.IsChain (XTrans R) L → L.head? = some Γ → L.getLast? = some Δ → XTransStar R Γ Δ := by
+  intro L
+  induction L with
+  | nil => exact fun Γ Δ _ hhead _ => absurd hhead (by simp)
+  | cons a t ih =>
+    intro Γ Δ hchain hhead hlast
+    rw [List.head?_cons, Option.some_inj] at hhead
+    subst hhead
+    rcases t with _ | ⟨b, t⟩
+    · simp only [List.getLast?_singleton, Option.some_inj] at hlast
+      subst hlast
+      exact .refl
+    · rw [List.isChain_cons_cons] at hchain
+      exact (ih b Δ hchain.2 rfl (by simpa using hlast)).head hchain.1
+
+/-- **The remark §4.1.3 makes of the stopping condition**: "toute dérivation `Σ₀ ⟹* Σ₁` vérifiant
+`θ ⊨ Σ₀` et `θ ⊨ Σ₁` peut être transformée en une dérivation vérifiant ces mêmes hypothèses et dans
+laquelle, si `Σ` apparaît avant `Σ'`, alors `Σ ≱ Σ'`" (`procedure.tex:1706–1713`). The thesis makes
+it before standardness is defined, of *any* derivation, and that is the form here: whatever the end
+of the derivation carries and the subsumption order transports — being resolved, and satisfying
+`θ` — is carried by the end of a derivation of no greater length that loops nowhere. -/
+theorem exists_noLoop_of_transStar {Sub : XSystem S α ι → XSystem S α ι → Prop}
+    {Good : XSystem S α ι → Prop} (hsub : ∀ a b, Sub a b → Good b → Good a)
+    (hlift : XReplays (XTrans R) Sub) {Γ Δ : XSystem S α ι} (hder : XTransStar R Γ Δ)
+    (hgood : Good Δ) :
+    ∃ (L : List (XSystem S α ι)) (Δ' : XSystem S α ι), List.IsChain (XTrans R) L ∧
+      L.head? = some Γ ∧ L.getLast? = some Δ' ∧ NoLoop Sub L ∧ Good Δ' ∧ XTransStar R Γ Δ' := by
+  obtain ⟨L, hchain, hhead, hlast⟩ := exists_chain_of_transStar hder
+  obtain ⟨L', Δ', hchain', hhead', hlast', -, hnl, hgood'⟩ :=
+    exists_noLoop_of_chain hsub hlift L Γ Δ hchain hhead hlast hgood
+  exact ⟨L', Δ', hchain', hhead', hlast', hnl, hgood',
+    transStar_of_chain L' Γ Δ' hchain' hhead' hlast'⟩
+
+end Deriv
+
 end Procedure
