@@ -178,13 +178,25 @@ theorem mem_ofCSystem_know {τ : S.Srt} {w : α τ} {t : Val S α ι τ}
   obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
   cases it with
   | pub w' t' =>
-    rw [ofItem] at heq
-    simp only [List.mem_cons, List.mem_singleton, XItem.know.injEq] at heq
-    rcases heq with heq | ⟨rfl, h2, h3⟩
-    · exact absurd heq (by simp)
-    · rw [Term.var.injEq] at h2
-      rw [h2, eq_of_heq h3] at hit
-      exact hit
+    have heq' : XItem.know (Term.var w) t = XItem.know (Term.var w') t' := by
+      simpa [ofItem] using heq
+    injection heq' with h1 h2 h3
+    subst h1
+    obtain rfl : w = w' := by simpa using eq_of_heq h2
+    obtain rfl : t = t' := eq_of_heq h3
+    exact hit
+  | _ => exact absurd heq (by simp [ofItem])
+
+/-- A `pub` item of the embedded system comes from a chapter-3 `pub` item. -/
+theorem mem_ofCSystem_pub {τ : S.Srt} {w : α τ}
+    (h : (XItem.pub w : XItem S α ι) ∈ ofCSystem Γ) : ∃ t : Val S α ι τ, Item.pub w t ∈ Γ := by
+  obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
+  cases it with
+  | pub w' t' =>
+    have heq' : (XItem.pub w : XItem S α ι) = XItem.pub w' := by simpa [ofItem] using heq
+    injection heq' with h1 h2
+    subst h1
+    exact ⟨t', (eq_of_heq h2) ▸ hit⟩
   | _ => exact absurd heq (by simp [ofItem])
 
 /-- **An initial system's rules are a frame**: every one of them has a parameter for its recipe. -/
@@ -193,13 +205,11 @@ theorem xIsFrame_ofCSystem (Γ : CSystem S α ι) : XIsFrame (ofCSystem Γ) := b
   obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
   cases it with
   | pub w' t' =>
-    rw [ofItem] at heq
-    simp only [List.mem_cons, List.mem_singleton] at heq
-    rcases heq with heq | heq
-    · exact absurd heq (by simp)
-    · simp only [XItem.know.injEq] at heq
-      obtain ⟨rfl, h2, -⟩ := heq
-      exact ⟨w', h2.symm⟩
+    have heq' : XItem.know M t = XItem.know (Term.var w') t' := by
+      simpa [ofItem] using heq
+    injection heq' with h1 h2 h3
+    subst h1
+    exact ⟨w', eq_of_heq h2⟩
   | _ => exact absurd heq (by simp [ofItem])
 
 /-- And the parameters it gives values to are the ones it declares. -/
@@ -221,9 +231,11 @@ variable [DecidableEq (Sigma α)] {θ : Subst S α α}
 /-- **The frame of the embedded system is chapter 3's first-order solution on the parameters.** -/
 theorem xFrame_ofCSystem (hwf : SysWF Γ) {τ : S.Srt} {w : α τ} (h : (⟨τ, w⟩ : Sigma α) ∈ csPars Γ) :
     xFrame (ofCSystem Γ) (fo θ Γ) τ w = fo θ Γ τ w := by
-  obtain ⟨t, hmem⟩ := mem_xPars_iff.mp (by rw [xPars_ofCSystem]; exact h)
-  obtain ⟨t', hmem', heq⟩ := xFrame_pub_mem (lv := fo θ Γ) hmem
-  rw [heq, ← hwf.fo_pub (mem_ofCSystem_pub hmem')]
+  have hfv : (⟨τ, w⟩ : Sigma α) ∈ xFrameVars (ofCSystem Γ) := by
+    rw [xFrameVars_ofCSystem, xPars_ofCSystem]
+    exact h
+  obtain ⟨t, hmem, heq⟩ := xFrame_of_mem_xFrameVars (lv := fo θ Γ) hfv
+  rw [heq, ← hwf.fo_pub (mem_ofCSystem_know hmem)]
 
 /-- Hence a recipe evaluates in it as it does in chapter 3. -/
 theorem xEval_ofCSystem [Kinds S] (hwf : SysWF Γ) {τ : S.Srt} {M : Term S α τ}
@@ -272,7 +284,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {θ : Subst S α 
 
 /-- Chapter 3's condition on an item gives Definition 4.3's, in the embedded system. -/
 theorem xRunsFrom_ofItem {Γ₀ Γ Δ : CSystem S α ι} {it : Item S α ι} (hdec : Γ₀ = Γ ++ it :: Δ)
-    (hwf : SysWF Γ₀) (hok : ItemOk E θ Γ it) :
+    (hwf : SysWF Γ₀) (hrc : RcOk θ (ofCSystem Γ₀)) (hok : ItemOk E θ Γ it) :
     XRunsFrom E R false θ (fo θ Γ₀) (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) := by
   have hassoc : Γ₀ = (Γ ++ [it]) ++ Δ := by rw [hdec, List.append_assoc, List.singleton_append]
   cases it with
@@ -291,16 +303,19 @@ theorem xRunsFrom_ofItem {Γ₀ Γ Δ : CSystem S α ι} {it : Item S α ι} (hd
         rw [hdec]
         exact SysWF.dsubst_append (hdec ▸ hwf) hrec
       rw [h1, h2]
-    refine ⟨⟨hrec.1, by rw [xPars_ofCSystem]; exact hrec.2⟩, ?_⟩
+    refine ⟨⟨⟨hrec.1, by rw [xPars_ofCSystem]; exact hrec.2⟩, ?_⟩, trivial⟩
     have hval : Val.isubst (fo θ Γ₀) (fun _ => (Term.var x : Term S α τ)) = fo θ Γ₀ τ x := rfl
     rw [hval, hx, ← xEval_ofCSystem hwf hrec₀]
-    exact xDed_xEval ⟨hrec₀.1, by rw [xPars_ofCSystem]; exact hrec₀.2⟩
+    refine xDed_xEval ?_ (fun p hp => ?_) ⟨hrec₀.1, by rw [xPars_ofCSystem]; exact hrec₀.2⟩
+    · exact hrc
+    · rw [xFrameVars_ofCSystem]; exact hp
   | eq u v =>
     have heq : Val.Eqv E (Val.isubst (fo θ Γ) u) (Val.isubst (fo θ Γ) v) := hok
     have hu : Val.vars u ⊆ csDed Γ := fun p hp =>
       (hdec ▸ hwf).varSet_prefix (Set.mem_union_left _ hp)
     have hv : Val.vars v ⊆ csDed Γ := fun p hp =>
       (hdec ▸ hwf).varSet_prefix (Set.mem_union_right _ hp)
+    refine ⟨?_, trivial⟩
     change Val.Eqv E (Val.isubst (fo θ Γ₀) u) (Val.isubst (fo θ Γ₀) v)
     rw [hdec, SysWF.isubst_append (hdec ▸ hwf) hu, SysWF.isubst_append (hdec ▸ hwf) hv]
     exact heq
@@ -310,28 +325,30 @@ theorem xRunsFrom_ofItem {Γ₀ Γ Δ : CSystem S α ι} {it : Item S α ι} (hd
       (hdec ▸ hwf).varSet_prefix (Set.mem_union_left _ hp)
     have hv : Val.vars v ⊆ csDed Γ := fun p hp =>
       (hdec ▸ hwf).varSet_prefix (Set.mem_union_right _ hp)
+    refine ⟨?_, trivial⟩
     change Val.Neqv E (Val.isubst (fo θ Γ₀) u) (Val.isubst (fo θ Γ₀) v)
     rw [hdec, SysWF.isubst_append (hdec ▸ hwf) hu, SysWF.isubst_append (hdec ▸ hwf) hv]
     exact hne
 
 /-- Reading the embedded system along chapter 3's own run. -/
-theorem xRunsFrom_ofCSystem {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
+theorem xRunsFrom_ofCSystem {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
+    (hrc : RcOk θ (ofCSystem Γ₀)) (hsol : Sol E Γ₀ θ) :
     ∀ {Γ Δ : CSystem S α ι}, Γ₀ = Γ ++ Δ →
       XRunsFrom E R false θ (fo θ Γ₀) (ofCSystem Γ₀) (ofCSystem Γ) (ofCSystem Δ)
   | _, [], _ => trivial
   | Γ, it :: Δ, hdec => by
     have hassoc : Γ₀ = (Γ ++ [it]) ++ Δ := by rw [hdec, List.append_assoc, List.singleton_append]
     have hok : ItemOk E θ Γ it := (Sol_snoc.mp (Sol_of_append (hassoc ▸ hsol))).2
-    refine ⟨xItemOk_ofItem hdec hwf hok, ?_⟩
-    have h2 := xRunsFrom_ofCSystem hwf hsol (Γ := Γ ++ [it]) (Δ := Δ) hassoc
-    have hmap : ofCSystem (Γ ++ [it]) = ofCSystem Γ ++ [ofItem it] := by simp [ofCSystem]
-    rwa [hmap] at h2
+    rw [ofCSystem_cons, XRunsFrom_append]
+    refine ⟨xRunsFrom_ofItem hdec hwf hrc hok, ?_⟩
+    have h2 := xRunsFrom_ofCSystem hwf hrc hsol (Γ := Γ ++ [it]) (Δ := Δ) hassoc
+    rwa [ofCSystem_append, ofCSystem_singleton] at h2
 
 /-- **Every solution chapter 3 gives an intruder constraint system is a solution Definition 4.3
 gives the extended system it becomes.** -/
-theorem xSatBy_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) (hsol : Sol E Γ θ) :
-    XSatBy E R false θ (fo θ Γ) (ofCSystem Γ) := by
-  have h := xRunsFrom_ofCSystem (R := R) hwf hsol (Γ := []) (Δ := Γ) (by simp)
+theorem xSatBy_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) (hrc : RcOk θ (ofCSystem Γ))
+    (hsol : Sol E Γ θ) : XSatBy E R false θ (fo θ Γ) (ofCSystem Γ) := by
+  have h := xRunsFrom_ofCSystem (R := R) hwf hrc hsol (Γ := []) (Δ := Γ) (by simp)
   simpa [XSatBy, ofCSystem] using h
 
 /-- **And so it is a solution in the sense of Definition 4.3**: an initial system carries no
@@ -342,7 +359,7 @@ theorem xSol_ofCSystem {Γ : CSystem S α ι} {Y : Set (Sigma α)} (hwf : SysWF 
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ →
       θ τ x = rcOfSol Γ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
   refine ⟨rcOfSol Γ θ, fo (rcOfSol Γ θ) Γ, rcOk_rcOfSol,
-    xSatBy_ofCSystem hwf ((Sol_congr hagree).mp hsol), fun p hp => ?_⟩
+    xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol), fun p hp => ?_⟩
   rw [hagree p.1 p.2 (hY hp)]
   exact .refl _
 
@@ -353,7 +370,7 @@ theorem xSatisfiable_ofCSystem {Γ : CSystem S α ι} {Y : Set (Sigma α)} (hwf 
   have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ →
       θ τ x = rcOfSol Γ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
   exact ⟨rcOfSol Γ θ, rcOfSol Γ θ, fo (rcOfSol Γ θ) Γ, rcOk_rcOfSol,
-    xSatBy_ofCSystem hwf ((Sol_congr hagree).mp hsol), fun _ _ => .refl _⟩
+    xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol), fun _ _ => .refl _⟩
 
 end Sound
 
@@ -381,14 +398,14 @@ theorem xEqv_eq_of_noEqn {Γ : XSystem S α ι}
 theorem noEqn_ofCSystem (Γ : CSystem S α ι) (Zs : List (Sigma α)) (τ : S.Srt)
     (M N : Term S α τ) : XItem.eqn Zs M N ∉ ofCSystem Γ := by
   intro h
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp h
+  obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
   cases it <;> exact absurd heq (by simp [ofItem])
 
 variable [DecidableEq (Sigma α)]
 
 /-- A well-formed system publishes each parameter once, so its frame is a function. -/
 theorem xFrameFun_ofCSystem {Γ : CSystem S α ι} (hwf : SysWF Γ) : XFrameFun (ofCSystem Γ) :=
-  fun ht ht' => hwf.pub_unique (mem_ofCSystem_pub ht) (mem_ofCSystem_pub ht')
+  fun ht ht' => hwf.pub_unique (mem_ofCSystem_know ht) (mem_ofCSystem_know ht')
 
 variable [Kinds S] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -408,13 +425,15 @@ theorem eqv_xEval_dsubst {Γ₀ Γ Δ : CSystem S α ι} (hwf : SysWF Γ₀) (hd
     rw [hdec]
     exact List.mem_append.mpr (Or.inl ht)
   have hxt : xFrame (ofCSystem Γ₀) lv τ' w = Val.isubst lv t :=
-    xFrame_pub (xFrameFun_ofCSystem hwf) (List.mem_map.mpr ⟨_, ht₀, rfl⟩)
+    xFrame_know (xFrameFun_ofCSystem hwf)
+      (List.mem_flatMap.mpr ⟨_, ht₀, by simp [ofItem]⟩)
   rw [hxt, hwfΓ.fo_pub ht]
   exact Val.eqv_isubst fun q hq => heqv q (hwfΓ.varSet_subset _ ht hq)
 
 /-- **A weak solution of the embedded system gives chapter 3's own solution**, its assignment
 agreeing with chapter 3's first-order solution up to `=ᴱ` on the variables the system deduces. -/
 theorem sol_and_eqv_of_xSatBy {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
+    (hrc : RcOk rc (ofCSystem Γ₀))
     (h : XSatBy E R true rc lv (ofCSystem Γ₀)) (Γ : CSystem S α ι) :
     ∀ Δ : CSystem S α ι, Γ₀ = Γ ++ Δ →
       Sol E Γ rc ∧ ∀ p ∈ csDed Γ, Val.Eqv E (lv p.1 p.2) (fo rc Γ p.1 p.2) := by
@@ -426,11 +445,11 @@ theorem sol_and_eqv_of_xSatBy {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
     obtain ⟨hsol, heqv⟩ := ih (it :: Δ) hdec'
     have hwfΓit : SysWF (Γ ++ [it]) := SysWF.prefix (Δ := Δ) (by rw [← hdec]; exact hwf)
     obtain ⟨hwfΓ, hb, hv⟩ := hwfΓit.snoc_inv
-    have hitok : XItemOk E R true rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) := by
-      have hmap : ofCSystem Γ₀ = ofCSystem Γ ++ ofItem it :: ofCSystem Δ := by
+    have hitok : XRunsFrom E R true rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) := by
+      have hmap : ofCSystem Γ₀ = ofCSystem Γ ++ ofItem it ++ ofCSystem Δ := by
         rw [hdec']
         simp [ofCSystem]
-      exact h.ok_of_eq hmap
+      exact h.runs_of_eq hmap
     have hfo : ∀ p ∈ csDed Γ, fo rc (Γ ++ [it]) p.1 p.2 = fo rc Γ p.1 p.2 := fun p hp =>
       fo_append_of_not_mem (by
         intro hc
@@ -446,16 +465,19 @@ theorem sol_and_eqv_of_xSatBy {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
       simpa using hp
     | @ded τ x =>
       have hrec : Recipe Γ (rc τ x) :=
-        ⟨hitok.1.1, by rw [← xPars_ofCSystem (ι := ι)]; exact hitok.1.2⟩
+        ⟨hitok.1.1.1, by rw [← xPars_ofCSystem (ι := ι)]; exact hitok.1.1.2⟩
       refine ⟨Sol_snoc.mpr ⟨hsol, hrec⟩, fun p hp => ?_⟩
       simp only [csDed_append, csDed_ded, Set.mem_union] at hp
       rcases hp with hp | hp
       · exact hold p hp
       · rw [Set.mem_singleton_iff] at hp
         subst hp
-        obtain ⟨u, hded, heq⟩ := hitok.2
+        obtain ⟨u, hded, heq⟩ := hitok.1.2
         have hu : u = xEval (ofCSystem Γ₀) lv (rc τ x) :=
-          xDed_eq_xEval (xNoKnow_ofCSystem Γ₀) (xFrameFun_ofCSystem hwf) hded
+          xDed_eq_xEval hrc (xIsFrame_ofCSystem Γ₀) (xFrameFun_ofCSystem hwf)
+            (fun υ w t hmem => by
+              rw [xPars_ofCSystem]
+              exact mem_csPars_iff.mpr ⟨t, mem_ofCSystem_know hmem⟩) hded
         have hval : Val.isubst lv (fun _ => (Term.var x : Term S α τ)) = lv τ x := rfl
         rw [hval] at heq
         rw [fo_append_ded, updSubst_self]
@@ -468,7 +490,7 @@ theorem sol_and_eqv_of_xSatBy {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
       have hv' : Val.Eqv E (Val.isubst lv v) (Val.isubst (fo rc Γ) v) :=
         Val.eqv_isubst fun q hq => heqv q (hv (Set.mem_union_right _ hq))
       have hok : Val.Eqv E (Val.isubst (fo rc Γ) u) (Val.isubst (fo rc Γ) v) :=
-        Val.Eqv.trans (Val.Eqv.symm hu) (Val.Eqv.trans hitok hv')
+        Val.Eqv.trans (Val.Eqv.symm hu) (Val.Eqv.trans hitok.1 hv')
       refine ⟨Sol_snoc.mpr ⟨hsol, hok⟩, fun p hp => hold p ?_⟩
       simpa using hp
     | neq u v =>
@@ -477,14 +499,14 @@ theorem sol_and_eqv_of_xSatBy {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀)
       have hv' : Val.Eqv E (Val.isubst lv v) (Val.isubst (fo rc Γ) v) :=
         Val.eqv_isubst fun q hq => heqv q (hv (Set.mem_union_right _ hq))
       have hok : Val.Neqv E (Val.isubst (fo rc Γ) u) (Val.isubst (fo rc Γ) v) :=
-        Val.Neqv.congr (Val.Eqv.symm hu) (Val.Eqv.symm hv') hitok
+        Val.Neqv.congr (Val.Eqv.symm hu) (Val.Eqv.symm hv') hitok.1
       refine ⟨Sol_snoc.mpr ⟨hsol, hok⟩, fun p hp => hold p ?_⟩
       simpa using hp
 
 /-- So a weak solution's recipes solve the system in chapter 3's sense. -/
-theorem sol_of_xSatBy {Γ : CSystem S α ι} (hwf : SysWF Γ)
+theorem sol_of_xSatBy {Γ : CSystem S α ι} (hwf : SysWF Γ) (hrc : RcOk rc (ofCSystem Γ))
     (h : XSatBy E R true rc lv (ofCSystem Γ)) : Sol E Γ rc :=
-  (sol_and_eqv_of_xSatBy hwf h Γ [] (by simp)).1
+  (sol_and_eqv_of_xSatBy hwf hrc h Γ [] (by simp)).1
 
 /-- **For an initial system, chapter 3's solutions are exactly chapter 4's.** The set `𝒴` is the
 one the initial problem fixes: the second-order variables of the constraints. -/
@@ -493,7 +515,7 @@ theorem sol_iff_xSol {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α
   constructor
   · intro hsol
     exact (xSol_ofCSystem hwf subset_rfl hsol).weaken
-  · rintro ⟨rc, lv, -, hsat, hlink⟩
+  · rintro ⟨rc, lv, hrcok, hsat, hlink⟩
     have hnoEqn : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
         XItem.eqn Zs M N ∉ xSubstSo rc (ofCSystem Γ) := by
       intro Zs υ M N hc
@@ -503,17 +525,17 @@ theorem sol_iff_xSol {Γ : CSystem S α ι} (hwf : SysWF Γ) {θ : Subst S α α
       | _ => exact absurd heq (by simp [XItem.substSo])
     have hrc : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ → θ τ x = rc τ x :=
       fun τ x hx => xEqv_eq_of_noEqn hnoEqn (hlink ⟨τ, x⟩ hx)
-    exact (Sol_congr hrc).mpr (sol_of_xSatBy hwf hsat)
+    exact (Sol_congr hrc).mpr (sol_of_xSatBy hwf hrcok hsat)
 
 /-- **Lemma 4.11(2)**: over an initial system a weak solution is a solution — of the assignment
 chapter 3 computes, which the weak one is `=ᴱ`-equal to on everything the system deduces. (Part (1)
 of the lemma is `XSatBy.weaken`, and part (3) is elsewhere.) -/
-theorem xSatBy_false_of_true {Γ : CSystem S α ι} (hwf : SysWF Γ)
+theorem xSatBy_false_of_true {Γ : CSystem S α ι} (hwf : SysWF Γ) (hrc : RcOk rc (ofCSystem Γ))
     (h : XSatBy E R true rc lv (ofCSystem Γ)) :
     XSatBy E R false rc (fo rc Γ) (ofCSystem Γ) ∧
       ∀ p ∈ csDed Γ, Val.Eqv E (lv p.1 p.2) (fo rc Γ p.1 p.2) := by
-  obtain ⟨hsol, heqv⟩ := sol_and_eqv_of_xSatBy hwf h Γ [] (by simp)
-  exact ⟨xSatBy_ofCSystem hwf hsol, heqv⟩
+  obtain ⟨hsol, heqv⟩ := sol_and_eqv_of_xSatBy hwf hrc h Γ [] (by simp)
+  exact ⟨xSatBy_ofCSystem hwf hrc hsol, heqv⟩
 
 /-- So over an initial system the weak solutions of Definition 4.9 are the solutions of
 Definition 4.3. -/
@@ -538,13 +560,20 @@ section Equations
 
 /-- The environment rules of an initial system do not depend on the recipes: it has none but the
 frame's. -/
-theorem xFacts_ofCSystem_congr (Γ : CSystem S α ι) (rc rc' : Subst S α α)
+theorem xFacts_ofCSystem_congr (Γ : CSystem S α ι)
+    (rc rc' : Subst S α α) (hrc : RcOk rc (ofCSystem Γ)) (hrc' : RcOk rc' (ofCSystem Γ))
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     xFacts rc lv (ofCSystem Γ) = xFacts rc' lv (ofCSystem Γ) := by
   have hmap : (ofCSystem Γ).map (XItem.fact rc lv) = (ofCSystem Γ).map (XItem.fact rc' lv) := by
-    rw [ofCSystem, List.map_map, List.map_map]
-    refine List.map_congr_left fun it _ => ?_
-    cases it <;> rfl
+    refine List.map_congr_left fun it hit => ?_
+    cases it with
+    | know M t =>
+      obtain ⟨w, rfl⟩ := xIsFrame_ofCSystem Γ _ M t hit
+      have hpar : (⟨_, w⟩ : Sigma α) ∈ xPars (ofCSystem Γ) := by
+        rw [xPars_ofCSystem]
+        exact mem_csPars_iff.mpr ⟨t, mem_ofCSystem_know hit⟩
+      rw [XItem.fact, XItem.fact, Term.subst_var, Term.subst_var, hrc _ hpar, hrc' _ hpar]
+    | _ => rfl
   ext F
   rw [xFacts, xFacts, Set.mem_ofPred_eq, Set.mem_ofPred_eq, hmap]
 
@@ -561,10 +590,21 @@ theorem xSatBy_of_xEqv {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) {θ' : Subs
     (hlink : ∀ (υ : S.Srt) (x : α υ), (⟨υ, x⟩ : Sigma α) ∈ csDed Γ₀ → XEqv Ψ (θ' υ x) (rc υ x))
     (hleg : ∀ (Γ Δ : CSystem S α ι) (υ : S.Srt) (x : α υ), Γ₀ = Γ ++ Item.ded x :: Δ →
       Recipe Γ (θ' υ x))
+    (hrc : RcOk rc (ofCSystem Γ₀)) (hrc' : RcOk θ' (ofCSystem Γ₀))
     (h : XSatBy E R true rc lv (ofCSystem Γ₀)) :
     XSatBy E R true θ' lv (ofCSystem Γ₀) := by
   have hfacts : xFacts θ' lv (ofCSystem Γ₀) = xFacts rc lv (ofCSystem Γ₀) :=
-    xFacts_ofCSystem_congr Γ₀ θ' rc lv
+    xFacts_ofCSystem_congr Γ₀ θ' rc hrc' hrc lv
+  have hfrpar : xFrameVars (ofCSystem Γ₀) ⊆ xPars (ofCSystem Γ₀) := by
+    rw [xFrameVars_ofCSystem]
+  have hparfr : ∀ p ∈ xPars (ofCSystem Γ₀), p ∈ xFrameVars (ofCSystem Γ₀) := by
+    rw [xFrameVars_ofCSystem]
+    exact fun _ hp => hp
+  have hpar₀ : ∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ),
+      XItem.know (Term.var w) t ∈ ofCSystem Γ₀ → (⟨υ, w⟩ : Sigma α) ∈ xPars (ofCSystem Γ₀) :=
+    fun υ w t hmem => by
+      rw [xPars_ofCSystem]
+      exact mem_csPars_iff.mpr ⟨t, mem_ofCSystem_know hmem⟩
   have key : ∀ (Δ Γ : CSystem S α ι), Γ₀ = Γ ++ Δ →
       XRunsFrom E R true θ' lv (ofCSystem Γ₀) (ofCSystem Γ) (ofCSystem Δ) := by
     intro Δ
@@ -572,14 +612,15 @@ theorem xSatBy_of_xEqv {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) {θ' : Subs
     | nil => exact fun _ _ => trivial
     | cons it Δ ih =>
       intro Γ hdec
-      have hmap : ofCSystem Γ₀ = ofCSystem Γ ++ ofItem it :: ofCSystem Δ := by
+      have hmap : ofCSystem Γ₀ = ofCSystem Γ ++ ofItem it ++ ofCSystem Δ := by
         rw [hdec]
         simp [ofCSystem]
-      have hold : XItemOk E R true rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) :=
-        h.ok_of_eq hmap
+      have hold : XRunsFrom E R true rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) :=
+        h.runs_of_eq hmap
+      rw [ofCSystem_cons, XRunsFrom_append]
       refine ⟨?_, ?_⟩
       · cases it with
-        | pub w t => exact trivial
+        | pub w t => exact ⟨trivial, trivial, trivial⟩
         | @ded υ x =>
           have hmemΓ₀ : Item.ded x ∈ Γ₀ := by
             rw [hdec]
@@ -590,20 +631,20 @@ theorem xSatBy_of_xEqv {Γ₀ : CSystem S α ι} (hwf : SysWF Γ₀) {θ' : Subs
           have hrec₀ : XRecipe (ofCSystem Γ₀) (θ' υ x) := ⟨hrec.1, by
             rw [xPars_ofCSystem, hdec]
             exact hrec.2.trans (by simp only [csPars_append]; exact Set.subset_union_left)⟩
-          obtain ⟨u, hded, heq⟩ := hold.2
+          obtain ⟨u, hded, heq⟩ := hold.1.2
           have hu : u = xEval (ofCSystem Γ₀) lv (rc υ x) :=
-            xDed_eq_xEval (xNoKnow_ofCSystem Γ₀) (xFrameFun_ofCSystem hwf) hded
-          refine ⟨⟨hrec.1, by rw [xPars_ofCSystem]; exact hrec.2⟩,
-            xEval (ofCSystem Γ₀) lv (θ' υ x), ?_, ?_⟩
+            xDed_eq_xEval hrc (xIsFrame_ofCSystem Γ₀) (xFrameFun_ofCSystem hwf) hpar₀ hded
+          refine ⟨⟨⟨hrec.1, by rw [xPars_ofCSystem]; exact hrec.2⟩,
+            xEval (ofCSystem Γ₀) lv (θ' υ x), ?_, ?_⟩, trivial⟩
           · rw [hfacts]
-            exact xDed_xEval hrec₀
-          · refine Val.Eqv.trans (xEval_eqv hfresh hvalid (hlink υ x hxded)) ?_
+            exact xDed_xEval hrc hparfr hrec₀
+          · refine Val.Eqv.trans (xEval_eqv hfrpar hfresh hvalid (hlink υ x hxded)) ?_
             rw [← hu]
             exact heq
-        | eq u v => exact hold
-        | neq u v => exact hold
+        | eq u v => exact ⟨hold.1, trivial⟩
+        | neq u v => exact ⟨hold.1, trivial⟩
       · have h2 := ih (Γ ++ [it]) (by rw [hdec]; simp)
-        rwa [show ofCSystem (Γ ++ [it]) = ofCSystem Γ ++ [ofItem it] from by simp [ofCSystem]] at h2
+        rwa [ofCSystem_append, ofCSystem_singleton] at h2
   have h0 := key Γ₀ [] (by simp)
   simpa [XSatBy, ofCSystem] using h0
 

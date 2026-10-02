@@ -1365,6 +1365,14 @@ theorem XSatBy.ok_of_eq {Γ Θ Θ' : XSystem S α ι} {it : XItem S α ι}
   have h1 := XRunsFrom.ok_of_eq (pre := []) h hdec
   simpa using h1
 
+/-- Reading a whole segment of a satisfied system. -/
+theorem XSatBy.runs_of_eq {Γ Θ Θ₀ Θ' : XSystem S α ι}
+    (h : XSatBy E R weak rc lv Γ) (hdec : Γ = Θ ++ Θ₀ ++ Θ') :
+    XRunsFrom E R weak rc lv Γ Θ Θ₀ := by
+  subst hdec
+  rw [XSatBy, XRunsFrom_append, XRunsFrom_append] at h
+  simpa using h.1.2
+
 /-- A longer prefix publishes at least as much, which is all the conditions read off it. -/
 theorem XRunsFrom.mono_pre {Γ : XSystem S α ι} :
     ∀ {pre pre' Δ : XSystem S α ι}, xPars pre ⊆ xPars pre' →
