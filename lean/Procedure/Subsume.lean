@@ -33,16 +33,17 @@ it is proved for an abstract `Step` and an abstract `Sub`:
 * a step taken by a subsumed system is **replayed** by the system subsuming it, by the same rule —
   `prop:syst_equiv_sub` (6).
 
-**Note on the text.** `prop:syst_equiv_sub` (6) reads: assume `Σ ≥ Σ'`; if `Σ' ⟹ Σ₁'` by a rule
-`R`, then there is `Σ₁` with `Σ₁' ≥ Σ₁` and `Σ ⟹ Σ₁` by the same rule. **The inequality is the
-wrong way round.** It should be `Σ₁ ≥ Σ₁'`: the system that subsumes steps to a system that
-subsumes, because `Σ'` is `Σ` renamed with extra normality conditions and extra records, and a rule
-reading `Φ', Ψ', 𝒞'` reads `Φ, Ψ, 𝒞` renamed, so what it leaves behind still has the extra
-bookkeeping on the primed side. The thesis' own proof of `lem:comp_std` uses the corrected form —
-it concludes `Σ' ≥ Σ` from `Σ₁ ≥ Σ₂` and `Σ₂ ⟹* Σ`, which is the subsumer stepping to a subsumer,
-iterated — and read as printed the induction cannot even be stated, since `Σ₁' ≥ Σ₁` would hand the
-next step a hypothesis pointing the other way. So (6) is read here as `Σ₁ ≥ Σ₁'` (`XReplays`), and
-(4) and (5) are what the first hypothesis transports.
+**Note on the text.** `prop:syst_equiv_sub` (6) **had its inequality the wrong way round**, and
+the thesis has been corrected: it read "assume `Σ ≥ Σ'`; if `Σ' ⟹ Σ₁'` by a rule `R`, then there
+is `Σ₁` with `Σ₁' ≥ Σ₁` and `Σ ⟹ Σ₁` by the same rule", where it must be `Σ₁ ≥ Σ₁'`. The system
+that subsumes steps to a system that subsumes: `Σ'` is `Σ` renamed with extra normality conditions
+and extra records, a rule reading `Φ', Ψ', 𝒞'` reads `Φ, Ψ, 𝒞` renamed, and what it leaves behind
+still carries the extra bookkeeping on the primed side. The thesis' own proof of `lem:comp_std`
+already used the corrected form — it concludes `Σ' ≥ Σ` from `Σ₁ ≥ Σ₂` and `Σ₂ ⟹* Σ`, which is the
+subsumer stepping to a subsumer, iterated — so it was a typo rather than a gap; but read as printed
+the induction cannot even be stated, since `Σ₁' ≥ Σ₁` hands the next step a hypothesis pointing the
+other way. `XReplays` is (6) as corrected, and (4) and (5) are what the first hypothesis
+transports.
 
 One gain over the thesis' statement comes free. Point (2) is asked only from `Σ₁` on, the initial
 system excluded. The argument does not need the exclusion — replaying from `Σ₀` is replaying from
@@ -78,8 +79,7 @@ theorem getLast?_append_cons (L₁ : List Sys) (a : Sys) (l : List Sys) :
   rfl
 
 /-- **A subsuming system replays a step taken by the system it subsumes**, by the same rule —
-`prop:syst_equiv_sub` (6), with the inequality the way its own use needs it (see the note in the
-file header). -/
+`prop:syst_equiv_sub` (6) (see the note in the file header on the direction of its inequality). -/
 def XReplays (Step Sub : Sys → Sys → Prop) : Prop :=
   ∀ a b d : Sys, Sub a b → Step b d → ∃ c : Sys, Step a c ∧ Sub c d
 
@@ -119,7 +119,7 @@ and `Step` is whatever each step is asked to respect — points (1) and (3) of t
 standard derivation being conditions on a step, they belong there. `Good` is what the thesis
 carries along: that the end is resolved and that `θ` satisfies it. What is asked of the subsumption
 relation is that it transport `Good` backwards (`prop:syst_equiv_sub` (4) and (5)) and that it
-replay a step (`prop:syst_equiv_sub` (6), corrected).
+replay a step (`prop:syst_equiv_sub` (6)).
 
 The induction is the thesis' own, on the length: a derivation failing the stopping condition reads
 `Σ₀ ⟹* Σ₁ ⟹⁺ Σ₂ ⟹* Σ` with `Σ₁ ≥ Σ₂`, the tail from `Σ₂` is replayed from `Σ₁`, and what comes

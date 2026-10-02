@@ -3296,16 +3296,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    replayed, by the same rule, by the system subsuming it — `XReplays`, which is (6). The induction
    is the thesis' own.
 
-   **The slip.** `prop:syst_equiv_sub`(6) reads: assume `Σ ≥ Σ'`; if `Σ' ⟹ Σ₁'` by a rule **R**,
-   then there is `Σ₁` with **`Σ₁' ≥ Σ₁`** and `Σ ⟹ Σ₁` by the same rule. The inequality is the
-   wrong way round; it should be `Σ₁ ≥ Σ₁'`. `Σ'` is `Σ` renamed with extra normality conditions
-   and extra records, a rule reading `Φ', Ψ', 𝒞'` reads `Φ, Ψ, 𝒞` renamed, and what it leaves
-   behind still has the extra bookkeeping on the primed side — so the subsumer steps to a subsumer.
-   The thesis' own proof of `lem:comp_std` uses the corrected form: from `Σ₁ ≥ Σ₂` and
-   `Σ₂ ⟹* Σ` it concludes `Σ' ≥ Σ` for the replay `Σ₁ ⟹* Σ'`, which is the subsumer stepping to a
-   subsumer, iterated. Read as printed the induction cannot even be stated — `Σ₁' ≥ Σ₁` hands the
-   next step a hypothesis pointing the other way — so this is a typo rather than a mathematical
-   gap, but it is the hypothesis the whole lemma turns on. `XReplays` is (6) corrected.
+   **The slip, now fixed in the source.** `prop:syst_equiv_sub`(6) read: assume `Σ ≥ Σ'`; if
+   `Σ' ⟹ Σ₁'` by a rule **R**, then there is `Σ₁` with **`Σ₁' ≥ Σ₁`** and `Σ ⟹ Σ₁` by the same
+   rule. The inequality was the wrong way round; it must be `Σ₁ ≥ Σ₁'`. `Σ'` is `Σ` renamed with
+   extra normality conditions and extra records, a rule reading `Φ', Ψ', 𝒞'` reads `Φ, Ψ, 𝒞`
+   renamed, and what it leaves behind still has the extra bookkeeping on the primed side — so the
+   subsumer steps to a subsumer. The thesis' own proof of `lem:comp_std` already used the corrected
+   form: from `Σ₁ ≥ Σ₂` and `Σ₂ ⟹* Σ` it concludes `Σ' ≥ Σ` for the replay `Σ₁ ⟹* Σ'`, which is
+   the subsumer stepping to a subsumer, iterated. So it was a typo rather than a mathematical gap —
+   but it is the hypothesis the whole lemma turns on, and read as printed the induction cannot even
+   be stated, `Σ₁' ≥ Σ₁` handing the next step a hypothesis pointing the other way.
+   `procedure.tex` now reads `$\Sigma_1 \geq \Sigma_1'$`, and `XReplays` is that.
 
    **And one gain comes free.** Point (2) is asked only from `Σ₁` on, the initial system excluded.
    The argument does not need the exclusion: replaying from `Σ₀` is replaying from where the
