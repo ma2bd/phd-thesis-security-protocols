@@ -7,9 +7,9 @@ import Procedure.Diagonal
 `Fail` sends the system to `⊥`, so it has no assignment to carry and no measure to lower: the
 thesis' `lem:comp_fail` says only that the rule **does not apply** to a system a solution satisfies.
 Its proof is the one place where the two halves of §4.4's machinery meet head on. The constraint
-`X ⊩ f(t₁,…,tₙ)` has a derivation under the assignment (that is what satisfaction says) and `f` is
+`X ▷? f(t₁,…,tₙ)` has a derivation under the assignment (that is what satisfaction says) and `f` is
 not public, so the derivation cannot end with an application: it reads a fact, which is an
-environment rule `M ⊩ t` with `Xλ = Mλ` and `t₀λ = tλ`
+environment rule `M ▷ t` with `Xλ = Mλ` and `t₀λ = tλ`
 (`Procedure/Witness.lean`'s `exists_xRule_of_not_pub`). Then
 
 * `Xλ = Mλ` and the well-formedness of `λ` bound `M`'s parameters by `ar(X)`, and total
@@ -31,7 +31,7 @@ and must not move a variable the system **introduces**. Those conditions are abo
 second-order variables, which this encoding writes with one type (`Marking.lean` is the discussion),
 and the thesis, having two, never states them. So they come in as one hypothesis here — `hsep`, that
 no variable of the values is a variable the system introduces — and it is what a *strict* marking
-gives: `VKind.both`, the name a chapter-3 constraint `X ⊩ x` uses on both sides, is exactly what
+gives: `VKind.both`, the name a chapter-3 constraint `X ▷? x` uses on both sides, is exactly what
 `hsep` rules out (finding 53 of `PLAN-CH4.md`).
 -/
 

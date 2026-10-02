@@ -5,7 +5,7 @@ import Procedure.Survive
 /-!
 # §4.4's `Discard`: the assignment rebuilt
 
-`Discard` replaces an environment rule `M₀ ⊩ t₀` by the equation `N ≐ M₀` between its recipe and a
+`Discard` replaces an environment rule `M₀ ▷ t₀` by the equation `N ⋈ M₀` between its recipe and a
 more general one that deduces the same value without it. The assignment cannot stay: a constraint's
 recipe may have used the rule, and the rule is gone. The thesis rebuilds it with Lemma 4.18 — read
 the constraints as a system of second-order equations `Xᵢ =? Cᵢ[M₁,…,M_m,M₀]`, where the `Cᵢ` are
@@ -19,8 +19,8 @@ well-formed system, and `exists_xSatBy_of_constraints`, which turns "every const
 derives its value" into satisfaction of the whole system.
 
 Everything here is the **strong** semantics (`weak = false`): §4.4 is written on `⊨`, and the
-weak one — which allows a constraint to be met up to `=ᴱ` — would make the collapse of `⊩_{Φλ,𝒞λ}`
-into `⊩_{Φλ}` an `=ᴱ`-approximation instead of an equality.
+weak one — which allows a constraint to be met up to `=ᴱ` — would make the collapse of `▷_{Φλ,𝒞λ}`
+into `▷_{Φλ}` an `=ᴱ`-approximation instead of an equality.
 -/
 
 namespace Procedure

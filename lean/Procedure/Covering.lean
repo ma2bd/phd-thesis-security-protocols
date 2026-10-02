@@ -7,8 +7,8 @@ import Procedure.Strat
 `Procedure/Strat.lean` proves Proposition 4.19 in the *positional* reading `XSysWF`: every item
 mentions only first-order variables a constraint **earlier in the list** covers. That is what §4.1's
 applications need, and it is what chapter 3's regularity condition becomes. The thesis states the
-invariant in the pre-order instead: every variable of an environment rule `M ⊩ t` is covered by a
-constraint `X ⊩ t'` with **`X ⪯ M`**. For an initial system the two agree — there every recipe *is*
+invariant in the pre-order instead: every variable of an environment rule `M ▷ t` is covered by a
+constraint `X ▷? t'` with **`X ⪯ M`**. For an initial system the two agree — there every recipe *is*
 a parameter, so `maxpar(M)` is the position of the item itself — but for a rule `Context-1` derives
 they are genuinely different statements, and the sharp one is what §4.3.5 and §4.4 use (see finding
 33 of `PLAN-CH4.md`).
@@ -35,7 +35,7 @@ mentioning `x`. -/
 def XCovers (Γ : XSystem S α ι) (p x : Sigma α) : Prop :=
   ∃ it ∈ Γ, XItem.dedVar it = some p ∧ x ∈ XItem.covered it
 
-/-- **Proposition 4.19's condition on one environment rule `M ⊩ t`, in its sharp form**: `M` is
+/-- **Proposition 4.19's condition on one environment rule `M ▷ t`, in its sharp form**: `M` is
 not a second-order variable, and every first-order variable of `t` is covered by a constraint whose
 variable `X` satisfies `X ⪯ M` — spelled out, as the thesis spells it out, as `X ∈ var(M)` or
 `ar(X) < maxpar(M)`. For a second-order variable the third clause of `⪯` is free, and
@@ -392,7 +392,7 @@ end Insert
 
 /-! ## The arity of a constraint, against the level of a parameter
 
-For the frame's own rules `wₖ ⊩ tₖ` the sharp condition *is* the positional one: `X ⪯ wₖ` says
+For the frame's own rules `wₖ ▷ tₖ` the sharp condition *is* the positional one: `X ⪯ wₖ` says
 `ar(X) < maxpar(wₖ)`, and `maxpar(wₖ)` is the position of the `pub` item itself. These are the two
 readings' meeting point. -/
 
@@ -2306,7 +2306,7 @@ theorem xStrat_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ 
             mem_xVars_of_mem_xIntro id))) ih
 
 /-- **The invariant as the pre-order, for a reachable system.** This is the form §4.3.5 and §4.4
-use: every variable of an environment rule's value is covered by a constraint `X ⊩ t'` with
+use: every variable of an environment rule's value is covered by a constraint `X ▷? t'` with
 `X ⪯ M`. -/
 theorem xPrec_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀)
     {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) {τ : S.Srt} {M : Term S α τ}

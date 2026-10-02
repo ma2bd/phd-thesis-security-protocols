@@ -720,8 +720,8 @@ end Components
 /-! ## The equations still missing
 
 The third component counts, for each closed `R`-reduced value `t`, the pairs of environment rules
-that the system's equations do not yet identify: a rule `M₁ ⊩ t₁` of `Φ^S` and a deduction
-`M₂ ⊩ t₂` over `Φ^S`, both computing `t` under the assignment, such that no sub-family of `Ψ`
+that the system's equations do not yet identify: a rule `M₁ ▷ t₁` of `Φ^S` and a deduction
+`M₂ ▷ t₂` over `Φ^S`, both computing `t` under the assignment, such that no sub-family of `Ψ`
 identifies `M₁λ` with `M₂λ` *without* using a parameter published later than the two recipes
 need. `Relate` is the rule that removes one such pair, which is why the component is there.
 
@@ -907,7 +907,7 @@ end Missing
 
 The thesis justifies the finiteness of `R(λ,Σ,t)` in one sentence — "car d'une part `Φ^S` est fini,
 et d'autre part il existe un nombre fini de `t₂` tels que `t₂λ = t`, puis un nombre fini de `M₂`
-tels que `M₂ ⊩_{Φ^S} t₂`" — and these are those two counts (finding 45). The second is the one with
+tels que `M₂ ▷_{Φ^S} t₂`" — and these are those two counts (finding 45). The second is the one with
 content: the *instance* a derivation computes says whether the derivation can end with a public
 application and, if it does, what its arguments' instances are, so the count is a structural
 induction on that instance over a finite set of facts. -/

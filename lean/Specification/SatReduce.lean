@@ -7,13 +7,13 @@ import Specification.Replay
 Proposition 3.19 is the converse of Theorem 3.18: an intruder constraint system `Σ` can be read
 as a *process* `P(Σ)` which reaches the private channel `bad` exactly when `Σ` is satisfiable.
 The process runs through the items of `Σ` in order: a deducibility constraint becomes an input
-`c(x)` on a public channel, a frame entry `w ⊩ t` an output `c̄⟨t⟩`, an equation a test, a
+`c(x)` on a public channel, a frame entry `w ▷ t` an output `c̄⟨t⟩`, an equation a test, a
 disequality a test taken the other way, and the whole ends with `bad⟨⟩`.
 
 A run of `P(Σ)` in the symbolic semantics rebuilds `Σ` — but not on the nose. The rules (recv)
 and (send) of Table 3.9 choose their own variables for the message the attacker sends and for
 the *channel* it uses, so the system the run builds is `Σ` renamed (Lemma 3.16, in
-`Specification/SymbRename.lean`) and interleaved with a constraint `Z ⊩ z`, `z =ᴱ? c` per input
+`Specification/SymbRename.lean`) and interleaved with a constraint `Z ▷? z`, `z =ᴱ? c` per input
 and per output. This file therefore starts with what that interleaving costs: inserting, in the
 middle of a system, a deducibility constraint on a fresh variable together with the demand that
 its recipe be a fixed closed public term leaves satisfiability alone

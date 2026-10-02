@@ -7,7 +7,7 @@ import Procedure.Resolved
 The first of §4.3's invariants is about the *first-order* side of a system. The thesis writes
 
 ```
-nps(𝒞) = { t | ∃ (X ⊩ t) ∈ 𝒞 with t ∉ 𝒳, or ∃ (X' ⊩ t) ∈ 𝒞 with X' ≠ X }
+nps(𝒞) = { t | ∃ (X ▷? t) ∈ 𝒞 with t ∉ 𝒳, or ∃ (X' ▷? t) ∈ 𝒞 with X' ≠ X }
 ```
 
 for the terms of the deduction constraints that are **not pre-resolved** — those a constraint asks

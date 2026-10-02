@@ -1242,7 +1242,7 @@ end MainRules
 /-! ## What a deduction's recipe is made of
 
 The `Context-1` case of Proposition 4.28 rests on a step the thesis takes as evident: a deduction
-`M ⊩_{Φ,π} t` writes `M` as a public context over the recipes of the rules it uses and the variables
+`M ▷_{Φ,π} t` writes `M` as a public context over the recipes of the rules it uses and the variables
 of the constraints it uses, and `t` as the same context over their values. Read on the variables —
 which is all the proof uses — it is a short induction on the deduction. -/
 
@@ -1282,7 +1282,7 @@ theorem exists_fact_of_xDed {F : Set (XFact S α ι)} :
 
 /-- **The heart of Proposition 4.28's `Context-1` case.** In a pre-resolved stratified system, a
 recipe that deduces — from facts whose environment rules are totally stratified — a value the value
-of one rule `M₀ ⊩ t₀` already carries has every variable's arity below the parameters of the recipe
+of one rule `M₀ ▷ t₀` already carries has every variable's arity below the parameters of the recipe
 and of `M₀` together: a variable of the recipe belongs to a fact it uses, whose total stratification
 bounds it, or to a constraint — and then, the system being pre-resolved, that constraint is the one
 Proposition 4.19 puts below `M₀`.
@@ -1402,7 +1402,7 @@ stratified too — which is the whole of Proposition 4.28. Its recipe is the dec
 instantiated, so it is enough to bound each hole's image: at the `lᵢ` the image is the recipe of a
 rule the step reused, totally stratified by the induction; at the `z_j` it is a closed public term;
 and at the `yᵢ`
-it is whatever the phase built for the fresh constraint `Yᵢ ⊩ yᵢ`, which `dedLevel_lt_of_xDed`
+it is whatever the phase built for the fresh constraint `Yᵢ ▷? yᵢ`, which `dedLevel_lt_of_xDed`
 bounds — the rule the step derives taking no part in that deduction, being too large to sit inside
 its recipe (`Decomp.not_mem_subterms_inst`, `XDed.restrict`).
 
@@ -1417,7 +1417,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ Γ' : XSystem S α
 
 /-- **The bound on one hole's image**, read variable by variable. At the `lᵢ` the image is the
 recipe of a rule the step reused, totally stratified by the induction; at the `yᵢ` it is whatever
-the phase built for the fresh constraint `Yᵢ ⊩ yᵢ`, and a recipe deducing a value the reused rule's
+the phase built for the fresh constraint `Yᵢ ▷? yᵢ`, and a recipe deducing a value the reused rule's
 value already carries has every variable's arity below the two recipes' parameters — the rule the
 step derives taking no part in that deduction, being too large to sit inside its recipe. Both the
 rule and the equation a `Context` step records rest on this. -/

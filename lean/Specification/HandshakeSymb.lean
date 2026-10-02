@@ -12,7 +12,7 @@ signature and theory of `Specification.Handshake`.
   `Σ = Φ; 𝒞`, is feasible: `satisfiable_sysMain`. The thesis' arities `ar(X₁) = 1` and
   `ar(X₂) = 2` are the *positions* of the two `ded` items here, the arity of a second-order
   variable being the number of messages published before it, so the system is the chronological
-  list `w₁ ⊩ {N}ₖ`, `X₁ ⊩ x₁`, `w₂ ⊩ {f(dec(x₁,k))}ₖ`, `X₂ ⊩ x₂`, `dec(x₂,k) =ᴱ? f(N)`. The
+  list `w₁ ▷ {N}ₖ`, `X₁ ▷? x₁`, `w₂ ▷ {f(dec(x₁,k))}ₖ`, `X₂ ▷? x₂`, `dec(x₂,k) =ᴱ? f(N)`. The
   solution is the normal run, `X₁ ↦ w₁` and `X₂ ↦ w₂`.
 
 * **Example 3.7.** Publishing the true key and publishing another private constant give two

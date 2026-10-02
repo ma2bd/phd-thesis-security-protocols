@@ -613,7 +613,7 @@ end FreeVars
 /-! ## `lem:comp_prio`'s third case, the `Context-2` branch, whole
 
 The step is taken, and what the phase after it runs on is the frame cut at the **designated
-constraint's own arity** — the thesis' `Φ₁ = {(M ⊩ t) ∈ Φ | maxpar(M) ≤ ar(X₀)}`. Everything the
+constraint's own arity** — the thesis' `Φ₁ = {(M ▷ t) ∈ Φ | maxpar(M) ≤ ar(X₀)}`. Everything the
 pre-resolution run then needs of the step is what `exists_context_step` hands out with it: the two
 conditions of the invariant that read the pair, Corollary 4.26's bound at the cut, and the
 `Rfun*` transfer, which for this branch is a *congruence* and so closes at the equations the

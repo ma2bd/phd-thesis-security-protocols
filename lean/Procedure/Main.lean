@@ -273,8 +273,8 @@ theorem xFactsEqv_of_forall₂ : ∀ {Γ Γ' : XSystem S α ι},
 variable [Kinds S]
 
 /-- **Deducibility reads the frame only up to `=ᴱ`**: a recipe computing a value out of one frame
-computes an `=ᴱ`-equal value out of an `=ᴱ`-equal frame. The thesis writes `⊩^E` for the relation
-this makes of `⊩`. -/
+computes an `=ᴱ`-equal value out of an `=ᴱ`-equal frame. The thesis writes `▷^E` for the relation
+this makes of `▷`. -/
 theorem XDed.congr_facts {F F' : Set (XFact S α ι)} (hFF : XFactsEqv E F F') {τ : S.Srt}
     {M : Term S α τ} {t : Val S α ι τ} (h : XDed F M t) :
     ∃ t', XDed F' M t' ∧ Val.Eqv E t t' := by
@@ -527,7 +527,7 @@ section Rules
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- `⊩_{Φ,𝒞}` read on the system as written, which is what the side condition of `Discard` asks:
+/-- `▷_{Φ,𝒞}` read on the system as written, which is what the side condition of `Discard` asks:
 `XDed` over the system's own recipes and values. -/
 abbrev xFactsSyn (Γ : XSystem S α ι) : Set (XFact S α ι) :=
   xFactsC Term.idSubst (dsubstVars S α ι) Γ
@@ -580,10 +580,10 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
   | /-- **Context-1**: a reduction takes place inside a context of terms the frame knows, and what
     it yields is *new* knowledge. The rule `l → r` is cut by a proper decomposition
     `l = D[l₁,…,lₙ,y₁,…,y_p,z₁,…,z_q]`; the `lᵢ` are matched against the values of `n` environment
-    rules, whose recipes `Mᵢ` the step reuses; the `yᵢ` become fresh constraints `Yᵢ ⊩ yᵢ`; and the
+    rules, whose recipes `Mᵢ` the step reuses; the `yᵢ` become fresh constraints `Yᵢ ▷? yᵢ`; and the
     `z_j`, which the rule's right-hand side does not see, become fresh variables the offered recipe
     may not keep — so the step offers `M'`, where public closed terms stand at the `z_j`, and
-    records the equation `∀Z. M ≐ M'` between the two readings. The fresh items go at the position
+    records the equation `∀Z. M ⋈ M'` between the two readings. The fresh items go at the position
     the step chooses, which is the thesis' free arity `k ∈ {0,…,k₀}`: in this encoding the insertion
     point is the split `Γ₁ ++ Γ₂`, and `Examples.lean` says why that freedom is load-bearing.
 
@@ -666,7 +666,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       XMainStep R Γ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀])
   | /-- **Discard**: a rule of `Φ` whose value is already deducible by a smaller recipe is
     replaced by the equation between the two recipes. The replacing recipe deduces the value from
-    the system **without** that rule — the thesis' `Φ ⊎ {M ⊩ t}`, which reads on the list as the
+    the system **without** that rule — the thesis' `Φ ⊎ {M ▷ t}`, which reads on the list as the
     system with the item removed. Deducing it *with* the rule would make the step lose a fact of
     `Φ` for nothing (`N = M` would fire the rule vacuously), which soundness does not notice but
     Lemma 4.21 does. The other premise, the thesis' `N ⪯ M`, is what Proposition 4.29 needs of the

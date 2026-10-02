@@ -1112,7 +1112,7 @@ theorem comp_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : T
 
 /-- **And the thesis' `Context-1` lemma**, the same with the rule the step derives: its right-hand
 side is a subterm of one of the `lᵢ` — or closed and reduced — so the attacker cannot build the
-reduct otherwise, and the step hands it the rule `M' ⊩ r` that does. What is assumed of the
+reduct otherwise, and the step hands it the rule `M' ▷ r` that does. What is assumed of the
 assignment is the **new** system satisfied before the unifier is applied — not the old one, because
 the rule this step adds is what derives the reduct, so the designated constraint's condition can
 only be read where that rule is (finding 59). -/
@@ -1177,7 +1177,7 @@ end Rule
 /-! ## `lem:comp_prio`'s third case, at a variable a constraint asks for
 
 The case picks a *variable* `x₀` whose value still reduces, and the thesis reads off the constraint
-`X₀ ⊩ x₀` that asks for it: "il existe un contexte public `C₀`, des règles `M₁ ⊩ t₁`, …, `Mₘ ⊩ tₘ`
+`X₀ ▷? x₀` that asks for it: "il existe un contexte public `C₀`, des règles `M₁ ▷ t₁`, …, `Mₘ ▷ tₘ`
 telles que `X₀λ = C₀[M₁,…,Mₘ]λ` et `x₀λ = C₀[t₁,…,tₘ]λ`" — which is
 `Procedure/Witness.lean`'s `exists_pub_ctx_of_xDed` — and then, the `tᵢλ` being reduced by the
 minimality `x₀` was chosen with, "une position `p` de profondeur maximale et interne à `C₀` telle

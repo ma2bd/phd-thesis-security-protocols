@@ -15,7 +15,7 @@ the right kind.
 A **marking** buys all of that at once: a function `Sigma α → VKind` together with the statements
 that a system and an assignment *respect* it.
 
-There are four kinds, not three. The thesis' initial system carries constraints `Xᵏ ⊩ xᵏ` over
+There are four kinds, not three. The thesis' initial system carries constraints `Xᵏ ▷? xᵏ` over
 *two* names, a second-order variable and the first-order variable it deduces; `ofItem` writes that
 constraint with one name, `XItem.ded x (fun _ => .var x)`, since the second-order variable has no
 other work to do. So the encoding uses that one variable on both sides — the values mention it and

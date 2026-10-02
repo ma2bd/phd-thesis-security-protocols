@@ -19,7 +19,7 @@ that half, for the five rules Proposition 4.12 proves sound *locally*:
 What makes the `θ` half work for exactly these five rules is that none of them adds an equation:
 the equations of the transformed system are those of the original, substituted, and the assignment
 already respects that substitution (`SoClosed`, which the resolution record states). So the
-congruence `≐_{Ψλ}` is literally the same relation on both sides (`xLinked_substSo`), and the link
+congruence `⋈_{Ψλ}` is literally the same relation on both sides (`xLinked_substSo`), and the link
 transfers item by item.
 
 The remaining five rules are `Fail`, which produces no system, and `Relate`, `Discard`,

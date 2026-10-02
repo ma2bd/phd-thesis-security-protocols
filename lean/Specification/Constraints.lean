@@ -12,17 +12,17 @@ equivalence and S-equivalence (Definitions 3.12 and 3.13, Proposition 3.12).
 
 ## The encoding
 
-The thesis writes a system as a pair `Σ = Φ; 𝒞` where `Φ = {w₁ ⊩ t₁, …, wₙ ⊩ tₙ}` is the
-sequence of messages the attacker has seen and `𝒞` a *set* of constraints `X ⊩ x`,
+The thesis writes a system as a pair `Σ = Φ; 𝒞` where `Φ = {w₁ ▷ t₁, …, wₙ ▷ tₙ}` is the
+sequence of messages the attacker has seen and `𝒞` a *set* of constraints `X ▷? x`,
 `s =ᴱ? s'`, `s ≠ᴱ? s'`, subject to two regularity conditions: every first-order variable is
-bound by exactly one `X ⊩ x`, every `X` is used once, and the variables of `t_k` are bound by
+bound by exactly one `X ▷? x`, every `X` is used once, and the variables of `t_k` are bound by
 variables of arity `< k`. Those conditions say that the system is *stratified*: it is the
 chronological record of a run.
 
 So a system is taken here to be the list of its items, in the order the run produced them:
 
-* `Item.pub w t` is `w ⊩ t`, the parameter `w` naming the published message `t`;
-* `Item.ded x` is `X ⊩ x` — the second-order variable `X` is not named, since regularity
+* `Item.pub w t` is `w ▷ t`, the parameter `w` naming the published message `t`;
+* `Item.ded x` is `X ▷? x` — the second-order variable `X` is not named, since regularity
   makes it determined by `x`, and its arity is not stored either, being the number of `pub`
   items before it;
 * `Item.eq u v` and `Item.neq u v` are `u =ᴱ? v` and `u ≠ᴱ? v`.
@@ -59,9 +59,9 @@ variable {S : Signature} {α : S.Srt → Type} {ι ι' : Type}
 
 /-- One line of an intruder constraint system (Definition 3.12), in chronological order. -/
 inductive Item (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
-  | /-- `wₖ ⊩ t`: the message `t` is published, and named by the parameter `w`. -/
+  | /-- `wₖ ▷ t`: the message `t` is published, and named by the parameter `w`. -/
     pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) : Item S α ι
-  | /-- `X ⊩ x`: the attacker builds `x` out of the messages published so far. -/
+  | /-- `X ▷? x`: the attacker builds `x` out of the messages published so far. -/
     ded {τ : S.Srt} (x : α τ) : Item S α ι
   | /-- `u =ᴱ? v`. -/
     eq {τ : S.Srt} (u v : Val S α ι τ) : Item S α ι

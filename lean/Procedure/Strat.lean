@@ -2862,7 +2862,7 @@ theorem xSatisfiable_of_resolved_derivation [Kinds S] [DecidableEq (Sigma α)] [
 /-! ## Where a solution's recipes are legal
 
 Proposition 4.12 asks a solution's recipes to be legal *at their position in the initial system*: a
-`Recipe Γ'` for every constraint `Γ₀ = Γ' ++ X ⊩ x :: Δ`. What a derivation hands over is the
+`Recipe Γ'` for every constraint `Γ₀ = Γ' ++ X ▷? x :: Δ`. What a derivation hands over is the
 recipes of the system it reached, legal at their position *there* — and for the record of `σ` that
 may by then have replaced the constraint. The two agree because no rule ever publishes a parameter
 in front of a constraint that did not already precede it: a rule replaces a constraint by its record

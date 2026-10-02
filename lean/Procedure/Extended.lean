@@ -7,8 +7,8 @@ import Procedure.Values
 # Extended constraint systems (§4.1.1)
 
 Chapter 4 solves the systems chapter 3 produced, by transforming *extended* constraint systems
-`Σ = Φ; Ψ; 𝒞; 𝒩; σ` (Definition 4.1): environment rules `M ⊩ t` saying the attacker knows `t`
-by the recipe `M`, second-order equations `∀β. M ≐ N`, chapter 3's constraints, terms required to
+`Σ = Φ; Ψ; 𝒞; 𝒩; σ` (Definition 4.1): environment rules `M ▷ t` saying the attacker knows `t`
+by the recipe `M`, second-order equations `∀β. M ⋈ N`, chapter 3's constraints, terms required to
 be `R`-normal, and the substitution collecting the resolved variables.
 
 ## The encoding
@@ -21,12 +21,12 @@ parameters of the **prefix** (`Specification.Recipe`). This file keeps that, and
 type with one constructor per remaining component of Definition 4.1:
 
 * `pub w t` and the rest are chapter 3's items, with `ded X t` generalised: the thesis'
-  constraints are `X ⊩ t` for an arbitrary `t`, and only *pre-resolved* systems have a variable
+  constraints are `X ▷? t` for an arbitrary `t`, and only *pre-resolved* systems have a variable
   on the right — so the second-order variable gets its own name `X`, where chapter 3 could
   identify it with the first-order variable it deduced;
 * `know M t` is a *derived* environment rule (the ones the rules of §4.1.2 add to `Φ`): it
   publishes no parameter, so it does not shift any arity;
-* `eqn Zs M N` is `∀Zs. M ≐ N`, the bound variables taking their arity from the item's position —
+* `eqn Zs M N` is `∀Zs. M ⋈ N`, the bound variables taking their arity from the item's position —
   legitimate because in every rule of §4.1.2 all the fresh variables of one application share one
   arity;
 * `norm t` is `t ∈ 𝒩`;
@@ -116,18 +116,18 @@ theorem exists_fresh_family [∀ τ : S.Srt, Infinite (α τ)] :
 
 /-- One line of an extended constraint system (Definition 4.1), in chronological order. -/
 inductive XItem (S : Signature) (α : S.Srt → Type) (ι : Type) : Type where
-  | /-- `wₖ ⊩ t`: the frame publishes `t` under the parameter `w`. -/
+  | /-- `wₖ ▷ t`: the frame publishes `t` under the parameter `w`. -/
     pub {τ : S.Srt} (w : α τ) (t : Val S α ι τ) : XItem S α ι
-  | /-- `X ⊩ t`: the attacker must build `t`, by a recipe of arity the number of `pub` items
+  | /-- `X ▷? t`: the attacker must build `t`, by a recipe of arity the number of `pub` items
     before this one. -/
     ded {τ : S.Srt} (X : α τ) (t : Val S α ι τ) : XItem S α ι
   | /-- `u =ᴱ? v`. -/
     eq {τ : S.Srt} (u v : Val S α ι τ) : XItem S α ι
   | /-- `u ≠ᴱ? v`. -/
     neq {τ : S.Srt} (u v : Val S α ι τ) : XItem S α ι
-  | /-- `M ⊩ t`: a derived environment rule. It publishes no parameter. -/
+  | /-- `M ▷ t`: a derived environment rule. It publishes no parameter. -/
     know {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : XItem S α ι
-  | /-- `∀Zs. M ≐ N`: an equation between second-order terms, the bound variables having the
+  | /-- `∀Zs. M ⋈ N`: an equation between second-order terms, the bound variables having the
     arity of this item's position. -/
     eqn (Zs : List (Sigma α)) {τ : S.Srt} (M N : Term S α τ) : XItem S α ι
   | /-- `t ∈ 𝒩`: `t` must be `R`-normal. -/
@@ -166,7 +166,7 @@ section Vars
 variable [DecidableEq (Sigma α)]
 
 /-- The first-order variables an item asks a recipe for: the right-hand side of a constraint.
-For chapter 3's items, where a constraint is `X ⊩ x`, this is `csDed`. -/
+For chapter 3's items, where a constraint is `X ▷? x`, this is `csDed`. -/
 def covered : XItem S α ι → Set (Sigma α)
   | .ded _ t => Val.vars t
   | _ => ∅
@@ -454,7 +454,7 @@ end Recipe
 
 /-! ## Deducibility
 
-`M ⊩_{Φ,𝒞} t` of Definition 4.2: a public context over the environment rules of `Φ` and the
+`M ▷_{Φ,𝒞} t` of Definition 4.2: a public context over the environment rules of `Φ` and the
 constraints of `𝒞`. Rather than quantify over contexts, this is the closure of the facts the
 system offers under public symbols, as chapter 3 does for `Deducible`. -/
 
@@ -465,8 +465,8 @@ abbrev XFact (S : Signature) (α : S.Srt → Type) (ι : Type) : Type :=
 section Ded
 
 /-- The fact an *environment rule* offers, under an assignment: the frame offers its parameter,
-a derived rule its recipe. Definition 4.3(i) reads `Xλ ⊩_{Φλ} tλ`, over the rules of `Φ` alone —
-the relation `⊩_{Φ,𝒞}`, which also uses the constraints, is `XItem.factC` below and serves the
+a derived rule its recipe. Definition 4.3(i) reads `Xλ ▷_{Φλ} tλ`, over the rules of `Φ` alone —
+the relation `▷_{Φ,𝒞}`, which also uses the constraints, is `XItem.factC` below and serves the
 side conditions of the rules. -/
 def XItem.fact (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     XItem S α ι → Option (XFact S α ι)
@@ -474,7 +474,7 @@ def XItem.fact (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι 
   | .know (τ := τ) M t => some ⟨τ, M.subst rc, Val.isubst lv t⟩
   | _ => none
 
-/-- The same, with the constraints of `𝒞` as well: `⊩_{Φ,𝒞}`. -/
+/-- The same, with the constraints of `𝒞` as well: `▷_{Φ,𝒞}`. -/
 def XItem.factC (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     XItem S α ι → Option (XFact S α ι)
   | .ded (τ := τ) X t => some ⟨τ, rc τ X, Val.isubst lv t⟩
@@ -511,7 +511,7 @@ theorem xFactsC_mono (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S 
 
 variable [Kinds S]
 
-/-- `M ⊩_F t`: the recipe `M` computes the value `t` out of the facts `F`. -/
+/-- `M ▷_F t`: the recipe `M` computes the value `t` out of the facts `F`. -/
 inductive XDed (F : Set (XFact S α ι)) : ∀ {τ : S.Srt}, Term S α τ → Val S α ι τ → Prop
   | /-- A fact of the system. -/
     fact {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (h : (⟨τ, M, t⟩ : XFact S α ι) ∈ F) :
@@ -717,7 +717,7 @@ section Sol
 variable [Kinds S] [DecidableEq (Sigma α)]
 
 /-- What an item of a system asks of an assignment: Definition 4.3 for `weak = false`, and
-Definition 4.9's weak solutions for `weak = true`, which ask `⊩^E` instead of `⊩`, weaken the
+Definition 4.9's weak solutions for `weak = true`, which ask `▷^E` instead of `▷`, weaken the
 extension of `σ` to `=_E`, and drop the normalisation conditions. `Γ` is the whole system —
 `Φ` and `𝒞` are sets, so a recipe may use any of their facts — and `pre` the prefix before the
 item, which is what fixes the arity of its second-order variable. -/
@@ -753,7 +753,7 @@ def XRunsFrom (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
 
 /-- `θ, λ ⊨ Σ` (Definition 4.3) and `θ, λ ⊨♯ Σ` (Definition 4.9): the pair `(rc, lv)` satisfies
 every item of the system, each read in its own prefix. The remaining condition of Definition 4.3,
-relating `θ` to `λ` on `𝒴` through `≐_Ψ`, comes with the equations. -/
+relating `θ` to `λ` on `𝒴` through `⋈_Ψ`, comes with the equations. -/
 def XSatBy (E R : Rules S α) (weak : Bool) (rc : Subst S α α)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) : Prop :=
   XRunsFrom E R weak rc lv Γ [] Γ
@@ -1476,7 +1476,7 @@ section Rules
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
-/-- `(M ⊩ t) ∈ Φ`: an environment rule of the system, from the frame or derived. -/
+/-- `(M ▷ t) ∈ Φ`: an environment rule of the system, from the frame or derived. -/
 def XRule (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ) : Prop :=
   (∃ w : α τ, M = .var w ∧ XItem.pub w t ∈ Γ) ∨ XItem.know M t ∈ Γ
 
@@ -1645,7 +1645,7 @@ theorem coalesce_sound {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ 
   rw [XRunsFrom_cons] at hrest ⊢
   obtain ⟨-, htail⟩ := hrest
   refine ⟨?_, ?_⟩
-  · -- `X₂ ⊩ t` holds, by the very recipe `X₁` uses
+  · -- `X₂ ▷? t` holds, by the very recipe `X₁` uses
     refine ⟨?_, ?_⟩
     · rw [hX]
       exact xRecipe_mono (by simp) hX₁.1
@@ -1842,14 +1842,14 @@ end Sound
 
 /-! ## The congruence the equations generate
 
-`≐_Ψ` of Definition 4.2: rewriting a second-order term by an equation `∀β. M ≐ N` of `Ψ`, the bound
+`⋈_Ψ` of Definition 4.2: rewriting a second-order term by an equation `∀β. M ⋈ N` of `Ψ`, the bound
 variables instantiated by any well-formed substitution. The thesis defines it through positions;
-here it is the congruence closure, as chapter 2 does for `→_R`. The relation `≐` being read as a
+here it is the congruence closure, as chapter 2 does for `→_R`. The relation `⋈` being read as a
 commutative symbol, the closure is symmetric. -/
 
 section Eqv
 
-/-- `M ≐_Ψ N`. -/
+/-- `M ⋈_Ψ N`. -/
 inductive XEqv (Γ : XSystem S α ι) : ∀ {τ : S.Srt}, Term S α τ → Term S α τ → Prop
   | /-- An instance of an equation of `Ψ`, only its bound variables instantiated. -/
     step {Zs : List (Sigma α)} {τ : S.Srt} {M N : Term S α τ} (h : XItem.eqn Zs M N ∈ Γ)
@@ -2012,7 +2012,7 @@ stratification condition `XSysWF`, which is the point of the encoding. -/
 
 section OfCSystem
 
-/-- Chapter 3's items as extended ones. A constraint `X ⊩ x` keeps chapter 3's reading, where the
+/-- Chapter 3's items as extended ones. A constraint `X ▷? x` keeps chapter 3's reading, where the
 second-order variable is named by the variable it deduces. -/
 def ofItem : Item S α ι → XItem S α ι
   | .pub w t => .pub w t

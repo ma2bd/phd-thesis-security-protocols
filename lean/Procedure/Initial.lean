@@ -14,8 +14,8 @@ Proposition 4.12 are stated for initial systems, Proposition 4.5(2) compares a r
 an initial one, and §4.6 composes the procedure with chapter 3's reduction.
 
 The crux is that the two chapters read a deduction constraint differently. Chapter 3 *defines* the
-value of `x` in `X ⊩ x` as the value of the recipe `θ X` in the frame (`fo`), while Definition 4.3
-*requires* `Xλ ⊩_{Φλ} xλ`. They agree because, over a frame, deducibility is evaluation
+value of `x` in `X ▷? x` as the value of the recipe `θ X` in the frame (`fo`), while Definition 4.3
+*requires* `Xλ ▷_{Φλ} xλ`. They agree because, over a frame, deducibility is evaluation
 (`xDed_xEval`, `xDed_eq_xEval`).
 -/
 
@@ -341,7 +341,7 @@ tel que `θ, λ' ⊨ Σ`"), the strict solution being recovered by evaluating th
 
 section Weak
 
-/-- With no equation there is no congruence to speak of: `≐_Ψ` is equality. -/
+/-- With no equation there is no congruence to speak of: `⋈_Ψ` is equality. -/
 theorem xEqv_eq_of_noEqn {Γ : XSystem S α ι}
     (h : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (M N : Term S α τ), XItem.eqn Zs M N ∉ Γ)
     {τ : S.Srt} {M N : Term S α τ} (hMN : XEqv Γ M N) : M = N := by
@@ -502,10 +502,10 @@ end Weak
 
 The last part of Lemma 4.11 replaces the recipes of a weak solution by any `θ'` the equations
 relate them to, keeping the first-order part. Over an initial system the only conditions that
-mention the recipes are the deduction constraints, and there Lemma 4.3 does the work: `≐_Ψ`-related
+mention the recipes are the deduction constraints, and there Lemma 4.3 does the work: `⋈_Ψ`-related
 recipes evaluate to `=ᴱ`-equal values as soon as the equations are valid in the frame.
 
-The one condition the thesis leaves to its "substitution bien formée" has to be stated here: `≐_Ψ`
+The one condition the thesis leaves to its "substitution bien formée" has to be stated here: `⋈_Ψ`
 does not by itself respect the arity of a recipe, so the legality of `θ'` at each constraint is a
 hypothesis (`hleg`). -/
 

@@ -670,7 +670,7 @@ section Context
 variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
 
 /-- **The `Context` rules preserve the invariant.** Both insert the same two lists — a constraint
-`Yᵢ ⊩ yᵢ` for each variable hole of the decomposition and a normalisation condition for each
+`Yᵢ ▷? yᵢ` for each variable hole of the decomposition and a normalisation condition for each
 matched subterm `lᵢ` — followed by a block that carries neither a constraint nor a record.
 Definition 4.5 asks that each `yᵢ` be a variable of one of the `lᵢ`, and the `lᵢ` are exactly what
 the step normalises: that is why no freshness assumption is needed here. -/
@@ -812,7 +812,7 @@ theorem xNpsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
 /-- **The corollary §4.4 uses.** On a reachable system the replacement of `Narrowing` leaves every
 deduction constraint alone: the term a constraint asks for is either a variable or one of the
 non-pre-resolved ones, hence inside `st(𝒩)`, and the rule asks `t₀` to be in neither. This is the
-thesis' remark that `{t | (X ⊩ t) ∈ 𝒞} ⊆ nps(Σ) ∪ 𝒳 ⊆ st(𝒩) ∪ 𝒳`. -/
+thesis' remark that `{t | (X ▷? t) ∈ 𝒞} ⊆ nps(Σ) ∪ 𝒳 ⊆ st(𝒩) ∪ 𝒳`. -/
 theorem ded_eq_of_narrows [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ₀ : CSystem S α ι}
     {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α} (hder : XTransStar R (ofCSystem Γ₀) Γ)
     (hnorm₀ : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,

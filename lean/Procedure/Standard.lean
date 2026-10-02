@@ -758,7 +758,7 @@ theorem single_of_relate {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ�
 
 variable [Kinds S]
 
-/-- **Corollary 4.25 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ⊩ t₀` of a
+/-- **Corollary 4.25 (`cor:appl_relate`)**: after a `Relate` step on a rule `M₀ ▷ t₀` of a
 pre-resolved system whose rules all have non-variable values, the pre-resolution rules that follow
 leave only *strict* subterms of `t₀`, instantiated, not pre-resolved. The first step is Lemma
 4.15(ii) — the system has exactly one term not pre-resolved, the one `Relate` published, and one

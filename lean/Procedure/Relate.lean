@@ -3,11 +3,11 @@ import Procedure.Coalesce
 /-!
 # §4.4's `Relate`: the equation the step records
 
-`Relate` is the one rule that lowers the measure's **third** component. It picks a rule `M₀ ⊩ t₀` of
-the frame and appends a fresh constraint `X₀ ⊩ t₀`, the equation `X₀ ≐ M₀` and the normalisation
+`Relate` is the one rule that lowers the measure's **third** component. It picks a rule `M₀ ▷ t₀` of
+the frame and appends a fresh constraint `X₀ ▷? t₀`, the equation `X₀ ⋈ M₀` and the normalisation
 condition `t₀ ∈ 𝒩`; what that retires is one of the quadruples the equations owed.
 
-The step is guessed **at** such a quadruple: a rule `M₀ ⊩ t₀` and a derivation `M₂ ⊢ t₂` that
+The step is guessed **at** such a quadruple: a rule `M₀ ▷ t₀` and a derivation `M₂ ⊢ t₂` that
 compute the same value without any small family of the system's equations identifying their recipes.
 The assignment then gives `X₀` the derivation's own recipe, so the equation the step records is
 exactly the one the quadruple was missing — and the quadruple is gone.

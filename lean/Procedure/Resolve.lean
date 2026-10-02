@@ -4,7 +4,7 @@ import Procedure.Diagonal
 /-!
 # §4.4's `Imitate`, `Project` and `Constrain`: the rules a record or a unifier settles
 
-`Imitate` and `Project` replace a constraint `X ⊩ t` by a record `X := M` and apply it — `Imitate`
+`Imitate` and `Project` replace a constraint `X ▷? t` by a record `X := M` and apply it — `Imitate`
 with `M` the public symbol applied to fresh variables, `Project` with `M` an environment rule's
 recipe. What both ask of the assignment is that it read the record as an equation already,
 `θ(X) = Mθ`, which is how the step was guessed: `Procedure/Witness.lean`'s `xDed_ded_cases` splits a

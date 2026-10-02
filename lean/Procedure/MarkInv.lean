@@ -12,10 +12,10 @@ For the rules that invent nothing — `Coalesce`, `Project`, `Constrain`, `Disca
 the one they started from. The others extend it, and in exactly two ways:
 
 * **at the variables they invent**, which are second-order (`updSo`): the constraints
-  `X₁ ⊩ t₁, …, Xₙ ⊩ tₙ` of `Imitate`, the constraint `X₀ ⊩ t₀` of `Relate`, and the `Yᵢ`, `Z_j` the
-  `Context` rules open at their decomposition's variable holes. The thesis' typing discipline says
-  which kind they are: the recipes the steps record — `X ↦ f(X₁,…,Xₙ)`, `X₀ ≐ M₀`, `D[M,Y,Z]` — are
-  recipes over them;
+  `X₁ ▷? t₁, …, Xₙ ▷? tₙ` of `Imitate`, the constraint `X₀ ▷? t₀` of `Relate`, and the `Yᵢ`, `Z_j`
+  the `Context` rules open at their decomposition's variable holes. The thesis' typing discipline
+  says which kind they are: the recipes the steps record — `X ↦ f(X₁,…,Xₙ)`, `X₀ ⋈ M₀`, `D[M,Y,Z]` —
+  are recipes over them;
 * **at the variables of the rewrite rule they use**, which are first-order (`updFo`): `Narrowing`
   puts the rule's right-hand side inside the values and records its arguments as reduced, and the
   `Context` rules put the terms their holes hold into the constraints they insert, the normalisation
@@ -812,8 +812,8 @@ theorem xMarked_narrowing {mk : Marking S α} {Γ Γ'' : XSystem S α ι} {ρ₀
 /-! ## The initial system
 
 A derivation starts at `ofCSystem Γ₀`, and that system is where the fourth kind earns its place:
-`ofItem` writes the thesis' constraint `Xᵏ ⊩ xᵏ` as `XItem.ded x (fun _ => .var x)`, one variable on
-both sides. So the marking of an initial system sends its parameters to `par`, the variables its
+`ofItem` writes the thesis' constraint `Xᵏ ▷? xᵏ` as `XItem.ded x (fun _ => .var x)`, one variable
+on both sides. So the marking of an initial system sends its parameters to `par`, the variables its
 constraints ask for to `both`, and everything else to `fo` — and what makes it a marking is
 well-formedness: every variable a value mentions is one a constraint asks for, and a parameter is
 never one of those.
@@ -1155,7 +1155,7 @@ theorem xMarked_context₁ {mk : Marking S α} {Γ₁ Γ₂ : XSystem S α ι} {
     rw [Decomp.block₁] at hjt
     rcases List.mem_append.mp hjt with hj | hj
     · rcases List.mem_append.mp hj with hj | hj
-      · -- a constraint `Yᵢ ⊩ yᵢ`
+      · -- a constraint `Yᵢ ▷? yᵢ`
         rw [Decomp.constraints] at hj
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
         refine ⟨fun p hp => ?_, by simp [XItem.recipeVars], by simp [XItem.par], fun p hded => ?_,

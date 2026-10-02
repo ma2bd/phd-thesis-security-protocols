@@ -6,7 +6,7 @@ import Procedure.Strat
 
 `Procedure/Fresh.lean` asks a system for `XKindsOk` before it builds §4.1.1's fresh constants: a
 constraint's second-order variable occurs in no value, *unless it is the variable it deduces*, which
-is how chapter 3 writes a constraint (`ofItem` turns `X ⊩ x` into `XItem.ded x (fun _ => .var x)`,
+is how chapter 3 writes a constraint (`ofItem` turns `X ▷? x` into `XItem.ded x (fun _ => .var x)`,
 one variable on both sides — the same encoding choice the marking's fourth kind is about). Without
 that condition the pairing the construction needs is not well defined, so Proposition 4.5(1) in its
 unconditional form (`xSatisfiable_of_resolved'`) could not be applied to a system reached by a

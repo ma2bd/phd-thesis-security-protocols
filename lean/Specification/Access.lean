@@ -9,7 +9,7 @@ of Lemma 3.11: a simple configuration `𝒦` whose only occurrence of the free p
 `bad` is a subprocess `out(bad)` is safe exactly when `𝒦{bad ↦ diff[c₀,c₁]}` has no
 divergence. Its proof rests on a characterisation of the divergent symbolic configurations
 reachable from `𝒥(𝒦{bad ↦ diff[c₀,c₁]})`: by inspection of Table 3.9, in such a configuration
-the only double value is `diff[c₀,c₁]`, which can only sit in a publication `w ⊩ diff[c₀,c₁]`
+the only double value is `diff[c₀,c₁]`, which can only sit in a publication `w ▷ diff[c₀,c₁]`
 of the frame or in an equation `u =ᴱ? diff[c₀,c₁]` of the constraints — `AccShape` below.
 
 This file proves the characterisation for a system of that shape: the two projections fail to
@@ -19,7 +19,7 @@ be S-equivalent exactly when one of them is satisfiable and `diff[c₀,c₁]` do
 encoding of Lemma 3.11 the constant `bad` is an output *channel*, so by the rules (send) and
 (comm) it never reaches the frame — it only ever appears in the equation the channel must
 satisfy. With the thesis' condition no configuration of the encoding would ever diverge. The
-smallest instance is the system `[X ⊩ z, z =ᴱ? diff[c₀,c₁], w ⊩ t]` that `out(bad)` produces:
+smallest instance is the system `[X ▷? z, z =ᴱ? diff[c₀,c₁], w ▷ t]` that `out(bad)` produces:
 its first projection is solved by the recipe `c₀` for `z`, its second projection asks that same
 recipe to be `c₁`, so the two projections do not even have the same solutions, while the frame
 is simple. The characterisation below therefore reads *in the frame or in an equation*.

@@ -9,7 +9,7 @@ of second-order equations `X₁ =? M₁, …, Xₘ =? Mₘ` and a solution of th
 of the right-hand sides has been replaced by a recipe `M`, it builds a solution of the system where
 `X₀` has been replaced by a *more general* recipe `N` — one with `maxpar(Nλ) ≤ maxpar(Mλ)` whose
 images do not hide `Mλ`. The new solution agrees with the old one away from the `Xᵢ`, and at the
-`Xᵢ` it is related to it by the single equation `Mλ ≐ Nλ`.
+`Xᵢ` it is related to it by the single equation `Mλ ⋈ Nλ`.
 
 The construction is the thesis' "par induction sur ≺', il existe un unique λ'", read here as an
 *unfolding*: a system of equations is a substitution read at the variables it constrains, and
@@ -24,10 +24,10 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type}
 
-/-! ## A congruence property of `≐_Ψ`
+/-! ## A congruence property of `⋈_Ψ`
 
 Conclusion (e) of the lemma compares two substitutions through the equations, so it needs the
-congruence `≐_Ψ` is: substitutions related at each variable of a term build related instances of
+congruence `⋈_Ψ` is: substitutions related at each variable of a term build related instances of
 it. This is a general property of `XEqv`, kept here for want of another user. -/
 
 theorem XEqv.subst_congr_of_vars [DecidableEq (Sigma α)] {ι : Type} {Γ : XSystem S α ι}
@@ -572,7 +572,7 @@ theorem mem_subterms_of_pow_subst_ne {U₀ : SoSys S α} {X₀ : Sigma α} {M N 
 variable {ι : Type}
 
 /-- **Conclusion (e)'s first item**: the unfolding moves an image only along the single equation
-`Mλ ≐ Nλ`. The unfolding replaces `X₀` by `N` — one use of the equation — and the other variables
+`Mλ ⋈ Nλ`. The unfolding replaces `X₀` by `N` — one use of the equation — and the other variables
 by images the induction already relates. -/
 theorem xEqv_pow_subst {Γ : XSystem S α ι} {U₀ : SoSys S α} {X₀ : Sigma α} {M N : Term S α X₀.1}
     {lam : Subst S α α} (hsol : (U₀.substRhs (oneSubst X₀.2 M)).Solves lam)
@@ -675,7 +675,7 @@ side being a variable *the system constrains*, and `Mλ` lying outside the image
 variables — the unfolding of the system where `X₀` is replaced by `N`, composed with `λ`, is a
 solution `λ'` of that system. It agrees with `λ` away from the variables the system constrains
 (d), leaves `Mλ` (b) and `Nλ` (c) alone, changes an image only where `Mλ` is inside it, only along
-the equation `Mλ ≐ Nλ` — which by (b) and (c) is the equation `Mλ' ≐ Nλ'` — and never asks for
+the equation `Mλ ⋈ Nλ` — which by (b) and (c) is the equation `Mλ' ⋈ Nλ'` — and never asks for
 more parameters, this last point under the other half of hypothesis (2). Conclusion (a) is about
 domains, which this encoding does not track; in its place comes the last conclusion, that the
 unfolding invents no variable — every variable of a new image is one of the old image or of a new

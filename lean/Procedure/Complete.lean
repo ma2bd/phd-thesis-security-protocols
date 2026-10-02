@@ -29,7 +29,7 @@ every system the derivation reaches, and one is a condition on the initial syste
 * **the separation of the kinds of variable** (finding 53) — no value mentions a variable the
   system introduces. This one is *false* of `ofCSystem Γ₀` as it stands, and for a reason the
   encoding is explicit about (`Procedure/Marking.lean`'s `VKind.both`): chapter 3's constraint
-  `X ⊩ x` is written with one name, `XItem.ded x (fun _ => .var x)`, so `x` is both a variable of
+  `X ▷? x` is written with one name, `XItem.ded x (fun _ => .var x)`, so `x` is both a variable of
   its own constraint's value and the variable that constraint introduces. The thesis' two names
   would give it; recovering it here is the renaming the plan's parameters-and-kinds experiment
   calls for, and it is the one thing between this statement and Proposition 4.30 as the thesis
@@ -48,7 +48,7 @@ section Rename
 
 Chapter 3 writes a constraint with one name: `Item.ded x` asks the attacker to produce the value of
 the first-order variable `x`, and `ofItem` reads it as `XItem.ded x (fun _ => .var x)`, keeping `x`
-on both sides. The thesis writes it with **two**, `Xᵏ ⊩ xᵏ` — a second-order variable and the
+on both sides. The thesis writes it with **two**, `Xᵏ ▷? xᵏ` — a second-order variable and the
 first-order variable it deduces (`Procedure/Marking.lean`'s header says so) — and that is what
 `XPhaseOkBut.sep` needs: no value may mention a variable the system introduces.
 

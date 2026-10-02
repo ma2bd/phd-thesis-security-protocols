@@ -327,7 +327,7 @@ theorem rStar_subst_subset {F : Set (XFact S α ι)} {Ψ : XSystem S α ι}
 
 When a step *does* record equations — `Relate` and the two `Context` rules — the assignment may move
 along them, and the thesis' proof of `lem:rfun` then rests on three facts it does not state. Two of
-them are here. The third, that `≐_{Ψ₂λ}` is contained in `≐_{Ψ₂λ' ∪ Ψ₀λ'}`, is about the bound
+them are here. The third, that `⋈_{Ψ₂λ}` is contained in `⋈_{Ψ₂λ' ∪ Ψ₀λ'}`, is about the bound
 variables of the equations and belongs with the freshness bookkeeping of `SoAvoids`.
 -/
 
@@ -424,10 +424,10 @@ theorem compSo_of_not_mem_binders {Zs : List (Sigma α)} {σ : Subst S α α}
     Term.subst_congr fun q hq => hσ q.1 q.2 fun hc => havoid.2 p.1 p.2 hp q hq hc
   rw [compSo, heq, Term.subst_id]
 
-/-- **`≐_{Ψ₂λ}` is contained in `≐_{Ψ₂λ' ∪ Ψ₀λ'}`** when the two assignments are related by the
+/-- **`⋈_{Ψ₂λ}` is contained in `⋈_{Ψ₂λ' ∪ Ψ₀λ'}`** when the two assignments are related by the
 equations of `Ψ₀` variable by variable, and both avoid the bound variables of `Ψ₂`'s equations. This
 is the step of `lem:rfun`'s second case that the thesis reads off "du fait que pour tout `X`,
-`Xλ' ≐_{Ψ₀λ'} Xλ`". -/
+`Xλ' ⋈_{Ψ₀λ'} Xλ`". -/
 theorem xEqv_of_xEqv_of_vars {Ψ₀ Ψ₂ : XSystem S α ι}
     (hvars : ∀ p : Sigma α, XEqv (xSubstSo rc' Ψ₀) (rc' p.1 p.2) (rc p.1 p.2))
     (havoid : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),
@@ -680,7 +680,7 @@ theorem maxpar_arg_le {Γ : XSystem S α ι} {τ : S.Srt} {f : S.Op} {hf : S.res
 
 /-- **A derivation uses only facts whose recipes its own recipe contains**, so the frame may be
 restricted to the rules of small enough `maxpar` without losing the derivation. This is the step the
-thesis' `Φ₁` refinement rests on — "`X λ' ⊩_{(Φ₁σ')λ'} sλ'`", the rules of arity at most `k₁` being
+thesis' `Φ₁` refinement rests on — "`X λ' ▷_{(Φ₁σ')λ'} sλ'`", the rules of arity at most `k₁` being
 the only ones a constraint of that arity can use (`cor:appl_narrowing`'s third conclusion). -/
 theorem xDed_restrict_maxpar [Kinds S] {Γ : XSystem S α ι} {F : Set (XFact S α ι)} (k : ℕ) :
     ∀ {τ : S.Srt} {P : Term S α τ} {v : Val S α ι τ}, XDed F P v → maxpar Γ P ≤ k →
@@ -1203,10 +1203,10 @@ end RFun
 /-! ## The equations the system already has
 
 `Coalesce` replaces one constraint's recipe by the other's, so the recipe assignment *moves*, and
-the third component's comparison then asks that the two recipes be `≐`-equal over equations the
+the third component's comparison then asks that the two recipes be `⋈`-equal over equations the
 system **already** has. The thesis asks for that by a hypothesis: no quadruple is missing an
 equation at the value the two constraints ask for. This is what that hypothesis gives — two
-derivations of one value have `≐`-equal recipes, by an induction that meets the hypothesis wherever
+derivations of one value have `⋈`-equal recipes, by an induction that meets the hypothesis wherever
 one of the two is a rule of the frame.
 -/
 
@@ -1244,7 +1244,7 @@ section Missing
 variable {S : Signature} {α : S.Srt → Type} {ι : Type} [Kinds S] [DecidableEq (Sigma α)]
   [Nonempty ι] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **Two derivations of one value have `≐`-equal recipes**, and the hypothesis is needed only at
+/-- **Two derivations of one value have `⋈`-equal recipes**, and the hypothesis is needed only at
 the value they derive and the values *below* it: the induction descends into the arguments, and it
 is there, not everywhere, that the quadruples must not be missing an equation. `P` is any property
 of closed values closed under taking an argument — the thesis takes "being a subterm of `t₀`", `t₀`

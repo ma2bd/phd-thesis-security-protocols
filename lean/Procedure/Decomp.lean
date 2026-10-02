@@ -170,7 +170,7 @@ end DsubstH
 
 /-! ## Extending the assignment at the variables some holes hold
 
-The equation a `Context` rule records is `∀Z₁,…,Z_q. M ≐ M'`, and its correctness has to hold
+The equation a `Context` rule records is `∀Z₁,…,Z_q. M ⋈ M'`, and its correctness has to hold
 whatever the solution puts at the `Z_j`. The thesis extends the assignment there ("si
 `λ'' = λ'‖dom(λ') ∪ {Z₁,…,Z_q}`"), and this is that extension. A hole holding a variable *names*
 that variable, so the extension is a lookup rather than a fold, and no distinctness is needed:
@@ -386,16 +386,16 @@ theorem not_mem_subterms_inst (hproper : d.Proper) {σ : Subst S (Hole S α) α}
 /-! ## What a `Context` rule inserts
 
 Both `Context` rules insert the same three kinds of item at the position they choose — the thesis'
-free arity `k`: a constraint `Yᵢ ⊩ yᵢ` for each variable of the `lᵢ`, a normalisation condition for
+free arity `k`: a constraint `Yᵢ ▷? yᵢ` for each variable of the `lᵢ`, a normalisation condition for
 each `lᵢ`, and one equation between the two recipes they build. `Context-1` adds, on top, the rule
-`M' ⊩ r` it derives.
+`M' ▷ r` it derives.
 -/
 
 section Block
 
 variable {ι : Type} (Ys : (q : Sigma (Hole S α)) → α q.1)
 
-/-- The constraints `Y₁ ⊩ y₁, …, Y_p ⊩ y_p`. -/
+/-- The constraints `Y₁ ▷? y₁, …, Y_p ▷? y_p`. -/
 def constraints : XSystem S α ι := d.ys.map fun q => XItem.ded (Ys q) (fun _ => q.2)
 
 /-- The normalisation conditions `l₁, …, lₙ`. -/
@@ -1115,7 +1115,7 @@ end Lemma46
 
 /-! ## The `Context` rules' data, read on the system
 
-The thesis' premise names the rules `M₁ ⊩ t₁, …, Mₘ ⊩ tₘ` and the public context `C₀` over them
+The thesis' premise names the rules `M₁ ▷ t₁, …, Mₘ ▷ tₘ` and the public context `C₀` over them
 separately, and this is that premise on the list: the context is a public *term* whose variables
 stand for the rules — `rcp` gives each one's recipe and `vv` its value — so that the context's two
 readings are `C rcp` (the recipe) and the instance of `C` under the values. What comes out is

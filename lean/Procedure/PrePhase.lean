@@ -337,7 +337,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι]
 
 /-- **The data `Discard` needs, from a rule whose value is a variable.** This is
 `lem:comp_prio`'s property (a) read as a step: if an environment rule asks for a bare variable,
-the stratification invariant (Proposition 4.19) hands over a constraint `X ⊩ x` with `X ⪯ M`, which
+the stratification invariant (Proposition 4.19) hands over a constraint `X ▷? x` with `X ⪯ M`, which
 is exactly what `Discard` reads — so no *saturated* system has such a rule (finding 68).
 
 Where the two readings of the invariant meet is pre-resolvedness: well-formedness puts a constraint

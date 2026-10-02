@@ -13,7 +13,7 @@ X₁ =? C₁[M₁,…,M_m]   …   X_n =? C_n[M₁,…,M_m]
 ```
 where the `Cᵢ` are *public contexts* and the `Mⱼ` are the recipes of the environment rules the
 deduction of each constraint used. That system is what Lemma 4.18 (`Procedure/SoUnif.lean`) asks
-for, and it is nothing but the derivation `λ(Xᵢ) ⊩_{Φλ} sᵢλ` read off as a term: `XDed`'s `app` case
+for, and it is nothing but the derivation `λ(Xᵢ) ▷_{Φλ} sᵢλ` read off as a term: `XDed`'s `app` case
 is the context, its `fact` case the rules.
 
 This file makes that reading precise in the form the three lemmas need — with the uses of **one**
@@ -147,7 +147,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
 
 /-- **A derivation read on the system as written, under the assignment and over the rules alone**:
-`⊩_{Φ,𝒞}` becomes `⊩_{Φλ}`, each use of a constraint replaced by that constraint's own derivation —
+`▷_{Φ,𝒞}` becomes `▷_{Φλ}`, each use of a constraint replaced by that constraint's own derivation —
 which is asked for only at the constraints the recipe names, so that a caller can supply them by an
 induction of its own. -/
 theorem XDed.inst_of_syn_of_cons {V : Set (Sigma α)} (hrc : RcOk rc Γ)
@@ -477,7 +477,7 @@ end Uses
 
 /-! ## A derivation read as the thesis' public context over the rules
 
-`lem:comp_prio`'s third case names "un contexte public `C₀`, des règles `M₁ ⊩ t₁`, …, `Mₘ ⊩ tₘ`"
+`lem:comp_prio`'s third case names "un contexte public `C₀`, des règles `M₁ ▷ t₁`, …, `Mₘ ▷ tₘ`"
 with `X₀λ = C₀[M₁,…,Mₘ]λ` and `x₀λ = C₀[t₁,…,tₘ]λ`. That is this reading: the context is a public
 term whose *variables* stand for the rules — one fresh variable per use — with `rcp` giving each
 one's recipe and `vv` its value, which is the form `Procedure/Decomp.lean`'s

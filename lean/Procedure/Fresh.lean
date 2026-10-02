@@ -12,7 +12,7 @@ Three pieces are needed. The *symbols and variables a system mentions* are finit
 components of a value to be finitely many (`Fintype ι` — chapter 4's systems are single ones). The
 *pairing* is read off the system by a lookup, `xRhsOf`, which is possible without any dependent
 cast because it works on `Sigma α`. And the second- and first-order variables have to be disjoint,
-as §4.1 assumes: `XKindsOk`, which chapter 3's way of writing a constraint (`X ⊩ x` with `X = x`)
+as §4.1 assumes: `XKindsOk`, which chapter 3's way of writing a constraint (`X ▷? x` with `X = x`)
 also satisfies.
 -/
 

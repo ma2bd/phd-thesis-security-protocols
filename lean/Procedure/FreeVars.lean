@@ -57,7 +57,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Subsingleton ι] {E R 
 
 /-- **The thesis' `Normalize-free-variables` lemma**: a variable no constraint asks for, whose value
 is reducible, may be normalised — the system keeps its solution and the measure drops. `hfree` is
-the thesis' `x₀ ∈ var(𝒞) - var(𝒞_⊩)`, read as the condition it really uses, and `hmem` is the
+the thesis' `x₀ ∈ var(𝒞) - var(𝒞_▷)`, read as the condition it really uses, and `hmem` is the
 `var(𝒞)` half, which has to name an item the measure reads for the first component to drop. -/
 theorem comp_norm_free_vars (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hterm : Terminating R)
     {Γ : XSystem S α ι} (hstrat : XStrat Γ) (hnps : XNpsOk Γ) (hres : XPreResolved Γ)

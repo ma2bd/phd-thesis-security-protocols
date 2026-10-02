@@ -3,7 +3,7 @@ import Procedure.Strat
 /-!
 # §4.3.4: how the rules carry deducibility
 
-Lemma 4.21 and Proposition 4.22 follow the two relations `≐_Ψ` and `⊩_{Φ,𝒞}` along a derivation:
+Lemma 4.21 and Proposition 4.22 follow the two relations `⋈_Ψ` and `▷_{Φ,𝒞}` along a derivation:
 what the attacker could compute before a rule, it can still compute after — with the recipes
 substituted, up to an equation the step records, and with the values substituted and possibly
 reduced.
@@ -503,7 +503,7 @@ theorem ded_val_eq (hwf : XSysWF Γ) {τ : S.Srt} {X : α τ} {t u : Val S α ι
   have h := eq_of_bound_eq hwf ht hu (p := ⟨τ, X⟩) rfl rfl
   simpa using h
 
-/-- **The shape of a pre-resolution rule's carrying.** The rule replaces the constraint `X ⊩ v` by
+/-- **The shape of a pre-resolution rule's carrying.** The rule replaces the constraint `X ▷? v` by
 the record `X ↦ M` and substitutes `M` for `X`, keeping every other item up to the substitutions.
 All that is left to check, at the resolved constraint, is that the new system computes `v` by
 `M`. -/
@@ -1012,7 +1012,7 @@ end Global
 /-! ## `Φ^𝒩`: the part of `Φ` the invariant of §4.3.1 controls
 
 `Φ^𝒩` of §4.3.4 collects the environment rules whose value is a subterm of `𝒩` or a closed term in
-`R`-normal form. Lemma 4.21's second line says the rules carry `⊩_{Φ^𝒩,𝒞}` as well — and there the
+`R`-normal form. Lemma 4.21's second line says the rules carry `▷_{Φ^𝒩,𝒞}` as well — and there the
 values are not even reduced, because `Narrowing` reaches neither `Φ^𝒩` (its own side condition: what
 it replaces is a subterm of no normalisation constraint) nor the constraints (Proposition 4.16:
 their values are subterms of `𝒩`). That sharper form is what §4.4 uses, and it is why the second
@@ -1072,7 +1072,7 @@ def xFactsDed (Γ : XSystem S α ι) : Set (XFact S α ι) :=
 def xFactsPhiNorm (R : Rules S α) (Γ : XSystem S α ι) : Set (XFact S α ι) :=
   {F | XRule Γ F.2.1 F.2.2 ∧ XNormBased R Γ F.2.2}
 
-/-- `Φ^𝒩, 𝒞` as a set of facts, so that `⊩_{Φ^𝒩,𝒞}` is `XDed` over it. -/
+/-- `Φ^𝒩, 𝒞` as a set of facts, so that `▷_{Φ^𝒩,𝒞}` is `XDed` over it. -/
 def xFactsNorm (R : Rules S α) (Γ : XSystem S α ι) : Set (XFact S α ι) :=
   xFactsDed Γ ∪ xFactsPhiNorm R Γ
 
@@ -1105,7 +1105,7 @@ theorem XNormBased.mono {τ : S.Srt} {t : Val S α ι τ} (h : XNormBased R Γ t
 
 variable [Kinds S]
 
-/-- So `⊩_{Φ^𝒩,𝒞}` is stronger than `⊩_{Φ,𝒞}`. -/
+/-- So `▷_{Φ^𝒩,𝒞}` is stronger than `▷_{Φ,𝒞}`. -/
 theorem xDed_of_xDedNorm {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
     (h : XDed (xFactsNorm R Γ) M t) : XDed (xFactsSyn Γ) M t :=
   h.mono xFactsNorm_subset
@@ -1706,7 +1706,7 @@ section NormGlobal
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
 
-/-- **Lemma 4.21's second line**: every rule carries `⊩_{Φ^𝒩,𝒞}` as well. -/
+/-- **Lemma 4.21's second line**: every rule carries `▷_{Φ^𝒩,𝒞}` as well. -/
 theorem xCarriesNorm_of_step (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XTrans R Γ Γ') :
     ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧ XCarriesNorm R Γ Γ' ρ μ := by
   cases h with

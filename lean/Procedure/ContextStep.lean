@@ -41,7 +41,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingl
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- **`lem:comp_prio`'s third case at a variable a constraint asks for.** The system has a
-constraint `X₀ ⊩ x₀` whose value still reduces, and no term of the system below it does
+constraint `X₀ ▷? x₀` whose value still reduces, and no term of the system below it does
 (`hmin`, `hsame` are the minimality the dispatch chose it with); then one of the two `Context` rules
 applies, the pair it moves to satisfies the system it produces, and the measure drops. -/
 theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)

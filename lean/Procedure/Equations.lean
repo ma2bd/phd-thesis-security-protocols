@@ -3,14 +3,14 @@ import Procedure.Extended
 /-!
 # The equations and the frame (§4.1.1)
 
-Two lemmas of §4.1.1 on the congruence `≐_Ψ` the equations of a system generate (Definition 4.2)
+Two lemmas of §4.1.1 on the congruence `⋈_Ψ` the equations of a system generate (Definition 4.2)
 and on the interpretation `M[Φλ]` of a recipe in a frame:
 
-* **`lem:subst_equations`** (`XEqv.substSo`): `≐_Ψ` survives a substitution, `M₁ ≐_Ψ M₂` implying
-  `M₁λ ≐_{Ψλ} M₂λ`. This is what the rules that resolve a second-order variable will need of the
+* **`lem:subst_equations`** (`XEqv.substSo`): `⋈_Ψ` survives a substitution, `M₁ ⋈_Ψ M₂` implying
+  `M₁λ ⋈_{Ψλ} M₂λ`. This is what the rules that resolve a second-order variable will need of the
   equations, as `XSatBy_substSo` is what they need of the assignment.
 * **`lem:context_equations`** (`xEval_eqv`): if every equation of `Ψ` is valid in the frame —
-  `M[Φ] =_E N[Φ]` — then `≐_Ψ`-equal recipes evaluate to `=ᴱ`-equal values. This is what turns the
+  `M[Φ] =_E N[Φ]` — then `⋈_Ψ`-equal recipes evaluate to `=ᴱ`-equal values. This is what turns the
   second-order equalities the procedure collects into first-order ones, and it is the heart of the
   soundness invariant of Proposition 4.12.
 
@@ -119,8 +119,8 @@ end Frame
 
 /-! ## Deducibility from a frame is evaluation
 
-Over a *frame* — `pub` items only — the relation `⊩_Φ` is the function `M ↦ M[Φλ]`: this is the
-thesis' remark that "lorsque `Φ` est de la forme `{w₁ ⊩ t₁, …, w_{k₀} ⊩ t_{k₀}}`, on a `M ⊩_Φ t`
+Over a *frame* — `pub` items only — the relation `▷_Φ` is the function `M ↦ M[Φλ]`: this is the
+thesis' remark that "lorsque `Φ` est de la forme `{w₁ ▷ t₁, …, w_{k₀} ▷ t_{k₀}}`, on a `M ▷_Φ t`
 ssi `M[t₁,…,t_{k₀}] = t`". It is what makes the interpretation `[Φ₀λ]` of §4.2 agree with the
 semantics of a constraint, and it is the bridge to chapter 3, whose systems *define* the value of a
 constraint by evaluating its recipe. -/
@@ -259,7 +259,7 @@ end Ded
 
 If every environment rule of a system computes, in a frame, what it says it computes, then so does
 every recipe built out of those rules: the interpretation `M ↦ M[Φ₀λ]` commutes with the public
-contexts `⊩` is closed under. This is what makes the invariant of Proposition 4.12 usable. -/
+contexts `▷` is closed under. This is what makes the invariant of Proposition 4.12 usable. -/
 
 section Ded2
 
@@ -314,7 +314,7 @@ section DedSyn
 
 variable [Kinds S] {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- Syntactic deducibility instantiates: `N ⊩_{Φ,𝒞} t` gives `Nλ ⊩_{Φλ,𝒞λ} tλ`, the assignment
+/-- Syntactic deducibility instantiates: `N ▷_{Φ,𝒞} t` gives `Nλ ▷_{Φλ,𝒞λ} tλ`, the assignment
 leaving the parameters alone. -/
 theorem xDed_subst_of_syn {Γ : XSystem S α ι} (hrc : RcOk rc Γ) : ∀ {τ : S.Srt}
     {N : Term S α τ} {t : Val S α ι τ},
@@ -478,7 +478,7 @@ section Context
 
 variable [DecidableEq (Sigma α)] {E : Rules S α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **`lem:context_equations`**: equations valid in the frame turn `≐_Ψ` into `=ᴱ`. -/
+/-- **`lem:context_equations`**: equations valid in the frame turn `⋈_Ψ` into `=ᴱ`. -/
 theorem xEval_eqv {Γ Δ : XSystem S α ι} (hfresh : ∀ Zs ∈ xBinders Δ, FrameFresh Γ lv Zs)
     (hvalid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), XItem.eqn Zs M N ∈ Δ →
       Val.Eqv E (xEval Γ lv M) (xEval Γ lv N))

@@ -632,7 +632,7 @@ end Main
 
 /-! ## The equations the step's recipes need
 
-The third component of the measure asks that the recipe the step moves be `≐`-equal to the one it
+The third component of the measure asks that the recipe the step moves be `⋈`-equal to the one it
 replaces over equations the system *already* has — nothing in `Coalesce` records one. The thesis
 asks for that by a hypothesis: no quadruple is missing an equation. This section reads it off.
 -/

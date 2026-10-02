@@ -446,7 +446,7 @@ theorem XSatBy.imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
 
 /-! ## Resolving a constraint: Coalesce and Project
 
-Three rules replace a constraint `X ⊩ t` by a record `X := M` and apply it — `Coalesce`, where `M`
+Three rules replace a constraint `X ▷? t` by a record `X := M` and apply it — `Coalesce`, where `M`
 is the other constraint's variable, `Imitate`, where it is the public symbol applied to the fresh
 variables, and `Project`, where it is the environment rule's recipe. What all three ask of the
 assignment is that it already read the record as an equation, `λ(X) = Mλ`, which is how the step was

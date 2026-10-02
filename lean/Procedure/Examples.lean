@@ -10,7 +10,7 @@ of derived rules fixes that arity at `k₀`, the largest one, with the remark th
 intuitivement toutes les autres". It does not, and this file says why in the smallest possible
 terms.
 
-A constraint `X ⊩ t` of arity `k` is read in the *prefix* of the system that stands before it,
+A constraint `X ▷? t` of arity `k` is read in the *prefix* of the system that stands before it,
 which is what the frame has published so far: its recipe may name the first `k` parameters and no
 others. So moving a constraint later in the trace gives the attacker more to work with, and moving
 it earlier gives it less — even though the *facts* it may use are the whole frame's
@@ -220,7 +220,7 @@ def Ys : (i : Fin (sig.arity Op.hash)) → vars (sig.argSort Op.hash i) :=
 /-- The identity substitution: the `Project` step below unifies a term with itself. -/
 def idSubst : Subst sig vars vars := fun _ v => .var v
 
-/-- The initial system: `w₀ ⊩ #(n,n)`, then `X ⊩ #(#(n,n),#(n,n))`. -/
+/-- The initial system: `w₀ ▷ #(n,n)`, then `X ▷? #(#(n,n),#(n,n))`. -/
 def run0 : XSystem sig vars Unit :=
   [.pub Var.w0 (val pubVal), .ded (Var.x 0) (val (hsh pubVal pubVal))]
 
