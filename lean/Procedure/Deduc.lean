@@ -751,16 +751,11 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
   cases h with
   | @narrowing Γ₀ Γn ρ₀ l μ xs hR hl hrvars hunif hnar hμ hsupp hxs hnorm hnd hfresh =>
     refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
-      (fun w u hit => ?_) (fun N u hit => ?_) (fun Y u hit => ?_)⟩
+      (fun N u hit => ?_) (fun Y u hit => ?_)⟩
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       rw [hnarrow.eqn_fwd] at hjt
       exact List.mem_append_left _ (List.mem_map.mpr
         ⟨XItem.eqn Zs N₁ N₂, List.mem_append_left _ hjt, rfl⟩)
-    · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
-      obtain ⟨u', rfl, hrep⟩ := hnarrow.pub_fwd
-      exact ⟨Val.isubst (diag μ) u', List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.pub w u', List.mem_append_left _ hjt, rfl⟩),
-        xReduces_of_synReplaces hR hunif hrep⟩
     · obtain ⟨jt, hjt, hnarrow⟩ := forall₂_narrows_mem' hnar _ hit
       obtain ⟨u', rfl, hrep⟩ := hnarrow.know_fwd
       exact ⟨N, Val.isubst (diag μ) u', .refl _, xDed_of_know (List.mem_append_left _
@@ -782,13 +777,10 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
       · exact Or.inl rfl
       · exact Or.inr (List.mem_append_left _ (List.mem_append_right _ h1))
     refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
-      (fun w u' hit => ?_) (fun N u' hit => ?_) (fun Y u' hit => ?_)⟩
+      (fun N u' hit => ?_) (fun Y u' hit => ?_)⟩
     · rcases hkeep _ hit with hc | hc
       · exact absurd hc (by simp)
       · simpa [XItem.substFo] using hc
-    · rcases hkeep _ hit with hc | hc
-      · exact absurd hc (by simp)
-      · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hc, XReduces.refl R _⟩
     · rcases hkeep _ hit with hc | hc
       · exact absurd hc (by simp)
       · refine ⟨N, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
@@ -799,9 +791,6 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
   | relate X₀ hrule hX₀ =>
     refine ⟨Term.idSubst, Term.idSubst, xCarries_of_facts_id
       (fun Zs τ' N₁ N₂ hit => List.mem_append_left _ hit)
-      (fun w u' hit => ⟨u', List.mem_append_left _ hit, by
-        rw [isubst_diag_id]
-        exact XReduces.refl R _⟩)
       (fun N u' hit => ⟨N, u', .refl _, xDed_of_know (List.mem_append_left _ hit), by
         rw [isubst_diag_id]
         exact XReduces.refl R _⟩)
@@ -824,13 +813,10 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
       · exact Or.inl rfl
       · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
     refine ⟨Term.idSubst, Term.idSubst, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
-      (fun w u' hit => ?_) (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
+      (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
     · rcases hkeep _ hit with hc | hc
       · exact absurd hc (by simp)
       · exact hc
-    · rcases hkeep _ hit with hc | hc
-      · exact absurd hc (by simp)
-      · exact ⟨u', hc, by rw [isubst_diag_id]; exact XReduces.refl R _⟩
     · rcases hkeep _ hit with hc | hc
       · rw [XItem.know.injEq] at hc
         obtain ⟨rfl, hc1, hc2⟩ := hc
@@ -860,9 +846,8 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
       · exact List.mem_append_left _ (List.mem_append_left _ h1)
       · exact List.mem_append_right _ h1
     refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
-      (fun w u' hit => ?_) (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
+      (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
     · simpa [XItem.substFo] using hkeep _ hit
-    · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
     · refine ⟨N₀, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
       simpa [XItem.substFo] using hkeep _ hit
     · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
@@ -877,9 +862,8 @@ theorem xCarries_of_main (h : XMainStep R Γ Γ') :
       · exact List.mem_append_left _ (List.mem_append_left _ h1)
       · exact List.mem_append_right _ h1
     refine ⟨Term.idSubst, μ, xCarries_of_facts_id (fun Zs τ' N₁ N₂ hit => ?_)
-      (fun w u' hit => ?_) (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
+      (fun N₀ u' hit => ?_) (fun Y u' hit => ?_)⟩
     · simpa [XItem.substFo] using hkeep _ hit
-    · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
     · refine ⟨N₀, Val.isubst (diag μ) u', .refl _, xDed_of_know ?_, XReduces.refl R _⟩
       simpa [XItem.substFo] using hkeep _ hit
     · exact ⟨Val.isubst (diag μ) u', by simpa [XItem.substFo] using hkeep _ hit, XReduces.refl R _⟩
@@ -1015,10 +999,8 @@ def xFactsNorm (R : Rules S α) (Γ : XSystem S α ι) : Set (XFact S α ι) :=
 /-- A fact of `Φ^𝒩, 𝒞` is a fact of `Φ, 𝒞`. -/
 theorem xFactsNorm_subset : xFactsNorm R Γ ⊆ xFactsSyn Γ := by
   rintro F (⟨X, hM, hit⟩ | ⟨hrule, -⟩)
-  · refine mem_xFactsSyn_iff.mpr (Or.inr (Or.inr ⟨X, hM, hit⟩))
-  · rcases hrule with ⟨w, hM, hit⟩ | hit
-    · exact mem_xFactsSyn_iff.mpr (Or.inl ⟨w, hM, hit⟩)
-    · exact mem_xFactsSyn_iff.mpr (Or.inr (Or.inl hit))
+  · exact mem_xFactsSyn_iff.mpr (Or.inr ⟨X, hM, hit⟩)
+  · exact mem_xFactsSyn_iff.mpr (Or.inl hrule)
 
 /-- **What keeps a value inside `Φ^𝒩`**: the normalisation constraints only grow, up to the
 substitution the rule applies — and a closed value in normal form is untouched by it. -/
