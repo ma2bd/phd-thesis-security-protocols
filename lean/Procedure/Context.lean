@@ -1906,16 +1906,15 @@ Read through `not_mem_subterms_and_subset_of_isProperSubterm` this is both of Le
 comparisons. The context is any public one over the holes, which covers `Context-1`'s reading of the
 decomposition and `Context-2`'s reading of the right-hand side alike. -/
 theorem isProperSubterm_rc_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
-    {rr : Subst S (Hole S α) α} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rr : Subst S (Hole S α) α}
     {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
     {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {rcp rc' : Subst S α α}
-    {cf : (q : Sigma (Hole S α)) → Term S α q.1} {τ : S.Srt} {D : Term S (Hole S α) τ}
+    {τ : S.Srt} {D : Term S (Hole S α) τ}
     (hDpars : ∀ q : Sigma (Hole S α), HoleIn q D → q ∈ d.pars)
     (hls : ∀ q ∈ d.ls, ∃ w : α q.1,
       (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧ rr q.1 q.2 = rcp q.1 w)
-    (hyz : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rr q.1 q.2).varFinset, p = (⟨q.1, Ys q⟩ : Sigma α))
-    (hys : ∀ q ∈ d.ys ++ d.zs, rc' q.1 (Ys q) = ((cf q).subst rcp).subst rc')
-    (hcf : ∀ q ∈ d.ys ++ d.zs, IsProperSubterm (cf q) (Term.app f hf Cs)) :
+    (hyz : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rr q.1 q.2).varFinset,
+      IsProperSubterm (rc' p.1 p.2) (((Term.app f hf Cs).subst rcp).subst rc')) :
     ∀ p ∈ (D.subst rr).varFinset,
       IsProperSubterm (rc' p.1 p.2) (((Term.app f hf Cs).subst rcp).subst rc') := by
   intro p hp
@@ -1932,13 +1931,10 @@ theorem isProperSubterm_rc_ctx {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp
         (isProperSubterm_var_of_mem_varFinset (p := (⟨q.1, w⟩ : Sigma α)) hw).subst rcp
       rw [Term.subst_var] at h1
       exact h1.subst rc'
-    · -- a variable hole: the step's recipe there is a proper sub-context of the replaced one
-      obtain rfl := hyz q (List.mem_append_left _ h) p hpq
-      rw [hys q (List.mem_append_left _ h)]
-      exact ((hcf q (List.mem_append_left _ h)).subst rcp).subst rc'
-  · obtain rfl := hyz q (List.mem_append_right _ h) p hpq
-    rw [hys q (List.mem_append_right _ h)]
-    exact ((hcf q (List.mem_append_right _ h)).subst rcp).subst rc'
+    · -- a variable hole: what the step offers there is a proper sub-context of the replaced one,
+      -- whether it names it by a fresh variable or carries it outright (finding 80)
+      exact hyz q (List.mem_append_left _ h) p hpq
+  · exact hyz q (List.mem_append_right _ h) p hpq
 
 /-- **What `Context-1` offers at the hole derives the reduct from the facts the step leaves.** The
 offered recipe is the recipe of the rule the step adds and the reduct is that rule's own right-hand

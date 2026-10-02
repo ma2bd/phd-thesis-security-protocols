@@ -187,14 +187,15 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     fun q hq hc => hYnew q hq (Or.inl hc)
   -- the recipes the step gives them: those contexts, over the rules' own recipes
   obtain ⟨rc₁, hrc₁, hrc₁off, hrc₁Y⟩ :=
-    exists_rc_fam hrc (n := {q : Sigma (Hole S α) // q ∈ d.ys ++ d.zs})
+    exists_rc_fam hrc (n := {q : Sigma (Hole S α) // q ∈ d.ys})
       (fun k => k.1.1) (fun k => Ys k.1) (fun k => ((cf k.1).subst rcp).subst rc)
-      (fun k k' h => Subtype.ext (hYinj k.1 k.2 k'.1 k'.2 h))
-      (fun k hc => hYΓ k.1 k.2
+      (fun k k' h => Subtype.ext (hYinj k.1 (List.mem_append_left _ k.2) k'.1
+        (List.mem_append_left _ k'.2) h))
+      (fun k hc => hYΓ k.1 (List.mem_append_left _ k.2)
         (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xPars_subset_xBound _ hc))))
   have hrc₁Γ : ∀ p ∈ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
       rc₁ p.1 p.2 = rc p.1 p.2 :=
-    fun p hp => hrc₁off p fun k hc => hYΓ k.1 k.2 (hc ▸ hp)
+    fun p hp => hrc₁off p fun k hc => hYΓ k.1 (List.mem_append_left _ k.2) (hc ▸ hp)
   -- the extension is invisible to the old system
   have hdedΓ : ∀ p ∈ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
       p ∈ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
@@ -281,14 +282,14 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     rcases List.mem_append.mp hq with h | h
     · exact List.mem_append_left _ (List.mem_append_right _ h)
     · exact List.mem_append_right _ h
-  have hYrc₁ : ∀ q ∈ d.ys ++ d.zs, rc₁ q.1 (Ys q) = ((cf q).subst rcp).subst rc₁ := by
+  have hYrc₁ : ∀ q ∈ d.ys, rc₁ q.1 (Ys q) = ((cf q).subst rcp).subst rc₁ := by
     intro q hq
     rw [hrc₁Y ⟨q, hq⟩]
     refine Term.subst_congr fun z hz => ?_
     rw [Term.varFinset_subst, Finset.mem_biUnion] at hz
     obtain ⟨p, hp, hz⟩ := hz
-    exact (hrc₁Γ z (hrecvars p (hvarsC p ((hcf q (d.holeIn_of_mem_pars (hyzp q hq))).2.1
-      (Finset.mem_coe.mpr hp))) z hz)).symm
+    exact (hrc₁Γ z (hrecvars p (hvarsC p ((hcf q (d.holeIn_of_mem_pars
+      (hyzp q (List.mem_append_left _ hq)))).2.1 (Finset.mem_coe.mpr hp))) z hz)).symm
   have hsubl : ∀ i : ι, c.subVal i = l.subst σ := by
     intro i
     have h1 : c.subVal i
@@ -341,16 +342,19 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
   have hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset,
       p ∉ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
     fun q hq p hp => hlfresh p (Finset.mem_coe.mp (hholevars q hq (Finset.mem_coe.mpr hp)))
+  -- a hole's own public sub-context, read over the rules' recipes, is a recipe legal where the
+  -- designated constraint stands
+  have hcfopen : ∀ q ∈ d.pars, XRecipeOpen Γ₁ ((cf q).subst rcp) := fun q hq =>
+    recipeIn_subst (hcf q (d.holeIn_of_mem_pars hq)).1 fun p hp =>
+      (hlegvv p (hvarsC p ((hcf q (d.holeIn_of_mem_pars hq)).2.1 hp))).1
   -- what the fresh variables' recipes are, and where a hole's recipe names the system's variables
-  have hYrecipe : ∀ q ∈ d.ys ++ d.zs,
+  have hYrecipe : ∀ q ∈ d.ys,
       XRecipe (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         (rc₁ q.1 (Ys q)) := by
     intro q hq
     rw [hrc₁Y ⟨q, hq⟩]
-    refine xRecipe_subst hrc hsat (recipeIn_subst
-      (hcf q (d.holeIn_of_mem_pars (hyzp q hq))).1 fun p hp => ?_)
-    exact RecipeIn.mono hmonoΓ₁
-      (hlegvv p (hvarsC p ((hcf q (d.holeIn_of_mem_pars (hyzp q hq))).2.1 hp))).1
+    exact xRecipe_subst hrc hsat
+      (RecipeIn.mono hmonoΓ₁ (hcfopen q (hyzp q (List.mem_append_left _ hq))))
   have hdisp : ∀ p ∈ xPars (Γ₁
       ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ∪ xDed (Γ₁ ++ (XItem.ded X₀
       (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂),
@@ -369,7 +373,10 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
   have hNvarsOf : ∀ {τ : S.Srt} (D : Term S (Hole S α) τ) (rr : Subst S (Hole S α) α),
       (∀ q : Sigma (Hole S α), HoleIn q D → q ∈ d.pars) →
       (∀ q ∈ d.ls, rr q.1 q.2 = rp q.1 q.2) →
-      (∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rr q.1 q.2).varFinset, p = (⟨q.1, Ys q⟩ : Sigma α)) →
+      (∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rr q.1 q.2).varFinset,
+        p ∈ xDed (Γ₁
+            ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ∨ RecipeIn (xPars (Γ₁ ++
+            (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)) (rc₁ p.1 p.2)) →
       ∀ p ∈ (D.subst rr).varFinset,
         p ∈ xDed (Γ₁
             ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) ∨ RecipeIn (xPars (Γ₁ ++
@@ -380,24 +387,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     · rcases List.mem_append.mp h with h | h
       · rw [hlseq q h] at hpq
         exact hdisp p (hmonoΓ₁ ((hlegls q h).2 (Finset.mem_coe.mpr hpq)))
-      · obtain rfl := hyzeq q (List.mem_append_left _ h) p hpq
-        exact Or.inr (hYrecipe q (List.mem_append_left _ h))
-    · obtain rfl := hyzeq q (List.mem_append_right _ h) p hpq
-      exact Or.inr (hYrecipe q (List.mem_append_right _ h))
-  have hrppub : ∀ q ∈ d.pars, PubTerm (rp q.1 q.2) := by
-    intro q hq
-    rcases List.mem_append.mp (hpars' q hq) with h | h
-    · rcases List.mem_append.mp h with h | h
-      · exact (hlegls q h).1
-      · rw [hYfresh q (List.mem_append_left _ h)]
-        exact pubTerm_var _
-    · rw [hYfresh q (List.mem_append_right _ h)]
-      exact pubTerm_var _
-  have hrp : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rp q.1 q.2).varFinset,
-      p = (⟨q.1, Ys q⟩ : Sigma α) := by
-    intro q hq p hp
-    rw [hYfresh q hq, Term.varFinset_var, Finset.mem_singleton] at hp
-    exact hp
+      · exact hyzeq q (List.mem_append_left _ h) p hpq
+    · exact hyzeq q (List.mem_append_right _ h) p hpq
   have hrp' : ∀ q ∈ d.ys ++ d.zs, ∀ p ∈ (rp' q.1 q.2).varFinset,
       p = (⟨q.1, Ys q⟩ : Sigma α) := by
     intro q hq p hp
@@ -407,12 +398,12 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       exact hp
     · rw [(hzpub q h).2] at hp
       exact absurd hp (Finset.notMem_empty p)
-  have hYnotin : ∀ q ∈ d.ys ++ d.zs,
+  have hYnotin : ∀ q ∈ d.ys,
       (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ q.1 (Ys q)).subterms := by
     intro q hq
     rw [hcsub, hYrc₁ q hq]
     exact not_mem_subterms_of_isProperSubterm
-      (((hcfproper q (hyzp q hq)).subst rcp).subst rc₁)
+      (((hcfproper q (hyzp q (List.mem_append_left _ hq))).subst rcp).subst rc₁)
   have hcfnotin : ∀ q ∈ d.pars, ∀ z ∈ ((cf q).subst rcp).varFinset,
       (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ z.1 z.2).subterms := by
     intro q hq z hz
@@ -455,17 +446,6 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     rw [hPls q hq, hcfw, Term.subst_var]
   -- so every hole's recipe, read through an assignment that resolves the fresh variables the way
   -- the step chose, is that hole's own context over the rules' recipes
-  have hrpcf : ∀ (rc'' : Subst S α α),
-      (∀ q' ∈ d.ys ++ d.zs, rc'' q'.1 (Ys q') = ((cf q').subst rcp).subst rc'') →
-      ∀ q ∈ d.pars, (rp q.1 q.2).subst rc'' = ((cf q).subst rcp).subst rc'' := by
-    intro rc'' hY q hq
-    rcases List.mem_append.mp (hpars' q hq) with h | h
-    · rcases List.mem_append.mp h with h | h
-      · rw [hPls q h]
-      · rw [hYfresh q (List.mem_append_left _ h), Term.subst_var]
-        exact hY q (List.mem_append_left _ h)
-    · rw [hYfresh q (List.mem_append_right _ h), Term.subst_var]
-      exact hY q (List.mem_append_right _ h)
   -- what the rewrite rule's right-hand side is: a context over the holes, or inside one of them
   rcases decomp_rule_cases hsubp hR d with hctx2 | hrsub
   · -- `Context-2`: the reduct is a public context over the same holes, so no rule is learnt
@@ -491,21 +471,38 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         (Γ₂ := (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) (rcp := rp) (ctx' := ctx')
       (Ys := Ys) d hstrat
     have hΓext := solSo_not_mem_context₂ (ctx' := ctx') d hctx'vars hYfresh hlegls hYΓ hwf hsig
-    -- the recipe the step offers: the reduct's own context over the holes
-    have hNpub : PubTerm (ctx'.subst rp) :=
+    -- **The recipe the step offers**: the reduct's own context, each hole carrying its own public
+    -- sub-context over the rules' recipes rather than the fresh second-order variable the block
+    -- names it by. This is the thesis' `C''` (`procedure.tex:5195`), and the point of reading it
+    -- this way is that it mentions no variable the equation the step records **binds**, so the
+    -- assignment never has to be extended at one — which is what the invariant's `avoids` asks
+    -- (finding 80). At a hole holding one of the matched terms the two readings agree already
+    -- (`hPls`), the public part there being a bare parameter.
+    obtain ⟨rpc, hrpc⟩ : ∃ rr : Subst S (Hole S α) α,
+        ∀ q : Sigma (Hole S α), rr q.1 q.2 = (cf q).subst rcp :=
+      ⟨fun υ m => (cf ⟨υ, m⟩).subst rcp, fun _ => rfl⟩
+    have hrpcls : ∀ q ∈ d.ls, rpc q.1 q.2 = rp q.1 q.2 :=
+      fun q hq => (hrpc q).trans (hPls q hq).symm
+    have hNpub : PubTerm (ctx'.subst rpc) :=
       (recipeIn_subst_holes (V := Set.univ) hctx'pub (allHoles_iff.mpr fun q hq =>
-        ⟨hrppub q (hctx'vars q hq), fun p _ => Set.mem_univ p⟩)).1
-    have hNvars := hNvarsOf ctx' rp hctx'vars (fun _ _ => rfl) hrp
+        ⟨by rw [hrpc]; exact (hcfopen q (hctx'vars q hq)).1, fun p _ => Set.mem_univ p⟩)).1
+    have hNvars := hNvarsOf ctx' rpc hctx'vars hrpcls (fun q hq p hp => by
+      rw [hrpc] at hp
+      exact hdisp p (hmonoΓ₁ ((hcfopen q (hyzp q hq)).2 (Finset.mem_coe.mpr hp))))
     have hcmp := not_mem_subterms_and_subset_of_isProperSubterm
-      (isProperSubterm_rc_ctx (rr := rp) (rc' := rc₁) (cf := cf) (D := ctx') d hctx'vars hPlsw
-        hrp hYrc₁ (fun q hq => hcfproper q (hyzp q hq)))
-    have hMN : ∀ p ∈ (ctx'.subst rp).varFinset,
+      (isProperSubterm_rc_ctx (rr := rpc) (rc' := rc₁) (D := ctx') d hctx'vars
+        (fun q hq => by rw [hrpcls q hq]; exact hPlsw q hq)
+        (fun q hq p hp => by
+          rw [hrpc] at hp
+          exact isProperSubterm_rc_of_hole
+            (hcf q (d.holeIn_of_mem_pars (hyzp q hq))).2.1 hp))
+    have hMN : ∀ p ∈ (ctx'.subst rpc).varFinset,
         (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ p.1 p.2).subterms := by
       intro p hp
       rw [hcsub]
       exact hcmp.1 p hp
     have hmaxN : ∀ {ι' : Type} {Δ : XSystem S α ι'},
-        maxpar Δ ((ctx'.subst rp).subst rc₁) ≤ maxpar Δ (c.sub.subst rc₁) := by
+        maxpar Δ ((ctx'.subst rpc).subst rc₁) ≤ maxpar Δ (c.sub.subst rc₁) := by
       intro ι' Δ
       rw [hcsub, maxpar, maxpar]
       exact Finset.sup_mono hcmp.2
@@ -517,17 +514,13 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
             rc'' p.1 p.2 = rc₁ p.1 p.2) →
         XDed (xFacts rc'' lv'' (Γ₁ ++ d.block₂ Ys rp ctx'
             ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂))
-          ((ctx'.subst rp).subst rc'')
+          ((ctx'.subst rpc).subst rc'')
           (Val.isubst lv'' (dsubstH (fun q => dsubst vv (cf q)) ctx')) := by
-      intro rc'' lv'' hrc'' hag
-      have hY : ∀ q ∈ d.ys ++ d.zs, rc'' q.1 (Ys q) = ((cf q).subst rcp).subst rc'' := by
-        intro q hq
-        rw [hag (⟨q.1, Ys q⟩ : Sigma α) (hYnotin q hq), hYrc₁ q hq]
-        exact Term.subst_congr fun z hz => (hag z (hcfnotin q (hyzp q hq) z hz)).symm
+      intro rc'' lv'' hrc'' _
       rw [Term.subst_subst, isubst_dsubstH]
       refine xDed_subst_holes_of_pub hctx'pub (allHoles_iff.mpr fun q hq => ?_)
       have hqp := hctx'vars q hq
-      rw [hrpcf rc'' hY q hqp]
+      rw [hrpc q]
       refine xDed_pub_ctx_of_xRules (hcf q (d.holeIn_of_mem_pars hqp)).1 (fun p hp => ?_) rc''
         lv'' (RcOk.mono hparsf hrc'')
       rcases hrules p (hvarsC p ((hcf q (d.holeIn_of_mem_pars hqp)).2.1 hp)) with
@@ -565,7 +558,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       hmoved⟩ :=
       exists_xSatBy_context (Γf := Γ₁ ++ d.block₂ Ys rp ctx'
           ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
-        (N := ctx'.subst rp) (uv := dsubstH (fun q => dsubst vv (cf q)) ctx')
+        (N := ctx'.subst rpc) (uv := dsubstH (fun q => dsubst vv (cf q)) ctx')
         (pat := l) (tgt := r)
         (lv₁ := updSubst lv₁ hh c.subVal)
         c hwf hstrat hres hrc₁ htot hlevel₁ hΓsub hlegf hparsf hstratf hΓext hsat₁ hRE
@@ -664,7 +657,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       hrcsame (⟨q.1, Ys q⟩ : Sigma α)
         (fun M hM => hYΓ q (List.mem_append_left _ hq)
           (mem_xVars_of_mem_xIntro (Set.mem_biUnion hM (by simp))))
-        (hYnotin q (List.mem_append_left _ hq))
+        (hYnotin q hq)
     have hrun₁ : XRunsFrom E R false rc₂ lv' (Γ₁ ++ d.block₂ Ys rp ctx'
         ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) [] Γ₁ :=
       (XRunsFrom_append _ _ _ _).mp hrun' |>.1
@@ -679,7 +672,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       have hopen : XRecipeOpen Γ₁ ((cf q).subst rcp) :=
         recipeIn_subst hcfq.1 fun p hp => (hlegvv p (hvarsC p (hcfq.2.1 hp))).1
       have hrcY : rc₂ q.1 (Ys q) = ((cf q).subst rcp).subst rc₂ := by
-        rw [hrc₂Y q hq, hYrc₁ q (List.mem_append_left _ hq)]
+        rw [hrc₂Y q hq, hYrc₁ q hq]
         exact Term.subst_congr fun z hz => (hrcfix q hq z hz).symm
       have hyl : (⟨q.1, y⟩ : Sigma α) ∈ l.varFinset :=
         Finset.mem_coe.mp (hholevars q hqp (Finset.mem_coe.mpr (by
@@ -831,16 +824,26 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
           fun p _ => Set.mem_univ p⟩)
         (fun q hq => ⟨(hzpub q hq).1, fun p _ => Set.mem_univ p⟩)).1
     have hNvars := hNvarsOf d.ctx rp' (fun q hq => d.mem_pars_of_holeIn hq)
-      (fun q hq => hsameH q (List.mem_append_left _ hq)) hrp'
+      (fun q hq => hsameH q (List.mem_append_left _ hq)) (fun q hq p hp => by
+        rcases List.mem_append.mp hq with h | h
+        · obtain rfl := hrp' q hq p hp
+          exact Or.inr (hYrecipe q h)
+        · rw [(hzpub q h).2] at hp
+          exact absurd hp (Finset.notMem_empty p))
     have hPls' : ∀ q ∈ d.ls, ∃ w : α q.1,
         (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f rfl Cs).varFinset ∧ rp' q.1 q.2 = rcp q.1 w := by
       intro q hq
       obtain ⟨w, hw, hrp⟩ := hPlsw q hq
       exact ⟨w, hw, by rw [hsameH q (List.mem_append_left _ hq), hrp]⟩
     have hcmp := not_mem_subterms_and_subset_of_isProperSubterm
-      (isProperSubterm_rc_ctx (rr := rp') (rc' := rc₁) (cf := cf) (D := d.ctx) d
-        (fun q hq => d.mem_pars_of_holeIn hq) hPls' hrp' hYrc₁
-        (fun q hq => hcfproper q (hyzp q hq)))
+      (isProperSubterm_rc_ctx (rr := rp') (rc' := rc₁) (D := d.ctx) d
+        (fun q hq => d.mem_pars_of_holeIn hq) hPls' (fun q hq p hp => by
+          rcases List.mem_append.mp hq with h | h
+          · obtain rfl := hrp' q hq p hp
+            rw [hYrc₁ q h]
+            exact ((hcfproper q (hyzp q hq)).subst rcp).subst rc₁
+          · rw [(hzpub q h).2] at hp
+            exact absurd hp (Finset.notMem_empty p)))
     have hMN : ∀ p ∈ (d.ctx.subst rp').varFinset,
         (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ p.1 p.2).subterms := by
       intro p hp
@@ -994,7 +997,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       exact hrcsame (⟨q.1, Ys q⟩ : Sigma α)
         (fun M hM => hYΓ q (List.mem_append_left _ hq)
           (mem_xVars_of_mem_xIntro (Set.mem_biUnion hM (by simp))))
-        (hYnotin q (List.mem_append_left _ hq))
+        (hYnotin q hq)
     -- the prefix the block is inserted at runs under the moved assignment
     have hrun₁ : XRunsFrom E R false rc₂ lv' (Γ₁ ++ d.block₁ Ys rp rp' r ++
         (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) [] Γ₁ :=
@@ -1013,7 +1016,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       have hopen : XRecipeOpen Γ₁ ((cf q).subst rcp) :=
         recipeIn_subst hcfq.1 fun p hp => (hlegvv p (hvarsC p (hcfq.2.1 hp))).1
       have hrcY : rc₂ q.1 (Ys q) = ((cf q).subst rcp).subst rc₂ := by
-        rw [hrc₂Y q hq, hYrc₁ q (List.mem_append_left _ hq)]
+        rw [hrc₂Y q hq, hYrc₁ q hq]
         exact Term.subst_congr fun z hz => (hrcfix q hq z hz).symm
       have hyl : (⟨q.1, y⟩ : Sigma α) ∈ l.varFinset :=
         Finset.mem_coe.mp (hholevars q hqp (Finset.mem_coe.mpr (by
