@@ -1268,9 +1268,7 @@ theorem XPhaseOkBut.relate {Γ : XSystem S α ι} {rc rc' : Subst S α α} {τ :
   have hwf' := h.wf.relate hrule fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)
   -- the value the step publishes is the rule's own, so it adds no first-order variable
   have hvalt₀ : Val.vars t₀ ⊆ xValVars Γ := by
-    rcases hrule with ⟨w, rfl, hmem⟩ | hmem
-    · exact fun q hq => Set.mem_biUnion hmem hq
-    · exact fun q hq => Set.mem_biUnion hmem hq
+    exact fun q hq => Set.mem_biUnion hrule hq
   have hval : ∀ jt ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
       XItem.valVars jt ⊆ xValVars Γ := by
     intro jt hjt
@@ -1767,7 +1765,7 @@ theorem exists_prio_step_discard (i₀ : ι) {Γ Γ₁ Γ₂ : XSystem S α ι} 
   -- and the constraint is the fact the step reads
   have hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) (Term.var X : Term S α τ₀)
       (fun _ => Term.var x₀ : Val S α ι τ₀) :=
-    .fact (mem_xFactsSyn_iff.mpr (Or.inr (Or.inr ⟨X, rfl, List.mem_append_left _ hX⟩)))
+    .fact (mem_xFactsSyn_iff.mpr (Or.inr ⟨X, rfl, List.mem_append_left _ hX⟩))
   obtain ⟨-, rc', hrc', hsat', hle, hr, hmaxpar, havoid', htr⟩ :=
     comp_discard (X₀ := X₀) hinv.wf hinv.strat hrc hX₀ hN hprec hM₀ hded hinv.avoids
       (rFinite_all i₀ _ rc lv) (fun rc'' => rFinite_all i₀ _ rc'' lv) hsat

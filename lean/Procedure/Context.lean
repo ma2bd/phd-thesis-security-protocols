@@ -319,7 +319,7 @@ theorem XItemOk.reduces {it : XItem S α ι} (hRE : ∀ p ∈ R, Conv E p.lhs p.
       Val.Eqv E (Val.isubst lv t) (Val.isubst lv' t) :=
     fun t hsub i => conv_of_reflTransGen_sound hRE (hredt t (hvals t hsub) i)
   cases it with
-  | pub w t => exact trivial
+  | pub w => exact trivial
   | know M t => exact trivial
   | eqn Zs M N => exact trivial
   | @ded υ X t =>
@@ -953,15 +953,9 @@ theorem rStar_eq_empty_block_of_move {Γ₁ Γ₂ Θ : XSystem S α ι} {τ₀ :
       exact absurd (hdl hpd) (by omega)
   · -- the frame's recipes name the system's own variables, none of them resolved
     intro q hq p hp
-    rcases xRule_of_mem_xFactsStrat hq.1 with ⟨w, hw, hit'⟩ | hit'
-    · rw [hw, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp
-      have hpar : p ∈ xPars (Γ₁ ++ Γ₂) := by
-        rw [hp]
-        exact List.mem_map.mpr ⟨_, hit', rfl⟩
-      exact ⟨mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
-        (xPars_subset_xBound _ hpar)), fun M => not_solSo_of_mem_xPars hwf hpar⟩
-    · exact ⟨mem_xVars_of_mem_recipeVars hit' hp, fun M =>
-        not_solSo_of_mem_recipeVars hwf hit' hp⟩
+    have hit' := xRule_of_mem_xFactsStrat hq.1
+    exact ⟨mem_xVars_of_mem_recipeVars hit' hp, fun M =>
+      not_solSo_of_mem_recipeVars hwf hit' hp⟩
   · -- and so do the equations the phase carries
     intro Zs υ' A B hmem
     exact ⟨fun p hp => ⟨mem_xVars_of_mem_recipeVars (hΨΓ _ hmem) (Or.inl hp),
@@ -1347,9 +1341,7 @@ theorem exists_ctxHole [Nonempty ι] {Γ : XSystem S α ι} {τ₀ : S.Srt} {X�
     · exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hc))
   have hvalvars : ∀ p ∈ C.varFinset, ∀ q ∈ Val.vars (vv p.1 p.2), q ∈ xVars Γ := by
     intro p hp q hq
-    rcases hrules p hp with ⟨w, -, hit⟩ | hit
-    · exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit hq)
-    · exact mem_xVars_of_mem_xValVars (Set.mem_biUnion hit hq)
+    exact mem_xVars_of_mem_xValVars (Set.mem_biUnion (hrules p hp) hq)
   -- the recipe side, with the hole filled again
   have hkeyR : (D.subst (updT rcp W (Term.var W))).subst
       (oneSubst W ((Term.app f rfl Cs).subst rcp)) = C.subst rcp := by
@@ -1457,11 +1449,8 @@ theorem exists_ctxHole [Nonempty ι] {Γ : XSystem S α ι} {τ₀ : S.Srt} {X�
             (⟨q.1, (q.2.1).subst rc⟩ : (υ : S.Srt) × Term S α υ) ∈ (rc τ₀ X₀).subterms := by
         intro x hx
         refine ⟨⟨p.1, rcp p.1 p.2, vv p.1 p.2⟩, ?_, hx, ?_⟩
-        · rcases hrules p hpC with ⟨w, hw, hit⟩ | hit
-          · exact List.mem_map.mpr ⟨_, hit, by
-              simp [XItem.fact, Val.isubst_dsubstVars, hw]⟩
-          · exact List.mem_map.mpr ⟨_, hit, by
-              simp [XItem.fact, Val.isubst_dsubstVars]⟩
+        · exact List.mem_map.mpr ⟨_, hrules p hpC, by
+            simp [XItem.fact, Val.isubst_dsubstVars]⟩
         · rw [← hCrec]
           exact Term.mem_subterms_subst rc (mem_subterms_of_mem_varFinset hpC)
       obtain ⟨q, hcovq, hlt⟩ :=
@@ -1501,7 +1490,7 @@ theorem exists_ctxHole [Nonempty ι] {Γ : XSystem S α ι} {τ₀ : S.Srt} {X�
         refine congrFun (updSubst_of_ne _ _ _ _ fun hc => ?_) i
         exact hh (hc ▸ hvalvars p hpC q (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩))
       rw [hval]
-      exact XDed.fact (hFsub (mem_xFacts_of_xRule hrc' (hrules p hpC)))
+      exact XDed.fact (hFsub (mem_xFacts_of_xRule (hrules p hpC)))
   · -- the hole occurs on the value side: the replacement fired at the sub-context
     have hWD : (⟨S.resSort f, W⟩ : Sigma α) ∈ D.varFinset :=
       Replaces.subset_varFinset_of_hasMatch hD (hasMatch_of_mem_subterms hmemC matches_self)
@@ -2029,7 +2018,7 @@ theorem xDed_offered_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} 
     (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     XDed (xFacts rc' lv' (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
       ((d.ctx.subst rcp').subst rc') (Val.isubst lv' (fun _ => r)) := by
-  refine .fact (mem_xFacts_iff.mpr (Or.inr ⟨d.ctx.subst rcp', fun _ => r, rfl, rfl, ?_⟩))
+  refine .fact (mem_xFacts_iff.mpr ⟨d.ctx.subst rcp', fun _ => r, rfl, rfl, ?_⟩)
   refine List.mem_append_left _ (List.mem_append_right _ ?_)
   rw [Decomp.block₁]
   exact List.mem_append_right _ (List.mem_cons_self ..)
@@ -2120,11 +2109,8 @@ theorem exists_context_data {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt} {
     have hrule := hrules p hp
     -- the value is a term of the system
     have hst : (⟨p.1, (vv p.1 p.2) i₀⟩ : STerm S α) ∈ xSt Γ i₀ := by
-      rcases hrule with ⟨w, -, hmem⟩ | hmem
-      · exact mem_xSt_of_mem_measVals hmem (by rw [XItem.measVals]; exact List.mem_singleton_self _)
-          i₀
-      · exact mem_xSt_of_mem_measVals hmem (by rw [XItem.measVals]; exact List.mem_singleton_self _)
-          i₀
+      exact mem_xSt_of_mem_measVals hrule (by rw [XItem.measVals]; exact List.mem_singleton_self _)
+        i₀
     have hnv : ∀ y : α p.1, (vv p.1 p.2) i₀ ≠ Term.var y := by
       intro y hy
       refine hrulesnv p.1 _ _ hrule y ?_
