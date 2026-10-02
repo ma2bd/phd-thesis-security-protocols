@@ -3040,6 +3040,52 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    Everything else was textual. The one semantic surprise was the stability set recorded in
    finding 77's last paragraph.
 
+82. **Proposition 4.30 is proved, and finding 80's side condition is gone.** Two things went into
+   closing it, and both are worth recording.
+
+   *The assignment can be trimmed, so `XRcOff` is not a hypothesis.* `XItemOk` names `rc` in exactly
+   three places — a constraint's own variable, a record's own variable, and the recipes the items
+   carry — and `rStar` in two, those recipes and the variables of `Φ^S`'s. So the assignment may be
+   replaced by one that is the **identity everywhere else** without disturbing the solution
+   (`XSatBy.congr_rc_of_dom`), the legality, the arity bound, the avoidance, or the measure
+   (`measOf_congr_rc`, whose hypothesis had to be sharpened from `xVars Σ` to that same set,
+   `XRcDom`). And the trimmed assignment satisfies finding 80's condition: a variable the system
+   does not mention is its own recipe by construction and occurs in no other recipe, because every
+   recipe the system *does* read lives on its parameters (`recipeIn_of_xSatBy`,
+   `recipeIn_of_mem_xSolvedSo`); an equation's binder may be read — an equation is allowed to name
+   its own binders — and there both clauses are the avoidance the invariant already carries.
+
+   So the thesis' convention that `dom(λ)` is the second-order variables the system has *introduced*
+   is not a hypothesis at all: it is a normalisation, available wherever a solution is
+   (`exists_rcOff_of_satBy`), and `xContextPhase_of_data` applies it. That is one of the three side
+   conditions finding 81 listed, removed.
+
+   *The entry point is shorter than the thesis'.* The thesis opens Proposition 4.30 by running
+   `Discard` on the initial system — "la seule règle prioritaire pouvant s'appliquer est `Discard`"
+   — because its `Φ` holds the `pub` rules too and one of them may publish a bare variable. Here
+   `XPrioResolved` reads property (a) at the rules the *procedure* derived, and an initial system
+   has none, so it is saturated for the four priority rules as it stands. The conflation finding 72
+   charges for is, at this one point, a saving.
+
+   **What is left between `exists_resolved_of_initial` and the thesis' Proposition 4.30 are three
+   conventions of §4.1**, and all three are consequences of the thesis having three kinds of
+   variable where this encoding has one:
+
+   * `XRulesNv` — property (a) at every rule of the frame (finding 72);
+   * `XRulesFresh` — a rewrite rule may be taken with its variables fresh for the system;
+   * **the separation of the kinds** (finding 53), which is new to this list and is the sharpest of
+     the three, because it is *false* of the embedding rather than merely unprovable:
+     `ofItem (.ded x) = XItem.ded x (fun _ => .var x)` writes chapter 3's constraint `X ⊩ x` with a
+     single name, so `x` is both a variable of its own constraint's value and the variable that
+     constraint introduces — and `XPhaseOkBut.sep` says no value mentions a variable the system
+     introduces. `Marking.lean`'s `VKind.both` is the encoding's own name for that case.
+
+   Recovering `sep` is the renaming the parameters-and-kinds experiment below calls for: give each
+   chapter-3 constraint two names, a fresh second-order variable and the first-order variable it
+   deduces, and transport `Initial.lean`'s solution correspondence (Lemma 4.11) along it. It is the
+   one piece of Proposition 4.30 that asks for a change to the *encoding* rather than a proof, which
+   is why it is stated as a hypothesis here rather than guessed at.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

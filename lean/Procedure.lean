@@ -39,5 +39,6 @@ import Procedure.FreeVars
 import Procedure.Progress
 import Procedure.Correct
 import Procedure.Initial
+import Procedure.Complete
 import Procedure.Decomp
 import Procedure.Examples
