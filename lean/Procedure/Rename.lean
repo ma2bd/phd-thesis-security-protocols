@@ -1,4 +1,6 @@
 import Procedure.Arity
+import Procedure.Resolved
+import Procedure.Strat
 
 /-!
 # Renaming a whole system
@@ -82,6 +84,9 @@ def xRen (ρ : Ren S α) (Γ : XSystem S α ι) : XSystem S α ι := Γ.map (XIt
 
 theorem mem_xRen_of_mem {ρ : Ren S α} {it : XItem S α ι} {Γ : XSystem S α ι} (h : it ∈ Γ) :
     XItem.ren ρ it ∈ xRen ρ Γ := List.mem_map_of_mem h
+
+@[simp] theorem Ren.toSubst_apply (ρ : Ren S α) (τ : S.Srt) (x : α τ) :
+    ρ.toSubst τ x = Term.var (ρ τ x) := rfl
 
 /-- The identity renaming is the identity substitution. -/
 @[simp] theorem Ren.toSubst_id :
@@ -294,6 +299,74 @@ theorem dedLevel_xDropNorm (Γ : XSystem S α ι) (p : Sigma α) :
       (fun it _ h => by cases it <;> simp_all [XItem.isNorm, XItem.par, XItem.dedVar])]
 
 end Drop
+
+/-! ## What a renaming does to the readings `prop:syst_equiv_sub` compares -/
+
+section Readings
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The variables of a renamed value are the renamed variables.** -/
+theorem Val.vars_ren (ρ : Ren S α) {τ : S.Srt} (t : Val S α ι τ) :
+    Val.vars (Val.isubst (diag ρ.toSubst) t)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' Val.vars t := by
+  rw [Val.vars_isubst_diag]
+  ext q
+  simp only [imgVars, Set.mem_iUnion, Finset.mem_coe, exists_prop, Set.mem_image,
+    Ren.toSubst, Term.varFinset_var, Finset.mem_singleton]
+  exact ⟨fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩, fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩⟩
+
+/-- **And the variables a renamed constraint covers are the renamed ones.** -/
+theorem XItem.covered_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.covered (XItem.ren ρ it)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.covered it := by
+  cases it with
+  | ded X t => exact Val.vars_ren ρ t
+  | _ => simp [XItem.ren, XItem.covered]
+
+end Readings
+
+section ReadingsNoDec
+
+/-- **A constraint asks for a variable exactly when its renaming does.** The forward direction is
+free; the converse is where injectivity enters, a renamed value being a variable only if the value
+was one and the several components agreeing only because `ρ` does not conflate. -/
+theorem XItem.varRhs_ren {ρ : Ren S α} (hρ : ρ.Injective) (it : XItem S α ι) :
+    XItem.VarRhs (XItem.ren ρ it) ↔ XItem.VarRhs it := by
+  cases it with
+  | @ded τ X t =>
+    constructor
+    · rintro ⟨x, hx⟩
+      -- every component of `t` is a variable, and they all go to `x`
+      have hcomp : ∀ i : ι, ∃ y : α τ, t i = Term.var y ∧ ρ τ y = x := by
+        intro i
+        have h := congrFun hx i
+        rw [Val.isubst] at h
+        cases hti : t i with
+        | var y =>
+          refine ⟨y, rfl, ?_⟩
+          rw [hti] at h
+          simpa [diag] using h
+        | app f hf ts =>
+          rw [hti, Term.subst_app] at h
+          exact absurd h (by simp)
+      by_cases hne : Nonempty ι
+      · obtain ⟨i₀⟩ := hne
+        obtain ⟨y₀, hy₀, hρy₀⟩ := hcomp i₀
+        refine ⟨y₀, funext fun i => ?_⟩
+        obtain ⟨y, hy, hρy⟩ := hcomp i
+        rw [hy, hρ τ y y₀ (by rw [hρy, hρy₀])]
+      · exact ⟨x, funext fun i => absurd ⟨i⟩ hne⟩
+    · rintro ⟨x, rfl⟩
+      exact ⟨ρ τ x, by funext i; rw [Val.isubst]; rfl⟩
+  | _ => exact ⟨fun _ => trivial, fun _ => trivial⟩
+
+/-- **And an equality constraint stays one.** -/
+@[simp] theorem XItem.isEq_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.IsEq (XItem.ren ρ it) ↔ XItem.IsEq it := by
+  cases it <;> exact Iff.rfl
+
+end ReadingsNoDec
 
 /-! ## The subsumption order -/
 
