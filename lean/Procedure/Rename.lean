@@ -1,3 +1,4 @@
+import Mathlib.SetTheory.Cardinal.Arithmetic
 import Preliminaires.RuleRenaming
 import Procedure.Arity
 import Procedure.DecompFinite
@@ -121,6 +122,49 @@ asking it of the whole map loses nothing. -/
 structure RenInv (ρ σ : Ren S α) : Prop where
   left : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x
   right : ∀ (τ : S.Srt) (x : α τ), ρ τ (σ τ x) = x
+
+/-- **An injective renaming of a finite set of variables extends to an invertible one.** This is
+the remark the header makes, as a theorem: the thesis asks `ρ|var*(Σ)` to be an invertible
+well-formed renaming and `XSubsumes` asks for a globally invertible `Ren`, and on an infinite supply
+of variables the two are the same thing — an injection on a finite set extends to a bijection, the
+complement of a finite set in an infinite type having the cardinality of the type. -/
+theorem exists_renInv_of_injOn [∀ τ : S.Srt, Infinite (α τ)] (V : Finset (Sigma α))
+    (f : (p : Sigma α) → α p.1)
+    (hinj : ∀ p ∈ V, ∀ q ∈ V, p.1 = q.1 →
+      (⟨p.1, f p⟩ : Sigma α) = ⟨q.1, f q⟩ → p = q) :
+    ∃ ρ σ : Ren S α, RenInv ρ σ ∧ ∀ p ∈ V, ρ p.1 p.2 = f p := by
+  classical
+  have key : ∀ τ : S.Srt, ∃ g : α τ ≃ α τ,
+      ∀ x : α τ, (⟨τ, x⟩ : Sigma α) ∈ V → g x = f ⟨τ, x⟩ := by
+    intro τ
+    set W : Set (α τ) := {x : α τ | (⟨τ, x⟩ : Sigma α) ∈ V} with hW
+    have hWfin : W.Finite := by
+      refine Set.Finite.preimage (fun x _ y _ hxy => ?_) V.finite_toSet
+      simpa using hxy
+    have hf' : ∀ y : α τ, ∃ z : α τ, z = f (⟨τ, y⟩ : Sigma α) := fun y => ⟨_, rfl⟩
+    choose f' hf'eq using hf'
+    have hembinj : Function.Injective (fun x : W => f' x.1) := by
+      intro x y hxy
+      have hx : (⟨τ, x.1⟩ : Sigma α) ∈ V := x.2
+      have hy : (⟨τ, y.1⟩ : Sigma α) ∈ V := y.2
+      have hxy' : (⟨τ, f (⟨τ, x.1⟩ : Sigma α)⟩ : Sigma α)
+          = ⟨τ, f (⟨τ, y.1⟩ : Sigma α)⟩ := by
+        rw [← hf'eq x.1, ← hf'eq y.1]
+        exact congrArg (fun z : α τ => (⟨τ, z⟩ : Sigma α)) hxy
+      have hpq := hinj _ hx _ hy rfl hxy'
+      exact Subtype.ext (by simpa using hpq)
+    have hlt : Cardinal.mk W < Cardinal.mk (α τ) :=
+      lt_of_lt_of_le (Set.Finite.lt_aleph0 hWfin) (Cardinal.aleph0_le_mk (α τ))
+    obtain ⟨g, hg⟩ := Cardinal.extend_function_of_lt ⟨_, hembinj⟩ hlt ⟨Equiv.refl _⟩
+    refine ⟨g, fun x hx => ?_⟩
+    have hgx := hg ⟨x, hx⟩
+    simp only [Function.Embedding.coeFn_mk] at hgx
+    rw [hgx, hf'eq x]
+  choose g hg using key
+  refine ⟨fun τ x => g τ x, fun τ x => (g τ).symm x,
+    ⟨fun τ x => (g τ).symm_apply_apply x, fun τ x => (g τ).apply_symm_apply x⟩, ?_⟩
+  intro p hp
+  exact hg p.1 p.2 hp
 
 theorem RenInv.injective {ρ σ : Ren S α} (h : RenInv ρ σ) : Ren.Injective ρ :=
   fun τ x y hc => by rw [← h.left τ x, hc, h.left]
