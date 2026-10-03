@@ -794,6 +794,31 @@ theorem xNarrSet_subset_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X 
         xNarrSet R (Γ₁ ++ XItem.ded X v :: Γ₂) i :=
   xNarrSet_subset_of_substFo flatMap_measVals_project xStNorm_project hcl
 
+/-- **The last clause of `lem:term_preres`**: if the fifth component did not move, the unifier
+`Project` computed is the **identity** — "si `nres(Σ) = nres(Σ')`, alors … tous les `mgu` calculés
+par la règle `Project` lors de la dérivation valent l'identité" (procedure.tex:6650–6653). It is
+`lem:nres_idempot` read through the step's own shape: the component drops from the system to the
+substituted system and again to what the step leaves, so equality of the ends pins the middle. -/
+theorem substFo_eq_id_of_project {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {X : α τ₀}
+    {M : Term S α τ₀} {v : Val S α ι τ₀} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hsupp : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 →
+      p ∈ xNresSet (Γ₁ ++ XItem.ded X v :: Γ₂))
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ XItem.ded X v :: Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (heq : xNres (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+      xRecordsFo xs μ) = xNres (Γ₁ ++ XItem.ded X v :: Γ₂))
+    (τ : S.Srt) (x : α τ) : μ τ x = Term.var x := by
+  refine substFo_eq_id_of_xNres_eq hsupp himg ?_ τ x
+  have hle1 : xNres (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+      xRecordsFo xs μ) ≤ xNres (xSubstFo μ (Γ₁ ++ XItem.ded X v :: Γ₂)) :=
+    xNres_le_of_subset (xNresSet_mono_of_mem fun q hq =>
+      vars_subset_xNresSet_of_mem_flatMap (flatMap_measVals_project (v := v) q hq))
+  have hle2 : xNres (xSubstFo μ (Γ₁ ++ XItem.ded X v :: Γ₂))
+      ≤ xNres (Γ₁ ++ XItem.ded X v :: Γ₂) :=
+    xNres_le_of_subset
+      (fun p hp => (xNresSet_substFo_subset (Γ := Γ₁ ++ XItem.ded X v :: Γ₂) himg hp).1)
+  omega
+
 /-- **`Project` moves none of the four either**, given `XMguClosed` of its unifier (finding 89).
 Its other inputs are the rule's own premises: the support lies inside the two values it unifies,
 the images create no variables outside them, and the unifier is therefore idempotent. -/
