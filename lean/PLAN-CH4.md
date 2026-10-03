@@ -777,15 +777,27 @@ can be stated in the thesis' own terms:
   `≺`-minimal, and verifies the two negative conditions for `Σ` — the second of them by (P′) at the
   constraint, where the minimality is spent.
 
-  **`lem:term_preres` is proved conclusion by conclusion, for one step.** Its four unconditional
-  ones are `xTermPre_of_xStep`; its two conditional ones are the `ℓ` and `nmatch` bounds above, at
-  each of the three rules. What is left is the **assembly**: bundling the six into one statement and
-  closing it under a derivation. One piece of plumbing stands in the way, and it is worth naming:
-  `Project`'s `ℓ` and `nmatch` bounds take the narrowable-set *inclusion* `Narr(Σ') ⊆ Narr(Σ)μ` as
-  a hypothesis, and that inclusion is currently proved **inside** `xTermPre_of_substFo` rather than
-  exposed, so assembling the six at `Project` means factoring it out of that proof. The lemma's
+  **`lem:term_preres` is proved** (procedure.tex:6633–6690), all six conclusions, for one step
+  (`xTermPreStep_of_xStep`) and for a whole run of pre-resolution rules
+  (`xTermPreStep_of_preStar`). The four unconditional ones are `xTermPre_of_xStep`; the two
+  conditional ones are the `ℓ` and `nmatch` bounds at each of the three rules; and the composition
+  along a derivation is `XTermPreStep.trans`, where the conditional pair composes **because the
+  first component never rises** — if it has not moved from one end to the other it has not moved at
+  any step, which is exactly how the thesis reduces the lemma to "une seule étape de règle". The
   last clause — "si `nres(Σ) = nres(Σ')`, alors … tous les `mgu` calculés par la règle `Project`
-  valent l'identité" — is `substFo_eq_id_of_xNres_eq`, already proved.
+  valent l'identité" — is `substFo_eq_id_of_project`. The invariants travel by themselves along the
+  run; what has to be supplied at each step is §4.1's convention on that step's unifier, which is
+  finding 89's `XMguClosed`.
+
+  **What `lem:term_discard` still needs is `lem:secrets`' case (3b).** `Discard` turns a rule
+  `M₀ ▷ t₀` of `Φ` into an equation, having checked that some `N ⪯ M₀` already derives `t₀`, so a
+  derivation that used that rule replays with its **recipe replaced**, not substituted:
+  `M ⪯ N ⊷ t`, which is the thesis' clause (3) of `lem:inv_deduc_local` and hypothesis (3b) of
+  `lem:secrets`. The `lem:secrets` proved here is case (3a) — the replay on the nose, `Mσ' ⊷ tσ'` —
+  and (3b) cannot be expressed by it, `hrep`'s recipe being `Mρ`. The thesis' endgame also treats
+  the two differently: under (3b) it is (P), not (P′), that is needed, and the `(ii)` step is
+  settled by `𝒞 = 𝒞'` and `M₁σ' = M₁` instead of by the minimality. So `Discard`'s `ℓ` bound is a
+  second pass over the same proof with the replay weakened, and it is the next piece of §4.5.
 
   What is left after that is `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
