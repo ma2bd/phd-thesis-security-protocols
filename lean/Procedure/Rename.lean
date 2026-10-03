@@ -482,6 +482,103 @@ theorem xRecipe_ren {ρ : Ren S α} {Γ : XSystem S α ι} {τ : S.Srt} {M : Ter
 
 end Recipes
 
+/-! ## The assignments, re-indexed through the renaming -/
+
+section Assign
+
+/-- **The recipe assignment of the renamed system**: at a renamed variable it gives the renamed
+recipe. Defining it needs the *inverse* `σ`, which is why §4.1.3 asks the renaming to be
+invertible: the assignment is read at an item's **binder**, so saying what it does at `ρ X` means
+recovering `X`. -/
+def rcRen (ρ σ : Ren S α) (rc : Subst S α α) : Subst S α α :=
+  fun τ y => (rc τ (σ τ y)).subst ρ.toSubst
+
+/-- **And the assignment of values.** -/
+def lvRen (ρ σ : Ren S α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    ∀ τ : S.Srt, α τ → Val S α ι τ :=
+  fun τ y => Val.isubst (diag ρ.toSubst) (lv τ (σ τ y))
+
+variable {ρ σ : Ren S α}
+
+@[simp] theorem rcRen_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
+    (rc : Subst S α α) (τ : S.Srt) (x : α τ) :
+    rcRen ρ σ rc τ (ρ τ x) = (rc τ x).subst ρ.toSubst := by rw [rcRen, h]
+
+@[simp] theorem lvRen_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (τ : S.Srt) (x : α τ) :
+    lvRen (ι := ι) ρ σ lv τ (ρ τ x) = Val.isubst (diag ρ.toSubst) (lv τ x) := by rw [lvRen, h]
+
+/-- **The renaming commutes with the recipe assignment**: reading a renamed recipe under the
+renamed assignment is reading the recipe and then renaming. -/
+theorem subst_rcRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc : Subst S α α)
+    {τ : S.Srt} (M : Term S α τ) :
+    (M.subst ρ.toSubst).subst (rcRen ρ σ rc) = (M.subst rc).subst ρ.toSubst := by
+  rw [Term.subst_subst, Term.subst_subst]
+  refine congrArg (fun θ : Subst S α α => M.subst θ) ?_
+  funext υ x
+  rw [Ren.toSubst_apply, Term.subst_var, rcRen_ren h]
+
+/-- **And with the assignment of values.** -/
+theorem isubst_lvRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) t)
+      = Val.isubst (diag ρ.toSubst) (Val.isubst lv t) := by
+  funext i
+  simp only [Val.isubst, Term.subst_subst]
+  refine congrArg (fun θ : Subst S α α => (t i).subst θ) ?_
+  funext υ x
+  simp only [diag, Ren.toSubst_apply, Term.subst_var, lvRen_ren h, Val.isubst]
+
+end Assign
+
+/-! ## The semantics travels with the renaming -/
+
+section Semantics
+
+/-- **A derivation renames**, recipe and value together. This is `XDed.substFo_of_facts` and
+`XDed.substSo_of_facts` at once, which is what a renaming needs — both sides of a fact move. -/
+theorem XDed.substBoth [Kinds S] {F F' : Set (XFact S α ι)} {θ : Subst S α α}
+    (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F →
+      XDed F' (M.subst θ) (Val.isubst (diag θ) t)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
+      XDed F' (M.subst θ) (Val.isubst (diag θ) t) := by
+  intro τ M t h
+  induction h with
+  | fact hk => exact hmap _ _ _ hk
+  | @app υ g hg hpub Ms ts _ ih =>
+    have heq : Val.isubst (diag θ) (fun j => Term.app g hg fun i => ts i j)
+        = fun j => Term.app g hg fun i => Val.isubst (diag θ) (ts i) j := by
+      funext j
+      rw [Val.isubst, Term.subst_app]
+      rfl
+    rw [heq, Term.subst_app]
+    exact .app hg hpub _ _ ih
+
+variable {ρ σ : Ren S α}
+
+/-- **Normality travels forwards too**, which the inverse is what makes true: a step at the renamed
+term is a step at the term, read back through `σ`. -/
+theorem normal_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R : Rules S α} {τ : S.Srt}
+    {t : Term S α τ} (hn : Normal R t) : Normal R (t.subst ρ.toSubst) := by
+  intro u hu
+  refine hn (u.subst σ.toSubst) ?_
+  have hs := hu.subst σ.toSubst
+  rwa [Term.subst_ren_ren h] at hs
+
+/-- **And so does a disequality.** -/
+theorem neqv_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {E : Rules S α} {τ : S.Srt}
+    {u v : Val S α ι τ} (hne : Val.Neqv E u v) :
+    Val.Neqv E (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v) := by
+  intro i hc
+  refine hne i ?_
+  have hu : Val.isubst (diag ρ.toSubst) u i = (u i).subst ρ.toSubst := rfl
+  have hv : Val.isubst (diag ρ.toSubst) v i = (v i).subst ρ.toSubst := rfl
+  rw [hu, hv] at hc
+  have hs := conv_subst hc σ.toSubst
+  rwa [Term.subst_ren_ren h, Term.subst_ren_ren h] at hs
+
+end Semantics
+
 /-! ## The subsumption order -/
 
 section Subsume
