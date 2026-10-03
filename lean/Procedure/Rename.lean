@@ -162,6 +162,18 @@ theorem xRule_ren (ρ : Ren S α) {Γ : XSystem S α ι} {τ : S.Srt} {M : Term 
     XRule (xRen ρ Γ) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) :=
   mem_xRen_of_mem h
 
+/-- A renamed value whose components are an application distributes over the arguments. -/
+theorem isubst_diag_app (θ : Subst S α α) {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) :
+    Val.isubst (diag θ) (fun j => Term.app f hf fun i => ts i j)
+      = fun j => Term.app f hf fun i => Val.isubst (diag θ) (ts i) j := by
+  funext j
+  rw [Val.isubst, Term.subst_app]
+  rfl
+
+@[simp] theorem xRen_ofFn {n : ℕ} (ρ : Ren S α) (g : Fin n → XItem S α ι) :
+    xRen ρ (List.ofFn g) = List.ofFn fun i => XItem.ren ρ (g i) := List.map_ofFn ..
+
 end Act
 
 /-! ## The positional readings survive -/
@@ -197,6 +209,10 @@ theorem Ren.sigma_ne {ρ : Ren S α} (hρ : ρ.Injective) :
   simp only [Sigma.mk.injEq] at hc
   obtain ⟨rfl, hxy⟩ := hc
   exact h (by rw [hρ _ _ _ (eq_of_heq hxy)])
+
+theorem Ren.sigma_injective {ρ : Ren S α} (hρ : Ren.Injective ρ) :
+    Function.Injective fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) :=
+  fun p q h => by by_contra hc; exact Ren.sigma_ne hρ hc h
 
 variable [DecidableEq (Sigma α)]
 
@@ -561,6 +577,15 @@ theorem xVars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
     xVars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xVars Γ := by
   rw [xVars, xVars, xValVars_xRen, biUnion_of_ren ρ XItem.recipeVars (XItem.recipeVars_ren ρ),
     xIntro_xRen, Set.image_union, Set.image_union]
+
+/-- **A variable fresh for a system has a renaming fresh for the renamed one** — which is what
+every rule that invents a variable needs of its freshness premise. -/
+theorem not_mem_xVars_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {p : Sigma α}
+    (hp : p ∉ xVars Γ) : (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∉ xVars (xRen ρ Γ) := by
+  rw [xVars_xRen]
+  rintro ⟨q, hq, hqe⟩
+  obtain rfl : q = p := Ren.sigma_injective hinv.injective hqe
+  exact hp hq
 
 end Vars
 
@@ -1049,6 +1074,57 @@ theorem xRunsFrom_dropNorm [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 
 end Drop2
 
+/-! ## The rules replay under a renaming
+
+`prop:syst_equiv_sub` (6) is the thesis' "si `Σ' ⟹ Σ₁'` par une règle **R**, alors il existe `Σ₁`
+tel que `Σ₁ ≥ Σ₁'` et `Σ ⟹ Σ₁` par la même règle". With the layer above, each rule is a matter of
+renaming its own constructor's data: the premises rename by the readings, the output by the three
+substitution commutations. `Fail` does not appear — it produces `none`, so it is never a step of a
+derivation.
+-/
+
+section Rules
+
+variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α}
+
+/-- **`Coalesce` replays.** Two constraints on the same value stay two constraints on the same
+value, the recipe it resolves to renames with it, and the one-point substitution it records goes to
+the one-point substitution at the renamed variable (`rcRen_oneSubst`). -/
+theorem xStep_coalesce_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt}
+    {X₁ X₂ : α τ} {t : Val S α ι τ} (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩) :
+    XStep (xRen ρ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+      (some (xRen ρ (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))) := by
+  rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
+  simp only [xRen_append, xRen_cons, XItem.ren, Term.subst_var, Ren.toSubst_apply]
+  exact XStep.coalesce (Ren.sigma_ne hinv.injective hne)
+
+/-- **`Imitate` replays.** The fresh variables it invents go to their renamings, which are fresh
+for the renamed system because `var(Σ)` renames (`xVars_xRen`) and pairwise distinct because the
+renaming is injective. -/
+theorem xStep_imitate_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {f : S.Op} (hf : S.resSort f = τ) (hpub : Kinds.Pub f)
+    (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
+    XStep (xRen ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+      (some (xRen ρ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))) := by
+  rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
+  simp only [xRen_append, xRen_cons, xRen_ofFn, XItem.ren, Term.subst_app, Term.subst_var,
+    Ren.toSubst_apply, isubst_diag_app]
+  refine XStep.imitate hf hpub (fun i => ρ _ (Xs i))
+    (fun i => Val.isubst (diag ρ.toSubst) (ts i)) (fun i hc => ?_) (fun i j hc => ?_)
+  · have hfresh := not_mem_xVars_ren hinv (hXs i)
+    simp only [xRen_append, xRen_cons, XItem.ren, isubst_diag_app] at hfresh
+    exact hfresh hc
+  · exact hXsnd i j (Ren.sigma_injective hinv.injective (by simpa using hc))
+
+end Rules
+
 /-! ## The subsumption order -/
 
 section Subsume
@@ -1083,10 +1159,6 @@ theorem xDropNorm_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
   rw [xDropNorm, xDropNorm, xRen, xRen, List.filter_map]
   congr 1
   exact List.filter_congr fun it _ => by rw [Function.comp_apply, XItem.isNorm_ren]
-
-theorem Ren.sigma_injective {ρ : Ren S α} (hρ : ρ.Injective) :
-    Function.Injective fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) :=
-  fun p q h => by by_contra hc; exact Ren.sigma_ne hρ hc h
 
 /-- A normality condition asks for nothing. -/
 theorem XItem.varRhs_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
