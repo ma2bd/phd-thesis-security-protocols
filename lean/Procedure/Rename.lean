@@ -1251,6 +1251,18 @@ theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} 
     rw [← isubst_diag_app, Val.vars_ren, Val.vars_ren, ← Set.image_union]
     exact Set.mem_image_of_mem _ (hμvars p₀ hp₀ r hr)
 
+/-- **So a pre-resolution step replays**, which is `prop:syst_equiv_sub` (6) for Table 4.1.
+`Fail` is not a case: it concludes at `none`, so it cannot be a step of a derivation and `cases`
+discards it. -/
+theorem xStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ)) :
+    XStep (xRen ρ Γ) (some (xRen ρ Δ)) := by
+  cases hstep with
+  | coalesce hne => exact xStep_coalesce_ren hinv hne
+  | imitate hf hpub Xs ts hXs hXsnd => exact xStep_imitate_ren hinv hf hpub Xs ts hXs hXsnd
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+    exact xStep_project_ren hinv hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
+      hμimg hμvars
+
 end Rules
 
 /-! ## The subsumption order -/
