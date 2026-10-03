@@ -577,6 +577,47 @@ theorem neqv_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {E : Ru
   have hs := conv_subst hc σ.toSubst
   rwa [Term.subst_ren_ren h, Term.subst_ren_ren h] at hs
 
+/-- **And an equality**, `=ᴱ` being a congruence — this one needs no inverse. -/
+theorem eqv_ren (ρ : Ren S α) {E : Rules S α} {τ : S.Srt} {u v : Val S α ι τ}
+    (he : Val.Eqv E u v) :
+    Val.Eqv E (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v) := by
+  intro i
+  have hu : Val.isubst (diag ρ.toSubst) u i = (u i).subst ρ.toSubst := rfl
+  have hv : Val.isubst (diag ρ.toSubst) v i = (v i).subst ρ.toSubst := rfl
+  rw [hu, hv]
+  exact conv_subst (he i) _
+
+/-- **The fact a renamed item offers is the renamed fact.** -/
+theorem XItem.fact_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι) {F : XFact S α ι}
+    (hf : XItem.fact rc lv it = some F) :
+    XItem.fact (rcRen ρ σ rc) (lvRen ρ σ lv) (XItem.ren ρ it)
+      = some ⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ := by
+  cases it with
+  | know M₀ t₀ =>
+    rw [XItem.fact, Option.some.injEq] at hf
+    subst hf
+    rw [XItem.ren, XItem.fact, subst_rcRen h rc M₀, isubst_lvRen h lv t₀]
+  | _ => exact absurd hf (by simp [XItem.fact])
+
+/-- **So the facts of the renamed system are the renamed facts.** -/
+theorem mem_xFacts_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} {F : XFact S α ι}
+    (hmem : F ∈ xFacts rc lv Γ) :
+    (⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ : XFact S α ι)
+      ∈ xFacts (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) := by
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hmem
+  exact List.mem_map.mpr ⟨XItem.ren ρ it, mem_xRen_of_mem hit,
+    XItem.fact_ren h rc lv it hfact⟩
+
+/-- **And a derivation over them renames.** -/
+theorem xDed_ren [Kinds S] (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (hd : XDed (xFacts rc lv Γ) M t) :
+    XDed (xFacts (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ)) (M.subst ρ.toSubst)
+      (Val.isubst (diag ρ.toSubst) t) :=
+  XDed.substBoth (fun _ _ _ hm => .fact (mem_xFacts_ren h hm)) hd
+
 end Semantics
 
 /-! ## The subsumption order -/
