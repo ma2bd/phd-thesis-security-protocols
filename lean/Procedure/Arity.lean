@@ -41,6 +41,13 @@ def nPars (Γ : XSystem S α ι) : ℕ := (Γ.filter fun it => (XItem.par it).is
 @[simp] theorem nPars_append (Γ Δ : XSystem S α ι) : nPars (Γ ++ Δ) = nPars Γ + nPars Δ := by
   simp [nPars, List.filter_append]
 
+/-- A block that publishes nothing counts for nothing. -/
+theorem nPars_eq_zero_of_par_none {Γ : XSystem S α ι} (h : ∀ it ∈ Γ, XItem.par it = none) :
+    nPars Γ = 0 := by
+  simp only [nPars, List.length_eq_zero_iff, List.filter_eq_nil_iff]
+  intro jt hjt
+  simp [h jt hjt]
+
 /-- Substituting the values publishes no parameter and withdraws none. -/
 @[simp] theorem nPars_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
     nPars (xSubstFo μ Γ) = nPars Γ := by

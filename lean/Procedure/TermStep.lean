@@ -2628,6 +2628,131 @@ for the **same value**, and `Imitate` sends it to a public symbol over its fresh
 ask for the arguments.
 -/
 
+section PreShapes
+
+/-- **The items `Coalesce` keeps**: all but the constraint it resolves, which becomes a record. -/
+theorem mem_coalesce_of_ne {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} {it : XItem S α ι}
+    (hit : it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+    (hne : it ≠ XItem.ded X₂ t) :
+    it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃) := by
+  simp only [List.mem_append, List.mem_cons] at hit ⊢
+  tauto
+
+/-- **And back**: an item of the list `Coalesce` builds is one of the old system's unless it is the
+record itself. -/
+theorem mem_of_mem_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} {it : XItem S α ι}
+    (hit : it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))
+    (hne : it ≠ XItem.solSo X₂ (Term.var X₁)) :
+    it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by
+  simp only [List.mem_append, List.mem_cons] at hit ⊢
+  tauto
+
+/-- **An item of the list `Imitate` builds is one of the old system's**, unless it is one of the
+fresh constraints or the record. -/
+theorem mem_of_mem_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {it : XItem S α ι}
+    (hit : it ∈ (Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+      XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)
+    (hne : ∀ i, it ≠ XItem.ded (Xs i) (ts i))
+    (hne' : it ≠ XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) :
+    it ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by
+  simp only [List.mem_append, List.mem_cons, List.mem_ofFn] at hit ⊢
+  rcases hit with (h | h) | h | h
+  · exact Or.inl h
+  · obtain ⟨i, hi⟩ := h
+    exact absurd hi.symm (hne i)
+  · exact absurd h hne'
+  · exact Or.inr (Or.inr h)
+
+end PreShapes
+
+section PreShapesDec
+
+variable [DecidableEq (Sigma α)]
+
+/-- **`Coalesce` keeps the number of parameters**: it publishes nothing and withdraws nothing. -/
+theorem nPars_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ} :
+    nPars (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      = nPars (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
+  rw [nPars_substSo]
+  simp [nPars, XItem.par]
+
+/-- **`Imitate` keeps the number of parameters**: its block publishes nothing. -/
+theorem nPars_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    nPars (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      = nPars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+  have hz : nPars (List.ofFn fun i => XItem.ded (Xs i) (ts i)) = 0 := by
+    refine nPars_eq_zero_of_par_none fun jt hjt => ?_
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+    rfl
+  rw [nPars_substSo, nPars_append, nPars_append, hz,
+    nPars_cons_of_par_none (it := XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) rfl,
+    nPars_append,
+    nPars_cons_of_par_none (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) rfl]
+  omega
+
+end PreShapesDec
+
+section PreRulesDec
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **`Coalesce`'s rules come from the system's own**, their recipes substituted and their values
+untouched — hypothesis (4) of `lem:secrets` at a rule that applies no unifier. -/
+theorem xRules_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+    (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ)
+    (hr : XRule (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) M u)
+    (hnb : XNormBased R (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) u) :
+    ∃ (M₀ : Term S α υ) (u₀ : Val S α ι υ),
+      XRule (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) M₀ u₀ ∧
+        XNormBased R (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) u₀ ∧
+        M = M₀.subst (oneSubst X₂ (Term.var X₁)) ∧
+        u = Val.isubst (diag (Term.idSubst : Subst S α α)) u₀ := by
+  obtain ⟨M₀, hM₀, rfl⟩ := mem_know_of_mem_xSubstSo hr
+  refine ⟨M₀, u, mem_of_mem_coalesce hM₀ (by simp), hnb.mono (fun q hq => ?_), rfl,
+    (isubst_diag_id u).symm⟩
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hq
+  have hit' : it = XItem.norm q.2 := by cases it <;> simp_all [XItem.substSo]
+  subst hit'
+  exact mem_of_mem_coalesce hit (by simp)
+
+/-- **`Imitate`'s rules come from the system's own**, their recipes substituted and their values
+untouched. -/
+theorem xRules_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (υ : S.Srt) (M : Term S α υ) (u : Val S α ι υ)
+    (hr : XRule (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) M u)
+    (hnb : XNormBased R (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) u) :
+    ∃ (M₀ : Term S α υ) (u₀ : Val S α ι υ),
+      XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M₀ u₀ ∧
+        XNormBased R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) u₀ ∧
+        M = M₀.subst (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) ∧
+        u = Val.isubst (diag (Term.idSubst : Subst S α α)) u₀ := by
+  obtain ⟨M₀, hM₀, rfl⟩ := mem_know_of_mem_xSubstSo hr
+  refine ⟨M₀, u, mem_of_mem_imitate hM₀ (fun i => by simp) (by simp),
+    hnb.mono (fun q hq => ?_), rfl, (isubst_diag_id u).symm⟩
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hq
+  have hit' : it = XItem.norm q.2 := by cases it <;> simp_all [XItem.substSo]
+  subst hit'
+  exact mem_of_mem_imitate hit (fun i => by simp) (by simp)
+
+end PreRulesDec
+
 section PreReplay
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
@@ -2653,9 +2778,7 @@ theorem xDedNorm_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X�
     · exact Or.inl hc
     · refine Or.inr ?_
       rw [XItem.substFo_id]
-      refine List.mem_map.mpr ⟨it, ?_, rfl⟩
-      simp only [List.mem_append, List.mem_cons] at hit ⊢
-      tauto
+      exact List.mem_map.mpr ⟨it, mem_coalesce_of_ne hit hc, rfl⟩
   have hnorms : valImg (Term.idSubst : Subst S α α)
       (xNormVals (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) ⊆
         xNormVals (xSubstSo (oneSubst X₂ (Term.var X₁))
@@ -2731,6 +2854,62 @@ theorem xDedNorm_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
   intro υ N u h
   have hk := xDedNorm_resolve hwf hXv hnorms hkeep hres h
   rwa [isubst_diag_id] at hk
+
+
+
+
+
+/-- **`Coalesce` does not raise the third component**, which is `lem:term_preres`' one non-obvious
+conclusion for it: "Le seul cas non évident pour ce qui concerne les règles `Imitate` et `Coalesce`
+est la propriété `ℓ(Σ) ≥ ℓ(Σ')`: celle-ci découle du lemme `lem:comp_ell`"
+(procedure.tex:6657–6661). -/
+theorem xLevelSum_le_coalesce [Subsingleton ι] (i : ι) (hR : R.Finite)
+    {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)))
+    (hwf' : XSysWF (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    xLevelSum R (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      ≤ xLevelSum R (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
+  have hlv := xLevelsOk_coalesce hwf
+  have hrec : XRecordOk (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      (oneSubst X₂ (Term.var X₁)) := by
+    have h := xRecordOk_coalesce (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Γ₃ := Γ₃) (X₁ := X₁) (X₂ := X₂)
+      (t := t) (by simpa using hwf) (by simpa using hlv)
+    simpa using h
+  refine xLevelSum_le_of_record (μ := Term.idSubst) i hR hwf hwf' hstrat hlv hrec
+    (fun M u hd => ?_) xRules_coalesce (le_of_eq nPars_coalesce)
+  rw [isubst_diag_id]
+  exact xDedNorm_coalesce hwf hd
+
+
+
+
+/-- **`Imitate` does not raise the third component** either. -/
+theorem xLevelSum_le_imitate [Subsingleton ι] (i₀ : ι) (hR : R.Finite)
+    {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hwf' : XSysWF (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hpub : Kinds.Pub f)
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    xLevelSum R (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      ≤ xLevelSum R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+  have hlv := xLevelsOk_imitate hwf hXs
+  refine xLevelSum_le_of_record (μ := Term.idSubst) i₀ hR hwf hwf' hstrat hlv
+    (xRecordOk_imitate hwf hXs hlv) (fun M u hd => ?_) xRules_imitate (le_of_eq nPars_imitate)
+  rw [isubst_diag_id]
+  exact xDedNorm_imitate hf hpub hwf hd
 
 end PreReplay
 
