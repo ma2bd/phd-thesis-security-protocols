@@ -840,7 +840,20 @@ can be stated in the thesis' own terms:
     and `Constrain` cases close as soon as their per-step drops are plugged in — and both of those
     are already proved (`xNarr_lt_of_narrowing`, `cCount_constrain`).
 
-  What is left of `lem:term_princ` is the `Context-1`/`Context-2` cases and the **`Relate` case**,
+  And the `Context` cases are now **half assembled**. Their first two components are settled:
+  `narr` does not rise at either rule, now stated as the **inclusion** `Narr(Σ₁) ⊆ Narr(Σ)μ`
+  (`xNarrSet_subset_of_context₁`/`₂`, with the counting bound a corollary — the inclusion is what
+  `lem:secrets` needs), and `c` is unmoved (`cCount_context₁`/`₂`, the line the thesis opens those
+  cases with). The third is closed for `Context-2` (`xLevelSum_le_context₂`) and reduced to it for
+  `Context-1`: a rule-free block does not raise `ℓ` (`xLevelSum_le_of_block`), because every rule of
+  what the step leaves is an old rule substituted while the block only *adds* facts and normality
+  conditions; and one environment rule inside the block costs nothing
+  (`xLevelSum_le_of_block_rule`, via `xLevelSum_le_of_rule_node`), which is the thesis' detour
+  through `Σ₁'`. What `Context-1` still needs is the **node data** at `Σ₁'` — a rule `Mᵢ ▷ tᵢμ` of
+  `(Φμ)^{𝒩₁}` with `rμ` a node of `tᵢμ` and `Mᵢ ⪯ M'` — read off the `Context-1` rule's own
+  premises, and then the **fourth to seventh** components at both rules.
+
+  What is left of `lem:term_princ` is the rest of the `Context` cases and the **`Relate` case**,
   which is the endgame: it needs `lem:preres_nounif`, the transport of `Qadd` along the renaming it
   produces (finding 90), and the subsumption argument that makes `Σ ≥ Σ₂` impossible, so that some
   arity must have dropped and `sar` with it. `lem:preres_nounif` is the piece that sits squarely in
@@ -4184,6 +4197,33 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    bought — `sar`, `lem:preres_nounif`, the subsumption endgame of `lem:term_princ` — all stay.
    The harvest of stage 3 is correspondingly smaller: `Secr` at settled states and `Φ^𝒩` explicit,
    not the `Relate` simplification.
+
+98. **Two places in `lem:term_princ`'s `Context-1` case that need care.** Both came out of reading
+   the case against the encoding; neither is a mistake in the result.
+
+   **(a) A missing superscript.** "De plus, `|Σ₁|¹_st ≤ |Σ|_st + |ℛ|_st`" (procedure.tex:7062) —
+   the lemma's own statement has `|Σ'|¹_st ≤ |Σ|¹_st + |ℛ|_st` and every other reading of the
+   component is `|·|¹_st`, so the `|Σ|_st` here is a slip. It matters only in that the two
+   quantities are genuinely different (`|·|_st` counts the subterms of the whole system, `|·|¹_st`
+   only the first-order ones) and the chain to Proposition 4.31 needs the superscripted one.
+
+   **(b) The `≤1 Discard` is a consequence of the stopping condition, not of the step.** The case
+   says the added rule `M'σ₂ ▷ rσ₂` is "éliminée par `Discard` à la prochaine transition", and
+   names an intermediate `Σ₂' = Φσ₂; Ψ₂'; 𝒞₂; 𝒩₂; σ₂` with that rule gone. What licenses this is
+   the lemma's hypothesis that `Σ'` is the **first** system after `Σ` saturated for the priority
+   rules: at `Σ'` no `Discard` applies, so the rule is gone (or was never added, being already in
+   `Φσ₂`). What does *not* license it is the existence of a `Discard` step at that rule: standard
+   derivations do not prescribe **which** rule `Discard` fires at, so the run from `Σ₂` may discard
+   other rules first and no single-step `Σ₂'` of that shape need exist. The argument is sound read
+   at `Σ'` instead of at `Σ₂'`, since the two conclusions it draws from `Σ₂'` — `nmatch(Σ₂') ≤
+   nmatch(Σ)` and `qadd(Σ₂') ≤ qadd(Σ)` — are exactly what `lem:term_discard` carries along the
+   rest of the run.
+
+   This is also where `XStdStar` is **weaker** than `lem:term_princ`'s hypothesis: its `phase`
+   constructor asks for `XPreStar` to saturation but only `XDiscardStar` (any run) for the
+   `Discard` tail, the stopping condition belonging with §4.5 (`Procedure/Vnps.lean` says so).
+   So `lem:term_princ` will carry priority-saturation of `Σ'` as an explicit hypothesis, as the
+   thesis does.
 
 ## Plan for the rest, and what the encoding should let us cut
 
