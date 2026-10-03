@@ -723,8 +723,21 @@ can be stated in the thesis' own terms:
   `XPrecS`, with the thesis' own remark that it is inside Definition 4.6's `⪯`
   (`xPrec_of_xPrecS`) and the well-foundedness the induction needs (`wellFounded_xPrecS`), by the
   lexicographic measure `(maxpar(N), |N|)` — a strict subterm cannot raise `maxpar` and drops the
-  size, and the second clause drops `maxpar` outright. What is left there is the property (P)
-  itself. And `lem:term_princ`
+  size, and the second clause drops `maxpar` outright.
+
+  **And so is the decomposition (P) rests on.** The thesis exhibits a public context `C` with rules
+  of `Φ^𝒩` and constraints of `𝒞` at its leaves, `N₀ = C[M̄, X̄]` and `t₀ = C[t̄, s̄]`, and reads off
+  where a subterm of `t₀` can sit. In this encoding that decomposition **is** the derivation —
+  `XDed`'s `app` builds the context, its `fact` sits at the leaves — so the case analysis is an
+  induction on the derivation, and what comes out is (P) with the substitution taken out
+  (`exists_xDed_or_fact_of_mem_subterms`): *every subterm of a derived value is either derivable by
+  a no-greater recipe, or a strict subterm of the value of a fact whose recipe is no greater*. Read
+  at a secret, the secret's own two negative conditions kill the first disjunct and the
+  constraint half of the second, leaving the thesis' case (a)
+  (`exists_rule_of_secret_mem_subterms`), and the minimal such rule exists by the
+  well-foundedness (`exists_minimal_rule`). What is left of `lem:secrets` is the **transport along
+  `σ'`** — the step where a subterm of `t₀σ'` may sit inside what `σ'` puts at a variable of `t₀`,
+  which is where stratification and the (P′) variant come in. And `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
   derivation with the stopping condition, from one system saturated for the priority rules to the
   next, `Σ >_t Σ'`. The concrete subsumption order it reads is now **built and proved** — see
