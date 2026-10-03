@@ -661,11 +661,21 @@ can be stated in the thesis' own terms:
   The constants are therefore a parameter `C` beside `Z`, which also makes `N` a *function* of `M`
   and clause (c) the easy one. §4.4 already carries the family's existence as `hconst`.
 
-  What is left of §4.5 is `lem:term_princ` itself (procedure.tex:6873–6894) and the induction over
-  it: along a priority-respecting derivation with the stopping condition, from one system saturated
-  for the priority rules to the next, `Σ >_t Σ'`. That is a per-rule analysis like §4.4's. The
-  concrete subsumption order it reads is now **built and proved** — see below — so its
-  stopping-condition hypothesis is a theorem rather than an assumption.
+  **The measure's step layer is started** (`Procedure/TermStep.lean`). `lem:subst_phiN` for the
+  first component, `lem:nres_idempot` for the fifth, `lem:comp_ell` for the third, and the four
+  components that are read off the system's own terms — `|Σ|¹_st`, `narr`, `c`, `nres` — proved for
+  `Coalesce`, `Imitate` and `Project` (`lem:term_preres`' unconditional half), for `Discard`
+  (`lem:term_discard`) and for `Relate`, with `Constrain` dropping the second outright. Findings 89
+  records the two readings of §4.1's conventions on the unifiers that this needed, one of which the
+  thesis queries itself and whose obvious reading is false.
+
+  What is left of §4.5 is **`lem:secrets`** (procedure.tex:6363–6580) — a well-founded induction on
+  recipes under the pre-order `≺`, with two mutually-referencing variants, which is the hardest
+  lemma of the chapter and what the `ℓ` and `nmatch` conclusions wait on — and `lem:term_princ`
+  itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
+  derivation with the stopping condition, from one system saturated for the priority rules to the
+  next, `Σ >_t Σ'`. The concrete subsumption order it reads is now **built and proved** — see
+  below — so its stopping-condition hypothesis is a theorem rather than an assumption.
 * **Stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
