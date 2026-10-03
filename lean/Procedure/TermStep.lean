@@ -3751,4 +3751,83 @@ theorem xSecrSet_subset_of_rule_node (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {�
 
 end SecrInsert
 
+
+/-! ## `lem:secrets` at a pre-resolved system: the second condition is vacuous
+
+A secret's second negative condition is "no constraint `X ▷? s` with `X ⪯ M₀` has `t` **strictly
+inside** `s`". At a **pre-resolved** system every constraint asks for a variable (Definition 4.4),
+and nothing sits strictly inside a variable — so the condition holds for free.
+
+That matters out of proportion to its triviality, because the endgame's `(ii)` step is the **only**
+consumer of the minimality of `M₁σ'`: discharging it by pre-resolvedness removes `XSecrWit`,
+`exists_minimal_xSecrWit`, `xPrecS_of_xPrec_ded` and the second appeal to property (P′) from the
+proof. And `lem:term_princ` compares systems *saturated for the priority rules*, which is to say
+pre-resolved — so this is the form the measure actually needs.
+
+What the variant still needs is the transport hypothesis `hprec`, because the transport branch of
+(P′) is reachable at a pre-resolved system too: a node of `u` may sit inside what `μ` puts at a
+variable whatever the constraints look like.
+-/
+
+section PreResolvedNode
+
+variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+
+/-- **Nothing sits strictly inside what a pre-resolved constraint asks for.** -/
+theorem not_isProperSubterm_of_preResolved (hpre : XPreResolved Γ) {τ : S.Srt} {X : α τ}
+    {s : Val S α ι τ} (hit : XItem.ded X s ∈ Γ) {υ : S.Srt} (u : Term S α υ) (i : ι) :
+    ¬ IsProperSubterm u (s i) := by
+  obtain ⟨x, rfl⟩ := hpre.varRhs _ hit
+  exact IsProperSubterm.var_inv
+
+end PreResolvedNode
+
+section SecrPreResolved
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+  {Γ Γ' : XSystem S α ι} {ρ μ : Subst S α α}
+
+
+/-- **`lem:secrets` at a pre-resolved system**, with no minimality and no second appeal to (P′). -/
+theorem xSecrSet_subset_image_subst_of_preResolved (i : ι) (hwf : XSysWF Γ)
+    (hstrat : XStrat Γ) (hpre : XPreResolved Γ)
+    (hprec : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
+        XPrecS Γ' (⟨τ, M.subst ρ⟩ : STerm S α) ⟨τ', N.subst ρ⟩)
+    (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrec Γ M N → XPrec Γ' (M.subst ρ) (N.subst ρ))
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
+      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
+    xSecrSet R Γ' ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ := by
+  rintro ⟨υ, u⟩ (hcst | ⟨τ₀, MF, t₀', hrule', hnb', ⟨j₀, hsub'⟩, hno₂, hno₃⟩)
+  · exact ⟨⟨υ, u⟩, Or.inl hcst, by simp only [Term.subst_eq_self_of_closed hcst.2.1]⟩
+  · dsimp only at hno₂ hno₃ hsub'
+    obtain ⟨M₀, t₀, hrule, hnb, rfl, rfl⟩ := hrules τ₀ MF t₀' hrule' hnb'
+    rw [Subsingleton.elim j₀ i, isubst_diag_apply] at hsub'
+    have hded₀ : XDed (xFactsNorm R Γ) M₀ t₀ := XDed.fact (Or.inr ⟨hrule, hnb⟩)
+    rcases xSecrCases_of_mem_subterms_subst hwf hstrat hprec hrep hrules
+        ⟨τ₀, M₀.subst ρ⟩ M₀ rfl t₀ hded₀ υ u (mem_subterms_of_isProperSubterm hsub') with
+      ⟨τ₁, M₁, t₁, q, hrule₁, hnb₁, hprop₁, hueq, hpe⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ |
+        ⟨N, hN, hpN⟩
+    · refine ⟨⟨υ, q⟩, Or.inr ⟨τ₁, M₁, t₁, hrule₁, hnb₁, ⟨i, hprop₁⟩, ?_, ?_⟩, by rw [hueq]⟩
+      · exact fun υ₂ Y w hw _ j hps =>
+          not_isProperSubterm_of_preResolved hpre hw q j hps
+      · intro N hpN hNd
+        refine hno₃ (N.subst ρ) ?_ ?_
+        · exact (hlev N M₁ (varFinset_subset_of_xDedNorm hwf hNd) hpN).trans
+            (xPrec_of_xPrecSEq hpe)
+        · have h1 := hrep N (fun _ : ι => q) hNd
+          have h2 : Val.isubst (diag μ) (fun _ : ι => q) = fun _ : ι => u := by
+            funext j
+            simp only [isubst_diag_apply]
+            exact hueq.symm
+          rwa [h2] at h1
+    · exact absurd hprop (hno₂ τ₂ X s hit hpx i)
+    · exact absurd hN (hno₃ N hpN)
+
+end SecrPreResolved
+
 end Procedure

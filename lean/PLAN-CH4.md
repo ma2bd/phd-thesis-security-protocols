@@ -4262,6 +4262,37 @@ annotation of §4b is therefore **demoted to optional**: wanted for naming `w_n`
 no longer load-bearing. That is the main reason to do the two checks before the refactor rather
 than after.
 
+### 4c. Idea 5, proved rather than argued: pre-resolvedness halves `lem:secrets`' endgame
+
+A secret's second negative condition is "no constraint `X ▷? s` with `X ⪯ M₀` has `t` **strictly
+inside** `s`". At a pre-resolved system every constraint asks for a variable (Definition 4.4's
+`XItem.VarRhs`), and nothing sits strictly inside a variable — so the condition holds for free
+(`not_isProperSubterm_of_preResolved`).
+
+That is worth more than its triviality suggests, because the endgame's `(ii)` step is the **only**
+consumer of the minimality of `M₁σ'`. Discharging it by pre-resolvedness gives
+`xSecrSet_subset_image_subst_of_preResolved`, which uses neither `XSecrWit`,
+`exists_minimal_xSecrWit`, `xPrecS_of_xPrec_ded` nor the second appeal to property (P′):
+
+| | lines |
+|---|---|
+| `xSecrSet_subset_image_subst` (general) | 77 |
+| `xSecrSet_subset_image_subst_of_preResolved` | **39** |
+
+and the three lemmas the general version needs have 6, 3 and 4 mentions each — definition plus that
+one proof — so they become deletable the moment the general form is not needed.
+
+**And it is the form the measure wants.** `lem:term_princ` compares systems *saturated for the
+priority rules*, which is to say pre-resolved. What keeps the general version alive for now is that
+`lem:term_preres`' `ℓ` clause is stated at *intermediate* systems, which need not be pre-resolved —
+exactly the dependency on stage 2 that was predicted: once the phase is in the state, `Secr` is
+read only at settled states and the general version can go.
+
+What the pre-resolved variant still needs is the transport hypothesis `hprec`, because (P′)'s
+transport branch is reachable at a pre-resolved system too: a node may sit inside what `μ` puts at a
+variable whatever the constraints look like. So pre-resolvedness removes the **minimality**, not
+the arity transport — findings 92 and 85 stand.
+
 ### 4b. Annotating the constraints with their arity: two checks that say it works
 
 A cheaper variant of "make the arity intrinsic": leave the terms purely first-order and carry the
