@@ -268,6 +268,17 @@ def xDropNorm (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !X
 
 @[simp] theorem xDropNorm_nil : xDropNorm ([] : XSystem S α ι) = [] := rfl
 
+theorem xDropNorm_cons_norm {it : XItem S α ι} (h : XItem.isNorm it = true)
+    (Γ : XSystem S α ι) : xDropNorm (it :: Γ) = xDropNorm Γ := by
+  rw [xDropNorm, List.filter_cons, xDropNorm]
+  simp [h]
+
+theorem xDropNorm_cons_not_norm {it : XItem S α ι} (h : XItem.isNorm it = false)
+    (Γ : XSystem S α ι) : xDropNorm (it :: Γ) = it :: xDropNorm Γ := by
+  rw [xDropNorm, List.filter_cons, xDropNorm]
+  simp [h]
+
+
 variable [DecidableEq (Sigma α)]
 
 theorem parLevel?_cons_none {it : XItem S α ι} (h : XItem.par it = none) (Γ : XSystem S α ι)
@@ -703,6 +714,97 @@ theorem xSatBy_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc :
 
 end Semantics
 
+/-! ## Dropping the normality conditions a solution does not see -/
+
+section Drop2
+
+/-- **Filtering a list cannot change what its readings offer**, when every item filtered out
+offers nothing. Both readings a solution looks at — the facts of `Φ, 𝒞` and the parameters — are of
+this shape, and a normality condition offers neither. -/
+theorem mem_map_filter_iff {β : Type} (f : XItem S α ι → Option β)
+    (g : XItem S α ι → Bool) (hg : ∀ it : XItem S α ι, g it = false → f it = none) :
+    ∀ (Γ : XSystem S α ι) (b : β), some b ∈ (Γ.filter g).map f ↔ some b ∈ Γ.map f := by
+  intro Γ
+  induction Γ with
+  | nil => exact fun b => Iff.rfl
+  | cons it rest ih =>
+    intro b
+    by_cases hit : g it = true
+    · rw [List.filter_cons_of_pos hit, List.map_cons, List.map_cons, List.mem_cons,
+        List.mem_cons, ih b]
+    · rw [List.filter_cons_of_neg (by simpa using hit), List.map_cons, List.mem_cons,
+        hg it (by simpa using hit), ih b]
+      simp
+
+theorem xFacts_xDropNorm (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : XSystem S α ι) : xFacts rc lv (xDropNorm Γ) = xFacts rc lv Γ := by
+  ext F
+  exact mem_map_filter_iff (XItem.fact rc lv) _
+    (fun it h => by cases it <;> simp_all [XItem.isNorm, XItem.fact]) Γ F
+
+theorem xPars_xDropNorm (Γ : XSystem S α ι) : xPars (xDropNorm Γ) = xPars Γ := by
+  ext p
+  exact mem_map_filter_iff XItem.par _
+    (fun it h => by cases it <;> simp_all [XItem.isNorm, XItem.par]) Γ p
+
+/-- **A block of normality conditions declares no parameter**, so appending one leaves the arity
+reading of a prefix alone — which is all the condition on a constraint's recipe looks at. -/
+theorem xPars_append_norm {A : XSystem S α ι} (hA : ∀ it ∈ A, XItem.isNorm it = true) :
+    ∀ pre : XSystem S α ι, xPars (pre ++ A) = xPars pre := by
+  intro pre
+  ext p
+  simp only [xPars, List.map_append, List.mem_append, Set.mem_ofPred_eq, or_iff_left_iff_imp]
+  intro hc
+  obtain ⟨it, hit, hpar⟩ := List.mem_map.mp hc
+  have hn := hA it hit
+  cases it <;> simp_all [XItem.isNorm, XItem.par]
+
+/-- **And a solution reads the prefix only through that**, so two prefixes with the same parameters
+make the same conditions. -/
+theorem xItemOk_congr_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ pre pre' : XSystem S α ι}
+    (hpars : xPars pre = xPars pre') {it : XItem S α ι}
+    (h : XItemOk E R weak rc lv Γ pre it) : XItemOk E R weak rc lv Γ pre' it := by
+  cases it with
+  | ded X t => exact ⟨⟨h.1.1, hpars ▸ h.1.2⟩, h.2⟩
+  | _ => exact h
+
+/-- **Peeling a block off the front of a run.** -/
+theorem xRunsFrom_append_left [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
+    ∀ (A B pre : XSystem S α ι), XRunsFrom E R weak rc lv Γ pre (A ++ B) →
+      XRunsFrom E R weak rc lv Γ (pre ++ A) B := by
+  intro A
+  induction A with
+  | nil => exact fun B pre h => by simpa using h
+  | cons it rest ih =>
+    intro B pre h
+    rw [List.cons_append, XRunsFrom_cons] at h
+    have hih := ih B (pre ++ [it]) h.2
+    rwa [List.append_assoc] at hih
+
+/-- **What a list whose non-normality part begins with `it` looks like**: a block of normality
+conditions, then `it`, then the rest. -/
+theorem exists_dropNorm_cons : ∀ (Δ : XSystem S α ι) (it : XItem S α ι) (L : XSystem S α ι),
+    xDropNorm Δ = it :: L → ∃ A rest : XSystem S α ι, Δ = A ++ it :: rest ∧
+      (∀ jt ∈ A, XItem.isNorm jt = true) ∧ xDropNorm rest = L := by
+  intro Δ
+  induction Δ with
+  | nil => exact fun it L h => absurd h (by simp [xDropNorm])
+  | cons jt rest ih =>
+    intro it L h
+    by_cases hjt : XItem.isNorm jt = true
+    · rw [xDropNorm_cons_norm hjt] at h
+      obtain ⟨A, rest', hdec, hA, hL⟩ := ih it L h
+      exact ⟨jt :: A, rest', by rw [hdec, List.cons_append], fun kt hkt => by
+        rcases List.mem_cons.mp hkt with rfl | hkt'
+        · exact hjt
+        · exact hA kt hkt', hL⟩
+    · rw [xDropNorm_cons_not_norm (by simpa using hjt), List.cons.injEq] at h
+      exact ⟨[], rest, by rw [h.1, List.nil_append], fun kt hkt => absurd hkt (by simp), h.2⟩
+
+end Drop2
+
 /-! ## The subsumption order -/
 
 section Subsume
@@ -740,16 +842,6 @@ theorem xDropNorm_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
 theorem Ren.sigma_injective {ρ : Ren S α} (hρ : ρ.Injective) :
     Function.Injective fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) :=
   fun p q h => by by_contra hc; exact Ren.sigma_ne hρ hc h
-
-theorem xDropNorm_cons_norm {it : XItem S α ι} (h : XItem.isNorm it = true)
-    (Γ : XSystem S α ι) : xDropNorm (it :: Γ) = xDropNorm Γ := by
-  rw [xDropNorm, List.filter_cons, xDropNorm]
-  simp [h]
-
-theorem xDropNorm_cons_not_norm {it : XItem S α ι} (h : XItem.isNorm it = false)
-    (Γ : XSystem S α ι) : xDropNorm (it :: Γ) = it :: xDropNorm Γ := by
-  rw [xDropNorm, List.filter_cons, xDropNorm]
-  simp [h]
 
 /-- A normality condition asks for nothing. -/
 theorem XItem.varRhs_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
