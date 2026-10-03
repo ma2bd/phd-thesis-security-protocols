@@ -3024,6 +3024,13 @@ theorem XTermPreStep.trans [Finite ι] {i : ι} {Γ Δ Θ : XSystem S α ι}
   · exact le_trans (h₂.level (hmid heq).2) (h₁.level (hmid heq).1)
   · exact le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1)
 
+/-- **Proposition 4.16 along a run of pre-resolution rules.** -/
+theorem xNpsOk_of_preStar {Γ Γ' : XSystem S α ι} (hok : XNpsOk Γ) (hrun : XPreStar Γ Γ') :
+    XNpsOk Γ' := by
+  induction hrun with
+  | refl => exact hok
+  | tail _ hstep ih => exact xNpsOk_of_step hstep ih
+
 end TermPreresDef
 
 section TermPreres
@@ -3051,6 +3058,30 @@ theorem xTermPreStep_of_xStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
     | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
         hxsfresh hμimg hμvars =>
       exact fun heq => xNmatch_le_project i hR (xNarrSet_subset_project (hcl _ _ _ rfl)) heq
+
+
+/-- **`lem:term_preres`** (procedure.tex:6633–6690): all six conclusions, for a derivation by
+pre-resolution rules. The thesis reduces it to one step — "Il suffit de montrer la propriété pour
+une seule étape de règle" — and that is what `XTermPreStep.trans` does, the conditional pair
+composing because the first component never rises.
+
+The invariants travel by themselves (`xSysWF_of_preStar`, `xStrat_of_preStar`,
+`xNpsOk_of_preStar`); what has to be supplied at each step is §4.1's convention on that step's
+unifier, which is finding 89's `XMguClosed`. -/
+theorem xTermPreStep_of_preStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α ι}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
+    (hcl : ∀ Δ Θ : XSystem S α ι, XPreStar Γ Δ → XStep Δ (some Θ) →
+      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
+        Θ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Δ i μ)
+    (hrun : XPreStar Γ Γ') : XTermPreStep R i Γ Γ' := by
+  have : Finite ι := Finite.of_subsingleton
+  induction hrun with
+  | refl => exact XTermPreStep.rfl' R i Γ
+  | @tail Δ Θ hrun hstep ih =>
+    have hwfΔ := xSysWF_of_preStar hwf hrun
+    exact ih.trans (xTermPreStep_of_xStep i hR hwfΔ (xSysWF_of_step hwfΔ hstep)
+      (xStrat_of_preStar hwf hstrat hrun) (xNpsOk_of_preStar hok hrun)
+      (hcl Δ Θ hrun hstep) hstep)
 
 end TermPreres
 
