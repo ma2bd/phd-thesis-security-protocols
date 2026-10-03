@@ -700,11 +700,22 @@ can be stated in the thesis' own terms:
     rules, `Discard` and `Relate`. It is **not** needed for `Narrowing`, `Constrain` or the
     `Context` rules, which introduce the rewrite rule's own fresh variables and can raise it: those
     cases close on an earlier component or on the endgame.
-  * `qadd`, `sar` — the endgame's two, open. They are read across the renaming `lem:preres_nounif`
-    produces, and the one piece of that already in hand is the bridge to the subsumption order:
-    an injective renaming of finitely many variables extends to an invertible one
-    (`exists_renInv_of_injOn`), which is what lets the thesis' "ρ|var*(Σ) est un renommage bien
-    formé inversible" be read as `XSubsumes`.
+  * `qadd` — clause (a), `Discard`'s, **transports under any renaming**
+    (`xQaddDiscardSet_ren`): the rule of the frame comes back by the inverse renaming and so does
+    the recipe deriving its value. Clauses (b) and (c) read the **binders**, and there the
+    inequality needs a clause the thesis does not state (finding 90): the `Z̄` come from a fixed
+    finite family and a renaming moves them out of it, so either the equations are counted up to
+    their binders — with the pre-image's recipe assignment *patched* at the `z̄`-holes — or `ρ` is
+    asked to fix the family, which is the thesis' own idiom for the two reserved names of a
+    standard system.
+  * `sar` — **invariant** under a renaming (`xSar_ren`): the variables it sums over are renamed and
+    the arities are positional, so they do not move. That is the "no drop" half of the endgame, and
+    it says where the thesis' drop there comes from — not from a renaming at all, but from the
+    branch where `ρ` is not one, "sinon, il existe `Y ∈ var*(Σ)` tel que `ar(Yρ) < ar(Y)`", a
+    second-order substitution sending a variable to a recipe of smaller arity. The bridge from that
+    dichotomy to the subsumption order is also in hand: an injective renaming of finitely many
+    variables extends to an invertible one (`exists_renInv_of_injOn`), which is what lets the
+    thesis' "`ρ|var*(Σ)` est un renommage bien formé inversible" be read as `XSubsumes`.
 
   What is left of §4.5 is **`lem:secrets`** (procedure.tex:6363–6580) — a well-founded induction on
   recipes under the pre-order `≺`, with two mutually-referencing variants, which is the hardest
