@@ -85,10 +85,10 @@ theorem xLevelsOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
     {M : Term S α τ} {xs : List (Sigma α)} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) :
     XLevelsOk (Γ₁ ++ XItem.ded X t₀ :: Γ₂)
       (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ) := by
-  refine ⟨fun q => parLevel_project q, fun p hp => ?_⟩
+  refine ⟨fun q => parLevel_project q, fun p hp hp' => ?_⟩
   by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
   · subst hpX
-    refine le_of_eq_of_le (dedLevel_eq_zero_of_not_mem ?_) (Nat.zero_le _)
+    refine absurd hp' ?_
     rw [xDed_append, xDed_substFo, xDed_substSo,
       xDed_eq_of_dedVar_none (it := XItem.solSo X M) rfl Γ₁ Γ₂]
     intro hc
@@ -98,7 +98,7 @@ theorem xLevelsOk_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
       exact hc.elim h1 h2
     · obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
       exact (dedVar_ne_of_mem_records _ jt hjt).2 hdv
-  · exact le_of_eq (dedLevel_project hpX)
+  · exact dedLevel_project hpX
 
 /-- **And the levels `Imitate` leaves alone**: its block publishes nothing and the constraints it
 inserts are fresh, so no old constraint gains arity — and the one it resolves, again, is no longer a
@@ -127,7 +127,7 @@ theorem xLevelsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
       rfl
     · obtain rfl : jt = XItem.solSo X M₀ := by simpa using h
       rfl
-  refine ⟨fun q => ?_, fun p hp => ?_⟩
+  refine ⟨fun q => ?_, fun p hp hp' => ?_⟩
   · rw [parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) (forall₂_substSo _ _)) q, hsys,
       parLevel_replace_block (it := XItem.ded X t₀) rfl hpar q]
   -- an old constraint is none of the fresh ones
@@ -144,8 +144,8 @@ theorem xLevelsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
   rw [dedLevel_forall₂ (forall₂_substSo _ _) p, hsys]
   by_cases hpX : p = (⟨τ, X⟩ : Sigma α)
   · subst hpX
-    refine le_of_eq_of_le (dedLevel_eq_zero_of_not_mem ?_) (Nat.zero_le _)
-    rw [xDed_append, xDed_append]
+    refine absurd hp' ?_
+    rw [xDed_substSo, hsys, xDed_append, xDed_append]
     intro hc
     obtain ⟨h1, h2⟩ := not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl
     rcases hc with (hc | hc) | hc
@@ -153,8 +153,8 @@ theorem xLevelsOk_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α �
     · obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
       exact (hne jt hjt).2 hdv
     · exact h2 hc
-  · exact le_of_eq (dedLevel_replace_block (it := XItem.ded X t₀) rfl
-      (by simpa [XItem.dedVar] using fun hc => hpX hc.symm) hne)
+  · exact dedLevel_replace_block (it := XItem.ded X t₀) rfl
+      (by simpa [XItem.dedVar] using fun hc => hpX hc.symm) hne
 
 /-- **And the fresh constraints get the arity of the one the step resolves**: the block sits where
 that constraint stood, so the parameters published before them are the same. -/

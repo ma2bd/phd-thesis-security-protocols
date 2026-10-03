@@ -484,7 +484,7 @@ theorem xRecordOk_idSubst (hwf : XSysWF Γ) (hlev : XLevelsOk Γ Γ') :
     by_contra hc
     exact hnp ((parLevel_pos_iff Γ p).mp (by omega))
   rw [Term.idSubst, maxpar_var, maxar_var, hlev.1 p, h0]
-  exact ⟨Nat.zero_le _, hlev.2 p hp⟩
+  exact ⟨Nat.zero_le _, hlev.le p hp⟩
 
 /-- **Total stratification travels to the next system.** -/
 theorem xTotStratSys_of_keeps (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ')

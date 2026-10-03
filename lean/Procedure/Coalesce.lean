@@ -195,14 +195,14 @@ theorem xLevelsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
     intro jt hjt
     obtain rfl : jt = XItem.solSo X₂ (Term.var X₁) := by simpa using hjt
     rfl
-  refine ⟨fun q => ?_, fun p hp => ?_⟩
+  refine ⟨fun q => ?_, fun p hp hp' => ?_⟩
   · rw [parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) (forall₂_substSo _ _)) q, hnew,
       hold, parLevel_replace_block (it := XItem.ded X₂ t) rfl hpar q]
   rw [dedLevel_forall₂ (forall₂_substSo _ _) p, hnew, hold]
   by_cases hpX : p = (⟨τ, X₂⟩ : Sigma α)
   · subst hpX
-    refine le_of_eq_of_le (dedLevel_eq_zero_of_not_mem ?_) (Nat.zero_le _)
-    rw [xDed_append, xDed_append]
+    refine absurd hp' ?_
+    rw [xDed_substSo, hnew, xDed_append, xDed_append]
     intro hc
     obtain ⟨h1, h2⟩ :=
       not_mem_xDed_of_dedVar (Γ₁ := A) (it := XItem.ded X₂ t) (hold ▸ hwf) rfl
@@ -212,8 +212,8 @@ theorem xLevelsOk_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X
       obtain rfl : jt = XItem.solSo X₂ (Term.var X₁) := by simpa using hjt
       exact absurd hdv (by simp [XItem.dedVar])
     · exact h2 hc
-  · refine le_of_eq (dedLevel_replace_block (it := XItem.ded X₂ t) rfl
-      (by simpa [XItem.dedVar] using fun hc => hpX hc.symm) fun jt hjt => ?_)
+  · refine dedLevel_replace_block (it := XItem.ded X₂ t) rfl
+      (by simpa [XItem.dedVar] using fun hc => hpX hc.symm) fun jt hjt => ?_
     obtain rfl : jt = XItem.solSo X₂ (Term.var X₁) := by simpa using hjt
     exact ⟨rfl, by simp [XItem.dedVar]⟩
 

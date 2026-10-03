@@ -4234,6 +4234,34 @@ and the invariants the refactor is meant to retire, by number of mentions:
 | `XRulesLegal` | 10 | the pending region |
 | `XRuleOkOn` | 8 | the pending region |
 
+### 4a-bis. Stage 1a, done: `XLevelsOk`'s second clause is now an equality
+
+`XLevelsOk`'s `dedLevel` half read `∀ p ∈ xDed Γ, dedLevel Γ' p ≤ dedLevel Γ p`. The inequality was
+there for **one** reason: the variable a step *resolves* leaves `xDed`, and `dedLevel` of a
+non-constraint is `0`. So the clause conflated two different facts — "the arity did not move" and
+"the constraint is gone". It now reads
+
+```
+∀ p ∈ xDed Γ, p ∈ xDed Γ' → dedLevel Γ' p = dedLevel Γ p
+```
+
+which is the honest statement: **no rule changes the arity of a constraint it keeps.** The old form
+is `XLevelsOk.le`, a four-line consequence via `dedLevel_eq_zero_of_not_mem`, so **no consumer
+changed** beyond `hlev.2 ↦ hlev.le` at five sites. The seven producers now prove the equality, and
+in each the branch for the resolved variable became `absurd hp'` — the case is impossible once the
+hypothesis says the variable is still a constraint — instead of a detour through `0 ≤ _`.
+
+Blast radius, as predicted: four files (`Vnps`, `Resolve`, `Coalesce`, `TotStrat`), 100 insertions
+and 82 deletions, nothing outside. Build clean, no `sorry`, axioms unchanged, contract held.
+
+**What this settles.** The benefit of carrying the arity on the constraint is now available
+*without* carrying it: `dedLevel` is stable at every constraint that survives a step, stated as
+such. In particular finding 85's dichotomy is statable again — a renaming preserves every surviving
+arity by this clause, so a substitution that lowers one is visibly a different thing. The
+annotation of §4b is therefore **demoted to optional**: wanted for naming `w_n` and for legibility,
+no longer load-bearing. That is the main reason to do the two checks before the refactor rather
+than after.
+
 ### 4b. Annotating the constraints with their arity: two checks that say it works
 
 A cheaper variant of "make the arity intrinsic": leave the terms purely first-order and carry the
