@@ -700,9 +700,78 @@ theorem xTermPre_of_xStep [Kinds S] {Γ Δ : XSystem S α ι} {i : ι}
     exact xTermPre_project hf ts (hcl _ _ _ rfl) hrule hsupp
       (fun p hp q hq => (hμimg p hp q hq).1) hμvars
 
+/-! ### Two of the main rules
+
+`Relate` moves none of the four either, and `Constrain` is the rule that **drops** the second: it
+solves an equality constraint, and there is one fewer of them. Those are the two cases of
+`lem:term_princ` that need nothing of the secrets.
+-/
+
+/-- **`Relate` keeps the four.** The constraint it adds asks for the value of a rule the frame
+already has, and the equation it records carries no value at all. -/
+theorem xTermPre_relate [Kinds S] {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ)
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) :
+    XTermPre R i Γ
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+        XItem.norm t₀]) := by
+  have ht₀ : (⟨τ, t₀⟩ : XVal S α ι) ∈ Γ.flatMap XItem.measVals :=
+    List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, List.mem_singleton_self _⟩
+  have hflat : ∀ q ∈ (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]).flatMap
+        XItem.measVals, q ∈ Γ.flatMap XItem.measVals := by
+    intro q hq
+    obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+    simp only [List.mem_append, List.mem_cons] at hit
+    rcases hit with hc | rfl | rfl | rfl | hc
+    · exact List.mem_flatMap.mpr ⟨it, hc, hqit⟩
+    · obtain rfl : q = ⟨τ, t₀⟩ := List.mem_singleton.mp hqit
+      exact ht₀
+    · exact absurd hqit (by simp [XItem.measVals])
+    · exact absurd hqit (by simp [XItem.measVals])
+    · exact absurd hc (by simp)
+  refine xTermPre_of_subset
+    (xSt_mono_of_mem fun q hq => mem_xSt_of_mem_flatMap (hflat q hq) i) ?_
+    (xNresSet_mono_of_mem fun q hq => vars_subset_xNresSet_of_mem_flatMap (hflat q hq)) ?_
+  · refine xStNorm_mono_of_mem fun p hp => ?_
+    exact List.mem_append_left _ hp
+  · have h3 : cCount ([XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+        XItem.norm t₀] : XSystem S α ι) = 0 := by
+      rw [cCount, List.countP_eq_zero]
+      intro it hit
+      simp only [List.mem_cons] at hit
+      rcases hit with rfl | rfl | rfl | hc
+      · simp [XItem.isEq]
+      · simp [XItem.isEq]
+      · simp [XItem.isEq]
+      · exact absurd hc (by simp)
+    simp only [cCount_append, h3]
+    omega
+
 end PreRules
 
 end Pre
+
+section Constrain
+
+/-- **`Constrain` drops the second component**: it solves an equality constraint of `𝒞`, and the
+system it leaves has one fewer. -/
+theorem cCount_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    (μ : Subst S α α) (xs : List (Sigma α)) :
+    cCount (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+      < cCount (Γ₁ ++ XItem.eq u v :: Γ₂) := by
+  have hnorm : cCount ([XItem.norm u] : XSystem S α ι) = 0 := by
+    rw [cCount, List.countP_eq_zero]
+    intro it hit
+    rw [List.mem_singleton] at hit
+    subst hit
+    simp [XItem.isEq]
+  have heq : cCount (XItem.eq u v :: Γ₂) = cCount Γ₂ + 1 := by
+    rw [cCount, List.countP_cons, cCount]
+    simp [XItem.isEq]
+  simp only [cCount_append, cCount_xRecordsFo, cCount_xSubstFo, hnorm, heq]
+  omega
+
+end Constrain
 
 /-! ## `lem:comp_ell`: the levels of the secrets
 
