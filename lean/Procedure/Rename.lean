@@ -770,7 +770,64 @@ theorem xRecordsFo_ren (hinv : RenInv ρ σ) (xs : List (Sigma α)) (μ : Subst 
   rw [Function.comp_apply, Function.comp_apply, XItem.ren, rcRen_ren hinv.left]
   rfl
 
+/-- **The identity assignments are their own renamings**, which is what lets the *syntactic*
+facts `▷_{Φ,𝒞}` rename: they are read at `idSubst` and `dsubstVars`. -/
+theorem rcRen_idSubst (hinv : RenInv ρ σ) :
+    rcRen ρ σ (Term.idSubst : Subst S α α) = Term.idSubst := by
+  funext τ y
+  change Term.subst ρ.toSubst (Term.var (σ τ y)) = Term.var y
+  rw [Term.subst_var, Ren.toSubst_apply, hinv.right]
+
+theorem lvRen_dsubstVars (hinv : RenInv ρ σ) :
+    lvRen ρ σ (dsubstVars S α ι) = dsubstVars S α ι := by
+  funext τ y i
+  change Term.subst (fun ν z => diag ρ.toSubst ν z i) (Term.var (σ τ y)) = Term.var y
+  rw [Term.subst_var]
+  change ρ.toSubst τ (σ τ y) = Term.var y
+  rw [Ren.toSubst_apply, hinv.right]
+
+/-- **The fact a renamed item offers as a constraint or a rule is the renamed fact**, which is
+`XItem.fact_ren` with the constraints included — the reading `▷_{Φ,𝒞}` uses. -/
+theorem XItem.factC_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc : Subst S α α)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (it : XItem S α ι) {F : XFact S α ι}
+    (hf : XItem.factC rc lv it = some F) :
+    XItem.factC (rcRen ρ σ rc) (lvRen ρ σ lv) (XItem.ren ρ it)
+      = some ⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ := by
+  cases it with
+  | ded X t =>
+    simp only [XItem.factC, Option.some.injEq] at hf
+    subst hf
+    simp [XItem.ren, XItem.factC, rcRen_ren h, isubst_lvRen h]
+  | know M t =>
+    simp only [XItem.factC, XItem.fact, Option.some.injEq] at hf
+    subst hf
+    simp [XItem.ren, XItem.factC, XItem.fact, subst_rcRen h rc M, isubst_lvRen h lv t]
+  | _ => exact absurd hf (by simp [XItem.factC, XItem.fact])
+
+theorem mem_xFactsC_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} {F : XFact S α ι}
+    (hmem : F ∈ xFactsC rc lv Γ) :
+    (⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ : XFact S α ι)
+      ∈ xFactsC (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) := by
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hmem
+  exact List.mem_map.mpr ⟨XItem.ren ρ it, mem_xRen_of_mem hit,
+    XItem.factC_ren h rc lv it hfact⟩
+
 end Assign
+
+section DedSyn
+
+variable [Kinds S] {ρ σ : Ren S α}
+
+/-- **And a syntactic derivation renames**, which is the premise `Discard` reads. -/
+theorem xDedSyn_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (hd : XDed (xFactsSyn Γ) M t) :
+    XDed (xFactsSyn (xRen ρ Γ)) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) := by
+  refine XDed.substBoth (fun _ M₀ t₀ hm => .fact ?_) hd
+  have hc := mem_xFactsC_ren hinv.left hm
+  rwa [rcRen_idSubst hinv, lvRen_dsubstVars hinv] at hc
+
+end DedSyn
 
 /-! ## The semantics travels with the renaming -/
 
