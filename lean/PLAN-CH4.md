@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~50,900 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~51,100 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3499,11 +3499,19 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `var*(Σ)`, a finite set, and an injection on a finite subset of an infinite one extends to a
    bijection.
 
-   What is left of (5) is the other half: restricting a solution from `Γ'` to `xRen ρ Γ` by
-   dropping the extra normality conditions `𝒩ρ ⊆ 𝒩'` allows. Nothing about it is deep — a
-   normality condition offers no fact and declares no parameter, so neither `xFacts` nor `xPars`
-   notices one — but the two systems' *prefixes* differ as lists where their non-normality parts
-   agree, so it is an induction relating the two readings rather than a rewrite. Together they are what `lem:comp_std` consumes as its
+   **And (5) is whole** (`XSubsumes.satBy`): "toute solution de `Σ'` est solution de `Σ`"
+   (procedure.tex:1692). Its other half is the restriction from `Γ'` down to `Σρ`, dropping the
+   extra normality conditions `𝒩ρ ⊆ 𝒩'` allows. Nothing about it is deep — a normality condition
+   offers no fact (`xFacts_xDropNorm`) and declares no parameter (`xPars_xDropNorm`), and its own
+   clause does not read the prefix at all (`xItemOk_norm_congr_pre`) — but the two systems'
+   *prefixes* differ as lists where their non-normality parts agree, so it is an induction
+   (`xRunsFrom_dropNorm`) peeling a block of normality conditions off whichever side has one, with
+   `xItemOk_congr_pars` and `xItemOk_congr_facts` to say that a solution reads a prefix only
+   through its parameters and a system only through its facts.
+
+   **With (4) and (5) in hand, `lem:comp_std`'s first hypothesis is discharged at the concrete
+   order** (`XSubsumes.good`). What is left before the stopping condition is a theorem there is (6)
+   alone: `XReplays`, the ten per-rule replays. Together they are what `lem:comp_std` consumes as its
    `hsub` and `hlift`, after which the stopping condition is a theorem at the concrete order.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
