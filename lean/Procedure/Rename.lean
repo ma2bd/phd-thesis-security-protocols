@@ -694,6 +694,32 @@ theorem xSubstSo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ
   rw [xSubstSo, xRen, xRen, xSubstSo, List.map_map, List.map_map]
   exact List.map_congr_left fun it _ => XItem.substSo_ren h μ it
 
+/-- **A renaming carries the one-point substitution to the one-point substitution** at the renamed
+variable and the renamed term, which is how `Coalesce`, `Imitate` and `Project` record what they
+resolve. -/
+theorem rcRen_oneSubst [DecidableEq (Sigma α)] (hinv : RenInv ρ σ) {τ₀ : S.Srt} (x : α τ₀)
+    (M : Term S α τ₀) :
+    rcRen ρ σ (oneSubst x M) = oneSubst (ρ τ₀ x) (M.subst ρ.toSubst) := by
+  funext τ y
+  have hiff : ((⟨τ, σ τ y⟩ : Sigma α) = ⟨τ₀, x⟩) ↔ ((⟨τ, y⟩ : Sigma α) = ⟨τ₀, ρ τ₀ x⟩) := by
+    constructor
+    · rintro hc
+      simp only [Sigma.mk.injEq] at hc ⊢
+      obtain ⟨rfl, hh⟩ := hc
+      exact ⟨rfl, heq_of_eq (by rw [← eq_of_heq hh, hinv.right])⟩
+    · rintro hc
+      simp only [Sigma.mk.injEq] at hc ⊢
+      obtain ⟨rfl, hh⟩ := hc
+      exact ⟨rfl, heq_of_eq (by rw [eq_of_heq hh, hinv.left])⟩
+  rw [rcRen, oneSubst, oneSubst]
+  by_cases hc : (⟨τ, y⟩ : Sigma α) = ⟨τ₀, ρ τ₀ x⟩
+  · rw [dite_eq_left_of_eq_true (eq_true (hiff.mpr hc)),
+      dite_eq_left_of_eq_true (eq_true hc)]
+    obtain rfl : τ = τ₀ := congrArg Sigma.fst hc
+    rfl
+  · rw [dite_eq_right_of_eq_false (eq_false fun h => hc (hiff.mp h)),
+      dite_eq_right_of_eq_false (eq_false hc), Term.subst_var, Ren.toSubst_apply, hinv.right]
+
 end Assign
 
 /-! ## The semantics travels with the renaming -/
