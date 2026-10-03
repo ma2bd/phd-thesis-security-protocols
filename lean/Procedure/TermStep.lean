@@ -773,6 +773,135 @@ theorem cCount_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
 
 end Constrain
 
+/-! ## What `Narrowing` does to the first component
+
+The thesis' `Narrowing` case (procedure.tex:6903–6945) is where the measure's first component
+actually **drops**, and the drop is the reason `narr` comes first. The step replaces `t₀` by `r`
+throughout `Φ` and `𝒞` and applies the unifier, so the narrowable terms of what comes out are
+among the replaced narrowable terms of what went in — and `t₀` itself, which *was* narrowable, is
+not: it has become `rμ`, which the step has just marked normal.
+
+Two facts about the replacement go into it, and neither is in §2.5's layer: the subterms of a
+replaced term are the replacements of subterms together with the subterms of what was put there,
+and a closed `R`-reduced term has closed `R`-reduced subterms.
+-/
+
+section Narrowing
+
+/-- **The subterms of a replaced term.** Each is either the replacement of a subterm of the term,
+or a subterm of what the replacement puts in. -/
+theorem mem_subterms_of_replaces {E : Rules S α} {ρ : ElemRepl S α} :
+    ∀ {τ : S.Srt} {t u : Term S α τ}, Replaces E ρ t u →
+      ∀ q ∈ u.subterms,
+        (∃ p ∈ t.subterms, ∃ p' : Term S α p.1, Replaces E ρ p.2 p' ∧ q = ⟨p.1, p'⟩) ∨
+          q ∈ ρ.target.subterms := by
+  intro τ t u h
+  induction h with
+  | var x =>
+    intro q hq
+    rw [Term.subterms_var, Set.mem_singleton_iff] at hq
+    subst hq
+    exact Or.inl ⟨⟨_, Term.var x⟩, Term.self_mem_subterms _, Term.var x, Replaces.var x, rfl⟩
+  | @hit υ t hτ hm =>
+    cases hτ
+    exact fun q hq => Or.inr hq
+  | @miss υ g hg vs ws hnm hall ih =>
+    intro q hq
+    rw [Term.subterms_app] at hq
+    rcases hq with rfl | hq
+    · exact Or.inl ⟨⟨_, Term.app g hg vs⟩, Term.self_mem_subterms _, Term.app g hg ws,
+        Replaces.miss hnm hall, rfl⟩
+    · rw [Set.mem_iUnion] at hq
+      obtain ⟨k, hk⟩ := hq
+      rcases ih k q hk with ⟨p, hp, p', hrep, rfl⟩ | hc
+      · refine Or.inl ⟨p, ?_, p', hrep, rfl⟩
+        rw [Term.subterms_app]
+        exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨k, hp⟩)
+      · exact Or.inr hc
+
+/-- **A closed `R`-reduced term has closed `R`-reduced subterms**, so the terms `Narr(Σ)` takes
+away stay away. -/
+theorem ClosedRed.subterm [DecidableEq (Sigma α)] {R : Rules S α} {q w : STerm S α}
+    (hq : ClosedRed R q) (hw : w ∈ q.2.subterms) : ClosedRed R w :=
+  ⟨Finset.eq_empty_iff_forall_notMem.mpr fun p hp => by
+      have := Term.varFinset_subset_of_mem_subterms hw hp
+      rw [hq.1] at this
+      exact absurd this (by simp),
+    normal_of_mem_subterms hq.2 hw⟩
+
+/-- **A replacement whose redex matches nowhere is the identity.** -/
+theorem replaces_self_of_not_hasMatch {E : Rules S α} {ρ : ElemRepl S α} :
+    ∀ {τ : S.Srt} (t : Term S α τ), ¬ HasMatch E ρ t → Replaces E ρ t t := by
+  intro τ t
+  induction t with
+  | var x => exact fun _ => Replaces.var x
+  | app f hf ts ih =>
+    intro hnm
+    refine Replaces.miss (fun hc => hnm ?_) fun k => ih k fun hc => hnm (HasMatch.inArg hf ts k hc)
+    obtain ⟨hτ, ws, hwe, hall⟩ := hc
+    rw [hwe]
+    exact HasMatch.here hτ ws hall
+
+/-- **And the redex of a syntactic replacement that matches somewhere is a subterm.** -/
+theorem mem_subterms_of_hasMatch {ρ : ElemRepl S α} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, HasMatch (∅ : Rules S α) ρ t →
+      (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∈ t.subterms := by
+  intro τ t h
+  induction h with
+  | here hτ ts hall =>
+    cases hτ
+    obtain rfl : ts = ρ.args := funext fun k => conv_empty_iff.mp (hall k)
+    exact Term.self_mem_subterms _
+  | inArg hf ts k _ ih =>
+    rw [Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨k, ih⟩)
+
+/-- **So a term the redex is not a subterm of is left alone.** -/
+theorem synReplaces_self_of_not_mem_subterms {ρ : ElemRepl S α} {τ : S.Srt} {t : Term S α τ}
+    (h : (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∉ t.subterms) :
+    SynReplaces ρ t t :=
+  replaces_self_of_not_hasMatch t fun hc => h (mem_subterms_of_hasMatch hc)
+
+/-- **The values a narrowed item carries are the narrowings of the values the item carries.** -/
+theorem measVals_narrows {e : ElemRepl S α} {it it' : XItem S α ι}
+    (h : XItem.Narrows e it it') (w' : XVal S α ι) (hw' : w' ∈ XItem.measVals it') :
+    ∃ w : Val S α ι w'.1, (⟨w'.1, w⟩ : XVal S α ι) ∈ XItem.measVals it ∧
+      ∀ j : ι, SynReplaces e (w j) (w'.2 j) := by
+  cases h with
+  | pub w => exact absurd hw' (by simp [XItem.measVals])
+  | @ded τ X t t' hr =>
+    obtain rfl : w' = ⟨τ, t'⟩ := List.mem_singleton.mp hw'
+    exact ⟨t, List.mem_singleton_self _, hr⟩
+  | @eq τ u u' v v' hu hv =>
+    rcases (by simpa [XItem.measVals] using hw' : w' = ⟨τ, u'⟩ ∨ w' = ⟨τ, v'⟩) with rfl | rfl
+    · exact ⟨u, by simp [XItem.measVals], hu⟩
+    · exact ⟨v, by simp [XItem.measVals], hv⟩
+  | @neq τ u u' v v' hu hv =>
+    rcases (by simpa [XItem.measVals] using hw' : w' = ⟨τ, u'⟩ ∨ w' = ⟨τ, v'⟩) with rfl | rfl
+    · exact ⟨u, by simp [XItem.measVals], hu⟩
+    · exact ⟨v, by simp [XItem.measVals], hv⟩
+  | @know τ M t t' hr =>
+    obtain rfl : w' = ⟨τ, t'⟩ := List.mem_singleton.mp hw'
+    exact ⟨t, List.mem_singleton_self _, hr⟩
+  | eqn Zs M N => exact absurd hw' (by simp [XItem.measVals])
+  | norm t => exact absurd hw' (by simp [XItem.measVals])
+  | solFo x t => exact absurd hw' (by simp [XItem.measVals])
+  | solSo X M => exact absurd hw' (by simp [XItem.measVals])
+
+/-- **And so for the whole system.** -/
+theorem exists_measVals_of_forall₂_narrows {e : ElemRepl S α} :
+    ∀ {Γ Γ' : XSystem S α ι}, List.Forall₂ (XItem.Narrows e) Γ Γ' →
+      ∀ w' ∈ Γ'.flatMap XItem.measVals, ∃ w : Val S α ι w'.1,
+        (⟨w'.1, w⟩ : XVal S α ι) ∈ Γ.flatMap XItem.measVals ∧
+          ∀ j : ι, SynReplaces e (w j) (w'.2 j) := by
+  intro Γ Γ' h w' hw'
+  obtain ⟨it', hit', hw'it⟩ := List.mem_flatMap.mp hw'
+  obtain ⟨it, hit, hrel⟩ := exists_mem_of_forall₂_right h hit'
+  obtain ⟨w, hw, hall⟩ := measVals_narrows hrel w' hw'it
+  exact ⟨w, List.mem_flatMap.mpr ⟨it, hit, hw⟩, hall⟩
+
+end Narrowing
+
 /-! ## `lem:comp_ell`: the levels of the secrets
 
 The third component is `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, and the thesis bounds it in two steps: a
