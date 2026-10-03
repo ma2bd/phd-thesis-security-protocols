@@ -1101,6 +1101,30 @@ theorem xDedNorm_subst_of_items (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals
     rw [Term.subst_app, hval]
     exact .app hf hpubf _ _ ih
 
+/-- **`lem:inv_deduc_local`(3) for `Φ^𝒩`, as a condition on the two systems**: the replay lowers
+the recipe instead of substituting it — `M ⪰ N ▷_{Φ'^𝒩',𝒞'} t` — which is what `Discard` gives
+and hypothesis (3b) of `lem:secrets` asks for. Since `⪯` passes through a public application
+(Lemma 4.17(2)), it is enough to lower it at each fact. -/
+theorem xDedNorm_lower_of_items
+    (hded : ∀ {τ : S.Srt} (X : α τ) (w : Val S α ι τ), XItem.ded X w ∈ Γ →
+      ∃ N : Term S α τ, XPrec Γ' N (Term.var X) ∧ XDed (xFactsNorm R Γ') N w)
+    (hknow : ∀ {τ : S.Srt} (M : Term S α τ) (w : Val S α ι τ), XItem.know M w ∈ Γ →
+      XNormBased R Γ w → ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N w) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
+      ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N t := by
+  intro τ M t h
+  induction h with
+  | @fact υ M₀ u hmem =>
+    rcases hmem with ⟨X, hXe, hXmem⟩ | ⟨hrule, hnb⟩
+    · dsimp only at hXe hXmem
+      rw [hXe]
+      exact hded X u hXmem
+    · dsimp only at hrule hnb
+      exact hknow M₀ u hrule hnb
+  | @app υ f hf hpubf Ms ts _ ih =>
+    choose Ns hprec hd using ih
+    exact ⟨Term.app f hf Ns, XPrec.app hf hprec, .app hf hpubf _ _ hd⟩
+
 /-- **The shape a pre-resolution rule's replay takes.** The rule replaces one constraint `X ▷? v`
 by the record `X ↦ M` and substitutes `M` for `X`, keeping every other item up to the
 substitutions — `xCarries_resolve`'s shape, read for `Φ^𝒩`. All that is left to check at the
