@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~51,500 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~51,700 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3549,12 +3549,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    rename, and what is left of (6) is the ten rules themselves, each a matter of renaming its own
    constructor's data.
 
-   **The first two are done**, and they confirm the estimate was about right: `Coalesce`
-   (`xStep_coalesce_ren`) is four lines, and `Imitate` (`xStep_imitate_ren`) about twenty, the
-   extra being its invented variables — fresh for the renamed system because `var(Σ)` renames
-   (`not_mem_xVars_ren`) and pairwise distinct because the renaming is injective. `Fail` needs
-   nothing: it produces `none`, so it is never a step of a derivation and `XTrans` never sees it.
-   What is left is `Project` and the six main rules.
+   **Table 4.1 is done** (`xStep_ren`): a pre-resolution step replays under a renaming.
+   `Coalesce` (`xStep_coalesce_ren`) is four lines; `Imitate` (`xStep_imitate_ren`) about twenty,
+   the extra being its invented variables — fresh for the renamed system because `var(Σ)` renames
+   (`not_mem_xVars_ren`) and pairwise distinct because the renaming is injective; and `Project`
+   (`xStep_project_ren`) about eighty, one block per premise, each from its lemma of the layer: the
+   rule of the frame by `xRule_ren`, its legality by `xRecipeOpen_ren`, the occurs-check and the
+   support conditions by injectivity, the coverage and freshness conditions by `xCovered_xRen`,
+   `not_mem_xIntro_ren` and `not_mem_xSolved_ren`, the unifier's equation by `isubst_lvRen_fo`, and
+   its well-formedness by `foOk_ren` — with the output from the three substitution commutations and
+   `xRecordsFo_ren`. `Fail` is not a case at all: it concludes at `none`, so it cannot be a step of
+   a derivation and `cases` discards it. What is left is the six main rules of Table 4.2.
 
    Three notes for that work, each of which cost an iteration here. The value-level commutations
    are best **derived from the term-level ones** rather than proved again: `isubst_lvRen_fo` is
