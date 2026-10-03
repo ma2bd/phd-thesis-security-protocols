@@ -4058,7 +4058,9 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    to need. The `.tex` carries six marks of this kind, and they are a good map of where the chapter
    is thin:
 
-   * procedure.tex:4983, "`% ** <= à détailler`" — §4.4.
+   * procedure.tex:4983, "`% ** <= à détailler`" — the `Narrowing` case of §4.4's per-rule
+     completeness, "`θ, λ' ⊨ Σ'`", which is part of Proposition 4.30 and **formalised**
+     (`Procedure/Narrow.lean`, `Procedure/Complete.lean`).
    * procedure.tex:6665, "`% ** justification... ??`" — `lem:term_preres`' `|Σ|¹_st ≥ |Σ'|¹_st`
      for `Project`, said to follow "de la définition de l'unificateur principal `μ`". This is
      **finding 89**: the reading that suggests itself is false, and what is true is `XMguClosed`.
@@ -4074,9 +4076,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      `rμ` sits inside, available because `r ∈ st(l̄) ∪ 𝒵[∅]↓` and `lᵢμ = tᵢμ`.
    * procedure.tex:7306, "`% ** détailler ?`" — commented out, in §4.6.
 
-   Three of the five live ones are finding 89, one is now closed, and the §4.4 one is in a part
-   already formalised — so the marks are concentrated almost entirely on the **mgu conventions**,
-   which is where finding 89 says the chapter's one false reading is.
+   So of the five live marks, **three are finding 89** — §4.1's conventions on the unifiers, where
+   the chapter's one false reading is — and the other two are now closed. The author's own sense of
+   where the chapter was thin was accurate, and it pointed at exactly the place that turned out to
+   contain an error rather than merely a gap.
 
 ## Plan for the rest, and what the encoding should let us cut
 
