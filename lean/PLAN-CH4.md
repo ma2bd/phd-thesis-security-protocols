@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~51,100 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~51,300 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3524,10 +3524,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the honest estimate is a file of its own, on the scale of §4.4's per-rule work, not an
    afternoon.
 
-   What is *not* in doubt is that it goes through, and the shape is fixed: `image_of_mem_map_ren`
-   is the generic form every `Option`-valued reading takes (`xPars_xRen` and `xDed_xRen` are its
-   two instances so far), and `xRen_xRen` means each rule only has to be replayed **once**, in the
-   forward direction, the backward one following by renaming with the inverse. Together they are what `lem:comp_std` consumes as its
+   What is *not* in doubt is that it goes through, and the shape is fixed. Two generic lemmas carry
+   the readings — `image_of_mem_map_ren` for the ones given through an `Option`-valued field
+   (`xPars`, `xDed`, `xSolved`) and `biUnion_of_ren` for the ones given as a union over the items
+   (`xIntro`, `xValVars`, `xCovered`, and through them `xVars`) — and `xRen_xRen` means each rule
+   has to be replayed **once**, in the forward direction, the backward one following by renaming
+   with the inverse.
+
+   **The layer those rest on is now built.** Besides the arity readings (`nPars_xRen`,
+   `parLevel_xRen`, `dedLevel_xRen`) and the whole semantics (`xSatBy_ren`), a renaming is now
+   known to carry: the variables of a term (`Term.varFinset_ren`) and of a value
+   (`Val.vars_ren`); publicness (`pubTerm_ren`); the parameters, the constraint variables, the
+   resolved variables and the introduced ones (`xPars_xRen`, `xDed_xRen`, `xSolved_xRen`,
+   `xIntro_xRen`); the value, covered and recipe readings and so `var(Σ)` itself (`xValVars_xRen`,
+   `xCovered_xRen`, `xVars_xRen`) — which is what every freshness side condition of the ten rules
+   reads; and the three things a rule's premises are made of besides those: an environment rule
+   (`xRule_ren`), an open recipe (`xRecipeOpen_ren`) and a well-formed unifier (`foOk_ren`).
+
+   What is left for (6) is `xSubstSo`/`xSubstFo`/`oneSubst` commuting with the renaming, and then
+   the ten rules themselves. Together they are what `lem:comp_std` consumes as its
    `hsub` and `hlift`, after which the stopping condition is a theorem at the concrete order.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
