@@ -3833,6 +3833,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Discard`'s, binds nothing and transports under any renaming; it is clauses (b) and (c),
    `Context-2`'s and `Context-1`'s, that read the binders.
 
+91. **And the same bound needs `ρ` to fix the rules' variables, which the thesis gets free from
+   `supp(ρ) ⊆ 𝒳²`.** Working out clauses (b) and (c) of finding 90 turns up a second clause, and
+   this one is the conflation of findings 53 and 82 costing something concrete.
+
+   The two clauses quantify over a rewrite rule `l → r` of `R`, a decomposition `l = D[l̄, ȳ, z̄]`,
+   and a substitution `μ` **normalised** to be the identity outside `var(l) − {z̄}`. Three things in
+   them are read at the rule rather than at the system: the normalisation of `μ`, the facts
+   `{Zₖ ▷? zₖ}` that clause (b)'s derivation may use — whose values are the `z̄`, variables of `l` —
+   and the condition that `μ`'s images stay inside the system's variables. Composing `μ` with a
+   renaming `ν` of the system destroys the first (the composite is the identity nowhere) and moves
+   the second (the facts become `{Zₖ ▷? zₖν}`). Both are repaired by asking `ν` to fix `var(l)`,
+   and then the transport goes through with `μ` patched to stay normalised: `μ'` is `μν` on
+   `var(l)` and the identity elsewhere, which agrees with `μν` on every hole of the decomposition,
+   the holes' variables being `l`'s.
+
+   In the thesis there is nothing to ask. Its `ρ` has `supp(ρ) ⊆ 𝒳²` — it moves **second-order**
+   variables only — and `var(l)`, the `z̄` included, is first-order. So `ρ` fixes all of it by
+   typing. This encoding has one supply of variables per sort and no first/second-order split
+   (finding 53's conflation, which finding 82 narrowed but did not remove), so what the thesis gets
+   from the kinds has to be carried as a hypothesis: `ν` fixes the binder family (finding 90) and
+   `ν` fixes the rules' variables (here). Both are discharged in context — the binders are
+   reserved and the rules' variables are fresh for the system — but they have to be *stated*, and
+   they are the clearest case yet for marking the kinds with disjoint predicates, which is what
+   finding 53's recommendation for stage 4 is about.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
