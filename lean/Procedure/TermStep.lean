@@ -1621,6 +1621,73 @@ theorem wellFounded_xPrecS (Γ : XSystem S α ι) : WellFounded (XPrecS Γ) := b
     · exact Or.inr ⟨heq, Term.size_lt_of_isProperSubterm h⟩
   · exact Prod.Lex.toLex_lt_toLex.mpr (Or.inl (lt_of_le_of_lt (le_max_left _ _) h))
 
+/-- **A subterm comes before the term it sits in**, for Definition 4.6's order. -/
+theorem XPrec.of_mem_subterms {Γ : XSystem S α ι} {τ : S.Srt} {t : Term S α τ}
+    {q : STerm S α} (hq : q ∈ t.subterms) : XPrec Γ q.2 t :=
+  ⟨maxpar_le_of_mem_subterms hq,
+    fun _ hp => Or.inl (Term.varFinset_subset_of_mem_subterms hq hp)⟩
+
 end PrecS
+
+/-! ## The context decomposition at the heart of `lem:secrets`
+
+Property (P) of `lem:secrets` (procedure.tex:6404–6424) rests on a decomposition: a derivation
+`N₀ ⊢_{Φ^𝒩,𝒞} t₀` exhibits a **public context** `C` with rules of `Φ^𝒩` and constraints of `𝒞` at
+its leaves, `N₀ = C[M̄, X̄]` and `t₀ = C[t̄, s̄]`, and the thesis then reads off where a subterm of
+`t₀` can sit: in the context part, inside one of the `s̄`, or inside one of the `t̄`.
+
+In this encoding the decomposition **is** the derivation: `XDed`'s `app` constructor builds the
+context and its `fact` constructor sits at the leaves, so the case analysis the thesis performs on
+`C` is an induction on the derivation. What comes out is the statement below, which is (P) with the
+substitution taken out — the part of it that does not need the system to have moved:
+
+**every subterm of a derived value is either derivable by a no-greater recipe, or a strict subterm
+of the value of a fact whose recipe is no greater.**
+
+The two disjuncts are (P)'s (c) and (P)'s (a)-or-(b): a fact of `Φ^𝒩, 𝒞` is a rule of the frame or
+a constraint, which is exactly how the thesis splits those two cases.
+-/
+
+section Decompose
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+/-- **The decomposition, as an induction on the derivation.** -/
+theorem exists_xDed_or_fact_of_mem_subterms {Γ : XSystem S α ι} {i : ι} :
+    ∀ {τ : S.Srt} {N₀ : Term S α τ} {v : Val S α ι τ}, XDed (xFactsNorm R Γ) N₀ v →
+      ∀ w ∈ (v i).subterms,
+        (∃ N : Term S α w.1, XDed (xFactsNorm R Γ) N (fun _ => w.2) ∧ XPrec Γ N N₀) ∨
+        (∃ F ∈ xFactsNorm R Γ, IsProperSubterm w.2 (F.2.2 i) ∧ XPrec Γ F.2.1 N₀) := by
+  intro τ N₀ v hded
+  induction hded with
+  | @fact υ M t hmem =>
+    intro w hw
+    rcases eq_or_isProperSubterm_of_mem_subterms hw with rfl | hprop
+    · refine Or.inl ⟨M, ?_, XPrec.refl M⟩
+      have hval : (fun _ : ι => t i) = t := funext fun j => by rw [Subsingleton.elim j i]
+      rw [hval]
+      exact XDed.fact hmem
+    · exact Or.inr ⟨⟨υ, M, t⟩, hmem, hprop, XPrec.refl M⟩
+  | @app υ f hf hpub Ms ts hall ih =>
+    intro w hw
+    rw [Term.subterms_app] at hw
+    rcases hw with rfl | hw
+    · refine Or.inl ⟨Term.app f hf Ms, ?_, XPrec.refl _⟩
+      have hval : (fun _ : ι => Term.app f hf fun k => ts k i)
+          = fun j => Term.app f hf fun k => ts k j :=
+        funext fun j => by rw [Subsingleton.elim j i]
+      rw [hval]
+      exact XDed.app hf hpub Ms ts hall
+    · rw [Set.mem_iUnion] at hw
+      obtain ⟨k, hk⟩ := hw
+      have hsub : XPrec Γ (Ms k) (Term.app f hf Ms) :=
+        XPrec.of_mem_subterms (q := ⟨_, Ms k⟩) (by
+          rw [Term.subterms_app]
+          exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨k, Term.self_mem_subterms _⟩))
+      rcases ih k w hk with ⟨N, hN, hprec⟩ | ⟨F, hF, hprop, hprec⟩
+      · exact Or.inl ⟨N, hN, hprec.trans hsub⟩
+      · exact Or.inr ⟨F, hF, hprop, hprec.trans hsub⟩
+
+end Decompose
 
 end Procedure
