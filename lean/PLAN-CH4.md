@@ -4225,6 +4225,50 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    So `lem:term_princ` will carry priority-saturation of `Σ'` as an explicit hypothesis, as the
    thesis does.
 
+99. **`Secr(Σ)`'s unconditional part has to be closed under subterms — as written,
+   `lem:term_princ`'s `Context-1` case is false in one branch.** This is a correction to the text,
+   not a reading of it, and it is exactly where the chapter marks its own proof
+   ("`% ** détailler...`", procedure.tex:7108).
+
+   **The definitions.** `𝓡^∅` is "l'ensemble des membres droits de règles `l → r` dans `𝓡` tels
+   que `r` est clos `𝓡`-réduit" (procedure.tex:6044–6047) — the right-hand **sides** themselves.
+   `Secr(Σ)` is `𝓡^∅` together with the strict subterms of values of rules of `Φ^𝒩` satisfying
+   (ii) and (iii) (procedure.tex:6089–6103). `Context-1`'s own premise is
+   `r ∈ sst(l₁,…,lₙ) ∪ 𝓡^∅` (procedure.tex:6195), which is subterm-convergence read at the rule.
+
+   **The gap.** The case's step is `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`, where `Σ₁'` is `Σ₁` with the
+   added rule `M' ▷ rμ` left out. The argument given covers only the branch `rμ ∈ st(t₁μ,…,tₙμ)`:
+   "sachant que pour tout `i`, `Mᵢ ⪯ M'`". In the branch `rμ ∈ 𝓕[∅]↓` the inclusion **fails**.
+   Take `r` closed and `𝓡`-reduced with a strict subterm `u` built with a non-public symbol. Then
+
+   * `M' ▷ r` is a rule of `Φ₁^𝒩₁` — its value is closed and reduced, hence norm-based — so `u`
+     satisfies clause (i) at `t₀ = r`;
+   * nothing derives `u`, so clause (iii) holds and `u ∈ Secr(Σ₁)`;
+   * `Σ₁'` does not have that rule, and `u ∈ 𝓡^∅` only if `u` is itself a right-hand side.
+
+   So `u ∈ Secr(Σ₁) ∖ Secr(Σ₁')`, and the third component genuinely rises: no term is visible at
+   level `0` (visibility asks `maxar(N) < k`), so `ℓ(Σ,·) ≥ 1` and a new secret costs at least one.
+   The configuration needs a private symbol inside a closed right-hand side — the signature has
+   public and non-public symbols (`PubTerm` is a real restriction) and neither the thesis nor the
+   encoding rules this out.
+
+   **The fix, and why it is free.** Read `Secr`'s first disjunct over the closed `𝓡`-reduced
+   **subterms** of right-hand sides. Then a strict subterm of a closed reduced `r` is in it, so it
+   is a secret of *every* system and the branch closes outright. Nothing downstream moves:
+
+   * the chapter's own bound on the component is already stated with `|𝓡^∅|_st`
+     (procedure.tex:6130) — the **subterm** count — so the polynomial bound is unaffected;
+   * `lem:secrets`' handling of the first disjunct (procedure.tex:6514) uses only that such a term
+     is closed, hence fixed by `σ'`;
+   * `Context-1`'s premise keeps `𝓡^∅` proper — it is about `r` being a right-hand side, which is
+     what subterm-convergence gives, and must not be weakened.
+
+   In the development: `xRulesClosedRhs` stays (it is the rule's premise, and `Qadd`'s), the new
+   `xRulesClosedSub` is its subterm closure, and `xSecrSet`'s first disjunct is now the latter.
+   Six mentions, all in `Procedure/TermMeasure.lean`; the whole development recompiles unchanged.
+   `xSecrSet_subset_of_rule_sub` now carries the thesis' dichotomy itself —
+   `rμ ∈ st(t₁μ,…,tₙμ) ∪ 𝓕[∅]↓` — with **both** branches proved.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

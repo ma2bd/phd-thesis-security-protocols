@@ -152,6 +152,16 @@ section Secrets
 
 variable [DecidableEq (Sigma α)] {R : Rules S α}
 
+/-- **A closed `R`-reduced term has closed `R`-reduced subterms**, so the terms `Narr(Σ)` takes
+away stay away — and the secrets a closed right-hand side carries are closed and reduced too. -/
+theorem ClosedRed.subterm {q w : STerm S α} (hq : ClosedRed R q) (hw : w ∈ q.2.subterms) :
+    ClosedRed R w :=
+  ⟨Finset.eq_empty_iff_forall_notMem.mpr fun p hp => by
+      have := Term.varFinset_subset_of_mem_subterms hw hp
+      rw [hq.1] at this
+      exact absurd this (by simp),
+    normal_of_mem_subterms hq.2 hw⟩
+
 /-- The values of `Φ^𝒩` — the right-hand sides of the environment rules the invariant of §4.3
 controls. -/
 def xPhiNormVals (R : Rules S α) (Γ : XSystem S α ι) : Set (XVal S α ι) :=
@@ -176,6 +186,27 @@ theorem xRulesClosedRhs_finite (hR : R.Finite) : (xRulesClosedRhs R).Finite :=
   (hR.image fun p => (⟨p.sort, p.rhs⟩ : STerm S α)).subset <| by
     rintro q ⟨⟨p, hp, rfl⟩, -⟩
     exact ⟨p, hp, rfl⟩
+
+/-- **And `𝒡^∅` closed under subterms**, which is what `Secr` has to be read over: finding 99 says
+why. The thesis' bound `ℓ(Σ) ≤ (k₀+1)(|Σ|¹_st + |𝒡^∅|_st)` (procedure.tex:6130) already counts
+the **subterms** of `𝒡^∅`, so nothing downstream of it moves. -/
+def xRulesClosedSub (R : Rules S α) : Set (STerm S α) :=
+  {q | (∃ p ∈ R, q ∈ (p.rhs).subterms) ∧ ClosedRed R q}
+
+theorem xRulesClosedRhs_subset_sub : xRulesClosedRhs R ⊆ xRulesClosedSub R := by
+  rintro q ⟨⟨p, hp, rfl⟩, hcl⟩
+  exact ⟨⟨p, hp, Term.self_mem_subterms _⟩, hcl⟩
+
+theorem xRulesClosedSub_finite (hR : R.Finite) : (xRulesClosedSub R).Finite :=
+  (hR.biUnion fun p _ => Term.subterms_finite (p.rhs)).subset (by
+    rintro q ⟨⟨p, hp, hq⟩, -⟩
+    exact Set.mem_biUnion hp hq)
+
+/-- **A subterm of one is one again**, which is the whole point of the enlargement. -/
+theorem xRulesClosedSub_subterm {q : STerm S α} (hq : q ∈ xRulesClosedSub R) {u : STerm S α}
+    (hu : u ∈ (q.2).subterms) : u ∈ xRulesClosedSub R := by
+  obtain ⟨⟨p, hp, hqs⟩, hcl⟩ := hq
+  exact ⟨⟨p, hp, Term.subterms_subset hqs hu⟩, ClosedRed.subterm hcl hu⟩
 
 end Secrets
 
@@ -218,7 +249,7 @@ theorem xLevel_le_of_visibleAt {Γ : XSystem S α ι} {q : STerm S α} {k : ℕ}
 `N ⪯ M₀` derives `t` from `Φ^𝒩, 𝒞`. A secret is a term "intéressant à deviner" for the attacker —
 one the procedure has not yet handed it a way to build. -/
 def xSecrSet (R : Rules S α) (Γ : XSystem S α ι) : Set (STerm S α) :=
-  xRulesClosedRhs R ∪
+  xRulesClosedSub R ∪
     {q | ∃ (τ₀ : S.Srt) (M₀ : Term S α τ₀) (t₀ : Val S α ι τ₀),
         XRule Γ M₀ t₀ ∧ XNormBased R Γ t₀ ∧
         (∃ i : ι, IsProperSubterm q.2 (t₀ i)) ∧
@@ -229,14 +260,14 @@ def xSecrSet (R : Rules S α) (Γ : XSystem S α ι) : Set (STerm S α) :=
 /-- **A secret is a closed reduced right-hand side or a strict subterm of a rule's value**, which
 is where its finiteness comes from. -/
 theorem xSecrSet_subset (Γ : XSystem S α ι) :
-    xSecrSet R Γ ⊆ xRulesClosedRhs R ∪ termSubsStrict (xPhiNormVals R Γ) := by
+    xSecrSet R Γ ⊆ xRulesClosedSub R ∪ termSubsStrict (xPhiNormVals R Γ) := by
   rintro q (hq | ⟨τ₀, M₀, t₀, hrule, hnb, ⟨i, hsub⟩, -, -⟩)
   · exact Or.inl hq
   · exact Or.inr ⟨⟨τ₀, t₀⟩, ⟨M₀, hrule, hnb⟩, i, hsub⟩
 
 theorem xSecrSet_finite [Finite ι] (hR : R.Finite) (Γ : XSystem S α ι) :
     (xSecrSet R Γ).Finite :=
-  ((xRulesClosedRhs_finite hR).union
+  ((xRulesClosedSub_finite hR).union
     (termSubsStrict_finite (xPhiNormVals_finite Γ))).subset (xSecrSet_subset Γ)
 
 /-- **The global level** `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, the measure's third component. It is the
