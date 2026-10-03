@@ -849,6 +849,258 @@ theorem xMainStep_narrowing_subN (h : XSubN Γ Γ') {Γ'nar : XSystem S α ι} {
       exact ht₀vars p hp
   · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hd hnorms
 
+/-! ### The `Context` rules
+
+Both insert their block at a split `Γ₁ ++ Γ₂` of their own choosing, so what has to be transported
+is an append rather than a position. Everything else is the frame's rules and the decomposition's
+holes, and neither reads the normality conditions.
+-/
+
+/-- **`Context-1` replays.** -/
+theorem xMainStep_context₁_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (heq : Γ' = Γ'₁ ++ Γ'₂)
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
+      (r.varFinset = ∅ ∧ Normal R r))
+    (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (hrules : ∀ q ∈ d.ls, XRule Γ' (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
+    (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hμ : FoOk μ (Γ'₁ ++ d.block₁ Ys rcp rcp' r ++ Γ'₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ'₁ (rcp q.1 q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ'₁)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars Γ' ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ')
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ')
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved Γ')
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars Γ')
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
+      XSubN Δ (xSubstFo μ (Γ'₁ ++ d.block₁ Ys rcp rcp' r ++ Γ'₂) ++ xRecordsFo xs μ) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_append_of_dropNorm (A' := Γ'₁) (B' := Γ'₂) (by rw [h.1, heq])
+  have hsub : ∀ it ∈ A ++ B, it ∈ Γ' := by
+    intro it hit
+    exact h.subset it (by rw [hdec]; exact hit)
+  have hdAB : xDropNorm (A ++ B) = xDropNorm Γ' := by rw [← hdec, h.1]
+  have hd : xDropNorm (A ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ B)
+      = xDropNorm (Γ'₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ'₂) := by
+    simp only [xDropNorm_append, hA, hB]
+  have hnorms : ∀ jt ∈ A ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ B, XItem.isNorm jt = true →
+      jt ∈ Γ'₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ'₂ := by
+    intro jt hjt hnjt
+    simp only [List.mem_append] at hjt ⊢
+    rcases hjt with hc | hc
+    · rcases hc with hc | hc
+      · have hmem := h.2 jt (by rw [hdec]; exact List.mem_append_left _ hc) hnjt
+        rw [heq] at hmem
+        rcases List.mem_append.mp hmem with hc' | hc'
+        · tauto
+        · tauto
+      · tauto
+    · have hmem := h.2 jt (by rw [hdec]; exact List.mem_append_right _ hc) hnjt
+      rw [heq] at hmem
+      rcases List.mem_append.mp hmem with hc' | hc'
+      · tauto
+      · tauto
+  refine ⟨xSubstFo μ (A ++ d.block₁ Ys rcp rcp' r ++ B) ++ xRecordsFo xs μ, ?_, ?_⟩
+  · rw [hdec]
+    refine XMainStep.context₁ hR d hproper hr rcp rcp' zc Ys
+      (fun q hq => (xRule_congr hdAB).mpr (hrules q hq)) hfresh hsame hzpub hzc hzfix hunif
+      (foOk_congr hd.symm hμ) hsupp hxs
+      (fun q hq => xRecipeOpen_congr hA.symm (hleg q hq)) ?_ ?_ hYinj hxsnd ?_ ?_ ?_ ?_ hμvars
+    · intro q hq
+      rw [xCovered_congr hA]
+      exact hcovls q hq
+    · intro q hq hc
+      refine hYnew q hq ?_
+      rcases hc with hc | hc
+      · rcases hc with hc | hc
+        · exact Or.inl (Or.inl (xVars_mono_of_subset hsub hc))
+        · exact Or.inl (Or.inr hc)
+      · exact Or.inr hc
+    · intro p hp
+      rw [xIntro_congr hdAB]
+      exact hxsfresh p hp
+    · intro p hp q hq
+      obtain ⟨h1, h2⟩ := hμimg p hp q hq
+      exact ⟨h1, by rw [xSolved_congr hdAB]; exact h2⟩
+    · intro q hq p hp
+      rw [xSolved_congr hdAB]
+      exact hqfo q hq p hp
+    · intro q hq p hp hc
+      exact hqfresh q hq p hp (xVars_mono_of_subset hsub hc)
+  · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hd hnorms
+
+/-- **`Context-2` replays**, by the same blocks. -/
+theorem xMainStep_context₂_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (heq : Γ' = Γ'₁ ++ Γ'₂)
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+    (ctx' : Term S (Hole S α) τ₀) (hpub' : PubTerm ctx')
+    (hinst' : ctx'.subst (fun _ m => m) = r)
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (rcp : Subst S (Hole S α) α) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (hrules : ∀ q ∈ d.ls, XRule Γ' (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hμ : FoOk μ (Γ'₁ ++ d.block₂ Ys rcp ctx' ++ Γ'₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ'₁ (rcp q.1 q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ'₁)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars Γ' ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ')
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ')
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved Γ')
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars Γ')
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
+      XSubN Δ (xSubstFo μ (Γ'₁ ++ d.block₂ Ys rcp ctx' ++ Γ'₂) ++ xRecordsFo xs μ) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_append_of_dropNorm (A' := Γ'₁) (B' := Γ'₂) (by rw [h.1, heq])
+  have hsub : ∀ it ∈ A ++ B, it ∈ Γ' := by
+    intro it hit
+    exact h.subset it (by rw [hdec]; exact hit)
+  have hdAB : xDropNorm (A ++ B) = xDropNorm Γ' := by rw [← hdec, h.1]
+  have hd : xDropNorm (A ++ d.block₂ (ι := ι) Ys rcp ctx' ++ B)
+      = xDropNorm (Γ'₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ'₂) := by
+    simp only [xDropNorm_append, hA, hB]
+  have hnorms : ∀ jt ∈ A ++ d.block₂ (ι := ι) Ys rcp ctx' ++ B, XItem.isNorm jt = true →
+      jt ∈ Γ'₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ'₂ := by
+    intro jt hjt hnjt
+    simp only [List.mem_append] at hjt ⊢
+    rcases hjt with hc | hc
+    · rcases hc with hc | hc
+      · have hmem := h.2 jt (by rw [hdec]; exact List.mem_append_left _ hc) hnjt
+        rw [heq] at hmem
+        rcases List.mem_append.mp hmem with hc' | hc'
+        · tauto
+        · tauto
+      · tauto
+    · have hmem := h.2 jt (by rw [hdec]; exact List.mem_append_right _ hc) hnjt
+      rw [heq] at hmem
+      rcases List.mem_append.mp hmem with hc' | hc'
+      · tauto
+      · tauto
+  refine ⟨xSubstFo μ (A ++ d.block₂ Ys rcp ctx' ++ B) ++ xRecordsFo xs μ, ?_, ?_⟩
+  · rw [hdec]
+    refine XMainStep.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys
+      (fun q hq => (xRule_congr hdAB).mpr (hrules q hq)) hfresh hunif
+      (foOk_congr hd.symm hμ) hsupp hxs
+      (fun q hq => xRecipeOpen_congr hA.symm (hleg q hq)) ?_ ?_ hYinj hxsnd ?_ ?_ ?_ ?_ hμvars
+    · intro q hq
+      rw [xCovered_congr hA]
+      exact hcovls q hq
+    · intro q hq hc
+      refine hYnew q hq ?_
+      rcases hc with hc | hc
+      · rcases hc with hc | hc
+        · exact Or.inl (Or.inl (xVars_mono_of_subset hsub hc))
+        · exact Or.inl (Or.inr hc)
+      · exact Or.inr hc
+    · intro p hp
+      rw [xIntro_congr hdAB]
+      exact hxsfresh p hp
+    · intro p hp q hq
+      obtain ⟨h1, h2⟩ := hμimg p hp q hq
+      exact ⟨h1, by rw [xSolved_congr hdAB]; exact h2⟩
+    · intro q hq p hp
+      rw [xSolved_congr hdAB]
+      exact hqfo q hq p hp
+    · intro q hq p hp hc
+      exact hqfresh q hq p hp (xVars_mono_of_subset hsub hc)
+  · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hd hnorms
+
+/-! ### Every rule replays -/
+
+/-- **The six rules of Table 4.2 replay at a system with fewer normality conditions.** -/
+theorem xMainStep_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XMainStep R Γ' Δ') :
+    ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧ XSubN Δ Δ' := by
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars =>
+    exact xMainStep_narrowing_subN h hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh
+      hμimg hvfo hlfresh ht₀vars hμvars
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+    exact xMainStep_constrain_subN h rfl hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars
+  | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    exact xMainStep_context₁_subN h rfl hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame
+      hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
+      hqfresh hμvars
+  | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
+      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    exact xMainStep_context₂_subN h rfl hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
+      hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+  | relate X₀ hrule hX₀ => exact xMainStep_relate_subN h X₀ hrule hX₀
+  | discard hded hN hprec => exact xMainStep_discard_subN h rfl hded hN hprec
+
+/-- **So a step of the procedure replays.** -/
+theorem xTrans_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XTrans R Γ' Δ') :
+    ∃ Δ : XSystem S α ι, XTrans R Γ Δ ∧ XSubN Δ Δ' := by
+  cases hstep with
+  | pre hs =>
+    obtain ⟨Δ, hstep', hsub⟩ := xStep_subN h hs
+    exact ⟨Δ, XTrans.pre hstep', hsub⟩
+  | main hs =>
+    obtain ⟨Δ, hstep', hsub⟩ := xMainStep_subN h hs
+    exact ⟨Δ, XTrans.main hstep', hsub⟩
+
 end Main
+
+/-! ## `prop:syst_equiv_sub` (6)
+
+Subsumption is a renaming followed by a system with more normality conditions, so the two halves
+compose: replay the step at the renamed system, which is what `XSubN` covers, and then carry the
+replay back along the inverse renaming.
+-/
+
+/-- **Subsumption is `XSubN` after a renaming**, which is the definition read in two steps. -/
+theorem xSubsumes_iff_subN {Γ Γ' : XSystem S α ι} :
+    XSubsumes Γ Γ' ↔ ∃ ρ σ : Ren S α, RenInv ρ σ ∧ XSubN (xRen ρ Γ) Γ' := Iff.rfl
+
+section Replays
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **`prop:syst_equiv_sub` (6)**: if `Σ ≥ Σ'` and `Σ' ⟹ Σ₁'` by a rule **R**, then `Σ ⟹ Σ₁` by
+the same rule, with `Σ₁ ≥ Σ₁'`. Over a rule set closed under renaming its rules (finding 87), which
+`renClosure R` is.
+
+This is the hypothesis `lem:comp_std` takes as `hlift`, so with it the stopping condition of a
+standard derivation is a theorem at the concrete order rather than an assumption. -/
+theorem xReplays_xSubsumes {R : Rules S α} (hRren : RulesRenClosed R) :
+    XReplays (XTrans R (ι := ι)) (XSubsumes (S := S) (α := α) (ι := ι)) := by
+  intro Γ Γ' Δ' hsub hstep
+  obtain ⟨ρ, σ, hinv, hsubN⟩ := hsub
+  obtain ⟨Δ₀, hstep₀, hsubN'⟩ := xTrans_subN hsubN hstep
+  refine ⟨xRen σ Δ₀, ?_, ρ, σ, hinv, ?_⟩
+  · have ht := xTrans_ren hinv.symm hRren hstep₀
+    rwa [xRen_xRen hinv.left] at ht
+  · rwa [xRen_xRen hinv.right]
+
+end Replays
 
 end Procedure
