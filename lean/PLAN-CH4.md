@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~51,400 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~51,500 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3549,10 +3549,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    rename, and what is left of (6) is the ten rules themselves, each a matter of renaming its own
    constructor's data.
 
-   One note for whoever writes them. The value-level commutations are best derived from the
-   term-level ones rather than proved again: `isubst_lvRen_fo` is three lines over
-   `subst_rcRen` once the two `Val.isubst`s are read at an index by `rfl`, where proving it
-   directly fights the `diag`/eta normal forms. Together they are what `lem:comp_std` consumes as its
+   **The first two are done**, and they confirm the estimate was about right: `Coalesce`
+   (`xStep_coalesce_ren`) is four lines, and `Imitate` (`xStep_imitate_ren`) about twenty, the
+   extra being its invented variables — fresh for the renamed system because `var(Σ)` renames
+   (`not_mem_xVars_ren`) and pairwise distinct because the renaming is injective. `Fail` needs
+   nothing: it produces `none`, so it is never a step of a derivation and `XTrans` never sees it.
+   What is left is `Project` and the six main rules.
+
+   Three notes for that work, each of which cost an iteration here. The value-level commutations
+   are best **derived from the term-level ones** rather than proved again: `isubst_lvRen_fo` is
+   three lines over `subst_rcRen` once both `Val.isubst`s are read at an index by `rfl`, where
+   proving it directly fights the `diag`/eta normal forms. The `simp` set that puts a renamed
+   system into `++`/`::` form must **not** unfold `xRen` itself — `xRen_append`, `xRen_cons` and
+   `xRen_ofFn` fire first, and adding `xRen` to the set leaves the system as a bare `List.map` that
+   no rule matches. And a freshness premise is best transported by a lemma stated at the *unrenamed*
+   system (`not_mem_xVars_ren`) and then simped into shape, rather than by refolding the goal —
+   `simp` cannot refold a definition by name. Together they are what `lem:comp_std` consumes as its
    `hsub` and `hlift`, after which the stopping condition is a theorem at the concrete order.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
