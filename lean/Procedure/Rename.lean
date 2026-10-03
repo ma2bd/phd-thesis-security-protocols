@@ -883,13 +883,14 @@ part of the agreement and the levels come out equal on both sides
 (`parLevel_subsumes`, `dedLevel_subsumes`). That is the thesis' "renommage **bien formé**", and it
 is a theorem here rather than a clause. -/
 def XSubsumes (Γ Γ' : XSystem S α ι) : Prop :=
-  ∃ ρ : Ren S α, ρ.Injective ∧ xDropNorm (xRen ρ Γ) = xDropNorm Γ' ∧
+  ∃ ρ σ : Ren S α, RenInv ρ σ ∧ xDropNorm (xRen ρ Γ) = xDropNorm Γ' ∧
     ∀ it ∈ xRen ρ Γ, XItem.isNorm it → it ∈ Γ'
 
 /-- **It is reflexive**, the identity renaming doing nothing — so a derivation satisfying the
 stopping condition has no two equal systems either. -/
 theorem XSubsumes.refl (Γ : XSystem S α ι) : XSubsumes Γ Γ :=
-  ⟨fun _ x => x, fun _ _ _ h => h, by rw [xRen_id], fun it hit _ => by rwa [xRen_id] at hit⟩
+  ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, by rw [xRen_id],
+    fun it hit _ => by rwa [xRen_id] at hit⟩
 
 /-- **A renaming does not turn a normality condition into anything else**, so it commutes with
 dropping them. -/
@@ -965,7 +966,8 @@ renaming transports — whether a constraint asks for a variable, and which vari
 and the normality conditions that `𝒩` carries slack at are harmless, covering nothing. -/
 theorem XSubsumes.preResolved {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
     (hpre : XPreResolved Γ') : XPreResolved Γ := by
-  obtain ⟨ρ, hρ, heq, -⟩ := h
+  obtain ⟨ρ, σ, hinv, heq, -⟩ := h
+  have hρ := hinv.injective
   obtain ⟨hvar', hpw'⟩ := xPreResolved_iff_pairwise.mp hpre
   refine xPreResolved_iff_pairwise.mpr ⟨fun it hit => ?_, ?_⟩
   · by_cases hn : XItem.isNorm it = true
@@ -996,28 +998,50 @@ conditions are the one place the order carries slack, and it carries it the righ
 among `Σ'`'s, so `Σ` has fewer conditions to meet. -/
 theorem XSubsumes.resolved {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
     (hres : XResolved E R Γ') : XResolved E R Γ := by
-  obtain ⟨ρ, hρ, heq, hnorm⟩ := h
-  refine ⟨XSubsumes.preResolved ⟨ρ, hρ, heq, hnorm⟩ hres.pre, fun it hit hiseq => ?_,
+  obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
+  refine ⟨XSubsumes.preResolved ⟨ρ, σ, hinv, heq, hnorm⟩ hres.pre, fun it hit hiseq => ?_,
     fun {τ u v} hmem => ?_, fun {τ t} hmem i => ?_⟩
   · refine hres.noEq _ (mem_of_not_isNorm heq hit ?_) ((XItem.isEq_ren ρ it).mpr hiseq)
     cases it <;> simp_all [XItem.isNorm, XItem.IsEq]
   · exact neqv_of_neqv_ren (hres.neq (mem_of_not_isNorm heq hmem rfl))
   · exact normal_of_normal_subst (hres.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i)
 
+/-- **`prop:syst_equiv_sub` (5)**: "toute solution de `Σ'` est solution de `Σ`"
+(procedure.tex:1692). Two steps. The extra normality conditions `𝒩ρ ⊆ 𝒩'` allows are dropped
+first — a solution does not read them, beyond having to meet them, and `Σ` has fewer to meet
+(`xRunsFrom_dropNorm`). What is left is a solution of `Σρ`, and renaming it by `ρ⁻¹` is a solution
+of `Σ`, since `Σρρ⁻¹ = Σ`. -/
+theorem XSubsumes.satBy [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSystem S α ι}
+    (h : XSubsumes Γ Γ') {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (hsat : XSatBy E R weak rc lv Γ') :
+    ∃ (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XSatBy E R weak rc' lv' Γ := by
+  obtain ⟨ρ, σ, hinv, hdrop, hnorm⟩ := h
+  have hfacts : xFacts rc lv (xRen ρ Γ) = xFacts rc lv Γ' := by
+    rw [← xFacts_xDropNorm rc lv (xRen ρ Γ), ← xFacts_xDropNorm rc lv Γ', hdrop]
+  have hsat₁ : XSatBy E R weak rc lv (xRen ρ Γ) := by
+    refine xRunsFrom_dropNorm hfacts (xRen ρ Γ) Γ' [] [] hdrop rfl ?_ hsat
+    intro it hit hin
+    obtain ⟨pre', -, hok⟩ := XRunsFrom.exists_ok_of_mem hsat it (hnorm it hit hin)
+    exact xItemOk_norm_congr_pre hin (xItemOk_congr_facts hfacts.symm hok)
+  refine ⟨rcRen σ ρ rc, lvRen σ ρ lv, ?_⟩
+  have hsat₂ := xSatBy_ren hinv.right hsat₁
+  rwa [xRen_xRen hinv.left] at hsat₂
+
 /-- **And the arity readings agree across it**, which is what `lem:term_princ` reads of it. -/
 theorem parLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
     ∃ ρ : Ren S α, ρ.Injective ∧
       ∀ p : Sigma α, parLevel Γ' ⟨p.1, ρ p.1 p.2⟩ = parLevel Γ p := by
-  obtain ⟨ρ, hρ, heq, -⟩ := h
-  refine ⟨ρ, hρ, fun p => ?_⟩
-  rw [← parLevel_xDropNorm Γ', ← heq, parLevel_xDropNorm, parLevel_xRen hρ]
+  obtain ⟨ρ, σ, hinv, heq, -⟩ := h
+  refine ⟨ρ, hinv.injective, fun p => ?_⟩
+  rw [← parLevel_xDropNorm Γ', ← heq, parLevel_xDropNorm, parLevel_xRen hinv.injective]
 
 theorem dedLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
     ∃ ρ : Ren S α, ρ.Injective ∧
       ∀ p : Sigma α, dedLevel Γ' ⟨p.1, ρ p.1 p.2⟩ = dedLevel Γ p := by
-  obtain ⟨ρ, hρ, heq, -⟩ := h
-  refine ⟨ρ, hρ, fun p => ?_⟩
-  rw [← dedLevel_xDropNorm Γ', ← heq, dedLevel_xDropNorm, dedLevel_xRen hρ]
+  obtain ⟨ρ, σ, hinv, heq, -⟩ := h
+  refine ⟨ρ, hinv.injective, fun p => ?_⟩
+  rw [← dedLevel_xDropNorm Γ', ← heq, dedLevel_xDropNorm, dedLevel_xRen hinv.injective]
 
 end Subsume
 
