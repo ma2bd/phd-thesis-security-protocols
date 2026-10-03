@@ -1,5 +1,6 @@
 import Preliminaires.RuleRenaming
 import Procedure.Arity
+import Procedure.DecompFinite
 import Procedure.Resolved
 import Procedure.Strat
 
@@ -1411,6 +1412,14 @@ theorem holeIn_subst_ren_iff {β : S.Srt → Type} (ν : Ren S β) {q : Sigma β
       obtain ⟨i, hi⟩ := (holeIn_app f hf Ds).mp hq₀
       exact ⟨i, (ih i).mpr ⟨q₀, hi, hqe⟩⟩
 
+/-- **Reading a renamed context's holes as their terms is reading them and then renaming** —
+Definition 4.5's `l = D[l₁,…]` on both sides of a renaming. -/
+theorem subst_holes_ren (ρ : Ren S α) {τ : S.Srt} (D : Term S (Hole S α) τ) :
+    (D.subst (holeRen ρ).toSubst).subst (fun _ m => m)
+      = (D.subst (fun _ m => m)).subst ρ.toSubst := by
+  rw [Term.subst_subst, Term.subst_subst]
+  rfl
+
 section HoleVars
 
 variable [DecidableEq (Sigma α)]
@@ -1453,12 +1462,7 @@ def Decomp.ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) : Decomp (l.subst ρ.toSubst) where
   ctx := d.ctx.subst (holeRen ρ).toSubst
   pubCtx := pubTerm_ren _ d.pubCtx
-  inst := by
-    have h1 : (d.ctx.subst (holeRen ρ).toSubst).subst (fun _ m => m)
-        = (d.ctx.subst (fun _ m => m)).subst ρ.toSubst := by
-      rw [Term.subst_subst, Term.subst_subst]
-      rfl
-    rw [h1, d.inst]
+  inst := by rw [subst_holes_ren, d.inst]
   ls := d.ls.map fun q => ⟨q.1, holeRen ρ q.1 q.2⟩
   ys := d.ys.map fun q => ⟨q.1, holeRen ρ q.1 q.2⟩
   zs := d.zs.map fun q => ⟨q.1, holeRen ρ q.1 q.2⟩
@@ -1563,6 +1567,17 @@ theorem ysRen_ren (hinv : RenInv ρ σ) (Ys : (q : Sigma (Hole S α)) → α q.1
   change ρ q.1 (Ys ⟨q.1, ((q.2).subst ρ.toSubst).subst σ.toSubst⟩) = _
   rw [Term.subst_ren_ren hinv.left]
 
+/-- The values the holes stand for, re-indexed through the renamed holes. -/
+def tvRen (ρ σ : Ren S α) (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) :
+    ∀ τ : S.Srt, Term S α τ → Val S α ι τ :=
+  fun τ m => Val.isubst (diag ρ.toSubst) (tv τ (m.subst σ.toSubst))
+
+theorem tvRen_ren (hinv : RenInv ρ σ) (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ)
+    {τ : S.Srt} (m : Hole S α τ) :
+    tvRen ρ σ tv τ (holeRen ρ τ m) = Val.isubst (diag ρ.toSubst) (tv τ m) := by
+  change Val.isubst (diag ρ.toSubst) (tv τ ((m.subst ρ.toSubst).subst σ.toSubst)) = _
+  rw [Term.subst_ren_ren hinv.left]
+
 /-- **Reading a renamed context under the re-indexed recipes is reading it and then renaming** —
 the commutation both `Context` rules' recipes need. -/
 theorem subst_rcpRen (hinv : RenInv ρ σ) (rcp : Subst S (Hole S α) α) {τ : S.Srt}
@@ -1660,6 +1675,250 @@ theorem Decomp.block₂_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α
   simp only [XItem.ren, Decomp.ren_ctx, subst_rcpRen hinv]
 
 end BlockDec
+
+/-! ### The premises both `Context` rules share
+
+Eleven of the two rules' premises are word for word the same, and so are their replays: each is
+the reading of one of `d`'s three hole lists through `Decomp.ren`, with `rcpRen`, `ysRen` and
+`tvRen` at the holes. They are proved once here. What is left to the rules themselves is the block
+they insert — `Decomp.block₁_ren` against `Decomp.block₂_ren` — and, for `Context-1`, the four
+premises about the second recipe `M'` and the closing substitution `zc`.
+-/
+
+section CtxPremPlain
+
+variable {ρ σ : Ren S α} {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The unifier's support renames** — the premise every unifying rule carries. -/
+theorem rcRen_eq_var_of_not_mem_map (hinv : RenInv ρ σ)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) :
+    ∀ p : Sigma α, p ∉ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) →
+      rcRen ρ σ μ p.1 p.2 = Term.var p.2 := by
+  intro p hp
+  have hq : (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ xs := fun hc =>
+    hp (List.mem_map.mpr ⟨⟨p.1, σ p.1 p.2⟩, hc, by simp only [hinv.right]⟩)
+  rw [rcRen, hsupp _ hq, Term.subst_var, Ren.toSubst_apply, hinv.right]
+
+/-- **The unifier's support is fresh for the renamed system.** -/
+theorem xCtxXsfresh_ren (hinv : RenInv ρ σ) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)) :
+    ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
+      p ∉ xIntro (xRen ρ Γ₁ ++ xRen ρ Γ₂) := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  rw [← xRen_append]
+  exact not_mem_xIntro_ren hinv (hxsfresh q hq)
+
+end CtxPremPlain
+
+section CtxPremDec
+
+variable [DecidableEq (Sigma α)] {ρ σ : Ren S α} {Γ₁ Γ₂ : XSystem S α ι}
+  {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The variables a hole contributes rename** — what `hxs` and `hμvars` read. -/
+theorem mem_vars_tvRen (hinv : RenInv ρ σ) (q : Sigma (Hole S α)) {p : Sigma α}
+    (hp : p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    (⟨p.1, ρ p.1 p.2⟩ : Sigma α) ∈ Val.vars (tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2))
+      ∪ ↑((holeRen ρ q.1 q.2).varFinset) := by
+  rw [tvRen_ren hinv, Val.vars_ren, holeRen, Term.varFinset_ren, ← Set.image_union]
+  exact Set.mem_image_of_mem _ hp
+
+/-- A variable of the re-indexed unifier's image at a renamed variable is a renamed variable of
+the unifier's image. -/
+theorem exists_mem_varFinset_rcRen (hinv : RenInv ρ σ) (μ : Subst S α α) (p q : Sigma α)
+    (hq : q ∈ (rcRen ρ σ μ p.1 (ρ p.1 p.2)).varFinset) :
+    ∃ w : Sigma α, w ∈ (μ p.1 p.2).varFinset ∧ q = ⟨w.1, ρ w.1 w.2⟩ := by
+  rw [rcRen_ren hinv.left, ← Finset.mem_coe, Term.varFinset_ren] at hq
+  obtain ⟨w, hw, hwe⟩ := hq
+  exact ⟨w, Finset.mem_coe.mp hw, hwe.symm⟩
+
+/-- **And so is its image.** -/
+theorem xCtxMuimg_ren (hinv : RenInv ρ σ)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂)) :
+    ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
+      ∀ q ∈ (rcRen ρ σ μ p.1 p.2).varFinset,
+      q ∉ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) ∧
+        q ∉ xSolved (xRen ρ Γ₁ ++ xRen ρ Γ₂) := by
+  have hinj : Function.Injective (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) :=
+    Ren.sigma_injective hinv.injective
+  intro p hp q hq
+  obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨w, hw, rfl⟩ := exists_mem_varFinset_rcRen hinv μ p₀ q hq
+  obtain ⟨hwxs, hwsolved⟩ := hμimg p₀ hp₀ w hw
+  refine ⟨fun hc => hwxs ?_, ?_⟩
+  · obtain ⟨w', hw', hwe'⟩ := List.mem_map.mp hc
+    obtain rfl : w' = w := hinj hwe'
+    exact hw'
+  · rw [← xRen_append]
+    exact not_mem_xSolved_ren hinv hwsolved
+
+end CtxPremDec
+
+section CtxPremDecomp
+
+variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α} {Γ₁ Γ₂ : XSystem S α ι}
+  {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {rcp : Subst S (Hole S α) α}
+  {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
+  {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The environment rules the decomposition reuses rename.** -/
+theorem xCtxRules_ren (hinv : RenInv ρ σ)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2)) :
+    ∀ q ∈ (d.ren hinv).ls,
+      XRule (xRen ρ Γ₁ ++ xRen ρ Γ₂) (rcpRen ρ σ rcp q.1 q.2) (tvRen ρ σ tv q.1 q.2) := by
+  intro q hq
+  rw [Decomp.ren_ls] at hq
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  rw [rcpRen_ren hinv, tvRen_ren hinv, ← xRen_append]
+  exact xRule_ren ρ (hrules q₀ hq₀)
+
+/-- **And the fresh recipes the rule puts at the remaining holes.** -/
+theorem xCtxFresh_ren (hinv : RenInv ρ σ)
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q)) :
+    ∀ q ∈ (d.ren hinv).ys ++ (d.ren hinv).zs,
+      rcpRen ρ σ rcp q.1 q.2 = Term.var (ysRen ρ σ Ys q) := by
+  intro q hq
+  rw [Decomp.ren_ys, Decomp.ren_zs, ← List.map_append] at hq
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  rw [rcpRen_ren hinv, ysRen_ren hinv, hfresh q₀ hq₀, Term.subst_var, Ren.toSubst_apply]
+
+/-- **The unifier's equations rename.** -/
+theorem xCtxUnif_ren (hinv : RenInv ρ σ)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2)) :
+    ∀ q ∈ (d.ren hinv).ls, Val.isubst (diag (rcRen ρ σ μ)) (tvRen ρ σ tv q.1 q.2)
+      = Val.isubst (diag (rcRen ρ σ μ)) (fun _ => q.2) := by
+  intro q hq
+  rw [Decomp.ren_ls] at hq
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  rw [tvRen_ren hinv, isubst_lvRen_fo hinv.left, hunif q₀ hq₀]
+  change _ = Val.isubst (diag (rcRen ρ σ μ)) (Val.isubst (diag ρ.toSubst) (fun _ => q₀.2))
+  rw [isubst_lvRen_fo hinv.left]
+
+/-- **Where the unifier's support lives renames.** -/
+theorem xCtxXs_ren (hinv : RenInv ρ σ)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
+      ∃ q ∈ (d.ren hinv).ls, p ∈ Val.vars (tvRen ρ σ tv q.1 q.2) ∪ ↑(q.2).varFinset := by
+  intro p hp
+  obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨q₀, hq₀, hmem⟩ := hxs p₀ hp₀
+  exact ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩, by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq₀,
+    mem_vars_tvRen hinv q₀ hmem⟩
+
+/-- **The legality of the recipes it reuses renames.** -/
+theorem xCtxLeg_ren (hinv : RenInv ρ σ) (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)) :
+    ∀ q ∈ (d.ren hinv).ls, XRecipeOpen (xRen ρ Γ₁) (rcpRen ρ σ rcp q.1 q.2) := by
+  intro q hq
+  rw [Decomp.ren_ls] at hq
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  rw [rcpRen_ren hinv]
+  exact xRecipeOpen_ren (hleg q₀ hq₀)
+
+/-- **And the coverage of their values.** -/
+theorem xCtxCovls_ren (hinv : RenInv ρ σ)
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁) :
+    ∀ q ∈ (d.ren hinv).ls, Val.vars (tvRen ρ σ tv q.1 q.2) ⊆ xCovered (xRen ρ Γ₁) := by
+  intro q hq
+  rw [Decomp.ren_ls] at hq
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  rw [tvRen_ren hinv, Val.vars_ren, xCovered_xRen]
+  exact Set.image_mono (hcovls q₀ hq₀)
+
+/-- **The fresh variables stay fresh**, for the system, for the unifier's support and for the
+holes — the three-way freshness §4.3.5 needs. -/
+theorem xCtxYnew_ren (hinv : RenInv ρ σ)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset) :
+    ∀ q ∈ (d.ren hinv).ys ++ (d.ren hinv).zs, (⟨q.1, ysRen ρ σ Ys q⟩ : Sigma α) ∉
+      xVars (xRen ρ Γ₁ ++ xRen ρ Γ₂)
+        ∪ {p : Sigma α | p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))}
+        ∪ ⋃ q' ∈ (d.ren hinv).pars, ↑(q'.2).varFinset := by
+  have hinj : Function.Injective (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) :=
+    Ren.sigma_injective hinv.injective
+  intro q hq
+  rw [Decomp.ren_ys, Decomp.ren_zs, ← List.map_append] at hq
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  rw [ysRen_ren hinv]
+  intro hc
+  refine hYnew q₀ hq₀ ?_
+  rcases hc with hc | hc
+  · rcases hc with hc | hc
+    · refine Or.inl (Or.inl ?_)
+      rw [← xRen_append, xVars_xRen] at hc
+      obtain ⟨w, hw, hwe⟩ := hc
+      obtain rfl : w = ⟨q₀.1, Ys q₀⟩ := hinj hwe
+      exact hw
+    · refine Or.inl (Or.inr ?_)
+      obtain ⟨w, hw, hwe⟩ := List.mem_map.mp hc
+      obtain rfl : w = ⟨q₀.1, Ys q₀⟩ := hinj hwe
+      exact hw
+  · refine Or.inr ?_
+    rw [Set.mem_iUnion₂] at hc
+    obtain ⟨q', hq', hmem⟩ := hc
+    obtain ⟨q₀', hq₀', rfl⟩ := Decomp.exists_mem_pars_of_ren hinv hq'
+    rw [Set.mem_iUnion₂]
+    refine ⟨q₀', hq₀', ?_⟩
+    have hmem' : (⟨q₀.1, ρ q₀.1 (Ys q₀)⟩ : Sigma α)
+        ∈ (↑((q₀'.2).subst ρ.toSubst).varFinset : Set (Sigma α)) := hmem
+    rw [Term.varFinset_ren] at hmem'
+    obtain ⟨w, hw, hwe⟩ := hmem'
+    obtain rfl : w = ⟨q₀.1, Ys q₀⟩ := hinj hwe
+    exact hw
+
+/-- **And distinct.** -/
+theorem xCtxYinj_ren (hinv : RenInv ρ σ)
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q') :
+    ∀ q ∈ (d.ren hinv).ys ++ (d.ren hinv).zs, ∀ q' ∈ (d.ren hinv).ys ++ (d.ren hinv).zs,
+      (⟨q.1, ysRen ρ σ Ys q⟩ : Sigma α) = ⟨q'.1, ysRen ρ σ Ys q'⟩ → q = q' := by
+  intro q hq q' hq' hc
+  rw [Decomp.ren_ys, Decomp.ren_zs, ← List.map_append] at hq hq'
+  obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+  obtain ⟨q₀', hq₀', rfl⟩ := List.mem_map.mp hq'
+  rw [ysRen_ren hinv, ysRen_ren hinv] at hc
+  obtain rfl : q₀ = q₀' := hYinj q₀ hq₀ q₀' hq₀' (Ren.sigma_injective hinv.injective hc)
+  rfl
+
+/-- **The holes' own variables are unsolved for the renamed system.** -/
+theorem xCtxQfo_ren (hinv : RenInv ρ σ)
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂)) :
+    ∀ q ∈ (d.ren hinv).pars, ∀ p ∈ (q.2).varFinset,
+      p ∉ xSolved (xRen ρ Γ₁ ++ xRen ρ Γ₂) := by
+  intro q hq p hp
+  obtain ⟨q₀, hq₀, rfl⟩ := Decomp.exists_mem_pars_of_ren hinv hq
+  rw [holeRen, Term.varFinset_ren', Finset.mem_image] at hp
+  obtain ⟨w, hw, rfl⟩ := hp
+  rw [← xRen_append]
+  exact not_mem_xSolved_ren hinv (hqfo q₀ hq₀ w hw)
+
+/-- **And fresh for it**, which is §4.1's renaming convention read at the holes. -/
+theorem xCtxQfresh_ren (hinv : RenInv ρ σ)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂)) :
+    ∀ q ∈ (d.ren hinv).pars, ∀ p ∈ (q.2).varFinset,
+      p ∉ xVars (xRen ρ Γ₁ ++ xRen ρ Γ₂) := by
+  intro q hq p hp
+  obtain ⟨q₀, hq₀, rfl⟩ := Decomp.exists_mem_pars_of_ren hinv hq
+  rw [holeRen, Term.varFinset_ren', Finset.mem_image] at hp
+  obtain ⟨w, hw, rfl⟩ := hp
+  rw [← xRen_append]
+  exact not_mem_xVars_ren hinv (hqfresh q₀ hq₀ w hw)
+
+/-- **And the unifier creates no variables outside them.** -/
+theorem xCtxMuvars_ren (hinv : RenInv ρ σ)
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
+      ∀ w ∈ (rcRen ρ σ μ p.1 p.2).varFinset,
+      ∃ q ∈ (d.ren hinv).ls, w ∈ Val.vars (tvRen ρ σ tv q.1 q.2) ∪ ↑(q.2).varFinset := by
+  intro p hp w hw
+  obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨w₀, hw₀, rfl⟩ := exists_mem_varFinset_rcRen hinv μ p₀ w hw
+  obtain ⟨q₀, hq₀, hmem⟩ := hμvars p₀ hp₀ w₀ hw₀
+  exact ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩, by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq₀,
+    mem_vars_tvRen hinv q₀ hmem⟩
+
+end CtxPremDecomp
 
 /-! ## The rules replay under a renaming
 
@@ -1955,6 +2214,171 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
   exact XMainStep.narrowing (ρ := e.ren ρ) (l := l.subst ρ.toSubst) hR'
     (fun y => Term.subst_ne_var_of_ne_var hl y) hrvars' hunif' (xRen_narrows hinv.left hnar) hμ'
     hsupp' hxs' hnorm' (hxsnd.map hinj) hxsfresh' hμimg' hvfo' hlfresh' ht₀vars' hμvars'
+
+/-- **`Context-1` replays.** Twenty-eight premises: eleven are the shared ones above, four are the
+unifier's, and the four remaining are about the second recipe `M'` — that it agrees with `M` away
+from the `z_j`, that it puts public closed terms at those, and that `zc` is the substitution
+realising it. The block it inserts renames by `Decomp.block₁_ren`, and the rule it uses comes from
+`R`, so, as on `Narrowing`, `R` must be closed under renaming (finding 87). -/
+theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+    {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
+      (r.varFinset = ∅ ∧ Normal R r))
+    (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
+    (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    XMainStep R (xRen ρ (Γ₁ ++ Γ₂))
+      (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)) := by
+  have hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R :=
+    hRren _ l r hR ρ.toSubst (Ren.isRen_toSubst ρ)
+  have hr' : (∃ q ∈ (d.ren hinv).ls,
+        (⟨τ₀, r.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+        (⟨τ₀, r.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
+      ((r.subst ρ.toSubst).varFinset = ∅ ∧ Normal R (r.subst ρ.toSubst)) := by
+    rcases hr with ⟨q₀, hq₀, hsub, hne⟩ | ⟨hcl, hn⟩
+    · refine Or.inl ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩, ?_, ?_, ?_⟩
+      · rw [Decomp.ren_ls]
+        exact List.mem_map_of_mem hq₀
+      · exact mem_subterms_subst_of_mem ρ.toSubst hsub
+      · intro hc
+        simp only [Sigma.mk.injEq] at hc
+        obtain ⟨rfl, hh⟩ := hc
+        refine hne ?_
+        rw [Sigma.mk.injEq]
+        exact ⟨rfl, heq_of_eq (Term.subst_ren_injective hinv.left (eq_of_heq hh))⟩
+    · refine Or.inr ⟨?_, normal_ren hinv.left hn⟩
+      rw [Term.varFinset_ren', hcl, Finset.image_empty]
+  have hsame' : ∀ q ∈ (d.ren hinv).ls ++ (d.ren hinv).ys,
+      rcpRen ρ σ rcp' q.1 q.2 = rcpRen ρ σ rcp q.1 q.2 := by
+    intro q hq
+    rw [Decomp.ren_ls, Decomp.ren_ys, ← List.map_append] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    rw [rcpRen_ren hinv, rcpRen_ren hinv, hsame q₀ hq₀]
+  have hzpub' : ∀ q ∈ (d.ren hinv).zs, PubTerm (rcpRen ρ σ rcp' q.1 q.2) ∧
+      (rcpRen ρ σ rcp' q.1 q.2).varFinset = ∅ := by
+    intro q hq
+    rw [Decomp.ren_zs] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    obtain ⟨hpub, hcl⟩ := hzpub q₀ hq₀
+    rw [rcpRen_ren hinv]
+    exact ⟨pubTerm_ren ρ hpub, by rw [Term.varFinset_ren', hcl, Finset.image_empty]⟩
+  have hzc' : ∀ q ∈ (d.ren hinv).zs,
+      (q.2).subst (rcRen ρ σ zc) = rcpRen ρ σ rcp' q.1 q.2 := by
+    intro q hq
+    rw [Decomp.ren_zs] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    rw [rcpRen_ren hinv]
+    change ((q₀.2).subst ρ.toSubst).subst (rcRen ρ σ zc) = _
+    rw [subst_rcRen hinv.left, hzc q₀ hq₀]
+  have hzfix' : ∀ q ∈ (d.ren hinv).ls ++ (d.ren hinv).ys,
+      (q.2).subst (rcRen ρ σ zc) = q.2 := by
+    intro q hq
+    rw [Decomp.ren_ls, Decomp.ren_ys, ← List.map_append] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    change ((q₀.2).subst ρ.toSubst).subst (rcRen ρ σ zc) = _
+    rw [subst_rcRen hinv.left, hzfix q₀ hq₀]
+    rfl
+  have hμ' := foOk_ren hinv.left hμ
+  simp only [xRen_append, d.block₁_ren hinv] at hμ'
+  simp only [xRen_append]
+  rw [xRecordsFo_ren hinv, ← xSubstFo_ren hinv.left]
+  simp only [xRen_append, d.block₁_ren hinv]
+  exact XMainStep.context₁ hR' (d.ren hinv) (Decomp.proper_ren hinv hproper) hr'
+    (rcpRen ρ σ rcp) (rcpRen ρ σ rcp') (rcRen ρ σ zc) (ysRen ρ σ Ys)
+    (xCtxRules_ren hinv hrules) (xCtxFresh_ren hinv hfresh) hsame' hzpub' hzc' hzfix'
+    (xCtxUnif_ren hinv hunif) hμ' (rcRen_eq_var_of_not_mem_map hinv hsupp)
+    (xCtxXs_ren hinv hxs) (xCtxLeg_ren hinv hleg) (xCtxCovls_ren hinv hcovls)
+    (xCtxYnew_ren hinv hYnew) (xCtxYinj_ren hinv hYinj)
+    (hxsnd.map (Ren.sigma_injective hinv.injective)) (xCtxXsfresh_ren hinv hxsfresh)
+    (xCtxMuimg_ren hinv hμimg) (xCtxQfo_ren hinv hqfo) (xCtxQfresh_ren hinv hqfresh)
+    (xCtxMuvars_ren hinv hμvars)
+
+/-- **`Context-2` replays.** The same eleven shared premises, and in place of `Context-1`'s second
+recipe the second context `D'`: public, instantiating to `r`, and over holes the first
+decomposition already has. All three rename — the last by `Decomp.ren_pars`, since a hole of `D'ρ`
+is a renamed hole of `D'`. -/
+theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+    {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+    (ctx' : Term S (Hole S α) τ₀) (hpub' : PubTerm ctx')
+    (hinst' : ctx'.subst (fun _ m => m) = r)
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (rcp : Subst S (Hole S α) α) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+    (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+      (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+    XMainStep R (xRen ρ (Γ₁ ++ Γ₂))
+      (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)) := by
+  have hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R :=
+    hRren _ l r hR ρ.toSubst (Ren.isRen_toSubst ρ)
+  have hinst'' : (ctx'.subst (holeRen ρ).toSubst).subst (fun _ m => m)
+      = r.subst ρ.toSubst := by
+    rw [subst_holes_ren, hinst']
+  have hvars'' : ∀ q : Sigma (Hole S α), HoleIn q (ctx'.subst (holeRen ρ).toSubst) →
+      q ∈ (d.ren hinv).pars := by
+    intro q hq
+    rw [holeIn_subst_ren_iff] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := hq
+    rw [Decomp.ren_pars]
+    exact List.mem_map_of_mem (hvars' q₀ hq₀)
+  have hμ' := foOk_ren hinv.left hμ
+  simp only [xRen_append, d.block₂_ren hinv] at hμ'
+  simp only [xRen_append]
+  rw [xRecordsFo_ren hinv, ← xSubstFo_ren hinv.left]
+  simp only [xRen_append, d.block₂_ren hinv]
+  exact XMainStep.context₂ hR' (d.ren hinv) (Decomp.proper_ren hinv hproper)
+    (ctx'.subst (holeRen ρ).toSubst) (pubTerm_ren _ hpub') hinst'' hvars''
+    (rcpRen ρ σ rcp) (ysRen ρ σ Ys) (xCtxRules_ren hinv hrules) (xCtxFresh_ren hinv hfresh)
+    (xCtxUnif_ren hinv hunif) hμ' (rcRen_eq_var_of_not_mem_map hinv hsupp)
+    (xCtxXs_ren hinv hxs) (xCtxLeg_ren hinv hleg) (xCtxCovls_ren hinv hcovls)
+    (xCtxYnew_ren hinv hYnew) (xCtxYinj_ren hinv hYinj)
+    (hxsnd.map (Ren.sigma_injective hinv.injective)) (xCtxXsfresh_ren hinv hxsfresh)
+    (xCtxMuimg_ren hinv hμimg) (xCtxQfo_ren hinv hqfo) (xCtxQfresh_ren hinv hqfresh)
+    (xCtxMuvars_ren hinv hμvars)
 
 /-- **`Constrain` replays**, by the same blocks as `Project` — its premises are the unifier's, over
 the two values it unifies rather than a rule and a constraint. -/
