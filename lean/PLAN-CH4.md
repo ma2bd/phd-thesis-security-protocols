@@ -825,7 +825,30 @@ can be stated in the thesis' own terms:
     `(M ⋈ N) ∉ Ψ`, alors `qadd(Σ) > qadd(Σ')`", comes from. Finding 90's choice is not needed for
     this direction: it bites only on transporting `Qadd` along a **renaming**.
 
-  What is left after that is `lem:term_princ`
+  **`lem:term_princ`'s skeleton is in place.** Each of its cases has the shape
+  `Σ ⟹_R Σ₁ ⟹* Σ'` with a priority tail, and closes by "the step drops some component, the tail
+  raises none". Three pieces of that are now proved:
+
+  * the **tail bound** — one priority step raises no component (`xTermPreStep_of_prioStep`,
+    `Discard` giving the `ℓ` and `nmatch` bounds unconditionally and the pre-resolution rules
+    giving them once the first has not moved) and so does a whole run of them
+    (`xTermPreStep_of_prioStar`), the invariants travelling by themselves;
+  * the **lexicographic reading** of the measure, a drop at each of its seven components
+    (`measT_lt_of_c` … `measT_lt_of_sar`), which is the thesis' own pattern — equality on the
+    earlier ones and a strict drop on the next;
+  * the **two case shapes** `measT_lt_of_narr_drop` and `measT_lt_of_c_drop`, so the `Narrowing`
+    and `Constrain` cases close as soon as their per-step drops are plugged in — and both of those
+    are already proved (`xNarr_lt_of_narrowing`, `cCount_constrain`).
+
+  What is left of `lem:term_princ` is the `Context-1`/`Context-2` cases and the **`Relate` case**,
+  which is the endgame: it needs `lem:preres_nounif`, the transport of `Qadd` along the renaming it
+  produces (finding 90), and the subsumption argument that makes `Σ ≥ Σ₂` impossible, so that some
+  arity must have dropped and `sar` with it. `lem:preres_nounif` is the piece that sits squarely in
+  finding 53's territory: four of its five conclusions are stated in `𝒳²`, `var²(𝒞)` and
+  `var¹(𝒞)`, and at an encoding with one supply of variables per sort each of them has to be
+  restated.
+
+  And then `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
   derivation with the stopping condition, from one system saturated for the priority rules to the
   next, `Σ >_t Σ'`. The concrete subsumption order it reads is now **built and proved** — see
