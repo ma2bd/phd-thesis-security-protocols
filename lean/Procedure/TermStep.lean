@@ -3643,4 +3643,112 @@ theorem measT_lt_of_c_drop (i : ι) (hR : R.Finite) {Γ Γ₁ Γ' : XSystem S α
 
 end TermPrinc
 
+
+/-! ## A rule a step adds contributes no secret of its own
+
+The `Context` cases of `lem:term_princ` need one step the thesis marks as wanting detail
+("d'où `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`. `% ** détailler...`", procedure.tex:7108): the step
+adds the rule `M' ▷ rμ`, so `Φ₁^𝒩₁` is `(Φμ)^{𝒩₁}` plus that one rule, and the secrets could in
+principle grow by the strict nodes of `rμ`. They do not, and the reason is general: `rμ` is already
+a **node of the value of a rule the system has**, by a recipe `⪯ M'`, so a strict node of `rμ` is a
+strict node of that value too — and a secret's two negative conditions, being stated at a recipe,
+hold a fortiori at the smaller one.
+
+Finding 94 records that the thesis flags this step itself.
+-/
+
+section SecrInsert
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+/-- **A rule whose value is a node of another rule's, by a no-greater recipe, adds no secret.** -/
+theorem xSecrSet_subset_of_rule_node (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt}
+    {M' : Term S α τ'} {v : Val S α ι τ'} {τ : S.Srt} {M : Term S α τ} {w : Val S α ι τ}
+    (hrule : XRule (Γ₁ ++ Γ₂) M w) (hnb : XNormBased R (Γ₁ ++ Γ₂) w)
+    (hnode : (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms) (hprec : XPrec (Γ₁ ++ Γ₂) M M') :
+    xSecrSet R (Γ₁ ++ XItem.know M' v :: Γ₂) ⊆ xSecrSet R (Γ₁ ++ Γ₂) := by
+  have hone : ∀ jt ∈ [XItem.know (ι := ι) M' v], XItem.par jt = none := by
+    intro jt hjt
+    rw [List.mem_singleton] at hjt
+    subst hjt
+    rfl
+  have hcons : Γ₁ ++ [XItem.know (ι := ι) M' v] ++ Γ₂ = Γ₁ ++ XItem.know M' v :: Γ₂ := by simp
+  have hpar : ∀ q : Sigma α, parLevel (Γ₁ ++ XItem.know M' v :: Γ₂) q
+      = parLevel (Γ₁ ++ Γ₂) q := by
+    intro q
+    rw [← hcons]
+    exact parLevel_insert_block hone Γ₁ Γ₂ q
+  have hdedl : ∀ q : Sigma α, dedLevel (Γ₁ ++ XItem.know M' v :: Γ₂) q
+      = dedLevel (Γ₁ ++ Γ₂) q := by
+    intro q
+    rw [← hcons]
+    exact dedLevel_insert_block (fun jt hjt => ⟨hone jt hjt, by
+      rw [List.mem_singleton] at hjt
+      subst hjt
+      simp [XItem.dedVar]⟩) Γ₁ Γ₂
+  have hnorm : xNormVals (Γ₁ ++ XItem.know (ι := ι) M' v :: Γ₂) = xNormVals (Γ₁ ++ Γ₂) := by
+    ext q
+    simp only [mem_xNormVals, List.mem_append, List.mem_cons, reduceCtorEq, false_or]
+  have hfacts : xFactsNorm R (Γ₁ ++ Γ₂) ⊆ xFactsNorm R (Γ₁ ++ XItem.know M' v :: Γ₂) := by
+    rintro F (⟨X, hXe, hXmem⟩ | ⟨hr, hn⟩)
+    · refine Or.inl ⟨X, hXe, ?_⟩
+      simp only [List.mem_append, List.mem_cons] at hXmem ⊢
+      tauto
+    · refine Or.inr ⟨?_, hn.mono (le_of_eq hnorm.symm)⟩
+      have hr' : XItem.know F.2.1 F.2.2 ∈ Γ₁ ++ Γ₂ := hr
+      change XItem.know F.2.1 F.2.2 ∈ Γ₁ ++ XItem.know M' v :: Γ₂
+      simp only [List.mem_append, List.mem_cons] at hr' ⊢
+      tauto
+  have hded : ∀ (υ : S.Srt) (X : α υ) (sv : Val S α ι υ), XItem.ded X sv ∈ Γ₁ ++ Γ₂ →
+      XItem.ded X sv ∈ Γ₁ ++ XItem.know M' v :: Γ₂ := by
+    intro υ X sv hsv
+    simp only [List.mem_append, List.mem_cons] at hsv ⊢
+    tauto
+  rintro ⟨υ, u⟩ (hcst | ⟨τ₀, M₀, t₀, hrule₀, hnb₀, ⟨j, hsub⟩, hno₂, hno₃⟩)
+  · exact Or.inl hcst
+  · dsimp only at hno₂ hno₃ hsub
+    rw [Subsingleton.elim j i] at hsub
+    by_cases hc : XItem.know M₀ t₀ = XItem.know (ι := ι) M' v
+    · injection hc with h₁ h₂ h₃
+      subst h₁
+      obtain rfl := eq_of_heq h₂
+      obtain rfl := eq_of_heq h₃
+      have hsubw : IsProperSubterm u (w i) := by
+        rcases eq_or_isProperSubterm_of_mem_subterms
+          (Term.subterms_subset hnode (mem_subterms_of_isProperSubterm hsub)) with heq | hp
+        · injection heq with e₁ e₂
+          subst e₁
+          have h1 := Term.size_lt_of_isProperSubterm hsub
+          have h2 := Term.size_le_of_mem_subterms hnode
+          dsimp only at h2
+          rw [eq_of_heq e₂] at h1
+          omega
+        · exact hp
+      refine Or.inr ⟨τ, M, w, hrule, hnb, ⟨i, hsubw⟩, ?_, ?_⟩
+      · intro υ₂ X sv hsv hpx j' hps
+        refine hno₂ υ₂ X sv (hded υ₂ X sv hsv) ?_ j' hps
+        exact (xPrec_congr_of_levels hpar hdedl hpx).trans
+          (xPrec_congr_of_levels hpar hdedl hprec)
+      · intro N hpN hNd
+        refine hno₃ N ?_ (hNd.mono hfacts)
+        exact (xPrec_congr_of_levels hpar hdedl hpN).trans
+          (xPrec_congr_of_levels hpar hdedl hprec)
+    · have hr₀ : XRule (Γ₁ ++ Γ₂) M₀ t₀ := by
+        have hr' : XItem.know M₀ t₀ ∈ Γ₁ ++ XItem.know (ι := ι) M' v :: Γ₂ := hrule₀
+        change XItem.know M₀ t₀ ∈ Γ₁ ++ Γ₂
+        simp only [List.mem_append, List.mem_cons] at hr' ⊢
+        rcases hr' with h | h | h
+        · exact Or.inl h
+        · exact absurd h hc
+        · exact Or.inr h
+      refine Or.inr ⟨τ₀, M₀, t₀, hr₀, hnb₀.mono (le_of_eq hnorm), ⟨i, hsub⟩, ?_, ?_⟩
+      · intro υ₂ X sv hsv hpx j' hps
+        refine hno₂ υ₂ X sv (hded υ₂ X sv hsv) ?_ j' hps
+        exact xPrec_congr_of_levels hpar hdedl hpx
+      · intro N hpN hNd
+        refine hno₃ N ?_ (hNd.mono hfacts)
+        exact xPrec_congr_of_levels hpar hdedl hpN
+
+end SecrInsert
+
 end Procedure
