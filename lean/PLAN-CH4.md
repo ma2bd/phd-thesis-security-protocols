@@ -4192,6 +4192,55 @@ solution back up by the soundness theorems — Proposition 4.12 in miniature. Fi
 what that taught. The examples still to run are the ones with *choices* in them: a system where two
 rules compete (which is what the strategy of §4.5 is for), and one where `Fail` must fire.
 
+### 4b. Annotating the constraints with their arity: two checks that say it works
+
+A cheaper variant of "make the arity intrinsic": leave the terms purely first-order and carry the
+arity on the **deduction constraint** instead — `X ▷?{k} t` — so that `dedLevel` is a lookup rather
+than a count. Two facts were checked against the development before recommending it, and both hold.
+
+**(1) No rule removes or reorders a parameter.** Across the ten rules the only items ever removed
+are `ded` (`Coalesce`, `Imitate`, `Project`), `eq` (`Constrain`) and `know` (`Discard`);
+`Context-1`, `Context-2` and `Relate` are pure insertions, and `Narrowing` acts pointwise through
+`XItem.Narrows`, whose first clause is `Narrows ρ (.pub w) (.pub w)`. So the `pub` prefix is
+**append-only** already, and `parLevel`/`maxpar` are stable along any derivation without any change
+at all.
+
+The development had in fact discovered this without naming it. `XLevelsOk`'s own definition is
+
+```
+(∀ q, parLevel Γ' q = parLevel Γ q) ∧ ∀ p ∈ xDed Γ, dedLevel Γ' p ≤ dedLevel Γ p
+```
+
+— an **equality** for the parameters and an **inequality** for the constraint arities. That
+asymmetry is exactly the fact above, and it says the only genuinely moving positional quantity is
+`dedLevel`, which is the one the annotation fixes. (`Relate`'s own docstring makes the same point
+from the other side: "`X₀` is fresh of the maximal arity, so its constraint goes at the end".)
+
+**(2) Nothing needs the arity to drop strictly.** `XLevelsOk`'s `dedLevel` half has four consumers
+(`TotStrat.lean:487`, `Vnps.lean:872`, `919`, `2211`) and every one of them uses it as an upper
+bound in a `le_trans` or `omega` chain. None needs `<`. So under the annotation the `≤` becomes `=`
+and that half of `XLevelsOk` disappears instead of having to be re-established per rule.
+
+**Recommended form.** Make the annotation **authoritative** — define `dedLevel` *as* the annotation
+and drop the positional reading — rather than redundant. A redundant annotation needs every rule
+shown to keep it in step with the count; an authoritative one needs only the structural invariant
+`k ≤ nPars(prefix)`, which is already present (`dedLevel_le_nPars`, `xRecipeOpen_of_xRule`) and
+which `XSysWF`'s `snoc` form maintains by construction, the item being checked against its prefix.
+
+Prefer the per-item annotation to a separate arity map: the annotation's invariant is structural
+(no arity without a constraint, no constraint without an arity), whereas a map needs totality on
+`xDed`, emptiness off it, and every rule shown to maintain both. The renaming interaction decides
+it as well — `XItem.ren` carries an annotation along untouched, so "a renaming preserves arity"
+becomes true **by construction**, which is what makes finding 85's dichotomy statable again: a
+substitution that lowers an arity is then visibly a different thing from a renaming, namely one
+replacing `X` by a recipe whose variables carry smaller annotations.
+
+What this does **not** fix: the parameters still have only one direction, `parLevel` by walking the
+list, with no way to name the `n`-th one. Every current use is a *bound* on `parLevel`, so the
+inverse has not been needed; §4.6 (constructing recipes of bounded arity) and the `Relate` endgame
+("`ar(Yρ) < ar(Y)`") will want it. Keeping the parameters as their own indexed component gives both
+directions and lifts `XItem.par`/`xPars`/`nPars` out of the main item list.
+
 ### 5. The one simplification that is ours, not the thesis'
 
 Several conditions in the development exist only because `α` is a single family of variables where
