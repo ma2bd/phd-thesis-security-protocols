@@ -1,3 +1,4 @@
+import Preliminaires.RuleRenaming
 import Procedure.Arity
 import Procedure.Resolved
 import Procedure.Strat
@@ -135,6 +136,23 @@ theorem Term.subst_ren_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ),
     rw [Term.subst_var, Ren.toSubst_apply, h]
   rw [hid, Term.subst_id]
 
+/-- **So a renaming is injective on terms.** -/
+theorem Term.subst_ren_injective {ρ σ : Ren S α}
+    (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {τ : S.Srt} {a b : Term S α τ}
+    (hab : a.subst ρ.toSubst = b.subst ρ.toSubst) : a = b := by
+  rw [← Term.subst_ren_ren h a, hab, Term.subst_ren_ren h b]
+
+/-- A renaming is one of §4.1's renamings of a rewrite rule. -/
+theorem Ren.isRen_toSubst (ρ : Ren S α) : IsRen ρ.toSubst := fun τ x => ⟨ρ τ x, rfl⟩
+
+/-- **A substitution does not turn a non-variable into a variable** — which is what `Narrowing`'s
+premise on the rule's left-hand side needs of the renaming. -/
+theorem Term.subst_ne_var_of_ne_var {β : S.Srt → Type} {θ : Subst S α β} {τ : S.Srt}
+    {t : Term S α τ} (h : ∀ y : α τ, t ≠ Term.var y) (y : β τ) : t.subst θ ≠ Term.var y := by
+  cases t with
+  | var x => exact absurd rfl (h x)
+  | app f hf ts => rw [Term.subst_app]; exact fun hc => absurd hc (by simp)
+
 /-- **And on a value.** -/
 theorem Val.isubst_ren_ren {ρ σ : Ren S α}
     (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {τ : S.Srt} (t : Val S α ι τ) :
@@ -170,6 +188,10 @@ theorem isubst_diag_app (θ : Subst S α α) {τ : S.Srt} (f : S.Op) (hf : S.res
   funext j
   rw [Val.isubst, Term.subst_app]
   rfl
+
+/-- A renamed value, read at an index. -/
+theorem Val.isubst_diag_apply (θ : Subst S α α) {τ : S.Srt} (t : Val S α ι τ) (i : ι) :
+    Val.isubst (diag θ) t i = (t i).subst θ := rfl
 
 @[simp] theorem xRen_ofFn {n : ℕ} (ρ : Ren S α) (g : Fin n → XItem S α ι) :
     xRen ρ (List.ofFn g) = List.ofFn fun i => XItem.ren ρ (g i) := List.map_ofFn ..
@@ -1187,6 +1209,162 @@ theorem xRunsFrom_dropNorm [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
 
 end Drop2
 
+/-! ## Renaming an elementary replacement
+
+`Narrowing` is the one rule of Table 4.2 whose data is not a substitution but §2.5's elementary
+replacement `{t₀ ↦ r}`, and the one whose rewrite rule comes from `R` rather than from the frame.
+Both need a word.
+
+A replacement renames by renaming its arguments and its target. That the *matching* renames in
+**both** directions is where invertibility is used: `Replaces` has a `miss` constructor carrying a
+*negated* match, so replaying it needs "the renamed term matches the renamed replacement **only
+if** the term matches the replacement", which is false for a non-injective `ρ`.
+
+And the replayed step reduces by the **renamed rule**, which must therefore be in `R`. That is no
+new assumption: §4.1 reads the rules "quitte à renommer les variables de la règle", which
+`Preliminaires/RuleRenaming.lean` turns into the closure `renClosure R`, and the development
+already runs over that closure (finding 83). `RulesRenClosed` is the property the replay needs and
+`rulesRenClosed_renClosure` discharges it — so the cost is nil, but it has to be *stated*: the
+thesis' (6) is silent about it (finding 87).
+-/
+
+section Repl
+
+variable {ρ σ : Ren S α}
+
+/-- **A renamed replacement**: the same head symbol, its arguments and its target renamed. -/
+def _root_.Preliminaires.ElemRepl.ren (ρ : Ren S α) (e : ElemRepl S α) : ElemRepl S α where
+  head := e.head
+  args := fun i => (e.args i).subst ρ.toSubst
+  target := e.target.subst ρ.toSubst
+
+@[simp] theorem ElemRepl.ren_head (ρ : Ren S α) (e : ElemRepl S α) :
+    (e.ren ρ).head = e.head := rfl
+
+@[simp] theorem ElemRepl.ren_args (ρ : Ren S α) (e : ElemRepl S α)
+    (i : Fin (S.arity e.head)) : (e.ren ρ).args i = (e.args i).subst ρ.toSubst := rfl
+
+@[simp] theorem ElemRepl.ren_target (ρ : Ren S α) (e : ElemRepl S α) :
+    (e.ren ρ).target = e.target.subst ρ.toSubst := rfl
+
+/-- **What a replacement matches, it matches renamed.** -/
+theorem ElemRepl.ren_matches (ρ : Ren S α) {e : ElemRepl S α} {τ : S.Srt} {t : Term S α τ}
+    (hm : e.Matches (∅ : Rules S α) t) :
+    (e.ren ρ).Matches (∅ : Rules S α) (t.subst ρ.toSubst) := by
+  obtain ⟨hτ, ws, rfl, hall⟩ := hm
+  simp only [conv_empty_iff] at hall
+  refine ⟨hτ, fun i => (ws i).subst ρ.toSubst, Term.subst_app .., fun i => ?_⟩
+  exact conv_empty_iff.mpr (congrArg (fun t => Term.subst ρ.toSubst t) (hall i))
+
+/-- **And conversely**, at an application: this is the direction `Replaces`' `miss` case needs, and
+the one that fails without injectivity. -/
+theorem ElemRepl.matches_of_ren_matches (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
+    {e : ElemRepl S α} {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hm : (e.ren ρ).Matches (∅ : Rules S α) ((Term.app f hf ts).subst ρ.toSubst)) :
+    e.Matches (∅ : Rules S α) (Term.app f hf ts) := by
+  obtain ⟨hτ, ws, heq, hall⟩ := hm
+  simp only [conv_empty_iff] at hall
+  rw [Term.subst_app, Term.app.injEq] at heq
+  obtain ⟨rfl, hws⟩ := heq
+  obtain rfl : (fun i => (ts i).subst ρ.toSubst) = ws := eq_of_heq hws
+  refine ⟨hf, ts, rfl, fun i => ?_⟩
+  exact conv_empty_iff.mpr (Term.subst_ren_injective h (hall i))
+
+/-- **A syntactic replacement replays under a renaming.** -/
+theorem synReplaces_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {e : ElemRepl S α}
+    {τ : S.Srt} {t u : Term S α τ} (hr : SynReplaces e t u) :
+    SynReplaces (e.ren ρ) (t.subst ρ.toSubst) (u.subst ρ.toSubst) := by
+  induction hr with
+  | var x => exact Replaces.var _
+  | @hit υ t hτ hm =>
+    cases hτ
+    exact Replaces.hit rfl (ElemRepl.ren_matches ρ hm)
+  | @miss υ g hg vs us hnm _ ih =>
+    rw [Term.subst_app, Term.subst_app]
+    exact Replaces.miss (fun hc => hnm (ElemRepl.matches_of_ren_matches h hc)) ih
+
+/-- **`Narrowing`'s normalisation conditions rename with the replacement.** -/
+theorem xNorms_ren (ρ : Ren S α) (e : ElemRepl S α) :
+    xRen ρ (xNorms (ι := ι) e) = xNorms (e.ren ρ) := by
+  rw [xNorms, xRen_ofFn]
+  rfl
+
+/-- **And so does the narrowed system, item by item.** -/
+theorem XItem.Narrows.ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {e : ElemRepl S α}
+    {it it' : XItem S α ι} (hn : XItem.Narrows e it it') :
+    XItem.Narrows (e.ren ρ) (XItem.ren ρ it) (XItem.ren ρ it') := by
+  cases hn with
+  | pub w => exact .pub _
+  | ded X hr => exact .ded _ fun i => synReplaces_ren h (hr i)
+  | eq hu hv => exact .eq (fun i => synReplaces_ren h (hu i)) fun i => synReplaces_ren h (hv i)
+  | neq hu hv => exact .neq (fun i => synReplaces_ren h (hu i)) fun i => synReplaces_ren h (hv i)
+  | know M hr => exact .know _ fun i => synReplaces_ren h (hr i)
+  | eqn Zs M N => exact .eqn _ _ _
+  | norm t => exact .norm _
+  | solFo x t => exact .solFo _ _
+  | solSo X M => exact .solSo _ _
+
+theorem xRen_narrows (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {e : ElemRepl S α}
+    {Γ Γ' : XSystem S α ι} (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ') :
+    List.Forall₂ (XItem.Narrows (e.ren ρ)) (xRen ρ Γ) (xRen ρ Γ') := by
+  induction hnar with
+  | nil => exact List.Forall₂.nil
+  | cons hhd _ ih => exact List.Forall₂.cons (hhd.ren h) ih
+
+/-- **A normalisation condition of a renamed system is a renamed normalisation condition** — the
+inversion `Narrowing`'s side condition on `𝒩` needs. -/
+theorem exists_norm_of_mem_xRen {ρ : Ren S α} {Γ : XSystem S α ι} {υ : S.Srt}
+    {t : Val S α ι υ} (hmem : XItem.norm t ∈ xRen ρ Γ) :
+    ∃ t₀ : Val S α ι υ, XItem.norm t₀ ∈ Γ ∧ t = Val.isubst (diag ρ.toSubst) t₀ := by
+  obtain ⟨it, hit, hite⟩ := List.mem_map.mp hmem
+  cases it <;> simp only [XItem.ren, XItem.norm.injEq, reduceCtorEq] at hite
+  obtain ⟨rfl, hh⟩ := hite
+  exact ⟨_, hit, (eq_of_heq hh).symm⟩
+
+/-- **§4.1's renaming convention, as a property of the rule set**: `R` holds every renaming of
+every rule it holds. The closure `renClosure R` has it, and `→_{renClosure R}` is `→_R`. -/
+def RulesRenClosed (R : Rules S α) : Prop :=
+  ∀ (υ : S.Srt) (a b : Term S α υ), (⟨υ, a, b⟩ : Rule S α) ∈ R →
+    ∀ θ : Subst S α α, IsRen θ → (⟨υ, a.subst θ, b.subst θ⟩ : Rule S α) ∈ R
+
+theorem rulesRenClosed_renClosure (R : Rules S α) : RulesRenClosed (renClosure R) :=
+  fun _ _ _ hq _ hθ => mem_renClosure_subst hq hθ
+
+/-- **A renamed non-variable subterm of a renamed term is a subterm of the term.** The dag of a
+renamed term is the renamed dag: the only nodes a substitution adds are the values it puts at the
+variables, and a renaming puts variables there. This is what `Narrowing`'s side condition on `𝒩`
+reads — the replaced term must not already be marked normal. -/
+theorem mem_subterms_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {υ : S.Srt} {f : S.Op}
+    {hf : S.resSort f = υ} {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} :
+    ∀ {τ : S.Srt} {t : Term S α τ},
+      (⟨υ, (Term.app f hf ts).subst ρ.toSubst⟩ : (υ' : S.Srt) × Term S α υ')
+        ∈ (t.subst ρ.toSubst).subterms →
+      (⟨υ, Term.app f hf ts⟩ : (υ' : S.Srt) × Term S α υ') ∈ t.subterms := by
+  intro τ t
+  induction t with
+  | var x =>
+    intro hc
+    rw [Term.subst_var, Ren.toSubst_apply, Term.subterms_var, Set.mem_singleton_iff,
+      Sigma.mk.injEq] at hc
+    obtain ⟨rfl, hh⟩ := hc
+    exact absurd (eq_of_heq hh) (Term.subst_ne_var_of_ne_var (fun y => by simp) _)
+  | app g hg us ih =>
+    intro hc
+    rw [Term.subst_app, Term.subterms_app] at hc
+    rcases hc with hc | hc
+    · rw [Sigma.mk.injEq] at hc
+      obtain ⟨rfl, hh⟩ := hc
+      have hroot : Term.app f hf ts = Term.app g hg us :=
+        Term.subst_ren_injective h (by rw [Term.subst_app]; exact eq_of_heq hh)
+      rw [hroot]
+      exact Term.self_mem_subterms _
+    · rw [Set.mem_iUnion] at hc
+      obtain ⟨i, hi⟩ := hc
+      exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, ih i hi⟩)
+
+end Repl
+
 /-! ## The rules replay under a renaming
 
 `prop:syst_equiv_sub` (6) is the thesis' "si `Σ' ⟹ Σ₁'` par une règle **R**, alors il existe `Σ₁`
@@ -1354,6 +1532,133 @@ theorem xStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (hstep : XStep
 /-! ### Table 4.2's rules -/
 
 variable {R : Rules S α}
+
+/-- **`Narrowing` replays**, over a rule set closed under renaming. Its data is an elementary
+replacement rather than a substitution, so the replacement renames by `ElemRepl.ren`, the narrowed
+system by `xRen_narrows`, and the normalisation conditions it adds by `xNorms_ren`. Its rule comes
+from `R`, so the replayed step reduces by the renamed rule: hence `hRren`, which is §4.1's renaming
+convention and holds of `renClosure R` (finding 87). The remaining thirteen premises are the
+readings, as on `Project`.
+
+Every premise below is stated at the *renamed* replaced term `t₀ρ = f(t₁ρ,…,tₙρ)` written as
+`(f(t₁,…,tₙ))ρ`, which is the same term as `(ρ⬝e)`'s own — the equality is `rfl`, and leaving the
+substitution on the outside is what lets the commutation lemmas fire. -/
+theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+    {Γ Γ' : XSystem S α ι} {e : ElemRepl S α} {l : Term S α (S.resSort e.head)}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hl : ∀ y : α (S.resSort e.head), l ≠ .var y)
+    (hrvars : e.target.varFinset ⊆ l.varFinset)
+    (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ)
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms e))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
+    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : (τ' : S.Srt) × Term S α τ')
+        ∉ (t i).subterms)
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ)
+    (hvfo : ∀ p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (ht₀vars : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xValVars Γ)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset) :
+    XMainStep R (xRen ρ Γ) (xRen ρ (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ)) := by
+  have hinj : Function.Injective (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) :=
+    Ren.sigma_injective hinv.injective
+  have himgvars : ∀ (p : Sigma α) (q : Sigma α),
+      q ∈ (rcRen ρ σ μ p.1 (ρ p.1 p.2)).varFinset →
+      ∃ r : Sigma α, r ∈ (μ p.1 p.2).varFinset ∧ q = ⟨r.1, ρ r.1 r.2⟩ := by
+    intro p q hq
+    rw [rcRen_ren hinv.left, ← Finset.mem_coe, Term.varFinset_ren] at hq
+    obtain ⟨r, hr, hre⟩ := hq
+    exact ⟨r, Finset.mem_coe.mp hr, hre.symm⟩
+  have hunion : ((Term.app e.head rfl e.args).subst ρ.toSubst).varFinset
+        ∪ (l.subst ρ.toSubst).varFinset
+      = ((Term.app e.head rfl e.args).varFinset ∪ l.varFinset).image
+          (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) := by
+    rw [Finset.image_union, Term.varFinset_ren', Term.varFinset_ren']
+  have hR' : (⟨S.resSort e.head, l.subst ρ.toSubst, e.target.subst ρ.toSubst⟩ : Rule S α) ∈ R :=
+    hRren _ l e.target hR ρ.toSubst (Ren.isRen_toSubst ρ)
+  have hrvars' : (e.target.subst ρ.toSubst).varFinset ⊆ (l.subst ρ.toSubst).varFinset := by
+    rw [Term.varFinset_ren', Term.varFinset_ren']
+    exact Finset.image_subset_image hrvars
+  have hunif' : ((Term.app e.head rfl e.args).subst ρ.toSubst).subst (rcRen ρ σ μ)
+      = (l.subst ρ.toSubst).subst (rcRen ρ σ μ) := by
+    rw [subst_rcRen hinv.left, subst_rcRen hinv.left, hunif]
+  have hμ' := foOk_ren hinv.left hμ
+  simp only [xRen_append, xNorms_ren] at hμ'
+  have hsupp' : ∀ p : Sigma α,
+      p ∉ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) →
+      rcRen ρ σ μ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    have hq : (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ xs := fun hc =>
+      hp (List.mem_map.mpr ⟨⟨p.1, σ p.1 p.2⟩, hc, by simp only [hinv.right]⟩)
+    rw [rcRen, hsupp _ hq, Term.subst_var, Ren.toSubst_apply, hinv.right]
+  have hxs' : ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
+      p ∈ ((Term.app e.head rfl e.args).subst ρ.toSubst).varFinset
+        ∪ (l.subst ρ.toSubst).varFinset := by
+    intro p hp
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    rw [hunion]
+    exact Finset.mem_image_of_mem _ (hxs q hq)
+  have hnorm' : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ xRen ρ Γ → ∀ i : ι,
+      (⟨S.resSort e.head, (Term.app e.head rfl e.args).subst ρ.toSubst⟩ :
+        (τ' : S.Srt) × Term S α τ') ∉ (t i).subterms := by
+    intro υ t ht i hc
+    obtain ⟨t₀, htmem, rfl⟩ := exists_norm_of_mem_xRen ht
+    rw [Val.isubst_diag_apply] at hc
+    exact hnorm υ t₀ htmem i (mem_subterms_ren hinv.left hc)
+  have hxsfresh' : ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
+      p ∉ xIntro (xRen ρ Γ) := by
+    intro p hp
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    exact not_mem_xIntro_ren hinv (hxsfresh q hq)
+  have hμimg' : ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
+      ∀ q ∈ (rcRen ρ σ μ p.1 p.2).varFinset,
+      q ∉ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) ∧
+        q ∉ xSolved (xRen ρ Γ) := by
+    intro p hp q hq
+    obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+    obtain ⟨r, hr, rfl⟩ := himgvars p₀ q hq
+    obtain ⟨hrxs, hrsolved⟩ := hμimg p₀ hp₀ r hr
+    refine ⟨fun hc => hrxs ?_, not_mem_xSolved_ren hinv hrsolved⟩
+    obtain ⟨r', hr', hre'⟩ := List.mem_map.mp hc
+    obtain rfl : r' = r := hinj hre'
+    exact hr'
+  have hvfo' : ∀ p ∈ ((Term.app e.head rfl e.args).subst ρ.toSubst).varFinset
+      ∪ (l.subst ρ.toSubst).varFinset, p ∉ xSolved (xRen ρ Γ) := by
+    intro p hp
+    rw [hunion, Finset.mem_image] at hp
+    obtain ⟨q, hq, rfl⟩ := hp
+    exact not_mem_xSolved_ren hinv (hvfo q hq)
+  have hlfresh' : ∀ p ∈ (l.subst ρ.toSubst).varFinset, p ∉ xVars (xRen ρ Γ) := by
+    intro p hp
+    rw [Term.varFinset_ren', Finset.mem_image] at hp
+    obtain ⟨q, hq, rfl⟩ := hp
+    exact not_mem_xVars_ren hinv (hlfresh q hq)
+  have ht₀vars' : ∀ p ∈ ((Term.app e.head rfl e.args).subst ρ.toSubst).varFinset,
+      p ∈ xValVars (xRen ρ Γ) := by
+    intro p hp
+    rw [Term.varFinset_ren', Finset.mem_image] at hp
+    obtain ⟨q, hq, rfl⟩ := hp
+    rw [xValVars_xRen]
+    exact Set.mem_image_of_mem _ (ht₀vars q hq)
+  have hμvars' : ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
+      ∀ q ∈ (rcRen ρ σ μ p.1 p.2).varFinset,
+      q ∈ ((Term.app e.head rfl e.args).subst ρ.toSubst).varFinset
+        ∪ (l.subst ρ.toSubst).varFinset := by
+    intro p hp q hq
+    obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+    obtain ⟨r, hr, rfl⟩ := himgvars p₀ q hq
+    rw [hunion]
+    exact Finset.mem_image_of_mem _ (hμvars p₀ hp₀ r hr)
+  simp only [xRen_append]
+  rw [xRecordsFo_ren hinv, ← xSubstFo_ren hinv.left]
+  simp only [xRen_append, xNorms_ren]
+  exact XMainStep.narrowing (ρ := e.ren ρ) (l := l.subst ρ.toSubst) hR'
+    (fun y => Term.subst_ne_var_of_ne_var hl y) hrvars' hunif' (xRen_narrows hinv.left hnar) hμ'
+    hsupp' hxs' hnorm' (hxsnd.map hinj) hxsfresh' hμimg' hvfo' hlfresh' ht₀vars' hμvars'
 
 /-- **`Constrain` replays**, by the same blocks as `Project` — its premises are the unifier's, over
 the two values it unifies rather than a rule and a constraint. -/
