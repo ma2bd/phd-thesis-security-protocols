@@ -682,6 +682,30 @@ can be stated in the thesis' own terms:
   the holes' own terms, each of which is a variable of one of the `lᵢ` the step has just marked
   normal.
 
+  **Where the seven components stand, rule by rule.** The measure is lexicographic, so a case of
+  `lem:term_princ` is closed as soon as some component drops with all the earlier ones unmoved.
+
+  * `narr` — **done for all ten rules**: never rises, and strictly drops at `Narrowing`. That
+    closes the `Narrowing` case outright.
+  * `c` — **done**: invariant under the three pre-resolution rules, `Discard` and `Relate`, and
+    `Constrain` drops it (`cCount_constrain`). With `narr` that closes the `Constrain` case.
+  * `ℓ` — `lem:comp_ell` is proved from "the secrets of `Σ'` are among the renamed secrets of `Σ`"
+    and "what was visible at `k` is still visible at `k`". The first is **`lem:secrets`**, still
+    open; the second is §4.3's `lem:inv_deduc_local`, already in the development.
+  * `nmatch` — bounded (`xNmatch_le_of_rules`) from "every rule of `Φ'^𝒩'` is a substituted rule
+    of `Φ^𝒩`", which is `lem:subst_phiN`'s second half, also proved
+    (`mem_xStNorm_of_subst_of_xNarr_eq`). What is left is the per-rule plumbing that reads the
+    rules of the output off those of the input.
+  * `nres` — `lem:nres_idempot` is proved, and with it the bound for the three pre-resolution
+    rules, `Discard` and `Relate`. It is **not** needed for `Narrowing`, `Constrain` or the
+    `Context` rules, which introduce the rewrite rule's own fresh variables and can raise it: those
+    cases close on an earlier component or on the endgame.
+  * `qadd`, `sar` — the endgame's two, open. They are read across the renaming `lem:preres_nounif`
+    produces, and the one piece of that already in hand is the bridge to the subsumption order:
+    an injective renaming of finitely many variables extends to an invertible one
+    (`exists_renInv_of_injOn`), which is what lets the thesis' "ρ|var*(Σ) est un renommage bien
+    formé inversible" be read as `XSubsumes`.
+
   What is left of §4.5 is **`lem:secrets`** (procedure.tex:6363–6580) — a well-founded induction on
   recipes under the pre-order `≺`, with two mutually-referencing variants, which is the hardest
   lemma of the chapter and what the `ℓ` and `nmatch` conclusions wait on — and `lem:term_princ`
