@@ -819,23 +819,9 @@ section DedSyn
 
 variable [Kinds S] {ρ σ : Ren S α}
 
-/-- **And a syntactic derivation renames**, which is the premise `Discard` reads. -/
-theorem xDedSyn_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt}
-    {M : Term S α τ} {t : Val S α ι τ} (hd : XDed (xFactsSyn Γ) M t) :
-    XDed (xFactsSyn (xRen ρ Γ)) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) := by
-  refine XDed.substBoth (fun _ M₀ t₀ hm => .fact ?_) hd
-  have hc := mem_xFactsC_ren hinv.left hm
-  rwa [rcRen_idSubst hinv, lvRen_dsubstVars hinv] at hc
-
-end DedSyn
-
-/-! ## The semantics travels with the renaming -/
-
-section Semantics
-
 /-- **A derivation renames**, recipe and value together. This is `XDed.substFo_of_facts` and
 `XDed.substSo_of_facts` at once, which is what a renaming needs — both sides of a fact move. -/
-theorem XDed.substBoth [Kinds S] {F F' : Set (XFact S α ι)} {θ : Subst S α α}
+theorem XDed.substBoth {F F' : Set (XFact S α ι)} {θ : Subst S α α}
     (hmap : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), (⟨τ, M, t⟩ : XFact S α ι) ∈ F →
       XDed F' (M.subst θ) (Val.isubst (diag θ) t)) :
     ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
@@ -851,6 +837,20 @@ theorem XDed.substBoth [Kinds S] {F F' : Set (XFact S α ι)} {θ : Subst S α �
       rfl
     rw [heq, Term.subst_app]
     exact .app hg hpub _ _ ih
+
+/-- **And a syntactic derivation renames**, which is the premise `Discard` reads. -/
+theorem xDedSyn_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (hd : XDed (xFactsSyn Γ) M t) :
+    XDed (xFactsSyn (xRen ρ Γ)) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) := by
+  refine XDed.substBoth (fun _ M₀ t₀ hm => .fact ?_) hd
+  have hc := mem_xFactsC_ren hinv.left hm
+  rwa [rcRen_idSubst hinv, lvRen_dsubstVars hinv] at hc
+
+end DedSyn
+
+/-! ## The semantics travels with the renaming -/
+
+section Semantics
 
 variable {ρ σ : Ren S α}
 
