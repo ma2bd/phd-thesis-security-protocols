@@ -1470,6 +1470,26 @@ theorem xNmatch_le_of_rules [Finite ι] (hR : R.Finite) {μ : Subst S α α}
 
 end Nmatch
 
+section NmatchSubst
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+  {Γ : XSystem S α ι} {μ : Subst S α α}
+
+/-- **And the fourth component does not rise at `Σ' = Σμ`** once the first has not moved: the pairs
+are read through the same inclusion `(Φμ)^{𝒩μ} ⊆ (Φ^𝒩)μ` that `lem:secrets` wanted, so one
+discharge serves both. -/
+theorem xNmatch_le_substFo_of_xNarr_eq (i : ι) (hR : R.Finite)
+    (hsub : xNarrSet R (xSubstFo μ Γ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
+    (heq : xNarr R (xSubstFo μ Γ) i = xNarr R Γ i) :
+    xNmatch R (xSubstFo μ Γ) i ≤ xNmatch R Γ i := by
+  have : Finite ι := Finite.of_subsingleton
+  refine xNmatch_le_of_rules (μ := μ) hR fun τ M t hr hnb => ?_
+  obtain ⟨t₀, hr₀, hnb₀, rfl⟩ := exists_xRule_of_substFo_of_xNarr_eq i hsub heq τ M t hr hnb
+  exact ⟨t₀, hr₀, hnb₀, rfl⟩
+
+end NmatchSubst
+
 /-! ## `lem:comp_ell`: the levels of the secrets
 
 The third component is `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, and the thesis bounds it in two steps: a
