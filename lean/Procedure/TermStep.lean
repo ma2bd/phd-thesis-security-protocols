@@ -1502,4 +1502,75 @@ theorem ncard_xQaddDiscardSet_ren [Subsingleton ι] (i₀ : ι) (hinv : RenInv �
 
 end QaddRen
 
+/-! ## The seventh component under a renaming
+
+`sar(Σ) = ∑_{Y ∈ var*(Σ)} ar(Y)` is **invariant** under a renaming: the variables it sums over are
+renamed and the arities are positional, so they do not move (`parLevel_xRen`, `dedLevel_xRen`).
+
+That is the "no drop" half of `lem:term_princ`'s endgame, and it says where the drop the thesis
+finds there must come from: not from a renaming at all, but from the case where `ρ` is **not** one —
+"sinon, il existe `Y ∈ var*(Σ)` tel que `ar(Yρ) < ar(Y)`" — a second-order substitution sending a
+variable to a recipe of smaller arity. Finding 85 records that this is the thesis' "renommage bien
+formé" written out at an encoding where arity is positional.
+-/
+
+section SarRen
+
+variable [DecidableEq (Sigma α)] [Fintype ι] {ρ : Ren S α}
+
+/-- **The variables of a renamed value are the renamed variables**, as a `Finset`. -/
+theorem Val.varsFinset_ren (ρ : Ren S α) {τ : S.Srt} (t : Val S α ι τ) :
+    Val.varsFinset (Val.isubst (diag ρ.toSubst) t)
+      = (Val.varsFinset t).image fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
+  ext q
+  simp only [Val.varsFinset, Finset.mem_biUnion, Finset.mem_univ, true_and, Finset.mem_image,
+    isubst_diag_apply, Term.varFinset_ren']
+  constructor
+  · rintro ⟨i, p, hp, rfl⟩
+    exact ⟨p, ⟨i, hp⟩, rfl⟩
+  · rintro ⟨p, ⟨i, hp⟩, rfl⟩
+    exact ⟨i, p, hp, rfl⟩
+
+/-- **And so for an item**, and for the star-reading the last component sums over. -/
+theorem XItem.varsFinset_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.varsFinset (XItem.ren ρ it)
+      = (XItem.varsFinset it).image fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
+  cases it <;>
+    simp [XItem.ren, XItem.varsFinset, Val.varsFinset_ren, Term.varFinset_ren',
+      Finset.image_union, Finset.image_insert]
+
+theorem XItem.varsStarFinset_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.varsStarFinset (XItem.ren ρ it)
+      = (XItem.varsStarFinset it).image fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
+  cases it with
+  | pub w => exact XItem.varsFinset_ren ρ (XItem.pub w : XItem S α ι)
+  | ded X t => exact XItem.varsFinset_ren ρ (XItem.ded X t : XItem S α ι)
+  | eq u v => exact XItem.varsFinset_ren ρ (XItem.eq u v : XItem S α ι)
+  | neq u v => exact XItem.varsFinset_ren ρ (XItem.neq u v : XItem S α ι)
+  | know M t => exact XItem.varsFinset_ren ρ (XItem.know M t : XItem S α ι)
+  | eqn Zs M N => exact XItem.varsFinset_ren ρ (XItem.eqn Zs M N : XItem S α ι)
+  | norm t => exact XItem.varsFinset_ren ρ (XItem.norm t : XItem S α ι)
+  | solFo x t => simp [XItem.ren, XItem.varsStarFinset]
+  | solSo X M => exact XItem.varsFinset_ren ρ (XItem.solSo X M : XItem S α ι)
+
+theorem xVarStarFinset_ren (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xVarStarFinset (xRen ρ Γ)
+      = (xVarStarFinset Γ).image fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
+  induction Γ with
+  | nil => simp [xVarStarFinset]
+  | cons it rest ih =>
+    have h1 : xVarStarFinset (xRen ρ (it :: rest))
+        = XItem.varsStarFinset (XItem.ren ρ it) ∪ xVarStarFinset (xRen ρ rest) := rfl
+    have h2 : xVarStarFinset (it :: rest)
+        = XItem.varsStarFinset it ∪ xVarStarFinset rest := rfl
+    rw [h1, h2, ih, XItem.varsStarFinset_ren, Finset.image_union]
+
+/-- **The last component is unchanged by a renaming.** -/
+theorem xSar_ren (hρ : ρ.Injective) (Γ : XSystem S α ι) : xSar (xRen ρ Γ) = xSar Γ := by
+  rw [xSar, xSar, xVarStarFinset_ren,
+    Finset.sum_image fun p _ q _ h => Ren.sigma_injective hρ h]
+  exact Finset.sum_congr rfl fun p _ => dedLevel_xRen hρ Γ p
+
+end SarRen
+
 end Procedure
