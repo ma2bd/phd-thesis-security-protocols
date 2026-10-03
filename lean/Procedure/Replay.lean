@@ -1101,6 +1101,21 @@ theorem xReplays_xSubsumes {R : Rules S α} (hRren : RulesRenClosed R) :
     rwa [xRen_xRen hinv.left] at ht
   · rwa [xRen_xRen hinv.right]
 
+/-- **`lem:comp_std`, at the concrete order.** Every derivation can be replaced by one of the same
+endpoints that satisfies the stopping condition of a standard derivation: no system of it subsumes
+a later one. The abstract form (`Procedure/Subsume.lean`) took the order's two properties as
+hypotheses; `XSubsumes.good` is the first — (4) and (5) — and `xReplays_xSubsumes` the second,
+which is (6). So for `renClosure R` the lemma is a theorem with nothing left open. -/
+theorem exists_noLoop_xSubsumes {E R : Rules S α} {weak : Bool} (hRren : RulesRenClosed R)
+    {Γ Δ : XSystem S α ι} (hder : XTransStar R Γ Δ)
+    (hgood : XResolved E R Δ ∧ ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XSatBy E R weak rc lv Δ) :
+    ∃ (L : List (XSystem S α ι)) (Δ' : XSystem S α ι), List.IsChain (XTrans R) L ∧
+      L.head? = some Γ ∧ L.getLast? = some Δ' ∧ NoLoop XSubsumes L ∧
+      (XResolved E R Δ' ∧ ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+        XSatBy E R weak rc lv Δ') ∧ XTransStar R Γ Δ' :=
+  exists_noLoop_of_transStar (fun _ _ hs hg => hs.good hg) (xReplays_xSubsumes hRren) hder hgood
+
 end Replays
 
 end Procedure

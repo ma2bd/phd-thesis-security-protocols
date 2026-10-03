@@ -3663,6 +3663,39 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    invertibility again — `nodup`, because the holes must stay distinct, and `zsVar`, whose "`z_j` is
    a variable of none of the `lᵢ`" is negative.
 
+88. **`Narrowing`'s redex condition has to read `var(Φ, 𝒞)`, and did not — (6) is false at the
+   weaker reading.** Table 4.2's `Narrowing` applies at a term `t₀ ∈ st¹(Φ; 𝒞) − st(𝒩)`
+   (procedure.tex:1536–1560): the redex is a subterm of the **facts and the constraints**, and `𝒩`
+   is where it may *not* be. The encoding carried two premises for that: `hnorm`, that `t₀` is not a
+   subterm of any normality condition's value — the `− st(𝒩)` half, stated exactly — and
+   `ht₀vars`, that `t₀`'s variables are variables of the system's values, which was stated as
+   `xValVars Γ`: the variables of **every** item's values, normality conditions and the records of
+   `σ` included.
+
+   That is strictly weaker than `st¹(Φ; 𝒞)`, and the weakening is invisible until (6). Subsumption
+   asks `𝒩ρ ⊆ 𝒩'`, so the replay takes a step at a system with *fewer* normality conditions; every
+   other premise is either read off `xDropNorm Σ` — equal on the two systems — or a freshness
+   condition, which only gets easier. `ht₀vars` at `xValVars` is the one premise that is neither: a
+   variable of `t₀` may live in an extra normality condition's value and nowhere else, in which case
+   the premise holds of `Σ'` and fails of `Σ`. So (6) is **not provable** with the premise as it
+   stood, and the counterexample is not pathological — it is exactly what a long derivation
+   accumulates.
+
+   The fix is to say what the thesis says. `XItem.phiVars` is an item's contribution to `var(Φ, 𝒞)`
+   — the values of `ded`, `know`, `eq` and `neq`, and nothing from `eqn`, `norm`, `solFo`, `solSo` —
+   and `ht₀vars` now reads `xPhiVars Γ`. The reading is norm-invariant by construction
+   (`xPhiVars_congr`), so (6) goes through. It costs nothing elsewhere: the premise is *stronger*,
+   so the four places that consume it weaken it by `xPhiVars_subset_xValVars`, and the one place
+   that builds it — `exists_narrowing_of_redex`, where the redex is chosen as a subterm of `xSt Γ` —
+   gets it just as cheaply, because `xSt` reads the items' `measVals` and a normality condition's
+   `measVals` is **empty**. That coincidence is the same one §4.5's `narr` component turned on
+   (finding 72's note): `xSt` **is** the thesis' `st¹(Φ; 𝒞)`, so the right reading of `var(Φ, 𝒞)`
+   was one lemma away the whole time.
+
+   Worth recording as a reading, not an error of the thesis: the text's `st¹(Φ; 𝒞)` is unambiguous.
+   What the encoding got wrong is that `xValVars` looked like the obvious set to put there, and
+   nothing before §4.1.3 could tell the difference.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
