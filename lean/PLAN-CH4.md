@@ -693,14 +693,18 @@ can be stated in the thesis' own terms:
     `Σ'` are among the substituted secrets of `Σ`" and "what was visible at `k` is still visible at
     `k`"; the first is **`lem:secrets`**, now proved for the case the pre-resolution rules need
     (`xSecrSet_subset_image_substFo`), and the second is §4.3's `lem:inv_deduc_local`. The two are
-    composed in `xLevelSum_le_of_substFo`, which is the chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" with the
-    per-rule plumbing — the replay and the inclusion `Φ'^𝒩' ⊆ (Φ^𝒩)μ` that `lem:subst_phiN` is
-    cited for — left to supply. Finding 92 records what the **second-order** case additionally
-    needs.
-  * `nmatch` — bounded (`xNmatch_le_of_rules`) from "every rule of `Φ'^𝒩'` is a substituted rule
-    of `Φ^𝒩`", which is `lem:subst_phiN`'s second half, also proved
-    (`mem_xStNorm_of_subst_of_xNarr_eq`). What is left is the per-rule plumbing that reads the
-    rules of the output off those of the input.
+    composed in `xLevelSum_le_substFo_of_xNarr_eq`, which is the chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" at
+    `Σ' = Σμ` with everything discharged but the **visibility replay** of `lem:inv_deduc_local`:
+    the recipes and the levels do not move under `xSubstFo`, the derivations replay
+    (`xDed_substFo_of_xFactsNorm`), and hypothesis (4) comes from `lem:subst_phiN`'s second half as
+    it does for `nmatch`. Finding 92 records what the **second-order** case additionally needs.
+  * `nmatch` — **done at a substituted system** (`xNmatch_le_substFo_of_xNarr_eq`): the bound
+    (`xNmatch_le_of_rules`) reads the pairs through "every rule of `Φ'^𝒩'` is a substituted rule of
+    `Φ^𝒩`", and that inclusion is now discharged for `Σ' = Σμ` from `lem:subst_phiN`'s second half
+    (`exists_xRule_of_substFo_of_xNarr_eq`) — the rules themselves by inverting the map, the
+    *normality* side by `mem_xStNorm_of_subst_of_xNarr_eq` once `narr` is known not to have moved,
+    which is the hypothesis the thesis puts it under too. The same discharge serves `ℓ`, whose
+    hypothesis (4) asks the same thing.
   * `nres` — `lem:nres_idempot` is proved, and with it the bound for the three pre-resolution
     rules, `Discard` and `Relate`. It is **not** needed for `Narrowing`, `Constrain` or the
     `Context` rules, which introduce the rewrite rule's own fresh variables and can raise it: those
