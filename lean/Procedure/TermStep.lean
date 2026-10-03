@@ -346,6 +346,40 @@ theorem xNarr_le_of_block [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α
   · exact Or.inl (Set.mem_biUnion hc hqw)
   · exact Or.inr (hc q hqw)
 
+/-! ### `lem:subst_phiN`'s second half
+
+"De plus, si `narr(Σ₁) = narr(Σ)`, alors `(Φ^𝒩)μ = (Φμ)^{𝒩₁}`." The inclusion of the narrowable
+terms is then an **equality**, since the image can be no bigger than the set it is the image of; and
+read contrapositively that equality says what the fourth component's bound needs: a term of
+`Φ, 𝒞` whose substituted form is marked normal or closed and reduced was already so.
+-/
+
+/-- **If the first component did not move, what the substitution sends into `st(𝒩₁)` was already in
+`st(𝒩)`.** -/
+theorem mem_xStNorm_of_subst_of_xNarr_eq [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι}
+    {i : ι}
+    (hsub : xNarrSet R Δ i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
+    (heq : xNarr R Δ i = xNarr R Γ i) {q : STerm S α} (hq : q ∈ xSt Γ i)
+    (hc : (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i ∨
+      ClosedRed R (⟨q.1, q.2.subst μ⟩ : STerm S α)) :
+    q ∈ xStNorm Γ i ∨ ClosedRed R q := by
+  by_contra hcon
+  push Not at hcon
+  have hle : ((fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) ''
+      xNarrSet R Γ i).ncard ≤ (xNarrSet R Δ i).ncard := by
+    rw [show (xNarrSet R Δ i).ncard = xNarr R Δ i from rfl, heq]
+    exact Set.ncard_image_le (xNarrSet_finite Γ i)
+  have heqset : xNarrSet R Δ i =
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i :=
+    Set.eq_of_subset_of_ncard_le hsub hle ((xNarrSet_finite Γ i).image _)
+  have hmem : (⟨q.1, q.2.subst μ⟩ : STerm S α) ∈ xNarrSet R Δ i := by
+    rw [heqset]
+    exact ⟨q, ⟨hq, hcon.1, hcon.2⟩, rfl⟩
+  rcases hc with hc | hc
+  · exact hmem.2.1 hc
+  · exact hmem.2.2 hc
+
 end SubstNarr
 
 /-! ## `lem:nres_idempot`: the unresolved variables under an idempotent unifier
@@ -1320,6 +1354,54 @@ theorem xNarr_le_of_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem
       rwa [hq2] at hw
 
 end Context
+
+/-! ## What a substituting rule does to the fourth component
+
+`Nmatch(Σ)` pairs the value of a rule of `Φ^𝒩` with a strict subterm of a left-hand side of `R`
+that the value is not an instance of — the matches a `Context` rule might still have to try. The
+thesis bounds it from `(Φμ)^{𝒩₁} ⊆ (Φ^𝒩)μ` (procedure.tex:6678–6684): each pair of `Σ'` is a pair
+of `Σ` with its first component substituted, and the non-instance condition travels backwards
+because an instance of an instance is an instance.
+-/
+
+section Nmatch
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **The pairs of `Σ'` are the pairs of `Σ`, substituted**, as soon as every rule of `Φ'^𝒩'` is a
+substituted rule of `Φ^𝒩` — which is what `lem:subst_phiN`'s second half gives. -/
+theorem xNmatchSet_subset_of_rules {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t →
+      XNormBased R Δ t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
+        t i = (t₀ i).subst μ) :
+    xNmatchSet R Δ i ⊆
+      (fun p : STerm S α × STerm S α => ((⟨p.1.1, p.1.2.subst μ⟩ : STerm S α), p.2)) ''
+        xNmatchSet R Γ i := by
+  rintro ⟨⟨τ₁, u₁⟩, ⟨τ₂, u₂⟩⟩ ⟨⟨M, t, hrule, hnb, ht⟩, hRq, hni⟩
+  obtain ⟨t₀, hrule₀, hnb₀, ht₀⟩ := hrules _ M t hrule hnb
+  have he : (t₀ i).subst μ = u₁ := by rw [← ht₀, ht]
+  refine ⟨((⟨τ₁, t₀ i⟩ : STerm S α), (⟨τ₂, u₂⟩ : STerm S α)),
+    ⟨⟨M, t₀, hrule₀, hnb₀, rfl⟩, hRq, ?_⟩, ?_⟩
+  · intro ν hc
+    refine hni (Subst.comp ν μ) ?_
+    simp only [Sigma.mk.injEq] at hc ⊢
+    obtain ⟨rfl, hh⟩ := hc
+    exact ⟨rfl, heq_of_eq (by rw [Term.subst_comp, eq_of_heq hh, he])⟩
+  · change ((⟨τ₁, (t₀ i).subst μ⟩ : STerm S α), (⟨τ₂, u₂⟩ : STerm S α)) = _
+    rw [he]
+
+/-- **So the fourth component does not rise.** -/
+theorem xNmatch_le_of_rules [Finite ι] (hR : R.Finite) {μ : Subst S α α}
+    {Γ Δ : XSystem S α ι} {i : ι}
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t →
+      XNormBased R Δ t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
+        t i = (t₀ i).subst μ) :
+    xNmatch R Δ i ≤ xNmatch R Γ i :=
+  le_trans (Set.ncard_le_ncard (xNmatchSet_subset_of_rules hrules)
+      ((xNmatchSet_finite hR Γ i).image _))
+    (Set.ncard_image_le (xNmatchSet_finite hR Γ i))
+
+end Nmatch
 
 /-! ## `lem:comp_ell`: the levels of the secrets
 
