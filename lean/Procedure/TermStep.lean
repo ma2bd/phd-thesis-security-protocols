@@ -2767,6 +2767,79 @@ theorem xNmatch_le_imitate [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ : X
   obtain ⟨M₀, u₀, hr₀, hnb₀, -, rfl⟩ := xRules_imitate υ M u hr hnb
   exact ⟨M₀, u₀, hr₀, hnb₀, by simp⟩
 
+/-- **`Project`'s rules come from the system's own**, their recipes substituted by the record and
+their values by the unifier. The *normality* side is where `lem:subst_phiN`'s second half comes in,
+so this is the one of the three that is conditional on the first component not having moved — which
+is where the thesis puts the `ℓ` and `nmatch` clauses of `lem:term_preres` too. -/
+theorem xRules_project [Subsingleton ι] (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hsub : xNarrSet R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) ''
+        xNarrSet R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i)
+    (heq : xNarr R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) i
+      = xNarr R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i)
+    (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ)
+    (hr : XRule (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+      xRecordsFo xs μ) N u)
+    (hnb : XNormBased R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+      xRecordsFo xs μ) u) :
+    ∃ (N₀ : Term S α υ) (u₀ : Val S α ι υ),
+      XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) N₀ u₀ ∧
+        XNormBased R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) u₀ ∧
+        N = N₀.subst (oneSubst X M) ∧ u = Val.isubst (diag μ) u₀ := by
+  rcases List.mem_append.mp hr with h1 | h1
+  · obtain ⟨u₀, hu₀, rfl⟩ := mem_know_of_mem_xSubstFo h1
+    obtain ⟨N₀, hN₀, rfl⟩ := mem_know_of_mem_xSubstSo hu₀
+    have hmem : XItem.know N₀ u₀ ∈
+        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by
+      simp only [List.mem_append, List.mem_cons] at hN₀ ⊢
+      rcases hN₀ with h | h | h
+      · exact Or.inl h
+      · exact absurd h (by simp)
+      · exact Or.inr (Or.inr h)
+    refine ⟨N₀, u₀, hmem, ?_, rfl, rfl⟩
+    refine xNormBased_of_substFo_of_xNarr_eq i hsub heq ?_ hnb
+    exact mem_xSt_of_mem_measVals hmem (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+  · obtain ⟨q, -, heq'⟩ := List.mem_map.mp h1
+    exact absurd heq' (by simp)
+
+/-- **`Project` keeps the number of parameters**: neither the record nor the unifier publishes
+anything. -/
+theorem nPars_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)} :
+    nPars (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ)
+      = nPars (Γ₁ ++ XItem.ded X v :: Γ₂) := by
+  have hz : nPars (xRecordsFo (ι := ι) xs μ) = 0 :=
+    nPars_eq_zero_of_par_none par_eq_none_of_mem_records
+  rw [nPars_append, hz, nPars_substFo, nPars_substSo, nPars_append, nPars_append,
+    nPars_cons_of_par_none (it := XItem.solSo (ι := ι) X M) rfl,
+    nPars_cons_of_par_none (it := XItem.ded X v) rfl]
+  omega
+
+/-- **And `Project` does not raise the fourth component** either, under the same condition. -/
+theorem xNmatch_le_project [Finite ι] [Subsingleton ι] (i : ι) (hR : R.Finite)
+    {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hsub : xNarrSet R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) ''
+        xNarrSet R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i)
+    (heq : xNarr R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) i
+      = xNarr R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i) :
+    xNmatch R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) i
+      ≤ xNmatch R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i := by
+  refine xNmatch_le_of_rules (μ := μ) hR fun υ N u hr hnb => ?_
+  obtain ⟨N₀, u₀, hr₀, hnb₀, -, rfl⟩ := xRules_project i hsub heq υ N u hr hnb
+  exact ⟨N₀, u₀, hr₀, hnb₀, rfl⟩
+
 end PreRulesDec
 
 section PreReplay
@@ -2831,6 +2904,38 @@ theorem xLevelSum_le_imitate [Subsingleton ι] (i₀ : ι) (hR : R.Finite)
   rw [isubst_diag_id]
   exact xDedNorm_imitate hf hpub hwf hd
 
+
+
+/-- **`Project` does not raise the third component** once the first has not moved, which is the
+condition `lem:term_preres` puts its `ℓ` clause under. -/
+theorem xLevelSum_le_project [Subsingleton ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ : XSystem S α ι}
+    {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+      xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hok : XNpsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hleg : XRecipeOpen Γ₁ M)
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hunif : Val.isubst (diag μ) t
+      = Val.isubst (diag μ) fun j => Term.app f hf fun i => ts i j)
+    (hsub : xNarrSet R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) ''
+        xNarrSet R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i)
+    (heq : xNarr R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ) i
+      = xNarr R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i) :
+    xLevelSum R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ)
+      ≤ xLevelSum R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+  have hlv := xLevelsOk_project (μ := μ) (M := M) (xs := xs) hwf
+  exact xLevelSum_le_of_record i hR hwf hwf' hstrat hlv (xRecordOk_project hwf hwf' hleg hlv)
+    (fun N u hd => xDedNorm_project hf hwf hok hrule hX hunif hd)
+    (xRules_project i hsub heq) (le_of_eq nPars_project)
 
 
 end PreReplay
