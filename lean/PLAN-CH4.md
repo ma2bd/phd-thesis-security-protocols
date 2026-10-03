@@ -789,15 +789,28 @@ can be stated in the thesis' own terms:
   run; what has to be supplied at each step is §4.1's convention on that step's unifier, which is
   finding 89's `XMguClosed`.
 
-  **What `lem:term_discard` still needs is `lem:secrets`' case (3b).** `Discard` turns a rule
-  `M₀ ▷ t₀` of `Φ` into an equation, having checked that some `N ⪯ M₀` already derives `t₀`, so a
-  derivation that used that rule replays with its **recipe replaced**, not substituted:
-  `M ⪯ N ⊷ t`, which is the thesis' clause (3) of `lem:inv_deduc_local` and hypothesis (3b) of
-  `lem:secrets`. The `lem:secrets` proved here is case (3a) — the replay on the nose, `Mσ' ⊷ tσ'` —
-  and (3b) cannot be expressed by it, `hrep`'s recipe being `Mρ`. The thesis' endgame also treats
-  the two differently: under (3b) it is (P), not (P′), that is needed, and the `(ii)` step is
-  settled by `𝒞 = 𝒞'` and `M₁σ' = M₁` instead of by the minimality. So `Discard`'s `ℓ` bound is a
-  second pass over the same proof with the replay weakened, and it is the next piece of §4.5.
+  **`lem:secrets` is proved in its other case too**, hypothesis (3b), the one `Discard` satisfies:
+  the system substitutes nothing but a derivation replays with its **recipe lowered**,
+  `M ⪰ N ⊷ t` — clause (3) of `lem:inv_deduc_local`. Two things get simpler and one gets weaker.
+  The substitution being the identity, the **transport branch vanishes** (a node of `t₁` is a node
+  of `t₁`), so property (P) needs no well-founded recursion at all; the endgame's `(ii)` step needs
+  no minimality either, `𝒞 = 𝒞'` settling it outright. What is weaker is clause (a): the
+  decomposition is read at `N₀ ⪯ M₀`, so its recipe is only `⪯ M₀` — which is (P) and not (P′),
+  exactly the distinction the thesis draws between its two hypotheses
+  (`xSecrSet_subset_of_replay`). Composed with `lem:comp_ell` — whose own per-secret computation
+  "`maxar(N') ≤ max(maxpar(Nσ')−1, maxar(Nσ')) < k`" is `xVisibleAt_of_replay` — this gives
+  `xLevelSum_le_of_replay`, and the replay itself is `xDedNorm_lower_of_items`, which needs only
+  that `⪯` passes through a public application (Lemma 4.17(2), already proved).
+
+  **`lem:term_discard` is six of its nine conclusions** (procedure.tex:6691–6717): the four of
+  `xTermPre_discard`, the `ℓ` bound (`xLevelSum_le_discard`) and the `nmatch` bound
+  (`xNmatch_le_discard`), all of them unconditional there — `Discard` moves no level, no
+  normalisation condition, no constraint and no parameter, and its rules are the old ones minus the
+  one it removed. Its `σ' = σ` clause is vacuous at this encoding, the solution being the
+  `solFo` records and `Discard` creating none. What is left is **`sar(Σ) = sar(Σ')`** — short: the
+  variables the equation brings in are the removed rule's recipe's and the replacing one's, both
+  legal in the system, and a first-order variable contributes `0` to the sum — and
+  **`qadd(Σ) ≥ qadd(Σ')`**, which is finding 90's territory.
 
   What is left after that is `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
