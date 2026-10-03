@@ -1067,6 +1067,69 @@ theorem xCarriesNorm_of_facts (hfact : ∀ {τ : S.Srt} (M : Term S α τ) (t : 
       rw [hval]
       exact .app hf hpubf _ _ hded
 
+/-- **`lem:inv_deduc_local`(1) for `Φ^𝒩`, as a condition on the two systems.** The rules other
+than `Discard` replay a derivation **on the nose** — the thesis'
+`M ▷_{Φ^𝒩,𝒞} t ⇒ Mσ' ▷_{Φ'^𝒩',𝒞'} tσ'` (procedure.tex:3306–3311) — and that is hypothesis (3a)
+of `lem:secrets`. `XCarriesNorm` above is the weaker form, up to an equation of `Ψ'`, which is what
+`Discard` gives and no more (the thesis' clause (3) of the same lemma).
+
+Only three things have to be checked of a rule: that it keeps the normalisation constraints, that it
+carries the environment rules with their recipes substituted, and that what a constraint asked for
+is still derivable — by the *substituted* recipe, which is where `Coalesce` sends one constraint's
+variable to the other's and `Imitate` sends one to a public symbol over its fresh ones. -/
+theorem xDedNorm_subst_of_items (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ')
+    (hknow : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ →
+      XItem.know (M.subst ρ) (Val.isubst (diag μ) t) ∈ Γ')
+    (hded : ∀ {τ : S.Srt} (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      XDed (xFactsNorm R Γ') ((Term.var X : Term S α τ).subst ρ) (Val.isubst (diag μ) t)) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
+      XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t) := by
+  intro τ M t h
+  induction h with
+  | @fact υ N u hmem =>
+    rcases hmem with ⟨X, hXe, hXmem⟩ | ⟨hrule, hnb⟩
+    · dsimp only at hXe hXmem
+      rw [hXe]
+      exact hded X u hXmem
+    · dsimp only at hrule hnb
+      exact xDedNorm_of_xRule (hknow N u hrule) (hnb.map hnorms)
+  | @app υ f hf hpubf Ms ts _ ih =>
+    have hval : Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j)
+        = fun j => Term.app f hf fun i => Val.isubst (diag μ) (ts i) j := by
+      funext j
+      simp only [Val.isubst, Term.subst_app]
+    rw [Term.subst_app, hval]
+    exact .app hf hpubf _ _ ih
+
+/-- **The shape a pre-resolution rule's replay takes.** The rule replaces one constraint `X ▷? v`
+by the record `X ↦ M` and substitutes `M` for `X`, keeping every other item up to the
+substitutions — `xCarries_resolve`'s shape, read for `Φ^𝒩`. All that is left to check at the
+resolved constraint is that the new system computes `vμ` by `M`. -/
+theorem xDedNorm_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M : Term S α τ₀}
+    {v : Val S α ι τ₀} (hXv : XItem.ded X v ∈ Γ)
+    (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ')
+    (hkeep : ∀ it ∈ Γ, it = XItem.ded X v ∨
+      XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
+    (hres : XDed (xFactsNorm R Γ') M (Val.isubst (diag μ) v)) :
+    ∀ {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) N t →
+      XDed (xFactsNorm R Γ') (N.subst (oneSubst X M)) (Val.isubst (diag μ) t) := by
+  refine xDedNorm_subst_of_items hnorms (fun N u hN => ?_) (fun Y u hY => ?_)
+  · rcases hkeep _ hN with hc | hc
+    · exact absurd hc (by simp)
+    · simpa [XItem.substSo, XItem.substFo] using hc
+  · by_cases hYX : (⟨_, Y⟩ : Sigma α) = ⟨τ₀, X⟩
+    · obtain ⟨rfl, hh⟩ := Sigma.ext_iff.mp hYX
+      obtain rfl := eq_of_heq hh
+      obtain rfl : u = v := ded_val_eq hwf hY hXv
+      rw [Term.subst_var, oneSubst_self]
+      exact hres
+    · rcases hkeep _ hY with hc | hc
+      · rw [XItem.ded.injEq] at hc
+        exact absurd (Sigma.ext_iff.mpr ⟨hc.1, hc.2.1⟩) hYX
+      · rw [Term.subst_var, oneSubst_of_ne X M Y hYX]
+        refine xDedNorm_of_ded ?_
+        simpa [XItem.substSo, XItem.substFo] using hc
+
 /-- It is reflexive. -/
 theorem xCarriesNorm_rfl (R : Rules S α) (Γ : XSystem S α ι) :
     XCarriesNorm R Γ Γ Term.idSubst Term.idSubst := fun {_ M _} hded =>
