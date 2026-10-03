@@ -844,14 +844,19 @@ can be stated in the thesis' own terms:
   `narr` does not rise at either rule, now stated as the **inclusion** `Narr(Σ₁) ⊆ Narr(Σ)μ`
   (`xNarrSet_subset_of_context₁`/`₂`, with the counting bound a corollary — the inclusion is what
   `lem:secrets` needs), and `c` is unmoved (`cCount_context₁`/`₂`, the line the thesis opens those
-  cases with). The third is closed for `Context-2` (`xLevelSum_le_context₂`) and reduced to it for
-  `Context-1`: a rule-free block does not raise `ℓ` (`xLevelSum_le_of_block`), because every rule of
-  what the step leaves is an old rule substituted while the block only *adds* facts and normality
-  conditions; and one environment rule inside the block costs nothing
-  (`xLevelSum_le_of_block_rule`, via `xLevelSum_le_of_rule_node`), which is the thesis' detour
-  through `Σ₁'`. What `Context-1` still needs is the **node data** at `Σ₁'` — a rule `Mᵢ ▷ tᵢμ` of
-  `(Φμ)^{𝒩₁}` with `rμ` a node of `tᵢμ` and `Mᵢ ⪯ M'` — read off the `Context-1` rule's own
-  premises, and then the **fourth to seventh** components at both rules.
+  cases with). The third is closed for **both** (`xLevelSum_le_context₂`,
+  `xLevelSum_le_context₁`): a rule-free block does not raise `ℓ` (`xLevelSum_le_of_block`), because
+  every rule of what the step leaves is an old rule substituted while the block only *adds* facts
+  and normality conditions; one environment rule inside the block costs nothing
+  (`xLevelSum_le_of_block_rule`, via `xLevelSum_le_of_rule_sub`), which is the thesis' detour
+  through `Σ₁'` — the block cut at that rule being *definitionally* the rule-free shape
+  (`block₁_cut`); and the node data the detour needs is read off the rule's own premises
+  (`xContext₁_node`): the thesis' dichotomy `rμ ∈ st(t₁μ,…,tₙμ) ∪ 𝒥[∅]↓`, where the first
+  branch has `Mᵢ ▷ tᵢμ` in `(Φμ)^{𝒩₁}` — its value is one of the step's own normality
+  conditions, by the unifier — and `Mᵢ ⪯ M'` because `Mᵢ` is what the context puts at a hole,
+  hence a subterm of `M'`; and the second is finding 99's. Five pairs of block lemmas became one
+  apiece along the way, the rule-free part being the shape the two blocks share. What is left at
+  the two rules is the **fourth to seventh** components.
 
   What is left of `lem:term_princ` is the rest of the `Context` cases and the **`Relate` case**,
   which is the endgame: it needs `lem:preres_nounif`, the transport of `Qadd` along the renaming it
