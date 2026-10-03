@@ -1786,6 +1786,89 @@ theorem xPrecS_substFo (μ : Subst S α α) (Γ : XSystem S α ι) {M N : STerm 
 
 end PrecS
 
+/-! ## What a well-formed second-order substitution does to the order
+
+`lem:secrets`' transport step needs exactly one thing of `σ'`: that it does not raise `≺`
+(procedure.tex:6480–6486, read through finding 92). At an encoding where arity is a **position in
+the list** rather than data carried by the variable, "`σ'` est bien formée" spells out as three
+conditions, and the same three give both halves of the transport — for `≺` and for `⪯`:
+
+* the step publishes no parameter and withdraws none, so `parLevel` reads the same in both systems;
+* `σ'` **fixes the parameters** — a parameter is not a variable a solution may resolve;
+* and the recipe it puts at a variable uses only parameters and variables **below that variable's
+  own level**, which is what "well formed" means for a second-order solution.
+
+For a first-order `σ'` all three are vacuous, which is why `Project` needs none of them.
+-/
+
+section PrecSubst
+
+variable [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι} {ρ : Subst S α α}
+
+/-- **A well-formed `ρ` does not raise `maxpar`.** -/
+theorem maxpar_subst_le (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
+    (hlv : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, parLevel Γ q ≤ parLevel Γ p)
+    {τ : S.Srt} (M : Term S α τ) : maxpar Γ' (M.subst ρ) ≤ maxpar Γ M := by
+  rw [maxpar, Term.varFinset_subst]
+  refine Finset.sup_le fun q hq => ?_
+  rw [Finset.mem_biUnion] at hq
+  obtain ⟨p, hp, hq⟩ := hq
+  rw [hpar]
+  exact le_trans (hlv p q hq) (Finset.le_sup hp)
+
+/-- **Nor `maxar`.** -/
+theorem maxar_subst_le
+    (har : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, dedLevel Γ' q ≤ dedLevel Γ p)
+    {τ : S.Srt} (M : Term S α τ) : maxar Γ' (M.subst ρ) ≤ maxar Γ M := by
+  rw [maxar, Term.varFinset_subst]
+  refine Finset.sup_le fun q hq => ?_
+  rw [Finset.mem_biUnion] at hq
+  obtain ⟨p, hp, hq⟩ := hq
+  exact le_trans (har p q hq) (Finset.le_sup hp)
+
+/-- **And, fixing the parameters, it lowers no `maxpar` either.** -/
+theorem le_maxpar_subst (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
+    (hfix : ∀ p : Sigma α, 0 < parLevel Γ p → ρ p.1 p.2 = Term.var p.2)
+    {τ : S.Srt} (M : Term S α τ) : maxpar Γ M ≤ maxpar Γ' (M.subst ρ) := by
+  refine Finset.sup_le fun p hp => ?_
+  rcases Nat.eq_zero_or_pos (parLevel Γ p) with h0 | h0
+  · rw [h0]
+    exact Nat.zero_le _
+  · have hmem : p ∈ (M.subst ρ).varFinset :=
+      mem_varFinset_subst_of_mem hp (by simp [hfix p h0])
+    rw [← hpar]
+    exact Finset.le_sup hmem
+
+/-- **So a well-formed `ρ` does not raise `≺`**, which is the hypothesis `lem:secrets`' transport
+step is stated with. -/
+theorem xPrecS_subst (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
+    (hfix : ∀ p : Sigma α, 0 < parLevel Γ p → ρ p.1 p.2 = Term.var p.2)
+    (hlv : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, parLevel Γ q ≤ parLevel Γ p)
+    (har : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, dedLevel Γ' q ≤ dedLevel Γ p)
+    {M N : STerm S α} (h : XPrecS Γ M N) :
+    XPrecS Γ' (⟨M.1, M.2.subst ρ⟩ : STerm S α) ⟨N.1, N.2.subst ρ⟩ := by
+  rcases h with h | h
+  · exact Or.inl (h.subst ρ)
+  · refine Or.inr (lt_of_le_of_lt ?_ (lt_of_lt_of_le h (le_maxpar_subst hpar hfix N.2)))
+    exact max_le_max (maxpar_subst_le hpar hlv M.2) (maxar_subst_le har M.2)
+
+/-- **Nor `⪯`**, which is the companion the endgame uses. -/
+theorem xPrec_subst (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
+    (hfix : ∀ p : Sigma α, 0 < parLevel Γ p → ρ p.1 p.2 = Term.var p.2)
+    (hlv : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, parLevel Γ q ≤ parLevel Γ p)
+    (har : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, dedLevel Γ' q ≤ dedLevel Γ p)
+    {τ τ' : S.Srt} {M : Term S α τ} {N : Term S α τ'} (h : XPrec Γ M N) :
+    XPrec Γ' (M.subst ρ) (N.subst ρ) := by
+  refine ⟨le_trans (maxpar_subst_le hpar hlv M) (le_trans h.1 (le_maxpar_subst hpar hfix N)),
+    fun q hq => ?_⟩
+  rw [Term.varFinset_subst, Finset.mem_biUnion] at hq
+  obtain ⟨p, hp, hq⟩ := hq
+  rcases h.2 p hp with hc | hc
+  · exact Or.inl (mem_varFinset_subst_of_mem hc hq)
+  · exact Or.inr (lt_of_le_of_lt (har p q hq) (lt_of_lt_of_le hc (le_maxpar_subst hpar hfix N)))
+
+end PrecSubst
+
 /-! ## The strictness stratification buys
 
 Twice over, `lem:secrets` turns the stratification condition on an environment rule `M ▷ t` into a
