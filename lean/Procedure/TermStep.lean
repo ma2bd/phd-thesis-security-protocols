@@ -3534,4 +3534,68 @@ theorem xTermDiscard_of_discard [Subsingleton ι] [∀ τ : S.Srt, Infinite (α 
 
 end TermDiscard
 
+
+/-! ## `lem:term_princ`'s tail: the priority rules raise no component
+
+A case of `lem:term_princ` is `Σ ⟹_R Σ₁ ⟹* Σ'` where the tail is made of **priority** rules —
+the three pre-resolution ones and `Discard`. `lem:term_preres` and `lem:term_discard` together say
+that tail raises nothing, which is the one thing every case of the lemma quotes them for.
+-/
+
+section PrioNps
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **Proposition 4.16 along a priority step**, and along a run of them. -/
+theorem xNpsOk_of_prioStep {Γ Δ : XSystem S α ι} (hok : XNpsOk Γ) (hstep : XPrioStep Γ Δ) :
+    XNpsOk Δ := by
+  cases hstep with
+  | pre h => exact xNpsOk_of_step h hok
+  | discard hdedN hN hprec => exact xNpsOk_discard hok
+
+theorem xNpsOk_of_prioStar {Γ Γ' : XSystem S α ι} (hok : XNpsOk Γ) (hrun : XPrioStar Γ Γ') :
+    XNpsOk Γ' := by
+  induction hrun with
+  | refl => exact hok
+  | tail _ hstep ih => exact xNpsOk_of_prioStep ih hstep
+
+end PrioNps
+
+section PrioTail
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+
+/-- **One priority step raises no component**, `Discard` giving the `ℓ` and `nmatch` bounds
+unconditionally and the pre-resolution rules giving them once the first has not moved. -/
+theorem xTermPreStep_of_prioStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
+    (hcl : ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
+      Δ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Γ i μ)
+    (hstep : XPrioStep Γ Δ) : XTermPreStep R i Γ Δ := by
+  have : Finite ι := Finite.of_subsingleton
+  cases hstep with
+  | pre h =>
+    exact xTermPreStep_of_xStep i hR hwf (xSysWF_of_step hwf h) hstrat hok hcl h
+  | discard hdedN hN hprec =>
+    exact ⟨xTermPre_discard, fun _ => xLevelSum_le_discard i hR hdedN hprec,
+      fun _ => xNmatch_le_discard i hR⟩
+
+/-- **And so does a whole run of them**, which is `lem:term_princ`'s tail. -/
+theorem xTermPreStep_of_prioStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α ι}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
+    (hcl : ∀ Δ Θ : XSystem S α ι, XPrioStar Γ Δ → XPrioStep Δ Θ →
+      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
+        Θ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Δ i μ)
+    (hrun : XPrioStar Γ Γ') : XTermPreStep R i Γ Γ' := by
+  have : Finite ι := Finite.of_subsingleton
+  induction hrun with
+  | refl => exact XTermPreStep.rfl' R i Γ
+  | @tail Δ Θ hrun hstep ih =>
+    exact ih.trans (xTermPreStep_of_prioStep i hR (xSysWF_of_prioStar hwf hrun)
+      (xStrat_of_prioStar hwf hstrat hrun) (xNpsOk_of_prioStar hok hrun)
+      (hcl Δ Θ hrun hstep) hstep)
+
+end PrioTail
+
 end Procedure
