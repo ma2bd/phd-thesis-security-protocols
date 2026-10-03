@@ -331,6 +331,22 @@ That is the shape the two `Context` rules come in: the `lᵢ` of the decompositi
 normality conditions, the `yᵢ` are variables of them — so their images under the unifier are
 subterms of theirs — and `r` is a strict subterm of one of them or closed and reduced, which is
 `R`'s subterm property. -/
+theorem xNarrSet_subset_of_block {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
+    (hflat : ∀ q ∈ Δ.flatMap XItem.measVals,
+      q ∈ (xSubstFo μ Γ).flatMap XItem.measVals ∨
+        ∀ w ∈ (q.2 i).subterms, w ∈ xStNorm Δ i ∨ ClosedRed R w)
+    (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm Δ i) :
+    xNarrSet R Δ i ⊆ (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) ''
+      xNarrSet R Γ i := by
+  refine xNarrSet_substFo_subset (fun q hq => ?_) hNμ hsupp
+  obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+  rcases hflat w hw with hc | hc
+  · exact Or.inl (Set.mem_biUnion hc hqw)
+  · exact Or.inr (hc q hqw)
+
+/-- **So the first component does not rise at such a step.** -/
 theorem xNarr_le_of_block [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
     (hflat : ∀ q ∈ Δ.flatMap XItem.measVals,
       q ∈ (xSubstFo μ Γ).flatMap XItem.measVals ∨
@@ -338,14 +354,9 @@ theorem xNarr_le_of_block [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α
     (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
     (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm Δ i) :
-    xNarr R Δ i ≤ xNarr R Γ i := by
-  refine le_trans (Set.ncard_le_ncard (xNarrSet_substFo_subset ?_ hNμ hsupp)
+    xNarr R Δ i ≤ xNarr R Γ i :=
+  le_trans (Set.ncard_le_ncard (xNarrSet_subset_of_block hflat hNμ hsupp)
       ((xNarrSet_finite Γ i).image _)) (Set.ncard_image_le (xNarrSet_finite Γ i))
-  intro q hq
-  obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
-  rcases hflat w hw with hc | hc
-  · exact Or.inl (Set.mem_biUnion hc hqw)
-  · exact Or.inr (hc q hqw)
 
 /-! ### `lem:subst_phiN`'s second half
 
@@ -1307,15 +1318,16 @@ variable [DecidableEq (Sigma α)] {R : Rules S α}
 /-- **A rule that inserts a block in the middle of the system does not raise the first
 component**, as soon as every value the block carries has all its subterms marked normal by the
 step or closed and reduced. This is the list surgery the two `Context` rules share. -/
-theorem xNarr_le_of_insert [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {μ : Subst S α α}
+theorem xNarrSet_subset_of_insert {Γ₁ Γ₂ B : XSystem S α ι} {μ : Subst S α α}
     {xs : List (Sigma α)} {i : ι}
     (hblock : ∀ q ∈ B.flatMap XItem.measVals, ∀ w ∈ ((q.2 i).subst μ).subterms,
       w ∈ xStNorm (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ∨ ClosedRed R w)
     (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
         xStNorm (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i) :
-    xNarr R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ≤ xNarr R (Γ₁ ++ Γ₂) i := by
-  refine xNarr_le_of_block (fun q hq => ?_) (fun p hp => ?_) hsupp
+    xNarrSet R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i := by
+  refine xNarrSet_subset_of_block (fun q hq => ?_) (fun p hp => ?_) hsupp
   · rw [List.flatMap_append] at hq
     rcases List.mem_append.mp hq with hc | hc
     · rw [flatMap_measVals_xSubstFo] at hc
@@ -1342,6 +1354,19 @@ theorem xNarr_le_of_insert [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {μ : S
       · exact List.mem_append_left _ (List.mem_append_left _ hc)
       · exact List.mem_append_right _ hc
     exact Set.mem_biUnion hmem (mem_subterms_subst_of_mem μ hpw)
+
+/-- **So the first component does not rise**, which is the form the two `Context` rules use. -/
+theorem xNarr_le_of_insert [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {μ : Subst S α α}
+    {xs : List (Sigma α)} {i : ι}
+    (hblock : ∀ q ∈ B.flatMap XItem.measVals, ∀ w ∈ ((q.2 i).subst μ).subterms,
+      w ∈ xStNorm (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ∨ ClosedRed R w)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i) :
+    xNarr R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ≤ xNarr R (Γ₁ ++ Γ₂) i :=
+  le_trans (Set.ncard_le_ncard (xNarrSet_subset_of_insert hblock hsupp)
+      ((xNarrSet_finite (Γ₁ ++ Γ₂) i).image _))
+    (Set.ncard_image_le (xNarrSet_finite (Γ₁ ++ Γ₂) i))
 
 end Insert
 
@@ -1425,17 +1450,17 @@ theorem mem_xStNorm_of_mem_ls {d : Decomp l} {Γ₁ Γ₂ B : XSystem S α ι} {
 /-- **`Context-2` does not raise the first component.** The block it inserts carries only the
 holes' own terms, and each of those is a variable of one of the `lᵢ` — which the step has just
 marked normal, so the unifier's image of it is a subterm of a normality condition. -/
-theorem xNarr_le_of_context₂ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+theorem xNarrSet_subset_of_context₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
     (ctx' : Term S (Hole S α) τ₀) {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
     (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
         xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i) :
-    xNarr R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
-      ≤ xNarr R (Γ₁ ++ Γ₂) i := by
+    xNarrSet R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i := by
   have hB : ∀ it ∈ d.norms (ι := ι), it ∈ d.block₂ (ι := ι) Ys rcp ctx' :=
     fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)
-  refine xNarr_le_of_insert (fun q hq w hw => Or.inl ?_) hsupp
+  refine xNarrSet_subset_of_insert (fun q hq w hw => Or.inl ?_) hsupp
   obtain ⟨p, hp, rfl⟩ := mem_flatMap_measVals_block₂ d Ys rcp ctx' q hq
   obtain ⟨p', hp', y, hy, hymem⟩ := d.ysVar p hp
   have hsub : (⟨p.1, μ p.1 y⟩ : STerm S α) ∈ ((p'.2).subst μ).subterms :=
@@ -1446,10 +1471,23 @@ theorem xNarr_le_of_context₂ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem
     rwa [hq2] at hw
   exact mem_xStNorm_of_mem_subterms (mem_xStNorm_of_mem_ls hp' hB) hw'
 
+/-- **So the first component does not rise.** -/
+theorem xNarr_le_of_context₂ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i) :
+    xNarr R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      ≤ xNarr R (Γ₁ ++ Γ₂) i :=
+  le_trans (Set.ncard_le_ncard (xNarrSet_subset_of_context₂ d Ys rcp ctx' hsupp)
+      ((xNarrSet_finite (Γ₁ ++ Γ₂) i).image _))
+    (Set.ncard_image_le (xNarrSet_finite (Γ₁ ++ Γ₂) i))
+
 /-- **And neither does `Context-1`.** Its block carries, besides the holes' terms, the rule's
 right-hand side `r` — and `r` is a strict subterm of one of the `lᵢ`, or closed and reduced, which
 is `R`'s subterm property read at the rule. -/
-theorem xNarr_le_of_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+theorem xNarrSet_subset_of_context₁ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
     {r : Term S α τ₀} {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
@@ -1458,11 +1496,11 @@ theorem xNarr_le_of_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem
     (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
         xStNorm (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i) :
-    xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i
-      ≤ xNarr R (Γ₁ ++ Γ₂) i := by
+    xNarrSet R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i := by
   have hB : ∀ it ∈ d.norms (ι := ι), it ∈ d.block₁ (ι := ι) Ys rcp rcp' r :=
     fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)
-  refine xNarr_le_of_insert (fun q hq w hw => ?_) hsupp
+  refine xNarrSet_subset_of_insert (fun q hq w hw => ?_) hsupp
   rcases mem_flatMap_measVals_block₁ d Ys rcp rcp' r q hq with ⟨p, hp, rfl⟩ | rfl
   · refine Or.inl ?_
     obtain ⟨p', hp', y, hy, hymem⟩ := d.ysVar p hp
@@ -1483,6 +1521,35 @@ theorem xNarr_le_of_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem
       refine ClosedRed.subterm (q := (⟨τ₀, r⟩ : STerm S α)) ⟨hcl, hnorm⟩ ?_
       have hq2 : ((fun _ : ι => r) i).subst μ = r := Term.subst_eq_self_of_closed hcl μ
       rwa [hq2] at hw
+
+/-- **So the first component does not rise.** -/
+theorem xNarr_le_of_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+    {r : Term S α τ₀} {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
+      (r.varFinset = ∅ ∧ Normal R r))
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i) :
+    xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i
+      ≤ xNarr R (Γ₁ ++ Γ₂) i :=
+  le_trans (Set.ncard_le_ncard (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hsupp)
+      ((xNarrSet_finite (Γ₁ ++ Γ₂) i).image _))
+    (Set.ncard_image_le (xNarrSet_finite (Γ₁ ++ Γ₂) i))
+
+/-- **`Context-2`'s block holds no environment rule.** -/
+theorem not_know_mem_block₂ (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀} {υ : S.Srt}
+    (N : Term S α υ) (u : Val S α ι υ) : XItem.know N u ∉ d.block₂ Ys rcp ctx' := fun hjt => by
+  rw [Decomp.block₂] at hjt
+  rcases List.mem_append.mp hjt with hj | hj
+  · rcases List.mem_append.mp hj with hj | hj
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+    · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
+      exact absurd heq (by simp)
+  · simp at hj
 
 end Context
 
@@ -3160,6 +3227,31 @@ theorem xLevelSum_le_of_block (i : ι) (hR : R.Finite) {Γ₁ Γ₂ B : XSystem 
     refine ⟨N, u₀, hr₀, xNormBased_of_substFo_of_xNarr_eq i hsub heq ?_ hnb,
       (Term.subst_id N).symm, rfl⟩
     exact mem_xSt_of_mem_measVals hr₀ (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+
+/-- **`Context-2` does not raise the third component** once the first has not moved: its block
+holds no environment rule, so every rule of what it leaves is an old rule substituted — which is
+`lem:subst_phiN`'s hypothesis (4) — and `lem:secrets` applies with the record the identity. -/
+theorem xLevelSum_le_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      = xNarr R (Γ₁ ++ Γ₂) i) :
+    xLevelSum R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      ≤ xLevelSum R (Γ₁ ++ Γ₂) :=
+  xLevelSum_le_of_block i hR hwf hwf' hstrat (par_eq_none_of_mem_block₂ d)
+    (fun jt hjt p hp => by
+      obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₂ d jt hjt p hp
+      exact hYnew q hq)
+    (fun υ N u => not_know_mem_block₂ d N u)
+    (xNarrSet_subset_of_context₂ d Ys rcp ctx' hsupp) heq
 
 end BlockLevel
 
