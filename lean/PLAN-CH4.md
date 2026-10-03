@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~51,300 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~51,400 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3541,8 +3541,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    reads; and the three things a rule's premises are made of besides those: an environment rule
    (`xRule_ren`), an open recipe (`xRecipeOpen_ren`) and a well-formed unifier (`foOk_ren`).
 
-   What is left for (6) is `xSubstSo`/`xSubstFo`/`oneSubst` commuting with the renaming, and then
-   the ten rules themselves. Together they are what `lem:comp_std` consumes as its
+   **And the three operations the rules build their output with commute with it too**:
+   substituting the values (`xSubstFo_ren`), substituting the recipes (`xSubstSo_ren`), and the
+   one-point substitution going to the one-point substitution at the renamed variable and the
+   renamed term (`rcRen_oneSubst`) — which is how `Coalesce`, `Imitate` and `Project` record what
+   they resolve. So the layer is complete: a rule's premises and its output are both known to
+   rename, and what is left of (6) is the ten rules themselves, each a matter of renaming its own
+   constructor's data.
+
+   One note for whoever writes them. The value-level commutations are best derived from the
+   term-level ones rather than proved again: `isubst_lvRen_fo` is three lines over
+   `subst_rcRen` once the two `Val.isubst`s are read at an index by `rfl`, where proving it
+   directly fights the `diag`/eta normal forms. Together they are what `lem:comp_std` consumes as its
    `hsub` and `hlift`, after which the stopping condition is a theorem at the concrete order.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
