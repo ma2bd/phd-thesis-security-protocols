@@ -603,6 +603,37 @@ theorem not_mem_xVars_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {p : Sigm
   obtain rfl : q = p := Ren.sigma_injective hinv.injective hqe
   exact hp hq
 
+/-- **The variables of a renamed term, as a `Finset`** — the form the arity readings take their
+supremum over. -/
+theorem Term.varFinset_ren' (ρ : Ren S α) {τ : S.Srt} (M : Term S α τ) :
+    (M.subst ρ.toSubst).varFinset
+      = M.varFinset.image fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
+  rw [Term.varFinset_subst]
+  refine Finset.ext fun q => ?_
+  simp only [Finset.mem_biUnion, Ren.toSubst_apply, Term.varFinset_var, Finset.mem_singleton,
+    Finset.mem_image]
+  exact ⟨fun ⟨a, ha, h⟩ => ⟨a, ha, h.symm⟩, fun ⟨a, ha, h⟩ => ⟨a, ha, h.symm⟩⟩
+
+/-- **So `maxpar` is unchanged by a renaming.** -/
+theorem maxpar_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) (Γ : XSystem S α ι) {τ : S.Srt}
+    (M : Term S α τ) : maxpar (xRen ρ Γ) (M.subst ρ.toSubst) = maxpar Γ M := by
+  rw [maxpar, maxpar, Term.varFinset_ren', Finset.sup_image]
+  exact Finset.sup_congr rfl fun p _ => parLevel_xRen hρ Γ p
+
+/-- **And Definition 4.6's order survives it**, which is the thesis' `N ⪯ M` on both sides of a
+renaming — the premise `Discard` carries for Proposition 4.29. -/
+theorem xPrec_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) {Γ : XSystem S α ι} {τ τ' : S.Srt}
+    {M : Term S α τ} {N : Term S α τ'} (h : XPrec Γ M N) :
+    XPrec (xRen ρ Γ) (M.subst ρ.toSubst) (N.subst ρ.toSubst) := by
+  refine ⟨by rw [maxpar_ren hρ, maxpar_ren hρ]; exact h.1, fun p hp => ?_⟩
+  rw [Term.varFinset_ren'] at hp
+  obtain ⟨q, hq, rfl⟩ := Finset.mem_image.mp hp
+  rcases h.2 q hq with hc | hc
+  · exact Or.inl (by rw [Term.varFinset_ren']; exact Finset.mem_image_of_mem _ hc)
+  · refine Or.inr ?_
+    rw [dedLevel_xRen hρ, maxpar_ren hρ]
+    exact hc
+
 end Vars
 
 section Pub
@@ -1319,6 +1350,94 @@ theorem xStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (hstep : XStep
   | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
     exact xStep_project_ren hinv hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
       hμimg hμvars
+
+/-! ### Table 4.2's rules -/
+
+variable {R : Rules S α}
+
+/-- **`Constrain` replays**, by the same blocks as `Project` — its premises are the unifier's, over
+the two values it unifies rather than a rule and a constraint. -/
+theorem xMainStep_constrain_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hxsnd : xs.Nodup)
+    (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
+      q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
+    XMainStep R (xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂))
+      (xRen ρ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)) := by
+  set img : Sigma α → Sigma α := fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) with himg
+  have hinj : Function.Injective img := Ren.sigma_injective hinv.injective
+  have himgvars : ∀ (p : Sigma α) (q : Sigma α),
+      q ∈ (rcRen ρ σ μ (img p).1 (img p).2).varFinset →
+      ∃ r : Sigma α, r ∈ (μ p.1 p.2).varFinset ∧ q = img r := by
+    intro p q hq
+    rw [himg, rcRen_ren hinv.left, ← Finset.mem_coe, Term.varFinset_ren] at hq
+    obtain ⟨r, hr, hre⟩ := hq
+    exact ⟨r, Finset.mem_coe.mp hr, hre.symm⟩
+  have hsupp' : ∀ p : Sigma α, p ∉ xs.map img → rcRen ρ σ μ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    have hq : (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ xs := fun hc =>
+      hp (List.mem_map.mpr ⟨⟨p.1, σ p.1 p.2⟩, hc, by simp only [himg, hinv.right]⟩)
+    rw [rcRen, hsupp _ hq, Term.subst_var, Ren.toSubst_apply, hinv.right]
+  have hμ' := foOk_ren hinv.left hμ
+  simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren] at hμ' ⊢
+  rw [xRecordsFo_ren hinv, ← xSubstFo_ren hinv.left]
+  simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren]
+  refine XMainStep.constrain ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_
+  · rw [isubst_lvRen_fo hinv.left, isubst_lvRen_fo hinv.left, hunif]
+  · intro p hp
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    rw [Val.vars_ren, Val.vars_ren, ← Set.image_union]
+    exact Set.mem_image_of_mem _ (hxs q hq)
+  · intro p hp
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    have hfr := not_mem_xIntro_ren hinv (hxsfresh q hq)
+    simp only [xRen_append, xRen_cons, XItem.ren] at hfr
+    exact hfr
+  · intro p hp q hq
+    obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+    obtain ⟨r, hr, rfl⟩ := himgvars p₀ q hq
+    obtain ⟨hrxs, hrsolved⟩ := hμimg p₀ hp₀ r hr
+    refine ⟨fun hc => hrxs ?_, ?_⟩
+    · obtain ⟨r', hr', hre'⟩ := List.mem_map.mp hc
+      obtain rfl : r' = r := hinj hre'
+      exact hr'
+    · have hso := not_mem_xSolved_ren hinv hrsolved
+      simp only [xRen_append, xRen_cons, XItem.ren] at hso
+      exact hso
+  · intro p hp q hq
+    obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+    obtain ⟨r, hr, rfl⟩ := himgvars p₀ q hq
+    rw [Val.vars_ren, Val.vars_ren, ← Set.image_union]
+    exact Set.mem_image_of_mem _ (hμvars p₀ hp₀ r hr)
+
+/-- **`Relate` replays.** Its only premises are a rule of the frame and one fresh variable. -/
+theorem xMainStep_relate_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ)
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀)
+    (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+    XMainStep R (xRen ρ Γ)
+      (xRen ρ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])) := by
+  have hX₀' := not_mem_xVars_ren hinv hX₀
+  simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren, Term.subst_var, Ren.toSubst_apply,
+    List.map_nil]
+  exact XMainStep.relate (ρ τ X₀) (xRule_ren ρ hrule) hX₀'
+
+/-- **`Discard` replays.** The derivation that replaces the rule renames by `xDedSyn_ren`, its
+legality by `xRecipeOpen_ren`, and the thesis' `N ⪯ M` by the two arity readings. -/
+theorem xMainStep_discard_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {M N : Term S α τ} {t : Val S α ι τ}
+    (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
+    (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
+    XMainStep R (xRen ρ (Γ₁ ++ XItem.know M t :: Γ₂))
+      (xRen ρ (Γ₁ ++ XItem.eqn [] N M :: Γ₂)) := by
+  have hded' := xDedSyn_ren hinv hded
+  have hprec' := xPrec_ren hinv.injective hprec
+  simp only [xRen_append, xRen_cons, XItem.ren, List.map_nil] at hded' hprec' ⊢
+  exact XMainStep.discard hded' (xRecipeOpen_ren hN) hprec'
 
 end Rules
 
