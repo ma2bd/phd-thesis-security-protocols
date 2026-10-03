@@ -3110,4 +3110,175 @@ theorem xTermPreStep_of_preStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α 
 
 end TermPreres
 
+
+/-! ## `lem:secrets` in the other case: a replay that lowers the recipe
+
+Hypothesis (3b) of `lem:secrets` (procedure.tex:6376–6380) is the one `Discard` satisfies: the
+system substitutes nothing (`𝒞' = 𝒞`, `σ' = σ`) but a derivation replays with its recipe
+**lowered** — `M ⪰ N ▷_{Φ'^𝒩',𝒞'} t` — which is clause (3) of `lem:inv_deduc_local`, the rule
+having turned a rule of `Φ` into an equation after checking that some `N ⪯ M` already derived its
+value.
+
+Two things get simpler and one gets weaker. The substitution being the identity, the **transport
+branch vanishes**: a node of `t₁` is a node of `t₁`, so there is nothing for the induction to do and
+property (P) needs no well-founded recursion at all. The endgame's `(ii)` step needs no minimality
+either — `𝒞 = 𝒞'` settles it outright. What is weaker is clause (a): the decomposition is read at
+`N₀ ⪯ M₀`, so the recipe it hands back is only `⪯ M₀`, which is (P) and not (P′). That is exactly
+the distinction the thesis draws between its two hypotheses.
+-/
+
+section LevelsCongr
+
+variable [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
+
+/-- **The two arity numbers read in a system whose levels have not moved.** -/
+theorem maxpar_congr_of_parLevel (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
+    {τ : S.Srt} (M : Term S α τ) : maxpar Γ' M = maxpar Γ M :=
+  Finset.sup_congr rfl fun p _ => hpar p
+
+theorem maxar_congr_of_dedLevel (hdedl : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q)
+    {τ : S.Srt} (M : Term S α τ) : maxar Γ' M = maxar Γ M :=
+  Finset.sup_congr rfl fun p _ => hdedl p
+
+/-- **So the pre-order is the same relation.** -/
+theorem xPrec_congr_of_levels (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
+    (hdedl : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q) {τ τ' : S.Srt} {M : Term S α τ}
+    {N : Term S α τ'} (h : XPrec Γ M N) : XPrec Γ' M N := by
+  refine ⟨?_, fun p hp => ?_⟩
+  · rw [maxpar_congr_of_parLevel hpar M, maxpar_congr_of_parLevel hpar N]
+    exact h.1
+  · rcases h.2 p hp with hc | hc
+    · exact Or.inl hc
+    · rw [hdedl p, maxpar_congr_of_parLevel hpar N]
+      exact Or.inr hc
+
+end LevelsCongr
+
+section ReplayVisible
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
+
+/-- **`lem:comp_ell`'s own computation** (procedure.tex:6604–6610): a recipe `⪯` another is
+visible no higher. It needs no more parameters, and the second-order variables it brings in have
+their constraints before that one's last parameter — so both numbers stay under `k`. This is the
+form `lem:comp_ell` takes when the replay **lowers** the recipe rather than substituting it. -/
+theorem xVisibleAt_of_replay (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
+    (hdedl : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q)
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N t)
+    {q : STerm S α} {k : ℕ} (h : XVisibleAt R Γ q k) : XVisibleAt R Γ' q k := by
+  obtain ⟨N, hN, har, hpk⟩ := h
+  obtain ⟨N', hp, hd⟩ := hrep N (fun _ : ι => q.2) hN
+  have hmaxpar : maxpar Γ' N = maxpar Γ N := maxpar_congr_of_parLevel hpar N
+  have hmaxar : maxar Γ' N = maxar Γ N := maxar_congr_of_dedLevel hdedl N
+  refine ⟨N', hd, ?_, le_trans hp.1 (by rw [hmaxpar]; exact hpk)⟩
+  have hk : 0 < k := lt_of_le_of_lt (Nat.zero_le _) har
+  rw [maxar]
+  refine (Finset.sup_lt_iff (by simpa using hk)).mpr fun p hp' => ?_
+  rcases hp.2 p hp' with hc | hc
+  · rw [hdedl p]
+    exact lt_of_le_of_lt (dedLevel_le_maxar hc) har
+  · omega
+
+end ReplayVisible
+
+section SecretsB
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+  {Γ Γ' : XSystem S α ι}
+
+/-- **The three cases of property (P)** at a replay that lowers the recipe: the node is a strict
+node of a rule's value, of what a constraint asks for, or derivable — each by a recipe `⪯ M₀`. -/
+def XSecrCasesP (R : Rules S α) (Γ Γ' : XSystem S α ι) (i : ι) {τ₀ : S.Srt}
+    (M₀ : Term S α τ₀) {υ : S.Srt} (u : Term S α υ) : Prop :=
+  (∃ (τ₁ : S.Srt) (M₁ : Term S α τ₁) (t₁ : Val S α ι τ₁), XRule Γ M₁ t₁ ∧
+      XNormBased R Γ t₁ ∧ IsProperSubterm u (t₁ i) ∧ XPrec Γ' M₁ M₀) ∨
+  (∃ (τ₂ : S.Srt) (X : α τ₂) (s : Val S α ι τ₂), XItem.ded X s ∈ Γ' ∧
+      IsProperSubterm u (s i) ∧ XPrec Γ' (Term.var X : Term S α τ₂) M₀) ∨
+  (∃ N : Term S α υ, XDed (xFactsNorm R Γ') N (fun _ => u) ∧ XPrec Γ' N M₀)
+
+/-- **Property (P) under hypothesis (3b)**, which is the decomposition read at the lowered recipe
+and nothing more — no induction, the substitution being the identity. -/
+theorem xSecrCasesP_of_mem_subterms {i : ι}
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N t)
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
+      XNormBased R Γ' t → XRule Γ M t ∧ XNormBased R Γ t)
+    {τ₀ : S.Srt} {M₀ : Term S α τ₀} {t₀ : Val S α ι τ₀}
+    (hded : XDed (xFactsNorm R Γ) M₀ t₀) {υ : S.Srt} {u : Term S α υ}
+    (hu : (⟨υ, u⟩ : STerm S α) ∈ (t₀ i).subterms) :
+    XSecrCasesP R Γ Γ' i M₀ u := by
+  obtain ⟨N₀, hprec, hded'⟩ := hrep M₀ t₀ hded
+  rcases exists_xDed_or_fact_of_mem_subterms hded' ⟨υ, u⟩ hu with
+    ⟨N, hN, hmemN⟩ | ⟨⟨τF, MF, tF⟩, hF, hprop, hmF⟩
+  · exact Or.inr (Or.inr ⟨N, hN, (XPrec.of_mem_subterms hmemN).trans hprec⟩)
+  · dsimp only at hprop hmF
+    have hpF : XPrec Γ' MF M₀ := (XPrec.of_mem_subterms hmF).trans hprec
+    rcases hF with ⟨X, hXe, hXmem⟩ | ⟨hrule, hnb⟩
+    · refine Or.inr (Or.inl ⟨τF, X, tF, hXmem, hprop, ?_⟩)
+      rw [← hXe]
+      exact hpF
+    · dsimp only at hrule hnb
+      obtain ⟨hr, hnbΓ⟩ := hrules τF MF tF hrule hnb
+      exact Or.inl ⟨τF, MF, tF, hr, hnbΓ, hprop, hpF⟩
+
+/-- **`lem:secrets` under hypothesis (3b)**: `Secr(Σ') ⊆ Secr(Σ)`. The secret's own two negative
+conditions kill (b) and (c) as before, and the surviving rule needs no minimality — for `(ii)` the
+constraints of `Σ` are constraints of `Σ'` and the comparison is read in the same system. -/
+theorem xSecrSet_subset_of_replay (i : ι)
+    (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'), XPrec Γ M N → XPrec Γ' M N)
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N t)
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
+      XNormBased R Γ' t → XRule Γ M t ∧ XNormBased R Γ t)
+    (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
+      XItem.ded X s ∈ Γ') :
+    xSecrSet R Γ' ⊆ xSecrSet R Γ := by
+  rintro ⟨υ, u⟩ (hcst | ⟨τ₀, M₀, t₀, hrule', hnb', ⟨j₀, hsub'⟩, hno₂, hno₃⟩)
+  · exact Or.inl hcst
+  · dsimp only at hno₂ hno₃ hsub'
+    obtain ⟨hrule, hnb⟩ := hrules τ₀ M₀ t₀ hrule' hnb'
+    rw [Subsingleton.elim j₀ i] at hsub'
+    have hded₀ : XDed (xFactsNorm R Γ) M₀ t₀ := XDed.fact (Or.inr ⟨hrule, hnb⟩)
+    rcases xSecrCasesP_of_mem_subterms hrep hrules hded₀
+        (mem_subterms_of_isProperSubterm hsub') with
+      ⟨τ₁, M₁, t₁, hrule₁, hnb₁, hprop₁, hp₁⟩ | ⟨τ₂, X, s, hit, hprop, hpx⟩ | ⟨N, hN, hpN⟩
+    · refine Or.inr ⟨τ₁, M₁, t₁, hrule₁, hnb₁, ⟨i, hprop₁⟩, ?_, ?_⟩
+      · intro υ₂ Y w hw hpw j hps
+        rw [Subsingleton.elim j i] at hps
+        exact hno₂ υ₂ Y w (hded υ₂ Y w hw) ((hlev _ _ hpw).trans hp₁) i hps
+      · intro N hpN hNd
+        obtain ⟨N', hp', hd'⟩ := hrep N (fun _ : ι => u) hNd
+        exact hno₃ N' (hp'.trans ((hlev _ _ hpN).trans hp₁)) hd'
+    · exact absurd hprop (hno₂ τ₂ X s hit hpx i)
+    · exact absurd hN (hno₃ N hpN)
+
+
+
+
+
+/-- **The third component does not rise at a replay that lowers the recipe**: `lem:secrets` (3b)
+and `lem:comp_ell` composed. This is `lem:term_discard`'s one non-obvious conclusion — "la seule
+propriété non évidente au vu des définitions est `ℓ(Σ) ≥ ℓ(Σ')`" (procedure.tex:6700). -/
+theorem xLevelSum_le_of_replay [Finite ι] (i : ι) (hR : R.Finite)
+    (hpars : nPars Γ' ≤ nPars Γ)
+    (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel Γ q)
+    (hdedl : ∀ q : Sigma α, dedLevel Γ' q = dedLevel Γ q)
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      ∃ N : Term S α τ, XPrec Γ' N M ∧ XDed (xFactsNorm R Γ') N t)
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
+      XNormBased R Γ' t → XRule Γ M t ∧ XNormBased R Γ t)
+    (hded : ∀ (τ : S.Srt) (X : α τ) (s : Val S α ι τ), XItem.ded X s ∈ Γ →
+      XItem.ded X s ∈ Γ') :
+    xLevelSum R Γ' ≤ xLevelSum R Γ := by
+  refine xLevelSum_le (μ := Term.idSubst) hR (fun q hq => ?_) fun q _ => ?_
+  · exact ⟨q, xSecrSet_subset_of_replay i (fun M N h => xPrec_congr_of_levels hpar hdedl h)
+      hrep hrules hded hq, by simp⟩
+  · refine le_trans (le_of_eq ?_) (xLevel_le_of_visible_mono (μ := Term.idSubst) hpars
+      fun k hk => ?_)
+    · rfl
+    · simpa using xVisibleAt_of_replay hpar hdedl hrep hk
+
+end SecretsB
+
 end Procedure
