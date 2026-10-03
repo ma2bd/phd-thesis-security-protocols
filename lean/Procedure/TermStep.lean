@@ -1,0 +1,156 @@
+import Procedure.TermMeasure
+
+/-!
+# How §4.5's measure moves along a step
+
+`Procedure/TermMeasure.lean` defines the seven components of `𝔪_t` and shows each is a number.
+This file is the other half of §4.5: what the rules do to them. The thesis' per-rule analysis
+(`lem:term_princ`, procedure.tex:6873–7307) rests on a handful of lemmas about the components
+themselves, and the first of them is `lem:subst_phiN` (procedure.tex:6276–6310): **what a
+first-order substitution does to the narrowable terms**.
+
+The statement is about a step of the shape `Σ₁ = (Φ; Ψ; 𝒞; 𝒩₁; σ)μ` with `𝒩μ ⊆ 𝒩₁` and
+`supp(μ)μ ⊆ st(𝒩₁)` — which is the shape of `Narrowing`'s and `Constrain`'s outputs, both of which
+apply a unifier and mark its support's images normal. The conclusion `Narr(Σ₁) ⊆ Narr(Σ)μ` is what
+makes those two rules *not raise* the first component, and the thesis reads the first component's
+*drop* off the same inclusion.
+
+Two things make it work, and both are the hypotheses: a subterm of `Φμ, 𝒞μ` is either a
+substituted subterm of `Φ, 𝒞` or a subterm of something `μ` puts at a variable, and the second
+kind is in `st(𝒩₁)` and so not narrowable; and a term already asked to be normal stays so, since
+`𝒩μ ⊆ 𝒩₁`.
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-! ## The terms of a substituted system -/
+
+section Subst
+
+/-- **The terms a substituted item carries are the item's, substituted.** -/
+theorem XItem.measVals_substFo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.measVals (XItem.substFo μ it)
+      = (XItem.measVals it).map fun q => (⟨q.1, Val.isubst (diag μ) q.2⟩ : XVal S α ι) := by
+  cases it <;> rfl
+
+/-- **A normality condition carries none**, so the conditions a rule adds contribute nothing to
+`st¹(Φ, 𝒞)` — the coincidence `xSt` is built on. -/
+theorem measVals_xNorms (e : ElemRepl S α) :
+    ∀ it ∈ xNorms (ι := ι) e, XItem.measVals it = [] := by
+  intro it hit
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+  rfl
+
+/-- **And neither do the records of `σ`.** -/
+theorem measVals_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
+    ∀ it ∈ xRecordsFo (ι := ι) xs μ, XItem.measVals it = [] := by
+  intro it hit
+  obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+  rfl
+
+/-- **The terms of a concatenation.** -/
+theorem xSt_append (Γ Δ : XSystem S α ι) (i : ι) :
+    xSt (Γ ++ Δ) i = xSt Γ i ∪ xSt Δ i := by
+  rw [xSt, xSt, xSt, List.flatMap_append]
+  ext q
+  simp only [Set.mem_iUnion₂, Set.mem_union]
+  constructor
+  · rintro ⟨w, hw, hqw⟩
+    rcases List.mem_append.mp hw with hc | hc
+    · exact Or.inl ⟨w, hc, hqw⟩
+    · exact Or.inr ⟨w, hc, hqw⟩
+  · rintro (⟨w, hw, hqw⟩ | ⟨w, hw, hqw⟩)
+    · exact ⟨w, List.mem_append_left _ hw, hqw⟩
+    · exact ⟨w, List.mem_append_right _ hw, hqw⟩
+
+/-- **A block carrying no terms contributes none.** -/
+theorem xSt_eq_empty (Γ : XSystem S α ι) (i : ι) (h : ∀ it ∈ Γ, XItem.measVals it = []) :
+    xSt Γ i = ∅ := by
+  refine Set.eq_empty_iff_forall_notMem.mpr fun q hq => ?_
+  obtain ⟨w, hw, -⟩ := Set.mem_iUnion₂.mp hq
+  obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp (by simpa using hw)
+  rw [h it hit] at hwit
+  exact absurd hwit (by simp)
+
+/-- **A subterm of the substituted system is either a substituted subterm or a subterm of
+something the substitution puts at a variable** — and in the second case the variable itself is
+one of the system's terms, which is what the identity case needs. -/
+theorem mem_xSt_substFo {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
+    {q : STerm S α} (hq : q ∈ xSt (xSubstFo μ Γ) i) :
+    (∃ p ∈ xSt Γ i, q = ⟨p.1, p.2.subst μ⟩) ∨
+      ∃ x : Sigma α, (⟨x.1, Term.var x.2⟩ : STerm S α) ∈ xSt Γ i ∧
+        q ∈ (μ x.1 x.2).subterms := by
+  classical
+  obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+  obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp (by simpa using hw)
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  rw [XItem.measVals_substFo] at hwit
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hwit
+  have hjtv : (v : XVal S α ι) ∈ Γ.flatMap XItem.measVals :=
+    List.mem_flatMap.mpr ⟨jt, hjt, hv⟩
+  have hqw' : q ∈ ((v.2 i).subst μ).subterms := hqw
+  rcases Term.subterms_subst (v.2 i) μ hqw' with hc | hc
+  · obtain ⟨p, hp, rfl⟩ := hc
+    exact Or.inl ⟨p, Set.mem_biUnion hjtv hp, rfl⟩
+  · rw [Set.mem_iUnion₂] at hc
+    obtain ⟨x, hx, hc⟩ := hc
+    exact Or.inr ⟨x, Set.mem_biUnion hjtv
+      (Term.var_mem_subterms (Finset.mem_coe.mp hx)), hc⟩
+
+end Subst
+
+/-! ## `lem:subst_phiN`: the narrowable terms under a substitution -/
+
+section SubstNarr
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **`lem:subst_phiN`** (procedure.tex:6276–6310), the half the per-rule lemmas use:
+`Narr(Σ₁) ⊆ Narr(Σ)μ`. The hypotheses are the thesis': the terms of `Σ₁` are those of `Σμ`, the
+conditions of `𝒩` survive the substitution into `𝒩₁`, and whatever `μ` moves it moves into
+`st(𝒩₁)`. -/
+theorem xNarrSet_substFo_subset {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
+    (hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i)
+    (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm Δ i) :
+    xNarrSet R Δ i ⊆ (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i := by
+  intro q hq
+  obtain ⟨hqst, hqN, hqcr⟩ := hq
+  rcases mem_xSt_substFo (hst hqst) with ⟨p, hp, rfl⟩ | ⟨x, hx, hc⟩
+  · refine ⟨p, ⟨hp, fun hcc => hqN (hNμ p hcc), fun hcc => hqcr ?_⟩, rfl⟩
+    refine ⟨?_, ?_⟩
+    · rw [Term.subst_eq_self_of_closed hcc.1]
+      exact hcc.1
+    · rw [Term.subst_eq_self_of_closed hcc.1]
+      exact hcc.2
+  · by_cases hfix : μ x.1 x.2 = Term.var x.2
+    · rw [hfix, Term.subterms_var, Set.mem_singleton_iff] at hc
+      subst hc
+      refine ⟨⟨x.1, Term.var x.2⟩, ⟨hx, fun hcc => hqN ?_, fun hcc => ?_⟩, ?_⟩
+      · have := hNμ _ hcc
+        rwa [Term.subst_var, hfix] at this
+      · exact absurd hcc.1 (by simp)
+      · change (⟨x.1, (Term.var x.2).subst μ⟩ : STerm S α) = ⟨x.1, Term.var x.2⟩
+        rw [Term.subst_var, hfix]
+    · exact absurd (mem_xStNorm_of_mem_subterms (hsupp x hfix) hc) hqN
+
+/-- **So the first component does not rise**, which is how `Narrowing` and `Constrain` enter
+`lem:term_princ`. -/
+theorem xNarr_le_of_substFo [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
+    (hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i)
+    (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm Δ i) :
+    xNarr R Δ i ≤ xNarr R Γ i :=
+  le_trans (Set.ncard_le_ncard (xNarrSet_substFo_subset hst hNμ hsupp)
+      ((xNarrSet_finite Γ i).image _))
+    (Set.ncard_image_le (xNarrSet_finite Γ i))
+
+end SubstNarr
+
+end Procedure

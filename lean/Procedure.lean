@@ -48,3 +48,4 @@ import Procedure.TermMeasure
 import Procedure.Subsume
 import Procedure.Rename
 import Procedure.Replay
+import Procedure.TermStep
