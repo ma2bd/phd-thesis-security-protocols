@@ -663,6 +663,28 @@ theorem xTermPre_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
         (rfl : XItem.isEq (XItem.ded X (fun j => Term.app f hf fun k => ts k j)) = false)]
     omega
 
+/-- **`lem:term_discard`, for the same four components** (procedure.tex:6691–6717). `Discard` turns
+a rule of `Φ` into an equation of `Ψ`, and an equation carries no value at all: the terms of the
+system can only go. The thesis says as much — "la seule propriété non évidente au vu des
+définitions est `ℓ(Σ) ≥ ℓ(Σ')`" — and that one is `lem:comp_ell`. -/
+theorem xTermPre_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} :
+    XTermPre R i (Γ₁ ++ XItem.know M t :: Γ₂)
+      (Γ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Γ₂) := by
+  have hitem : ∀ it ∈ Γ₁ ++ XItem.eqn ([] : List (Sigma α)) N M :: Γ₂,
+      it ∈ Γ₁ ++ XItem.know M t :: Γ₂ ∨ XItem.measVals it = ([] : List (XVal S α ι)) := by
+    intro it hit
+    simp only [List.mem_append, List.mem_cons] at hit
+    rcases hit with hc | rfl | hc
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inr rfl
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+  refine xTermPre_of_subset (xSt_mono_of_items hitem) ?_ (xNresSet_mono_of_items hitem) ?_
+  · refine xStNorm_mono_of_mem fun p hp => ?_
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq] at hp ⊢
+    tauto
+  · exact cCount_replace rfl
+
 /-- **`lem:term_preres` for its four unconditional conclusions, one step.** The hypothesis is
 `XMguClosed` of whatever unifier the step applies — the one thing §4.5 takes from the unification
 algorithm rather than from the system (finding 89); it is vacuous for `Coalesce` and `Imitate`,
