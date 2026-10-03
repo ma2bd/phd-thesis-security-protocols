@@ -41,6 +41,18 @@ def nPars (Γ : XSystem S α ι) : ℕ := (Γ.filter fun it => (XItem.par it).is
 @[simp] theorem nPars_append (Γ Δ : XSystem S α ι) : nPars (Γ ++ Δ) = nPars Γ + nPars Δ := by
   simp [nPars, List.filter_append]
 
+/-- Substituting the values publishes no parameter and withdraws none. -/
+@[simp] theorem nPars_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    nPars (xSubstFo μ Γ) = nPars Γ := by
+  simp only [nPars, xSubstFo, List.filter_map, Function.comp_def, XItem.par_substFo,
+    List.length_map]
+
+/-- Nor does substituting the recipes. -/
+@[simp] theorem nPars_substSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    nPars (xSubstSo ρ Γ) = nPars Γ := by
+  simp only [nPars, xSubstSo, List.filter_map, Function.comp_def, XItem.par_substSo,
+    List.length_map]
+
 end Pars
 
 /-! ## The level of a variable -/

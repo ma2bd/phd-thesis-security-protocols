@@ -1985,6 +1985,19 @@ theorem XSecrCases.trans_xPrecS {i : ι} {M₀ M₁ : STerm S α} {υ : S.Srt} {
   · exact Or.inr (Or.inl ⟨τ₂, X, s, hit, hprop, hpx.trans hp⟩)
   · exact Or.inr (Or.inr ⟨N, hN, hpN.trans hp⟩)
 
+/-- **A derivation of `Σ` replays in `Σμ` on the substituted value**, which is `lem:secrets`'
+hypothesis (3a) for the case `Σ' = Σμ`. The facts carry across one by one: a constraint
+`X ▷? s` becomes `X ▷? sμ` on the nose, and a rule `M ▷ t` becomes `M ▷ tμ` because the
+normality conditions travel with the substitution (`valImg_xNormVals_substFo`). -/
+theorem xDed_substFo_of_xFactsNorm {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ)
+    (h : XDed (xFactsNorm R Γ) M t) :
+    XDed (xFactsNorm R (xSubstFo μ Γ)) M (Val.isubst (diag μ) t) := by
+  refine XDed.substFo_of_facts (fun υ N v hv => ?_) h
+  rcases hv with ⟨X, hXe, hXmem⟩ | ⟨hrule, hnb⟩
+  · exact XDed.fact (Or.inl ⟨X, hXe, List.mem_map.mpr ⟨XItem.ded X v, hXmem, rfl⟩⟩)
+  · exact XDed.fact (Or.inr ⟨List.mem_map.mpr ⟨XItem.know N v, hrule, rfl⟩,
+      hnb.map (valImg_xNormVals_substFo μ Γ)⟩)
+
 end SecrCases
 
 section Secrets
@@ -2151,6 +2164,23 @@ theorem xLevelSum_le_of_substFo (i : ι) (hR : R.Finite) (hwf : XSysWF Γ) (hstr
   have : Finite ι := Finite.of_subsingleton
   exact xLevelSum_le hR (xSecrSet_subset_image_substFo i hwf hstrat hlev hrep hrules)
     fun q _ => xLevel_le_of_visible_mono hpars (hvis q)
+
+
+/-- **The third component at `Σ' = Σμ`**, with everything the encoding settles discharged: the
+recipes and the levels do not move, so condition (2) and the pre-order's transport are free, and
+the replay is `xDed_substFo_of_xFactsNorm`. What each rule must still supply is the inclusion
+`(Φμ)^{𝒩μ} ⊆ (Φ^𝒩)μ` — `lem:subst_phiN`'s second half, which the thesis also only has once `narr`
+is known not to have moved — and the visibility replay of `lem:inv_deduc_local`. -/
+theorem xLevelSum_le_substFo (i : ι) (hR : R.Finite) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule (xSubstFo μ Γ) M t →
+      XNormBased R (xSubstFo μ Γ) t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
+        t = Val.isubst (diag μ) t₀)
+    (hvis : ∀ (q : STerm S α) (k : ℕ), XVisibleAt R Γ q k →
+      XVisibleAt R (xSubstFo μ Γ) (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
+    xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
+  xLevelSum_le_of_substFo i hR hwf hstrat
+    (fun M N h => (xPrec_forall₂ (forall₂_substFo μ Γ)).mpr h)
+    (fun M t h => xDed_substFo_of_xFactsNorm M t h) hrules (by rw [nPars_substFo]) hvis
 
 end Secrets
 
