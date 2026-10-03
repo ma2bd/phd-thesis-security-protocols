@@ -802,15 +802,28 @@ can be stated in the thesis' own terms:
   `xLevelSum_le_of_replay`, and the replay itself is `xDedNorm_lower_of_items`, which needs only
   that `⪯` passes through a public application (Lemma 4.17(2), already proved).
 
-  **`lem:term_discard` is six of its nine conclusions** (procedure.tex:6691–6717): the four of
-  `xTermPre_discard`, the `ℓ` bound (`xLevelSum_le_discard`) and the `nmatch` bound
-  (`xNmatch_le_discard`), all of them unconditional there — `Discard` moves no level, no
-  normalisation condition, no constraint and no parameter, and its rules are the old ones minus the
-  one it removed. Its `σ' = σ` clause is vacuous at this encoding, the solution being the
-  `solFo` records and `Discard` creating none. What is left is **`sar(Σ) = sar(Σ')`** — short: the
-  variables the equation brings in are the removed rule's recipe's and the replacing one's, both
-  legal in the system, and a first-order variable contributes `0` to the sum — and
-  **`qadd(Σ) ≥ qadd(Σ')`**, which is finding 90's territory.
+  **`lem:term_discard` is proved** (procedure.tex:6691–6717), all nine conclusions, bundled as
+  `xTermDiscard_of_discard`. They are **unconditional** there, `Discard` moving no level, no
+  normalisation condition, no constraint and no parameter: the four of `xTermPre_discard`, the `ℓ`
+  bound (`xLevelSum_le_discard`), the `nmatch` bound (`xNmatch_le_discard`), `sar(Σ) = sar(Σ')`
+  (`xSar_discard`) and `qadd(Σ) ≥ qadd(Σ')` (`xQadd_le_discard`). Its `σ' = σ` clause is vacuous at
+  this encoding, the solution being the `solFo` records and `Discard` creating none.
+
+  Two of those came out as **general facts about the last two components**, which is the useful
+  part:
+
+  * **`sar` is read over the constraint variables alone** (`xSar_congr_of_dedLevel`): a
+    first-order variable has arity `0`, so it contributes nothing to the sum whatever `var*(Σ)`
+    does with it — hence *any* step that moves no arity keeps `sar`, and what the removed rule's
+    value does to `var*` is irrelevant. That is why the thesis can assert `sar(Σ) = sar(Σ')` for
+    `Discard` without argument.
+  * **`Qadd` is monotone in the system, but for the one thing that is not monotone**
+    (`xQaddSet_mono`): an equation *of* the system is not addable to it. The three clauses read the
+    system only through the variables it mentions, the rules it has and the facts it offers, all
+    monotone; so a step that keeps those cannot grow `Qadd`, and the equation it **adds** is the
+    one that leaves the set — which is exactly where the thesis' commented-out strict drop, "si
+    `(M ⋈ N) ∉ Ψ`, alors `qadd(Σ) > qadd(Σ')`", comes from. Finding 90's choice is not needed for
+    this direction: it bites only on transporting `Qadd` along a **renaming**.
 
   What is left after that is `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
