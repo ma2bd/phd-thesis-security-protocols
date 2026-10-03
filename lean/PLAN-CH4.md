@@ -3511,7 +3511,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    **With (4) and (5) in hand, `lem:comp_std`'s first hypothesis is discharged at the concrete
    order** (`XSubsumes.good`). What is left before the stopping condition is a theorem there is (6)
-   alone: `XReplays`, the ten per-rule replays. Together they are what `lem:comp_std` consumes as its
+   alone: `XReplays`, the per-rule replays.
+
+   **A sizing for (6), since it is the one piece left and it is large.** The thesis calls
+   `prop:syst_equiv_sub` "facilement" derivable from the definitions, and at the level it works at
+   that is fair: a renaming is a bijection, so a rule firing at `Σ'` fires at `Σ` with the data
+   renamed. Here "the data" is a constructor's hypotheses, and the ten rules carry a lot of them —
+   `XStep.project` has twelve, `XMainStep.context₁` and `.context₂` about twenty-five each, over
+   readings (`xVars`, `xCovered`, `xIntro`, `xSolved`, `XRule`, `XRecipeOpen`, `FoOk`, `xSubstSo`,
+   `xSubstFo`, `oneSubst`, the unifier, `Decomp`) each of which needs its own renaming lemma before
+   any rule can be replayed. So (6) is a layer of such lemmas and then ten mechanical arguments:
+   the honest estimate is a file of its own, on the scale of §4.4's per-rule work, not an
+   afternoon.
+
+   What is *not* in doubt is that it goes through, and the shape is fixed: `image_of_mem_map_ren`
+   is the generic form every `Option`-valued reading takes (`xPars_xRen` and `xDed_xRen` are its
+   two instances so far), and `xRen_xRen` means each rule only has to be replayed **once**, in the
+   forward direction, the backward one following by renaming with the inverse. Together they are what `lem:comp_std` consumes as its
    `hsub` and `hlift`, after which the stopping condition is a theorem at the concrete order.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
