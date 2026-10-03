@@ -194,7 +194,7 @@ new `Procedure` library), containing
 
 ## Status: what is proved
 
-`Procedure/` (forty-nine files, ~50,600 lines, no `sorry`, axioms `[propext, Classical.choice,
+`Procedure/` (forty-nine files, ~50,900 lines, no `sorry`, axioms `[propext, Classical.choice,
 Quot.sound]`), plus `Preliminaires/Unification.lean` (~700 lines) for §2.2's first-order
 unification. The cross-references below are the thesis' own numbers, read off `build/*.aux`:
 definitions are numbered on a counter of their own, statements (theorems, lemmas, propositions,
@@ -3476,15 +3476,34 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    which is the substantial one, since `XSatBy` is where the whole invariant lives — and (6),
    `XReplays`, the ten per-rule replays.
 
-   The device for (5) is in place: **invertible** renamings (`RenInv`, the thesis' "renommage
-   inversible") and `xRen_xRen`, which undoes one. It is what spares the semantic transport from
+   **And (5)'s substantial half is proved**: a solution travels with a renaming
+   (`xSatBy_ren`) — `XItemOk` clause by clause, then `XRunsFrom` with the prefix renaming along,
+   then `XSatBy`. Eight clauses, each needing its own small transport: the recipe stays a recipe
+   (`xRecipe_ren`, over `xPars_xRen`, `Term.varFinset_ren` and `pubTerm_ren`), the facts of the
+   renamed system are the renamed facts (`XItem.fact_ren`, `mem_xFacts_ren`) so a derivation
+   renames (`xDed_ren`, over a new `XDed.substBoth` — the development had `substSo_of_facts` and
+   `substFo_of_facts` separately, and a renaming moves *both* sides of a fact at once), the
+   equalities travel by congruence alone (`eqv_ren`), and the disequalities and normality
+   conditions travel **because of the inverse** (`neqv_ren`, `normal_ren`): to know that `tρ` is
+   normal one reads a step at `tρ` back through `σ`. The records travel by the two commutations,
+   `subst_rcRen` and `isubst_lvRen` — the renamed assignment at a renamed binder being the renamed
+   value.
+
+   The device that made it one theorem rather than two: **invertible** renamings (`RenInv`, the
+   thesis' "renommage inversible") and `xRen_xRen`, which undoes one. It is what spares the semantic transport from
    being proved twice. `XItemOk` reads the assignments at an item's *binder* — `rc _ X` at a
    constraint, `lv _ x` at a record — so transporting a solution of `Γ` to one of `xRen ρ Γ` means
    re-indexing them through `ρ`, which needs `ρ⁻¹` to define at all; with an inverse in hand the
    backward direction (5) asks for is the forward one applied at `σ`, since
    `xRen σ (xRen ρ Γ) = Γ`. Invertibility is not a restriction: the thesis asks it only on
    `var*(Σ)`, a finite set, and an injection on a finite subset of an infinite one extends to a
-   bijection. Together they are what `lem:comp_std` consumes as its
+   bijection.
+
+   What is left of (5) is the other half: restricting a solution from `Γ'` to `xRen ρ Γ` by
+   dropping the extra normality conditions `𝒩ρ ⊆ 𝒩'` allows. Nothing about it is deep — a
+   normality condition offers no fact and declares no parameter, so neither `xFacts` nor `xPars`
+   notices one — but the two systems' *prefixes* differ as lists where their non-normality parts
+   agree, so it is an induction relating the two readings rather than a rewrite. Together they are what `lem:comp_std` consumes as its
    `hsub` and `hlift`, after which the stopping condition is a theorem at the concrete order.
 
 86. **`Qadd(Σ)` is finite in the thesis because `𝒴` is finite, and this encoding's variable supply
