@@ -1688,6 +1688,28 @@ theorem exists_xDed_or_fact_of_mem_subterms {Γ : XSystem S α ι} {i : ι} :
       · exact Or.inl ⟨N, hN, hprec.trans hsub⟩
       · exact Or.inr ⟨F, hF, hprop, hprec.trans hsub⟩
 
+/-- **Property (P) read at a secret.** The thesis applies (P) to the rule a secret comes from and
+rules out two of its three cases by the secret's own negative conditions: nothing `⪯ M₀` derives it
+(iii), and no constraint `⪯ M₀` asks for something it sits strictly inside (ii). What is left is the
+third — the secret is a strict subterm of the value of a **rule of `Φ^𝒩`** whose recipe is `⪯ M₀` —
+and that is the case the thesis then takes minimal. -/
+theorem exists_rule_of_secret_mem_subterms {Γ : XSystem S α ι} {i : ι} {q : STerm S α}
+    {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    (hno₂ : ∀ (υ : S.Srt) (X : α υ) (s : Val S α ι υ), XItem.ded X s ∈ Γ →
+      XPrec Γ (Term.var X : Term S α υ) M₀ → ∀ j : ι, ¬ IsProperSubterm q.2 (s j))
+    (hno₃ : ∀ N : Term S α q.1, XPrec Γ N M₀ → ¬ XDed (xFactsNorm R Γ) N (fun _ => q.2))
+    {υ : S.Srt} {N₀ : Term S α υ} {v : Val S α ι υ}
+    (hded : XDed (xFactsNorm R Γ) N₀ v) (hprec : XPrec Γ N₀ M₀) (hmem : q ∈ (v i).subterms) :
+    ∃ (τ₁ : S.Srt) (M₁ : Term S α τ₁) (t₁ : Val S α ι τ₁), XRule Γ M₁ t₁ ∧
+      XNormBased R Γ t₁ ∧ IsProperSubterm q.2 (t₁ i) ∧ XPrec Γ M₁ M₀ := by
+  rcases exists_xDed_or_fact_of_mem_subterms hded q hmem with ⟨N, hN, hprecN⟩ | ⟨F, hF, hprop, hpF⟩
+  · exact absurd hN (hno₃ N (hprecN.trans hprec))
+  · rcases hF with ⟨X, hXe, hXmem⟩ | ⟨hrule, hnb⟩
+    · refine absurd hprop (hno₂ F.1 X F.2.2 hXmem ?_ i)
+      rw [← hXe]
+      exact hpF.trans hprec
+    · exact ⟨F.1, F.2.1, F.2.2, hrule, hnb, hprop, hpF.trans hprec⟩
+
 end Decompose
 
 end Procedure
