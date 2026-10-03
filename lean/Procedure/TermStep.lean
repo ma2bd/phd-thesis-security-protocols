@@ -3182,6 +3182,86 @@ theorem xVisibleAt_of_replay (hpar : ∀ q : Sigma α, parLevel Γ' q = parLevel
 
 end ReplayVisible
 
+/-! ### What `Discard` leaves
+
+`Discard` replaces one rule of `Φ` by an equation of `Ψ`. An equation binds nothing and carries no
+value, so the levels, the normalisation conditions, the constraints and the parameter count are all
+untouched, and the rules are the old ones minus the one removed.
+-/
+
+section DiscardShapes
+
+/-- **Nor any normalisation condition.** -/
+theorem xNormVals_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} :
+    xNormVals (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)
+      = xNormVals (Γ₁ ++ XItem.know M t :: Γ₂) := by
+  ext q
+  simp only [mem_xNormVals, List.mem_append, List.mem_cons, reduceCtorEq, false_or]
+
+/-- **Nor the parameter count.** -/
+theorem nPars_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} :
+    nPars (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)
+      = nPars (Γ₁ ++ XItem.know M t :: Γ₂) := by
+  rw [nPars_append, nPars_append,
+    nPars_cons_of_par_none (it := XItem.eqn (ι := ι) [] N M) rfl,
+    nPars_cons_of_par_none (it := XItem.know (ι := ι) M t) rfl]
+
+/-- **And its constraints are the old ones.** -/
+theorem mem_ded_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (υ : S.Srt) (X : α υ) (w : Val S α ι υ)
+    (hw : XItem.ded X w ∈ Γ₁ ++ XItem.know M t :: Γ₂) :
+    XItem.ded X w ∈ Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂ := by
+  simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hw ⊢
+  tauto
+
+end DiscardShapes
+
+section DiscardShapesDec
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **`Discard` moves no level.** -/
+theorem parLevel_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (q : Sigma α) :
+    parLevel (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂) q
+      = parLevel (Γ₁ ++ XItem.know M t :: Γ₂) q :=
+  parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1)
+    (forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
+      (it' := XItem.eqn (ι := ι) [] N M) rfl rfl)) q
+
+theorem dedLevel_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (q : Sigma α) :
+    dedLevel (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂) q
+      = dedLevel (Γ₁ ++ XItem.know M t :: Γ₂) q :=
+  dedLevel_forall₂ (forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
+    (it' := XItem.eqn (ι := ι) [] N M) rfl rfl) q
+
+/-- **And its rules are the old ones minus the one it removed.** -/
+theorem xRules_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (υ : S.Srt) (M₀ : Term S α υ) (t₀ : Val S α ι υ)
+    (hr : XRule (Γ₁ ++ XItem.eqn [] N M :: Γ₂) M₀ t₀)
+    (hnb : XNormBased R (Γ₁ ++ XItem.eqn [] N M :: Γ₂) t₀) :
+    XRule (Γ₁ ++ XItem.know M t :: Γ₂) M₀ t₀ ∧
+      XNormBased R (Γ₁ ++ XItem.know M t :: Γ₂) t₀ := by
+  refine ⟨?_, hnb.mono (le_of_eq xNormVals_discard)⟩
+  have hr' : XItem.know M₀ t₀ ∈ Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂ := hr
+  change XItem.know M₀ t₀ ∈ Γ₁ ++ XItem.know M t :: Γ₂
+  simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hr' ⊢
+  tauto
+
+/-- **So `Discard` does not raise the fourth component** either. -/
+theorem xNmatch_le_discard [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ : XSystem S α ι}
+    {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ} :
+    xNmatch R (Γ₁ ++ XItem.eqn [] N M :: Γ₂) i
+      ≤ xNmatch R (Γ₁ ++ XItem.know M t :: Γ₂) i := by
+  refine xNmatch_le_of_rules (μ := Term.idSubst) hR fun υ M₀ t₀ hr hnb => ?_
+  obtain ⟨hr₀, hnb₀⟩ := xRules_discard (t := t) (N := N) υ M₀ t₀ hr hnb
+  exact ⟨M₀, t₀, hr₀, hnb₀, by simp⟩
+
+end DiscardShapesDec
+
 section SecretsB
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
@@ -3279,6 +3359,14 @@ theorem xLevelSum_le_of_replay [Finite ι] (i : ι) (hR : R.Finite)
     · rfl
     · simpa using xVisibleAt_of_replay hpar hdedl hrep hk
 
+
+
+
+
+
+
+
+
 /-- **`Discard` does not raise the third component**, which is `lem:term_discard`'s one non-obvious
 conclusion: "la seule propriété non évidente au vu des définitions est `ℓ(Σ) ≥ ℓ(Σ')`"
 (procedure.tex:6700). The replay is clause (3) of `lem:inv_deduc_local`: the rule the step removes
@@ -3290,40 +3378,6 @@ theorem xLevelSum_le_discard [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ :
     (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
     xLevelSum R (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
       ≤ xLevelSum R (Γ₁ ++ XItem.know M t :: Γ₂) := by
-  have hf₂ := forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
-    (it' := XItem.eqn (ι := ι) [] N M) rfl rfl
-  have hpar : ∀ q : Sigma α, parLevel (Γ₁ ++ XItem.eqn [] N M :: Γ₂) q
-      = parLevel (Γ₁ ++ XItem.know M t :: Γ₂) q :=
-    fun q => parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) hf₂) q
-  have hdedl : ∀ q : Sigma α, dedLevel (Γ₁ ++ XItem.eqn [] N M :: Γ₂) q
-      = dedLevel (Γ₁ ++ XItem.know M t :: Γ₂) q :=
-    fun q => dedLevel_forall₂ hf₂ q
-  have hnorm : xNormVals (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)
-      = xNormVals (Γ₁ ++ XItem.know M t :: Γ₂) := by
-    ext q
-    simp only [mem_xNormVals, List.mem_append, List.mem_cons, reduceCtorEq, false_or]
-  have hnp : nPars (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)
-      = nPars (Γ₁ ++ XItem.know M t :: Γ₂) := by
-    rw [nPars_append, nPars_append,
-      nPars_cons_of_par_none (it := XItem.eqn (ι := ι) [] N M) rfl,
-      nPars_cons_of_par_none (it := XItem.know (ι := ι) M t) rfl]
-  have hrules : ∀ (υ : S.Srt) (M₀ : Term S α υ) (t₀ : Val S α ι υ),
-      XRule (Γ₁ ++ XItem.eqn [] N M :: Γ₂) M₀ t₀ →
-        XNormBased R (Γ₁ ++ XItem.eqn [] N M :: Γ₂) t₀ →
-          XRule (Γ₁ ++ XItem.know M t :: Γ₂) M₀ t₀ ∧
-            XNormBased R (Γ₁ ++ XItem.know M t :: Γ₂) t₀ := by
-    intro υ M₀ t₀ hr hnb
-    refine ⟨?_, hnb.mono (le_of_eq hnorm)⟩
-    have hr' : XItem.know M₀ t₀ ∈ Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂ := hr
-    change XItem.know M₀ t₀ ∈ Γ₁ ++ XItem.know M t :: Γ₂
-    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hr' ⊢
-    tauto
-  have hdedmem : ∀ (υ : S.Srt) (X : α υ) (w : Val S α ι υ),
-      XItem.ded X w ∈ Γ₁ ++ XItem.know M t :: Γ₂ →
-        XItem.ded X w ∈ Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂ := by
-    intro υ X w hw
-    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hw ⊢
-    tauto
   have hknow : ∀ {υ : S.Srt} (M₀ : Term S α υ) (w : Val S α ι υ),
       XItem.know M₀ w ∈ Γ₁ ++ XItem.know M t :: Γ₂ →
         XNormBased R (Γ₁ ++ XItem.know M t :: Γ₂) w →
@@ -3335,23 +3389,26 @@ theorem xLevelSum_le_discard [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ :
       subst h₁
       obtain rfl := eq_of_heq h₂
       obtain rfl := eq_of_heq h₃
-      refine ⟨N, xPrec_congr_of_levels hpar hdedl hprec, ?_⟩
+      refine ⟨N, xPrec_congr_of_levels parLevel_discard dedLevel_discard hprec, ?_⟩
       refine xDedNorm_of_xDed (hdedN.mono (xFactsC_mono _ _ ?_))
-        (hnb.mono (le_of_eq hnorm.symm))
+        (hnb.mono (le_of_eq xNormVals_discard.symm))
       intro it hit
       simp only [List.mem_append, List.mem_cons] at hit ⊢
       tauto
-    · refine ⟨M₀, XPrec.refl _, xDedNorm_of_xRule ?_ (hnb.mono (le_of_eq hnorm.symm))⟩
+    · refine ⟨M₀, XPrec.refl _,
+        xDedNorm_of_xRule ?_ (hnb.mono (le_of_eq xNormVals_discard.symm))⟩
       change XItem.know M₀ w ∈ Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂
       simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hw ⊢
       rcases hw with h | h | h
       · exact Or.inl h
       · exact absurd h hc
       · exact Or.inr h
-  exact xLevelSum_le_of_replay i hR (le_of_eq hnp) hpar hdedl
+  exact xLevelSum_le_of_replay i hR (le_of_eq nPars_discard) parLevel_discard dedLevel_discard
     (fun M₀ t₀ hd => xDedNorm_lower_of_items (R := R)
-      (fun X w hw => ⟨Term.var X, XPrec.refl _, xDedNorm_of_ded (hdedmem _ X w hw)⟩) hknow hd)
-    hrules hdedmem
+      (fun X w hw => ⟨Term.var X, XPrec.refl _,
+        xDedNorm_of_ded (mem_ded_discard (N := N) _ X w hw)⟩) hknow hd)
+    (fun υ M₀ t₀ hr hnb => xRules_discard (t := t) (N := N) υ M₀ t₀ hr hnb)
+    (fun υ X w hw => mem_ded_discard (N := N) υ X w hw)
 
 end SecretsB
 
