@@ -1028,6 +1028,18 @@ theorem XSubsumes.satBy [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSy
   have hsat₂ := xSatBy_ren hinv.right hsat₁
   rwa [xRen_xRen hinv.left] at hsat₂
 
+/-- **What `lem:comp_std` asks of the order, discharged**: (4) and (5) together are its `hsub` —
+that whatever the conclusion claims of the end of a derivation travels backwards along `≥`. With
+this, the stopping condition at the concrete order needs only (6), the per-rule replays. -/
+theorem XSubsumes.good [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSystem S α ι}
+    (h : XSubsumes Γ Γ')
+    (hgood : XResolved E R Γ' ∧ ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XSatBy E R weak rc lv Γ') :
+    XResolved E R Γ ∧ ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XSatBy E R weak rc lv Γ := by
+  obtain ⟨hres, rc, lv, hsat⟩ := hgood
+  exact ⟨h.resolved hres, h.satBy hsat⟩
+
 /-- **And the arity readings agree across it**, which is what `lem:term_princ` reads of it. -/
 theorem parLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
     ∃ ρ : Ren S α, ρ.Injective ∧
