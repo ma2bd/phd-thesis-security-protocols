@@ -2578,4 +2578,121 @@ theorem xLevelSum_le_substFo_of_narr (i : ι) (hR : R.Finite) (hwf : XSysWF Γ)
 
 end Secrets
 
+
+/-! ## `lem:inv_deduc_local`(1) at the two rules that only move recipes
+
+`Coalesce` and `Imitate` apply a record and no unifier, so what `lem:term_preres` needs of them is
+`lem:secrets` with `μ` the identity and `ρ` the record. The replay is the thesis'
+`M ▷_{Φ^𝒩,𝒞} t ⟹ Mρ ▷_{Φ'^𝒩',𝒞'} t`, and `xDedNorm_resolve` reduces it to one check at the
+constraint the rule resolves: `Coalesce` sends its variable to the one of smaller arity, which asks
+for the **same value**, and `Imitate` sends it to a public symbol over its fresh constraints, which
+ask for the arguments.
+-/
+
+section PreReplay
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **`Coalesce` replays a derivation of `Φ^𝒩`.** -/
+theorem xDedNorm_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+      XDed (xFactsNorm R (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) N u →
+        XDed (xFactsNorm R (xSubstSo (oneSubst X₂ (Term.var X₁))
+            (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+          (N.subst (oneSubst X₂ (Term.var X₁))) u := by
+  classical
+  have hXv : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by simp
+  have hkeep : ∀ it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃),
+      it = XItem.ded X₂ t ∨
+        XItem.substFo Term.idSubst (XItem.substSo (oneSubst X₂ (Term.var X₁)) it) ∈
+          xSubstSo (oneSubst X₂ (Term.var X₁))
+            (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)) := by
+    intro it hit
+    by_cases hc : it = XItem.ded X₂ t
+    · exact Or.inl hc
+    · refine Or.inr ?_
+      rw [XItem.substFo_id]
+      refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+      simp only [List.mem_append, List.mem_cons] at hit ⊢
+      tauto
+  have hnorms : valImg (Term.idSubst : Subst S α α)
+      (xNormVals (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) ⊆
+        xNormVals (xSubstSo (oneSubst X₂ (Term.var X₁))
+          (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+    rw [valImg_id]
+    intro q hq
+    rcases hkeep _ hq with hcc | hcc
+    · exact absurd hcc (by simp)
+    · rw [XItem.substFo_id] at hcc
+      exact hcc
+  have hres : XDed (xFactsNorm R (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+      (Term.var X₁) (Val.isubst (diag (Term.idSubst : Subst S α α)) t) := by
+    rw [isubst_diag_id]
+    refine xDedNorm_of_ded (List.mem_map.mpr ⟨XItem.ded X₁ t, by simp, rfl⟩)
+  intro υ N u h
+  have hk := xDedNorm_resolve hwf hXv hnorms hkeep hres h
+  rwa [isubst_diag_id] at hk
+
+/-- **`Imitate` replays a derivation of `Φ^𝒩`**: the public symbol applied to its fresh
+constraints computes what the resolved constraint asked for. -/
+theorem xDedNorm_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    (hf : S.resSort f = τ) (hpub : Kinds.Pub f) {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+      XDed (xFactsNorm R (Γ₁ ++
+          XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) N u →
+        XDed (xFactsNorm R (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+          (N.subst (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))) u := by
+  classical
+  have hXv : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
+      Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by simp
+  have hkeep : ∀ it ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂,
+      it = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∨
+        XItem.substFo Term.idSubst
+            (XItem.substSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) it) ∈
+          xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) := by
+    intro it hit
+    by_cases hc : it = XItem.ded X (fun j => Term.app f hf fun i => ts i j)
+    · exact Or.inl hc
+    · refine Or.inr ?_
+      rw [XItem.substFo_id]
+      refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+      simp only [List.mem_append, List.mem_cons] at hit ⊢
+      tauto
+  have hnorms : valImg (Term.idSubst : Subst S α α)
+      (xNormVals (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) ⊆
+        xNormVals (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+          ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
+    rw [valImg_id]
+    intro q hq
+    rcases hkeep _ hq with hcc | hcc
+    · exact absurd hcc (by simp)
+    · rw [XItem.substFo_id] at hcc
+      exact hcc
+  have hres : XDed (xFactsNorm R (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+      (Term.app f hf fun i => Term.var (Xs i))
+      (Val.isubst (diag (Term.idSubst : Subst S α α))
+        fun j => Term.app f hf fun i => ts i j) := by
+    rw [isubst_diag_id]
+    refine XDed.app hf hpub _ ts fun i => xDedNorm_of_ded (List.mem_map.mpr
+      ⟨XItem.ded (Xs i) (ts i), ?_, rfl⟩)
+    simp only [List.mem_append, List.mem_cons, List.mem_ofFn]
+    exact Or.inl (Or.inr ⟨i, rfl⟩)
+  intro υ N u h
+  have hk := xDedNorm_resolve hwf hXv hnorms hkeep hres h
+  rwa [isubst_diag_id] at hk
+
+end PreReplay
+
 end Procedure
