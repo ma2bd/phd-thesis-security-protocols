@@ -3939,9 +3939,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    For a **first-order** `σ'` — the thesis' third bullet (`Σ' = Σμ`, `supp(μ) ⊆ 𝒳¹`) and the
    `Project` rule — `ρ` is the identity, `xSubstFo` moves no recipe and no level, and both
    hypotheses are discharged outright (`xPrecS_substFo`, `xPrec_substFo`): condition (2) is carried
-   by the encoding rather than assumed. For `Coalesce` and `Imitate`, where `ρ` resolves a
-   second-order variable, they have to be checked, and that is where finding 85's reading of "bien
-   formée" at a positional arity encoding comes in.
+   by the encoding rather than assumed.
+
+   And **what "bien formée" spells out as is three conditions**, which is the useful part of this
+   finding (`xPrecS_subst`, `xPrec_subst`, bundled as `xSecrSet_subset_image_subst_of_wf`):
+
+   * the step publishes no parameter and withdraws none, so `parLevel` reads the same in both
+     systems;
+   * `ρ` **fixes the parameters** — a parameter is not a variable a solution may resolve;
+   * the recipe `ρ` puts at a variable uses only parameters and variables **below that variable's
+     own level**.
+
+   The third is the arity condition itself; the first two are what the thesis gets free from having
+   `σ'` act on `𝒳²` only. All three are vacuous for a first-order `σ'`, and for `Coalesce` and
+   `Imitate` they are what has to be checked — which is finding 85's reading of "bien formée" at a
+   positional arity encoding, now stated as a condition one can discharge.
 
 93. **`lem:secrets`' statement says `Secr(Σ)σ` where its proof, and its users, need
    `Secr(Σ)σ'`.** The lemma concludes "Alors, on a `Secr(Σ') ⊆ Secr(Σ)σ`"

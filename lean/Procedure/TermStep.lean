@@ -2370,6 +2370,23 @@ theorem xSecrSet_subset_image_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat 
     · exact absurd hprop (hno₂ τ₂ X s hit hpx i)
     · exact absurd hN (hno₃ N hpN)
 
+/-- **`lem:secrets` with `σ'`'s well-formedness spelled out** (`xPrecS_subst`, `xPrec_subst`),
+which is the form a rule that moves recipes uses: the three conditions on `σ'` replace the two
+transport hypotheses, and for a first-order `σ'` they are vacuous. -/
+theorem xSecrSet_subset_image_subst_of_wf (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
+    (hfix : ∀ p : Sigma α, 0 < parLevel Γ p → ρ p.1 p.2 = Term.var p.2)
+    (hlv : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, parLevel Γ q ≤ parLevel Γ p)
+    (har : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, dedLevel Γ' q ≤ dedLevel Γ p)
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
+      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
+    xSecrSet R Γ' ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ :=
+  xSecrSet_subset_image_subst i hwf hstrat (fun _ _ h => xPrecS_subst hpar hfix hlv har h)
+    (fun _ _ h => xPrec_subst hpar hfix hlv har h) hrep hrules
+
 /-- **The third component does not rise**: `lem:secrets` and `lem:comp_ell` composed. This is the
 conclusion the per-rule lemmas quote as "les lemmes `lem:secrets` et `lem:subst_phiN` s'appliquent
 alors pour donner `ℓ(Σ') ≤ ℓ(Σ)`" (procedure.tex:6687). What is left to supply at each rule is the
