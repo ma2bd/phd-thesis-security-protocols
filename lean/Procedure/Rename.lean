@@ -427,28 +427,45 @@ end ReadingsNoDec
 
 section Pars
 
-/-- **The parameters of a renamed system are the renamed parameters.** -/
-theorem xPars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
-    xPars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xPars Γ := by
+/-- **Every reading a system offers through an `Option`-valued field renames with it**, as soon as
+the field does. `xPars`, `xDed` and `xSolved` are all of this shape, and so are the readings each
+of the ten rules looks at — which is why (6), the per-rule replay, is a layer of lemmas like this
+one and then ten mechanical arguments. -/
+theorem image_of_mem_map_ren (ρ : Ren S α) (f : XItem S α ι → Option (Sigma α))
+    (hf : ∀ it : XItem S α ι,
+      f (XItem.ren ρ it) = (f it).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+    (Γ : XSystem S α ι) :
+    {q : Sigma α | some q ∈ (xRen ρ Γ).map f}
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' {q | some q ∈ Γ.map f} := by
   ext q
   constructor
   · intro hq
-    obtain ⟨it, hit, hpar⟩ := List.mem_map.mp hq
+    obtain ⟨it, hit, hval⟩ := List.mem_map.mp hq
     obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
-    rw [XItem.par_ren] at hpar
-    cases hp : XItem.par jt with
+    rw [hf] at hval
+    cases hp : f jt with
     | none =>
-      rw [hp] at hpar
-      exact absurd hpar (by simp)
+      rw [hp] at hval
+      exact absurd hval (by simp)
     | some p =>
-      rw [hp] at hpar
-      simp only [Option.map_some, Option.some.injEq] at hpar
-      exact ⟨p, List.mem_map.mpr ⟨jt, hjt, hp⟩, hpar⟩
+      rw [hp] at hval
+      simp only [Option.map_some, Option.some.injEq] at hval
+      exact ⟨p, List.mem_map.mpr ⟨jt, hjt, hp⟩, hval⟩
   · rintro ⟨p, hp, rfl⟩
-    obtain ⟨jt, hjt, hpar⟩ := List.mem_map.mp hp
+    obtain ⟨jt, hjt, hval⟩ := List.mem_map.mp hp
     refine List.mem_map.mpr ⟨XItem.ren ρ jt, List.mem_map_of_mem hjt, ?_⟩
-    rw [XItem.par_ren, hpar]
+    rw [hf, hval]
     rfl
+
+/-- **The parameters of a renamed system are the renamed parameters.** -/
+theorem xPars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xPars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xPars Γ :=
+  image_of_mem_map_ren ρ XItem.par (XItem.par_ren ρ) Γ
+
+/-- **And so are the variables its constraints introduce.** -/
+theorem xDed_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xDed (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xDed Γ :=
+  image_of_mem_map_ren ρ XItem.dedVar (XItem.dedVar_ren ρ) Γ
 
 end Pars
 
