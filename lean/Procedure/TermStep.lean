@@ -1439,16 +1439,16 @@ variable [DecidableEq (Sigma α)] {R : Rules S α}
 substituted rule of `Φ^𝒩` — which is what `lem:subst_phiN`'s second half gives. -/
 theorem xNmatchSet_subset_of_rules {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t →
-      XNormBased R Δ t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
-        t i = (t₀ i).subst μ) :
+      XNormBased R Δ t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        XNormBased R Γ t₀ ∧ t i = (t₀ i).subst μ) :
     xNmatchSet R Δ i ⊆
       (fun p : STerm S α × STerm S α => ((⟨p.1.1, p.1.2.subst μ⟩ : STerm S α), p.2)) ''
         xNmatchSet R Γ i := by
   rintro ⟨⟨τ₁, u₁⟩, ⟨τ₂, u₂⟩⟩ ⟨⟨M, t, hrule, hnb, ht⟩, hRq, hni⟩
-  obtain ⟨t₀, hrule₀, hnb₀, ht₀⟩ := hrules _ M t hrule hnb
+  obtain ⟨M₀, t₀, hrule₀, hnb₀, ht₀⟩ := hrules _ M t hrule hnb
   have he : (t₀ i).subst μ = u₁ := by rw [← ht₀, ht]
   refine ⟨((⟨τ₁, t₀ i⟩ : STerm S α), (⟨τ₂, u₂⟩ : STerm S α)),
-    ⟨⟨M, t₀, hrule₀, hnb₀, rfl⟩, hRq, ?_⟩, ?_⟩
+    ⟨⟨M₀, t₀, hrule₀, hnb₀, rfl⟩, hRq, ?_⟩, ?_⟩
   · intro ν hc
     refine hni (Subst.comp ν μ) ?_
     simp only [Sigma.mk.injEq] at hc ⊢
@@ -1461,8 +1461,8 @@ theorem xNmatchSet_subset_of_rules {μ : Subst S α α} {Γ Δ : XSystem S α ι
 theorem xNmatch_le_of_rules [Finite ι] (hR : R.Finite) {μ : Subst S α α}
     {Γ Δ : XSystem S α ι} {i : ι}
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t →
-      XNormBased R Δ t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
-        t i = (t₀ i).subst μ) :
+      XNormBased R Δ t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        XNormBased R Γ t₀ ∧ t i = (t₀ i).subst μ) :
     xNmatch R Δ i ≤ xNmatch R Γ i :=
   le_trans (Set.ncard_le_ncard (xNmatchSet_subset_of_rules hrules)
       ((xNmatchSet_finite hR Γ i).image _))
@@ -1486,7 +1486,7 @@ theorem xNmatch_le_substFo_of_xNarr_eq (i : ι) (hR : R.Finite)
   have : Finite ι := Finite.of_subsingleton
   refine xNmatch_le_of_rules (μ := μ) hR fun τ M t hr hnb => ?_
   obtain ⟨t₀, hr₀, hnb₀, rfl⟩ := exists_xRule_of_substFo_of_xNarr_eq i hsub heq τ M t hr hnb
-  exact ⟨t₀, hr₀, hnb₀, rfl⟩
+  exact ⟨M, t₀, hr₀, hnb₀, rfl⟩
 
 end NmatchSubst
 
@@ -2751,6 +2751,30 @@ theorem xRules_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
   subst hit'
   exact mem_of_mem_imitate hit (fun i => by simp) (by simp)
 
+/-- **And `Coalesce` does not raise the fourth component**: its rules are the old ones with the
+values untouched, so the pairs it reads are the old pairs. -/
+theorem xNmatch_le_coalesce [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ Γ₃ : XSystem S α ι}
+    {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ} :
+    xNmatch R (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) i
+      ≤ xNmatch R (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) i := by
+  refine xNmatch_le_of_rules (μ := Term.idSubst) hR fun υ M u hr hnb => ?_
+  obtain ⟨M₀, u₀, hr₀, hnb₀, -, rfl⟩ := xRules_coalesce υ M u hr hnb
+  exact ⟨M₀, u₀, hr₀, hnb₀, by simp⟩
+
+/-- **Nor does `Imitate`.** -/
+theorem xNmatch_le_imitate [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ : XSystem S α ι}
+    {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    xNmatch R (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) i
+      ≤ xNmatch R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) i := by
+  refine xNmatch_le_of_rules (μ := Term.idSubst) hR fun υ M u hr hnb => ?_
+  obtain ⟨M₀, u₀, hr₀, hnb₀, -, rfl⟩ := xRules_imitate υ M u hr hnb
+  exact ⟨M₀, u₀, hr₀, hnb₀, by simp⟩
+
 end PreRulesDec
 
 section PreReplay
@@ -2910,6 +2934,8 @@ theorem xLevelSum_le_imitate [Subsingleton ι] (i₀ : ι) (hR : R.Finite)
     (xRecordOk_imitate hwf hXs hlv) (fun M u hd => ?_) xRules_imitate (le_of_eq nPars_imitate)
   rw [isubst_diag_id]
   exact xDedNorm_imitate hf hpub hwf hd
+
+
 
 end PreReplay
 
