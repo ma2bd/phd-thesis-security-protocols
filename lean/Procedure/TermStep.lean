@@ -215,4 +215,63 @@ theorem substFo_eq_id_of_xNres_eq [Finite ι] {μ : Subst S α α} {Γ : XSystem
 
 end Nres
 
+/-! ## `lem:comp_ell`: the levels of the secrets
+
+The third component is `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, and the thesis bounds it in two steps: a
+secret of the new system is a secret of the old one, carried along by whatever substitution the
+step applied, and it is visible no higher than it was. The second step is the content — "visible at
+`k`" is witnessed by a recipe, and the step's own hypothesis replays that recipe below `⪯`, which
+is what keeps both `maxpar` and `maxar` under `k`.
+
+Here the replay is taken as the hypothesis `hvis`, in the form the per-rule lemmas supply it: what
+was visible at `k` is still visible at `k`. The fallback level is `k₀ + 1` and `k₀` is a reading of
+the list rather than a global constant, so the other hypothesis is that the step publishes no new
+parameter — which none of the ten rules does.
+-/
+
+section Level
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **`lem:comp_ell`, the per-secret half**: a secret visible no higher than it was has no greater
+level. -/
+theorem xLevel_le_of_visible_mono {μ : Subst S α α} {Γ Δ : XSystem S α ι} {q : STerm S α}
+    (hpars : nPars Δ ≤ nPars Γ)
+    (hvis : ∀ k : ℕ, XVisibleAt R Γ q k → XVisibleAt R Δ ⟨q.1, q.2.subst μ⟩ k) :
+    xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α) ≤ xLevel R Γ q := by
+  have hne : ({k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1}).Nonempty := ⟨_, Or.inr rfl⟩
+  have hmem : xLevel R Γ q ∈ {k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1} := Nat.sInf_mem hne
+  rcases hmem with hc | hc
+  · exact xLevel_le_of_visibleAt (hvis _ hc)
+  · rw [Set.mem_singleton_iff] at hc
+    rw [hc]
+    exact le_trans (xLevel_le Δ _) (by omega)
+
+/-- **`lem:comp_ell`** (procedure.tex:6583–6625): the third component does not rise. -/
+theorem xLevelSum_le [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι} (hR : R.Finite)
+    (hsecr : xSecrSet R Δ ⊆
+      (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ)
+    (hlev : ∀ q ∈ xSecrSet R Γ,
+      xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α) ≤ xLevel R Γ q) :
+    xLevelSum R Δ ≤ xLevelSum R Γ := by
+  classical
+  have hfinΓ := xSecrSet_finite hR Γ
+  have hfinΔ := xSecrSet_finite hR Δ
+  rw [xLevelSum, xLevelSum, finsum_mem_eq_finite_toFinset_sum _ hfinΔ,
+    finsum_mem_eq_finite_toFinset_sum _ hfinΓ]
+  have hsub : hfinΔ.toFinset ⊆
+      hfinΓ.toFinset.image fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α) := by
+    intro q hq
+    obtain ⟨p, hp, rfl⟩ := hsecr (Set.Finite.mem_toFinset _ |>.mp hq)
+    exact Finset.mem_image_of_mem _ (Set.Finite.mem_toFinset _ |>.mpr hp)
+  calc ∑ q ∈ hfinΔ.toFinset, xLevel R Δ q
+      ≤ ∑ q ∈ hfinΓ.toFinset.image fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α),
+          xLevel R Δ q := Finset.sum_le_sum_of_subset hsub
+    _ ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Δ (⟨q.1, q.2.subst μ⟩ : STerm S α) :=
+        Finset.sum_image_le_of_nonneg fun _ _ => Nat.zero_le _
+    _ ≤ ∑ q ∈ hfinΓ.toFinset, xLevel R Γ q :=
+        Finset.sum_le_sum fun q hq => hlev q (Set.Finite.mem_toFinset _ |>.mp hq)
+
+end Level
+
 end Procedure
