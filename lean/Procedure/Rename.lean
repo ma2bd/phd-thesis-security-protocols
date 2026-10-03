@@ -1,6 +1,7 @@
 import Preliminaires.RuleRenaming
 import Procedure.Arity
 import Procedure.DecompFinite
+import Procedure.Subsume
 import Procedure.Resolved
 import Procedure.Strat
 
@@ -104,7 +105,7 @@ theorem Val.isubst_renId {τ : S.Srt} (t : Val S α ι τ) :
 /-- **And so is an item**, and a system. -/
 @[simp] theorem XItem.ren_id (it : XItem S α ι) :
     XItem.ren (fun _ x => x) it = it := by
-  cases it <;> simp [XItem.ren, Val.isubst_renId, List.map_id'']
+  cases it <;> simp [XItem.ren, List.map_id'']
 
 @[simp] theorem xRen_id (Γ : XSystem S α ι) : xRen (fun _ x => x) Γ = Γ := by
   rw [xRen, List.map_id'' XItem.ren_id]
@@ -2463,6 +2464,41 @@ theorem xMainStep_discard_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α 
   have hprec' := xPrec_ren hinv.injective hprec
   simp only [xRen_append, xRen_cons, XItem.ren, List.map_nil] at hded' hprec' ⊢
   exact XMainStep.discard hded' (xRecipeOpen_ren hN) hprec'
+
+/-! ### Every rule replays -/
+
+/-- **The six rules of Table 4.2 replay under a renaming**, over a rule set closed under renaming
+its rules. -/
+theorem xMainStep_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+    {Γ Δ : XSystem S α ι} (hstep : XMainStep R Γ Δ) :
+    XMainStep R (xRen ρ Γ) (xRen ρ Δ) := by
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars =>
+    exact xMainStep_narrowing_ren hinv hRren hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd
+      hxsfresh hμimg hvfo hlfresh ht₀vars hμvars
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+    exact xMainStep_constrain_ren hinv hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars
+  | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    exact xMainStep_context₁_ren hinv hRren hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame
+      hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
+      hqfresh hμvars
+  | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
+      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    exact xMainStep_context₂_ren hinv hRren hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
+      hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+  | relate X₀ hrule hX₀ => exact xMainStep_relate_ren hinv X₀ hrule hX₀
+  | discard hded hN hprec => exact xMainStep_discard_ren hinv hded hN hprec
+
+/-- **So a step of the procedure replays**, pre-resolution rules and main rules together: the
+renaming half of `prop:syst_equiv_sub` (6). -/
+theorem xTrans_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+    {Γ Δ : XSystem S α ι} (hstep : XTrans R Γ Δ) :
+    XTrans R (xRen ρ Γ) (xRen ρ Δ) := by
+  cases hstep with
+  | pre h => exact XTrans.pre (xStep_ren hinv h)
+  | main h => exact XTrans.main (xMainStep_ren hinv hRren h)
 
 end Rules
 
