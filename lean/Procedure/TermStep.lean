@@ -1486,6 +1486,59 @@ theorem xNarr_le_of_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem
 
 end Context
 
+/-! ## And what they do to the second
+
+Nothing: a `Context` block holds constraints, normality conditions, an equation and — for
+`Context-1` — an environment rule, and **no equality constraint**. So `c` is unmoved, which is the
+one line `lem:term_princ`'s `Context` cases open with ("on a naturellement
+`cfun(Σ₁) = cfun(Σ)`", procedure.tex:7062).
+-/
+
+section ContextC
+
+variable [DecidableEq (Sigma α)] [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀}
+
+@[simp] theorem cCount_constraints (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1) :
+    cCount (d.constraints (ι := ι) Ys) = 0 := by
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+  simp [XItem.isEq]
+
+@[simp] theorem cCount_norms (d : Decomp l) : cCount (d.norms (ι := ι)) = 0 := by
+  refine List.countP_eq_zero.mpr fun it hit => ?_
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+  simp [XItem.isEq]
+
+@[simp] theorem cCount_block₁ (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) :
+    cCount (d.block₁ (ι := ι) Ys rcp rcp' r) = 0 := by
+  rw [Decomp.block₁, cCount_append, cCount_append, cCount_constraints, cCount_norms]
+  simp [cCount, XItem.isEq]
+
+@[simp] theorem cCount_block₂ (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) :
+    cCount (d.block₂ (ι := ι) Ys rcp ctx') = 0 := by
+  rw [Decomp.block₂, cCount_append, cCount_append, cCount_constraints, cCount_norms]
+  simp [cCount, XItem.isEq]
+
+/-- **`Context-1` leaves the second component alone.** -/
+theorem cCount_context₁ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+    (r : Term S α τ₀) (μ : Subst S α α) (xs : List (Sigma α)) :
+    cCount (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      = cCount (Γ₁ ++ Γ₂) := by
+  simp
+
+/-- **And so does `Context-2`.** -/
+theorem cCount_context₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) (μ : Subst S α α) (xs : List (Sigma α)) :
+    cCount (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      = cCount (Γ₁ ++ Γ₂) := by
+  simp
+
+end ContextC
+
 /-! ## What a substituting rule does to the fourth component
 
 `Nmatch(Σ)` pairs the value of a rule of `Φ^𝒩` with a strict subterm of a left-hand side of `R`
@@ -3648,6 +3701,88 @@ hold a fortiori at the smaller one.
 Finding 94 records that the thesis flags this step itself.
 -/
 
+/-! What an inserted environment rule leaves alone, in the five readings the two lemmas below
+need. A `know` item publishes no parameter and binds no constraint, so both levels — and hence
+both arity numbers, and hence `⪯` — are unmoved; it carries no normality condition, so `𝒩` is
+unmoved; and it only *adds* a rule, so `Φ^𝒩` grows and nothing becomes less visible. -/
+
+section InsertKnow
+
+@[simp] theorem nPars_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' : Term S α τ')
+    (v : Val S α ι τ') : nPars (Γ₁ ++ XItem.know M' v :: Γ₂) = nPars (Γ₁ ++ Γ₂) := by
+  simp [nPars_cons_of_par_none (it := XItem.know (ι := ι) M' v) rfl]
+
+theorem xNormVals_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' : Term S α τ')
+    (v : Val S α ι τ') :
+    xNormVals (Γ₁ ++ XItem.know (ι := ι) M' v :: Γ₂) = xNormVals (Γ₁ ++ Γ₂) := by
+  ext q
+  simp only [mem_xNormVals, List.mem_append, List.mem_cons, reduceCtorEq, false_or]
+
+end InsertKnow
+
+section InsertKnowLevels
+
+variable [DecidableEq (Sigma α)]
+
+theorem parLevel_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' : Term S α τ')
+    (v : Val S α ι τ') (q : Sigma α) :
+    parLevel (Γ₁ ++ XItem.know M' v :: Γ₂) q = parLevel (Γ₁ ++ Γ₂) q := by
+  have hcons : Γ₁ ++ [XItem.know (ι := ι) M' v] ++ Γ₂ = Γ₁ ++ XItem.know M' v :: Γ₂ := by simp
+  rw [← hcons]
+  exact parLevel_insert_block (fun jt hjt => by
+    rw [List.mem_singleton] at hjt
+    subst hjt
+    rfl) Γ₁ Γ₂ q
+
+theorem dedLevel_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' : Term S α τ')
+    (v : Val S α ι τ') (q : Sigma α) :
+    dedLevel (Γ₁ ++ XItem.know M' v :: Γ₂) q = dedLevel (Γ₁ ++ Γ₂) q := by
+  have hcons : Γ₁ ++ [XItem.know (ι := ι) M' v] ++ Γ₂ = Γ₁ ++ XItem.know M' v :: Γ₂ := by simp
+  rw [← hcons]
+  exact dedLevel_insert_block (fun jt hjt => by
+    rw [List.mem_singleton] at hjt
+    subst hjt
+    exact ⟨rfl, by simp [XItem.dedVar]⟩) Γ₁ Γ₂
+
+end InsertKnowLevels
+
+section InsertKnowFacts
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+theorem xFactsNorm_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' : Term S α τ')
+    (v : Val S α ι τ') :
+    xFactsNorm R (Γ₁ ++ Γ₂) ⊆ xFactsNorm R (Γ₁ ++ XItem.know M' v :: Γ₂) := by
+  rintro F (⟨X, hXe, hXmem⟩ | ⟨hr, hn⟩)
+  · refine Or.inl ⟨X, hXe, ?_⟩
+    simp only [List.mem_append, List.mem_cons] at hXmem ⊢
+    tauto
+  · refine Or.inr ⟨?_, hn.mono (le_of_eq (xNormVals_insert_know M' v).symm)⟩
+    have hr' : XItem.know F.2.1 F.2.2 ∈ Γ₁ ++ Γ₂ := hr
+    change XItem.know F.2.1 F.2.2 ∈ Γ₁ ++ XItem.know M' v :: Γ₂
+    simp only [List.mem_append, List.mem_cons] at hr' ⊢
+    tauto
+
+end InsertKnowFacts
+
+section InsertKnowVisible
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **An inserted environment rule keeps everything visible that was**, at the same level: it
+moves neither arity and only adds a derivation. -/
+theorem xVisibleAt_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' : Term S α τ')
+    (v : Val S α ι τ') {q : STerm S α} {k : ℕ} (h : XVisibleAt R (Γ₁ ++ Γ₂) q k) :
+    XVisibleAt R (Γ₁ ++ XItem.know M' v :: Γ₂) q k := by
+  obtain ⟨N, hNd, har, hp⟩ := h
+  refine ⟨N, hNd.mono (xFactsNorm_insert_know M' v), ?_, ?_⟩
+  · rw [maxar_congr_of_dedLevel (dedLevel_insert_know M' v)]
+    exact har
+  · rw [maxpar_congr_of_parLevel (parLevel_insert_know M' v)]
+    exact hp
+
+end InsertKnowVisible
+
 section SecrInsert
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
@@ -3658,38 +3793,10 @@ theorem xSecrSet_subset_of_rule_node (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {�
     (hrule : XRule (Γ₁ ++ Γ₂) M w) (hnb : XNormBased R (Γ₁ ++ Γ₂) w)
     (hnode : (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms) (hprec : XPrec (Γ₁ ++ Γ₂) M M') :
     xSecrSet R (Γ₁ ++ XItem.know M' v :: Γ₂) ⊆ xSecrSet R (Γ₁ ++ Γ₂) := by
-  have hone : ∀ jt ∈ [XItem.know (ι := ι) M' v], XItem.par jt = none := by
-    intro jt hjt
-    rw [List.mem_singleton] at hjt
-    subst hjt
-    rfl
-  have hcons : Γ₁ ++ [XItem.know (ι := ι) M' v] ++ Γ₂ = Γ₁ ++ XItem.know M' v :: Γ₂ := by simp
-  have hpar : ∀ q : Sigma α, parLevel (Γ₁ ++ XItem.know M' v :: Γ₂) q
-      = parLevel (Γ₁ ++ Γ₂) q := by
-    intro q
-    rw [← hcons]
-    exact parLevel_insert_block hone Γ₁ Γ₂ q
-  have hdedl : ∀ q : Sigma α, dedLevel (Γ₁ ++ XItem.know M' v :: Γ₂) q
-      = dedLevel (Γ₁ ++ Γ₂) q := by
-    intro q
-    rw [← hcons]
-    exact dedLevel_insert_block (fun jt hjt => ⟨hone jt hjt, by
-      rw [List.mem_singleton] at hjt
-      subst hjt
-      simp [XItem.dedVar]⟩) Γ₁ Γ₂
-  have hnorm : xNormVals (Γ₁ ++ XItem.know (ι := ι) M' v :: Γ₂) = xNormVals (Γ₁ ++ Γ₂) := by
-    ext q
-    simp only [mem_xNormVals, List.mem_append, List.mem_cons, reduceCtorEq, false_or]
-  have hfacts : xFactsNorm R (Γ₁ ++ Γ₂) ⊆ xFactsNorm R (Γ₁ ++ XItem.know M' v :: Γ₂) := by
-    rintro F (⟨X, hXe, hXmem⟩ | ⟨hr, hn⟩)
-    · refine Or.inl ⟨X, hXe, ?_⟩
-      simp only [List.mem_append, List.mem_cons] at hXmem ⊢
-      tauto
-    · refine Or.inr ⟨?_, hn.mono (le_of_eq hnorm.symm)⟩
-      have hr' : XItem.know F.2.1 F.2.2 ∈ Γ₁ ++ Γ₂ := hr
-      change XItem.know F.2.1 F.2.2 ∈ Γ₁ ++ XItem.know M' v :: Γ₂
-      simp only [List.mem_append, List.mem_cons] at hr' ⊢
-      tauto
+  have hpar := parLevel_insert_know (Γ₁ := Γ₁) (Γ₂ := Γ₂) M' v
+  have hdedl := dedLevel_insert_know (Γ₁ := Γ₁) (Γ₂ := Γ₂) M' v
+  have hfacts := xFactsNorm_insert_know (R := R) (Γ₁ := Γ₁) (Γ₂ := Γ₂) M' v
+  have hnorm := xNormVals_insert_know (ι := ι) (Γ₁ := Γ₁) (Γ₂ := Γ₂) M' v
   have hded : ∀ (υ : S.Srt) (X : α υ) (sv : Val S α ι υ), XItem.ded X sv ∈ Γ₁ ++ Γ₂ →
       XItem.ded X sv ∈ Γ₁ ++ XItem.know M' v :: Γ₂ := by
     intro υ X sv hsv
@@ -3739,6 +3846,22 @@ theorem xSecrSet_subset_of_rule_node (i : ι) {Γ₁ Γ₂ : XSystem S α ι} {�
       · intro N hpN hNd
         refine hno₃ N ?_ (hNd.mono hfacts)
         exact xPrec_congr_of_levels hpar hdedl hpN
+
+/-- **So such a rule does not raise the third component either.** This is the other half of
+`lem:term_princ`'s `Context` step "d'où `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`" (procedure.tex:7108):
+the secrets do not grow, by `xSecrSet_subset_of_rule_node`, and the levels do not rise, because the
+inserted rule only *adds* a way to build things. -/
+theorem xLevelSum_le_of_rule_node [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ : XSystem S α ι}
+    {τ' : S.Srt} {M' : Term S α τ'} {v : Val S α ι τ'} {τ : S.Srt} {M : Term S α τ}
+    {w : Val S α ι τ} (hrule : XRule (Γ₁ ++ Γ₂) M w) (hnb : XNormBased R (Γ₁ ++ Γ₂) w)
+    (hnode : (⟨τ', v i⟩ : STerm S α) ∈ (w i).subterms) (hprec : XPrec (Γ₁ ++ Γ₂) M M') :
+    xLevelSum R (Γ₁ ++ XItem.know M' v :: Γ₂) ≤ xLevelSum R (Γ₁ ++ Γ₂) := by
+  refine xLevelSum_le (μ := Term.idSubst) hR (fun q hq => ⟨q,
+    xSecrSet_subset_of_rule_node i hrule hnb hnode hprec hq, by simp⟩) fun q _ => ?_
+  refine le_trans (le_of_eq ?_) (xLevel_le_of_visible_mono (μ := Term.idSubst)
+    (le_of_eq (nPars_insert_know M' v)) fun k hk => ?_)
+  · rfl
+  · simpa using xVisibleAt_insert_know M' v hk
 
 end SecrInsert
 
