@@ -689,23 +689,28 @@ can be stated in the thesis' own terms:
     closes the `Narrowing` case outright.
   * `c` — **done**: invariant under the three pre-resolution rules, `Discard` and `Relate`, and
     `Constrain` drops it (`cCount_constrain`). With `narr` that closes the `Constrain` case.
-  * `ℓ` — **done.** `lem:comp_ell` is proved from "the secrets of
-    `Σ'` are among the substituted secrets of `Σ`" and "what was visible at `k` is still visible at
-    `k`"; the first is **`lem:secrets`**, now proved (`xSecrSet_subset_image_subst`, and
-    `xSecrSet_subset_image_substFo` for the first-order case the pre-resolution rules need), and
-    the second is §4.3's `lem:inv_deduc_local`. The two are
-    composed in `xLevelSum_le_substFo_of_xNarr_eq`, which is the chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" at
-    `Σ' = Σμ` with everything discharged but the **visibility replay** of `lem:inv_deduc_local`:
-    the recipes and the levels do not move under `xSubstFo`, the derivations replay
-    (`xDed_substFo_of_xFactsNorm`), and hypothesis (4) comes from `lem:subst_phiN`'s second half as
-    it does for `nmatch`. For a `σ'` that also moves **recipes** — `Coalesce` and `Imitate` — the
-    general form applies with the order's transport taken as a hypothesis, which is exactly the
-    thesis' "`σ'` est bien formée" written out; finding 92 records why it has to be written out
-    here and is free for `Project`.
-  * `nmatch` — **done at a substituted system** (`xNmatch_le_substFo_of_xNarr_eq`): the bound
+  * `ℓ` — **done, and discharged at `Coalesce` and `Imitate`.** `lem:comp_ell` is proved from "the
+    secrets of `Σ'` are among the substituted secrets of `Σ`" and "what was visible at `k` is still
+    visible at `k`"; the first is **`lem:secrets`**, now proved
+    (`xSecrSet_subset_image_subst`), the second is §4.3's `lem:inv_deduc_local`
+    (`xVisibleAt_subst`, `xVisibleAt_substFo`). They compose as `xLevelSum_le_of_record` — the
+    chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" for a step that applies a record — whose hypotheses are a rule's
+    own `XLevelsOk`/`XRecordOk` (§4.3 has all three), its replay, and hypothesis (4). All of them
+    are supplied for **`Coalesce`** (`xLevelSum_le_coalesce`) and **`Imitate`**
+    (`xLevelSum_le_imitate`), which is `lem:term_preres`' one non-obvious conclusion for those two
+    rules; the replay is `lem:inv_deduc_local`(1) for `Φ^𝒩`, now in the development as
+    `xDedNorm_subst_of_items`/`xDedNorm_resolve` with instances `xDedNorm_coalesce` and
+    `xDedNorm_imitate`. For `Σ' = Σμ` the same bound is
+    `xLevelSum_le_substFo_of_narr`, with hypothesis (4) from `lem:subst_phiN`'s second half.
+    **`Project` is what is left**: it applies a record *and* a unifier, so it needs its own replay
+    (the frame recipe deriving what the resolved constraint asked for) and the inversion of its
+    rules through `xSubstFo ∘ xSubstSo` and the records block.
+  * `nmatch` — **done, and discharged at `Coalesce` and `Imitate`** (`xNmatch_le_coalesce`,
+    `xNmatch_le_imitate`) and at a substituted system (`xNmatch_le_substFo_of_xNarr_eq`): the bound
     (`xNmatch_le_of_rules`) reads the pairs through "every rule of `Φ'^𝒩'` is a substituted rule of
-    `Φ^𝒩`", and that inclusion is now discharged for `Σ' = Σμ` from `lem:subst_phiN`'s second half
-    (`exists_xRule_of_substFo_of_xNarr_eq`) — the rules themselves by inverting the map, the
+    `Φ^𝒩`" — and the pairs' *recipe* is existential, so a rule that moves recipes costs nothing
+    here. For `Σ' = Σμ` the inclusion comes from `lem:subst_phiN`'s second half
+    (`exists_xRule_of_substFo_of_xNarr_eq`): the rules themselves by inverting the map, the
     *normality* side by `mem_xStNorm_of_subst_of_xNarr_eq` once `narr` is known not to have moved,
     which is the hypothesis the thesis puts it under too. The same discharge serves `ℓ`, whose
     hypothesis (4) asks the same thing.
