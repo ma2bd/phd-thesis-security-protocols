@@ -189,6 +189,11 @@ theorem isubst_diag_app (θ : Subst S α α) {τ : S.Srt} (f : S.Op) (hf : S.res
   rw [Val.isubst, Term.subst_app]
   rfl
 
+/-- **A renamed system built by mapping a list**, which is how both `Context` rules build the
+block they insert. -/
+theorem xRen_map {β : Type} (ρ : Ren S α) (f : β → XItem S α ι) (bs : List β) :
+    xRen ρ (bs.map f) = bs.map fun b => XItem.ren ρ (f b) := List.map_map ..
+
 /-- A renamed value, read at an index. -/
 theorem Val.isubst_diag_apply (θ : Subst S α α) {τ : S.Srt} (t : Val S α ι τ) (i : ι) :
     Val.isubst (diag θ) t i = (t i).subst θ := rfl
@@ -1364,6 +1369,297 @@ theorem mem_subterms_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
       exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, ih i hi⟩)
 
 end Repl
+
+/-! ## Renaming a decomposition
+
+The two `Context` rules cut a rewrite rule by a decomposition (Definition 4.5), whose context is a
+term **over holes that hold the terms they stand for**. So a renaming acts on it twice over: on the
+holes, which are terms, and through them on the context. `holeRen` is that induced renaming, and
+`Decomp.ren` carries a decomposition of `l` to one of `lρ` — Definition 4.5's nine clauses, each
+from the clause it renames. Two of them need the renaming to be *invertible* rather than merely
+sort-preserving: `nodup`, because the holes must stay distinct, and `zsVar`, whose "`z_j` is a
+variable of none of the `lᵢ`" is a negative statement.
+-/
+
+section Decomps
+
+variable {ρ σ : Ren S α}
+
+/-- **The renaming a renaming induces on the holes.** A hole holds a term, so it renames with
+it. -/
+def holeRen (ρ : Ren S α) : Ren S (Hole S α) := fun _ m => m.subst ρ.toSubst
+
+theorem renInv_holeRen (hinv : RenInv ρ σ) : RenInv (holeRen ρ) (holeRen σ) :=
+  ⟨fun _ m => Term.subst_ren_ren hinv.left m, fun _ m => Term.subst_ren_ren hinv.right m⟩
+
+/-- **A hole of a renamed context is a renamed hole**, and conversely. -/
+theorem holeIn_subst_ren_iff {β : S.Srt → Type} (ν : Ren S β) {q : Sigma β} :
+    ∀ {τ : S.Srt} (D : Term S β τ),
+      HoleIn q (D.subst ν.toSubst) ↔ ∃ q₀ : Sigma β, HoleIn q₀ D ∧ q = ⟨q₀.1, ν q₀.1 q₀.2⟩ := by
+  intro τ D
+  induction D with
+  | var x =>
+    rw [Term.subst_var, Ren.toSubst_apply, holeIn_var]
+    exact ⟨fun hc => ⟨⟨_, x⟩, rfl, hc⟩, fun ⟨q₀, hq₀, hqe⟩ => by rw [hqe, hq₀]⟩
+  | app f hf Ds ih =>
+    rw [Term.subst_app, holeIn_app]
+    constructor
+    · rintro ⟨i, hi⟩
+      obtain ⟨q₀, hq₀, hqe⟩ := (ih i).mp hi
+      exact ⟨q₀, (holeIn_app f hf Ds).mpr ⟨i, hq₀⟩, hqe⟩
+    · rintro ⟨q₀, hq₀, hqe⟩
+      obtain ⟨i, hi⟩ := (holeIn_app f hf Ds).mp hq₀
+      exact ⟨i, (ih i).mpr ⟨q₀, hi, hqe⟩⟩
+
+section HoleVars
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A hole that holds a variable of a term still holds one of the renamed term.** -/
+theorem holeVarIn_ren (ρ : Ren S α) {q : Sigma (Hole S α)} {υ : S.Srt} {t : Term S α υ}
+    (hv : HoleVarIn q t) :
+    HoleVarIn (⟨q.1, holeRen ρ q.1 q.2⟩ : Sigma (Hole S α)) (t.subst ρ.toSubst) := by
+  obtain ⟨y, hy, hmem⟩ := hv
+  refine ⟨ρ q.1 y, ?_, ?_⟩
+  · change (q.2).subst ρ.toSubst = Term.var (ρ q.1 y)
+    rw [hy, Term.subst_var, Ren.toSubst_apply]
+  · rw [Term.varFinset_ren']
+    exact Finset.mem_image_of_mem _ hmem
+
+/-- **And conversely** — the direction `zsVar` needs, where invertibility is used. -/
+theorem holeVarIn_of_ren (hinv : RenInv ρ σ) {q : Sigma (Hole S α)} {υ : S.Srt}
+    {t : Term S α υ}
+    (hv : HoleVarIn (⟨q.1, holeRen ρ q.1 q.2⟩ : Sigma (Hole S α)) (t.subst ρ.toSubst)) :
+    HoleVarIn q t := by
+  obtain ⟨y', hy', hmem⟩ := hv
+  rw [Term.varFinset_ren', Finset.mem_image] at hmem
+  obtain ⟨⟨p₁, p₂⟩, hp, hpe⟩ := hmem
+  simp only [Sigma.mk.injEq] at hpe
+  obtain ⟨rfl, hh⟩ := hpe
+  obtain rfl : ρ q.1 p₂ = y' := eq_of_heq hh
+  have hb := Term.subst_ren_ren hinv.left (q.2)
+  rw [show (q.2).subst ρ.toSubst = Term.var (ρ q.1 p₂) from hy', Term.subst_var,
+    Ren.toSubst_apply, hinv.left] at hb
+  exact ⟨p₂, hb.symm, hp⟩
+
+end HoleVars
+
+section Decomp
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **Definition 4.5 renames.** -/
+def Decomp.ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) : Decomp (l.subst ρ.toSubst) where
+  ctx := d.ctx.subst (holeRen ρ).toSubst
+  pubCtx := pubTerm_ren _ d.pubCtx
+  inst := by
+    have h1 : (d.ctx.subst (holeRen ρ).toSubst).subst (fun _ m => m)
+        = (d.ctx.subst (fun _ m => m)).subst ρ.toSubst := by
+      rw [Term.subst_subst, Term.subst_subst]
+      rfl
+    rw [h1, d.inst]
+  ls := d.ls.map fun q => ⟨q.1, holeRen ρ q.1 q.2⟩
+  ys := d.ys.map fun q => ⟨q.1, holeRen ρ q.1 q.2⟩
+  zs := d.zs.map fun q => ⟨q.1, holeRen ρ q.1 q.2⟩
+  mem_pars := fun q => by
+    rw [holeIn_subst_ren_iff, ← List.map_append, ← List.map_append]
+    constructor
+    · rintro ⟨q₀, hq₀, rfl⟩
+      exact List.mem_map_of_mem ((d.mem_pars q₀).mp hq₀)
+    · intro hq
+      obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+      exact ⟨q₀, (d.mem_pars q₀).mpr hq₀, rfl⟩
+  nodup := by
+    rw [← List.map_append, ← List.map_append]
+    exact d.nodup.map (Ren.sigma_injective (renInv_holeRen hinv).injective)
+  lsApp := by
+    intro q hq y
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    exact Term.subst_ne_var_of_ne_var (d.lsApp q₀ hq₀) y
+  ysVar := by
+    intro q hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    obtain ⟨p₀, hp₀, hvar⟩ := d.ysVar q₀ hq₀
+    exact ⟨_, List.mem_map_of_mem hp₀, holeVarIn_ren ρ hvar⟩
+  zsVar := by
+    intro q hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    obtain ⟨⟨y, hy⟩, hno⟩ := d.zsVar q₀ hq₀
+    refine ⟨⟨ρ q₀.1 y, ?_⟩, ?_⟩
+    · change (q₀.2).subst ρ.toSubst = Term.var (ρ q₀.1 y)
+      rw [hy, Term.subst_var, Ren.toSubst_apply]
+    · intro p hp hc
+      obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+      exact hno p₀ hp₀ (holeVarIn_of_ren hinv hc)
+
+/-- **And a proper decomposition stays proper**: the context is still not a bare hole. -/
+theorem Decomp.proper_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    (hd : d.Proper) : (d.ren hinv).Proper :=
+  fun m => Term.subst_ne_var_of_ne_var hd m
+
+@[simp] theorem Decomp.ren_ctx (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) : (d.ren hinv).ctx = d.ctx.subst (holeRen ρ).toSubst := rfl
+
+@[simp] theorem Decomp.ren_ls (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) :
+    (d.ren hinv).ls = d.ls.map fun q => (⟨q.1, holeRen ρ q.1 q.2⟩ : Sigma (Hole S α)) := rfl
+
+@[simp] theorem Decomp.ren_ys (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) :
+    (d.ren hinv).ys = d.ys.map fun q => (⟨q.1, holeRen ρ q.1 q.2⟩ : Sigma (Hole S α)) := rfl
+
+@[simp] theorem Decomp.ren_zs (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) :
+    (d.ren hinv).zs = d.zs.map fun q => (⟨q.1, holeRen ρ q.1 q.2⟩ : Sigma (Hole S α)) := rfl
+
+theorem Decomp.ren_pars (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
+    (d.ren hinv).pars = d.pars.map fun q => (⟨q.1, holeRen ρ q.1 q.2⟩ : Sigma (Hole S α)) := by
+  have hl : (d.ren hinv).pars = (d.ren hinv).ls ++ (d.ren hinv).ys ++ (d.ren hinv).zs := rfl
+  have hr : d.pars = d.ls ++ d.ys ++ d.zs := rfl
+  rw [hl, hr, Decomp.ren_ls, Decomp.ren_ys, Decomp.ren_zs, List.map_append, List.map_append]
+
+/-- **A hole of the renamed decomposition is a renamed hole.** -/
+theorem Decomp.exists_mem_pars_of_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {q : Sigma (Hole S α)} (hq : q ∈ (d.ren hinv).pars) :
+    ∃ q₀ ∈ d.pars, q = ⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩ := by
+  rw [Decomp.ren_pars] at hq
+  obtain ⟨q₀, hq₀, hqe⟩ := List.mem_map.mp hq
+  exact ⟨q₀, hq₀, hqe.symm⟩
+
+end Decomp
+
+end Decomps
+
+/-! ### What a `Context` rule inserts, renamed
+
+Both `Context` rules read the frame through a recipe assignment `rcp` indexed by the holes, and
+invent one fresh variable `Y_q` per hole of `d.ys ++ d.zs`. Under a renaming the holes move, so both
+have to be re-indexed through the *inverse* renaming on the holes — `rcpRen` and `ysRen`, the
+hole-indexed `rcRen`.
+-/
+
+section BlockRen
+
+variable {ρ σ : Ren S α}
+
+/-- The recipes, re-indexed through the renamed holes. -/
+def rcpRen (ρ σ : Ren S α) (rcp : Subst S (Hole S α) α) : Subst S (Hole S α) α :=
+  fun τ m => (rcp τ (m.subst σ.toSubst)).subst ρ.toSubst
+
+/-- The fresh variables, re-indexed through the renamed holes. -/
+def ysRen (ρ σ : Ren S α) (Ys : (q : Sigma (Hole S α)) → α q.1) :
+    (q : Sigma (Hole S α)) → α q.1 :=
+  fun q => ρ q.1 (Ys ⟨q.1, (q.2).subst σ.toSubst⟩)
+
+theorem rcpRen_ren (hinv : RenInv ρ σ) (rcp : Subst S (Hole S α) α) {τ : S.Srt}
+    (m : Hole S α τ) : rcpRen ρ σ rcp τ (holeRen ρ τ m) = (rcp τ m).subst ρ.toSubst := by
+  change (rcp τ ((m.subst ρ.toSubst).subst σ.toSubst)).subst ρ.toSubst = _
+  rw [Term.subst_ren_ren hinv.left]
+
+theorem ysRen_ren (hinv : RenInv ρ σ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (q : Sigma (Hole S α)) :
+    ysRen ρ σ Ys ⟨q.1, holeRen ρ q.1 q.2⟩ = ρ q.1 (Ys q) := by
+  change ρ q.1 (Ys ⟨q.1, ((q.2).subst ρ.toSubst).subst σ.toSubst⟩) = _
+  rw [Term.subst_ren_ren hinv.left]
+
+/-- **Reading a renamed context under the re-indexed recipes is reading it and then renaming** —
+the commutation both `Context` rules' recipes need. -/
+theorem subst_rcpRen (hinv : RenInv ρ σ) (rcp : Subst S (Hole S α) α) {τ : S.Srt}
+    (D : Term S (Hole S α) τ) :
+    (D.subst (holeRen ρ).toSubst).subst (rcpRen ρ σ rcp) = (D.subst rcp).subst ρ.toSubst := by
+  rw [Term.subst_subst, Term.subst_subst]
+  refine congrArg (fun θ : Subst S (Hole S α) α => D.subst θ) ?_
+  funext υ m
+  change rcpRen ρ σ rcp υ (holeRen ρ υ m) = (rcp υ m).subst ρ.toSubst
+  exact rcpRen_ren hinv rcp m
+
+end BlockRen
+
+section BlockDec
+
+variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α}
+
+/-- **The constraints the rule invents rename.** -/
+theorem Decomp.constraints_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1) :
+    xRen ρ (d.constraints (ι := ι) Ys) = (d.ren hinv).constraints (ysRen ρ σ Ys) := by
+  have hl : xRen ρ (d.constraints (ι := ι) Ys)
+      = d.ys.map fun q => XItem.ren ρ (XItem.ded (Ys q) (fun _ : ι => q.2)) := xRen_map ρ _ _
+  have hr : (d.ren hinv).constraints (ι := ι) (ysRen ρ σ Ys)
+      = d.ys.map fun q => XItem.ded (ysRen ρ σ Ys ⟨q.1, holeRen ρ q.1 q.2⟩)
+          (fun _ : ι => holeRen ρ q.1 q.2) := List.map_map ..
+  rw [hl, hr]
+  exact List.map_congr_left fun q _ => by rw [ysRen_ren hinv]; rfl
+
+/-- **And so do its normalisation conditions.** -/
+theorem Decomp.norms_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
+    xRen ρ (d.norms (ι := ι)) = (d.ren hinv).norms := by
+  have hl : xRen ρ (d.norms (ι := ι))
+      = d.ls.map fun q => XItem.ren ρ (XItem.norm (fun _ : ι => q.2)) := xRen_map ρ _ _
+  have hr : (d.ren hinv).norms (ι := ι)
+      = d.ls.map fun q => XItem.norm (fun _ : ι => holeRen ρ q.1 q.2) := List.map_map ..
+  rw [hl, hr]
+  rfl
+
+/-- **And the variables the equation binds.** -/
+theorem Decomp.binders_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) :
+    (d.binders Ys).map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+      = (d.ren hinv).binders (ysRen ρ σ Ys) := by
+  have hl : (d.binders Ys).map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+      = d.zs.map fun q => (⟨q.1, ρ q.1 (Ys q)⟩ : Sigma α) := List.map_map ..
+  have hr : (d.ren hinv).binders (ysRen ρ σ Ys)
+      = d.zs.map fun q => (⟨q.1, ysRen ρ σ Ys ⟨q.1, holeRen ρ q.1 q.2⟩⟩ : Sigma α) :=
+    List.map_map ..
+  rw [hl, hr]
+  exact List.map_congr_left fun q _ => by rw [ysRen_ren hinv]
+
+/-- **So the block `Context-1` inserts renames.** -/
+theorem Decomp.block₁_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+    (r : Term S α τ₀) :
+    xRen ρ (d.block₁ (ι := ι) Ys rcp rcp' r)
+      = (d.ren hinv).block₁ (ysRen ρ σ Ys) (rcpRen ρ σ rcp) (rcpRen ρ σ rcp')
+          (r.subst ρ.toSubst) := by
+  have hl : d.block₁ (ι := ι) Ys rcp rcp' r
+      = d.constraints Ys ++ d.norms ++
+        [XItem.know (d.ctx.subst rcp') (fun _ : ι => r),
+          XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] := rfl
+  have hr : (d.ren hinv).block₁ (ι := ι) (ysRen ρ σ Ys) (rcpRen ρ σ rcp) (rcpRen ρ σ rcp')
+        (r.subst ρ.toSubst)
+      = (d.ren hinv).constraints (ysRen ρ σ Ys) ++ (d.ren hinv).norms ++
+        [XItem.know ((d.ren hinv).ctx.subst (rcpRen ρ σ rcp'))
+            (fun _ : ι => r.subst ρ.toSubst),
+          XItem.eqn ((d.ren hinv).binders (ysRen ρ σ Ys))
+            ((d.ren hinv).ctx.subst (rcpRen ρ σ rcp))
+            ((d.ren hinv).ctx.subst (rcpRen ρ σ rcp'))] := rfl
+  rw [hl, hr, xRen_append, xRen_append, xRen_cons, xRen_cons, xRen_nil,
+    d.constraints_ren hinv Ys, d.norms_ren hinv, ← d.binders_ren hinv Ys]
+  simp only [XItem.ren, Decomp.ren_ctx, subst_rcpRen hinv]
+  rfl
+
+/-- **And so does `Context-2`'s.** -/
+theorem Decomp.block₂_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) :
+    xRen ρ (d.block₂ (ι := ι) Ys rcp ctx')
+      = (d.ren hinv).block₂ (ysRen ρ σ Ys) (rcpRen ρ σ rcp)
+          (ctx'.subst (holeRen ρ).toSubst) := by
+  have hl : d.block₂ (ι := ι) Ys rcp ctx'
+      = d.constraints Ys ++ d.norms ++
+        [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)] := rfl
+  have hr : (d.ren hinv).block₂ (ι := ι) (ysRen ρ σ Ys) (rcpRen ρ σ rcp)
+        (ctx'.subst (holeRen ρ).toSubst)
+      = (d.ren hinv).constraints (ysRen ρ σ Ys) ++ (d.ren hinv).norms ++
+        [XItem.eqn ((d.ren hinv).binders (ysRen ρ σ Ys))
+            ((d.ren hinv).ctx.subst (rcpRen ρ σ rcp))
+            ((ctx'.subst (holeRen ρ).toSubst).subst (rcpRen ρ σ rcp))] := rfl
+  rw [hl, hr, xRen_append, xRen_append, xRen_cons, xRen_nil,
+    d.constraints_ren hinv Ys, d.norms_ren hinv, ← d.binders_ren hinv Ys]
+  simp only [XItem.ren, Decomp.ren_ctx, subst_rcpRen hinv]
+
+end BlockDec
 
 /-! ## The rules replay under a renaming
 
