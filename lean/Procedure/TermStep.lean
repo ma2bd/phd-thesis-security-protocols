@@ -253,14 +253,18 @@ variable [DecidableEq (Sigma α)] {R : Rules S α}
 conditions of `𝒩` survive the substitution into `𝒩₁`, and whatever `μ` moves it moves into
 `st(𝒩₁)`. -/
 theorem xNarrSet_substFo_subset {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
-    (hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i)
+    (hst : ∀ q ∈ xSt Δ i,
+      q ∈ xSt (xSubstFo μ Γ) i ∨ q ∈ xStNorm Δ i ∨ ClosedRed R q)
     (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
     (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm Δ i) :
     xNarrSet R Δ i ⊆ (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i := by
   intro q hq
   obtain ⟨hqst, hqN, hqcr⟩ := hq
-  rcases mem_xSt_substFo (hst hqst) with ⟨p, hp, rfl⟩ | ⟨x, hx, hc⟩
+  rcases hst q hqst with hqst' | hc | hc
+  on_goal 2 => exact absurd hc hqN
+  on_goal 2 => exact absurd hc hqcr
+  rcases mem_xSt_substFo hqst' with ⟨p, hp, rfl⟩ | ⟨x, hx, hc⟩
   · refine ⟨p, ⟨hp, fun hcc => hqN (hNμ p hcc), fun hcc => hqcr ?_⟩, rfl⟩
     refine ⟨?_, ?_⟩
     · rw [Term.subst_eq_self_of_closed hcc.1]
@@ -285,14 +289,18 @@ normal as they go, but **not** of `Project`, which adds no normality condition a
 is `XMguClosed`: a subterm of an image is a substituted term of the system, so it is already in the
 image of the terms the component is read over. -/
 theorem xNarrSet_substFo_subset_of_mgu {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
-    (hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i)
+    (hst : ∀ q ∈ xSt Δ i,
+      q ∈ xSt (xSubstFo μ Γ) i ∨ q ∈ xStNorm Δ i ∨ ClosedRed R q)
     (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
     (hcl : XMguClosed Γ i μ) :
     xNarrSet R Δ i ⊆
       (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i := by
   intro q hq
   obtain ⟨hqst, hqN, hqcr⟩ := hq
-  obtain ⟨p, hp, rfl⟩ := xSt_substFo_subset_image hcl (hst hqst)
+  rcases hst q hqst with hqst' | hc | hc
+  on_goal 2 => exact absurd hc hqN
+  on_goal 2 => exact absurd hc hqcr
+  obtain ⟨p, hp, rfl⟩ := xSt_substFo_subset_image hcl hqst'
   refine ⟨p, ⟨hp, fun hcc => hqN (hNμ p hcc), fun hcc => hqcr ?_⟩, rfl⟩
   have hfix : p.2.subst μ = p.2 := Term.subst_eq_self_of_closed hcc.1 μ
   refine ⟨?_, ?_⟩
@@ -306,7 +314,8 @@ theorem xNarrSet_substFo_subset_of_mgu {μ : Subst S α α} {Γ Δ : XSystem S �
 /-- **So the first component does not rise**, which is how `Narrowing` and `Constrain` enter
 `lem:term_princ`. -/
 theorem xNarr_le_of_substFo [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
-    (hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i)
+    (hst : ∀ q ∈ xSt Δ i,
+      q ∈ xSt (xSubstFo μ Γ) i ∨ q ∈ xStNorm Δ i ∨ ClosedRed R q)
     (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
     (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm Δ i) :
@@ -314,6 +323,28 @@ theorem xNarr_le_of_substFo [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S 
   le_trans (Set.ncard_le_ncard (xNarrSet_substFo_subset hst hNμ hsupp)
       ((xNarrSet_finite Γ i).image _))
     (Set.ncard_image_le (xNarrSet_finite Γ i))
+
+/-- **A rule that inserts a block does not raise the first component either**, as soon as every
+term the block carries is one the step has just marked normal or one that is closed and reduced.
+That is the shape the two `Context` rules come in: the `lᵢ` of the decomposition **are** the new
+normality conditions, the `yᵢ` are variables of them — so their images under the unifier are
+subterms of theirs — and `r` is a strict subterm of one of them or closed and reduced, which is
+`R`'s subterm property. -/
+theorem xNarr_le_of_block [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
+    (hflat : ∀ q ∈ Δ.flatMap XItem.measVals,
+      q ∈ (xSubstFo μ Γ).flatMap XItem.measVals ∨
+        ∀ w ∈ (q.2 i).subterms, w ∈ xStNorm Δ i ∨ ClosedRed R w)
+    (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm Δ i) :
+    xNarr R Δ i ≤ xNarr R Γ i := by
+  refine le_trans (Set.ncard_le_ncard (xNarrSet_substFo_subset ?_ hNμ hsupp)
+      ((xNarrSet_finite Γ i).image _)) (Set.ncard_image_le (xNarrSet_finite Γ i))
+  intro q hq
+  obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+  rcases hflat w hw with hc | hc
+  · exact Or.inl (Set.mem_biUnion hc hqw)
+  · exact Or.inr (hc q hqw)
 
 end SubstNarr
 
@@ -464,10 +495,13 @@ theorem xTermPre_of_substFo [Finite ι] {i : ι} {Γ Δ : XSystem S α ι} {μ :
     (hc : cCount Δ = cCount Γ) : XTermPre R i Γ Δ := by
   have hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i :=
     xSt_mono_of_mem fun q hq => mem_xSt_of_mem_flatMap (hflat q hq) i
+  have hst' : ∀ q ∈ xSt Δ i,
+      q ∈ xSt (xSubstFo μ Γ) i ∨ q ∈ xStNorm Δ i ∨ ClosedRed R q :=
+    fun q hq => Or.inl (hst hq)
   have hnres : xNresSet Δ ⊆ xNresSet (xSubstFo μ Γ) :=
     xNresSet_mono_of_mem fun q hq => vars_subset_xNresSet_of_mem_flatMap (hflat q hq)
   refine ⟨le_trans (Set.ncard_le_ncard hst (xSt_finite _ i)) (ncard_xSt_substFo_le hcl),
-    le_trans (Set.ncard_le_ncard (xNarrSet_substFo_subset_of_mgu hst hNμ hcl)
+    le_trans (Set.ncard_le_ncard (xNarrSet_substFo_subset_of_mgu hst' hNμ hcl)
         ((xNarrSet_finite Γ i).image _))
       (Set.ncard_image_le (xNarrSet_finite Γ i)),
     hc, xNres_le_of_subset (hnres.trans fun p hp => ?_)⟩
@@ -770,6 +804,57 @@ theorem cCount_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
     simp [XItem.isEq]
   simp only [cCount_append, cCount_xRecordsFo, cCount_xSubstFo, hnorm, heq]
   omega
+
+/-- **And it does not raise the first component**, which with the drop above is all
+`lem:term_princ`'s `Constrain` case needs of `𝔪_t`: the measure is lexicographic, so a step that
+leaves the first component alone and drops the second drops the measure. -/
+theorem xNarr_le_of_constrain [Finite ι] [DecidableEq (Sigma α)] {R : Rules S α}
+    {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α}
+    {xs : List (Sigma α)} {i : ι}
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i) :
+    xNarr R (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i
+      ≤ xNarr R (Γ₁ ++ XItem.eq u v :: Γ₂) i := by
+  set Γ : XSystem S α ι := Γ₁ ++ XItem.eq u v :: Γ₂ with hΓ
+  set L : XSystem S α ι := Γ₁ ++ Γ₂ ++ [XItem.norm u] with hL
+  have hitem : ∀ it ∈ L, it ∈ Γ ∨ XItem.measVals it = ([] : List (XVal S α ι)) := by
+    intro it hit
+    rw [hL] at hit
+    simp only [List.mem_append, List.mem_cons] at hit
+    rcases hit with (hc | hc) | rfl | hc
+    · exact Or.inl (by rw [hΓ]; exact List.mem_append_left _ hc)
+    · exact Or.inl (by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hc))
+    · exact Or.inr rfl
+    · exact absurd hc (by simp)
+  refine xNarr_le_of_block (fun q hq => Or.inl ?_) (fun p hp => ?_) hsupp
+  · rw [List.flatMap_append] at hq
+    rcases List.mem_append.mp hq with hc | hc
+    · rw [flatMap_measVals_xSubstFo] at hc
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hc
+      rw [flatMap_measVals_xSubstFo]
+      exact List.mem_map_of_mem (flatMap_measVals_mono_of_items hitem w hw)
+    · obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hc
+      rw [measVals_xRecordsFo xs μ it hit] at hqit
+      exact absurd hqit (by simp)
+  · obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp
+    have hw' : XItem.norm w.2 ∈ Γ₁ ∨ XItem.norm w.2 ∈ Γ₂ := by
+      have hwΓ : XItem.norm w.2 ∈ Γ := mem_xNormVals.mp hw
+      rw [hΓ] at hwΓ
+      rcases List.mem_append.mp hwΓ with hc | hc
+      · exact Or.inl hc
+      · rcases List.mem_cons.mp hc with hc' | hc'
+        · exact absurd hc' (by simp)
+        · exact Or.inr hc'
+    have hmem : (⟨w.1, Val.isubst (diag μ) w.2⟩ : XVal S α ι) ∈
+        xNormVals (xSubstFo μ L ++ xRecordsFo xs μ) := by
+      refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.norm w.2, ?_, rfl⟩)
+      rw [hL]
+      refine List.mem_append_left _ ?_
+      rcases hw' with hc | hc
+      · exact List.mem_append_left _ hc
+      · exact List.mem_append_right _ hc
+    exact Set.mem_biUnion hmem (mem_subterms_subst_of_mem μ hpw)
 
 end Constrain
 
