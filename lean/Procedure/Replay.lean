@@ -103,23 +103,38 @@ theorem exists_split_of_dropNorm : ∀ (L₁ : XSystem S α ι) (Γ L₂ : XSyst
     · rw [xDropNorm_append, xDropNorm_eq_nil_of_all_norm hA₀, List.nil_append,
         xDropNorm_cons_not_norm hit, hA₁]
 
-theorem XSubN.split {Γ Γ' A' B' : XSystem S α ι} (h : XSubN Γ Γ') (heq : Γ' = A' ++ B') :
-    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropNorm A = xDropNorm A' ∧
-      xDropNorm B = xDropNorm B' := by
-  refine exists_split_of_dropNorm _ _ _ ?_
-  rw [h.1, heq, xDropNorm_append]
-
-theorem XSubN.split_cons {Γ Γ' A' B' : XSystem S α ι} {it : XItem S α ι} (h : XSubN Γ Γ')
-    (hit : XItem.isNorm it = false) (heq : Γ' = A' ++ it :: B') :
+theorem exists_split_cons_of_dropNorm {Γ A' B' : XSystem S α ι} {it : XItem S α ι}
+    (h : xDropNorm Γ = xDropNorm (A' ++ it :: B')) (hit : XItem.isNorm it = false) :
     ∃ A B : XSystem S α ι, Γ = A ++ it :: B ∧ xDropNorm A = xDropNorm A' ∧
       xDropNorm B = xDropNorm B' := by
-  have hd : xDropNorm Γ = xDropNorm A' ++ it :: xDropNorm B' := by
-    rw [h.1, heq, xDropNorm_append, xDropNorm_cons_not_norm hit]
-  obtain ⟨A, B₀, hdec, hA, hB₀⟩ := exists_split_of_dropNorm _ _ _ hd
+  rw [xDropNorm_append, xDropNorm_cons_not_norm hit] at h
+  obtain ⟨A, B₀, hdec, hA, hB₀⟩ := exists_split_of_dropNorm _ _ _ h
   obtain ⟨A₂, B, hdec₂, hA₂, hB⟩ := exists_dropNorm_cons B₀ it (xDropNorm B') hB₀
   refine ⟨A ++ A₂, B, ?_, ?_, hB⟩
   · rw [hdec, hdec₂, List.append_assoc]
   · rw [xDropNorm_append, xDropNorm_eq_nil_of_all_norm hA₂, List.append_nil, hA]
+
+theorem exists_split_append_of_dropNorm {Γ A' B' : XSystem S α ι}
+    (h : xDropNorm Γ = xDropNorm (A' ++ B')) :
+    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropNorm A = xDropNorm A' ∧
+      xDropNorm B = xDropNorm B' := by
+  rw [xDropNorm_append] at h
+  exact exists_split_of_dropNorm _ _ _ h
+
+/-- **A normality condition sits in a list of the shape the rules build only in its two ends.** -/
+theorem norm_mem_append_cons_iff {it₀ : XItem S α ι} (h : XItem.isNorm it₀ = false)
+    {A B : XSystem S α ι} {jt : XItem S α ι} (hn : XItem.isNorm jt = true) :
+    jt ∈ A ++ it₀ :: B ↔ jt ∈ A ∨ jt ∈ B := by
+  rw [List.mem_append, List.mem_cons]
+  constructor
+  · rintro (hc | rfl | hc)
+    · exact Or.inl hc
+    · rw [h] at hn
+      exact absurd hn (by simp)
+    · exact Or.inr hc
+  · rintro (hc | hc)
+    · exact Or.inl hc
+    · exact Or.inr (Or.inr hc)
 
 /-! ### The readings that do not see a normality condition -/
 
@@ -346,6 +361,213 @@ theorem mem_split_of_norm {Γ Γ' A B A' B' : XSystem S α ι} {it₀ : XItem S 
     · exact absurd hn (by simp [hit₀])
     · exact Or.inr hc'
 
+/-- **The output of a rule, built by mapping a substitution over a list and appending a block the
+two systems share.** -/
+theorem XSubN.of_map_append {f : XItem S α ι → XItem S α ι}
+    (hf : ∀ it : XItem S α ι, XItem.isNorm (f it) = XItem.isNorm it)
+    {L L' E : XSystem S α ι} (hd : xDropNorm L = xDropNorm L')
+    (hn : ∀ jt ∈ L, XItem.isNorm jt = true → jt ∈ L') :
+    XSubN (L.map f ++ E) (L'.map f ++ E) := by
+  refine ⟨by rw [xDropNorm_append, xDropNorm_append, xDropNorm_map hf, xDropNorm_map hf, hd],
+    fun it hit hnit => ?_⟩
+  rcases List.mem_append.mp hit with hc | hc
+  · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
+    rw [hf jt] at hnit
+    exact List.mem_append_left _ (List.mem_map_of_mem (hn jt hjt hnit))
+  · exact List.mem_append_right _ hc
+
+theorem XSubN.of_map {f : XItem S α ι → XItem S α ι}
+    (hf : ∀ it : XItem S α ι, XItem.isNorm (f it) = XItem.isNorm it)
+    {L L' : XSystem S α ι} (hd : xDropNorm L = xDropNorm L')
+    (hn : ∀ jt ∈ L, XItem.isNorm jt = true → jt ∈ L') :
+    XSubN (L.map f) (L'.map f) := by
+  refine ⟨by rw [xDropNorm_map hf, xDropNorm_map hf, hd], fun it hit hnit => ?_⟩
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  rw [hf jt] at hnit
+  exact List.mem_map_of_mem (hn jt hjt hnit)
+
 end Drop
+
+/-! ## The pre-resolution rules replay
+
+Each of the three works the same way: transport the split, re-read the premises at the poorer
+system — every one of them is either equal or a freshness condition — and match the output back up
+through `XSubN.of_map` or `XSubN.of_map_append`.
+-/
+
+section Pre
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
+
+/-- **`Coalesce` replays.** It is the one rule with two positions to transport. -/
+theorem xStep_coalesce_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ Γ'₃ : XSystem S α ι} {τ : S.Srt}
+    {X₁ X₂ : α τ} {t : Val S α ι τ} (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
+    (heq : Γ' = Γ'₁ ++ XItem.ded X₁ t :: (Γ'₂ ++ XItem.ded X₂ t :: Γ'₃)) :
+    ∃ Δ : XSystem S α ι, XStep Γ (some Δ) ∧ XSubN Δ (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ'₁ ++ XItem.ded X₁ t :: (Γ'₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ'₃))) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂ ++ XItem.ded X₂ t :: Γ'₃)
+      (it := XItem.ded X₁ t) (by rw [h.1, heq]) rfl
+  obtain ⟨C, D, hdecB, hC, hD⟩ :=
+    exists_split_cons_of_dropNorm (A' := Γ'₂) (B' := Γ'₃) (it := XItem.ded X₂ t) hB rfl
+  refine ⟨_, by rw [hdec, hdecB]; exact XStep.coalesce hne, ?_⟩
+  refine XSubN.of_map (XItem.isNorm_substSo _) ?_ ?_
+  · simp only [xDropNorm_append,
+      xDropNorm_cons_not_norm (rfl : XItem.isNorm (XItem.ded X₁ t) = false),
+      xDropNorm_cons_not_norm
+        (rfl : XItem.isNorm (XItem.solSo X₂ (Term.var X₁)) = false), hA, hC, hD]
+  · intro jt hjt hnjt
+    have hΓ : jt ∈ Γ := by
+      rw [hdec, hdecB]
+      simp only [List.mem_append, List.mem_cons] at hjt ⊢
+      rcases hjt with hc | rfl | hc | rfl | hc
+      · tauto
+      · exact absurd hnjt (by simp [XItem.isNorm])
+      · tauto
+      · exact absurd hnjt (by simp [XItem.isNorm])
+      · tauto
+    have hΓ' := h.2 jt hΓ hnjt
+    rw [heq] at hΓ'
+    simp only [List.mem_append, List.mem_cons] at hΓ' ⊢
+    rcases hΓ' with hc | rfl | hc | rfl | hc
+    · tauto
+    · exact absurd hnjt (by simp [XItem.isNorm])
+    · tauto
+    · exact absurd hnjt (by simp [XItem.isNorm])
+    · tauto
+
+/-- **`Imitate` replays.** Its fresh variables are fresh for the poorer system because `var(Σ)`
+only grows with the normality conditions. -/
+theorem xStep_imitate_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {f : S.Op} (hf : S.resSort f = τ) (hpub : Kinds.Pub f)
+    (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (heq : Γ' = Γ'₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ'₂)
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ')
+    (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
+    ∃ Δ : XSystem S α ι, XStep Γ (some Δ) ∧
+      XSubN Δ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ'₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ'₂)) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂)
+      (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) (by rw [h.1, heq]) rfl
+  have hfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (A ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: B) := by
+    intro i hc
+    exact hXs i (xVars_mono_of_subset h.subset (by rwa [← hdec] at hc))
+  refine ⟨_, by rw [hdec]; exact XStep.imitate hf hpub Xs ts hfresh hXsnd, ?_⟩
+  refine XSubN.of_map (XItem.isNorm_substSo _) ?_ ?_
+  · simp only [xDropNorm_append,
+      xDropNorm_cons_not_norm
+        (rfl : XItem.isNorm (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = false),
+      hA, hB]
+  · intro jt hjt hnjt
+    have hmid : ∀ i, XItem.ded (Xs i) (ts i) ≠ jt := by
+      intro i hc
+      rw [← hc] at hnjt
+      exact absurd hnjt (by simp [XItem.isNorm])
+    have hsplit : jt ∈ A ∨ jt ∈ B := by
+      simp only [List.mem_append, List.mem_cons, List.mem_ofFn] at hjt
+      rcases hjt with (hc | ⟨i, hc⟩) | rfl | hc
+      · exact Or.inl hc
+      · exact absurd hc (hmid i)
+      · exact absurd hnjt (by simp [XItem.isNorm])
+      · exact Or.inr hc
+    have hΓ : jt ∈ Γ := by
+      rw [hdec]
+      rcases hsplit with hc | hc
+      · exact List.mem_append_left _ hc
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc)
+    have hΓ' := h.2 jt hΓ hnjt
+    rw [heq] at hΓ'
+    simp only [List.mem_append, List.mem_cons, List.mem_ofFn] at hΓ' ⊢
+    rcases hΓ' with hc | rfl | hc
+    · tauto
+    · exact absurd hnjt (by simp [XItem.isNorm])
+    · tauto
+
+/-- **`Project` replays.** Twelve premises: the rule of the frame and its legality are read off the
+system without its normality conditions, the coverage and freshness conditions likewise, and the
+unifier's well-formedness is `FoOk` at the two structures, which agree there. -/
+theorem xStep_project_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {t : Val S α ι τ} {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (heq : Γ' = Γ'₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ'₂)
+    (hrule : XRule Γ' M t) (hleg : XRecipeOpen Γ'₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hcovt : Val.vars t ⊆ xCovered Γ'₁)
+    (hunif : Val.isubst (diag μ) t
+      = Val.isubst (diag μ) (fun j => Term.app f hf fun i => ts i j))
+    (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ'₁ ++ XItem.solSo X M :: Γ'₂)))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j))
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ')
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ')
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) :
+    ∃ Δ : XSystem S α ι, XStep Γ (some Δ) ∧
+      XSubN Δ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ'₁ ++ XItem.solSo X M :: Γ'₂)) ++
+        xRecordsFo xs μ) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂)
+      (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) (by rw [h.1, heq]) rfl
+  have hdΓ : xDropNorm (A ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: B)
+      = xDropNorm Γ' := by rw [← hdec, h.1]
+  have hdnew : xDropNorm (A ++ XItem.solSo X M :: B)
+      = xDropNorm (Γ'₁ ++ XItem.solSo X M :: Γ'₂) := by
+    simp only [xDropNorm_append,
+      xDropNorm_cons_not_norm (rfl : XItem.isNorm (XItem.solSo X M) = false), hA, hB]
+  have hnorms : ∀ jt ∈ A ++ XItem.solSo X M :: B, XItem.isNorm jt = true →
+      jt ∈ Γ'₁ ++ XItem.solSo X M :: Γ'₂ := by
+    intro jt hjt hnjt
+    have hΓ : jt ∈ Γ := by
+      rw [hdec]
+      simp only [List.mem_append, List.mem_cons] at hjt ⊢
+      rcases hjt with hc | rfl | hc
+      · tauto
+      · exact absurd hnjt (by simp [XItem.isNorm])
+      · tauto
+    have hΓ' := h.2 jt hΓ hnjt
+    rw [heq] at hΓ'
+    simp only [List.mem_append, List.mem_cons] at hΓ' ⊢
+    rcases hΓ' with hc | rfl | hc
+    · tauto
+    · exact absurd hnjt (by simp [XItem.isNorm])
+    · tauto
+  have hμ' : FoOk μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: B)) :=
+    foOk_congr (by rw [xDropNorm_xSubstSo, xDropNorm_xSubstSo, hdnew]) hμ
+  refine ⟨xSubstFo μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: B)) ++ xRecordsFo xs μ,
+    ?_, ?_⟩
+  · rw [hdec]
+    refine XStep.project hf ts ((xRule_congr hdΓ).mpr hrule)
+      (xRecipeOpen_congr hA.symm hleg) hX ?_ hunif hμ' hsupp hxs hxsnd ?_ ?_ hμvars
+    · rw [xCovered_congr hA]
+      exact hcovt
+    · intro p hp
+      rw [xIntro_congr hdΓ]
+      exact hxsfresh p hp
+    · intro p hp q hq
+      obtain ⟨h1, h2⟩ := hμimg p hp q hq
+      exact ⟨h1, by rw [xSolved_congr hdΓ]; exact h2⟩
+  · refine XSubN.of_map_append (XItem.isNorm_substFo μ) ?_ ?_
+    · rw [xDropNorm_xSubstSo, xDropNorm_xSubstSo, hdnew]
+    · intro jt hjt hnjt
+      obtain ⟨kt, hkt, rfl⟩ := List.mem_map.mp hjt
+      rw [XItem.isNorm_substSo] at hnjt
+      exact List.mem_map_of_mem (hnorms kt hkt hnjt)
+
+/-- **So a pre-resolution step replays.** -/
+theorem xStep_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XStep Γ' (some Δ')) :
+    ∃ Δ : XSystem S α ι, XStep Γ (some Δ) ∧ XSubN Δ Δ' := by
+  cases hstep with
+  | coalesce hne => exact xStep_coalesce_subN h hne rfl
+  | imitate hf hpub Xs ts hXs hXsnd =>
+    exact xStep_imitate_subN h hf hpub Xs ts rfl (fun i => hXs i) hXsnd
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+    exact xStep_project_subN h hf ts rfl hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
+      hxsfresh hμimg hμvars
+
+end Pre
 
 end Procedure
