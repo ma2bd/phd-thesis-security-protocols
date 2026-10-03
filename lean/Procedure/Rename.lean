@@ -803,6 +803,70 @@ theorem exists_dropNorm_cons : ∀ (Δ : XSystem S α ι) (it : XItem S α ι) (
     · rw [xDropNorm_cons_not_norm (by simpa using hjt), List.cons.injEq] at h
       exact ⟨[], rest, by rw [h.1, List.nil_append], fun kt hkt => absurd hkt (by simp), h.2⟩
 
+/-- **And a solution reads the system only through its facts.** -/
+theorem xItemOk_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G G' pre : XSystem S α ι}
+    (hfacts : xFacts rc lv G = xFacts rc lv G') {it : XItem S α ι}
+    (h : XItemOk E R weak rc lv G pre it) : XItemOk E R weak rc lv G' pre it := by
+  cases it with
+  | ded X t =>
+    refine ⟨h.1, ?_⟩
+    cases weak with
+    | true =>
+      obtain ⟨t', hd', heq'⟩ := h.2
+      exact ⟨t', hfacts ▸ hd', heq'⟩
+    | false => exact hfacts ▸ h.2
+  | _ => exact h
+
+/-- **A normality condition's own clause does not read the prefix at all.** -/
+theorem xItemOk_norm_congr_pre [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G pre pre' : XSystem S α ι}
+    {jt : XItem S α ι} (hjn : XItem.isNorm jt = true)
+    (h : XItemOk E R weak rc lv G pre jt) : XItemOk E R weak rc lv G pre' jt := by
+  cases jt with
+  | norm t => exact h
+  | _ => exact absurd hjn (by simp [XItem.isNorm])
+
+/-- **A solution survives dropping the normality conditions it does not read.** The two systems
+agree once those are dropped, so their facts agree and the *non*-normality items appear in both in
+the same order; their prefixes differ, but only by normality conditions, which declare no
+parameter — and the prefix is read only through its parameters. -/
+theorem xRunsFrom_dropNorm [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G G' : XSystem S α ι}
+    (hfacts : xFacts rc lv G = xFacts rc lv G') :
+    ∀ (Δ Δ' pre pre' : XSystem S α ι), xDropNorm Δ = xDropNorm Δ' → xPars pre = xPars pre' →
+      (∀ it ∈ Δ, XItem.isNorm it = true → XItemOk E R weak rc lv G pre it) →
+      XRunsFrom E R weak rc lv G' pre' Δ' → XRunsFrom E R weak rc lv G pre Δ := by
+  intro Δ
+  induction Δ with
+  | nil => exact fun _ _ _ _ _ _ _ => trivial
+  | cons it rest ih =>
+    intro Δ' pre pre' hdrop hpars hnorm hrun
+    have hnormpars : ∀ (X : XSystem S α ι) (jt : XItem S α ι), XItem.isNorm jt = true →
+        xPars (X ++ [jt]) = xPars X := fun X jt hjt => by
+      rw [xPars_append_norm (fun kt hkt => by
+        rw [List.mem_singleton.mp hkt]; exact hjt)]
+    by_cases hit : XItem.isNorm it = true
+    · -- a normality condition: its own condition is given, and the rest still matches `Δ'`
+      refine (XRunsFrom_cons ..).mpr ⟨hnorm it (List.mem_cons_self ..) hit, ?_⟩
+      rw [xDropNorm_cons_norm hit] at hdrop
+      refine ih Δ' (pre ++ [it]) pre' hdrop (by rw [hnormpars pre it hit]; exact hpars)
+        (fun jt hjt hjn => xItemOk_norm_congr_pre hjn
+          (hnorm jt (List.mem_cons_of_mem it hjt) hjn)) hrun
+    · -- otherwise `Δ'` opens with a block of normality conditions, then the same item
+      rw [xDropNorm_cons_not_norm (by simpa using hit)] at hdrop
+      obtain ⟨A, rest', rfl, hA, hL⟩ := exists_dropNorm_cons Δ' it (xDropNorm rest) hdrop.symm
+      have hrun' := xRunsFrom_append_left A (it :: rest') pre' hrun
+      rw [XRunsFrom_cons] at hrun'
+      have hparsA : xPars (pre' ++ A) = xPars pre := by
+        rw [xPars_append_norm hA, hpars]
+      refine (XRunsFrom_cons ..).mpr
+        ⟨xItemOk_congr_facts hfacts.symm (xItemOk_congr_pars hparsA hrun'.1), ?_⟩
+      refine ih rest' (pre ++ [it]) (pre' ++ A ++ [it]) hL.symm ?_ ?_ hrun'.2
+      · rw [xPars_append, xPars_append, hparsA]
+      · exact fun jt hjt hjn => xItemOk_norm_congr_pre hjn
+          (hnorm jt (List.mem_cons_of_mem it hjt) hjn)
+
 end Drop2
 
 /-! ## The subsumption order -/
