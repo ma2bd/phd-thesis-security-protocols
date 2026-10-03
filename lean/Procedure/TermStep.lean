@@ -3049,12 +3049,22 @@ theorem XTermPreStep.trans [Finite ι] {i : ι} {Γ Δ Θ : XSystem S α ι}
   · exact le_trans (h₂.level (hmid heq).2) (h₁.level (hmid heq).1)
   · exact le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1)
 
-/-- **Proposition 4.16 along a run of pre-resolution rules.** -/
-theorem xNpsOk_of_preStar {Γ Γ' : XSystem S α ι} (hok : XNpsOk Γ) (hrun : XPreStar Γ Γ') :
+/-- **Proposition 4.16 along a priority step**, and along a run of them. -/
+theorem xNpsOk_of_prioStep {Γ Δ : XSystem S α ι} (hok : XNpsOk Γ) (hstep : XPrioStep Γ Δ) :
+    XNpsOk Δ := by
+  cases hstep with
+  | pre h => exact xNpsOk_of_step h hok
+  | discard hdedN hN hprec => exact xNpsOk_discard hok
+
+theorem xNpsOk_of_prioStar {Γ Γ' : XSystem S α ι} (hok : XNpsOk Γ) (hrun : XPrioStar Γ Γ') :
     XNpsOk Γ' := by
   induction hrun with
   | refl => exact hok
-  | tail _ hstep ih => exact xNpsOk_of_step hstep ih
+  | tail _ hstep ih => exact xNpsOk_of_prioStep ih hstep
+
+/-- **And so along a run of pre-resolution rules**, which is one of those (finding 96). -/
+theorem xNpsOk_of_preStar {Γ Γ' : XSystem S α ι} (hok : XNpsOk Γ) (hrun : XPreStar Γ Γ') :
+    XNpsOk Γ' := xNpsOk_of_prioStar hok hrun.toPrioStar
 
 end TermPreresDef
 
@@ -3541,25 +3551,6 @@ A case of `lem:term_princ` is `Σ ⟹_R Σ₁ ⟹* Σ'` where the tail is made o
 the three pre-resolution ones and `Discard`. `lem:term_preres` and `lem:term_discard` together say
 that tail raises nothing, which is the one thing every case of the lemma quotes them for.
 -/
-
-section PrioNps
-
-variable [Kinds S] [DecidableEq (Sigma α)]
-
-/-- **Proposition 4.16 along a priority step**, and along a run of them. -/
-theorem xNpsOk_of_prioStep {Γ Δ : XSystem S α ι} (hok : XNpsOk Γ) (hstep : XPrioStep Γ Δ) :
-    XNpsOk Δ := by
-  cases hstep with
-  | pre h => exact xNpsOk_of_step h hok
-  | discard hdedN hN hprec => exact xNpsOk_discard hok
-
-theorem xNpsOk_of_prioStar {Γ Γ' : XSystem S α ι} (hok : XNpsOk Γ) (hrun : XPrioStar Γ Γ') :
-    XNpsOk Γ' := by
-  induction hrun with
-  | refl => exact hok
-  | tail _ hstep ih => exact xNpsOk_of_prioStep ih hstep
-
-end PrioNps
 
 section PrioTail
 

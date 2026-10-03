@@ -1724,19 +1724,6 @@ theorem xStrat_of_step {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XS
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif =>
     exact xStrat_project hwf hstrat hrule hleg hX hunif
 
-theorem xSysWF_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hrun : XPreStar Γ Γ') :
-    XSysWF Γ' := by
-  induction hrun with
-  | refl => exact hwf
-  | tail _ hstep ih => exact xSysWF_of_step ih hstep
-
-theorem xStrat_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
-    (hrun : XPreStar Γ Γ') : XStrat Γ' := by
-  induction hrun with
-  | refl => exact hstrat
-  | @tail Δ Θ hrun hstep ih =>
-    exact xStrat_of_step (xSysWF_of_preStar hwf hrun) ih hstep
-
 /-- **Well-formedness and stratification along a run of `Discard` steps.** -/
 theorem xSysWF_of_discardStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ)
     (hrun : XDiscardStar Γ Γ') : XSysWF Γ' := by
@@ -1780,6 +1767,17 @@ theorem xStrat_of_prioStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat 
   | refl => exact hstrat
   | @tail Δ Θ hrun hstep ih =>
     exact xStrat_of_prioStep (xSysWF_of_prioStar hwf hrun) ih hstep
+
+/-- **A run of pre-resolution rules is a run of priority rules**, so both invariants travel along
+it for free. Proving them of the wider relation and reading them off here is what it costs to keep
+Table 4.1/4.2's split — by what a rule does to the answer — apart from the priority order, which is
+about when a rule may fire; `Discard` sits on the main side of the first and the priority side of
+the second (finding 96). -/
+theorem xSysWF_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hrun : XPreStar Γ Γ') :
+    XSysWF Γ' := xSysWF_of_prioStar hwf hrun.toPrioStar
+
+theorem xStrat_of_preStar {Γ Γ' : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hrun : XPreStar Γ Γ') : XStrat Γ' := xStrat_of_prioStar hwf hstrat hrun.toPrioStar
 
 variable [Nonempty ι]
 

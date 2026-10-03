@@ -4113,6 +4113,45 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    and can, the substitution being the identity (§4c). The thesis' two hypotheses are each doing
    work the other cannot.
 
+96. **`Discard` should not move to the pre-resolution rules: there are three groupings, not two,
+   and the thesis keeps all three.** The question is natural because the thesis itself looks
+   inconsistent about it — §4.5's subsection is headed `\subsection{Règles principales} %sauf
+   Discard` (procedure.tex:6867), the author's own comment on the tension. The three groupings are
+   along different axes and the development has one relation for each.
+
+   * **What the rule does to the answer** — Table 4.1 (pre-resolution) against Table 4.2 (main).
+     `Discard` deletes an environment rule `M ▷ t` from `Φ` and writes the equation `N ⋈ M` that
+     is supposed to replace it, so it changes `Φ` *and* `Ψ`: it is main, and Table 4.2 is right.
+     The pre-resolution rules only ever substitute and split constraints. Here: `XStep`
+     (`→ Option`, because `Fail` is one of them) against `XMainStep`.
+   * **When the rule may fire** — priority against not. `Discard` is a priority rule, the lowest:
+     "les *règles prioritaires* des dérivations standard, à savoir les règles de pré-résolution
+     (table~\ref{tab:proc_rules1}) et la règle~\Discard{} (table~\ref{tab:proc_rules2})"
+     (procedure.tex:1819) — the thesis names `Discard`'s table *while* calling it prioritaire.
+     Here: `XPrioStep`.
+   * **The shape of a phase** — `Coalesce > (Project, Imitate) > Discard` (procedure.tex:6638,
+     commented out there but live in the order of §4.4). `Discard` fires only once no
+     pre-resolution rule applies. Here: `XStdStar.phase`, whose tail is
+     `XPreStar Θ Λ₁ ∧ XPreResolved Λ₁ ∧ XDiscardStar Λ₁ Λ` — saturate, *then* discard.
+
+   So "moving `Discard` to the pre-resolution rules" would conflate axis 1 with axis 2, and if it
+   were done by merging the two stars it would also lose axis 3: a single star over
+   pre-resolution-plus-`Discard` admits `Discard` followed by `Coalesce`, which the order forbids
+   and which Corollaries 4.25–4.27 are not stated for (finding 68). `XPrioStar` **is** that
+   interleaved relation, and it is sound to use where it is used — §4.5's termination, where an
+   upper bound on the interleaved runs bounds the ordered ones a fortiori.
+
+   It would also change `XStdStar`, hence the statement of `exists_resolved_of_initial_renClosure`,
+   which `Procedure/Contract.lean` pins. That is the contract doing its job: the one reorganisation
+   that moves a top-level theorem's *statement* is flagged before it is attempted, not after.
+
+   **What the question did find.** Keeping three axes costs duplication, and it was real: the
+   invariant lemmas were stated once per *run relation* instead of once per *step kind* —
+   `xSysWF_of_preStar`/`xSysWF_of_prioStar`, `xStrat_of_preStar`/`xStrat_of_prioStar`,
+   `xNpsOk_of_preStar`/`xNpsOk_of_prioStar`, three pairs of identical inductions. Since
+   `XPreStar.toPrioStar` already exists, each `_of_preStar` is now one line off its `_of_prioStar`,
+   and a new invariant costs one induction rather than two.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
