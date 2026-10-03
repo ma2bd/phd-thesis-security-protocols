@@ -900,6 +900,143 @@ theorem exists_measVals_of_forall₂_narrows {e : ElemRepl S α} :
   obtain ⟨w, hw, hall⟩ := measVals_narrows hrel w' hw'it
   exact ⟨w, List.mem_flatMap.mpr ⟨it, hit, hw⟩, hall⟩
 
+/-- **A normality condition survives a narrowing**, since the narrowing leaves `𝒩` alone. -/
+theorem mem_norm_of_forall₂_narrows {e : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows e) Γ Γ' → ∀ {τ : S.Srt} {t : Val S α ι τ},
+      XItem.norm t ∈ Γ → XItem.norm t ∈ Γ' := by
+  intro Γ Γ' h
+  induction h with
+  | nil =>
+    intro τ t hc
+    cases hc
+  | @cons a b l l' hhd htl ih =>
+    intro τ t hmem
+    rcases List.mem_cons.mp hmem with rfl | hc
+    · cases hhd with
+      | norm t' => exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (ih hc)
+
+/-- **`Narrowing` drops the first component** (procedure.tex:6903–6945), which is why `narr` comes
+first in `𝔪_t` and why the rule needs no other component to pay for it.
+
+The narrowable terms of the system the step leaves are among the *narrowed* narrowable terms of the
+system it left — a term of `Φ₁, 𝒞₁` is the narrowing of a term of `Φ, 𝒞`, and if that term was a
+subterm of a normality condition or closed and reduced then so is its narrowing, so it was not
+narrowable to begin with. And the redex `t₀` itself, which **was** narrowable, is not in the image:
+its narrowing is `rμ`, which the step has just put into `st(𝒩₁)` — or which is closed and reduced
+outright. So the image has lost at least that one element.
+
+Three of the hypotheses are the side conditions the rule does not state, because soundness does not
+need them: that the redex is a term of `Φ, 𝒞` and narrowable (`ht₀`), that the unifier moves things
+only into `st(𝒩₁)` (`hsupp`, the thesis' `supp(μ)μ ⊆ sst(t₀)μ ⊆ 𝒩₁`, which holds because `l` is not
+a variable), and that `rμ` lands there too (`hr`, the thesis' `r ∈ sst(l) ∪ 𝓡cst`, which is `R`'s
+subterm property). -/
+theorem xNarr_lt_of_narrowing [Finite ι] [DecidableEq (Sigma α)] {R : Rules S α}
+    {e : ElemRepl S α}
+    {Γ Γ' : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ')
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ) i)
+    (hr : (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ) i ∨
+      ClosedRed R (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α)) :
+    xNarr R (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ) i < xNarr R Γ i := by
+  classical
+  set Δ : XSystem S α ι := xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ with hΔ
+  choose nar hnarf using fun w : STerm S α => Replaces.total (E := (∅ : Rules S α)) e w.2
+  set g : STerm S α → STerm S α := fun w => (⟨w.1, (nar w).subst μ⟩ : STerm S α) with hg
+  -- the normality conditions of `Σ` are those of `Σ₁`, substituted
+  have hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i := by
+    intro p hp
+    obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp
+    have hmem : (⟨w.1, Val.isubst (diag μ) w.2⟩ : XVal S α ι) ∈ xNormVals Δ := by
+      rw [hΔ]
+      refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.norm w.2, ?_, rfl⟩)
+      exact List.mem_append_left _ (mem_norm_of_forall₂_narrows hnar hw)
+    exact Set.mem_biUnion hmem (mem_subterms_subst_of_mem μ hpw)
+  -- the redex narrows to the rule's right-hand side
+  have hgt₀ : g (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α)
+      = (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) := by
+    have hhit : SynReplaces e (Term.app e.head rfl e.args) e.target :=
+      Replaces.hit rfl (ElemRepl.matches_app rfl fun k => Relation.EqvGen.refl _)
+    rw [hg]
+    exact congrArg (fun t : Term S α (S.resSort e.head) => (⟨S.resSort e.head, t.subst μ⟩ :
+      STerm S α)) (Replaces.unique (hnarf _) hhit)
+  have hsub : xNarrSet R Δ i ⊆
+      g '' xNarrSet R Γ i \ {(⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α)} := by
+    intro q hq
+    obtain ⟨hqst, hqN, hqcr⟩ := hq
+    have hqne : q ≠ (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) := by
+      rintro rfl
+      rcases hr with hc | hc
+      · exact hqN hc
+      · exact hqcr hc
+    refine ⟨?_, hqne⟩
+    have key : ∀ p : STerm S α, p ∈ xSt (Γ' ++ xNorms (ι := ι) e) i →
+        q = (⟨p.1, p.2.subst μ⟩ : STerm S α) → q ∈ g '' xNarrSet R Γ i := by
+      intro p hp hqp
+      rw [xSt_append, xSt_eq_empty _ i (measVals_xNorms e), Set.union_empty] at hp
+      obtain ⟨w', hw', hpw'⟩ := Set.mem_iUnion₂.mp hp
+      obtain ⟨w, hw, hall⟩ := exists_measVals_of_forall₂_narrows hnar w' hw'
+      have hwst : (⟨w'.1, w i⟩ : STerm S α) ∈ xSt Γ i := mem_xSt_of_mem_flatMap hw i
+      rcases mem_subterms_of_replaces (hall i) p hpw' with ⟨p₀, hp₀, p₀', hrep, hpe⟩ | hc
+      · have hq2 : q = (⟨p₀.1, p₀'.subst μ⟩ : STerm S α) := by rw [hqp, hpe]
+        have hp₀st : p₀ ∈ xSt Γ i := mem_xSt_of_mem_subterms hwst hp₀
+        have hnarp₀ : nar p₀ = p₀' := Replaces.unique (hnarf p₀) hrep
+        -- a term the redex does not reach is left alone by the narrowing
+        have hfixed : ∀ _ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α)
+            ∉ p₀.2.subterms, p₀' = p₀.2 := fun hno =>
+          Replaces.unique hrep (synReplaces_self_of_not_mem_subterms hno)
+        refine ⟨p₀, ⟨hp₀st, fun hcc => ?_, fun hcc => ?_⟩, ?_⟩
+        · -- a subterm of a normality condition narrows to one
+          have hno : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α)
+              ∉ p₀.2.subterms := fun hc' =>
+            ht₀.2.1 (mem_xStNorm_of_mem_subterms hcc hc')
+          refine hqN ?_
+          rw [hq2, hfixed hno]
+          exact hNμ p₀ hcc
+        · -- and a closed reduced term narrows to itself
+          have hno : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α)
+              ∉ p₀.2.subterms := fun hc' => ht₀.2.2 (ClosedRed.subterm hcc hc')
+          refine hqcr ?_
+          rw [hq2, hfixed hno]
+          exact ⟨by rw [Term.subst_eq_self_of_closed hcc.1 μ]; exact hcc.1, by
+            rw [Term.subst_eq_self_of_closed hcc.1 μ]
+            exact hcc.2⟩
+        · change (⟨p₀.1, (nar p₀).subst μ⟩ : STerm S α) = q
+          rw [hnarp₀, hq2]
+      · -- or the term comes from the rule's right-hand side, which is not narrowable
+        exfalso
+        have hmem : (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ (e.target.subst μ).subterms :=
+          mem_subterms_subst_of_mem μ hc
+        rcases hr with hc' | hc'
+        · exact hqN (by rw [hqp]; exact mem_xStNorm_of_mem_subterms hc' hmem)
+        · exact hqcr (by rw [hqp]; exact ClosedRed.subterm hc' hmem)
+    rw [hΔ, xSt_append, xSt_eq_empty _ i (measVals_xRecordsFo xs μ), Set.union_empty] at hqst
+    rcases mem_xSt_substFo hqst with ⟨p, hp, hqp⟩ | ⟨x, hx, hc⟩
+    · exact key p hp hqp
+    · by_cases hfix : μ x.1 x.2 = Term.var x.2
+      · rw [hfix, Term.subterms_var, Set.mem_singleton_iff] at hc
+        subst hc
+        refine key (⟨x.1, Term.var x.2⟩ : STerm S α) hx ?_
+        change (⟨x.1, Term.var x.2⟩ : STerm S α) = ⟨x.1, (Term.var x.2).subst μ⟩
+        rw [Term.subst_var, hfix]
+      · exact absurd (mem_xStNorm_of_mem_subterms (hsupp x hfix) hc) hqN
+  -- and so the count drops, the image having lost the redex's own narrowing
+  have hfinΓ := xNarrSet_finite (R := R) Γ i
+  have hrmem : (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) ∈ g '' xNarrSet R Γ i :=
+    ⟨_, ht₀, hgt₀⟩
+  have h1 : xNarr R Δ i ≤ (g '' xNarrSet R Γ i).ncard - 1 := by
+    rw [xNarr]
+    refine le_trans (Set.ncard_le_ncard hsub ((hfinΓ.image g).sdiff)) ?_
+    rw [Set.ncard_sdiff (Set.singleton_subset_iff.mpr hrmem), Set.ncard_singleton]
+  have h2 : 0 < (g '' xNarrSet R Γ i).ncard :=
+    (Set.ncard_pos (hfinΓ.image g)).mpr ⟨_, hrmem⟩
+  have h3 : (g '' xNarrSet R Γ i).ncard ≤ xNarr R Γ i := Set.ncard_image_le hfinΓ
+  omega
+
 end Narrowing
 
 /-! ## `lem:comp_ell`: the levels of the secrets
