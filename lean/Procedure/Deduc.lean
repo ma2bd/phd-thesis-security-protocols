@@ -1256,6 +1256,77 @@ end NormVals
 
 /-! ### Lemma 4.21's second line, rule by rule -/
 
+section NormKeep
+
+variable [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
+
+/-- **The items `Coalesce` keeps.** -/
+theorem keep_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ} :
+    ∀ it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃),
+      it = XItem.ded X₂ t ∨
+        XItem.substFo Term.idSubst (XItem.substSo (oneSubst X₂ (Term.var X₁)) it) ∈
+          xSubstSo (oneSubst X₂ (Term.var X₁))
+            (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)) := by
+  intro it hit
+  by_cases hc : it = XItem.ded X₂ t
+  · exact Or.inl hc
+  refine Or.inr ?_
+  rw [XItem.substFo_id]
+  refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+  simp only [List.mem_append, List.mem_cons] at hit ⊢
+  tauto
+
+/-- **The items `Imitate` keeps.** -/
+theorem keep_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    ∀ it ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂,
+      it = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∨
+        XItem.substFo Term.idSubst
+            (XItem.substSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) it) ∈
+          xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) := by
+  intro it hit
+  by_cases hc : it = XItem.ded X (fun j => Term.app f hf fun i => ts i j)
+  · exact Or.inl hc
+  refine Or.inr ?_
+  rw [XItem.substFo_id]
+  refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+  simp only [List.mem_append, List.mem_cons] at hit ⊢
+  tauto
+
+/-- **The items `Project` keeps.** -/
+theorem keep_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)} :
+    ∀ it ∈ Γ₁ ++ XItem.ded X v :: Γ₂, it = XItem.ded X v ∨
+      XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈
+        xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+          xRecordsFo xs μ := by
+  intro it hit
+  by_cases hc : it = XItem.ded X v
+  · exact Or.inl hc
+  refine Or.inr (List.mem_append_left _ (List.mem_map.mpr
+    ⟨XItem.substSo (oneSubst X M) it, List.mem_map.mpr ⟨it, ?_, rfl⟩, rfl⟩))
+  simp only [List.mem_append, List.mem_cons] at hit ⊢
+  tauto
+
+/-- **Proposition 4.16 at a constraint whose value is not a variable**: `𝒩` covers it, so `Φ^𝒩`
+keeps it. This is what `lem:inv_deduc_local` needs of `Project` — the one place it asks `Σ` to be
+accessible — and nothing else in the three rules needs it. -/
+theorem xNormBased_of_xNpsOk (hok : XNpsOk Γ) {τ : S.Srt} {X : α τ} {v : Val S α ι τ}
+    (hit : XItem.ded X v ∈ Γ) (hnv : ∀ (i : ι) (x : α τ), v i ≠ Term.var x) :
+    XNormBased R Γ v := by
+  by_cases hι : Nonempty ι
+  · refine Or.inl (ValsIn.mono_left ?_ hok.nps)
+    rintro p rfl
+    refine Or.inl ⟨X, hit, fun x hx => ?_⟩
+    obtain ⟨i⟩ := hι
+    exact hnv i x (congrFun hx i)
+  · exact Or.inl fun p hp i => absurd (⟨i⟩ : Nonempty ι) hι
+
+end NormKeep
+
 section NormRules
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
@@ -1270,34 +1341,8 @@ theorem xCarriesNorm_resolve (hwf : XSysWF Γ) {τ₀ : S.Srt} {X : α τ₀} {M
       XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈ Γ')
     (hnorms : valImg μ (xNormVals Γ) ⊆ xNormVals Γ')
     (hres : XDed (xFactsNorm R Γ') M (Val.isubst (diag μ) v)) :
-    XCarriesNorm R Γ Γ' (oneSubst X M) μ := by
-  refine xCarriesNorm_of_facts (fun N u hmem => ?_)
-  refine ⟨N.subst (oneSubst X M), .refl _, ?_⟩
-  rcases hmem with ⟨Y, hM, hit⟩ | ⟨hrule, hnb⟩
-  · by_cases hYX : (⟨_, Y⟩ : Sigma α) = ⟨τ₀, X⟩
-    · rw [Sigma.mk.injEq] at hYX
-      obtain ⟨rfl, hY⟩ := hYX
-      have hYX' : Y = X := eq_of_heq hY
-      have hit' : XItem.ded X u ∈ Γ := by
-        rw [← hYX']
-        exact hit
-      rw [show N = Term.var Y from hM, Term.subst_var, hYX', oneSubst_self,
-        ded_val_eq hwf hit' hXv]
-      exact hres
-    · rw [show N = Term.var Y from hM, Term.subst_var, oneSubst_of_ne X M Y hYX]
-      refine xDedNorm_of_ded ?_
-      rcases hkeep _ hit with hc | hc
-      · rw [XItem.ded.injEq] at hc
-        refine absurd ?_ hYX
-        obtain ⟨rfl, hc2, -⟩ := hc
-        rw [eq_of_heq hc2]
-      · simp only [XItem.substSo, XItem.substFo] at hc
-        exact hc
-  · refine xDedNorm_of_xRule ?_ (hnb.map hnorms)
-    rcases hkeep _ hrule with hc | hc
-    · exact absurd hc (by simp)
-    · simp only [XItem.substSo, XItem.substFo] at hc
-      exact hc
+    XCarriesNorm R Γ Γ' (oneSubst X M) μ :=
+  fun {_ _ _} hded => ⟨_, .refl _, xDedNorm_resolve hwf hXv hnorms hkeep hres hded⟩
 
 /-- **The shape of a main rule's carrying of `Φ^𝒩`**: no recipe is resolved, and the values of the
 facts are only substituted — `Narrowing` included, since it reaches neither the constraints nor the
@@ -1318,147 +1363,175 @@ theorem xCarriesNorm_keep
   · obtain ⟨N', heqv, hded'⟩ := hknow N u hrule hnb
     exact ⟨N', by rwa [Term.subst_id], hded'⟩
 
-/-- **Lemma 4.21's second line for the pre-resolution rules.** `Project` is where Proposition 4.16
-enters: the value it resolves is not pre-resolved, so `𝒩` covers it, and the environment rule it
-uses therefore lands in `Φ'^𝒩'`. -/
-theorem xCarriesNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some Γ')) :
-    ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧ XCarriesNorm R Γ Γ' ρ μ := by
-  cases h with
-  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
-    have hX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
-      List.mem_append_right _ (List.mem_cons_self ..)
-    have hX₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) :=
-      List.mem_append_right _ (List.mem_cons_of_mem _
-        (List.mem_append_right _ (List.mem_cons_self ..)))
-    have hMZ : ∀ Zs ∈ xBinders (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)),
-        ∀ p ∈ (Term.var X₁ : Term S α τ).varFinset, p ∉ Zs := by
-      intro Zs hZs p hp
-      rw [Term.varFinset_var, Finset.mem_singleton] at hp
-      subst hp
-      exact fun hc => not_mem_xDed_of_binder hwf hZs hc (mem_xDed_of_mem hX₁)
-    have hkeep : ∀ it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃),
-        it = XItem.ded X₂ t ∨ XItem.substFo Term.idSubst
-          (XItem.substSo (oneSubst X₂ (Term.var X₁)) it) ∈
-            xSubstSo (oneSubst X₂ (Term.var X₁))
-              (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)) := by
-      intro it hit
-      rw [XItem.substFo_id]
-      refine Or.imp_right (fun h1 => List.mem_map.mpr ⟨it, h1, rfl⟩) ?_
-      rcases List.mem_append.mp hit with h1 | h1
-      · exact Or.inr (List.mem_append_left _ h1)
-      rcases List.mem_cons.mp h1 with rfl | h1
-      · exact Or.inr (List.mem_append_right _ (List.mem_cons_self ..))
-      rcases List.mem_append.mp h1 with h2 | h2
-      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ h2)))
-      rcases List.mem_cons.mp h2 with rfl | h2
-      · exact Or.inl rfl
-      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _
-          (List.mem_append_right _ (List.mem_cons_of_mem _ h2))))
-    refine ⟨oneSubst X₂ (Term.var X₁), Term.idSubst,
-      xCarriesEqns_of_keep (fun Zs hZs =>
-        soAvoids_oneSubst hwf (mem_xDed_of_mem hX₂) hZs (hMZ Zs hZs)) hkeep (by simp),
-      xCarriesNorm_resolve hwf hX₂ hkeep
-        (valImg_xNormVals_of_keep hkeep (by simp)) ?_⟩
+/-! ### `lem:inv_deduc_local`(1) for the pre-resolution rules
+
+The three pre-resolution rules each **resolve one constraint** by a recipe the new system computes
+its value with, so `xDedNorm_resolve` carries all three, and what has to be said per rule is the
+items it keeps and the one derivation at the resolved constraint. The replay is then **on the
+nose** — no equation of `Ψ'` is needed, which is what hypothesis (3a) of `lem:secrets` asks for and
+more than Lemma 4.21 needs.
+-/
+
+
+
+
+
+/-- **`Coalesce` replays a derivation of `Φ^𝒩`**: its record sends the resolved constraint's
+variable to the one of smaller arity, which asks for the **same value**. -/
+theorem xDedNorm_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+      XDed (xFactsNorm R (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) N u →
+        XDed (xFactsNorm R (xSubstSo (oneSubst X₂ (Term.var X₁))
+            (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+          (N.subst (oneSubst X₂ (Term.var X₁))) u := by
+  have hkeep := keep_coalesce (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Γ₃ := Γ₃) (X₁ := X₁) (X₂ := X₂) (t := t)
+  have hres : XDed (xFactsNorm R (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))))
+      (Term.var X₁) (Val.isubst (diag (Term.idSubst : Subst S α α)) t) := by
     rw [isubst_diag_id]
     exact xDedNorm_of_ded (List.mem_map.mpr ⟨XItem.ded X₁ t,
       List.mem_append_right _ (List.mem_cons_self ..), rfl⟩)
-  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
-    have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
-        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
-      List.mem_append_right _ (List.mem_cons_self ..)
-    have hMZ : ∀ Zs ∈ xBinders (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
-        ∀ p ∈ (Term.app f hf fun i => Term.var (Xs i)).varFinset, p ∉ Zs := by
-      intro Zs hZs p hp
-      rw [Term.varFinset_app, Finset.mem_biUnion] at hp
-      obtain ⟨i, -, hp⟩ := hp
-      rw [Term.varFinset_var, Finset.mem_singleton] at hp
-      subst hp
-      exact fun hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_binder hZs hc))
-    have hkeep : ∀ it ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂,
-        it = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∨
-          XItem.substFo Term.idSubst
-            (XItem.substSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) it) ∈
-              xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
-                (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
-                  XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) := by
-      intro it hit
-      rw [XItem.substFo_id]
-      refine Or.imp_right (fun h1 => List.mem_map.mpr ⟨it, h1, rfl⟩) ?_
-      rcases List.mem_append.mp hit with h1 | h1
-      · exact Or.inr (List.mem_append_left _ (List.mem_append_left _ h1))
-      rcases List.mem_cons.mp h1 with rfl | h1
-      · exact Or.inl rfl
-      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
-    refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), Term.idSubst,
-      xCarriesEqns_of_keep (fun Zs hZs =>
-        soAvoids_oneSubst hwf (mem_xDed_of_mem hXt) hZs (hMZ Zs hZs)) hkeep (by simp),
-      xCarriesNorm_resolve hwf hXt hkeep
-        (valImg_xNormVals_of_keep hkeep (by simp)) ?_⟩
+  intro υ N u h
+  have hk := xDedNorm_resolve hwf (X := X₂) (M := Term.var X₁) (v := t) (by simp)
+    (valImg_xNormVals_of_keep hkeep (by simp)) hkeep hres h
+  rwa [isubst_diag_id] at hk
+
+/-- **`Imitate` replays a derivation of `Φ^𝒩`**: the public symbol applied to its fresh
+constraints computes what the resolved constraint asked for. -/
+theorem xDedNorm_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    (hf : S.resSort f = τ) (hpub : Kinds.Pub f)
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+      XDed (xFactsNorm R
+          (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) N u →
+        XDed (xFactsNorm R (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+          (N.subst (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))) u := by
+  have hkeep := keep_imitate (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (hf := hf) (Xs := Xs) (ts := ts)
+  have hres : XDed (xFactsNorm R
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        ((Γ₁ ++ List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)))
+      (Term.app f hf fun i => Term.var (Xs i))
+      (Val.isubst (diag (Term.idSubst : Subst S α α))
+        fun j => Term.app f hf fun i => ts i j) := by
     rw [isubst_diag_id]
-    refine .app hf hpub _ _ fun i => xDedNorm_of_ded (List.mem_map.mpr
+    refine .app hf hpub _ ts fun i => xDedNorm_of_ded (List.mem_map.mpr
       ⟨XItem.ded (Xs i) (ts i), ?_, rfl⟩)
     exact List.mem_append_left _ (List.mem_append_right _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
+  intro υ N u h
+  have hk := xDedNorm_resolve hwf (X := X) (M := Term.app f hf fun i => Term.var (Xs i))
+    (v := fun j => Term.app f hf fun i => ts i j) (by simp)
+    (valImg_xNormVals_of_keep hkeep (by simp)) hkeep hres h
+  rwa [isubst_diag_id] at hk
+
+/-- **`Project` replays a derivation of `Φ^𝒩`**: the environment rule it uses computes, after the
+unifier, exactly what the resolved constraint asked for — and lands in `Φ'^𝒩'` because
+Proposition 4.16 puts that value inside `st(𝒩)`. -/
+theorem xDedNorm_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hok : XNpsOk (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t)
+    (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hunif : Val.isubst (diag μ) t
+      = Val.isubst (diag μ) fun j => Term.app f hf fun i => ts i j) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+      XDed (xFactsNorm R
+          (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) N u →
+        XDed (xFactsNorm R (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+          xRecordsFo xs μ)) (N.subst (oneSubst X M)) (Val.isubst (diag μ) u) := by
+  have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
+      Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by simp
+  have hMfix : M.subst (oneSubst X M) = M :=
+    Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne X M p.2 fun hc => hX (by
+      rw [← hc]
+      exact hp)
+  have hnb := xNormBased_of_xNpsOk (R := R) hok hXt (fun i x => by simp)
+  have hkeep := keep_project (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (M := M)
+    (v := fun j => Term.app f hf fun i => ts i j) (μ := μ) (xs := xs)
+  intro υ N u h
+  refine xDedNorm_resolve hwf hXt
+    (valImg_xNormVals_of_keep hkeep (by simp)) hkeep ?_ h
+  rw [← hunif]
+  refine xDedNorm_of_xRule ?_ (by
+    rw [hunif]
+    exact hnb.map (valImg_xNormVals_of_keep hkeep (by simp)))
+  refine List.mem_append_left _ (List.mem_map.mpr
+    ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr ⟨XItem.know M t, ?_, rfl⟩,
+      by simp [XItem.substSo, XItem.substFo, hMfix]⟩)
+  rcases List.mem_append.mp hrule with h1 | h1
+  · exact List.mem_append_left _ h1
+  rcases List.mem_cons.mp h1 with h2 | h2
+  · exact absurd h2 (by simp)
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+
+/-- **The three together**, with the substitutions each rule applies. -/
+theorem xDedNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some Γ')) :
+    ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧
+      ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed (xFactsNorm R Γ) M t →
+        XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t) := by
+  cases h with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hX₁ : XItem.ded X₁ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by simp
+    have hX₂ : XItem.ded X₂ t ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) := by simp
+    refine ⟨oneSubst X₂ (Term.var X₁), Term.idSubst,
+      xCarriesEqns_of_keep (fun Zs hZs => soAvoids_oneSubst hwf (mem_xDed_of_mem hX₂) hZs ?_)
+        keep_coalesce (by simp),
+      fun hded => by
+        have hk := xDedNorm_coalesce hwf hded
+        rwa [isubst_diag_id]⟩
+    intro p hp
+    rw [Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact fun hc => not_mem_xDed_of_binder hwf hZs hc (mem_xDed_of_mem hX₁)
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
+        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by simp
+    refine ⟨oneSubst X (Term.app f hf fun i => Term.var (Xs i)), Term.idSubst,
+      xCarriesEqns_of_keep (fun Zs hZs => soAvoids_oneSubst hwf (mem_xDed_of_mem hXt) hZs ?_)
+        keep_imitate (by simp),
+      fun hded => by
+        have hk := xDedNorm_imitate hf hpub (Xs := Xs) hwf hded
+        rwa [isubst_diag_id]⟩
+    intro p hp
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hp⟩ := hp
+    rw [Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact fun hc => hXs i (mem_xVars_of_mem_xIntro (mem_xIntro_of_binder hZs hc))
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hnd hfresh =>
     have hXt : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈
-        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ :=
-      List.mem_append_right _ (List.mem_cons_self ..)
-    have hMfix : M.subst (oneSubst X M) = M :=
-      Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne X M p.2 fun hc => hX (by
-        rw [← hc]
-        exact hp)
-    have hMZ : ∀ Zs ∈ xBinders (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂),
-        ∀ p ∈ M.varFinset, p ∉ Zs := by
-      intro Zs hZs p hp
-      rcases hleg.2 hp with hpar | hded
-      · refine fun hc => not_mem_xPars_of_binder hwf hZs hc ?_
-        rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
-          = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
-          xPars_append, xPars_append]
-        exact Or.inl (Or.inl hpar)
-      · refine fun hc => not_mem_xDed_of_binder hwf hZs hc ?_
-        rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
-          = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
-          xDed_append, xDed_append]
-        exact Or.inl (Or.inl hded)
-    have hkeep : ∀ it ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂,
-        it = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∨
-          XItem.substFo μ (XItem.substSo (oneSubst X M) it) ∈
-            xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
-              xRecordsFo xs μ := by
-      intro it hit
-      refine Or.imp_right (fun h1 => List.mem_append_left _ (List.mem_map.mpr
-        ⟨XItem.substSo (oneSubst X M) it, List.mem_map.mpr ⟨it, h1, rfl⟩, rfl⟩)) ?_
-      rcases List.mem_append.mp hit with h1 | h1
-      · exact Or.inr (List.mem_append_left _ h1)
-      rcases List.mem_cons.mp h1 with rfl | h1
-      · exact Or.inl rfl
-      · exact Or.inr (List.mem_append_right _ (List.mem_cons_of_mem _ h1))
-    have hnb : XNormBased R (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
-        (fun j => Term.app f hf fun i => ts i j) := by
-      by_cases hι : Nonempty ι
-      · refine Or.inl (ValsIn.mono_left ?_ hok.nps)
-        rintro p rfl
-        refine Or.inl ⟨X, hXt, fun x hx => ?_⟩
-        obtain ⟨i⟩ := hι
-        have h1 := congrFun hx i
-        exact absurd h1 (by simp)
-      · exact Or.inl fun p hp i => absurd (⟨i⟩ : Nonempty ι) hι
+        Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ := by simp
     refine ⟨oneSubst X M, μ,
-      xCarriesEqns_of_keep (fun Zs hZs =>
-        soAvoids_oneSubst hwf (mem_xDed_of_mem hXt) hZs (hMZ Zs hZs)) hkeep (by simp),
-      xCarriesNorm_resolve hwf hXt hkeep
-        (valImg_xNormVals_of_keep hkeep (by simp)) ?_⟩
-    rw [← hunif]
-    refine xDedNorm_of_xRule ?_ (by rw [hunif]; exact hnb.map (valImg_xNormVals_of_keep hkeep
-      (by simp)))
-    refine List.mem_append_left _ (List.mem_map.mpr
-      ⟨XItem.substSo (oneSubst X M) (XItem.know M t), List.mem_map.mpr ⟨XItem.know M t, ?_, rfl⟩,
-        by simp [XItem.substSo, XItem.substFo, hMfix]⟩)
-    rcases List.mem_append.mp hrule with h1 | h1
-    · exact List.mem_append_left _ h1
-    rcases List.mem_cons.mp h1 with h2 | h2
-    · exact absurd h2 (by simp)
-    · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
+      xCarriesEqns_of_keep (fun Zs hZs => soAvoids_oneSubst hwf (mem_xDed_of_mem hXt) hZs ?_)
+        keep_project (by simp),
+      fun hded => xDedNorm_project hf hwf hok hrule hX hunif hded⟩
+    intro p hp
+    rcases hleg.2 hp with hpar | hded
+    · refine fun hc => not_mem_xPars_of_binder hwf hZs hc ?_
+      rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+        = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+        xPars_append, xPars_append]
+      exact Or.inl (Or.inl hpar)
+    · refine fun hc => not_mem_xDed_of_binder hwf hZs hc ?_
+      rw [show Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂
+        = Γ₁ ++ [XItem.ded X (fun j => Term.app f hf fun i => ts i j)] ++ Γ₂ by simp,
+        xDed_append, xDed_append]
+      exact Or.inl (Or.inl hded)
+
+/-- **Lemma 4.21's second line for the pre-resolution rules.** -/
+theorem xCarriesNorm_of_pre (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XStep Γ (some Γ')) :
+    ∃ ρ μ : Subst S α α, XCarriesEqns Γ Γ' ρ ∧ XCarriesNorm R Γ Γ' ρ μ := by
+  obtain ⟨ρ, μ, heqns, hrep⟩ := xDedNorm_of_pre hwf hok h
+  exact ⟨ρ, μ, heqns, fun {_ _ _} hded => ⟨_, .refl _, hrep hded⟩⟩
 
 /-- **Lemma 4.21's second line for the main rules.** `Narrowing` is the case the sharper statement
 is for: what it replaces is a subterm of no normalisation constraint, hence of no value of `Φ^𝒩`
