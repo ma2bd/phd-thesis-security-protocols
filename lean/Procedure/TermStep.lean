@@ -1597,6 +1597,56 @@ theorem maxpar_le_of_isProperSubterm {Γ : XSystem S α ι} {τ τ' : S.Srt} {M 
   Finset.sup_mono fun _ hp =>
     Term.varFinset_subset_of_mem_subterms (mem_subterms_of_isProperSubterm h) hp
 
+/-- **Nor can it raise `maxar`**, for the same reason. -/
+theorem maxar_le_of_isProperSubterm {Γ : XSystem S α ι} {τ τ' : S.Srt} {M : Term S α τ}
+    {N : Term S α τ'} (h : IsProperSubterm M N) : maxar Γ M ≤ maxar Γ N :=
+  Finset.sup_mono fun _ hp =>
+    Term.varFinset_subset_of_mem_subterms (mem_subterms_of_isProperSubterm h) hp
+
+/-- **`≺` is transitive**, which is the thesis' other remark about it (procedure.tex:6401). The
+mixed cases are where the two clauses meet: a subterm raises neither `maxpar` nor `maxar`, and the
+arity clause's own right-hand side is below its left. -/
+theorem XPrecS.trans {Γ : XSystem S α ι} {M N P : STerm S α} (h : XPrecS Γ M N)
+    (h' : XPrecS Γ N P) : XPrecS Γ M P := by
+  rcases h with h | h <;> rcases h' with h' | h'
+  · exact Or.inl (h.trans h')
+  · refine Or.inr (lt_of_le_of_lt ?_ h')
+    exact max_le_max (maxpar_le_of_isProperSubterm h) (maxar_le_of_isProperSubterm h)
+  · exact Or.inr (lt_of_lt_of_le h (maxpar_le_of_isProperSubterm h'))
+  · refine Or.inr (lt_trans (lt_of_lt_of_le h ?_) h')
+    exact le_max_left _ _
+
+/-- **A proper subterm is `≺`**, the first clause read as an introduction rule. -/
+theorem xPrecS_of_isProperSubterm {Γ : XSystem S α ι} {M N : STerm S α}
+    (h : IsProperSubterm M.2 N.2) : XPrecS Γ M N := Or.inl h
+
+/-- **The reflexive closure of `≺`.** Property (P′) of `lem:secrets` (procedure.tex:6427–6441)
+states its clause (a) as "`M₁σ'` `(≺ ∪ =)` `st(M₀σ')`" — `M₁σ'` is `≺`-or-equal to some
+*subterm* of `M₀σ'`. That is exactly this relation: a proper subterm is already `≺`, and `≺` is
+transitive, so composing with `st` on the right adds nothing. Reading (P′) this way is what makes
+its clause (a) usable twice over — the thesis needs the **strict** step to contradict the
+minimality of `M₁σ'`, which `⪯` would not give. -/
+def XPrecSEq (Γ : XSystem S α ι) (M N : STerm S α) : Prop := M = N ∨ XPrecS Γ M N
+
+theorem XPrecSEq.rfl' {Γ : XSystem S α ι} (M : STerm S α) : XPrecSEq Γ M M := Or.inl rfl
+
+theorem XPrecS.toEq {Γ : XSystem S α ι} {M N : STerm S α} (h : XPrecS Γ M N) :
+    XPrecSEq Γ M N := Or.inr h
+
+/-- **The composite the thesis takes for granted**: `(≺ ∪ =)` followed by `≺` is `≺`. This is the
+step "comme `Xσ' ≺ M₁σ'`, on obtient `M₂σ' ≺ M₁σ'`" that closes the minimality contradiction. -/
+theorem XPrecSEq.trans_xPrecS {Γ : XSystem S α ι} {M N P : STerm S α} (h : XPrecSEq Γ M N)
+    (h' : XPrecS Γ N P) : XPrecS Γ M P := by
+  rcases h with rfl | h
+  · exact h'
+  · exact h.trans h'
+
+theorem XPrecSEq.trans {Γ : XSystem S α ι} {M N P : STerm S α} (h : XPrecSEq Γ M N)
+    (h' : XPrecSEq Γ N P) : XPrecSEq Γ M P := by
+  rcases h' with rfl | h'
+  · exact h
+  · exact (h.trans_xPrecS h').toEq
+
 /-- **And `≺` is inside `⪯`**, which is the thesis' own remark: both clauses give Definition 4.6's
 order. -/
 theorem xPrec_of_xPrecS {Γ : XSystem S α ι} {M N : STerm S α} (h : XPrecS Γ M N) :
@@ -1608,6 +1658,13 @@ theorem xPrec_of_xPrecS {Γ : XSystem S α ι} {M N : STerm S α} (h : XPrecS Γ
   · refine ⟨le_of_lt (lt_of_le_of_lt (le_max_left _ _) h), fun _ hp => ?_⟩
     refine Or.inr (lt_of_le_of_lt ?_ h)
     exact le_trans (Finset.le_sup hp) (le_max_right _ _)
+
+/-- **And so is its reflexive closure**, so (P′)'s clause (a) implies (P)'s. -/
+theorem xPrec_of_xPrecSEq {Γ : XSystem S α ι} {M N : STerm S α} (h : XPrecSEq Γ M N) :
+    XPrec Γ M.2 N.2 := by
+  rcases h with rfl | h
+  · exact XPrec.refl _
+  · exact xPrec_of_xPrecS h
 
 /-- **`≺` is well founded**, which is what the induction of `lem:secrets` runs on. -/
 theorem wellFounded_xPrecS (Γ : XSystem S α ι) : WellFounded (XPrecS Γ) := by
@@ -1628,6 +1685,55 @@ theorem XPrec.of_mem_subterms {Γ : XSystem S α ι} {τ : S.Srt} {t : Term S α
     fun _ hp => Or.inl (Term.varFinset_subset_of_mem_subterms hq hp)⟩
 
 end PrecS
+
+/-! ## The strictness stratification buys
+
+Twice over, `lem:secrets` turns the stratification condition on an environment rule `M ▷ t` into a
+**strict** step of `≺`: once as "comme `Σ` est stratifié, `Mᵢ` n'est pas une variable, et il existe
+une contrainte `X₀ ▷? s₀` dans `𝒞` telle que `x ∈ var(s₀)` et `X₀ ⪯ Mᵢ`", read on the next line as
+"`X₀ ∈ sst(Mᵢ)` ou `ar(X₀) < maxpar(Mᵢ)`"; once again at the end as "c'est-à-dire `X ≺ M₁` car
+`M₁` n'est pas une variable par stratification de `Σ`".
+
+The strictness is what stratification's **first** clause buys. `xPrec_of_xRuleOk` already reads the
+condition back as `⪯`; the sharpening below notes that the covering variable, being a constraint's
+and so not a parameter, cannot be the recipe itself — a rule whose recipe *is* a second-order
+variable has a parameter there.
+-/
+
+section Strat
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A covering constraint's variable is strictly below the rule's recipe.** -/
+theorem xPrecS_of_xRuleOk {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (h : XRuleOk Γ M t) {x : Sigma α}
+    (hx : x ∈ Val.vars t) :
+    ∃ p, XCovers Γ p x ∧ XPrecS Γ (⟨p.1, Term.var p.2⟩ : STerm S α) ⟨τ, M⟩ := by
+  obtain ⟨⟨υ, X⟩, hcov, hp⟩ := h.2 x hx
+  have hnp : (⟨υ, X⟩ : Sigma α) ∉ xPars Γ :=
+    fun hc => hwf.not_mem_xDed hc (mem_xDed_of_xCovers hcov)
+  refine ⟨⟨υ, X⟩, hcov, ?_⟩
+  rcases hp with hp | hp
+  · refine Or.inl ?_
+    rcases eq_or_isProperSubterm_of_mem_subterms (Term.var_mem_subterms hp) with heq | hprop
+    · obtain ⟨rfl, hq⟩ := Sigma.ext_iff.mp heq
+      exact absurd (h.1 X (eq_of_heq hq).symm) hnp
+    · exact hprop
+  · refine Or.inr ?_
+    have h0 : parLevel Γ (⟨υ, X⟩ : Sigma α) = 0 := by
+      by_contra hc
+      exact hnp ((parLevel_pos_iff Γ _).mp (by omega))
+    simp only [maxpar_var, maxar_var, h0, Nat.zero_le, max_eq_right]
+    exact hp
+
+/-- **The same, read off the system's own stratification invariant.** -/
+theorem xPrecS_of_xRule {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ) {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (hr : XRule Γ M t) {x : Sigma α}
+    (hx : x ∈ Val.vars t) :
+    ∃ p, XCovers Γ p x ∧ XPrecS Γ (⟨p.1, Term.var p.2⟩ : STerm S α) ⟨τ, M⟩ :=
+  xPrecS_of_xRuleOk hwf (xRuleOk_of_xRule hstrat hr) hx
+
+end Strat
 
 /-! ## The context decomposition at the heart of `lem:secrets`
 
