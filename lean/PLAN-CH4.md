@@ -3941,19 +3941,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    hypotheses are discharged outright (`xPrecS_substFo`, `xPrec_substFo`): condition (2) is carried
    by the encoding rather than assumed.
 
-   And **what "bien formée" spells out as is three conditions**, which is the useful part of this
-   finding (`xPrecS_subst`, `xPrec_subst`, bundled as `xSecrSet_subset_image_subst_of_wf`):
+   And **what "bien formée" spells out as is already in the development**, which is the useful part
+   of this finding: it is **Lemma 4.17(3)'s pair** (`xPrecS_subst`, `xPrec_subst`, bundled as
+   `xSecrSet_subset_image_subst_of_record`) —
 
-   * the step publishes no parameter and withdraws none, so `parLevel` reads the same in both
-     systems;
-   * `ρ` **fixes the parameters** — a parameter is not a variable a solution may resolve;
-   * the recipe `ρ` puts at a variable uses only parameters and variables **below that variable's
-     own level**.
+   * `XLevelsOk Σ Σ'` — no parameter moves, and no constraint the system already had gains arity;
+   * `XRecordOk Σ Σ' ρ` — the record fixes the parameters, and the recipe it puts at a
+     constraint's variable needs no more parameters, and mentions no variable of greater arity,
+     than that variable's own arity
 
-   The third is the arity condition itself; the first two are what the thesis gets free from having
-   `σ'` act on `𝒳²` only. All three are vacuous for a first-order `σ'`, and for `Coalesce` and
-   `Imitate` they are what has to be checked — which is finding 85's reading of "bien formée" at a
-   positional arity encoding, now stated as a condition one can discharge.
+   — and every pre-resolution step is **already proved** to satisfy both (`xLevelsOk_imitate`,
+   `xLevelsOk_project`, `xRecordOk_coalesce`, `xRecordOk_imitate`, `xRecordOk_project`), so the
+   transport is discharged from what §4.3 already established rather than from anything new. The
+   thesis' "`σ` est bien formée" at procedure.tex:6482 and Lemma 4.17(3)'s hypotheses are the same
+   condition read twice.
+
+   One thing does have to be added, and it is not a convention but a **genuine side condition**:
+   the recipes `≺` compares must be **legal in `Σ`** — their variables among its parameters and
+   the variables its constraints introduce. Without it the transport is false, and `Imitate` is the
+   witness: its record introduces fresh constraints carrying the *resolved* variable's arity, so a
+   recipe mentioning one of them has `maxar` 0 in `Σ` and the old arity in `Σ'`. The thesis never
+   needs to say this because its `≺` only ever compares recipes of the system; here the hypothesis
+   is stated and discharged at each use, the recipes in question being a constraint's own variable,
+   a rule's recipe (well-formedness), or a derivation's recipe
+   (`varFinset_subset_of_xDedNorm`).
 
 93. **`lem:secrets`' statement says `Secr(Σ)σ` where its proof, and its users, need
    `Secr(Σ)σ'`.** The lemma concludes "Alors, on a `Secr(Σ') ⊆ Secr(Σ)σ`"
