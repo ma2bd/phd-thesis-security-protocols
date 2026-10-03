@@ -3238,6 +3238,14 @@ theorem dedLevel_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
   dedLevel_forall₂ (forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
     (it' := XItem.eqn (ι := ι) [] N M) rfl rfl) q
 
+/-- **And `Discard` keeps the last component**, which is `lem:term_discard`'s `sar(Σ) = sar(Σ')`:
+it moves no arity, and a first-order variable contributes `0` to the sum, so what `var*(Σ)` does
+with the removed rule's value does not matter. -/
+theorem xSar_discard [Fintype ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} :
+    xSar (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂) = xSar (Γ₁ ++ XItem.know M t :: Γ₂) :=
+  xSar_congr_of_dedLevel dedLevel_discard
+
 /-- **And its rules are the old ones minus the one it removed.** -/
 theorem xRules_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
     {t : Val S α ι τ} (υ : S.Srt) (M₀ : Term S α υ) (t₀ : Val S α ι υ)

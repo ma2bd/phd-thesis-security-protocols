@@ -800,6 +800,41 @@ them comes to the same thing here: `ar(X)` is `dedLevel`, which is `0` at a vari
 introduces (`Procedure/Arity.lean`), so the first-order ones contribute nothing on their own. -/
 def xSar (Γ : XSystem S α ι) : ℕ := ∑ p ∈ xVarStarFinset Γ, dedLevel Γ p
 
+/-- **A constraint's variable is one of `var*(Σ)`.** -/
+theorem mem_xVarStarFinset_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xDed Γ) :
+    p ∈ xVarStarFinset Γ := by
+  obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
+  cases it with
+  | ded X w =>
+    rw [XItem.dedVar, Option.some.injEq] at hdv
+    subst hdv
+    exact mem_xVarStarFinset hit (Finset.mem_insert_self _ _)
+  | _ => exact absurd hdv (by simp [XItem.dedVar])
+
+/-- **The last component is read over the constraint variables alone**: a first-order variable has
+arity `0`, so it contributes nothing to the sum, whatever `var*(Σ)` does with it. Hence a step that
+moves no arity leaves `sar` where it was — which is the thesis' `sar(Σ) = sar(Σ')` for the rules
+that neither publish nor resolve. -/
+theorem xSar_congr_of_dedLevel {Γ Δ : XSystem S α ι}
+    (hdedl : ∀ p : Sigma α, dedLevel Δ p = dedLevel Γ p) : xSar Δ = xSar Γ := by
+  classical
+  have hz : ∀ (Θ : XSystem S α ι) (p : Sigma α), dedLevel Θ p ≠ 0 → p ∈ xVarStarFinset Θ :=
+    fun Θ p h => mem_xVarStarFinset_of_mem_xDed (by
+      by_contra hc
+      exact h (dedLevel_eq_zero_of_not_mem hc))
+  have e1 : ∑ p ∈ xVarStarFinset Δ, dedLevel Δ p
+      = ∑ p ∈ xVarStarFinset Δ ∪ xVarStarFinset Γ, dedLevel Δ p :=
+    Finset.sum_subset Finset.subset_union_left fun p _ hp => by
+      by_contra hc
+      exact hp (hz Δ p hc)
+  have e2 : ∑ p ∈ xVarStarFinset Γ, dedLevel Γ p
+      = ∑ p ∈ xVarStarFinset Δ ∪ xVarStarFinset Γ, dedLevel Γ p :=
+    Finset.sum_subset Finset.subset_union_right fun p _ hp => by
+      by_contra hc
+      exact hp (hz Γ p hc)
+  rw [xSar, xSar, e1, e2]
+  exact Finset.sum_congr rfl fun p _ => hdedl p
+
 /-- **The last component drops with the variables it is read over**, at a step that leaves the
 arities alone — which is what a record of the solution does, every rule that creates one being a
 rule that resolves a variable. -/
