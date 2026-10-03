@@ -669,11 +669,18 @@ can be stated in the thesis' own terms:
   records the two readings of §4.1's conventions on the unifiers that this needed, one of which the
   thesis queries itself and whose obvious reading is false.
 
-  **And `Narrowing` strictly drops the first component** (`xNarr_lt_of_narrowing`), which is
-  `lem:term_princ`'s leading case: the narrowable terms of the system the step leaves are among the
-  *narrowed* narrowable terms of the system it left, and the redex itself is not in the image. Two
-  facts about §2.5's replacement went into it that its own layer did not have — the subterms of a
-  replaced term, and that a term the redex does not reach is left alone.
+  **And the first component is settled for all ten rules.** It never rises — `Coalesce`,
+  `Imitate`, `Project`, `Discard` and `Relate` through `XTermPre`, `Constrain` through
+  `xNarr_le_of_constrain`, and the two `Context` rules through `xNarr_le_of_context₁`/`₂` — and at
+  **`Narrowing` it strictly drops** (`xNarr_lt_of_narrowing`), which is `lem:term_princ`'s leading
+  case: the narrowable terms of the system the step leaves are among the *narrowed* narrowable
+  terms of the system it left, and the redex itself is not in the image, its narrowing being `rμ`,
+  which the step has just marked normal. Two facts about §2.5's replacement went into it that its
+  own layer did not have — the subterms of a replaced term, and that a term the redex does not
+  reach is left alone — and the `Context` cases turn on the same coincidence `xSt` rests on: a
+  normality condition carries no `measVals`, so the block a `Context` rule inserts contributes only
+  the holes' own terms, each of which is a variable of one of the `lᵢ` the step has just marked
+  normal.
 
   What is left of §4.5 is **`lem:secrets`** (procedure.tex:6363–6580) — a well-founded induction on
   recipes under the pre-order `≺`, with two mutually-referencing variants, which is the hardest
