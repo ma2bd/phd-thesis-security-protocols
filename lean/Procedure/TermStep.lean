@@ -3057,6 +3057,113 @@ theorem xLevelSum_le_project [Subsingleton ι] (i : ι) (hR : R.Finite) {Γ₁ �
 
 end PreReplay
 
+/-! ## What a rule that inserts a **rule-free** block does to the third component
+
+Both `Context` rules insert a block and unify; `Context-2`'s block holds constraints, normality
+conditions and an equation, and `Context-1`'s holds one environment rule besides. The rule-free
+case is the one `lem:secrets` applies to on the nose: every rule of the new system is an old rule
+substituted, which is `lem:subst_phiN`'s hypothesis (4), and the block's own items only *add*
+facts and normality conditions. `Context-1` then reduces to it by `xLevelSum_le_of_rule_node`,
+which is exactly the thesis' detour through `Σ₁'` (procedure.tex:7065–7108).
+-/
+
+section Block
+
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **A rule-free block publishes nothing and keeps the parameter count.** -/
+theorem nPars_block {Γ₁ Γ₂ B : XSystem S α ι} (hpar : ∀ jt ∈ B, XItem.par jt = none) :
+    nPars (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) = nPars (Γ₁ ++ Γ₂) := by
+  have hz : nPars (xRecordsFo (ι := ι) xs μ) = 0 :=
+    nPars_eq_zero_of_par_none par_eq_none_of_mem_records
+  rw [nPars_append, hz, nPars_substFo, nPars_append, nPars_append,
+    nPars_eq_zero_of_par_none hpar, nPars_append]
+  omega
+
+/-- The system a block with one environment rule in it leaves, cut at that rule. -/
+theorem substFo_block_cut {Γ₁ Γ₂ B₁ B₂ : XSystem S α ι} (it : XItem S α ι) :
+    xSubstFo μ (Γ₁ ++ (B₁ ++ it :: B₂) ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ
+      = xSubstFo μ (Γ₁ ++ B₁) ++ XItem.substFo μ it ::
+          (xSubstFo μ (B₂ ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) := by
+  simp [xSubstFo]
+
+/-- And the same system with that rule removed. -/
+theorem substFo_block_cut' {Γ₁ Γ₂ B₁ B₂ : XSystem S α ι} :
+    xSubstFo μ (Γ₁ ++ B₁) ++ (xSubstFo μ (B₂ ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ)
+      = xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ := by
+  simp [xSubstFo]
+
+/-- **The rules of the system a rule-free block leaves are the old ones, substituted.** -/
+theorem mem_know_of_mem_block {Γ₁ Γ₂ B : XSystem S α ι}
+    (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)
+    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XRule (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) M t) :
+    ∃ t₀ : Val S α ι τ, XRule (Γ₁ ++ Γ₂) M t₀ ∧ t = Val.isubst (diag μ) t₀ := by
+  rcases List.mem_append.mp h with h1 | h1
+  · obtain ⟨t₀, ht₀, rfl⟩ := mem_know_of_mem_xSubstFo h1
+    refine ⟨t₀, ?_, rfl⟩
+    rcases List.mem_append.mp ht₀ with h2 | h2
+    · rcases List.mem_append.mp h2 with h3 | h3
+      · exact List.mem_append_left _ h3
+      · exact absurd h3 (hB _ _ _)
+    · exact List.mem_append_right _ h2
+  · obtain ⟨p, -, heq⟩ := List.mem_map.mp h1
+    exact absurd heq (by simp)
+
+/-- **And the normality conditions grow.** -/
+theorem valImg_xNormVals_block {Γ₁ Γ₂ B : XSystem S α ι} :
+    valImg μ (xNormVals (Γ₁ ++ Γ₂))
+      ⊆ xNormVals (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) := by
+  rintro q ⟨p, hp, rfl⟩
+  rw [mem_xNormVals] at hp
+  refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.norm p.2, ?_, rfl⟩)
+  rcases List.mem_append.mp hp with h | h
+  · exact List.mem_append_left _ (List.mem_append_left _ h)
+  · exact List.mem_append_right _ h
+
+end Block
+
+section BlockLevel
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+  {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The third component at a rule that inserts a rule-free block and unifies.** -/
+theorem xLevelSum_le_of_block (i : ι) (hR : R.Finite) {Γ₁ Γ₂ B : XSystem S α ι}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hpar : ∀ jt ∈ B, XItem.par jt = none)
+    (hfr : ∀ jt ∈ B, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)
+    (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i) :
+    xLevelSum R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) ≤ xLevelSum R (Γ₁ ++ Γ₂) := by
+  have hmem : ∀ it ∈ Γ₁ ++ Γ₂,
+      XItem.substFo μ it ∈ xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ := by
+    intro it hit
+    refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
+    rcases List.mem_append.mp hit with h | h
+    · exact List.mem_append_left _ (List.mem_append_left _ h)
+    · exact List.mem_append_right _ h
+  have hlv : XLevelsOk (Γ₁ ++ Γ₂) (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) :=
+    xLevelsOk_block hpar hfr
+  refine xLevelSum_le_of_record (μ := μ) i hR hwf hwf' hstrat hlv (xRecordOk_idSubst hwf hlv)
+    (fun N u hd => ?_) (fun υ N u hr hnb => ?_) (le_of_eq (nPars_block hpar))
+  · refine xDedNorm_subst_of_items (ρ := Term.idSubst) valImg_xNormVals_block
+      (fun M t hm => ?_) (fun X t hm => ?_) hd
+    · rw [Term.subst_id]
+      exact hmem _ hm
+    · exact XDed.fact (Or.inl ⟨X, by rw [Term.subst_id], hmem _ hm⟩)
+  · obtain ⟨u₀, hr₀, rfl⟩ := mem_know_of_mem_block hB hr
+    refine ⟨N, u₀, hr₀, xNormBased_of_substFo_of_xNarr_eq i hsub heq ?_ hnb,
+      (Term.subst_id N).symm, rfl⟩
+    exact mem_xSt_of_mem_measVals hr₀ (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+
+end BlockLevel
+
+
 
 /-! ## `lem:term_preres`: the six conclusions of one pre-resolution step
 
@@ -3862,6 +3969,40 @@ theorem xLevelSum_le_of_rule_node [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ
     (le_of_eq (nPars_insert_know M' v)) fun k hk => ?_)
   · rfl
   · simpa using xVisibleAt_insert_know M' v hk
+
+/-- **And at a block with one environment rule in it**, which is `Context-1`: the thesis' detour
+through `Σ₁'` — the same step with that rule left out — composed with the fact that the rule adds
+no secret and lowers no level (procedure.tex:7065–7108). -/
+theorem xLevelSum_le_of_block_rule (i : ι) (hR : R.Finite) {μ : Subst S α α}
+    {xs : List (Sigma α)} {Γ₁ Γ₂ B₁ B₂ : XSystem S α ι}
+    {τ' : S.Srt} {M' : Term S α τ'} {v : Val S α ι τ'}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hpar : ∀ jt ∈ B₁ ++ B₂, XItem.par jt = none)
+    (hfr : ∀ jt ∈ B₁ ++ B₂, ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed (Γ₁ ++ Γ₂))
+    (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B₁ ++ B₂)
+    (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) i
+      = xNarr R (Γ₁ ++ Γ₂) i)
+    {τ : S.Srt} {Mu : Term S α τ} {w : Val S α ι τ}
+    (hruleN : XRule (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) Mu w)
+    (hnbN : XNormBased R (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) w)
+    (hnode : (⟨τ', Val.isubst (diag μ) v i⟩ : STerm S α) ∈ (w i).subterms)
+    (hprecN : XPrec (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) Mu M') :
+    xLevelSum R (xSubstFo μ (Γ₁ ++ (B₁ ++ XItem.know M' v :: B₂) ++ Γ₂) ++ xRecordsFo xs μ)
+      ≤ xLevelSum R (Γ₁ ++ Γ₂) := by
+  have : Finite ι := Finite.of_subsingleton
+  rw [substFo_block_cut (XItem.know M' v)]
+  refine le_trans ?_ (xLevelSum_le_of_block i hR hwf hwf' hstrat hpar hfr hB hsub heq)
+  have h := xLevelSum_le_of_rule_node (R := R) (Γ₁ := xSubstFo μ (Γ₁ ++ B₁))
+    (Γ₂ := xSubstFo μ (B₂ ++ Γ₂) ++ xRecordsFo xs μ) (M' := M') (v := Val.isubst (diag μ) v)
+    i hR (by rw [substFo_block_cut']; exact hruleN)
+    (by rw [substFo_block_cut']; exact hnbN) hnode
+    (by rw [substFo_block_cut']; exact hprecN)
+  rw [substFo_block_cut'] at h
+  exact h
 
 end SecrInsert
 
