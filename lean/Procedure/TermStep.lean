@@ -2084,6 +2084,22 @@ theorem xDed_substFo_of_xFactsNorm {τ : S.Srt} (M : Term S α τ) (t : Val S α
   · exact XDed.fact (Or.inr ⟨List.mem_map.mpr ⟨XItem.know N v, hrule, rfl⟩,
       hnb.map (valImg_xNormVals_substFo μ Γ)⟩)
 
+/-- **The visibility replay at `Σ' = Σμ`**: a recipe that made `t` visible at `k` makes `tμ`
+visible at `k`. This is what `lem:comp_ell` takes from `lem:inv_deduc_local`, read for a step that
+substitutes: the derivation replays and neither `maxar` nor `maxpar` moves, the arities being
+positions the substitution does not touch. -/
+theorem xVisibleAt_substFo {q : STerm S α} {k : ℕ} (h : XVisibleAt R Γ q k) :
+    XVisibleAt R (xSubstFo μ Γ) (⟨q.1, q.2.subst μ⟩ : STerm S α) k := by
+  obtain ⟨N, hN, har, hpar⟩ := h
+  refine ⟨N, ?_, ?_, ?_⟩
+  · have h1 := xDed_substFo_of_xFactsNorm (μ := μ) N (fun _ : ι => q.2) hN
+    have h2 : Val.isubst (diag μ) (fun _ : ι => q.2) = fun _ : ι => q.2.subst μ := by
+      funext j
+      simp only [isubst_diag_apply]
+    rwa [h2] at h1
+  · rwa [maxar_substFo]
+  · rwa [maxpar_substFo]
+
 end SecrCases
 
 section Secrets
@@ -2281,6 +2297,20 @@ theorem xLevelSum_le_substFo_of_xNarr_eq (i : ι) (hR : R.Finite) (hwf : XSysWF 
       XVisibleAt R (xSubstFo μ Γ) (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
     xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
   xLevelSum_le_substFo i hR hwf hstrat (exists_xRule_of_substFo_of_xNarr_eq i hsub heq) hvis
+
+/-- **The third component at `Σ' = Σμ`, with nothing left to supply but the first component's own
+inclusion.** This is the chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" for a substituting step
+(procedure.tex:6676–6688): with `narr` known not to have moved, `lem:subst_phiN` gives hypothesis
+(4), `lem:secrets` carries the secrets across, and `lem:inv_deduc_local` keeps them visible where
+they were. -/
+theorem xLevelSum_le_substFo_of_narr (i : ι) (hR : R.Finite) (hwf : XSysWF Γ)
+    (hstrat : XStrat Γ)
+    (hsub : xNarrSet R (xSubstFo μ Γ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
+    (heq : xNarr R (xSubstFo μ Γ) i = xNarr R Γ i) :
+    xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
+  xLevelSum_le_substFo_of_xNarr_eq i hR hwf hstrat hsub heq
+    fun _ _ hv => xVisibleAt_substFo hv
 
 end Secrets
 

@@ -204,6 +204,12 @@ theorem maxpar_forall₂ {Γ Δ : XSystem S α ι}
     (M : Term S α τ) : maxpar Γ M = maxpar Δ M :=
   Finset.sup_congr rfl fun p _ => parLevel_forall₂ h p
 
+theorem maxar_forall₂ {Γ Δ : XSystem S α ι}
+    (h : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
+      XItem.dedVar it = XItem.dedVar jt) Γ Δ) {τ : S.Srt}
+    (M : Term S α τ) : maxar Γ M = maxar Δ M :=
+  Finset.sup_congr rfl fun p _ => dedLevel_forall₂ h p
+
 /-- So the pre-order is the same relation on both systems. -/
 theorem xPrec_forall₂ {Γ Δ : XSystem S α ι}
     (h : List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
@@ -229,6 +235,33 @@ theorem forall₂_substFo (μ : Subst S α α) (Γ : XSystem S α ι) :
     List.Forall₂ (fun it jt => XItem.par it = XItem.par jt ∧
       XItem.dedVar it = XItem.dedVar jt) (xSubstFo μ Γ) Γ :=
   forall₂_map_of_selectors (XItem.par_substFo μ) (XItem.dedVar_substFo μ) Γ
+
+section SubstFoLevels
+
+variable [DecidableEq (Sigma α)]
+
+theorem parLevel_substFo (μ : Subst S α α) (Γ : XSystem S α ι) (p : Sigma α) :
+    parLevel (xSubstFo μ Γ) p = parLevel Γ p :=
+  parLevel_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) (forall₂_substFo μ Γ)) p
+
+theorem dedLevel_substFo (μ : Subst S α α) (Γ : XSystem S α ι) (p : Sigma α) :
+    dedLevel (xSubstFo μ Γ) p = dedLevel Γ p :=
+  dedLevel_forall₂ (forall₂_substFo μ Γ) p
+
+theorem maxpar_substFo (μ : Subst S α α) (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+    maxpar (xSubstFo μ Γ) M = maxpar Γ M :=
+  maxpar_forall₂ (List.Forall₂.imp (fun _ _ hit => hit.1) (forall₂_substFo μ Γ)) M
+
+theorem maxar_substFo (μ : Subst S α α) (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) :
+    maxar (xSubstFo μ Γ) M = maxar Γ M :=
+  maxar_forall₂ (forall₂_substFo μ Γ) M
+
+/-- **So the pre-order does not move when the values are substituted.** -/
+theorem xPrec_substFo (μ : Subst S α α) (Γ : XSystem S α ι) {τ τ' : S.Srt} {M : Term S α τ}
+    {N : Term S α τ'} : XPrec (xSubstFo μ Γ) M N ↔ XPrec Γ M N :=
+  xPrec_forall₂ (forall₂_substFo μ Γ)
+
+end SubstFoLevels
 
 variable [DecidableEq (Sigma α)] {μ : Subst S α α}
 
