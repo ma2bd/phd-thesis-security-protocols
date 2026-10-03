@@ -2979,4 +2979,79 @@ theorem xLevelSum_le_project [Subsingleton ι] (i : ι) (hR : R.Finite) {Γ₁ �
 
 end PreReplay
 
+
+/-! ## `lem:term_preres`: the six conclusions of one pre-resolution step
+
+`lem:term_preres` (procedure.tex:6633–6690) lists six conclusions, four unconditional and two
+under "si `narr(Σ)=narr(Σ')`". `XTermPreStep` bundles them, and `xTermPreStep_of_xStep` proves the
+bundle for one step of `Coalesce`, `Imitate` or `Project` — the three rules the lemma is about,
+`Fail` producing no system.
+
+The hypotheses are the invariants §4.3 maintains along a derivation: well-formedness of both
+systems, stratification and Proposition 4.16 of the first, and §4.1's convention on the unifier
+(finding 89). The thesis has all of them from "`Σ` accessible".
+-/
+
+section TermPreresDef
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **The six conclusions of `lem:term_preres`, for one step.** -/
+structure XTermPreStep (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
+  /-- The four read off the system's own terms. -/
+  pre : XTermPre R i Γ Δ
+  /-- `ℓ(Σ') ≤ ℓ(Σ)`, once the first component has not moved. -/
+  level : xNarr R Δ i = xNarr R Γ i → xLevelSum R Δ ≤ xLevelSum R Γ
+  /-- `nmatch(Σ') ≤ nmatch(Σ)`, under the same condition. -/
+  nmatch : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i ≤ xNmatch R Γ i
+
+theorem XTermPreStep.rfl' [Finite ι] (R : Rules S α) (i : ι) (Γ : XSystem S α ι) :
+    XTermPreStep R i Γ Γ :=
+  ⟨XTermPre.rfl' R i Γ, fun _ => le_rfl, fun _ => le_rfl⟩
+
+/-- **And the six compose along a derivation.** The conditional pair composes because the first
+component never rises: if it has not moved from one end to the other, it has not moved at any
+step — which is exactly how the thesis reduces the lemma to "une seule étape de règle". -/
+theorem XTermPreStep.trans [Finite ι] {i : ι} {Γ Δ Θ : XSystem S α ι}
+    (h₁ : XTermPreStep R i Γ Δ) (h₂ : XTermPreStep R i Δ Θ) : XTermPreStep R i Γ Θ := by
+  have hmid : xNarr R Θ i = xNarr R Γ i →
+      xNarr R Δ i = xNarr R Γ i ∧ xNarr R Θ i = xNarr R Δ i := by
+    intro heq
+    have h1 := h₁.pre.narr
+    have h2 := h₂.pre.narr
+    omega
+  refine ⟨h₁.pre.trans h₂.pre, fun heq => ?_, fun heq => ?_⟩
+  · exact le_trans (h₂.level (hmid heq).2) (h₁.level (hmid heq).1)
+  · exact le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1)
+
+end TermPreresDef
+
+section TermPreres
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+theorem xTermPreStep_of_xStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
+    (hwf : XSysWF Γ) (hwf' : XSysWF Δ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
+    (hcl : ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
+      Δ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Γ i μ)
+    (hstep : XStep Γ (some Δ)) : XTermPreStep R i Γ Δ := by
+  have : Finite ι := Finite.of_subsingleton
+  refine ⟨xTermPre_of_xStep hcl hstep, ?_, ?_⟩
+  · cases hstep with
+    | coalesce hne => exact fun _ => xLevelSum_le_coalesce i hR hwf hwf' hstrat
+    | imitate hf hpub Xs ts hXs hXsnd =>
+      exact fun _ => xLevelSum_le_imitate i hR hwf hwf' hstrat hpub hXs
+    | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
+        hxsfresh hμimg hμvars =>
+      exact fun heq => xLevelSum_le_project i hR hf hwf hwf' hstrat hok hleg hrule hX hunif
+        (xNarrSet_subset_project (hcl _ _ _ rfl)) heq
+  · cases hstep with
+    | coalesce hne => exact fun _ => xNmatch_le_coalesce i hR
+    | imitate hf hpub Xs ts hXs hXsnd => exact fun _ => xNmatch_le_imitate i hR
+    | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
+        hxsfresh hμimg hμvars =>
+      exact fun heq => xNmatch_le_project i hR (xNarrSet_subset_project (hcl _ _ _ rfl)) heq
+
+end TermPreres
+
 end Procedure
