@@ -550,7 +550,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ)
       (hvfo : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
       (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
-      (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xValVars Γ)
+      (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xPhiVars Γ)
       (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
         q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset) :
       XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
@@ -788,7 +788,7 @@ inductive XNarrowStep (R : Rules S α) : XSystem S α ι → XSystem S α ι →
       (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ)
       (hvfo : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
       (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
-      (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xValVars Γ)
+      (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xPhiVars Γ)
       (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
         q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset) :
       XNarrowStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)

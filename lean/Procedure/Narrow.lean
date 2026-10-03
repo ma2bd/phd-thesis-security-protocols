@@ -1158,12 +1158,12 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
   set ρ : ElemRepl S α := ⟨f, ws, r⟩ with hρdef
   have hsat₀ : XSatBy E R false rc lv₀ Γ := hsat.congr_lv hoff
   -- the redex's variables are the system's, the rule's are fresh
-  have ht₀vars : ∀ p ∈ (Term.app f rfl ws).varFinset, p ∈ xValVars Γ :=
-    fun p hp => mem_xValVars_of_mem_varFinset_xSt hst hp
+  have ht₀vars : ∀ p ∈ (Term.app f rfl ws).varFinset, p ∈ xPhiVars Γ :=
+    fun p hp => mem_xPhiVars_of_mem_varFinset_xSt hst hp
   have hVsep : ∀ p ∈ (Term.app f rfl ws).varFinset ∪ l.varFinset, p ∉ xIntro Γ := by
     intro p hp
     rcases Finset.mem_union.mp hp with hp | hp
-    · exact hsep p (ht₀vars p hp)
+    · exact hsep p (xPhiVars_subset_xValVars Γ (ht₀vars p hp))
     · exact fun hc => hlfresh p hp (mem_xVars_of_mem_xIntro hc)
   -- the unifier of the redex and the rule, which the extended assignment absorbs
   have heqv : Val.isubst lv₀ (fun _ => Term.app f rfl ws : Val S α ι (S.resSort f))
@@ -1224,7 +1224,8 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
       have hpp : p ∈ (Term.app f rfl ws).varFinset := by
         rw [Term.varFinset_app]
         exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩
-      exact congrFun (hoff p (mem_xVars_of_mem_xValVars (ht₀vars p hpp))) i₀
+      exact congrFun
+        (hoff p (mem_xVars_of_mem_xValVars (xPhiVars_subset_xValVars _ (ht₀vars p hpp)))) i₀
     rw [h1]
     exact hargs i
   have hnormN : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ (Γ₁ ++ it :: Γ₂) → ∀ i : ι,

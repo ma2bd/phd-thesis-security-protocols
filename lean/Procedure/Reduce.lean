@@ -92,6 +92,39 @@ theorem vars_subset_valVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem
   | _ => exact absurd hq (by simp [XItem.measVals])
 
 /-- **So a term of the system has only the system's own value variables.** -/
+theorem vars_subset_phiVars_of_mem_measVals [DecidableEq (Sigma α)] {it : XItem S α ι}
+    {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) :
+    Val.vars q.2 ⊆ XItem.phiVars it := by
+  cases it with
+  | pub w => exact absurd hq (by simp [XItem.measVals])
+  | ded X t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
+               exact subset_rfl
+  | know M t => obtain rfl : q = ⟨_, t⟩ := by simpa [XItem.measVals] using hq
+                exact subset_rfl
+  | eq u v =>
+    rcases (by simpa [XItem.measVals] using hq : q = ⟨_, u⟩ ∨ q = ⟨_, v⟩) with rfl | rfl
+    · exact Set.subset_union_left
+    · exact Set.subset_union_right
+  | neq u v =>
+    rcases (by simpa [XItem.measVals] using hq : q = ⟨_, u⟩ ∨ q = ⟨_, v⟩) with rfl | rfl
+    · exact Set.subset_union_left
+    · exact Set.subset_union_right
+  | eqn Zs M N => exact absurd hq (by simp [XItem.measVals])
+  | norm t => exact absurd hq (by simp [XItem.measVals])
+  | solFo x t => exact absurd hq (by simp [XItem.measVals])
+  | solSo X M => exact absurd hq (by simp [XItem.measVals])
+
+/-- **A variable of one of the system's terms is a variable of `Φ, 𝒞`** — the reading
+`Narrowing`'s side condition on its redex asks for, and the one a normality condition cannot
+satisfy. -/
+theorem mem_xPhiVars_of_mem_varFinset_xSt [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+    {i : ι} {q : STerm S α} (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
+    p ∈ xPhiVars Γ := by
+  obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+  obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp (by simpa using hw)
+  refine Set.mem_biUnion hit (vars_subset_phiVars_of_mem_measVals hwit ?_)
+  exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hqw hp)⟩
+
 theorem mem_xValVars_of_mem_varFinset_xSt [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
     {i : ι} {q : STerm S α} (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) :
     p ∈ xValVars Γ := by

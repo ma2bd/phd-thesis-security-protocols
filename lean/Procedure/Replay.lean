@@ -570,4 +570,120 @@ theorem xStep_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XStep Γ'
 
 end Pre
 
+/-! ## Table 4.2's rules replay
+
+`Constrain`, `Relate` and `Discard` first: the three that read the system only through its facts,
+its levels and its freshness conditions.
+-/
+
+section Main
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
+
+/-- **`Constrain` replays.** -/
+theorem xMainStep_constrain_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (heq : Γ' = Γ'₁ ++ XItem.eq u v :: Γ'₂)
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hμ : FoOk μ (Γ'₁ ++ Γ'₂ ++ [XItem.norm u]))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hxsnd : xs.Nodup)
+    (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ')
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ')
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
+    ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
+      XSubN Δ (xSubstFo μ (Γ'₁ ++ Γ'₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂) (it := XItem.eq u v)
+      (by rw [h.1, heq]) rfl
+  have hdΓ : xDropNorm (A ++ XItem.eq u v :: B) = xDropNorm Γ' := by rw [← hdec, h.1]
+  have hdnew : xDropNorm (A ++ B ++ [XItem.norm u])
+      = xDropNorm (Γ'₁ ++ Γ'₂ ++ [XItem.norm u]) := by
+    simp only [xDropNorm_append, hA, hB]
+  have hnorms : ∀ jt ∈ A ++ B ++ [XItem.norm u], XItem.isNorm jt = true →
+      jt ∈ Γ'₁ ++ Γ'₂ ++ [XItem.norm u] := by
+    intro jt hjt hnjt
+    simp only [List.mem_append, List.mem_singleton] at hjt ⊢
+    rcases hjt with hc | rfl
+    · refine Or.inl ?_
+      have hΓ : jt ∈ Γ := by
+        rw [hdec]
+        simp only [List.mem_append, List.mem_cons]
+        tauto
+      have hΓ' := h.2 jt hΓ hnjt
+      rw [heq] at hΓ'
+      simp only [List.mem_append, List.mem_cons] at hΓ'
+      rcases hΓ' with hc' | rfl | hc'
+      · tauto
+      · exact absurd hnjt (by simp [XItem.isNorm])
+      · tauto
+    · exact Or.inr rfl
+  refine ⟨xSubstFo μ (A ++ B ++ [XItem.norm u]) ++ xRecordsFo xs μ, ?_, ?_⟩
+  · rw [hdec]
+    refine XMainStep.constrain hunif (foOk_congr hdnew.symm hμ) hsupp hxs hxsnd ?_ ?_ hμvars
+    · intro p hp
+      rw [xIntro_congr hdΓ]
+      exact hxsfresh p hp
+    · intro p hp q hq
+      obtain ⟨h1, h2⟩ := hμimg p hp q hq
+      exact ⟨h1, by rw [xSolved_congr hdΓ]; exact h2⟩
+  · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hdnew hnorms
+
+/-- **`Relate` replays.** Its one freshness premise is the only thing to transport. -/
+theorem xMainStep_relate_subN (h : XSubN Γ Γ') {τ : S.Srt} (X₀ : α τ) {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} (hrule : XRule Γ' M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ') :
+    ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
+      XSubN Δ (Γ' ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+  refine ⟨Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
+    XMainStep.relate X₀ ((xRule_congr h.1).mpr hrule)
+      (fun hc => hX₀ (xVars_mono_of_subset h.subset hc)), ?_, ?_⟩
+  · simp only [xDropNorm_append, h.1]
+  · intro jt hjt hnjt
+    rcases List.mem_append.mp hjt with hc | hc
+    · exact List.mem_append_left _ (h.2 jt hc hnjt)
+    · exact List.mem_append_right _ hc
+
+/-- **`Discard` replays.** Its deducibility premise reads the facts, its legality the parameters
+and its order premise the levels: all three are read off the system without its normality
+conditions. -/
+theorem xMainStep_discard_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} {τ : S.Srt}
+    {M N : Term S α τ} {t : Val S α ι τ} (heq : Γ' = Γ'₁ ++ XItem.know M t :: Γ'₂)
+    (hded : XDed (xFactsSyn (Γ'₁ ++ Γ'₂)) N t) (hN : XRecipeOpen Γ'₁ N)
+    (hprec : XPrec Γ' N M) :
+    ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
+      XSubN Δ (Γ'₁ ++ XItem.eqn [] N M :: Γ'₂) := by
+  obtain ⟨A, B, hdec, hA, hB⟩ :=
+    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂) (it := XItem.know M t)
+      (by rw [h.1, heq]) rfl
+  have hdΓ : xDropNorm (A ++ XItem.know M t :: B) = xDropNorm Γ' := by rw [← hdec, h.1]
+  have hdAB : xDropNorm (A ++ B) = xDropNorm (Γ'₁ ++ Γ'₂) := by
+    simp only [xDropNorm_append, hA, hB]
+  have hfacts : xFactsSyn (A ++ B) = xFactsSyn (Γ'₁ ++ Γ'₂) :=
+    xFactsC_congr hdAB Term.idSubst (dsubstVars S α ι)
+  have hded' : XDed (xFactsSyn (A ++ B)) N t := by
+    rw [hfacts]
+    exact hded
+  refine ⟨A ++ XItem.eqn [] N M :: B, ?_, ?_, ?_⟩
+  · rw [hdec]
+    exact XMainStep.discard hded' (xRecipeOpen_congr hA.symm hN) (xPrec_congr hdΓ.symm hprec)
+  · simp only [xDropNorm_append,
+      xDropNorm_cons_not_norm (rfl : XItem.isNorm (XItem.eqn [] N M) = false), hA, hB]
+  · intro jt hjt hnjt
+    have hΓ : jt ∈ Γ := by
+      rw [hdec]
+      simp only [List.mem_append, List.mem_cons] at hjt ⊢
+      rcases hjt with hc | rfl | hc
+      · tauto
+      · exact absurd hnjt (by simp [XItem.isNorm])
+      · tauto
+    have hΓ' := h.2 jt hΓ hnjt
+    rw [heq] at hΓ'
+    simp only [List.mem_append, List.mem_cons] at hΓ' ⊢
+    rcases hΓ' with hc | rfl | hc
+    · tauto
+    · exact absurd hnjt (by simp [XItem.isNorm])
+    · tauto
+
+end Main
+
 end Procedure

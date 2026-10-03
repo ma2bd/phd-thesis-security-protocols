@@ -605,6 +605,17 @@ theorem xValVars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
     xValVars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xValVars Γ :=
   biUnion_of_ren ρ XItem.valVars (XItem.valVars_ren ρ) Γ
 
+/-- **And of the values of `Φ` and `𝒞`**, which is what `Narrowing`'s redex premise reads. -/
+theorem XItem.phiVars_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.phiVars (XItem.ren ρ it)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.phiVars it := by
+  cases it <;>
+    simp [XItem.ren, XItem.phiVars, Val.vars_ren, Set.image_union]
+
+theorem xPhiVars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xPhiVars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xPhiVars Γ :=
+  biUnion_of_ren ρ XItem.phiVars (XItem.phiVars_ren ρ) Γ
+
 theorem xCovered_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
     xCovered (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xCovered Γ :=
   biUnion_of_ren ρ XItem.covered (XItem.covered_ren ρ) Γ
@@ -2116,7 +2127,7 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ)
     (hvfo : ∀ p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
     (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
-    (ht₀vars : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xValVars Γ)
+    (ht₀vars : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xPhiVars Γ)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset) :
     XMainStep R (xRen ρ Γ) (xRen ρ (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ)) := by
@@ -2194,11 +2205,11 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
     obtain ⟨q, hq, rfl⟩ := hp
     exact not_mem_xVars_ren hinv (hlfresh q hq)
   have ht₀vars' : ∀ p ∈ ((Term.app e.head rfl e.args).subst ρ.toSubst).varFinset,
-      p ∈ xValVars (xRen ρ Γ) := by
+      p ∈ xPhiVars (xRen ρ Γ) := by
     intro p hp
     rw [Term.varFinset_ren', Finset.mem_image] at hp
     obtain ⟨q, hq, rfl⟩ := hp
-    rw [xValVars_xRen]
+    rw [xPhiVars_xRen]
     exact Set.mem_image_of_mem _ (ht₀vars q hq)
   have hμvars' : ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
       ∀ q ∈ (rcRen ρ σ μ p.1 p.2).varFinset,

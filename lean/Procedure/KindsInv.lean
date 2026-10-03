@@ -1163,7 +1163,7 @@ theorem xKindsOk_of_mainStep {R : Rules S α} {Γ Γ' : XSystem S α ι} (hstep 
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
       ht₀vars hμvars =>
     exact xKindsOk_narrowing hrvars hnar hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars
-      hlfresh ht₀vars h
+      hlfresh (fun p hp => xPhiVars_subset_xValVars _ (ht₀vars p hp)) h
   | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
     exact xKindsOk_constrain hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars h
   | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix

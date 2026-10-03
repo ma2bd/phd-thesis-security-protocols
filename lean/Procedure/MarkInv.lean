@@ -1411,7 +1411,8 @@ theorem exists_xMarked_of_mainStep {R : Rules S α} {mk : Marking S α} {Γ Γ' 
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
       ht₀vars hμvars =>
     exact ⟨_, fun p hp => updFo_of_not_mem fun hc => hlfresh p (Finset.mem_coe.mp hc) hp,
-      xMarked_narrowing hrvars hnar hsupp hxs hμvars hlfresh ht₀vars hmk⟩
+      xMarked_narrowing hrvars hnar hsupp hxs hμvars hlfresh
+        (fun p hp => xPhiVars_subset_xValVars _ (ht₀vars p hp)) hmk⟩
   | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
     exact ⟨mk, fun _ _ => rfl, xMarked_constrain hsupp hxs hμvars hmk⟩
   | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix

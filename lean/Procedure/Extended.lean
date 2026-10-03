@@ -199,6 +199,20 @@ def valVars : XItem S α ι → Set (Sigma α)
   | .solFo _ t => Val.vars t
   | .solSo _ _ => ∅
 
+/-- **The first-order variables the values of `Φ` and `𝒞` mention** — the thesis' `var(Φ, 𝒞)`. An
+equation of `Ψ`, a normality condition and a record of `σ` contribute nothing, which is what
+separates this from `valVars`: §4.1.2's `Narrowing` picks its redex among the *terms of `Φ` and
+`𝒞`* ("`t₀` est sous-terme de `Φ`, de `𝒞_=` ou de `𝒞_≠`"), and `𝒩` is where it may **not** be. -/
+def phiVars : XItem S α ι → Set (Sigma α)
+  | .ded _ t => Val.vars t
+  | .eq u v => Val.vars u ∪ Val.vars v
+  | .neq u v => Val.vars u ∪ Val.vars v
+  | .know _ t => Val.vars t
+  | _ => ∅
+
+theorem phiVars_subset_valVars (it : XItem S α ι) : it.phiVars ⊆ it.valVars := by
+  cases it <;> simp [XItem.phiVars, XItem.valVars]
+
 end Vars
 
 end XItem
@@ -208,6 +222,16 @@ end XItem
 /-- The variables the values of a system mention. -/
 def xValVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
   ⋃ it ∈ Γ, XItem.valVars it
+
+/-- **`var(Φ, 𝒞)` for the whole system**, which is where `Narrowing`'s redex lives. -/
+def xPhiVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) : Set (Sigma α) :=
+  ⋃ it ∈ Γ, XItem.phiVars it
+
+theorem xPhiVars_subset_xValVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) :
+    xPhiVars Γ ⊆ xValVars Γ := by
+  intro p hp
+  obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+  exact Set.mem_biUnion hit (XItem.phiVars_subset_valVars it hp')
 
 /-- `param(Σ)`: the parameters the frame publishes. -/
 def xPars (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.par}
