@@ -118,7 +118,8 @@ def Ren.Injective (ρ : Ren S α) : Prop := ∀ (τ : S.Srt) (x y : α τ), ρ �
 /-- **An invertible renaming**, the thesis' "renommage inversible": one with a two-sided inverse.
 On an infinite supply of variables an injection need not be one, but the thesis asks invertibility
 only on `var*(Σ)` — a finite set — and an injection on a finite set extends to a bijection, so
-asking it of the whole map loses nothing. -/
+asking it of the whole map loses nothing. That last step is `exists_renInv_of_injOn` below, so the
+remark is a theorem and not a reading. -/
 structure RenInv (ρ σ : Ren S α) : Prop where
   left : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x
   right : ∀ (τ : S.Srt) (x : α τ), ρ τ (σ τ x) = x
