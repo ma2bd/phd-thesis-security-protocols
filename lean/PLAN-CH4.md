@@ -4192,6 +4192,48 @@ solution back up by the soundness theorems — Proposition 4.12 in miniature. Fi
 what that taught. The examples still to run are the ones with *choices* in them: a system where two
 rules compete (which is what the strategy of §4.5 is for), and one where `Fail` must fire.
 
+### 4a. Stage 0: the contract, and the deletion ledger
+
+The refactors below all touch the state type or the measure, and the development is a **proved
+artifact** — so before any of them, two pieces of scaffolding.
+
+**The contract** (`Procedure/Contract.lean`). Nine signatures are pinned with `#guard_msgs`: the two
+directions of chapter 4's main theorem (`exists_resolved_of_initial_renClosure`,
+`exists_resolved_of_initial`, `xSatisfiable_of_resolved_derivation`, `xSatisfiable_of_resolved`),
+the bridge to chapter 3 (`xSatisfiable_ofCSystem`, `xSysWF_ofCSystem`) and three of chapter 3's own
+results as a backstop. A refactor that silently weakens any of them breaks *that* file.
+
+Checked both ways: tampering with a pinned signature is caught, and adding a spurious hypothesis to
+`exists_resolved_of_initial_renClosure` — which has no consumers, so nothing else would notice —
+breaks `Contract.lean:41`. Worth noting what the second check also showed: most statements in the
+development **cannot** be changed without breaking a consumer (strengthening
+`xSatisfiable_of_resolved` broke `Strat.lean:2852` first), so the contract's job is only to guard
+the top of the dependency graph, where there is nothing downstream to complain.
+
+The termination results are deliberately **not** pinned: the measure is expected to change shape,
+and `lem:term_preres`' conditional clauses are among the things the refactor should remove.
+
+**The ledger.** The point of this work is to remove lines; a stage that does not delete is not
+paying. Baseline at the start of the refactor:
+
+| | files | lines |
+|---|---|---|
+| `Preliminaires/` | 18 | 4,596 |
+| `Specification/` | 31 | 26,954 |
+| `Procedure/` | 52 | 57,734 |
+| total | | **89,385** |
+
+and the invariants the refactor is meant to retire, by number of mentions:
+
+| invariant | mentions | retired by |
+|---|---|---|
+| `XLevelsOk` | 73 | 4b (its `dedLevel` half) |
+| `XTotStratBut` | 49 | the pending region |
+| `XRecordOk` | 29 | 4b, partly |
+| `XMguClosed` | 19 | — (finding 89; stays) |
+| `XRulesLegal` | 10 | the pending region |
+| `XRuleOkOn` | 8 | the pending region |
+
 ### 4b. Annotating the constraints with their arity: two checks that say it works
 
 A cheaper variant of "make the arity intrinsic": leave the terms purely first-order and carry the
