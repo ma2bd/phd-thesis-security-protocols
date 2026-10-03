@@ -618,6 +618,89 @@ theorem xDed_ren [Kinds S] (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = 
       (Val.isubst (diag ρ.toSubst) t) :=
   XDed.substBoth (fun _ _ _ hm => .fact (mem_xFacts_ren h hm)) hd
 
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+
+/-- **An item's condition travels with the renaming**, clause by clause: the recipe stays a recipe
+(`xRecipe_ren`), the derivation renames (`xDed_ren`), the equalities and disequalities and the
+normality conditions travel by the three semantic facts above, and the records travel by the two
+commutations — the renamed assignment at a renamed binder being the renamed value. -/
+theorem xItemOk_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ pre : XSystem S α ι} {it : XItem S α ι}
+    (hok : XItemOk E R weak rc lv Γ pre it) :
+    XItemOk E R weak (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) (xRen ρ pre)
+      (XItem.ren ρ it) := by
+  cases it with
+  | pub w => trivial
+  | ded X t =>
+    obtain ⟨hrec, hded⟩ := hok
+    refine ⟨by rw [rcRen_ren h]; exact xRecipe_ren hrec, ?_⟩
+    cases weak with
+    | true =>
+      obtain ⟨t', hd', heq'⟩ := hded
+      exact ⟨Val.isubst (diag ρ.toSubst) t', by rw [rcRen_ren h]; exact xDed_ren h hd',
+        by rw [isubst_lvRen h]; exact eqv_ren ρ heq'⟩
+    | false =>
+      rw [rcRen_ren h, isubst_lvRen h]
+      exact xDed_ren h hded
+  | eq u v =>
+    change Val.Eqv E (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) u))
+      (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) v))
+    rw [isubst_lvRen h, isubst_lvRen h]
+    exact eqv_ren ρ hok
+  | neq u v =>
+    change Val.Neqv E (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) u))
+      (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) v))
+    rw [isubst_lvRen h, isubst_lvRen h]
+    exact neqv_ren h hok
+  | know M t => trivial
+  | eqn Zs M N => trivial
+  | norm t =>
+    cases weak with
+    | true => trivial
+    | false =>
+      change ∀ i, Normal R (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) t) i)
+      rw [isubst_lvRen h]
+      exact fun i => normal_ren h (hok i)
+  | solFo x t =>
+    cases weak with
+    | true =>
+      change Val.Eqv E (lvRen ρ σ lv _ (ρ _ x))
+        (Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) t))
+      rw [lvRen_ren h, isubst_lvRen h]
+      exact eqv_ren ρ hok
+    | false =>
+      change lvRen ρ σ lv _ (ρ _ x)
+        = Val.isubst (lvRen ρ σ lv) (Val.isubst (diag ρ.toSubst) t)
+      rw [lvRen_ren h, isubst_lvRen h, hok]
+  | solSo X M =>
+    change rcRen ρ σ rc _ (ρ _ X) = (M.subst ρ.toSubst).subst (rcRen ρ σ rc)
+    rw [rcRen_ren h, subst_rcRen h, hok]
+
+/-- **And so does the whole run**, the prefix renaming along with the system. -/
+theorem xRunsFrom_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
+    ∀ (Δ pre : XSystem S α ι), XRunsFrom E R weak rc lv Γ pre Δ →
+      XRunsFrom E R weak (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) (xRen ρ pre) (xRen ρ Δ) := by
+  intro Δ
+  induction Δ with
+  | nil => exact fun _ _ => trivial
+  | cons it rest ih =>
+    intro pre hrun
+    rw [XRunsFrom_cons] at hrun
+    refine (XRunsFrom_cons ..).mpr ⟨xItemOk_ren h hrun.1, ?_⟩
+    have hih := ih (pre ++ [it]) hrun.2
+    rwa [xRen_append] at hih
+
+/-- **`prop:syst_equiv_sub` (5), in the direction the transport is defined**: a solution of `Σ`
+is a solution of `Σρ`, with the assignments read through the inverse. The clause the thesis states
+is the other direction, and it is this one applied at `σ`, since `Σρσ = Σ`. -/
+theorem xSatBy_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι}
+    (hsat : XSatBy E R weak rc lv Γ) :
+    XSatBy E R weak (rcRen ρ σ rc) (lvRen ρ σ lv) (xRen ρ Γ) := by
+  have hr := xRunsFrom_ren h Γ [] hsat
+  rwa [xRen_nil] at hr
+
 end Semantics
 
 /-! ## The subsumption order -/
