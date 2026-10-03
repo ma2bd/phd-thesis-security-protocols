@@ -1,0 +1,351 @@
+import Procedure.Rename
+
+/-!
+# The rules replay modulo normality conditions
+
+`prop:syst_equiv_sub` (6) asks: if `Σ' ⟹ Σ₁'` and `Σ ≥ Σ'`, then `Σ ⟹ Σ₁` for some `Σ₁ ≥ Σ₁'`.
+Subsumption is two things at once (procedure.tex:1653–1659): a renaming carrying `Φ, Ψ, 𝒞, σ` onto
+`Φ', Ψ', 𝒞', σ'`, and the inclusion `𝒩ρ ⊆ 𝒩'` of the normality conditions. `Procedure/Rename.lean`
+does the renaming half; this file does the other, and then the two compose.
+
+The second half is the statement that a step replays **at a system with fewer normality
+conditions** — `XSubN`, which is `≥` with the renaming taken out. It is not a formality, because
+`𝒩` is a *set* in the thesis and a stretch of the list here: the extra conditions sit anywhere, so
+each rule's split `Γ₁ ++ it :: Γ₂` has to be transported, and the output's own normality conditions
+have to be matched back up.
+
+What makes it go through is that the extra conditions are invisible to every premise. Two reasons,
+and each rule uses both:
+
+* a normality condition contributes to no *positional* reading — `xPars`, `xSolved`, `xCovered`,
+  `xIntro`, the facts `Φλ, 𝒞λ`, the levels `parLevel` and `dedLevel` — so all of those are read off
+  `xDropNorm Σ` and are literally equal on the two systems;
+* every item of the poorer system is an item of the richer one, so the readings that *do* see them,
+  `var(Σ)` through the values, only grow. Every premise that reads `var(Σ)`, `intro(Σ)` or
+  `supp(σ)` is a **freshness** premise — and freshness for the richer system is freshness for the
+  poorer.
+
+`Narrowing`'s side condition on `𝒩` is the one that reads the conditions positively, and it reads
+them negatively: the replaced term must not already be marked normal. Fewer conditions, fewer
+things to avoid, so that premise too survives.
+-/
+
+namespace Procedure
+
+open Preliminaires Specification
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-! ## Subsumption with the renaming taken out -/
+
+section Drop
+
+/-- **`Σ ≥ Σ'` with the renaming taken out**: the two systems agree away from their normality
+conditions, and every normality condition of the first is one of the second. -/
+def XSubN (Γ Γ' : XSystem S α ι) : Prop :=
+  xDropNorm Γ = xDropNorm Γ' ∧ ∀ it ∈ Γ, XItem.isNorm it → it ∈ Γ'
+
+theorem mem_xDropNorm_iff {Γ : XSystem S α ι} {it : XItem S α ι} :
+    it ∈ xDropNorm Γ ↔ it ∈ Γ ∧ XItem.isNorm it = false := by
+  rw [xDropNorm, List.mem_filter]
+  exact and_congr_right fun _ => by simp
+
+theorem xDropNorm_append (A B : XSystem S α ι) :
+    xDropNorm (A ++ B) = xDropNorm A ++ xDropNorm B := List.filter_append ..
+
+theorem xDropNorm_eq_nil_of_all_norm {A : XSystem S α ι}
+    (h : ∀ it ∈ A, XItem.isNorm it = true) : xDropNorm A = [] := by
+  rw [xDropNorm, List.filter_eq_nil_iff]
+  intro it hit
+  simp [h it hit]
+
+theorem xDropNorm_idem (Γ : XSystem S α ι) : xDropNorm (xDropNorm Γ) = xDropNorm Γ := by
+  refine List.filter_eq_self.mpr fun it hit => ?_
+  simp [(mem_xDropNorm_iff.mp hit).2]
+
+/-- **The poorer system's items are the richer one's.** -/
+theorem XSubN.subset {Γ Γ' : XSystem S α ι} (h : XSubN Γ Γ') : ∀ it ∈ Γ, it ∈ Γ' := by
+  intro it hit
+  by_cases hn : XItem.isNorm it = true
+  · exact h.2 it hit hn
+  · have hmem : it ∈ xDropNorm Γ' := by
+      rw [← h.1]
+      exact mem_xDropNorm_iff.mpr ⟨hit, by simpa using hn⟩
+    exact (mem_xDropNorm_iff.mp hmem).1
+
+theorem XSubN.refl (Γ : XSystem S α ι) : XSubN Γ Γ := ⟨rfl, fun _ hit _ => hit⟩
+
+/-! ### Transporting a split
+
+A rule applies at a position of the richer system; the poorer one has the same items in the same
+order, with some normality conditions missing, so it has a matching position. Where the missing
+conditions sit next to the split point the choice is not unique, and any choice does.
+-/
+
+theorem exists_split_of_dropNorm : ∀ (L₁ : XSystem S α ι) (Γ L₂ : XSystem S α ι),
+    xDropNorm Γ = L₁ ++ L₂ →
+    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropNorm A = L₁ ∧ xDropNorm B = L₂ := by
+  intro L₁
+  induction L₁ with
+  | nil => exact fun Γ L₂ h => ⟨[], Γ, rfl, rfl, h⟩
+  | cons it L₁' ih =>
+    intro Γ L₂ h
+    rw [List.cons_append] at h
+    have hit : XItem.isNorm it = false := by
+      have hmem : it ∈ xDropNorm Γ := by
+        rw [h]
+        exact List.mem_cons_self ..
+      exact (mem_xDropNorm_iff.mp hmem).2
+    obtain ⟨A₀, rest, hdec₀, hA₀, hrest⟩ := exists_dropNorm_cons Γ it (L₁' ++ L₂) h
+    obtain ⟨A₁, B, hdec, hA₁, hB⟩ := ih rest L₂ hrest
+    refine ⟨A₀ ++ it :: A₁, B, ?_, ?_, hB⟩
+    · rw [hdec₀, hdec, List.append_assoc, List.cons_append]
+    · rw [xDropNorm_append, xDropNorm_eq_nil_of_all_norm hA₀, List.nil_append,
+        xDropNorm_cons_not_norm hit, hA₁]
+
+theorem XSubN.split {Γ Γ' A' B' : XSystem S α ι} (h : XSubN Γ Γ') (heq : Γ' = A' ++ B') :
+    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropNorm A = xDropNorm A' ∧
+      xDropNorm B = xDropNorm B' := by
+  refine exists_split_of_dropNorm _ _ _ ?_
+  rw [h.1, heq, xDropNorm_append]
+
+theorem XSubN.split_cons {Γ Γ' A' B' : XSystem S α ι} {it : XItem S α ι} (h : XSubN Γ Γ')
+    (hit : XItem.isNorm it = false) (heq : Γ' = A' ++ it :: B') :
+    ∃ A B : XSystem S α ι, Γ = A ++ it :: B ∧ xDropNorm A = xDropNorm A' ∧
+      xDropNorm B = xDropNorm B' := by
+  have hd : xDropNorm Γ = xDropNorm A' ++ it :: xDropNorm B' := by
+    rw [h.1, heq, xDropNorm_append, xDropNorm_cons_not_norm hit]
+  obtain ⟨A, B₀, hdec, hA, hB₀⟩ := exists_split_of_dropNorm _ _ _ hd
+  obtain ⟨A₂, B, hdec₂, hA₂, hB⟩ := exists_dropNorm_cons B₀ it (xDropNorm B') hB₀
+  refine ⟨A ++ A₂, B, ?_, ?_, hB⟩
+  · rw [hdec, hdec₂, List.append_assoc]
+  · rw [xDropNorm_append, xDropNorm_eq_nil_of_all_norm hA₂, List.append_nil, hA]
+
+/-! ### The readings that do not see a normality condition -/
+
+theorem mem_mapOpt_dropNorm {β : Type} {g : XItem S α ι → Option β}
+    (hg : ∀ it : XItem S α ι, XItem.isNorm it = true → g it = none) (Γ : XSystem S α ι)
+    (b : β) : some b ∈ Γ.map g ↔ some b ∈ (xDropNorm Γ).map g := by
+  constructor
+  · intro hb
+    obtain ⟨it, hit, hitb⟩ := List.mem_map.mp hb
+    refine List.mem_map.mpr ⟨it, mem_xDropNorm_iff.mpr ⟨hit, ?_⟩, hitb⟩
+    by_contra hc
+    rw [hg it (by simpa using hc)] at hitb
+    exact absurd hitb (by simp)
+  · intro hb
+    obtain ⟨it, hit, hitb⟩ := List.mem_map.mp hb
+    exact List.mem_map.mpr ⟨it, (mem_xDropNorm_iff.mp hit).1, hitb⟩
+
+theorem biUnion_dropNorm {γ : Type} {f : XItem S α ι → Set γ}
+    (hf : ∀ it : XItem S α ι, XItem.isNorm it = true → f it = ∅) (Γ : XSystem S α ι) :
+    (⋃ it ∈ Γ, f it) = ⋃ it ∈ xDropNorm Γ, f it := by
+  ext x
+  simp only [Set.mem_iUnion₂]
+  constructor
+  · rintro ⟨it, hit, hx⟩
+    refine ⟨it, mem_xDropNorm_iff.mpr ⟨hit, ?_⟩, hx⟩
+    by_contra hc
+    rw [hf it (by simpa using hc)] at hx
+    exact absurd hx (by simp)
+  · rintro ⟨it, hit, hx⟩
+    exact ⟨it, (mem_xDropNorm_iff.mp hit).1, hx⟩
+
+theorem biUnion_mono {γ : Type} {f : XItem S α ι → Set γ} {Γ Γ' : XSystem S α ι}
+    (h : ∀ it ∈ Γ, it ∈ Γ') : (⋃ it ∈ Γ, f it) ⊆ ⋃ it ∈ Γ', f it := by
+  intro x hx
+  simp only [Set.mem_iUnion₂] at hx ⊢
+  obtain ⟨it, hit, hx⟩ := hx
+  exact ⟨it, h it hit, hx⟩
+
+theorem XItem.solvedVar_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+    XItem.solvedVar it = none := by
+  cases it <;> simp_all [XItem.isNorm, XItem.solvedVar]
+
+theorem XItem.par_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+    XItem.par it = none := by
+  cases it <;> simp_all [XItem.isNorm, XItem.par]
+
+theorem XItem.dedVar_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+    XItem.dedVar it = none := by
+  cases it <;> simp_all [XItem.isNorm, XItem.dedVar]
+
+theorem XItem.intro_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+    XItem.intro it = ∅ := by
+  cases it <;> simp_all [XItem.isNorm, XItem.intro, XItem.bound]
+
+/-- **The support of `σ` is read off the system without its normality conditions.** -/
+theorem xSolved_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
+    xSolved Γ = xSolved Γ' := by
+  ext p
+  change some p ∈ Γ.map XItem.solvedVar ↔ some p ∈ Γ'.map XItem.solvedVar
+  rw [mem_mapOpt_dropNorm (fun _ => XItem.solvedVar_of_isNorm) Γ,
+    mem_mapOpt_dropNorm (fun _ => XItem.solvedVar_of_isNorm) Γ', h]
+
+/-- **And so are the parameters.** -/
+theorem xPars_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
+    xPars Γ = xPars Γ' := by
+  ext p
+  change some p ∈ Γ.map XItem.par ↔ some p ∈ Γ'.map XItem.par
+  rw [mem_mapOpt_dropNorm (fun _ => XItem.par_of_isNorm) Γ,
+    mem_mapOpt_dropNorm (fun _ => XItem.par_of_isNorm) Γ', h]
+
+/-- **And the constraints' variables.** -/
+theorem xDed_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
+    xDed Γ = xDed Γ' := by
+  ext p
+  change some p ∈ Γ.map XItem.dedVar ↔ some p ∈ Γ'.map XItem.dedVar
+  rw [mem_mapOpt_dropNorm (fun _ => XItem.dedVar_of_isNorm) Γ,
+    mem_mapOpt_dropNorm (fun _ => XItem.dedVar_of_isNorm) Γ', h]
+
+/-- **And the variables the system introduces.** -/
+theorem xIntro_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
+    xIntro Γ = xIntro Γ' := by
+  rw [xIntro, xIntro, biUnion_dropNorm (fun _ => XItem.intro_of_isNorm) Γ,
+    biUnion_dropNorm (fun _ => XItem.intro_of_isNorm) Γ', h]
+
+/-- **A non-normality item is in one system exactly when it is in the other.** -/
+theorem mem_congr_of_dropNorm {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ')
+    {it : XItem S α ι} (hit : XItem.isNorm it = false) : it ∈ Γ ↔ it ∈ Γ' := by
+  constructor
+  · intro hm
+    have : it ∈ xDropNorm Γ' := by rw [← h]; exact mem_xDropNorm_iff.mpr ⟨hm, hit⟩
+    exact (mem_xDropNorm_iff.mp this).1
+  · intro hm
+    have : it ∈ xDropNorm Γ := by rw [h]; exact mem_xDropNorm_iff.mpr ⟨hm, hit⟩
+    exact (mem_xDropNorm_iff.mp this).1
+
+/-- **So the environment rules are the same.** -/
+theorem xRule_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} : XRule Γ M t ↔ XRule Γ' M t :=
+  mem_congr_of_dropNorm h rfl
+
+/-- **And a recipe is legal at the same positions.** -/
+theorem xRecipeOpen_congr [Kinds S] [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
+    (h : xDropNorm Γ = xDropNorm Γ') {τ : S.Srt} {M : Term S α τ}
+    (hM : XRecipeOpen Γ M) : XRecipeOpen Γ' M := by
+  have he : xPars Γ ∪ xDed Γ = xPars Γ' ∪ xDed Γ' := by rw [xPars_congr h, xDed_congr h]
+  exact RecipeIn.mono he.subset hM
+
+/-- **And a unifier is well formed for one exactly when it is for the other.** -/
+theorem foOk_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') {μ : Subst S α α}
+    (hμ : FoOk μ Γ) : FoOk μ Γ' := by
+  rw [FoOk, ← xSolved_congr h]
+  exact hμ
+
+section Dec
+
+variable [DecidableEq (Sigma α)]
+
+/-- **And what the system covers.** -/
+theorem xCovered_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
+    xCovered Γ = xCovered Γ' := by
+  rw [xCovered, xCovered,
+    biUnion_dropNorm (fun _ => XItem.covered_eq_empty_of_isNorm) Γ,
+    biUnion_dropNorm (fun _ => XItem.covered_eq_empty_of_isNorm) Γ', h]
+
+/-- **A normality condition is still a variable of the system**, so `var(Σ)` only grows — which is
+the direction every freshness premise needs. -/
+theorem xValVars_mono_of_subset {Γ Γ' : XSystem S α ι} (h : ∀ it ∈ Γ, it ∈ Γ') :
+    xValVars Γ ⊆ xValVars Γ' := biUnion_mono h
+
+theorem xVars_mono_of_subset {Γ Γ' : XSystem S α ι} (h : ∀ it ∈ Γ, it ∈ Γ') :
+    xVars Γ ⊆ xVars Γ' := by
+  rw [xVars, xVars]
+  exact Set.union_subset_union
+    (Set.union_subset_union (xValVars_mono_of_subset h) (biUnion_mono h)) (biUnion_mono h)
+
+/-- **The levels are read off the system without its normality conditions.** -/
+theorem parLevel_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') (p : Sigma α) :
+    parLevel Γ p = parLevel Γ' p := by
+  rw [← parLevel_xDropNorm, h, parLevel_xDropNorm]
+
+theorem dedLevel_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') (p : Sigma α) :
+    dedLevel Γ p = dedLevel Γ' p := by
+  rw [← dedLevel_xDropNorm, h, dedLevel_xDropNorm]
+
+theorem maxpar_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') {τ : S.Srt}
+    (M : Term S α τ) : maxpar Γ M = maxpar Γ' M := by
+  rw [maxpar, maxpar]
+  exact Finset.sup_congr rfl fun p _ => parLevel_congr h p
+
+/-- **So Definition 4.6's order is too** — `Discard`'s premise. -/
+theorem xPrec_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') {τ τ' : S.Srt}
+    {M : Term S α τ} {N : Term S α τ'} (hp : XPrec Γ M N) : XPrec Γ' M N := by
+  refine ⟨by rw [← maxpar_congr h, ← maxpar_congr h]; exact hp.1, fun p hp' => ?_⟩
+  rcases hp.2 p hp' with hc | hc
+  · exact Or.inl hc
+  · exact Or.inr (by rw [← dedLevel_congr h, ← maxpar_congr h]; exact hc)
+
+end Dec
+
+/-- **And the facts the system carries**, which is what `Discard`'s deducibility premise reads. -/
+theorem xFactsC_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ')
+    (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    xFactsC rc lv Γ = xFactsC rc lv Γ' := by
+  ext F
+  change some F ∈ Γ.map (XItem.factC rc lv) ↔ some F ∈ Γ'.map (XItem.factC rc lv)
+  rw [mem_mapOpt_dropNorm
+      (fun it hit => by cases it <;> simp_all [XItem.isNorm, XItem.factC, XItem.fact]) Γ,
+    mem_mapOpt_dropNorm
+      (fun it hit => by cases it <;> simp_all [XItem.isNorm, XItem.factC, XItem.fact]) Γ', h]
+
+/-! ### What the rules do to the list
+
+Every rule's output is built by mapping a substitution over a list and appending; neither changes
+which items are normality conditions.
+-/
+
+@[simp] theorem XItem.isNorm_substFo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.isNorm (XItem.substFo μ it) = XItem.isNorm it := by cases it <;> rfl
+
+@[simp] theorem XItem.isNorm_substSo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.isNorm (XItem.substSo μ it) = XItem.isNorm it := by cases it <;> rfl
+
+theorem xDropNorm_map {f : XItem S α ι → XItem S α ι}
+    (hf : ∀ it : XItem S α ι, XItem.isNorm (f it) = XItem.isNorm it) (Γ : XSystem S α ι) :
+    xDropNorm (Γ.map f) = (xDropNorm Γ).map f := by
+  rw [xDropNorm, xDropNorm, List.filter_map]
+  congr 1
+  exact (List.filter_congr fun it _ => by rw [Function.comp_apply, hf it]).symm
+
+theorem xDropNorm_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xDropNorm (xSubstFo μ Γ) = xSubstFo μ (xDropNorm Γ) :=
+  xDropNorm_map (XItem.isNorm_substFo μ) Γ
+
+theorem xDropNorm_xSubstSo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xDropNorm (xSubstSo μ Γ) = xSubstSo μ (xDropNorm Γ) :=
+  xDropNorm_map (XItem.isNorm_substSo μ) Γ
+
+theorem not_isNorm_of_mem_xRecordsFo {xs : List (Sigma α)} {μ : Subst S α α}
+    {it : XItem S α ι} (h : it ∈ xRecordsFo (ι := ι) xs μ) : XItem.isNorm it = false := by
+  obtain ⟨p, -, rfl⟩ := List.mem_map.mp h
+  rfl
+
+/-! ### Tracing the output's normality conditions back
+
+Each rule removes one item and inserts a block; the normality conditions of what comes out are the
+images of those of what went in, so they are traced back through the split and then forward through
+the richer system's own split.
+-/
+
+theorem mem_split_of_norm {Γ Γ' A B A' B' : XSystem S α ι} {it₀ : XItem S α ι}
+    (h : XSubN Γ Γ') (hΓ : Γ = A ++ it₀ :: B) (hΓ' : Γ' = A' ++ it₀ :: B')
+    (hit₀ : XItem.isNorm it₀ = false) {jt : XItem S α ι} (hjt : jt ∈ A ∨ jt ∈ B)
+    (hn : XItem.isNorm jt = true) : jt ∈ A' ∨ jt ∈ B' := by
+  have h1 : jt ∈ Γ := by
+    rw [hΓ]
+    rcases hjt with hc | hc
+    · exact List.mem_append_left _ hc
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc)
+  have h2 := h.2 jt h1 hn
+  rw [hΓ'] at h2
+  rcases List.mem_append.mp h2 with hc | hc
+  · exact Or.inl hc
+  · rcases List.mem_cons.mp hc with rfl | hc'
+    · exact absurd hn (by simp [hit₀])
+    · exact Or.inr hc'
+
+end Drop
+
+end Procedure
