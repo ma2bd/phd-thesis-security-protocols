@@ -467,6 +467,50 @@ theorem xDed_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
     xDed (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xDed Γ :=
   image_of_mem_map_ren ρ XItem.dedVar (XItem.dedVar_ren ρ) Γ
 
+/-- **And so does every reading given as a union over the items.** -/
+theorem biUnion_of_ren (ρ : Ren S α) (f : XItem S α ι → Set (Sigma α))
+    (hf : ∀ it : XItem S α ι,
+      f (XItem.ren ρ it) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' f it)
+    (Γ : XSystem S α ι) :
+    (⋃ it ∈ xRen ρ Γ, f it)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' ⋃ it ∈ Γ, f it := by
+  rw [Set.image_iUnion₂]
+  ext q
+  simp only [xRen, Set.mem_iUnion, List.mem_map, exists_prop]
+  constructor
+  · rintro ⟨it, ⟨jt, hjt, rfl⟩, hq⟩
+    exact ⟨jt, hjt, by rwa [hf] at hq⟩
+  · rintro ⟨jt, hjt, hq⟩
+    exact ⟨XItem.ren ρ jt, ⟨jt, hjt, rfl⟩, by rwa [hf]⟩
+
+/-- **The variable a renamed item binds is the renamed variable.** -/
+@[simp] theorem XItem.bound_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.bound (XItem.ren ρ it)
+      = (XItem.bound it).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
+  cases it <;> rfl
+
+/-- **And the one it records as resolved.** -/
+@[simp] theorem XItem.solvedVar_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.solvedVar (XItem.ren ρ it)
+      = (XItem.solvedVar it).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
+  cases it <;> rfl
+
+theorem xSolved_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xSolved (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xSolved Γ :=
+  image_of_mem_map_ren ρ XItem.solvedVar (XItem.solvedVar_ren ρ) Γ
+
+/-- **And the variables it introduces** — where the equations' binders need the list to rename
+with them, which `XItem.ren` does. -/
+theorem XItem.intro_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.intro (XItem.ren ρ it)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.intro it := by
+  cases it <;> ext q <;>
+    simp [XItem.ren, XItem.intro, XItem.bound, Set.mem_image, eq_comm]
+
+theorem xIntro_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xIntro (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xIntro Γ :=
+  biUnion_of_ren ρ XItem.intro (XItem.intro_ren ρ) Γ
+
 end Pars
 
 section Vars
