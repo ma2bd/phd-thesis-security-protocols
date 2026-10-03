@@ -1712,4 +1712,30 @@ theorem exists_rule_of_secret_mem_subterms {Γ : XSystem S α ι} {i : ι} {q : 
 
 end Decompose
 
+section Minimal
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **And a minimal such rule exists**, `≺` being well founded — the thesis' "soit donc
+`(M₁ ▷ t₁) ∈ Φ^𝒩` tel que `M₁σ'` est minimal pour le pré-ordre `≺`", which is where the
+well-foundedness of `XPrecS` is spent. -/
+theorem exists_minimal_rule {Γ : XSystem S α ι} {i : ι} {q : STerm S α} {τ₀ : S.Srt}
+    {M₀ : Term S α τ₀}
+    (hex : ∃ (τ₁ : S.Srt) (M₁ : Term S α τ₁) (t₁ : Val S α ι τ₁), XRule Γ M₁ t₁ ∧
+      XNormBased R Γ t₁ ∧ IsProperSubterm q.2 (t₁ i) ∧ XPrec Γ M₁ M₀) :
+    ∃ (τ₁ : S.Srt) (M₁ : Term S α τ₁) (t₁ : Val S α ι τ₁), XRule Γ M₁ t₁ ∧
+      XNormBased R Γ t₁ ∧ IsProperSubterm q.2 (t₁ i) ∧ XPrec Γ M₁ M₀ ∧
+      ∀ p : STerm S α, (∃ t : Val S α ι p.1, XRule Γ p.2 t ∧ XNormBased R Γ t ∧
+        IsProperSubterm q.2 (t i) ∧ XPrec Γ p.2 M₀) → ¬ XPrecS Γ p (⟨τ₁, M₁⟩ : STerm S α) := by
+  classical
+  obtain ⟨τ₁, M₁, t₁, hrule, hnb, hprop, hprec⟩ := hex
+  obtain ⟨p, hp, hmin⟩ := (wellFounded_xPrecS Γ).has_min
+    {p : STerm S α | ∃ t : Val S α ι p.1, XRule Γ p.2 t ∧ XNormBased R Γ t ∧
+      IsProperSubterm q.2 (t i) ∧ XPrec Γ p.2 M₀}
+    ⟨(⟨τ₁, M₁⟩ : STerm S α), ⟨t₁, hrule, hnb, hprop, hprec⟩⟩
+  obtain ⟨t, hrule', hnb', hprop', hprec'⟩ := hp
+  exact ⟨p.1, p.2, t, hrule', hnb', hprop', hprec', fun p' hp' => hmin p' hp'⟩
+
+end Minimal
+
 end Procedure
