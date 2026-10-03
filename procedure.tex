@@ -6049,6 +6049,11 @@ Nous notons également $\calRcst$ l'ensemble des membres droits de règles $l
 Le système $\calR$ étant
 sous-terme-convergent, on a par définition: pour toute règle $(l
 \rightarrow r)\in\calR$, $r \in \sst(l) \cup \calRcst$.
+%
+Nous utiliserons l'ensemble $\st(\calRcst)$ des sous-termes des
+éléments de $\calRcst$. Un sous-terme d'un terme clos
+$\calR$-réduit étant clos $\calR$-réduit, on a
+$\calRcst \subseteq \st(\calRcst) \subseteq \calF[\emptyset]\downR$.
  
 \newcommand{\narr}{\operatorname{narr}}
 \newcommand{\nmatch}{\operatorname{nmatch}}
@@ -6089,7 +6094,7 @@ d'environnement $M \ded t$.
 
 Tout d'abord, soit $\Secr(\Sigma)$ l'ensemble des \emph{secrets} de
 $\Sigma$ défini de la manière suivante: $t \in \Secr(\Sigma)$ ssi $t
-\in \calRcst$ ou s'il existe une règle $(M_0 \ded t_0) \in \Phi^\calN$
+\in \st(\calRcst)$ ou s'il existe une règle $(M_0 \ded t_0) \in \Phi^\calN$
 vérifiant %les conditions suivantes:
 \begin{enumerate}[(i)]
 \item $t \in \sst(t_0)$,
@@ -6104,6 +6109,17 @@ vérifiant %les conditions suivantes:
 
 Par secret, on entend ici un terme <<~intéressant à deviner~>> pour
 l'attaquant.
+
+Il est essentiel que la première alternative porte sur
+$\st(\calRcst)$ et non sur $\calRcst$ seul. La règle
+\Contextb{1} peut en effet ajouter à $\Phi$ une règle $M' \ded r$
+dont la valeur $r$ est un membre droit clos $\calR$-réduit; les
+sous-termes stricts de $r$ vérifient alors (i) à (iii) pour cette
+règle, et aucune autre règle de $\Phi^\calN$ ne les porte en
+général --- ils doivent donc être des secrets de tout système, sans
+quoi $\Secr$ croît et le niveau global avec lui. La borne sur le
+niveau global ci-dessous n'en est pas affectée, étant déjà exprimée
+à l'aide de $|\calRcst|_{\st}$.
 
 Un terme $t$ est \emph{visible au
   niveau $k$ dans $\Sigma$} ($0 \leq k \leq k_0$) ss'il existe un
@@ -6511,8 +6527,8 @@ accessible, dans les cas suivants:
   . Montrons que
   $\Secr(\Sigma')\subseteq \Secr(\Sigma)\sigma'$.
 
-  Soit $t' \in \Secr(\Sigma')$. Si $t'\in \calRcst$ alors $t' \in
-  \Secr(\Sigma)\sigma'$. Sinon, comme ${\Phi'}^{\calN'} \subseteq
+  Soit $t' \in \Secr(\Sigma')$. Si $t'\in \st(\calRcst)$ alors, un tel
+  terme étant clos, $t'\sigma' = t'$ et $t' \in \Secr(\Sigma)\sigma'$. Sinon, comme ${\Phi'}^{\calN'} \subseteq
   {\Phi}^{\calN}\sigma'$, il existe une règle $(M_0 \ded t_0) \in
   \Phi^\calN$ vérifiant les conditions suivantes:
   \begin{enumerate}[(i)]
@@ -6864,7 +6880,7 @@ disjointes.
 \end{dem}
 
 
-\subsection{Règles principales} %sauf Discard
+\subsection{Règles principales non prioritaires}
 
 Nous étudions pour finir la terminaison des règles principales non
 prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
@@ -7058,7 +7074,7 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
     = \Phi_1;\, \Psi_1;\, \calC_1;\,\calN_1;\, \sigma_1
   \end{multline*}
   On a naturellement $\cfun(\Sigma_1)=\cfun(\Sigma)$. De plus,
-  $|\Sigma_1|^1_{\st} \leq |\Sigma|_{\st} + |\calR|_{\st}$.
+  $|\Sigma_1|^1_{\st} \leq |\Sigma|^1_{\st} + |\calR|_{\st}$.
 
   Montrons que $\narr(\Sigma) \geq \narr(\Sigma_1)$.
   %
@@ -7101,10 +7117,29 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   et d'autre part, $(M_i \ded t_i)\in\Phi$ et $t_i\mu \in \st(\calN_1)$
   implique $(M_i \ded t_i\mu) \in (\Phi\mu)^{\calN_1}$.
 
-  Sachant que pour tout $i$, $M_i\preceq M'$, on en déduit $\sst(r\mu)
-  \cap \Secr(\Sigma_1) \subseteq \Secr(\Sigma_1')$, d'où
-  $\Secr(\Sigma_1) \subseteq \Secr(\Sigma_1') \subseteq
-  \Secr(\Sigma)$. % ** détailler...
+  Soit $u \in \sst(r\mu) \cap \Secr(\Sigma_1)$, et distinguons les
+  deux cas de l'alternative ci-dessus.
+
+  Si $r\mu \in \st(t_1\mu,\ldots,t_n\mu)$, soit $i$ tel que $r\mu \in
+  \st(t_i\mu)$; alors $u \in \sst(t_i\mu)$, et la règle $(M_i \ded
+  t_i\mu)$ est dans $(\Phi\mu)^{\calN_1}$, donc dans
+  ${\Phi_1'}^{\calN_1}$. Elle témoigne de $u \in \Secr(\Sigma_1')$:
+  la condition (i) vient d'être vérifiée, et comme $M_i \preceq M'$,
+  les conditions (ii) et (iii) énoncées en $M'$ --- dont $u$ dispose,
+  étant un secret de $\Sigma_1$ --- entraînent par transitivité de
+  $\preceq$ celles énoncées en $M_i$, et (iii) se lit a fortiori dans
+  ${\Phi_1'}^{\calN_1} \subseteq {\Phi_1}^{\calN_1}$.
+
+  Si $r\mu \in \calF[\emptyset]\downR$, alors $\mu$ fixe $r$ et $r\mu
+  = r \in \calRcst$, de sorte que $u \in \sst(r) \subseteq
+  \st(\calRcst)$: $u$ est un secret de tout système, en particulier
+  de $\Sigma_1'$. C'est ici que la première alternative de la
+  définition de $\Secr$ doit porter sur les sous-termes des membres
+  droits clos et non sur ces membres droits seuls.
+
+  Dans les deux cas $\sst(r\mu) \cap \Secr(\Sigma_1) \subseteq
+  \Secr(\Sigma_1')$, d'où $\Secr(\Sigma_1) \subseteq
+  \Secr(\Sigma_1') \subseteq \Secr(\Sigma)$.
 
   Soit $\Sigma_2 = \Phi_2; \Psi_2;
   \calC_2; \calN_2; \sigma_2$ le premier système pré-résolu après $\Sigma_1$ dans
@@ -7182,10 +7217,25 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
     à la prochaine transition.
   \end{itemize}
 
-  Dans les deux cas, il existe donc une sous-dérivation
-  $\Sigma_2 \Longrightarrow^{\leq 1}_{\Discard{}} \Sigma_2'$ et 
-  \[\Sigma_2' = \Phi\sigma_2;\,\Psi_2';\,\calC_2;\,\calN_2;\,\sigma_2\]
-  avec $\Psi_2 \subseteq \Psi_2' \subseteq \Psi_2 \cup \{ N \qded M'\sigma_2 \}$.
+  Dans les deux cas, la règle $M'\sigma_2 \ded r\sigma_2$ est
+  éliminable par \Discard{} à partir de $\Sigma_2$, et elle le reste
+  tant qu'elle est présente. En effet, $\Sigma_2$ étant pré-résolu,
+  les règles appliquées entre $\Sigma_2$ et $\Sigma'$ sont toutes des
+  \Discard{}, qui ne font que retirer des règles d'environnement; et le
+  lemme~\ref{lem:inv_deduc_local} rejoue par un récipient plus petit
+  toute dérivation qu'un tel retrait fait perdre, de sorte que de $N
+  \preceq M'\sigma_2$ dérivant $r\sigma_2$ sans cette règle on tire
+  après chaque étape un $N' \preceq M'\sigma_2$ qui la dérive encore
+  sans elle. Comme $\Sigma'$ est par hypothèse saturé par les règles
+  prioritaires, la dérivation contient donc un premier système
+  $\Sigma_2'$ ne contenant pas cette règle, et
+  \[\Sigma_2' = \Phi_2';\,\Psi_2';\,\calC_2;\,\calN_2;\,\sigma_2\]
+  avec $\Phi_2' \subseteq \Phi\sigma_2$ et $\Psi_2 \subseteq
+  \Psi_2'$, les équations de $\Psi_2' - \Psi_2$ étant celles que les
+  étapes de \Discard{} franchies ont créées. Seules des inégalités sur
+  les composantes de la mesure seront utilisées, de sorte que ces
+  inclusions suffisent --- noter que \Discard{} ne touche ni $\calC$,
+  ni $\calN$, ni $\sigma$.
  
   Comme nous avons supposé
   $\narr(\Sigma_2)=\narr(\Sigma_1)=\narr(\Sigma)$, on a
@@ -7194,9 +7244,9 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   % 
   Par conséquent, \begin{eqnarray*}
     \Nmatch(\Sigma'_2) &\subseteq& \{
-    (t'\sigma_2, l') \; (t',l') \in \Nmatch(\Sigma\mu)\}\\
+    (t'\sigma_2, l') \;|\; (t',l') \in \Nmatch(\Sigma\mu)\}\\
     &\subseteq& \{
-    (t\sigma_2, l') \; (t,l') \in \Nmatch(\Sigma)\}
+    (t\sigma_2, l') \;|\; (t,l') \in \Nmatch(\Sigma)\}
   \end{eqnarray*}
   et en particulier $\nmatch(\Sigma_2') \leq \nmatch(\Sigma)$.
 
@@ -7217,7 +7267,7 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \Nres(\Sigma)$.
 
   Les lemmes~\ref{lem:term_preres} et~\ref{lem:term_discard}
-  impliquent donc $\nres(\Sigma_2') \leq \nres(\Sigma_2') \leq
+  impliquent donc $\nres(\Sigma') \leq \nres(\Sigma_2') \leq
   \nres(\Sigma_1) \leq \nres(\Sigma)$.
 
   À nouveau, on peut supposer l'égalité sans perte de généralité. Dans
@@ -7267,7 +7317,7 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
   \end{multline*}
 
   Comme $\rho|_{\var(\Sigma)}$ est un renommage, on en déduit
-  $|\Sigma'|^1_{\st} \leq |\Sigma|^2_{\st} \leq |\Sigma|^1_{\st}$ et
+  $|\Sigma'|^1_{\st} \leq |\Sigma\rho|^1_{\st} = |\Sigma|^1_{\st}$ et
   $\qadd(\Sigma_2') \leq \qadd(\Sigma)$.
 
   Si la dernière inégalité est stricte, alors
@@ -7276,8 +7326,11 @@ prioritaires, à savoir \Narrowing{}, \Constrain{}, \Contextb{\{1,2\}},
 
   Dans le cas contraire, $\qadd(\Sigma_2') = \qadd(\Sigma)$ implique
   $(\forall Z_1,\ldots,Z_q. M \qded M')\rho \in \Psi\rho$ et (le cas échéant)
-  $(N \qded M'\rho) \in \Psi\rho$, d'où finalement
-  \[\Sigma_2' = \Phi\rho;\,\Psi\rho;\,\calC\rho;\,\calN\rho;\,\sigma\rho\]
+  $(N \qded M'\rho) \in \Psi\rho$ --- toute équation créée par une
+  étape de \Discard{} franchie étant déjà dans $\Psi\rho$, faute de
+  quoi $\qadd$ aurait strictement décru --- d'où finalement
+  \[\Sigma_2' = \Phi_2';\,\Psi\rho;\,\calC\rho;\,\calN\rho;\,\sigma\rho
+  \qquad \text{avec } \Phi_2' \subseteq \Phi\rho\]
 
   Sachant que $\var^*(\Sigma) \subseteq \var(\Sigma)$, si le renommage
   $\rho|_{\var^*(\Sigma)}$ est bien formé inversible, alors $\Sigma
