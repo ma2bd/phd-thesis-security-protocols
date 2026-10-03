@@ -2270,6 +2270,27 @@ theorem xVisibleAt_substFo {q : STerm S α} {k : ℕ} (h : XVisibleAt R Γ q k) 
   · rwa [maxar_substFo]
   · rwa [maxpar_substFo]
 
+/-- **The visibility replay under a record**: a recipe that made `t` visible at `k` has its image
+make `tμ` visible at `k`. This is what `lem:comp_ell` takes from `lem:inv_deduc_local`, read at a
+rule that moves recipes: the derivation replays, `maxar` does not rise, and `maxpar` rises only to
+the recipe's own two numbers, both of which the level already bounds. -/
+theorem xVisibleAt_subst (hwf : XSysWF Γ) (hwf' : XSysWF Γ') (hlv : XLevelsOk Γ Γ')
+    (hrec : XRecordOk Γ Γ' ρ)
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
+    {q : STerm S α} {k : ℕ} (h : XVisibleAt R Γ q k) :
+    XVisibleAt R Γ' (⟨q.1, q.2.subst μ⟩ : STerm S α) k := by
+  obtain ⟨N, hN, har, hpar⟩ := h
+  have hleg := varFinset_subset_of_xDedNorm hwf hN
+  refine ⟨N.subst ρ, ?_, ?_, ?_⟩
+  · have h1 := hrep N (fun _ : ι => q.2) hN
+    have h2 : Val.isubst (diag μ) (fun _ : ι => q.2) = fun _ : ι => q.2.subst μ := by
+      funext j
+      simp only [isubst_diag_apply]
+    rwa [h2] at h1
+  · exact lt_of_le_of_lt (maxar_subst_le hwf' hlv hrec hleg) har
+  · exact le_trans (maxpar_subst_le hlv hrec hleg) (max_le hpar (le_of_lt har))
+
 end SecrCases
 
 section Secrets
@@ -2575,6 +2596,24 @@ theorem xLevelSum_le_substFo_of_narr (i : ι) (hR : R.Finite) (hwf : XSysWF Γ)
     xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
   xLevelSum_le_substFo_of_xNarr_eq i hR hwf hstrat hsub heq
     fun _ _ hv => xVisibleAt_substFo hv
+
+/-- **The third component does not rise at a rule that moves recipes**: `lem:secrets` and
+`lem:comp_ell` composed, with the order's transport and the visibility replay both read off
+Lemma 4.17(3)'s pair. What each rule supplies is its own `XLevelsOk`/`XRecordOk` (all three
+pre-resolution rules have them), the replay, and the inclusion `Φ'^𝒩' ⊆ (Φ^𝒩)σ'`. -/
+theorem xLevelSum_le_of_record (i : ι) (hR : R.Finite) (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
+    (hstrat : XStrat Γ) (hlv : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
+      XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
+        XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀)
+    (hpars : nPars Γ' ≤ nPars Γ) :
+    xLevelSum R Γ' ≤ xLevelSum R Γ := by
+  have : Finite ι := Finite.of_subsingleton
+  refine xLevelSum_le hR
+    (xSecrSet_subset_image_subst_of_record i hwf hwf' hstrat hlv hrec hrep hrules) fun q _ => ?_
+  exact xLevel_le_of_visible_mono hpars fun k hk => xVisibleAt_subst hwf hwf' hlv hrec hrep hk
 
 end Secrets
 
