@@ -3710,6 +3710,38 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    What the encoding got wrong is that `xValVars` looked like the obvious set to put there, and
    nothing before §4.1.3 could tell the difference.
 
+89. **`lem:term_preres` leans on two readings of §4.1's conventions on the unifiers, and the
+   thesis queries one of them itself.** The lemma (procedure.tex:6633–6690) says that a derivation
+   by pre-resolution rules cannot raise `|Σ|¹_st`, `narr`, `nres`, and leaves `c` alone. For
+   `Project` — the one pre-resolution rule that applies a unifier — two of those come from the
+   unifier, and both need saying.
+
+   **(a) `narr`.** The proof cites `lem:subst_phiN`, whose hypotheses are `𝒩μ ⊆ 𝒩₁` and
+   `supp(μ)μ ⊆ st(𝒩₁)`. The second holds of `Narrowing` and of `Constrain`, which mark the
+   unifier's support normal as they go — that is what the `𝒩 ∪ {t₁,…,tₙ}` and the `𝒩 ∪ {t}` in
+   their conclusions are for. It does **not** hold of `Project`, which adds no normality condition
+   at all. The inclusion `Narr(Σμ) ⊆ Narr(Σ)μ` is still true there, but for the other reason: a
+   subterm of an image of `μ` is an instance of one of the system's own terms, so it is already in
+   the image of the set the component is read over. Two lemmas, then, where the thesis has one:
+   `xNarrSet_substFo_subset` with the `st(𝒩₁)` hypothesis and
+   `xNarrSet_substFo_subset_of_mgu` with the other.
+
+   **(b) `|Σ|¹_st`.** The thesis writes that the bound "découle de la définition de l'unificateur
+   principal `μ`" and puts a query of its own next to it (`** justification... ??`). The reading
+   that first suggests itself — *the images of a most general unifier are subterms of the two terms
+   unified* — is **false**: unifying `f(x,y)` with `f(g(y),h(z))` gives `{x ↦ g(h(z)), y ↦ h(z)}`,
+   and `g(h(z))` is a subterm of neither term. What is true, and what the algorithm does give, is
+   that it is an *instance* of one: `g(h(z)) = (g(y))μ`. So the property the bound needs is
+   `XMguClosed`: **every subterm of an image of `μ` is a substituted term of the system**. With it
+   the bound is three lines (`xSt_substFo_subset_image`), and without it the claim is not just
+   unproved but unprovable — the counterexample above, read at a system whose terms are `f(x,y)`
+   and nothing else, makes `|Σμ|¹_st` strictly larger.
+
+   `XMguClosed` is a property of the unification algorithm, not of the system, and the development
+   does not yet carry it: `exists_unifier_of_isubst_eq` returns the support and the images'
+   *variables*, which is what §4.3's invariants needed. It is the one hypothesis §4.5's per-rule
+   lemmas take rather than prove, and proving it belongs with `Preliminaires/Unification.lean`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
