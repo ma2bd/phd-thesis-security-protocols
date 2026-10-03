@@ -383,6 +383,72 @@ theorem mem_xStNorm_of_subst_of_xNarr_eq [Finite ι] {μ : Subst S α α} {Γ Δ
 
 end SubstNarr
 
+/-! ### `lem:subst_phiN`'s second half, read at the values `Φ^𝒩` keeps
+
+Hypothesis (4) of `lem:secrets` and the fourth component's bound ask the same thing of a step that
+substitutes: **`Φ'^𝒩' ⊆ (Φ^𝒩)μ`** — every rule the output keeps is a rule of the input,
+substituted ("étant donné la définition de la règle, on a `Φ'^𝒩' ⊆ (Φ^𝒩)μ`",
+procedure.tex:6679–6682). For `Σ' = Σμ` the rules themselves come back by inverting the map; what
+needs an argument is the **normality** side — that a value `Σμ` keeps was already kept by `Σ` —
+and that is exactly `lem:subst_phiN`'s second half, available once `narr` is known not to have
+moved.
+-/
+
+section SubstNormBased
+
+variable [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+/-- **What keeps a value inside `Φ^𝒩`, read at one index.** `XNormBased` quantifies over the
+indices, as `ValsIn` and `Val.Closed` do; at a single index — which is where `xSt` and `xStNorm`
+read everything (finding 48) — it says exactly "a node of `st(𝒩)`, or closed and reduced", which is
+the form `lem:subst_phiN`'s second half speaks in. -/
+theorem xNormBased_iff {Γ : XSystem S α ι} (i : ι) {τ : S.Srt} {t : Val S α ι τ} :
+    XNormBased R Γ t ↔
+      ((⟨τ, t i⟩ : STerm S α) ∈ xStNorm Γ i ∨ ClosedRed R (⟨τ, t i⟩ : STerm S α)) := by
+  constructor
+  · rintro (h | ⟨hcl, hnf⟩)
+    · obtain ⟨p, hp, j, hj⟩ := h ⟨τ, t⟩ rfl i
+      rw [Subsingleton.elim j i] at hj
+      exact Or.inl (Set.mem_biUnion hp hj)
+    · exact Or.inr ⟨hcl i, hnf i⟩
+  · rintro (h | ⟨hcl, hnf⟩)
+    · refine Or.inl fun p hp j => ?_
+      rw [Set.mem_singleton_iff] at hp
+      subst hp
+      obtain ⟨q, hq, hqs⟩ := Set.mem_iUnion₂.mp h
+      rw [Subsingleton.elim j i]
+      exact ⟨q, hq, i, hqs⟩
+    · exact Or.inr ⟨fun j => by rw [Subsingleton.elim j i]; exact hcl,
+        fun j => by rw [Subsingleton.elim j i]; exact hnf⟩
+
+/-- **`lem:subst_phiN`'s second half at a value of `Φ^𝒩`**: if the first component did not move,
+a value the substituted system keeps was already kept. -/
+theorem xNormBased_of_substFo_of_xNarr_eq {μ : Subst S α α} {Γ Δ : XSystem S α ι} (i : ι)
+    (hsub : xNarrSet R Δ i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
+    (heq : xNarr R Δ i = xNarr R Γ i) {τ : S.Srt} {t : Val S α ι τ}
+    (hst : (⟨τ, t i⟩ : STerm S α) ∈ xSt Γ i)
+    (h : XNormBased R Δ (Val.isubst (diag μ) t)) : XNormBased R Γ t := by
+  have : Finite ι := Finite.of_subsingleton
+  rw [xNormBased_iff i] at h ⊢
+  rw [isubst_diag_apply] at h
+  exact mem_xStNorm_of_subst_of_xNarr_eq hsub heq hst h
+
+/-- **Hypothesis (4) of `lem:secrets` at `Σ' = Σμ`**: every rule of `(Φμ)^{𝒩μ}` is a rule of
+`Φ^𝒩` substituted, once `narr` is known not to have moved. -/
+theorem exists_xRule_of_substFo_of_xNarr_eq [Kinds S] {μ : Subst S α α} {Γ : XSystem S α ι}
+    (i : ι)
+    (hsub : xNarrSet R (xSubstFo μ Γ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
+    (heq : xNarr R (xSubstFo μ Γ) i = xNarr R Γ i) (τ : S.Srt) (M : Term S α τ)
+    (t : Val S α ι τ) (hr : XRule (xSubstFo μ Γ) M t) (hnb : XNormBased R (xSubstFo μ Γ) t) :
+    ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧ t = Val.isubst (diag μ) t₀ := by
+  obtain ⟨t₀, hr₀, rfl⟩ := mem_know_of_mem_xSubstFo hr
+  refine ⟨t₀, hr₀, xNormBased_of_substFo_of_xNarr_eq i hsub heq ?_ hnb, rfl⟩
+  exact mem_xSt_of_mem_measVals hr₀ (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+
+end SubstNormBased
+
 /-! ## `lem:nres_idempot`: the unresolved variables under an idempotent unifier
 
 The fifth component counts the first-order variables of `Φ` and `𝒞`. A unifier the procedure
@@ -2181,6 +2247,20 @@ theorem xLevelSum_le_substFo (i : ι) (hR : R.Finite) (hwf : XSysWF Γ) (hstrat 
   xLevelSum_le_of_substFo i hR hwf hstrat
     (fun M N h => (xPrec_forall₂ (forall₂_substFo μ Γ)).mpr h)
     (fun M t h => xDed_substFo_of_xFactsNorm M t h) hrules (by rw [nPars_substFo]) hvis
+
+/-- **The third component at `Σ' = Σμ` once the first has not moved**, which is the shape the
+per-rule lemmas quote it in: "supposons que `narr(Σ')=narr(Σ)` … les lemmes `lem:secrets` et
+`lem:subst_phiN` s'appliquent alors pour donner `ℓ(Σ') ≤ ℓ(Σ)`" (procedure.tex:6676–6688). The
+only thing each rule must still supply is the visibility replay of `lem:inv_deduc_local`. -/
+theorem xLevelSum_le_substFo_of_xNarr_eq (i : ι) (hR : R.Finite) (hwf : XSysWF Γ)
+    (hstrat : XStrat Γ)
+    (hsub : xNarrSet R (xSubstFo μ Γ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i)
+    (heq : xNarr R (xSubstFo μ Γ) i = xNarr R Γ i)
+    (hvis : ∀ (q : STerm S α) (k : ℕ), XVisibleAt R Γ q k →
+      XVisibleAt R (xSubstFo μ Γ) (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
+    xLevelSum R (xSubstFo μ Γ) ≤ xLevelSum R Γ :=
+  xLevelSum_le_substFo i hR hwf hstrat (exists_xRule_of_substFo_of_xNarr_eq i hsub heq) hvis
 
 end Secrets
 
