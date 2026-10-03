@@ -527,6 +527,35 @@ theorem Term.varFinset_ren (ρ : Ren S α) {τ : S.Srt} (M : Term S α τ) :
     Set.mem_image, exists_prop]
   exact ⟨fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩, fun ⟨p, hp, hq⟩ => ⟨p, hp, hq.symm⟩⟩
 
+/-- **The variables of a renamed item's values are the renamed variables.** -/
+theorem XItem.valVars_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.valVars (XItem.ren ρ it)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.valVars it := by
+  cases it <;>
+    simp [XItem.ren, XItem.valVars, Val.vars_ren, Set.image_union]
+
+theorem xValVars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xValVars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xValVars Γ :=
+  biUnion_of_ren ρ XItem.valVars (XItem.valVars_ren ρ) Γ
+
+theorem xCovered_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xCovered (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xCovered Γ :=
+  biUnion_of_ren ρ XItem.covered (XItem.covered_ren ρ) Γ
+
+/-- **And of its recipes.** -/
+theorem XItem.recipeVars_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.recipeVars (XItem.ren ρ it)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.recipeVars it := by
+  cases it <;>
+    simp [XItem.ren, XItem.recipeVars, Term.varFinset_ren, Set.image_union]
+
+/-- **So `var(Σ)` renames**, which is what every freshness side condition of the ten rules reads
+(`procedure.tex`'s "une variable n'apparaissant pas dans `var(Σ)`"). -/
+theorem xVars_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xVars (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xVars Γ := by
+  rw [xVars, xVars, xValVars_xRen, biUnion_of_ren ρ XItem.recipeVars (XItem.recipeVars_ren ρ),
+    xIntro_xRen, Set.image_union, Set.image_union]
+
 end Vars
 
 section Pub
