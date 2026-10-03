@@ -719,7 +719,12 @@ can be stated in the thesis' own terms:
 
   What is left of §4.5 is **`lem:secrets`** (procedure.tex:6363–6580) — a well-founded induction on
   recipes under the pre-order `≺`, with two mutually-referencing variants, which is the hardest
-  lemma of the chapter and what the `ℓ` and `nmatch` conclusions wait on — and `lem:term_princ`
+  lemma of the chapter and what the `ℓ` conclusions wait on. **The order it runs on is in hand**:
+  `XPrecS`, with the thesis' own remark that it is inside Definition 4.6's `⪯`
+  (`xPrec_of_xPrecS`) and the well-foundedness the induction needs (`wellFounded_xPrecS`), by the
+  lexicographic measure `(maxpar(N), |N|)` — a strict subterm cannot raise `maxpar` and drops the
+  size, and the second clause drops `maxpar` outright. What is left there is the property (P)
+  itself. And `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
   derivation with the stopping condition, from one system saturated for the priority rules to the
   next, `Σ >_t Σ'`. The concrete subsumption order it reads is now **built and proved** — see
