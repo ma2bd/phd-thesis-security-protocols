@@ -4097,7 +4097,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    What has to be checked before adopting it is **completeness**, not termination: `Relate`'s
    equation is part of the *answer* (it records that `M₀` computes that value), so refusing to fire
    on an already-constrained value may lose an equation Proposition 4.30 needs, even though the
-   constraint is already there.
+   constraint is already there. *Settled in finding 97*: it loses nothing, being the thesis' own
+   struck-out premise — and it bounds nothing either, which is what kills the idea.
 
    **(b) The split of `lem:secrets` into (3a) and (3b) is not an artefact.** It is tempting to
    merge them — along a priority run, which mixes pre-resolution rules with `Discard`, the replay
@@ -4151,6 +4152,38 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `xNpsOk_of_preStar`/`xNpsOk_of_prioStar`, three pairs of identical inductions. Since
    `XPreStar.toPrioStar` already exists, each `_of_preStar` is now one line off its `_of_prioStar`,
    and a new invariant costs one induction rather than two.
+
+97. **Idea 3 (one-shot `Relate`) is dead, and not for the reason finding 95(a) expected.** The
+   check that finding left open was *completeness* — would refusing to fire `Relate` on an
+   already-constrained value lose an equation Proposition 4.30 needs? The answer is **no**, and the
+   premise is harmless; it is also **useless**, which is what kills the idea. Two steps.
+
+   **(a) The premise is the thesis' struck-out `t ∉ 𝒳`.** At a pre-resolved stratified system, a
+   constraint asks for an environment rule's value *exactly when that value is a variable*
+   (`exists_ded_iff_varRhs`): pre-resolvedness makes every constraint's value a variable, which
+   gives one direction, and Proposition 4.19 gives the other, a rule's variable value being covered
+   by a constraint whose own value is then that same variable. So "no constraint already asks for
+   `t₀`" and "`t₀ ∉ 𝒳`" are the same premise — and the latter is the one `Relate`'s rule in
+   Table 4.2 carries **struck out** (procedure.tex:1282, the editing mark of finding 63), with the
+   plan's own note at `single_of_relate` already saying case 1's dispatch can supply it. It costs
+   no completeness.
+
+   **(b) But it bounds nothing, because `Relate` must repeat on the same rule.** `comp_relate`'s
+   last conclusion is now stated rather than buried: the assignment the step leaves is
+   `rc' X₀ = M₂ρ` — the derivation gives the **fresh** variable the quadruple's *other* recipe, and
+   that is the only reason the equation `X₀ ⋈ M₀` the step records *is* the missing equation
+   `M₀ρ ⋈ M₂ρ`. So the fresh variable is not bookkeeping, it is the rule's content, and one rule
+   `M₀ ▷ t₀` has to be related to as many recipes as `R(λ,Σ,t)` holds quadruples at its value —
+   retiring `(M₀,M₂)` leaves `(M₀,M₃)` missing, there being no equation between `M₂` and `M₃`.
+   Nor does any state-based premise see the repeat: between two firings the pre-resolution phase
+   runs to saturation, so the constraint `X₀ ▷? t₀` is gone and `t₀` itself substituted, and the
+   next `Relate` on that rule meets a system in which nothing asks for its value.
+
+   **Consequence.** `Qadd` counting the addable equations **up to their binders** is forced, which
+   is what findings 86, 90 and 91 are downstream of, and the three deletions idea 3 would have
+   bought — `sar`, `lem:preres_nounif`, the subsumption endgame of `lem:term_princ` — all stay.
+   The harvest of stage 3 is correspondingly smaller: `Secr` at settled states and `Φ^𝒩` explicit,
+   not the `Relate` simplification.
 
 ## Plan for the rest, and what the encoding should let us cut
 

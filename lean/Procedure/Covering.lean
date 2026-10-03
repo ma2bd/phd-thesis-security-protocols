@@ -89,6 +89,41 @@ theorem mem_xDed_of_xCovers {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers
   obtain ⟨it, hit, hd, -⟩ := h
   exact List.mem_map.mpr ⟨it, hit, hd⟩
 
+/-- **At a pre-resolved stratified system, a constraint asks for an environment rule's value
+exactly when that value is a variable.** Pre-resolvedness makes every constraint's value a
+variable, which gives one direction; Proposition 4.19 gives the other, a rule's variable value
+being covered by a constraint whose own value is then that same variable.
+
+The point is that the premise one would put on a *one-shot* `Relate` — fire only on a rule whose
+value no constraint already asks for — is therefore nothing but the thesis' struck-out `t ∉ ᵯ`
+(procedure.tex:1282), so it costs no completeness; and it also bounds nothing, because the
+pre-resolution phase that follows a `Relate` substitutes that constraint's value away before the
+next main rule fires (finding 97). -/
+theorem exists_ded_iff_varRhs [Nonempty ι] {Γ : XSystem S α ι}
+    (hpre : XPreResolved Γ) (hstrat : XStrat Γ) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (hit : XItem.know M t ∈ Γ) :
+    (∃ X : α τ, XItem.ded X t ∈ Γ) ↔ ∃ x : α τ, t = fun _ => Term.var x := by
+  constructor
+  · rintro ⟨X, hX⟩
+    exact hpre.varRhs _ hX
+  · rintro ⟨x, rfl⟩
+    have hx : (⟨τ, x⟩ : Sigma α) ∈ Val.vars (fun _ : ι => (Term.var x : Term S α τ)) := by
+      refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
+      simp
+    obtain ⟨p, ⟨it, hit', hd, hcx⟩, -⟩ := (hstrat _ hit).2 _ hx
+    cases it with
+    | ded Y s =>
+      obtain ⟨y, rfl⟩ := hpre.varRhs _ hit'
+      simp only [XItem.covered] at hcx
+      have heq : (⟨τ, x⟩ : Sigma α) = ⟨_, y⟩ := by
+        obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hcx
+        simpa using hi
+      injection heq with h₁ h₂
+      subst h₁
+      cases eq_of_heq h₂
+      exact ⟨Y, hit'⟩
+    | _ => exact absurd hd (by simp [XItem.dedVar])
+
 /-- **The condition read as the pre-order.** A covering variable is not a parameter of a well-formed
 system, so the clause `maxpar(X) ≤ maxpar(M)` of Definition 4.6 is free. -/
 theorem xPrec_of_xRuleOk [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S.Srt}

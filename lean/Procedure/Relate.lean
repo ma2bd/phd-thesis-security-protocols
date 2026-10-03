@@ -37,7 +37,11 @@ the assignment survives it, and the measure *drops*. The step is guessed at a qu
 equations owed — `hq` — and the assignment it leaves gives the fresh `X₀` the derivation's own
 recipe, so that the equation the step records identifies the quadruple's two recipes and the
 quadruple is retired. Nothing else changes: the appended items offer no rule, so the third
-component's other sets only shrink. -/
+component's other sets only shrink.
+
+The last conclusion, `rc' X₀ = M₂ρ`, is the one the proof used to turn on and is stated here
+because it settles a design question: `Relate`'s fresh variable is not bookkeeping, it is the
+rule's content (finding 97). -/
 theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀ t₂ : Val S α ι τ}
     (hwf : XSysWF Γ)
     (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
@@ -68,7 +72,7 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
             XItem.norm t₀]))
           (measOf R rc lv Γ) ∧
         (∀ p : Sigma α, p ≠ (⟨τ, X₀⟩ : Sigma α) → rc' p.1 p.2 = rc p.1 p.2) ∧
-        XRecipe Γ (rc' τ X₀) := by
+        XRecipe Γ (rc' τ X₀) ∧ rc' τ X₀ = M₂.subst rc := by
   classical
   obtain ⟨hfact₀, hded₂, -, ht₂, hmiss⟩ := hq
   refine ⟨.relate X₀ (xRule_of_mem_xFactsStrat hfact₀) hX₀, ?_⟩
@@ -171,7 +175,7 @@ theorem comp_relate {τ : S.Srt} {X₀ : α τ} {M₀ M₂ : Term S α τ} {t₀
       rw [xSubstSo, List.map_cons, List.map_nil, maxparEqns_cons, maxparEqns_nil, XItem.substSo,
         XItem.maxparEqn, Term.subst_var, hrcX₀, ← hM₂eq]
       omega
-  refine ⟨hle, hleΨ, ?_, hrcne, hrecipe⟩
+  refine ⟨hle, hleΨ, ?_, hrcne, hrecipe, hrcX₀⟩
   refine measLt_relate hnorm hfin (hfin' rc') hstrat
     (xTotStratSys_relate hwf hwf' hstrat) hle ⟨τ, Val.isubst lv t₀⟩ ?_
   refine Set.ncard_lt_ncard ⟨hle ⟨τ, Val.isubst lv t₀⟩, fun hc => hqout (hc ?_)⟩
@@ -234,7 +238,7 @@ theorem exists_relate_of_rSet_nonempty [Subsingleton ι] (i₀ : ι) (hwf : XSys
       ∈ rSet Γ rc lv (Val.isubst lv t₁) := by
     rw [hval₁]
     exact ⟨hfact, hded, hval₁, hval₂, hno⟩
-  obtain ⟨hstep, rc', hrc', hsat', -, hsub, hlt, hrcne, hrecipe⟩ :=
+  obtain ⟨hstep, rc', hrc', hsat', -, hsub, hlt, hrcne, hrecipe, -⟩ :=
     comp_relate hwf (hwf.relate hrule₁ fun hc => hX₀ (mem_xVars_of_mem_xIntro hc)) hrc hstrat
       hX₀ hnorm hfin (fun rc'' => hfin' q.1 X₀ M₁ t₁ rc'') hq' hsat
   refine ⟨q.1, X₀, M₁, t₁, rc', hstep, hrc', hsat', hlt, hrule₁, hX₀, hrcne, hrecipe,
