@@ -1,3 +1,4 @@
+import Procedure.Rename
 import Procedure.TermMeasure
 
 /-!
@@ -1461,5 +1462,44 @@ theorem xLevelSum_le [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S α ι} 
         Finset.sum_le_sum fun q hq => hlev q (Set.Finite.mem_toFinset _ |>.mp hq)
 
 end Level
+
+/-! ## The sixth component under a renaming
+
+`lem:term_princ`'s endgame reads `qadd(Σρ) ≤ qadd(Σ)` off "`ρ|var(Σ)` est un renommage". Clause (a)
+— `Discard`'s equation, which binds nothing — transports under any renaming, and that is what
+follows: the rule of the frame comes back by the inverse renaming, and so does the recipe that
+derives its value, the derivation relation being carried by `xDedSyn_ren`.
+
+Clauses (b) and (c) read the binders, which a renaming moves out of the fixed family that names
+them, and finding 90 records what has to be said about that before they can follow.
+-/
+
+section QaddRen
+
+variable [Kinds S] {ρ σ : Ren S α}
+
+/-- **Clause (a) of `Qadd` transports under a renaming.** -/
+theorem xQaddDiscardSet_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    xQaddDiscardSet (xRen ρ Γ) ⊆ XItem.ren ρ '' xQaddDiscardSet Γ := by
+  classical
+  rintro e ⟨τ, M, N, t, rfl, hrule, hded⟩
+  obtain ⟨M₀, t₀, hmem, rfl, rfl⟩ := exists_know_of_mem_xRen hrule
+  have hded' := xDedSyn_ren hinv.symm hded
+  rw [xRen_xRen hinv.left, Val.isubst_ren_ren hinv.left] at hded'
+  refine ⟨XItem.eqn [] M₀ (N.subst σ.toSubst),
+    ⟨τ, M₀, N.subst σ.toSubst, t₀, rfl, hmem, hded'⟩, ?_⟩
+  simp only [XItem.ren, List.map_nil]
+  rw [Term.subst_ren_ren hinv.right]
+
+/-- **So it cannot grow.** -/
+theorem ncard_xQaddDiscardSet_ren [Subsingleton ι] (i₀ : ι) (hinv : RenInv ρ σ)
+    (Γ : XSystem S α ι) :
+    (xQaddDiscardSet (xRen ρ Γ)).ncard ≤ (xQaddDiscardSet Γ).ncard := by
+  classical
+  exact le_trans (Set.ncard_le_ncard (xQaddDiscardSet_ren hinv Γ)
+      ((xQaddDiscardSet_finite i₀ Γ).image _))
+    (Set.ncard_image_le (xQaddDiscardSet_finite i₀ Γ))
+
+end QaddRen
 
 end Procedure

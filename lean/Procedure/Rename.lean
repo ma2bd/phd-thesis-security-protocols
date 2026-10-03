@@ -1381,6 +1381,17 @@ theorem exists_norm_of_mem_xRen {ρ : Ren S α} {Γ : XSystem S α ι} {υ : S.S
   obtain ⟨rfl, hh⟩ := hite
   exact ⟨_, hit, (eq_of_heq hh).symm⟩
 
+/-- **A rule of a renamed frame is a renamed rule**, the inversion the sixth component's bound
+reads. -/
+theorem exists_know_of_mem_xRen {ρ : Ren S α} {Γ : XSystem S α ι} {υ : S.Srt}
+    {M : Term S α υ} {t : Val S α ι υ} (hmem : XItem.know M t ∈ xRen ρ Γ) :
+    ∃ (M₀ : Term S α υ) (t₀ : Val S α ι υ), XItem.know M₀ t₀ ∈ Γ ∧
+      M = M₀.subst ρ.toSubst ∧ t = Val.isubst (diag ρ.toSubst) t₀ := by
+  obtain ⟨it, hit, hite⟩ := List.mem_map.mp hmem
+  cases it <;> simp only [XItem.ren, XItem.know.injEq, reduceCtorEq] at hite
+  obtain ⟨rfl, hM, ht⟩ := hite
+  exact ⟨_, _, hit, (eq_of_heq hM).symm, (eq_of_heq ht).symm⟩
+
 /-- **§4.1's renaming convention, as a property of the rule set**: `R` holds every renaming of
 every rule it holds. The closure `renClosure R` has it, and `→_{renClosure R}` is `→_R`. -/
 def RulesRenClosed (R : Rules S α) : Prop :=
