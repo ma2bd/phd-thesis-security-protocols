@@ -3598,4 +3598,49 @@ theorem xTermPreStep_of_prioStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α
 
 end PrioTail
 
+
+/-! ## `lem:term_princ`: a drop at the first step survives the priority tail
+
+Each case of `lem:term_princ` (procedure.tex:6873–7130) has the shape `Σ ⟹_R Σ₁ ⟹* Σ'`, the tail
+being priority rules, and closes by: the step drops some component, the tail raises none, so the
+measure drops. The two shapes below are the ones the `Narrowing` and `Constrain` cases take — a
+drop at the first component, and a drop at the second with the first unmoved. The per-rule drops
+themselves are `xNarr_lt_of_narrowing` and `cCount_constrain`.
+-/
+
+section TermPrinc
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Fintype ι] {R : Rules S α}
+  {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ : S.Srt) → Term S α τ}
+
+/-- **A drop at the first component survives the tail** — `lem:term_princ`'s `Narrowing` case, and
+the `Context` cases that consume a narrowable term. -/
+theorem measT_lt_of_narr_drop (i : ι) (hR : R.Finite) {Γ Γ₁ Γ' : XSystem S α ι}
+    (h₁ : xNarr R Γ₁ i < xNarr R Γ i)
+    (hwf : XSysWF Γ₁) (hstrat : XStrat Γ₁) (hok : XNpsOk Γ₁)
+    (hcl : ∀ Δ Θ : XSystem S α ι, XPrioStar Γ₁ Δ → XPrioStep Δ Θ →
+      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
+        Θ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Δ i μ)
+    (hrun : XPrioStar Γ₁ Γ') : measT R Z Cst Γ' i < measT R Z Cst Γ i :=
+  measT_lt_of_narr (lt_of_le_of_lt
+    (xTermPreStep_of_prioStar i hR hwf hstrat hok hcl hrun).pre.narr h₁)
+
+/-- **And a drop at the second, the first unmoved** — `lem:term_princ`'s `Constrain` case: the rule
+solves an equality constraint, and there is one fewer of them. -/
+theorem measT_lt_of_c_drop (i : ι) (hR : R.Finite) {Γ Γ₁ Γ' : XSystem S α ι}
+    (hn₁ : xNarr R Γ₁ i ≤ xNarr R Γ i) (hc₁ : cCount Γ₁ < cCount Γ)
+    (hwf : XSysWF Γ₁) (hstrat : XStrat Γ₁) (hok : XNpsOk Γ₁)
+    (hcl : ∀ Δ Θ : XSystem S α ι, XPrioStar Γ₁ Δ → XPrioStep Δ Θ →
+      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
+        Θ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Δ i μ)
+    (hrun : XPrioStar Γ₁ Γ') : measT R Z Cst Γ' i < measT R Z Cst Γ i := by
+  have h := xTermPreStep_of_prioStar i hR hwf hstrat hok hcl hrun
+  rcases lt_or_eq_of_le (le_trans h.pre.narr hn₁) with hlt | heq
+  · exact measT_lt_of_narr hlt
+  · refine measT_lt_of_c heq ?_
+    have hc := h.pre.c
+    omega
+
+end TermPrinc
+
 end Procedure
