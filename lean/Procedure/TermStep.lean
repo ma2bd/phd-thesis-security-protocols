@@ -117,6 +117,26 @@ theorem mem_xSt_of_mem_flatMap {Γ : XSystem S α ι} {q : XVal S α ι}
     (hq : q ∈ Γ.flatMap XItem.measVals) (i : ι) : (⟨q.1, q.2 i⟩ : STerm S α) ∈ xSt Γ i :=
   Set.mem_biUnion hq (Term.self_mem_subterms _)
 
+/-- **The values a substituted system carries are the substituted values.** -/
+theorem flatMap_measVals_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    (xSubstFo μ Γ).flatMap XItem.measVals
+      = (Γ.flatMap XItem.measVals).map
+          fun q => (⟨q.1, Val.isubst (diag μ) q.2⟩ : XVal S α ι) := by
+  rw [xSubstFo, List.flatMap_map, List.map_flatMap]
+  exact List.flatMap_congr fun it _ => XItem.measVals_substFo μ it
+
+/-- **An item of a block is an item of the system, or carries no value at all** — the shape every
+rule's output comes in, its new items being records. -/
+theorem flatMap_measVals_mono_of_items {L Γ : XSystem S α ι}
+    (h : ∀ it ∈ L, it ∈ Γ ∨ XItem.measVals it = ([] : List (XVal S α ι))) :
+    ∀ q ∈ L.flatMap XItem.measVals, q ∈ Γ.flatMap XItem.measVals := by
+  intro q hq
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+  rcases h it hit with hc | hc
+  · exact List.mem_flatMap.mpr ⟨it, hc, hqit⟩
+  · rw [hc] at hqit
+    exact absurd hqit (by simp)
+
 /-- **The same, read item by item**: an item of the block is an item of the system, or carries no
 value at all — the shape `Coalesce` and `Project` come in, their new items being records. -/
 theorem xSt_mono_of_items {L Γ : XSystem S α ι} {i : ι}
@@ -414,6 +434,17 @@ theorem vars_subset_xNresSet_of_mem_flatMap {Γ : XSystem S α ι} {q : XVal S �
     (hq : q ∈ Γ.flatMap XItem.measVals) : Val.vars q.2 ⊆ xNresSet Γ :=
   fun _ hp => Set.mem_biUnion hq hp
 
+/-- **The same, read item by item.** -/
+theorem xNresSet_mono_of_items {L Γ : XSystem S α ι}
+    (h : ∀ it ∈ L, it ∈ Γ ∨ XItem.measVals it = ([] : List (XVal S α ι))) :
+    xNresSet L ⊆ xNresSet Γ := by
+  refine xNresSet_mono_of_mem fun q hq => ?_
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+  rcases h it hit with hc | hc
+  · exact vars_subset_xNresSet_of_mem_flatMap (List.mem_flatMap.mpr ⟨it, hc, hqit⟩)
+  · rw [hc] at hqit
+    exact absurd hqit (by simp)
+
 /-- **A step that only loses values**: `Coalesce` and `Imitate`. -/
 theorem xTermPre_of_subset [Finite ι] {i : ι} {Γ Δ : XSystem S α ι}
     (hst : xSt Δ i ⊆ xSt Γ i) (hnorm : xStNorm Γ i ⊆ xStNorm Δ i)
@@ -424,14 +455,17 @@ theorem xTermPre_of_subset [Finite ι] {i : ι} {Γ Δ : XSystem S α ι}
 /-- **A step that also applies a unifier**: `Project`. The unifier is idempotent and puts only
 terms of the system at its support — §4.1's convention. -/
 theorem xTermPre_of_substFo [Finite ι] {i : ι} {Γ Δ : XSystem S α ι} {μ : Subst S α α}
-    (hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i)
-    (hnres : xNresSet Δ ⊆ xNresSet (xSubstFo μ Γ))
+    (hflat : ∀ q ∈ Δ.flatMap XItem.measVals, q ∈ (xSubstFo μ Γ).flatMap XItem.measVals)
     (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
     (hcl : XMguClosed Γ i μ)
     (hvars : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∈ xNresSet Γ)
     (hidem : ∀ p q : Sigma α, q ∈ (μ p.1 p.2).varFinset → μ q.1 q.2 = Term.var q.2)
     (hc : cCount Δ = cCount Γ) : XTermPre R i Γ Δ := by
+  have hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i :=
+    xSt_mono_of_mem fun q hq => mem_xSt_of_mem_flatMap (hflat q hq) i
+  have hnres : xNresSet Δ ⊆ xNresSet (xSubstFo μ Γ) :=
+    xNresSet_mono_of_mem fun q hq => vars_subset_xNresSet_of_mem_flatMap (hflat q hq)
   refine ⟨le_trans (Set.ncard_le_ncard hst (xSt_finite _ i)) (ncard_xSt_substFo_le hcl),
     le_trans (Set.ncard_le_ncard (xNarrSet_substFo_subset_of_mgu hst hNμ hcl)
         ((xNarrSet_finite Γ i).image _))
@@ -439,6 +473,212 @@ theorem xTermPre_of_substFo [Finite ι] {i : ι} {Γ Δ : XSystem S α ι} {μ :
     hc, xNres_le_of_subset (hnres.trans fun p hp => ?_)⟩
   exact (xNresSet_substFo_subset (μ := μ) (Γ := Γ) (fun p' hne q hq =>
     ⟨hvars p' hne q hq, hidem p' q hq⟩) hp).1
+
+/-! ### The three rules -/
+
+section PreRules
+
+variable [Finite ι] {i : ι}
+
+/-- **`Coalesce` moves none of the four**: it keeps the constraint of smaller arity and records the
+other, and a record carries no value. -/
+theorem xTermPre_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} :
+    XTermPre R i (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+  have hitem : ∀ it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃),
+      it ∈ Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) ∨
+        XItem.measVals it = ([] : List (XVal S α ι)) := by
+    intro it hit
+    simp only [List.mem_append, List.mem_cons] at hit
+    rcases hit with hc | rfl | hc | rfl | hc
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inr rfl
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+  refine xTermPre_of_subset ?_ ?_ ?_ ?_
+  · rw [xSt_xSubstSo]
+    exact xSt_mono_of_items hitem
+  · rw [xStNorm_xSubstSo]
+    refine xStNorm_mono_of_mem fun p hp => ?_
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq] at hp ⊢
+    tauto
+  · rw [xNresSet_xSubstSo]
+    exact xNresSet_mono_of_items hitem
+  · simp only [cCount_xSubstSo, cCount_append,
+      cCount_cons_of_not_isEq (rfl : XItem.isEq (XItem.ded X₁ t) = false),
+      cCount_cons_of_not_isEq (rfl : XItem.isEq (XItem.ded X₂ t) = false),
+      cCount_cons_of_not_isEq (rfl : XItem.isEq (XItem.solSo X₂ (Term.var X₁)) = false)]
+
+/-- **`Imitate` moves none of the four either.** Its fresh constraints carry the arguments of the
+term it takes apart, and those are subterms of what the constraint asked for — so the terms of the
+system can only go. -/
+theorem xTermPre_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    (hf : S.resSort f = τ) (Xs : (j : Fin (S.arity f)) → α (S.argSort f j))
+    (ts : (j : Fin (S.arity f)) → Val S α ι (S.argSort f j)) :
+    XTermPre R i (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂)
+      (xSubstSo (oneSubst X (Term.app f hf fun k => Term.var (Xs k)))
+        (Γ₁ ++ (List.ofFn fun k => XItem.ded (Xs k) (ts k)) ++
+          XItem.solSo X (Term.app f hf fun k => Term.var (Xs k)) :: Γ₂)) := by
+  set Γ : XSystem S α ι :=
+    Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂ with hΓ
+  have hded : XItem.ded X (fun j => Term.app f hf fun k => ts k j) ∈ Γ := by
+    rw [hΓ]
+    exact List.mem_append_right _ (List.mem_cons_self ..)
+  have hroot : ∀ j : ι,
+      (⟨τ, Term.app f hf fun k => ts k j⟩ : STerm S α) ∈ xSt Γ j :=
+    fun j => mem_xSt_of_mem_flatMap
+      (List.mem_flatMap.mpr ⟨_, hded, List.mem_singleton_self _⟩) j
+  have hargs : ∀ (k : Fin (S.arity f)) (j : ι),
+      (⟨S.argSort f k, ts k j⟩ : STerm S α) ∈ xSt Γ j := by
+    intro k j
+    refine mem_xSt_of_mem_subterms (hroot j) ?_
+    rw [Term.subterms_app]
+    exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨k, Term.self_mem_subterms _⟩)
+  have hvars : ∀ k : Fin (S.arity f), Val.vars (ts k) ⊆ xNresSet Γ := by
+    intro k p hp
+    obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
+    exact mem_xNresSet_of_mem_varFinset_xSt (hargs k j) (Finset.mem_coe.mp hpj)
+  refine xTermPre_of_subset ?_ ?_ ?_ ?_
+  · rw [xSt_xSubstSo]
+    refine xSt_mono_of_mem fun q hq => ?_
+    obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+    simp only [List.mem_append, List.mem_cons, List.mem_ofFn] at hit
+    rcases hit with (hc | ⟨k, rfl⟩) | rfl | hc
+    · exact mem_xSt_of_mem_flatMap (List.mem_flatMap.mpr ⟨it,
+        by rw [hΓ]; exact List.mem_append_left _ hc, hqit⟩) i
+    · obtain rfl : q = ⟨S.argSort f k, ts k⟩ := by simpa [XItem.measVals] using hqit
+      exact hargs k i
+    · exact absurd hqit (by simp [XItem.measVals])
+    · exact mem_xSt_of_mem_flatMap (List.mem_flatMap.mpr ⟨it,
+        by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hc), hqit⟩) i
+  · rw [xStNorm_xSubstSo]
+    refine xStNorm_mono_of_mem fun p hp => ?_
+    rw [hΓ] at hp
+    simp only [List.mem_append, List.mem_cons, List.mem_ofFn, reduceCtorEq] at hp ⊢
+    tauto
+  · rw [xNresSet_xSubstSo]
+    refine xNresSet_mono_of_mem fun q hq => ?_
+    obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+    simp only [List.mem_append, List.mem_cons, List.mem_ofFn] at hit
+    rcases hit with (hc | ⟨k, rfl⟩) | rfl | hc
+    · exact vars_subset_xNresSet_of_mem_flatMap (List.mem_flatMap.mpr ⟨it,
+        by rw [hΓ]; exact List.mem_append_left _ hc, hqit⟩)
+    · obtain rfl : q = ⟨S.argSort f k, ts k⟩ := by simpa [XItem.measVals] using hqit
+      exact hvars k
+    · exact absurd hqit (by simp [XItem.measVals])
+    · exact vars_subset_xNresSet_of_mem_flatMap (List.mem_flatMap.mpr ⟨it,
+        by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hc), hqit⟩)
+  · have hofFn : cCount (List.ofFn fun k => XItem.ded (Xs k) (ts k) : XSystem S α ι) = 0 := by
+      rw [cCount, List.countP_eq_zero]
+      intro it hit
+      obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hit
+      simp [XItem.isEq]
+    rw [hΓ]
+    simp only [cCount_xSubstSo, cCount_append, hofFn,
+      cCount_cons_of_not_isEq
+        (rfl : XItem.isEq (XItem.ded X (fun j => Term.app f hf fun k => ts k j)) = false),
+      cCount_cons_of_not_isEq
+        (rfl : XItem.isEq (XItem.solSo X (Term.app f hf fun k => Term.var (Xs k))) = false)]
+    omega
+
+/-- **`Project` moves none of the four either**, given `XMguClosed` of its unifier (finding 89).
+Its other inputs are the rule's own premises: the support lies inside the two values it unifies,
+the images create no variables outside them, and the unifier is therefore idempotent. -/
+theorem xTermPre_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (k : Fin (S.arity f)) → Val S α ι (S.argSort f k)) {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hcl : XMguClosed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) i μ)
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) M t)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun k => ts k j : Val S α ι τ)) :
+    XTermPre R i (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂)
+      (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs μ) := by
+  set Γ : XSystem S α ι :=
+    Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂ with hΓ
+  set L : XSystem S α ι := Γ₁ ++ XItem.solSo X M :: Γ₂ with hL
+  have hitem : ∀ it ∈ L, it ∈ Γ ∨ XItem.measVals it = ([] : List (XVal S α ι)) := by
+    intro it hit
+    rw [hL] at hit
+    simp only [List.mem_append, List.mem_cons] at hit
+    rcases hit with hc | rfl | hc
+    · exact Or.inl (by rw [hΓ]; exact List.mem_append_left _ hc)
+    · exact Or.inr rfl
+    · exact Or.inl (by rw [hΓ]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hc))
+  have hflat : ∀ q ∈ (xSubstFo μ (xSubstSo (oneSubst X M) L) ++ xRecordsFo xs μ).flatMap
+      XItem.measVals, q ∈ (xSubstFo μ Γ).flatMap XItem.measVals := by
+    intro q hq
+    rw [List.flatMap_append] at hq
+    rcases List.mem_append.mp hq with hc | hc
+    · rw [flatMap_measVals_xSubstFo, flatMap_measVals_xSubstSo] at hc
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hc
+      rw [flatMap_measVals_xSubstFo]
+      exact List.mem_map_of_mem (flatMap_measVals_mono_of_items hitem w hw)
+    · obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hc
+      rw [measVals_xRecordsFo xs μ it hit] at hqit
+      exact absurd hqit (by simp)
+  refine xTermPre_of_substFo hflat ?_ hcl ?_ ?_ ?_
+  · intro p hp
+    obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp
+    have hmem : (⟨w.1, Val.isubst (diag μ) w.2⟩ : XVal S α ι) ∈
+        xNormVals (xSubstFo μ (xSubstSo (oneSubst X M) L) ++ xRecordsFo xs μ) := by
+      refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.norm w.2, ?_, rfl⟩)
+      refine List.mem_map.mpr ⟨XItem.norm w.2, ?_, rfl⟩
+      rw [mem_xNormVals, hΓ] at hw
+      rw [hL]
+      simp only [List.mem_append, List.mem_cons, reduceCtorEq] at hw ⊢
+      tauto
+    exact Set.mem_biUnion hmem (mem_subterms_subst_of_mem μ hpw)
+  · intro p hne q hq
+    have hpxs : p ∈ xs := by
+      by_contra hc
+      exact hne (hsupp p hc)
+    rcases hμvars p hpxs q hq with hc | hc
+    · exact vars_subset_xNresSet_of_mem_flatMap
+        (List.mem_flatMap.mpr ⟨XItem.know M t, hrule, List.mem_singleton_self _⟩) hc
+    · refine vars_subset_xNresSet_of_mem_flatMap (List.mem_flatMap.mpr
+        ⟨XItem.ded X (fun j => Term.app f hf fun k => ts k j), ?_,
+          List.mem_singleton_self _⟩) hc
+      rw [hΓ]
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+  · intro p q hq
+    by_cases hfix : μ p.1 p.2 = Term.var p.2
+    · rw [hfix, Term.varFinset_var, Finset.mem_singleton] at hq
+      subst hq
+      exact hfix
+    · have hpxs : p ∈ xs := by
+        by_contra hc
+        exact hfix (hsupp p hc)
+      exact hsupp q (hμimg p hpxs q hq)
+  · rw [hΓ]
+    simp only [cCount_append, cCount_xRecordsFo, cCount_xSubstFo, cCount_xSubstSo, hL,
+      cCount_cons_of_not_isEq (rfl : XItem.isEq (XItem.solSo X M) = false),
+      cCount_cons_of_not_isEq
+        (rfl : XItem.isEq (XItem.ded X (fun j => Term.app f hf fun k => ts k j)) = false)]
+    omega
+
+/-- **`lem:term_preres` for its four unconditional conclusions, one step.** The hypothesis is
+`XMguClosed` of whatever unifier the step applies — the one thing §4.5 takes from the unification
+algorithm rather than from the system (finding 89); it is vacuous for `Coalesce` and `Imitate`,
+which apply none. -/
+theorem xTermPre_of_xStep [Kinds S] {Γ Δ : XSystem S α ι} {i : ι}
+    (hcl : ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
+      Δ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Γ i μ)
+    (hstep : XStep Γ (some Δ)) : XTermPre R i Γ Δ := by
+  cases hstep with
+  | coalesce hne => exact xTermPre_coalesce
+  | imitate hf hpub Xs ts hXs hXsnd => exact xTermPre_imitate hf Xs ts
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+    exact xTermPre_project hf ts (hcl _ _ _ rfl) hrule hsupp
+      (fun p hp q hq => (hμimg p hp q hq).1) hμvars
+
+end PreRules
 
 end Pre
 
