@@ -4054,6 +4054,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    (`σ' = σ` is part of the hypothesis), but in case (3a), the one the pre-resolution rules use,
    they differ, and it is `σ'` that the conclusion holds for and the users want.
 
+94. **The six places chapter 4 flags its own proofs as wanting detail** — and what each turns out
+   to need. The `.tex` carries six marks of this kind, and they are a good map of where the chapter
+   is thin:
+
+   * procedure.tex:4983, "`% ** <= à détailler`" — §4.4.
+   * procedure.tex:6665, "`% ** justification... ??`" — `lem:term_preres`' `|Σ|¹_st ≥ |Σ'|¹_st`
+     for `Project`, said to follow "de la définition de l'unificateur principal `μ`". This is
+     **finding 89**: the reading that suggests itself is false, and what is true is `XMguClosed`.
+   * procedure.tex:6937 and 6958, "`%** justification ?`" twice — both are §4.1's convention that
+     an mgu creates no variables, also finding 89.
+   * procedure.tex:7107, "`% ** détailler...`" — the `Context-1` case's
+     `Secr(Σ₁) ⊆ Secr(Σ₁') ⊆ Secr(Σ)`. **Now proved**
+     (`xSecrSet_subset_of_rule_node`), and the general statement is short: a rule whose value is
+     already a **node of the value of a rule the system has**, by a recipe `⪯` that one's, adds no
+     secret — a strict node of the smaller value is a strict node of the larger, and a secret's two
+     negative conditions, being stated at a recipe, hold a fortiori at the smaller one. What the
+     thesis leaves implicit is only which rule of `(Φμ)^{𝒩₁}` to take: the `Mᵢ ▷ tᵢμ` whose value
+     `rμ` sits inside, available because `r ∈ st(l̄) ∪ 𝒵[∅]↓` and `lᵢμ = tᵢμ`.
+   * procedure.tex:7306, "`% ** détailler ?`" — commented out, in §4.6.
+
+   Three of the five live ones are finding 89, one is now closed, and the §4.4 one is in a part
+   already formalised — so the marks are concentrated almost entirely on the **mgu conventions**,
+   which is where finding 89 says the chapter's one false reading is.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
