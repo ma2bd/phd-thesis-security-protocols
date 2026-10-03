@@ -1879,40 +1879,53 @@ section Context2
 
 variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
 
-/-- The blocks the `Context` rules insert publish nothing. -/
-theorem par_eq_none_of_mem_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
-    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} :
-    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', XItem.par jt = none := by
+/-- The blocks the `Context` rules insert publish nothing — read at the rule-free part the two
+blocks share, the constraints, the normality conditions and the equation. -/
+theorem par_eq_none_of_mem_blockFree {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {Zs : List (Sigma α)} {υ : S.Srt}
+    {A B : Term S α υ} :
+    ∀ jt ∈ d.constraints (ι := ι) Ys ++ d.norms ++ [XItem.eqn Zs A B],
+      XItem.par jt = none := by
   intro jt hjt
-  rw [Decomp.block₂] at hjt
   rcases List.mem_append.mp hjt with hj | hj
   · rcases List.mem_append.mp hj with hj | hj
     · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
       rfl
     · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
       rfl
-  · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
-      simpa using hj
+  · obtain rfl : jt = XItem.eqn Zs A B := by simpa using hj
     rfl
 
-/-- And their constraints are the fresh ones the rule chose. -/
-theorem dedVar_of_mem_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+/-- `Context-2`'s block is that shape. -/
+theorem par_eq_none_of_mem_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
     {ctx' : Term S (Hole S α) τ₀} :
-    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α, XItem.dedVar jt = some p →
-      ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩ := by
+    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', XItem.par jt = none :=
+  par_eq_none_of_mem_blockFree d
+
+/-- And their constraints are the fresh ones the rule chose. -/
+theorem dedVar_of_mem_blockFree {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {Zs : List (Sigma α)} {υ : S.Srt}
+    {A B : Term S α υ} :
+    ∀ jt ∈ d.constraints (ι := ι) Ys ++ d.norms ++ [XItem.eqn Zs A B],
+      ∀ p : Sigma α, XItem.dedVar jt = some p → ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩ := by
   intro jt hjt p hp
-  rw [Decomp.block₂] at hjt
   rcases List.mem_append.mp hjt with hj | hj
   · rcases List.mem_append.mp hj with hj | hj
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hj
       exact ⟨q, hq, (Option.some.inj hp).symm⟩
     · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hj
       exact absurd hp (by simp [XItem.dedVar])
-  · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp) := by
-      simpa using hj
+  · obtain rfl : jt = XItem.eqn Zs A B := by simpa using hj
     exact absurd hp (by simp [XItem.dedVar])
+
+/-- `Context-2`'s block is that shape. -/
+theorem dedVar_of_mem_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} :
+    ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α, XItem.dedVar jt = some p →
+      ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩ :=
+  dedVar_of_mem_blockFree d
 
 /-- **Context-2 keeps a system stratified.** -/
 theorem xStrat_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)

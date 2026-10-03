@@ -1381,14 +1381,17 @@ theorem measVals_norms (d : Decomp l) :
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
   rfl
 
-/-- **So the block of `Context-2` carries the holes' terms and nothing else.** -/
-theorem mem_flatMap_measVals_block₂ (d : Decomp l)
-    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
-    (ctx' : Term S (Hole S α) τ₀) :
-    ∀ q ∈ (d.block₂ (ι := ι) Ys rcp ctx').flatMap XItem.measVals,
+/-- **So the rule-free part of either block carries the holes' terms and nothing else**: the
+constraints, the normality conditions and the equation. `Context-2`'s block has that shape
+outright, and `Context-1`'s is it with the environment rule inserted. -/
+theorem mem_flatMap_measVals_blockFree (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (Zs : List (Sigma α)) {υ : S.Srt}
+    (A B : Term S α υ) :
+    ∀ q ∈ (d.constraints (ι := ι) Ys ++ d.norms ++
+        [XItem.eqn Zs A B]).flatMap XItem.measVals,
       ∃ p ∈ d.ys, q = (⟨p.1, fun _ => p.2⟩ : XVal S α ι) := by
   intro q hq
-  rw [Decomp.block₂, List.flatMap_append, List.flatMap_append] at hq
+  rw [List.flatMap_append, List.flatMap_append] at hq
   rcases List.mem_append.mp hq with hc | hc
   · rcases List.mem_append.mp hc with hc' | hc'
     · exact mem_flatMap_measVals_constraints d Ys q hc'
@@ -1399,6 +1402,14 @@ theorem mem_flatMap_measVals_block₂ (d : Decomp l)
     rw [List.mem_singleton] at hit
     subst hit
     exact absurd hqit (by simp [XItem.measVals])
+
+/-- `Context-2`'s block is that shape. -/
+theorem mem_flatMap_measVals_block₂ (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) :
+    ∀ q ∈ (d.block₂ (ι := ι) Ys rcp ctx').flatMap XItem.measVals,
+      ∃ p ∈ d.ys, q = (⟨p.1, fun _ => p.2⟩ : XVal S α ι) :=
+  mem_flatMap_measVals_blockFree d Ys _ _ _
 
 /-- **And the block of `Context-1` carries those and the rule's right-hand side.** -/
 theorem mem_flatMap_measVals_block₁ (d : Decomp l)
@@ -1440,18 +1451,21 @@ theorem mem_xStNorm_of_mem_ls {d : Decomp l} {Γ₁ Γ₂ B : XSystem S α ι} {
 /-- **`Context-2` does not raise the first component.** The block it inserts carries only the
 holes' own terms, and each of those is a variable of one of the `lᵢ` — which the step has just
 marked normal, so the unifier's image of it is a subterm of a normality condition. -/
-theorem xNarrSet_subset_of_context₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
-    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
-    (ctx' : Term S (Hole S α) τ₀) {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
+theorem xNarrSet_subset_of_blockFree (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (Zs : List (Sigma α)) {υ : S.Srt}
+    (A B : Term S α υ) {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
     (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
-        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i) :
-    xNarrSet R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+        xStNorm (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+          [XItem.eqn Zs A B]) ++ Γ₂) ++ xRecordsFo xs μ) i) :
+    xNarrSet R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+        [XItem.eqn Zs A B]) ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
       (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i := by
-  have hB : ∀ it ∈ d.norms (ι := ι), it ∈ d.block₂ (ι := ι) Ys rcp ctx' :=
+  have hB : ∀ it ∈ d.norms (ι := ι),
+      it ∈ d.constraints (ι := ι) Ys ++ d.norms ++ [XItem.eqn Zs A B] :=
     fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)
   refine xNarrSet_subset_of_insert (fun q hq w hw => Or.inl ?_) hsupp
-  obtain ⟨p, hp, rfl⟩ := mem_flatMap_measVals_block₂ d Ys rcp ctx' q hq
+  obtain ⟨p, hp, rfl⟩ := mem_flatMap_measVals_blockFree d Ys Zs A B q hq
   obtain ⟨p', hp', y, hy, hymem⟩ := d.ysVar p hp
   have hsub : (⟨p.1, μ p.1 y⟩ : STerm S α) ∈ ((p'.2).subst μ).subterms :=
     mem_subterms_subst_of_mem_varFinset μ hymem
@@ -1460,6 +1474,17 @@ theorem xNarrSet_subset_of_context₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α
     have hq2 : ((fun _ : ι => p.2) i).subst μ = μ p.1 y := by rw [hy, Term.subst_var]
     rwa [hq2] at hw
   exact mem_xStNorm_of_mem_subterms (mem_xStNorm_of_mem_ls hp' hB) hw'
+
+/-- `Context-2`'s block is that shape. -/
+theorem xNarrSet_subset_of_context₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i) :
+    xNarrSet R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i :=
+  xNarrSet_subset_of_blockFree d Ys _ _ _ hsupp
 
 /-- **So the first component does not rise.** -/
 theorem xNarr_le_of_context₂ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
@@ -1528,11 +1553,12 @@ theorem xNarr_le_of_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem
       ((xNarrSet_finite (Γ₁ ++ Γ₂) i).image _))
     (Set.ncard_image_le (xNarrSet_finite (Γ₁ ++ Γ₂) i))
 
-/-- **`Context-2`'s block holds no environment rule.** -/
-theorem not_know_mem_block₂ (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
-    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀} {υ : S.Srt}
-    (N : Term S α υ) (u : Val S α ι υ) : XItem.know N u ∉ d.block₂ Ys rcp ctx' := fun hjt => by
-  rw [Decomp.block₂] at hjt
+/-- **The rule-free part of a `Context` block holds no environment rule**, which is what makes it
+the case `lem:secrets` applies to on the nose. -/
+theorem not_know_mem_blockFree (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {Zs : List (Sigma α)} {ω : S.Srt} {A B : Term S α ω} {υ : S.Srt}
+    (N : Term S α υ) (u : Val S α ι υ) :
+    XItem.know N u ∉ d.constraints (ι := ι) Ys ++ d.norms ++ [XItem.eqn Zs A B] := fun hjt => by
   rcases List.mem_append.mp hjt with hj | hj
   · rcases List.mem_append.mp hj with hj | hj
     · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
@@ -1540,6 +1566,20 @@ theorem not_know_mem_block₂ (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → �
     · obtain ⟨q, -, heq⟩ := List.mem_map.mp hj
       exact absurd heq (by simp)
   · simp at hj
+
+/-- `Context-2`'s block is that shape. -/
+theorem not_know_mem_block₂ (d : Decomp l) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀} {υ : S.Srt}
+    (N : Term S α υ) (u : Val S α ι υ) : XItem.know N u ∉ d.block₂ Ys rcp ctx' :=
+  not_know_mem_blockFree d N u
+
+/-- **`Context-1`'s block, cut at the environment rule it adds**: the rest is the rule-free shape
+`Context-2` has outright, which is what the thesis' detour through `Σ₁'` takes apart. -/
+theorem block₁_cut (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp rcp' : Subst S (Hole S α) α) (r : Term S α τ₀) :
+    d.block₁ (ι := ι) Ys rcp rcp' r
+      = (d.constraints Ys ++ d.norms) ++ XItem.know (d.ctx.subst rcp') (fun _ => r) ::
+          [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] := rfl
 
 end Context
 
@@ -3972,6 +4012,69 @@ theorem xVisibleAt_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M'
 
 end InsertKnowVisible
 
+section ContextNode
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **The node data `Context-1`'s `ℓ` clause needs**, read off the rule's own premises: the thesis'
+`rμ ∈ st(t₁μ,…,tₙμ) ∪ 𝒥[∅]↓` (procedure.tex:7094). In the first branch the rule `Mᵢ ▷ tᵢμ` is
+there — its value is one of the step's own normality conditions, by the unifier — and `Mᵢ ⪯ M'`
+because `Mᵢ` is what the context puts at a hole, hence a subterm of `M'`. In the second `r` is a
+closed reduced right-hand side, so every subterm of it is a secret of every system (finding 99). -/
+theorem xContext₁_node (i : ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ Δ : XSystem S α ι} {r : Term S α τ₀}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hΔ : Δ = xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+      [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+        ++ xRecordsFo xs μ) :
+    (∃ (τ : S.Srt) (Mu : Term S α τ) (w : Val S α ι τ), XRule Δ Mu w ∧ XNormBased R Δ w ∧
+        (⟨τ₀, Val.isubst (diag μ) (fun _ : ι => r) i⟩ : STerm S α) ∈ (w i).subterms ∧
+        XPrec Δ Mu (d.ctx.subst rcp')) ∨
+      (⟨τ₀, Val.isubst (diag μ) (fun _ : ι => r) i⟩ : STerm S α) ∈ xRulesClosedSub R := by
+  subst hΔ
+  rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, hnorm⟩
+  · refine Or.inl ⟨q.1, rcp q.1 q.2, Val.isubst (diag μ) (tv q.1 q.2), ?_, ?_, ?_, ?_⟩
+    · refine List.mem_append_left _
+        (List.mem_map.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), ?_, rfl⟩)
+      rcases List.mem_append.mp (hrules q hq) with h | h
+      · exact List.mem_append_left _ (List.mem_append_left _ h)
+      · exact List.mem_append_right _ h
+    · rw [hunif q hq]
+      refine Or.inl ?_
+      rintro p rfl j
+      refine mem_termSubs_self ?_ j
+      refine List.mem_append_left _ (List.mem_map.mpr
+        ⟨XItem.norm (fun _ : ι => q.2), ?_, rfl⟩)
+      have hn : (XItem.norm (fun _ : ι => q.2) : XItem S α ι) ∈ d.norms := by
+        rw [Decomp.norms]
+        exact List.mem_map_of_mem hq
+      exact List.mem_append_left _ (List.mem_append_right _
+        (List.mem_append_left _ (List.mem_append_right _ hn)))
+    · rw [hunif q hq, isubst_diag_apply, isubst_diag_apply]
+      exact mem_subterms_subst_of_mem μ hsub
+    · refine XPrec.of_mem_subterms (q := ⟨q.1, rcp q.1 q.2⟩) ?_
+      rw [← hsame q (List.mem_append_left _ hq)]
+      exact mem_subterms_subst_of_holeIn
+        (d.holeIn_of_mem_pars (by
+          rw [Decomp.pars]
+          exact List.mem_append_left _ (List.mem_append_left _ hq)))
+  · refine Or.inr ⟨⟨⟨τ₀, l, r⟩, hR, ?_⟩, ?_⟩
+    · simpa [Val.isubst, Term.subst_eq_self_of_closed hcl] using Term.self_mem_subterms r
+    · refine ⟨?_, ?_⟩
+      · simpa [Val.isubst, Term.subst_eq_self_of_closed hcl] using hcl
+      · simpa [Val.isubst, Term.subst_eq_self_of_closed hcl] using hnorm
+
+end ContextNode
+
 section SecrInsert
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
@@ -4115,6 +4218,44 @@ theorem xLevelSum_le_of_block_rule (i : ι) (hR : R.Finite) {μ : Subst S α α}
       · exact Or.inr hcl)
   rw [substFo_block_cut'] at h
   exact h
+
+/-- **So `Context-1` does not raise the third component** once the first has not moved: the block
+cut at the rule it adds is rule-free, and the rule itself costs nothing. -/
+theorem xLevelSum_le_context₁ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l r : Term S α τ₀}
+    (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+      [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+        ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+          [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+            ++ xRecordsFo xs μ) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+        [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+          ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i) :
+    xLevelSum R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      ≤ xLevelSum R (Γ₁ ++ Γ₂) :=
+  xLevelSum_le_of_block_rule i hR hwf hwf' hstrat (par_eq_none_of_mem_blockFree d)
+    (fun jt hjt p hp => by
+      obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_blockFree d jt hjt p hp
+      exact hYnew q hq)
+    (fun υ N u => not_know_mem_blockFree d N u)
+    (xNarrSet_subset_of_blockFree d Ys _ _ _ hsupp) heq
+    (xContext₁_node i d hRmem hr hrules hsame hunif rfl)
 
 end SecrInsert
 
