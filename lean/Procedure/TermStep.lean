@@ -3495,4 +3495,43 @@ theorem xLevelSum_le_discard [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ :
 
 end SecretsB
 
+
+/-! ## `lem:term_discard`: the nine conclusions of one `Discard` step
+
+`lem:term_discard` (procedure.tex:6691–6717) lists nine, all **unconditional** — `Discard` moves no
+level, no normalisation condition, no constraint and no parameter, so the conditions the
+pre-resolution lemma needs do not arise. Its `σ' = σ` clause is vacuous at this encoding: the
+solution is carried by the `solFo` records and `Discard` creates none.
+-/
+
+section TermDiscard
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {R : Rules S α}
+
+/-- **The conclusions of `lem:term_discard`, for one step.** -/
+structure XTermDiscard (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (Cst : (τ : S.Srt) → Term S α τ) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
+  /-- The four read off the system's own terms. -/
+  pre : XTermPre R i Γ Δ
+  /-- `ℓ(Σ') ≤ ℓ(Σ)`. -/
+  level : xLevelSum R Δ ≤ xLevelSum R Γ
+  /-- `nmatch(Σ') ≤ nmatch(Σ)`. -/
+  nmatch : xNmatch R Δ i ≤ xNmatch R Γ i
+  /-- `qadd(Σ') ≤ qadd(Σ)`. -/
+  qadd : xQadd R Z Cst Δ ≤ xQadd R Z Cst Γ
+  /-- `sar(Σ') = sar(Σ)`. -/
+  sar : xSar Δ = xSar Γ
+
+theorem xTermDiscard_of_discard [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+    (i : ι) (hR : R.Finite) (hsub : SubtermProperty R) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (Cst : (τ : S.Srt) → Term S α τ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (hdedN : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
+    (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
+    XTermDiscard R Z Cst i (Γ₁ ++ XItem.know M t :: Γ₂)
+      (Γ₁ ++ XItem.eqn [] N M :: Γ₂) :=
+  ⟨xTermPre_discard, xLevelSum_le_discard i hR hdedN hprec, xNmatch_le_discard i hR,
+    xQadd_le_discard i hR hsub Z Cst hN, xSar_discard⟩
+
+end TermDiscard
+
 end Procedure
