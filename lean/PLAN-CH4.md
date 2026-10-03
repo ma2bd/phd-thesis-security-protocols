@@ -4284,6 +4284,60 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    chapter (it is `|Σρ|¹_st = |Σ|¹_st`, `ρ` being a renaming), and two set-builders missing their
    separator. `latex main.tex` is clean, 292 pages, no undefined references.
 
+100. **Stage 2 is largely already done, and its deletion targets are not deletable.** Measuring the
+   three invariants the ledger of §4a listed before touching the state type says the refactor as
+   planned has almost no remaining value. The three, one at a time.
+
+   **(a) `XRuleOkOn` (8 mentions) and `XRulesLegal` (10) are minimal *hypotheses*, not conditional
+   invariants.** They are what `exists_xSatBy_context` asks of `Γf` — the system a `Context` step
+   has built *before the unifier has run* — and `Γf` is **not a state of the derivation**: the
+   `Context` rules apply the unifier atomically, so `Γ₁ ++ block ++ Γ₂` appears only inside the
+   step's own analysis. Both are already *consequences* of well-formedness and stratification
+   (`xRulesLegal_of_wf`, `XRuleOk.on`), so they weaken nothing that is carried: they are the least
+   a lemma can ask so that `Γf` qualifies. A settled/pending split of the item list cannot retire
+   them, because the object they are about is not a state; asking well-formedness instead would
+   make the `Context` cases unprovable, not simpler.
+
+   **(b) `XTotStratBut` (49) is a *parameterised* invariant, and the parameter is already in a
+   bundle.** `XTotStratBut Γ e` is Proposition 4.28 with the rule the last `Context-1` step created
+   excused, named by its recipe; at `e = none` it is `XTotStratSys` (`xTotStratSys_of_but_none`),
+   so the two are one invariant read at two arguments, not an invariant and a weakening. And the
+   argument is carried inside `XPreData`/`XPreRun` already — the user's "temporary component",
+   as a structure field in all but name.
+
+   **(c) The bundling Stage 2 was for is in place one layer up.** `exists_pre_step_of_preData`
+   already reads
+
+   > `XPhaseOkBut Γ rc → RcOk rc Γ → XSatBy … → XPreRun P k Γ rc lv b → ¬XPreResolved Γ →`
+   > `∃ Δ rc', XStep Γ (some Δ) ∧ XPhaseOkBut Δ rc' ∧ RcOk rc' Δ ∧ XSatBy … ∧`
+   > `XPreRun P k Δ rc' lv b ∧ (b → MeasLe … ∧ rFun …) ∧ MultiLe …`
+
+   — two bundles in, two bundles out. The field-wise spelling survives only in
+   `exists_pre_step_of_{same,app,not_preResolved}`, which that lemma exists to hide: ~60 lines of
+   statement, no invariant content.
+
+   **(d) The one conditional clause left is intrinsic.** `b → MeasLe …` is finding 67: with a rule
+   excused the measure's components are not comparable. It cannot be made unconditional by moving
+   the phase into the state, because the measure is compared at **phase boundaries** — the
+   intermediate systems of a phase are incomparable by design, the excused rule being in `Φ` and
+   out of the frame. Reading `measOf` over the away-frame would move the conditional to the
+   boundaries, not remove it.
+
+   **What this leaves.** Of §4a's ledger, `XLevelsOk`'s `dedLevel` half is done (stage 1a),
+   `XMguClosed` stays (finding 89), `XRecordOk` is Lemma 4.17(3)'s own pair and stays with it, and
+   (a)–(c) above say the remaining three stay too. Of stage 3, one-shot `Relate` is dead
+   (finding 97); `Secr` at settled states only is blocked, because `lem:term_preres`' `ℓ` clause is
+   read at the intermediate systems of a pre-resolution run, which are not pre-resolved — so the
+   77-line general `xSecrSet_subset_image_subst` and the three lemmas it needs stay; and `Φ^𝒩`
+   explicit is 415 `know` sites across 31 files for the removal of the `narr`-conditional clauses.
+
+   **Recommendation: stop refactoring and finish §4.5.** The chapter's remaining mathematics —
+   `lem:term_princ`'s `Context` node data and components four to seven, the `Relate` endgame, and
+   `lem:preres_nounif` — is what is actually missing, and none of it is waiting on a refactor. The
+   simplifications that were available have been taken: idea 2 (`Ψ` write-only) was already the
+   encoding, idea 5 is proved (§4c), stage 1a landed, and ideas 1, 3 and 4 are each ruled out by a
+   measurement rather than by taste.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
@@ -4428,14 +4482,17 @@ paying. Baseline at the start of the refactor:
 
 and the invariants the refactor is meant to retire, by number of mentions:
 
-| invariant | mentions | retired by |
+| invariant | mentions | verdict |
 |---|---|---|
-| `XLevelsOk` | 73 | 4b (its `dedLevel` half) |
-| `XTotStratBut` | 49 | the pending region |
-| `XRecordOk` | 29 | 4b, partly |
-| `XMguClosed` | 19 | — (finding 89; stays) |
-| `XRulesLegal` | 10 | the pending region |
-| `XRuleOkOn` | 8 | the pending region |
+| `XLevelsOk` | 73 | its `dedLevel` half sharpened to an equality (stage 1a, done) |
+| `XTotStratBut` | 49 | **stays** — a parameterised invariant, already bundled (finding 100b) |
+| `XRecordOk` | 29 | **stays** — it is Lemma 4.17(3)'s own pair (finding 92) |
+| `XMguClosed` | 19 | **stays** — finding 89 |
+| `XRulesLegal` | 10 | **stays** — a minimal hypothesis, not an invariant (finding 100a) |
+| `XRuleOkOn` | 8 | **stays** — likewise (finding 100a) |
+
+The verdict column was filled in by measurement, not by plan: finding 100 says why each of the
+bottom five stays, and the recommendation that follows is to stop refactoring and finish §4.5.
 
 ### 4a-bis. Stage 1a, done: `XLevelsOk`'s second clause is now an equality
 
