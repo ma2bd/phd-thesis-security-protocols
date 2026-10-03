@@ -1573,4 +1573,54 @@ theorem xSar_ren (hρ : ρ.Injective) (Γ : XSystem S α ι) : xSar (xRen ρ Γ)
 
 end SarRen
 
+/-! ## The order `lem:secrets` inducts on
+
+`lem:secrets` (procedure.tex:6363–6580) is proved by induction on the **recipe**, under the
+pre-order `M ≺ N` ⟺ `M ∈ sst(N)` or `max(maxpar(M), maxar(M)) < maxpar(N)`
+(procedure.tex:6399–6402). The thesis notes that it is transitive and inside `⪯`; what the
+induction needs of it is that it is **well founded**, and it is, by the lexicographic measure
+`(maxpar(N), |N|)`: a strict subterm cannot raise `maxpar` and drops the size, and the second
+clause drops `maxpar` outright.
+-/
+
+section PrecS
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The pre-order `lem:secrets` inducts on**, read at a system because the arities are. -/
+def XPrecS (Γ : XSystem S α ι) (M N : STerm S α) : Prop :=
+  IsProperSubterm M.2 N.2 ∨ max (maxpar Γ M.2) (maxar Γ M.2) < maxpar Γ N.2
+
+/-- **A subterm cannot raise `maxpar`**, its variables being the term's. -/
+theorem maxpar_le_of_isProperSubterm {Γ : XSystem S α ι} {τ τ' : S.Srt} {M : Term S α τ}
+    {N : Term S α τ'} (h : IsProperSubterm M N) : maxpar Γ M ≤ maxpar Γ N :=
+  Finset.sup_mono fun _ hp =>
+    Term.varFinset_subset_of_mem_subterms (mem_subterms_of_isProperSubterm h) hp
+
+/-- **And `≺` is inside `⪯`**, which is the thesis' own remark: both clauses give Definition 4.6's
+order. -/
+theorem xPrec_of_xPrecS {Γ : XSystem S α ι} {M N : STerm S α} (h : XPrecS Γ M N) :
+    XPrec Γ M.2 N.2 := by
+  rcases h with h | h
+  · refine ⟨maxpar_le_of_isProperSubterm h, fun p hp => ?_⟩
+    exact Or.inl (Term.varFinset_subset_of_mem_subterms
+      (mem_subterms_of_isProperSubterm h) hp)
+  · refine ⟨le_of_lt (lt_of_le_of_lt (le_max_left _ _) h), fun _ hp => ?_⟩
+    refine Or.inr (lt_of_le_of_lt ?_ h)
+    exact le_trans (Finset.le_sup hp) (le_max_right _ _)
+
+/-- **`≺` is well founded**, which is what the induction of `lem:secrets` runs on. -/
+theorem wellFounded_xPrecS (Γ : XSystem S α ι) : WellFounded (XPrecS Γ) := by
+  refine Subrelation.wf (r := InvImage (fun m m' : ℕ ×ₗ ℕ => m < m')
+      fun q : STerm S α => ((maxpar Γ q.2, q.2.size) : ℕ ×ₗ ℕ)) ?_
+    (InvImage.wf _ inferInstance)
+  rintro M N (h | h)
+  · refine Prod.Lex.toLex_lt_toLex.mpr ?_
+    rcases lt_or_eq_of_le (maxpar_le_of_isProperSubterm (Γ := Γ) h) with hlt | heq
+    · exact Or.inl hlt
+    · exact Or.inr ⟨heq, Term.size_lt_of_isProperSubterm h⟩
+  · exact Prod.Lex.toLex_lt_toLex.mpr (Or.inl (lt_of_le_of_lt (le_max_left _ _) h))
+
+end PrecS
+
 end Procedure
