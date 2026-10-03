@@ -916,6 +916,65 @@ theorem measT_lt_of_narr {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.
     (h : xNarr R Δ i < xNarr R Γ i) : measT R Z C Δ i < measT R Z C Γ i :=
   Prod.Lex.left _ _ h
 
+
+/-- **A drop at the second component**, the first unmoved. -/
+theorem measT_lt_of_c {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i) (h : cCount Δ < cCount Γ) :
+    measT R Z C Δ i < measT R Z C Γ i := by
+  rw [measT, measT, hn]
+  exact Prod.Lex.right _ (Prod.Lex.left _ _ h)
+
+/-- **A drop at the third**, the first two unmoved. -/
+theorem measT_lt_of_level {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
+    (h : xLevelSum R Δ < xLevelSum R Γ) : measT R Z C Δ i < measT R Z C Γ i := by
+  rw [measT, measT, hn, hc]
+  exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ h))
+
+/-- **A drop at the fourth.** -/
+theorem measT_lt_of_nmatch {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ) (h : xNmatch R Δ i < xNmatch R Γ i) :
+    measT R Z C Δ i < measT R Z C Γ i := by
+  rw [measT, measT, hn, hc, hl]
+  exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ h)))
+
+/-- **A drop at the fifth.** -/
+theorem measT_lt_of_nres {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (h : xNres Δ < xNres Γ) : measT R Z C Δ i < measT R Z C Γ i := by
+  rw [measT, measT, hn, hc, hl, hm]
+  exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+    (Prod.Lex.right _ (Prod.Lex.left _ _ h))))
+
+/-- **A drop at the sixth.** -/
+theorem measT_lt_of_qadd {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (hr : xNres Δ = xNres Γ) (h : xQadd R Z C Δ < xQadd R Z C Γ) :
+    measT R Z C Δ i < measT R Z C Γ i := by
+  rw [measT, measT, hn, hc, hl, hm, hr]
+  exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+    (Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ h)))))
+
+/-- **And a drop at the last**, which is where `lem:term_princ`'s endgame lands: the five earlier
+components all equal, and the arities are what has moved. -/
+theorem measT_lt_of_sar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i) (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ) (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (hr : xNres Δ = xNres Γ) (hq : xQadd R Z C Δ = xQadd R Z C Γ) (h : xSar Δ < xSar Γ) :
+    measT R Z C Δ i < measT R Z C Γ i := by
+  rw [measT, measT, hn, hc, hl, hm, hr, hq]
+  exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+    (Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ h)))))
+
 end Meas
 
 end Procedure
