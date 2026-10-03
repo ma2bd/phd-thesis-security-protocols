@@ -3789,6 +3789,39 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    *variables*, which is what §4.3's invariants needed. It is the one hypothesis §4.5's per-rule
    lemmas take rather than prove, and proving it belongs with `Preliminaires/Unification.lean`.
 
+90. **`qadd(Σρ) ≤ qadd(Σ)` is not immediate from "`ρ` is a renaming", because the binders are
+   named.** The endgame of `lem:term_princ` reaches a system `Σ₂ = Σρ` with `ρ|var(Σ)` a renaming
+   and concludes "comme `ρ|var(Σ)` est un renommage, on en déduit `qadd(Σ₂) ≤ qadd(Σ)`"
+   (procedure.tex:7120–7122). Read at the sets, that asks for a pre-image in `Qadd(Σ)` of every
+   equation of `Qadd(Σ₂)`, and the equations are of the form `∀Z₁,…,Z_q. M ⋈ N`.
+
+   The binders are where it catches. They are not arbitrary: the thesis reserves a **fixed finite**
+   set `𝒴 ⊆ 𝒳` of second-order variables (procedure.tex:66–76) and the `Z̄` are taken from it —
+   that is exactly what makes `Qadd(Σ)` finite, and finding 86 records what happens without it. But
+   `ρ` is only asked to have `supp(ρ) ⊆ 𝒳²` and to be a renaming on `var(Σ)`; nothing asks it to
+   preserve `𝒴`. So the `ρ`-image of an equation of `Qadd(Σ)` has its binders in `𝒴ρ`, which need
+   not be in `𝒴`, and conversely a pre-image of an equation of `Qadd(Σ₂)` has binders in `𝒴ρ⁻¹`.
+   The map `Qadd(Σ) → Qadd(Σ₂)` the inequality wants is therefore not "apply `ρ`".
+
+   It is repairable, and in two ways, which are the same two finding 86 weighed:
+
+   * **Read the equations up to their binders**, which is what `∀Z̄. M ⋈ N` means anyway, and the
+     map is "apply `ρ` and then re-name the binders back to the canonical family". Then the
+     inequality holds for every renaming. The work is that the pre-image's recipe assignment has to
+     be *patched* at the `z̄`-holes — `rcp₀ q = Z q` where the `σ`-pullback would give `σ(Z q)` —
+     so it is not simply the pullback of the assignment, and injectivity has to be argued at the
+     patched data.
+   * **Ask `ρ` to fix the family**, which costs nothing in context and is in the thesis' own
+     idiom: its `≡` and `≥` already carry a clause of exactly this shape, "si `Σ` ou `Σ'` est
+     standard, on a `{X*,Y*} ∩ supp(ρ) = ∅`" (procedure.tex:1647–1649) — the two reserved
+     second-order names of a standard system must be fixed. Reserving `𝒴` the same way makes the
+     renaming act on `Qadd` directly.
+
+   Either way the clause needs stating. This encoding names the binders by a family `Z` fixed once
+   (finding 86), so it has the thesis' situation exactly, and the same choice to make. Clause (a),
+   `Discard`'s, binds nothing and transports under any renaming; it is clauses (b) and (c),
+   `Context-2`'s and `Context-1`'s, that read the binders.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
