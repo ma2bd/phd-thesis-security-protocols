@@ -196,10 +196,6 @@ block they insert. -/
 theorem xRen_map {β : Type} (ρ : Ren S α) (f : β → XItem S α ι) (bs : List β) :
     xRen ρ (bs.map f) = bs.map fun b => XItem.ren ρ (f b) := List.map_map ..
 
-/-- A renamed value, read at an index. -/
-theorem Val.isubst_diag_apply (θ : Subst S α α) {τ : S.Srt} (t : Val S α ι τ) (i : ι) :
-    Val.isubst (diag θ) t i = (t i).subst θ := rfl
-
 @[simp] theorem xRen_ofFn {n : ℕ} (ρ : Ren S α) (g : Fin n → XItem S α ι) :
     xRen ρ (List.ofFn g) = List.ofFn fun i => XItem.ren ρ (g i) := List.map_ofFn ..
 
@@ -2174,7 +2170,7 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
         (τ' : S.Srt) × Term S α τ') ∉ (t i).subterms := by
     intro υ t ht i hc
     obtain ⟨t₀, htmem, rfl⟩ := exists_norm_of_mem_xRen ht
-    rw [Val.isubst_diag_apply] at hc
+    rw [isubst_diag_apply] at hc
     exact hnorm υ t₀ htmem i (mem_subterms_ren hinv.left hc)
   have hxsfresh' : ∀ p ∈ xs.map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)),
       p ∉ xIntro (xRen ρ Γ) := by

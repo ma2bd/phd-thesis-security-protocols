@@ -153,4 +153,66 @@ theorem xNarr_le_of_substFo [Finite ι] {μ : Subst S α α} {Γ Δ : XSystem S 
 
 end SubstNarr
 
+/-! ## `lem:nres_idempot`: the unresolved variables under an idempotent unifier
+
+The fifth component counts the first-order variables of `Φ` and `𝒞`. A unifier the procedure
+applies is **idempotent** and creates no variables — its support and its images' variables are
+already among those it is read over — and that is exactly what makes the count drop: the variables
+it puts there are outside its own support, so the support's variables are gone and nothing new has
+come in. The thesis' second half is what `lem:term_preres` turns into "if the fifth component did
+not move, the unifier was the identity", and with it `Project` either resolves something or changes
+nothing at all.
+-/
+
+section Nres
+
+variable [DecidableEq (Sigma α)]
+
+/-- **`lem:nres_idempot`** (procedure.tex:6315–6336), in the sharp form its proof gives: the
+variables of the substituted system are the old ones **outside the unifier's support**. -/
+theorem xNresSet_substFo_subset {μ : Subst S α α} {Γ : XSystem S α ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2) :
+    xNresSet (xSubstFo μ Γ) ⊆ {p : Sigma α | p ∈ xNresSet Γ ∧ μ p.1 p.2 = Term.var p.2} := by
+  intro p' hp'
+  obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp'
+  obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp (by simpa using hw)
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  rw [XItem.measVals_substFo] at hwit
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hwit
+  have hvmem : (v : XVal S α ι) ∈ Γ.flatMap XItem.measVals :=
+    List.mem_flatMap.mpr ⟨jt, hjt, hv⟩
+  rw [Val.vars_isubst_diag] at hpw
+  obtain ⟨x, hx, hp'x⟩ := Set.mem_iUnion₂.mp hpw
+  have hxmem : x ∈ xNresSet Γ := Set.mem_biUnion hvmem hx
+  by_cases hfix : μ x.1 x.2 = Term.var x.2
+  · rw [hfix, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff] at hp'x
+    subst hp'x
+    exact ⟨hxmem, hfix⟩
+  · exact himg x hfix p' (Finset.mem_coe.mp hp'x)
+
+/-- **So the fifth component does not rise.** -/
+theorem xNres_le_of_substFo [Finite ι] {μ : Subst S α α} {Γ : XSystem S α ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2) :
+    xNres (xSubstFo μ Γ) ≤ xNres Γ :=
+  xNres_le_of_subset fun _ hp => ((xNresSet_substFo_subset himg) hp).1
+
+/-- **And if it does not drop, the unifier was the identity** — the thesis' second half, which is
+what makes `Project` either resolve a variable or leave `σ` alone. -/
+theorem substFo_eq_id_of_xNres_eq [Finite ι] {μ : Subst S α α} {Γ : XSystem S α ι}
+    (hsupp : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ xNresSet Γ)
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2)
+    (heq : xNres (xSubstFo μ Γ) = xNres Γ) (τ : S.Srt) (x : α τ) : μ τ x = Term.var x := by
+  by_contra hfix
+  have hlt : xNres (xSubstFo μ Γ) < xNres Γ := by
+    refine Set.ncard_lt_ncard ⟨fun _ hp => ((xNresSet_substFo_subset himg) hp).1, ?_⟩
+      (xNresSet_finite Γ)
+    intro hc
+    exact hfix (((xNresSet_substFo_subset himg) (hc (hsupp ⟨τ, x⟩ hfix))).2)
+  exact absurd heq (by omega)
+
+end Nres
+
 end Procedure
