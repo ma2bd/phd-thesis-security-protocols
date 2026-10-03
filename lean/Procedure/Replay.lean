@@ -213,6 +213,14 @@ theorem xDed_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ')
   rw [mem_mapOpt_dropNorm (fun _ => XItem.dedVar_of_isNorm) Γ,
     mem_mapOpt_dropNorm (fun _ => XItem.dedVar_of_isNorm) Γ', h]
 
+/-- **And the variables of the values of `Φ` and `𝒞`** — the reading `Narrowing`'s redex premise
+asks for, which is exactly why it has to be that reading and not `var*(Σ)` (finding 88). -/
+theorem xPhiVars_congr [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
+    (h : xDropNorm Γ = xDropNorm Γ') : xPhiVars Γ = xPhiVars Γ' := by
+  rw [xPhiVars, xPhiVars,
+    biUnion_dropNorm (fun it hit => by cases it <;> simp_all [XItem.isNorm, XItem.phiVars]) Γ,
+    biUnion_dropNorm (fun it hit => by cases it <;> simp_all [XItem.isNorm, XItem.phiVars]) Γ', h]
+
 /-- **And the variables the system introduces.** -/
 theorem xIntro_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
     xIntro Γ = xIntro Γ' := by
@@ -576,6 +584,100 @@ end Pre
 its levels and its freshness conditions.
 -/
 
+/-! ## Narrowing a system with fewer normality conditions
+
+`Narrowing` is the one rule whose premise relates the *whole* system to the *whole* narrowed
+system. Replaying it means narrowing the poorer system too — `Narrows` is total, so that is
+possible — and then knowing that what comes out is the richer narrowed system minus the same
+normality conditions. That is where `Narrows` being **functional** comes in: the two narrowings
+agree because they are narrowings of the same list.
+-/
+
+section Narrows
+
+theorem XItem.Narrows.isNorm {e : ElemRepl S α} {it jt : XItem S α ι}
+    (h : XItem.Narrows e it jt) : XItem.isNorm jt = XItem.isNorm it := by
+  cases h <;> rfl
+
+/-- **The narrowing of an item is unique**, `Replaces` being deterministic. -/
+theorem XItem.Narrows.unique {e : ElemRepl S α} : ∀ {it jt kt : XItem S α ι},
+    XItem.Narrows e it jt → XItem.Narrows e it kt → jt = kt := by
+  intro it jt kt h₁ h₂
+  cases h₁ with
+  | pub w => cases h₂ with | pub _ => rfl
+  | @ded τ X t t' hr =>
+    cases h₂ with
+    | @ded _ _ _ t'' hr' =>
+      obtain rfl : t' = t'' := funext fun i => Replaces.unique (hr i) (hr' i)
+      rfl
+  | @eq τ u u' v v' hu hv =>
+    cases h₂ with
+    | @eq _ _ u'' _ v'' hu' hv' =>
+      obtain rfl : u' = u'' := funext fun i => Replaces.unique (hu i) (hu' i)
+      obtain rfl : v' = v'' := funext fun i => Replaces.unique (hv i) (hv' i)
+      rfl
+  | @neq τ u u' v v' hu hv =>
+    cases h₂ with
+    | @neq _ _ u'' _ v'' hu' hv' =>
+      obtain rfl : u' = u'' := funext fun i => Replaces.unique (hu i) (hu' i)
+      obtain rfl : v' = v'' := funext fun i => Replaces.unique (hv i) (hv' i)
+      rfl
+  | @know τ M t t' hr =>
+    cases h₂ with
+    | @know _ _ _ t'' hr' =>
+      obtain rfl : t' = t'' := funext fun i => Replaces.unique (hr i) (hr' i)
+      rfl
+  | eqn Zs M N => cases h₂ with | eqn => rfl
+  | norm t => cases h₂ with | norm => rfl
+  | solFo x t => cases h₂ with | solFo => rfl
+  | solSo X M => cases h₂ with | solSo => rfl
+
+theorem forall₂_narrows_unique {e : ElemRepl S α} : ∀ {L A : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows e) L A → ∀ {B : XSystem S α ι},
+      List.Forall₂ (XItem.Narrows e) L B → A = B := by
+  intro L A h₁
+  induction h₁ with
+  | nil =>
+    intro B h₂
+    cases h₂
+    rfl
+  | cons hhd htl ih =>
+    intro B h₂
+    cases h₂ with
+    | cons hhd' htl' => rw [hhd.unique hhd', ih htl']
+
+/-- **Narrowing commutes with dropping the normality conditions**, since it leaves them alone. -/
+theorem forall₂_narrows_dropNorm {e : ElemRepl S α} : ∀ {L L' : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows e) L L' →
+    List.Forall₂ (XItem.Narrows e) (xDropNorm L) (xDropNorm L') := by
+  intro L L' h
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | @cons a b l l' hhd htl ih =>
+    by_cases hn : XItem.isNorm a = true
+    · rw [xDropNorm_cons_norm hn, xDropNorm_cons_norm (by rw [hhd.isNorm]; exact hn)]
+      exact ih
+    · rw [xDropNorm_cons_not_norm (by simpa using hn),
+        xDropNorm_cons_not_norm (by rw [hhd.isNorm]; simpa using hn)]
+      exact List.Forall₂.cons hhd ih
+
+theorem mem_of_forall₂_narrows {e : ElemRepl S α} : ∀ {L L' : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows e) L L' → ∀ {it jt : XItem S α ι}, it ∈ L →
+      XItem.Narrows e it jt → jt ∈ L' := by
+  intro L L' h
+  induction h with
+  | nil =>
+    intro it jt hit _
+    cases hit
+  | cons hhd htl ih =>
+    intro it jt hit hR
+    rcases List.mem_cons.mp hit with rfl | hit'
+    · rw [hR.unique hhd]
+      exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (ih hit' hR)
+
+end Narrows
+
 section Main
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ Γ' : XSystem S α ι}
@@ -683,6 +785,69 @@ theorem xMainStep_discard_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α 
     · tauto
     · exact absurd hnjt (by simp [XItem.isNorm])
     · tauto
+
+/-! ### `Narrowing` -/
+
+/-- **`Narrowing` replays.** Its side condition on `𝒩` is the one premise that reads the
+normality conditions, and it reads them negatively: fewer conditions, fewer subterms to avoid. -/
+theorem xMainStep_narrowing_subN (h : XSubN Γ Γ') {Γ'nar : XSystem S α ι} {e : ElemRepl S α}
+    {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hl : ∀ y : α (S.resSort e.head), l ≠ Term.var y)
+    (hrvars : e.target.varFinset ⊆ l.varFinset)
+    (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ)
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ' Γ'nar) (hμ : FoOk μ (Γ'nar ++ xNorms e))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
+    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ' → ∀ i : ι,
+      (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : (τ' : S.Srt) × Term S α τ')
+        ∉ (t i).subterms)
+    (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ')
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ')
+    (hvfo : ∀ p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ')
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ')
+    (ht₀vars : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xPhiVars Γ')
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset) :
+    ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
+      XSubN Δ (xSubstFo μ (Γ'nar ++ xNorms e) ++ xRecordsFo xs μ) := by
+  obtain ⟨Γnar, hnarΓ⟩ := exists_narrows_system (ρ := e) Γ
+  have hd1 : List.Forall₂ (XItem.Narrows e) (xDropNorm Γ') (xDropNorm Γnar) := by
+    rw [← h.1]
+    exact forall₂_narrows_dropNorm hnarΓ
+  have hdnar : xDropNorm Γnar = xDropNorm Γ'nar :=
+    forall₂_narrows_unique hd1 (forall₂_narrows_dropNorm hnar)
+  have hd : xDropNorm (Γnar ++ xNorms (ι := ι) e)
+      = xDropNorm (Γ'nar ++ xNorms (ι := ι) e) := by
+    rw [xDropNorm_append, xDropNorm_append, hdnar]
+  have hnorms : ∀ jt ∈ Γnar ++ xNorms (ι := ι) e, XItem.isNorm jt = true →
+      jt ∈ Γ'nar ++ xNorms (ι := ι) e := by
+    intro jt hjt hnjt
+    rcases List.mem_append.mp hjt with hc | hc
+    · refine List.mem_append_left _ ?_
+      obtain ⟨it, hit, hrel⟩ := exists_mem_of_forall₂_right hnarΓ hc
+      exact mem_of_forall₂_narrows hnar (h.2 it hit (by rw [← hrel.isNorm]; exact hnjt)) hrel
+    · exact List.mem_append_right _ hc
+  refine ⟨xSubstFo μ (Γnar ++ xNorms e) ++ xRecordsFo xs μ, ?_, ?_⟩
+  · refine XMainStep.narrowing hR hl hrvars hunif hnarΓ (foOk_congr hd.symm hμ) hsupp hxs
+      ?_ hxsnd ?_ ?_ ?_ ?_ ?_ hμvars
+    · intro υ t ht i
+      exact hnorm υ t (h.2 _ ht rfl) i
+    · intro p hp
+      rw [xIntro_congr h.1]
+      exact hxsfresh p hp
+    · intro p hp q hq
+      obtain ⟨h1, h2⟩ := hμimg p hp q hq
+      exact ⟨h1, by rw [xSolved_congr h.1]; exact h2⟩
+    · intro p hp
+      rw [xSolved_congr h.1]
+      exact hvfo p hp
+    · intro p hp hc
+      exact hlfresh p hp (xVars_mono_of_subset h.subset hc)
+    · intro p hp
+      rw [xPhiVars_congr h.1]
+      exact ht₀vars p hp
+  · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hd hnorms
 
 end Main
 
