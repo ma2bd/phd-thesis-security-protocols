@@ -689,9 +689,14 @@ can be stated in the thesis' own terms:
     closes the `Narrowing` case outright.
   * `c` — **done**: invariant under the three pre-resolution rules, `Discard` and `Relate`, and
     `Constrain` drops it (`cCount_constrain`). With `narr` that closes the `Constrain` case.
-  * `ℓ` — `lem:comp_ell` is proved from "the secrets of `Σ'` are among the renamed secrets of `Σ`"
-    and "what was visible at `k` is still visible at `k`". The first is **`lem:secrets`**, still
-    open; the second is §4.3's `lem:inv_deduc_local`, already in the development.
+  * `ℓ` — **done for a first-order substitution.** `lem:comp_ell` is proved from "the secrets of
+    `Σ'` are among the substituted secrets of `Σ`" and "what was visible at `k` is still visible at
+    `k`"; the first is **`lem:secrets`**, now proved for the case the pre-resolution rules need
+    (`xSecrSet_subset_image_substFo`), and the second is §4.3's `lem:inv_deduc_local`. The two are
+    composed in `xLevelSum_le_of_substFo`, which is the chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" with the
+    per-rule plumbing — the replay and the inclusion `Φ'^𝒩' ⊆ (Φ^𝒩)μ` that `lem:subst_phiN` is
+    cited for — left to supply. Finding 92 records what the **second-order** case additionally
+    needs.
   * `nmatch` — bounded (`xNmatch_le_of_rules`) from "every rule of `Φ'^𝒩'` is a substituted rule
     of `Φ^𝒩`", which is `lem:subst_phiN`'s second half, also proved
     (`mem_xStNorm_of_subst_of_xNarr_eq`). What is left is the per-rule plumbing that reads the
@@ -717,13 +722,17 @@ can be stated in the thesis' own terms:
     variables extends to an invertible one (`exists_renInv_of_injOn`), which is what lets the
     thesis' "`ρ|var*(Σ)` est un renommage bien formé inversible" be read as `XSubsumes`.
 
-  What is left of §4.5 is **`lem:secrets`** (procedure.tex:6363–6580) — a well-founded induction on
-  recipes under the pre-order `≺`, with two mutually-referencing variants, which is the hardest
-  lemma of the chapter and what the `ℓ` conclusions wait on. **The order it runs on is in hand**:
-  `XPrecS`, with the thesis' own remark that it is inside Definition 4.6's `⪯`
-  (`xPrec_of_xPrecS`) and the well-foundedness the induction needs (`wellFounded_xPrecS`), by the
-  lexicographic measure `(maxpar(N), |N|)` — a strict subterm cannot raise `maxpar` and drops the
-  size, and the second clause drops `maxpar` outright.
+  **`lem:secrets` is proved for a first-order substitution** (procedure.tex:6363–6580) — the
+  hardest lemma of the chapter, a well-founded induction on recipes under the pre-order `≺` with
+  two mutually-referencing variants. **The order it runs on**: `XPrecS`, with the thesis' own two
+  remarks — that it is transitive (`XPrecS.trans`) and inside Definition 4.6's `⪯`
+  (`xPrec_of_xPrecS`) — and the well-foundedness the induction needs (`wellFounded_xPrecS`), by the
+  lexicographic measure `(maxpar(N), |N|)`: a strict subterm cannot raise `maxpar` and drops the
+  size, and the second clause drops `maxpar` outright. The two variants turn out to be one
+  relation apart: (P′)'s clause (a), "`M₁σ'` `(≺ ∪ =)` `st(M₀σ')`", is exactly the **reflexive
+  closure** of `≺` (`XPrecSEq`) — a proper node is already `≺` and `≺` is transitive, so
+  composing with `st` on the right adds nothing — and that is the step the endgame needs to
+  contradict the minimality of `M₁σ'`, which `⪯` would not give.
 
   **And so is the decomposition (P) rests on.** The thesis exhibits a public context `C` with rules
   of `Φ^𝒩` and constraints of `𝒞` at its leaves, `N₀ = C[M̄, X̄]` and `t₀ = C[t̄, s̄]`, and reads off
@@ -735,9 +744,23 @@ can be stated in the thesis' own terms:
   at a secret, the secret's own two negative conditions kill the first disjunct and the
   constraint half of the second, leaving the thesis' case (a)
   (`exists_rule_of_secret_mem_subterms`), and the minimal such rule exists by the
-  well-foundedness (`exists_minimal_rule`). What is left of `lem:secrets` is the **transport along
-  `σ'`** — the step where a subterm of `t₀σ'` may sit inside what `σ'` puts at a variable of `t₀`,
-  which is where stratification and the (P′) variant come in. And `lem:term_princ`
+  well-foundedness (`exists_minimal_xSecrWit`). The recipe each branch hands back is kept in the
+  sharp form the thesis' third bullet states — a **node of `N₀`**, not merely `⪯ N₀` — and that
+  buys two things: node-hood does not mention the system, so it travels between `Σ` and `Σ'` for
+  free, and it is what upgrades to the strict step (P′) needs.
+
+  **And the transport along the substitution is proved** (`xSecrCases_of_mem_subterms_substFo`).
+  This is the one branch that uses the induction hypothesis, and the one that uses stratification:
+  a node of `tᵢμ` that is not a substituted node of `tᵢ` sits inside what `μ` puts at a variable `x`
+  of `tᵢ`, and stratification then supplies a constraint `X₀ ▷? s₀` of `𝒞` whose value mentions `x`
+  with `X₀ ≺ Mᵢ` — **strictly**, which is what stratification's first clause buys
+  (`xPrecS_of_xRuleOk`), since a rule whose recipe is a second-order variable has a parameter there
+  and a constraint's variable is not one. With `Mᵢ` a node of `M₀` that gives `X₀ ≺ M₀`, and the
+  induction hypothesis applies at `X₀ ▷ s₀`, whose value mentions `x`. The endgame
+  (`xSecrSet_subset_image_substFo`) then reads (P) at the rule a secret of `Σ'` comes from, kills
+  its clauses (b) and (c) against the secret's own negative conditions, takes the surviving rule
+  `≺`-minimal, and verifies the two negative conditions for `Σ` — the second of them by (P′) at the
+  constraint, where the minimality is spent. And `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
   derivation with the stopping condition, from one system saturated for the priority rules to the
   next, `Σ >_t Σ'`. The concrete subsumption order it reads is now **built and proved** — see
@@ -3875,6 +3898,39 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    reserved and the rules' variables are fresh for the system — but they have to be *stated*, and
    they are the clearest case yet for marking the kinds with disjoint predicates, which is what
    finding 53's recommendation for stage 4 is about.
+
+92. **`lem:secrets` for a `σ'` that also moves recipes needs "`σ'` bien formée" as an explicit
+   arity hypothesis — and the thesis writes the wrong substitution there.** The transport step of
+   property (P′) has `X₀ ⪯ Mᵢ` from stratification and `Mᵢσ' ∈ st(M₀σ')` from the decomposition,
+   and concludes "Dans les deux cas, sachant que `σ` est bien formée et que `Mᵢσ' ∈ st(M₀σ')`, on
+   obtient … `X₀σ' ≺ M₀σ'`" (procedure.tex:6480–6486). Two things about that line.
+
+   First, the substitution being applied is `σ'`, not `σ`; it is `σ'` whose well-formedness is
+   wanted. Harmless as a slip, but it hides what the step actually assumes.
+
+   Second, what it assumes is a real condition on `σ'`, and it is only needed because `σ'` moves
+   **recipes**. Spelled out, the arity clause `ar(X₀) < maxpar(Mᵢ)` has to survive the substitution:
+   that needs `max(maxpar(X₀σ'), maxar(X₀σ')) ≤ ar(X₀)` — the recipe `σ'` puts at a variable of
+   arity `k` mentions only parameters and variables below `k` — which is exactly what
+   "well formed" means for a second-order solution, and is the one place in `lem:secrets` where it
+   is used.
+
+   Where this encoding stands: `xSecrSet_subset_image_substFo` proves the lemma for a **first-order**
+   `μ`, which is the case the thesis' third bullet (`Σ' = Σμ`, `supp(μ) ⊆ 𝒳¹`) and the `Project`
+   rule need. There `xSubstFo` leaves every recipe untouched, so `M₀σ' = M₀`, the whole `≺`
+   bookkeeping happens in one system, and no arity hypothesis arises — condition (2) of the lemma
+   is carried by the encoding rather than assumed. Generalising to the second-order case means
+   threading a `ρ` through the statement and assuming "`ρ` preserves `≺`", which at an encoding
+   where arity is **positional** is finding 85's issue: the thesis' "bien formée" is a condition on
+   positions in the list, not a property of the substitution alone.
+
+93. **`lem:secrets`' statement says `Secr(Σ)σ` where its proof, and its users, need
+   `Secr(Σ)σ'`.** The lemma concludes "Alors, on a `Secr(Σ') ⊆ Secr(Σ)σ`"
+   (procedure.tex:6382), while the last line of its proof is "Par conséquent,
+   `Secr(Σ') ⊆ Secr(Σ)σ'`" (procedure.tex:6578) — and `σ'` is what `lem:comp_ell` takes as its
+   hypothesis (procedure.tex:6583–6590). A typo in the statement: in case (3b) the two agree
+   (`σ' = σ` is part of the hypothesis), but in case (3a), the one the pre-resolution rules use,
+   they differ, and it is `σ'` that the conclusion holds for and the users want.
 
 ## Plan for the rest, and what the encoding should let us cut
 

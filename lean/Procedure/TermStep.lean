@@ -2131,6 +2131,27 @@ theorem xSecrSet_subset_image_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStra
     · exact absurd hprop (hno₂ τ₂ X s hit (hlev _ _ hpx) i)
     · exact absurd hN (hno₃ N (hlev _ _ hpN))
 
+/-- **The third component does not rise**: `lem:secrets` and `lem:comp_ell` composed. This is the
+conclusion the per-rule lemmas quote as "les lemmes `lem:secrets` et `lem:subst_phiN` s'appliquent
+alors pour donner `ℓ(Σ') ≤ ℓ(Σ)`" (procedure.tex:6687). What is left to supply at each rule is the
+visibility half — a recipe that made a secret visible at `k` still does — and the two hypotheses
+`lem:subst_phiN` is cited for: that every rule of `Φ'^𝒩'` is a rule of `Φ^𝒩` substituted, and that
+every derivation replays. -/
+theorem xLevelSum_le_of_substFo (i : ι) (hR : R.Finite) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'), XPrec Γ M N → XPrec Γ' M N)
+    (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
+      XDed (xFactsNorm R Γ') M (Val.isubst (diag μ) t))
+    (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
+      XNormBased R Γ' t → ∃ t₀ : Val S α ι τ, XRule Γ M t₀ ∧ XNormBased R Γ t₀ ∧
+        t = Val.isubst (diag μ) t₀)
+    (hpars : nPars Γ' ≤ nPars Γ)
+    (hvis : ∀ (q : STerm S α) (k : ℕ), XVisibleAt R Γ q k →
+      XVisibleAt R Γ' (⟨q.1, q.2.subst μ⟩ : STerm S α) k) :
+    xLevelSum R Γ' ≤ xLevelSum R Γ := by
+  have : Finite ι := Finite.of_subsingleton
+  exact xLevelSum_le hR (xSecrSet_subset_image_substFo i hwf hstrat hlev hrep hrules)
+    fun q _ => xLevel_le_of_visible_mono hpars (hvis q)
+
 end Secrets
 
 end Procedure
