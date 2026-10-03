@@ -1789,83 +1789,130 @@ end PrecS
 /-! ## What a well-formed second-order substitution does to the order
 
 `lem:secrets`' transport step needs exactly one thing of `σ'`: that it does not raise `≺`
-(procedure.tex:6480–6486, read through finding 92). At an encoding where arity is a **position in
-the list** rather than data carried by the variable, "`σ'` est bien formée" spells out as three
-conditions, and the same three give both halves of the transport — for `≺` and for `⪯`:
+(procedure.tex:6480–6486, read through finding 92). The thesis gets it from "`σ'` est bien formée",
+and at this encoding the conditions that say so are already in the development — they are
+**Lemma 4.17(3)'s** `XLevelsOk` and `XRecordOk`, the pair every pre-resolution step is proved to
+satisfy (`xLevelsOk_imitate`, `xRecordOk_coalesce`, `xRecordOk_imitate`, `xRecordOk_project`):
 
-* the step publishes no parameter and withdraws none, so `parLevel` reads the same in both systems;
-* `σ'` **fixes the parameters** — a parameter is not a variable a solution may resolve;
-* and the recipe it puts at a variable uses only parameters and variables **below that variable's
-  own level**, which is what "well formed" means for a second-order solution.
+* `XLevelsOk Γ Γ'` — no parameter moves, and no constraint the system already had gains arity;
+* `XRecordOk Γ Γ' ρ` — the record fixes the parameters, and the recipe it puts at a constraint's
+  variable needs no more parameters, and mentions no variable of greater arity, than that
+  variable's own arity.
 
-For a first-order `σ'` all three are vacuous, which is why `Project` needs none of them.
+What has to be said on top is that the recipes compared are **legal in `Σ`** — their variables are
+among its parameters and the variables its constraints introduce. The thesis has that for free,
+`≺` there comparing recipes of the system; here it is a hypothesis, and the one place it bites is
+`Imitate`, whose record introduces fresh constraints of the *old* variable's arity: a recipe
+mentioning one of those is not legal in `Σ` and the transport fails for it, correctly.
 -/
 
-section PrecSubst
+section PrecSubstPlain
 
 variable [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι} {ρ : Subst S α α}
 
-/-- **A well-formed `ρ` does not raise `maxpar`.** -/
-theorem maxpar_subst_le (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
-    (hlv : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, parLevel Γ q ≤ parLevel Γ p)
-    {τ : S.Srt} (M : Term S α τ) : maxpar Γ' (M.subst ρ) ≤ maxpar Γ M := by
+/-- **A record raises `maxpar` no higher than the recipe's own two numbers.** The parameters it
+fixes contribute their own level; at a constraint's variable the record's own condition caps the
+contribution by that variable's arity, which is below `maxar`. -/
+theorem maxpar_subst_le (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ) {τ : S.Srt}
+    {M : Term S α τ} (hM : ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ) :
+    maxpar Γ' (M.subst ρ) ≤ max (maxpar Γ M) (maxar Γ M) := by
   rw [maxpar, Term.varFinset_subst]
   refine Finset.sup_le fun q hq => ?_
   rw [Finset.mem_biUnion] at hq
   obtain ⟨p, hp, hq⟩ := hq
-  rw [hpar]
-  exact le_trans (hlv p q hq) (Finset.le_sup hp)
+  rcases hM (Finset.mem_coe.mpr hp) with hpar | hded
+  · rw [hrec.1 p hpar, Term.varFinset_var, Finset.mem_singleton] at hq
+    subst hq
+    exact le_trans (le_of_eq (hlev.1 p)) (le_trans (parLevel_le_maxpar hp) (le_max_left _ _))
+  · refine le_trans (parLevel_le_maxpar hq) (le_trans (hrec.2 p hded).1 ?_)
+    exact le_trans (dedLevel_le_maxar hp) (le_max_right _ _)
 
-/-- **Nor `maxar`.** -/
-theorem maxar_subst_le
-    (har : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, dedLevel Γ' q ≤ dedLevel Γ p)
-    {τ : S.Srt} (M : Term S α τ) : maxar Γ' (M.subst ρ) ≤ maxar Γ M := by
-  rw [maxar, Term.varFinset_subst]
-  refine Finset.sup_le fun q hq => ?_
-  rw [Finset.mem_biUnion] at hq
-  obtain ⟨p, hp, hq⟩ := hq
-  exact le_trans (har p q hq) (Finset.le_sup hp)
-
-/-- **And, fixing the parameters, it lowers no `maxpar` either.** -/
-theorem le_maxpar_subst (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
-    (hfix : ∀ p : Sigma α, 0 < parLevel Γ p → ρ p.1 p.2 = Term.var p.2)
-    {τ : S.Srt} (M : Term S α τ) : maxpar Γ M ≤ maxpar Γ' (M.subst ρ) := by
+/-- **And, fixing the parameters, it lowers `maxpar` not at all.** -/
+theorem le_maxpar_subst (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ) {τ : S.Srt}
+    {M : Term S α τ} : maxpar Γ M ≤ maxpar Γ' (M.subst ρ) := by
   refine Finset.sup_le fun p hp => ?_
   rcases Nat.eq_zero_or_pos (parLevel Γ p) with h0 | h0
   · rw [h0]
     exact Nat.zero_le _
   · have hmem : p ∈ (M.subst ρ).varFinset :=
-      mem_varFinset_subst_of_mem hp (by simp [hfix p h0])
-    rw [← hpar]
-    exact Finset.le_sup hmem
+      mem_varFinset_subst_of_mem hp (by simp [hrec.1 p ((parLevel_pos_iff Γ p).mp h0)])
+    rw [← hlev.1 p]
+    exact parLevel_le_maxpar hmem
 
-/-- **So a well-formed `ρ` does not raise `≺`**, which is the hypothesis `lem:secrets`' transport
-step is stated with. -/
-theorem xPrecS_subst (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
-    (hfix : ∀ p : Sigma α, 0 < parLevel Γ p → ρ p.1 p.2 = Term.var p.2)
-    (hlv : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, parLevel Γ q ≤ parLevel Γ p)
-    (har : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, dedLevel Γ' q ≤ dedLevel Γ p)
-    {M N : STerm S α} (h : XPrecS Γ M N) :
+end PrecSubstPlain
+
+section PrecSubst
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι} {ρ : Subst S α α}
+
+/-- **And it raises `maxar` not at all.** A parameter is not a constraint's variable in either
+system, so the parameters contribute nothing here. -/
+theorem maxar_subst_le (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
+    {τ : S.Srt} {M : Term S α τ} (hM : ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ) :
+    maxar Γ' (M.subst ρ) ≤ maxar Γ M := by
+  rw [maxar, Term.varFinset_subst]
+  refine Finset.sup_le fun q hq => ?_
+  rw [Finset.mem_biUnion] at hq
+  obtain ⟨p, hp, hq⟩ := hq
+  rcases hM (Finset.mem_coe.mpr hp) with hpar | hded
+  · rw [hrec.1 p hpar, Term.varFinset_var, Finset.mem_singleton] at hq
+    subst hq
+    have hp' : p ∈ xPars Γ' := by
+      refine (parLevel_pos_iff Γ' p).mp ?_
+      rw [hlev.1 p]
+      exact (parLevel_pos_iff Γ p).mpr hpar
+    rw [dedLevel_eq_zero_of_not_mem (hwf'.not_mem_xDed hp')]
+    exact Nat.zero_le _
+  · exact le_trans (dedLevel_le_maxar hq)
+      (le_trans (hrec.2 p hded).2 (dedLevel_le_maxar hp))
+
+
+/-- **So a record does not raise `≺`**, which is the hypothesis `lem:secrets`' transport step is
+stated with. -/
+theorem xPrecS_subst (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
+    {M N : STerm S α} (hM : ↑M.2.varFinset ⊆ xPars Γ ∪ xDed Γ)
+    (h : XPrecS Γ M N) :
     XPrecS Γ' (⟨M.1, M.2.subst ρ⟩ : STerm S α) ⟨N.1, N.2.subst ρ⟩ := by
   rcases h with h | h
   · exact Or.inl (h.subst ρ)
-  · refine Or.inr (lt_of_le_of_lt ?_ (lt_of_lt_of_le h (le_maxpar_subst hpar hfix N.2)))
-    exact max_le_max (maxpar_subst_le hpar hlv M.2) (maxar_subst_le har M.2)
+  · refine Or.inr (lt_of_le_of_lt ?_ (lt_of_lt_of_le h (le_maxpar_subst hlev hrec)))
+    refine max_le (maxpar_subst_le hlev hrec hM) ?_
+    exact le_trans (maxar_subst_le hwf' hlev hrec hM) (le_max_right _ _)
 
 /-- **Nor `⪯`**, which is the companion the endgame uses. -/
-theorem xPrec_subst (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
-    (hfix : ∀ p : Sigma α, 0 < parLevel Γ p → ρ p.1 p.2 = Term.var p.2)
-    (hlv : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, parLevel Γ q ≤ parLevel Γ p)
-    (har : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, dedLevel Γ' q ≤ dedLevel Γ p)
-    {τ τ' : S.Srt} {M : Term S α τ} {N : Term S α τ'} (h : XPrec Γ M N) :
+theorem xPrec_subst (hwf' : XSysWF Γ') (hlev : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
+    {τ τ' : S.Srt} {M : Term S α τ} {N : Term S α τ'}
+    (hM : ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ) (h : XPrec Γ M N) :
     XPrec Γ' (M.subst ρ) (N.subst ρ) := by
-  refine ⟨le_trans (maxpar_subst_le hpar hlv M) (le_trans h.1 (le_maxpar_subst hpar hfix N)),
-    fun q hq => ?_⟩
-  rw [Term.varFinset_subst, Finset.mem_biUnion] at hq
-  obtain ⟨p, hp, hq⟩ := hq
-  rcases h.2 p hp with hc | hc
-  · exact Or.inl (mem_varFinset_subst_of_mem hc hq)
-  · exact Or.inr (lt_of_le_of_lt (har p q hq) (lt_of_lt_of_le hc (le_maxpar_subst hpar hfix N)))
+  refine ⟨?_, fun q hq => ?_⟩
+  · rw [maxpar, Term.varFinset_subst]
+    refine Finset.sup_le fun q hq => ?_
+    rw [Finset.mem_biUnion] at hq
+    obtain ⟨p, hp, hq⟩ := hq
+    rcases hM (Finset.mem_coe.mpr hp) with hpar | hded
+    · rw [hrec.1 p hpar, Term.varFinset_var, Finset.mem_singleton] at hq
+      subst hq
+      refine le_trans (le_of_eq (hlev.1 p)) ?_
+      exact le_trans (le_trans (parLevel_le_maxpar hp) h.1) (le_maxpar_subst hlev hrec)
+    · rcases h.2 p hp with hc | hc
+      · exact parLevel_le_maxpar (mem_varFinset_subst_of_mem hc hq)
+      · refine le_trans (parLevel_le_maxpar hq) (le_trans (hrec.2 p hded).1 ?_)
+        exact le_trans (le_of_lt hc) (le_maxpar_subst hlev hrec)
+  · rw [Term.varFinset_subst, Finset.mem_biUnion] at hq
+    obtain ⟨p, hp, hq⟩ := hq
+    rcases h.2 p hp with hc | hc
+    · exact Or.inl (mem_varFinset_subst_of_mem hc hq)
+    · refine Or.inr (lt_of_le_of_lt ?_ (lt_of_lt_of_le hc (le_maxpar_subst hlev hrec)))
+      rcases hM (Finset.mem_coe.mpr hp) with hpar | hded
+      · rw [hrec.1 p hpar, Term.varFinset_var, Finset.mem_singleton] at hq
+        subst hq
+        have hp' : p ∈ xPars Γ' := by
+          refine (parLevel_pos_iff Γ' p).mp ?_
+          rw [hlev.1 p]
+          exact (parLevel_pos_iff Γ p).mpr hpar
+        rw [dedLevel_eq_zero_of_not_mem (hwf'.not_mem_xDed hp')]
+        exact Nat.zero_le _
+      · exact le_trans (dedLevel_le_maxar hq) (hrec.2 p hded).2
 
 end PrecSubst
 
@@ -1915,6 +1962,32 @@ theorem xPrecS_of_xRule {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStra
     (hx : x ∈ Val.vars t) :
     ∃ p, XCovers Γ p x ∧ XPrecS Γ (⟨p.1, Term.var p.2⟩ : STerm S α) ⟨τ, M⟩ :=
   xPrecS_of_xRuleOk hwf (xRuleOk_of_xRule hstrat hr) hx
+
+/-- **A recipe that derives from `Φ^𝒩, 𝒞` is legal in the system**: its variables are the
+parameters and the variables the constraints introduce. The leaves are a constraint's own variable
+or a rule's recipe, which well-formedness makes legal; the nodes are public symbols. This is what
+`lem:secrets`' order transport needs of the recipes it compares, and what the thesis has for free,
+its `≺` comparing recipes of the system. -/
+theorem varFinset_subset_of_xDedNorm {R : Rules S α} {Γ : XSystem S α ι} (hwf : XSysWF Γ) :
+    ∀ {τ : S.Srt} {N : Term S α τ} {w : Val S α ι τ}, XDed (xFactsNorm R Γ) N w →
+      ↑N.varFinset ⊆ xPars Γ ∪ xDed Γ := by
+  intro τ N w h
+  induction h with
+  | @fact τ' M t hmem =>
+    rcases hmem with ⟨X, hXe, hXmem⟩ | ⟨hrule, -⟩
+    · dsimp only at hXe hXmem
+      rw [hXe, Term.varFinset_var]
+      intro z hz
+      rw [Finset.coe_singleton, Set.mem_singleton_iff] at hz
+      subst hz
+      exact Or.inr (mem_xDed_of_mem hXmem)
+    · exact (hwf.xRecipeOpen_of_xRule hrule).2
+  | @app τ' f hf hpub Ms ts _ ih =>
+    rw [Term.varFinset_app]
+    intro z hz
+    simp only [Finset.coe_biUnion, Finset.coe_univ, Set.mem_iUnion] at hz
+    obtain ⟨k, -, hk⟩ := hz
+    exact ih k hk
 
 /-- **And any `⪯` from a constraint's variable to a rule's recipe is already strict.** This is the
 thesis' "c'est-à-dire `X ≺ M₁` car `M₁` n'est pas une variable par stratification de `Σ`"
@@ -2214,7 +2287,7 @@ The induction is on the **image** recipe `M₀σ'` under `≺`, as the thesis ta
 variable and its payload are tied by `M₀σ' = P`. -/
 theorem xSecrCases_of_mem_subterms_subst {i : ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hprec : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
-      XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
         XPrecS Γ' (⟨τ, M.subst ρ⟩ : STerm S α) ⟨τ', N.subst ρ⟩)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
@@ -2272,8 +2345,14 @@ theorem xSecrCases_of_mem_subterms_subst {i : ι} (hwf : XSysWF Γ) (hstrat : XS
           exact ⟨i, hz⟩
         obtain ⟨p, hcov, hltF⟩ := xPrecS_of_xRule hwf hstrat hrule₁ hzv
         obtain ⟨s₀, hit₀, hzs₀⟩ := exists_ded_of_xCovers hcov
+        have hpleg : ↑(Term.var p.2 : Term S α p.1).varFinset ⊆ xPars Γ ∪ xDed Γ := by
+          rw [Term.varFinset_var]
+          intro z hz
+          rw [Finset.coe_singleton, Set.mem_singleton_iff] at hz
+          subst hz
+          exact Or.inr (mem_xDed_of_xCovers hcov)
         have hlt : XPrecS Γ' (⟨p.1, (Term.var p.2 : Term S α p.1).subst ρ⟩ : STerm S α) P :=
-          (hprec _ _ hltF).trans_xPrecSEq hpe
+          (hprec _ _ hpleg hltF).trans_xPrecSEq hpe
         have hfact : (⟨p.1, Term.var p.2, s₀⟩ : XFact S α ι) ∈ xFactsNorm R Γ :=
           Or.inl ⟨p.2, rfl, hit₀⟩
         have hzi : z ∈ (s₀ i).varFinset := by
@@ -2303,10 +2382,11 @@ The thesis states the lemma as `Secr(Σ') ⊆ Secr(Σ)σ` but proves — and its
 `Secr(Σ') ⊆ Secr(Σ)σ'`; finding 93 records the slip. -/
 theorem xSecrSet_subset_image_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hprec : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
-      XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
         XPrecS Γ' (⟨τ, M.subst ρ⟩ : STerm S α) ⟨τ', N.subst ρ⟩)
-    (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'), XPrec Γ M N →
-      XPrec Γ' (M.subst ρ) (N.subst ρ))
+    (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrec Γ M N →
+        XPrec Γ' (M.subst ρ) (N.subst ρ))
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
@@ -2334,10 +2414,16 @@ theorem xSecrSet_subset_image_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat 
         rw [Subsingleton.elim j i] at hps
         have hltΓ : XPrecS Γ (⟨τ₂, Term.var X⟩ : STerm S α) ⟨P.1, MP⟩ :=
           xPrecS_of_xPrec_ded hwf hstrat hit hruleP hpx
+        have hXleg : ↑(Term.var X : Term S α τ₂).varFinset ⊆ xPars Γ ∪ xDed Γ := by
+          rw [Term.varFinset_var]
+          intro z hz
+          rw [Finset.coe_singleton, Set.mem_singleton_iff] at hz
+          subst hz
+          exact Or.inr (mem_xDed_of_mem hit)
         have hlt : XPrecS Γ' (⟨τ₂, (Term.var X : Term S α τ₂).subst ρ⟩ : STerm S α) P := by
           have h0 : (⟨P.1, MP.subst ρ⟩ : STerm S α) = P := by rw [hMPeq]
           rw [← h0]
-          exact hprec _ _ hltΓ
+          exact hprec _ _ hXleg hltΓ
         have hfact : (⟨τ₂, Term.var X, s⟩ : XFact S α ι) ∈ xFactsNorm R Γ :=
           Or.inl ⟨X, rfl, hit⟩
         have hmemu : (⟨υ, u⟩ : STerm S α) ∈ ((s i).subst μ).subterms := by
@@ -2364,28 +2450,27 @@ theorem xSecrSet_subset_image_subst (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat 
           simp only [isubst_diag_apply]
           exact hueqP.symm
         rw [h2] at h1
-        refine hno₃ (N.subst ρ) ((hlev N MP hpN).trans ?_) h1
+        refine hno₃ (N.subst ρ)
+          ((hlev N MP (varFinset_subset_of_xDedNorm hwf hN) hpN).trans ?_) h1
         rw [hMPeq]
         exact hpMP
     · exact absurd hprop (hno₂ τ₂ X s hit hpx i)
     · exact absurd hN (hno₃ N hpN)
 
-/-- **`lem:secrets` with `σ'`'s well-formedness spelled out** (`xPrecS_subst`, `xPrec_subst`),
-which is the form a rule that moves recipes uses: the three conditions on `σ'` replace the two
-transport hypotheses, and for a first-order `σ'` they are vacuous. -/
-theorem xSecrSet_subset_image_subst_of_wf (i : ι) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
-    (hpar : ∀ p : Sigma α, parLevel Γ' p = parLevel Γ p)
-    (hfix : ∀ p : Sigma α, 0 < parLevel Γ p → ρ p.1 p.2 = Term.var p.2)
-    (hlv : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, parLevel Γ q ≤ parLevel Γ p)
-    (har : ∀ p : Sigma α, ∀ q ∈ (ρ p.1 p.2).varFinset, dedLevel Γ' q ≤ dedLevel Γ p)
+/-- **`lem:secrets` with `σ'`'s well-formedness supplied by the record conditions**
+(`xPrecS_subst`, `xPrec_subst`), which is the form a rule that moves recipes uses: `XLevelsOk` and
+`XRecordOk` are Lemma 4.17(3)'s pair, and every pre-resolution step is already proved to satisfy
+them. -/
+theorem xSecrSet_subset_image_subst_of_record (i : ι) (hwf : XSysWF Γ) (hwf' : XSysWF Γ')
+    (hstrat : XStrat Γ) (hlv : XLevelsOk Γ Γ') (hrec : XRecordOk Γ Γ' ρ)
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
       XNormBased R Γ' t → ∃ (M₀ : Term S α τ) (t₀ : Val S α ι τ), XRule Γ M₀ t₀ ∧
         XNormBased R Γ t₀ ∧ M = M₀.subst ρ ∧ t = Val.isubst (diag μ) t₀) :
     xSecrSet R Γ' ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ :=
-  xSecrSet_subset_image_subst i hwf hstrat (fun _ _ h => xPrecS_subst hpar hfix hlv har h)
-    (fun _ _ h => xPrec_subst hpar hfix hlv har h) hrep hrules
+  xSecrSet_subset_image_subst i hwf hstrat (fun _ _ hM h => xPrecS_subst hwf' hlv hrec hM h)
+    (fun _ _ hM h => xPrec_subst hwf' hlv hrec hM h) hrep hrules
 
 /-- **The third component does not rise**: `lem:secrets` and `lem:comp_ell` composed. This is the
 conclusion the per-rule lemmas quote as "les lemmes `lem:secrets` et `lem:subst_phiN` s'appliquent
@@ -2394,10 +2479,11 @@ visibility half — a recipe that made a secret visible at `k` still does — an
 `lem:subst_phiN` is cited for. -/
 theorem xLevelSum_le_of_subst (i : ι) (hR : R.Finite) (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     (hprec : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
-      XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrecS Γ (⟨τ, M⟩ : STerm S α) ⟨τ', N⟩ →
         XPrecS Γ' (⟨τ, M.subst ρ⟩ : STerm S α) ⟨τ', N.subst ρ⟩)
-    (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'), XPrec Γ M N →
-      XPrec Γ' (M.subst ρ) (N.subst ρ))
+    (hlev : ∀ {τ τ' : S.Srt} (M : Term S α τ) (N : Term S α τ'),
+      ↑M.varFinset ⊆ xPars Γ ∪ xDed Γ → XPrec Γ M N →
+        XPrec Γ' (M.subst ρ) (N.subst ρ))
     (hrep : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XDed (xFactsNorm R Γ) M t →
       XDed (xFactsNorm R Γ') (M.subst ρ) (Val.isubst (diag μ) t))
     (hrules : ∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), XRule Γ' M t →
@@ -2423,7 +2509,7 @@ theorem xSecrSet_subset_image_substFo (i : ι) (hwf : XSysWF Γ) (hstrat : XStra
         t = Val.isubst (diag μ) t₀) :
     xSecrSet R Γ' ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSecrSet R Γ := by
   refine xSecrSet_subset_image_subst (ρ := Term.idSubst) i hwf hstrat
-    (fun M N h => by simpa using hprecS h) (fun M N h => by simpa using hlev M N h)
+    (fun M N _ h => by simpa using hprecS h) (fun M N _ h => by simpa using hlev M N h)
     (fun M t h => by simpa using hrep M t h) fun τ M t hr hnb => ?_
   obtain ⟨t₀, hr₀, hnb₀, ht₀⟩ := hrules τ M t hr hnb
   exact ⟨M, t₀, hr₀, hnb₀, (Term.subst_id M).symm, ht₀⟩
