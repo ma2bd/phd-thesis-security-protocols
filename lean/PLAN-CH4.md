@@ -696,17 +696,19 @@ can be stated in the thesis' own terms:
     (`xVisibleAt_subst`, `xVisibleAt_substFo`). They compose as `xLevelSum_le_of_record` — the
     chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" for a step that applies a record — whose hypotheses are a rule's
     own `XLevelsOk`/`XRecordOk` (§4.3 has all three), its replay, and hypothesis (4). All of them
-    are supplied for **`Coalesce`** (`xLevelSum_le_coalesce`) and **`Imitate`**
-    (`xLevelSum_le_imitate`), which is `lem:term_preres`' one non-obvious conclusion for those two
-    rules; the replay is `lem:inv_deduc_local`(1) for `Φ^𝒩`, now in the development as
-    `xDedNorm_subst_of_items`/`xDedNorm_resolve` with instances `xDedNorm_coalesce` and
-    `xDedNorm_imitate`. For `Σ' = Σμ` the same bound is
-    `xLevelSum_le_substFo_of_narr`, with hypothesis (4) from `lem:subst_phiN`'s second half.
-    **`Project` is what is left**: it applies a record *and* a unifier, so it needs its own replay
-    (the frame recipe deriving what the resolved constraint asked for) and the inversion of its
-    rules through `xSubstFo ∘ xSubstSo` and the records block.
-  * `nmatch` — **done, and discharged at `Coalesce` and `Imitate`** (`xNmatch_le_coalesce`,
-    `xNmatch_le_imitate`) and at a substituted system (`xNmatch_le_substFo_of_xNarr_eq`): the bound
+    are supplied for **all three pre-resolution rules** — `xLevelSum_le_coalesce`,
+    `xLevelSum_le_imitate` and `xLevelSum_le_project` — which is `lem:term_preres`' one non-obvious
+    conclusion for them. The replay is `lem:inv_deduc_local`(1) for `Φ^𝒩`, now in the development
+    on the nose: `xDedNorm_resolve` reduces it to **one check at the constraint the rule resolves**,
+    all three resolving exactly one, and the instances are `xDedNorm_coalesce`,
+    `xDedNorm_imitate`, `xDedNorm_project`. `Project`'s is the one that needs `Σ` to be accessible,
+    Proposition 4.16 putting the resolved value inside `st(𝒩)` so that the environment rule the step
+    uses lands in `Φ'^𝒩'` (`xNormBased_of_xNpsOk`); and its hypothesis (4) is the one that needs
+    `lem:subst_phiN`'s second half, so its bound carries the `narr`-equality the thesis puts the
+    clause under. For `Σ' = Σμ` the same bound is `xLevelSum_le_substFo_of_narr`.
+  * `nmatch` — **done, and discharged at all three pre-resolution rules** (`xNmatch_le_coalesce`,
+    `xNmatch_le_imitate`, `xNmatch_le_project`) and at a substituted system
+    (`xNmatch_le_substFo_of_xNarr_eq`): the bound
     (`xNmatch_le_of_rules`) reads the pairs through "every rule of `Φ'^𝒩'` is a substituted rule of
     `Φ^𝒩`" — and the pairs' *recipe* is existential, so a rule that moves recipes costs nothing
     here. For `Σ' = Σμ` the inclusion comes from `lem:subst_phiN`'s second half
@@ -773,7 +775,19 @@ can be stated in the thesis' own terms:
   (`xSecrSet_subset_image_substFo`) then reads (P) at the rule a secret of `Σ'` comes from, kills
   its clauses (b) and (c) against the secret's own negative conditions, takes the surviving rule
   `≺`-minimal, and verifies the two negative conditions for `Σ` — the second of them by (P′) at the
-  constraint, where the minimality is spent. And `lem:term_princ`
+  constraint, where the minimality is spent.
+
+  **`lem:term_preres` is proved conclusion by conclusion, for one step.** Its four unconditional
+  ones are `xTermPre_of_xStep`; its two conditional ones are the `ℓ` and `nmatch` bounds above, at
+  each of the three rules. What is left is the **assembly**: bundling the six into one statement and
+  closing it under a derivation. One piece of plumbing stands in the way, and it is worth naming:
+  `Project`'s `ℓ` and `nmatch` bounds take the narrowable-set *inclusion* `Narr(Σ') ⊆ Narr(Σ)μ` as
+  a hypothesis, and that inclusion is currently proved **inside** `xTermPre_of_substFo` rather than
+  exposed, so assembling the six at `Project` means factoring it out of that proof. The lemma's
+  last clause — "si `nres(Σ) = nres(Σ')`, alors … tous les `mgu` calculés par la règle `Project`
+  valent l'identité" — is `substFo_eq_id_of_xNres_eq`, already proved.
+
+  What is left after that is `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
   derivation with the stopping condition, from one system saturated for the priority rules to the
   next, `Σ >_t Σ'`. The concrete subsumption order it reads is now **built and proved** — see
