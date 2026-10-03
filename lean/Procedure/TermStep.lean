@@ -3830,4 +3830,31 @@ theorem xSecrSet_subset_image_subst_of_preResolved (i : ι) (hwf : XSysWF Γ)
 
 end SecrPreResolved
 
+
+/-! ## Why a repeated `Relate` is immediately undone
+
+`Relate` adds `X₀ ▷? t₀` and `∀∅. X₀ ⋈ M₀` for a rule `M₀ ▷ t₀` of `Φ`, with `X₀` **fresh**.
+Firing it twice on the same rule therefore leaves two constraints asking for the *same* value — and
+that is exactly `Coalesce`'s premise, so the second firing is undone at once, the rule keeping the
+constraint of smaller arity, which is the first one. The lemma below is that observation: the data
+a repeated `Relate` leaves is `Coalesce`'s data.
+
+This is the evidence for making `Relate` one-shot (idea 3 of the refactor), and it also says why
+the obvious premise for doing so does **not** work — see finding 95.
+-/
+
+section RelateRepeat
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **Two constraints on the same value are `Coalesce`'s premise.** -/
+theorem xStep_coalesce_of_two_ded {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩) :
+    XStep (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (some (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))) :=
+  XStep.coalesce hne
+
+end RelateRepeat
+
 end Procedure

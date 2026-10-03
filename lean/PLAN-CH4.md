@@ -4081,6 +4081,38 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    where the chapter was thin was accurate, and it pointed at exactly the place that turned out to
    contain an error rather than merely a gap.
 
+95. **Two results about the refactor's design space, one of them negative.** Both came out of
+   scoping the simplifications of §4a–4c and both bear on what is worth doing.
+
+   **(a) One-shot `Relate` cannot use "the equation is new" as its premise.** `Relate` adds
+   `X₀ ▷? t₀` and `∀∅. X₀ ⋈ M₀` with `X₀` **fresh**, so the equation it adds is *never* already
+   present and the premise `e ∉ Ψ` is vacuous. That is exactly why the thesis counts `Qadd` **up to
+   its binders** over a fixed finite family — findings 86, 90 and 91 are all downstream of this one
+   fact. The workable premise is a condition on the *value* rather than the equation: fire `Relate`
+   only on a rule whose value no constraint already asks for. It is expressible in the present
+   state, needs no marks, and the justification is that a repeat is **immediately undone** — two
+   constraints on the same value are `Coalesce`'s premise, recorded as
+   `xStep_coalesce_of_two_ded`, and `Coalesce` keeps the one of smaller arity, which is the first.
+
+   What has to be checked before adopting it is **completeness**, not termination: `Relate`'s
+   equation is part of the *answer* (it records that `M₀` computes that value), so refusing to fire
+   on an already-constrained value may lose an equation Proposition 4.30 needs, even though the
+   constraint is already there.
+
+   **(b) The split of `lem:secrets` into (3a) and (3b) is not an artefact.** It is tempting to
+   merge them — along a priority run, which mixes pre-resolution rules with `Discard`, the replay
+   both substitutes *and* lowers, so one would want the single hypothesis
+
+   > `M ▷_{Φ^𝒩,𝒞} t ⇒ ∃ N ⪯ Mρ, N ▷_{Φ'^𝒩',𝒞'} tμ`
+
+   and property (P) alone. **It does not work.** (P)'s transport branch descends on the recipe, and
+   the descent needs the decomposition to hand back a **node** of `M₀σ'`; the merged hypothesis
+   gives only a node of some `N₀ ⪯ M₀σ'`, and `⪯` is not `≺`, so there is nothing to induct on.
+   The on-the-nose replay of (3a) is what buys the node, and `Discard`'s lowered replay is exactly
+   the case where it is unavailable — which is why that case has to avoid the induction altogether,
+   and can, the substitution being the identity (§4c). The thesis' two hypotheses are each doing
+   work the other cannot.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
