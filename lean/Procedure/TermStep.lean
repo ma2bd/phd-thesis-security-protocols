@@ -101,7 +101,85 @@ theorem mem_xSt_substFo {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
     exact Or.inr ⟨x, Set.mem_biUnion hjtv
       (Term.var_mem_subterms (Finset.mem_coe.mp hx)), hc⟩
 
+/-- **A second-order substitution leaves the values alone**, so the three pre-resolution rules'
+record of the recipe they resolve changes none of the system's terms. -/
+theorem XItem.measVals_substSo (θ : Subst S α α) (it : XItem S α ι) :
+    XItem.measVals (XItem.substSo θ it) = XItem.measVals it := by
+  cases it <;> rfl
+
+theorem flatMap_measVals_xSubstSo (θ : Subst S α α) (Γ : XSystem S α ι) :
+    (xSubstSo θ Γ).flatMap XItem.measVals = Γ.flatMap XItem.measVals := by
+  rw [xSubstSo, List.flatMap_map]
+  exact List.flatMap_congr fun it _ => XItem.measVals_substSo θ it
+
+@[simp] theorem xSt_xSubstSo (θ : Subst S α α) (Γ : XSystem S α ι) (i : ι) :
+    xSt (xSubstSo θ Γ) i = xSt Γ i := by
+  rw [xSt, xSt, flatMap_measVals_xSubstSo]
+
+/-- **And so the normality conditions are the same.** -/
+@[simp] theorem xNormVals_xSubstSo_eq (θ : Subst S α α) (Γ : XSystem S α ι) :
+    xNormVals (xSubstSo θ Γ) = xNormVals Γ := by
+  ext p
+  rw [mem_xNormVals, mem_xNormVals, xSubstSo]
+  constructor
+  · intro hp
+    obtain ⟨it, hit, hite⟩ := List.mem_map.mp hp
+    cases it <;> simp only [XItem.substSo, XItem.norm.injEq, reduceCtorEq] at hite
+    obtain ⟨rfl, hh⟩ := hite
+    rw [← eq_of_heq hh]
+    exact hit
+  · intro hp
+    exact List.mem_map.mpr ⟨XItem.norm p.2, hp, rfl⟩
+
+@[simp] theorem xStNorm_xSubstSo (θ : Subst S α α) (Γ : XSystem S α ι) (i : ι) :
+    xStNorm (xSubstSo θ Γ) i = xStNorm Γ i := by
+  rw [xStNorm, xStNorm, xNormVals_xSubstSo_eq]
+
 end Subst
+
+/-! ## The terms of a system under a unifier -/
+
+section SubstSt
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The terms of a substituted system are substituted terms**, as soon as the substitution is
+idempotent and puts nothing new there. That is §4.1's convention on the unifiers the rules compute,
+and it is what the thesis' "`|Σμ|¹_st ≤ |Σ|¹_st` découle de la définition de l'unificateur
+principal" rests on — the clause the text marks with a query. -/
+theorem xSt_substFo_subset_image {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 →
+      (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ xSt Γ i)
+    (hidem : ∀ p q : Sigma α, q ∈ (μ p.1 p.2).varFinset → μ q.1 q.2 = Term.var q.2) :
+    xSt (xSubstFo μ Γ) i ⊆
+      (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSt Γ i := by
+  intro q hq
+  rcases mem_xSt_substFo hq with ⟨p, hp, rfl⟩ | ⟨x, hx, hc⟩
+  · exact ⟨p, hp, rfl⟩
+  · by_cases hfix : μ x.1 x.2 = Term.var x.2
+    · rw [hfix, Term.subterms_var, Set.mem_singleton_iff] at hc
+      subst hc
+      refine ⟨⟨x.1, Term.var x.2⟩, hx, ?_⟩
+      change (⟨x.1, (Term.var x.2).subst μ⟩ : STerm S α) = ⟨x.1, Term.var x.2⟩
+      rw [Term.subst_var, hfix]
+    · refine ⟨q, mem_xSt_of_mem_subterms (himg x hfix) hc, ?_⟩
+      have hfixq : q.2.subst μ = q.2 :=
+        Term.subst_eq_self_of_eq_var fun p hp =>
+          hidem x p (Term.varFinset_subset_of_mem_subterms hc hp)
+      change (⟨q.1, q.2.subst μ⟩ : STerm S α) = q
+      rw [hfixq]
+
+/-- **So `|Σ|¹_st` does not rise under one.** -/
+theorem ncard_xSt_substFo_le {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 →
+      (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ xSt Γ i)
+    (hidem : ∀ p q : Sigma α, q ∈ (μ p.1 p.2).varFinset → μ q.1 q.2 = Term.var q.2) :
+    (xSt (xSubstFo μ Γ) i).ncard ≤ (xSt Γ i).ncard :=
+  le_trans (Set.ncard_le_ncard (xSt_substFo_subset_image himg hidem)
+      ((xSt_finite Γ i).image _))
+    (Set.ncard_image_le (xSt_finite Γ i))
+
+end SubstSt
 
 /-! ## `lem:subst_phiN`: the narrowable terms under a substitution -/
 
@@ -138,6 +216,47 @@ theorem xNarrSet_substFo_subset {μ : Subst S α α} {Γ Δ : XSystem S α ι} {
       · change (⟨x.1, (Term.var x.2).subst μ⟩ : STerm S α) = ⟨x.1, Term.var x.2⟩
         rw [Term.subst_var, hfix]
     · exact absurd (mem_xStNorm_of_mem_subterms (hsupp x hfix) hc) hqN
+
+/-- **`lem:subst_phiN` at a unifier that adds no normality condition.** The thesis' hypothesis
+`supp(μ)μ ⊆ st(𝒩₁)` holds of `Narrowing` and of `Constrain`, which mark the unifier's support
+normal as they go, but **not** of `Project`, which adds no normality condition at all — and
+`lem:term_preres` cites the lemma for `Project` too (finding 89). What carries the inclusion there
+is §4.1's other convention on the unifiers: `μ` is idempotent and its images are already terms of
+the system, so a subterm of one of them is a term of the system *and* is its own image. -/
+theorem xNarrSet_substFo_subset_of_img {μ : Subst S α α} {Γ Δ : XSystem S α ι} {i : ι}
+    (hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i)
+    (hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i)
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 →
+      (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ xSt Γ i)
+    (hidem : ∀ p q : Sigma α, q ∈ (μ p.1 p.2).varFinset → μ q.1 q.2 = Term.var q.2) :
+    xNarrSet R Δ i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R Γ i := by
+  intro q hq
+  obtain ⟨hqst, hqN, hqcr⟩ := hq
+  rcases mem_xSt_substFo (hst hqst) with ⟨p, hp, rfl⟩ | ⟨x, hx, hc⟩
+  · refine ⟨p, ⟨hp, fun hcc => hqN (hNμ p hcc), fun hcc => hqcr ?_⟩, rfl⟩
+    refine ⟨?_, ?_⟩
+    · rw [Term.subst_eq_self_of_closed hcc.1]
+      exact hcc.1
+    · rw [Term.subst_eq_self_of_closed hcc.1]
+      exact hcc.2
+  · have hfixq : ∀ hne : μ x.1 x.2 ≠ Term.var x.2, q.2.subst μ = q.2 := fun _ =>
+      Term.subst_eq_self_of_eq_var fun r hr =>
+        hidem x r (Term.varFinset_subset_of_mem_subterms hc hr)
+    by_cases hfix : μ x.1 x.2 = Term.var x.2
+    · rw [hfix, Term.subterms_var, Set.mem_singleton_iff] at hc
+      subst hc
+      refine ⟨⟨x.1, Term.var x.2⟩, ⟨hx, fun hcc => hqN ?_, fun hcc => ?_⟩, ?_⟩
+      · have hmem := hNμ _ hcc
+        rwa [Term.subst_var, hfix] at hmem
+      · exact absurd hcc.1 (by simp)
+      · change (⟨x.1, (Term.var x.2).subst μ⟩ : STerm S α) = ⟨x.1, Term.var x.2⟩
+        rw [Term.subst_var, hfix]
+    · refine ⟨q, ⟨mem_xSt_of_mem_subterms (himg x hfix) hc, fun hcc => hqN ?_, hqcr⟩, ?_⟩
+      · have hmem := hNμ q hcc
+        rwa [hfixq hfix] at hmem
+      · change (⟨q.1, q.2.subst μ⟩ : STerm S α) = q
+        rw [hfixq hfix]
 
 /-- **So the first component does not rise**, which is how `Narrowing` and `Constrain` enter
 `lem:term_princ`. -/
@@ -213,7 +332,98 @@ theorem substFo_eq_id_of_xNres_eq [Finite ι] {μ : Subst S α α} {Γ : XSystem
     exact hfix (((xNresSet_substFo_subset himg) (hc (hsupp ⟨τ, x⟩ hfix))).2)
   exact absurd heq (by omega)
 
+/-- **A variable of one of the system's terms is one of `Nres(Σ)`** — the two components are read
+over the same values. -/
+theorem mem_xNresSet_of_mem_varFinset_xSt {Γ : XSystem S α ι} {i : ι} {q : STerm S α}
+    (hq : q ∈ xSt Γ i) {p : Sigma α} (hp : p ∈ q.2.varFinset) : p ∈ xNresSet Γ := by
+  obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+  refine Set.mem_biUnion hw ?_
+  exact Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hqw hp)⟩
+
 end Nres
+
+/-! ## What the pre-resolution rules do to four of the components
+
+`lem:term_preres` (procedure.tex:6633–6690) lists six conclusions for a derivation by pre-resolution
+rules. Four of them are read off the system's own terms and need nothing else: the number of those
+terms, the narrowable ones among them, the equality constraints, and the unresolved variables.
+`XTermPre` bundles them, and the two general lemmas below cover the two shapes a pre-resolution
+step comes in — one that only loses values (`Coalesce`, `Imitate`) and one that also applies a
+unifier (`Project`).
+
+The two remaining conclusions, on `ℓ` and `nmatch`, hold *conditionally on the first component not
+moving* and read the secrets, so they wait for `lem:secrets`.
+-/
+
+section Pre
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **The four unconditional conclusions of `lem:term_preres`**, for one step. -/
+structure XTermPre (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
+  /-- `|Σ'|¹_st ≤ |Σ|¹_st`. -/
+  st : (xSt Δ i).ncard ≤ (xSt Γ i).ncard
+  /-- `narr(Σ') ≤ narr(Σ)`. -/
+  narr : xNarr R Δ i ≤ xNarr R Γ i
+  /-- `c(Σ') = c(Σ)`. -/
+  c : cCount Δ = cCount Γ
+  /-- `nres(Σ') ≤ nres(Σ)`. -/
+  nres : xNres Δ ≤ xNres Γ
+
+theorem XTermPre.rfl' [Finite ι] (R : Rules S α) (i : ι) (Γ : XSystem S α ι) :
+    XTermPre R i Γ Γ := ⟨le_rfl, le_rfl, rfl, le_rfl⟩
+
+theorem XTermPre.trans [Finite ι] {i : ι} {Γ Δ Θ : XSystem S α ι} (h₁ : XTermPre R i Γ Δ)
+    (h₂ : XTermPre R i Δ Θ) : XTermPre R i Γ Θ :=
+  ⟨h₂.st.trans h₁.st, h₂.narr.trans h₁.narr, h₂.c.trans h₁.c, h₂.nres.trans h₁.nres⟩
+
+/-- **A step that only loses values.** -/
+theorem xTermPre_of_subset [Finite ι] {i : ι} {Γ Δ : XSystem S α ι}
+    (hmv : ∀ q ∈ Δ.flatMap XItem.measVals, q ∈ Γ.flatMap XItem.measVals)
+    (hnv : xNormVals Γ ⊆ xNormVals Δ) (hc : cCount Δ = cCount Γ) : XTermPre R i Γ Δ := by
+  have hst : xSt Δ i ⊆ xSt Γ i := fun q hq => by
+    obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+    exact Set.mem_biUnion (hmv w hw) hqw
+  refine ⟨Set.ncard_le_ncard hst (xSt_finite Γ i),
+    xNarr_le_of_subset hst (fun q hq => ?_), hc, xNres_le_of_subset fun p hp => ?_⟩
+  · obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+    exact Set.mem_biUnion (hnv hw) hqw
+  · obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp
+    exact Set.mem_biUnion (hmv w hw) hpw
+
+/-- **A step that also applies a unifier**, the unifier being idempotent and putting only terms of
+the system at its support — §4.1's convention. -/
+theorem xTermPre_of_substFo [Finite ι] {i : ι} {Γ Δ : XSystem S α ι} {μ : Subst S α α}
+    (hmv : ∀ q ∈ Δ.flatMap XItem.measVals, q ∈ (xSubstFo μ Γ).flatMap XItem.measVals)
+    (hnv : ∀ p ∈ xNormVals Γ,
+      (⟨p.1, Val.isubst (diag μ) p.2⟩ : XVal S α ι) ∈ xNormVals Δ)
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 →
+      (⟨p.1, μ p.1 p.2⟩ : STerm S α) ∈ xSt Γ i)
+    (hidem : ∀ p q : Sigma α, q ∈ (μ p.1 p.2).varFinset → μ q.1 q.2 = Term.var q.2)
+    (hc : cCount Δ = cCount Γ) : XTermPre R i Γ Δ := by
+  have hst : xSt Δ i ⊆ xSt (xSubstFo μ Γ) i := fun q hq => by
+    obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq
+    exact Set.mem_biUnion (hmv w hw) hqw
+  have hNμ : ∀ p ∈ xStNorm Γ i, (⟨p.1, p.2.subst μ⟩ : STerm S α) ∈ xStNorm Δ i := by
+    intro p hp
+    obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp
+    exact Set.mem_biUnion (hnv w hw) (mem_subterms_subst_of_mem μ hpw)
+  have hnres1 : xNresSet Δ ⊆ xNresSet (xSubstFo μ Γ) := by
+    intro p hp
+    obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp
+    exact Set.mem_biUnion (hmv w hw) hpw
+  have hnres2 : xNresSet (xSubstFo μ Γ) ⊆ xNresSet Γ := fun p hp =>
+    (xNresSet_substFo_subset (μ := μ) (Γ := Γ) (fun p' hne q hq =>
+      ⟨mem_xNresSet_of_mem_varFinset_xSt (himg p' hne) hq, hidem p' q hq⟩) hp).1
+  have hnres : xNresSet Δ ⊆ xNresSet Γ := hnres1.trans hnres2
+  refine ⟨le_trans (Set.ncard_le_ncard hst (xSt_finite _ i))
+      (ncard_xSt_substFo_le himg hidem),
+    le_trans (Set.ncard_le_ncard (xNarrSet_substFo_subset_of_img hst hNμ himg hidem)
+        ((xNarrSet_finite Γ i).image _))
+      (Set.ncard_image_le (xNarrSet_finite Γ i)),
+    hc, xNres_le_of_subset hnres⟩
+
+end Pre
 
 /-! ## `lem:comp_ell`: the levels of the secrets
 
