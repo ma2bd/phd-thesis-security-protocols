@@ -3216,6 +3216,28 @@ theorem mem_ded_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term
   simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hw ⊢
   tauto
 
+/-- **`Discard`'s rules are the old ones**, read as a plain membership. -/
+theorem mem_know_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} {υ : S.Srt} (M₀ : Term S α υ) (t₀ : Val S α ι υ)
+    (hr : XItem.know M₀ t₀ ∈ Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂) :
+    XItem.know M₀ t₀ ∈ Γ₁ ++ XItem.know M t :: Γ₂ := by
+  simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hr ⊢
+  tauto
+
+/-- **And `Discard` offers no fact it did not have**: an equation is not a fact. -/
+theorem xFactsSyn_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} :
+    xFactsSyn (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)
+      ⊆ xFactsSyn (Γ₁ ++ XItem.know M t :: Γ₂) := by
+  intro F hF
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  refine List.mem_map.mpr ⟨it, ?_, hfact⟩
+  by_cases hc : it = XItem.eqn (ι := ι) [] N M
+  · subst hc
+    exact absurd hfact (by simp [XItem.factC, XItem.fact])
+  · simp only [List.mem_append, List.mem_cons] at hit ⊢
+    tauto
+
 end DiscardShapes
 
 section DiscardShapesDec
@@ -3237,6 +3259,10 @@ theorem dedLevel_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
       = dedLevel (Γ₁ ++ XItem.know M t :: Γ₂) q :=
   dedLevel_forall₂ (forall₂_replace (Γ₁ := Γ₁) (Γ₂ := Γ₂) (it := XItem.know M t)
     (it' := XItem.eqn (ι := ι) [] N M) rfl rfl) q
+
+
+
+
 
 /-- **And `Discard` keeps the last component**, which is `lem:term_discard`'s `sar(Σ) = sar(Σ')`:
 it moves no arity, and a first-order variable contributes `0` to the sum, so what `var*(Σ)` does
@@ -3269,6 +3295,55 @@ theorem xNmatch_le_discard [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ : X
   exact ⟨M₀, t₀, hr₀, hnb₀, by simp⟩
 
 end DiscardShapesDec
+
+section DiscardQadd
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+
+
+/-- **And it mentions no variable it did not mention**: the equation it creates reads the removed
+rule's recipe and the one that replaces it, and the replacing recipe is legal in the system. -/
+theorem xVarFinset_discard [Fintype ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (hN : XRecipeOpen Γ₁ N) :
+    xVarFinset (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)
+      ⊆ xVarFinset (Γ₁ ++ XItem.know M t :: Γ₂) := by
+  intro p hp
+  obtain ⟨it, hit, hpit⟩ := exists_mem_of_mem_xVarFinset hp
+  by_cases hc : it = XItem.eqn (ι := ι) [] N M
+  · subst hc
+    rw [XItem.varsFinset, Finset.mem_union] at hpit
+    rcases hpit with hpN | hpM
+    · have hsub : Γ₁ ⊆ Γ₁ ++ XItem.know M t :: Γ₂ := fun jt hjt => List.mem_append_left _ hjt
+      rcases hN.2 (Finset.mem_coe.mpr hpN) with hpar | hded
+      · obtain ⟨jt, hjt, hj⟩ := List.mem_map.mp hpar
+        exact mem_xVarFinset_of_mem_xPars (List.mem_map.mpr ⟨jt, hsub hjt, hj⟩)
+      · obtain ⟨jt, hjt, hj⟩ := List.mem_map.mp hded
+        exact mem_xVarFinset_of_mem_xDed (List.mem_map.mpr ⟨jt, hsub hjt, hj⟩)
+    · refine mem_xVarFinset (List.mem_append_right _ (List.mem_cons_self ..)) ?_
+      rw [XItem.varsFinset, Finset.mem_union]
+      exact Or.inl hpM
+  · refine mem_xVarFinset ?_ hpit
+    simp only [List.mem_append, List.mem_cons] at hit ⊢
+    tauto
+
+/-- **So `Discard` does not raise the sixth component**: the only equation it could lose from
+`Qadd` is the one it adds to the system. -/
+theorem xQadd_le_discard [Fintype ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
+    (i₀ : ι)
+    (hR : R.Finite) (hsub : SubtermProperty R) (Z : (q : Sigma (Hole S α)) → α q.1)
+    (Cst : (τ : S.Srt) → Term S α τ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (hN : XRecipeOpen Γ₁ N) :
+    xQadd R Z Cst (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
+      ≤ xQadd R Z Cst (Γ₁ ++ XItem.know M t :: Γ₂) := by
+  refine Set.ncard_le_ncard (xQaddSet_mono (xVarFinset_discard (t := t) hN)
+    (fun M₀ t₀ hr => mem_know_discard M₀ t₀ hr) xFactsSyn_discard fun Zs υ A B hne hc => ?_)
+    (xQaddSet_finite i₀ hR hsub Z Cst _)
+  refine hne ?_
+  simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or] at hc ⊢
+  tauto
+
+end DiscardQadd
 
 section SecretsB
 

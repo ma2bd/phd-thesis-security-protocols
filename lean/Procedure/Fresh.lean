@@ -63,6 +63,40 @@ theorem mem_xVarFinset {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈
     · exact Finset.mem_union_left _ hp
     · exact Finset.mem_union_right _ (ih hit')
 
+/-- **And a variable the system mentions comes from one of its items.** -/
+theorem exists_mem_of_mem_xVarFinset {Γ : XSystem S α ι} {p : Sigma α}
+    (hp : p ∈ xVarFinset Γ) : ∃ it ∈ Γ, p ∈ XItem.varsFinset it := by
+  induction Γ with
+  | nil => exact absurd hp (by simp [xVarFinset])
+  | cons it₀ rest ih =>
+    rw [xVarFinset, List.foldr_cons, Finset.mem_union] at hp
+    rcases hp with hc | hc
+    · exact ⟨it₀, List.mem_cons_self .., hc⟩
+    · obtain ⟨it, hit, hpit⟩ := ih hc
+      exact ⟨it, List.mem_cons_of_mem _ hit, hpit⟩
+
+/-- **A parameter is a variable the system mentions.** -/
+theorem mem_xVarFinset_of_mem_xPars {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xPars Γ) :
+    p ∈ xVarFinset Γ := by
+  obtain ⟨it, hit, hpar⟩ := List.mem_map.mp hp
+  cases it with
+  | pub w =>
+    rw [XItem.par, Option.some.injEq] at hpar
+    subst hpar
+    exact mem_xVarFinset hit (Finset.mem_singleton_self _)
+  | _ => exact absurd hpar (by simp [XItem.par])
+
+/-- **And so is a constraint's variable.** -/
+theorem mem_xVarFinset_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xDed Γ) :
+    p ∈ xVarFinset Γ := by
+  obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
+  cases it with
+  | ded X w =>
+    rw [XItem.dedVar, Option.some.injEq] at hdv
+    subst hdv
+    exact mem_xVarFinset hit (Finset.mem_insert_self _ _)
+  | _ => exact absurd hdv (by simp [XItem.dedVar])
+
 /-- A variable the values mention is one the system mentions. -/
 theorem mem_xVarFinset_of_valVars {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xValVars Γ) :
     p ∈ xVarFinset Γ := by

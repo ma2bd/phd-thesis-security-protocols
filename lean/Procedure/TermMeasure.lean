@@ -482,6 +482,19 @@ def XQaddCtxOk (Γ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d :
   (∀ q ∈ d.ys, XDed (xFactsSyn Γ) (rcp q.1 q.2) (fun _ => q.2.subst μ)) ∧
   (∀ q ∈ d.zs, rcp q.1 q.2 = Term.var (Z q))
 
+/-- **The premise of the two `Context` clauses is monotone in the system**: it reads the system
+only through the variables it mentions, the rules it has and the facts it offers. -/
+theorem XQaddCtxOk.mono {Γ Δ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {μ : Subst S α α} {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    (hvar : xVarFinset Δ ⊆ xVarFinset Γ)
+    (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t → XRule Γ M t)
+    (hfacts : xFactsSyn Δ ⊆ xFactsSyn Γ) (h : XQaddCtxOk Δ d μ Z rcp) :
+    XQaddCtxOk Γ d μ Z rcp :=
+  ⟨h.1, h.2.1, fun q hq p hp => hvar (h.2.2.1 q hq p hp), h.2.2.2.1,
+    fun q hq => hrule _ _ (h.2.2.2.2.1 q hq),
+    fun q hq => (h.2.2.2.2.2.1 q hq).mono hfacts,
+    h.2.2.2.2.2.2⟩
+
 /-- **Clause (b)**, `Context-2`'s equation: `∀Z̄. M ⋈ N` where `N` derives `rμ` from `Φ, 𝒞` together
 with the constraints the binders carry. -/
 def XQaddContext₂ (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι)
@@ -721,6 +734,27 @@ def xQaddSet (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
 /-- **And their number**, the measure's sixth component. -/
 noncomputable def xQadd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
     (C : (τ : S.Srt) → Term S α τ) (Γ : XSystem S α ι) : ℕ := (xQaddSet R Z C Γ).ncard
+
+/-- **`Qadd(Σ)` is monotone in the system**, up to the one thing that is not monotone: an equation
+*of* the system is not addable to it. A step that keeps the variables, the rules and the facts
+therefore cannot grow `Qadd` — and the equation it **adds** is the one that leaves the set, which
+is where the thesis' strict drop comes from. -/
+theorem xQaddSet_mono {Γ Δ : XSystem S α ι} {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} (hvar : xVarFinset Δ ⊆ xVarFinset Γ)
+    (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t → XRule Γ M t)
+    (hfacts : xFactsSyn Δ ⊆ xFactsSyn Γ)
+    (hmem : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),
+      XItem.eqn Zs A B ∉ Δ → XItem.eqn (ι := ι) Zs A B ∉ Γ) :
+    xQaddSet R Z C Δ ⊆ xQaddSet R Z C Γ := by
+  rintro e ⟨hne, h | h | h⟩
+  · obtain ⟨τ, M, N, t, rfl, hr, hd⟩ := h
+    exact ⟨hmem _ _ _ _ hne, Or.inl ⟨τ, M, N, t, rfl, hrule _ _ hr, hd.mono hfacts⟩⟩
+  · obtain ⟨τ₀, l, r, hR, d, μ, rcp, N, hok, hd, rfl⟩ := h
+    exact ⟨hmem _ _ _ _ hne, Or.inr (Or.inl ⟨τ₀, l, r, hR, d, μ, rcp, N,
+      hok.mono hvar hrule hfacts, hd.mono (Set.union_subset_union_left _ hfacts), rfl⟩)⟩
+  · obtain ⟨τ₀, l, r, hR, d, μ, rcp, hok, hr, rfl⟩ := h
+    exact ⟨hmem _ _ _ _ hne, Or.inr (Or.inr ⟨τ₀, l, r, hR, d, μ, rcp,
+      hok.mono hvar hrule hfacts, hr, rfl⟩)⟩
 
 /-- **The clause `Discard` contributes is finite**, which is the part of the thesis' finiteness
 lemma that needs nothing but its two counting arguments. What the other two clauses need beyond
