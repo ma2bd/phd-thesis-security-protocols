@@ -3633,6 +3633,36 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the easy one of the three. **With that, `Qadd(Σ)` is finite** (`xQaddSet_finite`) and the
    measure's sixth component is a number.
 
+87. **`prop:syst_equiv_sub` (6) needs the rule set closed under renaming, and the thesis does not
+   say so.** The clause reads "si `Σ' ⟹ Σ₁'` par une règle **R**, alors il existe `Σ₁` tel que
+   `Σ₁ ≥ Σ₁'` et `Σ ⟹ Σ₁` par la même règle" (procedure.tex:1693–1696, after finding 85's
+   correction). Four of the ten rules take their rewrite rule from `R`: `Narrowing` and the two
+   `Context` rules carry a premise `⟨sort, l, r⟩ ∈ R`, and `Project`'s symbol comes from the
+   signature instead. For those three, the replayed step **reduces by the renamed rule** — its
+   right-hand side appears in the output, so the output of the replay cannot be anything but the
+   renamed output — and so `lρ → rρ` has to be a rule of `R` too.
+
+   This costs nothing here, and that is presumably why the thesis is silent: §4.1.2 reads the rules
+   "quitte à renommer les variables de la règle", which `Preliminaires/RuleRenaming.lean` turns into
+   the closure `renClosure R`, with `→_{renClosure R}` equal to `→_R` and every hypothesis of the
+   chapter transported (finding 83). The whole development already runs over that closure. But the
+   clause as stated is false for a rule set that is not closed — take `R = {f(x) → x}` and a
+   renaming moving `x`, and the replayed `Narrowing` has no rule to use — so the property is
+   `RulesRenClosed R`, a hypothesis of the three theorems concerned
+   (`xMainStep_narrowing_ren`, `xMainStep_context₁_ren`, `xMainStep_context₂_ren`), discharged by
+   `rulesRenClosed_renClosure`.
+
+   Two further things the clause leaves to the reader, both of which had to be written out. The
+   replacement `{t₀ ↦ r}` of `Narrowing` is not a substitution but §2.5's elementary replacement, so
+   it renames at its own type (`ElemRepl.ren`), and replaying its `miss` case — a *negated* match —
+   needs the matching to rename in **both** directions, which is where invertibility of `ρ` is used
+   rather than mere sort-preservation. And the `Context` rules cut the rule by a decomposition
+   (Definition 4.5) whose context is a term over **holes that hold the terms they stand for**, so
+   the renaming acts on it twice over: `holeRen` is the induced renaming on the holes, `Decomp.ren`
+   carries a decomposition of `l` to one of `lρ`, and two of Definition 4.5's nine clauses need
+   invertibility again — `nodup`, because the holes must stay distinct, and `zsVar`, whose "`z_j` is
+   a variable of none of the `lᵢ`" is negative.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
