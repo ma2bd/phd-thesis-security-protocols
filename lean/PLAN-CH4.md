@@ -663,9 +663,9 @@ can be stated in the thesis' own terms:
 
   What is left of §4.5 is `lem:term_princ` itself (procedure.tex:6873–6894) and the induction over
   it: along a priority-respecting derivation with the stopping condition, from one system saturated
-  for the priority rules to the next, `Σ >_t Σ'`. That is a per-rule analysis like §4.4's, and it
-  is where the concrete subsumption order finding 85 discusses finally has to be built, the
-  stopping condition being one of its hypotheses.
+  for the priority rules to the next, `Σ >_t Σ'`. That is a per-rule analysis like §4.4's. The
+  concrete subsumption order it reads is now **built and proved** — see below — so its
+  stopping-condition hypothesis is a theorem rather than an assumption.
 * **Stage 7** (§4.6's NP conclusion) — read below for what the
   encoding should let us cut.
 
@@ -688,12 +688,26 @@ of no greater length that loops nowhere and whose end still carries what the sub
 transports. Points (1) and (3) of standardness are conditions on a step and belong in the step
 relation; point (2) is the only one this argument is about.
 
-What is left of §4.4 is the **concrete** subsumption order and `prop:syst_equiv_sub` (1)–(6) for
-it, which belongs with §4.5: its only other consumer is `lem:term_princ`'s stopping-condition
-hypothesis, and finding 85 records what the thesis' own use of it pins down. The one thing not
-constructed is `W`, the family of second-order names: it exists whenever each sort's supply of
-variables is infinite, and the thesis does not construct it either — its initial system simply
-comes with the two names.
+**And the concrete subsumption order is built, with `prop:syst_equiv_sub` (4), (5) and (6) proved
+for it.** `XSubsumes` (`Procedure/Rename.lean`) is §4.1.3's `≥`: a renaming of the whole system,
+binders included, carrying `Φ, Ψ, 𝒞, σ` onto `Φ', Ψ', 𝒞', σ'` and `𝒩` into `𝒩'`. (4) is
+`XSubsumes.resolved`, (5) is `XSubsumes.satBy` — the thesis' direction, obtained from the transport
+at `ρ` applied at `σ`, since `Σρσ = Σ` — and (6) is `xReplays_xSubsumes`
+(`Procedure/Replay.lean`), the ten rules replayed twice over: once under the renaming
+(`xTrans_ren`, ten rules) and once at a system with fewer normality conditions (`xTrans_subN`, ten
+rules again). Three things came out of it that the thesis does not say: (6) needs `R` **closed
+under renaming its rules** (finding 87), which `renClosure R` is and the development already runs
+over; `Narrowing`'s redex premise has to read `var(Φ, 𝒞)` and not `var*(Σ)`, or (6) is **false**
+(finding 88); and the thesis' "renommage bien formé" is a *theorem* here rather than a clause
+(finding 85). With (4), (5) and (6), **`lem:comp_std` has nothing left open**
+(`exists_noLoop_xSubsumes`): the stopping condition of a standard derivation is a theorem at the
+concrete order.
+
+What is left of §4.4 is `prop:syst_equiv_sub` (1)–(3), the three clauses for `≡` rather than `≥`,
+which nothing downstream reads — (1) and (2) are `XSubsumes.resolved`/`.satBy` applied twice and
+(3) is (6) applied twice. The one thing not constructed is `W`, the family of second-order names:
+it exists whenever each sort's supply of variables is infinite, and the thesis does not construct
+it either — its initial system simply comes with the two names.
 
 ## Findings so far, beyond the prototype's
 
