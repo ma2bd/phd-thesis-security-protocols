@@ -689,15 +689,19 @@ can be stated in the thesis' own terms:
     closes the `Narrowing` case outright.
   * `c` — **done**: invariant under the three pre-resolution rules, `Discard` and `Relate`, and
     `Constrain` drops it (`cCount_constrain`). With `narr` that closes the `Constrain` case.
-  * `ℓ` — **done for a first-order substitution.** `lem:comp_ell` is proved from "the secrets of
+  * `ℓ` — **done.** `lem:comp_ell` is proved from "the secrets of
     `Σ'` are among the substituted secrets of `Σ`" and "what was visible at `k` is still visible at
-    `k`"; the first is **`lem:secrets`**, now proved for the case the pre-resolution rules need
-    (`xSecrSet_subset_image_substFo`), and the second is §4.3's `lem:inv_deduc_local`. The two are
+    `k`"; the first is **`lem:secrets`**, now proved (`xSecrSet_subset_image_subst`, and
+    `xSecrSet_subset_image_substFo` for the first-order case the pre-resolution rules need), and
+    the second is §4.3's `lem:inv_deduc_local`. The two are
     composed in `xLevelSum_le_substFo_of_xNarr_eq`, which is the chapter's "`ℓ(Σ') ≤ ℓ(Σ)`" at
     `Σ' = Σμ` with everything discharged but the **visibility replay** of `lem:inv_deduc_local`:
     the recipes and the levels do not move under `xSubstFo`, the derivations replay
     (`xDed_substFo_of_xFactsNorm`), and hypothesis (4) comes from `lem:subst_phiN`'s second half as
-    it does for `nmatch`. Finding 92 records what the **second-order** case additionally needs.
+    it does for `nmatch`. For a `σ'` that also moves **recipes** — `Coalesce` and `Imitate` — the
+    general form applies with the order's transport taken as a hypothesis, which is exactly the
+    thesis' "`σ'` est bien formée" written out; finding 92 records why it has to be written out
+    here and is free for `Project`.
   * `nmatch` — **done at a substituted system** (`xNmatch_le_substFo_of_xNarr_eq`): the bound
     (`xNmatch_le_of_rules`) reads the pairs through "every rule of `Φ'^𝒩'` is a substituted rule of
     `Φ^𝒩`", and that inclusion is now discharged for `Σ' = Σμ` from `lem:subst_phiN`'s second half
@@ -726,7 +730,7 @@ can be stated in the thesis' own terms:
     variables extends to an invertible one (`exists_renInv_of_injOn`), which is what lets the
     thesis' "`ρ|var*(Σ)` est un renommage bien formé inversible" be read as `XSubsumes`.
 
-  **`lem:secrets` is proved for a first-order substitution** (procedure.tex:6363–6580) — the
+  **`lem:secrets` is proved** (procedure.tex:6363–6580) — the
   hardest lemma of the chapter, a well-founded induction on recipes under the pre-order `≺` with
   two mutually-referencing variants. **The order it runs on**: `XPrecS`, with the thesis' own two
   remarks — that it is transitive (`XPrecS.trans`) and inside Definition 4.6's `⪯`
@@ -3919,14 +3923,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    "well formed" means for a second-order solution, and is the one place in `lem:secrets` where it
    is used.
 
-   Where this encoding stands: `xSecrSet_subset_image_substFo` proves the lemma for a **first-order**
-   `μ`, which is the case the thesis' third bullet (`Σ' = Σμ`, `supp(μ) ⊆ 𝒳¹`) and the `Project`
-   rule need. There `xSubstFo` leaves every recipe untouched, so `M₀σ' = M₀`, the whole `≺`
-   bookkeeping happens in one system, and no arity hypothesis arises — condition (2) of the lemma
-   is carried by the encoding rather than assumed. Generalising to the second-order case means
-   threading a `ρ` through the statement and assuming "`ρ` preserves `≺`", which at an encoding
-   where arity is **positional** is finding 85's issue: the thesis' "bien formée" is a condition on
-   positions in the list, not a property of the substitution alone.
+   How this encoding states it: `xSecrSet_subset_image_subst` takes `σ'` apart into its action `ρ`
+   on recipes and its action `μ` on values — the two halves do different work, `μ` moves the node
+   and `ρ` moves the order — and carries the condition as the hypothesis
+
+   > `hprec`: `M ≺ N` in `Σ` implies `Mρ ≺ Nρ` in `Σ'`
+
+   together with its `⪯` companion `hlev`. That is the whole of what "`σ'` bien formée" is used
+   for, and stating it this way has the side benefit of making the **system** the comparison is
+   read in explicit, which the thesis need not do: there `ar(X)` is data carried by the variable,
+   here it is a **position in the list** (finding 53), so `≺` is a relation on recipes *and* a
+   system, and the two systems' readings of it have to be tied together. The comparisons therefore
+   all live in `Σ'`, between images of `σ'`, which is where the thesis puts them.
+
+   For a **first-order** `σ'` — the thesis' third bullet (`Σ' = Σμ`, `supp(μ) ⊆ 𝒳¹`) and the
+   `Project` rule — `ρ` is the identity, `xSubstFo` moves no recipe and no level, and both
+   hypotheses are discharged outright (`xPrecS_substFo`, `xPrec_substFo`): condition (2) is carried
+   by the encoding rather than assumed. For `Coalesce` and `Imitate`, where `ρ` resolves a
+   second-order variable, they have to be checked, and that is where finding 85's reading of "bien
+   formée" at a positional arity encoding comes in.
 
 93. **`lem:secrets`' statement says `Secr(Σ)σ` where its proof, and its users, need
    `Secr(Σ)σ'`.** The lemma concludes "Alors, on a `Secr(Σ') ⊆ Secr(Σ)σ`"
