@@ -156,6 +156,12 @@ theorem xRen_xRen {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (�
   rw [xRen, xRen, List.map_map]
   exact List.map_id'' (fun it => XItem.ren_ren h it) Γ
 
+/-- **An environment rule stays one**, which is the premise `Project` and `Discard` read. -/
+theorem xRule_ren (ρ : Ren S α) {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (h : XRule Γ M t) :
+    XRule (xRen ρ Γ) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) :=
+  mem_xRen_of_mem h
+
 end Act
 
 /-! ## The positional readings survive -/
@@ -581,6 +587,13 @@ theorem xRecipe_ren {ρ : Ren S α} {Γ : XSystem S α ι} {τ : S.Srt} {M : Ter
   rw [Term.varFinset_ren, xPars_xRen]
   exact Set.image_mono h.2
 
+/-- **And an open recipe stays one**, over the renamed parameters and constraint variables. -/
+theorem xRecipeOpen_ren {ρ : Ren S α} {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    (h : XRecipeOpen Γ M) : XRecipeOpen (xRen ρ Γ) (M.subst ρ.toSubst) := by
+  refine ⟨pubTerm_ren ρ h.1, ?_⟩
+  rw [Term.varFinset_ren, xPars_xRen, xDed_xRen, ← Set.image_union]
+  exact Set.image_mono h.2
+
 end Recipes
 
 /-! ## The assignments, re-indexed through the renaming -/
@@ -629,6 +642,17 @@ theorem isubst_lvRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
   refine congrArg (fun θ : Subst S α α => (t i).subst θ) ?_
   funext υ x
   simp only [diag, Ren.toSubst_apply, Term.subst_var, lvRen_ren h, Val.isubst]
+
+/-- **And a first-order substitution well formed for a system stays well formed** for the renamed
+one, read through the renaming — which is the condition every rule that records a unifier carries
+(`FoOk`). -/
+theorem foOk_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
+    {μ : Subst S α α} {Γ : XSystem S α ι} (hμ : FoOk μ Γ) :
+    FoOk (rcRen ρ σ μ) (xRen ρ Γ) := by
+  intro p hp
+  rw [xSolved_xRen] at hp
+  obtain ⟨q, hq, rfl⟩ := hp
+  rw [rcRen_ren h, hμ q hq, Term.subst_var, Ren.toSubst_apply]
 
 end Assign
 
