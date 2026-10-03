@@ -4269,6 +4269,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `xSecrSet_subset_of_rule_sub` now carries the thesis' dichotomy itself —
    `rμ ∈ st(t₁μ,…,tₙμ) ∪ 𝓕[∅]↓` — with **both** branches proved.
 
+   **`procedure.tex` is fixed.** `Σ`'s secrets now read `t ∈ st(𝒡^∅)` (procedure.tex:6096), with
+   `st(𝒡^∅)` introduced where `𝒡^∅` is defined and a paragraph after the definition saying why
+   the subterms are needed; `lem:secrets`' first case is read there too, with the one line it needs
+   (`t'` closed, so `t'σ' = t'`); and `Context-1`'s step is written out in both branches, the
+   `% ** détailler...` mark removed. Findings 96 and 98 are fixed in the same pass: the subsection
+   is now "Règles principales non prioritaires" (which is what its own first sentence says),
+   `|Σ|_st` becomes `|Σ|¹_st`, and the `≤ 1` `Discard` step is replaced by the argument that the
+   added rule *stays* discardable along the phase — `Discard` only removes rules and
+   `lem:inv_deduc_local` replays what a removal loses by a smaller recipe — so saturation of `Σ'`
+   puts a first rule-free `Σ₂'` in the derivation, with `Φ₂' ⊆ Φσ₂` rather than equality, which
+   is all the inequalities downstream use. Three further slips went with it: a duplicated
+   `nres(Σ₂') ≤ nres(Σ₂')` (the first is `nres(Σ')`), a `|Σ|²_st` that is not a notation of the
+   chapter (it is `|Σρ|¹_st = |Σ|¹_st`, `ρ` being a renaming), and two set-builders missing their
+   separator. `latex main.tex` is clean, 292 pages, no undefined references.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
