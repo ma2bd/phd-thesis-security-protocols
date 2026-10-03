@@ -632,6 +632,19 @@ theorem subst_rcRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc 
   funext υ x
   rw [Ren.toSubst_apply, Term.subst_var, rcRen_ren h]
 
+/-- **The renaming commutes with substituting the values** by a plain substitution, which is the
+`diag` form the rules use. -/
+theorem isubst_lvRen_fo (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
+    {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (diag (rcRen ρ σ μ)) (Val.isubst (diag ρ.toSubst) t)
+      = Val.isubst (diag ρ.toSubst) (Val.isubst (diag μ) t) := by
+  funext i
+  have h₁ : Val.isubst (diag (rcRen ρ σ μ)) (Val.isubst (diag ρ.toSubst) t) i
+      = ((t i).subst ρ.toSubst).subst (rcRen ρ σ μ) := rfl
+  have h₂ : Val.isubst (diag ρ.toSubst) (Val.isubst (diag μ) t) i
+      = ((t i).subst μ).subst ρ.toSubst := rfl
+  rw [h₁, h₂, subst_rcRen h]
+
 /-- **And with the assignment of values.** -/
 theorem isubst_lvRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (t : Val S α ι τ) :
@@ -653,6 +666,33 @@ theorem foOk_ren {ρ σ : Ren S α} (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ
   rw [xSolved_xRen] at hp
   obtain ⟨q, hq, rfl⟩ := hp
   rw [rcRen_ren h, hμ q hq, Term.subst_var, Ren.toSubst_apply]
+
+/-- **A renaming commutes with substituting the values**, which is how the rules that record a
+unifier build their output. -/
+theorem XItem.substFo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
+    (it : XItem S α ι) :
+    XItem.substFo (rcRen ρ σ μ) (XItem.ren ρ it) = XItem.ren ρ (XItem.substFo μ it) := by
+  cases it <;>
+    simp [XItem.substFo, XItem.ren, isubst_lvRen_fo h]
+
+/-- **And with substituting the recipes.** -/
+theorem XItem.substSo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
+    (it : XItem S α ι) :
+    XItem.substSo (rcRen ρ σ μ) (XItem.ren ρ it) = XItem.ren ρ (XItem.substSo μ it) := by
+  cases it <;>
+    simp [XItem.substSo, XItem.ren, subst_rcRen h]
+
+theorem xSubstFo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
+    (Γ : XSystem S α ι) :
+    xSubstFo (rcRen ρ σ μ) (xRen ρ Γ) = xRen ρ (xSubstFo μ Γ) := by
+  rw [xSubstFo, xRen, xRen, xSubstFo, List.map_map, List.map_map]
+  exact List.map_congr_left fun it _ => XItem.substFo_ren h μ it
+
+theorem xSubstSo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)
+    (Γ : XSystem S α ι) :
+    xSubstSo (rcRen ρ σ μ) (xRen ρ Γ) = xRen ρ (xSubstSo μ Γ) := by
+  rw [xSubstSo, xRen, xRen, xSubstSo, List.map_map, List.map_map]
+  exact List.map_congr_left fun it _ => XItem.substSo_ren h μ it
 
 end Assign
 
