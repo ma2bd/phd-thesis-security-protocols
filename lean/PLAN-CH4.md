@@ -4594,6 +4594,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    replaced by a different argument, not by an equality. Flagged as the one place in the endgame
    where the proof as written does not close.
 
+   **The options, to try and compare.**
+   (a) *Prove the `Discard` analogue of `cor:appl_context`*: no rule of `Φρ` becomes discardable
+   through the rule the step added. Proved for every rule whose recipe sits **below** the insertion
+   point (the `⪯` bound, `xDed_drop_know_of_maxpar_lt`); open above it.
+   (b) *Order the phase*: make a standard derivation discard the **newest** discardable rule first,
+   as a clause of the phase shape, so that the added rule goes first and `Φ₂' = Φρ` by
+   construction. Cost: `Progress` and the completeness side must produce such derivations — cheap
+   if the phase is built greedily, which it is.
+   (c) *Weaken `≥`* to allow `Φ' ⊆ Φρ`. Cost: `≥` is spent elsewhere — the stopping condition and
+   `prop:syst_equiv_sub` — so this has to be checked against those uses.
+   (d) *Spend a different component*: show that discarding a rule of `Φρ` drops `nmatch` or `ℓ`.
+   Probably false in general: a removed rule need contribute no `Nmatch` pair.
+   My order of preference is (b), then (a); (c) and (d) are there to be ruled out rather than
+   tried.
+
 105. **The fourth premise needs a clause `lem:preres_nounif` does not yet have, and it is the
    thesis' own fourth bullet.** With the counting in hand (finding 104(2)), what is missing to turn
    `var¹(𝒞₂) = var¹(𝒞)` into `𝒞₂ = 𝒞ρ` is the *other* half of the thesis' fourth conclusion:
@@ -4709,6 +4724,48 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `supp(μ) ⊆ var(l̄)` with the rule's variables fresh), the `hcov` input — whose stratification
    step is `valVars_subset_xCovered_of_xStrat`, the thesis' "par stratification de `Σ`, on a
    `var(t) ⊆ var¹(𝒞)`" — and the open half of finding 104(3).
+
+106. **§4.5 applies §2.2's orientation convention to a *simultaneous* problem, where it does not
+   hold — and the repair is a case split the text does not make.** §2.2 fixes which most general
+   unifier `mgu` means by an orientation convention, stated **per equation**
+   (procedure.tex:1069–1073): "pour tous termes `t` et `l` tels que `var(t) ∩ var(l) = ∅` et
+   `t = lσ`, on demande `mgu(t,l) = σ`". §4.5's endgame invokes it at the simultaneous problem
+   `μ = mgu((t₁,…,tₙ),(l₁,…,lₙ))`, concluding from "pour tout `i`, `tᵢ` est une instance de `lᵢ`"
+   that `supp(μ) ⊆ var(l₁,…,lₙ)` (procedure.tex:7255–7258). That does not follow, and it can be
+   false, because the `lᵢ` **share variables** — which is exactly what a decomposition's `ȳ` are.
+
+   **Counterexample.** Take the rule `h(f(y), g(y)) → r` with the proper decomposition `D = h(□,□)`,
+   `l₁ = f(y)`, `l₂ = g(y)`, so that `y ∈ ȳ` is a variable of both `lᵢ`; and a system with two
+   environment rules `M₁ ▷ f(x)` and `M₂ ▷ g(x')` for distinct first-order variables `x, x'`. Each
+   `tᵢ` is an instance of its `lᵢ` (`y ↦ x`, resp. `y ↦ x'`), so the per-equation convention applies
+   to each equation and `Nmatch` loses nothing. But the simultaneous problem
+   `{f(x) ≐ f(y), g(x') ≐ g(y)}` forces `x` and `x'` together: **every** unifier moves a system
+   variable, so no most general unifier has `supp(μ) ⊆ {y}`.
+
+   **The repair costs nothing.** In that situation `nres` strictly drops — `x` and `x'` merge, and
+   both are first-order variables of `Φ` — so the case closes exactly as the `nmatch`-drop case
+   does. The endgame's branch structure should therefore be: `nmatch` drops → done; otherwise
+   either the unifier **fixes every variable of `Σ`**, and then the thesis' display of `Σ₁` is right
+   because `μ` is the identity on the system, or it does not, and `nres` drops → done. The
+   convention is not needed; a case split replaces it.
+
+   **What the formalisation needs, and it is the one real obligation.** The second branch needs
+   `nres` not to *rise*, i.e. that the unifier's images at system variables are **system terms** —
+   the thesis' own next sentence, `Nres(Σ₁) ⊆ Nres(Σ)`, which it derives from the support claim.
+   That one is true in the matching case: an image containing a variable of the rule would need a
+   position where the system side has a variable and the rule side does not, which is where `tᵢ`
+   would fail to be an instance of `lᵢ`. It is §2.2's convention lifted to the simultaneous problem
+   **for the images rather than for the support**, and it is precisely what `xNres_le_context₁/₂`'s
+   open `himg` hypothesis asks for (finding 89). Until it is proved in the unification layer it
+   belongs on the *termination* side, where the thesis has it as a convention — not as a premise of
+   the two `Context` rules, which would move the obligation onto the completeness theorem and its
+   `exists_context_step`.
+
+   **So the order of work is**: prove the images half in `Preliminaires/Unification.lean` (the
+   statement to aim at: a unifiable problem each of whose equations has its left side an instance of
+   its right side, with the right sides' variables fresh for the left, has a most general unifier
+   whose images lie in the left sides' variables), then read the two branches off it —
+   `fix_of_mem_xNresSet_of_xNres_eq` is the first branch's half and is already in.
 
 ## Plan for the rest, and what the encoding should let us cut
 

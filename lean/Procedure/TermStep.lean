@@ -505,20 +505,34 @@ theorem xNres_le_of_substFo [Finite ι] {μ : Subst S α α} {Γ : XSystem S α 
     xNres (xSubstFo μ Γ) ≤ xNres Γ :=
   xNres_le_of_subset fun _ hp => ((xNresSet_substFo_subset himg) hp).1
 
-/-- **And if it does not drop, the unifier was the identity** — the thesis' second half, which is
+/-- **And if it does not drop, the unifier fixes every variable the system's own values mention.**
+`nres` cannot stay equal while one of `Nres(Σ)`'s variables moves: it would leave the set and
+nothing replaces it, the images being fixed. This is the half of finding 106's case split the
+endgame's first branch rests on — where the thesis reads the same conclusion off §2.2's orientation
+convention, which does not apply to the simultaneous problem a `Context` step unifies. -/
+theorem fix_of_mem_xNresSet_of_xNres_eq [Finite ι] {μ : Subst S α α} {Γ : XSystem S α ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2)
+    (heq : xNres (xSubstFo μ Γ) = xNres Γ) {τ : S.Srt} {x : α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∈ xNresSet Γ) : μ τ x = Term.var x := by
+  by_contra hfix
+  have hlt : xNres (xSubstFo μ Γ) < xNres Γ := by
+    refine Set.ncard_lt_ncard ⟨fun _ hp => ((xNresSet_substFo_subset himg) hp).1, ?_⟩
+      (xNresSet_finite Γ)
+    intro hc
+    exact hfix (((xNresSet_substFo_subset himg) (hc hx)).2)
+  exact absurd heq (by omega)
+
+/-- **And if its support is there too, it was the identity** — the thesis' second half, which is
 what makes `Project` either resolve a variable or leave `σ` alone. -/
 theorem substFo_eq_id_of_xNres_eq [Finite ι] {μ : Subst S α α} {Γ : XSystem S α ι}
     (hsupp : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ xNresSet Γ)
     (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2)
     (heq : xNres (xSubstFo μ Γ) = xNres Γ) (τ : S.Srt) (x : α τ) : μ τ x = Term.var x := by
-  by_contra hfix
-  have hlt : xNres (xSubstFo μ Γ) < xNres Γ := by
-    refine Set.ncard_lt_ncard ⟨fun _ hp => ((xNresSet_substFo_subset himg) hp).1, ?_⟩
-      (xNresSet_finite Γ)
-    intro hc
-    exact hfix (((xNresSet_substFo_subset himg) (hc (hsupp ⟨τ, x⟩ hfix))).2)
-  exact absurd heq (by omega)
+  by_cases hfix : μ τ x = Term.var x
+  · exact hfix
+  · exact fix_of_mem_xNresSet_of_xNres_eq himg heq (hsupp ⟨τ, x⟩ hfix)
 
 /-- **A variable of one of the system's terms is one of `Nres(Σ)`** — the two components are read
 over the same values. -/
