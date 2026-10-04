@@ -484,8 +484,11 @@ end Levels
 section Drop
 
 /-- **Whether an item is one the subsumption order lets the subsumed system have more of**: a
-normality condition or a **record**, of either order. The thesis asks `𝒩ρ ⊆ 𝒩'` of the conditions,
-and of the records its display asks `σρ = σ'` while the prose right after it asks only that `σ'` be
+visible equation, a normality condition, or a **record** of either order — in one phrase, the
+components the rules only ever *write*, `Ψ`, `𝒩` and `σ`, as against the ones they read.
+
+The thesis asks `𝒩ρ ⊆ 𝒩'` of the conditions, and of the records its display asks `σρ = σ'`, while
+the prose right after it asks only that `σ'` be
 "`σ` augmentée d'une substitution portant sur des variables n'apparaissant pas dans `var*(Σ)`"
 (procedure.tex:1663–1667). The prose is the reading the endgame needs, and `𝒴` — the family `var*`
 reads `σ` at — is *finitely many variables fixed with the structure* (procedure.tex:66–70), so a
@@ -495,10 +498,12 @@ def XItem.isSlack : XItem S α ι → Bool
   | .norm _ => true
   | .solFo _ _ => true
   | .solSo _ _ => true
+  | .eqn _ _ _ => true
   | _ => false
 
-/-- **The system without those** — the thesis' `Φ; Ψ; 𝒞` and the second-order records, which its
-subsumption order asks to agree *exactly*. -/
+/-- **The system without those** — the parameters, `Φ`, `𝒞` and the equality and disequality
+constraints, which are what the rules read and what the subsumption order asks to agree
+*exactly* (findings 109, 110). -/
 def xDropSlack (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !XItem.isSlack it
 
 @[simp] theorem xDropSlack_nil : xDropSlack ([] : XSystem S α ι) = [] := rfl
@@ -1370,6 +1375,7 @@ theorem xItemOk_slack_congr_pre [Kinds S] [DecidableEq (Sigma α)] {E R : Rules 
   | norm t => exact h
   | solFo x t => exact h
   | solSo X M => exact h
+  | eqn Zs A B => exact h
   | _ => exact absurd hjn (by simp [XItem.isSlack])
 
 /-- **A solution survives dropping the items it does not read** — the normality conditions and the
@@ -2800,8 +2806,8 @@ section Subsume
 /-- **`Σ ≥ Σ'`** (procedure.tex:1652–1660): there is an invertible renaming `ρ` carrying `Φ, Ψ, 𝒞`
 and `σ` onto `Φ', Ψ', 𝒞', σ'` and `𝒩` into `𝒩'`.
 
-Read on the list, "the components agree" is that the two systems agree once their normality
-conditions **and their first-order records** are dropped — and *in order*, which is how this
+Read on the list, "the components agree" is that the two systems agree once their equations,
+normality conditions and records are dropped — and *in order*, which is how this
 encoding says what the thesis says with its separate `ar`: a `pub` item is neither of those, so the
 order of the parameters is part of the agreement and the levels come out equal on both sides
 (`parLevel_subsumes`, `dedLevel_subsumes`). That is the thesis' "renommage **bien formé**", and it

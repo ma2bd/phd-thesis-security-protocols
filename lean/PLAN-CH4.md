@@ -5018,6 +5018,43 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    those items can only sit in the slack. With both kinds of record there, the whole development
    still builds and all five clauses keep their proofs.
 
+110. **`Ψ` is a *set* in the thesis and a stretch of the list here, and the endgame's subsumption is
+   where that bites — so the equations join the slack too, and `≥` ends up comparing exactly what
+   the rules read.** Every rule that records a visible equation writes `Ψ ∪ {N ⋈ M}`
+   (procedure.tex, Table 4.3 and the `Context` rules): set union, so adding an equation the system
+   already has changes nothing. This encoding appends the item unconditionally, which is `⊎` and not
+   `∪`, and the endgame needs the difference twice over.
+
+   * The `Context` block carries its own equation `eqn (binders Ys) (D·rcp) (D'·rcp)`. The thesis'
+     display has `Σ₂' = Φ₂'; Ψρ; 𝒞ρ; 𝒩ρ; σρ` — no new equation — and the reason is the branch it is
+     in: the step's equation is in `Qadd(Σ)`, so if it were **new** then `qadd` would have strictly
+     dropped (procedure.tex:7327–7331). It was therefore already in `Ψρ`, and set union made it
+     invisible. On a list, appending it is visible.
+   * The `Discard` step that removes the added rule leaves `eqn [] N M'` where the rule was, and the
+     thesis dismisses it the same way: "toute équation créée par une étape de `Discard` franchie
+     étant déjà dans `Ψρ`, faute de quoi `qadd` aurait strictement décru" (procedure.tex:7327–7330).
+
+   So on a list the subsumption cannot be built, not because the systems differ but because the
+   thesis' `Ψ` cannot tell a duplicate from a new element. Two repairs: make every rule that writes
+   an equation write it **only if absent** — faithful, since that *is* `∪`, but four rules with all
+   their invariant and measure proofs — or put `eqn` in the subsumption order's slack. The second is
+   in, and it leaves the order in a shape worth stating plainly:
+
+   > `≥` compares exactly what the rules **read** — the parameters, `Φ`, `𝒞` and the equality and
+   > disequality constraints — and carries slack on everything they only **write**: `Ψ`, `𝒩` and
+   > `σ`.
+
+   That is also why the ten per-rule replays keep their proofs: a premise can only read what the
+   order compares, except through the three monotone readings (`var(Σ)`, `intro(Σ)`, `supp(σ)`),
+   where every premise is a freshness premise and the slack points the right way.
+
+   The cost is that `≥` is coarser than the thesis' in `Ψ`, which **strengthens** the stopping
+   condition — and `lem:comp_std` still proves it at the concrete order (`exists_noLoop_xSubsumes`),
+   so the completeness side supplies the stronger condition and nothing downstream weakens. The
+   thesis' argument that the equations were already in `Ψρ` is not lost either: it is still exactly
+   what the sixth component needs (`xQadd_le_context₁`, `xQadd_le_of_run`). It just no longer has to
+   do double duty in the subsumption, where a list cannot express it.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

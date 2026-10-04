@@ -776,14 +776,19 @@ theorem xMainStep_discard_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α 
   · rw [hdec]
     exact XMainStep.discard hded' (xRecipeOpen_congr hA.symm hN) (xPrec_congr hdΓ.symm hprec)
   · simp only [xDropSlack_append,
-      xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.eqn [] N M) = false), hA, hB]
+      xDropSlack_cons_slack (rfl : XItem.isSlack (XItem.eqn [] N M) = true), hA, hB]
   · intro jt hjt hnjt
+    -- the equation the step writes is in both systems
+    by_cases hrec : jt = XItem.eqn [] N M
+    · subst hrec
+      simp only [List.mem_append, List.mem_cons]
+      tauto
     have hΓ : jt ∈ Γ := by
       rw [hdec]
       simp only [List.mem_append, List.mem_cons] at hjt ⊢
       rcases hjt with hc | rfl | hc
       · tauto
-      · exact absurd hnjt (by simp [XItem.isSlack])
+      · exact absurd rfl hrec
       · tauto
     have hΓ' := h.2 jt hΓ hnjt
     rw [heq] at hΓ'
