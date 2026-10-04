@@ -4639,6 +4639,21 @@ theorem here. The `qadd` half needs the transport of `Qadd` along `ρ` (finding 
 **Size.** Three rules × five conclusions, over an induction with a composite record: ~400 lines,
 and no new mathematics beyond the translation above. It is the last substantial piece of §4.5.
 
+**Started: the relation and two of the five conclusions** (`Procedure/NoUnif.lean`). `XNoUnifStep`
+and `XNoUnifStar` carry the record as an index, and `XNoUnifStar.toPreStar` says such a run is a
+run of pre-resolution rules. Conclusion (ii) is `supp_of_noUnifStar` and (v) is
+`xCovered_subset_of_noUnifStar`. Both compose through `xValVars_subset_of_noUnifStep` — the values
+keep every variable they had — and that is the one place `Project` needs its `hunif` read at
+`μ = id`: the rule's value *is* the constraint's, so the constraint's variables survive the step
+dropping it. It is a field of the `project` constructor, since inverting an `XStep` at a given
+output is not practical.
+
+What is left is (i) `σ' = σρ`, (iii) `ρ` a renaming away from `var²(𝒞₁)`, and (iv) the partition
+`𝒞' = 𝒞₀ρ ⊎ 𝒞₁'`. (iii) is the one with content: it is where `Coalesce` and `Imitate` differ —
+`Coalesce` sends a constraint variable to one already there, so it is **not** injective, and the
+clause survives only because that variable is in `var²(𝒞₁)` when `Coalesce` can fire at all (two
+constraints asking for the same value, at least one of them not pre-resolved).
+
 ### 4b. Annotating the constraints with their arity: two checks that say it works
 
 A cheaper variant of "make the arity intrinsic": leave the terms purely first-order and carry the
