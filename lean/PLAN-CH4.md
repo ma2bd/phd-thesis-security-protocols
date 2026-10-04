@@ -5136,17 +5136,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    par-free block moves no `parLevel` and no `dedLevel` — but the §4.3 invariants are a different
    matter. The split has to be **chosen** inside the proof instead.
 
-   Second, choosing it there is not obviously free, and the question is sharper than "is the
-   position arbitrary". The construction splits at the designated constraint `X₀ ▷? x₀`
-   (`ContextStep.lean`, `List.append_of_mem`) and puts the block immediately **before** it, which is
-   natural: the recipe the step builds for `X₀` is `D[M₁,…,Mₙ]`, and the `Mᵢ` answer the block's own
-   `Yⱼ`. What has to be checked is whether anything *requires* that order. `XSatBy` does not: a
-   constraint's prefix condition is `XRecipe pre (rc X)`, which reads the prefix's **parameters**
-   only, so as far as the solution goes a recipe may mention a constraint variable introduced later.
-   `RcOk` does not either. So the condition that keeps the `Yⱼ` ahead of `X₀`, if there is one,
-   lives in §4.3's invariants — `XSigmaOk`, `XRcOff`, `SoAvoids`, `xVnps`, `XTotStratBut` — and that
-   is what to read next. If one of them does require it, the cheap repair is unavailable at the
-   designated constraint and the multiset reading of `≥` comes back into play.
+   Second — and this is the good news — **nothing requires the block to sit before the designated
+   constraint**, so the transfer route is open after all. The construction splits at the designated
+   constraint `X₀ ▷? x₀` (`ContextStep.lean`, `List.append_of_mem`) and puts the block immediately
+   before it, which is natural, the recipe it builds for `X₀` being `D[M₁,…,Mₙ]` with the `Mᵢ`
+   answering the block's own `Yⱼ`. But read the conditions:
+
+   * `XSatBy` does not need it. A constraint's prefix condition is `XRecipe pre (rc X)`, which reads
+     the prefix's **parameters** only, so as far as the solution is concerned a recipe may mention a
+     constraint variable introduced later. `RcOk` is `∀ p ∈ xPars Γ, rc p = p` — not positional at
+     all. `XRcOff` and `SoAvoids` are about the variables an equation binds and the ones the system
+     does not mention, both membership conditions.
+   * Everything else that *is* positional is positional **only through the arities**:
+     `XTotStratEqn` bounds `dedLevel Γ p` by `max (maxpar Γ M) (maxpar Γ N)`, the `xVnps` clause
+     bounds `dedLevel Δ p` by `ar(X₀)`, and the step's own arity bound reads `maxpar` against
+     `dedLevel`.
+
+   And a within-zone move preserves **every** arity, because the two blocks it exchanges — the
+   `Context` block and the stretch of the zone it steps over — are both free of `pub` items: the
+   number of parameters standing before any item is the same on both sides, so `parLevel`,
+   `dedLevel`, `maxpar` and `maxar` all read the same. Together with `xSatBy_move_block` and the
+   fact that the set-valued readings (`xFacts`, `xDed`, `xPars`, `xCovered`, `xIntro`, `xSolved`)
+   are permutation-invariant, that makes the whole conclusion of `exists_context_step` transferable
+   item by item. So the remaining work is the two arity lemmas for the move plus the mechanical
+   transfer — not a redesign.
 
 ## Plan for the rest, and what the encoding should let us cut
 
