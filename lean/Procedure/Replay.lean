@@ -411,9 +411,14 @@ theorem xStep_coalesce_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ Γ'₃ : XSystem S
   refine XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_
   · simp only [xDropSlack_append,
       xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.ded X₁ t) = false),
-      xDropSlack_cons_not_slack
-        (rfl : XItem.isSlack (XItem.solSo X₂ (Term.var X₁)) = false), hA, hC, hD]
+      xDropSlack_cons_slack
+        (rfl : XItem.isSlack (XItem.solSo X₂ (Term.var X₁)) = true), hA, hC, hD]
   · intro jt hjt hnjt
+    -- the record the step writes is in both systems
+    by_cases hrec : jt = XItem.solSo X₂ (Term.var X₁)
+    · subst hrec
+      simp only [List.mem_append, List.mem_cons]
+      tauto
     have hΓ : jt ∈ Γ := by
       rw [hdec, hdecB]
       simp only [List.mem_append, List.mem_cons] at hjt ⊢
@@ -421,7 +426,7 @@ theorem xStep_coalesce_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ Γ'₃ : XSystem S
       · tauto
       · exact absurd hnjt (by simp [XItem.isSlack])
       · tauto
-      · exact absurd hnjt (by simp [XItem.isSlack])
+      · exact absurd rfl hrec
       · tauto
     have hΓ' := h.2 jt hΓ hnjt
     rw [heq] at hΓ'
@@ -456,10 +461,15 @@ theorem xStep_imitate_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
   refine ⟨_, by rw [hdec]; exact XStep.imitate hf hpub Xs ts hfresh hXsnd, ?_⟩
   refine XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_
   · simp only [xDropSlack_append,
-      xDropSlack_cons_not_slack
-        (rfl : XItem.isSlack (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = false),
+      xDropSlack_cons_slack
+        (rfl : XItem.isSlack (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = true),
       hA, hB]
   · intro jt hjt hnjt
+    -- the record the step writes is in both systems
+    by_cases hrec : jt = XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))
+    · subst hrec
+      simp only [List.mem_append, List.mem_cons]
+      tauto
     have hmid : ∀ i, XItem.ded (Xs i) (ts i) ≠ jt := by
       intro i hc
       rw [← hc] at hnjt
@@ -469,7 +479,7 @@ theorem xStep_imitate_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
       rcases hjt with (hc | ⟨i, hc⟩) | rfl | hc
       · exact Or.inl hc
       · exact absurd hc (hmid i)
-      · exact absurd hnjt (by simp [XItem.isSlack])
+      · exact absurd rfl hrec
       · exact Or.inr hc
     have hΓ : jt ∈ Γ := by
       rw [hdec]
@@ -514,16 +524,21 @@ theorem xStep_project_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
   have hdnew : xDropSlack (A ++ XItem.solSo X M :: B)
       = xDropSlack (Γ'₁ ++ XItem.solSo X M :: Γ'₂) := by
     simp only [xDropSlack_append,
-      xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.solSo X M) = false), hA, hB]
+      xDropSlack_cons_slack (rfl : XItem.isSlack (XItem.solSo X M) = true), hA, hB]
   have hnorms : ∀ jt ∈ A ++ XItem.solSo X M :: B, XItem.isSlack jt = true →
       jt ∈ Γ'₁ ++ XItem.solSo X M :: Γ'₂ := by
     intro jt hjt hnjt
+    -- the record the step writes is in both systems
+    by_cases hrec : jt = XItem.solSo X M
+    · subst hrec
+      simp only [List.mem_append, List.mem_cons]
+      tauto
     have hΓ : jt ∈ Γ := by
       rw [hdec]
       simp only [List.mem_append, List.mem_cons] at hjt ⊢
       rcases hjt with hc | rfl | hc
       · tauto
-      · exact absurd hnjt (by simp [XItem.isSlack])
+      · exact absurd rfl hrec
       · tauto
     have hΓ' := h.2 jt hΓ hnjt
     rw [heq] at hΓ'

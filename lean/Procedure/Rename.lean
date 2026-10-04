@@ -484,15 +484,17 @@ end Levels
 section Drop
 
 /-- **Whether an item is one the subsumption order lets the subsumed system have more of**: a
-normality condition or a **first-order record**. The thesis asks `𝒩ρ ⊆ 𝒩'` of the conditions, and
-of the records its display asks `σρ = σ'` while the prose right after it asks only that `σ'` be
+normality condition or a **record**, of either order. The thesis asks `𝒩ρ ⊆ 𝒩'` of the conditions,
+and of the records its display asks `σρ = σ'` while the prose right after it asks only that `σ'` be
 "`σ` augmentée d'une substitution portant sur des variables n'apparaissant pas dans `var*(Σ)`"
-(procedure.tex:1663–1667) — the prose being the reading the endgame needs, and the one `var*` itself
-takes, every first-order record being invisible to it (findings 107 and 109). As a `Bool` so that
-it can filter a list. -/
+(procedure.tex:1663–1667). The prose is the reading the endgame needs, and `𝒴` — the family `var*`
+reads `σ` at — is *finitely many variables fixed with the structure* (procedure.tex:66–70), so a
+record at a variable the problem did not ask for is invisible to `var*` whatever its order
+(findings 107 and 109). As a `Bool` so that it can filter a list. -/
 def XItem.isSlack : XItem S α ι → Bool
   | .norm _ => true
   | .solFo _ _ => true
+  | .solSo _ _ => true
   | _ => false
 
 /-- **The system without those** — the thesis' `Φ; Ψ; 𝒞` and the second-order records, which its
@@ -1367,6 +1369,7 @@ theorem xItemOk_slack_congr_pre [Kinds S] [DecidableEq (Sigma α)] {E R : Rules 
   cases jt with
   | norm t => exact h
   | solFo x t => exact h
+  | solSo X M => exact h
   | _ => exact absurd hjn (by simp [XItem.isSlack])
 
 /-- **A solution survives dropping the items it does not read** — the normality conditions and the
@@ -2806,10 +2809,12 @@ is a theorem here rather than a clause.
 
 The records are in the slack because the thesis' own prose puts them there — `σ'` is `σρ`
 "augmentée d'une substitution portant sur des variables n'apparaissant pas dans `var*(Σ)`"
-(procedure.tex:1663–1667), where the display two lines above asks `σρ = σ'` — and because `var*`,
-whose renaming this side condition is about, already ignores a first-order record. Without the
-slack the endgame's `Context` case could not build the subsumption it closes with, the system it
-reaches carrying the unifier's records at the rule's own fresh variables (findings 107, 109). -/
+(procedure.tex:1663–1667), where the display two lines above asks `σρ = σ'`. Without the slack the
+endgame's `Context` case could not build the subsumption it closes with: the system it reaches
+carries the unifier's first-order records at the rule's own fresh variables, and the second-order
+records the pre-resolution phase writes for the step's fresh `Yⱼ` — which in the thesis are part of
+the **record `ρ`** itself, exactly where `ρ` is not a renaming, and so are nothing a renaming of `Σ`
+could produce (findings 107, 109). -/
 def XSubsumes (Γ Γ' : XSystem S α ι) : Prop :=
   ∃ ρ σ : Ren S α, RenInv ρ σ ∧ xDropSlack (xRen ρ Γ) = xDropSlack Γ' ∧
     ∀ it ∈ xRen ρ Γ, XItem.isSlack it → it ∈ Γ'

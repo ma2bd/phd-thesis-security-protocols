@@ -5002,6 +5002,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    because a record publishes no parameter, introduces no constraint, covers nothing, and is no
    fact.
 
+   **And the slack has to cover the *second-order* records too, for which the thesis' `𝒴` is the
+   reason.** `𝒴` is not a notation for "the records of `σ`": it is a **finite set of second-order
+   variables fixed with the structure**, beside the parameters `w₁,…,w_{k₀}`, with
+   `maxar(𝒴) ≤ k₀` (procedure.tex:66–70, named `{X₁,…,X_m,X*,Y*}` at procedure.tex:666) — the
+   variables the problem asks for, the solution being `θ = λ|𝒴`. So `𝒴σ` reads `σ` at finitely many
+   fixed variables, and a record at any **other** variable is invisible to `var*` whatever its
+   order.
+
+   The endgame needs exactly that. The pre-resolution phase resolves the `Yⱼ` the `Context` step
+   invented — it must, since `𝒞₂ = 𝒞ρ` leaves no room for them — and writes `solSo Yⱼ Mⱼ` for each.
+   In the thesis those are part of the **record `ρ`** itself: `supp(ρ) ⊆ 𝒳²`, `σ₂ = σρ`, and the
+   `Yⱼ` are precisely where `ρ` is *not* a renaming ("`ρ|var(Σ₁)−{Y₁,…,Yₙ}` est un renommage bien
+   formé", procedure.tex:7289). Here `≥` renames `Σ`, and a renaming cannot produce a record, so
+   those items can only sit in the slack. With both kinds of record there, the whole development
+   still builds and all five clauses keep their proofs.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
