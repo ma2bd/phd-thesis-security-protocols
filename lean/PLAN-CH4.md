@@ -5334,6 +5334,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    too, which it does because a parameter is never resolved, so an image that is a parameter at a
    prefix is still one at the end.
 
+   **Where that induction should live, which is a decision worth recording.** Written as a standalone
+   induction over `XNoUnifStar`, it needs all four clauses pulled back to every prefix, and two of
+   the four pullbacks drag in machinery of their own: the arity one needs the record's arity bound
+   along a *run* (`XRecordOk` composed, which the development does not have — only
+   `levStep_of_recordOk` per step), and that in turn needs "the image of a variable of the system is
+   a variable of the system" along a run, which is `XNoUnifOk`'s `img` field and exists nowhere as a
+   bare-run lemma.
+
+   But `XNoUnifOk` is exactly the structure that carries the run-level facts the endgame needs, and
+   it is **built step-wise** by `refl` and the five `step…` lemmas. So the exclusion belongs there,
+   as a further field — the way `dedImg` was added in finding 105 — of the shape
+
+   > `dedTrack : ∀ K, K <+ xDedList Γ → (∀ p ∈ K, p ∉ V) → XDedAfter K Γ →`
+   > `(the arity equality at the end) → ∀ p ∈ K, p ∉ xSolvedSo Δ`
+
+   Discharging it in the five `step…` lemmas puts each of the five cases where its own data already
+   is — `Coalesce`'s `hne` and its two positions, `Project`'s `hleg` and `hX`, `Imitate`'s
+   freshness — and no clause has to be pulled back at all, the structure's own fields being
+   available at each step by construction. That is six small proofs instead of one induction with
+   four pullbacks and two new chains behind them.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
