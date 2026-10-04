@@ -702,6 +702,13 @@ structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α
   items : ∀ it ∈ Γ, XItem.dedVar it = none → XItem.substSo ρ it ∈ Δ
   /-- **(v)**: the constraints ask for no new first-order variable. -/
   cov : xCovered Δ ⊆ xCovered Γ
+  /-- **(iv)**, the half the endgame's comparison with `Σρ` needs: the constraints of `𝒞₀` do not
+  merely stay pre-resolved, they **survive** — each reappears in `Δ` at the image of its variable,
+  asking for the same value. This is the thesis' `𝒞₀ρ ⊆ 𝒞₂` (finding 105), and `Coalesce` is the
+  case with content: the record sends the resolved constraint's variable to one that asks for the
+  very same value. -/
+  dedImg : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+    (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, ρ τ X = Term.var x ∧ XItem.ded x t ∈ Δ
 
 /-- **The base case**: the empty run, where the only hypothesis is that `𝒞₀` is pre-resolved. -/
 theorem XNoUnifOk.refl {V : Set (Sigma α)} {Γ : XSystem S α ι}
@@ -738,6 +745,7 @@ theorem XNoUnifOk.refl {V : Set (Sigma α)} {Γ : XSystem S α ι}
     exact le_refl _
   items := fun it hit _ => by rwa [XItem.substSo_id]
   cov := fun _ hp => hp
+  dedImg := fun _ X _ hit _ => ⟨X, rfl, hit⟩
 
 /-- **The variable a one-point record moves is one the run has already put in `𝒞₁'`, so the
 composite agrees with what it was** on the variables of `Σ` outside `𝒞₁`. This is the step the
@@ -785,7 +793,9 @@ theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X 
       XItem.ded Y' t ∈ Θ → (⟨τ, Y⟩ : Sigma α) ∉ V'' → (⟨τ, Y'⟩ : Sigma α) ∉ V'' → Y = Y')
     (hv'start : ∀ p ∈ V'', p ∈ xVars Γ → p ∈ V)
     (hv'new : ∀ p ∈ V'', p ∉ V' → p ∉ xVars Δ)
-    (hitems : ∀ it ∈ Δ, XItem.dedVar it = none → XItem.substSo (oneSubst X N) it ∈ Θ) :
+    (hitems : ∀ it ∈ Δ, XItem.dedVar it = none → XItem.substSo (oneSubst X N) it ∈ Θ)
+    (hkeep : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      (⟨τ, Y⟩ : Sigma α) ≠ (⟨τ₀, X⟩ : Sigma α) → XItem.ded Y t ∈ Θ) :
     XNoUnifOk V Γ (compSo ρ (oneSubst X N)) Θ V'' where
   supp := supp_of_noUnifStar (hrun.tail hstep)
   ren := fun p hp hpV => by
@@ -818,6 +828,15 @@ theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X 
     refine hitems _ (h.items it hit hid) ?_
     rwa [XItem.dedVar_substSo]
   cov := xCovered_subset_of_noUnifStar (hrun.tail hstep)
+  dedImg := fun τ Y t hit hV => by
+    obtain ⟨x, hx, hmem⟩ := h.dedImg τ Y t hit hV
+    have hY : (⟨τ, Y⟩ : Sigma α) ∈ xVars Γ :=
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ (List.mem_map.mpr ⟨_, hit, rfl⟩)))
+    have hne : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ₀, X⟩ := fun hc =>
+      h.v'img ⟨τ, Y⟩ hY hV x hx (hc ▸ hX)
+    refine ⟨x, ?_, hkeep τ x t hmem hne⟩
+    rw [compSo, hx, Term.subst_var, oneSubst_of_ne X N x hne]
 
 /-- **`Project` and `Imitate` keep the invariant.** Both resolve a constraint asking for an
 application, so the variable they move is one `𝒞₁'` already holds (`mem_of_app`) and `stepOfMem`
@@ -850,7 +869,15 @@ theorem XNoUnifOk.stepProject [Kinds S] [Nonempty ι] (hwf : XSysWF Δ)
   refine h.stepOfMem hwf hrun hstep (h.mem_of_app hf hit)
     (fun τ' Y t hmem hV => h.pre τ' Y t (hded τ' Y t hmem) hV)
     (fun τ' Y Y' t hm hm' hV hV' => h.nodup τ' Y Y' t (hded τ' Y t hm) (hded τ' Y' t hm') hV hV')
-    h.v'start (fun p hp hp' => absurd hp hp') ?_
+    h.v'start (fun p hp hp' => absurd hp hp') ?_ (fun τ' Y s hmem hne => by
+      rw [hdec] at hmem
+      refine List.mem_append_left _ (List.mem_map.mpr ⟨XItem.ded Y s, ?_, rfl⟩)
+      rcases List.mem_append.mp hmem with hc | hc
+      · exact List.mem_append_left _ hc
+      · rcases List.mem_cons.mp hc with heq | hc'
+        · refine absurd ?_ hne
+          simpa [XItem.dedVar] using congrArg XItem.dedVar heq
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc'))
   intro it hitΔ hid
   refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
   rw [hdec] at hitΔ
@@ -905,7 +932,7 @@ theorem XNoUnifOk.stepImitate [Kinds S] [Nonempty ι] (hwf : XSysWF Δ)
     (fun τ' Y t hmem hV => h.pre τ' Y t (hded τ' Y t hmem hV) fun hc => hV (Or.inl hc))
     (fun τ' Y Y' t hm hm' hV hV' => h.nodup τ' Y Y' t (hded τ' Y t hm hV) (hded τ' Y' t hm' hV')
       (fun hc => hV (Or.inl hc)) fun hc => hV' (Or.inl hc))
-    ?_ ?_ ?_
+    ?_ ?_ ?_ ?_
   · rintro p (hp | ⟨i, rfl⟩) hpΓ
     · exact h.v'start p hp hpΓ
     · exact absurd (xVars_subset_of_noUnifStar hrun hpΓ) (hXs i)
@@ -919,6 +946,15 @@ theorem XNoUnifOk.stepImitate [Kinds S] [Nonempty ι] (hwf : XSysWF Δ)
     · exact List.mem_append_left _ (List.mem_append_left _ hc)
     · rcases List.mem_cons.mp hc with rfl | hc'
       · exact absurd hid (by simp [XItem.dedVar])
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+  · intro τ' Y s hmem hne
+    rw [hdec] at hmem
+    refine List.mem_map.mpr ⟨XItem.ded Y s, ?_, rfl⟩
+    rcases List.mem_append.mp hmem with hc | hc
+    · exact List.mem_append_left _ (List.mem_append_left _ hc)
+    · rcases List.mem_cons.mp hc with heq | hc'
+      · refine absurd ?_ hne
+        simpa [XItem.dedVar] using congrArg XItem.dedVar heq
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
 
 /-- **`Coalesce` keeps the invariant when the constraint it resolves is already in `𝒞₁'`** — the
@@ -955,7 +991,21 @@ theorem XNoUnifOk.stepCoalesceMem [Kinds S] (hwf : XSysWF Δ)
   refine h.stepOfMem hwf hrun hstep hX₂
     (fun τ' Y s hmem hV => h.pre τ' Y s (hded τ' Y s hmem) hV)
     (fun τ' Y Y' s hm hm' hV hV' => h.nodup τ' Y Y' s (hded τ' Y s hm) (hded τ' Y' s hm') hV hV')
-    h.v'start (fun p hp hp' => absurd hp hp') ?_
+    h.v'start (fun p hp hp' => absurd hp hp') ?_ (fun τ' Y s hmem hne => by
+      rw [hdec] at hmem
+      refine List.mem_map.mpr ⟨XItem.ded Y s, ?_, rfl⟩
+      rcases List.mem_append.mp hmem with hc | hc
+      · exact List.mem_append_left _ hc
+      · rcases List.mem_cons.mp hc with heq | hc'
+        · rw [heq]
+          exact List.mem_append_right _ (List.mem_cons_self ..)
+        · rcases List.mem_append.mp hc' with hd | hd
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hd))
+          · rcases List.mem_cons.mp hd with heq' | hd'
+            · refine absurd ?_ hne
+              simpa [XItem.dedVar] using congrArg XItem.dedVar heq'
+            · exact List.mem_append_right _ (List.mem_cons_of_mem _
+                (List.mem_append_right _ (List.mem_cons_of_mem _ hd'))))
   intro it hitΔ hid
   refine List.mem_map.mpr ⟨it, ?_, rfl⟩
   rw [hdec] at hitΔ
@@ -1023,7 +1073,7 @@ theorem XNoUnifOk.stepCoalesceNew [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
     rw [heq]
     exact h.pre τ X₂ t hit₂ hX₂
   refine ⟨supp_of_noUnifStar (hrun.tail hstep), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    xCovered_subset_of_noUnifStar (hrun.tail hstep)⟩
+    xCovered_subset_of_noUnifStar (hrun.tail hstep), ?_⟩
   · -- the composite is still a variable map
     intro p hp hpV
     obtain ⟨y, hy⟩ := h.ren p hp hpV
@@ -1169,6 +1219,33 @@ theorem XNoUnifOk.stepCoalesceNew [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
             exact absurd h2 (by simp [XItem.dedVar])
           · exact List.mem_append_right _ (List.mem_cons_of_mem _
               (List.mem_append_right _ (List.mem_cons_of_mem _ hd')))
+  · -- and the constraints of `𝒞₀` survive: the one the rule resolves is replaced by one asking
+    -- for the very same value
+    intro τ' Y s hit hV
+    obtain ⟨x, hx, hmem⟩ := h.dedImg τ' Y s hit hV
+    by_cases hc : (⟨τ', x⟩ : Sigma α) = ⟨τ, X₂⟩
+    · injection hc with e₁ e₂
+      subst e₁
+      obtain rfl := eq_of_heq e₂
+      have hst : s = t := eq_of_ded_mem hwf hmem hit₂
+      subst hst
+      refine ⟨X₁, ?_, List.mem_map.mpr ⟨XItem.ded X₁ s,
+        List.mem_append_right _ (List.mem_cons_self ..), rfl⟩⟩
+      rw [compSo, hx, Term.subst_var, oneSubst_self]
+    · refine ⟨x, ?_, List.mem_map.mpr ⟨XItem.ded x s, ?_, rfl⟩⟩
+      · rw [compSo, hx, Term.subst_var, oneSubst_of_ne X₂ (Term.var X₁) x hc]
+      · rcases List.mem_append.mp hmem with hd | hd
+        · exact List.mem_append_left _ hd
+        · rcases List.mem_cons.mp hd with heq | hd'
+          · rw [heq]
+            exact List.mem_append_right _ (List.mem_cons_self ..)
+          · rcases List.mem_append.mp hd' with he | he
+            · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ he))
+            · rcases List.mem_cons.mp he with heq' | he'
+              · refine absurd ?_ hc
+                simpa [XItem.dedVar] using congrArg XItem.dedVar heq'
+              · exact List.mem_append_right _ (List.mem_cons_of_mem _
+                  (List.mem_append_right _ (List.mem_cons_of_mem _ he')))
 
 /-- **`lem:preres_nounif`** (procedure.tex:6741–6763): a run of pre-resolution rules that applies
 **no unifier** applies a single second-order record, and that record is a renaming away from the

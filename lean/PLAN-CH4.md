@@ -4594,6 +4594,58 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    replaced by a different argument, not by an equality. Flagged as the one place in the endgame
    where the proof as written does not close.
 
+105. **The fourth premise needs a clause `lem:preres_nounif` does not yet have, and it is the
+   thesis' own fourth bullet.** With the counting in hand (finding 104(2)), what is missing to turn
+   `var¹(𝒞₂) = var¹(𝒞)` into `𝒞₂ = 𝒞ρ` is the *other* half of the thesis' fourth conclusion:
+   "`𝒞₂ = 𝒞'₀ ⊎ 𝒞'₁` où `𝒞'₀ = 𝒞ρ`" (procedure.tex:7301–7306). The encoding reads that conclusion
+   only through `XNoUnifOk`'s `pre` and `nodup` fields — the constraints of `Δ` outside `V'` are
+   pre-resolved and distinct — and **not** through the identification of those constraints as the
+   record's images of `Γ`'s own.
+
+   **Nothing in the current fields supplies it.** `img` says the image of a variable of `Γ` is a
+   variable of `Δ`; it does not say the *constraint* survives with its value. And the surviving
+   constraints cannot be read off the run after the fact: `Coalesce` resolves the **later** of two
+   constraints that ask for the same value, and `Imitate` inserts its fresh constraints at the
+   position of the one it resolves, so a fresh constraint can perfectly well precede an old one and
+   make the old one the resolved side.
+
+   **The clause is true and the proof is the one already written.** A constraint of `Γ` that is
+   pre-resolved asks for a variable, so neither `Project` nor `Imitate` can act on it; only
+   `Coalesce` can, and then the record sends its variable to the surviving constraint's variable,
+   which carries the **same value** — exactly the shape the clause needs. So the recommendation is
+   to add a field to `XNoUnifOk`,
+
+   ```
+   dedImg : ∀ τ (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ → (⟨τ, X⟩ : Sigma α) ∉ V →
+     ∃ x : α τ, ρ τ X = Term.var x ∧ XItem.ded x t ∈ Δ
+   ```
+
+   and discharge it in the four step cases, which is where the per-rule work already sits
+   (`stepOfMem`, `stepProject`, `stepImitate`, `stepCoalesceMem`, `stepCoalesceNew`) — rather than
+   to prove a separate run-level lemma, which would have to re-carry the same `V`-tracking.
+
+   **Done.** The field is in and `exists_noUnifOk` carries it, so `lem:preres_nounif` now has the
+   thesis' fourth conclusion in full. What each case needed was "the step keeps every constraint
+   but the one it resolves", which is `stepOfMem`'s new `hkeep` argument and three lines of list
+   surgery per rule; `Coalesce`'s second case is the one with content, where the resolved
+   constraint's variable goes to the surviving constraint's and `eq_of_ded_mem` identifies the two
+   values.
+
+   **What is left of the fourth premise** is the counting chain itself, and reading the thesis
+   against the encoding sharpens where each end sits. The comparison is not between `𝒞₂` and `Σ₁`'s
+   constraints but between `𝒞₂` and `𝒞₀ρ` — the images of the constraints *outside* `V` — because
+   `Σ₁`'s own new constraints `Yⱼ ▷? yⱼμ` are exactly the ones `V` names and are not pre-resolved.
+   So the chain is
+
+   `card(𝒞₂) = card(var¹(𝒞₂)) ≤ card(𝒞₀) = card(𝒞₀ρ) ≤ card(𝒞₂)`,
+
+   whose first step is `ncard_xDed_eq_xCovered` at `Σ₂` (pre-resolved as the *first* pre-resolved
+   system after `Σ₁`, so with `V' = ∅` where the lemma only promises `V'`-relative clauses), whose
+   second is the thesis' use of stratification — `var(t) ⊆ var¹(𝒞)` for a rule of `Φ`, which is
+   what puts `var(yⱼμ)` back inside `var¹(𝒞₀)` — whose third is `dedImg` with `inj`, and whose
+   fourth is the inclusion `𝒞₀ρ ⊆ 𝒞₂`. Then `Set.eq_of_subset_of_ncard_le` turns it into
+   `𝒞₂ = 𝒞₀ρ`, the thesis' `𝒞'₁ = ∅`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
