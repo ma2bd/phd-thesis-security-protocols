@@ -24,6 +24,25 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+/-- **A system splits before its first parameter**: the prefix publishes nothing and what is left
+either is empty or opens with a `pub` item. -/
+theorem exists_par_split (Γ : XSystem S α ι) :
+    ∃ C D : XSystem S α ι, Γ = C ++ D ∧ (∀ it ∈ C, XItem.par it = none) ∧
+      ∀ it : XItem S α ι, ∀ rest : XSystem S α ι, D = it :: rest → XItem.par it ≠ none := by
+  induction Γ with
+  | nil => exact ⟨[], [], rfl, by simp, by simp⟩
+  | cons it rest ih =>
+    by_cases hp : XItem.par it = none
+    · obtain ⟨C, D, hCD, hC, hD⟩ := ih
+      refine ⟨it :: C, D, by rw [List.cons_append, hCD], fun jt hjt => ?_, hD⟩
+      rcases List.mem_cons.mp hjt with rfl | h
+      · exact hp
+      · exact hC jt h
+    · refine ⟨[], it :: rest, rfl, by simp, fun jt rest' hjt => ?_⟩
+      rw [List.cons.injEq] at hjt
+      rw [← hjt.1]
+      exact hp
+
 /-! ## The invariant -/
 
 section Def
@@ -974,6 +993,71 @@ theorem subset_xCovered_of_xRuleOk {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF
   rcases List.mem_append.mp hit with hit₁ | hit₂
   · exact Set.mem_biUnion hit₁ hxit
   · exact (not_mem_xDed_of_mem_xDed hwf hp₁ (List.mem_map.mpr ⟨it, hit₂, hd⟩)).elim
+
+/-! ### The end of an arity zone
+
+Finding 111: a block of constraints inserted inside a zone has to go **after** every constraint
+of that zone the system already has, or `Coalesce` — which keeps the constraint that comes first —
+can prefer one of the block's and leave the system's own constraint resolved to it, at another
+position. The position always exists, which is what this says; moving a given step to it is the
+other half, and needs the solution to survive a par-free block's being moved — true, because a
+prefix is read only through its parameters, and not proved yet. -/
+
+/-- **The end of an arity zone.** Any split of a well-formed system can be pushed to the right
+until every constraint after it has a **strictly greater** arity, and without crossing a parameter,
+so a block of constraints inserted there keeps the arity it would have had. This is the position
+finding 111 asks the `Context` rules to insert their block at: every constraint of the block's own
+arity then stands **before** it, and `Coalesce` — which keeps the constraint that comes first —
+prefers the system's own. -/
+theorem exists_zone_end {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) :
+    ∃ A B : XSystem S α ι, Γ₁ ++ Γ₂ = A ++ B ∧ (∃ C, A = Γ₁ ++ C) ∧ nPars A = nPars Γ₁ ∧
+      ∀ p ∈ xDed B, nPars A < dedLevel (A ++ B) p := by
+  obtain ⟨C, D, hCD, hC, hD⟩ := exists_par_split Γ₂
+  subst hCD
+  refine ⟨Γ₁ ++ C, D, by rw [List.append_assoc], ⟨C, rfl⟩, ?_, fun p hp => ?_⟩
+  · rw [nPars_append, nPars_eq_zero_of_par_none hC]
+    omega
+  cases D with
+  | nil => exact absurd hp (by simp [xDed])
+  | cons jt rest =>
+    have hjt : XItem.par jt ≠ none := hD jt rest rfl
+    have hdv : XItem.dedVar jt = none := by
+      cases jt <;> simp_all [XItem.par, XItem.dedVar]
+    have hprest : p ∈ xDed rest := by
+      obtain ⟨kt, hkt, hkp⟩ := List.mem_map.mp hp
+      rcases List.mem_cons.mp hkt with rfl | hk
+      · exact absurd hkp (by rw [hdv]; simp)
+      · exact List.mem_map.mpr ⟨kt, hk, hkp⟩
+    -- the parameter `jt` stands between the split and the constraint
+    have hnotA : p ∉ xDed (Γ₁ ++ C ++ [jt]) := by
+      obtain ⟨kt, hkt, hkp⟩ := List.mem_map.mp hprest
+      obtain ⟨A', B', hrest⟩ := List.append_of_mem hkt
+      subst hrest
+      have hwf' : XSysWF ((Γ₁ ++ C ++ jt :: A') ++ kt :: B') := by
+        have he : (Γ₁ ++ C ++ jt :: A') ++ kt :: B'
+            = Γ₁ ++ (C ++ jt :: (A' ++ kt :: B')) := by simp
+        rw [he]
+        exact hwf
+      have h1 := (not_mem_xDed_of_dedVar hwf' hkp).1
+      intro hc
+      obtain ⟨lt, hlt, hlp⟩ := List.mem_map.mp hc
+      refine h1 (List.mem_map.mpr ⟨lt, ?_, hlp⟩)
+      rcases List.mem_append.mp hlt with h | h
+      · exact List.mem_append_left _ h
+      · rw [List.mem_singleton] at h
+        exact List.mem_append_right _ (by rw [h]; exact List.mem_cons_self ..)
+    have hle := nPars_le_dedLevel_of_not_mem (Γ₁ ++ C ++ [jt]) rest p hnotA (by
+      rw [xDed_append]
+      exact Or.inr hprest)
+    have hnp : nPars (Γ₁ ++ C ++ [jt]) = nPars (Γ₁ ++ C) + 1 := by
+      rw [nPars_append]
+      have h1 : nPars [jt] = 1 := by
+        cases jt <;> simp_all [nPars, XItem.par]
+      rw [h1]
+    rw [hnp] at hle
+    have heq : (Γ₁ ++ C ++ [jt]) ++ rest = Γ₁ ++ C ++ (jt :: rest) := by simp
+    rw [heq] at hle
+    omega
 
 end Arities
 
