@@ -727,4 +727,385 @@ theorem exists_mgu {eqs : List (Rule S α)} (h : ∃ θ : Subst S α α, Unifies
 
 end Existence
 
+/-! ## §2.2's orientation convention, and what it gives at a simultaneous problem
+
+`exists_mgu` fixes no orientation, and §2.2 does: "l'algorithme substitue en priorité les variables
+de son second argument", stated per equation (procedure.tex:1069–1073). §4.5 spends that convention
+at a *simultaneous* problem, where its support form is false (finding 106) and its **image** form is
+what the measure argument needs. This section proves the image form.
+-/
+
+section Orient
+
+variable [DecidableEq (Sigma α)] {L : Finset (Sigma α)}
+
+/-- **The shape §2.2's orientation convention needs**, read positionally: at every position where
+the *left* side of an equation has a variable, the right side is a variable too or a term over `L`.
+
+This is what makes the algorithm's variable step always substitute an `L`-term: the step eliminates
+a variable against the equation's other side, and the only way it would put a non-`L` variable
+anywhere is to meet a variable on the left and something more instantiated over fresh variables on
+the right. The thesis' hypothesis — the left side is an *instance* of the right — implies it
+(`orientOk_of_subst_eq`), and unlike that hypothesis it survives the algorithm's own
+substitutions. -/
+inductive OrientOk (L : Finset (Sigma α)) : ∀ {τ : S.Srt}, Term S α τ → Term S α τ → Prop
+  /-- The right side is a term over `L`: then so is every subterm of it. -/
+  | ofR {τ : S.Srt} {a b : Term S α τ} (h : ↑b.varFinset ⊆ (L : Set (Sigma α))) : OrientOk L a b
+  /-- The right side is a variable: the step eliminates *it*, against the left side. -/
+  | varR {τ : S.Srt} {a : Term S α τ} {z : α τ} : OrientOk L a (Term.var z)
+  /-- Two applications of the same symbol: the step decomposes. -/
+  | app {τ : S.Srt} {f : S.Op} {hf hf' : S.resSort f = τ}
+      {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+      (h : ∀ i, OrientOk L (ts i) (us i)) :
+      OrientOk L (Term.app f hf ts) (Term.app f hf' us)
+  /-- Two applications of different symbols: the problem has no unifier at all. -/
+  | clash {τ : S.Srt} {f g : S.Op} (hne : f ≠ g) {hf : S.resSort f = τ} {hg : S.resSort g = τ}
+      {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+      {us : (i : Fin (S.arity g)) → Term S α (S.argSort g i)} :
+      OrientOk L (Term.app f hf ts) (Term.app g hg us)
+
+/-- **The thesis' hypothesis implies it**: if the left side is an instance of the right, then at a
+position where the left has a variable the right cannot be an application. -/
+theorem orientOk_of_subst_eq {θ : Subst S α α} :
+    ∀ {τ : S.Srt} {a b : Term S α τ}, b.subst θ = a → OrientOk L a b
+  | _, _, .var _, _ => .varR
+  | _, a, .app g hg us, h => by
+    subst h
+    rw [Term.subst_app]
+    exact .app fun i => orientOk_of_subst_eq rfl
+
+/-- **At a variable on the left**, the right side is a variable or a term over `L`. -/
+theorem OrientOk.at_var {τ : S.Srt} {x : α τ} {b : Term S α τ} (h : OrientOk L (Term.var x) b) :
+    ↑b.varFinset ⊆ (L : Set (Sigma α)) ∨ ∃ z : α τ, b = Term.var z := by
+  cases h with
+  | ofR hb => exact Or.inl hb
+  | varR => exact Or.inr ⟨_, rfl⟩
+
+/-- **And it decomposes.** -/
+theorem OrientOk.at_app {τ : S.Srt} {f : S.Op} {hf hf' : S.resSort f = τ}
+    {ts us : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (h : OrientOk L (Term.app f hf ts) (Term.app f hf' us)) (i : Fin (S.arity f)) :
+    OrientOk L (ts i) (us i) := by
+  cases h with
+  | ofR hb =>
+    refine .ofR fun p hp => hb ?_
+    rw [Term.varFinset_app, Finset.coe_biUnion]
+    exact Set.mem_biUnion (Finset.mem_coe.mpr (Finset.mem_univ i)) hp
+  | app h => exact h i
+  | clash hne => exact absurd rfl hne
+
+/-- **A substitution whose non-trivial images are terms over `L` keeps a term over `L` there.** -/
+theorem varFinset_subst_subset {ν : Subst S α α}
+    (hν : ∀ p : Sigma α, ν p.1 p.2 = Term.var p.2 ∨
+      ↑(ν p.1 p.2).varFinset ⊆ (L : Set (Sigma α)))
+    {τ : S.Srt} (c : Term S α τ) (hc : ↑c.varFinset ⊆ (L : Set (Sigma α))) :
+    ↑(c.subst ν).varFinset ⊆ (L : Set (Sigma α)) := by
+  intro p hp
+  rw [Finset.mem_coe, Term.varFinset_subst, Finset.mem_biUnion] at hp
+  obtain ⟨r, hr, hp⟩ := hp
+  rcases hν r with h1 | h1
+  · rw [h1, Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact hc (Finset.mem_coe.mpr hr)
+  · exact h1 (Finset.mem_coe.mpr hp)
+
+/-- **And it survives a substitution whose non-trivial images are terms over `L`** — which is every
+substitution the algorithm applies. -/
+theorem OrientOk.subst {ν : Subst S α α}
+    (hν : ∀ p : Sigma α, ν p.1 p.2 = Term.var p.2 ∨
+      ↑(ν p.1 p.2).varFinset ⊆ (L : Set (Sigma α))) :
+    ∀ {τ : S.Srt} {a b : Term S α τ}, OrientOk L a b →
+      OrientOk L (a.subst ν) (b.subst ν) := by
+  have hcl : ∀ {τ : S.Srt} (c : Term S α τ), ↑c.varFinset ⊆ (L : Set (Sigma α)) →
+      ↑(c.subst ν).varFinset ⊆ (L : Set (Sigma α)) := fun c hc =>
+    varFinset_subst_subset hν c hc
+  intro τ a b h
+  induction h with
+  | ofR hb => exact .ofR (hcl _ hb)
+  | @varR τ a z =>
+    rcases hν ⟨τ, z⟩ with h1 | h1
+    · rw [Term.subst_var]
+      dsimp only at h1
+      rw [h1]
+      exact .varR
+    · exact .ofR (by rw [Term.subst_var]; exact h1)
+  | app _ ih => exact .app fun i => ih i
+  | clash hne => exact .clash hne
+
+/-- **A one-point substitution by an `L`-term moves nothing out of `L`.** -/
+theorem substVar_imgIn {τ₀ : S.Srt} {x : α τ₀} {u : Term S α τ₀}
+    (hu : ↑u.varFinset ⊆ (L : Set (Sigma α))) (p : Sigma α) :
+    Term.substVar x u p.1 p.2 = Term.var p.2 ∨
+      ↑(Term.substVar x u p.1 p.2).varFinset ⊆ (L : Set (Sigma α)) := by
+  by_cases hp : (⟨p.1, p.2⟩ : Sigma α) = ⟨τ₀, x⟩
+  · obtain ⟨rfl, h2⟩ := Sigma.mk.injEq .. ▸ hp
+    obtain rfl : p.2 = x := eq_of_heq h2
+    exact Or.inr (by rw [Term.substVar_self]; exact hu)
+  · exact Or.inl (Term.substVar_of_ne x u p.2 hp)
+
+/-- **So the two invariants survive an elimination**: the left sides stay terms over `L` and the
+orientation is kept. -/
+theorem lhs_and_orientOk_substEqn {τ₀ : S.Srt} {x : α τ₀} {u : Term S α τ₀}
+    (hu : ↑u.varFinset ⊆ (L : Set (Sigma α))) {rest : List (Rule S α)}
+    (hL : ∀ e ∈ rest, ↑e.lhs.varFinset ⊆ (L : Set (Sigma α)))
+    (hor : ∀ e ∈ rest, OrientOk L e.lhs e.rhs) :
+    (∀ e ∈ rest.map (substEqn (Term.substVar x u)),
+        ↑e.lhs.varFinset ⊆ (L : Set (Sigma α))) ∧
+      ∀ e ∈ rest.map (substEqn (Term.substVar x u)), OrientOk L e.lhs e.rhs := by
+  constructor
+  · intro e he
+    obtain ⟨e₀, he₀, rfl⟩ := List.mem_map.mp he
+    exact varFinset_subst_subset (substVar_imgIn (L := L) hu) e₀.lhs (hL e₀ he₀)
+  · intro e he
+    obtain ⟨e₀, he₀, rfl⟩ := List.mem_map.mp he
+    exact (hor e₀ he₀).subst (substVar_imgIn (L := L) hu)
+
+/-- **The algorithm with §2.2's orientation, as the induction that bounds the images.** The shape
+of the recursion is `exists_mgu_aux`'s — the number of variables, then the size — and the one
+difference is the variable case: where the unoriented algorithm eliminates whichever side is a
+variable, this one eliminates the **right** side's whenever both are, which is §2.2's "substitue en
+priorité les variables de son second argument" (procedure.tex:1069–1073). Everything the algorithm
+substitutes is then a term over `L`, and so is every image of the unifier it returns. -/
+theorem exists_mgu_oriented_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).card ≤ n →
+    (∃ θ : Subst S α α, UnifiesAll θ eqs) →
+    (∀ e ∈ eqs, ↑e.lhs.varFinset ⊆ (L : Set (Sigma α))) →
+    (∀ e ∈ eqs, OrientOk L e.lhs e.rhs) →
+    ∃ σ : Subst S α α, Mgu σ eqs ∧
+      ∀ p q : Sigma α, q ∈ (σ p.1 p.2).varFinset → q = p ∨ q ∈ L := by
+  intro n
+  induction n with
+  | zero =>
+    intro eqs hcard hu _ _
+    obtain ⟨θ, hθ⟩ := hu
+    have hempty : eqnVars eqs = ∅ := Finset.card_eq_zero.mp (Nat.le_zero.mp hcard)
+    refine ⟨Term.idSubst, mgu_id fun e he => ?_, fun p q hq => Or.inl (by simpa using hq)⟩
+    obtain ⟨hl, hr⟩ := varFinset_subset_eqnVars he
+    have hl' : e.lhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hl)
+    have hr' : e.rhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hr)
+    have h3 : e.lhs.subst θ = e.rhs.subst θ := hθ e he
+    rw [Term.subst_eq_self_of_eq_var_empty hl' θ,
+      Term.subst_eq_self_of_eq_var_empty hr' θ] at h3
+    exact h3
+  | succ n ihn =>
+    have inner : ∀ (m : Nat) (eqs : List (Rule S α)), (eqnVars eqs).card ≤ n + 1 →
+        eqnSize eqs ≤ m → (∃ θ : Subst S α α, UnifiesAll θ eqs) →
+        (∀ e ∈ eqs, ↑e.lhs.varFinset ⊆ (L : Set (Sigma α))) →
+        (∀ e ∈ eqs, OrientOk L e.lhs e.rhs) →
+        ∃ σ : Subst S α α, Mgu σ eqs ∧
+          ∀ p q : Sigma α, q ∈ (σ p.1 p.2).varFinset → q = p ∨ q ∈ L := by
+      intro m
+      induction m with
+      | zero =>
+        intro eqs _ hsize _ _ _
+        cases eqs with
+        | nil =>
+          exact ⟨Term.idSubst, mgu_id (by simp), fun p q hq => Or.inl (by simpa using hq)⟩
+        | cons e rest =>
+          rw [eqnSize_cons] at hsize
+          have h1 := Term.size_pos e.lhs
+          have h2 := Term.size_pos e.rhs
+          omega
+      | succ m ihm =>
+        intro eqs hcard hsize hu hL hor
+        cases eqs with
+        | nil =>
+          exact ⟨Term.idSubst, mgu_id (by simp), fun p q hq => Or.inl (by simpa using hq)⟩
+        | cons e rest =>
+          obtain ⟨θ, hθ⟩ := hu
+          obtain ⟨υ, t, u⟩ := e
+          have hLe : ↑t.varFinset ⊆ (L : Set (Sigma α)) := hL _ (List.mem_cons_self ..)
+          have hore : OrientOk L t u := hor _ (List.mem_cons_self ..)
+          have hLR : ∀ e ∈ rest, ↑e.lhs.varFinset ⊆ (L : Set (Sigma α)) :=
+            fun e he => hL e (List.mem_cons_of_mem _ he)
+          have horR : ∀ e ∈ rest, OrientOk L e.lhs e.rhs :=
+            fun e he => hor e (List.mem_cons_of_mem _ he)
+          have hcardR : (eqnVars rest).card ≤ n + 1 :=
+            le_trans (Finset.card_le_card (by
+              rw [eqnVars_cons]
+              exact Finset.subset_union_right)) hcard
+          have hsizeR : eqnSize rest ≤ m := by
+            rw [eqnSize_cons] at hsize
+            have h1 := Term.size_pos (Rule.lhs (⟨υ, t, u⟩ : Rule S α))
+            have h2 := Term.size_pos (Rule.rhs (⟨υ, t, u⟩ : Rule S α))
+            omega
+          by_cases htu : t = u
+          · subst htu
+            obtain ⟨σ, hm, himg⟩ := ihm rest hcardR hsizeR
+              ⟨θ, fun e he => hθ e (List.mem_cons_of_mem _ he)⟩ hLR horR
+            exact ⟨σ, hm.congr fun θ' => (unifiesAll_drop_head θ').symm, himg⟩
+          · cases t with
+            | var x =>
+              rcases hore.at_var with hu' | ⟨z, rfl⟩
+              · -- the right side is a term over `L`: eliminate `x` against it
+                by_cases hx : (⟨υ, x⟩ : Sigma α) ∈ u.varFinset
+                · exact absurd (hθ _ (List.mem_cons_self ..))
+                    (not_unifies_var_of_mem hx (fun hc => htu hc.symm) θ)
+                · have hθx : θ υ x = u.subst θ := hθ _ (List.mem_cons_self ..)
+                  have hρθ : (Term.substVar x u).comp θ = θ := by
+                    funext υ' y'
+                    by_cases hy : (⟨υ', y'⟩ : Sigma α) = ⟨υ, x⟩
+                    · simp only [Sigma.mk.injEq] at hy
+                      obtain ⟨rfl, h2⟩ := hy
+                      cases eq_of_heq h2
+                      rw [Subst.comp, Term.substVar_self, ← hθx]
+                    · rw [Subst.comp, Term.substVar_of_ne _ _ _ hy, Term.subst_var]
+                  obtain ⟨hL', hor'⟩ := lhs_and_orientOk_substEqn (L := L) hu' hLR horR
+                  obtain ⟨σ, hm, himg⟩ := ihn (rest.map (substEqn (Term.substVar x u)))
+                    (Nat.lt_succ_iff.mp (lt_of_lt_of_le (card_eqnVars_lt_of_elim hx rest) hcard))
+                    ⟨θ, by
+                      rw [unifiesAll_map_substEqn, hρθ]
+                      exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩ hL' hor'
+                  refine ⟨_, Mgu.elim hx hm, fun p q hq => ?_⟩
+                  rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
+                  obtain ⟨r, hr, hq⟩ := hq
+                  rcases himg r q hq with rfl | hmem
+                  · rcases Term.varFinset_substVar x u p.2 hr with hru | hrp
+                    · exact Or.inr (hu' (Finset.mem_coe.mpr hru))
+                    · exact Or.inl hrp
+                  · exact Or.inr hmem
+              · -- both sides are variables: eliminate the **right** one, which is the orientation
+                have hzx : (⟨υ, z⟩ : Sigma α) ∉ (Term.var x : Term S α υ).varFinset := by
+                  rw [Term.varFinset_var, Finset.mem_singleton]
+                  intro hc
+                  obtain ⟨-, h2⟩ := Sigma.mk.injEq .. ▸ hc
+                  exact htu (congrArg Term.var (eq_of_heq h2).symm)
+                have hθz : θ υ z = (Term.var x : Term S α υ).subst θ :=
+                  (hθ _ (List.mem_cons_self ..)).symm
+                have hρθ : (Term.substVar z (Term.var x : Term S α υ)).comp θ = θ := by
+                  funext υ' y'
+                  by_cases hy : (⟨υ', y'⟩ : Sigma α) = ⟨υ, z⟩
+                  · simp only [Sigma.mk.injEq] at hy
+                    obtain ⟨rfl, h2⟩ := hy
+                    cases eq_of_heq h2
+                    rw [Subst.comp, Term.substVar_self, ← hθz]
+                  · rw [Subst.comp, Term.substVar_of_ne _ _ _ hy, Term.subst_var]
+                have hsame : eqnVars ((⟨υ, Term.var x, Term.var z⟩ : Rule S α) :: rest)
+                    = eqnVars ((⟨υ, Term.var z, Term.var x⟩ : Rule S α) :: rest) := by
+                  rw [eqnVars_cons, eqnVars_cons]
+                  change (Term.var x).varFinset ∪ (Term.var z).varFinset ∪ _
+                    = (Term.var z).varFinset ∪ (Term.var x).varFinset ∪ _
+                  rw [Finset.union_comm (Term.var x).varFinset]
+                have hcard' : (eqnVars (rest.map
+                    (substEqn (Term.substVar z (Term.var x : Term S α υ))))).card ≤ n := by
+                  have hlt := card_eqnVars_lt_of_elim hzx rest
+                  rw [← hsame] at hlt
+                  omega
+                obtain ⟨hL', hor'⟩ := lhs_and_orientOk_substEqn (L := L)
+                  (u := (Term.var x : Term S α υ)) hLe hLR horR
+                obtain ⟨σ, hm, himg⟩ :=
+                  ihn (rest.map (substEqn (Term.substVar z (Term.var x : Term S α υ)))) hcard'
+                  ⟨θ, by
+                    rw [unifiesAll_map_substEqn, hρθ]
+                    exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩ hL' hor'
+                refine ⟨_, Mgu.elim' hzx hm, fun p q hq => ?_⟩
+                rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
+                obtain ⟨r, hr, hq⟩ := hq
+                rcases himg r q hq with rfl | hmem
+                · rcases Term.varFinset_substVar z (Term.var x : Term S α υ) p.2 hr with hru | hrp
+                  · exact Or.inr (hLe (Finset.mem_coe.mpr hru))
+                  · exact Or.inl hrp
+                · exact Or.inr hmem
+            | app f hf ts =>
+              cases u with
+              | var y =>
+                by_cases hy : (⟨υ, y⟩ : Sigma α) ∈ (Term.app f hf ts).varFinset
+                · exact absurd ((hθ _ (List.mem_cons_self ..)).symm)
+                    (not_unifies_var_of_mem hy (fun hc => htu hc) θ)
+                · have hθy : θ υ y = (Term.app f hf ts).subst θ :=
+                    (hθ _ (List.mem_cons_self ..)).symm
+                  have hρθ : (Term.substVar y (Term.app f hf ts)).comp θ = θ := by
+                    funext υ' y'
+                    by_cases hy' : (⟨υ', y'⟩ : Sigma α) = ⟨υ, y⟩
+                    · simp only [Sigma.mk.injEq] at hy'
+                      obtain ⟨rfl, h2⟩ := hy'
+                      cases eq_of_heq h2
+                      rw [Subst.comp, Term.substVar_self, ← hθy]
+                    · rw [Subst.comp, Term.substVar_of_ne _ _ _ hy', Term.subst_var]
+                  have hsame : eqnVars ((⟨υ, Term.var y, Term.app f hf ts⟩ : Rule S α) :: rest)
+                      = eqnVars ((⟨υ, Term.app f hf ts, Term.var y⟩ : Rule S α) :: rest) := by
+                    rw [eqnVars_cons, eqnVars_cons]
+                    change (Term.var y).varFinset ∪ (Term.app f hf ts).varFinset ∪ _
+                      = (Term.app f hf ts).varFinset ∪ (Term.var y).varFinset ∪ _
+                    rw [Finset.union_comm (Term.var y).varFinset]
+                  have hcard' : (eqnVars (rest.map
+                      (substEqn (Term.substVar y (Term.app f hf ts))))).card ≤ n := by
+                    have hlt := card_eqnVars_lt_of_elim hy rest
+                    rw [hsame] at hlt
+                    omega
+                  obtain ⟨hL', hor'⟩ := lhs_and_orientOk_substEqn (L := L) hLe hLR horR
+                  obtain ⟨σ, hm, himg⟩ :=
+                    ihn (rest.map (substEqn (Term.substVar y (Term.app f hf ts)))) hcard'
+                    ⟨θ, by
+                      rw [unifiesAll_map_substEqn, hρθ]
+                      exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩ hL' hor'
+                  refine ⟨_, Mgu.elim' hy hm, fun p q hq => ?_⟩
+                  rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
+                  obtain ⟨r, hr, hq⟩ := hq
+                  rcases himg r q hq with rfl | hmem
+                  · rcases Term.varFinset_substVar y (Term.app f hf ts) p.2 hr with hru | hrp
+                    · exact Or.inr (hLe (Finset.mem_coe.mpr hru))
+                    · exact Or.inl hrp
+                  · exact Or.inr hmem
+              | app g hg us =>
+                by_cases hfg : f = g
+                · subst hfg
+                  have hLd : ∀ e : Rule S α, e ∈ (List.ofFn fun i =>
+                      (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest →
+                      ↑e.lhs.varFinset ⊆ (L : Set (Sigma α)) := by
+                    intro e he
+                    rcases List.mem_append.mp he with hc | hc
+                    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hc
+                      refine fun p hp => hLe ?_
+                      rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+                      exact ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hp⟩
+                    · exact hLR e hc
+                  have hord : ∀ e : Rule S α, e ∈ (List.ofFn fun i =>
+                      (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest →
+                      OrientOk L e.lhs e.rhs := by
+                    intro e he
+                    rcases List.mem_append.mp he with hc | hc
+                    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hc
+                      exact hore.at_app i
+                    · exact horR e hc
+                  obtain ⟨σ, hm, himg⟩ := ihm
+                    ((List.ofFn fun i => (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest)
+                    (le_trans (Finset.card_le_card (eqnVars_decompose_subset rest)) hcard)
+                    (Nat.lt_succ_iff.mp (lt_of_lt_of_le (eqnSize_decompose_lt rest) hsize))
+                    ⟨θ, (unifiesAll_decompose θ).mp hθ⟩ hLd hord
+                  exact ⟨σ, hm.congr fun θ' => (unifiesAll_decompose θ').symm, himg⟩
+                · exact absurd (hθ _ (List.mem_cons_self ..)) (not_unifies_app_of_ne hfg θ)
+    intro eqs hcard hu hL hor
+    exact inner (eqnSize eqs) eqs hcard le_rfl hu hL hor
+
+/-- **§2.2's orientation convention, at a simultaneous problem and read at the images.** A unifiable
+problem each of whose equations has its left side an *instance* of its right side, the left sides
+being terms over `L`, has a most general unifier whose support lies in the problem's variables and
+all of whose images are terms over `L`.
+
+This is what §4.5 spends where it writes `supp(μ) ⊆ var(l₁,…,lₙ)` (finding 106). The support claim
+itself is **false** at a simultaneous problem whose right sides share variables — which a
+decomposition's `ȳ` make them do — and this is the claim that is true and that the measure argument
+needs: read at a `Context` step, it says the unifier carries no variable of the rewrite rule into
+the system, so `Nres(Σμ) ⊆ Nres(Σ)`. -/
+theorem exists_mgu_imgIn {eqs : List (Rule S α)}
+    (hu : ∃ θ : Subst S α α, UnifiesAll θ eqs)
+    (hL : ∀ e ∈ eqs, ↑e.lhs.varFinset ⊆ (L : Set (Sigma α)))
+    (hinst : ∀ e ∈ eqs, ∃ θ : Subst S α α, e.rhs.subst θ = e.lhs) :
+    ∃ σ : Subst S α α, Mgu σ eqs ∧ σ.SuppIn (eqnVars eqs) ∧
+      ∀ p q : Sigma α, q ∈ (σ p.1 p.2).varFinset → q = p ∨ q ∈ L := by
+  obtain ⟨σ, hm, himg⟩ := exists_mgu_oriented_aux (eqnVars eqs).card eqs le_rfl hu hL
+    fun e he => let ⟨θ, hθ⟩ := hinst e he; orientOk_of_subst_eq hθ
+  refine ⟨σ.restrict (eqnVars eqs), hm.restrict, σ.suppIn_restrict _, fun p q hq => ?_⟩
+  by_cases hp : p ∈ eqnVars eqs
+  · have hres : (σ.restrict (eqnVars eqs)) p.1 p.2 = σ p.1 p.2 := by
+      simp [Subst.restrict, hp]
+    rw [hres] at hq
+    exact himg p q hq
+  · have hres : (σ.restrict (eqnVars eqs)) p.1 p.2 = Term.var p.2 := by
+      simp [Subst.restrict, hp]
+    rw [hres, Term.varFinset_var, Finset.mem_singleton] at hq
+    exact Or.inl (by simpa using hq)
+
+end Orient
+
 end Preliminaires

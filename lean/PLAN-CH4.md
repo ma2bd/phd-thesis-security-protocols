@@ -4761,11 +4761,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the two `Context` rules, which would move the obligation onto the completeness theorem and its
    `exists_context_step`.
 
-   **So the order of work is**: prove the images half in `Preliminaires/Unification.lean` (the
-   statement to aim at: a unifiable problem each of whose equations has its left side an instance of
-   its right side, with the right sides' variables fresh for the left, has a most general unifier
-   whose images lie in the left sides' variables), then read the two branches off it —
-   `fix_of_mem_xNresSet_of_xNres_eq` is the first branch's half and is already in.
+   **The images half is now proved** (`exists_mgu_imgIn`): a unifiable problem each of whose
+   equations has its left side an instance of its right side, the left sides being terms over `L`,
+   has a most general unifier whose images are all terms over `L`. No freshness hypothesis is
+   needed, and the proof is the algorithm run with §2.2's orientation — `exists_mgu_oriented_aux`,
+   `exists_mgu_aux`'s recursion with the variable case split so that two variables are resolved by
+   eliminating the **right** one.
+
+   What made it work is the invariant: neither "the left side is an instance of the right" nor the
+   positional shape survives the algorithm's own substitutions, and what does is `OrientOk` —
+   *wherever the left side has a variable, the right side is a variable too or a term over `L`*.
+   The instance hypothesis implies it (`orientOk_of_subst_eq`), it decomposes
+   (`OrientOk.at_app`), it is what the variable case reads (`OrientOk.at_var`), and it survives any
+   substitution whose non-trivial images are `L`-terms (`OrientOk.subst`) — which is every
+   substitution the algorithm applies, since the only terms it substitutes are sides of equations
+   and the left sides stay over `L`.
+
+   So the remaining work is to read the two branches off it; `fix_of_mem_xNresSet_of_xNres_eq` is
+   the first branch's half and is already in.
 
 ## Plan for the rest, and what the encoding should let us cut
 
