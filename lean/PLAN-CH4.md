@@ -4435,7 +4435,9 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    at all**. The two readings therefore agree on exactly the equations the `Context` rules produce:
    a variable of `lᵢμ` is in `xVarFinset Γ` if and only if it is in `xValVars Γ`. On arbitrary
    `(d, μ, rcp)` they differ, but only by shrinking `Qadd`, which is the safe direction for an
-   upper bound.
+   upper bound. (**Finding 104 corrects where this check belongs**: the system to read it at is
+   `Σ₂'`, not the `Context` step's own target — the step's equation carries the *fresh* `Yⱼ`, which
+   derive nothing at `Γ` — and there the argument is shorter, `lᵢμ` being `tᵢ` on the nose.)
 
    **Done, with a dividend.** The conjunct now reads at `xValVarsFinset Γ`, and the change paid for
    itself once: `xVarFinset_discard` needed `Discard`'s recipe to be legal (`XRecipeOpen Γ₁ N`),
@@ -4487,6 +4489,56 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `r` outside `var(l)` is fixed by `hrul` directly. So the three clauses transport
    (`xQaddDiscardSet_ren`, `xQaddContext₂_ren`, `xQaddContext₁_ren`) and the component does not
    rise (`xQadd_le_of_ren`).
+
+104. **Where `Qadd` is read in the endgame — and a correction to finding 102's check, plus a gap
+   in the thesis' last step.** With the transport proved, the next piece is the `Context` cases'
+   use of it, and reading the thesis' endgame (procedure.tex:7066–7345) against the encoding turns
+   up three things.
+
+   **(1) The `Context` rules' own equations are *not* in `Qadd(Σ)`, and were never meant to be.**
+   Clause (b) asks the recipe at each `yⱼ` to satisfy `Nⱼ ▷_{Φ,𝒞} yⱼμ` — a derivation over the
+   system's *own* frame and constraints. The rule puts the **fresh** `Yⱼ` there and adds the
+   constraint `Yⱼ ▷? yⱼμ` itself, and a fresh variable derives nothing at `Σ`: `XDed` reaches a
+   variable recipe only through `fact`, so it would need an item of `Σ` binding `Yⱼ`, which
+   `hYnew` forbids. What is in `Qadd` is the equation **after the pre-resolution phase**, where the
+   record `ρ` has replaced each `Yⱼ` by a recipe over `Φρ, 𝒞ρ` — the thesis' own reading, "les
+   équations ajoutables par les règles de transformation sans substituer les variables du premier
+   ordre" (procedure.tex:6228–6232), and the reason the endgame reads `qadd` at `Σ₂'` and not at
+   `Σ₁`.
+
+   **So finding 102's check was stated at the wrong system**, and the right statement is easier.
+   Read at `Σ₂'`, in the branch the endgame is in, `nmatch` has not dropped, so each `tᵢ` is an
+   instance of `lᵢ` and §4.1's convention gives `supp(μ) ⊆ var(l̄)`; the rule's variables being
+   fresh, `μ` fixes the `tᵢ`, so `lᵢμ = tᵢμ = tᵢ` **exactly** — a value of a rule of `Φ`. There is
+   no second case to consider: every variable of an `lᵢμ` is a variable of a value of `Σ`, hence in
+   `xValVars Σ`, and `var(yⱼμ) ⊆ var(lᵢμ) = var(tᵢ)` for the `yⱼ`, which are variables of the `lᵢ`.
+   Finding 102's conclusion — the conjunct reads at `xValVarsFinset` — is unchanged; what was wrong
+   was the claim that it is the `Context` *step's* equation that has to land in `Qadd`.
+
+   **(2) What the `Context` cases therefore need**, beyond what is now proved: (i) that the record
+   of the pre-resolution phase turns the fresh constraints into derivations,
+   `Yⱼρ ▷_{Φρ,𝒞ρ} yⱼμρ` — the content of `𝒞₂ = 𝒞ρ`, which is where `lem:preres_nounif`'s fourth
+   and fifth conclusions are spent; (ii) the identification of `Σ₂` as `Σρ` plus the block's own
+   items, which is the bookkeeping the thesis does in one display; and (iii) a renaming extension
+   that **fixes the reserved names**: `XSubsumes` wants a global invertible `Ren` and
+   `exists_renInv_of_injOn` builds one through `Cardinal.extend_function_of_lt`, which controls
+   nothing outside the finite set — while finding 103's two reservations are conditions on `ρ`
+   exactly *outside* `var*(Σ)`. The extension to prove is therefore "an injection on a finite `V`
+   extends to an invertible renaming that is the identity off `V ∪ f(V)`", which is also what makes
+   the reservations discharge from freshness rather than being carried as hypotheses.
+
+   **(3) And the thesis' last step needs `Φ₂' = Φρ`, where it only has `Φ₂' ⊆ Φρ`.** `Σ ≥ Σ₂'` is
+   defined with `Φρ = Φ₂'` (procedure.tex:1653–1657), and the endgame reaches `Σ₂'` through the
+   `Discard` steps that follow `Σ₂`, keeping only `Φ₂' ⊆ Φσ₂` — the text's own caveat, "seules des
+   inégalités sur les composantes de la mesure seront utilisées, de sorte que ces inclusions
+   suffisent", which does not cover the subsumption at the end. The missing argument is that no
+   rule **of `Φρ`** is discarded in that phase: a `Discard` whose derivation avoids the rule
+   `Context-1` added would have been available at `Σρ`, hence at `Σ`, contradicting the saturation
+   the phase shape of a standard derivation gives `Σ`; so the only discardable rule is the new one,
+   and `Φ₂' = Φρ`. That is the same shape as `cor:appl_context`, which the thesis does prove for
+   `Project` ("la règle `Project` n'utilise pas la règle ajoutée"), and it is the missing companion
+   for `Discard`. Flagged here as the one place in the endgame where the thesis' inclusion has to
+   become an equality.
 
 ## Plan for the rest, and what the encoding should let us cut
 
