@@ -869,16 +869,20 @@ can be stated in the thesis' own terms:
   the thesis derives the bound only in the branch where the convention gives
   `supp(μ) ⊆ var(l₁,…,lₙ)`.
 
-  What is left at the two rules is the **sixth and seventh** components, and they are the `Relate`
-  endgame's pieces too: `qadd` and `sar` under the renaming `lem:preres_nounif` produces.
+  **The sixth and seventh components are now closed too**, at all three endgame-bearing rules
+  (`xQadd_le_context₂/₁/relate`, `arity_eq_or_xSar_lt_context₂/₁/relate`) — `Context-2` on one
+  hypothesis, finding 108's clause (3), and the other two outright. And so is the endgame they feed:
+  `lem:preres_nounif` with its five conclusions restated for this encoding (`XNoUnifOk`, findings
+  103–107), the renaming it produces (`exists_ren_of_noUnifOk`), the transport of `Qadd` along it
+  (finding 90, `xQadd_le_of_run`), the list equality the subsumption needs (findings 112–113,
+  `xDropSlack_eq_of_noUnifOk`), and the subsumption itself (`xSubsumes_of_noUnifOk`), which comes
+  out with the **identity** renaming (finding 114).
 
-  What is left of `lem:term_princ` is the rest of the `Context` cases and the **`Relate` case**,
-  which is the endgame: it needs `lem:preres_nounif`, the transport of `Qadd` along the renaming it
-  produces (finding 90), and the subsumption argument that makes `Σ ≥ Σ₂` impossible, so that some
-  arity must have dropped and `sar` with it. `lem:preres_nounif` is the piece that sits squarely in
-  finding 53's territory: four of its five conclusions are stated in `𝒳²`, `var²(𝒞)` and
-  `var¹(𝒞)`, and at an encoding with one supply of variables per sort each of them has to be
-  restated.
+  So what is left of `lem:term_princ` is **assembly**: for each rule, chain the seven cascade steps
+  (`measT_lt_or_eq_of_narr` … `_of_sar`) over the per-rule bounds already proved, and in the
+  all-equal branch feed `xSubsumes_of_noUnifOk` the one equation per rule
+  (`xKeptList_eq_dropSlack_context₂/₁/relate`) and contradict the derivation's stopping condition.
+  Then the induction over `lem:term_princ` itself (procedure.tex:6873–6894).
 
   And then `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
