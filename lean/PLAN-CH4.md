@@ -5208,21 +5208,34 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    (`xSubstSo_xSubstSo`, on `XItem.substSo_substSo`). So what is left of the list equality is the
    constraints, in order — the fourth part.
 
-   **The invariant that gives the order.** Each phase rule's effect on the list of constraints is
-   one of: delete one (`Coalesce`, `Project`), or replace one by a block at its own position
-   (`Imitate`). So the *relative order of the survivors* is never disturbed. What can disturb the
-   correspondence is `Coalesce` **re-pointing** the record: it keeps the constraint that comes
-   first, so if the earlier of the two is one the step itself added, a constraint of `𝒞` is deleted
-   and its image becomes the block's, at another position. The composable invariant is therefore
+   **What each step does to the list of constraints**, read off the three rules, is sharper than
+   "it reorders nothing", and it is worth writing down because the fourth part's invariant has to be
+   built on it. Writing `L₁, L₂, L₃` for stretches of the list of constraint variables:
+
+   * `Coalesce` takes `L₁ ++ [X₁] ++ L₂ ++ [X₂] ++ L₃` to `L₁ ++ [X₁] ++ L₂ ++ L₃`, with
+     `ρ = {X₂ ↦ X₁}`: **one element deleted**, and the record points the deleted one at an element
+     that is still there but **elsewhere in the list**.
+   * `Imitate` takes `L₁ ++ [X] ++ L₂` to `L₁ ++ [Xs₁,…,Xsₙ] ++ L₂`, with `ρ = {X ↦ f(X̄s)}`: one
+     element **replaced in place** by a block, and the record's image is not a variable.
+   * `Project` takes `L₁ ++ [X] ++ L₂` to `L₁ ++ L₂`, with `ρ = {X ↦ M}`: one element deleted, and
+     again the image is not a variable.
+
+   So every step changes the list at exactly **one** position, and the support of its record is
+   exactly the element it removes. Only `Coalesce` can make a constraint's image sit somewhere the
+   order does not allow, and only when the element it keeps is one the run itself created.
+
+   **The invariant that gives the order** is therefore of the shape
 
    > if a constraint of `𝒞` has an image that is not its own descendant, then its arity has
    > strictly dropped,
 
-   which each step preserves, arities never rising along a run (`XNoUnifOk.lev`). In branch one all
-   arities are preserved, so no re-pointing ever happened, every constraint of `𝒞` kept its own
-   descendant, and the order follows. The two ways the earlier constraint can be the block's are
-   both closed: at equal arity by finding 111's insertion convention, and at unequal arity by the
-   arity drop itself, which is branch **two**.
+   arities never rising along a run (`XNoUnifOk.lev`), so that in branch one — where every arity is
+   preserved — no re-pointing ever happened and the order follows. The two ways `Coalesce` could
+   keep a constraint the run created are both closed: at equal arity by finding 111's insertion
+   convention, and at unequal arity by the arity drop itself, which is branch **two**. Getting that
+   invariant into a form that composes over the three cases above, with "descendant" expressed
+   without tracking identities, is the design question the fourth part turns on, and it wants its
+   own pass rather than a first attempt.
 
 ## Plan for the rest, and what the encoding should let us cut
 
