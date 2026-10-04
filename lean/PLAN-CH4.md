@@ -5055,6 +5055,53 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    what the sixth component needs (`xQadd_le_context₁`, `xQadd_le_of_run`). It just no longer has to
    do double duty in the subsumption, where a list cannot express it.
 
+111. **The list-exact reading of `≥` is too strict for the endgame: the pre-resolution phase can
+   *permute* two constraints of equal arity, which the thesis' set-valued `𝒞` does not see.**
+   Finding 85 settled the reading of `≥` on the list, item by item, on the grounds that "a renaming
+   does not reorder a list" — true, and the arity readings `parLevel_subsumes` and
+   `dedLevel_subsumes` come out as theorems because of it. But between `Σ` and `Σ₂'` there is not
+   only a renaming: there is the **pre-resolution run**, and one of its rules reorders.
+
+   **The scenario.** `Coalesce` keeps "the one that comes first — the one of smaller arity" (the
+   encoding's own words, `Procedure/Extended.lean`), and it must: the record it writes is
+   `X₂ ↦ X₁`, well formed only when `ar(X₁) ≤ ar(X₂)`. Now let a `Context` step insert its block
+   after the `k`-th `pub`, and let one of its constraints be `Yⱼ ▷? yⱼμ` with `yⱼμ = x`, a variable
+   of `Σ` — which is just what matching `tᵢ` against `lᵢ` produces when `tᵢ` mentions `x`. Let `Σ`'s
+   own constraint for `x` be `X ▷? x`, sitting later in the list with **no `pub` between the two**.
+   Then `Coalesce` fires on the pair, keeps the block's `Yⱼ ▷? x`, and records `X ↦ Yⱼ`. So:
+   `ρ X = Yⱼ`, the image constraint asks the same value (finding 105's `dedImg` holds), the two
+   arities are equal (no parameter between them), and `𝒞₂ = 𝒞ρ` holds **as a set** — but the
+   surviving item sits at the *block's* position, not at `X`'s. The non-slack items of `Σ₂'` are the
+   `ρ`-images of `Σ`'s **permuted**, so `xDropSlack (xRen ρ Σ) = xDropSlack Σ₂'` is false and
+   `XSubsumes Σ Σ₂'` cannot be built — while the thesis' `Σ ≥ Σ₂'` holds, its `𝒞` being a set and
+   its `ar` being data carried beside the system.
+
+   Note where this sits relative to the measure: if a `pub` *does* separate the two constraints, the
+   arities differ, `ar(Xρ) < ar(X)`, and the seventh component strictly drops — that is the
+   dichotomy's **other** branch and it closes (`arity_eq_or_xSar_lt_of_zero`). The permutation is
+   therefore exactly the configuration branch **one** has to handle, and branch one is where the
+   subsumption has to be built.
+
+   **Keeping the later constraint does not rescue it.** `Coalesce`'s choice is forced in general —
+   the survivor's variable becomes the other's recipe, so it must have the smaller arity — and is
+   free only when the two arities are equal, which is precisely the case at issue. "Keep the one
+   that preserves `𝒞`'s order" would be yet another side condition on derivations, of the same kind
+   as finding 108's clause (3) but with no counterpart in the thesis.
+
+   **So the repair is the reading of `≥`.** Compare the components as **multisets** — the `pub`
+   items keeping their order, since the parameters are a sequence in the thesis too — and state the
+   arity agreement as its own clause, `∀ p ∈ var*(Σ), ar(ρ p) = ar(p)`, which is exactly the thesis'
+   "renommage **bien formé**" and exactly what the dichotomy's first branch already produces
+   (`arity_eq_or_xSar_lt_of_zero`). What that costs is clause (5), "every solution of `Σ'` is one of
+   `Σ`": `XRunsFrom` walks the list in order and reads each item in the prefix before it, so a
+   permutation has to be shown harmless. It is, and for a sharp reason — the prefix is read **only
+   through its parameters** (`XRecipe pre M` looks at `xPars pre`), which is the same fact that
+   makes the normality conditions and records harmless (`xItemOk_congr_pars`) — but it needs a
+   permutation-invariance lemma that the development does not have yet.
+
+   Flagged rather than done: it is the last structural piece of `lem:term_princ`'s endgame, and it
+   is a change to a definition five results are proved over, so it wants its own pass.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
