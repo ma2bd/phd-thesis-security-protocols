@@ -859,6 +859,14 @@ def XLevelsOk (Γ Γ' : XSystem S α ι) : Prop :=
   (∀ q : Sigma α, parLevel Γ' q = parLevel Γ q) ∧
     ∀ p ∈ xDed Γ, p ∈ xDed Γ' → dedLevel Γ' p = dedLevel Γ p
 
+/-- **Moving a block inside its own arity zone keeps every level**, which is the form the §4.3
+invariants read: they are positional only through `parLevel`, `dedLevel`, `maxpar` and `maxar`, and
+`XLevelsOk` is what carries all four across (finding 111). -/
+theorem xLevelsOk_move_block {A C B Δ : XSystem S α ι} (hΔ : ∀ it ∈ Δ, XItem.par it = none)
+    (hC : ∀ it ∈ C, XItem.par it = none) :
+    XLevelsOk (A ++ Δ ++ C ++ B) (A ++ C ++ Δ ++ B) :=
+  ⟨fun q => parLevel_move_block hΔ hC q, fun p _ _ => dedLevel_move_block hΔ hC p⟩
+
 /-- **And the bound it used to state**: at a variable the step resolved, the new arity is `0`. -/
 theorem XLevelsOk.le {Γ Γ' : XSystem S α ι} (h : XLevelsOk Γ Γ') :
     ∀ p ∈ xDed Γ, dedLevel Γ' p ≤ dedLevel Γ p := by

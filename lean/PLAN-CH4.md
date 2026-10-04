@@ -5158,8 +5158,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `dedLevel`, `maxpar` and `maxar` all read the same. Together with `xSatBy_move_block` and the
    fact that the set-valued readings (`xFacts`, `xDed`, `xPars`, `xCovered`, `xIntro`, `xSolved`)
    are permutation-invariant, that makes the whole conclusion of `exists_context_step` transferable
-   item by item. So the remaining work is the two arity lemmas for the move plus the mechanical
-   transfer — not a redesign.
+   item by item. So the remaining work is the mechanical transfer — not a redesign.
+
+   **The arity half is now in** (`parLevel_move_block`, `dedLevel_move_block`), packaged as
+   `xLevelsOk_move_block` — `XLevelsOk`, which is the interface the §4.3 machinery already takes
+   (`maxpar_congr_levels`, `maxparEqns_congr_levels`). `dedLevel`'s three cases are the three places
+   a constraint can sit: in the prefix, where it is found before either block; in one of the two
+   blocks, where its arity is the prefix's own parameter count whichever block it ended up in; or in
+   the suffix, where the same parameters stand before it either way.
 
 ## Plan for the rest, and what the encoding should let us cut
 

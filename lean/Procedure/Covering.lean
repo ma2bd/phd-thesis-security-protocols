@@ -883,6 +883,71 @@ theorem dedLevel_eq_zero_of_not_mem {Γ : XSystem S α ι} {p : Sigma α} (h : p
   rw [dedLevel, dedLevel?_eq_none_of_not_mem Γ p h]
   rfl
 
+/-- **Moving a block inside its own arity zone moves no parameter's level**: neither the block nor
+the stretch it steps over publishes anything, so the number of parameters standing before any item
+is what it was. -/
+theorem parLevel_move_block {A C B Δ : XSystem S α ι}
+    (hΔ : ∀ it ∈ Δ, XItem.par it = none) (hC : ∀ it ∈ C, XItem.par it = none) (p : Sigma α) :
+    parLevel (A ++ C ++ Δ ++ B) p = parLevel (A ++ Δ ++ C ++ B) p := by
+  have hL : parLevel (A ++ C ++ Δ ++ B) p = parLevel (A ++ B) p := by
+    rw [parLevel_insert_block hΔ (A ++ C) B p]
+    exact parLevel_insert_block hC A B p
+  have hR : parLevel (A ++ Δ ++ C ++ B) p = parLevel (A ++ B) p := by
+    rw [parLevel_insert_block hC (A ++ Δ) B p]
+    exact parLevel_insert_block hΔ A B p
+  rw [hL, hR]
+
+/-- **And no constraint's arity.** Three cases, and each reads the same on both sides: a constraint
+of the prefix is found before either block, one of the blocks has the prefix's own parameter count
+whichever block it sits in, and one of the suffix counts the same parameters either way. -/
+theorem dedLevel_move_block {A C B Δ : XSystem S α ι}
+    (hΔ : ∀ it ∈ Δ, XItem.par it = none) (hC : ∀ it ∈ C, XItem.par it = none) (p : Sigma α) :
+    dedLevel (A ++ C ++ Δ ++ B) p = dedLevel (A ++ Δ ++ C ++ B) p := by
+  classical
+  by_cases hA : p ∈ xDed A
+  · have hL : dedLevel (A ++ C ++ Δ ++ B) p = dedLevel A p := by
+      have he : A ++ C ++ Δ ++ B = A ++ (C ++ Δ ++ B) := by simp
+      rw [he, dedLevel_append_of_mem A _ p hA]
+    have hR : dedLevel (A ++ Δ ++ C ++ B) p = dedLevel A p := by
+      have he : A ++ Δ ++ C ++ B = A ++ (Δ ++ C ++ B) := by simp
+      rw [he, dedLevel_append_of_mem A _ p hA]
+    rw [hL, hR]
+  · by_cases hCD : p ∈ xDed (C ++ Δ)
+    · have hpar : ∀ it ∈ C ++ Δ, XItem.par it = none := by
+        intro it hit
+        rcases List.mem_append.mp hit with h | h
+        exacts [hC it h, hΔ it h]
+      have hpar' : ∀ it ∈ Δ ++ C, XItem.par it = none := by
+        intro it hit
+        rcases List.mem_append.mp hit with h | h
+        exacts [hΔ it h, hC it h]
+      have hDC : p ∈ xDed (Δ ++ C) := by
+        rw [xDed_append] at hCD ⊢
+        exact hCD.symm
+      have hL : dedLevel (A ++ C ++ Δ ++ B) p = nPars A := by
+        have he : A ++ C ++ Δ ++ B = A ++ (C ++ Δ) ++ B := by simp
+        rw [he]
+        exact dedLevel_append_block hpar hA hCD
+      have hR : dedLevel (A ++ Δ ++ C ++ B) p = nPars A := by
+        have he : A ++ Δ ++ C ++ B = A ++ (Δ ++ C) ++ B := by simp
+        rw [he]
+        exact dedLevel_append_block hpar' hA hDC
+      rw [hL, hR]
+    · rw [xDed_append] at hCD
+      have hnC : p ∉ xDed C := fun hc => hCD (Or.inl hc)
+      have hnΔ : p ∉ xDed Δ := fun hc => hCD (Or.inr hc)
+      have hdC : ∀ jt ∈ C, XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := fun jt hjt =>
+        ⟨hC jt hjt, fun hc => hnC (List.mem_map.mpr ⟨jt, hjt, hc⟩)⟩
+      have hdΔ : ∀ jt ∈ Δ, XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := fun jt hjt =>
+        ⟨hΔ jt hjt, fun hc => hnΔ (List.mem_map.mpr ⟨jt, hjt, hc⟩)⟩
+      have hL : dedLevel (A ++ C ++ Δ ++ B) p = dedLevel (A ++ B) p := by
+        rw [dedLevel_insert_block hdΔ (A ++ C) B]
+        exact dedLevel_insert_block hdC A B
+      have hR : dedLevel (A ++ Δ ++ C ++ B) p = dedLevel (A ++ B) p := by
+        rw [dedLevel_insert_block hdC (A ++ Δ) B]
+        exact dedLevel_insert_block hdΔ A B
+      rw [hL, hR]
+
 variable [Kinds S]
 
 /-- The variable a constraint introduces is introduced nowhere else. -/
