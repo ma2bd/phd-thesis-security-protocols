@@ -593,6 +593,40 @@ theorem mem_know_of_discardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ �
         · exact absurd heq (by simp)
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
 
+/-- **And it invents only equations**: an item of the system a `Discard` phase ends at was one at
+the start, or is one of the equations the phase created. -/
+theorem mem_or_eqn_of_discardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+    ∀ {it : XItem S α ι}, it ∈ Δ →
+      it ∈ Γ ∨ ∃ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),
+        it = XItem.eqn Zs A B := by
+  induction h with
+  | refl => exact fun hit => Or.inl hit
+  | @tail Δ Θ hrun hstep ih =>
+    intro it hit
+    cases hstep with
+    | @mk Γ₁ Γ₂ τ M N t hded hN hprec =>
+      rcases List.mem_append.mp hit with hc | hc
+      · exact ih (List.mem_append_left _ hc)
+      · rcases List.mem_cons.mp hc with heq | hc'
+        · exact Or.inr ⟨[], τ, N, M, heq⟩
+        · exact ih (List.mem_append_right _ (List.mem_cons_of_mem _ hc'))
+
+/-- **So a constraint of the system it ends at was one at the start.** -/
+theorem mem_ded_of_discardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) {τ : S.Srt}
+    {X : α τ} {t : Val S α ι τ} (hit : XItem.ded X t ∈ Δ) : XItem.ded X t ∈ Γ := by
+  rcases mem_or_eqn_of_discardStar h hit with hc | ⟨Zs, υ, A, B, heq⟩
+  · exact hc
+  · exact absurd heq (by simp)
+
+/-- **And it adds no first-order variable to the values**: the equations it creates carry none. -/
+theorem xValVars_subset_of_discardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+    xValVars Δ ⊆ xValVars Γ := by
+  intro p hp
+  obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+  rcases mem_or_eqn_of_discardStar h hit with hc | ⟨Zs, υ, A, B, rfl⟩
+  · exact Set.mem_biUnion hc hp'
+  · exact absurd hp' (by simp [XItem.valVars])
+
 /-- **`Discard` leaves the system pre-resolved**, which is §4.1.3's own remark: it replaces a rule
 by an equation, and neither is a constraint — so neither covers anything. -/
 theorem xPreResolved_discard {Γ Δ : XSystem S α ι} (hstep : XDiscardStep Γ Δ)

@@ -4694,11 +4694,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `fix_of_not_mem_xDed`). So finding 103's reservation is needed only for the family `Qadd`'s two
    `Context` clauses draw *their* binders from, which sits in no system.
 
-   What remains between all this and `lem:term_princ`'s `Context` cases is therefore the
-   `Context`-step side: the `hcov` input — whose stratification step is now
-   `valVars_subset_xCovered_of_xStrat`, the thesis' "par stratification de `Σ`, on a
-   `var(t) ⊆ var¹(𝒞)`" — the shape of `Σ₁` as `Σ` plus the block, and the open half of
-   finding 104(3).
+   **And the sixth component of the endgame is now assembled** (`xQadd_le_of_run`):
+   `qadd(Σ₂') ≤ qadd(Σ)` across a step, the pre-resolution phase that follows it and the `Discard`s
+   that close it, with everything the run supplies discharged. What is left as hypotheses is the
+   **step's own bookkeeping**, and it is five readings of one thing — that the step added nothing
+   that survives: its target's values are the old ones, its items include the old ones, a rule of
+   its target whose image survives the `Discard` phase was already there (the rule `Context-1` adds
+   being the one the phase removes), a constraint outside `V` was already there, and `V` avoids
+   `Σ`'s variables. Plus the two reservations, in the form `exists_ren_of_noUnifOk` discharges
+   them: a name the run never reaches.
+
+   So what remains between this and `lem:term_princ`'s `Context` cases is the `Context`-step side
+   alone: those five readings at the block (each of which is the equality branch's own content —
+   `supp(μ) ⊆ var(l̄)` with the rule's variables fresh), the `hcov` input — whose stratification
+   step is `valVars_subset_xCovered_of_xStrat`, the thesis' "par stratification de `Σ`, on a
+   `var(t) ⊆ var¹(𝒞)`" — and the open half of finding 104(3).
 
 ## Plan for the rest, and what the encoding should let us cut
 

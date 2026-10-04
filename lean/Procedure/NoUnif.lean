@@ -1902,4 +1902,163 @@ theorem exists_fact_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι
 
 end NoUnifCount
 
+/-! ## The sixth component across a step and its phase -/
+
+section QaddRun
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- **The sixth component does not rise across a step followed by its pre-resolution phase and the
+`Discard`s that close it** — `lem:term_princ`'s endgame at `qadd`, with everything the run supplies
+discharged and only the step's own bookkeeping left as hypotheses.
+
+The system compared with is the one the **step** started from, `Γ₀`, not the step's target `Γ₁`:
+the equation a `Context` step inserts carries its fresh constraint variables, which the record
+sends to recipes rather than to variables, so the renaming and the record part company there. Read
+at `Γ₀`, whose variables the step's fresh ones avoid (`hfresh`), they agree on everything.
+
+What the step must supply is five readings of "the step added nothing that survives": its target's
+values are the old ones (`hvalΓ`), its items include the old ones (`hsub0`), a rule of its target
+whose image survives the `Discard` phase was already there (`hknow0` — the rule `Context-1` adds is
+the one the phase removes), a constraint outside `V` was already there (`hded0`), and `V` itself
+avoids `Γ₀` (`hfresh`). The last two hypotheses are finding 103's reservations, in the form
+`exists_ren_of_noUnifOk` discharges them: a name the run never reaches. -/
+theorem xQadd_le_of_run [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    {R : Rules S α} (hR : R.Finite) (hsubt : SubtermProperty R)
+    {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ}
+    (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅)
+    {Γ₀ Γ₁ Δ Δ' : XSystem S α ι} {ρ₀ : Subst S α α} {V V' : Set (Sigma α)}
+    (hwfΓ : XSysWF Γ₁) (hwfΔ : XSysWF Δ)
+    (hrun : XNoUnifStar Γ₁ ρ₀ Δ) (h : XNoUnifOk V Γ₁ ρ₀ Δ V') (hdis : XDiscardStar Δ Δ')
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₁ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
+    (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      ∃ y : α τ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hcovΔ : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₁ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ V ∧ q ∈ Val.vars t)
+    (hsep : ∀ p ∈ xValVars Γ₁, p ∉ xDed Γ₁)
+    (hfresh : ∀ p ∈ xVars Γ₀, p ∉ V)
+    (hsub0 : ∀ it ∈ Γ₀, it ∈ Γ₁)
+    (hvalΓ : xValVars Γ₁ ⊆ xValVars Γ₀)
+    (hknow0 : ∀ (τ : S.Srt) (M₀ : Term S α τ) (t : Val S α ι τ), XItem.know M₀ t ∈ Γ₁ →
+      XItem.know (M₀.subst ρ₀) t ∈ Δ' → XItem.know M₀ t ∈ Γ₀)
+    (hded0 : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₁ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → XItem.ded X t ∈ Γ₀)
+    (hZres : ∀ q : Sigma (Hole S α), (⟨q.1, Z q⟩ : Sigma α) ∉ xVars Γ₁ ∧
+      (⟨q.1, Z q⟩ : Sigma α) ∉ xVars Δ)
+    (hRres : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset,
+      p ∉ xVars Γ₁ ∧ p ∉ xVars Δ) :
+    xQadd R Z C Δ' ≤ xQadd R Z C Γ₀ := by
+  classical
+  have : Nonempty ι := ⟨i₀⟩
+  obtain ⟨ρ, σ, hinv, hagree, hfixρ⟩ := exists_ren_of_noUnifOk h
+  -- `Γ₀`'s items are `Γ₁`'s, so its variables are too
+  have hvar0 : ∀ p ∈ xVars Γ₀, p ∈ xVars Γ₁ := fun p hp => xVars_mono hsub0 hp
+  have hval0 : ∀ p ∈ xValVars Γ₀, p ∈ xValVars Γ₁ := by
+    intro p hp
+    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    exact Set.mem_biUnion (hsub0 it hit) hp'
+  -- the renaming fixes the values' variables, the record moving only constraints
+  have hfo0 : ∀ p ∈ xValVars Γ₀, ρ p.1 p.2 = p.2 := by
+    intro p hp
+    have hpΓ : p ∈ xValVars Γ₁ := hval0 p hp
+    have h1 : ρ₀ p.1 p.2 = Term.var p.2 :=
+      fix_of_not_mem_xDed hrun (mem_xVars_of_mem_xValVars hpΓ) (hsep p hpΓ)
+    have h2 := hagree p (mem_xVars_of_mem_xValVars hpΓ) (hfresh p (mem_xVars_of_mem_xValVars hp))
+    rw [h1, Term.var.injEq] at h2
+    exact h2.symm
+  -- and it fixes the names the run never reaches: the binders and the rules' variables
+  have hfixZ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q := by
+    intro q
+    have h1 := hfixρ ⟨q.1, Z q⟩ (hZres q).1 (hZres q).2
+    have h2 := hinv.left q.1 (Z q)
+    rwa [h1] at h2
+  have hfixR : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset,
+      σ p.1 p.2 = p.2 := by
+    intro rule hrule p hp
+    have h1 := hfixρ p (hRres rule hrule p hp).1 (hRres rule hrule p hp).2
+    have h2 := hinv.left p.1 p.2
+    rwa [h1] at h2
+  -- agreement on the recipes of `Γ₀`'s items
+  have hagree0 : ∀ p ∈ xVars Γ₀, ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2) := fun p hp =>
+    hagree p (hvar0 p hp) (hfresh p hp)
+  refine xQadd_le_of_ren_mono i₀ hinv hR hsubt ?_ hfixZ hfixR hC ?_ ?_ ?_ ?_
+  · intro p hp
+    exact hfo0 p (mem_xValVarsFinset_iff.mp hp)
+  · -- the values' variables
+    intro p hp
+    have h1 : p ∈ xValVars Γ₀ :=
+      hvalΓ (xValVars_subset_of_noUnifStar' hrun
+        (xValVars_subset_of_discardStar hdis (mem_xValVarsFinset_iff.mp hp)))
+    refine mem_xValVarsFinset_iff.mpr ?_
+    rw [xValVars_xRen]
+    exact ⟨p, h1, by dsimp only; rw [hfo0 p h1]⟩
+  · -- the rules
+    intro τ M t hru
+    obtain ⟨M₀, hM₀, hrec⟩ := exists_know_of_noUnifStar hrun (mem_know_of_discardStar hdis hru)
+    have h0 : XItem.know M₀ t ∈ Γ₀ := hknow0 τ M₀ t hM₀ (by rw [← hrec]; exact hru)
+    rw [hrec]
+    refine mem_xRen_know_of_agree h0 (fun p hp => hagree0 p ?_) (fun p hp => hfo0 p ?_)
+    · exact mem_xVars_of_mem_recipeVars h0 (by rw [XItem.recipeVars]; exact hp)
+    · exact Set.mem_biUnion h0 hp
+  · -- the facts
+    intro F hF
+    rcases ded_or_know_of_mem_xFactsSyn hF with ⟨y, hit, hrecF⟩ | hit
+    · obtain ⟨X, hX, hXV, hρX⟩ := exists_ded_of_noUnifOk hwfΓ hwfΔ h hpre hpreΔ hnodupΔ hcovΔ
+        (mem_ded_of_discardStar hdis hit)
+      have h0 : XItem.ded X F.2.2 ∈ Γ₀ := hded0 F.1 X F.2.2 hX hXV
+      have hy : ρ F.1 X = y := by
+        have h1 := hagree0 ⟨F.1, X⟩ (mem_xVars_of_mem_xIntro (Set.mem_biUnion h0
+          (by exact rfl)))
+        rw [hρX, Term.var.injEq] at h1
+        exact h1.symm
+      have hmem := mem_xRen_ded_of_agree (ρ := ρ) h0 (fun p hp => hfo0 p (Set.mem_biUnion h0 hp))
+      rw [hy] at hmem
+      have hFeq : F = (⟨F.1, Term.var y, F.2.2⟩ : XFact S α ι) := by rw [← hrecF]
+      rw [hFeq]
+      exact mem_xFactsSyn_of_ded hmem
+    · obtain ⟨M₀, hM₀, hrec⟩ := exists_know_of_noUnifStar hrun (mem_know_of_discardStar hdis hit)
+      have h0 : XItem.know M₀ F.2.2 ∈ Γ₀ := hknow0 F.1 M₀ F.2.2 hM₀ (by rw [← hrec]; exact hit)
+      have hFeq : F = (⟨F.1, M₀.subst ρ₀, F.2.2⟩ : XFact S α ι) := by rw [← hrec]
+      rw [hFeq]
+      refine mem_xFactsSyn_of_know (mem_xRen_know_of_agree h0 (fun p hp => hagree0 p ?_)
+        (fun p hp => hfo0 p ?_))
+      · exact mem_xVars_of_mem_recipeVars h0 (by rw [XItem.recipeVars]; exact hp)
+      · exact Set.mem_biUnion h0 hp
+  · -- the equations
+    intro Zs τ A B hne hc
+    refine hne ?_
+    obtain ⟨it, hit, hite⟩ := List.mem_map.mp hc
+    cases it <;> simp only [XItem.ren, XItem.eqn.injEq, reduceCtorEq] at hite
+    rename_i Zs₀ υ A₀ B₀
+    obtain ⟨hzs, rfl, hA, hB⟩ := hite
+    obtain rfl := eq_of_heq hA
+    obtain rfl := eq_of_heq hB
+    have hitΓ : XItem.eqn Zs₀ A₀ B₀ ∈ Γ₁ := hsub0 _ hit
+    have hzs' : Zs₀ = Zs := by
+      rw [← hzs]
+      refine (List.map_congr_left fun p hp => ?_).trans (List.map_id _) |>.symm
+      have hbind : ρ₀ p.1 p.2 = Term.var p.2 := fix_binders_of_noUnifStar hwfΓ hrun hitΓ hp
+      have h1 := hagree0 p (mem_xVars_of_mem_xIntro (Set.mem_biUnion hit (by exact hp)))
+      rw [hbind, Term.var.injEq] at h1
+      rw [← h1]
+      rfl
+    subst hzs'
+    have hitems := h.items _ hitΓ (by simp [XItem.dedVar])
+    rw [XItem.substSo] at hitems
+    have hA' : A₀.subst ρ₀ = A₀.subst ρ.toSubst :=
+      Term.subst_congr fun p hp => by
+        rw [hagree0 p (mem_xVars_of_mem_recipeVars hit (by rw [XItem.recipeVars]; exact Or.inl hp)),
+          Ren.toSubst]
+    have hB' : B₀.subst ρ₀ = B₀.subst ρ.toSubst :=
+      Term.subst_congr fun p hp => by
+        rw [hagree0 p (mem_xVars_of_mem_recipeVars hit (by rw [XItem.recipeVars]; exact Or.inr hp)),
+          Ren.toSubst]
+    rw [hA', hB'] at hitems
+    exact mem_of_discardStar_of_ne_know hdis hitems (by simp)
+
+end QaddRun
+
 end Procedure
