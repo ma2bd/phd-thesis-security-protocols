@@ -4670,10 +4670,26 @@ With those, the entire step case where the resolved variable is already in `𝒞
 `cov` fields come free from the run, being `supp_of_noUnifStar` and `xCovered_subset_of_noUnifStar`
 at the extended run.
 
-What is left: the four instantiations of `stepOfMem` (`Project`, `Imitate`, and `Coalesce` in both
-cases — the second being the one where the resolved variable is *not* in `𝒞₁'`, so that the image is,
-and the composite genuinely moves a protected variable to a protected one), and the induction that
-iterates them.
+**Done: `lem:preres_nounif` is proved** (`exists_noUnifOk`). The four instantiations and the
+induction. `Project`, `Imitate` and `Coalesce`-with-the-resolved-variable-already-excused are each
+a few lines of `stepOfMem` plus the rule's own bookkeeping. The fourth is the case with content:
+`Coalesce` when the variable it resolves is **not** in `𝒞₁'`, so that the one it resolves *to* is
+(`mem_of_two`), and the record genuinely sends a protected variable to a protected one. There
+
+* the surviving clause is the thesis': the target leaves `𝒞₁''`, which is `𝒞₁' − {X₁ ▷? t}`;
+* injectivity is kept because that target is in `𝒞₁'` while nothing else in the image is — which
+  is exactly what the `v'img` clause is for;
+* and Definition 4.4's two halves at the *smaller* set come from well-formedness: `X₁`'s constraint
+  asks for the value `X₂`'s did (`eq_of_ded_mem`), which is a variable because `X₂` was not
+  excused, and `X₂`'s own constraint is gone from what the step leaves
+  (`not_mem_ded_coalesce`), a well-formed system binding each variable once.
+
+Well-formedness along the run is `xSysWF_of_preStar` through `XNoUnifStar.toPreStar`, so the lemma
+asks for it only at the start. With this the whole of §4.5's remaining machinery is in place: what
+is left is to **use** it — `lem:term_princ`'s sixth and seventh components at the `Context` rules
+and the `Relate` endgame, where finding 85's dichotomy (either `ρ` restricted to `var*(Σ)` is
+invertible, so `XSubsumes` and the stopping condition is contradicted, or some arity drops and
+`sar` with it) is now a statement about a `ρ` that exists.
 
 ### 4b. Annotating the constraints with their arity: two checks that say it works
 
