@@ -4584,8 +4584,22 @@ theorem xTermPreStep_of_prioStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α
       (xStrat_of_prioStar hwf hstrat hrun) (xNpsOk_of_prioStar hok hrun)
       (hcl Δ Θ hrun hstep) hstep)
 
-end PrioTail
+/-- **`Relate`'s six**: the four it keeps outright (`xTermPre_relate`) and the two the first
+component's equality buys, which are the block lemmas read at `μ = id` (finding 115). With this the
+step side of the `Relate` case is one bundle, to compose with the tail's. -/
+theorem xTermPreStep_relate (i : ι) (hR : R.Finite) {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ)
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hwf : XSysWF Γ)
+    (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
+    (hstrat : XStrat Γ) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+    XTermPreStep R i Γ (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) := by
+  have : Finite ι := Finite.of_subsingleton
+  exact ⟨xTermPre_relate X₀ hrule,
+    fun heq => xLevelSum_le_relate i hR hrule hwf hwf' hstrat hX₀ heq,
+    fun heq => xNmatch_le_relate i hR hrule heq⟩
 
+end PrioTail
 
 /-! ## `lem:term_princ`: a drop at the first step survives the priority tail
 

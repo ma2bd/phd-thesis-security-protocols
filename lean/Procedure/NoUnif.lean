@@ -3978,4 +3978,190 @@ theorem arity_eq_or_xSar_lt_relate [Nonempty ι] [Subsingleton ι]
 
 end Context2Qadd
 
+/-! ## `lem:term_princ`'s `Relate` case, assembled
+
+The case (procedure.tex:6982–7040) is `Σ ⟹_Relate Σ₁ ⟹* Σ'` with the tail made of priority
+rules. Its seven components are now all in place: the first five from the step's own bundle and the
+tail's (`xTermPreStep_relate`, `xTermPreStep_of_prioStar`), the sixth from `xQadd_le_relate`, and
+the seventh from the dichotomy — whose first branch is where the endgame lives. So the case comes
+out as the cascade plus one call to the subsumption, and what it concludes is the thesis'
+alternative: either the measure drops, or `Σ ≥ Σ₂`, which the derivation's stopping condition
+forbids.
+-/
+
+section RelateDedList
+
+/-- **The constraints `Relate` leaves**: the ones it was given, and its own at the end. -/
+theorem xDedList_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} :
+    xDedList (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+      XItem.norm t₀]) = xDedList Γ ++ [(⟨τ, X₀⟩ : Sigma α)] := by
+  rw [xDedList_append, xDedList_cons_ded, xDedList_cons_of_none rfl,
+    xDedList_cons_of_none rfl]
+  rfl
+
+end RelateDedList
+
+section RelatePrinc
+
+variable [DecidableEq (Sigma α)]
+
+/-- **And its own comes last in its zone**, vacuously: it comes last in the list. -/
+theorem xDedAfter_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} :
+    XDedAfter (xDedList Γ) (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) := by
+  intro p hp q hq hqK _
+  rw [xDedList_relate] at hq ⊢
+  obtain rfl : q = (⟨τ, X₀⟩ : Sigma α) := by
+    rcases List.mem_append.mp hq with hc | hc
+    · exact absurd hc hqK
+    · simpa using hc
+  exact (List.singleton_sublist.mpr hp).append (List.Sublist.refl _)
+
+/-- **The arity hypothesis the subsumption reads, from the dichotomy's first branch.** The branch is
+stated at `var*(Σ)` and at the phase's end; the subsumption wants it at the run's own constraints
+and at the run's end, and the two are the same reading — the `Discard` phase moves no arity
+(`dedLevel_of_discardStar`) and neither does the `Relate` step (`dedLevel_relate`). -/
+theorem lev_of_arity_eq_relate [Kinds S] [Fintype ι] {Γ Δ Δ' : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} {ρ₀ : Subst S α α} {ρ : Ren S α}
+    (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) (hdis : XDiscardStar Δ Δ')
+    (hagree : ∀ p ∈ xVars (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]),
+      p ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) →
+      ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
+    (harity : ∀ p ∈ xVarStarFinset Γ,
+      dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel Γ p) :
+    ∀ p ∈ xDedList Γ, ∀ x : α p.1, ρ₀ p.1 p.2 = Term.var x →
+      dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) p := by
+  intro p hp x hx
+  have hpd : p ∈ xDed Γ := mem_xDedList.mp hp
+  have hpΓ : p ∈ xVars Γ :=
+    mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hpd))
+  have hpV : p ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) := fun hc => hX₀ (by
+    rw [← Set.mem_singleton_iff.mp hc]
+    exact hpΓ)
+  have hag := hagree p (xVars_mono (fun it hit => List.mem_append_left _ hit) hpΓ) hpV
+  obtain rfl : x = ρ p.1 p.2 := by
+    have he := hx.symm.trans hag
+    rwa [Term.var.injEq] at he
+  rw [dedLevel_relate hX₀ hpΓ, ← dedLevel_of_discardStar hdis]
+  exact harity p (mem_xVarStarFinset_of_mem_xDed hpd)
+
+/-- **`lem:term_princ`'s `Relate` case** (procedure.tex:6982–7040): either the measure drops across
+the step and its priority phase, or the system the phase first makes pre-resolved is **subsumed** by
+the one the step started from — which the stopping condition of a standard derivation forbids, so
+in a standard derivation the measure drops.
+
+The seven components, in order: the first five are the step's own bundle composed with the tail's
+(`xTermPreStep_relate`, `xTermPreStep_of_prioStar`), the sixth is `xQadd_le_relate`, and the seventh
+is the dichotomy (`arity_eq_or_xSar_lt_relate`), whose first branch feeds the subsumption
+(`xSubsumes_of_noUnifOk`) and whose second drops `sar`. The cascade is
+`measT_lt_or_eq_of_narr … _of_qadd`. -/
+theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [Fintype ι]
+    [∀ τ' : S.Srt, Infinite (α τ')] (i : ι) {R : Rules S α} (hR : R.Finite)
+    (hsubt : SubtermProperty R) {Z : (q : Sigma (Hole S α)) → α q.1}
+    {Cst : (τ' : S.Srt) → Term S α τ'} (hC : ∀ τ' : S.Srt, (Cst τ').varFinset = ∅)
+    {Γ Δ Δ' : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
+    {ρ₀ : Subst S α α} {ρ : Ren S α} {V' : Set (Sigma α)}
+    (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ)
+    (hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ →
+      ∃ y : α υ, t = fun _ => Term.var y)
+    (hwfΓ₁ : XSysWF (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
+    (hstratΓ₁ : XStrat (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
+    (hokΓ₁ : XNpsOk (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
+    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι, XPrioStar (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Θ₁ → XPrioStep Θ₁ Θ₂ →
+      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
+        Θ₂ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Θ₁ i μ)
+    (hprio : XPrioStar (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Δ') (hwfΔ : XSysWF Δ)
+    (hrun : XNoUnifStar (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ρ₀ Δ)
+    (hok : XNoUnifOk ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ρ₀ Δ V')
+    (hdis : XDiscardStar Δ Δ')
+    (hagree : ∀ p ∈ xVars (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]),
+      p ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) →
+      ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
+    (hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      ∃ y : α υ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (υ : S.Srt) (Y Y' : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hsep : ∀ p ∈ xValVars (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]),
+      p ∉ xDed (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
+    (hZres : ∀ q : Sigma (Hole S α), (⟨q.1, Z q⟩ : Sigma α) ∉ xVars (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ∧
+      (⟨q.1, Z q⟩ : Sigma α) ∉ xVars Δ)
+    (hRres : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset,
+      p ∉ xVars (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ∧ p ∉ xVars Δ) :
+    measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
+  have hbundle : XTermPreStep R i Γ Δ' :=
+    (xTermPreStep_relate i hR X₀ hrule hwf hwfΓ₁ hstrat hX₀).trans
+      (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio)
+  rcases measT_lt_or_eq_of_narr (Z := Z) (C := Cst) hbundle.pre.narr with h | hn
+  · exact Or.inl h
+  rcases measT_lt_or_eq_of_c (Z := Z) (C := Cst) hn (le_of_eq hbundle.pre.c) with h | hc
+  · exact Or.inl h
+  rcases measT_lt_or_eq_of_level (Z := Z) (C := Cst) hn hc (hbundle.level hn) with h | hl
+  · exact Or.inl h
+  rcases measT_lt_or_eq_of_nmatch (Z := Z) (C := Cst) hn hc hl (hbundle.nmatch hn) with h | hm
+  · exact Or.inl h
+  rcases measT_lt_or_eq_of_nres (Z := Z) (C := Cst) hn hc hl hm hbundle.pre.nres with h | hr
+  · exact Or.inl h
+  rcases measT_lt_or_eq_of_qadd hn hc hl hm hr
+    (xQadd_le_relate i hR hsubt hC hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hrun hok hdis hpreΔ
+      hnodupΔ hsep hZres hRres) with h | hq
+  · exact Or.inl h
+  -- the seventh: either every arity is kept, and the subsumption closes the case, or `sar` drops
+  rcases arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree hpreΔ
+    hnodupΔ with harity | hsar
+  · refine Or.inr (xSubsumes_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ ?_ ?_ xDedAfter_relate ?_
+      hpreΔ hnodupΔ (hcov_of_relate_readings hrule hX₀ hstrat hok)
+      (lev_of_arity_eq_relate hX₀ hdis hagree harity) ?_ ?_
+      fun it hit => List.mem_append_left _ hit)
+    · rw [xDedList_relate]
+      exact List.sublist_append_left _ _
+    · intro p hp hc
+      exact hX₀ (by
+        rw [← Set.mem_singleton_iff.mp hc]
+        exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+          (xDed_subset_xBound _ (mem_xDedList.mp hp))))
+    · intro p hp hpV
+      rw [xDedList_relate] at hp
+      rcases List.mem_append.mp hp with hd | hd
+      · exact hd
+      · exact absurd (Set.mem_singleton_iff.mpr (by simpa using hd)) hpV
+    · intro υ Y t hit hV
+      rcases List.mem_append.mp hit with hd | hd
+      · exact hpreΓ υ Y t hd
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+        rcases hd with heq | heq | heq
+        · refine absurd (Set.mem_singleton_iff.mpr ?_) hV
+          injection heq with e₁ e₂
+          subst e₁
+          obtain rfl := eq_of_heq e₂
+          rfl
+        · exact absurd heq (by simp)
+        · exact absurd heq (by simp)
+    · refine xKeptList_eq_dropSlack_relate (fun hc => hX₀ ?_) fun p hp => hp
+      exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ (mem_xDedList.mp hc)))
+    · intro p hp hc
+      exact hX₀ (by
+        rw [← Set.mem_singleton_iff.mp hc]
+        exact hp)
+  · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hsar)
+
+end RelatePrinc
+
 end Procedure

@@ -884,6 +884,24 @@ can be stated in the thesis' own terms:
   (`xKeptList_eq_dropSlack_context₂/₁/relate`) and contradict the derivation's stopping condition.
   Then the induction over `lem:term_princ` itself (procedure.tex:6873–6894).
 
+  **And the first case is assembled** — `Relate` (`measT_lt_or_subsumes_relate`), the case that
+  carries the endgame and the one the thesis treats last. It reads: either the measure drops across
+  the step and its priority phase, or `Σ ≥ Σ₂`. Its ingredients, now all in place, are the shape
+  every other case will take: the step's own bundle of the first five components
+  (`xTermPreStep_relate`, with its third and fourth from finding 115's reading of `Relate` as a
+  block step), the tail's (`xTermPreStep_of_prioStar`, which is `lem:term_preres` and
+  `lem:term_discard` composed), the sixth (`xQadd_le_relate`), the seventh as the dichotomy
+  (`arity_eq_or_xSar_lt_relate`), and the subsumption in its first branch
+  (`xSubsumes_of_noUnifOk` fed by `xKeptList_eq_dropSlack_relate`, `xDedAfter_relate`,
+  `xDedList_relate` and `lev_of_arity_eq_relate`, the last being the bridge from the dichotomy's
+  reading at `var*(Σ)` and the phase's end to the subsumption's at the run's constraints and the
+  run's end).
+
+  What the two `Context` cases still need, beyond the same plumbing: their first five components are
+  proved **at the step** but have to be composed with the tail's bundle as above, and `Context-1`
+  needs the one-step `Discard` surgery — the subsumption is built at that `Discard`'s target, where
+  `xDropSlack` loses the rule the step added (finding 112).
+
   And then `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
   derivation with the stopping condition, from one system saturated for the priority rules to the
