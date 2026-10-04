@@ -4685,7 +4685,17 @@ a few lines of `stepOfMem` plus the rule's own bookkeeping. The fourth is the ca
   (`not_mem_ded_coalesce`), a well-formed system binding each variable once.
 
 Well-formedness along the run is `xSysWF_of_preStar` through `XNoUnifStar.toPreStar`, so the lemma
-asks for it only at the start. With this the whole of §4.5's remaining machinery is in place: what
+asks for it only at the start.
+
+**And the record does not raise an arity** — `ar(Yρ) ≤ ar(Y)`, the `lev` field, which is the
+inequality finding 85's dichotomy is read off. That one is **generic**, not per-rule: a step's own
+record satisfies Lemma 4.17(3)'s second condition (`XNoUnifStep.recordOk`, which is the three
+existing per-rule lemmas collected), and that bounds the arity of what it puts at a constraint by
+that constraint's own; at anything else the record is the identity, so the only question left is
+whether the step *introduces* the variable — and it does that only for `Imitate`'s fresh ones,
+which are outside the system altogether. So `levStep_of_recordOk` serves all four cases with no
+case analysis, and the `Project` constructor gained one more premise (`hleg`) to feed
+`xRecordOk_project`. With this the whole of §4.5's remaining machinery is in place: what
 is left is to **use** it — `lem:term_princ`'s sixth and seventh components at the `Context` rules
 and the `Relate` endgame, where finding 85's dichotomy (either `ρ` restricted to `var*(Σ)` is
 invertible, so `XSubsumes` and the stopping condition is contradicted, or some arity drops and

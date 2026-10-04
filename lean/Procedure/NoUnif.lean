@@ -64,6 +64,7 @@ inductive XNoUnifStep : XSystem S α ι → Subst S α α → XSystem S α ι �
       {xs : List (Sigma α)}
       (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂) M
         (fun j => .app f hf fun i => ts i j))
+      (hleg : XRecipeOpen Γ₁ M)
       (hstep : XStep (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂) ++
           xRecordsFo xs Term.idSubst))) :
@@ -77,7 +78,7 @@ theorem XNoUnifStep.toStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (h : X
   cases h with
   | coalesce hne => exact .coalesce hne
   | imitate hf hpub Xs ts hXs hXsnd => exact .imitate hf hpub Xs ts hXs hXsnd
-  | project hf ts hrule hstep => exact hstep
+  | project hf ts hrule hleg hstep => exact hstep
 
 /-- **A run of them**, carrying the composite record. -/
 inductive XNoUnifStar : XSystem S α ι → Subst S α α → XSystem S α ι → Prop
@@ -213,7 +214,7 @@ theorem mem_xDed_of_noUnifStep_supp {Γ Δ : XSystem S α ι} {ρ : Subst S α �
     · subst hc
       exact mem_xDed_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
     · exact absurd (oneSubst_of_ne X _ p.2 hc) hp
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hstep =>
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hstep =>
     by_cases hc : p = (⟨τ, X⟩ : Sigma α)
     · subst hc
       exact mem_xDed_of_mem (List.mem_append_right _ (List.mem_cons_self ..))
@@ -257,7 +258,7 @@ theorem mem_xDed_or_fresh_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S 
       · exact absurd hid (by simp [XItem.dedVar])
       · exact Or.inl (List.mem_map.mpr ⟨jt, List.mem_append_right _
           (List.mem_cons_of_mem _ hc'), hid⟩)
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hstep =>
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hstep =>
     refine Or.inl ?_
     rcases List.mem_append.mp hit with hc | hc
     · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
@@ -304,7 +305,7 @@ theorem xValVars_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α
         exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_right _
           (List.mem_ofFn.mpr ⟨i, rfl⟩))) hi
       · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _ hc')) hp
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hstep =>
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hstep =>
     intro p hp
     obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
     have hmk : ∀ jt ∈ Γ₁ ++ XItem.solSo X M :: Γ₂, p ∈ XItem.valVars jt →
@@ -356,7 +357,7 @@ theorem xIntro_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α �
       · refine Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) ?_
         simpa [XItem.intro, XItem.bound] using hp
       · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _ hc')) hp
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hstep =>
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hstep =>
     intro p hp
     obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
     have hmk : ∀ jt ∈ Γ₁ ++ XItem.solSo X M :: Γ₂, p ∈ XItem.intro jt →
@@ -395,6 +396,53 @@ theorem not_mem_ded_coalesce {Δ₁ Δ₂ Δ₃ : XSystem S α ι} {τ : S.Srt} 
         · exact absurd heq (by simp)
         · exact hB (List.mem_map.mpr ⟨_, hd', rfl⟩)
 
+/-- **The record such a step applies satisfies Lemma 4.17(3)'s second condition**, which is what
+bounds the arity of what it puts at a constraint by that constraint's own. Each rule has it
+already; collecting them here is what makes `ar(Yρ) ≤ ar(Y)` available along a whole run. -/
+theorem XNoUnifStep.recordOk {Δ Θ : XSystem S α ι} {ρ' : Subst S α α} (hwf : XSysWF Δ)
+    (h : XNoUnifStep Δ ρ' Θ) : XRecordOk Δ Θ ρ' := by
+  cases h with
+  | @coalesce Δ₁ Δ₂ Δ₃ τ X₁ X₂ t hne =>
+    have hre : Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃)
+        = (Δ₁ ++ XItem.ded X₁ t :: Δ₂) ++ XItem.ded X₂ t :: Δ₃ := by simp
+    have hre' : Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃)
+        = (Δ₁ ++ XItem.ded X₁ t :: Δ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃ := by simp
+    rw [hre, hre']
+    exact xRecordOk_coalesce (hre ▸ hwf) (by rw [← hre, ← hre']; exact xLevelsOk_coalesce hwf)
+  | @imitate Δ₁ Δ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    exact xRecordOk_imitate hwf hXs (xLevelsOk_imitate hwf hXs)
+  | @project Δ₁ Δ₂ τ X M f hf ts xs hrule hleg hstep =>
+    have hwf' := xSysWF_of_step hwf hstep
+    have h1 := xRecordOk_project (μ := Term.idSubst) (xs := xs) hwf (by simpa using hwf') hleg
+      (by simpa using (xLevelsOk_project (μ := Term.idSubst) (M := M) (xs := xs) hwf))
+    simpa using h1
+
+/-- **A step does not raise the arity of a variable it keeps as a variable.** This is the
+inequality `ar(Yρ) ≤ ar(Y)` that `lem:term_princ`'s endgame reads its dichotomy off (finding 85),
+and it is generic: the record's own `XRecordOk` bounds the arity of what it puts at a constraint by
+that constraint's, and at anything else the record is the identity, so the question is only whether
+the step *introduces* the variable — which it does only for `Imitate`'s fresh ones, which are
+outside the system altogether. -/
+theorem levStep_of_recordOk {Δ Θ : XSystem S α ι} {ρ' : Subst S α α}
+    (hstep : XNoUnifStep Δ ρ' Θ) (hrec : XRecordOk Δ Θ ρ') {q : Sigma α} (hq : q ∈ xVars Δ)
+    {x : α q.1} (hx : ρ' q.1 q.2 = Term.var x) :
+    dedLevel Θ (⟨q.1, x⟩ : Sigma α) ≤ dedLevel Δ q := by
+  by_cases hc : q ∈ xDed Δ
+  · have h1 := (hrec.2 q hc).2
+    rw [hx, maxar_var] at h1
+    exact h1
+  · have hfix : ρ' q.1 q.2 = Term.var q.2 := by
+      by_contra hcc
+      exact hc (mem_xDed_of_noUnifStep_supp hstep hcc)
+    have hxq : (⟨q.1, x⟩ : Sigma α) = q := by
+      rw [hfix, Term.var.injEq] at hx
+      rw [← hx]
+    rw [hxq, dedLevel_eq_zero_of_not_mem hc]
+    refine le_of_eq (dedLevel_eq_zero_of_not_mem fun hcc => ?_)
+    rcases mem_xDed_or_fresh_of_noUnifStep hstep hcc with hd | hd
+    · exact hc hd
+    · exact hd hq
+
 /-- **Conclusion (v)**: no step adds a first-order variable to the constraints. `Coalesce` drops
 one of two constraints asking for the same value, `Imitate` replaces one by its arguments, and
 `Project` drops one outright; and a second-order substitution asks for nothing new. -/
@@ -431,7 +479,7 @@ theorem xCovered_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α
     · rcases List.mem_cons.mp hc with rfl | hc'
       · exact absurd hp (by simp [XItem.covered])
       · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _ hc')) hp
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hstep =>
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hstep =>
     intro p hp
     obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
     rcases List.mem_append.mp hit with hc | hc
@@ -495,7 +543,7 @@ theorem recipeVars_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S 
       · rcases List.mem_cons.mp hd with rfl | hd'
         · exact absurd hpit (by simp [XItem.recipeVars])
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ hd')
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hstep =>
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hstep =>
     by_cases hc : p = (⟨τ, X⟩ : Sigma α)
     · refine hint τ X _ (List.mem_append_left _
         (List.mem_map.mpr ⟨XItem.solSo X M, ?_, rfl⟩)) hc
@@ -619,6 +667,11 @@ structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α
   variables a later `Imitate` invents miss it. -/
   img : ∀ p ∈ xVars Γ, p ∉ V → ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
     (⟨p.1, x⟩ : Sigma α) ∈ xVars Δ
+  /-- And it does not raise the arity, which is the inequality `lem:term_princ`'s endgame reads
+  its dichotomy off: either every arity is kept, and the record is an invertible well-formed
+  renaming, or one of them strictly drops (finding 85). -/
+  lev : ∀ p ∈ xVars Γ, p ∉ V → ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+    dedLevel Δ (⟨p.1, x⟩ : Sigma α) ≤ dedLevel Γ p
   /-- **(i)** and the shape: every item of `Σ` that is not a constraint reappears in `Δ` with its
   recipes substituted — which is what `Σ' = Σρ` says away from `𝒞`. -/
   items : ∀ it ∈ Γ, XItem.dedVar it = none → XItem.substSo ρ it ∈ Δ
@@ -653,6 +706,11 @@ theorem XNoUnifOk.refl {V : Set (Sigma α)} {Γ : XSystem S α ι}
     simp only [Term.idSubst, Term.var.injEq] at hx
     subst hx
     exact hp
+  lev := by
+    rintro ⟨τ, y⟩ _ _ x hx
+    simp only [Term.idSubst, Term.var.injEq] at hx
+    subst hx
+    exact le_refl _
   items := fun it hit _ => by rwa [XItem.substSo_id]
   cov := fun _ hp => hp
 
@@ -693,7 +751,8 @@ and the first of `Coalesce`'s two cases. Everything but the constraints is bookk
 composite then *agrees* with the record the run had (`compSo_eq`). -/
 theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X : α τ₀}
     {N : Term S α τ₀}
-    {V'' : Set (Sigma α)} (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    {V'' : Set (Sigma α)} (hwf : XSysWF Δ) (hrun : XNoUnifStar Γ ρ Δ)
+    (h : XNoUnifOk V Γ ρ Δ V')
     (hstep : XNoUnifStep Δ (oneSubst X N) Θ) (hX : (⟨τ₀, X⟩ : Sigma α) ∈ V')
     (hpre : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Θ →
       (⟨τ, Y⟩ : Sigma α) ∉ V'' → ∃ x : α τ, t = fun _ => Term.var x)
@@ -723,6 +782,12 @@ theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X 
   img := fun p hp hpV x hx => by
     rw [h.compSo_eq hX hp hpV] at hx
     exact xVars_subset_of_noUnifStep hstep (h.img p hp hpV x hx)
+  lev := fun p hp hpV x hx => by
+    rw [h.compSo_eq hX hp hpV] at hx
+    have h2 : oneSubst X N p.1 x = Term.var x :=
+      oneSubst_of_ne X N x fun hc => h.v'img p hp hpV x hx (hc ▸ hX)
+    exact le_trans (levStep_of_recordOk hstep (hstep.recordOk hwf) (h.img p hp hpV x hx) h2)
+      (h.lev p hp hpV x hx)
   items := fun it hit hid => by
     rw [XItem.substSo_compSo]
     refine hitems _ (h.items it hit hid) ?_
@@ -733,7 +798,7 @@ theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X 
 application, so the variable they move is one `𝒞₁'` already holds (`mem_of_app`) and `stepOfMem`
 does the work; what each supplies is that the constraints of what it leaves are the constraints it
 was given — except `Imitate`'s own fresh ones, which go into `𝒞₁''`. -/
-theorem XNoUnifOk.stepProject [Kinds S] [Nonempty ι]
+theorem XNoUnifOk.stepProject [Kinds S] [Nonempty ι] (hwf : XSysWF Δ)
     (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
     {Δ₁ Δ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ} {f : S.Op}
     {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
@@ -757,7 +822,7 @@ theorem XNoUnifOk.stepProject [Kinds S] [Nonempty ι]
     · rcases List.mem_cons.mp hc with heq | hc'
       · exact absurd heq (by simp)
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
-  refine h.stepOfMem hrun hstep (h.mem_of_app hf hit)
+  refine h.stepOfMem hwf hrun hstep (h.mem_of_app hf hit)
     (fun τ' Y t hmem hV => h.pre τ' Y t (hded τ' Y t hmem) hV)
     (fun τ' Y Y' t hm hm' hV hV' => h.nodup τ' Y Y' t (hded τ' Y t hm) (hded τ' Y' t hm') hV hV')
     h.v'start (fun p hp hp' => absurd hp hp') ?_
@@ -772,7 +837,7 @@ theorem XNoUnifOk.stepProject [Kinds S] [Nonempty ι]
 
 /-- **`Imitate` keeps the invariant**, its own fresh constraints going into `𝒞₁''` — which they may,
 being fresh for everything the run has reached. -/
-theorem XNoUnifOk.stepImitate [Kinds S] [Nonempty ι]
+theorem XNoUnifOk.stepImitate [Kinds S] [Nonempty ι] (hwf : XSysWF Δ)
     (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
     {Δ₁ Δ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
     {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
@@ -811,7 +876,7 @@ theorem XNoUnifOk.stepImitate [Kinds S] [Nonempty ι]
     · rcases List.mem_cons.mp hc with heq | hc'
       · exact absurd heq (by simp)
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
-  refine h.stepOfMem hrun hstep (h.mem_of_app hf hit)
+  refine h.stepOfMem hwf hrun hstep (h.mem_of_app hf hit)
     (fun τ' Y t hmem hV => h.pre τ' Y t (hded τ' Y t hmem hV) fun hc => hV (Or.inl hc))
     (fun τ' Y Y' t hm hm' hV hV' => h.nodup τ' Y Y' t (hded τ' Y t hm hV) (hded τ' Y' t hm' hV')
       (fun hc => hV (Or.inl hc)) fun hc => hV' (Or.inl hc))
@@ -833,7 +898,8 @@ theorem XNoUnifOk.stepImitate [Kinds S] [Nonempty ι]
 
 /-- **`Coalesce` keeps the invariant when the constraint it resolves is already in `𝒞₁'`** — the
 first of the thesis' two cases for that rule, where it is `stepOfMem` like the other two rules. -/
-theorem XNoUnifOk.stepCoalesceMem [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+theorem XNoUnifOk.stepCoalesceMem [Kinds S] (hwf : XSysWF Δ)
+    (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
     {Δ₁ Δ₂ Δ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
     (hdec : Δ = Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃))
     (hX₂ : (⟨τ, X₂⟩ : Sigma α) ∈ V')
@@ -861,7 +927,7 @@ theorem XNoUnifOk.stepCoalesceMem [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
           · exact absurd heq (by simp)
           · exact List.mem_append_right _ (List.mem_cons_of_mem _
               (List.mem_append_right _ (List.mem_cons_of_mem _ hd')))
-  refine h.stepOfMem hrun hstep hX₂
+  refine h.stepOfMem hwf hrun hstep hX₂
     (fun τ' Y s hmem hV => h.pre τ' Y s (hded τ' Y s hmem) hV)
     (fun τ' Y Y' s hm hm' hV hV' => h.nodup τ' Y Y' s (hded τ' Y s hm) (hded τ' Y' s hm') hV hV')
     h.v'start (fun p hp hp' => absurd hp hp') ?_
@@ -931,7 +997,7 @@ theorem XNoUnifOk.stepCoalesceNew [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
     have heq : s = t := eq_of_ded_mem hwf hs hit₁
     rw [heq]
     exact h.pre τ X₂ t hit₂ hX₂
-  refine ⟨supp_of_noUnifStar (hrun.tail hstep), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨supp_of_noUnifStar (hrun.tail hstep), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     xCovered_subset_of_noUnifStar (hrun.tail hstep)⟩
   · -- the composite is still a variable map
     intro p hp hpV
@@ -1055,6 +1121,12 @@ theorem XNoUnifOk.stepCoalesceNew [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
     · rw [oneSubst_of_ne X₂ (Term.var X₁) y hc, Term.var.injEq] at hx
       subst hx
       exact xVars_subset_of_noUnifStep hstep (h.img p hp hpV y hy)
+  · -- and it does not raise the arity, `Coalesce` keeping the constraint that comes first
+    intro p hp hpV x hx
+    obtain ⟨y, hy⟩ := h.ren p hp hpV
+    rw [compSo_apply_of_var hy] at hx
+    exact le_trans (levStep_of_recordOk hstep (hstep.recordOk hwf) (h.img p hp hpV y hy) hx)
+      (h.lev p hp hpV y hy)
   · intro it hit hid
     rw [XItem.substSo_compSo]
     refine List.mem_map.mpr ⟨XItem.substSo ρ it, ?_, rfl⟩
@@ -1096,14 +1168,14 @@ theorem exists_noUnifOk [Kinds S] [Nonempty ι] {V : Set (Sigma α)}
     cases hstep with
     | @coalesce Δ₁ Δ₂ Δ₃ τ X₁ X₂ t hne =>
       by_cases hc : (⟨τ, X₂⟩ : Sigma α) ∈ V'
-      · exact ⟨V', h.stepCoalesceMem hrun rfl hc (.coalesce hne)⟩
+      · exact ⟨V', h.stepCoalesceMem hwfΔ hrun rfl hc (.coalesce hne)⟩
       · exact ⟨V' \ {(⟨τ, X₁⟩ : Sigma α)},
           h.stepCoalesceNew hrun hwfΔ rfl hne hc (.coalesce hne)⟩
     | @imitate Δ₁ Δ₂ τ X f hf hpub Xs ts hXs hXsnd =>
       exact ⟨V' ∪ {p : Sigma α | ∃ i, p = (⟨S.argSort f i, Xs i⟩ : Sigma α)},
-        h.stepImitate hrun hXs rfl (.imitate hf hpub Xs ts hXs hXsnd)⟩
-    | @project Δ₁ Δ₂ τ X M f hf ts xs hrule hstep' =>
-      exact ⟨V', h.stepProject hrun rfl (.project hf ts hrule hstep')⟩
+        h.stepImitate hwfΔ hrun hXs rfl (.imitate hf hpub Xs ts hXs hXsnd)⟩
+    | @project Δ₁ Δ₂ τ X M f hf ts xs hrule hleg hstep' =>
+      exact ⟨V', h.stepProject hwfΔ hrun rfl (.project hf ts hrule hleg hstep')⟩
 
 end NoUnifOk
 
