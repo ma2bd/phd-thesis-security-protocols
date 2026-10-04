@@ -4427,13 +4427,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    checked first is the other direction: that each `Context` rule's **own** equation still lands in
    `Qadd`, since the strict drop at `Discard` and the bound at `Context` both read it there.
 
-   That check is not immediate. `Context`'s `hμvars` premise puts the unifier's images inside
+   **And the check comes out.** `Context`'s `hμvars` premise puts the unifier's images inside
    `Val.vars (tv q) ∪ var(q.2)` — the values of the rules it reuses **and** the variables of the
-   `lᵢ`, which are fresh for the system. So the images need not be values' variables on the face of
-   it; what should force them there is `hunif`, `(tv q)μ = (q.2)μ`, which says the `lᵢμ` *are* the
-   `tᵢμ`. Whether that closes the gap, and under which of the rule's premises, is the thing to
-   settle before changing the definition — and it is the same question `xNres_le_context₁/₂`'s
-   `himg` hypothesis raises from the other side (the plan's note there).
+   `lᵢ`, which `hqfresh` says are fresh for the system; outside its support `μ` is the identity
+   (`hsupp`). So every variable of an `lᵢμ` is either a variable of some `tⱼ` — a value of a rule the
+   system has, hence in `xValVars Γ` — or one of the fresh `var(lⱼ)`, hence **not in `xVarFinset Γ`
+   at all**. The two readings therefore agree on exactly the equations the `Context` rules produce:
+   a variable of `lᵢμ` is in `xVarFinset Γ` if and only if it is in `xValVars Γ`. On arbitrary
+   `(d, μ, rcp)` they differ, but only by shrinking `Qadd`, which is the safe direction for an
+   upper bound.
+
+   So the change is safe, and the order of work is: read the conjunct at `xValVars`, then
+   `XQaddCtxOk.ren` is the mirror of `XQaddCtxOk.mono` with three conjuncts to discharge, and then
+   `xQaddSet`'s three clauses, the first of which is already done (`xQaddDiscardSet_ren`). Note that
+   this is the same question `xNres_le_context₁/₂`'s `himg` hypothesis raises from the other side:
+   both are asking how much of "`μ`'s images are old" the rule's premises actually give, and the
+   answer is "the `tⱼ` half, with the `lⱼ` half excluded rather than included".
 
 ## Plan for the rest, and what the encoding should let us cut
 
