@@ -4532,6 +4532,13 @@ theorem dedLevel_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' :
     subst hjt
     exact ⟨rfl, by simp [XItem.dedVar]⟩) Γ₁ Γ₂
 
+/-- **Inserting a rule moves no `maxpar`**, the parameters being those of the `pub` items. -/
+theorem maxpar_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' : Term S α τ')
+    (v : Val S α ι τ') {τ : S.Srt} (N : Term S α τ) :
+    maxpar (Γ₁ ++ XItem.know M' v :: Γ₂) N = maxpar (Γ₁ ++ Γ₂) N := by
+  rw [maxpar, maxpar]
+  exact Finset.sup_congr rfl fun q _ => parLevel_insert_know M' v q
+
 end InsertKnowLevels
 
 section InsertKnowFacts
@@ -4551,6 +4558,24 @@ theorem xFactsNorm_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M'
     simp only [List.mem_append, List.mem_cons] at hr' ⊢
     tauto
 
+/-- **A fact of a system with a rule inserted is a fact of the system, or that rule's own.** -/
+theorem mem_xFactsSyn_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} {M' : Term S α τ'}
+    {v : Val S α ι τ'} {F : XFact S α ι}
+    (hF : F ∈ xFactsSyn (Γ₁ ++ XItem.know M' v :: Γ₂)) :
+    F ∈ xFactsSyn (Γ₁ ++ Γ₂) ∨ F.2.1.varFinset = M'.varFinset := by
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  rcases List.mem_append.mp hit with hit' | hit'
+  · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_left _ hit', hfact⟩)
+  · rcases List.mem_cons.mp hit' with heq | hit''
+    · refine Or.inr ?_
+      rw [heq] at hfact
+      simp only [XItem.factC, XItem.fact, Option.some.injEq] at hfact
+      have h1 := congrArg (fun q : (υ : S.Srt) × Term S α υ => q.2.varFinset)
+        (congrArg (fun G : XFact S α ι => (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ)) hfact)
+      dsimp only at h1
+      rw [← h1, Term.subst_id]
+    · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_right _ hit'', hfact⟩)
+
 end InsertKnowFacts
 
 section InsertKnowVisible
@@ -4568,6 +4593,24 @@ theorem xVisibleAt_insert_know {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M'
     exact har
   · rw [maxpar_congr_of_parLevel (parLevel_insert_know M' v)]
     exact hp
+
+/-- **So a derivation below the recipe of a rule does not read a rule inserted above it**, and is
+a derivation of the system without that rule. This is what the `Discard` phase of
+`lem:term_princ`'s `Context` cases needs (finding 104(3)): the rule `Context-1` adds sits at the
+step's own insertion point, and a `Discard` of a rule below it cannot reach it — `N ⪯ M` bounds
+`N`'s parameters by `maxpar(M)`, and `XDed.restrict_maxpar` says the derivation reads no recipe
+past that bound. -/
+theorem xDed_drop_know_of_maxpar_lt {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} {M' : Term S α τ'}
+    {v : Val S α ι τ'} {k : ℕ} (hM' : k < maxpar (Γ₁ ++ Γ₂) M')
+    {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}
+    (h : XDed (xFactsSyn (Γ₁ ++ XItem.know M' v :: Γ₂)) N t)
+    (hk : maxpar (Γ₁ ++ Γ₂) N ≤ k) :
+    XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t := by
+  refine XDed.mono ?_ (h.restrict_maxpar (Γ := Γ₁ ++ Γ₂) hk)
+  rintro F ⟨hF, hFk⟩
+  rcases mem_xFactsSyn_insert_know hF with h1 | h1
+  · exact h1
+  · exact absurd hFk (by rw [maxpar, h1, ← maxpar]; omega)
 
 end InsertKnowVisible
 

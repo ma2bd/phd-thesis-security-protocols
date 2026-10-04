@@ -197,6 +197,31 @@ theorem xPrec_of_subset {τ τ' : S.Srt} {M : Term S α τ} {N : Term S α τ'}
 
 end Prec
 
+/-! ## What the pre-order keeps out of a derivation -/
+
+section PrecDed
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ : XSystem S α ι}
+
+/-- **A derivation stays below the recipe it builds**: a recipe is built from the recipes of the
+facts it reads, so every one of those is bounded by `maxpar` of the result, and a fact whose recipe
+reaches a parameter beyond that bound is out of the derivation's reach. Stated as a restriction of
+the fact set, which is the form `Discard`'s `N ⪯ M` is spent in: the rules the step may use are the
+ones whose recipes `maxpar` does not place above the one it removes. -/
+theorem XDed.restrict_maxpar {F : Set (XFact S α ι)} {k : ℕ} :
+    ∀ {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ}, XDed F N t → maxpar Γ N ≤ k →
+      XDed {G ∈ F | maxpar Γ G.2.1 ≤ k} N t := by
+  intro τ N t h
+  induction h with
+  | fact hmem => exact fun hk => .fact ⟨hmem, hk⟩
+  | app hf hpub Ms ts _ ih =>
+    intro hk
+    refine .app hf hpub Ms ts fun i => ih i (le_trans ?_ hk)
+    rw [maxpar_app]
+    exact Finset.le_sup (f := fun i => maxpar Γ (Ms i)) (Finset.mem_univ i)
+
+end PrecDed
+
 /-! ## The bridge to the positional conditions -/
 
 section Bridge

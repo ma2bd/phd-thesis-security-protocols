@@ -4543,13 +4543,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    of `Φρ` **whose derivation avoids the rule `Context-1` added** would have been available at `Σ`,
    contradicting the saturation that the phase shape of a standard derivation gives `Σ`.
 
-   **The half that is open**: that such a `Discard` cannot *use* the added rule. That is the exact
-   analogue of `cor:appl_context`, which the thesis proves for `Project` ("la règle `Project`
-   n'utilise pas la règle ajoutée", procedure.tex:7194–7196) and does not state for `Discard`. If
-   it fails, the endgame reaches a `Σ₂'` with `Φ₂' ⊊ Φρ` and no component dropped, where `Σ ≥ Σ₂'`
-   is false as `≥` is defined — the thesis' inclusion would then have to be replaced by a different
-   argument, not by an equality. Flagged as the one place in the endgame where the proof as written
-   does not close.
+   **The other half, and how far the pre-order carries it.** What is left is that such a `Discard`
+   cannot *use* the added rule — the exact analogue of `cor:appl_context`, which the thesis proves
+   for `Project` ("la règle `Project` n'utilise pas la règle ajoutée", procedure.tex:7194–7196) and
+   does not state for `Discard`. **The pre-order gives it for every rule below the insertion
+   point**, and that much is now proved: a derivation is built from the recipes of the facts it
+   reads, so every one of them is bounded by `maxpar` of the recipe derived
+   (`XDed.restrict_maxpar`); `Discard`'s own premise `N ⪯ M` bounds that by `maxpar(M)`; and
+   inserting a rule moves no `maxpar` (`maxpar_insert_know`). So a `Discard` of a rule `M ▷ t` with
+   `maxpar(M) < maxpar(M')` reads nothing of the inserted rule and is a `Discard` of the system
+   without it (`xDed_drop_know_of_maxpar_lt`), which with the half above contradicts `Σ`'s
+   saturation.
+
+   **What is still open is the rules above the insertion point.** `Context-1` inserts its block at
+   a position the step chooses — the thesis' free arity `k ∈ {0,…,k₀}` — so a rule of `Φρ` sitting
+   after it can have `maxpar(M) ≥ maxpar(M')`, and for those the argument gives nothing. If such a
+   `Discard` really can fire, the endgame reaches a `Σ₂'` with `Φ₂' ⊊ Φρ` and no component dropped,
+   where `Σ ≥ Σ₂'` is false as `≥` is defined — the thesis' inclusion would then have to be
+   replaced by a different argument, not by an equality. Flagged as the one place in the endgame
+   where the proof as written does not close.
 
 ## Plan for the rest, and what the encoding should let us cut
 
