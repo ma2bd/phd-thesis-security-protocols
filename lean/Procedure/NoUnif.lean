@@ -1217,4 +1217,56 @@ theorem fix_xValVars_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α �
 
 end NoUnifOk
 
+/-! ## What the phase hands the two `Context` clauses -/
+
+section NoUnifDed
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **A pre-resolution step that applies no unifier replays a derivation of `Φ^𝒩` through its own
+record**, the values untouched: this is `lem:inv_deduc_local`(1) at the three rules, read with the
+record given rather than existential. `Project`'s occurs check comes out of its legality premise
+(`not_mem_varFinset_of_xRecipeOpen`). -/
+theorem xDedNorm_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XNoUnifStep Γ ρ Δ) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+      XDed (xFactsNorm R Γ) N u → XDed (xFactsNorm R Δ) (N.subst ρ) u := by
+  cases h with
+  | coalesce hne => exact fun hded => xDedNorm_coalesce hwf hded
+  | imitate hf hpub Xs ts hXs hXsnd => exact fun hded => xDedNorm_imitate hf hpub hwf hded
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hstep =>
+    intro υ N u hded
+    have h1 := xDedNorm_project (xs := xs) hf hwf hok hrule
+      (not_mem_varFinset_of_xRecipeOpen hwf hleg) (μ := Term.idSubst) rfl hded
+    rwa [xSubstFo_id, isubst_diag_id] at h1
+
+/-- **And so does a whole run**, through the record it composes. -/
+theorem xDedNorm_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XNoUnifStar Γ ρ Δ) :
+    ∀ {υ : S.Srt} {N : Term S α υ} {u : Val S α ι υ},
+      XDed (xFactsNorm R Γ) N u → XDed (xFactsNorm R Δ) (N.subst ρ) u := by
+  induction h with
+  | refl =>
+    intro υ N u hded
+    rwa [Term.subst_id]
+  | tail hrun hstep ih =>
+    intro υ N u hded
+    have h2 := xDedNorm_of_noUnifStep (R := R) (xSysWF_of_preStar hwf hrun.toPreStar)
+      (xNpsOk_of_preStar hok hrun.toPreStar) hstep (ih hded)
+    rwa [← Term.subst_compSo] at h2
+
+/-- **Every constraint of the system a run starts from is derivable in the system it reaches**, by
+the image of its own variable — the derivation the two `Context` clauses of `Qadd` ask for at the
+`yⱼ` (finding 104(2)): the rule puts the fresh `Yⱼ` there and adds the constraint `Yⱼ ▷? yⱼμ`, and
+the pre-resolution phase that follows resolves it, which is this statement read at that
+constraint. -/
+theorem xDedNorm_ded_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hwf : XSysWF Γ) (hok : XNpsOk Γ) (h : XNoUnifStar Γ ρ Δ)
+    {τ : S.Srt} {Y : α τ} {u : Val S α ι τ} (hit : XItem.ded Y u ∈ Γ) :
+    XDed (xFactsNorm R Δ) (ρ τ Y) u := by
+  have h1 := xDedNorm_of_noUnifStar hwf hok h (xDedNorm_of_ded (R := R) hit)
+  rwa [Term.subst_var] at h1
+
+end NoUnifDed
+
 end Procedure

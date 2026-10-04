@@ -797,6 +797,22 @@ theorem not_mem_xIntro_of_intro {Γ₁ Γ₂ : XSystem S α ι} {it : XItem S α
   obtain ⟨A₁, A₂, hA⟩ := List.append_of_mem hjt
   exact h.intro_ne (Γ₁ := Γ₁) (Γ₂ := A₁) (Γ₃ := A₂) (by rw [hA]) hp hp'
 
+/-- **A recipe legal at a prefix does not mention what the prefix is followed by**: the variable a
+later constraint introduces is introduced nowhere else, a well-formed system binding each variable
+once. This is `Project`'s occurs check, read off its legality premise — which is why
+`XNoUnifStep.project` does not have to carry it. -/
+theorem not_mem_varFinset_of_xRecipeOpen {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {t : Val S α ι τ} {υ : S.Srt} {M : Term S α υ}
+    (hwf : XSysWF (Γ₁ ++ XItem.ded X t :: Γ₂)) (hleg : XRecipeOpen Γ₁ M) :
+    (⟨τ, X⟩ : Sigma α) ∉ M.varFinset := by
+  intro hc
+  have h1 := hleg.2 (Finset.mem_coe.mpr hc)
+  have h2 := (not_mem_xIntro_of_intro hwf (it := XItem.ded X t) (p := ⟨τ, X⟩)
+    (by simp [XItem.intro, XItem.bound])).1
+  rcases h1 with h1 | h1
+  · exact h2 (xBound_subset_xIntro _ (xPars_subset_xBound _ h1))
+  · exact h2 (xBound_subset_xIntro _ (xDed_subset_xBound _ h1))
+
 end Intro
 
 /-! ## Well-formedness of a system whose recipes a rule has substituted -/
