@@ -5179,6 +5179,42 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    blocks, where its arity is the prefix's own parameter count whichever block it ended up in; or in
    the suffix, where the same parameters stand before it either way.
 
+112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
+   of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the
+   thesis leaves to the reader.
+
+   **Where the subsumption is built.** Not at the end of the `Discard` phase. The thesis' `Σ₂'` is
+   the first system without the rule `Context-1` added, and the phase may discard *other* rules
+   after it — so at the phase's end `Φ₂' ⊊ Φρ` again, and the mutual case of finding 104(3) makes
+   that consistent with no component dropping. The subsumption is therefore built at the **one-step
+   target** of the `Discard` that removes the added rule (`Context-1`), and at **`Σ₂` itself**
+   (`Context-2`, `Relate`, which add no rule), both reachable by `XStdReach`, which is what the
+   stopping condition is stated against. The measure comparison stays at the phase's end, where only
+   inequalities are needed. This is finding 108's clause (3) spent exactly once.
+
+   **What the equality decomposes into.** `xDropSlack` keeps the parameters, `Φ`, `𝒞` and the
+   equality and disequality constraints (finding 110), so there are four parts, and three are free:
+   no pre-resolution rule publishes a parameter, none touches an `eq` or a `neq` (`Constrain` is a
+   main rule, not a phase rule), and none creates or destroys a `know` — each either substitutes the
+   recipes everywhere or inserts and deletes `ded` and record items. The fourth is `𝒞₂ = 𝒞₀ρ` **in
+   order**, and that is the whole content.
+
+   **The invariant that gives the order.** Each phase rule's effect on the list of constraints is
+   one of: delete one (`Coalesce`, `Project`), or replace one by a block at its own position
+   (`Imitate`). So the *relative order of the survivors* is never disturbed. What can disturb the
+   correspondence is `Coalesce` **re-pointing** the record: it keeps the constraint that comes
+   first, so if the earlier of the two is one the step itself added, a constraint of `𝒞` is deleted
+   and its image becomes the block's, at another position. The composable invariant is therefore
+
+   > if a constraint of `𝒞` has an image that is not its own descendant, then its arity has
+   > strictly dropped,
+
+   which each step preserves, arities never rising along a run (`XNoUnifOk.lev`). In branch one all
+   arities are preserved, so no re-pointing ever happened, every constraint of `𝒞` kept its own
+   descendant, and the order follows. The two ways the earlier constraint can be the block's are
+   both closed: at equal arity by finding 111's insertion convention, and at unequal arity by the
+   arity drop itself, which is branch **two**.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
