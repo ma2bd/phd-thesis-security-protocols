@@ -703,14 +703,6 @@ theorem fix_binders_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
 
 end NoUnifStepFacts
 
-/-- **The run's own constraints come last in their zone** — finding 112's second invariant. `K` is
-the list of constraints being tracked; anything else of the same arity stands *after* them, which is
-what keeps `Coalesce`, which prefers the constraint that comes first, from preferring one the run
-created. -/
-def XDedAfter [DecidableEq (Sigma α)] (K : List (Sigma α)) (Γ : XSystem S α ι) : Prop :=
-  ∀ p ∈ K, ∀ q ∈ xDedList Γ, q ∉ K → dedLevel Γ q = dedLevel Γ p →
-    [p, q].Sublist (xDedList Γ)
-
 section DedOrder
 
 variable [Kinds S] [DecidableEq (Sigma α)]

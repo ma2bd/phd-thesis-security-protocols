@@ -3889,6 +3889,32 @@ theorem xLevelSum_le_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Te
     (fun υ N u => not_know_mem_block₂ d N u)
     (xNarrSet_subset_of_context₂ d Ys rcp ctx' hsupp) heq
 
+/-- **`Context-2`'s five**, bundled as the step side of its case of `lem:term_princ`: the first two
+outright, the third and fourth once the first has not moved, and the fifth from the rule's own
+premises. -/
+theorem xTermMain_context₂ [Finite ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hwf : XSysWF (Γ₁ ++ Γ₂))
+    (hwf' : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2)) :
+    XTermMain R i (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
+  ⟨xNarr_le_of_context₂ d Ys rcp ctx' hsupp, cCount_context₂ d Ys rcp ctx' μ xs,
+    fun heq => xLevelSum_le_context₂ i hR d hwf hwf' hstrat hYnew hsupp heq,
+    fun heq => xNmatch_le_context₂ i hR d Ys rcp ctx' hsupp heq,
+    xNres_le_context₂ d himg hrules hunif⟩
+
 end BlockLevel
 
 /-! ## `Relate`'s third and fourth components
@@ -4008,41 +4034,11 @@ theorem XTermPreStep.rfl' [Finite ι] (R : Rules S α) (i : ι) (Γ : XSystem S 
     XTermPreStep R i Γ Γ :=
   ⟨XTermPre.rfl' R i Γ, fun _ => le_rfl, fun _ => le_rfl⟩
 
-/-- **The five components a *main* step has to bound**, which is `XTermPreStep` without the
-auxiliary count of terms: the `Context` rules **raise** that count — the thesis' own
-`|Σ₁|¹_st ≤ |Σ|¹_st + |𝒳|_st` (procedure.tex:7076–7077) — and it is not one of the seven. So this is
-the bundle every case of `lem:term_princ` composes: the step's five and the priority tail's. -/
-structure XTermMain (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
-  /-- `narr(Σ') ≤ narr(Σ)`. -/
-  narr : xNarr R Δ i ≤ xNarr R Γ i
-  /-- `c(Σ') = c(Σ)`. -/
-  c : cCount Δ = cCount Γ
-  /-- `ℓ(Σ') ≤ ℓ(Σ)`, once the first component has not moved. -/
-  level : xNarr R Δ i = xNarr R Γ i → xLevelSum R Δ ≤ xLevelSum R Γ
-  /-- `nmatch(Σ') ≤ nmatch(Σ)`, under the same condition. -/
-  nmatch : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i ≤ xNmatch R Γ i
-  /-- `nres(Σ') ≤ nres(Σ)`. -/
-  nres : xNres Δ ≤ xNres Γ
-
 /-- **A priority step's bundle is one of these**, forgetting the count of terms. -/
 theorem XTermPreStep.toMain {i : ι} {Γ Δ : XSystem S α ι} (h : XTermPreStep R i Γ Δ) :
     XTermMain R i Γ Δ :=
   ⟨h.pre.narr, h.pre.c, h.level, h.nmatch, h.pre.nres⟩
 
-/-- **And they compose**, the conditional pair for the same reason as before: the first component
-never rises, so if it has not moved from one end to the other it has not moved at either step. -/
-theorem XTermMain.trans {i : ι} {Γ Δ Θ : XSystem S α ι} (h₁ : XTermMain R i Γ Δ)
-    (h₂ : XTermMain R i Δ Θ) : XTermMain R i Γ Θ := by
-  have hmid : xNarr R Θ i = xNarr R Γ i →
-      xNarr R Δ i = xNarr R Γ i ∧ xNarr R Θ i = xNarr R Δ i := by
-    intro heq
-    have h1 := h₁.narr
-    have h2 := h₂.narr
-    omega
-  exact ⟨h₂.narr.trans h₁.narr, h₂.c.trans h₁.c,
-    fun heq => le_trans (h₂.level (hmid heq).2) (h₁.level (hmid heq).1),
-    fun heq => le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1),
-    h₂.nres.trans h₁.nres⟩
 
 /-- **And the six compose along a derivation.** The conditional pair composes because the first
 component never rises: if it has not moved from one end to the other, it has not moved at any

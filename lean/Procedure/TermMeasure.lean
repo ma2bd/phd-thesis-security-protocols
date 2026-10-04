@@ -1116,6 +1116,49 @@ theorem measT_lt_of_sar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
     (Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ h)))))
 
+end Meas
+
+section Main
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **The five components a *main* step has to bound**, which is `XTermPreStep` without the
+auxiliary count of terms: the `Context` rules **raise** that count — the thesis' own
+`|Σ₁|¹_st ≤ |Σ|¹_st + |𝒳|_st` (procedure.tex:7076–7077) — and it is not one of the seven. So this is
+the bundle every case of `lem:term_princ` composes: the step's five and the priority tail's. -/
+structure XTermMain (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
+  /-- `narr(Σ') ≤ narr(Σ)`. -/
+  narr : xNarr R Δ i ≤ xNarr R Γ i
+  /-- `c(Σ') = c(Σ)`. -/
+  c : cCount Δ = cCount Γ
+  /-- `ℓ(Σ') ≤ ℓ(Σ)`, once the first component has not moved. -/
+  level : xNarr R Δ i = xNarr R Γ i → xLevelSum R Δ ≤ xLevelSum R Γ
+  /-- `nmatch(Σ') ≤ nmatch(Σ)`, under the same condition. -/
+  nmatch : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i ≤ xNmatch R Γ i
+  /-- `nres(Σ') ≤ nres(Σ)`. -/
+  nres : xNres Δ ≤ xNres Γ
+
+/-- **And they compose**, the conditional pair for the same reason as before: the first component
+never rises, so if it has not moved from one end to the other it has not moved at either step. -/
+theorem XTermMain.trans {i : ι} {Γ Δ Θ : XSystem S α ι} (h₁ : XTermMain R i Γ Δ)
+    (h₂ : XTermMain R i Δ Θ) : XTermMain R i Γ Θ := by
+  have hmid : xNarr R Θ i = xNarr R Γ i →
+      xNarr R Δ i = xNarr R Γ i ∧ xNarr R Θ i = xNarr R Δ i := by
+    intro heq
+    have h1 := h₁.narr
+    have h2 := h₂.narr
+    omega
+  exact ⟨h₂.narr.trans h₁.narr, h₂.c.trans h₁.c,
+    fun heq => le_trans (h₂.level (hmid heq).2) (h₁.level (hmid heq).1),
+    fun heq => le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1),
+    h₂.nres.trans h₁.nres⟩
+
+end Main
+
+section Meas2
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
+
 /-! ### The cascade the per-rule proofs run
 
 Every per-rule proof of `lem:term_princ` reads the components in order: a bound on the next one
@@ -1208,6 +1251,6 @@ theorem measT_lt_or_eq_of_sar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → 
   · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hlt)
   · exact Or.inr heq
 
-end Meas
+end Meas2
 
 end Procedure

@@ -122,6 +122,11 @@ theorem xDedList_cons_of_none {it : XItem S α ι} (h : XItem.dedVar it = none)
     (Γ : XSystem S α ι) : xDedList (it :: Γ) = xDedList Γ := by
   rw [xDedList, List.filterMap_cons, h, xDedList]
 
+@[simp] theorem xDedList_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xDedList (xSubstFo μ Γ) = xDedList Γ := by
+  rw [xDedList, xSubstFo, List.filterMap_map, xDedList]
+  exact List.filterMap_congr fun it _ => by rw [Function.comp_apply, XItem.dedVar_substFo]
+
 @[simp] theorem xDedList_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
     xDedList (xSubstSo ρ Γ) = xDedList Γ := by
   rw [xDedList, xSubstSo, List.filterMap_map, xDedList]
@@ -290,6 +295,88 @@ theorem xDedList_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ
   rw [xDedList_append, xDedList_xRecordsFo, List.append_nil, xDedList_xSubstSo]
   simp only [xDedList_append,
     xDedList_cons_of_none (rfl : XItem.dedVar (XItem.solSo X M) = none)]
+
+/-- **The run's own constraints come last in their zone** — finding 112's second invariant. `K` is
+the list of constraints being tracked; anything else of the same arity stands *after* them, which is
+what keeps `Coalesce`, which prefers the constraint that comes first, from preferring one the run
+created. -/
+def XDedAfter (K : List (Sigma α)) (Γ : XSystem S α ι) : Prop :=
+  ∀ p ∈ K, ∀ q ∈ xDedList Γ, q ∉ K → dedLevel Γ q = dedLevel Γ p →
+    [p, q].Sublist (xDedList Γ)
+
+/-! ### What a `Context` rule's block does to the list of constraints
+
+The step that opens a phase inserts its block at the **end of an arity zone** (finding 111), and
+that is what gives finding 112's second invariant at the step: the block's own constraints come last
+among those of their arity, because the ones after the insertion point have a strictly greater one.
+-/
+
+/-- **The constraints a `Context-2` step leaves**: the old ones with the block's inserted at the
+block's own place. -/
+theorem xDedList_context₂ [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀} {μ : Subst S α α}
+    {xs : List (Sigma α)} :
+    xDedList (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      = xDedList Γ₁ ++ xDedList (d.block₂ (ι := ι) Ys rcp ctx') ++ xDedList Γ₂ := by
+  rw [xDedList_append, xDedList_xRecordsFo, List.append_nil, xDedList_xSubstFo,
+    xDedList_append, xDedList_append]
+
+/-- **And the block's own constraints get the arity of the position it is inserted at.** -/
+theorem dedLevel_context₂_fresh [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    {q₀ : Sigma (Hole S α)} (hq₀ : q₀ ∈ d.ys) :
+    dedLevel (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      (⟨q₀.1, Ys q₀⟩ : Sigma α) = nPars Γ₁ := by
+  have hmem : (⟨q₀.1, Ys q₀⟩ : Sigma α) ∈ xDed (d.block₂ (ι := ι) Ys rcp ctx') := by
+    refine mem_xDed_of_mem (t := fun _ => q₀.2) ?_
+    rw [Decomp.block₂]
+    exact List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨q₀, hq₀, rfl⟩))
+  have hnot : (⟨q₀.1, Ys q₀⟩ : Sigma α) ∉ xDed Γ₁ := fun hc =>
+    hYnew q₀ (List.mem_append_left _ hq₀) (mem_xVars_of_mem_xIntro
+      (xBound_subset_xIntro _ (xDed_subset_xBound _ (by rw [xDed_append]; exact Or.inl hc))))
+  rw [dedLevel_substFo_records]
+  exact dedLevel_append_block (par_eq_none_of_mem_block₂ d) hnot hmem
+
+/-- **So the block comes last in its arity zone** (finding 112's second invariant, at the step). The
+constraints after the insertion point carry a strictly greater arity, which is what the position
+buys (`exists_zone_end`), so an old constraint of the block's own arity stands before it. -/
+theorem xDedAfter_context₂ [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀} {μ : Subst S α α}
+    {xs : List (Sigma α)}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+    XDedAfter (xDedList (Γ₁ ++ Γ₂))
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  intro p hp q hq hqK hlev
+  rw [xDedList_context₂] at hq ⊢
+  -- `q` is one of the block's own constraints
+  have hqb : q ∈ xDedList (d.block₂ (ι := ι) Ys rcp ctx') := by
+    rcases List.mem_append.mp hq with hc | hc
+    · rcases List.mem_append.mp hc with hd | hd
+      · exact absurd (by rw [xDedList_append]; exact List.mem_append_left _ hd) hqK
+      · exact hd
+    · exact absurd (by rw [xDedList_append]; exact List.mem_append_right _ hc) hqK
+  obtain ⟨q₀, hq₀, rfl⟩ : ∃ q₀ ∈ d.ys, q = (⟨q₀.1, Ys q₀⟩ : Sigma α) := by
+    obtain ⟨jt, hjt, hdv⟩ := List.mem_filterMap.mp hqb
+    obtain ⟨q₀, hq₀, rfl⟩ := dedVar_of_mem_block₂ d jt hjt q hdv
+    exact ⟨q₀, hq₀, rfl⟩
+  -- so `p` has the block's arity, and the constraints after the block have more
+  rw [dedLevel_context₂_fresh d hYnew hq₀,
+    dedLevel_context₂ d hYnew (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (xDed_subset_xBound _ (mem_xDedList.mp hp))))] at hlev
+  have hp₁ : p ∈ xDedList Γ₁ := by
+    rw [xDedList_append] at hp
+    rcases List.mem_append.mp hp with hc | hc
+    · exact hc
+    · have hgt := hzone p (mem_xDedList.mp hc)
+      omega
+  exact pair_sublist_of_mem hp₁ hqb
 
 end Steps
 
