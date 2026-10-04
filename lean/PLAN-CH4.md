@@ -4948,6 +4948,43 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    therefore never has to look ahead — which is the whole content of the plan's earlier remark, now
    with the direction stated the right way round.
 
+109. **§4.1.3's subsumption order is displayed more strictly than it is meant, and the encoding
+   implemented the display — so the endgame's `Context` case cannot build the subsumption it needs.**
+   Definition §4.1.3 asks of `Σ ≥ Σ'` that
+   `Φρ = Φ', Ψρ = Ψ', 𝒞ρ = 𝒞', 𝒩ρ ⊆ 𝒩', σρ = σ'` (procedure.tex:1653–1657). The prose immediately
+   after reads the last clause differently: "`σ'` est égale à `σ` augmentée d'une substitution
+   portant sur des variables n'apparaissant pas dans `var*(Σ)`" (procedure.tex:1663–1667) — so `σ'`
+   may carry **extra records**, at variables `var*(Σ)` does not see. The definition of *equivalence*
+   modulo renaming, four lines above, restricts both sides to the reserved family (`σ|𝒴`); the
+   definition of *subsumption* does not. The prose is the intended reading, and the display is what
+   this encoding took: `XSubsumes` asks the two systems to agree item by item once their normality
+   conditions are dropped (`xDropNorm`), records included.
+
+   **And the endgame needs the slack.** Both `Context` rules append `xRecordsFo xs μ` — one `solFo`
+   record per variable of the unifier's support. `hμimg` forces every `p ∈ xs` to be a variable `μ`
+   actually moves (an image containing `p` itself is excluded), so in the branch `lem:term_princ`
+   is in — where `nres` has not dropped and `μ` fixes every variable of `Σ` (finding 106) — `xs`
+   holds **only the rule's own fresh variables**. Their records survive the pre-resolution run and
+   the `Discard` phase, so `Σ₂'` carries `solFo` items that `Σρ` has none of, and
+   `xDropNorm (xRen ρ Σ) = xDropNorm Σ₂'` is false on the nose. The contradiction the endgame
+   closes with — `Σ ≥ Σ₂'` against the stopping condition — is therefore unreachable as `≥` is
+   currently encoded.
+
+   **The encoding is also inconsistent with itself about this.** The side condition of `≥` is
+   "`ρ|var*(Σ)` est un renommage bien formé inversible", and `var*` **already** ignores first-order
+   records: `XItem.varsStarFinset` sends `solFo` to `∅` (finding 107). So the measure's reading of
+   `σ` and the order's reading of `σ` disagree, and it is the order that is out of step.
+
+   **The repair, and why it is the right one of the two.** Let `≥` carry slack for first-order
+   records exactly as it does for normality conditions: the two systems agree in order once both
+   kinds are dropped, and `Σρ`'s own records and conditions are among `Σ'`'s. Nothing is disturbed,
+   for the same reason the normality conditions disturb nothing: a record publishes no parameter
+   and introduces no constraint, so `parLevel` and `dedLevel` do not see it (the arity readings go
+   through unchanged), and `XItem.fact` is `none` at a record, so the facts do not see it either —
+   which is what the semantic clause (5) needs. The alternative repair, making the rules record
+   only the variables the system mentions, would match the thesis' *display* instead, and is both
+   more expensive (ten rules, with their soundness and completeness proofs) and against `var*`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
