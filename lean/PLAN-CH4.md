@@ -4572,6 +4572,73 @@ transport branch is reachable at a pre-resolved system too: a node may sit insid
 variable whatever the constraints look like. So pre-resolvedness removes the **minimality**, not
 the arity transport — findings 92 and 85 stand.
 
+### 4d. `lem:preres_nounif`, scoped: the one lemma the rest of §4.5 funnels through
+
+With the `Context` rules' first five components done, **everything left in `lem:term_princ` — the
+sixth and seventh components at the `Context` rules, and the whole `Relate` case — goes through
+`lem:preres_nounif`** (procedure.tex:6741–6763). This section pins its statement in the encoding's
+terms, so the proof can be executed without redoing the design.
+
+**The thesis' statement.** `Σ = Φ;Ψ;𝒞;𝒩;σ` with `𝒞 = 𝒞₀ ⊎ 𝒞₁` and `𝒞₀` pre-resolved. For every
+derivation `Σ ⟹* Σ'` made of pre-resolution rules **without unification** (every `Project`'s mgu is
+the identity) there is a well-formed `ρ` with (i) `σ' = σρ`; (ii) `supp(ρ) ⊆ 𝒳²`;
+(iii) `ρ|var(Σ)−var²(𝒞₁)` a well-formed renaming; (iv) `𝒞' = 𝒞₀ρ ⊎ 𝒞₁'` with `𝒞₀ρ` pre-resolved,
+`var²(𝒞₁') ∩ var(Σ) ⊆ var²(𝒞₁)` and `var²(𝒞₁') ∩ var((var(Σ)−var²(𝒞₁))ρ) = ∅`;
+(v) `var¹(𝒞') ⊆ var¹(𝒞)`.
+
+**The hypothesis is already derivable.** "Without unification" is `lem:nres_idempot`'s second half,
+which is proved: `substFo_eq_id_of_xNres_eq` says a step that does not drop `nres` had the identity
+for its unifier. So the phase the endgame applies the lemma to is the one `nres(Σ₂) = nres(Σ)`
+hands it, exactly as the thesis has it.
+
+**What a unification-free step is, here.** Of the three rules, `Coalesce` and `Imitate` carry *no*
+unifier at all — their outputs are `xSubstSo (oneSubst X₂ (var X₁)) …` and
+`xSubstSo (oneSubst X (f(X̄))) …` — and `Project`'s is `xSubstFo μ (xSubstSo (oneSubst X M) …) ++
+xRecordsFo xs μ`, which at `μ = id` is the second-order record alone, up to the trivial records
+`solFo x (var x)` the step still appends. So **ρ is the composite of the steps' own records**, and
+the relation to define is
+
+```
+inductive XPreStarNoUnif : XSystem S α ι → Subst S α α → XSystem S α ι → Prop
+  | refl (Γ) : XPreStarNoUnif Γ Term.idSubst Γ
+  | coalesce … | imitate … | project (with μ = id) …
+```
+
+carrying the composite record as an index — which is better than existentially quantifying it,
+because the five conclusions are then stated of that index and composition is `compSo`.
+
+**Finding 53's translation.** The thesis' three sorts of variable are roles here, not types, and
+the roles are already separated by an invariant (`XPhaseOkBut.sep`). So:
+
+| thesis | here |
+|---|---|
+| `supp(ρ) ⊆ 𝒳²` | `∀ p, ρ p.1 p.2 ≠ var p.2 → p ∈ xDed Γ ∨ p ∉ xVars Γ` |
+| `𝒞 = 𝒞₀ ⊎ 𝒞₁`, `𝒞₀` pre-resolved | a set `V ⊆ xDed Γ` (the thesis' `var²(𝒞₁)`), with `∀ X t, ded X t ∈ Γ → ⟨_,X⟩ ∉ V → ∃ x, t = fun _ => var x` |
+| `var²(𝒞₁)` | `V` itself — in a well-formed system a constraint is named by its variable |
+| `var¹(𝒞')` | the values' variables of the `ded` items, which is `xNresSet` read at the constraints |
+| `ρ` well-formed renaming on a set | `Ren S α` with `RenInv`, the arity clause being a **theorem** (`parLevel_subsumes`, `dedLevel_subsumes`) and not a clause (`Procedure/Rename.lean`) |
+
+The sharper form of (ii) is the one to take: the thesis' own commented-out
+`supp(ρ) ⊆ (𝒳² − var(Σ)) ∪ var²(𝒞)` is what the `Imitate` case actually gives, its fresh `X̄` being
+outside `var(Σ)`, and it is what (iv)'s second clause needs.
+
+**What each rule contributes to (iv).** `Coalesce` sends one constraint variable to another that is
+already there, so `V` can only shrink; `Imitate` replaces a constraint by `f` of fresh ones, which
+*adds* to `𝒞₁'` variables outside `var(Σ)` — the second clause of (iv) is exactly that; `Project`
+at `μ = id` removes a constraint and adds none. (v) is immediate for all three, since no value
+moves: that is the thesis' "clair par induction du fait que `Project` n'applique pas
+d'unificateur".
+
+**And then the endgame.** With `ρ` in hand, `lem:term_princ`'s tail is finding 85's dichotomy:
+either `ρ` restricted to `xVarStarFinset Γ` is invertible, and then `XSubsumes Γ Σ₂'` — which the
+derivation's stopping condition forbids — or some `Y ∈ var*(Σ)` has `dedLevel (ρ Y) < dedLevel Y`,
+and `sar` drops. `XSubsumes` and its API are built (`Procedure/Rename.lean`), including that a
+renaming agreeing in order makes the levels agree, so the thesis' "renommage **bien formé**" is a
+theorem here. The `qadd` half needs the transport of `Qadd` along `ρ` (finding 90).
+
+**Size.** Three rules × five conclusions, over an induction with a composite record: ~400 lines,
+and no new mathematics beyond the translation above. It is the last substantial piece of §4.5.
+
 ### 4b. Annotating the constraints with their arity: two checks that say it works
 
 A cheaper variant of "make the arity intrinsic": leave the terms purely first-order and carry the
