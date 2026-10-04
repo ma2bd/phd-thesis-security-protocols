@@ -4985,6 +4985,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    only the variables the system mentions, would match the thesis' *display* instead, and is both
    more expensive (ten rules, with their soundness and completeness proofs) and against `var*`.
 
+   **The repair is in, and it cost almost nothing.** `XItem.isSlack` is now "a normality condition
+   or a first-order record", `xDropSlack` drops both, and `XSubN`/`XSubsumes` are stated over it.
+   All five clauses proved of the order survive unchanged — `XSubsumes.refl`, `.preResolved`,
+   `.resolved`, `.satBy`, `.good`, `parLevel_subsumes`, `dedLevel_subsumes` — and so does
+   `lem:comp_std` at the concrete order (`xReplays_xSubsumes`, `exists_noLoop_xSubsumes`), which
+   matters: the completeness side now supplies the **stronger** stopping condition, so widening the
+   order costs the other direction nothing.
+
+   What had to change was two lines of the ten per-rule replays' input. `Procedure/Replay.lean`'s
+   own header already said why it would go through — "the readings that *do* see them only grow,
+   and every premise that reads them is a freshness premise" — and a record is seen by exactly two
+   readings, `supp(σ)` and `intro(Σ)`. So `xSolved_congr` and `xIntro_congr` became `xSolved_mono`
+   and `xIntro_mono`, `foOk_congr` became `foOk_mono`, and the eighteen sites that used them turned
+   into applications in the direction freshness points. Every other reading stayed an equality,
+   because a record publishes no parameter, introduces no constraint, covers nothing, and is no
+   fact.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
