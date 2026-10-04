@@ -1044,6 +1044,15 @@ theorem XItem.substFo_eq_self {μ : Subst S α α} {it : XItem S α ι}
     rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inl hp)),
       Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inr hp))]
 
+/-- **And a unifier that fixes a system's values fixes the system** — which is the branch of
+`lem:term_princ` the endgame runs in: a step whose unifier moves nothing the system has is a pure
+insertion, so what it leaves is what it was given, item for item. -/
+theorem xSubstFo_eq_self_of_fix {μ : Subst S α α} {Γ : XSystem S α ι}
+    (hfix : ∀ p ∈ xValVars Γ, μ p.1 p.2 = Term.var p.2) : xSubstFo μ Γ = Γ := by
+  rw [xSubstFo]
+  refine (List.map_congr_left fun it hit => ?_).trans (List.map_id _)
+  exact XItem.substFo_eq_self fun p hp => hfix p (Set.mem_biUnion hit hp)
+
 
 /-- **And a whole system's.** This is what says a step whose unifier the system's variables
 escape is a pure *insertion* — the reading `lem:term_princ`'s endgame needs of a `Context` step in

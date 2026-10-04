@@ -3537,6 +3537,77 @@ theorem dedLevel_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀
 
 end RelateData
 
+section KeptStep
+
+variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
+  {K : List (Sigma α)}
+
+/-! ## What the step that opens the phase does to what `≥` compares
+
+The endgame compares the system the phase reaches with the one the **step** started from, so the
+step's own insertions have to come out of the comparison. In the branch where the fifth component
+has not moved the unifier fixes everything the system had (`context₂_insert_data`), so each of the
+three rules is a pure insertion of its block, and the block contributes nothing to `xKeptList` —
+except `Context-1`'s rule, which the `Discard` the endgame reads then takes away again.
+-/
+
+/-- **`Context-2` leaves what `≥` compares alone.** -/
+theorem xKeptList_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K)
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
+    xKeptList K (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      = xKeptList K (Γ₁ ++ Γ₂) := by
+  rw [xKeptList_append, xKeptList_xRecordsFo, List.append_nil, xKeptList_xSubstFo,
+    xKeptList_append, xKeptList_append, xKeptList_block₂ hYs, List.append_nil,
+    ← xKeptList_append]
+  refine xSubstFo_eq_self_of_fix fun p hp => ?_
+  obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+  exact hμ p (mem_xVars_of_mem_xValVars (Set.mem_biUnion (xKeptList_subset hit) hp'))
+
+/-- **And `Context-1` leaves it alone but for the rule it derives**, which sits at the block's own
+place — the one item finding 108's clause (3) then takes away again. -/
+theorem xKeptList_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α}
+    (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K)
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
+    xKeptList K (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      = xKeptList K Γ₁ ++
+          XItem.substFo μ (XItem.know (d.ctx.subst rcp') (fun _ : ι => r)) :: xKeptList K Γ₂ := by
+  have hfix : ∀ A : XSystem S α ι, (∀ it ∈ A, it ∈ Γ₁ ++ Γ₂) →
+      List.map (XItem.substFo μ) (xKeptList K A) = xKeptList K A := by
+    intro A hA
+    refine xSubstFo_eq_self_of_fix fun p hp => ?_
+    obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    exact hμ p (mem_xVars_of_mem_xValVars
+      (Set.mem_biUnion (hA it (xKeptList_subset hit)) hp'))
+  rw [xKeptList_append, xKeptList_xRecordsFo, List.append_nil, xKeptList_xSubstFo,
+    xKeptList_append, xKeptList_append, xKeptList_block₁ hYs, xSubstFo, List.map_append,
+    List.map_append, hfix Γ₁ (fun it hit => List.mem_append_left _ hit),
+    hfix Γ₂ fun it hit => List.mem_append_right _ hit]
+  simp
+
+end KeptStep
+
+section KeptRelate
+
+variable [DecidableEq (Sigma α)] {K : List (Sigma α)}
+
+/-- **And `Relate` leaves it alone too**, its constraint fresh and its two other items slack. -/
+theorem xKeptList_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ K) :
+    xKeptList K (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+      = xKeptList K Γ := by
+  rw [xKeptList_append, xKeptList_cons_ded_of_not_mem hX₀,
+    xKeptList_cons_slack K (rfl : XItem.isSlack
+      (XItem.eqn (ι := ι) [] (Term.var X₀) M₀) = true),
+    xKeptList_cons_slack K (rfl : XItem.isSlack (XItem.norm (ι := ι) t₀) = true)]
+  simp [xKeptList]
+
+end KeptRelate
+
 section Context2Qadd
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {R : Rules S α} {μ : Subst S α α}

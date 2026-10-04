@@ -591,6 +591,9 @@ def xKeptList (K : List (Sigma α)) (Γ : XSystem S α ι) : XSystem S α ι :=
 @[simp] theorem xKeptList_append (K : List (Sigma α)) (A B : XSystem S α ι) :
     xKeptList K (A ++ B) = xKeptList K A ++ xKeptList K B := List.filter_append ..
 
+theorem xKeptList_subset {K : List (Sigma α)} {Γ : XSystem S α ι} : xKeptList K Γ ⊆ Γ :=
+  fun _ h => List.mem_of_mem_filter h
+
 theorem xKeptList_cons_slack {it : XItem S α ι} (K : List (Sigma α))
     (h : XItem.isSlack it = true) (Γ : XSystem S α ι) :
     xKeptList K (it :: Γ) = xKeptList K Γ := by
@@ -608,6 +611,17 @@ theorem xKeptList_cons_ded_of_not_mem {τ : S.Srt} {X : α τ} {t : Val S α ι 
     xKeptList K (XItem.ded X t :: Γ) = xKeptList K Γ := by
   rw [xKeptList, List.filter_cons, xKeptList]
   simp [XItem.isSlack, XItem.dedIn, h]
+
+@[simp] theorem XItem.dedIn_substFo (K : List (Sigma α)) (μ : Subst S α α)
+    (it : XItem S α ι) : XItem.dedIn K (XItem.substFo μ it) = XItem.dedIn K it := by
+  cases it <;> rfl
+
+theorem xKeptList_xSubstFo (K : List (Sigma α)) (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xKeptList K (xSubstFo μ Γ) = xSubstFo μ (xKeptList K Γ) := by
+  rw [xKeptList, xKeptList, xSubstFo, xSubstFo, List.filter_map]
+  congr 1
+  refine List.filter_congr fun it _ => ?_
+  rw [Function.comp_apply, XItem.isSlack_substFo, XItem.dedIn_substFo]
 
 theorem xKeptList_xSubstSo (K : List (Sigma α)) (ρ : Subst S α α) (Γ : XSystem S α ι) :
     xKeptList K (xSubstSo ρ Γ) = xSubstSo ρ (xKeptList K Γ) := by
@@ -651,6 +665,12 @@ theorem xKeptList_eq_xDropSlack {K : List (Sigma α)} {Γ : XSystem S α ι}
             ih fun p hp => h p (by rwa [xDedList_cons_of_none rfl])]
           simp [XItem.isSlack, XItem.dedIn]
 
+theorem xKeptList_cons_keep {it : XItem S α ι} (K : List (Sigma α))
+    (hs : XItem.isSlack it = false) (hd : XItem.dedIn K it = true) (Γ : XSystem S α ι) :
+    xKeptList K (it :: Γ) = it :: xKeptList K Γ := by
+  rw [xKeptList, List.filter_cons, xKeptList]
+  simp [hs, hd]
+
 /-- **Its length is what the two parts count**: every item it keeps is a rule `≥` compares or a
 constraint of `K`. This is what makes the endgame's two list equalities add up to the one `≥`
 asks for. -/
@@ -678,6 +698,57 @@ theorem length_xKeptList (K : List (Sigma α)) (Γ : XSystem S α ι) :
 
 end Kept
 
+
+/-! ### What a `Context` rule's block contributes to it
+
+The endgame compares the system a phase reaches with the one the step before it started from, so
+what the step *inserted* has to come out of the comparison. These four say it does: the block's
+constraints are fresh, hence untracked; its normality conditions and its equation are slack; and
+the one item that survives is `Context-1`'s own rule — the item finding 108's clause (3) then takes
+away again.
+-/
+
+section KeptBlock
+
+variable [Kinds S] [DecidableEq (Sigma α)] {K : List (Sigma α)} {τ₀ : S.Srt}
+  {l r : Term S α τ₀} {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1}
+  {rcp rcp' : Subst S (Hole S α) α}
+
+theorem xKeptList_constraints (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K) :
+    xKeptList K (d.constraints (ι := ι) Ys) = [] := by
+  refine xKeptList_eq_nil fun it hit => ?_
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hit
+  exact Or.inr (by simp [XItem.dedIn, hYs q hq])
+
+theorem xKeptList_norms : xKeptList K (d.norms (ι := ι)) = [] := by
+  refine xKeptList_eq_nil fun it hit => ?_
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+  exact Or.inl rfl
+
+/-- **`Context-2`'s block contributes nothing.** -/
+theorem xKeptList_block₂ {ctx' : Term S (Hole S α) τ₀}
+    (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K) :
+    xKeptList K (d.block₂ (ι := ι) Ys rcp ctx') = [] := by
+  have hb : d.block₂ (ι := ι) Ys rcp ctx' = d.constraints Ys ++ d.norms ++
+      [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)] := rfl
+  rw [hb, xKeptList_append, xKeptList_append, xKeptList_constraints hYs, xKeptList_norms,
+    xKeptList_cons_slack K (rfl : XItem.isSlack
+      (XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp)) = true)]
+  rfl
+
+/-- **And `Context-1`'s block contributes exactly the rule it derives.** -/
+theorem xKeptList_block₁ (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K) :
+    xKeptList K (d.block₁ (ι := ι) Ys rcp rcp' r)
+      = [XItem.know (d.ctx.subst rcp') (fun _ : ι => r)] := by
+  have hb : d.block₁ (ι := ι) Ys rcp rcp' r = d.constraints Ys ++ d.norms ++
+      [XItem.know (d.ctx.subst rcp') (fun _ : ι => r),
+        XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] := rfl
+  rw [hb, xKeptList_append, xKeptList_append, xKeptList_constraints hYs, xKeptList_norms,
+    xKeptList_cons_keep K rfl rfl, xKeptList_cons_slack K (rfl : XItem.isSlack
+      (XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')) = true)]
+  rfl
+
+end KeptBlock
 
 variable [DecidableEq (Sigma α)]
 

@@ -5429,6 +5429,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the endgame: a list equality this encoding needs is proved as *one* sublist plus *two* counts,
    never as a conjunction of part-equalities.
 
+   **And the step side is now done too.** The endgame compares the phase's end with the system the
+   **step** before it started from, so the step's own insertions have to come out of the
+   comparison, and in the branch where the fifth component has not moved they do, for all three
+   rules (`xKeptList_context₂`, `xKeptList_context₁`, `xKeptList_relate`). Two facts do it: the
+   unifier fixes every variable the system had (`context₂_insert_data`, already proved for the sixth
+   component), so the step is a pure insertion **item for item** (`xSubstFo_eq_self_of_fix`), and
+   the block contributes nothing to `xKeptList` — its constraints are fresh, hence untracked, and
+   its normality conditions and its equation are slack (`xKeptList_block₂`). `Context-1` differs in
+   exactly one item, the rule it derives (`xKeptList_block₁`), which is the item finding 108's
+   clause (3) takes away again, and which is why the subsumption is built at that `Discard`'s
+   one-step target rather than at the phase's end.
+
+   So what is left of the endgame's first branch is the splice: `xDropSlack` of the `Discard`
+   target is `xDropSlack` of its source minus the one rule (`xDropSlack_cons_slack` at the equation
+   the rule becomes), the run's list equality (`xDropSlack_eq_of_noUnifOk`) and the step's
+   (`xKeptList_context₁`) meet at `xKeptList K Γ`, and the renaming is the identity
+   (`fix_of_noUnifOk_of_mem_xVars`, finding 114) — so `XSubsumes Σ Σ₂'` is assembled from the
+   definition with `ρ = σ = id`, its slack clause being the structure's `items` field carried
+   through the phase (`mem_of_discardStar_of_ne_know`).
+
 114. **In the first branch the renaming is the identity on `var(Σ)`**, which is more than the thesis
    asks and simpler to use. The thesis' endgame produces a renaming `ρ` with `Σ₂' = Σρ` and asks of
    it only that `ρ|var(Σ)−{Y₁,…,Y_p}` be a *well-formed invertible renaming*
