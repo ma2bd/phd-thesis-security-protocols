@@ -4437,7 +4437,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `(d, μ, rcp)` they differ, but only by shrinking `Qadd`, which is the safe direction for an
    upper bound.
 
-   So the change is safe, and the order of work is: read the conjunct at `xValVars`, then
+   **Done, with a dividend.** The conjunct now reads at `xValVarsFinset Γ`, and the change paid for
+   itself once: `xVarFinset_discard` needed `Discard`'s recipe to be legal (`XRecipeOpen Γ₁ N`),
+   because `eqn [] N M` *adds* `N`'s recipe variables and `xVarFinset` counts them — while
+   `xValVarsFinset` counts no recipe variable at all. So `xValVarsFinset_discard` needs no
+   hypothesis, and `lem:term_discard`'s `qadd` clause, and with it `xTermDiscard_of_discard`, is now
+   independent of the recipe's legality.
+
+   The order of the rest is: then
    `XQaddCtxOk.ren` is the mirror of `XQaddCtxOk.mono` with three conjuncts to discharge, and then
    `xQaddSet`'s three clauses, the first of which is already done (`xQaddDiscardSet_ren`). Note that
    this is the same question `xNres_le_context₁/₂`'s `himg` hypothesis raises from the other side:

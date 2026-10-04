@@ -489,7 +489,9 @@ def xZFacts {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
 /-- **What clauses (b) and (c) share** (procedure.tex:6167–6181 and 6183–6198): a proper
 decomposition `l = D[l̄, ȳ, z̄]` of a rule's left-hand side, a substitution `μ` moving only
 variables of `l` that are none of the `z̄`, whose images on the `l̄` and the `ȳ` stay inside the
-variables the system already has, binders `Z̄` pairwise distinct, and a recipe assignment giving
+*values* already mention — which is how the thesis' `var(Σ)` reads at those variables, they being
+first-order and a first-order variable of `Σ` occurring only in a value (finding 102) — binders
+`Z̄` pairwise distinct, and a recipe assignment giving
 each `lᵢ` a rule
 of `Φ`, each `yⱼ` a derivation over `Φ, 𝒞`, and each `zₖ` its own binder — so that the recipe for
 `l` is `M = D[M₁,…,Mₙ,N₁,…,N_p,Z₁…Z_q]`, which is `d.ctx.subst rcp`.
@@ -507,7 +509,7 @@ def XQaddCtxOk (Γ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d :
   (∀ p : Sigma α, (p ∉ l.varFinset ∨
       ∃ q ∈ d.zs, (⟨q.1, q.2⟩ : STerm S α) = ⟨p.1, Term.var p.2⟩) →
     μ p.1 p.2 = Term.var p.2) ∧
-  (∀ q ∈ d.ls ++ d.ys, ∀ p ∈ (q.2.subst μ).varFinset, p ∈ xVarFinset Γ) ∧
+  (∀ q ∈ d.ls ++ d.ys, ∀ p ∈ (q.2.subst μ).varFinset, p ∈ xValVarsFinset Γ) ∧
   (∀ q ∈ d.zs, ∀ q' ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) = ⟨q'.1, Z q'⟩ → q = q') ∧
   (∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (fun _ => q.2.subst μ)) ∧
   (∀ q ∈ d.ys, XDed (xFactsSyn Γ) (rcp q.1 q.2) (fun _ => q.2.subst μ)) ∧
@@ -517,7 +519,7 @@ def XQaddCtxOk (Γ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d :
 only through the variables it mentions, the rules it has and the facts it offers. -/
 theorem XQaddCtxOk.mono {Γ Δ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
     {μ : Subst S α α} {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    (hvar : xVarFinset Δ ⊆ xVarFinset Γ)
+    (hvar : xValVarsFinset Δ ⊆ xValVarsFinset Γ)
     (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t → XRule Γ M t)
     (hfacts : xFactsSyn Δ ⊆ xFactsSyn Γ) (h : XQaddCtxOk Δ d μ Z rcp) :
     XQaddCtxOk Γ d μ Z rcp :=
@@ -771,7 +773,7 @@ noncomputable def xQadd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1
 therefore cannot grow `Qadd` — and the equation it **adds** is the one that leaves the set, which
 is where the thesis' strict drop comes from. -/
 theorem xQaddSet_mono {Γ Δ : XSystem S α ι} {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-    {C : (τ : S.Srt) → Term S α τ} (hvar : xVarFinset Δ ⊆ xVarFinset Γ)
+    {C : (τ : S.Srt) → Term S α τ} (hvar : xValVarsFinset Δ ⊆ xValVarsFinset Γ)
     (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t → XRule Γ M t)
     (hfacts : xFactsSyn Δ ⊆ xFactsSyn Γ)
     (hmem : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),

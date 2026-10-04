@@ -3829,11 +3829,34 @@ theorem xNmatch_le_discard [Finite ι] (i : ι) (hR : R.Finite) {Γ₁ Γ₂ : X
 
 end DiscardShapesDec
 
+
+section DiscardValVars
+
+variable [DecidableEq (Sigma α)]
+
+
+
+/-- **`Discard` loses a value and gains none**, so the variables the values mention only shrink.
+This is the form the sixth component's monotonicity reads them in (finding 102). -/
+theorem xValVarsFinset_discard [Fintype ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {M N : Term S α τ} {t : Val S α ι τ} :
+    xValVarsFinset (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)
+      ⊆ xValVarsFinset (Γ₁ ++ XItem.know M t :: Γ₂) := by
+  intro p hp
+  rw [mem_xValVarsFinset_iff] at hp ⊢
+  obtain ⟨it, hit, hpit⟩ := Set.mem_iUnion₂.mp hp
+  rcases List.mem_append.mp hit with hc | hc
+  · exact Set.mem_biUnion (List.mem_append_left _ hc) hpit
+  · rcases List.mem_cons.mp hc with rfl | hc'
+    · exact absurd hpit (by simp [XItem.valVars])
+    · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _ hc')) hpit
+
+
+end DiscardValVars
+
 section DiscardQadd
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
-
-
 
 /-- **And it mentions no variable it did not mention**: the equation it creates reads the removed
 rule's recipe and the one that replaces it, and the replacing recipe is legal in the system. -/
@@ -3866,10 +3889,10 @@ theorem xQadd_le_discard [Fintype ι] [Subsingleton ι] [∀ τ : S.Srt, Infinit
     (i₀ : ι)
     (hR : R.Finite) (hsub : SubtermProperty R) (Z : (q : Sigma (Hole S α)) → α q.1)
     (Cst : (τ : S.Srt) → Term S α τ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} (hN : XRecipeOpen Γ₁ N) :
+    {t : Val S α ι τ} :
     xQadd R Z Cst (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
       ≤ xQadd R Z Cst (Γ₁ ++ XItem.know M t :: Γ₂) := by
-  refine Set.ncard_le_ncard (xQaddSet_mono (xVarFinset_discard (t := t) hN)
+  refine Set.ncard_le_ncard (xQaddSet_mono (xValVarsFinset_discard (t := t))
     (fun M₀ t₀ hr => mem_know_discard M₀ t₀ hr) xFactsSyn_discard fun Zs υ A B hne hc => ?_)
     (xQaddSet_finite i₀ hR hsub Z Cst _)
   refine hne ?_
@@ -4058,12 +4081,12 @@ structure XTermDiscard (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1)
 theorem xTermDiscard_of_discard [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
     (i : ι) (hR : R.Finite) (hsub : SubtermProperty R) (Z : (q : Sigma (Hole S α)) → α q.1)
     (Cst : (τ : S.Srt) → Term S α τ) {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
-    {t : Val S α ι τ} (hdedN : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
+    {t : Val S α ι τ} (hdedN : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
     (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
     XTermDiscard R Z Cst i (Γ₁ ++ XItem.know M t :: Γ₂)
       (Γ₁ ++ XItem.eqn [] N M :: Γ₂) :=
   ⟨xTermPre_discard, xLevelSum_le_discard i hR hdedN hprec, xNmatch_le_discard i hR,
-    xQadd_le_discard i hR hsub Z Cst hN, xSar_discard⟩
+    xQadd_le_discard i hR hsub Z Cst, xSar_discard⟩
 
 end TermDiscard
 
