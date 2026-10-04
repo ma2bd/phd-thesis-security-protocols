@@ -4100,50 +4100,142 @@ theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [F
   have hmain : XTermMain R i Γ Δ' :=
     (xTermPreStep_relate i hR X₀ hrule hwf hwfΓ₁ hstrat hX₀).toMain.trans
       (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio).toMain
-  rcases measT_lt_or_eq_of_main (Z := Z) (Cst := Cst) i hmain
+  refine measT_lt_or_subsumes_of_main (Z := Z) (Cst := Cst) (ρ := ρ) i hmain
     (xQadd_le_relate i hR hsubt hC hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hrun hok hdis hpreΔ
-      hnodupΔ hsep hZres hRres) with h | ⟨hn, hc, hl, hm, hr, hq⟩
-  · exact Or.inl h
-  -- the seventh: either every arity is kept, and the subsumption closes the case, or `sar` drops
-  rcases arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree hpreΔ
-    hnodupΔ with harity | hsar
-  · refine Or.inr (xSubsumes_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ ?_ ?_ xDedAfter_relate ?_
+      hnodupΔ hsep hZres hRres)
+    (arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree hpreΔ
+      hnodupΔ) fun harity => ?_
+  refine xSubsumes_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ ?_ ?_ xDedAfter_relate ?_
       hpreΔ hnodupΔ (hcov_of_relate_readings hrule hX₀ hstrat hok)
       (lev_of_arity_eq_relate hX₀ hdis hagree harity) ?_ ?_
-      fun it hit => List.mem_append_left _ hit)
-    · rw [xDedList_relate]
-      exact List.sublist_append_left _ _
-    · intro p hp hc
-      exact hX₀ (by
-        rw [← Set.mem_singleton_iff.mp hc]
-        exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
-          (xDed_subset_xBound _ (mem_xDedList.mp hp))))
-    · intro p hp hpV
-      rw [xDedList_relate] at hp
-      rcases List.mem_append.mp hp with hd | hd
-      · exact hd
-      · exact absurd (Set.mem_singleton_iff.mpr (by simpa using hd)) hpV
-    · intro υ Y t hit hV
-      rcases List.mem_append.mp hit with hd | hd
-      · exact hpreΓ υ Y t hd
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with heq | heq | heq
-        · refine absurd (Set.mem_singleton_iff.mpr ?_) hV
-          injection heq with e₁ e₂
-          subst e₁
-          obtain rfl := eq_of_heq e₂
-          rfl
-        · exact absurd heq (by simp)
-        · exact absurd heq (by simp)
-    · refine xKeptList_eq_dropSlack_relate (fun hc => hX₀ ?_) fun p hp => hp
+      (fun it hit => List.mem_append_left _ hit)
+  · rw [xDedList_relate]
+    exact List.sublist_append_left _ _
+  · intro p hp hc
+    exact hX₀ (by
+      rw [← Set.mem_singleton_iff.mp hc]
       exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
-        (xDed_subset_xBound _ (mem_xDedList.mp hc)))
-    · intro p hp hc
-      exact hX₀ (by
-        rw [← Set.mem_singleton_iff.mp hc]
-        exact hp)
-  · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hsar)
+        (xDed_subset_xBound _ (mem_xDedList.mp hp))))
+  · intro p hp hpV
+    rw [xDedList_relate] at hp
+    rcases List.mem_append.mp hp with hd | hd
+    · exact hd
+    · exact absurd (Set.mem_singleton_iff.mpr (by simpa using hd)) hpV
+  · intro υ Y t hit hV
+    rcases List.mem_append.mp hit with hd | hd
+    · exact hpreΓ υ Y t hd
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+      rcases hd with heq | heq | heq
+      · refine absurd (Set.mem_singleton_iff.mpr ?_) hV
+        injection heq with e₁ e₂
+        subst e₁
+        obtain rfl := eq_of_heq e₂
+        rfl
+      · exact absurd heq (by simp)
+      · exact absurd heq (by simp)
+  · refine xKeptList_eq_dropSlack_relate (fun hc => hX₀ ?_) fun p hp => hp
+    exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (xDed_subset_xBound _ (mem_xDedList.mp hc)))
+  · intro p hp hc
+    exact hX₀ (by
+      rw [← Set.mem_singleton_iff.mp hc]
+      exact hp)
 
 end RelatePrinc
+
+/-! ## `lem:term_princ`'s `Context-2` case: the subsumption its first branch builds
+
+The case has the same shape as `Relate`'s, and the only piece that is its own is the subsumption:
+the step inserts a block, and what `≥` compares has to come out of the comparison. The block's
+constraints are `𝒞₁` here — the set `V` the run's invariant is indexed by — and they are gone from
+`Σ₂` by the counting, which is finding 112 at this rule.
+-/
+
+section Context2Princ
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {μ : Subst S α α}
+  {xs : List (Sigma α)}
+
+/-- **`Context-2`'s subsumption**, in the branch where every arity is kept: the system the phase
+first makes pre-resolved is subsumed by the one the step started from. -/
+theorem xSubsumes_context₂ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {ρ₀ : Subst S α α} {ρ : Ren S α}
+    {V' : Set (Sigma α)}
+    (hwfΓ₁ : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hwfΔ : XSysWF Δ)
+    (hrun : XNoUnifStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ρ₀ Δ)
+    (hok : XNoUnifOk {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩}
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) ρ₀ Δ V')
+    (hdis : XDiscardStar Δ Δ')
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsub0 : ∀ it ∈ Γ₁ ++ Γ₂, it ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+    (hcov6 : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ),
+      XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ →
+      (⟨υ, X⟩ : Sigma α) ∈ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} →
+      ∀ q ∈ Val.vars t, ∃ p' ∈ d.ls, q ∈ Val.vars (tv p'.1 p'.2))
+    (hded0 : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ),
+      XItem.ded Y t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ →
+      (⟨υ, Y⟩ : Sigma α) ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} → XItem.ded Y t ∈ Γ₁ ++ Γ₂)
+    (hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ₁ ++ Γ₂ →
+      ∃ y : α υ, t = fun _ => Term.var y)
+    (hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      ∃ y : α υ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (υ : S.Srt) (Y Y' : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hagree : ∀ p ∈ xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ),
+      p ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} → ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
+    (harity : ∀ p ∈ xVarStarFinset (Γ₁ ++ Γ₂),
+      dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel (Γ₁ ++ Γ₂) p) :
+    XSubsumes (Γ₁ ++ Γ₂) Δ := by
+  -- the tracked constraints are the old system's, and the block's are `𝒞₁`
+  have hvars : ∀ p ∈ xDedList (Γ₁ ++ Γ₂), p ∈ xVars (Γ₁ ++ Γ₂) := fun p hp =>
+    mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (xDed_subset_xBound _ (mem_xDedList.mp hp)))
+  have hfresh : ∀ p ∈ xVars (Γ₁ ++ Γ₂), p ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} := by
+    intro p hp hc
+    obtain ⟨q, hq, hqe⟩ := hc
+    exact hYnew q (List.mem_append_left _ hq) (by rw [← hqe]; exact hp)
+  have hKV : ∀ p ∈ xDedList (Γ₁ ++ Γ₂), p ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} :=
+    fun p hp => hfresh p (hvars p hp)
+  refine xSubsumes_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ hKV ?_
+    (xDedAfter_context₂ d hYnew hzone) ?_ hpreΔ hnodupΔ
+    (hcov_of_readings hstrat hrules hYnew hsub0 hcov6 hok) ?_ ?_ hfresh hsub0
+  · rw [xDedList_context₂, xDedList_append, List.append_assoc]
+    exact (List.Sublist.refl _).append (List.sublist_append_right _ _)
+  · intro p hp hpV
+    rw [xDedList_context₂] at hp
+    rw [xDedList_append]
+    rcases List.mem_append.mp hp with hc | hc
+    · rcases List.mem_append.mp hc with hd | hd
+      · exact List.mem_append_left _ hd
+      · obtain ⟨jt, hjt, hdv⟩ := List.mem_filterMap.mp hd
+        obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₂ d jt hjt p hdv
+        exact absurd ⟨q, hq, rfl⟩ hpV
+    · exact List.mem_append_right _ hc
+  · exact fun υ Y t hit hV => hpreΓ υ Y t (hded0 υ Y t hit hV)
+  · -- the arity hypothesis, read at the run's own constraints and the run's end
+    intro p hp x hx
+    have hpΓ : p ∈ xVars (Γ₁ ++ Γ₂) := hvars p hp
+    have hag := hagree p (xVars_mono hsub0 hpΓ) (hfresh p hpΓ)
+    obtain rfl : x = ρ p.1 p.2 := by
+      have he := hx.symm.trans hag
+      rwa [Term.var.injEq] at he
+    rw [dedLevel_context₂ d hYnew hpΓ, ← dedLevel_of_discardStar hdis]
+    exact harity p (mem_xVarStarFinset_of_mem_xDed (mem_xDedList.mp hp))
+  · refine xKeptList_eq_dropSlack_context₂ (fun q hq hc => ?_) hμ fun p hp => hp
+    exact hYnew q (List.mem_append_left _ hq) (hvars _ hc)
+
+end Context2Princ
 
 end Procedure

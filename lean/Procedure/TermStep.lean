@@ -4671,6 +4671,27 @@ theorem measT_lt_or_eq_of_main (i : ι) {Γ Δ : XSystem S α ι} (h : XTermMain
   · exact Or.inl hlt
   exact Or.inr ⟨hn, hc, hl, hm, hr, hq⟩
 
+/-- **A case of `lem:term_princ`, in the shape they all have.** The five main components bounded
+across the step and its priority phase, the sixth bounded, the seventh dichotomous, and — in the
+branch where every arity is kept — a subsumption: then either the measure drops or the system the
+phase first makes pre-resolved is subsumed by the one the case started from, which a standard
+derivation's stopping condition forbids.
+
+The per-rule content is entirely in the four hypotheses; this is only the bookkeeping that reads
+them in the measure's order. -/
+theorem measT_lt_or_subsumes_of_main (i : ι) {Γ Δ Δ' : XSystem S α ι} {ρ : Ren S α}
+    (hmain : XTermMain R i Γ Δ') (hqadd : xQadd R Z Cst Δ' ≤ xQadd R Z Cst Γ)
+    (hdich : (∀ p ∈ xVarStarFinset Γ,
+        dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel Γ p) ∨ xSar Δ' < xSar Γ)
+    (hsub : (∀ p ∈ xVarStarFinset Γ,
+        dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel Γ p) → XSubsumes Γ Δ) :
+    measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
+  rcases measT_lt_or_eq_of_main i hmain hqadd with h | ⟨hn, hc, hl, hm, hr, hq⟩
+  · exact Or.inl h
+  rcases hdich with harity | hsar
+  · exact Or.inr (hsub harity)
+  · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hsar)
+
 end MainCascade
 
 section TermPrinc

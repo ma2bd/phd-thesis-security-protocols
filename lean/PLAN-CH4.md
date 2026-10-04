@@ -897,10 +897,18 @@ can be stated in the thesis' own terms:
   reading at `var*(Σ)` and the phase's end to the subsumption's at the run's constraints and the
   run's end).
 
-  What the two `Context` cases still need, beyond the same plumbing: their first five components are
-  proved **at the step** but have to be composed with the tail's bundle as above, and `Context-1`
-  needs the one-step `Discard` surgery — the subsumption is built at that `Discard`'s target, where
-  `xDropSlack` loses the rule the step added (finding 112).
+  **And the case skeleton is now shared** (`measT_lt_or_subsumes_of_main`): the five main components
+  bundled (`XTermMain`, which is `XTermPreStep` without the auxiliary count of terms — the `Context`
+  rules **raise** that count, as the thesis itself says, and it is not one of the seven), the sixth
+  bounded, the seventh dichotomous, and a subsumption for the arity branch. Each case is then four
+  arguments: `Relate`'s are in place and so is `Context-2`'s subsumption (`xSubsumes_context₂`,
+  with `xTermMain_context₂` for the five and the zone invariant `xDedAfter_context₂` for the
+  block's own constraints).
+
+  What the two `Context` cases still need: `Context-2`'s four arguments assembled into the case (the
+  pieces are all there), and for `Context-1` the one-step `Discard` surgery — the subsumption is
+  built at that `Discard`'s target, where `xDropSlack` loses the rule the step added (finding 112),
+  which `xDropSlack_append` and `xDropSlack_cons_not_slack`/`_cons_slack` read off directly.
 
   And then `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting
