@@ -117,6 +117,19 @@ theorem mem_xVnps {p : Sigma α} : p ∈ xVnps Γ ↔ XVnpsAt Γ p := by
   obtain ⟨t, hmem, -⟩ := h
   exact ⟨XItem.ded p.2 t, hmem, rfl⟩
 
+/-! ### What a reordering does not change, continued
+
+Finding 111's move exchanges two `pub`-free stretches, so it is a permutation that keeps every
+level (`parLevel_move_block`, `dedLevel_move_block`). The readings §4.3's invariants are stated in
+are positional only through the levels, so each of them transports — these are the transfers the
+move asks of them. -/
+
+theorem xVnps_perm (h : Γ.Perm Δ) : xVnps Γ = xVnps Δ := by
+  ext p
+  rw [mem_xVnps, mem_xVnps, XVnpsAt, XVnpsAt, xNps_perm h]
+  exact ⟨fun ⟨t, hit, hc⟩ => ⟨t, h.mem_iff.mp hit, hc⟩,
+    fun ⟨t, hit, hc⟩ => ⟨t, h.mem_iff.mpr hit, hc⟩⟩
+
 /-- A variable of `vnps` is one the system introduces. -/
 theorem mem_xDed_of_mem_xVnps {p : Sigma α} (h : p ∈ xVnps Γ) : p ∈ xDed Γ := by
   obtain ⟨t, hmem, -⟩ := mem_xVnps.mp h

@@ -2109,4 +2109,44 @@ theorem xTotStrat_of_stdStar {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {�
 
 end Std
 
+section MoveTransfer
+
+variable [DecidableEq (Sigma α)] {Γ Δ : XSystem S α ι}
+
+/-- **A recipe is totally stratified in one exactly when it is in the other**, the condition reading
+the levels alone. -/
+theorem xTotStrat_congr_of_levels (hpar : ∀ q : Sigma α, parLevel Δ q = parLevel Γ q)
+    (hded : ∀ q : Sigma α, dedLevel Δ q = dedLevel Γ q) {τ : S.Srt} (M : Term S α τ) :
+    XTotStrat Δ M ↔ XTotStrat Γ M := by
+  have h1 : maxpar Δ M = maxpar Γ M := Finset.sup_congr rfl fun q _ => hpar q
+  have h2 : maxar Δ M = maxar Γ M := Finset.sup_congr rfl fun q _ => hded q
+  rw [XTotStrat, XTotStrat, h1, h2]
+
+/-- **So Proposition 4.28's excused form transports**, the items being the same ones. -/
+theorem xTotStratBut_congr_of_levels (h : Γ.Perm Δ)
+    (hpar : ∀ q : Sigma α, parLevel Δ q = parLevel Γ q)
+    (hded : ∀ q : Sigma α, dedLevel Δ q = dedLevel Γ q)
+    {e : Option ((τ : S.Srt) × Term S α τ)} (hΓ : XTotStratBut Γ e) : XTotStratBut Δ e := by
+  intro it hit hne
+  have hok := hΓ it (h.mem_iff.mpr hit) hne
+  cases it with
+  | know M t => exact (xTotStrat_congr_of_levels hpar hded M).mpr hok
+  | _ => exact hok
+
+/-- **And so does Corollary 4.25's reading of the excused recipe.** -/
+theorem xAwayOk_congr_of_levels (h : Γ.Perm Δ)
+    (hpar : ∀ q : Sigma α, parLevel Δ q = parLevel Γ q)
+    (hded : ∀ q : Sigma α, dedLevel Δ q = dedLevel Γ q)
+    {e : Option ((ν : S.Srt) × Term S α ν)} (hΓ : XAwayOk Γ e) : XAwayOk Δ e := by
+  intro q hq
+  obtain ⟨hvnps, hpars⟩ := hΓ q hq
+  refine ⟨fun Y hY => ?_, fun y hy => ?_⟩
+  · have h1 : maxpar Δ q.2 = maxpar Γ q.2 := Finset.sup_congr rfl fun r _ => hpar r
+    rw [h1, hded Y]
+    exact hvnps Y (by rwa [xVnps_perm h])
+  · rw [xPars_perm h] at *
+    exact hpars y hy
+
+end MoveTransfer
+
 end Procedure

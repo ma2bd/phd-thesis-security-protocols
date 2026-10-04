@@ -5159,8 +5159,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    fact that the set-valued readings (`xFacts`, `xDed`, `xPars`, `xCovered`, `xIntro`, `xSolved`)
    are permutation-invariant, that makes the whole conclusion of `exists_context_step` transferable
    item by item. So the remaining work is the mechanical transfer of its **other** conclusions —
-   the arity bound, `SoAvoids`, the `xVnps` levels, `XTotStratBut`, `XAwayOk` and the `rStar`
-   clauses — not a redesign.
+   not a redesign — and the §4.3 invariants among them are now done:
+   `xNps_perm` and `xVnps_perm` (the readings are sets), `xTotStrat_congr_of_levels` (total
+   stratification is `maxar &lt; maxpar`, both of which a par-free move preserves),
+   `xTotStratBut_congr_of_levels` (Proposition 4.28's excused form) and `xAwayOk_congr_of_levels`
+   (Corollary 4.25's reading of the excused recipe). What is left of the transfer is the arity bound
+   and `SoAvoids`, both immediate, and the `rStar` clauses.
 
    **And the step itself moves** (`XContext₂Step.move`, `XContext₁Step.move`): every `Context` step
    is also available with its block at the end of its arity zone, and the two targets differ by
