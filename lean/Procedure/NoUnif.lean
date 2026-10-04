@@ -2142,6 +2142,30 @@ end SarRun
 /-! ## `Context-2`'s sixth component -/
 
 
+/-! ### Pulling the endgame's hypotheses back along a run
+
+The exclusions of finding 112 are an induction on the run, and `lem:preres_nounif`'s clauses are
+stated at the run's **end**. Each of the three the argument uses pulls back to a prefix, which is
+what lets the induction go through: an application stays an application under any further
+substitution, so a variable image at the end was one all along; two images that agree at a prefix
+agree at the end; and an arity that is already right at the end was right at every point, arities
+only falling. -/
+
+/-- **A variable image at the end was a variable image all along.** -/
+theorem exists_var_of_compSo {ρ ρ' : Subst S α α} {τ : S.Srt} {y : α τ} {x : α τ}
+    (h : compSo ρ ρ' τ y = Term.var x) : ∃ z : α τ, ρ τ y = Term.var z := by
+  rw [compSo] at h
+  generalize hr : ρ τ y = T at h
+  cases T with
+  | var z => exact ⟨z, rfl⟩
+  | app f hf ts => exact absurd h (by simp [Term.subst])
+
+/-- **And two images that agree at a prefix still agree at the end.** -/
+theorem compSo_congr {ρ ρ' : Subst S α α} {τ : S.Srt} {y z : α τ} {x w : α τ}
+    (hy : ρ τ y = Term.var x) (hz : ρ τ z = Term.var w) (hxw : x = w) :
+    compSo ρ ρ' τ y = compSo ρ ρ' τ z := by
+  rw [compSo, compSo, hy, hz, hxw]
+
 section DedOrder
 
 variable [Kinds S] [DecidableEq (Sigma α)]
