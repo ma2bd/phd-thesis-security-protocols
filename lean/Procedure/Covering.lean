@@ -1075,11 +1075,12 @@ finding 111 asks the `Context` rules to insert their block at: every constraint 
 arity then stands **before** it, and `Coalesce` — which keeps the constraint that comes first —
 prefers the system's own. -/
 theorem exists_zone_end {Γ₁ Γ₂ : XSystem S α ι} (hwf : XSysWF (Γ₁ ++ Γ₂)) :
-    ∃ A B : XSystem S α ι, Γ₁ ++ Γ₂ = A ++ B ∧ (∃ C, A = Γ₁ ++ C) ∧ nPars A = nPars Γ₁ ∧
-      ∀ p ∈ xDed B, nPars A < dedLevel (A ++ B) p := by
+    ∃ C B : XSystem S α ι, Γ₂ = C ++ B ∧ (∀ it ∈ C, XItem.par it = none) ∧
+      nPars (Γ₁ ++ C) = nPars Γ₁ ∧
+      ∀ p ∈ xDed B, nPars (Γ₁ ++ C) < dedLevel (Γ₁ ++ C ++ B) p := by
   obtain ⟨C, D, hCD, hC, hD⟩ := exists_par_split Γ₂
   subst hCD
-  refine ⟨Γ₁ ++ C, D, by rw [List.append_assoc], ⟨C, rfl⟩, ?_, fun p hp => ?_⟩
+  refine ⟨C, D, rfl, hC, ?_, fun p hp => ?_⟩
   · rw [nPars_append, nPars_eq_zero_of_par_none hC]
     omega
   cases D with

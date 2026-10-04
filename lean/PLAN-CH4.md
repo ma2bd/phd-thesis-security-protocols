@@ -5158,9 +5158,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `dedLevel`, `maxpar` and `maxar` all read the same. Together with `xSatBy_move_block` and the
    fact that the set-valued readings (`xFacts`, `xDed`, `xPars`, `xCovered`, `xIntro`, `xSolved`)
    are permutation-invariant, that makes the whole conclusion of `exists_context_step` transferable
-   item by item. So the remaining work is the mechanical transfer — not a redesign.
+   item by item. So the remaining work is the mechanical transfer of its **other** conclusions —
+   the arity bound, `SoAvoids`, the `xVnps` levels, `XTotStratBut`, `XAwayOk` and the `rStar`
+   clauses — not a redesign.
 
-   **The arity half is now in** (`parLevel_move_block`, `dedLevel_move_block`), packaged as
+   **And the step itself moves** (`XContext₂Step.move`, `XContext₁Step.move`): every `Context` step
+   is also available with its block at the end of its arity zone, and the two targets differ by
+   exactly a `pub`-free block's position — which the conclusion states, together with the zone bound
+   `∀ p ∈ xDed B, nPars (A ++ C) < dedLevel Δ' p`, so that a caller can read off both the new step
+   and what it gained. Nothing in the premises resisted: the ones about the system the step starts
+   from are literally unchanged, `hleg` and `hcovls` are monotone in the prefix, and `FoOk` is a
+   condition on `xSolved`, which a reordering does not see (`xSolved_perm`, one of the new
+   permutation-invariance family for the set-valued readings — `xPars_perm`, `xDed_perm`,
+   `xBound_perm`, `xIntro_perm`, `xValVars_perm`, `xCovered_perm`, `xVars_perm`, `xSolved_perm`).
+
+   **The arity half is in too** (`parLevel_move_block`, `dedLevel_move_block`), packaged as
    `xLevelsOk_move_block` — `XLevelsOk`, which is the interface the §4.3 machinery already takes
    (`maxpar_congr_levels`, `maxparEqns_congr_levels`). `dedLevel`'s three cases are the three places
    a constraint can sit: in the prefix, where it is found before either block; in one of the two

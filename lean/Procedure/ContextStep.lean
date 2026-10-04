@@ -34,6 +34,172 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+section Move
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **A `Context-2` step can be taken at the end of its arity zone** (finding 111): its block goes
+after every constraint of the same arity the system already has, so that `Coalesce` — which keeps
+the constraint that comes first — prefers the system's own. The step's premises either speak of the
+system it starts from, which the move does not change, or of the prefix standing before the block,
+where they are monotone; and the two systems differ by a `pub`-free block's position, which moves
+no level (`xLevelsOk_move_block`) and no solution (`xSatBy_move_block`). -/
+theorem XContext₂Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XContext₂Step R Γ Δ) :
+    ∃ Δ' A C Δ₀ B : XSystem S α ι, XContext₂Step R Γ Δ' ∧
+      Δ = A ++ Δ₀ ++ C ++ B ∧ Δ' = A ++ C ++ Δ₀ ++ B ∧
+      (∀ it ∈ Δ₀, XItem.par it = none) ∧ (∀ it ∈ C, XItem.par it = none) ∧
+      ∀ p ∈ xDed B, nPars (A ++ C) < dedLevel Δ' p := by
+  cases h with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs hunif hμ
+      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    obtain ⟨C, B, hCB, hCpar, hnp, hzone⟩ := exists_zone_end (Γ₁ := Γ₁) (Γ₂ := Γ₂) hwf
+    subst hCB
+    -- the source is the same list, read with the split pushed right
+    have hsrc : Γ₁ ++ (C ++ B) = Γ₁ ++ C ++ B := by simp
+    rw [hsrc] at hrules hYnew hxsfresh hμimg hqfo hqfresh ⊢
+    have hmvperm : (Γ₁ ++ d.block₂ Ys rcp ctx' ++ (C ++ B)).Perm
+        (Γ₁ ++ C ++ d.block₂ Ys rcp ctx' ++ B) := by
+      have h1 : Γ₁ ++ d.block₂ Ys rcp ctx' ++ (C ++ B)
+          = Γ₁ ++ (d.block₂ Ys rcp ctx' ++ C ++ B) := by simp
+      have h2 : Γ₁ ++ C ++ d.block₂ Ys rcp ctx' ++ B
+          = Γ₁ ++ (C ++ d.block₂ Ys rcp ctx' ++ B) := by simp
+      rw [h1, h2]
+      exact (((List.perm_append_comm (l₁ := d.block₂ Ys rcp ctx') (l₂ := C)).append_right
+        B)).append_left Γ₁
+    refine ⟨xSubstFo μ (Γ₁ ++ C ++ d.block₂ Ys rcp ctx' ++ B) ++ xRecordsFo xs μ,
+      xSubstFo μ Γ₁, xSubstFo μ C, xSubstFo μ (d.block₂ Ys rcp ctx'),
+      xSubstFo μ B ++ xRecordsFo xs μ, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · exact XContext₂Step.mk hR d hproper ctx' hpub' hinst' hvars' rcp Ys
+        hrules hfresh hunif
+        (by
+          intro p hp
+          exact hμ p (by rw [xSolved_perm hmvperm]; exact hp))
+        hsupp hxs
+        (fun q hq => RecipeIn.mono (by
+          intro p hp
+          rw [xPars_append, xDed_append]
+          rcases hp with hp | hp
+          exacts [Or.inl (Or.inl hp), Or.inr (Or.inl hp)]) (hleg q hq))
+        (fun q hq => by
+          refine (hcovls q hq).trans ?_
+          rw [xCovered_append]
+          exact Set.subset_union_left)
+        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+    · simp only [xSubstFo, List.map_append, List.append_assoc]
+    · simp only [xSubstFo, List.map_append, List.append_assoc]
+    · intro it hit
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+      rw [XItem.par_substFo]
+      exact par_eq_none_of_mem_block₂ d jt hjt
+    · intro it hit
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+      rw [XItem.par_substFo]
+      exact hCpar jt hjt
+    · -- the block's own constraints are fresh, so the zone bound transports through it
+      intro p hp
+      have hpB : p ∈ xDed B := by
+        rw [xDed_append, xDed_substFo] at hp
+        rcases hp with hp | hp
+        · exact hp
+        · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hp
+          obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+          exact absurd hje (by simp [XItem.dedVar])
+      have hpvars : p ∈ xVars (Γ₁ ++ C ++ B) :=
+        mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ (by
+          rw [xDed_append]
+          exact Or.inr hpB)))
+      have hblock : ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx',
+          XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+        intro jt hjt
+        refine ⟨par_eq_none_of_mem_block₂ d jt hjt, fun hc => ?_⟩
+        obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₂ d jt hjt p hc
+        exact hYnew q (List.mem_append_left _ hq) (Or.inl (Or.inl hpvars))
+      have hlev : dedLevel (xSubstFo μ (Γ₁ ++ C ++ d.block₂ Ys rcp ctx' ++ B)
+          ++ xRecordsFo xs μ) p = dedLevel (Γ₁ ++ C ++ B) p := by
+        rw [dedLevel_substFo_records, dedLevel_insert_block hblock (Γ₁ ++ C) B]
+      rw [hlev, nPars_append, nPars_substFo, nPars_substFo, ← nPars_append]
+      exact hzone p hpB
+
+/-- **And so can a `Context-1` step**, by the same reading: the rule it adds is part of the block,
+and the block declares no parameter either way. -/
+theorem XContext₁Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XContext₁Step R Γ Δ) :
+    ∃ Δ' A C Δ₀ B : XSystem S α ι, XContext₁Step R Γ Δ' ∧
+      Δ = A ++ Δ₀ ++ C ++ B ∧ Δ' = A ++ C ++ Δ₀ ++ B ∧
+      (∀ it ∈ Δ₀, XItem.par it = none) ∧ (∀ it ∈ C, XItem.par it = none) ∧
+      ∀ p ∈ xDed B, nPars (A ++ C) < dedLevel Δ' p := by
+  cases h with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix μ xs
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    obtain ⟨C, B, hCB, hCpar, hnp, hzone⟩ := exists_zone_end (Γ₁ := Γ₁) (Γ₂ := Γ₂) hwf
+    subst hCB
+    -- the source is the same list, read with the split pushed right
+    have hsrc : Γ₁ ++ (C ++ B) = Γ₁ ++ C ++ B := by simp
+    rw [hsrc] at hrules hYnew hxsfresh hμimg hqfo hqfresh ⊢
+    have hmvperm : (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ (C ++ B)).Perm
+        (Γ₁ ++ C ++ d.block₁ Ys rcp rcp' r ++ B) := by
+      have h1 : Γ₁ ++ d.block₁ Ys rcp rcp' r ++ (C ++ B)
+          = Γ₁ ++ (d.block₁ Ys rcp rcp' r ++ C ++ B) := by simp
+      have h2 : Γ₁ ++ C ++ d.block₁ Ys rcp rcp' r ++ B
+          = Γ₁ ++ (C ++ d.block₁ Ys rcp rcp' r ++ B) := by simp
+      rw [h1, h2]
+      exact (((List.perm_append_comm (l₁ := d.block₁ Ys rcp rcp' r) (l₂ := C)).append_right
+        B)).append_left Γ₁
+    refine ⟨xSubstFo μ (Γ₁ ++ C ++ d.block₁ Ys rcp rcp' r ++ B) ++ xRecordsFo xs μ,
+      xSubstFo μ Γ₁, xSubstFo μ C, xSubstFo μ (d.block₁ Ys rcp rcp' r),
+      xSubstFo μ B ++ xRecordsFo xs μ, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · exact XContext₁Step.mk hR d hproper hr rcp rcp' zc Ys
+        hrules hfresh hsame hzpub hzc hzfix hunif
+        (by
+          intro p hp
+          exact hμ p (by rw [xSolved_perm hmvperm]; exact hp))
+        hsupp hxs
+        (fun q hq => RecipeIn.mono (by
+          intro p hp
+          rw [xPars_append, xDed_append]
+          rcases hp with hp | hp
+          exacts [Or.inl (Or.inl hp), Or.inr (Or.inl hp)]) (hleg q hq))
+        (fun q hq => by
+          refine (hcovls q hq).trans ?_
+          rw [xCovered_append]
+          exact Set.subset_union_left)
+        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+    · simp only [xSubstFo, List.map_append, List.append_assoc]
+    · simp only [xSubstFo, List.map_append, List.append_assoc]
+    · intro it hit
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+      rw [XItem.par_substFo]
+      exact par_eq_none_of_mem_block₁ d jt hjt
+    · intro it hit
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+      rw [XItem.par_substFo]
+      exact hCpar jt hjt
+    · -- the block's own constraints are fresh, so the zone bound transports through it
+      intro p hp
+      have hpB : p ∈ xDed B := by
+        rw [xDed_append, xDed_substFo] at hp
+        rcases hp with hp | hp
+        · exact hp
+        · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hp
+          obtain ⟨q, -, rfl⟩ := List.mem_map.mp hjt
+          exact absurd hje (by simp [XItem.dedVar])
+      have hpvars : p ∈ xVars (Γ₁ ++ C ++ B) :=
+        mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ (by
+          rw [xDed_append]
+          exact Or.inr hpB)))
+      have hblock : ∀ jt ∈ d.block₁ (ι := ι) Ys rcp rcp' r,
+          XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+        intro jt hjt
+        refine ⟨par_eq_none_of_mem_block₁ d jt hjt, fun hc => ?_⟩
+        obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₁ d jt hjt p hc
+        exact hYnew q (List.mem_append_left _ hq) (Or.inl (Or.inl hpvars))
+      have hlev : dedLevel (xSubstFo μ (Γ₁ ++ C ++ d.block₁ Ys rcp rcp' r ++ B)
+          ++ xRecordsFo xs μ) p = dedLevel (Γ₁ ++ C ++ B) p := by
+        rw [dedLevel_substFo_records, dedLevel_insert_block hblock (Γ₁ ++ C) B]
+      rw [hlev, nPars_append, nPars_substFo, nPars_substFo, ← nPars_append]
+      exact hzone p hpB
+
+end Move
+
 section Assemble
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]

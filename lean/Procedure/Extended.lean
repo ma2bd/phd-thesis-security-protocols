@@ -1320,6 +1320,63 @@ def XItem.solvedVar : XItem S α ι → Option (Sigma α)
 /-- The support of `σ`: the variables the system records as resolved. -/
 def xSolved (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.solvedVar}
 
+section Perm
+
+variable {Γ Δ : XSystem S α ι}
+
+/-! ### What a reordering does not change
+
+A list is the encoding's system, and the *order* of its items carries the arities — which is why
+`≥` is read on the list (finding 85). But every reading that is a **set** of variables is blind to
+the order, and that is what makes a `pub`-free block movable (finding 111): the arities are the only
+thing to check. -/
+
+theorem xPars_perm (h : Γ.Perm Δ) : xPars Γ = xPars Δ := by
+  ext p; exact (h.map _).mem_iff
+
+theorem xDed_perm (h : Γ.Perm Δ) : xDed Γ = xDed Δ := by
+  ext p; exact (h.map _).mem_iff
+
+theorem xBound_perm (h : Γ.Perm Δ) : xBound Γ = xBound Δ := by
+  ext p; exact (h.map _).mem_iff
+
+theorem xIntro_perm (h : Γ.Perm Δ) : xIntro Γ = xIntro Δ := by
+  ext p
+  simp only [xIntro, Set.mem_iUnion₂]
+  exact ⟨fun ⟨it, hit, hp⟩ => ⟨it, h.mem_iff.mp hit, hp⟩,
+    fun ⟨it, hit, hp⟩ => ⟨it, h.mem_iff.mpr hit, hp⟩⟩
+
+theorem xSolved_perm (h : Γ.Perm Δ) : xSolved Γ = xSolved Δ := by
+  ext p; exact (h.map _).mem_iff
+
+section PermFo
+
+variable [DecidableEq (Sigma α)]
+
+theorem xValVars_perm (h : Γ.Perm Δ) : xValVars Γ = xValVars Δ := by
+  ext p
+  simp only [xValVars, Set.mem_iUnion₂]
+  exact ⟨fun ⟨it, hit, hp⟩ => ⟨it, h.mem_iff.mp hit, hp⟩,
+    fun ⟨it, hit, hp⟩ => ⟨it, h.mem_iff.mpr hit, hp⟩⟩
+
+theorem xCovered_perm (h : Γ.Perm Δ) : xCovered Γ = xCovered Δ := by
+  ext p
+  simp only [xCovered, Set.mem_iUnion₂]
+  exact ⟨fun ⟨it, hit, hp⟩ => ⟨it, h.mem_iff.mp hit, hp⟩,
+    fun ⟨it, hit, hp⟩ => ⟨it, h.mem_iff.mpr hit, hp⟩⟩
+
+theorem xVars_perm (h : Γ.Perm Δ) : xVars Γ = xVars Δ := by
+  have hrec : (⋃ it ∈ Γ, XItem.recipeVars it) = ⋃ it ∈ Δ, XItem.recipeVars it := by
+    ext p
+    simp only [Set.mem_iUnion₂]
+    exact ⟨fun ⟨it, hit, hp⟩ => ⟨it, h.mem_iff.mp hit, hp⟩,
+      fun ⟨it, hit, hp⟩ => ⟨it, h.mem_iff.mpr hit, hp⟩⟩
+  rw [xVars, xVars, xValVars_perm h, xIntro_perm h, hrec]
+
+end PermFo
+
+end Perm
+
 /-- A first-order substitution well formed for `Γ`: it leaves the variables already resolved
 alone, which is the thesis' condition that `supp σ` is disjoint from `var(Φ,Ψ,𝒞,𝒩)`. -/
 def FoOk (μ : Subst S α α) (Γ : XSystem S α ι) : Prop :=
