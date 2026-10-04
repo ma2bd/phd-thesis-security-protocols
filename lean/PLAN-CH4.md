@@ -4659,10 +4659,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    system the run leaves is the record's image of a fact of the system it started from, its value
    unchanged. A fact is a rule of the frame or a constraint (`ded_or_know_of_mem_xFactsSyn`), and
    the two halves are the two lemmas above. So all four premises of `xQadd_le_of_ren_mono` are now
-   statements about the run rather than open questions; what is left between them and
-   `lem:term_princ`'s `Context` cases is the `Ren` that agrees with the record — built by
-   `exists_renInv_of_injOn_fix` from `ren` and `inj` — and the `Discard` phase's own bookkeeping
-   (finding 104(3)).
+   statements about the run rather than open questions.
+
+   **The bridge to the `Ren` form is three item-level lemmas**, now proved: the record's image of a
+   rule, of a constraint and of an equation is the corresponding item of the *renamed* system —
+   `mem_xRen_know_of_agree`, `mem_xRen_ded_of_agree`, `mem_xRen_eqn_of_agree` — provided the
+   renaming agrees with the record on the recipes' variables, is the identity on the values'
+   (`Val.isubst_ren_eq_self`), and fixes an equation's binders. The last is finding 103's
+   reservation of `𝒴` again, read at the item this time.
+
+   **And one reading has to be got right, or the third of those fails.** The comparison is with
+   `Σρ` for the **original** `Σ`, not for `Σ₁`: the equation `Context-1` inserts carries the fresh
+   `Yⱼ` in its recipes, the record sends those to recipes rather than to variables, and so the
+   renaming and the record do *not* agree there. Read at `Σ`, the premise is the thesis'
+   `Ψρ ⊆ Ψ₂'`, the `Yⱼ` are fresh for `Σ`, and the agreement holds on everything `Σ` mentions.
+   What remains between all this and `lem:term_princ`'s `Context` cases is therefore: the `Ren`
+   itself (`exists_renInv_of_injOn_fix` from `ren` and `inj`), the `hcov` input — whose
+   stratification step is now `valVars_subset_xCovered_of_xStrat`, the thesis'
+   "par stratification de `Σ`, on a `var(t) ⊆ var¹(𝒞)`" — and the `Discard` phase's own
+   bookkeeping (finding 104(3)).
 
 ## Plan for the rest, and what the encoding should let us cut
 

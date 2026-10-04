@@ -177,6 +177,17 @@ theorem xRuleOk_mono {Γ Γ' : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} 
   · have h1 := hded p (mem_xDed_of_xCovers hcp)
     exact Or.inr (by omega)
 
+/-- **A rule's value mentions only variables the constraints cover.** This is the stratification
+invariant read where `lem:term_princ`'s endgame uses it: "sachant que `(M ▷ t) ∈ Φ`, par
+stratification de `Σ`, on a `var(t) ⊆ var¹(𝒞)`" (procedure.tex:7036–7038), the step that puts the
+variables a `Context` step's own constraints ask for back inside the old system's. -/
+theorem valVars_subset_xCovered_of_xStrat {Γ : XSystem S α ι} (hstrat : XStrat Γ)
+    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (hit : XItem.know M t ∈ Γ) :
+    Val.vars t ⊆ xCovered Γ := by
+  intro x hx
+  obtain ⟨p, ⟨it, hit', -, hxc⟩, -⟩ := (hstrat _ hit).2 x hx
+  exact Set.mem_biUnion hit' hxc
+
 end Def
 
 /-! ## The levels are read off two selectors

@@ -1569,6 +1569,68 @@ theorem mem_subterms_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
 
 end Repl
 
+section Agree
+
+variable [DecidableEq (Sigma α)] {ρ₀ : Subst S α α} {ρ : Ren S α}
+
+/-- **A renaming that fixes a value's variables fixes the value.** -/
+theorem Val.isubst_ren_eq_self {τ : S.Srt} {t : Val S α ι τ}
+    (hfo : ∀ p ∈ Val.vars t, ρ p.1 p.2 = p.2) :
+    Val.isubst (diag ρ.toSubst) t = t := by
+  funext i
+  rw [isubst_diag_apply]
+  refine Term.subst_eq_self_of_eq_var fun p hp => ?_
+  rw [Ren.toSubst, hfo p (Set.mem_iUnion.mpr ⟨i, hp⟩)]
+
+/-! ### Reading the record's images in the renamed system
+
+The endgame compares the system the phase reaches with `Σρ` for an **invertible renaming** `ρ`
+agreeing with the record `ρ₀`, and what the run's lemmas produce are the record's images. These
+three say when the two readings agree, item by item: on the recipes the renaming must agree with
+the record, on the values it must be the identity, and on an equation's binders it must fix the
+names.
+-/
+
+/-- **A rule's image under the record is a rule of the renamed system.** -/
+theorem mem_xRen_know_of_agree {Γ : XSystem S α ι} {τ : S.Srt} {M₀ : Term S α τ}
+    {t : Val S α ι τ} (hit : XItem.know M₀ t ∈ Γ)
+    (hagree : ∀ p ∈ M₀.varFinset, ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
+    (hfo : ∀ p ∈ Val.vars t, ρ p.1 p.2 = p.2) :
+    XItem.know (M₀.subst ρ₀) t ∈ xRen ρ Γ := by
+  refine List.mem_map.mpr ⟨XItem.know M₀ t, hit, ?_⟩
+  rw [XItem.ren, Val.isubst_ren_eq_self (ι := ι) hfo]
+  exact congrArg (fun M => XItem.know M t)
+    (Term.subst_congr fun p hp => by rw [hagree p hp, Ren.toSubst]).symm
+
+/-- **And a constraint's.** -/
+theorem mem_xRen_ded_of_agree {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    (hit : XItem.ded X t ∈ Γ) (hfo : ∀ p ∈ Val.vars t, ρ p.1 p.2 = p.2) :
+    XItem.ded (ρ τ X) t ∈ xRen ρ Γ := by
+  refine List.mem_map.mpr ⟨XItem.ded X t, hit, ?_⟩
+  rw [XItem.ren, Val.isubst_ren_eq_self (ι := ι) hfo]
+
+/-- **And an equation's**, where the binders must be names the renaming fixes — finding 103's
+reservation of `𝒴`, read at the equation rather than at the clause of `Qadd`. -/
+theorem mem_xRen_eqn_of_agree {Γ : XSystem S α ι} {Zs : List (Sigma α)} {τ : S.Srt}
+    {A B : Term S α τ} (hit : XItem.eqn Zs A B ∈ Γ)
+    (hZs : ∀ p ∈ Zs, ρ p.1 p.2 = p.2)
+    (hagreeA : ∀ p ∈ A.varFinset, ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
+    (hagreeB : ∀ p ∈ B.varFinset, ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2)) :
+    XItem.eqn Zs (A.subst ρ₀) (B.subst ρ₀) ∈ xRen ρ Γ := by
+  refine List.mem_map.mpr ⟨XItem.eqn Zs A B, hit, ?_⟩
+  rw [XItem.ren]
+  have hz : (Zs.map fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) = Zs := by
+    refine (List.map_congr_left fun p hp => ?_).trans (List.map_id _)
+    rw [hZs p hp]
+    rfl
+  have hA : A.subst ρ₀ = A.subst ρ.toSubst :=
+    Term.subst_congr fun p hp => by rw [hagreeA p hp, Ren.toSubst]
+  have hB : B.subst ρ₀ = B.subst ρ.toSubst :=
+    Term.subst_congr fun p hp => by rw [hagreeB p hp, Ren.toSubst]
+  rw [hz, hA, hB]
+
+end Agree
+
 /-! ## Renaming a decomposition
 
 The two `Context` rules cut a rewrite rule by a decomposition (Definition 4.5), whose context is a
