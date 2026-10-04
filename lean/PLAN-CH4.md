@@ -5088,19 +5088,34 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that preserves `𝒞`'s order" would be yet another side condition on derivations, of the same kind
    as finding 108's clause (3) but with no counterpart in the thesis.
 
-   **So the repair is the reading of `≥`.** Compare the components as **multisets** — the `pub`
-   items keeping their order, since the parameters are a sequence in the thesis too — and state the
-   arity agreement as its own clause, `∀ p ∈ var*(Σ), ar(ρ p) = ar(p)`, which is exactly the thesis'
-   "renommage **bien formé**" and exactly what the dichotomy's first branch already produces
-   (`arity_eq_or_xSar_lt_of_zero`). What that costs is clause (5), "every solution of `Σ'` is one of
-   `Σ`": `XRunsFrom` walks the list in order and reads each item in the prefix before it, so a
-   permutation has to be shown harmless. It is, and for a sharp reason — the prefix is read **only
-   through its parameters** (`XRecipe pre M` looks at `xPars pre`), which is the same fact that
-   makes the normality conditions and records harmless (`xItemOk_congr_pars`) — but it needs a
-   permutation-invariance lemma that the development does not have yet.
+   **The cheap repair is a positional convention on the `Context` rules, not a new reading of `≥`.**
+   The thesis adds the block's constraints to the *set* `𝒞` with arity `k`, so any position inside
+   the `k`-th zone — between the `k`-th `pub` and the next — is equally faithful, and this encoding
+   already has to pick one ("after the `k`-th `pub`"). Pick instead the **end** of that zone, after
+   every constraint of arity `k` the system already has. Then a block constraint is always *later*
+   than a constraint of `𝒞` of the same arity, `Coalesce` keeps the one of `𝒞`, and `𝒞`'s items stay
+   where they were.
 
-   Flagged rather than done: it is the last structural piece of `lem:term_princ`'s endgame, and it
-   is a change to a definition five results are proved over, so it wants its own pass.
+   That closes the permutation for good, because every other way the run could move a `ded` item is
+   already excluded in branch one. Two constraints of `𝒞` never coalesce — `Σ` is pre-resolved and
+   `nodup` gives one constraint per value. A block constraint coalescing with a constraint of `𝒞` of
+   *higher* arity resolves the latter, so `ar(Xρ) < ar(X)` and the seventh component drops: branch
+   two. `Imitate` inserts its fresh constraints at the position of the one it resolves, so they stay
+   inside the block's zone and are gone by the end, `𝒞₂ = 𝒞ρ` leaving no room for them. And nothing
+   can resolve a constraint of `𝒞` itself, its image having to survive (`dedImg`).
+
+   **The expensive repair, if the convention turns out not to be available**, is to read `≥` on the
+   components as **multisets**, with the arity agreement as its own clause
+   `∀ p ∈ var*(Σ), ar(ρ p) = ar(p)` — the thesis' "renommage **bien formé**", and exactly what the
+   dichotomy's first branch produces (`arity_eq_or_xSar_lt_of_zero`). It costs more than it looks:
+   clause (5) needs `XRunsFrom` to be permutation-invariant (true, and for a sharp reason — the
+   prefix is read **only through its parameters**, `XRecipe pre M` looking at `xPars pre`, which is
+   the same fact that makes the slack items harmless — but not proved), clause (6)'s ten replays
+   transport a *split* and would have to transport it up to permutation, and the arity readings stop
+   being theorems about `≥` and become clauses of it.
+
+   Flagged rather than done: this is the last structural piece of `lem:term_princ`'s endgame, and
+   either repair touches a definition several results are proved over, so it wants its own pass.
 
 ## Plan for the rest, and what the encoding should let us cut
 
