@@ -4636,6 +4636,14 @@ and `sar` drops. `XSubsumes` and its API are built (`Procedure/Rename.lean`), in
 renaming agreeing in order makes the levels agree, so the thesis' "renommage **bien formé**" is a
 theorem here. The `qadd` half needs the transport of `Qadd` along `ρ` (finding 90).
 
+**And the dichotomy itself is proved** (`arity_eq_or_xSar_lt`, `Procedure/TermMeasure.lean`): a map
+injective on `var*(Σ)`, carrying it onto `var*(Σ')` and raising no arity either keeps every arity
+— and is then the invertible well-formed renaming the subsumption branch needs — or lowers one, and
+then `sar` strictly drops (`xSar_lt_of_ren`). The inequality it splits on is `lem:preres_nounif`'s
+`lev` field, so the branch is a six-line consequence of data that provably exists. What the *other*
+branch still needs is the identification of `Σ₂'` as a renamed `Σ`, which comes from the earlier
+components being equal, and — for `qadd` — finding 90's clause on `ρ`.
+
 **Size.** Three rules × five conclusions, over an induction with a composite record: ~400 lines,
 and no new mathematics beyond the translation above. It is the last substantial piece of §4.5.
 
