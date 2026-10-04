@@ -5232,7 +5232,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    > strictly dropped,
 
    arities never rising along a run (`XNoUnifOk.lev`), so that in branch one — where every arity is
-   preserved — no re-pointing ever happened and the order follows. The two ways `Coalesce` could
+   preserved — no re-pointing ever happened and the order follows. **And the shape to carry it in is
+   a sublist**: the images of `𝒞`'s constraints, in `𝒞`'s order, are a sublist of the current
+   system's constraint list. That composes over the three cases through one list lemma
+   (`sublist_of_append_cons_of_not_mem`, with `sublist_of_append_cons_of_not_mem'` for `Imitate`'s
+   block) — a sublist missing the element a step deletes is a sublist of what the step leaves — and
+   it is what makes the **combine** step free at the end: `𝒞₂ = 𝒞₀ρ` gives the two lists equal
+   length, and a sublist of its own length is the whole list (`List.Sublist.eq_of_length`). There is
+   no need for index arithmetic anywhere. The two ways `Coalesce` could
    keep a constraint the run created are both closed: at equal arity by finding 111's insertion
    convention, and at unequal arity by the arity drop itself, which is branch **two**. Getting that
    invariant into a form that composes over the three cases above, with "descendant" expressed

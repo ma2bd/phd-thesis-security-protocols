@@ -39,6 +39,32 @@ theorem mem_xDedList {Γ : XSystem S α ι} {p : Sigma α} : p ∈ xDedList Γ �
   exact ⟨fun ⟨it, hit, hd⟩ => List.mem_map.mpr ⟨it, hit, hd⟩,
     fun h => by obtain ⟨it, hit, hd⟩ := List.mem_map.mp h; exact ⟨it, hit, hd⟩⟩
 
+/-- **A sublist that misses one element of the big list is a sublist of what is left.** This is the
+step the fourth part of the endgame's list equality turns on (finding 112): each pre-resolution rule
+deletes one constraint, or replaces it by a block at its own position, so a list of constraints the
+step does not touch stays a sublist of what the step leaves. -/
+theorem sublist_of_append_cons_of_not_mem {γ : Type*} {K L₁ L₂ : List γ} {a : γ}
+    (h : K.Sublist (L₁ ++ a :: L₂)) (ha : a ∉ K) : K.Sublist (L₁ ++ L₂) := by
+  induction L₁ generalizing K with
+  | nil =>
+    rw [List.nil_append] at h ⊢
+    rcases List.sublist_cons_iff.mp h with hsub | ⟨K', rfl, hsub⟩
+    · exact hsub
+    · exact absurd (List.mem_cons_self ..) ha
+  | cons it rest ih =>
+    rw [List.cons_append] at h
+    rcases List.sublist_cons_iff.mp h with hsub | ⟨K', rfl, hsub⟩
+    · exact (ih hsub ha).trans (List.sublist_cons_self _ _)
+    · refine List.cons_sublist_cons.mpr (ih hsub ?_)
+      exact fun hc => ha (List.mem_cons_of_mem _ hc)
+
+/-- **And a block inserted where an element was keeps it a sublist too.** -/
+theorem sublist_of_append_cons_of_not_mem' {γ : Type*} {K L₁ L₂ B : List γ} {a : γ}
+    (h : K.Sublist (L₁ ++ a :: L₂)) (ha : a ∉ K) : K.Sublist (L₁ ++ B ++ L₂) := by
+  refine (sublist_of_append_cons_of_not_mem h ha).trans ?_
+  rw [List.append_assoc]
+  exact (List.sublist_append_right B L₂).append_left L₁
+
 /-! The constraint variables **in order** — `xDedList` (`Procedure/Discard.lean`) read as the thing
 the fourth part of the endgame's list equality is about (finding 112), where `xDed` as a set is not
 enough. -/
