@@ -5305,6 +5305,35 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    equal, and (ii) then says the untracked one cannot be the earlier. Then the combine step is
    `𝒞₂ = 𝒞₀ρ` for the length and `List.Sublist.eq_of_length` for the equality.
 
+   **The exclusions, written out — and there are five cases, not four.** The induction is on the run,
+   with `lem:preres_nounif`'s clauses as hypotheses *at the end*, pulled back to each prefix: a
+   variable image at the end was one all along (`exists_var_of_compSo` — an application stays an
+   application under any further substitution), two images agreeing at a prefix still agree at the
+   end (`compSo_congr`), and an arity already right at the end was right at every point, arities
+   only falling (`levStep_of_recordOk`, which the development already had). The base case is
+   well-formedness: a constraint variable is bound by its constraint, so nothing records it.
+
+   At the step, it suffices that the variable the step resolves is not tracked, and supposing it is:
+
+   * **`Imitate`** sends it to an application, against `ren`.
+   * **`Coalesce`** onto another *tracked* constraint gives one variable two preimages, against
+     `inj`.
+   * **`Coalesce`** onto an *untracked* one of lower arity is the arity drop, i.e. branch two; of
+     equal arity, (ii) says the tracked one comes first, which contradicts `Coalesce` keeping the
+     one that comes first.
+   * **`Project`** whose recipe is an application: as `Imitate`.
+   * **`Project`** whose recipe is a **variable** — the case the earlier sketch missed, since `ren`
+     permits it. If that variable is a parameter, the image is no constraint of the target, against
+     **`dedImg`**; and `dedImg` is needed for nothing else, so this is the one place the fourth
+     clause of `lem:preres_nounif` (finding 105) earns its keep twice. If it is a constraint
+     variable, the step's own `hleg` puts it before the resolved one, and the two sub-cases close as
+     `Coalesce`'s do.
+
+   So the hypotheses are four of `XNoUnifOk`'s clauses — `ren`, `inj`, `lev`, `dedImg` — together
+   with (ii), the tracked list being a sublist, and well-formedness; and `dedImg` has to pull back
+   too, which it does because a parameter is never resolved, so an image that is a parameter at a
+   prefix is still one at the end.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
