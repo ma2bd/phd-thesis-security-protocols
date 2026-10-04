@@ -4357,6 +4357,43 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    encoding, idea 5 is proved (§4c), stage 1a landed, and ideas 1, 3 and 4 are each ruled out by a
    measurement rather than by taste.
 
+101. **Findings 90 and 91, settled: one of the two clauses is free, the other is the reservation of
+   `𝒴` and has to be stated.** With `lem:preres_nounif` proved, the `Qadd` transport
+   `qadd(Σρ) ≤ qadd(Σ)` can be read off what the lemma actually hands over, and the two clauses
+   finding 90 and finding 91 asked for turn out to be of different kinds.
+
+   **What the transport needs.** Pulling an equation of `Qadd(Σρ)` back to one of `Qadd(Σ)` means
+   pulling back the data of `XQaddCtxOk`, and of its seven conjuncts exactly three touch `ρ`:
+
+   * the `μ`-images of the `l̄` and the `ȳ` must lie in `var(Σ)` rather than `var(Σρ)`;
+   * each `lᵢ`'s recipe must be a rule of `Φ` rather than of `Φρ`, and each `yⱼ`'s a derivation
+     over `Φ, 𝒞` (`exists_know_of_mem_xRen` and the `XDed` inversion along `ρ⁻¹`);
+   * and `rcp q = Z q` at the `z̄` must survive, which asks `ρ(Z q) = Z q`.
+
+   **Clause 1 (finding 91's) is free.** It asks `ρ` to fix the first-order data, and that is
+   `lem:preres_nounif`'s conclusion (ii) plus the separation invariant: (ii) says
+   `ρ p ≠ p → p ∈ 𝒞's variables or p ∉ var(Φ, 𝒞)`, and `XPhaseOkBut.sep` says a value's variable
+   is never a constraint's — so for `p ∈ xValVars Γ` the first disjunct is excluded and `ρ p = p`.
+   Nothing has to be added to the rules or to the invariant. This is where the encoding's single
+   supply of variables (finding 53) *pays*: the thesis gets the clause from `supp(ρ) ⊆ 𝒳²` by
+   typing, and here it is a two-line consequence of an invariant that is carried anyway.
+
+   **Clause 2 (finding 90's) is not, and it is the thesis' reservation of `𝒴`.** `ρ(Z q) = Z q`
+   does *not* follow from (ii): the `Z q` sit in no system, so they fall under (ii)'s second
+   disjunct — `ρ` is free to move them, and `Imitate`'s fresh variables are chosen only to avoid
+   `var(Δ)`, so nothing stops one of them *being* a `Z q`. The thesis rules this out by reserving
+   `𝒴` once and for all (procedure.tex:66–76), exactly as it reserves `X*`, `Y*` at `≡` and `≥`
+   ("si `Σ` ou `Σ'` est standard, on a `{X*,Y*} ∩ supp(ρ) = ∅`", procedure.tex:1647–1649). So the
+   clause to state is the reservation, and the place to state it is the derivation: **the rules
+   never invent a variable of the family `Z`**. With it, `ρ(Z q) = Z q` follows from (ii) again,
+   the `Z q` then being outside every system the derivation reaches.
+
+   **So the shape of the remaining work** is: state the reservation as a side condition on the
+   derivation (one clause, in the idiom of §4.1's freshness conditions), derive both clauses from
+   (ii), and then `XQaddCtxOk.ren` is the mirror of the existing `XQaddCtxOk.mono` — seven
+   conjuncts, of which four are untouched by `ρ` — followed by the three clauses of `xQaddSet`,
+   the first of which is already done (`xQaddDiscardSet_ren`, `ncard_xQaddDiscardSet_ren`).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
