@@ -5223,8 +5223,9 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    **All three are now proved** (`xDedList_coalesce`, `xDedList_imitate`, `xDedList_project`, with
    the list API `xDedList_append`, `xDedList_cons_ded`, `xDedList_cons_of_none`,
    `xDedList_xSubstSo`, `xDedList_xRecordsFo`, `xDedList_ofFn_ded`): so every step changes the list
-   at exactly **one** position, and the support of its record is exactly the element it removes. Only `Coalesce` can make a constraint's image sit somewhere the
-   order does not allow, and only when the element it keeps is one the run itself created.
+   at exactly **one** position, and the support of its record is exactly the element it removes.
+   Only `Coalesce` can make a constraint's image sit somewhere the order does not allow, and only
+   when the element it keeps is one the run itself created.
 
    **The invariant that gives the order** is therefore of the shape
 
@@ -5239,12 +5240,36 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    block) — a sublist missing the element a step deletes is a sublist of what the step leaves — and
    it is what makes the **combine** step free at the end: `𝒞₂ = 𝒞₀ρ` gives the two lists equal
    length, and a sublist of its own length is the whole list (`List.Sublist.eq_of_length`). There is
-   no need for index arithmetic anywhere. The two ways `Coalesce` could
-   keep a constraint the run created are both closed: at equal arity by finding 111's insertion
-   convention, and at unequal arity by the arity drop itself, which is branch **two**. Getting that
-   invariant into a form that composes over the three cases above, with "descendant" expressed
-   without tracking identities, is the design question the fourth part turns on, and it wants its
-   own pass rather than a first attempt.
+   no need for index arithmetic anywhere.
+   **The two invariants to carry, and why they are the right ones.** Tracking "descendant" is not
+   needed after all; what the induction carries along the run is
+
+   > (i) the images of the tracked constraints — those of `𝒞`, i.e. of `Σ₁` outside `V` — are, in
+   > `𝒞`'s own order, a **sublist** of the current system's constraint list, elementwise related by
+   > the record (`List.Forall₂`, so no choice function is needed); and
+   > (ii) every constraint the **run itself created** sits after every tracked constraint of the
+   > same arity.
+
+   (ii) is the insertion convention propagated: `Imitate` inserts its fresh constraints at the
+   position of the one it resolves, `Coalesce` and `Project` only delete, so all three preserve it,
+   and finding 111's convention is what establishes it at the start. (i) is then preserved by all
+   three, and here is the case analysis in full — it is short because the first two cases are closed
+   by `lem:preres_nounif`'s own clauses:
+
+   * `Project` or `Imitate` resolving a **tracked** constraint is impossible: the record would send
+     it to a recipe rather than a variable, against `ren`.
+   * `Coalesce` deleting a tracked `X₂` and keeping a tracked `X₁` is impossible: the record would
+     send two distinct tracked constraints to one variable, against `inj`.
+   * `Coalesce` deleting a tracked `X₂` and keeping an **untracked** `X₁` is the one real case. It
+     keeps the constraint that comes *first*, so `ar(X₁) ≤ ar(X₂)`; if the inequality is strict the
+     arity dropped and we are in branch **two**; if it is an equality, (ii) says the untracked `X₁`
+     stands *after* `X₂`, so `Coalesce` could not have kept it.
+   * Any step that touches no tracked constraint keeps the sublist, by the list lemma above.
+
+   So the fourth part is an induction on the run carrying (i) and (ii), conditional on no arity
+   having dropped — and since arities only fall along a run (`lev`), "none dropped at the end" gives
+   "none dropped at any point", which is what lets the conditional shape compose. The combine step
+   is `𝒞₂ = 𝒞₀ρ` for the length and `List.Sublist.eq_of_length` for the equality.
 
 ## Plan for the rest, and what the encoding should let us cut
 
