@@ -1605,6 +1605,131 @@ theorem ncard_xDed_eq_xCovered {Γ : XSystem S α ι} (hwf : XSysWF Γ)
   · exact Set.ncard_le_ncard_of_injOn _ hmem hinj hfinC
   · exact le_trans (Set.ncard_le_ncard hsurj (hfinD.image _)) (Set.ncard_image_le hfinD)
 
+/-- **A set of variables covered by pre-resolved constraints is no bigger than the set of those
+constraints**: each asks for a variable, so it covers exactly one, and a well-formed system asks
+for one value per variable — so the constraint determines the variable, and the covering is a
+surjection. This is the half of the counting that survives the `𝒞₀`/`𝒞₁` split, where
+`ncard_xDed_eq_xCovered` cannot be read because the system is pre-resolved only away from `W`. -/
+theorem ncard_le_ncard_xDed_sdiff {Γ : XSystem S α ι} (hwf : XSysWF Γ) {W : Set (Sigma α)}
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      (⟨τ, X⟩ : Sigma α) ∉ W → ∃ x : α τ, t = fun _ => Term.var x)
+    {C : Set (Sigma α)}
+    (hC : ∀ q ∈ C, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ W ∧ q ∈ Val.vars t) :
+    C.ncard ≤ (xDed Γ \ W).ncard := by
+  classical
+  -- the variable each constraint of `𝒞₀` covers, chosen once
+  have hex : ∀ p : Sigma α, ∃ y : α p.1, p ∈ xDed Γ → p ∉ W →
+      XItem.ded p.2 (fun _ : ι => (Term.var y : Term S α p.1)) ∈ Γ := by
+    intro p
+    by_cases hp : p ∈ xDed Γ ∧ p ∉ W
+    · obtain ⟨it, hit, hdv⟩ := exists_ded_item_of_mem_xDed hp.1
+      cases it <;> simp only [XItem.dedVar, Option.some.injEq, reduceCtorEq] at hdv
+      subst hdv
+      obtain ⟨y, rfl⟩ := hpre _ _ _ hit hp.2
+      exact ⟨y, fun _ _ => hit⟩
+    · exact ⟨p.2, fun h1 h2 => absurd ⟨h1, h2⟩ hp⟩
+  choose k hk using hex
+  have hfinD : (xDed Γ \ W).Finite :=
+    ((xVars_finite Γ).subset fun p hp =>
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp))).subset
+      Set.sdiff_subset
+  have hsub : C ⊆ (fun p : Sigma α => (⟨p.1, k p⟩ : Sigma α)) '' (xDed Γ \ W) := by
+    intro q hq
+    obtain ⟨τ, X, t, hit, hW, hqt⟩ := hC q hq
+    have hp : (⟨τ, X⟩ : Sigma α) ∈ xDed Γ \ W := ⟨List.mem_map.mpr ⟨_, hit, rfl⟩, hW⟩
+    obtain ⟨x, rfl⟩ := hpre τ X t hit hW
+    have hval : (fun _ : ι => (Term.var (k (⟨τ, X⟩ : Sigma α)) : Term S α τ))
+        = fun _ => Term.var x := eq_of_ded_mem hwf (hk ⟨τ, X⟩ hp.1 hp.2) hit
+    have hkx : k (⟨τ, X⟩ : Sigma α) = x := by
+      have := congrFun hval (Classical.arbitrary ι)
+      simpa using this
+    refine ⟨⟨τ, X⟩, hp, ?_⟩
+    dsimp only
+    rw [hkx]
+    rw [Val.vars] at hqt
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hqt
+    have hi2 : q ∈ ((Term.var x : Term S α τ).varFinset : Finset (Sigma α)) := hi
+    simp only [Term.varFinset_var, Finset.mem_singleton] at hi2
+    exact hi2.symm
+  exact le_trans (Set.ncard_le_ncard hsub (hfinD.image _)) (Set.ncard_image_le hfinD)
+
+/-- **`𝒞₂ = 𝒞₀ρ`**, the thesis' `𝒞₁' = ∅` (procedure.tex:7301–7311): at a run whose target is
+pre-resolved, every constraint of the target is the record's image of one of `𝒞₀`, asking for the
+same value. The counting chain is the thesis':
+`card(𝒞₂) = card(var¹(𝒞₂)) ≤ card(𝒞₀) = card(𝒞₀ρ) ≤ card(𝒞₂)`, whose first step is
+`ncard_xDed_eq_xCovered` at the target, whose second is `hcov` — the thesis' use of stratification,
+which puts the variables the run's own constraints cover back inside `var¹(𝒞₀)` — whose third is
+`dedImg` with `inj`, and whose fourth is the inclusion that then becomes an equality. -/
+theorem exists_ded_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hwf : XSysWF Γ) (hwfΔ : XSysWF Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
+    (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      ∃ y : α τ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hcov : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ V ∧ q ∈ Val.vars t)
+    {τ : S.Srt} {y : α τ} {t : Val S α ι τ} (hit : XItem.ded y t ∈ Δ) :
+    ∃ X : α τ, XItem.ded X t ∈ Γ ∧ (⟨τ, X⟩ : Sigma α) ∉ V ∧ ρ τ X = Term.var y := by
+  classical
+  -- the image of each constraint of `𝒞₀`, chosen once
+  have hex : ∀ p : Sigma α, ∃ z : α p.1, p ∈ xDed Γ → p ∉ V →
+      (ρ p.1 p.2 = Term.var z ∧ ∀ s : Val S α ι p.1, XItem.ded p.2 s ∈ Γ →
+        XItem.ded z s ∈ Δ) := by
+    intro p
+    by_cases hp : p ∈ xDed Γ ∧ p ∉ V
+    · obtain ⟨z, hz⟩ := h.ren p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ hp.1))) hp.2
+      refine ⟨z, fun _ _ => ⟨hz, fun s hs => ?_⟩⟩
+      obtain ⟨z', hz', hmem⟩ := h.dedImg p.1 p.2 s hs hp.2
+      rw [hz, Term.var.injEq] at hz'
+      rw [hz']
+      exact hmem
+    · exact ⟨p.2, fun h1 h2 => absurd ⟨h1, h2⟩ hp⟩
+  choose g hg using hex
+  -- a constraint variable of `𝒞₀` carries a constraint
+  have hitem : ∀ p ∈ xDed Γ, ∃ s : Val S α ι p.1, XItem.ded p.2 s ∈ Γ := by
+    intro p hp
+    obtain ⟨it, hit', hdv⟩ := exists_ded_item_of_mem_xDed hp
+    cases it <;> simp only [XItem.dedVar, Option.some.injEq, reduceCtorEq] at hdv
+    subst hdv
+    exact ⟨_, hit'⟩
+  have hmaps : ∀ p ∈ xDed Γ \ V, (⟨p.1, g p⟩ : Sigma α) ∈ xDed Δ := by
+    intro p hp
+    obtain ⟨s, hs⟩ := hitem p hp.1
+    exact List.mem_map.mpr ⟨_, (hg p hp.1 hp.2).2 s hs, rfl⟩
+  have hinj : Set.InjOn (fun p : Sigma α => (⟨p.1, g p⟩ : Sigma α)) (xDed Γ \ V) := by
+    intro p hp p' hp' hpp
+    refine h.inj p (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ hp.1))) hp.2 p' (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ hp'.1))) hp'.2 (g p) (g p')
+      (hg p hp.1 hp.2).1 (hg p' hp'.1 hp'.2).1 hpp
+  have hfinΔ : (xDed Δ).Finite :=
+    (xVars_finite Δ).subset fun p hp =>
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp))
+  have hle : (xDed Δ).ncard ≤
+      ((fun p : Sigma α => (⟨p.1, g p⟩ : Sigma α)) '' (xDed Γ \ V)).ncard := by
+    rw [hinj.ncard_image, ncard_xDed_eq_xCovered hwfΔ hpreΔ hnodupΔ]
+    exact ncard_le_ncard_xDed_sdiff hwf hpre hcov
+  have heq : (fun p : Sigma α => (⟨p.1, g p⟩ : Sigma α)) '' (xDed Γ \ V) = xDed Δ :=
+    Set.eq_of_subset_of_ncard_le (fun q hq => by
+      obtain ⟨p, hp, rfl⟩ := hq
+      exact hmaps p hp) hle hfinΔ
+  -- the constraint's variable is therefore an image
+  have hy : (⟨τ, y⟩ : Sigma α) ∈ xDed Δ := List.mem_map.mpr ⟨_, hit, rfl⟩
+  rw [← heq] at hy
+  obtain ⟨p, hp, hpe⟩ := hy
+  dsimp only at hpe
+  obtain ⟨he1, he2⟩ := Sigma.mk.inj_iff.mp hpe
+  subst he1
+  obtain ⟨s, hs⟩ := hitem p hp.1
+  have hmem := (hg p hp.1 hp.2).2 s hs
+  obtain rfl : g p = y := eq_of_heq he2
+  obtain rfl : s = t := eq_of_ded_mem hwfΔ hmem hit
+  exact ⟨p.2, hs, hp.2, (hg p hp.1 hp.2).1⟩
+
 end NoUnifCount
 
 end Procedure

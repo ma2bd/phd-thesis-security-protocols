@@ -4646,6 +4646,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    fourth is the inclusion `𝒞₀ρ ⊆ 𝒞₂`. Then `Set.eq_of_subset_of_ncard_le` turns it into
    `𝒞₂ = 𝒞₀ρ`, the thesis' `𝒞'₁ = ∅`.
 
+   **That chain is now proved** (`exists_ded_of_noUnifOk`): every constraint of the target is the
+   record's image of one of `𝒞₀`, asking for the same value. The `𝒞₀` end of the counting needed a
+   lemma of its own, because the system is pre-resolved only *away from* `V` and
+   `ncard_xDed_eq_xCovered` cannot be read there: `ncard_le_ncard_xDed_sdiff` bounds any set of
+   variables covered by constraints outside `V` by the number of those constraints, which is the
+   surjection half and all the `𝒞₀` end needs. The one input left to the endgame is the
+   stratification step itself, which is the `hcov` hypothesis — `var¹(𝒞₂) ⊆ var¹(𝒞₀)`, read as
+   "every variable the target's constraints cover is covered by a constraint of `𝒞₀`".
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
