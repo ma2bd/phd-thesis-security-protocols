@@ -5124,11 +5124,29 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    being read **only through its parameters**, which is the same fact that makes the slack items of
    finding 109 harmless.
 
-   What is left is to thread the move through `exists_context_step`, whose split is currently taken
-   at the designated constraint (`ContextStep.lean`, `List.append_of_mem`): the step's other
-   premises all either speak of the *source* system, which the split does not change, or of the
-   prefix `Γ₁` alone, where they are monotone (`XRecipeOpen`, `xCovered`), so the move asks nothing
-   new of them.
+   What is left is to thread the move through `exists_context_step`, and scoping *that* turned up
+   two things worth recording before anyone starts.
+
+   First, the move cannot be applied **after** the fact. `exists_context_step`'s conclusion carries
+   about a dozen statements about the system it reaches besides the step itself — the arity bound
+   `maxpar Δ (rc' p) ≤ dedLevel Δ p`, `SoAvoids`, the `xVnps` levels, `XTotStratBut`, `XAwayOk`, the
+   `rStar` emptiness, `RcOk`, `XSatBy`, `MultiLt` — and each would need its own transfer lemma. Two
+   of them are free (`RcOk` is `∀ p ∈ xPars Γ, rc p = p`, which no reordering sees; `MultiLt` reads
+   a multiset of values), one is `xSatBy_move_block`, and the arity bound transfers because a
+   par-free block moves no `parLevel` and no `dedLevel` — but the §4.3 invariants are a different
+   matter. The split has to be **chosen** inside the proof instead.
+
+   Second, choosing it there is not obviously free, and the question is sharper than "is the
+   position arbitrary". The construction splits at the designated constraint `X₀ ▷? x₀`
+   (`ContextStep.lean`, `List.append_of_mem`) and puts the block immediately **before** it, which is
+   natural: the recipe the step builds for `X₀` is `D[M₁,…,Mₙ]`, and the `Mᵢ` answer the block's own
+   `Yⱼ`. What has to be checked is whether anything *requires* that order. `XSatBy` does not: a
+   constraint's prefix condition is `XRecipe pre (rc X)`, which reads the prefix's **parameters**
+   only, so as far as the solution goes a recipe may mention a constraint variable introduced later.
+   `RcOk` does not either. So the condition that keeps the `Yⱼ` ahead of `X₀`, if there is one,
+   lives in §4.3's invariants — `XSigmaOk`, `XRcOff`, `SoAvoids`, `xVnps`, `XTotStratBut` — and that
+   is what to read next. If one of them does require it, the cheap repair is unavailable at the
+   designated constraint and the multiset reading of `≥` comes back into play.
 
 ## Plan for the rest, and what the encoding should let us cut
 
