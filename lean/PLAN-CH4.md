@@ -4535,13 +4535,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Discard` steps that follow `Σ₂`, keeping only `Φ₂' ⊆ Φσ₂` — the text's own caveat, "seules des
    inégalités sur les composantes de la mesure seront utilisées, de sorte que ces inclusions
    suffisent", which does not cover the subsumption at the end. The missing argument is that no
-   rule **of `Φρ`** is discarded in that phase: a `Discard` whose derivation avoids the rule
-   `Context-1` added would have been available at `Σρ`, hence at `Σ`, contradicting the saturation
-   the phase shape of a standard derivation gives `Σ`; so the only discardable rule is the new one,
-   and `Φ₂' = Φρ`. That is the same shape as `cor:appl_context`, which the thesis does prove for
-   `Project` ("la règle `Project` n'utilise pas la règle ajoutée"), and it is the missing companion
-   for `Discard`. Flagged here as the one place in the endgame where the thesis' inclusion has to
-   become an equality.
+   rule **of `Φρ`** is discarded in that phase, and it splits in two.
+
+   **The half that is now proved**: a `Discard` available at a renamed system is the renaming of
+   one available at the system (`exists_xDiscardStep_of_ren`, on `xDiscardStep_ren` — `Discard`
+   replays under a renaming, so read the step back through the inverse). So a `Discard` of a rule
+   of `Φρ` **whose derivation avoids the rule `Context-1` added** would have been available at `Σ`,
+   contradicting the saturation that the phase shape of a standard derivation gives `Σ`.
+
+   **The half that is open**: that such a `Discard` cannot *use* the added rule. That is the exact
+   analogue of `cor:appl_context`, which the thesis proves for `Project` ("la règle `Project`
+   n'utilise pas la règle ajoutée", procedure.tex:7194–7196) and does not state for `Discard`. If
+   it fails, the endgame reaches a `Σ₂'` with `Φ₂' ⊊ Φρ` and no component dropped, where `Σ ≥ Σ₂'`
+   is false as `≥` is defined — the thesis' inclusion would then have to be replaced by a different
+   argument, not by an equality. Flagged as the one place in the endgame where the proof as written
+   does not close.
 
 ## Plan for the rest, and what the encoding should let us cut
 

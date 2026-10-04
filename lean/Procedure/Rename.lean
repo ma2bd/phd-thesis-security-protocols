@@ -2662,6 +2662,26 @@ theorem xMainStep_discard_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α 
   simp only [xRen_append, xRen_cons, XItem.ren, List.map_nil] at hded' hprec' ⊢
   exact XMainStep.discard hded' (xRecipeOpen_ren hN) hprec'
 
+/-- **And `Discard` replays as a phase step**, which is the same statement read at `XDiscardStep` —
+the relation the phase shape of a standard derivation uses. -/
+theorem xDiscardStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+    XDiscardStep (xRen ρ Γ) (xRen ρ Δ) := by
+  obtain ⟨hded, hN, hprec⟩ := h
+  have hded' := xDedSyn_ren hinv hded
+  have hprec' := xPrec_ren hinv.injective hprec
+  simp only [xRen_append, xRen_cons, XItem.ren, List.map_nil] at hded' hprec' ⊢
+  exact XDiscardStep.mk hded' (xRecipeOpen_ren hN) hprec'
+
+/-- **So a renaming creates no discardable rule**: a `Discard` available at the renamed system is
+the renaming of one available at the system, read back through the inverse. This is the step
+finding 104(3) needs of the `Discard` phase that follows a `Context` step — the rules of `Φρ` that
+the phase could remove are the rules of `Φ` that `Σ`'s own saturation has already ruled out. -/
+theorem exists_xDiscardStep_of_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι}
+    (h : XDiscardStep (xRen ρ Γ) Δ) : ∃ Δ₀ : XSystem S α ι, XDiscardStep Γ Δ₀ := by
+  refine ⟨xRen σ Δ, ?_⟩
+  have h1 := xDiscardStep_ren hinv.symm h
+  rwa [xRen_xRen hinv.left] at h1
+
 /-! ### Every rule replays -/
 
 /-- **The six rules of Table 4.2 replay under a renaming**, over a rule set closed under renaming
