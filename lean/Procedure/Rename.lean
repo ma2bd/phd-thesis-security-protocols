@@ -506,6 +506,12 @@ constraints, which are what the rules read and what the subsumption order asks t
 *exactly* (findings 109, 110). -/
 def xDropSlack (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !XItem.isSlack it
 
+@[simp] theorem XItem.isSlack_substFo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.isSlack (XItem.substFo μ it) = XItem.isSlack it := by cases it <;> rfl
+
+@[simp] theorem XItem.isSlack_substSo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.isSlack (XItem.substSo μ it) = XItem.isSlack it := by cases it <;> rfl
+
 @[simp] theorem xDropSlack_nil : xDropSlack ([] : XSystem S α ι) = [] := rfl
 
 theorem xDropSlack_cons_slack {it : XItem S α ι} (h : XItem.isSlack it = true)
@@ -517,6 +523,48 @@ theorem xDropSlack_cons_not_slack {it : XItem S α ι} (h : XItem.isSlack it = f
     (Γ : XSystem S α ι) : xDropSlack (it :: Γ) = it :: xDropSlack Γ := by
   rw [xDropSlack, List.filter_cons, xDropSlack]
   simp [h]
+
+/-- **The items `≥` compares apart from the constraints**: the parameters, the environment rules,
+and the equality and disequality constraints. This is `xDropSlack` with `𝒞` taken out as well —
+what the pre-resolution rules leave entirely alone, up to substituting the recipes (finding 112). -/
+def xFrameList (Γ : XSystem S α ι) : XSystem S α ι :=
+  Γ.filter fun it => !XItem.isSlack it && (XItem.dedVar it).isNone
+
+@[simp] theorem xFrameList_append (A B : XSystem S α ι) :
+    xFrameList (A ++ B) = xFrameList A ++ xFrameList B := List.filter_append ..
+
+theorem xFrameList_cons_ded {τ : S.Srt} {X : α τ} {t : Val S α ι τ} (Γ : XSystem S α ι) :
+    xFrameList (XItem.ded X t :: Γ) = xFrameList Γ := by
+  rw [xFrameList, List.filter_cons, xFrameList]
+  simp [XItem.dedVar]
+
+theorem xFrameList_cons_slack {it : XItem S α ι} (h : XItem.isSlack it = true)
+    (Γ : XSystem S α ι) : xFrameList (it :: Γ) = xFrameList Γ := by
+  rw [xFrameList, List.filter_cons, xFrameList]
+  simp [h]
+
+theorem xFrameList_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xFrameList (xSubstSo ρ Γ) = xSubstSo ρ (xFrameList Γ) := by
+  rw [xFrameList, xFrameList, xSubstSo, xSubstSo, List.filter_map]
+  congr 1
+  refine List.filter_congr fun it _ => ?_
+  rw [Function.comp_apply, XItem.isSlack_substSo, XItem.dedVar_substSo]
+
+/-- **A block of records, conditions and constraints contributes nothing to it.** -/
+theorem xFrameList_eq_nil {A : XSystem S α ι}
+    (h : ∀ it ∈ A, XItem.isSlack it = true ∨ (XItem.dedVar it).isSome) : xFrameList A = [] := by
+  rw [xFrameList, List.filter_eq_nil_iff]
+  intro it hit
+  rcases h it hit with hc | hc
+  · simp [hc]
+  · obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hc
+    simp [hp]
+
+theorem xFrameList_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
+    xFrameList (xRecordsFo (ι := ι) xs μ) = [] := by
+  refine xFrameList_eq_nil fun it hit => ?_
+  obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+  exact Or.inl rfl
 
 
 variable [DecidableEq (Sigma α)]

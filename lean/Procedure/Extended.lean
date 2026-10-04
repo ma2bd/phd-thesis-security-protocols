@@ -1066,6 +1066,17 @@ def xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) : XSystem S α ι := Γ
 /-- `Σρ`. -/
 def xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) : XSystem S α ι := Γ.map (XItem.substSo ρ)
 
+/-- **Substituting the recipes twice is substituting by the composite.** -/
+theorem XItem.substSo_substSo (ρ ρ' : Subst S α α) (it : XItem S α ι) :
+    XItem.substSo ρ' (XItem.substSo ρ it) = XItem.substSo (compSo ρ ρ') it := by
+  have hc : compSo ρ ρ' = fun υ x => Term.subst ρ' (ρ υ x) := rfl
+  cases it <;> simp only [XItem.substSo, Term.subst_subst, hc]
+
+theorem xSubstSo_xSubstSo (ρ ρ' : Subst S α α) (Γ : XSystem S α ι) :
+    xSubstSo ρ' (xSubstSo ρ Γ) = xSubstSo (compSo ρ ρ') Γ := by
+  rw [xSubstSo, xSubstSo, xSubstSo, List.map_map]
+  exact List.map_congr_left fun it _ => XItem.substSo_substSo ρ ρ' it
+
 /-- Evaluating a substituted value is evaluating under the composed assignment. -/
 theorem isubst_diag (μ : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
     (t : Val S α ι τ) : Val.isubst lv (Val.isubst (diag μ) t) = Val.isubst (compFo μ lv) t := by

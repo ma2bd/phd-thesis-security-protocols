@@ -2141,6 +2141,48 @@ end SarRun
 
 /-! ## `Context-2`'s sixth component -/
 
+
+section FrameRun
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **And neither does a run of the pre-resolution rules change it**, beyond substituting the
+recipes: each of the three rules inserts and deletes constraints and records only (finding 112). -/
+theorem xFrameList_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStep Γ ρ Δ) : xFrameList Δ = xSubstSo ρ (xFrameList Γ) := by
+  cases h with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    rw [xFrameList_xSubstSo]
+    congr 1
+    simp only [xFrameList_append, xFrameList_cons_ded,
+      xFrameList_cons_slack (rfl : XItem.isSlack (XItem.solSo X₂ (Term.var X₁)) = true)]
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    rw [xFrameList_xSubstSo]
+    congr 1
+    have hofn : xFrameList (List.ofFn fun i => XItem.ded (ι := ι) (Xs i) (ts i)) = [] := by
+      refine xFrameList_eq_nil fun it hit => ?_
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+      exact Or.inr rfl
+    simp only [xFrameList_append, xFrameList_cons_ded, hofn,
+      xFrameList_cons_slack
+        (rfl : XItem.isSlack (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = true),
+      List.append_nil]
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep =>
+    rw [xFrameList_append, xFrameList_xRecordsFo, List.append_nil, xFrameList_xSubstSo]
+    congr 1
+    simp only [xFrameList_append,
+      xFrameList_cons_slack (rfl : XItem.isSlack (XItem.solSo X M) = true),
+      xFrameList_cons_ded]
+
+/-- **So the whole run leaves it alone**, up to its own record. -/
+theorem xFrameList_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) : xFrameList Δ = xSubstSo ρ (xFrameList Γ) := by
+  induction h with
+  | refl => rw [xSubstSo_id]
+  | tail h hstep ih => rw [xFrameList_of_noUnifStep hstep, ih, xSubstSo_xSubstSo]
+
+end FrameRun
+
 section InsertSplit
 
 variable [DecidableEq (Sigma α)] {μ : Subst S α α}

@@ -5199,6 +5199,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    recipes everywhere or inserts and deletes `ded` and record items. The fourth is `𝒞₂ = 𝒞₀ρ` **in
    order**, and that is the whole content.
 
+   **Three of the four parts are now proved** (`xFrameList_of_noUnifStar`): away from the
+   constraints, the system a no-unification run reaches is the one it started from with its recipes
+   substituted, **in order** — `xFrameList Δ = xSubstSo ρ (xFrameList Γ)`, where `xFrameList` keeps
+   exactly the parameters, the rules and the equality and disequality constraints. Each of the three
+   phase rules inserts and deletes only constraints and records, so the step case is three
+   calculations with the list API, and the run case is the record's own composition
+   (`xSubstSo_xSubstSo`, on `XItem.substSo_substSo`). So what is left of the list equality is the
+   constraints, in order — the fourth part.
+
    **The invariant that gives the order.** Each phase rule's effect on the list of constraints is
    one of: delete one (`Coalesce`, `Project`), or replace one by a block at its own position
    (`Imitate`). So the *relative order of the survivors* is never disturbed. What can disturb the

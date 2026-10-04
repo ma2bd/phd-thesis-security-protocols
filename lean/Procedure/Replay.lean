@@ -313,12 +313,6 @@ Every rule's output is built by mapping a substitution over a list and appending
 which items are normality conditions.
 -/
 
-@[simp] theorem XItem.isSlack_substFo (μ : Subst S α α) (it : XItem S α ι) :
-    XItem.isSlack (XItem.substFo μ it) = XItem.isSlack it := by cases it <;> rfl
-
-@[simp] theorem XItem.isSlack_substSo (μ : Subst S α α) (it : XItem S α ι) :
-    XItem.isSlack (XItem.substSo μ it) = XItem.isSlack it := by cases it <;> rfl
-
 theorem xDropSlack_map {f : XItem S α ι → XItem S α ι}
     (hf : ∀ it : XItem S α ι, XItem.isSlack (f it) = XItem.isSlack it) (Γ : XSystem S α ι) :
     xDropSlack (Γ.map f) = (xDropSlack Γ).map f := by
