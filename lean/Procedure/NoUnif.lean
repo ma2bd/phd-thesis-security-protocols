@@ -3643,6 +3643,32 @@ theorem xKeptList_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp
     hfix Γ₂ fun it hit => List.mem_append_right _ hit]
   simp
 
+/-- **`Context-2`'s equation, in the shape the subsumption consumes.** -/
+theorem xKeptList_eq_dropSlack_context₂ {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K)
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hKin : ∀ p ∈ xDedList (Γ₁ ++ Γ₂), p ∈ K) :
+    xKeptList K (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      = xDropSlack (Γ₁ ++ Γ₂) := by
+  rw [xKeptList_context₂ hYs hμ, xKeptList_eq_xDropSlack hKin]
+
+/-- **And `Context-1`'s**, which differs in the one item the `Discard` after it takes away: there
+the subsumption is built at that `Discard`'s target, where `xDropSlack` loses exactly this item
+(`xDropSlack_append` and `xDropSlack_cons_not_slack` at the rule, `xDropSlack_cons_slack` at the
+equation it becomes). -/
+theorem xKeptList_eq_dropSlack_context₁ {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α}
+    (hYs : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ K)
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hKin₁ : ∀ p ∈ xDedList Γ₁, p ∈ K) (hKin₂ : ∀ p ∈ xDedList Γ₂, p ∈ K) :
+    xKeptList K (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      = xDropSlack Γ₁ ++
+          XItem.substFo μ (XItem.know (d.ctx.subst rcp') (fun _ : ι => r)) :: xDropSlack Γ₂ := by
+  rw [xKeptList_context₁ hYs hμ, xKeptList_eq_xDropSlack hKin₁, xKeptList_eq_xDropSlack hKin₂]
+
 end KeptStep
 
 section KeptRelate
@@ -3659,6 +3685,14 @@ theorem xKeptList_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M�
       (XItem.eqn (ι := ι) [] (Term.var X₀) M₀) = true),
     xKeptList_cons_slack K (rfl : XItem.isSlack (XItem.norm (ι := ι) t₀) = true)]
   simp [xKeptList]
+
+/-- **`Relate`'s equation, in the shape the subsumption consumes.** -/
+theorem xKeptList_eq_dropSlack_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ K)
+    (hKin : ∀ p ∈ xDedList Γ, p ∈ K) :
+    xKeptList K (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+      = xDropSlack Γ := by
+  rw [xKeptList_relate hX₀, xKeptList_eq_xDropSlack hKin]
 
 end KeptRelate
 
