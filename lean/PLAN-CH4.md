@@ -4648,11 +4648,32 @@ keep every variable they had — and that is the one place `Project` needs its `
 dropping it. It is a field of the `project` constructor, since inverting an `XStep` at a given
 output is not practical.
 
-What is left is (i) `σ' = σρ`, (iii) `ρ` a renaming away from `var²(𝒞₁)`, and (iv) the partition
-`𝒞' = 𝒞₀ρ ⊎ 𝒞₁'`. (iii) is the one with content: it is where `Coalesce` and `Imitate` differ —
-`Coalesce` sends a constraint variable to one already there, so it is **not** injective, and the
-clause survives only because that variable is in `var²(𝒞₁)` when `Coalesce` can fire at all (two
-constraints asking for the same value, at least one of them not pre-resolved).
+**And the induction is set up.** The five conclusions are one structure `XNoUnifOk V Γ ρ Δ V'`,
+with (iv) taken apart into three fields and two more added because the induction needs them: the
+record's image on the protected variables lands in `Δ` (`img`), and every non-constraint item of
+`Γ` reappears in `Δ` substituted (`items`) — which is what `Σ' = Σρ` says away from `𝒞`, and so
+covers (i). `XNoUnifOk.refl` is the base case, and its only hypotheses are Definition 4.4's two
+halves read at `𝒞₀`: its constraints ask for variables, and no two of them ask for the same one.
+
+Three shared pieces of the step cases are proved:
+
+* `compSo_eq` — the composite **agrees** with the record the run had, on the variables of `Σ`
+  outside `𝒞₁`, as soon as the variable the step resolves is one `𝒞₁'` already holds. This is the
+  thesis' "comme ci-dessus … `X ∉ var((var²(Σ) − var²(𝒞₁))ρ)`", which it takes three times over.
+* `mem_of_app` — a constraint asking for an application is in `𝒞₁'`, the ones outside it asking for
+  variables. This is why `Project` and `Imitate` never move a protected variable.
+* `mem_of_two` — of two constraints asking for the same value, at least one is in `𝒞₁'`. This is
+  `Coalesce`'s case, and the one place the record is **not** injective.
+
+With those, the entire step case where the resolved variable is already in `𝒞₁'` is one lemma
+(`stepOfMem`) — `Project`, `Imitate` and the first of `Coalesce`'s two cases — and its `supp` and
+`cov` fields come free from the run, being `supp_of_noUnifStar` and `xCovered_subset_of_noUnifStar`
+at the extended run.
+
+What is left: the four instantiations of `stepOfMem` (`Project`, `Imitate`, and `Coalesce` in both
+cases — the second being the one where the resolved variable is *not* in `𝒞₁'`, so that the image is,
+and the composite genuinely moves a protected variable to a protected one), and the induction that
+iterates them.
 
 ### 4b. Annotating the constraints with their arity: two checks that say it works
 

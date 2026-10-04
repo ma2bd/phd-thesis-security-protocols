@@ -110,6 +110,17 @@ theorem exists_ded_item_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : 
   obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
   exact ⟨it, hit, heq⟩
 
+/-- Substituting by a composite is substituting twice. -/
+theorem Term.subst_compSo {ρ ρ' : Subst S α α} {τ : S.Srt} (M : Term S α τ) :
+    M.subst (compSo ρ ρ') = (M.subst ρ).subst ρ' := by
+  induction M with
+  | var x => rfl
+  | app f hf ts ih => simp only [Term.subst_app, ih]
+
+theorem XItem.substSo_compSo {ρ ρ' : Subst S α α} (it : XItem S α ι) :
+    XItem.substSo (compSo ρ ρ') it = XItem.substSo ρ' (XItem.substSo ρ it) := by
+  cases it <;> simp [XItem.substSo, Term.subst_compSo]
+
 end NoUnifAux
 
 section NoUnifRecipe
@@ -544,11 +555,20 @@ structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α
   variable. -/
   pre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →
     (⟨τ, X⟩ : Sigma α) ∉ V' → ∃ x : α τ, t = fun _ => Term.var x
+  /-- **(iv)**, first part again, the other half of Definition 4.4: two distinct constraints
+  outside `V'` do not ask for the same value. This is the half `Coalesce` needs — it is what says
+  the constraint that rule resolves was in `𝒞₁` to begin with. -/
+  nodup : ∀ (τ : S.Srt) (X X' : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →
+    XItem.ded X' t ∈ Δ → (⟨τ, X⟩ : Sigma α) ∉ V' → (⟨τ, X'⟩ : Sigma α) ∉ V' → X = X'
   /-- **(iv)**, second part: `V'` meets the start's variables only inside `V`. -/
   v'start : ∀ p ∈ V', p ∈ xVars Γ → p ∈ V
   /-- **(iv)**, third part: and `V'` avoids the image of what lies outside `V`. -/
   v'img : ∀ p ∈ xVars Γ, p ∉ V → ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
     (⟨p.1, x⟩ : Sigma α) ∉ V'
+  /-- And that image lies in the system the run has reached, which is what makes the fresh
+  variables a later `Imitate` invents miss it. -/
+  img : ∀ p ∈ xVars Γ, p ∉ V → ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+    (⟨p.1, x⟩ : Sigma α) ∈ xVars Δ
   /-- **(i)** and the shape: every item of `Σ` that is not a constraint reappears in `Δ` with its
   recipes substituted — which is what `Σ' = Σρ` says away from `𝒞`. -/
   items : ∀ it ∈ Γ, XItem.dedVar it = none → XItem.substSo ρ it ∈ Δ
@@ -558,7 +578,9 @@ structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α
 /-- **The base case**: the empty run, where the only hypothesis is that `𝒞₀` is pre-resolved. -/
 theorem XNoUnifOk.refl {V : Set (Sigma α)} {Γ : XSystem S α ι}
     (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
-      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x) :
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
+    (hnodup : ∀ (τ : S.Srt) (X X' : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      XItem.ded X' t ∈ Γ → (⟨τ, X⟩ : Sigma α) ∉ V → (⟨τ, X'⟩ : Sigma α) ∉ V → X = X') :
     XNoUnifOk V Γ Term.idSubst Γ V where
   supp := fun p hp => absurd rfl hp
   ren := fun p _ _ => ⟨p.2, rfl⟩
@@ -570,14 +592,92 @@ theorem XNoUnifOk.refl {V : Set (Sigma α)} {Γ : XSystem S α ι}
     subst h
     rfl
   pre := hpre
+  nodup := hnodup
   v'start := fun _ hp _ => hp
   v'img := by
     rintro ⟨τ, y⟩ _ hpV x hx
     simp only [Term.idSubst, Term.var.injEq] at hx
     subst hx
     exact hpV
+  img := by
+    rintro ⟨τ, y⟩ hp _ x hx
+    simp only [Term.idSubst, Term.var.injEq] at hx
+    subst hx
+    exact hp
   items := fun it hit _ => by rwa [XItem.substSo_id]
   cov := fun _ hp => hp
+
+/-- **The variable a one-point record moves is one the run has already put in `𝒞₁'`, so the
+composite agrees with what it was** on the variables of `Σ` outside `𝒞₁`. This is the step the
+thesis takes three times over ("comme ci-dessus … `X ∉ var((var²(Σ) − var²(𝒞₁))ρ)`"). -/
+theorem XNoUnifOk.compSo_eq (h : XNoUnifOk V Γ ρ Δ V') {τ₀ : S.Srt} {X : α τ₀}
+    {N : Term S α τ₀} (hX : (⟨τ₀, X⟩ : Sigma α) ∈ V') {p : Sigma α} (hp : p ∈ xVars Γ)
+    (hpV : p ∉ V) : compSo ρ (oneSubst X N) p.1 p.2 = ρ p.1 p.2 := by
+  obtain ⟨x, hx⟩ := h.ren p hp hpV
+  have hne : (⟨p.1, x⟩ : Sigma α) ≠ ⟨τ₀, X⟩ := fun hc => h.v'img p hp hpV x hx (hc ▸ hX)
+  rw [compSo, hx, Term.subst_var, oneSubst_of_ne X N x hne]
+
+/-- **A constraint asking for an application is in `𝒞₁'`**: the constraints outside it ask for
+variables. This is why `Project` and `Imitate` never move a variable the clause protects. -/
+theorem XNoUnifOk.mem_of_app [Nonempty ι] (h : XNoUnifOk V Γ ρ Δ V') {τ : S.Srt} {X : α τ}
+    {f : S.Op} (hf : S.resSort f = τ)
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Δ) :
+    (⟨τ, X⟩ : Sigma α) ∈ V' := by
+  by_contra hc
+  obtain ⟨x, hx⟩ := h.pre τ X _ hit hc
+  obtain ⟨j⟩ := ‹Nonempty ι›
+  exact absurd (congrFun hx j) (by simp)
+
+/-- **And of two constraints asking for the same value, at least one is in `𝒞₁'`** — which is what
+`Coalesce` needs, and the one case where the record is not injective. -/
+theorem XNoUnifOk.mem_of_two (h : XNoUnifOk V Γ ρ Δ V') {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (h₁ : XItem.ded X₁ t ∈ Δ) (h₂ : XItem.ded X₂ t ∈ Δ)
+    (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩) :
+    (⟨τ, X₁⟩ : Sigma α) ∈ V' ∨ (⟨τ, X₂⟩ : Sigma α) ∈ V' := by
+  by_contra hc
+  rw [not_or] at hc
+  exact hne (by rw [h.nodup τ X₁ X₂ t h₁ h₂ hc.1 hc.2])
+
+/-- **The step case where the record moves a variable `𝒞₁'` already holds**: `Project`, `Imitate`,
+and the first of `Coalesce`'s two cases. Everything but the constraints is bookkeeping, since the
+composite then *agrees* with the record the run had (`compSo_eq`). -/
+theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X : α τ₀}
+    {N : Term S α τ₀}
+    {V'' : Set (Sigma α)} (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    (hstep : XNoUnifStep Δ (oneSubst X N) Θ) (hX : (⟨τ₀, X⟩ : Sigma α) ∈ V')
+    (hpre : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Θ →
+      (⟨τ, Y⟩ : Sigma α) ∉ V'' → ∃ x : α τ, t = fun _ => Term.var x)
+    (hnodup : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Θ →
+      XItem.ded Y' t ∈ Θ → (⟨τ, Y⟩ : Sigma α) ∉ V'' → (⟨τ, Y'⟩ : Sigma α) ∉ V'' → Y = Y')
+    (hv'start : ∀ p ∈ V'', p ∈ xVars Γ → p ∈ V)
+    (hv'new : ∀ p ∈ V'', p ∉ V' → p ∉ xVars Δ)
+    (hitems : ∀ it ∈ Δ, XItem.dedVar it = none → XItem.substSo (oneSubst X N) it ∈ Θ) :
+    XNoUnifOk V Γ (compSo ρ (oneSubst X N)) Θ V'' where
+  supp := supp_of_noUnifStar (hrun.tail hstep)
+  ren := fun p hp hpV => by
+    rw [h.compSo_eq hX hp hpV]
+    exact h.ren p hp hpV
+  inj := fun p hp hpV p' hp' hpV' heq => by
+    rw [h.compSo_eq hX hp hpV, h.compSo_eq hX hp' hpV'] at heq
+    exact h.inj p hp hpV p' hp' hpV' heq
+  pre := hpre
+  nodup := hnodup
+  v'start := hv'start
+  v'img := fun p hp hpV x hx => by
+    rw [h.compSo_eq hX hp hpV] at hx
+    intro hc
+    rcases Classical.em ((⟨p.1, x⟩ : Sigma α) ∈ V') with hc' | hc'
+    · exact h.v'img p hp hpV x hx hc'
+    · exact hv'new _ hc hc' (h.img p hp hpV x hx)
+  img := fun p hp hpV x hx => by
+    rw [h.compSo_eq hX hp hpV] at hx
+    exact xVars_subset_of_noUnifStep hstep (h.img p hp hpV x hx)
+  items := fun it hit hid => by
+    rw [XItem.substSo_compSo]
+    refine hitems _ (h.items it hit hid) ?_
+    rwa [XItem.dedVar_substSo]
+  cov := xCovered_subset_of_noUnifStar (hrun.tail hstep)
 
 end NoUnifOk
 
