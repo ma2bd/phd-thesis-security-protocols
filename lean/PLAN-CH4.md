@@ -5282,11 +5282,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    literally — the three rules never rename an unresolved constraint, only resolve one, so there is
    no renaming to track either.
 
-   What is left of the fourth part is (ii) and the three exclusions that feed the condition: an
-   induction on the run carrying (ii), conditional on no arity
-   having dropped — and since arities only fall along a run (`lev`), "none dropped at the end" gives
-   "none dropped at any point", which is what lets the conditional shape compose. The combine step
-   is `𝒞₂ = 𝒞₀ρ` for the length and `List.Sublist.eq_of_length` for the equality.
+   **(ii) is now proved too** (`XDedAfter`, `xDedAfter_of_noUnifStep`,
+   `xDedAfter_of_noUnifStar`), and it is carried in the same shape as (i) — "`p` stands before `q`"
+   is `[p, q] <+ xDedList Γ`, so the surgery is the same two list lemmas. The three cases are the
+   three readings of the step effects: `Coalesce` and `Project` delete a constraint, and
+   duplicate-freeness (`nodup_xDedList`) says the deleted one is gone from the list, so the arity
+   hypothesis transports through `dedLevel_coalesce` and `dedLevel_project` and the pair survives;
+   `Imitate` replaces one by its block at that constraint's own position, so an *old* constraint
+   behaves as before, and for a **new** one the block's members inherit the resolved constraint's
+   arity (`dedLevel_imitate_fresh`), which turns the hypothesis into (ii) read at the resolved
+   constraint — whatever stood before it stands before the block.
+
+   What is left of the fourth part is therefore only the **exclusions**: that in branch one no
+   tracked constraint is ever recorded, which is what feeds both invariants' hypothesis
+   `∀ p ∈ K, p ∉ xSolvedSo Δ`. Three of its four cases are `ren` and `inj`; the fourth is (ii)
+   against `Coalesce`'s preference for the constraint that comes first. Then the combine step is
+   `𝒞₂ = 𝒞₀ρ` for the length and `List.Sublist.eq_of_length` for the equality.
 
 ## Plan for the rest, and what the encoding should let us cut
 
