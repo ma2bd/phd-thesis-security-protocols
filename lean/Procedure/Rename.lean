@@ -1330,6 +1330,111 @@ theorem xRunsFrom_append_left [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S 
     have hih := ih B (pre ++ [it]) h.2
     rwa [List.append_assoc] at hih
 
+/-- **And it only ever asks for *more* parameters**, so a longer prefix is no obstacle. -/
+theorem xItemOk_mono_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ pre pre' : XSystem S α ι}
+    (hpars : xPars pre ⊆ xPars pre') {it : XItem S α ι}
+    (h : XItemOk E R weak rc lv Γ pre it) : XItemOk E R weak rc lv Γ pre' it := by
+  cases it with
+  | ded X t => exact ⟨RecipeIn.mono hpars h.1, h.2⟩
+  | _ => exact h
+
+/-- **A whole run reads its prefix only through the parameters too.** -/
+theorem xRunsFrom_congr_pars [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
+    ∀ (Δ pre pre' : XSystem S α ι), xPars pre = xPars pre' →
+      XRunsFrom E R weak rc lv Γ pre Δ → XRunsFrom E R weak rc lv Γ pre' Δ := by
+  intro Δ
+  induction Δ with
+  | nil => exact fun _ _ _ _ => trivial
+  | cons it rest ih =>
+    intro pre pre' hpars h
+    rw [XRunsFrom_cons] at h ⊢
+    refine ⟨xItemOk_congr_pars hpars h.1, ih (pre ++ [it]) (pre' ++ [it]) ?_ h.2⟩
+    rw [xPars_append, xPars_append, hpars]
+
+/-- **Moving a par-free item to the right past a block leaves a solution a solution.** The prefix
+is read only through its parameters, so the items the move steps over see the same ones, and the
+item itself ends up with a longer prefix than it had. -/
+theorem xRunsFrom_move_one [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
+    ∀ (B pre : XSystem S α ι) (it : XItem S α ι), XItem.par it = none →
+      XRunsFrom E R weak rc lv Γ pre (it :: B) →
+      XRunsFrom E R weak rc lv Γ pre (B ++ [it]) := by
+  intro B
+  induction B with
+  | nil => exact fun pre it _ h => by simpa using h
+  | cons jt rest ih =>
+    intro pre it hpar h
+    rw [XRunsFrom_cons] at h
+    obtain ⟨hit, hrun⟩ := h
+    rw [XRunsFrom_cons] at hrun
+    obtain ⟨hjt, hrest⟩ := hrun
+    have hpre : xPars (pre ++ [it]) = xPars pre := by
+      rw [xPars_append]
+      simp [xPars, hpar]
+    rw [List.cons_append, XRunsFrom_cons]
+    refine ⟨xItemOk_congr_pars hpre hjt, ih (pre ++ [jt]) it hpar ?_⟩
+    rw [XRunsFrom_cons]
+    refine ⟨xItemOk_mono_pars ?_ hit, ?_⟩
+    · rw [xPars_append]
+      exact Set.subset_union_left
+    · refine xRunsFrom_congr_pars rest (pre ++ [it] ++ [jt]) (pre ++ [jt] ++ [it]) ?_ hrest
+      rw [xPars_append, xPars_append, xPars_append, xPars_append]
+      exact Set.union_right_comm ..
+
+/-- **And so does moving a whole par-free block.** -/
+theorem xRunsFrom_move_block [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
+    ∀ (Δ B pre : XSystem S α ι), (∀ it ∈ Δ, XItem.par it = none) →
+      XRunsFrom E R weak rc lv Γ pre (Δ ++ B) → XRunsFrom E R weak rc lv Γ pre (B ++ Δ) := by
+  intro Δ
+  induction Δ with
+  | nil => exact fun B pre _ h => by simpa using h
+  | cons it rest ih =>
+    intro B pre hpar h
+    rw [List.cons_append] at h
+    have h1 := xRunsFrom_move_one (rest ++ B) pre it (hpar it (List.mem_cons_self ..)) h
+    rw [List.append_assoc] at h1
+    have h2 := ih (B ++ [it]) pre (fun jt hjt => hpar jt (List.mem_cons_of_mem _ hjt)) h1
+    rw [List.append_assoc] at h2
+    simpa using h2
+
+/-- **The front of a run is a run.** -/
+theorem xRunsFrom_of_append [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
+    ∀ (A B pre : XSystem S α ι),
+      XRunsFrom E R weak rc lv Γ pre (A ++ B) → XRunsFrom E R weak rc lv Γ pre A := by
+  intro A
+  induction A with
+  | nil => exact fun _ _ _ => trivial
+  | cons it rest ih =>
+    intro B pre h
+    rw [List.cons_append, XRunsFrom_cons] at h
+    exact (XRunsFrom_cons ..).mpr ⟨h.1, ih B (pre ++ [it]) h.2⟩
+
+/-- **And two runs compose.** -/
+theorem xRunsFrom_append [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} :
+    ∀ (A B pre : XSystem S α ι), XRunsFrom E R weak rc lv Γ pre A →
+      XRunsFrom E R weak rc lv Γ (pre ++ A) B → XRunsFrom E R weak rc lv Γ pre (A ++ B) := by
+  intro A
+  induction A with
+  | nil => exact fun B pre _ h => by simpa using h
+  | cons it rest ih =>
+    intro B pre hA hB
+    rw [XRunsFrom_cons] at hA
+    rw [List.cons_append, XRunsFrom_cons]
+    refine ⟨hA.1, ih B (pre ++ [it]) hA.2 ?_⟩
+    have he : pre ++ [it] ++ rest = pre ++ it :: rest := by simp
+    rwa [he]
+
+/-- **The facts do not move**, being a set. -/
+theorem xFacts_perm {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {Γ Δ : XSystem S α ι} (h : Γ.Perm Δ) : xFacts rc lv Γ = xFacts rc lv Δ := by
+  ext F
+  exact ⟨fun hF => (h.map _).mem_iff.mp hF, fun hF => (h.map _).mem_iff.mpr hF⟩
+
 /-- **What a list whose non-normality part begins with `it` looks like**: a block of normality
 conditions, then `it`, then the rest. -/
 theorem exists_dropSlack_cons : ∀ (Δ : XSystem S α ι) (it : XItem S α ι) (L : XSystem S α ι),
@@ -1364,6 +1469,43 @@ theorem xItemOk_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α
       exact ⟨t', hfacts ▸ hd', heq'⟩
     | false => exact hfacts ▸ h.2
   | _ => exact h
+
+
+/-- **A run reads its system only through the facts.** -/
+theorem xRunsFrom_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G G' : XSystem S α ι}
+    (hfacts : xFacts rc lv G = xFacts rc lv G') :
+    ∀ (Δ pre : XSystem S α ι), XRunsFrom E R weak rc lv G pre Δ →
+      XRunsFrom E R weak rc lv G' pre Δ := by
+  intro Δ
+  induction Δ with
+  | nil => exact fun _ _ => trivial
+  | cons it rest ih =>
+    intro pre h
+    rw [XRunsFrom_cons] at h ⊢
+    exact ⟨xItemOk_congr_facts hfacts h.1, ih (pre ++ [it]) h.2⟩
+
+/-- **A solution survives a par-free block's being moved**, which is the half of finding 111's
+repair that is about the solution: a `Context` block declares no parameter, so moving it to the end
+of its arity zone (`exists_zone_end`) keeps every item's condition — the facts are a set and do not
+move at all, the items the block steps over see the same parameters, and the block's own items end
+up with a longer prefix than they had. -/
+theorem xSatBy_move_block [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {A B Δ : XSystem S α ι}
+    (hpar : ∀ it ∈ Δ, XItem.par it = none)
+    (h : XSatBy E R weak rc lv (A ++ Δ ++ B)) : XSatBy E R weak rc lv (A ++ B ++ Δ) := by
+  have hperm : (A ++ Δ ++ B).Perm (A ++ B ++ Δ) := by
+    rw [List.append_assoc, List.append_assoc]
+    exact (List.perm_append_comm (l₁ := Δ) (l₂ := B)).append_left A
+  have h' : XRunsFrom E R weak rc lv (A ++ B ++ Δ) [] (A ++ (Δ ++ B)) := by
+    refine xRunsFrom_congr_facts (xFacts_perm hperm) _ [] ?_
+    rw [← List.append_assoc]
+    exact h
+  have hgoal : XRunsFrom E R weak rc lv (A ++ B ++ Δ) [] (A ++ (B ++ Δ)) :=
+    xRunsFrom_append A (B ++ Δ) [] (xRunsFrom_of_append A (Δ ++ B) [] h')
+      (xRunsFrom_move_block Δ B ([] ++ A) hpar (xRunsFrom_append_left A (Δ ++ B) [] h'))
+  rw [XSatBy]
+  simpa only [List.append_assoc] using hgoal
 
 /-- **Neither a normality condition's own clause nor a record's reads the prefix at all** — the
 prefix is read only by a constraint, through the recipe that answers it. -/

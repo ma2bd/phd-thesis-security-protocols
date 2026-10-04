@@ -5114,8 +5114,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    transport a *split* and would have to transport it up to permutation, and the arity readings stop
    being theorems about `≥` and become clauses of it.
 
-   Flagged rather than done: this is the last structural piece of `lem:term_princ`'s endgame, and
-   either repair touches a definition several results are proved over, so it wants its own pass.
+   **Both halves of the cheap repair are now in hand.** The position always exists
+   (`exists_par_split`, `exists_zone_end`): any split of a well-formed system pushes right, without
+   crossing a parameter, until every constraint beyond it has a strictly greater arity. And a
+   solution survives the move (`xSatBy_move_block`): a `Context` block declares no parameter, so the
+   facts — a set — do not move at all (`xFacts_perm`, `xRunsFrom_congr_facts`), the items the block
+   steps over see the same parameters (`xRunsFrom_congr_pars`, on `xItemOk_congr_pars`), and the
+   block's own items end up with a longer prefix than they had (`xItemOk_mono_pars`) — a prefix
+   being read **only through its parameters**, which is the same fact that makes the slack items of
+   finding 109 harmless.
+
+   What is left is to thread the move through `exists_context_step`, whose split is currently taken
+   at the designated constraint (`ContextStep.lean`, `List.append_of_mem`): the step's other
+   premises all either speak of the *source* system, which the split does not change, or of the
+   prefix `Γ₁` alone, where they are monotone (`XRecipeOpen`, `xCovered`), so the move asks nothing
+   new of them.
 
 ## Plan for the rest, and what the encoding should let us cut
 
