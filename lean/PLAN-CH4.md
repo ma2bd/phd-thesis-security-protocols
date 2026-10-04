@@ -4376,7 +4376,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    is never a constraint's — so for `p ∈ xValVars Γ` the first disjunct is excluded and `ρ p = p`.
    Nothing has to be added to the rules or to the invariant. This is where the encoding's single
    supply of variables (finding 53) *pays*: the thesis gets the clause from `supp(ρ) ⊆ 𝒳²` by
-   typing, and here it is a two-line consequence of an invariant that is carried anyway.
+   typing, and here it is a two-line consequence of an invariant that is carried anyway — and it is
+   **proved**, as `fix_xValVars_of_noUnifOk`.
 
    **Clause 2 (finding 90's) is not, and it is the thesis' reservation of `𝒴`.** `ρ(Z q) = Z q`
    does *not* follow from (ii): the `Z q` sit in no system, so they fall under (ii)'s second

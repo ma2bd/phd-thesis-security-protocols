@@ -1177,6 +1177,20 @@ theorem exists_noUnifOk [Kinds S] [Nonempty ι] {V : Set (Sigma α)}
     | @project Δ₁ Δ₂ τ X M f hf ts xs hrule hleg hstep' =>
       exact ⟨V', h.stepProject hwfΔ hrun rfl (.project hf ts hrule hleg hstep')⟩
 
+/-- **The record of a unification-free run fixes every variable the values mention.** This is the
+first of the two clauses the `Qadd` transport needs (finding 101), and it is free: conclusion (ii)
+says the record moves only a constraint's variable or one no value mentions, and §4.1's separation
+of the kinds of variable — carried as `XPhaseOkBut.sep` — says a value's variable is never a
+constraint's. Where the thesis gets the clause from `supp(ρ) ⊆ 𝒳²` by typing, this encoding gets
+it from an invariant it carries anyway. -/
+theorem fix_xValVars_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifOk V Γ ρ Δ V') (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    {p : Sigma α} (hp : p ∈ xValVars Γ) : ρ p.1 p.2 = Term.var p.2 := by
+  by_contra hc
+  rcases h.supp p hc with hd | hd
+  · exact hsep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hd))
+  · exact hd hp
+
 end NoUnifOk
 
 end Procedure
