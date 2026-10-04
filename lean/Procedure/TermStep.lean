@@ -2269,6 +2269,31 @@ theorem xQadd_le_of_ren [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i�
       ((xQaddSet_finite i₀ hR hsub Z C Γ).image _))
     (Set.ncard_image_le (xQaddSet_finite i₀ hR hsub Z C Γ))
 
+/-- **The sixth component does not rise at a system the renaming relates to `Σ`**, in the form
+`lem:term_princ`'s endgame uses it. There the system reached is not `Σρ` on the nose: the thesis
+has `Σ₂' = Φ₂'; Ψ₂'; 𝒞ρ; 𝒩 ∪ {l̄μ}ρ; σρ` with `Φ₂' ⊆ Φρ` and `Ψρ ⊆ Ψ₂'` (procedure.tex:7221–7236),
+and says only inequalities on the measure's components will be used of it. This is that reading:
+the four hypotheses are `xQaddSet_mono`'s, taken between the system reached and `Σρ`, and what
+carries the rest is the transport (`xQaddSet_ren`) and finding 103's two reservations. -/
+theorem xQadd_le_of_ren_mono [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    (hinv : RenInv ρ σ) {R : Rules S α} (hR : R.Finite) (hsub : SubtermProperty R)
+    {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ}
+    {Γ Δ : XSystem S α ι}
+    (hfo : ∀ p ∈ xValVarsFinset Γ, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, σ p.1 p.2 = p.2)
+    (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅)
+    (hvar : xValVarsFinset Δ ⊆ xValVarsFinset (xRen ρ Γ))
+    (hrule : ∀ {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ), XRule Δ M t → XRule (xRen ρ Γ) M t)
+    (hfacts : xFactsSyn Δ ⊆ xFactsSyn (xRen ρ Γ))
+    (hmem : ∀ (Zs : List (Sigma α)) (τ : S.Srt) (A B : Term S α τ),
+      XItem.eqn Zs A B ∉ Δ → XItem.eqn (ι := ι) Zs A B ∉ xRen ρ Γ) :
+    xQadd R Z C Δ ≤ xQadd R Z C Γ := by
+  have hsubq : xQaddSet R Z C Δ ⊆ XItem.ren ρ '' xQaddSet R Z C Γ :=
+    (xQaddSet_mono hvar hrule hfacts hmem).trans (xQaddSet_ren hinv hfo hZ hrul hC)
+  exact le_trans (Set.ncard_le_ncard hsubq ((xQaddSet_finite i₀ hR hsub Z C Γ).image _))
+    (Set.ncard_image_le (xQaddSet_finite i₀ hR hsub Z C Γ))
+
 end QaddRenCtx
 
 /-! ## The seventh component under a renaming
