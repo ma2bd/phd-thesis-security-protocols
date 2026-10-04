@@ -4384,10 +4384,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    disjunct — `ρ` is free to move them, and `Imitate`'s fresh variables are chosen only to avoid
    `var(Δ)`, so nothing stops one of them *being* a `Z q`. The thesis rules this out by reserving
    `𝒴` once and for all (procedure.tex:66–76), exactly as it reserves `X*`, `Y*` at `≡` and `≥`
-   ("si `Σ` ou `Σ'` est standard, on a `{X*,Y*} ∩ supp(ρ) = ∅`", procedure.tex:1647–1649). So the
-   clause to state is the reservation, and the place to state it is the derivation: **the rules
-   never invent a variable of the family `Z`**. With it, `ρ(Z q) = Z q` follows from (ii) again,
-   the `Z q` then being outside every system the derivation reaches.
+   ("si `Σ` ou `Σ'` est standard, on a `{X*,Y*} ∩ supp(ρ) = ∅`", procedure.tex:1647–1649).
+
+   **And it reduces to one side condition on the system the run reaches**, which is sharper than
+   the first reading suggested. The record of a run moves only variables that run's *own* system
+   mentions — `supp(ρ) ⊆ var(Δ)` (`supp_subset_xVars_of_noUnifStar`), each step's record moving
+   exactly the constraint that step resolves and a step keeping every variable the system had — so
+   anything outside `var(Δ)` is fixed (`fix_of_not_mem_xVars`). The clause to state is therefore
+   just `⟨q.1, Z q⟩ ∉ var(Δ)`: the derivation never *reaches* a system mentioning a binder name.
+   Nothing has to be said about the intermediate systems — `var(Γ) ⊆ var(Δ)` gives those for free —
+   and nothing has to be added to `Imitate`'s premise, which would have weakened the completeness
+   theorem. Both clauses of the transport are now proved; what is left is to carry the reservation
+   as a side condition and then do `XQaddCtxOk.ren`.
 
    **So the shape of the remaining work** is: state the reservation as a side condition on the
    derivation (one clause, in the idiom of §4.1's freshness conditions), derive both clauses from

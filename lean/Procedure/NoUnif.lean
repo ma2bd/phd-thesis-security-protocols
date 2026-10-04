@@ -601,6 +601,30 @@ theorem mem_xDed_or_fresh_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S 
     · exact Or.inr fun hcc => hc (mem_xVars_of_mem_xValVars
         (xValVars_subset_of_noUnifStar hrun hcc))
 
+/-- **The record of a run moves only variables the run's own system mentions.** Each step's record
+moves exactly the constraint that step resolves, and a step keeps every variable the system had, so
+the support stays inside what the run has reached. -/
+theorem supp_subset_xVars_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) : ∀ p : Sigma α, ρ p.1 p.2 ≠ Term.var p.2 → p ∈ xVars Δ := by
+  induction h with
+  | refl => exact fun p hp => absurd rfl hp
+  | @tail Δ Θ ρ ρ' hrun hstep ih =>
+    intro p hp
+    rcases supp_compSo hp with hc | hc
+    · exact xVars_subset_of_noUnifStep hstep (ih p hc)
+    · exact xVars_subset_of_noUnifStep hstep
+        (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _
+          (mem_xDed_of_noUnifStep_supp hstep hc))))
+
+/-- **So a variable the run never reaches is fixed by the record.** This is clause 2 of the `Qadd`
+transport (finding 101), and it is where the thesis' reservation of `𝒴` enters: the binders of
+`∀Z̄. M ⋈ N` are taken from a family fixed once, and the clause to state is that the derivation
+never invents one of its names — after which the record fixes them, and the equations transport. -/
+theorem fix_of_not_mem_xVars {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (h : XNoUnifStar Γ ρ Δ)
+    {p : Sigma α} (hp : p ∉ xVars Δ) : ρ p.1 p.2 = Term.var p.2 := by
+  by_contra hc
+  exact hp (supp_subset_xVars_of_noUnifStar h p hc)
+
 /-- **Conclusion (ii) along a whole run**: the composite record moves only a constraint the run
 started with, or a variable no value of it mentions. This is the thesis' `supp(ρ) ⊆ 𝒳²` in the
 sharper form its own commented-out version has, `(𝒳² - var(Σ)) ∪ var²(𝒞)` — which is what
