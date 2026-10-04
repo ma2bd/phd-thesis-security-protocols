@@ -703,6 +703,309 @@ theorem fix_binders_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
 
 end NoUnifStepFacts
 
+/-- **The run's own constraints come last in their zone** — finding 112's second invariant. `K` is
+the list of constraints being tracked; anything else of the same arity stands *after* them, which is
+what keeps `Coalesce`, which prefers the constraint that comes first, from preferring one the run
+created. -/
+def XDedAfter [DecidableEq (Sigma α)] (K : List (Sigma α)) (Γ : XSystem S α ι) : Prop :=
+  ∀ p ∈ K, ∀ q ∈ xDedList Γ, q ∉ K → dedLevel Γ q = dedLevel Γ p →
+    [p, q].Sublist (xDedList Γ)
+
+section DedOrder
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A pre-resolution step only ever adds records**: the item it replaces is a constraint, which is
+none. -/
+theorem xSolvedSo_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hstep : XNoUnifStep Γ ρ Δ) : xSolvedSo Γ ⊆ xSolvedSo Δ := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    rw [xSolvedSo_xSubstSo]
+    refine xSolvedSo_subset_of_records fun it hit hsome => ?_
+    simp only [List.mem_append, List.mem_cons] at hit ⊢
+    rcases hit with hc | rfl | hc | rfl | hc
+    · tauto
+    · exact absurd hsome (by simp [XItem.solvedSo])
+    · tauto
+    · exact absurd hsome (by simp [XItem.solvedSo])
+    · tauto
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    rw [xSolvedSo_xSubstSo]
+    refine xSolvedSo_subset_of_records fun it hit hsome => ?_
+    simp only [List.mem_append, List.mem_cons] at hit ⊢
+    rcases hit with hc | rfl | hc
+    · tauto
+    · exact absurd hsome (by simp [XItem.solvedSo])
+    · tauto
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
+    intro p hp
+    refine xSolvedSo_mono (List.subset_append_left _ _) ?_
+    rw [xSolvedSo_xSubstSo]
+    refine xSolvedSo_subset_of_records (fun it hit hsome => ?_) hp
+    simp only [List.mem_append, List.mem_cons] at hit ⊢
+    rcases hit with hc | rfl | hc
+    · tauto
+    · exact absurd hsome (by simp [XItem.solvedSo])
+    · tauto
+
+/-- **And so a run only adds them.** -/
+theorem xSolvedSo_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) : xSolvedSo Γ ⊆ xSolvedSo Δ := by
+  induction h with
+  | refl => exact subset_rfl
+  | tail _ hstep ih => exact ih.trans (xSolvedSo_of_noUnifStep hstep)
+
+/-- **A step that resolves no tracked constraint keeps the tracked ones where they are.** Each of
+the three rules changes the list of constraints at one position — deleting the one it resolves, or
+replacing it by a block there — so a list of constraints that the step's records do **not** mention
+stays a sublist of what the step leaves (finding 112). Reading the condition off the records rather
+than off the substitution is what makes it monotone along a run. -/
+theorem dedList_sublist_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hstep : XNoUnifStep Γ ρ Δ) {K : List (Sigma α)} (hK : K.Sublist (xDedList Γ))
+    (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) : K.Sublist (xDedList Δ) := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hnm : (⟨τ, X₂⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (by
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁), by
+          simp only [List.mem_append, List.mem_cons]
+          tauto, rfl⟩)
+    rw [xDedList_coalesce]
+    have hsrc : xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+        = (xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂)
+          ++ (⟨τ, X₂⟩ : Sigma α) :: xDedList Γ₃ := by
+      simp only [xDedList_append, xDedList_cons_ded]
+      simp
+    rw [hsrc] at hK
+    have h2 := sublist_of_append_cons_of_not_mem hK hnm
+    have h3 : xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: (xDedList Γ₂ ++ xDedList Γ₃)
+        = xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂ ++ xDedList Γ₃ := by simp
+    rw [h3]
+    exact h2
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    have hnm : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (by
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr
+          ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)), by
+            simp only [List.mem_append, List.mem_cons]
+            tauto, rfl⟩)
+    rw [xDedList_imitate]
+    simp only [xDedList_append, xDedList_cons_ded] at hK
+    exact sublist_of_append_cons_of_not_mem' hK hnm
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
+    have hnm : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (by
+        refine xSolvedSo_mono (List.subset_append_left _ _) ?_
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr ⟨XItem.solSo X M, by
+          simp only [List.mem_append, List.mem_cons]
+          tauto, rfl⟩)
+    rw [xDedList_project]
+    simp only [xDedList_append, xDedList_cons_ded] at hK
+    exact sublist_of_append_cons_of_not_mem hK hnm
+
+/-- **And so does a whole run.** The condition is read at the run's *end*, which is where the
+endgame has it: records only accumulate (`xSolvedSo_of_noUnifStar`), so a constraint the end does
+not record was recorded at no point along the way. -/
+theorem dedList_sublist_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) {K : List (Sigma α)} (hK : K.Sublist (xDedList Γ))
+    (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) : K.Sublist (xDedList Δ) := by
+  induction h generalizing K with
+  | refl => exact hK
+  | tail h hstep ih =>
+    exact dedList_sublist_of_noUnifStep hstep
+      (ih hK fun p hp hc => hres p hp (xSolvedSo_of_noUnifStep hstep hc)) hres
+
+/-- **And a step preserves it.** `Coalesce` and `Project` only delete, `Imitate` replaces a
+constraint by its block at that constraint's own position — and the block's own members inherit its
+arity, so what stood before it stands before them. -/
+theorem xDedAfter_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
+    (hwf : XSysWF Γ) (hstep : XNoUnifStep Γ ρ Δ) (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ)
+    (hK : K.Sublist (xDedList Γ)) (h : XDedAfter K Γ) : XDedAfter K Δ := by
+  have hnd := nodup_xDedList hwf
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hsrc : xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+        = (xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂)
+          ++ (⟨τ, X₂⟩ : Sigma α) :: xDedList Γ₃ := by
+      simp only [xDedList_append, xDedList_cons_ded]
+      simp
+    have hX₂ : (⟨τ, X₂⟩ : Sigma α) ∈ xSolvedSo (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+      rw [xSolvedSo_xSubstSo]
+      exact List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁), by
+        simp only [List.mem_append, List.mem_cons]
+        tauto, rfl⟩
+    -- the deleted constraint is gone from the list, by duplicate-freeness
+    have hout : (⟨τ, X₂⟩ : Sigma α) ∉ xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) ::
+        (xDedList Γ₂ ++ xDedList Γ₃) := by
+      rw [hsrc] at hnd
+      obtain ⟨-, hnd₂, hdisj⟩ := List.nodup_append.mp hnd
+      have hnA : (⟨τ, X₂⟩ : Sigma α) ∉ xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂ :=
+        fun hc => hdisj _ hc _ (List.mem_cons_self ..) rfl
+      have hnL : (⟨τ, X₂⟩ : Sigma α) ∉ xDedList Γ₃ := (List.nodup_cons.mp hnd₂).1
+      have he : xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: (xDedList Γ₂ ++ xDedList Γ₃)
+          = (xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂) ++ xDedList Γ₃ := by simp
+      rw [he, List.mem_append]
+      exact fun hc => hc.elim hnA hnL
+    intro p hp q hq hqK harity
+    rw [xDedList_coalesce] at hq ⊢
+    have hpne : p ≠ (⟨τ, X₂⟩ : Sigma α) := fun hc => hres p hp (hc ▸ hX₂)
+    have hqne : q ≠ (⟨τ, X₂⟩ : Sigma α) := fun hc => hout (hc ▸ hq)
+    have hpΓ : p ∈ xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
+      hK.subset hp
+    have hqΓ : q ∈ xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
+      rw [hsrc]
+      simp only [List.mem_append, List.mem_cons] at hq ⊢
+      tauto
+    have hsub := h p hp q hqΓ hqK (by
+      rw [← dedLevel_coalesce (X₁ := X₁) (t := t) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Γ₃ := Γ₃) hqne,
+        ← dedLevel_coalesce (X₁ := X₁) (t := t) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Γ₃ := Γ₃) hpne]
+      exact harity)
+    rw [hsrc] at hsub
+    have hnotpair : (⟨τ, X₂⟩ : Sigma α) ∉ [p, q] := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      exact fun hc => hc.elim (fun h1 => hpne h1.symm) fun h1 => hqne h1.symm
+    have h2 := sublist_of_append_cons_of_not_mem hsub hnotpair
+    have h3 : xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: (xDedList Γ₂ ++ xDedList Γ₃)
+        = xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂ ++ xDedList Γ₃ := by simp
+    rw [h3]
+    exact h2
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    have hX : (⟨τ, X⟩ : Sigma α) ∈ xSolvedSo (xSubstSo
+        (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
+      rw [xSolvedSo_xSubstSo]
+      exact List.mem_map.mpr ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)), by
+        simp only [List.mem_append, List.mem_cons]
+        tauto, rfl⟩
+    have hsrc : xDedList (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+        = xDedList Γ₁ ++ (⟨τ, X⟩ : Sigma α) :: xDedList Γ₂ := by
+      simp only [xDedList_append, xDedList_cons_ded]
+    have hvars : ∀ r : Sigma α,
+        r ∈ xDedList (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) →
+        r ∈ xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
+      fun r hr => mem_xVars_of_mem_xIntro
+        (xBound_subset_xIntro _ (xDed_subset_xBound _ (mem_xDedList.mp hr)))
+    have hout : (⟨τ, X⟩ : Sigma α) ∉ xDedList Γ₁ ++ xDedList Γ₂ := by
+      rw [hsrc] at hnd
+      obtain ⟨-, hnd₂, hdisj⟩ := List.nodup_append.mp hnd
+      rw [List.mem_append]
+      exact fun hc => hc.elim (fun h1 => hdisj _ h1 _ (List.mem_cons_self ..) rfl)
+        (List.nodup_cons.mp hnd₂).1
+    intro p hp q hq hqK harity
+    rw [xDedList_imitate] at hq ⊢
+    have hpne : p ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hres p hp (hc ▸ hX)
+    have hpΓ := hK.subset hp
+    have hXsp : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ p :=
+      fun i hc => hXs i (hc ▸ hvars p hpΓ)
+    have hlevp := dedLevel_imitate (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (Xs := Xs) (ts := ts)
+      (hf := hf) hpne hXsp
+    -- the fresh constraints of the block, and the old ones, separately
+    rcases List.mem_append.mp hq with hq1 | hq2
+    · rcases List.mem_append.mp hq1 with hqold | hqnew
+      · -- an old constraint of the prefix
+        have hqne : q ≠ (⟨τ, X⟩ : Sigma α) := fun hc =>
+          hout (hc ▸ List.mem_append_left _ hqold)
+        have hqΓ : q ∈ xDedList (Γ₁ ++ XItem.ded X
+            (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+          rw [hsrc]
+          exact List.mem_append_left _ hqold
+        have hXsq : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ q :=
+          fun i hc => hXs i (hc ▸ hvars q hqΓ)
+        have hlevq := dedLevel_imitate (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (Xs := Xs) (ts := ts)
+          (hf := hf) hqne hXsq
+        have hsub := h p hp q hqΓ hqK (by rw [← hlevq, ← hlevp]; exact harity)
+        rw [hsrc] at hsub
+        refine sublist_of_append_cons_of_not_mem' hsub ?_
+        simp only [List.mem_cons, List.not_mem_nil, or_false]
+        exact fun hc => hc.elim (fun h1 => hpne h1.symm) fun h1 => hqne h1.symm
+      · -- one of the block's own, which inherits the resolved constraint's arity
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hqnew
+        have hXK : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc => hres _ hc hX
+        have hXΓ : (⟨τ, X⟩ : Sigma α) ∈ xDedList (Γ₁ ++ XItem.ded X
+            (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+          rw [hsrc]
+          exact List.mem_append_right _ (List.mem_cons_self ..)
+        have hfresh := dedLevel_imitate_fresh (Γ₁ := Γ₁) (Γ₂ := Γ₂) (ts := ts) (hf := hf)
+          (Xs := Xs) hwf hXs i
+        have hsub := h p hp _ hXΓ hXK (by rw [← hlevp, ← hfresh]; exact harity)
+        rw [hsrc] at hsub
+        have hp₁ := mem_of_pair_sublist_append_cons (by rw [← hsrc]; exact hnd) hsub hpne
+        exact pair_sublist_of_mem hp₁ (List.mem_ofFn.mpr ⟨i, rfl⟩)
+    · -- an old constraint of the suffix
+      have hqne : q ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hout (hc ▸ List.mem_append_right _ hq2)
+      have hqΓ : q ∈ xDedList (Γ₁ ++ XItem.ded X
+          (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+        rw [hsrc]
+        exact List.mem_append_right _ (List.mem_cons_of_mem _ hq2)
+      have hXsq : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ q :=
+        fun i hc => hXs i (hc ▸ hvars q hqΓ)
+      have hlevq := dedLevel_imitate (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (Xs := Xs) (ts := ts)
+        (hf := hf) hqne hXsq
+      have hsub := h p hp q hqΓ hqK (by rw [← hlevq, ← hlevp]; exact harity)
+      rw [hsrc] at hsub
+      refine sublist_of_append_cons_of_not_mem' hsub ?_
+      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      exact fun hc => hc.elim (fun h1 => hpne h1.symm) fun h1 => hqne h1.symm
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
+    have hX : (⟨τ, X⟩ : Sigma α) ∈ xSolvedSo (xSubstSo (oneSubst X M)
+        (Γ₁ ++ XItem.solSo X M :: Γ₂) ++ xRecordsFo (ι := ι) xs Term.idSubst) := by
+      refine xSolvedSo_mono (List.subset_append_left _ _) ?_
+      rw [xSolvedSo_xSubstSo]
+      exact List.mem_map.mpr ⟨XItem.solSo X M, by
+        simp only [List.mem_append, List.mem_cons]
+        tauto, rfl⟩
+    have hsrc : xDedList (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+        = xDedList Γ₁ ++ (⟨τ, X⟩ : Sigma α) :: xDedList Γ₂ := by
+      simp only [xDedList_append, xDedList_cons_ded]
+    have hout : (⟨τ, X⟩ : Sigma α) ∉ xDedList Γ₁ ++ xDedList Γ₂ := by
+      rw [hsrc] at hnd
+      obtain ⟨-, hnd₂, hdisj⟩ := List.nodup_append.mp hnd
+      rw [List.mem_append]
+      exact fun hc => hc.elim (fun h1 => hdisj _ h1 _ (List.mem_cons_self ..) rfl)
+        (List.nodup_cons.mp hnd₂).1
+    intro p hp q hq hqK harity
+    rw [xDedList_project] at hq ⊢
+    have hpne : p ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hres p hp (hc ▸ hX)
+    have hqne : q ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hout (hc ▸ hq)
+    have hlev : ∀ r : Sigma α, r ≠ (⟨τ, X⟩ : Sigma α) →
+        dedLevel (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)
+          ++ xRecordsFo (ι := ι) xs Term.idSubst) r
+          = dedLevel (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) r := by
+      intro r hr
+      have h1 := dedLevel_project (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (M := M)
+        (t₀ := fun j => Term.app f hf fun i => ts i j) (μ := Term.idSubst) (xs := xs) hr
+      rwa [xSubstFo_id] at h1
+    have hqΓ : q ∈ xDedList (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+      rw [hsrc]
+      simp only [List.mem_append, List.mem_cons] at hq ⊢
+      tauto
+    have hsub := h p hp q hqΓ hqK (by rw [← hlev q hqne, ← hlev p hpne]; exact harity)
+    rw [hsrc] at hsub
+    refine sublist_of_append_cons_of_not_mem hsub ?_
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    exact fun hc => hc.elim (fun h1 => hpne h1.symm) fun h1 => hqne h1.symm
+
+
+/-- **And a whole run preserves it.** With it and the sublist invariant, the fourth part of the
+endgame's list equality is an induction and nothing more (finding 112). -/
+theorem xDedAfter_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
+    (h : XNoUnifStar Γ ρ Δ) (hwf : XSysWF Γ) (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ)
+    (hK : K.Sublist (xDedList Γ)) (hafter : XDedAfter K Γ) : XDedAfter K Δ := by
+  induction h with
+  | refl => exact hafter
+  | tail hrun hstep ih =>
+    have hres' := fun p hp hc => hres p hp (xSolvedSo_of_noUnifStep hstep hc)
+    exact xDedAfter_of_noUnifStep (xSysWF_of_preStar hwf hrun.toPreStar) hstep hres
+      (dedList_sublist_of_noUnifStar hrun hK hres') (ih hres')
+
+end DedOrder
+
 /-! ## The lemma's five conclusions, bundled
 
 The induction carries all five at once, so they are one structure. Its last three fields are
@@ -770,6 +1073,16 @@ structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α
   very same value. -/
   dedImg : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
     (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, ρ τ X = Term.var x ∧ XItem.ded x t ∈ Δ
+  /-- **And the constraints it keeps, it keeps where they were**: a list `K` of constraints of `Σ`
+  outside `𝒞₁` whose own creations come last in their zone (`XDedAfter`) and whose arities the run
+  has *all* kept is a list the run never records &mdash; so the record is the identity on them, and
+  they are still constraints of what it leaves. This is finding 112's exclusions, and it is what
+  turns `𝒞₂ = 𝒞₀ρ` as a set into the equality **in order** that the subsumption needs. -/
+  dedTrack : ∀ K : List (Sigma α), K.Sublist (xDedList Γ) → (∀ p ∈ K, p ∉ V) →
+    (∀ p ∈ K, p ∉ xSolvedSo Γ) → XDedAfter K Γ → (xDedList Γ).Nodup →
+    (∀ p ∈ K, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+      dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p) →
+    (∀ p ∈ K, p ∉ xSolvedSo Δ ∧ ρ p.1 p.2 = Term.var p.2) ∧ XDedAfter K Δ
 
 /-- **The base case**: the empty run, where the only hypothesis is that `𝒞₀` is pre-resolved. -/
 theorem XNoUnifOk.refl {V : Set (Sigma α)} {Γ : XSystem S α ι}
@@ -807,6 +1120,7 @@ theorem XNoUnifOk.refl {V : Set (Sigma α)} {Γ : XSystem S α ι}
   items := fun it hit _ => by rwa [XItem.substSo_id]
   cov := fun _ hp => hp
   dedImg := fun _ X _ hit _ => ⟨X, rfl, hit⟩
+  dedTrack := fun _ _ _ hsol hafter _ _ => ⟨fun p hp => ⟨hsol p hp, rfl⟩, hafter⟩
 
 /-- **The variable a one-point record moves is one the run has already put in `𝒞₁'`, so the
 composite agrees with what it was** on the variables of `Σ` outside `𝒞₁`. This is the step the
@@ -856,7 +1170,8 @@ theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X 
     (hv'new : ∀ p ∈ V'', p ∉ V' → p ∉ xVars Δ)
     (hitems : ∀ it ∈ Δ, XItem.dedVar it = none → XItem.substSo (oneSubst X N) it ∈ Θ)
     (hkeep : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
-      (⟨τ, Y⟩ : Sigma α) ≠ (⟨τ₀, X⟩ : Sigma α) → XItem.ded Y t ∈ Θ) :
+      (⟨τ, Y⟩ : Sigma α) ≠ (⟨τ₀, X⟩ : Sigma α) → XItem.ded Y t ∈ Θ)
+    (hsol : ∀ p : Sigma α, p ∉ xSolvedSo Δ → p ≠ (⟨τ₀, X⟩ : Sigma α) → p ∉ xSolvedSo Θ) :
     XNoUnifOk V Γ (compSo ρ (oneSubst X N)) Θ V'' where
   supp := supp_of_noUnifStar (hrun.tail hstep)
   ren := fun p hp hpV => by
@@ -898,6 +1213,31 @@ theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X 
       h.v'img ⟨τ, Y⟩ hY hV x hx (hc ▸ hX)
     refine ⟨x, ?_, hkeep τ x t hmem hne⟩
     rw [compSo, hx, Term.subst_var, oneSubst_of_ne X N x hne]
+  dedTrack := fun K hK hKV hsolΓ hafter hnd harity => by
+    -- the variable the step resolves is excused, so it is none of the tracked ones
+    have hvars : ∀ p ∈ K, p ∈ xVars Γ := fun p hp =>
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ (mem_xDedList.mp (hK.subset hp))))
+    have hneX : ∀ p ∈ K, p ≠ (⟨τ₀, X⟩ : Sigma α) := fun p hp hc =>
+      hKV p hp (h.v'start p (hc ▸ hX) (hvars p hp))
+    -- the arity hypothesis pulls back to the run, the step only lowering it further
+    have harity' : ∀ p ∈ K, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+        dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p := by
+      intro p hp x hx
+      have h2 : oneSubst X N p.1 x = Term.var x :=
+        oneSubst_of_ne X N x fun hc => h.v'img p (hvars p hp) (hKV p hp) x hx (hc ▸ hX)
+      have h3 : dedLevel Θ (⟨p.1, x⟩ : Sigma α) ≤ dedLevel Δ (⟨p.1, x⟩ : Sigma α) :=
+        levStep_of_recordOk hstep (hstep.recordOk hwf)
+          (h.img p (hvars p hp) (hKV p hp) x hx) h2
+      have h4 := harity p hp x (by rw [compSo_apply_of_var hx, h2])
+      have h5 := h.lev p (hvars p hp) (hKV p hp) x hx
+      omega
+    obtain ⟨hIH, hafterΔ⟩ := h.dedTrack K hK hKV hsolΓ hafter hnd harity'
+    have hres : ∀ p ∈ K, p ∉ xSolvedSo Θ := fun p hp => hsol p (hIH p hp).1 (hneX p hp)
+    refine ⟨fun p hp => ⟨hres p hp, ?_⟩, xDedAfter_of_noUnifStep hwf hstep hres
+      (dedList_sublist_of_noUnifStar hrun hK fun p hp => (hIH p hp).1) hafterΔ⟩
+    rw [compSo_apply_of_var (hIH p hp).2]
+    exact oneSubst_of_ne X N p.2 (hneX p hp)
 
 /-- **`Project` and `Imitate` keep the invariant.** Both resolve a constraint asking for an
 application, so the variable they move is one `𝒞₁'` already holds (`mem_of_app`) and `stepOfMem`
@@ -939,6 +1279,19 @@ theorem XNoUnifOk.stepProject [Kinds S] [Nonempty ι] (hwf : XSysWF Δ)
         · refine absurd ?_ hne
           simpa [XItem.dedVar] using congrArg XItem.dedVar heq
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc'))
+    (fun q hqΔ hqne hc => by
+      rcases mem_xSolvedSo_append.mp hc with hd | hd
+      · rw [xSolvedSo_xSubstSo] at hd
+        rcases mem_xSolvedSo_append.mp hd with hd' | hd'
+        · exact hqΔ (by rw [hdec]; exact xSolvedSo_mono (List.subset_append_left _ _) hd')
+        · rcases mem_xSolvedSo_cons.mp hd' with he | hd''
+          · exact hqne (by simpa [XItem.solvedSo] using he.symm)
+          · refine hqΔ ?_
+            rw [hdec]
+            exact xSolvedSo_mono (fun r hr => List.mem_append_right _
+              (List.mem_cons_of_mem _ hr)) hd''
+      · rw [xSolvedSo_xRecordsFo] at hd
+        exact hd)
   intro it hitΔ hid
   refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
   rw [hdec] at hitΔ
@@ -993,7 +1346,20 @@ theorem XNoUnifOk.stepImitate [Kinds S] [Nonempty ι] (hwf : XSysWF Δ)
     (fun τ' Y t hmem hV => h.pre τ' Y t (hded τ' Y t hmem hV) fun hc => hV (Or.inl hc))
     (fun τ' Y Y' t hm hm' hV hV' => h.nodup τ' Y Y' t (hded τ' Y t hm hV) (hded τ' Y' t hm' hV')
       (fun hc => hV (Or.inl hc)) fun hc => hV' (Or.inl hc))
-    ?_ ?_ ?_ ?_
+    ?_ ?_ ?_ ?_ (fun q hqΔ hqne hc => by
+      rw [xSolvedSo_xSubstSo] at hc
+      rcases mem_xSolvedSo_append.mp hc with hd | hd
+      · rcases mem_xSolvedSo_append.mp hd with hd' | hd'
+        · exact hqΔ (by rw [hdec]; exact xSolvedSo_mono (List.subset_append_left _ _) hd')
+        · obtain ⟨it, hit', he⟩ := List.mem_map.mp hd'
+          obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit'
+          exact absurd he (by simp [XItem.solvedSo])
+      · rcases mem_xSolvedSo_cons.mp hd with he | hd'
+        · exact hqne (by simpa [XItem.solvedSo] using he.symm)
+        · refine hqΔ ?_
+          rw [hdec]
+          exact xSolvedSo_mono (fun r hr => List.mem_append_right _
+            (List.mem_cons_of_mem _ hr)) hd')
   · rintro p (hp | ⟨i, rfl⟩) hpΓ
     · exact h.v'start p hp hpΓ
     · exact absurd (xVars_subset_of_noUnifStar hrun hpΓ) (hXs i)
@@ -1067,6 +1433,24 @@ theorem XNoUnifOk.stepCoalesceMem [Kinds S] (hwf : XSysWF Δ)
               simpa [XItem.dedVar] using congrArg XItem.dedVar heq'
             · exact List.mem_append_right _ (List.mem_cons_of_mem _
                 (List.mem_append_right _ (List.mem_cons_of_mem _ hd'))))
+    (fun q hqΔ hqne hc => by
+      rw [xSolvedSo_xSubstSo] at hc
+      rcases mem_xSolvedSo_append.mp hc with hd | hd
+      · exact hqΔ (by rw [hdec]; exact xSolvedSo_mono (List.subset_append_left _ _) hd)
+      · rcases mem_xSolvedSo_cons.mp hd with he | hd'
+        · exact absurd he (by simp [XItem.solvedSo])
+        · rcases mem_xSolvedSo_append.mp hd' with he | hd''
+          · refine hqΔ ?_
+            rw [hdec]
+            exact xSolvedSo_mono (fun r hr => List.mem_append_right _
+              (List.mem_cons_of_mem _ (List.mem_append_left _ hr))) he
+          · rcases mem_xSolvedSo_cons.mp hd'' with he' | hd'''
+            · exact hqne (by simpa [XItem.solvedSo] using he'.symm)
+            · refine hqΔ ?_
+              rw [hdec]
+              exact xSolvedSo_mono (fun r hr => List.mem_append_right _
+                (List.mem_cons_of_mem _ (List.mem_append_right _
+                  (List.mem_cons_of_mem _ hr)))) hd''')
   intro it hitΔ hid
   refine List.mem_map.mpr ⟨it, ?_, rfl⟩
   rw [hdec] at hitΔ
@@ -1134,7 +1518,7 @@ theorem XNoUnifOk.stepCoalesceNew [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
     rw [heq]
     exact h.pre τ X₂ t hit₂ hX₂
   refine ⟨supp_of_noUnifStar (hrun.tail hstep), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    xCovered_subset_of_noUnifStar (hrun.tail hstep), ?_⟩
+    xCovered_subset_of_noUnifStar (hrun.tail hstep), ?_, ?_⟩
   · -- the composite is still a variable map
     intro p hp hpV
     obtain ⟨y, hy⟩ := h.ren p hp hpV
@@ -1307,6 +1691,112 @@ theorem XNoUnifOk.stepCoalesceNew [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : X
                 simpa [XItem.dedVar] using congrArg XItem.dedVar heq'
               · exact List.mem_append_right _ (List.mem_cons_of_mem _
                   (List.mem_append_right _ (List.mem_cons_of_mem _ he')))
+  · -- **and the tracked constraints stay put**, which is finding 112's one real exclusion: the
+    -- constraint this rule resolves is *not* one of them. Its arity is the one the constraint the
+    -- rule keeps carries — the step moves none, and the kept one stands first, so no arity
+    -- separates them — and `XDedAfter` would then put the tracked constraint before the kept
+    -- one, which `hdec` puts first.
+    intro K hK hKV hsolΓ hafter hnd harity
+    have hvars : ∀ p ∈ K, p ∈ xVars Γ := fun p hp =>
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ (mem_xDedList.mp (hK.subset hp))))
+    have hndΔ := nodup_xDedList hwf
+    have hmem₁ : (⟨τ, X₁⟩ : Sigma α) ∈
+        xDedList (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃)) :=
+      mem_xDedList.mpr (mem_xDed_of_mem hit₁)
+    have hvars₁ : (⟨τ, X₁⟩ : Sigma α) ∈
+        xVars (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃)) :=
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ (mem_xDed_of_mem hit₁)))
+    have hvars₂ : (⟨τ, X₂⟩ : Sigma α) ∈
+        xVars (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃)) :=
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ (mem_xDed_of_mem hit₂)))
+    -- the rule's own record, read at each of the two constraints
+    have hstep₂ := levStep_of_recordOk hstep (hstep.recordOk hwf) (q := (⟨τ, X₂⟩ : Sigma α))
+      (x := X₁) hvars₂ (oneSubst_self X₂ (Term.var X₁))
+    have hstep₁ := levStep_of_recordOk hstep (hstep.recordOk hwf) (q := (⟨τ, X₁⟩ : Sigma α))
+      (x := X₁) hvars₁ (oneSubst_of_ne X₂ (Term.var X₁) X₁ hne)
+    -- the arity hypothesis pulls back to the run: the step lowers no arity it keeps, and the one
+    -- point its record moves goes to the constraint it keeps
+    have harity' : ∀ p ∈ K, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+        dedLevel (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃))
+          (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p := by
+      intro p hp x hx
+      have h5 := h.lev p (hvars p hp) (hKV p hp) x hx
+      by_cases hc : oneSubst X₂ (Term.var X₁) p.1 x = Term.var x
+      · have h3 := levStep_of_recordOk hstep (hstep.recordOk hwf)
+          (h.img p (hvars p hp) (hKV p hp) x hx) hc
+        have h4 := harity p hp x (by rw [compSo_apply_of_var hx, hc])
+        exact le_antisymm h5 (h4.symm.trans_le h3)
+      · -- the image is the constraint the rule resolves, which it replaces by the one it keeps
+        have heq : (⟨p.1, x⟩ : Sigma α) = ⟨τ, X₂⟩ := by
+          by_contra hcc
+          exact hc (oneSubst_of_ne X₂ (Term.var X₁) x hcc)
+        have hsort : p.1 = τ := congrArg Sigma.fst heq
+        subst hsort
+        obtain rfl : x = X₂ := by simpa using heq
+        have h4 := harity p hp X₁ (by rw [compSo_apply_of_var hx, oneSubst_self])
+        exact le_antisymm h5 (h4.symm.trans_le hstep₂)
+    obtain ⟨hIH, hafterΔ⟩ := h.dedTrack K hK hKV hsolΓ hafter hnd harity'
+    -- the constraint the rule keeps is in `𝒞₁'`, so it is not a tracked one either
+    have hX₁K : (⟨τ, X₁⟩ : Sigma α) ∉ K := fun hc =>
+      hKV _ hc (h.v'start _ hX₁ (hvars _ hc))
+    have hsrc : xDedList (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃))
+        = xDedList Δ₁ ++ (⟨τ, X₁⟩ : Sigma α) ::
+          (xDedList Δ₂ ++ (⟨τ, X₂⟩ : Sigma α) :: xDedList Δ₃) := by
+      simp only [xDedList_append, xDedList_cons_ded]
+    have hpair : [(⟨τ, X₁⟩ : Sigma α), (⟨τ, X₂⟩ : Sigma α)].Sublist
+        (xDedList (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃))) := by
+      rw [hsrc]
+      refine List.Sublist.trans ?_ (List.sublist_append_right (xDedList Δ₁) _)
+      exact List.cons_sublist_cons.mpr (List.singleton_sublist.mpr
+        (List.mem_append_right _ (List.mem_cons_self ..)))
+    have hlev₁₂ := dedLevel_le_of_pair_sublist hndΔ hpair
+    -- **the exclusion**: the constraint the rule resolves is none of the tracked ones
+    have hneX₂ : ∀ p ∈ K, p ≠ (⟨τ, X₂⟩ : Sigma α) := by
+      intro p hp hc
+      subst hc
+      have hρp : ρ τ X₂ = Term.var X₂ := (hIH _ hp).2
+      have h4 : dedLevel (xSubstSo (oneSubst X₂ (Term.var X₁))
+          (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃)))
+          (⟨τ, X₁⟩ : Sigma α) = dedLevel Γ (⟨τ, X₂⟩ : Sigma α) :=
+        harity _ hp X₁ (by
+          change compSo ρ (oneSubst X₂ (Term.var X₁)) τ X₂ = Term.var X₁
+          rw [compSo, hρp, Term.subst_var, oneSubst_self])
+      have h5 : dedLevel (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃))
+          (⟨τ, X₂⟩ : Sigma α) ≤ dedLevel Γ (⟨τ, X₂⟩ : Sigma α) :=
+        h.lev _ (hvars _ hp) (hKV _ hp) X₂ hρp
+      -- no arity separates the two, so the order decides — and it decides against the rule
+      have hlev : dedLevel (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃))
+          (⟨τ, X₁⟩ : Sigma α) = dedLevel (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃))
+          (⟨τ, X₂⟩ : Sigma α) :=
+        le_antisymm hlev₁₂ (h5.trans (h4.symm.trans_le hstep₁))
+      have hsub := hafterΔ _ hp (⟨τ, X₁⟩ : Sigma α) hmem₁ hX₁K hlev
+      rw [hsrc] at hsub hndΔ
+      have hin := mem_of_pair_sublist_append_cons hndΔ hsub (Ne.symm hne)
+      obtain ⟨-, -, hdisj⟩ := List.nodup_append.mp hndΔ
+      exact hdisj _ hin _ (List.mem_cons_of_mem _ (List.mem_append_right _
+        (List.mem_cons_self ..))) rfl
+    -- and so the step records none of them, and its record fixes them
+    have hres : ∀ p ∈ K, p ∉ xSolvedSo (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃))) := by
+      intro p hp hcc
+      rw [xSolvedSo_xSubstSo] at hcc
+      rcases mem_xSolvedSo_append.mp hcc with hd | hd
+      · exact (hIH p hp).1 (xSolvedSo_mono (List.subset_append_left _ _) hd)
+      · rcases mem_xSolvedSo_cons.mp hd with he | hd'
+        · exact absurd he (by simp [XItem.solvedSo])
+        · rcases mem_xSolvedSo_append.mp hd' with he | hd''
+          · exact (hIH p hp).1 (xSolvedSo_mono (fun r hr => List.mem_append_right _
+              (List.mem_cons_of_mem _ (List.mem_append_left _ hr))) he)
+          · rcases mem_xSolvedSo_cons.mp hd'' with he' | hd'''
+            · exact hneX₂ p hp (by simpa [XItem.solvedSo] using he'.symm)
+            · exact (hIH p hp).1 (xSolvedSo_mono (fun r hr => List.mem_append_right _
+                (List.mem_cons_of_mem _ (List.mem_append_right _
+                  (List.mem_cons_of_mem _ hr)))) hd''')
+    refine ⟨fun p hp => ⟨hres p hp, ?_⟩, xDedAfter_of_noUnifStep hwf hstep hres
+      (dedList_sublist_of_noUnifStar hrun hK fun p hp => (hIH p hp).1) hafterΔ⟩
+    rw [compSo_apply_of_var (hIH p hp).2]
+    exact oneSubst_of_ne X₂ (Term.var X₁) p.2 (hneX₂ p hp)
 
 /-- **`lem:preres_nounif`** (procedure.tex:6741–6763): a run of pre-resolution rules that applies
 **no unifier** applies a single second-order record, and that record is a renaming away from the
@@ -2165,309 +2655,6 @@ theorem compSo_congr {ρ ρ' : Subst S α α} {τ : S.Srt} {y z : α τ} {x w : 
     (hy : ρ τ y = Term.var x) (hz : ρ τ z = Term.var w) (hxw : x = w) :
     compSo ρ ρ' τ y = compSo ρ ρ' τ z := by
   rw [compSo, compSo, hy, hz, hxw]
-
-section DedOrder
-
-variable [Kinds S] [DecidableEq (Sigma α)]
-
-/-- **A pre-resolution step only ever adds records**: the item it replaces is a constraint, which is
-none. -/
-theorem xSolvedSo_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
-    (hstep : XNoUnifStep Γ ρ Δ) : xSolvedSo Γ ⊆ xSolvedSo Δ := by
-  cases hstep with
-  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
-    rw [xSolvedSo_xSubstSo]
-    refine xSolvedSo_subset_of_records fun it hit hsome => ?_
-    simp only [List.mem_append, List.mem_cons] at hit ⊢
-    rcases hit with hc | rfl | hc | rfl | hc
-    · tauto
-    · exact absurd hsome (by simp [XItem.solvedSo])
-    · tauto
-    · exact absurd hsome (by simp [XItem.solvedSo])
-    · tauto
-  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
-    rw [xSolvedSo_xSubstSo]
-    refine xSolvedSo_subset_of_records fun it hit hsome => ?_
-    simp only [List.mem_append, List.mem_cons] at hit ⊢
-    rcases hit with hc | rfl | hc
-    · tauto
-    · exact absurd hsome (by simp [XItem.solvedSo])
-    · tauto
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
-    intro p hp
-    refine xSolvedSo_mono (List.subset_append_left _ _) ?_
-    rw [xSolvedSo_xSubstSo]
-    refine xSolvedSo_subset_of_records (fun it hit hsome => ?_) hp
-    simp only [List.mem_append, List.mem_cons] at hit ⊢
-    rcases hit with hc | rfl | hc
-    · tauto
-    · exact absurd hsome (by simp [XItem.solvedSo])
-    · tauto
-
-/-- **And so a run only adds them.** -/
-theorem xSolvedSo_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
-    (h : XNoUnifStar Γ ρ Δ) : xSolvedSo Γ ⊆ xSolvedSo Δ := by
-  induction h with
-  | refl => exact subset_rfl
-  | tail _ hstep ih => exact ih.trans (xSolvedSo_of_noUnifStep hstep)
-
-/-- **A step that resolves no tracked constraint keeps the tracked ones where they are.** Each of
-the three rules changes the list of constraints at one position — deleting the one it resolves, or
-replacing it by a block there — so a list of constraints that the step's records do **not** mention
-stays a sublist of what the step leaves (finding 112). Reading the condition off the records rather
-than off the substitution is what makes it monotone along a run. -/
-theorem dedList_sublist_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
-    (hstep : XNoUnifStep Γ ρ Δ) {K : List (Sigma α)} (hK : K.Sublist (xDedList Γ))
-    (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) : K.Sublist (xDedList Δ) := by
-  cases hstep with
-  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
-    have hnm : (⟨τ, X₂⟩ : Sigma α) ∉ K := fun hc =>
-      hres _ hc (by
-        rw [xSolvedSo_xSubstSo]
-        exact List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁), by
-          simp only [List.mem_append, List.mem_cons]
-          tauto, rfl⟩)
-    rw [xDedList_coalesce]
-    have hsrc : xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
-        = (xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂)
-          ++ (⟨τ, X₂⟩ : Sigma α) :: xDedList Γ₃ := by
-      simp only [xDedList_append, xDedList_cons_ded]
-      simp
-    rw [hsrc] at hK
-    have h2 := sublist_of_append_cons_of_not_mem hK hnm
-    have h3 : xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: (xDedList Γ₂ ++ xDedList Γ₃)
-        = xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂ ++ xDedList Γ₃ := by simp
-    rw [h3]
-    exact h2
-  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
-    have hnm : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc =>
-      hres _ hc (by
-        rw [xSolvedSo_xSubstSo]
-        exact List.mem_map.mpr
-          ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)), by
-            simp only [List.mem_append, List.mem_cons]
-            tauto, rfl⟩)
-    rw [xDedList_imitate]
-    simp only [xDedList_append, xDedList_cons_ded] at hK
-    exact sublist_of_append_cons_of_not_mem' hK hnm
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
-    have hnm : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc =>
-      hres _ hc (by
-        refine xSolvedSo_mono (List.subset_append_left _ _) ?_
-        rw [xSolvedSo_xSubstSo]
-        exact List.mem_map.mpr ⟨XItem.solSo X M, by
-          simp only [List.mem_append, List.mem_cons]
-          tauto, rfl⟩)
-    rw [xDedList_project]
-    simp only [xDedList_append, xDedList_cons_ded] at hK
-    exact sublist_of_append_cons_of_not_mem hK hnm
-
-/-- **And so does a whole run.** The condition is read at the run's *end*, which is where the
-endgame has it: records only accumulate (`xSolvedSo_of_noUnifStar`), so a constraint the end does
-not record was recorded at no point along the way. -/
-theorem dedList_sublist_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
-    (h : XNoUnifStar Γ ρ Δ) {K : List (Sigma α)} (hK : K.Sublist (xDedList Γ))
-    (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) : K.Sublist (xDedList Δ) := by
-  induction h generalizing K with
-  | refl => exact hK
-  | tail h hstep ih =>
-    exact dedList_sublist_of_noUnifStep hstep
-      (ih hK fun p hp hc => hres p hp (xSolvedSo_of_noUnifStep hstep hc)) hres
-
-/-- **The run's own constraints come last in their zone** — finding 112's second invariant. `K` is
-the list of constraints being tracked; anything else of the same arity stands *after* them, which is
-what keeps `Coalesce`, which prefers the constraint that comes first, from preferring one the run
-created. -/
-def XDedAfter (K : List (Sigma α)) (Γ : XSystem S α ι) : Prop :=
-  ∀ p ∈ K, ∀ q ∈ xDedList Γ, q ∉ K → dedLevel Γ q = dedLevel Γ p →
-    [p, q].Sublist (xDedList Γ)
-
-/-- **And a step preserves it.** `Coalesce` and `Project` only delete, `Imitate` replaces a
-constraint by its block at that constraint's own position — and the block's own members inherit its
-arity, so what stood before it stands before them. -/
-theorem xDedAfter_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
-    (hwf : XSysWF Γ) (hstep : XNoUnifStep Γ ρ Δ) (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ)
-    (hK : K.Sublist (xDedList Γ)) (h : XDedAfter K Γ) : XDedAfter K Δ := by
-  have hnd := nodup_xDedList hwf
-  cases hstep with
-  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
-    have hsrc : xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
-        = (xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂)
-          ++ (⟨τ, X₂⟩ : Sigma α) :: xDedList Γ₃ := by
-      simp only [xDedList_append, xDedList_cons_ded]
-      simp
-    have hX₂ : (⟨τ, X₂⟩ : Sigma α) ∈ xSolvedSo (xSubstSo (oneSubst X₂ (Term.var X₁))
-        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
-      rw [xSolvedSo_xSubstSo]
-      exact List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁), by
-        simp only [List.mem_append, List.mem_cons]
-        tauto, rfl⟩
-    -- the deleted constraint is gone from the list, by duplicate-freeness
-    have hout : (⟨τ, X₂⟩ : Sigma α) ∉ xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) ::
-        (xDedList Γ₂ ++ xDedList Γ₃) := by
-      rw [hsrc] at hnd
-      obtain ⟨-, hnd₂, hdisj⟩ := List.nodup_append.mp hnd
-      have hnA : (⟨τ, X₂⟩ : Sigma α) ∉ xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂ :=
-        fun hc => hdisj _ hc _ (List.mem_cons_self ..) rfl
-      have hnL : (⟨τ, X₂⟩ : Sigma α) ∉ xDedList Γ₃ := (List.nodup_cons.mp hnd₂).1
-      have he : xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: (xDedList Γ₂ ++ xDedList Γ₃)
-          = (xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂) ++ xDedList Γ₃ := by simp
-      rw [he, List.mem_append]
-      exact fun hc => hc.elim hnA hnL
-    intro p hp q hq hqK harity
-    rw [xDedList_coalesce] at hq ⊢
-    have hpne : p ≠ (⟨τ, X₂⟩ : Sigma α) := fun hc => hres p hp (hc ▸ hX₂)
-    have hqne : q ≠ (⟨τ, X₂⟩ : Sigma α) := fun hc => hout (hc ▸ hq)
-    have hpΓ : p ∈ xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) :=
-      hK.subset hp
-    have hqΓ : q ∈ xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)) := by
-      rw [hsrc]
-      simp only [List.mem_append, List.mem_cons] at hq ⊢
-      tauto
-    have hsub := h p hp q hqΓ hqK (by
-      rw [← dedLevel_coalesce (X₁ := X₁) (t := t) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Γ₃ := Γ₃) hqne,
-        ← dedLevel_coalesce (X₁ := X₁) (t := t) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (Γ₃ := Γ₃) hpne]
-      exact harity)
-    rw [hsrc] at hsub
-    have hnotpair : (⟨τ, X₂⟩ : Sigma α) ∉ [p, q] := by
-      simp only [List.mem_cons, List.not_mem_nil, or_false]
-      exact fun hc => hc.elim (fun h1 => hpne h1.symm) fun h1 => hqne h1.symm
-    have h2 := sublist_of_append_cons_of_not_mem hsub hnotpair
-    have h3 : xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: (xDedList Γ₂ ++ xDedList Γ₃)
-        = xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂ ++ xDedList Γ₃ := by simp
-    rw [h3]
-    exact h2
-  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
-    have hX : (⟨τ, X⟩ : Sigma α) ∈ xSolvedSo (xSubstSo
-        (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
-        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
-          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
-      rw [xSolvedSo_xSubstSo]
-      exact List.mem_map.mpr ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)), by
-        simp only [List.mem_append, List.mem_cons]
-        tauto, rfl⟩
-    have hsrc : xDedList (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
-        = xDedList Γ₁ ++ (⟨τ, X⟩ : Sigma α) :: xDedList Γ₂ := by
-      simp only [xDedList_append, xDedList_cons_ded]
-    have hvars : ∀ r : Sigma α,
-        r ∈ xDedList (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) →
-        r ∈ xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
-      fun r hr => mem_xVars_of_mem_xIntro
-        (xBound_subset_xIntro _ (xDed_subset_xBound _ (mem_xDedList.mp hr)))
-    have hout : (⟨τ, X⟩ : Sigma α) ∉ xDedList Γ₁ ++ xDedList Γ₂ := by
-      rw [hsrc] at hnd
-      obtain ⟨-, hnd₂, hdisj⟩ := List.nodup_append.mp hnd
-      rw [List.mem_append]
-      exact fun hc => hc.elim (fun h1 => hdisj _ h1 _ (List.mem_cons_self ..) rfl)
-        (List.nodup_cons.mp hnd₂).1
-    intro p hp q hq hqK harity
-    rw [xDedList_imitate] at hq ⊢
-    have hpne : p ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hres p hp (hc ▸ hX)
-    have hpΓ := hK.subset hp
-    have hXsp : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ p :=
-      fun i hc => hXs i (hc ▸ hvars p hpΓ)
-    have hlevp := dedLevel_imitate (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (Xs := Xs) (ts := ts)
-      (hf := hf) hpne hXsp
-    -- the fresh constraints of the block, and the old ones, separately
-    rcases List.mem_append.mp hq with hq1 | hq2
-    · rcases List.mem_append.mp hq1 with hqold | hqnew
-      · -- an old constraint of the prefix
-        have hqne : q ≠ (⟨τ, X⟩ : Sigma α) := fun hc =>
-          hout (hc ▸ List.mem_append_left _ hqold)
-        have hqΓ : q ∈ xDedList (Γ₁ ++ XItem.ded X
-            (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
-          rw [hsrc]
-          exact List.mem_append_left _ hqold
-        have hXsq : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ q :=
-          fun i hc => hXs i (hc ▸ hvars q hqΓ)
-        have hlevq := dedLevel_imitate (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (Xs := Xs) (ts := ts)
-          (hf := hf) hqne hXsq
-        have hsub := h p hp q hqΓ hqK (by rw [← hlevq, ← hlevp]; exact harity)
-        rw [hsrc] at hsub
-        refine sublist_of_append_cons_of_not_mem' hsub ?_
-        simp only [List.mem_cons, List.not_mem_nil, or_false]
-        exact fun hc => hc.elim (fun h1 => hpne h1.symm) fun h1 => hqne h1.symm
-      · -- one of the block's own, which inherits the resolved constraint's arity
-        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hqnew
-        have hXK : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc => hres _ hc hX
-        have hXΓ : (⟨τ, X⟩ : Sigma α) ∈ xDedList (Γ₁ ++ XItem.ded X
-            (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
-          rw [hsrc]
-          exact List.mem_append_right _ (List.mem_cons_self ..)
-        have hfresh := dedLevel_imitate_fresh (Γ₁ := Γ₁) (Γ₂ := Γ₂) (ts := ts) (hf := hf)
-          (Xs := Xs) hwf hXs i
-        have hsub := h p hp _ hXΓ hXK (by rw [← hlevp, ← hfresh]; exact harity)
-        rw [hsrc] at hsub
-        have hp₁ := mem_of_pair_sublist_append_cons (by rw [← hsrc]; exact hnd) hsub hpne
-        exact pair_sublist_of_mem hp₁ (List.mem_ofFn.mpr ⟨i, rfl⟩)
-    · -- an old constraint of the suffix
-      have hqne : q ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hout (hc ▸ List.mem_append_right _ hq2)
-      have hqΓ : q ∈ xDedList (Γ₁ ++ XItem.ded X
-          (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
-        rw [hsrc]
-        exact List.mem_append_right _ (List.mem_cons_of_mem _ hq2)
-      have hXsq : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ q :=
-        fun i hc => hXs i (hc ▸ hvars q hqΓ)
-      have hlevq := dedLevel_imitate (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (Xs := Xs) (ts := ts)
-        (hf := hf) hqne hXsq
-      have hsub := h p hp q hqΓ hqK (by rw [← hlevq, ← hlevp]; exact harity)
-      rw [hsrc] at hsub
-      refine sublist_of_append_cons_of_not_mem' hsub ?_
-      simp only [List.mem_cons, List.not_mem_nil, or_false]
-      exact fun hc => hc.elim (fun h1 => hpne h1.symm) fun h1 => hqne h1.symm
-  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
-    have hX : (⟨τ, X⟩ : Sigma α) ∈ xSolvedSo (xSubstSo (oneSubst X M)
-        (Γ₁ ++ XItem.solSo X M :: Γ₂) ++ xRecordsFo (ι := ι) xs Term.idSubst) := by
-      refine xSolvedSo_mono (List.subset_append_left _ _) ?_
-      rw [xSolvedSo_xSubstSo]
-      exact List.mem_map.mpr ⟨XItem.solSo X M, by
-        simp only [List.mem_append, List.mem_cons]
-        tauto, rfl⟩
-    have hsrc : xDedList (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
-        = xDedList Γ₁ ++ (⟨τ, X⟩ : Sigma α) :: xDedList Γ₂ := by
-      simp only [xDedList_append, xDedList_cons_ded]
-    have hout : (⟨τ, X⟩ : Sigma α) ∉ xDedList Γ₁ ++ xDedList Γ₂ := by
-      rw [hsrc] at hnd
-      obtain ⟨-, hnd₂, hdisj⟩ := List.nodup_append.mp hnd
-      rw [List.mem_append]
-      exact fun hc => hc.elim (fun h1 => hdisj _ h1 _ (List.mem_cons_self ..) rfl)
-        (List.nodup_cons.mp hnd₂).1
-    intro p hp q hq hqK harity
-    rw [xDedList_project] at hq ⊢
-    have hpne : p ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hres p hp (hc ▸ hX)
-    have hqne : q ≠ (⟨τ, X⟩ : Sigma α) := fun hc => hout (hc ▸ hq)
-    have hlev : ∀ r : Sigma α, r ≠ (⟨τ, X⟩ : Sigma α) →
-        dedLevel (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)
-          ++ xRecordsFo (ι := ι) xs Term.idSubst) r
-          = dedLevel (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) r := by
-      intro r hr
-      have h1 := dedLevel_project (Γ₁ := Γ₁) (Γ₂ := Γ₂) (X := X) (M := M)
-        (t₀ := fun j => Term.app f hf fun i => ts i j) (μ := Term.idSubst) (xs := xs) hr
-      rwa [xSubstFo_id] at h1
-    have hqΓ : q ∈ xDedList (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
-      rw [hsrc]
-      simp only [List.mem_append, List.mem_cons] at hq ⊢
-      tauto
-    have hsub := h p hp q hqΓ hqK (by rw [← hlev q hqne, ← hlev p hpne]; exact harity)
-    rw [hsrc] at hsub
-    refine sublist_of_append_cons_of_not_mem hsub ?_
-    simp only [List.mem_cons, List.not_mem_nil, or_false]
-    exact fun hc => hc.elim (fun h1 => hpne h1.symm) fun h1 => hqne h1.symm
-
-
-/-- **And a whole run preserves it.** With it and the sublist invariant, the fourth part of the
-endgame's list equality is an induction and nothing more (finding 112). -/
-theorem xDedAfter_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
-    (h : XNoUnifStar Γ ρ Δ) (hwf : XSysWF Γ) (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ)
-    (hK : K.Sublist (xDedList Γ)) (hafter : XDedAfter K Γ) : XDedAfter K Δ := by
-  induction h with
-  | refl => exact hafter
-  | tail hrun hstep ih =>
-    have hres' := fun p hp hc => hres p hp (xSolvedSo_of_noUnifStep hstep hc)
-    exact xDedAfter_of_noUnifStep (xSysWF_of_preStar hwf hrun.toPreStar) hstep hres
-      (dedList_sublist_of_noUnifStar hrun hK hres') (ih hres')
-
-end DedOrder
 
 section FrameRun
 

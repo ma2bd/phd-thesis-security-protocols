@@ -615,6 +615,17 @@ theorem xSolvedSo_subset_of_records {Γ Δ : XSystem S α ι}
   obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
   exact absurd he (by simp [XItem.solvedSo])
 
+/-- **A record is read off one item**, so a record of a concatenation belongs to one side. These
+two read `xSolvedSo` positionally, which is what the pre-resolution rules need: each writes its own
+record at one place and leaves the rest of the system alone. -/
+@[simp] theorem mem_xSolvedSo_append {Δ Θ : XSystem S α ι} {p : Sigma α} :
+    p ∈ xSolvedSo (Δ ++ Θ) ↔ p ∈ xSolvedSo Δ ∨ p ∈ xSolvedSo Θ := by
+  simp only [xSolvedSo, Set.mem_ofPred_eq, List.map_append, List.mem_append]
+
+@[simp] theorem mem_xSolvedSo_cons {it : XItem S α ι} {Δ : XSystem S α ι} {p : Sigma α} :
+    p ∈ xSolvedSo (it :: Δ) ↔ XItem.solvedSo it = some p ∨ p ∈ xSolvedSo Δ := by
+  simp only [xSolvedSo, Set.mem_ofPred_eq, List.map_cons, List.mem_cons, eq_comm]
+
 variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α}
 
 /-- On a value of the system, the assignment is the substitution of the constants: the records of
@@ -645,6 +656,15 @@ theorem XSysWF.not_mem_xSolvedSo [Kinds S] [DecidableEq (Sigma α)] {Γ : XSyste
   XSysWF.disjoint_of_bound (fun it q hq => by cases it <;> simp_all [XItem.par, XItem.bound])
     (fun it q hq => by cases it <;> simp_all [XItem.solvedSo, XItem.bound])
     (fun it q q' hq hq' => by cases it <;> simp_all [XItem.par, XItem.solvedSo]) h p hp
+
+/-- **A constraint of a well-formed system is recorded nowhere in it**: its constraint binds it, and
+a well-formed system binds each variable once. -/
+theorem XSysWF.not_mem_xSolvedSo_of_mem_xDed [Kinds S] [DecidableEq (Sigma α)]
+    {Γ : XSystem S α ι} (h : XSysWF Γ) {p : Sigma α}
+    (hp : p ∈ xDed Γ) : p ∉ xSolvedSo Γ :=
+  XSysWF.disjoint_of_bound (fun it q hq => by cases it <;> simp_all [XItem.dedVar, XItem.bound])
+    (fun it q hq => by cases it <;> simp_all [XItem.solvedSo, XItem.bound])
+    (fun it q q' hq hq' => by cases it <;> simp_all [XItem.dedVar, XItem.solvedSo]) h p hp
 
 /-! ## Proposition 4.5(1): a resolved system is satisfiable -/
 

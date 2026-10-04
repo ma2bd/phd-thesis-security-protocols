@@ -5355,6 +5355,36 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    available at each step by construction. That is six small proofs instead of one induction with
    four pullbacks and two new chains behind them.
 
+   **Done — and the five cases collapse to one.** The field is `XNoUnifOk.dedTrack`, in the shape
+   above but with two changes the proof asked for: the hypotheses are `∀ p ∈ K, p ∉ xSolvedSo Γ`
+   and `(xDedList Γ).Nodup` rather than `XSysWF Γ` (which would have dragged `[Kinds S]` into the
+   structure's own section, cascading instance failures through three later proofs), and the
+   conclusion carries `XDedAfter K Δ` and `ρ p = var p` beside `p ∉ xSolvedSo Δ`, so that no step
+   has to re-derive the invariant it needs from the one it was given.
+
+   Discharging it bore out the decision and then some: **four of the five cases never appear.**
+   They are all the case where the constraint the step resolves is *already* in `𝒞₁'`, which is
+   `stepOfMem` — and there the exclusion is one line of `v'start`, since a tracked constraint is
+   one the start had and `𝒞₁` did not, while `𝒞₁'` meets the start's variables only inside `𝒞₁`.
+   So `ren`, `inj` and `dedImg` are not needed for the exclusions at all; the clauses that are are
+   `v'start`, `v'img`, `img` and `lev`, the last three only to pull the arity hypothesis back from
+   the run's end to the step's source.
+
+   The one case with content is `Coalesce`'s other branch (`stepCoalesceNew`), and it is the thesis'
+   own argument: the rule keeps the constraint that comes **first**. The two arities cannot differ —
+   the step's record carries the resolved variable to the kept one, so the kept one's arity at the
+   end is the tracked one's arity at the start (the hypothesis), the step lowers no arity
+   (`levStep_of_recordOk`), and standing first bounds it the other way
+   (`dedLevel_le_of_pair_sublist`) — and with the arities equal `XDedAfter` puts the tracked
+   constraint before the kept one, which `hdec` puts first. `nodup_xDedList` and
+   `mem_of_pair_sublist_append_cons` turn that into the contradiction.
+
+   One lemma was missing and is now in `Resolved.lean`: the records read positionally
+   (`mem_xSolvedSo_append`, `mem_xSolvedSo_cons`). A record is read off one item, so what a rule
+   records beyond what it was given is exactly the one item it writes — which is what each of the
+   five `step…` lemmas needs to carry `p ∉ xSolvedSo Δ` across its own rule. `stepOfMem` takes it
+   as a hypothesis (`hsol`), the three rules that call it supplying it from their own shape.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
