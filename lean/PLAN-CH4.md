@@ -4534,7 +4534,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    (`xValVars_eq_of_noUnifStar`, `xValVarsFinset_subset_of_noUnifStar`). The fourth, that the facts
    of the system reached are the record's images of the facts at the start, is the one that needs
    `𝒞₂ = 𝒞ρ`: `Imitate`'s fresh constraints *are* new facts, and what retires them is the thesis'
-   counting argument on `var¹(𝒞₂)`.
+   counting argument on `var¹(𝒞₂)`. **Its counting step is now proved**: in a pre-resolved system
+   the constraints are as many as the variables they cover (`ncard_xDed_eq_xCovered`) — each asks
+   for a variable, so it covers exactly one; two that ask for the same variable are the same
+   constraint, which is `lem:preres_nounif`'s `nodup` clause; and a well-formed system asks for one
+   value per variable (`eq_of_ded_mem`), which is what makes the covered variable *determine* the
+   constraint rather than merely be determined by it. With `cov` (the lemma's fifth conclusion,
+   `var¹(𝒞₂) ⊆ var¹(𝒞₁)`) and the growth direction (`xCovered_subset_of_noUnifStar`) this is the
+   thesis' `card(𝒞₂) = card(𝒞₀')`; what is left is to read it back as an equality of the
+   constraint *lists*, where the encoding asks for the order too.
 
    What the remaining bookkeeping also has to say, and this reading is worth recording: at `Σ₁` the
    set `V` of `lem:preres_nounif` is exactly `{Y₁,…,Y_p}`, the block's own constraint variables —

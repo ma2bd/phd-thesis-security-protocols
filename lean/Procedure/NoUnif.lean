@@ -1450,4 +1450,84 @@ theorem xValVarsFinset_subset_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subs
 
 end NoUnifShapeFinset
 
+/-! ## The counting the fourth premise needs -/
+
+section NoUnifCount
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Finite ι]
+
+/-- **A pre-resolved system's constraints are counted by the variables they cover.** Each asks for
+a variable, so it covers exactly one; two that ask for the same variable are the same constraint,
+and a well-formed system asks for one value per variable — so the covered variable determines the
+constraint and the two sets have the same size.
+
+This is the counting the thesis' `card(𝒞₂) = card(𝒞₀')` rests on, the step that turns
+`var¹(𝒞₂) = var¹(𝒞ρ)` into `𝒞₂ = 𝒞ρ` (finding 104(2)). -/
+theorem ncard_xDed_eq_xCovered {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      ∃ x : α τ, t = fun _ => Term.var x)
+    (hnodup : ∀ (τ : S.Srt) (X X' : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      XItem.ded X' t ∈ Γ → X = X') :
+    (xDed Γ).ncard = (xCovered Γ).ncard := by
+  classical
+  -- the variable each constraint covers, chosen once
+  have hex : ∀ p : Sigma α, ∃ y : α p.1, p ∈ xDed Γ →
+      XItem.ded p.2 (fun _ : ι => (Term.var y : Term S α p.1)) ∈ Γ := by
+    intro p
+    by_cases hp : p ∈ xDed Γ
+    · obtain ⟨it, hit, hdv⟩ := exists_ded_item_of_mem_xDed hp
+      cases it <;> simp only [XItem.dedVar, Option.some.injEq, reduceCtorEq] at hdv
+      subst hdv
+      obtain ⟨y, rfl⟩ := hpre _ _ _ hit
+      exact ⟨y, fun _ => hit⟩
+    · exact ⟨p.2, fun hc => absurd hc hp⟩
+  choose y hy using hex
+  have hmem : ∀ p ∈ xDed Γ, (⟨p.1, y p⟩ : Sigma α) ∈ xCovered Γ := by
+    intro p hp
+    refine Set.mem_biUnion (hy p hp) ?_
+    rw [XItem.covered, Val.vars]
+    exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩
+  have hinj : Set.InjOn (fun p : Sigma α => (⟨p.1, y p⟩ : Sigma α)) (xDed Γ) := by
+    rintro ⟨τ, X⟩ hp ⟨τ', X'⟩ hp' hpp
+    dsimp only at hpp
+    obtain ⟨rfl, hyy⟩ := Sigma.mk.inj_iff.mp hpp
+    have h1 := hy ⟨τ, X⟩ hp
+    have h2 := hy ⟨τ, X'⟩ hp'
+    rw [(eq_of_heq hyy : y (⟨τ, X⟩ : Sigma α) = y (⟨τ, X'⟩ : Sigma α))] at h1
+    rw [hnodup τ X X' _ h1 h2]
+  have hsurj : xCovered Γ ⊆ (fun p : Sigma α => (⟨p.1, y p⟩ : Sigma α)) '' xDed Γ := by
+    intro q hq
+    obtain ⟨it, hit, hqc⟩ := Set.mem_iUnion₂.mp hq
+    cases it <;>
+      simp only [XItem.covered, Set.mem_empty_iff_false] at hqc
+    rename_i τ X t
+    obtain ⟨z, rfl⟩ := hpre τ X t hit
+    have hp : (⟨τ, X⟩ : Sigma α) ∈ xDed Γ := List.mem_map.mpr ⟨_, hit, rfl⟩
+    have hval : (fun _ : ι => (Term.var (y ⟨τ, X⟩) : Term S α τ)) = fun _ => Term.var z :=
+      eq_of_ded_mem hwf (hy ⟨τ, X⟩ hp) hit
+    have hyz : y (⟨τ, X⟩ : Sigma α) = z := by
+      have := congrFun hval (Classical.arbitrary ι)
+      simpa using this
+    refine ⟨⟨τ, X⟩, hp, ?_⟩
+    dsimp only
+    rw [hyz]
+    rw [Val.vars] at hqc
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hqc
+    have hi2 : q ∈ ((Term.var z : Term S α τ).varFinset : Finset (Sigma α)) := hi
+    simp only [Term.varFinset_var, Finset.mem_singleton] at hi2
+    exact hi2.symm
+  have hfinD : (xDed Γ).Finite :=
+    (xVars_finite Γ).subset fun p hp =>
+      mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ hp))
+  have hfinC : (xCovered Γ).Finite :=
+    (xVars_finite Γ).subset fun p hp => by
+      obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+      refine mem_xVars_of_mem_xValVars (Set.mem_biUnion hit ?_)
+      cases it <;> simp_all [XItem.covered, XItem.valVars]
+  refine le_antisymm ?_ ?_
+  · exact Set.ncard_le_ncard_of_injOn _ hmem hinj hfinC
+  · exact le_trans (Set.ncard_le_ncard hsurj (hfinD.image _)) (Set.ncard_image_le hfinD)
+
+end NoUnifCount
+
 end Procedure
