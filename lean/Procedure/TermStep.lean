@@ -4749,6 +4749,24 @@ theorem xDed_of_discardStar {Λ Θ : XSystem S α ι} (hdis : XDiscardStar Λ Θ
   | refl => rfl
   | @tail Δ Θ _ hstep ih => rw [xDed_of_discardStep hstep, ih]
 
+/-- **And it leaves them in order**, which is the reading the endgame's list equality is about
+(finding 112), where `xDed` as a set is not enough: the item the rule takes away is a rule of `Φ`
+and the item it puts there is an equation, and neither is a constraint, so the list is untouched —
+positions and all. -/
+theorem xDedList_of_discardStep {Λ Θ : XSystem S α ι} (hstep : XDiscardStep Λ Θ) :
+    xDedList Θ = xDedList Λ := by
+  cases hstep with
+  | @mk Λ₁ Λ₂ τ' M' N' v _ _ _ =>
+    rw [xDedList_append, xDedList_append, xDedList_cons_of_none (by simp [XItem.dedVar]),
+      xDedList_cons_of_none (by simp [XItem.dedVar])]
+
+/-- **Nor does a whole phase of them.** -/
+theorem xDedList_of_discardStar {Λ Θ : XSystem S α ι} (hdis : XDiscardStar Λ Θ) :
+    xDedList Θ = xDedList Λ := by
+  induction hdis with
+  | refl => rfl
+  | @tail Δ Θ _ hstep ih => rw [xDedList_of_discardStep hstep, ih]
+
 end DiscardLevels
 
 

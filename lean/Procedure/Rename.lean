@@ -566,6 +566,118 @@ theorem xFrameList_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
   exact Or.inl rfl
 
+section Kept
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A constraint of `K`** — or anything that is no constraint at all. -/
+def XItem.dedIn (K : List (Sigma α)) : XItem S α ι → Bool
+  | .ded (τ := τ) X _ => decide ((⟨τ, X⟩ : Sigma α) ∈ K)
+  | _ => true
+
+@[simp] theorem XItem.dedIn_substSo (K : List (Sigma α)) (μ : Subst S α α)
+    (it : XItem S α ι) : XItem.dedIn K (XItem.substSo μ it) = XItem.dedIn K it := by
+  cases it <;> rfl
+
+/-- **What `≥` compares, with the constraints outside `K` dropped.** Splitting `xDropSlack` into
+`xFrameList` and `xDedList` is *not* enough to compare two systems under `≥`: that order asks the
+**one** list to agree, and two systems can agree on the rules of `Φ` in order and on the constraints
+in order while interleaving the two differently. So the endgame's list equality is read here, on one
+list; the two parts then serve as the **length** count (`length_xKeptList`) that turns the run's
+sublist into an equality. -/
+def xKeptList (K : List (Sigma α)) (Γ : XSystem S α ι) : XSystem S α ι :=
+  Γ.filter fun it => !XItem.isSlack it && XItem.dedIn K it
+
+@[simp] theorem xKeptList_append (K : List (Sigma α)) (A B : XSystem S α ι) :
+    xKeptList K (A ++ B) = xKeptList K A ++ xKeptList K B := List.filter_append ..
+
+theorem xKeptList_cons_slack {it : XItem S α ι} (K : List (Sigma α))
+    (h : XItem.isSlack it = true) (Γ : XSystem S α ι) :
+    xKeptList K (it :: Γ) = xKeptList K Γ := by
+  rw [xKeptList, List.filter_cons, xKeptList]
+  simp [h]
+
+theorem xKeptList_cons_ded_of_mem {τ : S.Srt} {X : α τ} {t : Val S α ι τ} {K : List (Sigma α)}
+    (h : (⟨τ, X⟩ : Sigma α) ∈ K) (Γ : XSystem S α ι) :
+    xKeptList K (XItem.ded X t :: Γ) = XItem.ded X t :: xKeptList K Γ := by
+  rw [xKeptList, List.filter_cons, xKeptList]
+  simp [XItem.isSlack, XItem.dedIn, h]
+
+theorem xKeptList_cons_ded_of_not_mem {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    {K : List (Sigma α)} (h : (⟨τ, X⟩ : Sigma α) ∉ K) (Γ : XSystem S α ι) :
+    xKeptList K (XItem.ded X t :: Γ) = xKeptList K Γ := by
+  rw [xKeptList, List.filter_cons, xKeptList]
+  simp [XItem.isSlack, XItem.dedIn, h]
+
+theorem xKeptList_xSubstSo (K : List (Sigma α)) (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xKeptList K (xSubstSo ρ Γ) = xSubstSo ρ (xKeptList K Γ) := by
+  rw [xKeptList, xKeptList, xSubstSo, xSubstSo, List.filter_map]
+  congr 1
+  refine List.filter_congr fun it _ => ?_
+  rw [Function.comp_apply, XItem.isSlack_substSo, XItem.dedIn_substSo]
+
+/-- **A block of records and conditions contributes nothing to it.** -/
+theorem xKeptList_eq_nil {A : XSystem S α ι} {K : List (Sigma α)}
+    (h : ∀ it ∈ A, XItem.isSlack it = true ∨ XItem.dedIn K it = false) :
+    xKeptList K A = [] := by
+  rw [xKeptList, List.filter_eq_nil_iff]
+  intro it hit
+  rcases h it hit with hc | hc
+  · simp [hc]
+  · simp [hc]
+
+theorem xKeptList_xRecordsFo (K : List (Sigma α)) (xs : List (Sigma α)) (μ : Subst S α α) :
+    xKeptList K (xRecordsFo (ι := ι) xs μ) = [] := by
+  refine xKeptList_eq_nil fun it hit => ?_
+  obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+  exact Or.inl rfl
+
+/-- **With every constraint tracked it is all of `xDropSlack`**, which is the shape `≥` reads. -/
+theorem xKeptList_eq_xDropSlack {K : List (Sigma α)} {Γ : XSystem S α ι}
+    (h : ∀ p ∈ xDedList Γ, p ∈ K) : xKeptList K Γ = xDropSlack Γ := by
+  induction Γ with
+  | nil => rfl
+  | cons it rest ih =>
+    cases it with
+    | ded X t =>
+      rw [xKeptList_cons_ded_of_mem (h _ (by rw [xDedList_cons_ded]; exact List.mem_cons_self ..)),
+        xDropSlack_cons_not_slack rfl,
+        ih fun p hp => h p (by rw [xDedList_cons_ded]; exact List.mem_cons_of_mem _ hp)]
+    | _ =>
+      first
+        | rw [xKeptList_cons_slack _ rfl, xDropSlack_cons_slack rfl,
+            ih fun p hp => h p (by rwa [xDedList_cons_of_none rfl])]
+        | rw [xKeptList, List.filter_cons, xDropSlack_cons_not_slack rfl, ← xKeptList,
+            ih fun p hp => h p (by rwa [xDedList_cons_of_none rfl])]
+          simp [XItem.isSlack, XItem.dedIn]
+
+/-- **Its length is what the two parts count**: every item it keeps is a rule `≥` compares or a
+constraint of `K`. This is what makes the endgame's two list equalities add up to the one `≥`
+asks for. -/
+theorem length_xKeptList (K : List (Sigma α)) (Γ : XSystem S α ι) :
+    (xKeptList K Γ).length
+      = (xFrameList Γ).length + ((xDedList Γ).filter (· ∈ K)).length := by
+  induction Γ with
+  | nil => rfl
+  | cons it rest ih =>
+    cases it with
+    | ded X t =>
+      rw [xFrameList_cons_ded, xDedList_cons_ded]
+      by_cases hc : (⟨_, X⟩ : Sigma α) ∈ K
+      · rw [xKeptList_cons_ded_of_mem hc, List.filter_cons_of_pos (by simpa using hc),
+          List.length_cons, List.length_cons, ih]
+        omega
+      · rw [xKeptList_cons_ded_of_not_mem hc, List.filter_cons_of_neg (by simpa using hc), ih]
+    | _ =>
+      first
+        | rw [xKeptList_cons_slack _ rfl, xFrameList_cons_slack rfl, xDedList_cons_of_none rfl, ih]
+        | · rw [xDedList_cons_of_none rfl, xFrameList, List.filter_cons_of_pos (by rfl),
+                ← xFrameList, xKeptList, List.filter_cons_of_pos (by rfl), ← xKeptList,
+                List.length_cons, List.length_cons, ih]
+            omega
+
+end Kept
+
 
 variable [DecidableEq (Sigma α)]
 

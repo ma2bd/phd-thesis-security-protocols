@@ -2365,19 +2365,27 @@ theorem exists_ded_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι}
   obtain rfl : s = t := eq_of_ded_mem hwfΔ hmem hit
   exact ⟨p.2, hs, hp.2, (hg p hp.1 hp.2).1⟩
 
-/-- **And so the constraints of the target are the constraints of the source, in order** — the
-endgame's list equality at the constraints, which is finding 112 closed. Three of its four parts say
-where the constraints the run keeps can be: they keep their positions
-(`dedList_sublist_of_noUnifStar`), they come last in their arity zone
-(`xDedAfter_of_noUnifStar`), and the exclusions that feed both invariants' hypothesis are
-`dedTrack`. The counting says the target has no others: every constraint of the target is the
-record's image of one of `𝒞₀` (`exists_ded_of_noUnifOk`), and on `𝒞₀` the record is the identity, so
-the sublist has the length of the list it sits in and is that list. The arity hypothesis is what the
-endgame's dichotomy supplies — in its other branch `sar` strictly drops and `lem:term_princ` is
-closed by the measure, with no comparison with `Σρ` to make. -/
+/-- **And so the constraints of the target are `𝒞₀`'s, in order** — the endgame's list equality at
+the constraints, which is finding 112 closed. `K` is `𝒞₀` read as a list: a sublist of the start's
+constraints holding exactly those outside `𝒞₁`, which at a pre-resolved start is the whole list and
+in the endgame is the start's own constraints, the `Context` step's block being `𝒞₁`.
+
+Three of the four parts say where the constraints of `K` can be: they keep their positions
+(`dedList_sublist_of_noUnifStar`), they come last in their arity zone (`xDedAfter_of_noUnifStar`),
+and the exclusions that feed both invariants' hypothesis are `dedTrack`. The counting says the
+target has no others: every constraint of the target is the record's image of one of `𝒞₀`
+(`exists_ded_of_noUnifOk`), and on `𝒞₀` the record is the identity, so `K` is a sublist of the
+target's constraints whose members are all of them — and a sublist with the length of the list it
+sits in **is** that list.
+
+The two hypotheses the endgame supplies are `hafter`, that the step's own constraints come last in
+their zone, and `hlev`, the arities; in the dichotomy's other branch `sar` strictly drops and
+`lem:term_princ` is closed by the measure, with no comparison with `Σρ` to make. -/
 theorem xDedList_eq_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    {K : List (Sigma α)}
     (hwf : XSysWF Γ) (hwfΔ : XSysWF Δ) (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
-    (hdedV : ∀ p ∈ xDed Γ, p ∉ V)
+    (hK : K.Sublist (xDedList Γ)) (hKV : ∀ p ∈ K, p ∉ V)
+    (hKall : ∀ p ∈ xDedList Γ, p ∉ V → p ∈ K) (hafter : XDedAfter K Γ)
     (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
       (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
     (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
@@ -2386,32 +2394,31 @@ theorem xDedList_eq_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι
       XItem.ded Y' t ∈ Δ → Y = Y')
     (hcov : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ ∧
       (⟨τ, X⟩ : Sigma α) ∉ V ∧ q ∈ Val.vars t)
-    (hlev : ∀ p ∈ xDedList Γ, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+    (hlev : ∀ p ∈ K, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
       dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p) :
-    (∀ p ∈ xDedList Γ, ρ p.1 p.2 = Term.var p.2) ∧ xDedList Δ = xDedList Γ := by
+    (∀ p ∈ K, p ∉ xSolvedSo Δ ∧ ρ p.1 p.2 = Term.var p.2) ∧ xDedList Δ = K := by
   have hnd := nodup_xDedList hwf
-  have hndΔ := nodup_xDedList hwfΔ
-  obtain ⟨hfix, -⟩ := h.dedTrack (xDedList Γ) (List.Sublist.refl _)
-    (fun p hp => hdedV p (mem_xDedList.mp hp))
-    (fun p hp => hwf.not_mem_xSolvedSo_of_mem_xDed (mem_xDedList.mp hp))
-    (fun _ _ q hq hqK _ => absurd hq hqK) hnd hlev
-  refine ⟨fun p hp => (hfix p hp).2, ?_⟩
-  -- the constraints the run keeps stay where they were
-  have hsub : (xDedList Γ).Sublist (xDedList Δ) :=
-    dedList_sublist_of_noUnifStar hrun (List.Sublist.refl _) fun p hp => (hfix p hp).1
+  obtain ⟨hfix, -⟩ := h.dedTrack K hK hKV
+    (fun p hp => hwf.not_mem_xSolvedSo_of_mem_xDed (mem_xDedList.mp (hK.subset hp)))
+    hafter hnd hlev
+  refine ⟨hfix, ?_⟩
+  -- the constraints of `𝒞₀` stay where they were
+  have hsub : K.Sublist (xDedList Δ) :=
+    dedList_sublist_of_noUnifStar hrun hK fun p hp => (hfix p hp).1
   -- and the target has no others: each of its constraints is an image, and the record fixes them
-  have hsubset : xDedList Δ ⊆ xDedList Γ := by
+  have hsubset : xDedList Δ ⊆ K := by
     intro q hq
     obtain ⟨t, hit⟩ := exists_ded_of_mem_xDed (mem_xDedList.mp hq)
     obtain ⟨X, hX, hXV, hXe⟩ := exists_ded_of_noUnifOk hwf hwfΔ h hpre hpreΔ hnodupΔ hcov hit
-    have hXd : (⟨q.1, X⟩ : Sigma α) ∈ xDedList Γ := mem_xDedList.mpr (mem_xDed_of_mem hX)
+    have hXd : (⟨q.1, X⟩ : Sigma α) ∈ K :=
+      hKall _ (mem_xDedList.mpr (mem_xDed_of_mem hX)) hXV
     obtain rfl : X = q.2 := by
       have hvar : ρ q.1 X = Term.var X := (hfix _ hXd).2
       rw [hXe, Term.var.injEq] at hvar
       exact hvar.symm
     exact hXd
   exact (hsub.eq_of_length (le_antisymm hsub.length_le
-    (hndΔ.length_le_of_subset hsubset))).symm
+    ((nodup_xDedList hwfΔ).length_le_of_subset hsubset))).symm
 
 /-- **Every fact of the system a run leaves is the record's image of a fact of the system it
 started from**, its value unchanged. This is the fourth premise of the endgame's comparison with
@@ -2742,6 +2749,109 @@ theorem xFrameList_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
   induction h with
   | refl => rw [xSubstSo_id]
   | tail h hstep ih => rw [xFrameList_of_noUnifStep hstep, ih, xSubstSo_xSubstSo]
+
+/-- **And the two parts read as one list**: a step that resolves no tracked constraint leaves what
+`≥` compares where it was, up to its own record and up to the constraints it creates. `Imitate` is
+the one rule that makes this a *sublist* rather than an equality — its block sits at the resolved
+constraint's place — and the count closes that gap once the run is over
+(`xDropSlack_eq_of_noUnifOk`). -/
+theorem keptList_sublist_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hstep : XNoUnifStep Γ ρ Δ) {K : List (Sigma α)} (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) :
+    (xSubstSo ρ (xKeptList K Γ)).Sublist (xKeptList K Δ) := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hnm : (⟨τ, X₂⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (by
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁), by
+          simp only [List.mem_append, List.mem_cons]
+          tauto, rfl⟩)
+    have hre : ∀ C : XSystem S α ι, Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ C)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ C := fun C => by simp
+    simp only [hre, xKeptList_xSubstSo, xKeptList_append,
+      xKeptList_cons_ded_of_not_mem hnm,
+      xKeptList_cons_slack K
+        (rfl : XItem.isSlack (XItem.solSo X₂ (Term.var X₁)) = true)]
+    exact List.Sublist.refl _
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    have hnm : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (by
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)), by
+          simp only [List.mem_append, List.mem_cons]
+          tauto, rfl⟩)
+    simp only [xKeptList_xSubstSo, xKeptList_append, xKeptList_cons_ded_of_not_mem hnm,
+      xKeptList_cons_slack K
+        (rfl : XItem.isSlack (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = true),
+      List.append_assoc]
+    exact List.Sublist.map _
+      ((List.sublist_append_right _ _).append_left (xKeptList K Γ₁))
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
+    have hnm : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (xSolvedSo_mono (List.subset_append_left _ _) (by
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr ⟨XItem.solSo X M, by
+          simp only [List.mem_append, List.mem_cons]
+          tauto, rfl⟩))
+    simp only [xKeptList_append, xKeptList_xRecordsFo, List.append_nil, xKeptList_xSubstSo,
+      xKeptList_cons_ded_of_not_mem hnm,
+      xKeptList_cons_slack K (rfl : XItem.isSlack (XItem.solSo X M) = true)]
+    exact List.Sublist.refl _
+
+/-- **And so does a whole run.** The condition is read at the run's end, as everywhere in finding
+112: records only accumulate. -/
+theorem keptList_sublist_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) {K : List (Sigma α)} (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) :
+    (xSubstSo ρ (xKeptList K Γ)).Sublist (xKeptList K Δ) := by
+  induction h with
+  | refl => rw [xSubstSo_id]
+  | @tail Δ Θ ρ ρ' hrun hstep ih =>
+    rw [← xSubstSo_xSubstSo]
+    exact (List.Sublist.map _ (ih fun p hp hc =>
+      hres p hp (xSolvedSo_of_noUnifStep hstep hc))).trans
+      (keptList_sublist_of_noUnifStep hstep hres)
+
+/-- **What `≥` compares, in order** — finding 112's conclusion in the one shape the subsumption
+order reads. `xDropSlack` is a single list, interleaving the rules of `Φ` with the constraints, so
+the two part-equalities do not compose into it directly: what does is the run's **sublist**
+(`keptList_sublist_of_noUnifStar`) together with a **count**, and the count is exactly what the two
+parts give — the frame list is the start's, substituted (`xFrameList_of_noUnifStar`), and the
+constraints are `K` (`xDedList_eq_of_noUnifOk`), so by `length_xKeptList` the sublist has the length
+of the list it sits in and is that list.
+
+What comes out is the endgame's `Σ₂ = Σρ` away from the slack: every item of `Σ₂` that `≥` reads is
+the record's image of one of `Σ`'s, in the same place — with the constraints of `𝒞₁` dropped, which
+is what `xKeptList` says and what the `Context` step's own block is. -/
+theorem xDropSlack_eq_of_noUnifOk [Nonempty ι] [Finite ι] {V V' : Set (Sigma α)}
+    {Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
+    (hwf : XSysWF Γ) (hwfΔ : XSysWF Δ) (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    (hK : K.Sublist (xDedList Γ)) (hKV : ∀ p ∈ K, p ∉ V)
+    (hKall : ∀ p ∈ xDedList Γ, p ∉ V → p ∈ K) (hafter : XDedAfter K Γ)
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
+    (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      ∃ y : α τ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hcov : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ V ∧ q ∈ Val.vars t)
+    (hlev : ∀ p ∈ K, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+      dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p) :
+    xDropSlack Δ = xSubstSo ρ (xKeptList K Γ) := by
+  obtain ⟨hfix, hded⟩ := xDedList_eq_of_noUnifOk hwf hwfΔ hrun h hK hKV hKall hafter hpre
+    hpreΔ hnodupΔ hcov hlev
+  have hsub := keptList_sublist_of_noUnifStar hrun fun p hp => (hfix p hp).1
+  -- the count: the frame list is the start's and the constraints are `K`
+  have hfiltΓ : (xDedList Γ).filter (· ∈ K) = K :=
+    filter_mem_eq_of_sublist hK (nodup_xDedList hwf)
+  have hfiltΔ : (xDedList Δ).filter (· ∈ K) = K := by
+    rw [hded]
+    exact filter_mem_eq_of_sublist (List.Sublist.refl K) (hK.nodup (nodup_xDedList hwf))
+  have hlen : (xSubstSo ρ (xKeptList K Γ)).length = (xKeptList K Δ).length := by
+    rw [xSubstSo, List.length_map, length_xKeptList, length_xKeptList, hfiltΓ, hfiltΔ,
+      xFrameList_of_noUnifStar hrun, xSubstSo, List.length_map]
+  rw [← xKeptList_eq_xDropSlack (K := K) fun p hp => by rw [← hded]; exact hp]
+  exact (hsub.eq_of_length hlen).symm
 
 end FrameRun
 

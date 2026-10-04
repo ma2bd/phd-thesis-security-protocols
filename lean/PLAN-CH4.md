@@ -5395,6 +5395,40 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    with both duplicate-free, the lengths agree and `List.Sublist.eq_of_length` turns the sublist
    into the equality. So the constraints come out **in order**, which is what `≥` compares.
 
+113. **The four parts do not compose into what `≥` compares — and that is the price of the one-list
+   encoding.** `xDropSlack` is a **single** list: it keeps the parameters, the rules of `Φ`, the
+   constraints and the `eq`/`neq` items **interleaved**, in the system's own order. Finding 112's
+   decomposition proves two equalities — `xFrameList Δ = xSubstSo ρ (xFrameList Γ)` and
+   `xDedList Δ = K` — and those two do **not** give `xDropSlack Δ = xSubstSo ρ (…)`: two systems
+   can agree on their rules in order and on their constraints in order while interleaving the two
+   differently. The gap is real, not a formalisation artefact of the proof: `≥` compares positions,
+   and nothing in the two part-equalities pins a constraint's position *relative to a rule*.
+
+   In the thesis this obligation does not exist, because there a system **is** its five components
+   written side by side — `Σ₂' = Φ₂'; Ψρ; 𝒞ρ; 𝒩ρ; σρ` — so "`Φ₂' = Φρ` and `𝒞₂ = 𝒞₀ρ`" is the whole
+   equality. This development puts the five components in one list, which is what gives the arities
+   (`dedLevel` counts the `pub` items before an item) and the stratification order for free; the
+   price is exactly this reassembly step.
+
+   **What pays it** is `xKeptList K Γ` (`Procedure/Rename.lean`): `xDropSlack` with the constraints
+   outside `K` dropped — one list, so no reassembly — plus two facts about it.
+
+   * **The run leaves it where it was, up to a sublist** (`keptList_sublist_of_noUnifStep`,
+     `keptList_sublist_of_noUnifStar`): each rule inserts and deletes constraints and records at
+     **one** position, so `xSubstSo ρ (xKeptList K Γ) <+ xKeptList K Δ` under the same hypothesis as
+     the other two invariants, that the run records none of `K`. `Imitate` is the one rule that
+     makes this a strict sublist, its block sitting at the resolved constraint's place.
+   * **Its length is what the two parts count** (`length_xKeptList`): every item it keeps is a rule
+     `≥` compares or a constraint of `K`, so
+     `|xKeptList K Γ| = |xFrameList Γ| + |(xDedList Γ).filter (· ∈ K)|`, and the filter is `K`
+     itself (`filter_mem_eq_of_sublist`, from duplicate-freeness).
+
+   The two then close each other: the sublist has the length of the list it sits in, so it **is**
+   that list (`xDropSlack_eq_of_noUnifOk`), and at the target every constraint is tracked, so
+   `xKeptList K Δ` is all of `xDropSlack Δ` (`xKeptList_eq_xDropSlack`). The moral for the rest of
+   the endgame: a list equality this encoding needs is proved as *one* sublist plus *two* counts,
+   never as a conjunction of part-equalities.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

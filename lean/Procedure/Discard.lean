@@ -85,6 +85,21 @@ theorem mem_of_pair_sublist_append_cons {γ : Type*} {L₁ L₂ : List γ} {p e 
       rw [← hr.1]
       exact List.mem_cons_self ..
 
+/-- **Filtering a duplicate-free list by the members of a sublist gives that sublist back.** This
+is where the endgame's two list equalities meet: the count that turns the run's sublist into an
+equality reads `K` itself rather than a filter of it. -/
+theorem filter_mem_eq_of_sublist {γ : Type*} [DecidableEq γ] {K L : List γ}
+    (h : K.Sublist L) (hnd : L.Nodup) : L.filter (· ∈ K) = K := by
+  have hself : K.filter (· ∈ K) = K :=
+    List.filter_eq_self.mpr fun a ha => by simpa using ha
+  have hsub : K.Sublist (L.filter (· ∈ K)) := by
+    have := h.filter (· ∈ K)
+    rwa [hself] at this
+  have hsubset : L.filter (· ∈ K) ⊆ K := fun a ha => by
+    simpa using (List.mem_filter.mp ha).2
+  exact (hsub.eq_of_length (le_antisymm hsub.length_le
+    ((hnd.filter _).length_le_of_subset hsubset))).symm
+
 theorem pair_sublist_of_mem {γ : Type*} {L₁ L₂ B : List γ} {p b : γ}
     (hp : p ∈ L₁) (hb : b ∈ B) : [p, b].Sublist (L₁ ++ B ++ L₂) := by
   have h1 : [p].Sublist L₁ := List.singleton_sublist.mpr hp
