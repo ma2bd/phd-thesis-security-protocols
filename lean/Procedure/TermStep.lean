@@ -28,6 +28,7 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+
 /-! ## The terms of a substituted system -/
 
 section Subst
@@ -198,6 +199,50 @@ does not move them either. -/
 @[simp] theorem xNresSet_xSubstSo [DecidableEq (Sigma α)] (θ : Subst S α α)
     (Γ : XSystem S α ι) : xNresSet (xSubstSo θ Γ) = xNresSet Γ := by
   rw [xNresSet, xNresSet, flatMap_measVals_xSubstSo]
+
+/-- **The values `Relate` leaves are the values it was given**: its constraint asks for the value
+of a rule the frame already has, its normality condition carries that same value, and its equation
+carries none. -/
+theorem measVals_subset_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) :
+    ∀ q ∈ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+      XItem.norm t₀]).flatMap XItem.measVals, q ∈ Γ.flatMap XItem.measVals := by
+  have ht₀ : (⟨τ, t₀⟩ : XVal S α ι) ∈ Γ.flatMap XItem.measVals :=
+    List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, List.mem_singleton_self _⟩
+  intro q hq
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+  simp only [List.mem_append, List.mem_cons] at hit
+  rcases hit with hc | rfl | rfl | rfl | hc
+  · exact List.mem_flatMap.mpr ⟨it, hc, hqit⟩
+  · obtain rfl : q = ⟨τ, t₀⟩ := List.mem_singleton.mp hqit
+    exact ht₀
+  · exact absurd hqit (by simp [XItem.measVals])
+  · exact absurd hqit (by simp [XItem.measVals])
+  · exact absurd hc (by simp)
+
+/-- **So the narrowable terms it leaves are the narrowable terms it was given** — the inclusion the
+third and fourth components take as a hypothesis. -/
+theorem xNarrSet_subset_relate [DecidableEq (Sigma α)] {R : Rules S α}
+    {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (i : ι) :
+    xNarrSet R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+      XItem.norm t₀]) i ⊆ xNarrSet R Γ i := by
+  intro q hq
+  refine ⟨xSt_mono_of_mem
+    (fun r hr => mem_xSt_of_mem_flatMap (measVals_subset_relate hrule r hr) i) hq.1,
+    fun hc => hq.2.1 ?_, hq.2.2⟩
+  exact xStNorm_mono_of_mem (fun r hr => List.mem_append_left _ hr) hc
+
+/-- **The shape `Relate` leaves, read as a rule-free block step.** -/
+theorem relate_eq_block {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} :
+    xSubstFo (Term.idSubst : Subst S α α)
+        (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+          XItem.norm t₀] ++ ([] : XSystem S α ι))
+        ++ xRecordsFo ([] : List (Sigma α)) Term.idSubst
+      = Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+          XItem.norm t₀] := by
+  simp [xSubstFo, xRecordsFo, List.map_id'' XItem.substFo_id]
 
 end Subst
 
@@ -994,21 +1039,7 @@ theorem xTermPre_relate [Kinds S] {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α
     XTermPre R i Γ
       (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
         XItem.norm t₀]) := by
-  have ht₀ : (⟨τ, t₀⟩ : XVal S α ι) ∈ Γ.flatMap XItem.measVals :=
-    List.mem_flatMap.mpr ⟨XItem.know M₀ t₀, hrule, List.mem_singleton_self _⟩
-  have hflat : ∀ q ∈ (Γ ++ [XItem.ded X₀ t₀,
-      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]).flatMap
-        XItem.measVals, q ∈ Γ.flatMap XItem.measVals := by
-    intro q hq
-    obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
-    simp only [List.mem_append, List.mem_cons] at hit
-    rcases hit with hc | rfl | rfl | rfl | hc
-    · exact List.mem_flatMap.mpr ⟨it, hc, hqit⟩
-    · obtain rfl : q = ⟨τ, t₀⟩ := List.mem_singleton.mp hqit
-      exact ht₀
-    · exact absurd hqit (by simp [XItem.measVals])
-    · exact absurd hqit (by simp [XItem.measVals])
-    · exact absurd hc (by simp)
+  have hflat := measVals_subset_relate (X₀ := X₀) hrule
   refine xTermPre_of_subset
     (xSt_mono_of_mem fun q hq => mem_xSt_of_mem_flatMap (hflat q hq) i) ?_
     (xNresSet_mono_of_mem fun q hq => vars_subset_xNresSet_of_mem_flatMap (hflat q hq)) ?_
@@ -3859,6 +3890,92 @@ theorem xLevelSum_le_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Te
     (xNarrSet_subset_of_context₂ d Ys rcp ctx' hsupp) heq
 
 end BlockLevel
+
+/-! ## `Relate`'s third and fourth components
+
+`Relate` appends a constraint, an equation and a normality condition, and applies no unifier — so
+it is a rule-free block step at `μ = id`, and the two bounds the `Context` rules get from the block
+lemmas it gets from the same ones. The thesis reads these two off "clairement"
+(procedure.tex:6982–6996), with `Σ₁` written *without* the normality condition the rule adds
+(finding 115): with it, the rule `M₀ ▷ t₀` may **enter** `Φ^𝒩`, and then `Nmatch` and the secrets
+can grow. What rules that out is the hypothesis both bounds already carry — that the first component
+has not moved — because a value that enters `Φ^𝒩` here does so by entering `st(𝒩)`, and it leaves
+`Narr` as it does.
+-/
+
+section RelateNmatch
+
+variable [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+/-- **The fourth component at `Relate`**, once the first has not moved. -/
+theorem xNmatch_le_relate (i : ι) (hR : R.Finite) {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀)
+    (heq : xNarr R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+      XItem.norm t₀]) i = xNarr R Γ i) :
+    xNmatch R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+      XItem.norm t₀]) i ≤ xNmatch R Γ i := by
+  have hnil : Γ ++ ([] : XSystem S α ι) = Γ := List.append_nil Γ
+  have hsub : xNarrSet R (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst (Term.idSubst : Subst S α α)⟩ : STerm S α)) ''
+        xNarrSet R Γ i := fun q hq => ⟨q, xNarrSet_subset_relate hrule i hq, by simp⟩
+  have h := xNmatch_le_of_block (R := R) (μ := Term.idSubst) (xs := ([] : List (Sigma α)))
+    (Γ₁ := Γ) (Γ₂ := []) (B := [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) i hR
+    (fun υ N u => by simp)
+    (by rw [relate_eq_block, hnil]; exact hsub)
+    (by rw [relate_eq_block, hnil]; exact heq)
+  rwa [relate_eq_block, hnil] at h
+
+end RelateNmatch
+
+section RelateLevel
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+/-- **And the third**, by the same reading. -/
+theorem xLevelSum_le_relate (i : ι) (hR : R.Finite) {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀)
+    (hwf : XSysWF Γ)
+    (hwf' : XSysWF (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
+    (hstrat : XStrat Γ) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
+    (heq : xNarr R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+      XItem.norm t₀]) i = xNarr R Γ i) :
+    xLevelSum R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀,
+      XItem.norm t₀]) ≤ xLevelSum R Γ := by
+  have hnil : Γ ++ ([] : XSystem S α ι) = Γ := List.append_nil Γ
+  have hsub : xNarrSet R (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst (Term.idSubst : Subst S α α)⟩ : STerm S α)) ''
+        xNarrSet R Γ i := fun q hq => ⟨q, xNarrSet_subset_relate hrule i hq, by simp⟩
+  have hpar : ∀ jt ∈ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀],
+      XItem.par jt = none := by
+    intro jt hjt
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+    rcases hjt with rfl | rfl | rfl <;> rfl
+  have hfr : ∀ jt ∈ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀],
+      ∀ p : Sigma α, XItem.dedVar jt = some p → p ∉ xDed Γ := by
+    intro jt hjt p hp
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+    rcases hjt with rfl | rfl | rfl
+    · obtain rfl : p = (⟨τ, X₀⟩ : Sigma α) := by simpa [XItem.dedVar] using hp.symm
+      exact fun hc => hX₀ (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ hc)))
+    · exact absurd hp (by simp [XItem.dedVar])
+    · exact absurd hp (by simp [XItem.dedVar])
+  have h := xLevelSum_le_of_block (R := R) (μ := Term.idSubst) (xs := ([] : List (Sigma α)))
+    (Γ₁ := Γ) (Γ₂ := []) (B := [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) i hR
+    (by rw [hnil]; exact hwf) (by rw [relate_eq_block]; exact hwf')
+    (by rw [hnil]; exact hstrat) hpar (by rw [hnil]; exact hfr) (fun υ N u => by simp)
+    (by rw [relate_eq_block, hnil]; exact hsub)
+    (by rw [relate_eq_block, hnil]; exact heq)
+  rwa [relate_eq_block, hnil] at h
+
+end RelateLevel
 
 
 

@@ -5489,6 +5489,38 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    equality of **sets** and `≥` compares sets up to renaming. Comparing lists forces the question,
    and the answer turns out to be the sharpest one.
 
+115. **`lem:term_princ`'s `Relate` case drops the normality condition the rule adds, and two of its
+   five claims are false with it.** The rule (Table 4.2, and the display at procedure.tex:3615) is
+   `Φ; Ψ; 𝒞; 𝒩; σ ⟹ Φ; Ψ ∪ {X ▷ M}; 𝒞 ∪ {X ▷? t}; 𝒩 ∪ {t}; σ` — but the proof's own display
+   (procedure.tex:6982–6985) writes `Σ₁` with `𝒩`, not `𝒩 ∪ {t}`, and then lists
+   `Nmatch(Σ₁) = Nmatch(Σ)` among the things that hold "clairement".
+
+   With the normality condition the claim fails. `Φ^𝒩 = {M ▷ t ∈ Φ | t ∈ st(𝒩) ∪ 𝒥[∅]↓}`
+   (procedure.tex:3285) and the rule the step reads is only asked to be in `Φ`; so if
+   `t ∉ st(𝒩) ∪ 𝒥[∅]↓`, the step **puts** `M ▷ t` into `Φ^𝒩`, and then `Nmatch` gains every pair
+   `(t, l')` the new rule's value does not match, while `Secr` gains the strict subterms of `t` that
+   satisfy (i)–(iii) — so `ℓ` can rise too. Neither is an artefact of the encoding: both components
+   are read over `Φ^𝒩`, and nothing in the rule's premises keeps the rule out of it. The same
+   phenomenon is the one the thesis *does* handle elsewhere, for `Context-1`, by putting `st(𝒳cst)`
+   in the first alternative of `Secr` (procedure.tex:6112–6122).
+
+   **What rescues the case is the first component**, and the proof never says so.
+   `Narr(Σ) = st¹(Φ, 𝒞) − st(𝒩) − 𝒥[∅]↓` and `t ∈ st¹(Φ, 𝒞)`, the rule carrying it; so in exactly
+   the case where `Φ^𝒩` grows — `t ∉ st(𝒩) ∪ 𝒥[∅]↓` — we have `t ∈ Narr(Σ)` and `t ∉ Narr(Σ₁)`, so
+   **`narr` strictly drops** and `Σ >_t Σ'` at the first component. The two claims are only ever
+   read in the other branch, so the proof is sound; what is missing is the sentence saying which
+   branch one is in.
+
+   In the development this costs nothing, because the bounds are *already* conditional: `Relate`
+   appends a constraint, an equation and a normality condition and applies no unifier, so it **is**
+   a rule-free block step at `μ = id` (`relate_eq_block`), and its third and fourth components are
+   the block lemmas applied there (`xLevelSum_le_relate`, `xNmatch_le_relate`), whose hypothesis
+   `narr(Σ₁) = narr(Σ)` is exactly the branch. The argument itself lives in
+   `xNormBased_of_substFo_of_xNarr_eq`: a value that enters `Φ^𝒩` enters `st(𝒩)`, and leaves `Narr`
+   as it does. So `Relate` needed no machinery of its own — only the observation that it is a block
+   step, and the two shape lemmas (`measVals_subset_relate`, `xNarrSet_subset_relate`) that feed the
+   block lemmas their inclusion.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
