@@ -918,8 +918,19 @@ can be stated in the thesis' own terms:
   `xDropSlack_cons_slack` at the equation it becomes) — but identifying the item the step *removes*
   with the item the equality *inserts* needs the position, not just the item: two identical `know`
   items are not excluded by well-formedness, a `know` item binding nothing. So the `Context-1` case
-  will carry the position as part of what finding 108's clause (3) supplies, and that is the piece
-  to design next.
+  will carry the position as part of what finding 108's clause (3) supplies — a length condition
+  suffices: with `(xDropSlack Λ₁).length = (xDropSlack Γ₁).length` the two decompositions of
+  `xDropSlack Δ` agree by `List.append_inj`, and without it they need not (deleting one occurrence of
+  the same item at two positions of a list gives two different lists).
+
+  **And the second place `Context-1` differs is its fourth component**: the rule it adds puts a pair
+  into `Nmatch`, so `nmatch` is **not** bounded at the step — only after the `Discard` that takes the
+  rule away again, which is why the thesis reads it there and what finding 98 is about. So that case
+  cannot be assembled by composing a step bundle with the tail's, as `Relate` and `Context-2` are;
+  its `nmatch` bound has to be read across the step *and* its phase at once. Its other three
+  invariants are in place: the zone invariant for its block (`xDedAfter_context₁`), its kept-list
+  equation (`xKeptList_eq_dropSlack_context₁`), and the first, second, third and fifth components at
+  the step.
 
   And then `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting

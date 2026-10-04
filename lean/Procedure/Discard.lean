@@ -322,6 +322,16 @@ theorem xDedList_context₂ [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀} (d :
   rw [xDedList_append, xDedList_xRecordsFo, List.append_nil, xDedList_xSubstFo,
     xDedList_append, xDedList_append]
 
+/-- **The same for `Context-1`**, whose block holds one environment rule besides — no constraint,
+so the list of constraints reads the same. -/
+theorem xDedList_context₁ [Kinds S] {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {μ : Subst S α α} {xs : List (Sigma α)} :
+    xDedList (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      = xDedList Γ₁ ++ xDedList (d.block₁ (ι := ι) Ys rcp rcp' r) ++ xDedList Γ₂ := by
+  rw [xDedList_append, xDedList_xRecordsFo, List.append_nil, xDedList_xSubstFo,
+    xDedList_append, xDedList_append]
+
 /-- **And the block's own constraints get the arity of the position it is inserted at.** -/
 theorem dedLevel_context₂_fresh [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
@@ -341,6 +351,25 @@ theorem dedLevel_context₂_fresh [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀
       (xBound_subset_xIntro _ (xDed_subset_xBound _ (by rw [xDed_append]; exact Or.inl hc))))
   rw [dedLevel_substFo_records]
   exact dedLevel_append_block (par_eq_none_of_mem_block₂ d) hnot hmem
+
+/-- **And the same for `Context-1`'s block.** -/
+theorem dedLevel_context₁_fresh [Kinds S] {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    {q₀ : Sigma (Hole S α)} (hq₀ : q₀ ∈ d.ys) :
+    dedLevel (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      (⟨q₀.1, Ys q₀⟩ : Sigma α) = nPars Γ₁ := by
+  have hmem : (⟨q₀.1, Ys q₀⟩ : Sigma α) ∈ xDed (d.block₁ (ι := ι) Ys rcp rcp' r) := by
+    refine mem_xDed_of_mem (t := fun _ => q₀.2) ?_
+    rw [Decomp.block₁]
+    exact List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨q₀, hq₀, rfl⟩))
+  have hnot : (⟨q₀.1, Ys q₀⟩ : Sigma α) ∉ xDed Γ₁ := fun hc =>
+    hYnew q₀ (List.mem_append_left _ hq₀) (mem_xVars_of_mem_xIntro
+      (xBound_subset_xIntro _ (xDed_subset_xBound _ (by rw [xDed_append]; exact Or.inl hc))))
+  rw [dedLevel_substFo_records]
+  exact dedLevel_append_block (par_eq_none_of_mem_block₁ d) hnot hmem
 
 /-- **So the block comes last in its arity zone** (finding 112's second invariant, at the step). The
 constraints after the insertion point carry a strictly greater arity, which is what the position
@@ -369,6 +398,37 @@ theorem xDedAfter_context₂ [Kinds S] {τ₀ : S.Srt} {l : Term S α τ₀} (d 
   -- so `p` has the block's arity, and the constraints after the block have more
   rw [dedLevel_context₂_fresh d hYnew hq₀,
     dedLevel_context₂ d hYnew (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (xDed_subset_xBound _ (mem_xDedList.mp hp))))] at hlev
+  have hp₁ : p ∈ xDedList Γ₁ := by
+    rw [xDedList_append] at hp
+    rcases List.mem_append.mp hp with hc | hc
+    · exact hc
+    · have hgt := hzone p (mem_xDedList.mp hc)
+      omega
+  exact pair_sublist_of_mem hp₁ hqb
+
+/-- **And `Context-1`'s block comes last in its zone too.** -/
+theorem xDedAfter_context₁ [Kinds S] {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+    XDedAfter (xDedList (Γ₁ ++ Γ₂))
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+  intro p hp q hq hqK hlev
+  rw [xDedList_context₁] at hq ⊢
+  have hqb : q ∈ xDedList (d.block₁ (ι := ι) Ys rcp rcp' r) := by
+    rcases List.mem_append.mp hq with hc | hc
+    · rcases List.mem_append.mp hc with hd | hd
+      · exact absurd (by rw [xDedList_append]; exact List.mem_append_left _ hd) hqK
+      · exact hd
+    · exact absurd (by rw [xDedList_append]; exact List.mem_append_right _ hc) hqK
+  obtain ⟨q₀, hq₀, rfl⟩ : ∃ q₀ ∈ d.ys, q = (⟨q₀.1, Ys q₀⟩ : Sigma α) := by
+    obtain ⟨jt, hjt, hdv⟩ := List.mem_filterMap.mp hqb
+    obtain ⟨q₀, hq₀, rfl⟩ := dedVar_of_mem_block₁ d jt hjt q hdv
+    exact ⟨q₀, hq₀, rfl⟩
+  rw [dedLevel_context₁_fresh d hYnew hq₀,
+    dedLevel_context₁ d hYnew (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
       (xDed_subset_xBound _ (mem_xDedList.mp hp))))] at hlev
   have hp₁ : p ∈ xDedList Γ₁ := by
     rw [xDedList_append] at hp
