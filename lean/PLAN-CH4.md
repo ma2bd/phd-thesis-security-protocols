@@ -4681,11 +4681,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    reservations of finding 103 are discharged from the same side condition:
    `⟨q.1, Z q⟩ ∉ var*(Σ₂)` and the rules' variables likewise.
 
+   **Two more pieces of the premises are in.** The `Discard` phase removes only environment rules
+   and adds none (`mem_of_discardStar_of_ne_know`, `mem_know_of_discardStar`), which is the thesis'
+   "les règles appliquées entre `Σ₂` et `Σ'` … ne font que retirer des règles d'environnement" and
+   what carries `𝒞`, `𝒩`, `σ` and the equations of `Ψ` across the phase. And the reservation the
+   equations need is **derived, not assumed**: the record fixes an equation's binders
+   (`fix_binders_of_noUnifStar`), because a binder is introduced by its own equation and a
+   well-formed system introduces each variable once, so a binder is not a constraint's variable —
+   and the record moves nothing else the system has. That last fact needed conclusion (ii) in a
+   sharper form than the bundle carries, `supp(ρ) ⊆ var²(𝒞) ∪ (𝒳 − var*(Σ))` read at `var*(Σ)`
+   rather than at its values (`supp_of_noUnifStar'`, `mem_xDed_or_fresh_of_noUnifStar'`,
+   `fix_of_not_mem_xDed`). So finding 103's reservation is needed only for the family `Qadd`'s two
+   `Context` clauses draw *their* binders from, which sits in no system.
+
    What remains between all this and `lem:term_princ`'s `Context` cases is therefore the
    `Context`-step side: the `hcov` input — whose stratification step is now
    `valVars_subset_xCovered_of_xStrat`, the thesis' "par stratification de `Σ`, on a
-   `var(t) ⊆ var¹(𝒞)`" — the shape of `Σ₁` as `Σ` plus the block, and the `Discard` phase's own
-   bookkeeping (finding 104(3)).
+   `var(t) ⊆ var¹(𝒞)`" — the shape of `Σ₁` as `Σ` plus the block, and the open half of
+   finding 104(3).
 
 ## Plan for the rest, and what the encoding should let us cut
 

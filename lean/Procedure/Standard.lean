@@ -555,6 +555,44 @@ theorem XDiscardStar.toTransStar {R : Rules S α} {Γ Θ : XSystem S α ι} (h :
   | refl => exact .refl
   | tail _ hstep ih => exact ih.tail (.main hstep.toMainStep)
 
+/-- **A `Discard` phase removes only environment rules**: every item of the system it starts from
+that is not one is still there at the end. The thesis says it in passing — the steps between `Σ₂`
+and `Σ'` "ne font que retirer des règles d'environnement" (procedure.tex:7222–7223) — and the
+endgame spends it twice: on `𝒞`, `𝒩` and `σ`, which do not move, and on the equations of `Ψ`,
+which is the premise `Ψρ ⊆ Ψ₂'`. -/
+theorem mem_of_discardStar_of_ne_know {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+    ∀ {it : XItem S α ι}, it ∈ Γ →
+      (∀ (τ : S.Srt) (M : Term S α τ) (t : Val S α ι τ), it ≠ XItem.know M t) → it ∈ Δ := by
+  induction h with
+  | refl => exact fun hit _ => hit
+  | @tail Δ Θ hrun hstep ih =>
+    intro it hit hne
+    have h1 := ih hit hne
+    cases hstep with
+    | @mk Γ₁ Γ₂ τ M N t hded hN hprec =>
+      rcases List.mem_append.mp h1 with hc | hc
+      · exact List.mem_append_left _ hc
+      · rcases List.mem_cons.mp hc with heq | hc'
+        · exact absurd heq (hne τ M t)
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+
+/-- **And it adds none**: a rule of the system it ends at was one at the start. -/
+theorem mem_know_of_discardStar {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ},
+      XItem.know M t ∈ Δ → XItem.know M t ∈ Γ := by
+  induction h with
+  | refl => exact fun hit => hit
+  | @tail Δ Θ hrun hstep ih =>
+    intro υ M₀ t₀ hit
+    cases hstep with
+    | @mk Γ₁ Γ₂ τ M N t hded hN hprec =>
+      refine ih ?_
+      rcases List.mem_append.mp hit with hc | hc
+      · exact List.mem_append_left _ hc
+      · rcases List.mem_cons.mp hc with heq | hc'
+        · exact absurd heq (by simp)
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+
 /-- **`Discard` leaves the system pre-resolved**, which is §4.1.3's own remark: it replaces a rule
 by an equation, and neither is a constraint — so neither covers anything. -/
 theorem xPreResolved_discard {Γ Δ : XSystem S α ι} (hstep : XDiscardStep Γ Δ)

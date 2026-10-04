@@ -640,6 +640,67 @@ theorem supp_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (h : X
     · exact ih p hc
     · exact mem_xDed_or_fresh_of_noUnifStar hrun p (mem_xDed_of_noUnifStep_supp hstep hc)
 
+/-- **A constraint of what a run leaves is one it started with, or one the start did not have at
+all** — the sharp form of `mem_xDed_or_fresh_of_noUnifStar`, which reads the alternative at the
+*values* of the start. `Imitate`'s fresh constraints are fresh for the whole system, and a step
+keeps every variable the system had (`xVars_subset_of_noUnifStar`), so the sharper reading
+survives the induction. -/
+theorem mem_xDed_or_fresh_of_noUnifStar' {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) : ∀ p ∈ xDed Δ, p ∈ xDed Γ ∨ p ∉ xVars Γ := by
+  induction h with
+  | refl => exact fun p hp => Or.inl hp
+  | @tail Δ Θ ρ ρ' hrun hstep ih =>
+    intro p hp
+    rcases mem_xDed_or_fresh_of_noUnifStep hstep hp with hc | hc
+    · exact ih p hc
+    · exact Or.inr fun hcc => hc (xVars_subset_of_noUnifStar hrun hcc)
+
+/-- **So the record moves only a constraint the run started with, or a variable it did not have** —
+conclusion (ii) read at `var*(Σ)` rather than at its values. -/
+theorem supp_of_noUnifStar' {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (h : XNoUnifStar Γ ρ Δ) :
+    ∀ p : Sigma α, ρ p.1 p.2 ≠ Term.var p.2 → p ∈ xDed Γ ∨ p ∉ xVars Γ := by
+  induction h with
+  | refl => exact fun p hp => absurd rfl hp
+  | @tail Δ Θ ρ ρ' hrun hstep ih =>
+    intro p hp
+    rcases supp_compSo hp with hc | hc
+    · exact ih p hc
+    · exact mem_xDed_or_fresh_of_noUnifStar' hrun p (mem_xDed_of_noUnifStep_supp hstep hc)
+
+/-- **And it fixes every variable the system has otherwise than at a constraint.** -/
+theorem fix_of_not_mem_xDed {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (h : XNoUnifStar Γ ρ Δ)
+    {p : Sigma α} (hp : p ∈ xVars Γ) (hpd : p ∉ xDed Γ) : ρ p.1 p.2 = Term.var p.2 := by
+  by_contra hc
+  rcases supp_of_noUnifStar' h p hc with hd | hd
+  · exact hpd hd
+  · exact hd hp
+
+/-- **In particular it fixes an equation's binders**, which is the thesis' reservation of `𝒴`
+**derived** for the equations the system already carries: a binder is introduced by its own
+equation, a well-formed system introduces each variable once, so a binder is not a constraint's
+variable — and the record moves nothing else the system has. The reservation is therefore needed
+only for the family `Qadd`'s two `Context` clauses draw *their* binders from (finding 103), which
+sits in no system. -/
+theorem fix_binders_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (hwf : XSysWF Γ)
+    (h : XNoUnifStar Γ ρ Δ) {Zs : List (Sigma α)} {τ : S.Srt} {A B : Term S α τ}
+    (hit : XItem.eqn Zs A B ∈ Γ) {p : Sigma α} (hp : p ∈ Zs) :
+    ρ p.1 p.2 = Term.var p.2 := by
+  have hintro : p ∈ XItem.intro (XItem.eqn (ι := ι) Zs A B) := hp
+  refine fix_of_not_mem_xDed h (mem_xVars_of_mem_xIntro (Set.mem_biUnion hit hintro)) ?_
+  intro hpd
+  obtain ⟨Γ₁, Γ₂, rfl⟩ := List.append_of_mem hit
+  obtain ⟨hA, hB⟩ := not_mem_xIntro_of_intro hwf hintro
+  obtain ⟨jt, hjt, hdv⟩ := exists_ded_item_of_mem_xDed hpd
+  have hjintro : p ∈ XItem.intro jt := by
+    cases jt <;> simp only [XItem.dedVar, Option.some.injEq, reduceCtorEq] at hdv
+    exact congrArg some hdv
+  rcases List.mem_append.mp hjt with hc | hc
+  · exact hA (Set.mem_biUnion hc hjintro)
+  · rcases List.mem_cons.mp hc with heq | hc'
+    · rw [heq] at hdv
+      simp [XItem.dedVar] at hdv
+    · exact hB (Set.mem_biUnion hc' hjintro)
+
 end NoUnifStepFacts
 
 /-! ## The lemma's five conclusions, bundled
