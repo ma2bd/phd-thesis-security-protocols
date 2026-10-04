@@ -4764,10 +4764,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the constraints it adds carry the variables `V` names, and its records carry nothing new
    (`context₂_readings`).
 
-   What remains of the `Context` cases is therefore: `Context-1`, which differs in one reading —
-   the rule it adds must be the one the `Discard` phase removes, which is the thesis' two-page
-   argument and where finding 104(3) sits — and the `hcov` input, whose stratification step is
-   `valVars_subset_xCovered_of_xStrat`.
+   **And `Context-1`'s is closed to the same point** (`xQadd_le_context₁`): four of the five
+   readings are `Context-2`'s unchanged, and the fifth — the value of the rule the step adds — is
+   free too, the step's own premise putting `r` inside the `lᵢ` (`varFinset_subset_lsVars`), so
+   `rμ` is a system term like the rest of the block. The one reading that is *not* free is stated
+   as the hypothesis `hadded`: the rule the step adds is gone from the system the endgame compares
+   with `Σρ`. That is exactly the thesis' two pages, and finding 104(3) records what it costs — so
+   both `Context` cases now sit on the same single open point.
+
+   What remains of the `Context` cases is therefore: that one hypothesis (104(3), option (b)) and
+   the `hcov` input, whose stratification step is `valVars_subset_xCovered_of_xStrat`.
 
 106. **§4.5 applies §2.2's orientation convention to a *simultaneous* problem, where it does not
    hold — and the repair is a case split the text does not make.** §2.2 fixes which most general
