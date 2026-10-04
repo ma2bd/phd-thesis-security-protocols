@@ -167,6 +167,140 @@ theorem exists_renInv_of_injOn [∀ τ : S.Srt, Infinite (α τ)] (V : Finset (S
   intro p hp
   exact hg p.1 p.2 hp
 
+/-- **An injection on a finite set extends to a permutation that moves nothing else**: the finite
+set and its image are finite and of the same size, so the complement of the set inside their union
+matches the complement of the image, and any bijection between those two closes the permutation
+off; everything outside the union is left alone. -/
+theorem exists_perm_extend {β : Type} {A : Set β} (hA : A.Finite) (f : β → β)
+    (hinj : ∀ x ∈ A, ∀ y ∈ A, f x = f y → x = y) :
+    ∃ g : β ≃ β, (∀ x ∈ A, g x = f x) ∧ ∀ x ∉ A, x ∉ f '' A → g x = x := by
+  classical
+  have hmemA : ∀ x, x ∈ hA.toFinset ↔ x ∈ A := fun x => Set.Finite.mem_toFinset hA
+  set A' : Finset β := hA.toFinset with hA'def
+  set B' : Finset β := A'.image f with hB'def
+  have hmemB : ∀ x, x ∈ B' ↔ x ∈ f '' A := by
+    intro x
+    rw [hB'def, Finset.mem_image]
+    exact ⟨fun ⟨y, hy, hyx⟩ => ⟨y, (hmemA y).mp hy, hyx⟩,
+      fun ⟨y, hy, hyx⟩ => ⟨y, (hmemA y).mpr hy, hyx⟩⟩
+  set S' : Finset β := A' ∪ B' with hS'def
+  have hcard : A'.card = B'.card :=
+    (Finset.card_image_of_injOn fun x hx y hy hxy =>
+      hinj x ((hmemA x).mp hx) y ((hmemA y).mp hy) hxy).symm
+  have hsd : (S' \ A').card = (S' \ B').card := by
+    rw [Finset.card_sdiff_of_subset (Finset.subset_union_left : A' ⊆ S'),
+      Finset.card_sdiff_of_subset (Finset.subset_union_right : B' ⊆ S'), hcard]
+  have e : ↥(S' \ A') ≃ ↥(S' \ B') := Fintype.equivOfCardEq (by simpa using hsd)
+  set h : β → β := fun x => if hx : x ∈ A' then f x
+    else if hx' : x ∈ S' \ A' then (e ⟨x, hx'⟩ : β) else x with hdef
+  have hval1 : ∀ x ∈ A', h x = f x := by
+    intro x hx
+    simp only [hdef, hx, dite_true]
+  have hval2 : ∀ (x : β) (hx' : x ∈ S' \ A'), h x = (e ⟨x, hx'⟩ : β) := by
+    intro x hx'
+    have hx : x ∉ A' := (Finset.mem_sdiff.mp hx').2
+    simp only [hdef, hx, dite_false, hx', dite_true]
+  have hval3 : ∀ x ∉ S', h x = x := by
+    intro x hx
+    have h1 : x ∉ A' := fun hc => hx (Finset.mem_union_left _ hc)
+    have h2 : x ∉ S' \ A' := fun hc => hx (Finset.mem_sdiff.mp hc).1
+    simp only [hdef, h1, dite_false, h2, dite_false]
+  -- the three regions go to three disjoint regions, which is injectivity and surjectivity both
+  have hmapB : ∀ x : β, x ∈ A' ↔ h x ∈ B' := by
+    intro x
+    refine ⟨fun hx => by rw [hval1 x hx, hB'def]; exact Finset.mem_image_of_mem f hx, ?_⟩
+    intro hx
+    by_contra hc
+    by_cases hxS : x ∈ S'
+    · have hx' : x ∈ S' \ A' := Finset.mem_sdiff.mpr ⟨hxS, hc⟩
+      rw [hval2 x hx'] at hx
+      exact (Finset.mem_sdiff.mp (e ⟨x, hx'⟩).2).2 hx
+    · rw [hval3 x hxS] at hx
+      exact hxS (Finset.mem_union_right _ hx)
+  have hmapS : ∀ x : β, x ∈ S' ↔ h x ∈ S' := by
+    intro x
+    refine ⟨fun hx => ?_, fun hx => ?_⟩
+    · by_cases hc : x ∈ A'
+      · exact Finset.mem_union_right _ ((hmapB x).mp hc)
+      · have hx' : x ∈ S' \ A' := Finset.mem_sdiff.mpr ⟨hx, hc⟩
+        rw [hval2 x hx']
+        exact (Finset.mem_sdiff.mp (e ⟨x, hx'⟩).2).1
+    · by_contra hc
+      rw [hval3 x hc] at hx
+      exact hc hx
+  have hinjh : Function.Injective h := by
+    intro x y hxy
+    by_cases hx : x ∈ A'
+    · have hy : y ∈ A' := (hmapB y).mpr (by rw [← hxy]; exact (hmapB x).mp hx)
+      refine hinj x ((hmemA x).mp hx) y ((hmemA y).mp hy) ?_
+      rw [← hval1 x hx, ← hval1 y hy, hxy]
+    · have hy : y ∉ A' := fun hc =>
+        hx ((hmapB x).mpr (by rw [hxy]; exact (hmapB y).mp hc))
+      by_cases hxS : x ∈ S'
+      · have hyS : y ∈ S' := (hmapS y).mpr (by rw [← hxy]; exact (hmapS x).mp hxS)
+        have hx' : x ∈ S' \ A' := Finset.mem_sdiff.mpr ⟨hxS, hx⟩
+        have hy' : y ∈ S' \ A' := Finset.mem_sdiff.mpr ⟨hyS, hy⟩
+        have h1 : (e ⟨x, hx'⟩ : β) = (e ⟨y, hy'⟩ : β) := by
+          rw [← hval2 x hx', ← hval2 y hy', hxy]
+        exact congrArg Subtype.val (e.injective (Subtype.ext h1))
+      · have hyS : y ∉ S' := fun hc =>
+          hxS ((hmapS x).mpr (by rw [hxy]; exact (hmapS y).mp hc))
+        rw [← hval3 x hxS, ← hval3 y hyS, hxy]
+  have hsurj : Function.Surjective h := by
+    intro y
+    by_cases hy : y ∈ B'
+    · rw [hB'def, Finset.mem_image] at hy
+      obtain ⟨x, hx, hxy⟩ := hy
+      exact ⟨x, by rw [hval1 x hx, hxy]⟩
+    · by_cases hyS : y ∈ S'
+      · have hy' : y ∈ S' \ B' := Finset.mem_sdiff.mpr ⟨hyS, hy⟩
+        obtain ⟨⟨x, hx⟩, hxe⟩ := e.surjective ⟨y, hy'⟩
+        exact ⟨x, by rw [hval2 x hx, congrArg Subtype.val hxe]⟩
+      · exact ⟨y, hval3 y hyS⟩
+  refine ⟨Equiv.ofBijective h ⟨hinjh, hsurj⟩, fun x hx => hval1 x ((hmemA x).mpr hx),
+    fun x hx hx' => hval3 x fun hc => ?_⟩
+  rcases Finset.mem_union.mp hc with hc' | hc'
+  · exact hx ((hmemA x).mp hc')
+  · exact hx' ((hmemB x).mp hc')
+
+/-- **And so an injective renaming of a finite set of variables extends to an invertible one that
+is the identity off that set and its image** — which `exists_renInv_of_injOn` does not give: that
+one goes through `Cardinal.extend_function_of_lt`, which says nothing about the rest of the supply.
+The difference is what finding 103's two reservations need: they are conditions on the renaming
+*outside* `var*(Σ)`, so they can only be discharged from freshness if the renaming is known to fix
+everything there. Note that this version needs no infinite supply of variables: the extension is a
+permutation of a finite set, not a choice of fresh names. -/
+theorem exists_renInv_of_injOn_fix (V : Finset (Sigma α))
+    (f : (p : Sigma α) → α p.1)
+    (hinj : ∀ p ∈ V, ∀ q ∈ V, p.1 = q.1 →
+      (⟨p.1, f p⟩ : Sigma α) = ⟨q.1, f q⟩ → p = q) :
+    ∃ ρ σ : Ren S α, RenInv ρ σ ∧ (∀ p ∈ V, ρ p.1 p.2 = f p) ∧
+      ∀ p : Sigma α, p ∉ V → (∀ q ∈ V, (⟨q.1, f q⟩ : Sigma α) ≠ p) → ρ p.1 p.2 = p.2 := by
+  classical
+  have key : ∀ τ : S.Srt, ∃ g : α τ ≃ α τ,
+      (∀ x : α τ, (⟨τ, x⟩ : Sigma α) ∈ V → g x = f ⟨τ, x⟩) ∧
+      ∀ x : α τ, (⟨τ, x⟩ : Sigma α) ∉ V →
+        (∀ q ∈ V, (⟨q.1, f q⟩ : Sigma α) ≠ ⟨τ, x⟩) → g x = x := by
+    intro τ
+    have hWfin : {x : α τ | (⟨τ, x⟩ : Sigma α) ∈ V}.Finite := by
+      refine Set.Finite.preimage (fun x _ y _ hxy => ?_) V.finite_toSet
+      simpa using hxy
+    have hinj' : ∀ x ∈ {x : α τ | (⟨τ, x⟩ : Sigma α) ∈ V},
+        ∀ y ∈ {x : α τ | (⟨τ, x⟩ : Sigma α) ∈ V},
+        f (⟨τ, x⟩ : Sigma α) = f (⟨τ, y⟩ : Sigma α) → x = y := by
+      intro x hx y hy hxy
+      simpa using hinj ⟨τ, x⟩ hx ⟨τ, y⟩ hy rfl (by rw [hxy])
+    obtain ⟨g, hg1, hg2⟩ := exists_perm_extend hWfin (fun x => f (⟨τ, x⟩ : Sigma α)) hinj'
+    refine ⟨g, hg1, fun x hx hx' => hg2 x hx ?_⟩
+    rintro ⟨y, hy, hyx⟩
+    refine hx' ⟨τ, y⟩ hy ?_
+    dsimp only at hyx ⊢
+    rw [hyx]
+  choose g hg1 hg2 using key
+  exact ⟨fun τ x => g τ x, fun τ x => (g τ).symm x,
+    ⟨fun τ x => (g τ).symm_apply_apply x, fun τ x => (g τ).apply_symm_apply x⟩,
+    fun p hp => hg1 p.1 p.2 hp, fun p hp hp' => hg2 p.1 p.2 hp hp'⟩
+
 theorem RenInv.injective {ρ σ : Ren S α} (h : RenInv ρ σ) : Ren.Injective ρ :=
   fun τ x y hc => by rw [← h.left τ x, hc, h.left]
 

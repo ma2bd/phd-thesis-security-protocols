@@ -4523,9 +4523,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that **fixes the reserved names**: `XSubsumes` wants a global invertible `Ren` and
    `exists_renInv_of_injOn` builds one through `Cardinal.extend_function_of_lt`, which controls
    nothing outside the finite set — while finding 103's two reservations are conditions on `ρ`
-   exactly *outside* `var*(Σ)`. The extension to prove is therefore "an injection on a finite `V`
-   extends to an invertible renaming that is the identity off `V ∪ f(V)`", which is also what makes
-   the reservations discharge from freshness rather than being carried as hypotheses.
+   exactly *outside* `var*(Σ)`. The extension needed is therefore "an injection on a finite `V`
+   extends to an invertible renaming that is the identity off `V ∪ f(V)`", which is what makes the
+   reservations discharge from freshness rather than being carried as hypotheses. **That one is
+   now proved** (`exists_renInv_of_injOn_fix`, on `exists_perm_extend`), and it needs no infinite
+   supply of variables at all: the extension is a permutation of a finite set — a bijection between
+   the two complements of equal size inside `V ∪ f(V)` — not a choice of fresh names.
 
    **(3) And the thesis' last step needs `Φ₂' = Φρ`, where it only has `Φ₂' ⊆ Φρ`.** `Σ ≥ Σ₂'` is
    defined with `Φρ = Φ₂'` (procedure.tex:1653–1657), and the endgame reaches `Σ₂'` through the
