@@ -4883,6 +4883,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    between `Φ₂' ⊆ Φρ` and `Φ₂' = Φρ` is about the rules, and `sar` reads the constraints. Only the
    sixth component is held up by it.
 
+   **And the seventh component is now closed at all three rules** — `arity_eq_or_xSar_lt_context₂`,
+   `arity_eq_or_xSar_lt_context₁`, `arity_eq_or_xSar_lt_relate`, the last two **outright**, with no
+   hypothesis of finding 104(3)'s kind. What each step has to supply is that it moves no arity the
+   old system's variables carry, which for all three is the same observation: their blocks publish
+   no parameter, and the only constraints they add are the step's own fresh ones
+   (`dedLevel_context₂`, `dedLevel_context₁`, `dedLevel_relate`). Closing `Context-1` this way
+   needed `context₁_readings` split in two: the four readings that ask nothing of the added rule
+   (`context₁_readings_free`) are what the seventh component reads, and the two that do are what the
+   sixth still waits on.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

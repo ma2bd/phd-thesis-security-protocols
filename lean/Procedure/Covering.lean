@@ -1826,6 +1826,18 @@ theorem dedLevel_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (hpar : ∀ j
   rw [h1, h3, dedLevel_insert_block
     (fun jt hjt => ⟨hpar jt hjt, fun hc => hfresh jt hjt p hc hp⟩) Γ₁ Γ₂]
 
+/-- **The same, read at a variable the block does not introduce** — which needs no membership
+hypothesis at all: the records and the unifier move nothing (`dedLevel_substFo_records`), and the
+inserted block publishes no parameter, so the only variable whose arity it can move is one of its
+own constraints. This is the form the seventh component reads, where the variable is one `var*(Σ)`
+carries and the block's constraints are the step's fresh ones. -/
+theorem dedLevel_insert_substFo_of_ne {Γ₁ Γ₂ Δ : XSystem S α ι}
+    (hpar : ∀ jt ∈ Δ, XItem.par jt = none) {p : Sigma α}
+    (hd : ∀ jt ∈ Δ, XItem.dedVar jt ≠ some p) :
+    dedLevel (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo xs μ) p = dedLevel (Γ₁ ++ Γ₂) p := by
+  rw [dedLevel_substFo_records,
+    dedLevel_insert_block (fun jt hjt => ⟨hpar jt hjt, hd jt hjt⟩) Γ₁ Γ₂]
+
 /-- **The general step of the two `Context` rules.** -/
 theorem xStrat_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} (h : XStrat (Γ₁ ++ Γ₂))
     (hpar : ∀ jt ∈ Δ, XItem.par jt = none)
@@ -1937,6 +1949,19 @@ theorem dedVar_of_mem_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp
     ∀ jt ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p : Sigma α, XItem.dedVar jt = some p →
       ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩ :=
   dedVar_of_mem_blockFree d
+
+/-- **A `Context-2` step moves no arity that the old system's variables carry**: its block's
+constraints are the fresh `Yⱼ`, which are no variables of the old system at all. -/
+theorem dedLevel_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    {p : Sigma α} (hp : p ∈ xVars (Γ₁ ++ Γ₂)) :
+    dedLevel (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) p
+      = dedLevel (Γ₁ ++ Γ₂) p := by
+  refine dedLevel_insert_substFo_of_ne (par_eq_none_of_mem_block₂ d) fun jt hjt hc => ?_
+  obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₂ d jt hjt p hc
+  exact hYnew q (List.mem_append_left _ hq) hp
 
 /-- **Context-2 keeps a system stratified.** -/
 theorem xStrat_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
@@ -2104,6 +2129,18 @@ theorem dedVar_of_mem_block₁ {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Deco
     · obtain rfl : jt = XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp') := by
         simpa using hj
       exact absurd hp (by simp [XItem.dedVar])
+
+/-- **And nor does a `Context-1` step**, for the same reason: the rule it adds introduces nothing
+and its constraints are the fresh `Yⱼ`. -/
+theorem dedLevel_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    {p : Sigma α} (hp : p ∈ xVars (Γ₁ ++ Γ₂)) :
+    dedLevel (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) p
+      = dedLevel (Γ₁ ++ Γ₂) p := by
+  refine dedLevel_insert_substFo_of_ne (par_eq_none_of_mem_block₁ d) fun jt hjt hc => ?_
+  obtain ⟨q, hq, rfl⟩ := dedVar_of_mem_block₁ d jt hjt p hc
+  exact hYnew q (List.mem_append_left _ hq) hp
 
 /-- **Context-1 keeps a system stratified.** -/
 theorem xStrat_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
