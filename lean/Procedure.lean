@@ -49,4 +49,5 @@ import Procedure.Subsume
 import Procedure.Rename
 import Procedure.Replay
 import Procedure.TermStep
+import Procedure.NoUnif
 import Procedure.Contract
