@@ -1116,6 +1116,98 @@ theorem measT_lt_of_sar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1
   exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
     (Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ h)))))
 
+/-! ### The cascade the per-rule proofs run
+
+Every per-rule proof of `lem:term_princ` reads the components in order: a bound on the next one
+given equality on all the earlier ones, and either the bound is strict — and the measure drops
+there — or it is an equality and the proof moves on. These seven say exactly that, one component
+each, so a per-rule proof is the seven of them chained and the endgame at the end.
+-/
+
+/-- **The cascade at the first component**, the narrowable terms. -/
+theorem measT_lt_or_eq_of_narr {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (h : xNarr R Δ i ≤ xNarr R Γ i) :
+    measT R Z C Δ i < measT R Z C Γ i ∨ xNarr R Δ i = xNarr R Γ i := by
+  rcases lt_or_eq_of_le h with hlt | heq
+  · exact Or.inl (measT_lt_of_narr hlt)
+  · exact Or.inr heq
+
+/-- **At the second**, the number of constraints. -/
+theorem measT_lt_or_eq_of_c {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i)
+    (h : cCount Δ ≤ cCount Γ) :
+    measT R Z C Δ i < measT R Z C Γ i ∨ cCount Δ = cCount Γ := by
+  rcases lt_or_eq_of_le h with hlt | heq
+  · exact Or.inl (measT_lt_of_c hn hlt)
+  · exact Or.inr heq
+
+/-- **At the third**, the sum of the arities' levels. -/
+theorem measT_lt_or_eq_of_level {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i)
+    (hc : cCount Δ = cCount Γ)
+    (h : xLevelSum R Δ ≤ xLevelSum R Γ) :
+    measT R Z C Δ i < measT R Z C Γ i ∨ xLevelSum R Δ = xLevelSum R Γ := by
+  rcases lt_or_eq_of_le h with hlt | heq
+  · exact Or.inl (measT_lt_of_level hn hc hlt)
+  · exact Or.inr heq
+
+/-- **At the fourth**, the matches still to try. -/
+theorem measT_lt_or_eq_of_nmatch {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i)
+    (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ)
+    (h : xNmatch R Δ i ≤ xNmatch R Γ i) :
+    measT R Z C Δ i < measT R Z C Γ i ∨ xNmatch R Δ i = xNmatch R Γ i := by
+  rcases lt_or_eq_of_le h with hlt | heq
+  · exact Or.inl (measT_lt_of_nmatch hn hc hl hlt)
+  · exact Or.inr heq
+
+/-- **At the fifth**, the unresolved first-order variables. -/
+theorem measT_lt_or_eq_of_nres {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i)
+    (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ)
+    (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (h : xNres Δ ≤ xNres Γ) :
+    measT R Z C Δ i < measT R Z C Γ i ∨ xNres Δ = xNres Γ := by
+  rcases lt_or_eq_of_le h with hlt | heq
+  · exact Or.inl (measT_lt_of_nres hn hc hl hm hlt)
+  · exact Or.inr heq
+
+/-- **At the sixth**, the equations a `Discard` may still add. -/
+theorem measT_lt_or_eq_of_qadd {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i)
+    (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ)
+    (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (hr : xNres Δ = xNres Γ)
+    (h : xQadd R Z C Δ ≤ xQadd R Z C Γ) :
+    measT R Z C Δ i < measT R Z C Γ i ∨ xQadd R Z C Δ = xQadd R Z C Γ := by
+  rcases lt_or_eq_of_le h with hlt | heq
+  · exact Or.inl (measT_lt_of_qadd hn hc hl hm hr hlt)
+  · exact Or.inr heq
+
+/-- **At the seventh**, the sum of the constraints' arities — where the endgame lands. -/
+theorem measT_lt_or_eq_of_sar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ Δ : XSystem S α ι} {i : ι}
+    (hn : xNarr R Δ i = xNarr R Γ i)
+    (hc : cCount Δ = cCount Γ)
+    (hl : xLevelSum R Δ = xLevelSum R Γ)
+    (hm : xNmatch R Δ i = xNmatch R Γ i)
+    (hr : xNres Δ = xNres Γ)
+    (hq : xQadd R Z C Δ = xQadd R Z C Γ)
+    (h : xSar Δ ≤ xSar Γ) :
+    measT R Z C Δ i < measT R Z C Γ i ∨ xSar Δ = xSar Γ := by
+  rcases lt_or_eq_of_le h with hlt | heq
+  · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hlt)
+  · exact Or.inr heq
+
 end Meas
 
 end Procedure
