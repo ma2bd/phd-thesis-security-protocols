@@ -479,29 +479,36 @@ theorem dedLevel_xRen {ρ : Ren S α} (hρ : ρ.Injective) (Γ : XSystem S α ι
 
 end Levels
 
-/-! ## The levels ignore the normality conditions -/
+/-! ## The levels ignore the normality conditions and the records -/
 
 section Drop
 
-/-- **Whether an item is a normality condition**, as a `Bool` so that it can filter a list. -/
-def XItem.isNorm : XItem S α ι → Bool
+/-- **Whether an item is one the subsumption order lets the subsumed system have more of**: a
+normality condition or a **first-order record**. The thesis asks `𝒩ρ ⊆ 𝒩'` of the conditions, and
+of the records its display asks `σρ = σ'` while the prose right after it asks only that `σ'` be
+"`σ` augmentée d'une substitution portant sur des variables n'apparaissant pas dans `var*(Σ)`"
+(procedure.tex:1663–1667) — the prose being the reading the endgame needs, and the one `var*` itself
+takes, every first-order record being invisible to it (findings 107 and 109). As a `Bool` so that
+it can filter a list. -/
+def XItem.isSlack : XItem S α ι → Bool
   | .norm _ => true
+  | .solFo _ _ => true
   | _ => false
 
-/-- **The system without its normality conditions** — the thesis' `Φ; Ψ; 𝒞; σ`, which its
-subsumption order asks to agree *exactly* where it asks only `𝒩ρ ⊆ 𝒩'` of the rest. -/
-def xDropNorm (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !XItem.isNorm it
+/-- **The system without those** — the thesis' `Φ; Ψ; 𝒞` and the second-order records, which its
+subsumption order asks to agree *exactly*. -/
+def xDropSlack (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !XItem.isSlack it
 
-@[simp] theorem xDropNorm_nil : xDropNorm ([] : XSystem S α ι) = [] := rfl
+@[simp] theorem xDropSlack_nil : xDropSlack ([] : XSystem S α ι) = [] := rfl
 
-theorem xDropNorm_cons_norm {it : XItem S α ι} (h : XItem.isNorm it = true)
-    (Γ : XSystem S α ι) : xDropNorm (it :: Γ) = xDropNorm Γ := by
-  rw [xDropNorm, List.filter_cons, xDropNorm]
+theorem xDropSlack_cons_slack {it : XItem S α ι} (h : XItem.isSlack it = true)
+    (Γ : XSystem S α ι) : xDropSlack (it :: Γ) = xDropSlack Γ := by
+  rw [xDropSlack, List.filter_cons, xDropSlack]
   simp [h]
 
-theorem xDropNorm_cons_not_norm {it : XItem S α ι} (h : XItem.isNorm it = false)
-    (Γ : XSystem S α ι) : xDropNorm (it :: Γ) = it :: xDropNorm Γ := by
-  rw [xDropNorm, List.filter_cons, xDropNorm]
+theorem xDropSlack_cons_not_slack {it : XItem S α ι} (h : XItem.isSlack it = false)
+    (Γ : XSystem S α ι) : xDropSlack (it :: Γ) = it :: xDropSlack Γ := by
+  rw [xDropSlack, List.filter_cons, xDropSlack]
   simp [h]
 
 
@@ -566,18 +573,18 @@ theorem dedLevel?_filter (f : XItem S α ι → Bool) :
       rw [dedLevel?_cons_none hpar hded]
       exact ih hrest p
 
-/-- **So a parameter's level is read off the system without its normality conditions.** -/
-theorem parLevel_xDropNorm (Γ : XSystem S α ι) (p : Sigma α) :
-    parLevel (xDropNorm Γ) p = parLevel Γ p := by
-  rw [parLevel, parLevel, xDropNorm,
-    parLevel?_filter _ Γ (fun it _ h => by cases it <;> simp_all [XItem.isNorm, XItem.par])]
+/-- **So a parameter's level is read off the system without those items.** -/
+theorem parLevel_xDropSlack (Γ : XSystem S α ι) (p : Sigma α) :
+    parLevel (xDropSlack Γ) p = parLevel Γ p := by
+  rw [parLevel, parLevel, xDropSlack,
+    parLevel?_filter _ Γ (fun it _ h => by cases it <;> simp_all [XItem.isSlack, XItem.par])]
 
 /-- **And so is an arity.** -/
-theorem dedLevel_xDropNorm (Γ : XSystem S α ι) (p : Sigma α) :
-    dedLevel (xDropNorm Γ) p = dedLevel Γ p := by
-  rw [dedLevel, dedLevel, xDropNorm,
+theorem dedLevel_xDropSlack (Γ : XSystem S α ι) (p : Sigma α) :
+    dedLevel (xDropSlack Γ) p = dedLevel Γ p := by
+  rw [dedLevel, dedLevel, xDropSlack,
     dedLevel?_filter _ Γ
-      (fun it _ h => by cases it <;> simp_all [XItem.isNorm, XItem.par, XItem.dedVar])]
+      (fun it _ h => by cases it <;> simp_all [XItem.isSlack, XItem.par, XItem.dedVar])]
 
 end Drop
 
@@ -1247,7 +1254,7 @@ theorem xSatBy_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {rc :
 
 end Semantics
 
-/-! ## Dropping the normality conditions a solution does not see -/
+/-! ## Dropping the items a solution does not see -/
 
 section Drop2
 
@@ -1269,20 +1276,20 @@ theorem mem_map_filter_iff {β : Type} (f : XItem S α ι → Option β)
         hg it (by simpa using hit), ih b]
       simp
 
-theorem xFacts_xDropNorm (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (Γ : XSystem S α ι) : xFacts rc lv (xDropNorm Γ) = xFacts rc lv Γ := by
+theorem xFacts_xDropSlack (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (Γ : XSystem S α ι) : xFacts rc lv (xDropSlack Γ) = xFacts rc lv Γ := by
   ext F
   exact mem_map_filter_iff (XItem.fact rc lv) _
-    (fun it h => by cases it <;> simp_all [XItem.isNorm, XItem.fact]) Γ F
+    (fun it h => by cases it <;> simp_all [XItem.isSlack, XItem.fact]) Γ F
 
-theorem xPars_xDropNorm (Γ : XSystem S α ι) : xPars (xDropNorm Γ) = xPars Γ := by
+theorem xPars_xDropSlack (Γ : XSystem S α ι) : xPars (xDropSlack Γ) = xPars Γ := by
   ext p
   exact mem_map_filter_iff XItem.par _
-    (fun it h => by cases it <;> simp_all [XItem.isNorm, XItem.par]) Γ p
+    (fun it h => by cases it <;> simp_all [XItem.isSlack, XItem.par]) Γ p
 
-/-- **A block of normality conditions declares no parameter**, so appending one leaves the arity
+/-- **A block of such items declares no parameter**, so appending one leaves the arity
 reading of a prefix alone — which is all the condition on a constraint's recipe looks at. -/
-theorem xPars_append_norm {A : XSystem S α ι} (hA : ∀ it ∈ A, XItem.isNorm it = true) :
+theorem xPars_append_slack {A : XSystem S α ι} (hA : ∀ it ∈ A, XItem.isSlack it = true) :
     ∀ pre : XSystem S α ι, xPars (pre ++ A) = xPars pre := by
   intro pre
   ext p
@@ -1290,7 +1297,7 @@ theorem xPars_append_norm {A : XSystem S α ι} (hA : ∀ it ∈ A, XItem.isNorm
   intro hc
   obtain ⟨it, hit, hpar⟩ := List.mem_map.mp hc
   have hn := hA it hit
-  cases it <;> simp_all [XItem.isNorm, XItem.par]
+  cases it <;> simp_all [XItem.isSlack, XItem.par]
 
 /-- **And a solution reads the prefix only through that**, so two prefixes with the same parameters
 make the same conditions. -/
@@ -1318,22 +1325,22 @@ theorem xRunsFrom_append_left [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S 
 
 /-- **What a list whose non-normality part begins with `it` looks like**: a block of normality
 conditions, then `it`, then the rest. -/
-theorem exists_dropNorm_cons : ∀ (Δ : XSystem S α ι) (it : XItem S α ι) (L : XSystem S α ι),
-    xDropNorm Δ = it :: L → ∃ A rest : XSystem S α ι, Δ = A ++ it :: rest ∧
-      (∀ jt ∈ A, XItem.isNorm jt = true) ∧ xDropNorm rest = L := by
+theorem exists_dropSlack_cons : ∀ (Δ : XSystem S α ι) (it : XItem S α ι) (L : XSystem S α ι),
+    xDropSlack Δ = it :: L → ∃ A rest : XSystem S α ι, Δ = A ++ it :: rest ∧
+      (∀ jt ∈ A, XItem.isSlack jt = true) ∧ xDropSlack rest = L := by
   intro Δ
   induction Δ with
-  | nil => exact fun it L h => absurd h (by simp [xDropNorm])
+  | nil => exact fun it L h => absurd h (by simp [xDropSlack])
   | cons jt rest ih =>
     intro it L h
-    by_cases hjt : XItem.isNorm jt = true
-    · rw [xDropNorm_cons_norm hjt] at h
+    by_cases hjt : XItem.isSlack jt = true
+    · rw [xDropSlack_cons_slack hjt] at h
       obtain ⟨A, rest', hdec, hA, hL⟩ := ih it L h
       exact ⟨jt :: A, rest', by rw [hdec, List.cons_append], fun kt hkt => by
         rcases List.mem_cons.mp hkt with rfl | hkt'
         · exact hjt
         · exact hA kt hkt', hL⟩
-    · rw [xDropNorm_cons_not_norm (by simpa using hjt), List.cons.injEq] at h
+    · rw [xDropSlack_cons_not_slack (by simpa using hjt), List.cons.injEq] at h
       exact ⟨[], rest, by rw [h.1, List.nil_append], fun kt hkt => absurd hkt (by simp), h.2⟩
 
 /-- **And a solution reads the system only through its facts.** -/
@@ -1351,53 +1358,55 @@ theorem xItemOk_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α
     | false => exact hfacts ▸ h.2
   | _ => exact h
 
-/-- **A normality condition's own clause does not read the prefix at all.** -/
-theorem xItemOk_norm_congr_pre [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+/-- **Neither a normality condition's own clause nor a record's reads the prefix at all** — the
+prefix is read only by a constraint, through the recipe that answers it. -/
+theorem xItemOk_slack_congr_pre [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
     {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G pre pre' : XSystem S α ι}
-    {jt : XItem S α ι} (hjn : XItem.isNorm jt = true)
+    {jt : XItem S α ι} (hjn : XItem.isSlack jt = true)
     (h : XItemOk E R weak rc lv G pre jt) : XItemOk E R weak rc lv G pre' jt := by
   cases jt with
   | norm t => exact h
-  | _ => exact absurd hjn (by simp [XItem.isNorm])
+  | solFo x t => exact h
+  | _ => exact absurd hjn (by simp [XItem.isSlack])
 
-/-- **A solution survives dropping the normality conditions it does not read.** The two systems
-agree once those are dropped, so their facts agree and the *non*-normality items appear in both in
-the same order; their prefixes differ, but only by normality conditions, which declare no
-parameter — and the prefix is read only through its parameters. -/
-theorem xRunsFrom_dropNorm [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
+/-- **A solution survives dropping the items it does not read** — the normality conditions and the
+first-order records. The two systems agree once those are dropped, so their facts agree and the
+remaining items appear in both in the same order; their prefixes differ, but only by items that
+declare no parameter, and the prefix is read only through its parameters. -/
+theorem xRunsFrom_dropSlack [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
     {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {G G' : XSystem S α ι}
     (hfacts : xFacts rc lv G = xFacts rc lv G') :
-    ∀ (Δ Δ' pre pre' : XSystem S α ι), xDropNorm Δ = xDropNorm Δ' → xPars pre = xPars pre' →
-      (∀ it ∈ Δ, XItem.isNorm it = true → XItemOk E R weak rc lv G pre it) →
+    ∀ (Δ Δ' pre pre' : XSystem S α ι), xDropSlack Δ = xDropSlack Δ' → xPars pre = xPars pre' →
+      (∀ it ∈ Δ, XItem.isSlack it = true → XItemOk E R weak rc lv G pre it) →
       XRunsFrom E R weak rc lv G' pre' Δ' → XRunsFrom E R weak rc lv G pre Δ := by
   intro Δ
   induction Δ with
   | nil => exact fun _ _ _ _ _ _ _ => trivial
   | cons it rest ih =>
     intro Δ' pre pre' hdrop hpars hnorm hrun
-    have hnormpars : ∀ (X : XSystem S α ι) (jt : XItem S α ι), XItem.isNorm jt = true →
+    have hnormpars : ∀ (X : XSystem S α ι) (jt : XItem S α ι), XItem.isSlack jt = true →
         xPars (X ++ [jt]) = xPars X := fun X jt hjt => by
-      rw [xPars_append_norm (fun kt hkt => by
+      rw [xPars_append_slack (fun kt hkt => by
         rw [List.mem_singleton.mp hkt]; exact hjt)]
-    by_cases hit : XItem.isNorm it = true
+    by_cases hit : XItem.isSlack it = true
     · -- a normality condition: its own condition is given, and the rest still matches `Δ'`
       refine (XRunsFrom_cons ..).mpr ⟨hnorm it (List.mem_cons_self ..) hit, ?_⟩
-      rw [xDropNorm_cons_norm hit] at hdrop
+      rw [xDropSlack_cons_slack hit] at hdrop
       refine ih Δ' (pre ++ [it]) pre' hdrop (by rw [hnormpars pre it hit]; exact hpars)
-        (fun jt hjt hjn => xItemOk_norm_congr_pre hjn
+        (fun jt hjt hjn => xItemOk_slack_congr_pre hjn
           (hnorm jt (List.mem_cons_of_mem it hjt) hjn)) hrun
     · -- otherwise `Δ'` opens with a block of normality conditions, then the same item
-      rw [xDropNorm_cons_not_norm (by simpa using hit)] at hdrop
-      obtain ⟨A, rest', rfl, hA, hL⟩ := exists_dropNorm_cons Δ' it (xDropNorm rest) hdrop.symm
+      rw [xDropSlack_cons_not_slack (by simpa using hit)] at hdrop
+      obtain ⟨A, rest', rfl, hA, hL⟩ := exists_dropSlack_cons Δ' it (xDropSlack rest) hdrop.symm
       have hrun' := xRunsFrom_append_left A (it :: rest') pre' hrun
       rw [XRunsFrom_cons] at hrun'
       have hparsA : xPars (pre' ++ A) = xPars pre := by
-        rw [xPars_append_norm hA, hpars]
+        rw [xPars_append_slack hA, hpars]
       refine (XRunsFrom_cons ..).mpr
         ⟨xItemOk_congr_facts hfacts.symm (xItemOk_congr_pars hparsA hrun'.1), ?_⟩
       refine ih rest' (pre ++ [it]) (pre' ++ A ++ [it]) hL.symm ?_ ?_ hrun'.2
       · rw [xPars_append, xPars_append, hparsA]
-      · exact fun jt hjt hjn => xItemOk_norm_congr_pre hjn
+      · exact fun jt hjt hjn => xItemOk_slack_congr_pre hjn
           (hnorm jt (List.mem_cons_of_mem it hjt) hjn)
 
 end Drop2
@@ -2788,15 +2797,22 @@ section Subsume
 /-- **`Σ ≥ Σ'`** (procedure.tex:1652–1660): there is an invertible renaming `ρ` carrying `Φ, Ψ, 𝒞`
 and `σ` onto `Φ', Ψ', 𝒞', σ'` and `𝒩` into `𝒩'`.
 
-Read on the list, "the four components agree" is that the two systems agree once their normality
-conditions are dropped — and *in order*, which is how this encoding says what the thesis says with
-its separate `ar`: a `pub` item is never a normality condition, so the order of the parameters is
-part of the agreement and the levels come out equal on both sides
+Read on the list, "the components agree" is that the two systems agree once their normality
+conditions **and their first-order records** are dropped — and *in order*, which is how this
+encoding says what the thesis says with its separate `ar`: a `pub` item is neither of those, so the
+order of the parameters is part of the agreement and the levels come out equal on both sides
 (`parLevel_subsumes`, `dedLevel_subsumes`). That is the thesis' "renommage **bien formé**", and it
-is a theorem here rather than a clause. -/
+is a theorem here rather than a clause.
+
+The records are in the slack because the thesis' own prose puts them there — `σ'` is `σρ`
+"augmentée d'une substitution portant sur des variables n'apparaissant pas dans `var*(Σ)`"
+(procedure.tex:1663–1667), where the display two lines above asks `σρ = σ'` — and because `var*`,
+whose renaming this side condition is about, already ignores a first-order record. Without the
+slack the endgame's `Context` case could not build the subsumption it closes with, the system it
+reaches carrying the unifier's records at the rule's own fresh variables (findings 107, 109). -/
 def XSubsumes (Γ Γ' : XSystem S α ι) : Prop :=
-  ∃ ρ σ : Ren S α, RenInv ρ σ ∧ xDropNorm (xRen ρ Γ) = xDropNorm Γ' ∧
-    ∀ it ∈ xRen ρ Γ, XItem.isNorm it → it ∈ Γ'
+  ∃ ρ σ : Ren S α, RenInv ρ σ ∧ xDropSlack (xRen ρ Γ) = xDropSlack Γ' ∧
+    ∀ it ∈ xRen ρ Γ, XItem.isSlack it → it ∈ Γ'
 
 /-- **It is reflexive**, the identity renaming doing nothing — so a derivation satisfying the
 stopping condition has no two equal systems either. -/
@@ -2806,46 +2822,46 @@ theorem XSubsumes.refl (Γ : XSystem S α ι) : XSubsumes Γ Γ :=
 
 /-- **A renaming does not turn a normality condition into anything else**, so it commutes with
 dropping them. -/
-@[simp] theorem XItem.isNorm_ren (ρ : Ren S α) (it : XItem S α ι) :
-    XItem.isNorm (XItem.ren ρ it) = XItem.isNorm it := by
+@[simp] theorem XItem.isSlack_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.isSlack (XItem.ren ρ it) = XItem.isSlack it := by
   cases it <;> rfl
 
-theorem xDropNorm_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
-    xDropNorm (xRen ρ Γ) = xRen ρ (xDropNorm Γ) := by
-  rw [xDropNorm, xDropNorm, xRen, xRen, List.filter_map]
+theorem xDropSlack_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xDropSlack (xRen ρ Γ) = xRen ρ (xDropSlack Γ) := by
+  rw [xDropSlack, xDropSlack, xRen, xRen, List.filter_map]
   congr 1
-  exact List.filter_congr fun it _ => by rw [Function.comp_apply, XItem.isNorm_ren]
+  exact List.filter_congr fun it _ => by rw [Function.comp_apply, XItem.isSlack_ren]
 
 /-- A normality condition asks for nothing. -/
-theorem XItem.varRhs_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+theorem XItem.varRhs_of_isSlack {it : XItem S α ι} (h : XItem.isSlack it = true) :
     XItem.VarRhs it := by
-  cases it <;> simp_all [XItem.isNorm, XItem.VarRhs]
+  cases it <;> simp_all [XItem.isSlack, XItem.VarRhs]
 
-/-- **Adding normality conditions back cannot break a pairwise condition** that holds of them
-anyway — and a normality condition covers nothing, so disjointness holds of it. -/
-theorem pairwise_of_pairwise_xDropNorm {P : XItem S α ι → XItem S α ι → Prop}
-    (hn : ∀ it jt : XItem S α ι, XItem.isNorm it = true ∨ XItem.isNorm jt = true → P it jt) :
-    ∀ Γ : XSystem S α ι, (xDropNorm Γ).Pairwise P → Γ.Pairwise P := by
+/-- **Adding the slack items back cannot break a pairwise condition** that holds of them
+anyway — and neither a normality condition nor a record covers anything, so disjointness holds. -/
+theorem pairwise_of_pairwise_xDropSlack {P : XItem S α ι → XItem S α ι → Prop}
+    (hn : ∀ it jt : XItem S α ι, XItem.isSlack it = true ∨ XItem.isSlack jt = true → P it jt) :
+    ∀ Γ : XSystem S α ι, (xDropSlack Γ).Pairwise P → Γ.Pairwise P := by
   intro Γ
   induction Γ with
   | nil => exact fun _ => List.Pairwise.nil
   | cons it rest ih =>
     intro hpw
-    by_cases hit : XItem.isNorm it = true
-    · rw [xDropNorm_cons_norm hit] at hpw
+    by_cases hit : XItem.isSlack it = true
+    · rw [xDropSlack_cons_slack hit] at hpw
       exact List.Pairwise.cons (fun jt _ => hn it jt (Or.inl hit)) (ih hpw)
-    · rw [xDropNorm_cons_not_norm (by simpa using hit), List.pairwise_cons] at hpw
+    · rw [xDropSlack_cons_not_slack (by simpa using hit), List.pairwise_cons] at hpw
       refine List.Pairwise.cons (fun jt hjt => ?_) (ih hpw.2)
-      by_cases hjn : XItem.isNorm jt = true
+      by_cases hjn : XItem.isSlack jt = true
       · exact hn it jt (Or.inr hjn)
       · exact hpw.1 jt (List.mem_filter.mpr ⟨hjt, by simpa using hjn⟩)
 
 /-- **A non-normality item of `Σ` has its renaming in `Σ'`** — the four components the order asks
 to agree exactly. -/
-theorem mem_of_not_isNorm {Γ Γ' : XSystem S α ι} {ρ : Ren S α}
-    (heq : xDropNorm (xRen ρ Γ) = xDropNorm Γ') {it : XItem S α ι} (hit : it ∈ Γ)
-    (hn : XItem.isNorm it = false) : XItem.ren ρ it ∈ Γ' := by
-  have hmem : XItem.ren ρ it ∈ xDropNorm (xRen ρ Γ) :=
+theorem mem_of_not_isSlack {Γ Γ' : XSystem S α ι} {ρ : Ren S α}
+    (heq : xDropSlack (xRen ρ Γ) = xDropSlack Γ') {it : XItem S α ι} (hit : it ∈ Γ)
+    (hn : XItem.isSlack it = false) : XItem.ren ρ it ∈ Γ' := by
+  have hmem : XItem.ren ρ it ∈ xDropSlack (xRen ρ Γ) :=
     List.mem_filter.mpr ⟨mem_xRen_of_mem hit, by simp [hn]⟩
   rw [heq] at hmem
   exact (List.mem_filter.mp hmem).1
@@ -2864,36 +2880,36 @@ theorem neqv_of_neqv_ren {E : Rules S α} {ρ : Ren S α} {τ : S.Srt} {u v : Va
 variable [DecidableEq (Sigma α)]
 
 /-- And it covers nothing. -/
-theorem XItem.covered_eq_empty_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+theorem XItem.covered_eq_empty_of_isSlack {it : XItem S α ι} (h : XItem.isSlack it = true) :
     XItem.covered it = (∅ : Set (Sigma α)) := by
-  cases it <;> first | rfl | simp_all [XItem.isNorm]
+  cases it <;> first | rfl | simp_all [XItem.isSlack]
 
 /-- **`prop:syst_equiv_sub` (1), the pre-resolved clause**: a system subsuming a pre-resolved one is
 pre-resolved. Read through `xPreResolved_iff_pairwise`, the two halves are the two readings a
 renaming transports — whether a constraint asks for a variable, and which variables it covers —
-and the normality conditions that `𝒩` carries slack at are harmless, covering nothing. -/
+and the items the order carries slack at are harmless, covering nothing. -/
 theorem XSubsumes.preResolved {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ')
     (hpre : XPreResolved Γ') : XPreResolved Γ := by
   obtain ⟨ρ, σ, hinv, heq, -⟩ := h
   have hρ := hinv.injective
   obtain ⟨hvar', hpw'⟩ := xPreResolved_iff_pairwise.mp hpre
   refine xPreResolved_iff_pairwise.mpr ⟨fun it hit => ?_, ?_⟩
-  · by_cases hn : XItem.isNorm it = true
-    · exact XItem.varRhs_of_isNorm hn
+  · by_cases hn : XItem.isSlack it = true
+    · exact XItem.varRhs_of_isSlack hn
     · refine (XItem.varRhs_ren hρ it).mp (hvar' _ ?_)
-      have hmem : XItem.ren ρ it ∈ xDropNorm (xRen ρ Γ) :=
+      have hmem : XItem.ren ρ it ∈ xDropSlack (xRen ρ Γ) :=
         List.mem_filter.mpr ⟨mem_xRen_of_mem hit, by simpa using hn⟩
       rw [heq] at hmem
       exact (List.mem_filter.mp hmem).1
-  · have hdrop : (xDropNorm Γ').Pairwise
+  · have hdrop : (xDropSlack Γ').Pairwise
         fun it it' => Disjoint (XItem.covered it) (XItem.covered it') :=
       hpw'.sublist List.filter_sublist
-    rw [← heq, xDropNorm_xRen, xRen, List.pairwise_map] at hdrop
-    refine pairwise_of_pairwise_xDropNorm (fun it jt hor => ?_) Γ ?_
+    rw [← heq, xDropSlack_xRen, xRen, List.pairwise_map] at hdrop
+    refine pairwise_of_pairwise_xDropSlack (fun it jt hor => ?_) Γ ?_
     · rcases hor with hor | hor
-      · rw [XItem.covered_eq_empty_of_isNorm hor]
+      · rw [XItem.covered_eq_empty_of_isSlack hor]
         exact disjoint_bot_left
-      · rw [XItem.covered_eq_empty_of_isNorm hor]
+      · rw [XItem.covered_eq_empty_of_isSlack hor]
         exact disjoint_bot_right
     · refine hdrop.imp fun {it jt} hd => ?_
       rw [XItem.covered_ren, XItem.covered_ren,
@@ -2909,15 +2925,15 @@ theorem XSubsumes.resolved {E R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XS
   obtain ⟨ρ, σ, hinv, heq, hnorm⟩ := h
   refine ⟨XSubsumes.preResolved ⟨ρ, σ, hinv, heq, hnorm⟩ hres.pre, fun it hit hiseq => ?_,
     fun {τ u v} hmem => ?_, fun {τ t} hmem i => ?_⟩
-  · refine hres.noEq _ (mem_of_not_isNorm heq hit ?_) ((XItem.isEq_ren ρ it).mpr hiseq)
-    cases it <;> simp_all [XItem.isNorm, XItem.IsEq]
-  · exact neqv_of_neqv_ren (hres.neq (mem_of_not_isNorm heq hmem rfl))
+  · refine hres.noEq _ (mem_of_not_isSlack heq hit ?_) ((XItem.isEq_ren ρ it).mpr hiseq)
+    cases it <;> simp_all [XItem.isSlack, XItem.IsEq]
+  · exact neqv_of_neqv_ren (hres.neq (mem_of_not_isSlack heq hmem rfl))
   · exact normal_of_normal_subst (hres.norm (hnorm _ (mem_xRen_of_mem hmem) rfl) i)
 
 /-- **`prop:syst_equiv_sub` (5)**: "toute solution de `Σ'` est solution de `Σ`"
-(procedure.tex:1692). Two steps. The extra normality conditions `𝒩ρ ⊆ 𝒩'` allows are dropped
-first — a solution does not read them, beyond having to meet them, and `Σ` has fewer to meet
-(`xRunsFrom_dropNorm`). What is left is a solution of `Σρ`, and renaming it by `ρ⁻¹` is a solution
+(procedure.tex:1692). Two steps. The extra normality conditions and records the order allows are
+dropped first — a solution does not read them, beyond having to meet them, and `Σ` has fewer to meet
+(`xRunsFrom_dropSlack`). What is left is a solution of `Σρ`, and renaming it by `ρ⁻¹` is a solution
 of `Σ`, since `Σρρ⁻¹ = Σ`. -/
 theorem XSubsumes.satBy [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSystem S α ι}
     (h : XSubsumes Γ Γ') {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
@@ -2926,12 +2942,12 @@ theorem XSubsumes.satBy [Kinds S] {E R : Rules S α} {weak : Bool} {Γ Γ' : XSy
       XSatBy E R weak rc' lv' Γ := by
   obtain ⟨ρ, σ, hinv, hdrop, hnorm⟩ := h
   have hfacts : xFacts rc lv (xRen ρ Γ) = xFacts rc lv Γ' := by
-    rw [← xFacts_xDropNorm rc lv (xRen ρ Γ), ← xFacts_xDropNorm rc lv Γ', hdrop]
+    rw [← xFacts_xDropSlack rc lv (xRen ρ Γ), ← xFacts_xDropSlack rc lv Γ', hdrop]
   have hsat₁ : XSatBy E R weak rc lv (xRen ρ Γ) := by
-    refine xRunsFrom_dropNorm hfacts (xRen ρ Γ) Γ' [] [] hdrop rfl ?_ hsat
+    refine xRunsFrom_dropSlack hfacts (xRen ρ Γ) Γ' [] [] hdrop rfl ?_ hsat
     intro it hit hin
     obtain ⟨pre', -, hok⟩ := XRunsFrom.exists_ok_of_mem hsat it (hnorm it hit hin)
-    exact xItemOk_norm_congr_pre hin (xItemOk_congr_facts hfacts.symm hok)
+    exact xItemOk_slack_congr_pre hin (xItemOk_congr_facts hfacts.symm hok)
   refine ⟨rcRen σ ρ rc, lvRen σ ρ lv, ?_⟩
   have hsat₂ := xSatBy_ren hinv.right hsat₁
   rwa [xRen_xRen hinv.left] at hsat₂
@@ -2954,14 +2970,14 @@ theorem parLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
       ∀ p : Sigma α, parLevel Γ' ⟨p.1, ρ p.1 p.2⟩ = parLevel Γ p := by
   obtain ⟨ρ, σ, hinv, heq, -⟩ := h
   refine ⟨ρ, hinv.injective, fun p => ?_⟩
-  rw [← parLevel_xDropNorm Γ', ← heq, parLevel_xDropNorm, parLevel_xRen hinv.injective]
+  rw [← parLevel_xDropSlack Γ', ← heq, parLevel_xDropSlack, parLevel_xRen hinv.injective]
 
 theorem dedLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
     ∃ ρ : Ren S α, ρ.Injective ∧
       ∀ p : Sigma α, dedLevel Γ' ⟨p.1, ρ p.1 p.2⟩ = dedLevel Γ p := by
   obtain ⟨ρ, σ, hinv, heq, -⟩ := h
   refine ⟨ρ, hinv.injective, fun p => ?_⟩
-  rw [← dedLevel_xDropNorm Γ', ← heq, dedLevel_xDropNorm, dedLevel_xRen hinv.injective]
+  rw [← dedLevel_xDropSlack Γ', ← heq, dedLevel_xDropSlack, dedLevel_xRen hinv.injective]
 
 end Subsume
 

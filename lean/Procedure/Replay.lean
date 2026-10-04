@@ -5,25 +5,26 @@ import Procedure.Rename
 
 `prop:syst_equiv_sub` (6) asks: if `Σ' ⟹ Σ₁'` and `Σ ≥ Σ'`, then `Σ ⟹ Σ₁` for some `Σ₁ ≥ Σ₁'`.
 Subsumption is two things at once (procedure.tex:1653–1659): a renaming carrying `Φ, Ψ, 𝒞, σ` onto
-`Φ', Ψ', 𝒞', σ'`, and the inclusion `𝒩ρ ⊆ 𝒩'` of the normality conditions. `Procedure/Rename.lean`
-does the renaming half; this file does the other, and then the two compose.
+`Φ', Ψ', 𝒞', σ'`, and the slack `𝒩ρ ⊆ 𝒩'` — together with the slack on the **first-order records**
+that finding 109 adds, for the same reasons and read the same way. `Procedure/Rename.lean` does the
+renaming half; this file does the other, and then the two compose.
 
-The second half is the statement that a step replays **at a system with fewer normality
-conditions** — `XSubN`, which is `≥` with the renaming taken out. It is not a formality, because
-`𝒩` is a *set* in the thesis and a stretch of the list here: the extra conditions sit anywhere, so
-each rule's split `Γ₁ ++ it :: Γ₂` has to be transported, and the output's own normality conditions
-have to be matched back up.
+The second half is the statement that a step replays **at a system with fewer of those items** —
+`XSubN`, which is `≥` with the renaming taken out. It is not a formality, because `𝒩` is a *set* in
+the thesis and a stretch of the list here: the extra items sit anywhere, so each rule's split
+`Γ₁ ++ it :: Γ₂` has to be transported, and the output's own slack items have to be matched back up.
 
-What makes it go through is that the extra conditions are invisible to every premise. Two reasons,
-and each rule uses both:
+What makes it go through is that the extra items are invisible to every premise. Two reasons, and
+each rule uses both:
 
-* a normality condition contributes to no *positional* reading — `xPars`, `xSolved`, `xCovered`,
-  `xIntro`, the facts `Φλ, 𝒞λ`, the levels `parLevel` and `dedLevel` — so all of those are read off
-  `xDropNorm Σ` and are literally equal on the two systems;
+* neither a normality condition nor a record contributes to any *positional* reading — `xPars`,
+  `xCovered`, the facts `Φλ, 𝒞λ`, the levels `parLevel` and `dedLevel` — so all of those are read
+  off `xDropSlack Σ` and are literally equal on the two systems;
 * every item of the poorer system is an item of the richer one, so the readings that *do* see them,
-  `var(Σ)` through the values, only grow. Every premise that reads `var(Σ)`, `intro(Σ)` or
-  `supp(σ)` is a **freshness** premise — and freshness for the richer system is freshness for the
-  poorer.
+  `var(Σ)` through the values and — for a record — `supp(σ)` and `intro(Σ)`, only grow. Every
+  premise that reads `var(Σ)`, `intro(Σ)` or `supp(σ)` is a **freshness** premise, and freshness
+  for the richer system is freshness for the poorer: `xSolved_mono` and `xIntro_mono` are where the
+  records are spent, the other readings staying equalities.
 
 `Narrowing`'s side condition on `𝒩` is the one that reads the conditions positively, and it reads
 them negatively: the replaced term must not already be marked normal. Fewer conditions, fewer
@@ -41,37 +42,37 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 section Drop
 
 /-- **`Σ ≥ Σ'` with the renaming taken out**: the two systems agree away from their normality
-conditions, and every normality condition of the first is one of the second. -/
+conditions and first-order records, and every such item of the first is one of the second. -/
 def XSubN (Γ Γ' : XSystem S α ι) : Prop :=
-  xDropNorm Γ = xDropNorm Γ' ∧ ∀ it ∈ Γ, XItem.isNorm it → it ∈ Γ'
+  xDropSlack Γ = xDropSlack Γ' ∧ ∀ it ∈ Γ, XItem.isSlack it → it ∈ Γ'
 
-theorem mem_xDropNorm_iff {Γ : XSystem S α ι} {it : XItem S α ι} :
-    it ∈ xDropNorm Γ ↔ it ∈ Γ ∧ XItem.isNorm it = false := by
-  rw [xDropNorm, List.mem_filter]
+theorem mem_xDropSlack_iff {Γ : XSystem S α ι} {it : XItem S α ι} :
+    it ∈ xDropSlack Γ ↔ it ∈ Γ ∧ XItem.isSlack it = false := by
+  rw [xDropSlack, List.mem_filter]
   exact and_congr_right fun _ => by simp
 
-theorem xDropNorm_append (A B : XSystem S α ι) :
-    xDropNorm (A ++ B) = xDropNorm A ++ xDropNorm B := List.filter_append ..
+theorem xDropSlack_append (A B : XSystem S α ι) :
+    xDropSlack (A ++ B) = xDropSlack A ++ xDropSlack B := List.filter_append ..
 
-theorem xDropNorm_eq_nil_of_all_norm {A : XSystem S α ι}
-    (h : ∀ it ∈ A, XItem.isNorm it = true) : xDropNorm A = [] := by
-  rw [xDropNorm, List.filter_eq_nil_iff]
+theorem xDropSlack_eq_nil_of_all_slack {A : XSystem S α ι}
+    (h : ∀ it ∈ A, XItem.isSlack it = true) : xDropSlack A = [] := by
+  rw [xDropSlack, List.filter_eq_nil_iff]
   intro it hit
   simp [h it hit]
 
-theorem xDropNorm_idem (Γ : XSystem S α ι) : xDropNorm (xDropNorm Γ) = xDropNorm Γ := by
+theorem xDropSlack_idem (Γ : XSystem S α ι) : xDropSlack (xDropSlack Γ) = xDropSlack Γ := by
   refine List.filter_eq_self.mpr fun it hit => ?_
-  simp [(mem_xDropNorm_iff.mp hit).2]
+  simp [(mem_xDropSlack_iff.mp hit).2]
 
 /-- **The poorer system's items are the richer one's.** -/
 theorem XSubN.subset {Γ Γ' : XSystem S α ι} (h : XSubN Γ Γ') : ∀ it ∈ Γ, it ∈ Γ' := by
   intro it hit
-  by_cases hn : XItem.isNorm it = true
+  by_cases hn : XItem.isSlack it = true
   · exact h.2 it hit hn
-  · have hmem : it ∈ xDropNorm Γ' := by
+  · have hmem : it ∈ xDropSlack Γ' := by
       rw [← h.1]
-      exact mem_xDropNorm_iff.mpr ⟨hit, by simpa using hn⟩
-    exact (mem_xDropNorm_iff.mp hmem).1
+      exact mem_xDropSlack_iff.mpr ⟨hit, by simpa using hn⟩
+    exact (mem_xDropSlack_iff.mp hmem).1
 
 theorem XSubN.refl (Γ : XSystem S α ι) : XSubN Γ Γ := ⟨rfl, fun _ hit _ => hit⟩
 
@@ -82,48 +83,48 @@ order, with some normality conditions missing, so it has a matching position. Wh
 conditions sit next to the split point the choice is not unique, and any choice does.
 -/
 
-theorem exists_split_of_dropNorm : ∀ (L₁ : XSystem S α ι) (Γ L₂ : XSystem S α ι),
-    xDropNorm Γ = L₁ ++ L₂ →
-    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropNorm A = L₁ ∧ xDropNorm B = L₂ := by
+theorem exists_split_of_dropSlack : ∀ (L₁ : XSystem S α ι) (Γ L₂ : XSystem S α ι),
+    xDropSlack Γ = L₁ ++ L₂ →
+    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropSlack A = L₁ ∧ xDropSlack B = L₂ := by
   intro L₁
   induction L₁ with
   | nil => exact fun Γ L₂ h => ⟨[], Γ, rfl, rfl, h⟩
   | cons it L₁' ih =>
     intro Γ L₂ h
     rw [List.cons_append] at h
-    have hit : XItem.isNorm it = false := by
-      have hmem : it ∈ xDropNorm Γ := by
+    have hit : XItem.isSlack it = false := by
+      have hmem : it ∈ xDropSlack Γ := by
         rw [h]
         exact List.mem_cons_self ..
-      exact (mem_xDropNorm_iff.mp hmem).2
-    obtain ⟨A₀, rest, hdec₀, hA₀, hrest⟩ := exists_dropNorm_cons Γ it (L₁' ++ L₂) h
+      exact (mem_xDropSlack_iff.mp hmem).2
+    obtain ⟨A₀, rest, hdec₀, hA₀, hrest⟩ := exists_dropSlack_cons Γ it (L₁' ++ L₂) h
     obtain ⟨A₁, B, hdec, hA₁, hB⟩ := ih rest L₂ hrest
     refine ⟨A₀ ++ it :: A₁, B, ?_, ?_, hB⟩
     · rw [hdec₀, hdec, List.append_assoc, List.cons_append]
-    · rw [xDropNorm_append, xDropNorm_eq_nil_of_all_norm hA₀, List.nil_append,
-        xDropNorm_cons_not_norm hit, hA₁]
+    · rw [xDropSlack_append, xDropSlack_eq_nil_of_all_slack hA₀, List.nil_append,
+        xDropSlack_cons_not_slack hit, hA₁]
 
-theorem exists_split_cons_of_dropNorm {Γ A' B' : XSystem S α ι} {it : XItem S α ι}
-    (h : xDropNorm Γ = xDropNorm (A' ++ it :: B')) (hit : XItem.isNorm it = false) :
-    ∃ A B : XSystem S α ι, Γ = A ++ it :: B ∧ xDropNorm A = xDropNorm A' ∧
-      xDropNorm B = xDropNorm B' := by
-  rw [xDropNorm_append, xDropNorm_cons_not_norm hit] at h
-  obtain ⟨A, B₀, hdec, hA, hB₀⟩ := exists_split_of_dropNorm _ _ _ h
-  obtain ⟨A₂, B, hdec₂, hA₂, hB⟩ := exists_dropNorm_cons B₀ it (xDropNorm B') hB₀
+theorem exists_split_cons_of_dropSlack {Γ A' B' : XSystem S α ι} {it : XItem S α ι}
+    (h : xDropSlack Γ = xDropSlack (A' ++ it :: B')) (hit : XItem.isSlack it = false) :
+    ∃ A B : XSystem S α ι, Γ = A ++ it :: B ∧ xDropSlack A = xDropSlack A' ∧
+      xDropSlack B = xDropSlack B' := by
+  rw [xDropSlack_append, xDropSlack_cons_not_slack hit] at h
+  obtain ⟨A, B₀, hdec, hA, hB₀⟩ := exists_split_of_dropSlack _ _ _ h
+  obtain ⟨A₂, B, hdec₂, hA₂, hB⟩ := exists_dropSlack_cons B₀ it (xDropSlack B') hB₀
   refine ⟨A ++ A₂, B, ?_, ?_, hB⟩
   · rw [hdec, hdec₂, List.append_assoc]
-  · rw [xDropNorm_append, xDropNorm_eq_nil_of_all_norm hA₂, List.append_nil, hA]
+  · rw [xDropSlack_append, xDropSlack_eq_nil_of_all_slack hA₂, List.append_nil, hA]
 
-theorem exists_split_append_of_dropNorm {Γ A' B' : XSystem S α ι}
-    (h : xDropNorm Γ = xDropNorm (A' ++ B')) :
-    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropNorm A = xDropNorm A' ∧
-      xDropNorm B = xDropNorm B' := by
-  rw [xDropNorm_append] at h
-  exact exists_split_of_dropNorm _ _ _ h
+theorem exists_split_append_of_dropSlack {Γ A' B' : XSystem S α ι}
+    (h : xDropSlack Γ = xDropSlack (A' ++ B')) :
+    ∃ A B : XSystem S α ι, Γ = A ++ B ∧ xDropSlack A = xDropSlack A' ∧
+      xDropSlack B = xDropSlack B' := by
+  rw [xDropSlack_append] at h
+  exact exists_split_of_dropSlack _ _ _ h
 
 /-- **A normality condition sits in a list of the shape the rules build only in its two ends.** -/
-theorem norm_mem_append_cons_iff {it₀ : XItem S α ι} (h : XItem.isNorm it₀ = false)
-    {A B : XSystem S α ι} {jt : XItem S α ι} (hn : XItem.isNorm jt = true) :
+theorem norm_mem_append_cons_iff {it₀ : XItem S α ι} (h : XItem.isSlack it₀ = false)
+    {A B : XSystem S α ι} {jt : XItem S α ι} (hn : XItem.isSlack jt = true) :
     jt ∈ A ++ it₀ :: B ↔ jt ∈ A ∨ jt ∈ B := by
   rw [List.mem_append, List.mem_cons]
   constructor
@@ -138,33 +139,33 @@ theorem norm_mem_append_cons_iff {it₀ : XItem S α ι} (h : XItem.isNorm it₀
 
 /-! ### The readings that do not see a normality condition -/
 
-theorem mem_mapOpt_dropNorm {β : Type} {g : XItem S α ι → Option β}
-    (hg : ∀ it : XItem S α ι, XItem.isNorm it = true → g it = none) (Γ : XSystem S α ι)
-    (b : β) : some b ∈ Γ.map g ↔ some b ∈ (xDropNorm Γ).map g := by
+theorem mem_mapOpt_dropSlack {β : Type} {g : XItem S α ι → Option β}
+    (hg : ∀ it : XItem S α ι, XItem.isSlack it = true → g it = none) (Γ : XSystem S α ι)
+    (b : β) : some b ∈ Γ.map g ↔ some b ∈ (xDropSlack Γ).map g := by
   constructor
   · intro hb
     obtain ⟨it, hit, hitb⟩ := List.mem_map.mp hb
-    refine List.mem_map.mpr ⟨it, mem_xDropNorm_iff.mpr ⟨hit, ?_⟩, hitb⟩
+    refine List.mem_map.mpr ⟨it, mem_xDropSlack_iff.mpr ⟨hit, ?_⟩, hitb⟩
     by_contra hc
     rw [hg it (by simpa using hc)] at hitb
     exact absurd hitb (by simp)
   · intro hb
     obtain ⟨it, hit, hitb⟩ := List.mem_map.mp hb
-    exact List.mem_map.mpr ⟨it, (mem_xDropNorm_iff.mp hit).1, hitb⟩
+    exact List.mem_map.mpr ⟨it, (mem_xDropSlack_iff.mp hit).1, hitb⟩
 
-theorem biUnion_dropNorm {γ : Type} {f : XItem S α ι → Set γ}
-    (hf : ∀ it : XItem S α ι, XItem.isNorm it = true → f it = ∅) (Γ : XSystem S α ι) :
-    (⋃ it ∈ Γ, f it) = ⋃ it ∈ xDropNorm Γ, f it := by
+theorem biUnion_dropSlack {γ : Type} {f : XItem S α ι → Set γ}
+    (hf : ∀ it : XItem S α ι, XItem.isSlack it = true → f it = ∅) (Γ : XSystem S α ι) :
+    (⋃ it ∈ Γ, f it) = ⋃ it ∈ xDropSlack Γ, f it := by
   ext x
   simp only [Set.mem_iUnion₂]
   constructor
   · rintro ⟨it, hit, hx⟩
-    refine ⟨it, mem_xDropNorm_iff.mpr ⟨hit, ?_⟩, hx⟩
+    refine ⟨it, mem_xDropSlack_iff.mpr ⟨hit, ?_⟩, hx⟩
     by_contra hc
     rw [hf it (by simpa using hc)] at hx
     exact absurd hx (by simp)
   · rintro ⟨it, hit, hx⟩
-    exact ⟨it, (mem_xDropNorm_iff.mp hit).1, hx⟩
+    exact ⟨it, (mem_xDropSlack_iff.mp hit).1, hx⟩
 
 theorem biUnion_mono {γ : Type} {f : XItem S α ι → Set γ} {Γ Γ' : XSystem S α ι}
     (h : ∀ it ∈ Γ, it ∈ Γ') : (⋃ it ∈ Γ, f it) ⊆ ⋃ it ∈ Γ', f it := by
@@ -173,99 +174,92 @@ theorem biUnion_mono {γ : Type} {f : XItem S α ι → Set γ} {Γ Γ' : XSyste
   obtain ⟨it, hit, hx⟩ := hx
   exact ⟨it, h it hit, hx⟩
 
-theorem XItem.solvedVar_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
-    XItem.solvedVar it = none := by
-  cases it <;> simp_all [XItem.isNorm, XItem.solvedVar]
-
-theorem XItem.par_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+theorem XItem.par_of_isSlack {it : XItem S α ι} (h : XItem.isSlack it = true) :
     XItem.par it = none := by
-  cases it <;> simp_all [XItem.isNorm, XItem.par]
+  cases it <;> simp_all [XItem.isSlack, XItem.par]
 
-theorem XItem.dedVar_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
+theorem XItem.dedVar_of_isSlack {it : XItem S α ι} (h : XItem.isSlack it = true) :
     XItem.dedVar it = none := by
-  cases it <;> simp_all [XItem.isNorm, XItem.dedVar]
+  cases it <;> simp_all [XItem.isSlack, XItem.dedVar]
 
-theorem XItem.intro_of_isNorm {it : XItem S α ι} (h : XItem.isNorm it = true) :
-    XItem.intro it = ∅ := by
-  cases it <;> simp_all [XItem.isNorm, XItem.intro, XItem.bound]
-
-/-- **The support of `σ` is read off the system without its normality conditions.** -/
-theorem xSolved_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
-    xSolved Γ = xSolved Γ' := by
-  ext p
-  change some p ∈ Γ.map XItem.solvedVar ↔ some p ∈ Γ'.map XItem.solvedVar
-  rw [mem_mapOpt_dropNorm (fun _ => XItem.solvedVar_of_isNorm) Γ,
-    mem_mapOpt_dropNorm (fun _ => XItem.solvedVar_of_isNorm) Γ', h]
+/-- **The support of `σ` only grows.** This is the one reading, with `xIntro` below, that a record
+*is* visible to — and a record is one of the items the order lets the poorer system be missing
+(finding 109), so what holds here is an inclusion and not an equality. It points the right way:
+every premise that reads `supp(σ)` reads it **negatively**, asking a variable to be unresolved, and
+being unresolved in the richer system implies it in the poorer. -/
+theorem xSolved_mono {Γ Γ' : XSystem S α ι} (h : ∀ it ∈ Γ, it ∈ Γ') :
+    xSolved Γ ⊆ xSolved Γ' := by
+  intro p hp
+  obtain ⟨it, hit, hp'⟩ := List.mem_map.mp hp
+  exact List.mem_map.mpr ⟨it, h it hit, hp'⟩
 
 /-- **And so are the parameters.** -/
-theorem xPars_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
+theorem xPars_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') :
     xPars Γ = xPars Γ' := by
   ext p
   change some p ∈ Γ.map XItem.par ↔ some p ∈ Γ'.map XItem.par
-  rw [mem_mapOpt_dropNorm (fun _ => XItem.par_of_isNorm) Γ,
-    mem_mapOpt_dropNorm (fun _ => XItem.par_of_isNorm) Γ', h]
+  rw [mem_mapOpt_dropSlack (fun _ => XItem.par_of_isSlack) Γ,
+    mem_mapOpt_dropSlack (fun _ => XItem.par_of_isSlack) Γ', h]
 
 /-- **And the constraints' variables.** -/
-theorem xDed_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
+theorem xDed_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') :
     xDed Γ = xDed Γ' := by
   ext p
   change some p ∈ Γ.map XItem.dedVar ↔ some p ∈ Γ'.map XItem.dedVar
-  rw [mem_mapOpt_dropNorm (fun _ => XItem.dedVar_of_isNorm) Γ,
-    mem_mapOpt_dropNorm (fun _ => XItem.dedVar_of_isNorm) Γ', h]
+  rw [mem_mapOpt_dropSlack (fun _ => XItem.dedVar_of_isSlack) Γ,
+    mem_mapOpt_dropSlack (fun _ => XItem.dedVar_of_isSlack) Γ', h]
 
 /-- **And the variables of the values of `Φ` and `𝒞`** — the reading `Narrowing`'s redex premise
 asks for, which is exactly why it has to be that reading and not `var*(Σ)` (finding 88). -/
 theorem xPhiVars_congr [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
-    (h : xDropNorm Γ = xDropNorm Γ') : xPhiVars Γ = xPhiVars Γ' := by
+    (h : xDropSlack Γ = xDropSlack Γ') : xPhiVars Γ = xPhiVars Γ' := by
   rw [xPhiVars, xPhiVars,
-    biUnion_dropNorm (fun it hit => by cases it <;> simp_all [XItem.isNorm, XItem.phiVars]) Γ,
-    biUnion_dropNorm (fun it hit => by cases it <;> simp_all [XItem.isNorm, XItem.phiVars]) Γ', h]
+    biUnion_dropSlack (fun it hit => by cases it <;> simp_all [XItem.isSlack, XItem.phiVars]) Γ,
+    biUnion_dropSlack (fun it hit => by cases it <;> simp_all [XItem.isSlack, XItem.phiVars]) Γ', h]
 
-/-- **And the variables the system introduces.** -/
-theorem xIntro_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
-    xIntro Γ = xIntro Γ' := by
-  rw [xIntro, xIntro, biUnion_dropNorm (fun _ => XItem.intro_of_isNorm) Γ,
-    biUnion_dropNorm (fun _ => XItem.intro_of_isNorm) Γ', h]
+/-- **And the variables the system introduces**, for the same reason and read the same way: every
+premise that reads `intro(Σ)` is a freshness premise. -/
+theorem xIntro_mono {Γ Γ' : XSystem S α ι} (h : ∀ it ∈ Γ, it ∈ Γ') :
+    xIntro Γ ⊆ xIntro Γ' := biUnion_mono h
 
 /-- **A non-normality item is in one system exactly when it is in the other.** -/
-theorem mem_congr_of_dropNorm {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ')
-    {it : XItem S α ι} (hit : XItem.isNorm it = false) : it ∈ Γ ↔ it ∈ Γ' := by
+theorem mem_congr_of_dropSlack {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ')
+    {it : XItem S α ι} (hit : XItem.isSlack it = false) : it ∈ Γ ↔ it ∈ Γ' := by
   constructor
   · intro hm
-    have : it ∈ xDropNorm Γ' := by rw [← h]; exact mem_xDropNorm_iff.mpr ⟨hm, hit⟩
-    exact (mem_xDropNorm_iff.mp this).1
+    have : it ∈ xDropSlack Γ' := by rw [← h]; exact mem_xDropSlack_iff.mpr ⟨hm, hit⟩
+    exact (mem_xDropSlack_iff.mp this).1
   · intro hm
-    have : it ∈ xDropNorm Γ := by rw [h]; exact mem_xDropNorm_iff.mpr ⟨hm, hit⟩
-    exact (mem_xDropNorm_iff.mp this).1
+    have : it ∈ xDropSlack Γ := by rw [h]; exact mem_xDropSlack_iff.mpr ⟨hm, hit⟩
+    exact (mem_xDropSlack_iff.mp this).1
 
 /-- **So the environment rules are the same.** -/
-theorem xRule_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') {τ : S.Srt}
+theorem xRule_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') {τ : S.Srt}
     {M : Term S α τ} {t : Val S α ι τ} : XRule Γ M t ↔ XRule Γ' M t :=
-  mem_congr_of_dropNorm h rfl
+  mem_congr_of_dropSlack h rfl
 
 /-- **And a recipe is legal at the same positions.** -/
 theorem xRecipeOpen_congr [Kinds S] [DecidableEq (Sigma α)] {Γ Γ' : XSystem S α ι}
-    (h : xDropNorm Γ = xDropNorm Γ') {τ : S.Srt} {M : Term S α τ}
+    (h : xDropSlack Γ = xDropSlack Γ') {τ : S.Srt} {M : Term S α τ}
     (hM : XRecipeOpen Γ M) : XRecipeOpen Γ' M := by
   have he : xPars Γ ∪ xDed Γ = xPars Γ' ∪ xDed Γ' := by rw [xPars_congr h, xDed_congr h]
   exact RecipeIn.mono he.subset hM
 
-/-- **And a unifier is well formed for one exactly when it is for the other.** -/
-theorem foOk_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') {μ : Subst S α α}
-    (hμ : FoOk μ Γ) : FoOk μ Γ' := by
-  rw [FoOk, ← xSolved_congr h]
-  exact hμ
+/-- **And a unifier well formed for the richer system is well formed for the poorer** — `FoOk`
+asking a variable *not* to be resolved, which is the negative reading `xSolved_mono` serves. -/
+theorem foOk_mono {Γ Γ' : XSystem S α ι} (h : ∀ it ∈ Γ', it ∈ Γ) {μ : Subst S α α}
+    (hμ : FoOk μ Γ) : FoOk μ Γ' := fun p hp => hμ p (xSolved_mono h hp)
 
 section Dec
 
 variable [DecidableEq (Sigma α)]
 
 /-- **And what the system covers.** -/
-theorem xCovered_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') :
+theorem xCovered_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') :
     xCovered Γ = xCovered Γ' := by
   rw [xCovered, xCovered,
-    biUnion_dropNorm (fun _ => XItem.covered_eq_empty_of_isNorm) Γ,
-    biUnion_dropNorm (fun _ => XItem.covered_eq_empty_of_isNorm) Γ', h]
+    biUnion_dropSlack (fun _ => XItem.covered_eq_empty_of_isSlack) Γ,
+    biUnion_dropSlack (fun _ => XItem.covered_eq_empty_of_isSlack) Γ', h]
 
 /-- **A normality condition is still a variable of the system**, so `var(Σ)` only grows — which is
 the direction every freshness premise needs. -/
@@ -279,21 +273,21 @@ theorem xVars_mono_of_subset {Γ Γ' : XSystem S α ι} (h : ∀ it ∈ Γ, it �
     (Set.union_subset_union (xValVars_mono_of_subset h) (biUnion_mono h)) (biUnion_mono h)
 
 /-- **The levels are read off the system without its normality conditions.** -/
-theorem parLevel_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') (p : Sigma α) :
+theorem parLevel_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') (p : Sigma α) :
     parLevel Γ p = parLevel Γ' p := by
-  rw [← parLevel_xDropNorm, h, parLevel_xDropNorm]
+  rw [← parLevel_xDropSlack, h, parLevel_xDropSlack]
 
-theorem dedLevel_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') (p : Sigma α) :
+theorem dedLevel_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') (p : Sigma α) :
     dedLevel Γ p = dedLevel Γ' p := by
-  rw [← dedLevel_xDropNorm, h, dedLevel_xDropNorm]
+  rw [← dedLevel_xDropSlack, h, dedLevel_xDropSlack]
 
-theorem maxpar_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') {τ : S.Srt}
+theorem maxpar_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') {τ : S.Srt}
     (M : Term S α τ) : maxpar Γ M = maxpar Γ' M := by
   rw [maxpar, maxpar]
   exact Finset.sup_congr rfl fun p _ => parLevel_congr h p
 
 /-- **So Definition 4.6's order is too** — `Discard`'s premise. -/
-theorem xPrec_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ') {τ τ' : S.Srt}
+theorem xPrec_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ') {τ τ' : S.Srt}
     {M : Term S α τ} {N : Term S α τ'} (hp : XPrec Γ M N) : XPrec Γ' M N := by
   refine ⟨by rw [← maxpar_congr h, ← maxpar_congr h]; exact hp.1, fun p hp' => ?_⟩
   rcases hp.2 p hp' with hc | hc
@@ -303,15 +297,15 @@ theorem xPrec_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ'
 end Dec
 
 /-- **And the facts the system carries**, which is what `Discard`'s deducibility premise reads. -/
-theorem xFactsC_congr {Γ Γ' : XSystem S α ι} (h : xDropNorm Γ = xDropNorm Γ')
+theorem xFactsC_congr {Γ Γ' : XSystem S α ι} (h : xDropSlack Γ = xDropSlack Γ')
     (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     xFactsC rc lv Γ = xFactsC rc lv Γ' := by
   ext F
   change some F ∈ Γ.map (XItem.factC rc lv) ↔ some F ∈ Γ'.map (XItem.factC rc lv)
-  rw [mem_mapOpt_dropNorm
-      (fun it hit => by cases it <;> simp_all [XItem.isNorm, XItem.factC, XItem.fact]) Γ,
-    mem_mapOpt_dropNorm
-      (fun it hit => by cases it <;> simp_all [XItem.isNorm, XItem.factC, XItem.fact]) Γ', h]
+  rw [mem_mapOpt_dropSlack
+      (fun it hit => by cases it <;> simp_all [XItem.isSlack, XItem.factC, XItem.fact]) Γ,
+    mem_mapOpt_dropSlack
+      (fun it hit => by cases it <;> simp_all [XItem.isSlack, XItem.factC, XItem.fact]) Γ', h]
 
 /-! ### What the rules do to the list
 
@@ -319,31 +313,26 @@ Every rule's output is built by mapping a substitution over a list and appending
 which items are normality conditions.
 -/
 
-@[simp] theorem XItem.isNorm_substFo (μ : Subst S α α) (it : XItem S α ι) :
-    XItem.isNorm (XItem.substFo μ it) = XItem.isNorm it := by cases it <;> rfl
+@[simp] theorem XItem.isSlack_substFo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.isSlack (XItem.substFo μ it) = XItem.isSlack it := by cases it <;> rfl
 
-@[simp] theorem XItem.isNorm_substSo (μ : Subst S α α) (it : XItem S α ι) :
-    XItem.isNorm (XItem.substSo μ it) = XItem.isNorm it := by cases it <;> rfl
+@[simp] theorem XItem.isSlack_substSo (μ : Subst S α α) (it : XItem S α ι) :
+    XItem.isSlack (XItem.substSo μ it) = XItem.isSlack it := by cases it <;> rfl
 
-theorem xDropNorm_map {f : XItem S α ι → XItem S α ι}
-    (hf : ∀ it : XItem S α ι, XItem.isNorm (f it) = XItem.isNorm it) (Γ : XSystem S α ι) :
-    xDropNorm (Γ.map f) = (xDropNorm Γ).map f := by
-  rw [xDropNorm, xDropNorm, List.filter_map]
+theorem xDropSlack_map {f : XItem S α ι → XItem S α ι}
+    (hf : ∀ it : XItem S α ι, XItem.isSlack (f it) = XItem.isSlack it) (Γ : XSystem S α ι) :
+    xDropSlack (Γ.map f) = (xDropSlack Γ).map f := by
+  rw [xDropSlack, xDropSlack, List.filter_map]
   congr 1
   exact (List.filter_congr fun it _ => by rw [Function.comp_apply, hf it]).symm
 
-theorem xDropNorm_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
-    xDropNorm (xSubstFo μ Γ) = xSubstFo μ (xDropNorm Γ) :=
-  xDropNorm_map (XItem.isNorm_substFo μ) Γ
+theorem xDropSlack_xSubstFo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xDropSlack (xSubstFo μ Γ) = xSubstFo μ (xDropSlack Γ) :=
+  xDropSlack_map (XItem.isSlack_substFo μ) Γ
 
-theorem xDropNorm_xSubstSo (μ : Subst S α α) (Γ : XSystem S α ι) :
-    xDropNorm (xSubstSo μ Γ) = xSubstSo μ (xDropNorm Γ) :=
-  xDropNorm_map (XItem.isNorm_substSo μ) Γ
-
-theorem not_isNorm_of_mem_xRecordsFo {xs : List (Sigma α)} {μ : Subst S α α}
-    {it : XItem S α ι} (h : it ∈ xRecordsFo (ι := ι) xs μ) : XItem.isNorm it = false := by
-  obtain ⟨p, -, rfl⟩ := List.mem_map.mp h
-  rfl
+theorem xDropSlack_xSubstSo (μ : Subst S α α) (Γ : XSystem S α ι) :
+    xDropSlack (xSubstSo μ Γ) = xSubstSo μ (xDropSlack Γ) :=
+  xDropSlack_map (XItem.isSlack_substSo μ) Γ
 
 /-! ### Tracing the output's normality conditions back
 
@@ -354,8 +343,8 @@ the richer system's own split.
 
 theorem mem_split_of_norm {Γ Γ' A B A' B' : XSystem S α ι} {it₀ : XItem S α ι}
     (h : XSubN Γ Γ') (hΓ : Γ = A ++ it₀ :: B) (hΓ' : Γ' = A' ++ it₀ :: B')
-    (hit₀ : XItem.isNorm it₀ = false) {jt : XItem S α ι} (hjt : jt ∈ A ∨ jt ∈ B)
-    (hn : XItem.isNorm jt = true) : jt ∈ A' ∨ jt ∈ B' := by
+    (hit₀ : XItem.isSlack it₀ = false) {jt : XItem S α ι} (hjt : jt ∈ A ∨ jt ∈ B)
+    (hn : XItem.isSlack jt = true) : jt ∈ A' ∨ jt ∈ B' := by
   have h1 : jt ∈ Γ := by
     rw [hΓ]
     rcases hjt with hc | hc
@@ -372,11 +361,11 @@ theorem mem_split_of_norm {Γ Γ' A B A' B' : XSystem S α ι} {it₀ : XItem S 
 /-- **The output of a rule, built by mapping a substitution over a list and appending a block the
 two systems share.** -/
 theorem XSubN.of_map_append {f : XItem S α ι → XItem S α ι}
-    (hf : ∀ it : XItem S α ι, XItem.isNorm (f it) = XItem.isNorm it)
-    {L L' E : XSystem S α ι} (hd : xDropNorm L = xDropNorm L')
-    (hn : ∀ jt ∈ L, XItem.isNorm jt = true → jt ∈ L') :
+    (hf : ∀ it : XItem S α ι, XItem.isSlack (f it) = XItem.isSlack it)
+    {L L' E : XSystem S α ι} (hd : xDropSlack L = xDropSlack L')
+    (hn : ∀ jt ∈ L, XItem.isSlack jt = true → jt ∈ L') :
     XSubN (L.map f ++ E) (L'.map f ++ E) := by
-  refine ⟨by rw [xDropNorm_append, xDropNorm_append, xDropNorm_map hf, xDropNorm_map hf, hd],
+  refine ⟨by rw [xDropSlack_append, xDropSlack_append, xDropSlack_map hf, xDropSlack_map hf, hd],
     fun it hit hnit => ?_⟩
   rcases List.mem_append.mp hit with hc | hc
   · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
@@ -385,11 +374,11 @@ theorem XSubN.of_map_append {f : XItem S α ι → XItem S α ι}
   · exact List.mem_append_right _ hc
 
 theorem XSubN.of_map {f : XItem S α ι → XItem S α ι}
-    (hf : ∀ it : XItem S α ι, XItem.isNorm (f it) = XItem.isNorm it)
-    {L L' : XSystem S α ι} (hd : xDropNorm L = xDropNorm L')
-    (hn : ∀ jt ∈ L, XItem.isNorm jt = true → jt ∈ L') :
+    (hf : ∀ it : XItem S α ι, XItem.isSlack (f it) = XItem.isSlack it)
+    {L L' : XSystem S α ι} (hd : xDropSlack L = xDropSlack L')
+    (hn : ∀ jt ∈ L, XItem.isSlack jt = true → jt ∈ L') :
     XSubN (L.map f) (L'.map f) := by
-  refine ⟨by rw [xDropNorm_map hf, xDropNorm_map hf, hd], fun it hit hnit => ?_⟩
+  refine ⟨by rw [xDropSlack_map hf, xDropSlack_map hf, hd], fun it hit hnit => ?_⟩
   obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
   rw [hf jt] at hnit
   exact List.mem_map_of_mem (hn jt hjt hnit)
@@ -414,34 +403,34 @@ theorem xStep_coalesce_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ Γ'₃ : XSystem S
     ∃ Δ : XSystem S α ι, XStep Γ (some Δ) ∧ XSubN Δ (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ'₁ ++ XItem.ded X₁ t :: (Γ'₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ'₃))) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
-    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂ ++ XItem.ded X₂ t :: Γ'₃)
+    exists_split_cons_of_dropSlack (A' := Γ'₁) (B' := Γ'₂ ++ XItem.ded X₂ t :: Γ'₃)
       (it := XItem.ded X₁ t) (by rw [h.1, heq]) rfl
   obtain ⟨C, D, hdecB, hC, hD⟩ :=
-    exists_split_cons_of_dropNorm (A' := Γ'₂) (B' := Γ'₃) (it := XItem.ded X₂ t) hB rfl
+    exists_split_cons_of_dropSlack (A' := Γ'₂) (B' := Γ'₃) (it := XItem.ded X₂ t) hB rfl
   refine ⟨_, by rw [hdec, hdecB]; exact XStep.coalesce hne, ?_⟩
-  refine XSubN.of_map (XItem.isNorm_substSo _) ?_ ?_
-  · simp only [xDropNorm_append,
-      xDropNorm_cons_not_norm (rfl : XItem.isNorm (XItem.ded X₁ t) = false),
-      xDropNorm_cons_not_norm
-        (rfl : XItem.isNorm (XItem.solSo X₂ (Term.var X₁)) = false), hA, hC, hD]
+  refine XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_
+  · simp only [xDropSlack_append,
+      xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.ded X₁ t) = false),
+      xDropSlack_cons_not_slack
+        (rfl : XItem.isSlack (XItem.solSo X₂ (Term.var X₁)) = false), hA, hC, hD]
   · intro jt hjt hnjt
     have hΓ : jt ∈ Γ := by
       rw [hdec, hdecB]
       simp only [List.mem_append, List.mem_cons] at hjt ⊢
       rcases hjt with hc | rfl | hc | rfl | hc
       · tauto
-      · exact absurd hnjt (by simp [XItem.isNorm])
+      · exact absurd hnjt (by simp [XItem.isSlack])
       · tauto
-      · exact absurd hnjt (by simp [XItem.isNorm])
+      · exact absurd hnjt (by simp [XItem.isSlack])
       · tauto
     have hΓ' := h.2 jt hΓ hnjt
     rw [heq] at hΓ'
     simp only [List.mem_append, List.mem_cons] at hΓ' ⊢
     rcases hΓ' with hc | rfl | hc | rfl | hc
     · tauto
-    · exact absurd hnjt (by simp [XItem.isNorm])
+    · exact absurd hnjt (by simp [XItem.isSlack])
     · tauto
-    · exact absurd hnjt (by simp [XItem.isNorm])
+    · exact absurd hnjt (by simp [XItem.isSlack])
     · tauto
 
 /-- **`Imitate` replays.** Its fresh variables are fresh for the poorer system because `var(Σ)`
@@ -458,29 +447,29 @@ theorem xStep_imitate_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
         (Γ'₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
           XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ'₂)) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
-    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂)
+    exists_split_cons_of_dropSlack (A' := Γ'₁) (B' := Γ'₂)
       (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) (by rw [h.1, heq]) rfl
   have hfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
       xVars (A ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: B) := by
     intro i hc
     exact hXs i (xVars_mono_of_subset h.subset (by rwa [← hdec] at hc))
   refine ⟨_, by rw [hdec]; exact XStep.imitate hf hpub Xs ts hfresh hXsnd, ?_⟩
-  refine XSubN.of_map (XItem.isNorm_substSo _) ?_ ?_
-  · simp only [xDropNorm_append,
-      xDropNorm_cons_not_norm
-        (rfl : XItem.isNorm (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = false),
+  refine XSubN.of_map (XItem.isSlack_substSo _) ?_ ?_
+  · simp only [xDropSlack_append,
+      xDropSlack_cons_not_slack
+        (rfl : XItem.isSlack (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = false),
       hA, hB]
   · intro jt hjt hnjt
     have hmid : ∀ i, XItem.ded (Xs i) (ts i) ≠ jt := by
       intro i hc
       rw [← hc] at hnjt
-      exact absurd hnjt (by simp [XItem.isNorm])
+      exact absurd hnjt (by simp [XItem.isSlack])
     have hsplit : jt ∈ A ∨ jt ∈ B := by
       simp only [List.mem_append, List.mem_cons, List.mem_ofFn] at hjt
       rcases hjt with (hc | ⟨i, hc⟩) | rfl | hc
       · exact Or.inl hc
       · exact absurd hc (hmid i)
-      · exact absurd hnjt (by simp [XItem.isNorm])
+      · exact absurd hnjt (by simp [XItem.isSlack])
       · exact Or.inr hc
     have hΓ : jt ∈ Γ := by
       rw [hdec]
@@ -492,7 +481,7 @@ theorem xStep_imitate_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
     simp only [List.mem_append, List.mem_cons, List.mem_ofFn] at hΓ' ⊢
     rcases hΓ' with hc | rfl | hc
     · tauto
-    · exact absurd hnjt (by simp [XItem.isNorm])
+    · exact absurd hnjt (by simp [XItem.isSlack])
     · tauto
 
 /-- **`Project` replays.** Twelve premises: the rule of the frame and its legality are read off the
@@ -518,15 +507,15 @@ theorem xStep_project_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
       XSubN Δ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ'₁ ++ XItem.solSo X M :: Γ'₂)) ++
         xRecordsFo xs μ) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
-    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂)
+    exists_split_cons_of_dropSlack (A' := Γ'₁) (B' := Γ'₂)
       (it := XItem.ded X (fun j => Term.app f hf fun i => ts i j)) (by rw [h.1, heq]) rfl
-  have hdΓ : xDropNorm (A ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: B)
-      = xDropNorm Γ' := by rw [← hdec, h.1]
-  have hdnew : xDropNorm (A ++ XItem.solSo X M :: B)
-      = xDropNorm (Γ'₁ ++ XItem.solSo X M :: Γ'₂) := by
-    simp only [xDropNorm_append,
-      xDropNorm_cons_not_norm (rfl : XItem.isNorm (XItem.solSo X M) = false), hA, hB]
-  have hnorms : ∀ jt ∈ A ++ XItem.solSo X M :: B, XItem.isNorm jt = true →
+  have hdΓ : xDropSlack (A ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: B)
+      = xDropSlack Γ' := by rw [← hdec, h.1]
+  have hdnew : xDropSlack (A ++ XItem.solSo X M :: B)
+      = xDropSlack (Γ'₁ ++ XItem.solSo X M :: Γ'₂) := by
+    simp only [xDropSlack_append,
+      xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.solSo X M) = false), hA, hB]
+  have hnorms : ∀ jt ∈ A ++ XItem.solSo X M :: B, XItem.isSlack jt = true →
       jt ∈ Γ'₁ ++ XItem.solSo X M :: Γ'₂ := by
     intro jt hjt hnjt
     have hΓ : jt ∈ Γ := by
@@ -534,17 +523,21 @@ theorem xStep_project_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
       simp only [List.mem_append, List.mem_cons] at hjt ⊢
       rcases hjt with hc | rfl | hc
       · tauto
-      · exact absurd hnjt (by simp [XItem.isNorm])
+      · exact absurd hnjt (by simp [XItem.isSlack])
       · tauto
     have hΓ' := h.2 jt hΓ hnjt
     rw [heq] at hΓ'
     simp only [List.mem_append, List.mem_cons] at hΓ' ⊢
     rcases hΓ' with hc | rfl | hc
     · tauto
-    · exact absurd hnjt (by simp [XItem.isNorm])
+    · exact absurd hnjt (by simp [XItem.isSlack])
     · tauto
   have hμ' : FoOk μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: B)) :=
-    foOk_congr (by rw [xDropNorm_xSubstSo, xDropNorm_xSubstSo, hdnew]) hμ
+    foOk_mono (fun it hit => by
+      obtain ⟨kt, hkt, rfl⟩ := List.mem_map.mp hit
+      exact List.mem_map_of_mem (XSubN.subset ⟨hdnew, hnorms⟩ kt hkt)) hμ
+  have hsubΓ : ∀ it ∈ A ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: B,
+      it ∈ Γ' := fun it hit => XSubN.subset h it (by rw [hdec]; exact hit)
   refine ⟨xSubstFo μ (xSubstSo (oneSubst X M) (A ++ XItem.solSo X M :: B)) ++ xRecordsFo xs μ,
     ?_, ?_⟩
   · rw [hdec]
@@ -552,17 +545,15 @@ theorem xStep_project_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
       (xRecipeOpen_congr hA.symm hleg) hX ?_ hunif hμ' hsupp hxs hxsnd ?_ ?_ hμvars
     · rw [xCovered_congr hA]
       exact hcovt
-    · intro p hp
-      rw [xIntro_congr hdΓ]
-      exact hxsfresh p hp
+    · exact fun p hp hc => hxsfresh p hp (xIntro_mono hsubΓ hc)
     · intro p hp q hq
       obtain ⟨h1, h2⟩ := hμimg p hp q hq
-      exact ⟨h1, by rw [xSolved_congr hdΓ]; exact h2⟩
-  · refine XSubN.of_map_append (XItem.isNorm_substFo μ) ?_ ?_
-    · rw [xDropNorm_xSubstSo, xDropNorm_xSubstSo, hdnew]
+      exact ⟨h1, fun hc => h2 (xSolved_mono hsubΓ hc)⟩
+  · refine XSubN.of_map_append (XItem.isSlack_substFo μ) ?_ ?_
+    · rw [xDropSlack_xSubstSo, xDropSlack_xSubstSo, hdnew]
     · intro jt hjt hnjt
       obtain ⟨kt, hkt, rfl⟩ := List.mem_map.mp hjt
-      rw [XItem.isNorm_substSo] at hnjt
+      rw [XItem.isSlack_substSo] at hnjt
       exact List.mem_map_of_mem (hnorms kt hkt hnjt)
 
 /-- **So a pre-resolution step replays.** -/
@@ -595,8 +586,8 @@ agree because they are narrowings of the same list.
 
 section Narrows
 
-theorem XItem.Narrows.isNorm {e : ElemRepl S α} {it jt : XItem S α ι}
-    (h : XItem.Narrows e it jt) : XItem.isNorm jt = XItem.isNorm it := by
+theorem XItem.Narrows.isSlack {e : ElemRepl S α} {it jt : XItem S α ι}
+    (h : XItem.Narrows e it jt) : XItem.isSlack jt = XItem.isSlack it := by
   cases h <;> rfl
 
 /-- **The narrowing of an item is unique**, `Replaces` being deterministic. -/
@@ -647,18 +638,18 @@ theorem forall₂_narrows_unique {e : ElemRepl S α} : ∀ {L A : XSystem S α �
     | cons hhd' htl' => rw [hhd.unique hhd', ih htl']
 
 /-- **Narrowing commutes with dropping the normality conditions**, since it leaves them alone. -/
-theorem forall₂_narrows_dropNorm {e : ElemRepl S α} : ∀ {L L' : XSystem S α ι},
+theorem forall₂_narrows_dropSlack {e : ElemRepl S α} : ∀ {L L' : XSystem S α ι},
     List.Forall₂ (XItem.Narrows e) L L' →
-    List.Forall₂ (XItem.Narrows e) (xDropNorm L) (xDropNorm L') := by
+    List.Forall₂ (XItem.Narrows e) (xDropSlack L) (xDropSlack L') := by
   intro L L' h
   induction h with
   | nil => exact List.Forall₂.nil
   | @cons a b l l' hhd htl ih =>
-    by_cases hn : XItem.isNorm a = true
-    · rw [xDropNorm_cons_norm hn, xDropNorm_cons_norm (by rw [hhd.isNorm]; exact hn)]
+    by_cases hn : XItem.isSlack a = true
+    · rw [xDropSlack_cons_slack hn, xDropSlack_cons_slack (by rw [hhd.isSlack]; exact hn)]
       exact ih
-    · rw [xDropNorm_cons_not_norm (by simpa using hn),
-        xDropNorm_cons_not_norm (by rw [hhd.isNorm]; simpa using hn)]
+    · rw [xDropSlack_cons_not_slack (by simpa using hn),
+        xDropSlack_cons_not_slack (by rw [hhd.isSlack]; simpa using hn)]
       exact List.Forall₂.cons hhd ih
 
 theorem mem_of_forall₂_narrows {e : ElemRepl S α} : ∀ {L L' : XSystem S α ι},
@@ -696,13 +687,13 @@ theorem xMainStep_constrain_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S �
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'₁ ++ Γ'₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
-    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂) (it := XItem.eq u v)
+    exists_split_cons_of_dropSlack (A' := Γ'₁) (B' := Γ'₂) (it := XItem.eq u v)
       (by rw [h.1, heq]) rfl
-  have hdΓ : xDropNorm (A ++ XItem.eq u v :: B) = xDropNorm Γ' := by rw [← hdec, h.1]
-  have hdnew : xDropNorm (A ++ B ++ [XItem.norm u])
-      = xDropNorm (Γ'₁ ++ Γ'₂ ++ [XItem.norm u]) := by
-    simp only [xDropNorm_append, hA, hB]
-  have hnorms : ∀ jt ∈ A ++ B ++ [XItem.norm u], XItem.isNorm jt = true →
+  have hdΓ : xDropSlack (A ++ XItem.eq u v :: B) = xDropSlack Γ' := by rw [← hdec, h.1]
+  have hdnew : xDropSlack (A ++ B ++ [XItem.norm u])
+      = xDropSlack (Γ'₁ ++ Γ'₂ ++ [XItem.norm u]) := by
+    simp only [xDropSlack_append, hA, hB]
+  have hnorms : ∀ jt ∈ A ++ B ++ [XItem.norm u], XItem.isSlack jt = true →
       jt ∈ Γ'₁ ++ Γ'₂ ++ [XItem.norm u] := by
     intro jt hjt hnjt
     simp only [List.mem_append, List.mem_singleton] at hjt ⊢
@@ -717,19 +708,20 @@ theorem xMainStep_constrain_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S �
       simp only [List.mem_append, List.mem_cons] at hΓ'
       rcases hΓ' with hc' | rfl | hc'
       · tauto
-      · exact absurd hnjt (by simp [XItem.isNorm])
+      · exact absurd hnjt (by simp [XItem.isSlack])
       · tauto
     · exact Or.inr rfl
+  have hsubΓ : ∀ it ∈ A ++ XItem.eq u v :: B, it ∈ Γ' :=
+    fun it hit => XSubN.subset h it (by rw [hdec]; exact hit)
   refine ⟨xSubstFo μ (A ++ B ++ [XItem.norm u]) ++ xRecordsFo xs μ, ?_, ?_⟩
   · rw [hdec]
-    refine XMainStep.constrain hunif (foOk_congr hdnew.symm hμ) hsupp hxs hxsnd ?_ ?_ hμvars
-    · intro p hp
-      rw [xIntro_congr hdΓ]
-      exact hxsfresh p hp
+    refine XMainStep.constrain hunif
+      (foOk_mono (XSubN.subset ⟨hdnew, hnorms⟩) hμ) hsupp hxs hxsnd ?_ ?_ hμvars
+    · exact fun p hp hc => hxsfresh p hp (xIntro_mono hsubΓ hc)
     · intro p hp q hq
       obtain ⟨h1, h2⟩ := hμimg p hp q hq
-      exact ⟨h1, by rw [xSolved_congr hdΓ]; exact h2⟩
-  · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hdnew hnorms
+      exact ⟨h1, fun hc => h2 (xSolved_mono hsubΓ hc)⟩
+  · exact XSubN.of_map_append (XItem.isSlack_substFo μ) hdnew hnorms
 
 /-- **`Relate` replays.** Its one freshness premise is the only thing to transport. -/
 theorem xMainStep_relate_subN (h : XSubN Γ Γ') {τ : S.Srt} (X₀ : α τ) {M₀ : Term S α τ}
@@ -739,7 +731,7 @@ theorem xMainStep_relate_subN (h : XSubN Γ Γ') {τ : S.Srt} (X₀ : α τ) {M�
   refine ⟨Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
     XMainStep.relate X₀ ((xRule_congr h.1).mpr hrule)
       (fun hc => hX₀ (xVars_mono_of_subset h.subset hc)), ?_, ?_⟩
-  · simp only [xDropNorm_append, h.1]
+  · simp only [xDropSlack_append, h.1]
   · intro jt hjt hnjt
     rcases List.mem_append.mp hjt with hc | hc
     · exact List.mem_append_left _ (h.2 jt hc hnjt)
@@ -755,11 +747,11 @@ theorem xMainStep_discard_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α 
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (Γ'₁ ++ XItem.eqn [] N M :: Γ'₂) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
-    exists_split_cons_of_dropNorm (A' := Γ'₁) (B' := Γ'₂) (it := XItem.know M t)
+    exists_split_cons_of_dropSlack (A' := Γ'₁) (B' := Γ'₂) (it := XItem.know M t)
       (by rw [h.1, heq]) rfl
-  have hdΓ : xDropNorm (A ++ XItem.know M t :: B) = xDropNorm Γ' := by rw [← hdec, h.1]
-  have hdAB : xDropNorm (A ++ B) = xDropNorm (Γ'₁ ++ Γ'₂) := by
-    simp only [xDropNorm_append, hA, hB]
+  have hdΓ : xDropSlack (A ++ XItem.know M t :: B) = xDropSlack Γ' := by rw [← hdec, h.1]
+  have hdAB : xDropSlack (A ++ B) = xDropSlack (Γ'₁ ++ Γ'₂) := by
+    simp only [xDropSlack_append, hA, hB]
   have hfacts : xFactsSyn (A ++ B) = xFactsSyn (Γ'₁ ++ Γ'₂) :=
     xFactsC_congr hdAB Term.idSubst (dsubstVars S α ι)
   have hded' : XDed (xFactsSyn (A ++ B)) N t := by
@@ -768,22 +760,22 @@ theorem xMainStep_discard_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α 
   refine ⟨A ++ XItem.eqn [] N M :: B, ?_, ?_, ?_⟩
   · rw [hdec]
     exact XMainStep.discard hded' (xRecipeOpen_congr hA.symm hN) (xPrec_congr hdΓ.symm hprec)
-  · simp only [xDropNorm_append,
-      xDropNorm_cons_not_norm (rfl : XItem.isNorm (XItem.eqn [] N M) = false), hA, hB]
+  · simp only [xDropSlack_append,
+      xDropSlack_cons_not_slack (rfl : XItem.isSlack (XItem.eqn [] N M) = false), hA, hB]
   · intro jt hjt hnjt
     have hΓ : jt ∈ Γ := by
       rw [hdec]
       simp only [List.mem_append, List.mem_cons] at hjt ⊢
       rcases hjt with hc | rfl | hc
       · tauto
-      · exact absurd hnjt (by simp [XItem.isNorm])
+      · exact absurd hnjt (by simp [XItem.isSlack])
       · tauto
     have hΓ' := h.2 jt hΓ hnjt
     rw [heq] at hΓ'
     simp only [List.mem_append, List.mem_cons] at hΓ' ⊢
     rcases hΓ' with hc | rfl | hc
     · tauto
-    · exact absurd hnjt (by simp [XItem.isNorm])
+    · exact absurd hnjt (by simp [XItem.isSlack])
     · tauto
 
 /-! ### `Narrowing` -/
@@ -812,42 +804,39 @@ theorem xMainStep_narrowing_subN (h : XSubN Γ Γ') {Γ'nar : XSystem S α ι} {
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'nar ++ xNorms e) ++ xRecordsFo xs μ) := by
   obtain ⟨Γnar, hnarΓ⟩ := exists_narrows_system (ρ := e) Γ
-  have hd1 : List.Forall₂ (XItem.Narrows e) (xDropNorm Γ') (xDropNorm Γnar) := by
+  have hd1 : List.Forall₂ (XItem.Narrows e) (xDropSlack Γ') (xDropSlack Γnar) := by
     rw [← h.1]
-    exact forall₂_narrows_dropNorm hnarΓ
-  have hdnar : xDropNorm Γnar = xDropNorm Γ'nar :=
-    forall₂_narrows_unique hd1 (forall₂_narrows_dropNorm hnar)
-  have hd : xDropNorm (Γnar ++ xNorms (ι := ι) e)
-      = xDropNorm (Γ'nar ++ xNorms (ι := ι) e) := by
-    rw [xDropNorm_append, xDropNorm_append, hdnar]
-  have hnorms : ∀ jt ∈ Γnar ++ xNorms (ι := ι) e, XItem.isNorm jt = true →
+    exact forall₂_narrows_dropSlack hnarΓ
+  have hdnar : xDropSlack Γnar = xDropSlack Γ'nar :=
+    forall₂_narrows_unique hd1 (forall₂_narrows_dropSlack hnar)
+  have hd : xDropSlack (Γnar ++ xNorms (ι := ι) e)
+      = xDropSlack (Γ'nar ++ xNorms (ι := ι) e) := by
+    rw [xDropSlack_append, xDropSlack_append, hdnar]
+  have hnorms : ∀ jt ∈ Γnar ++ xNorms (ι := ι) e, XItem.isSlack jt = true →
       jt ∈ Γ'nar ++ xNorms (ι := ι) e := by
     intro jt hjt hnjt
     rcases List.mem_append.mp hjt with hc | hc
     · refine List.mem_append_left _ ?_
       obtain ⟨it, hit, hrel⟩ := exists_mem_of_forall₂_right hnarΓ hc
-      exact mem_of_forall₂_narrows hnar (h.2 it hit (by rw [← hrel.isNorm]; exact hnjt)) hrel
+      exact mem_of_forall₂_narrows hnar (h.2 it hit (by rw [← hrel.isSlack]; exact hnjt)) hrel
     · exact List.mem_append_right _ hc
   refine ⟨xSubstFo μ (Γnar ++ xNorms e) ++ xRecordsFo xs μ, ?_, ?_⟩
-  · refine XMainStep.narrowing hR hl hrvars hunif hnarΓ (foOk_congr hd.symm hμ) hsupp hxs
+  · refine XMainStep.narrowing hR hl hrvars hunif hnarΓ
+      (foOk_mono (XSubN.subset ⟨hd, hnorms⟩) hμ) hsupp hxs
       ?_ hxsnd ?_ ?_ ?_ ?_ ?_ hμvars
     · intro υ t ht i
       exact hnorm υ t (h.2 _ ht rfl) i
-    · intro p hp
-      rw [xIntro_congr h.1]
-      exact hxsfresh p hp
+    · exact fun p hp hc => hxsfresh p hp (xIntro_mono h.subset hc)
     · intro p hp q hq
       obtain ⟨h1, h2⟩ := hμimg p hp q hq
-      exact ⟨h1, by rw [xSolved_congr h.1]; exact h2⟩
-    · intro p hp
-      rw [xSolved_congr h.1]
-      exact hvfo p hp
+      exact ⟨h1, fun hc => h2 (xSolved_mono h.subset hc)⟩
+    · exact fun p hp hc => hvfo p hp (xSolved_mono h.subset hc)
     · intro p hp hc
       exact hlfresh p hp (xVars_mono_of_subset h.subset hc)
     · intro p hp
       rw [xPhiVars_congr h.1]
       exact ht₀vars p hp
-  · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hd hnorms
+  · exact XSubN.of_map_append (XItem.isSlack_substFo μ) hd hnorms
 
 /-! ### The `Context` rules
 
@@ -893,15 +882,15 @@ theorem xMainStep_context₁_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'₁ ++ d.block₁ Ys rcp rcp' r ++ Γ'₂) ++ xRecordsFo xs μ) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
-    exists_split_append_of_dropNorm (A' := Γ'₁) (B' := Γ'₂) (by rw [h.1, heq])
+    exists_split_append_of_dropSlack (A' := Γ'₁) (B' := Γ'₂) (by rw [h.1, heq])
   have hsub : ∀ it ∈ A ++ B, it ∈ Γ' := by
     intro it hit
     exact h.subset it (by rw [hdec]; exact hit)
-  have hdAB : xDropNorm (A ++ B) = xDropNorm Γ' := by rw [← hdec, h.1]
-  have hd : xDropNorm (A ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ B)
-      = xDropNorm (Γ'₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ'₂) := by
-    simp only [xDropNorm_append, hA, hB]
-  have hnorms : ∀ jt ∈ A ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ B, XItem.isNorm jt = true →
+  have hdAB : xDropSlack (A ++ B) = xDropSlack Γ' := by rw [← hdec, h.1]
+  have hd : xDropSlack (A ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ B)
+      = xDropSlack (Γ'₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ'₂) := by
+    simp only [xDropSlack_append, hA, hB]
+  have hnorms : ∀ jt ∈ A ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ B, XItem.isSlack jt = true →
       jt ∈ Γ'₁ ++ d.block₁ (ι := ι) Ys rcp rcp' r ++ Γ'₂ := by
     intro jt hjt hnjt
     simp only [List.mem_append] at hjt ⊢
@@ -922,7 +911,7 @@ theorem xMainStep_context₁_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
   · rw [hdec]
     refine XMainStep.context₁ hR d hproper hr rcp rcp' zc Ys
       (fun q hq => (xRule_congr hdAB).mpr (hrules q hq)) hfresh hsame hzpub hzc hzfix hunif
-      (foOk_congr hd.symm hμ) hsupp hxs
+      (foOk_mono (XSubN.subset ⟨hd, hnorms⟩) hμ) hsupp hxs
       (fun q hq => xRecipeOpen_congr hA.symm (hleg q hq)) ?_ ?_ hYinj hxsnd ?_ ?_ ?_ ?_ hμvars
     · intro q hq
       rw [xCovered_congr hA]
@@ -934,18 +923,14 @@ theorem xMainStep_context₁_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
         · exact Or.inl (Or.inl (xVars_mono_of_subset hsub hc))
         · exact Or.inl (Or.inr hc)
       · exact Or.inr hc
-    · intro p hp
-      rw [xIntro_congr hdAB]
-      exact hxsfresh p hp
+    · exact fun p hp hc => hxsfresh p hp (xIntro_mono hsub hc)
     · intro p hp q hq
       obtain ⟨h1, h2⟩ := hμimg p hp q hq
-      exact ⟨h1, by rw [xSolved_congr hdAB]; exact h2⟩
-    · intro q hq p hp
-      rw [xSolved_congr hdAB]
-      exact hqfo q hq p hp
+      exact ⟨h1, fun hc => h2 (xSolved_mono hsub hc)⟩
+    · exact fun q hq p hp hc => hqfo q hq p hp (xSolved_mono hsub hc)
     · intro q hq p hp hc
       exact hqfresh q hq p hp (xVars_mono_of_subset hsub hc)
-  · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hd hnorms
+  · exact XSubN.of_map_append (XItem.isSlack_substFo μ) hd hnorms
 
 /-- **`Context-2` replays**, by the same blocks. -/
 theorem xMainStep_context₂_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} {τ₀ : S.Srt}
@@ -979,15 +964,15 @@ theorem xMainStep_context₂_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'₁ ++ d.block₂ Ys rcp ctx' ++ Γ'₂) ++ xRecordsFo xs μ) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
-    exists_split_append_of_dropNorm (A' := Γ'₁) (B' := Γ'₂) (by rw [h.1, heq])
+    exists_split_append_of_dropSlack (A' := Γ'₁) (B' := Γ'₂) (by rw [h.1, heq])
   have hsub : ∀ it ∈ A ++ B, it ∈ Γ' := by
     intro it hit
     exact h.subset it (by rw [hdec]; exact hit)
-  have hdAB : xDropNorm (A ++ B) = xDropNorm Γ' := by rw [← hdec, h.1]
-  have hd : xDropNorm (A ++ d.block₂ (ι := ι) Ys rcp ctx' ++ B)
-      = xDropNorm (Γ'₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ'₂) := by
-    simp only [xDropNorm_append, hA, hB]
-  have hnorms : ∀ jt ∈ A ++ d.block₂ (ι := ι) Ys rcp ctx' ++ B, XItem.isNorm jt = true →
+  have hdAB : xDropSlack (A ++ B) = xDropSlack Γ' := by rw [← hdec, h.1]
+  have hd : xDropSlack (A ++ d.block₂ (ι := ι) Ys rcp ctx' ++ B)
+      = xDropSlack (Γ'₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ'₂) := by
+    simp only [xDropSlack_append, hA, hB]
+  have hnorms : ∀ jt ∈ A ++ d.block₂ (ι := ι) Ys rcp ctx' ++ B, XItem.isSlack jt = true →
       jt ∈ Γ'₁ ++ d.block₂ (ι := ι) Ys rcp ctx' ++ Γ'₂ := by
     intro jt hjt hnjt
     simp only [List.mem_append] at hjt ⊢
@@ -1008,7 +993,7 @@ theorem xMainStep_context₂_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
   · rw [hdec]
     refine XMainStep.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys
       (fun q hq => (xRule_congr hdAB).mpr (hrules q hq)) hfresh hunif
-      (foOk_congr hd.symm hμ) hsupp hxs
+      (foOk_mono (XSubN.subset ⟨hd, hnorms⟩) hμ) hsupp hxs
       (fun q hq => xRecipeOpen_congr hA.symm (hleg q hq)) ?_ ?_ hYinj hxsnd ?_ ?_ ?_ ?_ hμvars
     · intro q hq
       rw [xCovered_congr hA]
@@ -1020,18 +1005,14 @@ theorem xMainStep_context₂_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
         · exact Or.inl (Or.inl (xVars_mono_of_subset hsub hc))
         · exact Or.inl (Or.inr hc)
       · exact Or.inr hc
-    · intro p hp
-      rw [xIntro_congr hdAB]
-      exact hxsfresh p hp
+    · exact fun p hp hc => hxsfresh p hp (xIntro_mono hsub hc)
     · intro p hp q hq
       obtain ⟨h1, h2⟩ := hμimg p hp q hq
-      exact ⟨h1, by rw [xSolved_congr hdAB]; exact h2⟩
-    · intro q hq p hp
-      rw [xSolved_congr hdAB]
-      exact hqfo q hq p hp
+      exact ⟨h1, fun hc => h2 (xSolved_mono hsub hc)⟩
+    · exact fun q hq p hp hc => hqfo q hq p hp (xSolved_mono hsub hc)
     · intro q hq p hp hc
       exact hqfresh q hq p hp (xVars_mono_of_subset hsub hc)
-  · exact XSubN.of_map_append (XItem.isNorm_substFo μ) hd hnorms
+  · exact XSubN.of_map_append (XItem.isSlack_substFo μ) hd hnorms
 
 /-! ### Every rule replays -/
 
