@@ -907,6 +907,53 @@ theorem xSar_le_of_subset {Γ Δ : XSystem S α ι} (hvars : xVarStarFinset Δ �
     (hlev : ∀ p ∈ xVarStarFinset Δ, dedLevel Δ p ≤ dedLevel Γ p) : xSar Δ ≤ xSar Γ :=
   le_trans (Finset.sum_le_sum hlev) (Finset.sum_le_sum_of_subset hvars)
 
+/-- **The seventh component under a renaming of `var*(Σ)`**: if the map is injective there, carries
+`var*(Σ)` *onto* `var*(Σ')`, and lowers no arity, then `sar` does not rise — and if it lowers one,
+`sar` strictly drops. This is the shape `lem:term_princ`'s endgame reads finding 85's dichotomy in:
+`ρ|var*(Σ)` either keeps every arity, and is an invertible well-formed renaming, or lowers one. -/
+theorem xSar_le_of_ren {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+    (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
+    (himg : xVarStarFinset Δ = (xVarStarFinset Γ).image f)
+    (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) ≤ dedLevel Γ p) :
+    xSar Δ ≤ xSar Γ := by
+  rw [xSar, xSar, himg, Finset.sum_image hinj]
+  exact Finset.sum_le_sum hle
+
+theorem xSar_lt_of_ren {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+    (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
+    (himg : xVarStarFinset Δ = (xVarStarFinset Γ).image f)
+    (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) ≤ dedLevel Γ p)
+    {q : Sigma α} (hq : q ∈ xVarStarFinset Γ) (hlt : dedLevel Δ (f q) < dedLevel Γ q) :
+    xSar Δ < xSar Γ := by
+  rw [xSar, xSar, himg, Finset.sum_image hinj]
+  exact Finset.sum_lt_sum hle ⟨q, hq, hlt⟩
+
+/-- **Finding 85's dichotomy, as `lem:term_princ`'s endgame uses it**: a map that is injective on
+`var*(Σ)`, carries it onto `var*(Σ')` and raises no arity either **keeps every arity** — and is
+then an invertible well-formed renaming, so that `Σ ≥ Σ'` and the derivation's stopping condition
+is contradicted — **or lowers one, and then `sar` strictly drops**. The thesis states it as "si le
+renommage `ρ|var*(Σ)` est bien formé inversible … ; sinon, il existe `Y ∈ var*(Σ)` tel que
+`ar(Yρ) < ar(Y)`" (procedure.tex:7290–7297); here it is a consequence of `ar(Yρ) ≤ ar(Y)`, which
+`lem:preres_nounif` now carries. -/
+theorem arity_eq_or_xSar_lt {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+    (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
+    (himg : xVarStarFinset Δ = (xVarStarFinset Γ).image f)
+    (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) = dedLevel Γ p ∨
+      dedLevel Δ (f p) < dedLevel Γ p) :
+    (∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) = dedLevel Γ p) ∨ xSar Δ < xSar Γ := by
+  classical
+  by_cases hc : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) = dedLevel Γ p
+  · exact Or.inl hc
+  · refine Or.inr ?_
+    obtain ⟨q, hq, hne⟩ : ∃ q ∈ xVarStarFinset Γ, dedLevel Δ (f q) ≠ dedLevel Γ q := by
+      by_contra hcc
+      refine hc fun p hp => ?_
+      by_contra hpp
+      exact hcc ⟨p, hp, hpp⟩
+    rcases hle q hq with heq | hlt
+    · exact absurd heq hne
+    · exact xSar_lt_of_ren hinj himg (fun p hp => (hle p hp).elim le_of_eq le_of_lt) hq hlt
+
 end Sar
 
 /-! ## The measure, assembled -/
