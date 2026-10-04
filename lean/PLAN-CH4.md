@@ -4673,10 +4673,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Yⱼ` in its recipes, the record sends those to recipes rather than to variables, and so the
    renaming and the record do *not* agree there. Read at `Σ`, the premise is the thesis'
    `Ψρ ⊆ Ψ₂'`, the `Yⱼ` are fresh for `Σ`, and the agreement holds on everything `Σ` mentions.
-   What remains between all this and `lem:term_princ`'s `Context` cases is therefore: the `Ren`
-   itself (`exists_renInv_of_injOn_fix` from `ren` and `inj`), the `hcov` input — whose
-   stratification step is now `valVars_subset_xCovered_of_xStrat`, the thesis'
-   "par stratification de `Σ`, on a `var(t) ⊆ var¹(𝒞)`" — and the `Discard` phase's own
+   **The `Ren` itself is now built** (`exists_ren_of_noUnifOk`): the record is a variable map on
+   the variables outside `𝒞₁` and injective there, so it extends to an invertible `Ren` agreeing
+   with it — and the extension **fixes everything the run never reaches**, a name outside
+   `var*(Σ₁)` and outside `var*(Σ₂)` being left alone because the record's images land in the
+   second (`img`). That is exactly the form finding 101's reservation was reduced to, so the two
+   reservations of finding 103 are discharged from the same side condition:
+   `⟨q.1, Z q⟩ ∉ var*(Σ₂)` and the rules' variables likewise.
+
+   What remains between all this and `lem:term_princ`'s `Context` cases is therefore the
+   `Context`-step side: the `hcov` input — whose stratification step is now
+   `valVars_subset_xCovered_of_xStrat`, the thesis' "par stratification de `Σ`, on a
+   `var(t) ⊆ var¹(𝒞)`" — the shape of `Σ₁` as `Σ` plus the block, and the `Discard` phase's own
    bookkeeping (finding 104(3)).
 
 ## Plan for the rest, and what the encoding should let us cut

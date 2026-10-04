@@ -1295,6 +1295,56 @@ theorem fix_xValVars_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α �
 
 end NoUnifOk
 
+/-! ## The record as a renaming -/
+
+section NoUnifRen
+
+variable [DecidableEq (Sigma α)] [Finite ι]
+
+/-- **The record of a unification-free run is an invertible renaming, globally.** The thesis asks
+`ρ|var(Σ)−{Y₁,…,Y_p}` to be a well-formed invertible renaming (procedure.tex:7288–7290) and both
+`XSubsumes` and the `Qadd` transport ask for a global `Ren`; the two are the same thing here. The
+record is a variable map on the variables outside `𝒞₁` (`ren`) and injective there (`inj`), so it
+extends (`exists_renInv_of_injOn_fix`), and the extension **fixes everything the run never
+reaches** — which is the form finding 103's two reservations are stated in: a name outside
+`var*(Σ₁)` and outside `var*(Σ₂)` is left alone, the images of the record landing in the second
+(`img`). -/
+theorem exists_ren_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι}
+    {ρ₀ : Subst S α α} (h : XNoUnifOk V Γ ρ₀ Δ V') :
+    ∃ ρ σ : Ren S α, RenInv ρ σ ∧
+      (∀ p ∈ xVars Γ, p ∉ V → ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2)) ∧
+      (∀ p : Sigma α, p ∉ xVars Γ → p ∉ xVars Δ → ρ p.1 p.2 = p.2) := by
+  classical
+  -- the variable the record sends each variable of `𝒞₀`'s side to, chosen once
+  have hex : ∀ p : Sigma α, ∃ y : α p.1, p ∈ xVars Γ → p ∉ V →
+      ρ₀ p.1 p.2 = Term.var y := by
+    intro p
+    by_cases hp : p ∈ xVars Γ ∧ p ∉ V
+    · obtain ⟨y, hy⟩ := h.ren p hp.1 hp.2
+      exact ⟨y, fun _ _ => hy⟩
+    · exact ⟨p.2, fun h1 h2 => absurd ⟨h1, h2⟩ hp⟩
+  choose f hf using hex
+  have hmemV₀ : ∀ p : Sigma α,
+      p ∈ (xVars_finite Γ).toFinset.filter (fun q => q ∉ V) ↔ (p ∈ xVars Γ ∧ p ∉ V) := by
+    intro p
+    rw [Finset.mem_filter, Set.Finite.mem_toFinset]
+  have hinj' : ∀ p ∈ (xVars_finite Γ).toFinset.filter (fun q => q ∉ V),
+      ∀ q ∈ (xVars_finite Γ).toFinset.filter (fun q => q ∉ V), p.1 = q.1 →
+      (⟨p.1, f p⟩ : Sigma α) = ⟨q.1, f q⟩ → p = q := by
+    intro p hp q hq _ hfe
+    obtain ⟨hpΓ, hpV⟩ := (hmemV₀ p).mp hp
+    obtain ⟨hqΓ, hqV⟩ := (hmemV₀ q).mp hq
+    exact h.inj p hpΓ hpV q hqΓ hqV (f p) (f q) (hf p hpΓ hpV) (hf q hqΓ hqV) hfe
+  obtain ⟨ρ, σ, hinv, hagree, hfix⟩ :=
+    exists_renInv_of_injOn_fix ((xVars_finite Γ).toFinset.filter (fun q => q ∉ V)) f hinj'
+  refine ⟨ρ, σ, hinv, fun p hp hpV => ?_, fun p hpΓ hpΔ => ?_⟩
+  · rw [hagree p ((hmemV₀ p).mpr ⟨hp, hpV⟩), hf p hp hpV]
+  · refine hfix p (fun hc => hpΓ ((hmemV₀ p).mp hc).1) fun q hq hqe => ?_
+    obtain ⟨hqΓ, hqV⟩ := (hmemV₀ q).mp hq
+    exact hpΔ (hqe ▸ h.img q hqΓ hqV (f q) (hf q hqΓ hqV))
+
+end NoUnifRen
+
 /-! ## What the phase hands the two `Context` clauses -/
 
 section NoUnifDed
