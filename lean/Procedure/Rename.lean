@@ -1485,25 +1485,37 @@ theorem xRunsFrom_congr_facts [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S 
     rw [XRunsFrom_cons] at h ⊢
     exact ⟨xItemOk_congr_facts hfacts h.1, ih (pre ++ [it]) h.2⟩
 
-/-- **A solution survives a par-free block's being moved**, which is the half of finding 111's
-repair that is about the solution: a `Context` block declares no parameter, so moving it to the end
-of its arity zone (`exists_zone_end`) keeps every item's condition — the facts are a set and do not
-move at all, the items the block steps over see the same parameters, and the block's own items end
-up with a longer prefix than they had. -/
+/-- **A solution survives a par-free block's being moved to the right**, which is the half of
+finding 111's repair that is about the solution: a `Context` block declares no parameter, so moving
+it to the end of its arity zone (`exists_zone_end`) keeps every item's condition — the facts are a
+set and do not move at all, the items the block steps over see the same parameters, and the block's
+own items end up with a longer prefix than they had. -/
 theorem xSatBy_move_block [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {weak : Bool}
-    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {A B Δ : XSystem S α ι}
+    {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {A C B Δ : XSystem S α ι}
     (hpar : ∀ it ∈ Δ, XItem.par it = none)
-    (h : XSatBy E R weak rc lv (A ++ Δ ++ B)) : XSatBy E R weak rc lv (A ++ B ++ Δ) := by
-  have hperm : (A ++ Δ ++ B).Perm (A ++ B ++ Δ) := by
-    rw [List.append_assoc, List.append_assoc]
-    exact (List.perm_append_comm (l₁ := Δ) (l₂ := B)).append_left A
-  have h' : XRunsFrom E R weak rc lv (A ++ B ++ Δ) [] (A ++ (Δ ++ B)) := by
+    (h : XSatBy E R weak rc lv (A ++ Δ ++ C ++ B)) :
+    XSatBy E R weak rc lv (A ++ C ++ Δ ++ B) := by
+  have hmidperm : (Δ ++ C).Perm (C ++ Δ) := List.perm_append_comm
+  have hperm : (A ++ Δ ++ C ++ B).Perm (A ++ C ++ Δ ++ B) := by
+    have h1 : A ++ Δ ++ C ++ B = A ++ ((Δ ++ C) ++ B) := by simp
+    have h2 : A ++ C ++ Δ ++ B = A ++ ((C ++ Δ) ++ B) := by simp
+    rw [h1, h2]
+    exact (hmidperm.append_right B).append_left A
+  have hpars : xPars ([] ++ A ++ (Δ ++ C)) = xPars ([] ++ A ++ (C ++ Δ)) := by
+    simp only [xPars_append]
+    rw [Set.union_comm (xPars Δ)]
+  have h' : XRunsFrom E R weak rc lv (A ++ C ++ Δ ++ B) [] (A ++ ((Δ ++ C) ++ B)) := by
     refine xRunsFrom_congr_facts (xFacts_perm hperm) _ [] ?_
-    rw [← List.append_assoc]
+    have he : A ++ Δ ++ C ++ B = A ++ ((Δ ++ C) ++ B) := by simp
+    rw [← he]
     exact h
-  have hgoal : XRunsFrom E R weak rc lv (A ++ B ++ Δ) [] (A ++ (B ++ Δ)) :=
-    xRunsFrom_append A (B ++ Δ) [] (xRunsFrom_of_append A (Δ ++ B) [] h')
-      (xRunsFrom_move_block Δ B ([] ++ A) hpar (xRunsFrom_append_left A (Δ ++ B) [] h'))
+  have hmid := xRunsFrom_append_left A ((Δ ++ C) ++ B) [] h'
+  have hgoal : XRunsFrom E R weak rc lv (A ++ C ++ Δ ++ B) [] (A ++ ((C ++ Δ) ++ B)) :=
+    xRunsFrom_append A ((C ++ Δ) ++ B) [] (xRunsFrom_of_append A ((Δ ++ C) ++ B) [] h')
+      (xRunsFrom_append (C ++ Δ) B ([] ++ A)
+        (xRunsFrom_move_block Δ C ([] ++ A) hpar (xRunsFrom_of_append (Δ ++ C) B ([] ++ A) hmid))
+        (xRunsFrom_congr_pars B ([] ++ A ++ (Δ ++ C)) ([] ++ A ++ (C ++ Δ)) hpars
+          (xRunsFrom_append_left (Δ ++ C) B ([] ++ A) hmid)))
   rw [XSatBy]
   simpa only [List.append_assoc] using hgoal
 
