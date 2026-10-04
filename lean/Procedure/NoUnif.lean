@@ -121,6 +121,26 @@ theorem XItem.substSo_compSo {ρ ρ' : Subst S α α} (it : XItem S α ι) :
     XItem.substSo (compSo ρ ρ') it = XItem.substSo ρ' (XItem.substSo ρ it) := by
   cases it <;> simp [XItem.substSo, Term.subst_compSo]
 
+/-- **A second-order substitution leaves the constraints alone**, so a constraint of the
+substituted system is one of the system. -/
+theorem mem_ded_of_mem_substSo {ρ : Subst S α α} {L : XSystem S α ι} {τ : S.Srt} {Y : α τ}
+    {t : Val S α ι τ} (h : XItem.ded Y t ∈ xSubstSo ρ L) : XItem.ded Y t ∈ L := by
+  obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp h
+  cases jt with
+  | ded Y' t' =>
+    have heq' : (XItem.ded Y' t' : XItem S α ι) = XItem.ded Y t := heq
+    rwa [heq'] at hjt
+  | _ => exact absurd heq (by simp [XItem.substSo])
+
+/-- And the records a step appends are not constraints. -/
+theorem mem_ded_of_mem_records {ρ μ : Subst S α α} {L : XSystem S α ι} {xs : List (Sigma α)}
+    {τ : S.Srt} {Y : α τ} {t : Val S α ι τ}
+    (h : XItem.ded Y t ∈ xSubstSo ρ L ++ xRecordsFo xs μ) : XItem.ded Y t ∈ L := by
+  rcases List.mem_append.mp h with hc | hc
+  · exact mem_ded_of_mem_substSo hc
+  · obtain ⟨q, -, heq⟩ := List.mem_map.mp hc
+    exact absurd heq (by simp)
+
 end NoUnifAux
 
 section NoUnifRecipe
@@ -678,6 +698,156 @@ theorem XNoUnifOk.stepOfMem [Kinds S] {Θ : XSystem S α ι} {τ₀ : S.Srt} {X 
     refine hitems _ (h.items it hit hid) ?_
     rwa [XItem.dedVar_substSo]
   cov := xCovered_subset_of_noUnifStar (hrun.tail hstep)
+
+/-- **`Project` and `Imitate` keep the invariant.** Both resolve a constraint asking for an
+application, so the variable they move is one `𝒞₁'` already holds (`mem_of_app`) and `stepOfMem`
+does the work; what each supplies is that the constraints of what it leaves are the constraints it
+was given — except `Imitate`'s own fresh ones, which go into `𝒞₁''`. -/
+theorem XNoUnifOk.stepProject [Kinds S] [Nonempty ι]
+    (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    {Δ₁ Δ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {xs : List (Sigma α)}
+    (hdec : Δ = Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Δ₂)
+    (hstep : XNoUnifStep Δ (oneSubst X M)
+      (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂) ++ xRecordsFo xs Term.idSubst)) :
+    XNoUnifOk V Γ (compSo ρ (oneSubst X M))
+      (xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂) ++
+        xRecordsFo xs Term.idSubst) V' := by
+  have hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Δ := by
+    rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..)
+  have hded : ∀ (τ' : S.Srt) (Y : α τ') (t : Val S α ι τ'),
+      XItem.ded Y t ∈ xSubstSo (oneSubst X M) (Δ₁ ++ XItem.solSo X M :: Δ₂) ++
+        xRecordsFo xs Term.idSubst → XItem.ded Y t ∈ Δ := by
+    intro τ' Y t hmem
+    have h1 := mem_ded_of_mem_records hmem
+    rw [hdec]
+    rcases List.mem_append.mp h1 with hc | hc
+    · exact List.mem_append_left _ hc
+    · rcases List.mem_cons.mp hc with heq | hc'
+      · exact absurd heq (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+  refine h.stepOfMem hrun hstep (h.mem_of_app hf hit)
+    (fun τ' Y t hmem hV => h.pre τ' Y t (hded τ' Y t hmem) hV)
+    (fun τ' Y Y' t hm hm' hV hV' => h.nodup τ' Y Y' t (hded τ' Y t hm) (hded τ' Y' t hm') hV hV')
+    h.v'start (fun p hp hp' => absurd hp hp') ?_
+  intro it hitΔ hid
+  refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
+  rw [hdec] at hitΔ
+  rcases List.mem_append.mp hitΔ with hc | hc
+  · exact List.mem_append_left _ hc
+  · rcases List.mem_cons.mp hc with rfl | hc'
+    · exact absurd hid (by simp [XItem.dedVar])
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+
+/-- **`Imitate` keeps the invariant**, its own fresh constraints going into `𝒞₁''` — which they may,
+being fresh for everything the run has reached. -/
+theorem XNoUnifOk.stepImitate [Kinds S] [Nonempty ι]
+    (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    {Δ₁ Δ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Δ)
+    (hdec : Δ = Δ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Δ₂)
+    (hstep : XNoUnifStep Δ (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Δ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Δ₂))) :
+    XNoUnifOk V Γ (compSo ρ (oneSubst X (Term.app f hf fun i => Term.var (Xs i))))
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Δ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Δ₂))
+      (V' ∪ {p : Sigma α | ∃ i, p = (⟨S.argSort f i, Xs i⟩ : Sigma α)}) := by
+  have hit : XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∈ Δ := by
+    rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..)
+  have hded : ∀ (τ' : S.Srt) (Y : α τ') (t : Val S α ι τ'),
+      XItem.ded Y t ∈ xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Δ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Δ₂) →
+      (⟨τ', Y⟩ : Sigma α) ∉ V' ∪ {p : Sigma α | ∃ i, p = (⟨S.argSort f i, Xs i⟩ : Sigma α)} →
+      XItem.ded Y t ∈ Δ := by
+    intro τ' Y t hmem hV
+    have h1 := mem_ded_of_mem_substSo hmem
+    rw [hdec]
+    rcases List.mem_append.mp h1 with hc | hc
+    · rcases List.mem_append.mp hc with hc' | hc'
+      · exact List.mem_append_left _ hc'
+      · obtain ⟨i, heq⟩ := List.mem_ofFn.mp hc'
+        refine absurd (Or.inr ⟨i, ?_⟩) hV
+        injection heq with e₁ e₂
+        subst e₁
+        obtain rfl := eq_of_heq e₂
+        rfl
+    · rcases List.mem_cons.mp hc with heq | hc'
+      · exact absurd heq (by simp)
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+  refine h.stepOfMem hrun hstep (h.mem_of_app hf hit)
+    (fun τ' Y t hmem hV => h.pre τ' Y t (hded τ' Y t hmem hV) fun hc => hV (Or.inl hc))
+    (fun τ' Y Y' t hm hm' hV hV' => h.nodup τ' Y Y' t (hded τ' Y t hm hV) (hded τ' Y' t hm' hV')
+      (fun hc => hV (Or.inl hc)) fun hc => hV' (Or.inl hc))
+    ?_ ?_ ?_
+  · rintro p (hp | ⟨i, rfl⟩) hpΓ
+    · exact h.v'start p hp hpΓ
+    · exact absurd (xVars_subset_of_noUnifStar hrun hpΓ) (hXs i)
+  · rintro p (hp | ⟨i, rfl⟩) hp'
+    · exact absurd hp hp'
+    · exact hXs i
+  · intro it hitΔ hid
+    refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+    rw [hdec] at hitΔ
+    rcases List.mem_append.mp hitΔ with hc | hc
+    · exact List.mem_append_left _ (List.mem_append_left _ hc)
+    · rcases List.mem_cons.mp hc with rfl | hc'
+      · exact absurd hid (by simp [XItem.dedVar])
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+
+/-- **`Coalesce` keeps the invariant when the constraint it resolves is already in `𝒞₁'`** — the
+first of the thesis' two cases for that rule, where it is `stepOfMem` like the other two rules. -/
+theorem XNoUnifOk.stepCoalesceMem [Kinds S] (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    {Δ₁ Δ₂ Δ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
+    (hdec : Δ = Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.ded X₂ t :: Δ₃))
+    (hX₂ : (⟨τ, X₂⟩ : Sigma α) ∈ V')
+    (hstep : XNoUnifStep Δ (oneSubst X₂ (Term.var X₁))
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃)))) :
+    XNoUnifOk V Γ (compSo ρ (oneSubst X₂ (Term.var X₁)))
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃))) V' := by
+  have hded : ∀ (τ' : S.Srt) (Y : α τ') (s : Val S α ι τ'),
+      XItem.ded Y s ∈ xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Δ₁ ++ XItem.ded X₁ t :: (Δ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Δ₃)) →
+      XItem.ded Y s ∈ Δ := by
+    intro τ' Y s hmem
+    have h1 := mem_ded_of_mem_substSo hmem
+    rw [hdec]
+    rcases List.mem_append.mp h1 with hc | hc
+    · exact List.mem_append_left _ hc
+    · rcases List.mem_cons.mp hc with heq | hc'
+      · rw [heq]
+        exact List.mem_append_right _ (List.mem_cons_self ..)
+      · rcases List.mem_append.mp hc' with hd | hd
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hd))
+        · rcases List.mem_cons.mp hd with heq | hd'
+          · exact absurd heq (by simp)
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _
+              (List.mem_append_right _ (List.mem_cons_of_mem _ hd')))
+  refine h.stepOfMem hrun hstep hX₂
+    (fun τ' Y s hmem hV => h.pre τ' Y s (hded τ' Y s hmem) hV)
+    (fun τ' Y Y' s hm hm' hV hV' => h.nodup τ' Y Y' s (hded τ' Y s hm) (hded τ' Y' s hm') hV hV')
+    h.v'start (fun p hp hp' => absurd hp hp') ?_
+  intro it hitΔ hid
+  refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+  rw [hdec] at hitΔ
+  rcases List.mem_append.mp hitΔ with hc | hc
+  · exact List.mem_append_left _ hc
+  · rcases List.mem_cons.mp hc with rfl | hc'
+    · exact List.mem_append_right _ (List.mem_cons_self ..)
+    · rcases List.mem_append.mp hc' with hd | hd
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hd))
+      · rcases List.mem_cons.mp hd with rfl | hd'
+        · exact absurd hid (by simp [XItem.dedVar])
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _
+            (List.mem_append_right _ (List.mem_cons_of_mem _ hd')))
 
 end NoUnifOk
 
