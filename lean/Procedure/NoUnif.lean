@@ -2061,6 +2061,84 @@ theorem xQadd_le_of_run [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i�
 
 end QaddRun
 
+section SarRun
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Fintype ι]
+
+/-- **The seventh component at `lem:term_princ`'s endgame**: either the record keeps the arity of
+every variable `var*(Σ)` reads — and is then the invertible well-formed renaming whose existence
+contradicts the derivation's stopping condition — or `sar` strictly drops.
+
+This is finding 85's dichotomy with everything the run supplies discharged. The thesis reads it off
+`var*(Σ₂') = var*(Σ)ρ` (procedure.tex:7290–7297), which this encoding does not give: `var*` is read
+at **every** second-order record, so a constraint the run resolves leaves its variable behind
+(finding 107). What replaces the equality is `arity_eq_or_xSar_lt_of_zero`'s hypothesis, and
+`exists_ded_of_noUnifOk` — the thesis' `𝒞₂ = 𝒞₀ρ` — is exactly what discharges it: a variable of
+`var*(Σ₂')` that is **not** an image is no constraint of `Σ₂'`, so its arity is `0` and the sum does
+not see it.
+
+As at `qadd`, the system compared with is the one the **step** started from. What the step must
+supply is three readings of "the step added nothing that survives": a constraint of its target
+outside `V` was already there (`hded0`), its items include the old ones (`hsub0`), and it raises no
+arity that `var*(Σ)` reads (`hlev0` — for a `Context` step an equality away from the constraint it
+resolves, whose arity drops to `0`, the inserted block publishing no parameter). -/
+theorem arity_eq_or_xSar_lt_of_run {Γ₀ Γ₁ Δ Δ' : XSystem S α ι} {ρ₀ : Subst S α α}
+    {V V' : Set (Sigma α)} {ρ : Ren S α}
+    (hwfΓ : XSysWF Γ₁) (hwfΔ : XSysWF Δ)
+    (h : XNoUnifOk V Γ₁ ρ₀ Δ V') (hdis : XDiscardStar Δ Δ')
+    (hagree : ∀ p ∈ xVars Γ₁, p ∉ V → ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₁ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
+    (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      ∃ y : α τ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hcovΔ : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₁ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ V ∧ q ∈ Val.vars t)
+    (hfresh : ∀ p ∈ xVars Γ₀, p ∉ V)
+    (hsub0 : ∀ it ∈ Γ₀, it ∈ Γ₁)
+    (hded0 : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₁ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → XItem.ded X t ∈ Γ₀)
+    (hlev0 : ∀ p ∈ xVarStarFinset Γ₀, dedLevel Γ₁ p ≤ dedLevel Γ₀ p) :
+    (∀ p ∈ xVarStarFinset Γ₀, dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel Γ₀ p) ∨
+      xSar Δ' < xSar Γ₀ := by
+  classical
+  -- a variable `var*(Σ)` reads is one of `Σ`'s, hence one of the step's target's, hence outside `V`
+  have hvar0 : ∀ p ∈ xVarStarFinset Γ₀, p ∈ xVars Γ₁ ∧ p ∉ V := by
+    intro p hp
+    have h0 : p ∈ xVars Γ₀ :=
+      mem_xVars_of_mem_xVarFinset (xVarStarFinset_subset Γ₀ hp)
+    exact ⟨xVars_mono hsub0 h0, hfresh p h0⟩
+  refine arity_eq_or_xSar_lt_of_zero (fun p hp q hq hpq => ?_) (fun q hq hq' => ?_)
+    fun p hp => ?_
+  · exact h.inj p (hvar0 p hp).1 (hvar0 p hp).2 q (hvar0 q hq).1 (hvar0 q hq).2 _ _
+      (hagree p (hvar0 p hp).1 (hvar0 p hp).2) (hagree q (hvar0 q hq).1 (hvar0 q hq).2) hpq
+  · -- a constraint of the end system is the image of one of `Σ`'s, so what is left is no constraint
+    refine dedLevel_eq_zero_of_not_mem fun hc => hq' ?_
+    rw [xDed_of_discardStar hdis] at hc
+    obtain ⟨it, hit, hdv⟩ := exists_ded_item_of_mem_xDed hc
+    cases it <;> simp only [XItem.dedVar, Option.some.injEq, reduceCtorEq] at hdv
+    subst hdv
+    rename_i τ y t
+    obtain ⟨X, hX, hXV, hXρ⟩ :=
+      exists_ded_of_noUnifOk hwfΓ hwfΔ h hpre hpreΔ hnodupΔ hcovΔ hit
+    have hX0 : (⟨τ, X⟩ : Sigma α) ∈ xDed Γ₀ :=
+      List.mem_map.mpr ⟨_, hded0 τ X t hX hXV, rfl⟩
+    have hmem : (⟨τ, X⟩ : Sigma α) ∈ xVarStarFinset Γ₀ := mem_xVarStarFinset_of_mem_xDed hX0
+    have hagr := hagree ⟨τ, X⟩ (hvar0 _ hmem).1 (hvar0 _ hmem).2
+    rw [hXρ, Term.var.injEq] at hagr
+    refine Finset.mem_image.mpr ⟨⟨τ, X⟩, hmem, ?_⟩
+    simp only [hagr]
+  · -- and no arity rises, the `Discard` phase moving none
+    rw [dedLevel_of_discardStar hdis]
+    rcases Nat.lt_or_ge (dedLevel Δ (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) (dedLevel Γ₀ p) with hlt | hge
+    · exact Or.inr hlt
+    · refine Or.inl (le_antisymm ?_ hge)
+      exact le_trans (h.lev p (hvar0 p hp).1 (hvar0 p hp).2 _
+        (hagree p (hvar0 p hp).1 (hvar0 p hp).2)) (hlev0 p hp)
+
+end SarRun
+
 /-! ## `Context-2`'s sixth component -/
 
 section Context2Data

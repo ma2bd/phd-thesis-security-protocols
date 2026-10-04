@@ -4845,6 +4845,44 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    So the remaining work is to read the two branches off it; `fix_of_mem_xNresSet_of_xNres_eq` is
    the first branch's half and is already in.
 
+107. **The endgame's `sar` step needs a premise the thesis never states — and this encoding reads
+   `var*` more widely than the thesis does, which is harmless for exactly one reason.** §4.4 defines
+   `var*(Σ) ≝ var(Φ; Ψ; 𝒞; 𝒩; 𝒴σ)` (procedure.tex:1632–1634, repeated at 6262–6263): the records of
+   `σ` are read **at the reserved family `𝒴` only**. The closing step of `lem:term_princ` is
+
+   > Sachant que `var*(Σ) ⊆ var(Σ)`, si le renommage `ρ|var*(Σ)` est bien formé inversible, alors
+   > `Σ ≥ Σ₂'`; contradiction. Sinon, il existe `Y ∈ var*(Σ)` tel que `ar(Yρ) < ar(Y)`. Par
+   > conséquent … `sar(Σ') ≤ sar(Σ₂') < sar(Σ)` (procedure.tex:7335–7344).
+
+   The inequality `sar(Σ₂') < sar(Σ)` does not follow from one `Y` whose arity drops: `sar` is a sum
+   over `var*(Σ₂')`, and nothing said so far relates that set to `var*(Σ)ρ`. What is needed is that
+   `var*(Σ₂')` carries **no variable of positive arity outside the `ρ`-image of `var*(Σ)`**. Under
+   the thesis' reading it is the display two lines above —
+   `Σ₂' = Φ₂'; Ψρ; 𝒞ρ; 𝒩ρ; σρ` with `Φ₂' ⊆ Φρ` — that supplies it, and note that the **inclusion**
+   is all it takes: a variable the renaming carries nowhere only makes the target's sum smaller.
+
+   **The encoding reads `var*` more widely.** `XItem.varsStarFinset` drops a *first-order* record's
+   variables and keeps **every** second-order one, because the encoding has no reserved family to
+   restrict to (`𝒴` is a device of the thesis' syntax, not of the item list). So a run that resolves
+   a second-order variable the thesis would not read — every `Yⱼ` a `Context` step invents, and
+   every variable `Imitate` invents — leaves that variable in `var*(Σ₂')`, and
+   `var*(Σ₂') = var*(Σ)ρ` is false on the nose.
+
+   **Why it costs nothing.** `sar` sums `ar`, and a variable that is no longer a constraint has
+   `ar = 0`; a sum does not see its zero terms. So the right premise is not an equality of variable
+   sets but: *a variable of `var*(Σ₂')` outside the image has arity `0`* — which is
+   `arity_eq_or_xSar_lt_of_zero`'s `hzero`, and which the thesis' own inclusion satisfies
+   vacuously. The same widening is harmless at the **other** branch too: the extra variables are
+   resolved on both sides, so they have arity `0` on both sides and the renaming is well formed
+   there for free.
+
+   **And `exists_ded_of_noUnifOk` is exactly what discharges it.** A variable of `var*(Σ₂')` that is
+   not an image is no constraint of `Σ₂'` — because every constraint of `𝒞₂` *is* an image, which is
+   finding 105's `𝒞₂ = 𝒞₀ρ` — so its arity is `0`. This is `arity_eq_or_xSar_lt_of_run`, and the
+   welcome consequence is that **the seventh component does not depend on finding 104(3)**: the gap
+   between `Φ₂' ⊆ Φρ` and `Φ₂' = Φρ` is about the rules, and `sar` reads the constraints. Only the
+   sixth component is held up by it.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

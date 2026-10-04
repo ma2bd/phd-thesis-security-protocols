@@ -4713,6 +4713,45 @@ theorem xPrec_insert_know_iff {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' 
 
 end InsertPrec
 
+section DiscardLevels
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A `Discard` step moves no arity**: it replaces a rule by an equation, and neither publishes
+a parameter nor introduces a constraint, so `dedLevel?`'s recursion reads the same thing on both
+sides. -/
+theorem dedLevel_of_discardStep {Λ Θ : XSystem S α ι} (hstep : XDiscardStep Λ Θ)
+    (p : Sigma α) : dedLevel Θ p = dedLevel Λ p := by
+  cases hstep with
+  | @mk Λ₁ Λ₂ τ' M' N' v _ _ _ =>
+    rw [dedLevel, dedLevel, dedLevel?_insert (by simp [XItem.par]) (by simp [XItem.dedVar]),
+      dedLevel?_insert (by simp [XItem.par]) (by simp [XItem.dedVar])]
+
+/-- **Nor does a whole phase of them.** -/
+theorem dedLevel_of_discardStar {Λ Θ : XSystem S α ι} (hdis : XDiscardStar Λ Θ)
+    (p : Sigma α) : dedLevel Θ p = dedLevel Λ p := by
+  induction hdis with
+  | refl => rfl
+  | @tail Δ Θ _ hstep ih => rw [dedLevel_of_discardStep hstep p, ih]
+
+/-- **And it introduces no constraint**, for the same reason: the item it removes is a rule and the
+item it puts there is an equation. -/
+theorem xDed_of_discardStep {Λ Θ : XSystem S α ι} (hstep : XDiscardStep Λ Θ) :
+    xDed Θ = xDed Λ := by
+  cases hstep with
+  | @mk Λ₁ Λ₂ τ' M' N' v _ _ _ =>
+    simp only [xDed, List.map_append, List.map_cons, XItem.dedVar]
+
+/-- **Nor does a whole phase of them.** -/
+theorem xDed_of_discardStar {Λ Θ : XSystem S α ι} (hdis : XDiscardStar Λ Θ) :
+    xDed Θ = xDed Λ := by
+  induction hdis with
+  | refl => rfl
+  | @tail Δ Θ _ hstep ih => rw [xDed_of_discardStep hstep, ih]
+
+end DiscardLevels
+
+
 section InsertReplay
 
 variable [Kinds S] [DecidableEq (Sigma α)]

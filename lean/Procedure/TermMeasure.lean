@@ -956,6 +956,67 @@ theorem arity_eq_or_xSar_lt {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α
     · exact absurd heq hne
     · exact xSar_lt_of_ren hinj himg (fun p hp => (hle p hp).elim le_of_eq le_of_lt) hq hlt
 
+/-- **The seventh component under a map that need not be onto `var*(Σ')`.** `xSar_le_of_ren` asks
+for `var*(Σ') = var*(Σ)f`, which is the thesis' reading of `𝒴σ` — the records read at the reserved
+family only. This encoding reads them at **every** second-order record
+(`XItem.varsStarFinset`), so a run that resolves a second-order variable the thesis would not read
+leaves that variable in `var*(Σ')` and the equality fails (finding 107). It is harmless, and this is
+why: `sar` sums `ar`, a variable that is no longer a constraint has `ar = 0`, and a sum does not see
+its zero terms. Note what is *not* asked for either: the image need not be contained in `var*(Σ')`,
+because a variable the renaming carries nowhere only makes the target's sum smaller. -/
+theorem xSar_le_of_ren_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+    (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
+    (hzero : ∀ q ∈ xVarStarFinset Δ, q ∉ (xVarStarFinset Γ).image f → dedLevel Δ q = 0)
+    (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) ≤ dedLevel Γ p) :
+    xSar Δ ≤ xSar Γ := by
+  have h1 : xSar Δ ≤ ∑ q ∈ (xVarStarFinset Γ).image f, dedLevel Δ q :=
+    Finset.sum_le_sum_of_ne_zero fun q hq hq' => by
+      by_contra hc
+      exact hq' (hzero q hq hc)
+  refine le_trans h1 ?_
+  rw [Finset.sum_image hinj]
+  exact Finset.sum_le_sum hle
+
+/-- **And it drops strictly as soon as one arity does**, the variables outside the image again
+contributing nothing. -/
+theorem xSar_lt_of_ren_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+    (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
+    (hzero : ∀ q ∈ xVarStarFinset Δ, q ∉ (xVarStarFinset Γ).image f → dedLevel Δ q = 0)
+    (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) ≤ dedLevel Γ p)
+    {q : Sigma α} (hq : q ∈ xVarStarFinset Γ) (hlt : dedLevel Δ (f q) < dedLevel Γ q) :
+    xSar Δ < xSar Γ := by
+  have h1 : xSar Δ ≤ ∑ q ∈ (xVarStarFinset Γ).image f, dedLevel Δ q :=
+    Finset.sum_le_sum_of_ne_zero fun q hq hq' => by
+      by_contra hc
+      exact hq' (hzero q hq hc)
+  refine lt_of_le_of_lt h1 ?_
+  rw [Finset.sum_image hinj]
+  exact Finset.sum_lt_sum hle ⟨q, hq, hlt⟩
+
+/-- **Finding 85's dichotomy at that reading**, which is the form `lem:term_princ`'s endgame can
+actually supply: either the renaming keeps every arity of `var*(Σ)` — and is then invertible and
+well formed, so the derivation's stopping condition is contradicted — or one arity drops and `sar`
+drops with it, whatever `var*(Σ')` holds beyond the image. -/
+theorem arity_eq_or_xSar_lt_of_zero {Γ Δ : XSystem S α ι} {f : Sigma α → Sigma α}
+    (hinj : ∀ p ∈ xVarStarFinset Γ, ∀ q ∈ xVarStarFinset Γ, f p = f q → p = q)
+    (hzero : ∀ q ∈ xVarStarFinset Δ, q ∉ (xVarStarFinset Γ).image f → dedLevel Δ q = 0)
+    (hle : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) = dedLevel Γ p ∨
+      dedLevel Δ (f p) < dedLevel Γ p) :
+    (∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) = dedLevel Γ p) ∨ xSar Δ < xSar Γ := by
+  classical
+  by_cases hc : ∀ p ∈ xVarStarFinset Γ, dedLevel Δ (f p) = dedLevel Γ p
+  · exact Or.inl hc
+  · refine Or.inr ?_
+    obtain ⟨q, hq, hne⟩ : ∃ q ∈ xVarStarFinset Γ, dedLevel Δ (f q) ≠ dedLevel Γ q := by
+      by_contra hcc
+      refine hc fun p hp => ?_
+      by_contra hpp
+      exact hcc ⟨p, hp, hpp⟩
+    rcases hle q hq with heq | hlt
+    · exact absurd heq hne
+    · exact xSar_lt_of_ren_of_zero hinj hzero
+        (fun p hp => (hle p hp).elim le_of_eq le_of_lt) hq hlt
+
 end Sar
 
 /-! ## The measure, assembled -/

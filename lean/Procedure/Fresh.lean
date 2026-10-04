@@ -119,6 +119,66 @@ theorem mem_xVarFinset_of_valVars {Γ : XSystem S α ι} {p : Sigma α} (hp : p 
   | solFo x t => exact Finset.mem_insert_of_mem (Val.mem_varsFinset hp')
   | solSo X M => exact absurd hp' (by simp [XItem.valVars])
 
+/-- **The variables of a value, back from the finite set.** -/
+theorem Val.mem_vars_of_mem_varsFinset {τ : S.Srt} {t : Val S α ι τ} {p : Sigma α}
+    (h : p ∈ Val.varsFinset t) : p ∈ Val.vars t := by
+  obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp h
+  exact Set.mem_iUnion.mpr ⟨i, hi⟩
+
+/-- **And the converse of the three inclusions above**: `var(Σ)` as a finite set and `var(Σ)` as a
+set have the same members. Each item's `varsFinset` is covered by one of `xVars`' three parts —
+the values, the recipes, and what the item introduces. -/
+theorem mem_xVars_of_mem_xVarFinset {Γ : XSystem S α ι} {p : Sigma α}
+    (hp : p ∈ xVarFinset Γ) : p ∈ xVars Γ := by
+  obtain ⟨it, hit, hp'⟩ := exists_mem_of_mem_xVarFinset hp
+  have hval : p ∈ XItem.valVars it → p ∈ xVars Γ := fun h =>
+    Or.inl (Or.inl (Set.mem_biUnion hit h))
+  have hrcp : p ∈ XItem.recipeVars it → p ∈ xVars Γ := fun h =>
+    Or.inl (Or.inr (Set.mem_biUnion hit h))
+  have hint : p ∈ XItem.intro it → p ∈ xVars Γ := fun h =>
+    mem_xVars_of_mem_xIntro (Set.mem_biUnion hit h)
+  cases it with
+  | pub w =>
+    simp only [XItem.varsFinset, Finset.mem_singleton] at hp'
+    subst hp'
+    exact hint (by simp [XItem.intro, XItem.bound])
+  | ded X t =>
+    simp only [XItem.varsFinset, Finset.mem_insert] at hp'
+    rcases hp' with rfl | h
+    · exact hint (by simp [XItem.intro, XItem.bound])
+    · exact hval (Val.mem_vars_of_mem_varsFinset h)
+  | eq u v =>
+    simp only [XItem.varsFinset, Finset.mem_union] at hp'
+    rcases hp' with h | h
+    exacts [hval (Or.inl (Val.mem_vars_of_mem_varsFinset h)),
+      hval (Or.inr (Val.mem_vars_of_mem_varsFinset h))]
+  | neq u v =>
+    simp only [XItem.varsFinset, Finset.mem_union] at hp'
+    rcases hp' with h | h
+    exacts [hval (Or.inl (Val.mem_vars_of_mem_varsFinset h)),
+      hval (Or.inr (Val.mem_vars_of_mem_varsFinset h))]
+  | know M t =>
+    simp only [XItem.varsFinset, Finset.mem_union] at hp'
+    rcases hp' with h | h
+    exacts [hrcp h, hval (Val.mem_vars_of_mem_varsFinset h)]
+  | eqn Zs M N =>
+    simp only [XItem.varsFinset, Finset.mem_union] at hp'
+    rcases hp' with h | h
+    exacts [hrcp (Or.inl h), hrcp (Or.inr h)]
+  | norm t =>
+    simp only [XItem.varsFinset] at hp'
+    exact hval (Val.mem_vars_of_mem_varsFinset hp')
+  | solFo x t =>
+    simp only [XItem.varsFinset, Finset.mem_insert] at hp'
+    rcases hp' with rfl | h
+    · exact hint (by simp [XItem.intro, XItem.bound])
+    · exact hval (Val.mem_vars_of_mem_varsFinset h)
+  | solSo X M =>
+    simp only [XItem.varsFinset, Finset.mem_insert] at hp'
+    rcases hp' with rfl | h
+    · exact hint (by simp [XItem.intro, XItem.bound])
+    · exact hrcp h
+
 end Finsets
 
 /-! ## The symbols a system mentions -/
