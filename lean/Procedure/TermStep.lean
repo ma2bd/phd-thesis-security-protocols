@@ -1944,8 +1944,17 @@ end Level
 follows: the rule of the frame comes back by the inverse renaming, and so does the recipe that
 derives its value, the derivation relation being carried by `xDedSyn_ren`.
 
-Clauses (b) and (c) read the binders, which a renaming moves out of the fixed family that names
-them, and finding 90 records what has to be said about that before they can follow.
+Clauses (b) and (c) go through the premise the two share, which pulls back along the renaming
+under two side conditions — see `XQaddCtxOk.ren` below for where each comes from. Finding 90 asked
+what had to be said about the binders a renaming moves out of the fixed family naming them;
+finding 102 answers it: nothing about the family, one reservation of the names.
+
+The clauses themselves ask one reservation more — that the renaming fix the variables of the rules
+of `R` — and it is forced by that same family. The binders are named **by the hole**, so renaming
+the decomposition along with the rule would change the equation's own binder list, and an item of
+`Qadd(Σρ)` would be the renaming of nothing; the transport therefore keeps the rule and the
+decomposition and moves only the recipes, which leaves the rule's own variables to be reserved.
+Finding 103 records the two reservations and where §4.1's freshness convention supplies them.
 -/
 
 section QaddRen
@@ -1975,6 +1984,292 @@ theorem ncard_xQaddDiscardSet_ren [Subsingleton ι] (i₀ : ι) (hinv : RenInv �
     (Set.ncard_image_le (xQaddDiscardSet_finite i₀ Γ))
 
 end QaddRen
+
+section QaddRenAux
+
+variable {ρ σ : Ren S α}
+
+/-- A renaming whose inverse fixes a variable fixes it. -/
+theorem Ren.fix_of_inv_fix (hinv : RenInv ρ σ) {τ : S.Srt} {x : α τ} (h : σ τ x = x) :
+    ρ τ x = x := by
+  have h2 := hinv.right τ x
+  rwa [h] at h2
+
+end QaddRenAux
+
+section QaddRenCtx
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {ρ σ : Ren S α}
+
+/-- **The binder list is untouched by a renaming that fixes the names it draws the binders
+from** — which is what makes the two `Context` clauses' equations come back as themselves. -/
+theorem binders_map_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Z : (q : Sigma (Hole S α)) → α q.1} (hZ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q) :
+    (d.binders Z).map (fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) = d.binders Z := by
+  rw [Decomp.binders, List.map_map]
+  exact List.map_congr_left fun q _ => by simp [Ren.fix_of_inv_fix hinv (hZ q)]
+
+/-- **The premise of the two `Context` clauses pulls back along a renaming** — the mirror of
+`XQaddCtxOk.mono`, with the renaming undone on the recipe assignment, and what clauses (b) and (c)
+of `qadd(Σρ) ≤ qadd(Σ)` rest on. Two side conditions carry it, and findings 101 and 102 say where
+each comes from.
+
+`hfo`, that the renaming fixes the variables the *values* mention, is free at the renaming
+`lem:preres_nounif` produces: that one moves nothing but the `ded` variables, which are
+second-order (`fix_xValVars_of_noUnifOk`). This is the conjunct the pullback cannot do without —
+`var({l̄, ȳ}μ) ⊆ var(Σ)` is a statement about `Σ` and a renaming moves its variables — and reading
+it at `xValVarsFinset` rather than at `xVars` is finding 102's correction.
+
+`hZ`, that the inverse fixes the names the binders are drawn from, is the thesis' reservation of
+`𝒴`; `supp_subset_xVars_of_noUnifStar` reduces it to the side condition `⟨q.1, Z q⟩ ∉ var*(Σ)`. -/
+theorem XQaddCtxOk.ren {Γ : XSystem S α ι} (hinv : RenInv ρ σ)
+    {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {μ : Subst S α α}
+    {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    (hfo : ∀ p ∈ xValVarsFinset Γ, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q)
+    (h : XQaddCtxOk (xRen ρ Γ) d μ Z rcp) :
+    XQaddCtxOk Γ d μ Z (fun υ m => (rcp υ m).subst σ.toSubst) := by
+  obtain ⟨hprop, hsupp, hvar, hZinj, hls, hys, hzs⟩ := h
+  -- the variables of the `lᵢμ` and the `yⱼμ` are the system's own, the renaming fixing them
+  have hvar' : ∀ q ∈ d.ls ++ d.ys, ∀ p ∈ (q.2.subst μ).varFinset, p ∈ xValVarsFinset Γ := by
+    intro q hq p hp
+    have h1 := hvar q hq p hp
+    rw [mem_xValVarsFinset_iff, xValVars_xRen] at h1
+    obtain ⟨p₀, hp₀, heq⟩ := h1
+    rw [mem_xValVarsFinset_iff]
+    have hfix : ρ p₀.1 p₀.2 = p₀.2 := hfo p₀ (mem_xValVarsFinset_iff.mpr hp₀)
+    dsimp only at heq
+    rw [hfix] at heq
+    rw [← heq]
+    exact hp₀
+  -- so the inverse fixes them too, and the values are unchanged by it
+  have hfo' : ∀ p ∈ xValVarsFinset Γ, σ p.1 p.2 = p.2 := by
+    intro p hp
+    have h1 := hinv.left p.1 p.2
+    rwa [hfo p hp] at h1
+  have hself : ∀ q ∈ d.ls ++ d.ys, (q.2.subst μ).subst σ.toSubst = q.2.subst μ := by
+    intro q hq
+    refine Term.subst_eq_self_of_eq_var fun p hp => ?_
+    rw [Ren.toSubst, hfo' p (hvar' q hq p hp)]
+  refine ⟨hprop, hsupp, hvar', hZinj, ?_, ?_, ?_⟩
+  · intro q hq
+    obtain ⟨M₀, t₀, hmem, hM, ht⟩ := exists_know_of_mem_xRen (hls q hq)
+    have hM' : (rcp q.1 q.2).subst σ.toSubst = M₀ := by
+      rw [hM, Term.subst_ren_ren hinv.left]
+    have ht' : (fun _ : ι => q.2.subst μ) = t₀ := by
+      have h1 : Val.isubst (diag σ.toSubst) (fun _ : ι => q.2.subst μ) = t₀ := by
+        rw [ht, Val.isubst_ren_ren hinv.left]
+      refine Eq.trans ?_ h1
+      funext j
+      rw [isubst_diag_apply, hself q (List.mem_append_left _ hq)]
+    change XRule Γ ((rcp q.1 q.2).subst σ.toSubst) (fun _ => q.2.subst μ)
+    rw [hM', ht']
+    exact hmem
+  · intro q hq
+    have h1 := xDedSyn_ren hinv.symm (hys q hq)
+    rw [xRen_xRen hinv.left] at h1
+    have h2 : Val.isubst (diag σ.toSubst) (fun _ : ι => q.2.subst μ)
+        = fun _ : ι => q.2.subst μ := by
+      funext j
+      rw [isubst_diag_apply, hself q (List.mem_append_right _ hq)]
+    rw [h2] at h1
+    exact h1
+  · intro q hq
+    change (rcp q.1 q.2).subst σ.toSubst = Term.var (Z q)
+    rw [hzs q hq, Term.subst_var, Ren.toSubst, hZ q]
+
+/-- **The renaming fixes the variables `μ` puts at the variables of `l`**, given that it fixes the
+rule's own variables and the variables the system's values mention: a variable of `l` sits at a
+hole of the decomposition, and the premise of the two `Context` clauses says where `μ` sends it —
+into the values' variables at a hole of the `l̄` or the `ȳ`, and nowhere at all at a `z̄`. -/
+theorem fix_imgVars_of_qaddCtx {Γ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {μ : Subst S α α}
+    (hfo : ∀ p ∈ xValVarsFinset Γ, σ p.1 p.2 = p.2)
+    (hl : ∀ p ∈ l.varFinset, σ p.1 p.2 = p.2)
+    (hsupp : ∀ p : Sigma α, (p ∉ l.varFinset ∨
+        ∃ q ∈ d.zs, (⟨q.1, q.2⟩ : STerm S α) = ⟨p.1, Term.var p.2⟩) → μ p.1 p.2 = Term.var p.2)
+    (hvar : ∀ q ∈ d.ls ++ d.ys, ∀ p ∈ (q.2.subst μ).varFinset, p ∈ xValVarsFinset Γ)
+    {p : Sigma α} (hp : p ∈ l.varFinset) {p' : Sigma α} (hp' : p' ∈ (μ p.1 p.2).varFinset) :
+    σ p'.1 p'.2 = p'.2 := by
+  have hp₀ : p ∈ (d.ctx.subst (fun _ m => m)).varFinset := by rw [d.inst]; exact hp
+  obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx hp₀
+  rcases List.mem_append.mp (d.mem_pars_of_holeIn hq) with hq' | hq'
+  · refine hfo p' (hvar q hq' p' ?_)
+    rw [Term.varFinset_subst]
+    exact Finset.mem_biUnion.mpr ⟨p, hpq, hp'⟩
+  · obtain ⟨y, hy⟩ := (d.zsVar q hq').1
+    rw [hy, Term.varFinset_var, Finset.mem_singleton] at hpq
+    have hid : μ p.1 p.2 = Term.var p.2 := by
+      refine hsupp p (Or.inr ⟨q, hq', ?_⟩)
+      rw [hy, hpq]
+    rw [hid, Term.varFinset_var, Finset.mem_singleton] at hp'
+    rw [hp']
+    exact hl p hp
+
+/-- **So an instance of the rule stays fixed**: at a variable of `l` the previous lemma applies,
+and elsewhere `μ` is the identity, where the hypothesis on `t` applies. -/
+theorem subst_fix_of_qaddCtx {Γ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {μ : Subst S α α}
+    (hfo : ∀ p ∈ xValVarsFinset Γ, σ p.1 p.2 = p.2)
+    (hl : ∀ p ∈ l.varFinset, σ p.1 p.2 = p.2)
+    (hsupp : ∀ p : Sigma α, (p ∉ l.varFinset ∨
+        ∃ q ∈ d.zs, (⟨q.1, q.2⟩ : STerm S α) = ⟨p.1, Term.var p.2⟩) → μ p.1 p.2 = Term.var p.2)
+    (hvar : ∀ q ∈ d.ls ++ d.ys, ∀ p ∈ (q.2.subst μ).varFinset, p ∈ xValVarsFinset Γ)
+    {υ : S.Srt} {t : Term S α υ}
+    (ht : ∀ p ∈ t.varFinset, p ∉ l.varFinset → σ p.1 p.2 = p.2) :
+    (t.subst μ).subst σ.toSubst = t.subst μ := by
+  refine Term.subst_eq_self_of_eq_var fun p hp => ?_
+  rw [Term.varFinset_subst, Finset.mem_biUnion] at hp
+  obtain ⟨p₀, hp₀, hp⟩ := hp
+  rw [Ren.toSubst]
+  by_cases hc : p₀ ∈ l.varFinset
+  · rw [fix_imgVars_of_qaddCtx hfo hl hsupp hvar hc hp]
+  · rw [hsupp p₀ (Or.inl hc), Term.varFinset_var, Finset.mem_singleton] at hp
+    rw [hp, ht p₀ hp₀ hc]
+
+/-- **Clause (b) of `Qadd` transports under a renaming.** The equation comes back as itself: the
+premise pulls back (`XQaddCtxOk.ren`), the derivation of `rμ` is replayed through the inverse
+renaming — which fixes `rμ`, the binders' names and the terms they stand for — and the recipe for
+`l` is the context over the recipes read back. -/
+theorem xQaddContext₂_ren (hinv : RenInv ρ σ) {R : Rules S α}
+    {Z : (q : Sigma (Hole S α)) → α q.1} {Γ : XSystem S α ι}
+    (hfo : ∀ p ∈ xValVarsFinset Γ, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, σ p.1 p.2 = p.2)
+    {e : XItem S α ι} (h : XQaddContext₂ R Z (xRen ρ Γ) e) :
+    ∃ e₀, XQaddContext₂ R Z Γ e₀ ∧ XItem.ren ρ e₀ = e := by
+  obtain ⟨τ₀, l, r, hR, d, μ, rcp, N, hok, hd, rfl⟩ := h
+  have hok' := hok.ren hinv hfo hZ
+  have hsupp := hok'.2.1
+  have hvar := hok'.2.2.1
+  have hfo' : ∀ p ∈ xValVarsFinset Γ, σ p.1 p.2 = p.2 := by
+    intro p hp
+    have h1 := hinv.left p.1 p.2
+    rwa [hfo p hp] at h1
+  have hrl : ∀ p ∈ l.varFinset, σ p.1 p.2 = p.2 :=
+    fun p hp => hrul ⟨τ₀, l, r⟩ hR p (Finset.mem_union_left _ hp)
+  have hrfix : (r.subst μ).subst σ.toSubst = r.subst μ :=
+    subst_fix_of_qaddCtx hfo' hrl hsupp hvar
+      (fun p hp _ => hrul ⟨τ₀, l, r⟩ hR p (Finset.mem_union_right _ hp))
+  -- the binders' names and the terms the binders stand for are fixed, so their facts come back
+  have hzfix : ∀ q ∈ d.zs, (q.2 : Term S α q.1).subst σ.toSubst = q.2 := by
+    intro q hq
+    refine Term.subst_eq_self_of_eq_var fun p hp => ?_
+    refine congrArg Term.var (hrl p (Finset.mem_coe.mp ?_))
+    exact d.varFinset_subset_of_mem_pars (List.mem_append_right _ hq) (Finset.mem_coe.mpr hp)
+  have hZfix : ∀ F ∈ xZFacts (ι := ι) d Z, XDed (xFactsSyn Γ ∪ xZFacts d Z)
+      (F.2.1.subst σ.toSubst) (Val.isubst (diag σ.toSubst) F.2.2) := by
+    rintro F ⟨q, hq, rfl⟩
+    refine XDed.fact (Or.inr ⟨q, hq, ?_⟩)
+    have h1 : (Term.var (Z q)).subst σ.toSubst = Term.var (Z q) := by
+      rw [Term.subst_var, Ren.toSubst, hZ q]
+    have h2 : Val.isubst (diag σ.toSubst) (fun _ : ι => (q.2 : Term S α q.1))
+        = fun _ => q.2 := by
+      funext j
+      rw [isubst_diag_apply, hzfix q hq]
+    rw [h1, h2]
+  have hd' : XDed (xFactsSyn Γ ∪ xZFacts d Z) (N.subst σ.toSubst) (fun _ => r.subst μ) := by
+    have h0 : XDed (xFactsSyn Γ ∪ xZFacts d Z) (N.subst σ.toSubst)
+        (Val.isubst (diag σ.toSubst) (fun _ : ι => r.subst μ)) := by
+      refine XDed.substBoth (fun υ M₀ t₀ hm => ?_) hd
+      rcases hm with hm | hm
+      · have h1 := xDedSyn_ren hinv.symm (XDed.fact hm)
+        rw [xRen_xRen hinv.left] at h1
+        exact h1.mono Set.subset_union_left
+      · exact hZfix _ hm
+    have h2 : Val.isubst (diag σ.toSubst) (fun _ : ι => r.subst μ) = fun _ => r.subst μ := by
+      funext j
+      rw [isubst_diag_apply, hrfix]
+    rwa [h2] at h0
+  refine ⟨XItem.eqn (d.binders Z) (d.ctx.subst fun υ m => (rcp υ m).subst σ.toSubst)
+    (N.subst σ.toSubst), ⟨τ₀, l, r, hR, d, μ, _, _, hok', hd', rfl⟩, ?_⟩
+  have hrcp : (fun υ (m : Hole S α υ) => ((rcp υ m).subst σ.toSubst).subst ρ.toSubst) = rcp := by
+    funext υ m
+    exact Term.subst_ren_ren hinv.right (rcp υ m)
+  rw [XItem.ren, binders_map_ren hinv d hZ, Term.subst_subst, hrcp,
+    Term.subst_ren_ren hinv.right]
+
+/-- **And so does clause (c)**, more easily: its other side is a function of the first, and the
+substitution closing the binders commutes with the renaming — it is the identity off the binders,
+whose names the renaming does not reach, and the constants it puts there are closed. -/
+theorem xQaddContext₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
+    {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ} {Γ : XSystem S α ι}
+    (hfo : ∀ p ∈ xValVarsFinset Γ, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q)
+    (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅)
+    {e : XItem S α ι} (h : XQaddContext₁ R Z C (xRen ρ Γ) e) :
+    ∃ e₀, XQaddContext₁ R Z C Γ e₀ ∧ XItem.ren ρ e₀ = e := by
+  obtain ⟨τ₀, l, r, hR, d, μ, rcp, hok, hr, rfl⟩ := h
+  have hok' := hok.ren hinv hfo hZ
+  refine ⟨XItem.eqn (d.binders Z) ((d.ctx.subst rcp).subst σ.toSubst)
+    (((d.ctx.subst rcp).subst σ.toSubst).subst (cstOf d Z C)),
+    ⟨τ₀, l, r, hR, d, μ, fun υ m => (rcp υ m).subst σ.toSubst, hok', hr, ?_⟩, ?_⟩
+  · rw [Term.subst_subst]
+  · have hcst : ∀ (υ : S.Srt) (y : α υ),
+        (cstOf d Z C υ (σ υ y)).subst ρ.toSubst = cstOf d Z C υ y := by
+      intro υ y
+      by_cases hy : ∃ q ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) = ⟨υ, y⟩
+      · obtain ⟨q, hq, hqe⟩ := id hy
+        have hy2 : σ υ y = y := by
+          obtain ⟨rfl, h2⟩ := Sigma.mk.inj_iff.mp hqe
+          rw [← eq_of_heq h2, hZ q]
+        rw [hy2]
+        simp only [cstOf, hy, ite_true]
+        exact Term.subst_eq_self_of_eq_var (by simp [hC υ])
+      · have hy' : ¬ ∃ q ∈ d.zs, (⟨q.1, Z q⟩ : Sigma α) = ⟨υ, σ υ y⟩ := by
+          rintro ⟨q, hq, hqe⟩
+          refine hy ⟨q, hq, ?_⟩
+          have h3 := congrArg (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) hqe
+          dsimp only at h3
+          rwa [Ren.fix_of_inv_fix hinv (hZ q), hinv.right] at h3
+        simp only [cstOf, hy, hy', ite_false, Term.subst_var, Ren.toSubst, hinv.right]
+    have hN : (((d.ctx.subst rcp).subst σ.toSubst).subst (cstOf d Z C)).subst ρ.toSubst
+        = (d.ctx.subst rcp).subst (cstOf d Z C) := by
+      rw [Term.subst_subst, Term.subst_subst]
+      congr 1
+      funext υ y
+      exact hcst υ y
+    rw [XItem.ren, binders_map_ren hinv d hZ, Term.subst_ren_ren hinv.right, hN]
+
+/-- **`Qadd(Σρ)` is the renaming of a part of `Qadd(Σ)`**: the three clauses transport one by one,
+and an equation the renamed system does not carry is the renaming of one the system does not
+carry. -/
+theorem xQaddSet_ren (hinv : RenInv ρ σ) {R : Rules S α}
+    {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ} {Γ : XSystem S α ι}
+    (hfo : ∀ p ∈ xValVarsFinset Γ, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, σ p.1 p.2 = p.2)
+    (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅) :
+    xQaddSet R Z C (xRen ρ Γ) ⊆ XItem.ren ρ '' xQaddSet R Z C Γ := by
+  rintro e ⟨hne, h⟩
+  obtain ⟨e₀, h₀, rfl⟩ : ∃ e₀, (e₀ ∈ xQaddDiscardSet Γ ∨ XQaddContext₂ R Z Γ e₀ ∨
+      XQaddContext₁ R Z C Γ e₀) ∧ XItem.ren ρ e₀ = e := by
+    rcases h with h | h | h
+    · obtain ⟨e₀, h₀, he⟩ := xQaddDiscardSet_ren hinv Γ h
+      exact ⟨e₀, Or.inl h₀, he⟩
+    · obtain ⟨e₀, h₀, he⟩ := xQaddContext₂_ren hinv hfo hZ hrul h
+      exact ⟨e₀, Or.inr (Or.inl h₀), he⟩
+    · obtain ⟨e₀, h₀, he⟩ := xQaddContext₁_ren hinv hfo hZ hC h
+      exact ⟨e₀, Or.inr (Or.inr h₀), he⟩
+  exact ⟨e₀, ⟨fun hc => hne (mem_xRen_of_mem hc), h₀⟩, rfl⟩
+
+/-- **So the sixth component does not rise under a renaming**, which is what `lem:term_princ`'s
+endgame reads off "`ρ|var(Σ)` est un renommage" — with the two reservations the thesis' convention
+hides: the renaming moves neither the rules' variables nor the names the binders are drawn from
+(finding 103). -/
+theorem xQadd_le_of_ren [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    (hinv : RenInv ρ σ) {R : Rules S α} (hR : R.Finite) (hsub : SubtermProperty R)
+    {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ} {Γ : XSystem S α ι}
+    (hfo : ∀ p ∈ xValVarsFinset Γ, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, σ p.1 p.2 = p.2)
+    (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅) :
+    xQadd R Z C (xRen ρ Γ) ≤ xQadd R Z C Γ :=
+  le_trans (Set.ncard_le_ncard (xQaddSet_ren hinv hfo hZ hrul hC)
+      ((xQaddSet_finite i₀ hR hsub Z C Γ).image _))
+    (Set.ncard_image_le (xQaddSet_finite i₀ hR hsub Z C Γ))
+
+end QaddRenCtx
 
 /-! ## The seventh component under a renaming
 

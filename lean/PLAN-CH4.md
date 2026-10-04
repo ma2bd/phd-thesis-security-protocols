@@ -4451,6 +4451,43 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    both are asking how much of "`μ`'s images are old" the rule's premises actually give, and the
    answer is "the `tⱼ` half, with the `lⱼ` half excluded rather than included".
 
+103. **The sixth component's transport needs two reservations, and finding 86's fixed family is
+   what forces them.** The thesis reads `qadd(Σρ) ≤ qadd(Σ)` off "`ρ|var(Σ)` est un renommage"
+   (procedure.tex:7046 and 7319) and says nothing more, because for the thesis `ρ` is a
+   substitution with **domain `var(Σ)`** — the identity everywhere else — and both the rules of
+   `𝓡` and the family `𝒴` are fresh for `Σ`. Here `Ren S α` is a *global* bijection of the
+   variables, so what the convention hides has to be said. The transport (`xQaddSet_ren`) asks
+   three things of the renaming, and they are of two different kinds.
+
+   **Two reservations.** `hZ`, that it fixes the names the binders are drawn from (finding 101's
+   clause 2), and `hrul`, that it fixes the variables of the rules of `R`. Both are freshness
+   conditions relative to the renaming's support, and both hold where `lem:term_princ` uses them:
+   the renaming `lem:preres_nounif` produces has `supp(ρ) ⊆ var*(Σ)`
+   (`supp_subset_xVars_of_noUnifStar`), and §4.1's convention puts the rule instances and the
+   binder family outside `var*(Σ)`.
+
+   **And one property of the constant family**: `hC`, that the `c_τ` closing the binders in clause
+   (c) are closed — the second half of §4.4's `hconst`, not a reservation at all.
+
+   **Why the rule cannot be renamed along instead.** The obvious alternative is to rename the rule
+   too: `R` read at `renClosure R` *is* closed under renaming, and `Decomp.ren` already transports
+   a decomposition, `rcpRen` the recipe assignment, `rcRen` the unifier. That route dies on
+   finding 86's device. The binders are named by a family `Z` fixed once, indexed **by the hole**:
+   renaming the decomposition moves the holes, so `(d.ren).binders Z` reads `Z` at the *renamed*
+   holes, and the item's binder list changes. An item of `Qadd(Σρ)` would then not be the renaming
+   of any item of `Qadd(Σ)`. So the transport must keep the rule and the decomposition and move
+   only the recipes — `XQaddCtxOk.ren` — and that is exactly what forces `hrul`: the item carries
+   `rμ` and the binder list, both of which the renaming must leave alone.
+
+   **What the proof needs beyond the premise.** That `σ` fixes `rμ`. A variable of `l` sits at a
+   hole of the decomposition (`exists_holeIn_of_mem_varFinset` at `d.inst`), and there the premise
+   says where `μ` sends it: into the values' variables at a hole of the `l̄` or the `ȳ`, where
+   finding 102's reading of the conjunct applies, and nowhere at all at a `z̄`, where `μ` is the
+   identity and `hrul` applies (`fix_imgVars_of_qaddCtx`, `subst_fix_of_qaddCtx`). A variable of
+   `r` outside `var(l)` is fixed by `hrul` directly. So the three clauses transport
+   (`xQaddDiscardSet_ren`, `xQaddContext₂_ren`, `xQaddContext₁_ren`) and the component does not
+   rise (`xQadd_le_of_ren`).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
@@ -4802,6 +4839,16 @@ is left is to **use** it — `lem:term_princ`'s sixth and seventh components at 
 and the `Relate` endgame, where finding 85's dichotomy (either `ρ` restricted to `var*(Σ)` is
 invertible, so `XSubsumes` and the stopping condition is contradicted, or some arity drops and
 `sar` with it) is now a statement about a `ρ` that exists.
+
+**And the sixth component transports along that `ρ`** (`xQadd_le_of_ren`). All three clauses of
+`Qadd` come back under the renaming: `Discard`'s by the inverse renaming alone
+(`xQaddDiscardSet_ren`), and the two `Context` ones through the premise they share
+(`XQaddCtxOk.ren`) plus the replay of the derivation of `rμ` through the inverse. What the two
+need beyond the premise is that the renaming leave the rule's variables and the binders' names
+alone — the two reservations of finding 103, which §4.1's freshness convention and
+`supp_subset_xVars_of_noUnifStar` supply where `lem:term_princ` uses them. So the endgame's sixth
+component is done and the seventh is finding 85's dichotomy; what is left there is to identify
+`Σ₂'` as a renamed `Σ` and feed the two.
 
 ### 4b. Annotating the constraints with their arity: two checks that say it works
 
