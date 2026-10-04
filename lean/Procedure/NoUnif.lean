@@ -2133,10 +2133,14 @@ theorem context₂_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} 
       (∀ (τ : S.Srt) (M₀ : Term S α τ) (t : Val S α ι τ),
         XItem.know M₀ t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ →
         XItem.know M₀ t ∈ Γ₁ ++ Γ₂) ∧
-      ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
+      (∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
         XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ →
         (⟨τ, X⟩ : Sigma α) ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} →
-        XItem.ded X t ∈ Γ₁ ++ Γ₂ := by
+        XItem.ded X t ∈ Γ₁ ++ Γ₂) ∧
+      ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
+        XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ →
+        (⟨τ, X⟩ : Sigma α) ∈ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} →
+        ∀ q ∈ Val.vars t, ∃ p' ∈ d.ls, q ∈ Val.vars (tv p'.1 p'.2) := by
   obtain ⟨hμvars, hnorm⟩ := context₂_insert_data d hrules hunif hsupp hxs hqfresh hμnres
   have hμval : ∀ p ∈ xValVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
     fun p hp => hμvars p (mem_xVars_of_mem_xValVars hp)
@@ -2165,7 +2169,7 @@ theorem context₂_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} 
         exact Or.inl (List.mem_append_right _ hd)
     · exact Or.inr (Or.inr hc)
   refine ⟨fun p hp hc => ?_, fun it hit => ?_, fun p hp => ?_, fun τ M₀ t hit => ?_,
-    fun τ X t hit hV => ?_⟩
+    fun τ X t hit hV => ?_, fun τ X t hit hV q hq => ?_⟩
   · obtain ⟨q, hq, rfl⟩ := hc
     exact hYnew q (List.mem_append_left _ hq) hp
   · refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, ?_⟩)
@@ -2244,7 +2248,40 @@ theorem context₂_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} 
         exact absurd hd (by simp)
     · obtain ⟨p', -, hje⟩ := List.mem_map.mp hc
       exact absurd hje (by simp)
-
+  · -- a constraint of the block asks for a variable of one of the `lᵢ`, read through `μ`
+    rcases hsplit _ hit with hc | hc | hc
+    · obtain ⟨qy, hqy, hqe⟩ := hV
+      refine absurd ?_ (hYnew qy (List.mem_append_left _ hqy))
+      rw [← hqe]
+      exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ (List.mem_map.mpr ⟨_, hc, rfl⟩)))
+    · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hc
+      cases jt <;> simp only [XItem.substFo, XItem.ded.injEq, reduceCtorEq] at hje
+      rename_i υ Y u
+      obtain ⟨rfl, hY, hu⟩ := hje
+      rcases List.mem_append.mp hjt with hd | hd
+      · rcases List.mem_append.mp hd with he | he
+        · obtain ⟨qy, hqy, hqe⟩ := List.mem_map.mp he
+          simp only [XItem.ded.injEq] at hqe
+          obtain ⟨hs, hYu⟩ := hqe
+          subst hs
+          obtain ⟨-, hue⟩ := hYu
+          obtain rfl : (fun _ : ι => qy.2) = u := eq_of_heq hue
+          obtain rfl : Val.isubst (diag μ) (fun _ : ι => qy.2) = t := eq_of_heq hu
+          obtain ⟨p', hp'ls, y, hy, hyvar⟩ := d.ysVar qy hqy
+          refine ⟨p', hp'ls, ?_⟩
+          rw [← hnorm p' hp'ls]
+          obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hq
+          rw [isubst_diag_apply, hy, Term.subst_var] at hi
+          refine Set.mem_iUnion.mpr ⟨i, ?_⟩
+          rw [Term.varFinset_subst, Finset.mem_coe, Finset.mem_biUnion]
+          exact ⟨⟨qy.1, y⟩, hyvar, Finset.mem_coe.mp hi⟩
+        · obtain ⟨qq, -, hqe⟩ := List.mem_map.mp he
+          exact absurd hqe (by simp)
+      · rw [List.mem_singleton] at hd
+        exact absurd hd (by simp)
+    · obtain ⟨p', -, hje⟩ := List.mem_map.mp hc
+      exact absurd hje (by simp)
 
 /-- **And the same at `Context-1`'s block**, which differs in one item: the rule the step adds. Its
 value is the rule's right-hand side, whose variables the step's own premise puts inside the `lᵢ` —
@@ -2276,10 +2313,14 @@ theorem context₁_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} 
       (∀ (τ : S.Srt) (M₀ : Term S α τ) (t : Val S α ι τ),
         XItem.know M₀ t ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ →
         XItem.know (M₀.subst ρ₀) t ∈ Δ' → XItem.know M₀ t ∈ Γ₁ ++ Γ₂) ∧
-      ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
+      (∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
         XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ →
         (⟨τ, X⟩ : Sigma α) ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} →
-        XItem.ded X t ∈ Γ₁ ++ Γ₂ := by
+        XItem.ded X t ∈ Γ₁ ++ Γ₂) ∧
+      ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
+        XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ →
+        (⟨τ, X⟩ : Sigma α) ∈ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} →
+        ∀ q ∈ Val.vars t, ∃ p' ∈ d.ls, q ∈ Val.vars (tv p'.1 p'.2) := by
   obtain ⟨hμvars, hnorm⟩ := context₂_insert_data d hrules hunif hsupp hxs hqfresh hμnres
   have hμval : ∀ p ∈ xValVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
     fun p hp => hμvars p (mem_xVars_of_mem_xValVars hp)
@@ -2315,7 +2356,7 @@ theorem context₁_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} 
         exact Or.inl (List.mem_append_right _ hd)
     · exact Or.inr (Or.inr hc)
   refine ⟨fun p hp hc => ?_, fun it hit => ?_, fun p hp => ?_, fun τ M₀ t hit hit' => ?_,
-    fun τ X t hit hV => ?_⟩
+    fun τ X t hit hV => ?_, fun τ X t hit hV q hq => ?_⟩
   · obtain ⟨q, hq, rfl⟩ := hc
     exact hYnew q (List.mem_append_left _ hq) hp
   · refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, ?_⟩)
@@ -2416,6 +2457,79 @@ theorem context₁_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} 
           exact absurd hd' (by simp)
     · obtain ⟨p', -, hje⟩ := List.mem_map.mp hc
       exact absurd hje (by simp)
+  · -- a constraint of the block asks for a variable of one of the `lᵢ`, read through `μ`
+    rcases hsplit _ hit with hc | hc | hc
+    · obtain ⟨qy, hqy, hqe⟩ := hV
+      refine absurd ?_ (hYnew qy (List.mem_append_left _ hqy))
+      rw [← hqe]
+      exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ (List.mem_map.mpr ⟨_, hc, rfl⟩)))
+    · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hc
+      cases jt <;> simp only [XItem.substFo, XItem.ded.injEq, reduceCtorEq] at hje
+      rename_i υ Y u
+      obtain ⟨rfl, hY, hu⟩ := hje
+      rcases List.mem_append.mp hjt with hd | hd
+      · rcases List.mem_append.mp hd with he | he
+        · obtain ⟨qy, hqy, hqe⟩ := List.mem_map.mp he
+          simp only [XItem.ded.injEq] at hqe
+          obtain ⟨hs, hYu⟩ := hqe
+          subst hs
+          obtain ⟨-, hue⟩ := hYu
+          obtain rfl : (fun _ : ι => qy.2) = u := eq_of_heq hue
+          obtain rfl : Val.isubst (diag μ) (fun _ : ι => qy.2) = t := eq_of_heq hu
+          obtain ⟨p', hp'ls, y, hy, hyvar⟩ := d.ysVar qy hqy
+          refine ⟨p', hp'ls, ?_⟩
+          rw [← hnorm p' hp'ls]
+          obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hq
+          rw [isubst_diag_apply, hy, Term.subst_var] at hi
+          refine Set.mem_iUnion.mpr ⟨i, ?_⟩
+          rw [Term.varFinset_subst, Finset.mem_coe, Finset.mem_biUnion]
+          exact ⟨⟨qy.1, y⟩, hyvar, Finset.mem_coe.mp hi⟩
+        · obtain ⟨qq, -, hqe⟩ := List.mem_map.mp he
+          exact absurd hqe (by simp)
+      · rcases List.mem_cons.mp hd with heq | hd'
+        · exact absurd heq (by simp)
+        · rw [List.mem_singleton] at hd'
+          exact absurd hd' (by simp)
+    · obtain ⟨p', -, hje⟩ := List.mem_map.mp hc
+      exact absurd hje (by simp)
+
+/-- **The `hcov` input, from the readings and stratification.** Every variable the constraints of
+what the step leaves cover is covered by a constraint *outside* the block: a block constraint asks
+for a variable of one of the `lᵢ`, hence of the value of a rule the step reuses, and stratification
+covers that value's variables already (`valVars_subset_xCovered_of_xStrat`) — the thesis' "par
+stratification de `Σ`, on a `var(t) ⊆ var¹(𝒞)`". -/
+theorem hcov_of_readings {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {Γ₁ Γ₂ Λ Δ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    {ρ₀ : Subst S α α} {V' : Set (Sigma α)}
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hsub0 : ∀ it ∈ Γ₁ ++ Γ₂, it ∈ Λ)
+    (hcov6 : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Λ →
+      (⟨τ, X⟩ : Sigma α) ∈ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} →
+      ∀ q ∈ Val.vars t, ∃ p' ∈ d.ls, q ∈ Val.vars (tv p'.1 p'.2))
+    (hok : XNoUnifOk {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} Λ ρ₀ Δ V') :
+    ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Λ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} ∧ q ∈ Val.vars t := by
+  intro q hq
+  obtain ⟨it, hit, hq'⟩ := Set.mem_iUnion₂.mp (hok.cov hq)
+  cases it <;> simp only [XItem.covered, Set.mem_empty_iff_false] at hq'
+  rename_i υ X t
+  by_cases hV : (⟨υ, X⟩ : Sigma α) ∈ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩}
+  · obtain ⟨p', hp'ls, hqp⟩ := hcov6 υ X t hit hV q hq'
+    obtain ⟨jt, hjt, hqj⟩ := Set.mem_iUnion₂.mp
+      (valVars_subset_xCovered_of_xStrat hstrat (hrules p' hp'ls) hqp)
+    cases jt <;> simp only [XItem.covered, Set.mem_empty_iff_false] at hqj
+    rename_i υ' X' t'
+    refine ⟨υ', X', t', hsub0 _ hjt, fun hc => ?_, hqj⟩
+    obtain ⟨qy, hqy, hqe⟩ := hc
+    refine absurd ?_ (hYnew qy (List.mem_append_left _ hqy))
+    rw [← hqe]
+    exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+      (xDed_subset_xBound _ (List.mem_map.mpr ⟨_, hjt, rfl⟩)))
+  · exact ⟨υ, X, t, hit, hV, hq'⟩
 
 end Context2Data
 
@@ -2459,9 +2573,7 @@ theorem xQadd_le_context₂ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Inf
       ∃ y : α τ, t = fun _ => Term.var y)
     (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
       XItem.ded Y' t ∈ Δ → Y = Y')
-    (hcovΔ : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
-      XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ ∧
-      (⟨τ, X⟩ : Sigma α) ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} ∧ q ∈ Val.vars t)
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
     (hsep : ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ),
       p ∉ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
     (hZres : ∀ q : Sigma (Hole S α), (⟨q.1, Z q⟩ : Sigma α) ∉
@@ -2471,10 +2583,11 @@ theorem xQadd_le_context₂ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Inf
       p ∉ xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
       p ∉ xVars Δ) :
     xQadd R Z C Δ' ≤ xQadd R Z C (Γ₁ ++ Γ₂) := by
-  obtain ⟨hfresh, hsub0, hvalΓ, hknow, hded0⟩ :=
+  obtain ⟨hfresh, hsub0, hvalΓ, hknow, hded0, hcov6⟩ :=
     context₂_readings d hrules hunif hsupp hxs hqfresh hYnew hμnres
   exact xQadd_le_of_run i₀ hR hsubt hC hwfΓ₁ hwfΔ hrun hok hdis
-    (fun τ X t hit hV => hpreΓ τ X t (hded0 τ X t hit hV)) hpreΔ hnodupΔ hcovΔ hsep
+    (fun τ X t hit hV => hpreΓ τ X t (hded0 τ X t hit hV)) hpreΔ hnodupΔ
+    (hcov_of_readings hstrat hrules hYnew hsub0 hcov6 hok) hsep
     hfresh hsub0 hvalΓ (fun τ M₀ t hit _ => hknow τ M₀ t hit) hded0 hZres hRres
 
 /-- **`Context-1`'s sixth component**: `qadd` does not rise across a `Context-1` step, the
@@ -2517,9 +2630,7 @@ theorem xQadd_le_context₁ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Inf
       ∃ y : α τ, t = fun _ => Term.var y)
     (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
       XItem.ded Y' t ∈ Δ → Y = Y')
-    (hcovΔ : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
-      XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ ∧
-      (⟨τ, X⟩ : Sigma α) ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} ∧ q ∈ Val.vars t)
+    (hstrat : XStrat (Γ₁ ++ Γ₂))
     (hsep : ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ),
       p ∉ xDed (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
     (hZres : ∀ q : Sigma (Hole S α), (⟨q.1, Z q⟩ : Sigma α) ∉
@@ -2529,10 +2640,11 @@ theorem xQadd_le_context₁ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Inf
       p ∉ xVars (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) ∧
       p ∉ xVars Δ) :
     xQadd R Z C Δ' ≤ xQadd R Z C (Γ₁ ++ Γ₂) := by
-  obtain ⟨hfresh, hsub0, hvalΓ, hknow, hded0⟩ :=
+  obtain ⟨hfresh, hsub0, hvalΓ, hknow, hded0, hcov6⟩ :=
     context₁_readings d hrules hunif hsupp hxs hqfresh hYnew hμnres hr hadded
   exact xQadd_le_of_run i₀ hR hsubt hC hwfΓ₁ hwfΔ hrun hok hdis
-    (fun τ X t hit hV => hpreΓ τ X t (hded0 τ X t hit hV)) hpreΔ hnodupΔ hcovΔ hsep
+    (fun τ X t hit hV => hpreΓ τ X t (hded0 τ X t hit hV)) hpreΔ hnodupΔ
+    (hcov_of_readings hstrat hrules hYnew hsub0 hcov6 hok) hsep
     hfresh hsub0 hvalΓ hknow hded0 hZres hRres
 
 end Context2Qadd

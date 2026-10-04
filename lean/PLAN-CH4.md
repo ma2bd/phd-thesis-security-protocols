@@ -4772,8 +4772,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    with `Σρ`. That is exactly the thesis' two pages, and finding 104(3) records what it costs — so
    both `Context` cases now sit on the same single open point.
 
-   What remains of the `Context` cases is therefore: that one hypothesis (104(3), option (b)) and
-   the `hcov` input, whose stratification step is `valVars_subset_xCovered_of_xStrat`.
+   **And the `hcov` input is discharged too** (`hcov_of_readings`), so it is no longer a hypothesis
+   of either case: the readings carry one clause more — a constraint of the block asks for a
+   variable of one of the `lᵢ`, hence of the value of a rule the step reuses — and stratification
+   covers that value's variables already. That is the thesis' "par stratification de `Σ`, on a
+   `var(t) ⊆ var¹(𝒞)`", spent where the endgame needs it.
+
+   So **both `Context` cases now rest on exactly one hypothesis**, `hadded`: the rule `Context-1`
+   adds is gone from the system compared with `Σρ` — vacuous for `Context-2`, and finding 104(3)
+   for `Context-1`.
 
 106. **§4.5 applies §2.2's orientation convention to a *simultaneous* problem, where it does not
    hold — and the repair is a case split the text does not make.** §2.2 fixes which most general
