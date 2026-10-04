@@ -112,6 +112,38 @@ theorem exists_ded_item_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : 
 
 end NoUnifAux
 
+section NoUnifRecipe
+
+variable [DecidableEq (Sigma α)]
+
+/-- A recipe variable the substitution fixes is a recipe variable of the substituted item. -/
+theorem mem_recipeVars_substSo {ρ : Subst S α α} {it : XItem S α ι} {p : Sigma α}
+    (hp : p ∈ XItem.recipeVars it) (hfix : ρ p.1 p.2 = Term.var p.2) :
+    p ∈ XItem.recipeVars (XItem.substSo ρ it) := by
+  have hkey : ∀ {τ : S.Srt} (M : Term S α τ), p ∈ M.varFinset →
+      p ∈ (M.subst ρ).varFinset := by
+    intro τ M hM
+    rw [Term.varFinset_subst]
+    exact Finset.mem_biUnion.mpr ⟨p, hM, by rw [hfix]; simp⟩
+  cases it with
+  | know M t =>
+    simp only [XItem.recipeVars, XItem.substSo, Finset.mem_coe] at hp ⊢
+    exact hkey M hp
+  | eqn Zs M N =>
+    simp only [XItem.recipeVars, XItem.substSo, Set.mem_union, Finset.mem_coe] at hp ⊢
+    exact hp.imp (hkey M) (hkey N)
+  | solSo X M =>
+    simp only [XItem.recipeVars, XItem.substSo, Finset.mem_coe] at hp ⊢
+    exact hkey M hp
+  | pub w => exact absurd hp (by simp [XItem.recipeVars])
+  | ded X t => exact absurd hp (by simp [XItem.recipeVars])
+  | eq u v => exact absurd hp (by simp [XItem.recipeVars])
+  | neq u v => exact absurd hp (by simp [XItem.recipeVars])
+  | norm t => exact absurd hp (by simp [XItem.recipeVars])
+  | solFo x t => exact absurd hp (by simp [XItem.recipeVars])
+
+end NoUnifRecipe
+
 section NoUnifSupp
 
 /-- The support of a composite is inside the union of the two supports. -/
@@ -256,6 +288,54 @@ theorem xValVars_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α
           · exact hmk _ (List.mem_append_right _ (List.mem_cons_of_mem _ hk')) hp
       · exact hmk it (List.mem_append_right _ (List.mem_cons_of_mem _ hc')) hp
 
+/-- **A step introduces every variable the system introduced**: the constraint it resolves becomes
+a record of `σ`, which binds the same variable. -/
+theorem xIntro_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStep Γ ρ Δ) : xIntro Γ ⊆ xIntro Δ := by
+  cases h with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    rw [xIntro_substSo]
+    intro p hp
+    obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
+    rcases List.mem_append.mp hit with hc | hc
+    · exact Set.mem_biUnion (List.mem_append_left _ hc) hp
+    · rcases List.mem_cons.mp hc with rfl | hc
+      · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp
+      · rcases List.mem_append.mp hc with hc' | hc'
+        · exact Set.mem_biUnion (List.mem_append_right _
+            (List.mem_cons_of_mem _ (List.mem_append_left _ hc'))) hp
+        · rcases List.mem_cons.mp hc' with rfl | hc''
+          · refine Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _
+              (List.mem_append_right _ (List.mem_cons_self ..)))) ?_
+            simpa [XItem.intro, XItem.bound] using hp
+          · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _
+              (List.mem_append_right _ (List.mem_cons_of_mem _ hc'')))) hp
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    rw [xIntro_substSo]
+    intro p hp
+    obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
+    rcases List.mem_append.mp hit with hc | hc
+    · exact Set.mem_biUnion (List.mem_append_left _ (List.mem_append_left _ hc)) hp
+    · rcases List.mem_cons.mp hc with rfl | hc'
+      · refine Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) ?_
+        simpa [XItem.intro, XItem.bound] using hp
+      · exact Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_of_mem _ hc')) hp
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hstep =>
+    intro p hp
+    obtain ⟨it, hit, hp⟩ := Set.mem_iUnion₂.mp hp
+    have hmk : ∀ jt ∈ Γ₁ ++ XItem.solSo X M :: Γ₂, p ∈ XItem.intro jt →
+        p ∈ xIntro (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂) ++
+          xRecordsFo xs Term.idSubst) := by
+      intro jt hjt hpj
+      refine Set.mem_biUnion (List.mem_append_left _ (List.mem_map.mpr ⟨jt, hjt, rfl⟩)) ?_
+      rwa [XItem.intro_substSo]
+    rcases List.mem_append.mp hit with hc | hc
+    · exact hmk it (List.mem_append_left _ hc) hp
+    · rcases List.mem_cons.mp hc with rfl | hc'
+      · refine hmk _ (List.mem_append_right _ (List.mem_cons_self ..)) ?_
+        simpa [XItem.intro, XItem.bound] using hp
+      · exact hmk it (List.mem_append_right _ (List.mem_cons_of_mem _ hc')) hp
+
 /-- **Conclusion (v)**: no step adds a first-order variable to the constraints. `Coalesce` drops
 one of two constraints asking for the same value, `Imitate` replaces one by its arguments, and
 `Project` drops one outright; and a second-order substitution asks for nothing new. -/
@@ -306,6 +386,87 @@ theorem xCovered_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α
     · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hc
       exact absurd hp (by simp [XItem.covered])
 
+/-- **And a step keeps every variable the recipes mentioned**: the one the record moves is the
+constraint's own, which the record of `σ` the step leaves still binds. -/
+theorem recipeVars_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStep Γ ρ Δ) : (⋃ it ∈ Γ, XItem.recipeVars it) ⊆ xVars Δ := by
+  intro p hp
+  obtain ⟨it, hit, hpit⟩ := Set.mem_iUnion₂.mp hp
+  have hint : ∀ (τ : S.Srt) (X : α τ) (N : Term S α τ), XItem.solSo X N ∈ Δ →
+      p = (⟨τ, X⟩ : Sigma α) → p ∈ xVars Δ := by
+    intro τ X N hmem heq
+    refine Or.inr (Set.mem_biUnion hmem ?_)
+    rw [heq]
+    simp [XItem.intro, XItem.bound]
+  have hrcp : ∀ jt ∈ Δ, p ∈ XItem.recipeVars jt → p ∈ xVars Δ :=
+    fun jt hjt hpj => Or.inl (Or.inr (Set.mem_biUnion hjt hpj))
+  cases h with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    by_cases hc : p = (⟨τ, X₂⟩ : Sigma α)
+    · refine hint τ X₂ _ (List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁), ?_, rfl⟩) hc
+      exact List.mem_append_right _ (List.mem_cons_of_mem _
+        (List.mem_append_right _ (List.mem_cons_self ..)))
+    · have hfix := oneSubst_of_ne X₂ (Term.var X₁) p.2 hc
+      refine hrcp (XItem.substSo (oneSubst X₂ (Term.var X₁)) it) ?_
+        (mem_recipeVars_substSo hpit hfix)
+      refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+      rcases List.mem_append.mp hit with hd | hd
+      · exact List.mem_append_left _ hd
+      · rcases List.mem_cons.mp hd with rfl | hd'
+        · exact List.mem_append_right _ (List.mem_cons_self ..)
+        · rcases List.mem_append.mp hd' with he | he
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ he))
+          · rcases List.mem_cons.mp he with rfl | he'
+            · exact absurd hpit (by simp [XItem.recipeVars])
+            · exact List.mem_append_right _ (List.mem_cons_of_mem _
+                (List.mem_append_right _ (List.mem_cons_of_mem _ he')))
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    by_cases hc : p = (⟨τ, X⟩ : Sigma α)
+    · refine hint τ X ((Term.app f hf fun i => Term.var (Xs i)).subst
+        (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))) ?_ hc
+      refine List.mem_map.mpr
+        ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)), ?_, rfl⟩
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    · have hfix := oneSubst_of_ne X (Term.app f hf fun i => Term.var (Xs i)) p.2 hc
+      refine hrcp (XItem.substSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) it) ?_
+        (mem_recipeVars_substSo hpit hfix)
+      refine List.mem_map.mpr ⟨it, ?_, rfl⟩
+      rcases List.mem_append.mp hit with hd | hd
+      · exact List.mem_append_left _ (List.mem_append_left _ hd)
+      · rcases List.mem_cons.mp hd with rfl | hd'
+        · exact absurd hpit (by simp [XItem.recipeVars])
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hd')
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hstep =>
+    by_cases hc : p = (⟨τ, X⟩ : Sigma α)
+    · refine hint τ X _ (List.mem_append_left _
+        (List.mem_map.mpr ⟨XItem.solSo X M, ?_, rfl⟩)) hc
+      exact List.mem_append_right _ (List.mem_cons_self ..)
+    · have hfix := oneSubst_of_ne X M p.2 hc
+      refine hrcp (XItem.substSo (oneSubst X M) it) ?_ (mem_recipeVars_substSo hpit hfix)
+      refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, rfl⟩)
+      rcases List.mem_append.mp hit with hd | hd
+      · exact List.mem_append_left _ hd
+      · rcases List.mem_cons.mp hd with rfl | hd'
+        · exact absurd hpit (by simp [XItem.recipeVars])
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ hd')
+
+/-- **So a step keeps every variable the system had.** -/
+theorem xVars_subset_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStep Γ ρ Δ) : xVars Γ ⊆ xVars Δ := by
+  intro p hp
+  rcases hp with (hval | hrcp) | hintro
+  · exact Or.inl (Or.inl (xValVars_subset_of_noUnifStep h hval))
+  · exact recipeVars_subset_of_noUnifStep h hrcp
+  · exact Or.inr (xIntro_subset_of_noUnifStep h hintro)
+
+/-- **And so does a whole run**, which is what makes `Imitate`'s fresh variables miss everything
+the run has already produced. -/
+theorem xVars_subset_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) : xVars Γ ⊆ xVars Δ := by
+  induction h with
+  | refl => exact fun _ hp => hp
+  | tail _ hstep ih => exact fun p hp => xVars_subset_of_noUnifStep hstep (ih hp)
+
 /-- **Conclusion (v) along a whole run.** -/
 theorem xCovered_subset_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
     (h : XNoUnifStar Γ ρ Δ) : xCovered Δ ⊆ xCovered Γ := by
@@ -348,5 +509,76 @@ theorem supp_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (h : X
     · exact mem_xDed_or_fresh_of_noUnifStar hrun p (mem_xDed_of_noUnifStep_supp hstep hc)
 
 end NoUnifStepFacts
+
+/-! ## The lemma's five conclusions, bundled
+
+The induction carries all five at once, so they are one structure. Its last three fields are
+`lem:preres_nounif`'s (iv) taken apart: `𝒞₀ρ` is pre-resolved, `𝒞₁'` meets the start's variables
+only inside `𝒞₁`, and `𝒞₁'` avoids the image of what lies outside `𝒞₁`. The third is the clause
+that makes the induction go through at `Coalesce`, whose record is **not** injective — it sends one
+constraint variable to another that is already there — and the clause is what says the one it
+moves was in `𝒞₁` to begin with.
+-/
+
+section NoUnifOk
+
+variable [DecidableEq (Sigma α)]
+
+/-- **`lem:preres_nounif`'s conclusions, as the invariant its induction carries.**
+
+`V` is the thesis' `var²(𝒞₁)`: the constraints of `Σ` that were *not* pre-resolved to begin with,
+named by their variables — in a well-formed system a constraint is determined by its variable, so a
+set of variables is the partition `𝒞 = 𝒞₀ ⊎ 𝒞₁`. `V'` is the same reading of `𝒞₁'` at the system
+the run leaves. -/
+structure XNoUnifOk (V : Set (Sigma α)) (Γ : XSystem S α ι) (ρ : Subst S α α)
+    (Δ : XSystem S α ι) (V' : Set (Sigma α)) : Prop where
+  /-- **(ii)**: the record moves only a constraint of `Σ`, or a variable no value of `Σ`
+  mentions. -/
+  supp : ∀ p : Sigma α, ρ p.1 p.2 ≠ Term.var p.2 → p ∈ xDed Γ ∨ p ∉ xValVars Γ
+  /-- **(iii)**, first half: on the variables of `Σ` outside `𝒞₁`, the record is a variable map. -/
+  ren : ∀ p ∈ xVars Γ, p ∉ V → ∃ x : α p.1, ρ p.1 p.2 = Term.var x
+  /-- **(iii)**, second half: and an injective one. -/
+  inj : ∀ p ∈ xVars Γ, p ∉ V → ∀ p' ∈ xVars Γ, p' ∉ V →
+    (⟨p.1, ρ p.1 p.2⟩ : STerm S α) = ⟨p'.1, ρ p'.1 p'.2⟩ → p = p'
+  /-- **(iv)**, first part: `𝒞₀ρ` is pre-resolved — a constraint of `Δ` outside `V'` asks for a
+  variable. -/
+  pre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Δ →
+    (⟨τ, X⟩ : Sigma α) ∉ V' → ∃ x : α τ, t = fun _ => Term.var x
+  /-- **(iv)**, second part: `V'` meets the start's variables only inside `V`. -/
+  v'start : ∀ p ∈ V', p ∈ xVars Γ → p ∈ V
+  /-- **(iv)**, third part: and `V'` avoids the image of what lies outside `V`. -/
+  v'img : ∀ p ∈ xVars Γ, p ∉ V → ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+    (⟨p.1, x⟩ : Sigma α) ∉ V'
+  /-- **(i)** and the shape: every item of `Σ` that is not a constraint reappears in `Δ` with its
+  recipes substituted — which is what `Σ' = Σρ` says away from `𝒞`. -/
+  items : ∀ it ∈ Γ, XItem.dedVar it = none → XItem.substSo ρ it ∈ Δ
+  /-- **(v)**: the constraints ask for no new first-order variable. -/
+  cov : xCovered Δ ⊆ xCovered Γ
+
+/-- **The base case**: the empty run, where the only hypothesis is that `𝒞₀` is pre-resolved. -/
+theorem XNoUnifOk.refl {V : Set (Sigma α)} {Γ : XSystem S α ι}
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x) :
+    XNoUnifOk V Γ Term.idSubst Γ V where
+  supp := fun p hp => absurd rfl hp
+  ren := fun p _ _ => ⟨p.2, rfl⟩
+  inj := by
+    rintro ⟨τ, y⟩ _ _ ⟨τ', y'⟩ _ _ heq
+    simp only [Term.idSubst, Sigma.mk.injEq] at heq
+    obtain ⟨rfl, h⟩ := heq
+    simp only [heq_eq_eq, Term.var.injEq] at h
+    subst h
+    rfl
+  pre := hpre
+  v'start := fun _ hp _ => hp
+  v'img := by
+    rintro ⟨τ, y⟩ _ hpV x hx
+    simp only [Term.idSubst, Term.var.injEq] at hx
+    subst hx
+    exact hpV
+  items := fun it hit _ => by rwa [XItem.substSo_id]
+  cov := fun _ hp => hp
+
+end NoUnifOk
 
 end Procedure
