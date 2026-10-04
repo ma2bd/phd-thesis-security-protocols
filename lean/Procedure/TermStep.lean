@@ -4008,6 +4008,42 @@ theorem XTermPreStep.rfl' [Finite ι] (R : Rules S α) (i : ι) (Γ : XSystem S 
     XTermPreStep R i Γ Γ :=
   ⟨XTermPre.rfl' R i Γ, fun _ => le_rfl, fun _ => le_rfl⟩
 
+/-- **The five components a *main* step has to bound**, which is `XTermPreStep` without the
+auxiliary count of terms: the `Context` rules **raise** that count — the thesis' own
+`|Σ₁|¹_st ≤ |Σ|¹_st + |𝒳|_st` (procedure.tex:7076–7077) — and it is not one of the seven. So this is
+the bundle every case of `lem:term_princ` composes: the step's five and the priority tail's. -/
+structure XTermMain (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop where
+  /-- `narr(Σ') ≤ narr(Σ)`. -/
+  narr : xNarr R Δ i ≤ xNarr R Γ i
+  /-- `c(Σ') = c(Σ)`. -/
+  c : cCount Δ = cCount Γ
+  /-- `ℓ(Σ') ≤ ℓ(Σ)`, once the first component has not moved. -/
+  level : xNarr R Δ i = xNarr R Γ i → xLevelSum R Δ ≤ xLevelSum R Γ
+  /-- `nmatch(Σ') ≤ nmatch(Σ)`, under the same condition. -/
+  nmatch : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i ≤ xNmatch R Γ i
+  /-- `nres(Σ') ≤ nres(Σ)`. -/
+  nres : xNres Δ ≤ xNres Γ
+
+/-- **A priority step's bundle is one of these**, forgetting the count of terms. -/
+theorem XTermPreStep.toMain {i : ι} {Γ Δ : XSystem S α ι} (h : XTermPreStep R i Γ Δ) :
+    XTermMain R i Γ Δ :=
+  ⟨h.pre.narr, h.pre.c, h.level, h.nmatch, h.pre.nres⟩
+
+/-- **And they compose**, the conditional pair for the same reason as before: the first component
+never rises, so if it has not moved from one end to the other it has not moved at either step. -/
+theorem XTermMain.trans {i : ι} {Γ Δ Θ : XSystem S α ι} (h₁ : XTermMain R i Γ Δ)
+    (h₂ : XTermMain R i Δ Θ) : XTermMain R i Γ Θ := by
+  have hmid : xNarr R Θ i = xNarr R Γ i →
+      xNarr R Δ i = xNarr R Γ i ∧ xNarr R Θ i = xNarr R Δ i := by
+    intro heq
+    have h1 := h₁.narr
+    have h2 := h₂.narr
+    omega
+  exact ⟨h₂.narr.trans h₁.narr, h₂.c.trans h₁.c,
+    fun heq => le_trans (h₂.level (hmid heq).2) (h₁.level (hmid heq).1),
+    fun heq => le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1),
+    h₂.nres.trans h₁.nres⟩
+
 /-- **And the six compose along a derivation.** The conditional pair composes because the first
 component never rises: if it has not moved from one end to the other, it has not moved at any
 step — which is exactly how the thesis reduces the lemma to "une seule étape de règle". -/
@@ -4609,6 +4645,37 @@ measure drops. The two shapes below are the ones the `Narrowing` and `Constrain`
 drop at the first component, and a drop at the second with the first unmoved. The per-rule drops
 themselves are `xNarr_lt_of_narrowing` and `cCount_constrain`.
 -/
+
+section MainCascade
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {R : Rules S α}
+  {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ : S.Srt) → Term S α τ}
+
+/-- **The cascade, run once**: with the five main components bounded between the system a case
+starts from and the end of the step's priority phase, and the sixth bounded too, either the measure
+drops — and the case is closed — or all six agree, which is where the endgame starts. Each case of
+`lem:term_princ` is this, plus the seventh component's dichotomy. -/
+theorem measT_lt_or_eq_of_main (i : ι) {Γ Δ : XSystem S α ι} (h : XTermMain R i Γ Δ)
+    (hqadd : xQadd R Z Cst Δ ≤ xQadd R Z Cst Γ) :
+    measT R Z Cst Δ i < measT R Z Cst Γ i ∨
+      (xNarr R Δ i = xNarr R Γ i ∧ cCount Δ = cCount Γ ∧ xLevelSum R Δ = xLevelSum R Γ ∧
+        xNmatch R Δ i = xNmatch R Γ i ∧ xNres Δ = xNres Γ ∧
+        xQadd R Z Cst Δ = xQadd R Z Cst Γ) := by
+  rcases measT_lt_or_eq_of_narr (Z := Z) (C := Cst) h.narr with hlt | hn
+  · exact Or.inl hlt
+  rcases measT_lt_or_eq_of_c (Z := Z) (C := Cst) hn (le_of_eq h.c) with hlt | hc
+  · exact Or.inl hlt
+  rcases measT_lt_or_eq_of_level (Z := Z) (C := Cst) hn hc (h.level hn) with hlt | hl
+  · exact Or.inl hlt
+  rcases measT_lt_or_eq_of_nmatch (Z := Z) (C := Cst) hn hc hl (h.nmatch hn) with hlt | hm
+  · exact Or.inl hlt
+  rcases measT_lt_or_eq_of_nres (Z := Z) (C := Cst) hn hc hl hm h.nres with hlt | hr
+  · exact Or.inl hlt
+  rcases measT_lt_or_eq_of_qadd hn hc hl hm hr hqadd with hlt | hq
+  · exact Or.inl hlt
+  exact Or.inr ⟨hn, hc, hl, hm, hr, hq⟩
+
+end MainCascade
 
 section TermPrinc
 

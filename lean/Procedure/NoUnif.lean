@@ -4105,22 +4105,12 @@ theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [F
       p ∉ xVars (Γ ++ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ∧ p ∉ xVars Δ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
-  have hbundle : XTermPreStep R i Γ Δ' :=
-    (xTermPreStep_relate i hR X₀ hrule hwf hwfΓ₁ hstrat hX₀).trans
-      (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio)
-  rcases measT_lt_or_eq_of_narr (Z := Z) (C := Cst) hbundle.pre.narr with h | hn
-  · exact Or.inl h
-  rcases measT_lt_or_eq_of_c (Z := Z) (C := Cst) hn (le_of_eq hbundle.pre.c) with h | hc
-  · exact Or.inl h
-  rcases measT_lt_or_eq_of_level (Z := Z) (C := Cst) hn hc (hbundle.level hn) with h | hl
-  · exact Or.inl h
-  rcases measT_lt_or_eq_of_nmatch (Z := Z) (C := Cst) hn hc hl (hbundle.nmatch hn) with h | hm
-  · exact Or.inl h
-  rcases measT_lt_or_eq_of_nres (Z := Z) (C := Cst) hn hc hl hm hbundle.pre.nres with h | hr
-  · exact Or.inl h
-  rcases measT_lt_or_eq_of_qadd hn hc hl hm hr
+  have hmain : XTermMain R i Γ Δ' :=
+    (xTermPreStep_relate i hR X₀ hrule hwf hwfΓ₁ hstrat hX₀).toMain.trans
+      (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio).toMain
+  rcases measT_lt_or_eq_of_main (Z := Z) (Cst := Cst) i hmain
     (xQadd_le_relate i hR hsubt hC hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hrun hok hdis hpreΔ
-      hnodupΔ hsep hZres hRres) with h | hq
+      hnodupΔ hsep hZres hRres) with h | ⟨hn, hc, hl, hm, hr, hq⟩
   · exact Or.inl h
   -- the seventh: either every arity is kept, and the subsumption closes the case, or `sar` drops
   rcases arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree hpreΔ
