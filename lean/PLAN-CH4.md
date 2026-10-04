@@ -5295,8 +5295,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    What is left of the fourth part is therefore only the **exclusions**: that in branch one no
    tracked constraint is ever recorded, which is what feeds both invariants' hypothesis
-   `∀ p ∈ K, p ∉ xSolvedSo Δ`. Three of its four cases are `ren` and `inj`; the fourth is (ii)
-   against `Coalesce`'s preference for the constraint that comes first. Then the combine step is
+   `∀ p ∈ K, p ∉ xSolvedSo Δ`. Three of its four cases are `ren` and `inj` — a `Project` or
+   `Imitate` image is an application and stays one under any further substitution, so `ren` excludes
+   them, and two tracked constraints merging would give one variable two preimages. The fourth is
+   `Coalesce` keeping an untracked constraint, and it runs on (ii) together with the bridge between
+   the order and the levels, now proved: **a constraint standing before another has no greater
+   arity** (`dedLevel_le_of_pair_sublist`, through `dedLevel?_le_of_pair_sublist`), which is why
+   `Coalesce` keeps the one that comes first in the first place. In branch one the two arities are
+   equal, and (ii) then says the untracked one cannot be the earlier. Then the combine step is
    `𝒞₂ = 𝒞₀ρ` for the length and `List.Sublist.eq_of_length` for the equality.
 
 ## Plan for the rest, and what the encoding should let us cut

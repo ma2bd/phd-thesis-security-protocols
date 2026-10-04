@@ -158,6 +158,77 @@ section Steps
 
 variable [DecidableEq (Sigma α)]
 
+/-- **The order of the constraints bounds their arities**: a constraint standing before another has
+no greater arity, the arity being the number of parameters standing before it. This is the bridge
+between the list order and the levels that finding 112's argument crosses — `Coalesce` keeps the
+constraint that comes first *because* that one has the smaller arity. -/
+theorem dedLevel?_le_of_pair_sublist : ∀ (Γ : XSystem S α ι), (xDedList Γ).Nodup →
+    ∀ {p q : Sigma α}, [p, q].Sublist (xDedList Γ) →
+      ∃ a b, dedLevel? Γ p = some a ∧ dedLevel? Γ q = some b ∧ a ≤ b := by
+  intro Γ
+  induction Γ with
+  | nil => exact fun _ _ _ h => absurd h (by simp [xDedList])
+  | cons it rest ih =>
+    intro hnd p q h
+    by_cases hd : ∃ r, XItem.dedVar it = some r
+    · obtain ⟨r, hr⟩ := hd
+      have hpar : XItem.par it = none := by cases it <;> simp_all [XItem.dedVar, XItem.par]
+      have hlist : xDedList (it :: rest) = r :: xDedList rest := by
+        rw [xDedList, List.filterMap_cons, hr, xDedList]
+      rw [hlist] at hnd h
+      have hrout : r ∉ xDedList rest := (List.nodup_cons.mp hnd).1
+      have hndrest : (xDedList rest).Nodup := (List.nodup_cons.mp hnd).2
+      rcases List.sublist_cons_iff.mp h with hsub | ⟨L, hL, hsub⟩
+      · -- both stand after this constraint
+        have hp : p ∈ xDedList rest := hsub.subset (List.mem_cons_self ..)
+        have hq : q ∈ xDedList rest := hsub.subset (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+        obtain ⟨a, b, ha, hb, hab⟩ := ih hndrest hsub
+        refine ⟨a, b, ?_, ?_, hab⟩
+        · refine (dedLevel?_cons_of_none ?_ hpar rest).trans ha
+          rw [hr]
+          intro hc
+          obtain rfl : r = p := by simpa using hc
+          exact hrout hp
+        · refine (dedLevel?_cons_of_none ?_ hpar rest).trans hb
+          rw [hr]
+          intro hc
+          obtain rfl : r = q := by simpa using hc
+          exact hrout hq
+      · -- `p` *is* this constraint, so its arity is the least there is
+        rw [List.cons.injEq] at hL
+        obtain ⟨rfl, hLq⟩ := hL
+        have hq : q ∈ xDedList rest := by
+          rw [← hLq] at hsub
+          exact hsub.subset (List.mem_cons_self ..)
+        obtain ⟨b, hb⟩ := dedLevel?_isSome_of_mem rest q (mem_xDedList.mp hq)
+        refine ⟨0, b, dedLevel?_cons_of_dedVar hr rest, ?_, Nat.zero_le b⟩
+        refine (dedLevel?_cons_of_none ?_ hpar rest).trans hb
+        rw [hr]
+        intro hc
+        obtain rfl : p = q := by simpa using hc
+        exact hrout hq
+    · have hnone : XItem.dedVar it = none := by
+        cases it <;> simp_all [XItem.dedVar]
+      have hlist : xDedList (it :: rest) = xDedList rest := by
+        rw [xDedList, List.filterMap_cons, hnone, xDedList]
+      rw [hlist] at hnd h
+      obtain ⟨a, b, ha, hb, hab⟩ := ih hnd h
+      cases hp : XItem.par it with
+      | none =>
+        exact ⟨a, b, by rw [dedLevel?_cons_of_none (by rw [hnone]; simp) hp, ha],
+          by rw [dedLevel?_cons_of_none (by rw [hnone]; simp) hp, hb], hab⟩
+      | some w =>
+        refine ⟨a + 1, b + 1, ?_, ?_, by omega⟩
+        · cases it <;> simp_all [XItem.par, XItem.dedVar, dedLevel?_cons_pub]
+        · cases it <;> simp_all [XItem.par, XItem.dedVar, dedLevel?_cons_pub]
+
+/-- **The same, read on `ar` itself.** -/
+theorem dedLevel_le_of_pair_sublist {Γ : XSystem S α ι} (hnd : (xDedList Γ).Nodup)
+    {p q : Sigma α} (h : [p, q].Sublist (xDedList Γ)) : dedLevel Γ p ≤ dedLevel Γ q := by
+  obtain ⟨a, b, ha, hb, hab⟩ := dedLevel?_le_of_pair_sublist Γ hnd h
+  rw [dedLevel, dedLevel, ha, hb]
+  exact hab
+
 /-- **What `Coalesce` does to the list of constraints**: it deletes the later of the two, and its
 record points that one at the earlier — which is the one case where a constraint's image sits
 somewhere else in the list (finding 112). -/
