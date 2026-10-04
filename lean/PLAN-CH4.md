@@ -5241,6 +5241,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    it is what makes the **combine** step free at the end: `𝒞₂ = 𝒞₀ρ` gives the two lists equal
    length, and a sublist of its own length is the whole list (`List.Sublist.eq_of_length`). There is
    no need for index arithmetic anywhere.
+
    **The two invariants to carry, and why they are the right ones.** Tracking "descendant" is not
    needed after all; what the induction carries along the run is
 
