@@ -4623,13 +4623,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `prop:syst_equiv_sub` — so this has to be checked against those uses.
    (d) *Spend a different component*: show that discarding a rule of `Φρ` drops `nmatch` or `ℓ`.
    Probably false in general: a removed rule need contribute no `Nmatch` pair.
-   With (a) out, **(b) is the candidate**: a clause on the phase shape saying the `Discard` phase
-   removes the rule the preceding main step added before any other. It is satisfiable on the
-   completeness side — the phase is built greedily there, so which discardable rule goes first is a
-   free choice — and the cost is threading the clause through `XStdStar`'s phase tail and the
-   constructions in `PrePhase`/`Progress`. (c) and (d) remain to be ruled out rather than tried:
-   (d) is probably false, and (c) changes the stopping condition, which the completeness side must
-   then also respect.
+   With (a) out, **(b) is the candidate**, and scoping it shows it is cheaper than it looked: it
+   needs **no change to `XStdStar`**. What the endgame wants of `Σ₂'` is `Φ₂' = Φρ`, and under (b)
+   `Σ₂'` is simply the target of *one* `Discard` step from `Σ₂` — the step that removes the rule
+   `Context-1` added, which the thesis' own two pages provide. So the endgame's `Context-1` case can
+   take `Σ₂'` to be that one-step target and ask only that **the derivation reach it**
+   (`XStdReach`), which is what the stopping condition is stated against. The clause on standard
+   derivations — "when the `Discard` phase removes the rule the preceding main step added, it
+   removes it first" — is then a side condition like §4.1's other conventions, discharged on the
+   completeness side rather than built into the relation.
+
+   And it is satisfiable there, for a reason worth recording: **discardability is never gained
+   along the phase, only kept**. A `Discard` step only removes facts, and the derivation it loses
+   replays by a smaller recipe (`exists_xDed_lower_of_discardStar`), so a rule discardable at any
+   point of the phase was discardable at its start. A loop that prefers the newest rule therefore
+   satisfies the clause, and nothing in the construction has to know in advance whether that rule
+   will ever become discardable.
+
+   (c) and (d) remain to be ruled out rather than tried: (d) is probably false, and (c) changes the
+   stopping condition, which the completeness side must then also respect.
 
 105. **The fourth premise needs a clause `lem:preres_nounif` does not yet have, and it is the
    thesis' own fourth bullet.** With the counting in hand (finding 104(2)), what is missing to turn
