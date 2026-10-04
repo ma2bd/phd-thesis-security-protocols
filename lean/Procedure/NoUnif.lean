@@ -2061,4 +2061,251 @@ theorem xQadd_le_of_run [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i�
 
 end QaddRun
 
+/-! ## `Context-2`'s sixth component -/
+
+section Context2Data
+
+variable [Kinds S] [DecidableEq (Sigma α)] {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **`Context-2` adds nothing that survives, in the branch where the fifth component has not
+dropped.** The unifier then fixes every variable the system has — its support meets the system only
+at the values of the rules it reuses, which `nres` pins, the rest of it being the rewrite rule's own
+variables, which are fresh — so the step is a pure insertion: the old items are untouched, the
+block's values are the reused rules' values on the nose (`lᵢμ = tᵢ`), and the records it appends
+carry nothing new. These are the five readings `xQadd_le_of_run` asks of the step. -/
+theorem context₂_insert_data {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {rcp : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hμnres : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
+    (∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) ∧
+      (∀ q ∈ d.ls, (fun _ : ι => (q.2).subst μ) = tv q.1 q.2) := by
+  -- the support meets the system only where `nres` pins it
+  have hμvars : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    by_contra hc
+    have hps : p ∈ xs := by
+      by_contra hcc
+      exact hc (hsupp p hcc)
+    obtain ⟨q, hq, hpq⟩ := hxs p hps
+    rcases hpq with hv | hv
+    · refine hc (hμnres p (Set.mem_iUnion₂.mpr ⟨⟨q.1, tv q.1 q.2⟩, ?_, hv⟩))
+      exact List.mem_flatMap.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq,
+        by simp [XItem.measVals]⟩
+    · exact hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
+        (Finset.mem_coe.mp hv) hp
+  refine ⟨hμvars, fun q hq => ?_⟩
+  -- so the block's normality conditions are the reused rules' values
+  have hfixt : Val.isubst (diag μ) (tv q.1 q.2) = tv q.1 q.2 := by
+    refine Val.isubst_diag_eq_self fun p hp => hμvars p ?_
+    exact mem_xVars_of_mem_xValVars (Set.mem_biUnion (hrules q hq) hp)
+  have h1 := hunif q hq
+  rw [hfixt] at h1
+  refine h1.symm.trans ?_
+  funext i
+  rfl
+
+
+/-- **And so the step is a pure insertion**: the five readings `xQadd_le_of_run` asks of the step
+that opened the phase, at `Context-2`'s block. -/
+theorem context₂_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hμnres : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
+    (∀ p ∈ xVars (Γ₁ ++ Γ₂), p ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩}) ∧
+      (∀ it ∈ Γ₁ ++ Γ₂, it ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++
+        xRecordsFo xs μ) ∧
+      (xValVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+        ⊆ xValVars (Γ₁ ++ Γ₂)) ∧
+      (∀ (τ : S.Srt) (M₀ : Term S α τ) (t : Val S α ι τ),
+        XItem.know M₀ t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ →
+        XItem.know M₀ t ∈ Γ₁ ++ Γ₂) ∧
+      ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
+        XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ →
+        (⟨τ, X⟩ : Sigma α) ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} →
+        XItem.ded X t ∈ Γ₁ ++ Γ₂ := by
+  obtain ⟨hμvars, hnorm⟩ := context₂_insert_data d hrules hunif hsupp hxs hqfresh hμnres
+  have hμval : ∀ p ∈ xValVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 :=
+    fun p hp => hμvars p (mem_xVars_of_mem_xValVars hp)
+  -- the values the step's own items carry are the reused rules' own
+  have htvval : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xValVars (Γ₁ ++ Γ₂) :=
+    fun q hq p hp => Set.mem_biUnion (hrules q hq) hp
+  have hqval : ∀ q ∈ d.ls, ∀ p ∈ ((q.2).subst μ).varFinset, p ∈ xValVars (Γ₁ ++ Γ₂) := by
+    intro q hq p hp
+    refine htvval q hq ?_
+    rw [← hnorm q hq]
+    exact Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, Finset.mem_coe.mpr hp⟩
+  -- an item of what the step leaves is an old item, a block item, or a record
+  have hsplit : ∀ it ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ,
+      it ∈ Γ₁ ++ Γ₂ ∨ it ∈ xSubstFo μ (d.block₂ Ys rcp ctx') ∨ it ∈ xRecordsFo xs μ := by
+    intro it hit
+    rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
+      rcases List.mem_append.mp hjt with hd | hd
+      · rcases List.mem_append.mp hd with he | he
+        · rw [XItem.substFo_eq_self fun p hp =>
+            hμval p (Set.mem_biUnion (List.mem_append_left _ he) hp)]
+          exact Or.inl (List.mem_append_left _ he)
+        · exact Or.inr (Or.inl (List.mem_map.mpr ⟨jt, he, rfl⟩))
+      · rw [XItem.substFo_eq_self fun p hp =>
+          hμval p (Set.mem_biUnion (List.mem_append_right _ hd) hp)]
+        exact Or.inl (List.mem_append_right _ hd)
+    · exact Or.inr (Or.inr hc)
+  refine ⟨fun p hp hc => ?_, fun it hit => ?_, fun p hp => ?_, fun τ M₀ t hit => ?_,
+    fun τ X t hit hV => ?_⟩
+  · obtain ⟨q, hq, rfl⟩ := hc
+    exact hYnew q (List.mem_append_left _ hq) hp
+  · refine List.mem_append_left _ (List.mem_map.mpr ⟨it, ?_, ?_⟩)
+    · rcases List.mem_append.mp hit with hc | hc
+      · exact List.mem_append_left _ (List.mem_append_left _ hc)
+      · exact List.mem_append_right _ hc
+    · exact XItem.substFo_eq_self fun p hp => hμval p (Set.mem_biUnion hit hp)
+  · obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    rcases hsplit it hit with hc | hc | hc
+    · exact Set.mem_biUnion hc hp'
+    · -- a block item: a constraint, a normality condition, or the equation
+      obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
+      rcases List.mem_append.mp hjt with hd | hd
+      · rcases List.mem_append.mp hd with he | he
+        · -- `Yⱼ ▷? yⱼμ`, and `yⱼ` is a variable of one of the `lᵢ`
+          obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he
+          obtain ⟨p', hp'ls, y, hy, hyvar⟩ := d.ysVar q hq
+          rw [XItem.substFo, XItem.valVars] at hp'
+          obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp'
+          rw [isubst_diag_apply] at hi
+          refine hqval p' hp'ls p ?_
+          rw [hy, Term.subst_var] at hi
+          rw [Term.varFinset_subst, Finset.mem_biUnion]
+          exact ⟨⟨q.1, y⟩, hyvar, Finset.mem_coe.mp hi⟩
+        · -- `lᵢμ`, which is the reused rule's value
+          obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he
+          rw [XItem.substFo, XItem.valVars] at hp'
+          obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp'
+          rw [isubst_diag_apply] at hi
+          exact hqval q hq p (Finset.mem_coe.mp hi)
+      · rw [List.mem_singleton] at hd
+        subst hd
+        simp only [XItem.substFo, XItem.valVars, Set.mem_empty_iff_false] at hp'
+    · -- a record of `σ`
+      obtain ⟨p', hp'xs, rfl⟩ := List.mem_map.mp hc
+      rw [XItem.valVars] at hp'
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp'
+      dsimp only at hi
+      obtain ⟨q, hq, hpq⟩ := hxs p' hp'xs
+      rcases hpq with hv | hv
+      · have hfix : μ p'.1 p'.2 = Term.var p'.2 :=
+          hμvars p' (mem_xVars_of_mem_xValVars (htvval q hq hv))
+        rw [hfix, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff] at hi
+        rw [hi]
+        exact htvval q hq hv
+      · refine hqval q hq p ?_
+        rw [Term.varFinset_subst, Finset.mem_biUnion]
+        exact ⟨p', Finset.mem_coe.mp hv, Finset.mem_coe.mp hi⟩
+  · -- no rule is inserted
+    rcases hsplit _ hit with hc | hc | hc
+    · exact hc
+    · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hc
+      cases jt <;> simp only [XItem.substFo, XItem.know.injEq, reduceCtorEq] at hje
+      obtain ⟨rfl, hM, ht⟩ := hje
+      exact absurd hjt (not_know_mem_blockFree d _ _)
+    · obtain ⟨p', -, hje⟩ := List.mem_map.mp hc
+      exact absurd hje (by simp)
+  · -- and the only constraints are the old ones and the block's, whose variables `V` names
+    rcases hsplit _ hit with hc | hc | hc
+    · exact hc
+    · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hc
+      cases jt <;> simp only [XItem.substFo, XItem.ded.injEq, reduceCtorEq] at hje
+      rename_i υ Y u
+      obtain ⟨rfl, hY, ht⟩ := hje
+      rcases List.mem_append.mp hjt with hd | hd
+      · rcases List.mem_append.mp hd with he | he
+        · obtain ⟨q, hq, hqe⟩ := List.mem_map.mp he
+          refine absurd ⟨q, hq, ?_⟩ hV
+          have h1 := congrArg XItem.dedVar hqe
+          simp only [XItem.dedVar, Option.some.injEq] at h1
+          obtain rfl : Y = X := eq_of_heq hY
+          exact h1.symm
+        · obtain ⟨q, -, hqe⟩ := List.mem_map.mp he
+          exact absurd hqe (by simp)
+      · rw [List.mem_singleton] at hd
+        exact absurd hd (by simp)
+    · obtain ⟨p', -, hje⟩ := List.mem_map.mp hc
+      exact absurd hje (by simp)
+
+
+end Context2Data
+
+section Context2Qadd
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {R : Rules S α} {μ : Subst S α α}
+  {xs : List (Sigma α)}
+
+/-- **`Context-2`'s sixth component**: `qadd` does not rise across a `Context-2` step, the
+pre-resolution phase that follows it and the `Discard`s that close it. This is
+`lem:term_princ`'s endgame at `qadd`, in the branch where the fifth component has not dropped —
+where the unifier therefore fixes the system's variables (finding 106's first branch) and the step
+is a pure insertion, so that the five readings `xQadd_le_of_run` asks for are the step's own
+premises. -/
+theorem xQadd_le_context₂ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι)
+    (hR : R.Finite) (hsubt : SubtermProperty R)
+    {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ}
+    (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅)
+    {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Δ Δ' : XSystem S α ι} {ρ₀ : Subst S α α} {V' : Set (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hμnres : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hpreΓ : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₁ ++ Γ₂ →
+      ∃ x : α τ, t = fun _ => Term.var x)
+    (hwfΓ₁ : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hwfΔ : XSysWF Δ)
+    (hrun : XNoUnifStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ρ₀ Δ)
+    (hok : XNoUnifOk {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩}
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ρ₀ Δ V')
+    (hdis : XDiscardStar Δ Δ')
+    (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      ∃ y : α τ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hcovΔ : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ),
+      XItem.ded X t ∈ xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} ∧ q ∈ Val.vars t)
+    (hsep : ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ),
+      p ∉ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    (hZres : ∀ q : Sigma (Hole S α), (⟨q.1, Z q⟩ : Sigma α) ∉
+        xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
+      (⟨q.1, Z q⟩ : Sigma α) ∉ xVars Δ)
+    (hRres : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset,
+      p ∉ xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∧
+      p ∉ xVars Δ) :
+    xQadd R Z C Δ' ≤ xQadd R Z C (Γ₁ ++ Γ₂) := by
+  obtain ⟨hfresh, hsub0, hvalΓ, hknow, hded0⟩ :=
+    context₂_readings d hrules hunif hsupp hxs hqfresh hYnew hμnres
+  exact xQadd_le_of_run i₀ hR hsubt hC hwfΓ₁ hwfΔ hrun hok hdis
+    (fun τ X t hit hV => hpreΓ τ X t (hded0 τ X t hit hV)) hpreΔ hnodupΔ hcovΔ hsep
+    hfresh hsub0 hvalΓ (fun τ M₀ t hit _ => hknow τ M₀ t hit) hded0 hZres hRres
+
+end Context2Qadd
+
 end Procedure

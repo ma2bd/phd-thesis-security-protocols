@@ -4719,11 +4719,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Σ`'s variables. Plus the two reservations, in the form `exists_ren_of_noUnifOk` discharges
    them: a name the run never reaches.
 
-   So what remains between this and `lem:term_princ`'s `Context` cases is the `Context`-step side
-   alone: those five readings at the block (each of which is the equality branch's own content —
-   `supp(μ) ⊆ var(l̄)` with the rule's variables fresh), the `hcov` input — whose stratification
-   step is `valVars_subset_xCovered_of_xStrat`, the thesis' "par stratification de `Σ`, on a
-   `var(t) ⊆ var¹(𝒞)`" — and the open half of finding 104(3).
+   **And `Context-2`'s sixth component is now closed** (`xQadd_le_context₂`): `qadd` does not rise
+   across a `Context-2` step, the pre-resolution phase that follows it and the `Discard`s that close
+   it. The five readings come out of the step's own premises in the branch where the fifth component
+   has not dropped: the unifier's support meets the system only at the values of the rules the step
+   reuses — which `nres` pins — the rest of it being the rewrite rule's own variables, which are
+   fresh, so the unifier **fixes every variable the system has** (`context₂_insert_data`). The step
+   is then a pure insertion (`xSubstFo_eq_self`), the block's normality conditions are the reused
+   rules' values *on the nose* (`lᵢμ = tᵢ`, which the unification gives once `μ` fixes the `tᵢ`),
+   the constraints it adds carry the variables `V` names, and its records carry nothing new
+   (`context₂_readings`).
+
+   What remains of the `Context` cases is therefore: `Context-1`, which differs in one reading —
+   the rule it adds must be the one the `Discard` phase removes, which is the thesis' two-page
+   argument and where finding 104(3) sits — and the `hcov` input, whose stratification step is
+   `valVars_subset_xCovered_of_xStrat`.
 
 106. **§4.5 applies §2.2's orientation convention to a *simultaneous* problem, where it does not
    hold — and the repair is a case split the text does not make.** §2.2 fixes which most general

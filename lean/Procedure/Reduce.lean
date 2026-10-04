@@ -1010,6 +1010,52 @@ theorem eqn_mem_substs {Γ Δ E : XSystem S α ι} {ρ μ : Subst S α α}
   refine List.map_congr_left (fun it _ => ?_) |>.trans (List.map_id _)
   cases it <;> simp [XItem.substSo, Term.subst_id]
 
+section SubstFoFix
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A substitution that fixes a value's variables fixes the value.** -/
+theorem Val.isubst_diag_eq_self {μ : Subst S α α} {τ : S.Srt} {t : Val S α ι τ}
+    (hfix : ∀ p ∈ Val.vars t, μ p.1 p.2 = Term.var p.2) :
+    Val.isubst (diag μ) t = t := by
+  funext i
+  rw [isubst_diag_apply]
+  exact Term.subst_eq_self_of_eq_var fun p hp =>
+    hfix p (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hp⟩)
+
+
+/-- **And one that fixes an item's values fixes the item**: `substFo` reads the item nowhere
+else. -/
+theorem XItem.substFo_eq_self {μ : Subst S α α} {it : XItem S α ι}
+    (hfix : ∀ p ∈ XItem.valVars it, μ p.1 p.2 = Term.var p.2) :
+    XItem.substFo μ it = it := by
+  cases it with
+  | pub w => rfl
+  | eqn Zs M N => rfl
+  | solSo X M => rfl
+  | ded X t => rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p hp)]
+  | know M t => rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p hp)]
+  | norm t => rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p hp)]
+  | solFo x t => rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p hp)]
+  | eq u v =>
+    rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inl hp)),
+      Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inr hp))]
+  | neq u v =>
+    rw [XItem.substFo, Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inl hp)),
+      Val.isubst_diag_eq_self (fun p hp => hfix p (Or.inr hp))]
+
+
+/-- **And a whole system's.** This is what says a step whose unifier the system's variables
+escape is a pure *insertion* — the reading `lem:term_princ`'s endgame needs of a `Context` step in
+the branch where the fifth component has not dropped (finding 106). -/
+theorem xSubstFo_eq_self {μ : Subst S α α} {Γ : XSystem S α ι}
+    (hfix : ∀ p ∈ xValVars Γ, μ p.1 p.2 = Term.var p.2) : xSubstFo μ Γ = Γ := by
+  rw [xSubstFo]
+  refine (List.map_congr_left fun it hit => ?_).trans (List.map_id _)
+  exact XItem.substFo_eq_self fun p hp => hfix p (Set.mem_biUnion hit hp)
+
+end SubstFoFix
+
 @[simp] theorem xSubstFo_id (Γ : XSystem S α ι) : xSubstFo Term.idSubst Γ = Γ := by
   rw [xSubstFo]
   exact List.map_congr_left (fun it _ => XItem.substFo_id it) |>.trans (List.map_id _)
