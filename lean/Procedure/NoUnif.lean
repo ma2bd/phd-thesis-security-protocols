@@ -2142,6 +2142,116 @@ end SarRun
 /-! ## `Context-2`'s sixth component -/
 
 
+section DedOrder
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A pre-resolution step only ever adds records**: the item it replaces is a constraint, which is
+none. -/
+theorem xSolvedSo_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hstep : XNoUnifStep Γ ρ Δ) : xSolvedSo Γ ⊆ xSolvedSo Δ := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    rw [xSolvedSo_xSubstSo]
+    refine xSolvedSo_subset_of_records fun it hit hsome => ?_
+    simp only [List.mem_append, List.mem_cons] at hit ⊢
+    rcases hit with hc | rfl | hc | rfl | hc
+    · tauto
+    · exact absurd hsome (by simp [XItem.solvedSo])
+    · tauto
+    · exact absurd hsome (by simp [XItem.solvedSo])
+    · tauto
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    rw [xSolvedSo_xSubstSo]
+    refine xSolvedSo_subset_of_records fun it hit hsome => ?_
+    simp only [List.mem_append, List.mem_cons] at hit ⊢
+    rcases hit with hc | rfl | hc
+    · tauto
+    · exact absurd hsome (by simp [XItem.solvedSo])
+    · tauto
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
+    intro p hp
+    refine xSolvedSo_mono (List.subset_append_left _ _) ?_
+    rw [xSolvedSo_xSubstSo]
+    refine xSolvedSo_subset_of_records (fun it hit hsome => ?_) hp
+    simp only [List.mem_append, List.mem_cons] at hit ⊢
+    rcases hit with hc | rfl | hc
+    · tauto
+    · exact absurd hsome (by simp [XItem.solvedSo])
+    · tauto
+
+/-- **And so a run only adds them.** -/
+theorem xSolvedSo_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) : xSolvedSo Γ ⊆ xSolvedSo Δ := by
+  induction h with
+  | refl => exact subset_rfl
+  | tail _ hstep ih => exact ih.trans (xSolvedSo_of_noUnifStep hstep)
+
+/-- **A step that resolves no tracked constraint keeps the tracked ones where they are.** Each of
+the three rules changes the list of constraints at one position — deleting the one it resolves, or
+replacing it by a block there — so a list of constraints that the step's records do **not** mention
+stays a sublist of what the step leaves (finding 112). Reading the condition off the records rather
+than off the substitution is what makes it monotone along a run. -/
+theorem dedList_sublist_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hstep : XNoUnifStep Γ ρ Δ) {K : List (Sigma α)} (hK : K.Sublist (xDedList Γ))
+    (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) : K.Sublist (xDedList Δ) := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    have hnm : (⟨τ, X₂⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (by
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr ⟨XItem.solSo X₂ (Term.var X₁), by
+          simp only [List.mem_append, List.mem_cons]
+          tauto, rfl⟩)
+    rw [xDedList_coalesce]
+    have hsrc : xDedList (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+        = (xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂)
+          ++ (⟨τ, X₂⟩ : Sigma α) :: xDedList Γ₃ := by
+      simp only [xDedList_append, xDedList_cons_ded]
+      simp
+    rw [hsrc] at hK
+    have h2 := sublist_of_append_cons_of_not_mem hK hnm
+    have h3 : xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: (xDedList Γ₂ ++ xDedList Γ₃)
+        = xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: xDedList Γ₂ ++ xDedList Γ₃ := by simp
+    rw [h3]
+    exact h2
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    have hnm : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (by
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr
+          ⟨XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)), by
+            simp only [List.mem_append, List.mem_cons]
+            tauto, rfl⟩)
+    rw [xDedList_imitate]
+    simp only [xDedList_append, xDedList_cons_ded] at hK
+    exact sublist_of_append_cons_of_not_mem' hK hnm
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
+    have hnm : (⟨τ, X⟩ : Sigma α) ∉ K := fun hc =>
+      hres _ hc (by
+        refine xSolvedSo_mono (List.subset_append_left _ _) ?_
+        rw [xSolvedSo_xSubstSo]
+        exact List.mem_map.mpr ⟨XItem.solSo X M, by
+          simp only [List.mem_append, List.mem_cons]
+          tauto, rfl⟩)
+    rw [xDedList_project]
+    simp only [xDedList_append, xDedList_cons_ded] at hK
+    exact sublist_of_append_cons_of_not_mem hK hnm
+
+/-- **And so does a whole run.** The condition is read at the run's *end*, which is where the
+endgame has it: records only accumulate (`xSolvedSo_of_noUnifStar`), so a constraint the end does
+not record was recorded at no point along the way. -/
+theorem dedList_sublist_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStar Γ ρ Δ) {K : List (Sigma α)} (hK : K.Sublist (xDedList Γ))
+    (hres : ∀ p ∈ K, p ∉ xSolvedSo Δ) : K.Sublist (xDedList Δ) := by
+  induction h generalizing K with
+  | refl => exact hK
+  | tail h hstep ih =>
+    exact dedList_sublist_of_noUnifStep hstep
+      (ih hK fun p hp hc => hres p hp (xSolvedSo_of_noUnifStep hstep hc)) hres
+
+end DedOrder
+
 section FrameRun
 
 variable [Kinds S] [DecidableEq (Sigma α)]

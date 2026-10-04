@@ -5271,7 +5271,19 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      stands *after* `X₂`, so `Coalesce` could not have kept it.
    * Any step that touches no tracked constraint keeps the sublist, by the list lemma above.
 
-   So the fourth part is an induction on the run carrying (i) and (ii), conditional on no arity
+   **(i) is now proved, and in a form that needed no decoration of the run**
+   (`dedList_sublist_of_noUnifStar`). The trick is where the condition is read: not "the record
+   fixes `K`", which does not compose — a composite can fix a variable that one factor moved and
+   another moved back — but **"`K` is recorded nowhere in the system the run reaches"**,
+   `∀ p ∈ K, p ∉ xSolvedSo Δ`. Records only ever accumulate
+   (`xSolvedSo_of_noUnifStep`, `xSolvedSo_of_noUnifStar`, on the observation that the item each rule
+   replaces is a *constraint*, which records nothing), so the condition read at the **end** gives it
+   at every point along the way, and the induction goes through with the tracked list carried
+   literally — the three rules never rename an unresolved constraint, only resolve one, so there is
+   no renaming to track either.
+
+   What is left of the fourth part is (ii) and the three exclusions that feed the condition: an
+   induction on the run carrying (ii), conditional on no arity
    having dropped — and since arities only fall along a run (`lev`), "none dropped at the end" gives
    "none dropped at any point", which is what lets the conditional shape compose. The combine step
    is `𝒞₂ = 𝒞₀ρ` for the length and `List.Sublist.eq_of_length` for the equality.

@@ -586,6 +586,35 @@ theorem xSolvedSo_mono {Δ Θ : XSystem S α ι} (h : Δ ⊆ Θ) : xSolvedSo Δ 
   obtain ⟨it, hit, hs⟩ := List.mem_map.mp hp
   exact List.mem_map.mpr ⟨it, h hit, hs⟩
 
+/-- **The records are read item by item**, so only the items that *are* records matter. -/
+theorem xSolvedSo_subset_of_records {Γ Δ : XSystem S α ι}
+    (h : ∀ it ∈ Γ, (XItem.solvedSo it).isSome → it ∈ Δ) : xSolvedSo Γ ⊆ xSolvedSo Δ := by
+  intro p hp
+  obtain ⟨it, hit, he⟩ := List.mem_map.mp hp
+  exact List.mem_map.mpr ⟨it, h it hit (by rw [he]; rfl), he⟩
+
+@[simp] theorem xSolvedSo_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xSolvedSo (xSubstSo ρ Γ) = xSolvedSo Γ := by
+  ext p
+  simp only [xSolvedSo, Set.mem_ofPred_eq, xSubstSo, List.map_map, List.mem_map,
+    Function.comp_apply]
+  constructor
+  · rintro ⟨it, hit, he⟩
+    refine ⟨it, hit, ?_⟩
+    cases it <;> simp_all [XItem.solvedSo, XItem.substSo]
+  · rintro ⟨it, hit, he⟩
+    refine ⟨it, hit, ?_⟩
+    cases it <;> simp_all [XItem.solvedSo, XItem.substSo]
+
+@[simp] theorem xSolvedSo_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
+    xSolvedSo (xRecordsFo (ι := ι) xs μ) = ∅ := by
+  ext p
+  simp only [Set.mem_empty_iff_false, iff_false]
+  intro h
+  obtain ⟨it, hit, he⟩ := List.mem_map.mp h
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit
+  exact absurd he (by simp [XItem.solvedSo])
+
 variable [Kinds S] [DecidableEq (Sigma α)] {E : Rules S α}
 
 /-- On a value of the system, the assignment is the substitution of the constants: the records of
