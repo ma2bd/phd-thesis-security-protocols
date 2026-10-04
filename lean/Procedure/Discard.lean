@@ -39,6 +39,86 @@ theorem mem_xDedList {Γ : XSystem S α ι} {p : Sigma α} : p ∈ xDedList Γ �
   exact ⟨fun ⟨it, hit, hd⟩ => List.mem_map.mpr ⟨it, hit, hd⟩,
     fun h => by obtain ⟨it, hit, hd⟩ := List.mem_map.mp h; exact ⟨it, hit, hd⟩⟩
 
+/-! The constraint variables **in order** — `xDedList` (`Procedure/Discard.lean`) read as the thing
+the fourth part of the endgame's list equality is about (finding 112), where `xDed` as a set is not
+enough. -/
+
+@[simp] theorem xDedList_append (A B : XSystem S α ι) :
+    xDedList (A ++ B) = xDedList A ++ xDedList B := List.filterMap_append ..
+
+@[simp] theorem xDedList_cons_ded {τ : S.Srt} (X : α τ) (t : Val S α ι τ) (Γ : XSystem S α ι) :
+    xDedList (XItem.ded X t :: Γ) = ⟨τ, X⟩ :: xDedList Γ := by
+  rw [xDedList, List.filterMap_cons, xDedList]
+  rfl
+
+theorem xDedList_cons_of_none {it : XItem S α ι} (h : XItem.dedVar it = none)
+    (Γ : XSystem S α ι) : xDedList (it :: Γ) = xDedList Γ := by
+  rw [xDedList, List.filterMap_cons, h, xDedList]
+
+@[simp] theorem xDedList_xSubstSo (ρ : Subst S α α) (Γ : XSystem S α ι) :
+    xDedList (xSubstSo ρ Γ) = xDedList Γ := by
+  rw [xDedList, xSubstSo, List.filterMap_map, xDedList]
+  exact List.filterMap_congr fun it _ => by rw [Function.comp_apply, XItem.dedVar_substSo]
+
+@[simp] theorem xDedList_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) :
+    xDedList (xRecordsFo (ι := ι) xs μ) = [] := by
+  rw [xDedList, List.filterMap_eq_nil_iff]
+  intro it hit
+  obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+  rfl
+
+theorem xDedList_ofFn_ded {f : S.Op} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    xDedList (List.ofFn fun i => XItem.ded (Xs i) (ts i))
+      = List.ofFn fun i => (⟨S.argSort f i, Xs i⟩ : Sigma α) := by
+  have hcomp : (XItem.dedVar ∘ fun i => XItem.ded (ι := ι) (Xs i) (ts i))
+      = some ∘ fun i => (⟨S.argSort f i, Xs i⟩ : Sigma α) := rfl
+  simp only [xDedList, List.ofFn_eq_map, List.filterMap_map, hcomp, List.filterMap_eq_map]
+
+
+section Steps
+
+variable [DecidableEq (Sigma α)]
+
+/-- **What `Coalesce` does to the list of constraints**: it deletes the later of the two, and its
+record points that one at the earlier — which is the one case where a constraint's image sits
+somewhere else in the list (finding 112). -/
+theorem xDedList_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} :
+    xDedList (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      = xDedList Γ₁ ++ (⟨τ, X₁⟩ : Sigma α) :: (xDedList Γ₂ ++ xDedList Γ₃) := by
+  rw [xDedList_xSubstSo]
+  simp only [xDedList_append, xDedList_cons_ded,
+    xDedList_cons_of_none (rfl : XItem.dedVar (XItem.solSo X₂ (Term.var X₁)) = none)]
+
+/-- **What `Imitate` does**: it replaces one constraint by its block, **at that constraint's own
+position**. -/
+theorem xDedList_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
+    xDedList (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      = xDedList Γ₁ ++ (List.ofFn fun i => (⟨S.argSort f i, Xs i⟩ : Sigma α)) ++ xDedList Γ₂ := by
+  rw [xDedList_xSubstSo]
+  simp only [xDedList_append, xDedList_ofFn_ded,
+    xDedList_cons_of_none
+      (rfl : XItem.dedVar (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i))) = none)]
+
+/-- **And what `Project` does**: it deletes one, its record pointing it at a recipe rather than at
+another constraint. -/
+theorem xDedList_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {xs : List (Sigma α)} :
+    xDedList (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)
+        ++ xRecordsFo (ι := ι) xs Term.idSubst)
+      = xDedList Γ₁ ++ xDedList Γ₂ := by
+  rw [xDedList_append, xDedList_xRecordsFo, List.append_nil, xDedList_xSubstSo]
+  simp only [xDedList_append,
+    xDedList_cons_of_none (rfl : XItem.dedVar (XItem.solSo X M) = none)]
+
+end Steps
+
 section Rule
 
 variable [DecidableEq (Sigma α)] {Γ : XSystem S α ι}

@@ -5220,8 +5220,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    * `Project` takes `L₁ ++ [X] ++ L₂` to `L₁ ++ L₂`, with `ρ = {X ↦ M}`: one element deleted, and
      again the image is not a variable.
 
-   So every step changes the list at exactly **one** position, and the support of its record is
-   exactly the element it removes. Only `Coalesce` can make a constraint's image sit somewhere the
+   **All three are now proved** (`xDedList_coalesce`, `xDedList_imitate`, `xDedList_project`, with
+   the list API `xDedList_append`, `xDedList_cons_ded`, `xDedList_cons_of_none`,
+   `xDedList_xSubstSo`, `xDedList_xRecordsFo`, `xDedList_ofFn_ded`): so every step changes the list
+   at exactly **one** position, and the support of its record is exactly the element it removes. Only `Coalesce` can make a constraint's image sit somewhere the
    order does not allow, and only when the element it keeps is one the run itself created.
 
    **The invariant that gives the order** is therefore of the shape
