@@ -4524,7 +4524,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    identification of `Σ₂` as `Σρ` plus the block's own items, which is the bookkeeping the thesis
    does in one display — and what it has to produce is now pinned: not a literal identification but
    the four hypotheses of `xQaddSet_mono` between the system reached and `Σρ`, which is the
-   interface `xQadd_le_of_ren_mono` states; and (iii) a renaming extension
+   interface `xQadd_le_of_ren_mono` states. **Three of the four are now in hand on the run's side**,
+   all three being statements that the phase *creates* nothing: the three rules add only
+   constraints and records, every one of which **binds** a variable, so an item of the system
+   reached that binds none is the record's image of one at the start
+   (`exists_mem_of_noUnifStar`) — read at a `know` that is "no rule of `Φ` is created"
+   (`exists_know_of_noUnifStar`), read at an `eqn` "no equation of `Ψ`"
+   (`exists_eqn_of_noUnifStar`), and the same case analysis gives the values' variables unchanged
+   (`xValVars_eq_of_noUnifStar`, `xValVarsFinset_subset_of_noUnifStar`). The fourth, that the facts
+   of the system reached are the record's images of the facts at the start, is the one that needs
+   `𝒞₂ = 𝒞ρ`: `Imitate`'s fresh constraints *are* new facts, and what retires them is the thesis'
+   counting argument on `var¹(𝒞₂)`.
+
+   What the remaining bookkeeping also has to say, and this reading is worth recording: at `Σ₁` the
+   set `V` of `lem:preres_nounif` is exactly `{Y₁,…,Y_p}`, the block's own constraint variables —
+   the thesis' "`ρ|var(Σ₁)−{Y₁,…,Y_n}`". The block's constraints `Yⱼ ▷? yⱼμ` are the only ones not
+   pre-resolved, `yⱼμ` being a subterm of a `tᵢ` rather than a variable; and the one rule whose
+   recipe mentions a `Yⱼ` is the rule `Context-1` adds, which is exactly the rule the `Discard`
+   phase removes. So the system the endgame compares with `Σρ` has only rules whose recipes `ρ`
+   renames, which is what makes the comparison possible at all; and (iii) a renaming extension
    that **fixes the reserved names**: `XSubsumes` wants a global invertible `Ren` and
    `exists_renInv_of_injOn` builds one through `Cardinal.extend_function_of_lt`, which controls
    nothing outside the finite set — while finding 103's two reservations are conditions on `ρ`
