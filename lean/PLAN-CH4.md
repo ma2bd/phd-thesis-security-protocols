@@ -4520,8 +4520,9 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `Yⱼρ ▷_{Φρ,𝒞ρ} yⱼμρ` — **this one is now proved** (`xDedNorm_ded_of_noUnifStar`): a constraint
    *is* a fact of `Φ^𝒩, 𝒞`, so it derives its own value by its own variable, and a no-unification
    run replays every derivation of `Φ^𝒩` through its record and touches no value
-   (`xDedNorm_of_noUnifStar`, on `lem:inv_deduc_local`(1) at the three rules); (ii) the identification of `Σ₂` as `Σρ` plus the block's own
-   items, which is the bookkeeping the thesis does in one display; and (iii) a renaming extension
+   (`xDedNorm_of_noUnifStar`, on `lem:inv_deduc_local`(1) at the three rules); (ii) the
+   identification of `Σ₂` as `Σρ` plus the block's own items, which is the bookkeeping the thesis
+   does in one display; and (iii) a renaming extension
    that **fixes the reserved names**: `XSubsumes` wants a global invertible `Ren` and
    `exists_renInv_of_injOn` builds one through `Cardinal.extend_function_of_lt`, which controls
    nothing outside the finite set — while finding 103's two reservations are conditions on `ρ`
