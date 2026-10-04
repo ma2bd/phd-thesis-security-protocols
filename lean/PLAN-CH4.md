@@ -905,10 +905,21 @@ can be stated in the thesis' own terms:
   with `xTermMain_context₂` for the five and the zone invariant `xDedAfter_context₂` for the
   block's own constraints).
 
-  What the two `Context` cases still need: `Context-2`'s four arguments assembled into the case (the
-  pieces are all there), and for `Context-1` the one-step `Discard` surgery — the subsumption is
-  built at that `Discard`'s target, where `xDropSlack` loses the rule the step added (finding 112),
-  which `xDropSlack_append` and `xDropSlack_cons_not_slack`/`_cons_slack` read off directly.
+  **`Context-2`'s case is assembled too** (`measT_lt_or_subsumes_context₂`) — four arguments to the
+  skeleton, with the step's readings taken off its premises (`context₂_insert_data`,
+  `context₂_readings`) rather than assumed. So two of the three endgame-bearing rules are done.
+
+  What `Context-1` still needs is the one place its case differs: the subsumption is built at the
+  **one-step target of the `Discard` that removes the rule the step added** (finding 112), and the
+  splice there is not pure bookkeeping. The run's list equality gives
+  `xDropSlack Δ = xDropSlack Γ₁ ++ (the rule's image) :: xDropSlack Γ₂`
+  (`xKeptList_eq_dropSlack_context₁`), and `xDropSlack` of the `Discard`'s target is its source's
+  with that one item deleted (`xDropSlack_append`, `xDropSlack_cons_not_slack` at the rule,
+  `xDropSlack_cons_slack` at the equation it becomes) — but identifying the item the step *removes*
+  with the item the equality *inserts* needs the position, not just the item: two identical `know`
+  items are not excluded by well-formedness, a `know` item binding nothing. So the `Context-1` case
+  will carry the position as part of what finding 108's clause (3) supplies, and that is the piece
+  to design next.
 
   And then `lem:term_princ`
   itself (procedure.tex:6873–6894) with the induction over it: along a priority-respecting

@@ -4236,6 +4236,100 @@ theorem xSubsumes_context₂ [Nonempty ι] [Fintype ι] {τ₀ : S.Srt} {l : Ter
   · refine xKeptList_eq_dropSlack_context₂ (fun q hq hc => ?_) hμ fun p hp => hp
     exact hYnew q (List.mem_append_left _ hq) (hvars _ hc)
 
+/-- **`lem:term_princ`'s `Context-2` case** (procedure.tex:7346–7352, "similaire" to `Context-1`'s):
+either the measure drops across the step and its priority phase, or the system the phase first makes
+pre-resolved is subsumed by the one the step started from, which a standard derivation's stopping
+condition forbids.
+
+The four arguments the shared skeleton asks for: the five main components
+(`xTermMain_context₂` composed with the tail's bundle), the sixth (`xQadd_le_context₂`, on finding
+108's clause (3), vacuous here), the seventh's dichotomy (`arity_eq_or_xSar_lt_context₂`), and the
+subsumption its first branch builds (`xSubsumes_context₂`). The step's own readings — that the
+unifier fixes everything the system had, and what its block contributes — are read off its premises
+by `context₂_insert_data` and `context₂_readings`, so they are not hypotheses here. -/
+theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype ι]
+    [∀ τ' : S.Srt, Infinite (α τ')] (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ' : S.Srt) → Term S α τ'}
+    (hC : ∀ τ' : S.Srt, (Cst τ').varFinset = ∅)
+    {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {ρ₀ : Subst S α α} {ρ : Ren S α}
+    {V' : Set (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hμnres : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ₁ ++ Γ₂ →
+      ∃ y : α υ, t = fun _ => Term.var y)
+    (hwf : XSysWF (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂))
+    (hwfΓ₁ : XSysWF (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hstratΓ₁ : XStrat (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hokΓ₁ : XNpsOk (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι,
+      XPrioStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) Θ₁ → XPrioStep Θ₁ Θ₂ →
+      ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν)
+    (hprio : XPrioStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) Δ')
+    (hwfΔ : XSysWF Δ)
+    (hrun : XNoUnifStar (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) ρ₀ Δ)
+    (hok : XNoUnifOk {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩}
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) ρ₀ Δ V')
+    (hdis : XDiscardStar Δ Δ')
+    (hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      ∃ y : α υ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (υ : S.Srt) (Y Y' : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hsep : ∀ p ∈ xValVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ),
+      p ∉ xDed (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ))
+    (hZres : ∀ q : Sigma (Hole S α), (⟨q.1, Z q⟩ : Sigma α) ∉
+        xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) ∧
+      (⟨q.1, Z q⟩ : Sigma α) ∉ xVars Δ)
+    (hRres : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset,
+      p ∉ xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) ∧ p ∉ xVars Δ)
+    (hagree : ∀ p ∈ xVars (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ),
+      p ∉ {p : Sigma α | ∃ q ∈ d.ys, p = ⟨q.1, Ys q⟩} → ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
+    (hnorm : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+      ++ xRecordsFo xs μ) i)
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+    measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨ XSubsumes (Γ₁ ++ Γ₂) Δ := by
+  -- the step's own readings, off its premises
+  obtain ⟨hμ, -⟩ := context₂_insert_data d hrules hunif hsupp hxs hqfresh hμnres
+  obtain ⟨-, hsub0, -, -, hded0, hcov6⟩ :=
+    context₂_readings d hrules hunif hsupp hxs hqfresh hYnew hμnres
+  have hYnewDed : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂) := fun q hq hc =>
+    hYnew q (List.mem_append_left _ hq) (mem_xVars_of_mem_xIntro
+      (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+  have hmain : XTermMain R i (Γ₁ ++ Γ₂) Δ' :=
+    (xTermMain_context₂ i hR d hwf hwfΓ₁ hstrat hYnewDed hnorm himg hrules hunif).trans
+      (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio).toMain
+  refine measT_lt_or_subsumes_of_main (Z := Z) (Cst := Cst) (ρ := ρ) i hmain
+    (xQadd_le_context₂ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew hμnres hpreΓ
+      hwfΓ₁ hwfΔ hrun hok hdis hpreΔ hnodupΔ hstrat hsep hZres hRres)
+    (arity_eq_or_xSar_lt_context₂ d hrules hunif hsupp hxs hqfresh hYnew hμnres hpreΓ hwfΓ₁
+      hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat)
+    fun harity => xSubsumes_context₂ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
+      hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity
+
 end Context2Princ
 
 end Procedure
