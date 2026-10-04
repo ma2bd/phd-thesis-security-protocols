@@ -119,6 +119,16 @@ theorem xDedList_cons_of_none {it : XItem S α ι} (h : XItem.dedVar it = none)
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
   rfl
 
+/-- **A constraint variable comes from a constraint**, the converse of `mem_xDed_of_mem`. -/
+theorem exists_ded_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xDed Γ) :
+    ∃ t : Val S α ι p.1, XItem.ded p.2 t ∈ Γ := by
+  obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
+  cases it with
+  | ded X t =>
+    obtain rfl : p = (⟨_, X⟩ : Sigma α) := by simpa [XItem.dedVar] using hdv.symm
+    exact ⟨t, hit⟩
+  | _ => exact absurd hdv (by simp [XItem.dedVar])
+
 theorem xDedList_ofFn_ded {f : S.Op} {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} :
     xDedList (List.ofFn fun i => XItem.ded (Xs i) (ts i))

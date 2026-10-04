@@ -5385,6 +5385,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    five `step…` lemmas needs to carry `p ∉ xSolvedSo Δ` across its own rule. `stepOfMem` takes it
    as a hypothesis (`hsol`), the three rules that call it supplying it from their own shape.
 
+   **And the four parts combine** (`xDedList_eq_of_noUnifOk`): with `K` the *whole* list of
+   constraints — which is what a pre-resolved start makes legitimate, `XDedAfter` then being vacuous
+   and `p ∉ xSolvedSo Γ` being well-formedness — `dedTrack` gives that the record is the identity on
+   them and `dedList_sublist_of_noUnifStar` that they are still there in order. The counting
+   (`exists_ded_of_noUnifOk`) closes it from the other side: every constraint of the target is an
+   image, and the record being the identity on `𝒞₀` makes it a constraint of the start, so the
+   target's list is a *subset* of the start's while the start's is a *sublist* of the target's —
+   with both duplicate-free, the lengths agree and `List.Sublist.eq_of_length` turns the sublist
+   into the equality. So the constraints come out **in order**, which is what `≥` compares.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

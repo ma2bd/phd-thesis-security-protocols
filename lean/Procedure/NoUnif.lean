@@ -2365,6 +2365,54 @@ theorem exists_ded_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι}
   obtain rfl : s = t := eq_of_ded_mem hwfΔ hmem hit
   exact ⟨p.2, hs, hp.2, (hg p hp.1 hp.2).1⟩
 
+/-- **And so the constraints of the target are the constraints of the source, in order** — the
+endgame's list equality at the constraints, which is finding 112 closed. Three of its four parts say
+where the constraints the run keeps can be: they keep their positions
+(`dedList_sublist_of_noUnifStar`), they come last in their arity zone
+(`xDedAfter_of_noUnifStar`), and the exclusions that feed both invariants' hypothesis are
+`dedTrack`. The counting says the target has no others: every constraint of the target is the
+record's image of one of `𝒞₀` (`exists_ded_of_noUnifOk`), and on `𝒞₀` the record is the identity, so
+the sublist has the length of the list it sits in and is that list. The arity hypothesis is what the
+endgame's dichotomy supplies — in its other branch `sar` strictly drops and `lem:term_princ` is
+closed by the measure, with no comparison with `Σρ` to make. -/
+theorem xDedList_eq_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hwf : XSysWF Γ) (hwfΔ : XSysWF Δ) (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    (hdedV : ∀ p ∈ xDed Γ, p ∉ V)
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
+    (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      ∃ y : α τ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hcov : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ V ∧ q ∈ Val.vars t)
+    (hlev : ∀ p ∈ xDedList Γ, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+      dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p) :
+    (∀ p ∈ xDedList Γ, ρ p.1 p.2 = Term.var p.2) ∧ xDedList Δ = xDedList Γ := by
+  have hnd := nodup_xDedList hwf
+  have hndΔ := nodup_xDedList hwfΔ
+  obtain ⟨hfix, -⟩ := h.dedTrack (xDedList Γ) (List.Sublist.refl _)
+    (fun p hp => hdedV p (mem_xDedList.mp hp))
+    (fun p hp => hwf.not_mem_xSolvedSo_of_mem_xDed (mem_xDedList.mp hp))
+    (fun _ _ q hq hqK _ => absurd hq hqK) hnd hlev
+  refine ⟨fun p hp => (hfix p hp).2, ?_⟩
+  -- the constraints the run keeps stay where they were
+  have hsub : (xDedList Γ).Sublist (xDedList Δ) :=
+    dedList_sublist_of_noUnifStar hrun (List.Sublist.refl _) fun p hp => (hfix p hp).1
+  -- and the target has no others: each of its constraints is an image, and the record fixes them
+  have hsubset : xDedList Δ ⊆ xDedList Γ := by
+    intro q hq
+    obtain ⟨t, hit⟩ := exists_ded_of_mem_xDed (mem_xDedList.mp hq)
+    obtain ⟨X, hX, hXV, hXe⟩ := exists_ded_of_noUnifOk hwf hwfΔ h hpre hpreΔ hnodupΔ hcov hit
+    have hXd : (⟨q.1, X⟩ : Sigma α) ∈ xDedList Γ := mem_xDedList.mpr (mem_xDed_of_mem hX)
+    obtain rfl : X = q.2 := by
+      have hvar : ρ q.1 X = Term.var X := (hfix _ hXd).2
+      rw [hXe, Term.var.injEq] at hvar
+      exact hvar.symm
+    exact hXd
+  exact (hsub.eq_of_length (le_antisymm hsub.length_le
+    (hndΔ.length_le_of_subset hsubset))).symm
+
 /-- **Every fact of the system a run leaves is the record's image of a fact of the system it
 started from**, its value unchanged. This is the fourth premise of the endgame's comparison with
 `Σρ`, read at the facts: a fact is a rule of the frame or a constraint, the rules of the target are
