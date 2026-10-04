@@ -71,6 +71,36 @@ theorem XReduces.app {R : Rules S α} {τ : S.Srt} {f : S.Op} (hf : S.resSort f 
     XItem.substFo (Term.idSubst : Subst S α α) it = it := by
   cases it <;> simp [XItem.substFo]
 
+section Fix
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A record that fixes an item's recipe variables fixes the item**: those are exactly the
+variables substituting the recipes touches. -/
+theorem XItem.substSo_eq_self_of_fix {ρ : Subst S α α} {it : XItem S α ι}
+    (h : ∀ p ∈ XItem.recipeVars it, ρ p.1 p.2 = Term.var p.2) : XItem.substSo ρ it = it := by
+  cases it with
+  | know M t =>
+    rw [XItem.substSo, Term.subst_eq_self_of_eq_var fun p hp => h p (Finset.mem_coe.mpr hp)]
+  | eqn Zs M N =>
+    rw [XItem.substSo,
+      Term.subst_eq_self_of_eq_var fun p hp => h p (Or.inl (Finset.mem_coe.mpr hp)),
+      Term.subst_eq_self_of_eq_var fun p hp => h p (Or.inr (Finset.mem_coe.mpr hp))]
+  | solSo X M =>
+    rw [XItem.substSo, Term.subst_eq_self_of_eq_var fun p hp => h p (Finset.mem_coe.mpr hp)]
+  | _ => rfl
+
+/-- **And so it fixes every item of a system whose variables it fixes** — which is what the
+endgame's list equality compares, the record of a unification-free run being the identity on the
+system the step it follows started from. -/
+theorem xSubstSo_eq_self_of_fix {Γ : XSystem S α ι} {ρ : Subst S α α}
+    (h : ∀ p ∈ xVars Γ, ρ p.1 p.2 = Term.var p.2) : xSubstSo ρ Γ = Γ := by
+  rw [xSubstSo]
+  refine (List.map_congr_left fun it hit => ?_).trans (List.map_id _)
+  exact XItem.substSo_eq_self_of_fix fun p hp => h p (mem_xVars_of_mem_recipeVars hit hp)
+
+end Fix
+
 /-- A `pub` item is narrowed to itself: it carries no value. -/
 theorem XItem.Narrows.pub_fwd {ρ₀ : ElemRepl S α} {τ : S.Srt} {w : α τ}
     {jt : XItem S α ι} (h : XItem.Narrows ρ₀ (XItem.pub w) jt) :

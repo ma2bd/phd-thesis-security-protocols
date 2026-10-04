@@ -2853,6 +2853,30 @@ theorem xDropSlack_eq_of_noUnifOk [Nonempty ι] [Finite ι] {V V' : Set (Sigma �
   rw [← xKeptList_eq_xDropSlack (K := K) fun p hp => by rw [← hded]; exact hp]
   exact (hsub.eq_of_length hlen).symm
 
+/-- **And in that branch the record is the identity on the system the step started from.** The
+thesis compares `Σ₂'` with `Σρ` for an invertible renaming `ρ` (procedure.tex:7288–7297) and asks no
+more of `ρ` than invertibility; the first branch gives more — on `var(Σ)` the record is the
+**identity**. A variable of `Σ` is either not a constraint of the system the run starts from, where
+the record moves nothing at all (`fix_of_not_mem_xDed`), or one of `𝒞₀`'s, where the exclusions say
+the run never records it (`dedTrack`). So the comparison `Σ ≥ Σ₂'` is made with the **identity**
+renaming, and the thesis' `var*(Σ₂') = var*(Σ)ρ` is not needed for it. -/
+theorem fix_of_noUnifOk_of_mem_xVars {V V' : Set (Sigma α)} {Γ₀ Γ Δ : XSystem S α ι}
+    {ρ : Subst S α α} {K : List (Sigma α)}
+    (hwf : XSysWF Γ) (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    (hK : K.Sublist (xDedList Γ)) (hKV : ∀ p ∈ K, p ∉ V)
+    (hKall : ∀ p ∈ xDedList Γ, p ∉ V → p ∈ K) (hafter : XDedAfter K Γ)
+    (hlev : ∀ p ∈ K, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+      dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p)
+    (hfresh : ∀ p ∈ xVars Γ₀, p ∉ V) (hsub0 : ∀ it ∈ Γ₀, it ∈ Γ)
+    {p : Sigma α} (hp : p ∈ xVars Γ₀) : ρ p.1 p.2 = Term.var p.2 := by
+  have hpΓ : p ∈ xVars Γ := xVars_mono hsub0 hp
+  by_cases hc : p ∈ xDed Γ
+  · obtain ⟨hfix, -⟩ := h.dedTrack K hK hKV
+      (fun q hq => hwf.not_mem_xSolvedSo_of_mem_xDed (mem_xDedList.mp (hK.subset hq)))
+      hafter (nodup_xDedList hwf) hlev
+    exact (hfix p (hKall p (mem_xDedList.mpr hc) (hfresh p hp))).2
+  · exact fix_of_not_mem_xDed hrun hpΓ hc
+
 end FrameRun
 
 section InsertSplit

@@ -5429,6 +5429,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the endgame: a list equality this encoding needs is proved as *one* sublist plus *two* counts,
    never as a conjunction of part-equalities.
 
+114. **In the first branch the renaming is the identity on `var(Σ)`**, which is more than the thesis
+   asks and simpler to use. The thesis' endgame produces a renaming `ρ` with `Σ₂' = Σρ` and asks of
+   it only that `ρ|var(Σ)−{Y₁,…,Y_p}` be a *well-formed invertible renaming*
+   (procedure.tex:7288–7290). In the branch where every arity is kept, the record is in fact the
+   **identity** on `var(Σ)` (`fix_of_noUnifOk_of_mem_xVars`): a variable of `Σ` is either not a
+   constraint of the system the run starts from — and the record moves nothing else the system has
+   (`fix_of_not_mem_xDed`, which is conclusion (ii) read along the run) — or one of `𝒞₀`'s, where
+   finding 112's exclusions say the run never records it and the record fixes it (`dedTrack`).
+
+   Two consequences, both simplifications. First, the subsumption `Σ ≥ Σ₂'` is built with the
+   **identity** renaming, so `xRen ρ Σ` is `Σ` (`xRen_id`) and the clause `≥` asks for is a plain
+   equality of the two non-slack lists; `xSubstSo_eq_self_of_fix` says the same on the other side,
+   the record fixing every item of `Σ`. Second, the thesis' `var*(Σ₂') = var*(Σ)ρ` is needed only
+   where it is actually used — the arity dichotomy, where finding 107 already replaced it — and not
+   for the comparison. Invertibility is still what the *statement* of `XSubsumes` carries, but in
+   this branch it is discharged by `RenInv` of the identity.
+
+   The reason the strengthening is available here and not in the thesis is finding 112's exclusions:
+   the thesis never needs to know that `ρ` fixes `𝒞₀`'s variables, because its `𝒞₂ = 𝒞₀ρ` is an
+   equality of **sets** and `≥` compares sets up to renaming. Comparing lists forces the question,
+   and the answer turns out to be the sharpest one.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
