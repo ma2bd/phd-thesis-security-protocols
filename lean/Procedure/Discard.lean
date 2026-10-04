@@ -65,6 +65,32 @@ theorem sublist_of_append_cons_of_not_mem' {γ : Type*} {K L₁ L₂ B : List γ
   rw [List.append_assoc]
   exact (List.sublist_append_right B L₂).append_left L₁
 
+/-- **A pair is a sublist exactly when the first stands before the second**, which is how the second
+invariant of finding 112 is carried: `[p, q] <+ xDedList Γ`. These two are the surgery it needs. -/
+theorem mem_of_pair_sublist_append_cons {γ : Type*} {L₁ L₂ : List γ} {p e : γ}
+    (hnd : (L₁ ++ e :: L₂).Nodup) (h : [p, e].Sublist (L₁ ++ e :: L₂)) (hpe : p ≠ e) :
+    p ∈ L₁ := by
+  induction L₁ with
+  | nil =>
+    rw [List.nil_append] at h hnd
+    rcases List.sublist_cons_iff.mp h with hsub | ⟨r, hr, hsub⟩
+    · exact absurd (hsub.subset (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+        (List.nodup_cons.mp hnd).1
+    · exact absurd (List.cons.injEq .. ▸ hr).1 hpe
+  | cons it rest ih =>
+    rw [List.cons_append] at h hnd
+    rcases List.sublist_cons_iff.mp h with hsub | ⟨r, hr, hsub⟩
+    · exact List.mem_cons_of_mem _ (ih (List.nodup_cons.mp hnd).2 hsub)
+    · rw [List.cons.injEq] at hr
+      rw [← hr.1]
+      exact List.mem_cons_self ..
+
+theorem pair_sublist_of_mem {γ : Type*} {L₁ L₂ B : List γ} {p b : γ}
+    (hp : p ∈ L₁) (hb : b ∈ B) : [p, b].Sublist (L₁ ++ B ++ L₂) := by
+  have h1 : [p].Sublist L₁ := List.singleton_sublist.mpr hp
+  have h2 : [b].Sublist B := List.singleton_sublist.mpr hb
+  exact (h1.append h2).trans (List.sublist_append_left _ _)
+
 /-! The constraint variables **in order** — `xDedList` (`Procedure/Discard.lean`) read as the thing
 the fourth part of the endgame's list equality is about (finding 112), where `xDed` as a set is not
 enough. -/
@@ -101,6 +127,32 @@ theorem xDedList_ofFn_ded {f : S.Op} {Xs : (i : Fin (S.arity f)) → α (S.argSo
       = some ∘ fun i => (⟨S.argSort f i, Xs i⟩ : Sigma α) := rfl
   simp only [xDedList, List.ofFn_eq_map, List.filterMap_map, hcomp, List.filterMap_eq_map]
 
+
+section Nodup
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A well-formed system introduces each constraint variable once**, so its list of constraints
+has no duplicate. -/
+theorem nodup_xDedList {Γ : XSystem S α ι} (hwf : XSysWF Γ) : (xDedList Γ).Nodup := by
+  induction hwf with
+  | nil => exact List.nodup_nil
+  | @snoc Δ it h hb hv hr ih =>
+    rw [xDedList_append]
+    refine List.Nodup.append ih ?_ fun p hp hq => ?_
+    · cases it with
+      | ded X t => exact List.nodup_singleton _
+      | _ => exact List.nodup_nil
+    cases it with
+    | ded X t =>
+      simp only [xDedList, List.filterMap_cons, List.filterMap_nil, XItem.dedVar,
+        List.mem_singleton] at hq
+      subst hq
+      exact hb _ (XItem.mem_intro_of_bound (bound_of_dedVar rfl))
+        (xBound_subset_xIntro _ (xDed_subset_xBound _ (mem_xDedList.mp hp)))
+    | _ => exact absurd hq (by simp [xDedList, XItem.dedVar])
+
+end Nodup
 
 section Steps
 
