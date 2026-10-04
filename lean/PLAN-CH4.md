@@ -4655,6 +4655,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    stratification step itself, which is the `hcov` hypothesis — `var¹(𝒞₂) ⊆ var¹(𝒞₀)`, read as
    "every variable the target's constraints cover is covered by a constraint of `𝒞₀`".
 
+   **And the fourth premise itself now follows** (`exists_fact_of_noUnifOk`): every fact of the
+   system the run leaves is the record's image of a fact of the system it started from, its value
+   unchanged. A fact is a rule of the frame or a constraint (`ded_or_know_of_mem_xFactsSyn`), and
+   the two halves are the two lemmas above. So all four premises of `xQadd_le_of_ren_mono` are now
+   statements about the run rather than open questions; what is left between them and
+   `lem:term_princ`'s `Context` cases is the `Ren` that agrees with the record — built by
+   `exists_renInv_of_injOn_fix` from `ren` and `inj` — and the `Discard` phase's own bookkeeping
+   (finding 104(3)).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

@@ -1527,6 +1527,40 @@ theorem xValVarsFinset_subset_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subs
 
 end NoUnifShapeFinset
 
+/-! ## The facts a system offers, read at its items -/
+
+section FactsSyn
+
+/-- **A constraint's own fact**, its variable as recipe. -/
+theorem mem_xFactsSyn_of_ded {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    (hit : XItem.ded X t ∈ Γ) : (⟨τ, Term.var X, t⟩ : XFact S α ι) ∈ xFactsSyn Γ := by
+  refine List.mem_map.mpr ⟨XItem.ded X t, hit, ?_⟩
+  simp [XItem.factC, Val.isubst_dsubstVars]
+
+/-- **And a rule's.** -/
+theorem mem_xFactsSyn_of_know {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (hit : XItem.know M t ∈ Γ) :
+    (⟨τ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ := by
+  refine List.mem_map.mpr ⟨XItem.know M t, hit, ?_⟩
+  simp [XItem.factC, XItem.fact, Term.subst_id, Val.isubst_dsubstVars]
+
+/-- **And those are all of them**: a fact of `Φ, 𝒞` is a rule of the frame or a constraint. -/
+theorem ded_or_know_of_mem_xFactsSyn {Γ : XSystem S α ι} {F : XFact S α ι}
+    (hF : F ∈ xFactsSyn Γ) :
+    (∃ X : α F.1, XItem.ded X F.2.2 ∈ Γ ∧ F.2.1 = Term.var X) ∨
+      XItem.know F.2.1 F.2.2 ∈ Γ := by
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  cases it <;>
+    simp only [XItem.factC, XItem.fact, Option.some.injEq, reduceCtorEq] at hfact
+  · rename_i τ X t
+    subst hfact
+    exact Or.inl ⟨X, by simpa [Val.isubst_dsubstVars] using hit, by simp [Term.idSubst]⟩
+  · rename_i τ M t
+    subst hfact
+    exact Or.inr (by simpa [Term.subst_id, Val.isubst_dsubstVars] using hit)
+
+end FactsSyn
+
 /-! ## The counting the fourth premise needs -/
 
 section NoUnifCount
@@ -1729,6 +1763,31 @@ theorem exists_ded_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι}
   obtain rfl : g p = y := eq_of_heq he2
   obtain rfl : s = t := eq_of_ded_mem hwfΔ hmem hit
   exact ⟨p.2, hs, hp.2, (hg p hp.1 hp.2).1⟩
+
+/-- **Every fact of the system a run leaves is the record's image of a fact of the system it
+started from**, its value unchanged. This is the fourth premise of the endgame's comparison with
+`Σρ`, read at the facts: a fact is a rule of the frame or a constraint, the rules of the target are
+the images of rules (`exists_know_of_noUnifStar`) and its constraints are the images of `𝒞₀`'s
+(`exists_ded_of_noUnifOk`), the counting having retired the ones the run invented. -/
+theorem exists_fact_of_noUnifOk {V V' : Set (Sigma α)} {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hwf : XSysWF Γ) (hwfΔ : XSysWF Δ) (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
+    (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      ∃ y : α τ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hcov : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ V ∧ q ∈ Val.vars t)
+    {F : XFact S α ι} (hF : F ∈ xFactsSyn Δ) :
+    ∃ M₀ : Term S α F.1, (⟨F.1, M₀, F.2.2⟩ : XFact S α ι) ∈ xFactsSyn Γ ∧
+      F.2.1 = M₀.subst ρ := by
+  rcases ded_or_know_of_mem_xFactsSyn hF with ⟨y, hit, hrec⟩ | hit
+  · obtain ⟨X, hX, -, hρ⟩ :=
+      exists_ded_of_noUnifOk hwf hwfΔ h hpre hpreΔ hnodupΔ hcov hit
+    exact ⟨Term.var X, mem_xFactsSyn_of_ded hX, by rw [hrec, Term.subst_var, hρ]⟩
+  · obtain ⟨M₀, hM₀, hrec⟩ := exists_know_of_noUnifStar hrun hit
+    exact ⟨M₀, mem_xFactsSyn_of_know hM₀, hrec⟩
 
 end NoUnifCount
 
