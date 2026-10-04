@@ -4597,7 +4597,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    **The options, to try and compare.**
    (a) *Prove the `Discard` analogue of `cor:appl_context`*: no rule of `Φρ` becomes discardable
    through the rule the step added. Proved for every rule whose recipe sits **below** the insertion
-   point (the `⪯` bound, `xDed_drop_know_of_maxpar_lt`); open above it.
+   point (the `⪯` bound, `xDed_drop_know_of_maxpar_lt`). **Tried above it, and it fails.** The
+   replay the argument needs is now proved — a derivation that uses a rule a smaller recipe makes
+   redundant replays without it (`exists_xDed_lower_of_insert_know`), along a step
+   (`exists_xDed_lower_of_discardStep`) and along a phase
+   (`exists_xDed_lower_of_discardStar`) — and it gives the thesis' *other* claim, that the added
+   rule stays redundant while it is there, so `Σ₂'` exists at all. What it does not give is (a):
+   replaying an old rule's own witness without the added rule needs the added rule's witness `N'`
+   to derive `rμ` **without using that old rule**, and nothing provides that.
+
+   And the **mutual case is consistent**: let `N` discard the old rule `M ▷ t` using the added
+   rule's recipe `M'`, and let `N'` discard `M' ▷ rμ` using `M`. Every recipe a derivation reads is
+   a subterm of the recipe it builds, so `M' ⪯ N ⪯ M` and `M ⪯ N' ⪯ M'` — the two are
+   `⪯`-equivalent, which a pre-order allows, and the arities give no contradiction either
+   (`M'`'s own parameters are those of the rules the step reused, all below `maxpar(M)`). The phase
+   then discards `M ▷ t` first, the added rule stays redundant and goes later, and `Σ₂'` has
+   `Φ₂' ⊊ Φρ` with no component dropped — exactly the configuration the endgame cannot handle. So
+   (a) is out, and what rules the mutual case out has to come from the **order** of the phase, not
+   from the rules' shapes.
    (b) *Order the phase*: make a standard derivation discard the **newest** discardable rule first,
    as a clause of the phase shape, so that the added rule goes first and `Φ₂' = Φρ` by
    construction. Cost: `Progress` and the completeness side must produce such derivations — cheap
@@ -4606,8 +4623,13 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `prop:syst_equiv_sub` — so this has to be checked against those uses.
    (d) *Spend a different component*: show that discarding a rule of `Φρ` drops `nmatch` or `ℓ`.
    Probably false in general: a removed rule need contribute no `Nmatch` pair.
-   My order of preference is (b), then (a); (c) and (d) are there to be ruled out rather than
-   tried.
+   With (a) out, **(b) is the candidate**: a clause on the phase shape saying the `Discard` phase
+   removes the rule the preceding main step added before any other. It is satisfiable on the
+   completeness side — the phase is built greedily there, so which discardable rule goes first is a
+   free choice — and the cost is threading the clause through `XStdStar`'s phase tail and the
+   constructions in `PrePhase`/`Progress`. (c) and (d) remain to be ruled out rather than tried:
+   (d) is probably false, and (c) changes the stopping condition, which the completeness side must
+   then also respect.
 
 105. **The fourth premise needs a clause `lem:preres_nounif` does not yet have, and it is the
    thesis' own fourth bullet.** With the counting in hand (finding 104(2)), what is missing to turn

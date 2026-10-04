@@ -4653,6 +4653,165 @@ theorem xDed_drop_know_of_maxpar_lt {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt
 
 end InsertKnowVisible
 
+/-! ## The replay a `Discard` phase lives on
+
+A `Discard` step replaces a rule by the equation that made it redundant, so a derivation that used
+the rule is lost — and replayed, by the recipe that made it redundant. That replay is the thesis'
+"elle le reste tant qu'elle est présente" (procedure.tex:7218–7226), which is what makes the first
+system without the rule a `Context-1` step added exist; finding 104(3) records what it does *not*
+give.
+-/
+
+section InsertFacts
+
+/-- **A fact of a system with a rule inserted is a fact of the system, or that rule's own** — the
+sharp form of `mem_xFactsSyn_insert_know`, which reads only the recipe. -/
+theorem mem_xFactsSyn_insert_know' {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} {M' : Term S α τ'}
+    {v : Val S α ι τ'} {F : XFact S α ι}
+    (hF : F ∈ xFactsSyn (Γ₁ ++ XItem.know M' v :: Γ₂)) :
+    F ∈ xFactsSyn (Γ₁ ++ Γ₂) ∨ F = (⟨τ', M', v⟩ : XFact S α ι) := by
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  rcases List.mem_append.mp hit with hc | hc
+  · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_left _ hc, hfact⟩)
+  · rcases List.mem_cons.mp hc with heq | hc'
+    · refine Or.inr ?_
+      rw [heq] at hfact
+      simp only [XItem.factC, XItem.fact, Option.some.injEq] at hfact
+      rw [← hfact, Term.subst_id, Val.isubst_dsubstVars]
+    · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_right _ hc', hfact⟩)
+
+
+/-- **A `Discard` step keeps every fact but the rule it removes.** -/
+theorem xFactsSyn_subset_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} (M N : Term S α τ) :
+    xFactsSyn (Γ₁ ++ Γ₂) ⊆ xFactsSyn (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂) := by
+  intro F hF
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  refine List.mem_map.mpr ⟨it, ?_, hfact⟩
+  rcases List.mem_append.mp hit with hc | hc
+  · exact List.mem_append_left _ hc
+  · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc)
+
+end InsertFacts
+
+section InsertPrec
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Inserting a rule does not move the pre-order**: `⪯` reads the system through `maxpar` and
+`dedLevel`, and an environment rule publishes no parameter and binds no constraint. -/
+theorem xPrec_insert_know_iff {Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt} (M' : Term S α τ')
+    (v : Val S α ι τ') {τ₁ τ₂ : S.Srt} (A : Term S α τ₁) (B : Term S α τ₂) :
+    XPrec (Γ₁ ++ XItem.know M' v :: Γ₂) A B ↔ XPrec (Γ₁ ++ Γ₂) A B := by
+  rw [XPrec, XPrec, maxpar_insert_know M' v A, maxpar_insert_know M' v B]
+  constructor
+  · refine fun h => ⟨h.1, fun p hp => (h.2 p hp).imp id ?_⟩
+    rw [dedLevel_insert_know M' v p]
+    exact id
+  · refine fun h => ⟨h.1, fun p hp => (h.2 p hp).imp id ?_⟩
+    rw [dedLevel_insert_know M' v p]
+    exact id
+
+end InsertPrec
+
+section InsertReplay
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A derivation that uses a rule whose value a smaller recipe derives without it replays
+without that rule**, and no higher: this is `lem:inv_deduc_local`(3) at the facts a system offers
+as written, which is what `Discard` reads. It is the step finding 104(3) was missing — the thesis
+appeals to it in passing ("le lemme … rejoue par un récipient plus petit toute dérivation qu'un tel
+retrait fait perdre") and the endgame needs it to say that the phase after a `Context-1` step
+removes nothing but the rule that step added. -/
+theorem exists_xDed_lower_of_insert_know {Γ Γ₁ Γ₂ : XSystem S α ι} {τ' : S.Srt}
+    {M' : Term S α τ'} {v : Val S α ι τ'} {N' : Term S α τ'}
+    (hN' : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N' v) (hprec' : XPrec Γ N' M') :
+    ∀ {τ : S.Srt} {N : Term S α τ} {t : Val S α ι τ},
+      XDed (xFactsSyn (Γ₁ ++ XItem.know M' v :: Γ₂)) N t →
+      ∃ N'' : Term S α τ, XPrec Γ N'' N ∧ XDed (xFactsSyn (Γ₁ ++ Γ₂)) N'' t := by
+  intro τ N t h
+  induction h with
+  | @fact υ M₀ u hmem =>
+    rcases mem_xFactsSyn_insert_know' hmem with hc | hc
+    · exact ⟨M₀, XPrec.refl M₀, .fact hc⟩
+    · obtain ⟨rfl, h2⟩ := Sigma.mk.inj_iff.mp hc
+      obtain ⟨hM, hu⟩ := Prod.mk.injEq .. ▸ eq_of_heq h2
+      subst hM
+      subst hu
+      exact ⟨N', hprec', hN'⟩
+  | @app υ f hf hpub Ms ts _ ih =>
+    choose Ns hprec hd using ih
+    exact ⟨Term.app f hf Ns, XPrec.app hf hprec, .app hf hpub _ _ hd⟩
+
+
+/-- **A `Discard` step does not move the pre-order**: it replaces a rule by an equation, and
+neither publishes a parameter nor binds a constraint. -/
+theorem xPrec_of_discardStep {Λ Θ : XSystem S α ι} (hstep : XDiscardStep Λ Θ)
+    {τ₁ τ₂ : S.Srt} (A : Term S α τ₁) (B : Term S α τ₂) : XPrec Θ A B ↔ XPrec Λ A B := by
+  cases hstep with
+  | @mk Λ₁ Λ₂ τ' M' N' v hded hN hprec =>
+    have hcons : Λ₁ ++ [XItem.eqn (ι := ι) [] N' M'] ++ Λ₂
+        = Λ₁ ++ XItem.eqn [] N' M' :: Λ₂ := by simp
+    have hmax : ∀ {υ : S.Srt} (C : Term S α υ),
+        maxpar (Λ₁ ++ XItem.eqn (ι := ι) [] N' M' :: Λ₂) C
+          = maxpar (Λ₁ ++ XItem.know M' v :: Λ₂) C := by
+      intro υ C
+      rw [← hcons]
+      exact maxpar_replace_block (by simp [XItem.par]) (fun jt hjt => by
+        rw [List.mem_singleton] at hjt; subst hjt; rfl) C
+    have hded' : ∀ p : Sigma α,
+        dedLevel (Λ₁ ++ XItem.eqn (ι := ι) [] N' M' :: Λ₂) p
+          = dedLevel (Λ₁ ++ XItem.know M' v :: Λ₂) p := by
+      intro p
+      rw [← hcons]
+      exact dedLevel_replace_block (by simp [XItem.par]) (by simp [XItem.dedVar])
+        (fun jt hjt => by
+          rw [List.mem_singleton] at hjt
+          subst hjt
+          exact ⟨rfl, by simp [XItem.dedVar]⟩)
+    rw [XPrec, XPrec, hmax A, hmax B]
+    constructor
+    · exact fun h => ⟨h.1, fun p hp => (h.2 p hp).imp id (by rw [hded' p]; exact id)⟩
+    · exact fun h => ⟨h.1, fun p hp => (h.2 p hp).imp id (by rw [hded' p]; exact id)⟩
+
+
+/-- **And nor does a whole phase of them.** -/
+theorem xPrec_of_discardStar {Λ Θ : XSystem S α ι} (hdis : XDiscardStar Λ Θ)
+    {τ₁ τ₂ : S.Srt} (A : Term S α τ₁) (B : Term S α τ₂) : XPrec Θ A B ↔ XPrec Λ A B := by
+  induction hdis with
+  | refl => exact Iff.rfl
+  | @tail Δ Θ hrun hstep ih => exact (xPrec_of_discardStep hstep A B).trans ih
+
+
+/-- **A derivation replays along a `Discard` step, by a smaller recipe**: the step replaces a rule
+by the equation that made it redundant, and the derivation the removal loses is replayed by the
+recipe that made it redundant. -/
+theorem exists_xDed_lower_of_discardStep {Λ Θ : XSystem S α ι} (hstep : XDiscardStep Λ Θ) :
+    ∀ {τ : S.Srt} {N₀ : Term S α τ} {u : Val S α ι τ}, XDed (xFactsSyn Λ) N₀ u →
+      ∃ N₁ : Term S α τ, XPrec Λ N₁ N₀ ∧ XDed (xFactsSyn Θ) N₁ u := by
+  cases hstep with
+  | @mk Λ₁ Λ₂ τ' M' N' v hded hN hprec =>
+    intro τ N₀ u h
+    obtain ⟨N₁, hprec₁, hd₁⟩ := exists_xDed_lower_of_insert_know hded hprec h
+    exact ⟨N₁, hprec₁, hd₁.mono (xFactsSyn_subset_discard M' N')⟩
+
+
+/-- **And along a whole `Discard` phase.** This is the thesis' "elle est éliminable par `Discard` à
+partir de `Σ₂`, et elle le reste tant qu'elle est présente" (procedure.tex:7218–7226): the rule a
+`Context-1` step adds stays redundant while it is there, so the first system without it exists. -/
+theorem exists_xDed_lower_of_discardStar {Λ Θ : XSystem S α ι} (hdis : XDiscardStar Λ Θ) :
+    ∀ {τ : S.Srt} {N₀ : Term S α τ} {u : Val S α ι τ}, XDed (xFactsSyn Λ) N₀ u →
+      ∃ N₁ : Term S α τ, XPrec Λ N₁ N₀ ∧ XDed (xFactsSyn Θ) N₁ u := by
+  induction hdis with
+  | refl => exact fun h => ⟨_, xPrec_of_subset (Finset.Subset.refl _), h⟩
+  | @tail Δ Θ hrun hstep ih =>
+    intro τ N₀ u h
+    obtain ⟨N₁, hprec₁, hd₁⟩ := ih h
+    obtain ⟨N₂, hprec₂, hd₂⟩ := exists_xDed_lower_of_discardStep hstep hd₁
+    exact ⟨N₂, ((xPrec_of_discardStar hrun N₂ N₁).mp hprec₂).trans hprec₁, hd₂⟩
+
+end InsertReplay
+
 section ContextNode
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
