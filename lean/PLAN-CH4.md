@@ -4403,6 +4403,38 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    conjuncts, of which four are untouched by `ρ` — followed by the three clauses of `xQaddSet`,
    the first of which is already done (`xQaddDiscardSet_ren`, `ncard_xQaddDiscardSet_ren`).
 
+102. **`XQaddCtxOk.ren`'s one hard conjunct, and the reading it asks for.** With both clauses of
+   finding 101 proved, the `Qadd` transport reduces to pulling `XQaddCtxOk` back along the
+   renaming. Of its seven conjuncts, four do not mention the system, and two more go through the
+   existing renaming API — `exists_know_of_mem_xRen` for the `lᵢ`'s rules and `xDedSyn_ren` read at
+   the inverse (with `xRen_xRen` and `RenInv`) for the `yⱼ`'s derivations. One does not.
+
+   **The conjunct.** The thesis asks `var({l₁,…,lₙ, y₁,…,y_p}μ) ⊆ var(Σ)` (procedure.tex:6189), and
+   the encoding has it as `∀ q ∈ d.ls ++ d.ys, ∀ p ∈ (q.2.subst μ).varFinset, p ∈ xVarFinset Γ`.
+   To pull it back from `xRen ρ Γ` to `Γ` one needs `ρ` to **fix** those `p` — and finding 101's
+   clause 1 fixes only the variables the *values* mention.
+
+   **Why the thesis does not notice.** The `p` there are first-order: `lᵢ` and `yⱼ` are first-order
+   terms of a rewrite rule and `μ` is a first-order substitution. And in the thesis a first-order
+   variable of `Σ` can only occur in a value — recipes are second-order terms over `𝒳²` and the
+   parameters — so `var(Σ)` *restricted to first-order variables* is `var¹(Σ)`, and clause 1 covers
+   it. With one supply of variables per sort (finding 53) that step is unavailable: `xVarFinset Γ`
+   genuinely includes recipe variables and binders, which `ρ` moves.
+
+   **The fix, and the check it needs.** Read the conjunct at `xValVars Γ` — the values' variables —
+   which is what the thesis means by it. That *strengthens* the premise, so it shrinks `Qadd(Σ)`,
+   and the component only has to be an upper bound, so nothing above it breaks. What has to be
+   checked first is the other direction: that each `Context` rule's **own** equation still lands in
+   `Qadd`, since the strict drop at `Discard` and the bound at `Context` both read it there.
+
+   That check is not immediate. `Context`'s `hμvars` premise puts the unifier's images inside
+   `Val.vars (tv q) ∪ var(q.2)` — the values of the rules it reuses **and** the variables of the
+   `lᵢ`, which are fresh for the system. So the images need not be values' variables on the face of
+   it; what should force them there is `hunif`, `(tv q)μ = (q.2)μ`, which says the `lᵢμ` *are* the
+   `tᵢμ`. Whether that closes the gap, and under which of the rule's premises, is the thing to
+   settle before changing the definition — and it is the same question `xNres_le_context₁/₂`'s
+   `himg` hypothesis raises from the other side (the plan's note there).
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
