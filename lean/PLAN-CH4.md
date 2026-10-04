@@ -4782,6 +4782,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    adds is gone from the system compared with `Σρ` — vacuous for `Context-2`, and finding 104(3)
    for `Context-1`.
 
+   **And `Relate`'s sixth component is closed outright** (`xQadd_le_relate`), with nothing assumed:
+   the step appends a constraint, its equation and its normality condition, all three carrying the
+   value of a rule the system already has, and it applies no unifier at all — so the five readings
+   are immediate (`relate_readings`) and the `hcov` input is the same use of stratification at that
+   one rule. `Relate` adds no environment rule, so there is no analogue of `Context-1`'s `hadded`.
+   That settles the sixth component at **three** of `lem:term_princ`'s four endgame-bearing rules,
+   and the fourth (`Context-1`) up to finding 104(3).
+
 106. **§4.5 applies §2.2's orientation convention to a *simultaneous* problem, where it does not
    hold — and the repair is a case split the text does not make.** §2.2 fixes which most general
    unifier `mgu` means by an orientation convention, stated **per equation**

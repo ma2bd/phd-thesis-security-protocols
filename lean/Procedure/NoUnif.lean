@@ -2531,7 +2531,85 @@ theorem hcov_of_readings {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
       (xDed_subset_xBound _ (List.mem_map.mpr ⟨_, hjt, rfl⟩)))
   · exact ⟨υ, X, t, hit, hV, hq'⟩
 
+
 end Context2Data
+
+section RelateData
+
+variable [DecidableEq (Sigma α)]
+
+/-- **`Relate` adds nothing that survives either**, and here there is nothing to assume: the step
+appends a constraint, its equation and its normality condition, all three carrying the value of a
+rule the system already has, and it applies no unifier at all. These are the five readings
+`xQadd_le_of_run` asks for, at `Relate`'s items. -/
+theorem relate_readings {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
+    {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+    (∀ p ∈ xVars Γ, p ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α))) ∧
+      (∀ it ∈ Γ, it ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+        XItem.norm t₀]) ∧
+      (xValVars (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+        ⊆ xValVars Γ) ∧
+      (∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
+        XItem.know M t ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+          XItem.norm t₀] → XItem.know M t ∈ Γ) ∧
+      (∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ),
+        XItem.ded Y t ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+          XItem.norm t₀] → (⟨υ, Y⟩ : Sigma α) ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) →
+        XItem.ded Y t ∈ Γ) ∧
+      ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ),
+        XItem.ded Y t ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+          XItem.norm t₀] → (⟨υ, Y⟩ : Sigma α) ∈ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) →
+        ∀ q ∈ Val.vars t, q ∈ Val.vars t₀ := by
+  have ht₀ : Val.vars t₀ ⊆ xValVars Γ := fun p hp => Set.mem_biUnion hrule hp
+  have hsplit : ∀ it ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn (ι := ι) [] (Term.var X₀) M₀,
+      XItem.norm t₀], it ∈ Γ ∨ it = XItem.ded X₀ t₀ ∨
+      it = XItem.eqn [] (Term.var X₀) M₀ ∨ it = XItem.norm t₀ := by
+    intro it hit
+    rcases List.mem_append.mp hit with hc | hc
+    · exact Or.inl hc
+    · rcases List.mem_cons.mp hc with rfl | hc'
+      · exact Or.inr (Or.inl rfl)
+      · rcases List.mem_cons.mp hc' with rfl | hc''
+        · exact Or.inr (Or.inr (Or.inl rfl))
+        · rw [List.mem_singleton] at hc''
+          exact Or.inr (Or.inr (Or.inr hc''))
+  refine ⟨fun p hp hc => ?_, fun it hit => List.mem_append_left _ hit, fun p hp => ?_,
+    fun υ M t hit => ?_, fun υ Y t hit hV => ?_, fun υ Y t hit hV q hq => ?_⟩
+  · rw [Set.mem_singleton_iff] at hc
+    exact hX₀ (hc ▸ hp)
+  · obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    rcases hsplit it hit with hc | rfl | rfl | rfl
+    · exact Set.mem_biUnion hc hp'
+    · exact ht₀ hp'
+    · exact absurd hp' (by simp [XItem.valVars])
+    · exact ht₀ hp'
+  · rcases hsplit _ hit with hc | hc | hc | hc
+    · exact hc
+    · exact absurd hc (by simp)
+    · exact absurd hc (by simp)
+    · exact absurd hc (by simp)
+  · rcases hsplit _ hit with hc | hc | hc | hc
+    · exact hc
+    · refine absurd ?_ hV
+      have h1 := congrArg XItem.dedVar hc
+      simp only [XItem.dedVar, Option.some.injEq] at h1
+      rw [h1, Set.mem_singleton_iff]
+    · exact absurd hc (by simp)
+    · exact absurd hc (by simp)
+  · rcases hsplit _ hit with hc | hc | hc | hc
+    · rw [Set.mem_singleton_iff] at hV
+      exact absurd (hV ▸ mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ (List.mem_map.mpr ⟨_, hc, rfl⟩)))) hX₀
+    · simp only [XItem.ded.injEq] at hc
+      obtain ⟨hs, hYt⟩ := hc
+      subst hs
+      obtain ⟨-, hte⟩ := hYt
+      obtain rfl : t = t₀ := eq_of_heq hte
+      exact hq
+    · exact absurd hc (by simp)
+    · exact absurd hc (by simp)
+
+end RelateData
 
 section Context2Qadd
 
@@ -2646,6 +2724,65 @@ theorem xQadd_le_context₁ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Inf
     (fun τ X t hit hV => hpreΓ τ X t (hded0 τ X t hit hV)) hpreΔ hnodupΔ
     (hcov_of_readings hstrat hrules hYnew hsub0 hcov6 hok) hsep
     hfresh hsub0 hvalΓ hknow hded0 hZres hRres
+
+/-- **`Relate`'s sixth component**: `qadd` does not rise across a `Relate` step, the pre-resolution
+phase that follows it and the `Discard`s that close it — the other half of `lem:term_princ`'s
+endgame (procedure.tex:7029–7060), and the one that needs **nothing assumed**: the step adds no
+environment rule, so there is no analogue of `Context-1`'s `hadded`. -/
+theorem xQadd_le_relate [Nonempty ι] [Subsingleton ι] [∀ τ' : S.Srt, Infinite (α τ')]
+    (i₀ : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ' : S.Srt) → Term S α τ'}
+    (hC : ∀ τ' : S.Srt, (C τ').varFinset = ∅)
+    {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
+    {Δ Δ' : XSystem S α ι} {ρ₀ : Subst S α α} {V' : Set (Sigma α)}
+    (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) (hstrat : XStrat Γ)
+    (hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ →
+      ∃ y : α υ, t = fun _ => Term.var y)
+    (hwfΓ₁ : XSysWF (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+    (hwfΔ : XSysWF Δ)
+    (hrun : XNoUnifStar (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+      XItem.norm t₀]) ρ₀ Δ)
+    (hok : XNoUnifOk ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α))
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ρ₀ Δ V')
+    (hdis : XDiscardStar Δ Δ')
+    (hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      ∃ y : α υ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (υ : S.Srt) (Y Y' : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hsep : ∀ p ∈ xValVars (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+      XItem.norm t₀]), p ∉ xDed (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+      XItem.norm t₀]))
+    (hZres : ∀ q : Sigma (Hole S α), (⟨q.1, Z q⟩ : Sigma α) ∉
+        xVars (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
+      (⟨q.1, Z q⟩ : Sigma α) ∉ xVars Δ)
+    (hRres : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset,
+      p ∉ xVars (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) ∧
+      p ∉ xVars Δ) :
+    xQadd R Z C Δ' ≤ xQadd R Z C Γ := by
+  obtain ⟨hfresh, hsub0, hvalΓ, hknow, hded0, hcov6⟩ := relate_readings hrule hX₀
+  -- the variables the new constraint covers are the rule's value's, which `𝒞` covers already
+  have hcovΔ : ∀ q ∈ xCovered Δ, ∃ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ),
+      XItem.ded Y t ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] ∧
+      (⟨υ, Y⟩ : Sigma α) ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) ∧ q ∈ Val.vars t := by
+    intro q hq
+    obtain ⟨it, hit, hq'⟩ := Set.mem_iUnion₂.mp (hok.cov hq)
+    cases it <;> simp only [XItem.covered, Set.mem_empty_iff_false] at hq'
+    rename_i υ Y t
+    by_cases hV : (⟨υ, Y⟩ : Sigma α) ∈ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α))
+    · obtain ⟨jt, hjt, hqj⟩ := Set.mem_iUnion₂.mp
+        (valVars_subset_xCovered_of_xStrat hstrat hrule (hcov6 υ Y t hit hV q hq'))
+      cases jt <;> simp only [XItem.covered, Set.mem_empty_iff_false] at hqj
+      rename_i υ' Y' t'
+      refine ⟨υ', Y', t', hsub0 _ hjt, fun hc => ?_, hqj⟩
+      rw [Set.mem_singleton_iff] at hc
+      refine absurd ?_ hX₀
+      rw [← hc]
+      exact mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xDed_subset_xBound _ (List.mem_map.mpr ⟨_, hjt, rfl⟩)))
+    · exact ⟨υ, Y, t, hit, hV, hq'⟩
+  exact xQadd_le_of_run i₀ hR hsubt hC hwfΓ₁ hwfΔ hrun hok hdis
+    (fun υ Y t hit hV => hpreΓ υ Y t (hded0 υ Y t hit hV)) hpreΔ hnodupΔ hcovΔ hsep
+    hfresh hsub0 hvalΓ (fun υ M t hit _ => hknow υ M t hit) hded0 hZres hRres
 
 end Context2Qadd
 
