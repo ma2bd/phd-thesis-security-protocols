@@ -5449,6 +5449,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    definition with `ρ = σ = id`, its slack clause being the structure's `items` field carried
    through the phase (`mem_of_discardStar_of_ne_know`).
 
+   **The splice is now made** (`xSubsumes_of_noUnifOk`): given the step's own equation
+   `xKeptList K Γ = xDropSlack Σ`, the run's side produces `XSubsumes Σ Σ₂'` outright — the list
+   equality through `xDropSlack_eq_of_noUnifOk`, the identity renaming through
+   `fix_of_noUnifOk_of_mem_xVars`, and the slack clause through `mem_of_slack_of_noUnifOk`, which
+   is the structure's `items` field read at an item the record fixes, so the item reappears **as
+   itself** rather than as an image. `xSubsumes_of_dropSlack` is the general builder: with a record
+   that fixes the system's variables, `≥` is the equality of the two non-slack lists plus the slack
+   items' survival.
+
+   What the per-rule endgame still has to supply, when `lem:term_princ` is assembled, is exactly
+   that one equation per rule — immediate from `xKeptList_context₂` / `xKeptList_relate` /
+   `xKeptList_context₁` plus `xKeptList_eq_xDropSlack` — and, for `Context-1`, the one-step
+   `Discard` surgery that takes the added rule out of `xDropSlack`.
+
 114. **In the first branch the renaming is the identity on `var(Σ)`**, which is more than the thesis
    asks and simpler to use. The thesis' endgame produces a renaming `ρ` with `Σ₂' = Σρ` and asks of
    it only that `ρ|var(Σ)−{Y₁,…,Y_p}` be a *well-formed invertible renaming*

@@ -2711,6 +2711,25 @@ theorem compSo_congr {ρ ρ' : Subst S α α} {τ : S.Srt} {y z : α τ} {x w : 
     compSo ρ ρ' τ y = compSo ρ ρ' τ z := by
   rw [compSo, compSo, hy, hz, hxw]
 
+section SlackRun
+
+variable [DecidableEq (Sigma α)]
+
+/-- **And the slack items of that system reappear in what the run reaches** — the other clause `≥`
+asks for. A slack item is no constraint, so the structure's `items` field carries it through the
+run; and the record fixes it, so it reappears **as itself** rather than as an image. -/
+theorem mem_of_slack_of_noUnifOk {V V' : Set (Sigma α)} {Γ₀ Γ Δ : XSystem S α ι}
+    {ρ : Subst S α α} (h : XNoUnifOk V Γ ρ Δ V') (hsub0 : ∀ it ∈ Γ₀, it ∈ Γ)
+    (hfix : ∀ p ∈ xVars Γ₀, ρ p.1 p.2 = Term.var p.2)
+    {it : XItem S α ι} (hit : it ∈ Γ₀) (hs : XItem.isSlack it = true) : it ∈ Δ := by
+  have hd : XItem.dedVar it = none := by
+    cases it <;> simp_all [XItem.isSlack, XItem.dedVar]
+  have h1 := h.items it (hsub0 it hit) hd
+  rwa [XItem.substSo_eq_self_of_fix fun p hp =>
+    hfix p (mem_xVars_of_mem_recipeVars hit hp)] at h1
+
+end SlackRun
+
 section FrameRun
 
 variable [Kinds S] [DecidableEq (Sigma α)]
@@ -2876,6 +2895,41 @@ theorem fix_of_noUnifOk_of_mem_xVars {V V' : Set (Sigma α)} {Γ₀ Γ Δ : XSys
       hafter (nodup_xDedList hwf) hlev
     exact (hfix p (hKall p (mem_xDedList.mpr hc) (hfresh p hp))).2
   · exact fix_of_not_mem_xDed hrun hpΓ hc
+
+/-- **`Σ ≥ Σ₂'`, assembled from the run's side** (procedure.tex:7283–7338): in the branch where
+every arity is kept, the system a unification-free phase reaches is subsumed by the system the step
+that opened the phase started from.
+
+`hkept` is what that step contributes — `xKeptList_context₂` and `xKeptList_relate` give it for the
+two rules that add no rule of `Φ`, and `Context-1` gives it at the one-step target of the `Discard`
+that takes its own rule away again (finding 108's clause (3), spent exactly once). Everything else
+is the run's: the list equality (`xDropSlack_eq_of_noUnifOk`), the record's being the identity on
+`Σ` (`fix_of_noUnifOk_of_mem_xVars`), and the slack items' survival
+(`mem_of_slack_of_noUnifOk`). -/
+theorem xSubsumes_of_noUnifOk [Nonempty ι] [Finite ι] {V V' : Set (Sigma α)}
+    {Γ₀ Γ Δ : XSystem S α ι} {ρ : Subst S α α} {K : List (Sigma α)}
+    (hwf : XSysWF Γ) (hwfΔ : XSysWF Δ) (hrun : XNoUnifStar Γ ρ Δ) (h : XNoUnifOk V Γ ρ Δ V')
+    (hK : K.Sublist (xDedList Γ)) (hKV : ∀ p ∈ K, p ∉ V)
+    (hKall : ∀ p ∈ xDedList Γ, p ∉ V → p ∈ K) (hafter : XDedAfter K Γ)
+    (hpre : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → ∃ x : α τ, t = fun _ => Term.var x)
+    (hpreΔ : ∀ (τ : S.Srt) (Y : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      ∃ y : α τ, t = fun _ => Term.var y)
+    (hnodupΔ : ∀ (τ : S.Srt) (Y Y' : α τ) (t : Val S α ι τ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hcov : ∀ q ∈ xCovered Δ, ∃ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ ∧
+      (⟨τ, X⟩ : Sigma α) ∉ V ∧ q ∈ Val.vars t)
+    (hlev : ∀ p ∈ K, ∀ x : α p.1, ρ p.1 p.2 = Term.var x →
+      dedLevel Δ (⟨p.1, x⟩ : Sigma α) = dedLevel Γ p)
+    (hkept : xKeptList K Γ = xDropSlack Γ₀)
+    (hfresh : ∀ p ∈ xVars Γ₀, p ∉ V) (hsub0 : ∀ it ∈ Γ₀, it ∈ Γ) :
+    XSubsumes Γ₀ Δ := by
+  have hfix : ∀ p ∈ xVars Γ₀, ρ p.1 p.2 = Term.var p.2 := fun p hp =>
+    fix_of_noUnifOk_of_mem_xVars hwf hrun h hK hKV hKall hafter hlev hfresh hsub0 hp
+  refine xSubsumes_of_dropSlack ?_ hfix fun it hit hs =>
+    mem_of_slack_of_noUnifOk h hsub0 hfix hit hs
+  rw [xDropSlack_eq_of_noUnifOk hwf hwfΔ hrun h hK hKV hKall hafter hpre hpreΔ hnodupΔ hcov hlev,
+    hkept]
 
 end FrameRun
 

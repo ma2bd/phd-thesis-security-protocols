@@ -514,6 +514,9 @@ def xDropSlack (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !
 
 @[simp] theorem xDropSlack_nil : xDropSlack ([] : XSystem S α ι) = [] := rfl
 
+theorem xDropSlack_subset {Γ : XSystem S α ι} : xDropSlack Γ ⊆ Γ :=
+  fun _ h => List.mem_of_mem_filter h
+
 theorem xDropSlack_cons_slack {it : XItem S α ι} (h : XItem.isSlack it = true)
     (Γ : XSystem S α ι) : xDropSlack (it :: Γ) = xDropSlack Γ := by
   rw [xDropSlack, List.filter_cons, xDropSlack]
@@ -3215,6 +3218,21 @@ stopping condition has no two equal systems either. -/
 theorem XSubsumes.refl (Γ : XSystem S α ι) : XSubsumes Γ Γ :=
   ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, by rw [xRen_id],
     fun it hit _ => by rwa [xRen_id] at hit⟩
+
+/-- **And it is built, in the endgame, with no renaming at all** (finding 114): where the record
+of the phase that follows the step fixes every variable the step's own system has, the comparison
+`Σ ≥ Σ₂'` is the plain equality of the two non-slack lists, plus the slack items of `Σ` reappearing
+in `Σ₂'`. The thesis' invertible renaming is then the identity, whose `RenInv` is `rfl`. -/
+theorem xSubsumes_of_dropSlack [DecidableEq (Sigma α)] {Γ₀ Δ : XSystem S α ι}
+    {ρ : Subst S α α} (heq : xDropSlack Δ = xSubstSo ρ (xDropSlack Γ₀))
+    (hfix : ∀ p ∈ xVars Γ₀, ρ p.1 p.2 = Term.var p.2)
+    (hslack : ∀ it ∈ Γ₀, XItem.isSlack it = true → it ∈ Δ) : XSubsumes Γ₀ Δ := by
+  refine ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, ?_, ?_⟩
+  · rw [xRen_id, heq, xSubstSo_eq_self_of_fix (Γ := xDropSlack Γ₀) fun p hp =>
+      hfix p (xVars_mono xDropSlack_subset hp)]
+  · intro it hit hs
+    rw [xRen_id] at hit
+    exact hslack it hit hs
 
 /-- **A renaming does not turn a normality condition into anything else**, so it commutes with
 dropping them. -/
