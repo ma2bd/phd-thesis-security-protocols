@@ -2492,8 +2492,15 @@ theorem context₁_readings_free [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ
 /-- **And the same at `Context-1`'s block**, which differs in one item: the rule the step adds. Its
 value is the rule's right-hand side, whose variables the step's own premise puts inside the `lᵢ` —
 so it is a system term too — and the one reading that does not come for free is that the rule
-itself is not an old rule, which is what the `Discard` phase has to supply (finding 104(3)'s
-option (b)). -/
+itself is not an old rule, which is what the `Discard` phase has to supply.
+
+`hadded` is **clause (3) of §4.3.5's definition of standard derivations, localised** (finding 108):
+`Discard` goes to the most recently added rules first, so the phase that closes this one removes
+the rule the step added before any other — and the thesis spends that clause at exactly this point
+("par définition des dérivations standard, deux cas sont donc possibles", procedure.tex:7212–7217).
+It is a side condition on derivations, discharged where they are built, not something the endgame
+proves; and the sentence the thesis offers in its place — that the added rule "stays discardable
+while it is present" — is false, which is why the clause is needed and not merely convenient. -/
 theorem context₁_readings [Nonempty ι] {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α} {r : Term S α τ₀}
@@ -2853,7 +2860,8 @@ theorem xQadd_le_context₂ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Inf
 pre-resolution phase that follows it and the `Discard`s that close it. Everything is `Context-2`'s
 (`xQadd_le_context₂`) but the rule the step adds, and what is asked of it is the one thing the
 thesis spends two pages on: that it is gone from the system the endgame compares with `Σρ`
-(`hadded`). Finding 104(3) records what that costs. -/
+(`hadded`). Findings 104(3) and 108 record what that costs — it is the thesis' clause (3) on
+standard derivations, read at the one rule the endgame reads it at. -/
 theorem xQadd_le_context₁ [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)]
     (i₀ : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ}

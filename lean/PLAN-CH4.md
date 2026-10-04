@@ -4893,6 +4893,61 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    (`context₁_readings_free`) are what the seventh component reads, and the two that do are what the
    sixth still waits on.
 
+108. **Finding 104(3)'s option (b) is the thesis' own clause (3), which this encoding dropped — and
+   the sentence the thesis uses *instead* of it is false.** §4.3.5 defines a derivation to be
+   **standard** by three points (procedure.tex:1738–1757), and the third is
+
+   > (3) lors de la dérivation, la règle `Discard` est appliquée en priorité aux règles
+   > d'environnement `M ▷ t` les plus récemment ajoutées au système.
+
+   with the remark that "le dernier point (3) s'avère techniquement nécessaire à la terminaison des
+   règles en général", that it would be stated by giving `Φ` a strict total order `<_Φ` recording
+   the order of creation, and that "par souci de simplicité, nous traitons cet ordre de manière
+   implicite dans la suite de la preuve" (procedure.tex:1766–1772). A commented-out block right
+   below even spells the `Discard` side condition out: the rule may be removed only if every other
+   rule that is discardable at that point is **older**.
+
+   **So option (b) was never a repair**: it is the thesis' clause (3), and `lem:term_princ` is the
+   one place that spends it. The endgame's "par définition des dérivations standard, deux cas sont
+   donc possibles: `(M'σ₂ ▷ rσ₂) ∈ Φσ₂`, ou bien la règle est éliminée par `Discard` à la prochaine
+   transition" (procedure.tex:7212–7217) is exactly an appeal to (3): the added rule is the newest,
+   so if anything is discardable it is the one `Discard` must take.
+
+   **The encoding has points (1) and (2) and not (3).** `XStdStar`'s `phase` carries (1) as the
+   phase shape, and (2) is the stopping condition the termination theorem assumes of the system it
+   reaches; nothing carries (3). This plan's own early note expected the creation order to "come
+   free from the list" — it does not, and the reason is this encoding's positional arities:
+   `Context-1` inserts its block **after the `k`-th `pub`** (the thesis' free `k ∈ {0,…,k₀}`), so a
+   rule created earlier can sit later in the list. The list order is the *arity* order, not the
+   creation order.
+
+   **What the endgame needs is only the local form, which needs no order at all.** Clause (3) is
+   used at one rule and one moment: the rule the preceding main step added, in the `Discard` phase
+   that closes that phase. So the encoding can carry "when that phase removes the added rule, it
+   removes it first" — and that, read at the system the phase reaches, is exactly
+   `context₁_readings`' and `xQadd_le_context₁`' `hadded`. **That hypothesis is therefore not an
+   open gap but clause (3) localised**, to be discharged where derivations are built
+   (`Progress.lean`) rather than proved in the endgame — the same status as §4.1's conventions on
+   freshness and on the unifiers.
+
+   **And the sentence the thesis offers in place of (3) does not hold.** To get its `Σ₂'` it argues
+   that the added rule "est éliminable par `Discard` à partir de `Σ₂`, et elle le reste tant qu'elle
+   est présente", the replay of `lem:inv_deduc_local` being the reason (procedure.tex:7221–7230).
+   Discardability is **not** preserved forwards. Take two rules `M ▷ t` and `M₂ ▷ t` with the *same
+   value* and `maxpar(M) = maxpar(M₂)`: each is a witness for the other (`M₂ ⪯ M` derives `t`
+   without `M ▷ t`, and symmetrically), so both are discardable. Discard `M₂ ▷ t` first — its
+   witness being `M` — and `M ▷ t` has no witness left: the only other derivation of `t` went
+   through `M₂ ▷ t`. The replay lemma does not save it, because what it replays a use of `M₂ ▷ t`
+   by is `M₂`'s own witness, which is the rule being tracked. This is finding 104(3)'s mutual case
+   again, and it bites the thesis' argument for the **existence** of `Σ₂'`, not only the equality
+   `Φ₂' = Φρ`.
+
+   What *is* true is the other direction, and it is what makes clause (3) satisfiable: a `Discard`
+   step only removes facts and a removal's loss replays by a smaller recipe, so a rule discardable
+   at any point of the phase was discardable at its **start**. A loop that prefers the newest rule
+   therefore never has to look ahead — which is the whole content of the plan's earlier remark, now
+   with the direction stated the right way round.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
