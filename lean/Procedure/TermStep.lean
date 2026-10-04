@@ -577,6 +577,62 @@ theorem vars_subset_xNresSet_of_mem_flatMap {Γ : XSystem S α ι} {q : XVal S �
     (hq : q ∈ Γ.flatMap XItem.measVals) : Val.vars q.2 ⊆ xNresSet Γ :=
   fun _ hp => Set.mem_biUnion hq hp
 
+/-- **A value whose variables the component already counts keeps them under the unifier**, the
+unifier creating no variables outside what it is read over. -/
+theorem vars_isubst_subset_xNresSet {μ : Subst S α α} {Γ : XSystem S α ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2)
+    {τ : S.Srt} {v : Val S α ι τ} (hv : Val.vars v ⊆ xNresSet Γ) :
+    Val.vars (Val.isubst (diag μ) v) ⊆ xNresSet Γ := by
+  intro p' hp'
+  rw [Val.vars_isubst_diag] at hp'
+  obtain ⟨x, hx, hp'x⟩ := Set.mem_iUnion₂.mp hp'
+  by_cases hfix : μ x.1 x.2 = Term.var x.2
+  · rw [hfix, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff] at hp'x
+    subst hp'x
+    exact hv hx
+  · exact (himg x hfix p' (Finset.mem_coe.mp hp'x)).1
+
+/-- **The fifth component at a block step**: the block's own values contribute nothing new. -/
+theorem xNresSet_block_subset {μ : Subst S α α} {xs : List (Sigma α)}
+    {Γ₁ Γ₂ B : XSystem S α ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hblock : ∀ v ∈ B.flatMap XItem.measVals,
+      Val.vars (Val.isubst (diag μ) v.2) ⊆ xNresSet (Γ₁ ++ Γ₂)) :
+    xNresSet (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ)
+      ⊆ xNresSet (Γ₁ ++ Γ₂) := by
+  intro p' hp'
+  obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp'
+  rw [List.flatMap_append] at hw
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rw [XItem.measVals_substFo] at hwit
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hwit
+    rcases List.mem_append.mp hjt with hc | hc
+    · rcases List.mem_append.mp hc with hc' | hc'
+      · refine vars_isubst_subset_xNresSet himg ?_ hpw
+        exact vars_subset_xNresSet_of_mem_flatMap
+          (List.mem_flatMap.mpr ⟨jt, List.mem_append_left _ hc', hv⟩)
+      · exact hblock v (List.mem_flatMap.mpr ⟨jt, hc', hv⟩) hpw
+    · refine vars_isubst_subset_xNresSet himg ?_ hpw
+      exact vars_subset_xNresSet_of_mem_flatMap
+        (List.mem_flatMap.mpr ⟨jt, List.mem_append_right _ hc, hv⟩)
+  · obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
+    rw [measVals_xRecordsFo xs μ it hit] at hwit
+    exact absurd hwit (by simp)
+
+/-- **So the fifth component does not rise at such a step.** -/
+theorem xNres_le_of_block [Finite ι] {μ : Subst S α α} {xs : List (Sigma α)}
+    {Γ₁ Γ₂ B : XSystem S α ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hblock : ∀ v ∈ B.flatMap XItem.measVals,
+      Val.vars (Val.isubst (diag μ) v.2) ⊆ xNresSet (Γ₁ ++ Γ₂)) :
+    xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) ≤ xNres (Γ₁ ++ Γ₂) :=
+  xNres_le_of_subset (xNresSet_block_subset himg hblock)
+
 /-- **The same, read item by item.** -/
 theorem xNresSet_mono_of_items {L Γ : XSystem S α ι}
     (h : ∀ it ∈ L, it ∈ Γ ∨ XItem.measVals it = ([] : List (XVal S α ι))) :
@@ -1580,6 +1636,124 @@ theorem block₁_cut (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
     d.block₁ (ι := ι) Ys rcp rcp' r
       = (d.constraints Ys ++ d.norms) ++ XItem.know (d.ctx.subst rcp') (fun _ => r) ::
           [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] := rfl
+
+/-! ### The fifth component at the two `Context` rules
+
+`Nres(Σ)` counts the first-order variables of `Φ` and `𝒞`, and the block adds the holes' terms
+`yⱼμ` and — for `Context-1` — the rule's right-hand side `rμ`. Both land inside `lᵢμ = tᵢμ`, and
+the `tᵢ` are values of rules the system already has, so neither contributes a new variable
+(procedure.tex:7216).
+
+What the bound asks for is `himg`, `lem:nres_idempot`'s hypothesis read here: the unifier's images
+mention only variables the component already counts, and the unifier fixes those. That is **not**
+free from the rule's own premises — `hμvars` puts the images inside `var(tᵢ) ∪ var(lᵢ)` and the
+`var(lᵢ)` are fresh for the system — which is exactly why the thesis derives the bound in the
+branch where `tᵢ` is an instance of `lᵢ` and the convention gives `supp(μ) ⊆ var(l₁,…,lₙ)`
+(procedure.tex:7206–7212). So it stays a hypothesis here.
+-/
+
+/-- **The values of the rules a `Context` step reuses contribute nothing new**: they are values of
+rules the system already has, and the unifier creates no variable outside what the component is
+read over. -/
+theorem vars_tv_subset_xNresSet {μ : Subst S α α} (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
+    Val.vars (Val.isubst (diag μ) (tv q.1 q.2)) ⊆ xNresSet (Γ₁ ++ Γ₂) := by
+  refine vars_isubst_subset_xNresSet himg ?_
+  intro p hp
+  refine vars_subset_xNresSet_of_mem_flatMap (q := ⟨q.1, tv q.1 q.2⟩)
+    (List.mem_flatMap.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq, ?_⟩) hp
+  rw [XItem.measVals]
+  exact List.mem_singleton_self _
+
+/-- **And neither do the holes' own terms**, each being a variable of one of the `lᵢ`, which the
+unifier identifies with the value of the rule the step reuses there. -/
+theorem vars_ys_subset_xNresSet {μ : Subst S α α} (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    {p : Sigma (Hole S α)} (hp : p ∈ d.ys) :
+    Val.vars (Val.isubst (diag μ) (fun _ : ι => p.2)) ⊆ xNresSet (Γ₁ ++ Γ₂) := by
+  obtain ⟨p', hp', y, hy, hymem⟩ := d.ysVar p hp
+  intro z hz
+  have hzmem : z ∈ Val.vars (Val.isubst (diag μ) (fun _ : ι => p'.2)) := by
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hz
+    refine Set.mem_iUnion.mpr ⟨j, ?_⟩
+    rw [isubst_diag_apply] at hj ⊢
+    have hq2 : ((fun _ : ι => p.2) j).subst μ = μ p.1 y := by rw [hy, Term.subst_var]
+    rw [hq2] at hj
+    refine Term.varFinset_subset_of_mem_subterms
+      (mem_subterms_subst_of_mem_varFinset μ hymem) ?_
+    exact hj
+  rw [← hunif p' hp'] at hzmem
+  exact vars_tv_subset_xNresSet d himg hrules hp' hzmem
+
+/-- **And neither does `Context-1`'s right-hand side**, being a subterm of one of the `lᵢ` — or
+closed, when it has no variable at all. -/
+theorem vars_r_subset_xNresSet {μ : Subst S α α} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {r : Term S α τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r)) :
+    Val.vars (Val.isubst (diag μ) (fun _ : ι => r)) ⊆ xNresSet (Γ₁ ++ Γ₂) := by
+  rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+  · intro z hz
+    have hzmem : z ∈ Val.vars (Val.isubst (diag μ) (fun _ : ι => q.2)) := by
+      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hz
+      refine Set.mem_iUnion.mpr ⟨j, ?_⟩
+      rw [isubst_diag_apply] at hj ⊢
+      exact Term.varFinset_subset_of_mem_subterms (mem_subterms_subst_of_mem μ hsub) hj
+    rw [← hunif q hq] at hzmem
+    exact vars_tv_subset_xNresSet d himg hrules hq hzmem
+  · intro z hz
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hz
+    simp [isubst_diag_apply, Term.subst_eq_self_of_closed hcl, hcl] at hj
+
+/-- **`Context-2` does not raise the fifth component.** -/
+theorem xNres_le_context₂ [Finite ι] (d : Decomp l) {μ : Subst S α α}
+    {xs : List (Sigma α)} {Γ₁ Γ₂ : XSystem S α ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2)) :
+    xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      ≤ xNres (Γ₁ ++ Γ₂) := by
+  refine xNres_le_of_block himg fun v hv => ?_
+  obtain ⟨p, hp, rfl⟩ := mem_flatMap_measVals_block₂ d Ys rcp ctx' v hv
+  exact vars_ys_subset_xNresSet d himg hrules hunif hp
+
+/-- **And neither does `Context-1`**, its one extra value being the rule's right-hand side. -/
+theorem xNres_le_context₁ [Finite ι] (d : Decomp l) {μ : Subst S α α}
+    {xs : List (Sigma α)} {Γ₁ Γ₂ : XSystem S α ι} {r : Term S α τ₀}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r)) :
+    xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      ≤ xNres (Γ₁ ++ Γ₂) := by
+  refine xNres_le_of_block himg fun v hv => ?_
+  rcases mem_flatMap_measVals_block₁ d Ys rcp rcp' r v hv with ⟨p, hp, rfl⟩ | rfl
+  · exact vars_ys_subset_xNresSet d himg hrules hunif hp
+  · exact vars_r_subset_xNresSet d himg hrules hunif hr
 
 end Context
 
@@ -3220,6 +3394,43 @@ theorem valImg_xNormVals_block {Γ₁ Γ₂ B : XSystem S α ι} :
 
 end Block
 
+section BlockRules
+
+variable [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α} {μ : Subst S α α}
+  {xs : List (Sigma α)}
+
+/-- **Hypothesis (4) of `lem:subst_phiN` at a rule-free block step**: every rule of what the step
+leaves is an old rule substituted. Both the third and the fourth component read it, so it is
+stated once. -/
+theorem exists_xRule_of_block (i : ι) {Γ₁ Γ₂ B : XSystem S α ι}
+    (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)
+    (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i)
+    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (hr : XRule (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) M t)
+    (hnb : XNormBased R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) t) :
+    ∃ t₀ : Val S α ι τ, XRule (Γ₁ ++ Γ₂) M t₀ ∧ XNormBased R (Γ₁ ++ Γ₂) t₀ ∧
+      t = Val.isubst (diag μ) t₀ := by
+  obtain ⟨t₀, hr₀, rfl⟩ := mem_know_of_mem_block hB hr
+  refine ⟨t₀, hr₀, xNormBased_of_substFo_of_xNarr_eq i hsub heq ?_ hnb, rfl⟩
+  exact mem_xSt_of_mem_measVals hr₀ (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+
+/-- **And so the fourth component does not rise at such a step**, the pairs being read through the
+same inclusion (`xNmatch_le_of_rules`). -/
+theorem xNmatch_le_of_block (i : ι) (hR : R.Finite) {Γ₁ Γ₂ B : XSystem S α ι}
+    (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)
+    (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i) :
+    xNmatch R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ≤ xNmatch R (Γ₁ ++ Γ₂) i := by
+  have : Finite ι := Finite.of_subsingleton
+  refine xNmatch_le_of_rules (μ := μ) hR fun τ M t hr hnb => ?_
+  obtain ⟨t₀, hr₀, hnb₀, rfl⟩ := exists_xRule_of_block i hB hsub heq hr hnb
+  exact ⟨M, t₀, hr₀, hnb₀, isubst_diag_apply μ t₀ i⟩
+
+end BlockRules
+
 section BlockLevel
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
@@ -3253,10 +3464,40 @@ theorem xLevelSum_le_of_block (i : ι) (hR : R.Finite) {Γ₁ Γ₂ B : XSystem 
     · rw [Term.subst_id]
       exact hmem _ hm
     · exact XDed.fact (Or.inl ⟨X, by rw [Term.subst_id], hmem _ hm⟩)
-  · obtain ⟨u₀, hr₀, rfl⟩ := mem_know_of_mem_block hB hr
-    refine ⟨N, u₀, hr₀, xNormBased_of_substFo_of_xNarr_eq i hsub heq ?_ hnb,
-      (Term.subst_id N).symm, rfl⟩
-    exact mem_xSt_of_mem_measVals hr₀ (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+  · obtain ⟨u₀, hr₀, hnb₀, rfl⟩ := exists_xRule_of_block i hB hsub heq hr hnb
+    exact ⟨N, u₀, hr₀, hnb₀, (Term.subst_id N).symm, rfl⟩
+
+/-- **The fourth component at a `Context` block with no environment rule in it.** For `Context-2`
+that is the block itself; for `Context-1` it is the block cut at the rule it adds, and there the
+bound genuinely needs the rule gone — unlike the third component, which the rule leaves alone.
+That asymmetry is why the thesis' `Context-1` case reads `nmatch` only after the `Discard`
+(finding 98). -/
+theorem xNmatch_le_of_blockFree (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (Zs : List (Sigma α)) {υ : S.Srt} (A B : Term S α υ)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+          [XItem.eqn Zs A B]) ++ Γ₂) ++ xRecordsFo xs μ) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+        [XItem.eqn Zs A B]) ++ Γ₂) ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i) :
+    xNmatch R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+        [XItem.eqn Zs A B]) ++ Γ₂) ++ xRecordsFo xs μ) i ≤ xNmatch R (Γ₁ ++ Γ₂) i :=
+  xNmatch_le_of_block i hR (fun _ N u => not_know_mem_blockFree d N u)
+    (xNarrSet_subset_of_blockFree d Ys _ _ _ hsupp) heq
+
+/-- `Context-2`'s block is that shape. -/
+theorem xNmatch_le_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      = xNarr R (Γ₁ ++ Γ₂) i) :
+    xNmatch R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      ≤ xNmatch R (Γ₁ ++ Γ₂) i :=
+  xNmatch_le_of_blockFree i hR d Ys _ _ _ hsupp heq
 
 /-- **`Context-2` does not raise the third component** once the first has not moved: its block
 holds no environment rule, so every rule of what it leaves is an old rule substituted — which is

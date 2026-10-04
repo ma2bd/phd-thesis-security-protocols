@@ -855,8 +855,22 @@ can be stated in the thesis' own terms:
   branch has `Mᵢ ▷ tᵢμ` in `(Φμ)^{𝒩₁}` — its value is one of the step's own normality
   conditions, by the unifier — and `Mᵢ ⪯ M'` because `Mᵢ` is what the context puts at a hole,
   hence a subterm of `M'`; and the second is finding 99's. Five pairs of block lemmas became one
-  apiece along the way, the rule-free part being the shape the two blocks share. What is left at
-  the two rules is the **fourth to seventh** components.
+  apiece along the way, the rule-free part being the shape the two blocks share.
+
+  **Components four and five follow.** Hypothesis (4) of `lem:subst_phiN` at a rule-free block
+  step is now stated once (`exists_xRule_of_block`), and the third and fourth components both read
+  it, so `nmatch` does not rise either (`xNmatch_le_of_block`, `_of_blockFree`,
+  `xNmatch_le_context₂`). There the asymmetry with `ℓ` shows: the rule `Context-1` adds leaves `ℓ`
+  alone but *does* add a pair to `Nmatch`, which is why the thesis reads `nmatch` only after the
+  `Discard` — finding 98 says what that step needs. The fifth is bounded at **both** rules
+  (`xNres_le_context₁`/`₂`), the holes' terms and the right-hand side all landing inside
+  `lᵢμ = tᵢμ`; `lem:nres_idempot`'s `himg` stays a hypothesis there, because the rule's premises
+  put the unifier's images inside `var(tᵢ) ∪ var(lᵢ)` and the `var(lᵢ)` are fresh — which is why
+  the thesis derives the bound only in the branch where the convention gives
+  `supp(μ) ⊆ var(l₁,…,lₙ)`.
+
+  What is left at the two rules is the **sixth and seventh** components, and they are the `Relate`
+  endgame's pieces too: `qadd` and `sar` under the renaming `lem:preres_nounif` produces.
 
   What is left of `lem:term_princ` is the rest of the `Context` cases and the **`Relate` case**,
   which is the endgame: it needs `lem:preres_nounif`, the transport of `Qadd` along the renaming it
