@@ -1245,6 +1245,44 @@ theorem exists_reflTransGen_of_bisim {β : Type*} {r e : β → β → Prop}
     obtain ⟨c', hc', hcc'⟩ := hbi b b' c hbb' hbc
     exact ⟨c', hb'.tail hc', hcc'⟩
 
+/-- **The same, counted by an invariant measure.** This is the form the cover is *provable* in. The
+previous statement recurses on the relation, so the cover it asks for has to sit inside the
+successors — every representative has to be a system the rules actually reach, fresh variables and
+all. Here the recursion runs on a measure the equivalence does not see and the relation drops, so
+the cover may be *any* finite set of representatives: a canonical choice of fresh names is enough,
+and it does not have to be reachable on the nose.
+
+What it costs is that the measure be invariant under the equivalence, which for `𝔪_t` and a
+renaming is a theorem about its seven components rather than an assumption. -/
+theorem exists_finite_cover_of_measure {β : Type*} {γ : Type*} [Preorder γ]
+    (hwf : WellFounded (fun a b : γ => a < b)) {r e : β → β → Prop} (m : β → γ)
+    (hm : ∀ x y : β, e x y → m x = m y) (hdec : ∀ x y : β, r x y → m y < m x)
+    (hrefl : ∀ x : β, e x x) (htrans : ∀ x y z : β, e x y → e y z → e x z)
+    (hbi : ∀ x x' y : β, e x x' → r x y → ∃ y', r x' y' ∧ e y y')
+    (hfin : ∀ x : β, ∃ T : Set β, T.Finite ∧ ∀ y, r x y → ∃ y₀ ∈ T, e y y₀)
+    (x : β) :
+    ∃ T : Set β, T.Finite ∧ ∀ y, Relation.ReflTransGen r x y → ∃ y₀ ∈ T, e y y₀ := by
+  induction x using (InvImage.wf m hwf).induction with
+  | _ x ih =>
+    obtain ⟨T, hTfin, hTcov⟩ := hfin x
+    have hT'fin : {z ∈ T | ∃ y, r x y ∧ e y z}.Finite := hTfin.subset fun _ hz => hz.1
+    have hT'lt : ∀ z ∈ {z ∈ T | ∃ y, r x y ∧ e y z}, m z < m x := by
+      rintro z ⟨-, y, hy, hey⟩
+      rw [← hm y z hey]
+      exact hdec x y hy
+    choose! U hUfin hUcov using
+      fun z (hz : z ∈ {z ∈ T | ∃ y, r x y ∧ e y z}) => ih z (hT'lt z hz)
+    refine ⟨insert x (⋃ z ∈ {z ∈ T | ∃ y, r x y ∧ e y z}, U z),
+      (hT'fin.biUnion hUfin).insert x, fun y hy => ?_⟩
+    rcases hy.cases_head with rfl | ⟨z, hz, hzy⟩
+    · exact ⟨x, Set.mem_insert .., hrefl x⟩
+    · obtain ⟨z₀, hz₀, hez⟩ := hTcov z hz
+      have hz₀' : z₀ ∈ {w ∈ T | ∃ y, r x y ∧ e y w} := ⟨hz₀, z, hz, hez⟩
+      obtain ⟨y', hy', hey'⟩ := exists_reflTransGen_of_bisim hbi hez hzy
+      obtain ⟨y₀, hy₀, hey₀⟩ := hUcov z₀ hz₀' y' hy'
+      exact ⟨y₀, Set.mem_insert_of_mem _ (Set.mem_biUnion hz₀' hy₀),
+        htrans y y' y₀ hey' hey₀⟩
+
 /-- **A well-founded relation that branches finitely *up to an equivalence* reaches finitely many
 classes.** This is the thesis' König step read where the thesis reads it, and it needs no König
 either: the recursion is the well-founded one. -/

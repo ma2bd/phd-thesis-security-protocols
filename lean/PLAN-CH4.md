@@ -6091,6 +6091,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      other" to "the systems are" is the bridge to build, the unifier's renaming being
      *first-order* where `XRenEq` renames whole items.
 
+     The **form** to prove it in is settled, though, and it is not the first one. The induction as
+     first written recurses on the *relation*, so the cover it asks for has to sit inside the
+     successors: every representative has to be a system the rules actually reach, fresh variables
+     and all, which is a bad bargain — the whole point of counting modulo renaming is not to have
+     to name the fresh variables. `exists_finite_cover_of_measure` recurses on a **measure the
+     equivalence does not see and the relation drops** instead, and then the cover may be any
+     finite set of representatives: a canonical choice of fresh names, reachable or not. What it
+     costs is that `𝔪_t` be invariant under a renaming — a theorem about its seven components,
+     of which the first and the fifth are already there (`xNarrSet_xRen`, and `xNresSet` is a union
+     over the values' variables), the second is a `countP` over a kind the renaming preserves, and
+     the remaining four (`ℓ`, `nmatch`, `qadd`, `sar`) read `xSecrSet`, `XVisibleAt`, the matches
+     against `ℛ` and `Qadd`'s three clauses, each of which the renaming carries for the same reason
+     the conditions did: the rules' and the witnesses' names are reserved, and `C` is closed.
+
 122. **The one sentence finding 118's convention hangs on does not follow from the component the
    thesis reads it off — but it does follow from that one together with the first, and the branch
    has both. Closed.** The thesis' `Context` case
