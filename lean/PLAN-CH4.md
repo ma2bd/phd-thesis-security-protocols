@@ -5673,6 +5673,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    procedure.tex:7013–7017). The five components need no such thing, so the cascade reaches the
    branch first and the branch supplies the run.
 
+   **And the `Relate` case now reads at derivation level**: it takes the phase as a standard
+   derivation gives it — `XPreStar` to saturation, then `XDiscardStar` — together with
+   pre-resolvedness of the two ends, and derives the unification-free run, its invariant and its
+   renaming *inside* the branch (`exists_noUnif_data`), from the fifth component's equality and the
+   monotonicity of `nres` across the step, the phase and the tail (`xTermPre_of_discardStar`,
+   `xNres_le_of_preStar`). So the case no longer asks for anything the derivation does not already
+   carry, and `XPrioStar` is assembled from the two halves (`XDiscardStar.toPrioStar`,
+   `XPrioStar.trans`) rather than assumed. The two `Context` cases are to be moved to the same
+   interface, which is the same edit twice.
+
    And then the lemma's own statement, which carries priority-saturation of `Σ'` explicitly, as the
    thesis does (finding 98(b)), and the stopping condition as the hypothesis that turns each case's
    `XSubsumes` alternative into `False`.

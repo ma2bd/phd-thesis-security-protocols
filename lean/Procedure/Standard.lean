@@ -658,6 +658,24 @@ theorem XPreStar.toPrioStar {Γ Γ' : XSystem S α ι} (h : XPreStar Γ Γ') : X
   | refl => exact .refl Γ
   | tail _ hstep ih => exact ih.tail (.pre hstep)
 
+/-- And a `Discard` phase is one too. -/
+theorem XDiscardStar.toPrioStar {Γ Γ' : XSystem S α ι} (h : XDiscardStar Γ Γ') :
+    XPrioStar Γ Γ' := by
+  induction h with
+  | refl => exact .refl Γ
+  | @tail Δ Θ _ hstep ih =>
+    cases hstep with
+    | @mk Δ₁ Δ₂ τ M N t hded hN hprec => exact ih.tail (.discard hded hN hprec)
+
+/-- **So the phase a standard derivation runs — the pre-resolution rules to saturation, then
+`Discard` — is a run of the priority rules**, which is the form §4.5's bounds are read along
+(finding 96). -/
+theorem XPrioStar.trans {Γ Δ Θ : XSystem S α ι} (h : XPrioStar Γ Δ) (h' : XPrioStar Δ Θ) :
+    XPrioStar Γ Θ := by
+  induction h' with
+  | refl => exact h
+  | tail _ hstep ih => exact ih.tail hstep
+
 /-- Such a run is a derivation. -/
 theorem XPreStar.toTransStar {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XPreStar Γ Γ') :
     XTransStar R Γ Γ' := by

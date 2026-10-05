@@ -4286,11 +4286,8 @@ theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [F
     (hsubt : SubtermProperty R) {Z : (q : Sigma (Hole S α)) → α q.1}
     {Cst : (τ' : S.Srt) → Term S α τ'} (hC : ∀ τ' : S.Srt, (Cst τ').varFinset = ∅)
     {Γ Δ Δ' : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
-    {ρ₀ : Subst S α α} {ρ : Ren S α} {V' : Set (Sigma α)}
     (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
-    (hwf : XSysWF Γ) (hstrat : XStrat Γ)
-    (hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ →
-      ∃ y : α υ, t = fun _ => Term.var y)
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hresΓ : XPreResolved Γ)
     (hwfΓ₁ : XSysWF (Γ ++ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
     (hstratΓ₁ : XStrat (Γ ++ [XItem.ded X₀ t₀,
@@ -4301,21 +4298,13 @@ theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [F
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Θ₁ → XPrioStep Θ₁ Θ₂ →
       ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
         Θ₂ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Θ₁ i μ)
-    (hprio : XPrioStar (Γ ++ [XItem.ded X₀ t₀,
-      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Δ') (hwfΔ : XSysWF Δ)
-    (hrun : XNoUnifStar (Γ ++ [XItem.ded X₀ t₀,
-      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ρ₀ Δ)
-    (hok : XNoUnifOk ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) (Γ ++ [XItem.ded X₀ t₀,
-      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ρ₀ Δ V')
-    (hdis : XDiscardStar Δ Δ')
-    (hagree : ∀ p ∈ xVars (Γ ++ [XItem.ded X₀ t₀,
-      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]),
-      p ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) →
-      ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2))
-    (hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
-      ∃ y : α υ, t = fun _ => Term.var y)
-    (hnodupΔ : ∀ (υ : S.Srt) (Y Y' : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
-      XItem.ded Y' t ∈ Δ → Y = Y')
+    (hclpre : ∀ Θ₁ Θ₂ : XSystem S α ι, XPreStar (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Θ₁ → XStep Θ₁ (some Θ₂) →
+      ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν)
+    (hphase : XPreStar (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Δ)
+    (hdis : XDiscardStar Δ Δ') (hwfΔ : XSysWF Δ) (hresΔ : XPreResolved Δ)
     (hsep : ∀ p ∈ xValVars (Γ ++ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]),
       p ∉ xDed (Γ ++ [XItem.ded X₀ t₀,
@@ -4327,14 +4316,58 @@ theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [F
       p ∉ xVars (Γ ++ [XItem.ded X₀ t₀,
       XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ∧ p ∉ xVars Δ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
+  have hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ →
+      ∃ y : α υ, t = fun _ => Term.var y := fun _ _ _ hit => hresΓ.varRhs _ hit
+  have hpreΔ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      ∃ y : α υ, t = fun _ => Term.var y := fun _ _ _ hit => hresΔ.varRhs _ hit
+  have hnodupΔ : ∀ (υ : S.Srt) (Y Y' : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Δ →
+      XItem.ded Y' t ∈ Δ → Y = Y' :=
+    fun _ _ _ _ h h' => eq_of_ded_of_preResolved hresΔ h h'
+  -- a constraint of the step's target outside `𝒞₁` is one of the system it started from
+  have hded0 : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ),
+      XItem.ded Y t ∈ Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀] →
+      (⟨υ, Y⟩ : Sigma α) ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) →
+      XItem.ded Y t ∈ Γ := by
+    intro υ Y t hit hV
+    rcases List.mem_append.mp hit with hc | hc
+    · exact hc
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with heq | heq | heq
+      · refine absurd (Set.mem_singleton_iff.mpr ?_) hV
+        injection heq with e₁ e₂
+        subst e₁
+        obtain rfl := eq_of_heq e₂
+        rfl
+      · exact absurd heq (by simp)
+      · exact absurd heq (by simp)
+  -- the branch's data, got once from the fifth component's equality
+  have hdata : xNres Δ' = xNres Γ → ∃ (ρ₀ : Subst S α α) (ρ σ : Ren S α)
+      (V' : Set (Sigma α)), XNoUnifStar (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ρ₀ Δ ∧
+      XNoUnifOk ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) ρ₀ Δ V' ∧ RenInv ρ σ ∧
+      ∀ p ∈ xVars (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]),
+        p ∉ ({(⟨τ, X₀⟩ : Sigma α)} : Set (Sigma α)) →
+        ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2) := by
+    intro hr
+    have h1 := (xTermPre_relate (R := R) (i := i) X₀ hrule).nres
+    have h2 := xNres_le_of_preStar i hphase hclpre
+    have h3 := (xTermPre_of_discardStar (R := R) (i := i) hdis).nres
+    exact exists_noUnif_data i hwfΓ₁ hphase hclpre (by omega) hded0 hresΓ
   have hmain : XTermMain R i Γ Δ' :=
     (xTermPreStep_relate i hR X₀ hrule hwf hwfΓ₁ hstrat hX₀).toMain.trans
-      (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio).toMain
-  refine measT_lt_or_subsumes_of_main (Z := Z) (Cst := Cst) i hmain
-    (fun _ _ _ _ _ => xQadd_le_relate i hR hsubt hC hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hrun hok
-      hdis hpreΔ hnodupΔ hsep hZres hRres)
-    fun _ => (arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree
-      hpreΔ hnodupΔ).imp_left fun harity => ?_
+      (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl
+        (hphase.toPrioStar.trans hdis.toPrioStar)).toMain
+  refine measT_lt_or_subsumes_of_main (Z := Z) (Cst := Cst) i hmain (fun _ _ _ _ hr => ?_)
+    fun hr => ?_
+  · obtain ⟨ρ₀, ρ, σ, V', hrun, hok, hinv, hagree⟩ := hdata hr
+    exact xQadd_le_relate i hR hsubt hC hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hrun hok hdis hpreΔ
+      hnodupΔ hsep hZres hRres
+  obtain ⟨ρ₀, ρ, σ, V', hrun, hok, hinv, hagree⟩ := hdata hr
+  refine (arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree hpreΔ
+    hnodupΔ).imp_left fun harity => ?_
   refine xSubsumes_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ ?_ ?_ xDedAfter_relate ?_
       hpreΔ hnodupΔ (hcov_of_relate_readings hrule hX₀ hstrat hok)
       (lev_of_arity_eq_relate hX₀ hdis hagree harity) ?_ ?_
