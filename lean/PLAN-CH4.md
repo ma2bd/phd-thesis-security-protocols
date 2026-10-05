@@ -296,8 +296,13 @@ facts) on another, so the two sequences interleave.
 is §4.5 bar `prop:terminaison`: the priority rules terminate (`Procedure/PreTerm.lean`), the
 seven-component measure is built with all its per-rule lemmas, **`lem:term_princ` is proved**
 (`measT_lt_of_phase`) together with its size clause (`ncard_xSt_le_of_phase`), and the phase
-relation is **well founded** (`wellFounded_xTermPhase`). What §4.5 still owes is `prop:terminaison`
-itself, in two halves:
+relation is **well founded** (`wellFounded_xTermPhase`). Of the two readings the rules do not state,
+the one about the `Context` rules' unifier is now **exactly the thesis' own sentence**, asked only
+in the branch the thesis asks it in — `supp(μ) ⊆ var(l₁,…,lₙ)` once the fourth component is
+equal — everything the fifth component's bound used to assume being derived from it
+(`himg_of_supp_lsVars`, finding 118); and finding 122 records why the thesis' justification of even
+that branch does not close as written. What §4.5 still owes is `prop:terminaison` itself, in two
+halves:
 
 * **finitely many reachable systems modulo `≡`** — reduced to **finite branching**
   (`finite_reach_of_termPhase`), the thesis' König step eliminated: a well-founded, finitely
@@ -899,10 +904,11 @@ can be stated in the thesis' own terms:
   alone but *does* add a pair to `Nmatch`, which is why the thesis reads `nmatch` only after the
   `Discard` — finding 98 says what that step needs. The fifth is bounded at **both** rules
   (`xNres_le_context₁`/`₂`), the holes' terms and the right-hand side all landing inside
-  `lᵢμ = tᵢμ`; `lem:nres_idempot`'s `himg` stays a hypothesis there, because the rule's premises
+  `lᵢμ = tᵢμ`; `lem:nres_idempot`'s `himg` stays a hypothesis *there*, because the rule's premises
   put the unifier's images inside `var(tᵢ) ∪ var(lᵢ)` and the `var(lᵢ)` are fresh — which is why
   the thesis derives the bound only in the branch where the convention gives
-  `supp(μ) ⊆ var(l₁,…,lₙ)`.
+  `supp(μ) ⊆ var(l₁,…,lₙ)` — and that convention is now all that the two assembled cases ask
+  for, `himg` being derived from it (`himg_of_supp_lsVars`, finding 118).
 
   **The sixth and seventh components are now closed too**, at all three endgame-bearing rules
   (`xQadd_le_context₂/₁/relate`, `arity_eq_or_xSar_lt_context₂/₁/relate`) — `Context-2` on one
@@ -5758,7 +5764,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    branch that has them.
 
 118. **The `Context` rules' fifth component rests on a convention the thesis states only
-   *conditionally*, and the development takes unconditionally.** `xNres_le_context₂` and
+   *conditionally* — and that is now the only thing the two cases ask for, stated where the thesis
+   states it.** `xNres_le_context₂` and
    `xNres_le_context₁` are proved from
 
    > `himg : ∀ p, μ p ≠ p → ∀ q ∈ var(μ p), q ∈ Nres(Σ) ∧ μ q = q`
@@ -5788,32 +5795,57 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    then about the steps that satisfy it — but it narrows the rule, so `lem:term_princ` inherits the
    hypothesis and §4.6 would have to say where it comes from.
 
-   **Half of it now comes free from the rule.** `himg` is a *conjunction*, and only its first half
-   is the convention. The second half — that the unifier **fixes** its own images' variables — is a
-   consequence of two premises `XMainStep.context₂`/`context₁` already state: the support is
-   contained in `xs`, and the images' variables avoid `xs`. An image's variable is therefore outside
-   the support, so the unifier fixes it (`fix_of_mem_varFinset_of_supp`). So `XTermSide.context₂`
-   and `.context₁`, and the two assembled cases `measT_lt_context₂`/`measT_lt_context₁`, now ask
-   for `hμimg` — a premise of the rule — together with
-   `hsys : ∀ p, μ p ≠ p → ∀ q ∈ var(μ p), q ∈ Nres(Σ)` alone, and rebuild `himg` internally. What
-   remains outstanding is exactly the *orientation* half, which is the convention.
+   **The faithful one is now what the development does, and `himg` is gone.** Two steps got it
+   there.
 
-   One thing to keep straight about where the gap is: the unification layer already **proves** the
-   images half, and under exactly the thesis' hypothesis. `exists_mgu_imgIn` says that a unifiable
-   problem each of whose equations has its left side an *instance* of its right side, the left sides
-   being terms over `L`, has a most general unifier all of whose images are terms over `L`; read at
-   a `Context` step with `L` the system's variables, that **is** `himg`. So what is missing is not
-   the unification fact but the link to it: deriving "each `tᵢ` is an instance of `lᵢ`" from the
-   `nmatch` equality, and carrying `Mgu` on the step so that the fact applies.
+   First, `himg` is a *conjunction*, and its second half — that the unifier **fixes** its own
+   images' variables — is free from the rule: `XMainStep.context₂`/`context₁` state both that the
+   support is inside `xs` and that the images' variables avoid `xs`, so an image's variable is
+   outside the support and the unifier fixes it (`fix_of_mem_varFinset_of_supp`). That half is what
+   the *fourth* component's own reading needs, through `know_of_context₁`, and it is now asked for
+   as nothing but idempotence (`fix_of_mem_vars_isubst` was weakened to match).
 
-   And one thing to keep straight about what cannot work: `hsys` is **not** a consequence of `Mgu`
-   for an arbitrary given unifier, because it is not stable under renaming. If `μ` is a most general
+   Second, the first half follows from the thesis' convention. `himg_of_supp_lsVars`: if
+   `supp(μ) ⊆ var(l₁,…,lₙ)` then, the `lᵢ`'s variables being fresh for the system (`hqfresh`, a
+   premise of the rule), `μ` fixes **every** variable the system has; so `tᵢμ = tᵢ`, and `lᵢμ = tᵢμ`
+   puts every variable of an image inside `var(tᵢ)` — a variable of the value of a rule the system
+   already has, which is exactly what `Nres(Σ)` counts. Both halves come out at once.
+
+   So the shape now is: `XTermMain.nres` is **conditional on the fourth component's equality**, as
+   the thesis states it; `XTermMain.trans` propagates that condition (the fourth is monotone once
+   the first has not moved); `XTermPreStep.toMain` discharges it with nothing, the priority rules'
+   bound being unconditional; and `measT_lt_or_subsumes_of_main` hands its `hqadd` *and* its `hend`
+   all five equalities, since the branch a `Context` case works in needs the fourth as well as the
+   fifth. What the two `Context` cases of `XTermSide` ask is then one hypothesis apiece:
+
+   > `hsuppl : nmatch(Σ') = nmatch(Σ) → ∀ p, μ p ≠ p → p ∈ var(l₁,…,lₙ)`
+
+   — the thesis' sentence and nothing more. (`Context-2` reads it at the step's target, `Context-1`
+   at the phase's end, which is where that rule's fourth component is read at all, finding 98.) The
+   second conclusion's `ncard_xSt_le_of_phase_of_eq` and `XTermRun.keep` gained the fourth
+   component's equality for the same reason, so a run's count `n` is now over the phases that move
+   one of **four** components.
+
+   What is left, and it is a step the thesis asserts rather than proves: "étant donné la définition
+   de `μ`, cela signifie que pour tout `i`, `tᵢ` est une instance de `lᵢ`". See finding 122 — as
+   stated that step does **not** follow, `Nmatch` being read over `Φ^ℱ` and the `Context` rules
+   reading their rules from `Φ`.
+
+   One thing to keep straight about where the remaining gap is not: the unification layer already
+   **proves** the convention's conclusion under the thesis' hypothesis. `exists_mgu_imgIn` says
+   that a unifiable problem each of whose equations has its left side an *instance* of its right
+   side, the left sides being terms over `L`, has a most general unifier all of whose images are
+   terms over `L`; read at a `Context` step with `L` the system's variables, that is the first half
+   of `himg`. So what is missing is not the unification fact but the link to it.
+
+   And one thing about what cannot work: the convention is **not** a consequence of `Mgu` for an
+   arbitrary given unifier, because it is not stable under renaming. If `μ` is a most general
    unifier of the step's problem, so is `ν ∘ μ` for any renaming `ν` — and a renaming may carry a
-   system variable to one of the rewrite rule's own, which `Nres(Σ)` does not contain. So
-   `exists_mgu_imgIn` proves `hsys` for the mgu *it builds*, and transporting that to the step's
+   system variable to one of the rewrite rule's own, which `var(l₁,…,lₙ)` does not constrain. So
+   `exists_mgu_imgIn` proves it for the mgu *it builds*, and transporting that to the step's
    unifier needs mgu **uniqueness up to renaming** plus the orientation convention as a choice the
-   rule records — not a fact derivable from "μ is an mgu". This is why the remaining half of
-   `himg` is a convention and not a lemma.
+   rule records — not a fact derivable from "μ is an mgu". That is why `hsuppl` is a convention and
+   not a lemma.
 
 119. **`lem:term_princ` is proved, and its hypothesis says what §4.5 reads of a main step.** The
    lemma's premise is not "a main rule fired" but a relation of its own, `XTermSide`: a step
@@ -5918,6 +5950,37 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    renaming** (`Mgu.general` read both ways gives only that two mgus are instances of each other),
    and a reading of `≡` to quotient by, together with the phase relation's equivariance under a
    renaming, whose per-rule halves are in `Procedure/Rename.lean`.
+
+122. **And the one sentence finding 118's convention hangs on does not follow: `Nmatch` is read
+   over `Φ^ℱ` while the `Context` rules read their rules from `Φ`.** The thesis' `Context` case
+   takes the fourth component's equality and concludes "étant donné la définition de `μ`, cela
+   signifie que pour tout `1 ≤ i ≤ n`, `tᵢ` est une instance `lᵢ`" (procedure.tex:7262–7264). The
+   argument behind it is a counting one and it is sound in shape: the inclusion the thesis derives
+   from the first component, `Nmatch(Σ'₂) ⊆ {(tσ₂, l') | (t,l') ∈ Nmatch(Σ)}`, is an inclusion in
+   the **image** of `Nmatch(Σ)` under a map, so if the cardinals are equal the inclusion is an
+   equality; and if some `tᵢ` were not an instance of `lᵢ`, the pair `(tᵢ, lᵢ)` would sit in
+   `Nmatch(Σ)` while its image `(tᵢμ, lᵢ) = (lᵢμ, lᵢ)` could not sit in `Nmatch(Σ'₂)`, `lᵢμ` being
+   an instance of `lᵢ`. Contradiction, so every `tᵢ` is an instance.
+
+   The leak is in the first clause of `Nmatch`'s definition. It reads
+   `(t,l')` with "`t` est un membre droit de règle d'environnement `(M ▷ t) ∈ Φ^ℱ`"
+   (procedure.tex:6150–6153) — the **overreduced** frame — while the two `Context` rules'
+   premise is "`(M₁ ▷ t₁), …, (Mₙ ▷ tₙ) ∈ Φ`" (the rules of Table 4.2, procedure.tex:1242–1285),
+   plain `Φ`. If some `tᵢ` is a rule's value but not in `st(ℱ)` and not closed-and-normal, the pair
+   `(tᵢ, lᵢ)` is **not** in `Nmatch(Σ)` at all, and the equality of cardinals says nothing about it.
+   The encoding agrees: `XContext₂Step`/`XContext₁Step` carry
+   `hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) …`, and `XRule Γ M t` is `XItem.know M t ∈ Γ` — no
+   `XNormBased`.
+
+   Whether the gap can be closed from elsewhere is a real question and not obviously negative: a
+   `tᵢ` outside `st(ℱ)` is a term of `st¹(Φ,Η)` that `ℱ` does not cover, so it is counted by
+   **`narr`** unless it is a variable, and the branch has assumed `narr` equal; and in the small
+   witnesses one can write down (unify a rule's value `x` against `l₁ = f(y₁,y₂)`, so that `nres`
+   genuinely rises by one) it is the *first* component that drops instead, `xμ = f(y₁,y₂)` and its
+   variables all entering `ℱ₁`. So the likely true statement is that the first component's
+   equality already rules the bad case out — but that is a lemma to prove, not the sentence the
+   thesis gives, and it is what stands between `hsuppl` (finding 118) and a hypothesis-free
+   `lem:term_princ`.
 
 ## Plan for the rest, and what the encoding should let us cut
 

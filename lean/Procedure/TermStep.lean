@@ -872,13 +872,14 @@ theorem fix_of_mem_varFinset_of_supp {μ : Subst S α α} {xs : List (Sigma α)}
     exact hp (hsupp p hc)
   exact hsupp q (hμimg p hpxs q hq)
 
-/-- **Every variable of a substituted value is one the unifier fixes.** The hypothesis `himg` is
-§4.1's convention read as idempotence — the images’ variables are fixed — and that is all this
-needs: a variable of `vμ` is either one `μ` left alone, and then it is itself, or one of an image,
-and then `himg` fixes it. Nothing is asked of `v`. -/
-theorem fix_of_mem_vars_isubst {μ : Subst S α α} {Γ : XSystem S α ι}
-    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2)
+/-- **Every variable of a substituted value is one the unifier fixes.** All this needs is §4.1's
+convention read as **idempotence** — the images' variables are fixed, which is the half of `himg`
+that `fix_of_mem_varFinset_of_supp` reads off the rule: a variable of `vμ` is either one `μ` left
+alone, and then it is itself, or one of an image, and then it is fixed. Nothing is asked of `v`, and
+nothing of where the images' variables live. -/
+theorem fix_of_mem_vars_isubst {μ : Subst S α α}
+    (hμfix : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      μ q.1 q.2 = Term.var q.2)
     {τ : S.Srt} {v : Val S α ι τ} {z : Sigma α}
     (hz : z ∈ Val.vars (Val.isubst (diag μ) v)) : μ z.1 z.2 = Term.var z.2 := by
   rw [Val.vars_isubst_diag] at hz
@@ -887,7 +888,7 @@ theorem fix_of_mem_vars_isubst {μ : Subst S α α} {Γ : XSystem S α ι}
   · rw [hfix, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff] at hzx
     subst hzx
     exact hfix
-  · exact (himg x hfix z (Finset.mem_coe.mp hzx)).2
+  · exact hμfix x hfix z (Finset.mem_coe.mp hzx)
 
 /-- **So every variable the fifth component counts at a substituted system is fixed**: the values of
 such a system are substituted ones, the records it appends carrying none. -/
@@ -904,7 +905,7 @@ theorem fix_of_mem_xNresSet_substFo {μ : Subst S α α} {Γ L : XSystem S α ι
     obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
     rw [XItem.measVals_substFo] at hwit
     obtain ⟨v, -, rfl⟩ := List.mem_map.mp hwit
-    exact fix_of_mem_vars_isubst himg hzw
+    exact fix_of_mem_vars_isubst (fun p hp q hq => (himg p hp q hq).2) hzw
   · obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
     rw [measVals_xRecordsFo xs μ it hit] at hwit
     exact absurd hwit (by simp)
@@ -2037,6 +2038,55 @@ free from the rule's own premises — `hμvars` puts the images inside `var(tᵢ
 branch where `tᵢ` is an instance of `lᵢ` and the convention gives `supp(μ) ⊆ var(l₁,…,lₙ)`
 (procedure.tex:7206–7212). So it stays a hypothesis here.
 -/
+
+/-- **And `himg` itself, where the thesis derives it** (procedure.tex:7206–7212): it is not a
+convention of its own but a consequence of the one the thesis states, that in the branch where each
+`tᵢ` is an instance of `lᵢ` the unifier's support lies in `var(l₁,…,lₙ)`.
+
+For then the unifier **fixes every variable the system has**, the `lᵢ`'s variables being fresh for
+it, so `tᵢμ = tᵢ`; and `lᵢμ = tᵢμ` puts every variable an image mentions inside `var(tᵢ)`, a
+variable of the value of a rule the system already has. Both halves of `himg` come out at once: such
+a variable is one the component counts, and being the system's own it is fixed. -/
+theorem himg_of_supp_lsVars {μ : Subst S α α} (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} (i : ι)
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (hsuppl : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2)) :
+    ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2 := by
+  -- the support is inside the `lᵢ`, whose variables the system does not have
+  have hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    by_contra hc
+    obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp (hsuppl p hc)
+    exact hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
+      (Finset.mem_coe.mp hpq) hp
+  -- and the `tᵢ` are values of the system's own rules
+  have hvals : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xNresSet (Γ₁ ++ Γ₂) := by
+    intro q hq z hz
+    refine vars_subset_xNresSet_of_mem_flatMap (q := ⟨q.1, tv q.1 q.2⟩)
+      (List.mem_flatMap.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq, ?_⟩) hz
+    rw [XItem.measVals]
+    exact List.mem_singleton_self _
+  -- so the unifier leaves them alone
+  have hfixv : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = tv q.1 q.2 := by
+    intro q hq
+    funext j
+    rw [isubst_diag_apply]
+    refine Term.subst_eq_self_of_eq_var fun z hz => hfix z ?_
+    exact Or.inl (Or.inl (xNresSet_subset_xValVars _
+      (hvals q hq (Set.mem_iUnion.mpr ⟨j, Finset.mem_coe.mpr hz⟩))))
+  intro p hp z hz
+  obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp (hsuppl p hp)
+  have h1 : z ∈ Val.vars (Val.isubst (diag μ) (fun _ : ι => q.2)) := by
+    refine Set.mem_iUnion.mpr ⟨i, ?_⟩
+    rw [Finset.mem_coe, isubst_diag_apply, Term.varFinset_subst]
+    exact Finset.mem_biUnion.mpr ⟨p, Finset.mem_coe.mp hpq, hz⟩
+  rw [← hunif q hq, hfixv q hq] at h1
+  exact ⟨hvals q hq h1,
+    hfix z (Or.inl (Or.inl (xNresSet_subset_xValVars _ (hvals q hq h1))))⟩
 
 /-- **The values of the rules a `Context` step reuses contribute nothing new**: they are values of
 rules the system already has, and the unifier creates no variable outside what the component is
@@ -4571,8 +4621,10 @@ theorem xLevelSum_le_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Te
     (xNarrSet_subset_of_context₂ d Ys rcp ctx' hsupp) heq
 
 /-- **`Context-2`'s five**, bundled as the step side of its case of `lem:term_princ`: the first two
-outright, the third and fourth once the first has not moved, and the fifth from the rule's own
-premises. -/
+outright, the third and fourth once the first has not moved, and the fifth once the **fourth** has
+not moved either — which is where the thesis takes the convention the fifth rests on, so what the
+bound asks for here is that convention and nothing stronger: in the branch where the fourth
+component is equal, the unifier's support lies in `var(l₁,…,lₙ)`. -/
 theorem xTermMain_context₂ [Finite ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
@@ -4584,8 +4636,10 @@ theorem xTermMain_context₂ [Finite ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt
     (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
         xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
-    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hsuppl : xNmatch R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+        = xNmatch R (Γ₁ ++ Γ₂) i →
+      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
       = Val.isubst (diag μ) (fun _ => q.2)) :
@@ -4594,7 +4648,8 @@ theorem xTermMain_context₂ [Finite ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt
   ⟨xNarr_le_of_context₂ d Ys rcp ctx' hsupp, cCount_context₂ d Ys rcp ctx' μ xs,
     fun heq => xLevelSum_le_context₂ i hR d hwf hwf' hstrat hYnew hsupp heq,
     fun heq => xNmatch_le_context₂ i hR d Ys rcp ctx' hsupp heq,
-    xNres_le_context₂ d himg hrules hunif⟩
+    fun _ hnm => xNres_le_context₂ d
+      (himg_of_supp_lsVars d i (hsuppl hnm) hqfresh hrules hunif) hrules hunif⟩
 
 end BlockLevel
 
@@ -4718,7 +4773,7 @@ theorem XTermPreStep.rfl' [Finite ι] (R : Rules S α) (i : ι) (Γ : XSystem S 
 /-- **A priority step's bundle is one of these**, forgetting the count of terms. -/
 theorem XTermPreStep.toMain {i : ι} {Γ Δ : XSystem S α ι} (h : XTermPreStep R i Γ Δ) :
     XTermMain R i Γ Δ :=
-  ⟨h.pre.narr, h.pre.c, h.level, h.nmatch, h.pre.nres⟩
+  ⟨h.pre.narr, h.pre.c, h.level, h.nmatch, fun _ _ => h.pre.nres⟩
 
 
 /-- **And the six compose along a derivation.** The conditional pair composes because the first
@@ -5348,7 +5403,7 @@ theorem measT_lt_or_eq_of_main (i : ι) {Γ Δ : XSystem S α ι} (h : XTermMain
   · exact Or.inl hlt
   rcases measT_lt_or_eq_of_nmatch (Z := Z) (C := Cst) hn hc hl (h.nmatch hn) with hlt | hm
   · exact Or.inl hlt
-  rcases measT_lt_or_eq_of_nres (Z := Z) (C := Cst) hn hc hl hm h.nres with hlt | hr
+  rcases measT_lt_or_eq_of_nres (Z := Z) (C := Cst) hn hc hl hm (h.nres hn hm) with hlt | hr
   · exact Or.inl hlt
   rcases measT_lt_or_eq_of_qadd hn hc hl hm hr (hqadd hn hc hl hm hr) with hlt | hq
   · exact Or.inl hlt
@@ -5363,17 +5418,21 @@ drops or the subsumption holds, and a standard derivation's stopping condition f
 The later hypotheses are conditional because the thesis' own order of business makes them so: the
 sixth component and the endgame both rest on the phase being unification-free, and that is read off
 `Nres(Σ₂) = Nres(Σ)`, which is only in hand once the first five have been compared
-(procedure.tex:7013–7017). -/
+(procedure.tex:7013–7017). Both are handed **all five** equalities, not just the fifth: at the two
+`Context` rules the reading of the fifth itself rests on the fourth (finding 118), so the branch a
+case works in has to carry the earlier comparisons with it. -/
 theorem measT_lt_or_subsumes_of_main (i : ι) {Γ Δ Δ' : XSystem S α ι}
     (hmain : XTermMain R i Γ Δ')
     (hqadd : xNarr R Δ' i = xNarr R Γ i → cCount Δ' = cCount Γ →
       xLevelSum R Δ' = xLevelSum R Γ → xNmatch R Δ' i = xNmatch R Γ i → xNres Δ' = xNres Γ →
       xQadd R Z Cst Δ' ≤ xQadd R Z Cst Γ)
-    (hend : xNres Δ' = xNres Γ → XSubsumes Γ Δ ∨ xSar Δ' < xSar Γ) :
+    (hend : xNarr R Δ' i = xNarr R Γ i → cCount Δ' = cCount Γ →
+      xLevelSum R Δ' = xLevelSum R Γ → xNmatch R Δ' i = xNmatch R Γ i → xNres Δ' = xNres Γ →
+      XSubsumes Γ Δ ∨ xSar Δ' < xSar Γ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
   rcases measT_lt_or_eq_of_main i hmain hqadd with h | ⟨hn, hc, hl, hm, hr, hq⟩
   · exact Or.inl h
-  rcases hend hr with hsub | hsar
+  rcases hend hn hc hl hm hr with hsub | hsar
   · exact Or.inr hsub
   · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hsar)
 

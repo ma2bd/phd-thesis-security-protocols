@@ -1135,11 +1135,16 @@ structure XTermMain (R : Rules S α) (i : ι) (Γ Δ : XSystem S α ι) : Prop w
   level : xNarr R Δ i = xNarr R Γ i → xLevelSum R Δ ≤ xLevelSum R Γ
   /-- `nmatch(Σ') ≤ nmatch(Σ)`, under the same condition. -/
   nmatch : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i ≤ xNmatch R Γ i
-  /-- `nres(Σ') ≤ nres(Σ)`. -/
-  nres : xNres Δ ≤ xNres Γ
+  /-- `nres(Σ') ≤ nres(Σ)`, once the **fourth** has not moved either — which is where the thesis
+  states it (procedure.tex:7262–7266, finding 118): the two `Context` rules' bound on the fifth
+  component rests on a convention on their unifier that the thesis takes in the branch where the
+  fourth component is equal, and the cascade reads the fourth one component earlier, so the
+  conditioning costs it nothing. -/
+  nres : xNarr R Δ i = xNarr R Γ i → xNmatch R Δ i = xNmatch R Γ i → xNres Δ ≤ xNres Γ
 
-/-- **And they compose**, the conditional pair for the same reason as before: the first component
-never rises, so if it has not moved from one end to the other it has not moved at either step. -/
+/-- **And they compose**, the conditional ones for the same reason as before: the first component
+never rises, so if it has not moved from one end to the other it has not moved at either step — and
+then neither does the fourth, which is monotone under that condition. -/
 theorem XTermMain.trans {i : ι} {Γ Δ Θ : XSystem S α ι} (h₁ : XTermMain R i Γ Δ)
     (h₂ : XTermMain R i Δ Θ) : XTermMain R i Γ Θ := by
   have hmid : xNarr R Θ i = xNarr R Γ i →
@@ -1148,10 +1153,17 @@ theorem XTermMain.trans {i : ι} {Γ Δ Θ : XSystem S α ι} (h₁ : XTermMain 
     have h1 := h₁.narr
     have h2 := h₂.narr
     omega
+  have hmid' : ∀ heq : xNarr R Θ i = xNarr R Γ i, xNmatch R Θ i = xNmatch R Γ i →
+      xNmatch R Δ i = xNmatch R Γ i ∧ xNmatch R Θ i = xNmatch R Δ i := by
+    intro heq hnm
+    have h1 := h₁.nmatch (hmid heq).1
+    have h2 := h₂.nmatch (hmid heq).2
+    omega
   exact ⟨h₂.narr.trans h₁.narr, h₂.c.trans h₁.c,
     fun heq => le_trans (h₂.level (hmid heq).2) (h₁.level (hmid heq).1),
     fun heq => le_trans (h₂.nmatch (hmid heq).2) (h₁.nmatch (hmid heq).1),
-    h₂.nres.trans h₁.nres⟩
+    fun heq hnm => le_trans (h₂.nres (hmid heq).2 (hmid' heq hnm).2)
+      (h₁.nres (hmid heq).1 (hmid' heq hnm).1)⟩
 
 end Main
 
