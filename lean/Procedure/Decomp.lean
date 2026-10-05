@@ -581,7 +581,7 @@ theorem varFinset_subset_lsVars {r : Term S α τ₀}
   rcases hr with ⟨q, hq, hsub⟩ | hcl
   · intro p hp
     refine Set.mem_biUnion hq (Finset.mem_coe.mpr ?_)
-    exact Specification.Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hp)
+    exact Term.varFinset_subset_of_mem_subterms hsub (Finset.mem_coe.mp hp)
   · rw [hcl, Finset.coe_empty]
     exact Set.empty_subset _
 

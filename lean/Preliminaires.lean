@@ -2,6 +2,7 @@ import Preliminaires.ARS
 import Preliminaires.Terms
 import Preliminaires.Rewriting
 import Preliminaires.Size
+import Preliminaires.Subterms
 import Preliminaires.Unification
 import Preliminaires.CommonContext
 import Preliminaires.Interreduction

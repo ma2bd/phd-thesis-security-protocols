@@ -4078,38 +4078,42 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    unproved but unprovable — the counterexample above, read at a system whose terms are `f(x,y)`
    and nothing else, makes `|Σμ|¹_st` strictly larger.
 
-   `XMguClosed` is a property of the unification algorithm, not of the system, and the development
-   does not yet carry it: `exists_unifier_of_isubst_eq` returns the support and the images'
-   *variables*, which is what §4.3's invariants needed. It is the one hypothesis §4.5's per-rule
-   lemmas take rather than prove, and proving it belongs with `Preliminaires/Unification.lean`.
+   `XMguClosed` is a property of the unification algorithm, not of the system. **It is now proved
+   of the algorithm**, and bridged to the system-level reading; what is left is the link to the
+   rules.
 
-   **Scoping it turned up two things.** The invariant to add to `exists_mgu_aux` is
+   **The unification half** (`Preliminaires/Unification.lean`). `exists_mgu_aux` carries a third
+   invariant,
 
-   > `∀ p, σ p ≠ p → ∀ q ∈ st(σ p), ∃ w ∈ st(eqs), q = wσ`
+   > `MguClosed σ eqs : ∀ p, σ p ≠ p → ∀ q ∈ st(σ p), ∃ w ∈ st(eqs), q = wσ`
 
-   conditional on the support exactly as `XMguClosed` is (unconditionally it is false at the
-   identity, a problem with no variables having no variable among its subterms). Each of the
-   algorithm's branches carries it: *drop* and *decompose* by monotonicity of `st(eqs)` (the
-   arguments of a clash-free pair are subterms of it), and *eliminate* by `subterms_subst` read
-   twice — once at `σ x = uσ'`, where a subterm is an instance of a subterm of `u` or sits in an
-   image of `σ'`, and once to pull `st(restρ)` back to `st(rest)ρ ∪ st(u)`, the occurs check
-   (`x ∉ var(u)`) being what makes `wρ = w` for `w ∈ st(u)` so that `wσ' = wσ`.
+   conditional on the support exactly as `XMguClosed` is (unconditionally it fails at the identity,
+   a problem with no variables having no variable among its nodes). Each branch of the algorithm
+   carries it: *drop* and *decompose* by monotonicity of `st(eqs)` — the arguments of a clash-free
+   pair are nodes of it (`eqnSubterms_decompose_subset`) — and *eliminate* by `subterms_subst` read
+   twice (`mguClosed_elim`): once at `σ x = uσ'`, where a node is an instance of a node of `u` or
+   sits in an image of `σ'`, and once to pull `st(restρ)` back to `st(rest)ρ ∪ st(u)`
+   (`eqnSubterms_map_substEqn`). The occurs check `x ∉ var(u)` is what makes `wρ = w` for a node
+   `w` of `u`, so that reading it through `σ'` and through the composite agree. `exists_mgu` then
+   exposes it alongside `SuppIn` and `ImgIn`, the restriction to the problem's variables agreeing
+   with `σ` on every node of the problem.
 
-   The obstacle is **file order**, and it is worth knowing before starting: `Term.subterms` is
-   defined in `Specification/Bounds.lean`, which is far downstream of
-   `Preliminaires/Unification.lean` (that file reaches only `Preliminaires.Size`). So the invariant
-   cannot be stated where the algorithm is proved. The clean move is to lift `Term.subterms` and
-   its basic API — `subterms_var`, `subterms_app`, `self_mem_subterms`, `subterms_subset`,
-   `varFinset_subset_of_mem_subterms`, `subterms_subst`, `mem_subterms_subst` — out of
-   `Specification/Bounds.lean` into a `Preliminaires/Subterms.lean` imported by both. Nothing is
-   renamed: the declarations already sit in namespace `Preliminaires.Term`.
+   One thing had to move first: `Term.subterms` was defined in `Specification/Bounds.lean`, far
+   downstream of `Preliminaires/Unification.lean`. Its definition and basic API now live in
+   `Preliminaires/Subterms.lean`, imported by both; nothing is renamed, the declarations already
+   sitting in namespace `Preliminaires.Term` — bar `varFinset_subset_of_mem_subterms` and
+   `var_mem_subterms`, which were in `Specification` and are now in the same namespace as the rest.
 
-   And note what the result would and would not buy. `XMguClosed` proved of the mgu
-   `exists_mgu` builds does **not** discharge the hypothesis at a step, for the same reason
-   finding 118's convention does not: `XStep` records a unifier meeting §4.1's conditions, not an
-   mgu, and most-generality is not renaming-stable (finding 121). So this is the mathematical
-   content of the thesis' own query closed, with the link to the rules still owed — the same debt
-   finding 121 names.
+   **The bridge** (`xMguClosed_of_mguClosed`). `MguClosed μ [(τ, u, v)]` with `u` and `v` terms of
+   the system gives `XMguClosed Γ i μ` outright: a node of the pair is a term of the system, `xSt`
+   being closed under subterms. And `exists_unifier_of_isubst_eq` — the bridge the completeness side
+   uses, from "the assignment unifies" to "there is a unifier with the rules' side conditions" —
+   now returns `MguClosed μ [(τ, u i, v i)]` beside `Mgu μ […]`.
+
+   **What is left** is the same debt finding 121 names: `XStep` records a unifier meeting §4.1's
+   conditions, not the mgu the algorithm builds, and most-generality is not renaming-stable. So the
+   thesis' own query is answered and the fact is available where a *construction* hands over its
+   unifier; carrying it on the rules is the step still owed.
 
 90. **`qadd(Σρ) ≤ qadd(Σ)` is not immediate from "`ρ` is a renaming", because the binders are
    named.** The endgame of `lem:term_princ` reaches a system `Σ₂ = Σρ` with `ρ|var(Σ)` a renaming

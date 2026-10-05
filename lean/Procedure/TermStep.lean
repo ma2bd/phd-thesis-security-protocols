@@ -262,6 +262,26 @@ def XMguClosed (Γ : XSystem S α ι) (i : ι) (μ : Subst S α α) : Prop :=
   ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
     q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' xSt Γ i
 
+/-- **And §2.2's algorithm supplies it** (finding 89): a most general unifier of one pair of the
+system's own terms has every node of every image an *instance* of a node of the pair
+(`MguClosed`, `exists_mgu`), and the system's terms are closed under subterms, so an instance of a
+node of the pair is an instance of a term of the system.
+
+This is the bridge — what is still owed is the rules recording that their unifier is the one the
+algorithm builds, which is the same debt finding 121 names. -/
+theorem xMguClosed_of_mguClosed {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι} {τ : S.Srt}
+    {u v : Term S α τ} (hu : (⟨τ, u⟩ : STerm S α) ∈ xSt Γ i)
+    (hv : (⟨τ, v⟩ : STerm S α) ∈ xSt Γ i)
+    (h : MguClosed μ [(⟨τ, u, v⟩ : Rule S α)]) : XMguClosed Γ i μ := by
+  intro x hx q hq
+  obtain ⟨w, hw, rfl⟩ := h x hx q hq
+  obtain ⟨e, he, hwe⟩ := Set.mem_iUnion₂.mp hw
+  obtain rfl := List.mem_singleton.mp he
+  refine ⟨w, ?_, rfl⟩
+  rcases hwe with hc | hc
+  · exact mem_xSt_of_mem_subterms hu hc
+  · exact mem_xSt_of_mem_subterms hv hc
+
 /-- **The terms of a substituted system are substituted terms**, which is what the bound on the
 number of them comes to. -/
 theorem xSt_substFo_subset_image {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
