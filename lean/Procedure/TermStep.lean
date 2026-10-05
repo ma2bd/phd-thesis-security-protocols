@@ -376,6 +376,19 @@ theorem xSt_subset_of_xStBut {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val 
   · exact hc q hqit hwq
   · exact absurd hit (hno M)
 
+/-- **And with the exception itself old, so are they.** -/
+theorem xSt_subset_of_xStBut_of_old {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val S α ι τ₀}
+    {i : ι} {Γ : XSystem S α ι} (hB : XStBut F v₀ i Γ)
+    (hv₀ : Term.subterms (v₀ i) ⊆ F) : xSt Γ i ⊆ F := by
+  intro w hw
+  obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (by simpa using hq)
+  rcases hB it hit with hc | ⟨M, rfl⟩
+  · exact hc q hqit hwq
+  · obtain rfl : q = (⟨τ₀, v₀⟩ : XVal S α ι) := by
+      simpa [XItem.measVals] using hqit
+    exact hv₀ hwq
+
 /-- **It is read off the items, so a system whose items are the system's own keeps it.** -/
 theorem XStBut.mono {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val S α ι τ₀} {i : ι}
     {Γ Δ : XSystem S α ι} (hB : XStBut F v₀ i Γ)
@@ -767,6 +780,25 @@ theorem xNresSet_mono_of_mem {L Γ : XSystem S α ι}
 theorem vars_subset_xNresSet_of_mem_flatMap {Γ : XSystem S α ι} {q : XVal S α ι}
     (hq : q ∈ Γ.flatMap XItem.measVals) : Val.vars q.2 ⊆ xNresSet Γ :=
   fun _ hp => Set.mem_biUnion hq hp
+
+/-- **And an old item's value is fixed by the step's unifier**, so its terms are old too. -/
+theorem subterms_substFo_old {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) {it : XItem S α ι}
+    (hit : it ∈ Γ₁ ++ Γ₂) :
+    ∀ q ∈ XItem.measVals (XItem.substFo μ it), Term.subterms (q.2 i) ⊆ xSt (Γ₁ ++ Γ₂) i := by
+  intro q hq
+  rw [XItem.measVals_substFo] at hq
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hq
+  have hvmem : (v : XVal S α ι) ∈ (Γ₁ ++ Γ₂).flatMap XItem.measVals :=
+    List.mem_flatMap.mpr ⟨it, hit, hv⟩
+  have hfix : Val.isubst (diag μ) v.2 = v.2 :=
+    Val.isubst_diag_eq_self fun z hz => hμ z
+      (mem_xVars_of_mem_xValVars
+        (xNresSet_subset_xValVars _ (vars_subset_xNresSet_of_mem_flatMap hvmem hz)))
+  intro w hw
+  refine mem_xSt_of_mem_subterms (mem_xSt_of_mem_flatMap hvmem i) ?_
+  rw [hfix] at hw
+  exact hw
 
 /-- **A value whose variables the component already counts keeps them under the unifier**, the
 unifier creating no variables outside what it is read over. -/
@@ -2161,25 +2193,6 @@ theorem subterms_ys_subset_xSt (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i
     mem_xSt_of_mem_measVals (hrules p' hp')
       (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
   exact mem_xSt_of_mem_subterms hmem (Term.subterms_subset hsub hw)
-
-/-- **And an old item's value is fixed by the step's unifier**, so its terms are old too. -/
-theorem subterms_substFo_old {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
-    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) {it : XItem S α ι}
-    (hit : it ∈ Γ₁ ++ Γ₂) :
-    ∀ q ∈ XItem.measVals (XItem.substFo μ it), Term.subterms (q.2 i) ⊆ xSt (Γ₁ ++ Γ₂) i := by
-  intro q hq
-  rw [XItem.measVals_substFo] at hq
-  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hq
-  have hvmem : (v : XVal S α ι) ∈ (Γ₁ ++ Γ₂).flatMap XItem.measVals :=
-    List.mem_flatMap.mpr ⟨it, hit, hv⟩
-  have hfix : Val.isubst (diag μ) v.2 = v.2 :=
-    Val.isubst_diag_eq_self fun z hz => hμ z
-      (mem_xVars_of_mem_xValVars
-        (xNresSet_subset_xValVars _ (vars_subset_xNresSet_of_mem_flatMap hvmem hz)))
-  intro w hw
-  refine mem_xSt_of_mem_subterms (mem_xSt_of_mem_flatMap hvmem i) ?_
-  rw [hfix] at hw
-  exact hw
 
 /-- **So a `Context-2` step adds no term at all** in that branch. -/
 theorem xSt_subset_of_block₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}

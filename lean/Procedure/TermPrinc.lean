@@ -476,6 +476,118 @@ theorem ncard_xSt_le_of_phase (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S
       hcut hlen =>
     exact ncard_xSt_le_context₁ d hR hRmem hclstep
 
+section StClauseEq
+
+variable [Nonempty ι]
+
+/-- **`lem:term_princ`'s second conclusion** (procedure.tex:6906–6908): once the measure's five
+first components coincide, the size does not rise **at all**. Only three of the five are read here
+— the first, the second and the fifth.
+
+Two cases are vacuous: `Narrowing` drops the first component strictly and `Constrain` the second, so
+the hypothesis is contradictory there. `Relate` never raises the size anyway. And at the two
+`Context` rules the fifth component's equality is what makes the step a **pure insertion** (finding
+118): its unifier then fixes everything the system had, so the block's constraints ask for terms the
+system already has, and the only term the step can add is the value of the one rule `Context-1`
+derives. That rule is then either still there at the phase's end — and `hadded` says it was in the
+system to begin with — or gone, and then nothing carries that value
+(`XStBut`, `xSt_subset_of_xStBut`). -/
+theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
+    (hside : XTermSide R i Γ Θ Δ Δ') (hok : XSysOk Γ) (hresΓ : XPreResolved Γ)
+    (hoktgt : XSysOk Θ) (hconv : XPhaseConv R Z i Θ) (hphase : XPreStar Θ Δ)
+    (hdis : XDiscardStar Δ Δ')
+    (hnarr : xNarr R Δ' i = xNarr R Γ i) (hc : cCount Δ' = cCount Γ)
+    (hnres : xNres Δ' = xNres Γ) :
+    (xSt Δ' i).ncard ≤ (xSt Γ i).ncard := by
+  -- what the phase does to the three components and to the size, whatever the step was
+  have htail : XTermPreStep R i Θ Δ' :=
+    xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+      hconv.cl (hphase.toPrioStar.trans hdis.toPrioStar)
+  cases hside with
+  | narrowing hRmem hclstep hnar ht₀ hsupp hrm =>
+    have h1 := xNarr_lt_of_narrowing (R := R) hnar ht₀ hsupp hrm
+    have h2 := htail.pre.narr
+    omega
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hclstep hsupp =>
+    have h1 := cCount_constrain (Γ₁ := Γ₁) (Γ₂ := Γ₂) (u := u) (v := v) μ xs
+    have h2 := htail.pre.c
+    omega
+  | relate X₀ hrule hX₀ =>
+    exact le_trans htail.pre.st
+      (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf (hok.relate hrule hX₀).wf
+        hok.strat hX₀).pre.st
+  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d Ys rcp ctx' tv μ xs hRmem hclstep hrules hunif hsupp hxs
+      hqfresh hYnew himg hzone =>
+    -- the fifth component pins the unifier: the step is a pure insertion
+    have hle : xNres (Γ₁ ++ Γ₂) ≤ xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+        ++ xRecordsFo xs μ) := by
+      have h3 := htail.pre.nres
+      omega
+    have hμnres := fun p (hp : p ∈ xNresSet (Γ₁ ++ Γ₂)) =>
+      fix_of_xNres_le_context₂ (Ys := Ys) (ctx' := ctx') (xs := xs) d himg hrules hunif hle hp
+    obtain ⟨hμ, -⟩ := context₂_insert_data d hrules hunif hsupp hxs hqfresh hμnres
+    exact le_trans htail.pre.st (Set.ncard_le_ncard
+      (xSt_subset_of_block₂ d hμ hrules hunif) (xSt_finite (Γ₁ ++ Γ₂) i))
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew himg hadded hzone hcut hlen =>
+    have hle : xNres (Γ₁ ++ Γ₂) ≤ xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+        ++ xRecordsFo xs μ) := by
+      have h3 := htail.pre.nres
+      omega
+    have hμnres := fun p (hp : p ∈ xNresSet (Γ₁ ++ Γ₂)) =>
+      fix_of_xNres_le_context₁ (Ys := Ys) (rcp := rcp) (rcp' := rcp') (xs := xs)
+        d himg hrules hunif hr hle hp
+    obtain ⟨hμ, -⟩ := context₂_insert_data d hrules hunif hsupp hxs hqfresh hμnres
+    -- the reading travels along the phase
+    have hB := xStBut_of_block₁ (i := i) (r := r) (rcp' := rcp') (Ys := Ys) (xs := xs)
+      d hμ hrules hunif
+    obtain ⟨-, -, hded0, -⟩ :=
+      context₁_readings_free d hrules hunif hsupp hxs hqfresh hYnew hμnres
+    have hnresmid : xNres Δ = xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+        ++ xRecordsFo xs μ) := by
+      have h1 := xNres_le_context₁ (Ys := Ys) (rcp := rcp) (rcp' := rcp') (xs := xs)
+        d himg hrules hunif hr
+      have h2 := xNres_le_of_preStar i hphase hconv.clpre
+      have h3 := (xTermPre_of_discardStar (R := R) (i := i) hdis).nres
+      omega
+    obtain ⟨ρ₀, ρ, σ, V', hrun, hok', hinv, hagree⟩ :=
+      exists_noUnif_data i hoktgt.wf hphase hconv.clpre hnresmid hded0 hresΓ
+    have hB' := (hB.noUnifStar hrun).discardStar hdis
+    -- either the rule the step added is still there, and it was there before, or it is gone
+    by_cases hsome : ∃ M : Term S α τ₀, XItem.know M (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Δ'
+    · obtain ⟨M, hM⟩ := hsome
+      obtain ⟨M₀, hr₀, rfl⟩ :=
+        exists_know_of_noUnifStar hrun (mem_know_of_discardStar hdis hM)
+      have hold : Term.subterms ((Val.isubst (diag μ) (fun _ : ι => r)) i) ⊆ xSt (Γ₁ ++ Γ₂) i := by
+        rcases mem_know_of_mem_block₁ d hr₀ with ⟨v₀, hv₀, hveq⟩ | heq
+        · -- it is an old rule's value, which the unifier fixes
+          intro w hw
+          have hfix : Val.isubst (diag μ) v₀ = v₀ :=
+            Val.isubst_diag_eq_self fun z hz => hμ z
+              (mem_xVars_of_mem_xValVars (Set.mem_biUnion hv₀ hz))
+          rw [hveq, hfix] at hw
+          have hmem : (⟨τ₀, v₀ i⟩ : STerm S α) ∈ xSt (Γ₁ ++ Γ₂) i :=
+            mem_xSt_of_mem_measVals hv₀
+              (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+          exact mem_xSt_of_mem_subterms hmem hw
+        · -- it is the rule the step added, and `hadded` says the system had it already
+          rw [XItem.substFo] at heq
+          simp only [XItem.know.injEq] at heq
+          obtain ⟨-, hMM, -⟩ := heq
+          obtain rfl := eq_of_heq hMM
+          have hGamma := hadded ρ₀ Term.idSubst (by rwa [isubst_diag_id])
+          intro w hw
+          have hmem : (⟨τ₀, (Val.isubst (diag μ) (fun _ : ι => r)) i⟩ : STerm S α) ∈
+              xSt (Γ₁ ++ Γ₂) i :=
+            mem_xSt_of_mem_measVals hGamma
+              (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+          exact mem_xSt_of_mem_subterms hmem hw
+      exact Set.ncard_le_ncard (xSt_subset_of_xStBut_of_old hB' hold) (xSt_finite (Γ₁ ++ Γ₂) i)
+    · exact Set.ncard_le_ncard
+        (xSt_subset_of_xStBut hB' (fun M hM => hsome ⟨M, hM⟩)) (xSt_finite (Γ₁ ++ Γ₂) i)
+
+end StClauseEq
+
 end StClause
 
 section Termination
