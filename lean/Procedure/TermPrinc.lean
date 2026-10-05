@@ -1299,6 +1299,52 @@ theorem finite_lists_of_finite {β : Type*} {A : Set β} (hA : A.Finite) (n : �
     rw [List.map_map]
     exact List.attach_map_subtype_val l
 
+/-- **Covers add up**: a relation that is a disjunction of relations each branching finitely up to
+`e` branches finitely up to `e`. Every rule of the procedure is read this way — `XStep` is three
+rules in one inductive, and `XTermSide` five. -/
+theorem exists_finite_cover_union {β : Type*} {r₁ r₂ : β → Prop} {e : β → β → Prop}
+    (h₁ : ∃ T : Set β, T.Finite ∧ ∀ x, r₁ x → ∃ x₀ ∈ T, e x x₀)
+    (h₂ : ∃ T : Set β, T.Finite ∧ ∀ x, r₂ x → ∃ x₀ ∈ T, e x x₀) :
+    ∃ T : Set β, T.Finite ∧ ∀ x, (r₁ x ∨ r₂ x) → ∃ x₀ ∈ T, e x x₀ := by
+  obtain ⟨T₁, hT₁, hc₁⟩ := h₁
+  obtain ⟨T₂, hT₂, hc₂⟩ := h₂
+  refine ⟨T₁ ∪ T₂, hT₁.union hT₂, fun x hx => ?_⟩
+  rcases hx with hx | hx
+  · obtain ⟨x₀, hx₀, he⟩ := hc₁ x hx
+    exact ⟨x₀, Or.inl hx₀, he⟩
+  · obtain ⟨x₀, hx₀, he⟩ := hc₂ x hx
+    exact ⟨x₀, Or.inr hx₀, he⟩
+
+/-- **A list has finitely many splittings.** Every rule of the procedure fires at a *position* in
+the system, so this is the first half of the finite data each per-rule cover is read off: the map
+to the length of the first part is injective, two splittings agreeing there agreeing outright. -/
+theorem finite_splits {β : Type*} (l : List β) :
+    {p : List β × β × List β | l = p.1 ++ p.2.1 :: p.2.2}.Finite := by
+  refine Set.Finite.of_finite_image (f := fun p : List β × β × List β => p.1.length) ?_ ?_
+  · refine (Set.finite_Iio l.length).subset ?_
+    rintro n ⟨p, hp, rfl⟩
+    have hlen : l.length = p.1.length + (p.2.2.length + 1) := by
+      rw [hp, List.length_append, List.length_cons]
+    refine Set.mem_Iio.mpr ?_
+    dsimp only
+    omega
+  · rintro p hp q hq hlen
+    obtain ⟨h1, h2⟩ := List.append_inj (hp.symm.trans hq) hlen
+    obtain ⟨h3, h4⟩ := List.cons.inj h2
+    exact Prod.ext h1 (Prod.ext h3 h4)
+
+/-- **And a finite set of names can be avoided, as many times over as a rule needs.** This is the
+second half: a rule draws fresh variables, and a cover has to pick them canonically. Where §4.1
+says "une variable fraîche" it presupposes a supply, and at this encoding the supply has to avoid
+the **reserved** names too (finding 126), so what is asked is that the unreserved names be
+infinite — which the thesis has for free, its `𝒴` being finite. -/
+theorem exists_injective_avoiding {A : Type*} {W : Set A} (hW : W.Infinite) (n : ℕ) :
+    ∃ f : Fin n → A, Function.Injective f ∧ ∀ i, f i ∈ W := by
+  obtain ⟨t, hts, hcard⟩ := hW.exists_subset_card_eq n
+  refine ⟨fun i => ((Finset.equivFinOfCardEq hcard).symm i : A), ?_, ?_⟩
+  · exact Subtype.val_injective.comp (Finset.equivFinOfCardEq hcard).symm.injective
+  · exact fun i => hts ((Finset.equivFinOfCardEq hcard).symm i).2
+
 /-- **A cover read off a finite set of recipes for building the successors.** This is the shape the
 per-rule obligations take: exhibit a finite set of *data* — a split of the list, a rewrite rule, a
 decomposition, an mgu — and a way of building a system from a datum, such that every successor is

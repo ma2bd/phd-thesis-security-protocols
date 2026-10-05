@@ -6155,7 +6155,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      items are the old ones together with the equation the rule adds, which is one of the finitely
      many `Qadd`'s first clause counts, read backwards. Counting a *system* rather than an item
      needed one new piece, `finite_lists_of_finite`: finitely many lists over a finite stock of
-     items, of bounded length. `Coalesce` is the other rule that invents nothing. The ones that
+     items, of bounded length. `Coalesce` is the other rule that invents nothing.
+
+     The shared substrate the seven remaining cases will be read off is in place: covers add up
+     over a disjunction of relations (`exists_finite_cover_union`, needed because `XStep` is three
+     rules in one inductive and `XTermSide` five), a list has finitely many **splittings**
+     (`finite_splits` — every rule fires at a position, and the map to the length of the first part
+     is injective), and a finite set of names can be avoided as many times over as a rule needs
+     (`exists_injective_avoiding`). The renaming that compares two choices of fresh names is
+     already there and is the one §4.1.3's own remark needed: `exists_renInv_of_injOn_fix`, which
+     extends an injection on a finite set to an invertible renaming **fixing everything outside it
+     and its image** — so a cover may transpose a rule's fresh names onto canonical ones and leave
+     the reservations alone. The ones that
      need the quotient are `Imitate` and `Project` among the priority rules, and the five main
      rules, each of which draws fresh names: `Imitate` one constraint variable per argument,
      `Project` the record it writes, `Relate` one, `Narrowing` the rewrite rule's own variables,
