@@ -4727,6 +4727,48 @@ theorem measT_lt_of_c_drop (i : ι) (hR : R.Finite) {Γ Γ₁ Γ' : XSystem S α
     have hc := h.pre.c
     omega
 
+/-- **`lem:term_princ`'s `Narrowing` case** (procedure.tex:6919–6962): the step consumes a
+narrowable term, so the first component drops, and the priority tail raises none. -/
+theorem measT_lt_narrowing (i : ι) (hR : R.Finite) {e : ElemRepl S α}
+    {Γ Γ₁ Γ' : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i)
+    (hr : (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i ∨
+      ClosedRed R (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α))
+    (hwf : XSysWF (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
+    (hstrat : XStrat (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
+    (hok : XNpsOk (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
+    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι,
+      XPrioStar (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) Θ₁ → XPrioStep Θ₁ Θ₂ →
+      ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν)
+    (hrun : XPrioStar (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) Γ') :
+    measT R Z Cst Γ' i < measT R Z Cst Γ i :=
+  measT_lt_of_narr_drop i hR (xNarr_lt_of_narrowing hnar ht₀ hsupp hr) hwf hstrat hok hcl hrun
+
+/-- **And `lem:term_princ`'s `Constrain` case** (procedure.tex:6963–6981): the step solves an
+equality constraint, so the second component drops with the first unmoved. -/
+theorem measT_lt_constrain (i : ι) (hR : R.Finite) {Γ₁ Γ₂ Γ' : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i)
+    (hwf : XSysWF (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (hstrat : XStrat (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (hok : XNpsOk (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι,
+      XPrioStar (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) Θ₁ →
+      XPrioStep Θ₁ Θ₂ → ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν)
+    (hrun : XPrioStar (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) Γ') :
+    measT R Z Cst Γ' i < measT R Z Cst (Γ₁ ++ XItem.eq u v :: Γ₂) i :=
+  measT_lt_of_c_drop i hR (xNarr_le_of_constrain hsupp) (cCount_constrain μ xs) hwf hstrat hok
+    hcl hrun
+
 end TermPrinc
 
 

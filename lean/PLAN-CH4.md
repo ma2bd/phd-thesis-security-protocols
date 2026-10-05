@@ -917,12 +917,15 @@ can be stated in the thesis' own terms:
   at the step alone (`xNormBased_congr`) — and the subsumption at the `Discard`'s target
   (`xSubsumes_context₁`), whose splice takes the rule's position as a length.
 
-  So what is left of `lem:term_princ` is its **other two cases**, which are one-liners from
-  `measT_lt_of_narr_drop` and `measT_lt_of_c_drop` over drops already proved
-  (`xNarr_lt_of_narrowing`, `cCount_constrain`), and then the lemma itself: the case analysis on the
-  main rule, where each case's hypotheses have to be **discharged from the invariants** of a
-  standard derivation rather than assumed. That discharge is the remaining work, and it is what
-  connects §4.5 to §4.3's invariants.
+  **And the other two cases are proved too** (`measT_lt_narrowing`, `measT_lt_constrain`), so **all
+  five cases of `lem:term_princ` are**: the thesis has exactly five (`Narrowing`, `Constrain`,
+  `Relate`, `Context-1`, `Context-2`), `Discard` being a priority rule and so never the step of a
+  lemma whose source is saturated for them.
+
+  So what is left of `lem:term_princ` is the lemma itself: the case analysis on the main rule, where
+  each case's hypotheses have to be **discharged from the invariants** of a standard derivation
+  rather than assumed. That discharge is the remaining work, and it is what connects §4.5 to §4.3's
+  invariants — the five case lemmas are the specification of exactly what has to be discharged.
 
   The one place its case differed, now settled: the subsumption is built at the
   **one-step target of the `Discard` that removes the rule the step added** (finding 112), and the
