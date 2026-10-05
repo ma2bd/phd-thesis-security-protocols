@@ -1951,6 +1951,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    mention is the term it puts there, or the variable itself. Restricting at the end turns the
    conditional invariant into `ImgIn`.
 
+   **One reading of this finding needs narrowing, though.** "A property of the algorithm, not of
+   mgus" is right for `SuppIn` and `ImgIn` — the counterexample above settles it — but **not** for
+   §4.5's own reading, `MguClosed`: *every node of every image is an instance of a node of the
+   problem* is a theorem about most general unifiers (`MguClosed.of_mgu`, finding 89). And the
+   counterexample is not one for it: the single node of `μ x = z` is `(var x)μ`, and `var x` **is**
+   a node of `f(x) =? f(y)`. That is the shape of the general argument too — the variables an mgu
+   creates are its own images of variables of the problem, so they are instances of nodes after all.
+   So the two conventions and §4.5's reading come apart: the first two are choices, the third is
+   forced.
+
    So `hμvars` and `hxs` can now be *discharged* rather than assumed, and the step-existence halves —
    starting with the second half of `lem:comp_fail` — are unblocked as far as the unifier is
    concerned. What they still need of the *values* is finding 48's diagonality: a value is a term only
@@ -4104,16 +4114,34 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    sitting in namespace `Preliminaires.Term` — bar `varFinset_subset_of_mem_subterms` and
    `var_mem_subterms`, which were in `Specification` and are now in the same namespace as the rest.
 
-   **The bridge** (`xMguClosed_of_mguClosed`). `MguClosed μ [(τ, u, v)]` with `u` and `v` terms of
-   the system gives `XMguClosed Γ i μ` outright: a node of the pair is a term of the system, `xSt`
-   being closed under subterms. And `exists_unifier_of_isubst_eq` — the bridge the completeness side
-   uses, from "the assignment unifies" to "there is a unifier with the rules' side conditions" —
-   now returns `MguClosed μ [(τ, u i, v i)]` beside `Mgu μ […]`.
+   **And it is not special to the algorithm**: *every* most general unifier is closed
+   (`MguClosed.of_mgu`). The reason is that two mgus factor through each other, and the
+   factorisation is forced to be a renaming exactly where it matters. With `σ` the algorithm's and
+   `μ` any other, `Mgu.general` read both ways gives `μ = σμ` and `σ = μσ`, and then
 
-   **What is left** is the same debt finding 121 names: `XStep` records a unifier meeting §4.1's
-   conditions, not the mgu the algorithm builds, and most-generality is not renaming-stable. So the
-   thesis' own query is answered and the fact is available where a *construction* hands over its
-   unifier; carrying it on the rules is the step still owed.
+   * `μ` moves no variable the problem does not have: if `p ∉ var(eqs)` then `σ p = p`, so
+     `(μ p)σ = p`, so `μ p` is a *variable* whose `σ`-image is `p`, and `σ`'s images staying inside
+     `var(eqs)` forces that variable to be `p`;
+   * at a variable `z` of one of `σ`'s images, `σ z = z` by idempotence, so `(μ z)σ = z` and `μ z`
+     is again a variable.
+
+   Reading `μ p = (σ p)μ` through `subterms_subst`, a node of `μ p` is then either a node of `σ p`
+   substituted — and those are instances of nodes of the problem, by the algorithm's invariant and
+   `σμ = μ` — or a node of `μ z` for `z` a variable of `σ p`, and there `μ z` is one variable,
+   which is `(var z)μ` with `var z` a node of the problem. **So finding 52's reading has to be
+   corrected one way**: `SuppIn` and `ImgIn` are properties of *that* algorithm and not theorems
+   about mgus, but `MguClosed` is a theorem about mgus.
+
+   **The bridge** (`xMguClosed_of_mgu`). `Mgu μ [(τ, u, v)]` with `u` and `v` terms of the system
+   gives `XMguClosed Γ i μ` outright: a node of the pair is a term of the system, `xSt` being
+   closed under subterms.
+
+   **What is left** is exactly finding 121's debt, and nothing more: `XStep.project`,
+   `XNarrowStep` and the two `Context` rules record a unifier meeting §4.1's conditions — `hunif`,
+   `hsupp`, `hxs`, `hμimg`, `hμvars` — but **not** that it is most general. The completeness side
+   constructs one (`exists_unifier_of_isubst_eq` returns `Mgu μ […]`), so the fact is available
+   wherever a construction hands its unifier over; carrying `Mgu` on the rules is the step still
+   owed, and it would discharge `XMguClosed` at every rule at once.
 
 90. **`qadd(Σρ) ≤ qadd(Σ)` is not immediate from "`ρ` is a renaming", because the binders are
    named.** The endgame of `lem:term_princ` reaches a system `Σ₂ = Σρ` with `ρ|var(Σ)` a renaming

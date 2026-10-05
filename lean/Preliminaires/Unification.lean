@@ -567,6 +567,15 @@ its nodes.
 
 section Closed
 
+/-- **A term whose instance is a variable is a variable**, substitution preserving the head. -/
+theorem Term.exists_var_of_subst_eq_var {σ : Subst S α α} {τ : S.Srt} {t : Term S α τ}
+    {x : α τ} (h : t.subst σ = Term.var x) : ∃ y : α τ, t = Term.var y := by
+  cases t with
+  | var y => exact ⟨y, rfl⟩
+  | app f hf ts =>
+    rw [Term.subst_app] at h
+    exact absurd h (by simp)
+
 /-- **The nodes of a problem**: the subterms of its equations' two sides. -/
 def eqnSubterms (eqs : List (Rule S α)) : Set ((υ : S.Srt) × Term S α υ) :=
   ⋃ e ∈ eqs, (Term.subterms e.lhs ∪ Term.subterms e.rhs)
@@ -944,6 +953,86 @@ theorem exists_mgu {eqs : List (Rule S α)} (h : ∃ θ : Subst S α α, Unifies
     exact ⟨w, hw, by rw [hnode w hw]⟩
 
 end Existence
+
+/-! ## `MguClosed` is a property of every most general unifier
+
+The algorithm's own invariant is what proves it (`exists_mgu`), but it is not special to the
+algorithm: **any** most general unifier has it. The reason is that the two mgus factor through each
+other, and the factorisation is forced to be a *renaming* exactly where it matters. Let `σ` be the
+algorithm's and `μ` any other; then `μ = σμ` and `σ = μσ` (`Mgu.general`, read both ways), and:
+
+* `μ` moves no variable the problem does not have — if `p ∉ var(eqs)` then `σ p = p`, so
+  `(μ p)σ = p`, so `μ p` is a variable whose `σ`-image is `p`, and `σ`'s images staying inside
+  `var(eqs)` forces that variable to be `p` itself;
+* at a variable `z` of one of `σ`'s images, `σ z = z` (idempotence), so `(μ z)σ = z` and `μ z` is a
+  **variable**.
+
+Reading `μ p = (σ p)μ` through `subterms_subst`, a node of `μ p` is then either a node of `σ p`
+substituted — and those are instances of nodes of the problem, by the algorithm's invariant and
+`σμ = μ` — or a node of `μ z` for `z` a variable of `σ p`, and there `μ z` is a single variable,
+which is `(var z)μ` with `var z` a node of the problem.
+
+So finding 89's reading is not a property of *that* algorithm, as `SuppIn` and `ImgIn` are
+(finding 52): it is a theorem about most general unifiers.
+-/
+
+section ClosedMgu
+
+/-- **Every most general unifier is closed** (finding 89): every node of every image is an instance
+of a node of the problem. -/
+theorem MguClosed.of_mgu {μ : Subst S α α} {eqs : List (Rule S α)} (h : Mgu μ eqs) :
+    MguClosed μ eqs := by
+  classical
+  obtain ⟨σ, hm, hsupp, himg, hcl⟩ := exists_mgu ⟨μ, h.unifies⟩
+  -- the two mgus factor through each other
+  have hσμ : ∀ p : Sigma α, μ p.1 p.2 = (σ p.1 p.2).subst μ :=
+    fun p => hm.general μ h.unifies p.1 p.2
+  have hμσ : ∀ p : Sigma α, σ p.1 p.2 = (μ p.1 p.2).subst σ :=
+    fun p => h.general σ hm.unifies p.1 p.2
+  -- so `μ` moves no variable the problem does not have
+  have hμsupp : ∀ p : Sigma α, p ∉ eqnVars eqs → μ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    have h1 : (μ p.1 p.2).subst σ = Term.var p.2 := by rw [← hμσ p, hsupp p hp]
+    obtain ⟨y, hy⟩ := Term.exists_var_of_subst_eq_var h1
+    rw [hy] at h1 ⊢
+    rw [Term.subst_var] at h1
+    by_cases hy' : (⟨p.1, y⟩ : Sigma α) ∈ eqnVars eqs
+    · exact absurd (himg ⟨p.1, y⟩ hy' p (by rw [h1]; simp)) hp
+    · rw [hsupp ⟨p.1, y⟩ hy'] at h1
+      exact h1
+  -- every node of one of `σ`'s images is an instance of a node of the problem, the variable it
+  -- fixes included
+  have hnodes : ∀ p : Sigma α, p ∈ eqnVars eqs → ∀ q ∈ (σ p.1 p.2).subterms,
+      ∃ w ∈ eqnSubterms eqs, q = (⟨w.1, w.2.subst σ⟩ : (υ : S.Srt) × Term S α υ) := by
+    intro p hp q hq
+    by_cases hfix : σ p.1 p.2 = Term.var p.2
+    · rw [hfix, Term.subterms_var, Set.mem_singleton_iff] at hq
+      exact ⟨⟨p.1, Term.var p.2⟩, var_mem_eqnSubterms hp, by rw [hq, Term.subst_var, hfix]⟩
+    · exact hcl p hfix q hq
+  intro p hp q hq
+  have hpV : p ∈ eqnVars eqs := by
+    by_contra hc
+    exact hp (hμsupp p hc)
+  rw [hσμ p] at hq
+  rcases Term.subterms_subst (σ p.1 p.2) μ hq with hc | hc
+  · obtain ⟨w, hw, rfl⟩ := hc
+    obtain ⟨w₀, hw₀, rfl⟩ := hnodes p hpV w hw
+    refine ⟨w₀, hw₀, ?_⟩
+    change (⟨w₀.1, (w₀.2.subst σ).subst μ⟩ : (υ : S.Srt) × Term S α υ)
+      = ⟨w₀.1, w₀.2.subst μ⟩
+    rw [← Term.subst_comp]
+    congr 1
+    exact Term.subst_congr fun z _ => (hσμ z).symm
+  · obtain ⟨z, hz, hzq⟩ := Set.mem_iUnion₂.mp hc
+    have hzV : z ∈ eqnVars eqs := himg p hpV z (Finset.mem_coe.mp hz)
+    have hzfix : σ z.1 z.2 = Term.var z.2 :=
+      Term.eq_var_of_subst_eq_self (hm.idempotent p.1 p.2) z (Finset.mem_coe.mp hz)
+    obtain ⟨y, hy⟩ := Term.exists_var_of_subst_eq_var
+      (show (μ z.1 z.2).subst σ = Term.var z.2 by rw [← hμσ z, hzfix])
+    rw [hy, Term.subterms_var, Set.mem_singleton_iff] at hzq
+    exact ⟨⟨z.1, Term.var z.2⟩, var_mem_eqnSubterms hzV, by rw [hzq, Term.subst_var, hy]⟩
+
+end ClosedMgu
 
 /-! ## §2.2's orientation convention, and what it gives at a simultaneous problem
 

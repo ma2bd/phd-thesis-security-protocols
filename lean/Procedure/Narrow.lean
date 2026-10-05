@@ -1241,7 +1241,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
   refine ⟨xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ) ++ xRecordsFo xs μ, ?_⟩
   obtain ⟨lv', hsat', hlvabs', hred', hstable, hkeyt⟩ :=
     exists_xSatBy_narrowing xs hRE hwf hstrat hres hrc hlevel hsat₀ hnar hR hmatch
-      (Finset.coe_subset.mp hrvarsS) hlfresh (hmguv i₀).1 hμfo hsol hargs₀
+      (Finset.coe_subset.mp hrvarsS) hlfresh (hmguv i₀) hμfo hsol hargs₀
   -- the step publishes the parameters the system published, so the recipes stay legal
   have hpars : xPars (xSubstFo μ ((Γ₁'' ++ jt :: Γ₂'') ++ xNorms ρ) ++ xRecordsFo xs μ)
       = xPars (Γ₁ ++ it :: Γ₂) := by

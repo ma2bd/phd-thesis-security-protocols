@@ -98,8 +98,7 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
       (∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) ∧ xs.Nodup ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) ∧
-      compFo μ lv = lv ∧ ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)] ∧
-        MguClosed μ [(⟨τ, u i, v i⟩ : Rule S α)] := by
+      compFo μ lv = lv ∧ ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)] := by
   classical
   set i₀ := Classical.arbitrary ι with hi₀
   set eqs : List (Rule S α) := [(⟨τ, u i₀, v i₀⟩ : Rule S α)] with heqs
@@ -113,7 +112,7 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
     intro e he
     rw [List.mem_singleton.mp he]
     exact (isubst_eq_iff i₀).mp heq
-  obtain ⟨μ, hm, hsupp, himg, hcl⟩ := exists_mgu ⟨_, hunif⟩
+  obtain ⟨μ, hm, hsupp, himg, -⟩ := exists_mgu ⟨_, hunif⟩
   refine ⟨μ, ((eqnVars eqs).filter fun p => μ p.1 p.2 ≠ Term.var p.2).toList,
     (isubst_diag_eq_iff i₀).mpr (hm.unifies _ (List.mem_singleton_self _)),
     fun p hp => ?_, fun p hp => ?_, Finset.nodup_toList _, fun p hp q hq => ?_,
@@ -137,10 +136,10 @@ theorem exists_unifier_of_isubst_eq [DecidableEq (Sigma α)] [Nonempty ι]
       rw [Subsingleton.elim i i₀]
     rw [this]
     exact hunif
-  · -- and it is a *most general* unifier of the pair, read at any index, with every node of an
-    -- image an instance of a node of the pair (finding 89)
+  · -- and it is a *most general* unifier of the pair, read at any index — from which finding 89's
+    -- reading of it follows, `MguClosed.of_mgu`
     rw [Subsingleton.elim i i₀]
-    exact ⟨hm, hcl⟩
+    exact hm
 
 /-- **The matcher extends the assignment to the rewrite rule's own variables**, and then the value
 of an environment rule and the part of the rule it matched are identified — which is what the
@@ -204,7 +203,7 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
     rw [heqs] at he
     obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
     exact (isubst_eq_iff i₀).mp (heq e' he')
-  obtain ⟨μ, hm, hsupp, himg, hcl⟩ := exists_mgu ⟨_, hunif⟩
+  obtain ⟨μ, hm, hsupp, himg, -⟩ := exists_mgu ⟨_, hunif⟩
   refine ⟨μ, ((eqnVars eqs).filter fun p => μ p.1 p.2 ≠ Term.var p.2).toList,
     fun e he => (isubst_diag_eq_iff i₀).mpr (hm.unifies ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩
       (by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩)),
