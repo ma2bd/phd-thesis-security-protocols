@@ -71,6 +71,61 @@ theorem XPhaseConv.clpre {i : ι} (h : XPhaseConv R Z i Γ) :
 
 end Conventions
 
+/-! ### The conventions under a renaming
+
+Finding 125: §4.1's conventions along a phase are conditions on *fixed* variables — the witnesses
+`Z` and the rewrite rules' own names — so they are not equivariant for an arbitrary invertible
+renaming, only for one that fixes those names. That is exactly the renaming the counting compares
+successors by, the fresh choices on both sides avoiding the reserved names.
+-/
+
+section ConvRen
+
+variable [DecidableEq (Sigma α)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+  {Γ : XSystem S α ι} {ρ σ : Ren S α}
+
+/-- **The variables a phase reserves**: the witnesses `Z` the sixth component is read at, and the
+variables of the rewrite rules. Finding 125 is that `XResvd` is a condition on these *fixed*
+names, so it is **not** equivariant for an arbitrary invertible renaming — one that carries a
+variable of the system onto a reserved name breaks it — but it is for a renaming fixing them. -/
+def xResvdSet (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) : Set (Sigma α) :=
+  {p | (∃ q : Sigma (Hole S α), p = ⟨q.1, Z q⟩) ∨
+    ∃ rule ∈ R, p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset}
+
+/-- **A renaming fixing the reservations keeps them.** -/
+theorem xResvd_ren (hinv : RenInv ρ σ) (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2)
+    (h : XResvd R Z Γ) : XResvd R Z (xRen ρ Γ) := by
+  refine ⟨fun q => ?_, fun rule hrule p hp => ?_⟩
+  · have hn := not_mem_xVars_ren hinv (h.zed q)
+    rwa [hfix ⟨q.1, Z q⟩ (Or.inl ⟨q, rfl⟩)] at hn
+  · have hn := not_mem_xVars_ren hinv (h.rules rule hrule p hp)
+    rwa [hfix p (Or.inr ⟨rule, hrule, hp⟩)] at hn
+
+variable [Kinds S]
+
+/-- **And so the conventions replay.** Both clauses quantify over the systems a priority run
+reaches, so both are read by pulling the run back along `ρ⁻¹`: the closedness clause then needs the
+step's decomposition pulled back too — `xSubstFo` and `xRecordsFo` commute with a renaming once the
+assignment is conjugated — and `xMguClosed_ren` to push the conclusion forwards again. -/
+theorem xPhaseConv_ren (hinv : RenInv ρ σ) (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2)
+    {i : ι} (h : XPhaseConv R Z i Γ) : XPhaseConv R Z i (xRen ρ Γ) := by
+  have hback : ∀ Θ : XSystem S α ι, XPrioStar (xRen ρ Γ) Θ → XPrioStar Γ (xRen σ Θ) := by
+    intro Θ hrun
+    have h' := xPrioStar_ren hinv.symm hrun
+    rwa [xRen_xRen hinv.left] at h'
+  refine ⟨fun Θ₁ Θ₂ hrun hstep ν L ys hdec => ?_, fun Θ hrun => ?_⟩
+  · have hdec' : xRen σ Θ₂ = xSubstFo (rcRen σ ρ ν) (xRen σ L)
+        ++ xRecordsFo (ys.map fun p : Sigma α => (⟨p.1, σ p.1 p.2⟩ : Sigma α)) (rcRen σ ρ ν) := by
+      rw [hdec, xRen_append, xSubstFo_ren hinv.right, xRecordsFo_ren hinv.symm]
+    have hcl := xMguClosed_ren hinv
+      (h.cl _ _ (hback _ hrun) (xPrioStep_ren hinv.symm hstep) _ _ _ hdec')
+    rwa [xRen_xRen hinv.right, rcRen_rcRen hinv] at hcl
+  · have hr := xResvd_ren hinv hfix (h.resvd _ (hback _ hrun))
+    rwa [xRen_xRen hinv.right] at hr
+
+end ConvRen
+
+
 /-! ## The cases, assembled
 
 Each case now reads off what a standard derivation carries: the bundle above at the system the step

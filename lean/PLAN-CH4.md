@@ -310,8 +310,9 @@ the thesis' justification from the fourth alone does not close). What §4.5 stil
   branching relation reaches finitely many points by the same induction
   (`finite_reflTransGen_of_wf`), which is expected finding 2 confirmed. What is left is the
   branching, and finding 121 says what it needs: most-general unifiers in the rules — which `XStep`
-  deliberately does not ask — plus a reading of `≡` to quotient by and the phase relation's
-  equivariance under a renaming.
+  deliberately does not ask, and which the rules now **record** (finding 124) — plus a reading of
+  `≡` to quotient by, which `XRenEq V` is, and the phase relation's equivariance under a renaming,
+  of which everything but the five rule cases of `XTermSide` is now proved.
 * **the polynomial size bound** — `lem:term_princ`'s second and third conclusions are **proved**
   (`ncard_xSt_le_of_phase_of_eq`, `ncard_xSt_le_of_phase`), and with them the run-level bound
   `|Λ|¹_st ≤ |Γ|¹_st + n·|ℛ|_st` with the phases counted (`ncard_xSt_le_of_termRun`), of which at
@@ -6056,11 +6057,19 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    * the **bisimulation**: the phase relation's equivariance under a renaming. Its per-step halves
      are in `Procedure/Rename.lean` (`xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`), its unifier
-     half is `Mgu.ren` (finding 124), and the **runs** now replay too — `xPreStar_ren`,
+     half is `Mgu.ren` (finding 124), and the **runs** replay too — `xPreStar_ren`,
      `xPrioStep_ren`, `xPrioStar_ren`, `xDiscardStar_ren`, each the obvious induction over the step
-     and none of them needing `R` closed under renaming, the relations not mentioning `R`. What is
-     not there yet is `XTermSide`, `XSysOk`, `XPhaseConv`, `XPreResolved` and the stopping
-     condition read under a renaming.
+     and none of them needing `R` closed under renaming, the relations not mentioning `R`. Of the
+     conditions a phase is read between, **all but one** are now done as well: the order itself is
+     equivariant (`xSubsumes_ren`, the witness being the old renaming conjugated), hence so is the
+     **stopping condition** (`xStop_ren`, which needs the order equivariant in both directions at
+     once); a pre-resolved system stays pre-resolved (`xPreResolved_ren`); all four components of
+     `XSysOk` survive (`xSysOk_ren`, the two negative ones — a variable the system does not
+     introduce, two distinct constraint variables asking for one value — being where invertibility
+     enters); and §4.1's conventions along the phase survive a renaming **fixing the reservations**
+     (`xPhaseConv_ren`, finding 125), which needed the dag of a renamed system to be the renamed
+     dag (`xSt_xRen`, true because a renaming adds no node) and `XMguClosed` read at the conjugated
+     assignment (`xMguClosed_ren`). What is left is `XTermSide` — the five rule cases themselves.
    * the **cover**: finitely many successors up to renaming. Its pieces exist — `R` is finite,
      `DecompFinite.lean` counts a rewrite rule's decompositions, a system has finitely many splits,
      and `Mgu.renaming_of_fixed` says the unifier is determined up to renaming — and the step from
@@ -6226,6 +6235,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    costs the counting nothing, and for the reason the convention exists: the successors being
    compared differ only in the *fresh* choices a phase makes, and the rules require those to avoid
    the reserved names on both sides, so a renaming matching them up can be taken to fix `V`.
+
+   **This is now discharged in that form.** `xResvdSet R Z` names the reserved variables — the
+   witnesses and the rewrite rules' own names — and `xResvd_ren` and `xPhaseConv_ren` take exactly
+   "`ρ` fixes `xResvdSet R Z`" and nothing more. Both clauses of `XPhaseConv` quantify over the
+   systems a priority run reaches, so both are proved by pulling the run back along `ρ⁻¹`; for the
+   closedness clause the step's own decomposition has to come back too, which it does because
+   `xSubstFo` and `xRecordsFo` commute with a renaming once the assignment is conjugated
+   (`rcRen`), and `rcRen ρ ρ⁻¹ (rcRen ρ⁻¹ ρ ν) = ν` closes the round trip.
 
    Worth noting where this does *not* bite. The reservations are what `qadd` is counted against,
    and §4.5 needs them for **every** rule of `ℛ` because `qadd` counts over all of them

@@ -3593,4 +3593,340 @@ theorem xDiscardStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XD
 
 end RunsRen
 
+/-! ## The conditions replay too
+
+`XTermPhase` is a run of the relations above between systems meeting a handful of conditions, so
+replaying a whole phase needs each condition read under a renaming. The cheapest are here: the
+order itself is equivariant — from which the phase's **stopping condition** replays, a renaming of
+a subsuming system subsuming the renaming — and a pre-resolved system stays pre-resolved.
+-/
+
+section CondRen
+
+variable {ν ν' : Ren S α}
+
+/-- **The order is equivariant**: renaming both sides of `Σ ≥ Σ'` by the same invertible `ν` keeps
+it. The witness is `ν` conjugating the old one — `ν ∘ ρ ∘ ν⁻¹` — so that `(Σν)ρᵛ = (Σρ)ν`, and then
+both clauses are the old ones read through `ν`, dropping the slack items commuting with a renaming
+and a renaming not turning a normality condition into anything else. -/
+theorem xSubsumes_ren (hinv : RenInv ν ν') {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
+    XSubsumes (xRen ν Γ) (xRen ν Γ') := by
+  obtain ⟨ρ, σ, hinvρ, heq, hnorm⟩ := h
+  have hkey : ∀ Δ : XSystem S α ι,
+      xRen (fun τ x => ν τ (ρ τ (ν' τ x))) (xRen ν Δ) = xRen ν (xRen ρ Δ) := by
+    have hcomp : (fun τ (x : α τ) => ν τ (ρ τ (ν' τ (ν τ x))))
+        = (fun τ (x : α τ) => ν τ (ρ τ x)) := by
+      funext τ x
+      rw [hinv.left]
+    intro Δ
+    rw [xRen_comp, xRen_comp, hcomp]
+  refine ⟨fun τ x => ν τ (ρ τ (ν' τ x)), fun τ x => ν τ (σ τ (ν' τ x)),
+    ⟨fun τ x => ?_, fun τ x => ?_⟩, ?_, fun it hit hslack => ?_⟩
+  · rw [hinv.left, hinvρ.left, hinv.right]
+  · rw [hinv.left, hinvρ.right, hinv.right]
+  · rw [hkey, xDropSlack_xRen ν (xRen ρ Γ), heq, xDropSlack_xRen ν Γ']
+  · rw [hkey] at hit
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rw [XItem.isSlack_ren] at hslack
+    exact mem_xRen_of_mem (hnorm jt hjt hslack)
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A renaming of a pre-resolved system is pre-resolved.** Both halves are the readings
+`XSubsumes.preResolved` already transports, taken forwards: a renamed constraint asks for a
+variable because the original did, and the covered sets are the images of disjoint sets under an
+injection. -/
+theorem xPreResolved_ren {ρ : Ren S α} (hρ : ρ.Injective) {Γ : XSystem S α ι}
+    (h : XPreResolved Γ) : XPreResolved (xRen ρ Γ) := by
+  obtain ⟨hvar, hpw⟩ := xPreResolved_iff_pairwise.mp h
+  refine xPreResolved_iff_pairwise.mpr ⟨fun it hit => ?_, ?_⟩
+  · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    exact (XItem.varRhs_ren hρ jt).mpr (hvar _ hjt)
+  · rw [xRen, List.pairwise_map]
+    refine hpw.imp fun {it jt} hd => ?_
+    rw [XItem.covered_ren, XItem.covered_ren, Set.disjoint_image_iff (Ren.sigma_injective hρ)]
+    exact hd
+
+/-- **And the stopping condition replays.** It is the one clause of a phase that quantifies over
+*all* the systems a priority run reaches, so it needs the order equivariant in both directions at
+once: a run out of `Θν` is a renaming of a run out of `Θ`, and a system subsuming `Γν` renames back
+to one subsuming `Γ`. -/
+theorem xStop_ren [Kinds S] (hinv : RenInv ν ν') {Γ Θ : XSystem S α ι}
+    (h : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
+    ∀ Λ : XSystem S α ι, XPrioStar (xRen ν Θ) Λ → ¬ XSubsumes (xRen ν Γ) Λ := by
+  intro Λ hrun hsub
+  refine h (xRen ν' Λ) (by rw [← xRen_xRen hinv.left Θ]; exact xPrioStar_ren hinv.symm hrun) ?_
+  have hback := xSubsumes_ren hinv.symm hsub
+  rwa [xRen_xRen hinv.left] at hback
+
+end CondRen
+
+/-! ## And so do the invariants
+
+`XSysOk` is four conditions, and each is a reading a renaming carries. §4.3.1's invariant
+(`XNpsOk`) is the first: it says a value the system does not have pre-resolved is a *subterm* of
+one it normalises, and applying a renaming to both sides keeps that — `ValsIn.subst`, read at the
+substitution a renaming is.
+-/
+
+section NpsRen
+
+variable {ρ σ : Ren S α}
+
+/-- **A constraint of a renamed system is a renamed constraint.** -/
+theorem exists_ded_of_mem_xRen {Γ : XSystem S α ι} {υ : S.Srt} {X : α υ} {t : Val S α ι υ}
+    (hmem : XItem.ded X t ∈ xRen ρ Γ) :
+    ∃ (X₀ : α υ) (t₀ : Val S α ι υ), XItem.ded X₀ t₀ ∈ Γ ∧ X = ρ υ X₀ ∧
+      t = Val.isubst (diag ρ.toSubst) t₀ := by
+  obtain ⟨it, hit, hite⟩ := List.mem_map.mp hmem
+  cases it <;> simp only [XItem.ren, XItem.ded.injEq, reduceCtorEq] at hite
+  obtain ⟨rfl, hX, ht⟩ := hite
+  exact ⟨_, _, hit, (eq_of_heq hX).symm, (eq_of_heq ht).symm⟩
+
+/-- **And a record of a renamed system a renamed record.** -/
+theorem exists_solFo_of_mem_xRen {Γ : XSystem S α ι} {υ : S.Srt} {x : α υ} {t : Val S α ι υ}
+    (hmem : XItem.solFo x t ∈ xRen ρ Γ) :
+    ∃ (x₀ : α υ) (t₀ : Val S α ι υ), XItem.solFo x₀ t₀ ∈ Γ ∧ x = ρ υ x₀ ∧
+      t = Val.isubst (diag ρ.toSubst) t₀ := by
+  obtain ⟨it, hit, hite⟩ := List.mem_map.mp hmem
+  cases it <;> simp only [XItem.ren, XItem.solFo.injEq, reduceCtorEq] at hite
+  obtain ⟨rfl, hx, ht⟩ := hite
+  exact ⟨_, _, hit, (eq_of_heq hx).symm, (eq_of_heq ht).symm⟩
+
+/-- **A renaming carries a variable-valued constraint to a variable-valued one**, which is why the
+renamed system has no more non-pre-resolved values than the renamed ones. -/
+theorem Val.isubst_ren_var {υ : S.Srt} (x : α υ) :
+    Val.isubst (diag ρ.toSubst) (fun _ : ι => Term.var x) = fun _ => Term.var (ρ υ x) := rfl
+
+/-- **The values a renamed system does not have pre-resolved are the renamings of the old ones.**
+Both readings of `nps` invert: a value asked for by two distinct variables is asked for by two
+distinct variables before the renaming, which is where invertibility enters — the renaming of a
+value determines the value. -/
+theorem xNps_xRen_subset (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    xNps (xRen ρ Γ) ⊆ valImg ρ.toSubst (xNps Γ) := by
+  rintro p (⟨X, hmem, hvar⟩ | ⟨X, Y, hX, hY, hne⟩)
+  · obtain ⟨X₀, t₀, hit, -, ht⟩ := exists_ded_of_mem_xRen hmem
+    refine ⟨⟨p.1, t₀⟩, Or.inl ⟨X₀, hit, fun x hc => hvar (ρ p.1 x) ?_⟩, by rw [← ht]⟩
+    dsimp only at hc
+    rw [ht, hc, Val.isubst_ren_var]
+  · obtain ⟨X₀, t₀, hitX, hXe, htX⟩ := exists_ded_of_mem_xRen hX
+    obtain ⟨Y₀, t₁, hitY, hYe, htY⟩ := exists_ded_of_mem_xRen hY
+    have hteq : t₁ = t₀ := by
+      have h := htY.symm.trans htX
+      rw [← Val.isubst_ren_ren (ρ := ρ) (σ := σ) hinv.left t₁, h,
+        Val.isubst_ren_ren hinv.left]
+    rw [hteq] at hitY
+    exact ⟨⟨p.1, t₀⟩, Or.inr ⟨X₀, Y₀, hitX, hitY, fun hc => hne (by rw [hXe, hYe, hc])⟩,
+      by rw [← htX]⟩
+
+/-- **And the values it normalises are exactly the renamings of the old ones.** -/
+theorem xNormVals_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xNormVals (xRen ρ Γ) = valImg ρ.toSubst (xNormVals Γ) := by
+  ext p
+  constructor
+  · intro hp
+    obtain ⟨t₀, hit, ht⟩ := exists_norm_of_mem_xRen (mem_xNormVals.mp hp)
+    exact ⟨⟨p.1, t₀⟩, hit, by rw [← ht]⟩
+  · rintro ⟨q, hq, rfl⟩
+    exact mem_xNormVals.mpr (mem_xRen_of_mem (ρ := ρ) hq)
+
+/-- **And the values its records bind are among the renamings of the old ones.** -/
+theorem xSolVals_xRen_subset (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xSolVals (xRen ρ Γ) ⊆ valImg ρ.toSubst (xSolVals Γ) := by
+  rintro p ⟨x, hx⟩
+  obtain ⟨x₀, t₀, hit, -, ht⟩ := exists_solFo_of_mem_xRen hx
+  exact ⟨⟨p.1, t₀⟩, ⟨x₀, hit⟩, by rw [← ht]⟩
+
+/-- **So §4.3.1's invariant replays**: the subterm readings it asserts are the old ones with the
+renaming applied to both sides. -/
+theorem xNpsOk_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} (h : XNpsOk Γ) :
+    XNpsOk (xRen ρ Γ) := by
+  refine ⟨?_, ?_⟩
+  · rw [xNormVals_xRen]
+    exact (h.nps.subst ρ.toSubst).mono_left (xNps_xRen_subset hinv Γ)
+  · rw [xNormVals_xRen]
+    exact (h.sol.subst ρ.toSubst).mono_left (xSolVals_xRen_subset ρ Γ)
+
+end NpsRen
+
+/-! ### Well-formedness, stratification and the separation of the kinds
+
+The other three conditions of `XSysOk` are positional or pointwise, and the renaming carries each
+reading: `xIntro`, `xCovered`, `xPars`, `xDed`, `dedLevel` and `maxpar` all commute with it (those
+are the lemmas above), and injectivity is what turns the two negative clauses — a variable the
+system does not introduce, two distinct constraint variables — around.
+-/
+
+section WFRen
+
+variable [DecidableEq (Sigma α)] {ρ σ : Ren S α}
+
+/-- **A renamed item's rule variables are the renamed ones.** -/
+theorem XItem.ruleVars_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.ruleVars (XItem.ren ρ it)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' XItem.ruleVars it := by
+  cases it <;> simp [XItem.ren, XItem.ruleVars, Val.vars_ren]
+
+/-- **A covering survives the renaming**, both the covered variable and the constraint's own. -/
+theorem xCovers_ren (ρ : Ren S α) {Γ : XSystem S α ι} {p x : Sigma α} (h : XCovers Γ p x) :
+    XCovers (xRen ρ Γ) ⟨p.1, ρ p.1 p.2⟩ ⟨x.1, ρ x.1 x.2⟩ := by
+  obtain ⟨it, hit, hd, hx⟩ := h
+  refine ⟨XItem.ren ρ it, mem_xRen_of_mem hit, ?_, ?_⟩
+  · rw [XItem.dedVar_ren, hd]
+    rfl
+  · rw [XItem.covered_ren]
+    exact ⟨x, hx, rfl⟩
+
+/-- **And so does Proposition 4.19's condition on an environment rule.** Its first clause needs
+that a renaming does not turn a non-variable into a variable; its second is the covering above,
+plus `dedLevel` and `maxpar` being unchanged. -/
+theorem xRuleOk_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ}
+    {t : Val S α ι τ} (h : XRuleOk Γ M t) :
+    XRuleOk (xRen ρ Γ) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) := by
+  refine ⟨fun y hy => ?_, fun x hx => ?_⟩
+  · obtain ⟨y₀, rfl⟩ : ∃ y₀ : α τ, M = Term.var y₀ := by
+      cases M with
+      | var x => exact ⟨x, rfl⟩
+      | app f hf ts => rw [Term.subst_app] at hy; exact absurd hy (by simp)
+    obtain rfl : y = ρ τ y₀ := by
+      rw [Term.subst_var, Ren.toSubst_apply, Term.var.injEq] at hy
+      exact hy.symm
+    rw [xPars_xRen]
+    exact ⟨⟨τ, y₀⟩, h.1 y₀ rfl, rfl⟩
+  · rw [Val.vars_ren] at hx
+    obtain ⟨x₀, hx₀, rfl⟩ := hx
+    obtain ⟨p, hcov, hdisj⟩ := h.2 x₀ hx₀
+    refine ⟨⟨p.1, ρ p.1 p.2⟩, xCovers_ren ρ hcov, ?_⟩
+    rcases hdisj with hc | hc
+    · exact Or.inl (by rw [Term.varFinset_ren']; exact Finset.mem_image_of_mem _ hc)
+    · exact Or.inr (by rw [dedLevel_xRen hρ, maxpar_ren hρ]; exact hc)
+
+/-- **Read at an item**, the environment rules being the `know` items. -/
+theorem XItem.stratOk_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} {it : XItem S α ι}
+    (h : XItem.StratOk Γ it) : XItem.StratOk (xRen ρ Γ) (XItem.ren ρ it) := by
+  cases it
+  case know M t => exact xRuleOk_ren hρ h
+  all_goals exact trivial
+
+/-- **And at the whole system**, which is Proposition 4.19's invariant renamed. -/
+theorem xStrat_ren (hρ : ρ.Injective) {Γ : XSystem S α ι} (h : XStrat Γ) :
+    XStrat (xRen ρ Γ) := by
+  intro it hit
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  exact XItem.stratOk_ren hρ (h jt hjt)
+
+/-- **§4.1's kinds stay separated**: a first-order variable of a value is the renaming of one, and
+the variables the renamed system introduces are the renamings of the ones it introduced. -/
+theorem xSep_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι}
+    (h : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) :
+    ∀ p ∈ xValVars (xRen ρ Γ), p ∉ xIntro (xRen ρ Γ) := by
+  intro p hp
+  rw [xValVars_xRen] at hp
+  obtain ⟨q, hq, rfl⟩ := hp
+  exact not_mem_xIntro_ren hinv (h q hq)
+
+variable [Kinds S]
+
+/-- **And its recipes stay legal at the renamed system.** For an equation this is where the
+binders matter: they are renamed too, so the set a recipe is read in is the renamed one. -/
+theorem XItem.recipesOk_ren (ρ : Ren S α) {Γ : XSystem S α ι} {it : XItem S α ι}
+    (h : XItem.RecipesOk Γ it) : XItem.RecipesOk (xRen ρ Γ) (XItem.ren ρ it) := by
+  cases it
+  case know M t => exact xRecipeOpen_ren h
+  case solSo X M => exact xRecipeOpen_ren h
+  case eqn Zs υ M N =>
+    have himg : ∀ {υ' : S.Srt} {A : Term S α υ'},
+        RecipeIn (xPars Γ ∪ xDed Γ ∪ {q | q ∈ Zs}) A →
+        RecipeIn (xPars (xRen ρ Γ) ∪ xDed (xRen ρ Γ) ∪
+            {q | q ∈ Zs.map fun r : Sigma α => (⟨r.1, ρ r.1 r.2⟩ : Sigma α)})
+          (A.subst ρ.toSubst) := by
+      intro υ' A hA
+      refine ⟨pubTerm_ren ρ hA.1, ?_⟩
+      have hz : (fun r : Sigma α => (⟨r.1, ρ r.1 r.2⟩ : Sigma α)) '' {q | q ∈ Zs}
+          = {q | q ∈ Zs.map fun r : Sigma α => (⟨r.1, ρ r.1 r.2⟩ : Sigma α)} := by
+        ext q
+        simp [Set.mem_image, List.mem_map, eq_comm]
+      rw [Term.varFinset_ren]
+      refine (Set.image_mono hA.2).trans ?_
+      rw [Set.image_union, Set.image_union, hz, xPars_xRen, xDed_xRen]
+    exact ⟨himg h.1, himg h.2⟩
+  all_goals exact trivial
+
+/-- **So a well-formed system has a well-formed renaming.** The induction is the one
+well-formedness is built by, each `snoc` clause read through the image. -/
+theorem xSysWF_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} (h : XSysWF Γ) :
+    XSysWF (xRen ρ Γ) := by
+  induction h with
+  | nil => exact .nil
+  | @snoc Δ it h hb hv hr ih =>
+    simp only [xRen_append, xRen_cons, xRen_nil]
+    refine XSysWF.snoc ih (fun p hp => ?_) ?_ (XItem.recipesOk_ren ρ hr)
+    · rw [XItem.intro_ren] at hp
+      obtain ⟨q, hq, rfl⟩ := hp
+      exact not_mem_xIntro_ren hinv (hb q hq)
+    · rw [XItem.ruleVars_ren, xCovered_xRen]
+      exact Set.image_mono hv
+
+end WFRen
+
+/-! ### The terms of a renamed system
+
+§4.5's first component is read at `xSt Γ i`, the dag of the system's values at one index, and the
+renamed system's dag is the renamed dag. That needs one fact about terms: a **renaming** adds no
+node, because what it puts at a variable is a variable, so the dag of `tρ` is the image of the dag
+of `t`. (A general substitution does add nodes, which is what `ncard_subterms_subst` has to pay
+for.)
+-/
+
+section StRen
+
+/-- **The dag of a renamed term is the renamed dag.** -/
+theorem Term.subterms_subst_ren (ρ : Ren S α) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst ρ.toSubst).subterms
+      = (fun w : (υ : S.Srt) × Term S α υ =>
+          (⟨w.1, w.2.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ)) '' t.subterms := by
+  induction t with
+  | var x => simp
+  | app f hf ts ih =>
+    simp only [Term.subst_app, Term.subterms_app, Set.image_insert_eq, Set.image_iUnion, ih]
+
+/-- **The values the measure reads off a renamed item are the renamed values.** -/
+theorem XItem.measVals_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.measVals (XItem.ren ρ it)
+      = (XItem.measVals it).map fun q =>
+          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
+  cases it <;> simp [XItem.ren, XItem.measVals]
+
+/-- **So the dag of a renamed system is the renamed dag**, index by index. -/
+theorem xSt_xRen (ρ : Ren S α) (Γ : XSystem S α ι) (i : ι) :
+    xSt (xRen ρ Γ) i
+      = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSt Γ i := by
+  have hfl : (xRen ρ Γ).flatMap XItem.measVals
+      = (Γ.flatMap XItem.measVals).map fun q =>
+          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
+    rw [xRen, List.flatMap_map, List.map_flatMap]
+    exact List.flatMap_congr fun it _ => XItem.measVals_ren ρ it
+  ext w
+  simp only [xSt, hfl, Set.mem_iUnion, List.mem_map, Set.mem_image, exists_prop]
+  constructor
+  · rintro ⟨q, ⟨r, hr, rfl⟩, hw⟩
+    dsimp only at hw
+    rw [isubst_diag_apply, Term.subterms_subst_ren, Set.mem_image] at hw
+    obtain ⟨v, hv, rfl⟩ := hw
+    exact ⟨v, ⟨r, hr, hv⟩, rfl⟩
+  · rintro ⟨v, ⟨r, hr, hv⟩, rfl⟩
+    refine ⟨_, ⟨r, hr, rfl⟩, ?_⟩
+    dsimp only
+    rw [isubst_diag_apply, Term.subterms_subst_ren]
+    exact ⟨v, hv, rfl⟩
+
+/-- **A renaming conjugated twice is the identity**, which is what reads an assignment of the
+renamed system back at the system. -/
+theorem rcRen_rcRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (rc : Subst S α α) :
+    rcRen ρ σ (rcRen σ ρ rc) = rc := by
+  funext τ y
+  rw [rcRen, rcRen, hinv.right, Term.subst_ren_ren hinv.right]
+
+end StRen
+
 end Procedure

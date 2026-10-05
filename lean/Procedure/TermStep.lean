@@ -486,6 +486,37 @@ end StBut
 
 end StBound
 
+/-! ### Read under a renaming
+
+The convention `XPhaseConv` carries — that every unifier the phase applies is closed in the sense
+above — is read at the system the step fired on, so replaying a phase under a renaming needs it
+equivariant. It is, and with no condition on the renaming beyond invertibility: the dag of the
+renamed system is the renamed dag (`xSt_xRen`), and the assignment the renamed step applies is the
+old one conjugated (`rcRen`).
+-/
+
+section MguClosedRen
+
+/-- **Closedness replays under a renaming.** -/
+theorem xMguClosed_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {i : ι}
+    {μ : Subst S α α} (h : XMguClosed Γ i μ) : XMguClosed (xRen ρ Γ) i (rcRen ρ σ μ) := by
+  intro y hne q hq
+  have hx : rcRen ρ σ μ y.1 y.2 = (μ y.1 (σ y.1 y.2)).subst ρ.toSubst := rfl
+  have hne' : μ y.1 (σ y.1 y.2) ≠ Term.var (σ y.1 y.2) := by
+    intro hc
+    rw [hx, hc, Term.subst_var, Ren.toSubst_apply, hinv.right] at hne
+    exact hne rfl
+  rw [hx, Term.subterms_subst_ren, Set.mem_image] at hq
+  obtain ⟨v, hv, rfl⟩ := hq
+  obtain ⟨w, hw, rfl⟩ := h ⟨y.1, σ y.1 y.2⟩ hne' v hv
+  refine ⟨⟨w.1, w.2.subst ρ.toSubst⟩, ?_, ?_⟩
+  · rw [xSt_xRen]
+    exact ⟨w, hw, rfl⟩
+  · dsimp only
+    rw [subst_rcRen hinv.left]
+
+end MguClosedRen
+
 end SubstSt
 
 /-! ## `lem:subst_phiN`: the narrowable terms under a substitution -/
@@ -6539,6 +6570,15 @@ theorem XPhaseOkBut.toSysOk {rc : Subst S α α} (h : XPhaseOkBut Γ rc) : XSysO
 
 theorem XPhaseOk.toSysOk {rc : Subst S α α} (h : XPhaseOk Γ rc) : XSysOk Γ :=
   h.toXPhaseOkBut.toSysOk
+
+/-- **And a renaming keeps all four**, which is what replaying a phase at a renamed system reads of
+its starting point. Each component is a reading the renaming carries; the two negative ones — a
+variable the system does not introduce, two distinct constraint variables asking for one value —
+are where invertibility enters. -/
+theorem xSysOk_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) (h : XSysOk Γ) :
+    XSysOk (xRen ρ Γ) :=
+  ⟨xSysWF_ren hinv h.wf, xStrat_ren hinv.injective h.strat, xSep_ren hinv h.sep,
+    xNpsOk_ren hinv h.nps⟩
 
 /-- **A pre-resolution step keeps all four**, by the lemmas `XPhaseOkBut.step` reads them off —
 and, no assignment being mentioned, with nothing left to discharge. -/
