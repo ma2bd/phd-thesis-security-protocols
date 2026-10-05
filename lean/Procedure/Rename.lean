@@ -2107,6 +2107,50 @@ theorem Val.isubst_ren_eq_self {τ : S.Srt} {t : Val S α ι τ}
   refine Term.subst_eq_self_of_eq_var fun p hp => ?_
   rw [Ren.toSubst, hfo p (Set.mem_iUnion.mpr ⟨i, hp⟩)]
 
+/-- **A renaming that fixes an item's variables fixes the item** — the three readings being the
+values, the recipes and what the item introduces, which is where an equation's binders sit. -/
+theorem XItem.ren_eq_self_of_fix {it : XItem S α ι}
+    (hv : ∀ p ∈ XItem.valVars it, ρ p.1 p.2 = p.2)
+    (hr : ∀ p ∈ XItem.recipeVars it, ρ p.1 p.2 = p.2)
+    (hi : ∀ p ∈ XItem.intro it, ρ p.1 p.2 = p.2) : XItem.ren ρ it = it := by
+  cases it with
+  | @pub τ w =>
+    rw [XItem.ren, hi ⟨τ, w⟩ rfl]
+  | @ded τ X t =>
+    rw [XItem.ren, hi ⟨τ, X⟩ rfl, Val.isubst_ren_eq_self hv]
+  | eq u v =>
+    rw [XItem.ren, Val.isubst_ren_eq_self fun p hp => hv p (Or.inl hp),
+      Val.isubst_ren_eq_self fun p hp => hv p (Or.inr hp)]
+  | neq u v =>
+    rw [XItem.ren, Val.isubst_ren_eq_self fun p hp => hv p (Or.inl hp),
+      Val.isubst_ren_eq_self fun p hp => hv p (Or.inr hp)]
+  | know M t =>
+    rw [XItem.ren, Val.isubst_ren_eq_self hv, Term.subst_ren_eq_self hr]
+  | eqn Zs M N =>
+    have hz : (Zs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) = Zs := by
+      refine (List.map_congr_left fun p hp => ?_).trans (List.map_id _)
+      rw [hi p hp]
+      rfl
+    rw [XItem.ren, hz, Term.subst_ren_eq_self fun p hp => hr p (Or.inl hp),
+      Term.subst_ren_eq_self fun p hp => hr p (Or.inr hp)]
+  | norm t =>
+    rw [XItem.ren, Val.isubst_ren_eq_self hv]
+  | @solFo τ x t =>
+    rw [XItem.ren, hi ⟨τ, x⟩ rfl, Val.isubst_ren_eq_self hv]
+  | @solSo τ X M =>
+    rw [XItem.ren, hi ⟨τ, X⟩ rfl, Term.subst_ren_eq_self hr]
+
+/-- **And a renaming that fixes a system's variables fixes the system.** This is what lets a cover
+move a rule's *fresh* names and leave the system they are fresh for alone. -/
+theorem xRen_eq_self_of_fix {Γ : XSystem S α ι} (h : ∀ p ∈ xVars Γ, ρ p.1 p.2 = p.2) :
+    xRen ρ Γ = Γ := by
+  rw [xRen]
+  refine (List.map_congr_left fun it hit => ?_).trans (List.map_id _)
+  refine XItem.ren_eq_self_of_fix (fun p hp => h p ?_) (fun p hp => h p ?_) (fun p hp => h p ?_)
+  · exact Or.inl (Or.inl (Set.mem_biUnion hit hp))
+  · exact Or.inl (Or.inr (Set.mem_biUnion hit hp))
+  · exact Or.inr (Set.mem_biUnion hit hp)
+
 /-! ### Reading the record's images in the renamed system
 
 The endgame compares the system the phase reaches with `Σρ` for an **invertible renaming** `ρ`

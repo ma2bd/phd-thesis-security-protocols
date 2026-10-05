@@ -1357,6 +1357,31 @@ theorem exists_finite_cover_of_image {β : Type*} {δ : Type*} {r : β → Prop}
     obtain ⟨d, hd, he⟩ := hg x hx
     exact ⟨g d, ⟨d, hd, rfl⟩, he⟩⟩
 
+/-- **A cover read off finite *data*, with no need to build the successor from it.** This is the
+shape the per-rule obligations actually take. `exists_finite_cover_of_image` asks for a function
+from the datum to a system, which at a dependently typed encoding means digging the rule's symbol
+and arguments back out of the item it fires at; here the datum is related to the successor rather
+than computing it, so each rule has only to say **two** things: that every successor arises at some
+datum of a finite set, and that two successors arising at the *same* datum are equivalent. The
+second is where the fresh names a rule invents are absorbed, by a renaming that transposes one
+choice onto the other. -/
+theorem exists_finite_cover_of_data {β : Type*} {δ : Type*} {r : β → Prop} {e : β → β → Prop}
+    {D : Set δ} (hD : D.Finite) {P : β → δ → Prop} (hex : ∀ x, r x → ∃ d ∈ D, P x d)
+    (hclass : ∀ (x y : β) (d : δ), r x → r y → P x d → P y d → e x y) :
+    ∃ T : Set β, T.Finite ∧ ∀ x, r x → ∃ x₀ ∈ T, e x x₀ := by
+  classical
+  refine ⟨Set.range fun d : {d : δ // d ∈ D ∧ ∃ x, r x ∧ P x d} => d.2.2.choose, ?_, ?_⟩
+  · have : Finite {d : δ // d ∈ D ∧ ∃ x, r x ∧ P x d} :=
+      Set.Finite.to_subtype (hD.subset fun _ h => h.1)
+    exact Set.finite_range _
+  · intro x hx
+    obtain ⟨d, hd, hPx⟩ := hex x hx
+    refine ⟨_, Set.mem_range_self
+      (⟨d, hd, x, hx, hPx⟩ : {d : δ // d ∈ D ∧ ∃ x, r x ∧ P x d}), ?_⟩
+    obtain ⟨hr₀, hP₀⟩ :=
+      (⟨d, hd, x, hx, hPx⟩ : {d : δ // d ∈ D ∧ ∃ x, r x ∧ P x d}).2.2.choose_spec
+    exact hclass x _ d hx hr₀ hPx hP₀
+
 /-- **And the degenerate case**: a relation with finitely many successors *on the nose* branches
 finitely up to any reflexive equivalence. Two of the nine rules are in this case — `Discard` and
 `Coalesce` invent no variable — so for them the quotient is not needed at all. -/

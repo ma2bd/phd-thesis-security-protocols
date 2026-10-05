@@ -6166,7 +6166,23 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      already there and is the one §4.1.3's own remark needed: `exists_renInv_of_injOn_fix`, which
      extends an injection on a finite set to an invertible renaming **fixing everything outside it
      and its image** — so a cover may transpose a rule's fresh names onto canonical ones and leave
-     the reservations alone. The ones that
+     the reservations alone. What the transposition then has to leave alone is the system itself,
+     and that is `xRen_eq_self_of_fix`: a renaming fixing a system's variables fixes the system,
+     read item by item at the three readings an item has (its values, its recipes, and what it
+     introduces, which is where an equation's binders sit).
+
+     One piece of **shape** is worth recording, because it decides how each case is written.
+     `exists_finite_cover_of_image` asks for a *function* from the datum to a system, and at a
+     dependently typed encoding that means digging a rule's symbol and arguments back out of the
+     item it fires at — the item carries them, but only up to a cast. So the cases are written
+     against `exists_finite_cover_of_data` instead, where the datum is *related* to the successor
+     rather than computing it: each rule then has only to say that every successor arises at some
+     datum of a finite set (immediate from the rule) and that two successors at the **same** datum
+     are equivalent. The second is the whole content, and it is one statement per rule: the rule's
+     only freedom at a fixed position is which fresh names it draws, so what is needed is a
+     renaming transposing one family of fresh names onto another. Two families may overlap, so the
+     transposition goes through a third family fresh for both — which is exactly where the "room
+     outside the reserved set" hypothesis is spent. The ones that
      need the quotient are `Imitate` and `Project` among the priority rules, and the five main
      rules, each of which draws fresh names: `Imitate` one constraint variable per argument,
      `Project` the record it writes, `Relate` one, `Narrowing` the rewrite rule's own variables,
