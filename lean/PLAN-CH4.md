@@ -292,6 +292,25 @@ facts) on another, so the two sequences interleave.
 
 ## Status: what is next
 
+**Where the chapter stands.** §4.1–§4.4 are done (soundness, the invariants, completeness), and so
+is §4.5 bar `prop:terminaison`: the priority rules terminate (`Procedure/PreTerm.lean`), the
+seven-component measure is built with all its per-rule lemmas, **`lem:term_princ` is proved**
+(`measT_lt_of_phase`) together with its size clause (`ncard_xSt_le_of_phase`), and the phase
+relation is **well founded** (`wellFounded_xTermPhase`). What §4.5 still owes is `prop:terminaison`
+itself, in two halves:
+
+* **finitely many reachable systems modulo `≡`** — the thesis gets this from the well-foundedness
+  above plus "le nombre de successeurs d'un système (modulo renommage) par les règles est fini" and
+  König's lemma. The finite-branching half is the work: the ten rules' instances modulo renaming,
+  for which `Procedure/DecompFinite.lean` already counts the decompositions of a rewrite rule. The
+  König step itself is not needed — a finitely branching tree whose branches are bounded is finite
+  by the same induction — which is expected finding 2 in the list above.
+* **the polynomial size bound** — which reads `lem:term_princ`'s *second* conclusion, that the size
+  does not rise when the five first components coincide, and then counts the size-raising steps by
+  the drops of those components. Finding 118 is about the branch readings that conclusion needs.
+
+The rest of this section is the older, more detailed record, read stage by stage.
+
 §4.1 and §4.2 are done, for the whole rule set, and so are §4.3.1 (Proposition 4.16), §4.3.3
 (Proposition 4.19) and §4.3.4 (Lemma 4.21 and Proposition 4.22, both lines) — with which the
 procedure's answer is correct end to end (`sol_of_resolved_derivation`). What remains is the rest of
