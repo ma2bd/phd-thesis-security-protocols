@@ -816,6 +816,62 @@ theorem finite_reflTransGen_of_wf {β : Type*} {r : β → β → Prop}
     · exact Set.mem_insert _ _
     · exact Set.mem_insert_of_mem _ (Set.mem_biUnion hz hzy)
 
+/-! ### And finitely many *classes* reached, which is what the thesis counts
+
+`finite_reflTransGen_of_wf` asks for branching to be finite on the nose, and that is **false** of
+the phase relation: a phase chooses fresh variables, so a system has infinitely many successors and
+only finitely many up to renaming, which is why the thesis counts "modulo renommage"
+(finding 121). So the clause has to be read against an equivalence, and the induction is the same
+one: a point's reachable classes are its own class together with the reachable classes of the
+finitely many successors a cover picks out.
+
+Two things are asked of the relation `e`, and they are what "modulo renaming" means: it is a
+**bisimulation** for `r` — an equivalent point has an equivalent successor — and each point has a
+*finite set of successors* covering all of them up to `e`. The cover has to sit inside the
+successors themselves, which is what lets the induction recurse on it. Of `e` itself only
+reflexivity and transitivity are used; symmetry is not, so the statement covers a simulation
+ordered one way as well.
+-/
+
+/-- **An equivalent point has an equivalent point reachable from it**, by the bisimulation one step
+at a time. -/
+theorem exists_reflTransGen_of_bisim {β : Type*} {r e : β → β → Prop}
+    (hbi : ∀ x x' y : β, e x x' → r x y → ∃ y', r x' y' ∧ e y y')
+    {x x' y : β} (hxx' : e x x') (h : Relation.ReflTransGen r x y) :
+    ∃ y', Relation.ReflTransGen r x' y' ∧ e y y' := by
+  induction h with
+  | refl => exact ⟨x', .refl, hxx'⟩
+  | @tail b c hab hbc ih =>
+    obtain ⟨b', hb', hbb'⟩ := ih
+    obtain ⟨c', hc', hcc'⟩ := hbi b b' c hbb' hbc
+    exact ⟨c', hb'.tail hc', hcc'⟩
+
+/-- **A well-founded relation that branches finitely *up to an equivalence* reaches finitely many
+classes.** This is the thesis' König step read where the thesis reads it, and it needs no König
+either: the recursion is the well-founded one. -/
+theorem exists_finite_cover_reflTransGen {β : Type*} {r e : β → β → Prop}
+    (hwf : WellFounded (fun y x => r x y))
+    (hrefl : ∀ x : β, e x x) (htrans : ∀ x y z : β, e x y → e y z → e x z)
+    (hbi : ∀ x x' y : β, e x x' → r x y → ∃ y', r x' y' ∧ e y y')
+    (hfin : ∀ x : β, ∃ T : Set β, T.Finite ∧ T ⊆ {y | r x y} ∧
+      ∀ y, r x y → ∃ y₀ ∈ T, e y y₀)
+    (x : β) :
+    ∃ T : Set β, T.Finite ∧ ∀ y, Relation.ReflTransGen r x y → ∃ y₀ ∈ T, e y y₀ := by
+  induction x using hwf.induction with
+  | _ x ih =>
+    obtain ⟨T, hTfin, hTsub, hTcov⟩ := hfin x
+    choose! U hUfin hUcov using fun z (hz : z ∈ T) => ih z (hTsub hz)
+    refine ⟨insert x (⋃ z ∈ T, U z), (hTfin.biUnion fun z hz => hUfin z hz).insert x,
+      fun y hy => ?_⟩
+    rcases Relation.ReflTransGen.cases_head hy with rfl | ⟨z, hz, hzy⟩
+    · exact ⟨x, Set.mem_insert _ _, hrefl x⟩
+    · obtain ⟨z₀, hz₀T, hzz₀⟩ := hTcov z hz
+      obtain ⟨y', hy', hyy'⟩ :=
+        exists_reflTransGen_of_bisim hbi hzz₀ hzy
+      obtain ⟨y₀, hy₀U, hy'y₀⟩ := hUcov z₀ hz₀T y' hy'
+      exact ⟨y₀, Set.mem_insert_of_mem _ (Set.mem_biUnion hz₀T hy₀U),
+        htrans y y' y₀ hyy' hy'y₀⟩
+
 /-- **`prop:terminaison`'s first clause, reduced to finite branching**: the systems a standard
 derivation respecting the stopping condition reaches, phase by phase, are finitely many — as soon as
 each system has finitely many phase-successors.
@@ -834,6 +890,27 @@ theorem finite_reach_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ
     (hfin : ∀ Θ : XSystem S α ι, {Λ | XTermPhase R Z i Θ Λ}.Finite) (Γ : XSystem S α ι) :
     {Λ | Relation.ReflTransGen (XTermPhase R Z i) Γ Λ}.Finite :=
   finite_reflTransGen_of_wf (wellFounded_xTermPhase (Cst := Cst) i hR hsubt hC) hfin Γ
+
+/-- **And the same clause read as the thesis reads it**, modulo renaming: the systems a standard
+derivation respecting the stopping condition reaches are finitely many **up to renaming**, as soon
+as a system's successors are. This is the form the hypothesis is *satisfiable* in — the one above
+asks for branching on the nose, which a phase's fresh variables rule out (finding 121).
+
+What is asked of `XRenEq` is that it be a bisimulation for the phase relation, which is the phase
+relation's equivariance under a renaming (`xMainStep_ren`, `xStep_ren`, `Mgu.ren` and the rest of
+`Procedure/Rename.lean`), and that a cover exist among the successors themselves. -/
+theorem exists_finite_cover_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
+    (hbi : ∀ Θ Θ' Λ : XSystem S α ι, XRenEq Θ Θ' → XTermPhase R Z i Θ Λ →
+      ∃ Λ', XTermPhase R Z i Θ' Λ' ∧ XRenEq Λ Λ')
+    (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      T ⊆ {Λ | XTermPhase R Z i Θ Λ} ∧ ∀ Λ, XTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq Λ Λ₀)
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq Λ Λ₀ :=
+  exists_finite_cover_reflTransGen (wellFounded_xTermPhase (Cst := Cst) i hR hsubt hC)
+    XRenEq.refl (fun _ _ _ h h' => h.trans h') hbi hfin Γ
 
 end Termination
 

@@ -111,6 +111,34 @@ theorem Val.isubst_renId {τ : S.Srt} (t : Val S α ι τ) :
 @[simp] theorem xRen_id (Γ : XSystem S α ι) : xRen (fun _ x => x) Γ = Γ := by
   rw [xRen, List.map_id'' XItem.ren_id]
 
+/-- **Renamings compose**, at a term and at a value. -/
+@[simp] theorem Ren.toSubst_comp (ρ ρ' : Ren S α) :
+    (ρ.toSubst.comp ρ'.toSubst : Subst S α α)
+      = (Ren.toSubst fun τ x => ρ' τ (ρ τ x)) := rfl
+
+theorem Term.subst_ren_comp (ρ ρ' : Ren S α) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst ρ.toSubst).subst ρ'.toSubst
+      = t.subst (Ren.toSubst fun ν x => ρ' ν (ρ ν x)) := by
+  rw [← Term.subst_comp, Ren.toSubst_comp]
+
+theorem Val.isubst_ren_comp (ρ ρ' : Ren S α) {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (diag ρ'.toSubst) (Val.isubst (diag ρ.toSubst) t)
+      = Val.isubst (diag (Ren.toSubst fun ν x => ρ' ν (ρ ν x))) t := by
+  funext i
+  exact Term.subst_ren_comp ρ ρ' (t i)
+
+/-- **And so do renamings of an item and of a system**, which is what makes being a renaming of one
+another an *equivalence* and not merely a relation. -/
+theorem XItem.ren_comp (ρ ρ' : Ren S α) (it : XItem S α ι) :
+    XItem.ren ρ' (XItem.ren ρ it) = XItem.ren (fun τ x => ρ' τ (ρ τ x)) it := by
+  cases it <;>
+    simp [XItem.ren, Term.subst_ren_comp, Val.isubst_ren_comp, List.map_map, Function.comp_def]
+
+theorem xRen_comp (ρ ρ' : Ren S α) (Γ : XSystem S α ι) :
+    xRen ρ' (xRen ρ Γ) = xRen (fun τ x => ρ' τ (ρ τ x)) Γ := by
+  rw [xRen, xRen, xRen, List.map_map]
+  exact List.map_congr_left fun it _ => XItem.ren_comp ρ ρ' it
+
 /-- **An injective renaming.** What the positional readings need, in a form an induction can
 carry. -/
 def Ren.Injective (ρ : Ren S α) : Prop := ∀ (τ : S.Srt) (x y : α τ), ρ τ x = ρ τ y → x = y
@@ -3473,6 +3501,41 @@ theorem dedLevel_subsumes {Γ Γ' : XSystem S α ι} (h : XSubsumes Γ Γ') :
   refine ⟨ρ, hinv.injective, fun p => ?_⟩
   rw [← dedLevel_xDropSlack Γ', ← heq, dedLevel_xDropSlack, dedLevel_xRen hinv.injective]
 
+
 end Subsume
+
+/-! ## Being a renaming of one another
+
+The thesis counts a system's successors **modulo renaming** — "le nombre de successeurs d'un
+système (modulo renommage) par les règles est fini" — and that is the right reading, because a
+phase chooses fresh variables and so a system has infinitely many successors on the nose
+(finding 121). `XSubsumes` is not the relation to count by: it is one-directional and carries
+finding 109's slack. What the counting asks for is the plain equivalence below.
+-/
+
+section RenEq
+
+/-- **Two systems are renamings of one another**: an *invertible* renaming of the whole system,
+binders included, carries one to the other. -/
+def XRenEq (Γ Δ : XSystem S α ι) : Prop :=
+  ∃ ρ σ : Ren S α, RenInv ρ σ ∧ Δ = xRen ρ Γ
+
+theorem XRenEq.refl (Γ : XSystem S α ι) : XRenEq Γ Γ :=
+  ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, (xRen_id Γ).symm⟩
+
+theorem XRenEq.symm {Γ Δ : XSystem S α ι} (h : XRenEq Γ Δ) : XRenEq Δ Γ := by
+  obtain ⟨ρ, σ, hinv, rfl⟩ := h
+  exact ⟨σ, ρ, hinv.symm, (xRen_xRen hinv.left Γ).symm⟩
+
+theorem XRenEq.trans {Γ Δ Θ : XSystem S α ι} (h : XRenEq Γ Δ) (h' : XRenEq Δ Θ) :
+    XRenEq Γ Θ := by
+  obtain ⟨ρ, σ, hinv, rfl⟩ := h
+  obtain ⟨ρ', σ', hinv', rfl⟩ := h'
+  refine ⟨fun τ x => ρ' τ (ρ τ x), fun τ x => σ τ (σ' τ x), ⟨fun τ x => ?_, fun τ x => ?_⟩,
+    xRen_comp ρ ρ' Γ⟩
+  · rw [hinv'.left, hinv.left]
+  · rw [hinv.right, hinv'.right]
+
+end RenEq
 
 end Procedure

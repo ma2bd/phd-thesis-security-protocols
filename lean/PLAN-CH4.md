@@ -6033,14 +6033,36 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `tμ` a renaming of `tσ` and not merely an instance. Note what the proof does *not* need: no
    `SuppIn`, no `ImgIn`, and `Mgu.inverse_of_fixed` needs no axioms at all.
 
-   **What is left is the quotient.** Two mgus of a step's problem now provably differ by a renaming
-   of the values, which is a *first-order* renaming of the terms; `≡` and `XSubsumes` are stated
-   with `xRen`, which renames the whole item — recipes and binders included. So the remaining work
-   is a reading of `≡` to count modulo, with the bridge from "the values are renamings of each
-   other" to "the systems are", together with the phase relation's equivariance under a renaming,
-   whose per-rule halves are in `Procedure/Rename.lean` and whose unifier half is `Mgu.ren`
-   (finding 124). The counting itself has its pieces: `DecompFinite.lean` counts a rewrite rule's
-   decompositions, `R` is finite, and a system has finitely many splits.
+   **The relation to count by is now in, and so is the induction.** `XRenEq Γ Δ` is "an invertible
+   renaming of the whole system, binders included, carries one to the other", and it is an
+   equivalence (`XRenEq.refl/symm/trans`, the transitivity needing renamings to compose, which is
+   `xRen_comp`). `XSubsumes` is **not** the relation to count by — one-directional, and carrying
+   finding 109's slack.
+
+   And the clause now has a form whose hypothesis is *satisfiable*
+   (`exists_finite_cover_of_termPhase`): the systems reached are finitely many **up to renaming**
+   as soon as each system's successors are. The induction is the same one that eliminated the
+   thesis' König step, read modulo an equivalence
+   (`exists_finite_cover_reflTransGen`): a point's reachable classes are its own class together
+   with the reachable classes of the finitely many successors a cover picks out. Two things are
+   asked, and they are exactly what "modulo renommage" means — that the equivalence be a
+   **bisimulation** for the phase relation, and that each system have a finite set of successors
+   covering the rest up to it, the cover sitting *inside* the successors so that the induction can
+   recurse on it. Of the equivalence itself only reflexivity and transitivity are used;
+   `exists_reflTransGen_of_bisim`, which carries a bisimulation along a whole run, needs no axioms
+   at all.
+
+   **What is left**, then, is the two hypotheses and nothing else:
+
+   * the **bisimulation**: the phase relation's equivariance under a renaming. Its per-rule halves
+     are in `Procedure/Rename.lean` (`xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`) and its
+     unifier half is `Mgu.ren` (finding 124); what is not there yet is `XTermSide`, `XSysOk`,
+     `XPhaseConv` and the stopping condition read under a renaming.
+   * the **cover**: finitely many successors up to renaming. Its pieces exist — `R` is finite,
+     `DecompFinite.lean` counts a rewrite rule's decompositions, a system has finitely many splits,
+     and `Mgu.renaming_of_fixed` says the unifier is determined up to renaming — and the step from
+     "the values are renamings of each other" to "the systems are" is the bridge to build, the
+     unifier's renaming being *first-order* where `XRenEq` renames whole items.
 
 122. **The one sentence finding 118's convention hangs on does not follow from the component the
    thesis reads it off — but it does follow from that one together with the first, and the branch
