@@ -4795,7 +4795,9 @@ starts from and the end of the step's priority phase, and the sixth bounded too,
 drops — and the case is closed — or all six agree, which is where the endgame starts. Each case of
 `lem:term_princ` is this, plus the seventh component's dichotomy. -/
 theorem measT_lt_or_eq_of_main (i : ι) {Γ Δ : XSystem S α ι} (h : XTermMain R i Γ Δ)
-    (hqadd : xQadd R Z Cst Δ ≤ xQadd R Z Cst Γ) :
+    (hqadd : xNarr R Δ i = xNarr R Γ i → cCount Δ = cCount Γ →
+      xLevelSum R Δ = xLevelSum R Γ → xNmatch R Δ i = xNmatch R Γ i → xNres Δ = xNres Γ →
+      xQadd R Z Cst Δ ≤ xQadd R Z Cst Γ) :
     measT R Z Cst Δ i < measT R Z Cst Γ i ∨
       (xNarr R Δ i = xNarr R Γ i ∧ cCount Δ = cCount Γ ∧ xLevelSum R Δ = xLevelSum R Γ ∧
         xNmatch R Δ i = xNmatch R Γ i ∧ xNres Δ = xNres Γ ∧
@@ -4810,7 +4812,7 @@ theorem measT_lt_or_eq_of_main (i : ι) {Γ Δ : XSystem S α ι} (h : XTermMain
   · exact Or.inl hlt
   rcases measT_lt_or_eq_of_nres (Z := Z) (C := Cst) hn hc hl hm h.nres with hlt | hr
   · exact Or.inl hlt
-  rcases measT_lt_or_eq_of_qadd hn hc hl hm hr hqadd with hlt | hq
+  rcases measT_lt_or_eq_of_qadd hn hc hl hm hr (hqadd hn hc hl hm hr) with hlt | hq
   · exact Or.inl hlt
   exact Or.inr ⟨hn, hc, hl, hm, hr, hq⟩
 
@@ -4823,16 +4825,19 @@ derivation's stopping condition forbids.
 The per-rule content is entirely in the four hypotheses; this is only the bookkeeping that reads
 them in the measure's order. -/
 theorem measT_lt_or_subsumes_of_main (i : ι) {Γ Δ Δ' : XSystem S α ι} {ρ : Ren S α}
-    (hmain : XTermMain R i Γ Δ') (hqadd : xQadd R Z Cst Δ' ≤ xQadd R Z Cst Γ)
-    (hdich : (∀ p ∈ xVarStarFinset Γ,
+    (hmain : XTermMain R i Γ Δ')
+    (hqadd : xNarr R Δ' i = xNarr R Γ i → cCount Δ' = cCount Γ →
+      xLevelSum R Δ' = xLevelSum R Γ → xNmatch R Δ' i = xNmatch R Γ i → xNres Δ' = xNres Γ →
+      xQadd R Z Cst Δ' ≤ xQadd R Z Cst Γ)
+    (hdich : xNres Δ' = xNres Γ → (∀ p ∈ xVarStarFinset Γ,
         dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel Γ p) ∨ xSar Δ' < xSar Γ)
-    (hsub : (∀ p ∈ xVarStarFinset Γ,
+    (hsub : xNres Δ' = xNres Γ → (∀ p ∈ xVarStarFinset Γ,
         dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel Γ p) → XSubsumes Γ Δ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
   rcases measT_lt_or_eq_of_main i hmain hqadd with h | ⟨hn, hc, hl, hm, hr, hq⟩
   · exact Or.inl h
-  rcases hdich with harity | hsar
-  · exact Or.inr (hsub harity)
+  rcases hdich hr with harity | hsar
+  · exact Or.inr (hsub hr harity)
   · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hsar)
 
 end MainCascade

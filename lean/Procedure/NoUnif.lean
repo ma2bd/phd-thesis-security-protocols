@@ -4297,10 +4297,10 @@ theorem measT_lt_or_subsumes_relate [Kinds S] [Nonempty ι] [Subsingleton ι] [F
     (xTermPreStep_relate i hR X₀ hrule hwf hwfΓ₁ hstrat hX₀).toMain.trans
       (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio).toMain
   refine measT_lt_or_subsumes_of_main (Z := Z) (Cst := Cst) (ρ := ρ) i hmain
-    (xQadd_le_relate i hR hsubt hC hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hrun hok hdis hpreΔ
-      hnodupΔ hsep hZres hRres)
-    (arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree hpreΔ
-      hnodupΔ) fun harity => ?_
+    (fun _ _ _ _ _ => xQadd_le_relate i hR hsubt hC hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hrun hok
+      hdis hpreΔ hnodupΔ hsep hZres hRres)
+    (fun _ => arity_eq_or_xSar_lt_relate hrule hX₀ hstrat hpreΓ hwfΓ₁ hwfΔ hok hdis hagree hpreΔ
+      hnodupΔ) fun _ harity => ?_
   refine xSubsumes_of_noUnifOk hwfΓ₁ hwfΔ hrun hok ?_ ?_ ?_ xDedAfter_relate ?_
       hpreΔ hnodupΔ (hcov_of_relate_readings hrule hX₀ hstrat hok)
       (lev_of_arity_eq_relate hX₀ hdis hagree harity) ?_ ?_
@@ -4519,11 +4519,11 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
     (xTermMain_context₂ i hR d hwf hwfΓ₁ hstrat hYnewDed hnorm himg hrules hunif).trans
       (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio).toMain
   refine measT_lt_or_subsumes_of_main (Z := Z) (Cst := Cst) (ρ := ρ) i hmain
-    (xQadd_le_context₂ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew hμnres hpreΓ
-      hwfΓ₁ hwfΔ hrun hok hdis hpreΔ hnodupΔ hstrat hsep hZres hRres)
-    (arity_eq_or_xSar_lt_context₂ d hrules hunif hsupp hxs hqfresh hYnew hμnres hpreΓ hwfΓ₁
-      hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat)
-    fun harity => xSubsumes_context₂ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
+    (fun _ _ _ _ _ => xQadd_le_context₂ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew
+      hμnres hpreΓ hwfΓ₁ hwfΔ hrun hok hdis hpreΔ hnodupΔ hstrat hsep hZres hRres)
+    (fun _ => arity_eq_or_xSar_lt_context₂ d hrules hunif hsupp hxs hqfresh hYnew hμnres hpreΓ
+      hwfΓ₁ hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat)
+    fun _ harity => xSubsumes_context₂ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
       hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity
 
 end Context2Princ
@@ -4929,11 +4929,11 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
   refine measT_lt_or_subsumes_of_main (Z := Z) (Cst := Cst) (ρ := ρ) i
     (xTermMain_context₁ i hR d hRmem hr hrules hsame hunif himg hμ hwf hstrat hYnewDed
       hnorm hsub hwf'₀ hnorm₀ heq₀ hknow hrun hdis hwfΓ₁ hstratΓ₁ hokΓ₁ hcl hprio)
-    (xQadd_le_context₁ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew hμnres hrw hadded
-      hpreΓ hwfΓ₁ hwfΔ hrun hok hdis hpreΔ hnodupΔ hstrat hsep hZres hRres)
-    (arity_eq_or_xSar_lt_context₁ d hrules hunif hsupp hxs hqfresh hYnew hμnres hpreΓ hwfΓ₁
-      hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat)
-    fun harity => xSubsumes_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
+    (fun _ _ _ _ _ => xQadd_le_context₁ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew
+      hμnres hrw hadded hpreΓ hwfΓ₁ hwfΔ hrun hok hdis hpreΔ hnodupΔ hstrat hsep hZres hRres)
+    (fun _ => arity_eq_or_xSar_lt_context₁ d hrules hunif hsupp hxs hqfresh hYnew hμnres hpreΓ
+      hwfΓ₁ hwfΔ hok hdis hagree hpreΔ hnodupΔ hstrat)
+    fun _ harity => xSubsumes_context₁ d hwfΓ₁ hwfΔ hrun hok hdis hYnew hzone hμ hstrat hrules
       hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity hcut hcut' hlen
 
 end Context1Princ

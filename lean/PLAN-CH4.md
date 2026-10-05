@@ -5658,6 +5658,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `nps` are `hwf`, `hstrat`, `hokΓ₁`; `sep` gives `hsep` (`xDed ⊆ xIntro`); `levels` and `avoids`
    are what the sixth component's transport reads. So the top level carries one invariant, not ten.
 
+   **Two more of the discharges are now done, and one interface moved.** Definition 4.4's second
+   half — two constraints asking for the same value are the same constraint — is
+   `eq_of_ded_of_preResolved`, read off `XPreResolved.disj`: both cover exactly that value's one
+   variable, so they cannot stand at two places of the list. With it and `varRhs`, every input to
+   `exists_noUnifOk_of_step` comes from the invariant, so the chain *phase ↦ `XNoUnifOk`* is
+   discharged end to end.
+
+   And the case skeleton's later hypotheses are now **conditional on the five equalities**
+   (`measT_lt_or_eq_of_main`, `measT_lt_or_subsumes_of_main`), which is what the thesis' own order
+   of business requires: the sixth component and the seventh's dichotomy both rest on the phase
+   being unification-free, and *that* is derived from `Nres(Σ₂) = Nres(Σ)` — which is only in hand
+   once the first five have been compared ("comme on a en particulier `Nres(Σ₂) = Nres(Σ)`",
+   procedure.tex:7013–7017). The five components need no such thing, so the cascade reaches the
+   branch first and the branch supplies the run.
+
    And then the lemma's own statement, which carries priority-saturation of `Σ'` explicitly, as the
    thesis does (finding 98(b)), and the stopping condition as the hypothesis that turns each case's
    `XSubsumes` alternative into `False`.

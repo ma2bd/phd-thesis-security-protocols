@@ -81,6 +81,44 @@ def XFresh (Γ : XSystem S α ι) : Prop :=
 
 end Resolved
 
+section PreResolvedEq
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Definition 4.4's second half, read as the endgame's invariant asks for it**: at a
+pre-resolved system, two constraints asking for the same value **are** the same constraint. Both
+cover exactly that value's one variable, and the covered sets of two distinct items are disjoint —
+so the two cannot stand at two places of the list. This is the half `Coalesce` needs, and what
+`exists_noUnifOk` asks of `𝒞₀`. -/
+theorem eq_of_ded_of_preResolved [Nonempty ι] {Γ : XSystem S α ι} (hpre : XPreResolved Γ)
+    {τ : S.Srt} {X X' : α τ} {t : Val S α ι τ} (h : XItem.ded X t ∈ Γ)
+    (h' : XItem.ded X' t ∈ Γ) : X = X' := by
+  classical
+  obtain ⟨y, rfl⟩ : ∃ y : α τ, t = fun _ => Term.var y := hpre.varRhs _ h
+  -- the one variable both constraints cover
+  have hcov : ∀ Y : α τ, (⟨τ, y⟩ : Sigma α) ∈
+      XItem.covered (XItem.ded Y (fun _ : ι => Term.var y) : XItem S α ι) := by
+    intro Y
+    refine Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, ?_⟩
+    simp
+  have hnd : ∀ (A B C : XSystem S α ι) (Y Y' : α τ),
+      Γ = A ++ XItem.ded Y (fun _ : ι => Term.var y) ::
+        (B ++ XItem.ded Y' (fun _ : ι => Term.var y) :: C) → False := by
+    intro A B C Y Y' hdec
+    exact Set.disjoint_left.mp (hpre.disj A B C _ _ hdec) (hcov Y) (hcov Y')
+  by_contra hne
+  obtain ⟨A, B, rfl⟩ := List.append_of_mem h
+  rcases List.mem_append.mp h' with hc | hc
+  · obtain ⟨A₁, A₂, rfl⟩ := List.append_of_mem hc
+    exact hnd A₁ A₂ B X' X (by simp)
+  · rcases List.mem_cons.mp hc with heq | hc'
+    · have h1 : X' = X := by simpa using heq
+      exact hne h1.symm
+    · obtain ⟨B₁, B₂, rfl⟩ := List.append_of_mem hc'
+      exact hnd A B₁ B₂ X X' rfl
+
+end PreResolvedEq
+
 /-! ## Pre-resolvedness as a `Pairwise` -/
 
 section Pairwise
