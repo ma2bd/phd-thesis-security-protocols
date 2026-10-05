@@ -6142,9 +6142,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      environment rules, and a renaming moves none of the three). Note what drops out here: the
      phase's own conditions are not read at all, because the extra premises `XTermPhase` carries
      only *restrict* its successors, and a cover of a larger relation covers a smaller one. What is
-     left is finite branching for `XTermSide`, for `XStep` and for `XDiscardStep` — nine rules,
-     each a finite choice of a split, a rewrite rule, a decomposition and an mgu, with the fresh
-     names absorbed by the quotient.
+     left is finite branching for `XTermSide`, for `XStep` and for `XDiscardStep`, and the shape
+     each of those takes is settled: exhibit a finite set of **data** — a split of the list, a
+     rewrite rule, a decomposition, an mgu — and a way of building a system from a datum, such that
+     every successor is equivalent to one so built (`exists_finite_cover_of_image`). The fresh
+     names a rule invents need not be guessed right, because the equivalence absorbs them.
+
+     Two of the nine rules do not even need that much. `Discard` and `Coalesce` invent **no**
+     variable, so their successors are finitely many *on the nose* — for `Discard`, the split of
+     the list and then the recipes deriving the value the rule removes, which §4.5's own counting
+     already knows to be finitely many (`finite_xDed_eq`, `facts_pairs_finite`) — and
+     `exists_finite_cover_of_finite` turns that into a cover with no quotient at all. The ones that
+     need the quotient are `Imitate` and `Project` among the priority rules, and the five main
+     rules, each of which draws fresh names: `Imitate` one constraint variable per argument,
+     `Project` the record it writes, `Relate` one, `Narrowing` the rewrite rule's own variables,
+     and the two `Context` rules the block's `Ys` together with the recorded support.
 
 122. **The one sentence finding 118's convention hangs on does not follow from the component the
    thesis reads it off — but it does follow from that one together with the first, and the branch

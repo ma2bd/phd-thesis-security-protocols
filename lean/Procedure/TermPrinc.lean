@@ -1283,6 +1283,26 @@ theorem exists_finite_cover_of_measure {β : Type*} {γ : Type*} {lt : γ → γ
       exact ⟨y₀, Set.mem_insert_of_mem _ (Set.mem_biUnion hz₀' hy₀),
         htrans y y' y₀ hey' hey₀⟩
 
+/-- **A cover read off a finite set of recipes for building the successors.** This is the shape the
+per-rule obligations take: exhibit a finite set of *data* — a split of the list, a rewrite rule, a
+decomposition, an mgu — and a way of building a system from a datum, such that every successor is
+equivalent to one so built. The fresh names a rule invents need not be guessed right: the
+equivalence absorbs them. -/
+theorem exists_finite_cover_of_image {β : Type*} {δ : Type*} {r : β → Prop} {e : β → β → Prop}
+    {D : Set δ} (hD : D.Finite) (g : δ → β) (hg : ∀ x, r x → ∃ d ∈ D, e x (g d)) :
+    ∃ T : Set β, T.Finite ∧ ∀ x, r x → ∃ x₀ ∈ T, e x x₀ :=
+  ⟨g '' D, hD.image g, fun x hx => by
+    obtain ⟨d, hd, he⟩ := hg x hx
+    exact ⟨g d, ⟨d, hd, rfl⟩, he⟩⟩
+
+/-- **And the degenerate case**: a relation with finitely many successors *on the nose* branches
+finitely up to any reflexive equivalence. Two of the nine rules are in this case — `Discard` and
+`Coalesce` invent no variable — so for them the quotient is not needed at all. -/
+theorem exists_finite_cover_of_finite {β : Type*} {r : β → Prop} {e : β → β → Prop}
+    (hrefl : ∀ x : β, e x x) (hfin : {x | r x}.Finite) :
+    ∃ T : Set β, T.Finite ∧ ∀ x, r x → ∃ x₀ ∈ T, e x x₀ :=
+  ⟨{x | r x}, hfin, fun x hx => ⟨x, hx, hrefl x⟩⟩
+
 /-- **Finite branching up to an equivalence composes**, and this one needs no well-foundedness at
 all: the cover of a composition is the union, over the cover of the first relation, of the covers
 of the second. What makes it go is that the second relation be read up to the equivalence — a
