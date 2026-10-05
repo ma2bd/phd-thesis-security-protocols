@@ -5687,6 +5687,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    thesis does (finding 98(b)), and the stopping condition as the hypothesis that turns each case's
    `XSubsumes` alternative into `False`.
 
+117. **`Context-1`'s fourth component is the one place the encoding's proof is stronger than the
+   thesis', and that costs the case its interface.** The thesis bounds `nmatch` at this rule from
+   `(Φσ₂)^{𝒩₂} ⊆ (Φ₂)^{𝒩₂} ⊆ (Φ^𝒩)σ₂` (procedure.tex:7240–7251), and that inclusion rests on the
+   **first** component alone — "comme nous avons supposé `narr(Σ₂)=narr(Σ₁)=narr(Σ)`". Only after
+   `nmatch` *and* `nres` have been assumed equal does it say "comme précédemment la pré-résolution
+   s'effectue sans unification" and bring in `lem:preres_nounif` (procedure.tex:7272–7275).
+
+   `xNmatch_le_context₁` takes a shortcut: it pulls the rules back along the **unification-free**
+   run (`exists_know_of_noUnifStar`), which is a cleaner statement but needs the fifth component's
+   equality — and the cascade reads `nmatch` *before* the fifth. So the case cannot derive its run
+   inside the branch the way `Relate` and `Context-2` now do, and it keeps the run-level interface:
+   `hrun`, `hok`, `hagree` stay hypotheses there.
+
+   **The fix is one brick**: `lem:subst_phiN`'s second half along a *general* pre-resolution phase —
+   every rule of `Φ'^{𝒩'}` at the phase's end is a rule of `Φ^𝒩` with its value substituted by the
+   phase's own unifiers, conditional on the first component only. The per-step halves exist
+   (`exists_xRule_of_substFo_of_xNarr_eq` for a substituting step, and `Coalesce`/`Imitate` change no
+   value at all), so what is missing is the induction that composes them and carries the composite
+   unifier as data. With it, `xNmatch_le_context₁` loses its run and `Context-1` joins the other two
+   at derivation level.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
