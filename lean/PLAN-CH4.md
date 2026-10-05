@@ -4083,6 +4083,34 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    *variables*, which is what §4.3's invariants needed. It is the one hypothesis §4.5's per-rule
    lemmas take rather than prove, and proving it belongs with `Preliminaires/Unification.lean`.
 
+   **Scoping it turned up two things.** The invariant to add to `exists_mgu_aux` is
+
+   > `∀ p, σ p ≠ p → ∀ q ∈ st(σ p), ∃ w ∈ st(eqs), q = wσ`
+
+   conditional on the support exactly as `XMguClosed` is (unconditionally it is false at the
+   identity, a problem with no variables having no variable among its subterms). Each of the
+   algorithm's branches carries it: *drop* and *decompose* by monotonicity of `st(eqs)` (the
+   arguments of a clash-free pair are subterms of it), and *eliminate* by `subterms_subst` read
+   twice — once at `σ x = uσ'`, where a subterm is an instance of a subterm of `u` or sits in an
+   image of `σ'`, and once to pull `st(restρ)` back to `st(rest)ρ ∪ st(u)`, the occurs check
+   (`x ∉ var(u)`) being what makes `wρ = w` for `w ∈ st(u)` so that `wσ' = wσ`.
+
+   The obstacle is **file order**, and it is worth knowing before starting: `Term.subterms` is
+   defined in `Specification/Bounds.lean`, which is far downstream of
+   `Preliminaires/Unification.lean` (that file reaches only `Preliminaires.Size`). So the invariant
+   cannot be stated where the algorithm is proved. The clean move is to lift `Term.subterms` and
+   its basic API — `subterms_var`, `subterms_app`, `self_mem_subterms`, `subterms_subset`,
+   `varFinset_subset_of_mem_subterms`, `subterms_subst`, `mem_subterms_subst` — out of
+   `Specification/Bounds.lean` into a `Preliminaires/Subterms.lean` imported by both. Nothing is
+   renamed: the declarations already sit in namespace `Preliminaires.Term`.
+
+   And note what the result would and would not buy. `XMguClosed` proved of the mgu
+   `exists_mgu` builds does **not** discharge the hypothesis at a step, for the same reason
+   finding 118's convention does not: `XStep` records a unifier meeting §4.1's conditions, not an
+   mgu, and most-generality is not renaming-stable (finding 121). So this is the mathematical
+   content of the thesis' own query closed, with the link to the rules still owed — the same debt
+   finding 121 names.
+
 90. **`qadd(Σρ) ≤ qadd(Σ)` is not immediate from "`ρ` is a renaming", because the binders are
    named.** The endgame of `lem:term_princ` reaches a system `Σ₂ = Σρ` with `ρ|var(Σ)` a renaming
    and concludes "comme `ρ|var(Σ)` est un renommage, on en déduit `qadd(Σ₂) ≤ qadd(Σ)`"
