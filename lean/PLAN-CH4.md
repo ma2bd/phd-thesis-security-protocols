@@ -5717,8 +5717,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that the added rule is eliminable from `Σ₂` and stays so, hence absent from a priority-saturated
    `Σ'` (procedure.tex:7220–7232).
 
-   So `xNmatch_le_context₁` has lost its run, and `Context-1`'s fourth component is read off the
-   first alone, as the thesis reads it.
+   So `xNmatch_le_context₁` has lost its run, `Context-1`'s fourth component is read off the first
+   alone as the thesis reads it, and the case now reads at **derivation** level like the other two:
+   the phase enters as it is and the run, its invariant and its renaming are derived inside the
+   branch that has them.
 
 ## Plan for the rest, and what the encoding should let us cut
 
