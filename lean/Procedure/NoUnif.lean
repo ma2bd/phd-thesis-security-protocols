@@ -2185,6 +2185,65 @@ theorem exists_know_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
   obtain rfl := eq_of_heq ht
   exact ⟨_, hjt, (eq_of_heq hM).symm⟩
 
+/-- **A unification-free step keeps the reading of which terms are old** (`XStBut`): all three rules
+apply a second-order record, which leaves the values alone, and the only one that touches a value is
+`Imitate`, which replaces a constraint's by its arguments — subterms of what it replaced, so still
+old. The exception being tracked is a `know` item's value, which no rule of the phase touches at
+all. -/
+theorem XStBut.noUnifStep {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val S α ι τ₀} {i : ι}
+    {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (hB : XStBut F v₀ i Γ)
+    (hstep : XNoUnifStep Γ ρ Δ) : XStBut F v₀ i Δ := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    refine (hB.mono fun it hit => ?_).xSubstSo _
+    simp only [List.mem_append, List.mem_cons] at hit
+    rcases hit with hc | rfl | hc | rfl | hc
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+    · exact Or.inr rfl
+    · exact Or.inl (by simp only [List.mem_append, List.mem_cons]; tauto)
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    refine XStBut.xSubstSo (fun it hit => ?_) _
+    -- the constraint the step takes apart carries the arguments the block asks for
+    have hold := hB (XItem.ded X (fun j => Term.app f hf fun k => ts k j))
+      (List.mem_append_right _ (List.mem_cons_self ..))
+    simp only [List.mem_append, List.mem_cons] at hit
+    rcases hit with (hc | hc) | rfl | hc
+    · exact hB it (List.mem_append_left _ hc)
+    · obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hc
+      refine Or.inl fun q hq w hw => ?_
+      obtain rfl : q = ( ⟨S.argSort f k, ts k⟩ : XVal S α ι) := List.mem_singleton.mp hq
+      rcases hold with hgood | ⟨M, hM⟩
+      · refine hgood ⟨τ, fun j => Term.app f hf fun k' => ts k' j⟩
+          (List.mem_singleton_self _) ?_
+        rw [Term.subterms_app]
+        exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨k, hw⟩)
+      · exact absurd hM (by simp)
+    · exact Or.inl fun q hq => absurd hq (by simp [XItem.measVals])
+    · exact hB it (List.mem_append_right _ (List.mem_cons_of_mem _ hc))
+  | @project Γ₁ Γ₂ τ X M f hf ts xs hrule hleg hxs hstep =>
+    have h0 : XStBut F v₀ i (Γ₁ ++ XItem.solSo X M :: Γ₂) := by
+      intro it hit
+      rcases List.mem_append.mp hit with hc | hc
+      · exact hB it (List.mem_append_left _ hc)
+      · rcases List.mem_cons.mp hc with rfl | hc'
+        · exact Or.inl fun q hq => absurd hq (by simp [XItem.measVals])
+        · exact hB it (List.mem_append_right _ (List.mem_cons_of_mem _ hc'))
+    refine (h0.xSubstSo (oneSubst X M)).mono fun it hit => ?_
+    rcases List.mem_append.mp hit with hc | hc
+    · exact Or.inl hc
+    · obtain ⟨p, -, rfl⟩ := List.mem_map.mp hc
+      exact Or.inr rfl
+
+/-- **And so does a whole run of them.** -/
+theorem XStBut.noUnifStar {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val S α ι τ₀} {i : ι}
+    {Γ Δ : XSystem S α ι} {ρ : Subst S α α} (hB : XStBut F v₀ i Γ)
+    (hrun : XNoUnifStar Γ ρ Δ) : XStBut F v₀ i Δ := by
+  induction hrun with
+  | refl => exact hB
+  | tail _ hstep ih => exact ih.noUnifStep hstep
+
 /-- **A run creates no rule of `Φ`**: every rule of the system it reaches is a rule of the system
 it started from, its recipe read through the record and its value untouched. -/
 theorem exists_know_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}

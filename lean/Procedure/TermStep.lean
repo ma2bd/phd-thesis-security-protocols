@@ -346,6 +346,76 @@ theorem ncard_xSt_le_of_block [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {i :
   exact le_trans (Set.ncard_image_le ((xSt_finite (Γ₁ ++ Γ₂) i).union hT))
     (Set.ncard_union_le _ _)
 
+/-! ### Which terms a phase can add
+
+`lem:term_princ`'s **second** conclusion says the size does not rise at all once the measure's five
+first components coincide. At the two `Context` rules the step is then a pure insertion — its
+unifier fixes everything the system had — so the only term it can add is the value of the one rule
+`Context-1` derives, and the question is whether that rule is still there at the phase's end. So the
+invariant to carry along the phase is **"every value's terms are old, bar the one this rule
+publishes"**. -/
+
+section StBut
+
+/-- **Every value the system carries has all its terms in `F`, bar one value a `know` item
+carries.** The exception is tracked as a *value*, not as an item, because the phase's records move
+the recipe and leave the value alone. -/
+def XStBut (F : Set (STerm S α)) {τ₀ : S.Srt} (v₀ : Val S α ι τ₀) (i : ι)
+    (Γ : XSystem S α ι) : Prop :=
+  ∀ it ∈ Γ, (∀ q ∈ XItem.measVals it, Term.subterms (q.2 i) ⊆ F) ∨
+    ∃ M : Term S α τ₀, it = XItem.know M v₀
+
+/-- **With the exception gone, the terms of the system are old.** -/
+theorem xSt_subset_of_xStBut {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val S α ι τ₀} {i : ι}
+    {Γ : XSystem S α ι} (hB : XStBut F v₀ i Γ)
+    (hno : ∀ M : Term S α τ₀, XItem.know M v₀ ∉ Γ) : xSt Γ i ⊆ F := by
+  intro w hw
+  obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp (by simpa using hq)
+  rcases hB it hit with hc | ⟨M, rfl⟩
+  · exact hc q hqit hwq
+  · exact absurd hit (hno M)
+
+/-- **It is read off the items, so a system whose items are the system's own keeps it.** -/
+theorem XStBut.mono {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val S α ι τ₀} {i : ι}
+    {Γ Δ : XSystem S α ι} (hB : XStBut F v₀ i Γ)
+    (h : ∀ it ∈ Δ, it ∈ Γ ∨ XItem.measVals it = ([] : List (XVal S α ι))) :
+    XStBut F v₀ i Δ := by
+  intro it hit
+  rcases h it hit with hc | hc
+  · exact hB it hc
+  · exact Or.inl fun q hq => absurd (hc ▸ hq) (by simp)
+
+/-- **A second-order substitution keeps it**: it moves the recipes and leaves the values — and the
+exception is tracked at the value. -/
+theorem XStBut.xSubstSo {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val S α ι τ₀} {i : ι}
+    {Γ : XSystem S α ι} (hB : XStBut F v₀ i Γ) (θ : Subst S α α) :
+    XStBut F v₀ i (xSubstSo θ Γ) := by
+  intro it hit
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  rcases hB jt hjt with hc | ⟨M, rfl⟩
+  · refine Or.inl fun q hq => hc q ?_
+    rwa [XItem.measVals_substSo] at hq
+  · exact Or.inr ⟨M.subst θ, rfl⟩
+
+section StButDiscard
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **And a `Discard` phase keeps it**: it removes a rule and records an equation, which carries no
+value. -/
+theorem XStBut.discardStar {F : Set (STerm S α)} {τ₀ : S.Srt} {v₀ : Val S α ι τ₀} {i : ι}
+    {Γ Δ : XSystem S α ι} (hB : XStBut F v₀ i Γ) (h : XDiscardStar Γ Δ) :
+    XStBut F v₀ i Δ := by
+  refine hB.mono fun it hit => ?_
+  rcases mem_or_eqn_of_discardStar h hit with hc | ⟨Zs, τ, A, B, rfl⟩
+  · exact Or.inl hc
+  · exact Or.inr rfl
+
+end StButDiscard
+
+end StBut
+
 end StBound
 
 end SubstSt
