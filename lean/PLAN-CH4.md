@@ -562,7 +562,14 @@ can be stated in the thesis' own terms:
 
   Then the other two conclusions of each `lem:comp_*` — the step's existence, which needs §2.2's
   unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
-* **Stage 6** (§4.5's termination) **has started**: §4.5 bounds the main rules other than `Discard`
+* **Stage 6** (§4.5's termination): **`lem:term_princ` is proved** — all five cases and the lemma
+  itself (`measT_lt_of_phase`, finding 119), with the priority rules' own termination (stage 6's
+  other half) already in `Procedure/PreTerm.lean`. What is left of §4.5 is `prop:terminaison`: that
+  a standard derivation respecting the stopping condition is finite, which is where the thesis'
+  König step sits, and the two size bounds the lemma also states, which belong with §4.6. Below:
+  what went into the measure, component by component, and the readings each needed.
+
+  §4.5 bounds the main rules other than `Discard`
   with a **seven-component** syntactic measure `𝔪_t = (narr, c, ℓ, nmatch, nres, qadd, sar)`
   (procedure.tex:6252–6267), a different measure from §4.4's semantic `>_c` — the thesis says why
   both exist, "nous trouvons plus instructif de prouver la propriété de complétude indépendamment
