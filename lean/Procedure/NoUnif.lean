@@ -4936,7 +4936,9 @@ theorem xTermMain_context₁ [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Fini
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
       ++ xRecordsFo xs μ) i)
-    (heq₀ : xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+    (heq₀ : xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+        ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i →
+      xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
       ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i)
     (hknow : ∀ (ρ₀ ν₀ : Subst S α α) (υ : S.Srt) (M₀ : Term S α υ) (v : Val S α ι υ),
@@ -4973,13 +4975,13 @@ theorem xTermMain_context₁ [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Fini
     intro heq
     have h1 := htail.narr
     omega
-  refine ⟨htail.narr.trans hnarr₁, htail.c.trans (cCount_context₁ d Ys rcp rcp' r μ xs),
-    fun heq => le_trans (htail.level (hmid heq).2) ?_,
+  exact ⟨htail.narr.trans hnarr₁, htail.c.trans (cCount_context₁ d Ys rcp rcp' r μ xs),
+    fun heq => le_trans (htail.level (hmid heq).2)
+      (xLevelSum_le_context₁ i hR d hRmem hr hrules hsame hunif hwf hwf'₀ hstrat hYnewDed
+        hnorm₀ (heq₀ (hmid heq).1)),
     fun heq => xNmatch_le_context₁ i hR hsub (hmid heq).1 hknow hwfΓ₁ hstratΓ₁ hokΓ₁ hcl
       hprio (hmid heq).2,
     htail.nres.trans (xNres_le_context₁ d himg hrules hunif hr)⟩
-  exact xLevelSum_le_context₁ i hR d hRmem hr hrules hsame hunif hwf hwf'₀ hstrat hYnewDed
-    hnorm₀ heq₀
 
 /-- **`Context-1`'s subsumption**, in the branch where every arity is kept: the target of the
 `Discard` that removes the rule the step added is subsumed by the system the step started from. -/
@@ -5163,7 +5165,9 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
       ++ xRecordsFo xs μ) i)
-    (heq₀ : xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+    (heq₀ : xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+        ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i →
+      xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
       [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
       ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i)
     (hwfΓ₁ : XSysWF (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)

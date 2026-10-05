@@ -5879,6 +5879,86 @@ theorem XSysOk.relate (h : XSysOk Γ) {τ : S.Srt} {X₀ : α τ} {M₀ : Term S
     · exact absurd hp (by simp [XItem.intro])
     · exact absurd hp (by simp [XItem.intro, XItem.bound])
 
+/-- **A `Constrain` step keeps it**: the equality it solves carries no constraint and the unifier it
+applies creates no variable the system did not have. -/
+theorem XSysOk.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)} (h : XSysOk (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hxsnd : xs.Nodup)
+    (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
+      q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
+    XSysOk (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) :=
+  ⟨h.wf.constrain (μ := μ) hxsnd hxsfresh, xStrat_constrain h.strat,
+    sep_constrain hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars h.sep,
+    xNpsOk_constrain hunif hsupp hxs h.nps⟩
+
+/-- **A `Narrowing` step keeps it**: the replacement changes no constraint's term, which is
+Proposition 4.16 at that rule, and the rule's own variables are fresh. -/
+theorem XSysOk.narrowing {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk Γ)
+    (hstep : XNarrowStep R Γ Δ) : XSysOk Δ := by
+  cases hstep with
+  | @mk Γ' e l μ xs hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo
+      hlfresh ht₀vars hμvars =>
+    exact ⟨xSysWF_narrowing hrvars hunif hnar hnorm hxsnd hxsfresh h.nps h.wf,
+      xStrat_narrowing hrvars hunif hnar hnorm h.nps h.strat,
+      sep_narrowing hrvars hnar hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hlfresh
+        (fun p hp => xPhiVars_subset_xValVars Γ (ht₀vars p hp)) h.sep,
+      xNpsOk_narrowing hl hunif hnar hsupp hxs hnorm h.nps⟩
+
+/-- **A `Context-2` step keeps it**: its block's constraints are fresh and ask for the
+decomposition's own variables. -/
+theorem XSysOk.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk Γ)
+    (hstep : XContext₂Step R Γ Δ) : XSysOk Δ := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnew q hq (Or.inl (Or.inr hc))
+    exact ⟨xSysWF_context₂ (μ := μ) h.wf hpub' hvars' hfresh hleg hYnew' hYinj hxsnd hxsfresh,
+      xStrat_context₂ d hYnew' h.strat,
+      sep_context₂ d hrules hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hYnew
+        hqfresh h.sep,
+      xNpsOk_context₂ hunif hsupp hxs h.nps⟩
+
+/-- **And a `Context-1` step**, whose block adds the one environment rule as well. -/
+theorem XSysOk.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk Γ)
+    (hstep : XContext₁Step R Γ Δ) : XSysOk Δ := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
+      μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars =>
+    have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
+      rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+      · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
+      · intro p hp
+        rw [hcl] at hp
+        exact absurd hp (by simp)
+    have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+        xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
+      intro q hq hc
+      rcases hc with hc | hc
+      · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
+      · exact hYnew q hq (Or.inl (Or.inr hc))
+    refine ⟨xSysWF_context₁ h.wf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+        hxsnd hxsfresh,
+      xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' h.strat,
+      sep_context₁ d ?_ hrules hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hYnew
+        hqfresh h.sep,
+      xNpsOk_context₁ hunif hsupp hxs h.nps⟩
+    · rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
+      · exact Or.inl ⟨q, hq, hsub⟩
+      · exact Or.inr hcl
+    · intro p hp
+      obtain ⟨q, hq, hpq⟩ := hrvars p (Finset.mem_coe.mp hp)
+      exact Set.mem_biUnion hq (Finset.mem_coe.mpr hpq)
+
 end SysOk
 
 end Procedure
