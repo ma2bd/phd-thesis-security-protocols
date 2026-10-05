@@ -423,6 +423,49 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
         (hlen Λ₁ Λ₂ υ₀ M t rfl)
         (hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep))
 
+/-! ## `prop:terminaison`'s first half: the phases are well founded
+
+The thesis concludes termination from three things: `lem:term_princ`, the priority rules' own
+termination, and the well-foundedness of `>_t` (procedure.tex:7379–7386). The middle one is what
+makes each phase *finite* and is already in `Procedure/PreTerm.lean`; what is left is the outer
+induction, which is this. -/
+
 end Princ
+
+section Termination
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι] [Finite ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+  {Cst : (τ : S.Srt) → Term S α τ}
+
+/-- **One phase of a standard derivation that respects the stopping condition**: a main rule on a
+system the invariants hold of, read with what §4.5 takes of it, then the pre-resolution rules to a
+pre-resolved system and `Discard` to the end — with no system the phase passes through subsumed by
+the one it started from. -/
+def XTermPhase (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
+    (Γ Δ' : XSystem S α ι) : Prop :=
+  ∃ Θ Δ : XSystem S α ι, XTermSide R i Γ Θ Δ Δ' ∧ XSysOk Γ ∧ XPreResolved Γ ∧ XSysOk Θ ∧
+    XPhaseConv R Z i Θ ∧ XPreStar Θ Δ ∧ XPreResolved Δ ∧ XDiscardStar Δ Δ' ∧
+    ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ
+
+/-- **`prop:terminaison`'s first half**: that relation is **well founded**, so a standard derivation
+respecting the stopping condition cannot go on for ever. It is `lem:term_princ` read as a
+subrelation of the inverse image of `<` under the measure, which `wellFounded_measT` well-founds.
+
+The thesis' remaining step here is König's lemma, to pass from "the derivations terminate" to "the
+*set* of reachable systems is finite". That needs the other half of its argument — that a system has
+finitely many successors modulo renaming — and no König: a finitely branching tree whose branches
+are bounded is finite by the same induction as this one. -/
+theorem wellFounded_xTermPhase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) :
+    WellFounded (fun Δ' Γ : XSystem S α ι => XTermPhase R Z i Γ Δ') := by
+  have : Fintype ι := Fintype.ofFinite ι
+  refine Subrelation.wf (r := InvImage (fun m m' : MeasT => m < m')
+    fun Θ => measT R Z Cst Θ i) (fun {Δ' Γ} h => ?_)
+    (InvImage.wf (fun Θ => measT R Z Cst Θ i) wellFounded_measT)
+  obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
+  exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
+
+end Termination
 
 end Procedure
