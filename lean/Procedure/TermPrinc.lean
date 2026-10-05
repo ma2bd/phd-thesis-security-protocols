@@ -593,8 +593,7 @@ end StClause
 section Termination
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι] [Finite ι]
-  [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
-  {Cst : (τ : S.Srt) → Term S α τ}
+  {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ : S.Srt) → Term S α τ}
 
 /-- **One phase of a standard derivation that respects the stopping condition**: a main rule on a
 system the invariants hold of, read with what §4.5 takes of it, then the pre-resolution rules to a
@@ -614,7 +613,8 @@ The thesis' remaining step here is König's lemma, to pass from "the derivations
 *set* of reachable systems is finite". That needs the other half of its argument — that a system has
 finitely many successors modulo renaming — and no König: a finitely branching tree whose branches
 are bounded is finite by the same induction as this one. -/
-theorem wellFounded_xTermPhase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+theorem wellFounded_xTermPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι) (hR : R.Finite)
+    (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) :
     WellFounded (fun Δ' Γ : XSystem S α ι => XTermPhase R Z i Γ Δ') := by
   have : Fintype ι := Fintype.ofFinite ι
@@ -623,6 +623,76 @@ theorem wellFounded_xTermPhase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty
     (InvImage.wf (fun Θ => measT R Z Cst Θ i) wellFounded_measT)
   obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
   exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
+
+/-- **A run of phases of a standard derivation**, counting the phases at which the measure's five
+first components do **not** all coincide — by `lem:term_princ`'s second conclusion, the only ones
+that can raise the size. -/
+inductive XTermRun (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
+    ℕ → XSystem S α ι → XSystem S α ι → Prop
+  | refl (Γ : XSystem S α ι) : XTermRun R Z i 0 Γ Γ
+  | /-- A phase that leaves the first, the second and the fifth component where they were. -/
+    keep {n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i n Γ Δ)
+      (hph : XTermPhase R Z i Δ Λ) (hnarr : xNarr R Λ i = xNarr R Δ i)
+      (hc : cCount Λ = cCount Δ) (hnres : xNres Λ = xNres Δ) : XTermRun R Z i n Γ Λ
+  | /-- And one that moves one of them, which is the only kind that can raise the size. -/
+    raise {n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i n Γ Δ)
+      (hph : XTermPhase R Z i Δ Λ) : XTermRun R Z i (n + 1) Γ Λ
+
+/-- **`prop:terminaison`'s second clause, as far as `lem:term_princ` carries it**: along a run the
+size rises by at most `|ℛ|_st` **per phase that moves one of the five first components**, and not
+at all at the others. The thesis' polynomial bound is this together with a bound on that count: each
+of the five is to be bounded polynomially in the size, and the count of lexicographic descents with
+it. -/
+theorem ncard_xSt_le_of_termRun (i : ι) (hR : R.Finite) {n : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermRun R Z i n Γ Λ) :
+    (xSt Λ i).ncard ≤ (xSt Γ i).ncard + n * (xStRules R).ncard := by
+  induction h with
+  | refl Γ => simp
+  | keep h hph hnarr hc hnres ih =>
+    obtain ⟨Θ, Δ₀, hside, hokΓ, hresΓ, hoktgt, hconv, hpre, hresΔ, hdis, hstop⟩ := hph
+    exact le_trans (ncard_xSt_le_of_phase_of_eq i hR hside hokΓ hresΓ hoktgt hconv hpre hdis
+      hnarr hc hnres) ih
+  | @raise n Γ Δ Λ h hph ih =>
+    obtain ⟨Θ, Δ₀, hside, hokΓ, hresΓ, hoktgt, hconv, hpre, hresΔ, hdis, hstop⟩ := hph
+    have h1 := ncard_xSt_le_of_phase i hR hside hokΓ hoktgt hconv hpre hdis
+    refine le_trans h1 (le_trans (Nat.add_le_add_right ih _) ?_)
+    rw [Nat.succ_mul]
+    omega
+
+/-- **A well-founded, finitely branching relation reaches finitely many points.** This is the step
+the thesis takes with König's lemma ("comme le nombre de successeurs d'un système est fini, on
+obtient par le lemme de König que le nombre de systèmes accessibles est fini",
+procedure.tex:7383–7386), and it needs no König: the reachable set of a point is the point together
+with the reachable sets of its successors, finitely many of them, and the recursion is the
+well-founded one. -/
+theorem finite_reflTransGen_of_wf {β : Type*} {r : β → β → Prop}
+    (hwf : WellFounded (fun y x => r x y)) (hfin : ∀ x : β, {y | r x y}.Finite) (x : β) :
+    {y | Relation.ReflTransGen r x y}.Finite := by
+  induction x using hwf.induction with
+  | _ x ih =>
+    refine Set.Finite.subset
+      (((hfin x).biUnion fun z hz => ih z hz).insert x) fun y hy => ?_
+    rcases Relation.ReflTransGen.cases_head hy with rfl | ⟨z, hz, hzy⟩
+    · exact Set.mem_insert _ _
+    · exact Set.mem_insert_of_mem _ (Set.mem_biUnion hz hzy)
+
+/-- **`prop:terminaison`'s first clause, reduced to finite branching**: the systems a standard
+derivation respecting the stopping condition reaches, phase by phase, are finitely many — as soon as
+each system has finitely many phase-successors.
+
+The hypothesis is where the remaining work is, and it is **false as stated** for this encoding: a
+phase chooses fresh variables, so a system has infinitely many successors on the nose and only
+finitely many *up to renaming*, which is why the thesis counts modulo `≡`. What that asks for is the
+quotient by `≡` together with the phase relation's equivariance under a renaming — the per-rule
+halves of which are in `Procedure/Rename.lean` — and finite branching up to renaming, which in turn
+needs the rules' unifiers to be **most general**: a condition `XStep` deliberately leaves out,
+because soundness and completeness never read it. -/
+theorem finite_reach_of_termPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι) (hR : R.Finite)
+    (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
+    (hfin : ∀ Θ : XSystem S α ι, {Λ | XTermPhase R Z i Θ Λ}.Finite) (Γ : XSystem S α ι) :
+    {Λ | Relation.ReflTransGen (XTermPhase R Z i) Γ Λ}.Finite :=
+  finite_reflTransGen_of_wf (wellFounded_xTermPhase (Cst := Cst) i hR hsubt hC) hfin Γ
 
 end Termination
 
