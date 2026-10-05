@@ -1114,6 +1114,13 @@ theorem maxpar_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) (Γ : XSystem S α �
   rw [maxpar, maxpar, Term.varFinset_ren', Finset.sup_image]
   exact Finset.sup_congr rfl fun p _ => parLevel_xRen hρ Γ p
 
+/-- **And so is `maxar`**, for the same reason: it is a sup of `dedLevel` over the same variables,
+and the renaming moves neither. -/
+theorem maxar_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) (Γ : XSystem S α ι) {τ : S.Srt}
+    (M : Term S α τ) : maxar (xRen ρ Γ) (M.subst ρ.toSubst) = maxar Γ M := by
+  rw [maxar, maxar, Term.varFinset_ren', Finset.sup_image]
+  exact Finset.sup_congr rfl fun p _ => dedLevel_xRen hρ Γ p
+
 /-- **And Definition 4.6's order survives it**, which is the thesis' `N ⪯ M` on both sides of a
 renaming — the premise `Discard` carries for Proposition 4.29. -/
 theorem xPrec_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) {Γ : XSystem S α ι} {τ τ' : S.Srt}
@@ -1127,6 +1134,15 @@ theorem xPrec_ren {ρ : Ren S α} (hρ : Ren.Injective ρ) {Γ : XSystem S α ι
   · refine Or.inr ?_
     rw [dedLevel_xRen hρ, maxpar_ren hρ]
     exact hc
+
+/-- **And both ways**, which is what reading a *reverse* clause under the renaming needs: undo it
+by `ρ⁻¹`. -/
+theorem xPrec_ren_iff {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ τ' : S.Srt}
+    {M : Term S α τ} {N : Term S α τ'} :
+    XPrec (xRen ρ Γ) (M.subst ρ.toSubst) (N.subst ρ.toSubst) ↔ XPrec Γ M N := by
+  refine ⟨fun h => ?_, xPrec_ren hinv.injective⟩
+  have h' := xPrec_ren hinv.symm.injective h
+  rwa [xRen_xRen hinv.left, Term.subst_ren_ren hinv.left, Term.subst_ren_ren hinv.left] at h'
 
 end Vars
 
@@ -3946,6 +3962,15 @@ theorem Term.subterms_subst_ren (ρ : Ren S α) {τ : S.Srt} (t : Term S α τ) 
   | app f hf ts ih =>
     simp only [Term.subst_app, Term.subterms_app, Set.image_insert_eq, Set.image_iUnion, ih]
 
+/-- **A proper subterm of a renamed term is a renamed proper subterm**, read both ways: the
+forward half holds of any substitution, and the inverse undoes it. -/
+theorem isProperSubterm_ren_iff {ρ σ : Ren S α} (hinv : RenInv ρ σ) {τ τ' : S.Srt}
+    {s : Term S α τ} {t : Term S α τ'} :
+    IsProperSubterm (s.subst ρ.toSubst) (t.subst ρ.toSubst) ↔ IsProperSubterm s t := by
+  refine ⟨fun h => ?_, fun h => h.subst _⟩
+  have h' := h.subst σ.toSubst
+  rwa [Term.subst_ren_ren hinv.left, Term.subst_ren_ren hinv.left] at h'
+
 /-- **The values the measure reads off a renamed item are the renamed values.** -/
 theorem XItem.measVals_ren (ρ : Ren S α) (it : XItem S α ι) :
     XItem.measVals (XItem.ren ρ it)
@@ -3953,15 +3978,19 @@ theorem XItem.measVals_ren (ρ : Ren S α) (it : XItem S α ι) :
           (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
   cases it <;> simp [XItem.ren, XItem.measVals]
 
+/-- **And so are the values the measure reads off the whole system.** -/
+theorem flatMap_measVals_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    (xRen ρ Γ).flatMap XItem.measVals
+      = (Γ.flatMap XItem.measVals).map fun q =>
+          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
+  rw [xRen, List.flatMap_map, List.map_flatMap]
+  exact List.flatMap_congr fun it _ => XItem.measVals_ren ρ it
+
 /-- **So the dag of a renamed system is the renamed dag**, index by index. -/
 theorem xSt_xRen (ρ : Ren S α) (Γ : XSystem S α ι) (i : ι) :
     xSt (xRen ρ Γ) i
       = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSt Γ i := by
-  have hfl : (xRen ρ Γ).flatMap XItem.measVals
-      = (Γ.flatMap XItem.measVals).map fun q =>
-          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
-    rw [xRen, List.flatMap_map, List.map_flatMap]
-    exact List.flatMap_congr fun it _ => XItem.measVals_ren ρ it
+  have hfl := flatMap_measVals_xRen (ι := ι) ρ Γ
   ext w
   simp only [xSt, hfl, Set.mem_iUnion, List.mem_map, Set.mem_image, exists_prop]
   constructor

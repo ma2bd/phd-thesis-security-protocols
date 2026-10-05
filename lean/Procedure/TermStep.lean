@@ -622,6 +622,257 @@ theorem xNarrSet_xRen (hinv : RenInv ρ σ) (Γ : XSystem S α ι) (i : ι) :
 
 end MeasSetsRen
 
+/-! ### The components the renaming leaves alone
+
+`exists_finite_cover_of_measure` counts the classes by a measure the equivalence does not see, so
+what it asks of `𝔪_t` is **invariance under a renaming**. Four of the seven are immediate once the
+sets they count are known to be the renamed sets, the renaming being injective: the narrowable
+terms, the equality constraints, the unresolved variables and — already proved, for the endgame —
+the sum of the arities (`xSar_ren`).
+-/
+
+section MeasInvariant
+
+variable {ρ σ : Ren S α} {R : Rules S α}
+
+/-- **A renaming is injective on the measure's terms.** -/
+theorem subst_ren_injective_sterm (hinv : RenInv ρ σ) :
+    Function.Injective fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α) :=
+  fun _ _ h => STerm.subst_ren_injective hinv h
+
+/-- **A renaming does not turn an equality constraint into anything else**, so the second component
+is unchanged. -/
+theorem XItem.isEq_ren_eq (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.isEq (XItem.ren ρ it) = XItem.isEq it := by
+  cases it <;> rfl
+
+theorem cCount_ren (ρ : Ren S α) (Γ : XSystem S α ι) : cCount (xRen ρ Γ) = cCount Γ := by
+  rw [cCount, cCount, xRen, List.countP_map]
+  exact List.countP_congr fun it _ => by rw [Function.comp_apply, XItem.isEq_ren_eq]
+
+variable [DecidableEq (Sigma α)]
+
+/-- **The unresolved variables of a renamed system are the renamed ones.** -/
+theorem xNresSet_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xNresSet (xRen ρ Γ) = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xNresSet Γ := by
+  have hfl := flatMap_measVals_xRen (ι := ι) ρ Γ
+  ext w
+  simp only [xNresSet, hfl, Set.mem_iUnion, List.mem_map, Set.mem_image, exists_prop]
+  constructor
+  · rintro ⟨q, ⟨r, hr, rfl⟩, hw⟩
+    dsimp only at hw
+    rw [Val.vars_ren] at hw
+    obtain ⟨v, hv, rfl⟩ := hw
+    exact ⟨v, ⟨r, hr, hv⟩, rfl⟩
+  · rintro ⟨v, ⟨r, hr, hv⟩, rfl⟩
+    refine ⟨_, ⟨r, hr, rfl⟩, ?_⟩
+    dsimp only
+    rw [Val.vars_ren]
+    exact ⟨v, hv, rfl⟩
+
+/-- **So the fifth component is unchanged by a renaming.** -/
+theorem xNres_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) : xNres (xRen ρ Γ) = xNres Γ := by
+  rw [xNres, xNres, xNresSet_xRen,
+    Set.ncard_image_of_injective _ (Ren.sigma_injective hinv.injective)]
+
+/-- **The first component is unchanged by a renaming.** -/
+theorem xNarr_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) (i : ι) :
+    xNarr R (xRen ρ Γ) i = xNarr R Γ i := by
+  rw [xNarr, xNarr, xNarrSet_xRen hinv,
+    Set.ncard_image_of_injective _ (subst_ren_injective_sterm hinv)]
+
+/-- **`Φ^𝒩` keeps the renamed value exactly when it keeps the value.** Both readings invert: being
+a subterm of a normalised one, because the dag of a renamed term is the renamed dag; and being
+closed and reduced, because a closed value is unchanged by a renaming altogether. -/
+theorem xNormBased_ren_iff (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt}
+    {t : Val S α ι τ} :
+    XNormBased R (xRen ρ Γ) (Val.isubst (diag ρ.toSubst) t) ↔ XNormBased R Γ t := by
+  constructor
+  · rintro (h | ⟨hcl, hn⟩)
+    · refine Or.inl fun p hp j => ?_
+      obtain rfl := Set.mem_singleton_iff.mp hp
+      obtain ⟨v, hv, k, hk⟩ := h ⟨τ, Val.isubst (diag ρ.toSubst) t⟩ rfl j
+      rw [xNormVals_xRen] at hv
+      obtain ⟨v₀, hv₀, rfl⟩ := hv
+      dsimp only at hk
+      rw [isubst_diag_apply, Term.subterms_subst_ren, Set.mem_image] at hk
+      obtain ⟨u, hu, hue⟩ := hk
+      exact ⟨v₀, hv₀, k, STerm.subst_ren_injective hinv (v := u) (q := ⟨τ, t j⟩) hue ▸ hu⟩
+    · refine Or.inr ⟨fun j => ?_, fun j => ?_⟩
+      · have h1 := hcl j
+        rw [isubst_diag_apply, Term.varFinset_ren'] at h1
+        exact Finset.image_eq_empty.mp h1
+      · exact normal_of_normal_subst (hn j)
+  · rintro (h | ⟨hcl, hn⟩)
+    · refine Or.inl fun p hp j => ?_
+      obtain rfl := Set.mem_singleton_iff.mp hp
+      obtain ⟨v₀, hv₀, k, hk⟩ := h ⟨τ, t⟩ rfl j
+      refine ⟨⟨v₀.1, Val.isubst (diag ρ.toSubst) v₀.2⟩, ?_, k, ?_⟩
+      · rw [xNormVals_xRen]
+        exact ⟨v₀, hv₀, rfl⟩
+      · dsimp only
+        rw [isubst_diag_apply, Term.subterms_subst_ren]
+        exact ⟨_, hk, rfl⟩
+    · refine Or.inr ⟨fun j => ?_, fun j => ?_⟩
+      · rw [isubst_diag_apply, Term.varFinset_ren', hcl j, Finset.image_empty]
+      · rw [isubst_diag_apply]
+        exact normal_ren hinv.left (hn j)
+
+/-- **The matches a `Context` rule has still to try at a renamed system are the renamed matches.**
+Only the *first* component of a pair moves: the second is a strict subterm of a rewrite rule, and
+the two clauses about it — that it is one, and that no substitution carries it onto the value — do
+not mention the system at all. The second of those is where the inverse is read: a substitution
+matching the renamed value gives one matching the value, by composing with `ρ⁻¹`. -/
+theorem xNmatchSet_xRen (hinv : RenInv ρ σ) (Γ : XSystem S α ι) (i : ι) :
+    xNmatchSet R (xRen ρ Γ) i
+      = (fun q : STerm S α × STerm S α =>
+          ((⟨q.1.1, q.1.2.subst ρ.toSubst⟩ : STerm S α), q.2)) '' xNmatchSet R Γ i := by
+  ext q
+  constructor
+  · rintro ⟨⟨M, t, hrule, hnb, hti⟩, hsub, hne⟩
+    obtain ⟨M₀, t₀, hit, -, rfl⟩ := exists_know_of_mem_xRen hrule
+    rw [isubst_diag_apply] at hti
+    refine ⟨(⟨q.1.1, t₀ i⟩, q.2),
+      ⟨⟨M₀, t₀, hit, (xNormBased_ren_iff hinv).mp hnb, rfl⟩, hsub, fun μ hc => ?_⟩, ?_⟩
+    · refine hne (fun υ y => (μ υ y).subst ρ.toSubst) ?_
+      have h := congrArg
+        (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) hc
+      dsimp only at h
+      rw [Term.subst_subst, hti] at h
+      exact h
+    · dsimp only
+      rw [hti]
+  · rintro ⟨⟨w, l'⟩, ⟨⟨M₀, t₀, hit, hnb, hti⟩, hsub, hne⟩, rfl⟩
+    refine ⟨⟨M₀.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) t₀, xRule_ren ρ hit,
+      (xNormBased_ren_iff hinv).mpr hnb, ?_⟩, hsub, fun μ hc => ?_⟩
+    · dsimp only
+      rw [isubst_diag_apply, hti]
+    · refine hne (fun υ y => (μ υ y).subst σ.toSubst) ?_
+      have h := congrArg
+        (fun v : STerm S α => (⟨v.1, v.2.subst σ.toSubst⟩ : STerm S α)) hc
+      dsimp only at h
+      rw [Term.subst_subst, Term.subst_ren_ren hinv.left] at h
+      exact h
+
+/-- **So the fourth component is unchanged by a renaming.** -/
+theorem xNmatch_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) (i : ι) :
+    xNmatch R (xRen ρ Γ) i = xNmatch R Γ i := by
+  have hinj : Function.Injective fun q : STerm S α × STerm S α =>
+      ((⟨q.1.1, q.1.2.subst ρ.toSubst⟩ : STerm S α), q.2) := by
+    rintro ⟨w, l⟩ ⟨w', l'⟩ h
+    rw [Prod.mk.injEq] at h
+    rw [Prod.mk.injEq]
+    exact ⟨STerm.subst_ren_injective hinv h.1, h.2⟩
+  rw [xNmatch, xNmatch, xNmatchSet_xRen hinv, Set.ncard_image_of_injective _ hinj]
+
+/-- **A fact of `Φ^𝒩, 𝒞` renames.** -/
+theorem mem_xFactsNorm_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {F : XFact S α ι}
+    (hmem : F ∈ xFactsNorm R Γ) :
+    (⟨F.1, F.2.1.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) F.2.2⟩ : XFact S α ι)
+      ∈ xFactsNorm R (xRen ρ Γ) := by
+  rcases hmem with ⟨X, hM, hit⟩ | ⟨hrule, hnb⟩
+  · refine Or.inl ⟨ρ F.1 X, ?_, mem_xRen_of_mem hit⟩
+    dsimp only
+    rw [hM, Term.subst_var, Ren.toSubst_apply]
+  · exact Or.inr ⟨xRule_ren ρ hrule, (xNormBased_ren_iff hinv).mpr hnb⟩
+
+variable [Kinds S]
+
+/-- **And a derivation over them.** -/
+theorem xDedNorm_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (hd : XDed (xFactsNorm R Γ) M t) :
+    XDed (xFactsNorm R (xRen ρ Γ)) (M.subst ρ.toSubst) (Val.isubst (diag ρ.toSubst) t) :=
+  XDed.substBoth (fun _ _ _ hm => .fact (mem_xFactsNorm_ren hinv hm)) hd
+
+/-- **So visibility at a level survives a renaming**, the recipe that witnesses it renaming with
+the term and the two arity readings being unchanged. -/
+theorem xVisibleAt_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {q : STerm S α} {k : ℕ}
+    (h : XVisibleAt R Γ q k) :
+    XVisibleAt R (xRen ρ Γ) (⟨q.1, q.2.subst ρ.toSubst⟩ : STerm S α) k := by
+  obtain ⟨N, hd, har, hpar⟩ := h
+  refine ⟨N.subst ρ.toSubst, ?_, ?_, ?_⟩
+  · have hv : Val.isubst (diag ρ.toSubst) (fun _ : ι => q.2)
+        = (fun _ : ι => q.2.subst ρ.toSubst) := funext fun j => by rw [isubst_diag_apply]
+    have h' := xDedNorm_ren hinv hd
+    rwa [hv] at h'
+  · rw [maxar_ren hinv.injective]
+    exact har
+  · rw [maxpar_ren hinv.injective]
+    exact hpar
+
+/-- **And the level itself is unchanged.** One direction is the inclusion above read at the `sInf`;
+the other is the same inclusion read for `ρ⁻¹`, which is why invertibility is what makes the level
+a reading of the class and not merely of the system. -/
+theorem xLevel_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) (q : STerm S α) :
+    xLevel R (xRen ρ Γ) (⟨q.1, q.2.subst ρ.toSubst⟩ : STerm S α) = xLevel R Γ q := by
+  have hle : ∀ (ρ' σ' : Ren S α), RenInv ρ' σ' → ∀ (Δ : XSystem S α ι) (w : STerm S α),
+      xLevel R (xRen ρ' Δ) (⟨w.1, w.2.subst ρ'.toSubst⟩ : STerm S α) ≤ xLevel R Δ w := by
+    intro ρ' σ' h' Δ w
+    rw [xLevel, xLevel]
+    refine Nat.sInf_le ?_
+    rcases Nat.sInf_mem (⟨nPars Δ + 1, Or.inr rfl⟩ :
+        ({k | XVisibleAt R Δ w k} ∪ {nPars Δ + 1}).Nonempty) with hc | hc
+    · exact Or.inl (xVisibleAt_ren h' hc)
+    · rw [Set.mem_singleton_iff] at hc
+      exact Or.inr (by rw [Set.mem_singleton_iff, nPars_xRen, hc])
+  refine le_antisymm (hle ρ σ hinv Γ q) ?_
+  have h := hle σ ρ hinv.symm (xRen ρ Γ) (⟨q.1, q.2.subst ρ.toSubst⟩ : STerm S α)
+  rw [xRen_xRen hinv.left] at h
+  rwa [Term.subst_ren_ren hinv.left] at h
+
+/-- **The secrets of a renamed system are among the renamed secrets.** The two positive clauses
+travel forwards; the two negative ones are where the *inverse* is read — a constraint of the
+renamed system is a renamed constraint, a recipe of the renamed system is a renamed recipe, and
+both the order `⪯` and being a strict subterm are read back through it. -/
+theorem xSecrSet_subset_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSecrSet R Γ
+      ⊆ xSecrSet R (xRen ρ Γ) := by
+  rintro w ⟨q, hq, rfl⟩
+  rcases hq with hq | ⟨τ₀, M₀, t₀, hrule, hnb, ⟨j, hj⟩, hno, hnd⟩
+  · refine Or.inl ?_
+    dsimp only
+    rwa [Term.subst_eq_self_of_eq_var_empty hq.2.1]
+  · refine Or.inr ⟨τ₀, M₀.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) t₀,
+      xRule_ren ρ hrule, (xNormBased_ren_iff hinv).mpr hnb, ⟨j, ?_⟩, ?_, ?_⟩
+    · rw [isubst_diag_apply]
+      exact hj.subst ρ.toSubst
+    · intro υ X' s' hmem hprec k
+      obtain ⟨X₀, s₀, hit, rfl, rfl⟩ := exists_ded_of_mem_xRen hmem
+      rw [isubst_diag_apply, isProperSubterm_ren_iff hinv]
+      exact hno υ X₀ s₀ hit ((xPrec_ren_iff hinv).mp hprec) k
+    · intro N' hprec hded
+      refine hnd (N'.subst σ.toSubst) ?_ ?_
+      · have h := (xPrec_ren_iff hinv.symm (Γ := xRen ρ Γ) (M := N')
+          (N := M₀.subst ρ.toSubst)).mpr hprec
+        rwa [xRen_xRen hinv.left, Term.subst_ren_ren hinv.left] at h
+      · have hv : Val.isubst (diag σ.toSubst) (fun _ : ι => q.2.subst ρ.toSubst)
+            = (fun _ : ι => q.2) :=
+          funext fun j => by rw [isubst_diag_apply, Term.subst_ren_ren hinv.left]
+        have h := xDedNorm_ren hinv.symm hded
+        rwa [xRen_xRen hinv.left, hv] at h
+
+/-- **And so they are exactly the renamed secrets**, the inclusion for `ρ⁻¹` giving the other
+half. -/
+theorem xSecrSet_xRen (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    xSecrSet R (xRen ρ Γ)
+      = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSecrSet R Γ := by
+  refine Set.Subset.antisymm (fun w hw => ?_) (xSecrSet_subset_ren hinv Γ)
+  have h := xSecrSet_subset_ren hinv.symm (xRen ρ Γ) ⟨w, hw, rfl⟩
+  rw [xRen_xRen hinv.left] at h
+  refine ⟨⟨w.1, w.2.subst σ.toSubst⟩, h, ?_⟩
+  dsimp only
+  rw [Term.subst_ren_ren hinv.right]
+
+/-- **So the third component is unchanged by a renaming.** -/
+theorem xLevelSum_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    xLevelSum R (xRen ρ Γ) = xLevelSum R Γ := by
+  rw [xLevelSum, xLevelSum, xSecrSet_xRen hinv,
+    finsum_mem_image (f := xLevel R (xRen ρ Γ))
+      (subst_ren_injective_sterm hinv).injOn]
+  exact finsum_mem_congr rfl fun q _ => xLevel_ren hinv Γ q
+
+end MeasInvariant
+
 end SubstSt
 
 /-! ## `lem:subst_phiN`: the narrowable terms under a substitution -/

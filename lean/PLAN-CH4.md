@@ -6098,12 +6098,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      to name the fresh variables. `exists_finite_cover_of_measure` recurses on a **measure the
      equivalence does not see and the relation drops** instead, and then the cover may be any
      finite set of representatives: a canonical choice of fresh names, reachable or not. What it
-     costs is that `𝔪_t` be invariant under a renaming — a theorem about its seven components,
-     of which the first and the fifth are already there (`xNarrSet_xRen`, and `xNresSet` is a union
-     over the values' variables), the second is a `countP` over a kind the renaming preserves, and
-     the remaining four (`ℓ`, `nmatch`, `qadd`, `sar`) read `xSecrSet`, `XVisibleAt`, the matches
-     against `ℛ` and `Qadd`'s three clauses, each of which the renaming carries for the same reason
-     the conditions did: the rules' and the witnesses' names are reserved, and `C` is closed.
+     costs is that `𝔪_t` be invariant under a renaming, and **six of the seven components** now
+     are: the narrowable terms (`xNarr_ren`), the equality constraints (`cCount_ren`), the levels
+     of the secrets (`xLevelSum_ren`), the matches still to try (`xNmatch_ren`), the unresolved
+     variables (`xNres_ren`) and the sum of the arities (`xSar_ren`, which the endgame already
+     needed).
+
+     Two things are worth recording about how they go. The first is a **trick that halves the
+     work**: the renaming map on terms is a bijection with the inverse renaming's map as its
+     inverse, so an *inclusion* proved for every invertible pair gives the reverse inclusion by
+     being applied to `ρ⁻¹` — which is why `xSecrSet_xRen`, `xLevel_ren` and the `Qadd` clauses
+     need only their forward halves. The second is what the forward halves actually read: being a
+     value `Φ^𝒩` keeps (`xNormBased_ren_iff`), being visible at a level (`xVisibleAt_ren`, through
+     `mem_xFactsNorm_ren` and `XDed.substBoth`), being a strict subterm, and Definition 4.6's order
+     — the last two needing their *reverse* readings as well (`isProperSubterm_ren_iff`,
+     `xPrec_ren_iff`), because two of `xSecrSet`'s five clauses are negative.
+
+     What is left is the sixth, `qadd`. `xQaddSet_ren` exists but asks the renaming to fix the
+     system's **own** value variables, which the endgame had and the counting does not; what the
+     counting needs is the forward inclusion under the two reservations alone, and then the trick
+     above. The reservations are exactly what makes the clause go through: `ρ` fixing `l`'s
+     variables makes the renamed decomposition's holes the *same* holes, so the equation's binders
+     are the same `Z`-names on both sides.
 
 122. **The one sentence finding 118's convention hangs on does not follow from the component the
    thesis reads it off — but it does follow from that one together with the first, and the branch
