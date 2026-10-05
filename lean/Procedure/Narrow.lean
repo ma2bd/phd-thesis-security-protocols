@@ -1254,7 +1254,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
   have hlfvals : ∀ p ∈ l.varFinset, p ∉ xValVars (Γ₁ ++ it :: Γ₂) :=
     fun p hp hc => hlfresh p hp (mem_xVars_of_mem_xValVars hc)
   refine ⟨lv', .mk hR (hRvar _ l r hR) (Finset.coe_subset.mp hrvarsS) hunif hnar hμfo
-    hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars (hmguv i₀),
+    hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars (hmguv i₀) ⟨i₀, hst⟩,
     RcOk.mono hpars.subset hrc, hsat', ?_, fun Ψ hΨ hres' υ u hempty => ?_⟩
   · -- the first component drops, the extension of the assignment having changed nothing
     have hcongr : tMulti R lv₀ (Γ₁ ++ it :: Γ₂) = tMulti R lv (Γ₁ ++ it :: Γ₂) := by

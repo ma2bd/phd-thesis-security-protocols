@@ -2264,4 +2264,42 @@ end WF
 
 end OfCSystem
 
+/-! ## The terms of a system
+
+`st(Σ)`, the thesis' first-order subterms of `Φ` and `𝒞`. It sits here, upstream of the rules,
+because `Narrowing`'s own premise reads it: the rule fires at a term
+`t₀ ∈ st¹(Φ,𝒞) − st(𝒩) − 𝒳` (procedure.tex:1230–1236), and the first of those three conditions is
+a condition on the *system*, not on the step's data.
+
+Read at one index, as finding 48 reads everything: a term of the system is a subterm of one of the
+components of the values the system carries.
+-/
+
+section St
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- A first-order term with its sort. -/
+abbrev STerm (S : Signature) (α : S.Srt → Type) : Type := (τ : S.Srt) × Term S α τ
+
+/-- The first-order terms an item puts at the top of an environment rule or a constraint. -/
+def XItem.measVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
+  | .ded (τ := τ) _ t => [⟨τ, t⟩]
+  | .know (τ := τ) _ t => [⟨τ, t⟩]
+  | .eq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
+  | .neq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
+  | _ => []
+
+/-- **The thesis' `st(Σ)`, at the index the values are read at.** -/
+def xSt (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
+  ⋃ q ∈ Γ.flatMap XItem.measVals, Term.subterms (q.2 i)
+
+/-- A value of the system is one of its terms. -/
+theorem mem_xSt_of_mem_measVals {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
+    {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) (i : ι) :
+    (⟨q.1, q.2 i⟩ : STerm S α) ∈ xSt Γ i :=
+  Set.mem_biUnion (List.mem_flatMap.mpr ⟨it, hit, hq⟩) (Term.self_mem_subterms _)
+
+end St
+
 end Procedure

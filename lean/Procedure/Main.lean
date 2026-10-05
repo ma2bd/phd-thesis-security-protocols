@@ -553,7 +553,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xPhiVars Γ)
       (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
         q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
-      (hmgu : Mgu μ [(⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α)]) :
+      (hmgu : Mgu μ [(⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α)])
+      (ht₀st : ∃ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∈ xSt Γ i) :
       XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
   | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. §4.1's convention that the
     unifier creates no variables is a premise here, as it is on `Project` and the other rules that
@@ -800,6 +801,7 @@ inductive XNarrowStep (R : Rules S α) : XSystem S α ι → XSystem S α ι →
       (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
         q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
       (hmgu : Mgu μ [(⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α)])
+      (ht₀st : ∃ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∈ xSt Γ i)
       :
       XNarrowStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
 
@@ -808,9 +810,9 @@ theorem XNarrowStep.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
     (h : XNarrowStep R Γ Γ') : XMainStep R Γ Γ' := by
   cases h with
   | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
-      hμvars hmgu =>
+      hμvars hmgu ht₀st =>
     exact .narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo
-      hlfresh ht₀vars hμvars hmgu
+      hlfresh ht₀vars hμvars hmgu ht₀st
 
 end Rules
 

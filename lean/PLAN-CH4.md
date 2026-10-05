@@ -6398,6 +6398,46 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    per-rule obligations will carry "infinitely many unreserved names per sort", which is what
    §4.1's "une variable fraîche" presupposes.
 
+127. **The encoded `Narrowing` rule dropped a premise the thesis states, and nothing yet connects
+   §4.5's termination to the rules.** Two things, one a defect of the encoding and one a hole in
+   the plan.
+
+   **The premise.** Table 4.2 states `Narrowing` with `t₀ = f(t₁,…,tₙ) ∈ st¹(Φ,𝒞) − st(𝒩) − 𝒳`
+   (procedure.tex:1230–1236). `XMainStep.narrowing` carried the second condition (`hnorm`) and only
+   a *consequence* of the first — that the redex's variables are the system's (`ht₀vars`) — because
+   that is all soundness needs. But without the first condition the rule may narrow at a term that
+   does not occur in the system at all, in which case `Narrows` holds vacuously and the step is
+   almost a no-op: §4.5's first component cannot be read, and termination is false for the rule as
+   encoded. So the rule now carries the thesis' premise, as `∃ i, t₀ ∈ st(Σ, i)` — the index being
+   finding 48's reading of "a term of the system", and the completeness construction having it
+   already, since it finds the redex inside one of the system's values (`Procedure/Narrow.lean`).
+
+   With it, §4.5's **first reading of the rule is a theorem** (`mem_xNarrSet_of_narrowing`) rather
+   than a hypothesis, and the three conditions come from three different places: the first is the
+   premise just added, the second is the rule's side condition on `𝒩`, and the third — that the
+   redex is not a closed reduced term — is *derivable* from the rule's own unifier
+   (`not_closedRed_of_unif`): a closed term is unchanged by the unifier, so unifying with the
+   rule's left-hand side makes it an instance of that side, hence reducible. Note where the thesis
+   and the measure differ, which is why that is not simply a premise: the rule's third exclusion is
+   `− 𝒳`, of the **variables**, which the form `f(t₁,…,tₙ)` already gives; the narrowable terms
+   exclude `𝓕[∅]↓_R` instead (procedure.tex:6073).
+
+   **The hole in the plan.** `XTermSide` is "a step together with the readings §4.5 takes of it"
+   (finding 119), and it was built as a relation of its own so that `lem:term_princ` could be
+   proved without the rules' soundness premises. What the plan never recorded is that **nothing
+   connects it back**: until this finding, no theorem derived an `XTermSide` from an `XMainStep`,
+   so `wellFounded_xTermPhase` — `prop:terminaison`'s termination half — did not yet apply to any
+   derivation the procedure can make. The bridge is now begun at `Narrowing`, where one of the
+   three readings is done and two remain (`hsupp` and `hrm`, that the unifier's images and `rμ`
+   land in `st(𝒩₁)`); both should follow from `MguClosed` (finding 89), the images' nodes being
+   instances of nodes of the pair unified and the redex's arguments being exactly what the rule
+   adds to `𝒩`. `Constrain` and `Relate` are the same shape; the two `Context` rules need
+   finding 111's `hzone` as well, which is the one reading still genuinely owed.
+
+   This is the thing to finish before any end-to-end statement: soundness and completeness are
+   proved of `XTrans`/`XStdStar`, and termination of `XTermPhase`, and the two speak about the same
+   derivations only once the bridge is there.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

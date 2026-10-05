@@ -814,7 +814,8 @@ theorem xMainStep_narrowing_subN (h : XSubN Γ Γ') {Γ'nar : XSystem S α ι} {
     (ht₀vars : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xPhiVars Γ')
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
-    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)])
+    (ht₀st : ∃ i : ι, (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ' i) :
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'nar ++ xNorms e) ++ xRecordsFo xs μ) := by
   obtain ⟨Γnar, hnarΓ⟩ := exists_narrows_system (ρ := e) Γ
@@ -837,7 +838,7 @@ theorem xMainStep_narrowing_subN (h : XSubN Γ Γ') {Γ'nar : XSystem S α ι} {
   refine ⟨xSubstFo μ (Γnar ++ xNorms e) ++ xRecordsFo xs μ, ?_, ?_⟩
   · refine XMainStep.narrowing hR hl hrvars hunif hnarΓ
       (foOk_mono (XSubN.subset ⟨hd, hnorms⟩) hμ) hsupp hxs
-      ?_ hxsnd ?_ ?_ ?_ ?_ ?_ hμvars hmgu
+      ?_ hxsnd ?_ ?_ ?_ ?_ ?_ hμvars hmgu ?_
     · intro υ t ht i
       exact hnorm υ t (h.2 _ ht rfl) i
     · exact fun p hp hc => hxsfresh p hp (xIntro_mono h.subset hc)
@@ -850,6 +851,10 @@ theorem xMainStep_narrowing_subN (h : XSubN Γ Γ') {Γ'nar : XSystem S α ι} {
     · intro p hp
       rw [xPhiVars_congr h.1]
       exact ht₀vars p hp
+    · obtain ⟨i, hi⟩ := ht₀st
+      refine ⟨i, ?_⟩
+      rw [← xSt_xDropSlack Γ, h.1, xSt_xDropSlack]
+      exact hi
   · exact XSubN.of_map_append (XItem.isSlack_substFo μ) hd hnorms
 
 /-! ### The `Context` rules
@@ -1039,9 +1044,9 @@ theorem xMainStep_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XMain
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧ XSubN Δ Δ' := by
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
-      ht₀vars hμvars hmgu =>
+      ht₀vars hμvars hmgu ht₀st =>
     exact xMainStep_narrowing_subN h hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh
-      hμimg hvfo hlfresh ht₀vars hμvars hmgu
+      hμimg hvfo hlfresh ht₀vars hμvars hmgu ht₀st
   | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
     exact xMainStep_constrain_subN h rfl hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu
   | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp

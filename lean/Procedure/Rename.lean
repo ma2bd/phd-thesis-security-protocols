@@ -558,6 +558,24 @@ theorem xDropSlack_cons_not_slack {it : XItem S α ι} (h : XItem.isSlack it = f
   rw [xDropSlack, List.filter_cons, xDropSlack]
   simp [h]
 
+/-- **The slack items carry no term of the system**, so dropping them leaves `st(Σ)` alone: a
+normality condition and a record are neither an environment rule nor a constraint. -/
+theorem flatMap_measVals_xDropSlack (Γ : XSystem S α ι) :
+    (xDropSlack Γ).flatMap XItem.measVals = Γ.flatMap XItem.measVals := by
+  induction Γ with
+  | nil => rfl
+  | cons it rest ih =>
+    by_cases hit : XItem.isSlack it = true
+    · rw [xDropSlack_cons_slack hit, ih, List.flatMap_cons,
+        show XItem.measVals it = [] from by
+          cases it <;> simp_all [XItem.isSlack, XItem.measVals],
+        List.nil_append]
+    · rw [xDropSlack_cons_not_slack (by simpa using hit), List.flatMap_cons, List.flatMap_cons,
+        ih]
+
+theorem xSt_xDropSlack (Γ : XSystem S α ι) (i : ι) : xSt (xDropSlack Γ) i = xSt Γ i := by
+  rw [xSt, xSt, flatMap_measVals_xDropSlack]
+
 /-- **The items `≥` compares apart from the constraints**: the parameters, the environment rules,
 and the equality and disequality constraints. This is `xDropSlack` with `𝒞` taken out as well —
 what the pre-resolution rules leave entirely alone, up to substituting the recipes (finding 112). -/
@@ -2200,6 +2218,88 @@ theorem mem_xRen_eqn_of_agree {Γ : XSystem S α ι} {Zs : List (Sigma α)} {τ 
 
 end Agree
 
+/-! ### The terms of a renamed system
+
+§4.5's first component is read at `xSt Γ i`, the dag of the system's values at one index, and the
+renamed system's dag is the renamed dag. That needs one fact about terms: a **renaming** adds no
+node, because what it puts at a variable is a variable, so the dag of `tρ` is the image of the dag
+of `t`. (A general substitution does add nodes, which is what `ncard_subterms_subst` has to pay
+for.)
+-/
+
+section StRen
+
+/-- **The dag of a renamed term is the renamed dag.** -/
+theorem Term.subterms_subst_ren (ρ : Ren S α) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst ρ.toSubst).subterms
+      = (fun w : (υ : S.Srt) × Term S α υ =>
+          (⟨w.1, w.2.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ)) '' t.subterms := by
+  induction t with
+  | var x => simp
+  | app f hf ts ih =>
+    simp only [Term.subst_app, Term.subterms_app, Set.image_insert_eq, Set.image_iUnion, ih]
+
+/-- **A renaming does not change a term's size**, putting one variable where one variable was. -/
+theorem Term.size_subst_ren (ρ : Ren S α) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst ρ.toSubst).size = t.size := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    rw [Term.subst_app, Term.size_app, Term.size_app]
+    exact congrArg _ (Finset.sum_congr rfl fun i _ => ih i)
+
+/-- **A proper subterm of a renamed term is a renamed proper subterm**, read both ways: the
+forward half holds of any substitution, and the inverse undoes it. -/
+theorem isProperSubterm_ren_iff {ρ σ : Ren S α} (hinv : RenInv ρ σ) {τ τ' : S.Srt}
+    {s : Term S α τ} {t : Term S α τ'} :
+    IsProperSubterm (s.subst ρ.toSubst) (t.subst ρ.toSubst) ↔ IsProperSubterm s t := by
+  refine ⟨fun h => ?_, fun h => h.subst _⟩
+  have h' := h.subst σ.toSubst
+  rwa [Term.subst_ren_ren hinv.left, Term.subst_ren_ren hinv.left] at h'
+
+/-- **The values the measure reads off a renamed item are the renamed values.** -/
+theorem XItem.measVals_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.measVals (XItem.ren ρ it)
+      = (XItem.measVals it).map fun q =>
+          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
+  cases it <;> simp [XItem.ren, XItem.measVals]
+
+/-- **And so are the values the measure reads off the whole system.** -/
+theorem flatMap_measVals_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
+    (xRen ρ Γ).flatMap XItem.measVals
+      = (Γ.flatMap XItem.measVals).map fun q =>
+          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
+  rw [xRen, List.flatMap_map, List.map_flatMap]
+  exact List.flatMap_congr fun it _ => XItem.measVals_ren ρ it
+
+/-- **So the dag of a renamed system is the renamed dag**, index by index. -/
+theorem xSt_xRen (ρ : Ren S α) (Γ : XSystem S α ι) (i : ι) :
+    xSt (xRen ρ Γ) i
+      = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSt Γ i := by
+  have hfl := flatMap_measVals_xRen (ι := ι) ρ Γ
+  ext w
+  simp only [xSt, hfl, Set.mem_iUnion, List.mem_map, Set.mem_image, exists_prop]
+  constructor
+  · rintro ⟨q, ⟨r, hr, rfl⟩, hw⟩
+    dsimp only at hw
+    rw [isubst_diag_apply, Term.subterms_subst_ren, Set.mem_image] at hw
+    obtain ⟨v, hv, rfl⟩ := hw
+    exact ⟨v, ⟨r, hr, hv⟩, rfl⟩
+  · rintro ⟨v, ⟨r, hr, hv⟩, rfl⟩
+    refine ⟨_, ⟨r, hr, rfl⟩, ?_⟩
+    dsimp only
+    rw [isubst_diag_apply, Term.subterms_subst_ren]
+    exact ⟨v, hv, rfl⟩
+
+/-- **A renaming conjugated twice is the identity**, which is what reads an assignment of the
+renamed system back at the system. -/
+theorem rcRen_rcRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (rc : Subst S α α) :
+    rcRen ρ σ (rcRen σ ρ rc) = rc := by
+  funext τ y
+  rw [rcRen, rcRen, hinv.right, Term.subst_ren_ren hinv.right]
+
+end StRen
+
 /-! ## Renaming a decomposition
 
 The two `Context` rules cut a rewrite rule by a decomposition (Definition 4.5), whose context is a
@@ -2991,7 +3091,8 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
     (ht₀vars : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xPhiVars Γ)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
-    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)])
+    (ht₀st : ∃ i : ι, (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i) :
     XMainStep R (xRen ρ Γ) (xRen ρ (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ)) := by
   have hinj : Function.Injective (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) :=
     Ren.sigma_injective hinv.injective
@@ -3093,6 +3194,11 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
       simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs,
         Term.subst_app] at h
       exact h)
+    (by
+      obtain ⟨i, hi⟩ := ht₀st
+      refine ⟨i, ?_⟩
+      rw [xSt_xRen]
+      exact ⟨_, hi, rfl⟩)
 
 /-- **`Context-1` replays.** Twenty-eight premises: eleven are the shared ones above, four are the
 unifier's, and the four remaining are about the second recipe `M'` — that it agrees with `M` away
@@ -3382,9 +3488,9 @@ theorem xMainStep_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenCl
     XMainStep R (xRen ρ Γ) (xRen ρ Δ) := by
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
-      ht₀vars hμvars hmgu =>
+      ht₀vars hμvars hmgu ht₀st =>
     exact xMainStep_narrowing_ren hinv hRren hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd
-      hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu
+      hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu ht₀st
   | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
     exact xMainStep_constrain_ren hinv hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu
   | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
@@ -3985,86 +4091,5 @@ theorem xSysWF_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} (h : XSysWF Γ) 
 
 end WFRen
 
-/-! ### The terms of a renamed system
-
-§4.5's first component is read at `xSt Γ i`, the dag of the system's values at one index, and the
-renamed system's dag is the renamed dag. That needs one fact about terms: a **renaming** adds no
-node, because what it puts at a variable is a variable, so the dag of `tρ` is the image of the dag
-of `t`. (A general substitution does add nodes, which is what `ncard_subterms_subst` has to pay
-for.)
--/
-
-section StRen
-
-/-- **The dag of a renamed term is the renamed dag.** -/
-theorem Term.subterms_subst_ren (ρ : Ren S α) {τ : S.Srt} (t : Term S α τ) :
-    (t.subst ρ.toSubst).subterms
-      = (fun w : (υ : S.Srt) × Term S α υ =>
-          (⟨w.1, w.2.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ)) '' t.subterms := by
-  induction t with
-  | var x => simp
-  | app f hf ts ih =>
-    simp only [Term.subst_app, Term.subterms_app, Set.image_insert_eq, Set.image_iUnion, ih]
-
-/-- **A renaming does not change a term's size**, putting one variable where one variable was. -/
-theorem Term.size_subst_ren (ρ : Ren S α) {τ : S.Srt} (t : Term S α τ) :
-    (t.subst ρ.toSubst).size = t.size := by
-  induction t with
-  | var x => rfl
-  | app f hf ts ih =>
-    rw [Term.subst_app, Term.size_app, Term.size_app]
-    exact congrArg _ (Finset.sum_congr rfl fun i _ => ih i)
-
-/-- **A proper subterm of a renamed term is a renamed proper subterm**, read both ways: the
-forward half holds of any substitution, and the inverse undoes it. -/
-theorem isProperSubterm_ren_iff {ρ σ : Ren S α} (hinv : RenInv ρ σ) {τ τ' : S.Srt}
-    {s : Term S α τ} {t : Term S α τ'} :
-    IsProperSubterm (s.subst ρ.toSubst) (t.subst ρ.toSubst) ↔ IsProperSubterm s t := by
-  refine ⟨fun h => ?_, fun h => h.subst _⟩
-  have h' := h.subst σ.toSubst
-  rwa [Term.subst_ren_ren hinv.left, Term.subst_ren_ren hinv.left] at h'
-
-/-- **The values the measure reads off a renamed item are the renamed values.** -/
-theorem XItem.measVals_ren (ρ : Ren S α) (it : XItem S α ι) :
-    XItem.measVals (XItem.ren ρ it)
-      = (XItem.measVals it).map fun q =>
-          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
-  cases it <;> simp [XItem.ren, XItem.measVals]
-
-/-- **And so are the values the measure reads off the whole system.** -/
-theorem flatMap_measVals_xRen (ρ : Ren S α) (Γ : XSystem S α ι) :
-    (xRen ρ Γ).flatMap XItem.measVals
-      = (Γ.flatMap XItem.measVals).map fun q =>
-          (⟨q.1, Val.isubst (diag ρ.toSubst) q.2⟩ : (τ : S.Srt) × Val S α ι τ) := by
-  rw [xRen, List.flatMap_map, List.map_flatMap]
-  exact List.flatMap_congr fun it _ => XItem.measVals_ren ρ it
-
-/-- **So the dag of a renamed system is the renamed dag**, index by index. -/
-theorem xSt_xRen (ρ : Ren S α) (Γ : XSystem S α ι) (i : ι) :
-    xSt (xRen ρ Γ) i
-      = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xSt Γ i := by
-  have hfl := flatMap_measVals_xRen (ι := ι) ρ Γ
-  ext w
-  simp only [xSt, hfl, Set.mem_iUnion, List.mem_map, Set.mem_image, exists_prop]
-  constructor
-  · rintro ⟨q, ⟨r, hr, rfl⟩, hw⟩
-    dsimp only at hw
-    rw [isubst_diag_apply, Term.subterms_subst_ren, Set.mem_image] at hw
-    obtain ⟨v, hv, rfl⟩ := hw
-    exact ⟨v, ⟨r, hr, hv⟩, rfl⟩
-  · rintro ⟨v, ⟨r, hr, hv⟩, rfl⟩
-    refine ⟨_, ⟨r, hr, rfl⟩, ?_⟩
-    dsimp only
-    rw [isubst_diag_apply, Term.subterms_subst_ren]
-    exact ⟨v, hv, rfl⟩
-
-/-- **A renaming conjugated twice is the identity**, which is what reads an assignment of the
-renamed system back at the system. -/
-theorem rcRen_rcRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (rc : Subst S α α) :
-    rcRen ρ σ (rcRen σ ρ rc) = rc := by
-  funext τ y
-  rw [rcRen, rcRen, hinv.right, Term.subst_ren_ren hinv.right]
-
-end StRen
 
 end Procedure

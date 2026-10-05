@@ -93,6 +93,41 @@ closed `R`-reduced term. -/
 def xNarrSet (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
   {q ∈ xSt Γ i | q ∉ xStNorm Γ i ∧ ¬ ClosedRed R q}
 
+/-- **A closed reduced term cannot unify with a rewrite rule's left-hand side.** So the thesis'
+exclusion of the closed reduced terms from the narrowable ones is *not* a premise `Narrowing` has
+to carry: its own unifier rules them out. (The rule's third exclusion, `− 𝒳`, is of the
+**variables** — procedure.tex:1230 — which the form `t₀ = f(t₁,…,tₙ)` already does; the measure
+excludes `𝓕[∅]↓_R` instead, and that is this lemma.) -/
+theorem not_closedRed_of_unif {υ : S.Srt} {l r t : Term S α υ} {μ : Subst S α α}
+    (hR : (⟨υ, l, r⟩ : Rule S α) ∈ R) (hunif : t.subst μ = l.subst μ) :
+    ¬ ClosedRed R (⟨υ, t⟩ : STerm S α) := by
+  rintro ⟨hv, hn⟩
+  rw [Term.subst_eq_self_of_eq_var_empty hv] at hunif
+  refine hn (r.subst μ) ?_
+  rw [hunif]
+  exact Step.rule μ hR
+
+/-- **And so `Narrowing`'s redex is a narrowable term of the system**, which is §4.5's first
+reading of the rule, read off the rule itself. The three conditions come from three different
+places: that the redex is a term of `Φ;𝒞` is the rule's own premise (procedure.tex:1230), that it
+is not a subterm of a normality condition is the side condition the rule carries for `𝒩`, and that
+it is not closed and reduced is the lemma above. -/
+theorem mem_xNarrSet_of_narrowing [Subsingleton ι] {Γ : XSystem S α ι} {e : ElemRepl S α}
+    {l : Term S α (S.resSort e.head)} {μ : Subst S α α} (i : ι)
+    (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ)
+    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ (t i).subterms)
+    (ht₀st : ∃ i : ι, (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i) :
+    (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i := by
+  obtain ⟨i', hi'⟩ := ht₀st
+  have hi : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i := by
+    rw [Subsingleton.elim i i']
+    exact hi'
+  refine ⟨hi, fun hc => ?_, not_closedRed_of_unif R hR hunif⟩
+  obtain ⟨q, hq, hqw⟩ := Set.mem_iUnion₂.mp hc
+  exact hnorm q.1 q.2 hq i hqw
+
 /-- **And their number**, the measure's first component. -/
 noncomputable def xNarr (Γ : XSystem S α ι) (i : ι) : ℕ := (xNarrSet R Γ i).ncard
 

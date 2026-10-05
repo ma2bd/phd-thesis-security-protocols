@@ -67,14 +67,14 @@ theorem XPhaseOk.narrowing {Γ Δ : XSystem S α ι} (h : XPhaseOk Γ rc)
     (hstep : XNarrowStep R Γ Δ) : XPhaseOk Δ rc := by
   cases hstep with
   | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
-      hμvars hmgu =>
+      hμvars hmgu ht₀st =>
     have hwf' := xSysWF_narrowing hrvars hunif hnar hnorm hxsnd hxsfresh h.nps h.wf
     refine ⟨⟨hwf', xStrat_narrowing hrvars hunif hnar hnorm h.nps h.strat,
       sep_narrowing hrvars hnar hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hlfresh
         (fun p hp => xPhiVars_subset_xValVars _ (ht₀vars p hp)) h.sep,
       xNpsOk_narrowing hl hunif hnar hsupp hxs hnorm h.nps,
       xValsOk_of_step h.vals (XTrans.main (.narrowing hR hl hrvars hunif hnar hμ hsupp hxs
-        hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu)),
+        hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu ht₀st)),
       fun p hp => ?_, fun Zs υ A B hmem => h.avoids Zs υ A B (eqn_mem_of_narrowing hnar hmem)⟩,
       xTotStratSys_narrowing hnar h.wf hwf' h.tot,
       xTotStratEqns_narrowing hnar h.wf hwf' h.toteqn⟩

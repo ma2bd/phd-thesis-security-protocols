@@ -34,9 +34,6 @@ namespace Procedure
 
 open Preliminaires Specification
 
-/-- A first-order term with its sort, which is what the measure's first component collects. -/
-abbrev STerm (S : Signature) (α : S.Srt → Type) : Type := (τ : S.Srt) × Term S α τ
-
 section Below
 
 variable {S : Signature} {α : S.Srt → Type} {R : Rules S α}
@@ -516,14 +513,6 @@ records of `σ` are not in it, as in the thesis.
 section Components
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
-
-/-- The first-order terms an item puts at the top of an environment rule or a constraint. -/
-def XItem.measVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
-  | .ded (τ := τ) _ t => [⟨τ, t⟩]
-  | .know (τ := τ) _ t => [⟨τ, t⟩]
-  | .eq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
-  | .neq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
-  | _ => []
 
 /-- Those terms of the whole system, instantiated by `λ`, component by component. -/
 noncomputable def valTerms [Fintype ι] (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)

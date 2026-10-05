@@ -55,16 +55,6 @@ section St
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-- **The thesis' `st(Σ)`, at the index the values are read at.** -/
-def xSt (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
-  ⋃ q ∈ Γ.flatMap XItem.measVals, Term.subterms (q.2 i)
-
-/-- A value of the system is one of its terms. -/
-theorem mem_xSt_of_mem_measVals {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
-    {q : (τ : S.Srt) × Val S α ι τ} (hq : q ∈ XItem.measVals it) (i : ι) :
-    (⟨q.1, q.2 i⟩ : STerm S α) ∈ xSt Γ i :=
-  Set.mem_biUnion (List.mem_flatMap.mpr ⟨it, hit, hq⟩) (Term.self_mem_subterms _)
-
 /-- And so is each of its subterms. -/
 theorem mem_xSt_of_mem_subterms {Γ : XSystem S α ι} {i : ι} {q w : STerm S α} (hq : q ∈ xSt Γ i)
     (hw : w ∈ q.2.subterms) : w ∈ xSt Γ i := by
