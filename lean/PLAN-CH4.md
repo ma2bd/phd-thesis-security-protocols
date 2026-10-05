@@ -6142,17 +6142,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      environment rules, and a renaming moves none of the three). Note what drops out here: the
      phase's own conditions are not read at all, because the extra premises `XTermPhase` carries
      only *restrict* its successors, and a cover of a larger relation covers a smaller one. What is
-     left is finite branching for `XTermSide`, for `XStep` and for `XDiscardStep`, and the shape
+     left is finite branching for `XTermSide` and for `XStep`, both read at targets that keep the
+     reservations (finding 126 — without that the claim is false), and the shape
      each of those takes is settled: exhibit a finite set of **data** — a split of the list, a
      rewrite rule, a decomposition, an mgu — and a way of building a system from a datum, such that
      every successor is equivalent to one so built (`exists_finite_cover_of_image`). The fresh
      names a rule invents need not be guessed right, because the equivalence absorbs them.
 
-     Two of the nine rules do not even need that much. `Discard` and `Coalesce` invent **no**
-     variable, so their successors are finitely many *on the nose* — for `Discard`, the split of
-     the list and then the recipes deriving the value the rule removes, which §4.5's own counting
-     already knows to be finitely many (`finite_xDed_eq`, `facts_pairs_finite`) — and
-     `exists_finite_cover_of_finite` turns that into a cover with no quotient at all. The ones that
+     Two of the nine rules do not even need that much, and `Discard` is now **done**
+     (`finite_xDiscardStep`, `exists_finite_cover_xDiscardStep`): it invents no variable, so its
+     successors are finitely many *on the nose* — the target has the length of the system and its
+     items are the old ones together with the equation the rule adds, which is one of the finitely
+     many `Qadd`'s first clause counts, read backwards. Counting a *system* rather than an item
+     needed one new piece, `finite_lists_of_finite`: finitely many lists over a finite stock of
+     items, of bounded length. `Coalesce` is the other rule that invents nothing. The ones that
      need the quotient are `Imitate` and `Project` among the priority rules, and the five main
      rules, each of which draws fresh names: `Imitate` one constraint variable per argument,
      `Project` the record it writes, `Relate` one, `Narrowing` the rewrite rule's own variables,
@@ -6331,6 +6334,42 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    (finding 103); they are a condition on the *system*, not on the step, which is why they sit in
    `XPhaseConv` rather than in a rule. Nothing else in the phase relation mentions a fixed
    variable, so `XRenEq V` with `V` the reservations is the only refinement needed.
+
+126. **And the successors have to be *counted* at systems that keep the reservations, or the count
+   is infinite.** This is finding 125 again, one level down, and it is sharper there: not a
+   refinement of the equivalence but a condition without which the thesis' clause is **false**.
+
+   `XRenEq V` quotients by renamings fixing `V`, which holds the reserved names. A rule that
+   invents a fresh variable is free, as the rule is stated, to draw it from a reserved name:
+   `Imitate`'s side condition is only `⟨_, Xs i⟩ ∉ var(Σ)`, and a reserved name is *precisely* a
+   name that is not a variable of the system. Two successors drawing two different reserved names
+   then lie in no common class — the renaming relating them would have to move a reserved name — so
+   "le nombre de successeurs d'un système (modulo renommage) par les règles est fini" is false of
+   the bare step relations as soon as the reserved set is infinite. And it is infinite in general:
+   `Z` is a family indexed by **all** holes, so its range is unbounded unless it happens to be
+   constant.
+
+   What rules those successors out is §4.1's convention itself, read where this development puts
+   it: a system of a standard derivation keeps the reservations (`XPhaseConv.resvd`), so a
+   successor *inside a phase* has its fresh variables outside the reserved set. The clause
+   therefore has to be read along `XResvd`, and the formalisation threads it — the run covers take
+   a predicate the steps' targets satisfy (`exists_finite_cover_xPreStar`,
+   `exists_finite_cover_xDiscardStar`) and the phase supplies it at every system it passes through
+   (`reflTransGen_resvd_of_xPreStar`, `reflTransGen_resvd_of_xDiscardStar`).
+
+   The thesis says none of this: the branching clause mentions neither the conventions nor the
+   systems they hold of, and reads "quitte à renommer" as something settled once and globally. At
+   an encoding where the reservations are a condition on *each* system, the clause needs them at
+   the **successor**, not merely at the start — which is the same correction finding 103 made to
+   `qadd` and finding 125 to the equivalence.
+
+   One more condition will be wanted when the per-rule covers are actually proved, and it is worth
+   naming now: the canonical fresh names a cover picks have to **exist**, that is, there must be
+   room outside the reserved set. The thesis has it for free, its `𝒴` being a finite set
+   (finding 86); here `Z`'s range can be cofinite, and then a system meeting `XResvd` has only
+   finitely many variables available and the rules may have nowhere to put a fresh one. So the
+   per-rule obligations will carry "infinitely many unreserved names per sort", which is what
+   §4.1's "une variable fraîche" presupposes.
 
 ## Plan for the rest, and what the encoding should let us cut
 

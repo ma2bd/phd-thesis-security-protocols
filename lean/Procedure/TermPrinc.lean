@@ -1,3 +1,4 @@
+import Mathlib.Data.Set.Finite.List
 import Procedure.NoUnif
 
 /-!
@@ -1283,6 +1284,21 @@ theorem exists_finite_cover_of_measure {β : Type*} {γ : Type*} {lt : γ → γ
       exact ⟨y₀, Set.mem_insert_of_mem _ (Set.mem_biUnion hz₀' hy₀),
         htrans y y' y₀ hey' hey₀⟩
 
+/-- **Finitely many lists over a finite set of items, of bounded length.** This is how a *system*
+is counted: a successor has the length of the system it comes from, and its items come from a
+finite stock — the old ones and the finitely many a rule can add. -/
+theorem finite_lists_of_finite {β : Type*} {A : Set β} (hA : A.Finite) (n : ℕ) :
+    {l : List β | l.length ≤ n ∧ ∀ x ∈ l, x ∈ A}.Finite := by
+  have : Finite A := hA.to_subtype
+  refine Set.Finite.subset
+    ((List.finite_length_le A n).image fun l : List A => l.map Subtype.val) ?_
+  rintro l ⟨hlen, hmem⟩
+  refine ⟨l.attach.map fun x => (⟨x.1, hmem x.1 x.2⟩ : A), ?_, ?_⟩
+  · simpa using hlen
+  · dsimp only
+    rw [List.map_map]
+    exact List.attach_map_subtype_val l
+
 /-- **A cover read off a finite set of recipes for building the successors.** This is the shape the
 per-rule obligations take: exhibit a finite set of *data* — a split of the list, a rewrite rule, a
 decomposition, an mgu — and a way of building a system from a datum, such that every successor is
@@ -1484,45 +1500,129 @@ theorem xDiscardStar_iff_reflTransGen {Γ Δ : XSystem S α ι} :
     | refl => exact .refl _
     | tail _ hstep ih => exact ih.tail hstep
 
+/-- **An equation read the other way round.** `Discard` replaces the rule `M ▷ t` by the equation
+`N ⋈ M`, where `N` is a recipe deriving `t`; `Qadd`'s first clause counts the equations `M ⋈ N` for
+the same pairs, so the item `Discard` adds is one of those read backwards. -/
+def XItem.swapEqn : XItem S α ι → XItem S α ι
+  | .eqn Zs M N => .eqn Zs N M
+  | it => it
+
+/-- **A `Discard` step has finitely many targets, on the nose**: it invents no variable. Its target
+has the length of the system and its items are the old ones together with the equation it adds,
+which is one of the finitely many `Qadd`'s first clause counts — read backwards. -/
+theorem finite_xDiscardStep [Subsingleton ι] (i₀ : ι) (Γ : XSystem S α ι) :
+    {Δ : XSystem S α ι | XDiscardStep Γ Δ}.Finite := by
+  classical
+  refine (finite_lists_of_finite (A := {it | it ∈ Γ} ∪ XItem.swapEqn '' xQaddDiscardSet Γ)
+    (Γ.finite_toSet.union ((xQaddDiscardSet_finite i₀ Γ).image _)) Γ.length).subset ?_
+  intro Δ hstep
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ M N t hded hN hprec =>
+    refine ⟨by simp, fun it hit => ?_⟩
+    rcases List.mem_append.mp hit with h | h
+    · exact Or.inl (List.mem_append_left _ h)
+    · rcases List.mem_cons.mp h with rfl | h
+      · refine Or.inr ⟨XItem.eqn [] M N, ⟨τ, M, N, t, rfl,
+          List.mem_append_right _ (List.mem_cons_self ..), ?_⟩, rfl⟩
+        exact hded.mono (xFactsC_mono _ _ (by
+          intro jt hjt
+          rcases List.mem_append.mp hjt with h' | h'
+          · exact List.mem_append_left _ h'
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ h')))
+      · exact Or.inl (List.mem_append_right _ (List.mem_cons_of_mem _ h))
+
+/-- **So `Discard` branches finitely up to renaming**, with the quotient not needed at all. -/
+theorem exists_finite_cover_xDiscardStep [Subsingleton ι] (i₀ : ι) {V : Set (Sigma α)}
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XDiscardStep Γ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ :=
+  exists_finite_cover_of_finite (XRenEq.refl V) (finite_xDiscardStep i₀ Γ)
+
+/-- **And the runs of a phase do satisfy it.** Every system a pre-resolution run passes through is
+reachable from the phase's starting point by the priority rules, so §4.1's conventions give it the
+reservations. -/
+theorem reflTransGen_resvd_of_xPreStar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {i : ι} {Θ Δ : XSystem S α ι} (hconv : XPhaseConv R Z i Θ) (hrun : XPreStar Θ Δ) :
+    Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ := by
+  induction hrun with
+  | refl => exact .refl
+  | @tail Δ₁ Δ₂ hrun hstep ih =>
+    exact ih.tail ⟨hstep, hconv.resvd Δ₂ (hrun.toPrioStar.tail (.pre hstep))⟩
+
+/-- **And so does the `Discard` phase that follows it.** -/
+theorem reflTransGen_resvd_of_xDiscardStar {R : Rules S α}
+    {Z : (q : Sigma (Hole S α)) → α q.1} {i : ι} {Θ Δ Λ : XSystem S α ι}
+    (hconv : XPhaseConv R Z i Θ) (hpre : XPrioStar Θ Δ) (hrun : XDiscardStar Δ Λ) :
+    Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Λ := by
+  induction hrun with
+  | refl => exact .refl
+  | @tail Δ₁ Δ₂ hrun hstep ih =>
+    exact ih.tail ⟨hstep, hconv.resvd Δ₂
+      ((hpre.trans hrun.toPrioStar).tail hstep.toPrioStep)⟩
+
 variable [Finite ι]
 
-/-- **A pre-resolution run is covered by the covers of its steps.** -/
+/-! The run covers are read along a **predicate** the steps' targets satisfy, and that is not
+decoration. Without it the claim is false: a rule is free to draw its fresh variable from a
+*reserved* name, and two successors that differ in which reserved name they drew are in no common
+class of `XRenEq V`, so the successors of a bare `XStep` have infinitely many classes as soon as
+the reserved set is infinite. What rules those successors out is §4.1's convention itself — a
+system of a standard derivation keeps the reservations (`XPhaseConv.resvd`) — so the predicate the
+runs are read along is `XResvd`. -/
+
+/-- **A pre-resolution run is covered by the covers of its steps**, along such a predicate. -/
 theorem exists_finite_cover_xPreStar [Nonempty ι] {V : Set (Sigma α)}
+    {P : XSystem S α ι → Prop}
     (hstep : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Δ, XStep Γ (some Δ) → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀) (Θ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧ ∀ Δ, XPreStar Θ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+      ∀ Δ, XStep Γ (some Δ) → P Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀)
+    (hPren : ∀ Γ Δ : XSystem S α ι, XRenEq V Γ Δ → P Γ → P Δ) (Θ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, Relation.ReflTransGen (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ P Δ') Θ Δ →
+        ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
   have : Fintype ι := Fintype.ofFinite ι
   have hm : ∀ x y : XSystem S α ι, XRenEq V x y → prioMeas x = prioMeas y := by
     rintro x y ⟨ρ, σ, hinv, -, rfl⟩
     exact (prioMeas_ren hinv x).symm
-  have hbi : ∀ x x' y : XSystem S α ι, XRenEq V x x' → XStep x (some y) →
-      ∃ y', XStep x' (some y') ∧ XRenEq V y y' := by
-    rintro x x' y ⟨ρ, σ, hinv, hV, rfl⟩ hs
-    exact ⟨xRen ρ y, xStep_ren hinv hs, ⟨ρ, σ, hinv, hV, rfl⟩⟩
-  obtain ⟨T, hT, hcov⟩ := exists_finite_cover_of_measure
+  have hbi : ∀ x x' y : XSystem S α ι, XRenEq V x x' → (XStep x (some y) ∧ P y) →
+      ∃ y', (XStep x' (some y') ∧ P y') ∧ XRenEq V y y' := by
+    rintro x x' y ⟨ρ, σ, hinv, hV, rfl⟩ ⟨hs, hP⟩
+    exact ⟨xRen ρ y, ⟨xStep_ren hinv hs, hPren y (xRen ρ y) ⟨ρ, σ, hinv, hV, rfl⟩ hP⟩,
+      ⟨ρ, σ, hinv, hV, rfl⟩⟩
+  exact exists_finite_cover_of_measure
     (WellFounded.prod_lex wellFounded_lt (WellFounded.prod_lex wellFounded_lt wellFounded_lt))
-    prioMeas hm (fun _ _ h => prioMeas_lt_of_xPrioStep (.pre h)) (XRenEq.refl V)
-    (fun _ _ _ h h' => h.trans h') hbi hstep Θ
-  exact ⟨T, hT, fun Δ hrun => hcov Δ (xPreStar_iff_reflTransGen.mp hrun)⟩
+    prioMeas hm (fun _ _ h => prioMeas_lt_of_xPrioStep (.pre h.1)) (XRenEq.refl V)
+    (fun _ _ _ h h' => h.trans h') hbi
+    (fun Γ => by
+      obtain ⟨T, hT, hcov⟩ := hstep Γ
+      exact ⟨T, hT, fun Δ h => hcov Δ h.1 h.2⟩) Θ
 
 /-- **And a `Discard` phase likewise.** -/
 theorem exists_finite_cover_xDiscardStar [Nonempty ι] {V : Set (Sigma α)}
+    {P : XSystem S α ι → Prop}
     (hdisc : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Δ, XDiscardStep Γ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀) (Θ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧ ∀ Δ, XDiscardStar Θ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+      ∀ Δ, XDiscardStep Γ Δ → P Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀)
+    (hPren : ∀ Γ Δ : XSystem S α ι, XRenEq V Γ Δ → P Γ → P Δ) (Θ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, Relation.ReflTransGen (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ P Δ') Θ Δ →
+        ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
   have : Fintype ι := Fintype.ofFinite ι
   have hm : ∀ x y : XSystem S α ι, XRenEq V x y → prioMeas x = prioMeas y := by
     rintro x y ⟨ρ, σ, hinv, -, rfl⟩
     exact (prioMeas_ren hinv x).symm
-  have hbi : ∀ x x' y : XSystem S α ι, XRenEq V x x' → XDiscardStep x y →
-      ∃ y', XDiscardStep x' y' ∧ XRenEq V y y' := by
-    rintro x x' y ⟨ρ, σ, hinv, hV, rfl⟩ hs
-    exact ⟨xRen ρ y, xDiscardStep_ren hinv hs, ⟨ρ, σ, hinv, hV, rfl⟩⟩
-  obtain ⟨T, hT, hcov⟩ := exists_finite_cover_of_measure
+  have hbi : ∀ x x' y : XSystem S α ι, XRenEq V x x' → (XDiscardStep x y ∧ P y) →
+      ∃ y', (XDiscardStep x' y' ∧ P y') ∧ XRenEq V y y' := by
+    rintro x x' y ⟨ρ, σ, hinv, hV, rfl⟩ ⟨hs, hP⟩
+    exact ⟨xRen ρ y, ⟨xDiscardStep_ren hinv hs, hPren y (xRen ρ y) ⟨ρ, σ, hinv, hV, rfl⟩ hP⟩,
+      ⟨ρ, σ, hinv, hV, rfl⟩⟩
+  exact exists_finite_cover_of_measure
     (WellFounded.prod_lex wellFounded_lt (WellFounded.prod_lex wellFounded_lt wellFounded_lt))
-    prioMeas hm (fun _ _ h => prioMeas_lt_of_xPrioStep h.toPrioStep) (XRenEq.refl V)
-    (fun _ _ _ h h' => h.trans h') hbi hdisc Θ
-  exact ⟨T, hT, fun Δ hrun => hcov Δ (xDiscardStar_iff_reflTransGen.mp hrun)⟩
+    prioMeas hm (fun _ _ h => prioMeas_lt_of_xPrioStep h.1.toPrioStep) (XRenEq.refl V)
+    (fun _ _ _ h h' => h.trans h') hbi
+    (fun Γ => by
+      obtain ⟨T, hT, hcov⟩ := hdisc Γ
+      exact ⟨T, hT, fun Δ h => hcov Δ h.1 h.2⟩) Θ
 
 end RunStar
 
@@ -1585,48 +1685,89 @@ through `XTermSide`, and the two priority relations.
 
 /-- **`prop:terminaison`'s first clause, down to the rules.** The systems a standard derivation
 reaches are finitely many up to renaming as soon as **one step of one rule** has finitely many
-targets up to renaming — the main rules through `XTermSide`, the pre-resolution rules through
-`XStep`, and `Discard` through `XDiscardStep`.
+targets up to renaming — the main rules through `XTermSide` and the pre-resolution rules through
+`XStep`. `Discard` is already discharged: it invents no variable, so its targets are finitely many
+on the nose.
 
-Nothing of the phase's own conditions is read any more. A phase is a main rule and two runs, and
-the cover of a composition is the union of the covers (`exists_finite_cover_comp`); the extra
-premises `XTermPhase` carries only *restrict* the successors, and a cover of a larger relation
-covers a smaller one. -/
+Both hypotheses are read at targets that **keep the reservations**, and that is not a convenience:
+without it they are false, a rule being free to draw its fresh variable from a reserved name
+(§4.1's conventions are what rule that out, and a phase carries them at every system it passes
+through). Nothing else of the phase is read — the remaining premises only restrict its successors,
+and a cover of a larger relation covers a smaller one. -/
 theorem exists_finite_cover_of_termPhase_of_rules [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)]
     (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {V : Set (Sigma α)}
     (hV : xResvdSet R Z ⊆ V)
     (hside : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Θ, (∃ Δ Δ' : XSystem S α ι, XTermSide R i Γ Θ Δ Δ') → ∃ Θ₀ ∈ T, XRenEq V Θ Θ₀)
+      ∀ Θ, ((∃ Δ Δ' : XSystem S α ι, XTermSide R i Γ Θ Δ Δ') ∧ XResvd R Z Θ) →
+        ∃ Θ₀ ∈ T, XRenEq V Θ Θ₀)
     (hstep : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Δ, XStep Γ (some Δ) → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀)
-    (hdisc : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Δ, XDiscardStep Γ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀)
+      ∀ Δ, XStep Γ (some Δ) → XResvd R Z Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
       ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
-  have hbidis : ∀ x x' y : XSystem S α ι, XRenEq V x x' → XDiscardStar x y →
-      ∃ y', XDiscardStar x' y' ∧ XRenEq V y y' := by
-    rintro x x' y ⟨ρ, σ, hinv, hV', rfl⟩ hrun
-    exact ⟨xRen ρ y, xDiscardStar_ren hinv hrun, ⟨ρ, σ, hinv, hV', rfl⟩⟩
+  have hPren : ∀ Γ' Δ' : XSystem S α ι, XRenEq V Γ' Δ' → XResvd R Z Γ' → XResvd R Z Δ' := by
+    rintro Γ' Δ' ⟨ρ, σ, hinv, hVfix, rfl⟩ hres
+    exact xResvd_ren hinv (fun p hp => hVfix p (hV hp)) hres
+  have hdisc : ∀ Γ' : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XDiscardStep Γ' Δ → XResvd R Z Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+    intro Γ'
+    obtain ⟨T, hT, hcov⟩ := exists_finite_cover_xDiscardStep (V := V) i Γ'
+    exact ⟨T, hT, fun Δ h _ => hcov Δ h⟩
+  -- the two relativised steps replay under a renaming, one step at a time and so along a run
+  have hbipre : ∀ x x' y : XSystem S α ι, XRenEq V x x' →
+      (XStep x (some y) ∧ XResvd R Z y) →
+      ∃ y', (XStep x' (some y') ∧ XResvd R Z y') ∧ XRenEq V y y' := by
+    rintro x x' y ⟨ρ, σ, hinv, hVfix, rfl⟩ ⟨hs, hP⟩
+    exact ⟨xRen ρ y, ⟨xStep_ren hinv hs, hPren y (xRen ρ y) ⟨ρ, σ, hinv, hVfix, rfl⟩ hP⟩,
+      ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
+  have hbidis : ∀ x x' y : XSystem S α ι, XRenEq V x x' →
+      (XDiscardStep x y ∧ XResvd R Z y) →
+      ∃ y', (XDiscardStep x' y' ∧ XResvd R Z y') ∧ XRenEq V y y' := by
+    rintro x x' y ⟨ρ, σ, hinv, hVfix, rfl⟩ ⟨hs, hP⟩
+    exact ⟨xRen ρ y, ⟨xDiscardStep_ren hinv hs, hPren y (xRen ρ y) ⟨ρ, σ, hinv, hVfix, rfl⟩ hP⟩,
+      ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
+  have hbidisrun : ∀ x x' y : XSystem S α ι, XRenEq V x x' →
+      Relation.ReflTransGen
+        (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') x y →
+      ∃ y', Relation.ReflTransGen
+        (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') x' y' ∧
+        XRenEq V y y' := fun _ _ _ h hrun => exists_reflTransGen_of_bisim hbidis h hrun
+  -- so the composite run has a cover
+  have hfinrun : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, (∃ Δ, Relation.ReflTransGen
+          (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ ∧
+        Relation.ReflTransGen
+          (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Λ) →
+        ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
+    fun Θ => exists_finite_cover_comp (fun _ _ _ h h' => h.trans h') hbidisrun
+      (exists_finite_cover_xPreStar hstep hPren)
+      (exists_finite_cover_xDiscardStar hdisc hPren) Θ
   have hbirun : ∀ x x' y : XSystem S α ι, XRenEq V x x' →
-      (∃ Δ, XPreStar x Δ ∧ XDiscardStar Δ y) → ∃ y', (∃ Δ, XPreStar x' Δ ∧ XDiscardStar Δ y') ∧
+      (∃ Δ, Relation.ReflTransGen
+          (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') x Δ ∧
+        Relation.ReflTransGen
+          (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ y) →
+      ∃ y', (∃ Δ, Relation.ReflTransGen
+          (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') x' Δ ∧
+        Relation.ReflTransGen
+          (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ y') ∧
         XRenEq V y y' := by
-    rintro x x' y ⟨ρ, σ, hinv, hV', rfl⟩ ⟨Δ, hpre, hdis⟩
-    exact ⟨xRen ρ y, ⟨xRen ρ Δ, xPreStar_ren hinv hpre, xDiscardStar_ren hinv hdis⟩,
-      ⟨ρ, σ, hinv, hV', rfl⟩⟩
-  have hrun : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, (∃ Δ, XPreStar Θ Δ ∧ XDiscardStar Δ Λ) → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
-    fun Θ => exists_finite_cover_comp (fun _ _ _ h h' => h.trans h') hbidis
-      (exists_finite_cover_xPreStar hstep) (exists_finite_cover_xDiscardStar hdisc) Θ
+    rintro x x' y hxx' ⟨Δ, hpre, hdis⟩
+    obtain ⟨Δ', hpre', hΔ⟩ := exists_reflTransGen_of_bisim hbipre hxx' hpre
+    obtain ⟨y', hdis', hy⟩ := hbidisrun Δ Δ' y hΔ hdis
+    exact ⟨y', ⟨Δ', hpre', hdis'⟩, hy⟩
   refine exists_finite_cover_of_termPhase_of_branching (Cst := Cst) i hR hsubt hC hV
     (fun Θ => ?_) Γ
   obtain ⟨T, hT, hcov⟩ := exists_finite_cover_comp
-    (r₁ := fun Γ' Θ' : XSystem S α ι => ∃ Δ Δ' : XSystem S α ι, XTermSide R i Γ' Θ' Δ Δ')
-    (fun _ _ _ h h' => h.trans h') hbirun hside hrun Θ
+    (r₁ := fun Γ' Θ' : XSystem S α ι =>
+      (∃ Δ Δ' : XSystem S α ι, XTermSide R i Γ' Θ' Δ Δ') ∧ XResvd R Z Θ')
+    (fun _ _ _ h h' => h.trans h') hbirun hside hfinrun Θ
   refine ⟨T, hT, fun Λ hph => hcov Λ ?_⟩
-  obtain ⟨Θ₁, Δ, hside', -, -, -, -, hpre, -, hdis, -⟩ := hph
-  exact ⟨Θ₁, ⟨Δ, Λ, hside'⟩, Δ, hpre, hdis⟩
+  obtain ⟨Θ₁, Δ, hside', -, -, -, hconv, hpre, -, hdis, -⟩ := hph
+  exact ⟨Θ₁, ⟨⟨Δ, Λ, hside'⟩, hconv.resvd Θ₁ (.refl Θ₁)⟩, Δ,
+    reflTransGen_resvd_of_xPreStar hconv hpre,
+    reflTransGen_resvd_of_xDiscardStar hconv hpre.toPrioStar hdis⟩
 
 end PhaseCover
 
