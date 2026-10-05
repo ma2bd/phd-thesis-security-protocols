@@ -223,6 +223,12 @@ theorem Term.subst_compSo {ρ ρ' : Subst S α α} {τ : S.Srt} (M : Term S α �
   | var x => rfl
   | app f hf ts ih => simp only [Term.subst_app, ih]
 
+/-- Substituting a value by a composite is substituting twice. -/
+theorem isubst_diag_compSo {ν ν' : Subst S α α} {τ : S.Srt} (t : Val S α ι τ) :
+    Val.isubst (diag (compSo ν ν')) t = Val.isubst (diag ν') (Val.isubst (diag ν) t) := by
+  funext j
+  rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, Term.subst_compSo]
+
 theorem XItem.substSo_compSo {ρ ρ' : Subst S α α} (it : XItem S α ι) :
     XItem.substSo (compSo ρ ρ') it = XItem.substSo ρ' (XItem.substSo ρ it) := by
   cases it <;> simp [XItem.substSo, Term.subst_compSo]
@@ -2168,6 +2174,16 @@ theorem exists_mem_of_noUnifStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
     have hbk : XItem.bound kt = none := by rwa [XItem.bound_substSo] at hb
     obtain ⟨jt, hjt, rfl⟩ := ih hkt hbk
     exact ⟨jt, hjt, by rw [XItem.substSo_compSo]⟩
+
+/-- **A unification-free step creates no rule**, read at the step rather than at a run of them. -/
+theorem exists_know_of_noUnifStep {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (h : XNoUnifStep Γ ρ Δ) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (hit : XItem.know M t ∈ Δ) : ∃ M₀ : Term S α τ, XRule Γ M₀ t ∧ M = M₀.subst ρ := by
+  obtain ⟨jt, hjt, hje⟩ := exists_mem_of_noUnifStep h hit (by simp [XItem.bound])
+  cases jt <;> simp only [XItem.substSo, XItem.know.injEq, reduceCtorEq] at hje
+  obtain ⟨rfl, hM, ht⟩ := hje
+  obtain rfl := eq_of_heq ht
+  exact ⟨_, hjt, (eq_of_heq hM).symm⟩
 
 /-- **A run creates no rule of `Φ`**: every rule of the system it reaches is a rule of the system
 it started from, its recipe read through the record and its value untouched. -/
@@ -4623,6 +4639,134 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
       hsub0 hcov6 hded0 hpreΓ hpreΔ hnodupΔ hagree harity
 
 end Context2Princ
+
+/-! ## `lem:subst_phiN`'s second half along a phase
+
+`Context-1`'s fourth component needs the rules of `Φ'^{𝒩'}` pulled back to rules of `Φ^𝒩`, and
+the thesis gets that from the **first** component alone: "comme nous avons supposé
+`narr(Σ₂)=narr(Σ₁)=narr(Σ)`, on a `(Φσ₂)^{𝒩₂} ⊆ (Φ₂)^{𝒩₂} ⊆ (Φ^𝒩)σ₂`"
+(procedure.tex:7240–7251). Finding 117 records what the development had instead: a pullback along
+the *unification-free* run, which is a cleaner statement but needs the **fifth** component's
+equality — and the cascade reads the fourth before the fifth.
+
+So here is the pullback the thesis uses: along one pre-resolution step, and then along a whole
+priority phase, conditional on the first component only. A step carries two substitutions — its
+record, which moves the recipes, and its unifier, which moves the values — and both compose along
+the run, which is why they are produced as data rather than quantified inside.
+-/
+
+section RulePull
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **A `Discard` step creates no rule either**, and moves neither recipe nor value: it removes one
+rule and records an equation, and `𝒩` is untouched. -/
+theorem exists_xRule_of_discardStep {Γ Δ : XSystem S α ι} (hstep : XDiscardStep Γ Δ)
+    (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ) (hr : XRule Δ M t)
+    (hnb : XNormBased R Δ t) : XRule Γ M t ∧ XNormBased R Γ t :=
+  ⟨mem_know_of_discardStar ((XDiscardStar.refl Γ).tail hstep) hr,
+    (xNormBased_congr (xNormVals_of_discardStep hstep)).mp hnb⟩
+
+section RulePullRun
+
+variable [Subsingleton ι]
+
+/-- **A pre-resolution step creates no rule of `Φ^𝒩`**: every rule of the system it reaches whose
+value is a node of `𝒩` is a rule of the system it started from — recipe read through the step's
+record, value through its unifier — and the value is a node of `𝒩` there too.
+
+`Coalesce` and `Imitate` apply no unifier at all, so for them the value is unmoved and `𝒩` is the
+same set; `Project` is the case with content, and it is exactly `lem:subst_phiN`'s second half,
+whose hypothesis is that the first component has not moved. What makes the narrowable terms of the
+new system the narrowed ones is §4.1's convention on the unifier (`XMguClosed`, finding 89), which
+enters as `hcl`. -/
+theorem exists_xRule_of_xStep (i : ι) {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ))
+    (hcl : ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+      Δ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Γ i ν)
+    (heq : xNarr R Δ i = xNarr R Γ i) :
+    ∃ ρ ν : Subst S α α, ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
+      XRule Δ M t → XNormBased R Δ t →
+      ∃ (M₀ : Term S α υ) (t₀ : Val S α ι υ), XRule Γ M₀ t₀ ∧ XNormBased R Γ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag ν) t₀ := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ τ X₁ X₂ t hne =>
+    refine ⟨oneSubst X₂ (Term.var X₁), Term.idSubst, fun υ M v hr hnb => ?_⟩
+    obtain ⟨M₀, hr₀, rfl⟩ := exists_know_of_noUnifStep (.coalesce hne) hr
+    exact ⟨M₀, v, hr₀, (xNormBased_congr (xNormVals_of_noUnifStep (.coalesce hne))).mp hnb,
+      rfl, (isubst_diag_id v).symm⟩
+  | @imitate Γ₁ Γ₂ τ X f hf hpub Xs ts hXs hXsnd =>
+    refine ⟨oneSubst X (Term.app f hf fun k => Term.var (Xs k)), Term.idSubst,
+      fun υ M v hr hnb => ?_⟩
+    obtain ⟨M₀, hr₀, rfl⟩ :=
+      exists_know_of_noUnifStep (.imitate hf hpub Xs ts hXs hXsnd) hr
+    exact ⟨M₀, v, hr₀,
+      (xNormBased_congr (xNormVals_of_noUnifStep (.imitate hf hpub Xs ts hXs hXsnd))).mp hnb,
+      rfl, (isubst_diag_id v).symm⟩
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
+      hxsfresh hμimg hμvars =>
+    refine ⟨oneSubst X M, μ, fun υ M' v hr hnb => ?_⟩
+    rcases List.mem_append.mp hr with hc | hc
+    · obtain ⟨v₀, hr₀, rfl⟩ := mem_know_of_mem_xSubstFo hc
+      obtain ⟨M₀, hr₁, rfl⟩ := mem_know_of_mem_xSubstSo hr₀
+      have hmem : XItem.know M₀ v₀ ∈
+          Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂ := by
+        rcases List.mem_append.mp hr₁ with hd | hd
+        · exact List.mem_append_left _ hd
+        · rcases List.mem_cons.mp hd with heqd | hd'
+          · exact absurd heqd (by simp)
+          · exact List.mem_append_right _ (List.mem_cons_of_mem _ hd')
+      refine ⟨M₀, v₀, hmem, ?_, rfl, rfl⟩
+      refine xNormBased_of_substFo_of_xNarr_eq i
+        (xNarrSet_subset_project (hcl μ _ xs rfl)) heq ?_ hnb
+      exact mem_xSt_of_mem_measVals hmem
+        (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+    · obtain ⟨p, -, hp⟩ := List.mem_map.mp hc
+      exact absurd hp (by simp)
+
+/-- **And so does a whole priority phase**: every rule of `Φ'^{𝒩'}` at its end is a rule of `Φ^𝒩`,
+its recipe read through the phase's composite record and its value through the phase's composite
+unifier. This is the form the thesis uses (procedure.tex:7240–7251), conditional on the **first**
+component alone — which is what lets `Context-1`'s fourth component be read before the fifth. -/
+theorem exists_xRule_of_prioStar (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
+    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι, XPrioStar Γ Θ₁ → XPrioStep Θ₁ Θ₂ →
+      ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν)
+    (hrun : XPrioStar Γ Δ) (heq : xNarr R Δ i = xNarr R Γ i) :
+    ∃ ρ ν : Subst S α α, ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
+      XRule Δ M t → XNormBased R Δ t →
+      ∃ (M₀ : Term S α υ) (t₀ : Val S α ι υ), XRule Γ M₀ t₀ ∧ XNormBased R Γ t₀ ∧
+        M = M₀.subst ρ ∧ t = Val.isubst (diag ν) t₀ := by
+  have : Finite ι := Finite.of_subsingleton
+  revert heq
+  induction hrun with
+  | refl =>
+    exact fun _ => ⟨Term.idSubst, Term.idSubst, fun υ M t hr hnb =>
+      ⟨M, t, hr, hnb, (Term.subst_id M).symm, (isubst_diag_id t).symm⟩⟩
+  | @tail Θ Λ hrun hstep ih =>
+    intro heq
+    -- the first component never rises, so it has not moved at either end of the split
+    have h1 := (xTermPreStep_of_prioStar i hR hwf hstrat hok hcl hrun).pre.narr
+    have h2 := (xTermPreStep_of_prioStep i hR (xSysWF_of_prioStar hwf hrun)
+      (xStrat_of_prioStar hwf hstrat hrun) (xNpsOk_of_prioStar hok hrun)
+      (hcl Θ Λ hrun hstep) hstep).pre.narr
+    obtain ⟨ρ₀, ν₀, hpull⟩ := ih (by omega)
+    cases hstep with
+    | pre hs =>
+      obtain ⟨ρ₁, ν₁, hstp⟩ :=
+        exists_xRule_of_xStep (R := R) i hs (hcl Θ Λ hrun (.pre hs)) (by omega)
+      refine ⟨compSo ρ₀ ρ₁, compSo ν₀ ν₁, fun υ M t hr hnb => ?_⟩
+      obtain ⟨M₁, t₁, hr₁, hnb₁, rfl, rfl⟩ := hstp υ M t hr hnb
+      obtain ⟨M₀, t₀, hr₀, hnb₀, rfl, rfl⟩ := hpull υ M₁ t₁ hr₁ hnb₁
+      exact ⟨M₀, t₀, hr₀, hnb₀, (Term.subst_compSo M₀).symm, (isubst_diag_compSo t₀).symm⟩
+    | discard hded hN hprec =>
+      refine ⟨ρ₀, ν₀, fun υ M t hr hnb => ?_⟩
+      obtain ⟨hr₁, hnb₁⟩ := exists_xRule_of_discardStep (.mk hded hN hprec) υ M t hr hnb
+      exact hpull υ M t hr₁ hnb₁
+
+end RulePullRun
+
+end RulePull
 
 /-! ## `lem:term_princ`'s `Context-1` case: the subsumption at the `Discard`'s target
 
