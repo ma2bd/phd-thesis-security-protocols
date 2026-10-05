@@ -2826,20 +2826,6 @@ theorem compSo_congr {ρ ρ' : Subst S α α} {τ : S.Srt} {y z : α τ} {x w : 
 
 section NormValsAux
 
-/-- **A normality condition of a system whose recipes are substituted is one of the system.** -/
-theorem mem_norm_of_mem_substSo {ρ : Subst S α α} {L : XSystem S α ι} {q : XVal S α ι}
-    (h : XItem.norm q.2 ∈ xSubstSo ρ L) : XItem.norm q.2 ∈ L := by
-  obtain ⟨it, hit, he⟩ := List.mem_map.mp h
-  obtain rfl : it = XItem.norm q.2 := by cases it <;> simp_all [XItem.substSo]
-  exact hit
-
-/-- **And `𝒩` is determined by them.** -/
-theorem xNormVals_congr_of_norms {Γ Δ : XSystem S α ι}
-    (h₁ : ∀ q : XVal S α ι, XItem.norm q.2 ∈ Γ → XItem.norm q.2 ∈ Δ)
-    (h₂ : ∀ q : XVal S α ι, XItem.norm q.2 ∈ Δ → XItem.norm q.2 ∈ Γ) :
-    xNormVals Δ = xNormVals Γ :=
-  Set.Subset.antisymm (fun q hq => h₂ q hq) fun q hq => h₁ q hq
-
 /-- **So `Φ^𝒩`'s condition on a value is the same at both ends of a phase.** -/
 theorem xNormBased_congr [DecidableEq (Sigma α)] {R : Rules S α} {Γ Δ : XSystem S α ι}
     (h : xNormVals Δ = xNormVals Γ) {τ : S.Srt} {t : Val S α ι τ} :

@@ -3748,6 +3748,98 @@ theorem xSysWF_block_cut [Kinds S] [DecidableEq (Sigma α)] {Γ₁ Γ₂ B₁ B�
   · simp [XItem.substFo, XItem.covered]
   · simp [xPars, xDed, XItem.substFo, XItem.par, XItem.dedVar]
 
+/-- **And its narrowable terms are the same**, as soon as the rule's own value carries none —
+which at `Context-1` is the thesis' sentence about `r` (procedure.tex:7085–7093): the rule's value
+is a strict subterm of one of the `lᵢ`, hence of one of the block's own normality conditions, or
+closed and reduced. With this, the first component reads the same at `Σ₁` and at `Σ₁'`, which is the
+last thing the third component's detour needs. -/
+theorem xNarrSet_block_cut [DecidableEq (Sigma α)] {R : Rules S α}
+    {Γ₁ Γ₂ B₁ B₂ : XSystem S α ι} {τ' : S.Srt} {M' : Term S α τ'} {v : Val S α ι τ'}
+    {i : ι}
+    (hv : ∀ w ∈ ((v i).subst μ).subterms,
+      w ∈ xStNorm (xSubstFo μ (Γ₁ ++ (B₁ ++ XItem.know M' v :: B₂) ++ Γ₂)
+        ++ xRecordsFo xs μ) i ∨ ClosedRed R w) :
+    xNarrSet R (xSubstFo μ (Γ₁ ++ (B₁ ++ XItem.know M' v :: B₂) ++ Γ₂)
+        ++ xRecordsFo xs μ) i
+      = xNarrSet R (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) i := by
+  have hnorms : xNormVals (xSubstFo μ (Γ₁ ++ (B₁ ++ XItem.know M' v :: B₂) ++ Γ₂)
+      ++ xRecordsFo xs μ)
+      = xNormVals (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) := by
+    rw [substFo_block_cut (XItem.know M' v), ← substFo_block_cut' (B₁ := B₁) (B₂ := B₂)
+      (Γ₁ := Γ₁) (Γ₂ := Γ₂)]
+    exact xNormVals_insert_of_ne fun q => by simp [XItem.substFo]
+  have hstn : xStNorm (xSubstFo μ (Γ₁ ++ (B₁ ++ XItem.know M' v :: B₂) ++ Γ₂)
+      ++ xRecordsFo xs μ) i
+      = xStNorm (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) i := by
+    rw [xStNorm, xStNorm, hnorms]
+  refine Set.Subset.antisymm (fun q hq => ?_) fun q hq => ?_
+  · refine ⟨?_, fun hc => hq.2.1 (by rw [hstn]; exact hc), hq.2.2⟩
+    -- the terms the cut loses are the rule's value's, and those are not narrowable
+    obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq.1
+    rw [substFo_block_cut (XItem.know M' v), List.flatMap_append, List.flatMap_cons] at hw
+    rcases List.mem_append.mp hw with hc | hc
+    · refine Set.mem_biUnion ?_ hqw
+      rw [← substFo_block_cut' (B₁ := B₁) (B₂ := B₂) (Γ₁ := Γ₁) (Γ₂ := Γ₂), List.flatMap_append]
+      exact List.mem_append_left _ hc
+    · rcases List.mem_append.mp hc with hd | hd
+      · -- the rule's own value
+        obtain rfl : w = (⟨τ', Val.isubst (diag μ) v⟩ : XVal S α ι) := by
+          simpa [XItem.substFo, XItem.measVals] using hd
+        simp only [isubst_diag_apply] at hqw
+        rcases hv q hqw with hc' | hc'
+        · exact absurd hc' hq.2.1
+        · exact absurd hc' hq.2.2
+      · refine Set.mem_biUnion ?_ hqw
+        rw [← substFo_block_cut' (B₁ := B₁) (B₂ := B₂) (Γ₁ := Γ₁) (Γ₂ := Γ₂), List.flatMap_append]
+        exact List.mem_append_right _ hd
+  · refine ⟨?_, fun hc => hq.2.1 (by rw [← hstn]; exact hc), hq.2.2⟩
+    obtain ⟨w, hw, hqw⟩ := Set.mem_iUnion₂.mp hq.1
+    refine Set.mem_biUnion ?_ hqw
+    rw [← substFo_block_cut' (B₁ := B₁) (B₂ := B₂) (Γ₁ := Γ₁) (Γ₂ := Γ₂),
+      List.flatMap_append] at hw
+    rw [substFo_block_cut (XItem.know M' v), List.flatMap_append, List.flatMap_cons]
+    rcases List.mem_append.mp hw with hc | hc
+    · exact List.mem_append_left _ hc
+    · exact List.mem_append_right _ (List.mem_append_right _ hc)
+
+/-- **So `Context-1`'s detour reads the first component the same** — the last of the three
+hypotheses its third component needs at `Σ₁'`. The rule's value is a strict subterm of one of the
+`lᵢ`, hence of one of the block's own normality conditions, or closed and reduced; either way it
+carries no narrowable term, so cutting the block at it changes nothing. -/
+theorem xNarr_blockFree_of_context₁ [Finite ι] [Kinds S] [DecidableEq (Sigma α)]
+    {R : Rules S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+    {r : Term S α τ₀} {i : ι}
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r)) :
+    xNarr R (xSubstFo μ (Γ₁ ++ (d.constraints Ys ++ d.norms ++
+        [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')]) ++ Γ₂)
+        ++ xRecordsFo xs μ) i
+      = xNarr R (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i := by
+  have hB : ∀ it ∈ d.norms (ι := ι), it ∈ d.block₁ (ι := ι) Ys rcp rcp' r :=
+    fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)
+  have hcut : d.block₁ (ι := ι) Ys rcp rcp' r
+      = (d.constraints Ys ++ d.norms) ++ XItem.know (d.ctx.subst rcp') (fun _ : ι => r) ::
+        [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] := by
+    rfl
+  have hfree : (d.constraints Ys ++ d.norms ++
+      [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] : XSystem S α ι)
+      = (d.constraints Ys ++ d.norms) ++
+        [XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp')] := rfl
+  rw [hcut, hfree, xNarr, xNarr]
+  refine congrArg Set.ncard (xNarrSet_block_cut (R := R) fun w hw => ?_).symm
+  rw [← hcut]
+  rcases hr with ⟨p', hp', hrsub, -⟩ | ⟨hcl, hnorm⟩
+  · refine Or.inl ?_
+    have hsub : (⟨τ₀, r.subst μ⟩ : STerm S α) ∈ ((p'.2).subst μ).subterms :=
+      mem_subterms_subst_of_mem μ hrsub
+    refine mem_xStNorm_of_mem_subterms (mem_xStNorm_of_mem_ls hp' hB)
+      (Term.subterms_subset hsub ?_)
+    simpa using hw
+  · refine Or.inr (ClosedRed.subterm (q := (⟨τ₀, r⟩ : STerm S α)) ⟨hcl, hnorm⟩ ?_)
+    have hq2 : ((fun _ : ι => r) i).subst μ = r := Term.subst_eq_self_of_closed hcl μ
+    simpa [hq2] using hw
+
 /-- **The rules of the system a rule-free block leaves are the old ones, substituted.** -/
 theorem mem_know_of_mem_block {Γ₁ Γ₂ B : XSystem S α ι}
     (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)

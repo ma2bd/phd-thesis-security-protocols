@@ -90,6 +90,34 @@ theorem xNormVals_substFo {Γ : XSystem S α ι} {μ : Subst S α α} :
   rintro q ⟨p, hp, rfl⟩
   exact List.mem_map.mpr ⟨XItem.norm p.2, hp, rfl⟩
 
+/-- **A normality condition of a system whose recipes are substituted is one of the system.** -/
+theorem mem_norm_of_mem_substSo {ρ : Subst S α α} {L : XSystem S α ι} {q : XVal S α ι}
+    (h : XItem.norm q.2 ∈ xSubstSo ρ L) : XItem.norm q.2 ∈ L := by
+  obtain ⟨it, hit, he⟩ := List.mem_map.mp h
+  obtain rfl : it = XItem.norm q.2 := by cases it <;> simp_all [XItem.substSo]
+  exact hit
+
+/-- **And `𝒩` is determined by them.** -/
+theorem xNormVals_congr_of_norms {Γ Δ : XSystem S α ι}
+    (h₁ : ∀ q : XVal S α ι, XItem.norm q.2 ∈ Γ → XItem.norm q.2 ∈ Δ)
+    (h₂ : ∀ q : XVal S α ι, XItem.norm q.2 ∈ Δ → XItem.norm q.2 ∈ Γ) :
+    xNormVals Δ = xNormVals Γ :=
+  Set.Subset.antisymm (fun q hq => h₂ q hq) fun q hq => h₁ q hq
+
+/-- **An item that is no normality condition does not change `𝒩`.** -/
+theorem xNormVals_insert_of_ne {X Y : XSystem S α ι} {it : XItem S α ι}
+    (h : ∀ q : XVal S α ι, it ≠ XItem.norm q.2) :
+    xNormVals (X ++ it :: Y) = xNormVals (X ++ Y) := by
+  refine (xNormVals_congr_of_norms (fun q hq => ?_) fun q hq => ?_).symm
+  · rcases List.mem_append.mp hq with hc | hc
+    · exact List.mem_append_left _ hc
+    · rcases List.mem_cons.mp hc with he | hc'
+      · exact absurd he.symm (h q)
+      · exact List.mem_append_right _ hc'
+  · rcases List.mem_append.mp hq with hc | hc
+    · exact List.mem_append_left _ hc
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc)
+
 /-- A record of a substituted system comes from a record of the system. -/
 theorem mem_xSubstFo_solFo {Γ : XSystem S α ι} {μ : Subst S α α} {τ : S.Srt} {x : α τ}
     {v : Val S α ι τ} (h : XItem.solFo x v ∈ xSubstFo μ Γ) :
