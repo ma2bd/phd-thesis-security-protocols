@@ -279,12 +279,74 @@ theorem xSt_substFo_subset_image {μ : Subst S α α} {Γ : XSystem S α ι} {i 
       rw [Term.subst_var, hfix]
     · exact hcl x hfix q hc
 
+/-- **The same when the substituted list is only part of a bigger system**, which is the shape
+`Constrain` and `Narrowing` leave: the list they substitute has lost an item and gained normality
+conditions, which carry no term. -/
+theorem xSt_substFo_subset_image_of_subset {μ : Subst S α α} {Γ L : XSystem S α ι} {i : ι}
+    (hcl : XMguClosed Γ i μ) (hsub : xSt L i ⊆ xSt Γ i) :
+    xSt (xSubstFo μ L) i ⊆
+      (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSt Γ i := by
+  intro q hq
+  rcases mem_xSt_substFo hq with ⟨p, hp, rfl⟩ | ⟨x, hx, hc⟩
+  · exact ⟨p, hsub hp, rfl⟩
+  · by_cases hfix : μ x.1 x.2 = Term.var x.2
+    · rw [hfix, Term.subterms_var, Set.mem_singleton_iff] at hc
+      subst hc
+      refine ⟨⟨x.1, Term.var x.2⟩, hsub hx, ?_⟩
+      change (⟨x.1, (Term.var x.2).subst μ⟩ : STerm S α) = ⟨x.1, Term.var x.2⟩
+      rw [Term.subst_var, hfix]
+    · exact hcl x hfix q hc
+
 /-- **So `|Σ|¹_st` does not rise under one.** -/
 theorem ncard_xSt_substFo_le {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
     (hcl : XMguClosed Γ i μ) : (xSt (xSubstFo μ Γ) i).ncard ≤ (xSt Γ i).ncard :=
   le_trans (Set.ncard_le_ncard (xSt_substFo_subset_image hcl)
       ((xSt_finite Γ i).image _))
     (Set.ncard_image_le (xSt_finite Γ i))
+
+/-! ## `lem:term_princ`'s size clause: `|Σ₁|¹_st ≤ |Σ|¹_st + |ℛ|_st`
+
+The lemma's second and third conclusions are about the **size** of the systems, not about the seven
+components. The third is the one every main rule satisfies: a rule inserting a block of the rewrite
+rule's own terms adds at most `st(ℛ)`-many terms, because the old items' terms are the old ones
+substituted (§4.1's convention on the unifiers again) and the block's own are the rule's.
+-/
+
+section StBound
+
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The records a step appends carry no terms.** -/
+@[simp] theorem xSt_xRecordsFo (xs : List (Sigma α)) (μ : Subst S α α) (i : ι) :
+    xSt (xRecordsFo (ι := ι) xs μ) i = ∅ :=
+  xSt_eq_empty _ i fun it hit => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hit
+    rfl
+
+/-- **So a step that inserts a block adds at most the block's own terms**, substituted — and a
+substitution adds none of its own, by §4.1's convention on the unifiers (finding 89). -/
+theorem ncard_xSt_le_of_block [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {i : ι}
+    {T : Set (STerm S α)} (hcl : XMguClosed (Γ₁ ++ B ++ Γ₂) i μ) (hT : T.Finite)
+    (hB : xSt B i ⊆ T) :
+    (xSt (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i).ncard
+      ≤ (xSt (Γ₁ ++ Γ₂) i).ncard + T.ncard := by
+  have hsplit : xSt (Γ₁ ++ B ++ Γ₂) i ⊆ xSt (Γ₁ ++ Γ₂) i ∪ T := by
+    rw [xSt_append, xSt_append]
+    rintro q (hq | hq)
+    · rcases hq with hq | hq
+      · exact Or.inl (by rw [xSt_append]; exact Or.inl hq)
+      · exact Or.inr (hB hq)
+    · exact Or.inl (by rw [xSt_append]; exact Or.inr hq)
+  have h1 : xSt (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i
+      ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) ''
+        (xSt (Γ₁ ++ Γ₂) i ∪ T) := by
+    rw [xSt_append, xSt_xRecordsFo, Set.union_empty]
+    exact (xSt_substFo_subset_image hcl).trans (Set.image_mono hsplit)
+  refine le_trans (Set.ncard_le_ncard h1 (((xSt_finite (Γ₁ ++ Γ₂) i).union hT).image _)) ?_
+  exact le_trans (Set.ncard_image_le ((xSt_finite (Γ₁ ++ Γ₂) i).union hT))
+    (Set.ncard_union_le _ _)
+
+end StBound
 
 end SubstSt
 
@@ -1140,6 +1202,26 @@ theorem cCount_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
   simp only [cCount_append, cCount_xRecordsFo, cCount_xSubstFo, hnorm, heq]
   omega
 
+/-- **`Constrain` does not raise the size either**: the list it substitutes has lost the equality it
+solved and gained a normality condition, which carries no term, so its terms are the old ones — and
+a substitution adds none of its own (finding 89). -/
+theorem ncard_xSt_le_constrain [Finite ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)} {i : ι}
+    (hcl : XMguClosed (Γ₁ ++ XItem.eq u v :: Γ₂) i μ) :
+    (xSt (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i).ncard
+      ≤ (xSt (Γ₁ ++ XItem.eq u v :: Γ₂) i).ncard := by
+  have hsub : xSt (Γ₁ ++ Γ₂ ++ [XItem.norm u]) i ⊆ xSt (Γ₁ ++ XItem.eq u v :: Γ₂) i := by
+    refine xSt_mono_of_items fun it hit => ?_
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hit
+    rcases hit with (hc | hc) | rfl
+    · exact Or.inl (List.mem_append_left _ hc)
+    · exact Or.inl (List.mem_append_right _ (List.mem_cons_of_mem _ hc))
+    · exact Or.inr rfl
+  rw [xSt_append, xSt_xRecordsFo, Set.union_empty]
+  exact le_trans (Set.ncard_le_ncard (xSt_substFo_subset_image_of_subset hcl hsub)
+      ((xSt_finite _ i).image _))
+    (Set.ncard_image_le (xSt_finite _ i))
+
 /-- **And it does not raise the first component**, which with the drop above is all
 `lem:term_princ`'s `Constrain` case needs of `𝔪_t`: the measure is lexicographic, so a step that
 leaves the first component alone and drops the second drops the measure. -/
@@ -1272,6 +1354,12 @@ theorem synReplaces_self_of_not_mem_subterms {ρ : ElemRepl S α} {τ : S.Srt} {
     SynReplaces ρ t t :=
   replaces_self_of_not_hasMatch t fun hc => h (mem_subterms_of_hasMatch hc)
 
+/-- **The normality conditions a `Narrowing` step appends carry no term.** -/
+@[simp] theorem xSt_xNorms (e : ElemRepl S α) (i : ι) : xSt (xNorms (ι := ι) e) i = ∅ :=
+  xSt_eq_empty _ i fun it hit => by
+    obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hit
+    rfl
+
 /-- **The values a narrowed item carries are the narrowings of the values the item carries.** -/
 theorem measVals_narrows {e : ElemRepl S α} {it it' : XItem S α ι}
     (h : XItem.Narrows e it it') (w' : XVal S α ι) (hw' : w' ∈ XItem.measVals it') :
@@ -1309,6 +1397,39 @@ theorem exists_measVals_of_forall₂_narrows {e : ElemRepl S α} :
   obtain ⟨it, hit, hrel⟩ := exists_mem_of_forall₂_right h hit'
   obtain ⟨w, hw, hall⟩ := measVals_narrows hrel w' hw'it
   exact ⟨w, List.mem_flatMap.mpr ⟨it, hit, hw⟩, hall⟩
+
+/-- **`Narrowing` adds at most `st(ℛ)`-many terms**, which is `lem:term_princ`'s third conclusion
+at that rule: a node of a replaced term is either the replacement of a node of the old term — and
+the replacement is a *function*, `SynReplaces` being total and deterministic — or a node of what the
+replacement puts in, which is the rewrite rule's right-hand side. -/
+theorem ncard_xSt_le_narrowing [Finite ι] {R : Rules S α}
+    {e : ElemRepl S α} {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι}
+    {μ : Subst S α α} {xs : List (Sigma α)} {i : ι} (hR : R.Finite)
+    (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    (hcl : XMguClosed (Γ₁ ++ xNorms e) i μ) :
+    (xSt (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i).ncard
+      ≤ (xSt Γ i).ncard + (xStRules R).ncard := by
+  classical
+  choose nar hnarf using fun w : STerm S α => Replaces.total (E := (∅ : Rules S α)) e w.2
+  have hsub : xSt (Γ₁ ++ xNorms e) i ⊆
+      ((fun w : STerm S α => (⟨w.1, nar w⟩ : STerm S α)) '' xSt Γ i) ∪ xStRules R := by
+    rw [xSt_append, xSt_xNorms, Set.union_empty]
+    intro q hq
+    obtain ⟨w', hw', hqw⟩ := Set.mem_iUnion₂.mp hq
+    obtain ⟨w, hw, hall⟩ := exists_measVals_of_forall₂_narrows hnar w' (by simpa using hw')
+    rcases mem_subterms_of_replaces (hall i) q hqw with ⟨p, hp, p', hrep, rfl⟩ | hc
+    · refine Or.inl ⟨p, mem_xSt_of_mem_subterms (mem_xSt_of_mem_flatMap hw i) hp, ?_⟩
+      change (⟨p.1, nar p⟩ : STerm S α) = ⟨p.1, p'⟩
+      rw [Replaces.unique (hnarf p) hrep]
+    · exact Or.inr (Set.mem_biUnion hRmem (Or.inr hc))
+  have hfin : (((fun w : STerm S α => (⟨w.1, nar w⟩ : STerm S α)) '' xSt Γ i)
+      ∪ xStRules R).Finite := ((xSt_finite Γ i).image _).union (xStRules_finite hR)
+  rw [xSt_append, xSt_xRecordsFo, Set.union_empty]
+  refine le_trans (Set.ncard_le_ncard
+      ((xSt_substFo_subset_image hcl).trans (Set.image_mono hsub)) (hfin.image _)) ?_
+  refine le_trans (Set.ncard_image_le hfin) (le_trans (Set.ncard_union_le _ _) ?_)
+  exact Nat.add_le_add_right (Set.ncard_image_le (xSt_finite Γ i)) _
 
 /-- **A normality condition survives a narrowing**, since the narrowing leaves `𝒩` alone. -/
 theorem mem_norm_of_forall₂_narrows {e : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α ι},
@@ -1930,6 +2051,52 @@ theorem fix_of_xNres_le_context₁ [Finite ι] (d : Decomp l) {μ : Subst S α �
   rcases mem_flatMap_measVals_block₁ d Ys rcp rcp' r v hv with ⟨q, hq, rfl⟩ | rfl
   · exact vars_ys_subset_xNresSet d himg hrules hunif hq
   · exact vars_r_subset_xNresSet d himg hrules hunif hr
+
+/-! ### And `lem:term_princ`'s size clause at the two `Context` rules -/
+
+/-- **A `Context-2` block's own terms are the rewrite rule's**: its constraints ask for the holes'
+terms, which are subterms of `l`; its normality conditions and its equation carry none. -/
+theorem xSt_block₂_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp : Subst S (Hole S α) α) (ctx' : Term S (Hole S α) τ₀) {r : Term S α τ₀}
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (i : ι) :
+    xSt (d.block₂ (ι := ι) Ys rcp ctx') i ⊆ xStRules R := by
+  intro w hw
+  obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
+  obtain ⟨p, hp, rfl⟩ := mem_flatMap_measVals_block₂ d Ys rcp ctx' q hq
+  refine Set.mem_biUnion hRmem (Or.inl (Term.subterms_subset ?_ hwq))
+  exact d.mem_subterms_of_mem_pars (List.mem_append_left _ (List.mem_append_right _ hp))
+
+/-- **And a `Context-1` block's are those and the rule's right-hand side.** -/
+theorem xSt_block₁_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (rcp rcp' : Subst S (Hole S α) α) {r : Term S α τ₀}
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (i : ι) :
+    xSt (d.block₁ (ι := ι) Ys rcp rcp' r) i ⊆ xStRules R := by
+  intro w hw
+  obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
+  rcases mem_flatMap_measVals_block₁ d Ys rcp rcp' r q hq with ⟨p, hp, rfl⟩ | rfl
+  · refine Set.mem_biUnion hRmem (Or.inl (Term.subterms_subset ?_ hwq))
+    exact d.mem_subterms_of_mem_pars (List.mem_append_left _ (List.mem_append_right _ hp))
+  · exact Set.mem_biUnion hRmem (Or.inr hwq)
+
+/-- **So a `Context-2` step adds at most `st(ℛ)`-many terms.** -/
+theorem ncard_xSt_le_context₂ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {r : Term S α τ₀} {μ : Subst S α α}
+    {xs : List (Sigma α)} (hR : R.Finite) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    (hcl : XMguClosed (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) i μ) :
+    (xSt (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
+      ≤ (xSt (Γ₁ ++ Γ₂) i).ncard + (xStRules R).ncard :=
+  ncard_xSt_le_of_block hcl (xStRules_finite hR) (xSt_block₂_subset d Ys rcp ctx' hRmem i)
+
+/-- **And so does a `Context-1` step.** -/
+theorem ncard_xSt_le_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {r : Term S α τ₀} {μ : Subst S α α} {xs : List (Sigma α)} (hR : R.Finite)
+    (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    (hcl : XMguClosed (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) i μ) :
+    (xSt (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
+      ≤ (xSt (Γ₁ ++ Γ₂) i).ncard + (xStRules R).ncard :=
+  ncard_xSt_le_of_block hcl (xStRules_finite hR) (xSt_block₁_subset d Ys rcp rcp' hRmem i)
 
 end Context
 

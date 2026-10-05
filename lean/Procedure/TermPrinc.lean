@@ -308,9 +308,13 @@ the system its phase first makes pre-resolved, and the phase's end: `Context-1` 
 mentions the last two, because the rule it adds has to be gone by then. -/
 inductive XTermSide (R : Rules S α) (i : ι) :
     XSystem S α ι → XSystem S α ι → XSystem S α ι → XSystem S α ι → Prop
-  | /-- **Narrowing**, with the three side conditions the rule does not state. -/
-    narrowing {Γ Γ₁ Δ Δ' : XSystem S α ι} {e : ElemRepl S α} {μ : Subst S α α}
-      {xs : List (Sigma α)} (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+  | /-- **Narrowing**, with the three side conditions the rule does not state, the rewrite rule it
+    fires at and §4.1's convention on its own unifier. -/
+    narrowing {Γ Γ₁ Δ Δ' : XSystem S α ι} {e : ElemRepl S α}
+      {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+      (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+      (hclstep : XMguClosed (Γ₁ ++ xNorms e) i μ)
+      (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
       (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
       (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
         (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
@@ -319,9 +323,11 @@ inductive XTermSide (R : Rules S α) (i : ι) :
           xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i ∨
         ClosedRed R (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α)) :
       XTermSide R i Γ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) Δ Δ'
-  | /-- **Constrain**, with the one reading of its unifier the first component needs. -/
+  | /-- **Constrain**, with the one reading of its unifier the first component needs and §4.1's
+    convention on it. -/
     constrain {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
       {μ : Subst S α α} {xs : List (Sigma α)}
+      (hclstep : XMguClosed (Γ₁ ++ XItem.eq u v :: Γ₂) i μ)
       (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
         (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
           xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i) :
@@ -334,10 +340,12 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Δ Δ'
   | /-- **Context-2**, with finding 118's convention on its unifier and finding 111's position for
     its block. -/
-    context₂ {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    context₂ {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
       {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
       {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
       {μ : Subst S α α} {xs : List (Sigma α)}
+      (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+      (hclstep : XMguClosed (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) i μ)
       (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
       (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
         = Val.isubst (diag μ) (fun _ => q.2))
@@ -359,6 +367,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+      (hclstep : XMguClosed (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) i μ)
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
           (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
       (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
@@ -405,17 +414,18 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
   cases hside with
-  | narrowing hnar ht₀ hsupp hrm =>
+  | narrowing hRmem hclstep hnar ht₀ hsupp hrm =>
     exact measT_lt_narrowing_of_phase i hR hnar ht₀ hsupp hrm hoktgt hconv hphase hdis
-  | constrain hsupp => exact measT_lt_constrain_of_phase i hR hsupp hoktgt hconv hphase hdis
+  | constrain hclstep hsupp =>
+    exact measT_lt_constrain_of_phase i hR hsupp hoktgt hconv hphase hdis
   | relate X₀ hrule hX₀ =>
     exact measT_lt_relate i hR hsubt hC hok hresΓ hrule hX₀ hconv hphase hresΔ hdis
       (hstop Δ hphase.toPrioStar)
-  | context₂ d hrules hunif hsupp hxs hqfresh hYnew himg hzone =>
+  | context₂ d hRmem hclstep hrules hunif hsupp hxs hqfresh hYnew himg hzone =>
     exact measT_lt_context₂ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew himg hok
       hresΓ hoktgt hconv hphase hresΔ hdis hzone (hstop Δ hphase.toPrioStar)
-  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d Ys rcp rcp' tv μ xs hRmem hr hrules hsame hunif hsupp
-      hxs hqfresh hYnew himg hadded hzone hcut hlen =>
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew himg hadded hzone hcut hlen =>
     cases hcut with
     | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
       exact measT_lt_context₁ i hR hsubt hC d hRmem hr hrules hsame hunif hsupp hxs hqfresh
@@ -431,6 +441,42 @@ makes each phase *finite* and is already in `Procedure/PreTerm.lean`; what is le
 induction, which is this. -/
 
 end Princ
+
+section StClause
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
+  {Z : (q : Sigma (Hole S α)) → α q.1}
+
+/-- **`lem:term_princ`'s third conclusion**: along the phase the **size** rises by at most the
+rewrite rules' own terms, `|Σ'|¹_st ≤ |Σ|¹_st + |ℛ|_st`. The priority rules never raise it
+(`XTermPre.st`), so the main step is the only place it can rise, and there what it adds is the
+block's own terms — the holes' and the rule's right-hand side's, all of them `st(ℛ)`'s — or, at
+`Narrowing`, what the replacement puts in. `Relate` and `Constrain` add nothing at all.
+
+The thesis' *second* conclusion, that the size does not rise when the measure's five first
+components coincide, is the one §4.6's polynomial bound reads; it is not here. -/
+theorem ncard_xSt_le_of_phase (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S α ι}
+    (hside : XTermSide R i Γ Θ Δ Δ') (hok : XSysOk Γ) (hoktgt : XSysOk Θ)
+    (hconv : XPhaseConv R Z i Θ) (hphase : XPreStar Θ Δ) (hdis : XDiscardStar Δ Δ') :
+    (xSt Δ' i).ncard ≤ (xSt Γ i).ncard + (xStRules R).ncard := by
+  have htail := (xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+    hconv.cl (hphase.toPrioStar.trans hdis.toPrioStar)).pre.st
+  refine le_trans htail ?_
+  cases hside with
+  | narrowing hRmem hclstep hnar ht₀ hsupp hrm =>
+    exact ncard_xSt_le_narrowing hR hRmem hnar hclstep
+  | constrain hclstep hsupp =>
+    exact le_trans (ncard_xSt_le_constrain hclstep) (Nat.le_add_right _ _)
+  | relate X₀ hrule hX₀ =>
+    exact le_trans (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf (hok.relate hrule hX₀).wf
+      hok.strat hX₀).pre.st (Nat.le_add_right _ _)
+  | context₂ d hRmem hclstep hrules hunif hsupp hxs hqfresh hYnew himg hzone =>
+    exact ncard_xSt_le_context₂ d hR hRmem hclstep
+  | context₁ d hRmem hclstep hr hrules hsame hunif hsupp hxs hqfresh hYnew himg hadded hzone
+      hcut hlen =>
+    exact ncard_xSt_le_context₁ d hR hRmem hclstep
+
+end StClause
 
 section Termination
 

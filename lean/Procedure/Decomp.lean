@@ -894,6 +894,15 @@ theorem mem_subterms_subst_of_holeIn {β : S.Srt → Type} {σ : Subst S β α} 
     rw [Term.subst_app, Term.subterms_app]
     exact Set.mem_insert_of_mem _ (Set.mem_iUnion.mpr ⟨i, mem_subterms_subst_of_holeIn hi⟩)
 
+/-- **And so what a hole of a decomposition holds is a subterm of `l`** — which is what §4.5's size
+bound reads the block's own terms through: they are the rule's, so `st(ℛ)` bounds them. -/
+theorem Decomp.mem_subterms_of_mem_pars [Kinds S] [DecidableEq (Sigma α)] {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l) {q : Sigma (Hole S α)} (hq : q ∈ d.pars) :
+    (⟨q.1, q.2⟩ : (υ : S.Srt) × Term S α υ) ∈ l.subterms := by
+  have h1 := mem_subterms_subst_of_holeIn (σ := fun _ (m : Hole S α _) => m)
+    (d.holeIn_of_mem_pars hq)
+  rwa [d.inst] at h1
+
 /-- **A decomposition is proper as soon as the known terms are `R`-normal**: a single hole would
 make the rule's left-hand side one of those terms, and it is a redex. Normality is asked only at the
 *context's own* variables, which is what the thesis has — "les `t₁λ`, …, `tₘλ` sont `R`-réduits",

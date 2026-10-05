@@ -5781,10 +5781,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    through. Three cases spend it, at the phase's first pre-resolved system and — for `Context-1` —
    at the `Discard`'s target.
 
-   What is **not** here is the thesis' other two conclusions, the bounds on `|Σ'|¹_st` with and
-   without `|ℛ|_st`. They are about the *size* of the systems, which is not one of the seven
-   components, and they are what §4.6's complexity argument reads rather than the termination one;
-   the size measure is not defined yet.
+   The thesis' **third** conclusion is there too (`ncard_xSt_le_of_phase`): along the phase the size
+   `|Σ|¹_st = card(st¹(Φ;𝒞))` rises by at most `|ℛ|_st`. The priority rules never raise it
+   (`XTermPre.st`), so the main step is the only place it can, and there what it adds is bounded by
+   the rewrite rules' own terms: at the two `Context` rules the block's terms are the holes' and the
+   right-hand side's, all subterms of a rule (`xSt_block₂_subset`, `xSt_block₁_subset`, over
+   `Decomp.mem_subterms_of_mem_pars`); at `Narrowing` a node of a replaced term is either the
+   replacement of an old node — a *function*, `SynReplaces` being total and deterministic — or a node
+   of what the replacement puts in (`ncard_xSt_le_narrowing`); and `Relate` and `Constrain` add
+   nothing at all. In every case the unifier contributes none of its own, which is §4.1's convention
+   again (finding 89) and is why the step's own `XMguClosed` joined `XTermSide`.
+
+   What is **not** here is the thesis' *second* conclusion, that the size does not rise at all when
+   the measure's five first components coincide. That is the one §4.6's polynomial bound reads — the
+   number of size-raising steps along a derivation is bounded by the number of strict drops of the
+   first five components — and it needs the branch readings that finding 118 is about, so it belongs
+   with §4.6.
 
 ## Plan for the rest, and what the encoding should let us cut
 
