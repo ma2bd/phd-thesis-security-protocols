@@ -896,21 +896,25 @@ derivation respecting the stopping condition reaches are finitely many **up to r
 as a system's successors are. This is the form the hypothesis is *satisfiable* in — the one above
 asks for branching on the nose, which a phase's fresh variables rule out (finding 121).
 
-What is asked of `XRenEq` is that it be a bisimulation for the phase relation, which is the phase
-relation's equivariance under a renaming (`xMainStep_ren`, `xStep_ren`, `Mgu.ren` and the rest of
-`Procedure/Rename.lean`), and that a cover exist among the successors themselves. -/
+The renaming reserves `V`, and it has to (finding 125): §4.1's conventions along the phase say that
+the witnesses `Z` and the rewrite rules' own variables are *not* the system's, and an arbitrary
+invertible renaming can carry one of the system's variables onto a reserved name. What is asked of
+`XRenEq V` is then that it be a bisimulation for the phase relation — the relation's equivariance
+under a renaming, whose per-step halves are `xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`,
+`Mgu.ren` and whose run halves are `xPreStar_ren`, `xPrioStar_ren`, `xDiscardStar_ren` — and that a
+cover exist among the successors themselves. -/
 theorem exists_finite_cover_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     (hR : R.Finite) (hsubt : SubtermProperty R)
-    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
-    (hbi : ∀ Θ Θ' Λ : XSystem S α ι, XRenEq Θ Θ' → XTermPhase R Z i Θ Λ →
-      ∃ Λ', XTermPhase R Z i Θ' Λ' ∧ XRenEq Λ Λ')
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) (V : Set (Sigma α))
+    (hbi : ∀ Θ Θ' Λ : XSystem S α ι, XRenEq V Θ Θ' → XTermPhase R Z i Θ Λ →
+      ∃ Λ', XTermPhase R Z i Θ' Λ' ∧ XRenEq V Λ Λ')
     (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
-      T ⊆ {Λ | XTermPhase R Z i Θ Λ} ∧ ∀ Λ, XTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq Λ Λ₀)
+      T ⊆ {Λ | XTermPhase R Z i Θ Λ} ∧ ∀ Λ, XTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
     (Γ : XSystem S α ι) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq Λ Λ₀ :=
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
   exists_finite_cover_reflTransGen (wellFounded_xTermPhase (Cst := Cst) i hR hsubt hC)
-    XRenEq.refl (fun _ _ _ h h' => h.trans h') hbi hfin Γ
+    (XRenEq.refl V) (fun _ _ _ h h' => h.trans h') hbi hfin Γ
 
 end Termination
 

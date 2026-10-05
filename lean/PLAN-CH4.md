@@ -6033,11 +6033,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `tμ` a renaming of `tσ` and not merely an instance. Note what the proof does *not* need: no
    `SuppIn`, no `ImgIn`, and `Mgu.inverse_of_fixed` needs no axioms at all.
 
-   **The relation to count by is now in, and so is the induction.** `XRenEq Γ Δ` is "an invertible
-   renaming of the whole system, binders included, carries one to the other", and it is an
-   equivalence (`XRenEq.refl/symm/trans`, the transitivity needing renamings to compose, which is
-   `xRen_comp`). `XSubsumes` is **not** the relation to count by — one-directional, and carrying
-   finding 109's slack.
+   **The relation to count by is now in, and so is the induction.** `XRenEq V Γ Δ` is "an
+   invertible renaming of the whole system, binders included, fixing every variable of `V`, carries
+   one to the other", and it is an equivalence (`XRenEq.refl/symm/trans`, the transitivity needing
+   renamings to compose, which is `xRen_comp`). `XSubsumes` is **not** the relation to count by —
+   one-directional, and carrying finding 109's slack. The reserved set `V` is finding 125.
 
    And the clause now has a form whose hypothesis is *satisfiable*
    (`exists_finite_cover_of_termPhase`): the systems reached are finitely many **up to renaming**
@@ -6054,10 +6054,13 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    **What is left**, then, is the two hypotheses and nothing else:
 
-   * the **bisimulation**: the phase relation's equivariance under a renaming. Its per-rule halves
-     are in `Procedure/Rename.lean` (`xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`) and its
-     unifier half is `Mgu.ren` (finding 124); what is not there yet is `XTermSide`, `XSysOk`,
-     `XPhaseConv` and the stopping condition read under a renaming.
+   * the **bisimulation**: the phase relation's equivariance under a renaming. Its per-step halves
+     are in `Procedure/Rename.lean` (`xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`), its unifier
+     half is `Mgu.ren` (finding 124), and the **runs** now replay too — `xPreStar_ren`,
+     `xPrioStep_ren`, `xPrioStar_ren`, `xDiscardStar_ren`, each the obvious induction over the step
+     and none of them needing `R` closed under renaming, the relations not mentioning `R`. What is
+     not there yet is `XTermSide`, `XSysOk`, `XPhaseConv`, `XPreResolved` and the stopping
+     condition read under a renaming.
    * the **cover**: finitely many successors up to renaming. Its pieces exist — `R` is finite,
      `DecompFinite.lean` counts a rewrite rule's decompositions, a system has finitely many splits,
      and `Mgu.renaming_of_fixed` says the unifier is determined up to renaming — and the step from
@@ -6209,6 +6212,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    constraint's — both the system's own terms — so `XMguClosed`, which reads the images against
    *the system*, is the right reading there, and it now follows from the rule. That is
    `XPhaseConv`'s `cl` discharged at the only priority rule that unifies.
+
+125. **The renaming the branching is counted modulo has to fix the reservations — §4.1's
+   conventions along a phase are not equivariant otherwise.** `XPhaseConv` carries `XResvd`: the
+   witnesses `Z` a block's offered recipe is read at, and the rewrite rules' own variables, are
+   **not** variables of the system. Both clauses are of the form `p ∉ xVars Θ` for a *fixed* `p`,
+   and that is not stable under an arbitrary invertible renaming: nothing stops `ρ` from carrying
+   one of `Θ`'s own variables onto `Z q`, after which `Z q ∈ xVars (xRen ρ Θ)` and the convention
+   fails at the renamed system though it held at the original.
+
+   So the equivalence the first clause is read modulo is not "some invertible renaming" but "some
+   invertible renaming **fixing the reserved names**", which is what `XRenEq V` takes `V` for. That
+   costs the counting nothing, and for the reason the convention exists: the successors being
+   compared differ only in the *fresh* choices a phase makes, and the rules require those to avoid
+   the reserved names on both sides, so a renaming matching them up can be taken to fix `V`.
+
+   Worth noting where this does *not* bite. The reservations are what `qadd` is counted against,
+   and §4.5 needs them for **every** rule of `ℛ` because `qadd` counts over all of them
+   (finding 103); they are a condition on the *system*, not on the step, which is why they sit in
+   `XPhaseConv` rather than in a rule. Nothing else in the phase relation mentions a fixed
+   variable, so `XRenEq V` with `V` the reservations is the only refinement needed.
 
 ## Plan for the rest, and what the encoding should let us cut
 

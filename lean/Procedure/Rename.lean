@@ -3510,32 +3510,87 @@ The thesis counts a system's successors **modulo renaming** — "le nombre de su
 système (modulo renommage) par les règles est fini" — and that is the right reading, because a
 phase chooses fresh variables and so a system has infinitely many successors on the nose
 (finding 121). `XSubsumes` is not the relation to count by: it is one-directional and carries
-finding 109's slack. What the counting asks for is the plain equivalence below.
+finding 109's slack. What the counting asks for is the equivalence below.
+
+It carries a set of **reserved** variables that the renaming must fix, and that is not decoration:
+§4.1's conventions along a phase (`XPhaseConv`) say that the witnesses `Z` a block's offered recipe
+is read at, and the rewrite rules' own variables, are *not* the system's — and an arbitrary
+invertible renaming can carry one of the system's variables onto a reserved name, so the
+conventions are **not** equivariant for it. They are for a renaming that fixes the reservations,
+and the successors the counting compares differ only in fresh choices, which avoid the reserved
+names on both sides (finding 125).
 -/
 
 section RenEq
 
-/-- **Two systems are renamings of one another**: an *invertible* renaming of the whole system,
-binders included, carries one to the other. -/
-def XRenEq (Γ Δ : XSystem S α ι) : Prop :=
-  ∃ ρ σ : Ren S α, RenInv ρ σ ∧ Δ = xRen ρ Γ
+/-- **Two systems are renamings of one another, reserving `V`**: an *invertible* renaming of the
+whole system, binders included, fixing every variable of `V`, carries one to the other. -/
+def XRenEq (V : Set (Sigma α)) (Γ Δ : XSystem S α ι) : Prop :=
+  ∃ ρ σ : Ren S α, RenInv ρ σ ∧ (∀ p ∈ V, ρ p.1 p.2 = p.2) ∧ Δ = xRen ρ Γ
 
-theorem XRenEq.refl (Γ : XSystem S α ι) : XRenEq Γ Γ :=
-  ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, (xRen_id Γ).symm⟩
+theorem XRenEq.refl (V : Set (Sigma α)) (Γ : XSystem S α ι) : XRenEq V Γ Γ :=
+  ⟨fun _ x => x, fun _ x => x, ⟨fun _ _ => rfl, fun _ _ => rfl⟩, fun _ _ => rfl,
+    (xRen_id Γ).symm⟩
 
-theorem XRenEq.symm {Γ Δ : XSystem S α ι} (h : XRenEq Γ Δ) : XRenEq Δ Γ := by
-  obtain ⟨ρ, σ, hinv, rfl⟩ := h
-  exact ⟨σ, ρ, hinv.symm, (xRen_xRen hinv.left Γ).symm⟩
+theorem XRenEq.symm {V : Set (Sigma α)} {Γ Δ : XSystem S α ι} (h : XRenEq V Γ Δ) :
+    XRenEq V Δ Γ := by
+  obtain ⟨ρ, σ, hinv, hV, rfl⟩ := h
+  refine ⟨σ, ρ, hinv.symm, fun p hp => ?_, (xRen_xRen hinv.left Γ).symm⟩
+  conv_lhs => rw [← hV p hp]
+  rw [hinv.left]
 
-theorem XRenEq.trans {Γ Δ Θ : XSystem S α ι} (h : XRenEq Γ Δ) (h' : XRenEq Δ Θ) :
-    XRenEq Γ Θ := by
-  obtain ⟨ρ, σ, hinv, rfl⟩ := h
-  obtain ⟨ρ', σ', hinv', rfl⟩ := h'
+theorem XRenEq.trans {V : Set (Sigma α)} {Γ Δ Θ : XSystem S α ι} (h : XRenEq V Γ Δ)
+    (h' : XRenEq V Δ Θ) : XRenEq V Γ Θ := by
+  obtain ⟨ρ, σ, hinv, hV, rfl⟩ := h
+  obtain ⟨ρ', σ', hinv', hV', rfl⟩ := h'
   refine ⟨fun τ x => ρ' τ (ρ τ x), fun τ x => σ τ (σ' τ x), ⟨fun τ x => ?_, fun τ x => ?_⟩,
-    xRen_comp ρ ρ' Γ⟩
+    fun p hp => ?_, xRen_comp ρ ρ' Γ⟩
   · rw [hinv'.left, hinv.left]
   · rw [hinv.right, hinv'.right]
+  · change ρ' p.1 (ρ p.1 p.2) = p.2
+    rw [hV p hp, hV' p hp]
 
 end RenEq
+
+/-! ## The runs replay too
+
+Every relation the phase is built from is a reflexive-transitive closure of a step that replays
+(`xStep_ren`, `xDiscardStep_ren`), so the run replays by the obvious induction. None of these needs
+`R` closed under renaming, the relations not mentioning `R`.
+-/
+
+section RunsRen
+
+variable [Kinds S] [DecidableEq (Sigma α)] {ρ σ : Ren S α}
+
+/-- **A pre-resolution run replays.** -/
+theorem xPreStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XPreStar Γ Δ) :
+    XPreStar (xRen ρ Γ) (xRen ρ Δ) := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ hstep ih => exact ih.tail (xStep_ren hinv hstep)
+
+/-- **A priority step replays**, whichever of the two kinds it is. -/
+theorem xPrioStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XPrioStep Γ Δ) :
+    XPrioStep (xRen ρ Γ) (xRen ρ Δ) := by
+  cases h with
+  | pre hstep => exact .pre (xStep_ren hinv hstep)
+  | @discard Γ₁ Γ₂ τ M N t hded hN hprec =>
+    exact (xDiscardStep_ren hinv (XDiscardStep.mk hded hN hprec)).toPrioStep
+
+/-- **And so does a priority run, and a `Discard` phase.** -/
+theorem xPrioStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XPrioStar Γ Δ) :
+    XPrioStar (xRen ρ Γ) (xRen ρ Δ) := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ hstep ih => exact ih.tail (xPrioStep_ren hinv hstep)
+
+theorem xDiscardStar_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (h : XDiscardStar Γ Δ) :
+    XDiscardStar (xRen ρ Γ) (xRen ρ Δ) := by
+  induction h with
+  | refl => exact .refl _
+  | tail _ hstep ih => exact ih.tail (xDiscardStep_ren hinv hstep)
+
+end RunsRen
 
 end Procedure
