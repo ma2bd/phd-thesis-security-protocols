@@ -5638,6 +5638,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      genuinely new design question, and the length condition `|xDropSlack Λ₁| = |xDropSlack Γ₁|` is
      the shape that makes the splice go through.
 
+   **Where the two remaining ones come from.** `hzone` is `XContext₂Step.move`'s last conclusion
+   read at the source: the move returns the step at the zone's end together with
+   `∀ p ∈ xDed B, nPars (A ++ C) < dedLevel Δ' p`, and `dedLevel_context₂` turns the reading at the
+   target into the reading at the source, which is the shape `xDedAfter_context₂` asks for. So the
+   top level moves the step first (finding 111) and the hypothesis is free.
+
+   `hcut`, `hcut'`, `hlen` are **clause (3) of §4.3.5 itself**, at this rule, and so they are
+   hypotheses rather than derivations — finding 108 already decided that the clause is a side
+   condition on derivations, like §4.1's conventions, because the encoding cannot read it off the
+   list. What the development adds is the *shape* in which to carry it: positional. The run keeps
+   the frame **in order** (`xFrameList_of_noUnifStar`), so the rule the step added sits at a known
+   index of `xFrameList Δ` — the one it had at the step's target, after `Γ₁`'s and the zone's frame
+   items — and clause (3) read as *"the `Discard` fires at the frame item at that index"* gives
+   `hlen` outright. Carrying the clause by value instead would not do: two identical `know` items
+   are not excluded, a `know` item binding nothing.
+
+   **And the invariants the cases ask of the systems are `XPhaseOk`'s own fields**: `wf`, `strat`,
+   `nps` are `hwf`, `hstrat`, `hokΓ₁`; `sep` gives `hsep` (`xDed ⊆ xIntro`); `levels` and `avoids`
+   are what the sixth component's transport reads. So the top level carries one invariant, not ten.
+
    And then the lemma's own statement, which carries priority-saturation of `Σ'` explicitly, as the
    thesis does (finding 98(b)), and the stopping condition as the hypothesis that turns each case's
    `XSubsumes` alternative into `False`.
