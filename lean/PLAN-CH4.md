@@ -297,12 +297,13 @@ is §4.5 bar `prop:terminaison`: the priority rules terminate (`Procedure/PreTer
 seven-component measure is built with all its per-rule lemmas, **`lem:term_princ` is proved**
 (`measT_lt_of_phase`) together with its size clause (`ncard_xSt_le_of_phase`), and the phase
 relation is **well founded** (`wellFounded_xTermPhase`). Of the two readings the rules do not state,
-the one about the `Context` rules' unifier is now **exactly the thesis' own sentence**, asked only
-in the branch the thesis asks it in — `supp(μ) ⊆ var(l₁,…,lₙ)` once the fourth component is
-equal — everything the fifth component's bound used to assume being derived from it
-(`himg_of_supp_lsVars`, finding 118); and finding 122 records why the thesis' justification of even
-that branch does not close as written. What §4.5 still owes is `prop:terminaison` itself, in two
-halves:
+the one about the `Context` rules' unifier is now **§4.1's convention and nothing else** — at a
+matching problem the mgu's support is inside the patterns' variables, with no reference to the
+measure; everything the fifth component's bound used to assume follows from it
+(`himg_of_supp_lsVars`), and its own premise, that each `tᵢ` is an instance of `lᵢ`, is **proved**
+from the first and fourth components (findings 118 and 122, the second of which also records why
+the thesis' justification from the fourth alone does not close). What §4.5 still owes is
+`prop:terminaison` itself, in two halves:
 
 * **finitely many reachable systems modulo `≡`** — reduced to **finite branching**
   (`finite_reach_of_termPhase`), the thesis' König step eliminated: a well-founded, finitely
@@ -907,8 +908,10 @@ can be stated in the thesis' own terms:
   `lᵢμ = tᵢμ`; `lem:nres_idempot`'s `himg` stays a hypothesis *there*, because the rule's premises
   put the unifier's images inside `var(tᵢ) ∪ var(lᵢ)` and the `var(lᵢ)` are fresh — which is why
   the thesis derives the bound only in the branch where the convention gives
-  `supp(μ) ⊆ var(l₁,…,lₙ)` — and that convention is now all that the two assembled cases ask
-  for, `himg` being derived from it (`himg_of_supp_lsVars`, finding 118).
+  `supp(μ) ⊆ var(l₁,…,lₙ)` — and that convention, conditional on each `tᵢ` being an instance of
+  `lᵢ` and nothing else, is now all the two assembled cases ask for: `himg` is derived from it
+  (`himg_of_supp_lsVars`) and its premise from the first and fourth components
+  (`xNormBased_of_mem_ls`, `exists_matcher_of_nmatch_eq`; findings 118 and 122).
 
   **The sixth and seventh components are now closed too**, at all three endgame-bearing rules
   (`xQadd_le_context₂/₁/relate`, `arity_eq_or_xSar_lt_context₂/₁/relate`) — `Context-2` on one
@@ -5764,8 +5767,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    branch that has them.
 
 118. **The `Context` rules' fifth component rests on a convention the thesis states only
-   *conditionally* — and that is now the only thing the two cases ask for, stated where the thesis
-   states it.** `xNres_le_context₂` and
+   *conditionally* — and what the two cases now ask for is that convention with no reference to
+   the measure at all, its premise being **proved** from the branch.** `xNres_le_context₂` and
    `xNres_le_context₁` are proved from
 
    > `himg : ∀ p, μ p ≠ p → ∀ q ∈ var(μ p), q ∈ Nres(Σ) ∧ μ q = q`
@@ -5826,10 +5829,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    component's equality for the same reason, so a run's count `n` is now over the phases that move
    one of **four** components.
 
-   What is left, and it is a step the thesis asserts rather than proves: "étant donné la définition
-   de `μ`, cela signifie que pour tout `i`, `tᵢ` est une instance de `lᵢ`". See finding 122 — as
-   stated that step does **not** follow, `Nmatch` being read over `Φ^ℱ` and the `Context` rules
-   reading their rules from `Φ`.
+   **And its premise is now proved, so the convention no longer mentions the measure.** The step
+   the thesis asserts rather than proves — "étant donné la définition de `μ`, cela signifie que pour
+   tout `i`, `tᵢ` est une instance de `lᵢ`" — does not follow from the fourth component's equality
+   as stated (finding 122: `Nmatch` is read over `Φ^ℱ`, the `Context` rules read their rules from
+   `Φ`), but it does follow from the **first and fourth together**, and both are equal in the
+   branch. So `hsuppl` is now
+
+   > `hsuppl : (∀ q ∈ d.ls, ∃ ν, lᵢν = tᵢ) → ∀ p, μ p ≠ p → p ∈ var(l₁,…,lₙ)`
+
+   — a statement about the unifier and the rule alone, which is exactly §4.1's convention on the
+   `mgu`s read at a *matching* problem, and the sort of thing `exists_mgu` supplies. The two
+   `Context` cases of `XTermSide` also gained `d.Proper`, a premise `XContext₂Step`/`XContext₁Step`
+   already state: properness is what makes the `lᵢ` **strict** subterms of `l`, hence terms the
+   fourth component is read over at all.
 
    One thing to keep straight about where the remaining gap is not: the unification layer already
    **proves** the convention's conclusion under the thesis' hypothesis. `exists_mgu_imgIn` says
@@ -5951,8 +5964,9 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    and a reading of `≡` to quotient by, together with the phase relation's equivariance under a
    renaming, whose per-rule halves are in `Procedure/Rename.lean`.
 
-122. **And the one sentence finding 118's convention hangs on does not follow: `Nmatch` is read
-   over `Φ^ℱ` while the `Context` rules read their rules from `Φ`.** The thesis' `Context` case
+122. **The one sentence finding 118's convention hangs on does not follow from the component the
+   thesis reads it off — but it does follow from that one together with the first, and the branch
+   has both. Closed.** The thesis' `Context` case
    takes the fourth component's equality and concludes "étant donné la définition de `μ`, cela
    signifie que pour tout `1 ≤ i ≤ n`, `tᵢ` est une instance `lᵢ`" (procedure.tex:7262–7264). The
    argument behind it is a counting one and it is sound in shape: the inclusion the thesis derives
@@ -5972,15 +5986,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) …`, and `XRule Γ M t` is `XItem.know M t ∈ Γ` — no
    `XNormBased`.
 
-   Whether the gap can be closed from elsewhere is a real question and not obviously negative: a
-   `tᵢ` outside `st(ℱ)` is a term of `st¹(Φ,Η)` that `ℱ` does not cover, so it is counted by
-   **`narr`** unless it is a variable, and the branch has assumed `narr` equal; and in the small
-   witnesses one can write down (unify a rule's value `x` against `l₁ = f(y₁,y₂)`, so that `nres`
-   genuinely rises by one) it is the *first* component that drops instead, `xμ = f(y₁,y₂)` and its
-   variables all entering `ℱ₁`. So the likely true statement is that the first component's
-   equality already rules the bad case out — but that is a lemma to prove, not the sentence the
-   thesis gives, and it is what stands between `hsuppl` (finding 118) and a hypothesis-free
-   `lem:term_princ`.
+   **The first component's equality closes it**, and the development now proves the sentence rather
+   than assuming it. A `tᵢ` outside `st(ℱ)` and not closed-reduced is a term of `st¹(Φ,Η)` that
+   `ℱ` does not cover, so it is one of the **narrowable** terms; the step marks `lᵢμ = tᵢμ` normal,
+   so `tᵢμ` is not narrowable in the target; and `lem:subst_phiN`'s second half — which is exactly
+   "the inclusion of the narrowable terms is an equality once `narr` has not moved", already
+   formalised as `mem_xStNorm_of_subst_of_xNarr_eq` — turns that into: `tᵢ` was in `st(ℱ)` (or
+   closed and reduced) to begin with. That is `xNormBased_of_mem_ls`.
+
+   With `tᵢ ∈ Φ^ℱ` in hand the thesis' counting goes through as written, and it is
+   `exists_matcher_of_nmatch_eq`: the pair `(tᵢ, lᵢ)` is one `Nmatch(Σ)` counts — which needs `lᵢ`
+   to be a **strict** subterm of `l`, i.e. the decomposition to be proper
+   (`Decomp.isProperSubterm_of_mem_pars`, from `not_mem_subterms_inst`) — and the equality of
+   cardinals makes the inclusion an equality, so its image would have to be in `Nmatch(Σ')`, which
+   it cannot be. Read at `Context-2` (`exists_matcher_context₂`, pullback `exists_xRule_of_block` at
+   the step's target) and at `Context-1` (`exists_matcher_context₁`, pullback
+   `exists_xRule_context₁` at the phase's end, finding 98) — for which `exists_xRule_context₁` now
+   *exposes* its substitution as `compSo μ ν`, since the identity `tᵢμ = lᵢμ` has to survive being
+   substituted again along the phase.
+
+   So what finding 118 leaves open is no longer a sentence of the proof but a convention of §4.1,
+   with no reference to the measure: *at a matching problem, the mgu's support is inside the
+   variables of the patterns*.
 
 ## Plan for the rest, and what the encoding should let us cut
 

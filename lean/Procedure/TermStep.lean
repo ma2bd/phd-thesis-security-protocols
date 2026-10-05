@@ -2509,6 +2509,118 @@ theorem xNmatch_le_substFo_of_xNarr_eq (i : ι) (hR : R.Finite)
 
 end NmatchSubst
 
+/-! ## What the first and the fourth components say about a `Context` step's own rules
+
+Finding 122: the thesis' `Nmatch(Σ)` is read over the **overreduced** frame `Φ^ℱ`
+(procedure.tex:6150–6153) while the two `Context` rules take their `Mᵢ ▷ tᵢ` from plain `Φ`
+(Table 4.2), so the step on its own says nothing about where its `tᵢ` sit — and the sentence the
+fifth component's convention is conditional on, "étant donné la définition de `μ`, cela signifie que
+pour tout `i`, `tᵢ` est une instance `lᵢ`" (procedure.tex:7262–7264), does not follow from the
+fourth component's equality alone.
+
+The two components together do give it. The **first**'s equality puts each `tᵢ` in `Φ^ℱ`: the step
+marks `lᵢμ = tᵢμ` normal, and `lem:subst_phiN`'s second half carries that back
+(`mem_xStNorm_of_subst_of_xNarr_eq`). The **fourth**'s then makes `tᵢ` an instance of `lᵢ`, by the
+counting the thesis itself gives: the inclusion `Nmatch(Σ') ⊆ {(tμ, l') | (t,l') ∈ Nmatch(Σ)}`
+lands in the *image* of `Nmatch(Σ)`, so equal cardinals make it an equality, and a non-instance
+`tᵢ` would put a pair into `Nmatch(Σ)` whose image cannot be in `Nmatch(Σ')`, `lᵢμ` being an
+instance of `lᵢ`.
+-/
+
+section ContextNmatch
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {τ₀ : S.Srt} {l : Term S α τ₀}
+  {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **What a hole of a *proper* decomposition holds is a strict subterm of `l`** — which is what
+`Nmatch`'s second clause asks for, "`l' ∈ sst(l)` est sous-terme **strict** de membre gauche d'une
+règle de `ℛ`". Properness is what makes it strict: a bare-hole context would make `lᵢ` the whole of
+`l`, and then the pair `(tᵢ, lᵢ)` would not be one of the matches the component counts. -/
+theorem Decomp.isProperSubterm_of_mem_pars {d : Decomp l} (hproper : d.Proper)
+    {q : Sigma (Hole S α)} (hq : q ∈ d.pars) : IsProperSubterm q.2 l := by
+  have hne : (⟨τ₀, l⟩ : STerm S α) ∉ (q.2).subterms := by
+    have h := d.not_mem_subterms_inst (σ := fun _ (m : Hole S α _) => m) hproper
+      (d.holeIn_of_mem_pars hq)
+    rwa [d.inst] at h
+  cases subOrSelf_of_mem_subterms (d.mem_subterms_of_mem_pars hq) with
+  | refl => exact absurd (Term.self_mem_subterms _) hne
+  | proper h => exact h
+
+/-- **The step's unifier identifies `tᵢ` with `lᵢ` at the index everything is read at.** -/
+theorem subst_val_eq_of_mem_ls [Subsingleton ι] {d : Decomp l} {i : ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
+    (tv q.1 q.2 i).subst μ = (q.2).subst μ := by
+  have h := congrArg (fun w : Val S α ι q.1 => w i) (hunif q hq)
+  simpa [isubst_diag_apply] using h
+
+/-- **A `Context` step's own rules are rules of `Φ^ℱ`, once the first component has not moved.** -/
+theorem xNormBased_of_mem_ls [Subsingleton ι] (i : ι) {d : Decomp l}
+    {Γ₁ Γ₂ B : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (hB : ∀ it ∈ d.norms (ι := ι), it ∈ B)
+    (hsub : xNarrSet R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i ⊆
+      (fun p : STerm S α => (⟨p.1, p.2.subst μ⟩ : STerm S α)) '' xNarrSet R (Γ₁ ++ Γ₂) i)
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i = xNarr R (Γ₁ ++ Γ₂) i)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) : XNormBased R (Γ₁ ++ Γ₂) (tv q.1 q.2) := by
+  have : Finite ι := Finite.of_subsingleton
+  have hst : (⟨q.1, tv q.1 q.2 i⟩ : STerm S α) ∈ xSt (Γ₁ ++ Γ₂) i :=
+    mem_xSt_of_mem_measVals (hrules q hq)
+      (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+  rw [xNormBased_iff i]
+  refine mem_xStNorm_of_subst_of_xNarr_eq hsub heq hst (Or.inl ?_)
+  rw [subst_val_eq_of_mem_ls hunif hq]
+  exact mem_xStNorm_of_mem_ls hq hB
+
+end ContextNmatch
+
+section ContextMatch
+
+variable [DecidableEq (Sigma α)] {R : Rules S α} {μ : Subst S α α}
+
+/-- **And then the fourth component's equality makes the value an instance of the term the step
+unified it with**, which is the one sentence finding 118's convention is conditional on. Stated of
+whatever pullback the case has — `Context-2`'s is at the step's target, `Context-1`'s at its
+phase's end — and of whatever rule of `R` and strict subterm of its left-hand side the step used. -/
+theorem exists_matcher_of_nmatch_eq [Finite ι] (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
+    (hpull : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Δ M t →
+      XNormBased R Δ t → ∃ (M₀ : Term S α υ) (t₀ : Val S α ι υ), XRule Γ M₀ t₀ ∧
+        XNormBased R Γ t₀ ∧ t i = (t₀ i).subst μ)
+    (hnm : xNmatch R Δ i = xNmatch R Γ i)
+    {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ} (hr : XRule Γ M t)
+    (hnb : XNormBased R Γ t)
+    {l' : Term S α τ} {rule : Rule S α} (hrule : rule ∈ R)
+    (hprop : IsProperSubterm l' rule.lhs)
+    (hval : (t i).subst μ = l'.subst μ) :
+    ∃ ν : Subst S α α, l'.subst ν = t i := by
+  by_contra hc
+  push Not at hc
+  -- the pair the step unifies is one of the matches the fourth component counts
+  have hni : ∀ ν : Subst S α α, (⟨τ, l'.subst ν⟩ : STerm S α) ≠ ⟨τ, t i⟩ := by
+    intro ν hco
+    exact hc ν (eq_of_heq (Sigma.mk.injEq .. ▸ hco).2)
+  have hpair : ((⟨τ, t i⟩ : STerm S α), (⟨τ, l'⟩ : STerm S α)) ∈ xNmatchSet R Γ i :=
+    ⟨⟨M, t, hr, hnb, rfl⟩, ⟨rule, hrule, hprop⟩, hni⟩
+  -- and the inclusion the fourth component's bound goes through is then an equality
+  have hle : ((fun p : STerm S α × STerm S α =>
+      ((⟨p.1.1, p.1.2.subst μ⟩ : STerm S α), p.2)) '' xNmatchSet R Γ i).ncard
+      ≤ (xNmatchSet R Δ i).ncard := by
+    rw [show (xNmatchSet R Δ i).ncard = xNmatch R Δ i from rfl, hnm]
+    exact Set.ncard_image_le (xNmatchSet_finite hR Γ i)
+  have heqset := Set.eq_of_subset_of_ncard_le (xNmatchSet_subset_of_rules hpull) hle
+    ((xNmatchSet_finite hR Γ i).image _)
+  have hmem : ((⟨τ, (t i).subst μ⟩ : STerm S α), (⟨τ, l'⟩ : STerm S α)) ∈ xNmatchSet R Δ i := by
+    rw [heqset]
+    exact ⟨_, hpair, rfl⟩
+  exact hmem.2.2 μ (by rw [hval])
+
+end ContextMatch
+
 /-! ## `lem:comp_ell`: the levels of the secrets
 
 The third component is `ℓ(Σ) = ∑_{t ∈ Secr(Σ)} ℓ(Σ,t)`, and the thesis bounds it in two steps: a
@@ -4620,13 +4732,49 @@ theorem xLevelSum_le_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Te
     (fun υ N u => not_know_mem_block₂ d N u)
     (xNarrSet_subset_of_context₂ d Ys rcp ctx' hsupp) heq
 
+/-- **`Context-2`'s branch data**: in the branch where the first *and* the fourth components have
+not moved, each `tᵢ` is an instance of `lᵢ` — the sentence finding 118's convention is conditional
+on, got from the two components as finding 122 says it has to be. -/
+theorem exists_matcher_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
+    {l r : Term S α τ₀}
+    (d : Decomp l) (hproper : d.Proper) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (heq : xNarr R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      = xNarr R (Γ₁ ++ Γ₂) i)
+    (hnm : xNmatch R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      = xNmatch R (Γ₁ ++ Γ₂) i) :
+    ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i := by
+  have : Finite ι := Finite.of_subsingleton
+  have hB : ∀ it ∈ d.norms (ι := ι), it ∈ d.block₂ Ys rcp ctx' :=
+    fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)
+  have hsub := xNarrSet_subset_of_context₂ (R := R) d Ys rcp ctx' hsupp
+  intro q hq
+  refine exists_matcher_of_nmatch_eq i hR (fun υ M v hr hnb => ?_) hnm (hrules q hq)
+    (xNormBased_of_mem_ls i hB hsub heq hrules hunif hq) hRmem
+    (d.isProperSubterm_of_mem_pars hproper
+      (List.mem_append_left _ (List.mem_append_left _ hq)))
+    (subst_val_eq_of_mem_ls hunif hq)
+  obtain ⟨v₀, hr₀, hnb₀, rfl⟩ :=
+    exists_xRule_of_block i (fun _ N u => not_know_mem_block₂ d N u) hsub heq hr hnb
+  exact ⟨M, v₀, hr₀, hnb₀, isubst_diag_apply μ v₀ i⟩
+
 /-- **`Context-2`'s five**, bundled as the step side of its case of `lem:term_princ`: the first two
 outright, the third and fourth once the first has not moved, and the fifth once the **fourth** has
 not moved either — which is where the thesis takes the convention the fifth rests on, so what the
 bound asks for here is that convention and nothing stronger: in the branch where the fourth
 component is equal, the unifier's support lies in `var(l₁,…,lₙ)`. -/
-theorem xTermMain_context₂ [Finite ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt} {l : Term S α τ₀}
-    (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
+theorem xTermMain_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
+    {l r : Term S α τ₀}
+    (d : Decomp l) (hproper : d.Proper) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    {Γ₁ Γ₂ : XSystem S α ι} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     (hwf : XSysWF (Γ₁ ++ Γ₂))
@@ -4637,19 +4785,19 @@ theorem xTermMain_context₂ [Finite ι] (i : ι) (hR : R.Finite) {τ₀ : S.Srt
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
         xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
-    (hsuppl : xNmatch R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
-        = xNmatch R (Γ₁ ++ Γ₂) i →
+    (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
       ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
       = Val.isubst (diag μ) (fun _ => q.2)) :
     XTermMain R i (Γ₁ ++ Γ₂)
-      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
-  ⟨xNarr_le_of_context₂ d Ys rcp ctx' hsupp, cCount_context₂ d Ys rcp ctx' μ xs,
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  refine ⟨xNarr_le_of_context₂ d Ys rcp ctx' hsupp, cCount_context₂ d Ys rcp ctx' μ xs,
     fun heq => xLevelSum_le_context₂ i hR d hwf hwf' hstrat hYnew hsupp heq,
-    fun heq => xNmatch_le_context₂ i hR d Ys rcp ctx' hsupp heq,
-    fun _ hnm => xNres_le_context₂ d
-      (himg_of_supp_lsVars d i (hsuppl hnm) hqfresh hrules hunif) hrules hunif⟩
+    fun heq => xNmatch_le_context₂ i hR d Ys rcp ctx' hsupp heq, fun heq hnm => ?_⟩
+  exact xNres_le_context₂ d (himg_of_supp_lsVars d i
+    (hsuppl (exists_matcher_context₂ i hR d hproper hRmem hsupp hrules hunif heq hnm))
+    hqfresh hrules hunif) hrules hunif
 
 end BlockLevel
 
