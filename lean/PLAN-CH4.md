@@ -5753,6 +5753,32 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    then about the steps that satisfy it — but it narrows the rule, so `lem:term_princ` inherits the
    hypothesis and §4.6 would have to say where it comes from.
 
+119. **`lem:term_princ` is proved, and its hypothesis says what §4.5 reads of a main step.** The
+   lemma's premise is not "a main rule fired" but a relation of its own, `XTermSide`: a step
+   *together with the readings §4.5 takes of it*. That is deliberately **weaker** than `XMainStep`
+   — it carries nothing about legality or freshness, which only soundness needs — and in exchange it
+   carries five things the rules do not state:
+
+   * `Narrowing`'s three side conditions (the redex is a narrowable term of `Φ, 𝒞`; the unifier
+     moves things only into `st(𝒩₁)`; `rμ` lands there too), which `xNarr_lt_of_narrowing`'s own
+     docstring already flagged as conditions the rule omits because soundness does not need them;
+   * `Constrain`'s one reading of the same kind;
+   * finding 118's convention on the two `Context` rules' unifier;
+   * finding 111's position for their block (`hzone`);
+   * and at `Context-1`, the `Discard` that takes the rule it adds away again — carried as a
+     *step*, so the system it lands at is one the phase reaches and the stopping condition applies
+     there — together with that rule's being gone by the phase's end, or having been in the system
+     already, which is the thesis' own alternative (procedure.tex:7212–7219).
+
+   The stopping condition enters as the thesis states it: at *every* system the phase passes
+   through. Three cases spend it, at the phase's first pre-resolved system and — for `Context-1` —
+   at the `Discard`'s target.
+
+   What is **not** here is the thesis' other two conclusions, the bounds on `|Σ'|¹_st` with and
+   without `|ℛ|_st`. They are about the *size* of the systems, which is not one of the seven
+   components, and they are what §4.6's complexity argument reads rather than the termination one;
+   the size measure is not defined yet.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
