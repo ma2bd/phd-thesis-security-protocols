@@ -2122,6 +2122,133 @@ theorem fix_of_xNres_le_context₁ [Finite ι] (d : Decomp l) {μ : Subst S α �
   · exact vars_ys_subset_xNresSet d himg hrules hunif hq
   · exact vars_r_subset_xNresSet d himg hrules hunif hr
 
+/-! ### And `lem:term_princ`'s **second** conclusion at the two `Context` rules
+
+Once the step's unifier fixes everything the system had — which is what the branch the second
+conclusion lives in gives (finding 118) — a `Context` step adds no term at all, bar the value of the
+one rule `Context-1` derives. -/
+
+section StBlock
+
+variable {μ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **A block's constraints ask for terms the system already has**, under the step's unifier: the
+holes they stand for are variables of the `lᵢ`, and the unifier identifies `lᵢμ` with the value of
+the rule the step reused — which the unifier fixes. -/
+theorem subterms_ys_subset_xSt (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    {p : Sigma (Hole S α)} (hp : p ∈ d.ys) :
+    Term.subterms ((Val.isubst (diag μ) (fun _ : ι => p.2)) i) ⊆ xSt (Γ₁ ++ Γ₂) i := by
+  obtain ⟨p', hp', y, hy, hymem⟩ := d.ysVar p hp
+  -- the value of the rule the step reused is fixed by the unifier
+  have hfix : Val.isubst (diag μ) (tv p'.1 p'.2) = tv p'.1 p'.2 :=
+    Val.isubst_diag_eq_self fun q hq => hμ q
+      (mem_xVars_of_mem_xValVars (Set.mem_biUnion (hrules p' hp') hq))
+  have hval : ((fun _ : ι => p'.2) i).subst μ = tv p'.1 p'.2 i := by
+    have h1 := congrArg (fun w : Val S α ι p'.1 => w i) ((hunif p' hp').symm.trans hfix)
+    simpa [isubst_diag_apply] using h1
+  intro w hw
+  rw [isubst_diag_apply, hy, Term.subst_var] at hw
+  -- a variable of `lᵢ` has its image a node of `lᵢμ`, which is that value
+  have hsub : (⟨p.1, μ p.1 y⟩ : STerm S α) ∈ (((fun _ : ι => p'.2) i).subst μ).subterms :=
+    mem_subterms_subst_of_mem_varFinset μ hymem
+  rw [hval] at hsub
+  have hmem : (⟨p'.1, tv p'.1 p'.2 i⟩ : STerm S α) ∈ xSt (Γ₁ ++ Γ₂) i :=
+    mem_xSt_of_mem_measVals (hrules p' hp')
+      (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+  exact mem_xSt_of_mem_subterms hmem (Term.subterms_subset hsub hw)
+
+/-- **And an old item's value is fixed by the step's unifier**, so its terms are old too. -/
+theorem subterms_substFo_old {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) {it : XItem S α ι}
+    (hit : it ∈ Γ₁ ++ Γ₂) :
+    ∀ q ∈ XItem.measVals (XItem.substFo μ it), Term.subterms (q.2 i) ⊆ xSt (Γ₁ ++ Γ₂) i := by
+  intro q hq
+  rw [XItem.measVals_substFo] at hq
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hq
+  have hvmem : (v : XVal S α ι) ∈ (Γ₁ ++ Γ₂).flatMap XItem.measVals :=
+    List.mem_flatMap.mpr ⟨it, hit, hv⟩
+  have hfix : Val.isubst (diag μ) v.2 = v.2 :=
+    Val.isubst_diag_eq_self fun z hz => hμ z
+      (mem_xVars_of_mem_xValVars
+        (xNresSet_subset_xValVars _ (vars_subset_xNresSet_of_mem_flatMap hvmem hz)))
+  intro w hw
+  refine mem_xSt_of_mem_subterms (mem_xSt_of_mem_flatMap hvmem i) ?_
+  rw [hfix] at hw
+  exact hw
+
+/-- **So a `Context-2` step adds no term at all** in that branch. -/
+theorem xSt_subset_of_block₂ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2)) :
+    xSt (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
+      ⊆ xSt (Γ₁ ++ Γ₂) i := by
+  intro w hw
+  obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
+  rw [List.flatMap_append] at hq
+  rcases List.mem_append.mp hq with hc | hc
+  · obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hc
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rcases List.mem_append.mp hjt with hd | hd
+    · rcases List.mem_append.mp hd with he | he
+      · exact subterms_substFo_old hμ (List.mem_append_left _ he) q hqit hwq
+      · rw [XItem.measVals_substFo] at hqit
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hqit
+        obtain ⟨pq, hpq, rfl⟩ := mem_flatMap_measVals_block₂ d Ys rcp ctx' v
+          (List.mem_flatMap.mpr ⟨jt, he, hv⟩)
+        exact subterms_ys_subset_xSt d hμ hrules hunif hpq hwq
+    · exact subterms_substFo_old hμ (List.mem_append_right _ hd) q hqit hwq
+  · obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hc
+    rw [measVals_xRecordsFo xs μ it hit] at hqit
+    exact absurd hqit (by simp)
+
+/-- **And a `Context-1` step adds only the value of the rule it derives.** -/
+theorem xStBut_of_block₁ (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι} {r : Term S α τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp rcp' : Subst S (Hole S α) α}
+    {Ys : (q : Sigma (Hole S α)) → α q.1}
+    (hμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2)) :
+    XStBut (xSt (Γ₁ ++ Γ₂) i) (Val.isubst (diag μ) (fun _ : ι => r)) i
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+  intro it hit
+  rcases List.mem_append.mp hit with hc | hc
+  · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
+    rcases List.mem_append.mp hjt with hd | hd
+    · rcases List.mem_append.mp hd with he | he
+      · exact Or.inl (subterms_substFo_old hμ (List.mem_append_left _ he))
+      · -- the block's own items
+        rw [Decomp.block₁] at he
+        rcases List.mem_append.mp he with hf | hf
+        · rcases List.mem_append.mp hf with hg | hg
+          · rw [Decomp.constraints] at hg
+            obtain ⟨pq, hpq, rfl⟩ := List.mem_map.mp hg
+            refine Or.inl fun q hq => ?_
+            obtain rfl : q = (⟨pq.1, Val.isubst (diag μ) (fun _ : ι => pq.2)⟩ : XVal S α ι) := by
+              simpa [XItem.substFo, XItem.measVals] using hq
+            exact subterms_ys_subset_xSt d hμ hrules hunif hpq
+          · rw [Decomp.norms] at hg
+            obtain ⟨pq, -, rfl⟩ := List.mem_map.mp hg
+            exact Or.inl fun q hq => absurd hq (by simp [XItem.substFo, XItem.measVals])
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
+          rcases hf with rfl | rfl
+          · exact Or.inr ⟨d.ctx.subst rcp', rfl⟩
+          · exact Or.inl fun q hq => absurd hq (by simp [XItem.substFo, XItem.measVals])
+    · exact Or.inl (subterms_substFo_old hμ (List.mem_append_right _ hd))
+  · obtain ⟨pq, -, rfl⟩ := List.mem_map.mp hc
+    exact Or.inl fun q hq => absurd hq (by simp [XItem.measVals])
+
+end StBlock
+
 /-! ### And `lem:term_princ`'s size clause at the two `Context` rules -/
 
 /-- **A `Context-2` block's own terms are the rewrite rule's**: its constraints ask for the holes'
