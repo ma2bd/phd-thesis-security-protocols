@@ -176,8 +176,9 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, ∃ e ∈ es,
         q ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧
-      ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
-        (∀ e ∈ es, Val.isubst lv₂ e.2.1 = Val.isubst lv₂ e.2.2) → compFo μ lv₂ = lv₂ := by
+      (∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+        (∀ e ∈ es, Val.isubst lv₂ e.2.1 = Val.isubst lv₂ e.2.2) → compFo μ lv₂ = lv₂) ∧
+      ∀ i : ι, Mgu μ (es.map fun e => (⟨e.1, e.2.1 i, e.2.2 i⟩ : Rule S α)) := by
   classical
   set i₀ := Classical.arbitrary ι with hi₀
   set eqs : List (Rule S α) := es.map (fun e => ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩) with heqs
@@ -208,7 +209,7 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
     fun e he => (isubst_diag_eq_iff i₀).mpr (hm.unifies ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩
       (by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩)),
     fun p hp => ?_, fun p hp => ?_, Finset.nodup_toList _, fun p hp q hq => ?_,
-    fun p hp q hq => ?_, fun lv₂ heq₂ => compFo_of_mgu hm fun i e he => ?_⟩
+    fun p hp q hq => ?_, fun lv₂ heq₂ => compFo_of_mgu hm fun i e he => ?_, fun i => ?_⟩
   · by_cases hpv : p ∈ eqnVars eqs
     · by_contra hc
       exact hp (Finset.mem_toList.mpr (Finset.mem_filter.mpr ⟨hpv, hc⟩))
@@ -228,6 +229,10 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
       = Term.subst (fun υ z => lv₂ υ z i) (e'.2.2 i₀)
     rw [val_apply_eq e'.2.1 i₀ i, val_apply_eq e'.2.2 i₀ i]
     exact h1
+  · -- and it is a *most general* unifier of the list, read at any index
+    rw [Subsingleton.elim i i₀]
+    rw [heqs] at hm
+    exact hm
 
 end Diagonal
 

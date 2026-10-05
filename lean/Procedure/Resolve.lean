@@ -566,6 +566,7 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
       (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) ∧
+      (∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) ∧
       XMainStep R Γ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
       RcOk rc (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
       XSatBy E R false rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
@@ -589,7 +590,8 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
   have heq : Val.isubst lv u = Val.isubst lv v :=
     funext fun i => eq_of_conv_of_normal hER hconf (heqv i) (hnu i) (hnv i)
   -- which with one index is a unification problem, and the assignment absorbs its solution
-  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, -⟩ := exists_unifier_of_isubst_eq heq
+  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
+    exists_unifier_of_isubst_eq heq
   -- the bookkeeping: what the unifier moves is a variable of the two sides, which `hsep` frees
   have hval : ∀ p ∈ Val.vars u ∪ Val.vars v,
       p ∈ xValVars (Γ₁ ++ XItem.eq u v :: Γ₂) := by
@@ -618,7 +620,7 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
       xPars_append, xPars_cons_of_par_none rfl, xPars_nil, Set.union_empty,
       xPars_append, xPars_cons_of_par_none rfl]
   exact ⟨Γ₁, Γ₂, τ, u, v, μ, xs, rfl, hunif, hfo, hsupp, hxs, hnd, hfresh, hμimg, hvars,
-    hstep, RcOk.mono hpars.subset hrc, hsat', hlt, hle⟩
+    hmgu, hstep, RcOk.mono hpars.subset hrc, hsat', hlt, hle⟩
 
 end Prio
 

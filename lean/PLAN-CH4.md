@@ -6115,6 +6115,49 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    constraint's, both the system's own — so `xMguClosed_of_mgu` discharges it as soon as
    `XStep.project` records `Mgu`.
 
+124. **The rules begin to record most-generality, and renaming no longer stands in the way.**
+   Finding 121's debt is that `XStep` and `XMainStep` ask their unifier to *unify*, not to be most
+   general, while the completeness side computes an mgu; findings 89 and 123 then showed that
+   recording it would discharge §4.5's whole unifier hypothesis
+   (`MguClosed.of_mgu`, `xMguClosed_of_mgu`). Three layers of that are now in.
+
+   **The construction exposes it.** `exists_unifier_of_isubst_eqs` returns
+   `∀ i, Mgu μ (es.map …)` beside the side conditions, as `exists_unifier_of_isubst_eq` already
+   did for one pair; `exists_unifier_context` passes it on at the `n` pairs a `Context` step
+   unifies; and `exists_constrain_of_not_resolved` hands it over with the `Constrain` step it
+   builds.
+
+   **The bundled step relations record it.** `XNarrowStep`, `XContext₂Step` and `XContext₁Step` —
+   the three "rule read as a relation of its own", which is the shape every statement that needs a
+   rule's *data* takes — now carry
+
+   > `hmgu : ∀ i, Mgu μ ⟨the problem the step unifies⟩`
+
+   and `exists_context_step` supplies it from the construction. Nothing had to change at the
+   consumers: a `cases … with | mk a b c` pattern that names fewer than all the fields leaves the
+   rest inaccessible, so only the **producers** needed touching — two in
+   `Procedure/ContextStep.lean` and the two `move` lemmas.
+
+   **And most-generality survives a renaming** (`Mgu.ren`): the conjugate `rcRen ρ σ μ` of an mgu
+   is an mgu of the renamed problem. The factorisation goes through `ρ` — a unifier of the renamed
+   problem read along `ρ` is a unifier of the original — and the inverse `σ` identifies the
+   variable the conclusion is read at. This is one of the **two** things finding 121 names as
+   missing for branching; the other is mgu uniqueness up to renaming and a quotient by `≡`.
+
+   **What is left of the refactor**, and it is now mechanical: putting `hmgu` on `XMainStep`'s four
+   unifying constructors, so that a *standard derivation* carries it and §4.6 can read
+   `XTermSide`'s premise off the rule. Trying it showed exactly where the work is — four per-rule
+   replay lemmas in `Procedure/Rename.lean` (`XMainStep.narrowing`, `.constrain`, `.context₁`,
+   `.context₂` renamed), which `Mgu.ren` now makes one-liners modulo the list bookkeeping
+   `(d.ren hinv).ls = d.ls.map …` and `tvRen_ren`, plus three invariant-replay sites in
+   `Procedure/PrePhase.lean` that use `XMainStep` only as a vehicle for `xValsOk_of_step` and so
+   would have to carry the premise without using it. The field was kept off `XMainStep` rather than
+   leave that half-done.
+
+   One thing to keep in mind if it is finished: `XStep.project`'s version would also need
+   `Fail`'s "no rule meets it" premise weakened to quantify over mgus — sound, since a unifiable
+   problem has one, but it is a second statement to prove rather than a pattern to extend.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

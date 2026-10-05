@@ -707,7 +707,9 @@ inductive XContext₁Step (R : Rules S α) : XSystem S α ι → XSystem S α ι
       (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
       (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
       (hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
-        ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+        ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+      :
       XContext₁Step R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
 
@@ -716,7 +718,7 @@ theorem XContext₁Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
     (h : XContext₁Step R Γ Γ') : XMainStep R Γ Γ' := by
   cases h with
   | mk hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp hxs
-      hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+      hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     exact .context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
       hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
 
@@ -754,7 +756,9 @@ inductive XContext₂Step (R : Rules S α) : XSystem S α ι → XSystem S α ι
       (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
       (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
       (hμvars : ∀ p ∈ xs, ∀ r ∈ (μ p.1 p.2).varFinset,
-        ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+        ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+      :
       XContext₂Step R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
 
@@ -763,7 +767,7 @@ theorem XContext₂Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
     (h : XContext₂Step R Γ Γ') : XMainStep R Γ Γ' := by
   cases h with
   | mk hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
-      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     exact .context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp
       hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
 
@@ -790,7 +794,9 @@ inductive XNarrowStep (R : Rules S α) : XSystem S α ι → XSystem S α ι →
       (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
       (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xPhiVars Γ)
       (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-        q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset) :
+        q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+      (hmgu : Mgu μ [(⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α)])
+      :
       XNarrowStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
 
 /-- **And it is a main step.** -/
@@ -798,7 +804,7 @@ theorem XNarrowStep.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
     (h : XNarrowStep R Γ Γ') : XMainStep R Γ Γ' := by
   cases h with
   | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
-      hμvars =>
+      hμvars hmgu =>
     exact .narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo
       hlfresh ht₀vars hμvars
 

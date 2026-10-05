@@ -67,7 +67,7 @@ theorem XPhaseOk.narrowing {Γ Δ : XSystem S α ι} (h : XPhaseOk Γ rc)
     (hstep : XNarrowStep R Γ Δ) : XPhaseOk Δ rc := by
   cases hstep with
   | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
-      hμvars =>
+      hμvars hmgu =>
     have hwf' := xSysWF_narrowing hrvars hunif hnar hnorm hxsnd hxsfresh h.nps h.wf
     refine ⟨⟨hwf', xStrat_narrowing hrvars hunif hnar hnorm h.nps h.strat,
       sep_narrowing hrvars hnar hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hlfresh
@@ -232,7 +232,8 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
     exact ⟨_, rc', lv, Or.inr hstep, hrc', hsat', Or.inl hlt⟩
   by_cases hz : tMulti R lv Γ = 0
   · -- **case 2**: everything is reduced, so what is left is an equality constraint
-    obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, μ, zs, rfl, -, -, -, -, -, -, -, -, hstep, hrc', hsat', hlt, -⟩ :=
+    obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, μ, zs, rfl, -, -, -, -, -, -, -, -, -, hstep, hrc', hsat',
+        hlt, -⟩ :=
       exists_constrain_of_not_resolved hER hconf hwf hrc htot hsep i₀ hsat hres hnotres hz
     exact ⟨_, rc, lv, Or.inr hstep, hrc', hsat', Or.inl hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
@@ -493,7 +494,7 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
       XPrioResolved Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       MeasLt R (measOf R rc' lv Λ) (measOf R rc lv Γ) := by
   obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, μ, zs, rfl, hunif, hfo, hsupp, hxs, hnd, hfresh, hμimg, hvars,
-      hstep, hrc', hsat', hlt, hle⟩ :=
+      hmgu, hstep, hrc', hsat', hlt, hle⟩ :=
     exists_constrain_of_not_resolved hER hconf hinv.wf hrc hinv.tot hinv.sep i₀ hsat hpre.pre
       hnotres hz
   have hinv' := hinv.constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars

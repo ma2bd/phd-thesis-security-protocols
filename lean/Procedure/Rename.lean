@@ -1170,6 +1170,43 @@ theorem subst_rcRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc 
   funext υ x
   rw [Ren.toSubst_apply, Term.subst_var, rcRen_ren h]
 
+/-- **Most-generality survives a renaming** — finding 121's second half, and what the invariant
+replay of a renamed step reads: the conjugate `rcRen ρ σ μ` of a most general unifier is one of the
+renamed problem. The factorisation goes through `ρ`: a unifier of the renamed problem, read along
+`ρ`, is a unifier of the original, and the inverse `σ` is what identifies the variable the
+conclusion is read at. -/
+theorem Mgu.ren (hinv : RenInv ρ σ) {μ : Subst S α α}
+    {eqs : List (Rule S α)} (h : Mgu μ eqs) :
+    Mgu (rcRen ρ σ μ) (eqs.map (substEqn ρ.toSubst)) := by
+  have hcomp : ∀ θ : Subst S α α, ∀ {υ : S.Srt} (t : Term S α υ),
+      (t.subst ρ.toSubst).subst θ = t.subst fun ν x => θ ν (ρ ν x) := by
+    intro θ υ t
+    rw [Term.subst_subst]
+    refine congrArg (fun θ' : Subst S α α => t.subst θ') ?_
+    funext ν x
+    rw [Ren.toSubst_apply, Term.subst_var]
+  constructor
+  · intro e he
+    obtain ⟨e₀, he₀, rfl⟩ := List.mem_map.mp he
+    have h1 := subst_rcRen (ρ := ρ) (σ := σ) hinv.left μ e₀.lhs
+    have h2 := subst_rcRen (ρ := ρ) (σ := σ) hinv.left μ e₀.rhs
+    change (e₀.lhs.subst ρ.toSubst).subst (rcRen ρ σ μ)
+      = (e₀.rhs.subst ρ.toSubst).subst (rcRen ρ σ μ)
+    rw [h1, h2]
+    exact congrArg (fun t => t.subst ρ.toSubst) (h.unifies e₀ he₀)
+  · intro θ hθ τ y
+    have hθ' : UnifiesAll (fun ν x => θ ν (ρ ν x)) eqs := by
+      intro e he
+      have h1 := hθ (substEqn ρ.toSubst e) (List.mem_map.mpr ⟨e, he, rfl⟩)
+      change e.lhs.subst (fun ν x => θ ν (ρ ν x)) = e.rhs.subst (fun ν x => θ ν (ρ ν x))
+      rw [← hcomp θ e.lhs, ← hcomp θ e.rhs]
+      exact h1
+    have h2 := h.general (fun ν x => θ ν (ρ ν x)) hθ' τ (σ τ y)
+    rw [hinv.right] at h2
+    change θ τ y = ((μ τ (σ τ y)).subst ρ.toSubst).subst θ
+    rw [hcomp θ (μ τ (σ τ y))]
+    exact h2
+
 /-- **The renaming commutes with substituting the values** by a plain substitution, which is the
 `diag` form the rules use. -/
 theorem isubst_lvRen_fo (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ : Subst S α α)

@@ -1717,9 +1717,10 @@ theorem exists_unifier_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
       (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂)) ∧
       (∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
         ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) ∧
-      ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      (∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
         (∀ q ∈ d.ls, Val.isubst lv₂ (tv q.1 q.2) = Val.isubst lv₂ (fun _ => q.2)) →
-          compFo μ lv₂ = lv₂ := by
+          compFo μ lv₂ = lv₂) ∧
+      ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)) := by
   classical
   -- one equation per hole holding an `lᵢ`
   set es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ) :=
@@ -1754,7 +1755,7 @@ theorem exists_unifier_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
     obtain ⟨e, he, hre⟩ := hμvars p hp r' hr'
     obtain ⟨q, hq, rfl⟩ := hmemes e he
     exact ⟨q, hq, (hvarse q) ▸ hre⟩
-  refine ⟨μ, xs, fun q hq => hunif _ (hesmem q hq), hsupp, hxs', hxsnd, ?_, ?_, ?_, ?_⟩
+  refine ⟨μ, xs, fun q hq => hunif _ (hesmem q hq), hsupp, hxs', hxsnd, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     obtain ⟨q, hq, hpq⟩ := hxs' p hp
     exact hintro q hq p hpq
@@ -1764,9 +1765,14 @@ theorem exists_unifier_context {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
     exact hintro q' hq' q hqq (xSolved_subset_xIntro _ hc)
   · exact hμvars'
   · intro lv₂ h
-    exact habs lv₂ fun e he => by
+    exact habs.1 lv₂ fun e he => by
       obtain ⟨q, hq, rfl⟩ := hmemes e he
       exact h q hq
+  · -- the unifier is most general at the list of pairs, read at any index
+    intro i
+    have h := habs.2 i
+    rw [hes, List.map_map] at h
+    exact h
 
 end Unifier
 

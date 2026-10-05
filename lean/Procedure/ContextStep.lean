@@ -51,7 +51,7 @@ theorem XContext₂Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XC
       ∀ p ∈ xDed B, nPars (A ++ C) < dedLevel Δ' p := by
   cases h with
   | @mk Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs hunif hμ
-      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     obtain ⟨C, B, hCB, hCpar, hnp, hzone⟩ := exists_zone_end (Γ₁ := Γ₁) (Γ₂ := Γ₂) hwf
     subst hCB
     -- the source is the same list, read with the split pushed right
@@ -84,7 +84,7 @@ theorem XContext₂Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XC
           refine (hcovls q hq).trans ?_
           rw [xCovered_append]
           exact Set.subset_union_left)
-        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
     · simp only [xSubstFo, List.map_append, List.append_assoc]
     · simp only [xSubstFo, List.map_append, List.append_assoc]
     · intro it hit
@@ -129,7 +129,7 @@ theorem XContext₁Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XC
       ∀ p ∈ xDed B, nPars (A ++ C) < dedLevel Δ' p := by
   cases h with
   | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix μ xs
-      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     obtain ⟨C, B, hCB, hCpar, hnp, hzone⟩ := exists_zone_end (Γ₁ := Γ₁) (Γ₂ := Γ₂) hwf
     subst hCB
     -- the source is the same list, read with the split pushed right
@@ -162,7 +162,7 @@ theorem XContext₁Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XC
           refine (hcovls q hq).trans ?_
           rw [xCovered_append]
           exact Set.subset_union_left)
-        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
     · simp only [xSubstFo, List.map_append, List.append_assoc]
     · simp only [xSubstFo, List.map_append, List.append_assoc]
     · intro it hit
@@ -792,7 +792,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
           Finset.mem_coe.mp (hholevars q (hlsp q hq) (Finset.mem_coe.mpr (by simpa using hi)))
         rw [hlv'l p hpl, hlv₂l p hpl]
       rw [h1, h2, hunif₂ q hq]
-    have hlv'abs : compFo μ lv' = lv' := habs lv' hunif'
+    have hlv'abs : compFo μ lv' = lv' := habs.1 lv' hunif'
     -- the block's normalisation conditions at the moved assignment
     have hysnorm : ∀ q ∈ d.ys, ∀ i : ι, Normal R ((q.2).subst fun ν z => lv' ν z i) := by
       intro q hq i
@@ -1141,7 +1141,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
             (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩)), rfl⟩)]
         exact hboundY q hq
     exact ⟨Or.inl ⟨.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
-      hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+      hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+      habs.2,
       hlevelsΔ,
       fun Zs υ A B hmem => soAvoids_of_rcOff hoffΔ
         (fun p hpZ => ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩),
@@ -1303,7 +1304,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
           Finset.mem_coe.mp (hholevars q (hlsp q hq) (Finset.mem_coe.mpr (by simpa using hi)))
         rw [hlv'l p hpl, hlv₂l p hpl]
       rw [h1, h2, hunif₂ q hq]
-    have hlv'abs : compFo μ lv' = lv' := habs lv' hunif'
+    have hlv'abs : compFo μ lv' = lv' := habs.1 lv' hunif'
     -- the block's normalisation conditions at the moved assignment
     have hysnorm : ∀ q ∈ d.ys, ∀ i : ι,
         Normal R ((q.2).subst fun ν z => lv' ν z i) := by
@@ -1672,7 +1673,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
             (List.mem_append_left _ (List.mem_map.mpr ⟨q, hq, rfl⟩)), rfl⟩)]
         exact hboundY q hq
     exact ⟨Or.inr ⟨.mk hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
-      hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars,
+      hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+      habs.2,
       hlevelsΔ,
       fun Zs υ A B hmem => soAvoids_of_rcOff hoffΔ
         (fun p hpZ => ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩),
