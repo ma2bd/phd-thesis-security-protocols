@@ -1034,6 +1034,87 @@ theorem MguClosed.of_mgu {μ : Subst S α α} {eqs : List (Rule S α)} (h : Mgu 
 
 end ClosedMgu
 
+/-! ## Two most general unifiers differ by a renaming
+
+§2.2 says an mgu is unique "à un renommage près" and leaves it there; `prop:terminaison`'s first
+clause needs it, because that is what makes a system's successors finitely many **modulo
+renaming** (finding 121). The proof is the factorisation read both ways. `Mgu.general` gives
+`μ = σμ` and `σ = μσ`, so at a variable `p` that `σ` fixes, `(μ p)σ = p`: a term whose instance is a
+variable is a variable, so `μ p` is some `y`, and reading the same equation back gives `σ y = p`
+while idempotence gives `μ y = y`. So `μ` and `σ` restrict to mutually inverse maps between the
+variables each of them fixes, and the substitution one composes with to get the other is that
+renaming.
+-/
+
+section Unique
+
+variable {μ σ : Subst S α α} {eqs : List (Rule S α)}
+
+/-- **At a variable one of them fixes, the other puts a variable.** -/
+theorem Mgu.exists_var_of_fixed (hμ : Mgu μ eqs) (hσ : Mgu σ eqs) {p : Sigma α}
+    (hp : σ p.1 p.2 = Term.var p.2) : ∃ y : α p.1, μ p.1 p.2 = Term.var y := by
+  refine Term.exists_var_of_subst_eq_var (σ := σ) (x := p.2) ?_
+  rw [← hμ.general σ hσ.unifies p.1 p.2, hp]
+
+/-- **And the two are mutually inverse there**: the variable `μ` puts at `p` is one `μ` fixes, and
+`σ` sends it back to `p`. -/
+theorem Mgu.inverse_of_fixed (hμ : Mgu μ eqs) (hσ : Mgu σ eqs) {p : Sigma α}
+    (hp : σ p.1 p.2 = Term.var p.2) {y : α p.1} (hy : μ p.1 p.2 = Term.var y) :
+    μ p.1 y = Term.var y ∧ σ p.1 y = Term.var p.2 := by
+  constructor
+  · have h := hμ.idempotent p.1 p.2
+    rw [hy, Term.subst_var] at h
+    exact h
+  · have h := hμ.general σ hσ.unifies p.1 p.2
+    rw [hy, Term.subst_var, hp] at h
+    exact h.symm
+
+/-- **Uniqueness up to renaming**, packaged: at every variable `σ` fixes, `μ` puts a variable that
+it fixes itself and that `σ` sends back. With `μ = σμ` (`Mgu.general`) that says the substitution
+turning one mgu into the other is a renaming on the variables that matter. -/
+theorem Mgu.renaming_of_fixed (hμ : Mgu μ eqs) (hσ : Mgu σ eqs) (p : Sigma α)
+    (hp : σ p.1 p.2 = Term.var p.2) :
+    ∃ y : α p.1, μ p.1 p.2 = Term.var y ∧ μ p.1 y = Term.var y ∧
+      σ p.1 y = Term.var p.2 := by
+  obtain ⟨y, hy⟩ := hμ.exists_var_of_fixed hσ hp
+  obtain ⟨h1, h2⟩ := hμ.inverse_of_fixed hσ hp hy
+  exact ⟨y, hy, h1, h2⟩
+
+/-- **And the renaming is injective where it acts**: two variables `σ` fixes that `μ` sends to the
+same variable are equal, `σ` being the inverse. -/
+theorem Mgu.injective_on_fixed (hμ : Mgu μ eqs) (hσ : Mgu σ eqs) {τ : S.Srt} {x y : α τ}
+    (hx : σ τ x = Term.var x) (hy : σ τ y = Term.var y) (hxy : μ τ x = μ τ y) : x = y := by
+  obtain ⟨z, hz, -, hinv⟩ := hμ.renaming_of_fixed hσ ⟨τ, x⟩ hx
+  obtain ⟨z', hz', -, hinv'⟩ := hμ.renaming_of_fixed hσ ⟨τ, y⟩ hy
+  change μ τ x = Term.var z at hz
+  change μ τ y = Term.var z' at hz'
+  change σ τ z = Term.var x at hinv
+  change σ τ z' = Term.var y at hinv'
+  rw [hz, hz'] at hxy
+  obtain rfl : z = z' := Term.var.inj hxy
+  exact Term.var.inj (hinv.symm.trans hinv')
+
+/-- **So the terms the two produce are instances of each other**, by the factorisation alone:
+reading `μ = σμ` at a term gives `(tσ)μ = tμ`. -/
+theorem Mgu.subst_comp (hμ : Mgu μ eqs) (hσ : Mgu σ eqs) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst σ).subst μ = t.subst μ := by
+  rw [Term.subst_subst]
+  exact congrArg (fun θ : Subst S α α => t.subst θ)
+    (funext fun υ => funext fun x => (hσ.general μ hμ.unifies υ x).symm)
+
+/-- **And the substitution doing it is a renaming there**: every variable of `tσ` is one `σ` fixes,
+by idempotence, so `μ` sends it to a variable — which is what makes `tμ` a *renaming* of `tσ` and
+not merely an instance. -/
+theorem Mgu.exists_var_of_mem_subst [DecidableEq (Sigma α)] (hμ : Mgu μ eqs) (hσ : Mgu σ eqs)
+    {τ : S.Srt} {t : Term S α τ} {p : Sigma α} (hp : p ∈ (t.subst σ).varFinset) :
+    ∃ y : α p.1, μ p.1 p.2 = Term.var y ∧ μ p.1 y = Term.var y ∧
+      σ p.1 y = Term.var p.2 := by
+  rw [Term.varFinset_subst, Finset.mem_biUnion] at hp
+  obtain ⟨z, -, hz⟩ := hp
+  exact hμ.renaming_of_fixed hσ p (Subst.Idem.fixes_image hσ.idem hz)
+
+end Unique
+
 /-! ## §2.2's orientation convention, and what it gives at a simultaneous problem
 
 `exists_mgu` fixes no orientation, and §2.2 does: "l'algorithme substitue en priorité les variables

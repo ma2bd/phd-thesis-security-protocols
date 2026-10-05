@@ -6018,11 +6018,29 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that does not record one.
 
    So the clause does not need most-generality added to the rules. It needs the branching counted
-   over the steps whose unifier is an mgu — which is what the completeness side already hands over —
-   and for that, two things the unification layer does not have yet: **mgu uniqueness up to
-   renaming** (`Mgu.general` read both ways gives only that two mgus are instances of each other),
-   and a reading of `≡` to quotient by, together with the phase relation's equivariance under a
-   renaming, whose per-rule halves are in `Procedure/Rename.lean`.
+   over the steps whose unifier is an mgu — which is what the completeness side already hands over,
+   and which finding 124 has now put **on the rules** — and for that, two further things.
+
+   **Mgu uniqueness up to renaming is proved** (`Mgu.renaming_of_fixed`,
+   `Mgu.injective_on_fixed`). §2.2 says an mgu is unique "à un renommage près" and leaves it there;
+   the proof is the factorisation read both ways. `Mgu.general` gives `μ = σμ` and `σ = μσ`, so at a
+   variable `p` that `σ` fixes, `(μ p)σ = p` — and a term whose instance is a variable *is* a
+   variable, so `μ p` is some `y`; reading the same equation back gives `σ y = p`, and idempotence
+   gives `μ y = y`. So `μ` and `σ` restrict to mutually inverse maps between the variables each of
+   them fixes, which makes the substitution turning one mgu into the other a **renaming** exactly
+   where it acts. Read at a term, `(tσ)μ = tμ` (`Mgu.subst_comp`) and every variable of `tσ` is
+   `σ`-fixed by idempotence, so `μ` renames it (`Mgu.exists_var_of_mem_subst`) — which is what makes
+   `tμ` a renaming of `tσ` and not merely an instance. Note what the proof does *not* need: no
+   `SuppIn`, no `ImgIn`, and `Mgu.inverse_of_fixed` needs no axioms at all.
+
+   **What is left is the quotient.** Two mgus of a step's problem now provably differ by a renaming
+   of the values, which is a *first-order* renaming of the terms; `≡` and `XSubsumes` are stated
+   with `xRen`, which renames the whole item — recipes and binders included. So the remaining work
+   is a reading of `≡` to count modulo, with the bridge from "the values are renamings of each
+   other" to "the systems are", together with the phase relation's equivariance under a renaming,
+   whose per-rule halves are in `Procedure/Rename.lean` and whose unifier half is `Mgu.ren`
+   (finding 124). The counting itself has its pieces: `DecompFinite.lean` counts a rewrite rule's
+   decompositions, `R` is finite, and a system has finitely many splits.
 
 122. **The one sentence finding 118's convention hangs on does not follow from the component the
    thesis reads it off — but it does follow from that one together with the first, and the branch
