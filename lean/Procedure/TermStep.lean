@@ -856,6 +856,22 @@ theorem xNres_le_of_block [Finite ι] {μ : Subst S α α} {xs : List (Sigma α)
     xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) ≤ xNres (Γ₁ ++ Γ₂) :=
   xNres_le_of_subset (xNresSet_block_subset himg hblock)
 
+/-- **Half of the `Context` rules' convention on their unifier comes free from the rule.** The
+hypothesis `himg` the fifth component is proved from is a conjunction: that an image's variables
+are variables the system's own values already had — §2.2's orientation convention, finding 118 —
+and that they are **fixed** by the unifier. The second half is a consequence of the rule's own
+premises: the support is `xs` and the images' variables avoid `xs`, so an image's variable is
+outside the support and the unifier fixes it. -/
+theorem fix_of_mem_varFinset_of_supp {μ : Subst S α α} {xs : List (Sigma α)}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) {p : Sigma α}
+    (hp : μ p.1 p.2 ≠ Term.var p.2) {q : Sigma α} (hq : q ∈ (μ p.1 p.2).varFinset) :
+    μ q.1 q.2 = Term.var q.2 := by
+  have hpxs : p ∈ xs := by
+    by_contra hc
+    exact hp (hsupp p hc)
+  exact hsupp q (hμimg p hpxs q hq)
+
 /-- **Every variable of a substituted value is one the unifier fixes.** The hypothesis `himg` is
 §4.1's convention read as idempotence — the images’ variables are fixed — and that is all this
 needs: a variable of `vμ` is either one `μ` left alone, and then it is itself, or one of an image,

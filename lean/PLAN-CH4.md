@@ -5788,6 +5788,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    then about the steps that satisfy it — but it narrows the rule, so `lem:term_princ` inherits the
    hypothesis and §4.6 would have to say where it comes from.
 
+   **Half of it now comes free from the rule.** `himg` is a *conjunction*, and only its first half
+   is the convention. The second half — that the unifier **fixes** its own images' variables — is a
+   consequence of two premises `XMainStep.context₂`/`context₁` already state: the support is
+   contained in `xs`, and the images' variables avoid `xs`. An image's variable is therefore outside
+   the support, so the unifier fixes it (`fix_of_mem_varFinset_of_supp`). So `XTermSide.context₂`
+   and `.context₁`, and the two assembled cases `measT_lt_context₂`/`measT_lt_context₁`, now ask
+   for `hμimg` — a premise of the rule — together with
+   `hsys : ∀ p, μ p ≠ p → ∀ q ∈ var(μ p), q ∈ Nres(Σ)` alone, and rebuild `himg` internally. What
+   remains outstanding is exactly the *orientation* half, which is the convention.
+
    One thing to keep straight about where the gap is: the unification layer already **proves** the
    images half, and under exactly the thesis' hypothesis. `exists_mgu_imgIn` says that a unifiable
    problem each of whose equations has its left side an *instance* of its right side, the left sides
@@ -5795,6 +5805,15 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    a `Context` step with `L` the system's variables, that **is** `himg`. So what is missing is not
    the unification fact but the link to it: deriving "each `tᵢ` is an instance of `lᵢ`" from the
    `nmatch` equality, and carrying `Mgu` on the step so that the fact applies.
+
+   And one thing to keep straight about what cannot work: `hsys` is **not** a consequence of `Mgu`
+   for an arbitrary given unifier, because it is not stable under renaming. If `μ` is a most general
+   unifier of the step's problem, so is `ν ∘ μ` for any renaming `ν` — and a renaming may carry a
+   system variable to one of the rewrite rule's own, which `Nres(Σ)` does not contain. So
+   `exists_mgu_imgIn` proves `hsys` for the mgu *it builds*, and transporting that to the step's
+   unifier needs mgu **uniqueness up to renaming** plus the orientation convention as a choice the
+   rule records — not a fact derivable from "μ is an mgu". This is why the remaining half of
+   `himg` is a convention and not a lemma.
 
 119. **`lem:term_princ` is proved, and its hypothesis says what §4.5 reads of a main step.** The
    lemma's premise is not "a main rule fired" but a relation of its own, `XTermSide`: a step

@@ -117,10 +117,12 @@ so the stopping condition rules it out.
 
 Besides the step's own premises, three things enter: the invariant bundle at the system the step
 fired on and at its target (`XSysOk`, which the phase carries to the end), §4.1's conventions along
-the phase (`XPhaseConv`), and two readings the step alone does not give — `himg`, which is finding
-118's convention on the unifier, and `hzone`, which is finding 111's position for the block. What
-the step *does* give is read off here: the unifier's images are marked normal by the block
-(`xStNorm_image_of_block`). -/
+the phase (`XPhaseConv`), and two readings the step alone does not give — `hsys`, which is the
+orientation half of finding 118's convention on the unifier, and `hzone`, which is finding 111's
+position for the block. What the step *does* give is read off here: the unifier's images are marked
+normal by the block (`xStNorm_image_of_block`), and its images' variables are fixed by it — the
+other half of finding 118's convention, which `fix_of_mem_varFinset_of_supp` reads off the rule's
+own `hsupp` and `hμimg`. -/
 theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
     {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
@@ -134,8 +136,9 @@ theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hsys : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂))
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
       ++ xRecordsFo xs μ))
@@ -148,6 +151,9 @@ theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hstop : ¬ XSubsumes (Γ₁ ++ Γ₂) Δ) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
+  have himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2 := fun p hp q hq =>
+    ⟨hsys p hp q hq, fix_of_mem_varFinset_of_supp hsupp hμimg hp hq⟩
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
     (B := d.block₂ Ys rcp ctx') (xs := xs)
     (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
@@ -170,9 +176,10 @@ are marked normal by the block and by the block cut at the rule it adds
 (`xStNorm_image_of_block` twice), the narrowable terms the step leaves are the narrowed ones
 (`xNarrSet_subset_of_context₁`), the block cut leaves the system well formed (`xSysWF_block_cut`)
 and leaves the first component where it is (`xNarr_blockFree_of_context₁`). What is left besides the
-step's premises and the three bundles is `himg` (finding 118), `hadded` (the rule the step adds is
-gone by the phase's end, or was there already), `hzone` (finding 111) and the position of the
-`Discard` the subsumption is built at, which is finding 108's clause (3). -/
+step's premises and the three bundles is `hsys` (finding 118's orientation half — its other half
+again comes from `hsupp` and `hμimg`), `hadded` (the rule the step adds is gone by the phase's end,
+or was there already), `hzone` (finding 111) and the position of the `Discard` the subsumption is
+built at, which is finding 108's clause (3). -/
 theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
     {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
@@ -191,8 +198,9 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hsys : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂))
     (hadded : ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
@@ -212,6 +220,9 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hstop : ¬ XSubsumes (Γ₁ ++ Γ₂) Δ'') :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i := by
   have hokΔ := hoktgt.preStar hphase
+  have himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2 := fun p hp q hq =>
+    ⟨hsys p hp q hq, fix_of_mem_varFinset_of_supp hsupp hμimg hp hq⟩
   have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
     (B := d.block₁ Ys rcp rcp' r) (xs := xs)
     (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
@@ -289,10 +300,10 @@ end CasesDrop
 The five cases differ in what they ask of the step beyond the rule, so the lemma's hypothesis is a
 relation of its own: a main step **together with the readings §4.5 takes of it**. It carries less
 than the rule does — nothing about legality or freshness that only soundness needs — and more:
-finding 118's convention on the unifier at the two `Context` rules, finding 111's position for their
-block, the three side conditions `Narrowing` needs and that `Constrain`'s unifier marks its images
-normal, and, at `Context-1`, that the rule the step adds is gone by the phase's end together with
-the `Discard` that takes it away.
+the *orientation* half of finding 118's convention on the unifier at the two `Context` rules,
+finding 111's position for their block, the three side conditions `Narrowing` needs and that
+`Constrain`'s unifier marks its images normal, and, at `Context-1`, that the rule the step adds is
+gone by the phase's end together with the `Discard` that takes it away.
 
 So the shape here is **weaker** than "a main rule fired", which is what a termination statement
 wants: the fewer premises it reads, the more derivations it covers. -/
@@ -338,8 +349,9 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
       XTermSide R i Γ
         (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Δ Δ'
-  | /-- **Context-2**, with finding 118's convention on its unifier and finding 111's position for
-    its block. -/
+  | /-- **Context-2**, with the orientation half of finding 118's convention on its unifier — the
+    fixing half is `hμimg`, a premise the rule itself states — and finding 111's position for its
+    block. -/
     context₂ {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l)
       {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
       {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
@@ -354,8 +366,9 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
       (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
       (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-      (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
-        q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+      (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+      (hsys : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∈ xNresSet (Γ₁ ++ Γ₂))
       (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
       XTermSide R i (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
@@ -379,8 +392,9 @@ inductive XTermSide (R : Rules S α) (i : ι) :
         p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
       (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
       (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
-      (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
-        q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+      (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+      (hsys : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∈ xNresSet (Γ₁ ++ Γ₂))
       (hadded : ∀ ρ₁ ν₁ : Subst S α α,
         XItem.know ((d.ctx.subst rcp').subst ρ₁)
             (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
@@ -421,15 +435,15 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
   | relate X₀ hrule hX₀ =>
     exact measT_lt_relate i hR hsubt hC hok hresΓ hrule hX₀ hconv hphase hresΔ hdis
       (hstop Δ hphase.toPrioStar)
-  | context₂ d hRmem hclstep hrules hunif hsupp hxs hqfresh hYnew himg hzone =>
-    exact measT_lt_context₂ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew himg hok
+  | context₂ d hRmem hclstep hrules hunif hsupp hxs hqfresh hYnew hμimg hsys hzone =>
+    exact measT_lt_context₂ i hR hsubt hC d hrules hunif hsupp hxs hqfresh hYnew hμimg hsys hok
       hresΓ hoktgt hconv hphase hresΔ hdis hzone (hstop Δ hphase.toPrioStar)
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew himg hadded hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hμimg hsys hadded hzone hcut hlen =>
     cases hcut with
     | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
       exact measT_lt_context₁ i hR hsubt hC d hRmem hr hrules hsame hunif hsupp hxs hqfresh
-        hYnew himg hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
+        hYnew hμimg hsys hadded hok hresΓ hoktgt hconv hphase hresΔ hdis hzone rfl rfl
         (hlen Λ₁ Λ₂ υ₀ M t rfl)
         (hstop _ (hphase.toPrioStar.tail (XDiscardStep.mk hded hN hprec).toPrioStep))
 
@@ -470,9 +484,9 @@ theorem ncard_xSt_le_of_phase (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S
   | relate X₀ hrule hX₀ =>
     exact le_trans (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf (hok.relate hrule hX₀).wf
       hok.strat hX₀).pre.st (Nat.le_add_right _ _)
-  | context₂ d hRmem hclstep hrules hunif hsupp hxs hqfresh hYnew himg hzone =>
+  | context₂ d hRmem hclstep hrules hunif hsupp hxs hqfresh hYnew hμimg hsys hzone =>
     exact ncard_xSt_le_context₂ d hR hRmem hclstep
-  | context₁ d hRmem hclstep hr hrules hsame hunif hsupp hxs hqfresh hYnew himg hadded hzone
+  | context₁ d hRmem hclstep hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg hsys hadded hzone
       hcut hlen =>
     exact ncard_xSt_le_context₁ d hR hRmem hclstep
 
@@ -517,7 +531,10 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
       (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf (hok.relate hrule hX₀).wf
         hok.strat hX₀).pre.st
   | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d Ys rcp ctx' tv μ xs hRmem hclstep hrules hunif hsupp hxs
-      hqfresh hYnew himg hzone =>
+      hqfresh hYnew hμimg hsys hzone =>
+    have himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2 := fun p hp q hq =>
+      ⟨hsys p hp q hq, fix_of_mem_varFinset_of_supp hsupp hμimg hp hq⟩
     -- the fifth component pins the unifier: the step is a pure insertion
     have hle : xNres (Γ₁ ++ Γ₂) ≤ xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
         ++ xRecordsFo xs μ) := by
@@ -529,7 +546,10 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
     exact le_trans htail.pre.st (Set.ncard_le_ncard
       (xSt_subset_of_block₂ d hμ hrules hunif) (xSt_finite (Γ₁ ++ Γ₂) i))
   | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
-      hunif hsupp hxs hqfresh hYnew himg hadded hzone hcut hlen =>
+      hunif hsupp hxs hqfresh hYnew hμimg hsys hadded hzone hcut hlen =>
+    have himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2 := fun p hp q hq =>
+      ⟨hsys p hp q hq, fix_of_mem_varFinset_of_supp hsupp hμimg hp hq⟩
     have hle : xNres (Γ₁ ++ Γ₂) ≤ xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
         ++ xRecordsFo xs μ) := by
       have h3 := htail.pre.nres
@@ -702,14 +722,14 @@ theorem le_of_termRun (i : ι) (hR : R.Finite) {m n : ℕ} {Γ Λ : XSystem S α
         (hok.relate hrule hX₀).wf hok.strat hX₀).pre
       exact ⟨le_trans htail.pre.narr hstep.narr, le_of_eq (htail.pre.c.trans hstep.c)⟩
     | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d Ys rcp ctx' tv μ xs hRmem hclstep hrules hunif hsupp hxs
-        hqfresh hYnew himg hzone =>
+        hqfresh hYnew hμimg hsys hzone =>
       have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
         (B := d.block₂ Ys rcp ctx') (xs := xs)
         (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
       exact ⟨le_trans htail.pre.narr (xNarr_le_of_context₂ d Ys rcp ctx' hnorm),
         le_of_eq (htail.pre.c.trans (cCount_context₂ d Ys rcp ctx' μ xs))⟩
     | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
-        hunif hsupp hxs hqfresh hYnew himg hadded hzone hcut hlen =>
+        hunif hsupp hxs hqfresh hYnew hμimg hsys hadded hzone hcut hlen =>
       have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
         (B := d.block₁ Ys rcp rcp' r) (xs := xs)
         (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
