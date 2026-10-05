@@ -51,9 +51,6 @@ theorem mem_xDropSlack_iff {Γ : XSystem S α ι} {it : XItem S α ι} :
   rw [xDropSlack, List.mem_filter]
   exact and_congr_right fun _ => by simp
 
-theorem xDropSlack_append (A B : XSystem S α ι) :
-    xDropSlack (A ++ B) = xDropSlack A ++ xDropSlack B := List.filter_append ..
-
 theorem xDropSlack_eq_nil_of_all_slack {A : XSystem S α ι}
     (h : ∀ it ∈ A, XItem.isSlack it = true) : xDropSlack A = [] := by
   rw [xDropSlack, List.filter_eq_nil_iff]

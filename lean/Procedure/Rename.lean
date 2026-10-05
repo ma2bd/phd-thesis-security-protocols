@@ -514,6 +514,9 @@ def xDropSlack (Γ : XSystem S α ι) : XSystem S α ι := Γ.filter fun it => !
 
 @[simp] theorem xDropSlack_nil : xDropSlack ([] : XSystem S α ι) = [] := rfl
 
+@[simp] theorem xDropSlack_append (A B : XSystem S α ι) :
+    xDropSlack (A ++ B) = xDropSlack A ++ xDropSlack B := List.filter_append ..
+
 theorem xDropSlack_subset {Γ : XSystem S α ι} : xDropSlack Γ ⊆ Γ :=
   fun _ h => List.mem_of_mem_filter h
 

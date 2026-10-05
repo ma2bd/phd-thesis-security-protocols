@@ -909,7 +909,22 @@ can be stated in the thesis' own terms:
   skeleton, with the step's readings taken off its premises (`context₂_insert_data`,
   `context₂_readings`) rather than assumed. So two of the three endgame-bearing rules are done.
 
-  What `Context-1` still needs is the one place its case differs: the subsumption is built at the
+  **And `Context-1`'s case is assembled as well** (`measT_lt_or_subsumes_context₁`), so **all three
+  endgame-bearing cases are done**. Its two own pieces came out as the plan expected: the fourth
+  component across the step and its phase (`xNmatch_le_context₁`), which needed `𝒩` to be the step's
+  along the whole phase — neither the pre-resolution rules nor `Discard` touch the normality
+  conditions (`xNormVals_of_noUnifStar`, `xNormVals_of_discardStar`), so `Φ^𝒩`'s condition pulls back
+  at the step alone (`xNormBased_congr`) — and the subsumption at the `Discard`'s target
+  (`xSubsumes_context₁`), whose splice takes the rule's position as a length.
+
+  So what is left of `lem:term_princ` is its **other two cases**, which are one-liners from
+  `measT_lt_of_narr_drop` and `measT_lt_of_c_drop` over drops already proved
+  (`xNarr_lt_of_narrowing`, `cCount_constrain`), and then the lemma itself: the case analysis on the
+  main rule, where each case's hypotheses have to be **discharged from the invariants** of a
+  standard derivation rather than assumed. That discharge is the remaining work, and it is what
+  connects §4.5 to §4.3's invariants.
+
+  The one place its case differed, now settled: the subsumption is built at the
   **one-step target of the `Discard` that removes the rule the step added** (finding 112), and the
   splice there is not pure bookkeeping. The run's list equality gives
   `xDropSlack Δ = xDropSlack Γ₁ ++ (the rule's image) :: xDropSlack Γ₂`
