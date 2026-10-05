@@ -5617,16 +5617,22 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    * `hzone` — that the block sits at an arity zone's end. Finding 111 gives both halves
      (`exists_zone_end`, `XContext₂Step.move`); what is left is to *use* them, i.e. to move the
      given step before applying the case.
-   * `hnorm` / `hsupp` — that the unifier's images are normality-based. The step's premises give the
-     support and the images' variables; the `xStNorm` reading is the one place to check against
-     `XMguClosed`.
+   * `hnorm` — that the unifier's images are normality-based — **is done**
+     (`xStNorm_image_of_block`): the step's premises put the support inside the variables of the
+     `tᵢ` and the `lᵢ`, and the unifier identifies `tᵢμ` with `lᵢμ`, which the block asks to be
+     normal, so an image is a subterm of one of the block's own normality conditions. The lemma is
+     generic in the block, so it serves `Context-2`, `Context-1` **and** the block cut at its rule
+     (`hnorm₀`).
    * `Context-1`'s detour data `hwf'₀`, `hnorm₀`, `heq₀` — the system `Σ₁'`, its block cut at the
-     rule. **`hwf'₀` is done** (`xSysWF_block_cut`): a `know` item introduces, covers and offers
-     nothing, so `xSysWF_replace` deletes it with the empty block. `heq₀` is the thesis' own sentence
+     rule, and **all three are now done**. `hwf'₀` is `xSysWF_block_cut`: a `know` item introduces,
+     covers and offers nothing, so `xSysWF_replace` deletes it with the empty block. `heq₀` is
+     `xNarr_blockFree_of_context₁`, through the generic `xNarrSet_block_cut` — the thesis' own
+     sentence
      `narr(Σ₁) = narr(Σ₁')`, which follows from `hr` — the rule's value is a strict subterm of one
      of the `lᵢ`, hence of one of the block's own normality conditions, or closed and reduced, so its
      subterms are never narrowable; the inclusion the other way is free, `Σ₁'` having fewer items and
-     the same normality conditions.
+     the same normality conditions (`xNormVals_insert_of_ne`). And `hnorm₀` is the lemma above, read
+     at the cut block.
    * `Context-1`'s `hcut`, `hcut'`, `hlen` — the `Discard` that removes the added rule and the
      **position** it removes it at. Clause (3) of §4.3.5 gives the step; the position is the one
      genuinely new design question, and the length condition `|xDropSlack Λ₁| = |xDropSlack Γ₁|` is
