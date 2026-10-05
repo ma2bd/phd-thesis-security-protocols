@@ -1188,6 +1188,34 @@ variable {ρ σ : Ren S α}
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (τ : S.Srt) (x : α τ) :
     lvRen (ι := ι) ρ σ lv τ (ρ τ x) = Val.isubst (diag ρ.toSubst) (lv τ x) := by rw [lvRen, h]
 
+/-- **Reading an assignment of the renamed system back at the system**: an assignment `θ` applied
+after the renaming is the assignment `y ↦ (θ (ρ y))σ` applied before it. This is what inverts the
+clauses of `Context-1` that quantify over *all* substitutions — the premise about the rule the step
+adds, read at the phase's end. -/
+theorem subst_comp_ren_inv (θ : Subst S α α) {τ : S.Srt} (t : Term S α τ) :
+    t.subst (fun υ y => (θ υ (ρ υ y)).subst σ.toSubst)
+      = ((t.subst ρ.toSubst).subst θ).subst σ.toSubst := by
+  rw [Term.subst_subst, Term.subst_subst]
+  rfl
+
+/-- **And at a value.** -/
+theorem isubst_comp_ren_inv (θ : Subst S α α) {τ : S.Srt} (v : Val S α ι τ) :
+    Val.isubst (diag fun υ y => (θ υ (ρ υ y)).subst σ.toSubst) v
+      = Val.isubst (diag σ.toSubst) (Val.isubst (diag θ) (Val.isubst (diag ρ.toSubst) v)) := by
+  funext j
+  rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, isubst_diag_apply]
+  exact subst_comp_ren_inv θ (v j)
+
+/-- **Where the conjugated assignment moves, the assignment moves** — the inversion every clause
+about a unifier's support has to make, the renamed step's assignment being read at `ρ x` and the
+old one at `x`. -/
+theorem rcRen_ne_var (hinv : RenInv ρ σ) {rc : Subst S α α} {p : Sigma α}
+    (hne : rcRen ρ σ rc p.1 p.2 ≠ Term.var p.2) :
+    rc p.1 (σ p.1 p.2) ≠ Term.var (σ p.1 p.2) := by
+  intro hc
+  rw [rcRen, hc, Term.subst_var, Ren.toSubst_apply, hinv.right] at hne
+  exact hne rfl
+
 /-- **The renaming commutes with the recipe assignment**: reading a renamed recipe under the
 renamed assignment is reading the recipe and then renaming. -/
 theorem subst_rcRen (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (rc : Subst S α α)
@@ -2047,6 +2075,13 @@ section Agree
 
 variable [DecidableEq (Sigma α)] {ρ₀ : Subst S α α} {ρ : Ren S α}
 
+/-- **A renaming that fixes a term's variables fixes the term** — which is how §4.1's reservation
+of the rewrite rules' variables makes a rule of `ℛ` a rule of `ℛ` again on the other side of a
+renaming. -/
+theorem Term.subst_ren_eq_self {τ : S.Srt} {t : Term S α τ}
+    (h : ∀ p ∈ t.varFinset, ρ p.1 p.2 = p.2) : t.subst ρ.toSubst = t :=
+  Term.subst_eq_self_of_eq_var fun p hp => by rw [Ren.toSubst_apply, h p hp]
+
 /-- **A renaming that fixes a value's variables fixes the value.** -/
 theorem Val.isubst_ren_eq_self {τ : S.Srt} {t : Val S α ι τ}
     (hfo : ∀ p ∈ Val.vars t, ρ p.1 p.2 = p.2) :
@@ -2256,6 +2291,27 @@ theorem Decomp.ren_pars (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ�
   have hl : (d.ren hinv).pars = (d.ren hinv).ls ++ (d.ren hinv).ys ++ (d.ren hinv).zs := rfl
   have hr : d.pars = d.ls ++ d.ys ++ d.zs := rfl
   rw [hl, hr, Decomp.ren_ls, Decomp.ren_ys, Decomp.ren_zs, List.map_append, List.map_append]
+
+/-- **The variables the holes `l₁,…,lₙ` contribute rename**, which is where §4.1's convention on a
+`Context` rule's unifier is read. -/
+theorem Decomp.lsVars_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) :
+    (d.ren hinv).lsVars = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' d.lsVars := by
+  ext w
+  constructor
+  · intro hw
+    obtain ⟨q, hq, hwq⟩ := Set.mem_iUnion₂.mp hw
+    rw [Decomp.ren_ls] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    rw [Finset.mem_coe, holeRen, Term.varFinset_ren', Finset.mem_image] at hwq
+    obtain ⟨w₀, hw₀, rfl⟩ := hwq
+    exact ⟨w₀, Set.mem_iUnion₂.mpr ⟨q₀, hq₀, Finset.mem_coe.mpr hw₀⟩, rfl⟩
+  · rintro ⟨w₀, hw₀, rfl⟩
+    obtain ⟨q₀, hq₀, hwq⟩ := Set.mem_iUnion₂.mp hw₀
+    refine Set.mem_iUnion₂.mpr ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩, ?_, ?_⟩
+    · rw [Decomp.ren_ls]
+      exact List.mem_map_of_mem hq₀
+    · rw [Finset.mem_coe, holeRen, Term.varFinset_ren', Finset.mem_image]
+      exact ⟨w₀, Finset.mem_coe.mp hwq, rfl⟩
 
 /-- **A hole of the renamed decomposition is a renamed hole.** -/
 theorem Decomp.exists_mem_pars_of_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀}

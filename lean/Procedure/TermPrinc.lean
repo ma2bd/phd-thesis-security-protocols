@@ -525,6 +525,350 @@ induction, which is this. -/
 
 end Princ
 
+/-! ## The premise bundle replays under a renaming
+
+`prop:terminaison`'s first clause counts the successors of a system **modulo renaming**, and the
+relation it counts is the phase — so `XTermSide`, the bundle of premises `lem:term_princ` reads,
+has to be equivariant. It is, for a renaming that fixes the rewrite rules' own variables, and the
+fixing is needed in exactly one place per case: the rule the step fires at has to stay a rule of
+`ℛ`. Everything else is carried by the `_ren` lemmas of `Procedure/Rename.lean` — the rules' own
+replays — read at the renamed decomposition and the conjugated unifier.
+
+The cases are stated one at a time, each taking the rule-membership premise **already renamed**, so
+that the rule set enters only where it has to.
+-/
+
+section SideRen
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {ρ σ : Ren S α} {i : ι}
+
+/-- **`Relate` replays**: it asks for the rule it fires at and a fresh variable, and both travel. -/
+theorem xTermSide_relate_ren (hinv : RenInv ρ σ) {Γ Δ Δ' : XSystem S α ι} {τ : S.Srt}
+    {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀)
+    (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+    XTermSide R i (xRen ρ Γ)
+      (xRen ρ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]))
+      (xRen ρ Δ) (xRen ρ Δ') := by
+  have hΘ : xRen ρ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+      = xRen ρ Γ ++ [XItem.ded (ρ τ X₀) (Val.isubst (diag ρ.toSubst) t₀),
+          XItem.eqn [] (Term.var (ρ τ X₀)) (M₀.subst ρ.toSubst),
+          XItem.norm (Val.isubst (diag ρ.toSubst) t₀)] := by
+    simp [xRen, XItem.ren]
+  rw [hΘ]
+  exact XTermSide.relate _ (xRule_ren ρ hrule) (not_mem_xVars_ren hinv hX₀)
+
+/-- **`Constrain` replays**: its unifier is the conjugate and the one clause it carries about the
+unifier's images is `xSuppNorm_ren`. -/
+theorem xTermSide_constrain_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hmgu : Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)])
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i) :
+    XTermSide R i (xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂))
+      (xRen ρ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+      (xRen ρ Δ) (xRen ρ Δ') := by
+  have hsrc : xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂)
+      = xRen ρ Γ₁ ++ XItem.eq (Val.isubst (diag ρ.toSubst) u) (Val.isubst (diag ρ.toSubst) v)
+          :: xRen ρ Γ₂ := by
+    simp [XItem.ren]
+  have hblk : xRen ρ (Γ₁ ++ Γ₂ ++ [XItem.norm u])
+      = xRen ρ Γ₁ ++ xRen ρ Γ₂ ++ [XItem.norm (Val.isubst (diag ρ.toSubst) u)] := by
+    simp [XItem.ren]
+  have hΘ : xRen ρ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+      = xSubstFo (rcRen ρ σ μ)
+          (xRen ρ Γ₁ ++ xRen ρ Γ₂ ++ [XItem.norm (Val.isubst (diag ρ.toSubst) u)])
+        ++ xRecordsFo (xs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+            (rcRen ρ σ μ) := by
+    rw [xRen_append, ← xSubstFo_ren hinv.left, xRecordsFo_ren hinv, hblk]
+  have hsupp' := xSuppNorm_ren hinv hsupp
+  rw [hΘ] at hsupp'
+  rw [hsrc, hΘ]
+  refine XTermSide.constrain ?_ hsupp'
+  have hm := Mgu.ren hinv hmgu
+  have heqs : ([(⟨τ, u i, v i⟩ : Rule S α)].map (substEqn ρ.toSubst))
+      = [(⟨τ, Val.isubst (diag ρ.toSubst) u i, Val.isubst (diag ρ.toSubst) v i⟩ : Rule S α)] := by
+    simp [substEqn, isubst_diag_apply]
+  rwa [heqs] at hm
+
+/-- **`Narrowing` replays.** The replacement renames (`ElemRepl.ren`), the narrowed system renames
+with it (`xRen_narrows`), the redex is the renamed redex and so is in the renamed narrowable set
+(`xNarrSet_xRen`), and the two clauses about the unifier's images are `xSuppNorm_ren` and — for the
+rule's own right-hand side — `xStNorm_xRen` and `closedRed_ren_iff`. The rule it fires at enters
+only as the membership premise, taken here already renamed. -/
+theorem xTermSide_narrowing_ren (hinv : RenInv ρ σ) {Γ Γ₁ Δ Δ' : XSystem S α ι}
+    {e : ElemRepl S α} {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hRmem : (⟨S.resSort e.head, l.subst ρ.toSubst, e.target.subst ρ.toSubst⟩ : Rule S α) ∈ R)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)])
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
+    (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i)
+    (hrm : (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i ∨
+      ClosedRed R (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α)) :
+    XTermSide R i (xRen ρ Γ) (xRen ρ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
+      (xRen ρ Δ) (xRen ρ Δ') := by
+  have hΘ : xRen ρ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ)
+      = xSubstFo (rcRen ρ σ μ) (xRen ρ Γ₁ ++ xNorms (e.ren ρ))
+        ++ xRecordsFo (xs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+            (rcRen ρ σ μ) := by
+    rw [xRen_append, ← xSubstFo_ren hinv.left, xRecordsFo_ren hinv, xRen_append,
+      xNorms_ren ρ e]
+  have htgt : ((e.ren ρ).target.subst (rcRen ρ σ μ) : Term S α (S.resSort e.head))
+      = (e.target.subst μ).subst ρ.toSubst := subst_rcRen hinv.left μ e.target
+  have hsupp' := xSuppNorm_ren hinv hsupp
+  rw [hΘ] at hsupp'
+  rw [hΘ]
+  refine XTermSide.narrowing hRmem ?_ (xRen_narrows hinv.left hnar) ?_ hsupp' ?_
+  · have hm := Mgu.ren hinv hmgu
+    have heqs : ([(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)].map
+          (substEqn ρ.toSubst))
+        = [(⟨S.resSort e.head, Term.app (e.ren ρ).head rfl (e.ren ρ).args,
+            l.subst ρ.toSubst⟩ : Rule S α)] := rfl
+    rwa [heqs] at hm
+  · rw [xNarrSet_xRen hinv]
+    exact ⟨_, ht₀, rfl⟩
+  · rw [htgt, ← hΘ]
+    rcases hrm with hc | hc
+    · refine Or.inl ?_
+      rw [xStNorm_xRen]
+      exact ⟨_, hc, rfl⟩
+    · exact Or.inr ((closedRed_ren_iff ρ).mpr hc)
+
+/-- **`Context-2` replays.** Every premise but one is a `_ren` lemma of `Procedure/Rename.lean`
+read at the renamed decomposition `d.ren hinv` and the conjugated unifier: the block it inserts
+renames (`Decomp.block₂_ren`), the unification problem is the renamed problem
+(`eqs_ren_of_decomp`), and §4.1's convention on the unifier's support is read through
+`Decomp.lsVars_ren`. The one premise that is not is the rule membership, taken here already
+renamed — which is why the counting needs a renaming that fixes the rewrite rules' variables
+(finding 125). -/
+theorem xTermSide_context₂_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hRmem : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
+      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+    XTermSide R i (xRen ρ (Γ₁ ++ Γ₂))
+      (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+      (xRen ρ Δ) (xRen ρ Δ') := by
+  have hΘ : xRen ρ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+      = xSubstFo (rcRen ρ σ μ)
+          (xRen ρ Γ₁ ++ (d.ren hinv).block₂ (ysRen ρ σ Ys) (rcpRen ρ σ rcp)
+              (ctx'.subst (holeRen ρ).toSubst) ++ xRen ρ Γ₂)
+        ++ xRecordsFo (xs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+            (rcRen ρ σ μ) := by
+    rw [xRen_append, ← xSubstFo_ren hinv.left, xRecordsFo_ren hinv, xRen_append, xRen_append,
+      d.block₂_ren hinv Ys rcp ctx']
+  rw [xRen_append, hΘ]
+  refine XTermSide.context₂ (d.ren hinv) (Decomp.proper_ren hinv hproper) hRmem ?_
+    (xCtxRules_ren hinv hrules) (xCtxUnif_ren hinv hunif)
+    (rcRen_eq_var_of_not_mem_map hinv hsupp) (xCtxXs_ren hinv hxs)
+    (xCtxQfresh_ren hinv hqfresh) ?_ ?_ ?_
+  · have hm := Mgu.ren hinv hmgu
+    rwa [← eqs_ren_of_decomp hinv d tv i] at hm
+  · intro q hq
+    rw [Decomp.ren_ys, Decomp.ren_zs, ← List.map_append] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    rw [ysRen_ren hinv, ← xRen_append]
+    exact not_mem_xVars_ren hinv (hYnew q₀ hq₀)
+  · intro hinst p hne
+    have hinst' : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i := by
+      intro q hq
+      obtain ⟨ν, hν⟩ := hinst ⟨q.1, holeRen ρ q.1 q.2⟩
+        (by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq)
+      dsimp only at hν
+      rw [tvRen_ren hinv, isubst_diag_apply, holeRen] at hν
+      refine ⟨fun υ y => (ν υ (ρ υ y)).subst σ.toSubst, ?_⟩
+      rw [subst_comp_ren_inv ν (q.2), hν, Term.subst_ren_ren hinv.left]
+    rw [Decomp.lsVars_ren hinv]
+    exact ⟨⟨p.1, σ p.1 p.2⟩, hsuppl hinst' _ (rcRen_ne_var hinv hne), by simp [hinv.right]⟩
+  · intro p hp
+    rw [xDed_xRen] at hp
+    obtain ⟨p₀, hp₀, rfl⟩ := hp
+    rw [nPars_xRen, ← xRen_append, dedLevel_xRen hinv.injective]
+    exact hzone p₀ hp₀
+
+/-- **`Context-1` replays.** It shares every premise of `Context-2` but carries four more, and
+each is read back through the renaming: the rule's right-hand side is a strict subterm of one of
+the `lᵢ` or a closed normal term (`Term.subterms_subst_ren` and `normal_ren`), the second recipe
+agrees with the first on the holes it reuses (`rcpRen_ren`), the unifier's images avoid its support
+(`exists_mem_varFinset_rcRen`), and the rule the step adds is gone by the phase's end — that last
+clause quantifying over *all* substitutions, which is what `subst_comp_ren_inv` inverts. -/
+theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem S α ι}
+    {τ₀ : S.Srt} {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hRmem : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
+      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+      XItem.know ((d.ctx.subst rcp').subst ρ₁)
+          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
+      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
+    (hcut : XDiscardStep Δ Δ'')
+    (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ : Term S α υ₀)
+      (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
+      (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+    XTermSide R i (xRen ρ (Γ₁ ++ Γ₂))
+      (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+      (xRen ρ Δ) (xRen ρ Δ') := by
+  have hΘ : xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+      = xSubstFo (rcRen ρ σ μ)
+          (xRen ρ Γ₁ ++ (d.ren hinv).block₁ (ysRen ρ σ Ys) (rcpRen ρ σ rcp) (rcpRen ρ σ rcp')
+              (r.subst ρ.toSubst) ++ xRen ρ Γ₂)
+        ++ xRecordsFo (xs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+            (rcRen ρ σ μ) := by
+    rw [xRen_append, ← xSubstFo_ren hinv.left, xRecordsFo_ren hinv, xRen_append, xRen_append,
+      d.block₁_ren hinv Ys rcp rcp' r]
+  have hctx : (d.ren hinv).ctx.subst (rcpRen ρ σ rcp')
+      = (d.ctx.subst rcp').subst ρ.toSubst := subst_rcpRen hinv rcp' d.ctx
+  have hval : Val.isubst (diag (rcRen ρ σ μ)) (fun _ : ι => r.subst ρ.toSubst)
+      = Val.isubst (diag ρ.toSubst) (Val.isubst (diag μ) (fun _ : ι => r)) := by
+    funext j
+    rw [isubst_diag_apply, isubst_diag_apply, isubst_diag_apply, subst_rcRen hinv.left]
+  rw [xRen_append, hΘ]
+  refine XTermSide.context₁ (d.ren hinv) (Decomp.proper_ren hinv hproper) hRmem ?_ ?_
+    (xCtxRules_ren hinv hrules) ?_ (xCtxUnif_ren hinv hunif)
+    (rcRen_eq_var_of_not_mem_map hinv hsupp) (xCtxXs_ren hinv hxs)
+    (xCtxQfresh_ren hinv hqfresh) ?_ ?_ ?_ ?_ ?_ (xDiscardStep_ren hinv hcut) ?_
+  · have hm := Mgu.ren hinv hmgu
+    rwa [← eqs_ren_of_decomp hinv d tv i] at hm
+  · rcases hr with ⟨q₀, hq₀, hsub, hne⟩ | ⟨hv, hn⟩
+    · refine Or.inl ⟨⟨q₀.1, holeRen ρ q₀.1 q₀.2⟩,
+        by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq₀, ?_, ?_⟩
+      · change (⟨τ₀, r.subst ρ.toSubst⟩ : STerm S α)
+          ∈ ((q₀.2).subst ρ.toSubst).subterms
+        rw [Term.subterms_subst_ren]
+        exact ⟨_, hsub, rfl⟩
+      · intro hc
+        exact hne (STerm.subst_ren_injective hinv hc)
+    · refine Or.inr ⟨?_, normal_ren hinv.left hn⟩
+      rw [Term.varFinset_ren', hv, Finset.image_empty]
+  · intro q hq
+    rw [Decomp.ren_ls, Decomp.ren_ys, ← List.map_append] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    rw [rcpRen_ren hinv, rcpRen_ren hinv, hsame q₀ hq₀]
+  · intro q hq
+    rw [Decomp.ren_ys, Decomp.ren_zs, ← List.map_append] at hq
+    obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+    rw [ysRen_ren hinv, ← xRen_append]
+    exact not_mem_xVars_ren hinv (hYnew q₀ hq₀)
+  · intro p hp w hw
+    obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+    obtain ⟨w₀, hw₀, rfl⟩ := exists_mem_varFinset_rcRen hinv μ p₀ w hw
+    intro hc
+    obtain ⟨w', hw', hwe⟩ := List.mem_map.mp hc
+    exact hμimg p₀ hp₀ _ hw₀ (Ren.sigma_injective hinv.injective hwe ▸ hw')
+  · intro hinst p hne
+    have hinst' : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i := by
+      intro q hq
+      obtain ⟨ν, hν⟩ := hinst ⟨q.1, holeRen ρ q.1 q.2⟩
+        (by rw [Decomp.ren_ls]; exact List.mem_map_of_mem hq)
+      dsimp only at hν
+      rw [tvRen_ren hinv, isubst_diag_apply, holeRen] at hν
+      refine ⟨fun υ y => (ν υ (ρ υ y)).subst σ.toSubst, ?_⟩
+      rw [subst_comp_ren_inv ν (q.2), hν, Term.subst_ren_ren hinv.left]
+    rw [Decomp.lsVars_ren hinv]
+    exact ⟨⟨p.1, σ p.1 p.2⟩, hsuppl hinst' _ (rcRen_ne_var hinv hne), by simp [hinv.right]⟩
+  · intro ρ₁ ν₁ hmem
+    rw [hctx, hval] at hmem
+    rw [hctx, hval]
+    obtain ⟨M₀, t₀, hit, hM, ht⟩ := exists_know_of_mem_xRen hmem
+    rw [← xRen_append]
+    refine mem_xRen_of_mem (hadded (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst)
+      (fun υ y => (ν₁ υ (ρ υ y)).subst σ.toSubst) ?_)
+    have hM₀ : (d.ctx.subst rcp').subst (fun υ y => (ρ₁ υ (ρ υ y)).subst σ.toSubst) = M₀ := by
+      rw [subst_comp_ren_inv ρ₁, hM, Term.subst_ren_ren hinv.left]
+    have ht₀ : Val.isubst (diag fun υ y => (ν₁ υ (ρ υ y)).subst σ.toSubst)
+        (Val.isubst (diag μ) (fun _ : ι => r)) = t₀ := by
+      rw [isubst_comp_ren_inv ν₁, ht, Val.isubst_ren_ren hinv.left]
+    rw [hM₀, ht₀]
+    exact hit
+  · intro p hp
+    rw [xDed_xRen] at hp
+    obtain ⟨p₀, hp₀, rfl⟩ := hp
+    rw [nPars_xRen, ← xRen_append, dedLevel_xRen hinv.injective]
+    exact hzone p₀ hp₀
+  · intro Λ₁ Λ₂ υ₀ M₀ t₀ hdec
+    rw [xRen] at hdec
+    obtain ⟨A, B, hAB, hA, hB⟩ := List.map_eq_append_iff.mp hdec
+    obtain ⟨a, B', hB', ha, -⟩ := List.map_eq_cons_iff.mp hB
+    obtain ⟨M₁, t₁, rfl⟩ : ∃ (M₁ : Term S α υ₀) (t₁ : Val S α ι υ₀),
+        a = XItem.know M₁ t₁ := by
+      cases a <;> simp only [XItem.ren, XItem.know.injEq, reduceCtorEq] at ha
+      obtain ⟨rfl, -, -⟩ := ha
+      exact ⟨_, _, rfl⟩
+    have hlen' := hlen A B' υ₀ M₁ t₁ (by rw [hAB, hB'])
+    rw [← hA, show List.map (XItem.ren ρ) A = xRen ρ A from rfl, xDropSlack_xRen,
+      length_xRen, xDropSlack_xRen, length_xRen]
+    exact hlen'
+
+/-- **So the whole bundle replays**, under a renaming that fixes the rewrite rules' own
+variables — §4.1's "quitte à renommer les règles", which is what makes the rule the step fires at
+a rule of `ℛ` again on the other side. Nothing else of the rule set is read. -/
+theorem xTermSide_ren (hinv : RenInv ρ σ)
+    (hR : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    {Γ Θ Δ Δ' : XSystem S α ι} (h : XTermSide R i Γ Θ Δ Δ') :
+    XTermSide R i (xRen ρ Γ) (xRen ρ Θ) (xRen ρ Δ) (xRen ρ Δ') := by
+  cases h with
+  | @narrowing Γ₀ Γ₁ Δ₁ Δ₂ e l μ xs hRmem hmgu hnar ht₀ hsupp hrm =>
+    have hl : l.subst ρ.toSubst = l :=
+      Term.subst_ren_eq_self fun p hp => hR _ hRmem p (Finset.mem_union_left _ hp)
+    have ht : e.target.subst ρ.toSubst = e.target :=
+      Term.subst_ren_eq_self fun p hp => hR _ hRmem p (Finset.mem_union_right _ hp)
+    exact xTermSide_narrowing_ren hinv (by rw [hl, ht]; exact hRmem) hmgu hnar ht₀ hsupp hrm
+  | @constrain Γ₁ Γ₂ Δ₁ Δ₂ τ u v μ xs hmgu hsupp =>
+    exact xTermSide_constrain_ren hinv hmgu hsupp
+  | @relate Γ₀ Δ₁ Δ₂ τ X₀ M₀ t₀ hrule hX₀ =>
+    exact xTermSide_relate_ren hinv hrule hX₀
+  | @context₂ Γ₁ Γ₂ Δ₁ Δ₂ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp
+      hxs hqfresh hYnew hsuppl hzone =>
+    have hl : l.subst ρ.toSubst = l :=
+      Term.subst_ren_eq_self fun p hp => hR _ hRmem p (Finset.mem_union_left _ hp)
+    have hr : r.subst ρ.toSubst = r :=
+      Term.subst_ren_eq_self fun p hp => hR _ hRmem p (Finset.mem_union_right _ hp)
+    exact xTermSide_context₂_ren (r := r) hinv d hproper (by rw [hl, hr]; exact hRmem) hmgu
+      hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone
+  | @context₁ Γ₁ Γ₂ Δ₁ Δ₂ Δ₃ τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
+      hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
+    have hl : l.subst ρ.toSubst = l :=
+      Term.subst_ren_eq_self fun p hp => hR _ hRmem p (Finset.mem_union_left _ hp)
+    have hr' : r.subst ρ.toSubst = r :=
+      Term.subst_ren_eq_self fun p hp => hR _ hRmem p (Finset.mem_union_right _ hp)
+    exact xTermSide_context₁_ren (r := r) hinv d hproper (by rw [hl, hr']; exact hRmem) hmgu hr
+      hrules hsame hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen
+
+end SideRen
+
 section StClause
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
@@ -972,5 +1316,62 @@ theorem exists_finite_cover_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite
     (XRenEq.refl V) (fun _ _ _ h h' => h.trans h') hbi hfin Γ
 
 end Termination
+
+/-! ## The bisimulation, assembled
+
+Every condition a phase is read between replays under a renaming, and `XTermSide` replays under one
+that fixes the rewrite rules' variables — so the equivalence `XRenEq V` is a **bisimulation** for
+the phase relation whenever `V` holds the reservations. That is the first of the two hypotheses
+`prop:terminaison`'s first clause rests on, discharged; what is left is the cover.
+-/
+
+section PhaseRen
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+  {Z : (q : Sigma (Hole S α)) → α q.1}
+
+/-- **A phase replays under a renaming that fixes the reservations** — the bisimulation
+`prop:terminaison`'s first clause asks for. Each of the nine conditions it bundles has its own
+replay: the premise bundle (`xTermSide_ren`, whose rule-membership half is where the reservation of
+the rewrite rules' variables is spent), the invariants at both ends (`xSysOk_ren`,
+`xPreResolved_ren`), §4.1's conventions along the phase (`xPhaseConv_ren`, the other half of the
+reservation), the two runs (`xPreStar_ren`, `xDiscardStar_ren`) and the stopping condition
+(`xStop_ren`). -/
+theorem xTermPhase_ren {ρ σ : Ren S α} {i : ι} (hinv : RenInv ρ σ)
+    (hfix : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2) {Γ Δ' : XSystem S α ι}
+    (h : XTermPhase R Z i Γ Δ') : XTermPhase R Z i (xRen ρ Γ) (xRen ρ Δ') := by
+  obtain ⟨Θ, Δ, hside, hok, hres, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
+  exact ⟨xRen ρ Θ, xRen ρ Δ,
+    xTermSide_ren hinv (fun rule hrule p hp => hfix p (Or.inr ⟨rule, hrule, hp⟩)) hside,
+    xSysOk_ren hinv hok, xPreResolved_ren hinv.injective hres, xSysOk_ren hinv hoktgt,
+    xPhaseConv_ren hinv hfix hconv, xPreStar_ren hinv hphase,
+    xPreResolved_ren hinv.injective hresΔ, xDiscardStar_ren hinv hdis, xStop_ren hinv hstop⟩
+
+/-- **So `XRenEq V` is a bisimulation for the phase**, as soon as `V` holds the reservations. This
+is finding 121's first hypothesis, discharged. -/
+theorem xTermPhase_bisim {i : ι} {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
+    (Θ Θ' Λ : XSystem S α ι) (hren : XRenEq V Θ Θ') (h : XTermPhase R Z i Θ Λ) :
+    ∃ Λ' : XSystem S α ι, XTermPhase R Z i Θ' Λ' ∧ XRenEq V Λ Λ' := by
+  obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := hren
+  exact ⟨xRen ρ Λ, xTermPhase_ren hinv (fun p hp => hVfix p (hV hp)) h,
+    ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
+
+variable [Subsingleton ι] [Finite ι] {Cst : (τ : S.Srt) → Term S α τ}
+
+/-- **And with the bisimulation discharged**, the clause rests on the cover alone: a system has
+finitely many successors up to a renaming reserving `V`. That is the one thing still owed, and the
+statement now says exactly what it is. -/
+theorem exists_finite_cover_of_termPhase_of_cover [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)]
+    (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {V : Set (Sigma α)}
+    (hV : xResvdSet R Z ⊆ V)
+    (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      T ⊆ {Λ | XTermPhase R Z i Θ Λ} ∧ ∀ Λ, XTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
+  exists_finite_cover_of_termPhase (Cst := Cst) i hR hsubt hC V (xTermPhase_bisim hV) hfin Γ
+
+end PhaseRen
 
 end Procedure

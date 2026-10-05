@@ -312,7 +312,8 @@ the thesis' justification from the fourth alone does not close). What §4.5 stil
   branching, and finding 121 says what it needs: most-general unifiers in the rules — which `XStep`
   deliberately does not ask, and which the rules now **record** (finding 124) — plus a reading of
   `≡` to quotient by, which `XRenEq V` is, and the phase relation's equivariance under a renaming,
-  of which everything but the five rule cases of `XTermSide` is now proved.
+  which is now **proved** (`xTermPhase_bisim`) — leaving finite branching modulo renaming as the
+  one hypothesis the clause still rests on.
 * **the polynomial size bound** — `lem:term_princ`'s second and third conclusions are **proved**
   (`ncard_xSt_le_of_phase_of_eq`, `ncard_xSt_le_of_phase`), and with them the run-level bound
   `|Λ|¹_st ≤ |Γ|¹_st + n·|ℛ|_st` with the phases counted (`ncard_xSt_le_of_termRun`), of which at
@@ -6055,26 +6056,40 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    **What is left**, then, is the two hypotheses and nothing else:
 
-   * the **bisimulation**: the phase relation's equivariance under a renaming. Its per-step halves
-     are in `Procedure/Rename.lean` (`xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`), its unifier
-     half is `Mgu.ren` (finding 124), and the **runs** replay too — `xPreStar_ren`,
-     `xPrioStep_ren`, `xPrioStar_ren`, `xDiscardStar_ren`, each the obvious induction over the step
-     and none of them needing `R` closed under renaming, the relations not mentioning `R`. Of the
-     conditions a phase is read between, **all but one** are now done as well: the order itself is
-     equivariant (`xSubsumes_ren`, the witness being the old renaming conjugated), hence so is the
-     **stopping condition** (`xStop_ren`, which needs the order equivariant in both directions at
-     once); a pre-resolved system stays pre-resolved (`xPreResolved_ren`); all four components of
-     `XSysOk` survive (`xSysOk_ren`, the two negative ones — a variable the system does not
+   * the **bisimulation** — **done** (`xTermPhase_bisim`): `XRenEq V` is a bisimulation for the
+     phase relation whenever `V` holds the reservations, so `exists_finite_cover_of_termPhase`'s
+     first hypothesis is discharged (`exists_finite_cover_of_termPhase_of_cover`). It is the nine
+     conditions a phase bundles, replayed one at a time. The per-step halves were already in
+     `Procedure/Rename.lean` (`xStep_ren`, `xMainStep_ren`, `xDiscardStep_ren`), the unifier half
+     is `Mgu.ren` (finding 124), and the runs are the obvious inductions (`xPreStar_ren`,
+     `xPrioStep_ren`, `xPrioStar_ren`, `xDiscardStar_ren`) — none of them needing `R` closed under
+     renaming, the relations not mentioning `R`. Added here: the order itself is equivariant
+     (`xSubsumes_ren`, the witness being the old renaming conjugated), hence so is the **stopping
+     condition** (`xStop_ren`, the one clause that needs the order equivariant in both directions
+     at once); a pre-resolved system stays pre-resolved (`xPreResolved_ren`); all four components
+     of `XSysOk` survive (`xSysOk_ren`, the two negative ones — a variable the system does not
      introduce, two distinct constraint variables asking for one value — being where invertibility
-     enters); and §4.1's conventions along the phase survive a renaming **fixing the reservations**
-     (`xPhaseConv_ren`, finding 125), which needed the dag of a renamed system to be the renamed
-     dag (`xSt_xRen`, true because a renaming adds no node) and `XMguClosed` read at the conjugated
-     assignment (`xMguClosed_ren`). What is left is `XTermSide` — the five rule cases themselves.
-   * the **cover**: finitely many successors up to renaming. Its pieces exist — `R` is finite,
-     `DecompFinite.lean` counts a rewrite rule's decompositions, a system has finitely many splits,
-     and `Mgu.renaming_of_fixed` says the unifier is determined up to renaming — and the step from
-     "the values are renamings of each other" to "the systems are" is the bridge to build, the
-     unifier's renaming being *first-order* where `XRenEq` renames whole items.
+     rather than injectivity enters); §4.1's conventions along the phase survive a renaming
+     **fixing the reservations** (`xPhaseConv_ren`, finding 125), which needed the dag of a renamed
+     system to be the renamed dag (`xSt_xRen`, true because a renaming adds no node) and
+     `XMguClosed` read at the conjugated assignment (`xMguClosed_ren`); and the premise bundle
+     itself replays (`xTermSide_ren`), case by case. That last one is where the reservation of the
+     **rewrite rules'** variables is spent, and it is spent in exactly one place per case: the rule
+     the step fires at has to be a rule of `ℛ` again on the other side, and it is because the
+     renaming fixes its variables (`Term.subst_ren_eq_self`). Everything else in the five cases is
+     the rules' own replay read at the renamed decomposition `d.ren` and the conjugated unifier —
+     `Decomp.block₁_ren`/`block₂_ren`, `eqs_ren_of_decomp`, `xCtx*_ren`, plus three new pieces:
+     `Decomp.lsVars_ren` for §4.1's convention on the support, `xNarrSet_xRen` and `xStNorm_xRen`
+     for the sets the first and fourth components are read over (with `closedRed_ren_iff`, true for
+     the simplest reason — a term with no variables is unchanged by a renaming), and
+     `subst_comp_ren_inv` for `Context-1`'s clause about the rule it adds, which quantifies over
+     *all* substitutions and so has to be read back through the renaming.
+   * the **cover**: finitely many successors up to renaming. This is now the *only* thing the
+     clause rests on. Its pieces exist — `R` is finite, `DecompFinite.lean` counts a rewrite rule's
+     decompositions, a system has finitely many splits, and `Mgu.renaming_of_fixed` says the
+     unifier is determined up to renaming — and the step from "the values are renamings of each
+     other" to "the systems are" is the bridge to build, the unifier's renaming being
+     *first-order* where `XRenEq` renames whole items.
 
 122. **The one sentence finding 118's convention hangs on does not follow from the component the
    thesis reads it off — but it does follow from that one together with the first, and the branch

@@ -517,6 +517,111 @@ theorem xMguClosed_ren {ρ σ : Ren S α} (hinv : RenInv ρ σ) {Γ : XSystem S 
 
 end MguClosedRen
 
+/-! ### The sets the measure is read over, renamed
+
+The first and the fourth components are read over `xNarrSet` and the normalised terms, and both are
+the renamed sets. The one case to look at is `ClosedRed`: a renaming does not change whether a term
+is a *closed* reduced term, and for the simplest reason — a term with no variables is unchanged by
+it.
+-/
+
+section MeasSetsRen
+
+variable {ρ σ : Ren S α} {R : Rules S α}
+
+/-- **A renaming is injective on the measure's terms**, sort and term at once. -/
+theorem STerm.subst_ren_injective (hinv : RenInv ρ σ) {v q : STerm S α}
+    (h : (⟨v.1, v.2.subst ρ.toSubst⟩ : STerm S α) = ⟨q.1, q.2.subst ρ.toSubst⟩) : v = q := by
+  rw [Sigma.mk.injEq] at h
+  obtain ⟨h1, h2⟩ := h
+  obtain ⟨υ, u⟩ := v
+  obtain ⟨υ', t⟩ := q
+  dsimp only at h1 h2
+  subst h1
+  rw [Term.subst_ren_injective hinv.left (eq_of_heq h2)]
+
+/-- **The normalised terms of a renamed system are the renamed normalised terms.** -/
+theorem xStNorm_xRen (ρ : Ren S α) (Γ : XSystem S α ι) (i : ι) :
+    xStNorm (xRen ρ Γ) i
+      = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xStNorm Γ i := by
+  ext w
+  simp only [xStNorm, xNormVals_xRen, valImg, Set.mem_iUnion, Set.mem_image, Set.mem_ofPred_eq,
+    exists_prop]
+  constructor
+  · rintro ⟨q, ⟨r, hr, rfl⟩, hw⟩
+    dsimp only at hw
+    rw [isubst_diag_apply, Term.subterms_subst_ren, Set.mem_image] at hw
+    obtain ⟨v, hv, rfl⟩ := hw
+    exact ⟨v, ⟨r, hr, hv⟩, rfl⟩
+  · rintro ⟨v, ⟨r, hr, hv⟩, rfl⟩
+    refine ⟨_, ⟨r, hr, rfl⟩, ?_⟩
+    dsimp only
+    rw [isubst_diag_apply, Term.subterms_subst_ren]
+    exact ⟨v, hv, rfl⟩
+
+/-- **And a term that is not one has a renaming that is not one**, which is the side condition
+`Narrowing` and `Constrain` read. -/
+theorem not_mem_xStNorm_ren (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {i : ι} {q : STerm S α}
+    (h : q ∉ xStNorm Γ i) :
+    (⟨q.1, q.2.subst ρ.toSubst⟩ : STerm S α) ∉ xStNorm (xRen ρ Γ) i := by
+  rw [xStNorm_xRen]
+  rintro ⟨v, hv, hve⟩
+  exact h (STerm.subst_ren_injective hinv hve ▸ hv)
+
+/-- **The clause `Narrowing` and `Constrain` carry about their unifier's images replays**: every
+image not a variable is a subterm of a normalised term of the system the step produces. Read at the
+renamed step the unifier is the conjugate, so the image at `ρ x` is the renamed image at `x`. -/
+theorem xSuppNorm_ren (hinv : RenInv ρ σ) {Θ : XSystem S α ι} {i : ι} {μ : Subst S α α}
+    (h : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm Θ i) :
+    ∀ x : Sigma α, rcRen ρ σ μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, rcRen ρ σ μ x.1 x.2⟩ : STerm S α) ∈ xStNorm (xRen ρ Θ) i := by
+  intro x hne
+  have hx : rcRen ρ σ μ x.1 x.2 = (μ x.1 (σ x.1 x.2)).subst ρ.toSubst := rfl
+  have hne' : μ x.1 (σ x.1 x.2) ≠ Term.var (σ x.1 x.2) := by
+    intro hc
+    rw [hx, hc, Term.subst_var, Ren.toSubst_apply, hinv.right] at hne
+    exact hne rfl
+  rw [hx, xStNorm_xRen]
+  exact ⟨⟨x.1, μ x.1 (σ x.1 x.2)⟩, h ⟨x.1, σ x.1 x.2⟩ hne', rfl⟩
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A renaming does not change whether a term is a closed reduced term**: if it has no variables
+the renaming leaves it alone, and if it has one then neither side is closed. -/
+theorem closedRed_ren_iff (ρ : Ren S α) {q : STerm S α} :
+    ClosedRed R (⟨q.1, q.2.subst ρ.toSubst⟩ : STerm S α) ↔ ClosedRed R q := by
+  constructor
+  · rintro ⟨hv, hn⟩
+    have hq : q.2.varFinset = ∅ := by
+      rw [Term.varFinset_ren'] at hv
+      exact Finset.image_eq_empty.mp hv
+    rw [Term.subst_eq_self_of_eq_var_empty hq] at hn
+    exact ⟨hq, hn⟩
+  · rintro ⟨hv, hn⟩
+    rw [Term.subst_eq_self_of_eq_var_empty hv]
+    exact ⟨hv, hn⟩
+
+/-- **So the narrowable terms of a renamed system are the renamed narrowable terms**, which is what
+the first component reads. -/
+theorem xNarrSet_xRen (hinv : RenInv ρ σ) (Γ : XSystem S α ι) (i : ι) :
+    xNarrSet R (xRen ρ Γ) i
+      = (fun w : STerm S α => (⟨w.1, w.2.subst ρ.toSubst⟩ : STerm S α)) '' xNarrSet R Γ i := by
+  ext w
+  constructor
+  · rintro ⟨hst, hnorm, hred⟩
+    rw [xSt_xRen] at hst
+    obtain ⟨v, hv, rfl⟩ := hst
+    refine ⟨v, ⟨hv, fun hc => hnorm ?_, fun hc => hred ((closedRed_ren_iff ρ).mpr hc)⟩, rfl⟩
+    rw [xStNorm_xRen]
+    exact ⟨v, hc, rfl⟩
+  · rintro ⟨v, ⟨hv, hnorm, hred⟩, rfl⟩
+    refine ⟨?_, not_mem_xStNorm_ren hinv hnorm, fun hc => hred ((closedRed_ren_iff ρ).mp hc)⟩
+    rw [xSt_xRen]
+    exact ⟨v, hv, rfl⟩
+
+end MeasSetsRen
+
 end SubstSt
 
 /-! ## `lem:subst_phiN`: the narrowable terms under a substitution -/
