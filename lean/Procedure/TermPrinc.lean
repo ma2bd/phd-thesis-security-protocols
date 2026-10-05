@@ -1254,9 +1254,9 @@ and it does not have to be reachable on the nose.
 
 What it costs is that the measure be invariant under the equivalence, which for `𝔪_t` and a
 renaming is a theorem about its seven components rather than an assumption. -/
-theorem exists_finite_cover_of_measure {β : Type*} {γ : Type*} [Preorder γ]
-    (hwf : WellFounded (fun a b : γ => a < b)) {r e : β → β → Prop} (m : β → γ)
-    (hm : ∀ x y : β, e x y → m x = m y) (hdec : ∀ x y : β, r x y → m y < m x)
+theorem exists_finite_cover_of_measure {β : Type*} {γ : Type*} {lt : γ → γ → Prop}
+    (hwf : WellFounded lt) {r e : β → β → Prop} (m : β → γ)
+    (hm : ∀ x y : β, e x y → m x = m y) (hdec : ∀ x y : β, r x y → lt (m y) (m x))
     (hrefl : ∀ x : β, e x x) (htrans : ∀ x y z : β, e x y → e y z → e x z)
     (hbi : ∀ x x' y : β, e x x' → r x y → ∃ y', r x' y' ∧ e y y')
     (hfin : ∀ x : β, ∃ T : Set β, T.Finite ∧ ∀ y, r x y → ∃ y₀ ∈ T, e y y₀)
@@ -1266,7 +1266,7 @@ theorem exists_finite_cover_of_measure {β : Type*} {γ : Type*} [Preorder γ]
   | _ x ih =>
     obtain ⟨T, hTfin, hTcov⟩ := hfin x
     have hT'fin : {z ∈ T | ∃ y, r x y ∧ e y z}.Finite := hTfin.subset fun _ hz => hz.1
-    have hT'lt : ∀ z ∈ {z ∈ T | ∃ y, r x y ∧ e y z}, m z < m x := by
+    have hT'lt : ∀ z ∈ {z ∈ T | ∃ y, r x y ∧ e y z}, lt (m z) (m x) := by
       rintro z ⟨-, y, hy, hey⟩
       rw [← hm y z hey]
       exact hdec x y hy
@@ -1282,6 +1282,26 @@ theorem exists_finite_cover_of_measure {β : Type*} {γ : Type*} [Preorder γ]
       obtain ⟨y₀, hy₀, hey₀⟩ := hUcov z₀ hz₀' y' hy'
       exact ⟨y₀, Set.mem_insert_of_mem _ (Set.mem_biUnion hz₀' hy₀),
         htrans y y' y₀ hey' hey₀⟩
+
+/-- **Finite branching up to an equivalence composes**, and this one needs no well-foundedness at
+all: the cover of a composition is the union, over the cover of the first relation, of the covers
+of the second. What makes it go is that the second relation be read up to the equivalence — a
+bisimulation — so that a representative of the first step still has the second step available. -/
+theorem exists_finite_cover_comp {β : Type*} {r₁ r₂ e : β → β → Prop}
+    (htrans : ∀ x y z : β, e x y → e y z → e x z)
+    (hbi₂ : ∀ x x' y : β, e x x' → r₂ x y → ∃ y', r₂ x' y' ∧ e y y')
+    (hfin₁ : ∀ x : β, ∃ T : Set β, T.Finite ∧ ∀ y, r₁ x y → ∃ y₀ ∈ T, e y y₀)
+    (hfin₂ : ∀ x : β, ∃ T : Set β, T.Finite ∧ ∀ y, r₂ x y → ∃ y₀ ∈ T, e y y₀)
+    (x : β) :
+    ∃ T : Set β, T.Finite ∧ ∀ z, (∃ y, r₁ x y ∧ r₂ y z) → ∃ z₀ ∈ T, e z z₀ := by
+  obtain ⟨T₁, hT₁fin, hT₁cov⟩ := hfin₁ x
+  choose! U hUfin hUcov using hfin₂
+  refine ⟨⋃ y₀ ∈ T₁, U y₀, hT₁fin.biUnion fun y₀ _ => hUfin y₀, ?_⟩
+  rintro z ⟨y, hy, hyz⟩
+  obtain ⟨y₀, hy₀, hey⟩ := hT₁cov y hy
+  obtain ⟨z', hz', hez⟩ := hbi₂ y y₀ z hey hyz
+  obtain ⟨z₀, hz₀, hez₀⟩ := hUcov y₀ z' hz'
+  exact ⟨z₀, Set.mem_biUnion hy₀ hz₀, htrans z z' z₀ hez hez₀⟩
 
 /-- **A well-founded relation that branches finitely *up to an equivalence* reaches finitely many
 classes.** This is the thesis' König step read where the thesis reads it, and it needs no König
@@ -1413,6 +1433,79 @@ theorem measT_renEq {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
 
 end MeasRenEq
 
+section RunStar
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **The runs are the reflexive-transitive closures of their steps**, which is the form the
+counting frame is stated for. -/
+theorem xPreStar_iff_reflTransGen {Γ Δ : XSystem S α ι} :
+    XPreStar Γ Δ
+      ↔ Relation.ReflTransGen (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ')) Γ Δ := by
+  constructor
+  · intro h
+    induction h with
+    | refl => exact .refl
+    | tail _ hstep ih => exact ih.tail hstep
+  · intro h
+    induction h with
+    | refl => exact .refl _
+    | tail _ hstep ih => exact ih.tail hstep
+
+theorem xDiscardStar_iff_reflTransGen {Γ Δ : XSystem S α ι} :
+    XDiscardStar Γ Δ ↔ Relation.ReflTransGen XDiscardStep Γ Δ := by
+  constructor
+  · intro h
+    induction h with
+    | refl => exact .refl
+    | tail _ hstep ih => exact ih.tail hstep
+  · intro h
+    induction h with
+    | refl => exact .refl _
+    | tail _ hstep ih => exact ih.tail hstep
+
+variable [Finite ι]
+
+/-- **A pre-resolution run is covered by the covers of its steps.** -/
+theorem exists_finite_cover_xPreStar [Nonempty ι] {V : Set (Sigma α)}
+    (hstep : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XStep Γ (some Δ) → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀) (Θ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧ ∀ Δ, XPreStar Θ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+  have : Fintype ι := Fintype.ofFinite ι
+  have hm : ∀ x y : XSystem S α ι, XRenEq V x y → prioMeas x = prioMeas y := by
+    rintro x y ⟨ρ, σ, hinv, -, rfl⟩
+    exact (prioMeas_ren hinv x).symm
+  have hbi : ∀ x x' y : XSystem S α ι, XRenEq V x x' → XStep x (some y) →
+      ∃ y', XStep x' (some y') ∧ XRenEq V y y' := by
+    rintro x x' y ⟨ρ, σ, hinv, hV, rfl⟩ hs
+    exact ⟨xRen ρ y, xStep_ren hinv hs, ⟨ρ, σ, hinv, hV, rfl⟩⟩
+  obtain ⟨T, hT, hcov⟩ := exists_finite_cover_of_measure
+    (WellFounded.prod_lex wellFounded_lt (WellFounded.prod_lex wellFounded_lt wellFounded_lt))
+    prioMeas hm (fun _ _ h => prioMeas_lt_of_xPrioStep (.pre h)) (XRenEq.refl V)
+    (fun _ _ _ h h' => h.trans h') hbi hstep Θ
+  exact ⟨T, hT, fun Δ hrun => hcov Δ (xPreStar_iff_reflTransGen.mp hrun)⟩
+
+/-- **And a `Discard` phase likewise.** -/
+theorem exists_finite_cover_xDiscardStar [Nonempty ι] {V : Set (Sigma α)}
+    (hdisc : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XDiscardStep Γ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀) (Θ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧ ∀ Δ, XDiscardStar Θ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+  have : Fintype ι := Fintype.ofFinite ι
+  have hm : ∀ x y : XSystem S α ι, XRenEq V x y → prioMeas x = prioMeas y := by
+    rintro x y ⟨ρ, σ, hinv, -, rfl⟩
+    exact (prioMeas_ren hinv x).symm
+  have hbi : ∀ x x' y : XSystem S α ι, XRenEq V x x' → XDiscardStep x y →
+      ∃ y', XDiscardStep x' y' ∧ XRenEq V y y' := by
+    rintro x x' y ⟨ρ, σ, hinv, hV, rfl⟩ hs
+    exact ⟨xRen ρ y, xDiscardStep_ren hinv hs, ⟨ρ, σ, hinv, hV, rfl⟩⟩
+  obtain ⟨T, hT, hcov⟩ := exists_finite_cover_of_measure
+    (WellFounded.prod_lex wellFounded_lt (WellFounded.prod_lex wellFounded_lt wellFounded_lt))
+    prioMeas hm (fun _ _ h => prioMeas_lt_of_xPrioStep h.toPrioStep) (XRenEq.refl V)
+    (fun _ _ _ h h' => h.trans h') hbi hdisc Θ
+  exact ⟨T, hT, fun Δ hrun => hcov Δ (xDiscardStar_iff_reflTransGen.mp hrun)⟩
+
+end RunStar
+
 section PhaseCover
 
 variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
@@ -1457,6 +1550,63 @@ theorem exists_finite_cover_of_termPhase_of_branching [Nonempty ι]
     (fun _ _ _ h h' => h.trans h') (xTermPhase_bisim hV) hfin Γ
   obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
   exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
+
+/-! ### Down to the rules
+
+The clause's one remaining hypothesis is about a whole **phase**, and a phase is a main rule
+followed by two runs. Both reductions below are now cheap: finite branching composes with no
+well-foundedness at all (`exists_finite_cover_comp`), and a *run* is covered by the same
+measure-counted induction as the phases — read at §4.1.3's measure for the priority rules, which is
+invariant under a renaming with no reservation at all (`prioMeas_ren`).
+
+So what is left is finite branching **for one step of one rule**, up to renaming: the main rules
+through `XTermSide`, and the two priority relations.
+-/
+
+/-- **`prop:terminaison`'s first clause, down to the rules.** The systems a standard derivation
+reaches are finitely many up to renaming as soon as **one step of one rule** has finitely many
+targets up to renaming — the main rules through `XTermSide`, the pre-resolution rules through
+`XStep`, and `Discard` through `XDiscardStep`.
+
+Nothing of the phase's own conditions is read any more. A phase is a main rule and two runs, and
+the cover of a composition is the union of the covers (`exists_finite_cover_comp`); the extra
+premises `XTermPhase` carries only *restrict* the successors, and a cover of a larger relation
+covers a smaller one. -/
+theorem exists_finite_cover_of_termPhase_of_rules [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)]
+    (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {V : Set (Sigma α)}
+    (hV : xResvdSet R Z ⊆ V)
+    (hside : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Θ, (∃ Δ Δ' : XSystem S α ι, XTermSide R i Γ Θ Δ Δ') → ∃ Θ₀ ∈ T, XRenEq V Θ Θ₀)
+    (hstep : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XStep Γ (some Δ) → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀)
+    (hdisc : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XDiscardStep Γ Δ → ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀)
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
+  have hbidis : ∀ x x' y : XSystem S α ι, XRenEq V x x' → XDiscardStar x y →
+      ∃ y', XDiscardStar x' y' ∧ XRenEq V y y' := by
+    rintro x x' y ⟨ρ, σ, hinv, hV', rfl⟩ hrun
+    exact ⟨xRen ρ y, xDiscardStar_ren hinv hrun, ⟨ρ, σ, hinv, hV', rfl⟩⟩
+  have hbirun : ∀ x x' y : XSystem S α ι, XRenEq V x x' →
+      (∃ Δ, XPreStar x Δ ∧ XDiscardStar Δ y) → ∃ y', (∃ Δ, XPreStar x' Δ ∧ XDiscardStar Δ y') ∧
+        XRenEq V y y' := by
+    rintro x x' y ⟨ρ, σ, hinv, hV', rfl⟩ ⟨Δ, hpre, hdis⟩
+    exact ⟨xRen ρ y, ⟨xRen ρ Δ, xPreStar_ren hinv hpre, xDiscardStar_ren hinv hdis⟩,
+      ⟨ρ, σ, hinv, hV', rfl⟩⟩
+  have hrun : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, (∃ Δ, XPreStar Θ Δ ∧ XDiscardStar Δ Λ) → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
+    fun Θ => exists_finite_cover_comp (fun _ _ _ h h' => h.trans h') hbidis
+      (exists_finite_cover_xPreStar hstep) (exists_finite_cover_xDiscardStar hdisc) Θ
+  refine exists_finite_cover_of_termPhase_of_branching (Cst := Cst) i hR hsubt hC hV
+    (fun Θ => ?_) Γ
+  obtain ⟨T, hT, hcov⟩ := exists_finite_cover_comp
+    (r₁ := fun Γ' Θ' : XSystem S α ι => ∃ Δ Δ' : XSystem S α ι, XTermSide R i Γ' Θ' Δ Δ')
+    (fun _ _ _ h h' => h.trans h') hbirun hside hrun Θ
+  refine ⟨T, hT, fun Λ hph => hcov Λ ?_⟩
+  obtain ⟨Θ₁, Δ, hside', -, -, -, -, hpre, -, hdis, -⟩ := hph
+  exact ⟨Θ₁, ⟨Δ, Λ, hside'⟩, Δ, hpre, hdis⟩
 
 end PhaseCover
 

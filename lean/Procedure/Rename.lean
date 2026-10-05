@@ -3962,6 +3962,15 @@ theorem Term.subterms_subst_ren (ρ : Ren S α) {τ : S.Srt} (t : Term S α τ) 
   | app f hf ts ih =>
     simp only [Term.subst_app, Term.subterms_app, Set.image_insert_eq, Set.image_iUnion, ih]
 
+/-- **A renaming does not change a term's size**, putting one variable where one variable was. -/
+theorem Term.size_subst_ren (ρ : Ren S α) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst ρ.toSubst).size = t.size := by
+  induction t with
+  | var x => rfl
+  | app f hf ts ih =>
+    rw [Term.subst_app, Term.size_app, Term.size_app]
+    exact congrArg _ (Finset.sum_congr rfl fun i _ => ih i)
+
 /-- **A proper subterm of a renamed term is a renamed proper subterm**, read both ways: the
 forward half holds of any substitution, and the inverse undoes it. -/
 theorem isProperSubterm_ren_iff {ρ σ : Ren S α} (hinv : RenInv ρ σ) {τ τ' : S.Srt}

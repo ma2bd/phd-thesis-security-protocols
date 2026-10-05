@@ -3902,6 +3902,74 @@ theorem measT_ren {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
 
 end MeasRen
 
+/-! ## The priority rules' measure, invariant
+
+§4.1.3's measure for the priority rules is invariant under a renaming too, and this one needs no
+reservation at all: it counts unresolved variables, the size of what the constraints ask for, and
+the number of environment rules, and a renaming moves none of the three. That is what lets the
+*runs* a phase is made of be counted modulo renaming by the same induction as the phases.
+-/
+
+section PrioMeasRen
+
+variable {ρ σ : Ren S α}
+
+/-- **A renaming does not turn an environment rule into anything else.** -/
+theorem XItem.isKnow_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.isKnow (XItem.ren ρ it) = XItem.isKnow it := by
+  cases it <;> rfl
+
+theorem xKnowSize_ren (ρ : Ren S α) (Γ : XSystem S α ι) :
+    xKnowSize (xRen ρ Γ) = xKnowSize Γ := by
+  rw [xKnowSize, xKnowSize, xRen, List.countP_map]
+  exact List.countP_congr fun it _ => by rw [Function.comp_apply, XItem.isKnow_ren]
+
+variable [Fintype ι]
+
+/-- **A renamed item asks a recipe for a term of the same size.** -/
+theorem XItem.dedSize_ren (ρ : Ren S α) (it : XItem S α ι) :
+    XItem.dedSize (XItem.ren ρ it) = XItem.dedSize it := by
+  cases it with
+  | ded X t =>
+    rw [XItem.ren, XItem.dedSize, XItem.dedSize]
+    exact Finset.sum_congr rfl fun j _ => by
+      rw [isubst_diag_apply, Term.size_subst_ren]
+  | _ => rfl
+
+theorem xDedSize_ren (ρ : Ren S α) (Γ : XSystem S α ι) : xDedSize (xRen ρ Γ) = xDedSize Γ := by
+  rw [xDedSize, xDedSize, xRen, List.map_map]
+  exact congrArg List.sum
+    (List.map_congr_left fun it _ => by rw [Function.comp_apply, XItem.dedSize_ren])
+
+end PrioMeasRen
+
+section PrioMeasRenDec
+
+variable [DecidableEq (Sigma α)] {ρ σ : Ren S α}
+
+/-- **And the variables it leaves unresolved are the renamed ones.** -/
+theorem xUnsolvedFo_xRen (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    xUnsolvedFo (xRen ρ Γ)
+      = (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) '' xUnsolvedFo Γ := by
+  rw [xUnsolvedFo, xUnsolvedFo, xValVars_xRen, xSolved_xRen,
+    Set.image_sdiff (Ren.sigma_injective hinv.injective)]
+
+variable [Fintype ι]
+
+/-- **So §4.1.3's measure is invariant under a renaming**, and so is `Discard`'s line in front of
+it. -/
+theorem preMeas_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    preMeas (xRen ρ Γ) = preMeas Γ := by
+  rw [preMeas, preMeas, xDedSize_ren, xUnsolvedFo_xRen hinv,
+    Set.ncard_image_of_injective _ (Ren.sigma_injective hinv.injective)]
+
+theorem prioMeas_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    prioMeas (xRen ρ Γ) = prioMeas Γ := by
+  rw [prioMeas, prioMeas, xKnowSize_ren, preMeas_ren hinv]
+
+end PrioMeasRenDec
+
+
 /-! ## The order `lem:secrets` inducts on
 
 `lem:secrets` (procedure.tex:6363–6580) is proved by induction on the **recipe**, under the

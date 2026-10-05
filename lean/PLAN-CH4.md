@@ -6127,9 +6127,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      renaming carrying a name that is not a binder to another that is not one
      (`subst_cstOf_ren`).
 
-     So the clause now reads: **finitely many successors up to renaming, and nothing else**
+     So the clause reads: **finitely many successors up to renaming, and nothing else**
      (`exists_finite_cover_of_termPhase_of_branching`), with the cover free to be any finite set of
      representatives.
+
+     And that hypothesis is now reduced to **one step of one rule**
+     (`exists_finite_cover_of_termPhase_of_rules`). A phase is a main rule followed by two runs,
+     and both reductions are cheap. Finite branching up to an equivalence **composes** with no
+     well-foundedness at all — the cover of a composition is the union, over the cover of the first
+     relation, of the covers of the second (`exists_finite_cover_comp`) — and a *run* is covered by
+     the same measure-counted induction as the phases, read at §4.1.3's measure for the priority
+     rules, which is invariant under a renaming with **no reservation at all** (`prioMeas_ren`: it
+     counts unresolved variables, the size of what the constraints ask for, and the number of
+     environment rules, and a renaming moves none of the three). Note what drops out here: the
+     phase's own conditions are not read at all, because the extra premises `XTermPhase` carries
+     only *restrict* its successors, and a cover of a larger relation covers a smaller one. What is
+     left is finite branching for `XTermSide`, for `XStep` and for `XDiscardStep` — nine rules,
+     each a finite choice of a split, a rewrite rule, a decomposition and an mgu, with the fresh
+     names absorbed by the quotient.
 
 122. **The one sentence finding 118's convention hangs on does not follow from the component the
    thesis reads it off — but it does follow from that one together with the first, and the branch
