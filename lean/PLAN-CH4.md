@@ -5788,6 +5788,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    then about the steps that satisfy it — but it narrows the rule, so `lem:term_princ` inherits the
    hypothesis and §4.6 would have to say where it comes from.
 
+   One thing to keep straight about where the gap is: the unification layer already **proves** the
+   images half, and under exactly the thesis' hypothesis. `exists_mgu_imgIn` says that a unifiable
+   problem each of whose equations has its left side an *instance* of its right side, the left sides
+   being terms over `L`, has a most general unifier all of whose images are terms over `L`; read at
+   a `Context` step with `L` the system's variables, that **is** `himg`. So what is missing is not
+   the unification fact but the link to it: deriving "each `tᵢ` is an instance of `lᵢ`" from the
+   `nmatch` equality, and carrying `Mgu` on the step so that the fact applies.
+
 119. **`lem:term_princ` is proved, and its hypothesis says what §4.5 reads of a main step.** The
    lemma's premise is not "a main rule fired" but a relation of its own, `XTermSide`: a step
    *together with the readings §4.5 takes of it*. That is deliberately **weaker** than `XMainStep`
@@ -5856,10 +5864,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that closing it needs a bound the chapter does not provide. §4.6 reads this clause, so the debt
    is §4.6's.
 
-121. **And its first clause needs the rules' unifiers to be *most general*, which `XStep` does not
-   ask.** "Comme le nombre de successeurs d'un système (modulo renommage) par les règles est fini,
-   on obtient par le lemme de König que le nombre de systèmes accessibles par de telles dérivations
-   est fini" (procedure.tex:7382–7386). Two things about that sentence.
+121. **And its first clause needs the branching counted over *most general* unifiers, which `XStep`
+   does not record.** "Comme le nombre de successeurs d'un système (modulo renommage) par les
+   règles est fini, on obtient par le lemme de König que le nombre de systèmes accessibles par de
+   telles dérivations est fini" (procedure.tex:7382–7386). Two things about that sentence.
 
    **The König step is not needed.** A well-founded, finitely branching relation reaches finitely
    many points by the same well-founded induction that gives termination: a point's reachable set is
@@ -5869,14 +5877,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    **The branching hypothesis, though, is false of the rules as encoded.** `XStep.project` asks for
    *a* unifier `μ` satisfying §4.1's conventions — idempotent, support and images inside the
-   variables of the two terms unified — and not for a most general one, because neither soundness
-   nor completeness reads most-generality. Those conventions do not pin `μ` even up to renaming:
-   unify `x` with `g(y)`, and besides the mgu `{x ↦ g(y)}` every `{x ↦ g(c), y ↦ c}` with `c` a
-   ground term qualifies — support `⊆ {x,y}`, images with no variables at all, idempotent — and
-   those successors are pairwise non-isomorphic. So the clause needs most-generality added to the
-   rules (or the branching counted over mgus), and with it a reading of `≡` to quotient by,
-   together with the phase relation's equivariance under a renaming, whose per-rule halves are in
-   `Procedure/Rename.lean`.
+   variables of the two terms unified — and not for a most general one: the rules are stated for
+   soundness, which does not read most-generality. Those conventions do not pin `μ` even up to
+   renaming: unify `x` with `g(y)`, and besides the mgu `{x ↦ g(y)}` every `{x ↦ g(c), y ↦ c}`
+   with `c` a ground term qualifies — support `⊆ {x,y}`, images with no variables at all,
+   idempotent — and those successors are pairwise non-isomorphic.
+
+   What is **not** missing is the notion. §2.2 is formalised (`Preliminaires/Unification.lean`):
+   `Mgu σ eqs` is the universal property — `σ` unifies and every unifier factors through it — from
+   which idempotence falls out by taking the unifier to be `σ` itself (`Mgu.idempotent`), and
+   `exists_mgu` produces an idempotent most general unifier whose support and images lie in the
+   problem's variables. And **completeness reads it**: `compFo_narrows` and
+   `exists_xSatBy_narrowing` take `Mgu μ […]`, and `exists_unifier_of_isubst_eq` — the bridge from
+   "the assignment unifies" to "there is a unifier with the rules' side conditions" — *returns* it.
+   So every step the completeness theorem constructs has a most general unifier; it is only `XStep`
+   that does not record one.
+
+   So the clause does not need most-generality added to the rules. It needs the branching counted
+   over the steps whose unifier is an mgu — which is what the completeness side already hands over —
+   and for that, two things the unification layer does not have yet: **mgu uniqueness up to
+   renaming** (`Mgu.general` read both ways gives only that two mgus are instances of each other),
+   and a reading of `≡` to quotient by, together with the phase relation's equivariance under a
+   renaming, whose per-rule halves are in `Procedure/Rename.lean`.
 
 ## Plan for the rest, and what the encoding should let us cut
 
