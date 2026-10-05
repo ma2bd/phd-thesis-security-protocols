@@ -6098,11 +6098,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      to name the fresh variables. `exists_finite_cover_of_measure` recurses on a **measure the
      equivalence does not see and the relation drops** instead, and then the cover may be any
      finite set of representatives: a canonical choice of fresh names, reachable or not. What it
-     costs is that `𝔪_t` be invariant under a renaming, and **six of the seven components** now
-     are: the narrowable terms (`xNarr_ren`), the equality constraints (`cCount_ren`), the levels
+     costs is that `𝔪_t` be invariant under a renaming, and it **is** (`measT_ren`): all seven
+     components are, under §4.1's two reservations and nothing else, so the measure is a reading of
+     the *class* of a system and not merely of the system (`measT_renEq`). The components: the narrowable terms (`xNarr_ren`), the equality constraints (`cCount_ren`), the levels
      of the secrets (`xLevelSum_ren`), the matches still to try (`xNmatch_ren`), the unresolved
-     variables (`xNres_ren`) and the sum of the arities (`xSar_ren`, which the endgame already
-     needed).
+     variables (`xNres_ren`), the addable equations (`xQadd_ren`) and the sum of the arities
+     (`xSar_ren`, which the endgame already needed).
 
      Two things are worth recording about how they go. The first is a **trick that halves the
      work**: the renaming map on terms is a bijection with the inverse renaming's map as its
@@ -6114,12 +6115,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      — the last two needing their *reverse* readings as well (`isProperSubterm_ren_iff`,
      `xPrec_ren_iff`), because two of `xSecrSet`'s five clauses are negative.
 
-     What is left is the sixth, `qadd`. `xQaddSet_ren` exists but asks the renaming to fix the
+     The sixth was the one that needed a new proof. `xQaddSet_ren` asks the renaming to fix the
      system's **own** value variables, which the endgame had and the counting does not; what the
-     counting needs is the forward inclusion under the two reservations alone, and then the trick
-     above. The reservations are exactly what makes the clause go through: `ρ` fixing `l`'s
-     variables makes the renamed decomposition's holes the *same* holes, so the equation's binders
-     are the same `Z`-names on both sides.
+     counting needs is the forward inclusion under the two reservations alone
+     (`xQaddSet_subset_renFwd`), and then the trick above. The reservations are exactly what makes
+     it go through: `ρ` fixing `l`'s variables fixes what sits at every hole of a proper
+     decomposition of `l` — the holes are strict subterms of it — so the decomposition is
+     *untouched*, the equation's binders are the same `Z`-names on both sides, and only the unifier
+     and the recipes are conjugated. Clause (c) needs one more commutation: closing the binders off
+     with the fixed constants commutes with the renaming, the constants being closed and the
+     renaming carrying a name that is not a binder to another that is not one
+     (`subst_cstOf_ren`).
+
+     So the clause now reads: **finitely many successors up to renaming, and nothing else**
+     (`exists_finite_cover_of_termPhase_of_branching`), with the cover free to be any finite set of
+     representatives.
 
 122. **The one sentence finding 118's convention hangs on does not follow from the component the
    thesis reads it off — but it does follow from that one together with the first, and the branch

@@ -1394,7 +1394,29 @@ theorem xTermPhase_bisim {i : ι} {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V
   exact ⟨xRen ρ Λ, xTermPhase_ren hinv (fun p hp => hVfix p (hV hp)) h,
     ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
 
-variable [Subsingleton ι] [Finite ι] {Cst : (τ : S.Srt) → Term S α τ}
+end PhaseRen
+
+section MeasRenEq
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {R : Rules S α}
+  {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ : S.Srt) → Term S α τ}
+
+/-- **The measure does not see the equivalence.** Both of §4.1's reservations are spent here: the
+sixth component is counted against the rewrite rules and the witnesses, and a renaming fixing those
+two leaves every one of the seven alone (`measT_ren`). -/
+theorem measT_renEq {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {i : ι} {Γ Δ : XSystem S α ι}
+    (h : XRenEq V Γ Δ) : measT R Z Cst Γ i = measT R Z Cst Δ i := by
+  obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := h
+  exact (measT_ren hinv Γ i (fun rule hmem p hp => hVfix p (hV (Or.inr ⟨rule, hmem, hp⟩)))
+    (fun q => hVfix ⟨q.1, Z q⟩ (hV (Or.inl ⟨q, rfl⟩))) hC).symm
+
+end MeasRenEq
+
+section PhaseCover
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
+  {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ : S.Srt) → Term S α τ}
 
 /-- **And with the bisimulation discharged**, the clause rests on the cover alone: a system has
 finitely many successors up to a renaming reserving `V`. That is the one thing still owed, and the
@@ -1410,6 +1432,32 @@ theorem exists_finite_cover_of_termPhase_of_cover [Nonempty ι] [∀ τ : S.Srt,
       ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ :=
   exists_finite_cover_of_termPhase (Cst := Cst) i hR hsubt hC V (xTermPhase_bisim hV) hfin Γ
 
-end PhaseRen
+/-- **`prop:terminaison`'s first clause, with everything but the branching discharged**: the
+systems a standard derivation respecting the stopping condition reaches are finitely many **up to
+renaming**, as soon as a system has finitely many successors up to renaming.
+
+Against `exists_finite_cover_of_termPhase_of_cover` this asks strictly less, and the difference is
+the point: the cover need not sit inside the successors. A canonical choice of the fresh names a
+phase invents is enough, reachable on the nose or not — and that is the form in which "le nombre de
+successeurs d'un système (modulo renommage) par les règles est fini" can be proved at all, because
+the fresh names are exactly what the quotient is there to forget. -/
+theorem exists_finite_cover_of_termPhase_of_branching [Nonempty ι]
+    [∀ τ : S.Srt, Infinite (α τ)] (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {V : Set (Sigma α)}
+    (hV : xResvdSet R Z ⊆ V)
+    (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, XTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, Relation.ReflTransGen (XTermPhase R Z i) Γ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
+  have : Fintype ι := Fintype.ofFinite ι
+  refine exists_finite_cover_of_measure (r := XTermPhase R Z i) (e := XRenEq V)
+    wellFounded_measT (fun Δ => measT R Z Cst Δ i)
+    (fun _ _ h => measT_renEq hV hC h) (fun _ _ h => ?_) (XRenEq.refl V)
+    (fun _ _ _ h h' => h.trans h') (xTermPhase_bisim hV) hfin Γ
+  obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
+  exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
+
+end PhaseCover
 
 end Procedure

@@ -3230,6 +3230,13 @@ theorem xQaddDiscardSet_ren (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
   simp only [XItem.ren, List.map_nil]
   rw [Term.subst_ren_ren hinv.right]
 
+/-- **And clause (a) travels forwards too**, reading nothing but a rule and a derivation. -/
+theorem xQaddDiscardSet_renFwd (hinv : RenInv ρ σ) {Γ : XSystem S α ι} {e : XItem S α ι}
+    (h : e ∈ xQaddDiscardSet Γ) : XItem.ren ρ e ∈ xQaddDiscardSet (xRen ρ Γ) := by
+  obtain ⟨τ, M, N, t, rfl, hrule, hded⟩ := h
+  exact ⟨τ, M.subst ρ.toSubst, N.subst ρ.toSubst, Val.isubst (diag ρ.toSubst) t,
+    by simp [XItem.ren], xRule_ren ρ hrule, xDedSyn_ren hinv hded⟩
+
 /-- **So it cannot grow.** -/
 theorem ncard_xQaddDiscardSet_ren [Subsingleton ι] (i₀ : ι) (hinv : RenInv ρ σ)
     (Γ : XSystem S α ι) :
@@ -3552,6 +3559,253 @@ theorem xQadd_le_of_ren_mono [Subsingleton ι] [∀ τ : S.Srt, Infinite (α τ)
 
 end QaddRenCtx
 
+/-! ### The sixth component, forwards
+
+What the *counting* needs of `qadd` is not what the endgame needed. `xQaddSet_ren` pulls the set
+back along a renaming that fixes the system's **own** value variables, which is what
+`lem:preres_nounif` produces and what the thesis' `Σ₂'` carries; a renaming comparing two
+successors moves them freely. So the clause is proved **forwards** here, under the two reservations
+alone — and then the inclusion read at `ρ⁻¹` gives its own converse, as everywhere in this layer.
+
+The reservations are what makes it go: `ρ` fixing the rule's variables fixes what sits at every
+hole of a proper decomposition of its left-hand side, so the decomposition is *untouched* and the
+equation's binders are the same `Z`-names on both sides. Only the unifier and the recipes are
+conjugated.
+-/
+
+section QaddFwd
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {ρ σ : Ren S α}
+
+/-- **A renaming fixing a rule's variables fixes what sits at a hole of a proper decomposition of
+its left-hand side**, the holes being strict subterms of it. -/
+theorem hole_subst_ren_eq_self {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    (hproper : d.Proper) (hl : ∀ p ∈ l.varFinset, ρ p.1 p.2 = p.2)
+    {q : Sigma (Hole S α)} (hq : q ∈ d.pars) : (q.2).subst ρ.toSubst = q.2 :=
+  Term.subst_ren_eq_self fun p hp => hl p
+    (Term.varFinset_subset_of_mem_subterms
+      (mem_subterms_of_isProperSubterm (d.isProperSubterm_of_mem_pars hproper hq)) hp)
+
+/-- **And so it fixes the context**, whose holes are all of them. -/
+theorem ctx_subst_holeRen_eq_self {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    (hproper : d.Proper) (hl : ∀ p ∈ l.varFinset, ρ p.1 p.2 = p.2) :
+    d.ctx.subst (holeRen ρ).toSubst = d.ctx := by
+  have h : d.ctx.subst (holeRen ρ).toSubst = d.ctx.subst Term.idSubst :=
+    Term.subst_congr_holes (allHoles_iff.mpr fun q hq =>
+      congrArg Term.var (hole_subst_ren_eq_self hproper hl ((d.mem_pars q).mp hq)))
+  rw [h, Term.subst_id]
+
+/-- **The premise of the two `Context` clauses travels forwards along a renaming** fixing the
+rule's variables and the names the binders are drawn from. -/
+theorem XQaddCtxOk.renFwd {Γ : XSystem S α ι} (hinv : RenInv ρ σ) {τ₀ : S.Srt}
+    {l : Term S α τ₀} {d : Decomp l} {μ : Subst S α α}
+    {Z : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    (hl : ∀ p ∈ l.varFinset, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), ρ q.1 (Z q) = Z q)
+    (h : XQaddCtxOk Γ d μ Z rcp) :
+    XQaddCtxOk (xRen ρ Γ) d (rcRen ρ σ μ) Z (rcpRen ρ σ rcp) := by
+  obtain ⟨hprop, hsupp, hvar, hZinj, hls, hys, hzs⟩ := h
+  have hlσ : ∀ p ∈ l.varFinset, σ p.1 p.2 = p.2 := fun p hp =>
+    Ren.fix_of_inv_fix hinv.symm (hl p hp)
+  have hkey : ∀ q ∈ d.pars, rcpRen ρ σ rcp q.1 q.2 = (rcp q.1 q.2).subst ρ.toSubst := by
+    intro q hq
+    rw [rcpRen, hole_subst_ren_eq_self hprop hlσ hq]
+  have hval : ∀ q ∈ d.pars, (q.2).subst (rcRen ρ σ μ) = (q.2.subst μ).subst ρ.toSubst := by
+    intro q hq
+    have h1 := subst_rcRen hinv.left μ (q.2)
+    rwa [hole_subst_ren_eq_self hprop hl hq] at h1
+  have hdiag : ∀ {υ : S.Srt} (M : Term S α υ),
+      Val.isubst (diag ρ.toSubst) (fun _ : ι => M) = fun _ : ι => M.subst ρ.toSubst :=
+    fun M => funext fun j => by rw [isubst_diag_apply]
+  refine ⟨hprop, fun p hp => ?_, fun q hq p hp => ?_, hZinj, fun q hq => ?_, fun q hq => ?_,
+    fun q hq => ?_⟩
+  · rw [rcRen]
+    rcases hp with hp | ⟨⟨υ, m⟩, hq, hqe⟩
+    · have hnot : (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ l.varFinset := by
+        intro hc
+        refine hp ?_
+        have h1 : σ p.1 p.2 = p.2 := by
+          have h2 : ρ p.1 (σ p.1 p.2) = σ p.1 p.2 := hl ⟨p.1, σ p.1 p.2⟩ hc
+          rw [hinv.right] at h2
+          exact h2.symm
+        rwa [h1] at hc
+      rw [hsupp ⟨p.1, σ p.1 p.2⟩ (Or.inl hnot), Term.subst_var, Ren.toSubst_apply, hinv.right]
+    · rw [Sigma.mk.injEq] at hqe
+      obtain ⟨rfl, hh⟩ := hqe
+      obtain rfl : m = Term.var p.2 := eq_of_heq hh
+      have hq2 : (Term.var p.2 : Term S α p.1).subst σ.toSubst = Term.var p.2 :=
+        hole_subst_ren_eq_self hprop hlσ (List.mem_append_right _ hq)
+      have hq2' : (Term.var p.2 : Term S α p.1).subst ρ.toSubst = Term.var p.2 :=
+        hole_subst_ren_eq_self hprop hl (List.mem_append_right _ hq)
+      rw [Term.subst_var, Ren.toSubst_apply] at hq2 hq2'
+      have hfixσ : σ p.1 p.2 = p.2 := by injection hq2
+      have hfixρ : ρ p.1 p.2 = p.2 := by injection hq2'
+      rw [hfixσ, hsupp p (Or.inr ⟨⟨p.1, Term.var p.2⟩, hq, rfl⟩), Term.subst_var,
+        Ren.toSubst_apply, hfixρ]
+  · rw [hval q (by
+      rcases List.mem_append.mp hq with h' | h'
+      · exact List.mem_append_left _ (List.mem_append_left _ h')
+      · exact List.mem_append_left _ (List.mem_append_right _ h')),
+      ← Finset.mem_coe, Term.varFinset_ren] at hp
+    obtain ⟨w, hw, rfl⟩ := hp
+    exact mem_xValVarsFinset_iff.mpr (by
+      rw [xValVars_xRen]
+      exact ⟨w, mem_xValVarsFinset_iff.mp (hvar q hq w (Finset.mem_coe.mp hw)), rfl⟩)
+  · rw [hkey q (List.mem_append_left _ (List.mem_append_left _ hq)),
+      hval q (List.mem_append_left _ (List.mem_append_left _ hq)), ← hdiag]
+    exact xRule_ren ρ (hls q hq)
+  · rw [hkey q (List.mem_append_left _ (List.mem_append_right _ hq)),
+      hval q (List.mem_append_left _ (List.mem_append_right _ hq)), ← hdiag]
+    exact xDedSyn_ren hinv (hys q hq)
+  · rw [hkey q (List.mem_append_right _ hq), hzs q hq, Term.subst_var, Ren.toSubst_apply, hZ q]
+
+/-- **Clause (b) travels forwards.** The decomposition, the rule and the binders are untouched;
+the unifier and the recipes are conjugated; and the facts the equation is derived from map to
+themselves at the binders — a `Z`-name and the term at a hole being fixed. -/
+theorem XQaddContext₂_renFwd {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {Γ : XSystem S α ι} (hinv : RenInv ρ σ)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), ρ q.1 (Z q) = Z q) {e : XItem S α ι}
+    (h : XQaddContext₂ R Z Γ e) : XQaddContext₂ R Z (xRen ρ Γ) (XItem.ren ρ e) := by
+  obtain ⟨τ₀, l, r, hRmem, d, μ, rcp, N, hok, hded, rfl⟩ := h
+  have hl : ∀ p ∈ l.varFinset, ρ p.1 p.2 = p.2 := fun p hp =>
+    hrul _ hRmem p (Finset.mem_union_left _ hp)
+  have hr : ∀ p ∈ r.varFinset, ρ p.1 p.2 = p.2 := fun p hp =>
+    hrul _ hRmem p (Finset.mem_union_right _ hp)
+  have hprop := hok.1
+  refine ⟨τ₀, l, r, hRmem, d, rcRen ρ σ μ, rcpRen ρ σ rcp, N.subst ρ.toSubst,
+    hok.renFwd hinv hl hZ, ?_, ?_⟩
+  · have hv : Val.isubst (diag ρ.toSubst) (fun _ : ι => r.subst μ)
+        = (fun _ : ι => r.subst (rcRen ρ σ μ)) := by
+      funext j
+      have h1 := subst_rcRen hinv.left μ r
+      rw [Term.subst_ren_eq_self hr] at h1
+      rw [isubst_diag_apply, h1]
+    rw [← hv]
+    refine XDed.substBoth (θ := ρ.toSubst) (fun υ M t hm => .fact ?_) hded
+    rcases hm with hm | ⟨⟨υ', m⟩, hq, hqe⟩
+    · refine Or.inl ?_
+      have hc := mem_xFactsC_ren hinv.left (rc := Term.idSubst)
+        (lv := dsubstVars S α ι) hm
+      rwa [rcRen_idSubst hinv, lvRen_dsubstVars hinv] at hc
+    · refine Or.inr ⟨⟨υ', m⟩, hq, ?_⟩
+      rw [Sigma.mk.injEq] at hqe
+      obtain ⟨rfl, hh⟩ := hqe
+      have hMt := eq_of_heq hh
+      rw [Prod.mk.injEq] at hMt
+      obtain ⟨rfl, rfl⟩ := hMt
+      have hA : (Term.var (Z (⟨υ, m⟩ : Sigma (Hole S α))) : Term S α υ).subst ρ.toSubst
+          = Term.var (Z ⟨υ, m⟩) := by
+        rw [Term.subst_var, Ren.toSubst_apply, hZ ⟨υ, m⟩]
+      have hB : Val.isubst (diag ρ.toSubst) (fun _ : ι => m) = (fun _ : ι => m) := by
+        funext j
+        rw [isubst_diag_apply,
+          hole_subst_ren_eq_self hprop hl (List.mem_append_right _ hq)]
+      rw [hA, hB]
+  · have hb : (d.binders Z).map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+        = d.binders Z := binders_map_ren hinv d fun q => Ren.fix_of_inv_fix hinv.symm (hZ q)
+    have hctx : d.ctx.subst (rcpRen ρ σ rcp) = (d.ctx.subst rcp).subst ρ.toSubst := by
+      have h1 := subst_rcpRen hinv rcp d.ctx
+      rwa [ctx_subst_holeRen_eq_self hprop hl] at h1
+    rw [XItem.ren, hb, hctx]
+
+/-- **Closing the binders off commutes with a renaming that fixes their names**: the constants are
+closed, so the renaming does not touch them, and it carries a name that is not a binder to another
+that is not one. -/
+theorem subst_cstOf_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Z : (q : Sigma (Hole S α)) → α q.1} {C : (τ : S.Srt) → Term S α τ}
+    (hZ : ∀ q : Sigma (Hole S α), ρ q.1 (Z q) = Z q) (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅)
+    {υ : S.Srt} (M : Term S α υ) :
+    (M.subst (cstOf d Z C)).subst ρ.toSubst = (M.subst ρ.toSubst).subst (cstOf d Z C) := by
+  classical
+  rw [Term.subst_subst, Term.subst_subst]
+  refine congrArg (fun θ : Subst S α α => M.subst θ) (funext fun υ' => funext fun y => ?_)
+  change (cstOf d Z C υ' y).subst ρ.toSubst = cstOf d Z C υ' (ρ υ' y)
+  rw [cstOf, cstOf]
+  split_ifs with h1 h2 h2
+  · exact Term.subst_eq_self_of_eq_var_empty (hC υ') _
+  · obtain ⟨q, hq, hqe⟩ := h1
+    rw [Sigma.mk.injEq] at hqe
+    obtain ⟨rfl, hh⟩ := hqe
+    obtain rfl : Z q = y := eq_of_heq hh
+    exact absurd ⟨q, hq, by rw [hZ q]⟩ h2
+  · obtain ⟨q, hq, hqe⟩ := h2
+    rw [Sigma.mk.injEq] at hqe
+    obtain ⟨rfl, hh⟩ := hqe
+    have hZy : Z q = ρ q.1 y := eq_of_heq hh
+    have hfix : σ q.1 (Z q) = Z q := Ren.fix_of_inv_fix hinv.symm (hZ q)
+    rw [hZy, hinv.left] at hfix
+    exact absurd ⟨q, hq, by rw [hZy.trans hfix.symm]⟩ h1
+  · rw [Term.subst_var, Ren.toSubst_apply]
+
+/-- **And clause (c) travels forwards too**, with the closing substitution commuted past the
+renaming and the clause about `r` untouched — it mentions neither the system nor the renaming. -/
+theorem XQaddContext₁_renFwd {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ : XSystem S α ι} (hinv : RenInv ρ σ)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), ρ q.1 (Z q) = Z q) (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅)
+    {e : XItem S α ι} (h : XQaddContext₁ R Z C Γ e) :
+    XQaddContext₁ R Z C (xRen ρ Γ) (XItem.ren ρ e) := by
+  obtain ⟨τ₀, l, r, hRmem, d, μ, rcp, hok, hrcl, rfl⟩ := h
+  have hl : ∀ p ∈ l.varFinset, ρ p.1 p.2 = p.2 := fun p hp =>
+    hrul _ hRmem p (Finset.mem_union_left _ hp)
+  have hprop := hok.1
+  refine ⟨τ₀, l, r, hRmem, d, rcRen ρ σ μ, rcpRen ρ σ rcp, hok.renFwd hinv hl hZ, hrcl, ?_⟩
+  have hb : (d.binders Z).map (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α))
+      = d.binders Z := binders_map_ren hinv d fun q => Ren.fix_of_inv_fix hinv.symm (hZ q)
+  have hctx : d.ctx.subst (rcpRen ρ σ rcp) = (d.ctx.subst rcp).subst ρ.toSubst := by
+    have h1 := subst_rcpRen hinv rcp d.ctx
+    rwa [ctx_subst_holeRen_eq_self hprop hl] at h1
+  rw [XItem.ren, hb, hctx, subst_cstOf_ren hinv d hZ hC]
+
+/-- **So `Qadd` travels forwards whole.** -/
+theorem xQaddSet_subset_renFwd {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ : XSystem S α ι} (hinv : RenInv ρ σ)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), ρ q.1 (Z q) = Z q) (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅) :
+    XItem.ren ρ '' xQaddSet R Z C Γ ⊆ xQaddSet R Z C (xRen ρ Γ) := by
+  rintro e' ⟨e, ⟨hne, h⟩, rfl⟩
+  refine ⟨fun hc => hne ?_, ?_⟩
+  · obtain ⟨jt, hjt, hje⟩ := List.mem_map.mp hc
+    have hjeq : jt = e := by
+      have h1 := congrArg (XItem.ren σ) hje
+      rwa [XItem.ren_ren hinv.left, XItem.ren_ren hinv.left] at h1
+    exact hjeq ▸ hjt
+  · rcases h with h | h | h
+    · exact Or.inl (xQaddDiscardSet_renFwd hinv h)
+    · exact Or.inr (Or.inl (XQaddContext₂_renFwd hinv hrul hZ h))
+    · exact Or.inr (Or.inr (XQaddContext₁_renFwd hinv hrul hZ hC h))
+
+/-- **And so `Qadd` is exactly the renamed `Qadd`**, the inclusion read at `ρ⁻¹` giving the other
+half — both reservations being stable under passing to the inverse. -/
+theorem xQaddSet_xRen {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ : XSystem S α ι} (hinv : RenInv ρ σ)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), ρ q.1 (Z q) = Z q) (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅) :
+    xQaddSet R Z C (xRen ρ Γ) = XItem.ren ρ '' xQaddSet R Z C Γ := by
+  refine Set.Subset.antisymm (fun e he => ?_) (xQaddSet_subset_renFwd hinv hrul hZ hC)
+  have hrulσ : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, σ p.1 p.2 = p.2 :=
+    fun rule hmem p hp => Ren.fix_of_inv_fix hinv.symm (hrul rule hmem p hp)
+  have hZσ : ∀ q : Sigma (Hole S α), σ q.1 (Z q) = Z q :=
+    fun q => Ren.fix_of_inv_fix hinv.symm (hZ q)
+  have h := xQaddSet_subset_renFwd (Γ := xRen ρ Γ) hinv.symm hrulσ hZσ hC ⟨e, he, rfl⟩
+  rw [xRen_xRen hinv.left] at h
+  exact ⟨XItem.ren σ e, h, XItem.ren_ren hinv.right e⟩
+
+/-- **So the sixth component is unchanged by a renaming** too. -/
+theorem xQadd_ren {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {C : (τ : S.Srt) → Term S α τ} {Γ : XSystem S α ι} (hinv : RenInv ρ σ)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), ρ q.1 (Z q) = Z q) (hC : ∀ τ : S.Srt, (C τ).varFinset = ∅) :
+    xQadd R Z C (xRen ρ Γ) = xQadd R Z C Γ := by
+  have hinj : Function.Injective (XItem.ren ρ : XItem S α ι → XItem S α ι) := by
+    intro a b h
+    have h1 := congrArg (XItem.ren σ) h
+    rwa [XItem.ren_ren hinv.left, XItem.ren_ren hinv.left] at h1
+  rw [xQadd, xQadd, xQaddSet_xRen hinv hrul hZ hC, Set.ncard_image_of_injective _ hinj]
+
+end QaddFwd
+
 /-! ## The seventh component under a renaming
 
 `sar(Σ) = ∑_{Y ∈ var*(Σ)} ar(Y)` is **invariant** under a renaming: the variables it sums over are
@@ -3622,6 +3876,31 @@ theorem xSar_ren (hρ : ρ.Injective) (Γ : XSystem S α ι) : xSar (xRen ρ Γ)
   exact Finset.sum_congr rfl fun p _ => dedLevel_xRen hρ Γ p
 
 end SarRen
+
+/-! ## The measure, invariant
+
+With all seven components in hand, §4.5's measure is a reading of the **class** of a system modulo
+a renaming that fixes §4.1's reservations — which is what lets the classes be counted by it.
+-/
+
+section MeasRen
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {ρ σ : Ren S α}
+
+/-- **§4.5's measure is invariant under a renaming** fixing the rewrite rules' variables and the
+names the sixth component's binders are drawn from — §4.1's two reservations, and nothing else.
+This is what counting the classes by the measure asks of it
+(`exists_finite_cover_of_measure`). -/
+theorem measT_ren {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+    {Cst : (τ : S.Srt) → Term S α τ} (hinv : RenInv ρ σ) (Γ : XSystem S α ι) (i : ι)
+    (hrul : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    (hZ : ∀ q : Sigma (Hole S α), ρ q.1 (Z q) = Z q)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) :
+    measT R Z Cst (xRen ρ Γ) i = measT R Z Cst Γ i := by
+  rw [measT, measT, xNarr_ren hinv, cCount_ren, xLevelSum_ren hinv, xNmatch_ren hinv,
+    xNres_ren hinv, xQadd_ren hinv hrul hZ hC, xSar_ren hinv.injective]
+
+end MeasRen
 
 /-! ## The order `lem:secrets` inducts on
 
