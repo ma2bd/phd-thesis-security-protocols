@@ -3988,6 +3988,40 @@ theorem mem_know_of_mem_block {Γ₁ Γ₂ B : XSystem S α ι}
   · obtain ⟨p, -, heq⟩ := List.mem_map.mp h1
     exact absurd heq (by simp)
 
+/-- **And a rule of a `Context-1` step's target is an old rule, substituted, or the one the step
+adds** — the block's only `know`. This is the exclusion `lem:term_princ`'s fourth component needs
+at that rule, and it needs nothing of the unifier: the old part of the target is the old system's
+items substituted, whatever the unifier does to them. -/
+theorem mem_know_of_mem_block₁ [Kinds S] [DecidableEq (Sigma α)] {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l)
+    {Γ₁ Γ₂ : XSystem S α ι} {r : Term S α τ₀} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XRule (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) M t) :
+    (∃ t₀ : Val S α ι τ, XRule (Γ₁ ++ Γ₂) M t₀ ∧ t = Val.isubst (diag μ) t₀) ∨
+      XItem.know M t
+        = XItem.substFo μ (XItem.know (d.ctx.subst rcp') (fun _ : ι => r)) := by
+  rcases List.mem_append.mp h with h1 | h1
+  · obtain ⟨t₀, ht₀, rfl⟩ := mem_know_of_mem_xSubstFo h1
+    rcases List.mem_append.mp ht₀ with h2 | h2
+    · rcases List.mem_append.mp h2 with h3 | h3
+      · exact Or.inl ⟨t₀, List.mem_append_left _ h3, rfl⟩
+      · simp only [Decomp.block₁] at h3
+        rcases List.mem_append.mp h3 with h4 | h4
+        · rcases List.mem_append.mp h4 with h5 | h5
+          · rw [Decomp.constraints] at h5
+            obtain ⟨q, -, heq⟩ := List.mem_map.mp h5
+            exact absurd heq (by simp)
+          · rw [Decomp.norms] at h5
+            obtain ⟨q, -, heq⟩ := List.mem_map.mp h5
+            exact absurd heq (by simp)
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at h4
+          rcases h4 with heq | heq
+          · exact Or.inr (by simpa [XItem.substFo] using congrArg (XItem.substFo μ) heq)
+          · exact absurd heq (by simp)
+    · exact Or.inl ⟨t₀, List.mem_append_right _ h2, rfl⟩
+  · obtain ⟨p, -, heq⟩ := List.mem_map.mp h1
+    exact absurd heq (by simp)
+
 /-- **And the normality conditions grow.** -/
 theorem valImg_xNormVals_block {Γ₁ Γ₂ B : XSystem S α ι} :
     valImg μ (xNormVals (Γ₁ ++ Γ₂))

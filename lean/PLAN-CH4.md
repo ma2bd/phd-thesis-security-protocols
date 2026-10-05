@@ -5694,19 +5694,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `nmatch` *and* `nres` have been assumed equal does it say "comme précédemment la pré-résolution
    s'effectue sans unification" and bring in `lem:preres_nounif` (procedure.tex:7272–7275).
 
-   `xNmatch_le_context₁` takes a shortcut: it pulls the rules back along the **unification-free**
+   `xNmatch_le_context₁` took a shortcut: it pulled the rules back along the **unification-free**
    run (`exists_know_of_noUnifStar`), which is a cleaner statement but needs the fifth component's
-   equality — and the cascade reads `nmatch` *before* the fifth. So the case cannot derive its run
-   inside the branch the way `Relate` and `Context-2` now do, and it keeps the run-level interface:
-   `hrun`, `hok`, `hagree` stay hypotheses there.
+   equality — and the cascade reads `nmatch` *before* the fifth. So the case could not derive its
+   run inside the branch the way `Relate` and `Context-2` do.
 
-   **The fix is one brick**: `lem:subst_phiN`'s second half along a *general* pre-resolution phase —
-   every rule of `Φ'^{𝒩'}` at the phase's end is a rule of `Φ^𝒩` with its value substituted by the
-   phase's own unifiers, conditional on the first component only. The per-step halves exist
-   (`exists_xRule_of_substFo_of_xNarr_eq` for a substituting step, and `Coalesce`/`Imitate` change no
-   value at all), so what is missing is the induction that composes them and carries the composite
-   unifier as data. With it, `xNmatch_le_context₁` loses its run and `Context-1` joins the other two
-   at derivation level.
+   **The fix was one brick, and it is now built**: `lem:subst_phiN`'s second half along a *general*
+   priority phase (`exists_xRule_of_prioStar`) — every rule of `Φ'^{𝒩'}` at the phase's end is a
+   rule of `Φ^𝒩`, its recipe read through the phase's composite record and its value through its
+   composite unifier, conditional on the **first** component only. The per-step halves were there
+   (`xNormBased_of_substFo_of_xNarr_eq` with `xNarrSet_subset_project` for `Project`, and
+   `Coalesce`/`Imitate` apply no unifier at all, so for them `𝒩` and the values are unmoved); what
+   was missing was the induction that composes them and carries both substitutions as data.
+
+   Two things fell out with it. The exclusion of the rule the step adds needs **nothing of the
+   unifier** either: the old part of the step's target is the old system's items substituted,
+   whatever the unifier does to them (`mem_know_of_mem_block₁`), and the block's one `know` is the
+   step's own rule, which `hadded` excuses — so `context₁_readings`' fourth reading, which went
+   through "the step is a pure insertion" and hence through the fifth component, is replaced by
+   `know_of_context₁`, which does not. And `hadded` itself is now read at *any* record and unifier
+   the phase might apply, which is the form the assembly can discharge: the thesis' own argument is
+   that the added rule is eliminable from `Σ₂` and stays so, hence absent from a priority-saturated
+   `Σ'` (procedure.tex:7220–7232).
+
+   So `xNmatch_le_context₁` has lost its run, and `Context-1`'s fourth component is read off the
+   first alone, as the thesis reads it.
 
 ## Plan for the rest, and what the encoding should let us cut
 
