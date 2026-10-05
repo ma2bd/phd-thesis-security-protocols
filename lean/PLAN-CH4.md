@@ -927,6 +927,14 @@ can be stated in the thesis' own terms:
   rather than assumed. That discharge is the remaining work, and it is what connects §4.5 to §4.3's
   invariants — the five case lemmas are the specification of exactly what has to be discharged.
 
+  **One of those discharges is done**: every endgame case asks for `XNoUnifStar`, and a phase of
+  pre-resolution rules **is** one as soon as the fifth component has not moved
+  (`exists_noUnifStar_of_preStar`, through `exists_noUnifStep_of_xStep`) — which is the branch of
+  the cascade those cases live in, so the hypothesis is free where they are applied. `Project`'s
+  mgu being the identity there is `lem:nres_idempot`'s second half (`substFo_eq_id_of_project`), and
+  its own two hypotheses — that the unifier's support and images stay inside the system's values —
+  are the rule's premises, not extra assumptions.
+
   The one place its case differed, now settled: the subsumption is built at the
   **one-step target of the `Discard` that removes the rule the step added** (finding 112), and the
   splice there is not pure bookkeeping. The run's list equality gives

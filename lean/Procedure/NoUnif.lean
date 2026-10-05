@@ -96,6 +96,110 @@ theorem XNoUnifStar.toPreStar {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
 
 end NoUnifDefs
 
+/-! ## Where such a run comes from
+
+A phase of pre-resolution rules is one of these as soon as the **fifth** component has not moved:
+`Coalesce` and `Imitate` carry no unifier at all, and `Project`'s is then the identity
+(`substFo_eq_id_of_project`, which is `lem:nres_idempot`'s second half). That is the branch
+`lem:term_princ`'s endgame runs in, and this is what puts it there.
+-/
+
+section NoUnifOf
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
+
+/-- **The fifth component does not rise along a phase of pre-resolution rules.** -/
+theorem xNres_le_of_preStar (i : ι) {Γ Δ : XSystem S α ι} (hrun : XPreStar Γ Δ)
+    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι, XPreStar Γ Θ₁ → XStep Θ₁ (some Θ₂) →
+      ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν) :
+    xNres Δ ≤ xNres Γ := by
+  have : Finite ι := Finite.of_subsingleton
+  induction hrun with
+  | refl => exact le_rfl
+  | @tail Δ Θ hrun hstep ih =>
+    exact le_trans (xTermPre_of_xStep (R := (∅ : Rules S α)) (i := i)
+      (hcl Δ Θ hrun hstep) hstep).nres ih
+
+/-- **A pre-resolution step whose phase leaves the fifth component alone applies no unifier.** -/
+theorem exists_noUnifStep_of_xStep {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ))
+    (heq : xNres Δ = xNres Γ) : ∃ ρ : Subst S α α, XNoUnifStep Γ ρ Δ := by
+  have : Finite ι := Finite.of_subsingleton
+  cases hstep with
+  | coalesce hne => exact ⟨_, .coalesce hne⟩
+  | imitate hf hpub Xs ts hXs hXsnd => exact ⟨_, .imitate hf hpub Xs ts hXs hXsnd⟩
+  | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
+      hxsfresh hμimg hμvars =>
+    -- the values the unifier may move are the system's own
+    have hvt : ∀ p ∈ Val.vars t ∪
+        Val.vars (fun j => Term.app f hf fun k => ts k j : Val S α ι τ),
+        p ∈ xNresSet (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) := by
+      rintro p (hp | hp)
+      · exact vars_subset_xNresSet_of_mem_flatMap
+          (List.mem_flatMap.mpr ⟨XItem.know M t, hrule, List.mem_singleton_self _⟩) hp
+      · refine vars_subset_xNresSet_of_mem_flatMap (List.mem_flatMap.mpr
+          ⟨XItem.ded X (fun j => Term.app f hf fun k => ts k j), ?_,
+            List.mem_singleton_self _⟩) hp
+        exact List.mem_append_right _ (List.mem_cons_self ..)
+    have hsupp' : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 →
+        p ∈ xNresSet (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) := by
+      intro p hp
+      by_cases hc : p ∈ xs
+      · exact hvt p (hxs p hc)
+      · exact absurd (hsupp p hc) hp
+    have himg' : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∈ xNresSet (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) ∧
+          μ q.1 q.2 = Term.var q.2 := by
+      intro p hp q hq
+      by_cases hc : p ∈ xs
+      · exact ⟨hvt q (hμvars p hc q hq), hsupp q (hμimg p hc q hq).1⟩
+      · exact absurd (hsupp p hc) hp
+    -- so it is the identity, and the step is one that applies none
+    have hid : μ = Term.idSubst := by
+      funext υ x
+      exact substFo_eq_id_of_project hsupp' himg' heq υ x
+    subst hid
+    have hteq : t = fun j => Term.app f hf fun k => ts k j := by
+      have h1 : Val.isubst (diag (Term.idSubst : Subst S α α)) t = t := isubst_diag_id t
+      have h2 : Val.isubst (diag (Term.idSubst : Subst S α α))
+          (fun j => Term.app f hf fun k => ts k j) = fun j => Term.app f hf fun k => ts k j :=
+        isubst_diag_id _
+      rw [h1, h2] at hunif
+      exact hunif
+    subst hteq
+    refine ⟨oneSubst X M, ?_⟩
+    have hre : xSubstFo (Term.idSubst : Subst S α α)
+        (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+        ++ xRecordsFo xs Term.idSubst
+        = xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)
+          ++ xRecordsFo xs Term.idSubst := by
+      rw [xSubstFo, List.map_id'' XItem.substFo_id]
+    rw [hre]
+    refine .project hf ts hrule hleg (fun p hp => (hxs p hp).elim id id) ?_
+    rw [← hre]
+    exact .project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars
+
+/-- **And so a whole phase of them is a run that applies no unifier**, which is where
+`lem:preres_nounif` and the endgame get their hypothesis. -/
+theorem exists_noUnifStar_of_preStar (i : ι) {Γ Δ : XSystem S α ι} (hrun : XPreStar Γ Δ)
+    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι, XPreStar Γ Θ₁ → XStep Θ₁ (some Θ₂) →
+      ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν)
+    (heq : xNres Δ = xNres Γ) : ∃ ρ : Subst S α α, XNoUnifStar Γ ρ Δ := by
+  have : Finite ι := Finite.of_subsingleton
+  induction hrun with
+  | refl => exact ⟨Term.idSubst, .refl Γ⟩
+  | @tail Δ Θ hrun hstep ih =>
+    have hle₁ : xNres Δ ≤ xNres Γ :=
+      xNres_le_of_preStar i hrun fun Θ₁ Θ₂ h₁ h₂ => hcl Θ₁ Θ₂ h₁ h₂
+    have hle₂ : xNres Θ ≤ xNres Δ :=
+      (xTermPre_of_xStep (R := (∅ : Rules S α)) (i := i) (hcl Δ Θ hrun hstep) hstep).nres
+    obtain ⟨ρ, hρ⟩ := ih (by omega)
+    obtain ⟨ρ', hρ'⟩ := exists_noUnifStep_of_xStep hstep (by omega)
+    exact ⟨compSo ρ ρ', hρ.tail hρ'⟩
+
+end NoUnifOf
+
 /-! ## What such a run does to the constraints and the values
 
 Three of `lem:preres_nounif`'s conclusions are statements of this kind, and they are the ones that
