@@ -299,15 +299,18 @@ seven-component measure is built with all its per-rule lemmas, **`lem:term_princ
 relation is **well founded** (`wellFounded_xTermPhase`). What §4.5 still owes is `prop:terminaison`
 itself, in two halves:
 
-* **finitely many reachable systems modulo `≡`** — the thesis gets this from the well-foundedness
-  above plus "le nombre de successeurs d'un système (modulo renommage) par les règles est fini" and
-  König's lemma. The finite-branching half is the work: the ten rules' instances modulo renaming,
-  for which `Procedure/DecompFinite.lean` already counts the decompositions of a rewrite rule. The
-  König step itself is not needed — a finitely branching tree whose branches are bounded is finite
-  by the same induction — which is expected finding 2 in the list above.
-* **the polynomial size bound** — which reads `lem:term_princ`'s *second* conclusion, that the size
-  does not rise when the five first components coincide, and then counts the size-raising steps by
-  the drops of those components. Finding 118 is about the branch readings that conclusion needs.
+* **finitely many reachable systems modulo `≡`** — reduced to **finite branching**
+  (`finite_reach_of_termPhase`), the thesis' König step eliminated: a well-founded, finitely
+  branching relation reaches finitely many points by the same induction
+  (`finite_reflTransGen_of_wf`), which is expected finding 2 confirmed. What is left is the
+  branching, and finding 121 says what it needs: most-general unifiers in the rules — which `XStep`
+  deliberately does not ask — plus a reading of `≡` to quotient by and the phase relation's
+  equivariance under a renaming.
+* **the polynomial size bound** — `lem:term_princ`'s second and third conclusions are **proved**
+  (`ncard_xSt_le_of_phase_of_eq`, `ncard_xSt_le_of_phase`), and with them the run-level bound
+  `|Λ|¹_st ≤ |Γ|¹_st + n·|ℛ|_st` with the phases counted (`ncard_xSt_le_of_termRun`), of which at
+  most `narr(Γ) + c(Γ)` move a monotone component (`le_of_termRun`). Bounding the rest is where
+  finding 120 shows the thesis' argument does not close.
 
 The rest of this section is the older, more detailed record, read stage by stage.
 
@@ -581,12 +584,18 @@ can be stated in the thesis' own terms:
 
   Then the other two conclusions of each `lem:comp_*` — the step's existence, which needs §2.2's
   unification, and `θ,λ' ⊨ Σ'`, which is the converse direction of §4.2's soundness.
-* **Stage 6** (§4.5's termination): **`lem:term_princ` is proved** — all five cases and the lemma
-  itself (`measT_lt_of_phase`, finding 119), with the priority rules' own termination (stage 6's
-  other half) already in `Procedure/PreTerm.lean`. What is left of §4.5 is `prop:terminaison`: that
-  a standard derivation respecting the stopping condition is finite, which is where the thesis'
-  König step sits, and the two size bounds the lemma also states, which belong with §4.6. Below:
-  what went into the measure, component by component, and the readings each needed.
+* **Stage 6** (§4.5's termination): **done, bar two ingredients the chapter does not supply.**
+  `lem:term_princ` is proved in **all three** of its conclusions — the measure drop
+  (`measT_lt_of_phase`, finding 119), the size clause `|Σ'|¹_st ≤ |Σ|¹_st + |ℛ|_st`, and the
+  sharper one once the five first components coincide (`ncard_xSt_le_of_phase_of_eq`) — and the
+  priority rules' own termination was already in `Procedure/PreTerm.lean`. From it:
+  `wellFounded_xTermPhase`, so no standard derivation respecting the stopping condition goes on for
+  ever; `finite_reach_of_termPhase`, which reduces `prop:terminaison`'s first clause to finite
+  branching with **no König** (expected finding 2 confirmed); and the run-level size bound with the
+  size-raising phases counted and split (`ncard_xSt_le_of_termRun`, `le_of_termRun`). The two
+  ingredients left are finding 121's (most-general unifiers, for branching) and finding 120's (a
+  bound on the phases where only the fifth component moves, for the polynomial size). Below: what
+  went into the measure, component by component, and the readings each needed.
 
   §4.5 bounds the main rules other than `Discard`
   with a **seven-component** syntactic measure `𝔪_t = (narr, c, ℓ, nmatch, nres, qadd, sar)`
@@ -5755,16 +5764,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    > `himg : ∀ p, μ p ≠ p → ∀ q ∈ var(μ p), q ∈ Nres(Σ) ∧ μ q = q`
 
    — the unifier's images use only variables the system's own values already had. That is **not** a
-   consequence of the rules' premises, and it is stronger than §4.1's convention on the `mgu`s, which
-   asks only that the images' variables lie in the terms unified: unify a rule's value `x` with a
-   decomposition's `l₁ = f(y)`, `y` the rewrite rule's own (fresh) variable, and the mgu `x ↦ f(y)`
-   has `y ∉ Nres(Σ)`. The step is legitimate, and `Nres(Σ₁) ⊆ Nres(Σ)` fails for it — though the
-   *count* does not rise, `y` having replaced `x`.
+   consequence of the rules' premises, and it is stronger than §4.1's convention on the `mgu`s,
+   which asks only that the images' variables lie in the terms unified: unify a rule's value `x`
+   with a decomposition's `l₁ = f(y)`, `y` the rewrite rule's own (fresh) variable, and the mgu
+   `x ↦ f(y)` has `y ∉ Nres(Σ)`. The step is legitimate, and `Nres(Σ₁) ⊆ Nres(Σ)` fails for it —
+   though the *count* does not rise, `y` having replaced `x`.
 
    The thesis states the convention it needs at exactly the point where it holds
    (procedure.tex:7254–7266): **after** the fourth component has been assumed equal. "Supposons
-   l'égalité. Dans ce cas, étant donné la définition de `μ`, cela signifie que pour tout `i`, `tᵢ` est
-   une instance de `lᵢ`. Nous avons supposé par convention que dans ce cas-là,
+   l'égalité. Dans ce cas, étant donné la définition de `μ`, cela signifie que pour tout `i`, `tᵢ`
+   est une instance de `lᵢ`. Nous avons supposé par convention que dans ce cas-là,
    `supp(μ) ⊆ var(l₁,…,lₙ)`" — and only then "`var(rμ, yᵢμ) ⊆ var(t₁,…,tₙ)` et par conséquent
    `Nres(Σ₁) ⊆ Nres(Σ)`". So the thesis' `nres` bound at a `Context` rule is **conditional on
    `nmatch`**, which the cascade reads one component earlier, so the conditioning costs it nothing.
@@ -5806,8 +5815,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the rewrite rules' own terms: at the two `Context` rules the block's terms are the holes' and the
    right-hand side's, all subterms of a rule (`xSt_block₂_subset`, `xSt_block₁_subset`, over
    `Decomp.mem_subterms_of_mem_pars`); at `Narrowing` a node of a replaced term is either the
-   replacement of an old node — a *function*, `SynReplaces` being total and deterministic — or a node
-   of what the replacement puts in (`ncard_xSt_le_narrowing`); and `Relate` and `Constrain` add
+   replacement of an old node — a *function*, `SynReplaces` being total and deterministic — or a
+   node of what the replacement puts in (`ncard_xSt_le_narrowing`); and `Relate` and `Constrain` add
    nothing at all. In every case the unifier contributes none of its own, which is §4.1's convention
    again (finding 89) and is why the step's own `XMguClosed` joined `XTermSide`.
 
@@ -5816,6 +5825,58 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    number of size-raising steps along a derivation is bounded by the number of strict drops of the
    first five components — and it needs the branch readings that finding 118 is about, so it belongs
    with §4.6.
+
+120. **`prop:terminaison`'s polynomial bound does not follow from the argument the thesis gives.**
+   The proof reads: `lem:term_princ` shows only the main-rule instances that make the five first
+   components drop can raise `|Σ|¹_st`, and by at most `|ℛ|_st`; "étant donné que chacune de ces
+   composantes est elle-même bornée polynomialement par `|Σ|¹_st`, et que les règles prioritaires
+   n'augmentent pas `|Σ|¹_st`, on en déduit qu'une dérivation standard à partir de `Σ₀` conduit à
+   des systèmes accessibles de taille polynomiale au premier ordre dans `|Σ₀|¹_st`"
+   (procedure.tex:7387–7403).
+
+   The two halves do not meet. What the first gives is `|Σ|¹_st ≤ |Σ₀|¹_st + n·|ℛ|_st` with `n` the
+   number of size-raising phases (`ncard_xSt_le_of_termRun`). What the second gives is a bound on
+   each component **by the current size** — hence a bound on `n` by a polynomial in a quantity that
+   itself grows with `n`. `|Σ| ≤ |Σ₀| + poly(|Σ|)·|ℛ|` closes no loop.
+
+   It would close if the five components were bounded by their values at `Σ₀`, and the development
+   says exactly which of them are: **the first two, and only those**. `narr` never rises at any of
+   the ten rules and `c` never rises either, so the phases that move one of them are at most
+   `narr(Σ₀) + c(Σ₀)` (`le_of_termRun`). The **fifth** genuinely rises at every rule that imports a
+   rewrite rule's own fresh variables — `Narrowing`, `Constrain` and the two `Context` rules — and
+   the third and fourth are bounded only while the first has not moved. So the phases where only the
+   fifth moves are the ones the argument has to count, and nothing in §4.5 bounds them in terms of
+   `Σ₀`.
+
+   (A second, smaller gap in the same sentence: `c` is **not** bounded by `|Σ|¹_st` in this encoding
+   at all, `cCount` counting items where the thesis counts the elements of a set `𝒞_=`. It is
+   bounded by `c(Σ₀)`, which is what the argument above uses instead.)
+
+   So what is proved here is the thesis' clause with the count left explicit, and the finding is
+   that closing it needs a bound the chapter does not provide. §4.6 reads this clause, so the debt
+   is §4.6's.
+
+121. **And its first clause needs the rules' unifiers to be *most general*, which `XStep` does not
+   ask.** "Comme le nombre de successeurs d'un système (modulo renommage) par les règles est fini,
+   on obtient par le lemme de König que le nombre de systèmes accessibles par de telles dérivations
+   est fini" (procedure.tex:7382–7386). Two things about that sentence.
+
+   **The König step is not needed.** A well-founded, finitely branching relation reaches finitely
+   many points by the same well-founded induction that gives termination: a point's reachable set is
+   that point together with the reachable sets of its finitely many successors
+   (`finite_reflTransGen_of_wf`). With `wellFounded_xTermPhase` that is `finite_reach_of_termPhase`.
+   This is expected finding 2, confirmed.
+
+   **The branching hypothesis, though, is false of the rules as encoded.** `XStep.project` asks for
+   *a* unifier `μ` satisfying §4.1's conventions — idempotent, support and images inside the
+   variables of the two terms unified — and not for a most general one, because neither soundness
+   nor completeness reads most-generality. Those conventions do not pin `μ` even up to renaming:
+   unify `x` with `g(y)`, and besides the mgu `{x ↦ g(y)}` every `{x ↦ g(c), y ↦ c}` with `c` a
+   ground term qualifies — support `⊆ {x,y}`, images with no variables at all, idempotent — and
+   those successors are pairwise non-isomorphic. So the clause needs most-generality added to the
+   rules (or the branching counted over mgus), and with it a reading of `≡` to quotient by,
+   together with the phase relation's equivariance under a renaming, whose per-rule halves are in
+   `Procedure/Rename.lean`.
 
 ## Plan for the rest, and what the encoding should let us cut
 
