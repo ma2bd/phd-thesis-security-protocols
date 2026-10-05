@@ -5629,10 +5629,10 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      `xNarr_blockFree_of_context₁`, through the generic `xNarrSet_block_cut` — the thesis' own
      sentence
      `narr(Σ₁) = narr(Σ₁')`, which follows from `hr` — the rule's value is a strict subterm of one
-     of the `lᵢ`, hence of one of the block's own normality conditions, or closed and reduced, so its
-     subterms are never narrowable; the inclusion the other way is free, `Σ₁'` having fewer items and
-     the same normality conditions (`xNormVals_insert_of_ne`). And `hnorm₀` is the lemma above, read
-     at the cut block.
+     of the `lᵢ`, hence of one of the block's own normality conditions, or closed and reduced, so
+     its subterms are never narrowable; the inclusion the other way is free, `Σ₁'` having fewer
+     items and the same normality conditions (`xNormVals_insert_of_ne`). And `hnorm₀` is the lemma
+     above, read at the cut block.
    * `Context-1`'s `hcut`, `hcut'`, `hlen` — the `Discard` that removes the added rule and the
      **position** it removes it at. Clause (3) of §4.3.5 gives the step; the position is the one
      genuinely new design question, and the length condition `|xDropSlack Λ₁| = |xDropSlack Γ₁|` is
