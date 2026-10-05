@@ -22,87 +22,94 @@ namespace Procedure
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-! ## The invariants §4.5 reads the measure under
+/-! ## What §4.1's conventions give the phase
 
-`XPhaseOkBut` has six fields, four about the system alone and two about the pair of the system and
-an assignment of recipes. §4.5 never reads an assignment, and the two it does not read are exactly
-the ones that stop the bundle from travelling: `XPhaseOkBut.step` asks for the *new* assignment's
-arity bound and avoidance at every step, which only the phase's own construction knows. Dropping
-them leaves a bundle that a step carries with no hypothesis at all. -/
+Two of §4.5's inputs are not consequences of the rules, and the thesis does not state them as
+premises either: they are its conventions. The first is that the unifier a step applies is a *most
+general* one, in the only reading that makes `|Σμ|¹_st ≤ |Σ|¹_st` true (finding 89) — Table 4.1
+does not say it, and `Procedure/TermStep.lean` records why the obvious reading is false. The second
+is "quitte à renommer les variables de la règle": the variables of the rewrite rules are not the
+system's. §4.5 needs that of **every** rule of `R`, not only of the one a step fires at, because
+its sixth component counts a block's offered recipe at a witness variable per hole, over all the
+decompositions of all the rules; the same goes for the witnesses `Z` themselves.
 
-section SysOk
+So both travel as hypotheses of the phase, which is what §4.1 makes them. -/
 
-variable [Kinds S] [DecidableEq (Sigma α)] {Γ Δ Θ : XSystem S α ι}
+section Conventions
 
-/-- **What §4.5 reads the measure under**: the four conditions of `XPhaseOkBut` that are about the
-system alone. -/
-structure XSysOk (Γ : XSystem S α ι) : Prop where
-  /-- The system is well formed, which is §4.3's stratification invariant. -/
-  wf : XSysWF Γ
-  /-- And stratified in the sense of Proposition 4.19. -/
-  strat : XStrat Γ
-  /-- §4.1's kinds of variable are separated (finding 53). -/
-  sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
-  /-- And what the system leaves not pre-resolved sits inside what it normalises (Lemma 4.15). -/
-  nps : XNpsOk Γ
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+  {Z : (q : Sigma (Hole S α)) → α q.1} {Γ Δ Λ : XSystem S α ι}
 
-/-- **The phase's invariant gives it**, which is how a system a standard derivation reaches comes
-by it. -/
-theorem XPhaseOkBut.toSysOk {rc : Subst S α α} (h : XPhaseOkBut Γ rc) : XSysOk Γ :=
-  ⟨h.wf, h.strat, h.sep, h.nps⟩
+/-- **The variables §4.5's sixth component is read at are reserved**: neither a witness `Z q` nor a
+variable of a rewrite rule is a variable of the system. -/
+structure XResvd (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (Γ : XSystem S α ι) :
+    Prop where
+  /-- The witnesses a `Context` block's offered recipe is counted at. -/
+  zed : ∀ q : Sigma (Hole S α), (⟨q.1, Z q⟩ : Sigma α) ∉ xVars Γ
+  /-- And the variables of the rewrite rules, §4.1's "quitte à renommer". -/
+  rules : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, p ∉ xVars Γ
 
-theorem XPhaseOk.toSysOk {rc : Subst S α α} (h : XPhaseOk Γ rc) : XSysOk Γ :=
-  h.toXPhaseOkBut.toSysOk
+/-- **What a phase carries by convention**: at every system it passes through, the unifier a step
+chooses is most general in the sense the measure reads, and the variables the sixth component is
+read at are reserved. -/
+structure XPhaseConv (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι)
+    (Γ : XSystem S α ι) : Prop where
+  /-- Every unifier the phase applies is closed in the sense of finding 89. -/
+  cl : ∀ Θ₁ Θ₂ : XSystem S α ι, XPrioStar Γ Θ₁ → XPrioStep Θ₁ Θ₂ →
+    ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+      Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν
+  /-- And every system it reaches keeps the reservations. -/
+  resvd : ∀ Θ : XSystem S α ι, XPrioStar Γ Θ → XResvd R Z Θ
 
-/-- **A pre-resolution step keeps all four**, by the lemmas `XPhaseOkBut.step` reads them off —
-and, no assignment being mentioned, with nothing left to discharge. -/
-theorem XSysOk.step (h : XSysOk Γ) (hstep : XStep Γ (some Δ)) : XSysOk Δ :=
-  ⟨xSysWF_of_step h.wf hstep, xStrat_of_step h.wf h.strat hstep, sep_of_step hstep h.sep,
-    xNpsOk_of_step hstep h.nps⟩
+/-- The pre-resolution reading of the first condition, which is what the cases ask for when they
+run on the phase before `Discard`. -/
+theorem XPhaseConv.clpre {i : ι} (h : XPhaseConv R Z i Γ) :
+    ∀ Θ₁ Θ₂ : XSystem S α ι, XPreStar Γ Θ₁ → XStep Θ₁ (some Θ₂) →
+      ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
+        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν :=
+  fun _ _ hrun hstep => h.cl _ _ hrun.toPrioStar (.pre hstep)
 
-/-- **And so does a `Discard` step**: the value that disappears is the one its rule carried, and the
-equation it records introduces nothing. -/
-theorem XSysOk.discardStep (h : XSysOk Γ) (hstep : XDiscardStep Γ Δ) : XSysOk Δ := by
-  cases hstep with
-  | @mk Γ₁ Γ₂ τ M N t hded hN hprec =>
-    refine ⟨h.wf.discard hN, h.strat.discard, ?_, xNpsOk_discard h.nps⟩
-    refine sep_of_items (fun jt hjt => ?_) (fun jt hjt p hp => Or.inl ?_) h.sep
-    · rcases List.mem_append.mp hjt with hj | hj
-      · exact valVars_subset_xValVars (List.mem_append_left _ hj)
-      · rcases List.mem_cons.mp hj with rfl | hj
-        · simp [XItem.valVars]
-        · exact valVars_subset_xValVars (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
-    · rcases List.mem_append.mp hjt with hj | hj
-      · exact mem_xIntro_of_mem (List.mem_append_left _ hj) hp
-      · rcases List.mem_cons.mp hj with rfl | hj
-        · rw [XItem.intro_eqn] at hp
-          exact absurd hp (by simp)
-        · exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _ hj)) hp
+end Conventions
 
-/-- **So a step of the priority phase keeps it**, whichever of the four rules it is. -/
-theorem XSysOk.prioStep (h : XSysOk Γ) (hstep : XPrioStep Γ Δ) : XSysOk Δ := by
-  cases hstep with
-  | pre hstep => exact h.step hstep
-  | discard hded hN hprec => exact h.discardStep (.mk hded hN hprec)
+/-! ## The cases, assembled
 
-/-- And a run of the pre-resolution rules. -/
-theorem XSysOk.preStar (h : XSysOk Γ) (hrun : XPreStar Γ Δ) : XSysOk Δ := by
-  induction hrun with
-  | refl => exact h
-  | tail _ hstep ih => exact ih.step hstep
+Each case now reads off what a standard derivation carries: the bundle above at the system the step
+fired on, the step's own premises, the phase, and the stopping condition. -/
 
-/-- And a `Discard` phase. -/
-theorem XSysOk.discardStar (h : XSysOk Γ) (hrun : XDiscardStar Γ Δ) : XSysOk Δ := by
-  induction hrun with
-  | refl => exact h
-  | tail _ hstep ih => exact ih.discardStep hstep
+section Cases
 
-/-- And the whole priority phase. -/
-theorem XSysOk.prioStar (h : XSysOk Γ) (hrun : XPrioStar Γ Δ) : XSysOk Δ := by
-  induction hrun with
-  | refl => exact h
-  | tail _ hstep ih => exact ih.prioStep hstep
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι] [Fintype ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+  {Cst : (τ : S.Srt) → Term S α τ}
 
-end SysOk
+/-- **`lem:term_princ`'s `Relate` case, assembled** (procedure.tex:6982–7040): the measure drops
+across the step and the phase that follows it. The subsumption the case hands back in its other
+branch is at the system the phase first makes pre-resolved, which the derivation passes through, so
+the stopping condition rules it out.
+
+What the case asked for item by item is read off three things here: the invariant bundle at the
+system the step fired on, which the step carries to its own target (`XSysOk.relate`) and the phase
+to the end (`XSysOk.preStar`); §4.1's conventions along the phase (`XPhaseConv`); and the step's two
+premises. Nothing else is left. -/
+theorem measT_lt_relate (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ Δ Δ' : XSystem S α ι} {τ : S.Srt} {X₀ : α τ}
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hok : XSysOk Γ) (hresΓ : XPreResolved Γ)
+    (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ)
+    (hconv : XPhaseConv R Z i (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]))
+    (hphase : XPreStar (Γ ++ [XItem.ded X₀ t₀,
+      XItem.eqn ([] : List (Sigma α)) (Term.var X₀) M₀, XItem.norm t₀]) Δ)
+    (hresΔ : XPreResolved Δ) (hdis : XDiscardStar Δ Δ') (hstop : ¬ XSubsumes Γ Δ) :
+    measT R Z Cst Δ' i < measT R Z Cst Γ i := by
+  have hokΓ₁ := hok.relate hrule hX₀
+  have hokΔ := hokΓ₁.preStar hphase
+  exact (measT_lt_or_subsumes_relate i hR hsubt hC hrule hX₀ hok.wf hok.strat hresΓ hokΓ₁.wf
+    hokΓ₁.strat hokΓ₁.nps hconv.cl hconv.clpre hphase hdis hokΔ.wf hresΔ
+    (fun p hp hc => hokΓ₁.sep p hp (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+    (fun q => ⟨(hconv.resvd _ (.refl _)).zed q, (hconv.resvd _ hphase.toPrioStar).zed q⟩)
+    (fun rule hrl p hp => ⟨(hconv.resvd _ (.refl _)).rules rule hrl p hp,
+      (hconv.resvd _ hphase.toPrioStar).rules rule hrl p hp⟩)).resolve_right hstop
+
+end Cases
 
 end Procedure

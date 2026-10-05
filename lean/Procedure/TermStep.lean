@@ -692,6 +692,64 @@ theorem xNres_le_of_block [Finite ι] {μ : Subst S α α} {xs : List (Sigma α)
     xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) ≤ xNres (Γ₁ ++ Γ₂) :=
   xNres_le_of_subset (xNresSet_block_subset himg hblock)
 
+/-- **Every variable of a substituted value is one the unifier fixes.** The hypothesis `himg` is
+§4.1's convention read as idempotence — the images’ variables are fixed — and that is all this
+needs: a variable of `vμ` is either one `μ` left alone, and then it is itself, or one of an image,
+and then `himg` fixes it. Nothing is asked of `v`. -/
+theorem fix_of_mem_vars_isubst {μ : Subst S α α} {Γ : XSystem S α ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2)
+    {τ : S.Srt} {v : Val S α ι τ} {z : Sigma α}
+    (hz : z ∈ Val.vars (Val.isubst (diag μ) v)) : μ z.1 z.2 = Term.var z.2 := by
+  rw [Val.vars_isubst_diag] at hz
+  obtain ⟨x, hx, hzx⟩ := Set.mem_iUnion₂.mp hz
+  by_cases hfix : μ x.1 x.2 = Term.var x.2
+  · rw [hfix, Term.varFinset_var, Finset.coe_singleton, Set.mem_singleton_iff] at hzx
+    subst hzx
+    exact hfix
+  · exact (himg x hfix z (Finset.mem_coe.mp hzx)).2
+
+/-- **So every variable the fifth component counts at a substituted system is fixed**: the values of
+such a system are substituted ones, the records it appends carrying none. -/
+theorem fix_of_mem_xNresSet_substFo {μ : Subst S α α} {Γ L : XSystem S α ι}
+    {xs : List (Sigma α)}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet Γ ∧ μ q.1 q.2 = Term.var q.2)
+    {z : Sigma α} (hz : z ∈ xNresSet (xSubstFo μ L ++ xRecordsFo (ι := ι) xs μ)) :
+    μ z.1 z.2 = Term.var z.2 := by
+  obtain ⟨w, hw, hzw⟩ := Set.mem_iUnion₂.mp hz
+  rw [List.flatMap_append] at hw
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
+    obtain ⟨jt, -, rfl⟩ := List.mem_map.mp hit
+    rw [XItem.measVals_substFo] at hwit
+    obtain ⟨v, -, rfl⟩ := List.mem_map.mp hwit
+    exact fix_of_mem_vars_isubst himg hzw
+  · obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
+    rw [measVals_xRecordsFo xs μ it hit] at hwit
+    exact absurd hwit (by simp)
+
+/-- **And if the fifth component has not dropped at a block step, the unifier fixes every variable
+the system's own values mention.** This is finding 116's `hμnres`, and the branch is where it comes
+from: were one of those variables moved, it would leave `Nres` for good — nothing replaces it, every
+variable of the new system being fixed — so the component would have dropped. -/
+theorem fix_of_xNres_le_of_block [Finite ι] {μ : Subst S α α} {xs : List (Sigma α)}
+    {Γ₁ Γ₂ B : XSystem S α ι}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hblock : ∀ v ∈ B.flatMap XItem.measVals,
+      Val.vars (Val.isubst (diag μ) v.2) ⊆ xNresSet (Γ₁ ++ Γ₂))
+    (hle : xNres (Γ₁ ++ Γ₂)
+      ≤ xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ))
+    {p : Sigma α} (hp : p ∈ xNresSet (Γ₁ ++ Γ₂)) : μ p.1 p.2 = Term.var p.2 := by
+  by_contra hfix
+  have hlt : xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ)
+      < xNres (Γ₁ ++ Γ₂) := by
+    refine Set.ncard_lt_ncard ⟨xNresSet_block_subset himg hblock, fun hc => ?_⟩
+      (xNresSet_finite (Γ₁ ++ Γ₂))
+    exact hfix (fix_of_mem_xNresSet_substFo himg (hc hp))
+  omega
+
 /-- **The same, read item by item.** -/
 theorem xNresSet_mono_of_items {L Γ : XSystem S α ι}
     (h : ∀ it ∈ L, it ∈ Γ ∨ XItem.measVals it = ([] : List (XVal S α ι))) :
@@ -1830,6 +1888,47 @@ theorem xNres_le_context₁ [Finite ι] (d : Decomp l) {μ : Subst S α α}
   refine xNres_le_of_block himg fun v hv => ?_
   rcases mem_flatMap_measVals_block₁ d Ys rcp rcp' r v hv with ⟨p, hp, rfl⟩ | rfl
   · exact vars_ys_subset_xNresSet d himg hrules hunif hp
+  · exact vars_r_subset_xNresSet d himg hrules hunif hr
+
+/-- **So in the branch where the fifth component has not moved, a `Context-2` step's unifier fixes
+every variable the system's own values mention** — finding 116's `hμnres`, which the endgame's
+branch is what supplies. The hypothesis is the component read at the *end* of the phase, which is
+where the branch states it; the step's own reading follows because neither the phase nor the
+`Discard` tail can raise it. -/
+theorem fix_of_xNres_le_context₂ [Finite ι] (d : Decomp l) {μ : Subst S α α}
+    {xs : List (Sigma α)} {Γ₁ Γ₂ : XSystem S α ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hle : xNres (Γ₁ ++ Γ₂)
+      ≤ xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
+    {p : Sigma α} (hp : p ∈ xNresSet (Γ₁ ++ Γ₂)) : μ p.1 p.2 = Term.var p.2 := by
+  refine fix_of_xNres_le_of_block himg (fun v hv => ?_) hle hp
+  obtain ⟨q, hq, rfl⟩ := mem_flatMap_measVals_block₂ d Ys rcp ctx' v hv
+  exact vars_ys_subset_xNresSet d himg hrules hunif hq
+
+/-- **And a `Context-1` step's**, its one extra value being the rule's right-hand side. -/
+theorem fix_of_xNres_le_context₁ [Finite ι] (d : Decomp l) {μ : Subst S α α}
+    {xs : List (Sigma α)} {Γ₁ Γ₂ : XSystem S α ι} {r : Term S α τ₀}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (himg : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    (hle : xNres (Γ₁ ++ Γ₂)
+      ≤ xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ))
+    {p : Sigma α} (hp : p ∈ xNresSet (Γ₁ ++ Γ₂)) : μ p.1 p.2 = Term.var p.2 := by
+  refine fix_of_xNres_le_of_block himg (fun v hv => ?_) hle hp
+  rcases mem_flatMap_measVals_block₁ d Ys rcp rcp' r v hv with ⟨q, hq, rfl⟩ | rfl
+  · exact vars_ys_subset_xNresSet d himg hrules hunif hq
   · exact vars_r_subset_xNresSet d himg hrules hunif hr
 
 end Context
@@ -5636,5 +5735,116 @@ theorem xStep_coalesce_of_two_ded {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.
   XStep.coalesce hne
 
 end RelateRepeat
+
+/-! ## The invariants §4.5 reads the measure under
+
+`XPhaseOkBut` has six fields, four about the system alone and two about the pair of the system and
+an assignment of recipes. §4.5 never reads an assignment, and the two it does not read are exactly
+the ones that stop the bundle from travelling: `XPhaseOkBut.step` asks for the *new* assignment's
+arity bound and avoidance at every step, which only the phase's own construction knows. Dropping
+them leaves a bundle that a step carries with no hypothesis at all. -/
+
+section SysOk
+
+variable [Kinds S] [DecidableEq (Sigma α)] {Γ Δ Θ : XSystem S α ι}
+
+/-- **What §4.5 reads the measure under**: the four conditions of `XPhaseOkBut` that are about the
+system alone. -/
+structure XSysOk (Γ : XSystem S α ι) : Prop where
+  /-- The system is well formed, which is §4.3's stratification invariant. -/
+  wf : XSysWF Γ
+  /-- And stratified in the sense of Proposition 4.19. -/
+  strat : XStrat Γ
+  /-- §4.1's kinds of variable are separated (finding 53). -/
+  sep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ
+  /-- And what the system leaves not pre-resolved sits inside what it normalises (Lemma 4.15). -/
+  nps : XNpsOk Γ
+
+/-- **The phase's invariant gives it**, which is how a system a standard derivation reaches comes
+by it. -/
+theorem XPhaseOkBut.toSysOk {rc : Subst S α α} (h : XPhaseOkBut Γ rc) : XSysOk Γ :=
+  ⟨h.wf, h.strat, h.sep, h.nps⟩
+
+theorem XPhaseOk.toSysOk {rc : Subst S α α} (h : XPhaseOk Γ rc) : XSysOk Γ :=
+  h.toXPhaseOkBut.toSysOk
+
+/-- **A pre-resolution step keeps all four**, by the lemmas `XPhaseOkBut.step` reads them off —
+and, no assignment being mentioned, with nothing left to discharge. -/
+theorem XSysOk.step (h : XSysOk Γ) (hstep : XStep Γ (some Δ)) : XSysOk Δ :=
+  ⟨xSysWF_of_step h.wf hstep, xStrat_of_step h.wf h.strat hstep, sep_of_step hstep h.sep,
+    xNpsOk_of_step hstep h.nps⟩
+
+/-- **And so does a `Discard` step**: the value that disappears is the one its rule carried, and the
+equation it records introduces nothing. -/
+theorem XSysOk.discardStep (h : XSysOk Γ) (hstep : XDiscardStep Γ Δ) : XSysOk Δ := by
+  cases hstep with
+  | @mk Γ₁ Γ₂ τ M N t hded hN hprec =>
+    refine ⟨h.wf.discard hN, h.strat.discard, ?_, xNpsOk_discard h.nps⟩
+    refine sep_of_items (fun jt hjt => ?_) (fun jt hjt p hp => Or.inl ?_) h.sep
+    · rcases List.mem_append.mp hjt with hj | hj
+      · exact valVars_subset_xValVars (List.mem_append_left _ hj)
+      · rcases List.mem_cons.mp hj with rfl | hj
+        · simp [XItem.valVars]
+        · exact valVars_subset_xValVars (List.mem_append_right _ (List.mem_cons_of_mem _ hj))
+    · rcases List.mem_append.mp hjt with hj | hj
+      · exact mem_xIntro_of_mem (List.mem_append_left _ hj) hp
+      · rcases List.mem_cons.mp hj with rfl | hj
+        · rw [XItem.intro_eqn] at hp
+          exact absurd hp (by simp)
+        · exact mem_xIntro_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _ hj)) hp
+
+/-- **So a step of the priority phase keeps it**, whichever of the four rules it is. -/
+theorem XSysOk.prioStep (h : XSysOk Γ) (hstep : XPrioStep Γ Δ) : XSysOk Δ := by
+  cases hstep with
+  | pre hstep => exact h.step hstep
+  | discard hded hN hprec => exact h.discardStep (.mk hded hN hprec)
+
+/-- And a run of the pre-resolution rules. -/
+theorem XSysOk.preStar (h : XSysOk Γ) (hrun : XPreStar Γ Δ) : XSysOk Δ := by
+  induction hrun with
+  | refl => exact h
+  | tail _ hstep ih => exact ih.step hstep
+
+/-- And a `Discard` phase. -/
+theorem XSysOk.discardStar (h : XSysOk Γ) (hrun : XDiscardStar Γ Δ) : XSysOk Δ := by
+  induction hrun with
+  | refl => exact h
+  | tail _ hstep ih => exact ih.discardStep hstep
+
+/-- And the whole priority phase. -/
+theorem XSysOk.prioStar (h : XSysOk Γ) (hrun : XPrioStar Γ Δ) : XSysOk Δ := by
+  induction hrun with
+  | refl => exact h
+  | tail _ hstep ih => exact ih.prioStep hstep
+
+/-- **And a `Relate` step keeps it**: the value it publishes is one the system already had, and the
+variable it introduces is fresh, so the kinds stay separated; the other three are the step's own
+per-rule lemmas. This is `XPhaseOkBut.relate` with the two recipe conditions — and so the choice of
+the new assignment — left out. -/
+theorem XSysOk.relate (h : XSysOk Γ) {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ}
+    (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+    XSysOk (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+  have hvalt₀ : Val.vars t₀ ⊆ xValVars Γ := fun q hq => Set.mem_biUnion hrule hq
+  have hval : ∀ jt ∈ Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀],
+      XItem.valVars jt ⊆ xValVars Γ := by
+    intro jt hjt
+    rcases List.mem_append.mp hjt with hj | hj
+    · exact fun q hq => Set.mem_biUnion hj hq
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+      rcases hj with rfl | rfl | rfl
+      exacts [hvalt₀, by simp [XItem.valVars], hvalt₀]
+  refine ⟨h.wf.relate hrule fun hc => hX₀ (mem_xVars_of_mem_xIntro hc), h.strat.relate X₀ M₀ t₀,
+    ?_, xNpsOk_relate h.nps⟩
+  refine sep_of_items hval (fun jt hjt p hp => ?_) h.sep
+  rcases List.mem_append.mp hjt with hj | hj
+  · exact Or.inl (mem_xIntro_of_mem hj hp)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+    rcases hj with rfl | rfl | rfl
+    · obtain rfl : p = (⟨τ, X₀⟩ : Sigma α) := by simpa [XItem.intro, XItem.bound] using hp
+      exact Or.inr fun hc => hX₀ (Or.inl (Or.inl (xValVars_subset_of_items hval hc)))
+    · exact absurd hp (by simp [XItem.intro])
+    · exact absurd hp (by simp [XItem.intro, XItem.bound])
+
+end SysOk
 
 end Procedure
