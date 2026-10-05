@@ -592,8 +592,8 @@ end StClause
 
 section Termination
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι] [Finite ι]
-  {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ : S.Srt) → Term S α τ}
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
+  {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ : S.Srt) → Term S α τ}
 
 /-- **One phase of a standard derivation that respects the stopping condition**: a main rule on a
 system the invariants hold of, read with what §4.5 takes of it, then the pre-resolution rules to a
@@ -613,7 +613,8 @@ The thesis' remaining step here is König's lemma, to pass from "the derivations
 *set* of reachable systems is finite". That needs the other half of its argument — that a system has
 finitely many successors modulo renaming — and no König: a finitely branching tree whose branches
 are bounded is finite by the same induction as this one. -/
-theorem wellFounded_xTermPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι) (hR : R.Finite)
+theorem wellFounded_xTermPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hR : R.Finite)
     (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) :
     WellFounded (fun Δ' Γ : XSystem S α ι => XTermPhase R Z i Γ Δ') := by
@@ -624,27 +625,34 @@ theorem wellFounded_xTermPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι) (hR :
   obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ := h
   exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
 
-/-- **A run of phases of a standard derivation**, counting the phases at which the measure's five
-first components do **not** all coincide — by `lem:term_princ`'s second conclusion, the only ones
-that can raise the size. -/
+/-- **A run of phases of a standard derivation**, with two counts: `m` the phases that move the
+**first or the second** component, and `n` all the phases that move one of the three
+`lem:term_princ`'s second conclusion reads — so `n − m` counts those where only the **fifth** moves.
+The split matters because the first two components never rise, and the fifth does. -/
 inductive XTermRun (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι) :
-    ℕ → XSystem S α ι → XSystem S α ι → Prop
-  | refl (Γ : XSystem S α ι) : XTermRun R Z i 0 Γ Γ
-  | /-- A phase that leaves the first, the second and the fifth component where they were. -/
-    keep {n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i n Γ Δ)
+    ℕ → ℕ → XSystem S α ι → XSystem S α ι → Prop
+  | refl (Γ : XSystem S α ι) : XTermRun R Z i 0 0 Γ Γ
+  | /-- A phase that leaves all three where they were: by the second conclusion it raises no
+    size. -/
+    keep {m n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i m n Γ Δ)
       (hph : XTermPhase R Z i Δ Λ) (hnarr : xNarr R Λ i = xNarr R Δ i)
-      (hc : cCount Λ = cCount Δ) (hnres : xNres Λ = xNres Δ) : XTermRun R Z i n Γ Λ
-  | /-- And one that moves one of them, which is the only kind that can raise the size. -/
-    raise {n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i n Γ Δ)
-      (hph : XTermPhase R Z i Δ Λ) : XTermRun R Z i (n + 1) Γ Λ
+      (hc : cCount Λ = cCount Δ) (hnres : xNres Λ = xNres Δ) : XTermRun R Z i m n Γ Λ
+  | /-- One that moves the first or the second component. -/
+    early {m n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i m n Γ Δ)
+      (hph : XTermPhase R Z i Δ Λ)
+      (hne : xNarr R Λ i ≠ xNarr R Δ i ∨ cCount Λ ≠ cCount Δ) :
+      XTermRun R Z i (m + 1) (n + 1) Γ Λ
+  | /-- And one that leaves those two alone and moves only the fifth. -/
+    late {m n : ℕ} {Γ Δ Λ : XSystem S α ι} (h : XTermRun R Z i m n Γ Δ)
+      (hph : XTermPhase R Z i Δ Λ) (hnarr : xNarr R Λ i = xNarr R Δ i)
+      (hc : cCount Λ = cCount Δ) : XTermRun R Z i m (n + 1) Γ Λ
 
 /-- **`prop:terminaison`'s second clause, as far as `lem:term_princ` carries it**: along a run the
-size rises by at most `|ℛ|_st` **per phase that moves one of the five first components**, and not
-at all at the others. The thesis' polynomial bound is this together with a bound on that count: each
-of the five is to be bounded polynomially in the size, and the count of lexicographic descents with
-it. -/
-theorem ncard_xSt_le_of_termRun (i : ι) (hR : R.Finite) {n : ℕ} {Γ Λ : XSystem S α ι}
-    (h : XTermRun R Z i n Γ Λ) :
+size rises by at most `|ℛ|_st` **per phase that moves one of the three components the second
+conclusion reads**, and not at all at the others. -/
+theorem ncard_xSt_le_of_termRun [Nonempty ι] (i : ι) (hR : R.Finite) {m n : ℕ}
+    {Γ Λ : XSystem S α ι}
+    (h : XTermRun R Z i m n Γ Λ) :
     (xSt Λ i).ncard ≤ (xSt Γ i).ncard + n * (xStRules R).ncard := by
   induction h with
   | refl Γ => simp
@@ -652,12 +660,69 @@ theorem ncard_xSt_le_of_termRun (i : ι) (hR : R.Finite) {n : ℕ} {Γ Λ : XSys
     obtain ⟨Θ, Δ₀, hside, hokΓ, hresΓ, hoktgt, hconv, hpre, hresΔ, hdis, hstop⟩ := hph
     exact le_trans (ncard_xSt_le_of_phase_of_eq i hR hside hokΓ hresΓ hoktgt hconv hpre hdis
       hnarr hc hnres) ih
-  | @raise n Γ Δ Λ h hph ih =>
+  | @early m n Γ Δ Λ h hph hne ih =>
     obtain ⟨Θ, Δ₀, hside, hokΓ, hresΓ, hoktgt, hconv, hpre, hresΔ, hdis, hstop⟩ := hph
-    have h1 := ncard_xSt_le_of_phase i hR hside hokΓ hoktgt hconv hpre hdis
-    refine le_trans h1 (le_trans (Nat.add_le_add_right ih _) ?_)
+    refine le_trans (ncard_xSt_le_of_phase i hR hside hokΓ hoktgt hconv hpre hdis)
+      (le_trans (Nat.add_le_add_right ih _) ?_)
     rw [Nat.succ_mul]
     omega
+  | @late m n Γ Δ Λ h hph hnarr hc ih =>
+    obtain ⟨Θ, Δ₀, hside, hokΓ, hresΓ, hoktgt, hconv, hpre, hresΔ, hdis, hstop⟩ := hph
+    refine le_trans (ncard_xSt_le_of_phase i hR hside hokΓ hoktgt hconv hpre hdis)
+      (le_trans (Nat.add_le_add_right ih _) ?_)
+    rw [Nat.succ_mul]
+    omega
+
+/-- **And the phases of the first kind are at most `narr(Γ) + c(Γ)` many**: those two components
+never rise along a phase — whatever the step was — so a phase that moves one of them drops their
+sum. They are the only two of the five that are monotone at every rule: the fifth rises at each rule
+that imports a rewrite rule's own variables, which is why the count `n` above is **not** bounded by
+this argument (finding 120). -/
+theorem le_of_termRun (i : ι) (hR : R.Finite) {m n : ℕ} {Γ Λ : XSystem S α ι}
+    (h : XTermRun R Z i m n Γ Λ) :
+    m + xNarr R Λ i + cCount Λ ≤ xNarr R Γ i + cCount Γ := by
+  -- the first two components never rise along a phase
+  have hmono : ∀ Δ Λ' : XSystem S α ι, XTermPhase R Z i Δ Λ' →
+      xNarr R Λ' i ≤ xNarr R Δ i ∧ cCount Λ' ≤ cCount Δ := by
+    rintro Δ Λ' ⟨Θ, Δ₀, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩
+    have htail : XTermPreStep R i Θ Λ' :=
+      xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
+        hconv.cl (hphase.toPrioStar.trans hdis.toPrioStar)
+    cases hside with
+    | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hclstep hnar ht₀ hsupp hrm =>
+      have h1 := xNarr_lt_of_narrowing (R := R) hnar ht₀ hsupp hrm
+      have h2 := cCount_narrowing (μ := μ) (xs := xs) hnar
+      exact ⟨by have := htail.pre.narr; omega, by have := htail.pre.c; omega⟩
+    | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hclstep hsupp =>
+      have h1 := xNarr_le_of_constrain (R := R) (v := v) hsupp
+      have h2 := cCount_constrain (Γ₁ := Γ₁) (Γ₂ := Γ₂) (u := u) (v := v) μ xs
+      exact ⟨by have := htail.pre.narr; omega, by have := htail.pre.c; omega⟩
+    | relate X₀ hrule hX₀ =>
+      have hstep := (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf
+        (hok.relate hrule hX₀).wf hok.strat hX₀).pre
+      exact ⟨le_trans htail.pre.narr hstep.narr, le_of_eq (htail.pre.c.trans hstep.c)⟩
+    | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d Ys rcp ctx' tv μ xs hRmem hclstep hrules hunif hsupp hxs
+        hqfresh hYnew himg hzone =>
+      have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+        (B := d.block₂ Ys rcp ctx') (xs := xs)
+        (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+      exact ⟨le_trans htail.pre.narr (xNarr_le_of_context₂ d Ys rcp ctx' hnorm),
+        le_of_eq (htail.pre.c.trans (cCount_context₂ d Ys rcp ctx' μ xs))⟩
+    | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
+        hunif hsupp hxs hqfresh hYnew himg hadded hzone hcut hlen =>
+      have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
+        (B := d.block₁ Ys rcp rcp' r) (xs := xs)
+        (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
+      exact ⟨le_trans htail.pre.narr (xNarr_le_of_context₁ d Ys rcp rcp' hr hnorm),
+        le_of_eq (htail.pre.c.trans (cCount_context₁ d Ys rcp rcp' r μ xs))⟩
+  -- and so the sum of the two drops at each phase of the first kind
+  induction h with
+  | refl Γ => omega
+  | keep h hph hnarr hc hnres ih => omega
+  | @early m n Γ Δ Λ h hph hne ih =>
+    obtain ⟨h1, h2⟩ := hmono Δ Λ hph
+    rcases hne with hne | hne <;> omega
+  | @late m n Γ Δ Λ h hph hnarr hc ih => omega
 
 /-- **A well-founded, finitely branching relation reaches finitely many points.** This is the step
 the thesis takes with König's lemma ("comme le nombre de successeurs d'un système est fini, on
@@ -687,7 +752,8 @@ quotient by `≡` together with the phase relation's equivariance under a renami
 halves of which are in `Procedure/Rename.lean` — and finite branching up to renaming, which in turn
 needs the rules' unifiers to be **most general**: a condition `XStep` deliberately leaves out,
 because soundness and completeness never read it. -/
-theorem finite_reach_of_termPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι) (hR : R.Finite)
+theorem finite_reach_of_termPhase [Nonempty ι] [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hR : R.Finite)
     (hsubt : SubtermProperty R)
     (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
     (hfin : ∀ Θ : XSystem S α ι, {Λ | XTermPhase R Z i Θ Λ}.Finite) (Γ : XSystem S α ι) :

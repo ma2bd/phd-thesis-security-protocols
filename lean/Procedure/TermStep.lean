@@ -1324,6 +1324,18 @@ theorem ncard_xSt_le_constrain [Finite ι] {Γ₁ Γ₂ : XSystem S α ι} {τ :
       ((xSt_finite _ i).image _))
     (Set.ncard_image_le (xSt_finite _ i))
 
+/-- **So `Narrowing` leaves the second component where it is.** -/
+theorem cCount_narrowing {e : ElemRepl S α} {Γ Γ' : XSystem S α ι} {μ : Subst S α α}
+    {xs : List (Sigma α)} (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ') :
+    cCount (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ) = cCount Γ := by
+  have hnorms : cCount (xNorms (ι := ι) e) = 0 := by
+    rw [cCount, List.countP_eq_zero]
+    intro it hit
+    obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hit
+    simp [XItem.isEq]
+  simp only [cCount_append, cCount_xRecordsFo, cCount_xSubstFo, cCount_append, hnorms,
+    cCount_forall₂_narrows hnar, Nat.add_zero]
+
 /-- **And it does not raise the first component**, which with the drop above is all
 `lem:term_princ`'s `Constrain` case needs of `𝔪_t`: the measure is lexicographic, so a step that
 leaves the first component alone and drops the second drops the measure. -/
