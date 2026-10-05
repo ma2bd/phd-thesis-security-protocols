@@ -4817,27 +4817,26 @@ theorem measT_lt_or_eq_of_main (i : ι) {Γ Δ : XSystem S α ι} (h : XTermMain
   exact Or.inr ⟨hn, hc, hl, hm, hr, hq⟩
 
 /-- **A case of `lem:term_princ`, in the shape they all have.** The five main components bounded
-across the step and its priority phase, the sixth bounded, the seventh dichotomous, and — in the
-branch where every arity is kept — a subsumption: then either the measure drops or the system the
-phase first makes pre-resolved is subsumed by the one the case started from, which a standard
-derivation's stopping condition forbids.
+across the step and its priority phase; the sixth bounded once those five agree; and, once the fifth
+agrees, the endgame's alternative — either the system the phase first makes pre-resolved is
+subsumed by the one the case started from, or the seventh component drops. Then either the measure
+drops or the subsumption holds, and a standard derivation's stopping condition forbids the second.
 
-The per-rule content is entirely in the four hypotheses; this is only the bookkeeping that reads
-them in the measure's order. -/
-theorem measT_lt_or_subsumes_of_main (i : ι) {Γ Δ Δ' : XSystem S α ι} {ρ : Ren S α}
+The later hypotheses are conditional because the thesis' own order of business makes them so: the
+sixth component and the endgame both rest on the phase being unification-free, and that is read off
+`Nres(Σ₂) = Nres(Σ)`, which is only in hand once the first five have been compared
+(procedure.tex:7013–7017). -/
+theorem measT_lt_or_subsumes_of_main (i : ι) {Γ Δ Δ' : XSystem S α ι}
     (hmain : XTermMain R i Γ Δ')
     (hqadd : xNarr R Δ' i = xNarr R Γ i → cCount Δ' = cCount Γ →
       xLevelSum R Δ' = xLevelSum R Γ → xNmatch R Δ' i = xNmatch R Γ i → xNres Δ' = xNres Γ →
       xQadd R Z Cst Δ' ≤ xQadd R Z Cst Γ)
-    (hdich : xNres Δ' = xNres Γ → (∀ p ∈ xVarStarFinset Γ,
-        dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel Γ p) ∨ xSar Δ' < xSar Γ)
-    (hsub : xNres Δ' = xNres Γ → (∀ p ∈ xVarStarFinset Γ,
-        dedLevel Δ' (⟨p.1, ρ p.1 p.2⟩ : Sigma α) = dedLevel Γ p) → XSubsumes Γ Δ) :
+    (hend : xNres Δ' = xNres Γ → XSubsumes Γ Δ ∨ xSar Δ' < xSar Γ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i ∨ XSubsumes Γ Δ := by
   rcases measT_lt_or_eq_of_main i hmain hqadd with h | ⟨hn, hc, hl, hm, hr, hq⟩
   · exact Or.inl h
-  rcases hdich hr with harity | hsar
-  · exact Or.inr (hsub hr harity)
+  rcases hend hr with hsub | hsar
+  · exact Or.inr hsub
   · exact Or.inl (measT_lt_of_sar hn hc hl hm hr hq hsar)
 
 end MainCascade
@@ -5131,6 +5130,17 @@ theorem dedLevel_of_discardStep {Λ Θ : XSystem S α ι} (hstep : XDiscardStep 
   | @mk Λ₁ Λ₂ τ' M' N' v _ _ _ =>
     rw [dedLevel, dedLevel, dedLevel?_insert (by simp [XItem.par]) (by simp [XItem.dedVar]),
       dedLevel?_insert (by simp [XItem.par]) (by simp [XItem.dedVar])]
+
+/-- **A `Discard` phase raises none of the four either**, each step being one of the shapes
+`XTermPre` is about. -/
+theorem xTermPre_of_discardStar [Finite ι] {R : Rules S α} {i : ι} {Λ Θ : XSystem S α ι}
+    (hdis : XDiscardStar Λ Θ) : XTermPre R i Λ Θ := by
+  induction hdis with
+  | refl => exact XTermPre.rfl' R i _
+  | @tail Δ Θ _ hstep ih =>
+    refine ih.trans ?_
+    cases hstep with
+    | @mk Λ₁ Λ₂ τ' M' N' v _ _ _ => exact xTermPre_discard
 
 /-- **Nor does a whole phase of them.** -/
 theorem dedLevel_of_discardStar {Λ Θ : XSystem S α ι} (hdis : XDiscardStar Λ Θ)
