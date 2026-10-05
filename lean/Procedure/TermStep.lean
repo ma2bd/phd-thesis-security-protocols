@@ -1549,6 +1549,38 @@ theorem mem_xStNorm_of_mem_ls {d : Decomp l} {Γ₁ Γ₂ B : XSystem S α ι} {
       (hB _ (List.mem_map_of_mem hp)))
   exact mem_xStNorm_of_mem_xNormVals hmem i
 
+/-- **The unifier's images are marked normal by the step** — the support reading the first, third
+and fourth components all take as a hypothesis, at either `Context` rule and at the block cut at its
+rule. The step's own premises put the support inside the variables of the `tᵢ` and the `lᵢ`, and the
+unifier identifies `tᵢμ` with `lᵢμ`, which the block asks to be normal: so an image is a subterm of
+one of the block's own normality conditions. -/
+theorem xStNorm_image_of_block [Subsingleton ι] {d : Decomp l} {Γ₁ Γ₂ B : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {i : ι} {xs : List (Sigma α)}
+    (hB : ∀ it ∈ d.norms (ι := ι), it ∈ B)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2)) :
+    ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo xs μ) i := by
+  intro x hx
+  have hxmem : x ∈ xs := by
+    by_contra hc
+    exact hx (hsupp x hc)
+  obtain ⟨q, hq, hxq⟩ := hxs x hxmem
+  refine mem_xStNorm_of_mem_subterms (mem_xStNorm_of_mem_ls hq hB) ?_
+  rcases hxq with hv | hv
+  · -- a variable of `tᵢ`, whose image the unifier puts inside `lᵢμ`
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hv
+    have h1 : (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ ((tv q.1 q.2 j).subst μ).subterms :=
+      mem_subterms_subst_of_mem_varFinset μ (by simpa using hj)
+    have h2 : (tv q.1 q.2 j).subst μ = (q.2).subst μ := by
+      have h3 := congrArg (fun w : Val S α ι q.1 => w j) (hunif q hq)
+      simpa [isubst_diag_apply] using h3
+    rwa [h2] at h1
+  · exact mem_subterms_subst_of_mem_varFinset μ (Finset.mem_coe.mp hv)
+
 /-- **`Context-2` does not raise the first component.** The block it inserts carries only the
 holes' own terms, and each of those is a variable of one of the `lᵢ` — which the step has just
 marked normal, so the unifier's image of it is a subterm of a normality condition. -/
