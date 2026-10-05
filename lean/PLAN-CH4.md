@@ -5595,6 +5595,45 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    step, and the two shape lemmas (`measVals_subset_relate`, `xNarrSet_subset_relate`) that feed the
    block lemmas their inclusion.
 
+116. **What `lem:term_princ`'s top level has left to discharge, hypothesis by hypothesis.** With all
+   five cases proved, the lemma itself is a case analysis on the main rule in which each case's
+   hypotheses must come from the invariants of a standard derivation. They are listed here once, by
+   source, because the list *is* the remaining work — and because three quarters of it is already
+   in the development.
+
+   **Already available, for all three endgame cases.** `hwf`, `hstrat` at the step's source and
+   `hwfΓ₁`, `hstratΓ₁`, `hokΓ₁` at its target (§4.3's invariants and the per-rule preservation
+   lemmas); `hpreΓ`, `hnodupΓ` (the source is saturated for the priority rules, hence pre-resolved);
+   `hpreΔ`, `hnodupΔ` (the phase's first pre-resolved system); `hsep` (§4.1's separation, carried as
+   `XPhaseOkBut.sep`); `hZres`, `hRres` (§4.1's reservations, finding 103); the phase's
+   decomposition into a unification-free run and a `Discard` tail
+   (`exists_noUnifStar_of_preStar`, in the branch the cases live in); `hok`
+   (`exists_noUnifOk_of_step`); `ρ` and `hagree` (`exists_ren_of_noUnifOk`); and the step's five
+   readings `hμ`, `hsub0`, `hded0`, `hcov6`, `hknow` (`context₂_insert_data`, `context₂_readings`,
+   `context₁_readings`), whose own input `hμnres` is the branch's `nres` equality.
+
+   **Still to prove, and each a small, separable piece.**
+
+   * `hzone` — that the block sits at an arity zone's end. Finding 111 gives both halves
+     (`exists_zone_end`, `XContext₂Step.move`); what is left is to *use* them, i.e. to move the
+     given step before applying the case.
+   * `hnorm` / `hsupp` — that the unifier's images are normality-based. The step's premises give the
+     support and the images' variables; the `xStNorm` reading is the one place to check against
+     `XMguClosed`.
+   * `Context-1`'s detour data `hwf'₀`, `hnorm₀`, `heq₀` — the system `Σ₁'`, its block cut at the rule.
+     `hwf'₀` is `xSysWF_replace` with the block `[]` (a `know` item introduces, covers and offers
+     nothing, so deleting it is safe); `heq₀` is the thesis' own sentence
+     `narr(Σ₁) = narr(Σ₁')`, which follows from `hr` — the rule's value is a strict subterm of one
+     of the `lᵢ` or closed and reduced, so it contributes nothing to `Narr`.
+   * `Context-1`'s `hcut`, `hcut'`, `hlen` — the `Discard` that removes the added rule and the
+     **position** it removes it at. Clause (3) of §4.3.5 gives the step; the position is the one
+     genuinely new design question, and the length condition `|xDropSlack Λ₁| = |xDropSlack Γ₁|` is
+     the shape that makes the splice go through.
+
+   And then the lemma's own statement, which carries priority-saturation of `Σ'` explicitly, as the
+   thesis does (finding 98(b)), and the stopping condition as the hypothesis that turns each case's
+   `XSubsumes` alternative into `False`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

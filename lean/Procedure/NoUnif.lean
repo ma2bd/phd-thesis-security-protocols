@@ -1926,6 +1926,23 @@ theorem exists_noUnifOk [Kinds S] [Nonempty ι] {V : Set (Sigma α)}
     | @project Δ₁ Δ₂ τ X M f hf ts xs hrule hleg hxs hstep' =>
       exact ⟨V', h.stepProject hwfΔ hrun rfl (.project hf ts hrule hleg hxs hstep')⟩
 
+/-- **And the hypotheses it asks for are the old system's**, read through the step's own reading of
+its constraints: a constraint of the step's target outside `𝒞₁` is a constraint of the system the
+step started from (`hded0`, one of the five readings), so Definition 4.4's two halves travel from
+there. This is what discharges the endgame cases' `hok` where they are applied. -/
+theorem exists_noUnifOk_of_step [Kinds S] [Nonempty ι] {V : Set (Sigma α)}
+    {Γ₀ Λ Δ : XSystem S α ι} {ρ₀ : Subst S α α}
+    (hwfΛ : XSysWF Λ) (hrun : XNoUnifStar Λ ρ₀ Δ)
+    (hded0 : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Λ →
+      (⟨τ, X⟩ : Sigma α) ∉ V → XItem.ded X t ∈ Γ₀)
+    (hpreΓ : ∀ (τ : S.Srt) (X : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₀ →
+      ∃ x : α τ, t = fun _ => Term.var x)
+    (hnodupΓ : ∀ (τ : S.Srt) (X X' : α τ) (t : Val S α ι τ), XItem.ded X t ∈ Γ₀ →
+      XItem.ded X' t ∈ Γ₀ → X = X') :
+    ∃ V' : Set (Sigma α), XNoUnifOk V Λ ρ₀ Δ V' :=
+  exists_noUnifOk hwfΛ hrun (fun τ X t hit hV => hpreΓ τ X t (hded0 τ X t hit hV))
+    fun τ X X' t h h' hV hV' => hnodupΓ τ X X' t (hded0 τ X t h hV) (hded0 τ X' t h' hV')
+
 /-- **The record of a unification-free run fixes every variable the values mention.** This is the
 first of the two clauses the `Qadd` transport needs (finding 101), and it is free: conclusion (ii)
 says the record moves only a constraint's variable or one no value mentions, and §4.1's separation
