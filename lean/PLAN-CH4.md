@@ -6069,6 +6069,52 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    with no reference to the measure: *at a matching problem, the mgu's support is inside the
    variables of the patterns*.
 
+123. **`XMguClosed` is the wrong reading at the three rules that unify against a *rewrite rule*, and
+   it is false there — the right one is `MguClosed` at the step's own problem.** Finding 89 settled
+   that §4.5's bound `|Σμ|¹_st ≤ |Σ|¹_st` needs "every node of an image of `μ` is a substituted
+   term **of the system**", and the development took that as the hypothesis `XMguClosed` at all five
+   main rules. At `Constrain` it is right: the pair unified is two of the system's own terms. At
+   `Narrowing` and the two `Context` rules it is **not**, and not merely unproved — *false*.
+
+   **The witness.** `Narrowing` unifies the redex `t₀` against a **fresh** rewrite rule's left-hand
+   side `l`, so `μ`'s images may mention `l`'s variables, which the system does not have. Take
+   `Φ = {M ▷ f(x)}`, `ℱ = ∅`, so `st¹(Φ,Η) = {f(x), x}`; a rule `f(g(y)) → y` with `y` fresh;
+   redex `t₀ = f(x)`, which is narrowable, and `μ = mgu(f(x), f(g(y))) = {x ↦ g(y)}`. The narrowed
+   system is `{M ▷ y}`, whose terms are `{y}`, and `XMguClosed` asks the node `g(y)` of `μ x` to be
+   an instance of one of them — which it is not. So `ncard_xSt_le_narrowing`'s hypothesis was
+   unsatisfiable at a legitimate step, and `lem:term_princ`'s **third** conclusion was vacuous
+   there.
+
+   **The repair, and it is the thesis' own bound.** What is true is `MguClosed μ [(t₀, l)]`
+   (finding 89, now a theorem about every mgu): a node of an image is an instance of a node of the
+   **redex** or of the **rule**. Both are paid for — the redex's nodes are the system's own, and the
+   rule's are `st(ℛ)`, which is exactly what the `+ |ℛ|_st` in the third conclusion buys. One node
+   needs care, the redex itself: the narrowing *removes* it, so it is not among the narrowed
+   system's terms; but `t₀μ = lμ`, so it is an instance of `l` and lands in `st(ℛ)` after all. Every
+   other node of `t₀` is a *strict* subterm, which the redex cannot occur in (by size), so the
+   narrowing leaves it alone (`replaces_self_of_not_hasMatch`, `mem_subterms_of_hasMatch`) and it
+   is one of the narrowed system's terms. So the bound comes out at `|Σ|¹_st + |ℛ|_st`, not
+   `|Σ|¹_st + 2|ℛ|_st`, which the lossy route would give.
+
+   The two `Context` rules are the same story without the removal: they unify the values `tᵢ` of
+   rules the system has against the decomposition's `lᵢ`, so a node of an image is an instance of a
+   node of some `tᵢ` — a term of the system — or of some `lᵢ`, a node of `ℛ`
+   (`mem_image_of_mgu_context`).
+
+   **What this changes.** `xSt_substFo_subset_image_of_mem` and `ncard_xSt_le_of_block` take the set
+   the images are read against as a parameter, and `XTermSide` no longer carries `XMguClosed` at
+   all: each of its five cases asks instead that the step's unifier be **most general at the
+   problem the step unifies** — `Mgu μ [(t₀, l)]` at `Narrowing`, `Mgu μ [(u, v)]` at `Constrain`,
+   `Mgu μ (lᵢ against tᵢ)` at the two `Context` rules. That is a property of the *rule*, and the
+   completeness side constructs it (`exists_unifier_of_isubst_eq`, `exists_unifier_of_isubst_eqs`),
+   so finding 89's hypothesis is gone from `lem:term_princ` and what is left is finding 121's debt:
+   the rules do not yet record it.
+
+   `XPhaseConv`'s `cl`/`clpre` still carry `XMguClosed`, and there the reading is the right one:
+   the only priority rule that unifies is `Project`, whose pair is a rule's value against a
+   constraint's, both the system's own — so `xMguClosed_of_mgu` discharges it as soon as
+   `XStep.project` records `Mgu`.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

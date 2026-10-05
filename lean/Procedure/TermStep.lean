@@ -283,22 +283,36 @@ theorem xMguClosed_of_mgu {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι} {
   · exact mem_xSt_of_mem_subterms hu hc
   · exact mem_xSt_of_mem_subterms hv hc
 
-/-- **The terms of a substituted system are substituted terms**, which is what the bound on the
-number of them comes to. -/
-theorem xSt_substFo_subset_image {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
-    (hcl : XMguClosed Γ i μ) :
+/-- **The terms of a substituted system are substituted terms of a set the step bounds**, which is
+what the bound on the number of them comes to.
+
+The set is a parameter because `XMguClosed` — the images' nodes being instances of the *system's*
+terms — is **too strong at the rules that unify against a rewrite rule** (finding 123): there the
+unifier's images may mention the rule's own variables, and the right reading allows the nodes of
+`ℛ` as well, which is exactly what the `+ |ℛ|_st` in the bound pays for. -/
+theorem xSt_substFo_subset_image_of_mem {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
+    {W : Set (STerm S α)} (hst : xSt Γ i ⊆ W)
+    (hcl : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
+      q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) '' W) :
     xSt (xSubstFo μ Γ) i ⊆
-      (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSt Γ i := by
+      (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' W := by
   intro q hq
   rcases mem_xSt_substFo hq with ⟨p, hp, rfl⟩ | ⟨x, hx, hc⟩
-  · exact ⟨p, hp, rfl⟩
+  · exact ⟨p, hst hp, rfl⟩
   · by_cases hfix : μ x.1 x.2 = Term.var x.2
     · rw [hfix, Term.subterms_var, Set.mem_singleton_iff] at hc
       subst hc
-      refine ⟨⟨x.1, Term.var x.2⟩, hx, ?_⟩
+      refine ⟨⟨x.1, Term.var x.2⟩, hst hx, ?_⟩
       change (⟨x.1, (Term.var x.2).subst μ⟩ : STerm S α) = ⟨x.1, Term.var x.2⟩
       rw [Term.subst_var, hfix]
     · exact hcl x hfix q hc
+
+/-- **And at `XMguClosed` itself**, where the set is the system's own terms. -/
+theorem xSt_substFo_subset_image {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι}
+    (hcl : XMguClosed Γ i μ) :
+    xSt (xSubstFo μ Γ) i ⊆
+      (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) '' xSt Γ i :=
+  xSt_substFo_subset_image_of_mem subset_rfl hcl
 
 /-- **The same when the substituted list is only part of a bigger system**, which is the shape
 `Constrain` and `Narrowing` leave: the list they substitute has lost an item and gained normality
@@ -347,8 +361,11 @@ variable {μ : Subst S α α} {xs : List (Sigma α)}
 /-- **So a step that inserts a block adds at most the block's own terms**, substituted — and a
 substitution adds none of its own, by §4.1's convention on the unifiers (finding 89). -/
 theorem ncard_xSt_le_of_block [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {i : ι}
-    {T : Set (STerm S α)} (hcl : XMguClosed (Γ₁ ++ B ++ Γ₂) i μ) (hT : T.Finite)
-    (hB : xSt B i ⊆ T) :
+    {T : Set (STerm S α)}
+    (hcl : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
+      q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) ''
+        (xSt (Γ₁ ++ Γ₂) i ∪ T))
+    (hT : T.Finite) (hB : xSt B i ⊆ T) :
     (xSt (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) i).ncard
       ≤ (xSt (Γ₁ ++ Γ₂) i).ncard + T.ncard := by
   have hsplit : xSt (Γ₁ ++ B ++ Γ₂) i ⊆ xSt (Γ₁ ++ Γ₂) i ∪ T := by
@@ -362,7 +379,7 @@ theorem ncard_xSt_le_of_block [Finite ι] {Γ₁ Γ₂ B : XSystem S α ι} {i :
       ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst μ⟩ : STerm S α)) ''
         (xSt (Γ₁ ++ Γ₂) i ∪ T) := by
     rw [xSt_append, xSt_xRecordsFo, Set.union_empty]
-    exact (xSt_substFo_subset_image hcl).trans (Set.image_mono hsplit)
+    exact xSt_substFo_subset_image_of_mem hsplit hcl
   refine le_trans (Set.ncard_le_ncard h1 (((xSt_finite (Γ₁ ++ Γ₂) i).union hT).image _)) ?_
   exact le_trans (Set.ncard_image_le ((xSt_finite (Γ₁ ++ Γ₂) i).union hT))
     (Set.ncard_union_le _ _)
@@ -1553,13 +1570,24 @@ theorem exists_measVals_of_forall₂_narrows {e : ElemRepl S α} :
 /-- **`Narrowing` adds at most `st(ℛ)`-many terms**, which is `lem:term_princ`'s third conclusion
 at that rule: a node of a replaced term is either the replacement of a node of the old term — and
 the replacement is a *function*, `SynReplaces` being total and deterministic — or a node of what the
-replacement puts in, which is the rewrite rule's right-hand side. -/
+replacement puts in, which is the rewrite rule's right-hand side; and the unifier adds only nodes of
+the rule's **left**-hand side, substituted.
+
+Finding 123: the hypothesis is *not* `XMguClosed` of the narrowed system. The unifier here is taken
+of the redex against a rule's left-hand side, whose variables are **fresh**, so its images mention
+variables the system never had and `XMguClosed` is false at perfectly legitimate steps — unify
+`f(x)` with `f(g(y))` and the node `g(y)` of the image is an instance of no term of the system. What
+is true is `MguClosed` at the pair the step unifies: every node of an image is an instance of a node
+of the **redex** or of the **rule**, and both are paid for, the redex's nodes being the system's own
+and the rule's being `st(ℛ)`. The redex itself is the one node of it that the narrowing removes,
+and it is absorbed: `t₀μ = lμ`, so it is an instance of `l`. -/
 theorem ncard_xSt_le_narrowing [Finite ι] {R : Rules S α}
     {e : ElemRepl S α} {l : Term S α (S.resSort e.head)} {Γ Γ₁ : XSystem S α ι}
     {μ : Subst S α α} {xs : List (Sigma α)} {i : ι} (hR : R.Finite)
     (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
     (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
-    (hcl : XMguClosed (Γ₁ ++ xNorms e) i μ) :
+    (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
     (xSt (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i).ncard
       ≤ (xSt Γ i).ncard + (xStRules R).ncard := by
   classical
@@ -1575,11 +1603,38 @@ theorem ncard_xSt_le_narrowing [Finite ι] {R : Rules S α}
       change (⟨p.1, nar p⟩ : STerm S α) = ⟨p.1, p'⟩
       rw [Replaces.unique (hnarf p) hrep]
     · exact Or.inr (Set.mem_biUnion hRmem (Or.inr hc))
+  -- a node of the redex is one of the system's, bar the redex itself, which the unifier identifies
+  -- with the rule's left-hand side
+  have hredex : ∀ w ∈ (Term.app e.head rfl e.args : Term S α (S.resSort e.head)).subterms,
+      w ∈ ((fun w : STerm S α => (⟨w.1, nar w⟩ : STerm S α)) '' xSt Γ i) ∪ xStRules R ∨
+        (⟨w.1, w.2.subst μ⟩ : STerm S α) = ⟨S.resSort e.head, l.subst μ⟩ := by
+    rintro ⟨υ, t⟩ hw
+    rcases subOrSelf_of_mem_subterms hw with _ | hprop
+    · exact Or.inr (congrArg (fun t' => (⟨S.resSort e.head, t'⟩ : STerm S α))
+        (hmgu.unifies _ (List.mem_cons_self ..)))
+    · refine Or.inl (Or.inl ⟨⟨υ, t⟩, mem_xSt_of_mem_subterms ht₀ hw, ?_⟩)
+      have hnm : ¬ HasMatch (∅ : Rules S α) e t := by
+        intro hc
+        have h1 := Term.size_le_of_mem_subterms (mem_subterms_of_hasMatch hc)
+        have h2 := Term.size_lt_of_isProperSubterm hprop
+        dsimp only at h1 h2
+        omega
+      change (⟨υ, nar ⟨υ, t⟩⟩ : STerm S α) = ⟨υ, t⟩
+      rw [Replaces.unique (hnarf ⟨υ, t⟩) (replaces_self_of_not_hasMatch t hnm)]
   have hfin : (((fun w : STerm S α => (⟨w.1, nar w⟩ : STerm S α)) '' xSt Γ i)
       ∪ xStRules R).Finite := ((xSt_finite Γ i).image _).union (xStRules_finite hR)
   rw [xSt_append, xSt_xRecordsFo, Set.union_empty]
-  refine le_trans (Set.ncard_le_ncard
-      ((xSt_substFo_subset_image hcl).trans (Set.image_mono hsub)) (hfin.image _)) ?_
+  refine le_trans (Set.ncard_le_ncard (xSt_substFo_subset_image_of_mem hsub ?_) (hfin.image _)) ?_
+  · intro x hx q hq
+    obtain ⟨w, hw, rfl⟩ := MguClosed.of_mgu hmgu x hx q hq
+    obtain ⟨e', he, hwe⟩ := Set.mem_iUnion₂.mp hw
+    obtain rfl := List.mem_singleton.mp he
+    rcases hwe with hc | hc
+    · rcases hredex w hc with hc' | hc'
+      · exact ⟨w, hc', rfl⟩
+      · exact ⟨⟨S.resSort e.head, l⟩, Or.inr (Set.mem_biUnion hRmem
+          (Or.inl (Term.self_mem_subterms _))), hc'.symm⟩
+    · exact ⟨w, Or.inr (Set.mem_biUnion hRmem (Or.inl hc)), rfl⟩
   refine le_trans (Set.ncard_image_le hfin) (le_trans (Set.ncard_union_le _ _) ?_)
   exact Nat.add_le_add_right (Set.ncard_image_le (xSt_finite Γ i)) _
 
@@ -2387,25 +2442,58 @@ theorem xSt_block₁_subset (d : Decomp l) (Ys : (q : Sigma (Hole S α)) → α 
     exact d.mem_subterms_of_mem_pars (List.mem_append_left _ (List.mem_append_right _ hp))
   · exact Set.mem_biUnion hRmem (Or.inr hwq)
 
+/-- **What a `Context` step's unifier puts there** (finding 123): the two `Context` rules unify the
+values `tᵢ` of rules the system has against the decomposition's `lᵢ`, which are nodes of a rewrite
+rule, so — exactly as at `Narrowing` — `XMguClosed` is the wrong reading and `MguClosed` at the
+step's own problem is the right one. A node of an image is then an instance of a node of some `tᵢ`,
+which is a term of the system, or of some `lᵢ`, which is a node of `ℛ`. -/
+theorem mem_image_of_mgu_context [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {r : Term S α τ₀} {μ : Subst S α α} (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
+    ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 → ∀ q ∈ (μ x.1 x.2).subterms,
+      q ∈ (fun w : STerm S α => (⟨w.1, w.2.subst μ⟩ : STerm S α)) ''
+        (xSt (Γ₁ ++ Γ₂) i ∪ xStRules R) := by
+  intro x hx q hq
+  obtain ⟨w, hw, rfl⟩ := MguClosed.of_mgu hmgu x hx q hq
+  obtain ⟨e, he, hwe⟩ := Set.mem_iUnion₂.mp hw
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp he
+  refine ⟨w, ?_, rfl⟩
+  rcases hwe with hc | hc
+  · refine Or.inl (mem_xSt_of_mem_subterms
+      (q := (⟨p.1, tv p.1 p.2 i⟩ : STerm S α)) ?_ hc)
+    exact mem_xSt_of_mem_measVals (q := ⟨p.1, tv p.1 p.2⟩) (hrules p hp)
+      (by rw [XItem.measVals]; exact List.mem_singleton_self _) i
+  · refine Or.inr (Set.mem_biUnion hRmem (Or.inl (Term.subterms_subset
+      (q := (⟨p.1, p.2⟩ : STerm S α)) ?_ hc)))
+    exact d.mem_subterms_of_mem_pars (List.mem_append_left _ (List.mem_append_left _ hp))
+
 /-- **So a `Context-2` step adds at most `st(ℛ)`-many terms.** -/
 theorem ncard_xSt_le_context₂ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} {r : Term S α τ₀} {μ : Subst S α α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {r : Term S α τ₀} {μ : Subst S α α}
     {xs : List (Sigma α)} (hR : R.Finite) (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
-    (hcl : XMguClosed (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) i μ) :
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
     (xSt (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
       ≤ (xSt (Γ₁ ++ Γ₂) i).ncard + (xStRules R).ncard :=
-  ncard_xSt_le_of_block hcl (xStRules_finite hR) (xSt_block₂_subset d Ys rcp ctx' hRmem i)
+  ncard_xSt_le_of_block (mem_image_of_mgu_context d hRmem hrules hmgu) (xStRules_finite hR)
+    (xSt_block₂_subset d Ys rcp ctx' hRmem i)
 
 /-- **And so does a `Context-1` step.** -/
 theorem ncard_xSt_le_context₁ [Finite ι] (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι} {i : ι}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {r : Term S α τ₀} {μ : Subst S α α} {xs : List (Sigma α)} (hR : R.Finite)
     (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
-    (hcl : XMguClosed (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) i μ) :
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
     (xSt (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) i).ncard
       ≤ (xSt (Γ₁ ++ Γ₂) i).ncard + (xStRules R).ncard :=
-  ncard_xSt_le_of_block hcl (xStRules_finite hR) (xSt_block₁_subset d Ys rcp rcp' hRmem i)
+  ncard_xSt_le_of_block (mem_image_of_mgu_context d hRmem hrules hmgu) (xStRules_finite hR)
+    (xSt_block₁_subset d Ys rcp rcp' hRmem i)
 
 end Context
 

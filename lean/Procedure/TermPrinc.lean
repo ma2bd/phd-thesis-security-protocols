@@ -333,7 +333,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
     narrowing {Γ Γ₁ Δ Δ' : XSystem S α ι} {e : ElemRepl S α}
       {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)}
       (hRmem : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
-      (hclstep : XMguClosed (Γ₁ ++ xNorms e) i μ)
+      (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)])
       (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
       (ht₀ : (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xNarrSet R Γ i)
       (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
@@ -347,7 +347,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
     convention on it. -/
     constrain {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
       {μ : Subst S α α} {xs : List (Sigma α)}
-      (hclstep : XMguClosed (Γ₁ ++ XItem.eq u v :: Γ₂) i μ)
+      (hmgu : Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)])
       (hsupp : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
         (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
           xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i) :
@@ -368,7 +368,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
-      (hclstep : XMguClosed (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) i μ)
+      (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
       (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
       (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
         = Val.isubst (diag μ) (fun _ => q.2))
@@ -393,7 +393,7 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
       {μ : Subst S α α} {xs : List (Sigma α)}
       (hRmem : (⟨τ₀, l, r⟩ : Rule S α) ∈ R)
-      (hclstep : XMguClosed (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) i μ)
+      (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
       (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
           (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
       (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
@@ -441,17 +441,17 @@ theorem measT_lt_of_phase (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hstop : ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ) :
     measT R Z Cst Δ' i < measT R Z Cst Γ i := by
   cases hside with
-  | narrowing hRmem hclstep hnar ht₀ hsupp hrm =>
+  | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
     exact measT_lt_narrowing_of_phase i hR hnar ht₀ hsupp hrm hoktgt hconv hphase hdis
-  | constrain hclstep hsupp =>
+  | constrain hmgu hsupp =>
     exact measT_lt_constrain_of_phase i hR hsupp hoktgt hconv hphase hdis
   | relate X₀ hrule hX₀ =>
     exact measT_lt_relate i hR hsubt hC hok hresΓ hrule hX₀ hconv hphase hresΔ hdis
       (hstop Δ hphase.toPrioStar)
-  | context₂ d hproper hRmem hclstep hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
+  | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
     exact measT_lt_context₂ i hR hsubt hC d hproper hRmem hrules hunif hsupp hxs hqfresh hYnew
       hsuppl hok hresΓ hoktgt hconv hphase hresΔ hdis hzone (hstop Δ hphase.toPrioStar)
-  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
       hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
     cases hcut with
     | @mk Λ₁ Λ₂ υ₀ M N t hded hN hprec =>
@@ -491,18 +491,23 @@ theorem ncard_xSt_le_of_phase (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSystem S
     hconv.cl (hphase.toPrioStar.trans hdis.toPrioStar)).pre.st
   refine le_trans htail ?_
   cases hside with
-  | narrowing hRmem hclstep hnar ht₀ hsupp hrm =>
-    exact ncard_xSt_le_narrowing hR hRmem hnar hclstep
-  | constrain hclstep hsupp =>
-    exact le_trans (ncard_xSt_le_constrain hclstep) (Nat.le_add_right _ _)
+  | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
+    exact ncard_xSt_le_narrowing hR hRmem hnar ht₀.1 hmgu
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
+    refine le_trans (ncard_xSt_le_constrain (xMguClosed_of_mgu ?_ ?_ hmgu))
+      (Nat.le_add_right _ _)
+    · exact mem_xSt_of_mem_measVals (q := ⟨τ, u⟩)
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
+    · exact mem_xSt_of_mem_measVals (q := ⟨τ, v⟩)
+        (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i
   | relate X₀ hrule hX₀ =>
     exact le_trans (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf (hok.relate hrule hX₀).wf
       hok.strat hX₀).pre.st (Nat.le_add_right _ _)
-  | context₂ d hproper hRmem hclstep hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
-    exact ncard_xSt_le_context₂ d hR hRmem hclstep
-  | context₁ d hproper hRmem hclstep hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg hsuppl
+  | context₂ d hproper hRmem hmgu hrules hunif hsupp hxs hqfresh hYnew hsuppl hzone =>
+    exact ncard_xSt_le_context₂ d hR hRmem hrules hmgu
+  | context₁ d hproper hRmem hmgu hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg hsuppl
       hadded hzone hcut hlen =>
-    exact ncard_xSt_le_context₁ d hR hRmem hclstep
+    exact ncard_xSt_le_context₁ d hR hRmem hrules hmgu
 
 section StClauseEq
 
@@ -534,11 +539,11 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
     xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
       hconv.cl (hphase.toPrioStar.trans hdis.toPrioStar)
   cases hside with
-  | narrowing hRmem hclstep hnar ht₀ hsupp hrm =>
+  | narrowing hRmem hmgu hnar ht₀ hsupp hrm =>
     have h1 := xNarr_lt_of_narrowing (R := R) hnar ht₀ hsupp hrm
     have h2 := htail.pre.narr
     omega
-  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hclstep hsupp =>
+  | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
     have h1 := cCount_constrain (Γ₁ := Γ₁) (Γ₂ := Γ₂) (u := u) (v := v) μ xs
     have h2 := htail.pre.c
     omega
@@ -546,7 +551,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
     exact le_trans htail.pre.st
       (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf (hok.relate hrule hX₀).wf
         hok.strat hX₀).pre.st
-  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hclstep hrules hunif hsupp hxs
+  | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
       hqfresh hYnew hsuppl hzone =>
     -- the step's own fourth-component equality, read off the phase's: the first has not moved, so
     -- the fourth is monotone across the step and across the tail, and both ends agree
@@ -576,7 +581,7 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
     obtain ⟨hμ, -⟩ := context₂_insert_data d hrules hunif hsupp hxs hqfresh hμnres
     exact le_trans htail.pre.st (Set.ncard_le_ncard
       (xSt_subset_of_block₂ d hμ hrules hunif) (xSt_finite (Γ₁ ++ Γ₂) i))
-  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
+  | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
       hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
     -- the same two components, read at the phase's end, which is where this rule's fourth is read
     have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
@@ -759,11 +764,11 @@ theorem le_of_termRun (i : ι) (hR : R.Finite) {m n : ℕ} {Γ Λ : XSystem S α
       xTermPreStep_of_prioStar (R := R) i hR hoktgt.wf hoktgt.strat hoktgt.nps
         hconv.cl (hphase.toPrioStar.trans hdis.toPrioStar)
     cases hside with
-    | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hclstep hnar ht₀ hsupp hrm =>
+    | @narrowing Γ₀ Γ₁ _ _ e l μ xs hRmem hmgu hnar ht₀ hsupp hrm =>
       have h1 := xNarr_lt_of_narrowing (R := R) hnar ht₀ hsupp hrm
       have h2 := cCount_narrowing (μ := μ) (xs := xs) hnar
       exact ⟨by have := htail.pre.narr; omega, by have := htail.pre.c; omega⟩
-    | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hclstep hsupp =>
+    | @constrain Γ₁ Γ₂ _ _ τ u v μ xs hmgu hsupp =>
       have h1 := xNarr_le_of_constrain (R := R) (v := v) hsupp
       have h2 := cCount_constrain (Γ₁ := Γ₁) (Γ₂ := Γ₂) (u := u) (v := v) μ xs
       exact ⟨by have := htail.pre.narr; omega, by have := htail.pre.c; omega⟩
@@ -771,14 +776,14 @@ theorem le_of_termRun (i : ι) (hR : R.Finite) {m n : ℕ} {Γ Λ : XSystem S α
       have hstep := (xTermPreStep_relate (R := R) i hR X₀ hrule hok.wf
         (hok.relate hrule hX₀).wf hok.strat hX₀).pre
       exact ⟨le_trans htail.pre.narr hstep.narr, le_of_eq (htail.pre.c.trans hstep.c)⟩
-    | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hclstep hrules hunif hsupp hxs
+    | @context₂ Γ₁ Γ₂ _ _ τ₀ l r d hproper Ys rcp ctx' tv μ xs hRmem hmgu hrules hunif hsupp hxs
         hqfresh hYnew hsuppl hzone =>
       have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
         (B := d.block₂ Ys rcp ctx') (xs := xs)
         (fun it hit => List.mem_append_left _ (List.mem_append_right _ hit)) hsupp hxs hunif
       exact ⟨le_trans htail.pre.narr (xNarr_le_of_context₂ d Ys rcp ctx' hnorm),
         le_of_eq (htail.pre.c.trans (cCount_context₂ d Ys rcp ctx' μ xs))⟩
-    | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hclstep hr hrules hsame
+    | @context₁ Γ₁ Γ₂ _ _ Δ'' τ₀ l r d hproper Ys rcp rcp' tv μ xs hRmem hmgu hr hrules hsame
         hunif hsupp hxs hqfresh hYnew hμimg hsuppl hadded hzone hcut hlen =>
       have hnorm := xStNorm_image_of_block (d := d) (Γ₁ := Γ₁) (Γ₂ := Γ₂) (i := i) (tv := tv)
         (B := d.block₁ Ys rcp rcp' r) (xs := xs)
