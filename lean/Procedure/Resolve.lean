@@ -409,6 +409,7 @@ theorem comp_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M
       q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
       q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, t i, Term.app f hf fun k => ts k i⟩ : Rule S α)])
     (hXrec : rc τ X = M.subst rc) (hlv : compFo μ lv = lv)
     (hfin : RFinite (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) rc lv)
     (hfin' : RFinite (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
@@ -471,7 +472,8 @@ theorem comp_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M
     refine hparsρ p ?_
     rw [hparsmod]
     exact hp
-  refine ⟨.project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars,
+  refine ⟨.project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars
+      hmgu,
     XSatBy.project xs hXrec hlv hμ hsat, fun he => ⟨?_, ?_⟩, fun k Ψ υ u => ?_⟩
   · subst he
     exact measLe_project hlv hrcabs hfin hfin' (xTotStratSys_of_but_none hwf hstrat)
@@ -509,6 +511,7 @@ theorem comp_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
       q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)])
     (hlv : compFo μ lv = lv) (hnorm : ∀ i : ι, Normal R (Val.isubst lv u i))
     (hfin : RFinite (Γ₁ ++ XItem.eq u v :: Γ₂) rc lv)
     (hfin' : RFinite (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv)
@@ -522,7 +525,7 @@ theorem comp_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S
         (measOf R rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
       rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv
         ≤ rFun (Γ₁ ++ XItem.eq u v :: Γ₂) rc lv :=
-  ⟨.constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars,
+  ⟨.constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu,
     XSatBy.constrain xs hlv hμ hnorm hsat,
     measLt_constrain hlv hfin hfin' hstrat hstrat' (xFactsStrat_constrain hstrat)
       (fun _ _ _ _ h => eqn_mem_constrain h),
@@ -609,9 +612,9 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
   -- and the rule's own lemma does the rest
   have hstep : XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
       (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) :=
-    .constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars
+    .constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars hmgu
   obtain ⟨-, hsat', hlt, hle⟩ :=
-    comp_constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars hlv hnu hfin (hfin' _ hstep)
+    comp_constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars hmgu hlv hnu hfin (hfin' _ hstep)
       hstrat (xTotStratSys_constrain hwf (hwf.constrain hnd hfresh) hstrat) hsat
   -- the step publishes the parameters the system published, so the recipes stay legal
   have hpars : xPars (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)

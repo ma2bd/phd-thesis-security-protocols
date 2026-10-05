@@ -2284,6 +2284,23 @@ theorem tvRen_ren (hinv : RenInv ρ σ) (tv : ∀ τ : S.Srt, Term S α τ → V
   change Val.isubst (diag ρ.toSubst) (tv τ ((m.subst ρ.toSubst).subst σ.toSubst)) = _
   rw [Term.subst_ren_ren hinv.left]
 
+/-- **The unification problem a renamed `Context` step poses is the renamed problem** — the list
+bookkeeping `Mgu.ren` has to be read through: the renamed decomposition's `lᵢ` are the renamed ones
+(`Decomp.ren_ls`) and the re-indexed `tv` gives the renamed value there (`tvRen_ren`). -/
+theorem eqs_ren_of_decomp [Kinds S] [DecidableEq (Sigma α)] (hinv : RenInv ρ σ) {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l)
+    (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (i : ι) :
+    ((d.ren hinv).ls.map fun q => (⟨q.1, tvRen ρ σ tv q.1 q.2 i, q.2⟩ : Rule S α))
+      = (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)).map (substEqn ρ.toSubst) := by
+  rw [Decomp.ren_ls, List.map_map, List.map_map]
+  refine List.map_congr_left fun q _ => ?_
+  have h1 : tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2) i = (tv q.1 q.2 i).subst ρ.toSubst := by
+    rw [tvRen_ren hinv, isubst_diag_apply]
+  change (⟨q.1, tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2) i, holeRen ρ q.1 q.2⟩ : Rule S α)
+    = ⟨q.1, (tv q.1 q.2 i).subst ρ.toSubst, (q.2).subst ρ.toSubst⟩
+  rw [h1]
+  rfl
+
 /-- **Reading a renamed context under the re-indexed recipes is reading it and then renaming** —
 the commutation both `Context` rules' recipes need. -/
 theorem subst_rcpRen (hinv : RenInv ρ σ) (rcp : Subst S (Hole S α) α) {τ : S.Srt}
@@ -2699,7 +2716,8 @@ theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} 
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
       q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) :
+      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, t i, Term.app f hf fun k => ts k i⟩ : Rule S α)]) :
     XStep (xRen ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
       (some (xRen ρ (xSubstFo μ (xSubstSo (oneSubst X M)
         (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++ xRecordsFo xs μ))) := by
@@ -2749,7 +2767,12 @@ theorem xStep_project_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S α ι} 
   simp only [xRen_append, xRen_cons, XItem.ren] at hμ'
   simp only [xRen_append, xRen_cons, XItem.ren, isubst_diag_app] at hrule' hμ' ⊢
   refine XStep.project hf (fun i => Val.isubst (diag ρ.toSubst) (ts i)) hrule'
-    (xRecipeOpen_ren hleg) hX' hcovt' ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_
+    (xRecipeOpen_ren hleg) hX' hcovt' ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_ (fun i => ?_)
+  case refine_6 =>
+    have h := Mgu.ren (ρ := ρ) (σ := σ) hinv (hmgu i)
+    simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs,
+      Term.subst_app] at h
+    simpa [isubst_diag_apply] using h
   · rw [← isubst_diag_app]
     exact hunif'
   · intro p hp
@@ -2786,9 +2809,9 @@ theorem xStep_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α ι} (hstep : XStep
   cases hstep with
   | coalesce hne => exact xStep_coalesce_ren hinv hne
   | imitate hf hpub Xs ts hXs hXsnd => exact xStep_imitate_ren hinv hf hpub Xs ts hXs hXsnd
-  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
     exact xStep_project_ren hinv hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh
-      hμimg hμvars
+      hμimg hμvars hmgu
 
 /-! ### Table 4.2's rules -/
 
@@ -2823,7 +2846,8 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
     (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
     (ht₀vars : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xPhiVars Γ)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset) :
+      q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
     XMainStep R (xRen ρ Γ) (xRen ρ (xSubstFo μ (Γ' ++ xNorms e) ++ xRecordsFo xs μ)) := by
   have hinj : Function.Injective (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) :=
     Ren.sigma_injective hinv.injective
@@ -2920,6 +2944,11 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
   exact XMainStep.narrowing (ρ := e.ren ρ) (l := l.subst ρ.toSubst) hR'
     (fun y => Term.subst_ne_var_of_ne_var hl y) hrvars' hunif' (xRen_narrows hinv.left hnar) hμ'
     hsupp' hxs' hnorm' (hxsnd.map hinj) hxsfresh' hμimg' hvfo' hlfresh' ht₀vars' hμvars'
+    (by
+      have h := Mgu.ren (ρ := ρ) (σ := σ) hinv hmgu
+      simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs,
+        Term.subst_app] at h
+      exact h)
 
 /-- **`Context-1` replays.** Twenty-eight premises: eleven are the shared ones above, four are the
 unifier's, and the four remaining are about the second recipe `M'` — that it agrees with `M` away
@@ -2958,7 +2987,8 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren :
     (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
     XMainStep R (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)) := by
   have hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R :=
@@ -3024,6 +3054,7 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren :
     (hxsnd.map (Ren.sigma_injective hinv.injective)) (xCtxXsfresh_ren hinv hxsfresh)
     (xCtxMuimg_ren hinv hμimg) (xCtxQfo_ren hinv hqfo) (xCtxQfresh_ren hinv hqfresh)
     (xCtxMuvars_ren hinv hμvars)
+    (fun i => by rw [eqs_ren_of_decomp hinv d tv i]; exact Mgu.ren hinv (hmgu i))
 
 /-- **`Context-2` replays.** The same eleven shared premises, and in place of `Context-1`'s second
 recipe the second context `D'`: public, instantiating to `r`, and over holes the first
@@ -3056,7 +3087,8 @@ theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren :
     (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
     XMainStep R (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)) := by
   have hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R :=
@@ -3085,6 +3117,7 @@ theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren :
     (hxsnd.map (Ren.sigma_injective hinv.injective)) (xCtxXsfresh_ren hinv hxsfresh)
     (xCtxMuimg_ren hinv hμimg) (xCtxQfo_ren hinv hqfo) (xCtxQfresh_ren hinv hqfresh)
     (xCtxMuvars_ren hinv hμvars)
+    (fun i => by rw [eqs_ren_of_decomp hinv d tv i]; exact Mgu.ren hinv (hmgu i))
 
 /-- **`Constrain` replays**, by the same blocks as `Project` — its premises are the unifier's, over
 the two values it unifies rather than a rule and a constraint. -/
@@ -3097,7 +3130,8 @@ theorem xMainStep_constrain_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S �
     (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
       q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
     XMainStep R (xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)) := by
   set img : Sigma α → Sigma α := fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) with himg
@@ -3118,7 +3152,12 @@ theorem xMainStep_constrain_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ : XSystem S �
   simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren] at hμ' ⊢
   rw [xRecordsFo_ren hinv, ← xSubstFo_ren hinv.left]
   simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren]
-  refine XMainStep.constrain ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_
+  refine XMainStep.constrain ?_ hμ' hsupp' ?_ (hxsnd.map hinj) ?_ ?_ ?_ (fun i => ?_)
+  case refine_6 =>
+    have h := Mgu.ren (ρ := ρ) (σ := σ) hinv (hmgu i)
+    simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs] at h
+    rw [isubst_diag_apply, isubst_diag_apply]
+    exact h
   · rw [isubst_lvRen_fo hinv.left, isubst_lvRen_fo hinv.left, hunif]
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
@@ -3199,20 +3238,21 @@ theorem xMainStep_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenCl
     XMainStep R (xRen ρ Γ) (xRen ρ Δ) := by
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
-      ht₀vars hμvars =>
+      ht₀vars hμvars hmgu =>
     exact xMainStep_narrowing_ren hinv hRren hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd
-      hxsfresh hμimg hvfo hlfresh ht₀vars hμvars
-  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
-    exact xMainStep_constrain_ren hinv hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars
+      hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact xMainStep_constrain_ren hinv hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu
   | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
-      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     exact xMainStep_context₁_ren hinv hRren hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame
       hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
-      hqfresh hμvars
+      hqfresh hμvars hmgu
   | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
-      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     exact xMainStep_context₂_ren hinv hRren hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
-      hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+      hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars hmgu
   | relate X₀ hrule hX₀ => exact xMainStep_relate_ren hinv X₀ hrule hX₀
   | discard hded hN hprec => exact xMainStep_discard_ren hinv hded hN hprec
 

@@ -129,7 +129,7 @@ theorem exists_noUnifStep_of_xStep {Γ Δ : XSystem S α ι} (hstep : XStep Γ (
   | coalesce hne => exact ⟨_, .coalesce hne⟩
   | imitate hf hpub Xs ts hXs hXsnd => exact ⟨_, .imitate hf hpub Xs ts hXs hXsnd⟩
   | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
-      hxsfresh hμimg hμvars =>
+      hxsfresh hμimg hμvars hmgu =>
     -- the values the unifier may move are the system's own
     have hvt : ∀ p ∈ Val.vars t ∪
         Val.vars (fun j => Term.app f hf fun k => ts k j : Val S α ι τ),
@@ -178,6 +178,7 @@ theorem exists_noUnifStep_of_xStep {Γ Δ : XSystem S α ι} (hstep : XStep Γ (
     refine .project hf ts hrule hleg (fun p hp => (hxs p hp).elim id id) ?_
     rw [← hre]
     exact .project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars
+      hmgu
 
 /-- **And so a whole phase of them is a run that applies no unifier**, which is where
 `lem:preres_nounif` and the endgame get their hypothesis. -/

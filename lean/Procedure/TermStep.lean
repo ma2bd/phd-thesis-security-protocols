@@ -283,6 +283,23 @@ theorem xMguClosed_of_mgu {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι} {
   · exact mem_xSt_of_mem_subterms hu hc
   · exact mem_xSt_of_mem_subterms hv hc
 
+/-- **And `Project` supplies it outright** (finding 124): the pair that rule unifies is a rule's
+value against a constraint's, both of them the system's own terms, so `XMguClosed` — which reads
+the images against *the system* — is the right reading there, unlike at the three rules that unify
+against a rewrite rule (finding 123). This is `XPhaseConv`'s `cl` discharged at the only priority
+rule that unifies. -/
+theorem xMguClosed_of_project {Γ₁ Γ₂ : XSystem S α ι} {i : ι} {τ : S.Srt} {X : α τ}
+    {t : Val S α ι τ} {M : Term S α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (k : Fin (S.arity f)) → Val S α ι (S.argSort f k)} {μ : Subst S α α}
+    (hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) M t)
+    (hmgu : ∀ j : ι, Mgu μ [(⟨τ, t j, Term.app f hf fun k => ts k j⟩ : Rule S α)]) :
+    XMguClosed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun k => ts k j) :: Γ₂) i μ :=
+  xMguClosed_of_mgu
+    (mem_xSt_of_mem_measVals (q := ⟨τ, t⟩) hrule (by simp [XItem.measVals]) i)
+    (mem_xSt_of_mem_measVals (q := ⟨τ, fun j => Term.app f hf fun k => ts k j⟩)
+      (List.mem_append_right _ (List.mem_cons_self ..)) (by simp [XItem.measVals]) i)
+    (hmgu i)
+
 /-- **The terms of a substituted system are substituted terms of a set the step bounds**, which is
 what the bound on the number of them comes to.
 

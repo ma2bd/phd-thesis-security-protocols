@@ -74,7 +74,7 @@ theorem XPhaseOk.narrowing {Γ Δ : XSystem S α ι} (h : XPhaseOk Γ rc)
         (fun p hp => xPhiVars_subset_xValVars _ (ht₀vars p hp)) h.sep,
       xNpsOk_narrowing hl hunif hnar hsupp hxs hnorm h.nps,
       xValsOk_of_step h.vals (XTrans.main (.narrowing hR hl hrvars hunif hnar hμ hsupp hxs
-        hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars hμvars)),
+        hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu)),
       fun p hp => ?_, fun Zs υ A B hmem => h.avoids Zs υ A B (eqn_mem_of_narrowing hnar hmem)⟩,
       xTotStratSys_narrowing hnar h.wf hwf' h.tot,
       xTotStratEqns_narrowing hnar h.wf hwf' h.toteqn⟩
@@ -497,7 +497,7 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
       hmgu, hstep, hrc', hsat', hlt, hle⟩ :=
     exists_constrain_of_not_resolved hER hconf hinv.wf hrc hinv.tot hinv.sep i₀ hsat hpre.pre
       hnotres hz
-  have hinv' := hinv.constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars
+  have hinv' := hinv.constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars hmgu
   set Γ' := xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo zs μ with hΓ'
   have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i))
       ((xVnps Γ').sup (dedLevel Γ')) Γ' rc lv True := by

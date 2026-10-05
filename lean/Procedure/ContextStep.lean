@@ -910,7 +910,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     obtain ⟨-, hrcokf, hsatf, hltf⟩ :=
       comp_context₂ hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
         hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo
-        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hstrict
+        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm habs.2 hstrict
     -- the assignment the step moves to is the old one on the frame below the designated
     -- constraint's arity: every variable such a rule asks for is one a *lower* constraint
     -- introduces (`dedLevel_lt_of_mem_xFrameVars`), and the block carries no rule of its own
@@ -1447,7 +1447,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     obtain ⟨hstepf, hrcokf, hsatf, hltf⟩ :=
       comp_context₁ hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
         hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo
-        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hrnorm hstrict
+        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hrnorm habs.2 hstrict
     -- the assignment the step moves to is the old one on the frame below the designated
     -- constraint's arity. The set it is read over has to be closed under the rules of the system
     -- the step *builds*, and that system has one more rule than the old: the one it publishes,

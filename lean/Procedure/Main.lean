@@ -552,7 +552,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
       (ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xPhiVars Γ)
       (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-        q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset) :
+        q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+      (hmgu : Mgu μ [(⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α)]) :
       XMainStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ)
   | /-- **Constrain**: solve an equation of `𝒞` by syntactic unification. §4.1's convention that the
     unifier creates no variables is a premise here, as it is on `Project` and the other rules that
@@ -565,7 +566,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
       (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
         q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
-      (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
+      (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+      (hmgu : ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
       XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
         (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
   | /-- **Context-1**: a reduction takes place inside a context of terms the frame knows, and what
@@ -614,7 +616,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
       (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
       (hμvars : ∀ p ∈ xs, ∀ r ∈ (μ p.1 p.2).varFinset,
-        ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+        ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
       XMainStep R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
   | /-- **Context-2**: the same, when the reduction yields a term the *same* decomposition already
@@ -647,7 +650,8 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
       (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
       (hμvars : ∀ p ∈ xs, ∀ r ∈ (μ p.1 p.2).varFinset,
-        ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+        ∃ q ∈ d.ls, r ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+      (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
       XMainStep R (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
   | /-- **Relate**: collect a new visible equality between known terms. `X₀` is fresh of the
@@ -720,7 +724,7 @@ theorem XContext₁Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
   | mk hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp hxs
       hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     exact .context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
-      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
 
 /-- **The `Context-2` rule read as a relation of its own**, its premises bundled, for the same
 reason `XNarrowStep` is: a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without answering
@@ -769,7 +773,7 @@ theorem XContext₂Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
   | mk hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
       hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     exact .context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp
-      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
 
 /-- **The `Narrowing` rule read as a relation of its own**, its premises bundled. `XMainStep`'s
 constructor carries all of them, but a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without
@@ -806,7 +810,7 @@ theorem XNarrowStep.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
   | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
       hμvars hmgu =>
     exact .narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo
-      hlfresh ht₀vars hμvars
+      hlfresh ht₀vars hμvars hmgu
 
 end Rules
 

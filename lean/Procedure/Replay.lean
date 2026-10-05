@@ -503,7 +503,8 @@ theorem xStep_project_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
     (hxsnd : xs.Nodup) (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ')
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ')
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ)) :
+      q ∈ Val.vars t ∪ Val.vars (fun j => Term.app f hf fun i => ts i j : Val S α ι τ))
+    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, t i, Term.app f hf fun k => ts k i⟩ : Rule S α)]) :
     ∃ Δ : XSystem S α ι, XStep Γ (some Δ) ∧
       XSubN Δ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ'₁ ++ XItem.solSo X M :: Γ'₂)) ++
         xRecordsFo xs μ) := by
@@ -548,7 +549,7 @@ theorem xStep_project_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S α ι} 
     ?_, ?_⟩
   · rw [hdec]
     refine XStep.project hf ts ((xRule_congr hdΓ).mpr hrule)
-      (xRecipeOpen_congr hA.symm hleg) hX ?_ hunif hμ' hsupp hxs hxsnd ?_ ?_ hμvars
+      (xRecipeOpen_congr hA.symm hleg) hX ?_ hunif hμ' hsupp hxs hxsnd ?_ ?_ hμvars hmgu
     · rw [xCovered_congr hA]
       exact hcovt
     · exact fun p hp hc => hxsfresh p hp (xIntro_mono hsubΓ hc)
@@ -569,9 +570,9 @@ theorem xStep_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XStep Γ'
   | coalesce hne => exact xStep_coalesce_subN h hne rfl
   | imitate hf hpub Xs ts hXs hXsnd =>
     exact xStep_imitate_subN h hf hpub Xs ts rfl (fun i => hXs i) hXsnd
-  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
     exact xStep_project_subN h hf ts rfl hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
-      hxsfresh hμimg hμvars
+      hxsfresh hμimg hμvars hmgu
 
 end Pre
 
@@ -689,7 +690,8 @@ theorem xMainStep_constrain_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S �
     (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hxsnd : xs.Nodup)
     (hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ')
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ')
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'₁ ++ Γ'₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
@@ -722,7 +724,7 @@ theorem xMainStep_constrain_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S �
   refine ⟨xSubstFo μ (A ++ B ++ [XItem.norm u]) ++ xRecordsFo xs μ, ?_, ?_⟩
   · rw [hdec]
     refine XMainStep.constrain hunif
-      (foOk_mono (XSubN.subset ⟨hdnew, hnorms⟩) hμ) hsupp hxs hxsnd ?_ ?_ hμvars
+      (foOk_mono (XSubN.subset ⟨hdnew, hnorms⟩) hμ) hsupp hxs hxsnd ?_ ?_ hμvars hmgu
     · exact fun p hp hc => hxsfresh p hp (xIntro_mono hsubΓ hc)
     · intro p hp q hq
       obtain ⟨h1, h2⟩ := hμimg p hp q hq
@@ -811,7 +813,8 @@ theorem xMainStep_narrowing_subN (h : XSubN Γ Γ') {Γ'nar : XSystem S α ι} {
     (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ')
     (ht₀vars : ∀ p ∈ (Term.app e.head rfl e.args).varFinset, p ∈ xPhiVars Γ')
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
-      q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset) :
+      q ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)]) :
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'nar ++ xNorms e) ++ xRecordsFo xs μ) := by
   obtain ⟨Γnar, hnarΓ⟩ := exists_narrows_system (ρ := e) Γ
@@ -834,7 +837,7 @@ theorem xMainStep_narrowing_subN (h : XSubN Γ Γ') {Γ'nar : XSystem S α ι} {
   refine ⟨xSubstFo μ (Γnar ++ xNorms e) ++ xRecordsFo xs μ, ?_, ?_⟩
   · refine XMainStep.narrowing hR hl hrvars hunif hnarΓ
       (foOk_mono (XSubN.subset ⟨hd, hnorms⟩) hμ) hsupp hxs
-      ?_ hxsnd ?_ ?_ ?_ ?_ ?_ hμvars
+      ?_ hxsnd ?_ ?_ ?_ ?_ ?_ hμvars hmgu
     · intro υ t ht i
       exact hnorm υ t (h.2 _ ht rfl) i
     · exact fun p hp hc => hxsfresh p hp (xIntro_mono h.subset hc)
@@ -889,7 +892,8 @@ theorem xMainStep_context₁_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
     (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved Γ')
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars Γ')
     (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'₁ ++ d.block₁ Ys rcp rcp' r ++ Γ'₂) ++ xRecordsFo xs μ) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
@@ -923,7 +927,8 @@ theorem xMainStep_context₁_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
     refine XMainStep.context₁ hR d hproper hr rcp rcp' zc Ys
       (fun q hq => (xRule_congr hdAB).mpr (hrules q hq)) hfresh hsame hzpub hzc hzfix hunif
       (foOk_mono (XSubN.subset ⟨hd, hnorms⟩) hμ) hsupp hxs
-      (fun q hq => xRecipeOpen_congr hA.symm (hleg q hq)) ?_ ?_ hYinj hxsnd ?_ ?_ ?_ ?_ hμvars
+      (fun q hq => xRecipeOpen_congr hA.symm (hleg q hq)) ?_ ?_ hYinj hxsnd ?_ ?_ ?_ ?_
+      hμvars hmgu
     · intro q hq
       rw [xCovered_congr hA]
       exact hcovls q hq
@@ -971,7 +976,8 @@ theorem xMainStep_context₂_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
     (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved Γ')
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars Γ')
     (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
-      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) :
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
+    (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) :
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧
       XSubN Δ (xSubstFo μ (Γ'₁ ++ d.block₂ Ys rcp ctx' ++ Γ'₂) ++ xRecordsFo xs μ) := by
   obtain ⟨A, B, hdec, hA, hB⟩ :=
@@ -1005,7 +1011,8 @@ theorem xMainStep_context₂_subN (h : XSubN Γ Γ') {Γ'₁ Γ'₂ : XSystem S 
     refine XMainStep.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys
       (fun q hq => (xRule_congr hdAB).mpr (hrules q hq)) hfresh hunif
       (foOk_mono (XSubN.subset ⟨hd, hnorms⟩) hμ) hsupp hxs
-      (fun q hq => xRecipeOpen_congr hA.symm (hleg q hq)) ?_ ?_ hYinj hxsnd ?_ ?_ ?_ ?_ hμvars
+      (fun q hq => xRecipeOpen_congr hA.symm (hleg q hq)) ?_ ?_ hYinj hxsnd ?_ ?_ ?_ ?_
+      hμvars hmgu
     · intro q hq
       rw [xCovered_congr hA]
       exact hcovls q hq
@@ -1032,20 +1039,21 @@ theorem xMainStep_subN (h : XSubN Γ Γ') {Δ' : XSystem S α ι} (hstep : XMain
     ∃ Δ : XSystem S α ι, XMainStep R Γ Δ ∧ XSubN Δ Δ' := by
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
-      ht₀vars hμvars =>
+      ht₀vars hμvars hmgu =>
     exact xMainStep_narrowing_subN h hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh
-      hμimg hvfo hlfresh ht₀vars hμvars
-  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
-    exact xMainStep_constrain_subN h rfl hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars
+      hμimg hvfo hlfresh ht₀vars hμvars hmgu
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact xMainStep_constrain_subN h rfl hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu
   | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
-      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     exact xMainStep_context₁_subN h rfl hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame
       hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
-      hqfresh hμvars
+      hqfresh hμvars hmgu
   | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
-      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars =>
+      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
     exact xMainStep_context₂_subN h rfl hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
-      hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+      hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars hmgu
   | relate X₀ hrule hX₀ => exact xMainStep_relate_subN h X₀ hrule hX₀
   | discard hded hN hprec => exact xMainStep_discard_subN h rfl hded hN hprec
 

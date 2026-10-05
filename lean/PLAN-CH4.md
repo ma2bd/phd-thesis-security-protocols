@@ -6144,19 +6144,31 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    variable the conclusion is read at. This is one of the **two** things finding 121 names as
    missing for branching; the other is mgu uniqueness up to renaming and a quotient by `≡`.
 
-   **What is left of the refactor**, and it is now mechanical: putting `hmgu` on `XMainStep`'s four
-   unifying constructors, so that a *standard derivation* carries it and §4.6 can read
-   `XTermSide`'s premise off the rule. Trying it showed exactly where the work is — four per-rule
-   replay lemmas in `Procedure/Rename.lean` (`XMainStep.narrowing`, `.constrain`, `.context₁`,
-   `.context₂` renamed), which `Mgu.ren` now makes one-liners modulo the list bookkeeping
-   `(d.ren hinv).ls = d.ls.map …` and `tvRen_ren`, plus three invariant-replay sites in
-   `Procedure/PrePhase.lean` that use `XMainStep` only as a vehicle for `xValsOk_of_step` and so
-   would have to carry the premise without using it. The field was kept off `XMainStep` rather than
-   leave that half-done.
+   **And the rules themselves now record it — all of them.** `XMainStep`'s four unifying
+   constructors and `XStep.project` carry `hmgu`, so a *standard derivation* carries
+   most-generality and §4.6 can read `XTermSide`'s unifier premise off the rule. Three kinds of
+   site had to be fed, and each turned out to have the data already:
 
-   One thing to keep in mind if it is finished: `XStep.project`'s version would also need
-   `Fail`'s "no rule meets it" premise weakened to quantify over mgus — sound, since a unifiable
-   problem has one, but it is a second statement to prove rather than a pattern to extend.
+   * the **constructions**: `exists_project_data` (which `comp_fail` reads), `exists_context_step`,
+     `exists_constrain_of_not_resolved`, the `Narrowing` dispatch — all of them go through
+     `exists_unifier_of_isubst_eq(s)`, which computes an mgu and now returns it;
+   * the **renaming replays** in `Procedure/Rename.lean`, five of them
+     (`xStep_project_ren` and the four `xMainStep_*_ren`), each one line once `Mgu.ren` is in hand,
+     plus the list bookkeeping `eqs_ren_of_decomp` for the two `Context` rules — the renamed
+     decomposition's `lᵢ` are the renamed ones and `tvRen` gives the renamed value there;
+   * the **`XSubN` replays** in `Procedure/Replay.lean`, which carry the premise unchanged, and the
+     three invariant replays in `Procedure/PrePhase.lean`, which use `XMainStep` only as a vehicle
+     for `xValsOk_of_step` and so carry it without using it.
+
+   `Fail` needed its own statement, not a pattern: its "no rule meets it" premise quantifies over
+   `Project`'s data, so it now quantifies over mgus too — which makes `Fail` *easier* to apply, and
+   is sound because a unifiable problem has an mgu. `comp_fail` reads that from
+   `exists_project_data`, and `xResolved_of_not_xStep`'s big existential gained the same conjunct.
+
+   **The first payoff**: `xMguClosed_of_project`. `Project`'s pair is a rule's value against a
+   constraint's — both the system's own terms — so `XMguClosed`, which reads the images against
+   *the system*, is the right reading there, and it now follows from the rule. That is
+   `XPhaseConv`'s `cl` discharged at the only priority rule that unifies.
 
 ## Plan for the rest, and what the encoding should let us cut
 

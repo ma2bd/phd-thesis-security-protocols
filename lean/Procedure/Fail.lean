@@ -80,7 +80,8 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
         (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
           q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) ∧
         (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
-        compFo μ lv = lv := by
+        compFo μ lv = lv ∧
+        ∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)] := by
   have hit : XItem.ded X t₀ ∈ Γ₁ ++ XItem.ded X t₀ :: Γ₂ :=
     List.mem_append_right _ (List.mem_cons_self ..)
   -- `Xλ = Mλ` bounds the parameters `M` needs by the constraint's arity, which total
@@ -95,7 +96,8 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
         (List.mem_map.mpr ⟨_, hit, rfl⟩)
     · exact (not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl).1 hded
   -- `t₀λ = tλ` makes the two values unifiable, and with one index that is a unifier of terms
-  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, -⟩ := exists_unifier_of_isubst_eq heq
+  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
+    exists_unifier_of_isubst_eq heq
   -- the bookkeeping: what the unifier moves is a variable of the values, which `hsep` frees
   have hval : ∀ p ∈ Val.vars t ∪ Val.vars t₀,
       p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by
@@ -111,7 +113,7 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
     exact xSolved_replace_subset_xIntro (t := t₀) hp
   exact ⟨hleg, hXM, hcovt, μ, xs, hunif, hfo, hsupp, hxs, hnd, hfresh,
     fun p hp q hq => ⟨himg p hp q hq, fun hc => hsep q (hval q (hvars p hp q hq))
-      (xSolved_subset_xIntro _ hc)⟩, hvars, hlv⟩
+      (xSolved_subset_xIntro _ hc)⟩, hvars, hlv, hmgu⟩
 
 /-- **The thesis' `Fail` lemma**: the rule does not apply to a system a solution satisfies. The
 solution is the whole content — the constraint whose head is not public is met by an environment
@@ -129,9 +131,10 @@ theorem comp_fail {Γ : XSystem S α ι} (hwf : XSysWF Γ) (hstrat : XStrat Γ)
     -- the derivation reads an environment rule, its head not being public
     obtain ⟨M, t, hrule, hXrc, heq⟩ := exists_xRule_of_not_pub hrc hsat hnpub hit
     -- and the rule carries `Project`'s data, which `Fail`'s premise denies
-    obtain ⟨hleg, hXM, hcovt, μ, xs, hunif, hfo, hsupp, hxs, hnd, hfresh, himg, hvars, -⟩ :=
+    obtain ⟨hleg, hXM, hcovt, μ, xs, hunif, hfo, hsupp, hxs, hnd, hfresh, himg, hvars, -,
+        hmgu⟩ :=
       exists_project_data hwf hstrat hrc hsat hsep hrule (xTotStrat_of_xRule htot hrule) hXrc heq
-    exact hnorule M t hrule hleg hXM hcovt μ xs hfo hsupp hxs hnd hfresh himg hvars hunif
+    exact hnorule M t hrule hleg hXM hcovt μ xs hfo hsupp hxs hnd hfresh himg hvars hmgu hunif
 
 /-- **A satisfied system is pre-resolved or steps** — and never to `⊥`. Lemma 4.8 says a system is
 pre-resolved exactly when no pre-resolution rule applies, so a system that is not pre-resolved

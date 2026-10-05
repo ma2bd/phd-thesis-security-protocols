@@ -742,15 +742,17 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
   · -- the derivation reads a rule of the frame: `Project`, at that rule
     have hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t :=
       xRule_of_mem_xFactsStrat hmem.1
-    obtain ⟨hleg, hXM, hcovt, μ, xs, hunif, hμ, hsupp, hxs, hnd, hfresh, himg, hvars, hlv⟩ :=
+    obtain ⟨hleg, hXM, hcovt, μ, xs, hunif, hμ, hsupp, hxs, hnd, hfresh, himg, hvars, hlv,
+        hmgu⟩ :=
       exists_project_data hwf hstrat hrc hsat hsep hrule
         (xTotStrat_of_mem_xFactsStrat hmem.1) hXrc heq
     have hstep : XStep (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
           ++ xRecordsFo xs μ)) :=
-      .project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hnd hfresh himg hvars
+      .project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hnd hfresh himg hvars hmgu
     obtain ⟨-, hsat', hmeas, hrstar₀⟩ := comp_project hf ts hwf hrule hleg hXM hcovt hunif hμ
-      hsupp hxs hnd hfresh himg hvars hXrc hlv (rFinite_all i₀ _ rc lv) (rFinite_all i₀ _ rc lv)
+      hsupp hxs hnd hfresh himg hvars hmgu hXrc hlv (rFinite_all i₀ _ rc lv)
+      (rFinite_all i₀ _ rc lv)
       (e := exc) hbut
       (fun hnone => xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep
         (htotn hnone))
@@ -1184,14 +1186,15 @@ theorem XPhaseOk.constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : V
     (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
       q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
-    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) :
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
     XPhaseOk (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc := by
   have hwf' := h.wf.constrain (μ := μ) hxsnd hxsfresh
   refine ⟨⟨hwf', xStrat_constrain h.strat,
     sep_constrain hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars h.sep,
     xNpsOk_constrain hunif hsupp hxs h.nps,
     xValsOk_of_step h.vals (XTrans.main (R := (∅ : Rules S α))
-      (.constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars)), ?_, ?_⟩,
+      (.constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu)), ?_, ?_⟩,
     xTotStratSys_constrain h.wf hwf' h.tot, xTotStratEqns_constrain h.wf hwf' h.toteqn⟩
   · -- the constraints and their arities are the old ones
     intro p hp
@@ -1425,7 +1428,7 @@ theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
       xNpsOk_context₁ hunif hsupp hxs h.nps,
       xValsOk_of_step h.vals (XTrans.main (.context₁ hR d hproper hr rcp rcp' zc Ys hrules
         hfresh hsame hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd
-        hxsfresh hμimg hqfo hqfresh hμvars)),
+        hxsfresh hμimg hqfo hqfresh hμvars hmgu)),
       hlevels, havoids⟩
     · rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
       · exact Or.inl ⟨q, hq, hsub⟩
@@ -1461,7 +1464,7 @@ theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
       xNpsOk_context₂ hunif hsupp hxs h.nps,
       xValsOk_of_step h.vals (XTrans.main (.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp
         Ys hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
-        hqfresh hμvars)),
+        hqfresh hμvars hmgu)),
       hlevels, havoids⟩
 
 /-- **And they are fresh**, which is what the levels and the equations of the system a `Context-1`

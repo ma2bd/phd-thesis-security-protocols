@@ -358,6 +358,7 @@ theorem step_project : XStep run2 (some run3) := by
   refine XStep.project (M := (Term.var Var.w0 : Tm)) (t := val pubVal) (μ := idSubst) (xs := [])
     rfl tsPub ?_ (xRecipe_open (xRecipe_var_of_pub (by simp)))
     (by simp) ?_ rfl ?_ (by simp [idSubst]) (by simp) List.nodup_nil (by simp) (by simp) (by simp)
+    (fun _ => mgu_id (by simp [Rule.lhs, Rule.rhs, pubVal, tsPub, hsh, val]))
   · simp [XRule]
   · intro p hp
     obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
@@ -531,7 +532,7 @@ theorem step_fail : XStep failSys none := by
   refine XStep.fail' (Γ₁ := [XItem.pub (τ := ()) Var.w0,
       XItem.know (.var Var.w0 : Tm) (val nm1)]) (Γ₂ := []) (X := Var.x 0)
     (t := val nm2) (f := Op.nm 2) rfl not_pub_nm2 (tsNil (Op.nm 2) rfl) (val_const_eq rfl rfl) ?_
-  rintro M t hmem - - - μ xs - - - - - - - hunif
+  rintro M t hmem - - - μ xs - - - - - - - - hunif
   obtain ⟨-, rfl⟩ : M = (.var Var.w0 : Tm) ∧ t = val nm1 := by
     simpa [XRule, failSys] using hmem
   rw [isubst_val closed_nm1, isubst_val closed_nm2] at hunif
