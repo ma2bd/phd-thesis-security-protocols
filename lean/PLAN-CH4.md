@@ -5620,11 +5620,13 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    * `hnorm` / `hsupp` — that the unifier's images are normality-based. The step's premises give the
      support and the images' variables; the `xStNorm` reading is the one place to check against
      `XMguClosed`.
-   * `Context-1`'s detour data `hwf'₀`, `hnorm₀`, `heq₀` — the system `Σ₁'`, its block cut at the rule.
-     `hwf'₀` is `xSysWF_replace` with the block `[]` (a `know` item introduces, covers and offers
-     nothing, so deleting it is safe); `heq₀` is the thesis' own sentence
+   * `Context-1`'s detour data `hwf'₀`, `hnorm₀`, `heq₀` — the system `Σ₁'`, its block cut at the
+     rule. **`hwf'₀` is done** (`xSysWF_block_cut`): a `know` item introduces, covers and offers
+     nothing, so `xSysWF_replace` deletes it with the empty block. `heq₀` is the thesis' own sentence
      `narr(Σ₁) = narr(Σ₁')`, which follows from `hr` — the rule's value is a strict subterm of one
-     of the `lᵢ` or closed and reduced, so it contributes nothing to `Narr`.
+     of the `lᵢ`, hence of one of the block's own normality conditions, or closed and reduced, so its
+     subterms are never narrowable; the inclusion the other way is free, `Σ₁'` having fewer items and
+     the same normality conditions.
    * `Context-1`'s `hcut`, `hcut'`, `hlen` — the `Discard` that removes the added rule and the
      **position** it removes it at. Clause (3) of §4.3.5 gives the step; the position is the one
      genuinely new design question, and the length condition `|xDropSlack Λ₁| = |xDropSlack Γ₁|` is

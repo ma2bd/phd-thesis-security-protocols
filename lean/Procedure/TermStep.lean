@@ -3729,6 +3729,25 @@ theorem substFo_block_cut' {Γ₁ Γ₂ B₁ B₂ : XSystem S α ι} :
       = xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ := by
   simp [xSubstFo]
 
+/-- **And it stays well formed when the rule is removed** — the thesis' `Σ₁'`
+(procedure.tex:7079–7083), which the third component's detour is read at. A `know` item introduces,
+covers and offers nothing, so deleting it is safe (`xSysWF_replace` with the empty block). -/
+theorem xSysWF_block_cut [Kinds S] [DecidableEq (Sigma α)] {Γ₁ Γ₂ B₁ B₂ : XSystem S α ι}
+    {τ' : S.Srt} {M' : Term S α τ'} {v : Val S α ι τ'}
+    (h : XSysWF (xSubstFo μ (Γ₁ ++ (B₁ ++ XItem.know M' v :: B₂) ++ Γ₂)
+      ++ xRecordsFo xs μ)) :
+    XSysWF (xSubstFo μ (Γ₁ ++ (B₁ ++ B₂) ++ Γ₂) ++ xRecordsFo xs μ) := by
+  rw [substFo_block_cut (XItem.know M' v)] at h
+  rw [← substFo_block_cut']
+  have hrep := xSysWF_replace (Δ := ([] : XSystem S α ι)) (F := ∅) h ?_ ?_
+    (fun p hp => absurd hp (Set.notMem_empty p)) ?_ ?_
+  · simpa using hrep
+  · intro Δ₁ jt Δ₂ hD
+    exact absurd hD.symm (by simp)
+  · simp
+  · simp [XItem.substFo, XItem.covered]
+  · simp [xPars, xDed, XItem.substFo, XItem.par, XItem.dedVar]
+
 /-- **The rules of the system a rule-free block leaves are the old ones, substituted.** -/
 theorem mem_know_of_mem_block {Γ₁ Γ₂ B : XSystem S α ι}
     (hB : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XItem.know N u ∉ B)
