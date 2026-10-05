@@ -5722,6 +5722,37 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the phase enters as it is and the run, its invariant and its renaming are derived inside the
    branch that has them.
 
+118. **The `Context` rules' fifth component rests on a convention the thesis states only
+   *conditionally*, and the development takes unconditionally.** `xNres_le_context₂` and
+   `xNres_le_context₁` are proved from
+
+   > `himg : ∀ p, μ p ≠ p → ∀ q ∈ var(μ p), q ∈ Nres(Σ) ∧ μ q = q`
+
+   — the unifier's images use only variables the system's own values already had. That is **not** a
+   consequence of the rules' premises, and it is stronger than §4.1's convention on the `mgu`s, which
+   asks only that the images' variables lie in the terms unified: unify a rule's value `x` with a
+   decomposition's `l₁ = f(y)`, `y` the rewrite rule's own (fresh) variable, and the mgu `x ↦ f(y)`
+   has `y ∉ Nres(Σ)`. The step is legitimate, and `Nres(Σ₁) ⊆ Nres(Σ)` fails for it — though the
+   *count* does not rise, `y` having replaced `x`.
+
+   The thesis states the convention it needs at exactly the point where it holds
+   (procedure.tex:7254–7266): **after** the fourth component has been assumed equal. "Supposons
+   l'égalité. Dans ce cas, étant donné la définition de `μ`, cela signifie que pour tout `i`, `tᵢ` est
+   une instance de `lᵢ`. Nous avons supposé par convention que dans ce cas-là,
+   `supp(μ) ⊆ var(l₁,…,lₙ)`" — and only then "`var(rμ, yᵢμ) ⊆ var(t₁,…,tₙ)` et par conséquent
+   `Nres(Σ₁) ⊆ Nres(Σ)`". So the thesis' `nres` bound at a `Context` rule is **conditional on
+   `nmatch`**, which the cascade reads one component earlier, so the conditioning costs it nothing.
+
+   Two ways to carry this. The faithful one is to make `XTermMain.nres` conditional on the fourth
+   component's equality — which the cascade can use as it stands, `measT_lt_or_eq_of_nres` firing
+   only once the first four are equal — and to derive the convention's hypothesis ("each `tᵢ` is an
+   instance of `lᵢ`") from the `nmatch` equality, which is the step the thesis asserts with "étant
+   donné la définition de `μ`". The cheap one, which is what the development does, is to carry
+   `himg` as a hypothesis of the two `Context` cases, where it reads as the convention taken
+   unconditionally: the step's unifier puts nothing new into the values. It is sound — the lemma is
+   then about the steps that satisfy it — but it narrows the rule, so `lem:term_princ` inherits the
+   hypothesis and §4.6 would have to say where it comes from.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
