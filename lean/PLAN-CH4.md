@@ -6687,18 +6687,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    conventions and the stopping condition, opens either a phase of the relation the chapter's
    termination is about or a run of priority rules (finding 129's disjunction). Four of the six
    rules are read off the rule alone and `Discard` is the other branch; what the two `Context`
-   rules owe is now stated as two conditions on the phase, over the data a block insertion
-   exposes — `XZonedStep` (the block sits at the end of its arity zone) and `XCtx₁Phase`
-   (`hadded`, the `Discard` that removes the added rule, and the length condition). Both are
-   properties of the derivation, not of the rule, which is why they cannot be premises; `XZonedStep`
-   is eliminable by threading finding 111's zone-end choice through `exists_context_step`, the
-   other is finding 112's clause (3), which the thesis needs too.
+   rules owe is `XCtxSideOwed`: *if the step is a `Context` step then §4.5's bundle holds of it*.
+   Two things make that the right form rather than a condition on the splits of the system. It is
+   the **weakest** hypothesis that makes the plank true, and it is **dischargeable by whoever built
+   the step**: the completeness construction builds one step at one split and knows nothing of the
+   other ways its target might read as a block insertion, so a condition quantified over those
+   readings — the first form this took — would have asked it for a uniqueness it has no reason to
+   prove. What a caller supplies it with are the per-rule planks, from a zone-end step (finding
+   111's position) and the phase's `Discard` (finding 112's clause (3)).
 
    **And the derivation-level statement is in, with the restriction finding 129 forces**
    (`exists_stdTermPhases_of_stdStar`, `exists_finite_cover_stdStar`): a standard derivation is an
    opening run of `Discard` followed by phases (`XStdStar.start`, `.phase`), so once the derivation
-   satisfies what §4.5 assumes of it — the reservations, the stopping condition, the two conditions
-   the `Context` rules owe, and that **no phase takes `Discard` as its main rule** — every phase is
+   satisfies what §4.5 assumes of it — the reservations, the stopping condition, what the `Context`
+   rules owe (`XCtxSideOwed`), and that **no phase takes `Discard` as its main rule** — every phase is
    one of the relation the chapter's termination is about, and the systems the derivation reaches
    are finitely many up to a renaming reserving §4.1's names. The opening run's cover and the
    phases' compose by `exists_finite_cover_comp`, the chain of phases being a bisimulation under the
