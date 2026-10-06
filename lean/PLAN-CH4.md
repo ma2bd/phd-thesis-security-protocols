@@ -6711,10 +6711,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    redex, whose head comes off the `STerm` with no transport between sorts (`STerm.head?`).
 
    At `Relate` the one invented variable is absorbed by a transposition
-   (`exists_finite_cover_relate`). What is left is `Coalesce`, `Imitate`, `Project` and the two
-   `Context` rules: `Coalesce` and `Project` invent nothing either (`Project`'s unifier is pinned by
-   the same lemma), while `Imitate` and the `Context` rules invent a *family* of names, so the
-   transposition has to be built for a family — which is what `exists_renInv_of_injOn_fix` is for.
+   (`exists_finite_cover_relate`). `Coalesce` (`finite_coalesce`) and `Project`
+   (`finite_project`) are on the nose too: `Coalesce`'s datum is the two constraints it coalesces —
+   two positions, read over the finitely many tails — and `Project`'s is the constraint, the rule it
+   projects and `xs`, the unifier being pinned by the same lemma. So **six of the nine rules are
+   done**: `Discard`, `Relate`, `Constrain`, `Narrowing`, `Coalesce`, `Project`.
+
+   What is left is `Imitate` and the two `Context` rules, where the invented names are a *family*,
+   so the transposition has to be built for a family — which is what `exists_renInv_of_injOn_fix`
+   is for, and what the plan's note on "a third family fresh for both" is about. Then the phase's
+   own cover is the composition of the three (`exists_finite_cover_comp`, with
+   `exists_finite_cover_xPreStar` and `exists_finite_cover_xDiscardStar` for the runs).
 
 ## Plan for the rest, and what the encoding should let us cut
 

@@ -2135,6 +2135,131 @@ theorem finite_narrowing [Finite ι] (i₀ : ι) (hR : R.Finite) (Γ : XSystem S
   rw [heq]
   exact hΔ₀
 
+/-- **`Coalesce` branches finitely, on the nose.** It invents nothing and unifies nothing: the step
+is read off the **two constraints** it coalesces, so the datum is their two positions — a split of
+the system and a split of what follows the first (`finite_splits`, read over the finitely many
+tails) — and the target is a function of those. -/
+theorem finite_coalesce (Γ : XSystem S α ι) :
+    {Δ : XSystem S α ι | ∃ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (τ : S.Srt) (X₁ X₂ : α τ)
+        (t : Val S α ι τ),
+      Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) ∧
+      Δ = xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))}.Finite := by
+  classical
+  obtain ⟨T, hT, hcov⟩ :=
+    exists_finite_cover_of_data (e := fun Δ Δ' : XSystem S α ι => Δ = Δ')
+      (r := fun Δ : XSystem S α ι => ∃ (Γ₁ Γ₂ Γ₃ : XSystem S α ι) (τ : S.Srt) (X₁ X₂ : α τ)
+        (t : Val S α ι τ),
+        Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) ∧
+        Δ = xSubstSo (oneSubst X₂ (Term.var X₁))
+          (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+      (D := {q : (XSystem S α ι × XItem S α ι × XSystem S α ι) ×
+          (XSystem S α ι × XItem S α ι × XSystem S α ι) |
+        (Γ = q.1.1 ++ q.1.2.1 :: q.1.2.2) ∧ q.1.2.2 = q.2.1 ++ q.2.2.1 :: q.2.2.2})
+      (((finite_splits Γ).prod
+        (Set.Finite.biUnion Γ.tails.finite_toSet fun l _ => finite_splits l)).subset
+          fun q hq => ⟨hq.1, Set.mem_biUnion
+            (List.mem_tails .. |>.mpr ⟨q.1.1 ++ [q.1.2.1], by rw [hq.1]; simp⟩) hq.2⟩)
+      (P := fun Δ q => ∃ (τ : S.Srt) (X₁ X₂ : α τ) (t : Val S α ι τ),
+        q.1.2.1 = XItem.ded X₁ t ∧ q.2.2.1 = XItem.ded X₂ t ∧
+        Δ = xSubstSo (oneSubst X₂ (Term.var X₁))
+          (q.1.1 ++ XItem.ded X₁ t :: (q.2.1 ++ XItem.solSo X₂ (Term.var X₁) :: q.2.2.2)))
+      (by
+        rintro Δ ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hsplit, rfl⟩
+        exact ⟨⟨⟨Γ₁, XItem.ded X₁ t, Γ₂ ++ XItem.ded X₂ t :: Γ₃⟩, ⟨Γ₂, XItem.ded X₂ t, Γ₃⟩⟩,
+          ⟨hsplit, rfl⟩, τ, X₁, X₂, t, rfl, rfl, rfl⟩)
+      (by
+        rintro Δ Δ' q - - ⟨τ, X₁, X₂, t, hit₁, hit₂, rfl⟩
+          ⟨τ', X₁', X₂', t', hit₁', hit₂', rfl⟩
+        rw [hit₁] at hit₁'
+        rw [hit₂] at hit₂'
+        simp only [XItem.ded.injEq] at hit₁' hit₂'
+        obtain ⟨rfl, hX₁, ht⟩ := hit₁'
+        obtain rfl : X₁ = X₁' := eq_of_heq hX₁
+        obtain rfl : t = t' := eq_of_heq ht
+        obtain ⟨-, hX₂, -⟩ := hit₂'
+        obtain rfl : X₂ = X₂' := eq_of_heq hX₂
+        rfl)
+  refine hT.subset fun Δ hΔ => ?_
+  obtain ⟨Δ₀, hΔ₀, heq⟩ := hcov Δ hΔ
+  rw [heq]
+  exact hΔ₀
+
+/-- **And `Project` branches finitely, on the nose** — the last rule that unifies without inventing.
+The datum is the **constraint** it fires at (its position, which carries the variable it resolves
+and the value it asks for), the **rule** it projects (an item of the system) and the list `xs`; the
+unifier is then determined by `Mgu.eq_of_suppIn`, and the recipe the step substitutes is the rule's.
+
+The set covered is a little larger than the rule's successors — nothing here asks the constraint's
+value to be an application, which `Project` does — and that is all a cover needs. -/
+theorem finite_project [Finite ι] (i₀ : ι) (Γ : XSystem S α ι) :
+    {Δ : XSystem S α ι | ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (v t : Val S α ι τ)
+        (M : Term S α τ) (μ : Subst S α α) (xs : List (Sigma α)),
+      Γ = Γ₁ ++ XItem.ded X v :: Γ₂ ∧ XItem.know M t ∈ Γ ∧
+      Mgu μ [(⟨τ, t i₀, v i₀⟩ : Rule S α)] ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars v) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+      Δ = xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ}.Finite := by
+  classical
+  obtain ⟨T, hT, hcov⟩ :=
+    exists_finite_cover_of_data (e := fun Δ Δ' : XSystem S α ι => Δ = Δ')
+      (r := fun Δ : XSystem S α ι => ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ)
+        (v t : Val S α ι τ) (M : Term S α τ) (μ : Subst S α α) (xs : List (Sigma α)),
+        Γ = Γ₁ ++ XItem.ded X v :: Γ₂ ∧ XItem.know M t ∈ Γ ∧
+        Mgu μ [(⟨τ, t i₀, v i₀⟩ : Rule S α)] ∧
+        (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+        (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars v) ∧ xs.Nodup ∧
+        (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+        Δ = xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+          xRecordsFo xs μ)
+      (D := {q : (XSystem S α ι × XItem S α ι × XSystem S α ι) × XItem S α ι ×
+          List (Sigma α) |
+        (Γ = q.1.1 ++ q.1.2.1 :: q.1.2.2) ∧ q.2.1 ∈ Γ ∧ q.2.2.Nodup ∧
+          ∀ p ∈ q.2.2, p ∈ xVars Γ})
+      (((finite_splits Γ).prod (Γ.finite_toSet.prod
+          (finite_nodup_lists (xVars_finite Γ)))).subset
+        fun q hq => ⟨hq.1, hq.2.1, hq.2.2.1, hq.2.2.2⟩)
+      (P := fun Δ q => ∃ (τ : S.Srt) (X : α τ) (v t : Val S α ι τ) (M : Term S α τ)
+        (μ : Subst S α α),
+        q.1.2.1 = XItem.ded X v ∧ q.2.1 = XItem.know M t ∧
+        Mgu μ [(⟨τ, t i₀, v i₀⟩ : Rule S α)] ∧
+        (∀ p : Sigma α, p ∉ q.2.2 → μ p.1 p.2 = Term.var p.2) ∧
+        (∀ p ∈ q.2.2, ∀ r ∈ (μ p.1 p.2).varFinset, r ∉ q.2.2) ∧
+        Δ = xSubstFo μ (xSubstSo (oneSubst X M) (q.1.1 ++ XItem.solSo X M :: q.1.2.2)) ++
+          xRecordsFo q.2.2 μ)
+      (by
+        rintro Δ ⟨Γ₁, Γ₂, τ, X, v, t, M, μ, xs, hsplit, hknow, hmgu, hsupp, hxs, hxsnd,
+          hμimg, rfl⟩
+        refine ⟨⟨⟨Γ₁, XItem.ded X v, Γ₂⟩, XItem.know M t, xs⟩,
+          ⟨hsplit, hknow, hxsnd, fun p hp => ?_⟩, τ, X, v, t, M, μ, rfl, rfl, hmgu, hsupp,
+            hμimg, rfl⟩
+        rcases hxs p hp with h | h
+        · exact Or.inl (Or.inl (Set.mem_biUnion (x := XItem.know M t) hknow h))
+        · refine Or.inl (Or.inl (Set.mem_biUnion (x := XItem.ded X v) ?_ h))
+          rw [hsplit]
+          exact List.mem_append_right _ (List.mem_cons_self ..))
+      (by
+        rintro Δ Δ' q - - ⟨τ, X, v, t, M, μ, hded, hknow, hmgu, hsupp, hμimg, rfl⟩
+          ⟨τ', X', v', t', M', μ', hded', hknow', hmgu', hsupp', hμimg', rfl⟩
+        rw [hded] at hded'
+        rw [hknow] at hknow'
+        simp only [XItem.ded.injEq] at hded'
+        obtain ⟨rfl, hX, hv⟩ := hded'
+        obtain rfl : X = X' := eq_of_heq hX
+        obtain rfl : v = v' := eq_of_heq hv
+        simp only [XItem.know.injEq, true_and, heq_eq_eq] at hknow'
+        obtain ⟨rfl, rfl⟩ := hknow'
+        have hμeq : μ = μ' := by
+          funext υ x
+          exact hmgu.eq_of_suppIn hmgu' hsupp hsupp' hμimg ⟨υ, x⟩
+        rw [hμeq])
+  refine hT.subset fun Δ hΔ => ?_
+  obtain ⟨Δ₀, hΔ₀, heq⟩ := hcov Δ hΔ
+  rw [heq]
+  exact hΔ₀
+
 end RelateCover
 
 section RunStar
