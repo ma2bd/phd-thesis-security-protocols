@@ -6517,6 +6517,17 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    premise bundle (`exists_finite_cover_of_stdTermPhase`), with finite branching up to renaming as
    the one hypothesis left.
 
+   That branching is now started from the end that shows the shape: `exists_finite_cover_relate`
+   covers `Relate`'s successors — the datum is the **rule** the step fires at, one of finitely many
+   items, and two steps at the same rule differ only in the fresh variable they invent, which the
+   transposition `exists_renInv_of_injOn_fix` builds carries one onto the other, fixing the reserved
+   names because the step's variable is outside them. With `Discard`'s cover
+   (`exists_finite_cover_xDiscardStep`, finite on the nose) that is two of the rules; the others
+   need the same two things — a finite datum, which for the unifying rules has to include the
+   *list* `xs`, since the records it writes are in its order, and a renaming absorbing what the rule
+   invents, which at those rules is the unifier, pinned down up to renaming by
+   `Mgu.renaming_of_fixed`.
+
 128. **One of the two conventions a phase carried was redundant, and read at the wrong thing.**
    `XPhaseConv` had a clause `cl` beside the reservations: that every unifier the phase applies is
    closed in the sense of finding 89. It is **gone**, and with it some twenty hypotheses threaded
