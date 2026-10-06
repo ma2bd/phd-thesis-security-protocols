@@ -919,6 +919,46 @@ theorem conv_fo_replaceConsts :
     | eq u v => rw [fo_append_eq, fo_append_eq]; exact ihΓ υ z i
     | neq u v => rw [fo_append_neq, fo_append_neq]; exact ihΓ υ z i
 
+/-- **The computation the `ded` step turns on.** On the left, the canonical recipe is evaluated in
+the old frame and the constants are then replaced; on the right, the constants are first sent back
+to their second-order variables, read under the other solution, and the whole evaluated in the new
+frame. The two agree because the replacement *is* the second route read at each constant — which is
+finding 137's correction, the replacement being read in the frame of `λ'` and not of `λ₀'` — and
+because the invariant relates the two frames at the parameters. -/
+theorem conv_replaceConsts_subst_replaceConsts
+    {ρ₂ : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    {lv' lv₀' : ∀ υ : S.Srt, α υ → Val S α ι υ} {rc : Subst S α α} (i : ι)
+    (hdom : ∀ f : S.Op, ρ₂ f = none → g f = none)
+    (harity : ∀ f : S.Op, Replaced ρ₂ f → S.arity f = 0)
+    (hcst : ∀ (f : S.Op) (M : Term S α (S.resSort f)), ρ₂ f = some M →
+      g f = some ((M.subst rc).subst fun υ z => lv' υ z i))
+    (hpar : ∀ (υ : S.Srt) (w : α υ), Conv E (replaceConsts g (lv₀' υ w i)) (lv' υ w i)) :
+    ∀ {τ : S.Srt} (A : Term S α τ), (∀ p ∈ A.varFinset, rc p.1 p.2 = Term.var p.2) →
+      Conv E (replaceConsts g (A.subst fun υ z => lv₀' υ z i))
+        (((replaceConsts ρ₂ A).subst rc).subst fun υ z => lv' υ z i)
+  | _, .var w, hA => by
+    rw [Term.subst_var, replaceConsts_var, Term.subst_var, hA ⟨_, w⟩ (by simp), Term.subst_var]
+    exact hpar _ w
+  | _, .app f hf ts, hA => by
+    cases hρ : ρ₂ f with
+    | none =>
+      rw [Term.subst_app, replaceConsts_app_none (hdom f hρ), replaceConsts_app_none hρ,
+        Term.subst_app, Term.subst_app]
+      refine conv_congr fun k => ?_
+      exact conv_replaceConsts_subst_replaceConsts i hdom harity hcst hpar (ts k) fun p hp =>
+        hA p (by rw [Term.varFinset_app]; exact Finset.mem_biUnion.mpr ⟨k, Finset.mem_univ k, hp⟩)
+    | some M =>
+      have h0 : S.arity f = 0 := harity f (by rw [Replaced, hρ]; simp)
+      have hvar : (Term.app f hf ts).varFinset = ∅ := by
+        rw [Term.varFinset_app]
+        refine Finset.eq_empty_of_forall_notMem fun p hp => ?_
+        obtain ⟨k, -, -⟩ := Finset.mem_biUnion.mp hp
+        exact (Fin.cast h0 k).elim0
+      subst hf
+      rw [Term.subst_eq_self_of_eq_var_empty hvar,
+        replaceConsts_app_some (hcst f M hρ) rfl, replaceConsts_app_some hρ rfl]
+      exact Relation.EqvGen.refl _
+
 end Induction
 
 section BackwardEqv
