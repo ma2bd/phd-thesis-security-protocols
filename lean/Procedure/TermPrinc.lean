@@ -2681,6 +2681,15 @@ theorem reflTransGen_resvd_of_xDiscardStar {R : Rules S α}
     exact ih.tail ⟨hstep, hconv.resvd Δ₂
       ((hpre.trans hrun.toPrioStar).tail hstep.toPrioStep)⟩
 
+/-- **The reservations along the opening run**, read as the counting frame asks. -/
+theorem reflTransGen_resvd_of_discardStar_start {Γ Λ : XSystem S α ι}
+    (hres : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ) (hrun : XDiscardStar Γ Λ) :
+    Relation.ReflTransGen
+      (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Γ Λ := by
+  induction hrun with
+  | refl => exact .refl
+  | @tail Δ₁ Δ₂ hrun hstep ih => exact ih.tail ⟨hstep, hres Δ₂ (hrun.tail hstep)⟩
+
 section TailBisim
 
 variable {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
@@ -3760,9 +3769,40 @@ covers count the branching, the two `Context` rules' among them (`exists_finite_
 
 section StdBranching
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] [Nonempty ι]
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι]
   [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
   {Cst : (τ : S.Srt) → Term S α τ}
+
+/-- **The shape of a standard derivation, read through the plank**: an opening run of `Discard` and
+then phases of the relation the chapter's termination is about (`XStdStar.start`, `.phase`).
+
+What the derivation has to satisfy is listed in one hypothesis, quantified over its phases the way
+`Complete.lean` quantifies its freshness condition: §4.1's reservations and the stopping condition —
+the two conventions §4.5 assumes of the derivation — the two conditions the `Context` rules owe
+(`XZonedStep`, `XCtx₁Phase`), and that no phase takes `Discard` as its **main** rule. The last is
+the one shape the thesis' own derivations cannot have: `Discard` is a priority rule, so there it
+belongs to a phase's tail, and finding 129 is why the encoding has to say so. -/
+theorem exists_stdTermPhases_of_stdStar (i : ι) (hsubt : SubtermProperty R)
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
+      XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
+      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+        XZonedStep R Δ Θ ∧ XCtx₁Phase R Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ)
+    (h : XStdStar R Γ Λ) :
+    ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
+      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ')
+        Δ₀ Λ := by
+  induction h with
+  | @start Λ₀ hdisc => exact ⟨Λ₀, hdisc, .refl⟩
+  | @phase Δ Θ Λ₁ Λ' hstd hpre hstep hrun hres hdisc ih =>
+    obtain ⟨Δ₀, hd₀, hchain⟩ := ih
+    obtain ⟨hconv, hstop, hzone, hctx₁, hnd⟩ := hph Δ Θ Λ₁ Λ' hstd hpre hstep hrun hres hdisc
+    rcases xTermSide_or_discardStep_of_mainStep i hsubt hstep hzone hctx₁ with hside | hdstep
+    · exact ⟨Δ₀, hd₀, hchain.tail ⟨hok.stdStar hstd,
+        Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩⟩
+    · exact absurd hdstep hnd
+
+variable [Nonempty ι]
 
 /-- **The clause with the containment dropped**: as at `XTermPhase`
 (`exists_finite_cover_of_termPhase_of_branching`), the cover need not sit inside the successors,
@@ -3809,6 +3849,47 @@ theorem exists_finite_cover_stdReach (i : ι) (hR : R.Finite) (hsubt : SubtermPr
         (fun Γ' => exists_finite_cover_context i hR Γ') Θ
       exact ⟨T, hT, fun Λ h => hcov Λ h.2⟩)
     Γ
+
+/-- **Proposition 4.30 at the derivations soundness and completeness speak of.** The systems a
+standard derivation reaches are **finitely many up to a renaming reserving §4.1's names**: the
+opening run of `Discard` has finitely many ends up to renaming
+(`exists_finite_cover_discardStar_resvd`), from each of them the phases reach finitely many
+(`exists_finite_cover_stdReach`), and the two compose because the chain of phases is a bisimulation
+under the equivalence (`exists_finite_cover_comp`).
+
+Nothing is assumed of the branching; what is assumed is what the derivation owes — the two
+conventions, the two positional conditions, and finding 129's restriction on the main rule. -/
+theorem exists_finite_cover_stdStar (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι} (hok : XSysOk Γ)
+    (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
+      XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
+      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+        XZonedStep R Δ Θ ∧ XCtx₁Phase R Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, XStdStar R Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
+  have hbi : ∀ x x' y : XSystem S α ι, XRenEq (xResvdSet R Z) x x' →
+      Relation.ReflTransGen
+        (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R Z i Δ' Λ') x y →
+      ∃ y', Relation.ReflTransGen
+        (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R Z i Δ' Λ') x' y' ∧
+        XRenEq (xResvdSet R Z) y y' := by
+    intro x x' y hxx' hxy
+    refine exists_reflTransGen_of_bisim (fun z z' w hzz' hzw => ?_) hxx' hxy
+    obtain ⟨ρ, σ, hinv, hV, rfl⟩ := hzz'
+    exact ⟨xRen ρ w, ⟨xSysOk_ren hinv hzw.1, xStdTermPhase_ren hinv hV hzw.2⟩,
+      ⟨ρ, σ, hinv, hV, rfl⟩⟩
+  obtain ⟨T, hT, hcov⟩ := exists_finite_cover_comp
+    (r₁ := fun Γ' Δ : XSystem S α ι => Relation.ReflTransGen
+      (fun Γ'' Δ' : XSystem S α ι => XDiscardStep Γ'' Δ' ∧ XResvd R Z Δ') Γ' Δ)
+    (r₂ := fun Δ Λ : XSystem S α ι => Relation.ReflTransGen
+      (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R Z i Δ' Λ') Δ Λ)
+    (fun _ _ _ h h' => h.trans h') hbi
+    (fun Θ => exists_finite_cover_discardStar_resvd i Θ)
+    (fun Θ => exists_finite_cover_stdReach (Cst := Cst) i hR hsubt hC Θ) Γ
+  refine ⟨T, hT, fun Λ hstd => hcov Λ ?_⟩
+  obtain ⟨Δ₀, hd₀, hchain⟩ := exists_stdTermPhases_of_stdStar i hsubt hok hph hstd
+  exact ⟨Δ₀, reflTransGen_resvd_of_discardStar_start hres₀ hd₀, hchain⟩
 
 end StdBranching
 

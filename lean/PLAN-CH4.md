@@ -6694,8 +6694,19 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    is eliminable by threading finding 111's zone-end choice through `exists_context_step`, the
    other is finding 112's clause (3), which the thesis needs too.
 
-   **What is left of finding 127 is the derivation-level induction**, and finding 129 says what it
-   needs: the disjunction's second branch gives no measure drop, so a derivation is a sequence of
+   **And the derivation-level statement is in, with the restriction finding 129 forces**
+   (`exists_stdTermPhases_of_stdStar`, `exists_finite_cover_stdStar`): a standard derivation is an
+   opening run of `Discard` followed by phases (`XStdStar.start`, `.phase`), so once the derivation
+   satisfies what §4.5 assumes of it — the reservations, the stopping condition, the two conditions
+   the `Context` rules owe, and that **no phase takes `Discard` as its main rule** — every phase is
+   one of the relation the chapter's termination is about, and the systems the derivation reaches
+   are finitely many up to a renaming reserving §4.1's names. The opening run's cover and the
+   phases' compose by `exists_finite_cover_comp`, the chain of phases being a bisimulation under the
+   equivalence. The hypothesis is quantified over the derivation's phases, which is how
+   `Complete.lean` states its own freshness condition.
+
+   **What the restriction costs, and what would remove it**: finding 129 says what the general case
+   needs. the disjunction's second branch gives no measure drop, so a derivation is a sequence of
    `lem:term_princ` phases separated by maximal blocks of priority runs — each block finite by
    `prioMeas` — and closing the induction needs those blocks not to *raise* `𝔪_t`. The first five
    components are bounded along a priority run (`XTermPreStep`), the sixth and seventh only inside
