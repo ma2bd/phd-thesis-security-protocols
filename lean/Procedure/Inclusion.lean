@@ -848,4 +848,26 @@ theorem sol_of_conv_replaceConsts_of_positive (hfree : ∀ f, Replaced g f → F
 
 end Backward
 
+section BackwardEqv
+
+variable [DecidableEq (Sigma α)] {E : Rules S α} {θ : Subst S α α}
+
+/-- **The `=ᴱ` step of the backward half's induction**: at a system whose frame validates every
+equation `Σ` has collected, a solution's `θ` and its `λ` evaluate alike. This is Definition
+4.3(vi) (`XLinked`) fed to `lem:context_equations` (`xEval_eqv`), and it is the one step of the
+chain `xᵢλ' =ᴱ xᵢλ₀'ρ¹` that is not bookkeeping — the thesis' "l'hypothèse sur les équations de `Ψ`
+et le fait que `θ,λ ⊨ Σ` impliquent `(Xᵢθ)[Φ'λ₀'] =ᴱ (Xᵢλ)[Φ'λ₀']`"
+(procedure.tex:723–728). -/
+theorem conv_xEval_of_xLinked {Γ Δ : XSystem S α ι} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    {rc : Subst S α α} {V : Set (Sigma α)}
+    (hfrpar : xFrameDom Δ ⊆ xPars Δ)
+    (hfresh : ∀ Zs ∈ xBinders (xSubstSo rc Γ), FrameFresh Δ lv Zs)
+    (hvalid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+      XItem.eqn Zs M N ∈ xSubstSo rc Γ → Val.Eqv E (xEval Δ lv M) (xEval Δ lv N))
+    (hlink : XLinked V θ rc Γ) {p : Sigma α} (hp : p ∈ V) :
+    Val.Eqv E (xEval Δ lv (θ p.1 p.2)) (xEval Δ lv (rc p.1 p.2)) :=
+  xEval_eqv hfrpar hfresh hvalid (hlink p hp)
+
+end BackwardEqv
+
 end Procedure
