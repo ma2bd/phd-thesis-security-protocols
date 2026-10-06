@@ -6758,9 +6758,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    one, and two successors that differ in which reserved name they drew lie in no common class, so
    the clause is false for a bare step and true for one of a standard derivation.
 
-   `rcRen_eq_self_of_fix` is the piece the main rules' covers will need from the renaming: a
+   `rcRen_eq_self_of_fix` is the piece the two `Context` covers will need from the renaming: a
    renaming fixing everything a unifier touches leaves the unifier alone, so the conjugate the
-   renaming of a target produces is the unifier itself. Then the phase's own cover is the composition of
+   renaming of a target produces is the unifier itself.
+
+   **And the clause is assembled, down to those two covers.**
+   `exists_finite_cover_xMainStep` covers a main rule given them — the other four rules being in —
+   and `exists_finite_cover_stdTermPhase` composes that with the priority tail
+   (`exists_finite_cover_comp`, the tail being a bisimulation by
+   `exists_prioTail_of_renEq`), which with `exists_finite_cover_of_stdTermPhase` is
+   `prop:terminaison`'s first clause at the procedure's own derivations. So the clause now rests on
+   **one** hypothesis, stated in the rules' own terms:
+
+   > every system has finitely many `XContext₁Step`/`XContext₂Step` successors up to a renaming
+   > reserving §4.1's names, among those keeping the reservations. Then the phase's own cover is the composition of
    the three (`exists_finite_cover_comp`, with `exists_finite_cover_xPreStar` and
    `exists_finite_cover_xDiscardStar` for the runs).
 

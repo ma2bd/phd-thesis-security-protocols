@@ -1919,6 +1919,16 @@ section RelateCover
 
 variable [DecidableEq (Sigma α)]
 
+/-- **The variable `Relate` invents is one of its target's.** Read with the predicate the covers
+carry, this says the reservations miss it: a rule is free to draw a reserved name, and what forbids
+it is that the system it leaves keeps the reservations. -/
+theorem mem_xVars_relate_target {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α τ)
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} :
+    (⟨τ, X₀⟩ : Sigma α) ∈ xVars (Γ ++
+      [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) :=
+  mem_xVars_of_mem_xIntro (Set.mem_biUnion
+    (List.mem_append_right _ (List.mem_cons_self ..)) rfl)
+
 /-- **`Relate` branches finitely up to renaming.** The step appends a constraint, an equation and a
 normality condition read off a rule of the system, so the datum is **that rule** — one of finitely
 many items — and two steps at the same rule differ only in the fresh variable they invent, which a
@@ -2525,6 +2535,44 @@ theorem reflTransGen_resvd_of_xDiscardStar {R : Rules S α}
     exact ih.tail ⟨hstep, hconv.resvd Δ₂
       ((hpre.trans hrun.toPrioStar).tail hstep.toPrioStep)⟩
 
+section TailBisim
+
+variable {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+
+/-- **The priority tail is a bisimulation under the equivalence**, which is what composing the
+covers asks of the second relation. -/
+theorem exists_prioTail_of_renEq {Θ Θ' Λ : XSystem S α ι}
+    (h : XRenEq (xResvdSet R Z) Θ Θ')
+    (htail : ∃ Δ : XSystem S α ι,
+      Relation.ReflTransGen
+        (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ ∧
+      Relation.ReflTransGen
+        (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Λ) :
+    ∃ Λ' : XSystem S α ι, (∃ Δ' : XSystem S α ι,
+        Relation.ReflTransGen
+          (fun Γ' Δ'' : XSystem S α ι => XStep Γ' (some Δ'') ∧ XResvd R Z Δ'') Θ' Δ' ∧
+        Relation.ReflTransGen
+          (fun Γ' Δ'' : XSystem S α ι => XDiscardStep Γ' Δ'' ∧ XResvd R Z Δ'') Δ' Λ') ∧
+      XRenEq (xResvdSet R Z) Λ Λ' := by
+  obtain ⟨Δ, hpre, hdisc⟩ := htail
+  obtain ⟨Δ', hpre', hΔ⟩ :=
+    exists_reflTransGen_of_bisim (r := fun Γ' Δ'' : XSystem S α ι =>
+      XStep Γ' (some Δ'') ∧ XResvd R Z Δ'')
+      (fun x x' y hxx' hxy => by
+        obtain ⟨ρ, σ, hinv, hV, rfl⟩ := hxx'
+        exact ⟨xRen ρ y, ⟨xStep_ren hinv hxy.1, xResvd_ren hinv hV hxy.2⟩,
+          ⟨ρ, σ, hinv, hV, rfl⟩⟩) h hpre
+  obtain ⟨Λ', hdisc', hΛ⟩ :=
+    exists_reflTransGen_of_bisim (r := fun Γ' Δ'' : XSystem S α ι =>
+      XDiscardStep Γ' Δ'' ∧ XResvd R Z Δ'')
+      (fun x x' y hxx' hxy => by
+        obtain ⟨ρ, σ, hinv, hV, rfl⟩ := hxx'
+        exact ⟨xRen ρ y, ⟨xDiscardStep_ren hinv hxy.1, xResvd_ren hinv hV hxy.2⟩,
+          ⟨ρ, σ, hinv, hV, rfl⟩⟩) hΔ hdisc
+  exact ⟨Λ', ⟨Δ', hpre', hdisc'⟩, hΛ⟩
+
+end TailBisim
+
 variable [Finite ι]
 
 /-! The run covers are read along a **predicate** the steps' targets satisfy, and that is not
@@ -2686,6 +2734,102 @@ theorem exists_finite_cover_prioTail_resvd (i₀ : ι) (Θ : XSystem S α ι) :
     ⟨ρ, σ, hinv, hV, rfl⟩⟩
 
 end TailCover
+
+section MainCover
+
+variable [Subsingleton ι] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+
+/-- **A main rule branches finitely up to renaming**, given the two `Context` rules' covers. Of the
+six, four are in: `Narrowing` and `Constrain` are finite on the nose (finding 131), `Discard` is
+too, and `Relate`'s one invented variable is absorbed by a transposition — and it is outside the
+reservations because the system the step leaves keeps them, which is what the predicate says. -/
+theorem exists_finite_cover_xMainStep (i₀ : ι) (hR : R.Finite)
+    (hctx : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, (XContext₁Step R Γ Δ ∨ XContext₂Step R Γ Δ) → XResvd R Z Δ →
+        ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀)
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XMainStep R Γ Δ → XResvd R Z Δ →
+        ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ := by
+  classical
+  obtain ⟨Tc, hTc, hcc⟩ := hctx Γ
+  obtain ⟨T, hT, hcov⟩ := exists_finite_cover_union
+    (exists_finite_cover_union
+      (exists_finite_cover_union
+        (exists_finite_cover_of_finite (XRenEq.refl (xResvdSet R Z)) (finite_narrowing i₀ hR Γ))
+        (exists_finite_cover_of_finite (XRenEq.refl (xResvdSet R Z)) (finite_constrain i₀ Γ)))
+      (exists_finite_cover_union
+        (exists_finite_cover_relate (V := xResvdSet R Z) Γ)
+        (exists_finite_cover_xDiscardStep (V := xResvdSet R Z) i₀ Γ)))
+    (⟨Tc, hTc, fun Δ (h : (XContext₁Step R Γ Δ ∨ XContext₂Step R Γ Δ) ∧ XResvd R Z Δ) =>
+      hcc Δ h.1 h.2⟩)
+  refine ⟨T, hT, fun Δ hstep hres => hcov Δ ?_⟩
+  cases hstep with
+  | @narrowing Γ' Γ₁ e l μ xs hR' hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg
+      hvfo hlfresh ht₀vars hμvars hmgu ht₀st =>
+    obtain ⟨j, hj⟩ := ht₀st
+    refine Or.inl (Or.inl (Or.inl ⟨Γ₁, e, l, μ, xs, hR', ?_, hnar, hmgu, hsupp, hxs, hxsnd,
+      fun p hp q hq => (hμimg p hp q hq).1, rfl⟩))
+    rwa [Subsingleton.elim i₀ j]
+  | @constrain Γ₁ Γ₂ τ u v μ xs hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact Or.inl (Or.inl (Or.inr ⟨Γ₁, Γ₂, τ, u, v, μ, xs, rfl, hmgu i₀, hsupp, hxs, hxsnd,
+      fun p hp q hq => (hμimg p hp q hq).1, rfl⟩))
+  | @context₁ Γ₁ Γ₂ τ₀ l r hR' d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc
+      hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars hmgu hμfix =>
+    exact Or.inr ⟨Or.inl (XContext₁Step.mk hR' d hproper hr rcp rcp' zc Ys hrules hfresh hsame
+      hzpub hzc
+      hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+      hmgu hμfix), hres⟩
+  | @context₂ Γ₁ Γ₂ τ₀ l r hR' d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+      hμfix =>
+    exact Or.inr ⟨Or.inr (XContext₂Step.mk hR' d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
+      hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+      hmgu hμfix), hres⟩
+  | relate X₀ hrule hX₀ =>
+    refine Or.inl (Or.inr (Or.inl ⟨_, X₀, _, _, hrule, hX₀, fun hc => ?_, rfl⟩))
+    rcases hc with ⟨q, hq⟩ | ⟨rule, hrule', hp⟩
+    · exact hres.zed q (hq ▸ mem_xVars_relate_target X₀)
+    · exact hres.rules rule hrule' _ hp (mem_xVars_relate_target X₀)
+  | @discard Γ₁ Γ₂ τ M N t hded hN hprec =>
+    exact Or.inl (Or.inr (Or.inr (.mk hded hN hprec)))
+
+/-- **So a phase of a standard derivation branches finitely up to renaming**, given the two
+`Context` rules' covers: the main rule's cover composed with the priority tail's. What makes the
+composition legitimate is that the tail is read along `XResvd`, and a phase carries exactly that
+(`XPhaseConv.resvd`, through `reflTransGen_resvd_of_xPreStar` and `_of_xDiscardStar`).
+
+With `exists_finite_cover_of_stdTermPhase` this is `prop:terminaison`'s first clause at the
+procedure's own derivations, owing only the two `Context` covers. -/
+theorem exists_finite_cover_stdTermPhase [Nonempty ι] (i₀ : ι) (hR : R.Finite)
+    (hctx : ∀ Γ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, (XContext₁Step R Γ Δ ∨ XContext₂Step R Γ Δ) → XResvd R Z Δ →
+        ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀)
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, XStdTermPhase R Z i₀ Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
+  obtain ⟨T, hT, hcov⟩ :=
+    exists_finite_cover_comp (r₁ := fun Γ' Θ : XSystem S α ι =>
+        XMainStep R Γ' Θ ∧ XResvd R Z Θ)
+      (r₂ := fun Θ Λ : XSystem S α ι => ∃ Δ : XSystem S α ι,
+        Relation.ReflTransGen
+          (fun Γ' Δ' : XSystem S α ι => XStep Γ' (some Δ') ∧ XResvd R Z Δ') Θ Δ ∧
+        Relation.ReflTransGen
+          (fun Γ' Δ' : XSystem S α ι => XDiscardStep Γ' Δ' ∧ XResvd R Z Δ') Δ Λ)
+      (fun _ _ _ h h' => h.trans h')
+      (fun _ _ _ hxx' hxy => exists_prioTail_of_renEq hxx' hxy)
+      (fun Γ' => by
+        obtain ⟨T', hT', hcov'⟩ := exists_finite_cover_xMainStep i₀ hR hctx Γ'
+        exact ⟨T', hT', fun Δ h => hcov' Δ h.1 h.2⟩)
+      (fun Θ => exists_finite_cover_prioTail_resvd i₀ Θ) Γ
+  refine ⟨T, hT, fun Λ hph => hcov Λ ?_⟩
+  obtain ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩ := hph
+  exact ⟨Θ, ⟨hstep, hconv.resvd Θ (.refl Θ)⟩, Λ₁,
+    reflTransGen_resvd_of_xPreStar hconv hrun,
+    reflTransGen_resvd_of_xDiscardStar hconv hrun.toPrioStar hdisc⟩
+
+end MainCover
 
 end RunStar
 
