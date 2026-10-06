@@ -713,6 +713,93 @@ theorem xPrioStar_of_discardPhase {Δ Θ Λ₁ Λ : XSystem S α ι} (hstep : XD
 
 end DiscardPhase
 
+/-! ## The phase-level plank: a main rule of the procedure, read as §4.5 reads it
+
+Four of the six rules a phase can take are read off the rule alone — `Narrowing`, `Constrain`,
+`Relate` and, in the disjunction's other branch, `Discard` (finding 129). The two `Context` rules
+owe what is **not** about the rule, and both pieces are properties of the derivation the step sits
+in rather than premises a rule could carry: the **position** of the block (finding 111 — the
+thesis' `𝒞` is a set, so any position inside the arity zone is faithful and the encoding has to
+choose one) and, at `Context-1`, the `Discard` that takes the rule the step adds away again
+(finding 112's clause (3)). They enter here as conditions on the phase, stated over the data a
+block insertion exposes.
+-/
+
+section PhasePlank
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α}
+
+/-- **The convention on a `Context` block's position** (finding 111): wherever the step's target
+reads as a block inserted at a split of the system, that split is the **end** of its arity zone —
+every constraint beyond it asks for a strictly longer prefix. Any position inside the zone is
+faithful to the thesis; the end is the one that keeps `Coalesce` from permuting `𝒞`, which is what
+the endgame's subsumption needs. -/
+def XZonedStep (R : Rules S α) (Δ Θ : XSystem S α ι) : Prop :=
+  ∀ Γ₁ Γ₂ : XSystem S α ι, Δ = Γ₁ ++ Γ₂ →
+    ((∃ (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+        (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+        (ctx' : Term S (Hole S α) τ₀) (μ : Subst S α α) (xs : List (Sigma α)),
+        (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧
+        Θ = xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) ∨
+      ∃ (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+        (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+        (μ : Subst S α α) (xs : List (Sigma α)),
+        (⟨τ₀, l, r⟩ : Rule S α) ∈ R ∧
+        Θ = xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
+    ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p
+
+/-- **And what `Context-1` owes the phase** (finding 112's clause (3)): the rule the step adds is
+one the system had already if it is still there at the phase's end, the phase contains the `Discard`
+that takes it away, and the pre-resolution run has left `𝒞`'s items where they were. -/
+def XCtx₁Phase (R : Rules S α) (Δ Θ Λ₁ Λ : XSystem S α ι) : Prop :=
+  ∀ (Γ₁ Γ₂ : XSystem S α ι) (τ₀ : S.Srt) (l r : Term S α τ₀) (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+    (μ : Subst S α α) (xs : List (Sigma α)),
+    (⟨τ₀, l, r⟩ : Rule S α) ∈ R → Δ = Γ₁ ++ Γ₂ →
+    Θ = xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ →
+    (∀ ρ₁ ν₁ : Subst S α α,
+        XItem.know ((d.ctx.subst rcp').subst ρ₁)
+            (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Λ →
+        XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂) ∧
+      (∃ Δ'' : XSystem S α ι, XDiscardStep Λ₁ Δ'') ∧
+      ∀ (Ξ₁ Ξ₂ : XSystem S α ι) (υ₀ : S.Srt) (M₀ : Term S α υ₀) (t₀ : Val S α ι υ₀),
+        Λ₁ = Ξ₁ ++ XItem.know M₀ t₀ :: Ξ₂ →
+        (xDropSlack Ξ₁).length = (xDropSlack Γ₁).length
+
+/-- **A main rule of the procedure is one `lem:term_princ` reads, or it is `Discard`.** This is the
+bridge's last per-step plank (finding 127): every one of §4.5's readings of the step comes off the
+rule's own premises, except the two the derivation owes, which are hypotheses here. -/
+theorem xTermSide_or_discardStep_of_mainStep (i : ι) (hsubt : SubtermProperty R)
+    {Δ Θ Λ₁ Λ : XSystem S α ι} (hstep : XMainStep R Δ Θ) (hzone : XZonedStep R Δ Θ)
+    (hctx₁ : XCtx₁Phase R Δ Θ Λ₁ Λ) :
+    XTermSide R i Δ Θ Λ₁ Λ ∨ XDiscardStep Δ Θ := by
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars hmgu ht₀st =>
+    exact Or.inl
+      (xTermSide_narrowing_of_rule i hsubt hR hl hunif hnar hsupp hxs hnorm hmgu ht₀st)
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact Or.inl (xTermSide_constrain_of_rule i hunif hmgu)
+  | @context₁ Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc
+      hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars hmgu hμfix =>
+    obtain ⟨hadded, ⟨Δ'', hcut⟩, hlen⟩ := hctx₁ Γ₁ Γ₂ τ₀ l r d Ys rcp rcp' μ xs hR rfl rfl
+    exact Or.inl (xTermSide_context₁_of_rule i d hproper hR hr hrules hsame hunif hsupp hxs
+      hqfresh (fun q hq hc => hYnew q hq (Or.inl (Or.inl hc)))
+      (fun p hp w hw => (hμimg p hp w hw).1) hmgu hμfix hadded
+      (hzone Γ₁ Γ₂ rfl (Or.inr ⟨τ₀, l, r, d, Ys, rcp, rcp', μ, xs, hR, rfl⟩)) hcut hlen)
+  | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+      hμfix =>
+    exact Or.inl (xTermSide_context₂_of_rule i d hproper hR hrules hunif hsupp hxs hqfresh
+      (fun q hq hc => hYnew q hq (Or.inl (Or.inl hc))) hmgu hμfix
+      (hzone Γ₁ Γ₂ rfl (Or.inl ⟨τ₀, l, r, d, Ys, rcp, ctx', μ, xs, hR, rfl⟩)))
+  | relate X₀ hrule hX₀ => exact Or.inl (xTermSide_relate_of_rule i X₀ hrule hX₀)
+  | discard hded hN hprec => exact Or.inr (.mk hded hN hprec)
+
+end PhasePlank
+
 /-! ## The premise bundle replays under a renaming
 
 `prop:terminaison`'s first clause counts the successors of a system **modulo renaming**, and the
@@ -1352,6 +1439,24 @@ theorem xTermPhase_of_narrowPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
     XTermPhase R Z i Δ Λ :=
   xTermPhase_of_side i (xTermSide_of_narrowStep i hsubt hstep Λ₁ Λ) hok hpre hstep.toMainStep
     hrun hres hdisc hconv hstop
+
+/-- **And a phase of a standard derivation is one of the relation the chapter's termination is
+about, or a run of priority rules.** This is finding 127's bridge, assembled: the four rules whose
+readings are their own premises, the two `Context` rules with what the derivation owes them
+(`XZonedStep`, `XCtx₁Phase`), and `Discard` in the other branch (finding 129). What is left as
+hypotheses is what §4.5 assumes of the derivation and not of the rule — §4.1's reservations along
+the phase, the stopping condition, and the two conditions above. -/
+theorem xStdTermPhase_or_prioStar [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hsubt : SubtermProperty R)
+    {Δ Θ Λ₁ Λ : XSystem S α ι} (hpre : XPreResolved Δ) (hstep : XMainStep R Δ Θ)
+    (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ)
+    (hconv : XPhaseConv R Z i Θ)
+    (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ)
+    (hzone : XZonedStep R Δ Θ) (hctx₁ : XCtx₁Phase R Δ Θ Λ₁ Λ) :
+    XStdTermPhase R Z i Δ Λ ∨ XPrioStar Δ Λ := by
+  rcases xTermSide_or_discardStep_of_mainStep i hsubt hstep hzone hctx₁ with hside | hdstep
+  · exact Or.inl ⟨Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩
+  · exact Or.inr (xPrioStar_of_discardPhase hdstep hrun hdisc)
 
 variable [Finite ι]
 

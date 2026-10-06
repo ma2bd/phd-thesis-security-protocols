@@ -6679,10 +6679,29 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    **So the two `Context` planks of the bridge are in**, bar their positions:
    `xTermSide_context₂_of_rule` and `xTermSide_context₁_of_rule` read §4.5's whole premise bundle
    off the rule's premises, taking as hypotheses only what is not about the step — `hzone`, finding
-   111's place for the block, which `XContext₂Step.move` provides, and at `Context-1` the trio
-   `hadded`, `hlen`, `hcut`, which is about the phase. With `Narrowing`, `Constrain` and `Relate`
-   that is all five rules; what is left of finding 127 is the phase-level plank and the two
-   positions.
+   111's place for the block, and at `Context-1` the trio `hadded`, `hlen`, `hcut`, which is about
+   the phase.
+
+   **And the phase-level plank is in too** (`xTermSide_or_discardStep_of_mainStep`,
+   `xStdTermPhase_or_prioStar`): a main rule of the procedure on a pre-resolved system, with the
+   conventions and the stopping condition, opens either a phase of the relation the chapter's
+   termination is about or a run of priority rules (finding 129's disjunction). Four of the six
+   rules are read off the rule alone and `Discard` is the other branch; what the two `Context`
+   rules owe is now stated as two conditions on the phase, over the data a block insertion
+   exposes — `XZonedStep` (the block sits at the end of its arity zone) and `XCtx₁Phase`
+   (`hadded`, the `Discard` that removes the added rule, and the length condition). Both are
+   properties of the derivation, not of the rule, which is why they cannot be premises; `XZonedStep`
+   is eliminable by threading finding 111's zone-end choice through `exists_context_step`, the
+   other is finding 112's clause (3), which the thesis needs too.
+
+   **What is left of finding 127 is the derivation-level induction**, and finding 129 says what it
+   needs: the disjunction's second branch gives no measure drop, so a derivation is a sequence of
+   `lem:term_princ` phases separated by maximal blocks of priority runs — each block finite by
+   `prioMeas` — and closing the induction needs those blocks not to *raise* `𝔪_t`. The first five
+   components are bounded along a priority run (`XTermPreStep`), the sixth and seventh only inside
+   the endgame branch; `xQadd_le_of_run` is the bound for the sixth, and what it asks of the run is
+   exactly what a phase supplies and a bare run does not. That is the one place where the thesis'
+   "la terminaison des règles prioritaires" has to become an argument.
 
 131. **The unifier a step applies is determined by its support, so `prop:terminaison`'s "modulo
    renaming" is needed only where a rule *invents* a name.** The thesis counts a system's
