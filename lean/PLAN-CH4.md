@@ -463,11 +463,17 @@ part a Lean development cannot state without a machine model.
    (`conv_fo_replaceConsts`), with its `ded` step as a hypothesis so that the two read apart: the
    `pub` step is the invariant carried through the frame's own values
    (`conv_subst_fo_of_invariant`), the tests do not move `λ`, and the base case is the identity.
-   What is left is that one `ded` step: `conv_subst_fo_of_invariant` at the recipe `θz`, then
-   `conv_xEval_of_xLinked` through the `fo`/`xEval` bridge of `Procedure/Initial.lean`
-   (`xEval_ofCSystem`), then `subst_replaceConsts_canonFrom_of_xSatBy` to rewrite `λz`, and finally
-   `conv_subst_fo_of_invariant` again at each `cρ²λ` — which is where finding 137's `κ`, read in the
-   frame of `λ'`, is what makes the two sides meet. **Step 2 is done**
+And that one `ded` step is assembled too
+   (`conv_dsubst_ded_step`), over `conv_replaceConsts_subst_replaceConsts` — the computation where
+   finding 137's `κ`, read in the frame of `λ'`, is what makes the two sides meet.
+
+   So **every piece of `prop:syst_resolus`(2) is proved**, and what is left is the *instantiation*:
+   choosing `g := κ`, matching `θ`/`θ₀` to the two `csRead`s, and discharging the side conditions —
+   that the constants are fresh for `θ` and for `λ` (the thesis' "quitte à renommer les constantes
+   libres"), that `rc` fixes the parameters (`RcOk`), the level condition that puts `θz`'s
+   parameters in the prefix, and the `fo`/`xEval` bridge at `conv_xEval_of_xLinked`
+   (`xEval_ofCSystem`, `xFrame_ofCSystemW`). None of it is mathematical content; all of it is
+   bookkeeping between the two chapters' vocabularies. **Step 2 is done**
    (`exists_xSol_not_sol_of_eqn`): `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with
    finding 135's repair, `fo_csRead_congr` keeps `Σ'`'s frame unmoved — the thesis' determinacy
    argument being definitional here, `fo` reading only the recipes the system asks for —

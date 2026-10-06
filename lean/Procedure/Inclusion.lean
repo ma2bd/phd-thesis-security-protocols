@@ -959,6 +959,40 @@ theorem conv_replaceConsts_subst_replaceConsts
         replaceConsts_app_some (hcst f M hρ) rfl, replaceConsts_app_some hρ rfl]
       exact Relation.EqvGen.refl _
 
+/-- **The `ded` step of the backward half's induction, assembled.** Four things in a row: the
+invariant at the assignment's own recipe, the link between `θ` and `λ` under the replacement
+(`conv_xEval_of_xLinked`, through the `fo`/`xEval` bridge), the invariant again at `λ`'s recipe —
+which the constants do not occur in — and the computation above, which is where the replacement's
+being read in the *new* frame pays off (finding 137). -/
+theorem conv_dsubst_ded_step [∀ υ : S.Srt, Infinite (α υ)] {Γ₁ : CSystem S α ι}
+    {ρ₂ : ∀ f : S.Op, Option (Term S α (S.resSort f))} {rc : Subst S α α}
+    {υ : S.Srt} {z : α υ} {N : Term S α υ} (i : ι)
+    (hfree : ∀ f : S.Op, Replaced g f → FreeSem E f)
+    (hC : ∀ (ν : S.Srt) (y : α ν) (j : ι),
+      Conv E (fo θ Γ₁ ν y j) (replaceConsts g (fo θ₀ Γ₁ ν y j)))
+    (hθfree : ¬ OccursAny (Replaced g) (θ υ z))
+    (hNfree : ¬ OccursAny (Replaced g) N)
+    (hlink : Conv E ((θ υ z).subst fun ν y => fo θ₀ Γ₁ ν y i)
+      (N.subst fun ν y => fo θ₀ Γ₁ ν y i))
+    (hN : N = (replaceConsts ρ₂ (θ₀ υ z)).subst rc)
+    (hdom : ∀ f : S.Op, ρ₂ f = none → g f = none)
+    (harity : ∀ f : S.Op, Replaced ρ₂ f → S.arity f = 0)
+    (hcst : ∀ (f : S.Op) (M : Term S α (S.resSort f)), ρ₂ f = some M →
+      g f = some ((M.subst rc).subst fun ν y => fo θ Γ₁ ν y i))
+    (hA : ∀ p ∈ (θ₀ υ z).varFinset, rc p.1 p.2 = Term.var p.2) :
+    Conv E (dsubst (fo θ Γ₁) (θ υ z) i)
+      (replaceConsts g (dsubst (fo θ₀ Γ₁) (θ₀ υ z) i)) := by
+  have hpar : ∀ (ν : S.Srt) (w : α ν),
+      Conv E (replaceConsts g (fo θ₀ Γ₁ ν w i)) (fo θ Γ₁ ν w i) :=
+    fun ν w => Relation.EqvGen.symm _ _ (hC ν w i)
+  refine Relation.EqvGen.trans _ _ _ (conv_subst_fo_of_invariant hC hθfree i) ?_
+  refine Relation.EqvGen.trans _ _ _ (conv_replaceConsts hfree hlink) ?_
+  refine Relation.EqvGen.trans _ _ _
+    (Relation.EqvGen.symm _ _ (conv_subst_fo_of_invariant hC hNfree i)) ?_
+  rw [hN]
+  exact Relation.EqvGen.symm _ _
+    (conv_replaceConsts_subst_replaceConsts i hdom harity hcst hpar (θ₀ υ z) hA)
+
 end Induction
 
 section BackwardEqv
