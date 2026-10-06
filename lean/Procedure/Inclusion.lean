@@ -86,6 +86,37 @@ theorem xFacts_congr_know {Γ : XSystem S α ι} {rc rc' : Subst S α α}
 
 end Facts
 
+section Commute
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Closing an equation's binders off commutes with evaluating in a frame.** The closing moves
+only the binders, which the frame leaves alone and whose values it never mentions, so the two
+orders agree — which is what lets the criterion's refutation, read at the open equation, be read at
+the closed one. -/
+theorem dsubst_subst_comm_of_closing {Zs : List (Sigma α)} {μ : Subst S α α}
+    {ρ : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    (hμ : ∀ p : Sigma α, p ∉ Zs → μ p.1 p.2 = Term.var p.2)
+    (hclosed : ∀ p ∈ Zs, (μ p.1 p.2).varFinset = ∅)
+    (hρ : ∀ p ∈ Zs, ρ p.1 p.2 = fun _ : ι => Term.var p.2)
+    (hav : ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ∉ Zs →
+      ∀ i : ι, ∀ p ∈ (ρ υ z i).varFinset, p ∉ Zs)
+    {υ₀ : S.Srt} (M : Term S α υ₀) :
+    dsubst ρ (M.subst μ) = fun i => (dsubst ρ M i).subst μ := by
+  funext i
+  have h := subst_subst_comm (σ := μ) (ρ := fun υ z => ρ υ z i) hμ
+    (fun p hp => by rw [hρ p hp]) (fun υ z hz p hp => hav υ z hz i p hp) M
+  change (M.subst μ).subst (fun υ z => ρ υ z i) = (M.subst fun υ z => ρ υ z i).subst μ
+  rw [h]
+  refine Term.subst_congr fun q _ => ?_
+  by_cases hz : q ∈ Zs
+  · simp only [hz, ite_true]
+    exact Term.subst_eq_self_of_eq_var_empty (hclosed q hz) _
+  · simp only [hz, ite_false]
+    rw [hμ q hz]
+
+end Commute
+
 section Standard
 
 variable [DecidableEq (Sigma α)]
@@ -594,10 +625,73 @@ theorem not_sol_sTest_of_neqv {Γ : CSystem S α ι} {x y : α τ} {θ : Subst S
     ¬ Sol E (Γ ++ sTest x y) θ :=
   fun hsol => hne ((Sol_append_sTest hxy hx).mp hsol).2.2.2
 
+
 end Other
 
 end Retest
 
 end Standard
+
+/-! ### Reading an extended assignment as chapter 3's
+
+The criterion compares an extended system `Σ` with an *initial* one `Σ'`, and both must be read at
+the same `θ`. The encoding names a constraint's second-order variable `W τ z` where chapter 3 names
+it by the variable `z` the constraint deduces, so the translation is a renaming — together with
+Definition 4.3's demand that the parameters keep themselves, which chapter 3 does not make
+(`Procedure/Initial.lean`). This is the substitution `exists_xSatBy_small` already uses, named. -/
+
+section Read
+
+variable {W : ∀ υ : S.Srt, α υ → α υ}
+
+/-- **The chapter-3 reading of an extended assignment.** -/
+noncomputable def csRead (W : ∀ υ : S.Srt, α υ → α υ) (Γ : CSystem S α ι)
+    (rc : Subst S α α) : Subst S α α := fun υ z =>
+  haveI : Decidable ((⟨υ, z⟩ : Sigma α) ∈ csPars Γ) := Classical.propDecidable _
+  if (⟨υ, z⟩ : Sigma α) ∈ csPars Γ then Term.var z else rc υ (W υ z)
+
+theorem csRead_of_not_mem {Γ : CSystem S α ι} {rc : Subst S α α} {υ : S.Srt} {z : α υ}
+    (h : (⟨υ, z⟩ : Sigma α) ∉ csPars Γ) : csRead W Γ rc υ z = rc υ (W υ z) := by
+  classical
+  simp [csRead, h]
+
+theorem csRead_of_mem {Γ : CSystem S α ι} {rc : Subst S α α} {υ : S.Srt} {z : α υ}
+    (h : (⟨υ, z⟩ : Sigma α) ∈ csPars Γ) : csRead W Γ rc υ z = Term.var z := by
+  classical
+  simp [csRead, h]
+
+/-- **The frame of the other system does not see the move.** The test pair's two names are the only
+ones the witness changes, and the system `Σ'` the test is appended to asks a recipe for neither — so
+its first-order solution, which is a function of the recipes it *does* ask for, is unmoved. This is
+the thesis' determinacy step at `Σ'`, and `fo_congr` is all of it. -/
+theorem fo_csRead_congr [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {rc rc' : Subst S α α}
+    {τ : S.Srt} {x y : α τ}
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ) (hy : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ)
+    (h : ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ →
+      (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩ → rc' υ (W υ z) = rc υ (W υ z)) :
+    fo (ι := ι) (csRead W Γ rc') Γ = fo (csRead W Γ rc) Γ := by
+  classical
+  refine fo_congr fun υ z hz => ?_
+  by_cases hpar : (⟨υ, z⟩ : Sigma α) ∈ csPars Γ
+  · rw [csRead_of_mem hpar, csRead_of_mem hpar]
+  · rw [csRead_of_not_mem hpar, csRead_of_not_mem hpar]
+    exact h υ z (fun hc => hx (hc ▸ hz)) (fun hc => hy (hc ▸ hz))
+
+/-- **And the witness' two recipes are what the test reads.** -/
+theorem csRead_retestTh_fst [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {τ : S.Srt}
+    {X Y x : α τ}
+    {θ : Subst S α α} {A B : Term S α τ} (hW : W τ x = X)
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hx : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ) :
+    csRead W Γ (retestTh θ X Y A B) τ x = A := by
+  rw [csRead_of_not_mem hx, hW, retestTh_fst hXY]
+
+theorem csRead_retestTh_snd [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {τ : S.Srt}
+    {X Y y : α τ}
+    {θ : Subst S α α} {A B : Term S α τ} (hW : W τ y = Y)
+    (hy : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ) :
+    csRead W Γ (retestTh θ X Y A B) τ y = B := by
+  rw [csRead_of_not_mem hy, hW, retestTh_snd]
+
+end Read
 
 end Procedure
