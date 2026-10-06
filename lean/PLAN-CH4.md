@@ -348,13 +348,28 @@ and the invariant's base at that encoding (`xReach_ofCSystemW`). The forward hal
 `renClosure ℛ`, as §4.4 states it, and the symbol condition passes to the closure because a
 renaming of a rule has the rule's symbols (`occurs_of_mem_renClosure`).
 
-What §4.5 still owes is:
+What §4.5 and §4.6 still owe, in dependency order:
 
 * **the polynomial size bound** — `lem:term_princ`'s second and third conclusions are **proved**
   (`ncard_xSt_le_of_phase_of_eq`, `ncard_xSt_le_of_phase`), and with them the run-level bound
   `|Λ|¹_st ≤ |Γ|¹_st + n·|ℛ|_st` with the phases counted (`ncard_xSt_le_of_termRun`), of which at
   most `narr(Γ) + c(Γ)` move a monotone component (`le_of_termRun`). Bounding the rest is where
-  finding 120 shows the thesis' argument does not close.
+  finding 120 shows the thesis' argument does not close. `prop:resume`'s second condition reads
+  this bound, so §4.6 owes it too — and owes besides a bound on the **records**: `λ` on `var¹(Σ₀)`
+  is read off `σ`, whose values `|Σ|¹_st` does not count (`XItem.measVals` skips `solFo`), so what
+  bounds them is the size bound at the step that wrote each one, summed.
+* **the four conditions `exists_finite_cover_stdStar` and `exists_stdTermPhases_of_stdStar` assume
+  of a derivation**, each of which is a piece of work of its own:
+  - §4.1's **reservations** along every phase (`XPhaseConv`) — the construction chooses its fresh
+    variables and would have to be made to choose them outside the reserved set;
+  - the **stopping condition** — the thesis' `lem:comp_std`, which is the strategy and not the
+    rules, and which §4.5's termination is stated *for*;
+  - what the two `Context` rules owe (`XCtxSideOwed`) — finding 111's zone-end position, whose
+    transfer through `exists_context_step` is scoped there, and finding 112's clause (3) at
+    `Context-1`;
+  - that **no phase takes `Discard` as its main rule** — true of what the construction builds, and
+    provable by strengthening `exists_phase_of_cases`' conclusion to say which rule it fired; the
+    general case is finding 129's open end.
 
 The rest of this section is the older, more detailed record, read stage by stage.
 
