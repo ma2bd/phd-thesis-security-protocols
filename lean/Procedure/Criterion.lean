@@ -2,6 +2,7 @@ import Procedure.Progress
 import Procedure.KindsInv
 import Procedure.Complete
 import Procedure.Symbols
+import Procedure.TermSize
 
 /-!
 # The procedure's criterion (§4.6's first paragraph)
@@ -53,6 +54,122 @@ theorem xValOccursOp_ofCSystemW {W : ∀ τ : S.Srt, α τ → α τ} {f : S.Op}
   | pub w t => simpa only [ofItemW] using hmem
   | eq u v => simpa only [ofItemW] using hmem
   | neq u v => simpa only [ofItemW] using hmem
+
+/-! ## The dag of the canonical assignment (`prop:resume`'s second condition)
+
+The thesis reads the witness' size off `σ`: "`|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st`"
+(procedure.tex:7513–7517), which is the one place it uses the fact that `|Σ|¹_st` counts the records
+— finding 134's point, confirmed by the thesis' own proof. That chain is here, bar its last
+inequality: `|Σ'|¹_st ≤ f(|Σ|¹_st)` is `prop:terminaison`'s second clause, which finding 120
+blocks.
+
+Two things the thesis' chain glosses over, both harmless. The equality `|var¹(Σ)λ|_st =
+|var¹(Σ)σ'|_st` is really a `≤`: `λ` is `σ'` with §4.1.1's constants put at the variables `σ'`
+leaves alone, so it is the *image* of `σ'`'s dag — no larger, possibly smaller, the constants being
+shared. And the variables of `var¹(Σ)` that `σ'` does **not** resolve get a constant each, which
+`|Σ'|¹_st` does not count, so the bound carries a `+ card(V)`. -/
+
+section WitnessDag
+
+/-- **A record of `σ` is read off a `solFo` item**, which is what the support of `σ` names. -/
+theorem exists_solFo_of_mem_xSolvedFo {Γ : XSystem S α ι} {p : Sigma α}
+    (h : p ∈ xSolvedFo Γ) : ∃ t : Val S α ι p.1, XItem.solFo p.2 t ∈ Γ := by
+  obtain ⟨it, hit, hs⟩ := List.mem_map.mp h
+  cases it with
+  | @solFo τ x t =>
+    have hp : (⟨τ, x⟩ : Sigma α) = p := by simpa [XItem.solvedFo] using hs
+    subst hp
+    exact ⟨t, hit⟩
+  | _ => exact absurd hs (by simp [XItem.solvedFo])
+
+/-- **Substituting *constants* is a map on the dag**: it adds no vertex, each value it puts in being
+a vertex the variable it replaces already was. This is why §4.1.1's construction costs the witness
+nothing beyond `σ`'s own dag. -/
+theorem subterms_subst_of_atomic {σ : Subst S α α}
+    (hatom : ∀ (υ : S.Srt) (y : α υ), (σ υ y).subterms = {(⟨υ, σ υ y⟩ : STerm S α)})
+    {τ : S.Srt} (t : Term S α τ) :
+    (t.subst σ).subterms
+      ⊆ (fun q : STerm S α => (⟨q.1, q.2.subst σ⟩ : STerm S α)) '' t.subterms := by
+  classical
+  intro q hq
+  rcases Term.subterms_subst t σ hq with ⟨p, hp, rfl⟩ | hc
+  · exact ⟨p, hp, rfl⟩
+  · rw [Set.mem_iUnion₂] at hc
+    obtain ⟨y, hy, hc⟩ := hc
+    rw [hatom y.1 y.2, Set.mem_singleton_iff] at hc
+    subst hc
+    refine ⟨⟨y.1, Term.var y.2⟩, Term.var_mem_subterms (Finset.mem_coe.mp hy), ?_⟩
+    change (⟨y.1, (Term.var y.2).subst σ⟩ : STerm S α) = ⟨y.1, σ y.1 y.2⟩
+    rw [Term.subst_var]
+
+end WitnessDag
+
+section Witness
+
+variable [DecidableEq (Sigma α)] [Kinds S] {E : Rules S α} {Γ : XSystem S α ι}
+
+/-- **At a variable the system resolves, the canonical assignment is the record with the constants
+put at the variables it mentions.** This is the `solFo` case of `xSatBy_canonFrom`, read on its
+own: the record's own variables are unresolved (`XSigmaOk`), so the assignment is already the
+constants there (`isubst_canonFrom`), and the fold passes the record's value through unchanged
+because a well-formed `σ` records each variable once. -/
+theorem canonFrom_lv_eq_of_mem_solFo (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ)
+    {τ : S.Srt} {x : α τ} {t : Val S α ι τ} (hit : XItem.solFo x t ∈ Γ) :
+    (canonFrom hc.rc₀ hc.lv₀ Γ).2 τ x = Val.isubst hc.lv₀ t := by
+  obtain ⟨Θ, Θ', rfl⟩ := List.append_of_mem hit
+  have hnot : (⟨τ, x⟩ : Sigma α) ∉ xSolvedFo Θ' := by
+    intro hmem
+    obtain ⟨it', hit', hs⟩ := List.mem_map.mp hmem
+    obtain ⟨Θ₁, Θ₂, hsplit'⟩ := List.append_of_mem hit'
+    exact (hσ.nodup Θ Θ₁ Θ₂ (XItem.solFo x t) it' (by rw [hsplit'])).1 ⟨τ, x⟩ rfl hs
+  have hsplit : canonFrom hc.rc₀ hc.lv₀ (Θ ++ XItem.solFo x t :: Θ')
+      = canonFrom (canonStep (canonFrom hc.rc₀ hc.lv₀ Θ) (XItem.solFo x t)).1
+          (canonStep (canonFrom hc.rc₀ hc.lv₀ Θ) (XItem.solFo x t)).2 Θ' := by
+    rw [canonFrom_split]
+    rfl
+  rw [hsplit, canonFrom_lv_of_not_mem hnot, canonStep_solFo_snd, updSubst_self,
+    isubst_canonFrom hσ hc hit (fun _ h => h) (fun a ha => List.mem_append_left _ ha)]
+
+/-- **The dag of an assignment read on a set of variables**, the thesis' `|V λ|_st`. -/
+def xLvSt (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (V : Set (Sigma α)) (i : ι) :
+    Set (STerm S α) :=
+  ⋃ p ∈ V, Term.subterms (lv p.1 p.2 i)
+
+/-- **`prop:resume`'s second condition, bar `prop:terminaison`'s second clause**: the dag of the
+canonical assignment on a set of variables is at most the dag of `σ` plus one vertex per variable
+the system leaves unresolved. With `xStSol ⊆ xStSys` (`xStSys_eq_union`) this is the thesis'
+`|var¹(Σ)λ|_st ≤ |Σ'|¹_st`, read at the size §4.5 actually defines (finding 134). -/
+theorem ncard_xLvSt_canonFrom_le (hσ : XSigmaOk Γ) (hc : FreshConsts E Γ) (i : ι)
+    {V : Set (Sigma α)} (hV : V.Finite) :
+    (xLvSt (canonFrom hc.rc₀ hc.lv₀ Γ).2 V i).ncard ≤ (xStSol Γ i).ncard + V.ncard := by
+  classical
+  set cst : Subst S α α := fun υ y => constTerm (hc.arity υ y) (hc.sort υ y) with hcstdef
+  have hatom : ∀ (υ : S.Srt) (y : α υ), (cst υ y).subterms = {(⟨υ, cst υ y⟩ : STerm S α)} :=
+    fun υ y => subterms_constTerm _ _
+  set T : Set (STerm S α) :=
+    ((fun q : STerm S α => (⟨q.1, q.2.subst cst⟩ : STerm S α)) '' xStSol Γ i)
+      ∪ ((fun p : Sigma α => (⟨p.1, cst p.1 p.2⟩ : STerm S α)) '' V) with hTdef
+  have hsub : xLvSt (canonFrom hc.rc₀ hc.lv₀ Γ).2 V i ⊆ T := by
+    intro q hq
+    obtain ⟨p, hp, hqp⟩ := Set.mem_iUnion₂.mp hq
+    by_cases hres : p ∈ xSolvedFo Γ
+    · -- a resolved variable: the record, with the constants put at its own variables
+      obtain ⟨t, hit⟩ := exists_solFo_of_mem_xSolvedFo hres
+      rw [canonFrom_lv_eq_of_mem_solFo hσ hc hit, hc.isubst_lv₀] at hqp
+      obtain ⟨w, hw, rfl⟩ := subterms_subst_of_atomic hatom (t i) hqp
+      exact Or.inl ⟨w, mem_xStSol_of_mem_subterms
+        (mem_xStSol_of_mem_xSolVals (Γ := Γ) (q := (⟨p.1, t⟩ : XVal S α ι)) ⟨p.2, hit⟩ i) hw,
+        rfl⟩
+    · -- one the system leaves alone: its own constant, one vertex
+      rw [canonFrom_lv_of_not_mem hres] at hqp
+      rw [FreshConsts.lv₀, hatom p.1 p.2, Set.mem_singleton_iff] at hqp
+      exact Or.inr ⟨p, hp, hqp.symm⟩
+  have hfin : T.Finite :=
+    ((xStSol_finite Γ i).image _).union (hV.image _)
+  refine le_trans (Set.ncard_le_ncard hsub hfin) (le_trans (Set.ncard_union_le _ _) ?_)
+  exact Nat.add_le_add (Set.ncard_image_le (xStSol_finite Γ i)) (Set.ncard_image_le hV)
+
+end Witness
 
 variable [DecidableEq (Sigma α)]
 
@@ -175,15 +292,21 @@ theorem sol_iff_exists_resolved [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
         exact hRfree q hq f hfq)
       (conv_of_mem_renClosure hRE) hwf hW hrun hres
 
-/-- **`prop:resume`'s first clause, the alphabet half.** An initial system that has a solution has
-one whose **assignment** uses only symbols the system or the rewrite rules have, together with
-public constants — the ones §4.1.1's construction invents for the variables the derivation leaves
-unconstrained, which are moreover free in `E` (`FreshConsts.back_free`).
+/-- **`prop:resume`'s first clause, bar `prop:terminaison`'s second clause.** An initial system
+that has a solution has one whose **assignment**
 
-What the clause also asks and this does not prove is the **size** bound on the assignment: finding
-120 shows the thesis' argument for it does not close, and finding 133 records why the alphabet bound
-is about the assignment and could not be about the recipes. -/
-theorem exists_xSatBy_symbols [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
+* uses only symbols the system or the rewrite rules have, together with public constants — the ones
+  §4.1.1's construction invents for the variables the derivation leaves unconstrained, which are
+  moreover free in `E` (`FreshConsts.back_free`); this is the clause's third condition, read at the
+  assignment because at the recipes it is false (finding 133);
+* has a **dag no larger than that of the system the derivation reaches**, plus one vertex per
+  variable read — which is the clause's second condition as far as the thesis' own chain
+  `|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st ≤ f(|Σ|¹_st)` (procedure.tex:7513–7517) carries it.
+  The first two steps are `ncard_xLvSt_canonFrom_le` and `xStSol_subset_xStSys`, read at the size
+  §4.5 actually defines (finding 134 — and this is the one place the thesis *uses* the fact that
+  `|Σ|¹_st` counts the records). The last step is `prop:terminaison`'s second clause, which finding
+  120 blocks, which is why the system reached is returned rather than the bound evaluated. -/
+theorem exists_xSatBy_small [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
     (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
     (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
@@ -193,12 +316,15 @@ theorem exists_xSatBy_symbols [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
     (hsol : Sol E Γ₀ θ) :
-    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Λ : XSystem S α ι),
       RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosure R) true rc lv (ofCSystem Γ₀) ∧
-      ∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+      (∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
         xValOccursOp f (ofCSystem Γ₀) ∨
         (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
-        (Kinds.Pub f ∧ S.arity f = 0) := by
+        (Kinds.Pub f ∧ S.arity f = 0)) ∧
+      XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧
+      ∀ V : Set (Sigma α), V.Finite → ∀ i : ι,
+        (xLvSt lv V i).ncard ≤ (xStSys Λ i).ncard + V.ncard := by
   classical
   have : Fintype ι := Fintype.ofFinite ι
   -- the derivation the completeness theorem builds, and the system it reaches
@@ -244,13 +370,38 @@ theorem exists_xSatBy_symbols [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     intro p hp
     rw [hrcdef]
     simp only [hp, ite_true]
-  refine ⟨rc, (canonFrom hc.rc₀ hc.lv₀ Λ).2,
-    fun p hp => hpar p (by rwa [xPars_ofCSystem] at hp), ?_, hsym⟩
+  refine ⟨rc, (canonFrom hc.rc₀ hc.lv₀ Λ).2, Λ,
+    fun p hp => hpar p (by rwa [xPars_ofCSystem] at hp), ?_, hsym, hder,
+    fun V hV i => le_trans (ncard_xLvSt_canonFrom_le hσΛ hc i hV)
+      (Nat.add_le_add_right (Set.ncard_le_ncard (xStSol_subset_xStSys Λ i)
+        (xStSys_finite Λ i)) _)⟩
   refine xSatBy_ofCSystem_of_W (W := W) (fun τ x hx => ?_) hpar hpar' ?_
   · rw [hrcdef]
     simp only [ite_eq_right (fun hc' => absurd hx (hwf.csPars_disjoint _ hc'))]
   · exact ((xReach_of_derivation' (conv_of_mem_renClosure hRE) (xReach_ofCSystemW hwf) hd).sound
       _ _ hrcΛ hsatΛ.weaken)
+
+/-- **The alphabet half on its own**, which is how `prop:resume`'s third condition reads without
+the size bookkeeping. -/
+theorem exists_xSatBy_symbols [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
+    {W : ∀ τ : S.Srt, α τ → α τ} {Γ₀ : CSystem S α ι} {θ : Subst S α α}
+    (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀)
+    (hsol : Sol E Γ₀ θ) :
+    ∃ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      RcOk rc (ofCSystem Γ₀) ∧ XSatBy E (renClosure R) true rc lv (ofCSystem Γ₀) ∧
+      ∀ f : S.Op, (∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f (lv τ x i)) →
+        xValOccursOp f (ofCSystem Γ₀) ∨
+        (∃ rule ∈ R, Occurs f rule.lhs ∨ Occurs f rule.rhs) ∨
+        (Kinds.Pub f ∧ S.arity f = 0) := by
+  obtain ⟨rc, lv, -, hrc, hsat, hsym, -, -⟩ :=
+    exists_xSatBy_small i₀ hinf hsub hRE hER hconf hterm hRvar hRfree hcst hW hwf hsol
+  exact ⟨rc, lv, hrc, hsat, hsym⟩
 
 end Criterion
 

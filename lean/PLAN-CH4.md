@@ -327,10 +327,14 @@ seven of finding 131 and the two `Context` rules, which needed finding 132's rep
 gives both clauses at once (`exists_finite_cover_of_measure`), which is expected finding 2
 confirmed.
 
-And §4.6 is begun. The **alphabet** half of `prop:resume`'s small-witness property is proved
-(`Procedure/Symbols.lean`, finding 133) — every symbol of a value a derivation reaches is the
-initial system's or a rewrite rule's, read at the values because at the recipes it is false. And so
-is §4.6's opening **criterion**, at the systems §4.1–§4.5 work with (`Procedure/Criterion.lean`): a
+And §4.6 is begun. `prop:resume`'s first clause is proved in the form the thesis' own chain has it
+(`exists_xSatBy_small`): a satisfiable initial system has a solution whose assignment uses only the
+system's and the rewrite rules' symbols together with public constants — the **alphabet** half,
+`Procedure/Symbols.lean` and finding 133, read at the values because at the recipes it is false —
+and whose **dag** is at most that of the system the derivation reaches, plus one vertex per variable
+read (`ncard_xLvSt_canonFrom_le`, over finding 134's reading of the size). What is left of the
+clause is the last link of the thesis' chain, `|Σ'|¹_st ≤ f(|Σ|¹_st)`, which finding 120 blocks. And
+so is §4.6's opening **criterion**, at the systems §4.1–§4.5 work with (`Procedure/Criterion.lean`): a
 standard derivation from a system the invariants hold of reaches a resolved system if the system has
 a solution (`exists_resolved_of_xSatBy`), and only if it has a weak one
 (`xSatBy_of_resolved_stdStar`) — the asymmetry being the thesis', the rules being correct for `▷^E`
@@ -357,8 +361,11 @@ What §4.5 and §4.6 still owe, in dependency order:
   `|Λ|¹_st ≤ |Γ|¹_st + n·|ℛ|_st` with the phases counted (`ncard_xSt_le_of_termRun`), of which at
   most `narr(Γ) + c(Γ)` move a monotone component (`le_of_termRun`). Bounding the rest is where
   finding 120 shows the thesis' argument does not close. `prop:resume`'s second condition reads
-  this bound, so §4.6 owes it too. The **records** are no longer owed: `λ` on `var¹(Σ₀)` is read off
-  `σ`, which `xSt` does not count, and the clause is now proved at the thesis' whole dag
+  this bound, so §4.6 owes it too — and **only** it: `prop:resume`'s first clause is otherwise
+  proved, its size condition included, in the form the thesis' own chain has it
+  (`exists_xSatBy_small`: the witness' dag is at most that of the system the derivation reaches,
+  plus one vertex per variable read). The **records** are no longer owed either: `λ` on `var¹(Σ₀)`
+  is read off `σ`, which `xSt` does not count, and the clause is now proved at the thesis' whole dag
   (`ncard_xStSys_le_of_phaseStar`, finding 134). What the wide reading still lacks is the *sharp*
   form — `lem:term_princ`'s second conclusion, which the narrow proof reads through `XStBut` — so it
   pays one `|ℛ|_st` per phase rather than per size-raising phase.
@@ -6944,11 +6951,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `ncard_xSt_le_of_termRun`) is the thesis' inequality read at a *sub-dag*, and that does not imply
    the thesis' own: the records could grow faster than the frame.
 
-   The difference is exactly what §4.6 needs. `prop:resume`'s second condition bounds the dag size
-   of `λ` on `var¹(Σ₀)`, and `λ` there is read off `σ` — the initial system's variables having been
-   substituted away along the derivation — so a bound that skips the records bounds nothing about
-   the witness. (`xSt_xRecordsFo` says it outright: at this reading "the records a step appends carry
-   no terms".)
+   The difference is exactly what §4.6 needs, and the thesis' own proof says so. `prop:resume`'s
+   second condition bounds the dag size of `λ` on `var¹(Σ₀)`, and the proof of its first clause
+   reads that bound as
+   \[|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st ≤ |Σ'|¹_st ≤ f(|Σ|¹_st)\]
+   (procedure.tex:7513–7517) — the middle inequality being *exactly* "the records are inside the
+   dag", which is true only of the size the representation defines and false of
+   `st¹(Φ;𝒞)`. (`xSt_xRecordsFo` says as much outright: at the narrow reading "the records a step
+   appends carry no terms".) So the two readings are not interchangeable anywhere in §4.6, and the
+   chain's first two steps are now proved at the wide one (`ncard_xLvSt_canonFrom_le`,
+   `xStSol_subset_xStSys`, assembled in `exists_xSatBy_small`); only `|Σ'|¹_st ≤ f(|Σ|¹_st)` is
+   still owed, which is finding 120's block.
+
+   Two things that chain glosses over, both harmless and both now explicit. The **equality**
+   `|var¹(Σ)λ|_st = |var¹(Σ)σ'|_st` is really a `≤`: `λ` is `σ'` with §4.1.1's constants put at the
+   variables `σ'` leaves alone, so its dag is the *image* of `σ'`'s — no larger, and possibly
+   smaller, the constants being shared (`subterms_subst_of_atomic`). And the variables of `var¹(Σ)`
+   that `σ'` does **not** resolve get a constant each, which `|Σ'|¹_st` does not count, so the
+   honest bound carries a `+ card(var¹(Σ))`.
 
    The inequality is **true** at the whole dag, and it is now **proved** there
    (`Procedure/TermSize.lean`): `xStSys` is the thesis' `st(Σ)`, `xSt ⊆ xStSys`, the four main rules

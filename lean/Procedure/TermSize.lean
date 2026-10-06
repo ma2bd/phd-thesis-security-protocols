@@ -247,6 +247,13 @@ theorem xStSys_eq_union (Γ : XSystem S α ι) (i : ι) :
       exact Set.mem_biUnion (List.mem_flatMap.mpr
         ⟨XItem.solFo x q.2, hx, by simp [XItem.sysVals]⟩) hwq
 
+theorem xStSol_subset_xStSys (Γ : XSystem S α ι) (i : ι) : xStSol Γ i ⊆ xStSys Γ i := by
+  rw [xStSys_eq_union]
+  exact fun w hw => Or.inr hw
+
+theorem xStSol_finite (Γ : XSystem S α ι) (i : ι) : (xStSol Γ i).Finite :=
+  (xStSys_finite Γ i).subset (xStSol_subset_xStSys Γ i)
+
 /-- **`prop:inv_calN`'s second half, read at the nodes**: the records bind nothing the normality
 conditions do not already carry. -/
 theorem xStSol_subset_xStNorm [Subsingleton ι] {Γ : XSystem S α ι} {i : ι} (hok : XNpsOk Γ) :
