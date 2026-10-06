@@ -439,7 +439,13 @@ part a Lean development cannot state without a machine model.
    `rc = λ²` and `lv = λ¹`, `XSol … Y θ` adds (vi) as `XLinked Y θ rc Γ`, so the witness — whose
    whole point is that `θ₁` and `λ₁` differ at `Y*` while being `⋈_Ψ`-related — is expressible as
    the encoding stands.
-3. **¬(2) ⇒ ¬(1)**: the harder half, and now the only one left. **Step 2 is done**
+3. **¬(2) ⇒ ¬(1)**: the harder half, and now the only one left — and its *last* step is in
+   (`sol_of_conv_replaceConsts_of_positive`), the one the hypothesis "`Σ'` positive" pays for: the
+   canonical solution of `Σ'` transports along a replacement of free constants because an equality
+   survives it and a disequality does not. What is left is the induction producing the `=ᴱ` between
+   the two `λ`s, `xᵢλ' =ᴱ xᵢλ₀'ρ¹`, whose step is `xEval_eqv` and whose two replacements are `ρ²`
+   (undoing `prop:syst_resolus`(1)'s fresh constants) and `ρ¹` (sending each to its value in
+   `Φ'λ₀'`). **Step 2 is done**
    (`exists_xSol_not_sol_of_eqn`): `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with
    finding 135's repair, `fo_csRead_congr` keeps `Σ'`'s frame unmoved — the thesis' determinacy
    argument being definitional here, `fo` reading only the recipes the system asks for —

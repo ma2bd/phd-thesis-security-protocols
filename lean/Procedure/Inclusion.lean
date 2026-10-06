@@ -787,4 +787,65 @@ theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α 
 
 end Forward
 
+/-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for
+
+¬(2) ⇒ ¬(1) ends by transporting `Σ'`'s canonical solution along a replacement of free constants:
+"par stabilité de `E` par remplacement des symboles libres, sachant que `θ₀,λ₀' ⊨ Σ'` et vu la forme
+de `Σ'` (initial, **positif**), on en déduit `θ, λ' ⊨ Σ'`" (procedure.tex:703–709). This is that
+step, and the parenthetical is where the hypothesis is spent: an equality between values survives
+the replacement (`conv_replaceConsts`) and a *dis*equality does not, so the system must carry
+none. -/
+
+section Backward
+
+variable [Kinds S] [DecidableEq (Sigma α)] [∀ υ : S.Srt, Infinite (α υ)] {E : Rules S α}
+  {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {θ θ₀ : Subst S α α}
+
+/-- **A positive system's solutions survive a replacement of free constants**, one `λ` being the
+`g`-image of the other up to `=ᴱ`. Two things the replacement does not give and that have to come
+from elsewhere: the recipes' legality — in the thesis, from `θ` being a well-formed solution of
+`Σ` — and that the system's own terms avoid the constants being replaced, which is what their being
+**fresh** means. -/
+theorem sol_of_conv_replaceConsts_of_positive (hfree : ∀ f, Replaced g f → FreeSem E f) :
+    ∀ Γ : CSystem S α ι, PositiveSys Γ → Sol E Γ θ₀ →
+      (∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ), Γ = Γ₁ ++ Item.ded z :: Γ₂ →
+        Recipe Γ₁ (θ υ z)) →
+      (∀ Γ₁ Γ₂ : CSystem S α ι, Γ = Γ₁ ++ Γ₂ → ∀ (υ : S.Srt) (z : α υ) (i : ι),
+        Conv E (fo θ Γ₁ υ z i) (replaceConsts g (fo θ₀ Γ₁ υ z i))) →
+      (∀ (υ : S.Srt) (u v : Val S α ι υ), Item.eq u v ∈ Γ → ∀ i : ι,
+        ¬ OccursAny (Replaced g) (u i) ∧ ¬ OccursAny (Replaced g) (v i)) →
+      Sol E Γ θ := by
+  intro Γ
+  induction Γ using List.reverseRecOn with
+  | nil => intro _ _ _ _ _; simp
+  | append_singleton Γ it ih =>
+    intro hpos hsol hrec heqv hocc
+    obtain ⟨hsol', hit⟩ := Sol_snoc.mp hsol
+    have hval : ∀ {υ : S.Srt} (u : Val S α ι υ) (i : ι), ¬ OccursAny (Replaced g) (u i) →
+        Conv E (Val.isubst (fo θ Γ) u i)
+          (replaceConsts g (Val.isubst (fo θ₀ Γ) u i)) := by
+      intro υ u i hu
+      change Conv E ((u i).subst fun ν z => fo θ Γ ν z i)
+        (replaceConsts g ((u i).subst fun ν z => fo θ₀ Γ ν z i))
+      rw [replaceConsts_subst hu]
+      exact conv_subst_congr fun q _ => heqv Γ [it] rfl q.1 q.2 i
+    refine Sol_snoc.mpr ⟨ih (fun jt hjt => hpos jt (List.mem_append_left _ hjt)) hsol'
+      (fun Γ₁ Γ₂ υ z hdec => hrec Γ₁ (Γ₂ ++ [it]) υ z (by rw [hdec]; simp))
+      (fun Γ₁ Γ₂ hdec => heqv Γ₁ (Γ₂ ++ [it]) (by rw [hdec]; simp))
+      (fun υ u v hmem => hocc υ u v (List.mem_append_left _ hmem)), ?_⟩
+    cases it with
+    | pub w t => exact trivial
+    | ded z => exact hrec Γ [] _ z rfl
+    | eq u v =>
+      intro i
+      obtain ⟨hu, hv⟩ :=
+        hocc _ u v (List.mem_append_right _ (List.mem_cons_self ..)) i
+      refine Relation.EqvGen.trans _ _ _ (hval u i hu) ?_
+      refine Relation.EqvGen.trans _ _ _ (conv_replaceConsts hfree (hit i)) ?_
+      exact Relation.EqvGen.symm _ _ (hval v i hv)
+    | neq u v =>
+      exact absurd rfl (hpos _ (List.mem_append_right _ (List.mem_cons_self ..)) _ u v)
+
+end Backward
+
 end Procedure
