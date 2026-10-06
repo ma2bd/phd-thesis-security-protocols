@@ -6468,6 +6468,29 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    proved of `XTrans`/`XStdStar`, and termination of `XTermPhase`, and the two speak about the same
    derivations only once the bridge is there.
 
+   **Where the bridge stands.** All five per-rule planks are in — `Narrowing`, `Constrain` and
+   `Relate` outright, the two `Context` rules bar their positions (finding 130). The
+   derivation-level plank is `xTermPhase_of_side`: a phase of `XStdStar` is an `XTermPhase` as soon
+   as its main step satisfies the readings, the invariant bundle travelling by `XSysOk.mainStep`
+   (and along a whole derivation by `XSysOk.stdStar`). At `Narrowing` the two compose with nothing
+   left owing (`xTermPhase_of_narrowPhase`). What is left:
+
+   * **`hzone` at the two `Context` rules** (finding 111). `exists_zone_end` says any split of a
+     well-formed system can be pushed right to the end of its arity zone, and
+     `XContext₂Step.move`/`XContext₁Step.move` move a step there — but nothing uses them yet, so
+     the completeness proof still produces steps at the split the designated constraint sits at.
+     The premise belongs on the rule, exactly as finding 130's does, and the construction should
+     meet it by moving the step: that means `exists_phase_of_cases` applying `.move` and the
+     phase being replayed from the permuted target.
+   * **`hadded`, `hlen`, `hcut` at `Context-1`**, which are about the phase's own `Discard` run.
+   * **The two conventions**, which are hypotheses of `xTermPhase_of_side` and should stay so:
+     `XPhaseConv` (§4.1's reservations) and the stopping condition. `XStdStar` records neither —
+     the stopping condition is not part of standardness, and §4.5 is the only place that needs it,
+     so the end-to-end statement will read "a standard derivation respecting the stopping
+     condition", which is what the thesis' `prop:terminaison` says too.
+   * **`XMainStep.discard`**, which finding 129 resolves: the plank's conclusion is a disjunction,
+     and `xPrioStar_of_discardPhase` is its second half.
+
 128. **One of the two conventions a phase carried was redundant, and read at the wrong thing.**
    `XPhaseConv` had a clause `cl` beside the reservations: that every unifier the phase applies is
    closed in the sense of finding 89. It is **gone**, and with it some twenty hypotheses threaded

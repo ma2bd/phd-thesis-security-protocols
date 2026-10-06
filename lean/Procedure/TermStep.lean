@@ -7882,6 +7882,31 @@ theorem XSysOk.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk
       obtain ⟨q, hq, hpq⟩ := hrvars p (Finset.mem_coe.mp hp)
       exact Set.mem_biUnion hq (Finset.mem_coe.mpr hpq)
 
+/-- **And a main rule keeps it, whichever of the six it is.** A phase begins with an `XMainStep` and
+nothing finer, so this is what the derivation-level plank of the bridge needs (finding 127): the
+three rules with bundled relations are rebuilt from the constructor's own fields, `Constrain` and
+`Relate` read their lemmas directly, and `Discard` is a priority step. -/
+theorem XSysOk.mainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk Γ)
+    (hstep : XMainStep R Γ Δ) : XSysOk Δ := by
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars hmgu ht₀st =>
+    exact h.narrowing (.mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo
+      hlfresh ht₀vars hμvars hmgu ht₀st)
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact h.constrain hunif hsupp hxs hxsnd hxsfresh hμimg hμvars
+  | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    exact h.context₁ (.mk hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+      hμfix)
+  | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
+      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    exact h.context₂ (.mk hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ
+      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix)
+  | relate X₀ hrule hX₀ => exact h.relate hrule hX₀
+  | discard hded hN hprec => exact h.discardStep (.mk hded hN hprec)
+
 end SysOk
 
 end Procedure

@@ -688,6 +688,17 @@ section DiscardPhase
 
 variable [Kinds S] [DecidableEq (Sigma α)]
 
+/-- **The invariant bundle travels along a whole standard derivation.** Each phase is a main rule
+and then priority rules, and `XSysOk` is kept by both (`XSysOk.mainStep`, `.preStar`,
+`.discardStar`), so a derivation from a system that has it lands on systems that have it. This is
+what the derivation-level plank reads the bundle off (finding 127). -/
+theorem XSysOk.stdStar {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk Γ)
+    (hd : XStdStar R Γ Δ) : XSysOk Δ := by
+  induction hd with
+  | start hdisc => exact h.discardStar hdisc
+  | phase _ hpre hstep hrun hres hdisc ih =>
+    exact ((ih.mainStep hstep).preStar hrun).discardStar hdisc
+
 /-- **A phase whose main rule is `Discard` is a run of priority rules.** -/
 theorem xPrioStar_of_discardPhase {Δ Θ Λ₁ Λ : XSystem S α ι} (hstep : XDiscardStep Δ Θ)
     (hrun : XPreStar Θ Λ₁) (hdisc : XDiscardStar Λ₁ Λ) : XPrioStar Δ Λ :=
@@ -1256,7 +1267,7 @@ end StClause
 
 section Termination
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] {R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
   {Z : (q : Sigma (Hole S α)) → α q.1} {Cst : (τ : S.Srt) → Term S α τ}
 
 /-- **One phase of a standard derivation that respects the stopping condition**: a main rule on a
@@ -1268,6 +1279,35 @@ def XTermPhase (R : Rules S α) (Z : (q : Sigma (Hole S α)) → α q.1) (i : ι
   ∃ Θ Δ : XSystem S α ι, XTermSide R i Γ Θ Δ Δ' ∧ XSysOk Γ ∧ XPreResolved Γ ∧ XSysOk Θ ∧
     XPhaseConv R Z i Θ ∧ XPreStar Θ Δ ∧ XPreResolved Δ ∧ XDiscardStar Δ Δ' ∧
     ∀ Λ : XSystem S α ι, XPrioStar Θ Λ → ¬ XSubsumes Γ Λ
+
+/-- **A phase of a standard derivation is one of those, as soon as its main step satisfies the
+readings.** This is the assembly the derivation-level plank of the bridge comes down to (finding
+127): the phase enters as `XStdStar.phase` has it, the invariant bundle travels across the main step
+by `XSysOk.mainStep`, and the two conventions — the reservations along the phase and the stopping
+condition — enter as hypotheses, being what §4.1 and §4.5 assume of the derivation rather than
+consequences of the rules. -/
+theorem xTermPhase_of_side (i : ι) {Δ Θ Λ₁ Λ : XSystem S α ι}
+    (hside : XTermSide R i Δ Θ Λ₁ Λ) (hok : XSysOk Δ) (hpre : XPreResolved Δ)
+    (hstep : XMainStep R Δ Θ) (hrun : XPreStar Θ Λ₁) (hres : XPreResolved Λ₁)
+    (hdisc : XDiscardStar Λ₁ Λ) (hconv : XPhaseConv R Z i Θ)
+    (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) :
+    XTermPhase R Z i Δ Λ :=
+  ⟨Θ, Λ₁, hside, hok, hpre, hok.mainStep hstep, hconv, hrun, hres, hdisc, hstop⟩
+
+variable [Subsingleton ι]
+
+/-- **And a phase whose main rule is `Narrowing` is one outright** — the plank with nothing left
+owing, the rule's own premises carrying every reading §4.5 takes of the step. -/
+theorem xTermPhase_of_narrowPhase [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hsubt : SubtermProperty R) {Δ Θ Λ₁ Λ : XSystem S α ι} (hstep : XNarrowStep R Δ Θ)
+    (hok : XSysOk Δ) (hpre : XPreResolved Δ) (hrun : XPreStar Θ Λ₁)
+    (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) (hconv : XPhaseConv R Z i Θ)
+    (hstop : ∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) :
+    XTermPhase R Z i Δ Λ :=
+  xTermPhase_of_side i (xTermSide_of_narrowStep i hsubt hstep Λ₁ Λ) hok hpre hstep.toMainStep
+    hrun hres hdisc hconv hstop
+
+variable [Finite ι]
 
 /-- **`prop:terminaison`'s first half**: that relation is **well founded**, so a standard derivation
 respecting the stopping condition cannot go on for ever. It is `lem:term_princ` read as a
