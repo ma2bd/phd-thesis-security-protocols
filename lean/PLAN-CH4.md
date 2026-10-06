@@ -6685,6 +6685,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    that is all five rules; what is left of finding 127 is the phase-level plank and the two
    positions.
 
+131. **The unifier a step applies is determined by its support, so `prop:terminaison`'s "modulo
+   renaming" is needed only where a rule *invents* a name.** The thesis counts a system's
+   successors modulo `≡` and spends the equivalence on everything a step chooses — the fresh
+   variables *and* the unifier, since §2.2's `mgu` is only unique up to renaming. The second half is
+   not needed:
+
+   > `Mgu.eq_of_suppIn`: two most general unifiers of the same problem that move only the variables
+   > of one list `xs`, one of them keeping its images' variables out of `xs`, are **equal**.
+
+   The proof is two lines: at `p ∈ xs` the factorisation `μ' p = (μ p)μ'` reads `μ'` inside `μ`'s
+   image, where it is the identity, so `μ' p = μ p`; off `xs` both are the identity. And **both
+   hypotheses are premises of every rule that unifies** — the support is `xs` and the images avoid
+   it, which is §4.1's convention as findings 89 and 124 record it on the rules.
+
+   So at `Narrowing`, `Constrain`, `Project` and the two `Context` rules the successor is a
+   *function* of the position the rule fires at, the list `xs` and the names the rule invents; the
+   first two are finite data (`finite_splits`, `finite_nodup_lists` — the list's **order** matters,
+   the records being written in it), and only the invented names need the equivalence.
+   `finite_constrain` is the first instance: `Constrain` invents nothing, so its successors are
+   finitely many **on the nose**, like `Discard`'s. At `Relate` the one invented variable is
+   absorbed by a transposition (`exists_finite_cover_relate`); what is left is `Imitate`, `Project`
+   and the two `Context` rules, where the invented names are a *family* and the transposition has to
+   be built for a family — which is what `exists_renInv_of_injOn_fix` is for.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

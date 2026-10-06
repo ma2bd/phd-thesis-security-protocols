@@ -1588,6 +1588,20 @@ theorem finite_lists_of_finite {β : Type*} {A : Set β} (hA : A.Finite) (n : �
     rw [List.map_map]
     exact List.attach_map_subtype_val l
 
+/-- **And a finite set has finitely many repetition-free lists over it.** A rule that unifies
+records its support as a *list*, and the records it writes are in that list's order, so the order is
+part of the finite datum a cover reads the step off. -/
+theorem finite_nodup_lists {β : Type*} {A : Set β} (hA : A.Finite) :
+    {l : List β | l.Nodup ∧ ∀ x ∈ l, x ∈ A}.Finite := by
+  classical
+  refine (finite_lists_of_finite hA hA.toFinset.card).subset fun l hl => ⟨?_, hl.2⟩
+  have hsub : l.toFinset ⊆ hA.toFinset := by
+    intro a ha
+    rw [List.mem_toFinset] at ha
+    exact hA.mem_toFinset.mpr (hl.2 a ha)
+  rw [← List.toFinset_card_of_nodup hl.1]
+  exact Finset.card_le_card hsub
+
 /-- **Covers add up**: a relation that is a disjunction of relations each branching finitely up to
 `e` branches finitely up to `e`. Every rule of the procedure is read this way — `XStep` is three
 rules in one inductive, and `XTermSide` five. -/
@@ -1961,6 +1975,69 @@ theorem exists_finite_cover_relate {V : Set (Sigma α)} (Γ : XSystem S α ι) :
   rw [xRen_append, hΓ]
   simp only [xRen, List.map_cons, List.map_nil, XItem.ren, Term.subst_var, Ren.toSubst_apply,
     hρ1, ht₁, hM₁]
+
+/-- **`Constrain` branches finitely, on the nose.** It invents no variable, and — by
+`Mgu.eq_of_suppIn` — its unifier is *determined* by the equality constraint it fires at and by the
+list `xs` it records: both of the premises that lemma needs are premises of the rule, the support
+being `xs` and the images avoiding it (§4.1's convention, finding 89). So the datum is the
+constraint's **position** (`finite_splits`) together with `xs` (`finite_nodup_lists`), and the
+target is a function of it; no renaming is needed at all.
+
+This is the payoff of reading §4.1's convention as the rules do: at a rule that only unifies, the
+step is finitely branching outright, and only the variables a rule *invents* ever need a renaming
+(as at `Relate`). -/
+theorem finite_constrain [Finite ι] (i₀ : ι) (Γ : XSystem S α ι) :
+    {Δ : XSystem S α ι | ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ)
+        (μ : Subst S α α) (xs : List (Sigma α)),
+      Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧ Mgu μ [(⟨τ, u i₀, v i₀⟩ : Rule S α)] ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+      Δ = xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ}.Finite := by
+  classical
+  obtain ⟨T, hT, hcov⟩ :=
+    exists_finite_cover_of_data (e := fun Δ Δ' : XSystem S α ι => Δ = Δ')
+      (r := fun Δ : XSystem S α ι => ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ)
+        (μ : Subst S α α) (xs : List (Sigma α)),
+        Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧ Mgu μ [(⟨τ, u i₀, v i₀⟩ : Rule S α)] ∧
+        (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+        (∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) ∧ xs.Nodup ∧
+        (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+        Δ = xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ)
+      (D := {q : (XSystem S α ι × XItem S α ι × XSystem S α ι) × List (Sigma α) |
+        (Γ = q.1.1 ++ q.1.2.1 :: q.1.2.2) ∧ q.2.Nodup ∧ ∀ p ∈ q.2, p ∈ xVars Γ})
+      (((finite_splits Γ).prod (finite_nodup_lists (xVars_finite Γ))).subset
+        fun q hq => ⟨hq.1, hq.2.1, hq.2.2⟩)
+      (P := fun Δ q => ∃ (τ : S.Srt) (u v : Val S α ι τ) (μ : Subst S α α),
+        q.1.2.1 = XItem.eq u v ∧ Mgu μ [(⟨τ, u i₀, v i₀⟩ : Rule S α)] ∧
+        (∀ p : Sigma α, p ∉ q.2 → μ p.1 p.2 = Term.var p.2) ∧
+        (∀ p ∈ q.2, ∀ r ∈ (μ p.1 p.2).varFinset, r ∉ q.2) ∧
+        Δ = xSubstFo μ (q.1.1 ++ q.1.2.2 ++ [XItem.norm u]) ++ xRecordsFo q.2 μ)
+      (by
+        rintro Δ ⟨Γ₁, Γ₂, τ, u, v, μ, xs, hsplit, hmgu, hsupp, hxs, hxsnd, hμimg, rfl⟩
+        refine ⟨⟨⟨Γ₁, XItem.eq u v, Γ₂⟩, xs⟩, ⟨hsplit, hxsnd, fun p hp => ?_⟩,
+          τ, u, v, μ, rfl, hmgu, hsupp, hμimg, rfl⟩
+        refine Or.inl (Or.inl (Set.mem_biUnion (x := XItem.eq u v) ?_ (hxs p hp)))
+        rw [hsplit]
+        exact List.mem_append_right _ (List.mem_cons_self ..))
+      (by
+        rintro Δ Δ' q - - ⟨τ, u, v, μ, hit, hmgu, hsupp, hμimg, rfl⟩
+          ⟨τ', u', v', μ', hit', hmgu', hsupp', hμimg', rfl⟩
+        -- the same item, so the same problem
+        rw [hit] at hit'
+        simp only [XItem.eq.injEq] at hit'
+        obtain ⟨rfl, hu, hv⟩ := hit'
+        obtain rfl : u = u' := eq_of_heq hu
+        obtain rfl : v = v' := eq_of_heq hv
+        -- and then the same unifier, by its support
+        have hμeq : μ = μ' := by
+          funext υ x
+          exact hmgu.eq_of_suppIn hmgu' hsupp hsupp' hμimg ⟨υ, x⟩
+        rw [hμeq])
+  refine hT.subset fun Δ hΔ => ?_
+  obtain ⟨Δ₀, hΔ₀, heq⟩ := hcov Δ hΔ
+  rw [heq]
+  exact hΔ₀
 
 end RelateCover
 

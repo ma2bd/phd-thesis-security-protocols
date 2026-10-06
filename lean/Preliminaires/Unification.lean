@@ -1119,6 +1119,29 @@ theorem Mgu.inverse_of_fixed (hμ : Mgu μ eqs) (hσ : Mgu σ eqs) {p : Sigma α
     rw [hy, Term.subst_var, hp] at h
     exact h.symm
 
+/-- **An mgu is determined by its support** — not merely up to renaming. If two most general
+unifiers of the same problem move only the variables of one list `xs`, and one of them keeps the
+*images*' variables out of `xs`, then they are **equal**: at a variable of `xs` the factorisation
+`μ' p = (μ p)μ'` reads the second unifier inside the first's image, where it is the identity.
+
+Read at the rules that unify, this is what makes `prop:terminaison`'s branching clause finite with
+no renaming at all on the unifier's part: both conditions are premises of the rules — the support
+is `xs` and the images avoid it (§4.1's convention, finding 89) — so the unifier a step applies is a
+function of the problem and of `xs`, and only the variables a rule *invents* have to be absorbed by
+a renaming. -/
+theorem Mgu.eq_of_suppIn [DecidableEq (Sigma α)] {eqs : List (Rule S α)} {μ μ' : Subst S α α}
+    {xs : List (Sigma α)}
+    (hμ : Mgu μ eqs) (hμ' : Mgu μ' eqs)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hsupp' : ∀ p : Sigma α, p ∉ xs → μ' p.1 p.2 = Term.var p.2)
+    (himg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) :
+    ∀ p : Sigma α, μ p.1 p.2 = μ' p.1 p.2 := by
+  intro p
+  by_cases hp : p ∈ xs
+  · have h := hμ.general μ' hμ'.unifies p.1 p.2
+    rw [h, Term.subst_eq_self_of_eq_var fun q hq => hsupp' q (himg p hp q hq)]
+  · rw [hsupp p hp, hsupp' p hp]
+
 /-- **Uniqueness up to renaming**, packaged: at every variable `σ` fixes, `μ` puts a variable that
 it fixes itself and that `σ` sends back. With `μ = σμ` (`Mgu.general`) that says the substitution
 turning one mgu into the other is a renaming on the variables that matter. -/
