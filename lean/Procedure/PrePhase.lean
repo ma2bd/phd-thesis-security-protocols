@@ -1407,7 +1407,7 @@ theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
   cases hstep with
   | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix
       μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
-      hμvars hmgu =>
+      hμvars hmgu hμfix =>
     have hrvars : ∀ p ∈ r.varFinset, ∃ q ∈ d.ls, p ∈ (q.2).varFinset := by
       rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
       · exact fun p hp => ⟨q, hq, Term.varFinset_subset_of_mem_subterms hsub hp⟩
@@ -1428,7 +1428,7 @@ theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
       xNpsOk_context₁ hunif hsupp hxs h.nps,
       xValsOk_of_step h.vals (XTrans.main (.context₁ hR d hproper hr rcp rcp' zc Ys hrules
         hfresh hsame hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd
-        hxsfresh hμimg hqfo hqfresh hμvars hmgu)),
+        hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix)),
       hlevels, havoids⟩
     · rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
       · exact Or.inl ⟨q, hq, hsub⟩
@@ -1449,7 +1449,8 @@ theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
       (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) : XPhaseOkBut Δ rc' := by
   cases hstep with
   | @mk Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
-      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+      hμfix =>
     have hYnew' : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
         xIntro (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} := by
       intro q hq hc
@@ -1464,7 +1465,7 @@ theorem XPhaseOkBut.context₂ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
       xNpsOk_context₂ hunif hsupp hxs h.nps,
       xValsOk_of_step h.vals (XTrans.main (.context₂ hR d hproper ctx' hpub' hinst' hvars' rcp
         Ys hrules hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
-        hqfresh hμvars hmgu)),
+        hqfresh hμvars hmgu hμfix)),
       hlevels, havoids⟩
 
 /-- **And they are fresh**, which is what the levels and the equations of the system a `Context-1`

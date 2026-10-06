@@ -584,6 +584,89 @@ theorem xTermSide_of_narrowStep (i : ι) (hsubt : SubtermProperty R) {Γ Θ : XS
 
 end SideOfRule
 
+/-! ### And the two `Context` rules, bar their positions
+
+What stood between the two `Context` rules and their planks was §4.5's convention on the unifier,
+which finding 130 shows no rule can carry. What a rule *can* carry is the premise it now does —
+*if the step's problem has a common matcher, the unifier applied fixes every variable the system
+has* — and the convention's conditional form is then a theorem
+(`suppl_or_xNres_lt_context₂`/`₁`): either the support lies in `var(l₁,…,lₙ)`, or the step drops
+the fifth component and the case of `lem:term_princ` closes there.
+
+So the planks below read everything §4.5 asks of the **step** off the rule. What is left is about
+positions, not unifiers: `hzone` is finding 111's place for the block, which the rule does not fix
+but `XContext₂Step.move` does, and at `Context-1` the trio `hadded`, `hlen`, `hcut` is about the
+**phase** — the `Discard` that takes the added rule away again — so it can only come from the
+phase-level plank.
+-/
+
+section SideOfContext
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Finite ι] {R : Rules S α}
+
+/-- **`Context-2`'s premise bundle is a reading of the rule**, bar the block's position. -/
+theorem xTermSide_context₂_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hmgu : ∀ j : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 j, q.2⟩ : Rule S α)))
+    (hμfix : ∀ j : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 j) →
+      ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
+    XTermSide R i (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
+  XTermSide.context₂ d hproper hR (hmgu i) hrules hunif hsupp hxs hqfresh hYnew
+    (fun hinst => suppl_or_xNres_lt_context₂ i d (hmgu i) hunif hsupp hxs hrules hqfresh
+      (hμfix i) hinst) hzone
+
+/-- **And `Context-1`'s is**, bar the block's position and the `Discard` that takes the rule it
+adds away again. -/
+theorem xTermSide_context₁_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' Δ'' : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (d : Decomp l) (hproper : d.Proper)
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hmgu : ∀ j : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 j, q.2⟩ : Rule S α)))
+    (hμfix : ∀ j : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 j) →
+      ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hadded : ∀ ρ₁ ν₁ : Subst S α α,
+      XItem.know ((d.ctx.subst rcp').subst ρ₁)
+          (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
+      XItem.know (d.ctx.subst rcp') (Val.isubst (diag μ) (fun _ : ι => r)) ∈ Γ₁ ++ Γ₂)
+    (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p)
+    (hcut : XDiscardStep Δ Δ'')
+    (hlen : ∀ Λ₁ Λ₂ : XSystem S α ι, ∀ (υ₀ : S.Srt) (M₀ : Term S α υ₀)
+      (t₀ : Val S α ι υ₀), Δ = Λ₁ ++ XItem.know M₀ t₀ :: Λ₂ →
+      (xDropSlack Λ₁).length = (xDropSlack Γ₁).length) :
+    XTermSide R i (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ' :=
+  XTermSide.context₁ d hproper hR (hmgu i) hr hrules hsame hunif hsupp hxs hqfresh hYnew hμimg
+    (fun hinst => suppl_or_xNres_lt_context₁ i d (hmgu i) hunif hsupp hxs hrules hqfresh hr
+      (hμfix i) hinst) hadded hzone hcut hlen
+
+end SideOfContext
+
 /-! ### And the sixth rule: a phase whose main rule is `Discard`
 
 `Discard` is a rule of the procedure, so `XMainStep` carries it — `XTrans` is that relation

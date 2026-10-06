@@ -162,14 +162,22 @@ theorem isubst_updVars_eq_of_match [DecidableEq (Sigma α)]
   rw [val_apply_eq (Val.isubst lv t) j i₀, heq]
   rfl
 
-/-- **The same for a *system* of value equations.** The two `Context` rules unify `n` pairs at once
-(their premise `hunif` runs over the decomposition's `lᵢ`), and with one index each pair is one
-first-order equation, so §2.2's algorithm applies to the list unchanged — support, images and
-absorption included, now read against the union of the pairs' variables. -/
-theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
-    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ))
-    (heq : ∀ e ∈ es, Val.isubst lv e.2.1 = Val.isubst lv e.2.2) :
-    ∃ (μ : Subst S α α) (xs : List (Sigma α)),
+/-- **The same for a *system* of value equations, read off a most general unifier of it.** The two
+`Context` rules unify `n` pairs at once (their premise `hunif` runs over the decomposition's `lᵢ`),
+and with one index each pair is one first-order equation, so §2.2's algorithm applies to the list
+unchanged. Everything the rules then read off the unifier — support, images, absorption and most
+generality at every index — comes from three facts about it and nothing else: that it is most
+general, and that its support and its images stay inside the problem's variables. So the step is
+stated that way, and *which* most general unifier the layer hands over is left open: `exists_mgu`
+gives one always, and `exists_mgu_imgIn` gives the **oriented** one when each left side is an
+instance of its right side, which is the choice §4.5 needs a `Context` step to make (finding
+130). -/
+theorem unifier_data_of_mgu [DecidableEq (Sigma α)]
+    (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ)) (i₀ : ι) (μ : Subst S α α)
+    (hm : Mgu μ (es.map fun e => (⟨e.1, e.2.1 i₀, e.2.2 i₀⟩ : Rule S α)))
+    (hsupp : μ.SuppIn (eqnVars (es.map fun e => (⟨e.1, e.2.1 i₀, e.2.2 i₀⟩ : Rule S α))))
+    (himg : μ.ImgIn (eqnVars (es.map fun e => (⟨e.1, e.2.1 i₀, e.2.2 i₀⟩ : Rule S α)))) :
+    ∃ xs : List (Sigma α),
       (∀ e ∈ es, Val.isubst (diag μ) e.2.1 = Val.isubst (diag μ) e.2.2) ∧
       (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
       (∀ p ∈ xs, ∃ e ∈ es, p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧ xs.Nodup ∧
@@ -180,7 +188,6 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
         (∀ e ∈ es, Val.isubst lv₂ e.2.1 = Val.isubst lv₂ e.2.2) → compFo μ lv₂ = lv₂) ∧
       ∀ i : ι, Mgu μ (es.map fun e => (⟨e.1, e.2.1 i, e.2.2 i⟩ : Rule S α)) := by
   classical
-  set i₀ := Classical.arbitrary ι with hi₀
   set eqs : List (Rule S α) := es.map (fun e => ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩) with heqs
   -- the variables of the problem are the pairs'
   have hvars : ∀ p : Sigma α,
@@ -198,14 +205,7 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
       refine ⟨⟨e.1, e.2.1 i₀, e.2.2 i₀⟩, by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩, ?_⟩
       rw [vars_eq_varFinset e.2.1 i₀, vars_eq_varFinset e.2.2 i₀] at hp
       simpa using hp
-  -- the assignment is a unifier of it, read at the one index
-  have hunif : UnifiesAll (fun υ y => lv υ y i₀) eqs := by
-    intro e he
-    rw [heqs] at he
-    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
-    exact (isubst_eq_iff i₀).mp (heq e' he')
-  obtain ⟨μ, hm, hsupp, himg, -⟩ := exists_mgu ⟨_, hunif⟩
-  refine ⟨μ, ((eqnVars eqs).filter fun p => μ p.1 p.2 ≠ Term.var p.2).toList,
+  refine ⟨((eqnVars eqs).filter fun p => μ p.1 p.2 ≠ Term.var p.2).toList,
     fun e he => (isubst_diag_eq_iff i₀).mpr (hm.unifies ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩
       (by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩)),
     fun p hp => ?_, fun p hp => ?_, Finset.nodup_toList _, fun p hp q hq => ?_,
@@ -233,6 +233,32 @@ theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
     rw [Subsingleton.elim i i₀]
     rw [heqs] at hm
     exact hm
+
+/-- **And such a unifier always exists**: §2.2's algorithm on the list, which is what the rules'
+construction used before finding 130 asked a `Context` step to choose its unifier. -/
+theorem exists_unifier_of_isubst_eqs [DecidableEq (Sigma α)] [Nonempty ι]
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ))
+    (heq : ∀ e ∈ es, Val.isubst lv e.2.1 = Val.isubst lv e.2.2) :
+    ∃ (μ : Subst S α α) (xs : List (Sigma α)),
+      (∀ e ∈ es, Val.isubst (diag μ) e.2.1 = Val.isubst (diag μ) e.2.2) ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, ∃ e ∈ es, p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, ∃ e ∈ es,
+        q ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧
+      (∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+        (∀ e ∈ es, Val.isubst lv₂ e.2.1 = Val.isubst lv₂ e.2.2) → compFo μ lv₂ = lv₂) ∧
+      ∀ i : ι, Mgu μ (es.map fun e => (⟨e.1, e.2.1 i, e.2.2 i⟩ : Rule S α)) := by
+  classical
+  set i₀ := Classical.arbitrary ι with hi₀
+  have hunif : UnifiesAll (fun υ y => lv υ y i₀)
+      (es.map fun e => (⟨e.1, e.2.1 i₀, e.2.2 i₀⟩ : Rule S α)) := by
+    intro e he
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    exact (isubst_eq_iff i₀).mp (heq e' he')
+  obtain ⟨μ, hm, hsupp, himg, -⟩ := exists_mgu ⟨_, hunif⟩
+  obtain ⟨xs, h⟩ := unifier_data_of_mgu es i₀ μ hm hsupp himg
+  exact ⟨μ, xs, h⟩
 
 end Diagonal
 

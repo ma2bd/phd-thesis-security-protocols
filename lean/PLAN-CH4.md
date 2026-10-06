@@ -6605,14 +6605,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `y` that the matcher sends back to `X`, which forces `y` into the set the images stay inside and
    the matcher fixes — so `y = X` after all.
 
-   So what remains is the plumbing, in two pieces. First the premise itself, on
-   `XMainStep.context₁`/`₂` and the two bundled relations, with the renaming and replay lemmas that
-   carry it. Then the construction: `exists_unifier_context` has to produce the *oriented* unifier
-   in the common-matcher case, which means splitting it — and `exists_unifier_of_isubst_eqs` with
-   it — into "given a most general unifier with its support and images in the problem's variables,
-   here are the premises a step needs" and the two ways of getting one (`exists_mgu`, and
-   `exists_mgu_imgIn` when the matcher is there). Every conclusion of both already comes from
-   exactly those three facts about the unifier, so the split is a reshuffle rather than a proof.
+   **And it is now threaded.** The premise sits on `XMainStep.context₁`/`₂` and on
+   `XContext₁Step`/`XContext₂Step`, and travels: `xCtxMufix_ren` carries it under a renaming (a
+   common matcher for the renamed problem is the old one conjugated, and the conjugated unifier
+   fixes a renamed variable exactly when the old one fixes the variable it renames), and the two
+   `_subN` replays carry it by `xVars_mono_of_subset`. The construction meets it because
+   `exists_unifier_context` was split in two: `unifier_data_of_mgu` and `unifier_data_context` read
+   every premise a step needs off *any* most general unifier whose support and images stay inside
+   the problem's variables — which is all their old proofs ever used — so `exists_unifier_context`
+   is that with `exists_mgu`, and `exists_unifier_context_fix` is that with `exists_mgu_imgIn`
+   where a common matcher exists and with `exists_mgu` where none does, which is exactly the case
+   split the premise needs.
+
+   **So the two `Context` planks of the bridge are in**, bar their positions:
+   `xTermSide_context₂_of_rule` and `xTermSide_context₁_of_rule` read §4.5's whole premise bundle
+   off the rule's premises, taking as hypotheses only what is not about the step — `hzone`, finding
+   111's place for the block, which `XContext₂Step.move` provides, and at `Context-1` the trio
+   `hadded`, `hlen`, `hcut`, which is about the phase. With `Narrowing`, `Constrain` and `Relate`
+   that is all five rules; what is left of finding 127 is the phase-level plank and the two
+   positions.
 
 ## Plan for the rest, and what the encoding should let us cut
 

@@ -51,12 +51,12 @@ theorem XContext₂Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XC
       ∀ p ∈ xDed B, nPars (A ++ C) < dedLevel Δ' p := by
   cases h with
   | @mk Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs hunif hμ
-      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
+      hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
     obtain ⟨C, B, hCB, hCpar, hnp, hzone⟩ := exists_zone_end (Γ₁ := Γ₁) (Γ₂ := Γ₂) hwf
     subst hCB
     -- the source is the same list, read with the split pushed right
     have hsrc : Γ₁ ++ (C ++ B) = Γ₁ ++ C ++ B := by simp
-    rw [hsrc] at hrules hYnew hxsfresh hμimg hqfo hqfresh ⊢
+    rw [hsrc] at hrules hYnew hxsfresh hμimg hqfo hqfresh hμfix ⊢
     have hmvperm : (Γ₁ ++ d.block₂ Ys rcp ctx' ++ (C ++ B)).Perm
         (Γ₁ ++ C ++ d.block₂ Ys rcp ctx' ++ B) := by
       have h1 : Γ₁ ++ d.block₂ Ys rcp ctx' ++ (C ++ B)
@@ -84,7 +84,7 @@ theorem XContext₂Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XC
           refine (hcovls q hq).trans ?_
           rw [xCovered_append]
           exact Set.subset_union_left)
-        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix
     · simp only [xSubstFo, List.map_append, List.append_assoc]
     · simp only [xSubstFo, List.map_append, List.append_assoc]
     · intro it hit
@@ -129,12 +129,13 @@ theorem XContext₁Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XC
       ∀ p ∈ xDed B, nPars (A ++ C) < dedLevel Δ' p := by
   cases h with
   | @mk Γ₁ Γ₂ τ₀ l r hR d hproper hr rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc hzfix μ xs
-      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu =>
+      hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+      hμfix =>
     obtain ⟨C, B, hCB, hCpar, hnp, hzone⟩ := exists_zone_end (Γ₁ := Γ₁) (Γ₂ := Γ₂) hwf
     subst hCB
     -- the source is the same list, read with the split pushed right
     have hsrc : Γ₁ ++ (C ++ B) = Γ₁ ++ C ++ B := by simp
-    rw [hsrc] at hrules hYnew hxsfresh hμimg hqfo hqfresh ⊢
+    rw [hsrc] at hrules hYnew hxsfresh hμimg hqfo hqfresh hμfix ⊢
     have hmvperm : (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ (C ++ B)).Perm
         (Γ₁ ++ C ++ d.block₁ Ys rcp rcp' r ++ B) := by
       have h1 : Γ₁ ++ d.block₁ Ys rcp rcp' r ++ (C ++ B)
@@ -162,7 +163,7 @@ theorem XContext₁Step.move {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ) (h : XC
           refine (hcovls q hq).trans ?_
           rw [xCovered_append]
           exact Set.subset_union_left)
-        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu
+        hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix
     · simp only [xSubstFo, List.map_append, List.append_assoc]
     · simp only [xSubstFo, List.map_append, List.append_assoc]
     · intro it hit
@@ -362,8 +363,20 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         exact List.mem_append_left _ (List.mem_append_left _ hq)) hp))
         (mem_xVars_of_mem_xIntro hc)
   -- and the unifier of the matched subterms with the matched rules' values
+  -- the rewrite rule's own variables are fresh for the system, and the matched rules' values are
+  -- the system's own: what the unifier's choice is read against (finding 130)
+  have hlsfresh : ∀ q ∈ d.ls, ∀ p ∈ (q.2).varFinset,
+      p ∉ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+    fun q hq p hp => hlfresh p (Finset.mem_coe.mp (hholevars q (by
+      rw [Decomp.pars]
+      exact List.mem_append_left _ (List.mem_append_left _ hq)) (Finset.mem_coe.mpr hp)))
+  have htvsys : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2),
+      p ∈ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
+    fun q hq p hp => mem_xVars_of_mem_xCovered (by
+      rw [xCovered_append]
+      exact Or.inl (hcovls q hq hp))
   obtain ⟨μ, xs, hunif, hsupp, hxs, hxsnd, hxsfresh, hμimg, hμvars, habs⟩ :=
-    exists_unifier_context d hunif₀ hintro
+    exists_unifier_context_fix d hunif₀ hintro hlsfresh htvsys
   -- the fresh second-order variables are outside the system
   have hYΓ : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α)
       ∉ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
@@ -910,7 +923,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     obtain ⟨-, hrcokf, hsatf, hltf⟩ :=
       comp_context₂ hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
         hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo
-        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm habs.2 hstrict
+        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm habs.2.1 habs.2.2 hstrict
     -- the assignment the step moves to is the old one on the frame below the designated
     -- constraint's arity: every variable such a rule asks for is one a *lower* constraint
     -- introduces (`dedLevel_lt_of_mem_xFrameVars`), and the block carries no rule of its own
@@ -1142,7 +1155,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         exact hboundY q hq
     exact ⟨Or.inl ⟨.mk hR d hproper ctx' hctx'pub hctx'inst hctx'vars rp Ys hrulesls hYfresh
       hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
-      habs.2,
+      habs.2.1 habs.2.2,
       hlevelsΔ,
       fun Zs υ A B hmem => soAvoids_of_rcOff hoffΔ
         (fun p hpZ => ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩),
@@ -1447,7 +1460,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     obtain ⟨hstepf, hrcokf, hsatf, hltf⟩ :=
       comp_context₁ hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
         hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo
-        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hrnorm habs.2 hstrict
+        hqfresh hμvars hrc₂ (fun _ _ => rfl) hlv'abs hsatnew hysnorm hrnorm habs.2.1 habs.2.2
+        hstrict
     -- the assignment the step moves to is the old one on the frame below the designated
     -- constraint's arity. The set it is read over has to be closed under the rules of the system
     -- the step *builds*, and that system has one more rule than the old: the one it publishes,
@@ -1674,7 +1688,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         exact hboundY q hq
     exact ⟨Or.inr ⟨.mk hR d hproper hrsub rp rp' zc Ys hrulesls hYfresh hsameH hzpub hzc hzfix
       hunif hμ hsupp hxs hlegls hcovls hYnewf hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
-      habs.2,
+      habs.2.1 habs.2.2,
       hlevelsΔ,
       fun Zs υ A B hmem => soAvoids_of_rcOff hoffΔ
         (fun p hpZ => ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩),
