@@ -295,8 +295,10 @@ facts) on another, so the two sequences interleave.
 **Where the chapter stands.** §4.1–§4.4 are done (soundness, the invariants, completeness), and so
 is §4.5 bar `prop:terminaison`: the priority rules terminate (`Procedure/PreTerm.lean`), the
 seven-component measure is built with all its per-rule lemmas, **`lem:term_princ` is proved**
-(`measT_lt_of_phase`) together with its size clause (`ncard_xSt_le_of_phase`), and the phase
-relation is **well founded** (`wellFounded_xTermPhase`).
+(`measT_lt_of_phase`) together with its size clause — at `st¹(Φ;𝒞)` (`ncard_xSt_le_of_phase`) and,
+since finding 134, at the thesis' own `st(Σ)` as well (`ncard_xStSys_le_of_phase`, which needs
+`prop:inv_calN` and the `supp(σ)` convention that the thesis' one-line justification leaves out) —
+and the phase relation is **well founded** (`wellFounded_xTermPhase`).
 
 The reading the rules do not state is the `Context` rules' unifier, and the thesis' form of it is
 **false** — not merely unproved: no unifier at all has the support it asks for once two of the
@@ -355,9 +357,11 @@ What §4.5 and §4.6 still owe, in dependency order:
   `|Λ|¹_st ≤ |Γ|¹_st + n·|ℛ|_st` with the phases counted (`ncard_xSt_le_of_termRun`), of which at
   most `narr(Γ) + c(Γ)` move a monotone component (`le_of_termRun`). Bounding the rest is where
   finding 120 shows the thesis' argument does not close. `prop:resume`'s second condition reads
-  this bound, so §4.6 owes it too — and owes besides a bound on the **records**: `λ` on `var¹(Σ₀)`
-  is read off `σ`, whose values `|Σ|¹_st` does not count (`XItem.measVals` skips `solFo`), so what
-  bounds them is the size bound at the step that wrote each one, summed.
+  this bound, so §4.6 owes it too. The **records** are no longer owed: `λ` on `var¹(Σ₀)` is read off
+  `σ`, which `xSt` does not count, and the clause is now proved at the thesis' whole dag
+  (`ncard_xStSys_le_of_phaseStar`, finding 134). What the wide reading still lacks is the *sharp*
+  form — `lem:term_princ`'s second conclusion, which the narrow proof reads through `XStBut` — so it
+  pays one `|ℛ|_st` per phase rather than per size-raising phase.
 * **the four conditions `exists_finite_cover_stdStar` and `exists_stdTermPhases_of_stdStar` assume
   of a derivation**, each of which is a piece of work of its own:
   - §4.1's **reservations** along every phase (`XPhaseConv`) — the construction chooses its fresh
@@ -6923,6 +6927,66 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    needed is not there. And `Occurs` moved to `Preliminaires/Terms.lean` with the two readings of a
    substituted term, where §2.2 can use it — it is pure syntax, and the unification needed it to say
    what a unifier's images are made of.
+
+134. **The size the thesis bounds counts `σ` and `𝒩`; the size the development bounds does not —
+   and §4.6 reads the difference.** §4.5 opens by fixing a representation of a constraint system
+   and a size for it (procedure.tex:5939–5970): the subterms of `Σ` are a dag, and the third bullet
+   says that **for every `V ∈ var(Σ) (⊇ supp(σ))` the pair `(V, Vσ)` is a pair of vertices** of
+   `Σ¹` or `Σ²`, while the second gives every term of `𝒩` a vertex of `Σ¹`. So
+   `|Σ|¹_st = card {t ∈ st(Σ)}` counts the frame's values, the constraints' terms, **the normality
+   conditions and the records of `σ`**.
+
+   `xSt` counts the first two only (`XItem.measVals`: `ded`, `know`, `eq`, `neq`). For the
+   *components* that is right and deliberate — the thesis defines `Narr(Σ)` over `st¹(Φ;𝒞)`
+   (procedure.tex:6073) and `Nres(Σ)` over `var¹(Φ;𝒞)` — but `lem:term_princ`'s second and third
+   conclusions and `prop:terminaison`'s second clause are stated at `|Σ|¹_st`, the **whole** dag. So
+   what the development proves (`ncard_xSt_le_of_phase`, `_of_phase_of_eq`,
+   `ncard_xSt_le_of_termRun`) is the thesis' inequality read at a *sub-dag*, and that does not imply
+   the thesis' own: the records could grow faster than the frame.
+
+   The difference is exactly what §4.6 needs. `prop:resume`'s second condition bounds the dag size
+   of `λ` on `var¹(Σ₀)`, and `λ` there is read off `σ` — the initial system's variables having been
+   substituted away along the derivation — so a bound that skips the records bounds nothing about
+   the witness. (`xSt_xRecordsFo` says it outright: at this reading "the records a step appends carry
+   no terms".)
+
+   The inequality is **true** at the whole dag, and it is now **proved** there
+   (`Procedure/TermSize.lean`): `xStSys` is the thesis' `st(Σ)`, `xSt ⊆ xStSys`, the four main rules
+   and the four priority rules satisfy the clause at it (`ncard_xStSys_le_narrowing`,
+   `_constrain`, `_context₁`, `_context₂`, `ncard_xStSys_le_of_prioStar`), and so does a phase and a
+   run of phases (`ncard_xStSys_le_of_phase`, `ncard_xStSys_le_of_phaseStar`). The per-rule
+   hypotheses are the *narrow* ones unchanged — the images' nodes being instances of `st¹(Φ;𝒞)`'s
+   implies they are instances of `st(Σ)`'s (`image_mono_of_subset`) — so `mem_image_of_mgu_context`
+   and `xMguClosed_of_project` carry over as they stand.
+
+   **Two things the thesis' proof of the clause does not say, and needs.** Its whole justification is
+   the one line "comme par convention `var(mgu(t₀,l)) ⊆ var(t₀,l)`", which the author marks with a
+   query of his own (procedure.tex:6953, and again at 6974 for `Constrain`).
+
+   * At `Narrowing` the clause is **false without `prop:inv_calN`**. The rule replaces `t₀` by `r`
+     in `Φ` and `𝒞` but not in `𝒩` and not in `σ` (procedure.tex:6918–6922, 2621–2628), so a node
+     the two halves share is one vertex before the step and two after it. Take
+     `ℛ = {g(a) → b}`, `Φ = {w ▷ hᵏ(g(a))}`, `σ = {x ↦ hᵏ(g(a))}`, `𝒩 = ∅`: the dag has `k+3`
+     vertices, the narrowed one `2k+4`, and `|ℛ|_st = 3`, so the bound fails for every `k ≥ 3`.
+     What rules that system out is `prop:inv_calN` — `st(σ) ⊆ st(𝒩)`, proved at
+     procedure.tex:2580–2620 and carried here as `XNpsOk.sol` — together with the rule's own side
+     condition `t₀ ∉ st(𝒩)`: the redex is then outside *both* halves the step leaves alone, the
+     replacement fixes them, and the sharing survives (`xStSol_subset_xStNorm`,
+     `not_mem_xStSol_of_not_mem_xStNorm`). The thesis proves the invariant two sections earlier and
+     does not cite it here.
+   * At every rule that records, the clause needs `σ` to record only `supp(μ)`. A record `x ↦ x`
+     would be a vertex the step adds for free, and `xs` is only an over-approximation of the support
+     in this encoding (`hsupp` bounds it from one side only). The thesis builds this into the
+     notation `supp(σ)σ` (procedure.tex:5963); here it is an invariant, §4.1's separation of the
+     kinds of variable — a record `x ↦ x` is a value mentioning the variable its own item binds
+     (`ne_var_of_mem_xs_of_sep`, read off `XSysOk.sep`).
+
+   What is **not** carried over is `lem:term_princ`'s *second* conclusion, the sharp bound once the
+   five first components coincide: the narrow proof reads it through the `XStBut` invariant, which
+   would have to be re-proved for the normality conditions and the records. So the run-level wide
+   bound pays one `|ℛ|_st` per phase (`ncard_xStSys_le_of_phaseStar`) where the narrow one pays only
+   for the phases that move a component (`ncard_xSt_le_of_termRun`). Its one consumer is §4.6's
+   polynomial bound, which finding 120 blocks anyway.
 
 ## Plan for the rest, and what the encoding should let us cut
 

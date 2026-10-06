@@ -2290,9 +2290,39 @@ def XItem.measVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
   | .neq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
   | _ => []
 
-/-- **The thesis' `st(Σ)`, at the index the values are read at.** -/
+/-- **The thesis' `st¹(Φ, 𝒞)`, at the index the values are read at** — the nodes of the frame's and
+the constraints' own terms, which is the set `Narr(Σ)` is carved out of
+(procedure.tex:6073) and the one §4.5's first and fourth components are read over.
+
+It is **not** the thesis' `st(Σ)`, whose representation (procedure.tex:5939–5963) gives a vertex of
+`Σ¹` to every term of `𝒩` and to every value of `σ` as well; `xStSys` is that whole dag and
+`xStSol` its records' part, and finding 134 in `PLAN-CH4.md` says where the difference is read. -/
 def xSt (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
   ⋃ q ∈ Γ.flatMap XItem.measVals, Term.subterms (q.2 i)
+
+/-- **Every value an item carries**, the records of `σ` and the normality conditions included — the
+values the thesis' representation of a system gives a vertex of `Σ¹` to (procedure.tex:5939–5963,
+finding 134). `measVals` is the half of it that `Narr(Σ)` and `Nmatch(Σ)` are read over. -/
+def XItem.sysVals : XItem S α ι → List ((τ : S.Srt) × Val S α ι τ)
+  | .ded (τ := τ) _ t => [⟨τ, t⟩]
+  | .know (τ := τ) _ t => [⟨τ, t⟩]
+  | .eq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
+  | .neq (τ := τ) u v => [⟨τ, u⟩, ⟨τ, v⟩]
+  | .norm (τ := τ) t => [⟨τ, t⟩]
+  | .solFo (τ := τ) _ t => [⟨τ, t⟩]
+  | _ => []
+
+/-- **The thesis' `st(Σ)` and its size `|Σ|¹_st`**, at the index the values are read at: the
+nodes of every value the system carries. This is what `lem:term_princ`'s second and third
+conclusions and `prop:terminaison`'s second clause are stated at, and what §4.6 reads its witness
+off — `λ` on `var¹(Σ₀)` being the records (finding 134). -/
+def xStSys (Γ : XSystem S α ι) (i : ι) : Set (STerm S α) :=
+  ⋃ q ∈ Γ.flatMap XItem.sysVals, Term.subterms (q.2 i)
+
+/-- **The narrow reading is part of the wide one.** -/
+theorem measVals_subset_sysVals (it : XItem S α ι) :
+    ∀ q ∈ XItem.measVals it, q ∈ XItem.sysVals it := by
+  cases it <;> simp [XItem.measVals, XItem.sysVals]
 
 /-- A value of the system is one of its terms. -/
 theorem mem_xSt_of_mem_measVals {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
