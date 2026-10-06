@@ -6422,17 +6422,26 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `− 𝒳`, of the **variables**, which the form `f(t₁,…,tₙ)` already gives; the narrowable terms
    exclude `𝓕[∅]↓_R` instead (procedure.tex:6073).
 
+   **The bridge, at `Narrowing`: done.** All three readings are theorems
+   (`xTermSide_of_narrowStep`). The first is above. The second — that the unifier's images are
+   terms of `st(𝒩₁)` — is the thesis' own one-line argument "car `l ∉ 𝒳`"
+   (procedure.tex:6940) made precise: finding 89's `MguClosed` says every image is an *instance of
+   a node* of the pair unified, the two sides have the same instance, so every image is a node of
+   `t₀μ`; and it is a **strict** node, because the variable it replaces sits properly inside an
+   application — properly, since the redex is `f(t₁,…,tₙ)` and `l` is not a variable — so the image
+   is smaller than `t₀μ` and cannot be it. The strict nodes of `t₀μ` are the nodes of the `tᵢμ`,
+   and the `tᵢ` are exactly what the rule adds to `𝒩`. The third — that `rμ` lands there too or is
+   closed and reduced — is the **subterm property** and nothing else, `r ∈ sst(l) ∪ 𝓕[∅]↓_R`, which
+   the thesis uses here without naming it (procedure.tex:6947).
+
    **The hole in the plan.** `XTermSide` is "a step together with the readings §4.5 takes of it"
    (finding 119), and it was built as a relation of its own so that `lem:term_princ` could be
    proved without the rules' soundness premises. What the plan never recorded is that **nothing
    connects it back**: until this finding, no theorem derived an `XTermSide` from an `XMainStep`,
    so `wellFounded_xTermPhase` — `prop:terminaison`'s termination half — did not yet apply to any
-   derivation the procedure can make. The bridge is now begun at `Narrowing`, where one of the
-   three readings is done and two remain (`hsupp` and `hrm`, that the unifier's images and `rμ`
-   land in `st(𝒩₁)`); both should follow from `MguClosed` (finding 89), the images' nodes being
-   instances of nodes of the pair unified and the redex's arguments being exactly what the rule
-   adds to `𝒩`. `Constrain` and `Relate` are the same shape; the two `Context` rules need
-   finding 111's `hzone` as well, which is the one reading still genuinely owed.
+   derivation the procedure can make. `Narrowing` is now done, as above. `Constrain` and `Relate`
+   are the same shape and smaller; the two `Context` rules need finding 111's `hzone` as well,
+   which is the one reading still genuinely owed.
 
    This is the thing to finish before any end-to-end statement: soundness and completeness are
    proved of `XTrans`/`XStdStar`, and termination of `XTermPhase`, and the two speak about the same

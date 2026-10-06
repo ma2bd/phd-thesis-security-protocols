@@ -356,6 +356,129 @@ theorem ncard_xSt_substFo_le {μ : Subst S α α} {Γ : XSystem S α ι} {i : ι
       ((xSt_finite Γ i).image _))
     (Set.ncard_image_le (xSt_finite Γ i))
 
+/-! ## What the unifier's images are, at a rule that unifies against a rewrite rule
+
+The thesis' `Narrowing` case reads two things off the rule and calls them obvious: the unifier's
+images are strict subterms of the redex instantiated — "car `l ∉ 𝒳`" (procedure.tex:6940) — and the
+rule's right-hand side lands in `𝒩₁` or is a closed reduced term, which is the subterm property.
+Both are theorems here, and the first needs finding 89's `MguClosed` to say what the images are at
+all.
+-/
+
+section MguImages
+
+/-- **Every image of the unifier is a node of the instance of either side**, which for a problem
+whose two sides are identified is a node of *one* of them. This is `MguClosed` (finding 89) read at
+the image itself. -/
+theorem mem_subterms_of_mgu {υ : S.Srt} {t l : Term S α υ} {μ : Subst S α α}
+    (hmgu : Mgu μ [(⟨υ, t, l⟩ : Rule S α)]) (hunif : t.subst μ = l.subst μ)
+    {x : Sigma α} (hx : μ x.1 x.2 ≠ Term.var x.2) :
+    (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ (t.subst μ).subterms := by
+  obtain ⟨w, hw, hwe⟩ := MguClosed.of_mgu hmgu x hx _ (Term.self_mem_subterms _)
+  obtain ⟨e, he, hwe'⟩ := Set.mem_iUnion₂.mp hw
+  obtain rfl := List.mem_singleton.mp he
+  rw [hwe]
+  rcases hwe' with hc | hc
+  · exact Term.mem_subterms_subst μ hc
+  · rw [hunif]
+    exact Term.mem_subterms_subst μ hc
+
+/-- **A node of the redex's instance other than the whole of it is a node of what the rule puts
+into `𝒩`**: the arguments are what `Narrowing` adds there, so a proper node of `t₀μ` is a term of
+`st(𝒩₁)`. -/
+theorem mem_xStNorm_of_mem_subterms_app {Γ₁ : XSystem S α ι} {e : ElemRepl S α}
+    {μ : Subst S α α} {xs : List (Sigma α)} (i : ι) {q : STerm S α}
+    (hq : q ∈ ((Term.app e.head rfl e.args).subst μ).subterms)
+    (hlt : q.2.size < ((Term.app e.head rfl e.args).subst μ).size) :
+    q ∈ xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i := by
+  rw [Term.subst_app, Term.subterms_app, Set.mem_insert_iff] at hq
+  rcases hq with rfl | hq
+  · rw [Term.subst_app] at hlt
+    exact absurd hlt (lt_irrefl _)
+  · obtain ⟨k, hk⟩ := Set.mem_iUnion.mp hq
+    refine Set.mem_biUnion
+      (show (⟨S.argSort e.head k, fun _ : ι => (e.args k).subst μ⟩ : XVal S α ι)
+          ∈ xNormVals (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) from ?_) hk
+    refine List.mem_append_left _ ?_
+    rw [xSubstFo]
+    exact List.mem_map_of_mem (f := XItem.substFo μ)
+      (show XItem.norm (fun _ : ι => e.args k) ∈ Γ₁ ++ xNorms e from
+        List.mem_append_right _ (List.mem_ofFn.mpr ⟨k, rfl⟩))
+
+variable [DecidableEq (Sigma α)]
+
+/-- **A variable's image is smaller than the instance of a term it occurs in**, when that term is
+an application: the image is a node of one argument's instance, and that is a proper part. -/
+theorem size_lt_of_mem_varFinset_app {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
+    {ts : (k : Fin (S.arity f)) → Term S α (S.argSort f k)} (μ : Subst S α α) {x : Sigma α}
+    (hx : x ∈ (Term.app f hf ts).varFinset) :
+    (μ x.1 x.2).size < ((Term.app f hf ts).subst μ).size := by
+  rw [Term.varFinset_app] at hx
+  obtain ⟨k, -, hk⟩ := Finset.mem_biUnion.mp hx
+  have h1 : (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ ((ts k).subst μ).subterms := by
+    have h := Term.mem_subterms_subst μ (Term.var_mem_subterms hk)
+    simpa using h
+  have h2 := Term.size_le_of_mem_subterms h1
+  dsimp only at h2
+  have h3 : ((ts k).subst μ).size ≤ ∑ j, ((ts j).subst μ).size :=
+    Finset.single_le_sum (f := fun j => ((ts j).subst μ).size) (fun j _ => Nat.zero_le _)
+      (Finset.mem_univ k)
+  have h4 : ((Term.app f hf ts).subst μ).size = 1 + ∑ j, ((ts j).subst μ).size := by
+    rw [Term.subst_app, Term.size_app]
+  omega
+
+/-- **The first of §4.5's two readings of `Narrowing`'s unifier is a theorem**: every image of the
+unifier is a strict node of the redex's instance — the thesis' "car `l ∉ 𝒳`"
+(procedure.tex:6940) — and so a term of `st(𝒩₁)`. The variable it moves is a variable of the redex
+or of the rule's left-hand side; either way it sits *properly* inside an application, so its image
+is smaller than the instance of the whole and cannot be that instance. -/
+theorem mem_xStNorm_of_mgu_narrowing {Γ₁ : XSystem S α ι} {e : ElemRepl S α}
+    {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)} (i : ι)
+    (hl : ∀ y : α (S.resSort e.head), l ≠ Term.var y)
+    (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)])
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset) :
+    ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i := by
+  intro x hx
+  have hxmem : x ∈ xs := by
+    by_contra hc
+    exact hx (hsupp x hc)
+  have hlt : (μ x.1 x.2).size < ((Term.app e.head rfl e.args).subst μ).size := by
+    rcases Finset.mem_union.mp (hxs x hxmem) with hc | hc
+    · exact size_lt_of_mem_varFinset_app μ hc
+    · cases l with
+      | var y => exact absurd rfl (hl y)
+      | app g hg ls =>
+        rw [hunif]
+        exact size_lt_of_mem_varFinset_app μ hc
+  exact mem_xStNorm_of_mem_subterms_app i (mem_subterms_of_mgu hmgu hunif hx) hlt
+
+/-- **And the second**: the rule's right-hand side lands in `st(𝒩₁)` or is a closed reduced term.
+That is the **subterm property** and nothing else — `r ∈ sst(l) ∪ 𝓕[∅]↓_R` — which the thesis uses
+here without naming it (procedure.tex:6947). -/
+theorem mem_xStNorm_target_of_subtermProperty [∀ τ : S.Srt, Infinite (α τ)]
+    {Γ₁ : XSystem S α ι} {e : ElemRepl S α} {l : Term S α (S.resSort e.head)}
+    {μ : Subst S α α} {xs : List (Sigma α)} (i : ι) (hsubt : SubtermProperty R)
+    (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ) :
+    (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) i ∨
+      ClosedRed R (⟨S.resSort e.head, e.target.subst μ⟩ : STerm S α) := by
+  rcases hsubt _ hR with hps | ⟨hg, hn⟩
+  · refine Or.inl (mem_xStNorm_of_mem_subterms_app i ?_ ?_)
+    · rw [hunif]
+      exact mem_subterms_of_isProperSubterm (hps.subst μ)
+    · rw [hunif]
+      exact Term.size_lt_of_isProperSubterm (hps.subst μ)
+  · refine Or.inr ?_
+    rw [hg μ]
+    exact ⟨varFinset_eq_empty_of_isGround hg, hn⟩
+
+end MguImages
+
 /-! ## `lem:term_princ`'s size clause: `|Σ₁|¹_st ≤ |Σ|¹_st + |ℛ|_st`
 
 The lemma's second and third conclusions are about the **size** of the systems, not about the seven

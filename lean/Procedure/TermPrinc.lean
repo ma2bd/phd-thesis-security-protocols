@@ -476,6 +476,46 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       XTermSide R i (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
 
+/-! ### From the rule to the bundle, at `Narrowing`
+
+`XTermSide` is weaker than `XMainStep` in what it asks about legality and freshness and stronger in
+what it asks about the measure, so neither implies the other outright. What §4.5 needs, though, is
+only one direction: that a step the procedure makes *satisfies the readings*. At `Narrowing` it
+does, and all three readings are theorems (finding 127) — the rule's own premise that the redex is
+a term of `Φ;𝒞`, its side condition on `𝒩`, its unifier, and the subterm property are between them
+enough.
+-/
+
+/-- **§4.5's premise bundle at `Narrowing` is a reading of the rule.** -/
+theorem xTermSide_narrowing_of_rule [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hsubt : SubtermProperty R) {Γ Γ₁ Δ Δ' : XSystem S α ι} {e : ElemRepl S α}
+    {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hl : ∀ y : α (S.resSort e.head), l ≠ Term.var y)
+    (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ)
+    (hnar : List.Forall₂ (XItem.Narrows e) Γ Γ₁)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset)
+    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ j : ι,
+      (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∉ (t j).subterms)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)])
+    (ht₀st : ∃ j : ι, (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ j) :
+    XTermSide R i Γ (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) Δ Δ' :=
+  XTermSide.narrowing hR hmgu hnar (mem_xNarrSet_of_narrowing R i hR hunif hnorm ht₀st)
+    (mem_xStNorm_of_mgu_narrowing i hl hunif hmgu hsupp hxs)
+    (mem_xStNorm_target_of_subtermProperty i hsubt hR hunif)
+
+/-- **So a `Narrowing` step of the procedure is one `lem:term_princ` reads**, which is the first
+plank of the bridge the plan never recorded as owed (finding 127): until it,
+`wellFounded_xTermPhase` spoke of a relation no derivation was known to satisfy. -/
+theorem xTermSide_of_narrowStep [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
+    (hsubt : SubtermProperty R) {Γ Θ : XSystem S α ι} (hstep : XNarrowStep R Γ Θ)
+    (Δ Δ' : XSystem S α ι) : XTermSide R i Γ Θ Δ Δ' := by
+  cases hstep with
+  | mk hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh ht₀vars
+      hμvars hmgu ht₀st =>
+    exact xTermSide_narrowing_of_rule i hsubt hR hl hunif hnar hsupp hxs hnorm hmgu ht₀st
+
 /-- **`lem:term_princ`** (procedure.tex:6889–6910): along one phase of a standard derivation — a
 main rule on a system saturated for the priority rules, then the priority rules until the system is
 saturated for them again — the measure **drops**.
