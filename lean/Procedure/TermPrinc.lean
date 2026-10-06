@@ -2260,6 +2260,169 @@ theorem finite_project [Finite ι] (i₀ : ι) (Γ : XSystem S α ι) :
   rw [heq]
   exact hΔ₀
 
+/-- **`Imitate` branches finitely up to renaming.** It is the first rule whose invented names are a
+*family*: the datum is the **constraint** it fires at — whose position carries the variable it
+resolves and the public symbol and arguments it imitates — and two steps at the same constraint
+differ only in the family of fresh variables they invent. The renaming carrying one family onto the
+other is `exists_renInv_of_injOn_fix` again: the map between the families is injective because each
+family is (the rule's `hXsnd`), and the extension fixes everything outside the two, which both
+freshness premises put outside the system.
+
+The two readings the target needs of the renaming are `xSubstSo_ren` — it commutes with
+substituting the recipes — and `rcRen_oneSubst` — it carries the one-point substitution the step
+records to the one at the renamed variable. -/
+theorem exists_finite_cover_imitate [Finite ι] (i₀ : ι) {V : Set (Sigma α)}
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ : XSystem S α ι, (∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (f : S.Op)
+          (hf : S.resSort f = τ) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+          (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+          Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ ∧
+          (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) ∧
+          (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ V) ∧
+          (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) ∧
+          Δ = xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) →
+        ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+  classical
+  refine exists_finite_cover_of_data
+      (D := {q : XSystem S α ι × XItem S α ι × XSystem S α ι | Γ = q.1 ++ q.2.1 :: q.2.2})
+      (finite_splits Γ)
+      (P := fun Δ q => (Γ = q.1 ++ q.2.1 :: q.2.2) ∧ ∃ (τ : S.Srt) (X : α τ) (f : S.Op)
+        (hf : S.resSort f = τ) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+        (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+        q.2.1 = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∧
+        (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) ∧
+        (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ V) ∧
+        (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) ∧
+        Δ = xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+          (q.1 ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: q.2.2))
+      (fun Δ hΔ => ?_) (fun Δ Δ' q hΔ hΔ' hP hP' => ?_)
+  · obtain ⟨Γ₁, Γ₂, τ, X, f, hf, Xs, ts, hsplit, hfresh, hV, hinj, rfl⟩ := hΔ
+    exact ⟨⟨Γ₁, XItem.ded X (fun j => Term.app f hf fun i => ts i j), Γ₂⟩, hsplit,
+      hsplit, τ, X, f, hf, Xs, ts, rfl, hfresh, hV, hinj, rfl⟩
+  obtain ⟨hsplit, τ, X, f, hf, Xs, ts, hded, hfresh, hV, hinj, rfl⟩ := hP
+  obtain ⟨-, τ', X', f', hf', Xs', ts', hded', hfresh', hV', hinj', rfl⟩ := hP'
+  -- the same constraint, so the same variable, symbol and arguments
+  rw [hded] at hded'
+  simp only [XItem.ded.injEq] at hded'
+  obtain ⟨rfl, hX, hv⟩ := hded'
+  obtain rfl : X = X' := eq_of_heq hX
+  have hval := congrFun (eq_of_heq hv) i₀
+  simp only [Term.app.injEq] at hval
+  obtain rfl : f = f' := hval.1
+  obtain rfl : ts = ts' := by
+    funext i j
+    have h := congrFun (eq_of_heq hv) j
+    simp only [Term.app.injEq, heq_eq_eq, true_and] at h
+    exact congrFun h i
+  -- the system's own variables, which the fresh families avoid
+  have hmemΓ : ∀ p : Sigma α, p ∈ xVars q.1 ∨ p ∈ xVars q.2.2 ∨
+      p ∈ XItem.valVars (XItem.ded X (fun j => Term.app f hf fun i => ts i j)) ∨
+      p ∈ XItem.intro (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι) →
+      p ∈ xVars Γ := by
+    intro p hp
+    rw [hsplit, hded]
+    rcases hp with hp | hp | hp | hp
+    · exact xVars_mono (fun it hit => List.mem_append_left _ hit) hp
+    · exact xVars_mono (fun it hit =>
+        List.mem_append_right _ (List.mem_cons_of_mem _ hit)) hp
+    · exact Or.inl (Or.inl (Set.mem_biUnion
+        (List.mem_append_right _ (List.mem_cons_self ..)) hp))
+    · exact mem_xVars_of_mem_xIntro (Set.mem_biUnion
+        (List.mem_append_right _ (List.mem_cons_self ..)) hp)
+  -- the renaming carrying one family of fresh variables onto the other
+  have hex : ∀ p : Sigma α, ∃ y : α p.1,
+      ∀ i : Fin (S.arity f), p = (⟨S.argSort f i, Xs i⟩ : Sigma α) →
+        (⟨p.1, y⟩ : Sigma α) = ⟨S.argSort f i, Xs' i⟩ := by
+    intro p
+    by_cases hp : ∃ i : Fin (S.arity f), p = (⟨S.argSort f i, Xs i⟩ : Sigma α)
+    · obtain ⟨i, rfl⟩ := hp
+      refine ⟨Xs' i, fun j hj => ?_⟩
+      obtain rfl : i = j := hinj i j hj
+      rfl
+    · exact ⟨p.2, fun i hi => absurd ⟨i, hi⟩ hp⟩
+  choose g hg using hex
+  have hmemW : ∀ p : Sigma α,
+      p ∈ (Finset.univ.image fun i : Fin (S.arity f) => (⟨S.argSort f i, Xs i⟩ : Sigma α)) ↔
+        ∃ i : Fin (S.arity f), p = (⟨S.argSort f i, Xs i⟩ : Sigma α) := by
+    intro p
+    rw [Finset.mem_image]
+    constructor
+    · intro h
+      obtain ⟨i, -, hi⟩ := h
+      exact ⟨i, hi.symm⟩
+    · intro h
+      obtain ⟨i, hi⟩ := h
+      exact ⟨i, Finset.mem_univ i, hi.symm⟩
+  obtain ⟨ρ, σ, hinv, hagree, hfixρ⟩ :=
+    exists_renInv_of_injOn_fix
+      (Finset.univ.image fun i : Fin (S.arity f) => (⟨S.argSort f i, Xs i⟩ : Sigma α)) g (by
+        intro p hp r hr _ hge
+        obtain ⟨i, rfl⟩ := (hmemW p).mp hp
+        obtain ⟨j, rfl⟩ := (hmemW r).mp hr
+        rw [hg _ i rfl, hg _ j rfl] at hge
+        exact congrArg (fun k : Fin (S.arity f) => (⟨S.argSort f k, Xs k⟩ : Sigma α))
+          (hinj' i j hge))
+  -- what it does: the two families, and nothing else
+  have hXsρ : ∀ i : Fin (S.arity f), ρ (S.argSort f i) (Xs i) = Xs' i := by
+    intro i
+    have h := hagree _ ((hmemW _).mpr ⟨i, rfl⟩)
+    have h2 := hg (⟨S.argSort f i, Xs i⟩ : Sigma α) i rfl
+    simp only [Sigma.mk.injEq, heq_eq_eq, true_and] at h2
+    rw [h, h2]
+  have hfixΓ : ∀ p ∈ xVars Γ, ρ p.1 p.2 = p.2 := by
+    intro p hp
+    refine hfixρ p (fun hc => ?_) fun r hr hre => ?_
+    · obtain ⟨i, rfl⟩ := (hmemW p).mp hc
+      exact hfresh i hp
+    · obtain ⟨i, rfl⟩ := (hmemW r).mp hr
+      rw [hg _ i rfl] at hre
+      exact hfresh' i (hre ▸ hp)
+  have hfixV : ∀ p ∈ V, ρ p.1 p.2 = p.2 := by
+    intro p hp
+    refine hfixρ p (fun hc => ?_) fun r hr hre => ?_
+    · obtain ⟨i, rfl⟩ := (hmemW p).mp hc
+      exact hV i hp
+    · obtain ⟨i, rfl⟩ := (hmemW r).mp hr
+      rw [hg _ i rfl] at hre
+      exact hV' i (hre ▸ hp)
+  -- so the two targets correspond under it
+  refine ⟨ρ, σ, hinv, hfixV, ?_⟩
+  have hX : ρ τ X = X :=
+    hfixΓ ⟨τ, X⟩ (hmemΓ _ (Or.inr (Or.inr (Or.inr (by
+      change XItem.bound (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι)
+        = some ⟨τ, X⟩
+      rfl)))))
+  have hts : ∀ i : Fin (S.arity f), Val.isubst (diag ρ.toSubst) (ts i) = ts i := by
+    intro i
+    refine Val.isubst_ren_eq_self fun p hp => hfixΓ p (hmemΓ _ (Or.inr (Or.inr (Or.inl ?_))))
+    rw [XItem.valVars]
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
+    refine Set.mem_iUnion.mpr ⟨j, ?_⟩
+    rw [Finset.mem_coe, Term.varFinset_app]
+    exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, Finset.mem_coe.mp hj⟩
+  have hMρ : (Term.app f hf fun i => Term.var (Xs i)).subst ρ.toSubst
+      = Term.app f hf fun i => Term.var (Xs' i) := by
+    rw [Term.subst_app]
+    exact congrArg _ (funext fun i => by rw [Term.subst_var, Ren.toSubst_apply, hXsρ i])
+  have h1 : xRen ρ q.1 = q.1 :=
+    xRen_eq_self_of_fix fun p hp => hfixΓ p (hmemΓ _ (Or.inl hp))
+  have h2 : xRen ρ (List.ofFn fun i => XItem.ded (ι := ι) (Xs i) (ts i))
+      = List.ofFn fun i => XItem.ded (ι := ι) (Xs' i) (ts i) := by
+    rw [xRen, List.map_ofFn]
+    refine congrArg List.ofFn (funext fun i => ?_)
+    simp only [Function.comp_apply, XItem.ren, hXsρ i, hts i]
+  have h3 : xRen ρ (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: q.2.2)
+      = XItem.solSo X (Term.app f hf fun i => Term.var (Xs' i)) :: q.2.2 := by
+    rw [xRen, List.map_cons, ← xRen,
+      xRen_eq_self_of_fix fun p hp => hfixΓ p (hmemΓ _ (Or.inr (Or.inl hp)))]
+    simp only [XItem.ren, hX, hMρ]
+  rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv, hX, hMρ, xRen_append, xRen_append, h1, h2,
+    h3]
+
 end RelateCover
 
 section RunStar

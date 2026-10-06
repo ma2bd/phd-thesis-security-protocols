@@ -6717,11 +6717,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    projects and `xs`, the unifier being pinned by the same lemma. So **six of the nine rules are
    done**: `Discard`, `Relate`, `Constrain`, `Narrowing`, `Coalesce`, `Project`.
 
-   What is left is `Imitate` and the two `Context` rules, where the invented names are a *family*,
-   so the transposition has to be built for a family — which is what `exists_renInv_of_injOn_fix`
-   is for, and what the plan's note on "a third family fresh for both" is about. Then the phase's
-   own cover is the composition of the three (`exists_finite_cover_comp`, with
-   `exists_finite_cover_xPreStar` and `exists_finite_cover_xDiscardStar` for the runs).
+   `Imitate` is the first rule whose invented names are a **family**, and it is done too
+   (`exists_finite_cover_imitate`): the datum is the constraint it fires at, and the renaming
+   carrying one family of fresh variables onto the other is `exists_renInv_of_injOn_fix` again —
+   no "third family" is needed, because that lemma extends an injection on a finite set to a
+   permutation fixing everything outside the set *and its image*, so both families are left where
+   they are elsewhere. The two readings the target needs of the renaming are `xSubstSo_ren` and
+   `rcRen_oneSubst`. The dependent-family map is built by `choose` from a per-variable existence
+   statement, which is how the repo avoids transporting between sorts.
+
+   So **seven of the nine rules are done**, and what is left is the two `Context` rules — the same
+   shape as `Imitate`, with the decomposition's `Ys` as the invented family and the block in place
+   of the imitation. Then the phase's own cover is the composition of the three
+   (`exists_finite_cover_comp`, with `exists_finite_cover_xPreStar` and
+   `exists_finite_cover_xDiscardStar` for the runs).
 
 ## Plan for the rest, and what the encoding should let us cut
 
