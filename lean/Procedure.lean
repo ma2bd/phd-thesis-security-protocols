@@ -54,4 +54,5 @@ import Procedure.TermPrinc
 import Procedure.TermSize
 import Procedure.Symbols
 import Procedure.Criterion
+import Procedure.Inclusion
 import Procedure.Contract
