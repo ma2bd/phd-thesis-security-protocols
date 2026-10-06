@@ -516,6 +516,25 @@ theorem xTermSide_of_narrowStep [∀ τ : S.Srt, Infinite (α τ)] (i : ι)
       hμvars hmgu ht₀st =>
     exact xTermSide_narrowing_of_rule i hsubt hR hl hunif hnar hsupp hxs hnorm hmgu ht₀st
 
+/-- **`Constrain`'s bundle is a reading of the rule too**, and a shorter one: the rule adds the
+value it unifies to `𝒩`, so the images need only be nodes of that value's instance. -/
+theorem xTermSide_constrain_of_rule (i : ι) {Γ₁ Γ₂ Δ Δ' : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hmgu : ∀ j : ι, Mgu μ [(⟨τ, u j, v j⟩ : Rule S α)]) :
+    XTermSide R i (Γ₁ ++ XItem.eq u v :: Γ₂)
+      (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) Δ Δ' :=
+  XTermSide.constrain (hmgu i) (mem_xStNorm_of_mgu_constrain i hunif (hmgu i))
+
+/-- **And `Relate`'s is the rule**, which carries nothing the measure does not read: the rule it
+fires at and the fresh variable it invents. -/
+theorem xTermSide_relate_of_rule (i : ι) {Γ Δ Δ' : XSystem S α ι} {τ : S.Srt} (X₀ : α τ)
+    {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀)
+    (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+    XTermSide R i Γ
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) Δ Δ' :=
+  XTermSide.relate X₀ hrule hX₀
+
 /-- **`lem:term_princ`** (procedure.tex:6889–6910): along one phase of a standard derivation — a
 main rule on a system saturated for the priority rules, then the priority rules until the system is
 saturated for them again — the measure **drops**.

@@ -477,6 +477,32 @@ theorem mem_xStNorm_target_of_subtermProperty [∀ τ : S.Srt, Infinite (α τ)]
     rw [hg μ]
     exact ⟨varFinset_eq_empty_of_isGround hg, hn⟩
 
+/-- **And the same reading at `Constrain`**, where it is shorter: the rule adds the value it
+unifies to `𝒩`, so an image of the unifier need only be a node of *that* value's instance, strict
+or not. The two sides have the same instance, so `MguClosed` gives it outright. -/
+theorem mem_xStNorm_of_mgu_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)} (i : ι)
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hmgu : Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
+    ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i := by
+  intro x hx
+  have hu : (u i).subst μ = (v i).subst μ := by
+    have h := congrFun hunif i
+    rwa [isubst_diag_apply, isubst_diag_apply] at h
+  refine Set.mem_biUnion
+    (show (⟨τ, Val.isubst (diag μ) u⟩ : XVal S α ι)
+        ∈ xNormVals (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) from ?_) ?_
+  · refine List.mem_append_left _ ?_
+    rw [xSubstFo]
+    exact List.mem_map_of_mem (f := XItem.substFo μ)
+      (show XItem.norm u ∈ Γ₁ ++ Γ₂ ++ [XItem.norm u] from
+        List.mem_append_right _ (List.mem_singleton_self _))
+  · dsimp only
+    rw [isubst_diag_apply]
+    exact mem_subterms_of_mgu hmgu hu hx
+
 end MguImages
 
 /-! ## `lem:term_princ`'s size clause: `|Σ₁|¹_st ≤ |Σ|¹_st + |ℛ|_st`
