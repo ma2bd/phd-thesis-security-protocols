@@ -439,16 +439,15 @@ part a Lean development cannot state without a machine model.
    `rc = λ²` and `lv = λ¹`, `XSol … Y θ` adds (vi) as `XLinked Y θ rc Γ`, so the witness — whose
    whole point is that `θ₁` and `λ₁` differ at `Y*` while being `⋈_Ψ`-related — is expressible as
    the encoding stands.
-3. **¬(2) ⇒ ¬(1)**: the harder half, and now the only one left. **Step 2 is done** bar its
-   plumbing: `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with finding 135's repair,
-   `not_sol_sTest_of_neqv` makes the test fail at `Σ'` — the thesis' determinacy argument being
-   definitional here, `Sol_append_sTest` already reading the condition over `Σ'`'s own frame — and
-   `not_conv_subst_of_replaceConsts` keeps the two sides apart once the binders are closed off.
-   What remains to join them is the commutation `dsubst λ' (Mμ) = (dsubst λ' M)μ` (`μ` touching only
-   the binders, which `λ'` leaves alone — `subst_subst_comm`), the `W`-translation between the
-   extended system's second-order names and chapter 3's constraint variables (the pattern of
-   `exists_xSatBy_small`), and finding 136's coercion when the refuting equation is of another
-   sort. Given `λ₀'` validating every equation of `Ψ`, and any `θ, λ`
+3. **¬(2) ⇒ ¬(1)**: the harder half, and now the only one left. **Step 2 is done**
+   (`exists_xSol_not_sol_of_eqn`): `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with
+   finding 135's repair, `fo_csRead_congr` keeps `Σ'`'s frame unmoved — the thesis' determinacy
+   argument being definitional here, `fo` reading only the recipes the system asks for —
+   `not_sol_sTest_of_neqv` makes the test fail, and `not_eqv_subst_of_closing` carries the
+   refutation from the open equation to the closed one. What the assembled statement still takes as
+   hypotheses rather than deriving: the equation's recipe being legal at the constraint's position
+   and its evaluation deducible (`hA`, `hAded`, which the `Ψ`-legality invariant should give), and
+   finding 136's coercion when the equation is of another sort. Given `λ₀'` validating every equation of `Ψ`, and any `θ, λ`
    with `θ, λ ⊨ Σ`, build `λ'` at `Σ'` by induction along `𝒞'` and show `θ, λ' ⊨ Σ'`. The induction
    runs through two replacements — `ρ²` undoing the fresh constants `λ²` of
    `prop:syst_resolus`(1), and `ρ¹` sending each such constant `c` to `(cρ²λ)[Φ'λ₀']` — and its

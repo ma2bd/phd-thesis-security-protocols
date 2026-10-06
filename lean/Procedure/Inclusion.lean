@@ -694,4 +694,97 @@ theorem csRead_retestTh_snd [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {τ 
 
 end Read
 
+/-! ## `prop:syst_resolus`(2)'s forward half
+
+(2) ⇒ (1): a refuting equation of `Ψ` yields a solution of `Σ` that misses `Σ'`. Everything the
+thesis' proof does is here — the witness at `Σ` (`xSol_retest_of_eqn`, with finding 135's repair),
+the frame of `Σ'` not seeing the move (`fo_csRead_congr`, the determinacy step made definitional)
+and the test constraint failing (`not_sol_sTest_of_neqv`) — and what is left outside is the
+refutation's own passage from the open equation to the closed one, which is
+`dsubst_subst_comm_of_closing` composed with `not_conv_subst_of_replaceConsts`, and finding 136's
+coercion when the equation is of another sort. -/
+
+section Closing
+
+variable [DecidableEq (Sigma α)] {E : Rules S α}
+
+/-- **The criterion's refutation passes from the open equation to the closed one.** The closing
+commutes with the frame (`dsubst_subst_comm_of_closing`) and `=ᴱ` is stable under replacing the
+constants it introduces (`conv_replaceConsts`), so an equality after closing replaces back to one
+before it. The two `hback` hypotheses say that the replacement undoes the closing on the two values,
+which is what the constants being *fresh* means. -/
+theorem not_eqv_subst_of_closing [∀ υ : S.Srt, Infinite (α υ)]
+    {c : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (hfree : ∀ f, Replaced c f → FreeSem E f) {Zs : List (Sigma α)} {μ : Subst S α α}
+    (hμ : ∀ p : Sigma α, p ∉ Zs → μ p.1 p.2 = Term.var p.2)
+    (hclosed : ∀ p ∈ Zs, (μ p.1 p.2).varFinset = ∅)
+    {ρ : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    (hρ : ∀ p ∈ Zs, ρ p.1 p.2 = fun _ : ι => Term.var p.2)
+    (hav : ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ∉ Zs →
+      ∀ i : ι, ∀ p ∈ (ρ υ z i).varFinset, p ∉ Zs)
+    {υ₀ : S.Srt} {M₀ N₀ : Term S α υ₀}
+    (hback : ∀ i : ι, replaceConsts c ((dsubst ρ M₀ i).subst μ) = dsubst ρ M₀ i)
+    (hback' : ∀ i : ι, replaceConsts c ((dsubst ρ N₀ i).subst μ) = dsubst ρ N₀ i)
+    (hne : ¬ Val.Eqv E (dsubst ρ M₀) (dsubst ρ N₀)) :
+    ¬ Val.Eqv E (dsubst ρ (M₀.subst μ)) (dsubst ρ (N₀.subst μ)) := by
+  rw [dsubst_subst_comm_of_closing hμ hclosed hρ hav,
+    dsubst_subst_comm_of_closing hμ hclosed hρ hav]
+  intro hc
+  refine hne fun i => ?_
+  have h := conv_replaceConsts hfree (hc i)
+  rwa [hback i, hback' i] at h
+
+end Closing
+
+section Forward
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {W : ∀ υ : S.Srt, α υ → α υ}
+
+/-- **(2) ⇒ (1)**, with the refutation given at the closed equation. -/
+theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α ι} {τ : S.Srt}
+    {X Y x y : α τ} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    {θ : Subst S α α} {V : Set (Sigma α)}
+    (hstd : XStdC X Y x y Γ) (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩)
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hXp : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hYp : (⟨τ, Y⟩ : Sigma α) ∉ xPars Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hlink : XLinked V θ rc Γ)
+    (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z')
+    (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₂) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₂)
+    (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₂) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₂)
+    (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂)
+    {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
+    {μ : Subst S α α}
+    (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
+    (hAded : XDed (xFacts rc lv Γ) ((M.subst rc).subst μ)
+      (xEval Γ lv ((M.subst rc).subst μ)))
+    (hA : ∀ Γ₁ Γ₃ : XSystem S α ι,
+      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₃ →
+        XRecipe Γ₁ ((M.subst rc).subst μ))
+    (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ))
+      (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((N.subst rc).subst μ))) :
+    ∃ θ' : Subst S α α, XSol E R false V θ' Γ ∧
+      ¬ Sol E (Γ₂ ++ sTest x y) (csRead W Γ₂ θ') := by
+  classical
+  refine ⟨retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ),
+    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hA, ?_⟩
+  refine not_sol_sTest_of_neqv hxy hxb ?_
+  have hagree : ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ →
+      (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩ →
+      retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ) υ (W υ z)
+        = θ υ (W υ z) := by
+    intro υ z hzx hzy
+    refine retestTh_of_ne (fun hc => hzx ?_) (fun hc => hzy ?_)
+    · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hc
+      rw [Sigma.mk.injEq]
+      exact ⟨rfl, heq_of_eq (hWinj _ _ _ (by rw [eq_of_heq hz, hWx]))⟩
+    · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hc
+      rw [Sigma.mk.injEq]
+      exact ⟨rfl, heq_of_eq (hWinj _ _ _ (by rw [eq_of_heq hz, hWy]))⟩
+  rw [csRead_retestTh_fst hWx hXY hxpar, csRead_retestTh_snd hWy hypar,
+    fo_csRead_congr (W := W) hxded hyded hagree]
+  exact hne
+
+end Forward
+
 end Procedure
