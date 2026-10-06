@@ -6908,6 +6908,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    from the problem's terms and the renaming between two most general unifiers carries that to
    every one of them).
 
+   **And with it `prop:resume`'s first clause, bar its size bound** (`exists_xSatBy_symbols`): an
+   initial system that has a solution has one whose *assignment* uses only symbols the system or
+   the rewrite rules have, together with public constants — the ones §4.1.1's construction invents
+   for the variables the derivation leaves unconstrained, which are moreover free in `E`. The
+   assignment exhibited is the canonical one of the resolved system the procedure reaches, read back
+   at the initial system by the encoding's reflection; its symbols are the records' and the
+   constants' (`occurs_canonFrom_lv`, `eq_c_of_occurs_lv₀`), and the records' are the derivation's
+   (`xOpsFrom_of_derivation`). What is left of the clause is the **size** bound, which finding 120
+   blocks.
+
    Two things the proof settles in passing. The fixed constants `c_τ` do **not** enter: `Context-1`
    puts them in a *recipe* (`M'`), never in a value, so the third disjunct the statement might have
    needed is not there. And `Occurs` moved to `Preliminaires/Terms.lean` with the two readings of a

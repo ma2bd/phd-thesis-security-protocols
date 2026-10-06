@@ -497,4 +497,81 @@ theorem xOpsFrom_of_stdStar {Γ Λ : XSystem S α ι} (h : XStdStar R Γ Λ)
 
 end MainRules
 
+/-! ## The symbols of the canonical solution (§4.6's third condition)
+
+§4.1.1's construction reads an assignment off a resolved system: the records of `σ` give the
+variables they resolve the values they record, and every other variable keeps its own fresh constant
+(`canonFrom`). So the symbols of that assignment are the system's own — the records being value
+items — together with the constants the construction invents, which are public (`FreshConsts.pub`)
+and, where the construction inverts them, free in `E` (`FreshConsts.back_free`).
+-/
+
+section Canon
+
+variable [DecidableEq (Sigma α)] {f : S.Op}
+
+/-- **The canonical assignment's symbols are the system's values' and the construction's own.** -/
+theorem occurs_canonFrom_lv {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {Δ : XSystem S α ι}
+    (h : ∃ (τ : S.Srt) (x : α τ) (i : ι), Occurs f ((canonFrom rc lv Δ).2 τ x i)) :
+    (∃ (υ : S.Srt) (y : α υ) (j : ι), Occurs f (lv υ y j)) ∨ xValOccursOp f Δ := by
+  induction Δ using List.reverseRecOn with
+  | nil =>
+    obtain ⟨τ, x, i, hx⟩ := h
+    exact Or.inl ⟨τ, x, i, hx⟩
+  | append_singleton Δ it ih =>
+    obtain ⟨τ, x, i, hx⟩ := h
+    rw [canonFrom_append] at hx
+    have hmono : xValOccursOp f Δ → xValOccursOp f (Δ ++ [it]) := fun h' =>
+      h'.mono fun jt hjt => List.mem_append_left _ hjt
+    cases it with
+    | solFo y t =>
+      by_cases hxy : (⟨τ, x⟩ : Sigma α) = ⟨_, y⟩
+      · -- the value is the record's, instantiated by the assignment read so far
+        obtain ⟨rfl, hx'⟩ := Sigma.mk.injEq .. ▸ hxy
+        cases eq_of_heq hx'
+        dsimp only [canonStep] at hx
+        rw [updSubst_self] at hx
+        rcases occurs_subst hx with h' | ⟨υ, z, h'⟩
+        · exact Or.inr ⟨XItem.solFo x t, List.mem_append_right _ (List.mem_cons_self ..),
+            ⟨i, h'⟩⟩
+        · exact (ih ⟨υ, z, i, h'⟩).imp id hmono
+      · dsimp only [canonStep] at hx
+        rw [updSubst_of_ne _ _ _ _ hxy] at hx
+        exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+    | solSo X M =>
+      dsimp only [canonStep] at hx
+      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+    | pub w =>
+      dsimp only [canonStep] at hx
+      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+    | ded X t =>
+      dsimp only [canonStep] at hx
+      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+    | eq u v =>
+      dsimp only [canonStep] at hx
+      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+    | neq u v =>
+      dsimp only [canonStep] at hx
+      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+    | know M t =>
+      dsimp only [canonStep] at hx
+      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+    | eqn Zs M N =>
+      dsimp only [canonStep] at hx
+      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+    | norm t =>
+      dsimp only [canonStep] at hx
+      exact (ih ⟨τ, x, i, hx⟩).imp id hmono
+
+variable [Kinds S] {E : Rules S α}
+
+/-- **The only symbol of a variable's own constant is that constant.** -/
+theorem eq_c_of_occurs_lv₀ {Γ : XSystem S α ι} (hc : FreshConsts E Γ) {τ : S.Srt} {x : α τ}
+    {i : ι} (h : Occurs f (hc.lv₀ τ x i)) : f = hc.c τ x :=
+  eq_of_occurs_constTerm _ _ h
+
+
+end Canon
+
 end Procedure
