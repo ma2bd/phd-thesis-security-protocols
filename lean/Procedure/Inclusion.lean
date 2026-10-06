@@ -930,6 +930,60 @@ theorem subst_replaceConsts_rc₀ [Kinds S] {Γ : XSystem S α ι} {rc : Subst S
   · rw [hc.rc₀_of_mem hp, replaceConsts_var, Term.subst_var]
   · rw [hc.rc₀_of_not_mem hp, hc.backSo_inv υ Z hZ, Term.subst_var]
 
+/-- **And the record's own clause.** What the inversion step asks of a `solSo` item is read off the
+solution and off well-formedness: the record is satisfied wherever it stands — `XItemOk`'s `solSo`
+clause reads no prefix — the recipe avoids the fresh constants because they are fresh for the
+system, and its variables are on the second-order side because a recipe's variables are ones the
+system *introduces* (`XSysWF`) and the kinds are separated (`XSysOk.sep`). -/
+theorem solSo_clause_of_xSatBy [Kinds S] {R : Rules S α} {weak : Bool} {Γ : XSystem S α ι}
+    {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    (hc : FreshConsts E Γ) (hwf : XSysWF Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hsat : XSatBy E R weak rc lv Γ) {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    (hit : XItem.solSo X M ∈ Γ) :
+    rc τ X = M.subst rc ∧ ¬ OccursAny (Replaced hc.backSo) M ∧
+      ↑M.varFinset ⊆ xSoVars Γ := by
+  refine ⟨?_, ?_, ?_⟩
+  · have key : ∀ Δ pre : XSystem S α ι, XRunsFrom E R weak rc lv Γ pre Δ →
+        XItem.solSo X M ∈ Δ → rc τ X = M.subst rc := by
+      intro Δ
+      induction Δ with
+      | nil => intro _ _ hit'; exact absurd hit' (by simp)
+      | cons it rest ih =>
+        intro pre hrun hit'
+        rcases List.mem_cons.mp hit' with rfl | hc'
+        · exact hrun.1
+        · exact ih _ hrun.2 hc'
+    exact key Γ [] hsat hit
+  · rintro ⟨f, hf, hocc⟩
+    exact hc.backSo_notIn f hf ⟨XItem.solSo X M, hit, hocc⟩
+  · intro p hp
+    obtain ⟨Γ₁, Γ₂, hdec⟩ := List.append_of_mem hit
+    obtain ⟨-, -, hr⟩ := hwf.at_pos hdec
+    have hintro : p ∈ xIntro Γ := by
+      have h₁ : p ∈ xIntro Γ₁ := by
+        refine xBound_subset_xIntro Γ₁ ?_
+        rcases hr.2 (Finset.mem_coe.mp hp) with hc' | hc'
+        · exact xPars_subset_xBound Γ₁ hc'
+        · exact xDed_subset_xBound Γ₁ hc'
+      obtain ⟨jt, hjt, hqjt⟩ := Set.mem_iUnion₂.mp h₁
+      exact Set.mem_biUnion (by rw [hdec]; exact List.mem_append_left _ hjt) hqjt
+    exact ⟨Or.inr (Or.inr ⟨XItem.solSo X M, hit, Finset.mem_coe.mp hp⟩),
+      fun hval => hsep p hval hintro⟩
+
+/-- **`prop:syst_resolus`(2)'s step (iii), with nothing left as a hypothesis**: at a well-formed
+system with the kinds separated, the canonical recipes of `prop:syst_resolus`(1), inverted on the
+second-order side and read under any solution, give that solution's recipes. This is the thesis'
+`σ|_𝒴 = θ₀|_𝒴 ρ²` together with Definition 4.3(v), and it is what the backward half's chain
+rewrites `Xλ` by. -/
+theorem subst_replaceConsts_canonFrom_of_xSatBy [Kinds S] {R : Rules S α} {weak : Bool}
+    {Γ : XSystem S α ι} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    (hc : FreshConsts E Γ) (hwf : XSysWF Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hsat : XSatBy E R weak rc lv Γ) (υ : S.Srt) (Z : α υ)
+    (hZ : (⟨υ, Z⟩ : Sigma α) ∈ xSoVars Γ) :
+    (replaceConsts hc.backSo ((canonFrom hc.rc₀ hc.lv₀ Γ).1 υ Z)).subst rc = rc υ Z :=
+  subst_replaceConsts_canonFrom Γ (fun υ' Z' hZ' => subst_replaceConsts_rc₀ hc υ' Z' hZ')
+    (fun _ _ _ hmem _ => solSo_clause_of_xSatBy hc hwf hsep hsat hmem) υ Z hZ
+
 end BackwardEqv
 
 end Procedure

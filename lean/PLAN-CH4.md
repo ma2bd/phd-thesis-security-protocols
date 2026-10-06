@@ -454,12 +454,15 @@ part a Lean development cannot state without a machine model.
    generalised to an arbitrary finite set (`invIn`), `FreshConsts` carries `backSo` with its four
    properties, and the construction supplies it on `xSoVars Γ` — what the system mentions otherwise
    than in a value — the side being invertible because `xRhsOf` is injective there
-   (`xRhsOf_inj_of_not_valVars`). With it the inversion step's base case is discharged
-   (`subst_replaceConsts_rc₀`), and what the step still asks of its caller is the records' own
-   clause: `rc Z = M.subst rc` from the solution, `M` avoiding the constants from
-   `backSo_notIn`, and `M`'s variables lying in `xSoVars Γ` — the last being the separation of the
-   kinds, a recipe's variables being introduced by the system (`XSysWF`) and so outside its
-   values (`XSysOk.sep`). **Step 2 is done**
+   (`xRhsOf_inj_of_not_valVars`). With it **step (iii) is closed outright**
+   (`subst_replaceConsts_canonFrom_of_xSatBy`): the base case is `subst_replaceConsts_rc₀` and the
+   records' own clause is `solSo_clause_of_xSatBy` — the record satisfied wherever it stands,
+   `backSo_notIn` keeping its recipe clear of the constants, and the separation of the kinds
+   putting the recipe's variables on the second-order side, a recipe's variables being ones the
+   system introduces (`XSysWF`) and so outside its values (`XSysOk.sep`). What is left of the half
+   is the induction along `Σ'` itself: the `fo`/`xEval` bridge of `Procedure/Initial.lean` at each
+   `ded` step, the `pub` step (`conv_subst_congr` and `replaceConsts_subst`), and the `κ` of finding
+   137 in place of the thesis' `ρ¹`. **Step 2 is done**
    (`exists_xSol_not_sol_of_eqn`): `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with
    finding 135's repair, `fo_csRead_congr` keeps `Σ'`'s frame unmoved — the thesis' determinacy
    argument being definitional here, `fo` reading only the recipes the system asks for —
