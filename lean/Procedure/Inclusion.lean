@@ -34,6 +34,36 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+section Facts
+
+variable {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+
+/-- **The facts a system carries read the assignment at its own rules only**, so an update that
+leaves every rule's recipe and value alone leaves `Φλ` alone. `xFacts_congr_rc` is too strong here:
+form (c)'s record `Y* ↦ X*` *does* mention a name the update moves, and `xFacts` does not read
+it. -/
+theorem xFacts_congr_know {Γ : XSystem S α ι} {rc rc' : Subst S α α}
+    {lv' : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    (h : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XItem.know M t ∈ Γ →
+      M.subst rc' = M.subst rc ∧ Val.isubst lv' t = Val.isubst lv t) :
+    xFacts rc' lv' Γ = xFacts rc lv Γ := by
+  have hitem : ∀ it ∈ Γ, XItem.fact rc' lv' it = XItem.fact rc lv it := by
+    intro it hit
+    cases it with
+    | know M t =>
+      obtain ⟨hM, ht⟩ := h _ M t hit
+      rw [XItem.fact, XItem.fact, hM, ht]
+    | _ => rfl
+  ext F
+  simp only [xFacts, Set.mem_ofPred_eq, List.mem_map]
+  constructor
+  · rintro ⟨it, hit, he⟩
+    exact ⟨it, hit, by rw [← hitem it hit]; exact he⟩
+  · rintro ⟨it, hit, he⟩
+    exact ⟨it, hit, by rw [hitem it hit]; exact he⟩
+
+end Facts
+
 section Standard
 
 variable [DecidableEq (Sigma α)]
@@ -140,6 +170,343 @@ theorem xStdA_ofCSystemW {Γ : CSystem S α ι} {x y : α τ}
     · exact absurd hc hnot
 
 end OfCSystem
+
+/-! ## Re-pointing the test pair (finding 135)
+
+`prop:syst_resolus`(2) builds its witness by sending the test pair's two recipes somewhere new, and
+form (c) is what pays for it: nothing but the one constraint `X* ▷? x` and the two records
+`y ↦ x`, `Y* ↦ X*` mentions the four names, so the frame, the equations and every other item are
+untouched by the move.
+
+What the thesis' displayed witness leaves out is that the move has to carry the two **first-order**
+variables along: Definition 4.3(i) asks `X*λ ▷_{Φλ} xλ` *syntactically*, so putting a new recipe at
+`X*` and leaving `xλ` where it was breaks the very constraint the form keeps (finding 135). The
+repair is below: the new value at `x` — and so at `y`, which the record ties to it — is the new
+recipe's own evaluation in the frame, which `xDed_xEval` then deduces.
+-/
+
+section Retest
+
+variable {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **The frame reads the assignment at the values of its own rules only.** -/
+theorem xFrame_congr_lv {Γ : XSystem S α ι} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (h : ∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ), XItem.know (Term.var w) t ∈ Γ →
+      Val.isubst lv' t = Val.isubst lv t) :
+    xFrame Γ lv' = xFrame Γ lv := by
+  induction Γ with
+  | nil => rfl
+  | cons it rest ih =>
+    have htl : ∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ), XItem.know (Term.var w) t ∈ rest →
+        Val.isubst lv' t = Val.isubst lv t :=
+      fun υ w t hmem => h υ w t (List.mem_cons_of_mem _ hmem)
+    match it with
+    | .know (.var w) t =>
+      rw [xFrame_cons_know_var, xFrame_cons_know_var, ih htl, h _ w t (List.mem_cons_self ..)]
+    | .know (.app f hf ts) t =>
+      rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+    | .pub w => rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+    | .ded X t => rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+    | .eq u v => rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+    | .neq u v => rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+    | .eqn Zs M N =>
+      rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+    | .norm t => rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+    | .solFo z t => rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+    | .solSo Z M => rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih htl]
+
+variable {E R : Rules S α} {rc : Subst S α α}
+
+/-- **The assignment `prop:syst_resolus`(2) re-points the test pair to**: both recipes take the new
+recipe `A` — which form (c)'s record `Y* ↦ X*` demands of `λ`, Definition 4.3's `θ` being free to
+differ there — and both values take `A`'s evaluation in the frame. -/
+noncomputable def retestRc (rc : Subst S α α) {τ : S.Srt} (X Y : α τ) (A : Term S α τ) :
+    Subst S α α := updT (updT rc X A) Y A
+
+/-- And the values it gives the two variables the pair deduces. -/
+noncomputable def retestLv (lv : ∀ υ : S.Srt, α υ → Val S α ι υ) {τ : S.Srt} (x y : α τ)
+    (v : Val S α ι τ) : ∀ υ : S.Srt, α υ → Val S α ι υ :=
+  updSubst (updSubst lv x v) y v
+
+variable {τ : S.Srt} {X Y x y : α τ} {A : Term S α τ} {Γ : XSystem S α ι}
+
+@[simp] theorem retestRc_fst (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) :
+    retestRc rc X Y A τ X = A := by
+  rw [retestRc, updT_of_ne _ _ _ _ hXY, updT_self]
+
+@[simp] theorem retestRc_snd : retestRc rc X Y A τ Y = A := by
+  rw [retestRc, updT_self]
+
+theorem retestRc_of_ne {υ : S.Srt} {Z : α υ} (hX : (⟨υ, Z⟩ : Sigma α) ≠ ⟨τ, X⟩)
+    (hY : (⟨υ, Z⟩ : Sigma α) ≠ ⟨τ, Y⟩) : retestRc rc X Y A υ Z = rc υ Z := by
+  rw [retestRc, updT_of_ne _ _ _ _ hY, updT_of_ne _ _ _ _ hX]
+
+@[simp] theorem retestLv_fst {v : Val S α ι τ} (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) :
+    retestLv lv x y v τ x = v := by
+  rw [retestLv, updSubst_of_ne _ _ _ _ hxy, updSubst_self]
+
+@[simp] theorem retestLv_snd {v : Val S α ι τ} : retestLv lv x y v τ y = v := by
+  rw [retestLv, updSubst_self]
+
+theorem retestLv_of_ne {v : Val S α ι τ} {υ : S.Srt} {z : α υ}
+    (hx : (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩) (hy : (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩) :
+    retestLv lv x y v υ z = lv υ z := by
+  rw [retestLv, updSubst_of_ne _ _ _ _ hy, updSubst_of_ne _ _ _ _ hx]
+
+/-! ### What the move leaves alone -/
+
+section Untouched
+
+variable {v : Val S α ι τ}
+
+/-- **An item form (c) does not name reads the assignment where the move does not act.** -/
+theorem retest_agree_rc (hstd : XStdC X Y x y Γ) {it : XItem S α ι} (hit : it ∈ Γ)
+    (hnot : it ∉ [XItem.ded X (fun _ : ι => Term.var x),
+      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X)])
+    {p : Sigma α} (hp : p ∈ XItem.allVars it) :
+    retestRc rc X Y A p.1 p.2 = rc p.1 p.2 := by
+  refine retestRc_of_ne (fun hc => ?_) (fun hc => ?_)
+  · exact hstd.2.2.2 it hit hnot ⟨τ, X⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2 it hit hnot ⟨τ, Y⟩ (by simp [xTestVars]) (hc ▸ hp)
+
+/-- **And the values likewise.** -/
+theorem retest_agree_lv (hstd : XStdC X Y x y Γ) {it : XItem S α ι} (hit : it ∈ Γ)
+    (hnot : it ∉ [XItem.ded X (fun _ : ι => Term.var x),
+      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X)])
+    {p : Sigma α} (hp : p ∈ XItem.allVars it) :
+    retestLv lv x y v p.1 p.2 = lv p.1 p.2 := by
+  refine retestLv_of_ne (fun hc => ?_) (fun hc => ?_)
+  · exact hstd.2.2.2 it hit hnot ⟨τ, x⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2 it hit hnot ⟨τ, y⟩ (by simp [xTestVars]) (hc ▸ hp)
+
+/-- **The frame is unmoved**: form (c) names no rule of `Φ`. -/
+theorem xFrame_retest (hstd : XStdC X Y x y Γ) :
+    xFrame Γ (retestLv lv x y v) = xFrame Γ lv := by
+  refine xFrame_congr_lv fun υ w t hmem => isubst_congr_of_vars fun q hq => ?_
+  refine retest_agree_lv (lv := lv) (v := v) hstd hmem (by simp) ?_
+  exact Or.inl (Or.inl hq)
+
+/-- **And so are the facts.** -/
+theorem xFacts_retest (hstd : XStdC X Y x y Γ) :
+    xFacts (retestRc rc X Y A) (retestLv lv x y v) Γ = xFacts rc lv Γ := by
+  refine xFacts_congr_know fun υ M t hmem => ⟨?_, ?_⟩
+  · refine Term.subst_congr fun q hq => ?_
+    exact retest_agree_rc (rc := rc) (A := A) hstd hmem (by simp)
+      (Or.inl (Or.inr (Finset.mem_coe.mpr hq)))
+  · refine isubst_congr_of_vars fun q hq => ?_
+    exact retest_agree_lv (lv := lv) (v := v) hstd hmem (by simp) (Or.inl (Or.inl hq))
+
+end Untouched
+
+/-! ### And the move keeps the system satisfied -/
+
+/-- **And it leaves the parameters alone**, the test pair's two names being constraints and not
+parameters. -/
+theorem rcOk_retest (hX : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hY : (⟨τ, Y⟩ : Sigma α) ∉ xPars Γ)
+    (hrc : RcOk rc Γ) : RcOk (retestRc rc X Y A) Γ := by
+  intro p hp
+  rw [retestRc_of_ne (fun hc => hX (hc ▸ hp)) (fun hc => hY (hc ▸ hp))]
+  exact hrc p hp
+
+/-! ### Definition 4.3(vi), where the two names part company
+
+`λ` must send `X*` and `Y*` to the same recipe — form (c)'s record says so — while `θ` may send
+them to any two recipes the equations of `Ψ` relate. That is the whole point of condition (vi), and
+it is what `prop:syst_resolus`(2)'s witness turns on: `X*θ₁ = Mμθ₀` and `Y*θ₁ = Nμθ₀` for an
+equation `∀β. M ⋈ N` of `Ψ`. -/
+
+/-- The recipes `θ₁` the witness gives the test pair, which need not agree. -/
+noncomputable def retestTh (θ : Subst S α α) {τ : S.Srt} (X Y : α τ) (A B : Term S α τ) :
+    Subst S α α := updT (updT θ X A) Y B
+
+variable {θ : Subst S α α} {B : Term S α τ}
+
+@[simp] theorem retestTh_fst (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) :
+    retestTh θ X Y A B τ X = A := by
+  rw [retestTh, updT_of_ne _ _ _ _ hXY, updT_self]
+
+@[simp] theorem retestTh_snd : retestTh θ X Y A B τ Y = B := by
+  rw [retestTh, updT_self]
+
+theorem retestTh_of_ne {υ : S.Srt} {Z : α υ} (hX : (⟨υ, Z⟩ : Sigma α) ≠ ⟨τ, X⟩)
+    (hY : (⟨υ, Z⟩ : Sigma α) ≠ ⟨τ, Y⟩) : retestTh θ X Y A B υ Z = θ υ Z := by
+  rw [retestTh, updT_of_ne _ _ _ _ hY, updT_of_ne _ _ _ _ hX]
+
+/-- **The equations are unmoved**, form (c) naming none of them. -/
+theorem xSubstSo_retest_eqn (hstd : XStdC X Y x y Γ) :
+    ∀ it ∈ xSubstSo rc Γ, XItem.IsEqn it → it ∈ xSubstSo (retestRc rc X Y A) Γ := by
+  intro it hit hEqn
+  obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+  have hnot : jt ∉ [XItem.ded X (fun _ : ι => Term.var x),
+      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X)] := by
+    cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
+  have heq : XItem.substSo rc jt = XItem.substSo (retestRc rc X Y A) jt := by
+    cases jt with
+    | know M t =>
+      rw [XItem.substSo, XItem.substSo, Term.subst_congr (σ := rc)
+        (θ := retestRc rc X Y A) fun q hq =>
+          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot
+            (Or.inl (Or.inr (Finset.mem_coe.mpr hq)))).symm]
+    | eqn Zs M N =>
+      rw [XItem.substSo, XItem.substSo,
+        Term.subst_congr (σ := rc) (θ := retestRc rc X Y A) (t := M) fun q hq =>
+          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot
+            (Or.inl (Or.inr (Or.inl (Finset.mem_coe.mpr hq))))).symm,
+        Term.subst_congr (σ := rc) (θ := retestRc rc X Y A) (t := N) fun q hq =>
+          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot
+            (Or.inl (Or.inr (Or.inr (Finset.mem_coe.mpr hq))))).symm]
+    | solSo Z M =>
+      rw [XItem.substSo, XItem.substSo, Term.subst_congr (σ := rc)
+        (θ := retestRc rc X Y A) fun q hq =>
+          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot
+            (Or.inl (Or.inr (Finset.mem_coe.mpr hq)))).symm]
+    | _ => rfl
+  rw [heq]
+  exact List.mem_map_of_mem hjt
+
+/-- **Condition (vi) survives the move**: at the test pair it is the equation the witness is built
+from, and everywhere else it is the old link read through the unmoved equations. -/
+theorem xLinked_retest (hstd : XStdC X Y x y Γ) (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩)
+    {V : Set (Sigma α)} (hlink : XLinked V θ rc Γ)
+    (hB : XEqv (xSubstSo (retestRc rc X Y A) Γ) B A) :
+    XLinked V (retestTh θ X Y A B) (retestRc rc X Y A) Γ := by
+  intro p hp
+  by_cases hX : p = (⟨τ, X⟩ : Sigma α)
+  · subst hX
+    rw [retestTh_fst hXY, retestRc_fst hXY]
+    exact .refl _
+  by_cases hY : p = (⟨τ, Y⟩ : Sigma α)
+  · subst hY
+    rw [retestTh_snd, retestRc_snd]
+    exact hB
+  · rw [retestTh_of_ne hX hY, retestRc_of_ne hX hY]
+    exact (hlink p hp).mono_eqn (xSubstSo_retest_eqn hstd)
+
+section Keep
+
+variable [Kinds S]
+
+/-- **One item survives the move.** The three form (c) names are the only ones that need an
+argument: the constraint `X* ▷? x` because its recipe and its value both change — and they change
+together, the new value being the new recipe's evaluation, which is what `xDed_xEval` deduces and
+what finding 135 says the thesis' witness omits — and the two records because they tie the moved
+names to each other. -/
+theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    {pre : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
+    (hA : it = XItem.ded X (fun _ : ι => Term.var x) → XRecipe pre A)
+    (h : XItemOk E R false rc lv Γ pre it) :
+    XItemOk E R false (retestRc rc X Y A) (retestLv lv x y (xEval Γ lv A)) Γ pre it := by
+  classical
+  set v : Val S α ι τ := xEval Γ lv A with hv
+  by_cases hnot : it ∈ [XItem.ded X (fun _ : ι => Term.var x),
+      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X)]
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hnot
+    rcases hnot with rfl | rfl | rfl
+    · refine ⟨?_, ?_⟩
+      · rw [retestRc_fst hXY]
+        exact hA rfl
+      · rw [retestRc_fst hXY, xFacts_retest hstd, isubst_var, retestLv_fst hxy]
+        exact hAded
+    · change retestLv lv x y v τ y = Val.isubst (retestLv lv x y v) (fun _ : ι => Term.var x)
+      rw [isubst_var, retestLv_fst hxy, retestLv_snd]
+    · change retestRc rc X Y A τ Y = (Term.var X).subst (retestRc rc X Y A)
+      rw [retestRc_snd, Term.subst_var, retestRc_fst hXY]
+  · have hlv : ∀ q ∈ XItem.allVars it, retestLv lv x y v q.1 q.2 = lv q.1 q.2 :=
+      fun q hq => retest_agree_lv hstd hit hnot hq
+    have hrc : ∀ q ∈ XItem.allVars it, retestRc rc X Y A q.1 q.2 = rc q.1 q.2 :=
+      fun q hq => retest_agree_rc hstd hit hnot hq
+    have hval : ∀ {υ : S.Srt} (t : Val S α ι υ), Val.vars t ⊆ XItem.valVars it →
+        Val.isubst (retestLv lv x y v) t = Val.isubst lv t := fun t ht =>
+      isubst_congr_of_vars fun q hq => hlv q (Or.inl (Or.inl (ht hq)))
+    cases it with
+    | pub w => exact trivial
+    | know M t => exact trivial
+    | eqn Zs M N => exact trivial
+    | @ded υ Z t =>
+      obtain ⟨hrecipe, hded⟩ := h
+      refine ⟨?_, ?_⟩
+      · rw [hrc ⟨υ, Z⟩ (Or.inr (rfl : XItem.bound (XItem.ded Z t) = some ⟨υ, Z⟩))]
+        exact hrecipe
+      · rw [hrc ⟨υ, Z⟩ (Or.inr (rfl : XItem.bound (XItem.ded Z t) = some ⟨υ, Z⟩)),
+          xFacts_retest hstd, hval t (fun _ hq => hq)]
+        exact hded
+    | @eq υ u w =>
+      change Val.Eqv E (Val.isubst (retestLv lv x y v) u) (Val.isubst (retestLv lv x y v) w)
+      rw [hval u (fun _ hq => Or.inl hq), hval w (fun _ hq => Or.inr hq)]
+      exact h
+    | @neq υ u w =>
+      change Val.Neqv E (Val.isubst (retestLv lv x y v) u) (Val.isubst (retestLv lv x y v) w)
+      rw [hval u (fun _ hq => Or.inl hq), hval w (fun _ hq => Or.inr hq)]
+      exact h
+    | @norm υ t =>
+      change ∀ i, Normal R (Val.isubst (retestLv lv x y v) t i)
+      rw [hval t (fun _ hq => hq)]
+      exact h
+    | @solFo υ z t =>
+      change retestLv lv x y v υ z = Val.isubst (retestLv lv x y v) t
+      rw [hlv ⟨υ, z⟩ (Or.inr (rfl : XItem.bound (XItem.solFo z t) = some ⟨υ, z⟩)),
+        hval t (fun _ hq => hq)]
+      exact h
+    | @solSo υ Z M =>
+      change retestRc rc X Y A υ Z = M.subst (retestRc rc X Y A)
+      rw [hrc ⟨υ, Z⟩ (Or.inr (rfl : XItem.bound (XItem.solSo Z M) = some ⟨υ, Z⟩)),
+        Term.subst_congr (σ := retestRc rc X Y A) (θ := rc)
+          fun q hq => hrc q (Or.inl (Or.inr (Finset.mem_coe.mpr hq)))]
+      exact h
+
+/-- **And so does the whole system** (finding 135's repair, proved): at a system in form (c), an
+assignment may send the test pair's two recipes to any legal recipe `A` and the two variables they
+deduce to `A`'s own evaluation, and it still satisfies every condition of Definition 4.3(i)–(v).
+This is the half of `prop:syst_resolus`(2)'s witness that is about `Σ`; what makes it `θ₁`'s rather
+than `λ₁`'s is `XLinked`, Definition 4.3(vi), which may send `Y*` elsewhere. -/
+theorem xSatBy_retest (hstd : XStdC X Y x y Γ)
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    (hA : ∀ Γ₁ Γ₂ : XSystem S α ι,
+      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ → XRecipe Γ₁ A)
+    (hsat : XSatBy E R false rc lv Γ) :
+    XSatBy E R false (retestRc rc X Y A) (retestLv lv x y (xEval Γ lv A)) Γ := by
+  have key : ∀ Δ pre : XSystem S α ι, pre ++ Δ = Γ →
+      XRunsFrom E R false rc lv Γ pre Δ →
+      XRunsFrom E R false (retestRc rc X Y A) (retestLv lv x y (xEval Γ lv A)) Γ pre Δ := by
+    intro Δ
+    induction Δ with
+    | nil => intro _ _ _; exact trivial
+    | cons it rest ih =>
+      intro pre hpre hrun
+      have hit : it ∈ Γ := by
+        rw [← hpre]
+        exact List.mem_append_right _ (List.mem_cons_self ..)
+      refine ⟨xItemOk_retest hstd hXY hxy hAded hit (fun he => ?_) hrun.1,
+        ih (pre ++ [it]) (by rw [List.append_assoc]; exact hpre) hrun.2⟩
+      exact hA pre rest (by rw [← hpre, he])
+  exact key Γ [] (List.nil_append Γ) hsat
+
+/-- **`prop:syst_resolus`(2)'s witness, the half that concerns `Σ`** (finding 135's repair,
+proved). At a system in form (c) a solution may be re-pointed: its `λ` sends both names of the test
+pair to any legal recipe `A` and both variables they deduce to `A`'s own evaluation, and its `θ`
+sends `X*` to `A` and `Y*` to any recipe the equations of `Ψ` relate to `A`. The thesis' displayed
+witness moves the recipes and not the variables, which breaks Definition 4.3(i) at the one
+constraint form (c) keeps; this is the corrected statement, and nothing but the three items form (c)
+names has to be looked at to prove it. -/
+theorem xSol_retest (hstd : XStdC X Y x y Γ)
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hXp : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hYp : (⟨τ, Y⟩ : Sigma α) ∉ xPars Γ)
+    (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    (hA : ∀ Γ₁ Γ₂ : XSystem S α ι,
+      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ → XRecipe Γ₁ A)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    {V : Set (Sigma α)} (hlink : XLinked V θ rc Γ)
+    (hB : XEqv (xSubstSo (retestRc rc X Y A) Γ) B A) :
+    XSol E R false V (retestTh θ X Y A B) Γ :=
+  ⟨retestRc rc X Y A, retestLv lv x y (xEval Γ lv A), rcOk_retest hXp hYp hrc,
+    xSatBy_retest hstd hXY hxy hAded hA hsat, xLinked_retest hstd hXY hlink hB⟩
+
+end Keep
+
+end Retest
 
 end Standard
 
