@@ -49,6 +49,26 @@ theorem Term.subst_congr [DecidableEq (Sigma α)] {β : S.Srt → Type} {σ θ :
         rw [Term.varFinset_app]
         exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hp⟩))
 
+/-- **And it reads them faithfully**: two substitutions giving a term the same instance agree at
+every variable of it. This is the converse of `Term.subst_congr`, and what makes a *matcher* a most
+general unifier (`mgu_of_matcher`). -/
+theorem Term.eq_of_subst_eq [DecidableEq (Sigma α)] {β : S.Srt → Type} {σ θ : Subst S α β} :
+    ∀ {τ : S.Srt} {t : Term S α τ}, t.subst σ = t.subst θ →
+      ∀ p ∈ t.varFinset, σ p.1 p.2 = θ p.1 p.2
+  | _, .var x, h, p, hp => by
+    rw [Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact h
+  | _, .app f hf ts, h, p, hp => by
+    rw [Term.varFinset_app] at hp
+    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hp
+    have h' : (fun j => (ts j).subst σ) = fun j => (ts j).subst θ := by
+      have h'' : Term.app f hf (fun j => (ts j).subst σ)
+          = Term.app f hf fun j => (ts j).subst θ := h
+      simp only [Term.app.injEq, heq_eq_eq, true_and] at h''
+      exact h''
+    exact Term.eq_of_subst_eq (congrFun h' i) p hi
+
 /-- So a term without variables is unchanged by any substitution. -/
 theorem Term.subst_eq_self_of_eq_var_empty [DecidableEq (Sigma α)] {τ : S.Srt}
     {t : Term S α τ} (h : t.varFinset = ∅) (σ : Subst S α α) : t.subst σ = t := by
@@ -1568,12 +1588,12 @@ theorem exists_mgu_imgIn_mem {eqs : List (Rule S α)} {N : Set (Sigma α)}
     (hu : ∃ θ : Subst S α α, UnifiesAll θ eqs)
     (hinst : ∀ e ∈ eqs, ∃ θ : Subst S α α, e.rhs.subst θ = e.lhs)
     (hlhs : ∀ e ∈ eqs, ∀ p ∈ e.lhs.varFinset, p ∈ N) :
-    ∃ σ : Subst S α α, Mgu σ eqs ∧
+    ∃ σ : Subst S α α, Mgu σ eqs ∧ σ.SuppIn (eqnVars eqs) ∧
       ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
         ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ N := by
-  obtain ⟨σ, hm, -, himg⟩ := exists_mgu_imgIn (L := eqnLhsVars eqs) hu
+  obtain ⟨σ, hm, hsupp, himg⟩ := exists_mgu_imgIn (L := eqnLhsVars eqs) hu
     (fun e he => lhs_varFinset_subset_eqnLhsVars he) hinst
-  refine ⟨σ, hm, fun p hp q hq => ?_⟩
+  refine ⟨σ, hm, hsupp, fun p hp q hq => ?_⟩
   rcases himg p q hq with rfl | hqL
   · exact absurd hq (hm.notMem_varFinset_self hp)
   · obtain ⟨e, he, hqe⟩ := mem_eqnLhsVars_iff.mp hqL
@@ -1644,6 +1664,50 @@ theorem ncard_varImg_lt_of_mgu_oriented {N A : Set (Sigma α)} (hμ : Mgu μ eqs
     (⋃ p ∈ A, ((μ p.1 p.2).varFinset : Set (Sigma α))).ncard < N.ncard :=
   lt_of_le_of_lt (ncard_varImg_le_fix_of_mgu_oriented hμ hσ himg hA hN)
     (Set.ncard_lt_ncard ⟨Set.inter_subset_left, fun hc => hmv (hc hp₀).2⟩ hN)
+
+/-- **A matcher is a most general unifier.** Let every equation's right side carry the left one as
+an instance, by **one** substitution `ν` — a *common* matcher — whose support lies in the right
+sides' variables and which fixes the left sides' (that is, the two sides' variables are disjoint,
+which §4.1's "quitte à renommer" makes them). Then `ν` unifies, and it is most general: any unifier
+`θ` satisfies `lᵢντ = lᵢτ`, so `ν` followed by `θ` is `θ` at every variable the right sides have,
+and elsewhere `ν` is the identity. This is the branch where §4.5's convention on the support is
+really true (finding 130). -/
+theorem mgu_of_matcher {eqs : List (Rule S α)} {ν : Subst S α α}
+    (hmatch : ∀ e ∈ eqs, e.rhs.subst ν = e.lhs)
+    (hsupp : ∀ p : Sigma α, (∀ e ∈ eqs, p ∉ e.rhs.varFinset) → ν p.1 p.2 = Term.var p.2)
+    (hfix : ∀ e ∈ eqs, ∀ p ∈ e.lhs.varFinset, ν p.1 p.2 = Term.var p.2) : Mgu ν eqs := by
+  refine ⟨fun e he => ?_, fun θ hθ τ x => ?_⟩
+  · rw [Unifies, hmatch e he, Term.subst_eq_self_of_eq_var (hfix e he)]
+  · by_cases hp : ∀ e ∈ eqs, (⟨τ, x⟩ : Sigma α) ∉ e.rhs.varFinset
+    · rw [hsupp ⟨τ, x⟩ hp, Term.subst_var]
+    · push Not at hp
+      obtain ⟨e, he, hx⟩ := hp
+      have h1 : e.rhs.subst (fun υ y => (ν υ y).subst θ) = e.rhs.subst θ := by
+        rw [← Term.subst_subst, hmatch e he]
+        exact hθ e he
+      exact (Term.eq_of_subst_eq h1 ⟨τ, x⟩ hx).symm
+
+/-- **An mgu whose images stay inside a set another mgu fixes fixes it too.** Read at a `Context`
+step: the oriented unifier's images are the system's own variables, a common matcher fixes them, so
+the oriented unifier fixes them as well. Were it to move one, `Mgu.renaming_of_fixed` would send
+that variable to another *variable*, which the images' condition puts in the set and the matcher
+therefore fixes — and the matcher sends it back, so the two are equal after all. -/
+theorem Mgu.fix_of_imgIn_of_fix {eqs : List (Rule S α)} {V : Set (Sigma α)} (hσ : Mgu σ eqs)
+    (hν : Mgu μ eqs)
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ V)
+    (hfix : ∀ p ∈ V, μ p.1 p.2 = Term.var p.2) {p : Sigma α} (hp : p ∈ V) :
+    σ p.1 p.2 = Term.var p.2 := by
+  by_contra hc
+  obtain ⟨y, hy, -, hinv⟩ := hσ.renaming_of_fixed hν p (hfix p hp)
+  have hyV : (⟨p.1, y⟩ : Sigma α) ∈ V := by
+    refine himg p hc ⟨p.1, y⟩ ?_
+    rw [hy, Term.varFinset_var, Finset.mem_singleton]
+  have h1 : (Term.var y : Term S α p.1) = Term.var p.2 := by
+    rw [← hfix ⟨p.1, y⟩ hyV]
+    exact hinv
+  rw [hy, h1] at hc
+  exact hc rfl
 
 end Count
 

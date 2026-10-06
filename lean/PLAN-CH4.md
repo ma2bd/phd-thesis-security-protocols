@@ -6592,17 +6592,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    gives the support claim (`suppl_of_fix_xVars`), and without one the oriented unifier cannot fix
    the system — it would be a common matcher (`subst_eq_of_mgu_fix`) — so the count drops.
 
-   The construction can meet it, and the argument is worth recording because it is not the obvious
-   one. Take the **oriented** unifier for the step (`exists_mgu_imgIn`, whose instance hypothesis a
-   common matcher supplies per equation). Suppose it moved a variable `X` the system has. Its
-   support lies in the problem's variables and the rule's are fresh, so `X ∈ var(t₁,…,tₙ)`. The
-   common matcher restricted to `var(l₁,…,lₙ)` is **itself** a most general unifier — it unifies
-   because the rule's variables are fresh for the `tᵢ`, and it is most general because any unifier
-   `τ` satisfies `lᵢντ = lᵢτ`, hence `ντ = τ` on `var(lᵢ)` — and it fixes `X`. So
-   `Mgu.renaming_of_fixed` applies: the oriented unifier sends `X` to a *variable* `y` that the
-   matcher sends back to `X`, which forces `y ∈ var(l₁,…,lₙ)` — and the oriented unifier's images
-   avoid those. Contradiction. What this needs beyond the above is the converse of
-   `Term.subst_eq_self_of_eq_var`: two substitutions agreeing on a term agree on its variables.
+   The construction can meet it, and **that is now proved**
+   (`fix_xVars_of_oriented_of_matcher`), by an argument that is not the obvious one. Take the
+   **oriented** unifier for the step (`exists_mgu_imgIn`, whose instance hypothesis a common matcher
+   supplies per equation). Suppose it moved a variable `X` the system has. Its support lies in the
+   problem's variables and the rule's are fresh, so `X ∈ var(t₁,…,tₙ)`. The common matcher restricted
+   to `var(l₁,…,lₙ)` is **itself** a most general unifier (`mgu_of_matcher`) — it unifies because the
+   rule's variables are fresh for the `tᵢ`, and it is most general because any unifier `τ` satisfies
+   `lᵢντ = lᵢτ`, hence `ντ = τ` on `var(lᵢ)`, which is `Term.eq_of_subst_eq`, the converse of
+   `Term.subst_congr` — and it fixes `X`. So `Mgu.fix_of_imgIn_of_fix` applies, which is
+   `Mgu.renaming_of_fixed` read in this situation: the oriented unifier sends `X` to a *variable*
+   `y` that the matcher sends back to `X`, which forces `y` into the set the images stay inside and
+   the matcher fixes — so `y = X` after all.
+
+   So what remains is the plumbing, in two pieces. First the premise itself, on
+   `XMainStep.context₁`/`₂` and the two bundled relations, with the renaming and replay lemmas that
+   carry it. Then the construction: `exists_unifier_context` has to produce the *oriented* unifier
+   in the common-matcher case, which means splitting it — and `exists_unifier_of_isubst_eqs` with
+   it — into "given a most general unifier with its support and images in the problem's variables,
+   here are the premises a step needs" and the two ways of getting one (`exists_mgu`, and
+   `exists_mgu_imgIn` when the matcher is there). Every conclusion of both already comes from
+   exactly those three facts about the unifier, so the split is a reshuffle rather than a proof.
 
 ## Plan for the rest, and what the encoding should let us cut
 

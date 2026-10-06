@@ -2982,6 +2982,7 @@ theorem exists_mgu_oriented_context (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSyst
       = Val.isubst (diag μ) (fun _ => q.2))
     (hinst : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) :
     ∃ σ : Subst S α α, Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)) ∧
+      σ.SuppIn (eqnVars (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) ∧
       ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
         ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂) := by
   classical
@@ -3101,6 +3102,86 @@ theorem suppl_of_fix_xVars (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     · exact Set.mem_iUnion₂.mpr ⟨q, hq, h⟩
   · exact absurd (hsupp p hpxs) hp
 
+/-- **The oriented unifier of a `Context` step's problem fixes the system, as soon as the problem
+has a *common* matcher.** This is what makes the premise the two rules record — *if the problem has
+a common matcher, the unifier applied fixes every variable the system has* — one the construction
+can meet: it takes the oriented unifier.
+
+The argument is not the obvious one. The common matcher, restricted to the rule's own variables, is
+**itself** a most general unifier (`mgu_of_matcher`): it unifies because the rule's variables are
+fresh for the `tᵢ`, and it is most general because any unifier `τ` has `lᵢντ = lᵢτ`, so `ντ` and `τ`
+agree wherever `lᵢ` can see. And it fixes the system. So `Mgu.fix_of_imgIn_of_fix` applies — an mgu
+whose images stay inside a set another mgu fixes fixes it too — which gives the first-order
+variables; the rest are outside the problem altogether, the support lying in its variables and the
+rule's being fresh. -/
+theorem fix_xVars_of_oriented_of_matcher (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (hσ : Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (hsuppσ : σ.SuppIn (eqnVars (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))))
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hcm : ∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i)
+    {p : Sigma α} (hp : p ∈ xVars (Γ₁ ++ Γ₂)) : σ p.1 p.2 = Term.var p.2 := by
+  classical
+  obtain ⟨ν, hν⟩ := hcm
+  have hmem : ∀ e ∈ d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α),
+      ∃ q ∈ d.ls, (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α) = e :=
+    fun e he => List.mem_map.mp he
+  -- a variable of one of the `tᵢ` is the system's own, and the rule's own are not
+  have hvals : ∀ q ∈ d.ls, ∀ z ∈ (tv q.1 q.2 i).varFinset, z ∈ xNresSet (Γ₁ ++ Γ₂) :=
+    fun q hq z hz =>
+      vals_subset_xNresSet d hrules hq (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hz⟩)
+  have hout : ∀ z ∈ xVars (Γ₁ ++ Γ₂), z ∉ d.lsVars := by
+    intro z hz hc
+    obtain ⟨q, hq, hzq⟩ := Set.mem_iUnion₂.mp hc
+    exact hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) z
+      (Finset.mem_coe.mp hzq) hz
+  have houtN : ∀ z ∈ xNresSet (Γ₁ ++ Γ₂), z ∉ d.lsVars := fun z hz =>
+    hout z (mem_xVars_of_mem_xValVars (xNresSet_subset_xValVars _ hz))
+  -- the matcher, restricted to the rule's own variables
+  obtain ⟨ν', hν'pos, hν'fix⟩ : ∃ ν' : Subst S α α,
+      (∀ z : Sigma α, z ∈ d.lsVars → ν' z.1 z.2 = ν z.1 z.2) ∧
+      ∀ z : Sigma α, z ∉ d.lsVars → ν' z.1 z.2 = Term.var z.2 := by
+    refine ⟨fun υ y => if (⟨υ, y⟩ : Sigma α) ∈ d.lsVars then ν υ y else Term.var y,
+      fun z hz => ?_, fun z hz => ?_⟩
+    · dsimp only
+      split_ifs with h
+      · rfl
+      · exact absurd hz h
+    · dsimp only
+      split_ifs with h
+      · exact absurd h hz
+      · rfl
+  have hν'ls : ∀ q ∈ d.ls, (q.2).subst ν' = tv q.1 q.2 i := by
+    intro q hq
+    rw [show (q.2).subst ν' = (q.2).subst ν from Term.subst_congr fun z hz =>
+      hν'pos z (Set.mem_iUnion₂.mpr ⟨q, hq, Finset.mem_coe.mpr hz⟩)]
+    exact hν q hq
+  -- and it is a most general unifier of the step's problem
+  have hν'mgu : Mgu ν' (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)) := by
+    refine mgu_of_matcher (fun e he => ?_) (fun z hz => hν'fix z fun hc => ?_)
+      (fun e he z hz => ?_)
+    · obtain ⟨q, hq, rfl⟩ := hmem e he
+      exact hν'ls q hq
+    · obtain ⟨q, hq, hzq⟩ := Set.mem_iUnion₂.mp hc
+      exact hz _ (List.mem_map.mpr ⟨q, hq, rfl⟩) (Finset.mem_coe.mp hzq)
+    · obtain ⟨q, hq, rfl⟩ := hmem e he
+      exact hν'fix z (houtN z (hvals q hq z hz))
+  -- so the oriented unifier fixes the system's first-order variables
+  have hfixσ : ∀ z ∈ xNresSet (Γ₁ ++ Γ₂), σ z.1 z.2 = Term.var z.2 := fun z hz =>
+    hσ.fix_of_imgIn_of_fix hν'mgu himg (fun w hw => hν'fix w (houtN w hw)) hz
+  -- and the rest of the problem's variables are the rule's, which the system does not have
+  by_contra hc
+  obtain ⟨e, he, hpe⟩ := mem_eqnVars_iff.mp (by
+    by_contra hnm
+    exact hc (hsuppσ p hnm))
+  obtain ⟨q, hq, rfl⟩ := hmem e he
+  rcases Finset.mem_union.mp hpe with h | h
+  · exact hc (hfixσ p (hvals q hq p h))
+  · exact hout p hp (Set.mem_iUnion₂.mpr ⟨q, hq, Finset.mem_coe.mpr h⟩)
+
 /-- **The dichotomy, at `Context-2`**: in the branch where each `tᵢ` is an instance of `lᵢ`, either
 the step's unifier has its support inside the `lᵢ` — the thesis' convention, which the rule records
 in the form it can, *if the problem has a common matcher then the unifier applied fixes the system*
@@ -3129,7 +3210,7 @@ theorem suppl_or_xNres_lt_context₂ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ 
         < xNres (Γ₁ ++ Γ₂) := by
   by_cases hcm : ∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i
   · exact Or.inl fun p hp => suppl_of_fix_xVars d (hμfix hcm) hsupp hxs hrules hp
-  obtain ⟨σ, hσ, himgσ⟩ := exists_mgu_oriented_context (μ := μ) i d hrules hunif hinst
+  obtain ⟨σ, hσ, -, himgσ⟩ := exists_mgu_oriented_context (μ := μ) i d hrules hunif hinst
   have hmv : ∃ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 ≠ Term.var p.2 := by
     by_contra hc
     push Not at hc
@@ -3162,7 +3243,7 @@ theorem suppl_or_xNres_lt_context₁ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ 
         < xNres (Γ₁ ++ Γ₂) := by
   by_cases hcm : ∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i
   · exact Or.inl fun p hp => suppl_of_fix_xVars d (hμfix hcm) hsupp hxs hrules hp
-  obtain ⟨σ, hσ, himgσ⟩ := exists_mgu_oriented_context (μ := μ) i d hrules hunif hinst
+  obtain ⟨σ, hσ, -, himgσ⟩ := exists_mgu_oriented_context (μ := μ) i d hrules hunif hinst
   have hmv : ∃ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 ≠ Term.var p.2 := by
     by_contra hc
     push Not at hc
