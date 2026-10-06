@@ -6505,6 +6505,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    * **`XMainStep.discard`**, which finding 129 resolves: the plank's conclusion is a disjunction,
      and `xPrioStar_of_discardPhase` is its second half.
 
+   **And the relation the chapter's termination is about is now stated.** `XStdTermPhase` is a phase
+   of a standard derivation — an `XMainStep`, so soundness and completeness speak of it
+   (`XStdTermPhase.toStdStar`) — together with what `lem:term_princ` reads of the step and the two
+   conventions §4.5 assumes of the derivation. It is well founded
+   (`wellFounded_xStdTermPhase`, through `xTermPhase_of_stdTermPhase` and
+   `wellFounded_xTermPhase`), its invariants are preserved (`XSysOk.stdTermPhase`), `XRenEq V` is a
+   **bisimulation** for it (`xStdTermPhase_bisim`) — which needed `xMainStep_ren_resvd`, the replay
+   of a main step under a renaming that *fixes the rewrite rules' variables*, since a finite `R`
+   cannot be `RulesRenClosed` — and `prop:terminaison`'s first clause reads at it exactly as at the
+   premise bundle (`exists_finite_cover_of_stdTermPhase`), with finite branching up to renaming as
+   the one hypothesis left.
+
 128. **One of the two conventions a phase carried was redundant, and read at the wrong thing.**
    `XPhaseConv` had a clause `cl` beside the reservations: that every unifier the phase applies is
    closed in the sense of finding 89. It is **gone**, and with it some twenty hypotheses threaded

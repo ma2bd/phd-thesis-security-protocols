@@ -2071,6 +2071,21 @@ def RulesRenClosed (R : Rules S α) : Prop :=
 theorem rulesRenClosed_renClosure (R : Rules S α) : RulesRenClosed (renClosure R) :=
   fun _ _ _ hq _ hθ => mem_renClosure_subst hq hθ
 
+/-- **A rule the renaming fixes is the same rule.** This is what §4.5 has in place of
+`RulesRenClosed`, which a **finite** `R` cannot satisfy: §4.1's convention reserves the rewrite
+rules' own variables, so a renaming that respects the reservations leaves every rule where it is,
+and the replayed step fires at the very rule the old one did (findings 103 and 125). -/
+theorem mem_of_rule_fix [DecidableEq (Sigma α)] {R : Rules S α} {υ : S.Srt} {a b : Term S α υ}
+    (hfix : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    (hR : (⟨υ, a, b⟩ : Rule S α) ∈ R) :
+    (⟨υ, a.subst ρ.toSubst, b.subst ρ.toSubst⟩ : Rule S α) ∈ R := by
+  have ha : a.subst ρ.toSubst = a := Term.subst_eq_self_of_eq_var fun p hp => by
+    rw [Ren.toSubst_apply, hfix _ hR p (Finset.mem_union_left _ hp)]
+  have hb : b.subst ρ.toSubst = b := Term.subst_eq_self_of_eq_var fun p hp => by
+    rw [Ren.toSubst_apply, hfix _ hR p (Finset.mem_union_right _ hp)]
+  rw [ha, hb]
+  exact hR
+
 /-- **A renamed non-variable subterm of a renamed term is a subterm of the term.** The dag of a
 renamed term is the renamed dag: the only nodes a substitution adds are the values it puts at the
 variables, and a renaming puts variables there. This is what `Narrowing`'s side condition on `𝒩`
@@ -3095,10 +3110,10 @@ readings, as on `Project`.
 Every premise below is stated at the *renamed* replaced term `t₀ρ = f(t₁ρ,…,tₙρ)` written as
 `(f(t₁,…,tₙ))ρ`, which is the same term as `(ρ⬝e)`'s own — the equality is `rfl`, and leaving the
 substitution on the outside is what lets the commutation lemmas fire. -/
-theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α}
     {Γ Γ' : XSystem S α ι} {e : ElemRepl S α} {l : Term S α (S.resSort e.head)}
     {μ : Subst S α α} {xs : List (Sigma α)}
-    (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R)
+    (hR' : (⟨S.resSort e.head, l.subst ρ.toSubst, e.target.subst ρ.toSubst⟩ : Rule S α) ∈ R)
     (hl : ∀ y : α (S.resSort e.head), l ≠ .var y)
     (hrvars : e.target.varFinset ⊆ l.varFinset)
     (hunif : (Term.app e.head rfl e.args).subst μ = l.subst μ)
@@ -3132,8 +3147,6 @@ theorem xMainStep_narrowing_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : 
       = ((Term.app e.head rfl e.args).varFinset ∪ l.varFinset).image
           (fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) := by
     rw [Finset.image_union, Term.varFinset_ren', Term.varFinset_ren']
-  have hR' : (⟨S.resSort e.head, l.subst ρ.toSubst, e.target.subst ρ.toSubst⟩ : Rule S α) ∈ R :=
-    hRren _ l e.target hR ρ.toSubst (Ren.isRen_toSubst ρ)
   have hrvars' : (e.target.subst ρ.toSubst).varFinset ⊆ (l.subst ρ.toSubst).varFinset := by
     rw [Term.varFinset_ren', Term.varFinset_ren']
     exact Finset.image_subset_image hrvars
@@ -3229,9 +3242,10 @@ unifier's, and the four remaining are about the second recipe `M'` — that it a
 from the `z_j`, that it puts public closed terms at those, and that `zc` is the substitution
 realising it. The block it inserts renames by `Decomp.block₁_ren`, and the rule it uses comes from
 `R`, so, as on `Narrowing`, `R` must be closed under renaming (finding 87). -/
-theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
     {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
-    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+    (hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
+    (d : Decomp l) (hproper : d.Proper)
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
         (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
       (r.varFinset = ∅ ∧ Normal R r))
@@ -3267,8 +3281,6 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren :
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
     XMainStep R (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)) := by
-  have hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R :=
-    hRren _ l r hR ρ.toSubst (Ren.isRen_toSubst ρ)
   have hr' : (∃ q ∈ (d.ren hinv).ls,
         (⟨τ₀, r.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
         (⟨τ₀, r.subst ρ.toSubst⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
@@ -3337,9 +3349,10 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren :
 recipe the second context `D'`: public, instantiating to `r`, and over holes the first
 decomposition already has. All three rename — the last by `Decomp.ren_pars`, since a hole of `D'ρ`
 is a renamed hole of `D'`. -/
-theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α}
     {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀}
-    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (d : Decomp l) (hproper : d.Proper)
+    (hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R)
+    (d : Decomp l) (hproper : d.Proper)
     (ctx' : Term S (Hole S α) τ₀) (hpub' : PubTerm ctx')
     (hinst' : ctx'.subst (fun _ m => m) = r)
     (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
@@ -3370,8 +3383,6 @@ theorem xMainStep_context₂_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren :
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
     XMainStep R (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)) := by
-  have hR' : (⟨τ₀, l.subst ρ.toSubst, r.subst ρ.toSubst⟩ : Rule S α) ∈ R :=
-    hRren _ l r hR ρ.toSubst (Ren.isRen_toSubst ρ)
   have hinst'' : (ctx'.subst (holeRen ρ).toSubst).subst (fun _ m => m)
       = r.subst ρ.toSubst := by
     rw [subst_holes_ren, hinst']
@@ -3519,18 +3530,51 @@ theorem xMainStep_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenCl
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
       ht₀vars hμvars hmgu ht₀st =>
-    exact xMainStep_narrowing_ren hinv hRren hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd
+    exact xMainStep_narrowing_ren hinv (hRren _ _ _ hR ρ.toSubst (Ren.isRen_toSubst ρ))
+      hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd
       hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu ht₀st
   | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
     exact xMainStep_constrain_ren hinv hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu
   | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
       hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
-    exact xMainStep_context₁_ren hinv hRren hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame
+    exact xMainStep_context₁_ren hinv (hRren _ _ _ hR ρ.toSubst (Ren.isRen_toSubst ρ))
+      d hproper hr rcp rcp' zc Ys hrules hfresh hsame
       hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
       hqfresh hμvars hmgu hμfix
   | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
       hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
-    exact xMainStep_context₂_ren hinv hRren hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
+    exact xMainStep_context₂_ren hinv (hRren _ _ _ hR ρ.toSubst (Ren.isRen_toSubst ρ))
+      d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
+      hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
+      hμvars hmgu hμfix
+  | relate X₀ hrule hX₀ => exact xMainStep_relate_ren hinv X₀ hrule hX₀
+  | discard hded hN hprec => exact xMainStep_discard_ren hinv hded hN hprec
+
+/-- **So the six rules replay under a renaming that fixes the rewrite rules' variables**, which is
+the form `prop:terminaison`'s first clause needs: there `R` is finite and the renaming respects
+§4.1's reservations. -/
+theorem xMainStep_ren_resvd (hinv : RenInv ρ σ) {R : Rules S α}
+    (hfix : ∀ rule ∈ R, ∀ p ∈ rule.lhs.varFinset ∪ rule.rhs.varFinset, ρ p.1 p.2 = p.2)
+    {Γ Δ : XSystem S α ι} (hstep : XMainStep R Γ Δ) :
+    XMainStep R (xRen ρ Γ) (xRen ρ Δ) := by
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars hmgu ht₀st =>
+    exact xMainStep_narrowing_ren hinv (mem_of_rule_fix hfix hR)
+      hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd
+      hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu ht₀st
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact xMainStep_constrain_ren hinv hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu
+  | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    exact xMainStep_context₁_ren hinv (mem_of_rule_fix hfix hR)
+      d hproper hr rcp rcp' zc Ys hrules hfresh hsame
+      hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
+      hqfresh hμvars hmgu hμfix
+  | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
+      hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    exact xMainStep_context₂_ren hinv (mem_of_rule_fix hfix hR)
+      d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
       hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
       hμvars hmgu hμfix
   | relate X₀ hrule hX₀ => exact xMainStep_relate_ren hinv X₀ hrule hX₀
