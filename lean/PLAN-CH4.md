@@ -6742,7 +6742,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    * and the list `xs`, with the unifier then determined by `Mgu.eq_of_suppIn`.
 
    The target reads only those and `Ys` — `tv` enters the premises, not the block — so the class
-   argument is `Imitate`'s with a longer datum. Then the phase's own cover is the composition of
+   argument is `Imitate`'s with a longer datum. The one thing that is harder than at `Imitate` is
+   not mathematical: a decomposition's *type* depends on the rule's left-hand side, so the datum has
+   to carry `Σ τ₀, Σ l : Term S α τ₀, Decomp l` and its finiteness has to be assembled from
+   `decomp_univ_finite` over the finitely many rules — a dependent-sigma bookkeeping step with no
+   content, which is where this piece should start. Then the phase's own cover is the composition of
    the three (`exists_finite_cover_comp`, with `exists_finite_cover_xPreStar` and
    `exists_finite_cover_xDiscardStar` for the runs).
 
