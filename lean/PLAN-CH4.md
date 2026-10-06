@@ -6568,12 +6568,41 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      most general unifier of the step's problem either fixes every first-order variable of `Φ;𝒞`, or
      the step it makes drops the fifth component and the case of `lem:term_princ` closes there.
 
-   **What is left**, and it is the threading: the two `Context` rules should carry, in place of
-   nothing, the premise that *in the branch where each `tᵢ` is an instance of `lᵢ`, either the
-   unifier fixes `Nres(Σ)` or the step drops `nres`* — which `fix_or_xNres_lt_context₂`/`₁` supply
-   at the construction, the construction being free to take the oriented unifier. Then §4.5 reads
-   `hμnres` off the left branch and closes the case outright on the right, `hsuppl` leaves
-   `XTermSide`, and the two `Context` planks of the bridge lose their impossible clause.
+   **The consumer side is now built around the dichotomy.** `XTermSide.context₂`/`.context₁` no
+   longer carry the thesis' convention but its satisfiable form
+
+   > *if each `tᵢ` is an instance of `lᵢ`, then either `supp(μ) ⊆ var(l₁,…,lₙ)` or the step drops
+   > the fifth component*,
+
+   and §4.5 reads the left branch exactly as before (`himg_of_supp_lsVars`, `hμnres`, the endgame)
+   while the right branch closes the case — in `measT_lt_or_subsumes_context₂`/`₁` it is even
+   *empty*, because those readings are only ever asked for in the branch where the fifth component
+   has **not** moved. The same disjunction replaces the premise in `xTermMain_context₂`/`₁`,
+   `measT_lt_context₂`/`₁`, `ncard_xSt_le_of_phase_of_eq` and the two renaming replays, where it
+   travels by `xNres_ren`.
+
+   **What is left** is the rule side, and it is now a small premise and one construction. The two
+   `Context` rules should record
+
+   > *if the step's problem has a **common** matcher, the unifier it applies fixes every variable
+   > the system has*
+
+   — no measure notion, so it can sit in `Procedure/Main.lean` beside `hqfresh`. The bridge then
+   produces the disjunction (`suppl_or_xNres_lt_context₂`/`₁`): with a common matcher the premise
+   gives the support claim (`suppl_of_fix_xVars`), and without one the oriented unifier cannot fix
+   the system — it would be a common matcher (`subst_eq_of_mgu_fix`) — so the count drops.
+
+   The construction can meet it, and the argument is worth recording because it is not the obvious
+   one. Take the **oriented** unifier for the step (`exists_mgu_imgIn`, whose instance hypothesis a
+   common matcher supplies per equation). Suppose it moved a variable `X` the system has. Its
+   support lies in the problem's variables and the rule's are fresh, so `X ∈ var(t₁,…,tₙ)`. The
+   common matcher restricted to `var(l₁,…,lₙ)` is **itself** a most general unifier — it unifies
+   because the rule's variables are fresh for the `tᵢ`, and it is most general because any unifier
+   `τ` satisfies `lᵢντ = lᵢτ`, hence `ντ = τ` on `var(lᵢ)` — and it fixes `X`. So
+   `Mgu.renaming_of_fixed` applies: the oriented unifier sends `X` to a *variable* `y` that the
+   matcher sends back to `X`, which forces `y ∈ var(l₁,…,lₙ)` — and the oriented unifier's images
+   avoid those. Contradiction. What this needs beyond the above is the converse of
+   `Term.subst_eq_self_of_eq_var`: two substitutions agreeing on a term agree on its variables.
 
 ## Plan for the rest, and what the encoding should let us cut
 

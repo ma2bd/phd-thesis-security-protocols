@@ -4610,7 +4610,9 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
       (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈ xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
       ++ xRecordsFo xs μ) i)
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
     measT R Z Cst Δ' i < measT R Z Cst (Γ₁ ++ Γ₂) i ∨ XSubsumes (Γ₁ ++ Γ₂) Δ := by
   have hpreΓ : ∀ (υ : S.Srt) (Y : α υ) (t : Val S α ι υ), XItem.ded Y t ∈ Γ₁ ++ Γ₂ →
@@ -4630,18 +4632,25 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
   have htailb := (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁
     (hphase.toPrioStar.trans hdis.toPrioStar)).toMain
   have himg : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → xNmatch R Δ' i = xNmatch R (Γ₁ ++ Γ₂) i →
+      xNres Δ' = xNres (Γ₁ ++ Γ₂) →
       ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
         q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2 := by
-    intro hn hm
+    intro hn hm hr
     have h1 := hstepb.narr
     have h2 := htailb.narr
     have h3 := hstepb.nmatch (by omega)
     have h4 := htailb.nmatch (by omega)
     have hnarrstep : xNarr R (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i
         = xNarr R (Γ₁ ++ Γ₂) i := by omega
-    exact himg_of_supp_lsVars d i
-      (hsuppl (exists_matcher_context₂ i hR d hproper hRmem hnorm hrules hunif hnarrstep
-        (by omega))) hqfresh hrules hunif
+    rcases hsuppl (exists_matcher_context₂ i hR d hproper hRmem hnorm hrules hunif hnarrstep
+        (by omega)) with hs | hlt
+    · exact himg_of_supp_lsVars d i hs hqfresh hrules hunif
+    · -- the step dropping the fifth component is the other branch of finding 130's dichotomy, and
+      -- the phase cannot raise it back: so this branch is empty here
+      exfalso
+      have h5 := xNres_le_of_preStar i hphase
+      have h6 := (xTermPre_of_discardStar (R := R) (i := i) hdis).nres
+      omega
   -- in the branch where the fifth component has not moved, the step's unifier fixes every variable
   -- the system's own values mention: this is where finding 116's `hμnres` comes from, and it is
   -- what the step's five readings take as their input
@@ -4650,10 +4659,10 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
       ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 := by
     intro hn hm hr p hp
     have h1 := xNres_le_context₂ (Ys := Ys) (rcp := rcp) (ctx' := ctx') (xs := xs)
-      d (himg hn hm) hrules hunif
+      d (himg hn hm hr) hrules hunif
     have h2 := xNres_le_of_preStar i hphase
     have h3 := (xTermPre_of_discardStar (R := R) (i := i) hdis).nres
-    exact fix_of_xNres_le_context₂ (Ys := Ys) (ctx' := ctx') (xs := xs) d (himg hn hm) hrules
+    exact fix_of_xNres_le_context₂ (Ys := Ys) (ctx' := ctx') (xs := xs) d (himg hn hm hr) hrules
       hunif (by omega) hp
   -- the branch's data, got once from the fifth component's equality
   have hdata : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i →
@@ -4670,7 +4679,7 @@ theorem measT_lt_or_subsumes_context₂ [Nonempty ι] [Subsingleton ι] [Fintype
         ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2) := by
     intro hn hm hr
     have h1 := xNres_le_context₂ (Ys := Ys) (rcp := rcp) (ctx' := ctx') (xs := xs)
-      d (himg hn hm) hrules hunif
+      d (himg hn hm hr) hrules hunif
     have h2 := xNres_le_of_preStar i hphase
     have h3 := (xTermPre_of_discardStar (R := R) (i := i) hdis).nres
     obtain ⟨-, -, -, -, hded0, -⟩ :=
@@ -5011,7 +5020,9 @@ theorem xTermMain_context₁ [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Fini
     (hproper : d.Proper)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
     (hwf : XSysWF (Γ₁ ++ Γ₂)) (hstrat : XStrat (Γ₁ ++ Γ₂))
     (hYnewDed : ∀ q ∈ d.ys, (⟨q.1, Ys q⟩ : Sigma α) ∉ xDed (Γ₁ ++ Γ₂))
     (hnorm : ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
@@ -5068,11 +5079,11 @@ theorem xTermMain_context₁ [Subsingleton ι] [Finite ι] (i : ι) (hR : R.Fini
         hnorm₀ (heq₀ (hmid heq).1)),
     fun heq => xNmatch_le_context₁ i hR hsub (hmid heq).1 hknow hwfΓ₁ hstratΓ₁ hokΓ₁
       hprio (hmid heq).2, fun heq hnm => ?_⟩
-  exact htailpre.nres.trans (xNres_le_context₁ d
-    (himg_of_supp_lsVars d i
-      (hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif hsub (hmid heq).1 hknow
-        hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (hmid heq).2 hnm))
-      hqfresh hrules hunif) hrules hunif hr)
+  rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif hsub (hmid heq).1 hknow
+      hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (hmid heq).2 hnm) with hs | hlt
+  · exact htailpre.nres.trans (xNres_le_context₁ d
+      (himg_of_supp_lsVars d i hs hqfresh hrules hunif) hrules hunif hr)
+  · exact le_of_lt (lt_of_le_of_lt htailpre.nres hlt)
 
 /-- **`Context-1`'s subsumption**, in the branch where every arity is kept: the target of the
 `Discard` that removes the rule the step added is subsumed by the system the step started from. -/
@@ -5238,7 +5249,9 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
     (hμfix : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
       μ q.1 q.2 = Term.var q.2)
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
     (hadded : ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
@@ -5308,25 +5321,31 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
   -- the convention the fifth component rests on, in the branch the thesis takes it: once the
   -- fourth has not moved either, the unifier's support is inside the `lᵢ` and `himg` follows
   have himg : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i → xNmatch R Δ' i = xNmatch R (Γ₁ ++ Γ₂) i →
+      xNres Δ' = xNres (Γ₁ ++ Γ₂) →
       ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → ∀ q ∈ (μ p.1 p.2).varFinset,
         q ∈ xNresSet (Γ₁ ++ Γ₂) ∧ μ q.1 q.2 = Term.var q.2 := by
-    intro hn hnm
+    intro hn hnm hres
     have h1 := xNarr_le_of_context₁ (R := R) (i := i) d Ys rcp rcp' hr hnorm
     have h2 := (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hprio).pre.narr
-    exact himg_of_supp_lsVars d i
-      (hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif hsub (by omega)
+    rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif hsub (by omega)
         (know_of_context₁ d hμfix hadded)
-        hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (by omega) hnm)) hqfresh hrules hunif
+        hwfΓ₁ hstratΓ₁ hokΓ₁ hprio (by omega) hnm) with hs | hlt
+    · exact himg_of_supp_lsVars d i hs hqfresh hrules hunif
+    · -- the step dropping the fifth component is finding 130's other branch, which the phase
+      -- cannot raise back: so this branch is empty here
+      exfalso
+      have h3 := (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hprio).pre.nres
+      omega
   -- in the branch where the fifth component has not moved, the step is a pure insertion
   have hμnres : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i →
       xNmatch R Δ' i = xNmatch R (Γ₁ ++ Γ₂) i → xNres Δ' = xNres (Γ₁ ++ Γ₂) →
       ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2 := by
     intro hn hnm hres p hp
     have h1 := xNres_le_context₁ (Ys := Ys) (rcp := rcp) (rcp' := rcp') (xs := xs)
-      d (himg hn hnm) hrules hunif hr
+      d (himg hn hnm hres) hrules hunif hr
     have h2 := (xTermPreStep_of_prioStar i hR hwfΓ₁ hstratΓ₁ hokΓ₁ hprio).pre.nres
     exact fix_of_xNres_le_context₁ (Ys := Ys) (rcp := rcp) (rcp' := rcp') (xs := xs)
-      d (himg hn hnm) hrules hunif hr (by omega) hp
+      d (himg hn hnm hres) hrules hunif hr (by omega) hp
   -- and the unification-free run, its invariant and its renaming come with it
   have hdata : xNarr R Δ' i = xNarr R (Γ₁ ++ Γ₂) i →
       xNmatch R Δ' i = xNmatch R (Γ₁ ++ Γ₂) i →
@@ -5342,7 +5361,7 @@ theorem measT_lt_or_subsumes_context₁ [Nonempty ι] [Subsingleton ι] [Fintype
         ρ₀ p.1 p.2 = Term.var (ρ p.1 p.2) := by
     intro hn hnm hres
     have h1 := xNres_le_context₁ (Ys := Ys) (rcp := rcp) (rcp' := rcp') (xs := xs)
-      d (himg hn hnm) hrules hunif hr
+      d (himg hn hnm hres) hrules hunif hr
     have h2 := xNres_le_of_preStar i hphase
     have h3 := (xTermPre_of_discardStar (R := R) (i := i) hdis).nres
     obtain ⟨-, -, hded0, -⟩ :=

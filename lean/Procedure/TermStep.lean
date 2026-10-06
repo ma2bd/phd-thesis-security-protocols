@@ -3061,30 +3061,6 @@ theorem subst_eq_of_mgu_fix (d : Decomp l) (i : ι) {Γ₁ Γ₂ : XSystem S α 
   refine Term.subst_eq_self_of_eq_var fun z hz => hfix z ?_
   exact hvals q hq (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hz⟩)
 
-/-- **The dichotomy, at `Context-2`**: the oriented most general unifier of the step's problem
-either fixes every first-order variable of `Φ;𝒞` — and then it is a matcher, and everything §4.5
-reads off the thesis' convention holds of it — or the step it makes drops the fifth component, and
-the case of `lem:term_princ` closes there. This is what a step records in place of the convention
-(finding 106). -/
-theorem fix_or_xNres_lt_context₂ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
-    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
-    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
-    (hσ : Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
-    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
-      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂))
-    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
-    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂)) :
-    (∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2) ∨
-      xNres (xSubstFo σ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs σ)
-        < xNres (Γ₁ ++ Γ₂) := by
-  by_cases hall : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2
-  · exact Or.inl hall
-  push Not at hall
-  obtain ⟨p₀, hp₀, hmv⟩ := hall
-  refine Or.inr (xNres_lt_of_block_mgu hσ hσ himg (fun p hp => ?_) hp₀ hmv)
-  exact ne_var_of_mem_lsVars d i hσ himg (fun q hq => vals_subset_xNresSet d hrules hq) hqfresh
-    (mem_lsVars_of_mem_xNresSet_block₂ d Ys rcp ctx' hp)
-
 /-- **And at `Context-1`**, whose block carries the rule's right-hand side besides: it too has no
 variable outside the `lᵢ`. -/
 theorem mem_lsVars_of_mem_xNresSet_block₁ (d : Decomp l)
@@ -3105,26 +3081,96 @@ theorem mem_lsVars_of_mem_xNresSet_block₁ (d : Decomp l)
     rintro ⟨q, hq, hsub, -⟩
     exact ⟨q, hq, hsub⟩
 
-/-- **The dichotomy at `Context-1`.** -/
-theorem fix_or_xNres_lt_context₁ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+/-- **The convention in the form the component's proof uses.** If the unifier fixes every variable
+the system has, its support is inside the `lᵢ`: a variable it moves is one of `xs`, hence a variable
+of one of the `tᵢ` — which the system has — or of one of the `lᵢ`, and the first is excluded. So the
+thesis' `supp(μ) ⊆ var(l₁,…,lₙ)` **follows** from "the unifier fixes the system", given the rule's
+own premises on its support, and the two readings of the convention are the same one. -/
+theorem suppl_of_fix_xVars (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (hfix : ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    {p : Sigma α} (hp : μ p.1 p.2 ≠ Term.var p.2) : p ∈ d.lsVars := by
+  by_cases hpxs : p ∈ xs
+  · obtain ⟨q, hq, hcase⟩ := hxs p hpxs
+    rcases hcase with h | h
+    · exact absurd (hfix p (mem_xVars_of_mem_xValVars (Set.mem_biUnion (hrules q hq) h))) hp
+    · exact Set.mem_iUnion₂.mpr ⟨q, hq, h⟩
+  · exact absurd (hsupp p hpxs) hp
+
+/-- **The dichotomy, at `Context-2`**: in the branch where each `tᵢ` is an instance of `lᵢ`, either
+the step's unifier has its support inside the `lᵢ` — the thesis' convention, which the rule records
+in the form it can, *if the problem has a common matcher then the unifier applied fixes the system*
+— or the step drops the fifth component and the case of `lem:term_princ` closes there.
+
+The second branch is a **theorem**, and this is what replaces the convention finding 106 refutes:
+with no common matcher the problem's oriented most general unifier cannot fix the system, since it
+would be one (`subst_eq_of_mgu_fix`); so it moves a variable the component counts, and the count
+drops (`xNres_lt_of_block_mgu`). -/
+theorem suppl_or_xNres_lt_context₂ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hμfix : (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
+      ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hinst : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) :
+    (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+      xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+        < xNres (Γ₁ ++ Γ₂) := by
+  by_cases hcm : ∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i
+  · exact Or.inl fun p hp => suppl_of_fix_xVars d (hμfix hcm) hsupp hxs hrules hp
+  obtain ⟨σ, hσ, himgσ⟩ := exists_mgu_oriented_context (μ := μ) i d hrules hunif hinst
+  have hmv : ∃ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 ≠ Term.var p.2 := by
+    by_contra hc
+    push Not at hc
+    exact hcm ⟨σ, fun q hq => subst_eq_of_mgu_fix d i hσ
+      (fun q' hq' => vals_subset_xNresSet d hrules hq') hc hq⟩
+  obtain ⟨p₀, hp₀, hmv₀⟩ := hmv
+  refine Or.inr (xNres_lt_of_block_mgu hmgu hσ himgσ (fun p hp => ?_) hp₀ hmv₀)
+  exact ne_var_of_mem_lsVars d i hσ himgσ (fun q hq => vals_subset_xNresSet d hrules hq) hqfresh
+    (mem_lsVars_of_mem_xNresSet_block₂ d Ys rcp ctx' hp)
+
+/-- **And at `Context-1`**, whose block carries the rule's right-hand side besides. -/
+theorem suppl_or_xNres_lt_context₁ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
     {r : Term S α τ₀} {Ys : (q : Sigma (Hole S α)) → α q.1}
     {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
-    (hσ : Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
-    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
-      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂))
+    (hmgu : Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
-        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r)) :
-    (∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2) ∨
-      xNres (xSubstFo σ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs σ)
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    (hμfix : (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
+      ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
+    (hinst : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) :
+    (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+      xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
         < xNres (Γ₁ ++ Γ₂) := by
-  by_cases hall : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2
-  · exact Or.inl hall
-  push Not at hall
-  obtain ⟨p₀, hp₀, hmv⟩ := hall
-  refine Or.inr (xNres_lt_of_block_mgu hσ hσ himg (fun p hp => ?_) hp₀ hmv)
-  exact ne_var_of_mem_lsVars d i hσ himg (fun q hq => vals_subset_xNresSet d hrules hq) hqfresh
+  by_cases hcm : ∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i
+  · exact Or.inl fun p hp => suppl_of_fix_xVars d (hμfix hcm) hsupp hxs hrules hp
+  obtain ⟨σ, hσ, himgσ⟩ := exists_mgu_oriented_context (μ := μ) i d hrules hunif hinst
+  have hmv : ∃ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 ≠ Term.var p.2 := by
+    by_contra hc
+    push Not at hc
+    exact hcm ⟨σ, fun q hq => subst_eq_of_mgu_fix d i hσ
+      (fun q' hq' => vals_subset_xNresSet d hrules hq') hc hq⟩
+  obtain ⟨p₀, hp₀, hmv₀⟩ := hmv
+  refine Or.inr (xNres_lt_of_block_mgu hmgu hσ himgσ (fun p hp => ?_) hp₀ hmv₀)
+  exact ne_var_of_mem_lsVars d i hσ himgσ (fun q hq => vals_subset_xNresSet d hrules hq) hqfresh
     (mem_lsVars_of_mem_xNresSet_block₁ (R := R) d Ys rcp rcp' hr hp)
 
 end Oriented
@@ -6063,7 +6109,9 @@ theorem xTermMain_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
         xStNorm (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) i)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
       = Val.isubst (diag μ) (fun _ => q.2)) :
@@ -6072,9 +6120,10 @@ theorem xTermMain_context₂ (i : ι) (hR : R.Finite) {τ₀ : S.Srt}
   refine ⟨xNarr_le_of_context₂ d Ys rcp ctx' hsupp, cCount_context₂ d Ys rcp ctx' μ xs,
     fun heq => xLevelSum_le_context₂ i hR d hwf hwf' hstrat hYnew hsupp heq,
     fun heq => xNmatch_le_context₂ i hR d Ys rcp ctx' hsupp heq, fun heq hnm => ?_⟩
-  exact xNres_le_context₂ d (himg_of_supp_lsVars d i
-    (hsuppl (exists_matcher_context₂ i hR d hproper hRmem hsupp hrules hunif heq hnm))
-    hqfresh hrules hunif) hrules hunif
+  rcases hsuppl (exists_matcher_context₂ i hR d hproper hRmem hsupp hrules hunif heq hnm)
+    with hs | hlt
+  · exact xNres_le_context₂ d (himg_of_supp_lsVars d i hs hqfresh hrules hunif) hrules hunif
+  · exact le_of_lt hlt
 
 end BlockLevel
 

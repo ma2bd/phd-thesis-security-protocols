@@ -187,7 +187,9 @@ theorem measT_lt_context₂ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
     (hok : XSysOk (Γ₁ ++ Γ₂)) (hresΓ : XPreResolved (Γ₁ ++ Γ₂))
     (hoktgt : XSysOk (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
       ++ xRecordsFo xs μ))
@@ -249,7 +251,9 @@ theorem measT_lt_context₁ (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
     (hadded : ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
@@ -418,7 +422,9 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
       (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
       (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-        ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+        (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+          xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+            < xNres (Γ₁ ++ Γ₂))
       (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
       XTermSide R i (Γ₁ ++ Γ₂)
         (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) Δ Δ'
@@ -447,7 +453,9 @@ inductive XTermSide (R : Rules S α) (i : ι) :
       (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
       (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
       (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-        ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+        (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+          xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+            < xNres (Γ₁ ++ Γ₂))
       (hadded : ∀ ρ₁ ν₁ : Subst S α α,
         XItem.know ((d.ctx.subst rcp').subst ρ₁)
             (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
@@ -739,7 +747,9 @@ theorem xTermSide_context₂_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' : XSy
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
     (hzone : ∀ p ∈ xDed Γ₂, nPars Γ₁ < dedLevel (Γ₁ ++ Γ₂) p) :
     XTermSide R i (xRen ρ (Γ₁ ++ Γ₂))
       (xRen ρ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ))
@@ -764,7 +774,7 @@ theorem xTermSide_context₂_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' : XSy
     obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
     rw [ysRen_ren hinv, ← xRen_append]
     exact not_mem_xVars_ren hinv (hYnew q₀ hq₀)
-  · intro hinst p hne
+  · intro hinst
     have hinst' : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i := by
       intro q hq
       obtain ⟨ν, hν⟩ := hinst ⟨q.1, holeRen ρ q.1 q.2⟩
@@ -773,8 +783,13 @@ theorem xTermSide_context₂_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' : XSy
       rw [tvRen_ren hinv, isubst_diag_apply, holeRen] at hν
       refine ⟨fun υ y => (ν υ (ρ υ y)).subst σ.toSubst, ?_⟩
       rw [subst_comp_ren_inv ν (q.2), hν, Term.subst_ren_ren hinv.left]
-    rw [Decomp.lsVars_ren hinv]
-    exact ⟨⟨p.1, σ p.1 p.2⟩, hsuppl hinst' _ (rcRen_ne_var hinv hne), by simp [hinv.right]⟩
+    rcases hsuppl hinst' with hs | hlt
+    · refine Or.inl fun p hne => ?_
+      rw [Decomp.lsVars_ren hinv]
+      exact ⟨⟨p.1, σ p.1 p.2⟩, hs _ (rcRen_ne_var hinv hne), by simp [hinv.right]⟩
+    · refine Or.inr ?_
+      rw [← hΘ, ← xRen_append, xNres_ren hinv, xNres_ren hinv]
+      exact hlt
   · intro p hp
     rw [xDed_xRen] at hp
     obtain ⟨p₀, hp₀, rfl⟩ := hp
@@ -807,7 +822,9 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hsuppl : (∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars)
+      (∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars) ∨
+        xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
+          < xNres (Γ₁ ++ Γ₂))
     (hadded : ∀ ρ₁ ν₁ : Subst S α α,
       XItem.know ((d.ctx.subst rcp').subst ρ₁)
           (Val.isubst (diag ν₁) (Val.isubst (diag μ) (fun _ : ι => r))) ∈ Δ' →
@@ -867,7 +884,7 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
     intro hc
     obtain ⟨w', hw', hwe⟩ := List.mem_map.mp hc
     exact hμimg p₀ hp₀ _ hw₀ (Ren.sigma_injective hinv.injective hwe ▸ hw')
-  · intro hinst p hne
+  · intro hinst
     have hinst' : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i := by
       intro q hq
       obtain ⟨ν, hν⟩ := hinst ⟨q.1, holeRen ρ q.1 q.2⟩
@@ -876,8 +893,13 @@ theorem xTermSide_context₁_ren (hinv : RenInv ρ σ) {Γ₁ Γ₂ Δ Δ' Δ'' 
       rw [tvRen_ren hinv, isubst_diag_apply, holeRen] at hν
       refine ⟨fun υ y => (ν υ (ρ υ y)).subst σ.toSubst, ?_⟩
       rw [subst_comp_ren_inv ν (q.2), hν, Term.subst_ren_ren hinv.left]
-    rw [Decomp.lsVars_ren hinv]
-    exact ⟨⟨p.1, σ p.1 p.2⟩, hsuppl hinst' _ (rcRen_ne_var hinv hne), by simp [hinv.right]⟩
+    rcases hsuppl hinst' with hs | hlt
+    · refine Or.inl fun p hne => ?_
+      rw [Decomp.lsVars_ren hinv]
+      exact ⟨⟨p.1, σ p.1 p.2⟩, hs _ (rcRen_ne_var hinv hne), by simp [hinv.right]⟩
+    · refine Or.inr ?_
+      rw [← hΘ, ← xRen_append, xNres_ren hinv, xNres_ren hinv]
+      exact hlt
   · intro ρ₁ ν₁ hmem
     rw [hctx, hval] at hmem
     rw [hctx, hval]
@@ -1046,9 +1068,16 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
       have h3 := xNmatch_le_context₂ i hR d Ys rcp ctx' hnorm hnarrstep
       have h4 := htail.nmatch (by omega)
       omega
-    have himg := himg_of_supp_lsVars d i
-      (hsuppl (exists_matcher_context₂ i hR d hproper hRmem hnorm hrules hunif hnarrstep
-        hnmstep)) hqfresh hrules hunif
+    have hs : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars := by
+      rcases hsuppl (exists_matcher_context₂ i hR d hproper hRmem hnorm hrules hunif hnarrstep
+          hnmstep) with hs | hlt
+      · exact hs
+      · -- the step dropping the fifth component is finding 130's other branch, which the
+        -- hypothesis that it has not moved excludes
+        exfalso
+        have h3 := htail.pre.nres
+        omega
+    have himg := himg_of_supp_lsVars d i hs hqfresh hrules hunif
     -- the fifth component pins the unifier: the step is a pure insertion
     have hle : xNres (Γ₁ ++ Γ₂) ≤ xNres (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
         ++ xRecordsFo xs μ) := by
@@ -1070,13 +1099,18 @@ theorem ncard_xSt_le_of_phase_of_eq (i : ι) (hR : R.Finite) {Γ Θ Δ Δ' : XSy
       have h1 := xNarr_le_of_context₁ (R := R) (i := i) d Ys rcp rcp' hr hnorm
       have h2 := htail.pre.narr
       omega
-    have himg := himg_of_supp_lsVars d i
-      (hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif
-        (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) hnarrstep
-        (know_of_context₁ d (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq)
-          hadded)
-        hoktgt.wf hoktgt.strat hoktgt.nps (hphase.toPrioStar.trans hdis.toPrioStar)
-        (by omega) hnmatch)) hqfresh hrules hunif
+    have hs : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ d.lsVars := by
+      rcases hsuppl (exists_matcher_context₁ i hR hproper hRmem hrules hunif
+          (xNarrSet_subset_of_context₁ d Ys rcp rcp' hr hnorm) hnarrstep
+          (know_of_context₁ d (fun _ hp _ hq => fix_of_mem_varFinset_of_supp hsupp hμimg hp hq)
+            hadded)
+          hoktgt.wf hoktgt.strat hoktgt.nps (hphase.toPrioStar.trans hdis.toPrioStar)
+          (by omega) hnmatch) with hs | hlt
+      · exact hs
+      · exfalso
+        have h3 := htail.pre.nres
+        omega
+    have himg := himg_of_supp_lsVars d i hs hqfresh hrules hunif
     have hle : xNres (Γ₁ ++ Γ₂) ≤ xNres (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
         ++ xRecordsFo xs μ) := by
       have h3 := htail.pre.nres
