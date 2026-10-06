@@ -813,11 +813,11 @@ end Context
 /-- **Proposition 4.16.** Along any derivation from an initial system — following no strategy — the
 terms that are not pre-resolved and the bindings the records of `σ` carry stay inside the subterms
 of the normalisation constraints. -/
-theorem xNpsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
-    {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) :
+theorem xNpsOk_of_derivation' [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+    {Γs Γ : XSystem S α ι} (hbase : XNpsOk Γs) (hder : XTransStar R Γs Γ) :
     XNpsOk Γ := by
   induction hder with
-  | refl => exact xNpsOk_ofCSystem Γ₀
+  | refl => exact hbase
   | tail _ hstep ih =>
     cases hstep with
     | pre h =>
@@ -837,6 +837,12 @@ theorem xNpsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
           hsupp hxs => exact xNpsOk_context₁ hunif hsupp hxs ih
       | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp
           hxs => exact xNpsOk_context₂ hunif hsupp hxs ih
+
+/-- The same, read from an initial system, which is where §4.4 uses it. -/
+theorem xNpsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+    {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) :
+    XNpsOk Γ :=
+  xNpsOk_of_derivation' (xNpsOk_ofCSystem Γ₀) hder
 
 /-- **The corollary §4.4 uses.** On a reachable system the replacement of `Narrowing` leaves every
 deduction constraint alone: the term a constraint asks for is either a variable or one of the

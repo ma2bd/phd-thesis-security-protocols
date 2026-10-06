@@ -325,9 +325,22 @@ seven of finding 131 and the two `Context` rules, which needed finding 132's rep
 gives both clauses at once (`exists_finite_cover_of_measure`), which is expected finding 2
 confirmed.
 
-And §4.6 is begun: the **alphabet** half of `prop:resume`'s small-witness property is proved
+And §4.6 is begun. The **alphabet** half of `prop:resume`'s small-witness property is proved
 (`Procedure/Symbols.lean`, finding 133) — every symbol of a value a derivation reaches is the
-initial system's or a rewrite rule's, read at the values because at the recipes it is false.
+initial system's or a rewrite rule's, read at the values because at the recipes it is false. And so
+is §4.6's opening **criterion**, at the systems §4.1–§4.5 work with (`Procedure/Criterion.lean`): a
+standard derivation from a system the invariants hold of reaches a resolved system if the system has
+a solution (`exists_resolved_of_xSatBy`), and only if it has a weak one
+(`xSatBy_of_resolved_stdStar`) — the asymmetry being the thesis', the rules being correct for `▷^E`
+where they are complete for `▷`. What made it statable is that `XReach` and the invariant
+propagation now read from an **arbitrary** system rather than from the encoding of an initial one
+(`xReach_of_derivation'`, `xSysWF_of_derivation'`, `xSigmaOk_of_derivation'`,
+`xValsOk_of_derivation'`, `xNpsOk_of_derivation'`), which is what §4.6 needs: the derivations
+soundness and completeness speak of start from the encoding with the fresh second-order names
+(`ofCSystemW`), and the criterion has to be read there. Reading it at a *constraint system* is the
+piece still owed: the backward half would need the `ofCSystemW` encoding's own reflection — a
+solution of the encoding gives one of `Σ₀` — whose recipes live at the fresh names, so it is not
+`XReach`'s shape but a lemma of its own.
 
 What §4.5 still owes is:
 

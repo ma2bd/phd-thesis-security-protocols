@@ -416,27 +416,30 @@ theorem xPars_eq_of_insert {Γ₁ Δ Γ₂ : XSystem S α ι} (h : xPars Δ = �
   rw [xPars_append, xPars_append, xPars_append, h, Set.union_empty]
 
 variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α} {Γ₀ : CSystem S α ι}
-  {Γ Γ' : XSystem S α ι}
+  {Γs Γ Γ' : XSystem S α ι}
 
-/-- **Definition 4.10**: the rules and the equations of `Γ` are correct with respect to the initial
-frame of `Γ₀`. -/
-def XPhiOk (E R : Rules S α) (Γ₀ : CSystem S α ι) (Γ : XSystem S α ι) : Prop :=
+/-- **Definition 4.10**: the rules and the equations of `Γ` are correct with respect to the frame
+the derivation started from. That frame is read as a *system* — `ofCSystem Γ₀` at an initial one —
+because the invariant travels from wherever the derivation starts, and §4.6 reads it at the
+encoding with the fresh second-order names (`ofCSystemW`) as well. -/
+def XPhiOk (E R : Rules S α) (Γs Γ : XSystem S α ι) : Prop :=
   ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ →
     XSatBy E R true rc lv Γ →
-      (∀ F ∈ xFacts rc lv Γ, Val.Eqv E (xEval (ofCSystem Γ₀) lv F.2.1) F.2.2) ∧
+      (∀ F ∈ xFacts rc lv Γ, Val.Eqv E (xEval Γs lv F.2.1) F.2.2) ∧
       ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ), XItem.eqn Zs M N ∈ xSubstSo rc Γ →
-        Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (xEval (ofCSystem Γ₀) lv N)
+        Val.Eqv E (xEval Γs lv M) (xEval Γs lv N)
 
 /-- What Proposition 4.12 carries along a derivation. -/
-structure XReach (E R : Rules S α) (Γ₀ : CSystem S α ι) (Γ : XSystem S α ι) : Prop where
+structure XReach (E R : Rules S α) (Γs Γ : XSystem S α ι) : Prop where
   /-- The rules and the equations are `Φ₀`-correct. -/
-  phiOk : XPhiOk E R Γ₀ Γ
-  /-- And every weak solution is one of the initial system, with the same assignment. -/
+  phiOk : XPhiOk E R Γs Γ
+  /-- And every weak solution is one of the system the derivation started from, with the very same
+  assignment. -/
   sound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ →
-    XSatBy E R true rc lv Γ → XSatBy E R true rc lv (ofCSystem Γ₀)
+    XSatBy E R true rc lv Γ → XSatBy E R true rc lv Γs
 
 /-- The four obligations a rule has to meet for the invariant to survive it. -/
-theorem XReach.step (hreach : XReach E R Γ₀ Γ)
+theorem XReach.step (hreach : XReach E R Γs Γ)
     (hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
       XSatBy E R true rc lv Γ' → XSatBy E R true rc lv Γ)
     (hrcOk : ∀ rc : Subst S α α, RcOk rc Γ' → RcOk rc Γ)
@@ -445,8 +448,8 @@ theorem XReach.step (hreach : XReach E R Γ₀ Γ)
     (heqns : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
       XSatBy E R true rc lv Γ' → ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
         XItem.eqn Zs M N ∈ xSubstSo rc Γ' →
-          Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (xEval (ofCSystem Γ₀) lv N)) :
-    XReach E R Γ₀ Γ' where
+          Val.Eqv E (xEval Γs lv M) (xEval Γs lv N)) :
+    XReach E R Γs Γ' where
   phiOk := by
     intro rc lv hrc hsat
     refine ⟨fun F hF => ?_, heqns rc lv hrc hsat⟩
@@ -458,7 +461,7 @@ theorem XReach.step (hreach : XReach E R Γ₀ Γ)
 
 /-- The equations of the new system are valid where the old one's are, as soon as every equation of
 `Σ'λ` is one of `Σλ`. -/
-theorem xEqns_of_mem (hreach : XReach E R Γ₀ Γ)
+theorem xEqns_of_mem (hreach : XReach E R Γs Γ)
     (hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
       XSatBy E R true rc lv Γ' → XSatBy E R true rc lv Γ)
     (hrcOk : ∀ rc : Subst S α α, RcOk rc Γ' → RcOk rc Γ)
@@ -468,13 +471,13 @@ theorem xEqns_of_mem (hreach : XReach E R Γ₀ Γ)
     (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (hrc : RcOk rc Γ')
     (hsat : XSatBy E R true rc lv Γ') (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ)
     (hmemE : XItem.eqn Zs M N ∈ xSubstSo rc Γ') :
-    Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (xEval (ofCSystem Γ₀) lv N) := by
+    Val.Eqv E (xEval Γs lv M) (xEval Γs lv N) := by
   obtain ⟨-, hfb⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
   exact hfb Zs υ M N (hmem rc lv hrc hsat Zs υ M N hmemE)
 
 /-- **The initial system meets the invariant.** Its only environment rules are the frame's, which
 computes in itself what it says, and it has no equation. -/
-theorem xReach_ofCSystem (hwf : SysWF Γ₀) : XReach E R Γ₀ (ofCSystem Γ₀) where
+theorem xReach_ofCSystem (hwf : SysWF Γ₀) : XReach E R (ofCSystem Γ₀) (ofCSystem Γ₀) where
   phiOk := by
     intro rc lv hrc _
     refine ⟨fun F hF => ?_, fun Zs υ M N hmem => ?_⟩
@@ -508,12 +511,13 @@ frames agree up to `=ᴱ` — which for the three that unify is exactly what the
 section Steps2
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {Γ₀ : CSystem S α ι}
+  {Γs : XSystem S α ι}
 
 /-- **Coalesce preserves the invariant.** -/
 theorem xReach_coalesce {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ} {t : Val S α ι τ}
     (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩)
-    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
-    XReach E R Γ₀ (xSubstSo (oneSubst X₂ (Term.var X₁))
+    (hreach : XReach E R Γs (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))) :
+    XReach E R Γs (xSubstSo (oneSubst X₂ (Term.var X₁))
       (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
   have hS0 : Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
       = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ := by simp
@@ -568,8 +572,8 @@ theorem xReach_imitate {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     {hf : S.resSort f = τ} (hpub : Kinds.Pub f) {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
     {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
     (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ≠ ⟨τ, X⟩)
-    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) :
-    XReach E R Γ₀ (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
+    (hreach : XReach E R Γs (Γ₁ ++ XItem.ded X (fun j => .app f hf fun i => ts i j) :: Γ₂)) :
+    XReach E R Γs (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
       (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
         XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂)) := by
   set M : Term S α τ := .app f hf fun i => .var (Xs i) with hM
@@ -631,8 +635,8 @@ theorem xReach_project {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} 
     (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) v)
     (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.ded X v :: Γ₂)) :
-    XReach E R Γ₀ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+    (hreach : XReach E R Γs (Γ₁ ++ XItem.ded X v :: Γ₂)) :
+    XReach E R Γs (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
       xRecordsFo xs μ) := by
   have hMρ : M.subst (oneSubst X M) = M :=
     Term.subst_eq_self_of_eq_var fun p hp => oneSubst_of_ne _ _ _ fun hc => hXM (hc ▸ hp)
@@ -691,8 +695,8 @@ theorem xReach_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val
     (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
     (hμ : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.eq u v :: Γ₂)) :
-    XReach E R Γ₀ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
+    (hreach : XReach E R Γs (Γ₁ ++ XItem.eq u v :: Γ₂)) :
+    XReach E R Γs (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   have hrcOk : ∀ rc : Subst S α α,
       RcOk rc (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) →
       RcOk rc (Γ₁ ++ XItem.eq u v :: Γ₂) := by
@@ -748,8 +752,8 @@ theorem xReach_narrowing {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
     (hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ)
     (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ') (hμ : FoOk μ (Γ' ++ xNorms ρ))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-    (hreach : XReach E R Γ₀ Γ) :
-    XReach E R Γ₀ (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) := by
+    (hreach : XReach E R Γs Γ) :
+    XReach E R Γs (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) := by
   have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
       RcOk rc (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) →
       XSatBy E R true rc lv (xSubstFo μ (Γ' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) →
@@ -803,8 +807,8 @@ deduces (`xEval_of_xDed`). -/
 
 /-- **Relate preserves the invariant.** -/
 theorem xReach_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ : Term S α τ}
-    {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hreach : XReach E R Γ₀ Γ) :
-    XReach E R Γ₀ (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀]) := by
+    {t₀ : Val S α ι τ} (hrule : XRule Γ M₀ t₀) (hreach : XReach E R Γs Γ) :
+    XReach E R Γs (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀]) := by
   set B : XSystem S α ι := [XItem.ded X₀ t₀, XItem.eqn [] (.var X₀) M₀, XItem.norm t₀] with hB
   have hBfacts : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
       xFacts rc lv B = ∅ := fun rc lv =>
@@ -822,13 +826,13 @@ theorem xReach_relate {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {M₀ :
     rcases List.mem_append.mp hmemE with h1 | h1
     · exact hfb Zs υ M N h1
     -- the equation the rule adds
-    have hvalX : Val.Eqv E (xEval (ofCSystem Γ₀) lv (rc τ X₀)) (Val.isubst lv t₀) := by
+    have hvalX : Val.Eqv E (xEval Γs lv (rc τ X₀)) (Val.isubst lv t₀) := by
       have hdec : Γ ++ B = Γ ++
           XItem.ded X₀ t₀ :: [XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀] := by rw [hB]
       obtain ⟨-, u, hdedu, heqv⟩ := hsat.ok_of_eq hdec
       rw [xFacts_append, hBfacts rc lv, Set.union_empty] at hdedu
       exact Val.Eqv.trans (xEval_of_xDed hfa hdedu) heqv
-    have hvalM : Val.Eqv E (xEval (ofCSystem Γ₀) lv (M₀.subst rc)) (Val.isubst lv t₀) := by
+    have hvalM : Val.Eqv E (xEval Γs lv (M₀.subst rc)) (Val.isubst lv t₀) := by
       exact hfa ⟨τ, M₀.subst rc, Val.isubst lv t₀⟩
         (List.mem_map.mpr ⟨XItem.know M₀ t₀, hrule, rfl⟩)
     -- and it is the one the membership names
@@ -856,19 +860,19 @@ sides of the rewrite rule. For `Context-1` there is a fourth: the rule it adds t
 /-- The obligations of `XReach.step`, with a fact of the new system allowed to be `Φ₀`-correct on
 its own rather than inherited: `Context-1` adds a rule to `Φ`, and that rule is correct by its own
 computation, not because the old system had it. -/
-theorem XReach.step' (hreach : XReach E R Γ₀ Γ)
+theorem XReach.step' (hreach : XReach E R Γs Γ)
     (hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
       XSatBy E R true rc lv Γ' → XSatBy E R true rc lv Γ)
     (hrcOk : ∀ rc : Subst S α α, RcOk rc Γ' → RcOk rc Γ)
     (hfacts : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
       XSatBy E R true rc lv Γ' → ∀ F ∈ xFacts rc lv Γ',
         (∃ u, (⟨F.1, F.2.1, u⟩ : XFact S α ι) ∈ xFacts rc lv Γ ∧ Val.Eqv E F.2.2 u) ∨
-          Val.Eqv E (xEval (ofCSystem Γ₀) lv F.2.1) F.2.2)
+          Val.Eqv E (xEval Γs lv F.2.1) F.2.2)
     (heqns : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ), RcOk rc Γ' →
       XSatBy E R true rc lv Γ' → ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
         XItem.eqn Zs M N ∈ xSubstSo rc Γ' →
-          Val.Eqv E (xEval (ofCSystem Γ₀) lv M) (xEval (ofCSystem Γ₀) lv N)) :
-    XReach E R Γ₀ Γ' where
+          Val.Eqv E (xEval Γs lv M) (xEval Γs lv N)) :
+    XReach E R Γs Γ' where
   phiOk := by
     intro rc lv hrc hsat
     refine ⟨fun F hF => ?_, heqns rc lv hrc hsat⟩
@@ -887,7 +891,7 @@ theorem context_agree {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term 
     {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp σ : Subst S (Hole S α) α}
     {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
-    (hfa : ∀ F ∈ xFacts rc lv (Γ₁ ++ Γ₂), Val.Eqv E (xEval (ofCSystem Γ₀) lv F.2.1) F.2.2)
+    (hfa : ∀ F ∈ xFacts rc lv (Γ₁ ++ Γ₂), Val.Eqv E (xEval Γs lv F.2.1) F.2.2)
     (hrc : RcOk rc (Γ₁ ++ Γ₂))
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (htv : ∀ q ∈ d.ls, Val.Eqv E (Val.isubst lv (tv q.1 q.2)) (dsubst lv q.2))
@@ -896,7 +900,7 @@ theorem context_agree {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term 
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
     (hsame : ∀ q ∈ d.ls ++ d.ys, σ q.1 q.2 = rcp q.1 q.2) :
     ∀ q ∈ d.ls ++ d.ys, Val.Eqv E
-      (xEval (ofCSystem Γ₀) lv ((σ q.1 q.2).subst rc)) (dsubst lv q.2) := by
+      (xEval Γs lv ((σ q.1 q.2).subst rc)) (dsubst lv q.2) := by
   intro p hp
   rcases List.mem_append.mp hp with hp' | hp'
   · rw [hsame p (List.mem_append.mpr (Or.inl hp'))]
@@ -925,8 +929,8 @@ theorem xReach_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
       = Val.isubst (diag μ) (fun _ => q.2))
     (hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-    (hreach : XReach E R Γ₀ (Γ₁ ++ Γ₂)) :
-    XReach E R Γ₀ (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+    (hreach : XReach E R Γs (Γ₁ ++ Γ₂)) :
+    XReach E R Γs (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
   classical
   have hpars : xPars (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ)
       = xPars (Γ₁ ++ Γ₂) := by
@@ -948,7 +952,7 @@ theorem xReach_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
       XSatBy E R true rc lv
         (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) →
       ∀ σ : Subst S (Hole S α) α, (∀ q ∈ d.ls ++ d.ys, σ q.1 q.2 = rcp q.1 q.2) →
-        Val.Eqv E (xEval (ofCSystem Γ₀) lv ((d.ctx.subst σ).subst rc)) (dsubst lv r) := by
+        Val.Eqv E (xEval Γs lv ((d.ctx.subst σ).subst rc)) (dsubst lv r) := by
     intro rc lv hrc hsat σ hσ
     obtain ⟨hfa, -⟩ := hreach.phiOk rc lv (hrcOk rc hrc) (hsound rc lv hrc hsat)
     have hlv : ∀ (τ' : S.Srt) (x : α τ'), Val.Eqv E (compFo μ lv τ' x) (lv τ' x) :=
@@ -966,7 +970,7 @@ theorem xReach_context₁ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
       rw [h9]
       exact Val.eqv_isubst fun q _ => hlv q.1 q.2
     have hys := context₁_ys_ded hproper hfresh hsame hsat'
-    have hagree := context_agree (Γ₀ := Γ₀) (σ := σ) hfa (hrcOk rc hrc) hrules htv hys hfresh hσ
+    have hagree := context_agree (Γs := Γs) (σ := σ) hfa (hrcOk rc hrc) hrules htv hys hfresh hσ
     rw [xEval, dsubstH_subst_comp]
     exact d.eqv_dsubstH_ctx hRE hR hagree hrvars
   refine hreach.step' hsound hrcOk (fun rc lv hrc hsat F hF => ?_)
@@ -1035,8 +1039,8 @@ theorem xReach_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
       = Val.isubst (diag μ) (fun _ => q.2))
     (hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
-    (hreach : XReach E R Γ₀ (Γ₁ ++ Γ₂)) :
-    XReach E R Γ₀ (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+    (hreach : XReach E R Γs (Γ₁ ++ Γ₂)) :
+    XReach E R Γs (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
   classical
   have hblockFacts : ∀ (rc : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       xFacts rc lv' (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) = xFacts rc lv' (Γ₁ ++ Γ₂) := by
@@ -1112,12 +1116,12 @@ theorem xReach_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
               obtain ⟨-, u, hded, heqv⟩ := hok
               rw [hblockFacts rc lv] at hded
               exact ⟨u, hded, heqv⟩
-            have hagree := context_agree (Γ₀ := Γ₀) (σ := rcp) hfa (hrcOk rc hrc) hrules htv hys
+            have hagree := context_agree (Γs := Γs) (σ := rcp) hfa (hrcOk rc hrc) hrules htv hys
               hfresh (fun p _ => rfl)
             have hkey : ∀ ctx₂ : Term S (Hole S α) τ₀,
-                xEval (ofCSystem Γ₀) lv ((ctx₂.subst rcp).subst rc)
-                  = dsubstH (fun q => xEval (ofCSystem Γ₀) lv ((rcp q.1 q.2).subst rc)) ctx₂ :=
-              fun ctx₂ => dsubstH_subst_comp (xFrame (ofCSystem Γ₀) lv) rcp rc ctx₂
+                xEval Γs lv ((ctx₂.subst rcp).subst rc)
+                  = dsubstH (fun q => xEval Γs lv ((rcp q.1 q.2).subst rc)) ctx₂ :=
+              fun ctx₂ => dsubstH_subst_comp (xFrame Γs lv) rcp rc ctx₂
             rw [hkey d.ctx, hkey ctx']
             refine Val.Eqv.trans
               (d.eqv_dsubstH_inst d.inst (fun q hq => d.mem_pars_of_holeIn hq) hagree)
@@ -1125,7 +1129,7 @@ theorem xReach_context₂ {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r :
                 (Val.Eqv.symm (d.eqv_dsubstH_inst hinst' hvars' hagree)))
             exact fun i => conv_of_step_sound hRE (Step.rule
               (fun τ y => updHoles lv d.zs
-                (fun q => xEval (ofCSystem Γ₀) lv ((rcp q.1 q.2).subst rc)) τ y i) hR)
+                (fun q => xEval Γs lv ((rcp q.1 q.2).subst rc)) τ y i) hR)
       · exact hfb Zs υ M N (List.mem_map.mpr ⟨it₀, List.mem_append.mpr (Or.inr h3), heq⟩)
     · obtain ⟨it₀, hit₀, heq⟩ := List.mem_map.mp h1
       rw [xRecordsFo] at hit₀
@@ -1137,8 +1141,8 @@ frame, what it says; so does the recipe that replaces it, since that recipe dedu
 from `Φ` and `𝒞`. -/
 theorem xReach_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ} {t : Val S α ι τ}
     (hded : XDed (xFactsC Term.idSubst (dsubstVars S α ι) (Γ₁ ++ XItem.know M t :: Γ₂)) N t)
-    (hreach : XReach E R Γ₀ (Γ₁ ++ XItem.know M t :: Γ₂)) :
-    XReach E R Γ₀ (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
+    (hreach : XReach E R Γs (Γ₁ ++ XItem.know M t :: Γ₂)) :
+    XReach E R Γs (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
   have hsound : ∀ (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ),
       RcOk rc (Γ₁ ++ XItem.eqn [] N M :: Γ₂) →
       XSatBy E R true rc lv (Γ₁ ++ XItem.eqn [] N M :: Γ₂) →
@@ -1156,10 +1160,10 @@ theorem xReach_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term 
   · exact hfb Zs υ M' N' (List.mem_map.mpr ⟨it₀, List.mem_append.mpr (Or.inl h1), heq⟩)
   rcases List.mem_cons.mp h1 with rfl | h1
   · -- the equation the rule adds
-    have hvalM : Val.Eqv E (xEval (ofCSystem Γ₀) lv (M.subst rc)) (Val.isubst lv t) :=
+    have hvalM : Val.Eqv E (xEval Γs lv (M.subst rc)) (Val.isubst lv t) :=
       hfa ⟨τ, M.subst rc, Val.isubst lv t⟩ (List.mem_map.mpr
         ⟨XItem.know M t, List.mem_append.mpr (Or.inr (List.mem_cons_self ..)), rfl⟩)
-    have hvalN : Val.Eqv E (xEval (ofCSystem Γ₀) lv (N.subst rc)) (Val.isubst lv t) :=
+    have hvalN : Val.Eqv E (xEval Γs lv (N.subst rc)) (Val.isubst lv t) :=
       xEval_of_xDedC (hsound rc lv hrc hsat) hfa
         (xDed_subst_of_syn (hrcOk rc hrc) hded)
     rw [XItem.substSo] at heq
@@ -1186,10 +1190,11 @@ theorem frameFresh_nil [DecidableEq (Sigma α)] (Γ : XSystem S α ι)
     (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) : FrameFresh Γ lv [] := ⟨by simp, by simp⟩
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {Γ₀ : CSystem S α ι}
+  {Γs : XSystem S α ι}
 
 /-- **The invariant survives one step of the procedure.** -/
 theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S α ι}
-    (hreach : XReach E R Γ₀ Γ) (hstep : XTrans R Γ Γ') : XReach E R Γ₀ Γ' := by
+    (hreach : XReach E R Γs Γ) (hstep : XTrans R Γ Γ') : XReach E R Γs Γ' := by
   cases hstep with
   | pre h =>
     cases h with
@@ -1231,11 +1236,18 @@ theorem XReach.trans (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) {Γ Γ' : XSystem S
 strategy — the rules and the equations stay correct with respect to the initial frame, and every
 weak solution of the system reached is a weak solution of the initial one, with the very same
 assignment. -/
-theorem xReach_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀)
-    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) : XReach E R Γ₀ Γ := by
+theorem xReach_of_derivation' (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    {Γ : XSystem S α ι} (hbase : XReach E R Γs Γs) (hder : XTransStar R Γs Γ) :
+    XReach E R Γs Γ := by
   induction hder with
-  | refl => exact xReach_ofCSystem hwf
+  | refl => exact hbase
   | tail _ hstep ih => exact ih.trans hRE hstep
+
+/-- The same, read from an initial system, which is where Proposition 4.12 states it. -/
+theorem xReach_of_derivation (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hwf : SysWF Γ₀)
+    {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) :
+    XReach E R (ofCSystem Γ₀) Γ :=
+  xReach_of_derivation' hRE (xReach_ofCSystem hwf) hder
 
 /-- **The procedure never invents solutions.** A `θ` that weakly solves a system the procedure
 reaches from an intruder constraint system solves that system, in chapter 3's sense — which is the

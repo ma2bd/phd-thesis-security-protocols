@@ -2041,13 +2041,13 @@ be applied to a *reachable* system.
 
 The two invariants of §4.3 travel together: `Narrowing`'s case needs Proposition 4.16, which says
 the replacement leaves the deduction constraints alone. -/
-theorem xSysWF_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
-    {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {Γ : XSystem S α ι}
-    (hder : XTransStar R (ofCSystem Γ₀) Γ) : XSysWF Γ := by
+theorem xSysWF_of_derivation' [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
+    {Γs : XSystem S α ι} (hwfs : XSysWF Γs) (hnps : XNpsOk Γs) {Γ : XSystem S α ι}
+    (hder : XTransStar R Γs Γ) : XSysWF Γ := by
   induction hder with
-  | refl => exact xSysWF_ofCSystem hwf₀
+  | refl => exact hwfs
   | tail hder' hstep ih =>
-    have hok := xNpsOk_of_derivation hder'
+    have hok := xNpsOk_of_derivation' hnps hder'
     cases hstep with
     | pre hpre =>
       cases hpre with
@@ -2093,6 +2093,12 @@ section Binders
 
 variable [Kinds S] [DecidableEq (Sigma α)] {Γ Δ : XSystem S α ι}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- The same, read from an initial system, which is where §4.3 states it. -/
+theorem xSysWF_of_derivation [Nonempty ι] {R : Rules S α} {Γ₀ : CSystem S α ι}
+    (hwf₀ : SysWF Γ₀) {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) :
+    XSysWF Γ :=
+  xSysWF_of_derivation' (xSysWF_ofCSystem hwf₀) (xNpsOk_ofCSystem Γ₀) hder
 
 /-- **What an equation of a well-formed system binds, no item of it binds.** -/
 theorem not_mem_of_binder (h : XSysWF Γ) (f : XItem S α ι → Option (Sigma α))
@@ -2843,20 +2849,32 @@ end ValsRules
 /-! ## Proposition 4.5(1) applies to a reachable system -/
 
 /-- **`σ` stays a substitution along a derivation.** -/
+theorem xValsOk_of_derivation' [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
+    {Γs Γ : XSystem S α ι} (hbase : XValsOk Γs) (hder : XTransStar R Γs Γ) :
+    XValsOk Γ := by
+  induction hder with
+  | refl => exact hbase
+  | tail _ hstep ih => exact xValsOk_of_step ih hstep
+
+/-- The same, read from an initial system: its only values are the frame's and the constraints'
+variables, and it records nothing. -/
 theorem xValsOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
     {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι} (hder : XTransStar R (ofCSystem Γ₀) Γ) :
     XValsOk Γ := by
-  induction hder with
-  | refl =>
-    intro it hit p hp hc
-    obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hc
-    obtain ⟨kt, -, hmem⟩ := List.mem_flatMap.mp hjt
-    cases kt <;> (simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem) <;>
-      rcases hmem with rfl | rfl <;> exact absurd heq (by simp [XItem.solvedFo])
-  | tail _ hstep ih => exact xValsOk_of_step ih hstep
+  refine xValsOk_of_derivation' (fun it hit p hp hc => ?_) hder
+  obtain ⟨jt, hjt, heq⟩ := List.mem_map.mp hc
+  obtain ⟨kt, -, hmem⟩ := List.mem_flatMap.mp hjt
+  cases kt <;> (simp only [ofItem, List.mem_cons, List.not_mem_nil, or_false] at hmem) <;>
+    rcases hmem with rfl | rfl <;> exact absurd heq (by simp [XItem.solvedFo])
 
 /-- **The records of `σ` are a substitution, all along a derivation** — `XSigmaOk`, which is what
 Proposition 4.5(1) asks of a system besides being resolved. -/
+theorem xSigmaOk_of_derivation' [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
+    {Γs : XSystem S α ι} (hwfs : XSysWF Γs) (hnps : XNpsOk Γs) (hvals : XValsOk Γs)
+    {Γ : XSystem S α ι} (hder : XTransStar R Γs Γ) : XSigmaOk Γ :=
+  xSigmaOk_of_vals (xSysWF_of_derivation' hwfs hnps hder) (xValsOk_of_derivation' hvals hder)
+
+/-- The same, read from an initial system. -/
 theorem xSigmaOk_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R : Rules S α}
     {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {Γ : XSystem S α ι}
     (hder : XTransStar R (ofCSystem Γ₀) Γ) : XSigmaOk Γ :=
