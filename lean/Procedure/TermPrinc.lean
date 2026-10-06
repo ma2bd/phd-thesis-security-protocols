@@ -1894,6 +1894,76 @@ theorem measT_renEq {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
 
 end MeasRenEq
 
+section RelateCover
+
+variable [DecidableEq (Sigma α)]
+
+/-- **`Relate` branches finitely up to renaming.** The step appends a constraint, an equation and a
+normality condition read off a rule of the system, so the datum is **that rule** — one of finitely
+many items — and two steps at the same rule differ only in the fresh variable they invent, which a
+transposition carries one onto the other. The transposition comes from
+`exists_renInv_of_injOn_fix`, whose extension fixes everything outside the two names, and it fixes
+the reserved ones because the step's variable is outside them: §4.1's reservations say that of
+every variable the system has, and the rule's premise makes this one fresh.
+
+This is the shape the other rules' covers take: a finite datum, and a renaming absorbing what the
+rule invents. -/
+theorem exists_finite_cover_relate {V : Set (Sigma α)} (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ : XSystem S α ι, (∃ (τ : S.Srt) (X₀ : α τ) (M₀ : Term S α τ) (t₀ : Val S α ι τ),
+          XRule Γ M₀ t₀ ∧ (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ ∧ (⟨τ, X₀⟩ : Sigma α) ∉ V ∧
+          Δ = Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) →
+        ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+  classical
+  refine exists_finite_cover_of_data (D := {it | it ∈ Γ}) Γ.finite_toSet
+    (P := fun Δ it => ∃ (τ : S.Srt) (X₀ : α τ) (M₀ : Term S α τ) (t₀ : Val S α ι τ),
+      it = XItem.know M₀ t₀ ∧ XRule Γ M₀ t₀ ∧ (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ ∧
+      (⟨τ, X₀⟩ : Sigma α) ∉ V ∧
+      Δ = Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])
+    (fun Δ hΔ => ?_) (fun Δ Δ' it hΔ hΔ' hP hP' => ?_)
+  · obtain ⟨τ, X₀, M₀, t₀, hrule, hX₀, hX₀V, rfl⟩ := hΔ
+    exact ⟨XItem.know M₀ t₀, hrule, τ, X₀, M₀, t₀, rfl, hrule, hX₀, hX₀V, rfl⟩
+  obtain ⟨τ, X₁, M₁, t₁, rfl, hitΓ, hX₁, hX₁V, rfl⟩ := hP
+  obtain ⟨τ', X₂, M₂, t₂, hit, -, hX₂, hX₂V, rfl⟩ := hP'
+  -- the same item, so the same rule: only the fresh variable differs
+  simp only [XItem.know.injEq] at hit
+  obtain ⟨rfl, hM, ht⟩ := hit
+  obtain rfl : M₁ = M₂ := eq_of_heq hM
+  obtain rfl : t₁ = t₂ := eq_of_heq ht
+  -- the transposition of the two fresh variables
+  obtain ⟨ρ, σ, hinv, hρeq, hρfix⟩ :=
+    exists_renInv_of_injOn_fix ({(⟨τ, X₁⟩ : Sigma α)} : Finset (Sigma α))
+      (fun p => if h : (⟨τ, X₁⟩ : Sigma α) = p then h ▸ X₂ else p.2)
+      (fun p hp q hq _ _ => by
+        rw [Finset.mem_singleton] at hp hq
+        rw [hp, hq])
+  have hρ1 : ρ τ X₁ = X₂ := by
+    have h := hρeq ⟨τ, X₁⟩ (Finset.mem_singleton_self _)
+    simpa using h
+  have hfix : ∀ p : Sigma α, p ≠ (⟨τ, X₁⟩ : Sigma α) → p ≠ (⟨τ, X₂⟩ : Sigma α) →
+      ρ p.1 p.2 = p.2 := by
+    intro p h1 h2
+    refine hρfix p (by simpa using h1) fun q hq => ?_
+    rw [Finset.mem_singleton] at hq
+    subst hq
+    simpa using Ne.symm h2
+  -- it fixes everything the system has, both fresh variables being outside it
+  have hfixΓ : ∀ p ∈ xVars Γ, ρ p.1 p.2 = p.2 := fun p hp =>
+    hfix p (fun hc => hX₁ (hc ▸ hp)) (fun hc => hX₂ (hc ▸ hp))
+  have hΓ : xRen ρ Γ = Γ := xRen_eq_self_of_fix hfixΓ
+  have ht₁ : Val.isubst (diag ρ.toSubst) t₁ = t₁ :=
+    Val.isubst_ren_eq_self fun p hp => hfixΓ p (Or.inl (Or.inl (Set.mem_biUnion hitΓ hp)))
+  have hM₁ : M₁.subst ρ.toSubst = M₁ :=
+    Term.subst_ren_eq_self fun p hp =>
+      hfixΓ p (Or.inl (Or.inr (Set.mem_biUnion hitΓ (Finset.mem_coe.mpr hp))))
+  refine ⟨ρ, σ, hinv,
+    fun p hp => hfix p (fun hc => hX₁V (hc ▸ hp)) (fun hc => hX₂V (hc ▸ hp)), ?_⟩
+  rw [xRen_append, hΓ]
+  simp only [xRen, List.map_cons, List.map_nil, XItem.ren, Term.subst_var, Ren.toSubst_apply,
+    hρ1, ht₁, hM₁]
+
+end RelateCover
+
 section RunStar
 
 variable [Kinds S] [DecidableEq (Sigma α)]
