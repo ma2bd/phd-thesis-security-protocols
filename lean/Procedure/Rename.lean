@@ -2669,6 +2669,93 @@ theorem Decomp.block₁_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α
   simp only [XItem.ren, Decomp.ren_ctx, subst_rcpRen hinv]
   rfl
 
+/-- **A `Context-2` block replays under a renaming that fixes the rule's own variables**: only the
+family of fresh variables the block binds moves, and the recipes follow it. This is the computation
+the cover's class argument comes down to, as `xSubstSo_ren` was at `Imitate`. -/
+theorem block₂_ren_of_fix {ρ : Ren S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys Ys' : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    (ctx' : Term S (Hole S α) τ₀) (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (hYs : ∀ q ∈ d.ys ++ d.zs, ρ q.1 (Ys q) = Ys' q)
+    (hholes : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, ρ p.1 p.2 = p.2)
+    (hrcp : ∀ q ∈ d.pars, (rcp q.1 q.2).subst ρ.toSubst = rcp' q.1 q.2) :
+    xRen ρ (d.block₂ (ι := ι) Ys rcp ctx') = d.block₂ Ys' rcp' ctx' := by
+  have hhole : ∀ q ∈ d.pars, Val.isubst (diag ρ.toSubst) (fun _ : ι => q.2) =
+      (fun _ : ι => q.2) := by
+    intro q hq
+    exact Val.isubst_ren_eq_self fun p hp => by
+      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
+      exact hholes q hq p (Finset.mem_coe.mp hj)
+  have hctxsub : ∀ c : Term S (Hole S α) τ₀, (∀ q : Sigma (Hole S α), HoleIn q c → q ∈ d.pars) →
+      (c.subst rcp).subst ρ.toSubst = c.subst rcp' := by
+    intro c hc
+    rw [Term.subst_subst]
+    exact Term.subst_congr_holes (allHoles_iff.mpr fun q hq => hrcp q (hc q hq))
+  rw [Decomp.block₂, Decomp.block₂, xRen_append, xRen_append]
+  refine congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) ?_ ?_) ?_
+  · rw [Decomp.constraints, Decomp.constraints, xRen, List.map_map]
+    refine List.map_congr_left fun q hq => ?_
+    rw [Function.comp_apply, XItem.ren, hYs q (List.mem_append_left _ hq),
+      hhole q (List.mem_append_left _ (List.mem_append_right _ hq))]
+  · change xRen ρ (d.ls.map fun q => XItem.norm (ι := ι) fun _ => q.2)
+      = d.ls.map fun q => XItem.norm (ι := ι) fun _ => q.2
+    rw [xRen, List.map_map]
+    refine List.map_congr_left fun q hq => ?_
+    rw [Function.comp_apply, XItem.ren,
+      hhole q (List.mem_append_left _ (List.mem_append_left _ hq))]
+  · rw [xRen, List.map_cons, List.map_nil, XItem.ren, Decomp.binders, Decomp.binders,
+      List.map_map, hctxsub d.ctx fun q hq => d.mem_pars_of_holeIn hq, hctxsub ctx' hvars']
+    refine congrArg (fun Zs => [XItem.eqn (ι := ι) Zs (d.ctx.subst rcp') (ctx'.subst rcp')]) ?_
+    refine List.map_congr_left fun q hq => ?_
+    rw [Function.comp_apply, hYs q (List.mem_append_right _ hq)]
+
+/-- **And a `Context-1` block replays the same way.** It carries two recipes instead of one — the
+offered `M` and the closed `M'` the rule it adds derives the right-hand side with — and the
+right-hand side itself, which the renaming leaves alone because it is the rule's own. -/
+theorem block₁_ren_of_fix {ρ : Ren S α} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    {Ys Ys' : (q : Sigma (Hole S α)) → α q.1}
+    {rcp₁ rcp₂ rcp₁' rcp₂' : Subst S (Hole S α) α} {r : Term S α τ₀}
+    (hYs : ∀ q ∈ d.ys ++ d.zs, ρ q.1 (Ys q) = Ys' q)
+    (hholes : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, ρ p.1 p.2 = p.2)
+    (hrvars : ∀ p ∈ r.varFinset, ρ p.1 p.2 = p.2)
+    (hrcp₁ : ∀ q ∈ d.pars, (rcp₁ q.1 q.2).subst ρ.toSubst = rcp₁' q.1 q.2)
+    (hrcp₂ : ∀ q ∈ d.pars, (rcp₂ q.1 q.2).subst ρ.toSubst = rcp₂' q.1 q.2) :
+    xRen ρ (d.block₁ (ι := ι) Ys rcp₁ rcp₂ r) = d.block₁ Ys' rcp₁' rcp₂' r := by
+  have hhole : ∀ q ∈ d.pars, Val.isubst (diag ρ.toSubst) (fun _ : ι => q.2) =
+      (fun _ : ι => q.2) := by
+    intro q hq
+    exact Val.isubst_ren_eq_self fun p hp => by
+      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
+      exact hholes q hq p (Finset.mem_coe.mp hj)
+  have hctx : ∀ rcpa rcpb : Subst S (Hole S α) α,
+      (∀ q ∈ d.pars, (rcpa q.1 q.2).subst ρ.toSubst = rcpb q.1 q.2) →
+      (d.ctx.subst rcpa).subst ρ.toSubst = d.ctx.subst rcpb := by
+    intro rcpa rcpb h
+    rw [Term.subst_subst]
+    exact Term.subst_congr_holes (allHoles_iff.mpr fun q hq => h q (d.mem_pars_of_holeIn hq))
+  have hrval : Val.isubst (diag ρ.toSubst) (fun _ : ι => r) = (fun _ : ι => r) :=
+    Val.isubst_ren_eq_self fun p hp => by
+      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hp
+      exact hrvars p (Finset.mem_coe.mp hj)
+  rw [Decomp.block₁, Decomp.block₁, xRen_append, xRen_append]
+  refine congrArg₂ (· ++ ·) (congrArg₂ (· ++ ·) ?_ ?_) ?_
+  · rw [Decomp.constraints, Decomp.constraints, xRen, List.map_map]
+    refine List.map_congr_left fun q hq => ?_
+    rw [Function.comp_apply, XItem.ren, hYs q (List.mem_append_left _ hq),
+      hhole q (List.mem_append_left _ (List.mem_append_right _ hq))]
+  · change xRen ρ (d.ls.map fun q => XItem.norm (ι := ι) fun _ => q.2)
+      = d.ls.map fun q => XItem.norm (ι := ι) fun _ => q.2
+    rw [xRen, List.map_map]
+    refine List.map_congr_left fun q hq => ?_
+    rw [Function.comp_apply, XItem.ren,
+      hhole q (List.mem_append_left _ (List.mem_append_left _ hq))]
+  · rw [xRen, List.map_cons, List.map_cons, List.map_nil, XItem.ren, XItem.ren,
+      Decomp.binders, Decomp.binders, List.map_map, hctx rcp₁ rcp₁' hrcp₁,
+      hctx rcp₂ rcp₂' hrcp₂, hrval]
+    refine congrArg (fun Zs => [XItem.know (ι := ι) (d.ctx.subst rcp₂') (fun _ => r),
+      XItem.eqn Zs (d.ctx.subst rcp₁') (d.ctx.subst rcp₂')]) ?_
+    refine List.map_congr_left fun q hq => ?_
+    rw [Function.comp_apply, hYs q (List.mem_append_right _ hq)]
+
 /-- **And so does `Context-2`'s.** -/
 theorem Decomp.block₂_ren (hinv : RenInv ρ σ) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
     (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
@@ -3288,7 +3375,7 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
-    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
     (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
     (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
     {μ : Subst S α α} {xs : List (Sigma α)}
@@ -3338,13 +3425,14 @@ theorem xMainStep_context₁_ren (hinv : RenInv ρ σ) {R : Rules S α}
     obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
     rw [rcpRen_ren hinv, rcpRen_ren hinv, hsame q₀ hq₀]
   have hzpub' : ∀ q ∈ (d.ren hinv).zs, PubTerm (rcpRen ρ σ rcp' q.1 q.2) ∧
-      (rcpRen ρ σ rcp' q.1 q.2).varFinset = ∅ := by
+      rcpRen ρ σ rcp' q.1 q.2 = cstTerm S α q.1 := by
     intro q hq
     rw [Decomp.ren_zs] at hq
     obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
-    obtain ⟨hpub, hcl⟩ := hzpub q₀ hq₀
-    rw [rcpRen_ren hinv]
-    exact ⟨pubTerm_ren ρ hpub, by rw [Term.varFinset_ren', hcl, Finset.image_empty]⟩
+    obtain ⟨hpub, hcst⟩ := hzpub q₀ hq₀
+    rw [hcst] at hpub
+    rw [rcpRen_ren hinv, hcst, cstTerm_subst]
+    exact ⟨hpub, rfl⟩
   have hzc' : ∀ q ∈ (d.ren hinv).zs,
       (q.2).subst (rcRen ρ σ zc) = rcpRen ρ σ rcp' q.1 q.2 := by
     intro q hq

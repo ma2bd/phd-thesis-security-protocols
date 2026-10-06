@@ -32,6 +32,9 @@ def three : Signature where
   arity := fun _ => 0
   argSort := fun _ i => i.elim0
   resSort := fun _ => ()
+  cst := fun _ => 0
+  cst_arity := fun _ => rfl
+  cst_sort := fun _ => rfl
 
 /-- No variables. -/
 abbrev V : three.Srt → Type := fun _ => Empty

@@ -85,6 +85,9 @@ performs at reducible transparency. -/
     | .nm _ => 0
   argSort _ _ := ()
   resSort _ := ()
+  cst _ := Op.chan
+  cst_arity _ := rfl
+  cst_sort _ := rfl
 
 /-- The variables: countably many, of the single sort. -/
 abbrev var : sig.Srt → Type := fun _ => ℕ

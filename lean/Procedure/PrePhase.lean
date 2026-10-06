@@ -1420,7 +1420,8 @@ theorem XPhaseOkBut.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} {rc rc
       rcases hc with hc | hc
       · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
       · exact hYnew q hq (Or.inl (Or.inr hc))
-    refine ⟨xSysWF_context₁ h.wf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+    refine ⟨xSysWF_context₁ h.wf hrvars hsame hfresh
+        (fun q hq => pubClosed_of_pubCst (hzpub q hq)) hleg hunif hcovls hYnew' hYinj
         hxsnd hxsfresh,
       xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' h.strat,
       sep_context₁ d ?_ hrules hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hYnew
@@ -1545,8 +1546,8 @@ theorem XContext₁Step.eqnsOk {R : Rules S α} {Γ Δ : XSystem S α ι}
       · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
       · exact hYnew q hq (Or.inl (Or.inr hc))
     exact xEqnsOk_context₁ d hwf
-      (xSysWF_context₁ hwf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj hxsnd
-        hxsfresh)
+      (xSysWF_context₁ hwf hrvars hsame hfresh (fun q hq => pubClosed_of_pubCst (hzpub q hq))
+        hleg hunif hcovls hYnew' hYinj hxsnd hxsfresh)
       (dedVar_block₁_fresh d fun q hq hc => hYnew' q hq (Or.inl hc)) htot
 
 /-- **A pre-resolution step keeps all of it.** Proposition 4.28 is not among the fields any more
@@ -1634,9 +1635,11 @@ theorem XContext₁Step.totStratSys {R : Rules S α} {Γ Δ Θ : XSystem S α ι
       rcases hc with hc | hc
       · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
       · exact hYnew q hq (Or.inl (Or.inr hc))
-    have hwf' := xSysWF_context₁ hwf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+    have hwf' := xSysWF_context₁ hwf hrvars hsame hfresh
+      (fun q hq => pubClosed_of_pubCst (hzpub q hq)) hleg hunif hcovls hYnew' hYinj
       hxsnd hxsfresh
-    refine xTotStratSys_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2)
+    refine xTotStratSys_context₁ d hproper hrules hsame hfresh
+      (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
       hunif hYnew' hwf htot hwf' ?_ hrun hpre
     refine xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' hstrat
     rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩
@@ -1665,9 +1668,11 @@ theorem XContext₁Step.totStratEqns {R : Rules S α} {Γ Δ Θ : XSystem S α �
       rcases hc with hc | hc
       · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
       · exact hYnew q hq (Or.inl (Or.inr hc))
-    have hwf' := xSysWF_context₁ hwf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+    have hwf' := xSysWF_context₁ hwf hrvars hsame hfresh
+      (fun q hq => pubClosed_of_pubCst (hzpub q hq)) hleg hunif hcovls hYnew' hYinj
       hxsnd hxsfresh
-    refine xTotStratEqns_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2)
+    refine xTotStratEqns_context₁ d hproper hrules hsame hfresh
+      (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
       hunif hYnew' hwf htot htote hwf' ?_ hrun hpre
     refine xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' hstrat
     rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩

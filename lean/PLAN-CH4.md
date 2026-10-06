@@ -317,17 +317,16 @@ is `Discard`, which `xPrioStar_of_discardPhase` handles (finding 129), and the p
 owes: finding 111's position (`hzone`), `Context-1`'s phase-level trio, and — as hypotheses, which
 is what they are — §4.1's reservations and the stopping condition.
 
-What §4.5 still owes besides is `prop:terminaison` itself, in two halves:
+`prop:terminaison`'s **first clause is proved** (`exists_finite_cover_stdReach`): a standard
+derivation whose phases satisfy §4.5's readings reaches finitely many systems up to a renaming
+reserving §4.1's names, with nothing assumed of the branching. All nine rules are covered — the
+seven of finding 131 and the two `Context` rules, which needed finding 132's repair of
+`Context-1`'s ground recipes — and the thesis' König step is eliminated: one induction on `measT`
+gives both clauses at once (`exists_finite_cover_of_measure`), which is expected finding 2
+confirmed.
 
-* **finitely many reachable systems modulo `≡`** — reduced to **finite branching**
-  (`finite_reach_of_termPhase`), the thesis' König step eliminated: a well-founded, finitely
-  branching relation reaches finitely many points by the same induction
-  (`finite_reflTransGen_of_wf`), which is expected finding 2 confirmed. What is left is the
-  branching, and finding 121 says what it needs: most-general unifiers in the rules — which `XStep`
-  deliberately does not ask, and which the rules now **record** (finding 124) — plus a reading of
-  `≡` to quotient by, which `XRenEq V` is, and the phase relation's equivariance under a renaming,
-  which is now **proved** (`xTermPhase_bisim`) — leaving finite branching modulo renaming as the
-  one hypothesis the clause still rests on.
+What §4.5 still owes is:
+
 * **the polynomial size bound** — `lem:term_princ`'s second and third conclusions are **proved**
   (`ncard_xSt_le_of_phase_of_eq`, `ncard_xSt_le_of_phase`), and with them the run-level bound
   `|Λ|¹_st ≤ |Γ|¹_st + n·|ℛ|_st` with the phases counted (`ncard_xSt_le_of_termRun`), of which at
@@ -6762,18 +6761,58 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    renaming fixing everything a unifier touches leaves the unifier alone, so the conjugate the
    renaming of a target produces is the unifier itself.
 
-   **And the clause is assembled, down to those two covers.**
-   `exists_finite_cover_xMainStep` covers a main rule given them — the other four rules being in —
-   and `exists_finite_cover_stdTermPhase` composes that with the priority tail
-   (`exists_finite_cover_comp`, the tail being a bisimulation by
-   `exists_prioTail_of_renEq`), which with `exists_finite_cover_of_stdTermPhase` is
-   `prop:terminaison`'s first clause at the procedure's own derivations. So the clause now rests on
-   **one** hypothesis, stated in the rules' own terms:
+   **And the clause is assembled.** `exists_finite_cover_xMainStep` covers a main rule given the
+   two `Context` covers — the other four rules being in — and `exists_finite_cover_stdTermPhase`
+   composes that with the priority tail (`exists_finite_cover_comp`, the tail being a bisimulation
+   by `exists_prioTail_of_renEq`). The two `Context` covers are now in as well
+   (`exists_finite_cover_context₂`, `exists_finite_cover_context₁`, together
+   `exists_finite_cover_context`), each with the datum listed above, the unifier pinned by
+   `Mgu.eq_of_suppIn` and the family `Ys` absorbed by `exists_renInv_of_injOn_fix`; the block
+   follows the renaming by `block₂_ren_of_fix`/`block₁_ren_of_fix` and the unifier is untouched by
+   `rcRen_eq_self_of_fix`. `Context-1` needed one more thing than `Context-2`, and it is finding
+   132: its *second* recipe has to be pinned too.
 
-   > every system has finitely many `XContext₁Step`/`XContext₂Step` successors up to a renaming
-   > reserving §4.1's names, among those keeping the reservations. Then the phase's own cover is the composition of
-   the three (`exists_finite_cover_comp`, with `exists_finite_cover_xPreStar` and
-   `exists_finite_cover_xDiscardStar` for the runs).
+   So **all nine rules are covered**, and the clause is proved outright:
+
+   > `exists_finite_cover_stdReach`: a standard derivation whose phases satisfy §4.5's readings and
+   > §4.1's two conventions reaches finitely many systems **up to a renaming reserving §4.1's
+   > names** — no branching assumed.
+
+   The thesis proves its two clauses separately and joins them with König's lemma; here one
+   induction on `measT` does both at once (`exists_finite_cover_of_measure`,
+   `exists_finite_cover_of_stdTermPhase_of_branching`), which is why no compactness argument
+   appears. What `exists_finite_cover_stdReach` still assumes is only what the measure needs: `ℛ`
+   finite, the subterm property, and a closed `Cst`.
+
+132. **A rule cannot name what a hypothesis chooses: §4.1's fixed constant `c_τ` has to be in the
+   signature, and without it `Context-1` branches infinitely.** The thesis fixes, once and for all
+   (procedure.tex:1052), "une constante publique `c_τ` de sorte `τ` pour chaque `τ` dans la
+   signature", and `Context-1` puts *that* constant at the `z_j` holes: `M' = M{Z_j ↦ c_sort(Z_j)}`.
+   The development had generalised the premise to "any closed public recipe", which is what the
+   soundness and completeness proofs actually use, and which looked free. It is not: the targets of
+   two such steps differ by a closed term, so they lie in **no common renaming class**, and with a
+   public function symbol in the signature the rule has infinitely many successors — the first
+   clause of `prop:terminaison` is *false* for the rule as we had stated it.
+
+   Nothing weaker than a global choice repairs it, and the choice has to be nameable *inside the
+   rule*, so it cannot be a hypothesis of the theorems that use the rule: it is now three fields of
+   `Signature` (`cst`, `cst_arity`, `cst_sort`), with `Specification.cstTerm S α τ` the term. Two
+   remarks on the design:
+
+   * **Publicness stays a hypothesis.** `Kinds` cannot carry it: the signature of Proposition 3.21
+     has no public constant at all (`hash` and the private names), so requiring one would change
+     that proposition's statement. So the rule records `PubTerm (rcp' q) ∧ rcp' q = cstTerm S α q.1`
+     — the choice, and the one reading the other proofs make of it — and the chain that used to
+     thread `hconst : ∀ υ, ∃ c, PubTerm c ∧ c.varFinset = ∅` now threads
+     `hcst : ∀ υ, PubTerm (cstTerm S α υ)` instead, at the same positions (`exists_hole_data`,
+     `exists_context_step`, `Progress`, `Complete`). `Procedure/Contract.lean` pins two statements
+     this changes, and that is the file doing its job.
+   * **Why a field of `Signature` and not a class.** A `[PubCst S]` instance would be included in
+     every declaration that mentions `S` — `XMainStep` and everything wrapping it — and the
+     `unusedSectionVars` linter would then ask for a section wrapper around a large part of the
+     chapter. A field costs the three concrete signatures (`Counterexample.three`, `Handshake.sig`,
+     `ThreeSat.sig`) one line each and is strictly weaker than §3.1.1's standing assumption, which
+     grants infinitely many free public constants of every sort.
 
 ## Plan for the rest, and what the encoding should let us cut
 

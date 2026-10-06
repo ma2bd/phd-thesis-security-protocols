@@ -643,7 +643,7 @@ inductive XMainStep (R : Rules S α) : XSystem S α ι → XSystem S α ι → P
       (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
       (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
       (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
-      (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+      (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
       (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
       (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
       {μ : Subst S α α} {xs : List (Sigma α)}
@@ -742,7 +742,7 @@ inductive XContext₁Step (R : Rules S α) : XSystem S α ι → XSystem S α ι
       (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
       (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = .var (Ys q))
       (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
-      (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅)
+      (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
       (hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2)
       (hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2)
       {μ : Subst S α α} {xs : List (Sigma α)}

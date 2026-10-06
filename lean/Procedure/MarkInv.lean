@@ -1424,7 +1424,8 @@ theorem exists_xMarked_of_mainStep {R : Rules S α} {mk : Marking S α} {Γ Γ' 
       · intro p hp
         rw [Finset.mem_coe, hcl] at hp
         exact absurd hp (by simp)
-    refine ⟨_, ?_, xMarked_context₁ d hrvars hrules hfresh hsame (fun q hq => (hzpub q hq).2)
+    refine ⟨_, ?_, xMarked_context₁ d hrvars hrules hfresh hsame
+      (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
       hsupp hxs hμvars hYnew hqfresh hmk⟩
     refine agree_updSo_updFo (fun p hp hc => ?_) (fun p hp hc => ?_)
     · obtain ⟨q, hq, rfl⟩ := hp

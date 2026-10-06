@@ -79,6 +79,9 @@ about terms, systems and solutions apply to it without unfolding by hand. -/
   arity := fun f => match f with | .hash => 2 | .nm _ => 0
   argSort := fun _ _ => ()
   resSort := fun _ => ()
+  cst := fun _ => Op.nm 0
+  cst_arity := fun _ => rfl
+  cst_sort := fun _ => rfl
 
 instance : Kinds sig where
   Pub := fun f => f = Op.hash

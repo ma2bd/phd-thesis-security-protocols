@@ -32,7 +32,8 @@ info: @Procedure.exists_resolved_of_initial_renClosure : ∀ {S : Preliminaires.
   R → (∀ p ∈ R, Preliminaires.Conv E p.lhs p.rhs) → (∀ p ∈ E, Preliminaires.Conv R p.lhs
   p.rhs) → Preliminaires.Confluent R → Preliminaires.Terminating R → (∀ (υ : S.Srt) (l' r' :
   Preliminaires.Term S α υ), ⟨υ, (l', r')⟩ ∈ R → ∀ (y : α υ), l' ≠ Preliminaires.Term.var y)
-  → (∀ (υ : S.Srt), ∃ c, Specification.PubTerm c ∧ c.varFinset = ∅) → Procedure.WFresh W Γ₀
+  → (∀ (υ : S.Srt), Specification.PubTerm (Specification.cstTerm S α υ))
+  → Procedure.WFresh W Γ₀
   → Specification.SysWF Γ₀ → Specification.Sol E Γ₀ θ → ∃ Λ rc' lv', Procedure.XStdStar
   (Preliminaires.renClosure R) (Procedure.ofCSystemW W Γ₀) Λ ∧ Procedure.XResolved E
   (Preliminaires.renClosure R) Λ ∧ Procedure.RcOk rc' Λ ∧ Procedure.XSatBy E
@@ -49,8 +50,9 @@ info: @Procedure.exists_resolved_of_initial : ∀ {S : Preliminaires.Signature} 
   S.Srt) → α τ → α τ}, Preliminaires.SubtermProperty R → (∀ p ∈ R, Preliminaires.Conv E
   p.lhs p.rhs) → (∀ p ∈ E, Preliminaires.Conv R p.lhs p.rhs) → Preliminaires.Confluent R →
   Preliminaires.Terminating R → (∀ (υ : S.Srt) (l' r' : Preliminaires.Term S α υ), ⟨υ, (l',
-  r')⟩ ∈ R → ∀ (y : α υ), l' ≠ Preliminaires.Term.var y) → (∀ (υ : S.Srt), ∃ c,
-  Specification.PubTerm c ∧ c.varFinset = ∅) → Procedure.WFresh W Γ₀ → Specification.SysWF
+  r')⟩ ∈ R → ∀ (y : α υ), l' ≠ Preliminaires.Term.var y) → (∀ (υ : S.Srt),
+  Specification.PubTerm (Specification.cstTerm S α υ)) → Procedure.WFresh W Γ₀
+  → Specification.SysWF
   Γ₀ → Specification.Sol E Γ₀ θ → (∀ (Θ : Procedure.XSystem S α ι), Procedure.XStdStar R
   (Procedure.ofCSystemW W Γ₀) Θ → Procedure.XRulesFresh R Θ) → ∃ Λ rc' lv',
   Procedure.XStdStar R (Procedure.ofCSystemW W Γ₀) Λ ∧ Procedure.XResolved E R Λ ∧

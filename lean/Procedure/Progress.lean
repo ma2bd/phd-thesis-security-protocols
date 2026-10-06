@@ -118,7 +118,7 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
     (hsig : XSigmaOk Γ) (hrc : RcOk rc Γ) (hnps : XNpsOk Γ)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) (hoff : XRcOff Γ rc)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ y : α υ, t ≠ fun _ => Term.var y)
     (hne : tMulti R lv Γ ≠ 0) :
@@ -149,7 +149,7 @@ theorem exists_progress_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
   · -- a variable a constraint asks for: the `Context` rules
     obtain ⟨X₀, hit⟩ := hded
     obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
-      exists_context_step i₀ hsub hterm hRvar hfresh hconst hwf hstrat hres htot hsig hrc hlevel
+      exists_context_step i₀ hsub hterm hRvar hfresh hcst hwf hstrat hres htot hsig hrc hlevel
         hoff hsat hRE hsep
         (fun υ y t hit' i => normal_of_mem_solFo hsat hnps
           (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i) hrulesnv hit hnn hminw hsame
@@ -216,7 +216,7 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
     (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p) (hoff : XRcOff Γ rc)
     (hsat : XSatBy E R false rc lv Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hsig : XSigmaOk Γ)
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
       ∀ y : α υ, t ≠ fun _ => Term.var y)
     (hnotres : ¬ XResolved E R Γ) :
@@ -239,7 +239,7 @@ theorem exists_main_of_not_resolved {Γ : XSystem S α ι} (i₀ : ι)
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     obtain ⟨Δ, rc', lv', hmove, hrc', hsat', hlt⟩ :=
       exists_progress_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hwf hstrat hres htot
-        hsig hrc hnps hlevel hoff hsat hsep hconst hrulesnv hz
+        hsig hrc hnps hlevel hoff hsat hsep hcst hrulesnv hz
     exact ⟨Δ, rc', lv', hmove, hrc', hsat', Or.inr hlt⟩
 
 end Cases
@@ -857,7 +857,7 @@ theorem xContextPhase_of_data {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hfresh : XRulesFresh R Γ)
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
@@ -875,7 +875,7 @@ theorem xContextPhase_of_data {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
       fun Zs υ A B hmem => soAvoids_of_rcOff hoff fun p hpZ => Or.inr ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩⟩,
       hinv.tot, hinv.toteqn⟩
   obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩ :=
-    exists_context_step i₀ hsub hterm hRvar hfresh hconst hinv.wf hinv.strat hpre.pre hinv.tot
+    exists_context_step i₀ hsub hterm hRvar hfresh hcst hinv.wf hinv.strat hpre.pre hinv.tot
       hinv.sigma hrc₀ hinv₀.levels hoff hsat₀ hRE hinv.sep
       (fun υ y t hit' i => normal_of_mem_solFo hsat₀ hinv.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i)
@@ -903,7 +903,7 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hfresh : XRulesFresh R Γ) (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hnotres : ¬ XResolved E R Γ) :
@@ -927,7 +927,7 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     exact ⟨Λ, rc', lv, hrun, hinv', hres', hrc', hsat', hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     exact exists_phase_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hinv hpre hrc hsat
-      hempty (xContextPhase_of_data i₀ hsub hterm hRE hRvar hfresh hconst hinv hpre hrc
+      hempty (xContextPhase_of_data i₀ hsub hterm hRE hRvar hfresh hcst hinv hpre hrc
         hsat hempty) hz
 
 set_option linter.unusedFintypeInType false in
@@ -946,7 +946,7 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R Γ Θ → XRulesFresh R Θ)
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
@@ -954,7 +954,7 @@ theorem exists_resolved_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subt
   refine exists_resolved_of_phase (Inv := fun Θ rc₀ _ => XPhaseOk Θ rc₀ ∧ XStdStar R Γ Θ) hsub
     (fun rc₀ lv₀ Θ hinvΘ hpreΘ hrcΘ hsatΘ hnotresΘ => ?_) ⟨hinv, .refl Γ⟩ hpre hrc hsat
   obtain ⟨Λ, rc₁, lv₁, hrun, hinvΛ, hpreΛ, hrcΛ, hsatΛ, hlt⟩ :=
-    exists_phase_of_cases i₀ hsub hRE hER hconf hterm hRvar hconst (hfresh Θ hinvΘ.2) hinvΘ.1
+    exists_phase_of_cases i₀ hsub hRE hER hconf hterm hRvar hcst (hfresh Θ hinvΘ.2) hinvΘ.1
       hpreΘ hrcΘ hsatΘ hnotresΘ
   exact ⟨Λ, rc₁, lv₁, hrun, ⟨hinvΛ, hinvΘ.2.trans hrun⟩, hpreΛ, hrcΛ, hsatΛ, hlt⟩
 

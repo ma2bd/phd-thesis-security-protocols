@@ -1643,6 +1643,47 @@ theorem finite_splits {β : Type*} (l : List β) :
     obtain ⟨h3, h4⟩ := List.cons.inj h2
     exact Prod.ext h1 (Prod.ext h3 h4)
 
+/-- **A list has finitely many two-way splittings**, which is the datum of a rule that fires at a
+*position* rather than at an item — the two `Context` rules insert their block at a split. -/
+theorem finite_splits₂ {β : Type*} (l : List β) :
+    {p : List β × List β | l = p.1 ++ p.2}.Finite := by
+  refine Set.Finite.of_finite_image (f := fun p : List β × List β => p.1.length) ?_ ?_
+  · refine (Set.finite_Iic l.length).subset ?_
+    rintro n ⟨p, hp, rfl⟩
+    have hlen : l.length = p.1.length + p.2.length := by rw [hp, List.length_append]
+    refine Set.mem_Iic.mpr ?_
+    dsimp only
+    omega
+  · rintro p hp q hq hlen
+    exact Prod.ext (List.append_inj_left (hp.symm.trans hq) hlen)
+      (List.append_inj_right (hp.symm.trans hq) hlen)
+
+/-- **A list is related pointwise to its own image**, which is how a rule that reuses one of the
+system's rules at each hole exhibits the list of items as its datum. -/
+theorem forall₂_map_self {A B : Type*} (f : A → B) (l : List A) :
+    List.Forall₂ (fun a b => b = f a) l (l.map f) := by
+  induction l with
+  | nil => exact .nil
+  | cons a l ih => exact .cons rfl ih
+
+/-- **And two lists related pointwise to the same list agree where it looks.** A rule that reuses
+one of the system's own rules at each hole of a decomposition is read off the **list** of the items
+it reuses, and this is what makes that list a datum: two steps reusing the same items reuse the same
+recipes and the same values. -/
+theorem eq_of_forall₂_eq {A B : Type*} {f g : A → B} :
+    ∀ {l : List A} {m : List B}, List.Forall₂ (fun a b => b = f a) l m →
+      List.Forall₂ (fun a b => b = g a) l m → ∀ a ∈ l, f a = g a := by
+  intro l m h₁
+  induction h₁ with
+  | nil => intro _ a ha; exact absurd ha (by simp)
+  | @cons a b l' m' hab h ih =>
+    intro h₂ c hc
+    cases h₂ with
+    | cons hab' h' =>
+      rcases List.mem_cons.mp hc with rfl | hc'
+      · rw [← hab, hab']
+      · exact ih h' c hc'
+
 /-- **And a finite set of names can be avoided, as many times over as a rule needs.** This is the
 second half: a rule draws fresh variables, and a cover has to pick them canonically. Where §4.1
 says "une variable fraîche" it presupposes a supply, and at this encoding the supply has to avoid
@@ -2831,6 +2872,632 @@ theorem exists_finite_cover_stdTermPhase [Nonempty ι] (i₀ : ι) (hR : R.Finit
 
 end MainCover
 
+/-! ### The two `Context` rules' covers
+
+A `Context` step is read off more data than any other rule, and all of it is finite: the **split**
+at which the block goes (`finite_splits₂`), the **rewrite rule** (`ℛ` is finite), a
+**decomposition** of its left-hand side (`decomp_univ_finite`, which the thesis asserts in
+passing), the second
+**context** at `Context-2` (`ctxsOver_finite`), the **items** it reuses at the holes — one of the
+system's own rules per hole — and the list `xs`, the unifier being determined by it
+(`Mgu.eq_of_suppIn`, finding 131). What is left over is the family `Ys` of fresh variables the
+block binds, and that is absorbed by a renaming exactly as at `Imitate`.
+-/
+
+section ContextCover
+
+variable {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+
+/-- **The data a `Context` step reads off its rewrite rule**: the left-hand side, a decomposition of
+it and a context over the right-hand side. A sigma, because a decomposition's *type* depends on the
+term it decomposes. -/
+def CtxData : Type := Σ τ₀ : S.Srt, Σ l : Term S α τ₀, Decomp l × Term S (Hole S α) τ₀
+
+/-- **And there are finitely many of them**, over a finite rule set. -/
+theorem finite_ctxData (hR : R.Finite) :
+    {q : CtxData (S := S) (α := α) | ∃ r : Term S α q.1, (⟨q.1, q.2.1, r⟩ : Rule S α) ∈ R ∧
+      q.2.2.2 ∈ ctxsOver r}.Finite := by
+  refine (hR.biUnion fun rule _ =>
+    ((decomp_univ_finite (Rule.lhs rule)).prod (ctxsOver_finite (Rule.rhs rule))).image
+      (fun p => (⟨rule.1, Rule.lhs rule, p⟩ : CtxData (S := S) (α := α)))).subset ?_
+  rintro ⟨τ₀, l, d, ctx'⟩ ⟨r, hmem, hctx⟩
+  exact Set.mem_biUnion hmem ⟨(d, ctx'), ⟨Set.mem_univ d, hctx⟩, rfl⟩
+
+/-- **`Context-2` branches finitely up to renaming.** The datum is everything but the family of
+fresh variables the block binds: the split the block goes at, the rule with its decomposition and
+its second context, the items the step reuses at the holes — related to the holes pointwise, which
+is what makes a *list* of them a datum — and the list `xs`, which with `Mgu.eq_of_suppIn` pins the
+unifier. Two steps at the same datum then differ only in that family, and the renaming carrying one
+onto the other is `exists_renInv_of_injOn_fix`, exactly as at `Imitate`; the block follows it by
+`block₂_ren_of_fix` and the unifier is untouched by `rcRen_eq_self_of_fix`. -/
+theorem exists_finite_cover_context₂ (i₀ : ι) (hR : R.Finite) (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XContext₂Step R Γ Δ → XResvd R Z Δ →
+        ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ := by
+  classical
+  suffices h : ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, (XContext₂Step R Γ Δ ∧ XResvd R Z Δ) →
+        ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ by
+    obtain ⟨T, hT, hcov⟩ := h
+    exact ⟨T, hT, fun Δ h₁ h₂ => hcov Δ ⟨h₁, h₂⟩⟩
+  refine exists_finite_cover_of_data
+    (D := {q : (XSystem S α ι × XSystem S α ι) × CtxData (S := S) (α := α) ×
+        List (XItem S α ι) × List (Sigma α) |
+      (Γ = q.1.1 ++ q.1.2) ∧
+      (∃ r : Term S α q.2.1.1, (⟨q.2.1.1, q.2.1.2.1, r⟩ : Rule S α) ∈ R ∧
+        q.2.1.2.2.2 ∈ ctxsOver r) ∧
+      (q.2.2.1.length ≤ (q.2.1.2.2.1).ls.length ∧ ∀ it ∈ q.2.2.1, it ∈ Γ) ∧
+      (q.2.2.2.Nodup ∧ ∀ p ∈ q.2.2.2, p ∈ xVars Γ ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α)))})
+    ?_
+    (P := fun Δ q => ∃ (Ys : (q' : Sigma (Hole S α)) → α q'.1) (rcp : Subst S (Hole S α) α)
+      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (μ : Subst S α α),
+      Γ = q.1.1 ++ q.1.2 ∧
+      List.Forall₂ (fun q' it => it = XItem.know (rcp q'.1 q'.2) (tv q'.1 q'.2))
+        (q.2.1.2.2.1).ls q.2.2.1 ∧
+      (∀ q' ∈ (q.2.1.2.2.1).ls, ∀ p ∈ (rcp q'.1 q'.2).varFinset, p ∈ xVars Γ) ∧
+      (∀ q' ∈ (q.2.1.2.2.1).ys ++ (q.2.1.2.2.1).zs, rcp q'.1 q'.2 = Term.var (Ys q')) ∧
+      (∀ q' ∈ (q.2.1.2.2.1).ys ++ (q.2.1.2.2.1).zs,
+        (⟨q'.1, Ys q'⟩ : Sigma α) ∉ xVars Γ) ∧
+      (∀ q' ∈ (q.2.1.2.2.1).ys ++ (q.2.1.2.2.1).zs,
+        (⟨q'.1, Ys q'⟩ : Sigma α) ∉ xResvdSet R Z) ∧
+      (∀ q' ∈ (q.2.1.2.2.1).ys ++ (q.2.1.2.2.1).zs,
+        (⟨q'.1, Ys q'⟩ : Sigma α) ∉ q.2.2.2) ∧
+      (∀ q' ∈ (q.2.1.2.2.1).ys ++ (q.2.1.2.2.1).zs, ∀ q'' ∈ (q.2.1.2.2.1).pars,
+        (⟨q'.1, Ys q'⟩ : Sigma α) ∉ (↑(q''.2).varFinset : Set (Sigma α))) ∧
+      (∀ q' ∈ (q.2.1.2.2.1).ys ++ (q.2.1.2.2.1).zs,
+        ∀ q'' ∈ (q.2.1.2.2.1).ys ++ (q.2.1.2.2.1).zs,
+        (⟨q'.1, Ys q'⟩ : Sigma α) = ⟨q''.1, Ys q''⟩ → q' = q'') ∧
+      (∀ q' ∈ (q.2.1.2.2.1).pars, ∀ p ∈ (q'.2).varFinset, p ∉ xVars Γ) ∧
+      (∀ q' : Sigma (Hole S α), HoleIn q' (q.2.1.2.2.2) → q' ∈ (q.2.1.2.2.1).pars) ∧
+      Mgu μ ((q.2.1.2.2.1).ls.map fun q' => (⟨q'.1, tv q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) ∧
+      (∀ p : Sigma α, p ∉ q.2.2.2 → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ q.2.2.2, ∀ w ∈ (μ p.1 p.2).varFinset, w ∉ q.2.2.2) ∧
+      (∀ p ∈ q.2.2.2, p ∈ xVars Γ ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α))) ∧
+      (∀ p ∈ q.2.2.2, ∀ w ∈ (μ p.1 p.2).varFinset, w ∈ xVars Γ ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α))) ∧
+      Δ = xSubstFo μ (q.1.1 ++ (q.2.1.2.2.1).block₂ Ys rcp (q.2.1.2.2.2) ++ q.1.2) ++
+        xRecordsFo q.2.2.2 μ)
+    ?_ ?_
+  · -- the datum set is finite
+    have hvarsfin : (xVars Γ ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α))).Finite :=
+      (xVars_finite Γ).union (hR.biUnion fun rule _ =>
+        (Rule.lhs rule).varFinset.finite_toSet.union (Rule.rhs rule).varFinset.finite_toSet)
+    refine ((finite_ctxData hR).biUnion fun c _ =>
+      (((finite_splits₂ Γ).prod ((finite_lists_of_finite Γ.finite_toSet
+          (c.2.2.1).ls.length).prod (finite_nodup_lists hvarsfin))).image
+        (fun p => (p.1, c, p.2.1, p.2.2)))).subset ?_
+    rintro q ⟨hsplit, hc, ⟨hlen, hitems⟩, hxsnd, hxs⟩
+    exact Set.mem_biUnion hc ⟨(q.1, q.2.2.1, q.2.2.2),
+      ⟨hsplit, ⟨hlen, hitems⟩, hxsnd, hxs⟩, rfl⟩
+  · -- every successor arises at such a datum
+    rintro Δ ⟨hstep, hres⟩
+    cases hstep with
+    | @mk Γ₁ Γ₂ τ₀ l r hR' d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
+        hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars
+        hmgu hμfix =>
+      -- the invented variables are the target's own, so the reservations miss them
+      have hYsΔ : ∀ q' ∈ d.ys ++ d.zs, (⟨q'.1, Ys q'⟩ : Sigma α) ∉ xResvdSet R Z := by
+        intro q' hq' hc
+        have hmem : (⟨q'.1, Ys q'⟩ : Sigma α) ∈ xVars
+            (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+          refine mem_xVars_of_mem_xIntro ?_
+          rcases List.mem_append.mp hq' with hq'' | hq''
+          · refine Set.mem_biUnion
+              (x := XItem.substFo μ (XItem.ded (ι := ι) (Ys q') (fun _ => q'.2))) ?_ rfl
+            refine List.mem_append_left _ (List.mem_map.mpr
+              ⟨XItem.ded (Ys q') (fun _ => q'.2), ?_, rfl⟩)
+            refine List.mem_append_left _ (List.mem_append_right _
+              (List.mem_append_left _ (List.mem_append_left _ ?_)))
+            exact List.mem_map.mpr ⟨q', hq'', rfl⟩
+          · refine Set.mem_biUnion
+              (x := XItem.substFo μ (XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp)
+                (ctx'.subst rcp))) ?_ ?_
+            · refine List.mem_append_left _ (List.mem_map.mpr
+                ⟨XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (ctx'.subst rcp), ?_, rfl⟩)
+              refine List.mem_append_left _ (List.mem_append_right _
+                (List.mem_append_right _ ?_))
+              exact List.mem_cons_self ..
+            · exact List.mem_map.mpr ⟨q', hq'', rfl⟩
+        rcases hc with ⟨qz, hqz⟩ | ⟨rule, hrule, hp⟩
+        · exact hres.zed qz (hqz ▸ hmem)
+        · exact hres.rules rule hrule _ hp hmem
+      -- a variable of one of the two terms the step unifies is the system's or the rule's
+      have hloc : ∀ p : Sigma α, (∃ q' ∈ d.ls,
+          p ∈ Val.vars (tv q'.1 q'.2) ∪ (↑(q'.2).varFinset : Set (Sigma α))) →
+          p ∈ xVars (Γ₁ ++ Γ₂) ∪ ⋃ rule ∈ R,
+            (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α)) := by
+        rintro p ⟨q', hq', h | h⟩
+        · exact Or.inl (mem_xVars_of_mem_xValVars (Set.mem_biUnion (hrules q' hq') h))
+        · refine Or.inr (Set.mem_biUnion hR' (Or.inl ?_))
+          exact d.varFinset_subset_of_mem_pars
+            (List.mem_append_left _ (List.mem_append_left _ hq')) h
+      -- the items the step reuses at the holes are the system's own
+      have hitemsΓ : ∀ it ∈ d.ls.map (fun q' => XItem.know (rcp q'.1 q'.2) (tv q'.1 q'.2)),
+          it ∈ Γ₁ ++ Γ₂ := by
+        intro it hit
+        obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hit
+        exact hrules q' hq'
+      -- and so are the recipes it reuses, variables and all
+      have hrcpΓ : ∀ q' ∈ d.ls, ∀ p ∈ (rcp q'.1 q'.2).varFinset, p ∈ xVars (Γ₁ ++ Γ₂) := by
+        intro q' hq' p hp
+        refine Or.inl (Or.inr (Set.mem_biUnion (hrules q' hq') ?_))
+        change p ∈ (↑(rcp q'.1 q'.2).varFinset : Set (Sigma α))
+        exact Finset.mem_coe.mpr hp
+      exact ⟨((Γ₁, Γ₂), ⟨τ₀, l, (d, ctx')⟩,
+          d.ls.map (fun q' => XItem.know (rcp q'.1 q'.2) (tv q'.1 q'.2)), xs),
+        ⟨rfl, ⟨r, hR', hinst'⟩, ⟨by simp, hitemsΓ⟩, hxsnd, fun p hp => hloc p (hxs p hp)⟩,
+        Ys, rcp, tv, μ, rfl, forall₂_map_self _ _, hrcpΓ, hfresh,
+        (fun q' hq' hc => hYnew q' hq' (Or.inl (Or.inl hc))), hYsΔ,
+        (fun q' hq' hc => hYnew q' hq' (Or.inl (Or.inr hc))),
+        (fun q' hq' q'' hq'' hc => hYnew q' hq' (Or.inr (Set.mem_biUnion hq'' hc))),
+        hYinj, hqfresh, hvars', hmgu i₀, hsupp, (fun p hp w hw => (hμimg p hp w hw).1),
+        (fun p hp => hloc p (hxs p hp)), (fun p hp w hw => hloc w (hμvars p hp w hw)), rfl⟩
+  · -- and two successors at the same datum are renamings of each other
+    rintro Δ Δ' ⟨⟨Γ₁, Γ₂⟩, ⟨τ₀, l, d, ctx'⟩, items, xs⟩ - -
+      ⟨Ys, rcp, tv, μ, rfl, hitems, hrcpΓ, hfresh, hYΓ, hYV, hYxs, hYpars, hYinj, -,
+        hvars', hmgu, hsupp, hμimg, hxsV, hμV, rfl⟩
+      ⟨Ys', rcp', tv', μ', -, hitems', -, hfresh', hYΓ', hYV', hYxs', hYpars', hYinj', -, -,
+        hmgu', hsupp', -, -, -, rfl⟩
+    dsimp only
+    -- the items the two steps reuse pin their recipes and their values at the holes
+    have hrcpls : ∀ q' ∈ d.ls, rcp q'.1 q'.2 = rcp' q'.1 q'.2 ∧
+        tv q'.1 q'.2 = tv' q'.1 q'.2 := by
+      intro q' hq'
+      have h := eq_of_forall₂_eq hitems hitems' q' hq'
+      simp only [XItem.know.injEq, heq_eq_eq, true_and] at h
+      exact h
+    -- so the two steps unify the same problem, and their unifiers coincide (finding 131)
+    have hmgu'' : Mgu μ' (d.ls.map fun q' => (⟨q'.1, tv q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) := by
+      rw [List.map_congr_left fun q' hq' => by rw [(hrcpls q' hq').2]]
+      exact hmgu'
+    obtain rfl : μ = μ' :=
+      funext fun υ => funext fun x => hmgu.eq_of_suppIn hmgu'' hsupp hsupp' hμimg ⟨υ, x⟩
+    -- the renaming carrying one family of fresh variables onto the other
+    have hmemW : ∀ p : Sigma α,
+        p ∈ ((d.ys ++ d.zs).map fun q' => (⟨q'.1, Ys q'⟩ : Sigma α)).toFinset ↔
+          ∃ q' ∈ d.ys ++ d.zs, p = (⟨q'.1, Ys q'⟩ : Sigma α) := by
+      intro p
+      rw [List.mem_toFinset, List.mem_map]
+      constructor
+      · rintro ⟨q', hq', rfl⟩
+        exact ⟨q', hq', rfl⟩
+      · rintro ⟨q', hq', rfl⟩
+        exact ⟨q', hq', rfl⟩
+    have hex : ∀ p : Sigma α, ∃ y : α p.1,
+        ∀ q' ∈ d.ys ++ d.zs, p = (⟨q'.1, Ys q'⟩ : Sigma α) →
+          (⟨p.1, y⟩ : Sigma α) = ⟨q'.1, Ys' q'⟩ := by
+      intro p
+      by_cases hp : ∃ q' ∈ d.ys ++ d.zs, p = (⟨q'.1, Ys q'⟩ : Sigma α)
+      · obtain ⟨q', hq', rfl⟩ := hp
+        refine ⟨Ys' q', fun q'' hq'' hq => ?_⟩
+        obtain rfl : q' = q'' := hYinj q' hq' q'' hq'' hq
+        rfl
+      · exact ⟨p.2, fun q' hq' hq => absurd ⟨q', hq', hq⟩ hp⟩
+    choose g hg using hex
+    have hinjW : ∀ p ∈ ((d.ys ++ d.zs).map fun q' => (⟨q'.1, Ys q'⟩ : Sigma α)).toFinset,
+        ∀ w ∈ ((d.ys ++ d.zs).map fun q' => (⟨q'.1, Ys q'⟩ : Sigma α)).toFinset,
+        p.1 = w.1 → (⟨p.1, g p⟩ : Sigma α) = ⟨w.1, g w⟩ → p = w := by
+      intro p hp w hw _ hgw
+      obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hp
+      obtain ⟨q'', hq'', rfl⟩ := (hmemW w).mp hw
+      rw [hg _ q' hq' rfl, hg _ q'' hq'' rfl] at hgw
+      exact congrArg (fun k : Sigma (Hole S α) => (⟨k.1, Ys k⟩ : Sigma α))
+        (hYinj' q' hq' q'' hq'' hgw)
+    obtain ⟨ρ, σ, hinv, hagree, hfixρ⟩ := exists_renInv_of_injOn_fix _ g hinjW
+    -- what it does: the two families, and nothing else
+    have hYsρ : ∀ q' ∈ d.ys ++ d.zs, ρ q'.1 (Ys q') = Ys' q' := by
+      intro q' hq'
+      have h := hagree _ ((hmemW _).mpr ⟨q', hq', rfl⟩)
+      have h2 := hg (⟨q'.1, Ys q'⟩ : Sigma α) q' hq' rfl
+      simp only [Sigma.mk.injEq, heq_eq_eq, true_and] at h2
+      rw [h, h2]
+    have hfixΓ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), ρ p.1 p.2 = p.2 := by
+      intro p hp
+      refine hfixρ p (fun hc => ?_) fun w hw hwe => ?_
+      · obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hc
+        exact hYΓ q' hq' hp
+      · obtain ⟨q', hq', rfl⟩ := (hmemW w).mp hw
+        rw [hg _ q' hq' rfl] at hwe
+        exact hYΓ' q' hq' (hwe ▸ hp)
+    have hfixV : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2 := by
+      intro p hp
+      refine hfixρ p (fun hc => ?_) fun w hw hwe => ?_
+      · obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hc
+        exact hYV q' hq' hp
+      · obtain ⟨q', hq', rfl⟩ := (hmemW w).mp hw
+        rw [hg _ q' hq' rfl] at hwe
+        exact hYV' q' hq' (hwe ▸ hp)
+    have hfixxs : ∀ p ∈ xs, ρ p.1 p.2 = p.2 := by
+      intro p hp
+      refine hfixρ p (fun hc => ?_) fun w hw hwe => ?_
+      · obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hc
+        exact hYxs q' hq' hp
+      · obtain ⟨q', hq', rfl⟩ := (hmemW w).mp hw
+        rw [hg _ q' hq' rfl] at hwe
+        exact hYxs' q' hq' (hwe ▸ hp)
+    have hfixpars : ∀ q' ∈ d.pars, ∀ p ∈ (q'.2).varFinset, ρ p.1 p.2 = p.2 := by
+      intro q₀ hq₀ p hp
+      refine hfixρ p (fun hc => ?_) fun w hw hwe => ?_
+      · obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hc
+        exact hYpars q' hq' q₀ hq₀ (Finset.mem_coe.mpr hp)
+      · obtain ⟨q', hq', rfl⟩ := (hmemW w).mp hw
+        rw [hg _ q' hq' rfl] at hwe
+        exact hYpars' q' hq' q₀ hq₀ (Finset.mem_coe.mpr (hwe ▸ hp))
+    -- the unifier is untouched: its support and its images are the system's or the rule's
+    have hfixVμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂) ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α)),
+        ρ p.1 p.2 = p.2 := by
+      rintro p (hp | hp)
+      · exact hfixΓ p hp
+      · obtain ⟨rule, hrule, hp'⟩ := Set.mem_iUnion₂.mp hp
+        refine hfixV p (Or.inr ⟨rule, hrule, ?_⟩)
+        rcases hp' with h | h
+        · exact Finset.mem_union_left _ (Finset.mem_coe.mp h)
+        · exact Finset.mem_union_right _ (Finset.mem_coe.mp h)
+    have hrc : rcRen ρ σ μ = μ := by
+      refine rcRen_eq_self_of_fix hinv (V := xVars (Γ₁ ++ Γ₂) ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α)))
+        (fun p hp => ?_) (fun p hp w hw => ?_) hfixVμ
+      · by_cases hxp : p ∈ xs
+        · exact hxsV p hxp
+        · exact absurd (hsupp p hxp) hp
+      · by_cases hxp : p ∈ xs
+        · exact hμV p hxp w hw
+        · rw [hsupp p hxp, Term.varFinset_var, Finset.mem_singleton] at hw
+          subst hw
+          exact hp
+    -- so the two targets correspond under it
+    refine ⟨ρ, σ, hinv, hfixV, ?_⟩
+    have h1 : xRen ρ Γ₁ = Γ₁ :=
+      xRen_eq_self_of_fix fun p hp =>
+        hfixΓ p (xVars_mono (fun it hit => List.mem_append_left _ hit) hp)
+    have h2 : xRen ρ Γ₂ = Γ₂ :=
+      xRen_eq_self_of_fix fun p hp =>
+        hfixΓ p (xVars_mono (fun it hit => List.mem_append_right _ hit) hp)
+    have hblock : xRen ρ (d.block₂ (ι := ι) Ys rcp ctx') = d.block₂ Ys' rcp' ctx' := by
+      refine block₂_ren_of_fix d ctx' hvars' hYsρ hfixpars fun q₀ hq₀ => ?_
+      have hcase : q₀ ∈ d.ls ∨ q₀ ∈ d.ys ++ d.zs := by
+        simp only [Decomp.pars, List.mem_append] at hq₀
+        rcases hq₀ with (h | h) | h
+        · exact Or.inl h
+        · exact Or.inr (List.mem_append_left _ h)
+        · exact Or.inr (List.mem_append_right _ h)
+      rcases hcase with hq | hq
+      · rw [(hrcpls q₀ hq).1]
+        exact Term.subst_ren_eq_self fun p hp =>
+          hfixΓ p (hrcpΓ q₀ hq p ((hrcpls q₀ hq).1 ▸ hp))
+      · rw [hfresh q₀ hq, hfresh' q₀ hq, Term.subst_var, Ren.toSubst_apply, hYsρ q₀ hq]
+    have hxsρ : (xs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) = xs := by
+      refine (List.map_congr_left fun p hp => ?_).trans (List.map_id _)
+      rw [hfixxs p hp]
+      rfl
+    rw [xRen_append, ← xSubstFo_ren hinv.left, xRecordsFo_ren hinv, hrc, xRen_append,
+      xRen_append, h1, h2, hblock, hxsρ]
+
+/-- **The data a `Context-1` step reads off its rewrite rule**: the rule itself — both sides, since
+the right-hand side is what the rule the step *adds* derives — and a decomposition of its left-hand
+side. -/
+def Ctx₁Data : Type := Σ τ₀ : S.Srt, Σ l : Term S α τ₀, Term S α τ₀ × Decomp l
+
+/-- **And there are finitely many of them**, over a finite rule set. -/
+theorem finite_ctx₁Data (hR : R.Finite) :
+    {q : Ctx₁Data (S := S) (α := α) |
+      (⟨q.1, q.2.1, q.2.2.1⟩ : Rule S α) ∈ R}.Finite := by
+  refine (hR.biUnion fun rule _ => (decomp_univ_finite (Rule.lhs rule)).image
+    (fun d => (⟨rule.1, Rule.lhs rule, (Rule.rhs rule, d)⟩ :
+      Ctx₁Data (S := S) (α := α)))).subset ?_
+  rintro ⟨τ₀, l, r, d⟩ hmem
+  exact Set.mem_biUnion hmem ⟨d, Set.mem_univ d, rfl⟩
+
+/-- **`Context-1` branches finitely up to renaming.** The datum is the same as `Context-2`'s with
+the rule's right-hand side in place of the second context, and the argument is the same, with one
+addition: the second recipe `M'` is pinned too, being the offered one away from the `z_j` and the
+*fixed* constant `c_τ` at them (finding 132) — which is exactly why the thesis fixes that constant
+once and for all, a rule free to choose a closed public recipe each time having infinitely many
+targets even up to renaming. -/
+theorem exists_finite_cover_context₁ (i₀ : ι) (hR : R.Finite) (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, XContext₁Step R Γ Δ → XResvd R Z Δ →
+        ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ := by
+  classical
+  suffices h : ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, (XContext₁Step R Γ Δ ∧ XResvd R Z Δ) →
+        ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ by
+    obtain ⟨T, hT, hcov⟩ := h
+    exact ⟨T, hT, fun Δ h₁ h₂ => hcov Δ ⟨h₁, h₂⟩⟩
+  refine exists_finite_cover_of_data
+    (D := {q : (XSystem S α ι × XSystem S α ι) × Ctx₁Data (S := S) (α := α) ×
+        List (XItem S α ι) × List (Sigma α) |
+      (Γ = q.1.1 ++ q.1.2) ∧
+      ((⟨q.2.1.1, q.2.1.2.1, q.2.1.2.2.1⟩ : Rule S α) ∈ R) ∧
+      (q.2.2.1.length ≤ (q.2.1.2.2.2).ls.length ∧ ∀ it ∈ q.2.2.1, it ∈ Γ) ∧
+      (q.2.2.2.Nodup ∧ ∀ p ∈ q.2.2.2, p ∈ xVars Γ ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α)))})
+    ?_
+    (P := fun Δ q => ∃ (Ys : (q' : Sigma (Hole S α)) → α q'.1)
+      (rcp rcp' : Subst S (Hole S α) α)
+      (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (μ : Subst S α α),
+      Γ = q.1.1 ++ q.1.2 ∧
+      ((⟨q.2.1.1, q.2.1.2.1, q.2.1.2.2.1⟩ : Rule S α) ∈ R) ∧
+      List.Forall₂ (fun q' it => it = XItem.know (rcp q'.1 q'.2) (tv q'.1 q'.2))
+        (q.2.1.2.2.2).ls q.2.2.1 ∧
+      (∀ q' ∈ (q.2.1.2.2.2).ls, ∀ p ∈ (rcp q'.1 q'.2).varFinset, p ∈ xVars Γ) ∧
+      (∀ q' ∈ (q.2.1.2.2.2).ys ++ (q.2.1.2.2.2).zs, rcp q'.1 q'.2 = Term.var (Ys q')) ∧
+      (∀ q' ∈ (q.2.1.2.2.2).ls ++ (q.2.1.2.2.2).ys, rcp' q'.1 q'.2 = rcp q'.1 q'.2) ∧
+      (∀ q' ∈ (q.2.1.2.2.2).zs, rcp' q'.1 q'.2 = cstTerm S α q'.1) ∧
+      (∀ q' ∈ (q.2.1.2.2.2).ys ++ (q.2.1.2.2.2).zs,
+        (⟨q'.1, Ys q'⟩ : Sigma α) ∉ xVars Γ) ∧
+      (∀ q' ∈ (q.2.1.2.2.2).ys ++ (q.2.1.2.2.2).zs,
+        (⟨q'.1, Ys q'⟩ : Sigma α) ∉ xResvdSet R Z) ∧
+      (∀ q' ∈ (q.2.1.2.2.2).ys ++ (q.2.1.2.2.2).zs,
+        (⟨q'.1, Ys q'⟩ : Sigma α) ∉ q.2.2.2) ∧
+      (∀ q' ∈ (q.2.1.2.2.2).ys ++ (q.2.1.2.2.2).zs, ∀ q'' ∈ (q.2.1.2.2.2).pars,
+        (⟨q'.1, Ys q'⟩ : Sigma α) ∉ (↑(q''.2).varFinset : Set (Sigma α))) ∧
+      (∀ q' ∈ (q.2.1.2.2.2).ys ++ (q.2.1.2.2.2).zs,
+        ∀ q'' ∈ (q.2.1.2.2.2).ys ++ (q.2.1.2.2.2).zs,
+        (⟨q'.1, Ys q'⟩ : Sigma α) = ⟨q''.1, Ys q''⟩ → q' = q'') ∧
+      Mgu μ ((q.2.1.2.2.2).ls.map fun q' => (⟨q'.1, tv q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) ∧
+      (∀ p : Sigma α, p ∉ q.2.2.2 → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ q.2.2.2, ∀ w ∈ (μ p.1 p.2).varFinset, w ∉ q.2.2.2) ∧
+      (∀ p ∈ q.2.2.2, p ∈ xVars Γ ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α))) ∧
+      (∀ p ∈ q.2.2.2, ∀ w ∈ (μ p.1 p.2).varFinset, w ∈ xVars Γ ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α))) ∧
+      Δ = xSubstFo μ (q.1.1 ++ (q.2.1.2.2.2).block₁ Ys rcp rcp' (q.2.1.2.2.1) ++ q.1.2) ++
+        xRecordsFo q.2.2.2 μ)
+    ?_ ?_
+  · -- the datum set is finite
+    have hvarsfin : (xVars Γ ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α))).Finite :=
+      (xVars_finite Γ).union (hR.biUnion fun rule _ =>
+        (Rule.lhs rule).varFinset.finite_toSet.union (Rule.rhs rule).varFinset.finite_toSet)
+    refine ((finite_ctx₁Data hR).biUnion fun c _ =>
+      (((finite_splits₂ Γ).prod ((finite_lists_of_finite Γ.finite_toSet
+          (c.2.2.2).ls.length).prod (finite_nodup_lists hvarsfin))).image
+        (fun p => (p.1, c, p.2.1, p.2.2)))).subset ?_
+    rintro q ⟨hsplit, hc, ⟨hlen, hitems⟩, hxsnd, hxs⟩
+    exact Set.mem_biUnion hc ⟨(q.1, q.2.2.1, q.2.2.2),
+      ⟨hsplit, ⟨hlen, hitems⟩, hxsnd, hxs⟩, rfl⟩
+  · -- every successor arises at such a datum
+    rintro Δ ⟨hstep, hres⟩
+    cases hstep with
+    | @mk Γ₁ Γ₂ τ₀ l r hR' d hproper hrsub rcp rcp' zc tv Ys hrules hfresh hsame hzpub hzc
+        hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
+        hqfresh hμvars hmgu hμfix =>
+      -- the invented variables are the target's own, so the reservations miss them
+      have hYsΔ : ∀ q' ∈ d.ys ++ d.zs, (⟨q'.1, Ys q'⟩ : Sigma α) ∉ xResvdSet R Z := by
+        intro q' hq' hc
+        have hmem : (⟨q'.1, Ys q'⟩ : Sigma α) ∈ xVars
+            (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+          refine mem_xVars_of_mem_xIntro ?_
+          rcases List.mem_append.mp hq' with hq'' | hq''
+          · refine Set.mem_biUnion
+              (x := XItem.substFo μ (XItem.ded (ι := ι) (Ys q') (fun _ => q'.2))) ?_ rfl
+            refine List.mem_append_left _ (List.mem_map.mpr
+              ⟨XItem.ded (Ys q') (fun _ => q'.2), ?_, rfl⟩)
+            refine List.mem_append_left _ (List.mem_append_right _
+              (List.mem_append_left _ (List.mem_append_left _ ?_)))
+            exact List.mem_map.mpr ⟨q', hq'', rfl⟩
+          · refine Set.mem_biUnion
+              (x := XItem.substFo μ (XItem.eqn (ι := ι) (d.binders Ys) (d.ctx.subst rcp)
+                (d.ctx.subst rcp'))) ?_ ?_
+            · refine List.mem_append_left _ (List.mem_map.mpr
+                ⟨XItem.eqn (d.binders Ys) (d.ctx.subst rcp) (d.ctx.subst rcp'), ?_, rfl⟩)
+              refine List.mem_append_left _ (List.mem_append_right _
+                (List.mem_append_right _ ?_))
+              exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+            · exact List.mem_map.mpr ⟨q', hq'', rfl⟩
+        rcases hc with ⟨qz, hqz⟩ | ⟨rule, hrule, hp⟩
+        · exact hres.zed qz (hqz ▸ hmem)
+        · exact hres.rules rule hrule _ hp hmem
+      -- a variable of one of the two terms the step unifies is the system's or the rule's
+      have hloc : ∀ p : Sigma α, (∃ q' ∈ d.ls,
+          p ∈ Val.vars (tv q'.1 q'.2) ∪ (↑(q'.2).varFinset : Set (Sigma α))) →
+          p ∈ xVars (Γ₁ ++ Γ₂) ∪ ⋃ rule ∈ R,
+            (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α)) := by
+        rintro p ⟨q', hq', h | h⟩
+        · exact Or.inl (mem_xVars_of_mem_xValVars (Set.mem_biUnion (hrules q' hq') h))
+        · refine Or.inr (Set.mem_biUnion hR' (Or.inl ?_))
+          exact d.varFinset_subset_of_mem_pars
+            (List.mem_append_left _ (List.mem_append_left _ hq')) h
+      -- the items the step reuses at the holes are the system's own
+      have hitemsΓ : ∀ it ∈ d.ls.map (fun q' => XItem.know (rcp q'.1 q'.2) (tv q'.1 q'.2)),
+          it ∈ Γ₁ ++ Γ₂ := by
+        intro it hit
+        obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hit
+        exact hrules q' hq'
+      -- and so are the recipes it reuses, variables and all
+      have hrcpΓ : ∀ q' ∈ d.ls, ∀ p ∈ (rcp q'.1 q'.2).varFinset, p ∈ xVars (Γ₁ ++ Γ₂) := by
+        intro q' hq' p hp
+        refine Or.inl (Or.inr (Set.mem_biUnion (hrules q' hq') ?_))
+        change p ∈ (↑(rcp q'.1 q'.2).varFinset : Set (Sigma α))
+        exact Finset.mem_coe.mpr hp
+      exact ⟨((Γ₁, Γ₂), ⟨τ₀, l, (r, d)⟩,
+          d.ls.map (fun q' => XItem.know (rcp q'.1 q'.2) (tv q'.1 q'.2)), xs),
+        ⟨rfl, hR', ⟨by simp, hitemsΓ⟩, hxsnd, fun p hp => hloc p (hxs p hp)⟩,
+        Ys, rcp, rcp', tv, μ, rfl, hR', forall₂_map_self _ _, hrcpΓ, hfresh, hsame,
+        (fun q' hq' => (hzpub q' hq').2),
+        (fun q' hq' hc => hYnew q' hq' (Or.inl (Or.inl hc))), hYsΔ,
+        (fun q' hq' hc => hYnew q' hq' (Or.inl (Or.inr hc))),
+        (fun q' hq' q'' hq'' hc => hYnew q' hq' (Or.inr (Set.mem_biUnion hq'' hc))),
+        hYinj, hmgu i₀, hsupp, (fun p hp w hw => (hμimg p hp w hw).1),
+        (fun p hp => hloc p (hxs p hp)), (fun p hp w hw => hloc w (hμvars p hp w hw)), rfl⟩
+  · -- and two successors at the same datum are renamings of each other
+    rintro Δ Δ' ⟨⟨Γ₁, Γ₂⟩, ⟨τ₀, l, r, d⟩, items, xs⟩ - -
+      ⟨Ys, rcp, rcpb, tv, μ, rfl, hRmem, hitems, hrcpΓ, hfresh, hsame, hzcst, hYΓ, hYV, hYxs,
+        hYpars, hYinj, hmgu, hsupp, hμimg, hxsV, hμV, rfl⟩
+      ⟨Ys', rcpa, rcpb', tv', μ', -, -, hitems', -, hfresh', hsame', hzcst', hYΓ', hYV', hYxs',
+        hYpars', hYinj', hmgu', hsupp', -, -, -, rfl⟩
+    dsimp only
+    -- the items the two steps reuse pin their recipes and their values at the holes
+    have hrcpls : ∀ q' ∈ d.ls, rcp q'.1 q'.2 = rcpa q'.1 q'.2 ∧
+        tv q'.1 q'.2 = tv' q'.1 q'.2 := by
+      intro q' hq'
+      have h := eq_of_forall₂_eq hitems hitems' q' hq'
+      simp only [XItem.know.injEq, heq_eq_eq, true_and] at h
+      exact h
+    -- so the two steps unify the same problem, and their unifiers coincide (finding 131)
+    have hmgu'' : Mgu μ' (d.ls.map fun q' => (⟨q'.1, tv q'.1 q'.2 i₀, q'.2⟩ : Rule S α)) := by
+      rw [List.map_congr_left fun q' hq' => by rw [(hrcpls q' hq').2]]
+      exact hmgu'
+    obtain rfl : μ = μ' :=
+      funext fun υ => funext fun x => hmgu.eq_of_suppIn hmgu'' hsupp hsupp' hμimg ⟨υ, x⟩
+    -- the renaming carrying one family of fresh variables onto the other
+    have hmemW : ∀ p : Sigma α,
+        p ∈ ((d.ys ++ d.zs).map fun q' => (⟨q'.1, Ys q'⟩ : Sigma α)).toFinset ↔
+          ∃ q' ∈ d.ys ++ d.zs, p = (⟨q'.1, Ys q'⟩ : Sigma α) := by
+      intro p
+      rw [List.mem_toFinset, List.mem_map]
+      constructor
+      · rintro ⟨q', hq', rfl⟩
+        exact ⟨q', hq', rfl⟩
+      · rintro ⟨q', hq', rfl⟩
+        exact ⟨q', hq', rfl⟩
+    have hex : ∀ p : Sigma α, ∃ y : α p.1,
+        ∀ q' ∈ d.ys ++ d.zs, p = (⟨q'.1, Ys q'⟩ : Sigma α) →
+          (⟨p.1, y⟩ : Sigma α) = ⟨q'.1, Ys' q'⟩ := by
+      intro p
+      by_cases hp : ∃ q' ∈ d.ys ++ d.zs, p = (⟨q'.1, Ys q'⟩ : Sigma α)
+      · obtain ⟨q', hq', rfl⟩ := hp
+        refine ⟨Ys' q', fun q'' hq'' hq => ?_⟩
+        obtain rfl : q' = q'' := hYinj q' hq' q'' hq'' hq
+        rfl
+      · exact ⟨p.2, fun q' hq' hq => absurd ⟨q', hq', hq⟩ hp⟩
+    choose g hg using hex
+    have hinjW : ∀ p ∈ ((d.ys ++ d.zs).map fun q' => (⟨q'.1, Ys q'⟩ : Sigma α)).toFinset,
+        ∀ w ∈ ((d.ys ++ d.zs).map fun q' => (⟨q'.1, Ys q'⟩ : Sigma α)).toFinset,
+        p.1 = w.1 → (⟨p.1, g p⟩ : Sigma α) = ⟨w.1, g w⟩ → p = w := by
+      intro p hp w hw _ hgw
+      obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hp
+      obtain ⟨q'', hq'', rfl⟩ := (hmemW w).mp hw
+      rw [hg _ q' hq' rfl, hg _ q'' hq'' rfl] at hgw
+      exact congrArg (fun k : Sigma (Hole S α) => (⟨k.1, Ys k⟩ : Sigma α))
+        (hYinj' q' hq' q'' hq'' hgw)
+    obtain ⟨ρ, σ, hinv, hagree, hfixρ⟩ := exists_renInv_of_injOn_fix _ g hinjW
+    -- what it does: the two families, and nothing else
+    have hYsρ : ∀ q' ∈ d.ys ++ d.zs, ρ q'.1 (Ys q') = Ys' q' := by
+      intro q' hq'
+      have h := hagree _ ((hmemW _).mpr ⟨q', hq', rfl⟩)
+      have h2 := hg (⟨q'.1, Ys q'⟩ : Sigma α) q' hq' rfl
+      simp only [Sigma.mk.injEq, heq_eq_eq, true_and] at h2
+      rw [h, h2]
+    have hfixΓ : ∀ p ∈ xVars (Γ₁ ++ Γ₂), ρ p.1 p.2 = p.2 := by
+      intro p hp
+      refine hfixρ p (fun hc => ?_) fun w hw hwe => ?_
+      · obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hc
+        exact hYΓ q' hq' hp
+      · obtain ⟨q', hq', rfl⟩ := (hmemW w).mp hw
+        rw [hg _ q' hq' rfl] at hwe
+        exact hYΓ' q' hq' (hwe ▸ hp)
+    have hfixV : ∀ p ∈ xResvdSet R Z, ρ p.1 p.2 = p.2 := by
+      intro p hp
+      refine hfixρ p (fun hc => ?_) fun w hw hwe => ?_
+      · obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hc
+        exact hYV q' hq' hp
+      · obtain ⟨q', hq', rfl⟩ := (hmemW w).mp hw
+        rw [hg _ q' hq' rfl] at hwe
+        exact hYV' q' hq' (hwe ▸ hp)
+    have hfixxs : ∀ p ∈ xs, ρ p.1 p.2 = p.2 := by
+      intro p hp
+      refine hfixρ p (fun hc => ?_) fun w hw hwe => ?_
+      · obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hc
+        exact hYxs q' hq' hp
+      · obtain ⟨q', hq', rfl⟩ := (hmemW w).mp hw
+        rw [hg _ q' hq' rfl] at hwe
+        exact hYxs' q' hq' (hwe ▸ hp)
+    have hfixpars : ∀ q' ∈ d.pars, ∀ p ∈ (q'.2).varFinset, ρ p.1 p.2 = p.2 := by
+      intro q₀ hq₀ p hp
+      refine hfixρ p (fun hc => ?_) fun w hw hwe => ?_
+      · obtain ⟨q', hq', rfl⟩ := (hmemW p).mp hc
+        exact hYpars q' hq' q₀ hq₀ (Finset.mem_coe.mpr hp)
+      · obtain ⟨q', hq', rfl⟩ := (hmemW w).mp hw
+        rw [hg _ q' hq' rfl] at hwe
+        exact hYpars' q' hq' q₀ hq₀ (Finset.mem_coe.mpr (hwe ▸ hp))
+    -- the rule's own variables are reserved, so the right-hand side is fixed too
+    have hrvars : ∀ p ∈ r.varFinset, ρ p.1 p.2 = p.2 := fun p hp =>
+      hfixV p (Or.inr ⟨⟨τ₀, l, r⟩, hRmem, Finset.mem_union_right _ hp⟩)
+    -- the unifier is untouched: its support and its images are the system's or the rule's
+    have hfixVμ : ∀ p ∈ xVars (Γ₁ ++ Γ₂) ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α)),
+        ρ p.1 p.2 = p.2 := by
+      rintro p (hp | hp)
+      · exact hfixΓ p hp
+      · obtain ⟨rule, hrule, hp'⟩ := Set.mem_iUnion₂.mp hp
+        refine hfixV p (Or.inr ⟨rule, hrule, ?_⟩)
+        rcases hp' with h | h
+        · exact Finset.mem_union_left _ (Finset.mem_coe.mp h)
+        · exact Finset.mem_union_right _ (Finset.mem_coe.mp h)
+    have hrc : rcRen ρ σ μ = μ := by
+      refine rcRen_eq_self_of_fix hinv (V := xVars (Γ₁ ++ Γ₂) ∪ ⋃ rule ∈ R,
+        (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α)))
+        (fun p hp => ?_) (fun p hp w hw => ?_) hfixVμ
+      · by_cases hxp : p ∈ xs
+        · exact hxsV p hxp
+        · exact absurd (hsupp p hxp) hp
+      · by_cases hxp : p ∈ xs
+        · exact hμV p hxp w hw
+        · rw [hsupp p hxp, Term.varFinset_var, Finset.mem_singleton] at hw
+          subst hw
+          exact hp
+    -- so the two targets correspond under it
+    refine ⟨ρ, σ, hinv, hfixV, ?_⟩
+    have h1 : xRen ρ Γ₁ = Γ₁ :=
+      xRen_eq_self_of_fix fun p hp =>
+        hfixΓ p (xVars_mono (fun it hit => List.mem_append_left _ hit) hp)
+    have h2 : xRen ρ Γ₂ = Γ₂ :=
+      xRen_eq_self_of_fix fun p hp =>
+        hfixΓ p (xVars_mono (fun it hit => List.mem_append_right _ hit) hp)
+    have hcase : ∀ q₀ ∈ d.pars, q₀ ∈ d.ls ∨ q₀ ∈ d.ys ++ d.zs := by
+      intro q₀ hq₀
+      simp only [Decomp.pars, List.mem_append] at hq₀
+      rcases hq₀ with (h | h) | h
+      · exact Or.inl h
+      · exact Or.inr (List.mem_append_left _ h)
+      · exact Or.inr (List.mem_append_right _ h)
+    have hrcp₁ : ∀ q₀ ∈ d.pars, (rcp q₀.1 q₀.2).subst ρ.toSubst = rcpa q₀.1 q₀.2 := by
+      intro q₀ hq₀
+      rcases hcase q₀ hq₀ with hq | hq
+      · rw [(hrcpls q₀ hq).1]
+        exact Term.subst_ren_eq_self fun p hp =>
+          hfixΓ p (hrcpΓ q₀ hq p ((hrcpls q₀ hq).1 ▸ hp))
+      · rw [hfresh q₀ hq, hfresh' q₀ hq, Term.subst_var, Ren.toSubst_apply, hYsρ q₀ hq]
+    have hrcp₂ : ∀ q₀ ∈ d.pars, (rcpb q₀.1 q₀.2).subst ρ.toSubst = rcpb' q₀.1 q₀.2 := by
+      intro q₀ hq₀
+      rcases List.mem_append.mp (by rw [Decomp.pars] at hq₀; exact hq₀) with hq | hq
+      · rw [hsame q₀ hq, hsame' q₀ hq]
+        exact hrcp₁ q₀ hq₀
+      · rw [hzcst q₀ hq, hzcst' q₀ hq, cstTerm_subst]
+    have hblock : xRen ρ (d.block₁ (ι := ι) Ys rcp rcpb r) = d.block₁ Ys' rcpa rcpb' r :=
+      block₁_ren_of_fix d hYsρ hfixpars hrvars hrcp₁ hrcp₂
+    have hxsρ : (xs.map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α)) = xs := by
+      refine (List.map_congr_left fun p hp => ?_).trans (List.map_id _)
+      rw [hfixxs p hp]
+      rfl
+    rw [xRen_append, ← xSubstFo_ren hinv.left, xRecordsFo_ren hinv, hrc, xRen_append,
+      xRen_append, h1, h2, hblock, hxsρ]
+
+/-- **The two `Context` covers together** — the hypothesis the main rule's cover and the phase's
+take, now discharged. -/
+theorem exists_finite_cover_context (i₀ : ι) (hR : R.Finite) (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ, (XContext₁Step R Γ Δ ∨ XContext₂Step R Γ Δ) → XResvd R Z Δ →
+        ∃ Δ₀ ∈ T, XRenEq (xResvdSet R Z) Δ Δ₀ := by
+  obtain ⟨T, hT, hcov⟩ := exists_finite_cover_union
+    (r₁ := fun Δ : XSystem S α ι => XContext₁Step R Γ Δ ∧ XResvd R Z Δ)
+    (r₂ := fun Δ : XSystem S α ι => XContext₂Step R Γ Δ ∧ XResvd R Z Δ)
+    (by
+      obtain ⟨T₁, hT₁, hc₁⟩ := exists_finite_cover_context₁ (Z := Z) i₀ hR Γ
+      exact ⟨T₁, hT₁, fun Δ h => hc₁ Δ h.1 h.2⟩)
+    (by
+      obtain ⟨T₂, hT₂, hc₂⟩ := exists_finite_cover_context₂ (Z := Z) i₀ hR Γ
+      exact ⟨T₂, hT₂, fun Δ h => hc₂ Δ h.1 h.2⟩)
+  exact ⟨T, hT, fun Δ hstep hres => hcov Δ (hstep.imp (fun h => ⟨h, hres⟩) fun h => ⟨h, hres⟩)⟩
+
+end ContextCover
+
 end RunStar
 
 section PhaseCover
@@ -2977,5 +3644,67 @@ theorem exists_finite_cover_of_termPhase_of_rules [Nonempty ι] [∀ τ : S.Srt,
     reflTransGen_resvd_of_xDiscardStar hconv hpre.toPrioStar hdis⟩
 
 end PhaseCover
+
+/-! ## `prop:terminaison`, at the procedure's own derivations
+
+Both clauses, with nothing assumed of the branching: a standard derivation whose phases satisfy
+§4.5's readings reaches finitely many systems up to a renaming that reserves §4.1's names. The
+measure well-founds the derivations (`measT_lt_of_phase`, `lem:term_princ`) and the nine rules'
+covers count the branching, the two `Context` rules' among them (`exists_finite_cover_context`).
+-/
+
+section StdBranching
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] [Finite ι] [Nonempty ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {R : Rules S α} {Z : (q : Sigma (Hole S α)) → α q.1}
+  {Cst : (τ : S.Srt) → Term S α τ}
+
+/-- **The clause with the containment dropped**: as at `XTermPhase`
+(`exists_finite_cover_of_termPhase_of_branching`), the cover need not sit inside the successors,
+the measure being what the induction runs on. -/
+theorem exists_finite_cover_of_stdTermPhase_of_branching (i : ι) (hR : R.Finite)
+    (hsubt : SubtermProperty R) (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅)
+    {V : Set (Sigma α)} (hV : xResvdSet R Z ⊆ V)
+    (hfin : ∀ Θ : XSystem S α ι, ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, XSysOk Θ ∧ XStdTermPhase R Z i Θ Λ → ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀)
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, Relation.ReflTransGen
+          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ') Γ Λ →
+        ∃ Λ₀ ∈ T, XRenEq V Λ Λ₀ := by
+  have : Fintype ι := Fintype.ofFinite ι
+  refine exists_finite_cover_of_measure wellFounded_measT (fun Δ => measT R Z Cst Δ i)
+    (fun _ _ h => measT_renEq hV hC h) (fun _ _ h => ?_) (XRenEq.refl V)
+    (fun _ _ _ h h' => h.trans h') (fun Θ Θ' Λ hren hr => ?_) hfin Γ
+  · obtain ⟨Θ, Δ, hside, hok, hresΓ, hoktgt, hconv, hphase, hresΔ, hdis, hstop⟩ :=
+      xTermPhase_of_stdTermPhase h.1 h.2
+    exact measT_lt_of_phase i hR hsubt hC hside hok hresΓ hoktgt hconv hphase hresΔ hdis hstop
+  · obtain ⟨ρ, σ, hinv, hVfix, rfl⟩ := hren
+    obtain ⟨hokΘ, hph⟩ := hr
+    exact ⟨xRen ρ Λ, ⟨xSysOk_ren hinv hokΘ,
+      xStdTermPhase_ren hinv (fun p hp => hVfix p (hV hp)) hph⟩, ⟨ρ, σ, hinv, hVfix, rfl⟩⟩
+
+/-- **Proposition 4.30 (`prop:terminaison`) at the procedure's own derivations.** A standard
+derivation whose phases satisfy §4.5's readings and §4.1's two conventions reaches **finitely many
+systems up to renaming**, with the renaming reserving the names §4.1 reserves — and nothing is
+assumed: the branching is the nine rules' covers, assembled.
+
+The thesis proves the two clauses and appeals to König's lemma; here the one induction on the
+measure does both at once (`exists_finite_cover_of_measure`), which is why no compactness argument
+appears. -/
+theorem exists_finite_cover_stdReach (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, Relation.ReflTransGen
+          (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ') Γ Λ →
+        ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
+  exists_finite_cover_of_stdTermPhase_of_branching (Cst := Cst) i hR hsubt hC subset_rfl
+    (fun Θ => by
+      obtain ⟨T, hT, hcov⟩ := exists_finite_cover_stdTermPhase i hR
+        (fun Γ' => exists_finite_cover_context i hR Γ') Θ
+      exact ⟨T, hT, fun Λ h => hcov Λ h.2⟩)
+    Γ
+
+end StdBranching
 
 end Procedure

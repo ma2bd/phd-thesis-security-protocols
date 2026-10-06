@@ -7869,7 +7869,8 @@ theorem XSysOk.context₁ {R : Rules S α} {Γ Δ : XSystem S α ι} (h : XSysOk
       rcases hc with hc | hc
       · exact hYnew q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
       · exact hYnew q hq (Or.inl (Or.inr hc))
-    refine ⟨xSysWF_context₁ h.wf hrvars hsame hfresh hzpub hleg hunif hcovls hYnew' hYinj
+    refine ⟨xSysWF_context₁ h.wf hrvars hsame hfresh
+        (fun q hq => pubClosed_of_pubCst (hzpub q hq)) hleg hunif hcovls hYnew' hYinj
         hxsnd hxsfresh,
       xStrat_context₁ d hproper ?_ hrules hsame hunif hYnew' h.strat,
       sep_context₁ d ?_ hrules hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hYnew

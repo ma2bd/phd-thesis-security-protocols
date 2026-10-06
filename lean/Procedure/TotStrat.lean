@@ -2094,9 +2094,11 @@ theorem xTotStrat_of_stdStar {Γ₀ : CSystem S α ι} (hwf₀ : SysWF Γ₀) {�
         hzfix μ xs hunif hμ hsupp hxs hleg hcovls hYnew =>
       have hYnew' := fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
         mem_xVars_of_mem_xIntro id))
-      exact ⟨xTotStratSys_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2)
+      exact ⟨xTotStratSys_context₁ d hproper hrules hsame hfresh
+          (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
           hunif hYnew' hwf htot hwfΘ hstratΘ hrun hres,
-        xTotStratEqns_context₁ d hproper hrules hsame hfresh (fun q hq => (hzpub q hq).2) hunif
+        xTotStratEqns_context₁ d hproper hrules hsame hfresh
+          (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2) hunif
           hYnew' hwf htot htote hwfΘ hstratΘ hrun hres⟩
     | @context₂ Γ₁ Γ₂ τ₀ l r hR d hproper ctx' hpub' hinst' hvars' rcp tv Ys hrules hfresh μ xs
         hunif hμ hsupp hxs hleg hcovls hYnew =>

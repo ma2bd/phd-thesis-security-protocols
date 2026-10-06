@@ -1208,7 +1208,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] {ι : Type} {Γ Γ₁ : XSystem S α
 /-- **The four hole functions, assembled**, with every premise the two `Context` rules read off
 them. -/
 theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ : S.Srt} {l : Term S α τ₀}
-    (d : Decomp l) (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (d : Decomp l) (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     {P : (q : Sigma (Hole S α)) → Term S α q.1 → Prop}
     (hls : ∀ q ∈ d.ls, ∃ (M : Term S α q.1) (t : Val S α ι q.1), XRule Γ M t ∧
       XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧ Val.isubst lv t i₀ = (q.2).subst σ ∧
@@ -1219,7 +1219,7 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
       (∀ q ∈ d.ls, XRule Γ (rcp q.1 q.2) (tv q.1 q.2)) ∧
       (∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q)) ∧
       (∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2) ∧
-      (∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ (rcp' q.1 q.2).varFinset = ∅) ∧
+      (∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1) ∧
       (∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2) ∧
       (∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2) ∧
       (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)) ∧
@@ -1243,7 +1243,6 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
   obtain ⟨Ys, hYnew, hYinj⟩ := exists_fresh_holes (d.ys ++ d.zs)
     (List.nodup_append.mpr ⟨hndys, hndzs, fun a ha b hb =>
       hdz a (List.mem_append_right _ ha) b hb⟩) hV
-  choose cs hcs using hconst
   have htot : ∀ q : Sigma (Hole S α), ∃ (M : Term S α q.1) (t : Val S α ι q.1), q ∈ d.ls →
       XRule Γ M t ∧ XRecipeOpen Γ₁ M ∧ Val.vars t ⊆ xCovered Γ₁ ∧
         Val.isubst lv t i₀ = (q.2).subst σ ∧ P q M := by
@@ -1256,9 +1255,10 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
   choose Mf tf hMf using htot
   refine ⟨fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then Mf ⟨υ, m⟩
       else Term.var (Ys ⟨υ, m⟩),
-    fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.zs then cs υ
+    fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.zs then cstTerm S α υ
       else if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then Mf ⟨υ, m⟩ else Term.var (Ys ⟨υ, m⟩),
-    fun υ y => if (⟨υ, Term.var y⟩ : Sigma (Hole S α)) ∈ d.zs then cs υ else Term.var y,
+    fun υ y => if (⟨υ, Term.var y⟩ : Sigma (Hole S α)) ∈ d.zs then cstTerm S α υ
+      else Term.var y,
     fun υ m => if (⟨υ, m⟩ : Sigma (Hole S α)) ∈ d.ls then tf ⟨υ, m⟩ else fun _ => m, Ys,
     fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_,
     fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, fun q hq => ?_, hYnew, hYinj⟩
@@ -1271,7 +1271,7 @@ theorem exists_hole_data [∀ τ : S.Srt, Infinite (α τ)] (i₀ : ι) {τ₀ :
     · simp only [Sigma.eta, show (q ∈ d.zs) = False from eq_false (hlsz q h), ite_false]
     · simp only [Sigma.eta, show (q ∈ d.zs) = False from eq_false (hysz q h), ite_false]
   · simp only [Sigma.eta, hq, ite_true]
-    exact hcs q.1
+    exact ⟨hcst q.1, trivial⟩
   · obtain ⟨⟨z, hz⟩, -⟩ := d.zsVar q hq
     have hq' : (⟨q.1, Term.var z⟩ : Sigma (Hole S α)) ∈ d.zs := by
       rw [← hz]

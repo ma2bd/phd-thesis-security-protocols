@@ -31,6 +31,19 @@ structure Signature where
   argSort : (f : Op) → Fin (arity f) → Srt
   /-- The sort of the result. -/
   resSort : Op → Srt
+  /-- **A designated constant of each sort.** §3.1.1 assumes the signature has infinitely many
+  free public constants of each sort, and §4.1 fixes one of them, `c_τ`, once and for all; the
+  `Context-1` rule *names* it, at the holes its right-hand side does not see. One constant per
+  sort is all the development ever needs of that assumption — much less than §3.1.1 grants — and
+  it is a field rather than a hypothesis because a rule cannot name what a hypothesis chooses:
+  a rule free to pick its own closed public recipe each time would branch infinitely
+  (finding 132). Publicness is *not* required here: it is a `Kinds` matter, and the signature of
+  Proposition 3.21 has no public constant at all. -/
+  cst : Srt → Op
+  /-- `c_τ` is a constant. -/
+  cst_arity : ∀ τ : Srt, arity (cst τ) = 0
+  /-- And it has the sort it is chosen for. -/
+  cst_sort : ∀ τ : Srt, resSort (cst τ) = τ
 
 /-- Well-sorted terms over `S`, with `α τ` the variables of sort `τ`. -/
 inductive Term (S : Signature) (α : S.Srt → Type) : S.Srt → Type where

@@ -877,7 +877,7 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
     (hsep : ∀ p ∈ xValVars (ofCSystem Γ₀), p ∉ xIntro (ofCSystem Γ₀))
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystem Γ₀) Θ → XRulesFresh R Θ) :
@@ -895,7 +895,7 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
       (xPhaseOk_ofCSystem hwf hsat hsep) (xPreResolved_ofCSystem hwf) rcOk_rcOfSol hsat
   obtain ⟨Λ, rc', lv', hrun, hresΛ, hrcΛ, hsatΛ⟩ :=
     exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar
-      (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hconst hinv₀ hres₀ hrc₀ hsat₀
+      (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hcst hinv₀ hres₀ hrc₀ hsat₀
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ⟩
 
 set_option linter.unusedFintypeInType false in
@@ -922,7 +922,7 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
     (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
@@ -949,7 +949,7 @@ theorem exists_resolved_of_initial (i₀ : ι) {Γ₀ : CSystem S α ι}
       (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
   obtain ⟨Λ, rc', lv', hrun, hresΛ, hrcΛ, hsatΛ⟩ :=
     exists_resolved_of_cases i₀ hsub hRE hER hconf hterm hRvar
-      (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hconst hinv₀ hres₀ hrc₀ hsat₀
+      (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hcst hinv₀ hres₀ hrc₀ hsat₀
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ⟩
 
 set_option linter.unusedFintypeInType false in
@@ -982,7 +982,7 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
     (hconf : Confluent R) (hterm : Terminating R)
     (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
       ∀ y : α υ, l' ≠ Term.var y)
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       XStdStar (renClosure R) (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosure R) Λ ∧
@@ -990,7 +990,7 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
   exists_resolved_of_initial i₀ (subtermProperty_renClosure hsub)
     (conv_of_mem_renClosure hRE) (fun p hp => conv_renClosure_iff.mpr (hER p hp))
     (confluent_renClosure_iff.mpr hconf) (terminating_renClosure_iff.mpr hterm)
-    (lhs_ne_var_renClosure hRvar) hconst hW hwf hsol
+    (lhs_ne_var_renClosure hRvar) hcst hW hwf hsol
     (fun Θ _ => xRulesFresh_renClosure_of_subtermProperty hsub Θ)
 
 end Completeness

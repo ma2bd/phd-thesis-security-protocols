@@ -2066,7 +2066,8 @@ theorem xSysWF_of_derivation [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {R
       | discard hded hN => exact ih.discard hN
       | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ
           hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh =>
-        refine xSysWF_context₁ ih ?_ hsame hfresh hzpub hleg hunif hcovls
+        refine xSysWF_context₁ ih ?_ hsame hfresh
+          (fun q hq => pubClosed_of_pubCst (hzpub q hq)) hleg hunif hcovls
           (fun q hq hc => hYnew q hq (Or.inl (((Set.mem_union ..).mp hc).imp
             mem_xVars_of_mem_xIntro id))) hYinj hxsnd hxsfresh
         rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hcl, -⟩

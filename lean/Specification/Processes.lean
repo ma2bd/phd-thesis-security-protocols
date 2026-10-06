@@ -128,6 +128,25 @@ theorem replaceConsts_subst_of_closed {g : ∀ f : S.Op, Option (Term S α (S.re
         Term.subst_app]
       exact congrArg _ (funext fun i => ih i)
 
+/-- **§4.1's fixed constant `c_τ`, as a term.** The sort's designated constant, which the
+signature carries (see `Signature.cst`): the `Context-1` rule puts it at the holes its right-hand
+side does not see, and it is the *same* term at every step, which is what makes that rule branch
+finitely (finding 132). It is closed, so it is a term over any variables. -/
+def cstTerm (S : Signature) (α : S.Srt → Type) (τ : S.Srt) : Term S α τ :=
+  constTerm (S.cst_arity τ) (S.cst_sort τ)
+
+/-- It is closed. -/
+@[simp] theorem varFinset_cstTerm [DecidableEq (Sigma α)] (τ : S.Srt) :
+    (cstTerm S α τ).varFinset = ∅ := varFinset_constTerm ..
+
+/-- A recipe the rules read as `c_τ` is closed. -/
+theorem varFinset_eq_empty_of_eq_cstTerm [DecidableEq (Sigma α)] {τ : S.Srt} {M : Term S α τ}
+    (h : M = cstTerm S α τ) : M.varFinset = ∅ := by rw [h, varFinset_cstTerm]
+
+/-- So substituting in it changes nothing. -/
+@[simp] theorem cstTerm_subst (τ : S.Srt) (θ : Subst S α α) :
+    (cstTerm S α τ).subst θ = cstTerm S α τ := constTerm_subst ..
+
 section Kinds
 
 variable [Kinds S]
@@ -236,6 +255,18 @@ def NamesIn (F : Finset S.Op) {τ : S.Srt} (t : Term S α τ) : Prop :=
 
 theorem PubTerm.namesIn {τ : S.Srt} {t : Term S α τ} (ht : PubTerm t) (F : Finset S.Op) :
     NamesIn F t := fun _n hn hocc => absurd hocc (ht.not_occurs_nm hn)
+
+/-- It is public as soon as the sort's constant is — a `Kinds` assumption, so a hypothesis. -/
+theorem pubTerm_cstTerm {τ : S.Srt} (h : Kinds.Pub (S.cst τ)) :
+    PubTerm (cstTerm S α τ) := fun _ hg => by
+  rw [eq_of_occurs_constTerm _ _ hg]
+  exact h
+
+/-- **The pair the procedure's lemmas read off the rule's record of `c_τ`**: that the recipe it
+puts at a hole is public and closed, which is all they ever ask of it. -/
+theorem pubClosed_of_pubCst [DecidableEq (Sigma α)] {τ : S.Srt} {M : Term S α τ}
+    (h : PubTerm M ∧ M = cstTerm S α τ) : PubTerm M ∧ M.varFinset = ∅ :=
+  ⟨h.1, varFinset_eq_empty_of_eq_cstTerm h.2⟩
 
 end Kinds
 

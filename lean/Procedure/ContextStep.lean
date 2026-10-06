@@ -220,7 +220,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
         l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
         ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
-    (hconst : ∀ υ : S.Srt, ∃ c : Term S α υ, PubTerm c ∧ c.varFinset = ∅)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (htot : XTotStratSys Γ)
     (hsig : XSigmaOk Γ)
     (hrc : RcOk rc Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
@@ -333,7 +333,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
   obtain ⟨rp, rp', zc, tv, Ys, hrulesls, hYfresh, hsameH, hzpub, hzc, hzfix, hlegls, hcovls,
     hmatchls, hPls, hYnew, hYinj⟩ :=
     exists_hole_data (P := fun (q' : Sigma (Hole S α)) (M' : Term S α q'.1) =>
-        M' = (cf q').subst rcp) i₀ d hconst hlsdata hVfin
+        M' = (cf q').subst rcp) i₀ d hcst hlsdata hVfin
   -- the assignment extended at the rewrite rule's own variables by the matcher
   obtain ⟨lv₁, hlv₁Γ, hlv₁V, hlv₁m⟩ := exists_lv_match lv σ l.varFinset hlfresh
   have hholevars : ∀ q ∈ d.pars, (↑(q.2).varFinset : Set (Sigma α)) ⊆ ↑l.varFinset :=
@@ -592,7 +592,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     · rw [hsameH q (List.mem_append_right _ h), hYfresh q (List.mem_append_left _ h),
         Term.varFinset_var, Finset.mem_singleton] at hp
       exact hp
-    · rw [(hzpub q h).2] at hp
+    · rw [varFinset_eq_empty_of_eq_cstTerm (hzpub q h).2] at hp
       exact absurd hp (Finset.notMem_empty p)
   have hYnotin : ∀ q ∈ d.ys,
       (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ q.1 (Ys q)).subterms := by
@@ -1175,7 +1175,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       · exact List.mem_append_right _ h
     have hlegf : XRulesLegal (Γ₁ ++ d.block₁ Ys rp rp' r ++
         (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
-      xRulesLegal_context₁ d hproper hsameH hYfresh hzpub hlegls hwf hstrat
+      xRulesLegal_context₁ d hproper hsameH hYfresh
+        (fun q hq => pubClosed_of_pubCst (hzpub q hq)) hlegls hwf hstrat
     have hparsf : xPars (Γ₁ ++ d.block₁ Ys rp rp' r ++
           (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂)
         ⊆ xPars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) := by
@@ -1191,7 +1192,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       (Γ₂ := (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) (rcp := rp) (rcp' := rp')
       (Ys := Ys) d hproper hrcov hstrat
     have hΓext := solSo_not_mem_context₁ (r := r) d hsameH hYfresh
-      (fun q hq => (hzpub q hq).2) hlegls hYΓ hwf hsig
+      (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2) hlegls hYΓ hwf hsig
     -- the reduct's own variables, and the normality the minimal redex leaves below it
     -- the recipe the step offers: public, and over variables the old assignment already resolves
     have hNpub : PubTerm (d.ctx.subst rp') :=
@@ -1208,7 +1209,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         rcases List.mem_append.mp hq with h | h
         · obtain rfl := hrp' q hq p hp
           exact Or.inr (hYrecipe q h)
-        · rw [(hzpub q h).2] at hp
+        · rw [varFinset_eq_empty_of_eq_cstTerm (hzpub q h).2] at hp
           exact absurd hp (Finset.notMem_empty p))
     have hPls' : ∀ q ∈ d.ls, ∃ w : α q.1,
         (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f rfl Cs).varFinset ∧ rp' q.1 q.2 = rcp q.1 w := by
@@ -1222,7 +1223,7 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
           · obtain rfl := hrp' q hq p hp
             rw [hYrc₁ q h]
             exact ((hcfproper q (hyzp q hq)).subst rcp).subst rc₁
-          · rw [(hzpub q h).2] at hp
+          · rw [varFinset_eq_empty_of_eq_cstTerm (hzpub q h).2] at hp
             exact absurd hp (Finset.notMem_empty p)))
     have hMN : ∀ p ∈ (d.ctx.subst rp').varFinset,
         (⟨S.resSort f, c.sub.subst rc₁⟩ : (ν : S.Srt) × Term S α ν) ∉ (rc₁ p.1 p.2).subterms := by
@@ -1525,7 +1526,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       · exact hYnewf q hq (Or.inl (Or.inl (mem_xVars_of_mem_xIntro hc)))
       · exact hYnewf q hq (Or.inl (Or.inr hc))
     have hwfΔ := xSysWF_context₁ (μ := μ) (xs := xs) (d := d) hwf hrvarsls hsameH hYfresh
-      hzpub hlegls hunif hcovls hYnew'f hYinj hxsnd hxsfresh
+      (fun q hq => pubClosed_of_pubCst (hzpub q hq))
+      hlegls hunif hcovls hYnew'f hYinj hxsnd hxsfresh
     -- the constraints and the records of the old system survive, and no parameter is published
     have hdedmono : ∀ p : Sigma α,
         p ∈ xDed (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) →
@@ -1693,7 +1695,8 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
       fun Zs υ A B hmem => soAvoids_of_rcOff hoffΔ
         (fun p hpZ => ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩),
       dedLevel_xVnps_le_context₁ d hres hstrat hwf hrulesls hsameH hYfresh
-        (fun q hq => (hzpub q hq).2) hlegls hYΓ hsupp hxs hμvars
+        (fun q hq => varFinset_eq_empty_of_eq_cstTerm (hzpub q hq).2)
+        hlegls hYΓ hsupp hxs hμvars
         (fun q hq p hp hc => hqfresh q hq p hp (mem_xVars_of_mem_xValVars hc)),
       _, d.ctx.subst rp',
       xTotStratBut_context₁ d hYnew'f hwf hwfΔ htot,
