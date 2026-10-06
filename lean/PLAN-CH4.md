@@ -6746,7 +6746,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    not mathematical: a decomposition's *type* depends on the rule's left-hand side, so the datum has
    to carry `Σ τ₀, Σ l : Term S α τ₀, Decomp l` and its finiteness has to be assembled from
    `decomp_univ_finite` over the finitely many rules — a dependent-sigma bookkeeping step with no
-   content, which is where this piece should start. Then the phase's own cover is the composition of
+   content, which is where this piece should start.
+
+   **And the half of a phase's cover that is not about the main rule is done.** With `Coalesce`,
+   `Imitate` and `Project` covered, `exists_finite_cover_xStep` discharges the hypothesis the run
+   covers were stated against, so a pre-resolution run (`exists_finite_cover_preStar_resvd`), a
+   `Discard` run (`exists_finite_cover_discardStar_resvd`) and the two composed — a phase's whole
+   **priority tail** (`exists_finite_cover_prioTail_resvd`) — have finitely many ends up to
+   renaming, with nothing left to assume. The predicate they are read along is `XResvd`, and
+   finding 125's reason for it is visible here: a rule may draw its fresh name from a *reserved*
+   one, and two successors that differ in which reserved name they drew lie in no common class, so
+   the clause is false for a bare step and true for one of a standard derivation.
+
+   `rcRen_eq_self_of_fix` is the piece the main rules' covers will need from the renaming: a
+   renaming fixing everything a unifier touches leaves the unifier alone, so the conjugate the
+   renaming of a target produces is the unifier itself. Then the phase's own cover is the composition of
    the three (`exists_finite_cover_comp`, with `exists_finite_cover_xPreStar` and
    `exists_finite_cover_xDiscardStar` for the runs).
 

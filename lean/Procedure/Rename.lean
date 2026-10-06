@@ -1359,6 +1359,39 @@ theorem xSubstSo_ren (h : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) (μ
   rw [xSubstSo, xRen, xRen, xSubstSo, List.map_map, List.map_map]
   exact List.map_congr_left fun it _ => XItem.substSo_ren h μ it
 
+/-- **A renaming that fixes everything a substitution touches leaves the substitution alone.** This
+is what the branching clause needs of the renaming it builds to absorb a rule's invented names: the
+unifier the step applies is read over the system's own variables and the rewrite rule's, and the
+renaming moves neither, so the conjugate is the unifier itself. -/
+theorem rcRen_eq_self_of_fix [DecidableEq (Sigma α)] (hinv : RenInv ρ σ) {μ : Subst S α α}
+    {V : Set (Sigma α)} (hsupp : ∀ p : Sigma α, μ p.1 p.2 ≠ Term.var p.2 → p ∈ V)
+    (hclosed : ∀ p ∈ V, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ V)
+    (hfix : ∀ p ∈ V, ρ p.1 p.2 = p.2) : rcRen ρ σ μ = μ := by
+  -- the inverse fixes `V` too, and so carries its complement into itself
+  have hfixσ : ∀ p ∈ V, σ p.1 p.2 = p.2 := by
+    intro p hp
+    have h := hinv.left p.1 p.2
+    rw [hfix p hp] at h
+    exact h
+  have hout : ∀ p : Sigma α, p ∉ V → (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ V := by
+    intro p hp hc
+    have heq : σ p.1 p.2 = p.2 :=
+      (hfix ⟨p.1, σ p.1 p.2⟩ hc).symm.trans (hinv.right p.1 p.2)
+    rw [heq] at hc
+    exact hp hc
+  funext τ x
+  by_cases hx : (⟨τ, x⟩ : Sigma α) ∈ V
+  · rw [rcRen, hfixσ ⟨τ, x⟩ hx]
+    refine Term.subst_eq_self_of_eq_var fun q hq => ?_
+    rw [Ren.toSubst_apply, hfix q (hclosed ⟨τ, x⟩ hx q hq)]
+  · have h1 : μ τ (σ τ x) = Term.var (σ τ x) := by
+      by_contra hc
+      exact hout ⟨τ, x⟩ hx (hsupp ⟨τ, σ τ x⟩ hc)
+    have h2 : μ τ x = Term.var x := by
+      by_contra hc
+      exact hx (hsupp ⟨τ, x⟩ hc)
+    rw [rcRen, h1, h2, Term.subst_var, Ren.toSubst_apply, hinv.right]
+
 /-- **A renaming carries the one-point substitution to the one-point substitution** at the renamed
 variable and the renamed term, which is how `Coalesce`, `Imitate` and `Project` record what they
 resolve. -/
