@@ -6726,10 +6726,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `rcRen_oneSubst`. The dependent-family map is built by `choose` from a per-variable existence
    statement, which is how the repo avoids transporting between sorts.
 
-   So **seven of the nine rules are done**, and what is left is the two `Context` rules — the same
-   shape as `Imitate`, with the decomposition's `Ys` as the invented family and the block in place
-   of the imitation. Then the phase's own cover is the composition of the three
-   (`exists_finite_cover_comp`, with `exists_finite_cover_xPreStar` and
+   So **seven of the nine rules are done**, and what is left is the two `Context` rules. They are
+   the same shape as `Imitate` — the decomposition's `Ys` are the invented family, absorbed by the
+   same construction — but their datum is the longest, and it is worth listing, because every piece
+   of it is already finite in the development:
+
+   * the **split** `Γ = Γ₁ ++ Γ₂` at which the block goes (a `Context` step fires at a position, not
+     at an item, so this is a two-way split: `finite_splits` has to be read once more, for pairs);
+   * the **rewrite rule** `l → r`, one of finitely many since `ℛ` is finite;
+   * the **decomposition** `d` of `l` — `decomp_univ_finite`, the fact the thesis asserts in
+     passing (procedure.tex:1700–1704), with `Decomp.finite` as the instance;
+   * at `Context-2` the second context `D'`, which is one of `ctxsOver r` (`ctxsOver_finite`);
+   * the **recipes at the `lᵢ`**, each the recipe of a rule of the system — so a choice of one item
+     of `Γ` per hole of `d.ls`, of which there are finitely many;
+   * and the list `xs`, with the unifier then determined by `Mgu.eq_of_suppIn`.
+
+   The target reads only those and `Ys` — `tv` enters the premises, not the block — so the class
+   argument is `Imitate`'s with a longer datum. Then the phase's own cover is the composition of
+   the three (`exists_finite_cover_comp`, with `exists_finite_cover_xPreStar` and
    `exists_finite_cover_xDiscardStar` for the runs).
 
 ## Plan for the rest, and what the encoding should let us cut
