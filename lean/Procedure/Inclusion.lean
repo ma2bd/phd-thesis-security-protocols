@@ -846,7 +846,80 @@ theorem sol_of_conv_replaceConsts_of_positive (hfree : ∀ f, Replaced g f → F
     | neq u v =>
       exact absurd rfl (hpos _ (List.mem_append_right _ (List.mem_cons_self ..)) _ u v)
 
+
 end Backward
+
+/-! ### The induction along the other system
+
+With the three steps in hand the half is an induction along `Σ'`, maintaining
+`λ'(y) =ᴱ κ(λ₀'(y))` for the replacement finding 137 corrects. The `pub` step is the invariant
+carried through the frame's own values; the `ded` step is where the other two go, and it enters here
+as a hypothesis so that the induction and its step can be read apart. -/
+
+section Induction
+
+variable [DecidableEq (Sigma α)] {E : Rules S α} {θ θ₀ : Subst S α α}
+  {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+
+/-- **The invariant transports along a term the constants do not occur in.** Both halves of the
+induction's step are this: a value of the frame, and a recipe of the assignment. -/
+theorem conv_subst_fo_of_invariant {Γ : CSystem S α ι}
+    (hC : ∀ (υ : S.Srt) (z : α υ) (j : ι),
+      Conv E (fo θ Γ υ z j) (replaceConsts g (fo θ₀ Γ υ z j)))
+    {τ : S.Srt} {N : Term S α τ} (hN : ¬ OccursAny (Replaced g) N) (i : ι) :
+    Conv E (N.subst fun υ z => fo θ Γ υ z i)
+      (replaceConsts g (N.subst fun υ z => fo θ₀ Γ υ z i)) := by
+  rw [replaceConsts_subst hN]
+  exact conv_subst_congr fun q _ => hC q.1 q.2 i
+
+/-- **The backward half's induction**, with its `ded` step as a hypothesis. -/
+theorem conv_fo_replaceConsts :
+    ∀ Γ : CSystem S α ι,
+      (∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ), Item.pub w t ∈ Γ → ∀ i : ι,
+        ¬ OccursAny (Replaced g) (t i)) →
+      (∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ), Γ = Γ₁ ++ Item.ded z :: Γ₂ →
+        (∀ (ν : S.Srt) (y : α ν) (j : ι),
+          Conv E (fo θ Γ₁ ν y j) (replaceConsts g (fo θ₀ Γ₁ ν y j))) →
+        ∀ i : ι, Conv E (dsubst (fo θ Γ₁) (θ υ z) i)
+          (replaceConsts g (dsubst (fo θ₀ Γ₁) (θ₀ υ z) i))) →
+      ∀ (υ : S.Srt) (z : α υ) (i : ι),
+        Conv E (fo θ Γ υ z i) (replaceConsts g (fo θ₀ Γ υ z i)) := by
+  intro Γ
+  induction Γ using List.reverseRecOn with
+  | nil =>
+    intro _ _ υ z i
+    rw [fo_nil]
+    change Conv E (Term.var z) (replaceConsts g (Term.var z))
+    rw [replaceConsts_var]
+    exact Relation.EqvGen.refl _
+  | append_singleton Γ it ih =>
+    intro hocc hded υ z i
+    have ihΓ := ih (fun υ' w t hmem => hocc υ' w t (List.mem_append_left _ hmem))
+      (fun Γ₁ Γ₂ υ' z' hdec => hded Γ₁ (Γ₂ ++ [it]) υ' z' (by rw [hdec]; simp))
+    cases it with
+    | pub w t =>
+      rw [fo_append_pub, fo_append_pub]
+      by_cases hzw : (⟨υ, z⟩ : Sigma α) = ⟨_, w⟩
+      · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hzw
+        cases eq_of_heq hz
+        rw [updSubst_self, updSubst_self]
+        exact conv_subst_fo_of_invariant ihΓ
+          (hocc _ z t (List.mem_append_right _ (List.mem_cons_self ..)) i) i
+      · rw [updSubst_of_ne _ _ _ _ hzw, updSubst_of_ne _ _ _ _ hzw]
+        exact ihΓ υ z i
+    | ded z₀ =>
+      rw [fo_append_ded, fo_append_ded]
+      by_cases hzz : (⟨υ, z⟩ : Sigma α) = ⟨_, z₀⟩
+      · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hzz
+        cases eq_of_heq hz
+        rw [updSubst_self, updSubst_self]
+        exact hded Γ [] _ z rfl ihΓ i
+      · rw [updSubst_of_ne _ _ _ _ hzz, updSubst_of_ne _ _ _ _ hzz]
+        exact ihΓ υ z i
+    | eq u v => rw [fo_append_eq, fo_append_eq]; exact ihΓ υ z i
+    | neq u v => rw [fo_append_neq, fo_append_neq]; exact ihΓ υ z i
+
+end Induction
 
 section BackwardEqv
 
@@ -983,6 +1056,7 @@ theorem subst_replaceConsts_canonFrom_of_xSatBy [Kinds S] {R : Rules S α} {weak
     (replaceConsts hc.backSo ((canonFrom hc.rc₀ hc.lv₀ Γ).1 υ Z)).subst rc = rc υ Z :=
   subst_replaceConsts_canonFrom Γ (fun υ' Z' hZ' => subst_replaceConsts_rc₀ hc υ' Z' hZ')
     (fun _ _ _ hmem _ => solSo_clause_of_xSatBy hc hwf hsep hsat hmem) υ Z hZ
+
 
 end BackwardEqv
 

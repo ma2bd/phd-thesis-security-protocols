@@ -459,10 +459,15 @@ part a Lean development cannot state without a machine model.
    records' own clause is `solSo_clause_of_xSatBy` — the record satisfied wherever it stands,
    `backSo_notIn` keeping its recipe clear of the constants, and the separation of the kinds
    putting the recipe's variables on the second-order side, a recipe's variables being ones the
-   system introduces (`XSysWF`) and so outside its values (`XSysOk.sep`). What is left of the half
-   is the induction along `Σ'` itself: the `fo`/`xEval` bridge of `Procedure/Initial.lean` at each
-   `ded` step, the `pub` step (`conv_subst_congr` and `replaceConsts_subst`), and the `κ` of finding
-   137 in place of the thesis' `ρ¹`. **Step 2 is done**
+   system introduces (`XSysWF`) and so outside its values (`XSysOk.sep`). And the **induction along `Σ'`** is in too
+   (`conv_fo_replaceConsts`), with its `ded` step as a hypothesis so that the two read apart: the
+   `pub` step is the invariant carried through the frame's own values
+   (`conv_subst_fo_of_invariant`), the tests do not move `λ`, and the base case is the identity.
+   What is left is that one `ded` step: `conv_subst_fo_of_invariant` at the recipe `θz`, then
+   `conv_xEval_of_xLinked` through the `fo`/`xEval` bridge of `Procedure/Initial.lean`
+   (`xEval_ofCSystem`), then `subst_replaceConsts_canonFrom_of_xSatBy` to rewrite `λz`, and finally
+   `conv_subst_fo_of_invariant` again at each `cρ²λ` — which is where finding 137's `κ`, read in the
+   frame of `λ'`, is what makes the two sides meet. **Step 2 is done**
    (`exists_xSol_not_sol_of_eqn`): `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with
    finding 135's repair, `fo_csRead_congr` keeps `Σ'`'s frame unmoved — the thesis' determinacy
    argument being definitional here, `fo` reading only the recipes the system asks for —
