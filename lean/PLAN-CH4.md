@@ -6439,9 +6439,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    proved without the rules' soundness premises. What the plan never recorded is that **nothing
    connects it back**: until this finding, no theorem derived an `XTermSide` from an `XMainStep`,
    so `wellFounded_xTermPhase` — `prop:terminaison`'s termination half — did not yet apply to any
-   derivation the procedure can make. `Narrowing` is now done, as above. `Constrain` and `Relate`
-   are the same shape and smaller; the two `Context` rules need finding 111's `hzone` as well,
-   which is the one reading still genuinely owed.
+   derivation the procedure can make.
+
+   **Three of the five planks are in.** `Narrowing` as above (`xTermSide_of_narrowStep`);
+   `Constrain` more cheaply still (`xTermSide_constrain_of_rule`) — the rule adds the very value it
+   unifies to `𝒩`, so an image of the unifier need only be a node of *that* value's instance,
+   strict or not, and the two sides having the same instance gives it outright; and `Relate` with
+   nothing to prove (`xTermSide_relate_of_rule`), the rule carrying exactly what the measure reads.
+
+   **The two `Context` planks are different in kind, and worth being precise about.** Three things
+   stand between them and a theorem, and only the first is mechanical.
+
+   * `hsuppl`, finding 118's convention. It is **not** derivable from `Mgu`, for the reason that
+     finding records: mgus differ by a renaming and a renaming may push the support outside
+     `var(l₁,…,lₙ)`. So the rule has to record it, exactly as `Narrowing` now records
+     `t₀ ∈ st(Σ)` — the procedure *chooses* its unifier, and §4.1's convention is a condition on
+     that choice. Supplying it at the construction is a matching-problem fact: the mgu of a
+     matching problem can be taken to be the matcher, whose support is inside the patterns'
+     variables, which is what `exists_mgu_oriented_aux` is for.
+   * `hzone`, finding 111's position for the block. Still open, and the same shape: a condition on
+     where the rule inserts, to be recorded and then supplied by `exists_context_step`.
+   * `hadded`, `hlen` and `hcut` at `Context-1`. These are about the **phase**, not the step — the
+     `Discard` that takes the added rule away again, and where it lands — so they cannot come from
+     the step at all. They belong to the phase-level bridge (`XStdStar → XTermPhase*`), where the
+     phase's own `Discard` run supplies them.
 
    This is the thing to finish before any end-to-end statement: soundness and completeness are
    proved of `XTrans`/`XStdStar`, and termination of `XTermPhase`, and the two speak about the same
