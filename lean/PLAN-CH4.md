@@ -430,10 +430,15 @@ part a Lean development cannot state without a machine model.
    `solSo` records being what `Project` and `Coalesce` write for the test pair.
 2. **(2) ⇒ (1)**: if `θ₀ ⊭ Σ'`, immediate from `xSatBy_canonFrom`. Otherwise the bad equation gives
    `θ₁`, which is `θ₀` with `X* ↦ Mμθ₀` and `Y* ↦ Nμθ₀` for a closing substitution `μ` of the
-   equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` (the
-   equation being in `Ψ`, so `Mμθ₀ ⋈_Ψ Nμθ₀`), that the inequality survives `μ` (stability of `E`
-   under replacement of free constants, `prop:symb_libre` — `replaceConsts` here), and that `Σ'`'s
-   test constraint then fails (via `fo_congr` as above).
+   equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` — the
+   equation being in `Ψ`, so `Mμθ₀ ⋈_Ψ Nμθ₀`, which is `XLinked`, and with `λ₁` **also moving the
+   test's first-order variables**, which the thesis' displayed witness does not and must (finding
+   135) — that the inequality survives `μ` (stability of `E` under replacement of free constants,
+   `prop:symb_libre` — `replaceConsts` here), and that `Σ'`'s test constraint then fails (via
+   `fo_congr` as above). The vocabulary is settled: `XSatBy` is Definition 4.3(i)–(v) with
+   `rc = λ²` and `lv = λ¹`, `XSol … Y θ` adds (vi) as `XLinked Y θ rc Γ`, so the witness — whose
+   whole point is that `θ₁` and `λ₁` differ at `Y*` while being `⋈_Ψ`-related — is expressible as
+   the encoding stands.
 3. **¬(2) ⇒ ¬(1)**: the harder half. Given `λ₀'` validating every equation of `Ψ`, and any `θ, λ`
    with `θ, λ ⊨ Σ`, build `λ'` at `Σ'` by induction along `𝒞'` and show `θ, λ' ⊨ Σ'`. The induction
    runs through two replacements — `ρ²` undoing the fresh constants `λ²` of
@@ -7068,6 +7073,39 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    bound pays one `|ℛ|_st` per phase (`ncard_xStSys_le_of_phaseStar`) where the narrow one pays only
    for the phases that move a component (`ncard_xSt_le_of_termRun`). Its one consumer is §4.6's
    polynomial bound, which finding 120 blocks anyway.
+
+135. **`prop:syst_resolus`(2)'s witness `λ₁` is incomplete as displayed: it must move the test's
+   first-order variables too, or Definition 4.3(i) fails at the very constraint the form keeps.**
+   The (2) ⇒ (1) half (procedure.tex:744–829) builds, from an equation `∀β. M ⋈ N` of `Ψ` that
+   `Σ'`'s frame refutes, a solution `θ₁` of `Σ` that misses `Σ'`. At a system of form (c) —
+   `𝒞 = 𝒞₀ ⊎ {X* ▷? x}` and `σ = σ₀{y ↦ x, Y* ↦ X*}` — it sets
+   \[θ₁ = θ₀|_{var(Σ)−\{X*,Y*\}} ⊎ \{X* ↦ Mμθ₀, Y* ↦ Nμθ₀\},\qquad
+     λ₁ = λ₀|_{var(Σ)−\{X*,Y*\}} ⊎ \{X* ↦ Mμθ₀, Y* ↦ Mμθ₀\}\]
+   and then checks Definition 4.3's condition **(vi)** only, concluding "d'après la forme de `Σ`,
+   `θ₀,λ₀ ⊨ Σ` implique donc `θ₁,λ₁ ⊨ Σ`".
+
+   Condition **(i)** does not survive that. It asks `X*λ ▷_{Φλ} xλ` — *syntactically*, the thesis
+   stressing that the deduction constraints are not read modulo `E` — and `λ₁` has moved `X*` from
+   `λ₀`'s value `c_x` (the fresh constant `prop:syst_resolus`(1) gives it, equal to `xλ₀` by that
+   construction's `paired` clause) to `Mμθ₀`, while leaving `xλ₁ = xλ₀ = c_x`. So (i) becomes
+   `Mμθ₀ ▷_{Φλ₀} c_x`, which is false for all but accidental `M`.
+
+   The repair is small and the form (c) pays for it: since nothing but the three distinguished items
+   mentions `X*, Y*, x, y`, the witness may move the two *first-order* variables as well,
+   \[λ₁ = λ₀[X* ↦ Mμθ₀,\; Y* ↦ Mμθ₀,\; x ↦ (Mμθ₀)[Φλ₀],\; y ↦ (Mμθ₀)[Φλ₀]]\]
+   and then (i) holds by construction, (v) holds at both records (`yλ₁ = xλ₁` and
+   `Y*λ₁ = X*λ₁`), and (ii)–(iv) and (vi) are untouched — (ii) vacuously, `Σ` being resolved, and
+   the rest because `Φ`, `Ψ`, `𝒩` and `𝒞₀` do not mention the four names. The frame is unmoved for
+   the same reason, `Φλ₁ = Φλ₀`, which is what makes `(Mμθ₀)[Φλ₀]` the right value to put at `x`.
+
+   **What this costs the formalisation: nothing structural.** The development keeps Definition 4.3's
+   `θ` and `λ` apart where it matters — `XSatBy E R weak rc lv Γ` is conditions (i)–(v) with
+   `rc = λ²` and `lv = λ¹`, and `XSol E R weak Y θ Γ` adds (vi) as `XLinked Y θ rc Γ` — so the
+   witness is expressible as it stands: `rc₁` sends both `X*` and `Y*` to `Mμθ₀`, which is what
+   form (c)'s record `solSo Y* X*` demands (`XItemOk`'s `solSo` clause reads `rc`, not `θ`), while
+   `θ₁` sends `Y*` to `Nμθ₀` and `XLinked` carries `Nμθ₀ ⋈_Ψ Mμθ₀`. Had the encoding identified the
+   two — as the one-substitution reading would — the criterion would be unstatable, every solution
+   of a form (c) system having `Y*θ = X*θ` and so satisfying `Σ'`'s test outright.
 
 ## Plan for the rest, and what the encoding should let us cut
 
