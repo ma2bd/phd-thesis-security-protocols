@@ -337,10 +337,16 @@ propagation now read from an **arbitrary** system rather than from the encoding 
 (`xReach_of_derivation'`, `xSysWF_of_derivation'`, `xSigmaOk_of_derivation'`,
 `xValsOk_of_derivation'`, `xNpsOk_of_derivation'`), which is what §4.6 needs: the derivations
 soundness and completeness speak of start from the encoding with the fresh second-order names
-(`ofCSystemW`), and the criterion has to be read there. Reading it at a *constraint system* is the
-piece still owed: the backward half would need the `ofCSystemW` encoding's own reflection — a
-solution of the encoding gives one of `Σ₀` — whose recipes live at the fresh names, so it is not
-`XReach`'s shape but a lemma of its own.
+(`ofCSystemW`), and the criterion has to be read there. And it is read at a *constraint
+system* too (`sol_iff_exists_resolved`, pinned in `Procedure/Contract.lean`): **an initial system
+has a solution exactly when a standard derivation from its encoding reaches a resolved system.**
+What that needed beside the two halves was the encoding's own reflection — a solution of
+`ofCSystemW W Σ₀` is one of `Σ₀`, its recipes read at the fresh names
+(`xSatBy_ofCSystem_of_W`, the converse of `xSatBy_ofCSystemW`: the facts and the frames of the two
+encodings are the *same*, `xFacts_ofCSystemW` and `xFrame_ofCSystemW`, and only the recipes move) —
+and the invariant's base at that encoding (`xReach_ofCSystemW`). The forward half is read over
+`renClosure ℛ`, as §4.4 states it, and the symbol condition passes to the closure because a
+renaming of a rule has the rule's symbols (`occurs_of_mem_renClosure`).
 
 What §4.5 still owes is:
 

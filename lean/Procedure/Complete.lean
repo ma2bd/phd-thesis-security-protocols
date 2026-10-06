@@ -302,6 +302,22 @@ theorem noEqn_ofCSystemW (Γ : CSystem S α ι) (Zs : List (Sigma α)) (τ : S.S
   obtain ⟨it, -, hmem⟩ := List.mem_flatMap.mp h
   cases it <;> exact absurd hmem (by simp [ofItemW, ofItem])
 
+/-- **A rule of the encoding with the fresh names comes from a `pub` item**, as at the plain
+encoding: the two differ only at the constraints. -/
+theorem mem_ofCSystemW_know {Γ : CSystem S α ι} {τ : S.Srt} {w : α τ} {t : Val S α ι τ}
+    (h : XItem.know (Term.var w) t ∈ ofCSystemW W Γ) : Item.pub w t ∈ Γ := by
+  obtain ⟨it, hit, heq⟩ := List.mem_flatMap.mp h
+  cases it with
+  | pub w' t' =>
+    have heq' : XItem.know (Term.var w) t = XItem.know (Term.var w') t' := by
+      simpa [ofItemW, ofItem] using heq
+    injection heq' with h1 h2 h3
+    subst h1
+    obtain rfl : w = w' := by simpa using eq_of_heq h2
+    obtain rfl : t = t' := eq_of_heq h3
+    exact hit
+  | _ => exact absurd heq (by simp [ofItemW, ofItem])
+
 /-- **And its rules are a frame**: each one's recipe is the parameter beside it. -/
 theorem xIsFrame_ofCSystemW (Γ : CSystem S α ι) : XIsFrame (ofCSystemW W Γ) := by
   intro τ M t h
@@ -656,6 +672,146 @@ theorem xSatBy_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] {Γ : CSystem S α 
   have h := xRunsFrom_ofCSystemW (Γ₀ := Γ) (Γ := []) (Δ := Γ) (rc' := rc') hrc hpar hpar'
     (by simpa [XSatBy] using hsat)
   simpa [XSatBy] using h
+
+/-- **The frame does not see the constraints' names either**, `xFrame` reading only the published
+values — so the two encodings evaluate a recipe the same way. -/
+theorem xFrame_ofCSystemW [DecidableEq (Sigma α)] (Γ : CSystem S α ι)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    xFrame (ofCSystemW W Γ) lv = xFrame (ofCSystem Γ) lv := by
+  induction Γ with
+  | nil => rfl
+  | cons it Δ ih =>
+    rw [ofCSystemW_cons, ofCSystem_cons]
+    cases it with
+    | @ded τ x =>
+      change xFrame (XItem.ded (W τ x) (fun _ => Term.var x) :: ofCSystemW W Δ) lv
+        = xFrame (XItem.ded x (fun _ => Term.var x) :: ofCSystem Δ) lv
+      rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih]
+    | pub w t =>
+      have h1 : xFrame (ofItemW W (Item.pub w t) ++ ofCSystemW W Δ) lv
+          = updSubst (xFrame (ofCSystemW W Δ) lv) w (Val.isubst lv t) := by
+        change xFrame (XItem.pub w :: XItem.know (Term.var w) t :: ofCSystemW W Δ) lv = _
+        rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_know_var]
+      have h2 : xFrame (ofItem (Item.pub w t) ++ ofCSystem Δ) lv
+          = updSubst (xFrame (ofCSystem Δ) lv) w (Val.isubst lv t) := by
+        change xFrame (XItem.pub w :: XItem.know (Term.var w) t :: ofCSystem Δ) lv = _
+        rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_know_var]
+      rw [h1, h2, ih]
+    | eq u v =>
+      change xFrame (XItem.eq u v :: ofCSystemW W Δ) lv
+        = xFrame (XItem.eq u v :: ofCSystem Δ) lv
+      rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih]
+    | neq u v =>
+      change xFrame (XItem.neq u v :: ofCSystemW W Δ) lv
+        = xFrame (XItem.neq u v :: ofCSystem Δ) lv
+      rw [xFrame_cons_of_frameVar_none rfl, xFrame_cons_of_frameVar_none rfl, ih]
+
+/-! ### And back, which is what §4.6's criterion needs
+
+The construction runs at `ofCSystemW` and the criterion is about the initial system itself, so the
+reflection has to go the other way too: a solution of the system read with the fresh second-order
+names is one of the system read with the constraints' own. Nothing new is needed — the facts of the
+two encodings are *equal* (`xFacts_ofCSystemW`) and so are their parameters (`xPars_ofCSystemW'`) —
+but the recipes move: what answers the constraint `W x ▷? x` of the one answers `x ▷? x` of the
+other, so the solution read back is `rc' ∘ W` where the constraints are.
+-/
+
+/-- **A run over one item's images travels back.** -/
+theorem xRunsFrom_ofItemW' [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
+    {Γ₀ Γ : CSystem S α ι} {it : Item S α ι}
+    (hrc : ∀ (τ : S.Srt) (x : α τ), it = (Item.ded x : Item S α ι) → rc' τ (W τ x) = rc τ x)
+    (hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2)
+    (hpar' : ∀ p ∈ csPars Γ₀, rc' p.1 p.2 = Term.var p.2)
+    (hok : XRunsFrom E R weak rc' lv (ofCSystemW W Γ₀) (ofCSystemW W Γ) (ofItemW W it)) :
+    XRunsFrom E R weak rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofItem it) := by
+  cases it with
+  | pub w t => exact ⟨trivial, trivial, trivial⟩
+  | @ded τ x =>
+    refine ⟨?_, trivial⟩
+    have hok' := hok.1
+    simp only [XItemOk] at hok' ⊢
+    rw [hrc τ x rfl, xFacts_ofCSystemW Γ₀ rc rc' hpar hpar' lv] at hok'
+    refine ⟨⟨hok'.1.1, ?_⟩, hok'.2⟩
+    rw [← xPars_ofCSystemW' (W := W)]
+    exact hok'.1.2
+  | eq u v => exact ⟨hok.1, trivial⟩
+  | neq u v => exact ⟨hok.1, trivial⟩
+
+/-- **And so does the run.** -/
+theorem xRunsFrom_ofCSystemW' [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
+    {Γ₀ : CSystem S α ι}
+    (hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2)
+    (hpar' : ∀ p ∈ csPars Γ₀, rc' p.1 p.2 = Term.var p.2) :
+    ∀ {Γ Δ : CSystem S α ι},
+      (∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Δ → rc' τ (W τ x) = rc τ x) →
+      XRunsFrom E R weak rc' lv (ofCSystemW W Γ₀) (ofCSystemW W Γ) (ofCSystemW W Δ) →
+      XRunsFrom E R weak rc lv (ofCSystem Γ₀) (ofCSystem Γ) (ofCSystem Δ)
+  | _, [], _, _ => trivial
+  | Γ, it :: Δ, hrc, hrun => by
+    rw [ofCSystemW_cons, XRunsFrom_append] at hrun
+    rw [ofCSystem_cons, XRunsFrom_append]
+    refine ⟨xRunsFrom_ofItemW' (fun τ x hx => hrc τ x ?_) hpar hpar' hrun.1, ?_⟩
+    · subst hx
+      simp [csDed, Item.dedVar]
+    · have h2 := xRunsFrom_ofCSystemW' (Γ₀ := Γ₀) (Γ := Γ ++ [it]) (Δ := Δ) hpar hpar'
+        (fun τ x hx => hrc τ x (by
+          simp only [csDed, Set.mem_ofPred_eq, List.map_cons] at hx ⊢
+          exact List.mem_cons_of_mem _ hx))
+        (by rw [ofCSystemW_append, ofCSystemW_singleton]; exact hrun.2)
+      rwa [ofCSystem_append, ofCSystem_singleton] at h2
+
+/-- **The solution, read back at the constraints' own names.** -/
+theorem xSatBy_ofCSystem_of_W [Kinds S] [DecidableEq (Sigma α)] {weak : Bool}
+    {Γ : CSystem S α ι}
+    (hrc : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ → rc' τ (W τ x) = rc τ x)
+    (hpar : ∀ p ∈ csPars Γ, rc p.1 p.2 = Term.var p.2)
+    (hpar' : ∀ p ∈ csPars Γ, rc' p.1 p.2 = Term.var p.2)
+    (hsat : XSatBy E R weak rc' lv (ofCSystemW W Γ)) :
+    XSatBy E R weak rc lv (ofCSystem Γ) := by
+  have h := xRunsFrom_ofCSystemW' (Γ₀ := Γ) (Γ := []) (Δ := Γ) hpar hpar' hrc
+    (by simpa [XSatBy] using hsat)
+  simpa [XSatBy] using h
+
+/-- **The encoding with the fresh names meets Proposition 4.12's invariant**, which is the base the
+criterion's backward half runs from: its rules are the frame's, computed in itself, and it has no
+equation. Both halves come from the plain encoding's (`xReach_ofCSystem`), the facts and the frame
+of the two being the same (`xFacts_ofCSystemW`, `xFrame_ofCSystemW`). -/
+theorem xReach_ofCSystemW [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {Γ₀ : CSystem S α ι}
+    (hwf : SysWF Γ₀) : XReach E R (ofCSystemW W Γ₀) (ofCSystemW W Γ₀) where
+  phiOk := by
+    intro rc lv hrc hsat
+    have hpar : ∀ p ∈ csPars Γ₀, rc p.1 p.2 = Term.var p.2 := by
+      intro p hp
+      exact hrc p (by rw [xPars_ofCSystemW]; exact hp)
+    have hrc' : RcOk rc (ofCSystem Γ₀) := by
+      intro p hp
+      rw [xPars_ofCSystem] at hp
+      exact hpar p hp
+    have hfacts : xFacts rc lv (ofCSystemW W Γ₀) = xFacts rc lv (ofCSystem Γ₀) :=
+      xFacts_ofCSystemW Γ₀ rc rc hpar hpar lv
+    refine ⟨fun F hF => ?_, fun Zs υ M N hmem => ?_⟩
+    · obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+      cases it with
+      | know M t =>
+        obtain ⟨w, rfl⟩ := xIsFrame_ofCSystemW Γ₀ _ M t hit
+        have hf : some (⟨_, ((Term.var w).subst rc, Val.isubst lv t)⟩ : XFact S α ι) = some F :=
+          hfact
+        cases Option.some.inj hf
+        have hpub : Item.pub w t ∈ Γ₀ := mem_ofCSystemW_know hit
+        have hparW : (⟨_, w⟩ : Sigma α) ∈ xPars (ofCSystemW W Γ₀) := by
+          rw [xPars_ofCSystemW]
+          exact mem_csPars_iff.mpr ⟨t, hpub⟩
+        have hit' : XItem.know (Term.var w) t ∈ ofCSystem Γ₀ :=
+          List.mem_flatMap.mpr ⟨Item.pub w t, hpub, by simp [ofItem]⟩
+        rw [Term.subst_var, hrc _ hparW, xEval, xFrame_ofCSystemW, dsubst_var,
+          xFrame_know (xFrameFun_ofCSystem hwf) hit']
+        exact Val.Eqv.refl _
+      | _ => exact absurd hfact (by simp [XItem.fact])
+    · obtain ⟨it, hit, heq⟩ := List.mem_map.mp hmem
+      cases it with
+      | eqn Zs' M' N' => exact absurd hit (noEqn_ofCSystemW Γ₀ Zs' _ M' N')
+      | _ => exact absurd heq (by simp [XItem.substSo])
+  sound := fun _ _ _ hsat => hsat
 
 /-- **And it is the identity on the parameters**, the new names being fresh. -/
 theorem rcOk_rcW [DecidableEq (Sigma α)] {Γ : CSystem S α ι} (hW : WFresh W Γ)

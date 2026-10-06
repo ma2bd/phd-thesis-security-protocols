@@ -69,6 +69,25 @@ def renClosure (R : Rules S α) : Rules S α :=
   { q | ∃ (l r : Term S α q.sort) (ρ : Subst S α α),
       (⟨q.sort, l, r⟩ : Rule S α) ∈ R ∧ IsRen ρ ∧ q.lhs = l.subst ρ ∧ q.rhs = r.subst ρ }
 
+/-- **A renaming of a rule has the rule's symbols**, the renaming putting only variables — so a
+condition on the symbols of `ℛ` passes to its renaming closure, which is what §4.6 reads it
+through. -/
+theorem occurs_of_mem_renClosure {R : Rules S α} {q : Rule S α} (hq : q ∈ renClosure R)
+    {f : S.Op} (hf : Occurs f q.lhs ∨ Occurs f q.rhs) :
+    ∃ p ∈ R, Occurs f p.lhs ∨ Occurs f p.rhs := by
+  obtain ⟨l, r, ρ, hmem, hren, hl, hr⟩ := hq
+  refine ⟨⟨q.sort, l, r⟩, hmem, ?_⟩
+  have hnone : ∀ (υ : S.Srt) (x : α υ), ¬ Occurs f (ρ υ x) := by
+    intro υ x hc
+    obtain ⟨y, hy⟩ := hren υ x
+    rw [hy] at hc
+    exact absurd hc Occurs.var_inv
+  rcases hf with hf | hf
+  · rw [hl] at hf
+    exact Or.inl ((occurs_subst hf).resolve_right fun ⟨υ, x, h⟩ => hnone υ x h)
+  · rw [hr] at hf
+    exact Or.inr ((occurs_subst hf).resolve_right fun ⟨υ, x, h⟩ => hnone υ x h)
+
 /-- Membership read at an explicit rule. -/
 theorem mem_renClosure_iff {τ : S.Srt} {a b : Term S α τ} :
     (⟨τ, a, b⟩ : Rule S α) ∈ renClosure R ↔

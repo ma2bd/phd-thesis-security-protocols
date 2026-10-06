@@ -1,4 +1,5 @@
 import Procedure.Complete
+import Procedure.Criterion
 import Procedure.Strat
 import Procedure.Resolved
 import Procedure.Initial
@@ -11,7 +12,8 @@ The development is a proved artifact, and the refactors planned in `PLAN-CH4.md`
 constraints with their arity, making `Ψ` write-only, putting the phase in the state — all touch
 the state type or the measure. This file pins the statements that must survive them **verbatim**:
 the two directions of chapter 4's main theorem and the bridge to chapter 3's semantics, together
-with three of chapter 3's own results as a backstop.
+with three of chapter 3's own results as a backstop, and §4.6's criterion, which joins the two
+directions at the encoding the construction runs on.
 
 Each signature is pinned with `#guard_msgs`, so a change to any of them breaks *this* file rather
 than silently weakening a theorem elsewhere. The termination results are deliberately **not** here:
@@ -60,6 +62,24 @@ info: @Procedure.exists_resolved_of_initial : ∀ {S : Preliminaires.Signature} 
 -/
 #guard_msgs (whitespace := lax) in
 #check @Procedure.exists_resolved_of_initial
+
+/--
+info: @Procedure.sol_iff_exists_resolved : ∀ {S : Preliminaires.Signature} {α : S.Srt → Type} {ι :
+  Type} [inst : DecidableEq (Sigma α)] [inst_1 : Specification.Kinds S] [Finite ι] [Nonempty ι]
+  [∀ (τ : S.Srt), Infinite (α τ)] {E R : Preliminaires.Rules S α} [Subsingleton ι] [Nonempty
+  S.Srt] (i₀ : ι) {W : (τ : S.Srt) → α τ → α τ} {Γ₀ : Specification.CSystem S α ι},
+  Specification.FreeConstsInfinite E → Preliminaires.SubtermProperty R → (∀ p ∈ R,
+  Preliminaires.Conv E p.lhs p.rhs) → (∀ p ∈ E, Preliminaires.Conv R p.lhs p.rhs) →
+  Preliminaires.Confluent R → Preliminaires.Terminating R → (∀ (υ : S.Srt) (l' r' :
+  Preliminaires.Term S α υ), ⟨υ, (l', r')⟩ ∈ R → ∀ (y : α υ), l' ≠ Preliminaires.Term.var y) →
+  (∀ p ∈ R, ∀ (f : S.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs →
+  ¬Preliminaires.FreeSem E f) → (∀ (υ : S.Srt), Specification.PubTerm (Specification.cstTerm S α
+  υ)) → Procedure.WFresh W Γ₀ → Specification.SysWF Γ₀ → ((∃ θ, Specification.Sol E Γ₀ θ) ↔ ∃ Λ,
+  Procedure.XStdStar (Preliminaires.renClosure R) (Procedure.ofCSystemW W Γ₀) Λ ∧
+  Procedure.XResolved E (Preliminaires.renClosure R) Λ)
+-/
+#guard_msgs (whitespace := lax) in
+#check @Procedure.sol_iff_exists_resolved
 
 /--
 info: @Procedure.xSatisfiable_of_resolved_derivation : ∀ {S : Preliminaires.Signature} {α :

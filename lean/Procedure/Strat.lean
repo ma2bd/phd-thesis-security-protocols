@@ -2291,12 +2291,17 @@ theorem xPars_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XTrans R 
         hleg hcovls hYnew hYinj hxsnd hxsfresh =>
       rw [hrec, xPars_insert (par_block₂_eq_none d Ys rcp ctx')]
 
-/-- **So the initial frame's parameters are published all along a derivation.** -/
-theorem xPars_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι}
-    (hder : XTransStar R (ofCSystem Γ₀) Γ) : xPars (ofCSystem Γ₀) ⊆ xPars Γ := by
+/-- **So the parameters the derivation starts with are published all along it.** -/
+theorem xPars_of_derivation' {R : Rules S α} {Γs Γ : XSystem S α ι}
+    (hder : XTransStar R Γs Γ) : xPars Γs ⊆ xPars Γ := by
   induction hder with
   | refl => exact subset_rfl
   | tail _ hstep ih => exact ih.trans (xPars_of_step hstep)
+
+/-- **So the initial frame's parameters are published all along a derivation.** -/
+theorem xPars_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι}
+    (hder : XTransStar R (ofCSystem Γ₀) Γ) : xPars (ofCSystem Γ₀) ⊆ xPars Γ :=
+  xPars_of_derivation' hder
 
 end Pars
 
