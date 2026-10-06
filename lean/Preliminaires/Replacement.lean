@@ -147,17 +147,12 @@ theorem HasMatch.app_inv {ρ : ElemRepl S α} {τ : S.Srt} {f : S.Op} {hf : S.re
   | here hτ ws hw => exact Or.inl (ElemRepl.matches_app _ hw)
   | inArg hf' ws i hi => exact Or.inr ⟨i, hi⟩
 
-/-! ## Occurrences of a symbol -/
+/-! ## Occurrences of a symbol
 
-/-- `h` occurs in the term. -/
-inductive Occurs (h : S.Op) : ∀ {τ : S.Srt}, Term S α τ → Prop
-  | /-- At the root. -/
-    head {τ : S.Srt} (hf : S.resSort h = τ)
-      (ts : (i : Fin (S.arity h)) → Term S α (S.argSort h i)) : Occurs h (.app h hf ts)
-  | /-- In an argument. -/
-    arg {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
-      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f)) :
-      Occurs h (ts i) → Occurs h (.app f hf ts)
+`Occurs` itself is in `Preliminaires/Terms.lean`, with the two readings of a substituted term
+(`occurs_subst`, `occurs_subst_var_iff`): it is pure syntax, and §2.2's unification needs it to say
+what the symbols of a unifier's images are.
+-/
 
 /-- A replacement passes through a term that does not contain its head symbol. -/
 theorem Replaces.subst_of_not_occurs {ρ : ElemRepl S α} {τ : S.Srt} {l : Term S α τ}

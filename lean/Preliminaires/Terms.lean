@@ -199,4 +199,77 @@ theorem subst {τ τ' : S.Srt} {u : Term S α τ} {s : Term S α τ'}
 
 end SubOrSelf
 
+section Occurrences
+
+variable {S : Signature} {α : S.Srt → Type}
+
+/-! ## Occurrences of a symbol -/
+
+/-- `h` occurs in the term. -/
+inductive Occurs (h : S.Op) : ∀ {τ : S.Srt}, Term S α τ → Prop
+  | /-- At the root. -/
+    head {τ : S.Srt} (hf : S.resSort h = τ)
+      (ts : (i : Fin (S.arity h)) → Term S α (S.argSort h i)) : Occurs h (.app h hf ts)
+  | /-- In an argument. -/
+    arg {τ : S.Srt} {f : S.Op} {hf : S.resSort f = τ}
+      (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) (i : Fin (S.arity f)) :
+      Occurs h (ts i) → Occurs h (.app f hf ts)
+
+theorem Occurs.var_inv {h : S.Op} {τ : S.Srt} {x : α τ} :
+    ¬ Occurs h (.var x : Term S α τ) := by
+  intro hc; cases hc
+
+theorem Occurs.app_inv {h f : S.Op} {τ : S.Srt} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    (hocc : Occurs h (.app f hf ts)) : f = h ∨ ∃ i, Occurs h (ts i) := by
+  cases hocc with
+  | head _ _ => exact Or.inl rfl
+  | arg _ i hi => exact Or.inr ⟨i, hi⟩
+
+/-- **A symbol occurring in a substituted term occurs in the term or in the substitution.** -/
+theorem occurs_subst {f : S.Op} {τ : S.Srt} {t : Term S α τ} {σ : Subst S α α}
+    (h : Occurs f (t.subst σ)) :
+    Occurs f t ∨ ∃ (υ : S.Srt) (x : α υ), Occurs f (σ υ x) := by
+  induction t with
+  | var x => exact Or.inr ⟨_, x, h⟩
+  | app g hg ts ih =>
+    rw [Term.subst_app] at h
+    cases h with
+    | head _ _ => exact Or.inl (Occurs.head hg ts)
+    | arg _ i hi =>
+      rcases ih i hi with h' | h'
+      · exact Or.inl (Occurs.arg ts i h')
+      · exact Or.inr h'
+
+/-- **A symbol of what `substVar` puts somewhere is a symbol of the term it puts.** -/
+theorem occurs_substVar [DecidableEq (Sigma α)] {f : S.Op} {υ₀ : S.Srt} {x : α υ₀}
+    {t : Term S α υ₀} {υ : S.Srt} {w : α υ} (h : Occurs f (Term.substVar x t υ w)) :
+    Occurs f t := by
+  by_cases hw : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩
+  · obtain ⟨rfl, hx⟩ := Sigma.mk.injEq .. ▸ hw
+    cases eq_of_heq hx
+    rwa [Term.substVar_self] at h
+  · rw [Term.substVar_of_ne _ _ _ hw] at h
+    exact absurd h Occurs.var_inv
+
+/-- **And a variable-for-variable substitution neither loses nor invents symbols.** -/
+theorem occurs_subst_var_iff {f : S.Op} {τ : S.Srt} {t : Term S α τ}
+    {g : ∀ υ : S.Srt, α υ → α υ} :
+    Occurs f (t.subst fun υ x => Term.var (g υ x)) ↔ Occurs f t := by
+  induction t with
+  | var x => exact ⟨fun h => absurd h Occurs.var_inv, fun h => absurd h Occurs.var_inv⟩
+  | app g' hg ts ih =>
+    rw [Term.subst_app]
+    constructor
+    · intro h
+      cases h with
+      | head _ _ => exact Occurs.head hg ts
+      | arg _ i hi => exact Occurs.arg ts i ((ih i).mp hi)
+    · intro h
+      cases h with
+      | head _ _ => exact Occurs.head hg _
+      | arg _ i hi => exact Occurs.arg _ i ((ih i).mpr hi)
+
+end Occurrences
+
 end Preliminaires

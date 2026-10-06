@@ -27,17 +27,6 @@ variable {S : Signature} {α : S.Srt → Type} {E : Rules S α}
 
 /-! ## Occurrences -/
 
-theorem Occurs.var_inv {h : S.Op} {τ : S.Srt} {x : α τ} :
-    ¬ Occurs h (.var x : Term S α τ) := by
-  intro hc; cases hc
-
-theorem Occurs.app_inv {h f : S.Op} {τ : S.Srt} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
-    (hocc : Occurs h (.app f hf ts)) : f = h ∨ ∃ i, Occurs h (ts i) := by
-  cases hocc with
-  | head _ _ => exact Or.inl rfl
-  | arg _ i hi => exact Or.inr ⟨i, hi⟩
-
 /-- An innermost occurrence: a subterm `h(args)` whose arguments are `h`-free, which the
 corresponding replacement therefore matches. -/
 theorem exists_innermost {h : S.Op} {τ : S.Srt} {t : Term S α τ} (hocc : Occurs h t) :

@@ -803,6 +803,68 @@ theorem mguClosed_elim {τ : S.Srt} {x : α τ} {u : Term S α τ}
 
 end ClosedDec
 
+/-! ## The symbols of a problem, and of its unifier
+
+§4.6's small-witness property asks what symbols the solution it exhibits may use, and the answer
+comes from here: the algorithm's images are built from the problem's own terms, so a symbol of an
+image is a symbol of the problem. The statement is carried through the construction beside
+`MguClosed`, and `Mgu.eqnOccursOp_of_occurs` then lifts it to **every** most general unifier whose
+support and images meet §4.1's conventions, by the renaming between two most general unifiers that
+the universal property itself produces.
+-/
+
+/-- **A symbol of a unification problem**: one occurring in a side of one of its equations. -/
+def EqnOccursOp (f : S.Op) (eqs : List (Rule S α)) : Prop :=
+  ∃ e ∈ eqs, Occurs f e.lhs ∨ Occurs f e.rhs
+
+theorem EqnOccursOp.mono {f : S.Op} {eqs eqs' : List (Rule S α)} (h : EqnOccursOp f eqs)
+    (hsub : ∀ e ∈ eqs, e ∈ eqs') : EqnOccursOp f eqs' := by
+  obtain ⟨e, he, hf⟩ := h
+  exact ⟨e, hsub e he, hf⟩
+
+/-- **Substituting into a problem adds only the substitution's own symbols.** -/
+theorem eqnOccursOp_map_substEqn {f : S.Op} {eqs : List (Rule S α)} {ρ : Subst S α α}
+    (h : EqnOccursOp f (eqs.map (substEqn ρ))) :
+    EqnOccursOp f eqs ∨ ∃ (υ : S.Srt) (y : α υ), Occurs f (ρ υ y) := by
+  obtain ⟨e, he, hf⟩ := h
+  obtain ⟨e₀, he₀, rfl⟩ := List.mem_map.mp he
+  rcases hf with hf | hf
+  · rw [lhs_substEqn] at hf
+    exact (occurs_subst hf).imp (fun h' => ⟨e₀, he₀, Or.inl h'⟩) id
+  · rw [rhs_substEqn] at hf
+    exact (occurs_subst hf).imp (fun h' => ⟨e₀, he₀, Or.inr h'⟩) id
+
+/-- **A symbol of a substituted term comes from the term or from one of the variables it has.**
+The sharper reading of `occurs_subst`: the variable the symbol comes through is one of the term's
+own, which is what lets the mgus' renaming be read at it. -/
+theorem occurs_subst_mem [DecidableEq (Sigma α)] {f : S.Op} {τ : S.Srt} {t : Term S α τ}
+    {σ : Subst S α α} (h : Occurs f (t.subst σ)) :
+    Occurs f t ∨ ∃ z ∈ t.varFinset, Occurs f (σ z.1 z.2) := by
+  induction t with
+  | var x => exact Or.inr ⟨⟨_, x⟩, by simp, h⟩
+  | app g hg ts ih =>
+    rw [Term.subst_app] at h
+    cases h with
+    | head _ _ => exact Or.inl (Occurs.head hg ts)
+    | arg _ i hi =>
+      rcases ih i hi with h' | ⟨z, hz, h'⟩
+      · exact Or.inl (Occurs.arg ts i h')
+      · refine Or.inr ⟨z, ?_, h'⟩
+        rw [Term.varFinset_app]
+        exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hz⟩
+
+/-- **And decomposing one adds nothing**: the arguments' symbols are the application's. -/
+theorem eqnOccursOp_decompose {f g : S.Op} {υ : S.Srt} {hf hg : S.resSort g = υ}
+    {ts us : (i : Fin (S.arity g)) → Term S α (S.argSort g i)} {rest : List (Rule S α)}
+    (h : EqnOccursOp f ((List.ofFn fun i => (⟨S.argSort g i, ts i, us i⟩ : Rule S α)) ++ rest)) :
+    EqnOccursOp f ((⟨υ, Term.app g hf ts, Term.app g hg us⟩ : Rule S α) :: rest) := by
+  obtain ⟨e, he, hocc⟩ := h
+  rcases List.mem_append.mp he with he' | he'
+  · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp he'
+    refine ⟨⟨υ, Term.app g hf ts, Term.app g hg us⟩, List.mem_cons_self .., ?_⟩
+    exact hocc.imp (fun h' => Occurs.arg ts i h') fun h' => Occurs.arg us i h'
+  · exact ⟨e, List.mem_cons_of_mem _ he', hocc⟩
+
 /-! ## The existence of an idempotent most general unifier -/
 
 section Existence
@@ -813,7 +875,8 @@ variable [DecidableEq (Sigma α)]
 theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).card ≤ n →
     (∃ θ : Subst S α α, UnifiesAll θ eqs) → ∃ σ : Subst S α α, Mgu σ eqs ∧
       (∀ p q : Sigma α, q ∈ (σ p.1 p.2).varFinset → q = p ∨ q ∈ eqnVars eqs) ∧
-      MguClosed σ eqs := by
+      MguClosed σ eqs ∧
+      ∀ (p : Sigma α) (f : S.Op), Occurs f (σ p.1 p.2) → EqnOccursOp f eqs := by
   intro n
   induction n with
   | zero =>
@@ -822,7 +885,7 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
     obtain ⟨θ, hθ⟩ := hu
     have hempty : eqnVars eqs = ∅ := Finset.card_eq_zero.mp (Nat.le_zero.mp hcard)
     refine ⟨Term.idSubst, mgu_id fun e he => ?_, fun p q hq => Or.inl (by simpa using hq),
-      mguClosed_id⟩
+      mguClosed_id, fun _ _ hf => absurd hf Occurs.var_inv⟩
     obtain ⟨hl, hr⟩ := varFinset_subset_eqnVars he
     have hl' : e.lhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hl)
     have hr' : e.rhs.varFinset = ∅ := Finset.subset_empty.mp (hempty ▸ hr)
@@ -835,7 +898,8 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
         eqnSize eqs ≤ m → (∃ θ : Subst S α α, UnifiesAll θ eqs) →
         ∃ σ : Subst S α α, Mgu σ eqs ∧
           (∀ p q : Sigma α, q ∈ (σ p.1 p.2).varFinset → q = p ∨ q ∈ eqnVars eqs) ∧
-          MguClosed σ eqs := by
+          MguClosed σ eqs ∧
+          ∀ (p : Sigma α) (f : S.Op), Occurs f (σ p.1 p.2) → EqnOccursOp f eqs := by
       intro m
       induction m with
       | zero =>
@@ -843,7 +907,7 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
         cases eqs with
         | nil =>
           exact ⟨Term.idSubst, mgu_id (by simp), fun p q hq => Or.inl (by simpa using hq),
-            mguClosed_id⟩
+            mguClosed_id, fun _ _ hf => absurd hf Occurs.var_inv⟩
         | cons e rest =>
           rw [eqnSize_cons] at hsize
           have h1 := Term.size_pos e.lhs
@@ -854,7 +918,7 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
         cases eqs with
         | nil =>
           exact ⟨Term.idSubst, mgu_id (by simp), fun p q hq => Or.inl (by simpa using hq),
-            mguClosed_id⟩
+            mguClosed_id, fun _ _ hf => absurd hf Occurs.var_inv⟩
         | cons e rest =>
           obtain ⟨θ, hθ⟩ := hu
           obtain ⟨υ, t, u⟩ := e
@@ -870,10 +934,11 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
           by_cases htu : t = u
           · -- a trivial equation: drop it
             subst htu
-            obtain ⟨σ, hm, himg, hcl⟩ := ihm rest hcardR hsizeR
+            obtain ⟨σ, hm, himg, hcl, hops⟩ := ihm rest hcardR hsizeR
               ⟨θ, fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
             refine ⟨σ, hm.congr fun θ' => (unifiesAll_drop_head θ').symm, fun p q hq => ?_,
-              hcl.mono (eqnSubterms_mono fun e he => List.mem_cons_of_mem _ he)⟩
+              hcl.mono (eqnSubterms_mono fun e he => List.mem_cons_of_mem _ he),
+              fun p f hf => (hops p f hf).mono fun e he => List.mem_cons_of_mem _ he⟩
             exact (himg p q hq).imp id fun h => Finset.mem_union_right _ h
           · cases t with
             | var x =>
@@ -891,21 +956,31 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
                     cases eq_of_heq h2
                     rw [Subst.comp, Term.substVar_self, ← hθx]
                   · rw [Subst.comp, Term.substVar_of_ne _ _ _ hy, Term.subst_var]
-                obtain ⟨σ, hm, himg, hcl⟩ := ihn (rest.map (substEqn (Term.substVar x u)))
+                obtain ⟨σ, hm, himg, hcl, hops⟩ := ihn (rest.map (substEqn (Term.substVar x u)))
                   (Nat.lt_succ_iff.mp (lt_of_lt_of_le (card_eqnVars_lt_of_elim hx rest) hcard))
                   ⟨θ, by
                     rw [unifiesAll_map_substEqn, hρθ]
                     exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
-                refine ⟨_, Mgu.elim hx hm, fun p q hq => ?_, mguClosed_elim hx hcl⟩
-                -- what the elimination puts there is the equation's other side
-                rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
-                obtain ⟨r, hr, hq⟩ := hq
-                rcases himg r q hq with heq | hmem
-                · rcases Term.varFinset_substVar x u p.2 hr with hru | hrp
-                  · exact Or.inr (heq ▸ Finset.mem_union_left _ (Finset.mem_union_right _ hru))
-                  · exact Or.inl (heq.trans hrp)
-                · exact Or.inr (Finset.mem_of_mem_erase
-                    (eqnVars_map_substEqn_subset hx rest hmem))
+                refine ⟨_, Mgu.elim hx hm, fun p q hq => ?_, mguClosed_elim hx hcl,
+                  fun p f' hf' => ?_⟩
+                · -- what the elimination puts there is the equation's other side
+                  rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
+                  obtain ⟨r, hr, hq⟩ := hq
+                  rcases himg r q hq with heq | hmem
+                  · rcases Term.varFinset_substVar x u p.2 hr with hru | hrp
+                    · exact Or.inr (heq ▸ Finset.mem_union_left _ (Finset.mem_union_right _ hru))
+                    · exact Or.inl (heq.trans hrp)
+                  · exact Or.inr (Finset.mem_of_mem_erase
+                      (eqnVars_map_substEqn_subset hx rest hmem))
+                · -- and its symbols are the problem's, that side being one of its terms
+                  rw [Subst.comp] at hf'
+                  rcases occurs_subst hf' with hf'' | ⟨υ', z, hf''⟩
+                  · exact ⟨⟨υ, Term.var x, u⟩, List.mem_cons_self .., Or.inr
+                      (occurs_substVar hf'')⟩
+                  · rcases eqnOccursOp_map_substEqn (hops ⟨υ', z⟩ f' hf'') with h' | ⟨υ'', z', h'⟩
+                    · exact h'.mono fun e he => List.mem_cons_of_mem _ he
+                    · exact ⟨⟨υ, Term.var x, u⟩, List.mem_cons_self .., Or.inr
+                        (occurs_substVar h')⟩
             | app f hf ts =>
               cases u with
               | var y =>
@@ -937,36 +1012,48 @@ theorem exists_mgu_aux : ∀ (n : Nat) (eqs : List (Rule S α)), (eqnVars eqs).c
                       card_eqnVars_lt_of_elim hy rest
                     rw [hsame] at hlt
                     omega
-                  obtain ⟨σ, hm, himg, hcl⟩ :=
+                  obtain ⟨σ, hm, himg, hcl, hops⟩ :=
                     ihn (rest.map (substEqn (Term.substVar y (Term.app f hf ts))))
                     hcard'
                     ⟨θ, by
                       rw [unifiesAll_map_substEqn, hρθ]
                       exact fun e he => hθ e (List.mem_cons_of_mem _ he)⟩
                   refine ⟨_, Mgu.elim' hy hm, fun p q hq => ?_,
-                    (mguClosed_elim hy hcl).mono (le_of_eq eqnSubterms_swap_head)⟩
-                  rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
-                  obtain ⟨r, hr, hq⟩ := hq
-                  rcases himg r q hq with heq | hmem
-                  · rcases Term.varFinset_substVar y (Term.app f hf ts) p.2 hr with hru | hrp
-                    · exact Or.inr (heq ▸ Finset.mem_union_left _ (Finset.mem_union_left _ hru))
-                    · exact Or.inl (heq.trans hrp)
-                  · refine Or.inr ?_
-                    have h1 := Finset.mem_of_mem_erase
-                      (eqnVars_map_substEqn_subset hy rest hmem)
-                    rwa [hsame] at h1
+                    (mguClosed_elim hy hcl).mono (le_of_eq eqnSubterms_swap_head),
+                    fun p g₀ hg₀ => ?_⟩
+                  · rw [Subst.comp, Term.varFinset_subst, Finset.mem_biUnion] at hq
+                    obtain ⟨r, hr, hq⟩ := hq
+                    rcases himg r q hq with heq | hmem
+                    · rcases Term.varFinset_substVar y (Term.app f hf ts) p.2 hr with hru | hrp
+                      · exact Or.inr (heq ▸ Finset.mem_union_left _ (Finset.mem_union_left _ hru))
+                      · exact Or.inl (heq.trans hrp)
+                    · refine Or.inr ?_
+                      have h1 := Finset.mem_of_mem_erase
+                        (eqnVars_map_substEqn_subset hy rest hmem)
+                      rwa [hsame] at h1
+                  · -- and its symbols are the problem's, the term put in being the other side
+                    rw [Subst.comp] at hg₀
+                    rcases occurs_subst hg₀ with hg₁ | ⟨υ', z, hg₁⟩
+                    · exact ⟨⟨υ, Term.app f hf ts, Term.var y⟩, List.mem_cons_self ..,
+                        Or.inl (occurs_substVar hg₁)⟩
+                    · rcases eqnOccursOp_map_substEqn (hops ⟨υ', z⟩ g₀ hg₁) with h' | ⟨υ'', z', h'⟩
+                      · exact h'.mono fun e he => List.mem_cons_of_mem _ he
+                      · exact ⟨⟨υ, Term.app f hf ts, Term.var y⟩, List.mem_cons_self ..,
+                          Or.inl (occurs_substVar h')⟩
               | app g hg us =>
                 by_cases hfg : f = g
                 · -- decompose
                   subst hfg
-                  obtain ⟨σ, hm, himg, hcl⟩ := ihm
+                  obtain ⟨σ, hm, himg, hcl, hops⟩ := ihm
                     ((List.ofFn fun i => (⟨S.argSort f i, ts i, us i⟩ : Rule S α)) ++ rest)
                     (le_trans (Finset.card_le_card (eqnVars_decompose_subset rest)) hcard)
                     (Nat.lt_succ_iff.mp (lt_of_lt_of_le (eqnSize_decompose_lt rest) hsize))
                     ⟨θ, (unifiesAll_decompose θ).mp hθ⟩
-                  refine ⟨σ, hm.congr fun θ' => (unifiesAll_decompose θ').symm, fun p q hq => ?_,
-                    hcl.mono (eqnSubterms_decompose_subset rest)⟩
-                  exact (himg p q hq).imp id fun h => eqnVars_decompose_subset rest h
+                  exact ⟨σ, hm.congr fun θ' => (unifiesAll_decompose θ').symm,
+                    (fun p q hq => (himg p q hq).imp id fun h =>
+                      eqnVars_decompose_subset rest h),
+                    hcl.mono (eqnSubterms_decompose_subset rest),
+                    fun p g₀ hg₀ => eqnOccursOp_decompose (hops p g₀ hg₀)⟩
                 · -- the head symbols clash, so there was no unifier
                   exact absurd (hθ _ (List.mem_cons_self ..)) (not_unifies_app_of_ne hfg θ)
     intro eqs hcard hu
@@ -979,8 +1066,9 @@ son second argument"): a proof that needs that convention will have to add it, s
 unifier is unique only up to a renaming. -/
 theorem exists_mgu {eqs : List (Rule S α)} (h : ∃ θ : Subst S α α, UnifiesAll θ eqs) :
     ∃ σ : Subst S α α, Mgu σ eqs ∧ σ.SuppIn (eqnVars eqs) ∧ σ.ImgIn (eqnVars eqs) ∧
-      MguClosed σ eqs := by
-  obtain ⟨σ, hm, himg, hcl⟩ := exists_mgu_aux (eqnVars eqs).card eqs le_rfl h
+      MguClosed σ eqs ∧
+      ∀ (p : Sigma α) (f : S.Op), Occurs f (σ p.1 p.2) → EqnOccursOp f eqs := by
+  obtain ⟨σ, hm, himg, hcl, hops⟩ := exists_mgu_aux (eqnVars eqs).card eqs le_rfl h
   have hsupp : ∀ p : Sigma α, (σ.restrict (eqnVars eqs)) p.1 p.2 ≠ Term.var p.2 →
       p ∈ eqnVars eqs := by
     intro p hp
@@ -995,12 +1083,18 @@ theorem exists_mgu {eqs : List (Rule S α)} (h : ∃ θ : Subst S α α, Unifies
     fun w hw => Term.subst_congr fun z hz =>
       hres z (varFinset_subset_eqnVars_of_mem_eqnSubterms hw hz)
   refine ⟨σ.restrict (eqnVars eqs), hm.restrict, σ.suppIn_restrict _,
-    fun p hp q hq => ?_, fun p hp q hq => ?_⟩
+    fun p hp q hq => ?_, fun p hp q hq => ?_, fun p f hf => ?_⟩
   · rw [hres p hp] at hq
     exact (himg p q hq).elim (fun h1 => h1 ▸ hp) id
   · rw [hres p (hsupp p hp)] at hq
     obtain ⟨w, hw, rfl⟩ := hcl p (by rwa [← hres p (hsupp p hp)]) q hq
     exact ⟨w, hw, by rw [hnode w hw]⟩
+  · by_cases hp : p ∈ eqnVars eqs
+    · rw [hres p hp] at hf
+      exact hops p f hf
+    · rw [show (σ.restrict (eqnVars eqs)) p.1 p.2 = Term.var p.2 by
+        simp [Subst.restrict, hp]] at hf
+      exact absurd hf Occurs.var_inv
 
 end Existence
 
@@ -1033,7 +1127,7 @@ of a node of the problem. -/
 theorem MguClosed.of_mgu {μ : Subst S α α} {eqs : List (Rule S α)} (h : Mgu μ eqs) :
     MguClosed μ eqs := by
   classical
-  obtain ⟨σ, hm, hsupp, himg, hcl⟩ := exists_mgu ⟨μ, h.unifies⟩
+  obtain ⟨σ, hm, hsupp, himg, hcl, -⟩ := exists_mgu ⟨μ, h.unifies⟩
   -- the two mgus factor through each other
   have hσμ : ∀ p : Sigma α, μ p.1 p.2 = (σ p.1 p.2).subst μ :=
     fun p => hm.general μ h.unifies p.1 p.2
@@ -1733,5 +1827,25 @@ theorem Mgu.fix_of_imgIn_of_fix {eqs : List (Rule S α)} {V : Set (Sigma α)} (h
   exact hc rfl
 
 end Count
+
+/-- **A symbol of an image of *any* most general unifier is a symbol of the problem.** The
+algorithm's images are built from the problem's own terms (`exists_mgu`), and the renaming between
+two most general unifiers carries that to every one of them: reading `μ p = (σ p)μ` through
+`occurs_subst_mem`, a symbol of `μ p` is one of `σ p` — hence the problem's — or one of `μ z` for
+`z` a variable of `σ p`, and there `μ z` is a **variable** (`Mgu.exists_var_of_fixed`, at a
+variable `σ` fixes, which by idempotence is where the images' variables are).
+
+This is what §4.6's small-witness property needs of the unifiers the rules apply: they introduce no
+symbol the system and the rewrite rules do not have already. -/
+theorem Mgu.eqnOccursOp_of_occurs {eqs : List (Rule S α)} {μ : Subst S α α} (hμ : Mgu μ eqs)
+    {p : Sigma α} {f : S.Op} (hf : Occurs f (μ p.1 p.2)) : EqnOccursOp f eqs := by
+  classical
+  obtain ⟨σ', hm, -, -, -, hops⟩ := exists_mgu ⟨μ, hμ.unifies⟩
+  rw [hm.general μ hμ.unifies p.1 p.2] at hf
+  rcases occurs_subst_mem hf with hf' | ⟨z, hz, hf'⟩
+  · exact hops p f hf'
+  · obtain ⟨y, hy⟩ := hμ.exists_var_of_fixed hm (hm.fix_of_mem_varFinset hz)
+    rw [hy] at hf'
+    exact absurd hf' Occurs.var_inv
 
 end Preliminaires

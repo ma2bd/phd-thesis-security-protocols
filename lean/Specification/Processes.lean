@@ -93,21 +93,6 @@ theorem replaceConsts_eq_self {g : ∀ f : S.Op, Option (Term S α (S.resSort f)
     rw [replaceConsts_app_none (ht f (Occurs.head hf ts)) hf]
     exact congrArg _ (funext fun i => ih i fun f' hf' => ht f' (Occurs.arg ts i hf'))
 
-/-- A symbol occurring in a substituted term occurs in the term or in the substitution. -/
-theorem occurs_subst {f : S.Op} {τ : S.Srt} {t : Term S α τ} {σ : Subst S α α}
-    (h : Occurs f (t.subst σ)) :
-    Occurs f t ∨ ∃ (υ : S.Srt) (x : α υ), Occurs f (σ υ x) := by
-  induction t with
-  | var x => exact Or.inr ⟨_, x, h⟩
-  | app g hg ts ih =>
-    rw [Term.subst_app] at h
-    cases h with
-    | head _ _ => exact Or.inl (Occurs.head hg ts)
-    | arg _ i hi =>
-      rcases ih i hi with h' | h'
-      · exact Or.inl (Occurs.arg ts i h')
-      · exact Or.inr h'
-
 /-- A replacement of constants by *closed* terms commutes with substitution. -/
 theorem replaceConsts_subst_of_closed {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
     (hg : ∀ (f : S.Op) (u : Term S α (S.resSort f)), g f = some u →
