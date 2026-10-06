@@ -34,6 +34,28 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+section FreeConsts
+
+variable [∀ υ : S.Srt, Infinite (α υ)]
+
+/-- **Closing an equation's binders off with fresh free constants keeps the two sides apart.**
+This is `prop:symb_libre` read in the direction `prop:syst_resolus`(2) needs it: `=ᴱ` is stable
+under *replacing* free constants by terms (`conv_replaceConsts`), so an equality between the closed
+terms replaces back to one between the open ones, and the open inequality forbids it. The two
+hypotheses are that the replacement undoes the closing, which is what "fresh" means. -/
+theorem not_conv_subst_of_replaceConsts {E : Rules S α}
+    {c : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (hfree : ∀ f, Replaced c f → FreeSem E f) {υ : S.Srt} {u v : Term S α υ}
+    {μ : Subst S α α} (hu : replaceConsts c (u.subst μ) = u)
+    (hv : replaceConsts c (v.subst μ) = v) (hne : ¬ Conv E u v) :
+    ¬ Conv E (u.subst μ) (v.subst μ) := by
+  intro hc
+  refine hne ?_
+  rw [← hu, ← hv]
+  exact conv_replaceConsts hfree hc
+
+end FreeConsts
+
 section Facts
 
 variable {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
@@ -549,6 +571,30 @@ theorem xSol_retest_of_eqn (hstd : XStdC X Y x y Γ)
     (xEqv_close_of_eqn hstd hit μ hμ _)
 
 end Keep
+
+/-! ### And the test fails at the other system
+
+The thesis closes (2) ⇒ (1) by an argument that the values of `λ₁'` on `var¹(Σ') − {x',y'}` are
+determined by `θ₁` outside the test pair, so that `Φ'λ₁' = Φ'λ₀'` and the test constraint reads the
+same frame. In this encoding that step is **definitional**: chapter 3 *defines* the first-order
+solution as a function of `θ` and the system (`Specification.fo`), and `Sol_append_sTest` already
+states the appended test's condition over the frame of `Σ'` alone, which does not mention the
+test's own variables. So what is left of the step is one application of that equivalence. -/
+
+section Other
+
+variable [Kinds S] {E : Rules S α} {τ : S.Srt}
+
+/-- **A system with the test appended has no solution whose two recipes disagree in its frame.**
+This is `prop:syst_resolus`(2)'s last step, and the thesis' determinacy argument for it is free
+here. -/
+theorem not_sol_sTest_of_neqv {Γ : CSystem S α ι} {x y : α τ} {θ : Subst S α α}
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) (hx : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ)
+    (hne : ¬ Val.Eqv E (dsubst (fo θ Γ) (θ τ x)) (dsubst (fo θ Γ) (θ τ y))) :
+    ¬ Sol E (Γ ++ sTest x y) θ :=
+  fun hsol => hne ((Sol_append_sTest hxy hx).mp hsol).2.2.2
+
+end Other
 
 end Retest
 
