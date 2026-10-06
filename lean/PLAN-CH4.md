@@ -325,6 +325,10 @@ seven of finding 131 and the two `Context` rules, which needed finding 132's rep
 gives both clauses at once (`exists_finite_cover_of_measure`), which is expected finding 2
 confirmed.
 
+And §4.6 is begun: the **alphabet** half of `prop:resume`'s small-witness property is proved
+(`Procedure/Symbols.lean`, finding 133) — every symbol of a value a derivation reaches is the
+initial system's or a rewrite rule's, read at the values because at the recipes it is false.
+
 What §4.5 still owes is:
 
 * **the polynomial size bound** — `lem:term_princ`'s second and third conclusions are **proved**
@@ -6845,6 +6849,36 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      chapter. A field costs the three concrete signatures (`Counterexample.three`, `Handshake.sig`,
      `ThreeSat.sig`) one line each and is strictly weaker than §3.1.1's standing assumption, which
      grants infinitely many free public constants of every sort.
+
+133. **§4.6's bound on the witness' alphabet holds of the *values* and fails of the recipes, and
+   the reason is `Discard`.** `prop:resume`'s third condition reads "les termes dans l'image de
+   `λ|var¹(Σ)` utilisent seulement des symboles présents dans `Σ` et `ℛ`, ou des constantes libres
+   publiques" (procedure.tex:7468–7472). The natural invariant behind it — *no rule writes a symbol
+   the system and the rewrite rules do not have* — is **false** as a statement about systems: a
+   `Discard` step replaces the rule `M ▷ t` by the equation `N ⋈ M`, where `N` is any recipe
+   deducing `t`, and a recipe is the attacker's, built with **any** public symbol; with a
+   subterm-convergent `ℛ` the symbols can cancel (`dec(enc(M,K),K) → M`), so `N` may mention
+   symbols neither the system nor `ℛ` has. `Imitate` looks like the same problem and is not: the
+   symbol it applies is the head of the value its constraint asks for, which the system therefore
+   has.
+
+   Read at the **values** the invariant is true, and that is what §4.6 needs, `λ` being the
+   assignment and not the recipes. `Procedure/Symbols.lean` proves it
+   (`xOpsFrom_of_derivation`, over `XTransStar`, so following no strategy): every symbol of a value
+   of a system the procedure reaches is one of the initial system's values or one of the rewrite
+   rules'. The reading is the symbol counterpart of `XItem.valVars` (`XItem.ValOccursOp`), and the
+   two rules that write a rule's terms into the values are the ones that have to be chased — the
+   decomposition's holes are subterms of the left-hand side (`Decomp.mem_subterms_of_mem_pars`),
+   `Narrowing`'s replacement writes the right-hand side (`occurs_of_replaces`), and the unifiers add
+   nothing of their own (`Mgu.eqnOccursOp_of_occurs`, which is new: the algorithm's images are built
+   from the problem's terms and the renaming between two most general unifiers carries that to
+   every one of them).
+
+   Two things the proof settles in passing. The fixed constants `c_τ` do **not** enter: `Context-1`
+   puts them in a *recipe* (`M'`), never in a value, so the third disjunct the statement might have
+   needed is not there. And `Occurs` moved to `Preliminaires/Terms.lean` with the two readings of a
+   substituted term, where §2.2 can use it — it is pure syntax, and the unification needed it to say
+   what a unifier's images are made of.
 
 ## Plan for the rest, and what the encoding should let us cut
 

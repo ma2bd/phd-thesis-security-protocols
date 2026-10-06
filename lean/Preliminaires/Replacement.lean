@@ -79,6 +79,20 @@ inductive Replaces (E : Rules S α) (ρ : ElemRepl S α) :
       ¬ ρ.Matches E (.app f hf ts) → (∀ i, Replaces E ρ (ts i) (us i)) →
       Replaces E ρ (.app f hf ts) (.app f hf us)
 
+/-- **A symbol of a replaced term is the term's or the replacement's.** -/
+theorem occurs_of_replaces {ρ : ElemRepl S α} {τ : S.Srt} {t u : Term S α τ}
+    (h : Replaces E ρ t u) {g : S.Op} (hg : Occurs g u) :
+    Occurs g t ∨ Occurs g ρ.target := by
+  induction h with
+  | var x => exact absurd hg Occurs.var_inv
+  | @hit τ' t' hτ hm =>
+    subst hτ
+    exact Or.inr hg
+  | @miss τ' f hf ts us hnm hall ih =>
+    rcases hg.app_inv with rfl | ⟨i, hi⟩
+    · exact Or.inl (Occurs.head hf ts)
+    · exact (ih i hi).imp (fun h' => Occurs.arg ts i h') id
+
 /-! ## Inversion, uniqueness, totality -/
 
 theorem Replaces.var_inv {ρ : ElemRepl S α} {τ : S.Srt} {x : α τ} {u : Term S α τ}

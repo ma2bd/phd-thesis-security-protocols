@@ -43,6 +43,24 @@ def subterms : ∀ {τ : S.Srt}, Term S α τ → Set ((υ : S.Srt) × Term S α
     (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
     (Term.app f hf ts).subterms = insert ⟨τ, Term.app f hf ts⟩ (⋃ i, (ts i).subterms) := rfl
 
+/-- **A symbol of a subterm is a symbol of the term.** -/
+theorem occurs_of_mem_subterms {g : S.Op} : ∀ {τ : S.Srt} {t : Term S α τ} {υ : S.Srt}
+    {u : Term S α υ}, (⟨υ, u⟩ : (ν : S.Srt) × Term S α ν) ∈ t.subterms → Occurs g u →
+    Occurs g t
+  | _, .var x, _, u, hu, hg => by
+    rw [Term.subterms_var, Set.mem_singleton_iff] at hu
+    obtain ⟨rfl, hx⟩ := Sigma.mk.injEq .. ▸ hu
+    cases eq_of_heq hx
+    exact hg
+  | _, .app f hf ts, _, u, hu, hg => by
+    rw [Term.subterms_app, Set.mem_insert_iff] at hu
+    rcases hu with hu | hu
+    · obtain ⟨rfl, hx⟩ := Sigma.mk.injEq .. ▸ hu
+      cases eq_of_heq hx
+      exact hg
+    · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hu
+      exact Occurs.arg ts i (occurs_of_mem_subterms hi hg)
+
 theorem self_mem_subterms {τ : S.Srt} (t : Term S α τ) :
     (⟨τ, t⟩ : (υ : S.Srt) × Term S α υ) ∈ t.subterms := by
   cases t with
