@@ -381,6 +381,67 @@ What §4.5 and §4.6 still owe, in dependency order:
   - that **no phase takes `Discard` as its main rule** — true of what the construction builds, and
     provable by strengthening `exists_phase_of_cases`' conclusion to say which rule it fired; the
     general case is finding 129's open end.
+* **`prop:syst_resolus`(2), the inclusion criterion**, and with it §4.6's `prop:resume` clause 2.
+  This is the chapter's last unproved theorem and the one §4.6 reads for the S-equivalence half; the
+  section below says what it comes to in this encoding.
+
+### `prop:syst_resolus`(2) and `prop:resume`(2): what is left and what the encoding gives
+
+`prop:resume`'s second clause is the S-equivalence half of §4.6, and it rests entirely on
+`prop:syst_resolus`(2) (procedure.tex:628–829), which the development identifies as owed
+(`Procedure/Initial.lean`'s head) and has not proved. The statement: for `Σ` **resolved and
+standard** and `Σ'` **initial, standard and positive**, with `θ₀, λ₀` the canonical solution
+`prop:syst_resolus`(1) builds from `Σ`,
+
+* **(1)** some `θ` has `θ ⊨ Σ` and `θ ⊭ Σ'`;
+* **(2)** if `θ₀ ⊨ Σ'` then some equation `∀β. M ⋈ N` of `Ψ` has `M[Φ'λ₀'] ≠_E N[Φ'λ₀']`, where
+  `λ₀'` is the first-order solution `θ₀` determines at `Σ'`;
+
+and the theorem is **(1) ⟺ (2)**. The complexity reading on top of it — that (2) is decidable in
+polynomial time with an oracle for `=_E` — is the part the thesis uses for the NP algorithm and the
+part a Lean development cannot state without a machine model.
+
+**What "standard" has to be.** It is not a side condition but a *shape*, and both halves read it:
+
+* `Σ'` initial and standard is form (a): `𝒞' = 𝒞'₀ ⊎ {X* ▷? x', Y* ▷? y', x' =? y'}` with
+  `X*, Y*, x', y'` fresh and `ar(X*) = ar(Y*) = k₀` maximal. That is exactly chapter 3's
+  **`sTest`** (`Specification/Constraints.lean`: `sTest x y = [.ded x, .ded y, .eq x y]`), so
+  "initial, standard and positive" is `Γ' ++ sTest x' y'` with `PositiveSys Γ'` and the two
+  variables fresh — and `SEquivAt` is already defined by appending exactly that.
+* `Σ` resolved and standard is form (c): `𝒞 = 𝒞₀ ⊎ {X* ▷? x}` and `σ = σ₀{y ↦ x, Y* ↦ X*}` with
+  `X*, Y*, x, y` fresh. In this encoding that is a `know`/`ded`/`solFo`/`solSo` pattern on the list,
+  and it needs a definition of its own (`XStandard`), which is where the work starts.
+
+**What the encoding gives for free.** Two steps of the thesis' proof are definitional here.
+
+* `fact:solutions_sci` — "the values of `λ'` on `var¹(Σ') − {x', y'}` are determined by
+  `θ|_{𝒴−{X*,Y*}}`" — is `fo`: chapter 3 *defines* the first-order solution as a function of `θ`
+  and the system (`Specification.fo`), and `fo_congr` says it depends on `θ` only through the
+  variables the system asks recipes for. So the step `λ₀'|… = λ₁'|…` of the (2) ⇒ (1) half is
+  `fo_congr` plus `x', y' ∉ var(Φ')`, with no induction at all. (`Procedure/Initial.lean` is what
+  makes that reading legitimate: chapter 3's solutions *are* Definition 4.3's.)
+* `lem:context_equations` — the equations of `Ψ` turning into `=_E` in a frame that validates them —
+  is `xEval_eqv`, proved.
+
+**What is left, in dependency order.**
+
+1. `XStandard`, form (c), and the fact that the construction's resolved systems have it. Chapter 3's
+   reduction appends `sTest`, so form (a) travels along the derivation into form (c) — the `solFo`/
+   `solSo` records being what `Project` and `Coalesce` write for the test pair.
+2. **(2) ⇒ (1)**: if `θ₀ ⊭ Σ'`, immediate from `xSatBy_canonFrom`. Otherwise the bad equation gives
+   `θ₁`, which is `θ₀` with `X* ↦ Mμθ₀` and `Y* ↦ Nμθ₀` for a closing substitution `μ` of the
+   equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` (the
+   equation being in `Ψ`, so `Mμθ₀ ⋈_Ψ Nμθ₀`), that the inequality survives `μ` (stability of `E`
+   under replacement of free constants, `prop:symb_libre` — `replaceConsts` here), and that `Σ'`'s
+   test constraint then fails (via `fo_congr` as above).
+3. **¬(2) ⇒ ¬(1)**: the harder half. Given `λ₀'` validating every equation of `Ψ`, and any `θ, λ`
+   with `θ, λ ⊨ Σ`, build `λ'` at `Σ'` by induction along `𝒞'` and show `θ, λ' ⊨ Σ'`. The induction
+   runs through two replacements — `ρ²` undoing the fresh constants `λ²` of
+   `prop:syst_resolus`(1), and `ρ¹` sending each such constant `c` to `(cρ²λ)[Φ'λ₀']` — and its
+   invariant is `xᵢλ' =_E xᵢλ₀'ρ¹`. `xEval_eqv` is what closes each step.
+4. `prop:resume`(2) on top: the three conditions on the witness are clause 1's
+   (`exists_xSatBy_small`), the alternative (a)/(b) is the criterion above read at `Σ₂`'s frame, and
+   the stability clause is again `fo_congr`.
 
 The rest of this section is the older, more detailed record, read stage by stage.
 
