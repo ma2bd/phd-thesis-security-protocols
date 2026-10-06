@@ -439,13 +439,17 @@ part a Lean development cannot state without a machine model.
    `rc = λ²` and `lv = λ¹`, `XSol … Y θ` adds (vi) as `XLinked Y θ rc Γ`, so the witness — whose
    whole point is that `θ₁` and `λ₁` differ at `Y*` while being `⋈_Ψ`-related — is expressible as
    the encoding stands.
-3. **¬(2) ⇒ ¬(1)**: the harder half, and now the only one left — and its *last* step is in
+3. **¬(2) ⇒ ¬(1)**: the harder half, and now the only one left. Its *last* step is in
    (`sol_of_conv_replaceConsts_of_positive`), the one the hypothesis "`Σ'` positive" pays for: the
    canonical solution of `Σ'` transports along a replacement of free constants because an equality
-   survives it and a disequality does not. What is left is the induction producing the `=ᴱ` between
-   the two `λ`s, `xᵢλ' =ᴱ xᵢλ₀'ρ¹`, whose step is `xEval_eqv` and whose two replacements are `ρ²`
-   (undoing `prop:syst_resolus`(1)'s fresh constants) and `ρ¹` (sending each to its value in
-   `Φ'λ₀'`). **Step 2 is done**
+   survives it and a disequality does not. Its `=ᴱ` step is in too
+   (`conv_xEval_of_xLinked`). What is left is the induction that joins them — and **finding 137**
+   settles what it has to be: the thesis' replacement `ρ¹` is read in the frame of `λ₀'`, which
+   makes the chain's last step false, and reading it in the frame of `λ'` instead closes it, the
+   bad step becoming the induction hypothesis at the closed recipes `cρ²λ`. What the formalisation
+   then needs beside the two lemmas above is `ρ²` inverting `prop:syst_resolus`(1)'s constants
+   (`FreshConsts.back`, whose `back_inv` is that inversion), Definition 4.3(v) tying `σ` to `λ`
+   (`XItemOk`'s `solFo`/`solSo` clauses), and the regularity condition on the frame's levels. **Step 2 is done**
    (`exists_xSol_not_sol_of_eqn`): `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with
    finding 135's repair, `fo_csRead_congr` keeps `Σ'`'s frame unmoved — the thesis' determinacy
    argument being definitional here, `fo` reading only the recipes the system asks for —
@@ -7143,6 +7147,44 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    owes besides is that hypothesis on the signature — a free public unary symbol into the test
    pair's sort from every other sort — stated where it is used rather than assumed once in a
    convention.
+
+137. **`prop:syst_resolus`(2)'s backward half defines its replacement in the wrong frame, and
+   with that definition its last step is false — the fix is one word and makes the chain close.**
+   The half (procedure.tex:650–744) transports `Σ'`'s canonical solution `λ₀'` to a solution `λ'`
+   for an arbitrary `θ ⊨ Σ`, by an induction showing `xᵢλ' =ᴱ xᵢλ₀'ρ¹` for the replacement
+   \[ρ¹ = \{\, c ↦ (cρ²λ)[Φ'λ₀'] \,\}_{c ∈ dom(ρ²)}\]
+   where `ρ²` inverts the fresh constants `prop:syst_resolus`(1) gave the unresolved variables. The
+   chain's first three steps are sound — the induction hypothesis, the frame, and pulling `ρ¹` out
+   past a `c`-free recipe — and so is the fourth, `lem:context_equations` turning `Xᵢθ ⋈_Ψ Xᵢλ`
+   into `(Xᵢθ)[Φ'λ₀'] =ᴱ (Xᵢλ)[Φ'λ₀']`. The fifth, rewriting `Xᵢλ` as `Xᵢθ₀ρ²λ`, is sound too.
+
+   The **last** one is not. It reads `(Xᵢθ₀ρ¹)[Φ'λ₀'] = (Xᵢλ₀)[Φ'λ₀']` — that is, it asserts that
+   `ρ¹` fixes `Xᵢλ₀`. But `θ₀ = λ₀|_𝒴` and `λ₀`'s images at the unresolved variables are **exactly**
+   the constants `dom(ρ²) = dom(ρ¹)`, so `ρ¹` acts on `Xᵢλ₀` wherever it acts at all. Track the
+   applications and the chain delivers `xᵢλ' =ᴱ (xᵢλ₀'ρ¹)ρ¹`, one `ρ¹` too many, and a single `ρ¹`
+   is what the conclusion needs; iterating does not help, since `ρ¹` is not idempotent — `ρ¹c`
+   contains the constants again, through `Φ'λ₀'`, whose values at the constraints are built from
+   `θ₀`'s own recipes.
+
+   **The repair is to read `ρ¹` in the frame of `λ'` rather than of `λ₀'`:**
+   \[κ = \{\, c ↦ (cρ²λ)[Φ'λ'] \,\}_{c ∈ dom(ρ²)}\]
+   There is no circularity — `λ'` is not being constructed but *defined*, as the first-order
+   solution `θ` determines at `Σ'` (`Specification.fo`) — and with `κ` the chain closes, the step
+   that was wrong becoming the induction hypothesis applied to one more recipe. Writing `C(y)` for
+   `λ'(y) =ᴱ κ(λ₀'(y))`:
+
+   * at a `pub w t` item, `λ'(w) = tλ'` and `λ₀'(w) = tλ₀'`, and `C(w)` is `C` at `t`'s variables
+     plus `t` being `c`-free (`conv_subst_congr`, `replaceConsts_subst`);
+   * at a `ded z` item, `λ'(z) = (θz)[Φ'λ'] =ᴱ κ((θz)[Φ'λ₀'])` by `C` at the parameters and `θz`
+     being `c`-free, then `=ᴱ κ((λz)[Φ'λ₀'])` by `conv_xEval_of_xLinked` and `conv_replaceConsts`,
+     and finally `κ((λz)[Φ'λ₀']) =ᴱ κ((θ₀z)[Φ'λ₀']) = κ(λ₀'(z))` — which, after `λz = (θ₀z)ρ²λ` is
+     substituted, is exactly `C` read at the closed recipes `cρ²λ`, whose parameters are of strictly
+     lower level by the regularity condition `var(t_k) ⊆ {x_j : ar(X_j) < k}`.
+
+   So the induction's invariant is over the parameters as well as the constraints — which is how
+   `sol_of_conv_replaceConsts_of_positive`'s `heqv` is already stated — and the replacement is the
+   one read in the new frame. That lemma then closes the half, its hypothesis that `Σ'` be
+   **positive** being spent exactly there (finding above).
 
 ## Plan for the rest, and what the encoding should let us cut
 
