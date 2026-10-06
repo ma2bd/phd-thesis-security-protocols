@@ -868,6 +868,47 @@ theorem conv_xEval_of_xLinked {Γ Δ : XSystem S α ι} {lv : ∀ υ : S.Srt, α
     Val.Eqv E (xEval Δ lv (θ p.1 p.2)) (xEval Δ lv (rc p.1 p.2)) :=
   xEval_eqv hfrpar hfresh hvalid (hlink p hp)
 
+/-- **The canonical recipes, inverted and read under another solution, give that solution's
+recipes.** This is the backward half's step (iii): the thesis' `σ|_𝒴 = θ₀|_𝒴 ρ²` composed with
+Definition 4.3(v)'s `σλ = λ`, which together turn `Xλ` into `Xθ₀ρ²λ` — the rewriting the chain needs
+before `ρ¹` (corrected, `κ`) can be read off it.
+
+Both halves of `ρ²` enter as hypotheses: that it undoes the constants at the variables the records
+do **not** resolve (`hbase`, where `RcOk` covers the parameters), and that it leaves the recorded
+recipes alone (`hso`'s second half, which `FreshConsts.back_notIn` gives — the constants are fresh
+for the system). The recursion is along the system, each record's recipe mentioning only variables
+resolved before it. -/
+theorem subst_replaceConsts_canonFrom
+    {ρ₂ : ∀ f : S.Op, Option (Term S α (S.resSort f))} {rc₀ rc : Subst S α α}
+    {lv₀ : ∀ υ : S.Srt, α υ → Val S α ι υ} :
+    ∀ Δ : XSystem S α ι,
+      (∀ (υ : S.Srt) (Z : α υ), (replaceConsts ρ₂ (rc₀ υ Z)).subst rc = rc υ Z) →
+      (∀ (υ : S.Srt) (Z : α υ) (M : Term S α υ), XItem.solSo Z M ∈ Δ →
+        rc υ Z = M.subst rc ∧ ¬ OccursAny (Replaced ρ₂) M) →
+      ∀ (υ : S.Srt) (Z : α υ),
+        (replaceConsts ρ₂ ((canonFrom rc₀ lv₀ Δ).1 υ Z)).subst rc = rc υ Z := by
+  intro Δ
+  induction Δ using List.reverseRecOn with
+  | nil => intro hbase _ υ Z; exact hbase υ Z
+  | append_singleton Δ it ih =>
+    intro hbase hso υ Z
+    have ihΔ := ih hbase fun υ' Z' M hmem => hso υ' Z' M (List.mem_append_left _ hmem)
+    rw [canonFrom_append]
+    cases it with
+    | solSo Z₀ M =>
+      obtain ⟨hrcZ₀, hM⟩ := hso _ Z₀ M (List.mem_append_right _ (List.mem_cons_self ..))
+      by_cases hZ : (⟨υ, Z⟩ : Sigma α) = ⟨_, Z₀⟩
+      · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hZ
+        cases eq_of_heq hz
+        rw [canonStep_solSo_fst, updT_self, replaceConsts_subst hM, Term.subst_subst,
+          Term.subst_congr (θ := rc) fun q _ => ihΔ q.1 q.2]
+        exact hrcZ₀.symm
+      · rw [canonStep_rc_of_ne fun p hp => by
+          rw [XItem.solvedSo, Option.some.injEq] at hp
+          exact fun hc => hZ (by rw [← hc, hp])]
+        exact ihΔ υ Z
+    | _ => rw [canonStep_rc_of_ne (by simp [XItem.solvedSo])]; exact ihΔ υ Z
+
 end BackwardEqv
 
 end Procedure

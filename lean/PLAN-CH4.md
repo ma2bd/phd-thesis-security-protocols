@@ -446,10 +446,16 @@ part a Lean development cannot state without a machine model.
    (`conv_xEval_of_xLinked`). What is left is the induction that joins them — and **finding 137**
    settles what it has to be: the thesis' replacement `ρ¹` is read in the frame of `λ₀'`, which
    makes the chain's last step false, and reading it in the frame of `λ'` instead closes it, the
-   bad step becoming the induction hypothesis at the closed recipes `cρ²λ`. What the formalisation
-   then needs beside the two lemmas above is `ρ²` inverting `prop:syst_resolus`(1)'s constants
-   (`FreshConsts.back`, whose `back_inv` is that inversion), Definition 4.3(v) tying `σ` to `λ`
-   (`XItemOk`'s `solFo`/`solSo` clauses), and the regularity condition on the frame's levels. **Step 2 is done**
+   bad step becoming the induction hypothesis at the closed recipes `cρ²λ`. Step (iii) is in too
+   (`subst_replaceConsts_canonFrom`): the canonical recipes, inverted and read under another
+   solution, give that solution's recipes. What is left is joining the three — the induction along
+   `Σ'` with the replacement read in the new frame, over the `fo`/`xEval` bridge of
+   `Procedure/Initial.lean` — and the **second-order inverse** itself: the thesis' `ρ²` sends each
+   constant back to the *second-order* variable, where `FreshConsts.back` sends it to the
+   first-order one, and the two differ on the same constant because `paired` makes `c_X = c_x`. So
+   `Fresh.lean`'s `invOf` has to be generalised from `xValVarsFinset Γ` to an arbitrary finite set
+   and a `backSo` field added — `c` is injective on the second-order variables of `var(Σ)`, by
+   pre-resolvedness and `XKindsOk`. **Step 2 is done**
    (`exists_xSol_not_sol_of_eqn`): `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with
    finding 135's repair, `fo_csRead_congr` keeps `Σ'`'s frame unmoved — the thesis' determinacy
    argument being definitional here, `fo` reading only the recipes the system asks for —
