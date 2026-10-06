@@ -382,6 +382,27 @@ theorem xLinked_retest (hstd : XStdC X Y x y Γ) (hXY : (⟨τ, X⟩ : Sigma α)
   · rw [retestTh_of_ne hX hY, retestRc_of_ne hX hY]
     exact (hlink p hp).mono_eqn (xSubstSo_retest_eqn hstd)
 
+/-- **The witness' two recipes come from an equation of `Ψ`, closed off.** `XEqv.step` is exactly
+the thesis' `Mμθ₀ ⋈_{Ψθ₀} Nμθ₀`: an equation may be instantiated at its own bound variables and
+nowhere else, so closing `β` off with fresh public constants leaves the two sides related. -/
+theorem xEqv_close_of_eqn (hstd : XStdC X Y x y Γ) {Zs : List (Sigma α)}
+    {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ) (μ : Subst S α α)
+    (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
+    (A' : Term S α τ) :
+    XEqv (xSubstSo (retestRc rc X Y A') Γ) ((N.subst rc).subst μ) ((M.subst rc).subst μ) := by
+  have hnot : (XItem.eqn Zs M N : XItem S α ι) ∉
+      [XItem.ded X (fun _ : ι => Term.var x), XItem.solFo y (fun _ : ι => Term.var x),
+        XItem.solSo Y (Term.var X)] := by simp
+  have hM : M.subst (retestRc rc X Y A') = M.subst rc :=
+    Term.subst_congr fun q hq => retest_agree_rc (rc := rc) (A := A') hstd hit hnot
+      (Or.inl (Or.inr (Or.inl (Finset.mem_coe.mpr hq))))
+  have hN : N.subst (retestRc rc X Y A') = N.subst rc :=
+    Term.subst_congr fun q hq => retest_agree_rc (rc := rc) (A := A') hstd hit hnot
+      (Or.inl (Or.inr (Or.inr (Finset.mem_coe.mpr hq))))
+  rw [← hM, ← hN]
+  exact (XEqv.step (List.mem_map_of_mem (f := XItem.substSo (retestRc rc X Y A')) hit)
+    μ hμ).symm
+
 section Keep
 
 variable [Kinds S]
@@ -503,6 +524,29 @@ theorem xSol_retest (hstd : XStdC X Y x y Γ)
     XSol E R false V (retestTh θ X Y A B) Γ :=
   ⟨retestRc rc X Y A, retestLv lv x y (xEval Γ lv A), rcOk_retest hXp hYp hrc,
     xSatBy_retest hstd hXY hxy hAded hA hsat, xLinked_retest hstd hXY hlink hB⟩
+
+/-- **`prop:syst_resolus`(2)'s witness, assembled**: from an equation of `Ψ` whose two sides the
+witness is to separate, a solution of `Σ` whose `θ` sends the test pair to those two sides, closed
+off. What is left of the (2) ⇒ (1) half is the other system — that the inequality the criterion
+hands over survives the closing (stability of `E` under replacement of free constants) and that
+`Σ'`'s own test constraint then fails. -/
+theorem xSol_retest_of_eqn (hstd : XStdC X Y x y Γ)
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hXp : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hYp : (⟨τ, Y⟩ : Sigma α) ∉ xPars Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    {V : Set (Sigma α)} (hlink : XLinked V θ rc Γ)
+    {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
+    (μ : Subst S α α)
+    (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
+    (hAded : XDed (xFacts rc lv Γ) ((M.subst rc).subst μ)
+      (xEval Γ lv ((M.subst rc).subst μ)))
+    (hA : ∀ Γ₁ Γ₂ : XSystem S α ι,
+      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ →
+        XRecipe Γ₁ ((M.subst rc).subst μ)) :
+    XSol E R false V
+      (retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ)) Γ :=
+  xSol_retest hstd hXY hxy hXp hYp hAded hA hrc hsat hlink
+    (xEqv_close_of_eqn hstd hit μ hμ _)
 
 end Keep
 

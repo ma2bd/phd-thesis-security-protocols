@@ -439,7 +439,10 @@ part a Lean development cannot state without a machine model.
    `rc = λ²` and `lv = λ¹`, `XSol … Y θ` adds (vi) as `XLinked Y θ rc Γ`, so the witness — whose
    whole point is that `θ₁` and `λ₁` differ at `Y*` while being `⋈_Ψ`-related — is expressible as
    the encoding stands.
-3. **¬(2) ⇒ ¬(1)**: the harder half. Given `λ₀'` validating every equation of `Ψ`, and any `θ, λ`
+3. **¬(2) ⇒ ¬(1)**: the harder half. (Step 2's own hard part is **done**: `xSol_retest` and
+   `xSol_retest_of_eqn` build the witness at `Σ`, with finding 135's repair; what is left of step 2
+   is the other system — the inequality surviving the closing, and `Σ'`'s test constraint failing —
+   and finding 136's coercion when the refuting equation is of another sort.) Given `λ₀'` validating every equation of `Ψ`, and any `θ, λ`
    with `θ, λ ⊨ Σ`, build `λ'` at `Σ'` by induction along `𝒞'` and show `θ, λ' ⊨ Σ'`. The induction
    runs through two replacements — `ρ²` undoing the fresh constants `λ²` of
    `prop:syst_resolus`(1), and `ρ¹` sending each such constant `c` to `(cρ²λ)[Φ'λ₀']` — and its
@@ -7106,6 +7109,29 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `θ₁` sends `Y*` to `Nμθ₀` and `XLinked` carries `Nμθ₀ ⋈_Ψ Mμθ₀`. Had the encoding identified the
    two — as the one-substitution reading would — the criterion would be unstatable, every solution
    of a form (c) system having `Y*θ = X*θ` and so satisfying `Σ'`'s test outright.
+
+136. **The single test pair is adequate only because of the chapter's condition (*), and the step
+   that spends it is not in any proof.** The convention at procedure.tex:93–101 fixes *one* pair
+   `X*, Y*`, of **sort `τ*₀`** and arity `k₀`, and calls a system standard when it carries
+   `X* ▷? x`, `Y* ▷? y`, `x =? y` with those four names fresh. `prop:syst_resolus`(2)'s witness then
+   sets `X*θ₁ = Mμθ₀` and `Y*θ₁ = Nμθ₀` for a refuting equation `∀β. M ⋈ N` of `Ψ` — and `Ψ`'s
+   equations are **sorted**, so that typechecks only when `M` has sort `τ*₀`. A refuting equation of
+   another sort would leave the witness unconstructible, and the one equality a standard system
+   carries cannot express a mismatch at another sort either.
+
+   The chapter's condition (*) is what answers this (procedure.tex:103–111): the signature is
+   extended by a special sort `τ*₀` and **free public symbols `h_τ : τ → τ*₀`** for every other
+   sort, with the remark that "les symboles `h_τ` n'interviennent pas au cours de la procédure mais
+   uniquement dans la preuve". This is the one place in the preuve they are needed, and no proof
+   says so: a refuting equation of sort `υ` is transported along `h_υ`, the congruence giving
+   `h_υ(M) ⋈_Ψ h_υ(N)` (here `XEqv.app`) and the symbol's **freeness** giving the inequality back,
+   `h_υ(u) =_E h_υ(v)` implying `u =_E v` because no rule of `ℛ` mentions `h_υ`
+   (`Preliminaires/NoFreeSymbols.lean`).
+
+   So the development's `XStdC X Y x y` at a fixed sort is the right shape, and what the criterion
+   owes besides is that hypothesis on the signature — a free public unary symbol into the test
+   pair's sort from every other sort — stated where it is used rather than assumed once in a
+   convention.
 
 ## Plan for the rest, and what the encoding should let us cut
 
