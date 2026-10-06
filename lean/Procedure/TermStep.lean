@@ -1447,6 +1447,85 @@ theorem xNres_le_of_block [Finite ι] {μ : Subst S α α} {xs : List (Sigma α)
     xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) ≤ xNres (Γ₁ ++ Γ₂) :=
   xNres_le_of_subset (xNresSet_block_subset himg hblock)
 
+/-! ### The same component, counted
+
+The bound above asks the step's unifier to **fix** the system's first-order variables, which is what
+`himg` says and what the thesis gets from a convention on the unifier's support. That convention
+cannot be adopted (finding 106): once two of a decomposition's `lᵢ` share a variable, every unifier
+of the simultaneous problem moves a variable of the system.
+
+What is true is the orientation read at the **images** — the unifier carries no variable of the
+rewrite rule into the system — and it holds of the mgu `exists_mgu_imgIn` builds, not of every mgu.
+So the component is bounded by *counting* instead: the step's system has only variables of images of
+old ones, and `ncard_varImg_le_of_mgu_oriented` counts those against `Nres(Σ)` by comparing the
+step's unifier with the oriented one.
+-/
+
+/-- **The fifth component's set at a block step, read as an image.** With nothing asked of the
+unifier, every first-order variable of the step's system is a variable of an image of one the old
+system or the block had. -/
+theorem xNresSet_subset_imgVars {μ : Subst S α α} {xs : List (Sigma α)}
+    {Γ₁ Γ₂ B : XSystem S α ι} :
+    xNresSet (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ)
+      ⊆ imgVars μ (xNresSet (Γ₁ ++ Γ₂) ∪ xNresSet B) := by
+  intro p' hp'
+  obtain ⟨w, hw, hpw⟩ := Set.mem_iUnion₂.mp hp'
+  rw [List.flatMap_append] at hw
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rw [XItem.measVals_substFo] at hwit
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hwit
+    rw [Val.vars_isubst_diag] at hpw
+    refine imgVars_mono ?_ hpw
+    rcases List.mem_append.mp hjt with hc | hc
+    · rcases List.mem_append.mp hc with hc' | hc'
+      · exact (vars_subset_xNresSet_of_mem_flatMap
+          (List.mem_flatMap.mpr ⟨jt, List.mem_append_left _ hc', hv⟩)).trans Set.subset_union_left
+      · exact (vars_subset_xNresSet_of_mem_flatMap
+          (List.mem_flatMap.mpr ⟨jt, hc', hv⟩)).trans Set.subset_union_right
+    · exact (vars_subset_xNresSet_of_mem_flatMap
+        (List.mem_flatMap.mpr ⟨jt, List.mem_append_right _ hc, hv⟩)).trans Set.subset_union_left
+  · obtain ⟨it, hit, hwit⟩ := List.mem_flatMap.mp hw
+    rw [measVals_xRecordsFo xs μ it hit] at hwit
+    exact absurd hwit (by simp)
+
+/-- **So the fifth component does not rise at a block step whose problem has an oriented most
+general unifier.** `σ` is that one: where it moves a variable, the image's variables are the
+system's own. The step's own unifier `μ` is any most general unifier of the same problem, and the
+block is asked only that its values' variables be ones `σ` moves — at the two `Context` rules they
+are the variables of the `lᵢ`, which `σ` moves because the rule's variables are fresh. -/
+theorem xNres_le_of_block_mgu [Finite ι] {μ σ : Subst S α α} {eqs : List (Rule S α)}
+    {xs : List (Sigma α)} {Γ₁ Γ₂ B : XSystem S α ι} (hμ : Mgu μ eqs) (hσ : Mgu σ eqs)
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂))
+    (hblock : ∀ p ∈ xNresSet B, σ p.1 p.2 ≠ Term.var p.2) :
+    xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) ≤ xNres (Γ₁ ++ Γ₂) := by
+  refine le_trans (Set.ncard_le_ncard xNresSet_subset_imgVars
+    (imgVars_finite ((xNresSet_finite _).union (xNresSet_finite _)))) ?_
+  refine ncard_varImg_le_of_mgu_oriented hμ hσ himg (fun p hp => ?_) (xNresSet_finite _)
+  rcases hp with h | h
+  · exact Or.inl h
+  · exact Or.inr (hblock p h)
+
+/-- **And it drops as soon as the oriented unifier moves a variable of the system** — the other
+branch of finding 106's repair, and the one the thesis' convention hides: when the problem forces
+two of the system's variables together, the component is strictly smaller and the case closes
+there. -/
+theorem xNres_lt_of_block_mgu [Finite ι] {μ σ : Subst S α α} {eqs : List (Rule S α)}
+    {xs : List (Sigma α)} {Γ₁ Γ₂ B : XSystem S α ι} (hμ : Mgu μ eqs) (hσ : Mgu σ eqs)
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂))
+    (hblock : ∀ p ∈ xNresSet B, σ p.1 p.2 ≠ Term.var p.2)
+    {p₀ : Sigma α} (hp₀ : p₀ ∈ xNresSet (Γ₁ ++ Γ₂)) (hmv : σ p₀.1 p₀.2 ≠ Term.var p₀.2) :
+    xNres (xSubstFo μ (Γ₁ ++ B ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) < xNres (Γ₁ ++ Γ₂) := by
+  refine lt_of_le_of_lt (Set.ncard_le_ncard xNresSet_subset_imgVars
+    (imgVars_finite ((xNresSet_finite _).union (xNresSet_finite _)))) ?_
+  refine ncard_varImg_lt_of_mgu_oriented hμ hσ himg (fun p hp => ?_) (xNresSet_finite _) hp₀ hmv
+  rcases hp with h | h
+  · exact Or.inl h
+  · exact Or.inr (hblock p h)
+
 /-- **Half of the `Context` rules' convention on their unifier comes free from the rule.** The
 hypothesis `himg` the fifth component is proved from is a conjunction: that an image's variables
 are variables the system's own values already had — §2.2's orientation convention, finding 118 —
@@ -2858,6 +2937,197 @@ theorem fix_of_xNres_le_context₁ [Finite ι] (d : Decomp l) {μ : Subst S α �
   rcases mem_flatMap_measVals_block₁ d Ys rcp rcp' r v hv with ⟨q, hq, rfl⟩ | rfl
   · exact vars_ys_subset_xNresSet d himg hrules hunif hq
   · exact vars_r_subset_xNresSet d himg hrules hunif hr
+
+/-! ### The convention, replaced by a dichotomy
+
+What the two `Context` cases read off their unifier is `himg` and, in the branch where the fifth
+component has not moved, that the unifier **fixes** every first-order variable of `Φ;𝒞`. The thesis
+gets both from a convention on the unifier's support that cannot be adopted (finding 106). What
+replaces it is a dichotomy, and the pieces are: the problem's **oriented** most general unifier,
+whose images carry no variable of the rewrite rule into the system (`exists_mgu_imgIn`); the fact
+that such a unifier moves every variable of the `lᵢ`, the rule's variables being fresh; and the
+count, which drops strictly as soon as the oriented unifier moves a variable of the system.
+
+So the oriented unifier either fixes the system — and then it is a **matcher**, which is the
+sentence the endgame spends — or the fifth component drops and the case closes there. That is the
+premise a `Context` step should record in place of the thesis' convention, and this is what makes
+it one the construction can meet.
+-/
+
+section Oriented
+
+variable {μ σ : Subst S α α} {xs : List (Sigma α)}
+
+/-- **The values of the rules a `Context` step reuses are the system's own** — the plain reading,
+with nothing asked of the unifier. -/
+theorem vals_subset_xNresSet (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) :
+    Val.vars (tv q.1 q.2) ⊆ xNresSet (Γ₁ ++ Γ₂) :=
+  fun _ hz => vars_subset_xNresSet_of_mem_flatMap (q := ⟨q.1, tv q.1 q.2⟩)
+    (List.mem_flatMap.mpr ⟨XItem.know (rcp q.1 q.2) (tv q.1 q.2), hrules q hq, by
+      rw [XItem.measVals]
+      exact List.mem_singleton_self _⟩) hz
+
+/-- **The oriented most general unifier of a `Context` step's problem.** In the branch where each
+`tᵢ` is an instance of `lᵢ`, §2.2's orientation convention read at the images (`exists_mgu_imgIn`)
+gives a most general unifier of the step's own problem whose images mention only variables the
+system's values already had — which is `himg`'s first half, the half finding 118 showed is not free,
+and the one the thesis derives from a convention on the support instead. -/
+theorem exists_mgu_oriented_context (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {rcp : Subst S (Hole S α) α}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2)
+      = Val.isubst (diag μ) (fun _ => q.2))
+    (hinst : ∀ q ∈ d.ls, ∃ ν : Subst S α α, (q.2).subst ν = tv q.1 q.2 i) :
+    ∃ σ : Subst S α α, Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)) ∧
+      ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+        ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂) := by
+  classical
+  have hmem : ∀ e ∈ d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α),
+      ∃ q ∈ d.ls, (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α) = e :=
+    fun e he => List.mem_map.mp he
+  refine exists_mgu_imgIn_mem ⟨μ, fun e he => ?_⟩ (fun e he => ?_) (fun e he q hq => ?_)
+  · obtain ⟨q, hq, rfl⟩ := hmem e he
+    have h := congrFun (hunif q hq) i
+    rw [isubst_diag_apply, isubst_diag_apply] at h
+    exact h
+  · obtain ⟨q, hq, rfl⟩ := hmem e he
+    exact hinst q hq
+  · obtain ⟨q', hq', rfl⟩ := hmem e he
+    exact vals_subset_xNresSet d hrules hq' (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hq⟩)
+
+/-- **An oriented unifier moves every variable of the `lᵢ`.** Were one fixed, it would still be
+there in `lᵢσ`, which is `tᵢσ` — a term over the system's own variables — and the rewrite rule's
+variables are fresh for the system. -/
+theorem ne_var_of_mem_lsVars (d : Decomp l) (i : ι) {Γ₁ Γ₂ : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hσ : Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂))
+    (hvals : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xNresSet (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    {p : Sigma α} (hp : p ∈ d.lsVars) : σ p.1 p.2 ≠ Term.var p.2 := by
+  intro hfix
+  obtain ⟨q, hq, hpq⟩ := Set.mem_iUnion₂.mp hp
+  -- the variable survives in `lᵢσ`
+  have hmem : p ∈ ((q.2).subst σ).varFinset := by
+    rw [Term.varFinset_subst]
+    refine Finset.mem_biUnion.mpr ⟨p, Finset.mem_coe.mp hpq, ?_⟩
+    rw [hfix, Term.varFinset_var, Finset.mem_singleton]
+  -- and `lᵢσ` is `tᵢσ`, whose variables are the system's own
+  have heq : (q.2).subst σ = (tv q.1 q.2 i).subst σ :=
+    (hσ.unifies _ (List.mem_map.mpr ⟨q, hq, rfl⟩)).symm
+  rw [heq, Term.varFinset_subst] at hmem
+  obtain ⟨z, hz, hpz⟩ := Finset.mem_biUnion.mp hmem
+  have hzN : z ∈ xNresSet (Γ₁ ++ Γ₂) :=
+    hvals q hq (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hz⟩)
+  have hpN : p ∈ xNresSet (Γ₁ ++ Γ₂) := by
+    by_cases hzf : σ z.1 z.2 = Term.var z.2
+    · rw [hzf, Term.varFinset_var, Finset.mem_singleton] at hpz
+      rw [hpz]
+      exact hzN
+    · exact himg z hzf p hpz
+  exact hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p (Finset.mem_coe.mp hpq)
+    (Or.inl (Or.inl (xNresSet_subset_xValVars _ hpN)))
+
+/-- **And a block's own values are variables of the `lᵢ`**, at `Context-2`: its constraints ask for
+the holes the decomposition's `ȳ` stand for. -/
+theorem mem_lsVars_of_mem_xNresSet_block₂ (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) {p : Sigma α}
+    (hp : p ∈ xNresSet (d.block₂ (ι := ι) Ys rcp ctx')) : p ∈ d.lsVars := by
+  obtain ⟨v, hv, hpv⟩ := Set.mem_iUnion₂.mp hp
+  obtain ⟨q, hq, rfl⟩ := mem_flatMap_measVals_block₂ d Ys rcp ctx' v hv
+  obtain ⟨q', hq', y, hy, hymem⟩ := d.ysVar q hq
+  obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hpv
+  rw [Finset.mem_coe, hy, Term.varFinset_var, Finset.mem_singleton] at hj
+  rw [hj]
+  exact Set.mem_iUnion₂.mpr ⟨q', hq', Finset.mem_coe.mpr hymem⟩
+
+/-- **An oriented unifier that fixes the system is a *matcher***: it sends each `lᵢ` to `tᵢ` on the
+nose. This is the sentence §4.5's endgame spends, and with the dichotomy below it is where the
+thesis' convention is really true. -/
+theorem subst_eq_of_mgu_fix (d : Decomp l) (i : ι) {Γ₁ Γ₂ : XSystem S α ι}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hσ : Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (hvals : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xNresSet (Γ₁ ++ Γ₂))
+    (hfix : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2)
+    {q : Sigma (Hole S α)} (hq : q ∈ d.ls) : (q.2).subst σ = tv q.1 q.2 i := by
+  have heq : (tv q.1 q.2 i).subst σ = (q.2).subst σ :=
+    hσ.unifies _ (List.mem_map.mpr ⟨q, hq, rfl⟩)
+  rw [← heq]
+  refine Term.subst_eq_self_of_eq_var fun z hz => hfix z ?_
+  exact hvals q hq (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hz⟩)
+
+/-- **The dichotomy, at `Context-2`**: the oriented most general unifier of the step's problem
+either fixes every first-order variable of `Φ;𝒞` — and then it is a matcher, and everything §4.5
+reads off the thesis' convention holds of it — or the step it makes drops the fifth component, and
+the case of `lem:term_princ` closes there. This is what a step records in place of the convention
+(finding 106). -/
+theorem fix_or_xNres_lt_context₂ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hσ : Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂)) :
+    (∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2) ∨
+      xNres (xSubstFo σ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs σ)
+        < xNres (Γ₁ ++ Γ₂) := by
+  by_cases hall : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2
+  · exact Or.inl hall
+  push Not at hall
+  obtain ⟨p₀, hp₀, hmv⟩ := hall
+  refine Or.inr (xNres_lt_of_block_mgu hσ hσ himg (fun p hp => ?_) hp₀ hmv)
+  exact ne_var_of_mem_lsVars d i hσ himg (fun q hq => vals_subset_xNresSet d hrules hq) hqfresh
+    (mem_lsVars_of_mem_xNresSet_block₂ d Ys rcp ctx' hp)
+
+/-- **And at `Context-1`**, whose block carries the rule's right-hand side besides: it too has no
+variable outside the `lᵢ`. -/
+theorem mem_lsVars_of_mem_xNresSet_block₁ (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+    {r : Term S α τ₀}
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r))
+    {p : Sigma α} (hp : p ∈ xNresSet (d.block₁ (ι := ι) Ys rcp rcp' r)) : p ∈ d.lsVars := by
+  obtain ⟨v, hv, hpv⟩ := Set.mem_iUnion₂.mp hp
+  rcases mem_flatMap_measVals_block₁ d Ys rcp rcp' r v hv with ⟨q, hq, rfl⟩ | rfl
+  · obtain ⟨q', hq', y, hy, hymem⟩ := d.ysVar q hq
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hpv
+    rw [Finset.mem_coe, hy, Term.varFinset_var, Finset.mem_singleton] at hj
+    rw [hj]
+    exact Set.mem_iUnion₂.mpr ⟨q', hq', Finset.mem_coe.mpr hymem⟩
+  · obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hpv
+    refine d.varFinset_subset_lsVars (hr.imp ?_ fun h => h.1) hj
+    rintro ⟨q, hq, hsub, -⟩
+    exact ⟨q, hq, hsub⟩
+
+/-- **The dichotomy at `Context-1`.** -/
+theorem fix_or_xNres_lt_context₁ [Finite ι] (i : ι) (d : Decomp l) {Γ₁ Γ₂ : XSystem S α ι}
+    {r : Term S α τ₀} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    (hσ : Mgu σ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ xNresSet (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R r)) :
+    (∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2) ∨
+      xNres (xSubstFo σ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs σ)
+        < xNres (Γ₁ ++ Γ₂) := by
+  by_cases hall : ∀ p ∈ xNresSet (Γ₁ ++ Γ₂), σ p.1 p.2 = Term.var p.2
+  · exact Or.inl hall
+  push Not at hall
+  obtain ⟨p₀, hp₀, hmv⟩ := hall
+  refine Or.inr (xNres_lt_of_block_mgu hσ hσ himg (fun p hp => ?_) hp₀ hmv)
+  exact ne_var_of_mem_lsVars d i hσ himg (fun q hq => vals_subset_xNresSet d hrules hq) hqfresh
+    (mem_lsVars_of_mem_xNresSet_block₁ (R := R) d Ys rcp rcp' hr hp)
+
+end Oriented
 
 /-! ### And `lem:term_princ`'s **second** conclusion at the two `Context` rules
 

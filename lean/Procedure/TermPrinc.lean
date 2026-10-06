@@ -576,6 +576,34 @@ theorem xTermSide_of_narrowStep (i : ι) (hsubt : SubtermProperty R) {Γ Θ : XS
 
 end SideOfRule
 
+/-! ### And the sixth rule: a phase whose main rule is `Discard`
+
+`Discard` is a rule of the procedure, so `XMainStep` carries it — `XTrans` is that relation
+together with the pre-resolution ones — and it is at the same time a **priority** rule of Table
+4.3, above the five rules `lem:term_princ` is about. The encoding of a standard derivation does not
+forbid a phase from taking it as its main step, and §4.5 gives no drop for such a phase: the
+measure's sixth and seventh components are compared only in the endgame branch, where the phase is
+known to be unification-free, so a run of priority rules alone is not even known to leave the
+measure where it was (finding 129).
+
+What *is* true is that such a phase is a run of priority rules from end to end — `Discard`, then
+the pre-resolution rules, then `Discard` again — and the outer induction has the priority rules'
+own termination to spend on it. So the derivation-level plank of the bridge concludes a
+**disjunction**: a phase is one `lem:term_princ` reads, or a priority run. This is its second half,
+and it needs nothing but the priority order.
+-/
+
+section DiscardPhase
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **A phase whose main rule is `Discard` is a run of priority rules.** -/
+theorem xPrioStar_of_discardPhase {Δ Θ Λ₁ Λ : XSystem S α ι} (hstep : XDiscardStep Δ Θ)
+    (hrun : XPreStar Θ Λ₁) (hdisc : XDiscardStar Λ₁ Λ) : XPrioStar Δ Λ :=
+  (XPrioStar.head hstep.toPrioStep hrun.toPrioStar).trans hdisc.toPrioStar
+
+end DiscardPhase
+
 /-! ## The premise bundle replays under a renaming
 
 `prop:terminaison`'s first clause counts the successors of a system **modulo renaming**, and the

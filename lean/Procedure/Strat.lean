@@ -261,6 +261,10 @@ theorem imgVars_mono {V W : Set (Sigma α)} (h : V ⊆ W) : imgVars μ V ⊆ img
   obtain ⟨p, hp, hq'⟩ := Set.mem_iUnion₂.mp hq
   exact Set.mem_iUnion₂.mpr ⟨p, h hp, hq'⟩
 
+/-- And `var(Vμ)` is finite as soon as `V` is, so it can be counted. -/
+theorem imgVars_finite {V : Set (Sigma α)} (hV : V.Finite) : (imgVars μ V).Finite :=
+  hV.biUnion fun p _ => (μ p.1 p.2).varFinset.finite_toSet
+
 /-- A substituted value's variables are the images of the value's. -/
 theorem Val.vars_isubst_diag (μ : Subst S α α) {τ : S.Srt} (t : Val S α ι τ) :
     Val.vars (Val.isubst (diag μ) t) = imgVars μ (Val.vars t) := by

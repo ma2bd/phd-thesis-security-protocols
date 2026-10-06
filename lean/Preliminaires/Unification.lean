@@ -134,6 +134,36 @@ theorem eqnVars_append [DecidableEq (Sigma α)] (eqs eqs' : List (Rule S α)) :
     rw [List.cons_append, eqnVars_cons, eqnVars_cons, ih]
     simp [Finset.union_assoc]
 
+/-- The variables of the **left** sides alone, which is the side §2.2's orientation convention
+substitutes away from: a problem's images stay over these (`exists_mgu_imgIn`). -/
+def eqnLhsVars [DecidableEq (Sigma α)] (eqs : List (Rule S α)) : Finset (Sigma α) :=
+  eqs.foldr (fun e V => e.lhs.varFinset ∪ V) ∅
+
+@[simp] theorem eqnLhsVars_nil [DecidableEq (Sigma α)] :
+    eqnLhsVars ([] : List (Rule S α)) = ∅ := rfl
+
+@[simp] theorem eqnLhsVars_cons [DecidableEq (Sigma α)] (e : Rule S α) (eqs : List (Rule S α)) :
+    eqnLhsVars (e :: eqs) = e.lhs.varFinset ∪ eqnLhsVars eqs := rfl
+
+theorem mem_eqnLhsVars_iff [DecidableEq (Sigma α)] {eqs : List (Rule S α)} {p : Sigma α} :
+    p ∈ eqnLhsVars eqs ↔ ∃ e ∈ eqs, p ∈ e.lhs.varFinset := by
+  induction eqs with
+  | nil => simp
+  | cons e eqs ih =>
+    rw [eqnLhsVars_cons, Finset.mem_union, ih]
+    simp only [List.mem_cons]
+    constructor
+    · rintro (h | ⟨e', he', hp⟩)
+      · exact ⟨e, Or.inl rfl, h⟩
+      · exact ⟨e', Or.inr he', hp⟩
+    · rintro ⟨e', (rfl | he'), hp⟩
+      · exact Or.inl hp
+      · exact Or.inr ⟨e', he', hp⟩
+
+theorem lhs_varFinset_subset_eqnLhsVars [DecidableEq (Sigma α)] {eqs : List (Rule S α)}
+    {e : Rule S α} (he : e ∈ eqs) : ↑e.lhs.varFinset ⊆ (eqnLhsVars eqs : Set (Sigma α)) :=
+  fun _ hp => Finset.mem_coe.mpr (mem_eqnLhsVars_iff.mpr ⟨e, he, Finset.mem_coe.mp hp⟩)
+
 /-- The total size of the equations. -/
 def eqnSize (eqs : List (Rule S α)) : Nat := (eqs.map fun e => e.lhs.size + e.rhs.size).sum
 
@@ -1495,5 +1525,126 @@ theorem exists_mgu_imgIn {eqs : List (Rule S α)}
     exact Or.inl (by simpa using hq)
 
 end Orient
+
+/-! ## An mgu's images, counted
+
+§4.5's fifth component is a **count** of variables, and what the measure needs of a step's unifier
+is that the count does not rise. The thesis asks for that through a convention on the unifier's
+*support* which cannot be adopted (finding 106); what is true is the orientation read at the
+**images**, and `exists_mgu_imgIn` proves it — of *an* mgu of the problem, the one the algorithm
+produces with §2.2's orientation.
+
+The unifier a step applies need not be that one, and the two differ by a renaming (`Mgu.unique`'s
+section). This is where that is spent: wherever the oriented mgu fixes a variable, any other mgu of
+the same problem sends it to a **variable** (`Mgu.renaming_of_fixed`), and wherever the oriented one
+moves it, the other's image is the oriented image's instance — whose variables are images of
+variables the oriented one fixes. Either way every variable an arbitrary mgu puts into its images
+is the image of a variable the oriented mgu fixes, and counting those is counting a subset of the
+set the orientation gave. No injectivity is needed: the map goes the right way round.
+-/
+
+section Count
+
+variable [DecidableEq (Sigma α)] {eqs : List (Rule S α)} {μ σ : Subst S α α}
+
+/-- **An mgu does not put a variable inside its own image** — the occurs check, read off
+idempotence. -/
+theorem Mgu.notMem_varFinset_self (hσ : Mgu σ eqs) {p : Sigma α}
+    (hp : σ p.1 p.2 ≠ Term.var p.2) : p ∉ (σ p.1 p.2).varFinset :=
+  fun hmem => hp (Term.eq_var_of_subst_eq_self (hσ.idempotent p.1 p.2) p hmem)
+
+/-- **The variables of an mgu's images are fixed by it** — the same reading of idempotence, and the
+half of §4.5's `himg` that is free. -/
+theorem Mgu.fix_of_mem_varFinset (hσ : Mgu σ eqs) {p q : Sigma α}
+    (hq : q ∈ (σ p.1 p.2).varFinset) : σ q.1 q.2 = Term.var q.2 :=
+  Term.eq_var_of_subst_eq_self (hσ.idempotent p.1 p.2) q hq
+
+/-- **The orientation convention, read against a set of variables.** `exists_mgu_imgIn` puts the
+images over the problem's left sides; this says the same against any set those variables lie in,
+which is how the measure reads it: the set is `Nres(Σ)`, and the images carry no variable of the
+rewrite rule into the system. The escape clause `q = p` of `exists_mgu_imgIn` is closed by the
+occurs check. -/
+theorem exists_mgu_imgIn_mem {eqs : List (Rule S α)} {N : Set (Sigma α)}
+    (hu : ∃ θ : Subst S α α, UnifiesAll θ eqs)
+    (hinst : ∀ e ∈ eqs, ∃ θ : Subst S α α, e.rhs.subst θ = e.lhs)
+    (hlhs : ∀ e ∈ eqs, ∀ p ∈ e.lhs.varFinset, p ∈ N) :
+    ∃ σ : Subst S α α, Mgu σ eqs ∧
+      ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+        ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ N := by
+  obtain ⟨σ, hm, -, himg⟩ := exists_mgu_imgIn (L := eqnLhsVars eqs) hu
+    (fun e he => lhs_varFinset_subset_eqnLhsVars he) hinst
+  refine ⟨σ, hm, fun p hp q hq => ?_⟩
+  rcases himg p q hq with rfl | hqL
+  · exact absurd hq (hm.notMem_varFinset_self hp)
+  · obtain ⟨e, he, hqe⟩ := mem_eqnLhsVars_iff.mp hqL
+    exact hlhs e he q hqe
+
+/-- **An oriented mgu bounds every other mgu's images, by count.** `σ` is the oriented one: where
+it moves a variable, the image's variables lie in `N` — and it fixes them, which is
+`Mgu.fix_of_mem_varFinset`. `A` is the set of variables the count is read over: each of them is
+either in `N` already or moved by `σ`. Then the variables `μ` puts into the images of `A` are no
+more numerous than the variables of `N` that `σ` **fixes**, which is the sharp form: the count drops
+by one for every variable of `N` the oriented unifier moves. -/
+theorem ncard_varImg_le_fix_of_mgu_oriented {N A : Set (Sigma α)} (hμ : Mgu μ eqs)
+    (hσ : Mgu σ eqs)
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ N)
+    (hA : ∀ p ∈ A, p ∈ N ∨ σ p.1 p.2 ≠ Term.var p.2) (hN : N.Finite) :
+    (⋃ p ∈ A, ((μ p.1 p.2).varFinset : Set (Sigma α))).ncard
+      ≤ (N ∩ {p : Sigma α | σ p.1 p.2 = Term.var p.2}).ncard := by
+  classical
+  set U := ⋃ p ∈ A, ((μ p.1 p.2).varFinset : Set (Sigma α)) with hU
+  -- every variable of an image comes from a variable of `N` that the oriented mgu fixes
+  have key : ∀ z : Sigma α, ∃ p : Sigma α, z ∈ U →
+      p ∈ N ∧ σ p.1 p.2 = Term.var p.2 ∧ z ∈ ((μ p.1 p.2).varFinset : Set (Sigma α)) := by
+    intro z
+    by_cases hz : z ∈ U
+    · rw [hU, Set.mem_iUnion₂] at hz
+      obtain ⟨p, hp, hzp⟩ := hz
+      by_cases hfix : σ p.1 p.2 = Term.var p.2
+      · rcases hA p hp with hN' | hc
+        · exact ⟨p, fun _ => ⟨hN', hfix, hzp⟩⟩
+        · exact absurd hfix hc
+      · -- the step's image is the oriented image's instance
+        have hinst : μ p.1 p.2 = (σ p.1 p.2).subst μ := hσ.general μ hμ.unifies p.1 p.2
+        rw [hinst, Finset.mem_coe, Term.varFinset_subst] at hzp
+        obtain ⟨w, hw, hzw⟩ := Finset.mem_biUnion.mp hzp
+        exact ⟨w, fun _ => ⟨himg p hfix w hw, hσ.fix_of_mem_varFinset hw, Finset.mem_coe.mpr hzw⟩⟩
+    · exact ⟨z, fun h => absurd h hz⟩
+  refine Set.ncard_le_ncard_of_injOn (fun z => (key z).choose)
+    (fun z hz => ⟨((key z).choose_spec hz).1, ((key z).choose_spec hz).2.1⟩)
+    (fun z hz z' hz' heq => ?_) (hN.subset Set.inter_subset_left)
+  -- at a variable the oriented mgu fixes, the other puts a variable: one image, one preimage
+  have heq' : (key z).choose = (key z').choose := heq
+  obtain ⟨-, hfix, hzp⟩ := (key z).choose_spec hz
+  obtain ⟨-, -, hzp'⟩ := (key z').choose_spec hz'
+  obtain ⟨y, hy, -, -⟩ := hμ.renaming_of_fixed hσ ((key z).choose) hfix
+  rw [← heq'] at hzp'
+  rw [hy, Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hzp hzp'
+  rw [hzp, hzp']
+
+/-- **So the count does not rise.** -/
+theorem ncard_varImg_le_of_mgu_oriented {N A : Set (Sigma α)} (hμ : Mgu μ eqs) (hσ : Mgu σ eqs)
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ N)
+    (hA : ∀ p ∈ A, p ∈ N ∨ σ p.1 p.2 ≠ Term.var p.2) (hN : N.Finite) :
+    (⋃ p ∈ A, ((μ p.1 p.2).varFinset : Set (Sigma α))).ncard ≤ N.ncard :=
+  le_trans (ncard_varImg_le_fix_of_mgu_oriented hμ hσ himg hA hN)
+    (Set.ncard_le_ncard Set.inter_subset_left hN)
+
+/-- **And it drops as soon as the oriented unifier moves a variable of `N`.** This is the other
+branch of finding 106's repair: either the oriented most general unifier fixes the system — and then
+it is a *matcher*, which is what §4.5's endgame reads — or it does not, and the fifth component is
+strictly smaller. -/
+theorem ncard_varImg_lt_of_mgu_oriented {N A : Set (Sigma α)} (hμ : Mgu μ eqs) (hσ : Mgu σ eqs)
+    (himg : ∀ p : Sigma α, σ p.1 p.2 ≠ Term.var p.2 →
+      ∀ q ∈ (σ p.1 p.2).varFinset, q ∈ N)
+    (hA : ∀ p ∈ A, p ∈ N ∨ σ p.1 p.2 ≠ Term.var p.2) (hN : N.Finite)
+    {p₀ : Sigma α} (hp₀ : p₀ ∈ N) (hmv : σ p₀.1 p₀.2 ≠ Term.var p₀.2) :
+    (⋃ p ∈ A, ((μ p.1 p.2).varFinset : Set (Sigma α))).ncard < N.ncard :=
+  lt_of_le_of_lt (ncard_varImg_le_fix_of_mgu_oriented hμ hσ himg hA hN)
+    (Set.ncard_lt_ncard ⟨Set.inter_subset_left, fun hc => hmv (hc hp₀).2⟩ hN)
+
+end Count
 
 end Preliminaires

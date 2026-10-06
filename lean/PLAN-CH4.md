@@ -6452,11 +6452,11 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    * `hsuppl`, finding 118's convention. It is **not** derivable from `Mgu`, for the reason that
      finding records: mgus differ by a renaming and a renaming may push the support outside
-     `var(l₁,…,lₙ)`. So the rule has to record it, exactly as `Narrowing` now records
-     `t₀ ∈ st(Σ)` — the procedure *chooses* its unifier, and §4.1's convention is a condition on
-     that choice. Supplying it at the construction is a matching-problem fact: the mgu of a
-     matching problem can be taken to be the matcher, whose support is inside the patterns'
-     variables, which is what `exists_mgu_oriented_aux` is for.
+     `var(l₁,…,lₙ)`. Recording it on the rule — the plan's first answer, by analogy with the
+     `t₀ ∈ st(Σ)` that `Narrowing` now carries — turns out to be impossible, because the premise is
+     **unsatisfiable** at the construction: see finding 130, which replaces it by the dichotomy the
+     endgame really spends (either the oriented unifier fixes `Nres(Σ)`, and is then a matcher, or
+     the step drops `nres`) and proves both branches. What is left there is the threading.
    * `hzone`, finding 111's position for the block. Still open, and the same shape: a condition on
      where the rule inserts, to be recorded and then supplied by `exists_context_step`.
    * `hadded`, `hlen` and `hcut` at `Context-1`. These are about the **phase**, not the step — the
@@ -6486,6 +6486,94 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    ("quitte à renommer") and the one findings 103, 125 and 126 are about. That is a simplification
    of the chapter's statement, not only of the development: `lem:term_princ`'s `Narrowing` and
    `Constrain` cases now read **no** convention at all.
+
+129. **A phase of the encoded standard derivations can take `Discard` as its main rule, and §4.5
+   gives no drop for such a phase.** `Discard` is a rule of the procedure, so `XMainStep` carries
+   it — `XTrans` is `XMainStep` together with the pre-resolution rules, and a `Discard` step has to
+   be a step of the procedure. It is at the same time a **priority** rule of Table 4.3, above the
+   five rules `lem:term_princ` is about. `XStdStar.phase` asks only that its main step be an
+   `XMainStep` on a pre-resolved system, so nothing in the encoding stops a phase from taking
+   `Discard`, and `XTermSide` has no case for it.
+
+   The measure gives no drop there, and not for want of a lemma: `lem:term_discard` bounds all seven
+   components at a `Discard` step, but `lem:term_preres` bounds only the first five (`XTermPreStep`
+   is `st`, `narr`, `c`, `nres` and, once `narr` is unmoved, `ℓ` and `nmatch`) — the sixth and
+   seventh are compared only inside the endgame branch, where the phase is known to be
+   unification-free. So a run of priority rules is not even known to leave the measure where it was,
+   and no lexicographic pair `(measT, prioMeas)` closes the induction either.
+
+   The resolution is not to forbid such a phase but to let the derivation-level plank of the bridge
+   (finding 127) conclude a **disjunction**: a phase is one `lem:term_princ` reads, or it is a run
+   of priority rules from end to end. The second half is `xPrioStar_of_discardPhase` and needs
+   nothing but the priority order; the outer induction has the priority rules' own termination
+   (`prioMeas_lt_of_xPrioStep`) to spend on it, which is exactly what the thesis spends there too
+   ("la terminaison des règles prioritaires", procedure.tex:7379–7386). Restricting
+   `XStdStar.phase` to the five non-priority rules would be the other way, and a worse one: it
+   would need either a negative premise `¬ XDiscardStep Δ Θ` at all seven construction sites of
+   `Progress.lean`, or a five-way disjunction of bundled relations in place of `XMainStep`, and the
+   completeness side would have to prove, per rule, that its step is not also a `Discard` step.
+
+130. **Finding 106's convention cannot be a premise of the two `Context` rules either, and the form
+   that can is a dichotomy about the *oriented* unifier — which is now proved.** Finding 106 showed
+   that §4.5's `supp(μ) ⊆ var(l₁,…,lₙ)` is false at a simultaneous problem whose `lᵢ` share a
+   variable. The encoding records it as the premise `hsuppl` of `XTermSide.context₂`/`.context₁`,
+   and the plan then said (finding 127) that the bridge would discharge it by recording it on
+   `XMainStep.context₁`/`₂` and supplying it at the construction. **That cannot be done**: in finding
+   106's configuration *no* unifier has that support, so a rule carrying the premise is a rule the
+   completeness proof cannot fire — the configuration is reachable, the step exists, and its unifier
+   is forced. A premise that is unsatisfiable at the construction is not a convention; it is a gap.
+
+   Two further things had to be got right.
+
+   * **What the endgame spends is not the support claim.** Every use of `hsuppl` goes through
+     `himg_of_supp_lsVars` to two facts: that the unifier's images mention only variables
+     `Nres(Σ)` already counts, and — in the branch where the fifth component has not moved — that
+     the unifier **fixes** every variable of `Nres(Σ)` (finding 116's `hμnres`, which
+     `context₂_readings`, `xQadd_le_context₂`, `arity_eq_or_xSar_lt_context₂` and
+     `xSubsumes_context₂` all read). So the thing to record is `hμnres`, not the support.
+   * **Finding 106's own branch structure was not quite right.** It proposed: either the unifier
+     fixes every variable of `Σ`, or `nres` drops. For an *arbitrary* most general unifier that is
+     false. Take `l₁ = f(p)` and `t₁ = f(X)`, `X` a variable of the system: `μ = [X ↦ p]` is a most
+     general unifier, it does not fix `X`, and `nres` does **not** drop — one variable is renamed to
+     another, and the count is the same. The dichotomy holds of the unifier the *algorithm with
+     §2.2's orientation* produces, so it is a condition on the step's choice of unifier after all —
+     but now one the construction can meet.
+
+   **What is proved.** The orientation read at the images is `exists_mgu_imgIn` (finding 106), and
+   `exists_mgu_imgIn_mem` restates it against a set of variables: a problem each of whose left sides
+   is an instance of its right side, the left sides' variables lying in `N`, has a most general
+   unifier whose images' variables all lie in `N` — the occurs check (`Mgu.notMem_varFinset_self`)
+   closing the escape clause. Read at a `Context` step with `N = Nres(Σ)`, that is
+   `exists_mgu_oriented_context`. Then
+
+   * `ncard_varImg_le_fix_of_mgu_oriented`: for **any** most general unifier `μ` of the same
+     problem, the variables `μ` puts into the images of a set `A` are no more numerous than the
+     variables of `N` the oriented unifier **fixes**. The map goes the right way round — every
+     variable of an image of `μ` is `μ`'s image of a variable of `N` the oriented unifier fixes,
+     either because `μ`'s image is the oriented image's instance or because `Mgu.renaming_of_fixed`
+     sends a fixed variable to a *variable* — so no injectivity is needed. Its two corollaries are
+     the bound (`_le_`) and the strict drop (`_lt_`, as soon as the oriented unifier moves a variable
+     of `N`).
+   * `xNresSet_subset_imgVars` replaces the inclusion `Nres(Σ₁) ⊆ Nres(Σ)` — which needs the
+     convention — by one that needs nothing: every first-order variable of the step's system is a
+     variable of an **image** of one the old system or the block had. With the two counting lemmas
+     that gives `xNres_le_of_block_mgu` and `xNres_lt_of_block_mgu`.
+   * `ne_var_of_mem_lsVars`: an oriented unifier moves every variable of the `lᵢ` — were one fixed
+     it would survive in `lᵢσ = tᵢσ`, a term over the system's own variables, and the rule's
+     variables are fresh. This is what feeds the block side of the two bounds, the block's values
+     being the `ȳ` and (at `Context-1`) the right-hand side.
+   * `subst_eq_of_mgu_fix`: an oriented unifier that fixes the system **is a matcher**, `lᵢσ = tᵢ`.
+     So the left branch of the dichotomy is exactly the case the thesis thinks it is always in.
+   * `fix_or_xNres_lt_context₂` and `fix_or_xNres_lt_context₁`: the dichotomy itself — the oriented
+     most general unifier of the step's problem either fixes every first-order variable of `Φ;𝒞`, or
+     the step it makes drops the fifth component and the case of `lem:term_princ` closes there.
+
+   **What is left**, and it is the threading: the two `Context` rules should carry, in place of
+   nothing, the premise that *in the branch where each `tᵢ` is an instance of `lᵢ`, either the
+   unifier fixes `Nres(Σ)` or the step drops `nres`* — which `fix_or_xNres_lt_context₂`/`₁` supply
+   at the construction, the construction being free to take the oriented unifier. Then §4.5 reads
+   `hμnres` off the left branch and closes the case outright on the right, `hsuppl` leaves
+   `XTermSide`, and the two `Context` planks of the bridge lose their impossible clause.
 
 ## Plan for the rest, and what the encoding should let us cut
 
