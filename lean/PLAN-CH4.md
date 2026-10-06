@@ -6468,6 +6468,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    proved of `XTrans`/`XStdStar`, and termination of `XTermPhase`, and the two speak about the same
    derivations only once the bridge is there.
 
+128. **One of the two conventions a phase carried was redundant, and read at the wrong thing.**
+   `XPhaseConv` had a clause `cl` beside the reservations: that every unifier the phase applies is
+   closed in the sense of finding 89. It is **gone**, and with it some twenty hypotheses threaded
+   through §4.5's endgame.
+
+   Two things were wrong with it. It was **redundant**: the priority rules' only unifier is
+   `Project`'s, the pair it unifies is two of the system's *own* terms, and the rule now records
+   that its unifier is most general (finding 124) — so `xMguClosed_of_project` **proves** what the
+   clause assumed, and `xTermPre_of_xStep` now takes no hypothesis at all where it used to ask for
+   the clause. And it was read at the wrong thing: the clause quantified over every decomposition
+   `Θ₂ = Lν ++ σ(ν)` of the step's *target*, and a target has many decompositions — the condition
+   was being asked of all of them, including ones no rule produces. A condition on what a rule does
+   belongs on the rule, which is where finding 124 put it.
+
+   What is left of the conventions is the reservations alone, which is the one §4.1 really makes
+   ("quitte à renommer") and the one findings 103, 125 and 126 are about. That is a simplification
+   of the chapter's statement, not only of the development: `lem:term_princ`'s `Narrowing` and
+   `Constrain` cases now read **no** convention at all.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

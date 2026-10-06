@@ -405,6 +405,32 @@ theorem mem_xStNorm_of_mem_subterms_app {Γ₁ : XSystem S α ι} {e : ElemRepl 
       (show XItem.norm (fun _ : ι => e.args k) ∈ Γ₁ ++ xNorms e from
         List.mem_append_right _ (List.mem_ofFn.mpr ⟨k, rfl⟩))
 
+/-- **And the same reading at `Constrain`**, where it is shorter: the rule adds the value it
+unifies to `𝒩`, so an image of the unifier need only be a node of *that* value's instance, strict
+or not. The two sides have the same instance, so `MguClosed` gives it outright. -/
+theorem mem_xStNorm_of_mgu_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)} (i : ι)
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hmgu : Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
+    ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
+      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
+        xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i := by
+  intro x hx
+  have hu : (u i).subst μ = (v i).subst μ := by
+    have h := congrFun hunif i
+    rwa [isubst_diag_apply, isubst_diag_apply] at h
+  refine Set.mem_biUnion
+    (show (⟨τ, Val.isubst (diag μ) u⟩ : XVal S α ι)
+        ∈ xNormVals (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) from ?_) ?_
+  · refine List.mem_append_left _ ?_
+    rw [xSubstFo]
+    exact List.mem_map_of_mem (f := XItem.substFo μ)
+      (show XItem.norm u ∈ Γ₁ ++ Γ₂ ++ [XItem.norm u] from
+        List.mem_append_right _ (List.mem_singleton_self _))
+  · dsimp only
+    rw [isubst_diag_apply]
+    exact mem_subterms_of_mgu hmgu hu hx
+
 variable [DecidableEq (Sigma α)]
 
 /-- **A variable's image is smaller than the instance of a term it occurs in**, when that term is
@@ -476,32 +502,6 @@ theorem mem_xStNorm_target_of_subtermProperty [∀ τ : S.Srt, Infinite (α τ)]
   · refine Or.inr ?_
     rw [hg μ]
     exact ⟨varFinset_eq_empty_of_isGround hg, hn⟩
-
-/-- **And the same reading at `Constrain`**, where it is shorter: the rule adds the value it
-unifies to `𝒩`, so an image of the unifier need only be a node of *that* value's instance, strict
-or not. The two sides have the same instance, so `MguClosed` gives it outright. -/
-theorem mem_xStNorm_of_mgu_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
-    {μ : Subst S α α} {xs : List (Sigma α)} (i : ι)
-    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
-    (hmgu : Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
-    ∀ x : Sigma α, μ x.1 x.2 ≠ Term.var x.2 →
-      (⟨x.1, μ x.1 x.2⟩ : STerm S α) ∈
-        xStNorm (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) i := by
-  intro x hx
-  have hu : (u i).subst μ = (v i).subst μ := by
-    have h := congrFun hunif i
-    rwa [isubst_diag_apply, isubst_diag_apply] at h
-  refine Set.mem_biUnion
-    (show (⟨τ, Val.isubst (diag μ) u⟩ : XVal S α ι)
-        ∈ xNormVals (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) from ?_) ?_
-  · refine List.mem_append_left _ ?_
-    rw [xSubstFo]
-    exact List.mem_map_of_mem (f := XItem.substFo μ)
-      (show XItem.norm u ∈ Γ₁ ++ Γ₂ ++ [XItem.norm u] from
-        List.mem_append_right _ (List.mem_singleton_self _))
-  · dsimp only
-    rw [isubst_diag_apply]
-    exact mem_subterms_of_mgu hmgu hu hx
 
 end MguImages
 
@@ -1845,14 +1845,12 @@ theorem xTermPre_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Ter
 algorithm rather than from the system (finding 89); it is vacuous for `Coalesce` and `Imitate`,
 which apply none. -/
 theorem xTermPre_of_xStep [Kinds S] {Γ Δ : XSystem S α ι} {i : ι}
-    (hcl : ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
-      Δ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Γ i μ)
     (hstep : XStep Γ (some Δ)) : XTermPre R i Γ Δ := by
   cases hstep with
   | coalesce hne => exact xTermPre_coalesce
   | imitate hf hpub Xs ts hXs hXsnd => exact xTermPre_imitate hf Xs ts
-  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars =>
-    exact xTermPre_project hf ts (hcl _ _ _ rfl) hrule hsupp
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact xTermPre_project hf ts (xMguClosed_of_project hrule hmgu) hrule hsupp
       (fun p hp q hq => (hμimg p hp q hq).1) hμvars
 
 /-! ### Two of the main rules
@@ -5973,25 +5971,24 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
 
 theorem xTermPreStep_of_xStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
     (hwf : XSysWF Γ) (hwf' : XSysWF Δ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
-    (hcl : ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
-      Δ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Γ i μ)
     (hstep : XStep Γ (some Δ)) : XTermPreStep R i Γ Δ := by
   have : Finite ι := Finite.of_subsingleton
-  refine ⟨xTermPre_of_xStep hcl hstep, ?_, ?_⟩
+  refine ⟨xTermPre_of_xStep hstep, ?_, ?_⟩
   · cases hstep with
     | coalesce hne => exact fun _ => xLevelSum_le_coalesce i hR hwf hwf' hstrat
     | imitate hf hpub Xs ts hXs hXsnd =>
       exact fun _ => xLevelSum_le_imitate i hR hwf hwf' hstrat hpub hXs
     | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
-        hxsfresh hμimg hμvars =>
+        hxsfresh hμimg hμvars hmgu =>
       exact fun heq => xLevelSum_le_project i hR hf hwf hwf' hstrat hok hleg hrule hX hunif
-        (xNarrSet_subset_project (hcl _ _ _ rfl)) heq
+        (xNarrSet_subset_project (xMguClosed_of_project hrule hmgu)) heq
   · cases hstep with
     | coalesce hne => exact fun _ => xNmatch_le_coalesce i hR
     | imitate hf hpub Xs ts hXs hXsnd => exact fun _ => xNmatch_le_imitate i hR
     | @project Γ₁ Γ₂ τ X t M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
-        hxsfresh hμimg hμvars =>
-      exact fun heq => xNmatch_le_project i hR (xNarrSet_subset_project (hcl _ _ _ rfl)) heq
+        hxsfresh hμimg hμvars hmgu =>
+      exact fun heq => xNmatch_le_project i hR
+        (xNarrSet_subset_project (xMguClosed_of_project hrule hmgu)) heq
 
 
 /-- **`lem:term_preres`** (procedure.tex:6633–6690): all six conclusions, for a derivation by
@@ -6004,9 +6001,6 @@ The invariants travel by themselves (`xSysWF_of_preStar`, `xStrat_of_preStar`,
 unifier, which is finding 89's `XMguClosed`. -/
 theorem xTermPreStep_of_preStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α ι}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
-    (hcl : ∀ Δ Θ : XSystem S α ι, XPreStar Γ Δ → XStep Δ (some Θ) →
-      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
-        Θ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Δ i μ)
     (hrun : XPreStar Γ Γ') : XTermPreStep R i Γ Γ' := by
   have : Finite ι := Finite.of_subsingleton
   induction hrun with
@@ -6014,8 +6008,7 @@ theorem xTermPreStep_of_preStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α 
   | @tail Δ Θ hrun hstep ih =>
     have hwfΔ := xSysWF_of_preStar hwf hrun
     exact ih.trans (xTermPreStep_of_xStep i hR hwfΔ (xSysWF_of_step hwfΔ hstep)
-      (xStrat_of_preStar hwf hstrat hrun) (xNpsOk_of_preStar hok hrun)
-      (hcl Δ Θ hrun hstep) hstep)
+      (xStrat_of_preStar hwf hstrat hrun) (xNpsOk_of_preStar hok hrun) hstep)
 
 end TermPreres
 
@@ -6483,13 +6476,11 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Subsingleton ι] {R : Rules S α}
 unconditionally and the pre-resolution rules giving them once the first has not moved. -/
 theorem xTermPreStep_of_prioStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α ι}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
-    (hcl : ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
-      Δ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Γ i μ)
     (hstep : XPrioStep Γ Δ) : XTermPreStep R i Γ Δ := by
   have : Finite ι := Finite.of_subsingleton
   cases hstep with
   | pre h =>
-    exact xTermPreStep_of_xStep i hR hwf (xSysWF_of_step hwf h) hstrat hok hcl h
+    exact xTermPreStep_of_xStep i hR hwf (xSysWF_of_step hwf h) hstrat hok h
   | discard hdedN hN hprec =>
     exact ⟨xTermPre_discard, fun _ => xLevelSum_le_discard i hR hdedN hprec,
       fun _ => xNmatch_le_discard i hR⟩
@@ -6497,17 +6488,13 @@ theorem xTermPreStep_of_prioStep (i : ι) (hR : R.Finite) {Γ Δ : XSystem S α 
 /-- **And so does a whole run of them**, which is `lem:term_princ`'s tail. -/
 theorem xTermPreStep_of_prioStar (i : ι) (hR : R.Finite) {Γ Γ' : XSystem S α ι}
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hok : XNpsOk Γ)
-    (hcl : ∀ Δ Θ : XSystem S α ι, XPrioStar Γ Δ → XPrioStep Δ Θ →
-      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
-        Θ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Δ i μ)
     (hrun : XPrioStar Γ Γ') : XTermPreStep R i Γ Γ' := by
   have : Finite ι := Finite.of_subsingleton
   induction hrun with
   | refl => exact XTermPreStep.rfl' R i Γ
   | @tail Δ Θ hrun hstep ih =>
     exact ih.trans (xTermPreStep_of_prioStep i hR (xSysWF_of_prioStar hwf hrun)
-      (xStrat_of_prioStar hwf hstrat hrun) (xNpsOk_of_prioStar hok hrun)
-      (hcl Δ Θ hrun hstep) hstep)
+      (xStrat_of_prioStar hwf hstrat hrun) (xNpsOk_of_prioStar hok hrun) hstep)
 
 /-- **`Relate`'s six**: the four it keeps outright (`xTermPre_relate`) and the two the first
 component's equality buys, which are the block lemmas read at `μ = id` (finding 115). With this the
@@ -6605,23 +6592,17 @@ the `Context` cases that consume a narrowable term. -/
 theorem measT_lt_of_narr_drop (i : ι) (hR : R.Finite) {Γ Γ₁ Γ' : XSystem S α ι}
     (h₁ : xNarr R Γ₁ i < xNarr R Γ i)
     (hwf : XSysWF Γ₁) (hstrat : XStrat Γ₁) (hok : XNpsOk Γ₁)
-    (hcl : ∀ Δ Θ : XSystem S α ι, XPrioStar Γ₁ Δ → XPrioStep Δ Θ →
-      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
-        Θ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Δ i μ)
     (hrun : XPrioStar Γ₁ Γ') : measT R Z Cst Γ' i < measT R Z Cst Γ i :=
   measT_lt_of_narr (lt_of_le_of_lt
-    (xTermPreStep_of_prioStar i hR hwf hstrat hok hcl hrun).pre.narr h₁)
+    (xTermPreStep_of_prioStar i hR hwf hstrat hok hrun).pre.narr h₁)
 
 /-- **And a drop at the second, the first unmoved** — `lem:term_princ`'s `Constrain` case: the rule
 solves an equality constraint, and there is one fewer of them. -/
 theorem measT_lt_of_c_drop (i : ι) (hR : R.Finite) {Γ Γ₁ Γ' : XSystem S α ι}
     (hn₁ : xNarr R Γ₁ i ≤ xNarr R Γ i) (hc₁ : cCount Γ₁ < cCount Γ)
     (hwf : XSysWF Γ₁) (hstrat : XStrat Γ₁) (hok : XNpsOk Γ₁)
-    (hcl : ∀ Δ Θ : XSystem S α ι, XPrioStar Γ₁ Δ → XPrioStep Δ Θ →
-      ∀ (μ : Subst S α α) (L : XSystem S α ι) (xs : List (Sigma α)),
-        Θ = xSubstFo μ L ++ xRecordsFo xs μ → XMguClosed Δ i μ)
     (hrun : XPrioStar Γ₁ Γ') : measT R Z Cst Γ' i < measT R Z Cst Γ i := by
-  have h := xTermPreStep_of_prioStar i hR hwf hstrat hok hcl hrun
+  have h := xTermPreStep_of_prioStar i hR hwf hstrat hok hrun
   rcases lt_or_eq_of_le (le_trans h.pre.narr hn₁) with hlt | heq
   · exact measT_lt_of_narr hlt
   · refine measT_lt_of_c heq ?_
@@ -6643,13 +6624,9 @@ theorem measT_lt_narrowing (i : ι) (hR : R.Finite) {e : ElemRepl S α}
     (hwf : XSysWF (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
     (hstrat : XStrat (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
     (hok : XNpsOk (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ))
-    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι,
-      XPrioStar (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) Θ₁ → XPrioStep Θ₁ Θ₂ →
-      ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
-        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν)
     (hrun : XPrioStar (xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ) Γ') :
     measT R Z Cst Γ' i < measT R Z Cst Γ i :=
-  measT_lt_of_narr_drop i hR (xNarr_lt_of_narrowing hnar ht₀ hsupp hr) hwf hstrat hok hcl hrun
+  measT_lt_of_narr_drop i hR (xNarr_lt_of_narrowing hnar ht₀ hsupp hr) hwf hstrat hok hrun
 
 /-- **And `lem:term_princ`'s `Constrain` case** (procedure.tex:6963–6981): the step solves an
 equality constraint, so the second component drops with the first unmoved. -/
@@ -6661,14 +6638,10 @@ theorem measT_lt_constrain (i : ι) (hR : R.Finite) {Γ₁ Γ₂ Γ' : XSystem S
     (hwf : XSysWF (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
     (hstrat : XStrat (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
     (hok : XNpsOk (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
-    (hcl : ∀ Θ₁ Θ₂ : XSystem S α ι,
-      XPrioStar (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) Θ₁ →
-      XPrioStep Θ₁ Θ₂ → ∀ (ν : Subst S α α) (L : XSystem S α ι) (ys : List (Sigma α)),
-        Θ₂ = xSubstFo ν L ++ xRecordsFo ys ν → XMguClosed Θ₁ i ν)
     (hrun : XPrioStar (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) Γ') :
     measT R Z Cst Γ' i < measT R Z Cst (Γ₁ ++ XItem.eq u v :: Γ₂) i :=
   measT_lt_of_c_drop i hR (xNarr_le_of_constrain hsupp) (cCount_constrain μ xs) hwf hstrat hok
-    hcl hrun
+    hrun
 
 end TermPrinc
 
