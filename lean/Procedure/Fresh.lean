@@ -97,6 +97,39 @@ theorem mem_xVarFinset_of_mem_xDed {Γ : XSystem S α ι} {p : Sigma α} (hp : p
     exact mem_xVarFinset hit (Finset.mem_insert_self _ _)
   | _ => exact absurd hdv (by simp [XItem.dedVar])
 
+/-- A variable `σ` resolves on the second-order side is one the system mentions. -/
+theorem mem_xVarFinset_of_mem_xSolvedSo {Γ : XSystem S α ι} {p : Sigma α}
+    (hp : p ∈ xSolvedSo Γ) : p ∈ xVarFinset Γ := by
+  obtain ⟨it, hit, hsv⟩ := List.mem_map.mp hp
+  cases it with
+  | solSo X M =>
+    rw [XItem.solvedSo, Option.some.injEq] at hsv
+    subst hsv
+    exact mem_xVarFinset hit (Finset.mem_insert_self _ _)
+  | _ => exact absurd hsv (by simp [XItem.solvedSo])
+
+/-- And so is one a recipe mentions. -/
+theorem mem_xVarFinset_of_mem_recipeVars {Γ : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
+    {p : Sigma α} (hp : p ∈ XItem.recipeVars it) : p ∈ xVarFinset Γ := by
+  refine mem_xVarFinset hit ?_
+  cases it with
+  | know M t => exact Finset.mem_union_left _ (Finset.mem_coe.mp hp)
+  | eqn Zs M N =>
+    rcases hp with h | h
+    exacts [Finset.mem_union_left _ (Finset.mem_coe.mp h),
+      Finset.mem_union_right _ (Finset.mem_coe.mp h)]
+  | solSo X M => exact Finset.mem_insert_of_mem (Finset.mem_coe.mp hp)
+  | _ => exact absurd hp (by simp [XItem.recipeVars])
+
+/-- **So the second-order side of the variables is inside them**, which is where
+`prop:syst_resolus`(2)'s inverse is built (finding 137). -/
+theorem mem_xVarFinset_of_mem_xSoVars {Γ : XSystem S α ι} {p : Sigma α}
+    (hp : p ∈ xSoVars Γ) : p ∈ xVarFinset Γ := by
+  rcases hp.1 with h | h | ⟨it, hit, h⟩
+  · exact mem_xVarFinset_of_mem_xDed h
+  · exact mem_xVarFinset_of_mem_xSolvedSo h
+  · exact mem_xVarFinset_of_mem_recipeVars hit h
+
 /-- A variable the values mention is one the system mentions. -/
 theorem mem_xVarFinset_of_valVars {Γ : XSystem S α ι} {p : Sigma α} (hp : p ∈ xValVars Γ) :
     p ∈ xVarFinset Γ := by
@@ -470,6 +503,58 @@ theorem xRhsOf_of_mem [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ) {τ : S
   exact hwf.bound_ne (Γ₁ := Θ) (Γ₂ := Θ') (Γ₃ := Γ₂)
     (by rw [List.append_assoc, List.cons_append]) hb rfl
 
+/-- **A constraint's lookup lands among the values' variables**, being the variable the constraint
+asks for. -/
+theorem mem_xValVars_xRhsOf [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hpre : XPreResolved Γ) {p : Sigma α} (hp : p ∈ xDed Γ) : xRhsOf p Γ ∈ xValVars Γ := by
+  classical
+  obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hp
+  cases it with
+  | @ded υ X t =>
+    rw [XItem.dedVar, Option.some.injEq] at hdv
+    obtain ⟨y, rfl⟩ := hpre.varRhs _ hit
+    subst hdv
+    rw [xRhsOf_of_mem hwf hit]
+    exact Set.mem_iUnion₂.mpr ⟨_, hit, Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩⟩
+  | _ => exact absurd hdv (by simp [XItem.dedVar])
+
+/-- **The lookup is injective off the values' variables**, which is what makes `prop:syst_resolus`
+(2)'s second-order inverse exist (finding 137). Two constraints with the same lookup are the same
+constraint (`eq_of_ded_of_preResolved`); a constraint and a non-constraint cannot share one, a
+constraint's lookup being a value's variable and a non-constraint's being itself. -/
+theorem xRhsOf_inj_of_not_valVars [Kinds S] {Γ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hpre : XPreResolved Γ) {p q : Sigma α} (hp : p ∉ xValVars Γ) (hq : q ∉ xValVars Γ)
+    (h : xRhsOf p Γ = xRhsOf q Γ) : p = q := by
+  classical
+  by_cases hpd : p ∈ xDed Γ
+  · by_cases hqd : q ∈ xDed Γ
+    · obtain ⟨it, hit, hdv⟩ := List.mem_map.mp hpd
+      obtain ⟨jt, hjt, hdv'⟩ := List.mem_map.mp hqd
+      cases it with
+      | @ded υ X t =>
+        rw [XItem.dedVar, Option.some.injEq] at hdv
+        obtain ⟨x, rfl⟩ := hpre.varRhs _ hit
+        subst hdv
+        cases jt with
+        | @ded υ' Y t' =>
+          rw [XItem.dedVar, Option.some.injEq] at hdv'
+          obtain ⟨y, rfl⟩ := hpre.varRhs _ hjt
+          subst hdv'
+          rw [xRhsOf_of_mem hwf hit, xRhsOf_of_mem hwf hjt, Sigma.mk.injEq] at h
+          obtain ⟨rfl, hxy⟩ := h
+          cases eq_of_heq hxy
+          rw [Sigma.mk.injEq]
+          exact ⟨rfl, heq_of_eq (eq_of_ded_of_preResolved hpre hit hjt)⟩
+        | _ => exact absurd hdv' (by simp [XItem.dedVar])
+      | _ => exact absurd hdv (by simp [XItem.dedVar])
+    · rw [xRhsOf_eq_self hqd] at h
+      exact absurd (h ▸ mem_xValVars_xRhsOf hwf hpre hpd) hq
+  · by_cases hqd : q ∈ xDed Γ
+    · rw [xRhsOf_eq_self hpd] at h
+      exact absurd (h.symm ▸ mem_xValVars_xRhsOf hwf hpre hqd) hp
+    · rw [xRhsOf_eq_self hpd, xRhsOf_eq_self hqd] at h
+      exact h
+
 end Pairing
 
 /-! ## The replacement that undoes the substitution -/
@@ -507,30 +592,47 @@ theorem replaceConsts_backOf' {inv : ∀ τ : S.Srt, S.Op → Option (α τ)} {f
   subst hτ
   exact replaceConsts_backOf h0 hinv
 
+/-- The partial inverse of a family of constants, taken at each sort among a given set of
+variables. The set is a parameter because §4.1.1's construction *pairs* the constant of a
+constraint's second-order variable with the constant of the variable it deduces
+(`FreshConsts.paired`): one constant then has two preimages of different kinds, and a replacement
+can invert only one side. `prop:syst_resolus`(1) inverts the first-order one and
+`prop:syst_resolus`(2) the second (finding 137). -/
+noncomputable def invIn (V : Finset (Sigma α)) (c : ∀ τ : S.Srt, α τ → S.Op)
+    (τ : S.Srt) (f : S.Op) : Option (α τ) :=
+  @dite _ (∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ V ∧ c τ y = f)
+    (Classical.propDecidable _) (fun h => some h.choose) fun _ => none
+
+theorem invIn_some (V : Finset (Sigma α)) (c : ∀ τ : S.Srt, α τ → S.Op) {τ : S.Srt}
+    {f : S.Op} (h : (invIn V c τ f).isSome) :
+    ∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ V ∧ c τ y = f := by
+  by_cases hex : ∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ V ∧ c τ y = f
+  · exact hex
+  · rw [invIn, dite_eq_right hex] at h
+    simp at h
+
+theorem invIn_eq (V : Finset (Sigma α)) (c : ∀ τ : S.Srt, α τ → S.Op) {τ : S.Srt}
+    {x : α τ} (hx : (⟨τ, x⟩ : Sigma α) ∈ V)
+    (hinj : ∀ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ V → c τ y = c τ x → y = x) :
+    invIn V c τ (c τ x) = some x := by
+  have hex : ∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ V ∧ c τ y = c τ x := ⟨x, hx, rfl⟩
+  rw [invIn, dite_eq_left hex]
+  exact congrArg some (hinj _ hex.choose_spec.1 hex.choose_spec.2)
+
 variable [DecidableEq (Sigma α)]
 
-/-- The partial inverse of a family of constants, taken at each sort among the variables the values
-of the system mention. -/
-noncomputable def invOf [Fintype ι] (Γ : XSystem S α ι) (c : ∀ τ : S.Srt, α τ → S.Op)
-    (τ : S.Srt) (f : S.Op) : Option (α τ) :=
-  @dite _ (∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ xValVarsFinset Γ ∧ c τ y = f)
-    (Classical.propDecidable _) (fun h => some h.choose) fun _ => none
+/-- The inverse `prop:syst_resolus`(1) takes: at the variables the values of the system mention. -/
+noncomputable def invOf [Fintype ι] (Γ : XSystem S α ι) (c : ∀ τ : S.Srt, α τ → S.Op) :
+    ∀ τ : S.Srt, S.Op → Option (α τ) := invIn (xValVarsFinset Γ) c
 
 theorem invOf_some [Fintype ι] (Γ : XSystem S α ι) (c : ∀ τ : S.Srt, α τ → S.Op) {τ : S.Srt}
     {f : S.Op} (h : (invOf Γ c τ f).isSome) :
-    ∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ xValVarsFinset Γ ∧ c τ y = f := by
-  by_cases hex : ∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ xValVarsFinset Γ ∧ c τ y = f
-  · exact hex
-  · rw [invOf, dite_eq_right hex] at h
-    simp at h
+    ∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ xValVarsFinset Γ ∧ c τ y = f := invIn_some _ c h
 
 theorem invOf_eq [Fintype ι] (Γ : XSystem S α ι) (c : ∀ τ : S.Srt, α τ → S.Op) {τ : S.Srt}
     {x : α τ} (hx : (⟨τ, x⟩ : Sigma α) ∈ xValVarsFinset Γ)
     (hinj : ∀ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ xValVarsFinset Γ → c τ y = c τ x → y = x) :
-    invOf Γ c τ (c τ x) = some x := by
-  have hex : ∃ y : α τ, (⟨τ, y⟩ : Sigma α) ∈ xValVarsFinset Γ ∧ c τ y = c τ x := ⟨x, hx, rfl⟩
-  rw [invOf, dite_eq_left hex]
-  exact congrArg some (hinj _ hex.choose_spec.1 hex.choose_spec.2)
+    invOf Γ c τ (c τ x) = some x := invIn_eq _ c hx hinj
 
 end Back
 
@@ -711,7 +813,12 @@ theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSys
     back_free := ?_
     back_arity := ?_
     back_notIn := ?_
-    back_inv := ?_ }⟩
+    back_inv := ?_
+    backSo := backOf (invIn (xVarFinset Γ \ xValVarsFinset Γ) c)
+    backSo_free := ?_
+    backSo_arity := ?_
+    backSo_notIn := ?_
+    backSo_inv := ?_ }⟩
   · -- the pairing
     intro τ X x hit
     have hX : (⟨τ, X⟩ : Sigma α) ∈ xVarFinset Γ :=
@@ -740,6 +847,34 @@ theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSys
     exact replaceConsts_backOf' _ _
       (invOf_eq Γ c (mem_xValVarsFinset_iff.mpr hx)
         (fun y hy hyx => hinj_val τ y hy x (mem_xValVarsFinset_iff.mpr hx) hyx))
+  · -- the second-order replacement's symbols are free too
+    intro f hf
+    obtain ⟨y, -, hcy⟩ := invIn_some _ c (replaced_backOf hf)
+    rw [← hcy]
+    exact hcfree _ y
+  · intro f hf
+    obtain ⟨y, -, hcy⟩ := invIn_some _ c (replaced_backOf hf)
+    rw [← hcy]
+    exact hcar _ y
+  · intro f hf hocc
+    obtain ⟨y, -, hcy⟩ := invIn_some _ c (replaced_backOf hf)
+    refine hcnotIn _ y ?_
+    rw [hcy]
+    exact mem_xOpFinset_of_occursOp hocc
+  · -- and on the second-order side it returns the second-order variable
+    intro τ X hX
+    have hXvar : (⟨τ, X⟩ : Sigma α) ∈ xVarFinset Γ := mem_xVarFinset_of_mem_xSoVars hX
+    have hXmem : (⟨τ, X⟩ : Sigma α) ∈ xVarFinset Γ \ xValVarsFinset Γ :=
+      Finset.mem_sdiff.mpr ⟨hXvar, fun hc => hX.2 (mem_xValVarsFinset_iff.mp hc)⟩
+    refine replaceConsts_backOf' _ _ (invIn_eq _ c hXmem fun y hy hcy => ?_)
+    obtain ⟨hyvar, hyval⟩ := Finset.mem_sdiff.mp hy
+    have h1 : e (xRhsOf (⟨τ, y⟩ : Sigma α) Γ) = e (xRhsOf (⟨τ, X⟩ : Sigma α) Γ) := by
+      rw [← hc_mem τ y hyvar, ← hc_mem τ X hXvar]
+      exact hcy
+    have h2 := hinje _ (mem_xVarFinset_xRhsOf hyvar) _ (mem_xVarFinset_xRhsOf hXvar) h1
+    have h3 := xRhsOf_inj_of_not_valVars hwf hpre
+      (fun hc => hyval (mem_xValVarsFinset_iff.mpr hc)) hX.2 h2
+    simpa using h3
 
 end Existence
 

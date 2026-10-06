@@ -70,6 +70,14 @@ def XItem.solvedSo : XItem S α ι → Option (Sigma α)
 /-- The support of `σ` on the second-order side. -/
 def xSolvedSo (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.solvedSo}
 
+/-- **The second-order side of a system's variables**: those it mentions otherwise than in a value
+— as a constraint's variable, as one `σ` resolves, or inside a recipe. §4.1.1's construction is
+injective there (`paired` identifies a constraint's constant with the constant of the variable it
+deduces, so it is the *values*' side that the two inverses disagree on), and that is where
+`prop:syst_resolus`(2)'s `ρ²` inverts — finding 137. -/
+def xSoVars (Γ : XSystem S α ι) : Set (Sigma α) :=
+  {p | (p ∈ xDed Γ ∨ p ∈ xSolvedSo Γ ∨ ∃ it ∈ Γ, p ∈ XItem.recipeVars it) ∧ p ∉ xValVars Γ}
+
 /-- **No item binds a variable the items after it use**: the freshness conventions of §4.1,
 together with the idempotence of `σ` (whose records are exactly the `sol` items). -/
 def XFresh (Γ : XSystem S α ι) : Prop :=
@@ -540,6 +548,16 @@ structure FreshConsts (E : Rules S α) (Γ : XSystem S α ι) where
   back_notIn : ∀ f, Replaced back f → ¬ xOccursOp f Γ
   back_inv : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ xValVars Γ →
     replaceConsts back (constTerm (arity τ x) (sort τ x)) = .var x
+  /-- **And the replacement undoing it on the second-order side**: the thesis' `ρ²`, which
+  `prop:syst_resolus`(2) needs. It is *not* `back`: `paired` makes one constant serve both a
+  constraint and the variable it deduces, so the two inverses differ on exactly that constant
+  (finding 137). -/
+  backSo : ∀ f : S.Op, Option (Term S α (S.resSort f))
+  backSo_free : ∀ f, Replaced backSo f → FreeSem E f
+  backSo_arity : ∀ f, Replaced backSo f → S.arity f = 0
+  backSo_notIn : ∀ f, Replaced backSo f → ¬ xOccursOp f Γ
+  backSo_inv : ∀ (τ : S.Srt) (X : α τ), (⟨τ, X⟩ : Sigma α) ∈ xSoVars Γ →
+    replaceConsts backSo (constTerm (arity τ X) (sort τ X)) = .var X
 
 namespace FreshConsts
 

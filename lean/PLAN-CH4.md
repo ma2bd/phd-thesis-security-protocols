@@ -450,12 +450,16 @@ part a Lean development cannot state without a machine model.
    (`subst_replaceConsts_canonFrom`): the canonical recipes, inverted and read under another
    solution, give that solution's recipes. What is left is joining the three — the induction along
    `Σ'` with the replacement read in the new frame, over the `fo`/`xEval` bridge of
-   `Procedure/Initial.lean` — and the **second-order inverse** itself: the thesis' `ρ²` sends each
-   constant back to the *second-order* variable, where `FreshConsts.back` sends it to the
-   first-order one, and the two differ on the same constant because `paired` makes `c_X = c_x`. So
-   `Fresh.lean`'s `invOf` has to be generalised from `xValVarsFinset Γ` to an arbitrary finite set
-   and a `backSo` field added — `c` is injective on the second-order variables of `var(Σ)`, by
-   pre-resolvedness and `XKindsOk`. **Step 2 is done**
+   `Procedure/Initial.lean` — . The **second-order inverse** is now in: `invOf` is
+   generalised to an arbitrary finite set (`invIn`), `FreshConsts` carries `backSo` with its four
+   properties, and the construction supplies it on `xSoVars Γ` — what the system mentions otherwise
+   than in a value — the side being invertible because `xRhsOf` is injective there
+   (`xRhsOf_inj_of_not_valVars`). With it the inversion step's base case is discharged
+   (`subst_replaceConsts_rc₀`), and what the step still asks of its caller is the records' own
+   clause: `rc Z = M.subst rc` from the solution, `M` avoiding the constants from
+   `backSo_notIn`, and `M`'s variables lying in `xSoVars Γ` — the last being the separation of the
+   kinds, a recipe's variables being introduced by the system (`XSysWF`) and so outside its
+   values (`XSysOk.sep`). **Step 2 is done**
    (`exists_xSol_not_sol_of_eqn`): `xSol_retest`/`xSol_retest_of_eqn` build the witness at `Σ` with
    finding 135's repair, `fo_csRead_congr` keeps `Σ'`'s frame unmoved — the thesis' determinacy
    argument being definitional here, `fo` reading only the recipes the system asks for —

@@ -918,6 +918,18 @@ theorem subst_replaceConsts_canonFrom
         exact ihΔ υ Z hZV
     | _ => rw [canonStep_rc_of_ne (by simp [XItem.solvedSo])]; exact ihΔ υ Z hZV
 
+/-- **And `prop:syst_resolus`(1)'s own constants meet its base case.** At a parameter the canonical
+assignment keeps the variable, and substituting a variable *is* reading the assignment at it, so
+nothing is needed there — not even `RcOk`; elsewhere the assignment is the variable's constant,
+which the second-order inverse undoes. -/
+theorem subst_replaceConsts_rc₀ [Kinds S] {Γ : XSystem S α ι} {rc : Subst S α α}
+    (hc : FreshConsts E Γ) (υ : S.Srt) (Z : α υ)
+    (hZ : (⟨υ, Z⟩ : Sigma α) ∈ xSoVars Γ) :
+    (replaceConsts hc.backSo (hc.rc₀ υ Z)).subst rc = rc υ Z := by
+  by_cases hp : (⟨υ, Z⟩ : Sigma α) ∈ xPars Γ
+  · rw [hc.rc₀_of_mem hp, replaceConsts_var, Term.subst_var]
+  · rw [hc.rc₀_of_not_mem hp, hc.backSo_inv υ Z hZ, Term.subst_var]
+
 end BackwardEqv
 
 end Procedure
