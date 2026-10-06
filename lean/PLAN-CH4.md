@@ -296,14 +296,28 @@ facts) on another, so the two sequences interleave.
 is §4.5 bar `prop:terminaison`: the priority rules terminate (`Procedure/PreTerm.lean`), the
 seven-component measure is built with all its per-rule lemmas, **`lem:term_princ` is proved**
 (`measT_lt_of_phase`) together with its size clause (`ncard_xSt_le_of_phase`), and the phase
-relation is **well founded** (`wellFounded_xTermPhase`). Of the two readings the rules do not state,
-the one about the `Context` rules' unifier is now **§4.1's convention and nothing else** — at a
-matching problem the mgu's support is inside the patterns' variables, with no reference to the
-measure; everything the fifth component's bound used to assume follows from it
-(`himg_of_supp_lsVars`), and its own premise, that each `tᵢ` is an instance of `lᵢ`, is **proved**
-from the first and fourth components (findings 118 and 122, the second of which also records why
-the thesis' justification from the fourth alone does not close). What §4.5 still owes is
-`prop:terminaison` itself, in two halves:
+relation is **well founded** (`wellFounded_xTermPhase`).
+
+The reading the rules do not state is the `Context` rules' unifier, and the thesis' form of it is
+**false** — not merely unproved: no unifier at all has the support it asks for once two of the
+decomposition's `lᵢ` share a variable (findings 106 and 130). What replaces it is a dichotomy:
+either the support lies in `var(l₁,…,lₙ)` or the step drops the fifth component, which is all §4.5
+ever uses it for; and what the rules **record** is the one form the construction can meet — *if the
+step's problem has a common matcher, the unifier applied fixes every variable the system has* —
+which `fix_xVars_of_oriented_of_matcher` meets by taking the oriented unifier. The premise of the
+dichotomy, that each `tᵢ` is an instance of `lᵢ`, is **proved** from the first and fourth components
+(findings 118 and 122, the second of which also records why the thesis' justification from the
+fourth alone does not close).
+
+**The bridge** from the procedure's own derivations to the relation §4.5 well-founds (finding 127)
+is five-sixths built: all five per-rule planks are in — `Narrowing`, `Constrain` and `Relate`
+outright, the two `Context` rules bar the position of their block — the sixth rule a phase can take
+is `Discard`, which `xPrioStar_of_discardPhase` handles (finding 129), and the phase assembles by
+`xTermPhase_of_side`, with `XSysOk.mainStep` and `XSysOk.stdStar` carrying the invariants. What it
+owes: finding 111's position (`hzone`), `Context-1`'s phase-level trio, and — as hypotheses, which
+is what they are — §4.1's reservations and the stopping condition.
+
+What §4.5 still owes besides is `prop:terminaison` itself, in two halves:
 
 * **finitely many reachable systems modulo `≡`** — reduced to **finite branching**
   (`finite_reach_of_termPhase`), the thesis' König step eliminated: a well-founded, finitely
