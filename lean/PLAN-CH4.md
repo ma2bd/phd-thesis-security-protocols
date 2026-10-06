@@ -6703,11 +6703,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    *function* of the position the rule fires at, the list `xs` and the names the rule invents; the
    first two are finite data (`finite_splits`, `finite_nodup_lists` — the list's **order** matters,
    the records being written in it), and only the invented names need the equivalence.
-   `finite_constrain` is the first instance: `Constrain` invents nothing, so its successors are
-   finitely many **on the nose**, like `Discard`'s. At `Relate` the one invented variable is
-   absorbed by a transposition (`exists_finite_cover_relate`); what is left is `Imitate`, `Project`
-   and the two `Context` rules, where the invented names are a *family* and the transposition has to
-   be built for a family — which is what `exists_renInv_of_injOn_fix` is for.
+   `finite_constrain` and `finite_narrowing` are the first two instances: neither rule invents
+   anything, so their successors are finitely many **on the nose**, like `Discard`'s. At
+   `Narrowing` the datum is the **redex** — a term of the system, which is the premise finding 127
+   restored, so `xSt_finite` bounds it — together with the rewrite rule, `ℛ` being finite; the
+   narrowed system is then determined by `forall₂_narrows_unique` and the replacement itself by its
+   redex, whose head comes off the `STerm` with no transport between sorts (`STerm.head?`).
+
+   At `Relate` the one invented variable is absorbed by a transposition
+   (`exists_finite_cover_relate`). What is left is `Coalesce`, `Imitate`, `Project` and the two
+   `Context` rules: `Coalesce` and `Project` invent nothing either (`Project`'s unifier is pinned by
+   the same lemma), while `Imitate` and the `Context` rules invent a *family* of names, so the
+   transposition has to be built for a family — which is what `exists_renInv_of_injOn_fix` is for.
 
 ## Plan for the rest, and what the encoding should let us cut
 

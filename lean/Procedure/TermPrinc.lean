@@ -2039,6 +2039,102 @@ theorem finite_constrain [Finite ι] (i₀ : ι) (Γ : XSystem S α ι) :
   rw [heq]
   exact hΔ₀
 
+variable {R : Rules S α}
+
+/-- **The head symbol of a term of the system, read sort-independently.** A replacement is
+determined by its redex, and the redex enters the rules as an `STerm` — a term together with its
+sort — so reading the head off *that* is what identifies the replacement without any transport
+between sorts. -/
+def STerm.head? : STerm S α → Option S.Op
+  | ⟨_, .var _⟩ => none
+  | ⟨_, .app f _ _⟩ => some f
+
+/-- **And `Narrowing` branches finitely too, on the nose.** It invents nothing either: its unifier
+is determined by its support (`Mgu.eq_of_suppIn`), the system it narrows to is determined by the
+replacement (`forall₂_narrows_unique`), and the replacement itself is determined by its **redex** —
+a term of the system, so one of finitely many (`xSt_finite`), which is the premise the rule now
+carries (finding 127) — together with the rewrite rule it fires at, one of finitely many since `ℛ`
+is finite. -/
+theorem finite_narrowing [Finite ι] (i₀ : ι) (hR : R.Finite) (Γ : XSystem S α ι) :
+    {Δ : XSystem S α ι | ∃ (Γ₁ : XSystem S α ι) (e : ElemRepl S α)
+        (l : Term S α (S.resSort e.head)) (μ : Subst S α α) (xs : List (Sigma α)),
+      (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R ∧
+      (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i₀ ∧
+      List.Forall₂ (XItem.Narrows e) Γ Γ₁ ∧
+      Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)] ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+      Δ = xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ}.Finite := by
+  classical
+  -- the variables the step's support can hold: the system's, and the rewrite rules' own
+  have hvarsfin : (xVars Γ ∪ ⋃ rule ∈ R,
+      (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset : Set (Sigma α))).Finite :=
+    (xVars_finite Γ).union (hR.biUnion fun rule _ =>
+      (Rule.lhs rule).varFinset.finite_toSet.union (Rule.rhs rule).varFinset.finite_toSet)
+  obtain ⟨T, hT, hcov⟩ :=
+    exists_finite_cover_of_data (e := fun Δ Δ' : XSystem S α ι => Δ = Δ')
+      (r := fun Δ : XSystem S α ι => ∃ (Γ₁ : XSystem S α ι) (e : ElemRepl S α)
+        (l : Term S α (S.resSort e.head)) (μ : Subst S α α) (xs : List (Sigma α)),
+        (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ R ∧
+        (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∈ xSt Γ i₀ ∧
+        List.Forall₂ (XItem.Narrows e) Γ Γ₁ ∧
+        Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)] ∧
+        (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+        (∀ p ∈ xs, p ∈ (Term.app e.head rfl e.args).varFinset ∪ l.varFinset) ∧ xs.Nodup ∧
+        (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+        Δ = xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo xs μ)
+      (D := {q : (STerm S α × Rule S α) × List (Sigma α) |
+        q.1.1 ∈ xSt Γ i₀ ∧ q.1.2 ∈ R ∧ q.2.Nodup ∧ ∀ p ∈ q.2, p ∈ xVars Γ ∪
+          ⋃ rule ∈ R, (↑(Rule.lhs rule).varFinset ∪ ↑(Rule.rhs rule).varFinset :
+            Set (Sigma α))})
+      ((((xSt_finite Γ i₀).prod hR).prod (finite_nodup_lists hvarsfin)).subset
+        fun q hq => ⟨⟨hq.1, hq.2.1⟩, hq.2.2.1, hq.2.2.2⟩)
+      (P := fun Δ q => ∃ (Γ₁ : XSystem S α ι) (e : ElemRepl S α)
+        (l : Term S α (S.resSort e.head)) (μ : Subst S α α),
+        q.1.1 = (⟨S.resSort e.head, Term.app e.head rfl e.args⟩ : STerm S α) ∧
+        q.1.2 = (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∧
+        List.Forall₂ (XItem.Narrows e) Γ Γ₁ ∧
+        Mgu μ [(⟨S.resSort e.head, Term.app e.head rfl e.args, l⟩ : Rule S α)] ∧
+        (∀ p : Sigma α, p ∉ q.2 → μ p.1 p.2 = Term.var p.2) ∧
+        (∀ p ∈ q.2, ∀ r ∈ (μ p.1 p.2).varFinset, r ∉ q.2) ∧
+        Δ = xSubstFo μ (Γ₁ ++ xNorms e) ++ xRecordsFo q.2 μ)
+      (by
+        rintro Δ ⟨Γ₁, e, l, μ, xs, hRmem, ht₀, hnar, hmgu, hsupp, hxs, hxsnd, hμimg, rfl⟩
+        refine ⟨⟨⟨⟨S.resSort e.head, Term.app e.head rfl e.args⟩,
+            ⟨S.resSort e.head, l, e.target⟩⟩, xs⟩,
+          ⟨ht₀, hRmem, hxsnd, fun p hp => ?_⟩, Γ₁, e, l, μ, rfl, rfl, hnar, hmgu, hsupp,
+            hμimg, rfl⟩
+        rcases Finset.mem_union.mp (hxs p hp) with h | h
+        · exact Or.inl (mem_xVars_of_mem_xValVars
+            (xNresSet_subset_xValVars Γ (mem_xNresSet_of_mem_varFinset_xSt ht₀ h)))
+        · exact Or.inr (Set.mem_biUnion hRmem (Or.inl (Finset.mem_coe.mpr h))))
+      (by
+        rintro Δ Δ' q - - ⟨Γ₁, e, l, μ, ht, hrule, hnar, hmgu, hsupp, hμimg, rfl⟩
+          ⟨Γ₁', e', l', μ', ht', hrule', hnar', hmgu', hsupp', hμimg', rfl⟩
+        obtain ⟨eh, ea, et⟩ := e
+        obtain ⟨eh', ea', et'⟩ := e'
+        -- the same redex and the same rule, so the same replacement
+        rw [ht] at ht'
+        rw [hrule] at hrule'
+        -- the head comes off the redex with no transport between sorts
+        obtain rfl : eh = eh' := by
+          have h := congrArg STerm.head? ht'
+          simpa [STerm.head?] using h
+        simp only [Sigma.mk.injEq, heq_eq_eq, true_and, Term.app.injEq] at ht' hrule'
+        obtain rfl : ea = ea' := ht'
+        obtain ⟨rfl, rfl⟩ := hrule'
+        -- and then the same narrowed system and the same unifier
+        obtain rfl : Γ₁ = Γ₁' := forall₂_narrows_unique hnar hnar'
+        have hμeq : μ = μ' := by
+          funext υ x
+          exact hmgu.eq_of_suppIn hmgu' hsupp hsupp' hμimg ⟨υ, x⟩
+        rw [hμeq])
+  refine hT.subset fun Δ hΔ => ?_
+  obtain ⟨Δ₀, hΔ₀, heq⟩ := hcov Δ hΔ
+  rw [heq]
+  exact hΔ₀
+
 end RelateCover
 
 section RunStar

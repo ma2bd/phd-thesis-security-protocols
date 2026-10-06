@@ -484,6 +484,53 @@ theorem XItem.Narrows.eqvVals
   | solFo x t => exact .solFo x (Val.Eqv.refl _)
   | solSo X M => exact .solSo X M
 
+/-- **The narrowing of an item is unique**, `Replaces` being deterministic. -/
+theorem XItem.Narrows.unique {e : ElemRepl S α} : ∀ {it jt kt : XItem S α ι},
+    XItem.Narrows e it jt → XItem.Narrows e it kt → jt = kt := by
+  intro it jt kt h₁ h₂
+  cases h₁ with
+  | pub w => cases h₂ with | pub _ => rfl
+  | @ded τ X t t' hr =>
+    cases h₂ with
+    | @ded _ _ _ t'' hr' =>
+      obtain rfl : t' = t'' := funext fun i => Replaces.unique (hr i) (hr' i)
+      rfl
+  | @eq τ u u' v v' hu hv =>
+    cases h₂ with
+    | @eq _ _ u'' _ v'' hu' hv' =>
+      obtain rfl : u' = u'' := funext fun i => Replaces.unique (hu i) (hu' i)
+      obtain rfl : v' = v'' := funext fun i => Replaces.unique (hv i) (hv' i)
+      rfl
+  | @neq τ u u' v v' hu hv =>
+    cases h₂ with
+    | @neq _ _ u'' _ v'' hu' hv' =>
+      obtain rfl : u' = u'' := funext fun i => Replaces.unique (hu i) (hu' i)
+      obtain rfl : v' = v'' := funext fun i => Replaces.unique (hv i) (hv' i)
+      rfl
+  | @know τ M t t' hr =>
+    cases h₂ with
+    | @know _ _ _ t'' hr' =>
+      obtain rfl : t' = t'' := funext fun i => Replaces.unique (hr i) (hr' i)
+      rfl
+  | eqn Zs M N => cases h₂ with | eqn => rfl
+  | norm t => cases h₂ with | norm => rfl
+  | solFo x t => cases h₂ with | solFo => rfl
+  | solSo X M => cases h₂ with | solSo => rfl
+
+theorem forall₂_narrows_unique {e : ElemRepl S α} : ∀ {L A : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows e) L A → ∀ {B : XSystem S α ι},
+      List.Forall₂ (XItem.Narrows e) L B → A = B := by
+  intro L A h₁
+  induction h₁ with
+  | nil =>
+    intro B h₂
+    cases h₂
+    rfl
+  | cons hhd htl ih =>
+    intro B h₂
+    cases h₂ with
+    | cons hhd' htl' => rw [hhd.unique hhd', ih htl']
+
 /-- The normalisation conditions `Narrowing` records: the arguments of the narrowed term are now
 "surréduits", which is the *basic* narrowing strategy of §4.1.2. -/
 def xNorms (ρ : ElemRepl S α) : XSystem S α ι :=
