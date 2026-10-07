@@ -319,7 +319,7 @@ theorem narrowAt_of_ne (fuel : Nat) (Γ : XSystem S α ι) {p : Rule S α} {f : 
 theorem narrowAt_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ : XSystem S α ι} {p : Rule S α} {υ : S.Srt} {t : Term S α υ} {Δ : XSystem S α ι}
     (hp : p ∈ R₀) (hst : (⟨υ, t⟩ : STerm S α) ∈ xSt Γ (default : ι))
-    (h : Δ ∈ narrowAt fuel Γ p t) : XMainStep (renClosure {q | q ∈ R₀}) Γ Δ := by
+    (h : Δ ∈ narrowAt fuel Γ p t) : XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
   obtain ⟨υ₀, l₀, r₀⟩ := p
   cases t with
   | var x => exact absurd h (by simp [narrowAt])
@@ -333,7 +333,8 @@ theorem narrowAt_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α} {fuel 
       case isTrue htests =>
         obtain ⟨happ, hrv⟩ := htests
         refine narrowOne_sound ?_ ?_ ?_ (fun _ hq => ruleRen_fresh Γ l₀ hq) hst h
-        · exact mem_renClosure_subst (subset_renClosure hp) (isRen_ruleRen Γ l₀)
+        · exact mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ l₀)
+            (injOnVars_ruleRen Γ l₀)
         · exact fun y => ne_var_of_isApp happ _ y
         · exact varFinset_subst_mono hrv _
     · rw [narrowAt_of_ne fuel Γ rfl args hsort] at h
@@ -346,7 +347,7 @@ def stepNarrow (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List
 /-- **Soundness.** -/
 theorem stepNarrow_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepNarrow fuel R₀ Γ) :
-    XMainStep (renClosure {q | q ∈ R₀}) Γ Δ := by
+    XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
   rw [stepNarrow, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h

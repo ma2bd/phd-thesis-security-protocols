@@ -292,6 +292,37 @@ theorem sol_iff_exists_resolved [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
         exact hRfree q hq f hfq)
       (conv_of_mem_renClosure hRE) hwf hW hrun hres
 
+/-- **The same criterion over the closure the thesis means** — the one whose copies identify none
+of a rule's variables, which is the rule set the *enumerators* produce steps over. Both halves
+restrict to it: the forward one because the freshness convention holds there
+(`exists_resolved_of_initial_renClosureInj`), the backward one because every condition on the rules
+does. This is therefore the statement an executable procedure is to be judged against: its
+soundness says the right-hand side, and its completeness would say the left. -/
+theorem sol_iff_exists_resolved_renClosureInj [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
+    {W : ∀ τ : S.Srt, α τ → α τ}
+    {Γ₀ : CSystem S α ι} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem E f)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ)) (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) :
+    (∃ θ, Sol E Γ₀ θ) ↔
+      ∃ Λ : XSystem S α ι, XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧
+        XResolved E (renClosureInj R) Λ := by
+  have : Fintype ι := Fintype.ofFinite ι
+  constructor
+  · rintro ⟨θ, hsol⟩
+    obtain ⟨Λ, rc', lv', hrun, hres, -, -⟩ :=
+      exists_resolved_of_initial_renClosureInj i₀ hsub hRE hER hconf hterm hRvar hcst hW hwf hsol
+    exact ⟨Λ, hrun, hres⟩
+  · rintro ⟨Λ, hrun, hres⟩
+    exact sol_of_resolved_stdStarW hinf
+      (fun p hp f hf => by
+        obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
+        exact hRfree q hq f hfq)
+      (conv_of_mem_renClosureInj hRE) hwf hW hrun hres
+
 /-- **`prop:resume`'s first clause, bar `prop:terminaison`'s second clause.** An initial system
 that has a solution has one whose **assignment**
 

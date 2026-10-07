@@ -443,21 +443,35 @@ What is **not** done, and why.
   positional condition or has no unifier with it, the verdict fires. The paragraph on `Fail` above
   says where that gap is and why it is empty where the chapter works.
 
-  *And the three that are left are not coverings of the same kind, which is a fact about
-  `renClosure` and worth stating.* `Narrowing` and the two `Context` rules read a **fresh copy of a
-  rewrite rule**, and `renClosure` is defined over `IsRen` — a substitution taking every variable to
-  a variable, *not* necessarily injectively. So the closure contains copies that **collapse** two of
-  a rule's variables, and a step at such a copy is not a renaming of the step at an injective copy
-  but an **instance** of it. The enumerator tries the injective copy (`ruleRen`, one fresh variable
-  per variable of the left-hand side), whose unifier is the most general, so nothing is lost — but
-  what says so is *subsumption*, and the only relation the development carries between systems is
-  `XRenEq`. Two ways out, neither taken here: restrict `renClosure` to injective renamings, which is
-  what the thesis' "copie fraîche" means and would make the covering stateable as it is for `Relate`
-  and `Imitate` (and costs nothing elsewhere, every enumerator already using an injective copy); or
-  carry the instance relation and state these three coverings over it. Nothing already proved breaks
-  either way: with the weaker `IsRen` the closure is *bigger*, so soundness over it is the stronger
-  statement, and `step_renClosure_iff` holds because a collapsed copy's step is one of the original
-  rule's.
+  *And the three that are left read a fresh copy of a **rule**, which needed a definition the
+  development did not have.* `renClosure` is defined over `IsRen` — a substitution taking every
+  variable to a variable, *not* necessarily injectively — so it contains copies that **collapse** two
+  of a rule's variables, and a step at such a copy is not a renaming of the step at an injective copy
+  but an **instance** of it: no covering can hold over that set. The thesis' rules read a "règle
+  fraîche issue de `ℛ`", one fresh variable per variable, and **that closure is now defined**
+  (`renClosureInj`), with everything the development needs of it:
+
+  * it rewrites exactly as the rules do (`step_renClosureInj_iff`, since a collapsed copy's step is
+    one of the rule's and the identity is injective), so normality, termination, confluence,
+    convergence and `=ᴱ` transfer as they did;
+  * every condition on the rules restricts to it (`occurs_of_mem_renClosureInj`,
+    `conv_of_mem_renClosureInj`, `subtermProperty_renClosureInj`, `lhs_ne_var_renClosureInj`);
+  * §4.1's **freshness convention** holds over it (`xRulesFresh_renClosureInj`) — and all that
+    needed was to notice that the renaming the convention is built from is injective on the rule's
+    variables: `exists_fresh_ren` mints each image against the ones already chosen, so they are
+    pairwise distinct, which its statement never said;
+  * so the completeness construction runs there (`exists_resolved_of_initial_renClosureInj`) and
+    **the criterion holds over it in both directions** (`sol_iff_exists_resolved_renClosureInj`);
+  * and the enumerators' soundness is now stated over it, their copies being injective
+    (`injOnVars_ruleRen`, over `freshRenList_injOn`).
+
+  So soundness and completeness now speak of the same rule set, and the three remaining coverings
+  are statable. What they still need is the renaming transport: a step at one injective copy is a
+  step at another under the renaming between the two copies (`Mgu.ren`, `xMainStep_narrowing_ren`
+  and the `Context` replays are the machinery), and the two unifiers agree at the record list the
+  enumerator makes, which is `Mgu.eq_of_suppIn` read as `Constrain`'s completeness reads it —
+  two *reduced* mgus of one problem can still differ by the orientation of a variable-variable
+  equation, so the datum has to be the intended one (finding 134).
 
   So what is left is the three things a completeness proof needs and the search does not have: those
   three statements

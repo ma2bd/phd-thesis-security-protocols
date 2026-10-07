@@ -1151,4 +1151,35 @@ theorem exists_resolved_of_initial_renClosure (i₀ : ι) {Γ₀ : CSystem S α 
 
 end Completeness
 
+section CompletenessInj
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Finite ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {θ : Subst S α α}
+
+/-- **And over the closure the thesis means**, whose copies identify none of a rule's variables:
+the convention holds there too (`xRulesFresh_renClosureInj_of_subtermProperty`), every condition on
+the rules restricts to it, and it rewrites exactly as they do. This is the rule set the
+*enumerators* produce steps over, so it is the one both halves of the criterion should speak of. -/
+theorem exists_resolved_of_initial_renClosureInj (i₀ : ι) {Γ₀ : CSystem S α ι}
+    {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧
+        XResolved E (renClosureInj R) Λ ∧
+        RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ := by
+  have : Fintype ι := Fintype.ofFinite ι
+  exact exists_resolved_of_initial i₀ (subtermProperty_renClosureInj hsub)
+    (conv_of_mem_renClosureInj hRE) (fun p hp => conv_renClosureInj_iff.mpr (hER p hp))
+    (confluent_renClosureInj_iff.mpr hconf) (terminating_renClosureInj_iff.mpr hterm)
+    (lhs_ne_var_renClosureInj hRvar) hcst hW hwf hsol
+    (fun Θ _ => xRulesFresh_renClosureInj_of_subtermProperty hsub Θ)
+
+end CompletenessInj
+
+
 end Procedure

@@ -569,7 +569,7 @@ def stepContext₂ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : 
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepContext₂ fuel R₀ Γ) :
-    XMainStep (renClosure {q | q ∈ R₀}) Γ Δ := by
+    XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
   rw [stepContext₂, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
@@ -580,7 +580,8 @@ theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Na
   obtain ⟨cs, hcs, h⟩ := h
   rw [show Γ = Γ ++ ([] : XSystem S α ι) from (List.append_nil Γ).symm]
   exact context₂At_sound
-    (mem_renClosure_subst (subset_renClosure hp) (isRen_ruleRen Γ p.2.1))
+    (mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ p.2.1)
+      (injOnVars_ruleRen Γ p.2.1))
     (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx)
     (by rw [List.append_nil]; exact hcs) h
 
@@ -747,10 +748,10 @@ theorem context₁At_outOfFuel {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
 theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
     {cs : List (HoleRule S α ι)} {Δ : XSystem S α ι}
-    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosure R₀.toRules)
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
     (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs) :
-    XMainStep (renClosure R₀.toRules) (Γ₁ ++ Γ₂) Δ := by
+    XMainStep (renClosureInj R₀.toRules) (Γ₁ ++ Γ₂) Δ := by
   cases hu : unify fuel (ctxProblem cs d.ls) [] with
   | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
@@ -779,7 +780,7 @@ theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
       · -- hr
         rcases hr with ⟨q, hq, hsub, hne⟩ | ⟨hclosed, hnorm⟩
         · exact Or.inl ⟨q, hq, Term.mem_subtermsFinset.mp hsub, hne⟩
-        · exact Or.inr ⟨hclosed, normal_renClosure_iff.mpr (step?_eq_none hnorm)⟩
+        · exact Or.inr ⟨hclosed, normal_renClosureInj_iff.mpr (step?_eq_none hnorm)⟩
       · -- hunif
         intro q hq
         refine (isubst_diag_eq_iff (default : ι)).mpr ?_
@@ -850,7 +851,7 @@ def stepContext₁ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : 
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₁_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepContext₁ fuel R₀ Γ) :
-    XMainStep (renClosure R₀.toRules) Γ Δ := by
+    XMainStep (renClosureInj R₀.toRules) Γ Δ := by
   rw [stepContext₁, List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
@@ -859,7 +860,8 @@ theorem stepContext₁_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Na
   obtain ⟨cs, hcs, h⟩ := h
   rw [show Γ = Γ ++ ([] : XSystem S α ι) from (List.append_nil Γ).symm]
   exact context₁At_sound
-    (mem_renClosure_subst (subset_renClosure hp) (isRen_ruleRen Γ p.2.1))
+    (mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ p.2.1)
+      (injOnVars_ruleRen Γ p.2.1))
     (by rw [List.append_nil]; exact hcs) h
 
 end Context₁

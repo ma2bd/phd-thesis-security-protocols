@@ -250,6 +250,54 @@ theorem freshRenList_fresh (V : Finset (Sigma α)) (ps : List (Sigma α)) {p : S
       Finset.mem_singleton] at hq
     exact hq ▸ hny
 
+
+/-- **What it puts at a variable of the list**: a variable, and one outside the set. -/
+theorem freshRenList_var (V : Finset (Sigma α)) (ps : List (Sigma α)) {p : Sigma α}
+    (hp : p ∈ ps) : ∃ y : α p.1, Assoc.toSubst (freshRenList V ps) p.1 p.2 = Term.var y ∧
+      (⟨p.1, y⟩ : Sigma α) ∉ V := by
+  obtain ⟨y, hy⟩ := isRen_freshRenList V ps p.1 p.2
+  exact ⟨y, hy, freshRenList_fresh V ps hp (by rw [hy]; simp)⟩
+
+/-- **And it is injective on the list**: each image is minted against the ones before it, so two of
+the list's variables cannot share one. This is what makes the copy a rule gets a *renaming* of it in
+the thesis' sense (`InjOnVars`) and not merely a variable-to-variable image. -/
+theorem freshRenList_injOn : ∀ (V : Finset (Sigma α)) (ps : List (Sigma α)) {υ : S.Srt}
+    {x y : α υ}, (⟨υ, x⟩ : Sigma α) ∈ ps → (⟨υ, y⟩ : Sigma α) ∈ ps →
+    Assoc.toSubst (freshRenList V ps) υ x = Assoc.toSubst (freshRenList V ps) υ y → x = y
+  | _, [], _, _, _, hx, _, _ => by simp at hx
+  | V, q :: ps, υ, x, y, hx, hy, h => by
+    obtain ⟨υq, xq⟩ := q
+    rw [freshRenList_cons] at h
+    by_cases hxq : (⟨υ, x⟩ : Sigma α) = ⟨υq, xq⟩
+    · obtain rfl : υ = υq := congrArg Sigma.fst hxq
+      obtain rfl : x = xq := by simpa using hxq
+      by_cases hyq : (⟨υ, y⟩ : Sigma α) = ⟨υ, x⟩
+      · have hyx : y = x := by simpa using hyq
+        exact hyx.symm
+      · exfalso
+        have hy' : (⟨υ, y⟩ : Sigma α) ∈ ps := (List.mem_cons.mp hy).resolve_left hyq
+        obtain ⟨z, hz, hznot⟩ :=
+          freshRenList_var (insert (⟨υ, Fresh.fresh V υ⟩ : Sigma α) V) ps hy'
+        rw [Assoc.toSubst_cons_self, Assoc.toSubst_cons_of_ne (by simpa using Ne.symm hyq),
+          hz] at h
+        obtain rfl : Fresh.fresh V υ = z := by simpa using h
+        exact hznot (Finset.mem_insert_self _ _)
+    · by_cases hyq : (⟨υ, y⟩ : Sigma α) = ⟨υq, xq⟩
+      · exfalso
+        obtain rfl : υ = υq := congrArg Sigma.fst hyq
+        obtain rfl : y = xq := by simpa using hyq
+        have hx' : (⟨υ, x⟩ : Sigma α) ∈ ps := (List.mem_cons.mp hx).resolve_left hxq
+        obtain ⟨z, hz, hznot⟩ :=
+          freshRenList_var (insert (⟨υ, Fresh.fresh V υ⟩ : Sigma α) V) ps hx'
+        rw [Assoc.toSubst_cons_self, Assoc.toSubst_cons_of_ne (by simpa using Ne.symm hxq),
+          hz] at h
+        obtain rfl : z = Fresh.fresh V υ := by simpa using h
+        exact hznot (Finset.mem_insert_self _ _)
+      · rw [Assoc.toSubst_cons_of_ne (by simpa using Ne.symm hxq),
+          Assoc.toSubst_cons_of_ne (by simpa using Ne.symm hyq)] at h
+        exact freshRenList_injOn _ ps ((List.mem_cons.mp hx).resolve_left hxq)
+          ((List.mem_cons.mp hy).resolve_left hyq) h
+
 /-- **The renaming a rule gets at a system**: one fresh variable per variable of its left side.
 `Narrowing` and the two `Context` rules read a copy of a rule of `R` renamed this way, which is what
 makes the set they read `renClosure R`. -/
@@ -261,6 +309,14 @@ theorem isRen_ruleRen {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Sr
     IsRen (ruleRen Γ l) := by
   rw [ruleRen]
   exact isRen_freshRenList _ _
+
+/-- **So the copy a rule gets is a renaming of it**, in the sense the thesis' "règle fraîche"
+means. -/
+theorem injOnVars_ruleRen {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt}
+    (l : Term S α τ) : InjOnVars (ruleRen Γ l) l := by
+  intro υ x y hx hy h
+  exact freshRenList_injOn _ _ (Term.mem_varList.mpr hx) (Term.mem_varList.mpr hy) h
+
 
 theorem ruleRen_fresh {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ)
     {p : Sigma α} (hp : p ∈ (l.subst (ruleRen Γ l)).varFinset) : p ∉ xVars Γ := by

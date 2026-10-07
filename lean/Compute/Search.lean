@@ -24,12 +24,17 @@ open Preliminaires Specification Procedure
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-- **Resolvedness is not affected by closing the rules under renaming**, the closure rewriting
-exactly as the system does. -/
+/-- **Resolvedness is not affected by closing the rules under renaming**, either closure rewriting
+exactly as the rules do. -/
 theorem xResolved_renClosure [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
     {Γ : XSystem S α ι} (h : XResolved E R Γ) :
     XResolved E (renClosure R) Γ :=
   ⟨h.pre, h.noEq, h.neq, fun hit i u hu => h.norm hit i u (step_renClosure_iff.mp hu)⟩
+
+theorem xResolved_renClosureInj [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+    {Γ : XSystem S α ι} (h : XResolved E R Γ) :
+    XResolved E (renClosureInj R) Γ :=
+  ⟨h.pre, h.noEq, h.neq, fun hit i u hu => h.norm hit i u (step_renClosureInj_iff.mp hu)⟩
 
 /-- Whether an item is an equality constraint, which a resolved system has none of. -/
 def isEqTest : XItem S α ι → Bool
@@ -229,7 +234,7 @@ def mainSteps (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List 
     stepContext₁ fuel R₀ Γ ++ stepContext₂ fuel R₀ Γ
 
 theorem mainSteps_sound {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
-    (h : Δ ∈ mainSteps fuel R₀ Γ) : XMainStep (renClosure R₀.toRules) Γ Δ := by
+    (h : Δ ∈ mainSteps fuel R₀ Γ) : XMainStep (renClosureInj R₀.toRules) Γ Δ := by
   rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append] at h
   rcases h with (((h | h) | h) | h) | h
   · exact stepConstrain_sound h
@@ -315,8 +320,8 @@ def phaseReach (fuel depth : Nat) (R₀ : RuleList S α) (Δ : XSystem S α ι) 
   else []
 
 theorem phaseReach_sound {fuel depth : Nat} {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι}
-    (hstd : XStdStar (renClosure R₀.toRules) Γ Δ) (h : Λ ∈ phaseReach fuel depth R₀ Δ) :
-    XStdStar (renClosure R₀.toRules) Γ Λ := by
+    (hstd : XStdStar (renClosureInj R₀.toRules) Γ Δ) (h : Λ ∈ phaseReach fuel depth R₀ Δ) :
+    XStdStar (renClosureInj R₀.toRules) Γ Λ := by
   rw [phaseReach] at h
   split at h
   case isFalse => exact absurd h (by simp)
@@ -342,7 +347,7 @@ def stdReach (fuel depth : Nat) (R₀ : RuleList S α) :
 
 theorem stdReach_sound {fuel depth : Nat} {R₀ : RuleList S α} : ∀ (n : Nat)
     (Γ Λ : XSystem S α ι), Λ ∈ stdReach fuel depth R₀ n Γ →
-      XStdStar (renClosure R₀.toRules) Γ Λ
+      XStdStar (renClosureInj R₀.toRules) Γ Λ
   | 0, Γ, Λ, h => XStdStar.start (discardReach_sound depth _ _ h)
   | n + 1, Γ, Λ, h => by
     rw [stdReach, List.mem_flatMap] at h
@@ -364,13 +369,13 @@ def searchFind (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem 
 theorem searchFind_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
     (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
     (h : searchFind fuel depth phases E R₀ Γ = some Λ) :
-    XStdStar (renClosure R₀.toRules) Γ Λ ∧
-      XResolved E.toRules (renClosure R₀.toRules) Λ := by
+    XStdStar (renClosureInj R₀.toRules) Γ Λ ∧
+      XResolved E.toRules (renClosureInj R₀.toRules) Λ := by
   rw [searchFind] at h
   refine ⟨stdReach_sound phases _ _ (List.mem_of_find?_eq_some h), ?_⟩
   have hres := List.find?_some h
   rw [beq_iff_eq] at hres
-  exact xResolved_renClosure (resolved_of_test hconf hres)
+  exact xResolved_renClosureInj (resolved_of_test hconf hres)
 
 /-- **Soundness**: a positive answer exhibits a standard derivation to a resolved system, which is
 the right-hand side of `sol_iff_exists_resolved` — so by that biconditional the system it was
@@ -378,12 +383,12 @@ started from is satisfiable. -/
 theorem search_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
     (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
     (h : search fuel depth phases E R₀ Γ = true) :
-    ∃ Λ : XSystem S α ι, XStdStar (renClosure R₀.toRules) Γ Λ ∧
-      XResolved E.toRules (renClosure R₀.toRules) Λ := by
+    ∃ Λ : XSystem S α ι, XStdStar (renClosureInj R₀.toRules) Γ Λ ∧
+      XResolved E.toRules (renClosureInj R₀.toRules) Λ := by
   rw [search, List.any_eq_true] at h
   obtain ⟨Λ, hΛ, hres⟩ := h
   rw [beq_iff_eq] at hres
-  exact ⟨Λ, stdReach_sound phases _ _ hΛ, xResolved_renClosure (resolved_of_test hconf hres)⟩
+  exact ⟨Λ, stdReach_sound phases _ _ hΛ, xResolved_renClosureInj (resolved_of_test hconf hres)⟩
 
 
 
@@ -533,11 +538,11 @@ reaches, and the test it passed is Definition 4.4's. -/
 theorem searchFirst_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
     (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
     (h : searchFirst fuel depth phases E R₀ Γ = some Λ) :
-    XStdStar (renClosure R₀.toRules) Γ Λ ∧
-      XResolved E.toRules (renClosure R₀.toRules) Λ := by
+    XStdStar (renClosureInj R₀.toRules) Γ Λ ∧
+      XResolved E.toRules (renClosureInj R₀.toRules) Λ := by
   obtain ⟨hmem, hres⟩ := stdFind_mem phases Γ Λ h
   rw [beq_iff_eq] at hres
-  exact ⟨stdReach_sound phases _ _ hmem, xResolved_renClosure (resolved_of_test hconf hres)⟩
+  exact ⟨stdReach_sound phases _ _ hmem, xResolved_renClosureInj (resolved_of_test hconf hres)⟩
 
 end FindSound
 

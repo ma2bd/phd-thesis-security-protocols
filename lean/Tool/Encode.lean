@@ -120,8 +120,8 @@ theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule s
   obtain ⟨hder, hres⟩ := searchFirst_sound hconf h
   refine sol_of_resolved_stdStarW (freeConstsInfinite_sig hpc) ?_ ?_ hwf (wfresh_Wof Γ₀) hder hres
   · intro p hp f hf
-    obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure hp hf
+    obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
     exact hRfree q (RuleList.mem_toRules.mp hq) f hfq
-  · exact conv_of_mem_renClosure fun p hp => hRE p (RuleList.mem_toRules.mp hp)
+  · exact conv_of_mem_renClosureInj fun p hp => hRE p (RuleList.mem_toRules.mp hp)
 
 end Tool
