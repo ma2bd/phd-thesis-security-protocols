@@ -48,10 +48,24 @@ the arguments being a map out of a `Fin` rather than a constructor's fields, but
 is — and that is the recursion. `Compute/Smoke.lean` pins it with `#guard_msgs` on an `#eval`,
 which is the only check that an instance *computes*: a `Decidable` built with
 `Classical.propDecidable` is useless to a tool, and this file breaks rather than the tool if one
-ever appears on the path. What is left of layer 0: `Finset`/`List` twins for the readings the rules test
-(`xParsFinset`, `xDedFinset`, `xCoveredFinset`, `xFactsList`), each with its `mem_…_iff`. A concrete
-signature for the tool: `Op`/`Srt` as inductive types or `String`s with `DecidableEq`, `α τ := ℕ`.
-*Deliverable*: everything the rules' side conditions test is `Decidable`.
+ever appears on the path.
+
+**The finite twins are done too** (`Compute/Finsets.lean`). Six of the eight readings the rules test
+are *selector-shaped* — `{p | some p ∈ Γ.map sel}` for an item-level
+`sel : XItem → Option (Sigma α)` — so one construction and one bridge lemma serve `xPars`, `xDed`,
+`xBound`, `xSolved`, `xSolvedFo` and `xSolvedSo`; the other two are unions over the items
+(`xIntro`, because an equation introduces a *list* of binders; `xCovered`, because a constraint
+covers a value's variables) and take the shape `xVarFinset` already has.
+
+*One practical note worth not rediscovering.* The `Decidable (p ∈ xPars Γ)` instances compute when
+supplied explicitly but Lean does **not** find them by resolution: a `Decidable (p ∈ s)` with `s` a
+`Set` is not usefully indexed, `Set` membership being a function application. So the executable
+computes with the `Finset` twins and the `Set` statements stay for the proofs, with the `mem_…`
+bridges between them. Fighting for the instances is wasted effort.
+
+What is left of layer 0: `xFactsList` (the facts a system carries, for `XDed`), and a concrete
+signature for the tool — `Op`/`Srt` as inductive types or `String`s with `DecidableEq`, `α τ := ℕ`.
+§3.6's handshake example already supplies one, which is what the smoke pins run on.
 
 ### 1 · `Compute/Rewrite.lean` — the equality oracle
 One-step rewriting as a function, normalisation (`partial def` or fuel), and
