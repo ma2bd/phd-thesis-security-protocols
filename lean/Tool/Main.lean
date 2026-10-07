@@ -79,39 +79,29 @@ def showSolution (Γ : Procedure.XSystem sig var Unit) (E : List (Rule sig var))
 /-- **What the tool answers when the file has two systems.** The question is Proposition 4.5(2)'s:
 the procedure collects from the first system a set of visible equations between recipes, equations
 that hold in its own frame, and inclusion fails exactly when one of them fails in the second
-system's frame. The system it reads them off is a resolved one **at which `Discard` no longer
-applies** (`searchFindSat`): `Discard` is the rule that collects the equations, so the first
-resolved system on the search's list — which may be the input itself — is not the one the question
-is about. So a positive answer carries a **witness** — a pair of recipes that compute the same
-value in the one frame and different values in the other — and that is a refutation by the
+system's frame. Two things the first attempt got wrong, and both are facts about the criterion
+rather than about the code: the equations have to be read off a system the derivation has *worked*
+at — `Discard` and `Relate` are what collect them, and the first resolved system on the search's
+list may be the input itself — so the scan is over every system the search reaches; and the test
+§4.6 appends is what gives the procedure anything to do at a pair of frames, so the mode appends it
+(`withTest`, which really is Definition 4.7's form (a): `xStdA_withTest`). So a positive answer
+carries a **witness** — a pair of recipes that compute the same value in the one frame and
+different values in the other — and that is a refutation by the
 criterion's forward half, which is proved. A negative answer is weaker than inclusion, and says so:
 the backward half still rests on three of the thesis' own assumptions. -/
 def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
-  match searchFindSat fuel depth phases p.rules p.rules p.system with
+  match equivFind fuel depth phases p.rules p.system p.other with
+  | some (Λ, M, N) =>
+    "not included — a standard derivation from the first system, with Definition 4.7's test " ++
+      "appended, reaches\n" ++ showSystem Λ ++
+      "\nand this equation of Ψ holds in the first system's frame and fails in the second's " ++
+      "(Tool.equivTest_sound, and prop:syst_resolus(2)'s forward half):\n" ++
+      s!"  {showTerm M} ⋈ {showTerm N}"
   | none =>
-    "not found — no resolved system within the search bounds that Discard has nothing left " ++
-      "to do at, so the equations the first system would collect are not known"
-  | some Λ =>
-    if h : kindsTest Λ = true then
-      match equivTest fuel p.rules Λ h p.other with
-      | some (M, N) =>
-        "not included — this equation of Ψ holds in the first system's frame and fails in the " ++
-          "second's (Tool.equivTest_sound, and prop:syst_resolus(2)'s forward half):
-" ++
-          s!"  {showTerm (M.subst (canonSol Λ p.rules h).1)} ⋈ " ++
-          s!"{showTerm (N.subst (canonSol Λ p.rules h).1)}
-" ++
-          "evaluating in the second frame to
-" ++
-          s!"  {showTerm (evalIn p.other (canonSol Λ p.rules h).1 M)} ≠ " ++
-          s!"{showTerm (evalIn p.other (canonSol Λ p.rules h).1 N)}"
-      | none =>
-        "no distinguishing equation — every equation the procedure collected holds in the " ++
-          "second system's frame too. That is inclusion only through the criterion's backward " ++
-          "half, three of whose hypotheses are still the thesis' own assumptions"
-    else
-      "not answered — the resolved system's two kinds of variable are not separated, which is " ++
-        "what prop:syst_resolus(1)'s construction asks of it"
+    "no distinguishing equation — of the systems the search reached, every one whose collected " ++
+      "equations could be read has them holding in the second system's frame too. That is " ++
+      "inclusion only through the criterion's backward half, three of whose hypotheses are " ++
+      "still the thesis' own assumptions"
 
 /-! ## The verdict -/
 

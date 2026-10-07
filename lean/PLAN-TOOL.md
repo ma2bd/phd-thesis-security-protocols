@@ -483,21 +483,31 @@ side is the mode's own business and is the oracle's (`equivTest_sound`); its *ho
 Proposition 4.5(1)'s, the canonical solution satisfying every item of a resolved system, equations
 included.
 
-One thing the first attempt got wrong, and it is a fact about the criterion rather than about the
-code. `searchFind` returns the **first** resolved system on the list, and a system with no
+**Two things the first attempt got wrong, and both are facts about the criterion rather than about
+the code.** `searchFind` returns the *first* resolved system on the list, and a system with no
 constraints is resolved as it stands — so on a pair of frames it returned the input and the mode saw
-no equations at all. `Discard` is the rule that *collects* the equations, so what the question needs
-is a resolved system **at which `Discard` no longer applies**, which is where a standard derivation
-leaves it (`searchFindSat`, sound in the same way: the filter restricts the list the search already
-collects). With that, `examples/equiv.txt` — one frame publishing a name twice, the other publishing
-two — answers *not included*, witnessed by `w0 ⋈ w1`, which evaluates to `n1 ≠ n2` in the second
-frame. That is static equivalence's textbook distinction, decided.
+no equations at all. `Discard` and `Relate` are the rules that *collect* the equations, so the scan
+has to be over every system the search reaches, not over the first resolved one (any of them will
+do: the criterion's forward half reads the equation off **a** system a standard derivation reaches).
+And the **test** §4.6 appends is not decoration: it is what gives the procedure anything to do at a
+pair of frames. So the mode appends it, and what it appends really is Definition 4.7's form (a) —
+`xStdA_withTest`, over the fresh supply, which gives the four names pairwise distinct and outside
+the system's variables in one step, and those are exactly the conditions
+`prop:syst_resolus`(2) asks of the test pair.
 
-Still owed at this layer: a signature parser; Definition 4.7's **test pair**, which is what makes
-the systems compared *standard* in the sense §4.6's second half is stated for (the mode compares
-frames, and appends nothing); and the backward half — "no equation of `Ψ` refutes" is inclusion only
-through `sol_of_canonical_sol`, three of whose hypotheses are still the thesis' own assumptions. The
-verdict for that case says so and claims no more.
+With both, `examples/equiv.txt` — one frame publishing a name twice, the other publishing two —
+answers *not included*, witnessed by `w0 ⋈ w1`, which evaluates to `n1 ≠ n2` in the second frame.
+That is static equivalence's textbook distinction, decided; and `examples/equiv-same.txt`, where
+both frames publish one name twice, finds no distinguishing equation.
+
+Still owed at this layer: a signature parser; the rest of the **bridge** from the printed witness to
+the criterion's conclusion (`exists_xSol_not_sol_of_eqn` has twenty-one hypotheses, of which the
+test pair's four freshness conditions and the solution's two now come from `xStdA_withTest` and
+`canonSol_spec`, while the system's being standard *at the reached system* needs the preservation
+the thesis states and the development does not yet prove — a derivation from form (a) stays
+standard); and the backward half, where "no equation of `Ψ` refutes" is inclusion only through
+`sol_of_canonical_sol`, three of whose hypotheses are still the thesis' own assumptions. The verdict
+for that case says so and claims no more.
 
 ## What the algorithm rests on, and what it does not
 
