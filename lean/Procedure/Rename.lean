@@ -3974,6 +3974,13 @@ theorem XRenEq.symm {V : Set (Sigma α)} {Γ Δ : XSystem S α ι} (h : XRenEq V
   conv_lhs => rw [← hV p hp]
   rw [hinv.left]
 
+/-- **A renaming that fixes more fixes less**: the reservation is a condition on the renaming, so
+asking it of fewer variables is weaker. -/
+theorem XRenEq.mono {V V' : Set (Sigma α)} (hV : V' ⊆ V) {Γ Δ : XSystem S α ι}
+    (h : XRenEq V Γ Δ) : XRenEq V' Γ Δ := by
+  obtain ⟨ρ, σ, hinv, hfix, rfl⟩ := h
+  exact ⟨ρ, σ, hinv, fun p hp => hfix p (hV hp), rfl⟩
+
 theorem XRenEq.trans {V : Set (Sigma α)} {Γ Δ Θ : XSystem S α ι} (h : XRenEq V Γ Δ)
     (h' : XRenEq V Δ Θ) : XRenEq V Γ Θ := by
   obtain ⟨ρ, σ, hinv, hV, rfl⟩ := h

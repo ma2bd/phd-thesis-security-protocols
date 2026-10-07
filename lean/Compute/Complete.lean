@@ -368,6 +368,111 @@ theorem XStdEnum.toStdStar {fuel : Nat} {R₀ : RuleList S α} {Γ Λ : XSystem 
 
 end Enumerable
 
+/-! ## The coverings that are theorems
+
+Three of the ten rules invent no record list, and for those the covering is a theorem in exactly the
+form the derivation asks for: `Coalesce`, which guesses only a position; `Imitate`, which invents a
+family of names; and `Relate`, which invents one. Each is the rule's own completeness composed with
+its replay under a renaming — the replay is what lets the covering be read at *any* renaming of the
+system the step starts from, which is what the induction spends.
+
+The seven others unify or guess a recipe. Four of them have their completeness at the datum the
+enumerator produces (`stepCoalesce_complete` aside, those are `constrainAt_complete`,
+`projectOne_complete` and `stepDiscard_complete`), and what stands between that and a covering is
+the record order of finding 140; three are open.
+-/
+
+section Covered
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
+
+/-- **`Coalesce`'s covering.** The rule guesses two constraints asking for one value and nothing
+else, so the enumerator makes its step on the nose — at the renamed system too, the renaming
+keeping the two names distinct. -/
+theorem preCovered_coalesce {fuel : Nat} {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {t : Val S α ι τ} (hne : (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩) :
+    PreCovered fuel (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃))
+      (xSubstSo (oneSubst X₂ (Term.var X₁))
+        (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃))) := by
+  intro Γ' hren
+  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  refine ⟨_, ?_, xRenEq_xRen hinv _⟩
+  rw [preSteps, List.mem_append, List.mem_append]
+  refine Or.inl (Or.inl ?_)
+  rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
+  simp only [xRen_append, xRen_cons, XItem.ren, Term.subst_var, Ren.toSubst_apply]
+  exact stepCoalesce_complete (Ren.sigma_ne hinv.injective hne)
+
+/-- **`Relate`'s covering.** The rule invents one name for the constraint it adds, the enumerator
+mints its own, and the two steps agree up to the transposition. -/
+theorem mainCovered_relate {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι} {τ : S.Srt}
+    {X₀ : α τ} {M₀ : Term S α τ} {t₀ : Val S α ι τ} (hitΓ : XItem.know M₀ t₀ ∈ Γ)
+    (hX₀ : (⟨τ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+    MainCovered fuel R₀ Γ
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) := by
+  intro Γ' hren
+  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  obtain ⟨Δ₀, hmem, hΔ⟩ := stepRelate_complete (Γ := xRen ρ Γ) (X₀ := ρ _ X₀)
+    (M₀ := M₀.subst ρ.toSubst) (t₀ := Val.isubst (diag ρ.toSubst) t₀)
+    (List.mem_map.mpr ⟨_, hitΓ, rfl⟩) (not_mem_xVars_ren hinv hX₀)
+  refine ⟨Δ₀, ?_, XRenEq.trans ?_ (hΔ.mono (Set.empty_subset _))⟩
+  · rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
+    exact Or.inl (Or.inl (Or.inr hmem))
+  · refine XRenEq.mono (Set.empty_subset _) (xRenEq_xRen hinv _) |>.trans ?_
+    simp only [xRen_append, xRen_cons, xRen_nil, XItem.ren, Term.subst_var, Ren.toSubst_apply]
+    exact XRenEq.refl ∅ _
+
+section CoveredImitate
+
+variable [Subsingleton ι]
+
+/-- **`Imitate`'s covering.** The rule invents a family of names and the enumerator mints its own,
+so the two steps agree up to the renaming between the families — which, composed with the one the
+induction carries, is again a renaming. -/
+theorem preCovered_imitate {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} (hpub : Kinds.Pub f)
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hinj : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
+    PreCovered fuel (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
+  intro Γ' hren
+  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  have hfresh' : ∀ i, (⟨S.argSort f i, ρ _ (Xs i)⟩ : Sigma α) ∉
+      xVars (xRen ρ (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :=
+    fun i => not_mem_xVars_ren hinv (hfresh i)
+  have hinj' : ∀ i j, (⟨S.argSort f i, ρ _ (Xs i)⟩ : Sigma α) = ⟨S.argSort f j, ρ _ (Xs j)⟩ →
+      i = j :=
+    fun i j hc => hinj i j (Ren.sigma_injective hinv.injective (by simpa using hc))
+  obtain ⟨Δ₀, hmem, hΔ⟩ := stepImitate_complete (Γ₁ := xRen ρ Γ₁) (Γ₂ := xRen ρ Γ₂)
+    (X := ρ _ X) (hf := hf) hpub (Xs := fun i => ρ _ (Xs i))
+    (ts := fun i => Val.isubst (diag ρ.toSubst) (ts i))
+    (by simp only [xRen_append, xRen_cons, XItem.ren, isubst_diag_app]) hfresh' hinj'
+  have heq : xRen ρ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      = xSubstSo (oneSubst (ρ _ X) (Term.app f hf fun i => Term.var (ρ _ (Xs i))))
+        (xRen ρ Γ₁ ++ (List.ofFn fun i =>
+            XItem.ded (ρ _ (Xs i)) (Val.isubst (diag ρ.toSubst) (ts i))) ++
+          XItem.solSo (ρ _ X) (Term.app f hf fun i => Term.var (ρ _ (Xs i))) :: xRen ρ Γ₂) := by
+    rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv]
+    simp only [xRen_append, xRen_cons, xRen_ofFn, XItem.ren, Term.subst_app, Term.subst_var,
+      Ren.toSubst_apply]
+  refine ⟨Δ₀, ?_, XRenEq.trans (xRenEq_xRen hinv _) ?_⟩
+  · rw [preSteps, List.mem_append, List.mem_append]
+    exact Or.inl (Or.inr hmem)
+  · rw [heq]
+    exact hΔ.mono (Set.empty_subset _)
+
+end CoveredImitate
+
+end Covered
+
 section Phase
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
