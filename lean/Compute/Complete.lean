@@ -1,4 +1,5 @@
 import Compute.Steps
+import Compute.Search
 import Procedure.TermPrinc
 
 /-!
@@ -119,5 +120,127 @@ theorem stepImitate_complete {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X 
     · exact fun i j h => freshFam_inj (fun i => S.argSort f i) (xVarsFinset Γ) i j h
 
 end Imitate
+
+/-! ## The runs
+
+A derivation is runs of steps, and the search is the same recursion; so each run's completeness is
+the step's, chained. `Discard` is the one that needs no renaming at all — it invents nothing and its
+covering is an equality — so its run is the clean case, and it is the one the opening of a standard
+derivation consists of.
+-/
+
+section Discarding
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι]
+
+/-- A run of length zero is in every run. -/
+theorem self_mem_discardReach : ∀ (n : Nat) (Γ : XSystem S α ι), Γ ∈ discardReach n Γ
+  | 0, Γ => by rw [discardReach]; exact List.mem_singleton_self Γ
+  | _ + 1, Γ => by rw [discardReach]; exact List.mem_cons_self ..
+
+/-- And one step more is one level more. -/
+theorem mem_discardReach_succ : ∀ (n : Nat) {Γ Δ Θ : XSystem S α ι},
+    Δ ∈ discardReach n Γ → Θ ∈ stepDiscard Δ → Θ ∈ discardReach (n + 1) Γ
+  | 0, Γ, Δ, Θ, hΔ, hΘ => by
+    rw [discardReach, List.mem_singleton] at hΔ
+    subst hΔ
+    rw [discardReach]
+    exact List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨Θ, hΘ, self_mem_discardReach 0 Θ⟩)
+  | n + 1, Γ, Δ, Θ, hΔ, hΘ => by
+    rw [discardReach, List.mem_cons] at hΔ
+    rcases hΔ with rfl | hΔ
+    · rw [discardReach]
+      refine List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨Θ, hΘ, ?_⟩)
+      exact self_mem_discardReach (n + 1) Θ
+    · obtain ⟨Θ', hΘ', hmem⟩ := List.mem_flatMap.mp hΔ
+      rw [discardReach]
+      exact List.mem_cons_of_mem _
+        (List.mem_flatMap.mpr ⟨Θ', hΘ', mem_discardReach_succ n hmem hΘ⟩)
+
+variable [Subsingleton ι]
+
+/-- **A `Discard` step is one the enumerator makes.** -/
+theorem stepDiscard_of_discardStep {Γ Δ : XSystem S α ι} (h : XDiscardStep Γ Δ) :
+    Δ ∈ stepDiscard Γ := by
+  cases h with
+  | mk hded hN hprec => exact stepDiscard_complete hded hN hprec
+
+/-- **A run of `Discard` steps is enumerated**, at its own length. -/
+theorem discardReach_complete : ∀ {Γ Λ : XSystem S α ι}, XDiscardStar Γ Λ →
+    ∃ n, Λ ∈ discardReach n Γ := by
+  intro Γ Λ h
+  induction h with
+  | refl => exact ⟨0, self_mem_discardReach 0 _⟩
+  | tail hrun hstep ih =>
+    obtain ⟨n, hn⟩ := ih
+    exact ⟨n + 1, mem_discardReach_succ n hn (stepDiscard_of_discardStep hstep)⟩
+
+end Discarding
+
+/-- **A renaming of a system is one**, which is the step the composition of two renamings takes. -/
+theorem xRenEq_xRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α ι) :
+    XRenEq ∅ Γ (xRen ρ Γ) := ⟨ρ, σ, hinv, by simp, rfl⟩
+
+/-! ## The pre-resolution run
+
+Its steps are `Coalesce`, `Imitate` and `Project`, and one of the three invents names — so the run's
+completeness carries a **renaming**, and what makes the induction compose is that the rules *replay*
+under one (`xStep_ren`): given the run's start up to a renaming, each step is a step at the renamed
+system, the enumerator covers that one, and the two renamings compose. What the covering of a single
+step has to say is named here rather than assumed of each rule, so that the assembly and the rules'
+own proofs read apart.
+-/
+
+section PreRun
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
+
+/-- **What a pre-resolution step's covering says**: every step the rules allow is one the
+enumerator makes, up to an invertible renaming of the whole system. -/
+def PreCovering (fuel : Nat) : Prop :=
+  ∀ Δ Θ : XSystem S α ι, XStep Δ (some Θ) → ∃ Θ' ∈ preSteps fuel Δ, XRenEq ∅ Θ Θ'
+
+/-- A run of length zero is in every run. -/
+theorem self_mem_preReach : ∀ (fuel n : Nat) (Γ : XSystem S α ι), Γ ∈ preReach fuel n Γ
+  | _, 0, Γ => by rw [preReach]; exact List.mem_singleton_self Γ
+  | _, _ + 1, Γ => by rw [preReach]; exact List.mem_cons_self ..
+
+/-- And one step more is one level more. -/
+theorem mem_preReach_succ (fuel : Nat) : ∀ (n : Nat) {Γ Δ Θ : XSystem S α ι},
+    Δ ∈ preReach fuel n Γ → Θ ∈ preSteps fuel Δ → Θ ∈ preReach fuel (n + 1) Γ
+  | 0, Γ, Δ, Θ, hΔ, hΘ => by
+    rw [preReach, List.mem_singleton] at hΔ
+    subst hΔ
+    rw [preReach]
+    exact List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨Θ, hΘ, self_mem_preReach fuel 0 Θ⟩)
+  | n + 1, Γ, Δ, Θ, hΔ, hΘ => by
+    rw [preReach, List.mem_cons] at hΔ
+    rcases hΔ with rfl | hΔ
+    · rw [preReach]
+      exact List.mem_cons_of_mem _
+        (List.mem_flatMap.mpr ⟨Θ, hΘ, self_mem_preReach fuel (n + 1) Θ⟩)
+    · obtain ⟨Θ', hΘ', hmem⟩ := List.mem_flatMap.mp hΔ
+      rw [preReach]
+      exact List.mem_cons_of_mem _
+        (List.mem_flatMap.mpr ⟨Θ', hΘ', mem_preReach_succ fuel n hmem hΘ⟩)
+
+/-- **A pre-resolution run is enumerated**, from any renaming of the system it starts at, at its
+own length and up to a renaming. -/
+theorem preReach_complete {fuel : Nat} (hcov : PreCovering (S := S) (α := α) (ι := ι) fuel) :
+    ∀ {Γ Λ : XSystem S α ι}, XPreStar Γ Λ → ∀ {Γ' : XSystem S α ι}, XRenEq ∅ Γ Γ' →
+    ∃ n, ∃ Λ' ∈ preReach fuel n Γ', XRenEq ∅ Λ Λ' := by
+  intro Γ Λ h
+  induction h with
+  | refl => exact fun hren => ⟨0, _, self_mem_preReach fuel 0 _, hren⟩
+  | tail hrun hstep ih =>
+    intro Γ' hren
+    obtain ⟨n, Δ', hmem, hΔ⟩ := ih hren
+    obtain ⟨ρ, σ, hinv, -, rfl⟩ := hΔ
+    obtain ⟨Θ', hΘ', hΘ⟩ := hcov _ _ (xStep_ren hinv hstep)
+    exact ⟨n + 1, Θ', mem_preReach_succ fuel n hmem hΘ', (xRenEq_xRen hinv _).trans hΘ⟩
+
+end PreRun
 
 end Compute
