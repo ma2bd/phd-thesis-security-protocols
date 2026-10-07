@@ -370,4 +370,28 @@ instance decidableXRecipeOpen {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α
 
 end Recipes
 
+/-! ## The second-order variables
+
+`xSoVars` is the one reading that **subtracts**: a variable is second-order when a constraint, a
+`solSo` or a recipe names it *and* no value does. Its three positive halves already have finite
+twins, so the difference is the whole construction.
+-/
+
+section SoVars
+
+variable [Fintype ι]
+
+/-- **`xSoVars` as a finite set.** -/
+def xSoVarsFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
+  (xDedFinset Γ ∪ xSolvedSoFinset Γ ∪ xRecipeVarsFinset Γ) \ xValVarsFinset Γ
+
+@[simp] theorem mem_xSoVarsFinset {Γ : XSystem S α ι} {p : Sigma α} :
+    p ∈ xSoVarsFinset Γ ↔ p ∈ xSoVars Γ := by
+  rw [xSoVarsFinset, Finset.mem_sdiff, xSoVars, Set.mem_ofPred_eq]
+  refine and_congr ?_ (not_congr mem_xValVarsFinset_iff)
+  rw [Finset.mem_union, Finset.mem_union, mem_xDedFinset, mem_xSolvedSoFinset,
+    mem_xRecipeVarsFinset, or_assoc]
+
+end SoVars
+
 end Compute

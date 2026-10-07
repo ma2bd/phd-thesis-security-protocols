@@ -19,10 +19,14 @@ Five things, and only the last two are real work.
    The development already carries `Finset` twins where a proof needed one — `xVarFinset`,
    `xValVarsFinset`, `xBoundFinset`, `Val.varsFinset` — with `mem_…_iff` bridges, so the pattern and
    half the lemmas exist. The rest is mechanical.
-3. **`Classical.propDecidable` inside the data** — mostly *spurious*, and now gone. Fifteen
+3. **`Classical.propDecidable` inside the data** — mostly *spurious*, and now gone. Eighteen
    definitions on the evaluation path carried a `noncomputable` marker they did not need:
    `updSubst`, `updRecipe`, `foFrom`, `fo`, `updT`, `canonStep`, `canonFrom`, `xFrame`, `xFrameAt`,
-   `xEval`, `oneSubst`, `updVars`, `updRc`, `backOf`. Deleting the marker is the whole change, and
+   `xEval`, `oneSubst`, `updVars`, `updRc`, `backOf`, `Term.substVar`, and §4.1.1's canonical pair
+   itself, `lv₀` and `rc₀` — the last two once being a parameter was *decided* rather than chosen
+   classically (`decidableMemXPars`, finding 138), which is the only thing either of them asked of
+   a `Set` (and so **the canonical solution of a resolved system computes**, and the tool prints
+   it). Deleting the marker is the whole change, and
    with it **the frame and the evaluation of a recipe in it compute** — which is the deduction
    oracle `Project` and `Discard` test, deducibility over a frame *being* evaluation
    (`xDed_xEval`). Three markers are genuine, and **none of the three is on the executable's path**: each lives inside
@@ -32,11 +36,16 @@ Five things, and only the last two are real work.
    * `XItem.rhsPair` and `xRhsOf` are used once, inside `exists_freshConsts`.
    * `invIn` and `invOf` likewise, and only there.
 
-   So nothing has to be rewritten. What the *tool* needs instead is a **concrete-signature
+   So nothing has to be rewritten. What the *tool* needed instead was a **concrete-signature
    `def freshConsts : FreshConsts E Γ`**, because `exists_freshConsts` yields only
-   `Nonempty (FreshConsts E Γ)` and a witness cannot be printed from a `Nonempty`. At a signature
-   the tool owns, the constants can be minted deterministically and the structure's fields proved
-   at that supply — a layer-5 obligation, not a layer-0 one.
+   `Nonempty (FreshConsts E Γ)` and a witness cannot be printed from a `Nonempty`. That is
+   `Tool/Witness.lean`, and it came out short: the constants are `pc (bound + rep x)` where `bound`
+   exceeds every public constant the system and the theory mention, so freshness, non-occurrence
+   and freeness are all **one inequality**; `rep` reads the pairing off the system rather than
+   choosing constants and then matching them, which makes `paired` hold by construction; and the
+   two inverses are `backOf` of two partial maps on indices, which is where finding 137's
+   observation lives — `rep` collapses `X` and the `x` it deduces onto one constant, so the
+   first-order inverse sends it back to `x` and the second-order one to `X`.
 4. **A unifier.** `exists_mgu` is not an algorithm. A computable Martelli–Montanari (or Robinson
    with occurs-check) returning `Option (List ((τ : S.Srt) × α τ × Term S α τ))`, plus the proof
    that its output satisfies `Mgu`, `SuppIn`, `ImgIn`, `MguClosed` and finding 121's most-generality
@@ -344,8 +353,9 @@ What is **not** done, and why.
   computable measure (the components are `Set.ncard`s; `Finset.card` twins would do it).
 
 ### 5 · `Tool/` — the executable — **it runs**
-`lake exe decide-constraints <file>`, or with the problem on standard input. Three files: the parser,
-the printer and the verdict, and the pins that run the four examples of `examples/` at compile time.
+`lake exe decide-constraints <file>`, or with the problem on standard input. Four files: the parser,
+the printer and the verdict, §4.1.1's construction as data, and the pins that run the five examples
+of `examples/` at compile time.
 
 **The signature is fixed**, and it is *not* §3.6's handshake one. §3.1.1 makes a standing
 assumption the rest of the specification never uses and that §4.1 **spends**: infinitely many free
@@ -393,9 +403,20 @@ using the frame's own parameter; and `examples/imitate.txt` by `Constrain`, `Imi
 parameters. Those four verdicts exercise the parser, eight enumerators, the unifier, the equality
 oracle and the phase structure at once, which is why they are pinned.
 
-Still owed at this layer: the witness `λ` printed in the thesis' own terms (the `freshConsts` term of
-(3) above), a signature parser, and the S-equivalence mode, which needs Prop 4.5(2) instantiated and
-appends a test pair per sort.
+**And the solution is printed with it.** The resolved system is the derivation's endpoint; the
+*witness* is the assignment Proposition 4.5(1) builds out of it, and `Tool/canonSol` is that
+assignment as data, with `canonSol_spec` — `xSatBy_canonFrom` at this signature — saying it solves
+the system. The three conditions the construction asks of the system are the **separation of the
+two kinds** read where it needs them, and the tool *decides* them rather than assuming them
+(`kindsTest`): on the variables the values mention the pairing is the identity, on the second-order
+ones it inverts, and each constraint's own variable is paired with the variable it deduces. Which
+of the three kinds a variable is, is likewise decided and not read off its name — a rule invents
+variables, and the name the printer gives them need not match their kind, which is visible in
+`examples/imitate.txt`, where the two recipes `Imitate` left are answered at variables named `w2`
+and `x3`.
+
+Still owed at this layer: a signature parser, and the S-equivalence mode, which needs Prop 4.5(2)
+instantiated and appends a test pair per sort.
 
 ## What the algorithm rests on, and what it does not
 
@@ -409,7 +430,7 @@ propositions below, all of them earlier in the chapter.
 | answers `satisfiable` | Prop 4.5(1), a resolved system is satisfiable · Prop 4.12, correctness | §4.1 (`sec:proc_decision`) · §4.2 |
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
 | terminates | `prop:terminaison`(1), or fuel | §4.5 |
-| prints the witness | Prop 4.5(1)'s construction, `canonFrom` | §4.1 |
+| prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
 | answers S-equivalence | Prop 4.5(**2**), the inclusion criterion | §4.1 |
 
 `sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and

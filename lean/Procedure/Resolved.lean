@@ -564,15 +564,14 @@ namespace FreshConsts
 variable {Γ : XSystem S α ι} (hc : FreshConsts E Γ)
 
 /-- The value the construction gives a variable: its own constant. -/
-noncomputable def lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ :=
+def lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ :=
   fun τ x _ => constTerm (hc.arity τ x) (hc.sort τ x)
 
 /-- The recipe it gives a second-order variable: again its own constant, which by `paired` is the
 constant of the variable it deduces — *except at a parameter*, which keeps itself. The parameters
 are the thesis' constants `𝒲`, which no assignment touches; this encoding has to say so, and
 saying it here is what makes the canonical solution a well-formed one (`RcOk`). -/
-noncomputable def rc₀ : Subst S α α := fun τ X =>
-  haveI : Decidable ((⟨τ, X⟩ : Sigma α) ∈ xPars Γ) := Classical.propDecidable _
+def rc₀ : Subst S α α := fun τ X =>
   if (⟨τ, X⟩ : Sigma α) ∈ xPars Γ then .var X else constTerm (hc.arity τ X) (hc.sort τ X)
 
 theorem rc₀_of_not_mem {τ : S.Srt} {X : α τ} (h : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) :

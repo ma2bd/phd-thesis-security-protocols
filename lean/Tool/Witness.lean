@@ -1,0 +1,338 @@
+import Tool.Sig
+import Compute.Rewrite
+import Compute.Finsets
+import Compute.Lists
+import Procedure.Resolved
+
+/-!
+# The canonical solution, concretely
+
+Proposition 4.5(1) builds a resolved system's solution out of **fresh free public constants**, one
+per unresolved variable, and the development packages what the construction needs as
+`FreshConsts E Γ` — fifteen fields, of which `exists_freshConsts` proves the existence classically.
+A tool cannot print a witness from a `Nonempty`, so this is the construction as *data*, at the
+tool's signature.
+
+Three things make it come out short.
+
+* The constants are `pc (bound + rep x)`, where `bound` exceeds every public constant the system
+  and the rules mention — so freshness, non-occurrence and freeness are all the one inequality.
+* `rep` is the **pairing** of `FreshConsts.paired`: a constraint's second-order variable goes to
+  the variable it deduces, and everything else to itself. Reading the pairing off the system, rather
+  than choosing constants and then matching them, is what makes `paired` hold by construction.
+* The two inverses are `backOf` applied to two partial maps on indices, which is where finding
+  137's observation lives: `rep` collapses `X` and `x` onto one constant, so the first-order inverse
+  sends it back to `x` and the second-order one to `X`.
+
+What the construction asks of the system is that its kinds be separated — no variable both deduced
+by a constraint and asked for by one — which is `XKindsOk` and which the tool checks.
+-/
+
+namespace Tool
+
+open Preliminaires Specification Procedure Compute
+
+/-! ## A bound above the constants in play -/
+
+/-- The index of a public constant. -/
+def pcIndex : Op → Option ℕ
+  | .pc i => some i
+  | _ => none
+
+/-- A bound above every public constant a finite set of symbols mentions. -/
+def pcBound (F : Finset Op) : ℕ := 1 + (F.image fun f => (pcIndex f).getD 0).sup id
+
+theorem lt_pcBound {F : Finset Op} {f : Op} {i : ℕ} (hf : f ∈ F) (hi : pcIndex f = some i) :
+    i < pcBound F := by
+  have h : i ∈ F.image fun f => (pcIndex f).getD 0 :=
+    Finset.mem_image.mpr ⟨f, hf, by rw [hi]; rfl⟩
+  have hle := Finset.le_sup (f := id) h
+  simp only [id_eq] at hle
+  rw [pcBound]
+  omega
+
+/-- And the bound the construction uses: above the system's constants and the **theory**'s — the
+two places `FreshConsts` asks a constant to be new in. -/
+def bound (Γ : XSystem sig var Unit) (E : List (Rule sig var)) : ℕ :=
+  pcBound (xOpFinset Γ ∪
+    E.foldr (fun (p : Rule sig var) acc => opFinset p.lhs ∪ opFinset p.rhs ∪ acc) ∅)
+
+theorem lt_bound_of_xOccursOp {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {f : Op}
+    {i : ℕ} (h : xOccursOp f Γ) (hi : pcIndex f = some i) : i < bound Γ E :=
+  lt_pcBound (Finset.mem_union_left _ (mem_xOpFinset_of_occursOp h)) hi
+
+theorem lt_bound_of_mem_rules {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {f : Op}
+    {i : ℕ} {p : Rule sig var} (hp : p ∈ E)
+    (hf : Occurs f p.lhs ∨ Occurs f p.rhs) (hi : pcIndex f = some i) : i < bound Γ E := by
+  refine lt_pcBound (Finset.mem_union_right _ ?_) hi
+  clear hi
+  induction E with
+  | nil => simp at hp
+  | cons q rest ih =>
+    rw [List.foldr_cons]
+    rcases List.mem_cons.mp hp with rfl | hp
+    · refine Finset.mem_union_left _ ?_
+      rcases hf with h | h
+      · exact Finset.mem_union_left _ ((mem_opFinset (S := sig) (α := var)).mpr h)
+      · exact Finset.mem_union_right _ ((mem_opFinset (S := sig) (α := var)).mpr h)
+    · exact Finset.mem_union_right _ (ih hp)
+
+/-! ## The pairing, read off the system -/
+
+/-- The variable a constraint deduces, if this is a constraint's own variable. -/
+def dedOf (Γ : XSystem sig var Unit) (z : ℕ) : Option ℕ :=
+  Γ.findSome? fun it =>
+    match it with
+    | .ded X t => if X = z then (match t () with | .var y => some y | .app .. => none) else none
+    | _ => none
+
+/-- **The pairing of `FreshConsts.paired`**: a constraint's variable goes to the variable it
+deduces, and everything else to itself. -/
+def rep (Γ : XSystem sig var Unit) (z : ℕ) : ℕ := (dedOf Γ z).getD z
+
+/-- And its inverse: the constraint that asks for this variable, if there is one. -/
+def soOf (Γ : XSystem sig var Unit) (z : ℕ) : ℕ :=
+  (Γ.findSome? fun it =>
+    match it with
+    | .ded X t => (match t () with | .var y => if y = z then some X else none | .app .. => none)
+    | _ => none).getD z
+
+/-! ## The constants and the two inverses -/
+
+/-- The constant of each variable: one above everything in play, at its pairing representative. -/
+def cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) : ∀ τ : sig.Srt, var τ → sig.Op :=
+  fun _ x => .pc (bound Γ E + rep Γ x)
+
+/-- The first-order inverse: back to the variable the index names. -/
+def invFo (Γ : XSystem sig var Unit) (E : List (Rule sig var)) :
+    ∀ τ : sig.Srt, sig.Op → Option (var τ) := fun _ f =>
+  (pcIndex f).bind fun i => if bound Γ E ≤ i then some (i - bound Γ E) else none
+
+/-- And the second-order one, which differs exactly at a paired constant (finding 137). -/
+def invSo (Γ : XSystem sig var Unit) (E : List (Rule sig var)) :
+    ∀ τ : sig.Srt, sig.Op → Option (var τ) := fun _ f =>
+  (pcIndex f).bind fun i => if bound Γ E ≤ i then some (soOf Γ (i - bound Γ E)) else none
+
+theorem pcIndex_eq_some {f : Op} {i : ℕ} (h : pcIndex f = some i) : f = Op.pc i := by
+  cases f with
+  | pc j =>
+    rw [pcIndex, Option.some.injEq] at h
+    rw [h]
+  | _ => simp [pcIndex] at h
+
+theorem invFo_cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (τ : sig.Srt)
+    (x : var τ) : invFo Γ E τ (cOf Γ E τ x) = some (rep Γ x) := by
+  simp [invFo, cOf, pcIndex]
+
+theorem invSo_cOf (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (τ : sig.Srt)
+    (x : var τ) : invSo Γ E τ (cOf Γ E τ x) = some (soOf Γ (rep Γ x)) := by
+  simp [invSo, cOf, pcIndex]
+
+/-- **What the inverses replace is a public constant above the bound** — which is the one
+inequality freshness, non-occurrence and freeness all come from. -/
+theorem exists_index_of_replaced {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
+    {inv : ∀ τ : sig.Srt, sig.Op → Option (var τ)}
+    (hinv : ∀ (τ : sig.Srt) (f : sig.Op), (inv τ f).isSome = true →
+      ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i)
+    {f : sig.Op} (h : Replaced (backOf (α := var) inv) f) :
+    ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i :=
+  hinv (sig.resSort f) f (replaced_backOf h)
+
+theorem invFo_isSome {Γ : XSystem sig var Unit} {E : List (Rule sig var)} (τ : sig.Srt)
+    (f : sig.Op) (h : (invFo Γ E τ f).isSome = true) :
+    ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i := by
+  cases f with
+  | pc i =>
+    refine ⟨i, rfl, ?_⟩
+    by_cases hle : bound Γ E ≤ i
+    · exact hle
+    · simp [invFo, pcIndex, hle] at h
+  | _ => simp [invFo, pcIndex] at h
+
+theorem invSo_isSome {Γ : XSystem sig var Unit} {E : List (Rule sig var)} (τ : sig.Srt)
+    (f : sig.Op) (h : (invSo Γ E τ f).isSome = true) :
+    ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i := by
+  cases f with
+  | pc i =>
+    refine ⟨i, rfl, ?_⟩
+    by_cases hle : bound Γ E ≤ i
+    · exact hle
+    · simp [invSo, pcIndex, hle] at h
+  | _ => simp [invSo, pcIndex] at h
+
+
+/-! ## The three facts the fields share
+
+Freshness, non-occurrence and freeness are all the one inequality: what an inverse replaces is a
+public constant at or above the bound, and the bound is above every public constant the system and
+the rules mention.
+-/
+
+section Shared
+
+variable {Γ : XSystem sig var Unit} {E : List (Rule sig var)}
+  {inv : ∀ τ : sig.Srt, sig.Op → Option (var τ)}
+
+/-- What the two inverses have in common: they replace only constants at or above the bound. -/
+abbrev AboveBound (Γ : XSystem sig var Unit) (E : List (Rule sig var))
+    (inv : ∀ τ : sig.Srt, sig.Op → Option (var τ)) : Prop :=
+  ∀ (τ : sig.Srt) (f : sig.Op), (inv τ f).isSome = true →
+    ∃ i, pcIndex f = some i ∧ bound Γ E ≤ i
+
+theorem arity_of_replaced (hinv : AboveBound Γ E inv) {f : sig.Op}
+    (h : Replaced (backOf (α := var) inv) f) :
+    sig.arity f = 0 := by
+  obtain ⟨i, hi, -⟩ := exists_index_of_replaced hinv h
+  rw [pcIndex_eq_some hi]
+
+theorem notIn_of_replaced (hinv : AboveBound Γ E inv) {f : sig.Op}
+    (h : Replaced (backOf (α := var) inv) f) :
+    ¬ xOccursOp f Γ := by
+  obtain ⟨i, hi, hle⟩ := exists_index_of_replaced hinv h
+  intro hocc
+  exact absurd (lt_bound_of_xOccursOp (E := E) hocc hi) (by omega)
+
+theorem free_of_replaced (hinv : AboveBound Γ E inv) {f : sig.Op}
+    (h : Replaced (backOf (α := var) inv) f) :
+    FreeSem (RuleList.toRules E) f := by
+  obtain ⟨i, hi, hle⟩ := exists_index_of_replaced hinv h
+  refine freeSem_of_freeSyn (freeSyn_of_not_occurs fun p hp => ⟨fun hocc => ?_, fun hocc => ?_⟩)
+  · exact absurd (lt_bound_of_mem_rules (Γ := Γ) (RuleList.mem_toRules.mp hp) (Or.inl hocc) hi)
+      (by omega)
+  · exact absurd (lt_bound_of_mem_rules (Γ := Γ) (RuleList.mem_toRules.mp hp) (Or.inr hocc) hi)
+      (by omega)
+
+end Shared
+
+/-- A variable a constraint asks for is one the values mention. -/
+theorem mem_xValVars_of_ded {Γ : XSystem sig var Unit} {τ : sig.Srt} {X x : var τ}
+    (hmem : XItem.ded X (fun _ : Unit => Term.var x) ∈ Γ) :
+    (⟨τ, x⟩ : Sigma var) ∈ xValVars Γ :=
+  Set.mem_biUnion hmem (by
+    rw [XItem.valVars, Val.vars]
+    exact Set.mem_iUnion.mpr ⟨(), by simp⟩)
+
+/-! ## The construction
+
+The three hypotheses are the system's kinds being **separated**, read where the construction needs
+it: a variable the values mention is not a constraint's own (so its constant is its own), the
+pairing inverts on the second-order side, and the scan finds the constraint it should. `XKindsOk`
+is what gives them, and each is a finite condition the tool can check.
+-/
+
+/-- **`prop:syst_resolus`(1)'s fresh constants, as data** — the construction `exists_freshConsts`
+proves to exist, at the tool's signature and computably, so that a witness can be printed. -/
+def freshConsts (Γ : XSystem sig var Unit) (E : List (Rule sig var))
+    (hval : ∀ (τ : sig.Srt) (x : var τ), (⟨τ, x⟩ : Sigma var) ∈ xValVars Γ → rep Γ x = x)
+    (hso : ∀ (τ : sig.Srt) (X : var τ), (⟨τ, X⟩ : Sigma var) ∈ xSoVars Γ →
+      soOf Γ (rep Γ X) = X)
+    (hded : ∀ (τ : sig.Srt) (X x : var τ),
+      XItem.ded X (fun _ : Unit => Term.var x) ∈ Γ → rep Γ X = x) :
+    FreshConsts (RuleList.toRules E) Γ where
+  c := cOf Γ E
+  pub _ _ := trivial
+  arity _ _ := rfl
+  sort _ _ := rfl
+  paired {τ} X x hmem := by
+    rw [cOf, cOf, hded τ X x hmem, hval τ x (mem_xValVars_of_ded hmem)]
+  back := backOf (invFo Γ E)
+  back_free f hf := free_of_replaced invFo_isSome hf
+  back_arity f hf := arity_of_replaced invFo_isSome hf
+  back_notIn f hf := notIn_of_replaced invFo_isSome hf
+  back_inv τ x hx :=
+    replaceConsts_backOf' rfl rfl (by rw [invFo_cOf, hval τ x hx])
+  backSo := backOf (invSo Γ E)
+  backSo_free f hf := free_of_replaced invSo_isSome hf
+  backSo_arity f hf := arity_of_replaced invSo_isSome hf
+  backSo_notIn f hf := notIn_of_replaced invSo_isSome hf
+  backSo_inv τ X hX :=
+    replaceConsts_backOf' rfl rfl (by rw [invSo_cOf, hso τ X hX])
+
+/-! ## The conditions, as one test
+
+`freshConsts` asks three things of the system, and each is the **separation of the two kinds** read
+where the construction needs it. All three are finite, so the tool decides them rather than
+assuming them: the first two run over the finite readings of §4.1's two kinds of variable, the
+third over the system's own items.
+-/
+
+/-- **The three conditions as one decision.** -/
+def kindsTest (Γ : XSystem sig var Unit) : Bool :=
+  decide (∀ p ∈ xValVarsFinset Γ, rep Γ p.2 = p.2) &&
+    decide (∀ p ∈ xSoVarsFinset Γ, soOf Γ (rep Γ p.2) = p.2) &&
+      Γ.all fun it =>
+        match it with
+        | .ded X t => match t () with
+          | .var y => rep Γ X == y
+          | .app .. => true
+        | _ => true
+
+theorem kindsTest_val {Γ : XSystem sig var Unit} (h : kindsTest Γ = true) (τ : sig.Srt)
+    (x : var τ) (hx : (⟨τ, x⟩ : Sigma var) ∈ xValVars Γ) : rep Γ x = x := by
+  rw [kindsTest, Bool.and_eq_true, Bool.and_eq_true] at h
+  exact of_decide_eq_true h.1.1 ⟨τ, x⟩ (mem_xValVarsFinset_iff.mpr hx)
+
+theorem kindsTest_so {Γ : XSystem sig var Unit} (h : kindsTest Γ = true) (τ : sig.Srt)
+    (X : var τ) (hX : (⟨τ, X⟩ : Sigma var) ∈ xSoVars Γ) : soOf Γ (rep Γ X) = X := by
+  rw [kindsTest, Bool.and_eq_true, Bool.and_eq_true] at h
+  exact of_decide_eq_true h.1.2 ⟨τ, X⟩ (mem_xSoVarsFinset.mpr hX)
+
+theorem kindsTest_ded {Γ : XSystem sig var Unit} (h : kindsTest Γ = true) (τ : sig.Srt)
+    (X x : var τ) (hmem : XItem.ded X (fun _ : Unit => Term.var x) ∈ Γ) : rep Γ X = x := by
+  rw [kindsTest, Bool.and_eq_true, Bool.and_eq_true] at h
+  have := List.all_eq_true.mp h.2 _ hmem
+  simpa using this
+
+/-- **The construction, from the test alone** — which is what the tool has: a system in hand and a
+decision about it, not the thesis' standing assumptions. -/
+def freshConstsOf (Γ : XSystem sig var Unit) (E : List (Rule sig var))
+    (h : kindsTest Γ = true) : FreshConsts (RuleList.toRules E) Γ :=
+  freshConsts Γ E (kindsTest_val h) (kindsTest_so h) (kindsTest_ded h)
+
+/-! ## The canonical solution
+
+With the data in hand the assignment of §4.1.1 **computes**: `canonFrom` is a fold along the
+system, and `rc₀` and `lv₀` were noncomputable only for want of a decision about being a parameter
+(finding 138). So the tool can print a solution and not merely assert one.
+-/
+
+/-- **The canonical solution of a resolved system, as data.** -/
+def canonSol (Γ : XSystem sig var Unit) (E : List (Rule sig var)) (h : kindsTest Γ = true) :
+    Subst sig var var × (∀ τ : sig.Srt, var τ → Val sig var Unit τ) :=
+  canonFrom (freshConstsOf Γ E h).rc₀ (freshConstsOf Γ E h).lv₀ Γ
+
+/-- **And it is a solution** — `prop:syst_resolus`(1) at the tool's signature, with the data the
+test provides. What the resolved system itself must satisfy is named: well-formedness, the records
+being a substitution, and the environment's rules mentioning nothing free for the theory. -/
+theorem canonSol_spec {Γ : XSystem sig var Unit} {E : List (Rule sig var)} {R : Rules sig var}
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules E) f)
+    (hwf : XSysWF Γ) (hσ : XSigmaOk Γ) (hres : XResolved (RuleList.toRules E) R Γ)
+    (h : kindsTest Γ = true) :
+    RcOk (canonSol Γ E h).1 Γ ∧
+      XSatBy (RuleList.toRules E) R false (canonSol Γ E h).1 (canonSol Γ E h).2 Γ :=
+  xSatBy_canonFrom hRfree hwf hσ hres (freshConstsOf Γ E h)
+
+/-! ## The variables to print it at
+
+The theorem above is about the assignment, which is total; the printing has to choose where to read
+it, and the system's own variables are the choice that tells the reader something. This list carries
+no proof — nothing downstream depends on its being complete.
+-/
+
+/-- The variables an item mentions. -/
+def itemVarList : XItem sig var Unit → List ℕ
+  | .pub w => [w]
+  | .ded X t => X :: (Term.varList (t ())).map (·.2)
+  | .eq u v => (Term.varList (u ()) ++ Term.varList (v ())).map (·.2)
+  | .neq u v => (Term.varList (u ()) ++ Term.varList (v ())).map (·.2)
+  | .know M t => (Term.varList M ++ Term.varList (t ())).map (·.2)
+  | .eqn Zs M N => Zs.map (·.2) ++ (Term.varList M ++ Term.varList N).map (·.2)
+  | .norm t => (Term.varList (t ())).map (·.2)
+  | .solFo x t => x :: (Term.varList (t ())).map (·.2)
+  | .solSo X M => X :: (Term.varList M).map (·.2)
+
+/-- And a system's, each once, in the order they are met. -/
+def xVarList (Γ : XSystem sig var Unit) : List ℕ := (Γ.flatMap itemVarList).dedup
+
+end Tool

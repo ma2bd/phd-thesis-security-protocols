@@ -236,6 +236,12 @@ theorem xPhiVars_subset_xValVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι)
 /-- `param(Σ)`: the parameters the frame publishes. -/
 def xPars (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.par}
 
+/-- Being a parameter is **decidable**, the frame publishing finitely many: the canonical solution
+of §4.1.1 keeps a parameter to itself, so it has to ask. -/
+instance decidableMemXPars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) (p : Sigma α) :
+    Decidable (p ∈ xPars Γ) :=
+  decidable_of_iff (some p ∈ Γ.map XItem.par) Iff.rfl
+
 /-- The second-order variables the constraints introduce. -/
 def xDed (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.dedVar}
 

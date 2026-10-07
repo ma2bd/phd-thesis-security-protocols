@@ -1,4 +1,5 @@
 import Tool.Parse
+import Tool.Witness
 
 /-!
 # The executable
@@ -56,13 +57,30 @@ def showItem : Procedure.XItem sig var Unit → String
 def showSystem (Γ : Procedure.XSystem sig var Unit) : String :=
   String.intercalate "\n" (Γ.map fun it => "  " ++ showItem it)
 
+/-- **The canonical solution, read at the system's own variables.** A variable the constraints
+answer for gets a recipe, one the values mention gets a term, and a parameter nothing — the solution
+keeps a parameter to itself. Which of the three a variable is, is decided rather than read off its
+name: a rule invents variables, and the name it gives them need not match their kind. -/
+def showSolution (Γ : Procedure.XSystem sig var Unit) (E : List (Rule sig var))
+    (h : kindsTest Γ = true) : String :=
+  let q := canonSol Γ E h
+  String.intercalate "\n" ((xVarList Γ).filterMap fun n =>
+    if (⟨(), n⟩ : Sigma var) ∈ xParsFinset Γ then none
+    else if (⟨(), n⟩ : Sigma var) ∈ xSoVarsFinset Γ then
+      some s!"  {showVarName n} ↦ {showTerm (q.1 () n)}"
+    else some s!"  {showVarName n} ↦ {showTerm (q.2 () n ())}")
+
 /-! ## The verdict -/
 
 /-- **What the tool answers.** -/
 def verdict (fuel depth phases : Nat) (p : Problem) : String :=
   match searchFind fuel depth phases p.rules p.rules p.system with
   | some Λ =>
-    "satisfiable — a standard derivation reaches this resolved system:\n" ++ showSystem Λ
+    "satisfiable — a standard derivation reaches this resolved system:\n" ++ showSystem Λ ++
+      (if h : kindsTest Λ = true then
+        "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n" ++
+          showSolution Λ p.rules h
+      else "")
   | none =>
     if stepFail fuel p.system then
       "unsatisfiable — a constraint asks for a term whose head is private " ++
