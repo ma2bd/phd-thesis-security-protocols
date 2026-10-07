@@ -370,7 +370,7 @@ end Enumerable
 
 /-! ## The coverings that are theorems
 
-Of §4.4's ten rules, **seven are accounted for here and three are open**.
+Of §4.4's ten rules, **eight are accounted for here and two are open**.
 
 Three invent no record list, and for those the covering is a theorem in exactly the form the
 derivation asks for: `Coalesce`, which guesses only a position; `Imitate`, which invents a family of
@@ -383,11 +383,16 @@ makes** — finding 140 read as a hypothesis — the renamed reading being the s
 unifier is equivariant (`unify_ren`): `Constrain`, and `Project`, which carries an environment rule
 and a position besides.
 
+One reads a fresh copy of a *rewrite rule*, and that is `Narrowing`: the derivation picks a copy and
+the enumerator mints another, so the two steps are the same step only up to the renaming **between
+the copies**, which `exists_renInv_copies` supplies and which fixes the system — so composing it
+with the renaming the induction carries leaves one renaming to replay under. The replacement being a
+function (`eq_of_replaces`) is what leaves nothing else of the conclusion to guess.
+
 `Discard` is enumerated on the nose and is not a covering at all, being a priority rule
 (`discardReach_complete`); and `Fail` never fires where the search branches
-(`stepFail_eq_false_of_preResolved`). The three left are `Narrowing` and the two `Context` rules,
-which read a fresh copy of a *rule*: what they need beyond the above is the renaming between two
-injective copies of a rule.
+(`stepFail_eq_false_of_preResolved`). The two left are the `Context` rules, which read a fresh copy
+of a rule as `Narrowing` does and cut it by a decomposition besides.
 -/
 
 section Covered
@@ -700,6 +705,183 @@ theorem preCovered_project {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
         rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv] at hf
         simp only [xRen_append, xRen_cons, XItem.ren, hM'] at hf ⊢
         exact hf
+
+/-- **`Narrowing`'s covering**, at the record list the enumerator's own unifier makes. This is the
+first of the three rules that read a fresh copy of a *rewrite rule*, and what it adds to `Project`'s
+reading is exactly that: the derivation picks one copy of the rule and the enumerator mints another,
+so the two steps are the same step only up to the renaming **between the copies** — which
+`exists_renInv_copies` supplies, and which fixes the system, so that composing it with the renaming
+the induction carries leaves one renaming to replay under.
+
+Everything else is the transport `Procedure/Rename.lean` already does for the rule: the replacement
+renames with the rule (`xRen_narrows`, `xNorms_ren`), the redex's variables are the frame's and are
+left alone, and the unifier is equivariant. -/
+theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
+    {e : ElemRepl S α} {l : Term S α (S.resSort e.head)} {μ : Subst S α α} {σa : Assoc S α}
+    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hR : (⟨S.resSort e.head, l, e.target⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
+    (hl : ∀ y : α (S.resSort e.head), l ≠ Term.var y)
+    (hu : unify fuel [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)] [] = .success σa)
+    (hmgu : Mgu μ [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)])
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
+    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort e.head, redex e⟩ : STerm S α) ∉ (t i).subterms)
+    (hvfo : ∀ p ∈ (redex e).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
+    (ht₀vars : ∀ p ∈ (redex e).varFinset, p ∈ xPhiVars Γ)
+    (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro Γ)
+    (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved Γ)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (hμ : FoOk μ (narrowSys e Γ ++ xNorms e))
+    (ht₀st : (⟨S.resSort e.head, redex e⟩ : STerm S α) ∈ xSt Γ (default : ι)) :
+    MainCovered fuel R₀ Γ
+      (xSubstFo μ (narrowSys e Γ ++ xNorms e) ++ xRecordsFo (Assoc.dom σa) μ) := by
+  intro Δ' hren
+  obtain ⟨ρ₀, σ₀, hinv₀, -, rfl⟩ := hren
+  -- the rule the step reads is an injective copy of one of `R₀`'s
+  obtain ⟨l₀, r₀, κ, hq, hκ, hκinj, hleq, hreq⟩ := mem_renClosureInj_iff.mp hR
+  have hrv : r₀.varFinset ⊆ l₀.varFinset := hvars _ hq
+  -- that copy, read at the system the search is at
+  have hκ'ren : IsRen fun τ x => (κ τ x).subst ρ₀.toSubst := by
+    intro τ x
+    obtain ⟨y, hy⟩ := hκ τ x
+    exact ⟨ρ₀ τ y, by simp only [hy, Term.subst_var, Ren.toSubst_apply]⟩
+  have hκ'inj : InjOnVars (fun τ x => (κ τ x).subst ρ₀.toSubst) l₀ := by
+    intro υ x y hx hy h
+    exact hκinj υ x y hx hy (Preliminaires.Term.subst_ren_injective hinv₀.left h)
+  have hsubcomp : ∀ {τ : S.Srt} (t : Term S α τ),
+      t.subst (fun υ x => (κ υ x).subst ρ₀.toSubst) = (t.subst κ).subst ρ₀.toSubst := by
+    intro τ t
+    rw [Term.subst_subst]
+  have hκ'fresh : ∀ p ∈ (l₀.subst fun τ x => (κ τ x).subst ρ₀.toSubst).varFinset,
+      p ∉ xVars (xRen ρ₀ Γ) := by
+    intro p hp
+    rw [hsubcomp, ← hleq, Term.varFinset_ren', Finset.mem_image] at hp
+    obtain ⟨r, hr, rfl⟩ := hp
+    exact not_mem_xVars_ren hinv₀ (hlfresh r hr)
+  -- and the renaming between it and the one the enumerator mints there
+  obtain ⟨ω, ω', hinvω, hfixω, hmatch⟩ :=
+    exists_renInv_copies (Γ := xRen ρ₀ Γ) hκ'ren hκ'inj hκ'fresh
+      (isRen_ruleRen (xRen ρ₀ Γ) l₀) (injOnVars_ruleRen (xRen ρ₀ Γ) l₀)
+      (fun p hp => ruleRen_fresh (xRen ρ₀ Γ) l₀ hp)
+  -- the two renamings compose, and the composite leaves the system where the search looks
+  set χ : Ren S α := fun τ x => ω τ (ρ₀ τ x) with hχ
+  set χ' : Ren S α := fun τ x => σ₀ τ (ω' τ x) with hχ'
+  have hinvχ : RenInv χ χ' :=
+    ⟨fun τ x => by change σ₀ τ (ω' τ (ω τ (ρ₀ τ x))) = x; rw [hinvω.left, hinv₀.left],
+      fun τ x => by change ω τ (ρ₀ τ (σ₀ τ (ω' τ x))) = x; rw [hinv₀.right, hinvω.right]⟩
+  have hΓχ : xRen χ Γ = xRen ρ₀ Γ := by
+    rw [hχ, ← xRen_comp, xRen_eq_self_of_fix hfixω]
+  -- the copy the composite produces is the enumerator's
+  have hcopy : ∀ {τ : S.Srt} (t : Term S α τ), t.varFinset ⊆ l₀.varFinset →
+      (t.subst κ).subst χ.toSubst = t.subst (ruleRen (xRen ρ₀ Γ) l₀) := by
+    intro τ t ht
+    rw [Term.subst_subst]
+    refine Term.subst_congr fun p hp => ?_
+    have h1 : ((κ p.1 p.2).subst ρ₀.toSubst).subst ω.toSubst
+        = ruleRen (xRen ρ₀ Γ) l₀ p.1 p.2 := hmatch p.1 p.2 (ht hp)
+    rw [← h1, hχ, Term.subst_subst]
+    rfl
+  have hlχ : l.subst χ.toSubst = l₀.subst (ruleRen (xRen ρ₀ Γ) l₀) := by
+    rw [hleq]; exact hcopy l₀ (Finset.Subset.refl _)
+  have hrχ : e.target.subst χ.toSubst = r₀.subst (ruleRen (xRen ρ₀ Γ) l₀) := by
+    rw [hreq]; exact hcopy r₀ hrv
+  rw [← hΓχ] at hmatch hlχ hrχ
+  refine ⟨_, ?_, xRenEq_xRen hinvχ _⟩
+  rw [← hΓχ]
+  -- the shape the enumerator produces
+  have hshape : xRen χ (xSubstFo μ (narrowSys e Γ ++ xNorms e) ++ xRecordsFo (Assoc.dom σa) μ)
+      = xSubstFo (rcRen χ χ' μ) (narrowSys (e.ren χ) (xRen χ Γ) ++ xNorms (e.ren χ))
+          ++ xRecordsFo (Assoc.dom (Assoc.ren χ σa)) (rcRen χ χ' μ) := by
+    rw [xRen_append, ← xSubstFo_ren (ρ := χ) (σ := χ') hinvχ.left,
+      xRecordsFo_ren (ρ := χ) (σ := χ') hinvχ, Assoc.dom_ren, xRen_append, xNorms_ren,
+      eq_narrowSys_of_forall₂ (xRen_narrows (ρ := χ) (σ := χ') hinvχ.left
+        (forall₂_narrowSys e Γ))]
+  rw [hshape, mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
+  refine Or.inl (Or.inl (Or.inl (Or.inr ?_)))
+  -- the rule and the node the enumerator looks at
+  have happ : isApp l₀ = true := by
+    cases l₀ with
+    | var x =>
+      obtain ⟨y, hy⟩ := hκ _ x
+      exact absurd (by rw [hleq, Term.subst_var, hy] : l = Term.var y) (hl y)
+    | app f hf args => rfl
+  have hnode : (⟨S.resSort e.head, redex (e.ren χ)⟩ : STerm S α) ∈ xStList (xRen χ Γ) (default : ι)
+      := by
+    refine mem_xStList_of_mem_xSt ?_
+    rw [xSt_xRen]
+    exact ⟨_, ht₀st, rfl⟩
+  refine mem_stepNarrow_of_mem_narrowAt hq hnode ?_
+  -- and the step it makes there is the step, the copies now agreeing
+  refine mem_narrowAt_of_mem_narrowOne (hf := rfl) happ hrv ?_
+  rw [← hrχ, ← hlχ]
+  change _ ∈ narrowOne fuel (xRen χ Γ) (e.ren χ) (l.subst χ.toSubst)
+  -- the ten readings the step makes, each one the renaming carries
+  have hinj : Function.Injective fun p : Sigma α => (⟨p.1, χ p.1 p.2⟩ : Sigma α) :=
+    Ren.sigma_injective hinvχ.injective
+  have hredex : redex (e.ren χ) = (redex e).subst χ.toSubst := rfl
+  have hvarsplit : ∀ {τ : S.Srt} (M : Term S α τ) (p : Sigma α),
+      p ∈ (M.subst χ.toSubst).varFinset →
+      ∃ r ∈ M.varFinset, p = (⟨r.1, χ r.1 r.2⟩ : Sigma α) := by
+    intro τ M p hp
+    rw [Term.varFinset_subst] at hp
+    obtain ⟨r, hr, hpr⟩ := Finset.mem_biUnion.mp hp
+    simp only [Ren.toSubst, Term.varFinset_var, Finset.mem_singleton] at hpr
+    exact ⟨r, hr, hpr⟩
+  have himgvars : ∀ p q : Sigma α,
+      q ∈ (rcRen χ χ' μ p.1 (χ p.1 p.2)).varFinset →
+      ∃ r : Sigma α, r ∈ (μ p.1 p.2).varFinset ∧ q = ⟨r.1, χ r.1 r.2⟩ := by
+    intro p q hq
+    rw [rcRen_ren (ρ := χ) (σ := χ') hinvχ.left, ← Finset.mem_coe, Term.varFinset_ren] at hq
+    obtain ⟨r, hr, hre⟩ := hq
+    exact ⟨r, Finset.mem_coe.mp hr, hre.symm⟩
+  have hmemdom : ∀ p : Sigma α, p ∈ Assoc.dom (Assoc.ren χ σa) ↔
+      ∃ r ∈ Assoc.dom σa, p = (⟨r.1, χ r.1 r.2⟩ : Sigma α) := by
+    intro p
+    rw [Assoc.dom_ren, List.mem_map]
+    exact ⟨fun ⟨r, hr, hre⟩ => ⟨r, hr, hre.symm⟩, fun ⟨r, hr, hre⟩ => ⟨r, hr, hre.symm⟩⟩
+  refine narrowOne_complete ?_ ?_ (fun p hp => ?_) (fun p hp q hq => ?_) (fun υ t ht i => ?_)
+    (fun p hp => ?_) (fun p hp => ?_) (fun p hp => ?_) (fun p hp q hq => ?_) ?_
+  · change unify fuel (eqnsRen χ [(⟨S.resSort e.head, redex e, l⟩ : Rule S α)])
+        (Assoc.ren χ []) = Answer.success (Assoc.ren χ σa)
+    rw [unify_ren (ρ := χ) (σ := χ') hinvχ.left, hu]
+    rfl
+  · have h := Mgu.ren (ρ := χ) (σ := χ') hinvχ hmgu
+    simp only [List.map_cons, List.map_nil, substEqn, Rule.sort, Rule.lhs, Rule.rhs] at h
+    exact h
+  · by_cases hc : ∃ r ∈ Assoc.dom σa, p = (⟨r.1, χ r.1 r.2⟩ : Sigma α)
+    · exact absurd ((hmemdom p).mpr hc) hp
+    · obtain ⟨τ', y⟩ := p
+      rw [rcRen, hsupp _ (fun hcc => hc ⟨⟨τ', χ' τ' y⟩, hcc, by
+        simp only [hinvχ.right]⟩), Term.subst_var, Ren.toSubst_apply, hinvχ.right]
+  · obtain ⟨r, hr, rfl⟩ := (hmemdom p).mp hp
+    obtain ⟨z, hz, rfl⟩ := himgvars r q hq
+    intro hcc
+    obtain ⟨z', hz', hze⟩ := (hmemdom _).mp hcc
+    obtain rfl : z = z' := hinj hze
+    exact himgdom r hr z hz hz'
+  · obtain ⟨t₁, htmem, rfl⟩ := exists_norm_of_mem_xRen ht
+    rw [hredex, isubst_diag_apply]
+    intro hcc
+    exact hnorm _ t₁ htmem i (mem_subterms_ren hinvχ.left hcc)
+  · rcases Finset.mem_union.mp hp with hp | hp
+    · obtain ⟨r, hr, rfl⟩ := hvarsplit (redex e) p (hredex ▸ hp)
+      exact not_mem_xSolved_ren hinvχ (hvfo r (Finset.mem_union_left _ hr))
+    · obtain ⟨r, hr, rfl⟩ := hvarsplit l p hp
+      exact not_mem_xSolved_ren hinvχ (hvfo r (Finset.mem_union_right _ hr))
+  · obtain ⟨r, hr, rfl⟩ := hvarsplit (redex e) p (hredex ▸ hp)
+    rw [xPhiVars_xRen]
+    exact Set.mem_image_of_mem _ (ht₀vars r hr)
+  · obtain ⟨r, hr, rfl⟩ := (hmemdom p).mp hp
+    exact not_mem_xIntro_ren hinvχ (hxsfresh r hr)
+  · obtain ⟨r, hr, rfl⟩ := (hmemdom p).mp hp
+    obtain ⟨z, hz, rfl⟩ := himgvars r q hq
+    exact not_mem_xSolved_ren hinvχ (himgsol r hr z hz)
+  · have h := foOk_ren (ρ := χ) (σ := χ') hinvχ.left hμ
+    rw [xRen_append, xNorms_ren,
+      eq_narrowSys_of_forall₂ (xRen_narrows (ρ := χ) (σ := χ') hinvχ.left
+        (forall₂_narrowSys e Γ))] at h
+    exact h
 
 end CoveredImitate
 
