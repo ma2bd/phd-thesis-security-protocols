@@ -408,15 +408,20 @@ block carries the constants at the `z`-holes besides, which a renaming fixes.
 (`discardReach_complete`); and `Fail` never fires where the search branches
 (`stepFail_eq_false_of_preResolved`).
 
-**What the coverings are read at**, and this is finding 140's kind rather than the rules', is three
-choices the rules leave free and an enumerator fixes: the **cut** a `Context` block goes at (the
-rule allows any `Γ₁ ++ Γ₂`, the enumerator takes `Γ₂ = []`), the **record list** every rule that
-unifies
+**What the coverings are read at**, and this is finding 140's kind rather than the rules', is two
+choices the rules leave free and an enumerator fixes: the **record list** every rule that unifies
 keeps, and the **order** in which a decomposition lists each group of holes — the `Decomp`
-structure's fields pinning the partition but not the order. All three are the thesis' sets read as
-lists, and they are exactly what the obligation `XStdEnum` carries beyond the per-rule content: that
-a standard derivation to a resolved system can be replaced by one making those choices the
+structure's fields pinning the partition but not the order. Both are the thesis' sets read as lists,
+and they are exactly what the obligation `XStdEnum` carries beyond the per-rule content: that a
+standard derivation to a resolved system can be replaced by one making those choices the
 enumerators' way.
+
+A third used to stand here, the **cut** a `Context` block goes at, and it is gone because the
+enumerators now range over the cuts (`cuts`) instead of taking the thesis' `k = k₀`. That one was
+not slack at all: a constraint's arity is its content (finding 12), the construction puts the block
+immediately before the constraint the step is taken at, and the arity bound the phase after the step
+is read on would fail at the end of the system. Enumerating the cuts costs a factor of the system's
+length in the two `Context` enumerators and buys the only reading that is complete.
 -/
 
 section Covered
@@ -907,14 +912,18 @@ theorem mainCovered_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S �
         (forall₂_narrowSys e Γ))] at h
     exact h
 
-/-- **`Context-2`'s covering**, at the cut, the record list and the hole order the enumerator
-makes. What it adds to `Narrowing`'s reading is the second renaming: the block binds a family of
+/-- **`Context-2`'s covering**, at *any* cut of the system and at the record list and the hole
+order the enumerator makes. The cut is read where the step puts it because the enumerator ranges
+over the cuts (`cuts`): the position a block goes at is the thesis' free arity `k ∈ {0,…,k₀}`, and a
+constraint's arity is its content (finding 12), so there is nothing to absorb there.
+
+What this adds to `Narrowing`'s reading is the second renaming: the block binds a family of
 fresh names, the derivation picks one family and the enumerator mints another, so the two steps
 agree only up to the renaming between the families as well as the one between the rule copies. The
 first carries the premises (`xCtxRules_ren` and its siblings); the second carries only the block
 (`block₂_ren_of_fix`), the premises not mentioning the family — a block resolving nothing
 (`xSolved_middle`). -/
-theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSystem S α ι}
+theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
     {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {σa : Assoc S α}
@@ -922,38 +931,38 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ renClosureInj R₀.toRules)
     (hproper : d.Proper) (hpub' : PubTerm ctx') (hinst' : ctx'.subst (fun _ m => m) = r)
     (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
-    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ []) (rcp q.1 q.2) (tv q.1 q.2))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
     (hu : unify fuel (d.ls.map fun q => (⟨q.1, tv q.1 q.2 (default : ι), q.2⟩ : Rule S α)) []
       = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
-    (hμ : FoOk μ (Γ₁ ++ []))
+    (hμ : FoOk μ (Γ₁ ++ Γ₂))
     (hxs : ∀ p ∈ Assoc.dom σa, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
     (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
     (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
-      xVars (Γ₁ ++ []) ∪ {p : Sigma α | p ∈ Assoc.dom σa} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ Assoc.dom σa} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
       (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
-    (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro (Γ₁ ++ []))
+    (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro (Γ₁ ++ Γ₂))
     (hμimg : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa ∧
-      q ∉ xSolved (Γ₁ ++ []))
-    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ []))
-    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ []))
+      q ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hμvars : ∀ p ∈ Assoc.dom σa, ∀ w ∈ (μ p.1 p.2).varFinset,
       ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
     (hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p ∈ xVars (Γ₁ ++ []), μ p.1 p.2 = Term.var p.2)
+      ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
     (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx) :
-    MainCovered fuel R₀ (Γ₁ ++ [])
-      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ []) ++ xRecordsFo (Assoc.dom σa) μ) := by
+    MainCovered fuel R₀ (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo (Assoc.dom σa) μ) := by
   intro Δ' hren
   obtain ⟨ρ₀, σ₀, hinv₀, -, rfl⟩ := hren
   obtain ⟨l₀, r₀, κ, hq, hκ, hκinj, hleq, hreq⟩ := mem_renClosureInj_iff.mp hR
   have hrv : r₀.varFinset ⊆ l₀.varFinset := hvars _ hq
   -- the rule's own variables are fresh for the system, read at its left-hand side
-  have hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars (Γ₁ ++ []) := by
+  have hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars (Γ₁ ++ Γ₂) := by
     intro p hp
     obtain ⟨q, hqmem, hpq⟩ := d.exists_mem_pars_of_mem_varFinset hp
     exact hqfresh q hqmem p hpq
@@ -966,21 +975,21 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     intro υ x y hx hy h
     exact hκinj υ x y hx hy (Preliminaires.Term.subst_ren_injective hinv₀.left h)
   have hκ'fresh : ∀ p ∈ (l₀.subst fun τ x => (κ τ x).subst ρ₀.toSubst).varFinset,
-      p ∉ xVars (xRen ρ₀ (Γ₁ ++ [])) := by
+      p ∉ xVars (xRen ρ₀ (Γ₁ ++ Γ₂)) := by
     intro p hp
     rw [← Term.subst_subst, ← hleq, Term.varFinset_ren', Finset.mem_image] at hp
     obtain ⟨w, hw, rfl⟩ := hp
     exact not_mem_xVars_ren hinv₀ (hlfresh w hw)
   obtain ⟨ω, ω', hinvω, hfixω, hmatchω⟩ :=
-    exists_renInv_copies (Γ := xRen ρ₀ (Γ₁ ++ [])) hκ'ren hκ'inj hκ'fresh
-      (isRen_ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀) (injOnVars_ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀)
-      (fun p hp => ruleRen_fresh (xRen ρ₀ (Γ₁ ++ [])) l₀ hp)
+    exists_renInv_copies (Γ := xRen ρ₀ (Γ₁ ++ Γ₂)) hκ'ren hκ'inj hκ'fresh
+      (isRen_ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀) (injOnVars_ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀)
+      (fun p hp => ruleRen_fresh (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀ hp)
   set χ : Ren S α := fun τ x => ω τ (ρ₀ τ x) with hχ
   set χ' : Ren S α := fun τ x => σ₀ τ (ω' τ x) with hχ'
   have hinvχ : RenInv χ χ' :=
     ⟨fun τ x => by change σ₀ τ (ω' τ (ω τ (ρ₀ τ x))) = x; rw [hinvω.left, hinv₀.left],
       fun τ x => by change ω τ (ρ₀ τ (σ₀ τ (ω' τ x))) = x; rw [hinv₀.right, hinvω.right]⟩
-  have hΓχ : xRen χ (Γ₁ ++ []) = xRen ρ₀ (Γ₁ ++ []) := by
+  have hΓχ : xRen χ (Γ₁ ++ Γ₂) = xRen ρ₀ (Γ₁ ++ Γ₂) := by
     rw [hχ, ← xRen_comp, xRen_eq_self_of_fix hfixω]
   -- the hole renaming the composite induces, and the two readings it preserves
   have hhinj : ∀ (τ : S.Srt) (m m' : Hole S α τ), holeRen χ τ m = holeRen χ τ m' → m = m' :=
@@ -1009,17 +1018,17 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     | app f hf args => rfl
   -- the copy the composite produces is the enumerator's
   have hcopy : ∀ {τ : S.Srt} (t : Term S α τ), t.varFinset ⊆ l₀.varFinset →
-      (t.subst κ).subst χ.toSubst = t.subst (ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀) := by
+      (t.subst κ).subst χ.toSubst = t.subst (ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀) := by
     intro τ t ht
     rw [Term.subst_subst]
     refine Term.subst_congr fun p hp => ?_
     have h1 : ((κ p.1 p.2).subst ρ₀.toSubst).subst ω.toSubst
-        = ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀ p.1 p.2 := hmatchω p.1 p.2 (ht hp)
+        = ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀ p.1 p.2 := hmatchω p.1 p.2 (ht hp)
     rw [← h1, hχ, Term.subst_subst]
     rfl
-  have hlχ : l.subst χ.toSubst = l₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀) := by
+  have hlχ : l.subst χ.toSubst = l₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀) := by
     rw [hleq]; exact hcopy l₀ (Finset.Subset.refl _)
-  have hrχ : r.subst χ.toSubst = r₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀) := by
+  have hrχ : r.subst χ.toSubst = r₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀) := by
     rw [hreq]; exact hcopy r₀ hrv
   have htosub : ((holeRen χ).toSubst : Subst S (Hole S α) (Hole S α))
       = fun υ m => Term.var (holeRen χ υ m) := rfl
@@ -1029,29 +1038,34 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     · rw [Decomp.ren_ls, Decomp.ren_ctx, htosub, lsOf_ren hhinj hhapp, hdls]
     · rw [Decomp.ren_ys, Decomp.ren_ctx, htosub, ysOf_ren hhinj hhapp hhvar, hdys]
     · rw [Decomp.ren_zs, Decomp.ren_ctx, htosub, zsOf_ren hhinj hhapp hhvar, hdzs]
-  have hsys : xRen χ Γ₁ = xRen ρ₀ (Γ₁ ++ []) := by
-    rw [← hΓχ, xRen_append]
-    simp
+  have hsys : xRen χ Γ₁ = xRen ρ₀ Γ₁ := by
+    rw [hχ, ← xRen_comp]
+    exact xRen_eq_self_of_fix fun p hp => hfixω p
+      (xVars_mono (by rw [xRen_append]; exact List.subset_append_left ..) hp)
+  have hsys₂ : xRen χ Γ₂ = xRen ρ₀ Γ₂ := by
+    rw [hχ, ← xRen_comp]
+    exact xRen_eq_self_of_fix fun p hp => hfixω p
+      (xVars_mono (by rw [xRen_append]; exact List.subset_append_right ..) hp)
   -- the cut of the right-hand side the composite produces is one the enumeration makes
   have hctxmem : ctx'.subst (holeRen χ).toSubst
-      ∈ ctxList (r₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀)) := by
+      ∈ ctxList (r₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀)) := by
     have h := mem_ctxList_of_pub (ctx'.subst (holeRen χ).toSubst) (pubTerm_ren _ hpub')
     rwa [subst_holes_ren, hinst', hrχ] at h
   have hrules'' : ∀ q ∈ (d.ren hinvχ).ls,
-      XRule (xRen ρ₀ (Γ₁ ++ [])) (rcpRen χ χ' rcp q.1 q.2) (tvRen χ χ' tv q.1 q.2) := by
+      XRule (xRen ρ₀ (Γ₁ ++ Γ₂)) (rcpRen χ χ' rcp q.1 q.2) (tvRen χ χ' tv q.1 q.2) := by
     intro q hq
-    have h := xCtxRules_ren (Γ₁ := Γ₁) (Γ₂ := []) hinvχ hrules q hq
-    rw [hsys, xRen_nil, List.append_nil (xRen ρ₀ (Γ₁ ++ []))] at h
+    have h := xCtxRules_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) hinvχ hrules q hq
+    rw [hsys, hsys₂, ← xRen_append] at h
     exact h
   have hfreshχ : ∀ q ∈ (d.ren hinvχ).ys ++ (d.ren hinvχ).zs,
       rcpRen χ χ' rcp q.1 q.2 = Term.var (ysRen χ χ' Ys q) :=
     xCtxFresh_ren hinvχ hfresh
   -- the rules at the holes are ones the enumeration chooses
   obtain ⟨cs, hcs, hlook⟩ :=
-    exists_mem_choiceList (Γ := xRen ρ₀ (Γ₁ ++ [])) (rcp := rcpRen χ χ' rcp)
+    exists_mem_choiceList (Γ := xRen ρ₀ (Γ₁ ++ Γ₂)) (rcp := rcpRen χ χ' rcp)
       (tv := tvRen χ χ' tv) (d.ren hinvχ).ls hrules''
   set Ye : (q : Sigma (Hole S α)) → α q.1 :=
-    ctxYs (xRen ρ₀ (Γ₁ ++ []) ++ []) (Assoc.ren χ σa) (d.ren hinvχ) with hYedef
+    ctxYs (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) (Assoc.ren χ σa) (d.ren hinvχ) with hYedef
   have hrcpls : ∀ q ∈ (d.ren hinvχ).ls,
       rcpOf cs Ye q.1 q.2 = rcpRen χ χ' rcp q.1 q.2 :=
     fun q hq => rcpOf_of_lookup (hlook q hq)
@@ -1113,49 +1127,49 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     rw [Decomp.ren_pars]
     exact List.mem_map_of_mem (hvars' q₀ hq₀)
   have hleg'' : ∀ q ∈ (d.ren hinvχ).ls,
-      XRecipeOpen (xRen ρ₀ (Γ₁ ++ [])) (rcpOf cs Ye q.1 q.2) := by
+      XRecipeOpen (xRen ρ₀ Γ₁) (rcpOf cs Ye q.1 q.2) := by
     intro q hq
     rw [hrcpls q hq]
     have h := xCtxLeg_ren (Γ₁ := Γ₁) hinvχ hleg q hq
     rwa [hsys] at h
   have hcovls'' : ∀ q ∈ (d.ren hinvχ).ls,
-      Val.vars (tvOf cs q.1 q.2) ⊆ xCovered (xRen ρ₀ (Γ₁ ++ [])) := by
+      Val.vars (tvOf cs q.1 q.2) ⊆ xCovered (xRen ρ₀ Γ₁) := by
     intro q hq
     rw [htvls q hq]
     have h := xCtxCovls_ren (Γ₁ := Γ₁) hinvχ hcovls q hq
     rwa [hsys] at h
   have hxsfresh'' : ∀ p ∈ Assoc.dom (Assoc.ren χ σa),
-      p ∉ xIntro (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
+      p ∉ xIntro (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
     intro p hp
     obtain ⟨w, hw, rfl⟩ := (hmemdom p).mp hp
-    have h := xCtxXsfresh_ren (Γ₁ := Γ₁) (Γ₂ := []) (xs := Assoc.dom σa) hinvχ hxsfresh
+    have h := xCtxXsfresh_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) (xs := Assoc.dom σa) hinvχ hxsfresh
       (⟨w.1, χ w.1 w.2⟩ : Sigma α) (List.mem_map_of_mem hw)
-    rwa [hsys, xRen_nil] at h
+    rwa [hsys, hsys₂] at h
   have himgsol'' : ∀ p ∈ Assoc.dom (Assoc.ren χ σa),
-      ∀ w ∈ (rcRen χ χ' μ p.1 p.2).varFinset, w ∉ xSolved (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
+      ∀ w ∈ (rcRen χ χ' μ p.1 p.2).varFinset, w ∉ xSolved (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
     intro p hp w hw
     obtain ⟨z, hz, rfl⟩ := (hmemdom p).mp hp
     obtain ⟨z', hz', rfl⟩ := himgvars z w hw
     have h := not_mem_xSolved_ren hinvχ (hμimg z hz z' hz').2
     rw [hΓχ] at h
-    rw [List.append_nil (xRen ρ₀ (Γ₁ ++ []))]
+    rw [← xRen_append]
     exact h
   have hqfo'' : ∀ q ∈ (d.ren hinvχ).pars, ∀ p ∈ (q.2).varFinset,
-      p ∉ xSolved (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
+      p ∉ xSolved (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
     intro q hq p hp
-    have h := xCtxQfo_ren (Γ₁ := Γ₁) (Γ₂ := []) hinvχ hqfo q hq p hp
-    rwa [hsys, xRen_nil] at h
+    have h := xCtxQfo_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) hinvχ hqfo q hq p hp
+    rwa [hsys, hsys₂] at h
   have hqfresh'' : ∀ q ∈ (d.ren hinvχ).pars, ∀ p ∈ (q.2).varFinset,
-      p ∉ xVars (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
+      p ∉ xVars (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
     intro q hq p hp
-    have h := xCtxQfresh_ren (Γ₁ := Γ₁) (Γ₂ := []) hinvχ hqfresh q hq p hp
-    rwa [hsys, xRen_nil] at h
-  have hμ'' : FoOk (rcRen χ χ' μ) (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
-    rw [List.append_nil (xRen ρ₀ (Γ₁ ++ []))]
+    have h := xCtxQfresh_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) hinvχ hqfresh q hq p hp
+    rwa [hsys, hsys₂] at h
+  have hμ'' : FoOk (rcRen χ χ' μ) (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
+    rw [← xRen_append]
     have h := foOk_ren (ρ := χ) (σ := χ') hinvχ.left hμ
     rwa [hΓχ] at h
   have hμfix'' : ctxMatches (ctxMatch cs (d.ren hinvχ).ls) = true →
-      ∀ p ∈ xVars (xRen ρ₀ (Γ₁ ++ []) ++ []), rcRen χ χ' μ p.1 p.2 = Term.var p.2 := by
+      ∀ p ∈ xVars (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂), rcRen χ χ' μ p.1 p.2 = Term.var p.2 := by
     intro hm p hp
     have hν : ∃ ν : Subst S α α, ∀ q ∈ (d.ren hinvχ).ls,
         (q.2).subst ν = tvRen χ χ' tv q.1 q.2 (default : ι) := by
@@ -1166,9 +1180,8 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
         (⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩ : Rule S α)
         (by rw [ctxMatch]; exact List.mem_map_of_mem hq)
       rwa [htvls q hq] at h
-    refine xCtxMufix_ren (Γ₁ := Γ₁) (Γ₂ := []) hinvχ hμfix (default : ι) hν p ?_
-    rw [List.append_nil (xRen ρ₀ (Γ₁ ++ []))] at hp
-    rw [xRen_nil, List.append_nil (xRen χ Γ₁), hsys]
+    refine xCtxMufix_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) hinvχ hμfix (default : ι) hν p ?_
+    rw [hsys, hsys₂]
     exact hp
   -- what the second renaming has to fix: the system's variables and the holes' own
   have hxs'' : ∀ p ∈ Assoc.dom (Assoc.ren χ σa), ∃ q ∈ (d.ren hinvχ).ls,
@@ -1182,16 +1195,16 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     intro p hp w hw
     obtain ⟨z, hz, rfl⟩ := (hmemdom p).mp hp
     exact xCtxMuvars_ren (xs := Assoc.dom σa) hinvχ hμvars _ (List.mem_map_of_mem hz) w hw
-  set V : Set (Sigma α) := xVars (xRen ρ₀ (Γ₁ ++ [])) ∪
+  set V : Set (Sigma α) := xVars (xRen ρ₀ (Γ₁ ++ Γ₂)) ∪
     ⋃ q ∈ (d.ren hinvχ).pars, (↑(q.2).varFinset : Set (Sigma α)) with hVdef
   have hinV : ∀ q ∈ (d.ren hinvχ).ls,
       Val.vars (tvRen χ χ' tv q.1 q.2) ∪ ↑(q.2).varFinset ⊆ V := by
     intro q hq p hp
     rcases hp with hp | hp
-    · refine Or.inl (mem_xVars_of_mem_xCovered ?_)
-      have h := hcovls'' q hq
+    · have h := hcovls'' q hq
       rw [htvls q hq] at h
-      exact h hp
+      exact Or.inl (xVars_mono (by rw [xRen_append]; exact List.subset_append_left ..)
+        (mem_xVars_of_mem_xCovered (h hp)))
     · exact Or.inr (Set.mem_biUnion
         (List.mem_append_left _ (List.mem_append_left _ hq)) hp)
   have hdomV : ∀ p ∈ Assoc.dom (Assoc.ren χ σa), p ∈ V := fun p hp => by
@@ -1208,23 +1221,23 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
       (by
         intro b hb c hc hbc
         rw [hYedef] at hbc
-        exact ctxYs_inj (xRen ρ₀ (Γ₁ ++ []) ++ []) (Assoc.ren χ σa) (d.ren hinvχ)
+        exact ctxYs_inj (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) (Assoc.ren χ σa) (d.ren hinvχ)
           (List.mem_toFinset.mp hb) (List.mem_toFinset.mp hc) hbc)
       (by
         intro b hb hbV
-        refine xCtxYnew_ren (Γ₁ := Γ₁) (Γ₂ := []) (xs := Assoc.dom σa) hinvχ hYnew b
+        refine xCtxYnew_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) (xs := Assoc.dom σa) hinvχ hYnew b
           (List.mem_toFinset.mp hb) ?_
         rcases hbV with hbV | hbV
         · refine Or.inl (Or.inl ?_)
-          rw [xRen_nil, hsys, List.append_nil (xRen ρ₀ (Γ₁ ++ []))]
+          rw [hsys, hsys₂, ← xRen_append]
           exact hbV
         · exact Or.inr hbV)
       (by
         intro b hb hbV
-        refine ctxYs_notMem (xRen ρ₀ (Γ₁ ++ []) ++ []) (Assoc.ren χ σa) (d.ren hinvχ) b ?_
+        refine ctxYs_notMem (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) (Assoc.ren χ σa) (d.ren hinvχ) b ?_
         rcases hbV with hbV | hbV
         · refine mem_ctxForbid_of_mem_xVars ?_
-          rw [← hYedef, List.append_nil (xRen ρ₀ (Γ₁ ++ []))]
+          rw [← hYedef, ← xRen_append]
           exact hbV
         · obtain ⟨q, hq, hp⟩ := Set.mem_iUnion₂.mp hbV
           refine mem_ctxForbid_of_mem_vars hq ?_
@@ -1233,7 +1246,7 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
   rw [hYedef] at hleg'' hrcpls hmatchω₂
   -- the enumerator makes the step at the renamed datum
   have hmem := mem_stepContext₂_of_mem_context₂At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α))
-    (List.append_nil _).symm hq hlχ hdmem
+    (xRen_append ρ₀ Γ₁ Γ₂) hq hlχ hdmem
     hctxmem hcs (context₂At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
       (Decomp.proper_ren hinvχ hproper) hvars'' hleg'' hcovls'' hxsfresh'' himgsol''
       hqfo'' hqfresh'' hμ'' hμfix'')
@@ -1255,13 +1268,13 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     rw [List.map_congr_left hdom₂]
     simp
   -- and so is the system, the decomposition and the recipes the block carries
-  have hΔ₂ : xRen ω₂ (xRen ρ₀ (Γ₁ ++ [])) = xRen ρ₀ (Γ₁ ++ []) :=
+  have hΔ₂ : xRen ω₂ (xRen ρ₀ (Γ₁ ++ Γ₂)) = xRen ρ₀ (Γ₁ ++ Γ₂) :=
     xRen_eq_self_of_fix fun p hp => hfixω₂ p (Or.inl hp)
   have hblock₂ : xRen ω₂ ((d.ren hinvχ).block₂ (ι := ι) (ysRen χ χ' Ys) (rcpRen χ χ' rcp)
         (ctx'.subst (holeRen χ).toSubst))
       = (d.ren hinvχ).block₂ (ι := ι)
-        (ctxYs (xRen ρ₀ (Γ₁ ++ []) ++ []) (Assoc.ren χ σa) (d.ren hinvχ))
-        (rcpOf cs (ctxYs (xRen ρ₀ (Γ₁ ++ []) ++ []) (Assoc.ren χ σa) (d.ren hinvχ)))
+        (ctxYs (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) (Assoc.ren χ σa) (d.ren hinvχ))
+        (rcpOf cs (ctxYs (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) (Assoc.ren χ σa) (d.ren hinvχ)))
         (ctx'.subst (holeRen χ).toSubst) := by
     refine block₂_ren_of_fix (d.ren hinvχ) _ hvars''
       (fun q hq => hmatchω₂ q (List.mem_toFinset.mpr hq))
@@ -1287,22 +1300,24 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     rw [xRen_append, ← xSubstFo_ren (ρ := χ) (σ := χ') hinvχ.left,
       xRecordsFo_ren (ρ := χ) (σ := χ') hinvχ]
     simp only [xRen_append, xRen_nil]
-    rw [d.block₂_ren hinvχ, hsys, ← xSubstFo_ren (ρ := ω₂) (σ := ω₂') hinvω₂.left,
+    rw [d.block₂_ren hinvχ, hsys, hsys₂, ← xSubstFo_ren (ρ := ω₂) (σ := ω₂') hinvω₂.left,
       xRecordsFo_ren (ρ := ω₂) (σ := ω₂') hinvω₂]
-    simp only [xRen_append, xRen_nil]
+    simp only [xRen_append]
     rw [hblock₂, hμ₂, ← Assoc.dom_ren, hxs₂]
-  have hΔ₂' : xRen ω₂ (xRen ρ₀ Γ₁) = xRen ρ₀ Γ₁ := by
-    have h : xRen ρ₀ (Γ₁ ++ ([] : XSystem S α ι)) = xRen ρ₀ Γ₁ := by simp
-    rw [← h]
-    exact hΔ₂
-  simp only [xRen_append, xRen_nil]
-  rw [hΔ₂']
+  have hΔ₂' : xRen ω₂ (xRen ρ₀ Γ₁) = xRen ρ₀ Γ₁ :=
+    xRen_eq_self_of_fix fun p hp => hfixω₂ p
+      (Or.inl (xVars_mono (by rw [xRen_append]; exact List.subset_append_left ..) hp))
+  have hΔ₂'' : xRen ω₂ (xRen ρ₀ Γ₂) = xRen ρ₀ Γ₂ :=
+    xRen_eq_self_of_fix fun p hp => hfixω₂ p
+      (Or.inl (xVars_mono (by rw [xRen_append]; exact List.subset_append_right ..) hp))
+  rw [hΔ₂', hΔ₂'']
 
-/-- **`Context-1`'s covering**, the last of the ten: the same reading as `Context-2`'s, with the
-cut of the right-hand side replaced by the reduct's position and the constants standing at the
+/-- **`Context-1`'s covering**, the last of the ten: the same reading as `Context-2`'s — any cut of
+the system, the enumerator's record list and its hole order — with the cut of the right-hand side
+replaced by the reduct's position and the constants standing at the
 `z`-holes carried along — the block following the three renamings by `block₁_ren_of_fix`, which asks
 the reduct's own variables to be fixed as well, and they are, being the rule's. -/
-theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSystem S α ι}
+theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
     {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {σa : Assoc S α}
@@ -1314,38 +1329,38 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
       (r.varFinset = ∅ ∧ Normal (renClosureInj R₀.toRules) r))
     (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
     (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
-    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ []) (rcp q.1 q.2) (tv q.1 q.2))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
     (hu : unify fuel (d.ls.map fun q => (⟨q.1, tv q.1 q.2 (default : ι), q.2⟩ : Rule S α)) []
       = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
-    (hμ : FoOk μ (Γ₁ ++ []))
+    (hμ : FoOk μ (Γ₁ ++ Γ₂))
     (hxs : ∀ p ∈ Assoc.dom σa, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
     (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2))
     (hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁)
     (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
-      xVars (Γ₁ ++ []) ∪ {p : Sigma α | p ∈ Assoc.dom σa} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
+      xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ Assoc.dom σa} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset)
     (hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
       (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q')
-    (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro (Γ₁ ++ []))
+    (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro (Γ₁ ++ Γ₂))
     (hμimg : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa ∧
-      q ∉ xSolved (Γ₁ ++ []))
-    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ []))
-    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ []))
+      q ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
     (hμvars : ∀ p ∈ Assoc.dom σa, ∀ w ∈ (μ p.1 p.2).varFinset,
       ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset)
     (hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
-      ∀ p ∈ xVars (Γ₁ ++ []), μ p.1 p.2 = Term.var p.2)
+      ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2)
     (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx) :
-    MainCovered fuel R₀ (Γ₁ ++ [])
-      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ []) ++ xRecordsFo (Assoc.dom σa) μ) := by
+    MainCovered fuel R₀ (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo (Assoc.dom σa) μ) := by
   intro Δ' hren
   obtain ⟨ρ₀, σ₀, hinv₀, -, rfl⟩ := hren
   obtain ⟨l₀, r₀, κ, hq, hκ, hκinj, hleq, hreq⟩ := mem_renClosureInj_iff.mp hR
   have hrv : r₀.varFinset ⊆ l₀.varFinset := hvars _ hq
   -- the rule's own variables are fresh for the system, read at its left-hand side
-  have hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars (Γ₁ ++ []) := by
+  have hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars (Γ₁ ++ Γ₂) := by
     intro p hp
     obtain ⟨q, hqmem, hpq⟩ := d.exists_mem_pars_of_mem_varFinset hp
     exact hqfresh q hqmem p hpq
@@ -1358,21 +1373,21 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     intro υ x y hx hy h
     exact hκinj υ x y hx hy (Preliminaires.Term.subst_ren_injective hinv₀.left h)
   have hκ'fresh : ∀ p ∈ (l₀.subst fun τ x => (κ τ x).subst ρ₀.toSubst).varFinset,
-      p ∉ xVars (xRen ρ₀ (Γ₁ ++ [])) := by
+      p ∉ xVars (xRen ρ₀ (Γ₁ ++ Γ₂)) := by
     intro p hp
     rw [← Term.subst_subst, ← hleq, Term.varFinset_ren', Finset.mem_image] at hp
     obtain ⟨w, hw, rfl⟩ := hp
     exact not_mem_xVars_ren hinv₀ (hlfresh w hw)
   obtain ⟨ω, ω', hinvω, hfixω, hmatchω⟩ :=
-    exists_renInv_copies (Γ := xRen ρ₀ (Γ₁ ++ [])) hκ'ren hκ'inj hκ'fresh
-      (isRen_ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀) (injOnVars_ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀)
-      (fun p hp => ruleRen_fresh (xRen ρ₀ (Γ₁ ++ [])) l₀ hp)
+    exists_renInv_copies (Γ := xRen ρ₀ (Γ₁ ++ Γ₂)) hκ'ren hκ'inj hκ'fresh
+      (isRen_ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀) (injOnVars_ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀)
+      (fun p hp => ruleRen_fresh (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀ hp)
   set χ : Ren S α := fun τ x => ω τ (ρ₀ τ x) with hχ
   set χ' : Ren S α := fun τ x => σ₀ τ (ω' τ x) with hχ'
   have hinvχ : RenInv χ χ' :=
     ⟨fun τ x => by change σ₀ τ (ω' τ (ω τ (ρ₀ τ x))) = x; rw [hinvω.left, hinv₀.left],
       fun τ x => by change ω τ (ρ₀ τ (σ₀ τ (ω' τ x))) = x; rw [hinv₀.right, hinvω.right]⟩
-  have hΓχ : xRen χ (Γ₁ ++ []) = xRen ρ₀ (Γ₁ ++ []) := by
+  have hΓχ : xRen χ (Γ₁ ++ Γ₂) = xRen ρ₀ (Γ₁ ++ Γ₂) := by
     rw [hχ, ← xRen_comp, xRen_eq_self_of_fix hfixω]
   -- the hole renaming the composite induces, and the two readings it preserves
   have hhinj : ∀ (τ : S.Srt) (m m' : Hole S α τ), holeRen χ τ m = holeRen χ τ m' → m = m' :=
@@ -1401,17 +1416,17 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     | app f hf args => rfl
   -- the copy the composite produces is the enumerator's
   have hcopy : ∀ {τ : S.Srt} (t : Term S α τ), t.varFinset ⊆ l₀.varFinset →
-      (t.subst κ).subst χ.toSubst = t.subst (ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀) := by
+      (t.subst κ).subst χ.toSubst = t.subst (ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀) := by
     intro τ t ht
     rw [Term.subst_subst]
     refine Term.subst_congr fun p hp => ?_
     have h1 : ((κ p.1 p.2).subst ρ₀.toSubst).subst ω.toSubst
-        = ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀ p.1 p.2 := hmatchω p.1 p.2 (ht hp)
+        = ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀ p.1 p.2 := hmatchω p.1 p.2 (ht hp)
     rw [← h1, hχ, Term.subst_subst]
     rfl
-  have hlχ : l.subst χ.toSubst = l₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀) := by
+  have hlχ : l.subst χ.toSubst = l₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀) := by
     rw [hleq]; exact hcopy l₀ (Finset.Subset.refl _)
-  have hrχ : r.subst χ.toSubst = r₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ [])) l₀) := by
+  have hrχ : r.subst χ.toSubst = r₀.subst (ruleRen (xRen ρ₀ (Γ₁ ++ Γ₂)) l₀) := by
     rw [hreq]; exact hcopy r₀ hrv
   have htosub : ((holeRen χ).toSubst : Subst S (Hole S α) (Hole S α))
       = fun υ m => Term.var (holeRen χ υ m) := rfl
@@ -1421,24 +1436,29 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     · rw [Decomp.ren_ls, Decomp.ren_ctx, htosub, lsOf_ren hhinj hhapp, hdls]
     · rw [Decomp.ren_ys, Decomp.ren_ctx, htosub, ysOf_ren hhinj hhapp hhvar, hdys]
     · rw [Decomp.ren_zs, Decomp.ren_ctx, htosub, zsOf_ren hhinj hhapp hhvar, hdzs]
-  have hsys : xRen χ Γ₁ = xRen ρ₀ (Γ₁ ++ []) := by
-    rw [← hΓχ, xRen_append]
-    simp
+  have hsys : xRen χ Γ₁ = xRen ρ₀ Γ₁ := by
+    rw [hχ, ← xRen_comp]
+    exact xRen_eq_self_of_fix fun p hp => hfixω p
+      (xVars_mono (by rw [xRen_append]; exact List.subset_append_left ..) hp)
+  have hsys₂ : xRen χ Γ₂ = xRen ρ₀ Γ₂ := by
+    rw [hχ, ← xRen_comp]
+    exact xRen_eq_self_of_fix fun p hp => hfixω p
+      (xVars_mono (by rw [xRen_append]; exact List.subset_append_right ..) hp)
   have hrules'' : ∀ q ∈ (d.ren hinvχ).ls,
-      XRule (xRen ρ₀ (Γ₁ ++ [])) (rcpRen χ χ' rcp q.1 q.2) (tvRen χ χ' tv q.1 q.2) := by
+      XRule (xRen ρ₀ (Γ₁ ++ Γ₂)) (rcpRen χ χ' rcp q.1 q.2) (tvRen χ χ' tv q.1 q.2) := by
     intro q hq
-    have h := xCtxRules_ren (Γ₁ := Γ₁) (Γ₂ := []) hinvχ hrules q hq
-    rw [hsys, xRen_nil, List.append_nil (xRen ρ₀ (Γ₁ ++ []))] at h
+    have h := xCtxRules_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) hinvχ hrules q hq
+    rw [hsys, hsys₂, ← xRen_append] at h
     exact h
   have hfreshχ : ∀ q ∈ (d.ren hinvχ).ys ++ (d.ren hinvχ).zs,
       rcpRen χ χ' rcp q.1 q.2 = Term.var (ysRen χ χ' Ys q) :=
     xCtxFresh_ren hinvχ hfresh
   -- the rules at the holes are ones the enumeration chooses
   obtain ⟨cs, hcs, hlook⟩ :=
-    exists_mem_choiceList (Γ := xRen ρ₀ (Γ₁ ++ [])) (rcp := rcpRen χ χ' rcp)
+    exists_mem_choiceList (Γ := xRen ρ₀ (Γ₁ ++ Γ₂)) (rcp := rcpRen χ χ' rcp)
       (tv := tvRen χ χ' tv) (d.ren hinvχ).ls hrules''
   set Ye : (q : Sigma (Hole S α)) → α q.1 :=
-    ctxYs (xRen ρ₀ (Γ₁ ++ []) ++ []) (Assoc.ren χ σa) (d.ren hinvχ) with hYedef
+    ctxYs (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) (Assoc.ren χ σa) (d.ren hinvχ) with hYedef
   have hrcpls : ∀ q ∈ (d.ren hinvχ).ls,
       rcpOf cs Ye q.1 q.2 = rcpRen χ χ' rcp q.1 q.2 :=
     fun q hq => rcpOf_of_lookup (hlook q hq)
@@ -1493,49 +1513,49 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     exact (hμimg z hz z' hz').1 hz''
   -- and the rest of the premises, each by its own transport
   have hleg'' : ∀ q ∈ (d.ren hinvχ).ls,
-      XRecipeOpen (xRen ρ₀ (Γ₁ ++ [])) (rcpOf cs Ye q.1 q.2) := by
+      XRecipeOpen (xRen ρ₀ Γ₁) (rcpOf cs Ye q.1 q.2) := by
     intro q hq
     rw [hrcpls q hq]
     have h := xCtxLeg_ren (Γ₁ := Γ₁) hinvχ hleg q hq
     rwa [hsys] at h
   have hcovls'' : ∀ q ∈ (d.ren hinvχ).ls,
-      Val.vars (tvOf cs q.1 q.2) ⊆ xCovered (xRen ρ₀ (Γ₁ ++ [])) := by
+      Val.vars (tvOf cs q.1 q.2) ⊆ xCovered (xRen ρ₀ Γ₁) := by
     intro q hq
     rw [htvls q hq]
     have h := xCtxCovls_ren (Γ₁ := Γ₁) hinvχ hcovls q hq
     rwa [hsys] at h
   have hxsfresh'' : ∀ p ∈ Assoc.dom (Assoc.ren χ σa),
-      p ∉ xIntro (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
+      p ∉ xIntro (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
     intro p hp
     obtain ⟨w, hw, rfl⟩ := (hmemdom p).mp hp
-    have h := xCtxXsfresh_ren (Γ₁ := Γ₁) (Γ₂ := []) (xs := Assoc.dom σa) hinvχ hxsfresh
+    have h := xCtxXsfresh_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) (xs := Assoc.dom σa) hinvχ hxsfresh
       (⟨w.1, χ w.1 w.2⟩ : Sigma α) (List.mem_map_of_mem hw)
-    rwa [hsys, xRen_nil] at h
+    rwa [hsys, hsys₂] at h
   have himgsol'' : ∀ p ∈ Assoc.dom (Assoc.ren χ σa),
-      ∀ w ∈ (rcRen χ χ' μ p.1 p.2).varFinset, w ∉ xSolved (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
+      ∀ w ∈ (rcRen χ χ' μ p.1 p.2).varFinset, w ∉ xSolved (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
     intro p hp w hw
     obtain ⟨z, hz, rfl⟩ := (hmemdom p).mp hp
     obtain ⟨z', hz', rfl⟩ := himgvars z w hw
     have h := not_mem_xSolved_ren hinvχ (hμimg z hz z' hz').2
     rw [hΓχ] at h
-    rw [List.append_nil (xRen ρ₀ (Γ₁ ++ []))]
+    rw [← xRen_append]
     exact h
   have hqfo'' : ∀ q ∈ (d.ren hinvχ).pars, ∀ p ∈ (q.2).varFinset,
-      p ∉ xSolved (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
+      p ∉ xSolved (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
     intro q hq p hp
-    have h := xCtxQfo_ren (Γ₁ := Γ₁) (Γ₂ := []) hinvχ hqfo q hq p hp
-    rwa [hsys, xRen_nil] at h
+    have h := xCtxQfo_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) hinvχ hqfo q hq p hp
+    rwa [hsys, hsys₂] at h
   have hqfresh'' : ∀ q ∈ (d.ren hinvχ).pars, ∀ p ∈ (q.2).varFinset,
-      p ∉ xVars (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
+      p ∉ xVars (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
     intro q hq p hp
-    have h := xCtxQfresh_ren (Γ₁ := Γ₁) (Γ₂ := []) hinvχ hqfresh q hq p hp
-    rwa [hsys, xRen_nil] at h
-  have hμ'' : FoOk (rcRen χ χ' μ) (xRen ρ₀ (Γ₁ ++ []) ++ []) := by
-    rw [List.append_nil (xRen ρ₀ (Γ₁ ++ []))]
+    have h := xCtxQfresh_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) hinvχ hqfresh q hq p hp
+    rwa [hsys, hsys₂] at h
+  have hμ'' : FoOk (rcRen χ χ' μ) (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) := by
+    rw [← xRen_append]
     have h := foOk_ren (ρ := χ) (σ := χ') hinvχ.left hμ
     rwa [hΓχ] at h
   have hμfix'' : ctxMatches (ctxMatch cs (d.ren hinvχ).ls) = true →
-      ∀ p ∈ xVars (xRen ρ₀ (Γ₁ ++ []) ++ []), rcRen χ χ' μ p.1 p.2 = Term.var p.2 := by
+      ∀ p ∈ xVars (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂), rcRen χ χ' μ p.1 p.2 = Term.var p.2 := by
     intro hm p hp
     have hν : ∃ ν : Subst S α α, ∀ q ∈ (d.ren hinvχ).ls,
         (q.2).subst ν = tvRen χ χ' tv q.1 q.2 (default : ι) := by
@@ -1546,9 +1566,8 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
         (⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩ : Rule S α)
         (by rw [ctxMatch]; exact List.mem_map_of_mem hq)
       rwa [htvls q hq] at h
-    refine xCtxMufix_ren (Γ₁ := Γ₁) (Γ₂ := []) hinvχ hμfix (default : ι) hν p ?_
-    rw [List.append_nil (xRen ρ₀ (Γ₁ ++ []))] at hp
-    rw [xRen_nil, List.append_nil (xRen χ Γ₁), hsys]
+    refine xCtxMufix_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) hinvχ hμfix (default : ι) hν p ?_
+    rw [hsys, hsys₂]
     exact hp
   -- what the second renaming has to fix: the system's variables and the holes' own
   have hxs'' : ∀ p ∈ Assoc.dom (Assoc.ren χ σa), ∃ q ∈ (d.ren hinvχ).ls,
@@ -1562,16 +1581,16 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     intro p hp w hw
     obtain ⟨z, hz, rfl⟩ := (hmemdom p).mp hp
     exact xCtxMuvars_ren (xs := Assoc.dom σa) hinvχ hμvars _ (List.mem_map_of_mem hz) w hw
-  set V : Set (Sigma α) := xVars (xRen ρ₀ (Γ₁ ++ [])) ∪
+  set V : Set (Sigma α) := xVars (xRen ρ₀ (Γ₁ ++ Γ₂)) ∪
     ⋃ q ∈ (d.ren hinvχ).pars, (↑(q.2).varFinset : Set (Sigma α)) with hVdef
   have hinV : ∀ q ∈ (d.ren hinvχ).ls,
       Val.vars (tvRen χ χ' tv q.1 q.2) ∪ ↑(q.2).varFinset ⊆ V := by
     intro q hq p hp
     rcases hp with hp | hp
-    · refine Or.inl (mem_xVars_of_mem_xCovered ?_)
-      have h := hcovls'' q hq
+    · have h := hcovls'' q hq
       rw [htvls q hq] at h
-      exact h hp
+      exact Or.inl (xVars_mono (by rw [xRen_append]; exact List.subset_append_left ..)
+        (mem_xVars_of_mem_xCovered (h hp)))
     · exact Or.inr (Set.mem_biUnion
         (List.mem_append_left _ (List.mem_append_left _ hq)) hp)
   have hdomV : ∀ p ∈ Assoc.dom (Assoc.ren χ σa), p ∈ V := fun p hp => by
@@ -1588,23 +1607,23 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
       (by
         intro b hb c hc hbc
         rw [hYedef] at hbc
-        exact ctxYs_inj (xRen ρ₀ (Γ₁ ++ []) ++ []) (Assoc.ren χ σa) (d.ren hinvχ)
+        exact ctxYs_inj (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) (Assoc.ren χ σa) (d.ren hinvχ)
           (List.mem_toFinset.mp hb) (List.mem_toFinset.mp hc) hbc)
       (by
         intro b hb hbV
-        refine xCtxYnew_ren (Γ₁ := Γ₁) (Γ₂ := []) (xs := Assoc.dom σa) hinvχ hYnew b
+        refine xCtxYnew_ren (Γ₁ := Γ₁) (Γ₂ := Γ₂) (xs := Assoc.dom σa) hinvχ hYnew b
           (List.mem_toFinset.mp hb) ?_
         rcases hbV with hbV | hbV
         · refine Or.inl (Or.inl ?_)
-          rw [xRen_nil, hsys, List.append_nil (xRen ρ₀ (Γ₁ ++ []))]
+          rw [hsys, hsys₂, ← xRen_append]
           exact hbV
         · exact Or.inr hbV)
       (by
         intro b hb hbV
-        refine ctxYs_notMem (xRen ρ₀ (Γ₁ ++ []) ++ []) (Assoc.ren χ σa) (d.ren hinvχ) b ?_
+        refine ctxYs_notMem (xRen ρ₀ Γ₁ ++ xRen ρ₀ Γ₂) (Assoc.ren χ σa) (d.ren hinvχ) b ?_
         rcases hbV with hbV | hbV
         · refine mem_ctxForbid_of_mem_xVars ?_
-          rw [← hYedef, List.append_nil (xRen ρ₀ (Γ₁ ++ []))]
+          rw [← hYedef, ← xRen_append]
           exact hbV
         · obtain ⟨q, hq, hp⟩ := Set.mem_iUnion₂.mp hbV
           refine mem_ctxForbid_of_mem_vars hq ?_
@@ -1646,7 +1665,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     exact ⟨hpub, rfl⟩
   -- the enumerator makes the step at the renamed datum
   have hmem := mem_stepContext₁_of_mem_context₁At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α))
-    (List.append_nil _).symm hq hlχ hdmem
+    (xRen_append ρ₀ Γ₁ Γ₂) hq hlχ hdmem
     hcs (by
       rw [← hrχ]
       exact context₁At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
@@ -1669,7 +1688,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
       (fun p : Sigma α => (⟨p.1, ω₂ p.1 p.2⟩ : Sigma α)) = Assoc.dom (Assoc.ren χ σa) := by
     rw [List.map_congr_left hdom₂]
     simp
-  have hΔ₂ : xRen ω₂ (xRen ρ₀ (Γ₁ ++ [])) = xRen ρ₀ (Γ₁ ++ []) :=
+  have hΔ₂ : xRen ω₂ (xRen ρ₀ (Γ₁ ++ Γ₂)) = xRen ρ₀ (Γ₁ ++ Γ₂) :=
     xRen_eq_self_of_fix fun p hp => hfixω₂ p (Or.inl hp)
   -- the holes' variables are fixed, and the reduct's are among them
   have hholes₂ : ∀ q ∈ (d.ren hinvχ).pars, ∀ p ∈ (q.2).varFinset, ω₂ p.1 p.2 = p.2 :=
@@ -1724,16 +1743,17 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     rw [xRen_append, ← xSubstFo_ren (ρ := χ) (σ := χ') hinvχ.left,
       xRecordsFo_ren (ρ := χ) (σ := χ') hinvχ]
     simp only [xRen_append, xRen_nil]
-    rw [d.block₁_ren hinvχ, hsys, ← xSubstFo_ren (ρ := ω₂) (σ := ω₂') hinvω₂.left,
+    rw [d.block₁_ren hinvχ, hsys, hsys₂, ← xSubstFo_ren (ρ := ω₂) (σ := ω₂') hinvω₂.left,
       xRecordsFo_ren (ρ := ω₂) (σ := ω₂') hinvω₂]
-    simp only [xRen_append, xRen_nil]
+    simp only [xRen_append]
     rw [hblock₁, hμ₂, ← Assoc.dom_ren, hxs₂]
-  have hΔ₂' : xRen ω₂ (xRen ρ₀ Γ₁) = xRen ρ₀ Γ₁ := by
-    have h : xRen ρ₀ (Γ₁ ++ ([] : XSystem S α ι)) = xRen ρ₀ Γ₁ := by simp
-    rw [← h]
-    exact hΔ₂
-  simp only [xRen_append, xRen_nil]
-  rw [hΔ₂']
+  have hΔ₂' : xRen ω₂ (xRen ρ₀ Γ₁) = xRen ρ₀ Γ₁ :=
+    xRen_eq_self_of_fix fun p hp => hfixω₂ p
+      (Or.inl (xVars_mono (by rw [xRen_append]; exact List.subset_append_left ..) hp))
+  have hΔ₂'' : xRen ω₂ (xRen ρ₀ Γ₂) = xRen ρ₀ Γ₂ :=
+    xRen_eq_self_of_fix fun p hp => hfixω₂ p
+      (Or.inl (xVars_mono (by rw [xRen_append]; exact List.subset_append_right ..) hp))
+  rw [hΔ₂', hΔ₂'']
 
 end CoveredImitate
 
@@ -2009,18 +2029,17 @@ end Search
 /-! ## And what is left
 
 `stdReach_complete` says it exactly: the search's completeness **is** that the derivation be one
-the enumerators make (`XStdEnum`). Of the ten rules,
+the enumerators make (`XStdEnum`). All ten rules' coverings are theorems — the ledger above says at
+what datum each is read — so what is left is the *construction*: that §4.4's derivation can be run
+making the two choices the enumerators fix, the record list every rule that unifies keeps and the
+order a decomposition lists each group of holes in.
 
-* four have their step covered on the nose at the datum the enumerator produces — `Coalesce`,
-  `Constrain`, `Project` (whose unifiers are determined by the record list the enumerator makes)
-  and `Discard` (whose oracle is complete);
-* two have theirs up to a renaming — `Relate` and `Imitate`, which invent names;
-* three are open — `Narrowing` and the two `Context` rules, which read a fresh copy of a *rule*.
-  What they need is the renaming transport: a step at one injective copy is a step at another under
-  the renaming between the copies (`xMainStep_narrowing_ren` and the `Context` replays are the
-  machinery, and `renClosureInj` is now the set that makes the two copies comparable), and then the
-  two unifiers agree at the record list, which is `Mgu.eq_of_suppIn` read as `Constrain`'s
-  completeness reads it.
+`Compute/Enum.lean` is that re-run, rule by rule. Two of the five main steps are done: `Constrain`
+and `Narrowing` record the unifier §2.2's algorithm computes (`exists_unify_of_isubst_eq`, whose
+fuel is a bound by `unify_mono`), which is what their coverings are read at. `Relate` needs nothing,
+inventing no list. The two `Context` rules need the same move at the matcher's unifier and, besides
+it, the hole order — and their case of §4.4 has still to be split at those choices as `Constrain`'s
+and `Narrowing`'s now are.
 
 **And the obligation is at the derivation, not at every step the rules allow, because the latter is
 false.** A rule that unifies records the variables its unifier moves as a *list*, and the rule pins
