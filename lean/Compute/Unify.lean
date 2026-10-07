@@ -43,6 +43,15 @@ inductive Answer (S : Signature) (α : S.Srt → Type) where
   | /-- The fuel ran out. -/
     outOfFuel
 
+/-- Whether the answer is a failure — a `Prop`-level comparison would ask for equality of
+substitutions, which is not what the test needs. -/
+def Answer.isFail : Answer S α → Bool
+  | .fail => true
+  | _ => false
+
+@[simp] theorem Answer.isFail_iff {a : Answer S α} : a.isFail = true ↔ a = .fail := by
+  cases a <;> simp [Answer.isFail]
+
 /-- The substitution an answer carries, if it has one. -/
 def Answer.toOption : Answer S α → Option (Assoc S α)
   | .success σ => some σ

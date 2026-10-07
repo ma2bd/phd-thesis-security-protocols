@@ -28,7 +28,34 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- Whether a term is an application, which is the guard the pre-resolution rules share. -/
+def isApp {τ : S.Srt} : Term S α τ → Bool
+  | .var _ => false
+  | .app .. => true
+
+@[simp] theorem isApp_var {τ : S.Srt} (x : α τ) : isApp (Term.var x) = false := rfl
+
+@[simp] theorem isApp_app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    isApp (Term.app f hf ts) = true := rfl
+
+/-- Whether a term's head symbol is private, which is what `Fail` asks of the constraint. -/
+def headNotPub [Kinds S] [DecidablePred (Kinds.Pub (S := S))] {τ : S.Srt} :
+    Term S α τ → Bool
+  | .var _ => false
+  | .app f _ _ => !decide (Kinds.Pub f)
+
+@[simp] theorem headNotPub_var [Kinds S] [DecidablePred (Kinds.Pub (S := S))] {τ : S.Srt}
+    (x : α τ) : headNotPub (Term.var x) = false := rfl
+
+@[simp] theorem headNotPub_app [Kinds S] [DecidablePred (Kinds.Pub (S := S))] {τ : S.Srt}
+    (f : S.Op) (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    headNotPub (Term.app f hf ts) = !decide (Kinds.Pub f) := rfl
+
+variable [DecidableEq (Sigma α)]
 
 /-! ## Coalesce
 
@@ -413,5 +440,306 @@ theorem stepImitate_sound [Subsingleton ι] {Γ Δ : XSystem S α ι} (h : Δ �
   exact imitateAt_sound (fun p hp => mem_xVarsFinset.mpr hp) h
 
 end Imitate
+
+/-- **`Project` read at a value given by an equation**, as `XStep.fail'` and `XStep.imitate'`
+are. -/
+theorem XStep.project' [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {tX t : Val S α ι τ}
+    {M : Term S α τ} {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) {μ : Subst S α α}
+    {xs : List (Sigma α)} (ht : tX = fun j => Term.app f hf fun i => ts i j)
+    (hrule : XRule (Γ₁ ++ XItem.ded X tX :: Γ₂) M t)
+    (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hcovt : Val.vars t ⊆ xCovered Γ₁)
+    (hunif : Val.isubst (diag μ) t = Val.isubst (diag μ) tX)
+    (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = .var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars tX) (hxsnd : xs.Nodup)
+    (hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X tX :: Γ₂))
+    (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
+      q ∉ xSolved (Γ₁ ++ XItem.ded X tX :: Γ₂))
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars tX)
+    (hmgu : ∀ i : ι, Mgu μ [(⟨τ, t i, tX i⟩ : Rule S α)]) :
+    XStep (Γ₁ ++ XItem.ded X tX :: Γ₂)
+      (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo xs μ)) := by
+  subst ht
+  exact XStep.project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars
+    hmgu
+
+/-! ## Project
+
+The fourth rule, and the one that puts the most on the enumerator: an environment rule of the system
+whose term unifies with the constraint's, with the rule's recipe legal at the constraint's position.
+Three of its premises are about the recipe and the value rather than the unifier — legality, that
+the constraint's own variable does not occur in the recipe, and that the value's variables are
+covered by what comes before — and all three are decidable, legality because a term's symbols are a
+finite set with an `↔` to `Occurs` (`decidableXRecipeOpen`).
+
+The constraint's value has to be an application: a constraint on a variable is pre-resolved and no
+pre-resolution rule fires at it. The enumerator only needs that as a **guard**, not as data, so it
+tests it with a `Bool` and the proof recovers the decomposition.
+-/
+
+section Project
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [Inhabited ι]
+  [Fintype ι]
+
+/-- **The step itself**, with everything at one sort and the unifier found. -/
+def projectOne (fuel : Nat) (Γ Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) (tX : Val S α ι τ)
+    (M : Term S α τ) (t : Val S α ι τ) (Γ₂ : XSystem S α ι) : List (XSystem S α ι) :=
+  match unify fuel [⟨τ, t default, tX default⟩] [] with
+  | .success σ =>
+    if XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
+        (∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Γ₁) ∧
+        (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset Γ) ∧
+        (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ xSolvedFinset Γ) ∧
+        (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset
+          (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
+    then [xSubstFo (Assoc.toSubst σ)
+      (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
+    else []
+  | _ => []
+
+theorem projectOne_success {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {Γ₂ : XSystem S α ι} {σ : Assoc S α}
+    (h : unify fuel [⟨τ, t default, tX default⟩] [] = .success σ) :
+    projectOne fuel Γ Γ₁ X tX M t Γ₂ =
+      (if XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
+          (∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Γ₁) ∧
+          (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset Γ) ∧
+          (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ xSolvedFinset Γ) ∧
+          (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset
+            (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)))
+        then [xSubstFo (Assoc.toSubst σ)
+          (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+            xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
+        else []) := by
+  rw [projectOne, h]
+
+theorem projectOne_fail {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {Γ₂ : XSystem S α ι}
+    (h : unify fuel [⟨τ, t default, tX default⟩] [] = .fail) :
+    projectOne fuel Γ Γ₁ X tX M t Γ₂ = [] := by
+  rw [projectOne, h]
+
+theorem projectOne_outOfFuel {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {Γ₂ : XSystem S α ι}
+    (h : unify fuel [⟨τ, t default, tX default⟩] [] = .outOfFuel) :
+    projectOne fuel Γ Γ₁ X tX M t Γ₂ = [] := by
+  rw [projectOne, h]
+
+variable [DecidableEq S.Srt]
+
+/-- **`Project` at a position and an environment rule**, if the rule applies there. -/
+def projectAt (fuel : Nat) (Γ Γ₁ : XSystem S α ι) (itX itR : XItem S α ι)
+    (Γ₂ : XSystem S α ι) : List (XSystem S α ι) :=
+  match itX, itR with
+  | .ded (τ := τX) X tX, .know (τ := τR) M t =>
+    if isApp (tX default) then
+      if h : τR = τX then
+        projectOne fuel Γ Γ₁ X tX (cast (congrArg (Term S α) h) M)
+          (cast (congrArg (Val S α ι) h) t) Γ₂
+      else []
+    else []
+  | _, _ => []
+
+/-- Its equation at an environment rule of the constraint's own sort. -/
+theorem projectAt_ded_know (fuel : Nat) (Γ Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ)
+    (tX : Val S α ι τ) (M : Term S α τ) (t : Val S α ι τ) (Γ₂ : XSystem S α ι) :
+    projectAt fuel Γ Γ₁ (XItem.ded X tX) (XItem.know M t) Γ₂ =
+      (if isApp (tX default) then projectOne fuel Γ Γ₁ X tX M t Γ₂ else []) := by
+  simp [projectAt]
+
+
+/-- And at an environment rule of another sort, where nothing applies. -/
+theorem projectAt_ded_know_of_ne (fuel : Nat) (Γ Γ₁ : XSystem S α ι) {τX τR : S.Srt} (X : α τX)
+    (tX : Val S α ι τX) (M : Term S α τR) (t : Val S α ι τR) (Γ₂ : XSystem S α ι)
+    (h : τR ≠ τX) : projectAt fuel Γ Γ₁ (XItem.ded X tX) (XItem.know M t) Γ₂ = [] := by
+  simp [projectAt, h]
+
+/-- **Soundness at a position and an environment rule.** -/
+theorem projectAt_sound [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι}
+    {itX itR : XItem S α ι} {Δ : XSystem S α ι} (hR : itR ∈ Γ₁ ++ itX :: Γ₂)
+    (h : Δ ∈ projectAt fuel (Γ₁ ++ itX :: Γ₂) Γ₁ itX itR Γ₂) :
+    XStep (Γ₁ ++ itX :: Γ₂) (some Δ) := by
+  cases itX with
+  | @ded τX X tX =>
+    cases itR with
+    | @know τR M t =>
+      by_cases hτ : τR = τX
+      case neg => rw [projectAt_ded_know_of_ne _ _ _ _ _ _ _ _ hτ] at h; exact absurd h (by simp)
+      case pos =>
+        subst hτ
+        rw [projectAt_ded_know] at h
+        split at h
+        case isFalse => exact absurd h (by simp)
+        case isTrue happ =>
+          cases hd : tX default with
+          | var y => rw [hd] at happ; simp at happ
+          | app f hf args =>
+            cases hu : unify fuel [(⟨_, t default, tX default⟩ : Rule S α)] [] with
+            | fail => rw [projectOne_fail hu] at h; exact absurd h (by simp)
+            | outOfFuel => rw [projectOne_outOfFuel hu] at h; exact absurd h (by simp)
+            | success σ =>
+              rw [projectOne_success hu] at h
+              split at h
+              case isFalse => exact absurd h (by simp)
+              case isTrue htests =>
+                obtain ⟨hleg, hX, hcov, hintro, himgsol, hfosol⟩ := htests
+                rw [List.mem_singleton] at h
+                subst h
+                obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hu
+                have ht : tX = fun j => Term.app f hf fun i => (fun i (_ : ι) => args i) i j := by
+                  rw [val_eq_diag tX default, hd]
+                refine XStep.project' hf (fun i (_ : ι) => args i) ht hR hleg hX ?_ ?_ ?_
+                  (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) ?_ (unify_dom_nodup hu)
+                  ?_ ?_ ?_ ?_
+                · exact fun p hp => mem_xCoveredFinset.mp (hcov p (Val.mem_varsFinset hp))
+                · exact (isubst_diag_eq_iff (default : ι)).mpr
+                    (hmgu.unifies _ (List.mem_cons_self ..))
+                · intro p hp
+                  refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
+                  exact hfosol p hc (mem_xSolvedFinset.mpr hp)
+                · exact fun p hp => mem_vars_of_mem_eqnVars_single t tX default
+                    (unify_dom_subset hu hp)
+                · exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr hc)
+                · exact fun p hp q hq => ⟨unify_img_not_mem_dom hu hp hq,
+                    fun hc => himgsol p hp q hq (mem_xSolvedFinset.mpr hc)⟩
+                · exact fun p hp q hq => mem_vars_of_mem_eqnVars_single t tX default
+                    (himgIn p (unify_dom_subset hu hp) q hq)
+                · intro i
+                  rw [val_apply_eq t i (default : ι), val_apply_eq tX i (default : ι)]
+                  exact hmgu
+    | _ => exact absurd h (by simp [projectAt])
+  | _ => exact absurd h (by simp [projectAt])
+
+/-- **The enumerator**: every constraint of the system against every environment rule of it. -/
+def stepProject (fuel : Nat) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  (splits Γ).flatMap fun s => Γ.flatMap fun itR => projectAt fuel Γ s.1 s.2.1 itR s.2.2
+
+/-- **Soundness.** -/
+theorem stepProject_sound [Subsingleton ι] {fuel : Nat} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepProject fuel Γ) : XStep Γ (some Δ) := by
+  rw [stepProject, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨itR, hitR, h⟩ := h
+  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  rw [hΓ] at h hitR ⊢
+  exact projectAt_sound hitR h
+
+end Project
+
+/-! ## Fail
+
+The fifth rule, and the only one whose premise is a claim about *all* substitutions: the constraint
+asks for a term whose head is private, and **no** environment rule meets it. What makes that
+decidable is layer 2's three-valued answer — `fail` is a proof that there is no unifier, where
+`outOfFuel` would prove nothing — together with the observation that a rule imposes no obligation
+when one of the conditions `Project` would need of it already fails. So the test at one rule is a
+disjunction: either it does not apply, or its term does not unify with the constraint's.
+
+`Fail` answers `none`, so what it enumerates is not a list of systems but a **verdict**, and the
+test is a `Bool` throughout.
+-/
+
+section Fail
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [Inhabited ι]
+  [Fintype ι]
+
+/-- **What `Fail` asks of one environment rule**: either it does not apply at this constraint, or
+its term does not unify with the constraint's. -/
+def FailOne (fuel : Nat) (Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) (tX : Val S α ι τ)
+    (M : Term S α τ) (t : Val S α ι τ) : Prop :=
+  ¬ (XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
+      ∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Γ₁) ∨
+    (unify fuel [⟨τ, t default, tX default⟩] []).isFail = true
+
+instance decidableFailOne {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} :
+    Decidable (FailOne fuel Γ₁ X tX M t) :=
+  decidable_of_iff (¬ (XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧
+      ∀ p ∈ Val.varsFinset t, p ∈ xCoveredFinset Γ₁) ∨
+    (unify fuel [⟨τ, t default, tX default⟩] []).isFail = true) Iff.rfl
+
+variable [DecidableEq S.Srt]
+
+/-- The test at one item of the system. -/
+def failAt (fuel : Nat) (Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) (tX : Val S α ι τ)
+    (itR : XItem S α ι) : Bool := by
+  cases itR with
+  | @know τR M t =>
+    exact if h : τR = τ then
+        decide (FailOne fuel Γ₁ X tX (cast (congrArg (Term S α) h) M)
+          (cast (congrArg (Val S α ι) h) t))
+      else true
+  | _ => exact true
+
+theorem failAt_know (fuel : Nat) (Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) (tX : Val S α ι τ)
+    (M : Term S α τ) (t : Val S α ι τ) :
+    failAt fuel Γ₁ X tX (XItem.know M t) = decide (FailOne fuel Γ₁ X tX M t) := by
+  simp [failAt]
+
+/-- **Whether `Fail` applies at a constraint.** -/
+def failsAt (fuel : Nat) (Γ Γ₁ : XSystem S α ι) (itX : XItem S α ι) : Bool := by
+  cases itX with
+  | ded X tX => exact headNotPub (tX default) && Γ.all fun itR => failAt fuel Γ₁ X tX itR
+  | _ => exact false
+
+theorem failsAt_ded (fuel : Nat) (Γ Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ)
+    (tX : Val S α ι τ) :
+    failsAt fuel Γ Γ₁ (XItem.ded X tX)
+      = (headNotPub (tX default) && Γ.all fun itR => failAt fuel Γ₁ X tX itR) := by
+  simp [failsAt]
+
+/-- **The verdict**: whether some constraint of the system fails. -/
+def stepFail (fuel : Nat) (Γ : XSystem S α ι) : Bool :=
+  (splits Γ).any fun s => failsAt fuel Γ s.1 s.2.1
+
+
+/-- **Soundness**: the verdict is a proof that the system has no solution, which is what
+`XStep … none` says. -/
+theorem failsAt_sound [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {itX : XItem S α ι}
+    (h : failsAt fuel (Γ₁ ++ itX :: Γ₂) Γ₁ itX = true) : XStep (Γ₁ ++ itX :: Γ₂) none := by
+  cases itX with
+  | ded X tX =>
+    rw [failsAt_ded, Bool.and_eq_true] at h
+    obtain ⟨hhead, hall⟩ := h
+    cases hd : tX default with
+    | var y => rw [hd] at hhead; simp at hhead
+    | app f hf args =>
+      rw [hd] at hhead
+      simp only [headNotPub_app, Bool.not_eq_true', decide_eq_false_iff_not] at hhead
+      have ht : tX = fun j => Term.app f hf fun i => (fun i (_ : ι) => args i) i j := by
+        rw [val_eq_diag tX default, hd]
+      refine XStep.fail' hf hhead (fun i (_ : ι) => args i) ht ?_
+      intro M t hrule hleg hX hcov μ xs _ _ _ _ _ _ _ _
+      have hfa := List.all_eq_true.mp hall (XItem.know M t) hrule
+      rw [failAt_know, decide_eq_true_eq] at hfa
+      rcases hfa with hc | hunif
+      · exact absurd ⟨hleg, hX, fun p hp =>
+          mem_xCoveredFinset.mpr (hcov (Val.mem_vars_of_mem_varsFinset hp))⟩ hc
+      · intro heq
+        rw [Answer.isFail_iff] at hunif
+        refine unify_fail _ _ _ hunif μ ⟨?_, solves_nil μ⟩
+        intro e he
+        rw [List.mem_singleton] at he
+        subst he
+        exact (isubst_diag_eq_iff (default : ι)).mp heq
+  | _ => exact absurd h (by simp [failsAt])
+
+/-- **And the verdict for the system.** -/
+theorem stepFail_sound [Subsingleton ι] {fuel : Nat} {Γ : XSystem S α ι}
+    (h : stepFail fuel Γ = true) : XStep Γ none := by
+  rw [stepFail, List.any_eq_true] at h
+  obtain ⟨s, hs, h⟩ := h
+  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  rw [hΓ] at h ⊢
+  exact failsAt_sound h
+
+end Fail
 
 end Compute

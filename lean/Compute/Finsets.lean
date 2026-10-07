@@ -232,4 +232,35 @@ instance decidableMemXCovered [Fintype ι] : Decidable (p ∈ xCovered Γ) :=
 
 end Decidable
 
+/-! ## Recipes
+
+`Project` and `Discard` ask for a recipe to be **legal at a position**: a public term over the
+parameters published so far and the second-order variables introduced so far. Both halves are
+decidable — the first because the symbols of a term are a finite set with an `↔` to `Occurs`
+(`mem_opFinset`), the second because the two readings have finite twins — and an enumerator has to
+test it.
+-/
+
+section Recipes
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op]
+
+instance decidablePubTerm {τ : S.Srt} {M : Term S α τ} : Decidable (PubTerm M) :=
+  decidable_of_iff (∀ f ∈ opFinset M, Kinds.Pub f)
+    ⟨fun h f hf => h f (mem_opFinset.mpr hf), fun h f hf => h f (mem_opFinset.mp hf)⟩
+
+instance decidableXRecipeOpen {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} :
+    Decidable (XRecipeOpen Γ M) :=
+  decidable_of_iff (PubTerm M ∧ ∀ p ∈ M.varFinset, p ∈ xParsFinset Γ ∪ xDedFinset Γ) (by
+    rw [XRecipeOpen, RecipeIn]
+    refine and_congr_right fun _ => ⟨fun h p hp => ?_, fun h p hp => ?_⟩
+    · rcases Finset.mem_union.mp (h p (Finset.mem_coe.mp hp)) with hc | hc
+      · exact Or.inl (mem_xParsFinset.mp hc)
+      · exact Or.inr (mem_xDedFinset.mp hc)
+    · rcases h (Finset.mem_coe.mpr hp) with hc | hc
+      · exact Finset.mem_union_left _ (mem_xParsFinset.mpr hc)
+      · exact Finset.mem_union_right _ (mem_xDedFinset.mpr hc))
+
+end Recipes
+
 end Compute

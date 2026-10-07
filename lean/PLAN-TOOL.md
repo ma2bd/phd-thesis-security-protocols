@@ -171,7 +171,7 @@ the textbook algorithm, whose output can be exponentially larger than its input 
 statement. Anything polynomial — §4.6's bounds, finding 120 — needs the dag representation, not
 this.
 
-### 3 · `Compute/Steps.lean` — ten enumerators — **three done**
+### 3 · `Compute/Steps.lean` — ten enumerators — **five done, `XStep` complete**
 `stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
 `stepConstrain`, `stepContext₁`, `stepContext₂`, `stepRelate`, each `XSystem → List XSystem` (or
 `List (XSystem × Data)` where a later proof needs the datum). Two refinement statements per rule:
@@ -246,6 +246,27 @@ system's item not being definitionally of the matched shape; and the diagonal re
 which is `val_eq_diag`. Completeness here is genuinely *up to renaming*, the rule allowing any
 fresh family where the enumerator picks one, so it waits for the `XRenEq` statement the remaining
 rules share.
+
+**`Project` is done** (soundness), and with it the pattern for every rule that both unifies and
+reads the system: three of its premises are about the recipe and the value rather than the unifier —
+legality at the position, that the constraint's own variable does not occur in the recipe, and that
+the value's variables are covered by what comes before — and all three are decidable, legality
+because a term's symbols are a finite set with an `↔` to `Occurs`, so `Compute/Finsets.lean` gained
+`decidablePubTerm` and `decidableXRecipeOpen`. The constraint's value has to be an **application**,
+a constraint on a variable being pre-resolved; the enumerator needs that only as a guard, so it
+tests it with a `Bool` (`isApp`) and the proof recovers the decomposition.
+
+**`Fail` is done** (soundness), and it is the one rule whose premise is a claim about *all*
+substitutions. What makes it decidable is layer 2's three-valued answer: `fail` is a proof that
+there is no unifier, where `outOfFuel` would prove nothing. The other half of the argument is that a
+rule imposes no obligation when a condition `Project` would need of it already fails, so the test at
+one rule is a disjunction — it does not apply, or its term does not unify — and the test at a
+constraint is that *every* rule of the system passes it. `Fail` answers `none`, so what it
+enumerates is a **verdict**, and the test is a `Bool` throughout.
+
+**With those four, `XStep` is covered**: `Coalesce`, `Imitate`, `Project`, `Fail` are the whole of
+Table 4.1 as the development states it, so the priority phase needs only `Discard` and the main
+phase only `Narrowing`, `Relate` and the two `Context` rules.
 
 ### 4 · `Compute/Search.lean` — the procedure
 Saturate the priority rules (terminating by §4.1.3's `prioMeas`), then branch on the main rules,

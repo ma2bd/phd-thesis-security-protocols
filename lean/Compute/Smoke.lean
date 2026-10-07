@@ -162,4 +162,23 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
    ((stepImitate [Procedure.XItem.ded (0 : var ()) t]).head?.map List.length).getD 0,
    (stepImitate [Procedure.XItem.ded (0 : var ()) n]).length)
 
+-- **And the fourth and fifth rules'**: `Project` fires where an environment rule's ground term
+-- unifies with the constraint's and its recipe is legal at that position, and `Fail` is the verdict
+-- at a constraint on a private symbol with no rule to meet it — while a public head leaves `Fail`
+-- silent, `Imitate` being what applies there.
+/-- info: (1, 4, true, false) -/
+#guard_msgs in
+#eval
+  let w : var () := 2
+  let tG : Val sig var Unit () := fun _ => encT (nmT 2) (nmT 3)
+  let tX : Val sig var Unit () := fun _ => encT (nmT 2) (Term.var 1)
+  let Γ : Procedure.XSystem sig var Unit :=
+    [.pub w, .know (Term.var w) tG, Procedure.XItem.ded (0 : var ()) tX]
+  let nm : Val sig var Unit () := fun _ => nmT 1
+  let pub : Val sig var Unit () := fun _ => encT (nmT 1) (nmT 2)
+  ((stepProject 20 Γ).length,
+   ((stepProject 20 Γ).head?.map List.length).getD 0,
+   stepFail 20 [Procedure.XItem.ded (0 : var ()) nm],
+   stepFail 20 [Procedure.XItem.ded (0 : var ()) pub])
+
 end Compute
