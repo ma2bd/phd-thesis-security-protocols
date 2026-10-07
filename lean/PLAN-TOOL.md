@@ -511,20 +511,24 @@ What is **not** done, and why.
   coverings are now carried one per step by `XPreEnum` and `XStdEnum`. What the chain ends at is
   that a standard derivation to a resolved system can be replaced by one the enumerators make.
 
-  **Four of the ten coverings are now theorems in exactly that currency**: `preCovered_coalesce`,
-  `preCovered_imitate` and `mainCovered_relate`, the three rules that keep no record list, and
-  `mainCovered_constrain`, the first that unifies — whose covering holds at the record list the
-  enumerator's own unifier makes, finding 140 read as a hypothesis, the renamed reading being the
-  same reading because the unifier is equivariant. Each is the rule's own completeness composed with
-  its replay under a renaming — the replay being what lets the
-  covering be read at *any* renaming of the system the step starts from, which is what the induction
-  spends. The seven others unify or guess a recipe; four of those have their completeness at the
-  datum the enumerator produces, and what stands between that and a covering is the record order —
-  for which the unifier's **equivariance** is now available: `unify_ren` says it takes the same
-  branches at a renamed problem, fails in the same place, and records the same variables in the same
-  order, so the order is a condition at one system rather than at all of its renamings.
+  **Eight of the ten rules are now accounted for in exactly that currency, and two are open.**
+  Three keep no record list and have their covering outright — `preCovered_coalesce`,
+  `preCovered_imitate`, `mainCovered_relate`. Two unify and have theirs at the record list the
+  enumerator's own unifier makes, finding 140 read as a hypothesis — `mainCovered_constrain` and
+  `preCovered_project`, the second carrying an environment rule and a position besides; for those
+  the renamed reading is the same reading because the unifier is **equivariant** (`unify_ren`: the
+  same branches, the same failure, the same records in the same order). `Narrowing` is the eighth and
+  the first that reads a fresh copy of a *rewrite rule*: the derivation picks a copy and the
+  enumerator mints another, so the two steps agree only up to the renaming **between the copies**,
+  which `exists_renInv_copies` supplies and which fixes the system — and the replacement being a
+  function (`eq_of_replaces`) leaves nothing else of the conclusion to guess. `Discard` is
+  enumerated on the nose and is not a covering at all, being a priority rule, and `Fail` never fires
+  where the search branches. Each covering is the rule's own completeness composed with its replay
+  under a renaming, the replay being what lets it be read at *any* renaming of the system the step
+  starts from, which is what the induction spends. The two left are the `Context` rules, which read
+  a fresh copy of a rule as `Narrowing` does and cut it by a decomposition besides.
 
-  So what is left of completeness is that one and the three coverings
+  So what is left of completeness is that one and the two coverings
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's
@@ -570,7 +574,7 @@ function: `exists_searchFirst_of_sol` says that if the system the user wrote has
 `searchFirst` *finds* a resolved system, at some fuel, depth and number of phases. Besides the
 chapter's own hypotheses about `ℛ` it rests on **one** assumption, and it is the one the development
 names: that a standard derivation to a resolved system can be replaced by one the enumerators make,
-at a fuel that also settles the endpoint's verdict (`henum`). Seven of the ten rules have their
+at a fuel that also settles the endpoint's verdict (`henum`). Eight of the ten rules have their
 covering, and besides the three that are open the assumption carries the record order of
 finding 140. Getting there needed the bridge soundness already crosses, read the other way — `stdReach`
 is what the statements are about and `stdFind` is what runs, so each `Find` function returning
