@@ -318,8 +318,35 @@ never *iterate* over. `Narrowing` iterates twice, over the nodes of the system a
 variables of a rule, so both readings had to be lists from the start (`Compute/Lists.lean`:
 `Term.varList`, `Term.subtermsList`, `xStList`), with the finite twins kept for the tests.
 
-So what is left of layer 3 is the two `Context` rules, which read Definition 4.5's decompositions
-and are, with twenty-odd premises each, the heaviest of the ten by a wide margin.
+### 3b · `Compute/Context.lean` — the heaviest two — **`Context-2` is in**
+
+The two `Context` rules read Definition 4.5's decompositions and are, with twenty-odd premises each,
+the heaviest of the ten by a wide margin. `Context-2` — the branch that learns **no** environment
+rule, the rule's right-hand side being covered by the same decomposition — is enumerated and sound
+(`stepContext₂_sound`), and the search takes it.
+
+What makes it fit in one file is that the rule branches on a choice **per hole**, so `piList`'s
+`Fin n` shape is the wrong one: the product is taken along the list of holes instead, as a list of
+*dependent* triples `⟨q, M, t⟩` (`choiceList`), which identifies the sort each `know` item carries
+once, where the item is read (`knowList`), and never again. `rcp` and `tv` are then **lookups** in
+that list (`rcpOf`, `tvOf`), and two of the premises hold by construction: a hole of `d.ls` finds
+its chosen rule, so `hrules` is `know_rcpOf`; a hole of `d.ys ++ d.zs` finds nothing and takes the
+fresh variable, so `hfresh` is `rcpOf_var`. The variables the block introduces are minted by a
+**key-indexed** fresh family (`freshKeyList`, `Compute/Fresh.lean`), `freshFam`'s construction read
+along a list of keys rather than along `Fin n`, against everything the rule asks them to avoid: the
+system's variables, the unifier's own support, and the rule's variables at the holes.
+
+Two of the premises are not decidable checks on the system and are worth naming.
+
+* `hmgu` asks for a most general unifier of `tv q =? q` at **every** index, which is one problem in
+  the chapter's setting (`Subsingleton ι`) and layer 2 answers it.
+* `hμfix` is the **only conditional premise in the ten rules**: the unifier must fix the system's
+  variables, but only *if* the `lᵢ` can be matched into the values the chosen rules compute. So the
+  enumerator decides its hypothesis — one-sided matching decides exactly that (`matchEqns_isSome`,
+  read contrapositively) — and asks for the conclusion only when the hypothesis holds.
+
+So what is left of layer 3 is `Context-1`, the branch that **adds** an environment rule: the one
+that lets the attacker learn to decrypt, and so the one the protocol examples need.
 
 ### 4 · `Compute/Search.lean` — the procedure — **the sound half is done**
 Two pieces, and both are in.
@@ -341,8 +368,8 @@ a standard derivation to a resolved system, which is the right-hand side of
 
 What is **not** done, and why.
 
-* **Completeness.** Two of the ten rules are missing from the main steps (the `Context` rules), so a
-  system that needs one is not found; and the bound on a standard derivation's *length* — what would
+* **Completeness.** One of the ten rules is missing from the main steps (`Context-1`), so a
+  system that needs it is not found; and the bound on a standard derivation's *length* — what would
   turn "not found within these bounds" into "unsatisfiable" — is finding 120's open end. So `false`
   means *not found*, never *unsatisfiable*, and the statement to aim for stays
   `Satisfiable → ∃ n, search n … = true`.

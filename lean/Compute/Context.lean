@@ -1,0 +1,608 @@
+import Compute.Steps
+import Compute.Decomp
+import Compute.Rewrite
+
+/-!
+# The two `Context` rules, enumerated
+
+Layer 3's last two rules, and the only two that read §4.1's **decompositions**. `Context` fires at a
+rewrite rule `l → r` of `ℛ`, a decomposition `D[l₁,…,lₙ,y₁,…,y_p,z₁,…,z_q]` of its left-hand side,
+and an environment rule of the system for each `lᵢ` — so what the rule branches on is a choice
+*per hole*, which is why `Compute/Deduce.lean`'s `piList` is not the right shape here and the
+product is taken along the list of holes instead.
+
+Three readings make the premises come out:
+
+* the decomposition comes from `decompList`, which builds a `Decomp` outright for each public cut of
+  the rule's left-hand side;
+* the choice of an environment rule at each hole is a list of **dependent** triples
+  `⟨q, M, t⟩`, so that the sort each `know` item carries is identified once, where the item is read
+  (`knowList`), and never again;
+* `rcp` and `tv` are then *lookups* in that list, which is what makes `hrules` and `hfresh` hold by
+  construction: a hole of `d.ls` finds its chosen rule, and a hole of `d.ys ++ d.zs` finds nothing
+  and so takes the fresh variable `Ys` gives it.
+-/
+
+namespace Compute
+
+open Preliminaires Specification Procedure
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-! ## The two-way splits
+
+`Context` cuts the system in two, with no item singled out, where the other rules cut it at an item.
+-/
+
+section Splits
+
+/-- The two-way splits of a system — `Context` cuts it in two, with no item singled out. -/
+def splits2 : (Γ : XSystem S α ι) → List (XSystem S α ι × XSystem S α ι)
+  | [] => [([], [])]
+  | it :: rest => ([], it :: rest) :: (splits2 rest).map fun s => (it :: s.1, s.2)
+
+theorem eq_of_mem_splits2 : ∀ {Γ : XSystem S α ι} {s : XSystem S α ι × XSystem S α ι},
+    s ∈ splits2 Γ → Γ = s.1 ++ s.2
+  | [], s, h => by
+    rw [splits2, List.mem_singleton] at h
+    subst h
+    rfl
+  | it :: rest, s, h => by
+    rw [splits2, List.mem_cons] at h
+    rcases h with rfl | h
+    · rfl
+    · rw [List.mem_map] at h
+      obtain ⟨s', hs', rfl⟩ := h
+      rw [List.cons_append]
+      exact congrArg _ (eq_of_mem_splits2 hs')
+
+end Splits
+
+/-! ## The environment rules at a sort
+
+`hrules` asks for a `know` item of the system at the hole's own sort, and an item of the system
+carries its sort with it. The sort is identified **here**, once, and what comes out is already at
+the sort asked for.
+-/
+
+section Know
+
+variable [DecidableEq S.Srt]
+
+/-- **The environment rules of a system at a given sort.** -/
+def knowList (τ : S.Srt) (Γ : XSystem S α ι) : List (Term S α τ × Val S α ι τ) :=
+  Γ.filterMap fun it =>
+    match it with
+    | @XItem.know _ _ _ υ M t => if h : υ = τ then some (h ▸ M, h ▸ t) else none
+    | _ => none
+
+/-- **And each of them is one.** -/
+theorem mem_knowList {τ : S.Srt} {Γ : XSystem S α ι} {M : Term S α τ} {t : Val S α ι τ}
+    (h : (M, t) ∈ knowList τ Γ) : XItem.know M t ∈ Γ := by
+  rw [knowList, List.mem_filterMap] at h
+  obtain ⟨it, hit, he⟩ := h
+  cases it with
+  | @know υ M' t' =>
+    by_cases hυ : υ = τ
+    · subst hυ
+      simp only [dite_eq_ite] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact hit
+    · simp [hυ] at he
+  | _ => exact absurd he (by simp)
+
+end Know
+
+/-! ## A choice of environment rule at each hole -/
+
+section Choice
+
+variable [DecidableEq S.Srt]
+
+/-- A hole together with the environment rule chosen for it. -/
+abbrev HoleRule (S : Signature) (α : S.Srt → Type) (ι : Type) : Type :=
+  (q : Sigma (Hole S α)) × Term S α q.1 × Val S α ι q.1
+
+/-- **Every way of choosing an environment rule for each hole of a list.** -/
+def choiceList (Γ : XSystem S α ι) : List (Sigma (Hole S α)) → List (List (HoleRule S α ι))
+  | [] => [[]]
+  | q :: qs => (knowList q.1 Γ).flatMap fun v =>
+      (choiceList Γ qs).map fun cs => (⟨q, v⟩ : HoleRule S α ι) :: cs
+
+/-- **What a choice holds are environment rules of the system.** -/
+theorem mem_choiceList_know {Γ : XSystem S α ι} : ∀ {qs : List (Sigma (Hole S α))}
+    {cs : List (HoleRule S α ι)}, cs ∈ choiceList Γ qs →
+    ∀ c ∈ cs, XItem.know c.2.1 c.2.2 ∈ Γ
+  | [], cs, h, c, hc => by
+    rw [choiceList, List.mem_singleton] at h
+    subst h
+    simp at hc
+  | q :: qs, cs, h, c, hc => by
+    rw [choiceList, List.mem_flatMap] at h
+    obtain ⟨v, hv, h⟩ := h
+    rw [List.mem_map] at h
+    obtain ⟨cs', hcs', rfl⟩ := h
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact mem_knowList hv
+    · exact mem_choiceList_know hcs' c hc
+
+/-- **Its keys are the list's holes** — no more. -/
+theorem mem_choiceList_keys {Γ : XSystem S α ι} : ∀ {qs : List (Sigma (Hole S α))}
+    {cs : List (HoleRule S α ι)}, cs ∈ choiceList Γ qs → ∀ c ∈ cs, c.1 ∈ qs
+  | [], cs, h, c, hc => by
+    rw [choiceList, List.mem_singleton] at h
+    subst h
+    simp at hc
+  | q :: qs, cs, h, c, hc => by
+    rw [choiceList, List.mem_flatMap] at h
+    obtain ⟨v, hv, h⟩ := h
+    rw [List.mem_map] at h
+    obtain ⟨cs', hcs', rfl⟩ := h
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (mem_choiceList_keys hcs' c hc)
+
+end Choice
+
+/-! ## Reading the choice back -/
+
+section Lookup
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+
+/-- **The rule chosen for a hole**, if this hole was given one. -/
+def lookupHole : List (HoleRule S α ι) → (q : Sigma (Hole S α)) →
+    Option (Term S α q.1 × Val S α ι q.1)
+  | [], _ => none
+  | c :: rest, q =>
+    if h : c.1 = q then
+      some (cast (congrArg (fun r : Sigma (Hole S α) => Term S α r.1 × Val S α ι r.1) h) c.2)
+    else lookupHole rest q
+
+/-- **What it finds, it was given.** -/
+theorem lookupHole_mem : ∀ {cs : List (HoleRule S α ι)} {q : Sigma (Hole S α)}
+    {v : Term S α q.1 × Val S α ι q.1}, lookupHole cs q = some v →
+    (⟨q, v⟩ : HoleRule S α ι) ∈ cs
+  | [], _, _, h => by rw [lookupHole] at h; exact absurd h (by simp)
+  | c :: rest, q, v, h => by
+    rw [lookupHole] at h
+    split at h
+    case isTrue hc =>
+      subst hc
+      rw [Option.some.injEq] at h
+      rw [← h]
+      exact List.mem_cons_self ..
+    case isFalse => exact List.mem_cons_of_mem _ (lookupHole_mem h)
+
+/-- **And it finds something at every hole it was given.** -/
+theorem lookupHole_isSome : ∀ {cs : List (HoleRule S α ι)} {q : Sigma (Hole S α)},
+    (∃ v, (⟨q, v⟩ : HoleRule S α ι) ∈ cs) → (lookupHole cs q).isSome
+  | [], _, ⟨_, hv⟩ => by simp at hv
+  | c :: rest, q, ⟨v, hv⟩ => by
+    rw [lookupHole]
+    split
+    case isTrue => simp
+    case isFalse hc =>
+      refine lookupHole_isSome ⟨v, ?_⟩
+      rcases List.mem_cons.mp hv with rfl | hv
+      · exact absurd rfl hc
+      · exact hv
+
+/-- **And no hole of the list is left without one.** -/
+theorem choiceList_isSome {Γ : XSystem S α ι} : ∀ {qs : List (Sigma (Hole S α))}
+    {cs : List (HoleRule S α ι)}, cs ∈ choiceList Γ qs → ∀ q ∈ qs,
+    (lookupHole cs q).isSome
+  | [], _, _, _, hq => by simp at hq
+  | q₀ :: qs, cs, h, q, hq => by
+    rw [choiceList, List.mem_flatMap] at h
+    obtain ⟨v, hv, h⟩ := h
+    rw [List.mem_map] at h
+    obtain ⟨cs', hcs', rfl⟩ := h
+    rcases List.mem_cons.mp hq with rfl | hq
+    · exact lookupHole_isSome ⟨v, List.mem_cons_self ..⟩
+    · obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp (choiceList_isSome hcs' q hq)
+      exact lookupHole_isSome ⟨w, List.mem_cons_of_mem _ (lookupHole_mem hw)⟩
+
+end Lookup
+
+/-! ## The two functions the rule asks for
+
+`rcp` and `tv` are total functions of a hole, and the premises read them only at the holes of the
+decomposition: `tv` only at `d.ls`, `rcp` there and at `d.ys ++ d.zs`, where it must be the fresh
+variable. Both are *lookups*, so both hold by construction.
+-/
+
+section Data
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+
+/-- **The recipe each hole gets**: the chosen rule's at a hole it was given one for, and the fresh
+variable at every other. -/
+def rcpOf (cs : List (HoleRule S α ι)) (Ys : (q : Sigma (Hole S α)) → α q.1) :
+    Subst S (Hole S α) α := fun τ m =>
+  match lookupHole cs ⟨τ, m⟩ with
+  | some v => v.1
+  | none => Term.var (Ys ⟨τ, m⟩)
+
+/-- **And the value that recipe computes**, where there is one. -/
+def tvOf (cs : List (HoleRule S α ι)) : ∀ τ : S.Srt, Term S α τ → Val S α ι τ := fun τ m =>
+  match lookupHole cs ⟨τ, m⟩ with
+  | some v => v.2
+  | none => fun _ => m
+
+theorem rcpOf_of_lookup {cs : List (HoleRule S α ι)} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {τ : S.Srt} {m : Hole S α τ} {v : Term S α τ × Val S α ι τ}
+    (h : lookupHole cs ⟨τ, m⟩ = some v) : rcpOf cs Ys τ m = v.1 := by
+  simp only [rcpOf, h]
+
+theorem tvOf_of_lookup {cs : List (HoleRule S α ι)} {τ : S.Srt} {m : Hole S α τ}
+    {v : Term S α τ × Val S α ι τ} (h : lookupHole cs ⟨τ, m⟩ = some v) :
+    tvOf cs τ m = v.2 := by
+  simp only [tvOf, h]
+
+/-- **`hrules`, by construction**: the recipe and the value a hole of the list gets are an
+environment rule of the system. -/
+theorem know_rcpOf {Γ : XSystem S α ι} {qs : List (Sigma (Hole S α))}
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ qs)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) {q : Sigma (Hole S α)} (hq : q ∈ qs) :
+    XItem.know (rcpOf cs Ys q.1 q.2) (tvOf cs q.1 q.2) ∈ Γ := by
+  obtain ⟨τ, m⟩ := q
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (choiceList_isSome hcs _ hq)
+  rw [rcpOf_of_lookup hv, tvOf_of_lookup hv]
+  exact mem_choiceList_know hcs _ (lookupHole_mem hv)
+
+/-- **And `hfresh`, by construction too**: a hole the choice does not cover takes the fresh
+variable. -/
+theorem rcpOf_var {Γ : XSystem S α ι} {qs : List (Sigma (Hole S α))}
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ qs)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) {q : Sigma (Hole S α)} (hq : q ∉ qs) :
+    rcpOf cs Ys q.1 q.2 = Term.var (Ys q) := by
+  obtain ⟨τ, m⟩ := q
+  cases h : lookupHole cs (⟨τ, m⟩ : Sigma (Hole S α)) with
+  | none => simp only [rcpOf, h]
+  | some v => exact absurd (mem_choiceList_keys hcs _ (lookupHole_mem h)) hq
+
+end Data
+
+/-! ## The problems the rule poses, and the variables it invents
+
+Two problems, in the two orientations, and they are not the same problem:
+
+* the **unifier** is taken of `tv q =? q` — the value the chosen rule computes against the term the
+  hole stands for — which is `hmgu`'s own orientation;
+* the **matcher** is taken the other way round, `q ≼ tv q`, because `hμfix`'s hypothesis is that
+  *some* `ν` takes the `lᵢ` to those values. That premise is a **conditional**, and the only one in
+  the ten rules: the enumerator discharges it by deciding its hypothesis (one-sided matching
+  decides exactly that, `matchEqns_isSome`) and asking for its conclusion only when the hypothesis
+  holds.
+
+The variables the block introduces are minted last, against everything the rule asks them to avoid:
+the system's variables, the unifier's own support, and the rule's variables at the holes.
+-/
+
+section Problems
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
+
+/-- **The unification problem**: at each hole of `d.ls`, the value its rule computes against the
+term it stands for. -/
+def ctxProblem (cs : List (HoleRule S α ι)) (ls : List (Sigma (Hole S α))) : Eqns S α :=
+  ls.map fun q => ⟨q.1, tvOf cs q.1 q.2 (default : ι), q.2⟩
+
+/-- **And the matching problem**, the same pairs the other way round. -/
+def ctxMatch (cs : List (HoleRule S α ι)) (ls : List (Sigma (Hole S α))) : Eqns S α :=
+  ls.map fun q => ⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩
+
+/-- Whether the matching problem has an answer, which is `hμfix`'s hypothesis. -/
+def ctxMatches (eqs : Eqns S α) : Bool := (matchEqns (Eqns.measure eqs + 1) eqs []).isSome
+
+/-- **What the problem's variables are**: the holes' own and their values'. -/
+theorem mem_eqnVars_ctxProblem [Subsingleton ι] {cs : List (HoleRule S α ι)} :
+    ∀ {ls : List (Sigma (Hole S α))} {p : Sigma α}, p ∈ eqnVars (ctxProblem cs ls) →
+    ∃ q ∈ ls, p ∈ Val.vars (tvOf cs q.1 q.2) ∪ ↑(q.2).varFinset
+  | [], p, hp => by rw [ctxProblem] at hp; simp at hp
+  | q :: qs, p, hp => by
+    rw [ctxProblem, List.map_cons, eqnVars_cons] at hp
+    simp only [Finset.mem_union] at hp
+    rcases hp with (hp | hp) | hp
+    · exact ⟨q, List.mem_cons_self .., Or.inl (by
+        rw [vars_eq_varFinset (tvOf cs q.1 q.2) (default : ι)]
+        exact hp)⟩
+    · exact ⟨q, List.mem_cons_self .., Or.inr hp⟩
+    · obtain ⟨q', hq', h⟩ := mem_eqnVars_ctxProblem hp
+      exact ⟨q', List.mem_cons_of_mem _ hq', h⟩
+
+end Problems
+
+section Forbid
+
+variable [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- The set the block's fresh variables are minted against. -/
+def ctxForbid (Γ : XSystem S α ι) (σ : Assoc S α) (ps : List (Sigma (Hole S α))) :
+    Finset (Sigma α) :=
+  xVarsFinset Γ ∪ (Assoc.dom σ).toFinset ∪ ps.foldr (fun q acc => (q.2).varFinset ∪ acc) ∅
+
+theorem mem_foldr_holeVars :
+    ∀ {ps : List (Sigma (Hole S α))} {q : Sigma (Hole S α)}, q ∈ ps →
+    ∀ {p : Sigma α}, p ∈ (q.2).varFinset →
+    p ∈ ps.foldr (fun q acc => (q.2).varFinset ∪ acc) (∅ : Finset (Sigma α))
+  | [], _, hq, _, _ => by simp at hq
+  | _ :: ps, q, hq, p, hp => by
+    rw [List.foldr_cons, Finset.mem_union]
+    rcases List.mem_cons.mp hq with rfl | hq
+    · exact Or.inl hp
+    · exact Or.inr (mem_foldr_holeVars hq hp)
+
+theorem mem_ctxForbid_of_mem_vars {Γ : XSystem S α ι} {σ : Assoc S α}
+    {ps : List (Sigma (Hole S α))} {q : Sigma (Hole S α)} (hq : q ∈ ps) {p : Sigma α}
+    (hp : p ∈ (q.2).varFinset) : p ∈ ctxForbid Γ σ ps :=
+  Finset.mem_union_right _ (mem_foldr_holeVars hq hp)
+
+theorem mem_ctxForbid_of_mem_xVars {Γ : XSystem S α ι} {σ : Assoc S α}
+    {ps : List (Sigma (Hole S α))} {p : Sigma α} (hp : p ∈ xVars Γ) : p ∈ ctxForbid Γ σ ps :=
+  Finset.mem_union_left _ (Finset.mem_union_left _ (mem_xVarsFinset.mpr hp))
+
+theorem mem_ctxForbid_of_mem_dom {Γ : XSystem S α ι} {σ : Assoc S α}
+    {ps : List (Sigma (Hole S α))} {p : Sigma α} (hp : p ∈ Assoc.dom σ) :
+    p ∈ ctxForbid Γ σ ps :=
+  Finset.mem_union_left _ (Finset.mem_union_right _ (List.mem_toFinset.mpr hp))
+
+end Forbid
+
+/-! ## Two readings of a decomposition -/
+
+section Reading
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- A hole standing for a variable is not one of the `lᵢ`: the three groups are disjoint, which is
+what `Decomp.nodup` says. -/
+theorem not_mem_ls {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) {q : Sigma (Hole S α)}
+    (hq : q ∈ d.ys ++ d.zs) : q ∉ d.ls := by
+  obtain ⟨hlsys, -, hdisj⟩ := List.nodup_append.mp d.nodup
+  obtain ⟨-, -, hdisj'⟩ := List.nodup_append.mp hlsys
+  rcases List.mem_append.mp hq with hq | hq
+  · exact fun hc => hdisj' q hc q hq rfl
+  · exact fun hc => hdisj q (List.mem_append_left _ hc) q hq rfl
+
+/-- **A context that is not a bare hole is `Proper`** — which is what the test reads. -/
+theorem proper_of_isApp {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    (h : isApp d.ctx = true) : d.Proper := by
+  intro m
+  cases hctx : d.ctx with
+  | var x => rw [hctx] at h; exact absurd h (by simp)
+  | app f hf ts => simp
+
+end Reading
+
+/-! ## `Context-2`
+
+The branch that learns **no** environment rule: the rule's right-hand side is covered by the same
+decomposition, and the block records only the equation between the recipe for `l` and the recipe
+for `r`.
+-/
+
+section Ys
+
+variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fresh S α]
+  [Fintype ι]
+
+/-- **The variables the block introduces**, minted against everything the rule asks them to
+avoid: the system's variables, the unifier's own support, and the rule's variables at the holes. -/
+def ctxYs {τ₀ : S.Srt} {l : Term S α τ₀} (Γ : XSystem S α ι) (σ : Assoc S α) (d : Decomp l) :
+    (q : Sigma (Hole S α)) → α q.1 :=
+  freshKeyList (ctxForbid Γ σ d.pars) (d.ys ++ d.zs)
+
+theorem ctxYs_notMem {τ₀ : S.Srt} {l : Term S α τ₀} (Γ : XSystem S α ι) (σ : Assoc S α)
+    (d : Decomp l) (q : Sigma (Hole S α)) :
+    (⟨q.1, ctxYs Γ σ d q⟩ : Sigma α) ∉ ctxForbid Γ σ d.pars :=
+  freshKeyList_notMem _ _ q
+
+theorem ctxYs_inj {τ₀ : S.Srt} {l : Term S α τ₀} (Γ : XSystem S α ι) (σ : Assoc S α)
+    (d : Decomp l) {q : Sigma (Hole S α)} (hq : q ∈ d.ys ++ d.zs) {q' : Sigma (Hole S α)}
+    (hq' : q' ∈ d.ys ++ d.zs)
+    (h : (⟨q.1, ctxYs Γ σ d q⟩ : Sigma α) = ⟨q'.1, ctxYs Γ σ d q'⟩) : q = q' :=
+  freshKeyList_inj _ _ q hq q' hq' h
+
+end Ys
+
+section Context₂
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fresh S α] [Inhabited ι] [Fintype ι]
+
+/-- **The tests `Context-2` asks**, all of them finite. The last is `hμfix`'s **conditional**: the
+unifier must fix the system's variables, but only when the `lᵢ` can be matched into the values the
+chosen rules compute. -/
+def Context₂Ok (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (ctx' : Term S (Hole S α) τ₀) (cs : List (HoleRule S α ι)) (σ : Assoc S α) : Prop :=
+  isApp d.ctx = true ∧
+  (∀ q ∈ holeList ctx', q ∈ d.pars) ∧
+  (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d) q.1 q.2)) ∧
+  (∀ q ∈ d.ls, ∀ p ∈ Val.varsFinset (tvOf cs q.1 q.2), p ∈ xCoveredFinset Γ₁) ∧
+  (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Γ₁ ++ Γ₂)) ∧
+  (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+    q ∉ xSolvedFinset (Γ₁ ++ Γ₂)) ∧
+  (∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolvedFinset (Γ₁ ++ Γ₂)) ∧
+  (∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVarsFinset (Γ₁ ++ Γ₂)) ∧
+  (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (Γ₁ ++
+    d.block₂ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) ctx' ++ Γ₂)) ∧
+  (ctxMatches (ctxMatch cs d.ls) = false ∨
+    ∀ p ∈ xVarsFinset (Γ₁ ++ Γ₂), Assoc.toSubst σ p.1 p.2 = Term.var p.2)
+
+instance decidableContext₂Ok {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {ctx' : Term S (Hole S α) τ₀} {cs : List (HoleRule S α ι)} {σ : Assoc S α} :
+    Decidable (Context₂Ok Γ₁ Γ₂ d ctx' cs σ) :=
+  decidable_of_iff (isApp d.ctx = true ∧
+    (∀ q ∈ holeList ctx', q ∈ d.pars) ∧
+    (∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d) q.1 q.2)) ∧
+    (∀ q ∈ d.ls, ∀ p ∈ Val.varsFinset (tvOf cs q.1 q.2), p ∈ xCoveredFinset Γ₁) ∧
+    (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Γ₁ ++ Γ₂)) ∧
+    (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+      q ∉ xSolvedFinset (Γ₁ ++ Γ₂)) ∧
+    (∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolvedFinset (Γ₁ ++ Γ₂)) ∧
+    (∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVarsFinset (Γ₁ ++ Γ₂)) ∧
+    (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (Γ₁ ++
+      d.block₂ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) ctx' ++ Γ₂)) ∧
+    (ctxMatches (ctxMatch cs d.ls) = false ∨
+      ∀ p ∈ xVarsFinset (Γ₁ ++ Γ₂), Assoc.toSubst σ p.1 p.2 = Term.var p.2)) Iff.rfl
+
+/-- **`Context-2` at a rule, a decomposition, a cut of the right-hand side and a choice.** -/
+def context₂At (fuel : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) (ctx' : Term S (Hole S α) τ₀) (cs : List (HoleRule S α ι)) :
+    List (XSystem S α ι) :=
+  match unify fuel (ctxProblem cs d.ls) [] with
+  | .success σ =>
+    if Context₂Ok Γ₁ Γ₂ d ctx' cs σ then
+      [xSubstFo (Assoc.toSubst σ)
+          (Γ₁ ++ d.block₂ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) ctx' ++ Γ₂) ++
+        xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
+    else []
+  | _ => []
+
+theorem context₂At_success {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
+    {cs : List (HoleRule S α ι)} {σ : Assoc S α}
+    (h : unify fuel (ctxProblem cs d.ls) [] = .success σ) :
+    context₂At fuel Γ₁ Γ₂ d ctx' cs =
+      (if Context₂Ok Γ₁ Γ₂ d ctx' cs σ then
+        [xSubstFo (Assoc.toSubst σ)
+            (Γ₁ ++ d.block₂ (ctxYs (Γ₁ ++ Γ₂) σ d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) ctx' ++ Γ₂) ++
+          xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
+      else []) := by
+  rw [context₂At, h]
+
+theorem context₂At_fail {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
+    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxProblem cs d.ls) [] = .fail) :
+    context₂At fuel Γ₁ Γ₂ d ctx' cs = [] := by
+  rw [context₂At, h]
+
+theorem context₂At_outOfFuel {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
+    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxProblem cs d.ls) [] = .outOfFuel) :
+    context₂At fuel Γ₁ Γ₂ d ctx' cs = [] := by
+  rw [context₂At, h]
+
+/-- **Soundness.** -/
+theorem context₂At_sound [Subsingleton ι] {R : Rules S α} {fuel : Nat}
+    {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l r : Term S α τ₀} {d : Decomp l}
+    {ctx' : Term S (Hole S α) τ₀} {cs : List (HoleRule S α ι)} {Δ : XSystem S α ι}
+    (hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R) (hpub' : PubTerm ctx')
+    (hinst' : ctx'.subst (fun _ m => m) = r)
+    (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
+    (h : Δ ∈ context₂At fuel Γ₁ Γ₂ d ctx' cs) : XMainStep R (Γ₁ ++ Γ₂) Δ := by
+  cases hu : unify fuel (ctxProblem cs d.ls) [] with
+  | fail => rw [context₂At_fail hu] at h; exact absurd h (by simp)
+  | outOfFuel => rw [context₂At_outOfFuel hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [context₂At_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htests =>
+      obtain ⟨happ, hvars', hleg, hcov, hintro, himgsol, hqfo, hqfresh, hfosol, hfix⟩ := htests
+      rw [List.mem_singleton] at h
+      subst h
+      obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hu
+      refine XMainStep.context₂ hR d (proper_of_isApp happ) ctx' hpub' hinst'
+        (fun q hq => hvars' q (mem_holeList.mpr hq))
+        (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σ d)) (tv := tvOf cs) (ctxYs (Γ₁ ++ Γ₂) σ d)
+        (fun q hq => know_rcpOf hcs _ hq)
+        (fun q hq => rcpOf_var hcs _ (not_mem_ls d hq))
+        ?_ ?_ (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) ?_ ?_ ?_ ?_ ?_
+        (unify_dom_nodup hu) ?_ ?_ ?_ ?_ ?_ ?_ ?_
+      · -- hunif
+        intro q hq
+        refine (isubst_diag_eq_iff (default : ι)).mpr ?_
+        exact hmgu.unifies _ (List.mem_map.mpr ⟨q, hq, rfl⟩)
+      · -- hμ
+        intro p hp
+        refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
+        exact hfosol p hc (mem_xSolvedFinset.mpr hp)
+      · -- hxs
+        exact fun p hp => mem_eqnVars_ctxProblem (unify_dom_subset hu hp)
+      · -- hleg
+        exact hleg
+      · -- hcovls
+        exact fun q hq p hp => mem_xCoveredFinset.mp (hcov q hq p (Val.mem_varsFinset hp))
+      · -- hYnew
+        intro q hq hc
+        refine absurd ?_ (ctxYs_notMem (Γ₁ ++ Γ₂) σ d q)
+        rcases hc with hc | hc
+        · rcases hc with hc | hc
+          · exact mem_ctxForbid_of_mem_xVars hc
+          · exact mem_ctxForbid_of_mem_dom hc
+        · obtain ⟨q', hq', hc⟩ := Set.mem_iUnion₂.mp hc
+          exact mem_ctxForbid_of_mem_vars hq' (by simpa using hc)
+      · -- hYinj
+        exact fun q hq q' hq' heq => ctxYs_inj (Γ₁ ++ Γ₂) σ d hq hq' heq
+      · -- hxsfresh
+        exact fun p hp hc => hintro p hp (mem_xIntroFinset.mpr hc)
+      · -- hμimg
+        exact fun p hp q hq => ⟨unify_img_not_mem_dom hu hp hq,
+          fun hc => himgsol p hp q hq (mem_xSolvedFinset.mpr hc)⟩
+      · -- hqfo
+        exact fun q hq p hp hc => hqfo q hq p hp (mem_xSolvedFinset.mpr hc)
+      · -- hqfresh
+        exact fun q hq p hp hc => hqfresh q hq p hp (mem_xVarsFinset.mpr hc)
+      · -- hμvars
+        exact fun p hp q hq => mem_eqnVars_ctxProblem (himgIn p (unify_dom_subset hu hp) q hq)
+      · -- hmgu
+        intro i
+        have hlist : (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α))
+            = ctxProblem cs d.ls := by
+          rw [ctxProblem]
+          refine List.map_congr_left fun q _ => ?_
+          rw [val_apply_eq (tvOf cs q.1 q.2) i (default : ι)]
+        rw [hlist]
+        exact hmgu
+      · -- hμfix
+        rintro i ⟨ν, hν⟩ p hp
+        rcases hfix with hnone | hfixall
+        · exfalso
+          obtain ⟨σ', hσ'⟩ := matchEqns_isSome (Eqns.measure (ctxMatch cs d.ls) + 1)
+            (ctxMatch cs d.ls) [] ν (Nat.lt_succ_self _) (Assoc.agrees_nil ν) (by
+              intro e he
+              obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he
+              rw [val_apply_eq (tvOf cs q.1 q.2) (default : ι) i]
+              exact hν q hq)
+          rw [ctxMatches, hσ'] at hnone
+          exact absurd hnone (by simp)
+        · exact hfixall p (mem_xVarsFinset.mpr hp)
+
+/-- **The enumerator**: every two-way cut of the system, every rule of the list renamed fresh for
+it, every decomposition of its left-hand side, every public cut of its right-hand side, and every
+choice of an environment rule at the holes. The rule is renamed for the same reason `Narrowing`
+renames it — the premises ask its variables to be fresh for the system — which is why the relation
+is over `renClosure R`. -/
+def stepContext₂ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  (splits2 Γ).flatMap fun s =>
+    R₀.flatMap fun p =>
+      (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
+        (ctxList (p.2.2.subst (ruleRen Γ p.2.1))).flatMap fun ctx' =>
+          (choiceList (s.1 ++ s.2) d.ls).flatMap fun cs => context₂At fuel s.1 s.2 d ctx' cs
+
+/-- **Soundness of the enumerator.** -/
+theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
+    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepContext₂ fuel R₀ Γ) :
+    XMainStep (renClosure {q | q ∈ R₀}) Γ Δ := by
+  rw [stepContext₂, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨p, hp, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨d, -, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨ctx', hctx, h⟩ := h
+  rw [List.mem_flatMap] at h
+  obtain ⟨cs, hcs, h⟩ := h
+  rw [eq_of_mem_splits2 hs]
+  exact context₂At_sound
+    (mem_renClosure_subst (subset_renClosure hp) (isRen_ruleRen Γ p.2.1))
+    (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx) hcs h
+
+end Context₂
+
+
+end Compute

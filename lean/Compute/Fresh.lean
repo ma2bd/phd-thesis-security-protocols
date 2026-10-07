@@ -99,6 +99,81 @@ theorem freshFam_inj : ∀ {n : Nat} (ss : Fin n → S.Srt) (V : Finset (Sigma �
 end Family
 
 
+/-! ## A family indexed by the keys it is asked for
+
+`Imitate` invents one variable per argument of a public symbol, which is a `Fin n` of sorts and so
+`freshFam`'s shape. The two `Context` rules invent one per **hole** of a decomposition, and ask for
+them as a total function `(q : Sigma (Hole S α)) → α q.1` of which only the holes' values matter.
+So the family here is indexed by a *list of keys* and defined everywhere, each key's variable minted
+against the set grown by the keys before it — the same construction as `freshFam`, read along a list
+rather than along `Fin n`, and with the key's own sort supplying the sort.
+-/
+
+section Keyed
+
+variable {β : S.Srt → Type} [DecidableEq (Sigma α)] [DecidableEq (Sigma β)] [Fresh S α]
+
+/-- **One fresh variable per key**, and a fresh one for every other key too. -/
+def freshKeyList (V : Finset (Sigma α)) : List (Sigma β) → (q : Sigma β) → α q.1
+  | [] => fun q => Fresh.fresh V q.1
+  | p :: ps => fun q =>
+    if h : q = p then cast (congrArg (fun r : Sigma β => α r.1) h.symm) (Fresh.fresh V p.1)
+    else freshKeyList (insert (⟨p.1, Fresh.fresh V p.1⟩ : Sigma α) V) ps q
+
+@[simp] theorem freshKeyList_nil (V : Finset (Sigma α)) (q : Sigma β) :
+    freshKeyList V ([] : List (Sigma β)) q = Fresh.fresh V q.1 := rfl
+
+theorem freshKeyList_cons_self (V : Finset (Sigma α)) (p : Sigma β) (ps : List (Sigma β)) :
+    (⟨p.1, freshKeyList V (p :: ps) p⟩ : Sigma α) = ⟨p.1, Fresh.fresh V p.1⟩ := by
+  rw [freshKeyList]
+  simp
+
+theorem freshKeyList_cons_of_ne {V : Finset (Sigma α)} {p q : Sigma β} (ps : List (Sigma β))
+    (h : q ≠ p) :
+    freshKeyList V (p :: ps) q =
+      freshKeyList (insert (⟨p.1, Fresh.fresh V p.1⟩ : Sigma α) V) ps q := by
+  simp [freshKeyList, h]
+
+/-- **Every key's variable is outside the set** — the keys of the list and the others alike. -/
+theorem freshKeyList_notMem : ∀ (V : Finset (Sigma α)) (ps : List (Sigma β)) (q : Sigma β),
+    (⟨q.1, freshKeyList V ps q⟩ : Sigma α) ∉ V
+  | V, [], q => by rw [freshKeyList_nil]; exact Fresh.fresh_notMem V q.1
+  | V, p :: ps, q => by
+    by_cases h : q = p
+    · subst h
+      rw [freshKeyList_cons_self]
+      exact Fresh.fresh_notMem V q.1
+    · rw [freshKeyList_cons_of_ne ps h]
+      exact fun hc => freshKeyList_notMem _ ps q (Finset.mem_insert_of_mem hc)
+
+/-- **And the keys of the list get pairwise distinct ones.** -/
+theorem freshKeyList_inj : ∀ (V : Finset (Sigma α)) (ps : List (Sigma β)) (q : Sigma β),
+    q ∈ ps → ∀ q' ∈ ps,
+      (⟨q.1, freshKeyList V ps q⟩ : Sigma α) = ⟨q'.1, freshKeyList V ps q'⟩ → q = q'
+  | _, [], _, hq, _, _, _ => by simp at hq
+  | V, p :: ps, q, hq, q', hq', h => by
+    by_cases hqp : q = p
+    · by_cases hq'p : q' = p
+      · rw [hqp, hq'p]
+      · subst hqp
+        rw [freshKeyList_cons_self, freshKeyList_cons_of_ne ps hq'p] at h
+        refine absurd ?_ (freshKeyList_notMem
+          (insert (⟨q.1, Fresh.fresh V q.1⟩ : Sigma α) V) ps q')
+        rw [← h]
+        exact Finset.mem_insert_self _ _
+    · by_cases hq'p : q' = p
+      · subst hq'p
+        rw [freshKeyList_cons_self, freshKeyList_cons_of_ne ps hqp] at h
+        refine absurd ?_ (freshKeyList_notMem
+          (insert (⟨q'.1, Fresh.fresh V q'.1⟩ : Sigma α) V) ps q)
+        rw [h]
+        exact Finset.mem_insert_self _ _
+      · rw [freshKeyList_cons_of_ne ps hqp, freshKeyList_cons_of_ne ps hq'p] at h
+        exact freshKeyList_inj _ ps q ((List.mem_cons.mp hq).resolve_left hqp) q'
+          ((List.mem_cons.mp hq').resolve_left hq'p) h
+
+end Keyed
+
 /-! ## A fresh renaming
 
 `Narrowing` and the two `Context` rules read a **fresh rule issued from `R`**: a renaming of a rule
