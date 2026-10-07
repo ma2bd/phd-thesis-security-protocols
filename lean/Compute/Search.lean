@@ -36,6 +36,13 @@ theorem xResolved_renClosureInj [Kinds S] [DecidableEq (Sigma α)] {E R : Rules 
     XResolved E (renClosureInj R) Γ :=
   ⟨h.pre, h.noEq, h.neq, fun hit i u hu => h.norm hit i u (step_renClosureInj_iff.mp hu)⟩
 
+/-- **And the other way round**: the normality clause is the only one that reads the rules, and a
+system normalises under the closure exactly when it normalises under the rules. -/
+theorem xResolved_of_renClosureInj [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+    {Γ : XSystem S α ι} (h : XResolved E (renClosureInj R) Γ) :
+    XResolved E R Γ :=
+  ⟨h.pre, h.noEq, h.neq, fun hit i u hu => h.norm hit i u (step_renClosureInj_iff.mpr hu)⟩
+
 /-- Whether an item is an equality constraint, which a resolved system has none of. -/
 def isEqTest : XItem S α ι → Bool
   | .eq _ _ => true
@@ -701,5 +708,118 @@ theorem searchFirst_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
   exact ⟨stdReach_sound phases _ _ hmem, xResolved_renClosureInj (resolved_of_test hconf hres)⟩
 
 end FindSound
+
+/-! ## And the two searches answer alike
+
+`stdReach` is what the soundness statement is about and `stdFind` is what runs, so completeness has
+to cross the same bridge soundness does — in the other direction. Each `Find` function returning
+`none` says that *nothing it reached* passes the test, which is the contrapositive of the membership
+lemmas above, and the three compose into `searchFirst_isSome`: where `search` answers `true`,
+`searchFirst` returns a system.
+-/
+
+section FindComplete
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι] [Kinds S]
+  [DecidablePred (Kinds.Pub (S := S))]
+
+/-- Finding nothing in a `Discard` run means nothing the run reaches passes the test. -/
+theorem discardFind_eq_none {p : XSystem S α ι → Bool} :
+    ∀ (n : Nat) (Γ : XSystem S α ι), discardFind p n Γ = none →
+      ∀ Λ ∈ discardReach n Γ, p Λ = false
+  | 0, Γ, h, Λ, hmem => by
+    rw [discardFind] at h
+    split at h
+    case isTrue => exact absurd h (by simp)
+    case isFalse hc =>
+      rw [discardReach, List.mem_singleton] at hmem
+      subst hmem
+      exact Bool.eq_false_iff.mpr hc
+  | n + 1, Γ, h, Λ, hmem => by
+    rw [discardFind] at h
+    split at h
+    case isTrue => exact absurd h (by simp)
+    case isFalse hc =>
+      rw [discardReach, List.mem_cons] at hmem
+      rcases hmem with rfl | hmem
+      · exact Bool.eq_false_iff.mpr hc
+      · obtain ⟨Θ, hΘ, hmem⟩ := List.mem_flatMap.mp hmem
+        exact discardFind_eq_none n Θ (List.findSome?_eq_none_iff.mp h Θ hΘ) Λ hmem
+
+section FindCompletePhase
+
+variable [Fresh S α]
+
+/-- And the same of a phase. -/
+theorem phaseFind_eq_none {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool}
+    {Δ : XSystem S α ι} (h : phaseFind fuel depth R₀ p Δ = none) :
+    ∀ Λ ∈ phaseReach fuel depth R₀ Δ, p Λ = false := by
+  intro Λ hmem
+  rw [phaseFind] at h
+  rw [phaseReach] at hmem
+  split at h
+  case isFalse hc =>
+    split at hmem
+    case isTrue hok => exact absurd hok hc
+    case isFalse => exact absurd hmem (by simp)
+  case isTrue hok =>
+    split at hmem
+    case isFalse hc => exact absurd hok hc
+    case isTrue =>
+      obtain ⟨Θ, hΘ, hmem⟩ := List.mem_flatMap.mp hmem
+      obtain ⟨Λ₁, hΛ₁, hmem⟩ := List.mem_flatMap.mp hmem
+      have hfind := List.findSome?_eq_none_iff.mp
+        (List.findSome?_eq_none_iff.mp h Θ hΘ) Λ₁ hΛ₁
+      split at hfind
+      case isFalse hc =>
+        split at hmem
+        case isTrue hc' => exact absurd hc' hc
+        case isFalse => exact absurd hmem (by simp)
+      case isTrue hpre₁ =>
+        split at hmem
+        case isFalse hc => exact absurd hpre₁ hc
+        case isTrue => exact discardFind_eq_none depth Λ₁ hfind Λ hmem
+
+/-- And of the search as a whole. -/
+theorem stdFind_eq_none {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool} :
+    ∀ (n : Nat) (Γ : XSystem S α ι), stdFind fuel depth R₀ p n Γ = none →
+      ∀ Λ ∈ stdReach fuel depth R₀ n Γ, p Λ = false
+  | 0, Γ, h, Λ, hmem => by
+    rw [stdFind] at h
+    rw [stdReach] at hmem
+    exact discardFind_eq_none depth Γ h Λ hmem
+  | n + 1, Γ, h, Λ, hmem => by
+    rw [stdFind] at h
+    cases hrec : stdFind fuel depth R₀ p n Γ with
+    | some Λ' => rw [hrec] at h; exact absurd h (by simp)
+    | none =>
+      rw [hrec] at h
+      rw [stdReach] at hmem
+      obtain ⟨Δ, hΔ, hmem⟩ := List.mem_flatMap.mp hmem
+      have hfind := List.findSome?_eq_none_iff.mp h Δ hΔ
+      split at hfind
+      case isTrue => exact absurd hfind (by simp)
+      case isFalse hc =>
+        rcases List.mem_cons.mp hmem with rfl | hmem
+        · exact Bool.eq_false_iff.mpr hc
+        · exact phaseFind_eq_none hfind Λ hmem
+
+/-- **So where the search answers `true`, the one that runs returns a system.** The two are the
+same recursion and the same test, so this is the bridge the soundness statement crosses, read the
+other way. -/
+theorem searchFirst_isSome {fuel depth phases : Nat} {E R₀ : RuleList S α} {Γ : XSystem S α ι}
+    (h : search fuel depth phases E R₀ Γ = true) :
+    ∃ Λ : XSystem S α ι, searchFirst fuel depth phases E R₀ Γ = some Λ := by
+  rw [search, List.any_eq_true] at h
+  obtain ⟨Λ, hmem, hres⟩ := h
+  cases hf : searchFirst fuel depth phases E R₀ Γ with
+  | some Λ' => exact ⟨Λ', rfl⟩
+  | none =>
+    rw [searchFirst] at hf
+    exact absurd (stdFind_eq_none phases Γ hf Λ hmem) (by rw [hres]; simp)
+
+end FindCompletePhase
+
+end FindComplete
 
 end Compute

@@ -1,5 +1,6 @@
 import Tool.Witness
 import Compute.Search
+import Compute.Complete
 import Procedure.Criterion
 
 /-!
@@ -123,5 +124,45 @@ theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule s
     obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
     exact hRfree q (RuleList.mem_toRules.mp hq) f hfq
   · exact conv_of_mem_renClosureInj fun p hp => hRE p (RuleList.mem_toRules.mp hp)
+
+
+/-- **And the claim the other way round, as far as it goes.** If the system the user wrote has a
+solution, then the search *finds* a resolved system — at some fuel, depth and number of phases.
+
+What this rests on, besides the chapter's own hypotheses about `ℛ`, is one assumption and it is the
+one the development names: the **coverings** of §4.4's ten rules, at arbitrarily large fuels. Seven
+rules have theirs; three are open (`Narrowing` and the two `Context` rules). The fuel is handled
+rather than assumed: `exists_resolvedTest` settles the verdict's test at the system the derivation
+ends at, `resolvedTest_mono` carries that to any larger fuel, and `resolvedTest_ren` carries it to
+the renamed copy the enumeration reaches — so the coverings need only hold at *some* fuel beyond the
+one the test needs, which is what `hcov` says.
+
+The rest is the chapter's: `ℛ` convergent and terminating, with the subterm property and no rule
+whose left side is a variable, which no tool can check; the input well formed, which `sysWFTest`
+decides; and, as everywhere here, `ℛ` read as both the theory and the rewrite system, so the two
+agreement conditions hold of themselves. -/
+theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (Rule sig var)}
+    (hsub : SubtermProperty (RuleList.toRules R₀)) (hconf : Confluent (RuleList.toRules R₀))
+    (hterm : Terminating (RuleList.toRules R₀))
+    (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
+      (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
+    (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hcov : ∀ n : ℕ, ∃ m, n ≤ m ∧ MainCovering (ι := Unit) m R₀ ∧
+      PreCovering (S := sig) (α := var) (ι := Unit) m)
+    (hwf : SysWF Γ₀) (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
+    ∃ (fuel depth phases : ℕ) (Λ : XSystem sig var Unit),
+      searchFirst fuel depth phases R₀ R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
+  obtain ⟨θ, hsol⟩ := hsol
+  obtain ⟨Λ, -, -, hder, hres, -, -⟩ :=
+    exists_resolved_of_initial_renClosureInj (i₀ := ()) hsub
+      (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
+      (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar
+      (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) hwf hsol
+  obtain ⟨n, htest⟩ := exists_resolvedTest hterm hconf (xResolved_of_renClosureInj hres)
+  obtain ⟨m, hnm, hmain, hpre⟩ := hcov n
+  obtain ⟨depth, phases, hsearch⟩ :=
+    search_complete hmain hpre hvars hvars hder (resolvedTest_mono hnm htest)
+  obtain ⟨Λ', hfind⟩ := searchFirst_isSome hsearch
+  exact ⟨m, depth, phases, Λ', hfind⟩
 
 end Tool

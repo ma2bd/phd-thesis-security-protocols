@@ -543,6 +543,16 @@ solution**, in chapter 3's sense, by `sol_of_resolved_stdStarW`. What that rests
 the rewrite rules' own conditions, which no tool can check, and `SysWF`, which is syntactic and
 which `sysWFTest` decides.
 
+**And the claim the other way round is stated too**, at the same signature and about the same
+function: `exists_searchFirst_of_sol` says that if the system the user wrote has a solution then
+`searchFirst` *finds* a resolved system, at some fuel, depth and number of phases. Besides the
+chapter's own hypotheses about `ℛ` it rests on **one** assumption, and it is the one the development
+names: the coverings of §4.4's ten rules, at arbitrarily large fuels (`hcov`). Seven rules have
+theirs. Getting there needed the bridge soundness already crosses, read the other way — `stdReach`
+is what the statements are about and `stdFind` is what runs, so each `Find` function returning
+`none` has to say that nothing it reached passes the test (`discardFind_eq_none`,
+`phaseFind_eq_none`, `stdFind_eq_none`, composing into `searchFirst_isSome`).
+
 *And one verdict disappeared, which is a fact about the question and not about the code.* A
 chapter-3 constraint is `X ▷? x`: it asks for a **variable**. So `Fail`'s premise — a private head
 with no rule meeting it — cannot hold at the system the question is about; it becomes available only
