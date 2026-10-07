@@ -1,5 +1,6 @@
 import Compute.Splits
 import Compute.Finsets
+import Compute.Fresh
 import Compute.Unify
 import Procedure.Standard
 import Procedure.Main
@@ -307,5 +308,110 @@ theorem constrainAt_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSyst
       fun p hp hm => unify_moves_dom hu hp (hfo p (mem_xSolvedFinset.mp hm))⟩ hc
 
 end Constrain
+
+/-- **`Imitate` read at a value given by an equation**, which is the form a caller has: the rule
+matches the value against a diagonal application, and an item of the system is not definitionally
+of that shape. -/
+theorem XStep.imitate' [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t : Val S α ι τ}
+    {f : S.Op} (hf : S.resSort f = τ) (hpub : Kinds.Pub f)
+    (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (ht : t = fun j => Term.app f hf fun i => ts i j)
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars (Γ₁ ++ XItem.ded X t :: Γ₂))
+    (hXsnd : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
+    XStep (Γ₁ ++ XItem.ded X t :: Γ₂)
+      (some (xSubstSo (oneSubst X (.app f hf fun i => .var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (.app f hf fun i => .var (Xs i)) :: Γ₂))) := by
+  subst ht
+  exact XStep.imitate hf hpub Xs ts hXs hXsnd
+
+/-! ## Imitate
+
+The third rule, and the first that **invents** variables. The item's value must be an application of
+a *public* symbol, read diagonally; the arguments become the values of as many new constraints, at
+the same position so that they keep the arity, and the variables that ask for them come from the
+supply of `Compute/Fresh.lean`. That is what discharges §4.1's reservation instead of assuming it:
+the variables are a function of the system, and `freshFam_notMem` is the condition the rule asks
+for.
+-/
+
+section Imitate
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [Inhabited ι]
+
+/-- **The step itself**, at an item whose value is already decomposed. -/
+def imitateOne (V : Finset (Sigma α)) (Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ) {f : S.Op}
+    (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (Γ₂ : XSystem S α ι) : List (XSystem S α ι) :=
+  if Kinds.Pub f then
+    [xSubstSo (oneSubst X (.app f hf fun i => .var (freshFam V (fun i => S.argSort f i) i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (freshFam V (fun i => S.argSort f i) i) (ts i)) ++
+        XItem.solSo X
+          (.app f hf fun i => .var (freshFam V (fun i => S.argSort f i) i)) :: Γ₂)]
+  else []
+
+/-- **`Imitate` at a given position**, if the rule applies there. -/
+def imitateAt (V : Finset (Sigma α)) (Γ₁ : XSystem S α ι) (it : XItem S α ι)
+    (Γ₂ : XSystem S α ι) : List (XSystem S α ι) := by
+  cases it with
+  | ded X t =>
+    exact match t default with
+      | .var _ => []
+      | .app f hf args => imitateOne V Γ₁ X hf (fun i _ => args i) Γ₂
+  | _ => exact []
+
+/-- Its equation at a constraint on a diagonal application. -/
+theorem imitateAt_ded_app (V : Finset (Sigma α)) (Γ₁ : XSystem S α ι) {τ : S.Srt} (X : α τ)
+    {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)) (Γ₂ : XSystem S α ι) :
+    imitateAt V Γ₁ (XItem.ded X fun j => Term.app f hf fun i => ts i j) Γ₂
+      = imitateOne V Γ₁ X hf (fun i (_ : ι) => ts i default) Γ₂ := by
+  simp [imitateAt]
+
+/-- **Soundness at a position.** -/
+theorem imitateAt_sound [Subsingleton ι] {V : Finset (Sigma α)} {Γ₁ Γ₂ : XSystem S α ι}
+    {it : XItem S α ι} {Δ : XSystem S α ι}
+    (hV : ∀ p ∈ xVars (Γ₁ ++ it :: Γ₂), p ∈ V) (h : Δ ∈ imitateAt V Γ₁ it Γ₂) :
+    XStep (Γ₁ ++ it :: Γ₂) (some Δ) := by
+  cases it with
+  | ded X t =>
+    have ht : t = fun _ => t default := val_eq_diag t default
+    cases hd : t default with
+    | var y =>
+      rw [show imitateAt V Γ₁ (XItem.ded X t) Γ₂ = [] by simp only [imitateAt, hd]] at h
+      exact absurd h (by simp)
+    | app f hf args =>
+      have hts : t = fun j => Term.app f hf fun i => (fun i (_ : ι) => args i) i j := by
+        rw [ht, hd]
+      rw [show imitateAt V Γ₁ (XItem.ded X t) Γ₂
+          = imitateOne V Γ₁ X hf (fun i (_ : ι) => args i) Γ₂ by
+        simp only [imitateAt, hd]] at h
+      rw [imitateOne] at h
+      split at h
+      case isFalse => exact absurd h (by simp)
+      case isTrue hpub =>
+        rw [List.mem_singleton] at h
+        subst h
+        exact XStep.imitate' hf hpub _ _ hts
+          (fun i hc => freshFam_notMem _ V i (hV _ hc)) (freshFam_inj _ V)
+  | _ => exact absurd h (by simp [imitateAt])
+
+variable [Fintype ι]
+
+/-- **The enumerator**: every constraint of the system. -/
+def stepImitate (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  (splits Γ).flatMap fun s => imitateAt (xVarsFinset Γ) s.1 s.2.1 s.2.2
+
+/-- **Soundness.** -/
+theorem stepImitate_sound [Subsingleton ι] {Γ Δ : XSystem S α ι} (h : Δ ∈ stepImitate Γ) :
+    XStep Γ (some Δ) := by
+  rw [stepImitate, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  rw [hΓ] at h ⊢
+  exact imitateAt_sound (fun p hp => mem_xVarsFinset.mpr hp) h
+
+end Imitate
 
 end Compute

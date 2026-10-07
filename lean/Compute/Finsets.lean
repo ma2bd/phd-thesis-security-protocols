@@ -143,6 +143,67 @@ def xCoveredFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
 
 end Union
 
+/-! ## All the variables a system mentions
+
+`xVarFinset` is **not** the twin this needs: it is contained in `xVars` but does not contain it, an
+equation's bound variables being ones the system introduces without their occurring in either side
+(`mem_xVars_of_mem_xVarFinset` is the only direction that holds). A rule that invents a variable
+asks for freshness against `xVars`, so the test needs a finite set that *contains* it, and `xVars`'s
+own three parts are each already finite: the values' (`xValVarsFinset`), the recipes' — which are a
+`Finset` coerced, so the twin is immediate — and what the items introduce (`xIntroFinset`).
+-/
+
+section Vars
+
+/-- The variables an item's recipes mention, as a finite set. -/
+def XItem.recipeVarsFinset : XItem S α ι → Finset (Sigma α)
+  | .know M _ => M.varFinset
+  | .eqn _ M N => M.varFinset ∪ N.varFinset
+  | .solSo _ M => M.varFinset
+  | _ => ∅
+
+@[simp] theorem XItem.mem_recipeVarsFinset {it : XItem S α ι} {p : Sigma α} :
+    p ∈ XItem.recipeVarsFinset it ↔ p ∈ XItem.recipeVars it := by
+  cases it <;> simp [XItem.recipeVarsFinset, XItem.recipeVars]
+
+/-- And for the whole system. -/
+def xRecipeVarsFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
+  Γ.foldr (fun it acc => XItem.recipeVarsFinset it ∪ acc) ∅
+
+@[simp] theorem mem_xRecipeVarsFinset {Γ : XSystem S α ι} {p : Sigma α} :
+    p ∈ xRecipeVarsFinset Γ ↔ ∃ it ∈ Γ, p ∈ XItem.recipeVars it := by
+  induction Γ with
+  | nil => simp [xRecipeVarsFinset]
+  | cons it rest ih =>
+    have hcons : xRecipeVarsFinset (it :: rest)
+        = XItem.recipeVarsFinset it ∪ xRecipeVarsFinset rest := rfl
+    rw [hcons, Finset.mem_union, XItem.mem_recipeVarsFinset, ih]
+    simp only [List.mem_cons]
+    constructor
+    · rintro (h | ⟨it', hit', hp⟩)
+      · exact ⟨it, Or.inl rfl, h⟩
+      · exact ⟨it', Or.inr hit', hp⟩
+    · rintro ⟨it', hit' | hit', hp⟩
+      · exact Or.inl (hit' ▸ hp)
+      · exact Or.inr ⟨it', hit', hp⟩
+
+variable [Fintype ι]
+
+/-- **`var(Σ)` as a finite set**, which is what a freshness test needs. -/
+def xVarsFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
+  xValVarsFinset Γ ∪ xRecipeVarsFinset Γ ∪ xIntroFinset Γ
+
+@[simp] theorem mem_xVarsFinset {Γ : XSystem S α ι} {p : Sigma α} :
+    p ∈ xVarsFinset Γ ↔ p ∈ xVars Γ := by
+  rw [xVarsFinset, xVars, Finset.mem_union, Finset.mem_union, Set.mem_union, Set.mem_union,
+    mem_xValVarsFinset_iff, mem_xIntroFinset, mem_xRecipeVarsFinset]
+  simp only [Set.mem_iUnion, exists_prop]
+
+instance decidableMemXVars {Γ : XSystem S α ι} {p : Sigma α} : Decidable (p ∈ xVars Γ) :=
+  decidable_of_iff _ mem_xVarsFinset
+
+end Vars
+
 /-! ## And so every membership the rules test is decidable
 
 One practical note. These are genuine, computing instances — `@decide _ (decidableMemXPars …)`

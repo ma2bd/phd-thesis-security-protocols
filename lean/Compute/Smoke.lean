@@ -150,4 +150,16 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
    ((stepConstrain 20 [Procedure.XItem.eq u v]).head?.map List.length).getD 0,
    (stepConstrain 20 [Procedure.XItem.eq u w]).length)
 
+-- **And the third rule's**, which invents variables: a constraint on a public application gives one
+-- step, whose system is the two new constraints and the record; a constraint on a name gives none,
+-- the symbol not being public.
+/-- info: (1, 3, 0) -/
+#guard_msgs in
+#eval
+  let t : Val sig var Unit () := fun _ => encT (nmT 1) (nmT 2)
+  let n : Val sig var Unit () := fun _ => nmT 1
+  ((stepImitate [Procedure.XItem.ded (0 : var ()) t]).length,
+   ((stepImitate [Procedure.XItem.ded (0 : var ()) t]).head?.map List.length).getD 0,
+   (stepImitate [Procedure.XItem.ded (0 : var ()) n]).length)
+
 end Compute

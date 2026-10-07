@@ -130,6 +130,16 @@ instance : Kinds sig where
         {n : Op // IsNm n ∧ sig.resSort n = τ}))
       fun i j hij => by simpa using congrArg Subtype.val hij
 
+/-- **And being public is decidable**, which an executable procedure needs: `Imitate` applies at a
+public symbol and `Fail` at a private one, so the enumerators test this. -/
+instance decidablePubIsPub : DecidablePred (Kinds.Pub (S := sig)) := fun f =>
+  match f with
+  | .nm _ => isFalse (by simp [Kinds.Pub, IsPub])
+  | .enc => isTrue trivial
+  | .dec => isTrue trivial
+  | .ffun => isTrue trivial
+  | .chan => isTrue trivial
+
 theorem nm_isNm (i : ℕ) : Kinds.Nm (S := sig) (Op.nm i) := trivial
 
 theorem chan_isPub : Kinds.Pub (S := sig) Op.chan := trivial
