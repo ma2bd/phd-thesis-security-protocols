@@ -473,8 +473,22 @@ What is **not** done, and why.
   two *reduced* mgus of one problem can still differ by the orientation of a variable-variable
   equation, so the datum has to be the intended one (finding 134).
 
-  So what is left is the three things a completeness proof needs and the search does not have: those
-  three statements
+  **And the assembly is proved** (`Compute/Complete.lean`): a standard derivation is enumerated at
+  its own number of phases and a depth its runs fit in (`stdReach_complete`), and with the verdict's
+  test complete at a resolved system (`exists_resolvedTest`) the search answers
+  (`search_complete`) — so the search's completeness **is** the per-rule coverings and three named
+  things besides. The induction carries a renaming, which composes because the rules replay under
+  one (`xStep_ren`, `xMainStep_ren`), pre-resolvedness survives one (`xPreResolved_ren`) and the
+  tests are complete at a system satisfying them (`test_of_preResolved`); the two runs are the
+  opening `Discard` chain, enumerated on the nose, and the pre-resolution chain, enumerated up to a
+  renaming. The three things besides are: the pruning's condition (`Fail` must not fire where a
+  phase starts, which holds because a system from which a resolved one is reachable has a solution),
+  the agreement of the fuel the test and the enumerators run on (`exists_resolvedTest` settles the
+  test at the endpoint; turning that into the hypothesis wants either the test's invariance under a
+  renaming or `unify_mono`), and — for a negative answer to mean *unsatisfiable* — §4.5's
+  termination at a computable measure.
+
+  So what is left of completeness is those three and the three coverings
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's
