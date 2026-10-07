@@ -41,8 +41,14 @@ Not in the way: the state type. `XSystem S α ι` is a list of items over `Term`
 
 ## The layers
 
-### 0 · `Compute/Core.lean` — decidable equality and the finite readings
-`DecidableEq (Term S α τ)`; `Finset`/`List` twins for the readings the rules test
+### 0 · `Compute/` — decidable equality and the finite readings
+**`DecidableEq (Term S α τ)` is done** (`Compute/DecEq.lean`): no instance derives and none can,
+the arguments being a map out of a `Fin` rather than a constructor's fields, but `Fin n` is a
+`Fintype`, so equality of two argument families is decidable as soon as equality of their values
+is — and that is the recursion. `Compute/Smoke.lean` pins it with `#guard_msgs` on an `#eval`,
+which is the only check that an instance *computes*: a `Decidable` built with
+`Classical.propDecidable` is useless to a tool, and this file breaks rather than the tool if one
+ever appears on the path. What is left of layer 0: `Finset`/`List` twins for the readings the rules test
 (`xParsFinset`, `xDedFinset`, `xCoveredFinset`, `xFactsList`), each with its `mem_…_iff`. A concrete
 signature for the tool: `Op`/`Srt` as inductive types or `String`s with `DecidableEq`, `α τ := ℕ`.
 *Deliverable*: everything the rules' side conditions test is `Decidable`.
@@ -93,6 +99,21 @@ public/private marking, rewrite rules, the frame `Φ`, the constraints `𝒞`. O
 and on `satisfiable` the witness `λ` (computable once layer 0 is in: `canonFrom` is `noncomputable`
 only because of the classical `if` in `rc₀`), pretty-printed. A second mode for the
 inclusion/S-equivalence question once §4.6's clause 2 is instantiated.
+
+## The decisions taken
+
+**Verified as you go, rule by rule.** Layers 0–2 are finished with their proofs, and then each rule's
+enumerator is built together with its soundness proof before the next one starts. Nothing is
+runnable until all ten are done, and no intermediate state has an untrusted gap.
+
+**Both halves: satisfiability and S-equivalence.** The tool parses a problem file and decides
+satisfiability; a second mode appends chapter 3's `sTest` and runs the inclusion criterion. The
+second mode needs §4.6's clause 2 **instantiated**, which is independent of layers 0–4 and can be
+finished alongside them.
+
+So the order is: layer 0, layer 1, layer 2, then the ten rules of layer 3 one at a time, then
+layer 4 and the tool's satisfiability mode, with §4.6's clause 2 instantiation folded in wherever it
+fits and the S-equivalence mode last.
 
 ## Sizes, and the two orders they can be built in
 
