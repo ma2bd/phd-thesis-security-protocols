@@ -469,8 +469,32 @@ And that one `ded` step is assembled too
    (`conv_dsubst_ded_step`), over `conv_replaceConsts_subst_replaceConsts` — the computation where
    finding 137's `κ`, read in the frame of `λ'`, is what makes the two sides meet.
 
-   So **every piece of `prop:syst_resolus`(2) is proved**, and what is left is the *instantiation*:
-   choosing `g := κ`, matching `θ`/`θ₀` to the two `csRead`s, and discharging the side conditions —
+   So **every piece of `prop:syst_resolus`(2) is proved — and the backward half is now assembled**
+   (`sol_of_backward`, and with `κ` in place `sol_of_canonical_sol`): the induction along `Σ'`, the
+   `ded` step and the transport of a positive system's solutions compose, and nothing is left
+   *inside* the proof. Three bridges were needed and are in. `conv_dsubst_of_xLinked` reads the
+   `=ᴱ` step in chapter 3's vocabulary — `conv_xEval_of_xLinked` says a solution's `θ` and its `λ`
+   evaluate alike in any frame validating `Σ`'s equations, and `xFrameDom_ofCSystem` with
+   `xEval_ofCSystem` carry that to `Φ'λ₀'`, which is where the thesis reads it.
+   `conv_dsubst_ded_step_cs` is the `ded` step with `κ` substituted for its `g`, which is where
+   finding 137's correction is spent. And the induction's invariant is needed at every *prefix* of
+   `Σ'`, which costs nothing: a decomposition of a prefix is a decomposition of the whole, so the
+   two hypotheses stated at `Σ'` serve every prefix of it.
+
+   What is left outside is the thesis' own assumptions, now named: the constants of clause 1 are
+   fresh for the input and for the two solutions ("quitte à renommer les constantes libres"), the
+   recipes are legal at their positions, the canonical recipes invert to the other solution's
+   (which `subst_replaceConsts_canonFrom_of_xSatBy` gives at `Σ`), the equations of `Ψ` hold in
+   `Σ'`'s frame, and **the level condition** — `κ` is read in one frame while the induction reads
+   each step in the frame of the prefix, so the two agree only where the recipe's parameters are
+   available there. That last one is the thesis' regularity condition (2), "pour tous `k ≤ k₀` et
+   `x ∈ var(t_k)`, il existe une contrainte `(Xᵢ ▷? xᵢ) ∈ 𝒞` telle que `ar(Xᵢ) < k`", and it is the
+   one hypothesis of the half that crosses between the two systems' arities. **Discharging those
+   five from the development's `XStandard` and initial predicates is what is left of the
+   criterion**; the mathematics is done.
+
+   The older reading of this paragraph said the instantiation was: choosing `g := κ`, matching
+   `θ`/`θ₀` to the two `csRead`s, and discharging the side conditions —
    that the constants are fresh for `θ` and for `λ` (the thesis' "quitte à renommer les constantes
    libres"), that `rc` fixes the parameters (`RcOk`), the level condition that puts `θz`'s
    parameters in the prefix, and the `fo`/`xEval` bridge at `conv_xEval_of_xLinked`

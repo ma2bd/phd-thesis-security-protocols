@@ -1062,6 +1062,24 @@ theorem conv_xEval_of_xLinked {Γ Δ : XSystem S α ι} {lv : ∀ υ : S.Srt, α
     Val.Eqv E (xEval Δ lv (θ p.1 p.2)) (xEval Δ lv (rc p.1 p.2)) :=
   xEval_eqv hfrpar hfresh hvalid (hlink p hp)
 
+/-- **The `=ᴱ` step read in chapter 3's vocabulary.** `conv_xEval_of_xLinked` says that a solution's
+`θ` and its `λ` evaluate alike in any frame validating `Σ`'s equations; the two bridges
+(`xFrameDom_ofCSystem`, `xEval_ofCSystem`) carry that to the frame of a chapter-3 system, which is
+where `prop:syst_resolus`(2) reads it: the thesis' `(Xᵢθ)[Φ'λ₀'] =ᴱ (Xᵢλ)[Φ'λ₀']`. -/
+theorem conv_dsubst_of_xLinked [Kinds S] {Γ : XSystem S α ι} {Γ' : CSystem S α ι}
+    {rc θ₀' : Subst S α α} {V : Set (Sigma α)} (hwf' : SysWF Γ')
+    (hfresh : ∀ Zs ∈ xBinders (xSubstSo rc Γ),
+      FrameFresh (ofCSystem Γ') (fo θ₀' Γ') Zs)
+    (hvalid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+      XItem.eqn Zs M N ∈ xSubstSo rc Γ →
+        Val.Eqv E (xEval (ofCSystem Γ') (fo θ₀' Γ') M) (xEval (ofCSystem Γ') (fo θ₀' Γ') N))
+    (hlink : XLinked V θ rc Γ) {p : Sigma α} (hp : p ∈ V)
+    (hθ : Recipe Γ' (θ p.1 p.2)) (hrc : Recipe Γ' (rc p.1 p.2)) :
+    Val.Eqv E (dsubst (fo θ₀' Γ') (θ p.1 p.2)) (dsubst (fo θ₀' Γ') (rc p.1 p.2)) := by
+  have h := conv_xEval_of_xLinked (Δ := ofCSystem Γ') (lv := fo θ₀' Γ')
+    (by rw [xFrameDom_ofCSystem]) hfresh hvalid hlink hp
+  rwa [xEval_ofCSystem hwf' hθ, xEval_ofCSystem hwf' hrc] at h
+
 /-- **The canonical recipes, inverted and read under another solution, give that solution's
 recipes.** This is the backward half's step (iii): the thesis' `σ|_𝒴 = θ₀|_𝒴 ρ²` composed with
 Definition 4.3(v)'s `σλ = λ`, which together turn `Xλ` into `Xθ₀ρ²λ` — the rewriting the chain needs
@@ -1178,6 +1196,134 @@ theorem subst_replaceConsts_canonFrom_of_xSatBy [Kinds S] {R : Rules S α} {weak
   subst_replaceConsts_canonFrom Γ (fun υ' Z' hZ' => subst_replaceConsts_rc₀ hc υ' Z' hZ')
     (fun _ _ _ hmem _ => solSo_clause_of_xSatBy hc hwf hsep hsat hmem) υ Z hZ
 
+
+/-! ### The `ded` step at a chapter-3 system
+
+`conv_dsubst_ded_step` is the step; this is the step with `κ` in place of its `g`, which is where
+finding 137's correction is spent, and with the two conditions that are not about the replacement
+named for what they are in the thesis.
+
+The second of them is the **level condition**. `κ` is read in one frame — the whole of `Σ'`'s —
+while the induction reads each step in the frame of the *prefix*, so the two agree only where the
+parameters are available in that prefix. In the thesis that is regularity condition (2), "pour tous
+`k ≤ k₀` et `x ∈ var(t_k)`, il existe une contrainte `(Xᵢ ▷? xᵢ) ∈ 𝒞` telle que `ar(Xᵢ) < k`", and
+it is the one hypothesis of the backward half that crosses between the two systems' arities: it is
+what makes the recipes of `Σ`'s variables legal at the matching positions of `Σ'`.
+-/
+
+/-- **The `ded` step of the backward half, at a chapter-3 system and with `κ` named.** -/
+theorem conv_dsubst_ded_step_cs [Kinds S] [∀ υ : S.Srt, Infinite (α υ)] {Γ : XSystem S α ι}
+    {Γ₁ : CSystem S α ι} {rc θ₀' : Subst S α α} {υ : S.Srt} {Z : α υ} {z : α υ} (i : ι)
+    (hc : FreshConsts E Γ) (lv' : ∀ ν : S.Srt, α ν → Val S α ι ν)
+    (hC : ∀ (ν : S.Srt) (y : α ν) (j : ι),
+      Conv E (fo θ Γ₁ ν y j) (replaceConsts (kappa hc rc lv' i) (fo θ₀' Γ₁ ν y j)))
+    (hθfree : ¬ OccursAny (Replaced hc.backSo) (θ υ z))
+    (hrcfree : ¬ OccursAny (Replaced hc.backSo) (rc υ Z))
+    (hlink : Conv E ((θ υ z).subst fun ν y => fo θ₀' Γ₁ ν y i)
+      ((rc υ Z).subst fun ν y => fo θ₀' Γ₁ ν y i))
+    (hinv : (replaceConsts hc.backSo (θ₀' υ z)).subst rc = rc υ Z)
+    (hlevel : ∀ (f : S.Op) (M : Term S α (S.resSort f)), hc.backSo f = some M →
+      (M.subst rc).subst (fun ν y => lv' ν y i)
+        = (M.subst rc).subst fun ν y => fo θ Γ₁ ν y i)
+    (hA : ∀ p ∈ (θ₀' υ z).varFinset, rc p.1 p.2 = Term.var p.2) :
+    Conv E (dsubst (fo θ Γ₁) (θ υ z) i)
+      (replaceConsts (kappa hc rc lv' i) (dsubst (fo θ₀' Γ₁) (θ₀' υ z) i)) := by
+  have htransfer : ∀ {ν : S.Srt} {t : Term S α ν},
+      ¬ OccursAny (Replaced hc.backSo) t → ¬ OccursAny (Replaced (kappa hc rc lv' i)) t := by
+    rintro ν t h ⟨g, hg, ho⟩
+    exact h ⟨g, (replaced_kappa_iff hc rc lv' i).mp hg, ho⟩
+  refine conv_dsubst_ded_step i (fun f hf => kappa_free hc rc lv' i hf) hC
+    (htransfer hθfree) (htransfer hrcfree) hlink hinv.symm
+    (fun f hf => kappa_none hc rc lv' i hf)
+    (fun f hf => hc.backSo_arity f hf)
+    (fun f M hf => ?_) hA
+  rw [kappa_some hc rc lv' i hf, hlevel f M hf]
+
+/-! ### The half, assembled
+
+¬(2) ⇒ ¬(1) is now the composition of the three: the induction along `Σ'`
+(`conv_fo_replaceConsts`), the `ded` step above, and the transport of a positive system's solutions
+along the replacement (`sol_of_conv_replaceConsts_of_positive`). The induction reads each step in
+the frame of a *prefix*, so the invariant is needed at every prefix; what makes that free is that a
+decomposition of a prefix is a decomposition of the whole, so the two hypotheses stated at `Σ'`
+serve every prefix of it.
+-/
+
+/-- **The backward half, assembled**: given the invariant's two steps at `Σ'`, every solution of the
+resolved system is a solution of the initial, positive one. -/
+theorem sol_of_backward [Kinds S] [∀ υ : S.Srt, Infinite (α υ)]
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))} {θ θ₀ : Subst S α α}
+    (hfree : ∀ f : S.Op, Replaced g f → FreeSem E f) (Γ' : CSystem S α ι)
+    (hpos : PositiveSys Γ') (hsol₀ : Sol E Γ' θ₀)
+    (hrec : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → Recipe Γ₁ (θ υ z))
+    (hocc : ∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ), Item.pub w t ∈ Γ' → ∀ i : ι,
+      ¬ OccursAny (Replaced g) (t i))
+    (hded : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+      (∀ (ν : S.Srt) (y : α ν) (j : ι),
+        Conv E (fo θ Γ₁ ν y j) (replaceConsts g (fo θ₀ Γ₁ ν y j))) →
+      ∀ i : ι, Conv E (dsubst (fo θ Γ₁) (θ υ z) i)
+        (replaceConsts g (dsubst (fo θ₀ Γ₁) (θ₀ υ z) i)))
+    (heq : ∀ (υ : S.Srt) (u v : Val S α ι υ), Item.eq u v ∈ Γ' → ∀ i : ι,
+      ¬ OccursAny (Replaced g) (u i) ∧ ¬ OccursAny (Replaced g) (v i)) :
+    Sol E Γ' θ := by
+  refine sol_of_conv_replaceConsts_of_positive hfree Γ' hpos hsol₀ hrec ?_ heq
+  intro Γ₁ Γ₂ hdec υ z i
+  refine conv_fo_replaceConsts Γ₁ ?_ ?_ υ z i
+  · intro ν w t hmem j
+    exact hocc ν w t (by rw [hdec]; exact List.mem_append_left _ hmem) j
+  · intro Δ₁ Δ₂ ν y hdec' hinv j
+    exact hded Δ₁ (Δ₂ ++ Γ₂) ν y (by rw [hdec, hdec']; simp) hinv j
+
+/-- **¬(2) ⇒ ¬(1), with `κ` in place**: the backward half of `prop:syst_resolus`(2), every piece
+supplied and nothing left inside. What remains outside are the thesis' own assumptions, grouped
+here as they are made there — the constants of clause 1 are fresh for the input and for the two
+solutions ("quitte à renommer les constantes libres"), the recipes are legal at their positions
+(`θ` being well formed), the canonical recipes invert to the other solution's
+(`subst_replaceConsts_canonFrom_of_xSatBy` gives this at `Σ`), the equations of `Ψ` hold in `Σ'`'s
+frame read at each prefix (`conv_dsubst_of_xLinked` gives this from ¬(2) and `θ, λ ⊨ Σ`), and the
+level condition. Discharging *those* from the standardness of the pair is what is left of the
+criterion. -/
+theorem sol_of_canonical_sol [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infinite (α υ)]
+    {Γ : XSystem S α ι}
+    {Γ' : CSystem S α ι} {rc θ₀' : Subst S α α} {W : ∀ υ : S.Srt, α υ → α υ}
+    (hc : FreshConsts E Γ) (i₀ : ι) (lv' : ∀ ν : S.Srt, α ν → Val S α ι ν)
+    (hpos : PositiveSys Γ') (hsol₀ : Sol E Γ' θ₀')
+    (hrec : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → Recipe Γ₁ (θ υ z))
+    (hoccpub : ∀ (υ : S.Srt) (w : α υ) (t : Val S α ι υ), Item.pub w t ∈ Γ' → ∀ i : ι,
+      ¬ OccursAny (Replaced hc.backSo) (t i))
+    (hocceq : ∀ (υ : S.Srt) (u v : Val S α ι υ), Item.eq u v ∈ Γ' → ∀ i : ι,
+      ¬ OccursAny (Replaced hc.backSo) (u i) ∧ ¬ OccursAny (Replaced hc.backSo) (v i))
+    (hθfree : ∀ (υ : S.Srt) (z : α υ), ¬ OccursAny (Replaced hc.backSo) (θ υ z))
+    (hrcfree : ∀ (υ : S.Srt) (Z : α υ), ¬ OccursAny (Replaced hc.backSo) (rc υ Z))
+    (hinvert : ∀ (υ : S.Srt) (z : α υ),
+      (replaceConsts hc.backSo (θ₀' υ z)).subst rc = rc υ (W υ z))
+    (hlink : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → ∀ i : ι,
+        Conv E ((θ υ z).subst fun ν y => fo θ₀' Γ₁ ν y i)
+          ((rc υ (W υ z)).subst fun ν y => fo θ₀' Γ₁ ν y i))
+    (hlevel : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → ∀ (i : ι) (f : S.Op) (M : Term S α (S.resSort f)),
+        hc.backSo f = some M →
+          (M.subst rc).subst (fun ν y => lv' ν y i)
+            = (M.subst rc).subst fun ν y => fo θ Γ₁ ν y i)
+    (hfix : ∀ (υ : S.Srt) (z : α υ), ∀ p ∈ (θ₀' υ z).varFinset, rc p.1 p.2 = Term.var p.2) :
+    Sol E Γ' θ := by
+  have htransfer : ∀ {ν : S.Srt} {t : Term S α ν},
+      ¬ OccursAny (Replaced hc.backSo) t →
+        ¬ OccursAny (Replaced (kappa hc rc lv' i₀)) t := by
+    rintro ν t h ⟨g, hg, ho⟩
+    exact h ⟨g, (replaced_kappa_iff hc rc lv' i₀).mp hg, ho⟩
+  refine sol_of_backward (fun f hf => kappa_free hc rc lv' i₀ hf) Γ' hpos hsol₀ hrec
+    (fun υ w t hmem i => htransfer (hoccpub υ w t hmem i)) ?_
+    (fun υ u v hmem i => ⟨htransfer (hocceq υ u v hmem i).1,
+      htransfer (hocceq υ u v hmem i).2⟩)
+  intro Γ₁ Γ₂ υ z hdec hC i
+  obtain rfl : i = i₀ := Subsingleton.elim i i₀
+  exact conv_dsubst_ded_step_cs i hc lv' hC (hθfree υ z) (hrcfree υ (W υ z))
+    (hlink Γ₁ Γ₂ υ z hdec i) (hinvert υ z) (hlevel Γ₁ Γ₂ υ z hdec i) (hfix υ z)
 
 end BackwardEqv
 
