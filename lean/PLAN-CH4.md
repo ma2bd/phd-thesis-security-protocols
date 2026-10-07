@@ -501,13 +501,15 @@ And that one `ded` step is assembled too
    `x ∈ var(t_k)`, il existe une contrainte `(Xᵢ ▷? xᵢ) ∈ 𝒞` telle que `ar(Xᵢ) < k`", and it is the
    one hypothesis of the half that crosses between the two systems' arities.
 
-   **Two of the five are now discharged.** The inversion is the `Σ`-side theorem read through the
-   pairing (`invert_csRead_canonFrom`), and the equation's being read in the *prefix's* frame rather
+   **Three of the five are now discharged.** The inversion is the `Σ`-side theorem read through the
+   pairing (`invert_csRead_canonFrom`); the equation's being read in the *prefix's* frame rather
    than the whole system's costs nothing (`conv_dsubst_of_xLinked_prefix`): a well-formed system
    binds each variable once (`not_mem_csBound_of_sysWF`), so a parameter of the prefix is not bound
-   again and the two frames agree where a recipe's parameters are (`dsubst_fo_prefix`). What is left
-   as hypotheses is therefore exactly what the thesis assumes and no more: the constants' freshness
-   ("quitte à renommer les constantes libres"), the recipes' legality, and the level condition.
+   again and the two frames agree where a recipe's parameters are (`dsubst_fo_prefix`); and the
+   **constants' freshness** is delivered rather than assumed, being a finite condition
+   (`avoidSet`, `exists_freshConsts_avoiding`, `sol_of_canonical_sol_avoiding`). So what is left as
+   hypotheses is **less** than the thesis assumes: the recipes' legality and the level condition,
+   both of which the thesis assumes too, and nothing else.
 
    The older reading of this paragraph said the instantiation was: choosing `g := κ`, matching
    `θ`/`θ₀` to the two `csRead`s, and discharging the side conditions —
