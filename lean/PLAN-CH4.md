@@ -481,8 +481,18 @@ And that one `ded` step is assembled too
    `Σ'`, which costs nothing: a decomposition of a prefix is a decomposition of the whole, so the
    two hypotheses stated at `Σ'` serve every prefix of it.
 
-   What is left outside is the thesis' own assumptions, now named: the constants of clause 1 are
-   fresh for the input and for the two solutions ("quitte à renommer les constantes libres"), the
+   **And the first of the thesis' own assumptions is discharged.** The constants of clause 1 being
+   fresh for the other system and for the two solutions — "quitte à renommer les constantes libres"
+   — is a *finite* condition, since the system has finitely many items and finitely many
+   constraints: it asks the construction's constants to avoid the symbols of `Σ'`'s values and of
+   `θ` and the canonical recipes at `Σ'`'s constraints, which is `avoidSet`. So the construction is
+   asked for it outright (`exists_freshConsts_avoiding`, the existence proof with one more finite
+   set to avoid), and `sol_of_canonical_sol_avoiding` is the backward half with that group gone.
+   Reading the remaining hypotheses **at the constraints of `Σ'` only** is what made this possible:
+   stated over every variable of an infinite supply, as they first went down, they are not
+   conditions a renaming can discharge.
+
+   What is left outside is the thesis' other assumptions, now named: the
    recipes are legal at their positions, the canonical recipes invert to the other solution's
    (which `subst_replaceConsts_canonFrom_of_xSatBy` gives at `Σ`), the equations of `Ψ` hold in
    `Σ'`'s frame, and **the level condition** — `κ` is read in one frame while the induction reads

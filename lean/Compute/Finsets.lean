@@ -428,15 +428,4 @@ def Item.varSetFinset : Item S α ι → Finset (Sigma α)
 
 end CSystem
 
-section CSystemDed
-
-/-- **`var²(Σ)` as a finite set**: the variables the constraints ask a recipe for. -/
-def csDedFinset (Γ : CSystem S α ι) : Finset (Sigma α) := (Γ.filterMap Item.dedVar).toFinset
-
-@[simp] theorem mem_csDedFinset {Γ : CSystem S α ι} {p : Sigma α} :
-    p ∈ csDedFinset Γ ↔ p ∈ csDed Γ := by
-  simp [csDedFinset, csDed, List.mem_filterMap, List.mem_map, eq_comm]
-
-end CSystemDed
-
 end Compute

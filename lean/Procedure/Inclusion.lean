@@ -1343,6 +1343,55 @@ theorem invert_csRead_canonFrom [Kinds S] {R : Rules S α} {weak : Bool} {Γ : X
   rw [csRead_of_not_mem hz]
   exact subst_replaceConsts_canonFrom_of_xSatBy hc hwf hsep hsat υ (W υ z) hW
 
+
+/-! ### The freshness group, discharged
+
+Four of the backward half's hypotheses say the construction's constants are **new**: they do not
+occur in the other system's values, nor in the two solutions at its constraints. That is what the
+thesis' "quitte à renommer les constantes libres" delivers, and it is a *finite* condition — the
+system has finitely many items and finitely many constraints — so the construction can be asked for
+it outright (`exists_freshConsts_avoiding`). What has to be written down is the set, and it is read
+off the two places the hypotheses look at.
+-/
+
+section Avoiding
+
+variable [Fintype ι] [DecidableEq S.Op]
+
+/-- **The symbols the constants must avoid**: those the other system's values mention, and those
+the two solutions use at its constraints. -/
+def avoidSet (Γ' : CSystem S α ι) (θ rc : Subst S α α) (W : ∀ υ : S.Srt, α υ → α υ) :
+    Finset S.Op :=
+  xOpFinset (ofCSystem Γ') ∪
+    (csDedFinset Γ').biUnion fun p => opFinset (θ p.1 p.2) ∪ opFinset (rc p.1 (W p.1 p.2))
+
+theorem mem_avoidSet_of_occurs_pub {Γ' : CSystem S α ι} {θ rc : Subst S α α}
+    {W : ∀ υ : S.Srt, α υ → α υ} {υ : S.Srt} {w : α υ} {t : Val S α ι υ}
+    (hmem : Item.pub w t ∈ Γ') {f : S.Op} {i : ι} (hocc : Occurs f (t i)) :
+    f ∈ avoidSet Γ' θ rc W :=
+  Finset.mem_union_left _ (mem_xOpFinset_of_occursOp
+    ⟨XItem.know (Term.var w) t, by
+      refine List.mem_flatMap.mpr ⟨Item.pub w t, hmem, ?_⟩
+      rw [ofItem]
+      exact List.mem_cons_of_mem _ (List.mem_singleton_self _), Or.inr ⟨i, hocc⟩⟩)
+
+theorem mem_avoidSet_of_occurs_eq {Γ' : CSystem S α ι} {θ rc : Subst S α α}
+    {W : ∀ υ : S.Srt, α υ → α υ} {υ : S.Srt} {u v : Val S α ι υ}
+    (hmem : Item.eq u v ∈ Γ') {f : S.Op} {i : ι}
+    (hocc : Occurs f (u i) ∨ Occurs f (v i)) : f ∈ avoidSet Γ' θ rc W :=
+  Finset.mem_union_left _ (mem_xOpFinset_of_occursOp
+    ⟨XItem.eq u v, List.mem_flatMap.mpr ⟨Item.eq u v, hmem, by rw [ofItem]; simp⟩,
+      hocc.imp (fun h => ⟨i, h⟩) fun h => ⟨i, h⟩⟩)
+
+theorem mem_avoidSet_of_occurs_sol {Γ' : CSystem S α ι} {θ rc : Subst S α α}
+    {W : ∀ υ : S.Srt, α υ → α υ} {υ : S.Srt} {z : α υ} (hz : (⟨υ, z⟩ : Sigma α) ∈ csDed Γ')
+    {f : S.Op} (hocc : Occurs f (θ υ z) ∨ Occurs f (rc υ (W υ z))) :
+    f ∈ avoidSet Γ' θ rc W :=
+  Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨⟨υ, z⟩, mem_csDedFinset.mpr hz,
+    Finset.mem_union.mpr (hocc.imp (fun h => mem_opFinset.mpr h) fun h => mem_opFinset.mpr h)⟩)
+
+end Avoiding
+
 /-- **¬(2) ⇒ ¬(1), with `κ` in place**: the backward half of `prop:syst_resolus`(2), every piece
 supplied and nothing left inside. What remains outside are the thesis' own assumptions, grouped
 here as they are made there — the constants of clause 1 are fresh for the input and for the two
@@ -1402,6 +1451,56 @@ theorem sol_of_canonical_sol [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infini
   exact conv_dsubst_ded_step_cs i hc lv' hC (hθfree Γ₁ Γ₂ υ z hdec)
     (hrcfree Γ₁ Γ₂ υ z hdec) (hlink Γ₁ Γ₂ υ z hdec i) (hinvert Γ₁ Γ₂ υ z hdec)
     (hlevel Γ₁ Γ₂ υ z hdec i) (hfix Γ₁ Γ₂ υ z hdec)
+
+
+/-- **And with the freshness group discharged.** Four of the hypotheses above say the construction's
+constants are new — not in the other system's values, not in the two solutions at its constraints —
+and that is a finite condition the construction can be *asked* for
+(`exists_freshConsts_avoiding`). So what is left of `prop:syst_resolus`(2)'s backward half, at
+constants chosen to avoid `avoidSet`, is the thesis' other three assumptions: the recipes' legality,
+the inversion of the canonical recipes, the equations of `Ψ` in `Σ'`'s frame read at each prefix,
+and the level condition. -/
+theorem sol_of_canonical_sol_avoiding [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infinite (α υ)]
+    [DecidableEq S.Op] [Fintype ι] {Γ : XSystem S α ι}
+    {Γ' : CSystem S α ι} {rc θ₀' : Subst S α α} {W : ∀ υ : S.Srt, α υ → α υ}
+    (hc : FreshConsts E Γ) (i₀ : ι) (lv' : ∀ ν : S.Srt, α ν → Val S α ι ν)
+    (hV : ∀ f, Replaced hc.backSo f → f ∉ avoidSet Γ' θ rc W)
+    (hpos : PositiveSys Γ') (hsol₀ : Sol E Γ' θ₀')
+    (hrec : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → Recipe Γ₁ (θ υ z))
+    (hinvert : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+        (replaceConsts hc.backSo (θ₀' υ z)).subst rc = rc υ (W υ z))
+    (hlink : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → ∀ i : ι,
+        Conv E ((θ υ z).subst fun ν y => fo θ₀' Γ₁ ν y i)
+          ((rc υ (W υ z)).subst fun ν y => fo θ₀' Γ₁ ν y i))
+    (hlevel : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → ∀ (i : ι) (f : S.Op) (M : Term S α (S.resSort f)),
+        hc.backSo f = some M →
+          (M.subst rc).subst (fun ν y => lv' ν y i)
+            = (M.subst rc).subst fun ν y => fo θ Γ₁ ν y i)
+    (hfix : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ), Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+      ∀ p ∈ (θ₀' υ z).varFinset, rc p.1 p.2 = Term.var p.2) :
+    Sol E Γ' θ := by
+  refine sol_of_canonical_sol hc i₀ lv' hpos hsol₀ hrec ?_ ?_ ?_ ?_ hinvert hlink hlevel hfix
+  · -- the frame's values
+    intro υ w t hmem i ⟨f, hf, hocc⟩
+    exact hV f hf (mem_avoidSet_of_occurs_pub hmem hocc)
+  · -- the equalities'
+    intro υ u v hmem i
+    exact ⟨fun ⟨f, hf, hocc⟩ => hV f hf (mem_avoidSet_of_occurs_eq hmem (Or.inl hocc)),
+      fun ⟨f, hf, hocc⟩ => hV f hf (mem_avoidSet_of_occurs_eq hmem (Or.inr hocc))⟩
+  · -- the solution's recipes
+    intro Γ₁ Γ₂ υ z hdec ⟨f, hf, hocc⟩
+    refine hV f hf (mem_avoidSet_of_occurs_sol ?_ (Or.inl hocc))
+    exact List.mem_map.mpr ⟨Item.ded z, by
+      rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
+  · -- and the canonical ones
+    intro Γ₁ Γ₂ υ z hdec ⟨f, hf, hocc⟩
+    refine hV f hf (mem_avoidSet_of_occurs_sol ?_ (Or.inr hocc))
+    exact List.mem_map.mpr ⟨Item.ded z, by
+      rw [hdec]; exact List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
 
 end BackwardEqv
 

@@ -851,6 +851,13 @@ def csBoundFinset (Γ : CSystem S α ι) : Finset (Sigma α) := (Γ.filterMap It
     p ∈ csBoundFinset Γ ↔ p ∈ csBound Γ := by
   simp [csBoundFinset, csBound, List.mem_filterMap, List.mem_map, eq_comm]
 
+/-- **`var²(Σ)` as a finite set**: the variables the constraints ask a recipe for. -/
+def csDedFinset (Γ : CSystem S α ι) : Finset (Sigma α) := (Γ.filterMap Item.dedVar).toFinset
+
+@[simp] theorem mem_csDedFinset {Γ : CSystem S α ι} {p : Sigma α} :
+    p ∈ csDedFinset Γ ↔ p ∈ csDed Γ := by
+  simp [csDedFinset, csDed, List.mem_filterMap, List.mem_map, eq_comm]
+
 /-- Updating a second-order solution at one variable. -/
 def updRecipe (θ : Subst S α α) {υ₀ : S.Srt} (x : α υ₀) (M : Term S α υ₀) :
     Subst S α α := fun υ w =>

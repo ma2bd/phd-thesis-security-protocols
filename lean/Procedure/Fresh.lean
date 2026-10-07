@@ -726,18 +726,23 @@ theorem xRhsOf_eq_self_of_valVars (hwf : XSysWF Γ) (hpre : XPreResolved Γ) (hk
 
 variable [Nonempty S.Srt] {E : Rules S α}
 
-/-- **The data of §4.1.1's construction exists.** With infinitely many free public constants of
-each sort, one can be chosen for every variable, fresh for the system, a constraint's second-order
-variable taking the constant of the variable it deduces — so Proposition 4.5(1) applies to every
-well-formed, pre-resolved system whose two kinds of variables are disjoint. -/
-theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
-    (hpre : XPreResolved Γ) (hkinds : XKindsOk Γ) : Nonempty (FreshConsts E Γ) := by
+/-- **The data of §4.1.1's construction exists, avoiding any finite set of symbols.** With
+infinitely many free public constants of each sort, one can be chosen for every variable — fresh for
+the system, outside the set given, a constraint's second-order variable taking the constant of the
+variable it deduces — so Proposition 4.5(1) applies to every well-formed, pre-resolved system whose
+two kinds of variables are disjoint. The set is what the thesis' "quitte à renommer les constantes
+libres" asks for: `prop:syst_resolus`(2) reads the construction's constants against *another* system
+and two solutions, and that is a finite condition. -/
+theorem exists_freshConsts_avoiding [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
+    (hpre : XPreResolved Γ) (hkinds : XKindsOk Γ) (V : Finset S.Op) :
+    ∃ hc : FreshConsts E Γ, (∀ f, Replaced hc.back f → f ∉ V) ∧
+      ∀ f, Replaced hc.backSo f → f ∉ V := by
   classical
   have : Fintype ι := Fintype.ofFinite ι
   obtain ⟨c₀, -⟩ := exists_fresh_freeConst hinf ∅ (Classical.arbitrary S.Srt)
-  obtain ⟨e, he, hinje⟩ := exists_fresh_freeConsts hinf (xOpFinset Γ) c₀ (xVarFinset Γ)
+  obtain ⟨e, he, hinje⟩ := exists_fresh_freeConsts hinf (xOpFinset Γ ∪ V) c₀ (xVarFinset Γ)
   choose d hdpub hdar hdsort hdfree hdnot using
-    fun τ : S.Srt => exists_fresh_freeConst hinf (xOpFinset Γ ∪ (xVarFinset Γ).image e) τ
+    fun τ : S.Srt => exists_fresh_freeConst hinf (xOpFinset Γ ∪ V ∪ (xVarFinset Γ).image e) τ
   -- the constant of a variable: the one of the variable it deduces
   set c : ∀ τ : S.Srt, α τ → S.Op :=
     fun τ x => if (⟨τ, x⟩ : Sigma α) ∈ xVarFinset Γ then e (xRhsOf ⟨τ, x⟩ Γ) else d τ with hcdef
@@ -785,7 +790,7 @@ theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSys
       exact (he _ (mem_xVarFinset_xRhsOf hx)).2.2.2.1
     · rw [hc_not τ x hx]
       exact hdfree τ
-  have hcnotIn : ∀ (τ : S.Srt) (x : α τ), c τ x ∉ xOpFinset Γ := by
+  have hcnotIn : ∀ (τ : S.Srt) (x : α τ), c τ x ∉ xOpFinset Γ ∪ V := by
     intro τ x
     by_cases hx : (⟨τ, x⟩ : Sigma α) ∈ xVarFinset Γ
     · rw [hc_mem τ x hx]
@@ -818,7 +823,7 @@ theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSys
     backSo_free := ?_
     backSo_arity := ?_
     backSo_notIn := ?_
-    backSo_inv := ?_ }⟩
+    backSo_inv := ?_ }, ?_, ?_⟩
   · -- the pairing
     intro τ X x hit
     have hX : (⟨τ, X⟩ : Sigma α) ∈ xVarFinset Γ :=
@@ -839,7 +844,7 @@ theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSys
   · -- and do not occur in the system
     intro f hf hocc
     obtain ⟨y, hy, hcy⟩ := invOf_some Γ c (replaced_backOf hf)
-    refine hcnotIn _ y ?_
+    refine hcnotIn _ y (Finset.mem_union_left _ ?_)
     rw [hcy]
     exact mem_xOpFinset_of_occursOp hocc
   · -- replacing back returns the variable
@@ -858,7 +863,7 @@ theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSys
     exact hcar _ y
   · intro f hf hocc
     obtain ⟨y, -, hcy⟩ := invIn_some _ c (replaced_backOf hf)
-    refine hcnotIn _ y ?_
+    refine hcnotIn _ y (Finset.mem_union_left _ ?_)
     rw [hcy]
     exact mem_xOpFinset_of_occursOp hocc
   · -- and on the second-order side it returns the second-order variable
@@ -875,6 +880,25 @@ theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSys
     have h3 := xRhsOf_inj_of_not_valVars hwf hpre
       (fun hc => hyval (mem_xValVarsFinset_iff.mpr hc)) hX.2 h2
     simpa using h3
+  · -- the first-order replacement's symbols avoid the extra set
+    intro f hf hmem
+    obtain ⟨y, -, hcy⟩ := invOf_some Γ c (replaced_backOf hf)
+    refine hcnotIn _ y (Finset.mem_union_right _ ?_)
+    rw [hcy]
+    exact hmem
+  · -- and so do the second-order replacement's
+    intro f hf hmem
+    obtain ⟨y, -, hcy⟩ := invIn_some _ c (replaced_backOf hf)
+    refine hcnotIn _ y (Finset.mem_union_right _ ?_)
+    rw [hcy]
+    exact hmem
+
+
+/-- **And the construction exists**, which is what `prop:syst_resolus`(1) needs. -/
+theorem exists_freshConsts [Finite ι] (hinf : FreeConstsInfinite E) (hwf : XSysWF Γ)
+    (hpre : XPreResolved Γ) (hkinds : XKindsOk Γ) : Nonempty (FreshConsts E Γ) :=
+  ⟨(exists_freshConsts_avoiding hinf hwf hpre hkinds ∅).choose⟩
+
 
 end Existence
 
