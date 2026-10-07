@@ -702,43 +702,54 @@ theorem context₂At_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSys
 it, every decomposition of its left-hand side, every public cut of its right-hand side, and every
 choice of an environment rule at the holes. The rule is renamed for the same reason `Narrowing`
 renames it — the premises ask its variables to be fresh for the system — which is why the relation
-is over `renClosure R`. -/
-def stepContext₂ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  R₀.flatMap fun p =>
-    (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
-      (ctxList (p.2.2.subst (ruleRen Γ p.2.1))).flatMap fun ctx' =>
-        (choiceList Γ d.ls).flatMap fun cs => context₂At fuel Γ [] d ctx' cs
+is over `renClosure R`.
 
-/-- **And the enumerator's list contains the step**, at the rule, the decomposition, the cut of the
-right-hand side and the choice the step names — the three lists being complete
-(`mem_decompList`, `mem_ctxList_of_pub`, `exists_mem_choiceList`). -/
-theorem mem_stepContext₂_of_mem_context₂At {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
-    {p : Rule S α} (hp : p ∈ R₀)
+The **cut** is enumerated and not fixed: it is the thesis' free arity `k ∈ {0,…,k₀}`, and a
+constraint's arity is its content (finding 12), so taking the single cut `(Γ, [])` — the thesis'
+`k = k₀` — would lose every step whose block goes earlier, which is where the construction puts it
+(immediately before the constraint the step is taken at). -/
+def stepContext₂ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  (cuts Γ).flatMap fun c =>
+    R₀.flatMap fun p =>
+      (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
+        (ctxList (p.2.2.subst (ruleRen Γ p.2.1))).flatMap fun ctx' =>
+          (choiceList Γ d.ls).flatMap fun cs => context₂At fuel c.1 c.2 d ctx' cs
+
+/-- **And the enumerator's list contains the step**, at the cut, the rule, the decomposition, the
+cut of the right-hand side and the choice the step names — the four lists being complete
+(`mem_cuts_of_eq`, `mem_decompList`, `mem_ctxList_of_pub`, `exists_mem_choiceList`). -/
+theorem mem_stepContext₂_of_mem_context₂At {fuel : Nat} {R₀ : RuleList S α}
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂) {p : Rule S α} (hp : p ∈ R₀)
     {d : Decomp (p.2.1.subst (ruleRen Γ p.2.1))}
     (hd : d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)))
     {ctx' : Term S (Hole S α) p.1} (hctx : ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)))
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
-    (h : Δ ∈ context₂At fuel Γ [] d ctx' cs) : Δ ∈ stepContext₂ fuel R₀ Γ :=
-  List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
-    List.mem_flatMap.mpr ⟨ctx', hctx, List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩⟩
+    (h : Δ ∈ context₂At fuel Γ₁ Γ₂ d ctx' cs) : Δ ∈ stepContext₂ fuel R₀ Γ :=
+  List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_cuts_of_eq Γ₁ Γ₂,
+    List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
+      List.mem_flatMap.mpr ⟨ctx', hctx, List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩⟩⟩
 
 /-- **The same, with the rule's renamed left-hand side named** — which is how a covering reaches
 it, the decomposition it carries being one of a term the copy matching only *equates* to the
 enumerator's. -/
-theorem mem_stepContext₂_of_mem_context₂At' {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
-    {p : Rule S α} (hp : p ∈ R₀) {L : Term S α p.1}
-    (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L} (hd : d ∈ decompList L)
+theorem mem_stepContext₂_of_mem_context₂At' {fuel : Nat} {R₀ : RuleList S α}
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂) {p : Rule S α} (hp : p ∈ R₀)
+    {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
+    (hd : d ∈ decompList L)
     {ctx' : Term S (Hole S α) p.1} (hctx : ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)))
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
-    (h : Δ ∈ context₂At fuel Γ [] d ctx' cs) : Δ ∈ stepContext₂ fuel R₀ Γ := by
+    (h : Δ ∈ context₂At fuel Γ₁ Γ₂ d ctx' cs) : Δ ∈ stepContext₂ fuel R₀ Γ := by
   subst hL
-  exact mem_stepContext₂_of_mem_context₂At hp hd hctx hcs h
+  exact mem_stepContext₂_of_mem_context₂At hcut hp hd hctx hcs h
 
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepContext₂ fuel R₀ Γ) :
     XMainStep (renClosureInj {q | q ∈ R₀}) Γ Δ := by
   rw [stepContext₂, List.mem_flatMap] at h
+  obtain ⟨c, hc, h⟩ := h
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_cuts hc
+  rw [List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨d, -, h⟩ := h
@@ -746,12 +757,12 @@ theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Na
   obtain ⟨ctx', hctx, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨cs, hcs, h⟩ := h
-  rw [show Γ = Γ ++ ([] : XSystem S α ι) from (List.append_nil Γ).symm]
+  rw [hΓ]
   exact context₂At_sound
     (mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ p.2.1)
       (injOnVars_ruleRen Γ p.2.1))
     (pubTerm_of_mem_ctxList hctx) (inst_of_mem_ctxList hctx)
-    (by rw [List.append_nil]; exact hcs) h
+    (by rw [← hΓ]; exact hcs) h
 
 end Context₂
 
@@ -1072,49 +1083,55 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
 /-- **The enumerator**, the same four choices as `Context-2`'s with the cut of the right-hand side
 replaced by the right-hand side itself. -/
 def stepContext₁ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  R₀.flatMap fun p =>
-    (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
-      (choiceList Γ d.ls).flatMap fun cs =>
-        context₁At fuel R₀ Γ [] d (p.2.2.subst (ruleRen Γ p.2.1)) cs
+  (cuts Γ).flatMap fun c =>
+    R₀.flatMap fun p =>
+      (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
+        (choiceList Γ d.ls).flatMap fun cs =>
+          context₁At fuel R₀ c.1 c.2 d (p.2.2.subst (ruleRen Γ p.2.1)) cs
 
-/-- **And the enumerator's list contains the step**, at the rule, the decomposition and the choice
-the step names — the reduct being the rule's own right-hand side here, so there is no cut of it to
-choose. -/
-theorem mem_stepContext₁_of_mem_context₁At {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
-    {p : Rule S α} (hp : p ∈ R₀)
+/-- **And the enumerator's list contains the step**, at the cut, the rule, the decomposition and
+the choice the step names — the reduct being the rule's own right-hand side here, so there is no cut
+of *it* to choose. -/
+theorem mem_stepContext₁_of_mem_context₁At {fuel : Nat} {R₀ : RuleList S α}
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂) {p : Rule S α} (hp : p ∈ R₀)
     {d : Decomp (p.2.1.subst (ruleRen Γ p.2.1))}
     (hd : d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)))
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
-    (h : Δ ∈ context₁At fuel R₀ Γ [] d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
+    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
     Δ ∈ stepContext₁ fuel R₀ Γ :=
-  List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
-    List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩
+  List.mem_flatMap.mpr ⟨(Γ₁, Γ₂), by rw [hcut]; exact mem_cuts_of_eq Γ₁ Γ₂,
+    List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
+      List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩⟩
 
 /-- **The same, with the rule's renamed left-hand side named.** -/
-theorem mem_stepContext₁_of_mem_context₁At' {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
-    {p : Rule S α} (hp : p ∈ R₀) {L : Term S α p.1}
-    (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L} (hd : d ∈ decompList L)
+theorem mem_stepContext₁_of_mem_context₁At' {fuel : Nat} {R₀ : RuleList S α}
+    {Γ Γ₁ Γ₂ : XSystem S α ι} (hcut : Γ = Γ₁ ++ Γ₂) {p : Rule S α} (hp : p ∈ R₀)
+    {L : Term S α p.1} (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L}
+    (hd : d ∈ decompList L)
     {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
-    (h : Δ ∈ context₁At fuel R₀ Γ [] d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
+    (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
     Δ ∈ stepContext₁ fuel R₀ Γ := by
   subst hL
-  exact mem_stepContext₁_of_mem_context₁At hp hd hcs h
+  exact mem_stepContext₁_of_mem_context₁At hcut hp hd hcs h
 
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₁_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepContext₁ fuel R₀ Γ) :
     XMainStep (renClosureInj R₀.toRules) Γ Δ := by
   rw [stepContext₁, List.mem_flatMap] at h
+  obtain ⟨c, hc, h⟩ := h
+  have hΓ : Γ = c.1 ++ c.2 := eq_of_mem_cuts hc
+  rw [List.mem_flatMap] at h
   obtain ⟨p, hp, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨d, -, h⟩ := h
   rw [List.mem_flatMap] at h
   obtain ⟨cs, hcs, h⟩ := h
-  rw [show Γ = Γ ++ ([] : XSystem S α ι) from (List.append_nil Γ).symm]
+  rw [hΓ]
   exact context₁At_sound
     (mem_renClosureInj_subst (subset_renClosureInj hp) (isRen_ruleRen Γ p.2.1)
       (injOnVars_ruleRen Γ p.2.1))
-    (by rw [List.append_nil]; exact hcs) h
+    (by rw [← hΓ]; exact hcs) h
 
 end Context₁
 

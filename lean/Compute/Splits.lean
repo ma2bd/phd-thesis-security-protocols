@@ -52,4 +52,53 @@ theorem mem_splits_iff {l : List β} {s : List β × β × List β} :
   subst h
   exact mem_splits_of_eq pre x post
 
+/-! ## The two-way cuts
+
+The two `Context` rules are stated at a system cut in two, `Γ₁ ++ Γ₂`, and insert their block at
+the cut. That position is *data the rule carries* — the thesis' free arity `k ∈ {0,…,k₀}` — and it
+is not slack: a constraint's arity is its content (finding 12), so the remark that `k = k₀`
+"subsumes" the others is false. An enumerator that took one cut would be incomplete, so it takes
+them all.
+-/
+
+/-- **Every way of cutting a list in two.** -/
+def cuts : List β → List (List β × List β)
+  | [] => [([], [])]
+  | b :: l => ([], b :: l) :: (cuts l).map fun c => (b :: c.1, c.2)
+
+@[simp] theorem cuts_nil : cuts ([] : List β) = [([], [])] := rfl
+
+theorem cuts_cons (b : β) (l : List β) :
+    cuts (b :: l) = ([], b :: l) :: (cuts l).map fun c => (b :: c.1, c.2) := rfl
+
+/-- **Soundness**: each one is a cut. -/
+theorem eq_of_mem_cuts : ∀ {l : List β} {c : List β × List β}, c ∈ cuts l → l = c.1 ++ c.2
+  | [], c, h => by
+    rw [cuts_nil, List.mem_singleton] at h
+    subst h
+    rfl
+  | b :: l, c, h => by
+    rw [cuts_cons, List.mem_cons] at h
+    rcases h with rfl | h
+    · rfl
+    · obtain ⟨c', hc', rfl⟩ := List.mem_map.mp h
+      exact congrArg (b :: ·) (eq_of_mem_cuts hc')
+
+/-- **Completeness**: every cut is one. -/
+theorem mem_cuts_of_eq : ∀ (pre post : List β), (pre, post) ∈ cuts (pre ++ post)
+  | [], post => by
+    rw [List.nil_append]
+    cases post with
+    | nil => exact List.mem_cons_self ..
+    | cons b l => rw [cuts_cons]; exact List.mem_cons_self ..
+  | b :: pre, post => by
+    rw [List.cons_append, cuts_cons, List.mem_cons]
+    exact Or.inr (List.mem_map.mpr ⟨(pre, post), mem_cuts_of_eq pre post, rfl⟩)
+
+theorem mem_cuts_iff {l : List β} {c : List β × List β} : c ∈ cuts l ↔ l = c.1 ++ c.2 := by
+  refine ⟨eq_of_mem_cuts, fun h => ?_⟩
+  obtain ⟨pre, post⟩ := c
+  subst h
+  exact mem_cuts_of_eq pre post
+
 end Compute

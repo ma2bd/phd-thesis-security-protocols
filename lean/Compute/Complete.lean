@@ -1232,7 +1232,8 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
           exact Finset.mem_coe.mp hp)
   rw [hYedef] at hleg'' hrcpls hmatchω₂
   -- the enumerator makes the step at the renamed datum
-  have hmem := mem_stepContext₂_of_mem_context₂At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α)) hq hlχ hdmem
+  have hmem := mem_stepContext₂_of_mem_context₂At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α))
+    (List.append_nil _).symm hq hlχ hdmem
     hctxmem hcs (context₂At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
       (Decomp.proper_ren hinvχ hproper) hvars'' hleg'' hcovls'' hxsfresh'' himgsol''
       hqfo'' hqfresh'' hμ'' hμfix'')
@@ -1644,7 +1645,8 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ : XSys
     rw [rcpRen_ren hinvχ, hcst, cstTerm_subst]
     exact ⟨hpub, rfl⟩
   -- the enumerator makes the step at the renamed datum
-  have hmem := mem_stepContext₁_of_mem_context₁At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α)) hq hlχ hdmem
+  have hmem := mem_stepContext₁_of_mem_context₁At' (p := (⟨τ₀, l₀, r₀⟩ : Rule S α))
+    (List.append_nil _).symm hq hlχ hdmem
     hcs (by
       rw [← hrχ]
       exact context₁At_complete (d.ren hinvχ) hu' hmgu' hsupp' himgdom'
