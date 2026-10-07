@@ -171,7 +171,7 @@ the textbook algorithm, whose output can be exponentially larger than its input 
 statement. Anything polynomial — §4.6's bounds, finding 120 — needs the dag representation, not
 this.
 
-### 3 · `Compute/Steps.lean` — ten enumerators
+### 3 · `Compute/Steps.lean` — ten enumerators — **one done**
 `stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
 `stepConstrain`, `stepContext₁`, `stepContext₂`, `stepRelate`, each `XSystem → List XSystem` (or
 `List (XSystem × Data)` where a later proof needs the datum). Two refinement statements per rule:
@@ -179,12 +179,25 @@ this.
 answers rest on; and *completeness up to renaming*, `XStep Γ (some Δ) → ∃ Δ′ ∈ step Γ, XRenEq V Δ Δ′`,
 which is the branching proofs re-read as a list.
 
-**Fresh names.** The rules invent fresh variables and §4.1 asks them to avoid a reserved set — a
-condition the development currently *assumes* (`XPhaseConv`, one of the four conditions
-`exists_finite_cover_stdStar` takes). An enumerator picks them from a deterministic supply
-(`ℕ` above the system's maximum), and that **discharges the condition** rather than assuming it.
-Making the procedure computable is therefore not only engineering: it pays off one of the four open
-conditions.
+**The decomposition is shared, and done** (`Compute/Splits.lean`): every rule is stated at a system
+written `Γ₁ ++ item :: Γ₂`, and `Coalesce` at one written that way twice, so `splits` lists the ways
+and carries both directions. The completeness direction is the one proved by induction on the
+*prefix* rather than on the list, and it is what makes an enumerator complete.
+
+**`Coalesce` is done**, both directions and exactly (`stepCoalesce_sound`,
+`stepCoalesce_complete`): the rule guesses nothing but the two positions, so the list is the pairs
+of positions and completeness needs no renaming. One thing worth not rediscovering. Two `ded` items
+can be coalesced only when their sorts *and* their values agree, and identifying them is a
+transport — so the step is split in two: `coalesceOne`, which takes the two variables already at one
+sort and is therefore transport-free with usable equations, and `coalesceAt`, which does the one
+`dif` on the sigma `⟨τ, t⟩` and calls it through a `cast`. Keeping the tactic-built part down to a
+single `cast` is what lets `simp [coalesceAt]` prove the two equations the proofs go through; a
+branch whose *body* is built by tactics does not reduce, which is the same lesson as
+`Compute/Match.lean`'s.
+
+Deciding a value's equality asks for `[Fintype ι]` beside the two `DecidableEq`s, since
+`Val S α ι τ = ι → Term S α τ`; at `ι := Unit`, which is the chapter's setting and the tool's, that
+is free.
 
 ### 4 · `Compute/Search.lean` — the procedure
 Saturate the priority rules (terminating by §4.1.3's `prioMeas`), then branch on the main rules,

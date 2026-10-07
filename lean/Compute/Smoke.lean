@@ -3,6 +3,7 @@ import Compute.Finsets
 import Compute.Match
 import Compute.Rewrite
 import Compute.Unify
+import Compute.Steps
 import Procedure.Equations
 import Specification.Handshake
 
@@ -117,5 +118,21 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
    (unify 20 [(⟨(), x, fT x⟩ : Rule sig var)] []).toOption.isSome,
    (unify 20 [(⟨(), encT x x, encT a b⟩ : Rule sig var)] []).toOption.isSome,
    (unify 20 [(⟨(), decT x b, decT a y⟩ : Rule sig var)] []).toOption.isSome)
+
+/-! ## The enumerators -/
+
+-- **And the first rule's enumerator computes**: two constraints on the same term coalesce, two on
+-- different terms do not, a constraint does not coalesce with itself, and three on one term give
+-- the three pairs.
+/-- info: (1, 0, 0, 3) -/
+#guard_msgs in
+#eval
+  let t : Val sig var Unit () := fun _ => nmT 1
+  let t' : Val sig var Unit () := fun _ => nmT 2
+  ((stepCoalesce [Procedure.XItem.ded (0 : var ()) t, Procedure.XItem.ded (1 : var ()) t]).length,
+   (stepCoalesce [Procedure.XItem.ded (0 : var ()) t, Procedure.XItem.ded (1 : var ()) t']).length,
+   (stepCoalesce [Procedure.XItem.ded (0 : var ()) t, Procedure.XItem.ded (0 : var ()) t]).length,
+   (stepCoalesce [Procedure.XItem.ded (0 : var ()) t, Procedure.XItem.ded (1 : var ()) t,
+     Procedure.XItem.ded (2 : var ()) t]).length)
 
 end Compute
