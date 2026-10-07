@@ -993,6 +993,53 @@ theorem conv_dsubst_ded_step [∀ υ : S.Srt, Infinite (α υ)] {Γ₁ : CSystem
   exact Relation.EqvGen.symm _ _
     (conv_replaceConsts_subst_replaceConsts i hdom harity hcst hpar (θ₀ υ z) hA)
 
+/-! ### Finding 137's replacement, named
+
+The thesis' `ρ¹` sends each of §4.1.1's constants to the value its second-order variable has under
+the other solution, read in the frame of `λ₀'`; finding 137 is that it has to be read in the frame
+of `λ'` instead. This is that replacement, with the three structural conditions the induction asks
+of it — its domain, the arity of what it replaces, and its value at each constant — read off
+`FreshConsts`. -/
+
+section Kappa
+
+variable [Kinds S] {Γ : XSystem S α ι}
+
+/-- **The replacement the backward half runs on** (finding 137). -/
+noncomputable def kappa (hc : FreshConsts E Γ) (rc : Subst S α α)
+    (lv' : ∀ υ : S.Srt, α υ → Val S α ι υ) (i : ι) :
+    ∀ f : S.Op, Option (Term S α (S.resSort f)) :=
+  fun f => (hc.backSo f).map fun M => (M.subst rc).subst fun υ z => lv' υ z i
+
+variable (hc : FreshConsts E Γ) (rc : Subst S α α)
+  (lv' : ∀ υ : S.Srt, α υ → Val S α ι υ) (i : ι)
+
+theorem kappa_none {f : S.Op} (h : hc.backSo f = none) : kappa hc rc lv' i f = none := by
+  rw [kappa, h, Option.map_none]
+
+theorem kappa_some {f : S.Op} {M : Term S α (S.resSort f)} (h : hc.backSo f = some M) :
+    kappa hc rc lv' i f = some ((M.subst rc).subst fun υ z => lv' υ z i) := by
+  rw [kappa, h, Option.map_some]
+
+/-- **It replaces exactly what the inverse inverts.** -/
+theorem replaced_kappa_iff {f : S.Op} :
+    Replaced (kappa hc rc lv' i) f ↔ Replaced hc.backSo f := by
+  cases h : hc.backSo f with
+  | none => simp [Replaced, kappa_none hc rc lv' i h, h]
+  | some M => simp [Replaced, kappa_some hc rc lv' i h, h]
+
+/-- **So its symbols are free and nullary**, the second-order inverse's being so. -/
+theorem kappa_free {f : S.Op} (h : Replaced (kappa hc rc lv' i) f) : FreeSem E f :=
+  hc.backSo_free f ((replaced_kappa_iff hc rc lv' i).mp h)
+
+theorem kappa_arity {f : S.Op} (h : Replaced (kappa hc rc lv' i) f) : S.arity f = 0 :=
+  hc.backSo_arity f ((replaced_kappa_iff hc rc lv' i).mp h)
+
+theorem kappa_notIn {f : S.Op} (h : Replaced (kappa hc rc lv' i) f) : ¬ xOccursOp f Γ :=
+  hc.backSo_notIn f ((replaced_kappa_iff hc rc lv' i).mp h)
+
+end Kappa
+
 end Induction
 
 section BackwardEqv
