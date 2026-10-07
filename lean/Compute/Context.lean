@@ -933,6 +933,66 @@ theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
           exact absurd hnone (by simp)
         · exact hfixall p (mem_xVarsFinset.mpr hp)
 
+/-- **Completeness of the step at the datum the enumerator makes**, for `Context-1`: the same
+reading as `Context-2`'s, with the cut of the right-hand side replaced by the reduct's **position**
+and the constants at the `z`-holes asked to be public — both of which the rule's own premises give,
+the second through `PubTerm` read at the constant's head. -/
+theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S α}
+    {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) {r : Term S α τ₀}
+    {cs : List (HoleRule S α ι)} {σa : Assoc S α} {μ : Subst S α α}
+    {rcp' : Subst S (Hole S α) α}
+    (hu : unify fuel (ctxProblem cs d.ls) [] = .success σa)
+    (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α)))
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
+    (hproper : d.Proper)
+    (hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : STerm S α) ∈ (q.2).subterms ∧
+        (⟨τ₀, r⟩ : STerm S α) ≠ ⟨q.1, q.2⟩) ∨ (r.varFinset = ∅ ∧ Normal R₀.toRules r))
+    (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
+    (hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d) q.1 q.2))
+    (hcovls : ∀ q ∈ d.ls, Val.vars (tvOf cs q.1 q.2) ⊆ xCovered Γ₁)
+    (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro (Γ₁ ++ Γ₂))
+    (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hμ : FoOk μ (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σa d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d))
+      (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σa d) d.zs) r ++ Γ₂))
+    (hμfix : ctxMatches (ctxMatch cs d.ls) = true →
+      ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
+    xSubstFo μ (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σa d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d))
+          (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σa d) d.zs) r ++ Γ₂)
+        ++ xRecordsFo (Assoc.dom σa) μ
+      ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs := by
+  obtain rfl : μ = Assoc.toSubst σa := funext fun υ => funext fun x =>
+    (hmgu (default : ι)).eq_of_suppIn (unify_spec hu).1 hsupp
+      (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) himgdom ⟨υ, x⟩
+  rw [context₁At_success hu]
+  split
+  · exact List.mem_singleton.mpr rfl
+  · next hc =>
+    refine absurd ⟨?_, ?_, fun q hq => ?_, hleg,
+      fun q hq p hp => mem_xCoveredFinset.mpr (hcovls q hq (Val.mem_vars_of_mem_varsFinset hp)),
+      fun p hp hm => hxsfresh p hp (mem_xIntroFinset.mp hm),
+      fun p hp q hq hm => himgsol p hp q hq (mem_xSolvedFinset.mp hm),
+      fun q hq p hp hm => hqfo q hq p hp (mem_xSolvedFinset.mp hm),
+      fun q hq p hp hm => hqfresh q hq p hp (mem_xVarsFinset.mp hm),
+      fun p hp hm => unify_moves_dom hu hp (hμ p (mem_xSolvedFinset.mp hm)), ?_⟩ hc
+    · cases hctx : d.ctx with
+      | var m => exact absurd hctx (hproper m)
+      | app f hf args => rfl
+    · rcases hr with ⟨q, hq, hsub, hne⟩ | ⟨hvar, hnorm⟩
+      · exact Or.inl ⟨q, hq, Term.mem_subtermsFinset.mpr hsub, hne⟩
+      · refine Or.inr ⟨hvar, ?_⟩
+        cases hs : step? R₀ r with
+        | none => rfl
+        | some u => exact absurd (step?_sound hs) (hnorm u)
+    · have h := (hzpub q hq).1
+      rw [(hzpub q hq).2, cstTerm, constTerm] at h
+      exact h _ (Occurs.head _ _)
+    · cases hm : ctxMatches (ctxMatch cs d.ls) with
+      | false => exact Or.inl rfl
+      | true => exact Or.inr fun p hp => hμfix hm p (mem_xVarsFinset.mp hp)
+
 /-- **The enumerator**, the same four choices as `Context-2`'s with the cut of the right-hand side
 replaced by the right-hand side itself. -/
 def stepContext₁ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
@@ -940,6 +1000,19 @@ def stepContext₁ (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : 
     (decompList (p.2.1.subst (ruleRen Γ p.2.1))).flatMap fun d =>
       (choiceList Γ d.ls).flatMap fun cs =>
         context₁At fuel R₀ Γ [] d (p.2.2.subst (ruleRen Γ p.2.1)) cs
+
+/-- **And the enumerator's list contains the step**, at the rule, the decomposition and the choice
+the step names — the reduct being the rule's own right-hand side here, so there is no cut of it to
+choose. -/
+theorem mem_stepContext₁_of_mem_context₁At {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
+    {p : Rule S α} (hp : p ∈ R₀)
+    {d : Decomp (p.2.1.subst (ruleRen Γ p.2.1))}
+    (hd : d ∈ decompList (p.2.1.subst (ruleRen Γ p.2.1)))
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
+    (h : Δ ∈ context₁At fuel R₀ Γ [] d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
+    Δ ∈ stepContext₁ fuel R₀ Γ :=
+  List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
+    List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩
 
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₁_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}

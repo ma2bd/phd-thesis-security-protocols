@@ -531,10 +531,13 @@ What is **not** done, and why.
   cut it by a decomposition besides. Their enumerators' three lists are now complete — every public
   cut of a term is in `ctxList` (`mem_ctxList_of_pub`), every decomposition that lists its holes as
   the enumeration does is in `decompList` (`mem_decompList`), and every choice of an environment rule
-  at each hole is in `choiceList` (`exists_mem_choiceList`) — so what those coverings still want is
-  the transport of the rule's two dozen premises along the renaming between the copies, as at
-  `Narrowing`, with the renaming of the family of names the block binds besides, which
-  `exists_finite_cover_context₂` already does (`exists_renInv_of_injOn_fix`, `block₂_ren_of_fix`).
+  at each hole is in `choiceList` (`exists_mem_choiceList`) — and **both steps are covered at the
+  datum the enumerator makes** (`context₂At_complete`, `context₁At_complete`, with the two dispatch
+  lemmas), which is where their ten and eleven checks meet the rules' premises. So what the two
+  coverings still want is the transport of the rules' two dozen premises along the renaming between
+  the copies, as at `Narrowing`, with the renaming of the family of names the block binds besides,
+  which `exists_finite_cover_context₂` already does (`exists_renInv_of_injOn_fix`,
+  `block₂_ren_of_fix`).
   Three of their hypotheses will be of finding 140's kind rather than of the rules': the **cut** the
   block goes at, the **record list**, and the **order** in which the decomposition lists each group
   of holes — the `Decomp` structure's fields pinning the partition but not the order. All three are
