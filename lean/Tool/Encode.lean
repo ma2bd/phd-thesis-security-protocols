@@ -130,12 +130,15 @@ theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule s
 solution, then the search *finds* a resolved system — at some fuel, depth and number of phases.
 
 What this rests on, besides the chapter's own hypotheses about `ℛ`, is one assumption and it is the
-one the development names: the **coverings** of §4.4's ten rules, at arbitrarily large fuels. Seven
-rules have theirs; three are open (`Narrowing` and the two `Context` rules). The fuel is handled
-rather than assumed: `exists_resolvedTest` settles the verdict's test at the system the derivation
-ends at, `resolvedTest_mono` carries that to any larger fuel, and `resolvedTest_ren` carries it to
-the renamed copy the enumeration reaches — so the coverings need only hold at *some* fuel beyond the
-one the test needs, which is what `hcov` says.
+one the development names: that a standard derivation to a resolved system can be **replaced by one
+the enumerators make** (`XStdEnum`), at arbitrarily large fuels. That assumption carries the ten
+rules' coverings — seven have theirs, three are open (`Narrowing` and the two `Context` rules) —
+and, besides them, the order in which a step records the variables its unifier moves, which the
+rules leave free and the enumerators fix (finding 140). Its second half, that the fuel the
+derivation is enumerable at also settles the endpoint's verdict, is not a further question about the
+world: `exists_resolvedTest` settles the test at a resolved system, `resolvedTest_mono` carries that
+to any larger fuel, and `resolvedTest_ren` carries it to the renamed copy the enumeration reaches,
+so all it asks is that the enumerators keep covering the derivation as the fuel grows.
 
 The rest is the chapter's: `ℛ` convergent and terminating, with the subterm property and no rule
 whose left side is a variable, which no tool can check; the input well formed, which `sysWFTest`
@@ -147,8 +150,11 @@ theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (R
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
-    (hcov : ∀ n : ℕ, ∃ m, n ≤ m ∧ MainCovering (ι := Unit) m R₀ ∧
-      PreCovering (S := sig) (α := var) (ι := Unit) m)
+    (henum : ∀ Λ : XSystem sig var Unit,
+      XStdStar (renClosureInj (RuleList.toRules R₀)) (ofCSystemW (Wof Γ₀) Γ₀) Λ →
+      XResolved (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) Λ →
+      ∃ (m : ℕ) (Λ' : XSystem sig var Unit), XStdEnum m R₀ (ofCSystemW (Wof Γ₀) Γ₀) Λ' ∧
+        resolvedTest m R₀ R₀ Λ' = some true)
     (hwf : SysWF Γ₀) (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
     ∃ (fuel depth phases : ℕ) (Λ : XSystem sig var Unit),
       searchFirst fuel depth phases R₀ R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
@@ -158,10 +164,8 @@ theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (R
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) hwf hsol
-  obtain ⟨n, htest⟩ := exists_resolvedTest hterm hconf (xResolved_of_renClosureInj hres)
-  obtain ⟨m, hnm, hmain, hpre⟩ := hcov n
-  obtain ⟨depth, phases, hsearch⟩ :=
-    search_complete hmain hpre hvars hvars hder (resolvedTest_mono hnm htest)
+  obtain ⟨m, Λ₀, hder₀, htest₀⟩ := henum Λ hder hres
+  obtain ⟨depth, phases, hsearch⟩ := search_complete hvars hvars hder₀ htest₀
   obtain ⟨Λ', hfind⟩ := searchFirst_isSome hsearch
   exact ⟨m, depth, phases, Λ', hfind⟩
 

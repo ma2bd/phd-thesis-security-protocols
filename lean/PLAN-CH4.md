@@ -7305,6 +7305,39 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    such a rule out. The development asks the syntactic form instead of deriving it, because that
    form is what a tool can check.
 
+140. **The records a unifying rule keeps are a *set* in the thesis and a *list* here, and the
+   order is slack the rules leave open and an enumerator cannot match — so "every step the rules
+   allow is one the enumerator makes" is false, and the search's completeness has to be stated at
+   the derivation instead.** Six of the ten rules unify, and each appends `xRecordsFo xs μ`: one
+   `solFo x (xμ)` item per variable of `xs`, in `xs`'s order. The rule pins that list's
+   **elements** — `hsupp` puts the support inside `xs`, and §4.1's convention `hμimg`, that the
+   unifier's images avoid its support, puts `xs` inside the support, since a `p ∈ xs` the unifier
+   fixes has `p` among the variables of its own image — but nothing pins the **order**, only
+   `xs.Nodup`.
+
+   An enumerator produces one order, the one its unifier built. Two orders give systems that no
+   renaming relates as soon as two records carry distinct *closed* images: a renaming moves
+   variables, not symbols, so it cannot exchange the records' values. Unifying `(x₁, x₂)` against
+   `(a, b)` for two distinct public constants is the whole counterexample. So `MainCovering` and
+   `PreCovering` as this development first stated them — a covering for *every* step of the
+   relation, up to `XRenEq ∅` — are **false**, and a chain resting on them is vacuous.
+
+   The fix is to carry the covering **at the step** rather than quantify over all steps:
+   `XPreEnum` and `XStdEnum` are the runs and the standard derivations each of whose steps the
+   enumerators make, and `stdReach_complete` is stated for those. What the chain then ends at is
+   that a standard derivation to a resolved system can be *replaced* by one of them — which contains
+   the per-rule coverings and, besides them, the choice of the record order. That is the honest
+   shape of the remaining obligation, and it is where the thesis' set/list gap is paid for.
+
+   Two other repairs were available and both cost more. The rules could be made to pin the order —
+   the natural choice being the order in which the variables occur in the two terms unified, which
+   is canonical and computable — but that is a premise added to six rules, hence to every soundness
+   proof and to the completeness construction. Or the development could prove the order
+   *immaterial*: the records are `solFo` items at the end of the system, the pre-resolution rules
+   never fire at one, and every test the search makes reads the system item by item or pairwise, so
+   permuting a trailing block of records changes nothing — but that is a transport layer for the
+   rules and the tests, next to the renaming one, and the renaming one is four thousand lines.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

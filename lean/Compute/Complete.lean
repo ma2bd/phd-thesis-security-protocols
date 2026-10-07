@@ -214,9 +214,17 @@ theorem xRenEq_xRen {ρ σ : Ren S α} (hinv : RenInv ρ σ) (Γ : XSystem S α 
 Its steps are `Coalesce`, `Imitate` and `Project`, and one of the three invents names — so the run's
 completeness carries a **renaming**, and what makes the induction compose is that the rules *replay*
 under one (`xStep_ren`): given the run's start up to a renaming, each step is a step at the renamed
-system, the enumerator covers that one, and the two renamings compose. What the covering of a single
-step has to say is named here rather than assumed of each rule, so that the assembly and the rules'
-own proofs read apart.
+system, the enumerator covers that one, and the two renamings compose.
+
+What the covering of a single step says is named here rather than assumed of each rule, so that the
+assembly and the rules' own proofs read apart — and it is named **at the step**, not of every step
+the rules allow, because the latter is *false* (finding 140). A rule that unifies records the
+variables its unifier moves as a **list** of `solFo` items, and the rule fixes that list's
+*elements* — §4.1's convention that the unifier's images avoid its support forces them to be exactly
+the support — but not its **order**, while the enumerator makes one order. Two orders of two
+records with distinct closed images are not renamings of one another, a renaming moving variables
+and not symbols. So the obligation is that the derivation *take* the order the enumerator makes,
+which is a property of a derivation and is what `XPreEnum` and `XStdEnum` carry.
 -/
 
 section PreRun
@@ -224,10 +232,27 @@ section PreRun
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
 
-/-- **What a pre-resolution step's covering says**: every step the rules allow is one the
-enumerator makes, up to an invertible renaming of the whole system. -/
-def PreCovering (fuel : Nat) : Prop :=
-  ∀ Δ Θ : XSystem S α ι, XStep Δ (some Θ) → ∃ Θ' ∈ preSteps fuel Δ, XRenEq ∅ Θ Θ'
+/-- **What a pre-resolution step's covering says**, read at the step: the step is one the enumerator
+makes at *any* renaming of the system it starts from, up to a renaming. The quantifier over
+renamings is what the induction spends; `unify`'s own equivariance under a renaming — the companion
+of `step?_ren` — would reduce it to the single reading at the system itself. -/
+def PreCovered (fuel : Nat) (Γ Δ : XSystem S α ι) : Prop :=
+  ∀ Γ' : XSystem S α ι, XRenEq ∅ Γ Γ' → ∃ Δ' ∈ preSteps fuel Γ', XRenEq ∅ Δ Δ'
+
+/-- **A pre-resolution run each of whose steps the enumerator makes.** -/
+inductive XPreEnum (fuel : Nat) : XSystem S α ι → XSystem S α ι → Prop
+  | /-- The empty run. -/
+    refl (Γ : XSystem S α ι) : XPreEnum fuel Γ Γ
+  | /-- One more step, which the enumerator makes. -/
+    tail {Γ Δ Θ : XSystem S α ι} (hrun : XPreEnum fuel Γ Δ) (hstep : XStep Δ (some Θ))
+      (hcov : PreCovered fuel Δ Θ) : XPreEnum fuel Γ Θ
+
+/-- **And it is a run.** -/
+theorem XPreEnum.toPreStar {fuel : Nat} {Γ Λ : XSystem S α ι} (h : XPreEnum fuel Γ Λ) :
+    XPreStar Γ Λ := by
+  induction h with
+  | refl => exact XPreStar.refl _
+  | tail _ hstep _ ih => exact ih.tail hstep
 
 /-- A run of length zero is in every run. -/
 theorem self_mem_preReach : ∀ (fuel n : Nat) (Γ : XSystem S α ι), Γ ∈ preReach fuel n Γ
@@ -280,20 +305,19 @@ theorem preReach_mono_le {fuel n m : Nat} (hnm : n ≤ m) {Γ Λ : XSystem S α 
     · obtain rfl : n = k + 1 := by omega
       exact h
 
-/-- **A pre-resolution run is enumerated**, from any renaming of the system it starts at, at its
-own length and up to a renaming. -/
-theorem preReach_complete {fuel : Nat} (hcov : PreCovering (S := S) (α := α) (ι := ι) fuel) :
-    ∀ {Γ Λ : XSystem S α ι}, XPreStar Γ Λ → ∀ {Γ' : XSystem S α ι}, XRenEq ∅ Γ Γ' →
+/-- **A pre-resolution run the enumerator makes is enumerated**, from any renaming of the system it
+starts at, at its own length and up to a renaming. -/
+theorem preReach_complete {fuel : Nat} :
+    ∀ {Γ Λ : XSystem S α ι}, XPreEnum fuel Γ Λ → ∀ {Γ' : XSystem S α ι}, XRenEq ∅ Γ Γ' →
     ∃ n, ∃ Λ' ∈ preReach fuel n Γ', XRenEq ∅ Λ Λ' := by
   intro Γ Λ h
   induction h with
   | refl => exact fun hren => ⟨0, _, self_mem_preReach fuel 0 _, hren⟩
-  | tail hrun hstep ih =>
+  | tail hrun hstep hcov ih =>
     intro Γ' hren
     obtain ⟨n, Δ', hmem, hΔ⟩ := ih hren
-    obtain ⟨ρ, σ, hinv, -, rfl⟩ := hΔ
-    obtain ⟨Θ', hΘ', hΘ⟩ := hcov _ _ (xStep_ren hinv hstep)
-    exact ⟨n + 1, Θ', mem_preReach_succ fuel n hmem hΘ', (xRenEq_xRen hinv _).trans hΘ⟩
+    obtain ⟨Θ', hΘ', hΘ⟩ := hcov Δ' hΔ
+    exact ⟨n + 1, Θ', mem_preReach_succ fuel n hmem hΘ', hΘ⟩
 
 end PreRun
 
@@ -305,39 +329,61 @@ bookkeeping that carries a renaming along: the rules replay under one (`xMainSte
 `xDiscardStar_ren`), being pre-resolved survives one (`xPreResolved_ren`), and the tests the search
 makes are complete at a system that satisfies them (`test_of_preResolved`).
 
-What is **assumed** here is one statement per layer-3 obligation: the covering of a main step and of
-a pre-resolution step. Four of the ten rules' coverings are theorems already
-(`Coalesce`, `Constrain`, `Project`, `Discard`), two more hold up to a renaming (`Relate`,
-`Imitate`), and three are open (`Narrowing` and the two `Context` rules) — so what this assembly
-shows is that completeness of the *search* is exactly those coverings and nothing else.
+What is **assumed** here is one statement per step of the derivation: that the enumerator makes it.
+The derivation carrying those assumptions is `XStdEnum`, and the obligation the chain ends at is
+that a standard derivation to a resolved system can be replaced by one of those — which contains
+the ten rules' coverings and, for the rules that unify, the order they record the unifier's support
+in (finding 140).
 -/
+
+section Enumerable
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
+
+/-- **What a main step's covering says**, read at the step: the step is one the enumerator makes at
+*any* renaming of the system it starts from, up to a renaming. -/
+def MainCovered (fuel : Nat) (R₀ : RuleList S α) (Δ Θ : XSystem S α ι) : Prop :=
+  ∀ Δ' : XSystem S α ι, XRenEq ∅ Δ Δ' → ∃ Θ' ∈ mainSteps fuel R₀ Δ', XRenEq ∅ Θ Θ'
+
+/-- **A standard derivation each of whose steps the enumerators make.** The two runs of priority
+rules carry no condition — `Discard` invents nothing and is enumerated on the nose — so what the
+relation adds to `XStdStar` is one covering per main step and one per pre-resolution step. -/
+inductive XStdEnum (fuel : Nat) (R₀ : RuleList S α) : XSystem S α ι → XSystem S α ι → Prop
+  | /-- The opening run of `Discard` steps. -/
+    start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdEnum fuel R₀ Γ Λ
+  | /-- One phase, whose main step and whose pre-resolution steps the enumerators make. -/
+    phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdEnum fuel R₀ Γ Δ) (hpre : XPreResolved Δ)
+      (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hcov : MainCovered fuel R₀ Δ Θ)
+      (hrun : XPreEnum fuel Θ Λ₁) (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) :
+      XStdEnum fuel R₀ Γ Λ
+
+/-- **And it is a standard derivation.** -/
+theorem XStdEnum.toStdStar {fuel : Nat} {R₀ : RuleList S α} {Γ Λ : XSystem S α ι}
+    (h : XStdEnum fuel R₀ Γ Λ) : XStdStar (renClosureInj R₀.toRules) Γ Λ := by
+  induction h with
+  | start hdisc => exact .start hdisc
+  | phase _ hpre hstep _ hrun hres hdisc ih =>
+    exact .phase ih hpre hstep hrun.toPreStar hres hdisc
+
+end Enumerable
 
 section Phase
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
 
-/-- **What a main step's covering says**: every main step the rules allow at a system is one the
-enumerator makes, up to an invertible renaming of the whole system. -/
-def MainCovering (fuel : Nat) (R₀ : RuleList S α) : Prop :=
-  ∀ Δ Θ : XSystem S α ι, XMainStep (renClosureInj R₀.toRules) Δ Θ →
-    ∃ Θ' ∈ mainSteps fuel R₀ Δ, XRenEq ∅ Θ Θ'
-
 /-- **One phase is enumerated**, from any renaming of the system it starts at. -/
 theorem phaseReach_complete {fuel : Nat} {R₀ : RuleList S α}
-    (hmain : MainCovering (ι := ι) fuel R₀) (hpre : PreCovering (S := S) (α := α) (ι := ι) fuel)
     {Δ Θ Λ₁ Λ : XSystem S α ι} (hpres : XPreResolved Δ)
-    (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hrun : XPreStar Θ Λ₁)
+    (hcov : MainCovered fuel R₀ Δ Θ) (hrun : XPreEnum fuel Θ Λ₁)
     (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) {Δ' : XSystem S α ι}
     (hΔ : XRenEq ∅ Δ Δ') :
     ∃ depth, ∃ Λ' ∈ phaseReach fuel depth R₀ Δ', XRenEq ∅ Λ Λ' := by
-  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hΔ
-  -- the main step replays at the renamed system, and the enumerator covers it there
-  obtain ⟨Θ', hΘ', hΘ⟩ := hmain _ _ (xMainStep_ren hinv
-    (fun _ _ _ hq => mem_renClosureInj_ren hinv.injective hq) hstep)
-  have hΘren : XRenEq ∅ Θ Θ' := (xRenEq_xRen hinv Θ).trans hΘ
+  -- the enumerator covers the main step at the renamed system
+  obtain ⟨Θ', hΘ', hΘren⟩ := hcov Δ' hΔ
   -- then the pre-resolution run, and the system it ends at is pre-resolved there too
-  obtain ⟨n, Λ₁', hmem₁, hΛ₁⟩ := preReach_complete hpre hrun hΘren
+  obtain ⟨n, Λ₁', hmem₁, hΛ₁⟩ := preReach_complete hrun hΘren
   obtain ⟨ρ₁, σ₁, hinv₁, -, rfl⟩ := hΛ₁
   have hres' : XPreResolved (xRen ρ₁ Λ₁) := xPreResolved_ren hinv₁.injective hres
   -- and the closing run of `Discard`, which is enumerated on the nose
@@ -346,6 +392,7 @@ theorem phaseReach_complete {fuel : Nat} {R₀ : RuleList S α}
   rw [phaseReach]
   split
   case isFalse hc =>
+    obtain ⟨ρ, σ, hinv, -, rfl⟩ := hΔ
     exact absurd (test_of_preResolved (xPreResolved_ren hinv.injective hpres)) hc
   case isTrue =>
     refine List.mem_flatMap.mpr ⟨Θ', hΘ', List.mem_flatMap.mpr
@@ -406,13 +453,13 @@ section Derivation
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
 
-/-- **A standard derivation is enumerated**, up to a renaming of the system it ends at: at its own
-number of phases, and at a depth its runs fit in. The hypotheses are the two coverings and nothing
-else — in particular nothing about the one rule that answers `none`, the search's guard where a
-phase starts being pre-resolvedness alone (`stepFail_eq_false_of_preResolved`). -/
-theorem stdReach_complete {fuel : Nat} {R₀ : RuleList S α}
-    (hmain : MainCovering (ι := ι) fuel R₀) (hpre : PreCovering (S := S) (α := α) (ι := ι) fuel) :
-    ∀ {Γ Λ : XSystem S α ι}, XStdStar (renClosureInj R₀.toRules) Γ Λ →
+/-- **A standard derivation the enumerators make is enumerated**, up to a renaming of the system it
+ends at: at its own number of phases, and at a depth its runs fit in. There is no hypothesis beyond
+the derivation itself — in particular nothing about the one rule that answers `none`, the search's
+guard where a phase starts being pre-resolvedness alone
+(`stepFail_eq_false_of_preResolved`). -/
+theorem stdReach_complete {fuel : Nat} {R₀ : RuleList S α} :
+    ∀ {Γ Λ : XSystem S α ι}, XStdEnum fuel R₀ Γ Λ →
     ∀ {Γ' : XSystem S α ι}, XRenEq ∅ Γ Γ' →
     ∃ depth phases, ∃ Λ' ∈ stdReach fuel depth R₀ phases Γ', XRenEq ∅ Λ Λ' := by
   intro Γ Λ h
@@ -422,11 +469,11 @@ theorem stdReach_complete {fuel : Nat} {R₀ : RuleList S α}
     obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
     obtain ⟨n, hmem⟩ := discardReach_complete (xDiscardStar_ren hinv hdisc)
     exact ⟨n, 0, xRen ρ _, by rw [stdReach]; exact hmem, xRenEq_xRen hinv _⟩
-  | phase hstd hpres hstep hrun hres hdisc ih =>
+  | phase hstd hpres hstep hcovm hrun hres hdisc ih =>
     intro Γ' hren
     obtain ⟨depth₀, phases₀, Δ', hmemΔ, hΔ⟩ := ih hren
     obtain ⟨depth₁, Λ', hmemΛ, hΛ⟩ :=
-      phaseReach_complete hmain hpre hpres hstep hrun hres hdisc hΔ
+      phaseReach_complete hpres hcovm hrun hres hdisc hΔ
     refine ⟨max depth₀ depth₁, phases₀ + 1, Λ', ?_, hΛ⟩
     rw [stdReach]
     refine List.mem_flatMap.mpr
@@ -546,8 +593,8 @@ end VerdictRenTest
 /-! ## The search
 
 With the derivation enumerated and the verdict's test complete, the search answers: the two are
-composed here, and what is left in the hypotheses is exactly the two coverings and the chapter's own
-conditions on `ℛ`.
+composed here, and what is left in the hypotheses is a derivation the enumerators make and the
+chapter's own conditions on `ℛ`.
 -/
 
 section Search
@@ -555,27 +602,29 @@ section Search
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
 
-/-- **Completeness of the search**: if a standard derivation reaches a resolved system, the search
-finds one — at the derivation's own number of phases and a depth its runs fit in.
+/-- **Completeness of the search**: if a standard derivation *the enumerators make* reaches a
+resolved system, the search finds one — at the derivation's own number of phases and a depth its
+runs fit in.
 
-The **coverings** are layer 3's two obligations, and `stdReach_complete` is where they are spent.
-What is asked of the endpoint is that the verdict's test pass **there**, at the fuel the enumerators
-run on: the search tests a renamed copy of it, and `resolvedTest_ren` carries the test over, at the
-same fuel. The condition on the rules is that one's — a rule's right side mentioning no variable its
-left side does not, which `Compute/Rewrite.lean` explains is what `Terminating ℛ` already gives.
+The coverings are layer 3's obligations, carried one per step by `XStdEnum`, and
+`stdReach_complete` is where they are spent. What is asked of the endpoint is that the verdict's
+test pass **there**, at the fuel the enumerators run on: the search tests a renamed copy of it, and
+`resolvedTest_ren` carries the test over, at the same fuel. The condition on the rules is that
+one's — a rule's right side mentioning no variable its left side does not, which
+`Compute/Rewrite.lean` explains is what `Terminating ℛ` already gives.
 
 So the fuel is a bound like `depth` and `phases` and not a further obligation: at a resolved
 endpoint `exists_resolvedTest` settles the test at some fuel, `resolvedTest_mono` carries it to any
-larger one, and what the coverings then have to hold at is a fuel at least that large. -/
+larger one, and what the derivation then has to be enumerable at is a fuel at least that
+large. -/
 theorem search_complete {fuel : Nat} {E R₀ : RuleList S α}
-    (hmainc : MainCovering (ι := ι) fuel R₀) (hprec : PreCovering (S := S) (α := α) (ι := ι) fuel)
     (hvarsE : ∀ p ∈ E, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
-    {Γ Λ : XSystem S α ι} (hstd : XStdStar (renClosureInj R₀.toRules) Γ Λ)
+    {Γ Λ : XSystem S α ι} (hstd : XStdEnum fuel R₀ Γ Λ)
     (htest : resolvedTest fuel E R₀ Λ = some true) :
     ∃ depth phases, search fuel depth phases E R₀ Γ = true := by
   obtain ⟨depth, phases, Λ', hmem, hΛ⟩ :=
-    stdReach_complete hmainc hprec hstd (XRenEq.refl ∅ Γ)
+    stdReach_complete hstd (XRenEq.refl ∅ Γ)
   obtain ⟨ρ, σ, hinv, -, rfl⟩ := hΛ
   refine ⟨depth, phases, ?_⟩
   rw [search, List.any_eq_true]
@@ -588,11 +637,12 @@ end Search
 
 /-! ## And what is left
 
-`stdReach_complete` says it exactly: the search's completeness **is** the two coverings. Of the ten
-rules,
+`stdReach_complete` says it exactly: the search's completeness **is** that the derivation be one
+the enumerators make (`XStdEnum`). Of the ten rules,
 
-* four have theirs on the nose — `Coalesce`, `Constrain`, `Project` (whose unifiers are determined
-  by the record list the enumerator makes) and `Discard` (whose oracle is complete);
+* four have their step covered on the nose at the datum the enumerator produces — `Coalesce`,
+  `Constrain`, `Project` (whose unifiers are determined by the record list the enumerator makes)
+  and `Discard` (whose oracle is complete);
 * two have theirs up to a renaming — `Relate` and `Imitate`, which invent names;
 * three are open — `Narrowing` and the two `Context` rules, which read a fresh copy of a *rule*.
   What they need is the renaming transport: a step at one injective copy is a step at another under
@@ -600,6 +650,16 @@ rules,
   machinery, and `renClosureInj` is now the set that makes the two copies comparable), and then the
   two unifiers agree at the record list, which is `Mgu.eq_of_suppIn` read as `Constrain`'s
   completeness reads it.
+
+**And the obligation is at the derivation, not at every step the rules allow, because the latter is
+false.** A rule that unifies records the variables its unifier moves as a *list*, and the rule pins
+that list's elements — §4.1's convention that the unifier's images avoid its support forces them to
+be exactly the support — but not its **order**: the same step is allowed with the records in any
+order, the enumerator makes one, and two orders are not renamings of one another as soon as two
+records carry distinct closed images, a renaming moving variables and not symbols (finding 140). So
+what the chain ends at is that a standard derivation to a resolved system can be *replaced* by one
+the enumerators make — which carries the per-rule coverings and, besides them, the choice of that
+order.
 
 One more thing stands between this and a *decision procedure*: the bound at which a negative answer
 means *unsatisfiable*. That is §4.5's termination, whose measure is `Set.ncard`-valued and so needs

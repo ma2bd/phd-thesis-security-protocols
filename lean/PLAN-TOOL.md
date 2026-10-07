@@ -484,8 +484,8 @@ What is **not** done, and why.
   **And the assembly is proved** (`Compute/Complete.lean`): a standard derivation is enumerated at
   its own number of phases and a depth its runs fit in (`stdReach_complete`), and with the verdict's
   test complete at a resolved system (`exists_resolvedTest`) the search answers
-  (`search_complete`) — so the search's completeness **is** the per-rule coverings and one named
-  thing besides. The induction carries a renaming, which composes because the rules replay under
+  (`search_complete`) — so the search's completeness **is** that the derivation be one the
+  enumerators make (`XStdEnum`), and one named thing besides. The induction carries a renaming, which composes because the rules replay under
   one (`xStep_ren`, `xMainStep_ren`), pre-resolvedness survives one (`xPreResolved_ren`) and the
   tests are complete at a system satisfying them (`test_of_preResolved`); the two runs are the
   opening `Discard` chain, enumerated on the nose, and the pre-resolution chain, enumerated up to a
@@ -501,6 +501,15 @@ What is **not** done, and why.
   and `phases`. That costs one condition on `ℛ` the thesis never states, a right side mentioning no
   variable its left side does not — which `Terminating ℛ` already gives and a tool can check
   (finding 139).
+
+  **And the obligation is at the derivation and not at every step the rules allow, because the
+  latter is false (finding 140).** A rule that unifies records the variables its unifier moves as a
+  *list*; the rule pins the list's elements — §4.1's convention that the unifier's images avoid its
+  support forces them to be exactly the support — but not its order, the enumerator makes one, and
+  two orders are not renamings of one another as soon as two records carry distinct closed images.
+  So `MainCovering` and `PreCovering`, which quantified over every step, were **false**, and the
+  coverings are now carried one per step by `XPreEnum` and `XStdEnum`. What the chain ends at is
+  that a standard derivation to a resolved system can be replaced by one the enumerators make.
 
   So what is left of completeness is that one and the three coverings
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
@@ -547,8 +556,10 @@ which `sysWFTest` decides.
 function: `exists_searchFirst_of_sol` says that if the system the user wrote has a solution then
 `searchFirst` *finds* a resolved system, at some fuel, depth and number of phases. Besides the
 chapter's own hypotheses about `ℛ` it rests on **one** assumption, and it is the one the development
-names: the coverings of §4.4's ten rules, at arbitrarily large fuels (`hcov`). Seven rules have
-theirs. Getting there needed the bridge soundness already crosses, read the other way — `stdReach`
+names: that a standard derivation to a resolved system can be replaced by one the enumerators make,
+at a fuel that also settles the endpoint's verdict (`henum`). Seven of the ten rules have their
+covering, and besides the three that are open the assumption carries the record order of
+finding 140. Getting there needed the bridge soundness already crosses, read the other way — `stdReach`
 is what the statements are about and `stdFind` is what runs, so each `Find` function returning
 `none` has to say that nothing it reached passes the test (`discardFind_eq_none`,
 `phaseFind_eq_none`, `stdFind_eq_none`, composing into `searchFirst_isSome`).
