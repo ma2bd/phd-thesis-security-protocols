@@ -11,6 +11,7 @@ import Compute.Steps
 import Compute.Decomp
 import Compute.Context
 import Compute.Complete
+import Compute.Enum
 import Compute.Lists
 import Compute.Assoc
 import Compute.Search

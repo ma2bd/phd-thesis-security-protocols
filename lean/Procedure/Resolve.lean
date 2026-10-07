@@ -546,41 +546,19 @@ it. -/
 
 section Prio
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι]
   {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **The second case of the progression lemma**: a system whose terms are all reduced and which is
-pre-resolved and satisfied but not resolved admits a `Constrain` step — the assignment survives it,
-the measure drops, and nothing becomes missing. `hsep` is the same price as `Fail`'s, §4.1's
-separation of the kinds of variable at the variables the unifier moves, and `hfin'` is `RFinite` at
-the successor, which §4.5's counting gives for every reachable system. -/
-theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
-    (hER : ∀ p ∈ E, Conv R p.lhs p.rhs) (hconf : Confluent R) (hwf : XSysWF Γ)
-    (hrc : RcOk rc Γ)
-    (hstrat : XTotStratSys Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (i₀ : ι)
+/-- **The equality constraint a reduced system still owes**, with the two sides' values made equal
+by the solution: the unification problem `Constrain` solves. Which unifier of it the construction
+records is left to `exists_constrain_of_unifier`. -/
+theorem exists_eq_isubst_of_not_resolved {Γ : XSystem S α ι}
+    (hER : ∀ p ∈ E, Conv R p.lhs p.rhs) (hconf : Confluent R)
     (hsat : XSatBy E R false rc lv Γ) (hpre : XPreResolved Γ) (hres : ¬ XResolved E R Γ)
     (hnorm : tMulti R lv Γ = 0) :
-    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ) (μ : Subst S α α)
-      (xs : List (Sigma α)), Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧
-      Val.isubst (diag μ) u = Val.isubst (diag μ) v ∧
-      FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ∧
-      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
-      (∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) ∧ xs.Nodup ∧
-      (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
-      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
-      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) ∧
-      (∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) ∧
-      XMainStep R Γ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
-      RcOk rc (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
-      XSatBy E R false rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
-      MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
-        (measOf R rc lv Γ) ∧
-      rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv ≤ rFun Γ rc lv := by
-  classical
-  have hfin : RFinite Γ rc lv := rFinite_all i₀ Γ rc lv
-  have hfin' : ∀ Δ : XSystem S α ι, XMainStep R Γ Δ → RFinite Δ rc lv :=
-    fun Δ _ => rFinite_all i₀ Δ rc lv
-  -- the equality constraint a solution still leaves open
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ),
+      Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧ (∀ i : ι, Normal R (Val.isubst lv u i)) ∧
+      Val.isubst lv u = Val.isubst lv v := by
   obtain ⟨Γ₁, Γ₂, τ, u, v, rfl⟩ := exists_eq_of_not_resolved hpre hsat hres
   have hmem : XItem.eq u v ∈ Γ₁ ++ XItem.eq u v :: Γ₂ :=
     List.mem_append_right _ (List.mem_cons_self ..)
@@ -590,11 +568,48 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
   have hnv : ∀ i : ι, Normal R (Val.isubst lv v i) := fun i =>
     normal_of_tMulti_eq_zero hnorm hmem (q := ⟨τ, v⟩) (by simp [XItem.measVals]) i
   have heqv : Val.Eqv E (Val.isubst lv u) (Val.isubst lv v) := hsat.ok_of_eq rfl
-  have heq : Val.isubst lv u = Val.isubst lv v :=
-    funext fun i => eq_of_conv_of_normal hER hconf (heqv i) (hnu i) (hnv i)
-  -- which with one index is a unification problem, and the assignment absorbs its solution
-  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
-    exists_unifier_of_isubst_eq heq
+  exact ⟨Γ₁, Γ₂, τ, u, v, rfl, hnu,
+    funext fun i => eq_of_conv_of_normal hER hconf (heqv i) (hnu i) (hnv i)⟩
+
+section Unifier
+
+variable [Subsingleton ι]
+
+/-- **The `Constrain` step, read at a given unifier**: everything the second case of the progression
+lemma concludes, at a given most general unifier of the two values and a given listing of its
+support. Splitting the case here leaves the *choice* of unifier to the caller — the abstract one
+`exists_unifier_of_isubst_eq` builds, or the one §2.2's algorithm computes, which is what a
+derivation the enumerators make has to record (finding 140). -/
+theorem exists_constrain_of_unifier {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {μ : Subst S α α} {xs : List (Sigma α)} (hwf : XSysWF (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hstrat : XTotStratSys (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hsep : ∀ p ∈ xValVars (Γ₁ ++ XItem.eq u v :: Γ₂), p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (i₀ : ι) (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hnu : ∀ i : ι, Normal R (Val.isubst lv u i))
+    (hunif : Val.isubst (diag μ) u = Val.isubst (diag μ) v)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) (hnd : xs.Nodup)
+    (himg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
+    (hlv : compFo μ lv = lv) (hmgu : ∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) :
+    FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ∧
+      (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧
+        q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+      XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂)
+        (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      RcOk rc (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      XSatBy E R false rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+        (measOf R rc lv (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+      rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv
+        ≤ rFun (Γ₁ ++ XItem.eq u v :: Γ₂) rc lv := by
+  have hmem : XItem.eq u v ∈ Γ₁ ++ XItem.eq u v :: Γ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  have hfin : RFinite (Γ₁ ++ XItem.eq u v :: Γ₂) rc lv := rFinite_all i₀ _ rc lv
+  have hfin' : ∀ Δ : XSystem S α ι, XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂) Δ →
+      RFinite Δ rc lv := fun Δ _ => rFinite_all i₀ Δ rc lv
   -- the bookkeeping: what the unifier moves is a variable of the two sides, which `hsep` frees
   have hval : ∀ p ∈ Val.vars u ∪ Val.vars v,
       p ∈ xValVars (Γ₁ ++ XItem.eq u v :: Γ₂) := by
@@ -622,8 +637,57 @@ theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
     rw [xPars_append, xPars_xRecordsFo, Set.union_empty, xPars_substFo, xPars_append,
       xPars_append, xPars_cons_of_par_none rfl, xPars_nil, Set.union_empty,
       xPars_append, xPars_cons_of_par_none rfl]
+  exact ⟨hfo, hfresh, hμimg, hstep, RcOk.mono hpars.subset hrc, hsat', hlt, hle⟩
+
+section Abstract
+
+variable [Nonempty ι]
+
+/-- **The second case of the progression lemma**: a system whose terms are all reduced and which is
+pre-resolved and satisfied but not resolved admits a `Constrain` step — the assignment survives it,
+the measure drops, and nothing becomes missing. `hsep` is the same price as `Fail`'s, §4.1's
+separation of the kinds of variable at the variables the unifier moves, and `hfin'` is `RFinite` at
+the successor, which §4.5's counting gives for every reachable system.
+
+The unifier it records is the abstract one; `exists_constrain_of_unifier` is the same case with
+that choice left open. -/
+theorem exists_constrain_of_not_resolved {Γ : XSystem S α ι}
+    (hER : ∀ p ∈ E, Conv R p.lhs p.rhs) (hconf : Confluent R) (hwf : XSysWF Γ)
+    (hrc : RcOk rc Γ)
+    (hstrat : XTotStratSys Γ) (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (i₀ : ι)
+    (hsat : XSatBy E R false rc lv Γ) (hpre : XPreResolved Γ) (hres : ¬ XResolved E R Γ)
+    (hnorm : tMulti R lv Γ = 0) :
+    ∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (u v : Val S α ι τ) (μ : Subst S α α)
+      (xs : List (Sigma α)), Γ = Γ₁ ++ XItem.eq u v :: Γ₂ ∧
+      Val.isubst (diag μ) u = Val.isubst (diag μ) v ∧
+      FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v) ∧
+      (∀ i : ι, Mgu μ [(⟨τ, u i, v i⟩ : Rule S α)]) ∧
+      XMainStep R Γ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      RcOk rc (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      XSatBy E R false rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) ∧
+      MeasLt R (measOf R rc lv (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ))
+        (measOf R rc lv Γ) ∧
+      rFun (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) rc lv ≤ rFun Γ rc lv := by
+  classical
+  obtain ⟨Γ₁, Γ₂, τ, u, v, rfl, hnu, heq⟩ :=
+    exists_eq_isubst_of_not_resolved hER hconf hsat hpre hres hnorm
+  -- which with one index is a unification problem, and the assignment absorbs its solution
+  obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
+    exists_unifier_of_isubst_eq heq
+  obtain ⟨hfo, hfresh, hμimg, hstep, hrc', hsat', hlt, hle⟩ :=
+    exists_constrain_of_unifier hwf hrc hstrat hsep i₀ hsat hnu hunif hsupp hxs hnd himg hvars
+      hlv hmgu
   exact ⟨Γ₁, Γ₂, τ, u, v, μ, xs, rfl, hunif, hfo, hsupp, hxs, hnd, hfresh, hμimg, hvars,
-    hmgu, hstep, RcOk.mono hpars.subset hrc, hsat', hlt, hle⟩
+    hmgu, hstep, hrc', hsat', hlt, hle⟩
+
+end Abstract
+
+end Unifier
 
 end Prio
 
