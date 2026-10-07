@@ -19,10 +19,22 @@ Five things, and only the last two are real work.
    The development already carries `Finset` twins where a proof needed one — `xVarFinset`,
    `xValVarsFinset`, `xBoundFinset`, `Val.varsFinset` — with `mem_…_iff` bridges, so the pattern and
    half the lemmas exist. The rest is mechanical.
-3. **`Classical.propDecidable` inside the data.** `updT`, `updSubst`, `invIn`, `FreshConsts.rc₀` all
-   branch on `_ ∈ _` with a classical instance. Every one of those sets becomes decidable once (1)
-   and (2) are in, so these become computable by *deleting* the `Classical` and taking the real
-   instance. No restatement.
+3. **`Classical.propDecidable` inside the data** — mostly *spurious*, and now gone. Fifteen
+   definitions on the evaluation path carried a `noncomputable` marker they did not need:
+   `updSubst`, `updRecipe`, `foFrom`, `fo`, `updT`, `canonStep`, `canonFrom`, `xFrame`, `xFrameAt`,
+   `xEval`, `oneSubst`, `updVars`, `updRc`, `backOf`. Deleting the marker is the whole change, and
+   with it **the frame and the evaluation of a recipe in it compute** — which is the deduction
+   oracle `Project` and `Discard` test, deducibility over a frame *being* evaluation
+   (`xDed_xEval`). Three markers are genuine, each with a computable twin to write:
+
+   * `updFam` — `∃ k : n, ⟨σ k, ys k⟩ = ⟨τ, z⟩` for an arbitrary `n`. At its one use `n` is
+     `Fin (S.arity f)`, a `Fintype`, so the twin is a search over `Finset.univ`.
+   * `XItem.rhsPair` — reads the value at `Classical.arbitrary ι`. With `[Inhabited ι]`, or at
+     `ι := Unit`, the twin is immediate; `xRhsOf` follows.
+   * `invIn` — `∃ y : α τ, ⟨τ, y⟩ ∈ V ∧ c τ y = f` with `V` a **`Finset`**, so this one is
+     decidable as written and only the *shape* is classical: a `findSome?` over `V.toList` with a
+     cast at the sort gives the twin, at the cost of reworking `invIn_eq`/`invIn_some`, whose proofs
+     read the `dite`. `invOf` follows.
 4. **A unifier.** `exists_mgu` is not an algorithm. A computable Martelli–Montanari (or Robinson
    with occurs-check) returning `Option (List ((τ : S.Srt) × α τ × Term S α τ))`, plus the proof
    that its output satisfies `Mgu`, `SuppIn`, `ImgIn`, `MguClosed` and finding 121's most-generality
@@ -63,9 +75,13 @@ supplied explicitly but Lean does **not** find them by resolution: a `Decidable 
 computes with the `Finset` twins and the `Set` statements stay for the proofs, with the `mem_…`
 bridges between them. Fighting for the instances is wasted effort.
 
-What is left of layer 0: `xFactsList` (the facts a system carries, for `XDed`), and a concrete
-signature for the tool — `Op`/`Srt` as inductive types or `String`s with `DecidableEq`, `α τ := ℕ`.
-§3.6's handshake example already supplies one, which is what the smoke pins run on.
+**And the evaluation path computes** — see (3) above. `xFactsList` turns out not to be needed: the
+executable does not *search* the facts, it evaluates the recipe in the frame and compares, which is
+what `xDed_xEval` says a frame's deduction is.
+
+So layer 0 is done but for the three computable twins (3) names and a concrete signature for the
+tool — `Op`/`Srt` as inductive types or `String`s with `DecidableEq`, `α τ := ℕ`. §3.6's handshake
+example already supplies one, and it is what the smoke pins run on.
 
 ### 1 · `Compute/Rewrite.lean` — the equality oracle
 One-step rewriting as a function, normalisation (`partial def` or fuel), and

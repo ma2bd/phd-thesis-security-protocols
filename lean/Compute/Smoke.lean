@@ -1,5 +1,6 @@
 import Compute.DecEq
 import Compute.Finsets
+import Procedure.Equations
 import Specification.Handshake
 
 /-!
@@ -39,5 +40,18 @@ open Preliminaires Specification Specification.Handshake
    decide ((⟨(), 1⟩ : Sigma var) ∈ xParsFinset Γ),
    decide ((⟨(), 1⟩ : Sigma var) ∈ xDedFinset Γ),
    decide ((⟨(), 0⟩ : Sigma var) ∈ xDedFinset Γ))
+
+-- **And the frame and the evaluation of a recipe in it compute**, which is the deduction oracle
+-- `Project` and `Discard` test: over a frame, deducibility *is* evaluation (`xDed_xEval`).
+/-- info: (true, true, true) -/
+#guard_msgs in
+#eval
+  let Γ : Procedure.XSystem sig var Unit :=
+    [.pub (τ := ()) 0, .know (Term.var (0 : var ())) (fun _ => Term.var 7),
+     .ded (τ := ()) 1 (fun _ => Term.var 2)]
+  let lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ := fun _ x _ => Term.var x
+  (decide (Procedure.xFrame Γ lv () 0 () = Term.var 7),
+   decide (Procedure.xEval Γ lv (Term.var (0 : var ())) () = Term.var 7),
+   decide (Procedure.xEval Γ lv (Term.var (1 : var ())) () = Term.var 1))
 
 end Compute

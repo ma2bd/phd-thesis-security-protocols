@@ -236,7 +236,7 @@ def Val.isubst (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt} (t :
     Val.isubst ρ (fun _ => (Term.var x : Term S α τ)) = ρ τ x := rfl
 
 /-- Updating a substitution at one variable. -/
-noncomputable def updSubst [DecidableEq (Sigma α)] (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+def updSubst [DecidableEq (Sigma α)] (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ)
     {υ₀ : S.Srt} (x : α υ₀) (v : Val S α ι υ₀) : ∀ τ : S.Srt, α τ → Val S α ι τ :=
   fun υ w =>
     if h : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩ then
@@ -306,7 +306,7 @@ section Fo
 variable [DecidableEq (Sigma α)]
 
 /-- The first-order solution `λ` built from a starting one, item by item. -/
-noncomputable def foFrom (θ : Subst S α α) (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+def foFrom (θ : Subst S α α) (ρ : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     CSystem S α ι → (∀ τ : S.Srt, α τ → Val S α ι τ)
   | [] => ρ
   | .pub w t :: rest => foFrom θ (updSubst ρ w (Val.isubst ρ t)) rest
@@ -315,7 +315,7 @@ noncomputable def foFrom (θ : Subst S α α) (ρ : ∀ τ : S.Srt, α τ → Va
   | .neq _ _ :: rest => foFrom θ ρ rest
 
 /-- `λ`: the first-order solution associated with `θ` in `Γ`. -/
-noncomputable def fo (θ : Subst S α α) (Γ : CSystem S α ι) :
+def fo (θ : Subst S α α) (Γ : CSystem S α ι) :
     ∀ τ : S.Srt, α τ → Val S α ι τ :=
   foFrom θ (dsubstVars S α ι) Γ
 
@@ -852,7 +852,7 @@ def csBoundFinset (Γ : CSystem S α ι) : Finset (Sigma α) := (Γ.filterMap It
   simp [csBoundFinset, csBound, List.mem_filterMap, List.mem_map, eq_comm]
 
 /-- Updating a second-order solution at one variable. -/
-noncomputable def updRecipe (θ : Subst S α α) {υ₀ : S.Srt} (x : α υ₀) (M : Term S α υ₀) :
+def updRecipe (θ : Subst S α α) {υ₀ : S.Srt} (x : α υ₀) (M : Term S α υ₀) :
     Subst S α α := fun υ w =>
   if h : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩ then
     cast (congrArg (Term S α) (congrArg Sigma.fst h).symm) M

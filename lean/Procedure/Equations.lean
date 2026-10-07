@@ -54,7 +54,7 @@ def xFrameDom (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map 
 variable [DecidableEq (Sigma α)] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
 /-- `[Φλ]`. -/
-noncomputable def xFrame (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+def xFrame (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     ∀ τ : S.Srt, α τ → Val S α ι τ :=
   Γ.foldr (fun it ρ => match it with
     | .know (.var w) t => updSubst ρ w (Val.isubst lv t)
@@ -77,11 +77,11 @@ theorem xFrame_cons_of_frameVar_none {it : XItem S α ι} (h : XItem.frameVar it
   | _ => rfl
 
 /-- `M[Φλ]`: the value a recipe computes in the frame. -/
-noncomputable def xEval (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
+def xEval (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) {τ : S.Srt}
     (M : Term S α τ) : Val S α ι τ := dsubst (xFrame Γ lv) M
 
 /-- The frame in one component, as a substitution on terms. -/
-noncomputable def xFrameAt (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (i : ι) :
+def xFrameAt (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (i : ι) :
     Subst S α α := fun υ y => xFrame Γ lv υ y i
 
 theorem xEval_apply (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (i : ι) :

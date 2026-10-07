@@ -387,7 +387,7 @@ section Canon
 variable [DecidableEq (Sigma α)]
 
 /-- A one-point update of a substitution, as `updSubst` is of an assignment of values. -/
-noncomputable def updT (rc : Subst S α α) {τ₀ : S.Srt} (X : α τ₀) (M : Term S α τ₀) :
+def updT (rc : Subst S α α) {τ₀ : S.Srt} (X : α τ₀) (M : Term S α τ₀) :
     Subst S α α := fun τ y =>
   if h : (⟨τ, y⟩ : Sigma α) = ⟨τ₀, X⟩ then
     cast (congrArg (Term S α) (congrArg Sigma.fst h).symm) M
@@ -401,7 +401,7 @@ theorem updT_of_ne (rc : Subst S α α) {τ₀ τ : S.Srt} (X : α τ₀) (M : T
 
 /-- One step of the assignment: a record of `σ` gives the variable it resolves the value it
 records, every other item changes nothing. -/
-noncomputable def canonStep (q : (Subst S α α) × (∀ τ : S.Srt, α τ → Val S α ι τ))
+def canonStep (q : (Subst S α α) × (∀ τ : S.Srt, α τ → Val S α ι τ))
     (it : XItem S α ι) : (Subst S α α) × (∀ τ : S.Srt, α τ → Val S α ι τ) :=
   match it with
   | .solFo x t => (q.1, updSubst q.2 x (Val.isubst q.2 t))
@@ -411,7 +411,7 @@ noncomputable def canonStep (q : (Subst S α α) × (∀ τ : S.Srt, α τ → V
 /-- The assignment of §4.1.1's proof, read along the system: the records of `σ` give the variables
 they resolve the values they record, and every other variable keeps the value it starts with — its
 own fresh constant. -/
-noncomputable def canonFrom (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+def canonFrom (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
     (Δ : XSystem S α ι) : (Subst S α α) × (∀ τ : S.Srt, α τ → Val S α ι τ) :=
   Δ.foldl canonStep (rc, lv)
 

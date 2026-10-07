@@ -934,7 +934,7 @@ variables are fresh for the system, so the assignment the completeness proof mov
 thesis' `λ ⊎ μ₀`: `λ` where the system reads it, and the matcher on the rule's variables. -/
 
 /-- The assignment, changed at a listed set of variables. -/
-noncomputable def updVars [DecidableEq (Sigma α)] (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+def updVars [DecidableEq (Sigma α)] (lv : ∀ τ : S.Srt, α τ → Val S α ι τ)
     (V : Finset (Sigma α)) (vs : ∀ τ : S.Srt, α τ → Val S α ι τ) :
     ∀ τ : S.Srt, α τ → Val S α ι τ := fun τ y =>
   if (⟨τ, y⟩ : Sigma α) ∈ V then vs τ y else lv τ y
@@ -965,7 +965,7 @@ end UpdVars
 
 /-- And the assignment of *recipes*, changed at a listed set of variables: what a rule that invents
 second-order variables gives them. -/
-noncomputable def updRc [DecidableEq (Sigma α)] (rc : Subst S α α) (V : Finset (Sigma α))
+def updRc [DecidableEq (Sigma α)] (rc : Subst S α α) (V : Finset (Sigma α))
     (rs : Subst S α α) : Subst S α α := fun τ y =>
   if (⟨τ, y⟩ : Sigma α) ∈ V then rs τ y else rc τ y
 
@@ -987,7 +987,12 @@ theorem subst_updRc_of_not_mem {τ : S.Srt} {M : Term S α τ} (h : ∀ p ∈ M.
 end UpdRc
 
 /-- And at an injective *family* of variables: what `Imitate` gives the fresh variables it
-invents. -/
+invents.
+
+This is the one definition on the executable's path that genuinely needs the classical instance:
+`n` is an arbitrary type, so `∃ k : n, ⟨σ k, ys k⟩ = ⟨τ, z⟩` is undecidable. At the one place
+`Imitate` uses it `n` is `Fin (S.arity f)`, a `Fintype`, so a computable twin exists —
+`Compute/` has it. -/
 noncomputable def updFam {n : Type} (rc : Subst S α α) (σ : n → S.Srt)
     (ys : (k : n) → α (σ k)) (Ms : (k : n) → Term S α (σ k)) : Subst S α α := fun τ z =>
   haveI : Decidable (∃ k, (⟨σ k, ys k⟩ : Sigma α) = ⟨τ, z⟩) := Classical.propDecidable _
@@ -1027,7 +1032,7 @@ end UpdFam
 def compSo (ρ rc : Subst S α α) : Subst S α α := fun τ x => (ρ τ x).subst rc
 
 /-- The one-point substitution `{x ↦ M}`. -/
-noncomputable def oneSubst [DecidableEq (Sigma α)] {τ₀ : S.Srt} (x : α τ₀) (M : Term S α τ₀) :
+def oneSubst [DecidableEq (Sigma α)] {τ₀ : S.Srt} (x : α τ₀) (M : Term S α τ₀) :
     Subst S α α := fun τ y =>
   if h : (⟨τ, y⟩ : Sigma α) = ⟨τ₀, x⟩ then
     cast (congrArg (Term S α) (congrArg Sigma.fst h).symm) M
