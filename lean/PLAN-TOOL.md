@@ -135,11 +135,41 @@ used exactly where the chapter uses them.
 `Preliminaires/ARS.lean` gained the one general fact these need, `eqvGen_of_reflTransGen`
 (reduction is conversion), which `Interreduction.lean` had been carrying in a term-level copy.
 
-### 2 · `Compute/Unify.lean` — the unifier
-Martelli–Montanari on a list of equations with an occurs-check, returning the substitution as an
-assoc list together with its support. Then the refinement: `unify eqs = some σ → Mgu σ.toSubst eqs`
-and the four conventions, and `unify eqs = none → ¬ ∃ θ, UnifiesAll θ eqs`. This is the one layer
-whose proof is substantial, and it closes finding 121's debt in the direction the executable needs.
+### 2 · `Compute/Unify.lean` — the unifier — **done**
+Martelli–Montanari on a list of equations with an accumulator, and the whole of `exists_mgu`'s
+conclusion proved of it (`unify_spec`): a most general — hence idempotent — unifier, §4.1's two
+conventions on its support and its images, finding 89's reading of its images' nodes, and the
+symbols it may use. Plus the two statements `exists_mgu` has no room for: **`fail` is a proof that
+there is no unifier** (`unify_fail`), and **the fuel exists** (`exists_unify`).
+
+Four things worth not rediscovering.
+
+* **The accumulator is kept reduced.** Eliminating a variable removes it from the equations that are
+  left *and* from the images already recorded, so what the records denote needs no unfolding — which
+  is what makes `Assoc.toSubst` of the answer idempotent, and §4.3's standard systems ask for that.
+  The invariant is `Reduced`, with two halves that feed each other: a recorded variable occurs in no
+  image, which is what idempotence needs, and in no remaining equation, which is what keeps the next
+  elimination from picking a variable already recorded.
+* **The outcome is three-valued.** A `none` meaning both *no unifier* and *out of fuel* makes the
+  failure statement unprovable, since the second says nothing about unifiers. `Answer` has
+  `success`, `fail` and `outOfFuel`, and each gets its own theorem.
+* **Two of the four conventions are free.** `MguClosed` and the symbol clause are theorems about
+  *every* most general unifier (`MguClosed.of_mgu`, `Mgu.eqnOccursOp_of_occurs`), already in the
+  development; only `SuppIn` and `ImgIn` are properties of this algorithm, and both come from one
+  invariant — no step invents a variable (`unify_vars`).
+* **The dependent types are confined to two dispatches.** `varSide` finds a variable on one side of
+  an equation and forgets which side (the solutions do not mind); `decomp` decomposes an equation
+  between two applications, where identifying the head symbols is the file's one cast. With those
+  split off, `unify` is a plain structural recursion on its fuel with usable equations.
+
+The measure is §2.2's own — the number of distinct variables, then the total size — so the
+development's three measure lemmas (`card_eqnVars_lt_of_elim`, `eqnVars_decompose_subset`,
+`eqnSize_decompose_lt`) are reused verbatim; only the bridge from `varSide` and `decomp` to the
+shapes they are stated at is new. **A concrete fuel bound would have to be exponential**: this is
+the textbook algorithm, whose output can be exponentially larger than its input without sharing
+(`x₁ ≐ f(x₀,x₀), x₂ ≐ f(x₁,x₁), …`), so the fuel stays a parameter and `exists_unify` is the honest
+statement. Anything polynomial — §4.6's bounds, finding 120 — needs the dag representation, not
+this.
 
 ### 3 · `Compute/Steps.lean` — ten enumerators
 `stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
@@ -227,7 +257,7 @@ satisfiability; a second mode appends a test pair per sort and runs the inclusio
 second mode needs **Prop 4.5(2)** instantiated, which is independent of layers 0–4 and can be
 finished alongside them.
 
-So the order is: layer 0, layer 1, layer 2, then the ten rules of layer 3 one at a time, then
+So the order is: layer 0, layer 1, layer 2 — **all three done** — then the ten rules of layer 3 one at a time, then
 layer 4 and the tool's satisfiability mode, with Prop 4.5(2)'s instantiation folded in wherever it
 fits and the S-equivalence mode last.
 
@@ -237,13 +267,16 @@ fits and the S-equivalence mode last.
 |---|---|---|
 | 0 Core | ~300 | 270 (actual) |
 | 1 Rewrite | ~200 | 813 (actual) |
-| 2 Unify | ~300 | ~1500 |
+| 2 Unify | ~300 | 934 (actual) |
 | 3 Steps | ~700 | ~3000 |
 | 4 Search | ~200 | ~600 |
 | 5 Tool | ~500 | ~500 |
 | | **~2200** | **~6700** |
 
-Layer 0 came in under the estimate because the `noncomputable` markers were spurious and the
+Layer 2 came in well under its estimate for the reason the fourth bullet above gives — two of the
+four conventions were already theorems about most general unifiers, and the dependent matching was
+confined to two helpers instead of being spread through the recursion. Layer 0 came in under the
+estimate because the `noncomputable` markers were spurious and the
 `Set`-level instances were abandoned rather than fought for; layer 1 came in over it because the
 dependent cast at an `app`/`app` pair forces the list-of-equations shape, and because *nothing is
 missed* — the half of each statement that a tool actually needs — costs as much as soundness.

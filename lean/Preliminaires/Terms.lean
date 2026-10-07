@@ -96,7 +96,7 @@ theorem subst_eq_self [hα : ∀ τ, IsEmpty (α τ)] {τ : S.Srt} (t : Term S �
 
 /-- The substitution sending the variable `x` (of sort `υ₀`) to `t`, and every other
 variable to itself. -/
-noncomputable def substVar [DecidableEq (Sigma α)] {υ₀ : S.Srt}
+def substVar [DecidableEq (Sigma α)] {υ₀ : S.Srt}
     (x : α υ₀) (t : Term S α υ₀) : Subst S α α := fun υ w =>
   if h : (⟨υ, w⟩ : Sigma α) = ⟨υ₀, x⟩ then
     cast (congrArg (Term S α) (congrArg Sigma.fst h).symm) t

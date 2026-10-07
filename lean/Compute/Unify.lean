@@ -1,0 +1,934 @@
+import Compute.Match
+import Preliminaires.Unification
+
+/-!
+# The unifier
+
+Layer 2 of `PLAN-TOOL.md`, and the one layer whose proof is substantial. Four of the chapter's
+rules unify — `Project`, `Narrowing`, `Constrain` and the two `Context` rules — and what they record
+is not *a* unifier but a **most general** one, with §4.1's two conventions on its support and its
+images. The development has the existence theorem (`exists_mgu`), run as an induction rather than as
+a function because it is noncomputable throughout; this file runs it as a function.
+
+The algorithm is Martelli–Montanari on a list of equations with an accumulator, which is kept
+**reduced**: eliminating a variable removes it from the equations that are left *and* from the
+images already recorded, so the accumulator is at every moment a substitution that needs no further
+unfolding. That is what makes `Assoc.toSubst` of the answer idempotent, which §4.3's standard
+systems ask for.
+
+Two dispatches carry the dependent types, and they are split off from the recursion so that `unify`
+itself is a plain structural recursion on its fuel with usable equations: `varSide` finds a variable
+on one side of an equation, and `decomp` decomposes an equation between two applications, where the
+identification of the two head symbols is the one cast.
+-/
+
+namespace Compute
+
+open Preliminaires
+
+variable {S : Signature} {α : S.Srt → Type}
+
+/-! ## The outcome
+
+Three outcomes, not two: a `none` that meant both *no unifier* and *out of fuel* would make the
+failure statement unprovable, since the second says nothing about unifiers.
+-/
+
+/-- **What the unifier answers.** -/
+inductive Answer (S : Signature) (α : S.Srt → Type) where
+  | /-- A substitution, as data. -/
+    success (σ : Assoc S α)
+  | /-- The problem has no unifier. -/
+    fail
+  | /-- The fuel ran out. -/
+    outOfFuel
+
+/-- The substitution an answer carries, if it has one. -/
+def Answer.toOption : Answer S α → Option (Assoc S α)
+  | .success σ => some σ
+  | _ => none
+
+/-! ## What solves a problem
+
+A problem is a list of equations together with the records made so far. The records are
+**triangular** — each is read under the solution itself, not under the records that follow — which
+is the form `Mgu.general` asks for.
+-/
+
+/-- `θ` **solves the records**: it sends each recorded variable where its record says. -/
+def Solves (θ : Subst S α α) (acc : Assoc S α) : Prop :=
+  ∀ p ∈ acc, θ p.1 p.2.1 = p.2.2.subst θ
+
+@[simp] theorem solves_nil (θ : Subst S α α) : Solves θ ([] : Assoc S α) := by simp [Solves]
+
+theorem solves_cons_iff {θ : Subst S α α} {τ : S.Srt} {x : α τ} {t : Term S α τ}
+    {acc : Assoc S α} :
+    Solves θ ((⟨τ, x, t⟩ : (υ : S.Srt) × α υ × Term S α υ) :: acc) ↔
+      θ τ x = t.subst θ ∧ Solves θ acc := by
+  constructor
+  · exact fun h => ⟨h _ (List.mem_cons_self ..), fun p hp => h p (List.mem_cons_of_mem _ hp)⟩
+  · intro ⟨h₁, h₂⟩ p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact h₁
+    · exact h₂ p hp
+
+theorem unifiesAll_cons {θ : Subst S α α} {e : Rule S α} {eqs : List (Rule S α)} :
+    UnifiesAll θ (e :: eqs) ↔ Unifies θ e ∧ UnifiesAll θ eqs := by
+  constructor
+  · exact fun h => ⟨h _ (List.mem_cons_self ..), fun p hp => h p (List.mem_cons_of_mem _ hp)⟩
+  · intro ⟨h₁, h₂⟩ p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact h₁
+    · exact h₂ p hp
+
+theorem unifiesAll_append {θ : Subst S α α} {eqs eqs' : List (Rule S α)} :
+    UnifiesAll θ (eqs ++ eqs') ↔ UnifiesAll θ eqs ∧ UnifiesAll θ eqs' := by
+  constructor
+  · exact fun h => ⟨fun p hp => h p (List.mem_append_left _ hp),
+      fun p hp => h p (List.mem_append_right _ hp)⟩
+  · intro ⟨h₁, h₂⟩ p hp
+    rcases List.mem_append.mp hp with hp | hp
+    · exact h₁ p hp
+    · exact h₂ p hp
+
+/-! ## Eliminating a variable -/
+
+/-- Applying a substitution to every image of the records. -/
+def Assoc.mapImg (ρ : Subst S α α) (acc : Assoc S α) : Assoc S α :=
+  acc.map fun p => ⟨p.1, p.2.1, p.2.2.subst ρ⟩
+
+@[simp] theorem Assoc.dom_mapImg (ρ : Subst S α α) (acc : Assoc S α) :
+    Assoc.dom (Assoc.mapImg ρ acc) = Assoc.dom acc := by
+  simp [Assoc.dom, Assoc.mapImg, List.map_map]
+
+/-- **A substitution that already agrees with `ρ` sees nothing of it.** This is the computation
+every step of the algorithm turns on: once `θ` sends `x` where `ρ` does, applying `ρ` first changes
+nothing. -/
+theorem subst_comp_eq {ρ θ : Subst S α α}
+    (hcomp : ∀ (υ : S.Srt) (w : α υ), (ρ υ w).subst θ = θ υ w) {τ : S.Srt} (u : Term S α τ) :
+    (u.subst ρ).subst θ = u.subst θ := by
+  rw [Term.subst_subst]
+  exact congrArg (fun s => Term.subst s u) (funext fun υ => funext fun w => hcomp υ w)
+
+theorem unifiesAll_mapSubst_iff {ρ θ : Subst S α α}
+    (hcomp : ∀ (υ : S.Srt) (w : α υ), (ρ υ w).subst θ = θ υ w) (eqs : Eqns S α) :
+    UnifiesAll θ (eqs.map (substEqn ρ)) ↔ UnifiesAll θ eqs := by
+  have hρ : ρ.comp θ = θ := funext fun υ => funext fun w => hcomp υ w
+  rw [unifiesAll_map_substEqn, hρ]
+
+theorem solves_mapImg_iff {ρ θ : Subst S α α}
+    (hcomp : ∀ (υ : S.Srt) (w : α υ), (ρ υ w).subst θ = θ υ w) (acc : Assoc S α) :
+    Solves θ (Assoc.mapImg ρ acc) ↔ Solves θ acc := by
+  constructor
+  · intro h p hp
+    have := h ⟨p.1, p.2.1, p.2.2.subst ρ⟩
+      (List.mem_map_of_mem (f := fun p => ((⟨p.1, p.2.1, p.2.2.subst ρ⟩ :
+        (υ : S.Srt) × α υ × Term S α υ))) hp)
+    rwa [subst_comp_eq hcomp] at this
+  · intro h p hp
+    obtain ⟨p₀, hp₀, rfl⟩ := List.mem_map.mp hp
+    rw [subst_comp_eq hcomp]
+    exact h p₀ hp₀
+
+/-! ## The two dispatches
+
+Both are split off from the recursion, which is why `unify` below is a plain structural recursion on
+its fuel: all the dependent matching is here.
+-/
+
+/-- **A variable on one side of an equation**, with the other side. The orientation is forgotten,
+which the solutions do not mind (`unifies_varSide`). -/
+def varSide : ∀ {τ : S.Srt}, Term S α τ → Term S α τ → Option (α τ × Term S α τ)
+  | _, .var x, t => some (x, t)
+  | _, .app f hf ss, .var y => some (y, .app f hf ss)
+  | _, .app _ _ _, .app _ _ _ => none
+
+theorem unifies_varSide {τ : S.Srt} {s t : Term S α τ} {x : α τ} {u : Term S α τ}
+    (h : varSide s t = some (x, u)) (θ : Subst S α α) :
+    Unifies θ (⟨τ, s, t⟩ : Rule S α) ↔ Unifies θ (⟨τ, Term.var x, u⟩ : Rule S α) := by
+  cases s with
+  | var y =>
+    simp only [varSide, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact Iff.rfl
+  | app f hf ss =>
+    cases t with
+    | var y =>
+      simp only [varSide, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨Eq.symm, Eq.symm⟩
+    | app g hg ts => simp [varSide] at h
+
+/-- **Where the variable came from**, and which side is left: one of the two, and the other side is
+what the record will bind it to. -/
+theorem varSide_mem [DecidableEq (Sigma α)] {τ : S.Srt} {s t : Term S α τ} {x : α τ}
+    {u : Term S α τ} (h : varSide s t = some (x, u)) :
+    ((⟨τ, x⟩ : Sigma α) ∈ s.varFinset ∧ u = t) ∨
+      ((⟨τ, x⟩ : Sigma α) ∈ t.varFinset ∧ u = s) := by
+  cases s with
+  | var y =>
+    simp only [varSide, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact Or.inl ⟨by simp, rfl⟩
+  | app f hf ss =>
+    cases t with
+    | var y =>
+      simp only [varSide, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact Or.inr ⟨by simp, rfl⟩
+    | app g hg ts => simp [varSide] at h
+
+section Decomp
+
+variable [DecidableEq S.Op]
+
+/-- **The equations an equation between two applications decomposes into**, or `none` on a clash.
+Identifying the two head symbols is what makes the arguments' sorts agree, and it is the file's one
+cast. -/
+def decomp : ∀ {τ : S.Srt}, Term S α τ → Term S α τ → Option (Eqns S α)
+  | _, .app f hf ss, .app g hg ts => by
+    exact if h : f = g then by
+        subst h
+        exact some (List.ofFn fun i => (⟨S.argSort f i, ss i, ts i⟩ :
+          (υ : S.Srt) × Term S α υ × Term S α υ))
+      else none
+  | _, .var _, _ => none
+  | _, .app _ _ _, .var _ => none
+
+theorem decomp_app_app {τ : S.Srt} {f : S.Op} (hf hg : S.resSort f = τ)
+    (ss ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
+    decomp (Term.app f hf ss) (Term.app f hg ts)
+      = some (List.ofFn fun i => (⟨S.argSort f i, ss i, ts i⟩ :
+        (υ : S.Srt) × Term S α υ × Term S α υ)) := by
+  obtain rfl : hf = hg := proof_irrel hf hg
+  simp [decomp]
+
+theorem decomp_app_app_of_ne {τ : S.Srt} {f g : S.Op} (hf : S.resSort f = τ)
+    (hg : S.resSort g = τ) (ss : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+    (ts : (i : Fin (S.arity g)) → Term S α (S.argSort g i)) (h : f ≠ g) :
+    decomp (Term.app f hf ss) (Term.app g hg ts) = none := by
+  simp [decomp, h]
+
+/-- **And the decomposition keeps the solutions.** -/
+theorem unifiesAll_decomp {τ : S.Srt} {s t : Term S α τ} {eqs' : Eqns S α}
+    (h : decomp s t = some eqs') (θ : Subst S α α) :
+    Unifies θ (⟨τ, s, t⟩ : Rule S α) ↔ UnifiesAll θ eqs' := by
+  cases s with
+  | var y => simp [decomp] at h
+  | app f hf ss =>
+    cases t with
+    | var y => simp [decomp] at h
+    | app g hg ts =>
+      by_cases hfg : f = g
+      · subst hfg
+        rw [decomp_app_app hf hg ss ts, Option.some.injEq] at h
+        subst h
+        constructor
+        · intro hu e he
+          obtain ⟨i, rfl⟩ := List.mem_ofFn.mp he
+          have hu' : Term.app f hf (fun i => (ss i).subst θ)
+              = Term.app f hg (fun i => (ts i).subst θ) := hu
+          injection hu' with _ _ h₃
+          exact congrFun h₃ i
+        · intro hu
+          change Term.app f hf (fun i => (ss i).subst θ)
+            = Term.app f hg (fun i => (ts i).subst θ)
+          obtain rfl : hf = hg := proof_irrel hf hg
+          exact congrArg _ (funext fun i =>
+            hu _ (List.mem_ofFn.mpr ⟨i, rfl⟩))
+      · rw [decomp_app_app_of_ne hf hg ss ts hfg] at h
+        exact absurd h (by simp)
+
+/-- **A clash has no unifier.** -/
+theorem not_unifies_of_decomp_eq_none {τ : S.Srt} {s t : Term S α τ}
+    (hv : varSide s t = none) (hd : decomp s t = none) (θ : Subst S α α) :
+    ¬ Unifies θ (⟨τ, s, t⟩ : Rule S α) := by
+  cases s with
+  | var y => simp [varSide] at hv
+  | app f hf ss =>
+    cases t with
+    | var y => simp [varSide] at hv
+    | app g hg ts =>
+      by_cases hfg : f = g
+      · subst hfg
+        rw [decomp_app_app hf hg ss ts] at hd
+        exact absurd hd (by simp)
+      · exact not_unifies_app_of_ne hfg θ
+
+/-- Decomposing loses a node. -/
+theorem eqnSize_decomp_lt {τ : S.Srt} {s t : Term S α τ} {eqs' : Eqns S α}
+    (hd : Compute.decomp s t = some eqs') (rest : Eqns S α) :
+    eqnSize (eqs' ++ rest) < eqnSize ((⟨τ, s, t⟩ : Rule S α) :: rest) := by
+  cases s with
+  | var y => simp [Compute.decomp] at hd
+  | app f hf ss =>
+    cases t with
+    | var y => simp [Compute.decomp] at hd
+    | app g hg ts =>
+      by_cases hfg : f = g
+      · subst hfg
+        rw [decomp_app_app hf hg ss ts, Option.some.injEq] at hd
+        subst hd
+        exact eqnSize_decompose_lt (hf := hf) (hg := hg) rest
+      · rw [decomp_app_app_of_ne hf hg ss ts hfg] at hd
+        exact absurd hd (by simp)
+
+end Decomp
+
+section Elim
+
+variable [DecidableEq (Sigma α)]
+
+/-- **And a solution of one record agrees with the one-point substitution that record is.** -/
+theorem substVar_comp {τ₀ : S.Srt} {x : α τ₀} {t : Term S α τ₀} {θ : Subst S α α}
+    (h : θ τ₀ x = t.subst θ) (υ : S.Srt) (w : α υ) :
+    ((Term.substVar x t) υ w).subst θ = θ υ w := by
+  by_cases hw : (⟨υ, w⟩ : Sigma α) = ⟨τ₀, x⟩
+  · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hw
+    cases eq_of_heq hz
+    rw [Term.substVar_self, ← h]
+  · rw [Term.substVar_of_ne _ _ _ hw, Term.subst_var]
+
+/-- **What a one-point substitution leaves of a term's variables**: the term it inserts, or the
+variables that were there and are not the one it replaces. -/
+theorem varFinset_subst_substVar {τ₀ : S.Srt} {x : α τ₀} {u : Term S α τ₀} {τ : S.Srt}
+    {w : Term S α τ} {q : Sigma α} (hq : q ∈ (w.subst (Term.substVar x u)).varFinset) :
+    q ∈ u.varFinset ∨ (q ∈ w.varFinset ∧ q ≠ ⟨τ₀, x⟩) := by
+  rw [Term.varFinset_subst, Finset.mem_biUnion] at hq
+  obtain ⟨p, hp, hqp⟩ := hq
+  by_cases hpx : p = ⟨τ₀, x⟩
+  · subst hpx
+    rw [Term.substVar_self] at hqp
+    exact Or.inl hqp
+  · rw [Term.substVar_of_ne _ _ _ hpx, Term.varFinset_var, Finset.mem_singleton] at hqp
+    subst hqp
+    exact Or.inr ⟨hp, hpx⟩
+
+/-- **The elimination step keeps the solutions.** The equation is traded for a record, and the
+variable is removed from everything that is left: from the equations, because they are read after
+the record, and from the images, because the records are triangular. -/
+theorem elim_iff {τ₀ : S.Srt} {x : α τ₀} {u : Term S α τ₀} {rest : Eqns S α} {acc : Assoc S α}
+    (θ : Subst S α α) :
+    (UnifiesAll θ ((⟨τ₀, Term.var x, u⟩ : Rule S α) :: rest) ∧ Solves θ acc) ↔
+      (UnifiesAll θ (rest.map (substEqn (Term.substVar x u))) ∧
+        Solves θ ((⟨τ₀, x, u⟩ : (υ : S.Srt) × α υ × Term S α υ) ::
+          Assoc.mapImg (Term.substVar x u) acc)) := by
+  rw [unifiesAll_cons, solves_cons_iff]
+  constructor
+  · intro ⟨⟨hx, hrest⟩, hacc⟩
+    have hx' : θ τ₀ x = u.subst θ := hx
+    exact ⟨(unifiesAll_mapSubst_iff (substVar_comp hx') rest).mpr hrest, hx',
+      (solves_mapImg_iff (substVar_comp hx') acc).mpr hacc⟩
+  · intro ⟨hrest, hx, hacc⟩
+    exact ⟨⟨hx, (unifiesAll_mapSubst_iff (substVar_comp hx) rest).mp hrest⟩,
+      (solves_mapImg_iff (substVar_comp hx) acc).mp hacc⟩
+
+/-! ## What the recursion maintains
+
+The records are kept **reduced**: a recorded variable occurs neither in an image nor in an equation
+still to be solved. Both halves are needed and each feeds the other — the images, because that is
+what makes the answer's substitution idempotent; the equations, because that is what keeps the next
+variable eliminated from being one already recorded.
+-/
+
+/-- **The records are reduced.** -/
+structure Reduced (acc : Assoc S α) (eqs : Eqns S α) : Prop where
+  /-- The domain has no repetitions. -/
+  nodup : (Assoc.dom acc).Nodup
+  /-- No recorded variable occurs in an image. -/
+  img : ∀ q ∈ Assoc.dom acc, ∀ p ∈ acc, q ∉ p.2.2.varFinset
+  /-- No recorded variable occurs in an equation left to solve. -/
+  eqs : ∀ q ∈ Assoc.dom acc, ∀ e ∈ eqs, q ∉ e.2.1.varFinset ∧ q ∉ e.2.2.varFinset
+
+@[simp] theorem reduced_nil (eqs : Eqns S α) : Reduced ([] : Assoc S α) eqs :=
+  ⟨by simp, by simp, by simp⟩
+
+theorem Reduced.tail {acc : Assoc S α} {e : Rule S α} {rest : Eqns S α}
+    (h : Reduced acc (e :: rest)) : Reduced acc rest :=
+  ⟨h.nodup, h.img, fun q hq e' he' => h.eqs q hq e' (List.mem_cons_of_mem _ he')⟩
+
+/-- **And the elimination step keeps them reduced.** The variable being recorded passes the occurs
+check, so it is gone from the image it is given; it is gone from the other images and from the
+remaining equations because the one-point substitution removed it; and it was not recorded before,
+because a recorded variable occurs in no equation and this one occurs in the equation it came
+from. -/
+theorem Reduced.elim {acc : Assoc S α} {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α}
+    {x : α τ} {u : Term S α τ} (h : Reduced acc ((⟨τ, s, t⟩ : Rule S α) :: rest))
+    (hv : varSide s t = some (x, u)) (hmem : (⟨τ, x⟩ : Sigma α) ∉ u.varFinset) :
+    Reduced ((⟨τ, x, u⟩ : (υ : S.Srt) × α υ × Term S α υ) ::
+      Assoc.mapImg (Term.substVar x u) acc) (rest.map (substEqn (Term.substVar x u))) := by
+  have hhead : ∀ q ∈ Assoc.dom acc, q ∉ s.varFinset ∧ q ∉ t.varFinset :=
+    fun q hq => h.eqs q hq _ (List.mem_cons_self ..)
+  have hxu : ∀ q ∈ Assoc.dom acc, q ∉ u.varFinset := by
+    intro q hq
+    rcases varSide_mem hv with ⟨-, rfl⟩ | ⟨-, rfl⟩
+    · exact (hhead q hq).2
+    · exact (hhead q hq).1
+  have hxnot : (⟨τ, x⟩ : Sigma α) ∉ Assoc.dom acc := by
+    intro hc
+    rcases varSide_mem hv with ⟨hx, -⟩ | ⟨hx, -⟩
+    · exact (hhead _ hc).1 hx
+    · exact (hhead _ hc).2 hx
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [Assoc.dom_cons, Assoc.dom_mapImg]
+    exact List.nodup_cons.mpr ⟨hxnot, h.nodup⟩
+  · intro q hq p hp
+    simp only [Assoc.dom_cons, Assoc.dom_mapImg, List.mem_cons] at hq
+    rcases List.mem_cons.mp hp with rfl | hp
+    · rcases hq with rfl | hq
+      · exact hmem
+      · exact hxu q hq
+    · simp only [Assoc.mapImg, List.mem_map] at hp
+      obtain ⟨p₀, hp₀, rfl⟩ := hp
+      intro hc
+      rcases varFinset_subst_substVar hc with hcu | ⟨hcp, hcx⟩
+      · rcases hq with rfl | hq
+        · exact hmem hcu
+        · exact hxu q hq hcu
+      · rcases hq with rfl | hq
+        · exact hcx rfl
+        · exact h.img q hq p₀ hp₀ hcp
+  · intro q hq e he
+    simp only [Assoc.dom_cons, Assoc.dom_mapImg, List.mem_cons] at hq
+    simp only [List.mem_map] at he
+    obtain ⟨e₀, he₀, rfl⟩ := he
+    have hq₀ : q ∉ e₀.2.1.varFinset ∧ q ∉ e₀.2.2.varFinset ∨ q = ⟨τ, x⟩ := by
+      rcases hq with rfl | hq
+      · exact Or.inr rfl
+      · exact Or.inl (h.eqs q hq e₀ (List.mem_cons_of_mem _ he₀))
+    have hqu : q ∉ u.varFinset := by
+      rcases hq with rfl | hq
+      · exact hmem
+      · exact hxu q hq
+    constructor
+    · intro hc
+      rcases varFinset_subst_substVar hc with hcu | ⟨hcp, hcx⟩
+      · exact hqu hcu
+      · rcases hq₀ with ⟨h₁, -⟩ | rfl
+        · exact h₁ hcp
+        · exact hcx rfl
+    · intro hc
+      rcases varFinset_subst_substVar hc with hcu | ⟨hcp, hcx⟩
+      · exact hqu hcu
+      · rcases hq₀ with ⟨-, h₂⟩ | rfl
+        · exact h₂ hcp
+        · exact hcx rfl
+
+/-- **Reduced records are solved by the substitution they denote.** -/
+theorem solves_toSubst_of_reduced {σ : Assoc S α} (h : Reduced σ ([] : Eqns S α)) :
+    Solves (Assoc.toSubst σ) σ := by
+  intro p hp
+  have h₁ : Assoc.toSubst σ p.1 p.2.1 = p.2.2 :=
+    Assoc.toSubst_of_find?_eq_some (Assoc.find?_eq_some_of_mem h.nodup hp)
+  have h₂ : p.2.2.subst (Assoc.toSubst σ) = p.2.2 :=
+    Term.subst_eq_self_of_eq_var fun q hq =>
+      Assoc.toSubst_eq_var_of_not_mem_dom fun hc => h.img q hc p hp hq
+  rw [h₁, h₂]
+
+/-- Reading the equation through `varSide` adds no variables. -/
+theorem eqnVars_varSide_subset {τ : S.Srt} {s t : Term S α τ} {x : α τ} {u : Term S α τ}
+    (hv : varSide s t = some (x, u)) (rest : Eqns S α) :
+    eqnVars ((⟨τ, Term.var x, u⟩ : Rule S α) :: rest)
+      ⊆ eqnVars ((⟨τ, s, t⟩ : Rule S α) :: rest) := by
+  intro p hp
+  rw [eqnVars_cons] at hp ⊢
+  rcases Finset.mem_union.mp hp with hp | hp
+  · refine Finset.mem_union_left _ ?_
+    rcases varSide_mem hv with ⟨hx, rfl⟩ | ⟨hx, rfl⟩
+    · rcases Finset.mem_union.mp hp with hp | hp
+      · rw [Rule.lhs, Term.varFinset_var, Finset.mem_singleton] at hp
+        exact Finset.mem_union_left _ (hp ▸ hx)
+      · exact Finset.mem_union_right _ hp
+    · rcases Finset.mem_union.mp hp with hp | hp
+      · rw [Rule.lhs, Term.varFinset_var, Finset.mem_singleton] at hp
+        exact Finset.mem_union_right _ (hp ▸ hx)
+      · exact Finset.mem_union_left _ hp
+  · exact Finset.mem_union_right _ hp
+
+theorem mem_eqnVars_head_left {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α} {q : Sigma α}
+    (h : q ∈ s.varFinset) : q ∈ eqnVars ((⟨τ, s, t⟩ : Rule S α) :: rest) := by
+  rw [eqnVars_cons]
+  exact Finset.mem_union_left _ (Finset.mem_union_left _ h)
+
+theorem mem_eqnVars_head_right {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α} {q : Sigma α}
+    (h : q ∈ t.varFinset) : q ∈ eqnVars ((⟨τ, s, t⟩ : Rule S α) :: rest) := by
+  rw [eqnVars_cons]
+  exact Finset.mem_union_left _ (Finset.mem_union_right _ h)
+
+theorem mem_eqnVars_tail {e : Rule S α} {rest : Eqns S α} {q : Sigma α}
+    (h : q ∈ eqnVars rest) : q ∈ eqnVars (e :: rest) := by
+  rw [eqnVars_cons]
+  exact Finset.mem_union_right _ h
+
+end Elim
+
+section Recursion
+
+variable [DecidableEq S.Op] [DecidableEq (Sigma α)]
+
+/-! ## The recursion -/
+
+/-- **Martelli–Montanari**, on a list of equations with the records made so far. -/
+def unify : Nat → Eqns S α → Assoc S α → Answer S α
+  | 0, _, _ => .outOfFuel
+  | _ + 1, [], acc => .success acc
+  | n + 1, e :: rest, acc =>
+    match varSide e.2.1 e.2.2 with
+    | some (x, u) =>
+      if (⟨e.1, x⟩ : Sigma α) ∈ u.varFinset then
+        (if u = Term.var x then unify n rest acc else .fail)
+      else
+        unify n (rest.map (substEqn (Term.substVar x u)))
+          ((⟨e.1, x, u⟩ : (υ : S.Srt) × α υ × Term S α υ) ::
+            Assoc.mapImg (Term.substVar x u) acc)
+    | none =>
+      match decomp e.2.1 e.2.2 with
+      | some eqs' => unify n (eqs' ++ rest) acc
+      | none => .fail
+
+@[simp] theorem unify_zero (eqs : Eqns S α) (acc : Assoc S α) :
+    unify 0 eqs acc = .outOfFuel := rfl
+
+@[simp] theorem unify_nil (n : Nat) (acc : Assoc S α) :
+    unify (n + 1) [] acc = .success acc := rfl
+
+/-- The variable branch, at an equation written out. -/
+theorem unify_varSide {n : Nat} {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α}
+    {acc : Assoc S α} {x : α τ} {u : Term S α τ} (h : varSide s t = some (x, u)) :
+    unify (n + 1) ((⟨τ, s, t⟩ : Rule S α) :: rest) acc =
+      if (⟨τ, x⟩ : Sigma α) ∈ u.varFinset then
+        (if u = Term.var x then unify n rest acc else .fail)
+      else
+        unify n (rest.map (substEqn (Term.substVar x u)))
+          ((⟨τ, x, u⟩ : (υ : S.Srt) × α υ × Term S α υ) ::
+            Assoc.mapImg (Term.substVar x u) acc) := by
+  simp only [unify, h]
+
+/-- The decomposition branch. -/
+theorem unify_decomp {n : Nat} {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α}
+    {acc : Assoc S α} {eqs' : Eqns S α} (hv : varSide s t = none) (hd : decomp s t = some eqs') :
+    unify (n + 1) ((⟨τ, s, t⟩ : Rule S α) :: rest) acc = unify n (eqs' ++ rest) acc := by
+  simp only [unify, hv, hd]
+
+/-- And the clash. -/
+theorem unify_clash {n : Nat} {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α}
+    {acc : Assoc S α} (hv : varSide s t = none) (hd : decomp s t = none) :
+    unify (n + 1) ((⟨τ, s, t⟩ : Rule S α) :: rest) acc = .fail := by
+  simp only [unify, hv, hd]
+
+/-- The branch that drops a trivial equation. -/
+theorem unify_drop {n : Nat} {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α}
+    {acc : Assoc S α} {x : α τ} {u : Term S α τ} (hv : varSide s t = some (x, u))
+    (heq : u = Term.var x) :
+    unify (n + 1) ((⟨τ, s, t⟩ : Rule S α) :: rest) acc = unify n rest acc := by
+  rw [unify_varSide hv]
+  simp [heq]
+
+/-- The branch that fails the occurs check. -/
+theorem unify_occurs {n : Nat} {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α}
+    {acc : Assoc S α} {x : α τ} {u : Term S α τ} (hv : varSide s t = some (x, u))
+    (hmem : (⟨τ, x⟩ : Sigma α) ∈ u.varFinset) (hne : u ≠ Term.var x) :
+    unify (n + 1) ((⟨τ, s, t⟩ : Rule S α) :: rest) acc = .fail := by
+  rw [unify_varSide hv]
+  simp [hmem, hne]
+
+/-- And the branch that eliminates. -/
+theorem unify_elim {n : Nat} {τ : S.Srt} {s t : Term S α τ} {rest : Eqns S α}
+    {acc : Assoc S α} {x : α τ} {u : Term S α τ} (hv : varSide s t = some (x, u))
+    (hmem : (⟨τ, x⟩ : Sigma α) ∉ u.varFinset) :
+    unify (n + 1) ((⟨τ, s, t⟩ : Rule S α) :: rest) acc =
+      unify n (rest.map (substEqn (Term.substVar x u)))
+        ((⟨τ, x, u⟩ : (υ : S.Srt) × α υ × Term S α υ) ::
+          Assoc.mapImg (Term.substVar x u) acc) := by
+  rw [unify_varSide hv]
+  simp [hmem]
+
+/-! ## What the recursion preserves
+
+One statement, in both directions: the problem's solutions and the answer's are the same. The
+forward direction is what makes the answer *unify* — it is the identity substitution of the answer,
+read backwards — and the backward direction is what makes it **most general**, since an arbitrary
+unifier of the problem is then a solution of the records, which is `Mgu.general` verbatim.
+-/
+
+/-- **The recursion keeps the solutions.** -/
+theorem unify_iff : ∀ (n : Nat) (eqs : Eqns S α) (acc σ : Assoc S α),
+    unify n eqs acc = .success σ →
+      ∀ θ : Subst S α α, (UnifiesAll θ eqs ∧ Solves θ acc) ↔ Solves θ σ
+  | 0, _, _, _, h => by simp at h
+  | _ + 1, [], acc, σ, h => by
+    rw [unify_nil] at h
+    obtain rfl : acc = σ := by injection h
+    exact fun θ => ⟨fun hs => hs.2, fun hs => ⟨fun e he => absurd he (by simp), hs⟩⟩
+  | n + 1, ⟨τ, s, t⟩ :: rest, acc, σ, h => by
+    cases hv : varSide s t with
+    | some xu =>
+      obtain ⟨x, u⟩ := xu
+      rw [unify_varSide hv] at h
+      split at h
+      case isTrue hmem =>
+        split at h
+        case isTrue heq =>
+          subst heq
+          intro θ
+          rw [← unify_iff n rest acc σ h θ, unifiesAll_cons, unifies_varSide hv θ]
+          exact and_congr_left fun _ => and_iff_right rfl
+        case isFalse hne => exact absurd h (by simp)
+      case isFalse hmem =>
+        intro θ
+        rw [← unify_iff n _ _ σ h θ, ← elim_iff θ, unifiesAll_cons, unifiesAll_cons,
+          unifies_varSide hv θ]
+    | none =>
+      cases hd : decomp s t with
+      | some eqs' =>
+        rw [unify_decomp hv hd] at h
+        intro θ
+        rw [← unify_iff n _ acc σ h θ, unifiesAll_cons, unifiesAll_append,
+          unifiesAll_decomp hd θ, and_assoc]
+      | none =>
+        rw [unify_clash hv hd] at h
+        exact absurd h (by simp)
+
+/-- **A variable of a decomposed equation is a variable of the equation it came from.** -/
+theorem varFinset_decomp {τ : S.Srt} {s t : Term S α τ} {eqs' : Eqns S α}
+    (h : decomp s t = some eqs') {e : Rule S α} (he : e ∈ eqs') {q : Sigma α} :
+    (q ∈ e.2.1.varFinset → q ∈ s.varFinset) ∧ (q ∈ e.2.2.varFinset → q ∈ t.varFinset) := by
+  cases s with
+  | var y => simp [decomp] at h
+  | app f hf ss =>
+    cases t with
+    | var y => simp [decomp] at h
+    | app g hg ts =>
+      by_cases hfg : f = g
+      · subst hfg
+        rw [decomp_app_app hf hg ss ts, Option.some.injEq] at h
+        subst h
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp he
+        constructor
+        · intro hq
+          rw [Term.varFinset_app]
+          exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hq⟩
+        · intro hq
+          rw [Term.varFinset_app]
+          exact Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, hq⟩
+      · rw [decomp_app_app_of_ne hf hg ss ts hfg] at h
+        exact absurd h (by simp)
+
+theorem Reduced.decomp {acc : Assoc S α} {τ : S.Srt} {s t : Term S α τ} {rest eqs' : Eqns S α}
+    (h : Reduced acc ((⟨τ, s, t⟩ : Rule S α) :: rest)) (hd : Compute.decomp s t = some eqs') :
+    Reduced acc (eqs' ++ rest) := by
+  refine ⟨h.nodup, h.img, fun q hq e he => ?_⟩
+  rcases List.mem_append.mp he with he | he
+  · obtain ⟨hs, ht⟩ := h.eqs q hq _ (List.mem_cons_self ..)
+    exact ⟨fun hc => hs ((varFinset_decomp hd he).1 hc),
+      fun hc => ht ((varFinset_decomp hd he).2 hc)⟩
+  · exact h.eqs q hq e (List.mem_cons_of_mem _ he)
+
+
+/-- **The recursion keeps the records reduced.** -/
+theorem unify_reduced : ∀ (n : Nat) (eqs : Eqns S α) (acc σ : Assoc S α),
+    Reduced acc eqs → unify n eqs acc = .success σ → Reduced σ ([] : Eqns S α)
+  | 0, _, _, _, _, h => by simp at h
+  | _ + 1, [], acc, σ, hinv, h => by
+    rw [unify_nil] at h
+    obtain rfl : acc = σ := by injection h
+    exact hinv
+  | n + 1, ⟨τ, s, t⟩ :: rest, acc, σ, hinv, h => by
+    cases hv : varSide s t with
+    | some xu =>
+      obtain ⟨x, u⟩ := xu
+      rw [unify_varSide hv] at h
+      split at h
+      case isTrue hmem =>
+        split at h
+        case isTrue heq => exact unify_reduced n rest acc σ hinv.tail h
+        case isFalse hne => exact absurd h (by simp)
+      case isFalse hmem => exact unify_reduced n _ _ σ (hinv.elim hv hmem) h
+    | none =>
+      cases hd : Compute.decomp s t with
+      | some eqs' =>
+        rw [unify_decomp hv hd] at h
+        exact unify_reduced n _ acc σ (hinv.decomp hd) h
+      | none =>
+        rw [unify_clash hv hd] at h
+        exact absurd h (by simp)
+
+/-! ## The answer, read as a substitution
+
+Reduced records need no unfolding, and that is exactly what makes the three statements below go
+through: the substitution they denote solves them, so by the forward direction of `unify_iff` it
+unifies; and any unifier solves them too, so by the backward direction it factors through — which
+is `Mgu`, and with it idempotence, since an mgu is idempotent (`Mgu.idempotent`).
+-/
+
+/-- **The unifier is right**: what it answers is a most general unifier of the problem — and so, by
+`Mgu.idempotent`, an idempotent one. -/
+theorem unify_mgu {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
+    (h : unify n eqs [] = .success σ) : Mgu (Assoc.toSubst σ) eqs := by
+  have hred := unify_reduced n eqs [] σ (reduced_nil eqs) h
+  have hiff := unify_iff n eqs [] σ h
+  refine ⟨((hiff (Assoc.toSubst σ)).mpr (solves_toSubst_of_reduced hred)).1, ?_⟩
+  intro θ hθ τ x
+  have hs : Solves θ σ := (hiff θ).mp ⟨hθ, solves_nil θ⟩
+  by_cases hx : (⟨τ, x⟩ : Sigma α) ∈ Assoc.dom σ
+  · rw [Assoc.dom, List.mem_map] at hx
+    obtain ⟨p, hp, hpx⟩ := hx
+    obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hpx
+    cases eq_of_heq hz
+    rw [Assoc.toSubst_of_find?_eq_some (Assoc.find?_eq_some_of_mem hred.nodup hp)]
+    exact hs p hp
+  · rw [Assoc.toSubst_eq_var_of_not_mem_dom hx, Term.subst_var]
+
+/-! ## When it fails
+
+The second half of the specification, and the reason the outcome is three-valued: `fail` is a claim
+about *all* substitutions, which is what the chapter's two failure lemmas supply — a clash of head
+symbols (`not_unifies_app_of_ne`) and the occurs check (`not_unifies_var_of_mem`).
+-/
+
+/-- **A failure is a proof that there is no unifier.** -/
+theorem unify_fail : ∀ (n : Nat) (eqs : Eqns S α) (acc : Assoc S α),
+    unify n eqs acc = .fail → ∀ θ : Subst S α α, ¬ (UnifiesAll θ eqs ∧ Solves θ acc)
+  | 0, _, _, h => by simp at h
+  | _ + 1, [], _, h => by rw [unify_nil] at h; exact absurd h (by simp)
+  | n + 1, ⟨τ, s, t⟩ :: rest, acc, h => by
+    cases hv : varSide s t with
+    | some xu =>
+      obtain ⟨x, u⟩ := xu
+      rw [unify_varSide hv] at h
+      split at h
+      case isTrue hmem =>
+        split at h
+        case isTrue heq =>
+          rintro θ ⟨hu, hacc⟩
+          exact unify_fail n rest acc h θ ⟨(unifiesAll_cons.mp hu).2, hacc⟩
+        case isFalse hne =>
+          rintro θ ⟨hu, -⟩
+          exact not_unifies_var_of_mem hmem hne θ
+            ((unifies_varSide hv θ).mp (unifiesAll_cons.mp hu).1)
+      case isFalse hmem =>
+        intro θ hθ
+        refine unify_fail n _ _ h θ ((elim_iff θ).mp ?_)
+        rw [unifiesAll_cons, ← unifies_varSide hv θ, ← unifiesAll_cons]
+        exact hθ
+    | none =>
+      cases hd : Compute.decomp s t with
+      | some eqs' =>
+        rw [unify_decomp hv hd] at h
+        rintro θ ⟨hu, hacc⟩
+        refine unify_fail n _ acc h θ ⟨?_, hacc⟩
+        rw [unifiesAll_append]
+        exact ⟨(unifiesAll_decomp hd θ).mp (unifiesAll_cons.mp hu).1,
+          (unifiesAll_cons.mp hu).2⟩
+      | none =>
+        rw [unify_clash hv hd] at h
+        rintro θ ⟨hu, -⟩
+        exact not_unifies_of_decomp_eq_none hv hd θ (unifiesAll_cons.mp hu).1
+
+/-! ## The fuel
+
+The measure is §2.2's own: the number of distinct variables of the problem, and at equal variables
+its total size. Eliminating a variable removes it and introduces none
+(`card_eqnVars_lt_of_elim`), so the first component drops; decomposing and dropping leave the
+variables alone and lose a node, so the second does. The development's existence proof is the same
+induction, which is why its three measure lemmas are reused verbatim here — only the bridge from
+`varSide` and `decomp` to the shapes they are stated at is new.
+-/
+
+/-- And decomposing adds none and loses a node. -/
+theorem eqnVars_decomp_subset {τ : S.Srt} {s t : Term S α τ} {eqs' : Eqns S α}
+    (hd : Compute.decomp s t = some eqs') (rest : Eqns S α) :
+    eqnVars (eqs' ++ rest) ⊆ eqnVars ((⟨τ, s, t⟩ : Rule S α) :: rest) := by
+  cases s with
+  | var y => simp [Compute.decomp] at hd
+  | app f hf ss =>
+    cases t with
+    | var y => simp [Compute.decomp] at hd
+    | app g hg ts =>
+      by_cases hfg : f = g
+      · subst hfg
+        rw [decomp_app_app hf hg ss ts, Option.some.injEq] at hd
+        subst hd
+        exact eqnVars_decompose_subset (hf := hf) (hg := hg) rest
+      · rw [decomp_app_app_of_ne hf hg ss ts hfg] at hd
+        exact absurd hd (by simp)
+
+/-- **The size induction**, with the variable induction's hypothesis given. -/
+theorem exists_unify_size (c : Nat)
+    (ihc : ∀ (eqs : Eqns S α) (acc : Assoc S α), (eqnVars eqs).card < c →
+      ∃ n, unify n eqs acc ≠ .outOfFuel) :
+    ∀ (m : Nat) (eqs : Eqns S α) (acc : Assoc S α), (eqnVars eqs).card ≤ c →
+      eqnSize eqs ≤ m → ∃ n, unify n eqs acc ≠ .outOfFuel := by
+  intro m
+  induction m with
+  | zero =>
+    intro eqs acc _ hm
+    cases eqs with
+    | nil => exact ⟨1, by simp⟩
+    | cons e rest =>
+      rw [eqnSize_cons] at hm
+      have h₁ := Term.size_pos (Rule.lhs e)
+      have h₂ := Term.size_pos (Rule.rhs e)
+      omega
+  | succ m ihm =>
+    intro eqs acc hc hm
+    cases eqs with
+    | nil => exact ⟨1, by simp⟩
+    | cons e rest =>
+      obtain ⟨τ, s, t⟩ := e
+      have hrest : eqnSize rest ≤ m := by
+        rw [eqnSize_cons] at hm
+        have h₁ := Term.size_pos (Rule.lhs (⟨τ, s, t⟩ : Rule S α))
+        have h₂ := Term.size_pos (Rule.rhs (⟨τ, s, t⟩ : Rule S α))
+        omega
+      cases hv : varSide s t with
+      | some xu =>
+        obtain ⟨x, u⟩ := xu
+        by_cases hmem : (⟨τ, x⟩ : Sigma α) ∈ u.varFinset
+        · by_cases heq : u = Term.var x
+          · have hsub : eqnVars rest ⊆ eqnVars ((⟨τ, s, t⟩ : Rule S α) :: rest) := by
+              rw [eqnVars_cons]; exact Finset.subset_union_right
+            obtain ⟨n, hn⟩ := ihm rest acc
+              (le_trans (Finset.card_le_card hsub) hc) hrest
+            exact ⟨n + 1, by rw [unify_drop hv heq]; exact hn⟩
+          · exact ⟨1, by rw [unify_occurs hv hmem heq]; simp⟩
+        · obtain ⟨n, hn⟩ := ihc (rest.map (substEqn (Term.substVar x u)))
+            ((⟨τ, x, u⟩ : (υ : S.Srt) × α υ × Term S α υ) ::
+              Assoc.mapImg (Term.substVar x u) acc)
+            (lt_of_lt_of_le (lt_of_lt_of_le (card_eqnVars_lt_of_elim hmem rest)
+              (Finset.card_le_card (eqnVars_varSide_subset hv rest))) hc)
+          exact ⟨n + 1, by rw [unify_elim hv hmem]; exact hn⟩
+      | none =>
+        cases hd : Compute.decomp s t with
+        | some eqs' =>
+          obtain ⟨n, hn⟩ := ihm (eqs' ++ rest) acc
+            (le_trans (Finset.card_le_card (eqnVars_decomp_subset hd rest)) hc)
+            (by have h := eqnSize_decomp_lt hd rest; rw [eqnSize_cons] at hm h; omega)
+          exact ⟨n + 1, by rw [unify_decomp hv hd]; exact hn⟩
+        | none => exact ⟨1, by rw [unify_clash hv hd]; simp⟩
+
+/-- **The fuel exists.** Termination of §2.2's algorithm, in the form a caller needs: some fuel
+answers. -/
+theorem exists_unify : ∀ (c : Nat) (eqs : Eqns S α) (acc : Assoc S α),
+    (eqnVars eqs).card ≤ c → ∃ n, unify n eqs acc ≠ .outOfFuel := by
+  intro c
+  induction c with
+  | zero =>
+    intro eqs acc hc
+    exact exists_unify_size 0 (fun _ _ h => absurd h (by omega)) (eqnSize eqs) eqs acc hc le_rfl
+  | succ c ihc =>
+    intro eqs acc hc
+    refine exists_unify_size (c + 1) (fun eqs' acc' h => ihc eqs' acc' (by omega))
+      (eqnSize eqs) eqs acc hc le_rfl
+
+/-! ## §4.1's two conventions
+
+`Mgu` is not all the rules ask of the unifier they record. §4.1 adds that it "ne crée jamais de
+variables", in two halves: its **support** lies inside the problem's variables, and so do its
+**images**. Neither follows from `Mgu` — an mgu may rename to variables of its own choosing
+(finding 52) — so both are properties of *this* algorithm, and both come from the same invariant:
+no step invents a variable.
+
+The other two conventions do follow from `Mgu`, and the development proves it: finding 89's reading
+of the images' nodes (`MguClosed.of_mgu`) and the symbols they use
+(`Mgu.eqnOccursOp_of_occurs`).
+-/
+
+/-- **No step invents a variable**: whatever the answer mentions, in a domain or in an image, is a
+variable of the problem or one the records it started from already mentioned. -/
+theorem unify_vars : ∀ (n : Nat) (eqs : Eqns S α) (acc σ : Assoc S α),
+    unify n eqs acc = .success σ →
+      (∀ q ∈ Assoc.dom σ, q ∈ Assoc.dom acc ∨ q ∈ eqnVars eqs) ∧
+      (∀ p ∈ σ, ∀ q ∈ p.2.2.varFinset,
+        (∃ p₀ ∈ acc, q ∈ p₀.2.2.varFinset) ∨ q ∈ eqnVars eqs)
+  | 0, _, _, _, h => by simp at h
+  | _ + 1, [], acc, σ, h => by
+    rw [unify_nil] at h
+    obtain rfl : acc = σ := by injection h
+    exact ⟨fun q hq => Or.inl hq, fun p hp q hq => Or.inl ⟨p, hp, hq⟩⟩
+  | n + 1, ⟨τ, s, t⟩ :: rest, acc, σ, h => by
+    cases hv : varSide s t with
+    | some xu =>
+      obtain ⟨x, u⟩ := xu
+      by_cases hmem : (⟨τ, x⟩ : Sigma α) ∈ u.varFinset
+      · by_cases heq : u = Term.var x
+        · rw [unify_drop hv heq] at h
+          obtain ⟨h₁, h₂⟩ := unify_vars n rest acc σ h
+          exact ⟨fun q hq => (h₁ q hq).imp id mem_eqnVars_tail,
+            fun p hp q hq => (h₂ p hp q hq).imp id mem_eqnVars_tail⟩
+        · rw [unify_occurs hv hmem heq] at h
+          exact absurd h (by simp)
+      · rw [unify_elim hv hmem] at h
+        obtain ⟨h₁, h₂⟩ := unify_vars n _ _ σ h
+        have hsub : ∀ q ∈ eqnVars (rest.map (substEqn (Term.substVar x u))),
+            q ∈ eqnVars ((⟨τ, s, t⟩ : Rule S α) :: rest) := fun q hq =>
+          eqnVars_varSide_subset hv rest
+            (Finset.mem_of_mem_erase (eqnVars_map_substEqn_subset hmem rest hq))
+        have hxmem : (⟨τ, x⟩ : Sigma α) ∈ eqnVars ((⟨τ, s, t⟩ : Rule S α) :: rest) := by
+          rcases varSide_mem hv with ⟨hx, -⟩ | ⟨hx, -⟩
+          · exact mem_eqnVars_head_left hx
+          · exact mem_eqnVars_head_right hx
+        have humem : ∀ q ∈ u.varFinset, q ∈ eqnVars ((⟨τ, s, t⟩ : Rule S α) :: rest) := by
+          intro q hq
+          rcases varSide_mem hv with ⟨-, rfl⟩ | ⟨-, rfl⟩
+          · exact mem_eqnVars_head_right hq
+          · exact mem_eqnVars_head_left hq
+        refine ⟨fun q hq => ?_, fun p hp q hq => ?_⟩
+        · rcases h₁ q hq with hc | hc
+          · simp only [Assoc.dom_cons, Assoc.dom_mapImg, List.mem_cons] at hc
+            rcases hc with rfl | hc
+            · exact Or.inr hxmem
+            · exact Or.inl hc
+          · exact Or.inr (hsub q hc)
+        · rcases h₂ p hp q hq with ⟨p₀, hp₀, hq₀⟩ | hc
+          · rcases List.mem_cons.mp hp₀ with rfl | hp₀
+            · exact Or.inr (humem q hq₀)
+            · simp only [Assoc.mapImg, List.mem_map] at hp₀
+              obtain ⟨p₁, hp₁, rfl⟩ := hp₀
+              rcases varFinset_subst_substVar hq₀ with hcu | ⟨hcp, -⟩
+              · exact Or.inr (humem q hcu)
+              · exact Or.inl ⟨p₁, hp₁, hcp⟩
+          · exact Or.inr (hsub q hc)
+    | none =>
+      cases hd : Compute.decomp s t with
+      | some eqs' =>
+        rw [unify_decomp hv hd] at h
+        obtain ⟨h₁, h₂⟩ := unify_vars n _ acc σ h
+        exact ⟨fun q hq => (h₁ q hq).imp id fun hc => eqnVars_decomp_subset hd rest hc,
+          fun p hp q hq => (h₂ p hp q hq).imp id fun hc => eqnVars_decomp_subset hd rest hc⟩
+      | none =>
+        rw [unify_clash hv hd] at h
+        exact absurd h (by simp)
+
+/-- **The unifier's specification**, which is `exists_mgu`'s conclusion made computable: a most
+general — hence idempotent — unifier, with §4.1's two conventions on its support and its images,
+finding 89's reading of its images' nodes, and the symbols it is allowed to use. -/
+theorem unify_spec {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
+    (h : unify n eqs [] = .success σ) :
+    Mgu (Assoc.toSubst σ) eqs ∧ (Assoc.toSubst σ).SuppIn (eqnVars eqs) ∧
+      (Assoc.toSubst σ).ImgIn (eqnVars eqs) ∧ MguClosed (Assoc.toSubst σ) eqs ∧
+      ∀ (p : Sigma α) (f : S.Op), Occurs f (Assoc.toSubst σ p.1 p.2) → EqnOccursOp f eqs := by
+  obtain ⟨hdom, himg⟩ := unify_vars n eqs [] σ h
+  have hmgu := unify_mgu h
+  have hdom' : ∀ q ∈ Assoc.dom σ, q ∈ eqnVars eqs := by
+    intro q hq
+    rcases hdom q hq with hc | hc
+    · exact absurd hc (by simp)
+    · exact hc
+  refine ⟨hmgu, fun p hp => ?_, fun p hp q hq => ?_, MguClosed.of_mgu hmgu,
+    fun _ _ hf => hmgu.eqnOccursOp_of_occurs hf⟩
+  · exact Assoc.toSubst_eq_var_of_not_mem_dom fun hc => hp (hdom' p hc)
+  · cases hf : Assoc.find? σ p.1 p.2 with
+    | none =>
+      rw [Assoc.toSubst_eq_var_of_not_mem_dom (Assoc.not_mem_dom_of_find?_eq_none hf),
+        Term.varFinset_var, Finset.mem_singleton] at hq
+      exact hq ▸ hp
+    | some w =>
+      rw [Assoc.toSubst_of_find?_eq_some hf] at hq
+      rcases himg ⟨p.1, p.2, w⟩ (Assoc.mem_of_find?_eq_some hf) q hq with ⟨p₀, hp₀, -⟩ | hc
+      · exact absurd hp₀ (by simp)
+      · exact hc
+
+end Recursion
+
+end Compute

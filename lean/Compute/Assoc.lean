@@ -124,6 +124,22 @@ theorem mem_dom_of_find?_eq_some {σ : Assoc S α} {τ : S.Srt} {x : α τ} {t :
     · rw [find?_cons_of_ne hp] at h
       exact Or.inr (ih h)
 
+/-- **And a lookup returns the entry it finds**, when the list mentions no variable twice. -/
+theorem find?_eq_some_of_mem {σ : Assoc S α} (hnd : (Assoc.dom σ).Nodup)
+    {p : (τ : S.Srt) × α τ × Term S α τ} (hp : p ∈ σ) :
+    Assoc.find? σ p.1 p.2.1 = some p.2.2 := by
+  induction σ with
+  | nil => simp at hp
+  | cons q rest ih =>
+    rw [dom_cons, List.nodup_cons] at hnd
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact find?_cons_self p.2.1 p.2.2 rest
+    · have hq : (⟨q.1, q.2.1⟩ : Sigma α) ≠ ⟨p.1, p.2.1⟩ := by
+        intro hc
+        exact hnd.1 (hc ▸ List.mem_map_of_mem (f := fun r => (⟨r.1, r.2.1⟩ : Sigma α)) hp)
+      rw [find?_cons_of_ne hq]
+      exact ih hnd.2 hp
+
 /-- **The entry a lookup returns is one of the list's own**, head included. -/
 theorem mem_of_find?_eq_some {σ : Assoc S α} {τ : S.Srt} {x : α τ} {t : Term S α τ}
     (h : Assoc.find? σ τ x = some t) :

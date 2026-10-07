@@ -2,6 +2,7 @@ import Compute.DecEq
 import Compute.Finsets
 import Compute.Match
 import Compute.Rewrite
+import Compute.Unify
 import Procedure.Equations
 import Specification.Handshake
 
@@ -95,5 +96,26 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
    decide (normalise R 10 (encT (decT (encT (decT a b) b) b) b) = some a),
    decide (convDec R 10 (decT (encT a b) b) a = some true),
    decide (convDec R 10 a b = some false))
+
+/-! ## The unifier -/
+
+-- **And unification computes**: the bindings a decomposition dictates, the records kept reduced so
+-- that a variable bound to a variable bound to a term reaches the term, the occurs check, and the
+-- clash.
+/-- info: (true, true, true, false, false, true) -/
+#guard_msgs in
+#eval
+  let x : Term sig var () := .var 0
+  let y : Term sig var () := .var 1
+  let a := nmT 1
+  let b := nmT 2
+  let one : Eqns sig var := [⟨(), encT x y, encT a (fT b)⟩]
+  let chain : Eqns sig var := [⟨(), x, y⟩, ⟨(), y, a⟩]
+  (((unify 20 one []).toOption.map fun σ => decide (x.subst σ.toSubst = a)).getD false,
+   ((unify 20 one []).toOption.map fun σ => decide (y.subst σ.toSubst = fT b)).getD false,
+   ((unify 20 chain []).toOption.map fun σ => decide (x.subst σ.toSubst = a)).getD false,
+   (unify 20 [(⟨(), x, fT x⟩ : Rule sig var)] []).toOption.isSome,
+   (unify 20 [(⟨(), encT x x, encT a b⟩ : Rule sig var)] []).toOption.isSome,
+   (unify 20 [(⟨(), decT x b, decT a y⟩ : Rule sig var)] []).toOption.isSome)
 
 end Compute
