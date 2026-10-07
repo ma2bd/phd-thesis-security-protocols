@@ -344,6 +344,22 @@ system? -/
 def search (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) : Bool :=
   (stdReach fuel depth R₀ phases Γ).any fun Λ => resolvedTest fuel E R₀ Λ == some true
 
+/-- **The resolved system the search finds**, which is what a tool prints: the solved form. -/
+def searchFind (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    Option (XSystem S α ι) :=
+  (stdReach fuel depth R₀ phases Γ).find? fun Λ => resolvedTest fuel E R₀ Λ == some true
+
+theorem searchFind_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
+    (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
+    (h : searchFind fuel depth phases E R₀ Γ = some Λ) :
+    XStdStar (renClosure R₀.toRules) Γ Λ ∧
+      XResolved E.toRules (renClosure R₀.toRules) Λ := by
+  rw [searchFind] at h
+  refine ⟨stdReach_sound phases _ _ (List.mem_of_find?_eq_some h), ?_⟩
+  have hres := List.find?_some h
+  rw [beq_iff_eq] at hres
+  exact xResolved_renClosure (resolved_of_test hconf hres)
+
 /-- **Soundness**: a positive answer exhibits a standard derivation to a resolved system, which is
 the right-hand side of `sol_iff_exists_resolved` — so by that biconditional the system it was
 started from is satisfiable. -/

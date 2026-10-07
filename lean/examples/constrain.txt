@@ -1,0 +1,2 @@
+# An equality constraint whose two values unify: one Constrain step solves it.
+eq enc(x0,n1) enc(n2,x1)

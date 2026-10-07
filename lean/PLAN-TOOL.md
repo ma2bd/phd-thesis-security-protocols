@@ -343,14 +343,41 @@ What is **not** done, and why.
 * **A proved-total version**, recursing on `measT` rather than on a depth parameter, still waits on a
   computable measure (the components are `Set.ncard`s; `Finset.card` twins would do it).
 
-### 5 · `Tool/Main.lean` — the executable
-`lake exe decide-constraints`. Input: a small textual format — sorts, symbols with arities and
-public/private marking, rewrite rules, the frame `Φ`, the constraints `𝒞`. Output: the verdict,
-and on `satisfiable` the witness `λ` (computable once layer 0 is in: `canonFrom` is `noncomputable`
-only because of the classical `if` in `rc₀`), pretty-printed. A second mode for the
-inclusion/S-equivalence question once Prop 4.5(2) is instantiated: append a test pair per sort and
-apply the criterion's test — build `θ₀`, `λ₀`, `λ₀′`, and check the equations of `Ψ` in
-`Σ′`'s frame modulo `E`, which layer 1 decides.
+### 5 · `Tool/` — the executable — **it runs**
+`lake exe decide-constraints <file>`, or with the problem on standard input. Three files: the parser,
+the printer and the verdict, and the pins that run the four examples of `examples/` at compile time.
+
+**The signature is fixed** — §3.6's handshake example, the one the development's own pins run on — so
+what the input describes is the frame, the constraints and the rewrite rules, not the symbols. A
+signature parser would make the `Signature` value depend on the input, and then every instance the
+procedure needs (`Kinds`, the decidability of being public, the fresh supply) would have to be built
+alongside it; that is engineering with no proof content, and it is deliberately left for later.
+
+One thing the format gets right that a writer would get wrong. §4.1 asks the three kinds of
+variable — a value's `x`, a constraint's `X`, a parameter `w` — to be **disjoint**, and the
+development has one supply with a marking on it; so the parser packs the three namings into the
+residues of 3 rather than leaving the writer to keep them apart. The printer inverts that, and a
+variable a *rule* invented comes out with whichever letter its index falls under.
+
+**Three verdicts, and the third is about the search, not the problem.**
+
+* *satisfiable*, with the resolved system printed: the search exhibited a standard derivation to it,
+  which is `sol_iff_exists_resolved`'s right-hand side (`searchFind_sound`).
+* *unsatisfiable*: `Fail` applies at the input — `XStep Γ none` (`stepFail_sound`).
+* *not found*: neither, within the bounds. Two of the ten rules are not enumerated and the bound on a
+  derivation's length is finding 120's open end, so this says nothing about the problem.
+
+What the examples show, which is the honest measure of how far the stack works: `examples/fail.txt`
+is answered by `Fail` alone; `examples/constrain.txt` by one `Constrain`, printing the unifier's
+records; `examples/project.txt` by `Constrain` and then `Project`, printing `X1 ↦ w0` — the attacker
+using the frame's own parameter; and `examples/imitate.txt` by `Constrain`, `Imitate` and two
+`Project`s, printing `X2 ↦ enc(w0,w1)`, the recipe that builds the encryption out of the two
+parameters. Those four verdicts exercise the parser, eight enumerators, the unifier, the equality
+oracle and the phase structure at once, which is why they are pinned.
+
+Still owed at this layer: the witness `λ` printed in the thesis' own terms (the `freshConsts` term of
+(3) above), a signature parser, and the S-equivalence mode, which needs Prop 4.5(2) instantiated and
+appends a test pair per sort.
 
 ## What the algorithm rests on, and what it does not
 

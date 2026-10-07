@@ -1,0 +1,192 @@
+import Compute.Search
+import Specification.Handshake
+
+/-!
+# Reading a problem
+
+Layer 5 of `PLAN-TOOL.md`: the executable's input. The signature is **fixed** — §3.6's handshake
+example, which is the one the development's own pins run on — so what the input describes is the
+frame, the constraints and the rewrite rules, not the symbols. A signature parser would make the
+`Signature` value depend on the input, and then every instance the procedure needs (`Kinds`, the
+decidability of being public, the fresh supply) would have to be built alongside it; that is
+engineering with no proof content, and it is deliberately left for later.
+
+The format is one item per line, and a term is written as in the thesis:
+
+```
+pub   w3                      a parameter of the frame
+know  <recipe> <value>        an environment rule
+ded   X3 <value>              a deduction constraint
+eq    <value> <value>         an equality constraint
+neq   <value> <value>         a disequality constraint
+norm  <value>                 a normality condition
+rule  <term> <term>           a rewrite rule of ℛ (also read as an equation of E)
+```
+
+with terms `enc(t,u)`, `dec(t,u)`, `f(t)`, `c`, `n3` (a name), `x3` (a variable), `X3`/`w3` (the
+same variables, written as the thesis writes the second-order ones and the parameters). A line
+starting with `#` is a comment.
+-/
+
+namespace Tool
+
+open Preliminaires Specification Specification.Handshake Compute
+
+/-- The problem a file describes. -/
+structure Problem where
+  /-- The rewrite rules, read as `ℛ` and as `E` both. -/
+  rules : List (Rule sig var) := []
+  /-- The system: the frame and the constraints, in order. -/
+  system : Procedure.XSystem sig var Unit := []
+  deriving Inhabited
+
+/-! ## Tokens -/
+
+/-- Splitting a line into the tokens a term is written with. -/
+def tokenize (s : String) : List String :=
+  (s.replace "(" " ( " |>.replace ")" " ) " |>.replace "," " , ").splitOn " "
+    |>.filter fun t => t ≠ ""
+
+/-- **Reading a variable's index off a name like `x12`, `X12` or `w12`.** The three namings are the
+thesis' three kinds of variable — a value's, a constraint's, a parameter — and §4.1 asks them to be
+*disjoint*, which this encoding keeps them by construction: the development has one supply of
+variables with a marking on it (`Procedure/Marking.lean`), so the three namings are packed into the
+residues of 3 rather than left to the writer to keep apart. -/
+def varIndex? (t : String) : Option ℕ :=
+  if t.startsWith "x" then (t.drop 1).toNat?.map (3 * ·)
+  else if t.startsWith "X" then (t.drop 1).toNat?.map (3 * · + 1)
+  else if t.startsWith "w" then (t.drop 1).toNat?.map (3 * · + 2)
+  else none
+
+/-- And writing one back, which is the inverse. A variable a *rule* invented is written the same
+way, so it may come out with a kind's letter the input never used; it is still the only variable
+with that name. -/
+def showVarName (n : ℕ) : String :=
+  if n % 3 = 0 then s!"x{n / 3}" else if n % 3 = 1 then s!"X{n / 3}" else s!"w{n / 3}"
+
+/-- And a name's index off `n12`. -/
+def nameIndex? (t : String) : Option ℕ :=
+  if t.startsWith "n" then (t.drop 1).toNat? else none
+
+/-! ## Terms -/
+
+/-- **Reading a term**, with the tokens that are left. The recursion is on a fuel rather than on
+the token list, the tokens a nested call consumes being part of an *answer* rather than of the
+argument; a term's depth is at most its token count, so the caller passes that. -/
+def parseTerm : Nat → List String → Except String (Term sig var () × List String)
+  | 0, _ => .error "the term is nested too deeply"
+  | _ + 1, [] => .error "a term was expected"
+  | n + 1, t :: rest =>
+    if t = "c" then .ok (chanT, rest)
+    else match nameIndex? t with
+      | some i => .ok (nmT i, rest)
+      | none => match varIndex? t with
+        | some i => .ok (Term.var i, rest)
+        | none =>
+          if t = "enc" ∨ t = "dec" then
+            match rest with
+            | "(" :: rest₁ =>
+              match parseTerm n rest₁ with
+              | .error e => .error e
+              | .ok (a, rest₂) =>
+                match rest₂ with
+                | "," :: rest₃ =>
+                  match parseTerm n rest₃ with
+                  | .error e => .error e
+                  | .ok (b, rest₄) =>
+                    match rest₄ with
+                    | ")" :: rest₅ =>
+                      .ok (if t = "enc" then encT a b else decT a b, rest₅)
+                    | _ => .error s!"a closing parenthesis was expected after {t}"
+                | _ => .error s!"a comma was expected inside {t}"
+            | _ => .error s!"an opening parenthesis was expected after {t}"
+          else if t = "f" then
+            match rest with
+            | "(" :: rest₁ =>
+              match parseTerm n rest₁ with
+              | .error e => .error e
+              | .ok (a, rest₂) =>
+                match rest₂ with
+                | ")" :: rest₃ => .ok (fT a, rest₃)
+                | _ => .error "a closing parenthesis was expected after f"
+            | _ => .error "an opening parenthesis was expected after f"
+          else .error s!"this is not a term: {t}"
+
+/-- A term read on its own, with nothing left over. -/
+def parseTermAll (ts : List String) : Except String (Term sig var ()) :=
+  match parseTerm ts.length ts with
+  | .error e => .error e
+  | .ok (t, []) => .ok t
+  | .ok (_, rest) => .error s!"these tokens are left over: {rest}"
+
+/-- A term read as a value, there being one index. -/
+def parseVal (ts : List String) : Except String (Val sig var Unit ()) :=
+  match parseTermAll ts with
+  | .error e => .error e
+  | .ok t => .ok fun _ => t
+
+/-- Two terms read in a row, with nothing left over. -/
+def parseTwo (ts : List String) : Except String (Term sig var () × Term sig var ()) :=
+  match parseTerm ts.length ts with
+  | .error e => .error e
+  | .ok (a, rest) =>
+    match parseTerm rest.length rest with
+    | .error e => .error e
+    | .ok (b, []) => .ok (a, b)
+    | .ok (_, left) => .error s!"these tokens are left over: {left}"
+
+/-! ## Items -/
+
+/-- **Reading one line** into the problem it extends. -/
+def parseLine (p : Problem) (line : String) : Except String Problem :=
+  match tokenize line with
+  | [] => .ok p
+  | kw :: rest =>
+    if kw.startsWith "#" then .ok p
+    else if kw = "pub" then
+      match rest with
+      | [w] =>
+        match varIndex? w with
+        | some i => .ok { p with system := p.system ++ [.pub (τ := ()) (i : var ())] }
+        | none => .error s!"this is not a parameter: {w}"
+      | _ => .error "pub takes one parameter"
+    else if kw = "ded" then
+      match rest with
+      | X :: rest' =>
+        match varIndex? X with
+        | some i =>
+          match parseVal rest' with
+          | .error e => .error e
+          | .ok t => .ok { p with system := p.system ++ [.ded (τ := ()) (i : var ()) t] }
+        | none => .error s!"this is not a variable: {X}"
+      | _ => .error "ded takes a variable and a value"
+    else if kw = "know" then
+      match parseTwo rest with
+      | .error e => .error e
+      | .ok (M, t) => .ok { p with system := p.system ++ [.know M fun _ => t] }
+    else if kw = "eq" then
+      match parseTwo rest with
+      | .error e => .error e
+      | .ok (u, v) => .ok { p with system := p.system ++ [.eq (fun _ => u) fun _ => v] }
+    else if kw = "neq" then
+      match parseTwo rest with
+      | .error e => .error e
+      | .ok (u, v) => .ok { p with system := p.system ++ [.neq (fun _ => u) fun _ => v] }
+    else if kw = "norm" then
+      match parseVal rest with
+      | .error e => .error e
+      | .ok t => .ok { p with system := p.system ++ [.norm t] }
+    else if kw = "rule" then
+      match parseTwo rest with
+      | .error e => .error e
+      | .ok (l, r) => .ok { p with rules := p.rules ++ [⟨(), l, r⟩] }
+    else .error s!"this is not an item: {kw}"
+
+/-- **Reading a whole file.** -/
+def parseProblem (text : String) : Except String Problem :=
+  (text.splitOn "\n").foldl (fun acc line =>
+    match acc with
+    | .error e => .error e
+    | .ok p => parseLine p line) (.ok {})
+
+end Tool

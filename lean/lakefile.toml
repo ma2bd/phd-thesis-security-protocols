@@ -1,7 +1,7 @@
 name = "Preliminaires"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["Preliminaires", "Specification", "Procedure", "Compute"]
+defaultTargets = ["Preliminaires", "Specification", "Procedure", "Compute", "decide-constraints"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -26,3 +26,10 @@ name = "Procedure"
 
 [[lean_lib]]
 name = "Compute"
+
+[[lean_lib]]
+name = "Tool"
+
+[[lean_exe]]
+name = "decide-constraints"
+root = "Tool.Main"
