@@ -1,0 +1,120 @@
+# From the formalisation to a tool
+
+The development proves the procedure correct, complete and terminating, and §4.6's criterion as a
+biconditional. None of that is *executable*: the rules are inductive **relations**, the readings are
+`Set`-valued, and the one existence theorem that looks like an algorithm — `exists_mgu` — is a
+strong induction on the number of variables with classical choice inside. This file is the plan for
+an executable procedure and a command-line tool, and for the refinement proof that ties the
+executable back to the relation the chapter is about.
+
+## What is in the way, precisely
+
+Five things, and only the last two are real work.
+
+1. **`DecidableEq (Term S α τ)`.** `Term.app f hf ts` carries its arguments as a function
+   `Fin (S.arity f) → Term …`, so no instance derives. One hand-written decision procedure (a
+   mutual recursion with `Fintype.decidableForallFintype` at the arguments), or a `beq` with
+   `LawfulBEq`. Everything else decidable follows.
+2. **The `Set`-valued readings.** `xSt`, `xPars`, `xDed`, `xVars`, `xCovered`, `xFacts` are `Set`s.
+   The development already carries `Finset` twins where a proof needed one — `xVarFinset`,
+   `xValVarsFinset`, `xBoundFinset`, `Val.varsFinset` — with `mem_…_iff` bridges, so the pattern and
+   half the lemmas exist. The rest is mechanical.
+3. **`Classical.propDecidable` inside the data.** `updT`, `updSubst`, `invIn`, `FreshConsts.rc₀` all
+   branch on `_ ∈ _` with a classical instance. Every one of those sets becomes decidable once (1)
+   and (2) are in, so these become computable by *deleting* the `Classical` and taking the real
+   instance. No restatement.
+4. **A unifier.** `exists_mgu` is not an algorithm. A computable Martelli–Montanari (or Robinson
+   with occurs-check) returning `Option (List ((τ : S.Srt) × α τ × Term S α τ))`, plus the proof
+   that its output satisfies `Mgu`, `SuppIn`, `ImgIn`, `MguClosed` and finding 121's most-generality
+   — which is exactly what the rules record and what the branching proofs consume.
+5. **Enumerators for the ten rules.** Each rule is a relation that *guesses*. What the executable
+   needs is `successors : XSystem → List XSystem`, and the branching proofs already did the hard
+   part: `finite_narrowing`, `finite_constrain`, `finite_coalesce`, `finite_project`,
+   `exists_finite_cover_imitate`, `exists_finite_cover_context₁`/`₂`, `finite_xDiscardStep`,
+   `exists_finite_cover_relate` each name **the datum the rule branches on**. The enumerator's index
+   set is that datum, read as a list.
+
+Not in the way: the state type. `XSystem S α ι` is a list of items over `Term`s, and
+`Val S α ι τ = ι → Term S α τ` collapses to a term at `ι := Unit`, which is chapter 4's setting
+(`Subsingleton ι` is a hypothesis almost everywhere). `Subst` stays a function; it is built from
+`oneSubst`/`updT`/the unifier's assoc list, all computable once (3) is done.
+
+## The layers
+
+### 0 · `Compute/Core.lean` — decidable equality and the finite readings
+`DecidableEq (Term S α τ)`; `Finset`/`List` twins for the readings the rules test
+(`xParsFinset`, `xDedFinset`, `xCoveredFinset`, `xFactsList`), each with its `mem_…_iff`. A concrete
+signature for the tool: `Op`/`Srt` as inductive types or `String`s with `DecidableEq`, `α τ := ℕ`.
+*Deliverable*: everything the rules' side conditions test is `Decidable`.
+
+### 1 · `Compute/Rewrite.lean` — the equality oracle
+One-step rewriting as a function, normalisation (`partial def` or fuel), and
+`decide (Conv E u v)` by comparing normal forms. `R` convergent and terminating are hypotheses of
+the chapter already; under them, normalisation decides `=_E` — which is what `XResolved`'s
+disequality and normality clauses need, and what `prop:syst_resolus`'s "oracle pour le problème du
+mot" is.
+
+### 2 · `Compute/Unify.lean` — the unifier
+Martelli–Montanari on a list of equations with an occurs-check, returning the substitution as an
+assoc list together with its support. Then the refinement: `unify eqs = some σ → Mgu σ.toSubst eqs`
+and the four conventions, and `unify eqs = none → ¬ ∃ θ, UnifiesAll θ eqs`. This is the one layer
+whose proof is substantial, and it closes finding 121's debt in the direction the executable needs.
+
+### 3 · `Compute/Steps.lean` — ten enumerators
+`stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
+`stepConstrain`, `stepContext₁`, `stepContext₂`, `stepRelate`, each `XSystem → List XSystem` (or
+`List (XSystem × Data)` where a later proof needs the datum). Two refinement statements per rule:
+*soundness*, `Δ ∈ step Γ → XStep Γ (some Δ)` (or `XMainStep`), which is what the executable's
+answers rest on; and *completeness up to renaming*, `XStep Γ (some Δ) → ∃ Δ′ ∈ step Γ, XRenEq V Δ Δ′`,
+which is the branching proofs re-read as a list.
+
+**Fresh names.** The rules invent fresh variables and §4.1 asks them to avoid a reserved set — a
+condition the development currently *assumes* (`XPhaseConv`, one of the four conditions
+`exists_finite_cover_stdStar` takes). An enumerator picks them from a deterministic supply
+(`ℕ` above the system's maximum), and that **discharges the condition** rather than assuming it.
+Making the procedure computable is therefore not only engineering: it pays off one of the four open
+conditions.
+
+### 4 · `Compute/Search.lean` — the procedure
+Saturate the priority rules (terminating by §4.1.3's `prioMeas`), then branch on the main rules,
+depth-first, with the stopping condition `¬ XSubsumes Γ Λ` as the loop check. Two versions:
+
+* **fuel-bounded**: `search : ℕ → XSystem → Option Bool`, total, `none` meaning *out of fuel*.
+  Soundness is immediate from layer 3; completeness needs "satisfiable → some run of ≤ n steps
+  reaches a resolved system", which is `exists_resolved_of_initial` plus a bound on the run's length
+  — and *that* bound is finding 120's open end, so the honest first statement is
+  `search n Γ = some true → Satisfiable` and `Satisfiable → ∃ n, search n Γ = some true`.
+* **proved-total**: recursion on `measT`, once a computable measure exists (the components are
+  `Set.ncard`s today; `Finset.card` twins would make them computable).
+
+### 5 · `Tool/Main.lean` — the executable
+`lake exe decide-constraints`. Input: a small textual format — sorts, symbols with arities and
+public/private marking, rewrite rules, the frame `Φ`, the constraints `𝒞`. Output: the verdict,
+and on `satisfiable` the witness `λ` (computable once layer 0 is in: `canonFrom` is `noncomputable`
+only because of the classical `if` in `rc₀`), pretty-printed. A second mode for the
+inclusion/S-equivalence question once §4.6's clause 2 is instantiated.
+
+## Sizes, and the two orders they can be built in
+
+| layer | lines, executable only | lines, with the refinement proof |
+|---|---|---|
+| 0 Core | ~300 | ~500 |
+| 1 Rewrite | ~200 | ~600 |
+| 2 Unify | ~300 | ~1500 |
+| 3 Steps | ~700 | ~3000 |
+| 4 Search | ~200 | ~600 |
+| 5 Tool | ~500 | ~500 |
+| | **~2200** | **~6700** |
+
+**Trusted first** gets a usable tool at ~2200 lines, with the chapter's theorems as the
+specification and the enumerators as the trusted gap; the refinement proofs then close that gap rule
+by rule, each one independently. **Verified first** never has an untrusted gap but produces nothing
+runnable until layer 3's proofs are done.
+
+## What a reader should be told either way
+
+The tool decides the problem the *chapter* specifies, and two of its ingredients are external to the
+formalisation even in the verified version: `R` convergent and terminating (hypotheses of the
+chapter, not checked by the tool unless a termination checker is added), and — for the complexity
+claims only — Abadi–Cortier, which the thesis itself admits. The tool's verdict is about
+satisfiability, which is what the chapter decides outright.
