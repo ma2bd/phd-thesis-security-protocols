@@ -511,46 +511,28 @@ What is **not** done, and why.
   coverings are now carried one per step by `XPreEnum` and `XStdEnum`. What the chain ends at is
   that a standard derivation to a resolved system can be replaced by one the enumerators make.
 
-  **Eight of the ten rules are now accounted for in exactly that currency, and two are open.**
-  Three keep no record list and have their covering outright — `preCovered_coalesce`,
-  `preCovered_imitate`, `mainCovered_relate`. Two unify and have theirs at the record list the
-  enumerator's own unifier makes, finding 140 read as a hypothesis — `mainCovered_constrain` and
-  `preCovered_project`, the second carrying an environment rule and a position besides; for those
-  the renamed reading is the same reading because the unifier is **equivariant** (`unify_ren`: the
-  same branches, the same failure, the same records in the same order). `Narrowing` is the eighth and
-  the first that reads a fresh copy of a *rewrite rule*: the derivation picks a copy and the
-  enumerator mints another, so the two steps agree only up to the renaming **between the copies**,
-  which `exists_renInv_copies` supplies and which fixes the system — and the replacement being a
-  function (`eq_of_replaces`) leaves nothing else of the conclusion to guess. `Discard` is
-  enumerated on the nose and is not a covering at all, being a priority rule, and `Fail` never fires
-  where the search branches. Each covering is the rule's own completeness composed with its replay
-  under a renaming, the replay being what lets it be read at *any* renaming of the system the step
-  starts from, which is what the induction spends.
+  **All ten rules are now accounted for in exactly that currency.** Three keep no record list and
+  have their covering outright — `preCovered_coalesce`, `preCovered_imitate`, `mainCovered_relate`.
+  Two unify and have theirs at the record list the enumerator's own unifier makes, finding 140 read
+  as a hypothesis — `mainCovered_constrain`, `preCovered_project`; for those the renamed reading is
+  the same reading because the unifier is **equivariant** (`unify_ren`: the same branches, the same
+  failure, the same records in the same order). Three read a fresh copy of a *rewrite rule* —
+  `mainCovered_narrow`, `mainCovered_context₂`, `mainCovered_context₁` — and there the derivation
+  picks a copy while the enumerator mints another, so the covering goes through the renaming
+  **between the copies** (`exists_renInv_copies`), which fixes the system and therefore composes
+  with the one the induction carries. The two `Context` rules add a third renaming, between the two
+  families of names their block binds (`exists_renInv_match` at the holes), and it carries only the
+  block (`block₂_ren_of_fix`, `block₁_ren_of_fix`) — the premises not mentioning the family, a block
+  resolving nothing. `Discard` is enumerated on the nose and is not a covering at all, being a
+  priority rule, and `Fail` never fires where the search branches.
 
-  **The two left are the `Context` rules**, which read a fresh copy of a rule as `Narrowing` does and
-  cut it by a decomposition besides. Their enumerators' three lists are now complete — every public
-  cut of a term is in `ctxList` (`mem_ctxList_of_pub`), every decomposition that lists its holes as
-  the enumeration does is in `decompList` (`mem_decompList`), and every choice of an environment rule
-  at each hole is in `choiceList` (`exists_mem_choiceList`) — and **both steps are covered at the
-  datum the enumerator makes** (`context₂At_complete`, `context₁At_complete`, with the two dispatch
-  lemmas), which is where their ten and eleven checks meet the rules' premises. So what the two
-  coverings still want is the transport of the rules' two dozen premises — for which
-  `Procedure/Rename.lean` has one lemma per premise (`xCtxRules_ren` and its dozen siblings) — along
-  a renaming that composes **three**: the one the induction carries, the one between the two copies
-  of the rule (`exists_renInv_copies`), and the one between the two families of names the block
-  binds, which is `exists_renInv_match` read at the holes. The third is where the care is: the
-  enumerator's family `ctxYs` is minted against the system, the records and the holes' variables, so
-  the renaming matching it must fix all three — and then the records and the decomposition it is
-  read at are the ones the first two renamings already produced, which is what keeps the
-  construction from circling. The decomposition travels by `Decomp.ren` and lands in `decompList`
-  because the three groups rename in place (`lsOf_ren`, `ysOf_ren`, `zsOf_ren`), and the block
-  follows by `block₂_ren_of_fix`.
-  Three of their hypotheses will be of finding 140's kind rather than of the rules': the **cut** the
-  block goes at, the **record list**, and the **order** in which the decomposition lists each group
-  of holes — the `Decomp` structure's fields pinning the partition but not the order. All three are
-  the thesis' sets read as lists.
+  **What the coverings are read at** — finding 140's kind, not the rules' — is three choices the
+  rules leave free and an enumerator fixes: the **cut** a `Context` block goes at, the **record
+  list** every rule that unifies keeps, and the **order** in which a decomposition lists each group
+  of holes. All three are the thesis' sets read as lists, and they are exactly what `XStdEnum`
+  carries beyond the per-rule content.
 
-  So what is left of completeness is that one and the two coverings
+  So what is left of completeness is that one
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's

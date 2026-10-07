@@ -1090,6 +1090,16 @@ theorem mem_stepContext₁_of_mem_context₁At {fuel : Nat} {R₀ : RuleList S �
   List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
     List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩
 
+/-- **The same, with the rule's renamed left-hand side named.** -/
+theorem mem_stepContext₁_of_mem_context₁At' {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
+    {p : Rule S α} (hp : p ∈ R₀) {L : Term S α p.1}
+    (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L} (hd : d ∈ decompList L)
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
+    (h : Δ ∈ context₁At fuel R₀ Γ [] d (p.2.2.subst (ruleRen Γ p.2.1)) cs) :
+    Δ ∈ stepContext₁ fuel R₀ Γ := by
+  subst hL
+  exact mem_stepContext₁_of_mem_context₁At hp hd hcs h
+
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₁_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepContext₁ fuel R₀ Γ) :
