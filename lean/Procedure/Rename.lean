@@ -2104,6 +2104,21 @@ def RulesRenClosed (R : Rules S α) : Prop :=
 theorem rulesRenClosed_renClosure (R : Rules S α) : RulesRenClosed (renClosure R) :=
   fun _ _ _ hq _ hθ => mem_renClosure_subst hq hθ
 
+/-- **An invertible renaming is injective on any term's variables.** -/
+theorem injOnVars_toSubst [DecidableEq (Sigma α)] {ρ : Ren S α} (hρ : Ren.Injective ρ)
+    {τ : S.Srt} (t : Term S α τ) : InjOnVars ρ.toSubst t := fun υ x y _ _ h =>
+  hρ υ x y (Term.var.inj h)
+
+/-- **And the closure the thesis means is closed under them** — which is all a *replay* uses of
+`RulesRenClosed`, the renamings it applies being the invertible ones. A collapsing renaming would
+leave that closure, and must: a step at a collapsed copy is an instance of the step at an injective
+one, not a renaming of it. -/
+theorem mem_renClosureInj_ren [DecidableEq (Sigma α)] {R : Rules S α} {ρ : Ren S α}
+    (hρ : Ren.Injective ρ) {υ : S.Srt} {a b : Term S α υ}
+    (h : (⟨υ, a, b⟩ : Rule S α) ∈ renClosureInj R) :
+    (⟨υ, a.subst ρ.toSubst, b.subst ρ.toSubst⟩ : Rule S α) ∈ renClosureInj R :=
+  mem_renClosureInj_subst h (Ren.isRen_toSubst ρ) (injOnVars_toSubst hρ a)
+
 /-- **A rule the renaming fixes is the same rule.** This is what §4.5 has in place of
 `RulesRenClosed`, which a **finite** `R` cannot satisfy: §4.1's convention reserves the rewrite
 rules' own variables, so a renaming that respects the reservations leaves every rule where it is,
@@ -3645,26 +3660,28 @@ theorem exists_xDiscardStep_of_ren (hinv : RenInv ρ σ) {Γ Δ : XSystem S α �
 
 /-- **The six rules of Table 4.2 replay under a renaming**, over a rule set closed under renaming
 its rules. -/
-theorem xMainStep_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClosed R)
+theorem xMainStep_ren (hinv : RenInv ρ σ) {R : Rules S α}
+    (hRren : ∀ (υ : S.Srt) (a b : Term S α υ), (⟨υ, a, b⟩ : Rule S α) ∈ R →
+      (⟨υ, a.subst ρ.toSubst, b.subst ρ.toSubst⟩ : Rule S α) ∈ R)
     {Γ Δ : XSystem S α ι} (hstep : XMainStep R Γ Δ) :
     XMainStep R (xRen ρ Γ) (xRen ρ Δ) := by
   cases hstep with
   | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
       ht₀vars hμvars hmgu ht₀st =>
-    exact xMainStep_narrowing_ren hinv (hRren _ _ _ hR ρ.toSubst (Ren.isRen_toSubst ρ))
+    exact xMainStep_narrowing_ren hinv (hRren _ _ _ hR)
       hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd
       hxsfresh hμimg hvfo hlfresh ht₀vars hμvars hmgu ht₀st
   | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
     exact xMainStep_constrain_ren hinv hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu
   | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
       hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
-    exact xMainStep_context₁_ren hinv (hRren _ _ _ hR ρ.toSubst (Ren.isRen_toSubst ρ))
+    exact xMainStep_context₁_ren hinv (hRren _ _ _ hR)
       d hproper hr rcp rcp' zc Ys hrules hfresh hsame
       hzpub hzc hzfix hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo
       hqfresh hμvars hmgu hμfix
   | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs hleg
       hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
-    exact xMainStep_context₂_ren hinv (hRren _ _ _ hR ρ.toSubst (Ren.isRen_toSubst ρ))
+    exact xMainStep_context₂_ren hinv (hRren _ _ _ hR)
       d hproper ctx' hpub' hinst' hvars' rcp Ys hrules
       hfresh hunif hμ hsupp hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh
       hμvars hmgu hμfix
@@ -3708,7 +3725,8 @@ theorem xTrans_ren (hinv : RenInv ρ σ) {R : Rules S α} (hRren : RulesRenClose
     XTrans R (xRen ρ Γ) (xRen ρ Δ) := by
   cases hstep with
   | pre h => exact XTrans.pre (xStep_ren hinv h)
-  | main h => exact XTrans.main (xMainStep_ren hinv hRren h)
+  | main h => exact XTrans.main (xMainStep_ren hinv
+      (fun υ a b hq => hRren υ a b hq ρ.toSubst (Ren.isRen_toSubst ρ)) h)
 
 end Rules
 

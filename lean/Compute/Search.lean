@@ -64,6 +64,16 @@ theorem varRhs_of_varRhsTest [Subsingleton ι] {it : XItem S α ι} (h : varRhsT
       simp at h
   | _ => trivial
 
+/-- **And the test is complete**: an item whose right-hand side is a variable passes it. -/
+theorem varRhsTest_of_varRhs [Subsingleton ι] {it : XItem S α ι} (h : XItem.VarRhs it) :
+    varRhsTest it = true := by
+  cases it with
+  | ded X t =>
+    obtain ⟨x, hx⟩ := h
+    rw [varRhsTest, hx]
+    simp
+  | _ => rfl
+
 /-! ## Pre-resolved
 
 The disjointness clause reads *every pair of positions*, so it is the one test that looks at the
@@ -96,6 +106,23 @@ theorem preResolved_of_test [Subsingleton ι] {Γ : XSystem S α ι}
   intro p hp hp'
   exact Finset.disjoint_left.mp h2 (mem_XItem_coveredFinset.mpr hp)
     (mem_XItem_coveredFinset.mpr hp')
+
+
+/-- **And the test is complete too**: a pre-resolved system passes it, each clause being the
+reading the test makes of it. -/
+theorem test_of_preResolved [Subsingleton ι] {Γ : XSystem S α ι} (h : XPreResolved Γ) :
+    preResolvedTest Γ = true := by
+  rw [preResolvedTest, Bool.and_eq_true]
+  refine ⟨List.all_eq_true.mpr fun it hit => varRhsTest_of_varRhs (h.varRhs it hit), ?_⟩
+  refine List.all_eq_true.mpr fun s hs => List.all_eq_true.mpr fun s' hs' => ?_
+  rw [decide_eq_true_eq]
+  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  have hrest : s.2.2 = s'.1 ++ s'.2.1 :: s'.2.2 := eq_of_mem_splits hs'
+  have hdisj := h.disj s.1 s'.1 s'.2.2 s.2.1 s'.2.1 (by rw [hΓ, hrest])
+  rw [Finset.disjoint_left]
+  intro p hp hp'
+  rw [Set.disjoint_left] at hdisj
+  exact hdisj (mem_XItem_coveredFinset.mp hp) (mem_XItem_coveredFinset.mp hp')
 
 end PreResolved
 
