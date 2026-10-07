@@ -7278,6 +7278,33 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    supplies. So the trade is the honest shape of the question, and the development leaves the rule
    enumerated, sound, and unconsulted.
 
+139. **The oracle commutes with a renaming of the variables, which is what makes the search's fuel
+   a bound and not an agreement — and it needs one condition on `ℛ` the thesis never states.** The
+   search enumerates a standard derivation only *up to a renaming*: a rule's fresh copy is minted
+   from the deterministic supply, not from the one the derivation chose, so what the search tests
+   for resolvedness is a renamed copy of the system the derivation ends at. Completeness therefore
+   needs the verdict's test to pass at the copy, **at the fuel the enumerators run on** — and the
+   fuel is what makes this a question at all, since the test is otherwise three finite readings and
+   an oracle call.
+
+   It does, because the oracle takes the *same steps* at the renamed term: `step?` picks its redex
+   by the term's shape, which a renaming does not touch, and the matcher's answer at the renamed
+   term is the answer at the term composed with the renaming (`step?_ren`). So normalisation runs
+   for the same number of steps (`normalise_ren`) and the comparison of normal forms is the same
+   comparison, a renaming being injective on terms (`convDec_ren`). With `resolvedTest_ren` the
+   test's fuel and the enumerators' reconcile by taking the larger (`resolvedTest_mono`), so the
+   fuel joins `depth` and `phases` as a *bound the search is run at* rather than a hypothesis.
+
+   The condition the transport needs is that a rule's **right side mention no variable its left
+   side does not**. It is needed exactly where the matcher is: the matcher is determined only at the
+   left side's variables, so the two instances of the right side — the one taken at the renamed term
+   and the renaming of the one taken at the term — agree only if the right side asks about nothing
+   else. The thesis never states it, and the reason is that a rule breaking it is **not
+   terminating**: instantiate the extra variable with the left side's own instance and the rewrite
+   repeats inside its own result, so `Terminating ℛ`, assumed throughout the chapter, already rules
+   such a rule out. The development asks the syntactic form instead of deriving it, because that
+   form is what a tool can check.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

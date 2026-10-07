@@ -315,6 +315,21 @@ theorem exists_neqTest [Subsingleton ι] {E : RuleList S α} (hterm : Terminatin
     | _ => exact ⟨fuel₀, hrest⟩
 
 
+/-- **More fuel does not lose the verdict.** The three finite clauses do not read the fuel and the
+disequalities' oracle does not change its answer with more of it, so a fuel that settles the test
+settles it for good — which is what reconciles the fuel the test needs with the one the enumerators
+run on: take the larger. -/
+theorem resolvedTest_mono [Subsingleton ι] [Fintype ι] {n m : Nat} {E R : RuleList S α}
+    (hnm : n ≤ m) {Γ : XSystem S α ι} (h : resolvedTest n E R Γ = some true) :
+    resolvedTest m E R Γ = some true := by
+  rw [resolvedTest] at h ⊢
+  split at h
+  case isFalse => exact absurd h (by simp)
+  case isTrue hc =>
+    split
+    case isFalse hc' => exact absurd hc hc'
+    case isTrue => exact neqTest_mono hnm Γ h
+
 /-- **A resolved system passes the test**, at a fuel its disequalities terminate under. The three
 finite clauses need none; the disequalities are where the chapter's hypotheses on `ℛ` are spent. -/
 theorem exists_resolvedTest [Subsingleton ι] [Fintype ι] {E R : RuleList S α}

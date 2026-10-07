@@ -87,6 +87,26 @@ theorem subst_subst {τ : S.Srt} (t : Term S α τ) (σ : Subst S α β) (θ : S
   | var x => rfl
   | app f hf ts ih => exact congrArg _ (funext fun i => ih i)
 
+/-- **Renaming the variables and renaming them back is the identity.** A renaming of the variables
+is a substitution like any other here; what makes it one is a second renaming undoing it, and that
+is the only form the invertibility is ever used in. -/
+theorem subst_ren_inv {ρ σ : ∀ τ : S.Srt, α τ → α τ}
+    (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst fun υ y => Term.var (ρ υ y)).subst (fun υ y => Term.var (σ υ y)) = t := by
+  rw [Term.subst_subst]
+  have h : (fun (υ : S.Srt) (x : α υ) =>
+      (Term.var (ρ υ x) : Term S α υ).subst fun υ y => Term.var (σ υ y))
+      = (Term.idSubst : Subst S α α) := by
+    funext υ x
+    rw [Term.subst_var, hinv]
+  rw [h, Term.subst_id]
+
+/-- **And so an invertible renaming is injective on terms.** -/
+theorem subst_ren_injective {ρ σ : ∀ τ : S.Srt, α τ → α τ}
+    (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {τ : S.Srt} {t u : Term S α τ}
+    (h : (t.subst fun υ y => Term.var (ρ υ y)) = u.subst fun υ y => Term.var (ρ υ y)) : t = u := by
+  rw [← subst_ren_inv hinv t, ← subst_ren_inv hinv u, h]
+
 /-- A term without variables is unaffected by substitution. -/
 theorem subst_eq_self [hα : ∀ τ, IsEmpty (α τ)] {τ : S.Srt} (t : Term S α τ)
     (σ : Subst S α α) : t.subst σ = t := by

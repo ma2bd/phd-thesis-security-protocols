@@ -435,6 +435,114 @@ theorem stdReach_complete {fuel : Nat} {R₀ : RuleList S α}
 
 end Derivation
 
+/-! ### And the verdict's test survives a renaming
+
+The search enumerates a derivation only **up to a renaming** — a rule's fresh copy is minted from
+the deterministic supply rather than from the one the derivation chose — so what the search tests is
+a renamed copy of the resolved system, and completeness needs the test to pass there, *at the same
+fuel*. It does: the oracle commutes with an invertible renaming step for step (`normalise_ren`), so
+it answers the same and runs no longer, and the other three clauses are syntactic readings a
+renaming carries. The condition is the one `Compute/Rewrite.lean` names, a rule's right side
+mentioning no variable its left side does not.
+-/
+
+section VerdictRen
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Subsingleton ι]
+  [Inhabited ι] {ρ σ : Ren S α}
+
+/-- The normality clause survives a renaming. -/
+theorem normTest_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R : RuleList S α}
+    (hvars : ∀ p ∈ R, p.rhs.varFinset ⊆ p.lhs.varFinset) {Γ : XSystem S α ι}
+    (h : normTest R Γ = true) : normTest R (xRen ρ Γ) = true := by
+  rw [normTest, List.all_eq_true] at h
+  refine List.all_eq_true.mpr fun jt hjt => ?_
+  obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+  have hf := h it hit
+  cases it with
+  | norm t =>
+    have ht : (step? R (t default)).isNone = true := hf
+    rw [Option.isNone_iff_eq_none] at ht
+    change (step? R ((Val.isubst (diag ρ.toSubst) t) default)).isNone = true
+    rw [isubst_diag_eq ρ.toSubst t default default,
+      show (ρ.toSubst : Subst S α α) = fun υ y => Term.var (ρ υ y) from rfl,
+      step?_ren hinv hvars, ht, Option.map_none]
+    rfl
+  | _ => rfl
+
+/-- And so does the disequalities' clause, at the same fuel. -/
+theorem neqTest_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {fuel : Nat}
+    {E : RuleList S α} (hvars : ∀ p ∈ E, p.rhs.varFinset ⊆ p.lhs.varFinset) :
+    ∀ Γ : XSystem S α ι, neqTest fuel E Γ = some true →
+      neqTest fuel E (xRen ρ Γ) = some true
+  | [], _ => rfl
+  | it :: rest, h => by
+    cases it with
+    | neq u v =>
+      have h' : (match convDec E fuel (u default) (v default) with
+          | some true => some false
+          | some false => neqTest fuel E rest
+          | none => none) = some true := h
+      cases hc : convDec E fuel (u default) (v default) with
+      | none => rw [hc] at h'; exact absurd h' (by simp)
+      | some b =>
+        cases b with
+        | true => rw [hc] at h'; exact absurd h' (by simp)
+        | false =>
+          rw [hc] at h'
+          have hc' : convDec E fuel ((Val.isubst (diag ρ.toSubst) u) default)
+              ((Val.isubst (diag ρ.toSubst) v) default) = some false := by
+            rw [isubst_diag_eq ρ.toSubst u default default,
+              isubst_diag_eq ρ.toSubst v default default,
+              show (ρ.toSubst : Subst S α α) = fun υ y => Term.var (ρ υ y) from rfl,
+              convDec_ren hinv hvars, hc]
+          change (match convDec E fuel ((Val.isubst (diag ρ.toSubst) u) default)
+              ((Val.isubst (diag ρ.toSubst) v) default) with
+            | some true => some false
+            | some false => neqTest fuel E (xRen ρ rest)
+            | none => none) = some true
+          rw [hc']
+          exact neqTest_ren hinv hvars rest h'
+    | _ => exact neqTest_ren hinv hvars rest h
+
+end VerdictRen
+
+section VerdictRenTest
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Subsingleton ι]
+  [Inhabited ι] [Fintype ι] {ρ σ : Ren S α}
+
+/-- **So a renamed copy of a system the verdict holds of passes the test too**, at the fuel the
+original passed it at — which is what the search needs of the system its enumeration reaches. -/
+theorem resolvedTest_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {fuel : Nat}
+    {E R : RuleList S α} (hvarsE : ∀ p ∈ E, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hvarsR : ∀ p ∈ R, p.rhs.varFinset ⊆ p.lhs.varFinset) {Γ : XSystem S α ι}
+    (h : resolvedTest fuel E R Γ = some true) :
+    resolvedTest fuel E R (xRen ρ Γ) = some true := by
+  rw [resolvedTest] at h ⊢
+  split at h
+  case isFalse => exact absurd h (by simp)
+  case isTrue htests =>
+    rw [Bool.and_eq_true, Bool.and_eq_true] at htests
+    obtain ⟨⟨hpre, hnoeq⟩, hnorm⟩ := htests
+    split
+    case isTrue => exact neqTest_ren hinv hvarsE Γ h
+    case isFalse hc =>
+      refine absurd ?_ hc
+      rw [Bool.and_eq_true, Bool.and_eq_true]
+      refine ⟨⟨test_of_preResolved (xPreResolved_ren
+        (fun τ x y hxy => by rw [← hinv τ x, ← hinv τ y, hxy]) (preResolved_of_test hpre)), ?_⟩,
+        normTest_ren hinv hvarsR hnorm⟩
+      rw [List.all_eq_true] at hnoeq
+      refine List.all_eq_true.mpr fun jt hjt => ?_
+      obtain ⟨it, hit, rfl⟩ := List.mem_map.mp hjt
+      have hf := hnoeq it hit
+      cases it with
+      | eq u v => exact absurd hf (by simp [isEqTest])
+      | _ => rfl
+
+end VerdictRenTest
+
 /-! ## The search
 
 With the derivation enumerated and the verdict's test complete, the search answers: the two are
@@ -450,23 +558,29 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 /-- **Completeness of the search**: if a standard derivation reaches a resolved system, the search
 finds one — at the derivation's own number of phases and a depth its runs fit in.
 
-Two hypotheses, and each is a named obligation rather than an assumption about the world. The two
-**coverings** are layer 3's, and `stdReach_complete` is where they are spent. And the **test** has
-to settle at the fuel the enumerators run on: `exists_resolvedTest` gives a fuel that settles it at
-the resolved system itself, so what is left to turn that into this hypothesis is the test's
-invariance under a renaming — or, equivalently, the enumerators' monotonicity in the fuel, which
-would let the two fuels be chosen apart. -/
+The **coverings** are layer 3's two obligations, and `stdReach_complete` is where they are spent.
+What is asked of the endpoint is that the verdict's test pass **there**, at the fuel the enumerators
+run on: the search tests a renamed copy of it, and `resolvedTest_ren` carries the test over, at the
+same fuel. The condition on the rules is that one's — a rule's right side mentioning no variable its
+left side does not, which `Compute/Rewrite.lean` explains is what `Terminating ℛ` already gives.
+
+So the fuel is a bound like `depth` and `phases` and not a further obligation: at a resolved
+endpoint `exists_resolvedTest` settles the test at some fuel, `resolvedTest_mono` carries it to any
+larger one, and what the coverings then have to hold at is a fuel at least that large. -/
 theorem search_complete {fuel : Nat} {E R₀ : RuleList S α}
     (hmainc : MainCovering (ι := ι) fuel R₀) (hprec : PreCovering (S := S) (α := α) (ι := ι) fuel)
+    (hvarsE : ∀ p ∈ E, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     {Γ Λ : XSystem S α ι} (hstd : XStdStar (renClosureInj R₀.toRules) Γ Λ)
-    (htest : ∀ Λ' : XSystem S α ι, XRenEq ∅ Λ Λ' → resolvedTest fuel E R₀ Λ' = some true) :
+    (htest : resolvedTest fuel E R₀ Λ = some true) :
     ∃ depth phases, search fuel depth phases E R₀ Γ = true := by
   obtain ⟨depth, phases, Λ', hmem, hΛ⟩ :=
     stdReach_complete hmainc hprec hstd (XRenEq.refl ∅ Γ)
+  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hΛ
   refine ⟨depth, phases, ?_⟩
   rw [search, List.any_eq_true]
-  refine ⟨Λ', hmem, ?_⟩
-  rw [htest Λ' hΛ]
+  refine ⟨xRen ρ Λ, hmem, ?_⟩
+  rw [resolvedTest_ren hinv.left hvarsE hvarsR htest]
   rfl
 
 end Search
@@ -487,22 +601,25 @@ rules,
   two unifiers agree at the record list, which is `Mgu.eq_of_suppIn` read as `Constrain`'s
   completeness reads it.
 
-Two more things stand between this and a *decision procedure*:
+One more thing stands between this and a *decision procedure*: the bound at which a negative answer
+means *unsatisfiable*. That is §4.5's termination, whose measure is `Set.ncard`-valued and so needs
+its `Finset.card` twin before the search can recurse on it instead of on `depth` and `phases`.
 
-* the **fuel**, where the test and the enumerators have to agree: `exists_resolvedTest` settles the
-  test at the resolved system itself, and what turns that into the hypothesis is either the test's
-  invariance under a renaming or the enumerators' monotonicity in the fuel (`unify_mono`, which the
-  development does not have — `convDec_mono` and `normalise_mono` it does);
-* and the bound at which a negative answer means *unsatisfiable*: that is §4.5's termination, whose
-  measure is `Set.ncard`-valued and so needs its `Finset.card` twin before the search can recurse
-  on it instead of on `depth` and `phases`.
+Two things that stood here are gone, one proved and one deleted.
 
-A third thing that stood here is gone rather than proved. The search prunes where a phase starts,
-and completeness had to say that the pruning discards nothing a derivation passes through; what it
-discarded was a system `Fail` fires at, and at a *pre-resolved* system `Fail` cannot fire — its
-premise asks a right-hand side to be an application and pre-resolvedness asks every right-hand side
-to be a variable (`stepFail_eq_false_of_preResolved`). So the test was dead code where it stood, and
-removing it discharges the obligation outright.
+* The **fuel** had to be reconciled: the test needs enough of it and the enumerators run on a fixed
+  amount. It is reconciled, because the oracle *commutes* with an invertible renaming of the
+  variables step for step (`normalise_ren`, over `step?_ren`), so the test passes at the renamed
+  copy the search reaches exactly when it passes at the system the derivation ends at, at the same
+  fuel (`resolvedTest_ren`) — and `resolvedTest_mono` then makes the fuel a bound like `depth` and
+  `phases` rather than an agreement to be arranged. The price is one condition on the rules, that a
+  right side mention no variable its left side does not; the thesis never states it because
+  `Terminating ℛ` already gives it, and a tool can check it.
+* The search's **pruning** had to discard nothing a derivation passes through. It discarded a system
+  `Fail` fires at, and at a *pre-resolved* system `Fail` cannot fire — its premise asks a right-hand
+  side to be an application and pre-resolvedness asks every right-hand side to be a variable
+  (`stepFail_eq_false_of_preResolved`). So the test was dead code where it stood, and removing it
+  discharged the obligation outright.
 -/
 
 end Compute

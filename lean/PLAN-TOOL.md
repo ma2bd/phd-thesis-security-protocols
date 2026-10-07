@@ -484,19 +484,25 @@ What is **not** done, and why.
   **And the assembly is proved** (`Compute/Complete.lean`): a standard derivation is enumerated at
   its own number of phases and a depth its runs fit in (`stdReach_complete`), and with the verdict's
   test complete at a resolved system (`exists_resolvedTest`) the search answers
-  (`search_complete`) — so the search's completeness **is** the per-rule coverings and two named
-  things besides. The induction carries a renaming, which composes because the rules replay under
+  (`search_complete`) — so the search's completeness **is** the per-rule coverings and one named
+  thing besides. The induction carries a renaming, which composes because the rules replay under
   one (`xStep_ren`, `xMainStep_ren`), pre-resolvedness survives one (`xPreResolved_ren`) and the
   tests are complete at a system satisfying them (`test_of_preResolved`); the two runs are the
   opening `Discard` chain, enumerated on the nose, and the pre-resolution chain, enumerated up to a
-  renaming. The two things besides are: the agreement of the fuel the test and the enumerators run
-  on (`exists_resolvedTest` settles the test at the endpoint; turning that into the hypothesis wants
-  either the test's invariance under a renaming or `unify_mono`), and — for a negative answer to
-  mean *unsatisfiable* — §4.5's termination at a computable measure. A third stood here, the
-  pruning's `Fail` condition, and it is **gone rather than proved**: the test it was about was dead
-  code where the search made it (finding 138).
+  renaming. The one thing besides is, for a negative answer to mean *unsatisfiable*, §4.5's
+  termination at a computable measure.
 
-  So what is left of completeness is those two and the three coverings
+  Two others stood here and are gone, one deleted and one proved. The pruning's `Fail` condition was
+  **dead code** where the search made it (finding 138). And the **fuel** the test and the
+  enumerators run on no longer has to be reconciled by hand: the oracle commutes with an invertible
+  renaming of the variables step for step (`step?_ren`, `normalise_ren`, `convDec_ren`), so the test
+  passes at the renamed copy the search reaches exactly when it passes at the derivation's endpoint,
+  at the same fuel (`resolvedTest_ren`), and `resolvedTest_mono` makes the fuel a bound like `depth`
+  and `phases`. That costs one condition on `ℛ` the thesis never states, a right side mentioning no
+  variable its left side does not — which `Terminating ℛ` already gives and a tool can check
+  (finding 139).
+
+  So what is left of completeness is that one and the three coverings
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's
