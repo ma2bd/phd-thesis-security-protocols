@@ -1154,6 +1154,12 @@ theorem exists_narrowing_of_unifier {Γ : XSystem S α ι} {it : XItem S α ι} 
     ∃ (Γ'' Γ' : XSystem S α ι) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       List.Forall₂ (XItem.Narrows ρ) Γ Γ'' ∧
       Γ' = xSubstFo μ (Γ'' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ ∧
+      FoOk μ (Γ'' ++ xNorms (ι := ι) ρ) ∧
+      (∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+        (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∉ (t i).subterms) ∧
+      (∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ) ∧
+      (∀ p ∈ xs, p ∉ xIntro Γ) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved Γ) ∧
       XNarrowStep R Γ Γ' ∧ RcOk rc Γ' ∧ XSatBy E R false rc lv' Γ' ∧
         MultiLt R (tMulti R lv' Γ') (tMulti R lv Γ) ∧
         ∀ Ψ : XSystem S α ι,
@@ -1248,7 +1254,8 @@ theorem exists_narrowing_of_unifier {Γ : XSystem S α ι} {it : XItem S α ι} 
   have htot' := xTotStratSys_narrowing hnar hwf hwf' htot
   have hlfvals : ∀ p ∈ l.varFinset, p ∉ xValVars (Γ₁ ++ it :: Γ₂) :=
     fun p hp hc => hlfresh p hp (mem_xVars_of_mem_xValVars hc)
-  refine ⟨lv', hnar, rfl, .mk hR (hRvar _ l ρ.target hR) (Finset.coe_subset.mp hrvarsS) hunif
+  refine ⟨lv', hnar, rfl, hμfo, hnormN, hvfo, hxsfresh, fun p hp q hqq => (hμimg p hp q hqq).2,
+    .mk hR (hRvar _ l ρ.target hR) (Finset.coe_subset.mp hrvarsS) hunif
     hnar hμfo hsupp hxs hnormN hnd hxsfresh hμimg hvfo hlfresh ht₀vars hvars hmgu ⟨i₀, hst⟩,
     RcOk.mono hpars.subset hrc, hsat', ?_, fun Ψ hΨ hres' υ u hempty => ?_⟩
   · -- the first component drops, the extension of the assignment having changed nothing
@@ -1331,7 +1338,7 @@ theorem exists_narrowing_of_redex {Γ : XSystem S α ι} {it : XItem S α ι} (i
     intro p hp
     rw [vars_eq_varFinset _ i₀, vars_eq_varFinset _ i₀] at hp
     exact Finset.mem_union.mpr hp
-  obtain ⟨-, Γ', lv', -, -, hstep, hrc', hsat', hlt, htr⟩ :=
+  obtain ⟨-, Γ', lv', -, -, -, -, -, -, -, hstep, hrc', hsat', hlt, htr⟩ :=
     exists_narrowing_of_unifier (ρ := ⟨f, ws, r⟩) i₀ hsub hRE hRvar hwf hstrat htot hres hrc hnps
       hlevel hsat hsep hit hq hoccur hargs hred hR hlfresh hrvarsS hoff hmatch hsupp
       (fun p hp => hV p (hxsv p hp)) hnd himg (fun p hp q hqq => hV q (hvarsv p hp q hqq))
