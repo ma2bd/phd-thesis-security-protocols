@@ -168,4 +168,131 @@ theorem exists_narrowing_covered_of_redex {R₀ : RuleList S α} {Γ : XSystem S
 
 end Narrow
 
+/-! ## The two Context rules' unifier
+
+Those two rules make three choices the enumerators fix, and this is the first of them: the record
+list. It costs more than `Constrain`'s and `Narrowing`'s because the rules carry a premise no other
+does — `hμfix`, that the unifier move no variable of the system as soon as the problem has a common
+matcher (finding 130) — and that premise is about the *orientation* of the problem §2.2's algorithm
+is run on (finding 142). With the hole's term on the left the computed answer meets it
+(`toSubst_eq_var_of_match`), so the construction can record §2.2's own answer here too.
+-/
+
+section ContextUnifier
+
+variable [Kinds S] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Subsingleton ι]
+
+/-- **The unifier the two `Context` rules record is one layer 2 computes.** `exists_unify_eqs`'s
+reading of `exists_unifier_context_fix`: the same list of side conditions, at the substitution and
+the record list `unify` answers with on the *matching* problem — and `hμfix` with them. -/
+theorem exists_unify_context_fix {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    (d : Decomp l) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (heq : ∀ q ∈ d.ls, Val.isubst lv (tv q.1 q.2) = Val.isubst lv (fun _ => q.2))
+    (hintro : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)),
+      p ∉ xIntro (Γ₁ ++ Γ₂))
+    (hlsfresh : ∀ q ∈ d.ls, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (htvΓ : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2), p ∈ xVars (Γ₁ ++ Γ₂)) :
+    ∃ (N : Nat) (σ : Assoc S α),
+      (∀ n, N ≤ n → unify n
+          (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
+        = .success σ) ∧
+      (∀ q ∈ d.ls, Val.isubst (diag (Assoc.toSubst σ)) (tv q.1 q.2)
+        = Val.isubst (diag (Assoc.toSubst σ)) (fun _ => q.2)) ∧
+      (∀ p : Sigma α, p ∉ Assoc.dom σ → Assoc.toSubst σ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ Assoc.dom σ, ∃ q ∈ d.ls,
+        p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) ∧ (Assoc.dom σ).Nodup ∧
+      (∀ p ∈ Assoc.dom σ, p ∉ xIntro (Γ₁ ++ Γ₂)) ∧
+      (∀ p ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+        w ∉ Assoc.dom σ ∧ w ∉ xSolved (Γ₁ ++ Γ₂)) ∧
+      (∀ p ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+        ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) ∧
+      (∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+        (∀ q ∈ d.ls, Val.isubst lv₂ (tv q.1 q.2) = Val.isubst lv₂ (fun _ => q.2)) →
+          compFo (Assoc.toSubst σ) lv₂ = lv₂) ∧
+      (∀ i : ι, Mgu (Assoc.toSubst σ)
+        (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) ∧
+      ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
+        ∀ p ∈ xVars (Γ₁ ++ Γ₂), Assoc.toSubst σ p.1 p.2 = Term.var p.2 := by
+  classical
+  -- the pairs, with the hole's term on the left
+  set es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ) :=
+    d.ls.map (fun q => ⟨q.1, (fun _ => q.2 : Val S α ι q.1), tv q.1 q.2⟩) with hesdef
+  have hmemes : ∀ e ∈ es, ∃ q ∈ d.ls,
+      e = (⟨q.1, (fun _ => q.2 : Val S α ι q.1), tv q.1 q.2⟩ :
+        (τ : S.Srt) × Val S α ι τ × Val S α ι τ) := by
+    intro e he
+    rw [hesdef] at he
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he
+    exact ⟨q, hq, rfl⟩
+  have hesmem : ∀ q ∈ d.ls, (⟨q.1, (fun _ => q.2 : Val S α ι q.1), tv q.1 q.2⟩ :
+      (τ : S.Srt) × Val S α ι τ × Val S α ι τ) ∈ es := by
+    intro q hq
+    rw [hesdef]
+    exact List.mem_map_of_mem hq
+  -- the problem is the one the enumerator poses
+  have hprob : (es.map fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α))
+      = d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α) := by
+    rw [hesdef, List.map_map]
+    rfl
+  -- the pairs' variables, read back at the holes
+  have hvars : ∀ (e : (τ : S.Srt) × Val S α ι τ × Val S α ι τ) (p : Sigma α), e ∈ es →
+      p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2 →
+      ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset := by
+    intro e p he hp
+    obtain ⟨q, hq, rfl⟩ := hmemes e he
+    refine ⟨q, hq, ?_⟩
+    rcases hp with hp | hp
+    · exact Or.inr (by rw [vars_eq_varFinset (fun _ => q.2) (default : ι)] at hp; exact hp)
+    · exact Or.inl hp
+  obtain ⟨N, σ, hansE, hunif, hsupp, hxs, hnd, himg, himgvars, habs, hmgu⟩ :=
+    exists_unify_of_isubst_eqs es (fun e he => by
+      obtain ⟨q, hq, rfl⟩ := hmemes e he
+      exact (heq q hq).symm)
+  have hxs' : ∀ p ∈ Assoc.dom σ, ∃ q ∈ d.ls,
+      p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset := by
+    intro p hp
+    obtain ⟨e, he, hpe⟩ := hxs p hp
+    exact hvars e p he hpe
+  have himgvars' : ∀ p ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset := by
+    intro p hp w hw
+    obtain ⟨e, he, hwe⟩ := himgvars p hp w hw
+    exact hvars e w he hwe
+  have hmgu' : ∀ i : ι, Mgu (Assoc.toSubst σ)
+      (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)) := by
+    intro i
+    have h1 : (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))
+        = (es.map fun e => (⟨e.1, e.2.1 i, e.2.2 i⟩ : Rule S α)).map
+          fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α) := by
+      rw [hesdef, List.map_map, List.map_map]
+      rfl
+    rw [h1]
+    exact (hmgu i).swap
+  refine ⟨N, σ, fun n hn => by rw [← hprob]; exact hansE n hn,
+    fun q hq => (hunif _ (hesmem q hq)).symm, hsupp, hxs', hnd,
+    fun p hp => ?_, fun p hp w hw => ⟨himg p hp w hw, ?_⟩, himgvars',
+    fun lv₂ h₂ => habs lv₂ (fun e he => by
+      obtain ⟨q, hq, rfl⟩ := hmemes e he
+      exact (h₂ q hq).symm), hmgu', fun i hm p hp => ?_⟩
+  · obtain ⟨q, hq, hpq⟩ := hxs' p hp
+    exact hintro q hq p hpq
+  · obtain ⟨q, hq, hwq⟩ := himgvars' p hp w hw
+    exact fun hc => hintro q hq w hwq (xSolved_subset_xIntro _ hc)
+  · refine toSubst_eq_var_of_match es (hansE N le_rfl) (fun e he r hr => ?_)
+      (fun e he r hr => ?_) ?_ p hp
+    · obtain ⟨q, hq, rfl⟩ := hmemes e he
+      rw [vars_eq_varFinset (fun _ => q.2) (default : ι)] at hr
+      exact hlsfresh q hq r hr
+    · obtain ⟨q, hq, rfl⟩ := hmemes e he
+      exact htvΓ q hq r hr
+    · obtain ⟨ν, hν⟩ := hm
+      refine ⟨ν, fun e he => ?_⟩
+      obtain ⟨q, hq, rfl⟩ := hmemes e he
+      dsimp only
+      rw [val_apply_eq (tv q.1 q.2) (default : ι) i]
+      exact hν q hq
+
+end ContextUnifier
+
 end Compute
