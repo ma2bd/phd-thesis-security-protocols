@@ -25,16 +25,18 @@ Five things, and only the last two are real work.
    `xEval`, `oneSubst`, `updVars`, `updRc`, `backOf`. Deleting the marker is the whole change, and
    with it **the frame and the evaluation of a recipe in it compute** — which is the deduction
    oracle `Project` and `Discard` test, deducibility over a frame *being* evaluation
-   (`xDed_xEval`). Three markers are genuine, each with a computable twin to write:
+   (`xDed_xEval`). Three markers are genuine, and **none of the three is on the executable's path**: each lives inside
+   an existence proof, where a classical choice costs nothing.
 
-   * `updFam` — `∃ k : n, ⟨σ k, ys k⟩ = ⟨τ, z⟩` for an arbitrary `n`. At its one use `n` is
-     `Fin (S.arity f)`, a `Fintype`, so the twin is a search over `Finset.univ`.
-   * `XItem.rhsPair` — reads the value at `Classical.arbitrary ι`. With `[Inhabited ι]`, or at
-     `ι := Unit`, the twin is immediate; `xRhsOf` follows.
-   * `invIn` — `∃ y : α τ, ⟨τ, y⟩ ∈ V ∧ c τ y = f` with `V` a **`Finset`**, so this one is
-     decidable as written and only the *shape* is classical: a `findSome?` over `V.toList` with a
-     cast at the sort gives the twin, at the cost of reworking `invIn_eq`/`invIn_some`, whose proofs
-     read the `dite`. `invOf` follows.
+   * `updFam` is used once, inside `exists_rc_fam` — a `∃ rc′, …` of the completeness construction.
+   * `XItem.rhsPair` and `xRhsOf` are used once, inside `exists_freshConsts`.
+   * `invIn` and `invOf` likewise, and only there.
+
+   So nothing has to be rewritten. What the *tool* needs instead is a **concrete-signature
+   `def freshConsts : FreshConsts E Γ`**, because `exists_freshConsts` yields only
+   `Nonempty (FreshConsts E Γ)` and a witness cannot be printed from a `Nonempty`. At a signature
+   the tool owns, the constants can be minted deterministically and the structure's fields proved
+   at that supply — a layer-5 obligation, not a layer-0 one.
 4. **A unifier.** `exists_mgu` is not an algorithm. A computable Martelli–Montanari (or Robinson
    with occurs-check) returning `Option (List ((τ : S.Srt) × α τ × Term S α τ))`, plus the proof
    that its output satisfies `Mgu`, `SuppIn`, `ImgIn`, `MguClosed` and finding 121's most-generality
@@ -75,13 +77,16 @@ supplied explicitly but Lean does **not** find them by resolution: a `Decidable 
 computes with the `Finset` twins and the `Set` statements stay for the proofs, with the `mem_…`
 bridges between them. Fighting for the instances is wasted effort.
 
-**And the evaluation path computes** — see (3) above. `xFactsList` turns out not to be needed: the
-executable does not *search* the facts, it evaluates the recipe in the frame and compares, which is
-what `xDed_xEval` says a frame's deduction is.
+**And the evaluation path computes** — see (3) above. Two things the plan expected to owe turn out
+not to be owed. `xFactsList` is not needed: the executable does not *search* the facts, it evaluates
+the recipe in the frame and compares, which is what `xDed_xEval` says a frame's deduction is. And
+the three remaining `noncomputable` markers need no twins, each being confined to an existence
+proof.
 
-So layer 0 is done but for the three computable twins (3) names and a concrete signature for the
-tool — `Op`/`Srt` as inductive types or `String`s with `DecidableEq`, `α τ := ℕ`. §3.6's handshake
-example already supplies one, and it is what the smoke pins run on.
+**So layer 0 is done.** What is left before the tool runs is a concrete signature —
+`Op`/`Srt` as inductive types or `String`s with `DecidableEq`, `α τ := ℕ` — and, for witness
+output, the `freshConsts` term of (3). §3.6's handshake example already supplies a signature, and it
+is what the smoke pins run on.
 
 ### 1 · `Compute/Rewrite.lean` — the equality oracle
 One-step rewriting as a function, normalisation (`partial def` or fuel), and
