@@ -534,10 +534,17 @@ What is **not** done, and why.
   at each hole is in `choiceList` (`exists_mem_choiceList`) — and **both steps are covered at the
   datum the enumerator makes** (`context₂At_complete`, `context₁At_complete`, with the two dispatch
   lemmas), which is where their ten and eleven checks meet the rules' premises. So what the two
-  coverings still want is the transport of the rules' two dozen premises along the renaming between
-  the copies, as at `Narrowing`, with the renaming of the family of names the block binds besides,
-  which `exists_finite_cover_context₂` already does (`exists_renInv_of_injOn_fix`,
-  `block₂_ren_of_fix`).
+  coverings still want is the transport of the rules' two dozen premises — for which
+  `Procedure/Rename.lean` has one lemma per premise (`xCtxRules_ren` and its dozen siblings) — along
+  a renaming that composes **three**: the one the induction carries, the one between the two copies
+  of the rule (`exists_renInv_copies`), and the one between the two families of names the block
+  binds, which is `exists_renInv_match` read at the holes. The third is where the care is: the
+  enumerator's family `ctxYs` is minted against the system, the records and the holes' variables, so
+  the renaming matching it must fix all three — and then the records and the decomposition it is
+  read at are the ones the first two renamings already produced, which is what keeps the
+  construction from circling. The decomposition travels by `Decomp.ren` and lands in `decompList`
+  because the three groups rename in place (`lsOf_ren`, `ysOf_ren`, `zsOf_ren`), and the block
+  follows by `block₂_ren_of_fix`.
   Three of their hypotheses will be of finding 140's kind rather than of the rules': the **cut** the
   block goes at, the **record list**, and the **order** in which the decomposition lists each group
   of holes — the `Decomp` structure's fields pinning the partition but not the order. All three are
