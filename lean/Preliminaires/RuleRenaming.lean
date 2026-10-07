@@ -198,4 +198,140 @@ theorem rhsVars_renClosure [DecidableEq (Sigma α)]
   refine Finset.mem_coe.mpr (Term.varFinset_subst l ρ ▸ Finset.mem_biUnion.mpr ⟨z, ?_, hpz⟩)
   exact Finset.mem_coe.mp (h ⟨q.sort, l, r⟩ hR (Finset.mem_coe.mpr hz))
 
+
+/-! ## And the closure the thesis means
+
+`IsRen` says a substitution takes every variable to a variable; it does **not** say it takes two
+different ones to two different ones. So `renClosure R` contains copies of a rule that *collapse*
+two of its variables, and a step at such a copy is an **instance** of the step at a copy that does
+not — not a renaming of it. The thesis' rules read a "règle fraîche issue de `ℛ`", one fresh
+variable per variable of the rule, and that is the closure below.
+
+Nothing already proved changes: the two closures rewrite alike (`step_renClosureInj_iff`, since a
+collapsed copy's step is one of the rule's and the identity is injective), so every property of the
+rules transfers to either; and the *enumerators* produce injective copies anyway, which is what
+makes their completeness statable at all.
+-/
+
+section Injective
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Injective where it matters**: a renaming that identifies no two variables of the given
+term. -/
+def InjOnVars (ρ : Subst S α α) {τ : S.Srt} (t : Term S α τ) : Prop :=
+  ∀ (υ : S.Srt) (x y : α υ), (⟨υ, x⟩ : Sigma α) ∈ t.varFinset →
+    (⟨υ, y⟩ : Sigma α) ∈ t.varFinset → ρ υ x = ρ υ y → x = y
+
+theorem injOnVars_idSubst {τ : S.Srt} (t : Term S α τ) :
+    InjOnVars (Term.idSubst : Subst S α α) t := fun _ _ _ _ _ h => Term.var.inj h
+
+/-- **The fresh rules issued from `R`**: every renaming of every rule of `R` that identifies none
+of its variables. -/
+def renClosureInj (R : Rules S α) : Rules S α :=
+  { q | ∃ (l r : Term S α q.sort) (ρ : Subst S α α),
+      (⟨q.sort, l, r⟩ : Rule S α) ∈ R ∧ IsRen ρ ∧ InjOnVars ρ l ∧
+        q.lhs = l.subst ρ ∧ q.rhs = r.subst ρ }
+
+/-- Membership read at an explicit rule. -/
+theorem mem_renClosureInj_iff {τ : S.Srt} {a b : Term S α τ} :
+    (⟨τ, a, b⟩ : Rule S α) ∈ renClosureInj R ↔
+      ∃ (l r : Term S α τ) (ρ : Subst S α α), (⟨τ, l, r⟩ : Rule S α) ∈ R ∧ IsRen ρ ∧
+        InjOnVars ρ l ∧ a = l.subst ρ ∧ b = r.subst ρ := Iff.rfl
+
+/-- **It is part of the bigger closure**, so every condition stated over that one restricts to
+it. -/
+theorem renClosureInj_subset_renClosure : renClosureInj R ⊆ renClosure R := by
+  rintro q ⟨l, r, ρ, hR, hren, -, hl, hr⟩
+  exact ⟨l, r, ρ, hR, hren, hl, hr⟩
+
+/-- **And a rule is one of its own fresh copies.** -/
+theorem subset_renClosureInj : R ⊆ renClosureInj R := fun q hq =>
+  ⟨q.lhs, q.rhs, Term.idSubst, by simpa using hq, isRen_idSubst,
+    injOnVars_idSubst q.lhs, by simp, by simp⟩
+
+/-- **The closure is closed under injective renaming**, which is what lets a rule be renamed twice
+— once off the system's variables, once off another's. -/
+theorem mem_renClosureInj_subst {τ : S.Srt} {a b : Term S α τ}
+    (hq : (⟨τ, a, b⟩ : Rule S α) ∈ renClosureInj R) {ρ' : Subst S α α} (hρ' : IsRen ρ')
+    (hinj' : InjOnVars ρ' a) :
+    (⟨τ, a.subst ρ', b.subst ρ'⟩ : Rule S α) ∈ renClosureInj R := by
+  obtain ⟨l, r, ρ, hR, hren, hinj, rfl, rfl⟩ := mem_renClosureInj_iff.mp hq
+  refine ⟨l, r, Subst.comp ρ ρ', hR, hren.comp hρ', ?_,
+    (Term.subst_comp l ρ ρ').symm, (Term.subst_comp r ρ ρ').symm⟩
+  intro υ x y hx hy h
+  obtain ⟨x', hx'⟩ := hren υ x
+  obtain ⟨y', hy'⟩ := hren υ y
+  simp only [Subst.comp] at h
+  rw [hx', hy', Term.subst_var, Term.subst_var] at h
+  have hmem : ∀ (z : α υ) (z' : α υ), (⟨υ, z⟩ : Sigma α) ∈ l.varFinset → ρ υ z = Term.var z' →
+      (⟨υ, z'⟩ : Sigma α) ∈ (l.subst ρ).varFinset := by
+    intro z z' hz hzz
+    rw [Term.varFinset_subst]
+    exact Finset.mem_biUnion.mpr ⟨⟨υ, z⟩, hz, by rw [hzz]; simp⟩
+  have : x' = y' := hinj' υ x' y' (hmem x x' hx hx') (hmem y y' hy hy') h
+  refine hinj υ x y hx hy ?_
+  rw [hx', hy', this]
+
+/-! ### It changes no rewriting either -/
+
+theorem step_renClosureInj_iff {τ : S.Srt} {t u : Term S α τ} :
+    Step (renClosureInj R) t u ↔ Step R t u :=
+  ⟨fun h => step_renClosure_iff.mp (Step.mono renClosureInj_subset_renClosure h),
+    Step.mono subset_renClosureInj⟩
+
+theorem step_renClosureInj (τ : S.Srt) :
+    (Step (renClosureInj R) (τ := τ)) = (Step R (τ := τ)) := by
+  funext t u
+  exact propext step_renClosureInj_iff
+
+theorem normal_renClosureInj_iff {τ : S.Srt} {t : Term S α τ} :
+    Normal (renClosureInj R) t ↔ Normal R t := by
+  simp only [Normal, step_renClosureInj]
+
+theorem terminating_renClosureInj_iff : Terminating (renClosureInj R) ↔ Terminating R := by
+  simp only [Terminating, step_renClosureInj]
+
+theorem confluent_renClosureInj_iff : Confluent (renClosureInj R) ↔ Confluent R := by
+  simp only [Confluent, step_renClosureInj]
+
+theorem convergent_renClosureInj_iff : Convergent (renClosureInj R) ↔ Convergent R := by
+  rw [Convergent, Convergent, confluent_renClosureInj_iff, terminating_renClosureInj_iff]
+
+theorem conv_renClosureInj_iff {τ : S.Srt} {t u : Term S α τ} :
+    Conv (renClosureInj R) t u ↔ Conv R t u := by
+  simp only [Conv, step_renClosureInj]
+
+/-! ### And every condition on the rules restricts to it -/
+
+theorem occurs_of_mem_renClosureInj {q : Rule S α} (hq : q ∈ renClosureInj R) {f : S.Op}
+    (hf : Occurs f q.lhs ∨ Occurs f q.rhs) :
+    ∃ p ∈ R, Occurs f p.lhs ∨ Occurs f p.rhs :=
+  occurs_of_mem_renClosure (renClosureInj_subset_renClosure hq) hf
+
+theorem conv_of_mem_renClosureInj {E : Rules S α} (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) :
+    ∀ p ∈ renClosureInj R, Conv E p.lhs p.rhs := fun p hp =>
+  conv_of_mem_renClosure hRE p (renClosureInj_subset_renClosure hp)
+
+theorem subtermProperty_renClosureInj (hsub : SubtermProperty R) :
+    SubtermProperty (renClosureInj R) := by
+  intro q hq
+  rcases subtermProperty_renClosure hsub q (renClosureInj_subset_renClosure hq) with hps | ⟨hg, hn⟩
+  · exact Or.inl hps
+  · exact Or.inr ⟨hg, normal_renClosureInj_iff.mpr (normal_renClosure_iff.mp hn)⟩
+
+theorem lhs_ne_var_renClosureInj
+    (h : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y) :
+    ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ renClosureInj R →
+      ∀ y : α υ, l' ≠ Term.var y := fun υ l' r' hp =>
+  lhs_ne_var_renClosure h υ l' r' (renClosureInj_subset_renClosure hp)
+
+theorem rhsVars_renClosureInj
+    (hrhs : ∀ p ∈ R, (↑p.rhs.varFinset : Set (Sigma α)) ⊆ ↑p.lhs.varFinset) :
+    ∀ p ∈ renClosureInj R, (↑p.rhs.varFinset : Set (Sigma α)) ⊆ ↑p.lhs.varFinset := fun p hp =>
+  rhsVars_renClosure hrhs p (renClosureInj_subset_renClosure hp)
+
+end Injective
+
 end Preliminaires

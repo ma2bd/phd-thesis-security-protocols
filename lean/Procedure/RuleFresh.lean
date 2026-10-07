@@ -71,12 +71,14 @@ to one outside `V`, and `σ` recovers `σ₀` through the renaming. -/
 theorem exists_fresh_ren {V : Set (Sigma α)} (hV : V.Finite) (σ₀ : Subst S α α)
     (D : Finset (Sigma α)) :
     ∃ ρ σ : Subst S α α, IsRen ρ ∧ (∀ z ∈ D, ∀ p ∈ (ρ z.1 z.2).varFinset, p ∉ V) ∧
-      ∀ z ∈ D, (ρ z.1 z.2).subst σ = σ₀ z.1 z.2 := by
+      (∀ z ∈ D, (ρ z.1 z.2).subst σ = σ₀ z.1 z.2) ∧
+      ∀ (υ : S.Srt) (x y : α υ), (⟨υ, x⟩ : Sigma α) ∈ D → (⟨υ, y⟩ : Sigma α) ∈ D →
+        ρ υ x = ρ υ y → x = y := by
   classical
   induction D using Finset.induction_on with
-  | empty => exact ⟨Term.idSubst, Term.idSubst, isRen_idSubst, by simp, by simp⟩
+  | empty => exact ⟨Term.idSubst, Term.idSubst, isRen_idSubst, by simp, by simp, by simp⟩
   | insert a s ha ih =>
-    obtain ⟨ρ, σ, hren, hfr, hinv⟩ := ih
+    obtain ⟨ρ, σ, hren, hfr, hinv, hinj⟩ := ih
     obtain ⟨c, hc⟩ := exists_fresh_sigma
       (hV.union (Set.Finite.biUnion s.finite_toSet
         fun z _ => (ρ z.1 z.2).varFinset.finite_toSet)) a.1
@@ -89,7 +91,7 @@ theorem exists_fresh_ren {V : Set (Sigma α)} (hV : V.Finite) (σ₀ : Subst S �
       have hzz : z = a := hc'
       exact ha (hzz ▸ hz)
     refine ⟨substUpd ρ a.2 (Term.var c), substUpd σ c (σ₀ a.1 a.2),
-      isRen_substUpd hren a.2 c, ?_, ?_⟩
+      isRen_substUpd hren a.2 c, ?_, ?_, ?_⟩
     · intro z hz p hp
       rcases Finset.mem_insert.mp hz with rfl | hz'
       · rw [substUpd_self] at hp
@@ -104,6 +106,22 @@ theorem exists_fresh_ren {V : Set (Sigma α)} (hV : V.Finite) (σ₀ : Subst S �
           Term.subst_congr (θ := σ) fun p hp =>
             substUpd_of_ne σ c (σ₀ a.1 a.2) p.2 (fun hc' => hcs z hz' (hc' ▸ hp))]
         exact hinv z hz'
+    · -- and the renaming is injective on the set: each variable's image is new
+      intro υ x y hx hy hxy
+      rcases Finset.mem_insert.mp hx with rfl | hx'
+      · rcases Finset.mem_insert.mp hy with hya | hy'
+        · have hyx : y = x := by simpa using hya
+          exact hyx.symm
+        · rw [substUpd_self, substUpd_of_ne ρ x (Term.var c) y (fun hc' => ha (hc' ▸ hy'))] at hxy
+          exact absurd (hxy ▸ (by simp : (⟨υ, c⟩ : Sigma α) ∈ (Term.var c).varFinset))
+            (hcs ⟨υ, y⟩ hy')
+      · rcases Finset.mem_insert.mp hy with rfl | hy'
+        · rw [substUpd_self, substUpd_of_ne ρ y (Term.var c) x (fun hc' => ha (hc' ▸ hx'))] at hxy
+          exact absurd (hxy.symm ▸ (by simp : (⟨υ, c⟩ : Sigma α) ∈ (Term.var c).varFinset))
+            (hcs ⟨υ, x⟩ hx')
+        · rw [substUpd_of_ne ρ a.2 (Term.var c) x (hne ⟨υ, x⟩ hx'),
+            substUpd_of_ne ρ a.2 (Term.var c) y (hne ⟨υ, y⟩ hy')] at hxy
+          exact hinj υ x y hx' hy' hxy
 
 end Ren
 
@@ -154,7 +172,7 @@ theorem xRulesFresh_renClosure
     (hrhs : ∀ p ∈ R, (↑p.rhs.varFinset : Set (Sigma α)) ⊆ ↑p.lhs.varFinset)
     (Γ : XSystem S α ι) : XRulesFresh (renClosure R) Γ := by
   intro υ l₀ r₀ σ₀ hmem
-  obtain ⟨ρ, σ, hren, hfresh, hinv⟩ := exists_fresh_ren (xVars_finite Γ) σ₀ l₀.varFinset
+  obtain ⟨ρ, σ, hren, hfresh, hinv, -⟩ := exists_fresh_ren (xVars_finite Γ) σ₀ l₀.varFinset
   have hmem' : (⟨υ, l₀.subst ρ, r₀.subst ρ⟩ : Rule S α) ∈ renClosure R :=
     mem_renClosure_subst hmem hren
   refine ⟨l₀.subst ρ, r₀.subst ρ, σ, hmem', ?_, ?_,
@@ -170,6 +188,34 @@ theorem xRulesFresh_renClosure
 theorem xRulesFresh_renClosure_of_subtermProperty (hsub : SubtermProperty R)
     (Γ : XSystem S α ι) : XRulesFresh (renClosure R) Γ :=
   xRulesFresh_renClosure (rhsVars_of_subtermProperty hsub) Γ
+
+
+/-- **And of the closure the thesis means.** `renClosureInj` is the one whose copies identify none
+of a rule's variables, and the renaming `exists_fresh_ren` builds is of that kind: it mints one
+fresh variable per variable of the left-hand side, each against the images already chosen, so the
+images are pairwise distinct. The convention therefore holds over the injective closure too — which
+is what makes an *enumerator*'s completeness statable, a step at a collapsed copy being an instance
+of the step at an injective one rather than a renaming of it. -/
+theorem xRulesFresh_renClosureInj
+    (hrhs : ∀ p ∈ R, (↑p.rhs.varFinset : Set (Sigma α)) ⊆ ↑p.lhs.varFinset)
+    (Γ : XSystem S α ι) : XRulesFresh (renClosureInj R) Γ := by
+  intro υ l₀ r₀ σ₀ hmem
+  obtain ⟨ρ, σ, hren, hfresh, hinv, hinj⟩ := exists_fresh_ren (xVars_finite Γ) σ₀ l₀.varFinset
+  have hmem' : (⟨υ, l₀.subst ρ, r₀.subst ρ⟩ : Rule S α) ∈ renClosureInj R :=
+    mem_renClosureInj_subst hmem hren hinj
+  refine ⟨l₀.subst ρ, r₀.subst ρ, σ, hmem', ?_, ?_,
+    rhsVars_renClosureInj hrhs ⟨υ, l₀.subst ρ, r₀.subst ρ⟩ hmem'⟩
+  · rw [← Term.subst_comp]
+    exact Term.subst_congr fun p hp => hinv p hp
+  · intro p hp
+    rw [Term.varFinset_subst] at hp
+    obtain ⟨z, hz, hpz⟩ := Finset.mem_biUnion.mp hp
+    exact hfresh z hz p hpz
+
+/-- The same for a subterm-convergent system. -/
+theorem xRulesFresh_renClosureInj_of_subtermProperty (hsub : SubtermProperty R)
+    (Γ : XSystem S α ι) : XRulesFresh (renClosureInj R) Γ :=
+  xRulesFresh_renClosureInj (rhsVars_of_subtermProperty hsub) Γ
 
 end Convention
 
