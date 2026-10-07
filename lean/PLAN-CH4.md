@@ -7380,7 +7380,6 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `exists_context_step` does not yet do, so it is an optimisation to make when that lemma is split
    at its choices the way `Constrain`'s and `Narrowing`'s now are.
 
-
 142. **The orientation of a unification problem is not a presentation choice where the algorithm is
    §2.2's: `varSide` prefers the *left* side's variable, and that is the only thing that can make
    the answer the **oriented** unifier finding 130 asks the `Context` rules for.** The two rules

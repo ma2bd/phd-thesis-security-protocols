@@ -986,6 +986,100 @@ theorem unify_moves_dom {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
   intro hc
   exact unify_img_not_mem_dom h hp (by rw [hc]; simp) hp
 
+/-! ### The matching case
+
+A `Context` step's problem is a *matching* problem: each left side is a term of the rewrite rule,
+each right side the value an environment rule computes, and when the step's premise `hμfix` has its
+hypothesis the two are related by a common matcher `lᵢν = tᵢ` which fixes every variable of the
+system, the rule's being fresh. What the rule then needs of the unifier it records is that it move
+no variable of the system either (finding 130) — and that is a property of *this* algorithm rather
+than of most generality: `varSide` prefers the **left** side's variable (finding 142).
+-/
+
+/-- **On a matching problem the algorithm records only variables the matcher moves.** The induction
+carries the matcher unchanged: eliminating `x ↦ u` composes with it to itself, `u` being the
+matcher's own image of `x`. The orientation then reads off the three branches — a left side that is
+a variable the matcher fixes faces itself and the equation is dropped; a left side that is an
+application faces an application, the matcher fixing the right side, and the equation decomposes;
+and a right side that is a variable is a variable *of the system*, so the branch that would record
+it is the one just dropped. -/
+theorem unify_dom_notMem_of_match {V : Set (Sigma α)} {ν : Subst S α α}
+    (hνfix : ∀ p ∈ V, ν p.1 p.2 = Term.var p.2) :
+    ∀ (n : Nat) (eqs : Eqns S α) (acc σ : Assoc S α), unify n eqs acc = .success σ →
+      UnifiesAll ν eqs → (∀ e ∈ eqs, ∀ p ∈ e.2.2.varFinset, p ∈ V) →
+      (∀ p ∈ Assoc.dom acc, p ∉ V) → ∀ p ∈ Assoc.dom σ, p ∉ V
+  | 0, _, _, _, h, _, _, _ => by simp at h
+  | _ + 1, [], acc, σ, h, _, _, hacc => by
+    rw [unify_nil, Answer.success.injEq] at h
+    subst h
+    exact hacc
+  | n + 1, ⟨τ, s, t⟩ :: rest, acc, σ, h, hν, hrhs, hacc => by
+    have hνe : s.subst ν = t.subst ν := hν ⟨τ, s, t⟩ (List.mem_cons_self ..)
+    have hrhse : ∀ p ∈ t.varFinset, p ∈ V := hrhs ⟨τ, s, t⟩ (List.mem_cons_self ..)
+    have htfix : t.subst ν = t :=
+      Term.subst_eq_self_of_eq_var fun p hp => hνfix p (hrhse p hp)
+    have hrest : UnifiesAll ν rest := fun e he => hν e (List.mem_cons_of_mem _ he)
+    have hrhsrest : ∀ e ∈ rest, ∀ p ∈ e.2.2.varFinset, p ∈ V :=
+      fun e he => hrhs e (List.mem_cons_of_mem _ he)
+    cases hv : varSide s t with
+    | none =>
+      cases hd : decomp s t with
+      | none => rw [unify_clash hv hd] at h; exact absurd h (by simp)
+      | some eqs' =>
+        rw [unify_decomp hv hd] at h
+        refine unify_dom_notMem_of_match hνfix n _ acc σ h (fun e he => ?_) (fun e he p hp => ?_)
+          hacc
+        · rcases List.mem_append.mp he with he | he
+          · exact (unifiesAll_decomp hd ν).mp hνe e he
+          · exact hrest e he
+        · rcases List.mem_append.mp he with he | he
+          · exact hrhse p ((varFinset_decomp hd he).2 hp)
+          · exact hrhsrest e he p hp
+    | some xu =>
+      obtain ⟨x, u⟩ := xu
+      -- the variable the branch records comes from the left side, the right side being a term of
+      -- the system: were it the right side's, it would be a variable the matcher fixes
+      have hleft : s = Term.var x ∧ t = u := by
+        cases s with
+        | var y =>
+          rw [show varSide (Term.var y) t = some (y, t) from rfl, Option.some.injEq,
+            Prod.mk.injEq] at hv
+          exact ⟨by rw [hv.1], hv.2⟩
+        | app f hf ss =>
+          cases t with
+          | var z =>
+            have hzV : (⟨τ, z⟩ : Sigma α) ∈ V := hrhse ⟨τ, z⟩ (by simp)
+            rw [Term.subst_var, hνfix ⟨τ, z⟩ hzV, Term.subst_app] at hνe
+            exact absurd hνe (by simp)
+          | app g hg ts =>
+            rw [show varSide (Term.app f hf ss) (Term.app g hg ts) = none from rfl] at hv
+            exact absurd hv (by simp)
+      obtain ⟨rfl, rfl⟩ := hleft
+      rw [Term.subst_var, htfix] at hνe
+      by_cases hxV : (⟨τ, x⟩ : Sigma α) ∈ V
+      · -- the matcher fixes `x`, so the equation is `x ≟ x` and nothing is recorded
+        obtain rfl : t = Term.var x := by rw [← hνe, hνfix ⟨τ, x⟩ hxV]
+        rw [unify_drop hv rfl] at h
+        exact unify_dom_notMem_of_match hνfix n rest acc σ h hrest hrhsrest hacc
+      · by_cases hself : t = Term.var x
+        · rw [unify_drop hv hself] at h
+          exact unify_dom_notMem_of_match hνfix n rest acc σ h hrest hrhsrest hacc
+        · by_cases hmem : (⟨τ, x⟩ : Sigma α) ∈ t.varFinset
+          · rw [unify_occurs hv hmem hself] at h
+            exact absurd h (by simp)
+          · rw [unify_elim hv hmem] at h
+            refine unify_dom_notMem_of_match hνfix n _ _ σ h
+              ((unifiesAll_mapSubst_iff (substVar_comp (by rw [hνe, htfix])) rest).mpr hrest)
+              (fun e he p hp => ?_) (fun p hp => ?_)
+            · obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+              rcases varFinset_subst_substVar hp with hc | ⟨hc, -⟩
+              · exact hrhse p hc
+              · exact hrhsrest e' he' p hc
+            · rw [Assoc.dom_cons, Assoc.dom_mapImg, List.mem_cons] at hp
+              rcases hp with rfl | hp
+              · exact hxV
+              · exact hacc p hp
+
 /-- **The unifier's specification**, which is `exists_mgu`'s conclusion made computable: a most
 general — hence idempotent — unifier, with §4.1's two conventions on its support and its images,
 finding 89's reading of its images' nodes, and the symbols it is allowed to use. -/
