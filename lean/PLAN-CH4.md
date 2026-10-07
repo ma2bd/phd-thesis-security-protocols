@@ -7344,6 +7344,43 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    permuting a trailing block of records changes nothing — but that is a transport layer for the
    rules and the tests, next to the renaming one, and the renaming one is four thousand lines.
 
+141. **The thesis' free arity `k ∈ {0,…,k₀}` is load-bearing in the *implementation*, not just in
+   the proof: an enumerator that takes one cut is incomplete, and the one it must take is not the
+   end of the system.** Finding 12 already said the remark that `k = k₀` "subsume intuitivement
+   toutes les autres" is false — a constraint's arity is its content, and
+   `satisfiable_not_perm_invariant` exhibits two permutations of the same three items of which one
+   is satisfiable and the other is not. What was not noticed until the enumerators were written is
+   that the two `Context` enumerators had quietly *made* that choice: `stepContext₂ fuel R₀ Γ` called
+   `context₂At fuel Γ []`, the block at the end of the system, and `stepContext₁` the same.
+
+   Soundness was unharmed (the rule allows any cut, so the step it enumerated was a legal step), and
+   so the gap was invisible to every test: all eleven pinned examples still answer the same, the
+   `Context` rules never firing in them. What it broke was completeness, and exactly where the
+   thesis says the freedom was introduced to help. The construction's `Context` step puts its block
+   **immediately before the constraint the step is taken at** (`exists_context_step`, whose cut is
+   the prefix standing before `X₀ ▷? x₀`), and the phase after the step is read on the bound
+   `∀ p ∈ xVnps Δ, dedLevel Δ p ≤ dedLevel Γ ⟨τ₀, X₀⟩` — Corollary 4.27's arity bound, the thing
+   that makes the measure drop. At the end of the system the new constraints have the *maximal*
+   level and that bound fails. A step with `Γ₂ = []` exists (the premises `hleg` and `hcovls` are
+   monotone in the prefix, so a longer prefix only makes them easier); it is the progress argument
+   that does not survive, and `XContext₂Step.move` runs the other way, taking a step at any cut to
+   one at the end of its *arity zone*.
+
+   So the enumerators now range over the cuts (`cuts`, `eq_of_mem_cuts`, `mem_cuts_of_eq`), which
+   costs a factor of the system's length in the two most expensive enumerators and buys the only
+   reading that is complete. The two coverings follow: they were stated at `Γ₁ ++ []` and are now
+   stated at `Γ₁ ++ Γ₂`, and generalising them *shortened* the proofs — every `List.append_nil`
+   collapse was there only to reconcile the whole-system form with the cut form, and with a real
+   `Γ₂` the two renaming facts the proof needs are componentwise (`xRen χ Γ₁ = xRen ρ₀ Γ₁` and the
+   same at `Γ₂`, both from the same `hfixω` through `xVars_mono`).
+
+   The sharper version would enumerate only the cuts at the **end of an arity zone** — `nPars Γ + 1`
+   of them rather than `|Γ| + 1` — since `exists_zone_end` says the construction's cut can always be
+   pushed there. That needs the construction to *expose* that its cut is at a zone end, which
+   `exists_context_step` does not yet do, so it is an optimisation to make when that lemma is split
+   at its choices the way `Constrain`'s and `Narrowing`'s now are.
+
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,

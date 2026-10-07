@@ -337,7 +337,9 @@ variables of a rule, so both readings had to be lists from the start (`Compute/L
 
 The two `Context` rules read Definition 4.5's decompositions and are, with twenty-odd premises each,
 the heaviest of the ten by a wide margin. Both are enumerated and sound (`stepContext₂_sound`,
-`stepContext₁_sound`), and the search takes them, so **all ten rules are enumerated**.
+`stepContext₁_sound`), and the search takes them, so **all ten rules are enumerated** — the two
+`Context` enumerators over every cut of the system, since the position a block goes at is data the
+rule carries and not slack (finding 141).
 
 What makes it fit in one file is that the rule branches on a choice **per hole**, so `piList`'s
 `Fin n` shape is the wrong one: the product is taken along the list of holes instead, as a list of
@@ -526,18 +528,30 @@ What is **not** done, and why.
   resolving nothing. `Discard` is enumerated on the nose and is not a covering at all, being a
   priority rule, and `Fail` never fires where the search branches.
 
-  **What the coverings are read at** — finding 140's kind, not the rules' — is three choices the
-  rules leave free and an enumerator fixes: the **cut** a `Context` block goes at, the **record
-  list** every rule that unifies keeps, and the **order** in which a decomposition lists each group
-  of holes. All three are the thesis' sets read as lists, and they are exactly what `XStdEnum`
-  carries beyond the per-rule content.
+  **What the coverings are read at** — finding 140's kind, not the rules' — is **two** choices the
+  rules leave free and an enumerator fixes: the **record list** every rule that unifies keeps, and
+  the **order** in which a decomposition lists each group of holes. Both are the thesis' sets read
+  as lists, and they are exactly what `XStdEnum` carries beyond the per-rule content.
 
-  So what is left of completeness is that one
-  (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
-  rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
-  lemmas are what would show that costs nothing — and the bound on a standard derivation's
-  *length*, which is finding 120's open end. So `false` still means *not found*, never
-  *unsatisfiable*, and the statement to aim for stays `Satisfiable → ∃ n, search n … = true`.
+  A third stood here, the **cut** a `Context` block goes at, and it is gone: the two `Context`
+  enumerators now range over the cuts (`cuts`) instead of taking the thesis' `k = k₀`, and the two
+  coverings are stated at an arbitrary `Γ₁ ++ Γ₂`. That was not slack — the construction puts the
+  block immediately before the constraint the step is taken at, and the arity bound the phase after
+  it is read on fails at the end of the system (finding 141).
+
+  **And the construction is being re-run at those two choices**, which is what `Compute/Enum.lean`
+  is. §4.4's cases read their unifier at an abstract `exists_mgu`; the computable twin is
+  `exists_unify_of_isubst_eq`, which answers with §2.2's algorithm's own records — the same support,
+  the same order, the same orientation — at every fuel above the one termination gives
+  (`unify_mono` making the fuel a bound). `Constrain`'s case and `Narrowing`'s are split at their
+  choices (`exists_constrain_of_unifier`, `exists_narrowing_of_unifier`) and re-run
+  (`exists_constrain_covered_of_not_resolved`, `exists_narrowing_covered_of_redex`); `Relate`'s
+  needs nothing, inventing no list; the two `Context` cases are the ones still to split, at the
+  matcher's unifier and at the hole order.
+
+  Besides that, what is left of completeness is the bound on a standard derivation's *length*, which
+  is finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the
+  statement to aim for stays `Satisfiable → ∃ n, search n … = true`.
 * **The `Fail` verdict.** `Fail` answers `none`, so it is a verdict rather than a step, and the
   search does not use it yet: a system where `stepFail` fires has no solution, which is the one
   negative answer available before completeness.
