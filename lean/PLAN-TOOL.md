@@ -318,12 +318,11 @@ never *iterate* over. `Narrowing` iterates twice, over the nodes of the system a
 variables of a rule, so both readings had to be lists from the start (`Compute/Lists.lean`:
 `Term.varList`, `Term.subtermsList`, `xStList`), with the finite twins kept for the tests.
 
-### 3b · `Compute/Context.lean` — the heaviest two — **`Context-2` is in**
+### 3b · `Compute/Context.lean` — the heaviest two — **both are in**
 
 The two `Context` rules read Definition 4.5's decompositions and are, with twenty-odd premises each,
-the heaviest of the ten by a wide margin. `Context-2` — the branch that learns **no** environment
-rule, the rule's right-hand side being covered by the same decomposition — is enumerated and sound
-(`stepContext₂_sound`), and the search takes it.
+the heaviest of the ten by a wide margin. Both are enumerated and sound (`stepContext₂_sound`,
+`stepContext₁_sound`), and the search takes them, so **all ten rules are enumerated**.
 
 What makes it fit in one file is that the rule branches on a choice **per hole**, so `piList`'s
 `Fin n` shape is the wrong one: the product is taken along the list of holes instead, as a list of
@@ -345,8 +344,26 @@ Two of the premises are not decidable checks on the system and are worth naming.
   enumerator decides its hypothesis — one-sided matching decides exactly that (`matchEqns_isSome`,
   read contrapositively) — and asks for the conclusion only when the hypothesis holds.
 
-So what is left of layer 3 is `Context-1`, the branch that **adds** an environment rule: the one
-that lets the attacker learn to decrypt, and so the one the protocol examples need.
+`Context-1` adds three readings on top, and all three are **determined** rather than guessed:
+`rcp'` is `rcp` at the `lᵢ` and the `yᵢ` and the sort's own constant `c_τ` at the `z_j` (which is
+what makes the rule branch finitely, finding 132); `zc` closes the rule off at those variables; and
+the reduct's position is a test — strictly inside one of the `lᵢ`, or closed and normal, where
+normality for the renamed rules is normality for the rules (`normal_renClosure_iff`).
+
+**Both rules cut the system in two and put their block at the cut, and the enumerators take one
+cut: the end.** That costs nothing in soundness — the rule allows any cut — and it is the cut whose
+conditions are *weakest*, the recipes' legality and the values' being covered both being read in
+`Γ₁`. It is also the position the thesis' own `XContext₁Step.move` and `XContext₂Step.move` show is
+available, up to the arity zone the block belongs to; making that precise is completeness' business.
+It is also what makes the search usable: with every cut enumerated, `examples/decrypt.txt` did not
+finish in four minutes; with one, it answers in fifteen seconds.
+
+And `Context-1` is what the protocol examples need. `examples/decrypt.txt` is the Dolev–Yao
+decryption: the frame publishes a ciphertext and its key, the constraint asks for the plaintext,
+and no rule of the frame has that value while the name's symbol is private — so neither `Project`
+nor `Imitate` can meet the constraint and the attacker has to **learn to decrypt**. The tool
+answers it, and the witness it prints is `X2 ↦ dec(w0,w1)`: the rule `Context-1` added to the frame,
+used by `Project`, with the key's own constraint met by the frame's second parameter.
 
 ### 4 · `Compute/Search.lean` — the procedure — **the sound half is done**
 Two pieces, and both are in.
@@ -368,11 +385,13 @@ a standard derivation to a resolved system, which is the right-hand side of
 
 What is **not** done, and why.
 
-* **Completeness.** One of the ten rules is missing from the main steps (`Context-1`), so a
-  system that needs it is not found; and the bound on a standard derivation's *length* — what would
-  turn "not found within these bounds" into "unsatisfiable" — is finding 120's open end. So `false`
-  means *not found*, never *unsatisfiable*, and the statement to aim for stays
-  `Satisfiable → ∃ n, search n … = true`.
+* **Completeness.** All ten rules are now enumerated, so what is left is the three things a
+  completeness proof needs and the search does not have: a *covering* statement per rule
+  (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
+  rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
+  lemmas are what would show that costs nothing — and the bound on a standard derivation's
+  *length*, which is finding 120's open end. So `false` still means *not found*, never
+  *unsatisfiable*, and the statement to aim for stays `Satisfiable → ∃ n, search n … = true`.
 * **The `Fail` verdict.** `Fail` answers `none`, so it is a verdict rather than a step, and the
   search does not use it yet: a system where `stepFail` fires has no solution, which is the one
   negative answer available before completeness.
@@ -421,6 +440,11 @@ variable a *rule* invented comes out with whichever letter its index falls under
 A fifth example comes with the constants: `examples/freeconst.txt` asks for `p7` and is answered by
 `Imitate` alone at a nullary public symbol, with no rule of the frame at all — the attacker builds a
 public constant itself, which is exactly what makes Proposition 4.5(1)'s construction work.
+
+**The sixth example is the one that needed the last rule.** `examples/decrypt.txt` is the Dolev–Yao
+decryption, and the tool answers it with `X2 ↦ dec(w0,w1)` — the rule `Context-1` adds to the frame,
+used by `Project`. It is not pinned at compile time: the search takes about fifteen seconds
+*compiled*, and `#eval` interprets.
 
 What the examples show, which is the honest measure of how far the stack works: `examples/fail.txt`
 is answered by `Fail` alone; `examples/constrain.txt` by one `Constrain`, printing the unifier's

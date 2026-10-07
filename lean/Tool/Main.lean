@@ -16,9 +16,10 @@ three, and the third is not a failure of the input but of the search's bounds:
   many free public constants, and `Tool.freeConstsInfinite_sig` proves it;
 * **unsatisfiable**: `Fail` applies — a constraint asks for a term whose head is private and no
   environment rule meets it — which is `XStep Γ none` (`Compute.stepFail_sound`);
-* **not found**: neither, within the bounds given. One of the ten rules is not yet enumerated
-  (`Context-1`, the branch that adds an environment rule) and the bound on a standard derivation's
-  length is still open, so this verdict is the honest one and says nothing about the problem.
+* **not found**: neither, within the bounds given. All ten rules are enumerated, but a *covering*
+  statement per rule, the `Context` rules' positional condition and the bound on a standard
+  derivation's length are still open, so this verdict is the honest one and says nothing about the
+  problem.
 -/
 
 namespace Tool
@@ -87,8 +88,7 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
         "and no environment rule meets it"
     else
       "not found — no resolved system within the search bounds (depth and phases), " ++
-        "which says nothing about the problem: one of the ten rules (Context-1) " ++
-          "is not enumerated yet"
+        "which says nothing about the problem: the search's completeness is still open"
 
 /-- The entry point. -/
 def main (args : List String) : IO UInt32 := do

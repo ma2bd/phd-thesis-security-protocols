@@ -222,17 +222,20 @@ section Main
 
 variable [Fresh S α] [DecidablePred (Kinds.Pub (S := S))]
 
-/-- The main steps the search takes: five of the six, `Context-1` being the gap. -/
+/-- **The main steps the search takes: all six.** `Discard` is the one with a priority of its own,
+so it is taken by `discardReach` rather than here. -/
 def mainSteps (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ ++ stepContext₂ fuel R₀ Γ
+  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ ++
+    stepContext₁ fuel R₀ Γ ++ stepContext₂ fuel R₀ Γ
 
 theorem mainSteps_sound {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
     (h : Δ ∈ mainSteps fuel R₀ Γ) : XMainStep (renClosure R₀.toRules) Γ Δ := by
-  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append] at h
-  rcases h with ((h | h) | h) | h
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append] at h
+  rcases h with (((h | h) | h) | h) | h
   · exact stepConstrain_sound h
   · exact stepNarrow_sound h
   · exact stepRelate_sound h
+  · exact stepContext₁_sound h
   · exact stepContext₂_sound h
 
 end Main

@@ -3,10 +3,14 @@ import Tool.Main
 /-!
 # The tool's pins
 
-The five examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
+Five of the six examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
 *instances* compute; these pin that the **procedure answers**, and they are the regression test for
-every layer at once: the parser, the eight enumerators, the unifier, the equality oracle and the
+every layer at once: the parser, the ten enumerators, the unifier, the equality oracle and the
 search's phase structure all have to work for a verdict to come out right.
+
+The sixth, `examples/decrypt.txt`, is **not** pinned: it is the one that needs `Context-1`, and the
+search takes about fifteen seconds *compiled*. `#eval` interprets, so pinning it would cost minutes
+on every rebuild of this file. It is run from the command line instead.
 -/
 
 namespace Tool
