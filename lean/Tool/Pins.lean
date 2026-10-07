@@ -3,7 +3,7 @@ import Tool.Main
 /-!
 # The tool's pins
 
-The four examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
+The five examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
 *instances* compute; these pin that the **procedure answers**, and they are the regression test for
 every layer at once: the parser, the eight enumerators, the unifier, the equality oracle and the
 search's phase structure all have to work for a verdict to come out right.
@@ -27,6 +27,12 @@ namespace Tool
 #guard_msgs in
 #eval match parseProblem
     "pub w0\npub w1\nknow w0 n1\nknow w1 n2\nded X2 x1\neq x1 enc(n1,n2)" with
+  | .error e => e
+  | .ok p => verdict 200 6 3 p
+
+/-- info: "satisfiable — a standard derivation reaches this resolved system:\n  σ     X1 ↦ p7\n  norm  p7 ∈ 𝒩\n  σ     x1 ↦ p7" -/
+#guard_msgs in
+#eval match parseProblem "ded X1 x1\neq x1 p7" with
   | .error e => e
   | .ok p => verdict 200 6 3 p
 

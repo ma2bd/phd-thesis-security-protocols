@@ -347,11 +347,22 @@ What is **not** done, and why.
 `lake exe decide-constraints <file>`, or with the problem on standard input. Three files: the parser,
 the printer and the verdict, and the pins that run the four examples of `examples/` at compile time.
 
-**The signature is fixed** — §3.6's handshake example, the one the development's own pins run on — so
-what the input describes is the frame, the constraints and the rewrite rules, not the symbols. A
-signature parser would make the `Signature` value depend on the input, and then every instance the
-procedure needs (`Kinds`, the decidability of being public, the fresh supply) would have to be built
-alongside it; that is engineering with no proof content, and it is deliberately left for later.
+**The signature is fixed**, and it is *not* §3.6's handshake one. §3.1.1 makes a standing
+assumption the rest of the specification never uses and that §4.1 **spends**: infinitely many free
+public constants of each sort, out of which Proposition 4.5(1) builds a resolved system's solution.
+The handshake signature does not have them — its public symbols are `enc`, `dec`, `f` and the
+channel, of which only the channel is a constant — so at that signature "resolved" does not mean
+"satisfiable", and a tool whose verdict is about satisfiability needs another. `Tool/Sig.lean` is
+that: the handshake's symbols together with a countable supply of public constants, and the
+assumption is a **theorem** there (`freeConstsInfinite_sig`), given only that the input's rules do
+not mention those constants. The one general fact it needed is that a symbol a theory does not
+mention is free for it (`freeSyn_of_not_occurs`), which is what the thesis means every time it says
+"constante libre" and which the development did not have.
+
+What the input still does not describe is the symbols. A signature parser would make the
+`Signature` value depend on the input, and then every instance the procedure needs (`Kinds`, the
+decidability of being public, the fresh supply) would have to be built alongside it; that is
+engineering with no proof content, and it is deliberately left for later.
 
 One thing the format gets right that a writer would get wrong. §4.1 asks the three kinds of
 variable — a value's `x`, a constraint's `X`, a parameter `w` — to be **disjoint**, and the
@@ -362,10 +373,17 @@ variable a *rule* invented comes out with whichever letter its index falls under
 **Three verdicts, and the third is about the search, not the problem.**
 
 * *satisfiable*, with the resolved system printed: the search exhibited a standard derivation to it,
-  which is `sol_iff_exists_resolved`'s right-hand side (`searchFind_sound`).
+  which is `sol_iff_exists_resolved`'s right-hand side (`searchFind_sound`) — so the problem has a
+  solution, **conditionally on the chapter's hypotheses about the input**, which no tool can check:
+  `ℛ` convergent and terminating, `ℛ` and `E` agreeing, the subterm property. §3.1.1's assumption is
+  not among them, being a theorem at this signature.
 * *unsatisfiable*: `Fail` applies at the input — `XStep Γ none` (`stepFail_sound`).
 * *not found*: neither, within the bounds. Two of the ten rules are not enumerated and the bound on a
   derivation's length is finding 120's open end, so this says nothing about the problem.
+
+A fifth example comes with the constants: `examples/freeconst.txt` asks for `p7` and is answered by
+`Imitate` alone at a nullary public symbol, with no rule of the frame at all — the attacker builds a
+public constant itself, which is exactly what makes Proposition 4.5(1)'s construction work.
 
 What the examples show, which is the honest measure of how far the stack works: `examples/fail.txt`
 is answered by `Fail` alone; `examples/constrain.txt` by one `Constrain`, printing the unifier's

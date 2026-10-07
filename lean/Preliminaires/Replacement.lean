@@ -261,6 +261,13 @@ theorem conv_of_step_replaces {E₀ : Rules S α} {ρ : ElemRepl S α}
         rw [Replaces.unique (hall₁ j) h2]
         exact Relation.EqvGen.refl _
 
+/-- **A symbol the theory does not mention is free**, syntactically: the theory is its own set of
+axioms. The thesis says "constante libre" of every constant it introduces fresh, and this is why it
+may — the condition is on `E`, not on the constant. -/
+theorem freeSyn_of_not_occurs {h : S.Op}
+    (hE : ∀ p ∈ E, ¬ Occurs h p.lhs ∧ ¬ Occurs h p.rhs) : FreeSyn E h :=
+  ⟨E, fun _ hp => Relation.EqvGen.rel _ _ (Step.of_mem hp), hE, fun _ _ _ h => h⟩
+
 /-- **(1) ⇒ (2) of Theorem-definition 2.2.** -/
 theorem freeSem_of_freeSyn {h : S.Op} (hfree : FreeSyn E h) : FreeSem E h := by
   obtain ⟨E₀, hsound, hfree₀, hgen⟩ := hfree

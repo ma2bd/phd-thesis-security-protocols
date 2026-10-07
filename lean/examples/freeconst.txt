@@ -1,0 +1,4 @@
+# A free public constant: the attacker can always build one, so a constraint asking for it
+# is met by Imitate with no rule of the frame at all.
+ded X1 x1
+eq x1 p7

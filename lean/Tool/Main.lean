@@ -7,8 +7,12 @@ import Tool.Parse
 three, and the third is not a failure of the input but of the search's bounds:
 
 * **satisfiable**, with the resolved system printed: the search exhibited a standard derivation to
-  it, which is the right-hand side of `sol_iff_exists_resolved`, so the problem has a solution
-  (`Compute.searchFind_sound`);
+  it (`Compute.searchFind_sound`), which is the right-hand side of `sol_iff_exists_resolved` — so
+  the problem has a solution, *conditionally on the chapter's own hypotheses about the input*,
+  which a tool cannot check: `ℛ` convergent and terminating, `ℛ` and `E` agreeing, the subterm
+  property.
+  §3.1.1's standing assumption is **not** among them here: the tool's signature has the infinitely
+  many free public constants, and `Tool.freeConstsInfinite_sig` proves it;
 * **unsatisfiable**: `Fail` applies — a constraint asks for a term whose head is private and no
   environment rule meets it — which is `XStep Γ none` (`Compute.stepFail_sound`);
 * **not found**: neither, within the bounds given. Two of the ten rules are not yet enumerated (the
@@ -18,7 +22,7 @@ three, and the third is not a failure of the input but of the search's bounds:
 
 namespace Tool
 
-open Preliminaires Specification Specification.Handshake Compute
+open Preliminaires Specification Compute
 
 /-! ## Printing -/
 
@@ -29,9 +33,9 @@ def showTerm : ∀ {τ : sig.Srt}, Term sig var τ → String
     match f, ts with
     | .enc, ts => s!"enc({showTerm (ts 0)},{showTerm (ts 1)})"
     | .dec, ts => s!"dec({showTerm (ts 0)},{showTerm (ts 1)})"
-    | .ffun, ts => s!"f({showTerm (ts 0)})"
-    | .chan, _ => "c"
+    | .fn, ts => s!"f({showTerm (ts 0)})"
     | .nm i, _ => s!"n{i}"
+    | .pc i, _ => s!"p{i}"
 
 /-- A value, there being one index. -/
 def showVal (t : Val sig var Unit ()) : String := showTerm (t ())

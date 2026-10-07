@@ -1,5 +1,4 @@
-import Compute.Search
-import Specification.Handshake
+import Tool.Sig
 
 /-!
 # Reading a problem
@@ -23,14 +22,14 @@ norm  <value>                 a normality condition
 rule  <term> <term>           a rewrite rule of ℛ (also read as an equation of E)
 ```
 
-with terms `enc(t,u)`, `dec(t,u)`, `f(t)`, `c`, `n3` (a name), `x3` (a variable), `X3`/`w3` (the
-same variables, written as the thesis writes the second-order ones and the parameters). A line
-starting with `#` is a comment.
+with terms `enc(t,u)`, `dec(t,u)`, `f(t)`, `n3` (a name), `p3` (a free public constant), `x3` (a
+variable), `X3`/`w3` (the same variables, written as the thesis writes the second-order ones and the
+parameters). A line starting with `#` is a comment.
 -/
 
 namespace Tool
 
-open Preliminaires Specification Specification.Handshake Compute
+open Preliminaires Specification Compute
 
 /-- The problem a file describes. -/
 structure Problem where
@@ -68,6 +67,10 @@ def showVarName (n : ℕ) : String :=
 def nameIndex? (t : String) : Option ℕ :=
   if t.startsWith "n" then (t.drop 1).toNat? else none
 
+/-- And a public constant's off `p12`. -/
+def constIndex? (t : String) : Option ℕ :=
+  if t.startsWith "p" then (t.drop 1).toNat? else none
+
 /-! ## Terms -/
 
 /-- **Reading a term**, with the tokens that are left. The recursion is on a fuel rather than on
@@ -77,10 +80,11 @@ def parseTerm : Nat → List String → Except String (Term sig var () × List S
   | 0, _ => .error "the term is nested too deeply"
   | _ + 1, [] => .error "a term was expected"
   | n + 1, t :: rest =>
-    if t = "c" then .ok (chanT, rest)
-    else match nameIndex? t with
+    match nameIndex? t with
       | some i => .ok (nmT i, rest)
-      | none => match varIndex? t with
+      | none => match constIndex? t with
+        | some i => .ok (pcT i, rest)
+        | none => match varIndex? t with
         | some i => .ok (Term.var i, rest)
         | none =>
           if t = "enc" ∨ t = "dec" then
