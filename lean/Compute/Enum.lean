@@ -6,17 +6,28 @@ import Procedure.Progress
 
 `Compute/Complete.lean` proves the ten coverings and reduces the search's completeness to one
 statement: that a standard derivation to a resolved system can be replaced by one **the enumerators
-make** (`XStdEnum`). That is not a consequence of the coverings, because three of the things a rule
+make** (`XStdEnum`). That is not a consequence of the coverings, because two of the things a rule
 leaves free are fixed by an enumerator and no renaming relates two of its readings (finding 140):
 
 * the **record list** every rule that unifies keeps — the thesis writes `supp(σ)σ`, a set;
-* the **order** a decomposition lists each group of holes in, for the two `Context` rules;
-* the **cut** a `Context` block goes at, which the thesis' `k ∈ {0,…,k₀}` leaves open.
+* the **order** a decomposition lists each group of holes in, for the two `Context` rules.
 
-All three are choices the *construction* is free to make, since §4.4's lemmas read them at an
-arbitrary datum. So the obligation is discharged by re-running §4.4 at the enumerators' data, and
-this file is that re-run, one rule at a time. Nothing here is a new fact about the world: each
-lemma is the chapter's own case with its free choice instantiated.
+Both are choices the *construction* is free to make, since §4.4's lemmas read them at an arbitrary
+datum. So the obligation is discharged by re-running §4.4 at the enumerators' data, and this file is
+that re-run, one rule at a time. Nothing here is a new fact about the world: each lemma is the
+chapter's own case with its free choice instantiated.
+
+A third stood with them, the **cut** a `Context` block goes at, and it is gone the other way round:
+it was not slack at all, and the enumerators now range over the cuts (finding 141). Finding 142 is
+the same kind of correction at the *orientation* of the `Context` rules' problem.
+
+**Where the re-run stands.** `Constrain`'s case and `Narrowing`'s are done
+(`exists_constrain_covered_of_not_resolved`, `exists_narrowing_covered_of_redex`); `Relate`'s needs
+nothing, inventing no list (`mainCovered_relate_of_xRule`). For the two `Context` rules both choices
+are discharged — the unifier by `exists_unify_context_fix` and the decomposition by
+`exists_context_data_canon` — and what is left is signature work rather than mathematics:
+`exists_context_step` chooses its decomposition at the top and its unifier in the middle, so it has
+to be split at both and made to expose the datum its covering is read at.
 -/
 
 namespace Compute
@@ -24,6 +35,28 @@ namespace Compute
 open Preliminaires Specification Procedure
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-! ## Relate
+
+Nothing to re-run: the rule invents one name for the constraint it adds and records no list, so the
+construction's step is already one the enumerator makes, up to the transposition of the two names
+and at every fuel. `XRule` is by definition the membership the covering reads.
+-/
+
+section Relate
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
+
+/-- **`Relate`'s case is covered as it stands.** -/
+theorem mainCovered_relate_of_xRule {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
+    {υ : S.Srt} {X₀ : α υ} {M₀ : Term S α υ} {t₀ : Val S α ι υ} (hrule : XRule Γ M₀ t₀)
+    (hX₀ : (⟨υ, X₀⟩ : Sigma α) ∉ xVars Γ) :
+    MainCovered fuel R₀ Γ
+      (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀]) :=
+  mainCovered_relate hrule hX₀
+
+end Relate
 
 /-! ## Constrain
 
