@@ -253,6 +253,13 @@ oracle of layer 1.
 -- through `enc` as well — and the three groups are read off each: at the coarsest the term itself
 -- is the one `lᵢ`; in the middle `enc(x0,x1)` is the `lᵢ` and `x1` a `yᵢ`, being a variable of it;
 -- at the finest there is no `lᵢ` and the two variables are `z_j`s.
+--
+-- This is the thesis' own table (`ex:decomp_sym`, procedure.tex:919) **including the line it
+-- crossed out**: the two *proper* decompositions it lists are `D₁ = dec(enc(w₁,w₂),w₂)` with
+-- `n = p = 0, q = 2` and `D₂ = dec(w₁,w₂)` with `n = p = 1, q = 0`, which are the last two triples
+-- below; the first, `(1, 0, 0)`, is the bare hole `D₃ = w₁` the thesis commented out, and what
+-- excludes it is properness — a test the enumerators make (`isApp d.ctx`) rather than a condition
+-- on the enumeration.
 /-- info: (3, (1, 0, 0), (1, 1, 0), 0, 0, 2) -/
 #guard_msgs in
 #eval

@@ -456,6 +456,21 @@ A fifth example comes with the constants: `examples/freeconst.txt` asks for `p7`
 `Imitate` alone at a nullary public symbol, with no rule of the frame at all — the attacker builds a
 public constant itself, which is exactly what makes Proposition 4.5(1)'s construction work.
 
+**Two of the thesis' own worked examples come out of the tool, which is the best check there is
+that the rules were read right.**
+
+* `ex:decomp_sym` (procedure.tex:919) lists the decompositions of `dec(enc(x,y),y)`: two proper
+  ones, `D₁ = dec(enc(w₁,w₂),w₂)` with `n = p = 0, q = 2` and `D₂ = dec(w₁,w₂)` with
+  `n = p = 1, q = 0`. `decompList` produces exactly those, plus the bare hole the thesis crossed
+  out — properness being a test the enumerators make rather than a condition on the enumeration
+  (`Compute/Smoke.lean`'s last pin).
+* The example at procedure.tex:1508 instantiates `Context-1` at that rule and its second
+  decomposition, and writes out what the step adds: `Φ ∪ {dec(M₁,Y₁) ⊢ x₁}`,
+  `Ψ ∪ {dec(M₁,Y₁) ⋈ dec(M₁,Y₁)}` — "équivalent à `Ψ`", the thesis notes — `𝒞 ∪ {Y₁ ⊢? y₁}` and
+  `𝒩 ∪ {enc(x₁,y₁)}`. That is **line for line** what the tool prints on
+  `examples/decrypt.txt`: `know dec(w0,w1) ▷ n1`, `eqn ∀0. dec(w0,w1) ⋈ dec(w0,w1)`, the constraint
+  for the key met by `Project`, and `norm enc(n1,n2) ∈ 𝒩`.
+
 **And the eleventh is §3.6's own protocol.** `examples/handshake.txt` asks S-equivalence at the two
 frames the handshake leaves behind: a challenge `enc(n1,n2)`, a reply, and the key — the reply being
 the protocol's `enc(f(n1),n2)` in one frame and a random `enc(n3,n2)` in the other. The tool finds

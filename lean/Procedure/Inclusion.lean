@@ -1351,7 +1351,13 @@ solutions ("quitte à renommer les constantes libres"), the recipes are legal at
 (`subst_replaceConsts_canonFrom_of_xSatBy` gives this at `Σ`), the equations of `Ψ` hold in `Σ'`'s
 frame read at each prefix (`conv_dsubst_of_xLinked` gives this from ¬(2) and `θ, λ ⊨ Σ`), and the
 level condition. Discharging *those* from the standardness of the pair is what is left of the
-criterion. -/
+criterion.
+
+Every one of them is asked **at the constraints of `Σ'` only**, which is where the proof uses them
+and is what makes them conditions a renaming can discharge: the system has finitely many
+constraints, while the variable supply it is read over is infinite, so the same hypotheses
+quantified over *every* variable — which is how they first went down — are not what "quitte à
+renommer les constantes libres" delivers. -/
 theorem sol_of_canonical_sol [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infinite (α υ)]
     {Γ : XSystem S α ι}
     {Γ' : CSystem S α ι} {rc θ₀' : Subst S α α} {W : ∀ υ : S.Srt, α υ → α υ}
@@ -1363,10 +1369,13 @@ theorem sol_of_canonical_sol [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infini
       ¬ OccursAny (Replaced hc.backSo) (t i))
     (hocceq : ∀ (υ : S.Srt) (u v : Val S α ι υ), Item.eq u v ∈ Γ' → ∀ i : ι,
       ¬ OccursAny (Replaced hc.backSo) (u i) ∧ ¬ OccursAny (Replaced hc.backSo) (v i))
-    (hθfree : ∀ (υ : S.Srt) (z : α υ), ¬ OccursAny (Replaced hc.backSo) (θ υ z))
-    (hrcfree : ∀ (υ : S.Srt) (Z : α υ), ¬ OccursAny (Replaced hc.backSo) (rc υ Z))
-    (hinvert : ∀ (υ : S.Srt) (z : α υ),
-      (replaceConsts hc.backSo (θ₀' υ z)).subst rc = rc υ (W υ z))
+    (hθfree : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → ¬ OccursAny (Replaced hc.backSo) (θ υ z))
+    (hrcfree : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ → ¬ OccursAny (Replaced hc.backSo) (rc υ (W υ z)))
+    (hinvert : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
+      Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+        (replaceConsts hc.backSo (θ₀' υ z)).subst rc = rc υ (W υ z))
     (hlink : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ),
       Γ' = Γ₁ ++ Item.ded z :: Γ₂ → ∀ i : ι,
         Conv E ((θ υ z).subst fun ν y => fo θ₀' Γ₁ ν y i)
@@ -1376,7 +1385,8 @@ theorem sol_of_canonical_sol [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infini
         hc.backSo f = some M →
           (M.subst rc).subst (fun ν y => lv' ν y i)
             = (M.subst rc).subst fun ν y => fo θ Γ₁ ν y i)
-    (hfix : ∀ (υ : S.Srt) (z : α υ), ∀ p ∈ (θ₀' υ z).varFinset, rc p.1 p.2 = Term.var p.2) :
+    (hfix : ∀ (Γ₁ Γ₂ : CSystem S α ι) (υ : S.Srt) (z : α υ), Γ' = Γ₁ ++ Item.ded z :: Γ₂ →
+      ∀ p ∈ (θ₀' υ z).varFinset, rc p.1 p.2 = Term.var p.2) :
     Sol E Γ' θ := by
   have htransfer : ∀ {ν : S.Srt} {t : Term S α ν},
       ¬ OccursAny (Replaced hc.backSo) t →
@@ -1389,8 +1399,9 @@ theorem sol_of_canonical_sol [Kinds S] [Subsingleton ι] [∀ υ : S.Srt, Infini
       htransfer (hocceq υ u v hmem i).2⟩)
   intro Γ₁ Γ₂ υ z hdec hC i
   obtain rfl : i = i₀ := Subsingleton.elim i i₀
-  exact conv_dsubst_ded_step_cs i hc lv' hC (hθfree υ z) (hrcfree υ (W υ z))
-    (hlink Γ₁ Γ₂ υ z hdec i) (hinvert υ z) (hlevel Γ₁ Γ₂ υ z hdec i) (hfix υ z)
+  exact conv_dsubst_ded_step_cs i hc lv' hC (hθfree Γ₁ Γ₂ υ z hdec)
+    (hrcfree Γ₁ Γ₂ υ z hdec) (hlink Γ₁ Γ₂ υ z hdec i) (hinvert Γ₁ Γ₂ υ z hdec)
+    (hlevel Γ₁ Γ₂ υ z hdec i) (hfix Γ₁ Γ₂ υ z hdec)
 
 end BackwardEqv
 
