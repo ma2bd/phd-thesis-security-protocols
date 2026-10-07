@@ -933,7 +933,7 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
-    (hu : unify fuel (d.ls.map fun q => (⟨q.1, tv q.1 q.2 (default : ι), q.2⟩ : Rule S α)) []
+    (hu : unify fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
       = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
@@ -1081,11 +1081,15 @@ theorem mainCovered_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     intro i
     rw [hmapeq i, eqs_ren_of_decomp hinvχ d tv i]
     exact Mgu.ren hinvχ (hmgu i)
-  have hu' : unify fuel (ctxProblem cs (d.ren hinvχ).ls) [] = .success (Assoc.ren χ σa) := by
-    rw [ctxProblem, hmapeq (default : ι), eqs_ren_of_decomp hinvχ d tv (default : ι),
+  have hmapeq' : ∀ i : ι,
+      ((d.ren hinvχ).ls.map fun q => (⟨q.1, q.2, tvOf cs q.1 q.2 i⟩ : Rule S α))
+        = (d.ren hinvχ).ls.map fun q => (⟨q.1, q.2, tvRen χ χ' tv q.1 q.2 i⟩ : Rule S α) :=
+    fun i => List.map_congr_left fun q hq => by rw [htvls q hq]
+  have hu' : unify fuel (ctxMatch cs (d.ren hinvχ).ls) [] = .success (Assoc.ren χ σa) := by
+    rw [ctxMatch, hmapeq' (default : ι), eqs_ren_of_decomp' hinvχ d tv (default : ι),
       show ([] : Assoc S α) = Assoc.ren χ [] from rfl]
     change unify fuel (eqnsRen χ (d.ls.map fun q =>
-      (⟨q.1, tv q.1 q.2 (default : ι), q.2⟩ : Rule S α))) (Assoc.ren χ [])
+      (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α))) (Assoc.ren χ [])
         = Answer.success (Assoc.ren χ σa)
     rw [unify_ren hinvχ.left, hu]
     rfl
@@ -1331,7 +1335,7 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     (hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1)
     (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
     (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
-    (hu : unify fuel (d.ls.map fun q => (⟨q.1, tv q.1 q.2 (default : ι), q.2⟩ : Rule S α)) []
+    (hu : unify fuel (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
       = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
@@ -1474,11 +1478,15 @@ theorem mainCovered_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ 
     intro i
     rw [hmapeq i, eqs_ren_of_decomp hinvχ d tv i]
     exact Mgu.ren hinvχ (hmgu i)
-  have hu' : unify fuel (ctxProblem cs (d.ren hinvχ).ls) [] = .success (Assoc.ren χ σa) := by
-    rw [ctxProblem, hmapeq (default : ι), eqs_ren_of_decomp hinvχ d tv (default : ι),
+  have hmapeq' : ∀ i : ι,
+      ((d.ren hinvχ).ls.map fun q => (⟨q.1, q.2, tvOf cs q.1 q.2 i⟩ : Rule S α))
+        = (d.ren hinvχ).ls.map fun q => (⟨q.1, q.2, tvRen χ χ' tv q.1 q.2 i⟩ : Rule S α) :=
+    fun i => List.map_congr_left fun q hq => by rw [htvls q hq]
+  have hu' : unify fuel (ctxMatch cs (d.ren hinvχ).ls) [] = .success (Assoc.ren χ σa) := by
+    rw [ctxMatch, hmapeq' (default : ι), eqs_ren_of_decomp' hinvχ d tv (default : ι),
       show ([] : Assoc S α) = Assoc.ren χ [] from rfl]
     change unify fuel (eqnsRen χ (d.ls.map fun q =>
-      (⟨q.1, tv q.1 q.2 (default : ι), q.2⟩ : Rule S α))) (Assoc.ren χ [])
+      (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α))) (Assoc.ren χ [])
         = Answer.success (Assoc.ren χ σa)
     rw [unify_ren hinvχ.left, hu]
     rfl

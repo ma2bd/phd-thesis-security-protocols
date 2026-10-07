@@ -2608,6 +2608,22 @@ theorem eqs_ren_of_decomp [Kinds S] [DecidableEq (Sigma α)] (hinv : RenInv ρ �
   rw [h1]
   rfl
 
+/-- **The same with the hole's term on the left**, which is the orientation §2.2's algorithm has to
+read the problem at for its answer to be the oriented unifier (finding 142). -/
+theorem eqs_ren_of_decomp' [Kinds S] [DecidableEq (Sigma α)] (hinv : RenInv ρ σ) {τ₀ : S.Srt}
+    {l : Term S α τ₀} (d : Decomp l)
+    (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (i : ι) :
+    ((d.ren hinv).ls.map fun q => (⟨q.1, q.2, tvRen ρ σ tv q.1 q.2 i⟩ : Rule S α))
+      = (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 i⟩ : Rule S α)).map (substEqn ρ.toSubst) := by
+  rw [Decomp.ren_ls, List.map_map, List.map_map]
+  refine List.map_congr_left fun q _ => ?_
+  have h1 : tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2) i = (tv q.1 q.2 i).subst ρ.toSubst := by
+    rw [tvRen_ren hinv, isubst_diag_apply]
+  change (⟨q.1, holeRen ρ q.1 q.2, tvRen ρ σ tv q.1 (holeRen ρ q.1 q.2) i⟩ : Rule S α)
+    = ⟨q.1, (q.2).subst ρ.toSubst, (tv q.1 q.2 i).subst ρ.toSubst⟩
+  rw [h1]
+  rfl
+
 /-- **Reading a renamed context under the re-indexed recipes is reading it and then renaming** —
 the commutation both `Context` rules' recipes need. -/
 theorem subst_rcpRen (hinv : RenInv ρ σ) (rcp : Subst S (Hole S α) α) {τ : S.Srt}

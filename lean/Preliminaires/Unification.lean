@@ -129,6 +129,24 @@ theorem Mgu.congr {σ : Subst S α α} {eqs eqs' : List (Rule S α)}
     (h : ∀ θ : Subst S α α, UnifiesAll θ eqs ↔ UnifiesAll θ eqs') (hm : Mgu σ eqs) :
     Mgu σ eqs' := ⟨(h σ).mp hm.unifies, fun θ hθ => hm.general θ ((h θ).mpr hθ)⟩
 
+/-- **A system read the other way round has the same solutions.** -/
+theorem unifiesAll_swap {σ : Subst S α α} {eqs : List (Rule S α)} :
+    UnifiesAll σ (eqs.map fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α)) ↔ UnifiesAll σ eqs := by
+  constructor
+  · intro h e he
+    exact (h ⟨e.1, e.2.2, e.2.1⟩ (List.mem_map_of_mem he)).symm
+  · intro h e he
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    exact (h e' he').symm
+
+/-- **So an mgu of a system is an mgu of the system read the other way round.** §2.2's algorithm is
+*not* indifferent to the orientation — `varSide` prefers the **left** side's variable, which is what
+decides which of the two variables of a variable-variable equation the answer moves — but `Mgu` is,
+and that is what lets a rule's premise be read at either orientation (finding 142). -/
+theorem Mgu.swap {σ : Subst S α α} {eqs : List (Rule S α)} (h : Mgu σ eqs) :
+    Mgu σ (eqs.map fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α)) :=
+  h.congr fun _ => unifiesAll_swap.symm
+
 /-- The identity is a most general unifier of a list of identities. -/
 theorem mgu_id {eqs : List (Rule S α)} (h : ∀ e ∈ eqs, e.lhs = e.rhs) :
     Mgu (Term.idSubst : Subst S α α) eqs :=

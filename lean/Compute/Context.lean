@@ -354,12 +354,15 @@ section Problems
 
 variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
 
-/-- **The unification problem**: at each hole of `d.ls`, the value its rule computes against the
-term it stands for. -/
-def ctxProblem (cs : List (HoleRule S α ι)) (ls : List (Sigma (Hole S α))) : Eqns S α :=
-  ls.map fun q => ⟨q.1, tvOf cs q.1 q.2 (default : ι), q.2⟩
+/-- **The problem the step solves**: at each hole of `d.ls`, the term it stands for against the
+value the rule chosen there computes — the hole's term on the **left**.
 
-/-- **And the matching problem**, the same pairs the other way round. -/
+The orientation is not a presentation choice. §2.2's algorithm prefers the left side's variable
+(`varSide`), so with the hole's term on the left its answer moves the *rule's* variables and leaves
+the system's alone — which is exactly the **oriented** unifier the two `Context` rules need, finding
+130's `hμfix` being unsatisfiable by any other when the problem has a common matcher. Read the other
+way round the algorithm would answer with a unifier that moves a variable of the system, the rule's
+own premise would fail, and the enumerator would list no step at all in that case (finding 142). -/
 def ctxMatch (cs : List (HoleRule S α ι)) (ls : List (Sigma (Hole S α))) : Eqns S α :=
   ls.map fun q => ⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩
 
@@ -367,19 +370,19 @@ def ctxMatch (cs : List (HoleRule S α ι)) (ls : List (Sigma (Hole S α))) : Eq
 def ctxMatches (eqs : Eqns S α) : Bool := (matchEqns (Eqns.measure eqs + 1) eqs []).isSome
 
 /-- **What the problem's variables are**: the holes' own and their values'. -/
-theorem mem_eqnVars_ctxProblem [Subsingleton ι] {cs : List (HoleRule S α ι)} :
-    ∀ {ls : List (Sigma (Hole S α))} {p : Sigma α}, p ∈ eqnVars (ctxProblem cs ls) →
+theorem mem_eqnVars_ctxMatch [Subsingleton ι] {cs : List (HoleRule S α ι)} :
+    ∀ {ls : List (Sigma (Hole S α))} {p : Sigma α}, p ∈ eqnVars (ctxMatch cs ls) →
     ∃ q ∈ ls, p ∈ Val.vars (tvOf cs q.1 q.2) ∪ ↑(q.2).varFinset
-  | [], p, hp => by rw [ctxProblem] at hp; simp at hp
+  | [], p, hp => by rw [ctxMatch] at hp; simp at hp
   | q :: qs, p, hp => by
-    rw [ctxProblem, List.map_cons, eqnVars_cons] at hp
+    rw [ctxMatch, List.map_cons, eqnVars_cons] at hp
     simp only [Finset.mem_union] at hp
     rcases hp with (hp | hp) | hp
+    · exact ⟨q, List.mem_cons_self .., Or.inr hp⟩
     · exact ⟨q, List.mem_cons_self .., Or.inl (by
         rw [vars_eq_varFinset (tvOf cs q.1 q.2) (default : ι)]
         exact hp)⟩
-    · exact ⟨q, List.mem_cons_self .., Or.inr hp⟩
-    · obtain ⟨q', hq', h⟩ := mem_eqnVars_ctxProblem hp
+    · obtain ⟨q', hq', h⟩ := mem_eqnVars_ctxMatch hp
       exact ⟨q', List.mem_cons_of_mem _ hq', h⟩
 
 end Problems
@@ -528,7 +531,7 @@ instance decidableContext₂Ok {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {
 def context₂At (fuel : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) (ctx' : Term S (Hole S α) τ₀) (cs : List (HoleRule S α ι)) :
     List (XSystem S α ι) :=
-  match unify fuel (ctxProblem cs d.ls) [] with
+  match unify fuel (ctxMatch cs d.ls) [] with
   | .success σ =>
     if Context₂Ok Γ₁ Γ₂ d ctx' cs σ then
       [xSubstFo (Assoc.toSubst σ)
@@ -540,7 +543,7 @@ def context₂At (fuel : Nat) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt} {l
 theorem context₂At_success {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
     {cs : List (HoleRule S α ι)} {σ : Assoc S α}
-    (h : unify fuel (ctxProblem cs d.ls) [] = .success σ) :
+    (h : unify fuel (ctxMatch cs d.ls) [] = .success σ) :
     context₂At fuel Γ₁ Γ₂ d ctx' cs =
       (if Context₂Ok Γ₁ Γ₂ d ctx' cs σ then
         [xSubstFo (Assoc.toSubst σ)
@@ -551,13 +554,13 @@ theorem context₂At_success {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀
 
 theorem context₂At_fail {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
-    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxProblem cs d.ls) [] = .fail) :
+    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxMatch cs d.ls) [] = .fail) :
     context₂At fuel Γ₁ Γ₂ d ctx' cs = [] := by
   rw [context₂At, h]
 
 theorem context₂At_outOfFuel {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
-    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxProblem cs d.ls) [] = .outOfFuel) :
+    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxMatch cs d.ls) [] = .outOfFuel) :
     context₂At fuel Γ₁ Γ₂ d ctx' cs = [] := by
   rw [context₂At, h]
 
@@ -569,7 +572,7 @@ theorem context₂At_sound [Subsingleton ι] {R : Rules S α} {fuel : Nat}
     (hinst' : ctx'.subst (fun _ m => m) = r)
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
     (h : Δ ∈ context₂At fuel Γ₁ Γ₂ d ctx' cs) : XMainStep R (Γ₁ ++ Γ₂) Δ := by
-  cases hu : unify fuel (ctxProblem cs d.ls) [] with
+  cases hu : unify fuel (ctxMatch cs d.ls) [] with
   | fail => rw [context₂At_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₂At_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -591,13 +594,14 @@ theorem context₂At_sound [Subsingleton ι] {R : Rules S α} {fuel : Nat}
       · -- hunif
         intro q hq
         refine (isubst_diag_eq_iff (default : ι)).mpr ?_
-        exact hmgu.unifies _ (List.mem_map.mpr ⟨q, hq, rfl⟩)
+        exact (hmgu.unifies (⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩ : Rule S α)
+          (List.mem_map.mpr ⟨q, hq, rfl⟩)).symm
       · -- hμ
         intro p hp
         refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
         exact hfosol p hc (mem_xSolvedFinset.mpr hp)
       · -- hxs
-        exact fun p hp => mem_eqnVars_ctxProblem (unify_dom_subset hu hp)
+        exact fun p hp => mem_eqnVars_ctxMatch (unify_dom_subset hu hp)
       · -- hleg
         exact hleg
       · -- hcovls
@@ -623,16 +627,17 @@ theorem context₂At_sound [Subsingleton ι] {R : Rules S α} {fuel : Nat}
       · -- hqfresh
         exact fun q hq p hp hc => hqfresh q hq p hp (mem_xVarsFinset.mpr hc)
       · -- hμvars
-        exact fun p hp q hq => mem_eqnVars_ctxProblem (himgIn p (unify_dom_subset hu hp) q hq)
+        exact fun p hp q hq => mem_eqnVars_ctxMatch (himgIn p (unify_dom_subset hu hp) q hq)
       · -- hmgu
         intro i
         have hlist : (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α))
-            = ctxProblem cs d.ls := by
-          rw [ctxProblem]
+            = (ctxMatch cs d.ls).map fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α) := by
+          rw [ctxMatch, List.map_map]
           refine List.map_congr_left fun q _ => ?_
+          simp only [Function.comp_apply]
           rw [val_apply_eq (tvOf cs q.1 q.2) i (default : ι)]
         rw [hlist]
-        exact hmgu
+        exact hmgu.swap
       · -- hμfix
         rintro i ⟨ν, hν⟩ p hp
         rcases hfix with hnone | hfixall
@@ -656,7 +661,7 @@ is one of the rule's premises, through layer 0's twins. -/
 theorem context₂At_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) {ctx' : Term S (Hole S α) τ₀} {cs : List (HoleRule S α ι)}
     {σa : Assoc S α} {μ : Subst S α α}
-    (hu : unify fuel (ctxProblem cs d.ls) [] = .success σa)
+    (hu : unify fuel (ctxMatch cs d.ls) [] = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
@@ -675,8 +680,12 @@ theorem context₂At_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSys
           (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d)) ctx' ++ Γ₂)
         ++ xRecordsFo (Assoc.dom σa) μ
       ∈ context₂At fuel Γ₁ Γ₂ d ctx' cs := by
+  have hlist : (ctxMatch cs d.ls).map (fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α))
+      = d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 (default : ι), q.2⟩ : Rule S α) := by
+    rw [ctxMatch, List.map_map]
+    rfl
   obtain rfl : μ = Assoc.toSubst σa := funext fun υ => funext fun x =>
-    (hmgu (default : ι)).eq_of_suppIn (unify_spec hu).1 hsupp
+    (hmgu (default : ι)).eq_of_suppIn (hlist ▸ (unify_spec hu).1.swap) hsupp
       (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) himgdom ⟨υ, x⟩
   rw [context₂At_success hu]
   split
@@ -889,7 +898,7 @@ instance decidableContext₁Ok {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S �
 def context₁At (fuel : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
     {l : Term S α τ₀} (d : Decomp l) (r : Term S α τ₀) (cs : List (HoleRule S α ι)) :
     List (XSystem S α ι) :=
-  match unify fuel (ctxProblem cs d.ls) [] with
+  match unify fuel (ctxMatch cs d.ls) [] with
   | .success σ =>
     if Context₁Ok R₀ Γ₁ Γ₂ d r cs σ then
       [xSubstFo (Assoc.toSubst σ)
@@ -901,7 +910,7 @@ def context₁At (fuel : Nat) (R₀ : RuleList S α) (Γ₁ Γ₂ : XSystem S α
 
 theorem context₁At_success {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
-    {σ : Assoc S α} (h : unify fuel (ctxProblem cs d.ls) [] = .success σ) :
+    {σ : Assoc S α} (h : unify fuel (ctxMatch cs d.ls) [] = .success σ) :
     context₁At fuel R₀ Γ₁ Γ₂ d r cs =
       (if Context₁Ok R₀ Γ₁ Γ₂ d r cs σ then
         [xSubstFo (Assoc.toSubst σ)
@@ -913,13 +922,13 @@ theorem context₁At_success {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : 
 
 theorem context₁At_fail {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
     {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀} {cs : List (HoleRule S α ι)}
-    (h : unify fuel (ctxProblem cs d.ls) [] = .fail) :
+    (h : unify fuel (ctxMatch cs d.ls) [] = .fail) :
     context₁At fuel R₀ Γ₁ Γ₂ d r cs = [] := by
   rw [context₁At, h]
 
 theorem context₁At_outOfFuel {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
     {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l} {r : Term S α τ₀}
-    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxProblem cs d.ls) [] = .outOfFuel) :
+    {cs : List (HoleRule S α ι)} (h : unify fuel (ctxMatch cs d.ls) [] = .outOfFuel) :
     context₁At fuel R₀ Γ₁ Γ₂ d r cs = [] := by
   rw [context₁At, h]
 
@@ -931,7 +940,7 @@ theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     (hcs : cs ∈ choiceList (Γ₁ ++ Γ₂) d.ls)
     (h : Δ ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs) :
     XMainStep (renClosureInj R₀.toRules) (Γ₁ ++ Γ₂) Δ := by
-  cases hu : unify fuel (ctxProblem cs d.ls) [] with
+  cases hu : unify fuel (ctxMatch cs d.ls) [] with
   | fail => rw [context₁At_fail hu] at h; exact absurd h (by simp)
   | outOfFuel => rw [context₁At_outOfFuel hu] at h; exact absurd h (by simp)
   | success σ =>
@@ -963,13 +972,14 @@ theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
       · -- hunif
         intro q hq
         refine (isubst_diag_eq_iff (default : ι)).mpr ?_
-        exact hmgu.unifies _ (List.mem_map.mpr ⟨q, hq, rfl⟩)
+        exact (hmgu.unifies (⟨q.1, q.2, tvOf cs q.1 q.2 (default : ι)⟩ : Rule S α)
+          (List.mem_map.mpr ⟨q, hq, rfl⟩)).symm
       · -- hμ
         intro p hp
         refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
         exact hfosol p hc (mem_xSolvedFinset.mpr hp)
       · -- hxs
-        exact fun p hp => mem_eqnVars_ctxProblem (unify_dom_subset hu hp)
+        exact fun p hp => mem_eqnVars_ctxMatch (unify_dom_subset hu hp)
       · -- hleg
         exact hleg
       · -- hcovls
@@ -995,16 +1005,17 @@ theorem context₁At_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
       · -- hqfresh
         exact fun q hq p hp hc => hqfresh q hq p hp (mem_xVarsFinset.mpr hc)
       · -- hμvars
-        exact fun p hp q hq => mem_eqnVars_ctxProblem (himgIn p (unify_dom_subset hu hp) q hq)
+        exact fun p hp q hq => mem_eqnVars_ctxMatch (himgIn p (unify_dom_subset hu hp) q hq)
       · -- hmgu
         intro i
         have hlist : (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α))
-            = ctxProblem cs d.ls := by
-          rw [ctxProblem]
+            = (ctxMatch cs d.ls).map fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α) := by
+          rw [ctxMatch, List.map_map]
           refine List.map_congr_left fun q _ => ?_
+          simp only [Function.comp_apply]
           rw [val_apply_eq (tvOf cs q.1 q.2) i (default : ι)]
         rw [hlist]
-        exact hmgu
+        exact hmgu.swap
       · -- hμfix
         rintro i ⟨ν, hν⟩ p hp
         rcases hfix with hnone | hfixall
@@ -1027,7 +1038,7 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
     {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l) {r : Term S α τ₀}
     {cs : List (HoleRule S α ι)} {σa : Assoc S α} {μ : Subst S α α}
     {rcp' : Subst S (Hole S α) α}
-    (hu : unify fuel (ctxProblem cs d.ls) [] = .success σa)
+    (hu : unify fuel (ctxMatch cs d.ls) [] = .success σa)
     (hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 i, q.2⟩ : Rule S α)))
     (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
     (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
@@ -1048,8 +1059,12 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
           (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σa d) d.zs) r ++ Γ₂)
         ++ xRecordsFo (Assoc.dom σa) μ
       ∈ context₁At fuel R₀ Γ₁ Γ₂ d r cs := by
+  have hlist : (ctxMatch cs d.ls).map (fun e => (⟨e.1, e.2.2, e.2.1⟩ : Rule S α))
+      = d.ls.map fun q => (⟨q.1, tvOf cs q.1 q.2 (default : ι), q.2⟩ : Rule S α) := by
+    rw [ctxMatch, List.map_map]
+    rfl
   obtain rfl : μ = Assoc.toSubst σa := funext fun υ => funext fun x =>
-    (hmgu (default : ι)).eq_of_suppIn (unify_spec hu).1 hsupp
+    (hmgu (default : ι)).eq_of_suppIn (hlist ▸ (unify_spec hu).1.swap) hsupp
       (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) himgdom ⟨υ, x⟩
   rw [context₁At_success hu]
   split
