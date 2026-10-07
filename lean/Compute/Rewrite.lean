@@ -293,6 +293,20 @@ theorem convDec_sound {R : RuleList S α} (hconf : Confluent R.toRules) {n : Nat
       rw [decide_eq_true_iff]
       exact (conv_iff_normalise_eq hconf hu hv).symm
 
+
+/-- **And so does the decision it makes**: more fuel does not change an answer, only supply one. -/
+theorem convDec_mono {R : RuleList S α} {n m : Nat} {τ : S.Srt} {u v : Term S α τ} {b : Bool}
+    (hnm : n ≤ m) (h : convDec R n u v = some b) : convDec R m u v = some b := by
+  cases hu : normalise R n u with
+  | none => rw [convDec, hu] at h; exact absurd h (by simp)
+  | some u' =>
+    cases hv : normalise R n v with
+    | none => rw [convDec, hu, hv] at h; exact absurd h (by simp)
+    | some v' =>
+      rw [convDec_eq hu hv] at h
+      rw [convDec_eq (normalise_mono n m hu hnm) (normalise_mono n m hv hnm)]
+      exact h
+
 /-- **A terminating system makes it total.** -/
 theorem exists_convDec {R : RuleList S α} (hterm : Terminating R.toRules) {τ : S.Srt}
     (u v : Term S α τ) : ∃ (n : Nat) (b : Bool), convDec R n u v = some b := by

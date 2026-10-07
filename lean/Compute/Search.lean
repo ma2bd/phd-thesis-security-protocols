@@ -228,7 +228,115 @@ theorem resolved_of_test [Subsingleton ι] {fuel : Nat} {E R : RuleList S α}
     rw [Bool.not_eq_true'] at hb
     exact not_isEq_of_isEqTest hb hc
 
+
+/-! ### And the verdict's completeness
+
+A resolved system passes the test, *given enough fuel* — which is where the chapter's hypotheses on
+`ℛ` are spent: the disequalities are decided by normal forms, so the oracle has to terminate, and
+`exists_convDec` is the statement that termination supplies the fuel. The other three clauses are
+finite readings and need none.
+-/
+
 end Verdict
+
+section VerdictComplete
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+
+/-- The normality clause is a finite reading: a normal value passes it. -/
+theorem normTest_of_norm [Subsingleton ι] {R : RuleList S α} {Γ : XSystem S α ι}
+    (h : ∀ (τ : S.Srt) (t : Val S α ι τ), XItem.norm t ∈ Γ → ∀ i : ι, Normal R.toRules (t i)) :
+    normTest R Γ = true := by
+  refine List.all_eq_true.mpr fun it hit => ?_
+  cases it with
+  | norm t =>
+    rw [Option.isNone_iff_eq_none]
+    cases hs : step? R (t default) with
+    | none => rfl
+    | some u => exact absurd (step?_sound hs) (h _ t hit default u)
+  | _ => rfl
+
+/-- The oracle's answer does not change with more fuel. -/
+theorem neqTest_mono {E : RuleList S α} {n m : Nat} (hnm : n ≤ m) :
+    ∀ (Γ : XSystem S α ι), neqTest n E Γ = some true → neqTest m E Γ = some true
+  | [], _ => rfl
+  | it :: rest, h => by
+    cases it with
+    | @neq τ u v =>
+      have h' : (match convDec E n (u (default : ι)) (v (default : ι)) with
+          | some true => some false
+          | some false => neqTest n E rest
+          | none => none) = some true := h
+      cases hc : convDec E n (u (default : ι)) (v (default : ι)) with
+      | none => rw [hc] at h'; exact absurd h' (by simp)
+      | some b =>
+        cases b with
+        | true => rw [hc] at h'; exact absurd h' (by simp)
+        | false =>
+          rw [hc] at h'
+          change (match convDec E m (u (default : ι)) (v (default : ι)) with
+            | some true => some false
+            | some false => neqTest m E rest
+            | none => none) = some true
+          rw [convDec_mono hnm hc]
+          exact neqTest_mono hnm rest h'
+    | _ =>
+      have h₂ : neqTest n E rest = some true := h
+      exact neqTest_mono hnm rest h₂
+
+/-- **And the disequality oracle answers `true` at a system whose disequalities hold**, at a fuel
+each of them terminates under. -/
+theorem exists_neqTest [Subsingleton ι] {E : RuleList S α} (hterm : Terminating E.toRules)
+    (hconf : Confluent E.toRules) :
+    ∀ {Γ : XSystem S α ι}, (∀ (τ : S.Srt) (u v : Val S α ι τ), XItem.neq u v ∈ Γ →
+      Val.Neqv E.toRules u v) → ∃ fuel, neqTest fuel E Γ = some true
+  | [], _ => ⟨0, rfl⟩
+  | it :: rest, h => by
+    obtain ⟨fuel₀, hrest⟩ := exists_neqTest hterm hconf (Γ := rest)
+      fun τ u v hit => h τ u v (List.mem_cons_of_mem _ hit)
+    cases it with
+    | @neq τ u v =>
+      obtain ⟨n, b, hb⟩ := exists_convDec hterm (u (default : ι)) (v (default : ι))
+      obtain rfl : b = false := by
+        cases b with
+        | false => rfl
+        | true =>
+          exact absurd ((convDec_sound hconf hb).mp rfl)
+            (h τ u v (List.mem_cons_self ..) (default : ι))
+      refine ⟨max n fuel₀, ?_⟩
+      have hb' : convDec E (max n fuel₀) (u (default : ι)) (v (default : ι)) = some false :=
+        convDec_mono (Nat.le_max_left n fuel₀) hb
+      change (match convDec E (max n fuel₀) (u (default : ι)) (v (default : ι)) with
+        | some true => some false
+        | some false => neqTest (max n fuel₀) E rest
+        | none => none) = some true
+      rw [hb']
+      exact neqTest_mono (Nat.le_max_right n fuel₀) rest hrest
+    | _ => exact ⟨fuel₀, hrest⟩
+
+
+/-- **A resolved system passes the test**, at a fuel its disequalities terminate under. The three
+finite clauses need none; the disequalities are where the chapter's hypotheses on `ℛ` are spent. -/
+theorem exists_resolvedTest [Subsingleton ι] [Fintype ι] {E R : RuleList S α}
+    (hterm : Terminating E.toRules) (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
+    (h : XResolved E.toRules R.toRules Γ) :
+    ∃ fuel, resolvedTest fuel E R Γ = some true := by
+  obtain ⟨fuel, hneq⟩ := exists_neqTest hterm hconf (Γ := Γ) fun τ u v hit => h.neq hit
+  refine ⟨fuel, ?_⟩
+  rw [resolvedTest]
+  split
+  · exact hneq
+  · next hc =>
+    refine absurd ?_ hc
+    rw [Bool.and_eq_true, Bool.and_eq_true]
+    refine ⟨⟨test_of_preResolved h.pre, List.all_eq_true.mpr fun it hit => ?_⟩,
+      normTest_of_norm fun τ t ht i => h.norm ht i⟩
+    rw [Bool.not_eq_true']
+    cases it with
+    | eq u v => exact absurd (by trivial : XItem.IsEq (XItem.eq u v)) (h.noEq _ hit)
+    | _ => rfl
+
+end VerdictComplete
 
 /-! ## The search
 
