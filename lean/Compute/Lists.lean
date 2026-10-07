@@ -54,6 +54,17 @@ def Term.varList : ∀ {τ : S.Srt}, Term S α τ → List (Sigma α)
     exact ⟨fun ⟨i, _, hi⟩ => ⟨i, Finset.mem_univ i, Term.mem_varList.mp hi⟩,
       fun ⟨i, _, hi⟩ => ⟨i, List.mem_finRange i, Term.mem_varList.mpr hi⟩⟩
 
+/-- **Renaming the variables renames the list of them**, in place: the recursion that builds the
+list reads the term's shape, which a renaming does not touch. -/
+theorem Term.varList_ren (g : ∀ τ : S.Srt, α τ → α τ) :
+    ∀ {τ : S.Srt} (t : Term S α τ),
+      Term.varList (t.subst fun υ y => Term.var (g υ y))
+        = (Term.varList t).map fun q => (⟨q.1, g q.1 q.2⟩ : Sigma α)
+  | _, .var x => rfl
+  | _, .app f hf ts => by
+    rw [Term.subst_app, Term.varList, Term.varList, List.map_flatMap]
+    exact List.flatMap_congr fun i _ => Term.varList_ren g (ts i)
+
 /-- The subterms of a term, as a list. -/
 def Term.subtermsList : ∀ {τ : S.Srt}, Term S α τ → List (STerm S α)
   | τ, .var x => [⟨τ, Term.var x⟩]

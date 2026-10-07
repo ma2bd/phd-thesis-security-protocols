@@ -131,6 +131,68 @@ theorem mem_zsOf {τ : S.Srt} {D : Term S (Hole S α) τ} {q : Sigma (Hole S α)
 
 end Groups
 
+/-! ### The three groups rename with the context
+
+A renaming of the variables renames the holes, and the three groups of a decomposition follow it in
+place: which group a hole goes to is decided by its own shape and by whether it occurs in one of the
+`lᵢ`, and a renaming touches neither. This is what carries a decomposition the *enumeration* makes
+to one of a renamed rule copy, and back — the readings `Decomp.ren` gives of the groups are exactly
+these.
+-/
+
+section GroupsRen
+
+variable [DecidableEq (Sigma α)] [DecidableEq S.Srt] [DecidableEq S.Op]
+  {g : ∀ τ : S.Srt, Hole S α τ → Hole S α τ}
+
+/-- The holes of a renamed context are the renamings of its holes, in place. -/
+theorem holeList_ren (hginj : ∀ (τ : S.Srt) (m m' : Hole S α τ), g τ m = g τ m' → m = m')
+    {τ : S.Srt} (D : Term S (Hole S α) τ) :
+    holeList (D.subst fun υ m => Term.var (g υ m))
+      = (holeList D).map fun q => (⟨q.1, g q.1 q.2⟩ : Sigma (Hole S α)) := by
+  rw [holeList, holeList, Term.varList_ren]
+  refine List.dedup_map_of_injective (fun q q' h => ?_) _
+  obtain ⟨τ₁, m⟩ := q
+  obtain ⟨τ₂, m'⟩ := q'
+  simp only [Sigma.mk.injEq] at h
+  obtain ⟨rfl, h⟩ := h
+  exact congrArg (fun m => (⟨τ₁, m⟩ : Sigma (Hole S α))) (hginj _ m m' (eq_of_heq h))
+
+/-- And so is the group of those that hold an application. -/
+theorem lsOf_ren (hginj : ∀ (τ : S.Srt) (m m' : Hole S α τ), g τ m = g τ m' → m = m')
+    (happ : ∀ (τ : S.Srt) (m : Hole S α τ), isApp (g τ m) = isApp m)
+    {τ : S.Srt} (D : Term S (Hole S α) τ) :
+    lsOf (D.subst fun υ m => Term.var (g υ m))
+      = (lsOf D).map fun q => (⟨q.1, g q.1 q.2⟩ : Sigma (Hole S α)) := by
+  rw [lsOf, lsOf, holeList_ren hginj, List.filter_map]
+  exact congrArg _ (List.filter_congr fun q _ => by simp only [Function.comp_apply, happ])
+
+/-- And the group of those that hold a variable of one of them. -/
+theorem ysOf_ren (hginj : ∀ (τ : S.Srt) (m m' : Hole S α τ), g τ m = g τ m' → m = m')
+    (happ : ∀ (τ : S.Srt) (m : Hole S α τ), isApp (g τ m) = isApp m)
+    (hvar : ∀ q p : Sigma (Hole S α),
+      holeVarIn (⟨q.1, g q.1 q.2⟩ : Sigma (Hole S α)) (g p.1 p.2) = holeVarIn q p.2)
+    {τ : S.Srt} (D : Term S (Hole S α) τ) :
+    ysOf (D.subst fun υ m => Term.var (g υ m))
+      = (ysOf D).map fun q => (⟨q.1, g q.1 q.2⟩ : Sigma (Hole S α)) := by
+  rw [ysOf, ysOf, holeList_ren hginj, lsOf_ren hginj happ, List.filter_map]
+  exact congrArg _ (List.filter_congr fun q _ => by
+    simp only [Function.comp_def, happ, List.any_map, hvar])
+
+/-- And the rest. -/
+theorem zsOf_ren (hginj : ∀ (τ : S.Srt) (m m' : Hole S α τ), g τ m = g τ m' → m = m')
+    (happ : ∀ (τ : S.Srt) (m : Hole S α τ), isApp (g τ m) = isApp m)
+    (hvar : ∀ q p : Sigma (Hole S α),
+      holeVarIn (⟨q.1, g q.1 q.2⟩ : Sigma (Hole S α)) (g p.1 p.2) = holeVarIn q p.2)
+    {τ : S.Srt} (D : Term S (Hole S α) τ) :
+    zsOf (D.subst fun υ m => Term.var (g υ m))
+      = (zsOf D).map fun q => (⟨q.1, g q.1 q.2⟩ : Sigma (Hole S α)) := by
+  rw [zsOf, zsOf, holeList_ren hginj, lsOf_ren hginj happ, List.filter_map]
+  exact congrArg _ (List.filter_congr fun q _ => by
+    simp only [Function.comp_def, happ, List.any_map, hvar])
+
+end GroupsRen
+
 /-! ## The public cuts -/
 
 section Cuts
