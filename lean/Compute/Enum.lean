@@ -295,4 +295,71 @@ theorem exists_unify_context_fix {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
 
 end ContextUnifier
 
+/-! ## The two Context rules' decomposition
+
+And the second of their choices: the order a decomposition lists each group of holes in. The
+`Decomp` structure's fields pin which holes go in which group and not the order
+(`Decomp.mem_ls_iff` and its siblings), and every clause of §4.4's data lemma reads the three lists
+by membership — so the lemma may be read at `Decomp.canon`, the listing the enumeration makes, and
+then `mem_decompList` puts it in the enumerator's list.
+-/
+
+section ContextDecomp
+
+variable [Kinds S] [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **§4.4's `Context` data, at the decomposition the enumeration lists.** Exactly
+`exists_context_data`'s conclusion, with the three groups listed as `lsOf`, `ysOf` and `zsOf` list
+them — which is what `mem_decompList` asks of a decomposition the enumerator produces. -/
+theorem exists_context_data_canon [Subsingleton ι] {Γ : XSystem S α ι} (i₀ : ι) {τ₀ : S.Srt}
+    {X₀ x₀ : α τ₀} (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : XRulesFresh R Γ)
+    (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
+      ∀ y : α υ, t ≠ fun _ => Term.var y)
+    (hit : XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ) (hnn : ¬ Normal R (lv τ₀ x₀ i₀))
+    (hmin : ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+      Normal R (w.2.subst fun υ y => lv υ y i₀))
+    (hsame : ∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+      (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+      Normal R (w.2.subst fun υ y => lv υ y i₀)) :
+    ∃ (C : Term S α τ₀) (rcp : Subst S α α) (vv : ∀ υ : S.Srt, α υ → Val S α ι υ)
+      (υ₁ : S.Srt) (f : S.Op) (hf : S.resSort f = υ₁)
+      (Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i))
+      (l r : Term S α υ₁) (σ : Subst S α α) (d : Decomp l),
+      PubTerm C ∧ (∀ p ∈ C.varFinset, p ∉ xVars Γ) ∧
+        (C.subst rcp).subst rc = rc τ₀ X₀ ∧ Val.isubst lv (dsubst vv C) = lv τ₀ x₀ ∧
+        (∀ p ∈ C.varFinset, XRule Γ (rcp p.1 p.2) (vv p.1 p.2)) ∧
+        (∀ p ∈ C.varFinset, Normal R (Val.isubst lv (vv p.1 p.2) i₀)) ∧
+        (⟨υ₁, Term.app f hf Cs⟩ : (ν : S.Srt) × Term S α ν) ∈ C.subterms ∧
+        PubTerm (Term.app f hf Cs) ∧
+        ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (⟨υ₁, l, r⟩ : Rule S α) ∈ R ∧ d.Proper ∧
+        l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀) ∧
+        (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧ ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)) ∧
+        (∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
+          Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ) ∧
+        (∀ q ∈ d.pars, Normal R ((q.2).subst σ)) ∧
+        (∀ q : Sigma (Hole S α), HoleIn q d.ctx →
+          ∃ c : Term S α q.1, PubTerm c ∧
+            ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+            (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
+            c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ ∧
+            (q ∈ d.ls → ∃ w : α q.1, c = Term.var w)) ∧
+        d.ls = lsOf d.ctx ∧ d.ys = ysOf d.ctx ∧ d.zs = zsOf d.ctx := by
+  obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
+    hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes⟩ :=
+    exists_context_data i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
+  refine ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d.canon, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
+    hmemC, hCspub, hCsred, hR, d.canon_proper hproper, hmatch, hlfresh, hrvars,
+    fun q hq => hls q (d.mem_canon_ls_iff.mp hq),
+    fun q hq => hnormpars q (d.mem_canon_pars_iff.mp hq), fun q hq => ?_, rfl, rfl, rfl⟩
+  obtain ⟨c, h₁, h₂, h₃, h₄, h₅⟩ := hholes q hq
+  exact ⟨c, h₁, h₂, h₃, h₄, fun hc => h₅ (d.mem_canon_ls_iff.mp hc)⟩
+
+end ContextDecomp
+
 end Compute
