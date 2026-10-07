@@ -415,8 +415,8 @@ conclusion to a solution of a premise, so no resolved system is reachable from i
 
 What is **not** done, and why.
 
-* **Completeness.** All ten rules are now enumerated, and **six of them have their covering**, in
-  three groups.
+* **Completeness.** All ten rules are now enumerated, and **seven of them have a completeness
+  statement**, in three groups.
 
   *Four are equalities, the rule inventing nothing.* `Coalesce` (`stepCoalesce_complete`),
   `Constrain` (`constrainAt_complete`) and `Project` (`projectOne_complete`,
@@ -474,8 +474,8 @@ What is **not** done, and why.
 
 ### 5 · `Tool/` — the executable — **it runs**
 `lake exe decide-constraints <file>`, or with the problem on standard input. Four files: the parser,
-the printer and the verdict, §4.1.1's construction as data, and the pins that run the five examples
-of `examples/` at compile time.
+the printer and the verdict, §4.1.1's construction as data, the encoding of the thesis' own system,
+and the pins that run four of the eleven examples of `examples/` at compile time.
 
 **The signature is fixed**, and it is *not* §3.6's handshake one. §3.1.1 makes a standing
 assumption the rest of the specification never uses and that §4.1 **spends**: infinitely many free
