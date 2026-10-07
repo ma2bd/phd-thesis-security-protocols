@@ -98,7 +98,48 @@ depth-first, with the stopping condition `¬ XSubsumes Γ Λ` as the loop check.
 public/private marking, rewrite rules, the frame `Φ`, the constraints `𝒞`. Output: the verdict,
 and on `satisfiable` the witness `λ` (computable once layer 0 is in: `canonFrom` is `noncomputable`
 only because of the classical `if` in `rc₀`), pretty-printed. A second mode for the
-inclusion/S-equivalence question once §4.6's clause 2 is instantiated.
+inclusion/S-equivalence question once Prop 4.5(2) is instantiated: append a test pair per sort and
+apply the criterion's test — build `θ₀`, `λ₀`, `λ₀′`, and check the equations of `Ψ` in
+`Σ′`'s frame modulo `E`, which layer 1 decides.
+
+## What the algorithm rests on, and what it does not
+
+§4.6 is the **complexity** section (`sec:algo_NP`, procedure.tex:7406). The algorithm needs nothing
+from it. Both clauses of `prop:resume` are *wrappers*: clause 1 is "satisfiable, and the witness is
+small", clause 2 is "not included, and the witness is small", and stripping the bounds leaves the
+propositions below, all of them earlier in the chapter.
+
+| what the tool does | what it rests on | where |
+|---|---|---|
+| answers `satisfiable` | Prop 4.5(1), a resolved system is satisfiable · Prop 4.12, correctness | §4.1 (`sec:proc_decision`) · §4.2 |
+| answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
+| terminates | `prop:terminaison`(1), or fuel | §4.5 |
+| prints the witness | Prop 4.5(1)'s construction, `canonFrom` | §4.1 |
+| answers S-equivalence | Prop 4.5(**2**), the inclusion criterion | §4.1 |
+
+`sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and
+isn't: it formalises §4.6's *opening sentence*, and its proof calls completeness and
+`sol_of_resolved_stdStarW` — Propositions 4.30, 4.5(1) and 4.12. It is a convenient statement to
+specify the tool against, never an ingredient.
+
+So the **inclusion criterion the S-equivalence mode needs is `prop:syst_resolus`(2) = Prop 4.5(2)**,
+which sits at procedure.tex:568, in the chapter's first section — not `prop:resume`(2). Findings
+134–137 attach to Prop 4.5(2); `prop:resume`(2) and finding 120's polynomial bound are off the
+tool's critical path altogether.
+
+**One test pair per sort.** Finding 136's coercions `h_τ : τ → τ*₀` exist to make a *single* test
+pair adequate in a sorted signature. A tool that appends the test itself should append one pair
+**per sort** and skip the chapter's condition (*) entirely: that is what chapter 3's `SEquiv`
+already quantifies over, and it removes a hypothesis on the input signature instead of imposing
+one.
+
+**Three of the four assumed conditions are discharged by implementing.**
+`exists_finite_cover_stdStar` assumes four things of a derivation; an executable gives three of them
+away. §4.1's **reservations** are discharged by a deterministic fresh-name supply. The **stopping
+condition** is something the search *implements*, so it is a property of the search and not a
+hypothesis. And "no phase takes `Discard` as its main rule" holds because the search never does.
+What remains is the `Context` rules' positional condition, which is the enumerator's business to
+respect.
 
 ## The decisions taken
 
@@ -107,12 +148,12 @@ enumerator is built together with its soundness proof before the next one starts
 runnable until all ten are done, and no intermediate state has an untrusted gap.
 
 **Both halves: satisfiability and S-equivalence.** The tool parses a problem file and decides
-satisfiability; a second mode appends chapter 3's `sTest` and runs the inclusion criterion. The
-second mode needs §4.6's clause 2 **instantiated**, which is independent of layers 0–4 and can be
+satisfiability; a second mode appends a test pair per sort and runs the inclusion criterion. The
+second mode needs **Prop 4.5(2)** instantiated, which is independent of layers 0–4 and can be
 finished alongside them.
 
 So the order is: layer 0, layer 1, layer 2, then the ten rules of layer 3 one at a time, then
-layer 4 and the tool's satisfiability mode, with §4.6's clause 2 instantiation folded in wherever it
+layer 4 and the tool's satisfiability mode, with Prop 4.5(2)'s instantiation folded in wherever it
 fits and the S-equivalence mode last.
 
 ## Sizes, and the two orders they can be built in
@@ -134,8 +175,8 @@ runnable until layer 3's proofs are done.
 
 ## What a reader should be told either way
 
-The tool decides the problem the *chapter* specifies, and two of its ingredients are external to the
-formalisation even in the verified version: `R` convergent and terminating (hypotheses of the
-chapter, not checked by the tool unless a termination checker is added), and — for the complexity
-claims only — Abadi–Cortier, which the thesis itself admits. The tool's verdict is about
-satisfiability, which is what the chapter decides outright.
+The tool decides the problem the *chapter* specifies, and one of its ingredients is external to the
+formalisation even in the verified version: `R` convergent and terminating, hypotheses of the
+chapter that the tool does not check unless a termination checker is added. Abadi–Cortier — which
+the thesis itself admits — is **not** among them: it belongs to §4.6's complexity argument, and the
+tool's verdicts, satisfiability and inclusion alike, rest on propositions proved here.

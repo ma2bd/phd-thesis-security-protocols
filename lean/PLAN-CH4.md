@@ -381,9 +381,11 @@ What §4.5 and §4.6 still owe, in dependency order:
   - that **no phase takes `Discard` as its main rule** — true of what the construction builds, and
     provable by strengthening `exists_phase_of_cases`' conclusion to say which rule it fired; the
     general case is finding 129's open end.
-* **`prop:syst_resolus`(2), the inclusion criterion**, and with it §4.6's `prop:resume` clause 2.
-  This is the chapter's last unproved theorem and the one §4.6 reads for the S-equivalence half; the
-  section below says what it comes to in this encoding.
+* **`prop:syst_resolus`(2), the inclusion criterion** — Proposition **4.5**(2), at
+  procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the chapter's last
+  unproved theorem and the one an S-equivalence decision rests on; §4.6's `prop:resume`(2) is that
+  criterion wrapped in the polynomial bounds for the NP argument, so it adds nothing an algorithm
+  uses. The section below says what the criterion comes to in this encoding.
 
 ### `prop:syst_resolus`(2) and `prop:resume`(2): what is left and what the encoding gives
 
