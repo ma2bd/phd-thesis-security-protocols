@@ -489,6 +489,26 @@ not mention those constants. The one general fact it needed is that a symbol a t
 mention is free for it (`freeSyn_of_not_occurs`), which is what the thesis means every time it says
 "constante libre" and which the development did not have.
 
+**What the input describes is the thesis' own system**, and that is what makes the verdict a
+statement about the question rather than about the program. A file is `Σ = Φ; 𝒞` — a frame
+(`pub w <value>`), some constraints (`ded x`), equalities and disequalities — which are chapter 3's
+four items; the procedure runs on the **encoding** `ofCSystemW W Σ`, and the tool chooses `W`, §4.1
+asking only that the second-order names be fresh for the system and distinct. Both hold by
+construction here: the name of `x` is `x` shifted above every index the system mentions
+(`Wof`, `wfresh_Wof`), and the shift is one more than a multiple of three, so the printer writes
+them `X…`. What the verdict then means is `sol_of_searchFirst`: **the system the user wrote has a
+solution**, in chapter 3's sense, by `sol_of_resolved_stdStarW`. What that rests on is named there —
+the rewrite rules' own conditions, which no tool can check, and `SysWF`, which is syntactic and
+which `sysWFTest` decides.
+
+*And one verdict disappeared, which is a fact about the question and not about the code.* A
+chapter-3 constraint is `X ▷? x`: it asks for a **variable**. So `Fail`'s premise — a private head
+with no rule meeting it — cannot hold at the system the question is about; it becomes available only
+once `Constrain` has instantiated a constraint's value, and there one failing branch is not an
+answer about the problem until the search is complete. `Fail` is therefore a **pruning** rule at
+this layer, which is exactly how the search uses it, and the tool's verdicts are two: *satisfiable*,
+with the solution printed, and *not found*.
+
 What the input still does not describe is the symbols. A signature parser would make the
 `Signature` value depend on the input, and then every instance the procedure needs (`Kinds`, the
 decidability of being public, the fresh supply) would have to be built alongside it; that is

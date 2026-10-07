@@ -1,7 +1,6 @@
-# An initial system: the frame publishes a name, the constraint asks for a variable,
-# and an equality pins that variable to the name. Constrain solves the equality, and
-# Project then meets the constraint with the frame's own recipe.
-pub w0
-know w0 n1
-ded X1 x1
+# An initial system as the thesis writes one: the frame publishes a name, a constraint asks the
+# attacker for a variable, and an equality pins that variable to the name. `Constrain` solves the
+# equality and `Project` then meets the constraint with the frame's own parameter.
+pub w0 n1
+ded x1
 eq x1 n1

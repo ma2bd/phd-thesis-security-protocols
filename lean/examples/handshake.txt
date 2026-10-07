@@ -12,17 +12,11 @@
 # available — it is the rule that adds `dec(w0,w2) ▷ n1` to the frame — and `Imitate`, `Project`
 # and `Discard` build the rest.
 rule dec(enc(x0,x1),x1) x0
-pub w0
-pub w1
-pub w2
-know w0 enc(n1,n2)
-know w1 enc(f(n1),n2)
-know w2 n2
+pub w0 enc(n1,n2)
+pub w1 enc(f(n1),n2)
+pub w2 n2
 ---
 rule dec(enc(x0,x1),x1) x0
-pub w0
-pub w1
-pub w2
-know w0 enc(n1,n2)
-know w1 enc(n3,n2)
-know w2 n2
+pub w0 enc(n1,n2)
+pub w1 enc(n3,n2)
+pub w2 n2

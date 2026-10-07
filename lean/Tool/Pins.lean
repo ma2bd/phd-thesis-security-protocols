@@ -3,49 +3,50 @@ import Tool.Main
 /-!
 # The tool's pins
 
-Five of the six examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
+Four of the eleven examples of `examples/`, run at compile time. `Compute/Smoke.lean` pins that the
 *instances* compute; these pin that the **procedure answers**, and they are the regression test for
-every layer at once: the parser, the ten enumerators, the unifier, the equality oracle and the
-search's phase structure all have to work for a verdict to come out right.
+every layer at once: the parser, the ten enumerators, the unifier, the equality oracle, the search's
+phase structure and §4.1.1's construction all have to work for a verdict to come out right.
 
-Seven of the twelve examples are **not** pinned, and for the same reason: `examples/decrypt.txt` is the
-one that needs `Context-1`, and the three `examples/equiv*.txt` two `examples/handshake*.txt` and
-`examples/guessing.txt` ask the **S-equivalence** question, which runs the search and then the canonical solution and the
-oracle on every equation it collected. Four of the seven answer in about a second *compiled*, and the
-handshake and the dictionary attack in seven, thirty-four and thirty-nine; `#eval` interprets, so pinning them would cost minutes
-on every rebuild of this file. They are run from the command line.
+Seven are **not** pinned, and for the same reason: `examples/decrypt.txt` is the one that needs
+`Context-1`, and the three `examples/equiv*.txt` and two `examples/handshake*.txt` (one of them the
+thesis' own dictionary attack) ask the **S-equivalence** question, which runs the search and then
+the canonical solution and the oracle on every equation it collected. Four of the six answer in
+about a second *compiled* and the two handshakes in six and thirty-five; `#eval` interprets, so
+pinning them would cost minutes on every rebuild of this file. They are run from the command line.
 -/
 
 namespace Tool
 
-/-- info: "satisfiable \u2014 a standard derivation reaches this resolved system:\n  norm  enc(n2,n1) \u2208 \ud835\udca9\n  \u03c3     x1 \u21a6 n1\n  \u03c3     x0 \u21a6 n2\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  x1 \u21a6 n1\n  x0 \u21a6 n2" -/
+-- **An initial system, as the thesis writes one**: `Constrain` solves the equality and
+-- `Project` meets the constraint with the frame's own parameter.
+/-- info: "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  σ     X5 ↦ w0\n  norm  n1 ∈ 𝒩\n  σ     x1 ↦ n1\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X5 ↦ w0\n  x1 ↦ n1" -/
 #guard_msgs in
-#eval match parseProblem "eq enc(x0,n1) enc(n2,x1)" with
+#eval match parseProblem "pub w0 n1\nded x1\neq x1 n1" with
   | .error e => e
   | .ok p => verdict 200 6 3 p
 
-/-- info: "satisfiable \u2014 a standard derivation reaches this resolved system:\n  pub   w0\n  know  w0 \u25b7 n1\n  \u03c3     X1 \u21a6 w0\n  norm  n1 \u2208 \ud835\udca9\n  \u03c3     x1 \u21a6 n1\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X1 \u21a6 w0\n  x1 \u21a6 n1" -/
+-- **Two constraints and an equality whose values unify**: one `Constrain` step, and the two
+-- constraints it leaves are met out of the frame.
+/-- info: "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     X6 ↦ w1\n  σ     X7 ↦ w0\n  norm  enc(n2,n1) ∈ 𝒩\n  σ     x1 ↦ n1\n  σ     x0 ↦ n2\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X6 ↦ w1\n  X7 ↦ w0\n  x1 ↦ n1\n  x0 ↦ n2" -/
 #guard_msgs in
-#eval match parseProblem "pub w0\nknow w0 n1\nded X1 x1\neq x1 n1" with
+#eval match parseProblem "pub w0 n1\npub w1 n2\nded x0\nded x1\neq enc(x0,n1) enc(n2,x1)" with
   | .error e => e
   | .ok p => verdict 200 6 3 p
 
-/-- info: "satisfiable \u2014 a standard derivation reaches this resolved system:\n  pub   w0\n  pub   w1\n  know  w0 \u25b7 n1\n  know  w1 \u25b7 n2\n  \u03c3     w2 \u21a6 w0\n  \u03c3     x3 \u21a6 w1\n  \u03c3     X2 \u21a6 enc(w0,w1)\n  norm  enc(n1,n2) \u2208 \ud835\udca9\n  \u03c3     x1 \u21a6 enc(n1,n2)\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  w2 \u21a6 w0\n  x3 \u21a6 w1\n  X2 \u21a6 enc(w0,w1)\n  x1 \u21a6 enc(n1,n2)" -/
+-- **The encryption of two published names**: `Imitate` applies the public symbol and `Project`
+-- meets the two constraints it leaves.
+/-- info: "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     w7 ↦ w0\n  σ     x8 ↦ w1\n  σ     X7 ↦ enc(w0,w1)\n  norm  enc(n1,n2) ∈ 𝒩\n  σ     x1 ↦ enc(n1,n2)\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  w7 ↦ w0\n  x8 ↦ w1\n  X7 ↦ enc(w0,w1)\n  x1 ↦ enc(n1,n2)" -/
 #guard_msgs in
-#eval match parseProblem
-    "pub w0\npub w1\nknow w0 n1\nknow w1 n2\nded X2 x1\neq x1 enc(n1,n2)" with
+#eval match parseProblem "pub w0 n1\npub w1 n2\nded x1\neq x1 enc(n1,n2)" with
   | .error e => e
   | .ok p => verdict 200 6 3 p
 
-/-- info: "satisfiable \u2014 a standard derivation reaches this resolved system:\n  \u03c3     X1 \u21a6 p7\n  norm  p7 \u2208 \ud835\udca9\n  \u03c3     x1 \u21a6 p7\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X1 \u21a6 p7\n  x1 \u21a6 p7" -/
+-- **A free public constant**, which the attacker can always build: `Imitate` alone, with no rule
+-- of the frame — and this is what §4.1.1's construction spends.
+/-- info: "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  σ     X5 ↦ p7\n  norm  p7 ∈ 𝒩\n  σ     x1 ↦ p7\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X5 ↦ p7\n  x1 ↦ p7" -/
 #guard_msgs in
-#eval match parseProblem "ded X1 x1\neq x1 p7" with
-  | .error e => e
-  | .ok p => verdict 200 6 3 p
-
-/-- info: "unsatisfiable \u2014 a constraint asks for a term whose head is private and no environment rule meets it" -/
-#guard_msgs in
-#eval match parseProblem "ded X1 n1" with
+#eval match parseProblem "ded x1\neq x1 p7" with
   | .error e => e
   | .ok p => verdict 200 6 3 p
 

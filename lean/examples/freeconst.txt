@@ -1,4 +1,5 @@
-# A free public constant: the attacker can always build one, so a constraint asking for it
-# is met by Imitate with no rule of the frame at all.
-ded X1 x1
+# A free public constant: the attacker can always build one, so a constraint asking for it is met
+# by `Imitate` with no rule of the frame at all. This is what makes §4.1.1's construction work, and
+# why the tool's signature is not §3.6's.
+ded x1
 eq x1 p7

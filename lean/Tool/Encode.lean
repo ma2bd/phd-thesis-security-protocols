@@ -1,0 +1,127 @@
+import Tool.Witness
+import Compute.Search
+import Procedure.Criterion
+
+/-!
+# The input as the thesis' own system
+
+The procedure runs on §4.1's *extended* systems, and a tool that reads one directly answers about
+it: the verdict is then "a standard derivation reaches a resolved system", which is
+`sol_iff_exists_resolved`'s right-hand side **only when the system it started from is the encoding
+of a chapter-3 one**. That is a condition on the input, and the honest thing is to read the input as
+the system the thesis' question is about — `Σ = Φ; 𝒞`, a frame and some constraints — and to
+*encode* it.
+
+The encoding is `ofCSystemW W Σ`, which turns `w ▷ t` into a parameter and an environment rule and
+gives each constraint a second-order name `W τ x`. §4.1 asks those names to be fresh for the system
+and distinct, which is `WFresh`; here they are `x` shifted above every index the system mentions, so
+both hold by construction and the shift lands them in the residue the printer shows as `X…`.
+
+What the verdict then means is `sol_of_resolved_stdStarW`: **the system the user wrote has a
+solution**, in chapter 3's sense. What that still rests on is named in `sol_of_searchFirst` — the
+rewrite rules' own conditions, which no tool can check, and `SysWF`, which is syntactic and which
+`sysWFTest` decides.
+-/
+
+namespace Tool
+
+open Preliminaires Specification Procedure Compute
+
+/-! ## `SysWF`, decided
+
+Two finite tests per item, read against the prefix: the variable it binds is new, and the variables
+its values mention are ones the constraints before it ask for. The recursion carries the prefix,
+because that is how `SysWF` is stated — one item at a time, on the right.
+-/
+
+/-- The two tests at one item, against the prefix. -/
+def itemWFTest (Γ : CSystem sig var Unit) (it : Item sig var Unit) : Bool :=
+  decide (∀ p, Item.bound it = some p → p ∉ csBoundFinset Γ) &&
+    decide (∀ p ∈ Item.varSetFinset it, p ∈ csDedFinset Γ)
+
+/-- **The test**, carrying the prefix it has checked. -/
+def sysWFAux (Γ : CSystem sig var Unit) : CSystem sig var Unit → Bool
+  | [] => true
+  | it :: rest => itemWFTest Γ it && sysWFAux (Γ ++ [it]) rest
+
+/-- **And its soundness**, which is `SysWF.snoc` applied along the list. -/
+theorem sysWF_of_aux : ∀ (Γ Δ : CSystem sig var Unit), SysWF Γ → sysWFAux Γ Δ = true →
+    SysWF (Γ ++ Δ)
+  | Γ, [], hΓ, _ => by simpa using hΓ
+  | Γ, it :: rest, hΓ, h => by
+    rw [sysWFAux, Bool.and_eq_true] at h
+    obtain ⟨hit, hrest⟩ := h
+    rw [itemWFTest, Bool.and_eq_true, decide_eq_true_iff, decide_eq_true_iff] at hit
+    have hstep : SysWF (Γ ++ [it]) :=
+      SysWF.snoc hΓ (fun p hp hc => hit.1 p hp (mem_csBoundFinset.mpr hc))
+        (fun p hp => mem_csDedFinset.mp (hit.2 p (Item.mem_varSetFinset.mpr hp)))
+    have := sysWF_of_aux (Γ ++ [it]) rest hstep hrest
+    rwa [List.append_assoc, List.singleton_append] at this
+
+/-- **Whether the system the user wrote is well formed**, which is what the criterion asks of it. -/
+def sysWFTest (Γ₀ : CSystem sig var Unit) : Bool := sysWFAux [] Γ₀
+
+theorem sysWF_of_test {Γ₀ : CSystem sig var Unit} (h : sysWFTest Γ₀ = true) : SysWF Γ₀ := by
+  have := sysWF_of_aux [] Γ₀ SysWF.nil h
+  rwa [List.nil_append] at this
+
+/-! ## The second-order names -/
+
+/-- A bound above every variable index the system mentions. -/
+def maxVar (Γ₀ : CSystem sig var Unit) : ℕ :=
+  ((xVarsFinset (ofCSystem Γ₀)).image fun p => p.2).sup id + 1
+
+theorem lt_maxVar {Γ₀ : CSystem sig var Unit} {p : Sigma var}
+    (hp : p ∈ xVars (ofCSystem Γ₀)) : p.2 < maxVar Γ₀ := by
+  have h : p.2 ∈ (xVarsFinset (ofCSystem Γ₀)).image fun p => p.2 :=
+    Finset.mem_image.mpr ⟨p, mem_xVarsFinset.mpr hp, rfl⟩
+  have hle := Finset.le_sup (f := id) h
+  simp only [id_eq] at hle
+  exact Nat.lt_succ_of_le hle
+
+/-- **The second-order names the encoding gives the constraints**: the variable shifted above
+everything the system mentions, which makes them fresh and keeps them distinct — and the shift is
+`1` more than a multiple of 3, so a constraint's own variable, which the input writes `x…`, gets a
+name the printer writes `X…`. -/
+def Wof (Γ₀ : CSystem sig var Unit) : ∀ τ : sig.Srt, var τ → var τ :=
+  fun _ x => x + (3 * maxVar Γ₀ + 1)
+
+/-- **And they are what §4.1 asks for.** -/
+theorem wfresh_Wof (Γ₀ : CSystem sig var Unit) : WFresh (Wof Γ₀) Γ₀ where
+  fresh := by
+    intro τ x hc
+    have h : Wof Γ₀ τ x < maxVar Γ₀ := lt_maxVar hc
+    rw [Wof] at h
+    refine absurd h (Nat.not_lt.mpr (le_trans ?_ (Nat.le_add_left (3 * maxVar Γ₀ + 1) x)))
+    exact Nat.le_succ_of_le (Nat.le_mul_of_pos_left (maxVar Γ₀) (by norm_num))
+  inj := by
+    intro τ x y h
+    rw [Wof] at h
+    exact Nat.add_right_cancel h
+
+/-! ## What the verdict means -/
+
+/-- **The tool's central claim.** A positive answer of the search, run on the *encoding* of the
+system the user wrote, says that system has a solution in chapter 3's sense. What it rests on is
+here: the rewrite rules are convergent-and-agreeing in the two ways the criterion asks
+(`hRfree`, `hRE`), they do not mention the public constants §3.1.1's assumption is proved from
+(`hpc`, which the parser can see), and the system is well formed (`hwf`, which `sysWFTest`
+decides). -/
+theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule sig var)}
+    {fuel depth phases : ℕ} {Λ : XSystem sig var Unit}
+    (hconf : Confluent (RuleList.toRules E))
+    (hpc : ∀ p ∈ E, ∀ i : ℕ, ¬ Occurs (Op.pc i) p.lhs ∧ ¬ Occurs (Op.pc i) p.rhs)
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules E) f)
+    (hRE : ∀ p ∈ R₀, Conv (RuleList.toRules E) p.lhs p.rhs)
+    (hwf : SysWF Γ₀)
+    (h : searchFirst fuel depth phases E R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ) :
+    ∃ θ, Sol (RuleList.toRules E) Γ₀ θ := by
+  obtain ⟨hder, hres⟩ := searchFirst_sound hconf h
+  refine sol_of_resolved_stdStarW (freeConstsInfinite_sig hpc) ?_ ?_ hwf (wfresh_Wof Γ₀) hder hres
+  · intro p hp f hf
+    obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosure hp hf
+    exact hRfree q (RuleList.mem_toRules.mp hq) f hfq
+  · exact conv_of_mem_renClosure fun p hp => hRE p (RuleList.mem_toRules.mp hp)
+
+end Tool

@@ -1,6 +1,7 @@
 import Tool.Parse
 import Tool.Witness
 import Tool.Equiv
+import Tool.Encode
 
 /-!
 # The executable
@@ -27,7 +28,7 @@ input but of the search's bounds; a file with **two**, separated by a line of da
 
 namespace Tool
 
-open Preliminaires Specification Compute
+open Preliminaires Specification Procedure Compute
 
 /-! ## Printing -/
 
@@ -74,6 +75,22 @@ def showSolution (Γ : Procedure.XSystem sig var Unit) (E : List (Rule sig var))
       some s!"  {showVarName n} ↦ {showTerm (q.1 () n)}"
     else some s!"  {showVarName n} ↦ {showTerm (q.2 () n ())}")
 
+/-! ## The system the procedure runs on
+
+What the file describes is the thesis' `Σ = Φ; 𝒞`; what the procedure runs on is its **encoding**,
+with a fresh second-order name at each constraint. The tool chooses those names, §4.1 asking only
+that they be fresh and distinct (`wfresh_Wof`), and that choice is what makes the verdict a
+statement about `Σ` (`sol_of_searchFirst`).
+-/
+
+/-- The encoding of the system the file describes. -/
+def encoded (p : Problem) : Procedure.XSystem sig var Unit :=
+  ofCSystemW (Wof p.system) p.system
+
+/-- And of the second system, whose frame the S-equivalence mode reads. It needs no second-order
+names: the question asks what the *equations* evaluate to in it. -/
+def encodedOther (p : Problem) : Procedure.XSystem sig var Unit := ofCSystem p.other
+
 /-! ## The second verdict: S-equivalence -/
 
 /-- **What the tool answers when the file has two systems.** The question is Proposition 4.5(2)'s:
@@ -90,7 +107,7 @@ different values in the other — and that is a refutation by the
 criterion's forward half, which is proved. A negative answer is weaker than inclusion, and says so:
 the backward half still rests on three of the thesis' own assumptions. -/
 def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
-  match equivFind fuel depth phases p.rules p.system p.other with
+  match equivFind fuel depth phases p.rules (encoded p) (encodedOther p) with
   | some (Λ, M, N) =>
     "not included — a standard derivation from the first system, with Definition 4.7's test " ++
       "appended, reaches\n" ++ showSystem Λ ++
@@ -105,22 +122,27 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
 
 /-! ## The verdict -/
 
-/-- **What the tool answers.** -/
+/-- **What the tool answers.** Two verdicts, and the second is about the search rather than the
+problem.
+
+`Fail` is not among them, and that is a consequence of reading the input as the thesis' own system.
+A chapter-3 constraint is `X ▷? x` — it asks for a **variable** — so `Fail`'s premise, a private
+head with no rule meeting it, cannot hold at the system the question is about. It becomes
+available only once `Constrain` has instantiated a constraint's value, and there one failing branch
+is not an answer about the problem until the search is complete. So `Fail` is a **pruning** rule
+here, which is exactly how the search uses it (`phaseReach`). -/
 def verdict (fuel depth phases : Nat) (p : Problem) : String :=
-  match searchFirst fuel depth phases p.rules p.rules p.system with
+  match searchFirst fuel depth phases p.rules p.rules (encoded p) with
   | some Λ =>
-    "satisfiable — a standard derivation reaches this resolved system:\n" ++ showSystem Λ ++
+    "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard " ++
+      "derivation from its encoding reaches this resolved system:\n" ++ showSystem Λ ++
       (if h : kindsTest Λ = true then
         "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n" ++
           showSolution Λ p.rules h
       else "")
   | none =>
-    if stepFail fuel p.system then
-      "unsatisfiable — a constraint asks for a term whose head is private " ++
-        "and no environment rule meets it"
-    else
-      "not found — no resolved system within the search bounds (depth and phases), " ++
-        "which says nothing about the problem: the search's completeness is still open"
+    "not found — no resolved system within the search bounds (depth and phases), " ++
+      "which says nothing about the problem: the search's completeness is still open"
 
 /-- The bounds, which the command line may override: the oracles' fuel, the length of a run of
 pre-resolution steps, and the number of phases. None of the three is a parameter of the *procedure*

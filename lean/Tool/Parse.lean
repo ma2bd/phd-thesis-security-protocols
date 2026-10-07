@@ -13,14 +13,17 @@ engineering with no proof content, and it is deliberately left for later.
 The format is one item per line, and a term is written as in the thesis:
 
 ```
-pub   w3                      a parameter of the frame
-know  <recipe> <value>        an environment rule
-ded   X3 <value>              a deduction constraint
+pub   w3 <value>              the frame publishes a value, named by a parameter
+ded   x3                      a deduction constraint: the attacker must build `x3`
 eq    <value> <value>         an equality constraint
 neq   <value> <value>         a disequality constraint
-norm  <value>                 a normality condition
 rule  <term> <term>           a rewrite rule of ℛ (also read as an equation of E)
 ```
+
+These are chapter 3's items, so what a file describes is the system the thesis' question is about,
+`Σ = Φ; 𝒞`. The procedure runs on its **encoding** (`ofCSystemW`), which gives each constraint a
+fresh second-order name — the tool chooses them, since §4.1 only asks that they be fresh and
+distinct (`Tool.wfresh_Wof`) — and turns a frame rule into a parameter and an environment rule.
 
 with terms `enc(t,u)`, `dec(t,u)`, `f(t)`, `n3` (a name), `p3` (a free public constant), `x3` (a
 variable), `X3`/`w3` (the same variables, written as the thesis writes the second-order ones and the
@@ -39,12 +42,15 @@ open Preliminaires Specification Compute
 structure Problem where
   /-- The rewrite rules, read as `ℛ` and as `E` both. -/
   rules : List (Rule sig var) := []
-  /-- The system: the frame and the constraints, in order. -/
-  system : Procedure.XSystem sig var Unit := []
+  /-- **The system, as the thesis writes it**: `Σ = Φ; 𝒞`, a frame and some constraints, in the
+  order a run produced them. The procedure runs on the *encoding* of this (`ofCSystemW`), which is
+  what makes the verdict a statement about the system the question is about
+  (`Tool.sol_of_searchFirst`). -/
+  system : CSystem sig var Unit := []
   /-- **The second system**, if the file has one: the frame the first is compared against, which is
   what the S-equivalence mode asks the collected equations about. A line of three dashes or more
   starts it. -/
-  other : Procedure.XSystem sig var Unit := []
+  other : CSystem sig var Unit := []
   deriving Inhabited
 
 /-! ## Tokens -/
@@ -149,7 +155,10 @@ def parseTwo (ts : List String) : Except String (Term sig var () × Term sig var
 
 /-! ## Items -/
 
-/-- **Reading one line** into the problem it extends. -/
+/-- **Reading one line** into the problem it extends. The items are chapter 3's four — a frame
+rule, a constraint, an equality, a disequality — together with the rewrite rules. There is no
+`know` and no `norm`: the frame publishes *parameters*, which is what `pub` writes, and the
+normality conditions are the procedure's own bookkeeping, not part of a question. -/
 def parseLine (p : Problem) (line : String) : Except String Problem :=
   match tokenize line with
   | [] => .ok p
@@ -157,25 +166,21 @@ def parseLine (p : Problem) (line : String) : Except String Problem :=
     if kw.startsWith "#" then .ok p
     else if kw = "pub" then
       match rest with
-      | [w] =>
+      | w :: rest' =>
         match varIndex? w with
-        | some i => .ok { p with system := p.system ++ [.pub (τ := ()) (i : var ())] }
-        | none => .error s!"this is not a parameter: {w}"
-      | _ => .error "pub takes one parameter"
-    else if kw = "ded" then
-      match rest with
-      | X :: rest' =>
-        match varIndex? X with
         | some i =>
           match parseVal rest' with
           | .error e => .error e
-          | .ok t => .ok { p with system := p.system ++ [.ded (τ := ()) (i : var ()) t] }
-        | none => .error s!"this is not a variable: {X}"
-      | _ => .error "ded takes a variable and a value"
-    else if kw = "know" then
-      match parseTwo rest with
-      | .error e => .error e
-      | .ok (M, t) => .ok { p with system := p.system ++ [.know M fun _ => t] }
+          | .ok t => .ok { p with system := p.system ++ [.pub (τ := ()) (i : var ()) t] }
+        | none => .error s!"this is not a parameter: {w}"
+      | _ => .error "pub takes a parameter and the value it publishes"
+    else if kw = "ded" then
+      match rest with
+      | [x] =>
+        match varIndex? x with
+        | some i => .ok { p with system := p.system ++ [.ded (τ := ()) (i : var ())] }
+        | none => .error s!"this is not a variable: {x}"
+      | _ => .error "ded takes the variable the attacker must build"
     else if kw = "eq" then
       match parseTwo rest with
       | .error e => .error e
@@ -184,10 +189,6 @@ def parseLine (p : Problem) (line : String) : Except String Problem :=
       match parseTwo rest with
       | .error e => .error e
       | .ok (u, v) => .ok { p with system := p.system ++ [.neq (fun _ => u) fun _ => v] }
-    else if kw = "norm" then
-      match parseVal rest with
-      | .error e => .error e
-      | .ok t => .ok { p with system := p.system ++ [.norm t] }
     else if kw = "rule" then
       match parseTwo rest with
       | .error e => .error e

@@ -394,4 +394,49 @@ def xSoVarsFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
 
 end SoVars
 
+/-! ## Chapter 3's own readings
+
+`SysWF` — the condition the criterion asks of the system the *user* writes — is two finite tests per
+item: the variable it binds is new, and the variables its values mention are already asked for.
+`csBoundFinset` is in the specification already; the other two readings are here.
+-/
+
+section CSystem
+
+variable [Fintype ι]
+
+/-- **The variables an item's values mention, as a finite set.** -/
+def Item.varSetFinset : Item S α ι → Finset (Sigma α)
+  | .pub _ t => Val.varsFinset t
+  | .ded _ => ∅
+  | .eq u v => Val.varsFinset u ∪ Val.varsFinset v
+  | .neq u v => Val.varsFinset u ∪ Val.varsFinset v
+
+@[simp] theorem Item.mem_varSetFinset {it : Item S α ι} {p : Sigma α} :
+    p ∈ Item.varSetFinset it ↔ p ∈ Item.varSet it := by
+  cases it with
+  | pub w t => exact ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+  | ded x => simp [Item.varSetFinset, Item.varSet]
+  | eq u v =>
+    simp only [Item.varSetFinset, Item.varSet, Finset.mem_union, Set.mem_union]
+    exact or_congr ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+      ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+  | neq u v =>
+    simp only [Item.varSetFinset, Item.varSet, Finset.mem_union, Set.mem_union]
+    exact or_congr ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+      ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+
+end CSystem
+
+section CSystemDed
+
+/-- **`var²(Σ)` as a finite set**: the variables the constraints ask a recipe for. -/
+def csDedFinset (Γ : CSystem S α ι) : Finset (Sigma α) := (Γ.filterMap Item.dedVar).toFinset
+
+@[simp] theorem mem_csDedFinset {Γ : CSystem S α ι} {p : Sigma α} :
+    p ∈ csDedFinset Γ ↔ p ∈ csDed Γ := by
+  simp [csDedFinset, csDed, List.mem_filterMap, List.mem_map, eq_comm]
+
+end CSystemDed
+
 end Compute
