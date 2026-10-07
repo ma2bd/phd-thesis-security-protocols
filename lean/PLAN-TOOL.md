@@ -436,8 +436,17 @@ What is **not** done, and why.
   halves of the development's own finite covers**, extracted from inside them — so each cover is now
   that lemma applied once, and the enumerator's completeness is the same lemma at the supply.
 
-  What is left is the three things a completeness proof needs and the search does not have: the four
-  remaining *covering* statements (`Narrowing`, `Fail` and the two `Context` rules)
+  *And `Fail`'s is a theorem about the reading its test takes* (`failsAt_complete`,
+  `stepFail_complete`): the rule's premise quantifies over the substitutions meeting `Project`'s
+  side conditions and the test does not look at them, so what is proved is the premise read without
+  them — if the head is private and every environment rule of the constraint's sort either fails a
+  positional condition or has no unifier with it, the verdict fires. The paragraph on `Fail` above
+  says where that gap is and why it is empty where the chapter works.
+
+  What is left is the three things a completeness proof needs and the search does not have: the
+  three remaining *covering* statements (`Narrowing` and the two `Context` rules, each of which
+  needs the renaming between two fresh copies of a *rule* rather than of a variable, and for which
+  the development has no pairwise half to extract)
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's

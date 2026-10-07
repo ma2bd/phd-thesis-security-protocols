@@ -807,10 +807,49 @@ theorem failsAt_ded (fuel : Nat) (Γ Γ₁ : XSystem S α ι) {τ : S.Srt} (X : 
       = (headNotPub (tX default) && Γ.all fun itR => failAt fuel Γ₁ X tX itR) := by
   simp [failsAt]
 
+
+/-- **Completeness of the verdict, at the reading its test takes.** `Fail`'s premise quantifies over
+the substitutions meeting the side conditions `Project` would impose, and the test does not look at
+them — the paragraph above says where that gap is, and why it is empty where the chapter works. What
+the test does catch is the premise read *without* them: if the constraint's head is private and
+every environment rule of its sort either fails a positional condition or has no unifier with it,
+the verdict fires. -/
+theorem failsAt_complete {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {tX : Val S α ι τ} {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (ht : tX = fun j => Term.app f hf fun i => ts i j) (hnpub : ¬ Kinds.Pub f)
+    (hno : ∀ (M : Term S α τ) (t : Val S α ι τ), XItem.know M t ∈ Γ →
+      FailOne fuel Γ₁ X tX M t) :
+    failsAt fuel Γ Γ₁ (XItem.ded X tX) = true := by
+  rw [failsAt_ded, Bool.and_eq_true]
+  refine ⟨?_, List.all_eq_true.mpr fun itR hitR => ?_⟩
+  · rw [ht]
+    simpa using hnpub
+  · cases itR with
+    | @know υ M t =>
+      by_cases hυ : υ = τ
+      · subst hυ
+        rw [failAt_know, decide_eq_true_iff]
+        exact hno M t hitR
+      · simp [failAt, hυ]
+    | _ => rfl
+
 /-- **The verdict**: whether some constraint of the system fails. -/
 def stepFail (fuel : Nat) (Γ : XSystem S α ι) : Bool :=
   (splits Γ).any fun s => failsAt fuel Γ s.1 s.2.1
 
+
+
+/-- **And of the verdict for the system.** -/
+theorem stepFail_complete {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ}
+    {tX : Val S α ι τ} {f : S.Op} (hf : S.resSort f = τ)
+    (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i))
+    (ht : tX = fun j => Term.app f hf fun i => ts i j) (hnpub : ¬ Kinds.Pub f)
+    (hno : ∀ (M : Term S α τ) (t : Val S α ι τ),
+      XItem.know M t ∈ Γ₁ ++ XItem.ded X tX :: Γ₂ → FailOne fuel Γ₁ X tX M t) :
+    stepFail fuel (Γ₁ ++ XItem.ded X tX :: Γ₂) = true := by
+  rw [stepFail, List.any_eq_true]
+  exact ⟨(Γ₁, XItem.ded X tX, Γ₂), mem_splits_of_eq .., failsAt_complete hf ts ht hnpub hno⟩
 
 /-- **Soundness**: the verdict is a proof that the system has no solution, which is what
 `XStep … none` says. -/
