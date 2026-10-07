@@ -496,6 +496,58 @@ theorem exists_unify_of_isubst_eqs [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ
 
 
 
+/-- **And on a *matching* problem its answer fixes the system.** This is the premise `hμfix` that
+only the two `Context` rules carry, read at the computed unifier: when the pairs have a common
+matcher — each left side's instance being the right side — §2.2's algorithm records only variables
+of the left sides (`unify_dom_notMem_of_match`), and those are the rule's, fresh for the system. -/
+theorem toSubst_eq_var_of_match [Subsingleton ι] {V : Set (Sigma α)} {σ : Assoc S α} {n : Nat}
+    (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ))
+    (hans : unify n
+        (es.map fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α)) []
+      = .success σ)
+    (hlhs : ∀ e ∈ es, ∀ p ∈ Val.vars e.2.1, p ∉ V)
+    (hrhs : ∀ e ∈ es, ∀ p ∈ Val.vars e.2.2, p ∈ V)
+    (hmatch : ∃ ν : Subst S α α, ∀ e ∈ es,
+      (e.2.1 (default : ι)).subst ν = e.2.2 (default : ι)) :
+    ∀ p ∈ V, Assoc.toSubst σ p.1 p.2 = Term.var p.2 := by
+  classical
+  obtain ⟨ν, hν⟩ := hmatch
+  -- the matcher trimmed to the identity on the system, which the left sides do not see
+  obtain ⟨ν', hν'fix, hν'out⟩ : ∃ ν' : Subst S α α,
+      (∀ p : Sigma α, p ∈ V → ν' p.1 p.2 = Term.var p.2) ∧
+      ∀ p : Sigma α, p ∉ V → ν' p.1 p.2 = ν p.1 p.2 := by
+    refine ⟨fun τ z => if (⟨τ, z⟩ : Sigma α) ∈ V then Term.var z else ν τ z, fun p hp => ?_,
+      fun p hp => ?_⟩
+    · dsimp only
+      split_ifs with hc
+      · rfl
+      · exact absurd hp hc
+    · dsimp only
+      split_ifs with hc
+      · exact absurd hc hp
+      · rfl
+  have hν'rhs : ∀ e ∈ es, (e.2.2 (default : ι)).subst ν' = e.2.2 (default : ι) :=
+    fun e he => Term.subst_eq_self_of_eq_var fun p hp => hν'fix p (hrhs e he p (by
+      rw [vars_eq_varFinset e.2.2 (default : ι)]
+      exact hp))
+  have hν'lhs : ∀ e ∈ es, (e.2.1 (default : ι)).subst ν' = (e.2.1 (default : ι)).subst ν :=
+    fun e he => Term.subst_congr fun p hp =>
+      hν'out p (hlhs e he p (by rw [vars_eq_varFinset e.2.1 (default : ι)]; exact hp))
+  -- so it is a unifier of the problem the algorithm answers, and fixes every right side
+  have hunif : UnifiesAll ν'
+      (es.map fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α)) := by
+    intro e he
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    change (e'.2.1 (default : ι)).subst ν' = (e'.2.2 (default : ι)).subst ν'
+    rw [hν'lhs e' he', hν'rhs e' he', hν e' he']
+  have hrhs' : ∀ e ∈ (es.map fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ :
+      Rule S α)), ∀ p ∈ e.2.2.varFinset, p ∈ V := by
+    intro e he p hp
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    exact hrhs e' he' p (by rw [vars_eq_varFinset e'.2.2 (default : ι)]; exact hp)
+  have hdom := unify_dom_notMem_of_match hν'fix n _ [] σ hans hunif hrhs' (by simp)
+  exact fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom fun hc => hdom p hc hp
+
 end Constrain
 
 /-- **`Imitate` read at a value given by an equation**, which is the form a caller has: the rule
