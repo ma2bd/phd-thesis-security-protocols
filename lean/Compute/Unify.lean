@@ -830,6 +830,51 @@ theorem exists_unify : ∀ (c : Nat) (eqs : Eqns S α) (acc : Assoc S α),
     refine exists_unify_size (c + 1) (fun eqs' acc' h => ihc eqs' acc' (by omega))
       (eqnSize eqs) eqs acc hc le_rfl
 
+/-- **More fuel answers the same.** Every step of Martelli–Montanari consumes exactly one unit of
+fuel and the branch it takes is chosen by the shape of the equation it looks at, so a run that does
+not run out answers the same from any larger supply.
+
+With `exists_unify` this makes the fuel a *bound* rather than a parameter of the answer, which is
+what a caller running several unifications needs: one supply large enough for all of them answers
+each of them the way its own would.
+-/
+theorem unify_mono : ∀ (n m : Nat), n ≤ m → ∀ (eqs : Eqns S α) (acc : Assoc S α),
+    unify n eqs acc ≠ .outOfFuel → unify m eqs acc = unify n eqs acc := by
+  intro n
+  induction n with
+  | zero => exact fun m _ eqs acc h => absurd (unify_zero eqs acc) h
+  | succ n ih =>
+    intro m hm eqs acc h
+    obtain ⟨k, hk, rfl⟩ : ∃ k, n ≤ k ∧ m = k + 1 := ⟨m - 1, by omega, by omega⟩
+    match eqs with
+    | [] => rfl
+    | ⟨τ, s, t⟩ :: rest =>
+      cases hv : varSide s t with
+      | none =>
+        cases hd : decomp s t with
+        | none => rw [unify_clash (n := k) hv hd, unify_clash (n := n) hv hd]
+        | some eqs' =>
+          rw [unify_decomp (n := n) hv hd] at h
+          rw [unify_decomp (n := k) hv hd, unify_decomp (n := n) hv hd]
+          exact ih k hk _ acc h
+      | some p =>
+        obtain ⟨x, u⟩ := p
+        by_cases hmem : (⟨τ, x⟩ : Sigma α) ∈ u.varFinset
+        · by_cases heq : u = Term.var x
+          · rw [unify_drop (n := n) hv heq] at h
+            rw [unify_drop (n := k) hv heq, unify_drop (n := n) hv heq]
+            exact ih k hk _ acc h
+          · rw [unify_occurs (n := k) hv hmem heq, unify_occurs (n := n) hv hmem heq]
+        · rw [unify_elim (n := n) hv hmem] at h
+          rw [unify_elim (n := k) hv hmem, unify_elim (n := n) hv hmem]
+          exact ih k hk _ _ h
+
+/-- **A success survives more fuel**, the reading a caller uses. -/
+theorem unify_success_mono {n m : Nat} (hnm : n ≤ m) {eqs : Eqns S α} {acc σ : Assoc S α}
+    (h : unify n eqs acc = .success σ) : unify m eqs acc = .success σ := by
+  rw [unify_mono n m hnm eqs acc (by rw [h]; simp), h]
+
+
 /-! ## §4.1's two conventions
 
 `Mgu` is not all the rules ask of the unifier they record. §4.1 adds that it "ne crée jamais de

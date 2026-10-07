@@ -376,6 +376,64 @@ theorem constrainAt_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSyst
       fun p hp q hq hm => himgsol p hp q hq (mem_xSolvedFinset.mp hm),
       fun p hp hm => unify_moves_dom hu hp (hfo p (mem_xSolvedFinset.mp hm))⟩ hc
 
+/-! ### The unifier the construction records
+
+`exists_unifier_of_isubst_eq` builds the datum a rule that unifies needs from `exists_mgu`, an
+abstract existence: *some* most general unifier, with *some* listing of its support. Finding 140
+says that is not enough for the search, which records the support the way layer 2's algorithm
+produces it; and the two readings may differ by more than an order, a variable-variable equation
+having two unifiers, one per orientation.
+
+So the construction has to take layer 2's own answer, and this is that reading of
+`exists_unifier_of_isubst_eq`: the same list of side conditions, at the substitution and the record
+list `unify` computes. The fuel is a bound rather than a parameter (`unify_mono`), which is what
+lets one supply serve every step of a derivation.
+-/
+
+/-- **The unifier the rules ask for is one layer 2 computes**, as soon as the assignment identifies
+the two values: at every large enough fuel the algorithm answers with a most general unifier, whose
+support and images lie inside the two values' variables (§4.1's convention in both halves), whose
+records are listed without repetition, and which the assignment absorbs. -/
+theorem exists_unify_of_isubst_eq [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    {τ : S.Srt} {u v : Val S α ι τ} (heq : Val.isubst lv u = Val.isubst lv v) :
+    ∃ (N : Nat) (σ : Assoc S α), (∀ n, N ≤ n → unify n (eqnOf u v) [] = .success σ) ∧
+      Val.isubst (diag (Assoc.toSubst σ)) u = Val.isubst (diag (Assoc.toSubst σ)) v ∧
+      (∀ p : Sigma α, p ∉ Assoc.dom σ → Assoc.toSubst σ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ Assoc.dom σ, p ∈ Val.vars u ∪ Val.vars v) ∧ (Assoc.dom σ).Nodup ∧
+      (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ Assoc.dom σ) ∧
+      (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+        q ∈ Val.vars u ∪ Val.vars v) ∧
+      compFo (Assoc.toSubst σ) lv = lv ∧
+      ∀ i : ι, Mgu (Assoc.toSubst σ) [(⟨τ, u i, v i⟩ : Rule S α)] := by
+  -- the assignment unifies the problem, read at the one index
+  have hunif : ∀ i : ι, UnifiesAll (fun υ y => lv υ y i) (eqnOf u v) := by
+    intro i e he
+    rw [eqnOf, List.mem_singleton] at he
+    subst he
+    rw [show (fun (υ : S.Srt) (z : α υ) => lv υ z i) = fun υ z => lv υ z (default : ι) from
+      funext fun υ => funext fun z => by rw [Subsingleton.elim i (default : ι)]]
+    exact (isubst_eq_iff (default : ι)).mp heq
+  -- so some fuel answers, and what it answers is not a failure
+  obtain ⟨N, hN⟩ := exists_unify (eqnVars (eqnOf u v)).card (eqnOf u v) [] le_rfl
+  cases hans : unify N (eqnOf u v) [] with
+  | outOfFuel => exact absurd hans hN
+  | fail =>
+    exact absurd ⟨hunif (default : ι), solves_nil _⟩
+      (unify_fail N (eqnOf u v) [] hans fun υ y => lv υ y (default : ι))
+  | success σ =>
+    obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hans
+    refine ⟨N, σ, fun n hn => unify_success_mono hn hans, ?_,
+      fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp,
+      fun p hp => mem_vars_of_mem_eqnVars_single u v default (unify_dom_subset hans hp),
+      unify_dom_nodup hans, fun p hp q hq => unify_img_not_mem_dom hans hp hq,
+      fun p hp q hq =>
+        mem_vars_of_mem_eqnVars_single u v default (himgIn p (unify_dom_subset hans hp) q hq),
+      compFo_of_mgu hmgu hunif, fun i => ?_⟩
+    · exact (isubst_diag_eq_iff (default : ι)).mpr (hmgu.unifies _ (List.mem_cons_self ..))
+    · rw [val_apply_eq u i (default : ι), val_apply_eq v i (default : ι)]
+      exact hmgu
+
+
 end Constrain
 
 /-- **`Imitate` read at a value given by an equation**, which is the form a caller has: the rule
