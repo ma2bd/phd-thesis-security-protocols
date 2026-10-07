@@ -122,18 +122,40 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
       "not found — no resolved system within the search bounds (depth and phases), " ++
         "which says nothing about the problem: the search's completeness is still open"
 
+/-- The bounds, which the command line may override: the oracles' fuel, the length of a run of
+pre-resolution steps, and the number of phases. None of the three is a parameter of the *procedure*
+— §4.5 proves it terminates — but each is what an executable needs in place of that proof. -/
+structure Bounds where
+  /-- The fuel the matcher, the normaliser and the unifier run on. -/
+  fuel : Nat := 200
+  /-- The length of a run of pre-resolution or `Discard` steps. -/
+  depth : Nat := 6
+  /-- The number of phases of a standard derivation. -/
+  phases : Nat := 3
+
+/-- Reading them off the command line, where they come after the file. -/
+def readBounds : List String → Bounds
+  | [] => {}
+  | [f] => { fuel := f.toNat?.getD 200 }
+  | [f, d] => { fuel := f.toNat?.getD 200, depth := d.toNat?.getD 6 }
+  | f :: d :: p :: _ =>
+    { fuel := f.toNat?.getD 200, depth := d.toNat?.getD 6, phases := p.toNat?.getD 3 }
+
 /-- The entry point. **Two questions**, and the file says which: one system asks satisfiability,
-two separated by a line of dashes ask S-equivalence. -/
+two separated by a line of dashes ask S-equivalence. The bounds may follow the file:
+`decide-constraints <file> [fuel] [depth] [phases]`. -/
 def main (args : List String) : IO UInt32 := do
   let text ← match args with
     | [] => (← IO.getStdin).readToEnd
     | file :: _ => IO.FS.readFile file
+  let b := readBounds (args.drop 1)
   match parseProblem text with
   | .error e =>
     IO.eprintln s!"input: {e}"
     return 1
   | .ok p =>
-    IO.println (if p.other.isEmpty then verdict 200 6 3 p else equivVerdict 200 6 3 p)
+    IO.println (if p.other.isEmpty then verdict b.fuel b.depth b.phases p
+      else equivVerdict b.fuel b.depth b.phases p)
     return 0
 
 end Tool

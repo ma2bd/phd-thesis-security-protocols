@@ -456,6 +456,22 @@ A fifth example comes with the constants: `examples/freeconst.txt` asks for `p7`
 `Imitate` alone at a nullary public symbol, with no rule of the frame at all — the attacker builds a
 public constant itself, which is exactly what makes Proposition 4.5(1)'s construction work.
 
+**And the eleventh is §3.6's own protocol.** `examples/handshake.txt` asks S-equivalence at the two
+frames the handshake leaves behind: a challenge `enc(n1,n2)`, a reply, and the key — the reply being
+the protocol's `enc(f(n1),n2)` in one frame and a random `enc(n3,n2)` in the other. The tool finds
+the distinguisher, and it is the protocol's own check read as a test on the frame:
+
+```
+enc(f(dec(w0,w2)),w2) ⋈ w1
+```
+
+decrypt the challenge with the key, apply `f`, encrypt again, compare with the reply. It holds in
+the first frame and fails in the second, and the procedure needs five of the ten rules to get there
+— `Context-1` to make the decryption available, `Imitate` to build the encryption and the `f`,
+`Project` to meet what they leave, `Constrain` and `Discard` to record it. Thirty-four seconds.
+`examples/handshake-nokey.txt` is the same two frames **without** the key, which is the case the
+protocol is designed for, and there the tool finds no distinguishing equation.
+
 **The ninth example is the one the two improvements made possible.** `examples/equiv-decrypt.txt`
 asks S-equivalence at two frames that each publish a ciphertext, its key and a name, the name being
 the plaintext in the first and not in the second. The attacker's observation is not the decryption

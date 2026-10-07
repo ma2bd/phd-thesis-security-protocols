@@ -1,0 +1,28 @@
+# §3.6's handshake, as a question about frames. The protocol sends a challenge `enc(n1,n2)` and
+# answers it with `enc(f(n1),n2)`, where `f` is the one-way function and `n2` the shared key; the
+# question is whether an attacker who has seen both — and the key — can tell that reply from a
+# random one.
+#
+# It can, and the recipe is the protocol's own check read as a test on the frame: decrypt the
+# challenge with the key, apply `f`, encrypt again, and compare with the reply. The tool finds it:
+#
+#   enc(f(dec(w0,w2)),w2) ⋈ w1
+#
+# which holds in the first frame and fails in the second. `Context-1` is what makes the decryption
+# available — it is the rule that adds `dec(w0,w2) ▷ n1` to the frame — and `Imitate`, `Project`
+# and `Discard` build the rest.
+rule dec(enc(x0,x1),x1) x0
+pub w0
+pub w1
+pub w2
+know w0 enc(n1,n2)
+know w1 enc(f(n1),n2)
+know w2 n2
+---
+rule dec(enc(x0,x1),x1) x0
+pub w0
+pub w1
+pub w2
+know w0 enc(n1,n2)
+know w1 enc(n3,n2)
+know w2 n2

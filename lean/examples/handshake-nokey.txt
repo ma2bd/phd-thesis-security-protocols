@@ -1,0 +1,16 @@
+# The same two frames **without the key**, which is the case the protocol is designed for: the
+# attacker sees the challenge and the reply and nothing else. There is no recipe that separates
+# them — every equation the procedure collects from the first frame holds in the second — and the
+# tool finds none. That answer is inclusion only through the criterion's backward half, three of
+# whose hypotheses are still the thesis' own assumptions, and the verdict says so.
+rule dec(enc(x0,x1),x1) x0
+pub w0
+pub w1
+know w0 enc(n1,n2)
+know w1 enc(f(n1),n2)
+---
+rule dec(enc(x0,x1),x1) x0
+pub w0
+pub w1
+know w0 enc(n1,n2)
+know w1 enc(n3,n2)
