@@ -397,8 +397,8 @@ function (`eq_of_replaces`) is what leaves nothing else of the conclusion to gue
 cut it by a decomposition besides. Their enumerators' three lists are now complete — every public
 cut of a term is in `ctxList` (`mem_ctxList_of_pub`), every decomposition that lists its holes as
 the enumeration does is in `decompList` (`mem_decompList`), and every choice of an environment rule
-at each hole is in `choiceList` (`exists_mem_choiceList`) — and **both steps are covered at the datum
-the enumerator makes** (`context₂At_complete` and `context₁At_complete`, with
+at each hole is in `choiceList` (`exists_mem_choiceList`) — and **both steps are covered at the
+datum the enumerator makes** (`context₂At_complete` and `context₁At_complete`, with
 `mem_stepContext₂_of_mem_context₂At` and `mem_stepContext₁_of_mem_context₁At` for the dispatch),
 which is where their ten and eleven checks meet the rules' premises. So what the two coverings still
 want is the transport of the rules' two dozen premises along the renaming between the copies, as at
