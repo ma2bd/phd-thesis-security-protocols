@@ -31,17 +31,6 @@ open Preliminaires Specification Procedure
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
-/-- Whether a term is an application, which is the guard the pre-resolution rules share. -/
-def isApp {τ : S.Srt} : Term S α τ → Bool
-  | .var _ => false
-  | .app .. => true
-
-@[simp] theorem isApp_var {τ : S.Srt} (x : α τ) : isApp (Term.var x) = false := rfl
-
-@[simp] theorem isApp_app {τ : S.Srt} (f : S.Op) (hf : S.resSort f = τ)
-    (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
-    isApp (Term.app f hf ts) = true := rfl
-
 /-- Whether a term's head symbol is private, which is what `Fail` asks of the constraint. -/
 def headNotPub [Kinds S] [DecidablePred (Kinds.Pub (S := S))] {τ : S.Srt} :
     Term S α τ → Bool

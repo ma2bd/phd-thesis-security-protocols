@@ -232,6 +232,113 @@ instance decidableMemXCovered [Fintype ι] : Decidable (p ∈ xCovered Γ) :=
 
 end Decidable
 
+/-! ## The nodes of a system, and the variables its terms mention
+
+`Narrowing` picks its redex among the nodes of the frame's and the constraints' own terms — the
+thesis' `st¹(Φ, 𝒞)`, which is `xSt` — and asks that the redex's variables be ones those terms
+mention, which is `xPhiVars`. Both are unions of finite things, so both have twins; what an
+enumerator needs of the first is that it can be *listed*, since that is where the redex comes from.
+-/
+
+section St
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op]
+
+/-- The subterms of a term, as a finite set. -/
+def Term.subtermsFinset : ∀ {τ : S.Srt}, Term S α τ → Finset (STerm S α)
+  | τ, .var x => {⟨τ, Term.var x⟩}
+  | τ, .app f hf ts =>
+    insert ⟨τ, Term.app f hf ts⟩ (Finset.univ.biUnion fun i => Term.subtermsFinset (ts i))
+
+@[simp] theorem Term.mem_subtermsFinset : ∀ {τ : S.Srt} {t : Term S α τ} {q : STerm S α},
+    q ∈ Term.subtermsFinset t ↔ q ∈ t.subterms
+  | _, .var x, q => by simp [Term.subtermsFinset]
+  | _, .app f hf ts, q => by
+    rw [Term.subtermsFinset, Finset.mem_insert, Term.subterms_app, Set.mem_insert_iff]
+    simp only [Finset.mem_biUnion, Finset.mem_univ, true_and, Set.mem_iUnion]
+    exact or_congr Iff.rfl ⟨fun ⟨i, hi⟩ => ⟨i, Term.mem_subtermsFinset.mp hi⟩,
+      fun ⟨i, hi⟩ => ⟨i, Term.mem_subtermsFinset.mpr hi⟩⟩
+
+theorem mem_foldr_subtermsFinset {i : ι} {q : STerm S α} :
+    ∀ l : List ((τ : S.Srt) × Val S α ι τ),
+      q ∈ l.foldr (fun r acc => Term.subtermsFinset (r.2 i) ∪ acc) ∅ ↔
+        ∃ r ∈ l, q ∈ Term.subterms (r.2 i)
+  | [] => by simp
+  | r :: rest => by
+    rw [List.foldr_cons, Finset.mem_union, Term.mem_subtermsFinset,
+      mem_foldr_subtermsFinset rest]
+    simp only [List.mem_cons]
+    constructor
+    · rintro (h | ⟨r', hr', h⟩)
+      · exact ⟨r, Or.inl rfl, h⟩
+      · exact ⟨r', Or.inr hr', h⟩
+    · rintro ⟨r', hr' | hr', h⟩
+      · exact Or.inl (hr' ▸ h)
+      · exact Or.inr ⟨r', hr', h⟩
+
+/-- **`st¹(Φ, 𝒞)` as a finite set**, which is where `Narrowing`'s redex comes from. -/
+def xStFinset (Γ : XSystem S α ι) (i : ι) : Finset (STerm S α) :=
+  (Γ.flatMap XItem.measVals).foldr (fun r acc => Term.subtermsFinset (r.2 i) ∪ acc) ∅
+
+@[simp] theorem mem_xStFinset {Γ : XSystem S α ι} {i : ι} {q : STerm S α} :
+    q ∈ xStFinset Γ i ↔ q ∈ xSt Γ i := by
+  rw [xStFinset, mem_foldr_subtermsFinset, xSt]
+  simp only [Set.mem_iUnion, exists_prop]
+
+end St
+
+section PhiVars
+
+variable [Fintype ι]
+
+/-- The variables an item's own terms mention, as a finite set. -/
+def XItem.phiVarsFinset : XItem S α ι → Finset (Sigma α)
+  | .ded _ t => Val.varsFinset t
+  | .eq u v => Val.varsFinset u ∪ Val.varsFinset v
+  | .neq u v => Val.varsFinset u ∪ Val.varsFinset v
+  | .know _ t => Val.varsFinset t
+  | _ => ∅
+
+@[simp] theorem XItem.mem_phiVarsFinset {it : XItem S α ι} {p : Sigma α} :
+    p ∈ XItem.phiVarsFinset it ↔ p ∈ XItem.phiVars it := by
+  cases it with
+  | eq u v =>
+    simp only [XItem.phiVarsFinset, XItem.phiVars, Finset.mem_union, Set.mem_union]
+    exact or_congr ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+      ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+  | neq u v =>
+    simp only [XItem.phiVarsFinset, XItem.phiVars, Finset.mem_union, Set.mem_union]
+    exact or_congr ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+      ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+  | ded X t =>
+    exact ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+  | know M t =>
+    exact ⟨Val.mem_vars_of_mem_varsFinset, Val.mem_varsFinset⟩
+  | _ => simp [XItem.phiVarsFinset, XItem.phiVars]
+
+/-- **`var(Φ, 𝒞)` as a finite set.** -/
+def xPhiVarsFinset (Γ : XSystem S α ι) : Finset (Sigma α) :=
+  Γ.foldr (fun it acc => XItem.phiVarsFinset it ∪ acc) ∅
+
+@[simp] theorem mem_xPhiVarsFinset {Γ : XSystem S α ι} {p : Sigma α} :
+    p ∈ xPhiVarsFinset Γ ↔ p ∈ xPhiVars Γ := by
+  induction Γ with
+  | nil => simp [xPhiVarsFinset, xPhiVars]
+  | cons it rest ih =>
+    have hcons : xPhiVarsFinset (it :: rest)
+        = XItem.phiVarsFinset it ∪ xPhiVarsFinset rest := rfl
+    rw [hcons, Finset.mem_union, XItem.mem_phiVarsFinset, ih, xPhiVars, xPhiVars]
+    simp only [Set.mem_iUnion, List.mem_cons, exists_prop]
+    constructor
+    · rintro (h | ⟨it', hit', h⟩)
+      · exact ⟨it, Or.inl rfl, h⟩
+      · exact ⟨it', Or.inr hit', h⟩
+    · rintro ⟨it', hit' | hit', h⟩
+      · exact Or.inl (hit' ▸ h)
+      · exact Or.inr ⟨it', hit', h⟩
+
+end PhiVars
+
 /-! ## Recipes
 
 `Project` and `Discard` ask for a recipe to be **legal at a position**: a public term over the

@@ -214,4 +214,15 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
   (decide (replaceSyn ρ (fT (encT (nmT 1) (nmT 2))) = fT chanT),
    decide (replaceSyn ρ (fT (nmT 3)) = fT (nmT 3)))
 
+-- **And the eighth rule's**: the value of the frame's one rule is a redex for `E₀`'s first
+-- equation, so the step replaces it by the rule's right-hand side — renamed fresh — and adds a
+-- normality condition per argument of the redex together with the unifier's records.
+/-- info: (1, 5) -/
+#guard_msgs in
+#eval
+  let t : Val sig var Unit () := fun _ => decT (encT (nmT 1) (nmT 2)) (nmT 2)
+  let Γ : Procedure.XSystem sig var Unit := [.know (Term.var (2 : var ())) t]
+  ((stepNarrow 20 [eqn₁] Γ).length,
+   ((stepNarrow 20 [eqn₁] Γ).head?.map List.length).getD 0)
+
 end Compute

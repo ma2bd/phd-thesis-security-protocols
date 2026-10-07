@@ -1,5 +1,6 @@
 import Compute.Assoc
 import Compute.Finsets
+import Compute.Lists
 import Preliminaires.RuleRenaming
 
 /-!
@@ -173,6 +174,25 @@ theorem freshRenList_fresh (V : Finset (Sigma α)) (ps : List (Sigma α)) {p : S
     rw [Assoc.toSubst_of_find?_eq_some hf, hy', Term.varFinset_var,
       Finset.mem_singleton] at hq
     exact hq ▸ hny
+
+/-- **The renaming a rule gets at a system**: one fresh variable per variable of its left side.
+`Narrowing` and the two `Context` rules read a copy of a rule of `R` renamed this way, which is what
+makes the set they read `renClosure R`. -/
+def ruleRen {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ) :
+    Subst S α α :=
+  Assoc.toSubst (freshRenList (xVarsFinset Γ) (Term.varList l))
+
+theorem isRen_ruleRen {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ) :
+    IsRen (ruleRen Γ l) := by
+  rw [ruleRen]
+  exact isRen_freshRenList _ _
+
+theorem ruleRen_fresh {ι : Type} [Fintype ι] (Γ : XSystem S α ι) {τ : S.Srt} (l : Term S α τ)
+    {p : Sigma α} (hp : p ∈ (l.subst (ruleRen Γ l)).varFinset) : p ∉ xVars Γ := by
+  rw [ruleRen, Term.varFinset_subst, Finset.mem_biUnion] at hp
+  obtain ⟨z, hz, hpz⟩ := hp
+  exact fun hc => freshRenList_fresh (xVarsFinset Γ) (Term.varList l)
+    (Term.mem_varList.mpr hz) hpz (mem_xVarsFinset.mpr hc)
 
 end Renaming
 
