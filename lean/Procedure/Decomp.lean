@@ -255,25 +255,6 @@ theorem exists_fresh_holes [∀ τ : S.Srt, Infinite (α τ)] :
 
 end FreshHoles
 
-section Holes
-
-variable [DecidableEq (Sigma α)]
-
-/-- **A variable of a context's instance is a variable of one of its holes**: a context holds no
-variables of its own, so instantiating it introduces none. -/
-theorem exists_holeIn_of_mem_varFinset :
-    ∀ {τ : S.Srt} (c : Term S (Hole S α) τ) {p : Sigma α},
-    p ∈ (c.subst fun _ m => m).varFinset →
-    ∃ q : Sigma (Hole S α), HoleIn q c ∧ p ∈ (q.2).varFinset
-  | _, .var m, p, hp => ⟨⟨_, m⟩, (holeIn_var m).mpr rfl, hp⟩
-  | _, .app f hf cs, p, hp => by
-    rw [Term.subst_app, Term.varFinset_app] at hp
-    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hp
-    obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset (cs i) hi
-    exact ⟨q, (holeIn_app f hf cs).mpr ⟨i, hq⟩, hpq⟩
-
-end Holes
-
 section Decompositions
 
 variable [Kinds S] [DecidableEq (Sigma α)]
@@ -344,7 +325,8 @@ holds no variables of its own. This is what reads §4.1's freshness convention, 
 rules state at the holes, back at the rule's own left-hand side. -/
 theorem exists_mem_pars_of_mem_varFinset {p : Sigma α} (hp : p ∈ l.varFinset) :
     ∃ q ∈ d.pars, p ∈ (q.2).varFinset := by
-  obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx (d.inst ▸ hp)
+  obtain ⟨q, hq, hpq⟩ :=
+    exists_holeIn_of_mem_varFinset (θ := fun _ m => m) d.ctx (by rwa [d.inst])
   exact ⟨q, d.mem_pars_of_holeIn hq, hpq⟩
 
 /-- A hole of the `yᵢ` or the `z_j` holds a variable. -/
