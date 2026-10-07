@@ -1,4 +1,5 @@
 import Compute.DecEq
+import Compute.Finsets
 import Specification.Handshake
 
 /-!
@@ -27,5 +28,16 @@ open Preliminaires Specification Specification.Handshake
   let k : Term sig var () := .app .ffun rfl fun _ => x
   let k' : Term sig var () := .app .ffun rfl fun _ => y
   (decide (x = x), decide (x = y), decide (k = k), decide (k = k'))
+
+-- **And the readings the rules test compute, through their finite twins.**
+/-- info: (true, false, true, false) -/
+#guard_msgs in
+#eval
+  let Γ : Procedure.XSystem sig var Unit :=
+    [.pub (τ := ()) 0, .ded (τ := ()) 1 (fun _ => Term.var 0)]
+  (decide ((⟨(), 0⟩ : Sigma var) ∈ xParsFinset Γ),
+   decide ((⟨(), 1⟩ : Sigma var) ∈ xParsFinset Γ),
+   decide ((⟨(), 1⟩ : Sigma var) ∈ xDedFinset Γ),
+   decide ((⟨(), 0⟩ : Sigma var) ∈ xDedFinset Γ))
 
 end Compute
