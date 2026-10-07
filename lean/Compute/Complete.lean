@@ -397,8 +397,10 @@ function (`eq_of_replaces`) is what leaves nothing else of the conclusion to gue
 cut it by a decomposition besides. Their enumerators' three lists are now complete — every public
 cut of a term is in `ctxList` (`mem_ctxList_of_pub`), every decomposition that lists its holes as
 the enumeration does is in `decompList` (`mem_decompList`), and every choice of an environment rule
-at each hole is in `choiceList` (`exists_mem_choiceList`) — so what those coverings still want is
-the transport of the rule's two dozen premises along the renaming between the copies, as at
+at each hole is in `choiceList` (`exists_mem_choiceList`) — and `Context-2`'s step is covered at the
+datum the enumerator makes (`context₂At_complete`, with `mem_stepContext₂_of_mem_context₂At` for the
+dispatch), which is where its ten checks meet the rule's premises. So what those coverings still
+want is the transport of the rule's two dozen premises along the renaming between the copies, as at
 `Narrowing`, together with the renaming of the family of names the block binds, which
 `exists_finite_cover_context₂` already does with `exists_renInv_of_injOn_fix` and
 `block₂_ren_of_fix`.
