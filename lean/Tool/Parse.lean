@@ -25,6 +25,10 @@ rule  <term> <term>           a rewrite rule of ℛ (also read as an equation of
 with terms `enc(t,u)`, `dec(t,u)`, `f(t)`, `n3` (a name), `p3` (a free public constant), `x3` (a
 variable), `X3`/`w3` (the same variables, written as the thesis writes the second-order ones and the
 parameters). A line starting with `#` is a comment.
+
+A line of three dashes or more separates **two** systems, and then the question is not
+satisfiability but **S-equivalence**: the second system is the frame the equations the procedure
+collects from the first are asked about (`Tool/Equiv.lean`). The rules are read from either side.
 -/
 
 namespace Tool
@@ -37,6 +41,10 @@ structure Problem where
   rules : List (Rule sig var) := []
   /-- The system: the frame and the constraints, in order. -/
   system : Procedure.XSystem sig var Unit := []
+  /-- **The second system**, if the file has one: the frame the first is compared against, which is
+  what the S-equivalence mode asks the collected equations about. A line of three dashes or more
+  starts it. -/
+  other : Procedure.XSystem sig var Unit := []
   deriving Inhabited
 
 /-! ## Tokens -/
@@ -186,11 +194,28 @@ def parseLine (p : Problem) (line : String) : Except String Problem :=
       | .ok (l, r) => .ok { p with rules := p.rules ++ [⟨(), l, r⟩] }
     else .error s!"this is not an item: {kw}"
 
-/-- **Reading a whole file.** -/
-def parseProblem (text : String) : Except String Problem :=
-  (text.splitOn "\n").foldl (fun acc line =>
+/-- **Reading a block of lines.** -/
+def parseLines (lines : List String) : Except String Problem :=
+  lines.foldl (fun acc line =>
     match acc with
     | .error e => .error e
     | .ok p => parseLine p line) (.ok {})
+
+/-- **Whether a line is the separator** between the two systems. -/
+def isSeparator (line : String) : Bool :=
+  let t := line.trimAscii
+  t.toString.length ≥ 3 && t.toString.all fun c => c == '-'
+
+/-- **Reading a whole file.** The two systems are separated by a line of dashes, and the rules are
+read from either side — there being one rewrite system in the question S-equivalence asks. -/
+def parseProblem (text : String) : Except String Problem :=
+  let lines := text.splitOn "\n"
+  match lines.findIdx? isSeparator with
+  | none => parseLines lines
+  | some k =>
+    match parseLines (lines.take k), parseLines (lines.drop (k + 1)) with
+    | .error e, _ => .error e
+    | _, .error e => .error e
+    | .ok p, .ok q => .ok { rules := p.rules ++ q.rules, system := p.system, other := q.system }
 
 end Tool

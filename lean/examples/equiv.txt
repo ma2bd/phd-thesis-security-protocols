@@ -1,0 +1,14 @@
+# Two frames, and the question is **S-equivalence** rather than satisfiability: a line of dashes
+# separates them. The first publishes the same name twice, so the attacker observes that its two
+# parameters are equal — which is what `Discard` records, as the visible equation `w0 ⋈ w1`. The
+# second publishes two different names, where that equation fails, so the frames are not
+# equivalent and the equation is the witness.
+pub w0
+pub w1
+know w0 n1
+know w1 n1
+---
+pub w0
+pub w1
+know w0 n1
+know w1 n2

@@ -466,8 +466,38 @@ variables, and the name the printer gives them need not match their kind, which 
 `examples/imitate.txt`, where the two recipes `Imitate` left are answered at variables named `w2`
 and `x3`.
 
-Still owed at this layer: a signature parser, and the S-equivalence mode, which needs Prop 4.5(2)
-instantiated and appends a test pair per sort.
+### 5b · `Tool/Equiv.lean` — the second question — **it answers**
+
+A file with **two** systems, separated by a line of dashes, asks S-equivalence instead of
+satisfiability. The question is Proposition 4.5(2)'s: a standard derivation from `Σ` collects a set
+`Ψ` of visible equations between recipes — equations that hold in `Σ`'s own frame — and inclusion
+fails exactly when one of them **fails in `Σ'`'s**. So the mode runs the search on `Σ`, closes each
+equation off with the canonical solution (which keeps a parameter and gives everything else a public
+constant, so what is left is a recipe over the other frame's own parameters), evaluates both sides
+there (`xEval`) and compares normal forms.
+
+What it answers positively is the half that carries a **witness**: *here is a pair of recipes that
+compute the same value in `Σ` and different values in `Σ'`*, which is a refutation of inclusion by
+`exists_xSol_not_sol_of_eqn`, the criterion's forward half and proved. The equation's *failing*
+side is the mode's own business and is the oracle's (`equivTest_sound`); its *holding* side is
+Proposition 4.5(1)'s, the canonical solution satisfying every item of a resolved system, equations
+included.
+
+One thing the first attempt got wrong, and it is a fact about the criterion rather than about the
+code. `searchFind` returns the **first** resolved system on the list, and a system with no
+constraints is resolved as it stands — so on a pair of frames it returned the input and the mode saw
+no equations at all. `Discard` is the rule that *collects* the equations, so what the question needs
+is a resolved system **at which `Discard` no longer applies**, which is where a standard derivation
+leaves it (`searchFindSat`, sound in the same way: the filter restricts the list the search already
+collects). With that, `examples/equiv.txt` — one frame publishing a name twice, the other publishing
+two — answers *not included*, witnessed by `w0 ⋈ w1`, which evaluates to `n1 ≠ n2` in the second
+frame. That is static equivalence's textbook distinction, decided.
+
+Still owed at this layer: a signature parser; Definition 4.7's **test pair**, which is what makes
+the systems compared *standard* in the sense §4.6's second half is stated for (the mode compares
+frames, and appends nothing); and the backward half — "no equation of `Ψ` refutes" is inclusion only
+through `sol_of_canonical_sol`, three of whose hypotheses are still the thesis' own assumptions. The
+verdict for that case says so and claims no more.
 
 ## What the algorithm rests on, and what it does not
 
@@ -482,7 +512,7 @@ propositions below, all of them earlier in the chapter.
 | answers `unsatisfiable` | Prop 4.30, completeness | §4.4 |
 | terminates | `prop:terminaison`(1), or fuel | §4.5 |
 | prints the witness | Prop 4.5(1)'s construction, `canonFrom` — **done** (`canonSol_spec`) | §4.1 |
-| answers S-equivalence | Prop 4.5(**2**), the inclusion criterion | §4.1 |
+| answers S-equivalence | Prop 4.5(**2**), the inclusion criterion — the **refuting** half is in (`Tool/Equiv.lean`) | §4.1 |
 
 `sol_iff_exists_resolved` is the one thing in `Criterion.lean` that looks like §4.6 content and
 isn't: it formalises §4.6's *opening sentence*, and its proof calls completeness and

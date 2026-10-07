@@ -365,6 +365,29 @@ theorem searchFind_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
   rw [beq_iff_eq] at hres
   exact xResolved_renClosure (resolved_of_test hconf hres)
 
+/-- **A resolved system the priority rule has nothing left to do at.** §4.6's second half reads the
+equations a derivation has *collected*, and `Discard` is the rule that collects them, so what that
+question needs is not the first resolved system on the list but one at which `Discard` no longer
+applies — the end of the last phase, which is where a standard derivation leaves it. -/
+def searchFindSat (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    Option (XSystem S α ι) :=
+  (stdReach fuel depth R₀ phases Γ).find? fun Λ =>
+    resolvedTest fuel E R₀ Λ == some true && (stepDiscard Λ).isEmpty
+
+/-- **And it is sound in the same way**: the filter is a *restriction* of the list the search
+collects, so what it returns is still the endpoint of a standard derivation. -/
+theorem searchFindSat_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
+    (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
+    (h : searchFindSat fuel depth phases E R₀ Γ = some Λ) :
+    XStdStar (renClosure R₀.toRules) Γ Λ ∧
+      XResolved E.toRules (renClosure R₀.toRules) Λ ∧ stepDiscard Λ = [] := by
+  rw [searchFindSat] at h
+  have hprop := List.find?_some h
+  rw [Bool.and_eq_true, beq_iff_eq] at hprop
+  exact ⟨stdReach_sound phases _ _ (List.mem_of_find?_eq_some h),
+    xResolved_renClosure (resolved_of_test hconf hprop.1),
+    List.isEmpty_iff.mp hprop.2⟩
+
 /-- **Soundness**: a positive answer exhibits a standard derivation to a resolved system, which is
 the right-hand side of `sol_iff_exists_resolved` — so by that biconditional the system it was
 started from is satisfiable. -/

@@ -1,11 +1,14 @@
 import Tool.Parse
 import Tool.Witness
+import Tool.Equiv
 
 /-!
 # The executable
 
-`lake exe decide-constraints <file>` — or with the problem on standard input. The verdict is one of
-three, and the third is not a failure of the input but of the search's bounds:
+`lake exe decide-constraints <file>` — or with the problem on standard input. A file with **one**
+system asks satisfiability and the verdict is one of three, the third being not a failure of the
+input but of the search's bounds; a file with **two**, separated by a line of dashes, asks
+**S-equivalence** instead (`equivVerdict`, over `Tool/Equiv.lean`).
 
 * **satisfiable**, with the resolved system printed: the search exhibited a standard derivation to
   it (`Compute.searchFind_sound`), which is the right-hand side of `sol_iff_exists_resolved` — so
@@ -71,6 +74,45 @@ def showSolution (Γ : Procedure.XSystem sig var Unit) (E : List (Rule sig var))
       some s!"  {showVarName n} ↦ {showTerm (q.1 () n)}"
     else some s!"  {showVarName n} ↦ {showTerm (q.2 () n ())}")
 
+/-! ## The second verdict: S-equivalence -/
+
+/-- **What the tool answers when the file has two systems.** The question is Proposition 4.5(2)'s:
+the procedure collects from the first system a set of visible equations between recipes, equations
+that hold in its own frame, and inclusion fails exactly when one of them fails in the second
+system's frame. The system it reads them off is a resolved one **at which `Discard` no longer
+applies** (`searchFindSat`): `Discard` is the rule that collects the equations, so the first
+resolved system on the search's list — which may be the input itself — is not the one the question
+is about. So a positive answer carries a **witness** — a pair of recipes that compute the same
+value in the one frame and different values in the other — and that is a refutation by the
+criterion's forward half, which is proved. A negative answer is weaker than inclusion, and says so:
+the backward half still rests on three of the thesis' own assumptions. -/
+def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
+  match searchFindSat fuel depth phases p.rules p.rules p.system with
+  | none =>
+    "not found — no resolved system within the search bounds that Discard has nothing left " ++
+      "to do at, so the equations the first system would collect are not known"
+  | some Λ =>
+    if h : kindsTest Λ = true then
+      match equivTest fuel p.rules Λ h p.other with
+      | some (M, N) =>
+        "not included — this equation of Ψ holds in the first system's frame and fails in the " ++
+          "second's (Tool.equivTest_sound, and prop:syst_resolus(2)'s forward half):
+" ++
+          s!"  {showTerm (M.subst (canonSol Λ p.rules h).1)} ⋈ " ++
+          s!"{showTerm (N.subst (canonSol Λ p.rules h).1)}
+" ++
+          "evaluating in the second frame to
+" ++
+          s!"  {showTerm (evalIn p.other (canonSol Λ p.rules h).1 M)} ≠ " ++
+          s!"{showTerm (evalIn p.other (canonSol Λ p.rules h).1 N)}"
+      | none =>
+        "no distinguishing equation — every equation the procedure collected holds in the " ++
+          "second system's frame too. That is inclusion only through the criterion's backward " ++
+          "half, three of whose hypotheses are still the thesis' own assumptions"
+    else
+      "not answered — the resolved system's two kinds of variable are not separated, which is " ++
+        "what prop:syst_resolus(1)'s construction asks of it"
+
 /-! ## The verdict -/
 
 /-- **What the tool answers.** -/
@@ -90,7 +132,8 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
       "not found — no resolved system within the search bounds (depth and phases), " ++
         "which says nothing about the problem: the search's completeness is still open"
 
-/-- The entry point. -/
+/-- The entry point. **Two questions**, and the file says which: one system asks satisfiability,
+two separated by a line of dashes ask S-equivalence. -/
 def main (args : List String) : IO UInt32 := do
   let text ← match args with
     | [] => (← IO.getStdin).readToEnd
@@ -100,7 +143,7 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"input: {e}"
     return 1
   | .ok p =>
-    IO.println (verdict 200 6 3 p)
+    IO.println (if p.other.isEmpty then verdict 200 6 3 p else equivVerdict 200 6 3 p)
     return 0
 
 end Tool
