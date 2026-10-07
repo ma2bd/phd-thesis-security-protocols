@@ -171,7 +171,7 @@ the textbook algorithm, whose output can be exponentially larger than its input 
 statement. Anything polynomial — §4.6's bounds, finding 120 — needs the dag representation, not
 this.
 
-### 3 · `Compute/Steps.lean` — ten enumerators — **two done**
+### 3 · `Compute/Steps.lean` — ten enumerators — **three done**
 `stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
 `stepConstrain`, `stepContext₁`, `stepContext₂`, `stepRelate`, each `XSystem → List XSystem` (or
 `List (XSystem × Data)` where a later proof needs the datum). Two refinement statements per rule:
@@ -220,6 +220,32 @@ padding is not intended (finding 134 reads it that way) and §2.2's orientation 
 orientation; the enumerator records exactly the support and fixes an orientation, so what is proved
 is the rule at the thesis' intended datum. The covering statement for an arbitrary `xs` is
 `XRenEq`-shaped and belongs with the other nine rules' coverings.
+
+**Fresh names — done** (`Compute/Fresh.lean`). The rules invent fresh variables and §4.1 asks them
+to avoid a reserved set — a condition the development currently *assumes* (one of the four
+`exists_finite_cover_stdStar` takes). A `Fresh S α` class is the supply, `freshFam` mints a family
+of pairwise distinct ones (the computable twin of `exists_fresh_family`, each minted against the set
+grown by the ones before it), and the instance at `α τ := ℕ` is "one above the largest so far".
+That **discharges the condition** rather than assuming it, the variables being a function of the
+system. Making the procedure computable is therefore not only engineering: it pays off one of the
+four open conditions.
+
+*One thing the twin needed that the development did not have.* The test is freshness against
+`var(Σ)`, and `xVarFinset` is **not** the finite twin of `xVars`: it is contained in it but does not
+contain it, an equation's bound variables being ones the system introduces without occurring in
+either side (`mem_xVars_of_mem_xVarFinset` is the only direction that holds). So
+`Compute/Finsets.lean` gained `xVarsFinset` — the union of the values', the recipes' and the
+introduced variables, each already finite — with the `↔` the tests need.
+
+**`Imitate` is done** (soundness): the item's value must be a *public* application read diagonally,
+its arguments become the values of as many new constraints at the same position, and the variables
+that ask for them come from the supply. Two small bridges were needed: `XStep.imitate'`, the rule
+read at a value given by an *equation* rather than matched against a pattern — the same
+accommodation the development already makes for `Fail` (`XStep.fail'`), and for the same reason, a
+system's item not being definitionally of the matched shape; and the diagonal reading of the value,
+which is `val_eq_diag`. Completeness here is genuinely *up to renaming*, the rule allowing any
+fresh family where the enumerator picks one, so it waits for the `XRenEq` statement the remaining
+rules share.
 
 ### 4 · `Compute/Search.lean` — the procedure
 Saturate the priority rules (terminating by §4.1.3's `prioMeas`), then branch on the main rules,
