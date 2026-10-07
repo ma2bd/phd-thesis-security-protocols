@@ -4327,12 +4327,63 @@ finite set of variables the system does not contain, and `exists_renInv_of_injOn
 an invertible renaming that fixes everything else — the system included.
 -/
 
+section Match
+
+/-- **Two injective families of fresh names differ by an invertible renaming that fixes what they
+avoid.** This is the one argument §4.1's conventions are spent on, and the three rules that read a
+fresh copy of a rewrite rule spend it twice: once between the two copies of the rule, and once
+between the two families of names the `Context` rules' block binds. -/
+theorem exists_renInv_match {β : Type} (W : Finset β) (srt : β → S.Srt)
+    (u v : (b : β) → α (srt b)) (V : Set (Sigma α))
+    (huinj : ∀ b ∈ W, ∀ c ∈ W, (⟨srt b, u b⟩ : Sigma α) = ⟨srt c, u c⟩ → b = c)
+    (hvinj : ∀ b ∈ W, ∀ c ∈ W, (⟨srt b, v b⟩ : Sigma α) = ⟨srt c, v c⟩ → b = c)
+    (huV : ∀ b ∈ W, (⟨srt b, u b⟩ : Sigma α) ∉ V)
+    (hvV : ∀ b ∈ W, (⟨srt b, v b⟩ : Sigma α) ∉ V) :
+    ∃ ρ σ : Ren S α, RenInv ρ σ ∧ (∀ p ∈ V, ρ p.1 p.2 = p.2) ∧
+      ∀ b ∈ W, ρ (srt b) (u b) = v b := by
+  classical
+  set U : Finset (Sigma α) := W.image fun b => (⟨srt b, u b⟩ : Sigma α) with hU
+  have hmemU : ∀ p : Sigma α, p ∈ U ↔ ∃ b ∈ W, p = (⟨srt b, u b⟩ : Sigma α) := by
+    intro p
+    rw [hU, Finset.mem_image]
+    exact ⟨fun ⟨b, hb, hbe⟩ => ⟨b, hb, hbe.symm⟩, fun ⟨b, hb, hbe⟩ => ⟨b, hb, hbe.symm⟩⟩
+  have hex : ∀ p : Sigma α, ∃ y : α p.1, ∀ b ∈ W, p = (⟨srt b, u b⟩ : Sigma α) →
+      (⟨p.1, y⟩ : Sigma α) = ⟨srt b, v b⟩ := by
+    intro p
+    by_cases hp : ∃ b ∈ W, p = (⟨srt b, u b⟩ : Sigma α)
+    · obtain ⟨b, hb, rfl⟩ := hp
+      refine ⟨v b, fun c hc hce => ?_⟩
+      obtain rfl : b = c := huinj b hb c hc hce
+      rfl
+    · exact ⟨p.2, fun b hb hbe => absurd ⟨b, hb, hbe⟩ hp⟩
+  choose f hf using hex
+  obtain ⟨ρ, σ, hinv, hagree, hfix⟩ :=
+    exists_renInv_of_injOn_fix U f (by
+      intro p hp q hq _ hpq
+      obtain ⟨b, hb, rfl⟩ := (hmemU p).mp hp
+      obtain ⟨c, hc, rfl⟩ := (hmemU q).mp hq
+      rw [hf _ b hb rfl, hf _ c hc rfl] at hpq
+      obtain rfl : b = c := hvinj b hb c hc hpq
+      rfl)
+  refine ⟨ρ, σ, hinv, fun p hp => hfix p (fun hc => ?_) (fun q hq hqe => ?_), fun b hb => ?_⟩
+  · obtain ⟨b, hb, rfl⟩ := (hmemU p).mp hc
+    exact huV b hb hp
+  · obtain ⟨c, hc, rfl⟩ := (hmemU q).mp hq
+    rw [hf _ c hc rfl] at hqe
+    exact hvV c hc (hqe ▸ hp)
+  · have h1 := hagree _ ((hmemU _).mpr ⟨b, hb, rfl⟩)
+    have h2 := hf (⟨srt b, u b⟩ : Sigma α) b hb rfl
+    simp only [Sigma.mk.injEq, heq_eq_eq, true_and] at h2
+    rw [h1, h2]
+
+end Match
+
 section Copies
 
 variable [DecidableEq (Sigma α)]
 
 /-- **Two injective copies of a rule's left side, both fresh for the system, differ by an invertible
-renaming that fixes the system.** -/
+renaming that fixes the system** — `exists_renInv_match` read at the copies' own variables. -/
 theorem exists_renInv_copies {Γ : XSystem S α ι} {τ₀ : S.Srt} {l₀ : Term S α τ₀}
     {κ ν : Subst S α α} (hκ : IsRen κ) (hκinj : InjOnVars κ l₀)
     (hκfresh : ∀ p ∈ (l₀.subst κ).varFinset, p ∉ xVars Γ)
@@ -4344,12 +4395,6 @@ theorem exists_renInv_copies {Γ : XSystem S α ι} {τ₀ : S.Srt} {l₀ : Term
   classical
   choose k hk using hκ
   choose m hm using hν
-  -- the variables one copy uses, and the map to the ones the other uses
-  set V : Finset (Sigma α) := l₀.varFinset.image fun p => (⟨p.1, k p.1 p.2⟩ : Sigma α) with hV
-  have hmemV : ∀ q : Sigma α, q ∈ V ↔ ∃ p ∈ l₀.varFinset, q = (⟨p.1, k p.1 p.2⟩ : Sigma α) := by
-    intro q
-    rw [hV, Finset.mem_image]
-    exact ⟨fun ⟨p, hp, hpe⟩ => ⟨p, hp, hpe.symm⟩, fun ⟨p, hp, hpe⟩ => ⟨p, hp, hpe.symm⟩⟩
   -- a copy's variables are the ones its images use
   have hvars : ∀ (θ : Subst S α α) (g : ∀ τ : S.Srt, α τ → α τ),
       (∀ (τ : S.Srt) (x : α τ), θ τ x = Term.var (g τ x)) →
@@ -4357,50 +4402,23 @@ theorem exists_renInv_copies {Γ : XSystem S α ι} {τ₀ : S.Srt} {l₀ : Term
     intro θ g hg p hp
     rw [Term.varFinset_subst]
     exact Finset.mem_biUnion.mpr ⟨p, hp, by rw [hg]; simp⟩
-  have hex : ∀ q : Sigma α, ∃ y : α q.1, ∀ p ∈ l₀.varFinset, q = (⟨p.1, k p.1 p.2⟩ : Sigma α) →
-      (⟨q.1, y⟩ : Sigma α) = ⟨p.1, m p.1 p.2⟩ := by
-    intro q
-    by_cases hq : ∃ p ∈ l₀.varFinset, q = (⟨p.1, k p.1 p.2⟩ : Sigma α)
-    · obtain ⟨p, hp, rfl⟩ := hq
-      refine ⟨m p.1 p.2, fun r hr hre => ?_⟩
-      obtain ⟨τ', y⟩ := p
-      obtain ⟨τ'', z⟩ := r
-      simp only [Sigma.mk.injEq] at hre
-      obtain ⟨rfl, hre⟩ := hre
-      obtain rfl : y = z := by
-        have := hk τ' y
-        have h2 := hk τ' z
-        exact hκinj τ' y z hp hr (by rw [this, h2, eq_of_heq hre])
-      rfl
-    · exact ⟨q.2, fun p hp hpe => absurd ⟨p, hp, hpe⟩ hq⟩
-  choose f hf using hex
-  obtain ⟨ρ, σ, hinv, hagree, hfix⟩ :=
-    exists_renInv_of_injOn_fix V f (by
-      intro q hq r hr _ hqr
-      obtain ⟨p, hp, rfl⟩ := (hmemV q).mp hq
-      obtain ⟨p', hp', rfl⟩ := (hmemV r).mp hr
-      have h1 := hf _ p hp rfl
-      have h2 := hf _ p' hp' rfl
-      rw [h1, h2] at hqr
-      obtain ⟨τ', y⟩ := p
-      obtain ⟨τ'', z⟩ := p'
-      simp only [Sigma.mk.injEq] at hqr ⊢
-      obtain ⟨rfl, hqr⟩ := hqr
-      refine ⟨rfl, ?_⟩
-      have := hm τ' y
-      have h2' := hm τ' z
-      exact heq_of_eq (congrArg (k τ') (hνinj τ' y z hp hp' (by rw [this, h2', eq_of_heq hqr]))))
-  refine ⟨ρ, σ, hinv, fun p hp => hfix p (fun hc => ?_) (fun q hq hqe => ?_), fun υ x hx => ?_⟩
-  · obtain ⟨r, hr, rfl⟩ := (hmemV p).mp hc
-    exact hκfresh _ (hvars κ k hk r hr) hp
-  · obtain ⟨r, hr, rfl⟩ := (hmemV q).mp hq
-    rw [hf _ r hr rfl] at hqe
-    exact hνfresh _ (hvars ν m hm r hr) (hqe ▸ hp)
-  · have hmem : (⟨υ, k υ x⟩ : Sigma α) ∈ V := (hmemV _).mpr ⟨⟨υ, x⟩, hx, rfl⟩
-    have h1 := hagree _ hmem
-    have h2 := hf (⟨υ, k υ x⟩ : Sigma α) ⟨υ, x⟩ hx rfl
-    simp only [Sigma.mk.injEq, heq_eq_eq, true_and] at h2
-    rw [hk, Term.subst_var, Ren.toSubst_apply, h1, h2, hm]
+  -- the two families are injective on them, each copy being
+  have hinjof : ∀ (g : ∀ τ : S.Srt, α τ → α τ) (θ : Subst S α α),
+      (∀ (τ : S.Srt) (x : α τ), θ τ x = Term.var (g τ x)) → InjOnVars θ l₀ →
+      ∀ b ∈ l₀.varFinset, ∀ c ∈ l₀.varFinset,
+      (⟨b.1, g b.1 b.2⟩ : Sigma α) = ⟨c.1, g c.1 c.2⟩ → b = c := by
+    intro g θ hg hθ b hb c hc hbc
+    obtain ⟨τ₁, x⟩ := b
+    obtain ⟨τ₂, y⟩ := c
+    simp only [Sigma.mk.injEq] at hbc ⊢
+    obtain ⟨rfl, hbc⟩ := hbc
+    exact ⟨rfl, heq_of_eq (hθ τ₁ x y hb hc (by rw [hg, hg, eq_of_heq hbc]))⟩
+  obtain ⟨ρ, σ, hinv, hfixΓ, hmatch⟩ :=
+    exists_renInv_match l₀.varFinset (fun p => p.1) (fun p => k p.1 p.2) (fun p => m p.1 p.2)
+      (xVars Γ) (hinjof k κ hk hκinj) (hinjof m ν hm hνinj)
+      (fun b hb => hκfresh _ (hvars κ k hk b hb)) (fun b hb => hνfresh _ (hvars ν m hm b hb))
+  refine ⟨ρ, σ, hinv, hfixΓ, fun υ x hx => ?_⟩
+  rw [hk, Term.subst_var, Ren.toSubst_apply, hmatch (⟨υ, x⟩ : Sigma α) hx, hm]
 
 end Copies
 
