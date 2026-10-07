@@ -20,7 +20,7 @@ namespace Tool
 
 -- **An initial system, as the thesis writes one**: `Constrain` solves the equality and
 -- `Project` meets the constraint with the frame's own parameter.
-/-- info: "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  σ     X5 ↦ w0\n  norm  n1 ∈ 𝒩\n  σ     x1 ↦ n1\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X5 ↦ w0\n  x1 ↦ n1" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  σ     X5 ↦ w0\n  norm  n1 ∈ 𝒩\n  σ     x1 ↦ n1\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X5 ↦ w0\n  x1 ↦ n1" -/
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\nded x1\neq x1 n1" with
   | .error e => e
@@ -28,7 +28,7 @@ namespace Tool
 
 -- **Two constraints and an equality whose values unify**: one `Constrain` step, and the two
 -- constraints it leaves are met out of the frame.
-/-- info: "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     X6 ↦ w1\n  σ     X7 ↦ w0\n  norm  enc(n2,n1) ∈ 𝒩\n  σ     x1 ↦ n1\n  σ     x0 ↦ n2\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X6 ↦ w1\n  X7 ↦ w0\n  x1 ↦ n1\n  x0 ↦ n2" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     X6 ↦ w1\n  σ     X7 ↦ w0\n  norm  enc(n2,n1) ∈ 𝒩\n  σ     x1 ↦ n1\n  σ     x0 ↦ n2\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X6 ↦ w1\n  X7 ↦ w0\n  x1 ↦ n1\n  x0 ↦ n2" -/
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\npub w1 n2\nded x0\nded x1\neq enc(x0,n1) enc(n2,x1)" with
   | .error e => e
@@ -36,7 +36,7 @@ namespace Tool
 
 -- **The encryption of two published names**: `Imitate` applies the public symbol and `Project`
 -- meets the two constraints it leaves.
-/-- info: "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     w7 ↦ w0\n  σ     x8 ↦ w1\n  σ     X7 ↦ enc(w0,w1)\n  norm  enc(n1,n2) ∈ 𝒩\n  σ     x1 ↦ enc(n1,n2)\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  w7 ↦ w0\n  x8 ↦ w1\n  X7 ↦ enc(w0,w1)\n  x1 ↦ enc(n1,n2)" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  pub   w0\n  know  w0 ▷ n1\n  pub   w1\n  know  w1 ▷ n2\n  σ     w7 ↦ w0\n  σ     x8 ↦ w1\n  σ     X7 ↦ enc(w0,w1)\n  norm  enc(n1,n2) ∈ 𝒩\n  σ     x1 ↦ enc(n1,n2)\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  w7 ↦ w0\n  x8 ↦ w1\n  X7 ↦ enc(w0,w1)\n  x1 ↦ enc(n1,n2)" -/
 #guard_msgs in
 #eval match parseProblem "pub w0 n1\npub w1 n2\nded x1\neq x1 enc(n1,n2)" with
   | .error e => e
@@ -44,7 +44,7 @@ namespace Tool
 
 -- **A free public constant**, which the attacker can always build: `Imitate` alone, with no rule
 -- of the frame — and this is what §4.1.1's construction spends.
-/-- info: "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  σ     X5 ↦ p7\n  norm  p7 ∈ 𝒩\n  σ     x1 ↦ p7\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X5 ↦ p7\n  x1 ↦ p7" -/
+/-- info: "satisfiable — the system is well formed and has a solution (Tool.sol_of_searchFirst), and a standard derivation from its encoding reaches this resolved system:\n  σ     X5 ↦ p7\n  norm  p7 ∈ 𝒩\n  σ     x1 ↦ p7\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n  X5 ↦ p7\n  x1 ↦ p7" -/
 #guard_msgs in
 #eval match parseProblem "ded x1\neq x1 p7" with
   | .error e => e

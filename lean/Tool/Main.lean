@@ -107,6 +107,11 @@ different values in the other — and that is a refutation by the
 criterion's forward half, which is proved. A negative answer is weaker than inclusion, and says so:
 the backward half still rests on three of the thesis' own assumptions. -/
 def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
+  if sysWFTest p.system = false || sysWFTest p.other = false then
+    "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
+      "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
+      "decides it"
+  else
   match equivFind fuel depth phases p.rules (encoded p) (encodedOther p) with
   | some (Λ, M, N) =>
     "not included — a standard derivation from the first system, with Definition 4.7's test " ++
@@ -132,10 +137,16 @@ available only once `Constrain` has instantiated a constraint's value, and there
 is not an answer about the problem until the search is complete. So `Fail` is a **pruning** rule
 here, which is exactly how the search uses it (`phaseReach`). -/
 def verdict (fuel depth phases : Nat) (p : Problem) : String :=
+  if sysWFTest p.system = false then
+    "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
+      "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
+      "decides it"
+  else
   match searchFirst fuel depth phases p.rules p.rules (encoded p) with
   | some Λ =>
-    "satisfiable — the system has a solution (Tool.sol_of_searchFirst), and a standard " ++
-      "derivation from its encoding reaches this resolved system:\n" ++ showSystem Λ ++
+    "satisfiable — the system is well formed and has a solution (Tool.sol_of_searchFirst), " ++
+      "and a standard derivation from its encoding reaches this resolved system:\n" ++
+      showSystem Λ ++
       (if h : kindsTest Λ = true then
         "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n" ++
           showSolution Λ p.rules h
