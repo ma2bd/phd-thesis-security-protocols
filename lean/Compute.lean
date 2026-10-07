@@ -5,5 +5,6 @@ import Compute.Rewrite
 import Compute.Unify
 import Compute.Splits
 import Compute.Fresh
+import Compute.Deduce
 import Compute.Steps
 import Compute.Smoke

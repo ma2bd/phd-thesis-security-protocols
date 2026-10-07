@@ -1,6 +1,7 @@
 import Compute.Splits
 import Compute.Finsets
 import Compute.Fresh
+import Compute.Deduce
 import Compute.Unify
 import Procedure.Standard
 import Procedure.Main
@@ -741,5 +742,70 @@ theorem stepFail_sound [Subsingleton ι] {fuel : Nat} {Γ : XSystem S α ι}
   exact failsAt_sound h
 
 end Fail
+
+/-! ## Discard
+
+The sixth rule, and the one that completes the priority phase. It is the only rule that **guesses a
+recipe**, so it is the only one that needs the deduction relation searched rather than tested
+(`Compute/Deduce.lean`): the rule fires when some recipe, legal earlier than the rule it removes,
+already computes that rule's value out of the system's own facts.
+-/
+
+section Discard
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op] [DecidableEq S.Srt]
+  [Inhabited ι] [Fintype ι]
+
+/-- **`Discard` at a given position**: every recipe that computes the rule's value and precedes its
+own. -/
+def discardAt (Γ₁ : XSystem S α ι) (itX : XItem S α ι) (Γ₂ : XSystem S α ι) :
+    List (XSystem S α ι) := by
+  cases itX with
+  | know M t =>
+    exact (deduce (factList (Γ₁ ++ Γ₂)) t).filterMap fun N =>
+      if XRecipeOpen Γ₁ N ∧ XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M then
+        some (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
+      else none
+  | _ => exact []
+
+theorem discardAt_know (Γ₁ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ) (t : Val S α ι τ)
+    (Γ₂ : XSystem S α ι) :
+    discardAt Γ₁ (XItem.know M t) Γ₂ =
+      (deduce (factList (Γ₁ ++ Γ₂)) t).filterMap fun N =>
+        if XRecipeOpen Γ₁ N ∧ XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M then
+          some (Γ₁ ++ XItem.eqn [] N M :: Γ₂)
+        else none := by
+  simp [discardAt]
+
+/-- **Soundness at a position.** -/
+theorem discardAt_sound [Subsingleton ι] {Γ₁ Γ₂ : XSystem S α ι} {itX : XItem S α ι}
+    {Δ : XSystem S α ι} (h : Δ ∈ discardAt Γ₁ itX Γ₂) : XPrioStep (Γ₁ ++ itX :: Γ₂) Δ := by
+  cases itX with
+  | know M t =>
+    rw [discardAt_know, List.mem_filterMap] at h
+    obtain ⟨N, hN, hΔ⟩ := h
+    split at hΔ
+    case isFalse => exact absurd hΔ (by simp)
+    case isTrue htests =>
+      rw [Option.some.injEq] at hΔ
+      subst hΔ
+      exact XPrioStep.discard
+        (XDed.mono (fun G hG => mem_factList hG) (deduce_sound hN)) htests.1 htests.2
+  | _ => exact absurd h (by simp [discardAt])
+
+/-- **The enumerator**: every environment rule of the system. -/
+def stepDiscard (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  (splits Γ).flatMap fun s => discardAt s.1 s.2.1 s.2.2
+
+/-- **Soundness.** -/
+theorem stepDiscard_sound [Subsingleton ι] {Γ Δ : XSystem S α ι} (h : Δ ∈ stepDiscard Γ) :
+    XPrioStep Γ Δ := by
+  rw [stepDiscard, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  rw [hΓ]
+  exact discardAt_sound h
+
+end Discard
 
 end Compute

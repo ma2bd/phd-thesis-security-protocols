@@ -171,7 +171,7 @@ the textbook algorithm, whose output can be exponentially larger than its input 
 statement. Anything polynomial — §4.6's bounds, finding 120 — needs the dag representation, not
 this.
 
-### 3 · `Compute/Steps.lean` — ten enumerators — **five done, `XStep` complete**
+### 3 · `Compute/Steps.lean` — ten enumerators — **six done: the whole priority phase**
 `stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
 `stepConstrain`, `stepContext₁`, `stepContext₂`, `stepRelate`, each `XSystem → List XSystem` (or
 `List (XSystem × Data)` where a later proof needs the datum). Two refinement statements per rule:
@@ -265,8 +265,19 @@ constraint is that *every* rule of the system passes it. `Fail` answers `none`, 
 enumerates is a **verdict**, and the test is a `Bool` throughout.
 
 **With those four, `XStep` is covered**: `Coalesce`, `Imitate`, `Project`, `Fail` are the whole of
-Table 4.1 as the development states it, so the priority phase needs only `Discard` and the main
-phase only `Narrowing`, `Relate` and the two `Context` rules.
+Table 4.1 as the development states it.
+
+**`Discard` is done** (soundness), and with it the **priority phase**, which is Table 4.1 together
+with `Discard` (`XPrioStep`). It is the one rule that guesses a *recipe*, so it is the one rule that
+needs the deduction relation **searched** rather than tested — `Compute/Deduce.lean`. What makes the
+search finite is the shape of `XDed`: its `app` rule applies a public symbol to recipes for the
+arguments *of the value*, so the recursion is on the value's own term and the branching is over the
+facts. Layer 0's note that `xFactsList` was not needed stands for every other rule — over a frame
+deducibility is evaluation — and `Discard` is the exception. One general utility came with it,
+`piList`, the product of a family of lists, since a recipe for an application is built from one
+recipe per argument.
+
+So the main phase is what is left: `Narrowing`, `Relate` and the two `Context` rules.
 
 ### 4 · `Compute/Search.lean` — the procedure
 Saturate the priority rules (terminating by §4.1.3's `prioMeas`), then branch on the main rules,

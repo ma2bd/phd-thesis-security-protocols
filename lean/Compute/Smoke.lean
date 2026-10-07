@@ -181,4 +181,17 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
    stepFail 20 [Procedure.XItem.ded (0 : var ()) nm],
    stepFail 20 [Procedure.XItem.ded (0 : var ()) pub])
 
+-- **And the sixth rule's**, the only one that searches the deduction relation rather than testing
+-- it: the second environment rule's value is `f` of the first's, and `f` is public, so the recipe
+-- the attacker already has makes the rule redundant — while the first rule's value is a name, which
+-- nothing else computes.
+/-- info: (1, 3) -/
+#guard_msgs in
+#eval
+  let w : var () := 2
+  let Γ : Procedure.XSystem sig var Unit :=
+    [.pub w, .know (Term.var w) (fun _ => nmT 1),
+      .know (fT (Term.var w)) (fun _ => fT (nmT 1))]
+  ((stepDiscard Γ).length, ((stepDiscard Γ).head?.map List.length).getD 0)
+
 end Compute
