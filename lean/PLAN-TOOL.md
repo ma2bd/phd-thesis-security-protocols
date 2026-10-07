@@ -443,10 +443,24 @@ What is **not** done, and why.
   positional condition or has no unifier with it, the verdict fires. The paragraph on `Fail` above
   says where that gap is and why it is empty where the chapter works.
 
-  What is left is the three things a completeness proof needs and the search does not have: the
-  three remaining *covering* statements (`Narrowing` and the two `Context` rules, each of which
-  needs the renaming between two fresh copies of a *rule* rather than of a variable, and for which
-  the development has no pairwise half to extract)
+  *And the three that are left are not coverings of the same kind, which is a fact about
+  `renClosure` and worth stating.* `Narrowing` and the two `Context` rules read a **fresh copy of a
+  rewrite rule**, and `renClosure` is defined over `IsRen` — a substitution taking every variable to
+  a variable, *not* necessarily injectively. So the closure contains copies that **collapse** two of
+  a rule's variables, and a step at such a copy is not a renaming of the step at an injective copy
+  but an **instance** of it. The enumerator tries the injective copy (`ruleRen`, one fresh variable
+  per variable of the left-hand side), whose unifier is the most general, so nothing is lost — but
+  what says so is *subsumption*, and the only relation the development carries between systems is
+  `XRenEq`. Two ways out, neither taken here: restrict `renClosure` to injective renamings, which is
+  what the thesis' "copie fraîche" means and would make the covering stateable as it is for `Relate`
+  and `Imitate` (and costs nothing elsewhere, every enumerator already using an injective copy); or
+  carry the instance relation and state these three coverings over it. Nothing already proved breaks
+  either way: with the weaker `IsRen` the closure is *bigger*, so soundness over it is the stronger
+  statement, and `step_renClosure_iff` holds because a collapsed copy's step is one of the original
+  rule's.
+
+  So what is left is the three things a completeness proof needs and the search does not have: those
+  three statements
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's
