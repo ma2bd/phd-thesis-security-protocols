@@ -2042,12 +2042,15 @@ what datum each is read — so what is left is the *construction*: that §4.4's 
 making the two choices the enumerators fix, the record list every rule that unifies keeps and the
 order a decomposition lists each group of holes in.
 
-`Compute/Enum.lean` is that re-run, rule by rule. Two of the five main steps are done: `Constrain`
-and `Narrowing` record the unifier §2.2's algorithm computes (`exists_unify_of_isubst_eq`, whose
-fuel is a bound by `unify_mono`), which is what their coverings are read at. `Relate` needs nothing,
-inventing no list. The two `Context` rules need the same move at the matcher's unifier and, besides
-it, the hole order — and their case of §4.4 has still to be split at those choices as `Constrain`'s
-and `Narrowing`'s now are.
+`Compute/Enum.lean` is that re-run, rule by rule. Three of the five main steps are done:
+`Constrain` and `Narrowing` record the unifier §2.2's algorithm computes
+(`exists_unify_of_isubst_eq`, whose fuel is a bound by `unify_mono`), which is what their coverings
+are read at, and `Relate` needs nothing, inventing no list. For the two `Context` rules both
+choices are discharged as well — the unifier by `exists_unify_context_fix`, which carries `hμfix`
+besides because the problem is read at the orientation that makes §2.2's answer the oriented one
+(finding 142), and the hole order by `exists_context_data_canon` — and what is left of their case
+is signature work rather than mathematics: `exists_context_step` chooses its decomposition at the
+top and its unifier in the middle, so it has to be split at both and made to expose the datum.
 
 **And the obligation is at the derivation, not at every step the rules allow, because the latter is
 false.** A rule that unifies records the variables its unifier moves as a *list*, and the rule pins

@@ -546,8 +546,17 @@ What is **not** done, and why.
   (`unify_mono` making the fuel a bound). `Constrain`'s case and `Narrowing`'s are split at their
   choices (`exists_constrain_of_unifier`, `exists_narrowing_of_unifier`) and re-run
   (`exists_constrain_covered_of_not_resolved`, `exists_narrowing_covered_of_redex`); `Relate`'s
-  needs nothing, inventing no list; the two `Context` cases are the ones still to split, at the
-  matcher's unifier and at the hole order.
+  needs nothing, inventing no list.
+
+  For the two `Context` rules both choices are discharged too. The unifier is
+  `exists_unify_context_fix`, the list version of the bridge (`exists_unify_of_isubst_eqs`) read at
+  the matching problem, and it carries `hμfix` besides — the premise only those two rules have,
+  which holds of §2.2's answer exactly because the problem is oriented with the rule's side on the
+  left (`unify_dom_notMem_of_match`, `toSubst_eq_var_of_match`, finding 142). The hole order is
+  `exists_context_data_canon`, §4.4's data lemma read at `Decomp.canon`. What is left of their case
+  is signature work rather than mathematics: `exists_context_step` picks its decomposition at the
+  top and its unifier in the middle, so it has to be split at both and made to expose the datum its
+  covering is read at.
 
   Besides that, what is left of completeness is the bound on a standard derivation's *length*, which
   is finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the
