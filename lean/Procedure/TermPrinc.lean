@@ -2051,6 +2051,50 @@ theorem mem_xVars_relate_target {Γ : XSystem S α ι} {τ : S.Srt} (X₀ : α �
   mem_xVars_of_mem_xIntro (Set.mem_biUnion
     (List.mem_append_right _ (List.mem_cons_self ..)) rfl)
 
+/-- **Two `Relate` steps at the same rule of the system differ only in the fresh variable they
+invent**, so a transposition carries one target onto the other, reserving `V`. This is the pairwise
+half of the cover below, and it is what an *enumerator*'s completeness needs: the rule allows any
+fresh variable, a deterministic supply picks one, and the two steps are the same step. -/
+theorem xRenEq_relate {V : Set (Sigma α)} {Γ : XSystem S α ι} {τ : S.Srt} {X₁ X₂ : α τ}
+    {M₁ : Term S α τ} {t₁ : Val S α ι τ} (hitΓ : XItem.know M₁ t₁ ∈ Γ)
+    (hX₁ : (⟨τ, X₁⟩ : Sigma α) ∉ xVars Γ) (hX₁V : (⟨τ, X₁⟩ : Sigma α) ∉ V)
+    (hX₂ : (⟨τ, X₂⟩ : Sigma α) ∉ xVars Γ) (hX₂V : (⟨τ, X₂⟩ : Sigma α) ∉ V) :
+    XRenEq V (Γ ++ [XItem.ded X₁ t₁, XItem.eqn [] (Term.var X₁) M₁, XItem.norm t₁])
+      (Γ ++ [XItem.ded X₂ t₁, XItem.eqn [] (Term.var X₂) M₁, XItem.norm t₁]) := by
+  classical
+  -- the transposition of the two fresh variables
+  obtain ⟨ρ, σ, hinv, hρeq, hρfix⟩ :=
+    exists_renInv_of_injOn_fix ({(⟨τ, X₁⟩ : Sigma α)} : Finset (Sigma α))
+      (fun p => if h : (⟨τ, X₁⟩ : Sigma α) = p then h ▸ X₂ else p.2)
+      (fun p hp q hq _ _ => by
+        rw [Finset.mem_singleton] at hp hq
+        rw [hp, hq])
+  have hρ1 : ρ τ X₁ = X₂ := by
+    have h := hρeq ⟨τ, X₁⟩ (Finset.mem_singleton_self _)
+    simpa using h
+  have hfix : ∀ p : Sigma α, p ≠ (⟨τ, X₁⟩ : Sigma α) → p ≠ (⟨τ, X₂⟩ : Sigma α) →
+      ρ p.1 p.2 = p.2 := by
+    intro p h1 h2
+    refine hρfix p (by simpa using h1) fun q hq => ?_
+    rw [Finset.mem_singleton] at hq
+    subst hq
+    simpa using Ne.symm h2
+  -- it fixes everything the system has, both fresh variables being outside it
+  have hfixΓ : ∀ p ∈ xVars Γ, ρ p.1 p.2 = p.2 := fun p hp =>
+    hfix p (fun hc => hX₁ (hc ▸ hp)) (fun hc => hX₂ (hc ▸ hp))
+  have hΓ : xRen ρ Γ = Γ := xRen_eq_self_of_fix hfixΓ
+  have ht₁ : Val.isubst (diag ρ.toSubst) t₁ = t₁ :=
+    Val.isubst_ren_eq_self fun p hp => hfixΓ p (Or.inl (Or.inl (Set.mem_biUnion hitΓ hp)))
+  have hM₁ : M₁.subst ρ.toSubst = M₁ :=
+    Term.subst_ren_eq_self fun p hp =>
+      hfixΓ p (Or.inl (Or.inr (Set.mem_biUnion hitΓ (Finset.mem_coe.mpr hp))))
+  refine ⟨ρ, σ, hinv,
+    fun p hp => hfix p (fun hc => hX₁V (hc ▸ hp)) (fun hc => hX₂V (hc ▸ hp)), ?_⟩
+  rw [xRen_append, hΓ]
+  simp only [xRen, List.map_cons, List.map_nil, XItem.ren, Term.subst_var, Ren.toSubst_apply,
+    hρ1, ht₁, hM₁]
+
+
 /-- **`Relate` branches finitely up to renaming.** The step appends a constraint, an equation and a
 normality condition read off a rule of the system, so the datum is **that rule** — one of finitely
 many items — and two steps at the same rule differ only in the fresh variable they invent, which a
@@ -2083,37 +2127,7 @@ theorem exists_finite_cover_relate {V : Set (Sigma α)} (Γ : XSystem S α ι) :
   obtain ⟨rfl, hM, ht⟩ := hit
   obtain rfl : M₁ = M₂ := eq_of_heq hM
   obtain rfl : t₁ = t₂ := eq_of_heq ht
-  -- the transposition of the two fresh variables
-  obtain ⟨ρ, σ, hinv, hρeq, hρfix⟩ :=
-    exists_renInv_of_injOn_fix ({(⟨τ, X₁⟩ : Sigma α)} : Finset (Sigma α))
-      (fun p => if h : (⟨τ, X₁⟩ : Sigma α) = p then h ▸ X₂ else p.2)
-      (fun p hp q hq _ _ => by
-        rw [Finset.mem_singleton] at hp hq
-        rw [hp, hq])
-  have hρ1 : ρ τ X₁ = X₂ := by
-    have h := hρeq ⟨τ, X₁⟩ (Finset.mem_singleton_self _)
-    simpa using h
-  have hfix : ∀ p : Sigma α, p ≠ (⟨τ, X₁⟩ : Sigma α) → p ≠ (⟨τ, X₂⟩ : Sigma α) →
-      ρ p.1 p.2 = p.2 := by
-    intro p h1 h2
-    refine hρfix p (by simpa using h1) fun q hq => ?_
-    rw [Finset.mem_singleton] at hq
-    subst hq
-    simpa using Ne.symm h2
-  -- it fixes everything the system has, both fresh variables being outside it
-  have hfixΓ : ∀ p ∈ xVars Γ, ρ p.1 p.2 = p.2 := fun p hp =>
-    hfix p (fun hc => hX₁ (hc ▸ hp)) (fun hc => hX₂ (hc ▸ hp))
-  have hΓ : xRen ρ Γ = Γ := xRen_eq_self_of_fix hfixΓ
-  have ht₁ : Val.isubst (diag ρ.toSubst) t₁ = t₁ :=
-    Val.isubst_ren_eq_self fun p hp => hfixΓ p (Or.inl (Or.inl (Set.mem_biUnion hitΓ hp)))
-  have hM₁ : M₁.subst ρ.toSubst = M₁ :=
-    Term.subst_ren_eq_self fun p hp =>
-      hfixΓ p (Or.inl (Or.inr (Set.mem_biUnion hitΓ (Finset.mem_coe.mpr hp))))
-  refine ⟨ρ, σ, hinv,
-    fun p hp => hfix p (fun hc => hX₁V (hc ▸ hp)) (fun hc => hX₂V (hc ▸ hp)), ?_⟩
-  rw [xRen_append, hΓ]
-  simp only [xRen, List.map_cons, List.map_nil, XItem.ren, Term.subst_var, Ren.toSubst_apply,
-    hρ1, ht₁, hM₁]
+  exact xRenEq_relate hitΓ hX₁ hX₁V hX₂ hX₂V
 
 /-- **`Constrain` branches finitely, on the nose.** It invents no variable, and — by
 `Mgu.eq_of_suppIn` — its unifier is *determined* by the equality constraint it fires at and by the
