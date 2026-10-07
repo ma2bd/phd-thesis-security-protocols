@@ -6,6 +6,7 @@ import Compute.Unify
 import Compute.Steps
 import Compute.Narrow
 import Compute.Search
+import Compute.Decomp
 import Procedure.Equations
 import Specification.Handshake
 
@@ -246,5 +247,20 @@ oracle of layer 1.
   (search 20 3 1 [] [] ([] : Procedure.XSystem sig var Unit),
    search 20 3 1 [] [] [Procedure.XItem.eq u v],
    search 20 3 1 [] [] [Procedure.XItem.eq u w])
+
+-- **And the decompositions of a rule's left-hand side enumerate**: `dec(enc(x0,x1),x1)` has three
+-- public cuts — the whole term as one hole, one that descends through `dec`, and one that descends
+-- through `enc` as well — and the three groups are read off each: at the coarsest the term itself
+-- is the one `lᵢ`; in the middle `enc(x0,x1)` is the `lᵢ` and `x1` a `yᵢ`, being a variable of it;
+-- at the finest there is no `lᵢ` and the two variables are `z_j`s.
+/-- info: (3, (1, 0, 0), (1, 1, 0), 0, 0, 2) -/
+#guard_msgs in
+#eval
+  let l : Term sig var () := decT (encT (Term.var 0) (Term.var 1)) (Term.var 1)
+  let d : Term sig (Procedure.Hole sig var) () := Term.var l
+  let cs := ctxList l
+  let groups := fun (D : Term sig (Procedure.Hole sig var) ()) =>
+    ((lsOf D).length, (ysOf D).length, (zsOf D).length)
+  (cs.length, groups (cs.getD 0 d), groups (cs.getD 1 d), groups (cs.getD 2 d))
 
 end Compute
