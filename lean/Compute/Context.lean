@@ -36,6 +36,68 @@ open Preliminaires Specification Procedure
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+/-! ## What a block resolves -/
+
+section BlockSolved
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **The block resolves nothing**: it is constraints, normality conditions and one equation, and
+none of those records a variable as solved. So the unifier's well-formedness and the test that it
+moves nothing the system has resolved can both be read at the system alone, which is what lets them
+be transported without the block — and in particular without the family of names it binds. -/
+theorem solvedVar_block₂ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp : Subst S (Hole S α) α)
+    (ctx' : Term S (Hole S α) τ₀) :
+    ∀ it ∈ d.block₂ (ι := ι) Ys rcp ctx', XItem.solvedVar it = none := by
+  intro it hit
+  rw [Decomp.block₂] at hit
+  rcases List.mem_append.mp hit with hit' | hit'
+  · rcases List.mem_append.mp hit' with hit'' | hit''
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+  · rw [List.mem_singleton] at hit'
+    subst hit'
+    rfl
+
+/-- And the same of `Context-1`'s block, which adds an environment rule. -/
+theorem solvedVar_block₁ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (rcp rcp' : Subst S (Hole S α) α)
+    (r : Term S α τ₀) : ∀ it ∈ d.block₁ (ι := ι) Ys rcp rcp' r, XItem.solvedVar it = none := by
+  intro it hit
+  rw [Decomp.block₁] at hit
+  rcases List.mem_append.mp hit with hit' | hit'
+  · rcases List.mem_append.mp hit' with hit'' | hit''
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+    · obtain ⟨q, -, rfl⟩ := List.mem_map.mp hit''
+      rfl
+  · rcases List.mem_cons.mp hit' with rfl | hit''
+    · rfl
+    · rw [List.mem_singleton] at hit''
+      subst hit''
+      rfl
+
+end BlockSolved
+
+/-- **So a block in the middle of a system adds nothing to what it has resolved.** -/
+theorem xSolved_middle {Γ₁ B Γ₂ : XSystem S α ι}
+    (hB : ∀ it ∈ B, XItem.solvedVar it = none) :
+    xSolved (Γ₁ ++ B ++ Γ₂) = xSolved (Γ₁ ++ Γ₂) := by
+  ext p
+  simp only [xSolved, Set.mem_ofPred_eq, List.map_append, List.mem_append]
+  constructor
+  · rintro ((h | h) | h)
+    · exact Or.inl h
+    · obtain ⟨it, hit, he⟩ := List.mem_map.mp h
+      exact absurd (he.symm.trans (hB it hit)) (by simp)
+    · exact Or.inr h
+  · rintro (h | h)
+    · exact Or.inl (Or.inl h)
+    · exact Or.inr h
+
 /-! ## The environment rules at a sort
 
 `hrules` asks for a `know` item of the system at the hole's own sort, and an item of the system
@@ -606,8 +668,7 @@ theorem context₂At_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSys
     (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved (Γ₁ ++ Γ₂))
     (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
-    (hμ : FoOk μ (Γ₁ ++ d.block₂ (ctxYs (Γ₁ ++ Γ₂) σa d)
-      (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d)) ctx' ++ Γ₂))
+    (hμ : FoOk μ (Γ₁ ++ Γ₂))
     (hμfix : ctxMatches (ctxMatch cs d.ls) = true →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
     xSubstFo μ (Γ₁ ++ d.block₂ (ctxYs (Γ₁ ++ Γ₂) σa d)
@@ -627,7 +688,9 @@ theorem context₂At_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSys
       fun p hp q hq hm => himgsol p hp q hq (mem_xSolvedFinset.mp hm),
       fun q hq p hp hm => hqfo q hq p hp (mem_xSolvedFinset.mp hm),
       fun q hq p hp hm => hqfresh q hq p hp (mem_xVarsFinset.mp hm),
-      fun p hp hm => unify_moves_dom hu hp (hμ p (mem_xSolvedFinset.mp hm)), ?_⟩ hc
+      fun p hp hm => unify_moves_dom hu hp (hμ p (by
+        rw [← xSolved_middle (solvedVar_block₂ d _ _ ctx')]
+        exact mem_xSolvedFinset.mp hm)), ?_⟩ hc
     · cases hctx : d.ctx with
       | var m => exact absurd hctx (hproper m)
       | app f hf args => rfl
@@ -955,8 +1018,7 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
     (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved (Γ₁ ++ Γ₂))
     (hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂))
     (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
-    (hμ : FoOk μ (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σa d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d))
-      (rcpOf' cs (ctxYs (Γ₁ ++ Γ₂) σa d) d.zs) r ++ Γ₂))
+    (hμ : FoOk μ (Γ₁ ++ Γ₂))
     (hμfix : ctxMatches (ctxMatch cs d.ls) = true →
       ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2) :
     xSubstFo μ (Γ₁ ++ d.block₁ (ctxYs (Γ₁ ++ Γ₂) σa d) (rcpOf cs (ctxYs (Γ₁ ++ Γ₂) σa d))
@@ -976,7 +1038,9 @@ theorem context₁At_complete [Subsingleton ι] {fuel : Nat} {R₀ : RuleList S 
       fun p hp q hq hm => himgsol p hp q hq (mem_xSolvedFinset.mp hm),
       fun q hq p hp hm => hqfo q hq p hp (mem_xSolvedFinset.mp hm),
       fun q hq p hp hm => hqfresh q hq p hp (mem_xVarsFinset.mp hm),
-      fun p hp hm => unify_moves_dom hu hp (hμ p (mem_xSolvedFinset.mp hm)), ?_⟩ hc
+      fun p hp hm => unify_moves_dom hu hp (hμ p (by
+        rw [← xSolved_middle (solvedVar_block₁ d _ _ _ r)]
+        exact mem_xSolvedFinset.mp hm)), ?_⟩ hc
     · cases hctx : d.ctx with
       | var m => exact absurd hctx (hproper m)
       | app f hf args => rfl
