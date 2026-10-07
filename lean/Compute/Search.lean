@@ -1,0 +1,364 @@
+import Compute.Steps
+import Compute.Narrow
+import Procedure.PreTerm
+import Procedure.Vnps
+
+/-!
+# Resolvedness, tested
+
+Layer 4 of `PLAN-TOOL.md` begins here: the search's **stopping condition**. Definition 4.4's
+`XResolved` has four clauses, and they divide as every rule's premises have: two are finite checks
+on the list — the right-hand sides of the constraints are variables, pairwise disjoint in what they
+cover, and no equality constraint is left — and two are the **oracles** of layer 1, the normality
+conditions being `step? = none` and the disequalities being a comparison of normal forms.
+
+So this is where the fuel of layer 1 shows up in the procedure, and where the answer has to be
+three-valued again: a disequality the fuel cannot settle leaves the verdict open, and saying
+otherwise would be a lie about `Conv`.
+-/
+
+namespace Compute
+
+open Preliminaires Specification Procedure
+
+variable {S : Signature} {α : S.Srt → Type} {ι : Type}
+
+/-- **Resolvedness is not affected by closing the rules under renaming**, the closure rewriting
+exactly as the system does. -/
+theorem xResolved_renClosure [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
+    {Γ : XSystem S α ι} (h : XResolved E R Γ) :
+    XResolved E (renClosure R) Γ :=
+  ⟨h.pre, h.noEq, h.neq, fun hit i u hu => h.norm hit i u (step_renClosure_iff.mp hu)⟩
+
+/-- Whether an item is an equality constraint, which a resolved system has none of. -/
+def isEqTest : XItem S α ι → Bool
+  | .eq _ _ => true
+  | _ => false
+
+theorem not_isEq_of_isEqTest {it : XItem S α ι} (h : isEqTest it = false) : ¬ XItem.IsEq it := by
+  cases it <;> simp [isEqTest, XItem.IsEq] at h ⊢
+
+variable [Inhabited ι]
+
+/-! ## The finite clauses, item by item -/
+
+/-- Whether an item's right-hand side is a variable. -/
+def varRhsTest : XItem S α ι → Bool
+  | .ded _ t => !isApp (t default)
+  | _ => true
+
+theorem varRhs_of_varRhsTest [Subsingleton ι] {it : XItem S α ι} (h : varRhsTest it = true) :
+    XItem.VarRhs it := by
+  cases it with
+  | ded X t =>
+    cases hd : t default with
+    | var x => exact ⟨x, by rw [val_eq_diag t default, hd]⟩
+    | app f hf ts =>
+      rw [varRhsTest, hd] at h
+      simp at h
+  | _ => trivial
+
+/-! ## Pre-resolved
+
+The disjointness clause reads *every pair of positions*, so it is the one test that looks at the
+list twice over — `splits` inside `splits`, which is exactly how `Coalesce` reads a system.
+-/
+
+section PreResolved
+
+variable [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- Whether what two positions cover is disjoint, at every pair of positions. -/
+def coveredDisjTest (Γ : XSystem S α ι) : Bool :=
+  (splits Γ).all fun s => (splits s.2.2).all fun s' =>
+    decide (Disjoint (XItem.coveredFinset s.2.1) (XItem.coveredFinset s'.2.1))
+
+/-- **Whether the system is pre-resolved** (Definition 4.4). -/
+def preResolvedTest (Γ : XSystem S α ι) : Bool :=
+  Γ.all varRhsTest && coveredDisjTest Γ
+
+theorem preResolved_of_test [Subsingleton ι] {Γ : XSystem S α ι}
+    (h : preResolvedTest Γ = true) : XPreResolved Γ := by
+  rw [preResolvedTest, Bool.and_eq_true] at h
+  refine ⟨fun it hit => varRhs_of_varRhsTest (List.all_eq_true.mp h.1 it hit), ?_⟩
+  intro Γ₁ Γ₂ Γ₃ it it' heq
+  subst heq
+  have h1 := List.all_eq_true.mp h.2 _ (mem_splits_of_eq Γ₁ it (Γ₂ ++ it' :: Γ₃))
+  have h2 := List.all_eq_true.mp h1 _ (mem_splits_of_eq Γ₂ it' Γ₃)
+  rw [decide_eq_true_eq] at h2
+  rw [Set.disjoint_left]
+  intro p hp hp'
+  exact Finset.disjoint_left.mp h2 (mem_XItem_coveredFinset.mpr hp)
+    (mem_XItem_coveredFinset.mpr hp')
+
+end PreResolved
+
+/-! ## The two oracles -/
+
+section Oracles
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
+
+/-- Whether the normality conditions hold: the first of the two oracles. -/
+def normTest (R : RuleList S α) (Γ : XSystem S α ι) : Bool :=
+  Γ.all fun it =>
+    match it with
+    | .norm t => (step? R (t default)).isNone
+    | _ => true
+
+theorem norm_of_normTest [Subsingleton ι] {R : RuleList S α} {Γ : XSystem S α ι}
+    (h : normTest R Γ = true) {τ : S.Srt} {t : Val S α ι τ} (ht : XItem.norm t ∈ Γ) (i : ι) :
+    Normal R.toRules (t i) := by
+  have hnone : (step? R (t default)).isNone = true := List.all_eq_true.mp h _ ht
+  rw [val_apply_eq t i default]
+  exact step?_eq_none (Option.isNone_iff_eq_none.mp hnone)
+
+/-- Whether the disequalities hold: the second oracle, and the one that can run out of fuel. -/
+def neqTest (fuel : Nat) (E : RuleList S α) : XSystem S α ι → Option Bool
+  | [] => some true
+  | it :: rest =>
+    match it with
+    | .neq u v =>
+      match convDec E fuel (u default) (v default) with
+      | some true => some false
+      | some false => neqTest fuel E rest
+      | none => none
+    | _ => neqTest fuel E rest
+
+theorem neqv_of_neqTest [Subsingleton ι] {fuel : Nat} {E : RuleList S α}
+    (hconf : Confluent E.toRules) :
+    ∀ {Γ : XSystem S α ι}, neqTest fuel E Γ = some true →
+      ∀ {τ : S.Srt} {u v : Val S α ι τ}, XItem.neq u v ∈ Γ → Val.Neqv E.toRules u v
+  | [], _, _, _, _, hit => by simp at hit
+  | it :: rest, h, τ, u, v, hit => by
+    rcases List.mem_cons.mp hit with rfl | hit'  -- a fresh name: `cases it` below reinstates the
+    -- original hypothesis, which would otherwise shadow the narrowed one
+    · have h' : (match convDec E fuel (u default) (v default) with
+          | some true => some false
+          | some false => neqTest fuel E rest
+          | none => none) = some true := h
+      cases hc : convDec E fuel (u default) (v default) with
+      | none => rw [hc] at h'; exact absurd h' (by simp)
+      | some b =>
+        cases b with
+        | true => rw [hc] at h'; exact absurd h' (by simp)
+        | false =>
+          intro i
+          rw [val_apply_eq u i default, val_apply_eq v i default]
+          intro hconv
+          exact absurd ((convDec_sound hconf hc).mpr hconv) (by simp)
+    · cases it with
+      | neq u' v' =>
+        have h' : (match convDec E fuel (u' default) (v' default) with
+            | some true => some false
+            | some false => neqTest fuel E rest
+            | none => none) = some true := h
+        cases hc : convDec E fuel (u' default) (v' default) with
+        | none => rw [hc] at h'; exact absurd h' (by simp)
+        | some b =>
+          cases b with
+          | true => rw [hc] at h'; exact absurd h' (by simp)
+          | false =>
+            rw [hc] at h'
+            exact neqv_of_neqTest hconf h' hit' 
+      | _ =>
+        have h₂ : neqTest fuel E rest = some true := h
+        exact neqv_of_neqTest hconf h₂ hit' 
+
+end Oracles
+
+/-! ## The verdict -/
+
+section Verdict
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
+
+/-- **Whether the system is resolved**, with the fuel the oracles need: `none` when a disequality
+is left unsettled. -/
+def resolvedTest (fuel : Nat) (E R : RuleList S α) (Γ : XSystem S α ι) : Option Bool :=
+  if preResolvedTest Γ && Γ.all (fun it => !isEqTest it) && normTest R Γ then
+    neqTest fuel E Γ
+  else some false
+
+theorem resolved_of_test [Subsingleton ι] {fuel : Nat} {E R : RuleList S α}
+    (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
+    (h : resolvedTest fuel E R Γ = some true) : XResolved E.toRules R.toRules Γ := by
+  rw [resolvedTest] at h
+  split at h
+  case isFalse => exact absurd h (by simp)
+  case isTrue htests =>
+    rw [Bool.and_eq_true, Bool.and_eq_true] at htests
+    obtain ⟨⟨hpre, hnoeq⟩, hnorm⟩ := htests
+    refine ⟨preResolved_of_test hpre, fun it hit hc => ?_, fun hit => neqv_of_neqTest hconf h hit,
+      fun hit i => norm_of_normTest hnorm hit i⟩
+    have hb := List.all_eq_true.mp hnoeq it hit
+    rw [Bool.not_eq_true'] at hb
+    exact not_isEq_of_isEqTest hb hc
+
+end Verdict
+
+/-! ## The search
+
+§4.4.3's standard derivation is a sequence of **phases**, and `XStdStar` says what one is: the
+priority rules run before the first main rule — from an initial system that is `Discard` alone — and
+then each phase is a main rule on a pre-resolved system, the pre-resolution rules to saturation, and
+`Discard` to the end. The search is that shape read as a list: at each stage it collects the
+systems reachable, and the verdict is whether any of them is resolved.
+
+Two things it is **not**. It is not complete: the two `Context` rules are not among the main steps
+it takes, so a system that needs one is not found — and `Fail`, which answers `none`, is a verdict
+of its own rather than a step, so the search does not use it either. And its depth is a parameter:
+the chapter's termination bounds the *length* of a standard derivation, but what bounds the search
+is this argument, so `false` means "not found within these bounds", never "unsatisfiable".
+-/
+
+section Search
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
+  [Kinds S] [Subsingleton ι]
+
+section Main
+
+variable [Fresh S α]
+
+/-- The main steps the search takes: four of the six, the two `Context` rules being the gap. -/
+def mainSteps (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ
+
+theorem mainSteps_sound {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ mainSteps fuel R₀ Γ) : XMainStep (renClosure R₀.toRules) Γ Δ := by
+  rw [mainSteps, List.mem_append, List.mem_append] at h
+  rcases h with (h | h) | h
+  · exact stepConstrain_sound h
+  · exact stepNarrow_sound h
+  · exact stepRelate_sound h
+
+end Main
+
+section Discarding
+
+variable [DecidablePred (Kinds.Pub (S := S))]
+
+/-- The systems a run of at most `n` `Discard` steps reaches. -/
+def discardReach : Nat → XSystem S α ι → List (XSystem S α ι)
+  | 0, Γ => [Γ]
+  | n + 1, Γ => Γ :: (stepDiscard Γ).flatMap (discardReach n)
+
+theorem discardReach_sound : ∀ (n : Nat) (Γ Λ : XSystem S α ι),
+    Λ ∈ discardReach n Γ → XDiscardStar Γ Λ
+  | 0, Γ, Λ, h => by
+    rw [discardReach, List.mem_singleton] at h
+    exact h ▸ XDiscardStar.refl Γ
+  | n + 1, Γ, Λ, h => by
+    rw [discardReach, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact XDiscardStar.refl _
+    · rw [List.mem_flatMap] at h
+      obtain ⟨Θ, hΘ, h⟩ := h
+      exact XDiscardStar.head (stepDiscard_discardStep hΘ) (discardReach_sound n _ _ h)
+
+end Discarding
+
+section Reach
+
+variable [DecidablePred (Kinds.Pub (S := S))] [Fresh S α]
+
+/-- The systems one pre-resolution step reaches. -/
+def preSteps (fuel : Nat) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  stepCoalesce Γ ++ stepImitate Γ ++ stepProject fuel Γ
+
+theorem preSteps_sound {fuel : Nat} {Γ Δ : XSystem S α ι} (h : Δ ∈ preSteps fuel Γ) :
+    XStep Γ (some Δ) := by
+  rw [preSteps, List.mem_append, List.mem_append] at h
+  rcases h with (h | h) | h
+  · exact stepCoalesce_sound h
+  · exact stepImitate_sound h
+  · exact stepProject_sound h
+
+/-- The systems a run of at most `n` pre-resolution steps reaches. -/
+def preReach (fuel : Nat) : Nat → XSystem S α ι → List (XSystem S α ι)
+  | 0, Γ => [Γ]
+  | n + 1, Γ => Γ :: (preSteps fuel Γ).flatMap (preReach fuel n)
+
+theorem preReach_sound {fuel : Nat} : ∀ (n : Nat) (Γ Λ : XSystem S α ι),
+    Λ ∈ preReach fuel n Γ → XPreStar Γ Λ
+  | 0, Γ, Λ, h => by
+    rw [preReach, List.mem_singleton] at h
+    exact h ▸ XPreStar.refl Γ
+  | n + 1, Γ, Λ, h => by
+    rw [preReach, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact XPreStar.refl _
+    · rw [List.mem_flatMap] at h
+      obtain ⟨Θ, hΘ, h⟩ := h
+      exact XPreStar.head (preSteps_sound hΘ) (preReach_sound n _ _ h)
+
+/-- **One phase**: a main rule on a pre-resolved system, the pre-resolution rules to a pre-resolved
+system, and `Discard` to the end. -/
+def phaseReach (fuel depth : Nat) (R₀ : RuleList S α) (Δ : XSystem S α ι) :
+    List (XSystem S α ι) :=
+  if preResolvedTest Δ then
+    (mainSteps fuel R₀ Δ).flatMap fun Θ =>
+      (preReach fuel depth Θ).flatMap fun Λ₁ =>
+        if preResolvedTest Λ₁ then discardReach depth Λ₁ else []
+  else []
+
+theorem phaseReach_sound {fuel depth : Nat} {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι}
+    (hstd : XStdStar (renClosure R₀.toRules) Γ Δ) (h : Λ ∈ phaseReach fuel depth R₀ Δ) :
+    XStdStar (renClosure R₀.toRules) Γ Λ := by
+  rw [phaseReach] at h
+  split at h
+  case isFalse => exact absurd h (by simp)
+  case isTrue hpre =>
+    rw [List.mem_flatMap] at h
+    obtain ⟨Θ, hΘ, h⟩ := h
+    rw [List.mem_flatMap] at h
+    obtain ⟨Λ₁, hΛ₁, h⟩ := h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue hpre₁ =>
+      exact XStdStar.phase hstd (preResolved_of_test hpre) (mainSteps_sound hΘ)
+        (preReach_sound depth _ _ hΛ₁) (preResolved_of_test hpre₁)
+        (discardReach_sound depth _ _ h)
+
+/-- **The systems a standard derivation of at most `n` phases reaches.** -/
+def stdReach (fuel depth : Nat) (R₀ : RuleList S α) :
+    Nat → XSystem S α ι → List (XSystem S α ι)
+  | 0, Γ => discardReach depth Γ
+  | n + 1, Γ =>
+    (stdReach fuel depth R₀ n Γ).flatMap fun Δ => Δ :: phaseReach fuel depth R₀ Δ
+
+theorem stdReach_sound {fuel depth : Nat} {R₀ : RuleList S α} : ∀ (n : Nat)
+    (Γ Λ : XSystem S α ι), Λ ∈ stdReach fuel depth R₀ n Γ →
+      XStdStar (renClosure R₀.toRules) Γ Λ
+  | 0, Γ, Λ, h => XStdStar.start (discardReach_sound depth _ _ h)
+  | n + 1, Γ, Λ, h => by
+    rw [stdReach, List.mem_flatMap] at h
+    obtain ⟨Δ, hΔ, h⟩ := h
+    rcases List.mem_cons.mp h with rfl | h
+    · exact stdReach_sound n _ _ hΔ
+    · exact phaseReach_sound (stdReach_sound n _ _ hΔ) h
+
+/-- **The search**: does some standard derivation of at most `phases` phases reach a resolved
+system? -/
+def search (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) : Bool :=
+  (stdReach fuel depth R₀ phases Γ).any fun Λ => resolvedTest fuel E R₀ Λ == some true
+
+/-- **Soundness**: a positive answer exhibits a standard derivation to a resolved system, which is
+the right-hand side of `sol_iff_exists_resolved` — so by that biconditional the system it was
+started from is satisfiable. -/
+theorem search_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
+    (hconf : Confluent E.toRules) {Γ : XSystem S α ι}
+    (h : search fuel depth phases E R₀ Γ = true) :
+    ∃ Λ : XSystem S α ι, XStdStar (renClosure R₀.toRules) Γ Λ ∧
+      XResolved E.toRules (renClosure R₀.toRules) Λ := by
+  rw [search, List.any_eq_true] at h
+  obtain ⟨Λ, hΛ, hres⟩ := h
+  rw [beq_iff_eq] at hres
+  exact ⟨Λ, stdReach_sound phases _ _ hΛ, xResolved_renClosure (resolved_of_test hconf hres)⟩
+
+end Reach
+
+end Search
+
+end Compute

@@ -8,4 +8,5 @@ import Compute.Fresh
 import Compute.Deduce
 import Compute.Narrow
 import Compute.Steps
+import Compute.Search
 import Compute.Smoke

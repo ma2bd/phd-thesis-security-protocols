@@ -312,17 +312,36 @@ variables of a rule, so both readings had to be lists from the start (`Compute/L
 So what is left of layer 3 is the two `Context` rules, which read Definition 4.5's decompositions
 and are, with twenty-odd premises each, the heaviest of the ten by a wide margin.
 
-### 4 · `Compute/Search.lean` — the procedure
-Saturate the priority rules (terminating by §4.1.3's `prioMeas`), then branch on the main rules,
-depth-first, with the stopping condition `¬ XSubsumes Γ Λ` as the loop check. Two versions:
+### 4 · `Compute/Search.lean` — the procedure — **the sound half is done**
+Two pieces, and both are in.
 
-* **fuel-bounded**: `search : ℕ → XSystem → Option Bool`, total, `none` meaning *out of fuel*.
-  Soundness is immediate from layer 3; completeness needs "satisfiable → some run of ≤ n steps
-  reaches a resolved system", which is `exists_resolved_of_initial` plus a bound on the run's length
-  — and *that* bound is finding 120's open end, so the honest first statement is
-  `search n Γ = some true → Satisfiable` and `Satisfiable → ∃ n, search n Γ = some true`.
-* **proved-total**: recursion on `measT`, once a computable measure exists (the components are
-  `Set.ncard`s today; `Finset.card` twins would make them computable).
+**The stopping condition.** Definition 4.4's `XResolved` has four clauses, and they divide as every
+rule's premises do: two are finite checks on the list — the constraints' right-hand sides are
+variables, pairwise disjoint in what they cover, and no equality constraint is left — and two are
+the **oracles** of layer 1, the normality conditions being `step? = none` and the disequalities a
+comparison of normal forms. So the verdict is three-valued again: a disequality the fuel cannot
+settle leaves it open, and `resolvedTest` returns `none` there rather than lie about `Conv`.
+
+**The search.** §4.4.3's standard derivation is a sequence of phases and `XStdStar` says what one
+is: the priority rules run before the first main rule — from an initial system that is `Discard`
+alone — and then each phase is a main rule on a pre-resolved system, the pre-resolution rules to
+saturation, and `Discard` to the end. `stdReach` is that shape read as a list, and `search` asks
+whether any system it collects is resolved. Soundness is `search_sound`: a positive answer exhibits
+a standard derivation to a resolved system, which is the right-hand side of
+`sol_iff_exists_resolved` — so by that biconditional the system it started from **is satisfiable**.
+
+What is **not** done, and why.
+
+* **Completeness.** Two of the ten rules are missing from the main steps (the `Context` rules), so a
+  system that needs one is not found; and the bound on a standard derivation's *length* — what would
+  turn "not found within these bounds" into "unsatisfiable" — is finding 120's open end. So `false`
+  means *not found*, never *unsatisfiable*, and the statement to aim for stays
+  `Satisfiable → ∃ n, search n … = true`.
+* **The `Fail` verdict.** `Fail` answers `none`, so it is a verdict rather than a step, and the
+  search does not use it yet: a system where `stepFail` fires has no solution, which is the one
+  negative answer available before completeness.
+* **A proved-total version**, recursing on `measT` rather than on a depth parameter, still waits on a
+  computable measure (the components are `Set.ncard`s; `Finset.card` twins would do it).
 
 ### 5 · `Tool/Main.lean` — the executable
 `lake exe decide-constraints`. Input: a small textual format — sorts, symbols with arities and

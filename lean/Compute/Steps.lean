@@ -834,9 +834,35 @@ theorem discardAt_sound [Subsingleton ι] {Γ₁ Γ₂ : XSystem S α ι} {itX :
         (XDed.mono (fun G hG => mem_factList hG) (deduce_sound hN)) htests.1 htests.2
   | _ => exact absurd h (by simp [discardAt])
 
+/-- **And the same step read as a `Discard` step of its own**, which is the form a standard
+derivation's phases are stated with. -/
+theorem discardAt_discardStep [Subsingleton ι] {Γ₁ Γ₂ : XSystem S α ι} {itX : XItem S α ι}
+    {Δ : XSystem S α ι} (h : Δ ∈ discardAt Γ₁ itX Γ₂) : XDiscardStep (Γ₁ ++ itX :: Γ₂) Δ := by
+  cases itX with
+  | know M t =>
+    rw [discardAt_know, List.mem_filterMap] at h
+    obtain ⟨N, hN, hΔ⟩ := h
+    split at hΔ
+    case isFalse => exact absurd hΔ (by simp)
+    case isTrue htests =>
+      rw [Option.some.injEq] at hΔ
+      subst hΔ
+      exact XDiscardStep.mk
+        (XDed.mono (fun G hG => mem_factList hG) (deduce_sound hN)) htests.1 htests.2
+  | _ => exact absurd h (by simp [discardAt])
+
 /-- **The enumerator**: every environment rule of the system. -/
 def stepDiscard (Γ : XSystem S α ι) : List (XSystem S α ι) :=
   (splits Γ).flatMap fun s => discardAt s.1 s.2.1 s.2.2
+
+/-- **And for the system.** -/
+theorem stepDiscard_discardStep [Subsingleton ι] {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepDiscard Γ) : XDiscardStep Γ Δ := by
+  rw [stepDiscard, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  rw [hΓ]
+  exact discardAt_discardStep h
 
 /-- **Soundness.** -/
 theorem stepDiscard_sound [Subsingleton ι] {Γ Δ : XSystem S α ι} (h : Δ ∈ stepDiscard Γ) :

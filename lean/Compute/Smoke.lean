@@ -5,6 +5,7 @@ import Compute.Rewrite
 import Compute.Unify
 import Compute.Steps
 import Compute.Narrow
+import Compute.Search
 import Procedure.Equations
 import Specification.Handshake
 
@@ -224,5 +225,26 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
   let Γ : Procedure.XSystem sig var Unit := [.know (Term.var (2 : var ())) t]
   ((stepNarrow 20 [eqn₁] Γ).length,
    ((stepNarrow 20 [eqn₁] Γ).head?.map List.length).getD 0)
+
+/-! ## The search
+
+The first end-to-end run: the procedure's own loop, over the enumerators above and the equality
+oracle of layer 1.
+-/
+
+-- **The empty system is resolved**, vacuously; **an equality constraint whose two values unify is
+-- solved in one phase**, the system it leaves being a normality condition and two records; and
+-- **one whose values clash is not solved**, no step applying and the constraint remaining.
+/-- info: (true, true, false) -/
+#guard_msgs in
+#eval
+  let x : Term sig var () := .var 0
+  let y : Term sig var () := .var 1
+  let u : Val sig var Unit () := fun _ => encT x (nmT 1)
+  let v : Val sig var Unit () := fun _ => encT (nmT 2) y
+  let w : Val sig var Unit () := fun _ => decT (nmT 2) y
+  (search 20 3 1 [] [] ([] : Procedure.XSystem sig var Unit),
+   search 20 3 1 [] [] [Procedure.XItem.eq u v],
+   search 20 3 1 [] [] [Procedure.XItem.eq u w])
 
 end Compute
