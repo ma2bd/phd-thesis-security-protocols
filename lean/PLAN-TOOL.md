@@ -171,7 +171,7 @@ the textbook algorithm, whose output can be exponentially larger than its input 
 statement. Anything polynomial — §4.6's bounds, finding 120 — needs the dag representation, not
 this.
 
-### 3 · `Compute/Steps.lean` — ten enumerators — **six done: the whole priority phase**
+### 3 · `Compute/Steps.lean` — ten enumerators — **eight done**
 `stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
 `stepConstrain`, `stepContext₁`, `stepContext₂`, `stepRelate`, each `XSystem → List XSystem` (or
 `List (XSystem × Data)` where a later proof needs the datum). Two refinement statements per rule:
@@ -277,7 +277,40 @@ deducibility is evaluation — and `Discard` is the exception. One general utili
 `piList`, the product of a family of lists, since a recipe for an application is built from one
 recipe per argument.
 
-So the main phase is what is left: `Narrowing`, `Relate` and the two `Context` rules.
+**`Relate` is done** (soundness), and it is the simplest rule of the ten: an environment rule and a
+fresh variable of its sort, and the step appends the constraint that asks for that rule's value, the
+equation between the two recipes, and the normality condition. Two premises, one of them the
+freshness the supply gives.
+
+**`Narrowing` is done** (soundness), and it is the rule with the most premises — sixteen, which
+divide in three. Layer 2 supplies the five about the unifier, as at `Constrain`. Six are finite
+checks on the system — that no normality condition already contains the redex, that neither the
+redex's nor the rule's variables are resolved, that the redex's variables are ones the frame and the
+constraints mention, and the three the records need — and layer 0's twins decide them. The remaining
+five are about the **rule**, and they are what the renaming and the node list are for: the left side
+is not a variable (`isApp`), the right side's variables are the left's, the rule's variables are
+fresh for the system (`ruleRen_fresh`), the rule belongs to `renClosure R` (`mem_renClosure_subst`
+at a fresh renaming), and the redex is a node of the system (`mem_xStList`).
+
+Two pieces came with it. **The replacement** (`Compute/Narrow.lean`): the rule replaces a redex
+`t₀ = f(t₁,…,tₙ)` by a rule's right-hand side throughout the system, which the development states as
+a relation (`XItem.Narrows` over `SynReplaces`), and the replacement being *syntactic* — `Conv ∅` is
+equality — it runs as a function. The sort is the one subtlety: a term matches only if its sort is
+the head symbol's result sort, so the test is an equality of `STerm`s and the target comes back
+through a cast, kept in one place (`targetAt`, whose two spec lemmas are all the proofs use). And
+**the fresh renaming of a rule** (`Compute/Fresh.lean`): `freshRenList` is the renaming as data — an
+`Assoc` whose images are fresh variables — with the two facts the rules need, that it is a renaming
+(`IsRen`, which is all `mem_renClosure_subst` asks) and that it sends the rule's variables outside
+the system's. Injectivity is not asked for anywhere.
+
+*One thing worth not rediscovering.* **`Finset.toList` is noncomputable** — it picks a
+representative of a quotient — so a finite reading is something an enumerator can *test* against but
+never *iterate* over. `Narrowing` iterates twice, over the nodes of the system and over the
+variables of a rule, so both readings had to be lists from the start (`Compute/Lists.lean`:
+`Term.varList`, `Term.subtermsList`, `xStList`), with the finite twins kept for the tests.
+
+So what is left of layer 3 is the two `Context` rules, which read Definition 4.5's decompositions
+and are, with twenty-odd premises each, the heaviest of the ten by a wide margin.
 
 ### 4 · `Compute/Search.lean` — the procedure
 Saturate the priority rules (terminating by §4.1.3's `prioMeas`), then branch on the main rules,
