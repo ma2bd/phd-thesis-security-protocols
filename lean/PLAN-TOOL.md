@@ -522,16 +522,19 @@ variable a *rule* invented comes out with whichever letter its index falls under
 
 **Three verdicts, and the third is about the search, not the problem.**
 
-* *satisfiable*, with the resolved system printed: the search exhibited a standard derivation to it,
-  which is `sol_iff_exists_resolved`'s right-hand side (`searchFind_sound`) — so the problem has a
-  solution, **conditionally on the chapter's hypotheses about the input**, which no tool can check:
-  `ℛ` convergent and terminating, `ℛ` and `E` agreeing, the subterm property. §3.1.1's assumption is
-  not among them, being a theorem at this signature.
-* *unsatisfiable*: `Fail` applies at the input — `XStep Γ none` (`stepFail_sound`).
-* *not found*: neither, within the bounds. Two of the ten rules are not enumerated and the bound on a
-  derivation's length is finding 120's open end, so this says nothing about the problem.
+* *satisfiable*, with the resolved system **and a solution** printed: the system the file describes
+  has a solution in chapter 3's sense (`sol_of_searchFirst`, over `sol_of_resolved_stdStarW`), the
+  search having exhibited a standard derivation from its encoding to a resolved system —
+  **conditionally on the chapter's hypotheses about the rules**, which no tool can check: `ℛ`
+  convergent and terminating, `ℛ` and `E` agreeing, the subterm property. §3.1.1's assumption is not
+  among them, being a theorem at this signature; nor is `SysWF`, which `sysWFTest` decides.
+* *not found*: no resolved system within the bounds. All ten rules are enumerated, but a covering
+  per rule and the bound on a derivation's length are open, so this says nothing about the problem.
 
-A fifth example comes with the constants: `examples/freeconst.txt` asks for `p7` and is answered by
+There is no third: `Fail` asks for a constraint whose head is private, and a chapter-3 constraint
+asks for a *variable*, so the rule is a pruning rule at this layer rather than a verdict.
+
+One example comes with the constants: `examples/freeconst.txt` asks for `p7` and is answered by
 `Imitate` alone at a nullary public symbol, with no rule of the frame at all — the attacker builds a
 public constant itself, which is exactly what makes Proposition 4.5(1)'s construction work.
 
@@ -597,13 +600,14 @@ decryption, and the tool answers it with `X2 ↦ dec(w0,w1)` — the rule `Conte
 used by `Project`. It is not pinned at compile time: `#eval` interprets, and even at a
 second compiled that is minutes interpreted.
 
-What the examples show, which is the honest measure of how far the stack works: `examples/fail.txt`
-is answered by `Fail` alone; `examples/constrain.txt` by one `Constrain`, printing the unifier's
-records; `examples/project.txt` by `Constrain` and then `Project`, printing `X1 ↦ w0` — the attacker
-using the frame's own parameter; and `examples/imitate.txt` by `Constrain`, `Imitate` and two
-`Project`s, printing `X2 ↦ enc(w0,w1)`, the recipe that builds the encryption out of the two
-parameters. Those four verdicts exercise the parser, eight enumerators, the unifier, the equality
-oracle and the phase structure at once, which is why they are pinned.
+What the examples show, which is the honest measure of how far the stack works:
+`examples/project.txt` is answered by `Constrain` and then `Project`, printing the attacker's use of
+the frame's own parameter; `examples/constrain.txt` by one `Constrain` and two `Project`s;
+`examples/freeconst.txt` by `Imitate` alone at a public constant; and `examples/imitate.txt` by
+`Constrain`, `Imitate` and two `Project`s, printing the recipe that builds the encryption out of
+the two parameters. Those four verdicts exercise the parser, the encoding, the enumerators, the
+unifier, the equality oracle, the phase structure and §4.1.1's construction at once, which is why
+they are the pinned ones.
 
 **And the solution is printed with it.** The resolved system is the derivation's endpoint; the
 *witness* is the assignment Proposition 4.5(1) builds out of it, and `Tool/canonSol` is that
