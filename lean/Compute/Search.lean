@@ -375,6 +375,45 @@ the chapter's termination bounds the *length* of a standard derivation, but what
 is this argument, so `false` means "not found within these bounds", never "unsatisfiable".
 -/
 
+section MainStepsDef
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
+  [Kinds S] [Fresh S α] [DecidablePred (Kinds.Pub (S := S))]
+
+/-- **The main steps the search takes: all six.** `Discard` is the one with a priority of its own,
+so it is taken by `discardReach` rather than here. -/
+def mainSteps (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ ++
+    stepContext₁ fuel R₀ Γ ++ stepContext₂ fuel R₀ Γ
+
+/-- **And each of the five is one of its rules.** -/
+theorem mem_mainSteps_of_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepConstrain fuel Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+
+theorem mem_mainSteps_of_narrow {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepNarrow fuel R₀ Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+
+theorem mem_mainSteps_of_relate {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepRelate Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inl (Or.inl (Or.inr h))
+
+theorem mem_mainSteps_of_context₁ {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₁ fuel R₀ Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inl (Or.inr h)
+
+theorem mem_mainSteps_of_context₂ {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : Δ ∈ stepContext₂ fuel R₀ Γ) : Δ ∈ mainSteps fuel R₀ Γ := by
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
+  exact Or.inr h
+
+end MainStepsDef
+
 section Search
 
 variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
@@ -383,12 +422,6 @@ variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintyp
 section Main
 
 variable [Fresh S α] [DecidablePred (Kinds.Pub (S := S))]
-
-/-- **The main steps the search takes: all six.** `Discard` is the one with a priority of its own,
-so it is taken by `discardReach` rather than here. -/
-def mainSteps (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
-  stepConstrain fuel Γ ++ stepNarrow fuel R₀ Γ ++ stepRelate Γ ++
-    stepContext₁ fuel R₀ Γ ++ stepContext₂ fuel R₀ Γ
 
 theorem mainSteps_sound {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
     (h : Δ ∈ mainSteps fuel R₀ Γ) : XMainStep (renClosureInj R₀.toRules) Γ Δ := by

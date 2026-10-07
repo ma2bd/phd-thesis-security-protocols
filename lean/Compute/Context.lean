@@ -722,6 +722,18 @@ theorem mem_stepContext₂_of_mem_context₂At {fuel : Nat} {R₀ : RuleList S �
   List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨d, hd,
     List.mem_flatMap.mpr ⟨ctx', hctx, List.mem_flatMap.mpr ⟨cs, hcs, h⟩⟩⟩⟩
 
+/-- **The same, with the rule's renamed left-hand side named** — which is how a covering reaches
+it, the decomposition it carries being one of a term the copy matching only *equates* to the
+enumerator's. -/
+theorem mem_stepContext₂_of_mem_context₂At' {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
+    {p : Rule S α} (hp : p ∈ R₀) {L : Term S α p.1}
+    (hL : L = p.2.1.subst (ruleRen Γ p.2.1)) {d : Decomp L} (hd : d ∈ decompList L)
+    {ctx' : Term S (Hole S α) p.1} (hctx : ctx' ∈ ctxList (p.2.2.subst (ruleRen Γ p.2.1)))
+    {cs : List (HoleRule S α ι)} (hcs : cs ∈ choiceList Γ d.ls) {Δ : XSystem S α ι}
+    (h : Δ ∈ context₂At fuel Γ [] d ctx' cs) : Δ ∈ stepContext₂ fuel R₀ Γ := by
+  subst hL
+  exact mem_stepContext₂_of_mem_context₂At hp hd hctx hcs h
+
 /-- **Soundness of the enumerator.** -/
 theorem stepContext₂_sound [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}
     {Γ Δ : XSystem S α ι} (h : Δ ∈ stepContext₂ fuel R₀ Γ) :
