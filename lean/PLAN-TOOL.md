@@ -511,9 +511,12 @@ What is **not** done, and why.
   coverings are now carried one per step by `XPreEnum` and `XStdEnum`. What the chain ends at is
   that a standard derivation to a resolved system can be replaced by one the enumerators make.
 
-  **Three of the ten coverings are now theorems in exactly that currency**: `preCovered_coalesce`,
-  `preCovered_imitate` and `mainCovered_relate`, the three rules that keep no record list, each the
-  rule's own completeness composed with its replay under a renaming — the replay being what lets the
+  **Four of the ten coverings are now theorems in exactly that currency**: `preCovered_coalesce`,
+  `preCovered_imitate` and `mainCovered_relate`, the three rules that keep no record list, and
+  `mainCovered_constrain`, the first that unifies — whose covering holds at the record list the
+  enumerator's own unifier makes, finding 140 read as a hypothesis, the renamed reading being the
+  same reading because the unifier is equivariant. Each is the rule's own completeness composed with
+  its replay under a renaming — the replay being what lets the
   covering be read at *any* renaming of the system the step starts from, which is what the induction
   spends. The seven others unify or guess a recipe; four of those have their completeness at the
   datum the enumerator produces, and what stands between that and a covering is the record order —

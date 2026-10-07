@@ -376,10 +376,11 @@ family of names; and `Relate`, which invents one. Each is the rule's own complet
 its replay under a renaming — the replay is what lets the covering be read at *any* renaming of the
 system the step starts from, which is what the induction spends.
 
-The seven others unify or guess a recipe. Four of them have their completeness at the datum the
-enumerator produces (`stepCoalesce_complete` aside, those are `constrainAt_complete`,
-`projectOne_complete` and `stepDiscard_complete`), and what stands between that and a covering is
-the record order of finding 140; three are open.
+`Constrain` is the fourth, and the first that unifies: its covering holds **at the record list the
+enumerator's own unifier makes**, which is finding 140 read as a hypothesis, and the renamed reading
+is the same reading because the unifier is equivariant (`unify_ren`). The six others guess a recipe
+or read a fresh copy of a rule; `Project` and `Discard` have their completeness at the datum the
+enumerator produces, and three are open.
 -/
 
 section Covered
@@ -468,6 +469,104 @@ theorem preCovered_imitate {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.
     exact Or.inl (Or.inr hmem)
   · rw [heq]
     exact hΔ.mono (Set.empty_subset _)
+
+/-- **`Constrain`'s covering**, at the record list the enumerator's own unifier makes. The rule
+branches on the nose there (`constrainAt_complete`), and the renamed reading is the same reading
+because the unifier is equivariant (`unify_ren`) and every condition the rule tests travels
+(`Mgu.ren`, `foOk_ren`, `xIntro_xRen`, `xSolved_xRen`).
+
+What the hypothesis `xs = Assoc.dom σa` is doing is finding 140: the rule allows the records in any
+order, the enumerator makes one, and no renaming relates two orders — so the covering is the rule
+read at the order the enumerator makes. -/
+theorem mainCovered_constrain {fuel : Nat} {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι}
+    {τ : S.Srt} {u v : Val S α ι τ} {μ : Subst S α α} {σa : Assoc S α}
+    (hu : unify fuel (eqnOf u v) [] = .success σa) (hmgu : Mgu μ (eqnOf u v))
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
+    (hintro : ∀ p ∈ Assoc.dom σa, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hfo : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u])) :
+    MainCovered fuel R₀ (Γ₁ ++ XItem.eq u v :: Γ₂)
+      (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo (Assoc.dom σa) μ) := by
+  intro Γ' hren
+  obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
+  set u' : Val S α ι τ := Val.isubst (diag ρ.toSubst) u with hu'def
+  set v' : Val S α ι τ := Val.isubst (diag ρ.toSubst) v with hv'def
+  -- the renamed problem is the renaming of the problem, so the unifier answers with the
+  -- renamed records, in the same order
+  have heqn : eqnOf u' v' = eqnsRen ρ (eqnOf u v) := by
+    rw [eqnOf, eqnOf, eqnsRen, hu'def, hv'def, isubst_diag_eq ρ.toSubst u default default,
+      isubst_diag_eq ρ.toSubst v default default]
+    rfl
+  have hu₂ : unify fuel (eqnOf u' v') [] = .success (Assoc.ren ρ σa) := by
+    rw [heqn, show ([] : Assoc S α) = Assoc.ren ρ [] from rfl, unify_ren hinv.left, hu]
+    rfl
+  -- the domain renames with the records
+  have hdom : Assoc.dom (Assoc.ren ρ σa)
+      = (Assoc.dom σa).map fun p : Sigma α => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := Assoc.dom_ren ρ σa
+  have hmemdom : ∀ p : Sigma α, p ∈ Assoc.dom (Assoc.ren ρ σa) ↔
+      (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∈ Assoc.dom σa := by
+    intro p
+    rw [hdom, List.mem_map]
+    refine ⟨fun ⟨q, hq, hqe⟩ => ?_, fun h => ⟨⟨p.1, σ p.1 p.2⟩, h, ?_⟩⟩
+    · obtain ⟨τ', y⟩ := q
+      obtain ⟨rfl, hy⟩ := Sigma.mk.injEq .. ▸ hqe.symm
+      simpa [eq_of_heq hy, hinv.left] using hq
+    · obtain ⟨τ', y⟩ := p
+      simp [hinv.right]
+  refine ⟨_, ?_, xRenEq_xRen hinv _⟩
+  -- the enumerator makes the renamed step at the renamed split
+  rw [mainSteps, List.mem_append, List.mem_append, List.mem_append, List.mem_append]
+  refine Or.inl (Or.inl (Or.inl (Or.inl ?_)))
+  rw [stepConstrain_eq, List.mem_flatMap]
+  refine ⟨(xRen ρ Γ₁, XItem.eq u' v', xRen ρ Γ₂), ?_, ?_⟩
+  · have : xRen ρ (Γ₁ ++ XItem.eq u v :: Γ₂) = xRen ρ Γ₁ ++ XItem.eq u' v' :: xRen ρ Γ₂ := by
+      simp [xRen_append, xRen_cons, XItem.ren, hu'def, hv'def]
+    rw [this]
+    exact mem_splits_of_eq ..
+  · have hshape : xRen ρ (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo (Assoc.dom σa) μ)
+        = xSubstFo (rcRen ρ σ μ) (xRen ρ Γ₁ ++ xRen ρ Γ₂ ++ [XItem.norm u'])
+          ++ xRecordsFo (Assoc.dom (Assoc.ren ρ σa)) (rcRen ρ σ μ) := by
+      rw [xRen_append, ← xSubstFo_ren hinv.left, xRecordsFo_ren hinv, hdom]
+      simp [xRen_append, xRen_cons, XItem.ren, hu'def]
+    rw [hshape]
+    refine constrainAt_complete hu₂ (Mgu.ren hinv hmgu) (fun p hp => ?_) (fun p hp q hq => ?_)
+      (fun p hp => ?_) (fun p hp q hq => ?_) ?_
+    · have hσ : (⟨p.1, σ p.1 p.2⟩ : Sigma α) ∉ Assoc.dom σa := fun hc =>
+        hp ((hmemdom p).mpr hc)
+      rw [rcRen, hsupp _ hσ, Term.subst_var, Ren.toSubst_apply, hinv.right]
+    · obtain ⟨τ', y⟩ := p
+      have hy : (⟨τ', σ τ' y⟩ : Sigma α) ∈ Assoc.dom σa := (hmemdom _).mp hp
+      rw [rcRen, Term.varFinset_subst] at hq
+      obtain ⟨r, hr, hqr⟩ := Finset.mem_biUnion.mp hq
+      obtain ⟨τ'', z⟩ := r
+      simp only [Ren.toSubst, Term.varFinset_var, Finset.mem_singleton] at hqr
+      subst hqr
+      intro hc
+      have hc' := (hmemdom _).mp hc
+      simp only [hinv.left] at hc'
+      exact himgdom _ hy _ hr hc'
+    · obtain ⟨τ', y⟩ := p
+      have hy : (⟨τ', σ τ' y⟩ : Sigma α) ∈ Assoc.dom σa := (hmemdom _).mp hp
+      have := not_mem_xIntro_ren (ρ := ρ) (σ := σ) hinv (hintro _ hy)
+      simp only [hinv.right] at this
+      intro hc
+      refine this ?_
+      simp only [xRen_append, xRen_cons, XItem.ren] at hc ⊢
+      exact hc
+    · obtain ⟨τ', y⟩ := p
+      have hy : (⟨τ', σ τ' y⟩ : Sigma α) ∈ Assoc.dom σa := (hmemdom _).mp hp
+      rw [rcRen, Term.varFinset_subst] at hq
+      obtain ⟨r, hr, hqr⟩ := Finset.mem_biUnion.mp hq
+      simp only [Ren.toSubst, Term.varFinset_var, Finset.mem_singleton] at hqr
+      subst hqr
+      have := not_mem_xSolved_ren hinv (himgsol _ hy r hr)
+      simp only [xRen_append, xRen_cons, XItem.ren] at this ⊢
+      exact this
+    · have := foOk_ren hinv.left hfo
+      simp only [xRen_append, xRen_cons, XItem.ren, hu'def] at this ⊢
+      exact this
 
 end CoveredImitate
 
