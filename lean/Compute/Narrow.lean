@@ -152,6 +152,43 @@ theorem forall₂_narrowSys (ρ : ElemRepl S α) :
   | [] => List.Forall₂.nil
   | it :: rest => List.Forall₂.cons (narrows_narrowItem ρ it) (forall₂_narrowSys ρ rest)
 
+/-! ### The replacement is a function
+
+`Replaces` hits a term exactly when the term matches the redex, so its `hit` and `miss` cases are
+mutually exclusive and the relation is a function (`eq_of_replaces`) — the one `replaceSyn`
+computes. So the system a `Narrowing` step replaces into is the one the enumerator builds, and
+nothing of the step's conclusion is left to guess but the unifier.
+-/
+
+/-- **So the item the step replaces into is the one the enumerator builds.** -/
+theorem eq_narrowItem_of_narrows {ρ : ElemRepl S α} {it jt : XItem S α ι}
+    (h : XItem.Narrows ρ it jt) : jt = narrowItem ρ it := by
+  cases h with
+  | pub w => rfl
+  | ded X h =>
+    exact congrArg _ (funext fun i => eq_of_replaces (h i) (synReplaces_replaceSyn ρ _))
+  | eq hu hv =>
+    exact congrArg₂ _ (funext fun i => eq_of_replaces (hu i) (synReplaces_replaceSyn ρ _))
+      (funext fun i => eq_of_replaces (hv i) (synReplaces_replaceSyn ρ _))
+  | neq hu hv =>
+    exact congrArg₂ _ (funext fun i => eq_of_replaces (hu i) (synReplaces_replaceSyn ρ _))
+      (funext fun i => eq_of_replaces (hv i) (synReplaces_replaceSyn ρ _))
+  | know M h =>
+    exact congrArg _ (funext fun i => eq_of_replaces (h i) (synReplaces_replaceSyn ρ _))
+  | eqn Zs M N => rfl
+  | norm t => rfl
+  | solFo x t => rfl
+  | solSo X M => rfl
+
+/-- **And the system too.** -/
+theorem eq_narrowSys_of_forall₂ {ρ : ElemRepl S α} : ∀ {Γ Γ' : XSystem S α ι},
+    List.Forall₂ (XItem.Narrows ρ) Γ Γ' → Γ' = narrowSys ρ Γ
+  | [], [], _ => rfl
+  | it :: rest, jt :: rest', h => by
+    obtain ⟨hit, hrest⟩ := List.forall₂_cons.mp h
+    rw [narrowSys, List.map_cons, ← narrowSys, eq_narrowItem_of_narrows hit,
+      eq_narrowSys_of_forall₂ hrest]
+
 /-! ## The step
 
 `Narrowing` has sixteen premises, and they divide in three. Layer 2 supplies the five about the
@@ -224,6 +261,44 @@ theorem narrowOne_outOfFuel {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S
     (h : unify fuel [⟨S.resSort ρ.head, redex ρ, l⟩] [] = .outOfFuel) :
     narrowOne fuel Γ ρ l = [] := by
   rw [narrowOne, h]
+
+/-- **Completeness of the step at the record list the enumerator makes.** `Narrowing` branches on
+the nose there, as `Constrain` and `Project` do: the unifier is determined by the equation and the
+records (`Mgu.eq_of_suppIn`, both hypotheses being premises of the rule), and the system it replaces
+into is determined by the replacement (`eq_of_replaces`). The six checks are the rule's own
+premises, read through layer 0's twins. -/
+theorem narrowOne_complete [Subsingleton ι] {fuel : Nat} {Γ : XSystem S α ι} {ρ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {σa : Assoc S α}
+    (hu : unify fuel [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)] [] = .success σa)
+    (hmgu : Mgu μ [(⟨S.resSort ρ.head, redex ρ, l⟩ : Rule S α)])
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σa → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σa)
+    (hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+      (⟨S.resSort ρ.head, redex ρ⟩ : STerm S α) ∉ (t i).subterms)
+    (hvfo : ∀ p ∈ (redex ρ).varFinset ∪ l.varFinset, p ∉ xSolved Γ)
+    (ht₀vars : ∀ p ∈ (redex ρ).varFinset, p ∈ xPhiVars Γ)
+    (hxsfresh : ∀ p ∈ Assoc.dom σa, p ∉ xIntro Γ)
+    (himgsol : ∀ p ∈ Assoc.dom σa, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved Γ)
+    (hμ : FoOk μ (narrowSys ρ Γ ++ xNorms ρ)) :
+    xSubstFo μ (narrowSys ρ Γ ++ xNorms ρ) ++ xRecordsFo (Assoc.dom σa) μ
+      ∈ narrowOne fuel Γ ρ l := by
+  obtain rfl : μ = Assoc.toSubst σa := funext fun υ => funext fun x =>
+    hmgu.eq_of_suppIn (unify_spec hu).1 hsupp
+      (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) himgdom ⟨υ, x⟩
+  rw [narrowOne_success hu]
+  split
+  · exact List.mem_singleton.mpr rfl
+  · next hc =>
+    refine absurd ⟨fun it hit => ?_, fun p hp hm => hvfo p hp (mem_xSolvedFinset.mp hm),
+      fun p hp => mem_xPhiVarsFinset.mpr (ht₀vars p hp),
+      fun p hp hm => hxsfresh p hp (mem_xIntroFinset.mp hm),
+      fun p hp q hq hm => himgsol p hp q hq (mem_xSolvedFinset.mp hm),
+      fun p hp hm => unify_moves_dom hu hp (hμ p (mem_xSolvedFinset.mp hm))⟩ hc
+    cases it with
+    | norm t =>
+      rw [normHits, decide_eq_false_iff_not, Term.mem_subtermsFinset]
+      exact hnorm _ t hit default
+    | _ => rfl
 
 /-- **Soundness of the step**, given what the dispatch knows about the rule. -/
 theorem narrowOne_sound [Kinds S] [Subsingleton ι] {R : Rules S α} {fuel : Nat}
@@ -343,6 +418,25 @@ theorem narrowAt_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α} {fuel 
 /-- **The enumerator**: every rule of the list against every node of the system. -/
 def stepNarrow (fuel : Nat) (R₀ : RuleList S α) (Γ : XSystem S α ι) : List (XSystem S α ι) :=
   R₀.flatMap fun p => (xStList Γ (default : ι)).flatMap fun q => narrowAt fuel Γ p q.2
+
+/-- **And the enumerator's list contains the step**, at the rule and the node the step names: the
+dispatch is the two finite checks on the rule and the position of the redex among the system's
+nodes, which the rule's own premises give. -/
+theorem mem_narrowAt_of_mem_narrowOne {fuel : Nat} {Γ : XSystem S α ι} {f : S.Op} {υ : S.Srt}
+    (hf : S.resSort f = υ) {args : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    {l₀ r₀ : Term S α (S.resSort f)} (happ : isApp l₀ = true)
+    (hrv : r₀.varFinset ⊆ l₀.varFinset) {Δ : XSystem S α ι}
+    (h : Δ ∈ narrowOne fuel Γ ⟨f, args, r₀.subst (ruleRen Γ l₀)⟩ (l₀.subst (ruleRen Γ l₀))) :
+    Δ ∈ narrowAt fuel Γ ⟨S.resSort f, l₀, r₀⟩ (Term.app f hf args) := by
+  rw [narrowAt_app]
+  split
+  · exact h
+  · next hc => exact absurd ⟨happ, hrv⟩ hc
+
+theorem mem_stepNarrow_of_mem_narrowAt {fuel : Nat} {R₀ : RuleList S α} {Γ : XSystem S α ι}
+    {p : Rule S α} {q : STerm S α} (hp : p ∈ R₀) (hq : q ∈ xStList Γ (default : ι))
+    {Δ : XSystem S α ι} (h : Δ ∈ narrowAt fuel Γ p q.2) : Δ ∈ stepNarrow fuel R₀ Γ :=
+  List.mem_flatMap.mpr ⟨p, hp, List.mem_flatMap.mpr ⟨q, hq, h⟩⟩
 
 /-- **Soundness.** -/
 theorem stepNarrow_sound [Kinds S] [Subsingleton ι] {R₀ : RuleList S α} {fuel : Nat}

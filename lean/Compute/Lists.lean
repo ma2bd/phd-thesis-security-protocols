@@ -79,4 +79,12 @@ theorem mem_xStList {Γ : XSystem S α ι} {i : ι} {q : STerm S α} (h : q ∈ 
   obtain ⟨r, hr, hq⟩ := h
   exact Set.mem_biUnion hr (Term.mem_subtermsList.mp hq)
 
+/-- **And it is all of them**, which is what the enumeration of `Narrowing`'s redex needs: the rule
+asks the redex to be a node of the system, and the list is where the enumerator looks. -/
+theorem mem_xStList_of_mem_xSt {Γ : XSystem S α ι} {i : ι} {q : STerm S α} (h : q ∈ xSt Γ i) :
+    q ∈ xStList Γ i := by
+  rw [xSt, Set.mem_iUnion₂] at h
+  obtain ⟨r, hr, hq⟩ := h
+  exact List.mem_flatMap.mpr ⟨r, hr, Term.mem_subtermsList.mpr hq⟩
+
 end Compute

@@ -79,6 +79,32 @@ inductive Replaces (E : Rules S α) (ρ : ElemRepl S α) :
       ¬ ρ.Matches E (.app f hf ts) → (∀ i, Replaces E ρ (ts i) (us i)) →
       Replaces E ρ (.app f hf ts) (.app f hf us)
 
+/-- **A replacement is a function**: it hits a term exactly when the term matches the redex, so the
+`hit` and `miss` cases never both apply, and what each puts at the term is determined. §4.1.2's
+syntactic replacement is therefore the one `Compute.replaceSyn` computes, and a `Narrowing` step
+leaves nothing of the system it replaces into to guess. -/
+theorem eq_of_replaces {ρ : ElemRepl S α} {τ : S.Srt} {t u u' : Term S α τ}
+    (h : Replaces E ρ t u) (h' : Replaces E ρ t u') : u = u' := by
+  induction h with
+  | var x =>
+    cases h' with
+    | var _ => rfl
+    | hit hτ hm =>
+      obtain ⟨hτ', ts, heq, -⟩ := hm
+      exact absurd heq (by simp)
+  | @hit υ t' hτ hm =>
+    cases hτ
+    cases h' with
+    | var x =>
+      obtain ⟨hτ', ts, heq, -⟩ := hm
+      exact absurd heq (by simp)
+    | hit hτ' hm' => rfl
+    | miss hnm hall => exact absurd hm hnm
+  | @miss υ f hf ts us hnm hall ih =>
+    cases h' with
+    | hit hτ hm => exact absurd hm hnm
+    | miss hnm' hall' => exact congrArg _ (funext fun i => ih i (hall' i))
+
 /-- **A symbol of a replaced term is the term's or the replacement's.** -/
 theorem occurs_of_replaces {ρ : ElemRepl S α} {τ : S.Srt} {t u : Term S α τ}
     (h : Replaces E ρ t u) {g : S.Op} (hg : Occurs g u) :
