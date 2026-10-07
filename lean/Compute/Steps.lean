@@ -1,5 +1,9 @@
 import Compute.Splits
+import Compute.Finsets
+import Compute.Unify
 import Procedure.Standard
+import Procedure.Main
+import Procedure.Diagonal
 
 /-!
 # The enumerators
@@ -23,14 +27,17 @@ namespace Compute
 
 open Preliminaires Specification Procedure
 
-variable {S : Signature} {α : S.Srt → Type} {ι : Type}
-  [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
+variable {S : Signature} {α : S.Srt → Type} {ι : Type} [DecidableEq (Sigma α)]
 
 /-! ## Coalesce
 
 The first rule, and the one with nothing to guess but the two positions: two constraints on the same
 term, of which the later — the one of greater arity — is resolved to the earlier.
 -/
+
+section Coalesce
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [Fintype ι]
 
 /-- **The step itself**, at two constraints already known to be on the same term: the later
 variable is resolved to the earlier one, unless they are the same variable. Keeping this
@@ -126,5 +133,179 @@ theorem stepCoalesce_complete {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {τ : S.Srt}
   simp only [Option.mem_toList]
   rw [coalesceAt_ded, coalesceOne]
   simp [hne]
+
+end Coalesce
+
+/-! ## Constrain
+
+The second rule, and the first that unifies. What it guesses is the position of an equation and a
+most general unifier of the two values; layer 2 supplies the second, and §4.1's two conventions on
+it come with it (`unify_spec`). Three of the rule's premises are **not** about the unifier and have
+to be tested — that the variables it moves were not introduced by the system, that its images avoid
+what the system has resolved, and that it fixes what the system has resolved — and all three are
+decidable through layer 0's finite twins. The remaining premise about the unifier's own images,
+that they avoid its support, is idempotence, which the reduced accumulator gives
+(`unify_img_not_mem_dom`).
+
+There being one index (`Subsingleton ι`, the chapter's setting), unifying two values is unifying
+their components (`isubst_diag_eq_iff`), so the problem handed to layer 2 is a single equation.
+-/
+
+/-- The variables of the unification problem a pair of values poses, at one index, are the two
+values' own — there being one index. -/
+theorem mem_vars_of_mem_eqnVars_single [Subsingleton ι] {τ : S.Srt} (u v : Val S α ι τ) (i₀ : ι)
+    {p : Sigma α} (hp : p ∈ eqnVars [(⟨τ, u i₀, v i₀⟩ : Rule S α)]) :
+    p ∈ Val.vars u ∪ Val.vars v := by
+  rw [eqnVars_cons, eqnVars_nil] at hp
+  simp only [Finset.union_empty, Finset.mem_union] at hp
+  rcases hp with hp | hp
+  · exact Or.inl (by rw [vars_eq_varFinset u i₀]; exact hp)
+  · exact Or.inr (by rw [vars_eq_varFinset v i₀]; exact hp)
+
+section Constrain
+
+variable [DecidableEq S.Op] [Inhabited ι]
+
+/-- The unification problem an equation poses: one equation, there being one index. -/
+def eqnOf {τ : S.Srt} (u v : Val S α ι τ) : Eqns S α := [⟨τ, u default, v default⟩]
+
+/-- **`Constrain` at a given position**, if the rule applies there. -/
+def constrainAt (fuel : Nat) (Γ₁ : XSystem S α ι) {τ : S.Srt} (u v : Val S α ι τ)
+    (Γ₂ : XSystem S α ι) : List (XSystem S α ι) :=
+  match unify fuel (eqnOf u v) [] with
+  | .success σ =>
+    if (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+        (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+          q ∉ xSolvedFinset (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+        (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
+    then [xSubstFo (Assoc.toSubst σ) (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++
+      xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
+    else []
+  | _ => []
+
+theorem constrainAt_success {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {Γ₂ : XSystem S α ι} {σ : Assoc S α} (h : unify fuel (eqnOf u v) [] = .success σ) :
+    constrainAt fuel Γ₁ u v Γ₂ =
+      (if (∀ p ∈ Assoc.dom σ, p ∉ xIntroFinset (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+          (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
+            q ∉ xSolvedFinset (Γ₁ ++ XItem.eq u v :: Γ₂)) ∧
+          (∀ p ∈ Assoc.dom σ, p ∉ xSolvedFinset (Γ₁ ++ Γ₂ ++ [XItem.norm u]))
+        then [xSubstFo (Assoc.toSubst σ) (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++
+          xRecordsFo (Assoc.dom σ) (Assoc.toSubst σ)]
+        else []) := by
+  rw [constrainAt, h]
+
+/-- **The enumerator**: every equation of the system. -/
+def stepConstrain (fuel : Nat) (Γ : XSystem S α ι) : List (XSystem S α ι) := by
+  exact (splits Γ).flatMap fun s =>
+    match s.2.1 with
+    | .eq u v => constrainAt fuel s.1 u v s.2.2
+    | _ => []
+
+theorem stepConstrain_eq (fuel : Nat) (Γ : XSystem S α ι) :
+    stepConstrain fuel Γ = (splits Γ).flatMap fun s =>
+      match s.2.1 with
+      | .eq u v => constrainAt fuel s.1 u v s.2.2
+      | _ => [] := rfl
+
+
+theorem constrainAt_fail {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {Γ₂ : XSystem S α ι} (h : unify fuel (eqnOf u v) [] = .fail) :
+    constrainAt fuel Γ₁ u v Γ₂ = [] := by
+  rw [constrainAt, h]
+
+theorem constrainAt_outOfFuel {fuel : Nat} {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ}
+    {Γ₂ : XSystem S α ι} (h : unify fuel (eqnOf u v) [] = .outOfFuel) :
+    constrainAt fuel Γ₁ u v Γ₂ = [] := by
+  rw [constrainAt, h]
+
+/-- **Soundness.** -/
+theorem constrainAt_sound [Kinds S] [Subsingleton ι] {R : Rules S α} {fuel : Nat}
+    {Γ₁ : XSystem S α ι} {τ : S.Srt} {u v : Val S α ι τ} {Γ₂ Δ : XSystem S α ι}
+    (h : Δ ∈ constrainAt fuel Γ₁ u v Γ₂) : XMainStep R (Γ₁ ++ XItem.eq u v :: Γ₂) Δ := by
+  cases hu : unify fuel (eqnOf u v) [] with
+  | fail => rw [constrainAt_fail hu] at h; exact absurd h (by simp)
+  | outOfFuel => rw [constrainAt_outOfFuel hu] at h; exact absurd h (by simp)
+  | success σ =>
+    rw [constrainAt_success hu] at h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue htest =>
+      obtain ⟨hintro, himgsol, hfosol⟩ := htest
+      rw [List.mem_singleton] at h
+      subst h
+      obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hu
+      refine XMainStep.constrain (R := R) ?_ ?_ ?_ ?_ (unify_dom_nodup hu) ?_ ?_ ?_ ?_
+      · exact (isubst_diag_eq_iff (default : ι)).mpr
+          (hmgu.unifies _ (List.mem_cons_self ..))
+      · intro p hp
+        refine Assoc.toSubst_eq_var_of_not_mem_dom fun hc => ?_
+        exact hfosol p hc (mem_xSolvedFinset.mpr hp)
+      · exact fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp
+      · exact fun p hp => mem_vars_of_mem_eqnVars_single u v default (unify_dom_subset hu hp)
+      · exact fun p hp => fun hc => hintro p hp (mem_xIntroFinset.mpr hc)
+      · exact fun p hp q hq => ⟨unify_img_not_mem_dom hu hp hq,
+          fun hc => himgsol p hp q hq (mem_xSolvedFinset.mpr hc)⟩
+      · exact fun p hp q hq => mem_vars_of_mem_eqnVars_single u v default
+          (himgIn p (unify_dom_subset hu hp) q hq)
+      · intro i
+        rw [val_apply_eq u i (default : ι), val_apply_eq v i (default : ι)]
+        exact hmgu
+
+
+/-- **Soundness of the enumerator.** -/
+theorem stepConstrain_sound [Kinds S] [Subsingleton ι] {R : Rules S α} {fuel : Nat}
+    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepConstrain fuel Γ) : XMainStep R Γ Δ := by
+  rw [stepConstrain_eq, List.mem_flatMap] at h
+  obtain ⟨s, hs, h⟩ := h
+  have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
+  rw [hΓ]
+  obtain ⟨Γ₁, it, Γ₂⟩ := s
+  cases it with
+  | eq u v => exact constrainAt_sound h
+  | _ => exact absurd h (by simp)
+
+/-! ### What completeness says here
+
+`Constrain` **branches on the nose**: its unifier is not merely some most general unifier but is
+*determined* by the equation and by the list `xs` of records, because both of `Mgu.eq_of_suppIn`'s
+hypotheses are premises of the rule — the support is `xs`, and the images avoid it. So at the list
+the enumerator itself records there is nothing to choose, and completeness is an equality rather
+than a covering.
+
+What the general statement still owes is the *choice of that list*. The rule allows any `xs` whose
+complement `μ` fixes, so it allows a longer one — padded with records `x ↦ x` for variables the
+unifier does not move — and it allows the other orientation of a variable-variable equation, which
+is a different unifier related to this one by a renaming. The thesis' own notation `supp(σ)σ` means
+the first is not intended (finding 134 reads it that way), and §2.2's orientation convention pins
+the second; the enumerator records exactly the support and fixes an orientation, so the statement
+below is the rule read at the thesis' intended datum. The covering statement for an arbitrary `xs`
+is `XRenEq`-shaped and belongs with the other nine rules' coverings.
+-/
+
+/-- **Completeness at the record list the enumerator makes.** -/
+theorem constrainAt_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {u v : Val S α ι τ} {μ : Subst S α α} {σ : Assoc S α}
+    (hu : unify fuel (eqnOf u v) [] = .success σ) (hmgu : Mgu μ (eqnOf u v))
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σ → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σ, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σ)
+    (hintro : ∀ p ∈ Assoc.dom σ, p ∉ xIntro (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (himgsol : ∀ p ∈ Assoc.dom σ, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∉ xSolved (Γ₁ ++ XItem.eq u v :: Γ₂))
+    (hfo : FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm u])) :
+    xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo (Assoc.dom σ) μ
+      ∈ constrainAt fuel Γ₁ u v Γ₂ := by
+  obtain rfl : μ = Assoc.toSubst σ := funext fun υ => funext fun x =>
+    hmgu.eq_of_suppIn (unify_spec hu).1 hsupp
+      (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) himgdom ⟨υ, x⟩
+  rw [constrainAt_success hu]
+  split
+  · exact List.mem_singleton.mpr rfl
+  · next hc =>
+    exact absurd ⟨fun p hp hm => hintro p hp (mem_xIntroFinset.mp hm),
+      fun p hp q hq hm => himgsol p hp q hq (mem_xSolvedFinset.mp hm),
+      fun p hp hm => unify_moves_dom hu hp (hfo p (mem_xSolvedFinset.mp hm))⟩ hc
+
+end Constrain
 
 end Compute

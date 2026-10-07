@@ -900,6 +900,38 @@ theorem unify_vars : ∀ (n : Nat) (eqs : Eqns S α) (acc σ : Assoc S α),
         rw [unify_clash hv hd] at h
         exact absurd h (by simp)
 
+/-- **Everything the answer records is a variable of the problem**, which is `SuppIn` read at the
+domain. -/
+theorem unify_dom_subset {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
+    (h : unify n eqs [] = .success σ) {q : Sigma α} (hq : q ∈ Assoc.dom σ) : q ∈ eqnVars eqs := by
+  rcases (unify_vars n eqs [] σ h).1 q hq with hc | hc
+  · exact absurd hc (by simp)
+  · exact hc
+
+/-- **The domain mentions no variable twice**, so it is the `xs` a rule may record. -/
+theorem unify_dom_nodup {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
+    (h : unify n eqs [] = .success σ) : (Assoc.dom σ).Nodup :=
+  (unify_reduced n eqs [] σ (reduced_nil eqs) h).nodup
+
+/-- **The images avoid the domain**: idempotence read on the data, and the half of `hμimg` that the
+rules which record a unifier ask for without testing it. -/
+theorem unify_img_not_mem_dom {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
+    (h : unify n eqs [] = .success σ) {p : Sigma α} (hp : p ∈ Assoc.dom σ)
+    {q : Sigma α} (hq : q ∈ (Assoc.toSubst σ p.1 p.2).varFinset) : q ∉ Assoc.dom σ := by
+  have hred := unify_reduced n eqs [] σ (reduced_nil eqs) h
+  rw [Assoc.dom, List.mem_map] at hp
+  obtain ⟨p₀, hp₀, rfl⟩ := hp
+  rw [Assoc.toSubst_of_find?_eq_some (Assoc.find?_eq_some_of_mem hred.nodup hp₀)] at hq
+  exact fun hc => hred.img _ hc p₀ hp₀ hq
+
+/-- **The answer moves everything it records**: an entry binding a variable to itself would be a
+record for nothing, and the occurs check is what rules it out. -/
+theorem unify_moves_dom {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
+    (h : unify n eqs [] = .success σ) {p : Sigma α} (hp : p ∈ Assoc.dom σ) :
+    Assoc.toSubst σ p.1 p.2 ≠ Term.var p.2 := by
+  intro hc
+  exact unify_img_not_mem_dom h hp (by rw [hc]; simp) hp
+
 /-- **The unifier's specification**, which is `exists_mgu`'s conclusion made computable: a most
 general — hence idempotent — unifier, with §4.1's two conventions on its support and its images,
 finding 89's reading of its images' nodes, and the symbols it is allowed to use. -/

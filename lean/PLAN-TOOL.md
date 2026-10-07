@@ -171,7 +171,7 @@ the textbook algorithm, whose output can be exponentially larger than its input 
 statement. Anything polynomial — §4.6's bounds, finding 120 — needs the dag representation, not
 this.
 
-### 3 · `Compute/Steps.lean` — ten enumerators — **one done**
+### 3 · `Compute/Steps.lean` — ten enumerators — **two done**
 `stepCoalesce`, `stepImitate`, `stepProject`, `stepFail`, `stepDiscard`, `stepNarrowing`,
 `stepConstrain`, `stepContext₁`, `stepContext₂`, `stepRelate`, each `XSystem → List XSystem` (or
 `List (XSystem × Data)` where a later proof needs the datum). Two refinement statements per rule:
@@ -198,6 +198,28 @@ branch whose *body* is built by tactics does not reduce, which is the same lesso
 Deciding a value's equality asks for `[Fintype ι]` beside the two `DecidableEq`s, since
 `Val S α ι τ = ι → Term S α τ`; at `ι := Unit`, which is the chapter's setting and the tool's, that
 is free.
+
+**`Constrain` is done** — the first rule that unifies, and the one that shows the layer-2 interface
+works. Of its nine premises, layer 2 supplies five (`Mgu` and §4.1's two conventions give `hunif`
+through `isubst_diag_eq_iff`, `hsupp`, `hxs`, `hμvars`, and the reduced accumulator gives `hxsnd`
+and the first half of `hμimg`, which is idempotence); **three are not about the unifier at all and
+have to be tested** — that the variables it moves were not introduced by the system
+(`hxsfresh`), that its images avoid what the system has resolved (`hμimg`'s second half), and that
+it fixes what the system has resolved (`FoOk`) — and all three are decidable through layer 0's
+finite twins, which is what those twins were for. The enumerator hands layer 2 a **single**
+equation, there being one index.
+
+*What completeness says here.* `Constrain` branches **on the nose**: `Mgu.eq_of_suppIn` makes the
+unifier a function of the equation and of the list `xs` of records, both of that lemma's hypotheses
+being premises of the rule. So at the list the enumerator records there is nothing to choose and
+completeness is an equality (`constrainAt_complete`), not a covering. What the general statement
+still owes is the *choice of list*: the rule also allows a longer `xs`, padded with records `x ↦ x`
+for variables the unifier does not move, and the other orientation of a variable–variable equation,
+which is a different unifier related by a renaming. The thesis' own notation `supp(σ)σ` says the
+padding is not intended (finding 134 reads it that way) and §2.2's orientation convention pins the
+orientation; the enumerator records exactly the support and fixes an orientation, so what is proved
+is the rule at the thesis' intended datum. The covering statement for an arbitrary `xs` is
+`XRenEq`-shaped and belongs with the other nine rules' coverings.
 
 ### 4 · `Compute/Search.lean` — the procedure
 Saturate the priority rules (terminating by §4.1.3's `prioMeas`), then branch on the main rules,

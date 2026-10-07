@@ -135,4 +135,19 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
    (stepCoalesce [Procedure.XItem.ded (0 : var ()) t, Procedure.XItem.ded (1 : var ()) t,
      Procedure.XItem.ded (2 : var ()) t]).length)
 
+-- **And the second rule's**: an equation whose two values unify gives one step, whose system is the
+-- normality condition the rule leaves behind together with one record per variable the unifier
+-- moves; an equation whose values clash gives none.
+/-- info: (1, 3, 0) -/
+#guard_msgs in
+#eval
+  let x : Term sig var () := .var 0
+  let y : Term sig var () := .var 1
+  let u : Val sig var Unit () := fun _ => encT x (nmT 1)
+  let v : Val sig var Unit () := fun _ => encT (nmT 2) y
+  let w : Val sig var Unit () := fun _ => decT (nmT 2) y
+  ((stepConstrain 20 [Procedure.XItem.eq u v]).length,
+   ((stepConstrain 20 [Procedure.XItem.eq u v]).head?.map List.length).getD 0,
+   (stepConstrain 20 [Procedure.XItem.eq u w]).length)
+
 end Compute
