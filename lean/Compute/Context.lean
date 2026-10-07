@@ -69,6 +69,12 @@ theorem mem_knowList {τ : S.Srt} {Γ : XSystem S α ι} {M : Term S α τ} {t :
     · simp [hυ] at he
   | _ => exact absurd he (by simp)
 
+/-- **And every environment rule of the system is in the list.** -/
+theorem mem_knowList_of_know {τ : S.Srt} {Γ : XSystem S α ι} {M : Term S α τ}
+    {t : Val S α ι τ} (h : XItem.know M t ∈ Γ) : (M, t) ∈ knowList τ Γ := by
+  rw [knowList, List.mem_filterMap]
+  exact ⟨XItem.know M t, h, by simp⟩
+
 end Know
 
 /-! ## A choice of environment rule at each hole -/
@@ -180,6 +186,30 @@ theorem choiceList_isSome {Γ : XSystem S α ι} : ∀ {qs : List (Sigma (Hole S
     · exact lookupHole_isSome ⟨v, List.mem_cons_self ..⟩
     · obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp (choiceList_isSome hcs' q hq)
       exact lookupHole_isSome ⟨w, List.mem_cons_of_mem _ (lookupHole_mem hw)⟩
+
+/-- **And every choice the rule could make is one the list makes.** This is what the `Context`
+rules' completeness reads of it: the rule picks an environment rule of the system at each hole of
+`d.ls`, and the enumeration of the choices makes every such pick — so the two steps agree at the
+holes, which `rcpOf_of_lookup` and `tvOf_of_lookup` then read off. -/
+theorem exists_mem_choiceList {Γ : XSystem S α ι} {rcp : Subst S (Hole S α) α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} :
+    ∀ qs : List (Sigma (Hole S α)), (∀ q ∈ qs, XRule Γ (rcp q.1 q.2) (tv q.1 q.2)) →
+    ∃ cs ∈ choiceList Γ qs, ∀ q ∈ qs, lookupHole cs q = some (rcp q.1 q.2, tv q.1 q.2)
+  | [], _ => ⟨[], by rw [choiceList]; exact List.mem_singleton_self _, by simp⟩
+  | q :: qs, h => by
+    obtain ⟨cs, hcs, hlook⟩ :=
+      exists_mem_choiceList qs fun r hr => h r (List.mem_cons_of_mem _ hr)
+    refine ⟨(⟨q, rcp q.1 q.2, tv q.1 q.2⟩ : HoleRule S α ι) :: cs, ?_, fun r hr => ?_⟩
+    · rw [choiceList, List.mem_flatMap]
+      exact ⟨(rcp q.1 q.2, tv q.1 q.2), mem_knowList_of_know (h q (List.mem_cons_self ..)),
+        List.mem_map.mpr ⟨cs, hcs, rfl⟩⟩
+    · rw [lookupHole]
+      split
+      case isTrue hqr => subst hqr; rfl
+      case isFalse hqr =>
+        rcases List.mem_cons.mp hr with rfl | hr'
+        · exact absurd rfl hqr
+        · exact hlook r hr'
 
 end Lookup
 

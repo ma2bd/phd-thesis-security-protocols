@@ -391,8 +391,22 @@ function (`eq_of_replaces`) is what leaves nothing else of the conclusion to gue
 
 `Discard` is enumerated on the nose and is not a covering at all, being a priority rule
 (`discardReach_complete`); and `Fail` never fires where the search branches
-(`stepFail_eq_false_of_preResolved`). The two left are the `Context` rules, which read a fresh copy
-of a rule as `Narrowing` does and cut it by a decomposition besides.
+(`stepFail_eq_false_of_preResolved`).
+
+**The two left are the `Context` rules**, which read a fresh copy of a rule as `Narrowing` does and
+cut it by a decomposition besides. Their enumerators' three lists are now complete — every public
+cut of a term is in `ctxList` (`mem_ctxList_of_pub`), every decomposition that lists its holes as
+the enumeration does is in `decompList` (`mem_decompList`), and every choice of an environment rule
+at each hole is in `choiceList` (`exists_mem_choiceList`) — so what those coverings still want is
+the transport of the rule's two dozen premises along the renaming between the copies, as at
+`Narrowing`, together with the renaming of the family of names the block binds, which
+`exists_finite_cover_context₂` already does with `exists_renInv_of_injOn_fix` and
+`block₂_ren_of_fix`.
+
+Three hypotheses will be of finding 140's kind rather than of the rules': the **cut** the block goes
+at (the rule allows any `Γ₁ ++ Γ₂` and the enumerator takes `Γ₂ = []`), the **record list**, and the
+**order** in which the decomposition lists each group of holes — the structure's own fields pinning
+the partition but not the order. All three are the thesis' sets read as lists.
 -/
 
 section Covered

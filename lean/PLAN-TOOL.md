@@ -525,8 +525,20 @@ What is **not** done, and why.
   enumerated on the nose and is not a covering at all, being a priority rule, and `Fail` never fires
   where the search branches. Each covering is the rule's own completeness composed with its replay
   under a renaming, the replay being what lets it be read at *any* renaming of the system the step
-  starts from, which is what the induction spends. The two left are the `Context` rules, which read
-  a fresh copy of a rule as `Narrowing` does and cut it by a decomposition besides.
+  starts from, which is what the induction spends.
+
+  **The two left are the `Context` rules**, which read a fresh copy of a rule as `Narrowing` does and
+  cut it by a decomposition besides. Their enumerators' three lists are now complete — every public
+  cut of a term is in `ctxList` (`mem_ctxList_of_pub`), every decomposition that lists its holes as
+  the enumeration does is in `decompList` (`mem_decompList`), and every choice of an environment rule
+  at each hole is in `choiceList` (`exists_mem_choiceList`) — so what those coverings still want is
+  the transport of the rule's two dozen premises along the renaming between the copies, as at
+  `Narrowing`, with the renaming of the family of names the block binds besides, which
+  `exists_finite_cover_context₂` already does (`exists_renInv_of_injOn_fix`, `block₂_ren_of_fix`).
+  Three of their hypotheses will be of finding 140's kind rather than of the rules': the **cut** the
+  block goes at, the **record list**, and the **order** in which the decomposition lists each group
+  of holes — the `Decomp` structure's fields pinning the partition but not the order. All three are
+  the thesis' sets read as lists.
 
   So what is left of completeness is that one and the two coverings
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`

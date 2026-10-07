@@ -184,6 +184,24 @@ theorem inst_of_mem_ctxList : ∀ {τ : S.Srt} {t : Term S α τ} {D : Term S (H
         rw [Term.subst_app]
         exact congrArg _ (funext fun i => inst_of_mem_ctxList ((mem_piList _ Ds).mp hDs i))
 
+/-- **And every public cut is in the list**, which is what the `Context` rules' completeness reads
+of it: the rule guesses a public context whose holes stand for terms, and the recursion that builds
+the list — cut here, or descend through a public symbol — makes every one of them. -/
+theorem mem_ctxList_of_pub : ∀ {τ : S.Srt} (D : Term S (Hole S α) τ), PubTerm D →
+    D ∈ ctxList (D.subst fun _ m => m)
+  | _, .var m, _ => by
+    cases m with
+    | var x => rw [Term.subst_var]; exact List.mem_singleton_self _
+    | app f hf args => rw [Term.subst_var, ctxList]; exact List.mem_cons_self ..
+  | _, .app f hf Ds, hpub => by
+    rw [Term.subst_app, ctxList]
+    refine List.mem_cons_of_mem _ ?_
+    split
+    case isFalse hc => exact absurd (hpub f (Occurs.head hf Ds)) hc
+    case isTrue =>
+      exact List.mem_map.mpr ⟨Ds, (mem_piList _ Ds).mpr fun i =>
+        mem_ctxList_of_pub (Ds i) fun g hg => hpub g (Occurs.arg Ds i hg), rfl⟩
+
 end Cuts
 
 section Assemble
@@ -239,6 +257,27 @@ def decompList {τ₀ : S.Srt} (l : Term S α τ₀) : List (Decomp l) :=
       zsVar := fun q hq => by
         obtain ⟨-, happ, hno⟩ := mem_zsOf.mp hq
         exact ⟨exists_var_of_not_isApp happ, hno⟩ }
+
+/-- **And every decomposition that lists its holes as the enumeration does is in the list.** The
+structure's own fields pin the *partition* — a hole goes to `ls` when its term is not a variable, to
+`ys` when it is one of the `lᵢ`'s variables and to `zs` otherwise — so what the three hypotheses
+add is only the **order** within each group, which the rule leaves free and the enumeration fixes
+(finding 140's cousin: the thesis' `l₁,…,lₙ` is a set here as `supp(σ)` was). Everything else is
+proof irrelevance. -/
+theorem mem_decompList {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (hls : d.ls = lsOf d.ctx) (hys : d.ys = ysOf d.ctx) (hzs : d.zs = zsOf d.ctx) :
+    d ∈ decompList l := by
+  have hmem : d.ctx ∈ ctxList l := by
+    have h := mem_ctxList_of_pub d.ctx d.pubCtx
+    rw [d.inst] at h
+    exact h
+  refine List.mem_map.mpr ⟨⟨d.ctx, hmem⟩, List.mem_attach _ _, ?_⟩
+  obtain ⟨ctx, pubCtx, inst, ls, ys, zs, mem_pars, nodup, lsApp, ysVar, zsVar⟩ := d
+  dsimp only at hls hys hzs
+  subst hls
+  subst hys
+  subst hzs
+  rfl
 
 end Assemble
 
