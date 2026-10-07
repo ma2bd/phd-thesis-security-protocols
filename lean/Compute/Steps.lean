@@ -572,6 +572,44 @@ theorem projectOne_outOfFuel {fuel : Nat} {Γ Γ₁ : XSystem S α ι} {τ : S.S
     projectOne fuel Γ Γ₁ X tX M t Γ₂ = [] := by
   rw [projectOne, h]
 
+/-! ### What completeness says here
+
+`Project` **branches on the nose** for the same reason `Constrain` does: its unifier is determined
+by the equation and by the list of records, both of `Mgu.eq_of_suppIn`'s hypotheses being premises
+of the rule. So at the position, the environment rule and the record list the rule itself names,
+the enumerator's list contains the rule's own conclusion.
+-/
+
+/-- **Completeness at the record list the enumerator makes.** -/
+theorem projectOne_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {X : α τ} {tX : Val S α ι τ} {M : Term S α τ} {t : Val S α ι τ} {μ : Subst S α α}
+    {σ : Assoc S α}
+    (hu : unify fuel [(⟨τ, t default, tX default⟩ : Rule S α)] [] = .success σ)
+    (hmgu : Mgu μ [(⟨τ, t default, tX default⟩ : Rule S α)])
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σ → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σ, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σ)
+    (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hcovt : Val.vars t ⊆ xCovered Γ₁)
+    (hintro : ∀ p ∈ Assoc.dom σ, p ∉ xIntro (Γ₁ ++ XItem.ded X tX :: Γ₂))
+    (himgsol : ∀ p ∈ Assoc.dom σ, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∉ xSolved (Γ₁ ++ XItem.ded X tX :: Γ₂))
+    (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) :
+    xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo (Assoc.dom σ) μ
+      ∈ projectOne fuel (Γ₁ ++ XItem.ded X tX :: Γ₂) Γ₁ X tX M t Γ₂ := by
+  obtain rfl : μ = Assoc.toSubst σ := funext fun υ => funext fun x =>
+    hmgu.eq_of_suppIn (unify_spec hu).1 hsupp
+      (fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp) himgdom ⟨υ, x⟩
+  rw [projectOne_success hu]
+  split
+  · exact List.mem_singleton.mpr rfl
+  · next hc =>
+    refine absurd ⟨hleg, hX, ?_, ?_, ?_, ?_⟩ hc
+    · exact fun p hp => mem_xCoveredFinset.mpr (hcovt (Val.mem_vars_of_mem_varsFinset hp))
+    · exact fun p hp hm => hintro p hp (mem_xIntroFinset.mp hm)
+    · exact fun p hp q hq hm => himgsol p hp q hq (mem_xSolvedFinset.mp hm)
+    · exact fun p hp hm => unify_moves_dom hu hp (hμ p (mem_xSolvedFinset.mp hm))
+
 variable [DecidableEq S.Srt]
 
 /-- **`Project` at a position and an environment rule**, if the rule applies there. -/
@@ -671,6 +709,38 @@ theorem stepProject_sound [Subsingleton ι] {fuel : Nat} {Γ Δ : XSystem S α �
   have hΓ : Γ = s.1 ++ s.2.1 :: s.2.2 := eq_of_mem_splits hs
   rw [hΓ] at h hitR ⊢
   exact projectAt_sound hitR h
+
+
+/-- **And at the position and the environment rule the rule names**: the enumerator's list contains
+the conclusion of every `Project` step whose unifier is the one the records determine. -/
+theorem stepProject_complete [Subsingleton ι] {fuel : Nat} {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {X : α τ} {M : Term S α τ} {t : Val S α ι τ} {f : S.Op} (hf : S.resSort f = τ)
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)} {μ : Subst S α α} {σ : Assoc S α}
+    (hR : XItem.know M t ∈ Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    (hu : unify fuel [(⟨τ, t default,
+      Term.app f hf fun i => ts i (default : ι)⟩ : Rule S α)] [] = .success σ)
+    (hmgu : Mgu μ [(⟨τ, t default, Term.app f hf fun i => ts i (default : ι)⟩ : Rule S α)])
+    (hsupp : ∀ p : Sigma α, p ∉ Assoc.dom σ → μ p.1 p.2 = Term.var p.2)
+    (himgdom : ∀ p ∈ Assoc.dom σ, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ Assoc.dom σ)
+    (hleg : XRecipeOpen Γ₁ M) (hX : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset)
+    (hcovt : Val.vars t ⊆ xCovered Γ₁)
+    (hintro : ∀ p ∈ Assoc.dom σ,
+      p ∉ xIntro (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (himgsol : ∀ p ∈ Assoc.dom σ, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∉ xSolved (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (hμ : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))) :
+    xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ++
+        xRecordsFo (Assoc.dom σ) μ
+      ∈ stepProject fuel (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) := by
+  rw [stepProject, List.mem_flatMap]
+  refine ⟨(Γ₁, XItem.ded X (fun j => Term.app f hf fun i => ts i j), Γ₂),
+    mem_splits_of_eq .., ?_⟩
+  rw [List.mem_flatMap]
+  refine ⟨XItem.know M t, hR, ?_⟩
+  rw [projectAt_ded_know]
+  split
+  · exact projectOne_complete hu hmgu hsupp himgdom hleg hX hcovt hintro himgsol hμ
+  · next hc => exact absurd rfl hc
 
 end Project
 

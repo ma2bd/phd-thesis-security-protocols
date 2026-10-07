@@ -400,8 +400,14 @@ conclusion to a solution of a premise, so no resolved system is reachable from i
 
 What is **not** done, and why.
 
-* **Completeness.** All ten rules are now enumerated, so what is left is the three things a
-  completeness proof needs and the search does not have: a *covering* statement per rule
+* **Completeness.** All ten rules are now enumerated, and **three of them have their covering**:
+  `Coalesce` (`stepCoalesce_complete`), `Constrain` (`constrainAt_complete`) and `Project`
+  (`projectOne_complete`, `stepProject_complete`). Those three *branch on the nose* — an mgu is
+  determined by its support and by the images avoiding it (`Mgu.eq_of_suppIn`, both of whose
+  hypotheses are premises of the rules), so at the record list the enumerator itself makes there is
+  nothing to choose and completeness is an equality rather than a covering. What is left is the
+  three things a completeness proof needs and the search does not have: the remaining rules'
+  *covering* statements
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's
