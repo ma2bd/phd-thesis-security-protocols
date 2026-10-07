@@ -383,6 +383,21 @@ whether any system it collects is resolved. Soundness is `search_sound`: a posit
 a standard derivation to a resolved system, which is the right-hand side of
 `sol_iff_exists_resolved` — so by that biconditional the system it started from **is satisfiable**.
 
+**And the search had to stop building before it looked.** `stdReach` *builds* the systems a standard
+derivation reaches and `search` scans the list afterwards, so a problem whose answer sits on the
+first branch paid for every other branch too — Lean's lists being strict, and the expensive part
+being the two `Context` rules' enumeration at every node. `stdFind` is the same recursion with the
+test threaded through (`discardFind`, `phaseFind`, and the level-by-level `stdFind`), tied back to
+`stdReach` by a membership lemma so that `searchFirst_sound` is the old proof with one step more.
+The saving is the last level, which is never expanded when an earlier one answers: it took
+`examples/decrypt.txt` from **fifteen seconds to one**, and it took the S-equivalence question at a
+pair of frames the attacker can take apart (`examples/equiv-decrypt.txt`) from *not finishing in
+three minutes* to one second.
+
+A system `Fail` fires at is **pruned** too, which is the use the search makes of the one rule that
+answers `none`: such a system has no solution (`stepFail_sound`), and the rules take a solution of a
+conclusion to a solution of a premise, so no resolved system is reachable from it.
+
 What is **not** done, and why.
 
 * **Completeness.** All ten rules are now enumerated, so what is left is the three things a
@@ -441,10 +456,18 @@ A fifth example comes with the constants: `examples/freeconst.txt` asks for `p7`
 `Imitate` alone at a nullary public symbol, with no rule of the frame at all — the attacker builds a
 public constant itself, which is exactly what makes Proposition 4.5(1)'s construction work.
 
+**The ninth example is the one the two improvements made possible.** `examples/equiv-decrypt.txt`
+asks S-equivalence at two frames that each publish a ciphertext, its key and a name, the name being
+the plaintext in the first and not in the second. The attacker's observation is not the decryption
+but the **re-encryption**: `enc(w2,w1)` equals `w0` in the first frame and not in the second, which
+is the equation the procedure collects — `Imitate` builds the encryption, `Project` meets its two
+constraints out of the frame, and `Discard` records that what it built is already a rule of the
+frame. The tool answers in a second.
+
 **The sixth example is the one that needed the last rule.** `examples/decrypt.txt` is the Dolev–Yao
 decryption, and the tool answers it with `X2 ↦ dec(w0,w1)` — the rule `Context-1` adds to the frame,
-used by `Project`. It is not pinned at compile time: the search takes about fifteen seconds
-*compiled*, and `#eval` interprets.
+used by `Project`. It is not pinned at compile time: `#eval` interprets, and even at a
+second compiled that is minutes interpreted.
 
 What the examples show, which is the honest measure of how far the stack works: `examples/fail.txt`
 is answered by `Fail` alone; `examples/constrain.txt` by one `Constrain`, printing the unifier's

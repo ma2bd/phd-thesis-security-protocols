@@ -299,10 +299,16 @@ theorem preReach_sound {fuel : Nat} : ∀ (n : Nat) (Γ Λ : XSystem S α ι),
       exact XPreStar.head (preSteps_sound hΘ) (preReach_sound n _ _ h)
 
 /-- **One phase**: a main rule on a pre-resolved system, the pre-resolution rules to a pre-resolved
-system, and `Discard` to the end. -/
+system, and `Discard` to the end.
+
+A system `Fail` fires at is **pruned**. That is the use the search makes of the one rule that
+answers `none`: `stepFail_sound` says such a system has no solution, and the rules are sound in the
+direction that takes a solution of a conclusion to a solution of a premise, so no resolved system is
+reachable from it — a resolved system being satisfiable. Pruning is what makes the two `Context`
+rules affordable, since it is their enumeration that the skipped subtree would spend. -/
 def phaseReach (fuel depth : Nat) (R₀ : RuleList S α) (Δ : XSystem S α ι) :
     List (XSystem S α ι) :=
-  if preResolvedTest Δ then
+  if preResolvedTest Δ ∧ stepFail fuel Δ = false then
     (mainSteps fuel R₀ Δ).flatMap fun Θ =>
       (preReach fuel depth Θ).flatMap fun Λ₁ =>
         if preResolvedTest Λ₁ then discardReach depth Λ₁ else []
@@ -315,6 +321,7 @@ theorem phaseReach_sound {fuel depth : Nat} {R₀ : RuleList S α} {Γ Δ Λ : X
   split at h
   case isFalse => exact absurd h (by simp)
   case isTrue hpre =>
+    obtain ⟨hpre, -⟩ := hpre
     rw [List.mem_flatMap] at h
     obtain ⟨Θ, hΘ, h⟩ := h
     rw [List.mem_flatMap] at h
@@ -365,29 +372,6 @@ theorem searchFind_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
   rw [beq_iff_eq] at hres
   exact xResolved_renClosure (resolved_of_test hconf hres)
 
-/-- **A resolved system the priority rule has nothing left to do at.** §4.6's second half reads the
-equations a derivation has *collected*, and `Discard` is the rule that collects them, so what that
-question needs is not the first resolved system on the list but one at which `Discard` no longer
-applies — the end of the last phase, which is where a standard derivation leaves it. -/
-def searchFindSat (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) :
-    Option (XSystem S α ι) :=
-  (stdReach fuel depth R₀ phases Γ).find? fun Λ =>
-    resolvedTest fuel E R₀ Λ == some true && (stepDiscard Λ).isEmpty
-
-/-- **And it is sound in the same way**: the filter is a *restriction* of the list the search
-collects, so what it returns is still the endpoint of a standard derivation. -/
-theorem searchFindSat_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
-    (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
-    (h : searchFindSat fuel depth phases E R₀ Γ = some Λ) :
-    XStdStar (renClosure R₀.toRules) Γ Λ ∧
-      XResolved E.toRules (renClosure R₀.toRules) Λ ∧ stepDiscard Λ = [] := by
-  rw [searchFindSat] at h
-  have hprop := List.find?_some h
-  rw [Bool.and_eq_true, beq_iff_eq] at hprop
-  exact ⟨stdReach_sound phases _ _ (List.mem_of_find?_eq_some h),
-    xResolved_renClosure (resolved_of_test hconf hprop.1),
-    List.isEmpty_iff.mp hprop.2⟩
-
 /-- **Soundness**: a positive answer exhibits a standard derivation to a resolved system, which is
 the right-hand side of `sol_iff_exists_resolved` — so by that biconditional the system it was
 started from is satisfiable. -/
@@ -401,8 +385,160 @@ theorem search_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
   rw [beq_iff_eq] at hres
   exact ⟨Λ, stdReach_sound phases _ _ hΛ, xResolved_renClosure (resolved_of_test hconf hres)⟩
 
+
+
 end Reach
 
 end Search
+
+/-! ## The same search, with an answer rather than a list
+
+`stdReach` **builds** the systems a standard derivation reaches and `search` scans the list
+afterwards, so a problem whose answer sits on the first branch pays for every other branch too —
+Lean's lists being strict, and the expensive part being the two `Context` rules' enumeration at
+every node. The functions here are the same recursions with the test threaded through, stopping at
+the first system that passes it, and the saving is the last level: a phase is expanded only when the
+levels before it have produced nothing.
+
+`stdReach` stays, because it is what the soundness statement is about. Each `Find` function is tied
+back to it by a membership lemma, so `searchFirst_sound` is the old proof with one more step.
+-/
+
+section FindDiscard
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι] [Kinds S]
+  [DecidablePred (Kinds.Pub (S := S))]
+
+/-- `Discard` to the end, stopping at the first system the test passes. -/
+def discardFind (p : XSystem S α ι → Bool) : Nat → XSystem S α ι → Option (XSystem S α ι)
+  | 0, Γ => if p Γ then some Γ else none
+  | n + 1, Γ => if p Γ then some Γ else (stepDiscard Γ).findSome? (discardFind p n)
+
+theorem discardFind_mem {p : XSystem S α ι → Bool} : ∀ (n : Nat) (Γ Λ : XSystem S α ι),
+    discardFind p n Γ = some Λ → Λ ∈ discardReach n Γ ∧ p Λ = true
+  | 0, Γ, Λ, h => by
+    rw [discardFind] at h
+    split at h
+    case isTrue hp =>
+      obtain rfl : Λ = Γ := (Option.some_inj.mp h).symm
+      exact ⟨List.mem_singleton_self Λ, hp⟩
+    case isFalse => exact absurd h (by simp)
+  | n + 1, Γ, Λ, h => by
+    rw [discardFind] at h
+    split at h
+    case isTrue hp =>
+      obtain rfl : Λ = Γ := (Option.some_inj.mp h).symm
+      exact ⟨List.mem_cons_self .., hp⟩
+    case isFalse =>
+      obtain ⟨Θ, hΘ, h⟩ := List.exists_of_findSome?_eq_some h
+      obtain ⟨hmem, hp⟩ := discardFind_mem n Θ Λ h
+      exact ⟨List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨Θ, hΘ, hmem⟩), hp⟩
+
+end FindDiscard
+
+section FindPhase
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι] [Kinds S]
+  [DecidablePred (Kinds.Pub (S := S))] [Fresh S α]
+
+/-- **One phase**, stopping at the first system the test passes. -/
+def phaseFind (fuel depth : Nat) (R₀ : RuleList S α) (p : XSystem S α ι → Bool)
+    (Δ : XSystem S α ι) : Option (XSystem S α ι) :=
+  if preResolvedTest Δ ∧ stepFail fuel Δ = false then
+    (mainSteps fuel R₀ Δ).findSome? fun Θ =>
+      (preReach fuel depth Θ).findSome? fun Λ₁ =>
+        if preResolvedTest Λ₁ then discardFind p depth Λ₁ else none
+  else none
+
+theorem phaseFind_mem {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool}
+    {Δ Λ : XSystem S α ι} (h : phaseFind fuel depth R₀ p Δ = some Λ) :
+    Λ ∈ phaseReach fuel depth R₀ Δ ∧ p Λ = true := by
+  rw [phaseFind] at h
+  split at h
+  case isFalse => exact absurd h (by simp)
+  case isTrue hok =>
+    obtain ⟨Θ, hΘ, h⟩ := List.exists_of_findSome?_eq_some h
+    obtain ⟨Λ₁, hΛ₁, h⟩ := List.exists_of_findSome?_eq_some h
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue hpre₁ =>
+      obtain ⟨hmem, hp⟩ := discardFind_mem depth Λ₁ Λ h
+      refine ⟨?_, hp⟩
+      rw [phaseReach]
+      split
+      case isFalse hc => exact absurd hok hc
+      case isTrue =>
+        rw [List.mem_flatMap]
+        refine ⟨Θ, hΘ, List.mem_flatMap.mpr ⟨Λ₁, hΛ₁, ?_⟩⟩
+        split
+        case isFalse hc => exact absurd hpre₁ hc
+        case isTrue => exact hmem
+
+/-- **A level of the search is contained in the next**, each system it reaches heading its own
+group in the level above. -/
+theorem stdReach_mono {fuel depth : Nat} {R₀ : RuleList S α} (n : Nat) (Γ : XSystem S α ι)
+    {Λ : XSystem S α ι} (h : Λ ∈ stdReach fuel depth R₀ n Γ) :
+    Λ ∈ stdReach fuel depth R₀ (n + 1) Γ := by
+  rw [stdReach, List.mem_flatMap]
+  exact ⟨Λ, h, List.mem_cons_self ..⟩
+
+/-- **The search, stopping at the first answer.** -/
+def stdFind (fuel depth : Nat) (R₀ : RuleList S α) (p : XSystem S α ι → Bool) :
+    Nat → XSystem S α ι → Option (XSystem S α ι)
+  | 0, Γ => discardFind p depth Γ
+  | n + 1, Γ =>
+    match stdFind fuel depth R₀ p n Γ with
+    | some Λ => some Λ
+    | none => (stdReach fuel depth R₀ n Γ).findSome? fun Δ =>
+        if p Δ then some Δ else phaseFind fuel depth R₀ p Δ
+
+theorem stdFind_mem {fuel depth : Nat} {R₀ : RuleList S α} {p : XSystem S α ι → Bool} :
+    ∀ (n : Nat) (Γ Λ : XSystem S α ι), stdFind fuel depth R₀ p n Γ = some Λ →
+      Λ ∈ stdReach fuel depth R₀ n Γ ∧ p Λ = true
+  | 0, Γ, Λ, h => discardFind_mem depth Γ Λ h
+  | n + 1, Γ, Λ, h => by
+    rw [stdFind] at h
+    cases hrec : stdFind fuel depth R₀ p n Γ with
+    | some Λ' =>
+      rw [hrec, Option.some_inj] at h
+      subst h
+      obtain ⟨hmem, hp⟩ := stdFind_mem n Γ _ hrec
+      exact ⟨stdReach_mono n Γ hmem, hp⟩
+    | none =>
+      rw [hrec] at h
+      obtain ⟨Δ, hΔ, h⟩ := List.exists_of_findSome?_eq_some h
+      split at h
+      case isTrue hp =>
+        rw [Option.some_inj] at h
+        subst h
+        exact ⟨List.mem_flatMap.mpr ⟨Δ, hΔ, List.mem_cons_self ..⟩, hp⟩
+      case isFalse =>
+        obtain ⟨hmem, hp⟩ := phaseFind_mem h
+        exact ⟨List.mem_flatMap.mpr ⟨Δ, hΔ, List.mem_cons_of_mem _ hmem⟩, hp⟩
+
+/-- **The first resolved system the search reaches**, which is what the tool asks for. -/
+def searchFirst (fuel depth phases : Nat) (E R₀ : RuleList S α) (Γ : XSystem S α ι) :
+    Option (XSystem S α ι) :=
+  stdFind fuel depth R₀ (fun Λ => resolvedTest fuel E R₀ Λ == some true) phases Γ
+
+end FindPhase
+
+section FindSound
+
+variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι] [Kinds S]
+  [DecidablePred (Kinds.Pub (S := S))] [Fresh S α] [Subsingleton ι]
+
+/-- **And it is sound in the same way** `searchFind` is: what it returns is a system the search
+reaches, and the test it passed is Definition 4.4's. -/
+theorem searchFirst_sound {fuel depth phases : Nat} {E R₀ : RuleList S α}
+    (hconf : Confluent E.toRules) {Γ Λ : XSystem S α ι}
+    (h : searchFirst fuel depth phases E R₀ Γ = some Λ) :
+    XStdStar (renClosure R₀.toRules) Γ Λ ∧
+      XResolved E.toRules (renClosure R₀.toRules) Λ := by
+  obtain ⟨hmem, hres⟩ := stdFind_mem phases Γ Λ h
+  rw [beq_iff_eq] at hres
+  exact ⟨stdReach_sound phases _ _ hmem, xResolved_renClosure (resolved_of_test hconf hres)⟩
+
+end FindSound
 
 end Compute

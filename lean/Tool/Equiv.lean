@@ -148,16 +148,25 @@ reaches, so the scan is over every system the search collects rather than over t
 one: a derivation that has gone further has collected more equations, and any of them will do.
 -/
 
-/-- **The scan**: the first system the search reaches whose collected equations contain one that
-fails in the other frame, with that equation. -/
+/-- **The test the scan threads through the search**: a system is what the question is looking for
+when it is resolved and one of its equations fails in the other frame. -/
+def refutes (fuel : Nat) (E : List (Rule sig var)) (Φ' : XSystem sig var Unit)
+    (Λ : XSystem sig var Unit) : Bool :=
+  if resolvedTest fuel E E Λ = some true then
+    if h : kindsTest Λ = true then (equivTest fuel E Λ h Φ').isSome else false
+  else false
+
+/-- **The scan**: the first system the search reaches that refutes, with the equation that does it.
+Threading the test through the search is what makes it stop there (`stdFind`) rather than build
+every system a standard derivation reaches and look afterwards. -/
 def equivFind (fuel depth phases : Nat) (E : List (Rule sig var))
     (Γ Φ' : XSystem sig var Unit) :
     Option (XSystem sig var Unit × Term sig var () × Term sig var ()) :=
-  (stdReach fuel depth E phases (withTest Γ)).findSome? fun Λ =>
-    if resolvedTest fuel E E Λ = some true then
-      if h : kindsTest Λ = true then
-        (equivTest fuel E Λ h Φ').map fun p => (Λ, p.1, p.2)
-      else none
+  match stdFind fuel depth E (refutes fuel E Φ') phases (withTest Γ) with
+  | none => none
+  | some Λ =>
+    if h : kindsTest Λ = true then
+      (equivTest fuel E Λ h Φ').map fun p => (Λ, p.1, p.2)
     else none
 
 end Tool

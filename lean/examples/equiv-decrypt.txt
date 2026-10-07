@@ -1,0 +1,21 @@
+# Static equivalence at a pair of frames the attacker can take apart. Both publish a ciphertext,
+# its key, and a name; in the first the name is the ciphertext's plaintext and in the second it is
+# not. The attacker's observation is not the decryption but the **re-encryption**: `enc(w2,w1)`
+# equals `w0` in the first frame and not in the second, which is the equation the procedure
+# collects (`Imitate` builds the encryption, `Project` meets its two constraints out of the frame,
+# and `Discard` records that the recipe it built is already a rule of the frame).
+rule dec(enc(x0,x1),x1) x0
+pub w0
+pub w1
+pub w2
+know w0 enc(n1,n2)
+know w1 n2
+know w2 n1
+---
+rule dec(enc(x0,x1),x1) x0
+pub w0
+pub w1
+pub w2
+know w0 enc(n3,n2)
+know w1 n2
+know w2 n1

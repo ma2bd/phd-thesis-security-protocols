@@ -107,7 +107,7 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
 
 /-- **What the tool answers.** -/
 def verdict (fuel depth phases : Nat) (p : Problem) : String :=
-  match searchFind fuel depth phases p.rules p.rules p.system with
+  match searchFirst fuel depth phases p.rules p.rules p.system with
   | some Λ =>
     "satisfiable — a standard derivation reaches this resolved system:\n" ++ showSystem Λ ++
       (if h : kindsTest Λ = true then

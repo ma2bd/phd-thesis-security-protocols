@@ -8,11 +8,11 @@ Five of the six examples of `examples/`, run at compile time. `Compute/Smoke.lea
 every layer at once: the parser, the ten enumerators, the unifier, the equality oracle and the
 search's phase structure all have to work for a verdict to come out right.
 
-Three of the eight examples are **not** pinned, and for the same reason: `examples/decrypt.txt` is
-the one that needs `Context-1` and takes about fifteen seconds *compiled*, and the two
-`examples/equiv*.txt` ask the **S-equivalence** question, which runs the search and then the
-canonical solution and the oracle on every equation it collected. `#eval` interprets, so pinning
-them would cost minutes on every rebuild of this file. They are run from the command line.
+Four of the nine examples are **not** pinned, and for the same reason: `examples/decrypt.txt` is the
+one that needs `Context-1`, and the three `examples/equiv*.txt` ask the **S-equivalence** question,
+which runs the search and then the canonical solution and the oracle on every equation it collected.
+All four answer in about a second *compiled*; `#eval` interprets, so pinning them would cost minutes
+on every rebuild of this file. They are run from the command line.
 -/
 
 namespace Tool
