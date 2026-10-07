@@ -64,4 +64,60 @@ theorem stepRelate_complete {Γ : XSystem S α ι} {τ : S.Srt} {X₀ : α τ} {
 
 end Relate
 
+/-! ## `Imitate`
+
+The same shape, with a *family* in place of a single name: the rule applies a public symbol to fresh
+variables of the argument sorts, and the enumerator takes the family from `freshFam`, which mints
+them against the set grown by the ones before — so the family is fresh for the system and injective,
+which is exactly what the rule asks of its own. The two steps then correspond under the renaming
+between the families (`xRenEq_imitate`).
+
+One adjustment: the enumerator reads the constraint's value **diagonally**, as `Fin n` terms rather
+than `Fin n` values, there being one index in the chapter's setting. So the family of values it
+rebuilds is the rule's, read at `default` and made constant again.
+-/
+
+section Imitate
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq (Sigma α)] [Fintype ι]
+  [Fresh S α] [Inhabited ι] [Subsingleton ι]
+
+/-- **Completeness of `Imitate`'s enumerator**, up to the renaming that absorbs the family it
+invents. -/
+theorem stepImitate_complete {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {f : S.Op}
+    {hf : S.resSort f = τ} (hpub : Kinds.Pub f)
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hsplit : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    (hfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ)
+    (hinj : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) :
+    ∃ Δ₀ ∈ stepImitate Γ, XRenEq (xVars Γ)
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) Δ₀ := by
+  subst hsplit
+  have hts : (fun i (_ : ι) => ts i (default : ι)) = ts :=
+    funext fun i => (val_eq_diag (ts i) default).symm
+  set Γ := Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ with hΓ
+  set Ys : (i : Fin (S.arity f)) → α (S.argSort f i) :=
+    freshFam (xVarsFinset Γ) (fun i => S.argSort f i) with hYs
+  refine ⟨xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Ys i)))
+    (Γ₁ ++ (List.ofFn fun i => XItem.ded (Ys i) (ts i)) ++
+      XItem.solSo X (Term.app f hf fun i => Term.var (Ys i)) :: Γ₂), ?_, ?_⟩
+  · rw [stepImitate, List.mem_flatMap]
+    refine ⟨(Γ₁, XItem.ded X (fun j => Term.app f hf fun i => ts i j), Γ₂),
+      mem_splits_of_eq .., ?_⟩
+    rw [imitateAt_ded_app, hts, imitateOne]
+    split
+    · exact List.mem_singleton_self _
+    · next hc => exact absurd hpub hc
+  · refine xRenEq_imitate rfl hfresh hfresh hinj ?_ ?_ ?_
+    · exact fun i hc =>
+        freshFam_notMem (fun i => S.argSort f i) (xVarsFinset Γ) i (mem_xVarsFinset.mpr hc)
+    · exact fun i hc =>
+        freshFam_notMem (fun i => S.argSort f i) (xVarsFinset Γ) i (mem_xVarsFinset.mpr hc)
+    · exact fun i j h => freshFam_inj (fun i => S.argSort f i) (xVarsFinset Γ) i j h
+
+end Imitate
+
 end Compute

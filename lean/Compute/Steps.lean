@@ -943,6 +943,36 @@ theorem stepDiscard_sound [Subsingleton ι] {Γ Δ : XSystem S α ι} (h : Δ �
   rw [hΓ]
   exact discardAt_sound h
 
+
+/-! ### What completeness says here
+
+`Discard` guesses a **recipe**, and the oracle that offers the candidates is complete
+(`deduce_complete`), so nothing is lost: the two remaining premises are the filter's own two tests.
+The rule invents no variable, so this is again an equality rather than a covering.
+-/
+
+/-- **Completeness at a position.** -/
+theorem discardAt_complete [Subsingleton ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {M N : Term S α τ} {t : Val S α ι τ}
+    (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
+    (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
+    Γ₁ ++ XItem.eqn [] N M :: Γ₂ ∈ discardAt Γ₁ (XItem.know M t) Γ₂ := by
+  rw [discardAt_know, List.mem_filterMap]
+  refine ⟨N, deduce_complete (hded.mono fun G hG => ?_), ?_⟩
+  · exact mem_factList_of_mem hG
+  · split
+    · rfl
+    · next hc => exact absurd ⟨hN, hprec⟩ hc
+
+/-- **And of the enumerator.** -/
+theorem stepDiscard_complete [Subsingleton ι] {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {M N : Term S α τ} {t : Val S α ι τ}
+    (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t) (hN : XRecipeOpen Γ₁ N)
+    (hprec : XPrec (Γ₁ ++ XItem.know M t :: Γ₂) N M) :
+    Γ₁ ++ XItem.eqn [] N M :: Γ₂ ∈ stepDiscard (Γ₁ ++ XItem.know M t :: Γ₂) := by
+  rw [stepDiscard, List.mem_flatMap]
+  exact ⟨(Γ₁, XItem.know M t, Γ₂), mem_splits_of_eq .., discardAt_complete hded hN hprec⟩
+
 end Discard
 
 

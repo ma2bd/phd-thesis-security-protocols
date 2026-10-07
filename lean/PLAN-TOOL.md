@@ -415,14 +415,29 @@ conclusion to a solution of a premise, so no resolved system is reachable from i
 
 What is **not** done, and why.
 
-* **Completeness.** All ten rules are now enumerated, and **three of them have their covering**:
-  `Coalesce` (`stepCoalesce_complete`), `Constrain` (`constrainAt_complete`) and `Project`
-  (`projectOne_complete`, `stepProject_complete`). Those three *branch on the nose* — an mgu is
-  determined by its support and by the images avoiding it (`Mgu.eq_of_suppIn`, both of whose
-  hypotheses are premises of the rules), so at the record list the enumerator itself makes there is
-  nothing to choose and completeness is an equality rather than a covering. What is left is the
-  three things a completeness proof needs and the search does not have: the remaining rules'
-  *covering* statements
+* **Completeness.** All ten rules are now enumerated, and **six of them have their covering**, in
+  three groups.
+
+  *Four are equalities, the rule inventing nothing.* `Coalesce` (`stepCoalesce_complete`),
+  `Constrain` (`constrainAt_complete`) and `Project` (`projectOne_complete`,
+  `stepProject_complete`) branch **on the nose**: an mgu is determined by its support and by its
+  images avoiding it (`Mgu.eq_of_suppIn`, both of whose hypotheses are premises of those rules), so
+  at the record list the enumerator itself makes there is nothing to choose. `Discard`
+  (`discardAt_complete`, `stepDiscard_complete`) guesses a **recipe**, and what makes it an equality
+  too is that the oracle offering the candidates is complete: `deduce_complete`, by induction on
+  `XDed`, whose two cases — a fact of the system, or a public symbol applied to recipes for the
+  arguments — are exactly the two the enumeration recursing on the *term* produces. The two
+  remaining premises are the filter's own tests.
+
+  *Two are coverings, the rule inventing names.* `Relate` (`stepRelate_complete`) invents one
+  variable and `Imitate` (`stepImitate_complete`) a family; the enumerator mints them from the
+  deterministic supply, and the two steps are the same step up to a renaming fixing the system's own
+  variables. The renamings are `xRenEq_relate` and `xRenEq_imitate`, which were the **pairwise
+  halves of the development's own finite covers**, extracted from inside them — so each cover is now
+  that lemma applied once, and the enumerator's completeness is the same lemma at the supply.
+
+  What is left is the three things a completeness proof needs and the search does not have: the four
+  remaining *covering* statements (`Narrowing`, `Fail` and the two `Context` rules)
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's

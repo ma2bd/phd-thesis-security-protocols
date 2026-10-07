@@ -72,6 +72,14 @@ theorem mem_factList {Γ : XSystem S α ι} {F : XFact S α ι} (h : F ∈ factL
   obtain ⟨it, hit, hF⟩ := h
   exact List.mem_map.mpr ⟨it, hit, hF⟩
 
+/-- **And the converse**: the list is the whole reading, so what the rules may deduce from is what
+the oracle is given. -/
+theorem mem_factList_of_mem {Γ : XSystem S α ι} {F : XFact S α ι} (h : F ∈ xFactsSyn Γ) :
+    F ∈ factList Γ := by
+  obtain ⟨it, hit, hF⟩ := List.mem_map.mp h
+  rw [factList, List.mem_filterMap]
+  exact ⟨it, hit, hF⟩
+
 variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
 
 /-- The recipes a fact offers for a given value: those of the facts whose value it is. -/
@@ -93,6 +101,13 @@ theorem mem_factRecipes {F : List (XFact S α ι)} {τ : S.Srt} {t : Val S α ι
     rw [Option.some.injEq] at hM
     subst hM
     exact hG
+
+
+/-- **The converse**: a fact of the list is one of the recipes it offers. -/
+theorem mem_factRecipes_of_mem {F : List (XFact S α ι)} {τ : S.Srt} {t : Val S α ι τ}
+    {M : Term S α τ} (h : (⟨τ, M, t⟩ : XFact S α ι) ∈ F) : M ∈ factRecipes F t := by
+  rw [factRecipes, List.mem_filterMap]
+  exact ⟨⟨τ, M, t⟩, h, by simp⟩
 
 /-- **Precedence is decidable**, being two numbers and a finite check: `Discard` tests it of the
 recipe it guesses. -/
@@ -145,5 +160,44 @@ theorem deduce_sound [Subsingleton ι] {F : List (XFact S α ι)} {τ : S.Srt} {
   rw [deduce] at h
   have := deduceTerm_sound h
   rwa [← val_eq_diag t default] at this
+
+
+/-! ## And nothing is missed
+
+The enumeration recurses on the **term**, and `XDed` has exactly two ways to compute one: a fact of
+the list, or a public symbol applied to recipes for the arguments. So the oracle is not only sound
+but **complete**, which is what `Discard`'s own completeness rests on — it is the one rule that
+guesses a recipe, and what it may guess is what this offers.
+-/
+
+theorem deduceTerm_complete [Subsingleton ι] {F : List (XFact S α ι)} {τ : S.Srt}
+    {M : Term S α τ} {u : Val S α ι τ} (h : XDed {G | G ∈ F} M u) :
+    M ∈ deduceTerm F (u (default : ι)) := by
+  induction h with
+  | @fact υ N v hk =>
+    have hk' : (⟨υ, N, fun _ : ι => v (default : ι)⟩ : XFact S α ι) ∈ F := by
+      rw [← val_eq_diag v default]
+      exact hk
+    cases hv : v (default : ι) with
+    | var y =>
+      rw [hv] at hk'
+      rw [deduceTerm]
+      exact mem_factRecipes_of_mem hk'
+    | app g hg args =>
+      rw [hv] at hk'
+      rw [deduceTerm, List.mem_append]
+      exact Or.inl (mem_factRecipes_of_mem hk')
+  | @app υ f hf hpub Ms ts hded ih =>
+    rw [deduceTerm, List.mem_append]
+    refine Or.inr ?_
+    split
+    case isFalse hc => exact absurd hpub hc
+    case isTrue =>
+      exact List.mem_map.mpr ⟨Ms, (mem_piList _ Ms).mpr ih, rfl⟩
+
+/-- **So the oracle is complete**: every recipe that computes the value is one it offers. -/
+theorem deduce_complete [Subsingleton ι] {F : List (XFact S α ι)} {τ : S.Srt}
+    {t : Val S α ι τ} {M : Term S α τ} (h : XDed {G | G ∈ F} M t) : M ∈ deduce F t :=
+  deduceTerm_complete h
 
 end Compute

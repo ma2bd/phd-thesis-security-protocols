@@ -2413,71 +2413,37 @@ theorem finite_project [Finite ι] (i₀ : ι) (Γ : XSystem S α ι) :
   rw [heq]
   exact hΔ₀
 
-/-- **`Imitate` branches finitely up to renaming.** It is the first rule whose invented names are a
-*family*: the datum is the **constraint** it fires at — whose position carries the variable it
-resolves and the public symbol and arguments it imitates — and two steps at the same constraint
-differ only in the family of fresh variables they invent. The renaming carrying one family onto the
-other is `exists_renInv_of_injOn_fix` again: the map between the families is injective because each
-family is (the rule's `hXsnd`), and the extension fixes everything outside the two, which both
-freshness premises put outside the system.
-
-The two readings the target needs of the renaming are `xSubstSo_ren` — it commutes with
-substituting the recipes — and `rcRen_oneSubst` — it carries the one-point substitution the step
-records to the one at the renamed variable. -/
-theorem exists_finite_cover_imitate [Finite ι] (i₀ : ι) {V : Set (Sigma α)}
-    (Γ : XSystem S α ι) :
-    ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Δ : XSystem S α ι, (∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (f : S.Op)
-          (hf : S.resSort f = τ) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
-          (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
-          Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ ∧
-          (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) ∧
-          (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ V) ∧
-          (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) ∧
-          Δ = xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
-            (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
-              XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) →
-        ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+/-- **Two `Imitate` steps at the same constraint differ only in the family of fresh variables they
+invent**, so a renaming between the families carries one target onto the other, reserving `V`. This
+is the pairwise half of the cover below, and what an *enumerator*'s completeness needs: the rule
+allows any fresh injective family, a deterministic supply produces one, and the two steps are the
+same step. -/
+theorem xRenEq_imitate [Finite ι] {V : Set (Sigma α)} {Γ Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt}
+    {X : α τ} {f : S.Op} {hf : S.resSort f = τ}
+    {Xs Xs' : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    (hsplit : Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
+    (hfresh : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ)
+    (hV : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ V)
+    (hinj : ∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j)
+    (hfresh' : ∀ i, (⟨S.argSort f i, Xs' i⟩ : Sigma α) ∉ xVars Γ)
+    (hV' : ∀ i, (⟨S.argSort f i, Xs' i⟩ : Sigma α) ∉ V)
+    (hinj' : ∀ i j, (⟨S.argSort f i, Xs' i⟩ : Sigma α) = ⟨S.argSort f j, Xs' j⟩ → i = j) :
+    XRenEq V
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+      (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs' i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs' i) (ts i)) ++
+          XItem.solSo X (Term.app f hf fun i => Term.var (Xs' i)) :: Γ₂)) := by
   classical
-  refine exists_finite_cover_of_data
-      (D := {q : XSystem S α ι × XItem S α ι × XSystem S α ι | Γ = q.1 ++ q.2.1 :: q.2.2})
-      (finite_splits Γ)
-      (P := fun Δ q => (Γ = q.1 ++ q.2.1 :: q.2.2) ∧ ∃ (τ : S.Srt) (X : α τ) (f : S.Op)
-        (hf : S.resSort f = τ) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
-        (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
-        q.2.1 = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∧
-        (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) ∧
-        (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ V) ∧
-        (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) ∧
-        Δ = xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
-          (q.1 ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
-            XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: q.2.2))
-      (fun Δ hΔ => ?_) (fun Δ Δ' q hΔ hΔ' hP hP' => ?_)
-  · obtain ⟨Γ₁, Γ₂, τ, X, f, hf, Xs, ts, hsplit, hfresh, hV, hinj, rfl⟩ := hΔ
-    exact ⟨⟨Γ₁, XItem.ded X (fun j => Term.app f hf fun i => ts i j), Γ₂⟩, hsplit,
-      hsplit, τ, X, f, hf, Xs, ts, rfl, hfresh, hV, hinj, rfl⟩
-  obtain ⟨hsplit, τ, X, f, hf, Xs, ts, hded, hfresh, hV, hinj, rfl⟩ := hP
-  obtain ⟨-, τ', X', f', hf', Xs', ts', hded', hfresh', hV', hinj', rfl⟩ := hP'
-  -- the same constraint, so the same variable, symbol and arguments
-  rw [hded] at hded'
-  simp only [XItem.ded.injEq] at hded'
-  obtain ⟨rfl, hX, hv⟩ := hded'
-  obtain rfl : X = X' := eq_of_heq hX
-  have hval := congrFun (eq_of_heq hv) i₀
-  simp only [Term.app.injEq] at hval
-  obtain rfl : f = f' := hval.1
-  obtain rfl : ts = ts' := by
-    funext i j
-    have h := congrFun (eq_of_heq hv) j
-    simp only [Term.app.injEq, heq_eq_eq, true_and] at h
-    exact congrFun h i
   -- the system's own variables, which the fresh families avoid
-  have hmemΓ : ∀ p : Sigma α, p ∈ xVars q.1 ∨ p ∈ xVars q.2.2 ∨
+  have hmemΓ : ∀ p : Sigma α, p ∈ xVars Γ₁ ∨ p ∈ xVars Γ₂ ∨
       p ∈ XItem.valVars (XItem.ded X (fun j => Term.app f hf fun i => ts i j)) ∨
       p ∈ XItem.intro (XItem.ded X (fun j => Term.app f hf fun i => ts i j) : XItem S α ι) →
       p ∈ xVars Γ := by
     intro p hp
-    rw [hsplit, hded]
+    rw [hsplit]
     rcases hp with hp | hp | hp | hp
     · exact xVars_mono (fun it hit => List.mem_append_left _ hit) hp
     · exact xVars_mono (fun it hit =>
@@ -2561,26 +2527,88 @@ theorem exists_finite_cover_imitate [Finite ι] (i₀ : ι) {V : Set (Sigma α)}
       = Term.app f hf fun i => Term.var (Xs' i) := by
     rw [Term.subst_app]
     exact congrArg _ (funext fun i => by rw [Term.subst_var, Ren.toSubst_apply, hXsρ i])
-  have h1 : xRen ρ q.1 = q.1 :=
+  have h1 : xRen ρ Γ₁ = Γ₁ :=
     xRen_eq_self_of_fix fun p hp => hfixΓ p (hmemΓ _ (Or.inl hp))
   have h2 : xRen ρ (List.ofFn fun i => XItem.ded (ι := ι) (Xs i) (ts i))
       = List.ofFn fun i => XItem.ded (ι := ι) (Xs' i) (ts i) := by
     rw [xRen, List.map_ofFn]
     refine congrArg List.ofFn (funext fun i => ?_)
     simp only [Function.comp_apply, XItem.ren, hXsρ i, hts i]
-  have h3 : xRen ρ (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: q.2.2)
-      = XItem.solSo X (Term.app f hf fun i => Term.var (Xs' i)) :: q.2.2 := by
+  have h3 : xRen ρ (XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)
+      = XItem.solSo X (Term.app f hf fun i => Term.var (Xs' i)) :: Γ₂ := by
     rw [xRen, List.map_cons, ← xRen,
       xRen_eq_self_of_fix fun p hp => hfixΓ p (hmemΓ _ (Or.inr (Or.inl hp)))]
     simp only [XItem.ren, hX, hMρ]
   rw [← xSubstSo_ren hinv.left, rcRen_oneSubst hinv, hX, hMρ, xRen_append, xRen_append, h1, h2,
     h3]
 
+/-- **`Imitate` branches finitely up to renaming.** It is the first rule whose invented names are a
+*family*: the datum is the **constraint** it fires at — whose position carries the variable it
+resolves and the public symbol and arguments it imitates — and two steps at the same constraint
+differ only in the family of fresh variables they invent. The renaming carrying one family onto the
+other is `exists_renInv_of_injOn_fix` again: the map between the families is injective because each
+family is (the rule's `hXsnd`), and the extension fixes everything outside the two, which both
+freshness premises put outside the system.
+
+The two readings the target needs of the renaming are `xSubstSo_ren` — it commutes with
+substituting the recipes — and `rcRen_oneSubst` — it carries the one-point substitution the step
+records to the one at the renamed variable. -/
+theorem exists_finite_cover_imitate [Finite ι] (i₀ : ι) {V : Set (Sigma α)}
+    (Γ : XSystem S α ι) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Δ : XSystem S α ι, (∃ (Γ₁ Γ₂ : XSystem S α ι) (τ : S.Srt) (X : α τ) (f : S.Op)
+          (hf : S.resSort f = τ) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+          (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+          Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ ∧
+          (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) ∧
+          (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ V) ∧
+          (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) ∧
+          Δ = xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+            (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) →
+        ∃ Δ₀ ∈ T, XRenEq V Δ Δ₀ := by
+  classical
+  refine exists_finite_cover_of_data
+      (D := {q : XSystem S α ι × XItem S α ι × XSystem S α ι | Γ = q.1 ++ q.2.1 :: q.2.2})
+      (finite_splits Γ)
+      (P := fun Δ q => (Γ = q.1 ++ q.2.1 :: q.2.2) ∧ ∃ (τ : S.Srt) (X : α τ) (f : S.Op)
+        (hf : S.resSort f = τ) (Xs : (i : Fin (S.arity f)) → α (S.argSort f i))
+        (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+        q.2.1 = XItem.ded X (fun j => Term.app f hf fun i => ts i j) ∧
+        (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) ∧
+        (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ V) ∧
+        (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) ∧
+        Δ = xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+          (q.1 ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+            XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: q.2.2))
+      (fun Δ hΔ => ?_) (fun Δ Δ' q hΔ hΔ' hP hP' => ?_)
+  · obtain ⟨Γ₁, Γ₂, τ, X, f, hf, Xs, ts, hsplit, hfresh, hV, hinj, rfl⟩ := hΔ
+    exact ⟨⟨Γ₁, XItem.ded X (fun j => Term.app f hf fun i => ts i j), Γ₂⟩, hsplit,
+      hsplit, τ, X, f, hf, Xs, ts, rfl, hfresh, hV, hinj, rfl⟩
+  obtain ⟨hsplit, τ, X, f, hf, Xs, ts, hded, hfresh, hV, hinj, rfl⟩ := hP
+  obtain ⟨-, τ', X', f', hf', Xs', ts', hded', hfresh', hV', hinj', rfl⟩ := hP'
+  -- the same constraint, so the same variable, symbol and arguments
+  rw [hded] at hded'
+  simp only [XItem.ded.injEq] at hded'
+  obtain ⟨rfl, hX, hv⟩ := hded'
+  obtain rfl : X = X' := eq_of_heq hX
+  have hval := congrFun (eq_of_heq hv) i₀
+  simp only [Term.app.injEq] at hval
+  obtain rfl : f = f' := hval.1
+  obtain rfl : ts = ts' := by
+    funext i j
+    have h := congrFun (eq_of_heq hv) j
+    simp only [Term.app.injEq, heq_eq_eq, true_and] at h
+    exact congrFun h i
+  subst hsplit
+  exact xRenEq_imitate (by rw [hded]) hfresh hV hinj hfresh' hV' hinj'
+
 end RelateCover
 
 section RunStar
 
 variable [Kinds S] [DecidableEq (Sigma α)]
+
 
 /-- **The runs are the reflexive-transitive closures of their steps**, which is the form the
 counting frame is stated for. -/
