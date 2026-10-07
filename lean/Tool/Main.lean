@@ -18,12 +18,14 @@ input but of the search's bounds; a file with **two**, separated by a line of da
   property.
   §3.1.1's standing assumption is **not** among them here: the tool's signature has the infinitely
   many free public constants, and `Tool.freeConstsInfinite_sig` proves it;
-* **unsatisfiable**: `Fail` applies — a constraint asks for a term whose head is private and no
-  environment rule meets it — which is `XStep Γ none` (`Compute.stepFail_sound`);
-* **not found**: neither, within the bounds given. All ten rules are enumerated, but a *covering*
-  statement per rule, the `Context` rules' positional condition and the bound on a standard
-  derivation's length are still open, so this verdict is the honest one and says nothing about the
-  problem.
+* **not found**: no resolved system within the bounds given. All ten rules are enumerated and the
+  assembly of their coverings into the search's completeness is proved, but three coverings, the
+  `Context` rules' positional condition and the bound on a standard derivation's length are still
+  open, so this verdict is the honest one and says nothing about the problem.
+
+There is no **unsatisfiable** verdict, and that is a fact about the question rather than a gap: the
+only rule that answers `none` is `Fail`, and it cannot fire at anything the tool asks about. See
+`verdict`.
 -/
 
 namespace Tool
@@ -132,10 +134,14 @@ problem.
 
 `Fail` is not among them, and that is a consequence of reading the input as the thesis' own system.
 A chapter-3 constraint is `X ▷? x` — it asks for a **variable** — so `Fail`'s premise, a private
-head with no rule meeting it, cannot hold at the system the question is about. It becomes
-available only once `Constrain` has instantiated a constraint's value, and there one failing branch
-is not an answer about the problem until the search is complete. So `Fail` is a **pruning** rule
-here, which is exactly how the search uses it (`phaseReach`). -/
+head with no rule meeting it, cannot hold at the system the question is about. It becomes available
+only once `Constrain` has instantiated a constraint's value, and there one failing branch is not an
+answer about the problem until the search is complete.
+
+Nor is it a **pruning** rule, which is where this development first put it: the search's one chance
+to prune is where a phase starts, and a system there is pre-resolved, which already rules `Fail`
+out (`Compute.stepFail_eq_false_of_preResolved`). The rule is enumerated and sound
+(`Compute.stepFail_sound`) and the search never has occasion to consult it. -/
 def verdict (fuel depth phases : Nat) (p : Problem) : String :=
   if sysWFTest p.system = false then
     "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++

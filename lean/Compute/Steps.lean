@@ -891,6 +891,17 @@ theorem stepFail_sound [Subsingleton ι] {fuel : Nat} {Γ : XSystem S α ι}
   rw [hΓ] at h ⊢
   exact failsAt_sound h
 
+/-- **And at a pre-resolved system it never fires.** `Fail` asks a constraint's right-hand side to
+be an *application* with a private head, and pre-resolvedness asks every right-hand side to be a
+*variable*, so the rule is one of the four a pre-resolved system has already saturated
+(`not_xStep_of_preResolved`) rather than something to test for beside them — which is why the search
+tests pre-resolvedness alone where a phase starts. -/
+theorem stepFail_eq_false_of_preResolved [Subsingleton ι] {fuel : Nat} {Γ : XSystem S α ι}
+    (hres : XPreResolved Γ) : stepFail fuel Γ = false := by
+  cases h : stepFail fuel Γ with
+  | false => rfl
+  | true => exact absurd (stepFail_sound h) (not_xStep_of_preResolved hres)
+
 end Fail
 
 /-! ## Discard

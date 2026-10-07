@@ -329,7 +329,7 @@ theorem phaseReach_complete {fuel : Nat} {R₀ : RuleList S α}
     {Δ Θ Λ₁ Λ : XSystem S α ι} (hpres : XPreResolved Δ)
     (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ) (hrun : XPreStar Θ Λ₁)
     (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) {Δ' : XSystem S α ι}
-    (hΔ : XRenEq ∅ Δ Δ') (hfail : stepFail fuel Δ' = false) :
+    (hΔ : XRenEq ∅ Δ Δ') :
     ∃ depth, ∃ Λ' ∈ phaseReach fuel depth R₀ Δ', XRenEq ∅ Λ Λ' := by
   obtain ⟨ρ, σ, hinv, -, rfl⟩ := hΔ
   -- the main step replays at the renamed system, and the enumerator covers it there
@@ -346,7 +346,7 @@ theorem phaseReach_complete {fuel : Nat} {R₀ : RuleList S α}
   rw [phaseReach]
   split
   case isFalse hc =>
-    exact absurd ⟨test_of_preResolved (xPreResolved_ren hinv.injective hpres), hfail⟩ hc
+    exact absurd (test_of_preResolved (xPreResolved_ren hinv.injective hpres)) hc
   case isTrue =>
     refine List.mem_flatMap.mpr ⟨Θ', hΘ', List.mem_flatMap.mpr
       ⟨xRen ρ₁ Λ₁, preReach_mono_le (Nat.le_max_left n m) hmem₁, ?_⟩⟩
@@ -407,30 +407,26 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
   [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
 
 /-- **A standard derivation is enumerated**, up to a renaming of the system it ends at: at its own
-number of phases, and at a depth its runs fit in. The hypotheses are the two coverings and one more
-thing the search *needs* and the derivation supplies: `Fail` must not fire at the systems the
-phases start from, since the search prunes those — and it cannot, a system from which a resolved
-one is reachable having a solution (`stepFail_sound` the other way round). That argument is about
-the derivation, not about the induction, so it is named here rather than made. -/
+number of phases, and at a depth its runs fit in. The hypotheses are the two coverings and nothing
+else — in particular nothing about the one rule that answers `none`, the search's guard where a
+phase starts being pre-resolvedness alone (`stepFail_eq_false_of_preResolved`). -/
 theorem stdReach_complete {fuel : Nat} {R₀ : RuleList S α}
     (hmain : MainCovering (ι := ι) fuel R₀) (hpre : PreCovering (S := S) (α := α) (ι := ι) fuel) :
     ∀ {Γ Λ : XSystem S α ι}, XStdStar (renClosureInj R₀.toRules) Γ Λ →
-    (∀ Δ Θ : XSystem S α ι, XMainStep (renClosureInj R₀.toRules) Δ Θ →
-      ∀ Δ' : XSystem S α ι, XRenEq ∅ Δ Δ' → stepFail fuel Δ' = false) →
     ∀ {Γ' : XSystem S α ι}, XRenEq ∅ Γ Γ' →
     ∃ depth phases, ∃ Λ' ∈ stdReach fuel depth R₀ phases Γ', XRenEq ∅ Λ Λ' := by
   intro Γ Λ h
   induction h with
   | start hdisc =>
-    intro _ Γ' hren
+    intro Γ' hren
     obtain ⟨ρ, σ, hinv, -, rfl⟩ := hren
     obtain ⟨n, hmem⟩ := discardReach_complete (xDiscardStar_ren hinv hdisc)
     exact ⟨n, 0, xRen ρ _, by rw [stdReach]; exact hmem, xRenEq_xRen hinv _⟩
   | phase hstd hpres hstep hrun hres hdisc ih =>
-    intro hnofail Γ' hren
-    obtain ⟨depth₀, phases₀, Δ', hmemΔ, hΔ⟩ := ih hnofail hren
+    intro Γ' hren
+    obtain ⟨depth₀, phases₀, Δ', hmemΔ, hΔ⟩ := ih hren
     obtain ⟨depth₁, Λ', hmemΛ, hΛ⟩ :=
-      phaseReach_complete hmain hpre hpres hstep hrun hres hdisc hΔ (hnofail _ _ hstep _ hΔ)
+      phaseReach_complete hmain hpre hpres hstep hrun hres hdisc hΔ
     refine ⟨max depth₀ depth₁, phases₀ + 1, Λ', ?_, hΛ⟩
     rw [stdReach]
     refine List.mem_flatMap.mpr
@@ -454,22 +450,19 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [Dec
 /-- **Completeness of the search**: if a standard derivation reaches a resolved system, the search
 finds one — at the derivation's own number of phases and a depth its runs fit in.
 
-Three hypotheses, and each is a named obligation rather than an assumption about the world. The two
-**coverings** are layer 3's, and `stdReach_complete` is where they are spent. The `Fail` condition
-is the pruning's, and holds because a system from which a resolved one is reachable has a solution.
-And the **test** has to settle at the fuel the enumerators run on: `exists_resolvedTest` gives a
-fuel that settles it at the resolved system itself, so what is left to turn that into this
-hypothesis is the test's invariance under a renaming — or, equivalently, the enumerators'
-monotonicity in the fuel, which would let the two fuels be chosen apart. -/
+Two hypotheses, and each is a named obligation rather than an assumption about the world. The two
+**coverings** are layer 3's, and `stdReach_complete` is where they are spent. And the **test** has
+to settle at the fuel the enumerators run on: `exists_resolvedTest` gives a fuel that settles it at
+the resolved system itself, so what is left to turn that into this hypothesis is the test's
+invariance under a renaming — or, equivalently, the enumerators' monotonicity in the fuel, which
+would let the two fuels be chosen apart. -/
 theorem search_complete {fuel : Nat} {E R₀ : RuleList S α}
     (hmainc : MainCovering (ι := ι) fuel R₀) (hprec : PreCovering (S := S) (α := α) (ι := ι) fuel)
     {Γ Λ : XSystem S α ι} (hstd : XStdStar (renClosureInj R₀.toRules) Γ Λ)
-    (hnofail : ∀ Δ Θ : XSystem S α ι, XMainStep (renClosureInj R₀.toRules) Δ Θ →
-      ∀ Δ' : XSystem S α ι, XRenEq ∅ Δ Δ' → stepFail fuel Δ' = false)
     (htest : ∀ Λ' : XSystem S α ι, XRenEq ∅ Λ Λ' → resolvedTest fuel E R₀ Λ' = some true) :
     ∃ depth phases, search fuel depth phases E R₀ Γ = true := by
   obtain ⟨depth, phases, Λ', hmem, hΛ⟩ :=
-    stdReach_complete hmainc hprec hstd hnofail (XRenEq.refl ∅ Γ)
+    stdReach_complete hmainc hprec hstd (XRenEq.refl ∅ Γ)
   refine ⟨depth, phases, ?_⟩
   rw [search, List.any_eq_true]
   refine ⟨Λ', hmem, ?_⟩
@@ -494,10 +487,8 @@ rules,
   two unifiers agree at the record list, which is `Mgu.eq_of_suppIn` read as `Constrain`'s
   completeness reads it.
 
-Three more things stand between this and a *decision procedure*, and `search_complete` names each:
+Two more things stand between this and a *decision procedure*:
 
-* the `Fail` condition, which has to be derived from the derivation's endpoint being resolved —
-  `stepFail_sound` read backwards through the rules' soundness;
 * the **fuel**, where the test and the enumerators have to agree: `exists_resolvedTest` settles the
   test at the resolved system itself, and what turns that into the hypothesis is either the test's
   invariance under a renaming or the enumerators' monotonicity in the fuel (`unify_mono`, which the
@@ -505,6 +496,13 @@ Three more things stand between this and a *decision procedure*, and `search_com
 * and the bound at which a negative answer means *unsatisfiable*: that is §4.5's termination, whose
   measure is `Set.ncard`-valued and so needs its `Finset.card` twin before the search can recurse
   on it instead of on `depth` and `phases`.
+
+A third thing that stood here is gone rather than proved. The search prunes where a phase starts,
+and completeness had to say that the pruning discards nothing a derivation passes through; what it
+discarded was a system `Fail` fires at, and at a *pre-resolved* system `Fail` cannot fire — its
+premise asks a right-hand side to be an application and pre-resolvedness asks every right-hand side
+to be a variable (`stepFail_eq_false_of_preResolved`). So the test was dead code where it stood, and
+removing it discharges the obligation outright.
 -/
 
 end Compute

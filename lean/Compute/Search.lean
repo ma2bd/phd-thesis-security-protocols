@@ -441,14 +441,21 @@ theorem preReach_sound {fuel : Nat} : ∀ (n : Nat) (Γ Λ : XSystem S α ι),
 /-- **One phase**: a main rule on a pre-resolved system, the pre-resolution rules to a pre-resolved
 system, and `Discard` to the end.
 
-A system `Fail` fires at is **pruned**. That is the use the search makes of the one rule that
-answers `none`: `stepFail_sound` says such a system has no solution, and the rules are sound in the
-direction that takes a solution of a conclusion to a solution of a premise, so no resolved system is
-reachable from it — a resolved system being satisfiable. Pruning is what makes the two `Context`
-rules affordable, since it is their enumeration that the skipped subtree would spend. -/
+The guard is pre-resolvedness **alone**, and that is a finding rather than an omission: `Fail`
+cannot fire here. The rule asks a constraint's right-hand side to be an application with a private
+head, and pre-resolvedness asks every right-hand side to be a variable, so a pre-resolved system
+has saturated `Fail` along with the other three (`stepFail_eq_false_of_preResolved`). The search did
+test for it here, and the test was dead code: removing it prunes exactly as much and drops the
+obligation that the pruning discard nothing a derivation passes through.
+
+Where `Fail` *could* prune is inside the pre-resolution run, at a system that is not pre-resolved.
+There the price is the other way round: the prune is **sound** — a system `Fail` fires at has no
+solution (`comp_fail` contrapositive, through `stepFail_sound`), and the rules take a solution of a
+conclusion to one of a premise — but its **completeness** needs a strong solution at every system
+of the run, which `XPreStar` does not carry and only §4.5's own dispatch supplies. -/
 def phaseReach (fuel depth : Nat) (R₀ : RuleList S α) (Δ : XSystem S α ι) :
     List (XSystem S α ι) :=
-  if preResolvedTest Δ ∧ stepFail fuel Δ = false then
+  if preResolvedTest Δ then
     (mainSteps fuel R₀ Δ).flatMap fun Θ =>
       (preReach fuel depth Θ).flatMap fun Λ₁ =>
         if preResolvedTest Λ₁ then discardReach depth Λ₁ else []
@@ -461,7 +468,6 @@ theorem phaseReach_sound {fuel depth : Nat} {R₀ : RuleList S α} {Γ Δ Λ : X
   split at h
   case isFalse => exact absurd h (by simp)
   case isTrue hpre =>
-    obtain ⟨hpre, -⟩ := hpre
     rw [List.mem_flatMap] at h
     obtain ⟨Θ, hΘ, h⟩ := h
     rw [List.mem_flatMap] at h
@@ -584,7 +590,7 @@ variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintyp
 /-- **One phase**, stopping at the first system the test passes. -/
 def phaseFind (fuel depth : Nat) (R₀ : RuleList S α) (p : XSystem S α ι → Bool)
     (Δ : XSystem S α ι) : Option (XSystem S α ι) :=
-  if preResolvedTest Δ ∧ stepFail fuel Δ = false then
+  if preResolvedTest Δ then
     (mainSteps fuel R₀ Δ).findSome? fun Θ =>
       (preReach fuel depth Θ).findSome? fun Λ₁ =>
         if preResolvedTest Λ₁ then discardFind p depth Λ₁ else none

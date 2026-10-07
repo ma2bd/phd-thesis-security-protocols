@@ -409,9 +409,17 @@ The saving is the last level, which is never expanded when an earlier one answer
 pair of frames the attacker can take apart (`examples/equiv-decrypt.txt`) from *not finishing in
 three minutes* to one second.
 
-A system `Fail` fires at is **pruned** too, which is the use the search makes of the one rule that
-answers `none`: such a system has no solution (`stepFail_sound`), and the rules take a solution of a
-conclusion to a solution of a premise, so no resolved system is reachable from it.
+What the search does **not** do is prune with `Fail`, and that is finding 138 rather than an
+omission. It did: `phaseReach` tested `stepFail` beside pre-resolvedness where a phase starts. The
+test was dead code — `Fail` asks a constraint's right-hand side to be an application with a private
+head and pre-resolvedness asks every right-hand side to be a variable, so a pre-resolved system has
+saturated the rule along with the other three
+(`Compute.stepFail_eq_false_of_preResolved`). Removing it prunes exactly as much and **drops an
+obligation from the completeness statement** — that the pruning discard nothing a derivation passes
+through, which wanted a *strong* solution at each phase boundary while the criterion's backward half
+produces only a weak one. The one place `Fail` could prune is inside the pre-resolution run, where a
+system is not pre-resolved; that prune is sound and its completeness is what the strong solution
+would be needed for.
 
 What is **not** done, and why.
 
@@ -476,19 +484,19 @@ What is **not** done, and why.
   **And the assembly is proved** (`Compute/Complete.lean`): a standard derivation is enumerated at
   its own number of phases and a depth its runs fit in (`stdReach_complete`), and with the verdict's
   test complete at a resolved system (`exists_resolvedTest`) the search answers
-  (`search_complete`) — so the search's completeness **is** the per-rule coverings and three named
+  (`search_complete`) — so the search's completeness **is** the per-rule coverings and two named
   things besides. The induction carries a renaming, which composes because the rules replay under
   one (`xStep_ren`, `xMainStep_ren`), pre-resolvedness survives one (`xPreResolved_ren`) and the
   tests are complete at a system satisfying them (`test_of_preResolved`); the two runs are the
   opening `Discard` chain, enumerated on the nose, and the pre-resolution chain, enumerated up to a
-  renaming. The three things besides are: the pruning's condition (`Fail` must not fire where a
-  phase starts, which holds because a system from which a resolved one is reachable has a solution),
-  the agreement of the fuel the test and the enumerators run on (`exists_resolvedTest` settles the
-  test at the endpoint; turning that into the hypothesis wants either the test's invariance under a
-  renaming or `unify_mono`), and — for a negative answer to mean *unsatisfiable* — §4.5's
-  termination at a computable measure.
+  renaming. The two things besides are: the agreement of the fuel the test and the enumerators run
+  on (`exists_resolvedTest` settles the test at the endpoint; turning that into the hypothesis wants
+  either the test's invariance under a renaming or `unify_mono`), and — for a negative answer to
+  mean *unsatisfiable* — §4.5's termination at a computable measure. A third stood here, the
+  pruning's `Fail` condition, and it is **gone rather than proved**: the test it was about was dead
+  code where the search made it (finding 138).
 
-  So what is left of completeness is those three and the three coverings
+  So what is left of completeness is those two and the three coverings
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`
   rules' positional condition — the enumerators take one cut of the system and the thesis' `move`
   lemmas are what would show that costs nothing — and the bound on a standard derivation's
@@ -533,9 +541,11 @@ which `sysWFTest` decides.
 chapter-3 constraint is `X ▷? x`: it asks for a **variable**. So `Fail`'s premise — a private head
 with no rule meeting it — cannot hold at the system the question is about; it becomes available only
 once `Constrain` has instantiated a constraint's value, and there one failing branch is not an
-answer about the problem until the search is complete. `Fail` is therefore a **pruning** rule at
-this layer, which is exactly how the search uses it, and the tool's verdicts are two: *satisfiable*,
-with the solution printed, and *not found*.
+answer about the problem until the search is complete. So the tool's verdicts are two:
+*satisfiable*, with the solution printed, and *not found*. Nor is `Fail` a **pruning** rule, which
+is where this development first put it — see finding 138: the search's one chance to prune is where
+a phase starts, and a system there is pre-resolved, which already rules the rule out. It stays
+enumerated, sound, and unconsulted.
 
 What the input still does not describe is the symbols. A signature parser would make the
 `Signature` value depend on the input, and then every instance the procedure needs (`Kinds`, the
@@ -560,7 +570,8 @@ variable a *rule* invented comes out with whichever letter its index falls under
   per rule and the bound on a derivation's length are open, so this says nothing about the problem.
 
 There is no third: `Fail` asks for a constraint whose head is private, and a chapter-3 constraint
-asks for a *variable*, so the rule is a pruning rule at this layer rather than a verdict.
+asks for a *variable*, so the rule cannot fire at the system the question is about — nor, by
+finding 138, anywhere the search branches.
 
 One example comes with the constants: `examples/freeconst.txt` asks for `p7` and is answered by
 `Imitate` alone at a nullary public symbol, with no rule of the frame at all — the attacker builds a

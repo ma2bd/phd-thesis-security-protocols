@@ -7254,6 +7254,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    one read in the new frame. That lemma then closes the half, its hypothesis that `Σ'` be
    **positive** being spent exactly there (finding above).
 
+138. **`Fail` can only fire inside a pre-resolution run, so it is not a pruning rule for the
+   search's phases — a reading of Lemma 4.8 that cost this development a dead test and an
+   obligation it did not owe.** §4.4 lists `Fail` among the four priority rules, and Lemma 4.8 says
+   a system is pre-resolved exactly when none of the four applies. So a pre-resolved system has
+   saturated `Fail` too, and the reason is visible in the premises: `Fail` asks a constraint's
+   right-hand side to be an **application** with a private head, pre-resolvedness asks every
+   right-hand side to be a **variable** (`Compute.stepFail_eq_false_of_preResolved`, over
+   `not_xStep_of_preResolved`).
+
+   A standard derivation's phases begin at pre-resolved systems — that is what §4.4.3's order
+   means — so the search, which branches there and nowhere else, never reaches a system the rule
+   could fire at. `phaseReach` tested for it anyway, and the test was dead code; worse, it put an
+   obligation into the completeness statement that the pruning discard nothing a derivation passes
+   through, which looked like real work (it wanted a *strong* solution at each phase boundary, since
+   `lem:comp_fail` reads one, while the backward half of the criterion only produces a weak one).
+   Dropping the test discharges the obligation outright.
+
+   Where the rule *could* prune is one level down, inside the pre-resolution run: there a system is
+   not pre-resolved, `Constrain` having instantiated a value whose head may be private. Such a
+   prune is sound by `lem:comp_fail` read backwards, but its completeness needs the strong solution
+   at every system of the run, which `XPreStar` does not carry and only §4.5's own dispatch
+   supplies. So the trade is the honest shape of the question, and the development leaves the rule
+   enumerated, sound, and unconsulted.
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
