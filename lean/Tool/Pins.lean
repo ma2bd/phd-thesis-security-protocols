@@ -8,11 +8,11 @@ Five of the six examples of `examples/`, run at compile time. `Compute/Smoke.lea
 every layer at once: the parser, the ten enumerators, the unifier, the equality oracle and the
 search's phase structure all have to work for a verdict to come out right.
 
-Six of the eleven examples are **not** pinned, and for the same reason: `examples/decrypt.txt` is the
-one that needs `Context-1`, and the three `examples/equiv*.txt` and two `examples/handshake*.txt`
-ask the **S-equivalence** question, which runs the search and then the canonical solution and the
-oracle on every equation it collected. Four of the six answer in about a second *compiled* and the
-handshake in seven and thirty-four; `#eval` interprets, so pinning them would cost minutes
+Seven of the twelve examples are **not** pinned, and for the same reason: `examples/decrypt.txt` is the
+one that needs `Context-1`, and the three `examples/equiv*.txt` two `examples/handshake*.txt` and
+`examples/guessing.txt` ask the **S-equivalence** question, which runs the search and then the canonical solution and the
+oracle on every equation it collected. Four of the seven answer in about a second *compiled*, and the
+handshake and the dictionary attack in seven, thirty-four and thirty-nine; `#eval` interprets, so pinning them would cost minutes
 on every rebuild of this file. They are run from the command line.
 -/
 

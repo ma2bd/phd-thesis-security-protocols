@@ -471,6 +471,24 @@ that the rules were read right.**
   `examples/decrypt.txt`: `know dec(w0,w1) ▷ n1`, `eqn ∀0. dec(w0,w1) ⋈ dec(w0,w1)`, the constraint
   for the key met by `Project`, and `norm enc(n1,n2) ∈ 𝒩`.
 
+**And the twelfth is the thesis' own attack.** `examples/guessing.txt` is the dictionary attack on
+Handshake as `ex:handshake_guessing` states it: after one session the attacker has seen
+`m₁ = {N}_k` and `m₂ = {f(N)}_k`, and the question is whether the frame with `k` published is
+S-equivalent to the frame with a fresh name instead. It is not, and the thesis quotes the known
+test, `f(dec(m₁,x)) = dec(m₂,x)`. **The tool finds that test**, printed in the `enc`-oriented form
+`enc(f(dec(w0,w2)),w2) ⋈ w1` — the same equation read through `E₀`'s second equation — in
+thirty-nine seconds, using `Context-1` twice (once per decryption), `Imitate` for the `f` and the
+re-encryption, `Project` for the key and `Discard` to record it.
+
+*And it says something about the example.* With only `dec(enc(x,y),y) → x` — the usual
+subterm-convergent presentation of symmetric encryption — the tool finds a **simpler**
+distinguisher, `enc(dec(w0,w2),w2) ⋈ w0`, which uses the challenge and the key and never looks at
+the reply: re-encrypting a decryption gives the ciphertext back exactly when the key is right. So it
+is `E₀`'s *second* equation that makes that test vacuous, and therefore the second equation that
+forces the attacker to use the protocol's reply at all. The thesis gives `E₀` both equations
+(specification.tex:24) and never remarks on this; the attack it quotes is the one for the theory it
+has.
+
 **And the eleventh is §3.6's own protocol.** `examples/handshake.txt` asks S-equivalence at the two
 frames the handshake leaves behind: a challenge `enc(n1,n2)`, a reply, and the key — the reply being
 the protocol's `enc(f(n1),n2)` in one frame and a random `enc(n3,n2)` in the other. The tool finds

@@ -1,0 +1,41 @@
+# **The dictionary attack on Handshake**, as the thesis states it
+# (specification.tex, `ex:handshake_guessing`). After one normal session the attacker has seen
+#
+#     m1 = {N}_k      and      m2 = {f(N)}_k
+#
+# and the question is whether it can tell the right key from a wrong one — that is, whether the
+# frame with `k` published is S-equivalent to the frame with a fresh name published instead. It is
+# not, and the thesis quotes the known test: `f(dec(m1,x)) = dec(m2,x)`.
+#
+# The tool finds that test. It prints it in the `enc`-oriented form
+#
+#     enc(f(dec(w0,w2)),w2) ⋈ w1
+#
+# which is the same equation read through E₀'s second equation, and which holds in the first frame
+# and fails in the second. Thirty-nine seconds, and it needs `Context-1` twice — once per
+# decryption the attacker performs — `Imitate` for the `f` and the re-encryption, `Project` for the
+# key, and `Discard` to record that what it built is already a rule of the frame.
+#
+# **Both equations of E₀ matter here.** With only `dec(enc(x,y),y) → x` — the usual
+# subterm-convergent presentation of symmetric encryption — the tool finds a *simpler*
+# distinguisher, `enc(dec(w0,w2),w2) ⋈ w0`, which uses the challenge and the key and never looks at
+# the reply: re-encrypting a decryption gives the ciphertext back only when the key is right. It is
+# E₀'s second equation that makes that test vacuous, and so it is the second equation that forces
+# the attacker to use the protocol's reply — which is what the thesis' test does.
+rule dec(enc(x0,x1),x1) x0
+rule enc(dec(x0,x1),x1) x0
+pub w0
+pub w1
+pub w2
+know w0 enc(n1,n2)
+know w1 enc(f(n1),n2)
+know w2 n2
+---
+rule dec(enc(x0,x1),x1) x0
+rule enc(dec(x0,x1),x1) x0
+pub w0
+pub w1
+pub w2
+know w0 enc(n1,n2)
+know w1 enc(f(n1),n2)
+know w2 n3
