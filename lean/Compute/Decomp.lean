@@ -73,6 +73,14 @@ theorem exists_var_of_not_isApp {q : Sigma (Hole S α)} (h : isApp q.2 = false) 
   | var x => exact ⟨x, rfl⟩
   | app f hf ts => simp at h
 
+/-- **A hole whose term is not a variable is an application.** -/
+theorem isApp_of_ne_var_hole {q : Sigma (Hole S α)} (h : ∀ y : α q.1, q.2 ≠ Term.var y) :
+    isApp q.2 = true := by
+  by_contra hc
+  rw [Bool.not_eq_true] at hc
+  obtain ⟨y, hy⟩ := exists_var_of_not_isApp hc
+  exact h y hy
+
 section Groups
 
 variable [DecidableEq (Sigma α)]
@@ -130,6 +138,72 @@ theorem mem_zsOf {τ : S.Srt} {D : Term S (Hole S α) τ} {q : Sigma (Hole S α)
     fun h p hp => by simpa using fun hc => h p hp (holeVarIn_iff.mp hc)⟩
 
 end Groups
+
+/-! ### The three groups are determined by the context
+
+The `Decomp` structure's fields pin the *partition* of the context's holes into the three groups and
+not the order inside a group: a hole of `ls` holds an application (`lsApp`) while a hole of `ys` or
+`zs` holds a variable (`ysVar`, `zsVar`), and `ys` is marked off from `zs` by whether the variable
+occurs in one of the `lᵢ`. So membership in each group is exactly what `lsOf`, `ysOf` and `zsOf`
+compute, which is what lets a decomposition be read at the enumeration's order (`Decomp.canon`).
+-/
+
+section GroupsDet
+
+variable [Kinds S] [DecidableEq (Sigma α)] [DecidableEq S.Srt] [DecidableEq S.Op] {τ₀ : S.Srt}
+  {l : Term S α τ₀}
+
+/-- **The first group is determined by the context**, as a set: a hole of `ls` is an application
+(`lsApp`), and a hole of `ys` or `zs` is a variable (`ysVar`, `zsVar`). -/
+theorem _root_.Procedure.Decomp.mem_ls_iff (d : Decomp l) {q : Sigma (Hole S α)} :
+    q ∈ d.ls ↔ q ∈ lsOf d.ctx := by
+  refine ⟨fun hq => mem_lsOf.mpr ⟨d.holeIn_of_mem_pars (List.mem_append_left _
+    (List.mem_append_left _ hq)), isApp_of_ne_var_hole (d.lsApp q hq)⟩, fun hq => ?_⟩
+  obtain ⟨hin, happ⟩ := mem_lsOf.mp hq
+  rcases List.mem_append.mp (d.mem_pars_of_holeIn hin) with hq' | hq'
+  · rcases List.mem_append.mp hq' with hq'' | hq''
+    · exact hq''
+    · obtain ⟨p, -, y, hy, -⟩ := d.ysVar q hq''
+      exact absurd happ (by rw [hy]; simp)
+  · obtain ⟨⟨y, hy⟩, -⟩ := d.zsVar q hq'
+    exact absurd happ (by rw [hy]; simp)
+
+/-- **And so are the other two.** -/
+theorem _root_.Procedure.Decomp.mem_ys_iff (d : Decomp l) {q : Sigma (Hole S α)} :
+    q ∈ d.ys ↔ q ∈ ysOf d.ctx := by
+  constructor
+  · intro hq
+    obtain ⟨p, hp, hvar⟩ := d.ysVar q hq
+    refine mem_ysOf.mpr ⟨d.holeIn_of_mem_pars (List.mem_append_left _
+      (List.mem_append_right _ hq)), ?_, p, d.mem_ls_iff.mp hp, hvar⟩
+    obtain ⟨y, hy, -⟩ := hvar
+    rw [hy]
+    simp
+  · intro hq
+    obtain ⟨hin, happ, p, hp, hvar⟩ := mem_ysOf.mp hq
+    rcases List.mem_append.mp (d.mem_pars_of_holeIn hin) with hq' | hq'
+    · rcases List.mem_append.mp hq' with hq'' | hq''
+      · exact absurd (isApp_of_ne_var_hole (d.lsApp q hq'')) (by rw [happ]; simp)
+      · exact hq''
+    · exact absurd hvar ((d.zsVar q hq').2 p (d.mem_ls_iff.mpr hp))
+
+theorem _root_.Procedure.Decomp.mem_zs_iff (d : Decomp l) {q : Sigma (Hole S α)} :
+    q ∈ d.zs ↔ q ∈ zsOf d.ctx := by
+  constructor
+  · intro hq
+    obtain ⟨⟨y, hy⟩, hno⟩ := d.zsVar q hq
+    exact mem_zsOf.mpr ⟨d.holeIn_of_mem_pars (List.mem_append_right _ hq),
+      by rw [hy]; simp, fun p hp => hno p (d.mem_ls_iff.mpr hp)⟩
+  · intro hq
+    obtain ⟨hin, happ, hno⟩ := mem_zsOf.mp hq
+    rcases List.mem_append.mp (d.mem_pars_of_holeIn hin) with hq' | hq'
+    · rcases List.mem_append.mp hq' with hq'' | hq''
+      · exact absurd (isApp_of_ne_var_hole (d.lsApp q hq'')) (by rw [happ]; simp)
+      · obtain ⟨p, hp, hvar⟩ := d.ysVar q hq''
+        exact absurd hvar (hno p (d.mem_ls_iff.mp hp))
+    · exact hq'
+
+end GroupsDet
 
 /-! ### The three groups rename with the context
 
@@ -269,24 +343,24 @@ end Cuts
 section Assemble
 
 variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Kinds S]
-  [DecidablePred (Kinds.Pub (S := S))]
 
-/-- **The decompositions of a term**, proofs and all: the context is the only choice left. -/
-def decompList {τ₀ : S.Srt} (l : Term S α τ₀) : List (Decomp l) :=
-  (ctxList l).attach.map fun D =>
-    { ctx := D.1
-      pubCtx := pubTerm_of_mem_ctxList D.2
-      inst := inst_of_mem_ctxList D.2
-      ls := lsOf D.1
-      ys := ysOf D.1
-      zs := zsOf D.1
+/-- **A decomposition at a given context**, with the three groups listed the way the enumeration
+lists them: the context is the only choice left. -/
+def decompOf {τ₀ : S.Srt} {l : Term S α τ₀} (D : Term S (Hole S α) τ₀) (hpub : PubTerm D)
+    (hinst : D.subst (fun _ m => m) = l) : Decomp l :=
+    { ctx := D
+      pubCtx := hpub
+      inst := hinst
+      ls := lsOf D
+      ys := ysOf D
+      zs := zsOf D
       mem_pars := fun q => by
         rw [List.append_assoc, List.mem_append, List.mem_append, mem_lsOf, mem_ysOf, mem_zsOf]
         refine ⟨fun h => ?_, ?_⟩
         · by_cases happ : isApp q.2 = true
           · exact Or.inl ⟨h, happ⟩
           · rw [Bool.not_eq_true] at happ
-            by_cases hy : ∃ p ∈ lsOf D.1, HoleVarIn q p.2
+            by_cases hy : ∃ p ∈ lsOf D, HoleVarIn q p.2
             · exact Or.inr (Or.inl ⟨h, happ, hy⟩)
             · exact Or.inr (Or.inr ⟨h, happ, by
                 intro p hp hc
@@ -294,14 +368,14 @@ def decompList {τ₀ : S.Srt} (l : Term S α τ₀) : List (Decomp l) :=
         · rintro (⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩) <;> exact h
       nodup := by
         refine List.Nodup.append (List.Nodup.append ?_ ?_ ?_) ?_ ?_
-        · exact List.Nodup.filter _ (nodup_holeList D.1)
-        · exact List.Nodup.filter _ (nodup_holeList D.1)
+        · exact List.Nodup.filter _ (nodup_holeList D)
+        · exact List.Nodup.filter _ (nodup_holeList D)
         · intro q hq hq'
           rw [mem_lsOf] at hq
           rw [mem_ysOf] at hq'
           rw [hq.2] at hq'
           exact absurd hq'.2.1 (by simp)
-        · exact List.Nodup.filter _ (nodup_holeList D.1)
+        · exact List.Nodup.filter _ (nodup_holeList D)
         · intro q hq hq'
           rw [List.mem_append] at hq
           rw [mem_zsOf] at hq'
@@ -319,6 +393,63 @@ def decompList {τ₀ : S.Srt} (l : Term S α τ₀) : List (Decomp l) :=
       zsVar := fun q hq => by
         obtain ⟨-, happ, hno⟩ := mem_zsOf.mp hq
         exact ⟨exists_var_of_not_isApp happ, hno⟩ }
+
+/-! ### A decomposition read at the enumeration's order
+
+The `Decomp` structure's fields pin the *partition* of the context's holes into the three groups —
+`ls` are the holes whose term is an application, `ys` the variable holes occurring in one of them,
+`zs` the rest — but not the **order** inside a group, and the enumeration makes one. That is the
+`Context` rules' second free choice (finding 140's cousin), and it is free in the sense that
+matters: every premise of the two rules reads the three lists by membership, so a step taken at one
+order is a step taken at any other, with a conclusion whose block is permuted. `Decomp.canon` is
+the reading the enumeration makes, and the three `mem_canon_*_iff` lemmas are what carries a premise
+across.
+-/
+
+section Canon
+
+variable {τ₀ : S.Srt} {l : Term S α τ₀}
+
+/-- **The decomposition read at the enumeration's order**: the same context, the three groups
+listed as `lsOf`, `ysOf` and `zsOf` list them. -/
+def _root_.Procedure.Decomp.canon (d : Decomp l) : Decomp l :=
+  decompOf d.ctx d.pubCtx d.inst
+
+@[simp] theorem _root_.Procedure.Decomp.canon_ctx (d : Decomp l) : d.canon.ctx = d.ctx := rfl
+
+@[simp] theorem _root_.Procedure.Decomp.canon_ls (d : Decomp l) : d.canon.ls = lsOf d.ctx := rfl
+
+@[simp] theorem _root_.Procedure.Decomp.canon_ys (d : Decomp l) : d.canon.ys = ysOf d.ctx := rfl
+
+@[simp] theorem _root_.Procedure.Decomp.canon_zs (d : Decomp l) : d.canon.zs = zsOf d.ctx := rfl
+
+theorem _root_.Procedure.Decomp.mem_canon_ls_iff (d : Decomp l) {q : Sigma (Hole S α)} :
+    q ∈ d.canon.ls ↔ q ∈ d.ls := by rw [Decomp.canon_ls, ← d.mem_ls_iff]
+
+theorem _root_.Procedure.Decomp.mem_canon_ys_iff (d : Decomp l) {q : Sigma (Hole S α)} :
+    q ∈ d.canon.ys ↔ q ∈ d.ys := by rw [Decomp.canon_ys, ← d.mem_ys_iff]
+
+theorem _root_.Procedure.Decomp.mem_canon_zs_iff (d : Decomp l) {q : Sigma (Hole S α)} :
+    q ∈ d.canon.zs ↔ q ∈ d.zs := by rw [Decomp.canon_zs, ← d.mem_zs_iff]
+
+theorem _root_.Procedure.Decomp.mem_canon_pars_iff (d : Decomp l) {q : Sigma (Hole S α)} :
+    q ∈ d.canon.pars ↔ q ∈ d.pars := by
+  rw [Decomp.pars, Decomp.pars, List.mem_append, List.mem_append, List.mem_append,
+    List.mem_append, d.mem_canon_ls_iff, d.mem_canon_ys_iff, d.mem_canon_zs_iff]
+
+/-- **Being proper is a property of the context**, so it survives the reordering. -/
+theorem _root_.Procedure.Decomp.canon_proper (d : Decomp l) (h : d.Proper) : d.canon.Proper := h
+
+end Canon
+
+section Enumerate
+
+variable [DecidablePred (Kinds.Pub (S := S))] {τ₀ : S.Srt} {l : Term S α τ₀}
+
+/-- **The decompositions of a term**, proofs and all. -/
+def decompList {τ₀ : S.Srt} (l : Term S α τ₀) : List (Decomp l) :=
+  (ctxList l).attach.map fun D =>
+    decompOf D.1 (pubTerm_of_mem_ctxList D.2) (inst_of_mem_ctxList D.2)
 
 /-- **And every decomposition that lists its holes as the enumeration does is in the list.** The
 structure's own fields pin the *partition* — a hole goes to `ls` when its term is not a variable, to
@@ -340,6 +471,12 @@ theorem mem_decompList {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
   subst hys
   subst hzs
   rfl
+
+/-- **And the canonical reading of a decomposition is one of the enumeration's.** -/
+theorem _root_.Procedure.Decomp.canon_mem_decompList (d : Decomp l) : d.canon ∈ decompList l :=
+  mem_decompList d.canon rfl rfl rfl
+
+end Enumerate
 
 end Assemble
 
