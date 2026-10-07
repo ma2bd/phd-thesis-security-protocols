@@ -433,6 +433,68 @@ theorem exists_unify_of_isubst_eq [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ 
     · rw [val_apply_eq u i (default : ι), val_apply_eq v i (default : ι)]
       exact hmgu
 
+/-- **The same for a *system* of value equations**, which is what the two `Context` rules unify:
+their premise runs over the decomposition's `lᵢ`, and with one index each pair is one first-order
+equation, so §2.2's algorithm applies to the list unchanged — and the records it makes are the list
+those rules keep. -/
+theorem exists_unify_of_isubst_eqs [Subsingleton ι] {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+    (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ))
+    (heq : ∀ e ∈ es, Val.isubst lv e.2.1 = Val.isubst lv e.2.2) :
+    ∃ (N : Nat) (σ : Assoc S α),
+      (∀ n, N ≤ n → unify n
+          (es.map fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α)) []
+        = .success σ) ∧
+      (∀ e ∈ es, Val.isubst (diag (Assoc.toSubst σ)) e.2.1
+        = Val.isubst (diag (Assoc.toSubst σ)) e.2.2) ∧
+      (∀ p : Sigma α, p ∉ Assoc.dom σ → Assoc.toSubst σ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ Assoc.dom σ, ∃ e ∈ es, p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧
+      (Assoc.dom σ).Nodup ∧
+      (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, q ∉ Assoc.dom σ) ∧
+      (∀ p ∈ Assoc.dom σ, ∀ q ∈ (Assoc.toSubst σ p.1 p.2).varFinset, ∃ e ∈ es,
+        q ∈ Val.vars e.2.1 ∪ Val.vars e.2.2) ∧
+      (∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+        (∀ e ∈ es, Val.isubst lv₂ e.2.1 = Val.isubst lv₂ e.2.2) →
+          compFo (Assoc.toSubst σ) lv₂ = lv₂) ∧
+      ∀ i : ι, Mgu (Assoc.toSubst σ) (es.map fun e => (⟨e.1, e.2.1 i, e.2.2 i⟩ : Rule S α)) := by
+  classical
+  set eqs : Eqns S α :=
+    es.map (fun e => (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α)) with heqs
+  have hmemvars : ∀ p : Sigma α,
+      p ∈ eqnVars eqs ↔ ∃ e ∈ es, p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2 := by
+    rw [heqs]
+    exact mem_eqnVars_map_iff es (default : ι)
+  -- every assignment that identifies the pairs unifies the problem, read at the one index
+  have hunif : ∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
+      (∀ e ∈ es, Val.isubst lv₂ e.2.1 = Val.isubst lv₂ e.2.2) → ∀ i : ι,
+      UnifiesAll (fun υ y => lv₂ υ y i) eqs := by
+    intro lv₂ heq₂ i e he
+    rw [heqs] at he
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    rw [show (fun (υ : S.Srt) (z : α υ) => lv₂ υ z i) = fun υ z => lv₂ υ z (default : ι) from
+      funext fun υ => funext fun z => by rw [Subsingleton.elim i (default : ι)]]
+    exact (isubst_eq_iff (default : ι)).mp (heq₂ e' he')
+  obtain ⟨N, hN⟩ := exists_unify (eqnVars eqs).card eqs [] le_rfl
+  cases hans : unify N eqs [] with
+  | outOfFuel => exact absurd hans hN
+  | fail =>
+    exact absurd ⟨hunif lv heq (default : ι), solves_nil _⟩
+      (unify_fail N eqs [] hans fun υ y => lv υ y (default : ι))
+  | success σ =>
+    obtain ⟨hmgu, -, himgIn, -, -⟩ := unify_spec hans
+    refine ⟨N, σ, fun n hn => unify_success_mono hn hans, fun e he => ?_,
+      fun p hp => Assoc.toSubst_eq_var_of_not_mem_dom hp,
+      fun p hp => (hmemvars p).mp (unify_dom_subset hans hp),
+      unify_dom_nodup hans, fun p hp q hq => unify_img_not_mem_dom hans hp hq,
+      fun p hp q hq => (hmemvars q).mp (himgIn p (unify_dom_subset hans hp) q hq),
+      fun lv₂ heq₂ => compFo_of_mgu hmgu (hunif lv₂ heq₂), fun i => ?_⟩
+    · refine (isubst_diag_eq_iff (default : ι)).mpr
+        (hmgu.unifies (⟨e.1, e.2.1 (default : ι), e.2.2 (default : ι)⟩ : Rule S α) ?_)
+      rw [heqs]
+      exact List.mem_map.mpr ⟨e, he, rfl⟩
+    · rw [Subsingleton.elim i (default : ι), ← heqs]
+      exact hmgu
+
+
 
 end Constrain
 

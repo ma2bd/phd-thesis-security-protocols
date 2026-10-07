@@ -162,6 +162,24 @@ theorem isubst_updVars_eq_of_match [DecidableEq (Sigma α)]
   rw [val_apply_eq (Val.isubst lv t) j i₀, heq]
   rfl
 
+/-- **The variables of the problem a list of pairs poses are the pairs' own**, there being one
+index. -/
+theorem mem_eqnVars_map_iff [DecidableEq (Sigma α)]
+    (es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ)) (i₀ : ι) (p : Sigma α) :
+    p ∈ eqnVars (es.map fun e => (⟨e.1, e.2.1 i₀, e.2.2 i₀⟩ : Rule S α)) ↔
+      ∃ e ∈ es, p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2 := by
+  rw [mem_eqnVars_iff]
+  constructor
+  · rintro ⟨e, he, hp⟩
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    refine ⟨e', he', ?_⟩
+    rw [vars_eq_varFinset e'.2.1 i₀, vars_eq_varFinset e'.2.2 i₀]
+    simpa using hp
+  · rintro ⟨e, he, hp⟩
+    refine ⟨⟨e.1, e.2.1 i₀, e.2.2 i₀⟩, List.mem_map.mpr ⟨e, he, rfl⟩, ?_⟩
+    rw [vars_eq_varFinset e.2.1 i₀, vars_eq_varFinset e.2.2 i₀] at hp
+    simpa using hp
+
 /-- **The same for a *system* of value equations, read off a most general unifier of it.** The two
 `Context` rules unify `n` pairs at once (their premise `hunif` runs over the decomposition's `lᵢ`),
 and with one index each pair is one first-order equation, so §2.2's algorithm applies to the list
@@ -192,19 +210,8 @@ theorem unifier_data_of_mgu [DecidableEq (Sigma α)]
   -- the variables of the problem are the pairs'
   have hvars : ∀ p : Sigma α,
       p ∈ eqnVars eqs ↔ ∃ e ∈ es, p ∈ Val.vars e.2.1 ∪ Val.vars e.2.2 := by
-    intro p
-    rw [mem_eqnVars_iff]
-    constructor
-    · rintro ⟨e, he, hp⟩
-      rw [heqs] at he
-      obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
-      refine ⟨e', he', ?_⟩
-      rw [vars_eq_varFinset e'.2.1 i₀, vars_eq_varFinset e'.2.2 i₀]
-      simpa using hp
-    · rintro ⟨e, he, hp⟩
-      refine ⟨⟨e.1, e.2.1 i₀, e.2.2 i₀⟩, by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩, ?_⟩
-      rw [vars_eq_varFinset e.2.1 i₀, vars_eq_varFinset e.2.2 i₀] at hp
-      simpa using hp
+    rw [heqs]
+    exact mem_eqnVars_map_iff es i₀
   refine ⟨((eqnVars eqs).filter fun p => μ p.1 p.2 ≠ Term.var p.2).toList,
     fun e he => (isubst_diag_eq_iff i₀).mpr (hm.unifies ⟨e.1, e.2.1 i₀, e.2.2 i₀⟩
       (by rw [heqs]; exact List.mem_map.mpr ⟨e, he, rfl⟩)),
