@@ -56,6 +56,58 @@ def headNotPub [Kinds S] [DecidablePred (Kinds.Pub (S := S))] {τ : S.Srt} :
     (ts : (i : Fin (S.arity f)) → Term S α (S.argSort f i)) :
     headNotPub (Term.app f hf ts) = !decide (Kinds.Pub f) := rfl
 
+/-! ## Relate
+
+The seventh rule, and the simplest of all: it asks for an environment rule and a fresh variable of
+its sort, and appends the constraint that asks for that rule's value, the equation between the two
+recipes, and the normality condition. Two premises, one of them the freshness the supply gives.
+-/
+
+section Relate
+
+variable [Fresh S α]
+
+/-- **`Relate` at a given environment rule.** -/
+def relateAt (V : Finset (Sigma α)) (Γ : XSystem S α ι) (itR : XItem S α ι) :
+    List (XSystem S α ι) := by
+  cases itR with
+  | @know τ M t =>
+    exact [Γ ++ [XItem.ded (Fresh.fresh V τ) t,
+      XItem.eqn [] (Term.var (Fresh.fresh V τ)) M, XItem.norm t]]
+  | _ => exact []
+
+theorem relateAt_know (V : Finset (Sigma α)) (Γ : XSystem S α ι) {τ : S.Srt} (M : Term S α τ)
+    (t : Val S α ι τ) :
+    relateAt V Γ (XItem.know M t) =
+      [Γ ++ [XItem.ded (Fresh.fresh V τ) t,
+        XItem.eqn [] (Term.var (Fresh.fresh V τ)) M, XItem.norm t]] := by
+  simp [relateAt]
+
+/-- **Soundness at an environment rule.** -/
+theorem relateAt_sound [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+    {V : Finset (Sigma α)} {Γ : XSystem S α ι} {itR : XItem S α ι} {Δ : XSystem S α ι}
+    (hV : ∀ p ∈ xVars Γ, p ∈ V) (hR : itR ∈ Γ)
+    (h : Δ ∈ relateAt V Γ itR) : XMainStep R Γ Δ := by
+  cases itR with
+  | know M t =>
+    rw [relateAt_know, List.mem_singleton] at h
+    subst h
+    exact XMainStep.relate _ hR fun hc => Fresh.fresh_notMem V _ (hV _ hc)
+  | _ => exact absurd h (by simp [relateAt])
+
+/-- **The enumerator**: every environment rule of the system. -/
+def stepRelate [DecidableEq (Sigma α)] [Fintype ι] (Γ : XSystem S α ι) : List (XSystem S α ι) :=
+  Γ.flatMap fun itR => relateAt (xVarsFinset Γ) Γ itR
+
+/-- **Soundness.** -/
+theorem stepRelate_sound [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] {R : Rules S α}
+    {Γ Δ : XSystem S α ι} (h : Δ ∈ stepRelate Γ) :
+    XMainStep R Γ Δ := by
+  rw [stepRelate, List.mem_flatMap] at h
+  obtain ⟨itR, hitR, h⟩ := h
+  exact relateAt_sound (fun p hp => mem_xVarsFinset.mpr hp) hitR h
+
+end Relate
 variable [DecidableEq (Sigma α)]
 
 /-! ## Coalesce
@@ -807,5 +859,6 @@ theorem stepDiscard_sound [Subsingleton ι] {Γ Δ : XSystem S α ι} (h : Δ �
   exact discardAt_sound h
 
 end Discard
+
 
 end Compute

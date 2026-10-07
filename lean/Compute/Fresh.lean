@@ -1,4 +1,6 @@
+import Compute.Assoc
 import Compute.Finsets
+import Preliminaires.RuleRenaming
 
 /-!
 # A deterministic supply of fresh variables
@@ -94,6 +96,85 @@ theorem freshFam_inj : ∀ {n : Nat} (ss : Fin n → S.Srt) (V : Finset (Sigma �
         exact congrArg Fin.succ (freshFam_inj (fun k => ss k.succ) _ i j h)
 
 end Family
+
+
+/-! ## A fresh renaming
+
+`Narrowing` and the two `Context` rules read a **fresh rule issued from `R`**: a renaming of a rule
+of `R` whose variables avoid `var(Σ)`. The set they read is therefore `renClosure R`, over which
+§4.1's convention is a theorem rather than a hypothesis (`xRulesFresh_renClosure`) — and what an
+enumerator needs is the renaming itself, as data.
+
+It is an `Assoc` whose images are variables, built by minting one against the set grown by the ones
+before it, exactly as `freshFam` does. Injectivity is not asked for: `IsRen` only says the images
+are variables, and that is all `mem_renClosure_subst` needs.
+-/
+
+section Renaming
+
+variable [DecidableEq (Sigma α)] [Fresh S α]
+
+/-- **A renaming of the variables in a list, fresh for `V`.** -/
+def freshRenList (V : Finset (Sigma α)) : List (Sigma α) → Assoc S α
+  | [] => []
+  | p :: ps =>
+    ⟨p.1, p.2, Term.var (Fresh.fresh V p.1)⟩ ::
+      freshRenList (insert (⟨p.1, Fresh.fresh V p.1⟩ : Sigma α) V) ps
+
+@[simp] theorem freshRenList_nil (V : Finset (Sigma α)) :
+    freshRenList V ([] : List (Sigma α)) = [] := rfl
+
+theorem freshRenList_cons (V : Finset (Sigma α)) (p : Sigma α) (ps : List (Sigma α)) :
+    freshRenList V (p :: ps) =
+      (⟨p.1, p.2, Term.var (Fresh.fresh V p.1)⟩ : (τ : S.Srt) × α τ × Term S α τ) ::
+        freshRenList (insert (⟨p.1, Fresh.fresh V p.1⟩ : Sigma α) V) ps := rfl
+
+/-- **Its entries are variables, and fresh ones.** -/
+theorem freshRenList_img : ∀ (V : Finset (Sigma α)) (ps : List (Sigma α))
+    (e : (τ : S.Srt) × α τ × Term S α τ), e ∈ freshRenList V ps →
+      ∃ y : α e.1, e.2.2 = Term.var y ∧ (⟨e.1, y⟩ : Sigma α) ∉ V
+  | _, [], _, he => by simp at he
+  | V, p :: ps, e, he => by
+    rw [freshRenList_cons, List.mem_cons] at he
+    rcases he with rfl | he
+    · exact ⟨Fresh.fresh V p.1, rfl, Fresh.fresh_notMem V p.1⟩
+    · obtain ⟨y, hy, hny⟩ := freshRenList_img _ ps e he
+      exact ⟨y, hy, fun hc => hny (Finset.mem_insert_of_mem hc)⟩
+
+/-- **Its domain is the list it was given.** -/
+theorem dom_freshRenList : ∀ (V : Finset (Sigma α)) (ps : List (Sigma α)),
+    Assoc.dom (freshRenList V ps) = ps
+  | _, [] => rfl
+  | V, p :: ps => by
+    rw [freshRenList_cons, Assoc.dom_cons, dom_freshRenList _ ps]
+
+/-- **So it is a renaming.** -/
+theorem isRen_freshRenList (V : Finset (Sigma α)) (ps : List (Sigma α)) :
+    IsRen (Assoc.toSubst (freshRenList V ps)) := by
+  intro τ x
+  cases hf : Assoc.find? (freshRenList V ps) τ x with
+  | none => exact ⟨x, Assoc.toSubst_eq_var_of_not_mem_dom (Assoc.not_mem_dom_of_find?_eq_none hf)⟩
+  | some u =>
+    obtain ⟨y, hy, -⟩ := freshRenList_img V ps _ (Assoc.mem_of_find?_eq_some hf)
+    have hy' : u = Term.var y := hy
+    exact ⟨y, by rw [Assoc.toSubst_of_find?_eq_some hf, hy']⟩
+
+/-- **And it sends the list's variables outside `V`.** -/
+theorem freshRenList_fresh (V : Finset (Sigma α)) (ps : List (Sigma α)) {p : Sigma α}
+    (hp : p ∈ ps) {q : Sigma α}
+    (hq : q ∈ (Assoc.toSubst (freshRenList V ps) p.1 p.2).varFinset) : q ∉ V := by
+  cases hf : Assoc.find? (freshRenList V ps) p.1 p.2 with
+  | none =>
+    exact absurd ((dom_freshRenList V ps) ▸ Assoc.not_mem_dom_of_find?_eq_none hf) (by
+      simpa using hp)
+  | some u =>
+    obtain ⟨y, hy, hny⟩ := freshRenList_img V ps _ (Assoc.mem_of_find?_eq_some hf)
+    have hy' : u = Term.var y := hy
+    rw [Assoc.toSubst_of_find?_eq_some hf, hy', Term.varFinset_var,
+      Finset.mem_singleton] at hq
+    exact hq ▸ hny
+
+end Renaming
 
 /-! ## The instance at the tool's variables
 

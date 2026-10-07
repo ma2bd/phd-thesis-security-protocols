@@ -6,5 +6,6 @@ import Compute.Unify
 import Compute.Splits
 import Compute.Fresh
 import Compute.Deduce
+import Compute.Narrow
 import Compute.Steps
 import Compute.Smoke

@@ -4,6 +4,7 @@ import Compute.Match
 import Compute.Rewrite
 import Compute.Unify
 import Compute.Steps
+import Compute.Narrow
 import Procedure.Equations
 import Specification.Handshake
 
@@ -193,5 +194,24 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
     [.pub w, .know (Term.var w) (fun _ => nmT 1),
       .know (fT (Term.var w)) (fun _ => fT (nmT 1))]
   ((stepDiscard Γ).length, ((stepDiscard Γ).head?.map List.length).getD 0)
+
+-- **And the seventh rule's**, the simplest: one new constraint, one equation and one normality
+-- condition appended per environment rule, the fresh variable coming from the supply.
+/-- info: (1, 5) -/
+#guard_msgs in
+#eval
+  let w : var () := 2
+  let Γ : Procedure.XSystem sig var Unit := [.pub w, .know (Term.var w) (fun _ => nmT 1)]
+  ((stepRelate Γ).length, ((stepRelate Γ).head?.map List.length).getD 0)
+
+-- **And the syntactic replacement computes**: `enc(a,b)` inside `f(enc(a,b))` becomes `c`, and a
+-- term the redex does not occur in is unchanged.
+/-- info: (true, true) -/
+#guard_msgs in
+#eval
+  let ρ : ElemRepl sig var :=
+    { head := .enc, args := args₂ (nmT 1) (nmT 2), target := chanT }
+  (decide (replaceSyn ρ (fT (encT (nmT 1) (nmT 2))) = fT chanT),
+   decide (replaceSyn ρ (fT (nmT 3)) = fT (nmT 3)))
 
 end Compute
