@@ -409,8 +409,9 @@ block carries the constants at the `z`-holes besides, which a renaming fixes.
 (`stepFail_eq_false_of_preResolved`).
 
 **What the coverings are read at**, and this is finding 140's kind rather than the rules', is three
-choices the rules leave free and an enumerator fixes: the **cut** a `Context` block goes at (the rule
-allows any `Γ₁ ++ Γ₂`, the enumerator takes `Γ₂ = []`), the **record list** every rule that unifies
+choices the rules leave free and an enumerator fixes: the **cut** a `Context` block goes at (the
+rule allows any `Γ₁ ++ Γ₂`, the enumerator takes `Γ₂ = []`), the **record list** every rule that
+unifies
 keeps, and the **order** in which a decomposition lists each group of holes — the `Decomp`
 structure's fields pinning the partition but not the order. All three are the thesis' sets read as
 lists, and they are exactly what the obligation `XStdEnum` carries beyond the per-rule content: that
