@@ -273,6 +273,21 @@ one rule is a disjunction — it does not apply, or its term does not unify — 
 constraint is that *every* rule of the system passes it. `Fail` answers `none`, so what it
 enumerates is a **verdict**, and the test is a `Bool` throughout.
 
+*And its test is sound but not complete, which is worth being precise about.* The rule's premise
+quantifies over the substitutions `μ` that meet the **side conditions** `Project` would impose —
+`FoOk`, the support inside the problem's variables, the images avoiding the support and what the
+system has resolved, freshness against what the system introduces — so a constraint also fails when
+a unifier *exists* but every such `μ` is inadmissible, and the test, which asks only whether a
+unifier exists, does not see that. Two things keep the gap empty where the chapter works. `Fail`
+asks the constraint's head to be **private**, and in a signature whose private symbols are all
+*names* — constants, which is `Kinds.nm_arity` and the thesis' own setting — the value is a
+constant, so the only unifiers are the empty one and one that sends a frame rule's *variable* to it;
+and a frame rule whose value is a variable the system has resolved is what `XValsOk`, an invariant
+the derivation carries, forbids. Strengthening the test to "no unifier, **or** the unifier it finds
+breaks a side condition" would close the gap in general, and its soundness is finding 134's reading
+of `supp(σ)σ` — that the record list is the support and not a padded one — which is the same reading
+`Constrain`'s completeness already takes.
+
 **With those four, `XStep` is covered**: `Coalesce`, `Imitate`, `Project`, `Fail` are the whole of
 Table 4.1 as the development states it.
 
