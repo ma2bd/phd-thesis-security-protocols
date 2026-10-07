@@ -1276,6 +1276,73 @@ theorem sol_of_backward [Kinds S] [∀ υ : S.Srt, Infinite (α υ)]
   · intro Δ₁ Δ₂ ν y hdec' hinv j
     exact hded Δ₁ (Δ₂ ++ Γ₂) ν y (by rw [hdec, hdec']; simp) hinv j
 
+/-! ### Two of the five hypotheses, discharged
+
+The inversion is the `Σ`-side theorem read through the pairing, and the equation's being read in
+the prefix's frame rather than the whole system's costs nothing: a well-formed system binds each
+variable once, so a parameter of the prefix is not bound again, and the two frames agree where the
+recipe's parameters are.
+-/
+
+/-- **A well-formed system binds a variable once**, so a later block does not rebind what an
+earlier one did. -/
+theorem not_mem_csBound_of_sysWF : ∀ {Γ Δ : CSystem S α ι}, SysWF (Γ ++ Δ) →
+    ∀ p ∈ csBound Γ, p ∉ csBound Δ := by
+  intro Γ Δ
+  induction Δ using List.reverseRecOn with
+  | nil => intro _ p _; simp
+  | append_singleton Δ it ih =>
+    intro h p hp
+    rw [← List.append_assoc] at h
+    obtain ⟨hwf, hnew, -⟩ := h.snoc_inv
+    rw [csBound_append, Set.mem_union, not_or]
+    refine ⟨ih hwf p hp, ?_⟩
+    intro hc
+    rw [csBound, Set.mem_ofPred_eq, List.map_cons, List.map_nil, List.mem_singleton] at hc
+    exact hnew p hc.symm (by rw [csBound_append]; exact Or.inl hp)
+
+/-- **The frame of a prefix agrees with the whole system's** where a recipe's parameters are. -/
+theorem dsubst_fo_prefix [Kinds S] {Γ₁ Γ₂ : CSystem S α ι}
+    (hwf : SysWF (Γ₁ ++ Γ₂)) {τ : S.Srt} {M : Term S α τ} (hM : Recipe Γ₁ M) (i : ι) :
+    dsubst (fo θ (Γ₁ ++ Γ₂)) M i = dsubst (fo θ Γ₁) M i :=
+  subst_congr_of_vars fun ν y hy =>
+    congrFun (fo_append_of_not_mem (θ := θ)
+      (not_mem_csBound_of_sysWF hwf ⟨ν, y⟩ (csPars_subset_csBound Γ₁ (hM.2 hy)))) i
+
+/-- **The `hlink` hypothesis, discharged at every prefix.** The equation holds in the whole
+system's frame — that is ¬(2) together with `θ, λ ⊨ Σ`, through `conv_dsubst_of_xLinked` — and the
+prefix's frame agrees with it where the two recipes' parameters are. -/
+theorem conv_dsubst_of_xLinked_prefix [Kinds S] {Γ : XSystem S α ι} {Γ₁ Γ₂ : CSystem S α ι}
+    {rc θ₀' : Subst S α α} {V : Set (Sigma α)} (hwf' : SysWF (Γ₁ ++ Γ₂))
+    (hfresh : ∀ Zs ∈ xBinders (xSubstSo rc Γ),
+      FrameFresh (ofCSystem (Γ₁ ++ Γ₂)) (fo θ₀' (Γ₁ ++ Γ₂)) Zs)
+    (hvalid : ∀ (Zs : List (Sigma α)) (υ : S.Srt) (M N : Term S α υ),
+      XItem.eqn Zs M N ∈ xSubstSo rc Γ →
+        Val.Eqv E (xEval (ofCSystem (Γ₁ ++ Γ₂)) (fo θ₀' (Γ₁ ++ Γ₂)) M)
+          (xEval (ofCSystem (Γ₁ ++ Γ₂)) (fo θ₀' (Γ₁ ++ Γ₂)) N))
+    (hlinked : XLinked V θ rc Γ) {p : Sigma α} (hp : p ∈ V)
+    (hθ : Recipe Γ₁ (θ p.1 p.2)) (hrc : Recipe Γ₁ (rc p.1 p.2)) (i : ι) :
+    Conv E ((θ p.1 p.2).subst fun ν y => fo θ₀' Γ₁ ν y i)
+      ((rc p.1 p.2).subst fun ν y => fo θ₀' Γ₁ ν y i) := by
+  have hmono : csPars Γ₁ ⊆ csPars (Γ₁ ++ Γ₂) := by
+    rw [csPars_append]; exact Set.subset_union_left
+  have h := conv_dsubst_of_xLinked hwf' hfresh hvalid hlinked hp (hθ.mono hmono)
+    (hrc.mono hmono) i
+  rwa [dsubst_fo_prefix hwf' hθ, dsubst_fo_prefix hwf' hrc] at h
+
+/-- **The inversion hypothesis, discharged at `Σ`**: the canonical solution read through the pairing
+is `Σ`'s own canonical recipe, and `subst_replaceConsts_canonFrom_of_xSatBy` inverts it. -/
+theorem invert_csRead_canonFrom [Kinds S] {R : Rules S α} {weak : Bool} {Γ : XSystem S α ι}
+    {Γ' : CSystem S α ι} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    {W : ∀ υ : S.Srt, α υ → α υ} (hc : FreshConsts E Γ) (hwf : XSysWF Γ)
+    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ) (hsat : XSatBy E R weak rc lv Γ)
+    {υ : S.Srt} {z : α υ} (hz : (⟨υ, z⟩ : Sigma α) ∉ csPars Γ')
+    (hW : (⟨υ, W υ z⟩ : Sigma α) ∈ xSoVars Γ) :
+    (replaceConsts hc.backSo (csRead W Γ' (canonFrom hc.rc₀ hc.lv₀ Γ).1 υ z)).subst rc
+      = rc υ (W υ z) := by
+  rw [csRead_of_not_mem hz]
+  exact subst_replaceConsts_canonFrom_of_xSatBy hc hwf hsep hsat υ (W υ z) hW
+
 /-- **¬(2) ⇒ ¬(1), with `κ` in place**: the backward half of `prop:syst_resolus`(2), every piece
 supplied and nothing left inside. What remains outside are the thesis' own assumptions, grouped
 here as they are made there — the constants of clause 1 are fresh for the input and for the two
