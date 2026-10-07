@@ -120,6 +120,12 @@ theorem exists_normalForm (hterm : Terminating r) (a : α) : ∃ b, NormalFormOf
     exact ⟨c, .head hab hbc, hc⟩
   · exact ⟨a, .refl, fun b hb => h ⟨b, hb⟩⟩
 
+/-- **Reduction is conversion**: the direction of Church–Rosser that needs no hypothesis. -/
+theorem eqvGen_of_reflTransGen {a b : α} (h : ReflTransGen r a b) : EqvGen r a b := by
+  induction h with
+  | refl => exact Relation.EqvGen.refl _
+  | tail _ hstep ih => exact Relation.EqvGen.trans _ _ _ ih (Relation.EqvGen.rel _ _ hstep)
+
 /-- Under confluence, normal forms are unique. -/
 theorem normalFormOf_unique (hconf : Confluent r) {a b₁ b₂ : α}
     (h₁ : NormalFormOf r a b₁) (h₂ : NormalFormOf r a b₂) : b₁ = b₂ := by

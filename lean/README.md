@@ -1254,3 +1254,23 @@ proved it along a derivation — so the correctness statement had to take the fr
 The invariant holds, rule by rule, on the strength of the two premises §4.3.5 already needed: the
 variables a rule invents are fresh for `var(Σ)`, and a unifier's images avoid its support, which is
 what makes a variable it moves leave the values for good.
+
+## The executable procedure (`Compute/`)
+
+`PLAN-TOOL.md` is the plan: six layers from decidable equality to a command-line tool, and the
+refinement proof that ties the executable back to the relations the chapter is about. Layers 0 and 1
+are done.
+
+| File | Layer | Contents |
+|---|---|---|
+| `Compute/DecEq.lean` | 0 | **equality of terms, decided**. No instance derives and none can: a `Term`'s arguments are a map out of a `Fin` rather than a constructor's fields. But `Fin n` is a `Fintype`, so equality of two argument families is decidable as soon as equality of their values is, and that is the recursion |
+| `Compute/Finsets.lean` | 0 | **the finite twins of the eight readings the rules test**. Six are *selector-shaped* — `{p | some p ∈ Γ.map sel}` for an item-level `sel` — so one construction and one bridge serve `xPars`, `xDed`, `xBound`, `xSolved`, `xSolvedFo` and `xSolvedSo`; `xIntro` and `xCovered` are unions over the items. The `Decidable (p ∈ xPars Γ)` instances compute when supplied explicitly but are **never found by resolution**, `Set` membership being a function application, so the executable computes with the `Finset`s and the `Set` statements stay for the proofs |
+| `Compute/Assoc.lean` | 1 | **a substitution as data**, with `find?`, `dom`, `toSubst` (the identity off its domain), and the two facts the matcher's proofs rest on: extending a list at the front leaves it alone on its own domain (`toSubst_append_of_disjoint`), and `Agrees` — every entry records `θ`'s value — which is a condition on the list's *entries*, hence maintained by consing |
+| `Compute/Match.lean` | 1 | **one-sided matching**, on a list of equations rather than a pair, because an `app`/`app` equation produces one equation per argument and pushing them onto the list is where the single dependent cast lives: once the heads are identified, the argument sorts agree. Fuel stands for `Eqns.measure`, the patterns' total size, and `matchTerm` supplies it, so the fuel is invisible from outside. Sound (`matchEqns_sound`), and **not vacuous** (`matchEqns_isSome`: a solvable list gets an answer) — together `matchTerm_isSome_iff : (∃ σ, matchTerm l t = some σ) ↔ ∃ θ, lθ = t` |
+| `Compute/Rewrite.lean` | 1 | **the equality oracle**. `ruleStep?` (one rule at the root, the sorts' agreement being the one `dif`), `rootStep?`, `step?` (innermost-first), `normalise`, `convDec`. Two statements per layer — soundness and *nothing is missed*: `step?_eq_none : step? R t = none → Normal R.toRules t`, which is why innermost-first is the right order, the recursion being left in exactly the situation `exists_rule_of_not_normal` inverts. Then the oracle: `conv_iff_normalise_eq (hconf) : Conv R.toRules u v ↔ u' = v'`. **The fuel is the honest form of the chapter's hypothesis** — a system that does not terminate has no normalisation function, so what is proved is that termination *supplies* the fuel (`exists_normalise`, `exists_convDec`), not that a fixed number does |
+| `Compute/Smoke.lean` | — | **the computability pins**. What the executable needs is not only that a predicate be decidable but that the instance *compute*: a `Decidable` built with `Classical.propDecidable` is useless to a tool, and `#eval` is the only check of that. Five `#guard_msgs`-pinned evaluations on §3.6's handshake signature — term equality, the finite readings, the frame and the evaluation of a recipe in it (which is the deduction oracle, deducibility over a frame *being* evaluation), matching, and normalisation of `E₀` — so that this file breaks rather than the tool if a classical instance ever appears on the path |
+
+Three `noncomputable` markers survive in the development, and **none is on the executable's path**:
+`updFam`, `XItem.rhsPair`/`xRhsOf` and `invIn`/`invOf` are each used once, inside an existence
+proof, where a classical choice costs nothing. Fifteen others were spurious and are gone, and with
+them **the frame and the evaluation of a recipe in it compute**.

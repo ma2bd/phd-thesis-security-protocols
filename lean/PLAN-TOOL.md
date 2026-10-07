@@ -1,7 +1,7 @@
 # From the formalisation to a tool
 
-The development proves the procedure correct, complete and terminating, and §4.6's criterion as a
-biconditional. None of that is *executable*: the rules are inductive **relations**, the readings are
+The development proves the procedure correct, complete and terminating, and §4.1's inclusion
+criterion — Proposition 4.5(2) — as a biconditional. None of that is *executable*: the rules are inductive **relations**, the readings are
 `Set`-valued, and the one existence theorem that looks like an algorithm — `exists_mgu` — is a
 strong induction on the number of variables with classical choice inside. This file is the plan for
 an executable procedure and a command-line tool, and for the refinement proof that ties the
@@ -59,7 +59,13 @@ Not in the way: the state type. `XSystem S α ι` is a list of items over `Term`
 **`DecidableEq (Term S α τ)` is done** (`Compute/DecEq.lean`): no instance derives and none can,
 the arguments being a map out of a `Fin` rather than a constructor's fields, but `Fin n` is a
 `Fintype`, so equality of two argument families is decidable as soon as equality of their values
-is — and that is the recursion. `Compute/Smoke.lean` pins it with `#guard_msgs` on an `#eval`,
+is — and that is the recursion. *One dead end not to retry.* The first attempt mirrored a term into
+an untyped tree whose arguments are a `List`, to decide equality there and transport it; that tree
+is a **nested** inductive, on which `deriving DecidableEq` reports that no handler applies and the
+`induction` tactic refuses to run at all, so the instance has to be hand-written anyway — at which
+point the mirror only adds an injectivity lemma. Deciding equality on `Term` directly costs one
+`Fintype.decidableForallFintype` and no casts. A parse-and-print type is a *layer 5* question, and
+should be shaped by the parser rather than by this. `Compute/Smoke.lean` pins it with `#guard_msgs` on an `#eval`,
 which is the only check that an instance *computes*: a `Decidable` built with
 `Classical.propDecidable` is useless to a tool, and this file breaks rather than the tool if one
 ever appears on the path.
@@ -88,12 +94,46 @@ proof.
 output, the `freshConsts` term of (3). §3.6's handshake example already supplies a signature, and it
 is what the smoke pins run on.
 
-### 1 · `Compute/Rewrite.lean` — the equality oracle
-One-step rewriting as a function, normalisation (`partial def` or fuel), and
-`decide (Conv E u v)` by comparing normal forms. `R` convergent and terminating are hypotheses of
-the chapter already; under them, normalisation decides `=_E` — which is what `XResolved`'s
-disequality and normality clauses need, and what `prop:syst_resolus`'s "oracle pour le problème du
-mot" is.
+### 1 · the equality oracle — **done**
+Three files, and the shape of all three is forced by the same obstacle: a `Term`'s arguments are a
+function, so the recursion that matches or rewrites them cannot be structural in the obvious way.
+
+**`Compute/Assoc.lean`** — a substitution as data: `Assoc S α = List ((τ : S.Srt) × α τ × Term S α τ)`
+with `find?`, `dom` and `toSubst`, the identity off its domain. Two facts carry the matcher's
+proofs: `toSubst_append_of_disjoint` (extending a list at the front leaves it alone on its own
+domain, so an equation checked against the bindings found so far stays checked) and `Agrees` —
+*every entry records `θ`'s value* — which is a condition on the list's **entries**, hence maintained
+by the only operation the matcher performs.
+
+**`Compute/Match.lean`** — one-sided matching, on a *list* of equations rather than a pair, because
+an `app`/`app` equation produces one equation per argument and pushing them onto the list is where
+the single dependent cast lives: once the two head symbols are identified, the argument sorts agree.
+Recursion is on fuel, with `Eqns.measure` (the patterns' total size) as what the fuel stands for;
+`matchTerm` supplies `size + 1` and the fuel is invisible from outside. Proved: `matchEqns_extends`
+(the answer extends the accumulator disjointly — the invariant the rest rests on), `matchEqns_sound`,
+`matchEqns_isSome` (*a solvable list gets an answer*, which is what stops a matcher that always
+fails from being correct), and the headline `matchTerm_isSome_iff : (∃ σ, matchTerm l t = some σ) ↔
+∃ θ, lθ = t`. One practical note: the definition dispatches on the two terms with tactic `cases`, so
+its generated equations are a `Term.casesOn`; the four the proofs want are derived once, each by
+`iota` reduction at an instantiated pattern, and every proof goes through those.
+
+**`Compute/Rewrite.lean`** — `ruleStep?` (one rule at the root, the sorts' agreement being the one
+`dif`), `rootStep?` (the first rule of the list that applies), `step?` (innermost-first: an argument
+if one can be rewritten, the root otherwise), `normalise` (fuel), `convDec`. Two statements per
+layer, soundness and *nothing is missed*: `step?_sound` and `step?_eq_none : step? R t = none →
+Normal R.toRules t`. The second is why innermost-first is the right order — it leaves the recursion
+in exactly the situation `exists_rule_of_not_normal` inverts, the lemma the two `Context` rules are
+read from. Then `normalise_normalFormOf`, `normalise_mono`, and the oracle itself:
+`conv_iff_normalise_eq (hconf) : Conv R.toRules u v ↔ u' = v'`.
+
+**The fuel is the honest form of the chapter's hypothesis.** A system that does not terminate has no
+normalisation function, so what is proved is that *termination supplies the fuel* —
+`exists_normalise` and `exists_convDec` — not that some fixed number does. Confluence is what makes
+two normal forms a decision, and termination is what makes them exist: `Convergent ℛ`, both halves,
+used exactly where the chapter uses them.
+
+`Preliminaires/ARS.lean` gained the one general fact these need, `eqvGen_of_reflTransGen`
+(reduction is conversion), which `Interreduction.lean` had been carrying in a term-level copy.
 
 ### 2 · `Compute/Unify.lean` — the unifier
 Martelli–Montanari on a list of equations with an occurs-check, returning the substitution as an
@@ -195,13 +235,18 @@ fits and the S-equivalence mode last.
 
 | layer | lines, executable only | lines, with the refinement proof |
 |---|---|---|
-| 0 Core | ~300 | ~500 |
-| 1 Rewrite | ~200 | ~600 |
+| 0 Core | ~300 | 270 (actual) |
+| 1 Rewrite | ~200 | 813 (actual) |
 | 2 Unify | ~300 | ~1500 |
 | 3 Steps | ~700 | ~3000 |
 | 4 Search | ~200 | ~600 |
 | 5 Tool | ~500 | ~500 |
 | | **~2200** | **~6700** |
+
+Layer 0 came in under the estimate because the `noncomputable` markers were spurious and the
+`Set`-level instances were abandoned rather than fought for; layer 1 came in over it because the
+dependent cast at an `app`/`app` pair forces the list-of-equations shape, and because *nothing is
+missed* — the half of each statement that a tool actually needs — costs as much as soundness.
 
 **Trusted first** gets a usable tool at ~2200 lines, with the chapter's theorems as the
 specification and the enumerators as the trusted gap; the refinement proofs then close that gap rule

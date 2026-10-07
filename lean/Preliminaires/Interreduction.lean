@@ -146,12 +146,6 @@ theorem reduct_confluent (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (nf 
   · rw [hb]; exact reflTransGen_reduct_nf hnf hvf hconv b
   · rw [hc]; exact reflTransGen_reduct_nf hnf hvf hconv c
 
-theorem eqvGen_of_reflTransGen {τ : S.Srt} {r : Term S α τ → Term S α τ → Prop}
-    {a b : Term S α τ} (h : ReflTransGen r a b) : EqvGen r a b := by
-  induction h with
-  | refl => exact Relation.EqvGen.refl _
-  | tail _ hstep ih => exact Relation.EqvGen.trans _ _ _ ih (Relation.EqvGen.rel _ _ hstep)
-
 theorem conv_reduct_iff (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (nf τ t))
     (hvf : VariantFree R) (hconv : Convergent R) {τ : S.Srt} (s t : Term S α τ) :
     Conv (thesisReduct R nf) s t ↔ Conv R s t := by
@@ -159,7 +153,7 @@ theorem conv_reduct_iff (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (nf �
   · intro h
     induction h with
     | rel x y hxy =>
-      exact eqvGen_of_reflTransGen (stepReduct_transGen hnf hxy).to_reflTransGen
+      exact ARS.eqvGen_of_reflTransGen (stepReduct_transGen hnf hxy).to_reflTransGen
     | refl x => exact Relation.EqvGen.refl x
     | symm _ _ _ ih => exact Relation.EqvGen.symm _ _ ih
     | trans _ _ _ _ _ ih1 ih2 => exact Relation.EqvGen.trans _ _ _ ih1 ih2
@@ -167,8 +161,8 @@ theorem conv_reduct_iff (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (nf �
     obtain ⟨c, hsc, htc⟩ := ARS.joinable_of_eqvGen (hconv.2 τ) h
     have h1 : nf τ s = nf τ c := nf_eq_of_reflTransGen hnf hconv.2 hsc
     have h2 : nf τ t = nf τ c := nf_eq_of_reflTransGen hnf hconv.2 htc
-    have hs := eqvGen_of_reflTransGen (reflTransGen_reduct_nf hnf hvf hconv s)
-    have ht := eqvGen_of_reflTransGen (reflTransGen_reduct_nf hnf hvf hconv t)
+    have hs := ARS.eqvGen_of_reflTransGen (reflTransGen_reduct_nf hnf hvf hconv s)
+    have ht := ARS.eqvGen_of_reflTransGen (reflTransGen_reduct_nf hnf hvf hconv t)
     rw [h1] at hs
     rw [h2] at ht
     exact Relation.EqvGen.trans _ _ _ hs (Relation.EqvGen.symm _ _ ht)

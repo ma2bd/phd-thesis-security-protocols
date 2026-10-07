@@ -1,5 +1,7 @@
 import Compute.DecEq
 import Compute.Finsets
+import Compute.Match
+import Compute.Rewrite
 import Procedure.Equations
 import Specification.Handshake
 
@@ -53,5 +55,45 @@ open Preliminaires Specification Specification.Handshake
   (decide (Procedure.xFrame Γ lv () 0 () = Term.var 7),
    decide (Procedure.xEval Γ lv (Term.var (0 : var ())) () = Term.var 7),
    decide (Procedure.xEval Γ lv (Term.var (1 : var ())) () = Term.var 1))
+
+-- **And one-sided matching computes**, which is what applying a rule asks: the pattern's variables
+-- get the bindings the term dictates, a repeated variable is checked rather than rebound, and a
+-- head mismatch fails.
+/-- info: (true, true, true, false, false) -/
+#guard_msgs in
+#eval
+  let x : Term sig var () := .var 0
+  let y : Term sig var () := .var 1
+  let t := encT (nmT 1) (fT (nmT 2))
+  let m := matchTerm (encT x y) t
+  ((m.map fun σ => decide ((encT x y).subst (Assoc.toSubst σ) = t)).getD false,
+   (m.map fun σ => decide ((Assoc.toSubst σ () 0 : Term sig var ()) = nmT 1)).getD false,
+   (matchTerm (encT x x) (encT (nmT 1) (nmT 1))).isSome,
+   (matchTerm (encT x x) (encT (nmT 1) (nmT 2))).isSome,
+   (matchTerm (encT x y) (decT (nmT 1) (nmT 2))).isSome)
+
+/-! ## The equality oracle
+
+The rewriting system is §3.1's `E₀`, as data. The first statement is the one that makes the pins
+below mean something: the list the tool is handed denotes the very system the specification names.
+-/
+
+/-- **The list denotes `E₀`.** -/
+theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) = E := by
+  ext p
+  simp [RuleList.toRules, E]
+
+-- **Normalisation computes, and decides `=_E₀`.** `dec(enc(a,b),b)` reduces to `a`, nested
+-- cipher/decipher pairs collapse, and two distinct names stay distinct.
+/-- info: (true, true, true, true) -/
+#guard_msgs in
+#eval
+  let R : RuleList sig var := [eqn₁, eqn₂]
+  let a := nmT 1
+  let b := nmT 2
+  (decide (normalise R 10 (decT (encT a b) b) = some a),
+   decide (normalise R 10 (encT (decT (encT (decT a b) b) b) b) = some a),
+   decide (convDec R 10 (decT (encT a b) b) a = some true),
+   decide (convDec R 10 a b = some false))
 
 end Compute
