@@ -7381,6 +7381,40 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    at its choices the way `Constrain`'s and `Narrowing`'s now are.
 
 
+142. **The orientation of a unification problem is not a presentation choice where the algorithm is
+   §2.2's: `varSide` prefers the *left* side's variable, and that is the only thing that can make
+   the answer the **oriented** unifier finding 130 asks the `Context` rules for.** The two rules
+   carry a premise no other does, `hμfix`: *if the problem `l₁,…,lₙ` against `t₁,…,tₙ` has a common
+   matcher, the unifier recorded must fix every variable of the system.* Finding 130 found that
+   premise unsatisfiable by an arbitrary mgu and `exists_unifier_context_fix` meets it by taking the
+   oriented one, whose images lie among the *values'* variables.
+
+   The enumerator unified the problem the other way round — `ctxProblem` put the value on the left —
+   and that loses the premise. Run `unify` on `f(x) ≟ f(y)` with `x` a variable of the system and
+   `y` the rule's: it decomposes to `x ≟ y`, `varSide (var x) (var y) = some (x, var y)`, and the
+   answer is `{x ↦ y}`, which moves `x`. `Context₂Ok`'s last conjunct is `hμfix` tested at exactly
+   that answer, so the test fails; and `ctxMatches` is `true` here, the matcher being `{y ↦ x}`, so
+   the other disjunct fails too. The enumerator therefore listed **no step at all** at a rule whose
+   left-hand side the system's term merely matches — which is the commonest `Context` step there is.
+
+   With the hole's term on the left the same run decomposes to `y ≟ x` and records `{y ↦ x}`: the
+   rule's variables move, the system's do not, and the test passes. More generally, in the
+   common-matcher case a `tᵢ` facing an application is an application and a `tᵢ` facing a variable
+   is anything, so with the rule's side on the left every record the algorithm makes binds a
+   variable of the *rule* — which is `hμfix`, and which is also why the matcher is itself an mgu
+   there (any unifier `θ` has `lᵢνθ = tᵢθ = lᵢθ`, so `νθ = θ` on the problem's variables).
+
+   So `ctxProblem` is gone and `ctxMatch` is the one problem, with `Mgu.swap` carrying the rule's
+   premise — stated at the other orientation — across. Soundness was unharmed throughout, which is
+   why nothing caught this: a step the enumerator *does* list is a legal step, and the eleven pinned
+   examples never reach a `Context` rule.
+
+   The lesson is the same as finding 141's and worth stating once: **an enumerator's choices are
+   premises of the rule it enumerates, and soundness cannot see a lost one.** Both gaps were found
+   by asking what the *construction* needs, not by testing — the cut, because §4.4 puts the block
+   before the constraint it fires at, and the orientation, because §4.4 takes the oriented unifier.
+
+
 ## Plan for the rest, and what the encoding should let us cut
 
 The chapter's remaining three blocks rest on a layer of arity arithmetic — `ar`, `maxpar`, `maxar`,
