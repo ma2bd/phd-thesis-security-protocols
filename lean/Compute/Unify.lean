@@ -972,4 +972,199 @@ theorem unify_spec {n : Nat} {eqs : Eqns S α} {σ : Assoc S α}
 
 end Recursion
 
+
+
+/-! ## The unifier under a renaming of the variables
+
+Where the oracle commutes with an invertible renaming of the variables (`Compute/Rewrite.lean`), so
+does the unifier, and for the same reason: every branch of Martelli–Montanari is chosen by the
+**shape** of the equation it looks at, and a renaming does not touch a shape. So the two runs take
+the same branches, fail in the same place, and record the same variables **in the same order**.
+
+That last clause is what the search's completeness needs beyond the answer's substitution: a rule
+that unifies keeps its records as a *list*, and the covering of such a rule has to compare the
+derivation's list with the enumerator's, read at a renamed system (finding 140).
+-/
+
+section Renaming
+
+variable {ρ σ : ∀ τ : S.Srt, α τ → α τ}
+
+/-- A renaming of the variables, on an equation list. -/
+def eqnsRen (ρ : ∀ τ : S.Srt, α τ → α τ) (eqs : Eqns S α) : Eqns S α :=
+  eqs.map (substEqn fun υ y => Term.var (ρ υ y))
+
+/-- On the records. -/
+def Assoc.ren (ρ : ∀ τ : S.Srt, α τ → α τ) (acc : Assoc S α) : Assoc S α :=
+  acc.map fun p => ⟨p.1, ρ p.1 p.2.1, p.2.2.subst fun υ y => Term.var (ρ υ y)⟩
+
+/-- And on an answer. -/
+def Answer.ren (ρ : ∀ τ : S.Srt, α τ → α τ) : Answer S α → Answer S α
+  | .success a => .success (Assoc.ren ρ a)
+  | .fail => .fail
+  | .outOfFuel => .outOfFuel
+
+/-- **The variables the records are about rename with them, in order** — which is the reading the
+coverings of the rules that unify take. -/
+@[simp] theorem Assoc.dom_ren (ρ : ∀ τ : S.Srt, α τ → α τ) (acc : Assoc S α) :
+    Assoc.dom (Assoc.ren ρ acc) =
+      (Assoc.dom acc).map fun p => (⟨p.1, ρ p.1 p.2⟩ : Sigma α) := by
+  simp [Assoc.dom, Assoc.ren, List.map_map]
+
+@[simp] theorem eqnsRen_nil (ρ : ∀ τ : S.Srt, α τ → α τ) :
+    eqnsRen ρ ([] : Eqns S α) = [] := rfl
+
+@[simp] theorem eqnsRen_cons (ρ : ∀ τ : S.Srt, α τ → α τ) (e : Rule S α) (rest : Eqns S α) :
+    eqnsRen ρ (e :: rest) = substEqn (fun υ y => Term.var (ρ υ y)) e :: eqnsRen ρ rest := rfl
+
+@[simp] theorem eqnsRen_append (ρ : ∀ τ : S.Srt, α τ → α τ) (eqs eqs' : Eqns S α) :
+    eqnsRen ρ (eqs ++ eqs') = eqnsRen ρ eqs ++ eqnsRen ρ eqs' := List.map_append ..
+
+/-- Which side of an equation is a variable does not change. -/
+theorem varSide_ren {τ : S.Srt} (s t : Term S α τ) :
+    varSide (s.subst fun υ y => Term.var (ρ υ y)) (t.subst fun υ y => Term.var (ρ υ y))
+      = (varSide s t).map fun q =>
+          (ρ τ q.1, q.2.subst fun υ y => Term.var (ρ υ y)) := by
+  cases s with
+  | var x => cases t <;> rfl
+  | app f hf ss => cases t <;> rfl
+
+/-- And a trivial equation is one on either side. -/
+theorem subst_eq_var_ren_iff (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {τ : S.Srt}
+    {x : α τ} {u : Term S α τ} :
+    (u.subst fun υ y => Term.var (ρ υ y)) = Term.var (ρ τ x) ↔ u = Term.var x := by
+  refine ⟨fun h => ?_, fun h => by rw [h]; rfl⟩
+  cases u with
+  | var y =>
+    simp only [Term.subst_var, Term.var.injEq] at h
+    rw [Term.var.injEq, ← hinv τ y, h, hinv]
+  | app f hf ts => exact absurd h (by simp)
+
+section RenDecomp
+
+variable [DecidableEq S.Op]
+
+/-- Nor does the decomposition of two applications. -/
+theorem decomp_ren {τ : S.Srt} (s t : Term S α τ) :
+    decomp (s.subst fun υ y => Term.var (ρ υ y)) (t.subst fun υ y => Term.var (ρ υ y))
+      = (decomp s t).map (eqnsRen ρ) := by
+  cases s with
+  | var x => cases t <;> rfl
+  | app f hf ss =>
+    cases t with
+    | var y => rfl
+    | app g hg ts =>
+      by_cases hfg : f = g
+      · subst hfg
+        rw [Term.subst_app, Term.subst_app, decomp_app_app, decomp_app_app]
+        simp only [Option.map_some, eqnsRen, List.map_ofFn]
+        rfl
+      · rw [Term.subst_app, Term.subst_app, decomp_app_app_of_ne hf hg _ _ hfg,
+          decomp_app_app_of_ne hf hg ss ts hfg]
+        rfl
+
+end RenDecomp
+
+section RenTerm
+
+variable [DecidableEq (Sigma α)]
+
+/-- Eliminating a variable commutes with the renaming. -/
+theorem subst_substVar_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {υ₀ : S.Srt}
+    (x : α υ₀) (u : Term S α υ₀) {τ : S.Srt} (t : Term S α τ) :
+    (t.subst (Term.substVar x u)).subst (fun υ y => Term.var (ρ υ y))
+      = (t.subst fun υ y => Term.var (ρ υ y)).subst
+          (Term.substVar (ρ υ₀ x) (u.subst fun υ y => Term.var (ρ υ y))) := by
+  rw [Term.subst_subst, Term.subst_subst]
+  refine Term.subst_congr fun q _ => ?_
+  by_cases hx : q = (⟨υ₀, x⟩ : Sigma α)
+  · subst hx
+    simp
+  · rw [Term.substVar_of_ne _ _ _ hx]
+    simp only [Term.subst_var]
+    refine (Term.substVar_of_ne _ _ _ fun hc => hx ?_).symm
+    obtain ⟨τ', y⟩ := q
+    simp only [Sigma.mk.injEq] at hc ⊢
+    obtain ⟨rfl, hc⟩ := hc
+    exact ⟨rfl, heq_of_eq (by rw [← hinv _ y, eq_of_heq hc, hinv])⟩
+
+/-- The occurs check is the same check. -/
+theorem mem_varFinset_ren_iff (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {τ : S.Srt}
+    {x : α τ} {u : Term S α τ} :
+    (⟨τ, ρ τ x⟩ : Sigma α) ∈ (u.subst fun υ y => Term.var (ρ υ y)).varFinset
+      ↔ (⟨τ, x⟩ : Sigma α) ∈ u.varFinset := by
+  rw [Term.varFinset_subst]
+  simp only [Finset.mem_biUnion, Term.varFinset_var, Finset.mem_singleton]
+  refine ⟨fun ⟨q, hq, hqe⟩ => ?_, fun h => ⟨⟨τ, x⟩, h, rfl⟩⟩
+  obtain ⟨τ', y⟩ := q
+  simp only [Sigma.mk.injEq] at hqe
+  obtain ⟨rfl, hqe⟩ := hqe
+  obtain rfl : y = x := by rw [← hinv _ y, ← eq_of_heq hqe, hinv]
+  exact hq
+
+end RenTerm
+
+section RenUnify
+
+variable [DecidableEq S.Op] [DecidableEq (Sigma α)]
+
+/-- **The unifier commutes with an invertible renaming of the variables**: the same branches, the
+same answer, and the records in the same order. -/
+theorem unify_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) :
+    ∀ (n : Nat) (eqs : Eqns S α) (acc : Assoc S α),
+      unify n (eqnsRen ρ eqs) (Assoc.ren ρ acc) = (unify n eqs acc).ren ρ
+  | 0, _, _ => rfl
+  | _ + 1, [], acc => rfl
+  | n + 1, e :: rest, acc => by
+    obtain ⟨τ, s, t⟩ := e
+    cases hv : varSide s t with
+    | none =>
+      have hv' : varSide (s.subst fun υ y => Term.var (ρ υ y))
+          (t.subst fun υ y => Term.var (ρ υ y)) = none := by rw [varSide_ren, hv]; rfl
+      cases hd : decomp s t with
+      | none =>
+        have hd' : decomp (s.subst fun υ y => Term.var (ρ υ y))
+            (t.subst fun υ y => Term.var (ρ υ y)) = none := by rw [decomp_ren, hd]; rfl
+        rw [eqnsRen_cons, substEqn, unify_clash hv' hd', unify_clash hv hd]
+        rfl
+      | some eqs' =>
+        have hd' : decomp (s.subst fun υ y => Term.var (ρ υ y))
+            (t.subst fun υ y => Term.var (ρ υ y)) = some (eqnsRen ρ eqs') := by
+          rw [decomp_ren, hd]; rfl
+        rw [eqnsRen_cons, substEqn, unify_decomp hv' hd', unify_decomp hv hd,
+          ← eqnsRen_append, unify_ren hinv n (eqs' ++ rest) acc]
+    | some q =>
+      obtain ⟨x, u⟩ := q
+      have hv' : varSide (s.subst fun υ y => Term.var (ρ υ y))
+          (t.subst fun υ y => Term.var (ρ υ y))
+          = some (ρ τ x, u.subst fun υ y => Term.var (ρ υ y)) := by rw [varSide_ren, hv]; rfl
+      by_cases hmem : (⟨τ, x⟩ : Sigma α) ∈ u.varFinset
+      · by_cases heq : u = Term.var x
+        · rw [eqnsRen_cons, substEqn, unify_drop hv' ((subst_eq_var_ren_iff hinv).mpr heq),
+            unify_drop hv heq, unify_ren hinv n rest acc]
+        · rw [eqnsRen_cons, substEqn,
+            unify_occurs hv' ((mem_varFinset_ren_iff hinv).mpr hmem)
+              (fun hc => heq ((subst_eq_var_ren_iff hinv).mp hc)),
+            unify_occurs hv hmem heq]
+          rfl
+      · rw [eqnsRen_cons, substEqn,
+          unify_elim hv' (fun hc => hmem ((mem_varFinset_ren_iff hinv).mp hc)),
+          unify_elim hv hmem, ← unify_ren hinv n]
+        congr 1
+        · rw [eqnsRen, eqnsRen, List.map_map, List.map_map]
+          refine List.map_congr_left fun e _ => ?_
+          obtain ⟨υ, a, b⟩ := e
+          simp only [substEqn, Function.comp_apply]
+          rw [subst_substVar_ren hinv, subst_substVar_ren hinv]
+        · simp only [Assoc.ren, Assoc.mapImg, List.map_cons, List.map_map]
+          congr 1
+          refine List.map_congr_left fun p _ => ?_
+          obtain ⟨υ, y, b⟩ := p
+          simp only [Function.comp_apply]
+          rw [subst_substVar_ren hinv]
+
+end RenUnify
+
+end Renaming
+
 end Compute

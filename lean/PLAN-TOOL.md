@@ -516,7 +516,10 @@ What is **not** done, and why.
   rule's own completeness composed with its replay under a renaming — the replay being what lets the
   covering be read at *any* renaming of the system the step starts from, which is what the induction
   spends. The seven others unify or guess a recipe; four of those have their completeness at the
-  datum the enumerator produces, and what stands between that and a covering is the record order.
+  datum the enumerator produces, and what stands between that and a covering is the record order —
+  for which the unifier's **equivariance** is now available: `unify_ren` says it takes the same
+  branches at a renamed problem, fails in the same place, and records the same variables in the same
+  order, so the order is a condition at one system rather than at all of its renamings.
 
   So what is left of completeness is that one and the three coverings
   (`XRenEq`-shaped, since a rule may be taken up to renaming of what it invents), the `Context`

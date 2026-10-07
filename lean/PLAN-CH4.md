@@ -7322,6 +7322,12 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `PreCovering` as this development first stated them — a covering for *every* step of the
    relation, up to `XRenEq ∅` — are **false**, and a chain resting on them is vacuous.
 
+   What makes the per-step covering *statable* at a renamed system is that the unifier is
+   **equivariant**: `unify_ren` says it takes the same branches at the renamed problem, fails in the
+   same place, and records the same variables **in the same order** — every branch of
+   Martelli–Montanari being chosen by a shape a renaming does not touch. So "the derivation takes
+   the order the enumerator makes" is a condition at one system rather than at all of its renamings.
+
    The fix is to carry the covering **at the step** rather than quantify over all steps:
    `XPreEnum` and `XStdEnum` are the runs and the standard derivations each of whose steps the
    enumerators make, and `stdReach_complete` is stated for those. What the chain then ends at is
