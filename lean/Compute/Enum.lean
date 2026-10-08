@@ -627,4 +627,60 @@ theorem exists_project_covered {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X :
 
 end Project
 
+/-! ## The pre-resolution run, covered
+
+The dispatch carries a bundle of what each step reports (`PreCovSpec`); this is that bundle at the
+enumerators' data, and the two closure facts the run is built from. The fuel is existential at each
+step — `Project`'s unifier answers only from some supply on — so what a step and a run report is
+"covered at every fuel from some point on", and the head step takes the maximum of two bounds.
+-/
+
+section PreRun
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
+
+/-- **What the enumerator asks of `Project`'s record list**: that it is §2.2's answer from some
+fuel on. -/
+def PreQ {τ : S.Srt} (t t₀ : Val S α ι τ) (μ : Subst S α α) (xs : List (Sigma α)) : Prop :=
+  ∃ (N : Nat) (σ : Assoc S α),
+    (∀ n, N ≤ n → unify n (eqnOf t t₀) [] = .success σ) ∧ μ = Assoc.toSubst σ ∧ xs = Assoc.dom σ
+
+/-- **A step the enumerator makes from some fuel on.** -/
+def PreCovN (Γ Δ : XSystem S α ι) : Prop := ∃ N : Nat, ∀ fuel, N ≤ fuel → PreCovered fuel Γ Δ
+
+/-- **And a run of them.** -/
+def PreEnumN (Γ Λ : XSystem S α ι) : Prop := ∃ N : Nat, ∀ fuel, N ≤ fuel → XPreEnum fuel Γ Λ
+
+theorem preEnumN_refl (Θ : XSystem S α ι) : PreEnumN Θ Θ := ⟨0, fun _ _ => .refl Θ⟩
+
+theorem preEnumN_head {Θ Δ Λ : XSystem S α ι} (hstep : XStep Θ (some Δ)) (hcov : PreCovN Θ Δ)
+    (hrun : PreEnumN Δ Λ) : PreEnumN Θ Λ := by
+  obtain ⟨N₁, h₁⟩ := hcov
+  obtain ⟨N₂, h₂⟩ := hrun
+  exact ⟨max N₁ N₂, fun fuel hf => XPreEnum.head hstep
+    (h₁ fuel (le_trans (le_max_left _ _) hf)) (h₂ fuel (le_trans (le_max_right _ _) hf))⟩
+
+/-- **The bundle at the enumerators' data.** The three rules' coverings, read at what the
+construction has: `Coalesce`'s needs only the two names being distinct, `Imitate`'s the family it
+mints being fresh and injective, and `Project`'s the unifier §2.2's algorithm computes. -/
+theorem preCovSpec_enum (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    PreCovSpec Γ lv PreQ PreCovN where
+  unifier heq := by
+    obtain ⟨N, σ, hans, h⟩ := exists_unify_of_isubst_eq heq
+    exact ⟨Assoc.toSubst σ, Assoc.dom σ, ⟨N, σ, hans, rfl, rfl⟩, h⟩
+  project := by
+    rintro τ X Γ₁ Γ₂ t₀ t M μ xs rfl ⟨f, hf, ts, rfl⟩ ⟨N, σ, hans, rfl, rfl⟩ hrule hleg hX
+      hcovt hsupp himg hintro himgsol hμ
+    exact ⟨N, fun fuel hfuel => preCovered_project (hans fuel hfuel)
+      (unify_spec (hans fuel hfuel)).1 hsupp himg hrule rfl hleg hX hcovt hintro himgsol hμ⟩
+  imitate := by
+    rintro τ X Γ₁ Γ₂ f hf ts Xs rfl hpub hXs hXsnd
+    exact ⟨0, fun _ _ => preCovered_imitate hpub hXs hXsnd⟩
+  coalesce := by
+    rintro τ X₁ X₂ Γ₁ Γ₂ Γ₃ t rfl hne
+    exact ⟨0, fun _ _ => preCovered_coalesce hne⟩
+
+end PreRun
+
 end Compute
