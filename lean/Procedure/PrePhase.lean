@@ -26,6 +26,77 @@ open Preliminaires Specification
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
+section Spec
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-! ## What a pre-resolution step reports
+
+The search's completeness asks each step of a run to be one the enumerator makes, and the three
+rules that can fire here need different things of the caller to say so. `Project` unifies, so the
+record list it keeps is slack the rule leaves open and an enumerator fixes (finding 140), and the
+caller has to supply the unifier and say what it asks of it (`QP`); `Coalesce` and `Imitate` invent
+no list, so their clauses ask for nothing but the step's own data. One bundle carries all four, and
+the dispatch below passes it down unread.
+-/
+
+/-- **What a pre-resolution step reports, and what reporting it buys.** -/
+structure PreCovSpec (Γ : XSystem S α ι) (lvv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (QP : ∀ {τ : S.Srt}, Val S α ι τ → Val S α ι τ → Subst S α α → List (Sigma α) → Prop)
+    (Cov : XSystem S α ι → XSystem S α ι → Prop) : Prop where
+  /-- The unifier `Project` records, with what the caller asks of it. -/
+  unifier : ∀ {τ : S.Srt} {t t₀ : Val S α ι τ}, Val.isubst lvv t = Val.isubst lvv t₀ →
+    ∃ (μ : Subst S α α) (xs : List (Sigma α)), QP t t₀ μ xs ∧
+      Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
+      compFo μ lvv = lvv ∧ ∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)]
+  /-- `Project`'s step is covered. -/
+  project : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {t₀ t : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)},
+    Γ = Γ₁ ++ XItem.ded X t₀ :: Γ₂ → QP t t₀ μ xs → XRule Γ M t → XRecipeOpen Γ₁ M →
+    (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → Val.vars t ⊆ xCovered Γ₁ →
+    (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) →
+    (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) →
+    (∀ p ∈ xs, p ∉ xIntro Γ) →
+    (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved Γ) →
+    FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
+    Cov Γ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ)
+  /-- `Imitate`'s is. -/
+  imitate : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)},
+    Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ → Kinds.Pub f →
+    (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) →
+    (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) →
+    Cov Γ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+  /-- And `Coalesce`'s. -/
+  coalesce : ∀ {τ : S.Srt} {X₁ X₂ : α τ} {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {t : Val S α ι τ},
+    Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
+    (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩ →
+    Cov Γ (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+
+/-- **The trivial reading of the bundle**: the unifier is the abstract one `exists_mgu` builds and
+nothing is reported. This is what the chapter's own callers pass, so that §4.4's statements stay as
+they were. -/
+theorem preCovSpec_trivial [Nonempty ι] [Subsingleton ι] (Γ : XSystem S α ι)
+    (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) :
+    PreCovSpec Γ lv (fun _ _ _ _ => True) (fun _ _ => True) where
+  unifier heq := by
+    obtain ⟨μ, xs, h⟩ := exists_unifier_of_isubst_eq heq
+    exact ⟨μ, xs, trivial, h⟩
+  project _ _ _ _ _ _ _ _ _ _ _ := trivial
+  imitate _ _ _ _ := trivial
+  coalesce _ _ := trivial
+
+end Spec
+
 section Pieces
 
 /-- **An equation of a system a unifier has gone through is one of its equations**, with the same
@@ -579,8 +650,10 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
       (⟨υ, u⟩ : XVal S α ι) ∈ xNps Γ →
       ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
         Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsAway Γ k exc) N w)
-    (hsat : XSatBy E R false rc lv Γ) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+    (hsat : XSatBy E R false rc lv Γ)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
         rFun Δ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
@@ -626,7 +699,8 @@ theorem exists_pre_step_of_same (i₀ : ι) {Γ Γ₁ Γ₂ Γ₃ Ψ : XSystem S
     (fun rc'' => rFinite_all i₀ _ rc'' lv) htot' (xLevelsOk_coalesce hwf) hsat
   have hrstar := hrstar₀
   have hlev := xLevelsOk_coalesce (ι := ι) (X₁ := X₁) (X₂ := X₂) (t := t) hwf
-  refine ⟨_, rc', hstep, hrc', hsat', hmeas, MultiLe.of_le tMulti_le_coalesce, ?_, ?_,
+  refine ⟨_, rc', hstep, hspec.coalesce rfl hne, hrc', hsat', hmeas,
+    MultiLe.of_le tMulti_le_coalesce, ?_, ?_,
     ⟨Term.idSubst, ?_, compFo_id lv⟩, xSubstSo (oneSubst X₂ (Term.var X₁)) Ψ,
     eSubst (oneSubst X₂ (Term.var X₁)) exc, ⟨isEqn_substSo heqn.isEqn, ?_, ?_⟩,
     xTotStratBut_coalesce' hwf (xSysWF_of_step hwf hstep) hbut,
@@ -685,57 +759,7 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingl
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-! ### What a pre-resolution step reports
 
-The search's completeness asks each step of a run to be one the enumerator makes, and the three
-rules that can fire here need different things of the caller to say so. `Project` unifies, so the
-record list it keeps is slack the rule leaves open and an enumerator fixes (finding 140), and the
-caller has to supply the unifier and say what it asks of it (`QP`); `Coalesce` and `Imitate` invent
-no list, so their clauses ask for nothing but the step's own data. One bundle carries all four, and
-the dispatch below passes it down unread.
--/
-
-/-- **What a pre-resolution step reports, and what reporting it buys.** -/
-structure PreCovSpec (Γ : XSystem S α ι) (lvv : ∀ τ : S.Srt, α τ → Val S α ι τ)
-    (QP : ∀ {τ : S.Srt}, Val S α ι τ → Val S α ι τ → Subst S α α → List (Sigma α) → Prop)
-    (Cov : XSystem S α ι → XSystem S α ι → Prop) : Prop where
-  /-- The unifier `Project` records, with what the caller asks of it. -/
-  unifier : ∀ {τ : S.Srt} {t t₀ : Val S α ι τ}, Val.isubst lvv t = Val.isubst lvv t₀ →
-    ∃ (μ : Subst S α α) (xs : List (Sigma α)), QP t t₀ μ xs ∧
-      Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
-      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
-      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
-      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
-      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
-      compFo μ lvv = lvv ∧ ∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)]
-  /-- `Project`'s step is covered. -/
-  project : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {t₀ t : Val S α ι τ}
-    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)},
-    Γ = Γ₁ ++ XItem.ded X t₀ :: Γ₂ → QP t t₀ μ xs → XRule Γ M t → XRecipeOpen Γ₁ M →
-    (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → Val.vars t ⊆ xCovered Γ₁ →
-    (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) →
-    (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) →
-    (∀ p ∈ xs, p ∉ xIntro Γ) →
-    (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved Γ) →
-    FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
-    Cov Γ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
-      ++ xRecordsFo xs μ)
-  /-- `Imitate`'s is. -/
-  imitate : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {f : S.Op} {hf : S.resSort f = τ}
-    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
-    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)},
-    Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ → Kinds.Pub f →
-    (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) →
-    (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) →
-    Cov Γ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
-      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
-        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
-  /-- And `Coalesce`'s. -/
-  coalesce : ∀ {τ : S.Srt} {X₁ X₂ : α τ} {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {t : Val S α ι τ},
-    Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
-    (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩ →
-    Cov Γ (xSubstSo (oneSubst X₂ (Term.var X₁))
-      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
 
 /-- **A constraint whose right-hand side is an application is settled by `Imitate` or `Project`**,
 and which of the two is read off the solution (`xDed_away_cases`): the constraint's derivation
@@ -765,8 +789,10 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
     (heqn : XEqnsOk Ψ Γ)
     (hdedF : ∃ (N : Term S α τ) (w : Val S α ι τ), N.subst rc = rc τ X ∧
       Val.isubst lv w = Val.isubst lv (fun j => Term.app f hf fun i => ts i j) ∧
-      XDed (xFactsAway Γ k exc) N w) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+      XDed (xFactsAway Γ k exc) N w)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
         rFun Δ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
@@ -794,16 +820,16 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
   · -- the derivation reads a rule of the frame: `Project`, at that rule
     have hrule : XRule (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) M t :=
       xRule_of_mem_xFactsStrat hmem.1
-    obtain ⟨hleg, hXM, hcovt, μ, xs, hunif, hμ, hsupp, hxs, hnd, hfresh, himg, hvars, hlv,
-        hmgu⟩ :=
-      exists_project_data hwf hstrat hrc hsat hsep hrule
-        (xTotStrat_of_mem_xFactsStrat hmem.1) hXrc heq
+    obtain ⟨μ, xs, hQ, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ := hspec.unifier heq
+    obtain ⟨hleg, hXM, hcovt, hμ, hfresh, himgsol⟩ :=
+      project_data_of_unifier hwf hstrat hrc hsat hsep hrule
+        (xTotStrat_of_mem_xFactsStrat hmem.1) hXrc hsupp hxs himg hvars
     have hstep : XStep (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂)
         (some (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
           ++ xRecordsFo xs μ)) :=
-      .project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hnd hfresh himg hvars hmgu
+      .project hf ts hrule hleg hXM hcovt hunif hμ hsupp hxs hnd hfresh himgsol hvars hmgu
     obtain ⟨-, hsat', hmeas, hrstar₀⟩ := comp_project hf ts hwf hrule hleg hXM hcovt hunif hμ
-      hsupp hxs hnd hfresh himg hvars hmgu hXrc hlv (rFinite_all i₀ _ rc lv)
+      hsupp hxs hnd hfresh himgsol hvars hmgu hXrc hlv (rFinite_all i₀ _ rc lv)
       (rFinite_all i₀ _ rc lv)
       (e := exc) hbut
       (fun hnone => xTotStratSys_of_step hwf (xSysWF_of_step hwf hstep) hstrat hstep
@@ -813,7 +839,10 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
     have hXd : (⟨τ, X⟩ : Sigma α)
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
-    refine ⟨_, rc, hstep, ?_, hsat', hmeas, MultiLe.of_le (tMulti_le_project hlv), ?_, ?_,
+    refine ⟨_, rc, hstep,
+      hspec.project rfl hQ hrule hleg hXM hcovt hsupp himg hfresh
+        (fun p hp q hq => (himgsol p hp q hq).2) hμ,
+      ?_, hsat', hmeas, MultiLe.of_le (tMulti_le_project hlv), ?_, ?_,
       ⟨μ, xNps_project hunif hsupp hxs, hlv, fun _ _ hsingle hone hΦ =>
         xNps_strict_project rfl hwf hsingle hone hΦ hrule hunif hsupp hxs⟩,
       xSubstSo (oneSubst X M) Ψ, eSubst (oneSubst X M) exc,
@@ -902,7 +931,8 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
     have hXd : (⟨τ, X⟩ : Sigma α)
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
-    refine ⟨_, rc₁, hstep, ?_, hsat', ?_, tMulti_le_imitate, ?_, ?_,
+    refine ⟨_, rc₁, hstep, hspec.imitate rfl hpub hXs hXsnd, ?_, hsat', ?_, tMulti_le_imitate,
+      ?_, ?_,
       ⟨Term.idSubst, ?_, compFo_id lv,
         fun _ _ hsingle hone _ => xNps_strict_imitate rfl hwf hsingle hone⟩,
       xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i))) Ψ,
@@ -1017,8 +1047,10 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι}
       (⟨υ, u⟩ : XVal S α ι) ∈ xNps Γ →
       ∃ (N : Term S α υ) (w : Val S α ι υ), N.subst rc = rc υ Y ∧
         Val.isubst lv w = Val.isubst lv u ∧ XDed (xFactsAway Γ k exc) N w)
-    (hres : ¬ XPreResolved Γ) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+    (hres : ¬ XPreResolved Γ)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧
       (exc = none → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
         rFun Δ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
@@ -1033,10 +1065,10 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι}
   rcases exists_dec_of_not_preResolved hwf hres with
     ⟨Γ₁, Γ₂, τ, X, f, hf, ts, hdec⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hdec, hne⟩
   · -- a constraint asking for an application, whose own derivation decides the rule
-    obtain ⟨Δ, rc', hstep, hrc', hsat', hmeas, ht, hlevels, havoids, hvals, hΨ'⟩ :=
+    obtain ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids, hvals, hΨ'⟩ :=
       exists_pre_step_of_app i₀ hdec hwf hstrat hbut haway hrc hsat hsep hwfrc havoid heqn
-        (hdedF τ X _ (mem_ded_of_dec hdec) (nps_of_dec i₀ hdec))
-    exact ⟨Δ, rc', hstep, hrc', hsat', hmeas, ht, hlevels, havoids,
+        (hdedF τ X _ (mem_ded_of_dec hdec) (nps_of_dec i₀ hdec)) hspec
+    exact ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids,
       ⟨hvals.imp fun μ h => ⟨h.1, h.2.1⟩, hΨ'⟩⟩
   · have hPt : P ⟨τ, Val.isubst lv t⟩ := by
       refine hPnps ⟨τ, t⟩ (Or.inr ⟨X₁, X₂, ?_, ?_, fun hc => hne (by rw [hc])⟩)
@@ -1046,7 +1078,7 @@ theorem exists_pre_step_of_not_preResolved (i₀ : ι) {Γ Ψ : XSystem S α ι}
         exact List.mem_append_right _
           (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)))
     exact exists_pre_step_of_same i₀ hdec hne hwf hstrat hrc hbut haway heqn hwfrc
-      havoid hPclosed hempty hPt hdedF hsat
+      havoid hPclosed hempty hPt hdedF hsat hspec
 
 /-- **The first pre-resolution step of the phase a `Relate` step opens.** `Relate` leaves exactly
 one value not pre-resolved and exactly one constraint asking for it, so `Coalesce` — the one rule
@@ -1068,8 +1100,10 @@ theorem exists_pre_step_of_single (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
     (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
       ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
-    (hres : ¬ XPreResolved Γ) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ RcOk rc' Δ ∧
+    (hres : ¬ XPreResolved Γ)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ RcOk rc' Δ ∧
       XSatBy E R false rc' lv Δ ∧ MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
       rFun Δ rc' lv ≤ rFun Γ rc lv ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ) ∧
       (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
@@ -1083,15 +1117,15 @@ theorem exists_pre_step_of_single (i₀ : ι) {Γ Ψ : XSystem S α ι} {k : ℕ
     ⟨Γ₁, Γ₂, τ, X, f, hf, ts, hdec⟩ | ⟨Γ₁, Γ₂, Γ₃, τ, X₁, X₂, t, hdec, hne⟩
   · have hit := mem_ded_of_dec hdec
     have hnps := nps_of_dec i₀ hdec
-    obtain ⟨Δ, rc', hstep, hrc', hsat', hmeas, ht, hlevels, havoids,
+    obtain ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids,
       ⟨μ, -, hlv, hstrict⟩, Ψ', exc', heqn', -, -, hnone', htr⟩ :=
       exists_pre_step_of_app i₀ (exc := none) hdec hwf hstrat htot.but (by simp [XAwayOk]) hrc
         hsat hsep hwfrc havoid heqn
         (exists_xDed_restricted htot hrc hsat hwfrc hit
-          (harity ⟨τ, X⟩ (mem_xVnps.mpr ⟨_, hit, Or.inl hnps⟩)))
+          (harity ⟨τ, X⟩ (mem_xVnps.mpr ⟨_, hit, Or.inl hnps⟩))) hspec
     obtain ⟨hle, hr⟩ := hmeas rfl
     obtain rfl : exc' = none := hnone' rfl
-    refine ⟨Δ, rc', hstep, hrc', hsat', hle, hr, ht, hlevels, havoids, fun q hq => ?_,
+    refine ⟨Δ, rc', hstep, hcov, hrc', hsat', hle, hr, ht, hlevels, havoids, fun q hq => ?_,
       Ψ', heqn', htr⟩
     obtain ⟨j, hj⟩ := isProperSubterm_of_valsInStrict hlv (hstrict τ₀ t₀ hsingle hone hΦ) hq i₀
     rwa [Subsingleton.elim j i₀] at hj
@@ -1760,8 +1794,11 @@ leaves not pre-resolved (`SubClosed.valsIn`). The readings the thesis uses are t
 theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : ℕ} {b : Prop}
     (hP : SubClosed i₀ P) {Γ : XSystem S α ι} (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b)
-    (hres : ¬ XPreResolved Γ) :
-    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ XPhaseOkBut Δ rc' ∧
+    (hres : ¬ XPreResolved Γ)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Cov : XSystem S α ι → XSystem S α ι → Prop} (hspec : PreCovSpec Γ lv QP Cov) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧
+      XPhaseOkBut Δ rc' ∧
       RcOk rc' Δ ∧ XSatBy E R false rc' lv Δ ∧ XPreRun P k Δ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
         rFun Δ rc' lv ≤ rFun Γ rc lv) ∧
@@ -1780,12 +1817,12 @@ theorem exists_pre_step_of_preData (i₀ : ι) {P : SVal S α ι → Prop} {k : 
         (hdata.arity ⟨υ, Y⟩ (mem_xVnps.mpr ⟨u, hit, Or.inl hnps⟩))
     | some _ =>
       exact exists_dedF_of_xVnps hinv.wf hdata.tot hrc hsat hinv.levels hdata.away hdata.arity
-  obtain ⟨Δ, rc', hstep, hrc', hsat', hmeas, ht, hlevels, havoids, ⟨μ, hvals, hlv⟩,
+  obtain ⟨Δ, rc', hstep, hcov, hrc', hsat', hmeas, ht, hlevels, havoids, ⟨μ, hvals, hlv⟩,
       Ψ', exc', heqn', hbut', haway', hnone', htr⟩ :=
     exists_pre_step_of_not_preResolved i₀ hinv.wf hinv.strat hdata.tot hdata.away hdata.eqns
       hrc hsat hinv.sep hinv.levels hinv.avoids (P := P) (k := k) hP.arg (hdata.empty hres)
-      hdata.nps hdedF hres
-  exact ⟨Δ, rc', hstep, hinv.step hstep hlevels havoids, hrc', hsat',
+      hdata.nps hdedF hres hspec
+  exact ⟨Δ, rc', hstep, hcov, hinv.step hstep hlevels havoids, hrc', hsat',
     ⟨Ψ', exc', ⟨heqn', hbut', haway',
       dedLevel_le_of_step hinv.wf (xSysWF_of_step hinv.wf hstep) hinv.strat hstep hdata.arity,
       fun _ q hq => htr q.1 q.2 (hdata.empty hres q hq),
@@ -2007,22 +2044,26 @@ theorem exists_preResolved_of_preData [Subsingleton ι] [∀ τ : S.Srt, Infinit
     {P : SVal S α ι → Prop} {k : ℕ} {b : Prop} (hP : SubClosed i₀ P) (Γ : XSystem S α ι)
     (rc : Subst S α α)
     (hinv : XPhaseOkBut Γ rc) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
-    (hdata : XPreRun P k Γ rc lv b) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧
+    (hdata : XPreRun P k Γ rc lv b)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
       XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
-  obtain ⟨Λ, rc', hrun, -, hpreΛ, ⟨hokΛ, hdataΛ⟩, hrcΛ, hsatΛ, hmeas, ht⟩ :=
+  obtain ⟨Λ, rc', hrun, hrunc, hpreΛ, ⟨hokΛ, hdataΛ⟩, hrcΛ, hsatΛ, hmeas, ht⟩ :=
     exists_preResolved_of_steps (b := b)
       (Inv := fun Θ rc₀ => XPhaseOkBut Θ rc₀ ∧ XPreRun P k Θ rc₀ lv b)
-      (Run := fun _ _ => True) (Cov := fun _ _ => True) (fun _ => trivial)
-      (fun _ _ _ => trivial)
+      hrefl hhead
       (fun Θ rc₀ h hrcΘ hsatΘ hpre => by
-        obtain ⟨Δ, rc₁, hstepΔ, hokΔ, hrcΔ, hsatΔ, hdataΔ, hmeasΔ, htΔ⟩ :=
-          exists_pre_step_of_preData i₀ hP h.1 hrcΘ hsatΘ h.2 hpre
-        exact ⟨Δ, rc₁, hstepΔ, trivial, ⟨hokΔ, hdataΔ⟩, hrcΔ, hsatΔ, hmeasΔ, htΔ⟩)
+        obtain ⟨Δ, rc₁, hstepΔ, hcovΔ, hokΔ, hrcΔ, hsatΔ, hdataΔ, hmeasΔ, htΔ⟩ :=
+          exists_pre_step_of_preData i₀ hP h.1 hrcΘ hsatΘ h.2 hpre (hspec Θ)
+        exact ⟨Δ, rc₁, hstepΔ, hcovΔ, ⟨hokΔ, hdataΔ⟩, hrcΔ, hsatΔ, hmeasΔ, htΔ⟩)
       Γ rc ⟨hinv, hdata⟩ hrc hsat
-  exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hmeas, ht⟩
+  exact ⟨Λ, rc', hrun, hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hmeas, ht⟩
 
 end Phase
 
@@ -2043,18 +2084,23 @@ theorem exists_prioResolved_seq_of_preData (i₀ : ι) {P : SVal S α ι → Pro
     (hP : SubClosed i₀ P) (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : XPhaseOkBut Γ rc)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hdata : XPreRun P k Γ rc lv b)
     (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
-    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ XPreResolved Λ₁ ∧
+    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
       XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
-  obtain ⟨Λ₁, rc₁, hrun, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hmeas₁, ht₁⟩ :=
-    exists_preResolved_of_preData i₀ hP Γ rc hinv hrc hsat hdata
+  obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hmeas₁, ht₁⟩ :=
+    exists_preResolved_of_preData i₀ hP Γ rc hinv hrc hsat hdata hrefl hhead hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂, hle₂, hr₂, ht₂⟩ :=
     exists_discarded_of_preData i₀ Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
-  exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
+  exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hdata₂,
     fun hb => ⟨MeasLe.trans hle₂ (hmeas₁ hb).1, le_trans hr₂ (hmeas₁ hb).2⟩,
     MultiLe.trans ht₂ ht₁⟩
 
@@ -2074,8 +2120,13 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
     (hsingle : ∀ p ∈ xNps Γ, p = (⟨τ₀, t₀⟩ : XVal S α ι))
     (hone : ∀ Y Z : α τ₀, XItem.ded Y t₀ ∈ Γ → XItem.ded Z t₀ ∈ Γ → Y = Z)
     (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
-      ∀ (i : ι) (y : α υ), u i ≠ Term.var y) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧
+      ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
       XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
         ∀ i, Normal R (q.2 i)) k Λ rc' lv True ∧
@@ -2085,15 +2136,16 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
     fun _ _ i j => by rw [Subsingleton.elim i j]
   by_cases hpre : XPreResolved Γ
   · -- a pre-resolved system leaves nothing not pre-resolved, so the phase is empty
-    refine ⟨Γ, rc, .refl Γ, hpre, hinv, hrc, hsat,
+    refine ⟨Γ, rc, .refl Γ, hrefl Γ, hpre, hinv, hrc, hsat,
       ⟨Ψ, none, ⟨heqn, htot.but, by simp [XAwayOk], harity, fun hc => absurd hpre hc,
         fun q hq => ?_⟩, fun _ => rfl⟩,
       MeasLe.refl _, le_refl _, MultiLe.refl⟩
     rw [xNps_eq_empty_of_preResolved hpre] at hq
     exact absurd hq (Set.notMem_empty _)
-  obtain ⟨Δ, rc₁, hstep, hrc₁, hsat₁, hle₁, hr₁, ht₁, hlevels, havoids, hnps, Ψ', heqn', htr⟩ :=
+  obtain ⟨Δ, rc₁, hstep, hcov, hrc₁, hsat₁, hle₁, hr₁, ht₁, hlevels, havoids, hnps,
+      Ψ', heqn', htr⟩ :=
     exists_pre_step_of_single i₀ hinv.wf hinv.strat htot heqn hrc hsat
-      hinv.sep hinv.levels hinv.avoids harity hsingle hone hΦ hpre
+      hinv.sep hinv.levels hinv.avoids harity hsingle hone hΦ hpre (hspec Γ)
   have hokΔ := hinv.step hstep hlevels havoids
   have hdataΔ : XPreRun (fun q : SVal S α ι => IsProperSubterm (q.2 i₀) (Val.isubst lv t₀ i₀) ∧
         ∀ i, Normal R (q.2 i)) k Δ rc₁ lv True :=
@@ -2104,11 +2156,12 @@ theorem exists_preResolved_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) (rc :
       fun _ q hq => htr q.1 q.2 (hempty q.1 q.2 hq.1 hq.2), fun q hq =>
       ⟨hnps q hq, fun i => normal_of_mem_xNps hsat₁ hokΔ.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hq i⟩⟩, fun _ => rfl⟩
-  obtain ⟨Λ, rc₂, hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hmeasΛ, htΛ⟩ :=
+  obtain ⟨Λ, rc₂, hrun, hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hmeasΛ, htΛ⟩ :=
     exists_preResolved_of_preData i₀
       ((subClosed_properSubterm i₀ (Val.isubst lv t₀)).and (subClosed_normal i₀ R)) Δ rc₁
-      hokΔ hrc₁ hsat₁ hdataΔ
-  exact ⟨Λ, rc₂, XPreStar.head hstep hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ,
+      hokΔ hrc₁ hsat₁ hdataΔ hrefl hhead hspec
+  exact ⟨Λ, rc₂, XPreStar.head hstep hrun, hhead hstep hcov hrunc, hpreΛ, hokΛ, hrcΛ, hsatΛ,
+    hdataΛ,
     MeasLe.trans (hmeasΛ trivial).1 hle₁, le_trans (hmeasΛ trivial).2 hr₁,
     MultiLe.trans htΛ ht₁⟩
 
@@ -2128,19 +2181,24 @@ theorem exists_prioResolved_seq_of_single (i₀ : ι) (Γ Ψ : XSystem S α ι) 
     (hΦ : ∀ (υ : S.Srt) (N : Term S α υ) (u : Val S α ι υ), XRule Γ N u →
       ∀ (i : ι) (y : α υ), u i ≠ Term.var y)
     (htotsys : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratSys Λ₁)
-    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁) :
-    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ XPreResolved Λ₁ ∧
+    (htoteqn : ∀ Λ₁ : XSystem S α ι, XPreStar Γ Λ₁ → XPreResolved Λ₁ → XTotStratEqns Λ₁)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
+    (hspec : ∀ Θ : XSystem S α ι, PreCovSpec Θ lv QP Cov) :
+    ∃ (Λ₁ Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ₁ ∧ Run Γ Λ₁ ∧ XPreResolved Λ₁ ∧
       XDiscardStar Λ₁ Λ ∧ XPrioResolved Λ ∧ XPhaseOk Λ rc' ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv Λ ∧
       MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧ rFun Λ rc' lv ≤ rFun Γ rc lv ∧
       MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
-  obtain ⟨Λ₁, rc₁, hrun, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hle₁, hr₁, ht₁⟩ :=
+  obtain ⟨Λ₁, rc₁, hrun, hrunc, hpre₁, hinv₁, hrc₁, hsat₁, hdata₁, hle₁, hr₁, ht₁⟩ :=
     exists_preResolved_of_single i₀ Γ Ψ rc hinv htot heqn hrc hsat harity hempty hsingle hone
-      hΦ
+      hΦ hrefl hhead hspec
   obtain ⟨Λ, rc₂, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hle₂, hr₂, ht₂⟩ :=
     exists_discarded_of_preData i₀ Λ₁ rc₁
       ⟨hinv₁, htotsys Λ₁ hrun hpre₁, htoteqn Λ₁ hrun hpre₁⟩ hpre₁ hrc₁ hsat₁ hdata₁
-  exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂,
+  exact ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂,
     MeasLe.trans hle₂ hle₁, le_trans hr₂ hr₁, MultiLe.trans ht₂ ht₁⟩
 
 end Seq

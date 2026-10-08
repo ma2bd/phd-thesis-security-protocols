@@ -413,10 +413,11 @@ theorem exists_resolved_of_main [Nonempty ι] [Subsingleton ι] [∀ τ : S.Srt,
       ∃ (P : SVal S α ι → Prop) (k : ℕ), SubClosed i₀ P ∧ XPreRun P k Θ rc₀ lv₀ True)
     hsub hmain (fun lv₀ Δ rc₁ hinvΔ hdataΔ hrcΔ hsatΔ => ?_) hinv hpre hrc hsat
   obtain ⟨P, k, hP, hdata⟩ := hdataΔ
-  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, -, hmeas, ht⟩ :=
+  obtain ⟨Λ₁, Λ, rc₂, hrun, -, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, -, hmeas, ht⟩ :=
     exists_prioResolved_seq_of_preData i₀ hP Δ rc₁ hinvΔ.toXPhaseOkBut hrcΔ hsatΔ hdata
       (fun _ hrun' _ => xTotStratSys_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.tot)
       (fun _ hrun' _ => xTotStratEqns_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.toteqn)
+      (fun _ => trivial) (fun _ _ _ => trivial) (fun Θ => preCovSpec_trivial Θ _)
   exact ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hokΛ, hrcΛ, hsatΛ, (hmeas trivial).1, ht⟩
 
 /-! ## `lem:comp_prio`'s first case, whole
@@ -453,7 +454,7 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
     hpre.rules ν M u hr y (funext fun j => by rw [Subsingleton.elim j i]; exact hc)
   obtain ⟨hsingle, hone, hΦ'⟩ := single_of_relate rfl hpre.pre hrule hrules
   have hokΔ := hinv.toXPhaseOkBut.relate hrule hX₀ hrcne (xRecipe_open hrecipe)
-  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hle, -, -⟩ :=
+  obtain ⟨Λ₁, Λ, rc₂, hrun, -, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hle, -, -⟩ :=
     exists_prioResolved_seq_of_single i₀ _ (Γ.filter XItem.isEqn) rc₁ hokΔ
       (xTotStratSys_relate hinv.wf hokΔ.wf hinv.tot)
       (xEqnsOk_relate hinv.wf hX₀ hinv.toteqn) hrc₁ hsat₁
@@ -464,6 +465,7 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
         (xTotStratSys_relate hinv.wf hokΔ.wf hinv.tot))
       (fun _ hrun' hpre' => xTotStratEqns_relate hrule hinv.wf hinv.tot hinv.toteqn
         hokΔ.wf hokΔ.strat hrun' hpre')
+      (fun _ => trivial) (fun _ _ _ => trivial) (fun Θ => preCovSpec_trivial Θ _)
   exact ⟨Λ, rc₂, .phase (.refl Γ) hpre.pre hstep hrun hpre₁ hdisc, hinv₂, hres, hrc₂, hsat₂,
     MeasLe.trans_lt hle hlt⟩
 
@@ -509,11 +511,12 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
           (hempty q hq))
     · exact normal_of_mem_xNps hsat' hinv'.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hq i
-  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -⟩ :=
+  obtain ⟨Λ₁, Λ, rc₂, hrun, -, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -⟩ :=
     exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) _ rc hinv'.toXPhaseOkBut hrc'
       hsat' hdata
       (fun _ hrun' _ => xTotStratSys_of_preStar hinv'.wf hinv'.strat hrun' hinv'.tot)
       (fun _ hrun' _ => xTotStratEqns_of_preStar hinv'.wf hinv'.strat hrun' hinv'.toteqn)
+      (fun _ => trivial) (fun _ _ _ => trivial) (fun Θ => preCovSpec_trivial Θ _)
   exact ⟨Λ, rc₂, .phase (.refl _) hpre.pre hstep hrun hpre₁ hdisc, hinv₂, hres, hrc₂, hsat₂,
     MeasLe.trans_lt (hmeas₂ trivial).1 hlt⟩
 
@@ -572,11 +575,12 @@ theorem exists_phase_of_narrowing (i₀ : ι) (hsub : SubtermProperty R)
       exact hempty q hq'
     · exact normal_of_mem_xNps hsatΔ hinvΔ.nps
         (fun u _ j l => by rw [Subsingleton.elim j l]) hq' i
-  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -⟩ :=
+  obtain ⟨Λ₁, Λ, rc₂, hrun, -, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -⟩ :=
     exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc hinvΔ.toXPhaseOkBut hrcΔ
       hsatΔ hdata
       (fun _ hrun' _ => xTotStratSys_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.tot)
       (fun _ hrun' _ => xTotStratEqns_of_preStar hinvΔ.wf hinvΔ.strat hrun' hinvΔ.toteqn)
+      (fun _ => trivial) (fun _ _ _ => trivial) (fun Θ => preCovSpec_trivial Θ _)
   exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc, hinv₂, hres,
     hrc₂, hsat₂, MeasLe.trans_lt (hmeas₂ trivial).1 (measLt_of_t hlt)⟩
 
@@ -661,10 +665,11 @@ theorem exists_phase_of_context₂ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
       exact hempty q hq
     · exact normal_of_mem_xNps hsat' hinvΔ.nps
         (fun u _ j l => by rw [Subsingleton.elim j l]) hq i
-  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -⟩ :=
+  obtain ⟨Λ₁, Λ, rc₂, hrun, -, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -⟩ :=
     exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
       (fun _ hrun' _ => hstep.totStratSys hinv.wf hinv.strat hinv.tot hrun')
       (fun _ hrun' hpre' => hstep.totStratEqns hinv.wf hinv.strat hinv.tot hinv.toteqn hrun' hpre')
+      (fun _ => trivial) (fun _ _ _ => trivial) (fun Θ => preCovSpec_trivial Θ _)
   exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc, hinv₂, hres,
     hrc₂, hsat₂, MeasLe.trans_lt (hmeas₂ trivial).1 (measLt_of_t hlt)⟩
 
@@ -709,11 +714,12 @@ theorem exists_phase_of_context₁ (i₀ : ι) {Γ Δ : XSystem S α ι} {rc' : 
       exact hempty q hq
     · exact normal_of_mem_xNps hsat' hinvΔ.nps
         (fun u _ j l => by rw [Subsingleton.elim j l]) hq i
-  obtain ⟨Λ₁, Λ, rc₂, hrun, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, -, ht₂⟩ :=
+  obtain ⟨Λ₁, Λ, rc₂, hrun, -, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, -, ht₂⟩ :=
     exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) Δ rc' hinvΔ hrc' hsat' hdata
       (fun _ hrun' hpre' => hstep.totStratSys hinv.wf hinv.strat hinv.tot hrun' hpre')
       (fun _ hrun' hpre' => hstep.totStratEqns hinv.wf hinv.strat hinv.tot hinv.toteqn hrun'
         hpre')
+      (fun _ => trivial) (fun _ _ _ => trivial) (fun Θ => preCovSpec_trivial Θ _)
   exact ⟨Λ, rc₂, lv', .phase (.refl Γ) hpre.pre hstep.toMainStep hrun hpre₁ hdisc, hinv₂, hres,
     hrc₂, hsat₂, measLt_of_t (ht₂.trans_lt hlt)⟩
 
