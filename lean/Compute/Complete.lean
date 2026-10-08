@@ -2070,11 +2070,13 @@ order a decomposition lists each group of holes in.
 inventing no list, and the two `Context` rules record both the unifier
 (`exists_unify_context_fix`, which carries `hμfix` besides because the problem is read at the
 orientation that makes §2.2's answer the oriented one — finding 142) and the decomposition
-(`exists_context_data_canon`). What is left of the obligation is the pre-resolution **run** between
-two main steps, which `XPreEnum` carries — and its one rule that unifies is done as well
-(`exists_project_covered`), so every one of the six rules that unify records §2.2's own answer.
-`Coalesce` and `Imitate` invent no list, `Discard` is enumerated on the nose, and what the run still
-wants is a `Cov` predicate threaded through the four lemmas it is built from.
+(`exists_context_data_canon`).
+
+The pre-resolution **run** between two main steps is covered as well: what a step reports
+travels through the dispatch as one bundle (`PreCovSpec`), and `preCovSpec_enum` is that bundle at
+the enumerators' data. So every one of the six rules that unify records §2.2's own answer, and what
+is left is the assembly — §4.4's phase recursion wants a `Std` predicate as the pre-resolution
+lemmas now want a `Cov`.
 
 **And the obligation is at the derivation, not at every step the rules allow, because the latter is
 false.** A rule that unifies records the variables its unifier moves as a *list*, and the rule pins

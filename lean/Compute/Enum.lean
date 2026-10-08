@@ -30,18 +30,20 @@ were named (`XContext₂Prem`, `XContext₁Prem`), and the case was parametrised
 records and over what it reports of the datum — so the chapter's statements keep naming no algorithm
 while a caller that needs the step covered passes §2.2's.
 
-What is left of the obligation is the *other* half of a standard derivation: the **pre-resolution
-run** between two main steps, which `XPreEnum` carries and which runs `Coalesce`, `Imitate`,
-`Project` and `Discard`. Of those, `Project` is the one that unifies and its data is done too
-(`exists_project_covered`, over `project_data_of_unifier`), so **every one of the six rules that
-unify now records §2.2's own answer**; `Coalesce` and `Imitate` invent no list and their coverings
-are read at data the construction already has, and `Discard` is enumerated on the nose.
+The **pre-resolution run** between two main steps is covered too. What a step reports travels
+through the whole dispatch as one bundle (`PreCovSpec`), the chapter's own callers pass the trivial
+reading (`preCovSpec_trivial`) so §4.4's statements are as they were, and `preCovSpec_enum` is the
+bundle at the enumerators' data: `Coalesce` needs only the two names being distinct, `Imitate` the
+family it mints being fresh and injective, and `Project` the unifier §2.2's algorithm computes
+(`exists_project_covered`, over `project_data_of_unifier`). So **every one of the six rules that
+unify records §2.2's own answer**, and `Discard` is enumerated on the nose.
 
-So what is left there is wiring rather than mathematics: a `Cov` predicate threaded through the four
-lemmas the run is built from — `exists_pre_step_of_app`, `exists_pre_step_of_not_preResolved`,
-`exists_pre_step_of_preData` and the recursion `exists_preResolved_of_steps` — instantiated to
-`PreCovered` and `XPreEnum`. Then the covered cases assemble into `exists_phase_of_cases`' twin, and
-that into `XStdEnum`, which is what `Tool/Encode.lean`'s `henum` still assumes.
+What is left is the *assembly*. The vocabulary is here — `PreEnumN`, `StdEnumN`, `MainCovN` and the
+closure facts, each joining two fuel bounds by taking their maximum — and what it has to be threaded
+through is §4.4's phase recursion: `exists_resolved_of_phase`, `exists_phase_of_main_of_step` and
+the five case lemmas above them want a `Std` predicate as the pre-resolution lemmas now want a
+`Cov`. Then `exists_resolved_of_cases`' twin gives `XStdEnum`, which is what `Tool/Encode.lean`'s
+`henum` still assumes.
 -/
 
 namespace Compute

@@ -563,13 +563,19 @@ What is **not** done, and why.
   is the pre-resolution side's one rule that unifies (`exists_project_covered`, over
   `project_data_of_unifier`) — every one of the six rules that unify records §2.2's own answer.
 
-  What is left of the obligation is the pre-resolution *run* between two main steps, which
-  `XPreEnum` carries: `Coalesce` and `Imitate` invent no list and their coverings are read at data
-  the construction already has, `Discard` is enumerated on the nose, and what the run wants is a
-  `Cov` predicate threaded through the four lemmas it is built from —
-  `exists_pre_step_of_app`, `exists_pre_step_of_not_preResolved`, `exists_pre_step_of_preData` and
-  the recursion `exists_preResolved_of_steps` — instantiated to `PreCovered` and `XPreEnum`. Then
-  the covered cases assemble into `exists_phase_of_cases`' twin, and that into `XStdEnum`.
+  **And so is the pre-resolution run between two main steps.** What a step reports travels through
+  the whole dispatch as one bundle (`PreCovSpec`): the chapter's own callers pass the trivial
+  reading (`preCovSpec_trivial`), so §4.4's statements are unchanged, and `preCovSpec_enum` is the
+  bundle at the enumerators' data — `Coalesce` needs only the two names being distinct, `Imitate`
+  the family it mints being fresh and injective, `Project` the unifier §2.2 computes, and `Discard`
+  is enumerated on the nose.
+
+  What is left is the *assembly*. Its vocabulary is in place — `PreEnumN`, `StdEnumN`, `MainCovN`
+  and the empty/phase/compose facts, each joining two fuel bounds by taking their maximum, over
+  `XStdEnum.discard` and `XStdEnum.trans` — and what it has to be threaded through is §4.4's phase
+  recursion: `exists_resolved_of_phase`, `exists_phase_of_main_of_step` and the five case lemmas
+  above them want a `Std` predicate as the pre-resolution lemmas now want a `Cov`. Then
+  `exists_resolved_of_cases`' twin gives `XStdEnum`, which is `henum`.
 
   Besides that, what is left of completeness is the bound on a standard derivation's *length*, which
   is finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the
