@@ -689,4 +689,51 @@ end Spec
 
 end PreRun
 
+/-! ## The derivation, covered
+
+A phase is a main step and then a pre-resolution run, and a standard derivation a run of `Discard`
+and then phases. Both sides are now covered at every fuel from some point on, so the vocabulary the
+assembly needs is one predicate and three closure facts: the empty derivation, a phase appended, and
+two derivations composed — each taking the maximum of the bounds it joins.
+-/
+
+section StdRun
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
+
+/-- **A standard derivation the enumerators make from some fuel on.** -/
+def StdEnumN (R₀ : RuleList S α) (Γ Λ : XSystem S α ι) : Prop :=
+  ∃ N : Nat, ∀ fuel, N ≤ fuel → XStdEnum fuel R₀ Γ Λ
+
+/-- **A covering of a main step from some fuel on.** -/
+def MainCovN (R₀ : RuleList S α) (Δ Θ : XSystem S α ι) : Prop :=
+  ∃ N : Nat, ∀ fuel, N ≤ fuel → MainCovered fuel R₀ Δ Θ
+
+theorem stdEnumN_start {R₀ : RuleList S α} {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) :
+    StdEnumN R₀ Γ Λ := ⟨0, fun _ _ => .start hdisc⟩
+
+theorem stdEnumN_trans {R₀ : RuleList S α} {Γ Δ Λ : XSystem S α ι} (h : StdEnumN R₀ Γ Δ)
+    (h' : StdEnumN R₀ Δ Λ) : StdEnumN R₀ Γ Λ := by
+  obtain ⟨N₁, h₁⟩ := h
+  obtain ⟨N₂, h₂⟩ := h'
+  exact ⟨max N₁ N₂, fun fuel hf => (h₁ fuel (le_trans (le_max_left _ _) hf)).trans
+    (h₂ fuel (le_trans (le_max_right _ _) hf))⟩
+
+/-- **One phase appended**, which is the shape §4.4's recursion hands over: a main step the
+enumerator makes, the pre-resolution run after it, and the `Discard` run that closes it. -/
+theorem stdEnumN_phase {R₀ : RuleList S α} {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : StdEnumN R₀ Γ Δ)
+    (hpre : XPreResolved Δ) (hstep : XMainStep (renClosureInj R₀.toRules) Δ Θ)
+    (hcov : MainCovN R₀ Δ Θ) (hrun : PreEnumN Θ Λ₁) (hres : XPreResolved Λ₁)
+    (hdisc : XDiscardStar Λ₁ Λ) : StdEnumN R₀ Γ Λ := by
+  obtain ⟨N₁, h₁⟩ := h
+  obtain ⟨N₂, h₂⟩ := hcov
+  obtain ⟨N₃, h₃⟩ := hrun
+  refine ⟨max N₁ (max N₂ N₃), fun fuel hf => ?_⟩
+  exact .phase (h₁ fuel (le_trans (le_max_left _ _) hf)) hpre hstep
+    (h₂ fuel (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hf))
+    (h₃ fuel (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hf)) hres hdisc
+
+end StdRun
+
 end Compute

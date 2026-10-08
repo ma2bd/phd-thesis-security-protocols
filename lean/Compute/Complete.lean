@@ -372,6 +372,22 @@ theorem XStdEnum.toStdStar {fuel : Nat} {R₀ : RuleList S α} {Γ Λ : XSystem 
   | phase _ hpre hstep _ hrun hres hdisc ih =>
     exact .phase ih hpre hstep hrun.toPreStar hres hdisc
 
+/-- **More `Discard` at the end**, which is how a derivation is extended by its next phase's
+opening run. -/
+theorem XStdEnum.discard {fuel : Nat} {R₀ : RuleList S α} : ∀ {Γ Δ Λ : XSystem S α ι},
+    XStdEnum fuel R₀ Γ Δ → XDiscardStar Δ Λ → XStdEnum fuel R₀ Γ Λ
+  | _, _, _, .start hdisc, hdisc' => .start (hdisc.trans hdisc')
+  | _, _, _, .phase h hpre hstep hcov hrun hres hdisc, hdisc' =>
+    .phase h hpre hstep hcov hrun hres (hdisc.trans hdisc')
+
+/-- **And two such derivations compose.** -/
+theorem XStdEnum.trans {fuel : Nat} {R₀ : RuleList S α} {Γ Δ : XSystem S α ι}
+    (h : XStdEnum fuel R₀ Γ Δ) : ∀ {Λ : XSystem S α ι},
+    XStdEnum fuel R₀ Δ Λ → XStdEnum fuel R₀ Γ Λ
+  | _, .start hdisc => h.discard hdisc
+  | _, .phase h' hpre hstep hcov hrun hres hdisc => .phase (h.trans h') hpre hstep hcov hrun hres
+      hdisc
+
 end Enumerable
 
 /-! ## The coverings that are theorems
