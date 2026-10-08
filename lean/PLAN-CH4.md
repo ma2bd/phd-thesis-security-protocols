@@ -7717,21 +7717,44 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    and the equation it records computes a value that is not normal, so the witness built from it
    breaks `x ∈ 𝒩`.
 
-   **The repair is done, on the tool's side, which is where it belongs.** Everything at the tool is
-   ground, so the condition is *decidable*: `equivTest` now picks the first equation of `Ψ` whose
-   own value in the system's own frame it has checked normal (`step? E · = none`), and
-   `equivTest_sound` reports that as a third conjunct. So the tool does not report an equation it
-   cannot build a witness from, and nothing is asked of the input.
+   **The naive repair is wrong, and the thesis' own handshake example is the counterexample.** I
+   first tried deciding the condition at the tool — everything there is ground, so
+   `Normal R (xEval Λ λ₀ (Mθ₀))` is a `step?` away — and tested it on the equation's *first* side.
+   On `examples/handshake.txt` the tool reports
 
-   The obligation is read at the **open** equation, before the binders are closed off, and
-   `norm_dsubst_subst_of_closing` is what licenses that: the closing replaces variables by public
-   constants no rule mentions, which keeps a term normal (`normal_subst`), and it commutes with the
-   frame (`dsubst_subst_comm_of_closing`). So the decidable check at the open equation gives exactly
-   the `hAnorm` the chapter-level forward half asks for.
+   ```
+     enc(f(dec(w0,w2)),w2) ⋈ w1        with   Φ = {w0 ↦ enc(n1,n2), w1 ↦ enc(f(n1),n2), w2 ↦ n2}
+   ```
 
-   Of the three conditions on the witness' recipe this was the only one that is not simply the
-   thesis' own omission — `hAded` and `hA` are facts about the canonical solution, while this one is
-   a condition on the *problem*, and the tool now decides it rather than assuming it.
+   and the first side's value in the system's own frame is `enc(f(dec(enc(n1,n2),n2)),n2)`, which
+   has a redex: `dec(w0,w2)` is exactly the decryption `Context-1` made available as a *rule*, and
+   `xEval` reads the frame's **parameters** only, so it cannot use that rule. The second side's
+   value is `enc(f(n1),n2)` — the normal form. So testing the first side rejects the right answer:
+   with the check in, the search runs to exhaustion and the tool says "no distinguishing equation"
+   where the frames *are* distinguishable. (It also costs: `refutes` is the predicate the search
+   prunes with, so a condition that is false everywhere turns the scan into the whole reachable set.)
+
+   What that shows is **where the freedom is**. The witness puts a recipe at `X*` on the `λ` side,
+   and condition (vi) lets `λ₁(X*)` be *any* recipe `⋈_{Ψλ₁}`-related to `θ₁(X*) = Mμθ₀` — the
+   thesis' displayed `λ₁` takes `Mμθ₀` itself and so never uses that freedom. Both sides of the
+   equation are in the class (they are `⋈`-related, which is what put them in `Ψ`), and so is
+   anything else `Ψ` relates to them. So the honest obligation is:
+
+   > **some** recipe in the `⋈_Ψ`-class of the equation's two sides computes a value in normal form.
+
+   On the handshake the second side is such a recipe, so the two candidates a tool can check are
+   the two sides; in general the reason one should exist is that `Σ` is **resolved** — the frame has
+   been completed, by exactly the `Context-1` step that made `dec(w0,w2)` a rule, so that values
+   reachable modulo `E` are reachable *syntactically*. Proving that is the open content here, and it
+   is also what would turn `hAnorm` from a hypothesis into a theorem.
+
+   `norm_dsubst_subst_of_closing` stays and is what lets any such check be made at the **open**
+   equation: the closing replaces variables by public constants no rule mentions, which keeps a term
+   normal (`normal_subst`), and it commutes with the frame.
+
+   Of the three conditions on the witness' recipe, this is the only one that is not simply the
+   thesis' own omission — `hAded` is now derived and `hA` is finding 111's — and it is the one the
+   thesis' form (c) hid by putting `x` outside `var(𝒩)`.
 
 ## Plan for the rest, and what the encoding should let us cut
 
