@@ -7469,12 +7469,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    same closure. They are statements about `ℛ` itself — the thesis' `ℛ` is finite exactly here — so
    the two rule sets have to be two parameters, and at present they are one.
 
-   **Five of the seven components do not notice**, and that is worth recording, because it is why
-   the conflation went unseen: they read `ℛ` only through `Normal ℛ` and through the *closed*
-   subterms of its rules, and both are renaming-invariant. `narr` excludes the closed `ℛ`-reduced
-   terms (`normal_renClosureInj_iff`); `ℓ` sums over `Secr`, whose rule-side half is the closed
-   reduced subterms of the right-hand sides (`xRulesClosedSub`), and a renaming fixes a closed term;
-   `c`, `nres` and `sar` do not read `ℛ` at all.
+   **Five of the seven components do not notice, and that is now proved** (`Procedure/TermMeasure.lean`'s
+   `section Closure`): they read `ℛ` only through `Normal ℛ` and through the *closed* subterms of
+   its rules, and both are renaming-invariant. `narr` excludes the closed `ℛ`-reduced terms, so
+   `xNarr_renClosureInj` is an equality; `ℓ` sums over `Secr`, whose rule-side half is the closed
+   reduced subterms of the right-hand sides, and `xRulesClosedSub_renClosureInj` says a renaming
+   adds none — a *closed* node of a renamed right-hand side is a closed node of it, the renaming
+   fixing it — so `xLevelSum_renClosureInj` is an equality too; and `c`, `nres` and `sar` do not
+   read `ℛ` at all. That is what the decoupling will not have to prove.
 
    **Two do notice, and so does the reservation.**
    * `nmatch` counts the pairs `(t, l')` with `l'` a **proper subterm of a rule's left-hand side**

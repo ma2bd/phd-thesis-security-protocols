@@ -1300,4 +1300,117 @@ theorem measT_lt_or_eq_of_sar {R : Rules S α} {Z : (q : Sigma (Hole S α)) → 
 
 end Meas2
 
+/-! ## Which components notice the closure
+
+§4.1's rules ask for a "règle fraîche issue de `ℛ`" — a rule of `ℛ` with its variables renamed
+fresh — and this development presents that renaming as a **rule set**, `renClosureInj ℛ`, so that
+the convention is a theorem rather than finding 101's false hypothesis. §4.5's measure, on the other
+hand, is about `ℛ` itself, which the thesis asks to be finite. Finding 144 is that the two have to
+be two parameters and are at present one.
+
+This section settles how much of the measure the difference costs, and the answer is: **five
+components of seven, nothing**. They read `ℛ` only through `Normal ℛ` — which the two rule sets
+share, a renamed rule rewriting exactly as the rule does — and through the *closed* subterms of its
+right-hand sides, which a renaming fixes. So `narr` and `ℓ` are literally the same number at the two
+rule sets, and `c`, `nres` and `sar` do not read the rules at all.
+
+What is left to the decoupling is `nmatch` and `qadd`, which read the rules' left-hand sides where
+they have variables, and the reservation `XResvd` asks of the derivation
+(`not_xResvd_renClosureInj`).
+-/
+
+section Closure
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **A closed reduced term is one at either rule set**: the two rewrite alike. -/
+theorem closedRed_renClosureInj_iff {q : STerm S α} :
+    ClosedRed (renClosureInj R) q ↔ ClosedRed R q :=
+  and_congr_right' normal_renClosureInj_iff
+
+/-- **So the narrowable terms are the same**, which is the first component. -/
+theorem xNarrSet_renClosureInj (Γ : XSystem S α ι) (i : ι) :
+    xNarrSet (renClosureInj R) Γ i = xNarrSet R Γ i := by
+  refine Set.ext fun q => ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, h2, fun hc => ?_⟩,
+    fun ⟨h1, h2, h3⟩ => ⟨h1, h2, fun hc => ?_⟩⟩
+  · exact h3 (closedRed_renClosureInj_iff.mpr hc)
+  · exact h3 (closedRed_renClosureInj_iff.mp hc)
+
+@[simp] theorem xNarr_renClosureInj (Γ : XSystem S α ι) (i : ι) :
+    xNarr (renClosureInj R) Γ i = xNarr R Γ i := by
+  rw [xNarr, xNarr, xNarrSet_renClosureInj]
+
+/-- **A value `Φ^𝒩` keeps is one at either rule set.** -/
+theorem xNormBased_renClosureInj_iff {Γ : XSystem S α ι} {τ : S.Srt} {t : Val S α ι τ} :
+    XNormBased (renClosureInj R) Γ t ↔ XNormBased R Γ t :=
+  or_congr_right (and_congr_right' (forall_congr' fun _ => normal_renClosureInj_iff))
+
+/-- **A closed reduced subterm of a right-hand side of the closure is one of `ℛ`'s own.** A
+renaming carries a term to one of the same shape, so a *closed* node of a renamed right-hand side
+is a closed node of the right-hand side, and the renaming fixes it. -/
+theorem xRulesClosedSub_renClosureInj :
+    xRulesClosedSub (renClosureInj R) = xRulesClosedSub R := by
+  refine Set.eq_of_subset_of_subset ?_ ?_
+  · rintro q ⟨⟨p, hp, hq⟩, hcl⟩
+    obtain ⟨υ, a, b⟩ := p
+    obtain ⟨l, r, κ, hR, hren, -, rfl, rfl⟩ := mem_renClosureInj_iff.mp hp
+    have hcl' : ClosedRed R q := closedRed_renClosureInj_iff.mp hcl
+    refine ⟨⟨⟨υ, l, r⟩, hR, ?_⟩, hcl'⟩
+    rcases Preliminaires.Term.subterms_subst r κ hq with ⟨q₀, hq₀, rfl⟩ | hc
+    · -- the node is a node of `r`, substituted; being closed, it is that node
+      have hvar : q₀.2.varFinset = ∅ := by
+        by_contra hne
+        obtain ⟨z, hz⟩ := Finset.nonempty_iff_ne_empty.mpr hne
+        obtain ⟨w, hw⟩ := hren z.1 z.2
+        refine absurd hcl'.1 (Finset.nonempty_iff_ne_empty.mp ⟨⟨z.1, w⟩, ?_⟩)
+        rw [Term.varFinset_subst]
+        exact Finset.mem_biUnion.mpr ⟨z, hz, by rw [hw]; simp⟩
+      change (⟨q₀.1, q₀.2.subst κ⟩ : STerm S α) ∈ r.subterms
+      rw [Term.subst_eq_self_of_eq_var_empty hvar κ]
+      exact hq₀
+    · -- or it is a node of an image, which is a variable and so not closed
+      obtain ⟨z, -, hqz⟩ := Set.mem_iUnion₂.mp hc
+      obtain ⟨w, hw⟩ := hren z.1 z.2
+      rw [hw] at hqz
+      obtain rfl : q = ⟨z.1, Term.var w⟩ := hqz
+      exact absurd hcl'.1 (by simp)
+  · rintro q ⟨⟨p, hp, hq⟩, hcl⟩
+    exact ⟨⟨p, subset_renClosureInj hp, hq⟩, closedRed_renClosureInj_iff.mpr hcl⟩
+
+/-- **So `Φ^𝒩, 𝒞` is the same set of facts**, and with it the level of a term. -/
+theorem xFactsNorm_renClosureInj (Γ : XSystem S α ι) :
+    xFactsNorm (renClosureInj R) Γ = xFactsNorm R Γ := by
+  have h : xFactsPhiNorm (renClosureInj R) Γ = xFactsPhiNorm R Γ :=
+    Set.ext fun _ => and_congr_right' xNormBased_renClosureInj_iff
+  rw [xFactsNorm, xFactsNorm, h]
+
+end Closure
+
+section ClosureKinds
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+theorem xVisibleAt_renClosureInj_iff {Γ : XSystem S α ι} {q : STerm S α} {k : ℕ} :
+    XVisibleAt (renClosureInj R) Γ q k ↔ XVisibleAt R Γ q k := by
+  rw [XVisibleAt, XVisibleAt, xFactsNorm_renClosureInj]
+
+@[simp] theorem xLevel_renClosureInj (Γ : XSystem S α ι) (q : STerm S α) :
+    xLevel (renClosureInj R) Γ q = xLevel R Γ q := by
+  change sInf ({k | XVisibleAt (renClosureInj R) Γ q k} ∪ {nPars Γ + 1})
+      = sInf ({k | XVisibleAt R Γ q k} ∪ {nPars Γ + 1})
+  exact congrArg sInf (Set.ext fun _ => or_congr xVisibleAt_renClosureInj_iff Iff.rfl)
+
+/-- **So the secrets are the same**, and the third component with them. -/
+theorem xSecrSet_renClosureInj (Γ : XSystem S α ι) :
+    xSecrSet (renClosureInj R) Γ = xSecrSet R Γ := by
+  simp only [xSecrSet, xRulesClosedSub_renClosureInj, xNormBased_renClosureInj_iff,
+    xFactsNorm_renClosureInj]
+
+@[simp] theorem xLevelSum_renClosureInj (Γ : XSystem S α ι) :
+    xLevelSum (renClosureInj R) Γ = xLevelSum R Γ := by
+  rw [xLevelSum, xLevelSum, xSecrSet_renClosureInj]
+  exact finsum_mem_congr rfl fun q _ => xLevel_renClosureInj Γ q
+
+end ClosureKinds
+
 end Procedure
