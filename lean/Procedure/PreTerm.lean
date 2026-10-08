@@ -434,6 +434,111 @@ theorem xKnowSize_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Te
 
 end Rules
 
+/-! ## The main rules and the number of environment rules
+
+`Discard` is the one rule a phase can take as its *main* rule that §4.5's `lem:term_princ` does not
+read (finding 129), and §4.5 therefore asks of a derivation that no phase take it. What tells the
+five other main rules apart from it is the measure §4.1.3 gives `Discard` itself: the rule turns an
+environment rule into an equation, so it **drops** `xKnowSize`, and none of the five drops it —
+`Relate`, `Constrain` and `Narrowing` leave it alone and the two `Context` rules can only add
+(`Context-1` publishes the rule it derives). So `¬ XDiscardStep Δ Θ` is read off the count, one
+inequality per rule, at the shape each rule's target has.
+-/
+
+section NoDiscard
+
+/-- **A step that does not drop the count is no `Discard` step.** -/
+theorem not_discardStep_of_xKnowSize_le [Kinds S] [DecidableEq (Sigma α)]
+    {Γ Δ : XSystem S α ι} (h : xKnowSize Γ ≤ xKnowSize Δ) : ¬ XDiscardStep Γ Δ := by
+  intro hd
+  cases hd with
+  | mk hded hN hprec => exact absurd h (Nat.not_le.mpr xKnowSize_discard)
+
+/-- An item that is no environment rule does not count. -/
+theorem xKnowSize_cons_of_not_know {it : XItem S α ι} (h : XItem.isKnow it = false)
+    (Γ : XSystem S α ι) : xKnowSize (it :: Γ) = xKnowSize Γ := by
+  rw [xKnowSize_cons, h]
+  simp
+
+/-- **`Narrowing`'s replacement keeps every item's kind**, so it keeps the count. -/
+theorem xKnowSize_of_narrows {ρ : ElemRepl S α} {Γ Γ' : XSystem S α ι}
+    (h : List.Forall₂ (XItem.Narrows ρ) Γ Γ') : xKnowSize Γ' = xKnowSize Γ := by
+  induction h with
+  | nil => rfl
+  | cons hh ht ih =>
+    rw [xKnowSize_cons, xKnowSize_cons, ih]
+    congr 1
+    cases hh <;> rfl
+
+/-- **`Relate` adds a constraint, an equation and a normalisation condition**, and no rule. -/
+theorem xKnowSize_le_relate {Γ : XSystem S α ι} {τ : S.Srt} {X : α τ} {M : Term S α τ}
+    {t : Val S α ι τ} :
+    xKnowSize Γ
+      ≤ xKnowSize (Γ ++ [XItem.ded X t, XItem.eqn [] (Term.var X) M, XItem.norm t]) := by
+  rw [xKnowSize_append]
+  exact Nat.le_add_right ..
+
+/-- **`Constrain` retires the equality constraint and records its unifier**, and no rule. -/
+theorem xKnowSize_le_constrain {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {w₁ w₂ : Val S α ι τ}
+    {μ : Subst S α α} {zs : List (Sigma α)} :
+    xKnowSize (Γ₁ ++ XItem.eq w₁ w₂ :: Γ₂)
+      ≤ xKnowSize (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo (ι := ι) zs μ) := by
+  rw [xKnowSize_append (Γ := xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁])), xKnowSize_records,
+    xKnowSize_substFo, xKnowSize_append, xKnowSize_append, xKnowSize_append,
+    xKnowSize_cons_of_not_know rfl]
+  omega
+
+/-- **`Narrowing` substitutes and appends**, which is what a rule that records a unifier and no
+environment rule does. -/
+theorem xKnowSize_le_append {Γ Γ' Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)}
+    (h : xKnowSize Γ' = xKnowSize Γ) :
+    xKnowSize Γ ≤ xKnowSize (xSubstFo μ (Γ' ++ Δ) ++ xRecordsFo (ι := ι) xs μ) := by
+  rw [xKnowSize_append (Γ := xSubstFo μ (Γ' ++ Δ)), xKnowSize_records, xKnowSize_substFo,
+    xKnowSize_append, h]
+  omega
+
+/-- **And the two `Context` rules insert a block at a cut**, which can only add. -/
+theorem xKnowSize_le_insert {Γ₁ Γ₂ Δ : XSystem S α ι} {μ : Subst S α α} {xs : List (Sigma α)} :
+    xKnowSize (Γ₁ ++ Γ₂)
+      ≤ xKnowSize (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ) := by
+  rw [xKnowSize_append (Γ := xSubstFo μ (Γ₁ ++ Δ ++ Γ₂)), xKnowSize_records, xKnowSize_substFo,
+    xKnowSize_append, xKnowSize_append, xKnowSize_append]
+  omega
+
+/-! ### The three rules whose step names itself
+
+`Relate` and `Constrain` are read at the shape of their target, which is what the case lemma has in
+front of it. The other three carry their target inside the step, so the reading is a `cases` on the
+rule.
+-/
+
+section StepNoDiscard
+
+variable [Kinds S] [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **A `Narrowing` step is no `Discard` step.** -/
+theorem not_discardStep_of_narrowStep {Γ Δ : XSystem S α ι} (h : XNarrowStep R Γ Δ) :
+    ¬ XDiscardStep Γ Δ := by
+  cases h with
+  | mk hR hl hrvars hunif hnar _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+    exact not_discardStep_of_xKnowSize_le (xKnowSize_le_append (xKnowSize_of_narrows hnar))
+
+/-- **Nor is a `Context-2` step.** -/
+theorem not_discardStep_of_context₂Step {Γ Δ : XSystem S α ι} (h : XContext₂Step R Γ Δ) :
+    ¬ XDiscardStep Γ Δ := by
+  cases h
+  exact not_discardStep_of_xKnowSize_le xKnowSize_le_insert
+
+/-- **Nor a `Context-1` step**, which publishes a rule rather than retiring one. -/
+theorem not_discardStep_of_context₁Step {Γ Δ : XSystem S α ι} (h : XContext₁Step R Γ Δ) :
+    ¬ XDiscardStep Γ Δ := by
+  cases h
+  exact not_discardStep_of_xKnowSize_le xKnowSize_le_insert
+
+end StepNoDiscard
+
+end NoDiscard
+
 /-! ## The measure, and the termination it gives -/
 
 section Run

@@ -292,7 +292,10 @@ facts) on another, so the two sequences interleave.
 
 ## Status: what is next
 
-**Where the chapter stands.** §4.1–§4.4 are done (soundness, the invariants, completeness), and so
+**Where the chapter stands.** §4.1–§4.4 are done (soundness, the invariants, completeness) — and
+with the enumerators' re-run of §4.4 complete, the **search's** completeness rests on nothing beyond
+the chapter's own hypotheses about `ℛ` (`Compute/Enum.lean`'s `exists_resolved_enum`,
+`Tool/Encode.lean`'s `exists_searchFirst_of_sol`) — and so
 is §4.5 bar `prop:terminaison`: the priority rules terminate (`Procedure/PreTerm.lean`), the
 seven-component measure is built with all its per-rule lemmas, **`lem:term_princ` is proved**
 (`measT_lt_of_phase`) together with its size clause — at `st¹(Φ;𝒞)` (`ncard_xSt_le_of_phase`) and,
@@ -378,9 +381,11 @@ What §4.5 and §4.6 still owe, in dependency order:
   - what the two `Context` rules owe (`XCtxSideOwed`) — finding 111's zone-end position, whose
     transfer through `exists_context_step` is scoped there, and finding 112's clause (3) at
     `Context-1`;
-  - that **no phase takes `Discard` as its main rule** — true of what the construction builds, and
-    provable by strengthening `exists_phase_of_cases`' conclusion to say which rule it fired; the
-    general case is finding 129's open end.
+  - ~~that **no phase takes `Discard` as its main rule**~~ — **done** (finding 143): the five rules
+    `lem:comp_prio` fires are told apart from `Discard` by §4.1.3's own measure for it, so the
+    construction's derivations carry the condition (`XStdNoDisc`,
+    `exists_resolved_of_cases_noDisc`) and `exists_finite_cover_stdNoDisc` reads it off them. The
+    general case stays open, as finding 129 says it must.
 * **`prop:syst_resolus`(2), the inclusion criterion** — Proposition **4.5**(2), at
   procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the chapter's last
   unproved theorem and the one an S-equivalence decision rests on; §4.6's `prop:resume`(2) is that
@@ -7413,6 +7418,30 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    by asking what the *construction* needs, not by testing — the cut, because §4.4 puts the block
    before the constraint it fires at, and the orientation, because §4.4 takes the oriented unifier.
 
+
+143. **§4.5's one restriction on a derivation that is not a convention is a *theorem* about §4.4's
+   construction, and §4.1.3's own measure for `Discard` is what proves it.** `prop:terminaison`
+   assumes four things of the derivation it counts along; three are conventions (§4.1's
+   reservations, the stopping condition, the two `Context` rules' positions) but the fourth —
+   that no phase takes `Discard` as its **main** rule (finding 129) — is a *shape*, and the
+   construction has it.
+
+   What tells `Discard` apart from the five rules `lem:comp_prio` fires is the measure §4.1.3 gives
+   `Discard` itself: the rule "fait décroître strictement le cardinal de `Φ`", turning an
+   environment rule into an equation. So `xKnowSize` **drops** at a `Discard` step and at none of
+   the other five — `Relate` appends a constraint, an equation and a normalisation condition,
+   `Constrain` retires an equality and records a unifier, `Narrowing` replaces the redex throughout
+   and so moves no item's kind, and the two `Context` rules insert a block, `Context-1`'s containing
+   the rule it publishes. One inequality per rule, read at the shape of the rule's target, and
+   `¬ XDiscardStep Δ Θ` follows (`not_discardStep_of_xKnowSize_le`).
+
+   Carrying it is the parametrisation §4.4 already has: `XStdSpec`'s `stdPhase` clause takes the
+   fact and `XStdNoDisc` is the derivation that records it, so `exists_resolved_of_cases_noDisc` is
+   Proposition 4.30 with §4.5's condition met. Read at `XStdNoDisc`,
+   `exists_finite_cover_stdNoDisc` asks three conditions of a derivation where
+   `exists_finite_cover_stdStar` asks four. The general case stays open, as finding 129 says it
+   must: a phase whose main rule is `Discard` is a legitimate reading of `XStdStar`, and what rules
+   it out is the strategy, not the rules.
 
 ## Plan for the rest, and what the encoding should let us cut
 

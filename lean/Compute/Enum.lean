@@ -757,7 +757,7 @@ theorem xStdSpec_enum [Subsingleton ι] {R₀ : RuleList S α}
   stdRefl Θ := stdEnumN_start (.refl Θ)
   stdTrans := stdEnumN_trans
   stdStart := stdEnumN_start
-  stdPhase hpre hstep hcov hrun hres hdisc :=
+  stdPhase hpre hstep _ hcov hrun hres hdisc :=
     stdEnumN_phase (stdEnumN_start (.refl _)) hpre hstep hcov hrun hres hdisc
   covRelate hrule hX := ⟨0, fun _ _ => mainCovered_relate hrule hX⟩
   covConstrain := by
@@ -833,12 +833,12 @@ theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i�
     ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr⟩
   · exact exists_phase_of_context₂ i₀ hinv₀ hpre hstep₂ hlevels havoids harity htr hrc' hsat'
       hlt hempty₀ hcov preEnumN_refl preEnumN_head (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
-      (fun hpre' hstep' hcov' hrun' hres' hdisc' =>
+      (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
         stdEnumN_phase (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
   · exact exists_phase_of_context₁ i₀ hinv₀ hpre hstep₁ hlevels havoids harity hbut haway htr
       hrc' hsat' hlt hempty₀ hcov preEnumN_refl preEnumN_head
       (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
-      (fun hpre' hstep' hcov' hrun' hres' hdisc' =>
+      (fun hpre' hstep' _ hcov' hrun' hres' hdisc' =>
         stdEnumN_phase (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
 
 end ContextPhase

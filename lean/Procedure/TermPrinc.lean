@@ -3819,6 +3819,39 @@ theorem exists_stdTermPhases_of_stdStar (i : ι) (hsubt : SubtermProperty R)
         Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩⟩
     · exact absurd hdstep hnd
 
+/-! ### And with the `Discard` condition read off the derivation
+
+Of the four conditions above, one is not a convention at all but a **shape**, and the completeness
+construction delivers it: no phase of the derivation it builds takes `Discard` as its main rule
+(`exists_resolved_of_cases_noDisc`). A derivation carrying that shape is `XStdNoDisc`, and read at
+it the two statements below ask for three conditions rather than four — which is finding 129's open
+end closed for the derivations §4.4 produces, the general case staying open because a `Discard`
+phase is a legitimate reading of `XStdStar`.
+-/
+
+/-- **The shape of a standard derivation none of whose phases takes `Discard`**: the same reading,
+with that condition carried by the derivation rather than assumed of it. -/
+theorem exists_stdTermPhases_of_stdNoDisc (i : ι) (hsubt : SubtermProperty R)
+    {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
+      XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
+      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+        XCtxSideOwed R i Δ Θ Λ₁ Λ')
+    (h : XStdNoDisc R Γ Λ) :
+    ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
+      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ')
+        Δ₀ Λ := by
+  induction h with
+  | @start Λ₀ hdisc => exact ⟨Λ₀, hdisc, .refl⟩
+  | @phase Δ Θ Λ₁ Λ' hstd hpre hstep hnd hrun hres hdisc ih =>
+    obtain ⟨Δ₀, hd₀, hchain⟩ := ih
+    obtain ⟨hconv, hstop, hctx⟩ :=
+      hph Δ Θ Λ₁ Λ' hstd.toStdStar hpre hstep hrun hres hdisc
+    rcases xTermSide_or_discardStep_of_mainStep i hsubt hstep hctx with hside | hdstep
+    · exact ⟨Δ₀, hd₀, hchain.tail ⟨hok.stdStar hstd.toStdStar,
+        Θ, Λ₁, hpre, hstep, hrun, hres, hdisc, hside, hconv, hstop⟩⟩
+    · exact absurd hdstep hnd
+
 variable [Finite ι] [Nonempty ι]
 
 /-- **The clause with the containment dropped**: as at `XTermPhase`
@@ -3876,15 +3909,15 @@ under the equivalence (`exists_finite_cover_comp`).
 
 Nothing is assumed of the branching; what is assumed is what the derivation owes — the two
 conventions, the two positional conditions, and finding 129's restriction on the main rule. -/
-theorem exists_finite_cover_stdStar (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
-    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι} (hok : XSysOk Γ)
+theorem exists_finite_cover_of_stdPhases (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι}
     (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
-    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
-      XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
-      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
-        XCtxSideOwed R i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ) :
+    {P : XSystem S α ι → Prop}
+    (hshape : ∀ Λ : XSystem S α ι, P Λ → ∃ Δ₀ : XSystem S α ι, XDiscardStar Γ Δ₀ ∧
+      Relation.ReflTransGen (fun Δ Λ' : XSystem S α ι => XSysOk Δ ∧ XStdTermPhase R Z i Δ Λ')
+        Δ₀ Λ) :
     ∃ T : Set (XSystem S α ι), T.Finite ∧
-      ∀ Λ, XStdStar R Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
+      ∀ Λ, P Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ := by
   have hbi : ∀ x x' y : XSystem S α ι, XRenEq (xResvdSet R Z) x x' →
       Relation.ReflTransGen
         (fun Δ' Λ' : XSystem S α ι => XSysOk Δ' ∧ XStdTermPhase R Z i Δ' Λ') x y →
@@ -3904,9 +3937,39 @@ theorem exists_finite_cover_stdStar (i : ι) (hR : R.Finite) (hsubt : SubtermPro
     (fun _ _ _ h h' => h.trans h') hbi
     (fun Θ => exists_finite_cover_discardStar_resvd i Θ)
     (fun Θ => exists_finite_cover_stdReach (Cst := Cst) i hR hsubt hC Θ) Γ
-  refine ⟨T, hT, fun Λ hstd => hcov Λ ?_⟩
-  obtain ⟨Δ₀, hd₀, hchain⟩ := exists_stdTermPhases_of_stdStar i hsubt hok hph hstd
+  refine ⟨T, hT, fun Λ hP => hcov Λ ?_⟩
+  obtain ⟨Δ₀, hd₀, hchain⟩ := hshape Λ hP
   exact ⟨Δ₀, reflTransGen_resvd_of_discardStar_start hres₀ hd₀, hchain⟩
+
+/-- **Proposition 4.30 at the derivations soundness and completeness speak of**, with what the
+derivation owes assumed of it: the two conventions, the two positional conditions, and finding 129's
+restriction on the main rule. -/
+theorem exists_finite_cover_stdStar (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι} (hok : XSysOk Γ)
+    (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
+      XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
+      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+        XCtxSideOwed R i Δ Θ Λ₁ Λ' ∧ ¬ XDiscardStep Δ Θ) :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, XStdStar R Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
+  exists_finite_cover_of_stdPhases (Cst := Cst) i hR hsubt hC hres₀
+    (fun _ hstd => exists_stdTermPhases_of_stdStar i hsubt hok hph hstd)
+
+/-- **`prop:terminaison` at a derivation that carries the `Discard` condition**: the same cover,
+with three conditions assumed of the derivation instead of four. This is the form the completeness
+construction's derivations have (`exists_resolved_of_cases_noDisc`). -/
+theorem exists_finite_cover_stdNoDisc (i : ι) (hR : R.Finite) (hsubt : SubtermProperty R)
+    (hC : ∀ τ : S.Srt, (Cst τ).varFinset = ∅) {Γ : XSystem S α ι} (hok : XSysOk Γ)
+    (hres₀ : ∀ Δ : XSystem S α ι, XDiscardStar Γ Δ → XResvd R Z Δ)
+    (hph : ∀ Δ Θ Λ₁ Λ' : XSystem S α ι, XStdStar R Γ Δ → XPreResolved Δ → XMainStep R Δ Θ →
+      XPreStar Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ' →
+      XPhaseConv R Z i Θ ∧ (∀ Ξ : XSystem S α ι, XPrioStar Θ Ξ → ¬ XSubsumes Δ Ξ) ∧
+        XCtxSideOwed R i Δ Θ Λ₁ Λ') :
+    ∃ T : Set (XSystem S α ι), T.Finite ∧
+      ∀ Λ, XStdNoDisc R Γ Λ → ∃ Λ₀ ∈ T, XRenEq (xResvdSet R Z) Λ Λ₀ :=
+  exists_finite_cover_of_stdPhases (Cst := Cst) i hR hsubt hC hres₀
+    (fun _ hstd => exists_stdTermPhases_of_stdNoDisc i hsubt hok hph hstd)
 
 end StdBranching
 

@@ -2391,6 +2391,49 @@ theorem XStdStar.tailDiscard {Γ Δ Θ : XSystem S α ι} (h : XStdStar R Γ Δ)
   | start hdisc => exact .start (hdisc.trans hd)
   | phase h hpre hstep hrun hres hdisc => exact .phase h hpre hstep hrun hres (hdisc.trans hd)
 
+/-- **A standard derivation no phase of which takes `Discard` as its main rule.** §4.5 asks this of
+the derivations `lem:term_princ` is iterated along: `Discard` is a main rule of the procedure and
+the one case of the lemma that is not about the measure at all (finding 129), so the termination
+argument reads the condition off the derivation rather than off a step. It is `XStdStar` with that
+one premise added to each phase, and it is what the completeness construction delivers — none of the
+five rules `lem:comp_prio` fires drops the number of environment rules, which `Discard` does
+(`not_discardStep_of_xKnowSize_le`).
+
+The condition is not a *restriction* on the derivations completeness builds: a phase that took
+`Discard` would be a run of priority rules (`xPrioStar_of_discardPhase`), which the phase it sits in
+already allows. -/
+inductive XStdNoDisc (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
+  | /-- The opening run of `Discard`, which is not a phase. -/
+    start {Γ Λ : XSystem S α ι} (hdisc : XDiscardStar Γ Λ) : XStdNoDisc R Γ Λ
+  | /-- One phase, whose main rule is not `Discard`. -/
+    phase {Γ Δ Θ Λ₁ Λ : XSystem S α ι} (h : XStdNoDisc R Γ Δ) (hpre : XPreResolved Δ)
+      (hstep : XMainStep R Δ Θ) (hnd : ¬ XDiscardStep Δ Θ) (hrun : XPreStar Θ Λ₁)
+      (hres : XPreResolved Λ₁) (hdisc : XDiscardStar Λ₁ Λ) : XStdNoDisc R Γ Λ
+
+/-- **It is a standard derivation.** -/
+theorem XStdNoDisc.toStdStar {Γ Λ : XSystem S α ι} (h : XStdNoDisc R Γ Λ) : XStdStar R Γ Λ := by
+  induction h with
+  | start hdisc => exact .start hdisc
+  | phase _ hpre hstep _ hrun hres hdisc ih => exact .phase ih hpre hstep hrun hres hdisc
+
+/-- **The empty one.** -/
+theorem XStdNoDisc.refl (Γ : XSystem S α ι) : XStdNoDisc R Γ Γ := .start (.refl Γ)
+
+/-- **A `Discard` run extends the one it ends with.** -/
+theorem XStdNoDisc.tailDiscard {Γ Δ Θ : XSystem S α ι} (h : XStdNoDisc R Γ Δ)
+    (hd : XDiscardStar Δ Θ) : XStdNoDisc R Γ Θ := by
+  cases h with
+  | start hdisc => exact .start (hdisc.trans hd)
+  | phase h hpre hstep hnd hrun hres hdisc =>
+    exact .phase h hpre hstep hnd hrun hres (hdisc.trans hd)
+
+/-- **And two compose**, as two standard derivations do. -/
+theorem XStdNoDisc.trans {Γ Δ Θ : XSystem S α ι} (h : XStdNoDisc R Γ Δ)
+    (h' : XStdNoDisc R Δ Θ) : XStdNoDisc R Γ Θ := by
+  induction h' with
+  | start hdisc => exact h.tailDiscard hdisc
+  | phase _ hpre hstep hnd hrun hres hdisc ih => exact .phase ih hpre hstep hnd hrun hres hdisc
+
 /-- A system such a derivation passes through: the end of a phase, or a point inside the run of the
 one it is in. -/
 inductive XStdReach (R : Rules S α) : XSystem S α ι → XSystem S α ι → Prop
