@@ -441,21 +441,27 @@ part a Lean development cannot state without a machine model.
 
 **What is left, in dependency order.**
 
-1. `XStandard`, form (c), and the fact that the construction's resolved systems have it. Two
-   corrections to the forms were needed first and are recorded: the disjunction has to be closed
-   under the rules (finding 145, **done**) and forms (b) and (c) have to list the normalisation
-   condition `Constrain` leaves on the test's surviving variable (finding 146, **open** — the work
-   is in the witness construction, not in the travelling proof). Chapter 3's
-   reduction appends `sTest`, so form (a) travels along the derivation into form (c) — the `solFo`/
-   `solSo` records being what `Constrain` and `Coalesce` write for the test pair. **The disjunction
-   has first to be closed under the rules** (finding 145): it admits two of the four readings of
-   form (c), and not the two a derivation reaches. **Begun**
-   (`Procedure/Travel.lean`): the three shapes are defined (`XStdA`, `XStdB`, `XStdC`), form (a) is
-   proved at the encoding (`xStdA_ofCSystemW`) and at the tool's input (`xStdA_withTest`), and the
-   calculus the travelling proof needs is in — how each of the two substitutions moves an item's
-   variables, and the `XTestOnly` clause read both ways. What is left is the ten rules, one at a
-   time. This is the **one** link between the tool's `equivTest` and `prop:syst_resolus`(2)'s
-   forward half: everything else on that half is proved.
+1. `XStandard`, form (c), and the fact that the construction's resolved systems have it. Chapter
+   3's reduction appends `sTest`, so form (a) travels along the derivation into form (c) — the
+   `solFo`/`solSo` records being what `Constrain` and `Coalesce` write for the test pair. Three
+   corrections to the forms were needed first and are all recorded: the disjunction has to be
+   closed under the rules (finding 145, **done** — seven readings, made free by the frame), forms
+   (b) and (c) have to list the normalisation condition `Constrain` leaves on the test's surviving
+   variable (finding 146, **done** — with the obligation it puts on the witness, `hAnorm`, carried
+   by `prop:syst_resolus`(2)'s forward half), and the test's equality has to occur once for the
+   definition to be read on lists at all (finding 147, **carried as a hypothesis** of
+   `XStandard.constrain`).
+
+   **The ten rules are proved** (`Procedure/Travel.lean`): the three shapes are defined, form (a)
+   is proved at the encoding (`xStdA_ofCSystemW`) and at the tool's input (`xStdA_withTest`), each
+   shape is a **frame** (`XStdFrame`) and back, and every rule travels at the frame — `Imitate`,
+   `Project`, `Relate`, `Narrowing`, the two `Context` rules and `Discard` without touching the
+   test, `Coalesce` and `Constrain` by a dichotomy whose firing branch is the rule doing its work
+   (form (a) → form (b) for `Constrain`, form (b) → form (c) for `Coalesce`). What is left is to
+   **assemble** them along `XStdStar` — one induction, with finding 147's invariant carried beside
+   `XStandard` — and to connect the result to `prop:syst_resolus`(2)'s forward half and the tool's
+   `equivTest`. This is the **one** link between the tool's `equivTest` and
+   `prop:syst_resolus`(2)'s forward half: everything else on that half is proved.
 2. **(2) ⇒ (1)**: if `θ₀ ⊭ Σ'`, immediate from `xSatBy_canonFrom`. Otherwise the bad equation gives
    `θ₁`, which is `θ₀` with `X* ↦ Mμθ₀` and `Y* ↦ Nμθ₀` for a closing substitution `μ` of the
    equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` — the
@@ -7590,9 +7596,42 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    obligation on the witness, not bookkeeping. So the repair is: add the item to forms (b) and (c),
    and discharge the condition in `xSol_retest`.
 
+   **Done.** `XItem.IsTestShape` admits a normalisation condition on a bare variable, forms (b) and
+   (c) list `norm (var x)` as a fourth item, and the obligation is `xItemOk_retest`'s `hAnorm`: the
+   recipe the witness re-points the test pair to must have its **evaluation in normal form**. It
+   joins `hAded` (the evaluation is what the recipe derives) and `hA` (the recipe is legal where the
+   constraint stands) as the third condition on the witness' `A`, carried by
+   `exists_xSol_not_sol_of_eqn` — so the forward half now says, in full, what the thesis' displayed
+   witness has to satisfy and does not check.
+
    The lesson is finding 145's, and this is the third time it has come up in one definition: *a
    shape read off a system has to list everything the rules put there that the shape's own clause
    speaks of.*
+
+147. **Definition 4.7 read on lists needs the test's equality to occur once.** `Constrain`'s
+   travelling step (`XStandard.constrain`) carries one hypothesis the thesis does not state: the
+   equality constraint the rule solves is the system's only copy of it. The thesis' `𝒞` is a set,
+   so the question cannot arise. Here a system is a list, and a second copy survives the step as
+   `x =? x` — the rule substitutes its mgu throughout, so the duplicate becomes an equality between
+   the surviving variable and itself — an item that mentions a name of the test and that no form of
+   Definition 4.7 lists. `XTestOnly` then fails at it, and the system the step leaves is not
+   standard.
+
+   It is an invariant and not a repair of the definition: **no rule of the procedure creates an
+   equality constraint.** `Relate` and the two `Context` rules append constraints, equations of `Ψ`
+   and normalisation conditions; `Narrowing` maps the items it has, and the image of an item
+   avoiding the four names avoids them still; `Constrain` removes one and `Discard` turns a rule
+   into an equation of `Ψ`. So a derivation from an encoded initial system — where the only
+   equality naming the test is the one `sTest` appends, the rest of the system being over variables
+   the test's two are fresh for — never has a second copy. What is owed is to carry that along
+   `XStdStar` when the travelling proof is assembled: one more invariant beside `XStandard`, proved
+   rule by rule the way the `only` clause already is.
+
+   The alternative is to put the multiplicity into the shapes — `XStdFrame` with a field saying
+   each listed item occurs once — and pay for it in all ten rules. That is finding 111's trade
+   again: positional (here, multiplicity) data the thesis' sets do not carry, against a hypothesis
+   carried from outside. The hypothesis is the cheaper side, and it is also the more honest one:
+   it says exactly what the set-based reading was silently using.
 
 ## Plan for the rest, and what the encoding should let us cut
 

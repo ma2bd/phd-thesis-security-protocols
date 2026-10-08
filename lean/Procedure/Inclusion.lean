@@ -159,19 +159,21 @@ def XStdA (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
 /-- **Form (b)**: `Constrain` has solved the test, so the two constraints ask for the same value
 and `σ` records `y ↦ x`.
 
-**This is incomplete** (finding 146): the rule also appends a normalisation condition on the value
-it keeps — `XMainStep.constrain`'s target carries `XItem.norm u`, always — so what it leaves at the
-test is these three items *and* `norm (var x)`, which mentions `x`. `XTestOnly` then fails at that
-fourth item, and so form (b) as written is not reachable. The item has to be listed here and at
-form (c), and the condition it asserts has to be kept by the witness `prop:syst_resolus`(2) builds,
-which moves `λ` at the test's first-order variables (finding 135). -/
+The **fourth** item is finding 146: the rule also appends a normalisation condition on the value
+it keeps — `XMainStep.constrain`'s target carries `XItem.norm u`, always — so what it leaves at
+the test is the three items the thesis names *and* `norm (var x)`, which mentions `x`. Without
+listing it `XTestOnly` fails there and the form is not reachable at all. The condition it asserts
+is a real obligation on the witness `prop:syst_resolus`(2) builds, which moves `λ` at the test's
+first-order variables: that is `xItemOk_retest`'s `hAnorm`, the new recipe's evaluation having to
+be in normal form (finding 135). -/
 def XStdB (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
   XItem.ded X (fun _ : ι => Term.var x) ∈ Γ ∧
     XItem.ded Y (fun _ : ι => Term.var x) ∈ Γ ∧
     XItem.solFo y (fun _ : ι => Term.var x) ∈ Γ ∧
+    XItem.norm (fun _ : ι => Term.var x) ∈ Γ ∧
     XTestOnly X Y x y Γ
       [XItem.ded X (fun _ : ι => Term.var x), XItem.ded Y (fun _ : ι => Term.var x),
-        XItem.solFo y (fun _ : ι => Term.var x)]
+        XItem.solFo y (fun _ : ι => Term.var x), XItem.norm (fun _ : ι => Term.var x)]
 
 /-- **Form (c)**: `Coalesce` has merged the two constraints as well, so one constraint is left and
 `σ` records both `y ↦ x` and `Y* ↦ X*`. This is the form `prop:syst_resolus`(2) reads at its
@@ -180,9 +182,10 @@ def XStdC (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
   XItem.ded X (fun _ : ι => Term.var x) ∈ Γ ∧
     XItem.solFo y (fun _ : ι => Term.var x) ∈ Γ ∧
     XItem.solSo Y (Term.var X) ∈ Γ ∧
+    XItem.norm (fun _ : ι => Term.var x) ∈ Γ ∧
     XTestOnly X Y x y Γ
       [XItem.ded X (fun _ : ι => Term.var x), XItem.solFo y (fun _ : ι => Term.var x),
-        XItem.solSo Y (Term.var X)]
+        XItem.solSo Y (Term.var X), XItem.norm (fun _ : ι => Term.var x)]
 
 /-- **Definition 4.7's `standard`**: one of the three forms, with the roles of `X*` and `Y*`
 interchangeable at the last — "quitte à inverser les rôles de `X*` et de `Y*`".
@@ -335,22 +338,24 @@ variable {v : Val S α ι τ}
 /-- **An item form (c) does not name reads the assignment where the move does not act.** -/
 theorem retest_agree_rc (hstd : XStdC X Y x y Γ) {it : XItem S α ι} (hit : it ∈ Γ)
     (hnot : it ∉ [XItem.ded X (fun _ : ι => Term.var x),
-      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X)])
+      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X),
+      XItem.norm (fun _ : ι => Term.var x)])
     {p : Sigma α} (hp : p ∈ XItem.allVars it) :
     retestRc rc X Y A p.1 p.2 = rc p.1 p.2 := by
   refine retestRc_of_ne (fun hc => ?_) (fun hc => ?_)
-  · exact hstd.2.2.2 it hit hnot ⟨τ, X⟩ (by simp [xTestVars]) (hc ▸ hp)
-  · exact hstd.2.2.2 it hit hnot ⟨τ, Y⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2.2 it hit hnot ⟨τ, X⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2.2 it hit hnot ⟨τ, Y⟩ (by simp [xTestVars]) (hc ▸ hp)
 
 /-- **And the values likewise.** -/
 theorem retest_agree_lv (hstd : XStdC X Y x y Γ) {it : XItem S α ι} (hit : it ∈ Γ)
     (hnot : it ∉ [XItem.ded X (fun _ : ι => Term.var x),
-      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X)])
+      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X),
+      XItem.norm (fun _ : ι => Term.var x)])
     {p : Sigma α} (hp : p ∈ XItem.allVars it) :
     retestLv lv x y v p.1 p.2 = lv p.1 p.2 := by
   refine retestLv_of_ne (fun hc => ?_) (fun hc => ?_)
-  · exact hstd.2.2.2 it hit hnot ⟨τ, x⟩ (by simp [xTestVars]) (hc ▸ hp)
-  · exact hstd.2.2.2 it hit hnot ⟨τ, y⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2.2 it hit hnot ⟨τ, x⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2.2 it hit hnot ⟨τ, y⟩ (by simp [xTestVars]) (hc ▸ hp)
 
 /-- **The frame is unmoved**: form (c) names no rule of `Φ`. -/
 theorem xFrame_retest (hstd : XStdC X Y x y Γ) :
@@ -411,7 +416,8 @@ theorem xSubstSo_retest_eqn (hstd : XStdC X Y x y Γ) :
   intro it hit hEqn
   obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
   have hnot : jt ∉ [XItem.ded X (fun _ : ι => Term.var x),
-      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X)] := by
+      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X),
+      XItem.norm (fun _ : ι => Term.var x)] := by
     cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
   have heq : XItem.substSo rc jt = XItem.substSo (retestRc rc X Y A) jt := by
     cases jt with
@@ -465,7 +471,7 @@ theorem xEqv_close_of_eqn (hstd : XStdC X Y x y Γ) {Zs : List (Sigma α)}
     XEqv (xSubstSo (retestRc rc X Y A') Γ) ((N.subst rc).subst μ) ((M.subst rc).subst μ) := by
   have hnot : (XItem.eqn Zs M N : XItem S α ι) ∉
       [XItem.ded X (fun _ : ι => Term.var x), XItem.solFo y (fun _ : ι => Term.var x),
-        XItem.solSo Y (Term.var X)] := by simp
+        XItem.solSo Y (Term.var X), XItem.norm (fun _ : ι => Term.var x)] := by simp
   have hM : M.subst (retestRc rc X Y A') = M.subst rc :=
     Term.subst_congr fun q hq => retest_agree_rc (rc := rc) (A := A') hstd hit hnot
       (Or.inl (Or.inr (Or.inl (Finset.mem_coe.mpr hq))))
@@ -480,14 +486,17 @@ section Keep
 
 variable [Kinds S]
 
-/-- **One item survives the move.** The three form (c) names are the only ones that need an
+/-- **One item survives the move.** The four form (c) names are the only ones that need an
 argument: the constraint `X* ▷? x` because its recipe and its value both change — and they change
 together, the new value being the new recipe's evaluation, which is what `xDed_xEval` deduces and
-what finding 135 says the thesis' witness omits — and the two records because they tie the moved
-names to each other. -/
+what finding 135 says the thesis' witness omits — the two records because they tie the moved names
+to each other, and the normalisation condition `Constrain` left behind (finding 146) because the
+new value has to meet it, which is `hAnorm` and the one hypothesis on `A` that is not about
+deducing it. -/
 theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv A i))
     {pre : XSystem S α ι} {it : XItem S α ι} (hit : it ∈ Γ)
     (hA : it = XItem.ded X (fun _ : ι => Term.var x) → XRecipe pre A)
     (h : XItemOk E R false rc lv Γ pre it) :
@@ -495,9 +504,10 @@ theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
   classical
   set v : Val S α ι τ := xEval Γ lv A with hv
   by_cases hnot : it ∈ [XItem.ded X (fun _ : ι => Term.var x),
-      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X)]
+      XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X),
+      XItem.norm (fun _ : ι => Term.var x)]
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hnot
-    rcases hnot with rfl | rfl | rfl
+    rcases hnot with rfl | rfl | rfl | rfl
     · refine ⟨?_, ?_⟩
       · rw [retestRc_fst hXY]
         exact hA rfl
@@ -507,6 +517,9 @@ theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
       rw [isubst_var, retestLv_fst hxy, retestLv_snd]
     · change retestRc rc X Y A τ Y = (Term.var X).subst (retestRc rc X Y A)
       rw [retestRc_snd, Term.subst_var, retestRc_fst hXY]
+    · change ∀ i, Normal R (Val.isubst (retestLv lv x y v) (fun _ : ι => Term.var x) i)
+      rw [isubst_var, retestLv_fst hxy, hv]
+      exact hAnorm
   · have hlv : ∀ q ∈ XItem.allVars it, retestLv lv x y v q.1 q.2 = lv q.1 q.2 :=
       fun q hq => retest_agree_lv hstd hit hnot hq
     have hrc : ∀ q ∈ XItem.allVars it, retestRc rc X Y A q.1 q.2 = rc q.1 q.2 :=
@@ -558,6 +571,7 @@ than `λ₁`'s is `XLinked`, Definition 4.3(vi), which may send `Y*` elsewhere. 
 theorem xSatBy_retest (hstd : XStdC X Y x y Γ)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv A i))
     (hA : ∀ Γ₁ Γ₂ : XSystem S α ι,
       Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ → XRecipe Γ₁ A)
     (hsat : XSatBy E R false rc lv Γ) :
@@ -573,7 +587,7 @@ theorem xSatBy_retest (hstd : XStdC X Y x y Γ)
       have hit : it ∈ Γ := by
         rw [← hpre]
         exact List.mem_append_right _ (List.mem_cons_self ..)
-      refine ⟨xItemOk_retest hstd hXY hxy hAded hit (fun he => ?_) hrun.1,
+      refine ⟨xItemOk_retest hstd hXY hxy hAded hAnorm hit (fun he => ?_) hrun.1,
         ih (pre ++ [it]) (by rw [List.append_assoc]; exact hpre) hrun.2⟩
       exact hA pre rest (by rw [← hpre, he])
   exact key Γ [] (List.nil_append Γ) hsat
@@ -589,6 +603,7 @@ theorem xSol_retest (hstd : XStdC X Y x y Γ)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hXp : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hYp : (⟨τ, Y⟩ : Sigma α) ∉ xPars Γ)
     (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv A i))
     (hA : ∀ Γ₁ Γ₂ : XSystem S α ι,
       Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ → XRecipe Γ₁ A)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
@@ -596,7 +611,7 @@ theorem xSol_retest (hstd : XStdC X Y x y Γ)
     (hB : XEqv (xSubstSo (retestRc rc X Y A) Γ) B A) :
     XSol E R false V (retestTh θ X Y A B) Γ :=
   ⟨retestRc rc X Y A, retestLv lv x y (xEval Γ lv A), rcOk_retest hXp hYp hrc,
-    xSatBy_retest hstd hXY hxy hAded hA hsat, xLinked_retest hstd hXY hlink hB⟩
+    xSatBy_retest hstd hXY hxy hAded hAnorm hA hsat, xLinked_retest hstd hXY hlink hB⟩
 
 /-- **`prop:syst_resolus`(2)'s witness, assembled**: from an equation of `Ψ` whose two sides the
 witness is to separate, a solution of `Σ` whose `θ` sends the test pair to those two sides, closed
@@ -613,12 +628,13 @@ theorem xSol_retest_of_eqn (hstd : XStdC X Y x y Γ)
     (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
     (hAded : XDed (xFacts rc lv Γ) ((M.subst rc).subst μ)
       (xEval Γ lv ((M.subst rc).subst μ)))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv ((M.subst rc).subst μ) i))
     (hA : ∀ Γ₁ Γ₂ : XSystem S α ι,
       Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ →
         XRecipe Γ₁ ((M.subst rc).subst μ)) :
     XSol E R false V
       (retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ)) Γ :=
-  xSol_retest hstd hXY hxy hXp hYp hAded hA hrc hsat hlink
+  xSol_retest hstd hXY hxy hXp hYp hAded hAnorm hA hrc hsat hlink
     (xEqv_close_of_eqn hstd hit μ hμ _)
 
 end Keep
@@ -778,6 +794,7 @@ theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α 
     (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
     (hAded : XDed (xFacts rc lv Γ) ((M.subst rc).subst μ)
       (xEval Γ lv ((M.subst rc).subst μ)))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv ((M.subst rc).subst μ) i))
     (hA : ∀ Γ₁ Γ₃ : XSystem S α ι,
       Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₃ →
         XRecipe Γ₁ ((M.subst rc).subst μ))
@@ -787,7 +804,7 @@ theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α 
       ¬ Sol E (Γ₂ ++ sTest x y) (csRead W Γ₂ θ') := by
   classical
   refine ⟨retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ),
-    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hA, ?_⟩
+    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm hA, ?_⟩
   refine not_sol_sTest_of_neqv hxy hxb ?_
   have hagree : ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ →
       (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩ →
