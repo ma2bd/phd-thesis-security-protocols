@@ -463,15 +463,23 @@ part a Lean development cannot state without a machine model.
    premises are the rules' own, with two from outside: the system well formed (`XSysOk`, which is
    what travels) and the test's two variables distinct.
 
-   What is left on this link is the **last step at the other end**: a *resolved* standard system is
-   in form (c) — forms (a) and (b) keep a constraint, which a resolved system has none of — and
-   then `prop:syst_resolus`(2)'s forward half has to be read at whichever of the four readings of
-   form (c) the derivation left. The `Σ`-side of the witness (`xSol_retest_of_eqn`) is already
-   generic in the four names, so the two `x`/`y`-swapped readings cost an instantiation; the two
-   `X`/`Y`-swapped ones give the witness the other way round and so need the `Σ'`-side read with
-   `csRead_retestTh_fst`/`_snd` exchanged and the refuting inequality symmetrised. That is the
-   price finding 145's widening was always going to charge, and it is charged here and nowhere
-   else.
+   **The step at the other end is in too.** A *resolved* standard system is in form (c), at one of
+   its four readings (`XStandard.xStdC_of_resolved`): form (a) keeps the equality constraint, which
+   a resolved system has none of, and form (b) keeps two constraints asking for one variable, which
+   a *pre*-resolved one does not — its constraints cover disjoint sets. And
+   `exists_xSol_not_sol_of_eqn_cases` reads the forward half at all four: the `Σ`-side of the
+   witness is generic in the four names, so the two `x`/`y`-inverted readings give the *same*
+   witness and cost an instantiation, while the two `X`/`Y`-inverted ones give it the other way
+   round and need the `Σ'`-side read with `csRead_retestTh_fst`/`_snd` exchanged
+   (`not_sol_sTest_retest'`) and the refutation symmetrised. That is the whole price finding 145's
+   widening charges, and it is charged here and nowhere else.
+
+   So the forward half is complete up to the three conditions on the witness' recipe `A = Mθ₀μ`,
+   which are hypotheses at the top of it and are what the thesis leaves unsaid: `hAded` (the
+   frame derives `A`'s evaluation), `hAnorm` (that evaluation is in normal form — finding 146) and
+   `hA` (the recipe is legal where the test's surviving constraint stands). What is left is the
+   **tool-side glue**: the search's derivation read as an `XStdStar`, so that `xStdA_withTest` and
+   `XStandard.stdStar` deliver form (c) at the system `equivTest` reads its equation off.
 2. **(2) ⇒ (1)**: if `θ₀ ⊭ Σ'`, immediate from `xSatBy_canonFrom`. Otherwise the bad equation gives
    `θ₁`, which is `θ₀` with `X* ↦ Mμθ₀` and `Y* ↦ Nμθ₀` for a closing substitution `μ` of the
    equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` — the

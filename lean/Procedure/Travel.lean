@@ -3010,4 +3010,64 @@ theorem XStandard.stdStar {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
 
 end Derivation
 
+/-! ## And what the derivation leaves
+
+The criterion reads **form (c)** at its resolved system, and that is not an extra hypothesis: of the
+three forms only form (c) survives resolution. Form (a) keeps the equality constraint, which a
+resolved system has none of (Definition 4.4's `noEq`), and form (b) keeps two constraints asking for
+the *same* variable, which a *pre*-resolved one does not — its constraints cover disjoint sets of
+variables. What is left is the four readings of form (c), and that is where finding 145's widening
+is finally paid for.
+-/
+
+/-- **Two distinct items of a list sit at two distinct positions**, which is how a condition stated
+at a decomposition is read at two members. -/
+theorem exists_split_of_mem_ne {β : Type} {l : List β} {a b : β} (ha : a ∈ l) (hb : b ∈ l)
+    (hne : a ≠ b) :
+    (∃ l₁ l₂ l₃, l = l₁ ++ a :: (l₂ ++ b :: l₃)) ∨
+      ∃ l₁ l₂ l₃, l = l₁ ++ b :: (l₂ ++ a :: l₃) := by
+  induction l with
+  | nil => exact absurd ha (by simp)
+  | cons c t ih =>
+    rcases List.mem_cons.mp ha with rfl | ha'
+    · obtain ⟨l₂, l₃, rfl⟩ :=
+        List.append_of_mem ((List.mem_cons.mp hb).resolve_left fun hc => hne hc.symm)
+      exact Or.inl ⟨[], l₂, l₃, rfl⟩
+    · rcases List.mem_cons.mp hb with rfl | hb'
+      · obtain ⟨l₂, l₃, rfl⟩ := List.append_of_mem ha'
+        exact Or.inr ⟨[], l₂, l₃, rfl⟩
+      · rcases ih ha' hb' with ⟨l₁, l₂, l₃, rfl⟩ | ⟨l₁, l₂, l₃, rfl⟩
+        exacts [Or.inl ⟨c :: l₁, l₂, l₃, rfl⟩, Or.inr ⟨c :: l₁, l₂, l₃, rfl⟩]
+
+section Resolved
+
+variable [DecidableEq (Sigma α)] [Nonempty ι] {τ : S.Srt} {X Y x y : α τ} {E R : Rules S α}
+
+/-- **A resolved standard system is in form (c)**, at one of its four readings. -/
+theorem XStandard.xStdC_of_resolved {Γ : XSystem S α ι}
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hres : XResolved E R Γ) (h : XStandard X Y x y Γ) :
+    XStdC X Y x y Γ ∨ XStdC X Y y x Γ ∨ XStdC Y X x y Γ ∨ XStdC Y X y x Γ := by
+  -- form (b) at either orientation: its two constraints ask for one variable, and a pre-resolved
+  -- system's constraints cover disjoint sets
+  have hnb : ∀ {X' Y' x' y' : α τ}, (⟨τ, X'⟩ : Sigma α) ≠ ⟨τ, Y'⟩ →
+      XStdB X' Y' x' y' Γ → False := by
+    intro X' Y' x' y' hne hbf
+    have hitne : (XItem.ded X' (fun _ : ι => Term.var x') : XItem S α ι)
+        ≠ XItem.ded Y' (fun _ : ι => Term.var x') :=
+      fun hc => hne (Option.some.inj (congrArg XItem.bound hc))
+    have hcov : ∀ W : α τ, (⟨τ, x'⟩ : Sigma α) ∈ XItem.covered
+        (XItem.ded W (fun _ : ι => Term.var x') : XItem S α ι) :=
+      fun W => Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩
+    rcases exists_split_of_mem_ne hbf.1 hbf.2.1 hitne with
+      ⟨Γ₁, Γ₂, Γ₃, hd⟩ | ⟨Γ₁, Γ₂, Γ₃, hd⟩
+    · exact Set.disjoint_left.mp (hres.pre.disj Γ₁ Γ₂ Γ₃ _ _ hd) (hcov X') (hcov Y')
+    · exact Set.disjoint_left.mp (hres.pre.disj Γ₁ Γ₂ Γ₃ _ _ hd) (hcov Y') (hcov X')
+  rcases h with h | (h | h) | h
+  · exact absurd (hres.noEq _ h.2.2.1) (not_not_intro trivial)
+  · exact (hnb hXY h).elim
+  · exact (hnb hXY h).elim
+  · exact h
+
+end Resolved
+
 end Procedure

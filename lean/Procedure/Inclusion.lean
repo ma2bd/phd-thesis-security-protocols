@@ -802,6 +802,23 @@ theorem csRead_retestTh_snd [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {τ 
     csRead W Γ (retestTh θ X Y A B) τ y = B := by
   rw [csRead_of_not_mem hy, hW, retestTh_snd]
 
+/-- **The witness moves the test pair and nothing else the frame of `Σ'` reads.** This is the
+determinacy step of the thesis' proof, which the encoding makes a congruence: `fo` is a function of
+`θ` and the system, so what has to be said is only that `θ₁` and `θ₀` agree away from the pair. -/
+theorem retestTh_agree [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {θ : Subst S α α}
+    {A B : Term S α τ} (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z') :
+    ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ → (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩ →
+      retestTh θ X Y A B υ (W υ z) = θ υ (W υ z) := by
+  intro υ z hzx hzy
+  refine retestTh_of_ne (fun hc => hzx ?_) (fun hc => hzy ?_)
+  · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hc
+    rw [Sigma.mk.injEq]
+    exact ⟨rfl, heq_of_eq (hWinj _ _ _ (by rw [eq_of_heq hz, hWx]))⟩
+  · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hc
+    rw [Sigma.mk.injEq]
+    exact ⟨rfl, heq_of_eq (hWinj _ _ _ (by rw [eq_of_heq hz, hWy]))⟩
+
 end Read
 
 /-! ## `prop:syst_resolus`(2)'s forward half
@@ -850,6 +867,47 @@ section Forward
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {W : ∀ υ : S.Srt, α υ → α υ}
 
+/-- **The test constraint then fails at `Σ'`.** The two recipes the witness gives the test pair are
+what `Σ'` reads at `x` and `y`, the move not touching the frame it reads them in
+(`retestTh_agree`), and the refuting equation says they differ there. -/
+theorem not_sol_sTest_retest {Γ₂ : CSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    {θ : Subst S α α} {A B : Term S α τ}
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z')
+    (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₂) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₂)
+    (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₂) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₂)
+    (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂)
+    (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) A)
+      (dsubst (fo (csRead W Γ₂ θ) Γ₂) B)) :
+    ¬ Sol E (Γ₂ ++ sTest x y) (csRead W Γ₂ (retestTh θ X Y A B)) := by
+  refine not_sol_sTest_of_neqv hxy hxb ?_
+  rw [csRead_retestTh_fst hWx hXY hxpar, csRead_retestTh_snd hWy hypar,
+    fo_csRead_congr (W := W) hxded hyded (retestTh_agree hWx hWy hWinj)]
+  exact hne
+
+/-- **The same, with the pair read the other way round.** The two readings of form (c) that invert
+`X*` and `Y*` give the witness the other way round, so the name `W` sends `x` to is where the
+*second* recipe lands, and the refutation is read at the same two sides. -/
+theorem not_sol_sTest_retest' {Γ₂ : CSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    {θ : Subst S α α} {A B : Term S α τ}
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z')
+    (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₂) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₂)
+    (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₂) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₂)
+    (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂)
+    (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) A)
+      (dsubst (fo (csRead W Γ₂ θ) Γ₂) B)) :
+    ¬ Sol E (Γ₂ ++ sTest x y) (csRead W Γ₂ (retestTh θ Y X B A)) := by
+  refine not_sol_sTest_of_neqv hxy hxb ?_
+  rw [csRead_retestTh_snd (X := Y) (Y := X) hWx hxpar,
+    csRead_retestTh_fst (X := Y) (Y := X) hWy hXY.symm hypar,
+    fo_csRead_congr (W := W) hxded hyded
+      fun υ z hzx hzy => retestTh_agree (X := Y) (Y := X) (x := y) (y := x) hWy hWx hWinj
+        υ z hzy hzx]
+  exact hne
+
 /-- **(2) ⇒ (1)**, with the refutation given at the closed equation. -/
 theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α ι} {τ : S.Srt}
     {X Y x y : α τ} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
@@ -877,24 +935,59 @@ theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α 
     ∃ θ' : Subst S α α, XSol E R false V θ' Γ ∧
       ¬ Sol E (Γ₂ ++ sTest x y) (csRead W Γ₂ θ') := by
   classical
-  refine ⟨retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ),
-    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm hA, ?_⟩
-  refine not_sol_sTest_of_neqv hxy hxb ?_
-  have hagree : ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ →
-      (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩ →
-      retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ) υ (W υ z)
-        = θ υ (W υ z) := by
-    intro υ z hzx hzy
-    refine retestTh_of_ne (fun hc => hzx ?_) (fun hc => hzy ?_)
-    · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hc
-      rw [Sigma.mk.injEq]
-      exact ⟨rfl, heq_of_eq (hWinj _ _ _ (by rw [eq_of_heq hz, hWx]))⟩
-    · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hc
-      rw [Sigma.mk.injEq]
-      exact ⟨rfl, heq_of_eq (hWinj _ _ _ (by rw [eq_of_heq hz, hWy]))⟩
-  rw [csRead_retestTh_fst hWx hXY hxpar, csRead_retestTh_snd hWy hypar,
-    fo_csRead_congr (W := W) hxded hyded hagree]
-  exact hne
+  exact ⟨retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ),
+    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm hA,
+    not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
+
+/-- **(2) ⇒ (1), at whichever of the four readings of form (c) the derivation left** — finding 145's
+bill, and the last link of the forward half. The two readings that invert `x` and `y` give the
+**same** witness, `retestLv` moving both variables of the test; the two that invert `X*` and `Y*`
+give it the other way round, and then the test at `Σ'` reads the equation's two sides exchanged and
+the refutation is read symmetrically. The one hypothesis that has to be stated for all four is the
+recipe's legality, which is about *where* the surviving constraint stands. -/
+theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem S α ι} {τ : S.Srt}
+    {X Y x y : α τ} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    {θ : Subst S α α} {V : Set (Sigma α)}
+    (hstd : XStdC X Y x y Γ ∨ XStdC X Y y x Γ ∨ XStdC Y X x y Γ ∨ XStdC Y X y x Γ)
+    (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hXp : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hYp : (⟨τ, Y⟩ : Sigma α) ∉ xPars Γ)
+    (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ) (hlink : XLinked V θ rc Γ)
+    (hWx : W τ x = X) (hWy : W τ y = Y)
+    (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z')
+    (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₂) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₂)
+    (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₂) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₂)
+    (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂)
+    {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
+    {μ : Subst S α α}
+    (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
+    (hAded : XDed (xFacts rc lv Γ) ((M.subst rc).subst μ)
+      (xEval Γ lv ((M.subst rc).subst μ)))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv ((M.subst rc).subst μ) i))
+    (hA : ∀ (Γ₁ Γ₃ : XSystem S α ι) (Z z : α τ),
+      (⟨τ, Z⟩ : Sigma α) ∈ ({⟨τ, X⟩, ⟨τ, Y⟩} : Set (Sigma α)) →
+      (⟨τ, z⟩ : Sigma α) ∈ ({⟨τ, x⟩, ⟨τ, y⟩} : Set (Sigma α)) →
+      Γ = Γ₁ ++ XItem.ded Z (fun _ : ι => Term.var z) :: Γ₃ →
+        XRecipe Γ₁ ((M.subst rc).subst μ))
+    (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ))
+      (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((N.subst rc).subst μ))) :
+    ∃ θ' : Subst S α α, XSol E R false V θ' Γ ∧
+      ¬ Sol E (Γ₂ ++ sTest x y) (csRead W Γ₂ θ') := by
+  classical
+  have hneS : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((N.subst rc).subst μ))
+      (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ)) := fun hc => hne (Val.Eqv.symm hc)
+  rcases hstd with h | h | h | h
+  · exact ⟨_, xSol_retest_of_eqn h hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ X x (by simp) (by simp) hd),
+      not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
+  · exact ⟨_, xSol_retest_of_eqn h hXY hxy.symm hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ X y (by simp) (by simp) hd),
+      not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
+  · exact ⟨_, xSol_retest_of_eqn h hXY.symm hxy hYp hXp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ Y x (by simp) (by simp) hd),
+      not_sol_sTest_retest' hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hneS⟩
+  · exact ⟨_, xSol_retest_of_eqn h hXY.symm hxy.symm hYp hXp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ Y y (by simp) (by simp) hd),
+      not_sol_sTest_retest' hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hneS⟩
 
 end Forward
 
