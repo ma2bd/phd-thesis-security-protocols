@@ -16,14 +16,17 @@ and `Coalesce` then leaves the test alone for a reason the clause supplies — a
 test's constraint would have to read its value, and that value is a bare variable no other item
 mentions — and the two that do touch it are the two the thesis names.
 
-**Where this stands.** The calculus the clause needs is in: how a substitution of the values, and
-one of the recipes, move an item's variables (`XItem.allVars_substFo_avoids`,
-`XItem.allVars_substSo_avoids`), and the clause read both ways (`xTestOnly_of_items`,
-`mem_of_mem_allVars_of_xTestOnly`). What is left is the ten rules, one at a time: eight leave the
-test alone, `Constrain` carries form (a) to form (b) and `Coalesce` form (b) to form (c), and at a
-**resolved** system only the third shape is left — form (a) carries an equality constraint, which
-`XResolved.noEq` forbids, and form (b) two constraints on the same value, which `Coalesce` applies
-to.
+**Where this stands.** The calculus the clause needs is in, and with it the first of the ten
+rules: `XStandard.imitate`. What the pattern comes to is four facts per rule — the item it fires at
+has no test shape, so the name it resolves is none of the four; what it mints is fresh for the
+system, so none of them either; hence its substitution fixes them and its images avoid them; and the
+three listed items survive, not being the item it fired at. Then one of the six travelling lemmas
+closes each shape.
+
+What is left is the other nine rules: seven more that leave the test alone, `Constrain` carrying
+form (a) to form (b) and `Coalesce` form (b) to form (c). At a **resolved** system only the third
+shape is then possible — form (a) carries an equality constraint, which `XResolved.noEq` forbids,
+and form (b) two constraints on the same value, which `Coalesce` applies to.
 -/
 
 namespace Procedure
@@ -160,7 +163,8 @@ its own three items.
 What that buys is the eight rules that leave the test alone. Each of them reads a constraint whose
 value is an **application**, or an environment rule, or an equation of `Ψ`: none of those has a
 test shape, so none of them mentions a name of the test, so the rule's substitution fixes the four
-names and its images avoid them.
+names and its images avoid them. It also settles, for free, that the three listed items are not the
+item the rule fired at: they have a test shape and it has none (`ne_of_isTestShape`).
 -/
 
 section Shape
@@ -575,5 +579,210 @@ theorem XStdC.substFo (h : XStdC X Y x y Γ)
     XItem.substFo_solSo ρ Y (Term.var X)]
 
 end Forms
+
+/-! ## The one-point substitutions three rules apply
+
+`Coalesce`, `Imitate` and `Project` all substitute the recipes by a **one-point** substitution
+`oneSubst Z M`. Such a substitution fixes the four names as soon as `Z` is none of them, and its
+images avoid them as soon as `M`'s variables do — which is what the three rules' premises give,
+`Z` being the name of the constraint they fire at and `M` what they put in its place.
+-/
+
+section OneSubst
+
+variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ}
+
+/-- **A variable of a one-point substitution's image is its argument, or a variable of its
+value.** -/
+theorem varFinset_oneSubst_cases {υ : S.Srt} (Z : α υ) (M : Term S α υ) {υ' : S.Srt} (z : α υ')
+    {p : Sigma α} (hp : p ∈ (oneSubst Z M υ' z).varFinset) :
+    p = (⟨υ', z⟩ : Sigma α) ∨ p ∈ M.varFinset := by
+  by_cases hzZ : (⟨υ', z⟩ : Sigma α) = ⟨υ, Z⟩
+  · obtain ⟨rfl, hz⟩ := Sigma.mk.injEq .. ▸ hzZ
+    obtain rfl : z = Z := eq_of_heq hz
+    rw [oneSubst_self] at hp
+    exact Or.inr hp
+  · rw [oneSubst_of_ne Z M z hzZ, Term.varFinset_var, Finset.mem_singleton] at hp
+    exact Or.inl hp
+
+/-- **It fixes the four names** when its argument is none of them. -/
+theorem oneSubst_fix_testVars {υ : S.Srt} (Z : α υ) (M : Term S α υ)
+    (hZ : (⟨υ, Z⟩ : Sigma α) ∉ xTestVars X Y x y) :
+    ∀ p ∈ xTestVars X Y x y, oneSubst Z M p.1 p.2 = Term.var p.2 :=
+  fun p hp => oneSubst_of_ne Z M p.2 fun hc => hZ (hc ▸ hp)
+
+/-- **And its images avoid them** when its value's variables do. -/
+theorem oneSubst_img_testVars {υ : S.Srt} (Z : α υ) (M : Term S α υ)
+    (hM : ∀ p ∈ xTestVars X Y x y, p ∉ (↑M.varFinset : Set (Sigma α))) :
+    ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (oneSubst Z M q.1 q.2).varFinset, p ∉ xTestVars X Y x y := by
+  intro q hq p hp hpt
+  rcases varFinset_oneSubst_cases Z M q.2 hp with rfl | hpM
+  · exact hq hpt
+  · exact hM p hpt hpM
+
+end OneSubst
+
+/-! ## An item the rule does not fire at is an item of its target
+
+Every rule reads its system decomposed at the item it fires at, and inserts its block there. So an
+item other than that one survives, wherever the block goes — which is the only list surgery the
+travelling proof needs.
+-/
+
+section Surgery
+
+/-- **An item other than the one a rule fires at survives the rule's insertion.** -/
+theorem mem_insert_of_mem_cons_ne {Γ₁ Γ₂ L : XSystem S α ι} {it jt kt : XItem S α ι}
+    (hit : it ∈ Γ₁ ++ jt :: Γ₂) (hne : it ≠ jt) : it ∈ Γ₁ ++ L ++ kt :: Γ₂ := by
+  rcases List.mem_append.mp hit with h | h
+  · exact List.mem_append_left _ (List.mem_append_left _ h)
+  · rcases List.mem_cons.mp h with rfl | h
+    · exact absurd rfl hne
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+
+/-- **And an item of the target other than the inserted ones comes from the source.** -/
+theorem mem_cons_of_mem_insert {Γ₁ Γ₂ L : XSystem S α ι} {it jt kt : XItem S α ι}
+    (hit : it ∈ Γ₁ ++ L ++ kt :: Γ₂) : it ∈ Γ₁ ++ jt :: Γ₂ ∨ it ∈ L ∨ it = kt := by
+  rcases List.mem_append.mp hit with h | h
+  · rcases List.mem_append.mp h with h' | h'
+    · exact Or.inl (List.mem_append_left _ h')
+    · exact Or.inr (Or.inl h')
+  · rcases List.mem_cons.mp h with rfl | h'
+    · exact Or.inr (Or.inr rfl)
+    · exact Or.inl (List.mem_append_right _ (List.mem_cons_of_mem _ h'))
+
+end Surgery
+
+/-! ## `Imitate` leaves the shape as it was
+
+The first of the eight rules that do not touch the test, and the pattern for the rest. The rule
+reads a constraint whose value is an **application**; no shape owns such a constraint, so the item
+mentions none of the four names, the name it resolves is none of them, and what the rule puts in
+its place is built from variables it has just minted — fresh for the system, hence none of them
+either. The three listed items survive because they are not the item the rule fired at, which
+`IsTestShape` settles: they have a test shape and it has none.
+-/
+
+/-- **Two items of different shapes are different.** -/
+theorem ne_of_isTestShape {it jt : XItem S α ι} (hit : XItem.IsTestShape it)
+    (hjt : ¬ XItem.IsTestShape jt) : it ≠ jt := fun hc => hjt (hc ▸ hit)
+
+section Imitate
+
+variable [DecidableEq (Sigma α)] [Nonempty ι] {τ : S.Srt} {X Y x y : α τ}
+
+/-- **`Imitate` leaves the shape as it was.** -/
+theorem XStandard.imitate {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {Z : α υ} {f : S.Op}
+    {hf : S.resSort f = υ} {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)}
+    (hXs : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉
+      xVars (Γ₁ ++ XItem.ded Z (fun j => Term.app f hf fun i => ts i j) :: Γ₂))
+    (h : XStandard X Y x y (Γ₁ ++ XItem.ded Z (fun j => Term.app f hf fun i => ts i j) :: Γ₂)) :
+    XStandard X Y x y (xSubstSo (oneSubst Z (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo Z (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂)) := by
+  -- the item the rule fires at has no test shape, so it mentions none of the four names
+  have hjtsh : ¬ XItem.IsTestShape
+      (XItem.ded Z (fun j => Term.app f hf fun i => ts i j) : XItem S α ι) :=
+    not_isTestShape_ded_app Z hf ts
+  have hmatch : ∀ p ∈ xTestVars X Y x y,
+      p ∉ XItem.allVars (XItem.ded Z (fun j => Term.app f hf fun i => ts i j) : XItem S α ι) :=
+    avoids_of_not_isTestShape h.testFresh
+      (List.mem_append_right _ (List.mem_cons_self ..)) hjtsh
+  have hZ : (⟨υ, Z⟩ : Sigma α) ∉ xTestVars X Y x y := fun hc => hmatch _ hc (Or.inr rfl)
+  -- the variables the rule mints are fresh for the system, so none of the four either
+  have hXsne : ∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xTestVars X Y x y :=
+    fun i hc => hXs i (h.mem_xVars _ hc)
+  have hMvars : ∀ p ∈ xTestVars X Y x y,
+      p ∉ (↑(Term.app f hf fun i => Term.var (Xs i)).varFinset : Set (Sigma α)) := by
+    intro p hp hpM
+    simp only [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion, Term.varFinset_var,
+      Finset.mem_singleton] at hpM
+    obtain ⟨i, -, rfl⟩ := hpM
+    exact hXsne i hp
+  have hfix := oneSubst_fix_testVars (X := X) (Y := Y) (x := x) (y := y)
+    Z (Term.app f hf fun i => Term.var (Xs i)) hZ
+  have himg := oneSubst_img_testVars (X := X) (Y := Y) (x := x) (y := y)
+    Z (Term.app f hf fun i => Term.var (Xs i)) hMvars
+  -- a variable of one of the arguments is a variable of the value the rule read
+  have hts : ∀ (i : Fin (S.arity f)) (p : Sigma α), p ∈ Val.vars (ts i) →
+      p ∈ XItem.allVars
+        (XItem.ded Z (fun j => Term.app f hf fun i => ts i j) : XItem S α ι) := by
+    intro i p hp
+    obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
+    refine Or.inl (Or.inl (Set.mem_iUnion.mpr ⟨j, ?_⟩))
+    simp only [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, by simpa using hpj⟩
+  -- every item of the target is an image of one of the source, or avoids the four names
+  have hitems : ∀ it ∈ xSubstSo (oneSubst Z (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo Z (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂),
+      (∃ jt ∈ Γ₁ ++ XItem.ded Z (fun j => Term.app f hf fun i => ts i j) :: Γ₂,
+          it = XItem.substSo (oneSubst Z (Term.app f hf fun i => Term.var (Xs i))) jt) ∨
+        ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y := by
+    intro it hit
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rcases mem_cons_of_mem_insert
+      (jt := XItem.ded Z (fun j => Term.app f hf fun i => ts i j)) hjt with hc | hc | rfl
+    · exact Or.inl ⟨jt, hc, rfl⟩
+    · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hc
+      refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq => ?_)
+      · rcases hp with (hp | hp) | hp
+        · exact hmatch p hpt (hts i p hp)
+        · exact absurd hp (by simp [XItem.recipeVars])
+        · obtain rfl : p = (⟨S.argSort f i, Xs i⟩ : Sigma α) := (Option.some.inj hp).symm
+          exact hXsne i hpt
+      · exact absurd hq (by simp [XItem.recipeVars])
+    · refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq p hp => ?_)
+      · rcases hp with (hp | hp) | hp
+        · exact absurd hp (by simp [XItem.valVars])
+        · exact hMvars p hpt hp
+        · obtain rfl : p = (⟨υ, Z⟩ : Sigma α) := (Option.some.inj hp).symm
+          exact hZ hpt
+      · exact himg q (fun hc => hMvars q hc hq) p hp
+  -- and the three listed items are not the item the rule fired at, so they survive
+  have hkeep : ∀ it : XItem S α ι, XItem.IsTestShape it →
+      it ∈ Γ₁ ++ XItem.ded Z (fun j => Term.app f hf fun i => ts i j) :: Γ₂ →
+      it ∈ xSubstSo (oneSubst Z (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo Z (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) ∨
+      XItem.substSo (oneSubst Z (Term.app f hf fun i => Term.var (Xs i))) it ∈
+        xSubstSo (oneSubst Z (Term.app f hf fun i => Term.var (Xs i)))
+        (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+          XItem.solSo Z (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) := by
+    intro it hsh hit
+    exact Or.inr (List.mem_map.mpr ⟨it, mem_insert_of_mem_cons_ne hit
+      (ne_of_isTestShape hsh hjtsh), rfl⟩)
+  rcases h with h | h | h | h
+  · exact Or.inl (h.substSo hfix himg hitems
+      ((hkeep (XItem.ded X (fun _ : ι => Term.var x)) ⟨x, rfl⟩ h.1).elim id id)
+      ((hkeep (XItem.ded Y (fun _ : ι => Term.var y)) ⟨y, rfl⟩ h.2.1).elim id id)
+      ((hkeep (XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y))
+        ⟨⟨x, rfl⟩, ⟨y, rfl⟩⟩ h.2.2.1).elim id id))
+  · exact Or.inr (Or.inl (h.substSo hfix himg hitems
+      ((hkeep (XItem.ded X (fun _ : ι => Term.var x)) ⟨x, rfl⟩ h.1).elim id id)
+      ((hkeep (XItem.ded Y (fun _ : ι => Term.var x)) ⟨x, rfl⟩ h.2.1).elim id id)
+      ((hkeep (XItem.solFo y (fun _ : ι => Term.var x)) ⟨x, rfl⟩ h.2.2.1).elim id id)))
+  · refine Or.inr (Or.inr (Or.inl (h.substSo hfix himg hitems
+      ((hkeep (XItem.ded X (fun _ : ι => Term.var x)) ⟨x, rfl⟩ h.1).elim id id)
+      ((hkeep (XItem.solFo y (fun _ : ι => Term.var x)) ⟨x, rfl⟩ h.2.1).elim id id) ?_)))
+    rcases hkeep (XItem.solSo Y (Term.var X)) ⟨X, rfl⟩ h.2.2.1 with hc | hc
+    · exact hc
+    · rwa [XItem.substSo_solSo_var (hfix ⟨τ, X⟩ (mem_xTestVars_iff.mpr (Or.inl rfl))) Y] at hc
+  · refine Or.inr (Or.inr (Or.inr (h.substSo
+      (fun p hp => hfix p (by rwa [xTestVars_swap]))
+      (fun q hq p hp hc => himg q (fun hc' => hq (by rwa [← xTestVars_swap] at hc')) p hp
+        (by rwa [← xTestVars_swap] at hc))
+      (fun it hit => (hitems it hit).imp id
+        fun hav p hp hc => hav p hp (by rwa [xTestVars_swap] at hc))
+      ((hkeep (XItem.ded Y (fun _ : ι => Term.var y)) ⟨y, rfl⟩ h.1).elim id id)
+      ((hkeep (XItem.solFo x (fun _ : ι => Term.var y)) ⟨y, rfl⟩ h.2.1).elim id id) ?_)))
+    rcases hkeep (XItem.solSo X (Term.var Y)) ⟨Y, rfl⟩ h.2.2.1 with hc | hc
+    · exact hc
+    · rwa [XItem.substSo_solSo_var
+        (hfix ⟨τ, Y⟩ (mem_xTestVars_iff.mpr (Or.inr (Or.inl rfl)))) X] at hc
+
+end Imitate
 
 end Procedure
