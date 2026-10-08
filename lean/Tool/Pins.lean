@@ -12,8 +12,12 @@ Seven are **not** pinned, and for the same reason: `examples/decrypt.txt` is the
 `Context-1`, and the three `examples/equiv*.txt` and two `examples/handshake*.txt` (one of them the
 thesis' own dictionary attack) ask the **S-equivalence** question, which runs the search and then
 the canonical solution and the oracle on every equation it collected. Four of the six answer in
-about a second *compiled* and the two handshakes in six and thirty-five; `#eval` interprets, so
-pinning them would cost minutes on every rebuild of this file. They are run from the command line.
+about a second *compiled*; the two handshakes cost minutes, and what they cost is the search's
+**branching**, measured: a phase multiplies the systems reached by between 6 and 150 — on
+`examples/equiv-decrypt.txt` the levels are 1, 55, 8560 — so one more phase is one more factor.
+At the default bounds `handshake-nokey` takes 5 s at `phases 2` and 353 s at `phases 3`, and
+`handshake` needs `phases 3` (456 s) to reach the distinguisher at all. `#eval` interprets on top
+of that, so pinning them is out of the question. They are run from the command line.
 -/
 
 namespace Tool
