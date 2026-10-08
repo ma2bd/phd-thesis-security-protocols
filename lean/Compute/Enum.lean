@@ -21,13 +21,20 @@ A third stood with them, the **cut** a `Context` block goes at, and it is gone t
 it was not slack at all, and the enumerators now range over the cuts (finding 141). Finding 142 is
 the same kind of correction at the *orientation* of the `Context` rules' problem.
 
-**Where the re-run stands.** `Constrain`'s case and `Narrowing`'s are done
-(`exists_constrain_covered_of_not_resolved`, `exists_narrowing_covered_of_redex`); `Relate`'s needs
-nothing, inventing no list (`mainCovered_relate_of_xRule`). For the two `Context` rules both choices
-are discharged — the unifier by `exists_unify_context_fix` and the decomposition by
-`exists_context_data_canon` — and what is left is signature work rather than mathematics:
-`exists_context_step` chooses its decomposition at the top and its unifier in the middle, so it has
-to be split at both and made to expose the datum its covering is read at.
+**Where the re-run stands.** All five of `lem:comp_prio`'s main steps are done:
+`exists_constrain_covered_of_not_resolved`, `exists_narrowing_covered_of_redex`,
+`mainCovered_relate_of_xRule` (`Relate` needs nothing, inventing no list) and, for the two `Context`
+rules, `exists_context_step_covered`. The last took three moves on the chapter's side: the case was
+split at the data §4.4's own lemma hands over (`exists_context_step_of_data`), the rules' premises
+were named (`XContext₂Prem`, `XContext₁Prem`), and the case was parametrised over the unifier it
+records and over what it reports of the datum — so the chapter's statements keep naming no algorithm
+while a caller that needs the step covered passes §2.2's.
+
+What is left of the obligation is the *other* half of a standard derivation: the **pre-resolution
+run** between two main steps, which `XPreEnum` carries and which runs `Coalesce`, `Imitate`,
+`Project` and `Discard`. `Project` unifies, so it needs the record list the way `Constrain` did; the
+other three invent no list. Then the four covered cases assemble into `exists_phase_of_cases`'
+twin, and that into `XStdEnum`, which is what `Tool/Encode.lean`'s `henum` still assumes.
 -/
 
 namespace Compute

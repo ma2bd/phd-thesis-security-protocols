@@ -548,15 +548,22 @@ What is **not** done, and why.
   (`exists_constrain_covered_of_not_resolved`, `exists_narrowing_covered_of_redex`); `Relate`'s
   needs nothing, inventing no list.
 
-  For the two `Context` rules both choices are discharged too. The unifier is
-  `exists_unify_context_fix`, the list version of the bridge (`exists_unify_of_isubst_eqs`) read at
-  the matching problem, and it carries `hμfix` besides — the premise only those two rules have,
-  which holds of §2.2's answer exactly because the problem is oriented with the rule's side on the
-  left (`unify_dom_notMem_of_match`, `toSubst_eq_var_of_match`, finding 142). The hole order is
-  `exists_context_data_canon`, §4.4's data lemma read at `Decomp.canon`. What is left of their case
-  is signature work rather than mathematics: `exists_context_step` picks its decomposition at the
-  top and its unifier in the middle, so it has to be split at both and made to expose the datum its
-  covering is read at.
+  For the two `Context` rules both choices are discharged too, and their case is assembled
+  (`exists_context_step_covered`). The unifier is `exists_unify_context_fix`, the list version of
+  the bridge (`exists_unify_of_isubst_eqs`) read at the matching problem, and it carries `hμfix`
+  besides — the premise only those two rules have, which holds of §2.2's answer exactly because the
+  problem is oriented with the rule's side on the left (`unify_dom_notMem_of_match`,
+  `toSubst_eq_var_of_match`, finding 142). The hole order is `exists_context_data_canon`, §4.4's
+  data lemma read at `Decomp.canon`. Three moves made the case consume them: it was split at the
+  data §4.4 hands over (`exists_context_step_of_data`), the rules' premises were named
+  (`XContext₂Prem`, `XContext₁Prem`), and the case was parametrised over the unifier it records and
+  over what it reports of the datum — so the chapter's own statements keep naming no algorithm.
+
+  **So all five of `lem:comp_prio`'s main steps are now covered at the enumerators' data.** What is
+  left of the obligation is the pre-resolution *run* between two main steps, which `XPreEnum`
+  carries and which runs `Coalesce`, `Imitate`, `Project` and `Discard`: `Project` unifies and needs
+  the record list the way `Constrain` did, the other three invent no list. Then the covered cases
+  assemble into `exists_phase_of_cases`' twin, and that into `XStdEnum`.
 
   Besides that, what is left of completeness is the bound on a standard derivation's *length*, which
   is finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the
