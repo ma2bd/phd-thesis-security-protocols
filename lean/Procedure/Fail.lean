@@ -45,8 +45,65 @@ variable {S : Signature} {α : S.Srt → Type} {ι : Type}
 
 section Fail
 
-variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] [Subsingleton ι] {E R : Rules S α}
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α}
   {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **`Project`'s data, at a given unifier of the two values.** Everything `exists_project_data`
+proves once the unifier is chosen — which is left to the caller, the record list being slack the
+rule leaves open and an enumerator fixes (finding 140). -/
+theorem project_data_of_unifier {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
+    {M : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hsep : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂), p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hrule : XRule (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M t)
+    (htotM : XTotStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M) (hXrc : rc τ X = M.subst rc)
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀)
+    (himg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
+    (hvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) :
+    XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧ Val.vars t ⊆ xCovered Γ₁ ∧
+      FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ∧
+      (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) ∧
+      ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by
+  have hit : XItem.ded X t₀ ∈ Γ₁ ++ XItem.ded X t₀ :: Γ₂ :=
+    List.mem_append_right _ (List.mem_cons_self ..)
+  -- `Xλ = Mλ` bounds the parameters `M` needs by the constraint's arity, which total
+  -- stratification turns into positional legality
+  obtain ⟨hleg, hcovt⟩ := xRecipeOpen_of_used hwf hstrat hrc hsat hrule htotM
+    (hXrc ▸ Term.self_mem_subterms _)
+  -- the constraint's own variable is not one of the recipe's
+  have hXM : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset := by
+    intro hc
+    rcases hleg.2 hc with hpar | hded
+    · exact hwf.not_mem_xDed (by rw [xPars_append]; exact Or.inl hpar)
+        (List.mem_map.mpr ⟨_, hit, rfl⟩)
+    · exact (not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl).1 hded
+  -- the bookkeeping: what the unifier moves is a variable of the values, which `hsep` frees
+  have hval : ∀ p ∈ Val.vars t ∪ Val.vars t₀,
+      p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by
+    rintro p (hp | hp)
+    · exact Set.mem_biUnion hrule hp
+    · exact Set.mem_biUnion hit hp
+  have hfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂) :=
+    fun p hp => hsep p (hval p (hxs p hp))
+  have hfo : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) := by
+    intro p hp
+    rw [xSolved_substSo] at hp
+    refine hsupp p fun hc => hfresh p hc ?_
+    exact xSolved_replace_subset_xIntro (t := t₀) hp
+  exact ⟨hleg, hXM, hcovt, hfo, hfresh,
+    fun p hp q hq => ⟨himg p hp q hq, fun hc => hsep q (hval q (hvars p hp q hq))
+      (xSolved_subset_xIntro _ hc)⟩⟩
+
+
+section Abstract
+
+variable [Nonempty ι] [Subsingleton ι]
+
 
 /-- **`Project`'s data, from an environment rule that meets a constraint.** Everything `Project`
 asks for beyond the step's own shape follows from the rule and the two readings the derivation
@@ -82,39 +139,11 @@ theorem exists_project_data {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α
         (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
         compFo μ lv = lv ∧
         ∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)] := by
-  have hit : XItem.ded X t₀ ∈ Γ₁ ++ XItem.ded X t₀ :: Γ₂ :=
-    List.mem_append_right _ (List.mem_cons_self ..)
-  -- `Xλ = Mλ` bounds the parameters `M` needs by the constraint's arity, which total
-  -- stratification turns into positional legality
-  obtain ⟨hleg, hcovt⟩ := xRecipeOpen_of_used hwf hstrat hrc hsat hrule htotM
-    (hXrc ▸ Term.self_mem_subterms _)
-  -- the constraint's own variable is not one of the recipe's
-  have hXM : (⟨τ, X⟩ : Sigma α) ∉ M.varFinset := by
-    intro hc
-    rcases hleg.2 hc with hpar | hded
-    · exact hwf.not_mem_xDed (by rw [xPars_append]; exact Or.inl hpar)
-        (List.mem_map.mpr ⟨_, hit, rfl⟩)
-    · exact (not_mem_xDed_of_dedVar (it := XItem.ded X t₀) hwf rfl).1 hded
-  -- `t₀λ = tλ` makes the two values unifiable, and with one index that is a unifier of terms
   obtain ⟨μ, xs, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
     exists_unifier_of_isubst_eq heq
-  -- the bookkeeping: what the unifier moves is a variable of the values, which `hsep` frees
-  have hval : ∀ p ∈ Val.vars t ∪ Val.vars t₀,
-      p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂) := by
-    rintro p (hp | hp)
-    · exact Set.mem_biUnion hrule hp
-    · exact Set.mem_biUnion hit hp
-  have hfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂) :=
-    fun p hp => hsep p (hval p (hxs p hp))
-  have hfo : FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) := by
-    intro p hp
-    rw [xSolved_substSo] at hp
-    refine hsupp p fun hc => hfresh p hc ?_
-    exact xSolved_replace_subset_xIntro (t := t₀) hp
-  exact ⟨hleg, hXM, hcovt, μ, xs, hunif, hfo, hsupp, hxs, hnd, hfresh,
-    fun p hp q hq => ⟨himg p hp q hq, fun hc => hsep q (hval q (hvars p hp q hq))
-      (xSolved_subset_xIntro _ hc)⟩, hvars, hlv, hmgu⟩
-
+  obtain ⟨hleg, hXM, hcovt, hfo, hfresh, himgsol⟩ :=
+    project_data_of_unifier hwf hstrat hrc hsat hsep hrule htotM hXrc hsupp hxs himg hvars
+  exact ⟨hleg, hXM, hcovt, μ, xs, hunif, hfo, hsupp, hxs, hnd, hfresh, himgsol, hvars, hlv, hmgu⟩
 /-- **The thesis' `Fail` lemma**: the rule does not apply to a system a solution satisfies. The
 solution is the whole content — the constraint whose head is not public is met by an environment
 rule, and `Fail`'s premise says no rule meets it — and `hsep` is the encoding's price, §4.1's
@@ -151,6 +180,8 @@ theorem exists_xStep_of_not_preResolved [∀ τ : S.Srt, Infinite (α τ)] {Γ :
   cases r with
   | none => exact absurd hstep (comp_fail hwf hstrat htot hrc hsat hsep)
   | some Γ' => exact ⟨Γ', hstep⟩
+
+end Abstract
 
 end Fail
 
