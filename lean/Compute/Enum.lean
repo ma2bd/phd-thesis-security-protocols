@@ -569,4 +569,55 @@ theorem exists_context_step_covered {R₀ : RuleList S α} {Γ : XSystem S α ι
 
 end ContextCase
 
+/-! ## Project
+
+The pre-resolution side's one rule that unifies, and the same move as `Constrain`'s: §4.4's data
+lemma is split at its unifier (`project_data_of_unifier`) and re-run at the one §2.2's algorithm
+computes, so the step is one the enumerator makes from some fuel on.
+-/
+
+section Project
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
+  {E R : Rules S α} {rc : Subst S α α} {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **`Project`'s data at the record list the enumerator makes.** Exactly `exists_project_data`'s
+conclusion, with the unifier §2.2's algorithm computes — and so with the step's covering, from some
+fuel on. -/
+theorem exists_project_covered {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {X : α τ} {t₀ t : Val S α ι τ}
+    {M : Term S α τ} (hwf : XSysWF (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hstrat : XStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hrc : RcOk rc (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hsep : ∀ p ∈ xValVars (Γ₁ ++ XItem.ded X t₀ :: Γ₂), p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂))
+    (hrule : XRule (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M t)
+    (htotM : XTotStrat (Γ₁ ++ XItem.ded X t₀ :: Γ₂) M) (hXrc : rc τ X = M.subst rc)
+    (heq : Val.isubst lv t = Val.isubst lv t₀)
+    (happ : isApp (t₀ (default : ι)) = true) :
+    ∃ (N : Nat) (μ : Subst S α α) (xs : List (Sigma α)),
+      XRecipeOpen Γ₁ M ∧ (⟨τ, X⟩ : Sigma α) ∉ M.varFinset ∧ Val.vars t ⊆ xCovered Γ₁ ∧
+      Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
+      FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ XItem.ded X t₀ :: Γ₂)) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
+      compFo μ lv = lv ∧ (∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)]) ∧
+      ∀ fuel, N ≤ fuel → PreCovered fuel (Γ₁ ++ XItem.ded X t₀ :: Γ₂)
+        (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+          ++ xRecordsFo xs μ) := by
+  obtain ⟨N, σ, hans, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
+    exists_unify_of_isubst_eq heq
+  obtain ⟨hleg, hXM, hcovt, hfo, hfresh, himgsol⟩ :=
+    project_data_of_unifier hwf hstrat hrc hsat hsep hrule htotM hXrc hsupp hxs himg hvars
+  refine ⟨N, Assoc.toSubst σ, Assoc.dom σ, hleg, hXM, hcovt, hunif, hfo, hsupp, hxs, hnd,
+    hfresh, himgsol, hvars, hlv, hmgu, fun fuel hfuel => ?_⟩
+  exact preCovered_project (hans fuel hfuel) (hmgu (default : ι)) hsupp himg hrule happ hleg hXM
+    hcovt hfresh (fun p hp q hq => (himgsol p hp q hq).2) hfo
+
+end Project
+
 end Compute
