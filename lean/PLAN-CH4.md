@@ -452,16 +452,26 @@ part a Lean development cannot state without a machine model.
    leaves that no form lists (finding 147, **done** — `XItem.IsTestSpent`, which is what makes the
    disjunction closed with nothing carried beside it).
 
-   **The ten rules are proved** (`Procedure/Travel.lean`): the three shapes are defined, form (a)
-   is proved at the encoding (`xStdA_ofCSystemW`) and at the tool's input (`xStdA_withTest`), each
-   shape is a **frame** (`XStdFrame`) and back, and every rule travels at the frame — `Imitate`,
+   **The travelling proof is done** (`Procedure/Travel.lean`): the three shapes are defined, form
+   (a) is proved at the encoding (`xStdA_ofCSystemW`) and at the tool's input (`xStdA_withTest`),
+   each shape is a **frame** (`XStdFrame`) and back, every rule travels at the frame — `Imitate`,
    `Project`, `Relate`, `Narrowing`, the two `Context` rules and `Discard` without touching the
    test, `Coalesce` and `Constrain` by a dichotomy whose firing branch is the rule doing its work
-   (form (a) → form (b) for `Constrain`, form (b) → form (c) for `Coalesce`). What is left is to
-   **assemble** them along `XStdStar` — one induction, with finding 147's invariant carried beside
-   `XStandard` — and to connect the result to `prop:syst_resolus`(2)'s forward half and the tool's
-   `equivTest`. This is the **one** link between the tool's `equivTest` and
-   `prop:syst_resolus`(2)'s forward half: everything else on that half is proved.
+   (form (a) → form (b) for `Constrain`, form (b) → form (c) for `Coalesce`) — and the dispatch is
+   run: `XStandard.step`, `.mainStep`, `.preStar`, `.discardStar` and finally
+   **`XStandard.stdStar`**, Definition 4.7 travelling along a whole standard derivation. The
+   premises are the rules' own, with two from outside: the system well formed (`XSysOk`, which is
+   what travels) and the test's two variables distinct.
+
+   What is left on this link is the **last step at the other end**: a *resolved* standard system is
+   in form (c) — forms (a) and (b) keep a constraint, which a resolved system has none of — and
+   then `prop:syst_resolus`(2)'s forward half has to be read at whichever of the four readings of
+   form (c) the derivation left. The `Σ`-side of the witness (`xSol_retest_of_eqn`) is already
+   generic in the four names, so the two `x`/`y`-swapped readings cost an instantiation; the two
+   `X`/`Y`-swapped ones give the witness the other way round and so need the `Σ'`-side read with
+   `csRead_retestTh_fst`/`_snd` exchanged and the refuting inequality symmetrised. That is the
+   price finding 145's widening was always going to charge, and it is charged here and nowhere
+   else.
 2. **(2) ⇒ (1)**: if `θ₀ ⊭ Σ'`, immediate from `xSatBy_canonFrom`. Otherwise the bad equation gives
    `θ₁`, which is `θ₀` with `X* ↦ Mμθ₀` and `Y* ↦ Nμθ₀` for a closing substitution `μ` of the
    equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` — the

@@ -1,4 +1,5 @@
 import Procedure.Inclusion
+import Procedure.TermPrinc
 
 /-!
 # Definition 4.7's test pair travels along a derivation
@@ -2911,5 +2912,102 @@ theorem XStandard.discard [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ : S.
 
 end Discard
 
+
+/-! ## The whole derivation
+
+Each of the ten rules has been proved at the frame; what is left is the dispatch. A pre-resolution
+step is one of `Coalesce`, `Imitate` and `Project` — `Fail` has no target — and a main rule is one
+of the six, and in every case the premises the travelling lemma asks for are the rule's **own**.
+Two things come from outside: `Coalesce` needs the system well formed, which is how it knows the
+constraint it merges has no second copy, and it and `Constrain` need the test's two variables to be
+distinct, which is how the test is chosen.
+
+So a standard derivation from a standard system lands on standard systems, and that is the one link
+between the tool's `equivTest` and `prop:syst_resolus`(2)'s forward half: `xStdA_withTest` gives
+form (a) at the input, `XStandard.stdStar` carries it to whatever the search reaches, and form (c)
+is what the criterion reads there.
+
+The invariant bundle `XSysOk` is what the derivation-level statement takes for its well-formedness,
+because that is what travels (`XSysOk.mainStep`, `.preStar`, `.discardStar`); a system a phase of
+the procedure reaches has it (`XPhaseOk.toSysOk`).
+-/
+
+section Derivation
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {τ : S.Srt} {X Y x y : α τ}
+  {R : Rules S α}
+
+/-- **A pre-resolution step leaves a standard system standard.** -/
+theorem XStandard.step {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) (hstep : XStep Γ (some Δ))
+    (h : XStandard X Y x y Γ) : XStandard X Y x y Δ := by
+  cases hstep with
+  | coalesce hne => exact h.coalesce hwf hxy hne
+  | imitate hf hpub Xs ts hXs hXsnd => exact h.imitate hXs
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact h.project hrule hsupp hxs hμvars
+
+/-- **And so does a main rule**, whichever of the six it is. -/
+theorem XStandard.mainStep {Γ Δ : XSystem S α ι}
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) (hstep : XMainStep R Γ Δ)
+    (h : XStandard X Y x y Γ) : XStandard X Y x y Δ := by
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars hmgu ht₀st =>
+    obtain ⟨i₀, hst⟩ := ht₀st
+    exact h.narrowing hnar hrvars hlfresh hst hsupp hxs hμvars
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact h.constrain hxy hunif hsupp hxs (fun p hp q hq => (hμimg p hp q hq).1) hμvars hmgu
+  | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    refine h.context₁ hrules hfresh (fun q hq hc => hYnew q hq (Or.inl (Or.inl hc)))
+      hqfresh hsame (fun q hq => (hzpub q hq).2) ?_ hsupp hxs hμvars
+    -- the right-hand side's variables are fresh for the system: it is a strict subterm of one of
+    -- the `lᵢ`, whose variables the rule asks to be fresh, or it is closed
+    rcases hr with ⟨q, hq, hsub, -⟩ | ⟨hempty, -⟩
+    · exact fun p hp => hqfresh q (List.mem_append_left _ (List.mem_append_left _ hq)) p
+        (Term.varFinset_subset_of_mem_subterms hsub hp)
+    · intro p hp
+      rw [hempty] at hp
+      exact absurd hp (Finset.notMem_empty p)
+  | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
+      hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    exact h.context₂ hrules hfresh (fun q hq hc => hYnew q hq (Or.inl (Or.inl hc)))
+      hqfresh hvars' hsupp hxs hμvars
+  | relate X₀ hrule hX₀ => exact h.relate hrule hX₀
+  | discard hded hN hprec => exact h.discard hded
+
+/-- **A run of pre-resolution rules.** -/
+theorem XStandard.preStar {Γ Δ : XSystem S α ι} (hwf : XSysWF Γ)
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) (hrun : XPreStar Γ Δ)
+    (h : XStandard X Y x y Γ) : XStandard X Y x y Δ := by
+  induction hrun with
+  | refl => exact h
+  | @tail Δ Θ hr hstep ih => exact ih.step (xSysWF_of_preStar hwf hr) hxy hstep
+
+/-- **And a run of `Discard` steps**, which asks for nothing: the rule reads an environment rule
+and a recipe, and no shape of the test owns either. -/
+theorem XStandard.discardStar {Γ Δ : XSystem S α ι} (hrun : XDiscardStar Γ Δ)
+    (h : XStandard X Y x y Γ) : XStandard X Y x y Δ := by
+  induction hrun with
+  | refl => exact h
+  | tail _ hstep ih =>
+    cases hstep with
+    | mk hded hN hprec => exact ih.discard hded
+
+/-- **Definition 4.7 travels along a standard derivation** (the travelling proof, assembled). Each
+phase is a main rule on a pre-resolved system, then the pre-resolution rules to saturation, then
+`Discard`; the shape survives all three, so a derivation from a system in one of the three forms
+lands on a system in one of them. -/
+theorem XStandard.stdStar {Γ Λ : XSystem S α ι} (hok : XSysOk Γ)
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) (hder : XStdStar R Γ Λ)
+    (h : XStandard X Y x y Γ) : XStandard X Y x y Λ := by
+  induction hder with
+  | start hdisc => exact h.discardStar hdisc
+  | @phase Δ Θ Λ₁ Λ hd hpre hstep hrun hres hdisc ih =>
+    exact ((ih.mainStep hxy hstep).preStar ((hok.stdStar hd).mainStep hstep).wf hxy
+      hrun).discardStar hdisc
+
+end Derivation
 
 end Procedure
