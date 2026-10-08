@@ -29,33 +29,24 @@ what the unifier needs is that its support and the variables of its images stay 
 it unified — the constraint's value and the environment rule's, neither of which mentions a name of
 the test (`rule_avoids`).
 
-`Coalesce` is half in: the **dichotomy** that says when it touches the test at all
-(`XStdFrame.coalesce_cases` — either neither constraint mentions a name of the test, or the value
-does and then both are items the shape lists, there being no middle case because a listed item
-mentions nothing but the four names) and the branch where it does not
-(`XStdFrame.coalesce_away`). What is left of it is the branch where it does, which is form (b)'s:
-form (a)'s two constraints ask for different variables, so the rule cannot read both, and form (c)
-has only one.
+`Coalesce` is in, and it is the rule that does the work. The **dichotomy** says when it touches the
+test at all (`XStdFrame.coalesce_cases` — either neither constraint mentions a name of the test, or
+the value does and then both are items the shape lists, there being no middle case because a listed
+item mentions nothing but the four names); the branch where it does not is proved at the frame
+(`XStdFrame.coalesce_away`); and the branch where it does is form (b)'s, form (a)'s two constraints
+asking for different variables and a form (c) reading having only one constraint to read. There
+(`xStdC_of_coalesce`, `XStdB.coalesce`) the two merged items are identified with the test's own and
+what the rule leaves is form (c) at whichever name came first — the two readings finding 145 asks
+for. `XStandard.coalesce` puts the seven readings together.
 
-**The form-(b) branch, worked out.** Both merged items are listed, neither is the `solFo`, and the
-two names differ, so they are `X`'s constraint and `Y`'s in one order or the other and the value is
-`var x`. The target then has the kept constraint, the record `solFo y (var x)` untouched, and the
-new record `solSo` — which is form (c) at `X` if `X`'s constraint came first and at `Y` if `Y`'s
-did, the two readings finding 145 asks for. The list changes, so the clause is established with
-`xTestOnly_of_items` rather than with `xTestOnly_substSo`: an item of the target is the new record
-(listed), or the image of an item of the source that is listed there (and then listed here, the
-merged second constraint being gone), or the image of one that avoids the four names — and the
-substitution's one image, `var X`, mentions `X`, which is why it is read only at recipe variables
-of items that avoid the names and so are not `Y`.
+**That branch needs two hypotheses the other rules do not.** That the merged constraint has no
+**second copy**, or the target would carry one outside the new list and the clause would fail —
+which is well-formedness, read as `XSysWF.not_mem_intro_of_ne_pos`: a well-formed system introduces
+a variable at one position only. And that `x ≠ y`, without which form (a)'s two constraints could be
+the two the rule reads. Both are things every caller has.
 
-**And it needs one hypothesis the others do not**: that the merged constraint has no **second
-copy**, or the target would carry one outside the new list and the clause would fail. That is
-well-formedness, and the reading it wants is `XSysWF.not_mem_intro_of_ne_pos` — a well-formed system
-introduces a variable at one position only. So the travelling theorem carries `XSysWF`, which every
-system a derivation reaches has.
-
-So what is left is six more rules that leave the test alone, that branch, and `Constrain` carrying
-form (a) to form (b). At a **resolved** system only the third
+So what is left is six more rules that leave the test alone, and `Constrain` carrying form (a) to
+form (b). At a **resolved** system only the third
 shape is then possible — form (a) carries an equality constraint, which `XResolved.noEq` forbids,
 and form (b) two constraints on the same value, which `Coalesce` applies to.
 
