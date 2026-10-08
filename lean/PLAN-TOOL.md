@@ -559,11 +559,17 @@ What is **not** done, and why.
   (`XContext₂Prem`, `XContext₁Prem`), and the case was parametrised over the unifier it records and
   over what it reports of the datum — so the chapter's own statements keep naming no algorithm.
 
-  **So all five of `lem:comp_prio`'s main steps are now covered at the enumerators' data.** What is
-  left of the obligation is the pre-resolution *run* between two main steps, which `XPreEnum`
-  carries and which runs `Coalesce`, `Imitate`, `Project` and `Discard`: `Project` unifies and needs
-  the record list the way `Constrain` did, the other three invent no list. Then the covered cases
-  assemble into `exists_phase_of_cases`' twin, and that into `XStdEnum`.
+  **So all five of `lem:comp_prio`'s main steps are now covered at the enumerators' data**, and so
+  is the pre-resolution side's one rule that unifies (`exists_project_covered`, over
+  `project_data_of_unifier`) — every one of the six rules that unify records §2.2's own answer.
+
+  What is left of the obligation is the pre-resolution *run* between two main steps, which
+  `XPreEnum` carries: `Coalesce` and `Imitate` invent no list and their coverings are read at data
+  the construction already has, `Discard` is enumerated on the nose, and what the run wants is a
+  `Cov` predicate threaded through the four lemmas it is built from —
+  `exists_pre_step_of_app`, `exists_pre_step_of_not_preResolved`, `exists_pre_step_of_preData` and
+  the recursion `exists_preResolved_of_steps` — instantiated to `PreCovered` and `XPreEnum`. Then
+  the covered cases assemble into `exists_phase_of_cases`' twin, and that into `XStdEnum`.
 
   Besides that, what is left of completeness is the bound on a standard derivation's *length*, which
   is finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the

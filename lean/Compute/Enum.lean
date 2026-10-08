@@ -32,9 +32,16 @@ while a caller that needs the step covered passes §2.2's.
 
 What is left of the obligation is the *other* half of a standard derivation: the **pre-resolution
 run** between two main steps, which `XPreEnum` carries and which runs `Coalesce`, `Imitate`,
-`Project` and `Discard`. `Project` unifies, so it needs the record list the way `Constrain` did; the
-other three invent no list. Then the four covered cases assemble into `exists_phase_of_cases`'
-twin, and that into `XStdEnum`, which is what `Tool/Encode.lean`'s `henum` still assumes.
+`Project` and `Discard`. Of those, `Project` is the one that unifies and its data is done too
+(`exists_project_covered`, over `project_data_of_unifier`), so **every one of the six rules that
+unify now records §2.2's own answer**; `Coalesce` and `Imitate` invent no list and their coverings
+are read at data the construction already has, and `Discard` is enumerated on the nose.
+
+So what is left there is wiring rather than mathematics: a `Cov` predicate threaded through the four
+lemmas the run is built from — `exists_pre_step_of_app`, `exists_pre_step_of_not_preResolved`,
+`exists_pre_step_of_preData` and the recursion `exists_preResolved_of_steps` — instantiated to
+`PreCovered` and `XPreEnum`. Then the covered cases assemble into `exists_phase_of_cases`' twin, and
+that into `XStdEnum`, which is what `Tool/Encode.lean`'s `henum` still assumes.
 -/
 
 namespace Compute
