@@ -1577,6 +1577,25 @@ theorem narrows_eq_of_isTestShape {ρ : ElemRepl S α} {it jt : XItem S α ι}
   | solFo z t => rfl
   | solSo Z M => rfl
 
+/-- **A value a shape's item carries is a bare variable**, which is what `measVals` reads of it. -/
+theorem exists_var_of_mem_measVals {it : XItem S α ι} (hsh : XItem.IsTestShape it)
+    {q : (υ : S.Srt) × Val S α ι υ} (hq : q ∈ XItem.measVals it) :
+    ∃ z : α q.1, q.2 = fun _ => Term.var z := by
+  cases it with
+  | ded Z t =>
+    obtain ⟨z, rfl⟩ := hsh
+    simp only [XItem.measVals, List.mem_singleton] at hq
+    subst hq
+    exact ⟨z, rfl⟩
+  | eq u v =>
+    obtain ⟨⟨z, rfl⟩, ⟨w, rfl⟩⟩ := hsh
+    simp only [XItem.measVals, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    exacts [⟨z, rfl⟩, ⟨w, rfl⟩]
+  | solFo z t => exact absurd hq (by simp [XItem.measVals])
+  | solSo Z M => exact absurd hq (by simp [XItem.measVals])
+  | _ => exact absurd hsh not_false
+
 variable [DecidableEq (Sigma α)]
 
 /-- **And the normalisation conditions it appends mention only the redex's variables.** -/
@@ -1590,6 +1609,31 @@ theorem allVars_mem_xNorms {ρ : ElemRepl S α} {it : XItem S α ι}
     exact ⟨i, Finset.mem_univ i, by simpa using hpj⟩
   · exact absurd hp (by simp [XItem.recipeVars])
   · exact absurd hp (by simp [XItem.intro, XItem.bound])
+
+
+/-- **So an application that is a term of the system mentions no name of the test.** The items that
+mention one have a bare variable for their value, and a variable has no application among its
+nodes — which is why `Narrowing`'s redex, and with it its unifier, keeps clear of the test. -/
+theorem redex_avoids {Γ : XSystem S α ι} {L : List (XItem S α ι)} {τ : S.Srt} {X Y x y : α τ}
+    (h : XStdFrame X Y x y Γ L) {υ : S.Srt} {f : S.Op} {hf : S.resSort f = υ}
+    {ws : (i : Fin (S.arity f)) → Term S α (S.argSort f i)} {i : ι}
+    (hst : (⟨υ, Term.app f hf ws⟩ : STerm S α) ∈ xSt Γ i) :
+    ∀ p ∈ xTestVars X Y x y, p ∉ (Term.app f hf ws).varFinset := by
+  intro p hp hpr
+  obtain ⟨q, hq, hsub⟩ := Set.mem_iUnion₂.mp hst
+  obtain ⟨it, hit, hqit⟩ := List.mem_flatMap.mp hq
+  -- the name is a variable of the item's value, so the item is one the shape lists
+  have hpv : p ∈ XItem.allVars it :=
+    Or.inl (Or.inl (vars_subset_valVars_of_mem_measVals hqit
+      (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr
+        (Term.varFinset_subset_of_mem_subterms hsub hpr)⟩)))
+  -- so the item is one the shape lists, and its value is a bare variable
+  obtain ⟨z, hz⟩ := exists_var_of_mem_measVals
+    (h.shape it (mem_of_mem_allVars_of_xTestOnly h.only hit hp hpv)) hqit
+  rw [hz] at hsub
+  simp only [Term.subterms_var, Set.mem_singleton_iff] at hsub
+  obtain ⟨rfl, hc⟩ := Sigma.mk.injEq .. ▸ hsub
+  exact absurd (eq_of_heq hc) (by simp)
 
 end Narrow
 
