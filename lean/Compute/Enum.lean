@@ -638,7 +638,7 @@ step — `Project`'s unifier answers only from some supply on — so what a step
 section PreRun
 
 variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
-  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Fresh S α]
 
 /-- **What the enumerator asks of `Project`'s record list**: that it is §2.2's answer from some
 fuel on. -/
@@ -661,6 +661,10 @@ theorem preEnumN_head {Θ Δ Λ : XSystem S α ι} (hstep : XStep Θ (some Δ)) 
   exact ⟨max N₁ N₂, fun fuel hf => XPreEnum.head hstep
     (h₁ fuel (le_trans (le_max_left _ _) hf)) (h₂ fuel (le_trans (le_max_right _ _) hf))⟩
 
+section Spec
+
+variable [Subsingleton ι]
+
 /-- **The bundle at the enumerators' data.** The three rules' coverings, read at what the
 construction has: `Coalesce`'s needs only the two names being distinct, `Imitate`'s the family it
 mints being fresh and injective, and `Project`'s the unifier §2.2's algorithm computes. -/
@@ -680,6 +684,8 @@ theorem preCovSpec_enum (Γ : XSystem S α ι) (lv : ∀ τ : S.Srt, α τ → V
   coalesce := by
     rintro τ X₁ X₂ Γ₁ Γ₂ Γ₃ t rfl hne
     exact ⟨0, fun _ _ => preCovered_coalesce hne⟩
+
+end Spec
 
 end PreRun
 
