@@ -21,7 +21,11 @@ A third stood with them, the **cut** a `Context` block goes at, and it is gone t
 it was not slack at all, and the enumerators now range over the cuts (finding 141). Finding 142 is
 the same kind of correction at the *orientation* of the `Context` rules' problem.
 
-**Where the re-run stands.** All five of `lem:comp_prio`'s main steps are done:
+**Where the re-run stands.** All five of `lem:comp_prio`'s main steps are done, each stated in the
+shape §4.4's own lemma has — the per-rule statements below, which say that the enumerator does not
+miss the step the chapter takes. What the recursion then reads is the same facts in the shape it
+consumes, the bundle's clauses (`xStdSpec_enum`), so the two are two readings of one re-run and not
+two proofs of two facts:
 `exists_constrain_covered_of_not_resolved`, `exists_narrowing_covered_of_redex`,
 `mainCovered_relate_of_xRule` (`Relate` needs nothing, inventing no list) and, for the two `Context`
 rules, `exists_context_step_covered`. The last took three moves on the chapter's side: the case was

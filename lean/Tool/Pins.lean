@@ -50,4 +50,34 @@ namespace Tool
   | .error e => e
   | .ok p => verdict 200 6 3 p
 
+/-! ## And the two directions, pinned
+
+The verdict's two claims are what the tool is for, and what must not quietly grow a hypothesis:
+`sol_of_searchFirst` says a positive answer means the system the user wrote has a solution, and
+`exists_searchFirst_of_sol` says a system with a solution gets a positive answer. The second is the
+one worth guarding here — it asks for **nothing beyond the chapter's own conditions on `ℛ`** (the
+subterm property, convergence, termination, no rule whose left side is a variable, and no rule
+inventing a variable), the input's well-formedness, and the solution. Any assumption added back to
+it breaks this pin.
+-/
+
+/--
+info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Unit}
+  {R₀ : List (Preliminaires.Rule sig var)},
+  Preliminaires.SubtermProperty (Compute.RuleList.toRules R₀) →
+    Preliminaires.Confluent (Compute.RuleList.toRules R₀) →
+      Preliminaires.Terminating (Compute.RuleList.toRules R₀) →
+        (∀ (υ : sig.Srt) (l r : Preliminaires.Term sig var υ),
+            ⟨υ, (l, r)⟩ ∈ Compute.RuleList.toRules R₀ → ∀ (y : var υ), l ≠
+            Preliminaires.Term.var y) →
+          (∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) →
+            Specification.SysWF Γ₀ →
+              (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
+                ∃ fuel depth phases Λ,
+                  Compute.searchFirst fuel depth phases R₀ R₀ (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
+                  = some Λ
+-/
+#guard_msgs (whitespace := lax) in
+#check @exists_searchFirst_of_sol
+
 end Tool
