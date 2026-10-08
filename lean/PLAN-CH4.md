@@ -7617,6 +7617,12 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    rule's value, and the `Context` rules' are the decomposition's `lᵢ` — all of which avoid the four
    names for the same reason the rules themselves do.
 
+   The thesis' own text settles it. All three forms of Definition 4.7 (procedure.tex:541–556) ask
+   `X*, Y*, x, y ∉ var(Φ; Ψ; 𝒞₀; 𝒩; σ₀)` — **`x` outside `var(𝒩)`**, written out — and
+   `Constrain` puts `x` into `𝒩`. So forms (b) and (c) as displayed are not reachable from form (a)
+   by the rule that is supposed to reach them, and the same exclusion is repeated where the proof of
+   `prop:syst_resolus`(2) reads form (c) off its resolved system (procedure.tex:761–766).
+
    The mgu is **not** a further source of readings, and that is worth recording because it looks as
    though it should be: an arbitrary most general unifier of `x ≟ y` could send both to a *fresh*
    variable, and then the surviving variable would be neither `x` nor `y`. §4.1's convention on the
@@ -7679,6 +7685,39 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    The lesson is the one findings 145 and 146 keep teaching, now in its sharpest form: *a shape
    read off a system has to be closed under the rules, and what closes it is sometimes tolerating
    what the rules leave rather than forbidding it.*
+
+148. **The repaired forward half needs the equation it picks to compute a value in normal form, and
+   the thesis' form (c) is what hides that.** With finding 146's item in the form, the witness
+   `prop:syst_resolus`(2) builds has to meet Definition 4.3(iv) at the test's variable — that is
+   `xItemOk_retest`'s `hAnorm`, and it is a *new* obligation, not bookkeeping: the thesis never has
+   to meet it because its form (c) asks `x ∉ var(𝒩)` (procedure.tex:764–766), so on its reading
+   there is no normalisation condition on `x` at all.
+
+   What the obligation comes to is sharp, and that is worth having. The equations of `Ψ` are put
+   there by `Discard`, by `Relate` and by `Context-1`, and in each case the recipes they relate
+   compute — **syntactically**, Definition 4.3(i) not being modulo `E`, which is the whole reason
+   `Φ` grows (procedure.tex:403–407) — the value of an *environment rule*: `Discard`'s premise is
+   `N ▷_Φ t` for the rule `M ▷ t` it retires, `Relate`'s equation relates the fresh constraint's
+   recipe to the rule's, and `Context-1`'s relates two readings of the rule it publishes. So
+   `hAnorm` holds for the equation the criterion picks **exactly when that rule's value is in
+   `R`-normal form**.
+
+   So what to look for is an invariant: *every environment rule's value is `R`-normal*.
+   `Context-1`'s published rule has for value the matched rewrite rule's right-hand side, which its
+   premise `hr` either makes closed and normal outright or a strict subterm of one of the matched
+   `lᵢ` — and a subterm of a normal term is normal. The *initial* rules are the frame the user
+   wrote, and **nothing requires those normal**. A frame with a reducible value is a real
+   counterexample, not a technicality: with `R = {dec(enc(x,y),y) → x}` and
+   `Φ = {w₀ ↦ dec(enc(n,k),k), w₁ ↦ enc(n,k), w₂ ↦ k}`, `Discard` retires `w₀` against `dec(w₁,w₂)`
+   and the equation it records computes a value that is not normal, so the witness built from it
+   breaks `x ∈ 𝒩`.
+
+   The clean repair is to ask the **input's frame to be normalised** — a condition the tool's parser
+   can decide, and one the symbolic-trace setting of chapter 3 means anyway (a frame records what
+   the attacker has *seen*, and what a process outputs is a normal form). That is the next thing to
+   prove, and with it `hAnorm` stops being a hypothesis of the forward half. Of the three conditions
+   on the witness' recipe it is the only one that is not simply the thesis' own omission: `hAded`
+   and `hA` are facts about the canonical solution, while this one is a condition on the problem.
 
 ## Plan for the rest, and what the encoding should let us cut
 
