@@ -48,6 +48,12 @@ merged second constraint being gone), or the image of one that avoids the four n
 substitution's one image, `var X`, mentions `X`, which is why it is read only at recipe variables
 of items that avoid the names and so are not `Y`.
 
+**And it needs one hypothesis the others do not**: that the merged constraint has no **second
+copy**, or the target would carry one outside the new list and the clause would fail. That is
+well-formedness, and the reading it wants is `XSysWF.not_mem_intro_of_ne_pos` — a well-formed system
+introduces a variable at one position only. So the travelling theorem carries `XSysWF`, which every
+system a derivation reaches has.
+
 So what is left is six more rules that leave the test alone, that branch, and `Constrain` carrying
 form (a) to form (b). At a **resolved** system only the third
 shape is then possible — form (a) carries an equality constraint, which `XResolved.noEq` forbids,

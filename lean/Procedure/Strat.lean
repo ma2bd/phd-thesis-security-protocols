@@ -76,6 +76,24 @@ theorem XSysWF.at_pos (h : XSysWF Γ) (hdec : Γ = Γ₁ ++ it :: Γ₂) :
   obtain ⟨-, hb, hv, hr⟩ := h1.snoc_inv
   exact ⟨hb, hv, hr⟩
 
+/-- **A well-formed system introduces a variable at one position only.** Read at the item that
+introduces it: no *other* item of the system does — which is what rules out a second copy of a
+constraint, the name it introduces being its own. The two halves are `at_pos` read at the two
+positions, whichever comes first. -/
+theorem XSysWF.not_mem_intro_of_ne_pos {Γ : XSystem S α ι} (h : XSysWF Γ)
+    (hdec : Γ = Γ₁ ++ it :: Γ₂) {p : Sigma α} (hp : p ∈ XItem.intro it) :
+    ∀ jt ∈ Γ₁ ++ Γ₂, p ∉ XItem.intro jt := by
+  intro jt hjt hpj
+  rcases List.mem_append.mp hjt with hc | hc
+  · -- the other item comes first, so the one that introduces `p` sees it in its prefix
+    exact (h.at_pos hdec).1 p hp (Set.mem_biUnion hc hpj)
+  · -- or it comes later, and sees this one in *its* prefix
+    obtain ⟨Δ₁, Δ₂, rfl⟩ := List.append_of_mem hc
+    refine (h.at_pos (Γ₁ := Γ₁ ++ it :: Δ₁) (Γ₂ := Δ₂) ?_).1 p hpj
+      (Set.mem_biUnion (List.mem_append_right _ (List.mem_cons_self ..)) hp)
+    rw [hdec]
+    simp
+
 /-- **And read at every position, it is well-formedness.** -/
 theorem xSysWF_of_at_pos (h : ∀ (Δ₁ : XSystem S α ι) (jt : XItem S α ι) (Δ₂ : XSystem S α ι),
     Γ = Δ₁ ++ jt :: Δ₂ → (∀ p ∈ XItem.intro jt, p ∉ xIntro Δ₁) ∧
