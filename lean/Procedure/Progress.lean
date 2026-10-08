@@ -878,7 +878,10 @@ theorem exists_phase_of_tMulti_ne_zero {Γ : XSystem S α ι} (i₀ : ι)
       refine Finset.mem_coe.mpr (Term.varFinset_subset_of_mem_subterms hoccur ?_)
       rw [Term.varFinset_var]
       exact Finset.mem_singleton_self _
-    exact exists_phase_of_norm_free_vars i₀ hRE hterm hinv hpre hrc hsat hfree hmem hnn
+    obtain ⟨Λ, rc', lv', hrun, -, hinv', hres', hrc', hsat', hlt⟩ :=
+      exists_phase_of_norm_free_vars i₀ hRE hterm hinv hpre hrc hsat hfree hmem hnn
+        (Std := fun _ _ => True) (fun _ => trivial)
+    exact ⟨Λ, rc', lv', hrun, hinv', hres', hrc', hsat', hlt⟩
 
 end Case3Phase
 
