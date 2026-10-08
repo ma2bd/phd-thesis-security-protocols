@@ -207,19 +207,16 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingl
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
-/-- **`lem:comp_prio`'s third case at a variable a constraint asks for.** The system has a
-constraint `X₀ ▷? x₀` whose value still reduces, and no term of the system below it does
-(`hmin`, `hsame` are the minimality the dispatch chose it with); then one of the two `Context` rules
-applies, the pair it moves to satisfies the system it produces, and the measure drops. -/
-theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
+/-- **`lem:comp_prio`'s third case, at the data §4.4's own lemma hands over.** Everything
+`exists_context_step` does once the public context the constraint's derivation is, the redex inside
+it and the decomposition of the matched rule along it are in hand (`exists_context_data`).
+
+Splitting the case here leaves the **decomposition** to the caller, which is what the search's
+completeness needs: the order a decomposition lists each group of holes in is slack the rules leave
+open and an enumerator fixes (finding 140), and every clause below reads the three lists by
+membership. -/
+theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
     (hsubp : SubtermProperty R) (hterm : Terminating R)
-    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
-      ∀ y : α υ, l' ≠ Term.var y)
-    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
-      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
-      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
-        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
-        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
     (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
     (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (htot : XTotStratSys Γ)
     (hsig : XSigmaOk Γ)
@@ -229,15 +226,31 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
     (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
       ∀ i : ι, Normal R (Val.isubst lv t i))
-    (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
-      ∀ y : α υ, t ≠ fun _ => Term.var y)
     {τ₀ : S.Srt} {X₀ x₀ : α τ₀} (hit : XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ)
     (hnn : ¬ Normal R (lv τ₀ x₀ i₀))
-    (hmin : ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
-      Normal R (w.2.subst fun υ y => lv υ y i₀))
-    (hsame : ∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
-      (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
-      Normal R (w.2.subst fun υ y => lv υ y i₀)) :
+    {C : Term S α τ₀} {rcp : Subst S α α} {vv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    {υ₁ : S.Srt} {f : S.Op} (hf : S.resSort f = υ₁)
+    {Cs : (i : Fin (S.arity f)) → Term S α (S.argSort f i)}
+    {l r : Term S α υ₁} {σ : Subst S α α} (d : Decomp l)
+    (hC : PubTerm C) (hCfresh : ∀ p ∈ C.varFinset, p ∉ xVars Γ)
+    (hCrec : (C.subst rcp).subst rc = rc τ₀ X₀) (hCval : Val.isubst lv (dsubst vv C) = lv τ₀ x₀)
+    (hrules : ∀ p ∈ C.varFinset, XRule Γ (rcp p.1 p.2) (vv p.1 p.2))
+    (hmemC : (⟨υ₁, Term.app f hf Cs⟩ : (ν : S.Srt) × Term S α ν) ∈ C.subterms)
+    (hCspub : PubTerm (Term.app f hf Cs))
+    (hCsred : ¬ Normal R ((Term.app f hf Cs).subst fun υ y => Val.isubst lv (vv υ y) i₀))
+    (hR : (⟨υ₁, l, r⟩ : Rule S α) ∈ R) (hproper : d.Proper)
+    (hmatch : l.subst σ = (Term.app f hf Cs).subst (fun υ y => Val.isubst lv (vv υ y) i₀))
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (hrvars : ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hls : ∀ q ∈ d.ls, ∃ w : α q.1, (⟨q.1, w⟩ : Sigma α) ∈ (Term.app f hf Cs).varFinset ∧
+      Val.isubst lv (vv q.1 w) i₀ = (q.2).subst σ)
+    (hnormpars : ∀ q ∈ d.pars, Normal R ((q.2).subst σ))
+    (hholes : ∀ q : Sigma (Hole S α), HoleIn q d.ctx →
+      ∃ c : Term S α q.1, PubTerm c ∧
+        ↑c.varFinset ⊆ (↑(Term.app f hf Cs).varFinset : Set (Sigma α)) ∧
+        (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
+        c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ ∧
+        (q ∈ d.ls → ∃ w : α q.1, c = Term.var w)) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       ((XContext₂Step R Γ Δ ∧
             (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
@@ -270,9 +283,6 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
   obtain ⟨Γ₁, Γ₂, hsplit⟩ := List.append_of_mem hit
   subst hsplit
   -- the constraint's derivation read as a public context, and Lemma 4.6's cut along it
-  obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, hnormvv,
-    hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes⟩ :=
-    exists_context_data i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
   subst hf
   -- the rules the context stands over are legal and covered at the insertion point
   have hlegvv : ∀ p ∈ C.varFinset,
@@ -1706,6 +1716,74 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
         hfrΓ hrc hlevel hrc₁Γ hrcmax hrcmove hlv'abs
         (fun q hq => hagreef _ le_rfl q hq) hempty⟩,
       hrcokf, hsatf, hltf⟩
+
+
+/-- **`lem:comp_prio`'s third case at a variable a constraint asks for.** The system has a
+constraint `X₀ ▷? x₀` whose value still reduces, and no term of the system below it does
+(`hmin`, `hsame` are the minimality the dispatch chose it with); then one of the two `Context` rules
+applies, the pair it moves to satisfies the system it produces, and the measure drops. -/
+theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
+    (hsubp : SubtermProperty R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : ∀ (υ : S.Srt) (l₀ r₀ : Term S α υ) (σ₀ : Subst S α α),
+      (⟨υ, l₀, r₀⟩ : Rule S α) ∈ R →
+      ∃ (l r : Term S α υ) (σ : Subst S α α), (⟨υ, l, r⟩ : Rule S α) ∈ R ∧
+        l.subst σ = l₀.subst σ₀ ∧ (∀ p ∈ l.varFinset, p ∉ xVars Γ) ∧
+        ↑r.varFinset ⊆ (↑l.varFinset : Set (Sigma α)))
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hwf : XSysWF Γ) (hstrat : XStrat Γ) (hres : XPreResolved Γ) (htot : XTotStratSys Γ)
+    (hsig : XSigmaOk Γ)
+    (hrc : RcOk rc Γ) (hlevel : ∀ p ∈ xDed Γ, maxpar Γ (rc p.1 p.2) ≤ dedLevel Γ p)
+    (hoff : XRcOff Γ rc)
+    (hsat : XSatBy E R false rc lv Γ) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hsep : ∀ p ∈ xValVars Γ, p ∉ xIntro Γ)
+    (hsolnorm : ∀ (τ : S.Srt) (x : α τ) (t : Val S α ι τ), XItem.solFo x t ∈ Γ →
+      ∀ i : ι, Normal R (Val.isubst lv t i))
+    (hrulesnv : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), XRule Γ M t →
+      ∀ y : α υ, t ≠ fun _ => Term.var y)
+    {τ₀ : S.Srt} {X₀ x₀ : α τ₀} (hit : XItem.ded X₀ (fun _ => Term.var x₀) ∈ Γ)
+    (hnn : ¬ Normal R (lv τ₀ x₀ i₀))
+    (hmin : ∀ w ∈ xSt Γ i₀, IsProperSubterm (w.2.subst fun υ y => lv υ y i₀) (lv τ₀ x₀ i₀) →
+      Normal R (w.2.subst fun υ y => lv υ y i₀))
+    (hsame : ∀ w ∈ xSt Γ i₀, (∀ y : α w.1, w.2 ≠ Term.var y) →
+      (⟨w.1, w.2.subst fun υ y => lv υ y i₀⟩ : STerm S α) = ⟨τ₀, lv τ₀ x₀ i₀⟩ →
+      Normal R (w.2.subst fun υ y => lv υ y i₀)) :
+    ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      ((XContext₂Step R Γ Δ ∧
+            (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+            (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+              (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
+            (∀ p ∈ xVnps Δ, dedLevel Δ p ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α)) ∧
+            ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
+              (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+                (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
+              ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
+                rStar Δ rc' lv' (xFactsBelow Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))) Ψ u = ∅) ∨
+          (XContext₁Step R Γ Δ ∧
+            (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
+            (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+              (XItem.eqn Zs A B : XItem S α ι) ∈ Δ → SoAvoids rc' Zs) ∧
+            (∀ p ∈ xVnps Δ, dedLevel Δ p ≤ dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α)) ∧
+            ∃ (ν₀ : S.Srt) (M₀ : Term S α ν₀),
+              XTotStratBut Δ (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν)) ∧
+              XAwayOk Δ (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν)) ∧
+              ∀ Ψ : XSystem S α ι, (∀ it ∈ Ψ, it ∈ Γ) →
+                (∀ (Zs : List (Sigma α)) (υ : S.Srt) (A B : Term S α υ),
+                  (XItem.eqn Zs A B : XItem S α ι) ∈ Ψ → XTotStratEqn Γ Zs A B) →
+                ∀ (υ : S.Srt) (u : Val S α ι υ), rStar Γ rc lv (xFactsStrat Γ) Ψ u = ∅ →
+                  rStar Δ rc' lv' (xFactsAway Δ (dedLevel Γ (⟨τ₀, X₀⟩ : Sigma α))
+                    (some (⟨ν₀, M₀⟩ : (ν : S.Srt) × Term S α ν))) Ψ u = ∅)) ∧
+        RcOk rc' Δ ∧ XSatBy E R false rc' lv' Δ ∧
+        MultiLt R (tMulti R lv' Δ) (tMulti R lv Γ) := by
+  classical
+  -- the constraint's derivation read as a public context, and Lemma 4.6's cut along it
+  obtain ⟨C, rcp, vv, υ₁, f, hf, Cs, l, r, σ, d, hC, hCfresh, hCrec, hCval, hrules, -,
+    hmemC, hCspub, hCsred, hR, hproper, hmatch, hlfresh, hrvars, hls, hnormpars, hholes⟩ :=
+    exists_context_data i₀ hrc hsat hRvar hfresh hrulesnv hit hnn hmin hsame
+  exact exists_context_step_of_data i₀ hsubp hterm hcst hwf hstrat hres htot hsig hrc hlevel hoff
+    hsat hRE hsep hsolnorm hit hnn hf d hC hCfresh hCrec hCval hrules hmemC hCspub hCsred
+    hR hproper hmatch hlfresh hrvars hls hnormpars hholes
 
 end Assemble
 
