@@ -49,8 +49,9 @@ the two the rule reads. Both are things every caller has.
 where they were, and the three it appends mention only what the environment rule it fires at
 mentions and the name it mints, which is fresh for the system and so none of the four.
 
-So what is left is the two `Context` rules, `Discard`, and `Constrain` carrying form (a) to
-form (b) — `Fail` having no target and so nothing to prove.
+So what is left is `Discard`, which needs the semantic argument noted below, and `Constrain`
+carrying form (a) to form (b), which waits on finding 146 — `Fail` having no target and so nothing
+to prove.
 
 **`Constrain` waits on a correction to the forms** (finding 146): the rule appends a normalisation
 condition on the value it keeps, so what it leaves at the test is form (b)'s three items *and*
@@ -1832,12 +1833,16 @@ second move is one of the two the frame's lemmas cover; the first is a pure inse
 travels along it for the one reason an insertion can give — the items inserted mention none of the
 four names.
 
-What is left for those two rules is therefore to read that off the block: its constraints are on
-fresh names and on the decomposition's own terms, its normalisation conditions on the same terms,
-its equation between two readings of the context, and — at `Context-1` — the rule it publishes. The
-decomposition's terms are subterms of the matched rule's left-hand side, whose variables are fresh
-for the system; the recipes come from the system's own environment rules, which mention no name of
-the test.
+That is read off the block itself (`allVars_block₂_avoids`, `allVars_block₁_avoids`): its
+constraints are on names the rule mints and on the decomposition's own terms, its normalisation
+conditions on the same terms, its equation between two readings of the context, and — at
+`Context-1` — the rule it publishes, whose value is either a subterm of one of the matched terms or
+ground. The decomposition's terms are fresh for the system (`hqfresh`); the recipes are the system's
+own environment rules' at the holes standing for the matched terms (`rcp_avoids`) and freshly minted
+names or closed public constants elsewhere (`rcp'_avoids`).
+
+Both rules are in, and as with `Narrowing` their premises name none of the four, so one application
+at arbitrary names serves all seven readings.
 -/
 
 section Insert
@@ -1949,6 +1954,286 @@ theorem allVars_block₂_avoids [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀
       simp only [XItem.intro, Decomp.binders, List.mem_map, Set.mem_ofPred_eq] at hp
       obtain ⟨q, hq, rfl⟩ := hp
       exact hYnew q (List.mem_append_right _ hq) (hmemx _ hpt)
+
+
+/-- **The offered recipes of a `Context-1` block mention none of the four names either**: at the
+holes standing for the matched terms and their variables they are the same recipes, and at the rest
+they are closed public constants. -/
+theorem rcp'_avoids [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp rcp' : Subst S (Hole S α) α}
+    {tv : ∀ υ : S.Srt, Term S α υ → Val S α ι υ}
+    (hfr : XTestFresh X Y x y (Γ₁ ++ Γ₂))
+    (hmemx : ∀ p ∈ xTestVars X Y x y, p ∈ xVars (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, rcp' q.1 q.2 = cstTerm S α q.1) :
+    ∀ q ∈ d.pars, ∀ p ∈ (rcp' q.1 q.2).varFinset,
+      p ∉ xTestVars X Y x y := by
+  intro q hq p hp hpt
+  by_cases hz : q ∈ d.zs
+  · rw [hzpub q hz, varFinset_cstTerm] at hp
+    exact absurd hp (by simp)
+  · have hq' : q ∈ d.ls ++ d.ys := by
+      simp only [Decomp.pars, List.append_assoc, List.mem_append] at hq
+      rcases hq with hc | hc | hc
+      exacts [List.mem_append_left _ hc, List.mem_append_right _ hc, absurd hc hz]
+    rw [hsame q hq'] at hp
+    exact rcp_avoids hfr hmemx hrules hfresh hYnew q hq p hp hpt
+
+/-- **And so do a `Context-1` block's items.** Besides what `Context-2`'s block carries, this one
+publishes the rule the step derives: its recipe is the offered one and its value is the matched
+rule's right-hand side, which is either a subterm of one of the matched terms or ground. -/
+theorem allVars_block₁_avoids [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ υ : S.Srt, Term S α υ → Val S α ι υ}
+    (hfr : XTestFresh X Y x y (Γ₁ ++ Γ₂))
+    (hmemx : ∀ p ∈ xTestVars X Y x y, p ∈ xVars (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, rcp' q.1 q.2 = cstTerm S α q.1)
+    (hrvars : ∀ p ∈ r.varFinset, p ∉ xVars (Γ₁ ++ Γ₂)) :
+    ∀ it ∈ d.block₁ (ι := ι) Ys rcp rcp' r, ∀ p ∈ XItem.allVars it,
+      p ∉ xTestVars X Y x y := by
+  have hrcp := rcp_avoids hfr hmemx hrules hfresh hYnew
+  have hrcp' := rcp'_avoids hfr hmemx hrules hfresh hYnew hsame hzpub
+  have hterm : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xTestVars X Y x y :=
+    fun q hq p hp hpt => hqfresh q hq p hp (hmemx p hpt)
+  intro it hit p hp hpt
+  simp only [Decomp.block₁, List.append_assoc, List.mem_append] at hit
+  rcases hit with hc | hc | hc
+  · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc
+    have hqp : q ∈ d.pars := by
+      simp only [Decomp.pars, List.append_assoc]
+      exact List.mem_append_right _ (List.mem_append_left _ hq)
+    rcases hp with (hp | hp) | hp
+    · obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
+      exact hterm q hqp p (by simpa using hpi) hpt
+    · exact absurd hp (by simp [XItem.recipeVars])
+    · obtain rfl : p = (⟨q.1, Ys q⟩ : Sigma α) := (Option.some.inj hp).symm
+      exact hYnew q (List.mem_append_left _ hq) (hmemx _ hpt)
+  · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc
+    have hqp : q ∈ d.pars := by
+      simp only [Decomp.pars, List.append_assoc]
+      exact List.mem_append_left _ hq
+    rcases hp with (hp | hp) | hp
+    · obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
+      exact hterm q hqp p (by simpa using hpi) hpt
+    · exact absurd hp (by simp [XItem.recipeVars])
+    · exact absurd hp (by simp [XItem.intro, XItem.bound])
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl
+    · -- the rule the step publishes
+      rcases hp with (hp | hp) | hp
+      · obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
+        exact hrvars p (by simpa using hpi) (hmemx p hpt)
+      · obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx (Finset.mem_coe.mp hp)
+        exact hrcp' q (d.mem_pars_of_holeIn hq) p hpq hpt
+      · exact absurd hp (by simp [XItem.intro, XItem.bound])
+    · -- the equation between the two readings of the context
+      rcases hp with (hp | hp) | hp
+      · exact absurd hp (by simp [XItem.valVars])
+      · rcases hp with hp | hp
+        · obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx (Finset.mem_coe.mp hp)
+          exact hrcp q (d.mem_pars_of_holeIn hq) p hpq hpt
+        · obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx (Finset.mem_coe.mp hp)
+          exact hrcp' q (d.mem_pars_of_holeIn hq) p hpq hpt
+      · simp only [XItem.intro, Decomp.binders, List.mem_map, Set.mem_ofPred_eq] at hp
+        obtain ⟨q, hq, rfl⟩ := hp
+        exact hYnew q (List.mem_append_right _ hq) (hmemx _ hpt)
+
+/-- **So `Context-2` leaves the frame as it was**: the block first, then the unifier — whose support
+and images stay inside the matched terms and the values the environment rules give them, neither of
+which mentions a name of the test. -/
+theorem XStdFrame.context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ υ : S.Srt, Term S α υ → Val S α ι υ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (h : XStdFrame X Y x y (Γ₁ ++ Γ₂) L) :
+    XStdFrame X Y x y
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) L := by
+  -- the problem the unifier reads mentions none of the four names
+  have hprob : ∀ q ∈ d.ls, ∀ p ∈ xTestVars X Y x y,
+      p ∉ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)) := by
+    intro q hq p hp hc
+    rcases hc with hc | hc
+    · exact (rule_avoids h.testFresh (hrules q hq)).1 p hp hc
+    · refine hqfresh q ?_ p (Finset.mem_coe.mp hc) (h.mem_xVars p hp)
+      simp only [Decomp.pars, List.append_assoc]
+      exact List.mem_append_left _ hq
+  have hfixμ : ∀ p ∈ xTestVars X Y x y, μ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    refine hsupp p fun hc => ?_
+    obtain ⟨q, hq, hpq⟩ := hxs p hc
+    exact hprob q hq p hp hpq
+  have himgμ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (μ q.1 q.2).varFinset, p ∉ xTestVars X Y x y := by
+    intro w hw p hp hpt
+    by_cases hwxs : w ∈ xs
+    · obtain ⟨q, hq, hpq⟩ := hμvars w hwxs p hp
+      exact hprob q hq p hpt hpq
+    · rw [hsupp w hwxs, Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact hw hpt
+  -- the block, then the unifier
+  have hA : XStdFrame X Y x y (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) L :=
+    h.insert (allVars_block₂_avoids h.testFresh h.mem_xVars hrules hfresh hYnew hqfresh hvars')
+  refine hA.substFo hfixμ himgμ (fun it hit => ?_) fun it hit => ?_
+  · rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
+      exact Or.inl ⟨jt, hjt, rfl⟩
+    · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hc
+      refine Or.inr ?_
+      rintro p ((hp | hp) | hp) hpt
+      · obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
+        obtain ⟨q, hq, hpq⟩ := hμvars w hw p (by simpa using hpj)
+        exact hprob q hq p hpt hpq
+      · exact absurd hp (by simp [XItem.recipeVars])
+      · obtain rfl : p = (⟨w.1, w.2⟩ : Sigma α) := (Option.some.inj hp).symm
+        obtain ⟨q, hq, hpq⟩ := hxs w hw
+        exact hprob q hq _ hpt hpq
+  · rw [← hA.fix_substFo hfixμ it hit]
+    exact List.mem_append_left _ (List.mem_map.mpr ⟨it, hA.mem it hit, rfl⟩)
+
+
+/-- **And `Context-1` the same way**, with the block that publishes the rule it derives. -/
+theorem XStdFrame.context₁ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ υ : S.Srt, Term S α υ → Val S α ι υ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, rcp' q.1 q.2 = cstTerm S α q.1)
+    (hrvars : ∀ p ∈ r.varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (h : XStdFrame X Y x y (Γ₁ ++ Γ₂) L) :
+    XStdFrame X Y x y
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) L := by
+  have hprob : ∀ q ∈ d.ls, ∀ p ∈ xTestVars X Y x y,
+      p ∉ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)) := by
+    intro q hq p hp hc
+    rcases hc with hc | hc
+    · exact (rule_avoids h.testFresh (hrules q hq)).1 p hp hc
+    · refine hqfresh q ?_ p (Finset.mem_coe.mp hc) (h.mem_xVars p hp)
+      simp only [Decomp.pars, List.append_assoc]
+      exact List.mem_append_left _ hq
+  have hfixμ : ∀ p ∈ xTestVars X Y x y, μ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    refine hsupp p fun hc => ?_
+    obtain ⟨q, hq, hpq⟩ := hxs p hc
+    exact hprob q hq p hp hpq
+  have himgμ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (μ q.1 q.2).varFinset, p ∉ xTestVars X Y x y := by
+    intro w hw p hp hpt
+    by_cases hwxs : w ∈ xs
+    · obtain ⟨q, hq, hpq⟩ := hμvars w hwxs p hp
+      exact hprob q hq p hpt hpq
+    · rw [hsupp w hwxs, Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact hw hpt
+  have hA : XStdFrame X Y x y (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) L :=
+    h.insert (allVars_block₁_avoids h.testFresh h.mem_xVars hrules hfresh hYnew hqfresh hsame
+      hzpub hrvars)
+  refine hA.substFo hfixμ himgμ (fun it hit => ?_) fun it hit => ?_
+  · rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
+      exact Or.inl ⟨jt, hjt, rfl⟩
+    · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hc
+      refine Or.inr ?_
+      rintro p ((hp | hp) | hp) hpt
+      · obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
+        obtain ⟨q, hq, hpq⟩ := hμvars w hw p (by simpa using hpj)
+        exact hprob q hq p hpt hpq
+      · exact absurd hp (by simp [XItem.recipeVars])
+      · obtain rfl : p = (⟨w.1, w.2⟩ : Sigma α) := (Option.some.inj hp).symm
+        obtain ⟨q, hq, hpq⟩ := hxs w hw
+        exact hprob q hq _ hpt hpq
+  · rw [← hA.fix_substFo hfixμ it hit]
+    exact List.mem_append_left _ (List.mem_map.mpr ⟨it, hA.mem it hit, rfl⟩)
+
+
+/-! ### And so at every reading -/
+
+/-- **`Context-2` leaves a standard system standard.** -/
+theorem XStandard.context₂ [Kinds S] [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l : Term S α τ₀} {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp : Subst S (Hole S α) α} {ctx' : Term S (Hole S α) τ₀}
+    {tv : ∀ υ : S.Srt, Term S α υ → Val S α ι υ} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (h : XStandard X Y x y (Γ₁ ++ Γ₂)) :
+    XStandard X Y x y
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  have key : ∀ {X' Y' x' y' : α τ} {L : List (XItem S α ι)}, XStdFrame X' Y' x' y' (Γ₁ ++ Γ₂) L →
+      XStdFrame X' Y' x' y'
+        (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) L :=
+    fun hfr => hfr.context₂ hrules hfresh hYnew hqfresh hvars' hsupp hxs hμvars
+  rcases h with h | (h | h) | (h | h | h | h)
+  · exact Or.inl (XStdA.of_frame (key h.frame))
+  · exact Or.inr (Or.inl (Or.inl (XStdB.of_frame (key h.frame))))
+  · exact Or.inr (Or.inl (Or.inr (XStdB.of_frame (key h.frame))))
+  · exact Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (XStdC.of_frame (key h.frame))))))
+
+/-- **And `Context-1` does.** -/
+theorem XStandard.context₁ [Kinds S] [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {rcp rcp' : Subst S (Hole S α) α} {tv : ∀ υ : S.Srt, Term S α υ → Val S α ι υ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2)
+    (hzpub : ∀ q ∈ d.zs, rcp' q.1 q.2 = cstTerm S α q.1)
+    (hrvars : ∀ p ∈ r.varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (hμvars : ∀ p ∈ xs, ∀ w ∈ (μ p.1 p.2).varFinset,
+      ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)))
+    (h : XStandard X Y x y (Γ₁ ++ Γ₂)) :
+    XStandard X Y x y
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+  have key : ∀ {X' Y' x' y' : α τ} {L : List (XItem S α ι)}, XStdFrame X' Y' x' y' (Γ₁ ++ Γ₂) L →
+      XStdFrame X' Y' x' y'
+        (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) L :=
+    fun hfr => hfr.context₁ hrules hfresh hYnew hqfresh hsame hzpub hrvars hsupp hxs hμvars
+  rcases h with h | (h | h) | (h | h | h | h)
+  · exact Or.inl (XStdA.of_frame (key h.frame))
+  · exact Or.inr (Or.inl (Or.inl (XStdB.of_frame (key h.frame))))
+  · exact Or.inr (Or.inl (Or.inr (XStdB.of_frame (key h.frame))))
+  · exact Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (XStdC.of_frame (key h.frame))))))
 
 end Insert
 
