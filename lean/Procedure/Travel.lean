@@ -29,8 +29,15 @@ what the unifier needs is that its support and the variables of its images stay 
 it unified — the constraint's value and the environment rule's, neither of which mentions a name of
 the test (`rule_avoids`).
 
-What is left is the other eight rules: six more that leave the test alone, `Constrain` carrying
-form (a) to form (b) and `Coalesce` form (b) to form (c). At a **resolved** system only the third
+`Coalesce` is half in: the **dichotomy** that says when it touches the test at all
+(`XStdFrame.coalesce_cases` — either neither constraint mentions a name of the test, or the value
+does and then both are items the shape lists, there being no middle case because a listed item
+mentions nothing but the four names) and the branch where it does not
+(`XStdFrame.coalesce_away`). What is left of it is the branch where it does, which is form (b)'s:
+form (a)'s two constraints ask for different variables and form (c) has only one.
+
+So what is left is six more rules that leave the test alone, `Coalesce`'s form-(b) branch, and
+`Constrain` carrying form (a) to form (b). At a **resolved** system only the third
 shape is then possible — form (a) carries an equality constraint, which `XResolved.noEq` forbids,
 and form (b) two constraints on the same value, which `Coalesce` applies to.
 
@@ -878,6 +885,27 @@ theorem mem_cons_of_mem_insert {Γ₁ Γ₂ L : XSystem S α ι} {it jt kt : XIt
     · exact Or.inr (Or.inr rfl)
     · exact Or.inl (List.mem_append_right _ (List.mem_cons_of_mem _ h'))
 
+/-- **The same, at a system read decomposed twice** — which is how `Coalesce` reads it. -/
+theorem mem_cons_of_mem_cons_ne' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {it a b c : XItem S α ι}
+    (hit : it ∈ Γ₁ ++ a :: (Γ₂ ++ b :: Γ₃)) (hne : it ≠ b) :
+    it ∈ Γ₁ ++ a :: (Γ₂ ++ c :: Γ₃) := by
+  rcases List.mem_append.mp hit with h | h
+  · exact List.mem_append_left _ h
+  · rcases List.mem_cons.mp h with rfl | h
+    · exact List.mem_append_right _ (List.mem_cons_self ..)
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ (mem_cons_of_mem_cons_ne h hne))
+
+/-- **And conversely.** -/
+theorem mem_cons_or_eq_of_mem_cons' {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {it a b c : XItem S α ι}
+    (hit : it ∈ Γ₁ ++ a :: (Γ₂ ++ c :: Γ₃)) :
+    it ∈ Γ₁ ++ a :: (Γ₂ ++ b :: Γ₃) ∨ it = c := by
+  rcases List.mem_append.mp hit with h | h
+  · exact Or.inl (List.mem_append_left _ h)
+  · rcases List.mem_cons.mp h with rfl | h
+    · exact Or.inl (List.mem_append_right _ (List.mem_cons_self ..))
+    · exact (mem_cons_or_eq_of_mem_cons (jt := b) h).imp
+        (fun hc => List.mem_append_right _ (List.mem_cons_of_mem _ hc)) id
+
 end Surgery
 
 /-! ## `Imitate` and `Project` leave the shape as it was
@@ -1110,6 +1138,86 @@ theorem XStandard.project {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {Z : α �
   · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
       (XStdC.of_frame (h.frame.project hrule hsupp hxs hμvars))))))
 
+/-! ## `Coalesce`: the dichotomy, and the branch that leaves the shape alone
+
+`Coalesce` is one of the two rules that *do* touch the test, and the first thing to settle is when.
+The rule reads two constraints on the **same** value, and the clause gives a dichotomy: either
+neither of them mentions a name of the test, or the value itself does — and then, the value being
+the same, both items mention one and so both are items the shape lists. There is no middle case,
+because a listed item mentions nothing but the four names, so its value's variables are among them.
+
+The first branch is the one that leaves the shape where it was, and it is proved at the frame like
+the eight rules that never touch the test. The second is `Coalesce` doing its work, and it is
+form (b) that it does it at — form (a)'s two constraints ask for different variables and form (c)
+has only one.
+-/
+
 end Rules
+
+section Coalesce
+
+variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {L : List (XItem S α ι)}
+
+/-- **The dichotomy**: the two constraints `Coalesce` reads either both avoid the four names, or
+both are items the shape lists. -/
+theorem XStdFrame.coalesce_cases [Nonempty ι] {Γ : XSystem S α ι} {υ : S.Srt} {Z₁ Z₂ : α υ}
+    {v : Val S α ι υ} (h : XStdFrame X Y x y Γ L)
+    (h₁ : (XItem.ded Z₁ v : XItem S α ι) ∈ Γ) (h₂ : (XItem.ded Z₂ v : XItem S α ι) ∈ Γ) :
+    ((∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars (XItem.ded Z₁ v : XItem S α ι)) ∧
+        ∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars (XItem.ded Z₂ v : XItem S α ι)) ∨
+      ((XItem.ded Z₁ v : XItem S α ι) ∈ L ∧ (XItem.ded Z₂ v : XItem S α ι) ∈ L) := by
+  by_cases hL₁ : (XItem.ded Z₁ v : XItem S α ι) ∈ L
+  · -- a listed item mentions nothing but the four names, so its value's variable is one of them
+    refine Or.inr ⟨hL₁, ?_⟩
+    obtain ⟨z, rfl⟩ := h.shape _ hL₁
+    have hz : ∀ W : α υ, (⟨υ, z⟩ : Sigma α) ∈ XItem.allVars
+        (XItem.ded W (fun _ : ι => Term.var z) : XItem S α ι) :=
+      fun W => Or.inl (Or.inl (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩))
+    exact mem_of_mem_allVars_of_xTestOnly h.only h₂ (h.names _ hL₁ _ (hz Z₁)) (hz Z₂)
+  · by_cases hL₂ : (XItem.ded Z₂ v : XItem S α ι) ∈ L
+    · refine Or.inr ⟨?_, hL₂⟩
+      obtain ⟨z, rfl⟩ := h.shape _ hL₂
+      have hz : ∀ W : α υ, (⟨υ, z⟩ : Sigma α) ∈ XItem.allVars
+          (XItem.ded W (fun _ : ι => Term.var z) : XItem S α ι) :=
+        fun W => Or.inl (Or.inl (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩))
+      exact mem_of_mem_allVars_of_xTestOnly h.only h₁ (h.names _ hL₂ _ (hz Z₂)) (hz Z₁)
+    · exact Or.inl ⟨h.only _ h₁ hL₁, h.only _ h₂ hL₂⟩
+
+/-- **And the branch that leaves the shape where it was**: neither constraint mentions a name of
+the test, so the record the rule writes does not either, and the frame travels. -/
+theorem XStdFrame.coalesce_away {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {υ : S.Srt} {Z₁ Z₂ : α υ}
+    {v : Val S α ι υ}
+    (h₁ : ∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars (XItem.ded Z₁ v : XItem S α ι))
+    (h₂ : ∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars (XItem.ded Z₂ v : XItem S α ι))
+    (h : XStdFrame X Y x y (Γ₁ ++ XItem.ded Z₁ v :: (Γ₂ ++ XItem.ded Z₂ v :: Γ₃)) L) :
+    XStdFrame X Y x y (xSubstSo (oneSubst Z₂ (Term.var Z₁))
+      (Γ₁ ++ XItem.ded Z₁ v :: (Γ₂ ++ XItem.solSo Z₂ (Term.var Z₁) :: Γ₃))) L := by
+  have hZ₁ : (⟨υ, Z₁⟩ : Sigma α) ∉ xTestVars X Y x y := fun hc => h₁ _ hc (Or.inr rfl)
+  have hZ₂ : (⟨υ, Z₂⟩ : Sigma α) ∉ xTestVars X Y x y := fun hc => h₂ _ hc (Or.inr rfl)
+  have hMvars : ∀ p ∈ xTestVars X Y x y,
+      p ∉ (↑(Term.var Z₁ : Term S α υ).varFinset : Set (Sigma α)) := by
+    intro p hp hpM
+    simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hpM
+    exact hZ₁ (hpM ▸ hp)
+  have hfix := oneSubst_fix_testVars (X := X) (Y := Y) (x := x) (y := y)
+    Z₂ (Term.var Z₁) hZ₂
+  have himg := oneSubst_img_testVars (X := X) (Y := Y) (x := x) (y := y)
+    Z₂ (Term.var Z₁) hMvars
+  refine h.substSo hfix himg (fun it hit => ?_) fun it hit => ?_
+  · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    rcases mem_cons_or_eq_of_mem_cons' (b := XItem.ded Z₂ v) hjt with hc | rfl
+    · exact Or.inl ⟨jt, hc, rfl⟩
+    · refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq p hp => ?_)
+      · rcases hp with (hp | hp) | hp
+        · exact absurd hp (by simp [XItem.valVars])
+        · exact hMvars p hpt hp
+        · obtain rfl : p = (⟨υ, Z₂⟩ : Sigma α) := (Option.some.inj hp).symm
+          exact hZ₂ hpt
+      · exact himg q (fun hc => hMvars q hc hq) p hp
+  · rw [← h.fix_substSo hfix it hit]
+    refine List.mem_map.mpr ⟨it, mem_cons_of_mem_cons_ne' (h.mem it hit) fun hc => ?_, rfl⟩
+    exact hZ₂ (h.names it hit ⟨υ, Z₂⟩ (by rw [hc]; exact Or.inr rfl))
+
+end Coalesce
 
 end Procedure
