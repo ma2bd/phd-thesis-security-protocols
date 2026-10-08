@@ -103,18 +103,22 @@ rather than about the code: the equations have to be read off a system the deriv
 at — `Discard` and `Relate` are what collect them, and the first resolved system on the search's
 list may be the input itself — so the scan is over every system the search reaches; and the test
 §4.6 appends is what gives the procedure anything to do at a pair of frames, so the mode appends it
-(`withTest`, which really is Definition 4.7's form (a): `xStdA_withTest`). So a positive answer
+(appended at chapter 3's level, so that the encoding is Definition 4.7's form (a):
+`xStdA_encodedTest`). So a positive answer
 carries a **witness** — a pair of recipes that compute the same value in the one frame and
 different values in the other — and that is a refutation by the
-criterion's forward half, which is proved. A negative answer is weaker than inclusion, and says so:
-the backward half still rests on three of the thesis' own assumptions. -/
+criterion's forward half, which is proved. The system it prints is in Definition 4.7's form (c),
+and that is proved too (`xStdC_of_equivFind`): the test travels along the derivation
+(`XStandard.stdStar`) and only form (c) survives resolution, so the criterion's hypothesis on `Σ`
+is discharged rather than assumed. A negative answer is weaker than inclusion, and says so: the
+backward half still rests on three of the thesis' own assumptions. -/
 def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
   if sysWFTest p.system = false || sysWFTest p.other = false then
     "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it"
   else
-  match equivFind fuel depth phases p.rules (encoded p) (encodedOther p) with
+  match equivFind fuel depth phases p.rules p.system (encodedOther p) with
   | some (Λ, M, N) =>
     "not included — a standard derivation from the first system, with Definition 4.7's test " ++
       "appended, reaches\n" ++ showSystem Λ ++

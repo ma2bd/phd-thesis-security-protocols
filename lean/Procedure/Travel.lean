@@ -3070,4 +3070,50 @@ theorem XStandard.xStdC_of_resolved {Γ : XSystem S α ι}
 
 end Resolved
 
+/-! ## The S-equivalence question, read at the system the derivation reaches
+
+The chapter's statement, assembled. Chapter 3's reduction appends `sTest x y`; the encoding carries
+that over as Definition 4.7's form (a); the shape travels along the derivation; and at a resolved
+system only form (c) survives. So the hypothesis `prop:syst_resolus`(2) makes about `Σ` — resolved
+**and standard** — is not an extra assumption on what the procedure produces: it is what the
+procedure produces, from the question as chapter 3 poses it.
+-/
+
+section Capstone
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Nonempty ι] {W : ∀ υ : S.Srt, α υ → α υ}
+  {E R : Rules S α}
+
+/-- **The encoding of a well-formed system has the invariant bundle** `XSysOk`, which is what a
+derivation carries (`XSysOk.stdStar`) and what the travelling proof reads its well-formedness off.
+The four components are §4.3's stratification invariant, Proposition 4.19's stratification, §4.1's
+separation of the kinds of variable, and Lemma 4.15's condition on what is not pre-resolved. -/
+theorem xSysOk_ofCSystemW {Γ : CSystem S α ι} (hW : WFresh W Γ) (hwf : SysWF Γ) :
+    XSysOk (ofCSystemW W Γ) :=
+  ⟨xSysWF_ofCSystemW hW hwf, xStrat_ofCSystemW hW hwf, sep_ofCSystemW hW hwf,
+    xNpsOk_ofCSystemW Γ⟩
+
+/-- **And so the criterion's hypothesis on `Σ` is what the search's output is.** -/
+theorem xStdC_of_stdStar_ofCSystemW {Γ₀ : CSystem S α ι} {τ : S.Srt} {x y : α τ}
+    {Λ : XSystem S α ι}
+    (hW : WFresh W (Γ₀ ++ sTest x y)) (hwf : SysWF (Γ₀ ++ sTest x y))
+    (hWx : (⟨τ, W τ x⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ₀))
+    (hWy : (⟨τ, W τ y⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ₀))
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ₀))
+    (hy : (⟨τ, y⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ₀))
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hder : XStdStar R (ofCSystemW W (Γ₀ ++ sTest x y)) Λ) (hres : XResolved E R Λ) :
+    XStdC (W τ x) (W τ y) x y Λ ∨ XStdC (W τ x) (W τ y) y x Λ ∨
+      XStdC (W τ y) (W τ x) x y Λ ∨ XStdC (W τ y) (W τ x) y x Λ := by
+  have hXY : (⟨τ, W τ x⟩ : Sigma α) ≠ ⟨τ, W τ y⟩ := by
+    intro hc
+    refine hxy ?_
+    have h : W τ x = W τ y := by simpa using hc
+    rw [Sigma.mk.injEq]
+    exact ⟨rfl, heq_of_eq (hW.inj τ x y h)⟩
+  exact (XStandard.stdStar (xSysOk_ofCSystemW hW hwf) hxy hder
+    (Or.inl (xStdA_ofCSystemW hWx hWy hx hy))).xStdC_of_resolved hXY hres
+
+end Capstone
+
 end Procedure

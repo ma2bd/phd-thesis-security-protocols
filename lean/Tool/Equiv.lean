@@ -1,6 +1,7 @@
 import Tool.Witness
+import Tool.Encode
 import Compute.Search
-import Procedure.Inclusion
+import Procedure.Travel
 
 /-!
 # The second mode: S-equivalence
@@ -107,39 +108,156 @@ that test is what *drives* the collection of `Ψ`. Without it a pair of frames g
 nothing to do, and the only equations it collects are the ones `Discard` finds between literally
 redundant rules of the frame.
 
-The four names come from the fresh supply, which gives them distinct and outside the system's
-variables in one step — and those are exactly the conditions `prop:syst_resolus`(2) asks of the test
-pair.
+The test is appended at **chapter 3's** level, to the system the user wrote, and the encoding then
+carries it over: `ofCSystemW_append` says the encoding of `Γ ++ sTest x y` *is* the encoding of `Γ`
+with the three items appended, so `xStdA_ofCSystemW` gives Definition 4.7's form (a) and
+`xSysOk_ofCSystemW` gives the invariant bundle a standard derivation carries — both for free, where
+appending the already-encoded test would have asked for each again. What the choice costs is that
+the test's two second-order names are the ones the encoding mints for its two constraints rather
+than two more members of the fresh supply, which changes nothing but the numbering the tool prints.
+
+The two first-order variables are taken above everything the system mentions (`maxVar`), which is
+the freshness `prop:syst_resolus`(2) asks of the test pair; the arithmetic of `Wof`'s shift is what
+keeps all four apart.
 -/
 
-/-- The four names the test uses, pairwise distinct and fresh for the system. -/
-def testFam (Γ : XSystem sig var Unit) : Fin 4 → var () :=
-  freshFam (xVarsFinset Γ) fun _ : Fin 4 => ()
+/-- **A variable the system binds is one it mentions.** -/
+theorem csBound_subset_xVars {Γ₀ : CSystem sig var Unit} {p : Sigma var}
+    (hp : p ∈ csBound Γ₀) : p ∈ xVars (ofCSystem Γ₀) :=
+  mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (by rwa [xBound_ofCSystem]))
 
-/-- **Definition 4.7's form (a), appended.** -/
-def withTest (Γ : XSystem sig var Unit) : XSystem sig var Unit :=
-  Γ ++ [XItem.ded (testFam Γ 0) (fun _ => Term.var (testFam Γ 2)),
-    XItem.ded (testFam Γ 1) (fun _ => Term.var (testFam Γ 3)),
-    XItem.eq (fun _ => Term.var (testFam Γ 2)) fun _ => Term.var (testFam Γ 3)]
+/-- **And so is one it asks a recipe for.** -/
+theorem csDed_subset_xVars {Γ₀ : CSystem sig var Unit} {p : Sigma var}
+    (hp : p ∈ csDed Γ₀) : p ∈ xVars (ofCSystem Γ₀) :=
+  mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ (by rwa [xDed_ofCSystem])))
 
-/-- **And what comes out is form (a)**: the three items are there, and nothing else mentions the
-four names, they being fresh for the system. -/
-theorem xStdA_withTest (Γ : XSystem sig var Unit) :
-    XStdA (testFam Γ 0) (testFam Γ 1) (testFam Γ 2) (testFam Γ 3) (withTest Γ) := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · exact List.mem_append_right _ (by simp)
-  · exact List.mem_append_right _ (by simp)
-  · exact List.mem_append_right _ (by simp)
-  · intro it hit hnot _ p hp hc
-    rcases List.mem_append.mp hit with hit | hit
-    · -- an item of the system cannot mention a fresh name
-      have hmem : p ∈ xVars Γ := mem_xVars_of_mem_allVars hit hc
-      rcases hp with hp | hp | hp | hp
-      all_goals
-        subst hp
-        exact absurd (mem_xVarsFinset.mpr hmem)
-          (freshFam_notMem (fun _ : Fin 4 => ()) (xVarsFinset Γ) _)
-    · exact absurd hit (by simpa using hnot)
+/-- **`maxVar` grows with the system.** -/
+theorem maxVar_mono {Γ Δ : CSystem sig var Unit}
+    (h : xVars (ofCSystem Γ) ⊆ xVars (ofCSystem Δ)) : maxVar Γ ≤ maxVar Δ := by
+  rw [maxVar, maxVar]
+  refine Nat.succ_le_succ (Finset.sup_mono ?_)
+  intro n hn
+  obtain ⟨p, hp, rfl⟩ := Finset.mem_image.mp hn
+  exact Finset.mem_image.mpr ⟨p, mem_xVarsFinset.mpr (h (mem_xVarsFinset.mp hp)), rfl⟩
+
+theorem one_le_maxVar (Γ : CSystem sig var Unit) : 1 ≤ maxVar Γ := by
+  rw [maxVar]
+  exact Nat.le_add_left 1 _
+
+/-- **The two first-order variables the test uses**: above everything the system mentions, and
+both multiples of 3, which is the residue the printer writes `x…` — the encoding's shift then puts
+the two names it gives them at residue 1, which it writes `X…`. -/
+def testFo (Γ₀ : CSystem sig var Unit) : var () × var () :=
+  (3 * maxVar Γ₀, 3 * maxVar Γ₀ + 3)
+
+@[simp] theorem testFo_fst (Γ₀ : CSystem sig var Unit) :
+    (testFo Γ₀).1 = 3 * maxVar Γ₀ := rfl
+
+@[simp] theorem testFo_snd (Γ₀ : CSystem sig var Unit) :
+    (testFo Γ₀).2 = 3 * maxVar Γ₀ + 3 := rfl
+
+theorem not_lt_testFo_fst (Γ₀ : CSystem sig var Unit) : ¬ 3 * maxVar Γ₀ < maxVar Γ₀ := by omega
+
+theorem not_lt_testFo_snd (Γ₀ : CSystem sig var Unit) :
+    ¬ 3 * maxVar Γ₀ + 3 < maxVar Γ₀ := by omega
+
+/-- **The question chapter 3 poses**: the system with the test appended. -/
+def withTestCS (Γ₀ : CSystem sig var Unit) : CSystem sig var Unit :=
+  Γ₀ ++ sTest (testFo Γ₀).1 (testFo Γ₀).2
+
+/-- The names the encoding gives that system's constraints. -/
+def testW (Γ₀ : CSystem sig var Unit) : ∀ τ : sig.Srt, var τ → var τ := Wof (withTestCS Γ₀)
+
+/-- **The system the search runs from.** -/
+def encodedTest (Γ₀ : CSystem sig var Unit) : XSystem sig var Unit :=
+  ofCSystemW (testW Γ₀) (withTestCS Γ₀)
+
+/-- **The system with the test appended mentions the test's variables**, so its own bound is above
+them — which is the gap the encoding's shift needs in order to keep all four names apart. -/
+theorem testFo_lt_maxVar_withTestCS (Γ₀ : CSystem sig var Unit) :
+    3 * maxVar Γ₀ + 3 < maxVar (withTestCS Γ₀) := by
+  have hmem : (⟨(), (testFo Γ₀).2⟩ : Sigma var) ∈ csDed (withTestCS Γ₀) := by
+    simp [withTestCS, sTest, csDed, Item.dedVar]
+  have h := lt_maxVar (csDed_subset_xVars hmem)
+  simpa using h
+
+/-- **A name is outside the encoding when it is neither one of the system's own variables nor one
+of the names the encoding mints** (`xVars_ofCSystemW_subset`). -/
+theorem not_mem_xVars_encodedOf {Γ₀ : CSystem sig var Unit} {n : ℕ}
+    (h1 : ¬ n < maxVar Γ₀)
+    (h2 : ∀ z : ℕ, z < maxVar Γ₀ → n ≠ testW Γ₀ () z) :
+    (⟨(), n⟩ : Sigma var) ∉ xVars (ofCSystemW (testW Γ₀) Γ₀) := by
+  intro hc
+  rcases xVars_ofCSystemW_subset Γ₀ hc with hc' | ⟨q, hq, hc'⟩
+  · exact h1 (lt_maxVar hc')
+  · exact h2 q.2 (lt_maxVar (csDed_subset_xVars hq)) (by simpa using hc')
+
+/-- The test's first variable is outside it. -/
+theorem testFo_notMem_fst (Γ₀ : CSystem sig var Unit) :
+    (⟨(), (testFo Γ₀).1⟩ : Sigma var) ∉ xVars (ofCSystemW (testW Γ₀) Γ₀) := by
+  refine not_mem_xVars_encodedOf (by simpa using not_lt_testFo_fst Γ₀) fun z hz hc => ?_
+  have hgap := testFo_lt_maxVar_withTestCS Γ₀
+  simp only [testFo_fst, testW, Wof] at hc
+  omega
+
+/-- And so is the second. -/
+theorem testFo_notMem_snd (Γ₀ : CSystem sig var Unit) :
+    (⟨(), (testFo Γ₀).2⟩ : Sigma var) ∉ xVars (ofCSystemW (testW Γ₀) Γ₀) := by
+  refine not_mem_xVars_encodedOf (by simpa using not_lt_testFo_snd Γ₀) fun z hz hc => ?_
+  have hgap := testFo_lt_maxVar_withTestCS Γ₀
+  simp only [testFo_snd, testW, Wof] at hc
+  omega
+
+/-- **And so are the two names the encoding gives them**, the shift being injective and the test's
+variables not among the system's. -/
+theorem testW_notMem (Γ₀ : CSystem sig var Unit) {n : ℕ} (hn : ¬ n < maxVar Γ₀) :
+    (⟨(), testW Γ₀ () n⟩ : Sigma var) ∉ xVars (ofCSystemW (testW Γ₀) Γ₀) := by
+  refine not_mem_xVars_encodedOf (by simp only [testW, Wof]; omega) fun z hz hc => ?_
+  simp only [testW, Wof] at hc
+  omega
+
+/-- **Form (a), at the encoding of the question chapter 3 poses.** -/
+theorem xStdA_encodedTest (Γ₀ : CSystem sig var Unit) :
+    XStdA (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
+      (testFo Γ₀).1 (testFo Γ₀).2 (encodedTest Γ₀) :=
+  xStdA_ofCSystemW (testW_notMem Γ₀ (by simpa using not_lt_testFo_fst Γ₀))
+    (testW_notMem Γ₀ (by simpa using not_lt_testFo_snd Γ₀))
+    (testFo_notMem_fst Γ₀) (testFo_notMem_snd Γ₀)
+
+/-- **The system the question is asked of is well formed**, the test's two variables being fresh
+and distinct (`sysWF_append_sTest`). -/
+theorem sysWF_withTestCS {Γ₀ : CSystem sig var Unit} (hwf : SysWF Γ₀) :
+    SysWF (withTestCS Γ₀) :=
+  sysWF_append_sTest hwf
+    (fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
+      (by simpa using not_lt_testFo_fst Γ₀))
+    (fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
+      (by simpa using not_lt_testFo_snd Γ₀))
+    (by simp [testFo])
+
+/-- **And its encoding carries the invariant bundle a standard derivation needs.** -/
+theorem xSysOk_encodedTest {Γ₀ : CSystem sig var Unit} (hwf : SysWF Γ₀) :
+    XSysOk (encodedTest Γ₀) :=
+  xSysOk_ofCSystemW (wfresh_Wof _) (sysWF_withTestCS hwf)
+
+/-- **So a standard derivation from the tool's input reaches a system in form (c)** once it is
+resolved — at one of the four readings finding 145 forced. This is the criterion's hypothesis on
+`Σ`, discharged. -/
+theorem xStdC_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {E R : Rules sig var}
+    {Λ : XSystem sig var Unit} (hwf : SysWF Γ₀)
+    (hder : XStdStar R (encodedTest Γ₀) Λ) (hres : XResolved E R Λ) :
+    XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
+          (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
+      XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
+          (testFo Γ₀).2 (testFo Γ₀).1 Λ ∨
+      XStdC (testW Γ₀ () (testFo Γ₀).2) (testW Γ₀ () (testFo Γ₀).1)
+          (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
+      XStdC (testW Γ₀ () (testFo Γ₀).2) (testW Γ₀ () (testFo Γ₀).1)
+          (testFo Γ₀).2 (testFo Γ₀).1 Λ :=
+  xStdC_of_stdStar_ofCSystemW (wfresh_Wof _) (sysWF_withTestCS hwf)
+    (testW_notMem Γ₀ (by simpa using not_lt_testFo_fst Γ₀))
+    (testW_notMem Γ₀ (by simpa using not_lt_testFo_snd Γ₀))
+    (testFo_notMem_fst Γ₀) (testFo_notMem_snd Γ₀) (by simp [testFo]) hder hres
 
 /-! ## The search, and the first refuting equation
 
@@ -160,13 +278,49 @@ def refutes (fuel : Nat) (E : List (Rule sig var)) (Φ' : XSystem sig var Unit)
 Threading the test through the search is what makes it stop there (`stdFind`) rather than build
 every system a standard derivation reaches and look afterwards. -/
 def equivFind (fuel depth phases : Nat) (E : List (Rule sig var))
-    (Γ Φ' : XSystem sig var Unit) :
+    (Γ₀ : CSystem sig var Unit) (Φ' : XSystem sig var Unit) :
     Option (XSystem sig var Unit × Term sig var () × Term sig var ()) :=
-  match stdFind fuel depth E (refutes fuel E Φ') phases (withTest Γ) with
+  match stdFind fuel depth E (refutes fuel E Φ') phases (encodedTest Γ₀) with
   | none => none
   | some Λ =>
     if h : kindsTest Λ = true then
       (equivTest fuel E Λ h Φ').map fun p => (Λ, p.1, p.2)
     else none
+
+/-- **And the system it stops at is standard, in form (c).** The search's own soundness gives the
+derivation (`stdFind_mem`, `stdReach_sound`), the test it passed gives Definition 4.4's
+resolvedness (`resolved_of_test`), and the two together are the hypotheses
+`prop:syst_resolus`(2) makes about `Σ`. So the criterion's reading of the system the tool prints is
+not an assumption: it is what the search produces, from the question as chapter 3 poses it. -/
+theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
+    {Γ₀ : CSystem sig var Unit} {Φ' Λ : XSystem sig var Unit} {M N : Term sig var ()}
+    (hconf : Confluent (RuleList.toRules E)) (hwf : SysWF Γ₀)
+    (h : equivFind fuel depth phases E Γ₀ Φ' = some (Λ, M, N)) :
+    XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
+          (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
+      XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
+          (testFo Γ₀).2 (testFo Γ₀).1 Λ ∨
+      XStdC (testW Γ₀ () (testFo Γ₀).2) (testW Γ₀ () (testFo Γ₀).1)
+          (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
+      XStdC (testW Γ₀ () (testFo Γ₀).2) (testW Γ₀ () (testFo Γ₀).1)
+          (testFo Γ₀).2 (testFo Γ₀).1 Λ := by
+  rw [equivFind] at h
+  split at h
+  case h_1 => exact absurd h (by simp)
+  case h_2 Λ' hf =>
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue hk =>
+      obtain ⟨p, -, hp⟩ := Option.map_eq_some_iff.mp h
+      obtain rfl : Λ' = Λ := by
+        rw [Prod.mk.injEq] at hp
+        exact hp.1
+      obtain ⟨hmem, href⟩ := stdFind_mem phases _ _ hf
+      refine xStdC_of_stdStar_encodedTest (E := RuleList.toRules E) hwf
+        (stdReach_sound phases _ _ hmem) ?_
+      rw [refutes] at href
+      split at href
+      case isFalse => exact absurd href (by simp)
+      case isTrue hres => exact xResolved_renClosureInj (resolved_of_test hconf hres)
 
 end Tool

@@ -479,19 +479,24 @@ part a Lean development cannot state without a machine model.
    frame derives `A`'s evaluation), `hAnorm` (that evaluation is in normal form — finding 146) and
    `hA` (the recipe is legal where the test's surviving constraint stands).
 
-   What is left is the **tool-side glue**. The pieces are all there: `stdFind_mem` and
-   `stdReach_sound` give `XStdStar` for whatever the search returns, `xStdA_withTest` gives form (a)
-   at the input, and `XStandard.stdStar` carries it. The one thing missing is `XSysOk` at the
-   input, which `XStandard.stdStar` asks for, and the cheap way to it is to ask the question one
-   level up: `xPhaseOk_ofCSystemW` gives the whole invariant bundle for `ofCSystemW W Γ₀` from
-   `SysWF Γ₀` and `WFresh W Γ₀`, and `ofCSystemW_append` says the encoding of `Γ₀ ++ sTest x y` *is*
-   the encoding of `Γ₀` with the three items appended. So the tool should append the test at
-   **chapter 3's** level — `encoded (Γ₀ ++ sTest x y)` rather than `withTest (encoded Γ₀)` — and
-   then form (a) comes from `xStdA_ofCSystemW` and the bundle from `xPhaseOk_ofCSystemW`, with
-   `sysWF_append_sTest` (proved) supplying `SysWF (Γ₀ ++ sTest x y)`. The cost is that the two
-   second-order names of the test become `W`-images of two fresh first-order ones instead of two
-   more members of the fresh family, which changes nothing but the numbering in the tool's
-   output.
+   **The tool-side glue is in too.** The tool now appends the test at **chapter 3's** level —
+   `encodedTest Γ₀ = ofCSystemW (Wof (Γ₀ ++ sTest x y)) (Γ₀ ++ sTest x y)` rather than appending an
+   already-encoded test — so form (a) comes from `xStdA_ofCSystemW` and the invariant bundle from
+   `xSysOk_ofCSystemW`, both for free; `sysWF_append_sTest` supplies the well-formedness and
+   `xVars_ofCSystemW_subset` plus the arithmetic of `Wof`'s shift supplies the freshness of the four
+   names. With `stdFind_mem` and `stdReach_sound` for the derivation and `resolved_of_test` for the
+   resolvedness, `xStdC_of_equivFind` says it: **the system the tool prints is in form (c)**, at one
+   of the four readings. The criterion's hypothesis on `Σ` is discharged rather than assumed.
+
+   And the readings are not idle. On `examples/equiv.txt` the tool prints
+
+   ```
+     ded   X28 ▷? x7      σ  X29 ↦ X28      norm  x7 ∈ 𝒩      σ  x6 ↦ x7
+   ```
+
+   — form (c) at `XStdC X28 X29 x7 x6`, which is the `x`/`y`-**inverted** reading: the test's
+   variables are `x6` and `x7` and `Constrain`'s mgu kept the second. That is finding 145's point,
+   visible in the tool's own output.
 2. **(2) ⇒ (1)**: if `θ₀ ⊭ Σ'`, immediate from `xSatBy_canonFrom`. Otherwise the bad equation gives
    `θ₁`, which is `θ₀` with `X* ↦ Mμθ₀` and `Y* ↦ Nμθ₀` for a closing substitution `μ` of the
    equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` — the
