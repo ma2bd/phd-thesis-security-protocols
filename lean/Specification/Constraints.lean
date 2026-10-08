@@ -873,6 +873,42 @@ theorem updRecipe_of_ne (θ : Subst S α α) {υ₀ υ : S.Srt} (x : α υ₀) (
     (y : α υ) (h : (⟨υ, y⟩ : Sigma α) ≠ ⟨υ₀, x⟩) : updRecipe θ x M υ y = θ υ y := by
   simp [updRecipe, h]
 
+/-- **Appending it keeps a system well formed**, the two variables being fresh and distinct: each
+constraint binds a variable the earlier items do not, and the equality mentions only the two they
+ask for. So the question S-equivalence poses is a question about a *well-formed* system, which is
+what Definition 3.12 and §4.6's criterion both read. -/
+theorem sysWF_append_sTest [Nonempty ι] {Γ : CSystem S α ι} {τ : S.Srt}
+    {x y : α τ} (hwf : SysWF Γ) (hx : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ)
+    (hy : (⟨τ, y⟩ : Sigma α) ∉ csBound Γ) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) :
+    SysWF (Γ ++ sTest x y) := by
+  have h1 : SysWF (Γ ++ [(Item.ded x : Item S α ι)]) :=
+    hwf.snoc (fun p hp => by rw [← Option.some_inj.mp hp]; exact hx) (by simp [Item.varSet])
+  have h2 : SysWF ((Γ ++ [(Item.ded x : Item S α ι)]) ++ [(Item.ded y : Item S α ι)]) := by
+    refine h1.snoc (fun p hp => ?_) (by simp [Item.varSet])
+    rw [← Option.some_inj.mp hp, csBound_append]
+    rintro (hc | hc)
+    · exact hy hc
+    · have hyx : (⟨τ, y⟩ : Sigma α) = ⟨τ, x⟩ := by simpa [csBound, Item.bound] using hc
+      exact hxy hyx.symm
+  have heq : Γ ++ sTest x y
+      = ((Γ ++ [(Item.ded x : Item S α ι)]) ++ [(Item.ded y : Item S α ι)]) ++
+        [(Item.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y) : Item S α ι)] := by
+    simp [sTest]
+  rw [heq]
+  refine h2.snoc (by simp [Item.bound]) ?_
+  intro p hp
+  simp only [Item.varSet, Set.mem_union] at hp
+  rw [csDed_append, csDed_append]
+  rcases hp with hp | hp
+  · refine Or.inl (Or.inr ?_)
+    obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
+    simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hpi
+    simp [csDed, Item.dedVar, hpi]
+  · refine Or.inr ?_
+    obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
+    simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hpi
+    simp [csDed, Item.dedVar, hpi]
+
 end Fresh
 
 /-- A variable of a given sort that a system does not bind, avoiding a finite set. -/

@@ -477,9 +477,21 @@ part a Lean development cannot state without a machine model.
    So the forward half is complete up to the three conditions on the witness' recipe `A = Mθ₀μ`,
    which are hypotheses at the top of it and are what the thesis leaves unsaid: `hAded` (the
    frame derives `A`'s evaluation), `hAnorm` (that evaluation is in normal form — finding 146) and
-   `hA` (the recipe is legal where the test's surviving constraint stands). What is left is the
-   **tool-side glue**: the search's derivation read as an `XStdStar`, so that `xStdA_withTest` and
-   `XStandard.stdStar` deliver form (c) at the system `equivTest` reads its equation off.
+   `hA` (the recipe is legal where the test's surviving constraint stands).
+
+   What is left is the **tool-side glue**. The pieces are all there: `stdFind_mem` and
+   `stdReach_sound` give `XStdStar` for whatever the search returns, `xStdA_withTest` gives form (a)
+   at the input, and `XStandard.stdStar` carries it. The one thing missing is `XSysOk` at the
+   input, which `XStandard.stdStar` asks for, and the cheap way to it is to ask the question one
+   level up: `xPhaseOk_ofCSystemW` gives the whole invariant bundle for `ofCSystemW W Γ₀` from
+   `SysWF Γ₀` and `WFresh W Γ₀`, and `ofCSystemW_append` says the encoding of `Γ₀ ++ sTest x y` *is*
+   the encoding of `Γ₀` with the three items appended. So the tool should append the test at
+   **chapter 3's** level — `encoded (Γ₀ ++ sTest x y)` rather than `withTest (encoded Γ₀)` — and
+   then form (a) comes from `xStdA_ofCSystemW` and the bundle from `xPhaseOk_ofCSystemW`, with
+   `sysWF_append_sTest` (proved) supplying `SysWF (Γ₀ ++ sTest x y)`. The cost is that the two
+   second-order names of the test become `W`-images of two fresh first-order ones instead of two
+   more members of the fresh family, which changes nothing but the numbering in the tool's
+   output.
 2. **(2) ⇒ (1)**: if `θ₀ ⊭ Σ'`, immediate from `xSatBy_canonFrom`. Otherwise the bad equation gives
    `θ₁`, which is `θ₀` with `X* ↦ Mμθ₀` and `Y* ↦ Nμθ₀` for a closing substitution `μ` of the
    equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` — the
