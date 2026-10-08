@@ -56,7 +56,10 @@ structure PreCovSpec (Γ : XSystem S α ι) (lvv : ∀ τ : S.Srt, α τ → Val
   /-- `Project`'s step is covered. -/
   project : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {t₀ t : Val S α ι τ}
     {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)},
-    Γ = Γ₁ ++ XItem.ded X t₀ :: Γ₂ → QP t t₀ μ xs → XRule Γ M t → XRecipeOpen Γ₁ M →
+    Γ = Γ₁ ++ XItem.ded X t₀ :: Γ₂ →
+    (∃ (f : S.Op) (hf : S.resSort f = τ) (ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)),
+      t₀ = fun j => Term.app f hf fun i => ts i j) →
+    QP t t₀ μ xs → XRule Γ M t → XRecipeOpen Γ₁ M →
     (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → Val.vars t ⊆ xCovered Γ₁ →
     (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) →
     (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) →
@@ -91,7 +94,7 @@ theorem preCovSpec_trivial [Nonempty ι] [Subsingleton ι] (Γ : XSystem S α ι
   unifier heq := by
     obtain ⟨μ, xs, h⟩ := exists_unifier_of_isubst_eq heq
     exact ⟨μ, xs, trivial, h⟩
-  project _ _ _ _ _ _ _ _ _ _ _ := trivial
+  project _ _ _ _ _ _ _ _ _ _ _ _ := trivial
   imitate _ _ _ _ := trivial
   coalesce _ _ := trivial
 
@@ -840,7 +843,7 @@ theorem exists_pre_step_of_app (i₀ : ι) {Γ Γ₁ Γ₂ Ψ : XSystem S α ι}
         ∈ xDed (Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂) :=
       List.mem_map.mpr ⟨_, List.mem_append_right _ (List.mem_cons_self ..), rfl⟩
     refine ⟨_, rc, hstep,
-      hspec.project rfl hQ hrule hleg hXM hcovt hsupp himg hfresh
+      hspec.project rfl ⟨f, hf, ts, rfl⟩ hQ hrule hleg hXM hcovt hsupp himg hfresh
         (fun p hp q hq => (himgsol p hp q hq).2) hμ,
       ?_, hsat', hmeas, MultiLe.of_le (tMulti_le_project hlv), ?_, ?_,
       ⟨μ, xNps_project hunif hsupp hxs, hlv, fun _ _ hsingle hone hΦ =>
