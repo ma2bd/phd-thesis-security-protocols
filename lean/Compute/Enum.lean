@@ -218,14 +218,14 @@ variable [Kinds S] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [S
 /-- **The unifier the two `Context` rules record is one layer 2 computes.** `exists_unify_eqs`'s
 reading of `exists_unifier_context_fix`: the same list of side conditions, at the substitution and
 the record list `unify` answers with on the *matching* problem — and `hμfix` with them. -/
-theorem exists_unify_context_fix {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+theorem exists_unify_context_fix {Γ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
     (d : Decomp l) {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
     {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
     (heq : ∀ q ∈ d.ls, Val.isubst lv (tv q.1 q.2) = Val.isubst lv (fun _ => q.2))
     (hintro : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)),
-      p ∉ xIntro (Γ₁ ++ Γ₂))
-    (hlsfresh : ∀ q ∈ d.ls, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
-    (htvΓ : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2), p ∈ xVars (Γ₁ ++ Γ₂)) :
+      p ∉ xIntro Γ)
+    (hlsfresh : ∀ q ∈ d.ls, ∀ p ∈ (q.2).varFinset, p ∉ xVars Γ)
+    (htvΓ : ∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv q.1 q.2), p ∈ xVars Γ) :
     ∃ (N : Nat) (σ : Assoc S α),
       (∀ n, N ≤ n → unify n
           (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
@@ -235,9 +235,9 @@ theorem exists_unify_context_fix {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
       (∀ p : Sigma α, p ∉ Assoc.dom σ → Assoc.toSubst σ p.1 p.2 = Term.var p.2) ∧
       (∀ p ∈ Assoc.dom σ, ∃ q ∈ d.ls,
         p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) ∧ (Assoc.dom σ).Nodup ∧
-      (∀ p ∈ Assoc.dom σ, p ∉ xIntro (Γ₁ ++ Γ₂)) ∧
+      (∀ p ∈ Assoc.dom σ, p ∉ xIntro Γ) ∧
       (∀ p ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
-        w ∉ Assoc.dom σ ∧ w ∉ xSolved (Γ₁ ++ Γ₂)) ∧
+        w ∉ Assoc.dom σ ∧ w ∉ xSolved Γ) ∧
       (∀ p ∈ Assoc.dom σ, ∀ w ∈ (Assoc.toSubst σ p.1 p.2).varFinset,
         ∃ q ∈ d.ls, w ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset) ∧
       (∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
@@ -246,7 +246,7 @@ theorem exists_unify_context_fix {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
       (∀ i : ι, Mgu (Assoc.toSubst σ)
         (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))) ∧
       ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
-        ∀ p ∈ xVars (Γ₁ ++ Γ₂), Assoc.toSubst σ p.1 p.2 = Term.var p.2 := by
+        ∀ p ∈ xVars Γ, Assoc.toSubst σ p.1 p.2 = Term.var p.2 := by
   classical
   -- the pairs, with the hole's term on the left
   set es : List ((τ : S.Srt) × Val S α ι τ × Val S α ι τ) :=
@@ -394,5 +394,83 @@ theorem exists_context_data_canon [Subsingleton ι] {Γ : XSystem S α ι} (i₀
   exact ⟨c, h₁, h₂, h₃, h₄, fun hc => h₅ (d.mem_canon_ls_iff.mp hc)⟩
 
 end ContextDecomp
+
+/-! ## The two Context rules' case, covered
+
+Three pieces instantiate the `Context` case's three parameters. `ContextQ` is what the construction
+has to report of the unifier it recorded — that it is §2.2's answer at every large enough fuel — and
+`exists_unify_context_fix` establishes it. `ContextCov` is what the caller gets back, and the two
+`contextCov` lemmas turn the rule's premises, now named (`XContext₂Prem`, `XContext₁Prem`), into the
+step's covering through `mainCovered_context₂` and `mainCovered_context₁`.
+
+The only glue is `FoOk`: the rule asks the unifier to fix what the system *with the block* has
+resolved and the covering asks it of the system without, and a block resolves nothing
+(`xSolved_middle`, `solvedVar_block₂`).
+-/
+
+section ContextCovered
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Inhabited ι] [Subsingleton ι] [Fresh S α]
+
+/-- **What a `Context` step has to report of its unifier**: that it is the answer §2.2's algorithm
+gives on the matching problem, at every fuel from some point on. -/
+def ContextQ {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l)
+    (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (μ : Subst S α α)
+    (xs : List (Sigma α)) : Prop :=
+  ∃ (N : Nat) (σ : Assoc S α),
+    (∀ n, N ≤ n → unify n
+        (d.ls.map fun q => (⟨q.1, q.2, tv q.1 q.2 (default : ι)⟩ : Rule S α)) []
+      = .success σ) ∧ μ = Assoc.toSubst σ ∧ xs = Assoc.dom σ
+
+/-- **And what that buys**: the step's covering, at every fuel from some point on. -/
+def ContextCov (R₀ : RuleList S α) (Γ₁ Γ₂ Δ : XSystem S α ι) : Prop :=
+  ∃ N : Nat, ∀ fuel, N ≤ fuel → MainCovered fuel R₀ (Γ₁ ++ Γ₂) Δ
+
+/-- **`Context-2`'s premises, at the enumerators' data, cover the step.** -/
+theorem contextCov₂_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx)
+    (hQ : ContextQ d tv μ xs)
+    (hprem : XContext₂Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d ctx' rcp tv Ys μ xs) :
+    ContextCov R₀ Γ₁ Γ₂
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) := by
+  obtain ⟨N, σ, hans, rfl, rfl⟩ := hQ
+  refine ⟨N, fun fuel hfuel => ?_⟩
+  refine mainCovered_context₂ hvarsR hprem.hR hprem.hproper hprem.hpub' hprem.hinst' hprem.hvars'
+    hprem.hrules hprem.hfresh (hans fuel hfuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs hprem.hleg
+    hprem.hcovls hprem.hYnew hprem.hYinj hprem.hxsfresh hprem.hμimg hprem.hqfo hprem.hqfresh
+    hprem.hμvars hprem.hμfix hdls hdys hdzs
+  intro p hp
+  refine hprem.hμ p ?_
+  rw [xSolved_middle (solvedVar_block₂ d Ys rcp ctx')]
+  exact hp
+
+/-- **And `Context-1`'s.** -/
+theorem contextCov₁_of_prem {R₀ : RuleList S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} {d : Decomp l} {rcp rcp' : Subst S (Hole S α) α} {zc : Subst S α α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hdls : d.ls = lsOf d.ctx) (hdys : d.ys = ysOf d.ctx) (hdzs : d.zs = zsOf d.ctx)
+    (hQ : ContextQ d tv μ xs)
+    (hprem : XContext₁Prem (renClosureInj R₀.toRules) Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs) :
+    ContextCov R₀ Γ₁ Γ₂
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) := by
+  obtain ⟨N, σ, hans, rfl, rfl⟩ := hQ
+  refine ⟨N, fun fuel hfuel => ?_⟩
+  refine mainCovered_context₁ hvarsR hprem.hR hprem.hproper hprem.hr hprem.hsame hprem.hzpub
+    hprem.hrules hprem.hfresh (hans fuel hfuel) hprem.hmgu hprem.hsupp ?_ hprem.hxs hprem.hleg
+    hprem.hcovls hprem.hYnew hprem.hYinj hprem.hxsfresh hprem.hμimg hprem.hqfo hprem.hqfresh
+    hprem.hμvars hprem.hμfix hdls hdys hdzs
+  intro p hp
+  refine hprem.hμ p ?_
+  rw [xSolved_middle (solvedVar_block₁ d Ys rcp rcp' r)]
+  exact hp
+
+end ContextCovered
 
 end Compute
