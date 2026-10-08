@@ -49,9 +49,15 @@ the two the rule reads. Both are things every caller has.
 where they were, and the three it appends mention only what the environment rule it fires at
 mentions and the name it mints, which is fresh for the system and so none of the four.
 
-So what is left is `Discard`, which needs the semantic argument noted below, and `Constrain`
-carrying form (a) to form (b), which waits on finding 146 — `Fail` having no target and so nothing
-to prove.
+`Discard` is in too, and it is the one rule that needs a fact about **derivations** rather than
+about shapes: the equation it writes carries a recipe the rule *found*, and what keeps that recipe
+clear of the test is `XDed.exists_fact_of_mem_varFinset` — a variable of a recipe names a fact the
+derivation uses, and that fact's value is part of what is derived. A recipe reaching for the test's
+constraint would therefore drag that constraint's value into the value of the rule being retired,
+and that rule mentions none of the four names.
+
+So the only rule left is **`Constrain`**, carrying form (a) to form (b), and it waits on
+finding 146's correction to the forms — `Fail` having no target and so nothing to prove.
 
 **`Constrain` waits on a correction to the forms** (finding 146): the rule appends a normalisation
 condition on the value it keeps, so what it leaves at the test is form (b)'s three items *and*
@@ -2236,6 +2242,104 @@ theorem XStandard.context₁ [Kinds S] [Nonempty ι] {Γ₁ Γ₂ : XSystem S α
   · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (XStdC.of_frame (key h.frame))))))
 
 end Insert
+
+/-! ## `Discard`
+
+The rule substitutes nothing — it turns an environment rule into an equation — so it looks like
+`Relate`. It is not: the equation carries a recipe `N` the rule **found**, legal at the position of
+the rule it retires, so `N`'s variables are parameters and constraint names of the prefix and may
+*a priori* include the test's own.
+
+What rules that out is the one semantic fact this file needs
+(`XDed.exists_fact_of_mem_varFinset`): a variable of a recipe names a fact the derivation uses, and
+that fact's value is part of what is derived. A recipe reaching for the test's constraint would
+therefore drag that constraint's value — a bare variable among the four names — into the value of
+the rule being retired, and that rule mentions none of them.
+-/
+
+section Discard
+
+variable [DecidableEq (Sigma α)] [Kinds S] {τ : S.Srt} {X Y x y : α τ}
+  {L : List (XItem S α ι)}
+
+/-- **The recipe `Discard` finds mentions none of the four names.** -/
+theorem discard_recipe_avoids [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {M N : Term S α υ}
+    {t : Val S α ι υ} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
+    (h : XStdFrame X Y x y (Γ₁ ++ XItem.know M t :: Γ₂) L) :
+    ∀ p ∈ xTestVars X Y x y, p ∉ N.varFinset := by
+  -- the rule being retired mentions none of the four names
+  have hknow : ∀ p ∈ xTestVars X Y x y,
+      p ∉ XItem.allVars (XItem.know M t : XItem S α ι) :=
+    avoids_of_not_isTestShape h.testFresh
+      (List.mem_append_right _ (List.mem_cons_self ..)) (not_isTestShape_know M t)
+  intro p hp hpN
+  obtain ⟨υ₀, M₀, t₀, hk, hp₀, hsub⟩ := XDed.exists_fact_of_mem_varFinset hded hpN
+  rcases mem_xFactsSyn_iff.mp hk with hc | ⟨Z, rfl, hc⟩
+  · -- an environment rule whose recipe mentions the name: no shape owns one
+    exact not_isTestShape_know M₀ t₀
+      (h.shape _ (mem_of_mem_allVars_of_xTestOnly h.only
+        (mem_cons_of_mem_append hc) hp (Or.inl (Or.inr hp₀))))
+  · -- or a constraint of the system, whose value the derivation then drags into what it computes
+    have hitΓ : (XItem.ded Z t₀ : XItem S α ι) ∈ Γ₁ ++ XItem.know M t :: Γ₂ :=
+      mem_cons_of_mem_append hc
+    obtain rfl : p = (⟨υ₀, Z⟩ : Sigma α) := by
+      simpa using hp₀
+    have hL := mem_of_mem_allVars_of_xTestOnly h.only hitΓ hp (Or.inr rfl)
+    obtain ⟨z, rfl⟩ := h.shape _ hL
+    have hz : (⟨υ₀, z⟩ : Sigma α) ∈ XItem.allVars (XItem.ded Z (fun _ : ι => Term.var z)) :=
+      Or.inl (Or.inl (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩))
+    exact hknow _ (h.names _ hL _ hz) (Or.inl (Or.inl (hsub
+      (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩))))
+
+/-- **So `Discard` leaves the frame as it was.** -/
+theorem XStdFrame.discard [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {M N : Term S α υ}
+    {t : Val S α ι υ} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
+    (h : XStdFrame X Y x y (Γ₁ ++ XItem.know M t :: Γ₂) L) :
+    XStdFrame X Y x y (Γ₁ ++ XItem.eqn [] N M :: Γ₂) L where
+  shape := h.shape
+  names := h.names
+  covers := h.covers
+  mem := fun it hit =>
+    mem_cons_of_mem_cons_ne (h.mem it hit)
+      (ne_of_isTestShape (h.shape it hit) (not_isTestShape_know M t))
+  only := by
+    have hknow : ∀ p ∈ xTestVars X Y x y,
+        p ∉ XItem.allVars (XItem.know M t : XItem S α ι) :=
+      avoids_of_not_isTestShape h.testFresh
+        (List.mem_append_right _ (List.mem_cons_self ..)) (not_isTestShape_know M t)
+    have hN := discard_recipe_avoids hded h
+    refine xTestOnly_of_items fun it hit => ?_
+    rcases mem_cons_or_eq_of_mem_cons (jt := XItem.know M t) hit with hc | rfl
+    · by_cases hL : it ∈ L
+      · exact Or.inl hL
+      · exact Or.inr fun p hp hpt => h.only it hc hL p hpt hp
+    · refine Or.inr fun p hp hpt => ?_
+      rcases hp with (hp | hp) | hp
+      · exact absurd hp (by simp [XItem.valVars])
+      · rcases hp with hp | hp
+        · exact hN p hpt hp
+        · exact hknow p hpt (Or.inl (Or.inr hp))
+      · exact absurd hp (by simp [XItem.intro])
+
+/-- **And so `Discard` leaves a standard system standard.** -/
+theorem XStandard.discard [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {M N : Term S α υ}
+    {t : Val S α ι υ} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
+    (h : XStandard X Y x y (Γ₁ ++ XItem.know M t :: Γ₂)) :
+    XStandard X Y x y (Γ₁ ++ XItem.eqn [] N M :: Γ₂) := by
+  have key : ∀ {X' Y' x' y' : α τ} {L : List (XItem S α ι)},
+      XStdFrame X' Y' x' y' (Γ₁ ++ XItem.know M t :: Γ₂) L →
+      XStdFrame X' Y' x' y' (Γ₁ ++ XItem.eqn [] N M :: Γ₂) L :=
+    fun hfr => hfr.discard hded
+  rcases h with h | (h | h) | (h | h | h | h)
+  · exact Or.inl (XStdA.of_frame (key h.frame))
+  · exact Or.inr (Or.inl (Or.inl (XStdB.of_frame (key h.frame))))
+  · exact Or.inr (Or.inl (Or.inr (XStdB.of_frame (key h.frame))))
+  · exact Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (XStdC.of_frame (key h.frame))))))
+
+end Discard
 
 
 end Procedure

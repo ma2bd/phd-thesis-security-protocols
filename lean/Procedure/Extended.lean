@@ -561,6 +561,35 @@ theorem XDed.mono {F F' : Set (XFact S α ι)} (hsub : F ⊆ F') {τ : S.Srt} {M
   | fact hk => exact .fact (hsub hk)
   | app hf hpub Ms ts _ ih => exact .app hf hpub Ms ts ih
 
+/-- **A variable of a recipe names a fact the derivation uses, and that fact's value is part of what
+is derived.** The derivation's leaves are facts and its nodes are public symbols applied to them, so
+a variable of the recipe sits in some leaf's recipe, and that leaf's value sits inside the value the
+whole derivation computes.
+
+This is the one thing about derivations, rather than about the shape of a system, that
+`Procedure/Travel.lean` needs: `Discard`'s equation carries a recipe the rule *found*, and what
+keeps it clear of a given set of variables is that a recipe reaching for a constraint would drag
+that constraint's value into what it derives. -/
+theorem XDed.exists_fact_of_mem_varFinset [DecidableEq (Sigma α)] {F : Set (XFact S α ι)} :
+    ∀ {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}, XDed F M t →
+      ∀ {p : Sigma α}, p ∈ M.varFinset →
+        ∃ (υ : S.Srt) (M₀ : Term S α υ) (t₀ : Val S α ι υ),
+          (⟨υ, M₀, t₀⟩ : XFact S α ι) ∈ F ∧ p ∈ M₀.varFinset ∧ Val.vars t₀ ⊆ Val.vars t := by
+  intro τ M t h
+  induction h with
+  | @fact υ M₀ t₀ hk => exact fun hp => ⟨υ, M₀, t₀, hk, hp, subset_rfl⟩
+  | @app υ f hf hpub Ms ts hd ih =>
+    intro p hp
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hpi⟩ := hp
+    obtain ⟨υ₀, M₀, t₀, hk, hp₀, hsub⟩ := ih i hpi
+    refine ⟨υ₀, M₀, t₀, hk, hp₀, hsub.trans ?_⟩
+    intro q hq
+    obtain ⟨j, hqj⟩ := Set.mem_iUnion.mp hq
+    refine Set.mem_iUnion.mpr ⟨j, ?_⟩
+    rw [Finset.mem_coe, Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, by simpa using hqj⟩
+
 /-- **A derivation is a rule of the frame or a public symbol applied to derivations**, which is what
 the inductive says read as a case analysis. -/
 theorem XDed.cases_app {F : Set (XFact S α ι)} {τ : S.Srt} {N : Term S α τ} {v : Val S α ι τ}
