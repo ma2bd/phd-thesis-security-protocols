@@ -265,8 +265,11 @@ actually fires at: §4.1's rules each ask for a *fresh instance* of a rule of `�
 over the closure is the thesis' derivation over `ℛ` (finding 101).
 
 This is the decision procedure of §4.6's first paragraph, in the only form this development states:
-the search space is the systems a standard derivation reaches, which `exists_finite_cover_stdStar`
-says are finitely many up to renaming, and the test is resolvedness. -/
+the search space is the systems a standard derivation reaches and the test is resolvedness. That
+those systems are **finitely many** up to renaming is `exists_finite_cover_stdStar`, and it is read
+at a *finite* rule set with §4.1's reservations — not here, over the closure, where the reservations
+cannot hold at all (`not_xResvd_renClosureInj`, finding 144). Joining the two readings is what §4.5
+still owes. -/
 theorem sol_iff_exists_resolved [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     {W : ∀ τ : S.Srt, α τ → α τ}
     {Γ₀ : CSystem S α ι} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
@@ -435,5 +438,57 @@ theorem exists_xSatBy_symbols [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
   exact ⟨rc, lv, hrc, hsat, hsym⟩
 
 end Criterion
+
+/-! ## What §4.5 cannot be read over
+
+§4.4's completeness is read over the **closure** of the rewrite rules, because §4.1's "règle fraîche
+issue de `ℛ`" is false of a finite `ℛ` once a derivation has planted a renamed copy of a rule's
+variables into the system (finding 101). §4.5's termination is read over `ℛ` itself: it asks `ℛ` to
+be *finite*, and asks the derivation to **reserve** the rules' own variables (`XResvd`,
+`XPhaseConv`).
+
+Those two readings do not meet, and not for want of a proof: over the closure the reservation is
+**unsatisfiable**. A closure contains every injective renaming of every rule, so if some rule's
+left-hand side has a variable then every variable of that sort is a variable of some rule of the
+closure — and the reservation asks the system to have none of them.
+
+So the bridge §4.5 owes is not a lemma but a choice: either restate the reservations at the copy a
+step chooses (which is what the thesis' per-step freshness really says), or carry a derivation over
+the closure back to one over `ℛ` with the copies named. Neither is in the development.
+-/
+
+section Reserved
+
+variable [DecidableEq (Sigma α)] {R : Rules S α}
+
+/-- **Over the closure, §4.5's reservation is unsatisfiable.** Stated at the simplest witness: a
+rule whose left-hand side has exactly one variable — `f(y) → …`, which is as ordinary a rule as
+there is — and a system with any variable of that variable's sort. The injective renaming carrying
+`y` to that variable is a renaming of the rule, hence a rule of the closure, and its left-hand side
+holds the system's variable.
+
+The hypothesis on `l` is there only to make `InjOnVars` free; with more variables the same renaming
+works for all but finitely many choices of `x`. Nothing here is special to `renClosureInj`: the
+coarser `renClosure` contains it (`renClosureInj_subset_renClosure`). -/
+theorem not_xResvd_renClosureInj {Z : (q : Sigma (Hole S α)) → α q.1} {Γ : XSystem S α ι}
+    {τ υ : S.Srt} {l r : Term S α τ} {y x : α υ} (hR : (⟨τ, l, r⟩ : Rule S α) ∈ R)
+    (hone : l.varFinset = {⟨υ, y⟩}) (hxΓ : (⟨υ, x⟩ : Sigma α) ∈ xVars Γ) :
+    ¬ XResvd (renClosureInj R) Z Γ := by
+  have hren : IsRen (substUpd (Term.idSubst (S := S) (α := α)) y (Term.var x)) :=
+    isRen_substUpd isRen_idSubst y x
+  have hinj : InjOnVars (substUpd (Term.idSubst (S := S) (α := α)) y (Term.var x)) l := by
+    intro ν z w hz hw _
+    rw [hone, Finset.mem_singleton] at hz hw
+    simpa using hz.trans hw.symm
+  have hmem : (⟨τ, l.subst (substUpd Term.idSubst y (Term.var x)),
+      r.subst (substUpd Term.idSubst y (Term.var x))⟩ : Rule S α) ∈ renClosureInj R :=
+    mem_renClosureInj_subst (subset_renClosureInj hR) hren hinj
+  refine fun h => h.rules _ hmem ⟨υ, x⟩ (Finset.mem_union_left _ ?_) hxΓ
+  rw [Term.varFinset_subst]
+  refine Finset.mem_biUnion.mpr ⟨⟨υ, y⟩, by rw [hone]; exact Finset.mem_singleton_self _, ?_⟩
+  rw [substUpd_self]
+  simp
+
+end Reserved
 
 end Procedure

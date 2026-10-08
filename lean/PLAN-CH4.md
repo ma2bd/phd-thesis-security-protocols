@@ -386,6 +386,11 @@ What §4.5 and §4.6 still owe, in dependency order:
     construction's derivations carry the condition (`XStdNoDisc`,
     `exists_resolved_of_cases_noDisc`) and `exists_finite_cover_stdNoDisc` reads it off them. The
     general case stays open, as finding 129 says it must.
+* **the join between §4.4's rule set and §4.5's** (finding 144) — completeness delivers a
+  derivation over `renClosureInj ℛ` and termination counts derivations over a finite `ℛ` with the
+  rules' variables reserved, and over the closure that reservation is unsatisfiable
+  (`not_xResvd_renClosureInj`). This is a design choice, not a missing lemma, and it gates every
+  use of `prop:terminaison` at the derivations the procedure actually builds.
 * **`prop:syst_resolus`(2), the inclusion criterion** — Proposition **4.5**(2), at
   procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the chapter's last
   unproved theorem and the one an S-equivalence decision rests on; §4.6's `prop:resume`(2) is that
@@ -7442,6 +7447,37 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `exists_finite_cover_stdStar` asks four. The general case stays open, as finding 129 says it
    must: a phase whose main rule is `Discard` is a legitimate reading of `XStdStar`, and what rules
    it out is the strategy, not the rules.
+
+144. **§4.4's completeness and §4.5's termination are read over two different rule sets, and the
+   reservation §4.5 asks of a derivation is *unsatisfiable* over the one §4.4 uses.** §4.1's rules
+   each ask for a "règle fraîche issue de `ℛ`", and finding 101 is that read against a finite `ℛ`
+   the convention is **false** — a derivation plants a renamed copy of a rule's variables into the
+   system it reaches, after which no rule of `ℛ` is fresh for it. So §4.4 is read over
+   `renClosureInj ℛ`, where the convention is a theorem
+   (`xRulesFresh_renClosureInj_of_subtermProperty`), and that is also the rule set the enumerators
+   produce steps over.
+
+   §4.5 reads the rules the other way. `prop:terminaison` asks `ℛ` to be **finite**
+   (`exists_finite_cover_stdStar`'s `hR`) and asks the derivation to **reserve** the rules' own
+   variables: `XResvd`'s second clause is `∀ rule ∈ ℛ, ∀ p ∈ var(rule), p ∉ var(Σ)`. Over the
+   closure that clause cannot hold at all: the closure contains *every* injective renaming of every
+   rule, so if one rule's left-hand side has a variable then every variable of that sort is a
+   variable of some rule of the closure, and the clause asks the system to have none of them. This
+   is proved (`not_xResvd_renClosureInj`), at the simplest witness — a rule `f(y) → …` and a system
+   with any variable of `y`'s sort.
+
+   So the two halves of the chapter do not compose as they stand, and the gap is not a missing
+   lemma but a **choice**: either state the reservations at the copy a step chooses, which is what
+   the thesis' per-step freshness really says and which would make `XPhaseConv` a condition on the
+   step's own renaming rather than on `ℛ`; or carry a derivation over the closure back to one over
+   `ℛ` with the copies named, which is finding 101 read backwards. Neither is in the development,
+   and `Procedure/Criterion.lean`'s claim that the search space is finite by
+   `exists_finite_cover_stdStar` is **corrected** accordingly: the cover is proved, but not at the
+   rule set the criterion's derivations are over.
+
+   The lesson is finding 101's, read at the other end of the chapter: *the renaming convention is
+   not a convention but a choice of rule set, and every statement about derivations has to say
+   which one it is read at.*
 
 ## Plan for the rest, and what the encoding should let us cut
 
