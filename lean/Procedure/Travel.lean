@@ -398,4 +398,182 @@ theorem XStandard.mem_xVars [Nonempty ι] (h : XStandard X Y x y Γ) :
 
 end Mem
 
+/-! ## The three shapes under a substitution that fixes the four names
+
+The items the three shapes list are `ded`, `eq`, `solFo` and `solSo`, and a substitution of the
+recipes touches only the last while one of the values touches only the first three. So a
+substitution that **fixes the four names** leaves all six items where they were, which is the whole
+of what the eight rules that do not touch the test have to check.
+-/
+
+section Fixed
+
+variable {τ : S.Srt} {X x y z : α τ}
+
+@[simp] theorem XItem.substSo_ded (ρ : Subst S α α) {υ : S.Srt} (Z : α υ) (t : Val S α ι υ) :
+    XItem.substSo ρ (XItem.ded Z t) = XItem.ded Z t := rfl
+
+@[simp] theorem XItem.substSo_eq (ρ : Subst S α α) {υ : S.Srt} (u v : Val S α ι υ) :
+    XItem.substSo ρ (XItem.eq u v) = XItem.eq u v := rfl
+
+@[simp] theorem XItem.substSo_solFo (ρ : Subst S α α) {υ : S.Srt} (w : α υ) (t : Val S α ι υ) :
+    XItem.substSo ρ (XItem.solFo w t) = XItem.solFo w t := rfl
+
+@[simp] theorem XItem.substFo_solSo (μ : Subst S α α) {υ : S.Srt} (Z : α υ) (M : Term S α υ) :
+    XItem.substFo μ (XItem.solSo Z M : XItem S α ι) = XItem.solSo Z M := rfl
+
+/-- A record of the second order is fixed by a substitution of the recipes fixing its own name. -/
+theorem XItem.substSo_solSo_var {ρ : Subst S α α} (hfix : ρ τ X = Term.var X) (Z : α τ) :
+    XItem.substSo ρ (XItem.solSo Z (Term.var X) : XItem S α ι)
+      = XItem.solSo Z (Term.var X) := by
+  rw [XItem.substSo, Term.subst_var, hfix]
+
+/-- A bare variable the substitution fixes is a value the substitution fixes. -/
+theorem isubst_diag_var_of_fix {μ : Subst S α α} (hfix : μ τ z = Term.var z) :
+    Val.isubst (diag μ) (fun _ : ι => Term.var z) = fun _ : ι => Term.var z := by
+  funext i
+  rw [isubst_diag_apply, Term.subst_var, hfix]
+
+/-- And a constraint, an equality constraint or a first-order record is fixed by a substitution of
+the values fixing the variables it asks for. -/
+theorem XItem.substFo_ded_var {μ : Subst S α α} (hfix : μ τ z = Term.var z) (Z : α τ) :
+    XItem.substFo μ (XItem.ded Z (fun _ : ι => Term.var z))
+      = XItem.ded Z fun _ => Term.var z := by
+  simp only [XItem.substFo, isubst_diag_var_of_fix hfix]
+
+theorem XItem.substFo_eq_var {μ : Subst S α α} (hx : μ τ x = Term.var x)
+    (hy : μ τ y = Term.var y) :
+    XItem.substFo μ (XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y))
+      = XItem.eq (fun _ => Term.var x) fun _ => Term.var y := by
+  simp only [XItem.substFo, isubst_diag_var_of_fix hx, isubst_diag_var_of_fix hy]
+
+theorem XItem.substFo_solFo_var {μ : Subst S α α} (hfix : μ τ z = Term.var z) (w : α τ) :
+    XItem.substFo μ (XItem.solFo w (fun _ : ι => Term.var z))
+      = XItem.solFo w fun _ => Term.var z := by
+  simp only [XItem.substFo, isubst_diag_var_of_fix hfix]
+
+end Fixed
+
+/-! ## The three shapes travel
+
+Put together: a rule that fixes the four names, whose substitution's images avoid them, and that
+keeps the three listed items where they were, leaves the shape as it was. Six lemmas, one per shape
+and per kind of substitution, and the ten rules read them.
+-/
+
+section Forms
+
+variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {Γ Δ : XSystem S α ι}
+  {ρ : Subst S α α}
+
+/-- **Form (a) travels along a substitution of the recipes.** -/
+theorem XStdA.substSo (h : XStdA X Y x y Γ)
+    (_hfix : ∀ p ∈ xTestVars X Y x y, ρ p.1 p.2 = Term.var p.2)
+    (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substSo ρ jt) ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (h1 : XItem.ded X (fun _ : ι => Term.var x) ∈ Δ)
+    (h2 : XItem.ded Y (fun _ : ι => Term.var y) ∈ Δ)
+    (h3 : XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y) ∈ Δ) :
+    XStdA X Y x y Δ :=
+  ⟨h1, h2, h3, xTestOnly_substSo h.2.2.2 hitems (by
+    intro jt hjt
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+    rcases hjt with rfl | rfl | rfl <;> rfl) hρ⟩
+
+/-- **And form (b).** -/
+theorem XStdB.substSo (h : XStdB X Y x y Γ)
+    (_hfix : ∀ p ∈ xTestVars X Y x y, ρ p.1 p.2 = Term.var p.2)
+    (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substSo ρ jt) ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (h1 : XItem.ded X (fun _ : ι => Term.var x) ∈ Δ)
+    (h2 : XItem.ded Y (fun _ : ι => Term.var x) ∈ Δ)
+    (h3 : XItem.solFo y (fun _ : ι => Term.var x) ∈ Δ) :
+    XStdB X Y x y Δ :=
+  ⟨h1, h2, h3, xTestOnly_substSo h.2.2.2 hitems (by
+    intro jt hjt
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+    rcases hjt with rfl | rfl | rfl <;> rfl) hρ⟩
+
+/-- **And form (c)**, whose second-order record is the one item a substitution of the recipes could
+move — and does not, the four names being fixed. -/
+theorem XStdC.substSo (h : XStdC X Y x y Γ)
+    (hfix : ∀ p ∈ xTestVars X Y x y, ρ p.1 p.2 = Term.var p.2)
+    (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substSo ρ jt) ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (h1 : XItem.ded X (fun _ : ι => Term.var x) ∈ Δ)
+    (h2 : XItem.solFo y (fun _ : ι => Term.var x) ∈ Δ)
+    (h3 : XItem.solSo Y (Term.var X) ∈ Δ) :
+    XStdC X Y x y Δ :=
+  ⟨h1, h2, h3, xTestOnly_substSo h.2.2.2 hitems (by
+    intro jt hjt
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+    rcases hjt with rfl | rfl | rfl
+    · rfl
+    · rfl
+    · exact XItem.substSo_solSo_var
+        (hfix ⟨τ, X⟩ (mem_xTestVars_iff.mpr (Or.inl rfl))) Y) hρ⟩
+
+/-- **Form (a) travels along a substitution of the values.** -/
+theorem XStdA.substFo (h : XStdA X Y x y Γ)
+    (hfix : ∀ p ∈ xTestVars X Y x y, ρ p.1 p.2 = Term.var p.2)
+    (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substFo ρ jt) ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (h1 : XItem.ded X (fun _ : ι => Term.var x) ∈ Δ)
+    (h2 : XItem.ded Y (fun _ : ι => Term.var y) ∈ Δ)
+    (h3 : XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y) ∈ Δ) :
+    XStdA X Y x y Δ := by
+  have hx : ρ τ x = Term.var x := hfix ⟨τ, x⟩ (mem_xTestVars_iff.mpr (Or.inr (Or.inr (Or.inl rfl))))
+  have hy : ρ τ y = Term.var y :=
+    hfix ⟨τ, y⟩ (mem_xTestVars_iff.mpr (Or.inr (Or.inr (Or.inr rfl))))
+  refine ⟨h1, h2, h3, xTestOnly_substFo h.2.2.2 hitems (fun jt hjt => ?_) hρ⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+  rcases hjt with rfl | rfl | rfl
+  exacts [XItem.substFo_ded_var hx X, XItem.substFo_ded_var hy Y, XItem.substFo_eq_var hx hy]
+
+/-- **And form (b).** -/
+theorem XStdB.substFo (h : XStdB X Y x y Γ)
+    (hfix : ∀ p ∈ xTestVars X Y x y, ρ p.1 p.2 = Term.var p.2)
+    (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substFo ρ jt) ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (h1 : XItem.ded X (fun _ : ι => Term.var x) ∈ Δ)
+    (h2 : XItem.ded Y (fun _ : ι => Term.var x) ∈ Δ)
+    (h3 : XItem.solFo y (fun _ : ι => Term.var x) ∈ Δ) :
+    XStdB X Y x y Δ := by
+  have hx : ρ τ x = Term.var x := hfix ⟨τ, x⟩ (mem_xTestVars_iff.mpr (Or.inr (Or.inr (Or.inl rfl))))
+  refine ⟨h1, h2, h3, xTestOnly_substFo h.2.2.2 hitems (fun jt hjt => ?_) hρ⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+  rcases hjt with rfl | rfl | rfl
+  exacts [XItem.substFo_ded_var hx X, XItem.substFo_ded_var hx Y,
+    XItem.substFo_solFo_var hx y]
+
+/-- **And form (c).** -/
+theorem XStdC.substFo (h : XStdC X Y x y Γ)
+    (hfix : ∀ p ∈ xTestVars X Y x y, ρ p.1 p.2 = Term.var p.2)
+    (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substFo ρ jt) ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (h1 : XItem.ded X (fun _ : ι => Term.var x) ∈ Δ)
+    (h2 : XItem.solFo y (fun _ : ι => Term.var x) ∈ Δ)
+    (h3 : XItem.solSo Y (Term.var X) ∈ Δ) :
+    XStdC X Y x y Δ := by
+  have hx : ρ τ x = Term.var x := hfix ⟨τ, x⟩ (mem_xTestVars_iff.mpr (Or.inr (Or.inr (Or.inl rfl))))
+  refine ⟨h1, h2, h3, xTestOnly_substFo h.2.2.2 hitems (fun jt hjt => ?_) hρ⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hjt
+  rcases hjt with rfl | rfl | rfl
+  exacts [XItem.substFo_ded_var hx X, XItem.substFo_solFo_var hx y,
+    XItem.substFo_solSo ρ Y (Term.var X)]
+
+end Forms
+
 end Procedure
