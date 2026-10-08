@@ -200,8 +200,7 @@ theorem exists_narrowing_covered_of_redex {R₀ : RuleList S α} {Γ : XSystem S
     intro p hp
     rw [vars_eq_varFinset _ i₀, vars_eq_varFinset _ i₀] at hp
     exact Finset.mem_union.mpr hp
-  obtain ⟨Γ'', Γ', lv', hnar, hΓ', hμfo, hnormN, hvfo, hxsfresh, himgsol, hstep, hrc', hsat',
-      hlt, htr⟩ :=
+  obtain ⟨Γ'', Γ', lv', hnar, hΓ', hprem, hstep, hrc', hsat', hlt, htr⟩ :=
     exists_narrowing_of_unifier (ρ := ⟨f, ws, r⟩) i₀ hsub hRE hRvar hwf hstrat htot hres hrc hnps
       hlevel hsat hsep hit hq hoccur hargs hred hR hlfresh hrvarsS hoff hmatch hsupp
       (fun p hp => hV p (hxsv p hp)) hnd himg (fun p hp q hqq => hV q (hvarsv p hp q hqq))
@@ -211,8 +210,9 @@ theorem exists_narrowing_covered_of_redex {R₀ : RuleList S α} {Γ : XSystem S
   refine ⟨N, Γ', lv', hstep, hrc', hsat', hlt, htr, fun fuel hfuel => ?_⟩
   subst hΓ'
   exact mainCovered_narrow hvarsR (hRsub _ hR) (hRvar _ l r hR) (hans fuel hfuel)
-    (unify_spec (hans fuel hfuel)).1 hsupp himg hnormN hvfo
-    (fun p hp => mem_xPhiVars_of_mem_varFinset_xSt hst hp) hxsfresh himgsol hlfresh hμfo
+    (unify_spec (hans fuel hfuel)).1 hsupp himg hprem.hnorm hprem.hvfo
+    (fun p hp => mem_xPhiVars_of_mem_varFinset_xSt hst hp) hprem.hxsfresh
+    (fun p hp q hq => (hprem.hμimg p hp q hq).2) hlfresh hprem.hμ
     (by rw [Subsingleton.elim (default : ι) i₀]; exact hst)
 
 end Narrow
