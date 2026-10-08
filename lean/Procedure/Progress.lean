@@ -474,8 +474,19 @@ to saturation inside `sst(t₀)` — keeping the solution, the invariant and pro
 the measure. -/
 theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc)
     (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
-    (hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧
+    (hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
+    (hpreHead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → PCov Θ Δ → PRun Δ Λ → PRun Θ Λ)
+    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
+      PreCovSpec Θ lv₂ QP PCov)
+    (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XPreResolved Γ' → XMainStep R Γ' Θ →
+      MCov Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ → Std Γ' Λ)
+    (hcovRelate : ∀ {Γ' : XSystem S α ι} {υ : S.Srt} {X : α υ} {M : Term S α υ}
+      {t : Val S α ι υ}, XRule Γ' M t → (⟨υ, X⟩ : Sigma α) ∉ xVars Γ' →
+      MCov Γ' (Γ' ++ [XItem.ded X t, XItem.eqn [] (Term.var X) M, XItem.norm t])) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XStdStar R Γ Λ ∧ Std Γ Λ ∧ XPhaseOk Λ rc' ∧
       XPrioResolved Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       MeasLt R (measOf R rc' lv Λ) (measOf R rc lv Γ) := by
   obtain ⟨υ, X₀, M₀, t₀, rc₁, hstep, hrc₁, hsat₁, hlt, hrule, hX₀, hrcne, hrecipe, hempty⟩ :=
@@ -486,7 +497,7 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
     hpre.rules ν M u hr y (funext fun j => by rw [Subsingleton.elim j i]; exact hc)
   obtain ⟨hsingle, hone, hΦ'⟩ := single_of_relate rfl hpre.pre hrule hrules
   have hokΔ := hinv.toXPhaseOkBut.relate hrule hX₀ hrcne (xRecipe_open hrecipe)
-  obtain ⟨Λ₁, Λ, rc₂, hrun, -, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hle, -, -⟩ :=
+  obtain ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, hle, -, -⟩ :=
     exists_prioResolved_seq_of_single i₀ _ (Γ.filter XItem.isEqn) rc₁ hokΔ
       (xTotStratSys_relate hinv.wf hokΔ.wf hinv.tot)
       (xEqnsOk_relate hinv.wf hX₀ hinv.toteqn) hrc₁ hsat₁
@@ -497,9 +508,10 @@ theorem exists_phase_of_relate (i₀ : ι) {Γ : XSystem S α ι} (hinv : XPhase
         (xTotStratSys_relate hinv.wf hokΔ.wf hinv.tot))
       (fun _ hrun' hpre' => xTotStratEqns_relate hrule hinv.wf hinv.tot hinv.toteqn
         hokΔ.wf hokΔ.strat hrun' hpre')
-      (fun _ => trivial) (fun _ _ _ => trivial) (fun Θ => preCovSpec_trivial Θ _)
-  exact ⟨Λ, rc₂, .phase (.refl Γ) hpre.pre hstep hrun hpre₁ hdisc, hinv₂, hres, hrc₂, hsat₂,
-    MeasLe.trans_lt hle hlt⟩
+      hpreRefl hpreHead (hpreSpec lv)
+  exact ⟨Λ, rc₂, .phase (.refl Γ) hpre.pre hstep hrun hpre₁ hdisc,
+    hstdPhase hpre.pre hstep (hcovRelate hrule hX₀) hrunc hpre₁ hdisc,
+    hinv₂, hres, hrc₂, hsat₂, MeasLe.trans_lt hle hlt⟩
 
 end Relate
 
@@ -951,8 +963,12 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
   classical
   by_cases hmiss : ∃ q : SVal S α ι, (∀ i, Normal R (q.2 i)) ∧ (rSet Γ rc lv q.2).Nonempty
   · -- **case 1**: a reduced value misses an equation, and `Relate` retires the quadruple
-    obtain ⟨Λ, rc', hrun, hinv', hres', hrc', hsat', hlt⟩ :=
+    obtain ⟨Λ, rc', hrun, -, hinv', hres', hrc', hsat', hlt⟩ :=
       exists_phase_of_relate i₀ hinv hpre hrc hsat hmiss
+        (QP := fun _ _ _ _ => True) (PCov := fun _ _ => True) (PRun := fun _ _ => True)
+        (MCov := fun _ _ => True) (Std := fun _ _ => True) (fun _ => trivial)
+        (fun _ _ _ => trivial) (fun lv₂ Θ => preCovSpec_trivial Θ lv₂)
+        (fun _ _ _ _ _ _ => trivial) (fun _ _ => trivial)
     exact ⟨Λ, rc', lv, hrun, hinv', hres', hrc', hsat', hlt⟩
   have hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅ := by
     intro q hq
