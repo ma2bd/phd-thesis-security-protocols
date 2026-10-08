@@ -266,10 +266,11 @@ over the closure is the thesis' derivation over `ℛ` (finding 101).
 
 This is the decision procedure of §4.6's first paragraph, in the only form this development states:
 the search space is the systems a standard derivation reaches and the test is resolvedness. That
-those systems are **finitely many** up to renaming is `exists_finite_cover_stdStar`, and it is read
-at a *finite* rule set with §4.1's reservations — not here, over the closure, where the reservations
-cannot hold at all (`not_xResvd_renClosureInj`, finding 144). Joining the two readings is what §4.5
-still owes. -/
+those systems are **finitely many** up to renaming is `exists_finite_cover_stdStar`, and it reads
+its rule set where the reservations live — at the finite `ℛ`, not at the closure a step's membership
+premise is read in, where they cannot hold at all (`not_xResvd_renClosureInj`). Giving §4.5 that
+rule set as its own parameter is finding 144, and it is what stands between the cover and the
+derivations this criterion is about. -/
 theorem sol_iff_exists_resolved [Subsingleton ι] [Nonempty S.Srt] (i₀ : ι)
     {W : ∀ τ : S.Srt, α τ → α τ}
     {Γ₀ : CSystem S α ι} (hinf : FreeConstsInfinite E) (hsub : SubtermProperty R)
@@ -441,23 +442,24 @@ end Criterion
 
 /-! ## What §4.5 cannot be read over
 
-§4.4's completeness is read over the **closure** of the rewrite rules, because §4.1's "règle fraîche
-issue de `ℛ`" is false of a finite `ℛ` once a derivation has planted a renamed copy of a rule's
-variables into the system (finding 101). §4.5's termination is read over `ℛ` itself: it asks `ℛ` to
-be *finite*, and asks the derivation to **reserve** the rules' own variables (`XResvd`,
-`XPhaseConv`).
+§4.1's rules each ask for a "règle fraîche issue de `ℛ`" — pick a rule of `ℛ` and rename its
+variables fresh for the system — which asks nothing of `ℛ` but finiteness. `renClosureInj ℛ` is this
+development's presentation of that renaming: the rule set a step's membership premise is read in, so
+that the convention is a theorem rather than the false hypothesis finding 101 found. It is a
+presentation of the per-step renaming, not a claim about `ℛ`.
 
-Those two readings do not meet, and not for want of a proof: over the closure the reservation is
-**unsatisfiable**. A closure contains every injective renaming of every rule, so if some rule's
-left-hand side has a variable then every variable of that sort is a variable of some rule of the
-closure — and the reservation asks the system to have none of them. Nor is the reservation the only
-obstacle: §4.5's measure counts the pairs `(t, l')` with `l'` a proper subterm of a rule's left-hand
-side (`xNmatchSet`), which over the closure is an infinite set — `xNmatchSet_finite` asks
-`R.Finite` for that reason.
+So §4.5's **own** rule set — the finite `ℛ` its measure and its reservations are about — is a
+different parameter, and this development has only one. That is finding 144. Five of the seven
+components do not notice, reading `ℛ` only through `Normal ℛ` and through the *closed* subterms of
+its rules, both of which a renaming fixes. Two do: `nmatch` counts the pairs `(t, l')` with `l'` a
+proper subterm of a rule's left-hand side (`xNmatchSet`), a set the closure makes infinite —
+`xNmatchSet_finite` asks `R.Finite` for that reason — and `qadd` quantifies over the rules and their
+decompositions. And `XResvd`'s rule clause is not merely infinite there but **unsatisfiable**, which
+is what the theorem below says.
 
-So the bridge §4.5 owes is not a lemma but a choice: either restate the reservations at the copy a
-step chooses (which is what the thesis' per-step freshness really says), or carry a derivation over
-the closure back to one over `ℛ` with the copies named. Neither is in the development.
+The repair is a decoupling: thread the finite `ℛ₀` as its own parameter and transfer those two
+components across the renaming, whose conditions are renaming-invariant. It is not in the
+development yet.
 -/
 
 section Reserved
@@ -472,7 +474,11 @@ holds the system's variable.
 
 The hypothesis on `l` is there only to make `InjOnVars` free; with more variables the same renaming
 works for all but finitely many choices of `x`. Nothing here is special to `renClosureInj`: the
-coarser `renClosure` contains it (`renClosureInj_subset_renClosure`). -/
+coarser `renClosure` contains it (`renClosureInj_subset_renClosure`).
+
+This is not an objection to the chapter. It is what fixes **which** rule set §4.5's reservations are
+read at: the finite `ℛ`, as the thesis has them, and not the presentation of §4.1's per-step
+renaming a step's membership premise uses. -/
 theorem not_xResvd_renClosureInj {Z : (q : Sigma (Hole S α)) → α q.1} {Γ : XSystem S α ι}
     {τ υ : S.Srt} {l r : Term S α τ} {y x : α υ} (hR : (⟨τ, l, r⟩ : Rule S α) ∈ R)
     (hone : l.varFinset = {⟨υ, y⟩}) (hxΓ : (⟨υ, x⟩ : Sigma α) ∈ xVars Γ) :

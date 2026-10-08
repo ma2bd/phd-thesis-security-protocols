@@ -386,12 +386,14 @@ What §4.5 and §4.6 still owe, in dependency order:
     construction's derivations carry the condition (`XStdNoDisc`,
     `exists_resolved_of_cases_noDisc`) and `exists_finite_cover_stdNoDisc` reads it off them. The
     general case stays open, as finding 129 says it must.
-* **the join between §4.4's rule set and §4.5's** (finding 144) — completeness delivers a
-  derivation over `renClosureInj ℛ` and termination counts derivations over a finite `ℛ` with the
-  rules' variables reserved — and over the closure that reservation is unsatisfiable
-  (`not_xResvd_renClosureInj`) *and* the measure's fourth component is read over an infinite set.
-  This is a design choice, not a missing lemma, and it gates every use of `prop:terminaison` at the
-  derivations the procedure actually builds.
+* **decoupling §4.5's rule set from the derivation's** (finding 144) — §4.1's per-step renaming is
+  presented here as a closure, and §4.5's measure and reservations are read at that closure instead
+  of at the finite `ℛ` they are about. Five of the seven components do not notice; `nmatch` and
+  `qadd` are read over sets the closure makes infinite, and `XResvd`'s rule clause is outright
+  unsatisfiable there (`not_xResvd_renClosureInj`). The repair is to thread the finite `ℛ₀` as its
+  own parameter and transfer those two components across the renaming, their conditions being
+  renaming-invariant. It gates every use of `prop:terminaison` at the derivations the procedure
+  actually builds.
 * **`prop:syst_resolus`(2), the inclusion criterion** — Proposition **4.5**(2), at
   procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the chapter's last
   unproved theorem and the one an S-equivalence decision rests on; §4.6's `prop:resume`(2) is that
@@ -7455,44 +7457,46 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    must: a phase whose main rule is `Discard` is a legitimate reading of `XStdStar`, and what rules
    it out is the strategy, not the rules.
 
-144. **§4.4's completeness and §4.5's termination are read over two different rule sets, and the
-   reservation §4.5 asks of a derivation is *unsatisfiable* over the one §4.4 uses.** §4.1's rules
-   each ask for a "règle fraîche issue de `ℛ`", and finding 101 is that read against a finite `ℛ`
-   the convention is **false** — a derivation plants a renamed copy of a rule's variables into the
-   system it reaches, after which no rule of `ℛ` is fresh for it. So §4.4 is read over
-   `renClosureInj ℛ`, where the convention is a theorem
-   (`xRulesFresh_renClosureInj_of_subtermProperty`), and that is also the rule set the enumerators
-   produce steps over.
+144. **§4.5's statements read their rule set at the same `ℛ` as the derivation's steps, and those
+   are two different things.** §4.1's rules each ask for a "règle fraîche issue de `ℛ`", and that
+   asks nothing of `ℛ` but **finiteness**: pick a rule of `ℛ` and rename its variables fresh for
+   the system. `renClosureInj ℛ` is this development's *stand-in* for that renaming — the rule set a
+   step's membership premise is read in, so that the convention is a theorem
+   (`xRulesFresh_renClosureInj_of_subtermProperty`) rather than the false hypothesis finding 101
+   found. It is a presentation of the per-step renaming, not a claim that `ℛ` is infinite.
 
-   §4.5 reads the rules the other way. `prop:terminaison` asks `ℛ` to be **finite**
-   (`exists_finite_cover_stdStar`'s `hR`) and asks the derivation to **reserve** the rules' own
-   variables: `XResvd`'s second clause is `∀ rule ∈ ℛ, ∀ p ∈ var(rule), p ∉ var(Σ)`. Over the
-   closure that clause cannot hold at all: the closure contains *every* injective renaming of every
-   rule, so if one rule's left-hand side has a variable then every variable of that sort is a
-   variable of some rule of the closure, and the clause asks the system to have none of them. This
-   is proved (`not_xResvd_renClosureInj`), at the simplest witness — a rule `f(y) → …` and a system
-   with any variable of `y`'s sort.
+   What the development then does wrong is to read §4.5's **measure** and **reservations** at that
+   same closure. They are statements about `ℛ` itself — the thesis' `ℛ` is finite exactly here — so
+   the two rule sets have to be two parameters, and at present they are one.
 
-   And the reservation is not the only thing that breaks. §4.5's **measure** is a measure of a
-   finite rule set: its fourth component counts the pairs `(t, l')` with `l'` a proper subterm of a
-   rule's left-hand side (`xNmatchSet`), and over the closure that set holds every renaming of every
-   such `l'`, so it is infinite — `xNmatchSet_finite` asks `R.Finite` for exactly this reason, and
-   with the set infinite its `ncard` is `0` and `xNmatch_le_of_subset` is unusable. (The first
-   component is safe, `xNarrSet` being cut out of `xSt Γ i`.) So §4.5 is a statement about a finite
-   rule set by construction, not by preference.
+   **Five of the seven components do not notice**, and that is worth recording, because it is why
+   the conflation went unseen: they read `ℛ` only through `Normal ℛ` and through the *closed*
+   subterms of its rules, and both are renaming-invariant. `narr` excludes the closed `ℛ`-reduced
+   terms (`normal_renClosureInj_iff`); `ℓ` sums over `Secr`, whose rule-side half is the closed
+   reduced subterms of the right-hand sides (`xRulesClosedSub`), and a renaming fixes a closed term;
+   `c`, `nres` and `sar` do not read `ℛ` at all.
 
-   So the two halves of the chapter do not compose as they stand, and the gap is not a missing
-   lemma but a **choice**: either state the reservations at the copy a step chooses, which is what
-   the thesis' per-step freshness really says and which would make `XPhaseConv` a condition on the
-   step's own renaming rather than on `ℛ`; or carry a derivation over the closure back to one over
-   `ℛ` with the copies named, which is finding 101 read backwards. Neither is in the development,
-   and `Procedure/Criterion.lean`'s claim that the search space is finite by
-   `exists_finite_cover_stdStar` is **corrected** accordingly: the cover is proved, but not at the
-   rule set the criterion's derivations are over.
+   **Two do notice, and so does the reservation.**
+   * `nmatch` counts the pairs `(t, l')` with `l'` a **proper subterm of a rule's left-hand side**
+     (`xNmatchSet`), which has variables — so over the closure the set holds every renaming of every
+     such `l'` and is infinite. `xNmatchSet_finite` asks `R.Finite` for exactly this reason, and
+     with the set infinite its `ncard` is `0` and `xNmatch_le_of_subset` is unusable.
+   * `qadd` quantifies over the rules and their decompositions (`XQaddContext₂`, `XQaddContext₁`),
+     and goes the same way.
+   * `XResvd`'s second clause, `∀ rule ∈ ℛ, ∀ p ∈ var(rule), p ∉ var(Σ)`, is not merely infinite
+     over the closure but **unsatisfiable**: the closure holds every injective renaming of every
+     rule, so if one rule's left-hand side has a variable then every variable of that sort is a
+     variable of some rule of the closure. Proved at the simplest witness — a rule `f(y) → …` and a
+     system with any variable of `y`'s sort (`not_xResvd_renClosureInj`).
 
-   The lesson is finding 101's, read at the other end of the chapter: *the renaming convention is
-   not a convention but a choice of rule set, and every statement about derivations has to say
-   which one it is read at.*
+   So the work is a **decoupling**, not a redesign: give `measT`, `XResvd`, `XPhaseConv` and the
+   per-rule lemmas of §4.5 the finite `ℛ₀` where the derivation keeps `renClosureInj ℛ₀`, and
+   transfer the two sensitive components across the renaming — both of their conditions are
+   renaming-invariant (`nmatch`'s "`t` is not an instance of `l'`" is `∀ μ, l'μ ≠ t`), so the pair
+   `(t, l')` at a renamed rule and the pair `(t, l'₀)` at its original stand or fall together. Until
+   that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
+   `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
+   criterion's derivations are not over.
 
 ## Plan for the rest, and what the encoding should let us cut
 
