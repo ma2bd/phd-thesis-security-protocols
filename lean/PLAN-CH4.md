@@ -388,12 +388,13 @@ What §4.5 and §4.6 still owe, in dependency order:
     general case stays open, as finding 129 says it must.
 * **decoupling §4.5's rule set from the derivation's** (finding 144) — §4.1's per-step renaming is
   presented here as a closure, and §4.5's measure and reservations are read at that closure instead
-  of at the finite `ℛ` they are about. Five of the seven components do not notice; `nmatch` and
-  `qadd` are read over sets the closure makes infinite, and `XResvd`'s rule clause is outright
-  unsatisfiable there (`not_xResvd_renClosureInj`). The repair is to thread the finite `ℛ₀` as its
-  own parameter and transfer those two components across the renaming, their conditions being
-  renaming-invariant. It gates every use of `prop:terminaison` at the derivations the procedure
-  actually builds.
+  of at the finite `ℛ` they are about. Five of the seven components do not notice, which is
+  **proved** (`xNarr_renClosureInj`, `xLevelSum_renClosureInj`); `nmatch` and `qadd` are read over
+  sets the closure makes infinite, and `XResvd`'s rule clause is outright unsatisfiable there
+  (`not_xResvd_renClosureInj`). What is left is to give `XTermSide` and the four predicates above it
+  the step's rule set and the measure's separately — `XTermSide`'s single `R` plays both roles — and
+  to transfer those two components across the renaming, their conditions being renaming-invariant.
+  It gates every use of `prop:terminaison` at the derivations the procedure actually builds.
 * **`prop:syst_resolus`(2), the inclusion criterion** — Proposition **4.5**(2), at
   procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the chapter's last
   unproved theorem and the one an S-equivalence decision rests on; §4.6's `prop:resume`(2) is that
@@ -7491,12 +7492,24 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
      variable of some rule of the closure. Proved at the simplest witness — a rule `f(y) → …` and a
      system with any variable of `y`'s sort (`not_xResvd_renClosureInj`).
 
-   So the work is a **decoupling**, not a redesign: give `measT`, `XResvd`, `XPhaseConv` and the
-   per-rule lemmas of §4.5 the finite `ℛ₀` where the derivation keeps `renClosureInj ℛ₀`, and
-   transfer the two sensitive components across the renaming — both of their conditions are
-   renaming-invariant (`nmatch`'s "`t` is not an instance of `l'`" is `∀ μ, l'μ ≠ t`), so the pair
-   `(t, l')` at a renamed rule and the pair `(t, l'₀)` at its original stand or fall together. Until
-   that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
+   So the work is a **decoupling**, not a redesign, and `XTermSide` is where it bites: its single
+   `R` is used in two roles at once.
+
+   * `hRmem : (τ₀, l, r) ∈ R` names **the rule the step fires at** — that one wants the closure,
+     because that is what the step has.
+   * `ht₀ : … ∈ xNarrSet R Γ i` and `ClosedRed R …` are **measure-side** — and by the paragraph
+     above those two read the same at either rule set, so they cost nothing.
+
+   The conclusion, `measT R Z C Δ' i < measT R Z C Γ i`, is measure-side and wants `ℛ₀`. So the
+   decoupling is: `XTermSide`, `XCtxSideOwed`, `XStdTermPhase`, `XPhaseConv` and `XResvd` take the
+   step's rule set and the measure's separately, the intended instance being `R = renClosureInj ℛ₀`,
+   and the two sensitive components are transferred across the renaming. Both of their conditions
+   are renaming-invariant: `nmatch`'s "`t` is not an instance of `l'`" is `∀ μ, l'μ ≠ t`, and a
+   renaming injective on `l'`'s variables has a left inverse there, so the pair `(t, l'κ)` at a
+   renamed rule and the pair `(t, l')` at its original stand or fall together — and `d.Proper`
+   makes the `lᵢ` proper subterms of `l`, whose originals are proper subterms of `l₀`.
+
+   Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
    criterion's derivations are not over.
 
