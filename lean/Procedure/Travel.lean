@@ -1547,6 +1547,14 @@ redex (`ElemRepl.not_matches_var`), so the replacement leaves them alone; and th
 and images stay inside the redex and the matched rule's left-hand side, neither of which mentions a
 name of the test — the rule's because its variables are fresh for the system, the redex's because it
 is an application and the only values mentioning a test name are bare variables.
+
+Three of the four pieces are in: `narrows_eq_of_isTestShape`, `allVars_mem_xNorms` and
+`redex_avoids`. What is left is the replacement's **own** travelling step — the rule's target is
+reached in two moves, the replacement and then the unifier, and only the second is one of the two
+substitutions the frame's lemmas cover. So the replacement needs its own, and what that turns on is
+one routine bound: a replacement puts nothing new in a term beyond the variables of what it
+substitutes, `SynReplaces ρ t u → u.varFinset ⊆ t.varFinset ∪ ρ.target.varFinset`, and
+`ρ.target`'s variables are the matched rule's, which are fresh for the system.
 -/
 
 section Narrow
