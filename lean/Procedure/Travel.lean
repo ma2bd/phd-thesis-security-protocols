@@ -1825,5 +1825,52 @@ theorem XStandard.narrowing [Nonempty ι] {Γ Γ'' : XSystem S α ι} {τ : S.Sr
 
 end Narrow
 
+/-! ## The two `Context` rules: the insertion
+
+Both read the system cut in two and insert a block at the cut, then substitute the values. The
+second move is one of the two the frame's lemmas cover; the first is a pure insertion, and the frame
+travels along it for the one reason an insertion can give — the items inserted mention none of the
+four names.
+
+What is left for those two rules is therefore to read that off the block: its constraints are on
+fresh names and on the decomposition's own terms, its normalisation conditions on the same terms,
+its equation between two readings of the context, and — at `Context-1` — the rule it publishes. The
+decomposition's terms are subterms of the matched rule's left-hand side, whose variables are fresh
+for the system; the recipes come from the system's own environment rules, which mention no name of
+the test.
+-/
+
+section Insert
+
+variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {L : List (XItem S α ι)}
+
+/-- **The frame travels along an insertion** whose items mention none of the four names. -/
+theorem XStdFrame.insert {Γ₁ Γ₂ B : XSystem S α ι}
+    (hB : ∀ it ∈ B, ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (h : XStdFrame X Y x y (Γ₁ ++ Γ₂) L) : XStdFrame X Y x y (Γ₁ ++ B ++ Γ₂) L where
+  shape := h.shape
+  names := h.names
+  covers := h.covers
+  mem := by
+    intro it hit
+    rcases List.mem_append.mp (h.mem it hit) with hc | hc
+    · exact List.mem_append_left _ (List.mem_append_left _ hc)
+    · exact List.mem_append_right _ hc
+  only := by
+    refine xTestOnly_of_items fun it hit => ?_
+    rcases List.mem_append.mp hit with hc | hc
+    · rcases List.mem_append.mp hc with hc' | hc'
+      · by_cases hL : it ∈ L
+        · exact Or.inl hL
+        · exact Or.inr fun p hp hpt =>
+            h.only it (List.mem_append_left _ hc') hL p hpt hp
+      · exact Or.inr (hB it hc')
+    · by_cases hL : it ∈ L
+      · exact Or.inl hL
+      · exact Or.inr fun p hp hpt =>
+          h.only it (List.mem_append_right _ hc) hL p hpt hp
+
+end Insert
+
 
 end Procedure
