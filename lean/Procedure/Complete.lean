@@ -1055,6 +1055,60 @@ theorem exists_resolved_of_initial_of_sep (i₀ : ι) {Γ₀ : CSystem S α ι}
   exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun, hresΛ, hrcΛ, hsatΛ⟩
 
 set_option linter.unusedFintypeInType false in
+/-- **Proposition 4.30 from an initial system, with what the derivation reports**: the same
+statement as below, run at `exists_resolved_of_cases_cov` so that the derivation it builds carries
+whatever the bundle says a phase buys. The opening `Discard` run is reported by `stdStart` and the
+rest by the induction, so the two compose by `stdTrans`.
+
+What the `Context` branch is given is the same hypothesis `exists_resolved_of_cases_cov` takes,
+read at every system the derivation reaches — the opening run included, since the branch fires at
+whatever system the phase starts from. -/
+theorem exists_resolved_of_initial_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
+    {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
+    (hfresh : ∀ Θ : XSystem S α ι, XStdStar R (ofCSystemW W Γ₀) Θ → XRulesFresh R Θ)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : XStdSpec R QP PCov MCov PRun Std)
+    (hcontext : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+      (Θ : XSystem S α ι), XStdStar R (ofCSystemW W Γ₀) Θ → XPhaseOk Θ rc₀ →
+      XPrioResolved Θ → RcOk rc₀ Θ → XSatBy E R false rc₀ lv₀ Θ →
+      (∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Θ rc₀ lv₀ q.2 = ∅) →
+      XContextPhase E R i₀ Θ rc₀ lv₀ Std) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar R (ofCSystemW W Γ₀) Λ ∧ Std (ofCSystemW W Γ₀) Λ ∧ XResolved E R Λ ∧
+      RcOk rc' Λ ∧ XSatBy E R false rc' lv' Λ := by
+  -- the solution's recipes, with the parameters keeping themselves, re-indexed along `W`
+  have hagree : ∀ (τ : S.Srt) (x : α τ), (⟨τ, x⟩ : Sigma α) ∈ csDed Γ₀ →
+      θ τ x = rcOfSol Γ₀ θ τ x := fun τ x hx => (rcOfSol_of_mem_csDed hwf hx).symm
+  have hpar : ∀ p ∈ csPars Γ₀, rcOfSol Γ₀ θ p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    exact rcOk_rcOfSol p (by rw [xPars_ofCSystem]; exact hp)
+  have hpar' : ∀ p ∈ csPars Γ₀, rcW W (rcOfSol Γ₀ θ) p.1 p.2 = Term.var p.2 := by
+    intro p hp
+    exact rcOk_rcW hW (rcOfSol Γ₀ θ) p (by rw [xPars_ofCSystemW]; exact hp)
+  have hsat₀ : XSatBy E R false (rcOfSol Γ₀ θ) (fo (rcOfSol Γ₀ θ) Γ₀) (ofCSystem Γ₀) :=
+    xSatBy_ofCSystem hwf rcOk_rcOfSol ((Sol_congr hagree).mp hsol)
+  have hsat : XSatBy E R false (rcW W (rcOfSol Γ₀ θ)) (fo (rcOfSol Γ₀ θ) Γ₀)
+      (ofCSystemW W Γ₀) :=
+    xSatBy_ofCSystemW (fun τ x => rcW_apply hW.inj _ x) hpar hpar' hsat₀
+  -- the opening run of the priority rules, which at an initial system is `Discard` alone
+  obtain ⟨Λ₀, rc₀, hdisc, hres₀, hinv₀, hrc₀, hsat₀, -⟩ :=
+    exists_discarded_of_preResolved i₀ (ofCSystemW W Γ₀) (rcW W (rcOfSol Γ₀ θ))
+      (xPhaseOk_ofCSystemW hW hwf hsat) (xPreResolved_ofCSystemW hW hwf)
+      (rcOk_rcW hW (rcOfSol Γ₀ θ)) hsat
+  obtain ⟨Λ, rc', lv', hrun, hstd, hresΛ, hrcΛ, hsatΛ⟩ :=
+    exists_resolved_of_cases_cov i₀ hsub hRE hER hconf hterm hRvar
+      (fun Θ h => hfresh Θ ((XStdStar.start hdisc).trans h)) hinv₀ hres₀ hrc₀ hsat₀ hspec
+      (fun rc₁ lv₁ Θ h => hcontext rc₁ lv₁ Θ ((XStdStar.start hdisc).trans h))
+  exact ⟨Λ, rc', lv', (XStdStar.start hdisc).trans hrun,
+    hspec.stdTrans (hspec.stdStart hdisc) hstd, hresΛ, hrcΛ, hsatΛ⟩
+
+set_option linter.unusedFintypeInType false in
 /-- **Proposition 4.30 (completeness of standard derivations)**: let `R` be subterm-convergent,
 `Σ₀` an initial system and `θ` a solution of it; then there is a **resolved** system `Σ` with
 `θ ⊨ Σ` and `Σ₀ ⟹* Σ` by a standard derivation.
@@ -1180,6 +1234,41 @@ theorem exists_resolved_of_initial_renClosureInj (i₀ : ι) {Γ₀ : CSystem S 
     (fun Θ _ => xRulesFresh_renClosureInj_of_subtermProperty hsub Θ)
 
 end CompletenessInj
+
+section CompletenessInjCov
+
+variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι]
+  [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {θ : Subst S α α}
+
+/-- **And the same with what the derivation reports**, which is the form the search's completeness
+reads: the rules are the closure's, so every condition on them transports as above, and the bundle
+and the `Context` branch come from the caller. -/
+theorem exists_resolved_of_initial_renClosureInj_cov (i₀ : ι) {Γ₀ : CSystem S α ι}
+    {W : ∀ τ : S.Srt, α τ → α τ} (hsub : SubtermProperty R)
+    (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs) (hER : ∀ p ∈ E, Conv R p.lhs p.rhs)
+    (hconf : Confluent R) (hterm : Terminating R)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hspec : XStdSpec (renClosureInj R) QP PCov MCov PRun Std)
+    (hcontext : ∀ (rc₀ : Subst S α α) (lv₀ : ∀ τ : S.Srt, α τ → Val S α ι τ)
+      (Θ : XSystem S α ι), XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Θ → XPhaseOk Θ rc₀ →
+      XPrioResolved Θ → RcOk rc₀ Θ → XSatBy E (renClosureInj R) false rc₀ lv₀ Θ →
+      (∀ q : SVal S α ι, (∀ i, Normal (renClosureInj R) (q.2 i)) → rSet Θ rc₀ lv₀ q.2 = ∅) →
+      XContextPhase E (renClosureInj R) i₀ Θ rc₀ lv₀ Std) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      XStdStar (renClosureInj R) (ofCSystemW W Γ₀) Λ ∧ Std (ofCSystemW W Γ₀) Λ ∧
+        XResolved E (renClosureInj R) Λ ∧
+        RcOk rc' Λ ∧ XSatBy E (renClosureInj R) false rc' lv' Λ := by
+  exact exists_resolved_of_initial_cov i₀ (subtermProperty_renClosureInj hsub)
+    (conv_of_mem_renClosureInj hRE) (fun p hp => conv_renClosureInj_iff.mpr (hER p hp))
+    (confluent_renClosureInj_iff.mpr hconf) (terminating_renClosureInj_iff.mpr hterm)
+    (lhs_ne_var_renClosureInj hRvar) hW hwf hsol
+    (fun Θ _ => xRulesFresh_renClosureInj_of_subtermProperty hsub Θ) hspec hcontext
+
+end CompletenessInjCov
 
 
 end Procedure
