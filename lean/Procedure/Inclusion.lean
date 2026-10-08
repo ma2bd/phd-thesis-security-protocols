@@ -157,7 +157,14 @@ def XStdA (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
         XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y)]
 
 /-- **Form (b)**: `Constrain` has solved the test, so the two constraints ask for the same value
-and `σ` records `y ↦ x`. -/
+and `σ` records `y ↦ x`.
+
+**This is incomplete** (finding 146): the rule also appends a normalisation condition on the value
+it keeps — `XMainStep.constrain`'s target carries `XItem.norm u`, always — so what it leaves at the
+test is these three items *and* `norm (var x)`, which mentions `x`. `XTestOnly` then fails at that
+fourth item, and so form (b) as written is not reachable. The item has to be listed here and at
+form (c), and the condition it asserts has to be kept by the witness `prop:syst_resolus`(2) builds,
+which moves `λ` at the test's first-order variables (finding 135). -/
 def XStdB (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
   XItem.ded X (fun _ : ι => Term.var x) ∈ Γ ∧
     XItem.ded Y (fun _ : ι => Term.var x) ∈ Γ ∧

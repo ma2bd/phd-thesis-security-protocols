@@ -441,7 +441,11 @@ part a Lean development cannot state without a machine model.
 
 **What is left, in dependency order.**
 
-1. `XStandard`, form (c), and the fact that the construction's resolved systems have it. Chapter 3's
+1. `XStandard`, form (c), and the fact that the construction's resolved systems have it. Two
+   corrections to the forms were needed first and are recorded: the disjunction has to be closed
+   under the rules (finding 145, **done**) and forms (b) and (c) have to list the normalisation
+   condition `Constrain` leaves on the test's surviving variable (finding 146, **open** — the work
+   is in the witness construction, not in the travelling proof). Chapter 3's
    reduction appends `sTest`, so form (a) travels along the derivation into form (c) — the `solFo`/
    `solSo` records being what `Constrain` and `Coalesce` write for the test pair. **The disjunction
    has first to be closed under the rules** (finding 145): it admits two of the four readings of
@@ -7558,6 +7562,37 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    The lesson is the same as finding 141's and 142's, at the other end of the chapter: *a shape a
    proof reads off a system has to be closed under the rules, and "up to inverting the roles" is not
    a closure condition until one says which roles invert independently.*
+
+146. **Form (b) of Definition 4.7 is unreachable as encoded: `Constrain` leaves a normalisation
+   condition on the test's surviving variable, and the form does not list it.** The rule's target is
+   `Σμ` with `𝒩 ∪ {u}` — `XMainStep.constrain` appends `XItem.norm u`, always, `u` being the
+   equality constraint's left-hand side. At the test that `u` is `x`, so what `Constrain` leaves is
+   `X ▷? x`, `Y ▷? x`, `σ(y ↦ x)` **and** `x ∈ 𝒩`. Form (b) lists the first three, and
+   `XTestOnly`'s clause — nothing but the listed items mentions the four names — then fails at the
+   fourth, which mentions `x`.
+
+   So forms (b) and (c) have to list that item too. Nothing else a rule appends mentions a test
+   name: `Narrowing`'s `xNorms` are the matched rule's arguments, `Relate`'s is the environment
+   rule's value, and the `Context` rules' are the decomposition's `lᵢ` — all of which avoid the four
+   names for the same reason the rules themselves do.
+
+   The mgu is **not** a further source of readings, and that is worth recording because it looks as
+   though it should be: an arbitrary most general unifier of `x ≟ y` could send both to a *fresh*
+   variable, and then the surviving variable would be neither `x` nor `y`. §4.1's convention on the
+   unifier rules it out — `hμvars` asks the variables of the images to lie inside the two terms
+   unified — so `μ` sends both to `x` or both to `y`, which are exactly the two readings of form (b)
+   finding 145 added.
+
+   What this costs is not in `Procedure/Travel.lean`, where the rules are proved at the **frame**
+   and so do not look at which items a reading lists. It is in the consumers of form (c): the
+   witness `prop:syst_resolus`(2) builds moves `λ` at the test's first-order variables (finding 135),
+   and with the normalisation condition listed it has to keep that condition true — which is a real
+   obligation on the witness, not bookkeeping. So the repair is: add the item to forms (b) and (c),
+   and discharge the condition in `xSol_retest`.
+
+   The lesson is finding 145's, and this is the third time it has come up in one definition: *a
+   shape read off a system has to list everything the rules put there that the shape's own clause
+   speaks of.*
 
 ## Plan for the rest, and what the encoding should let us cut
 

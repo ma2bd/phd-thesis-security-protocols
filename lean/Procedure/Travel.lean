@@ -53,6 +53,16 @@ So what is left is five rules that leave the test alone — `Narrowing`, the two
 `Discard` and `Fail` (which has no target and so nothing to prove) — and `Constrain` carrying
 form (a) to form (b).
 
+**`Constrain` waits on a correction to the forms** (finding 146): the rule appends a normalisation
+condition on the value it keeps, so what it leaves at the test is form (b)'s three items *and*
+`norm (var x)`, which mentions `x` and which form (b) does not list — so the clause fails and
+form (b) as written is unreachable. The forms have to list it. That costs nothing here, the rules
+being proved at the **frame**, which does not look at which items a reading lists; it costs
+something in the witness `prop:syst_resolus`(2) builds, which moves `λ` at the test's first-order
+variables and must then keep the condition true. The mgu, by the way, is *not* a further source of
+readings: §4.1's convention on the unifier (`hμvars`) keeps its images inside the two terms
+unified, so it sends both `x` and `y` to one of them — the two readings finding 145 added.
+
 **`Discard` is not as easy as it looks.** It substitutes nothing either, but the equation it writes
 carries a recipe `N` the rule *found*, legal at the position of the rule it retires; its variables
 are parameters and constraint names of the prefix, which may include the test's own. What rules that
