@@ -1870,6 +1870,86 @@ theorem XStdFrame.insert {Γ₁ Γ₂ B : XSystem S α ι}
       · exact Or.inr fun p hp hpt =>
           h.only it (List.mem_append_right _ hc) hL p hpt hp
 
+
+/-- **The recipes a `Context` block uses mention none of the four names**: at a hole standing for
+one of the `lᵢ` the recipe is an environment rule's, and at the others it is a name the rule has
+just minted, fresh for the system. -/
+theorem rcp_avoids [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀} {d : Decomp l}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {tv : ∀ υ : S.Srt, Term S α υ → Val S α ι υ}
+    (hfr : XTestFresh X Y x y (Γ₁ ++ Γ₂))
+    (hmemx : ∀ p ∈ xTestVars X Y x y, p ∈ xVars (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂)) :
+    ∀ q ∈ d.pars, ∀ p ∈ (rcp q.1 q.2).varFinset,
+      p ∉ xTestVars X Y x y := by
+  intro q hq p hp hpt
+  simp only [Decomp.pars, List.append_assoc, List.mem_append] at hq
+  rcases hq with hc | hc
+  · exact (rule_avoids hfr (hrules q hc)).2 p hpt hp
+  · rw [hfresh q (List.mem_append.mpr hc), Term.varFinset_var, Finset.mem_singleton] at hp
+    exact hYnew q (List.mem_append.mpr hc) (hp ▸ hmemx p hpt)
+
+/-- **And so do a `Context-2` block's items.** The constraints are on names the rule mints and on
+the decomposition's own terms; the normalisation conditions on the same terms; the equation between
+two readings of the context, whose variables come from the recipes. All three are fresh for the
+system, and the four names are the system's own. -/
+theorem allVars_block₂_avoids [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {l : Term S α τ₀}
+    {d : Decomp l} {Ys : (q : Sigma (Hole S α)) → α q.1} {rcp : Subst S (Hole S α) α}
+    {ctx' : Term S (Hole S α) τ₀} {tv : ∀ υ : S.Srt, Term S α υ → Val S α ι υ}
+    (hfr : XTestFresh X Y x y (Γ₁ ++ Γ₂))
+    (hmemx : ∀ p ∈ xTestVars X Y x y, p ∈ xVars (Γ₁ ++ Γ₂))
+    (hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2))
+    (hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q))
+    (hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉ xVars (Γ₁ ++ Γ₂))
+    (hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂))
+    (hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars) :
+    ∀ it ∈ d.block₂ (ι := ι) Ys rcp ctx', ∀ p ∈ XItem.allVars it,
+      p ∉ xTestVars X Y x y := by
+  have hrcp := rcp_avoids hfr hmemx hrules hfresh hYnew
+  have hterm : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xTestVars X Y x y :=
+    fun q hq p hp hpt => hqfresh q hq p hp (hmemx p hpt)
+  intro it hit p hp hpt
+  simp only [Decomp.block₂, List.append_assoc, List.mem_append] at hit
+  rcases hit with hc | hc
+  · -- a constraint the block opens with
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc
+    have hqp : q ∈ d.pars := by
+      simp only [Decomp.pars, List.append_assoc]
+      exact List.mem_append_right _ (List.mem_append_left _ hq)
+    rcases hp with (hp | hp) | hp
+    · obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
+      exact hterm q hqp p (by simpa using hpi) hpt
+    · exact absurd hp (by simp [XItem.recipeVars])
+    · obtain rfl : p = (⟨q.1, Ys q⟩ : Sigma α) := (Option.some.inj hp).symm
+      exact hYnew q (List.mem_append_left _ hq) (hmemx _ hpt)
+  rcases hc with hc' | hc'
+  · -- a normalisation condition
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc'
+    have hqp : q ∈ d.pars := by
+      simp only [Decomp.pars, List.append_assoc]
+      exact List.mem_append_left _ hq
+    rcases hp with (hp | hp) | hp
+    · obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
+      exact hterm q hqp p (by simpa using hpi) hpt
+    · exact absurd hp (by simp [XItem.recipeVars])
+    · exact absurd hp (by simp [XItem.intro, XItem.bound])
+  · -- the equation between the two readings of the context
+    rw [List.mem_singleton] at hc'
+    subst hc'
+    rcases hp with (hp | hp) | hp
+    · exact absurd hp (by simp [XItem.valVars])
+    · rcases hp with hp | hp
+      · obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset d.ctx (Finset.mem_coe.mp hp)
+        exact hrcp q (d.mem_pars_of_holeIn hq) p hpq hpt
+      · obtain ⟨q, hq, hpq⟩ := exists_holeIn_of_mem_varFinset ctx' (Finset.mem_coe.mp hp)
+        exact hrcp q (hvars' q hq) p hpq hpt
+    · -- the binders the equation introduces are names the rule mints
+      simp only [XItem.intro, Decomp.binders, List.mem_map, Set.mem_ofPred_eq] at hp
+      obtain ⟨q, hq, rfl⟩ := hp
+      exact hYnew q (List.mem_append_right _ hq) (hmemx _ hpt)
+
 end Insert
 
 
