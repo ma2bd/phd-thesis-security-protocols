@@ -829,6 +829,158 @@ theorem XContext₂Step.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
     exact .context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp
       hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix
 
+
+/-! ### The two `Context` rules' premises, named
+
+`XContext₁Step` and `XContext₂Step` pack their premises existentially, which is what a *consumer* of
+the rule wants. A *producer* that has to report which datum it fired at wants them named instead —
+the search's completeness reads a step's covering at the datum (findings 140 to 142) — and this is
+that reading. The two are interchangeable (`XContext₁Prem.toStep`, `XContext₂Prem.toStep`), the
+structure being the constructor's binder list with the data moved into the parameters.
+-/
+
+/-- **`Context-1`'s premises as data.** -/
+structure XContext₁Prem (R : Rules S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (d : Decomp l) (rcp rcp' : Subst S (Hole S α) α) (zc : Subst S α α)
+    (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ) (Ys : (q : Sigma (Hole S α)) → α q.1)
+    (μ : Subst S α α) (xs : List (Sigma α)) : Prop where
+  /-- The rule the step rewrites with. -/
+  hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R
+  /-- The decomposition is proper. -/
+  hproper : d.Proper
+  /-- The reduct is a proper subterm of one of the `lᵢ`, or is closed and reduced. -/
+  hr : (∃ q ∈ d.ls, (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ∈ (q.2).subterms ∧
+      (⟨τ₀, r⟩ : (υ : S.Srt) × Term S α υ) ≠ ⟨q.1, q.2⟩) ∨
+    (r.varFinset = ∅ ∧ Normal R r)
+  /-- Each `lᵢ` is matched by an environment rule of the system. -/
+  hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2)
+  /-- The other holes take the fresh names the block binds. -/
+  hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q)
+  /-- The two recipe families agree away from the `z`-holes. -/
+  hsame : ∀ q ∈ d.ls ++ d.ys, rcp' q.1 q.2 = rcp q.1 q.2
+  /-- And at the `z`-holes the second is the public constant. -/
+  hzpub : ∀ q ∈ d.zs, PubTerm (rcp' q.1 q.2) ∧ rcp' q.1 q.2 = cstTerm S α q.1
+  /-- The closing substitution reads the `z`-holes. -/
+  hzc : ∀ q ∈ d.zs, (q.2).subst zc = rcp' q.1 q.2
+  /-- And fixes the others. -/
+  hzfix : ∀ q ∈ d.ls ++ d.ys, (q.2).subst zc = q.2
+  /-- The unifier unifies. -/
+  hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)
+  /-- It fixes what the system has resolved. -/
+  hμ : FoOk μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂)
+  /-- Its support is inside the records. -/
+  hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2
+  /-- Which are variables of the problem. -/
+  hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset
+  /-- The recipes at the `lᵢ` are legal in the prefix. -/
+  hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)
+  /-- And their values are covered there. -/
+  hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁
+  /-- The names the block binds are new. -/
+  hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+    xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset
+  /-- And distinct. -/
+  hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+    (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q'
+  /-- The records mention no variable twice. -/
+  hxsnd : xs.Nodup
+  /-- And none the system introduced. -/
+  hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)
+  /-- The unifier's images avoid its support and what the system has resolved. -/
+  hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂)
+  /-- The rule's own variables are unresolved. -/
+  hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂)
+  /-- And fresh for the system. -/
+  hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂)
+  /-- The unifier's images are variables of the problem. -/
+  hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
+    ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset
+  /-- And it is most general. -/
+  hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))
+  /-- Where the problem has a common matcher, it moves nothing of the system (finding 130). -/
+  hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
+    ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2
+
+/-- **And the premises are the step.** -/
+theorem XContext₁Prem.toStep {R : Rules S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} {d : Decomp l} {rcp rcp' : Subst S (Hole S α) α} {zc : Subst S α α}
+    {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys : (q : Sigma (Hole S α)) → α q.1}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (h : XContext₁Prem R Γ₁ Γ₂ (r := r) d rcp rcp' zc tv Ys μ xs) :
+    XContext₁Step R (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₁ Ys rcp rcp' r ++ Γ₂) ++ xRecordsFo xs μ) :=
+  .mk h.hR d h.hproper h.hr rcp rcp' zc Ys h.hrules h.hfresh h.hsame h.hzpub h.hzc h.hzfix
+    h.hunif h.hμ h.hsupp h.hxs h.hleg h.hcovls h.hYnew h.hYinj h.hxsnd h.hxsfresh h.hμimg
+    h.hqfo h.hqfresh h.hμvars h.hmgu h.hμfix
+
+/-- **`Context-2`'s premises as data.** -/
+structure XContext₂Prem (R : Rules S α) (Γ₁ Γ₂ : XSystem S α ι) {τ₀ : S.Srt}
+    {l r : Term S α τ₀} (d : Decomp l) (ctx' : Term S (Hole S α) τ₀)
+    (rcp : Subst S (Hole S α) α) (tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ)
+    (Ys : (q : Sigma (Hole S α)) → α q.1) (μ : Subst S α α) (xs : List (Sigma α)) : Prop where
+  /-- The rule the step rewrites with. -/
+  hR : (⟨τ₀, l, r⟩ : Rule S α) ∈ R
+  /-- The decomposition is proper. -/
+  hproper : d.Proper
+  /-- The reduct is cut as a public context over the same holes. -/
+  hpub' : PubTerm ctx'
+  /-- Which reads back as the reduct. -/
+  hinst' : ctx'.subst (fun _ m => m) = r
+  /-- Over holes the decomposition already has. -/
+  hvars' : ∀ q : Sigma (Hole S α), HoleIn q ctx' → q ∈ d.pars
+  /-- Each `lᵢ` is matched by an environment rule of the system. -/
+  hrules : ∀ q ∈ d.ls, XRule (Γ₁ ++ Γ₂) (rcp q.1 q.2) (tv q.1 q.2)
+  /-- The other holes take the fresh names the block binds. -/
+  hfresh : ∀ q ∈ d.ys ++ d.zs, rcp q.1 q.2 = Term.var (Ys q)
+  /-- The unifier unifies. -/
+  hunif : ∀ q ∈ d.ls, Val.isubst (diag μ) (tv q.1 q.2) = Val.isubst (diag μ) (fun _ => q.2)
+  /-- It fixes what the system has resolved. -/
+  hμ : FoOk μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂)
+  /-- Its support is inside the records. -/
+  hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2
+  /-- Which are variables of the problem. -/
+  hxs : ∀ p ∈ xs, ∃ q ∈ d.ls, p ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset
+  /-- The recipes at the `lᵢ` are legal in the prefix. -/
+  hleg : ∀ q ∈ d.ls, XRecipeOpen Γ₁ (rcp q.1 q.2)
+  /-- And their values are covered there. -/
+  hcovls : ∀ q ∈ d.ls, Val.vars (tv q.1 q.2) ⊆ xCovered Γ₁
+  /-- The names the block binds are new. -/
+  hYnew : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α) ∉
+    xVars (Γ₁ ++ Γ₂) ∪ {p : Sigma α | p ∈ xs} ∪ ⋃ q' ∈ d.pars, ↑(q'.2).varFinset
+  /-- And distinct. -/
+  hYinj : ∀ q ∈ d.ys ++ d.zs, ∀ q' ∈ d.ys ++ d.zs,
+    (⟨q.1, Ys q⟩ : Sigma α) = ⟨q'.1, Ys q'⟩ → q = q'
+  /-- The records mention no variable twice. -/
+  hxsnd : xs.Nodup
+  /-- And none the system introduced. -/
+  hxsfresh : ∀ p ∈ xs, p ∉ xIntro (Γ₁ ++ Γ₂)
+  /-- The unifier's images avoid its support and what the system has resolved. -/
+  hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved (Γ₁ ++ Γ₂)
+  /-- The rule's own variables are unresolved. -/
+  hqfo : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xSolved (Γ₁ ++ Γ₂)
+  /-- And fresh for the system. -/
+  hqfresh : ∀ q ∈ d.pars, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁ ++ Γ₂)
+  /-- The unifier's images are variables of the problem. -/
+  hμvars : ∀ p ∈ xs, ∀ r' ∈ (μ p.1 p.2).varFinset,
+    ∃ q ∈ d.ls, r' ∈ Val.vars (tv q.1 q.2) ∪ ↑(q.2).varFinset
+  /-- And it is most general. -/
+  hmgu : ∀ i : ι, Mgu μ (d.ls.map fun q => (⟨q.1, tv q.1 q.2 i, q.2⟩ : Rule S α))
+  /-- Where the problem has a common matcher, it moves nothing of the system (finding 130). -/
+  hμfix : ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv q.1 q.2 i) →
+    ∀ p ∈ xVars (Γ₁ ++ Γ₂), μ p.1 p.2 = Term.var p.2
+
+/-- **And the premises are the step.** -/
+theorem XContext₂Prem.toStep {R : Rules S α} {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt}
+    {l r : Term S α τ₀} {d : Decomp l} {ctx' : Term S (Hole S α) τ₀}
+    {rcp : Subst S (Hole S α) α} {tv : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+    {Ys : (q : Sigma (Hole S α)) → α q.1} {μ : Subst S α α} {xs : List (Sigma α)}
+    (h : XContext₂Prem R Γ₁ Γ₂ (r := r) d ctx' rcp tv Ys μ xs) :
+    XContext₂Step R (Γ₁ ++ Γ₂)
+      (xSubstFo μ (Γ₁ ++ d.block₂ Ys rcp ctx' ++ Γ₂) ++ xRecordsFo xs μ) :=
+  .mk h.hR d h.hproper ctx' h.hpub' h.hinst' h.hvars' rcp Ys h.hrules h.hfresh h.hunif h.hμ
+    h.hsupp h.hxs h.hleg h.hcovls h.hYnew h.hYinj h.hxsnd h.hxsfresh h.hμimg h.hqfo h.hqfresh
+    h.hμvars h.hmgu h.hμfix
+
 /-- **The `Narrowing` rule read as a relation of its own**, its premises bundled. `XMainStep`'s
 constructor carries all of them, but a hypothesis `XMainStep R Γ Γ'` cannot be taken apart without
 answering for the other five rules; so the statements that need the rule's data — the invariant it
