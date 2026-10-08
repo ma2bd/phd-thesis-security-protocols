@@ -388,9 +388,10 @@ What §4.5 and §4.6 still owe, in dependency order:
     general case stays open, as finding 129 says it must.
 * **the join between §4.4's rule set and §4.5's** (finding 144) — completeness delivers a
   derivation over `renClosureInj ℛ` and termination counts derivations over a finite `ℛ` with the
-  rules' variables reserved, and over the closure that reservation is unsatisfiable
-  (`not_xResvd_renClosureInj`). This is a design choice, not a missing lemma, and it gates every
-  use of `prop:terminaison` at the derivations the procedure actually builds.
+  rules' variables reserved — and over the closure that reservation is unsatisfiable
+  (`not_xResvd_renClosureInj`) *and* the measure's fourth component is read over an infinite set.
+  This is a design choice, not a missing lemma, and it gates every use of `prop:terminaison` at the
+  derivations the procedure actually builds.
 * **`prop:syst_resolus`(2), the inclusion criterion** — Proposition **4.5**(2), at
   procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the chapter's last
   unproved theorem and the one an S-equivalence decision rests on; §4.6's `prop:resume`(2) is that
@@ -7465,6 +7466,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    variable of some rule of the closure, and the clause asks the system to have none of them. This
    is proved (`not_xResvd_renClosureInj`), at the simplest witness — a rule `f(y) → …` and a system
    with any variable of `y`'s sort.
+
+   And the reservation is not the only thing that breaks. §4.5's **measure** is a measure of a
+   finite rule set: its fourth component counts the pairs `(t, l')` with `l'` a proper subterm of a
+   rule's left-hand side (`xNmatchSet`), and over the closure that set holds every renaming of every
+   such `l'`, so it is infinite — `xNmatchSet_finite` asks `R.Finite` for exactly this reason, and
+   with the set infinite its `ncard` is `0` and `xNmatch_le_of_subset` is unusable. (The first
+   component is safe, `xNarrSet` being cut out of `xSt Γ i`.) So §4.5 is a statement about a finite
+   rule set by construction, not by preference.
 
    So the two halves of the chapter do not compose as they stand, and the gap is not a missing
    lemma but a **choice**: either state the reservations at the copy a step chooses, which is what

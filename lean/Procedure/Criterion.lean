@@ -450,7 +450,10 @@ be *finite*, and asks the derivation to **reserve** the rules' own variables (`X
 Those two readings do not meet, and not for want of a proof: over the closure the reservation is
 **unsatisfiable**. A closure contains every injective renaming of every rule, so if some rule's
 left-hand side has a variable then every variable of that sort is a variable of some rule of the
-closure — and the reservation asks the system to have none of them.
+closure — and the reservation asks the system to have none of them. Nor is the reservation the only
+obstacle: §4.5's measure counts the pairs `(t, l')` with `l'` a proper subterm of a rule's left-hand
+side (`xNmatchSet`), which over the closure is an infinite set — `xNmatchSet_finite` asks
+`R.Finite` for that reason.
 
 So the bridge §4.5 owes is not a lemma but a choice: either restate the reservations at the copy a
 step chooses (which is what the thesis' per-step freshness really says), or carry a derivation over
