@@ -178,7 +178,15 @@ def XStdC (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
         XItem.solSo Y (Term.var X)]
 
 /-- **Definition 4.7's `standard`**: one of the three forms, with the roles of `X*` and `Y*`
-interchangeable at the last — "quitte à inverser les rôles de `X*` et de `Y*`". -/
+interchangeable at the last — "quitte à inverser les rôles de `X*` et de `Y*`".
+
+**This disjunction is not closed under the rules** (finding 145), and `Procedure/Travel.lean` is
+where that shows. The two swaps come apart: `Constrain` takes an arbitrary mgu of `x ≟ y`, so it may
+record `x ↦ y` and leave `XStdB X Y y x`, and `Coalesce` keeps whichever constraint comes first,
+which the forms do not fix, so from `XStdB X Y x y` it may leave `XStdC Y X x y`. Neither is listed
+here. The closure is all four combinations at form (c) and both at form (b); widening to it is what
+the travelling proof needs, and the forward half pays for it with the two symmetries, which
+`xTestVars_swap` makes cheap. -/
 def XStandard (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
   XStdA X Y x y Γ ∨ XStdB X Y x y Γ ∨ XStdC X Y x y Γ ∨ XStdC Y X y x Γ
 

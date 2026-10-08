@@ -443,7 +443,9 @@ part a Lean development cannot state without a machine model.
 
 1. `XStandard`, form (c), and the fact that the construction's resolved systems have it. Chapter 3's
    reduction appends `sTest`, so form (a) travels along the derivation into form (c) — the `solFo`/
-   `solSo` records being what `Constrain` and `Coalesce` write for the test pair. **Begun**
+   `solSo` records being what `Constrain` and `Coalesce` write for the test pair. **The disjunction
+   has first to be closed under the rules** (finding 145): it admits two of the four readings of
+   form (c), and not the two a derivation reaches. **Begun**
    (`Procedure/Travel.lean`): the three shapes are defined (`XStdA`, `XStdB`, `XStdC`), form (a) is
    proved at the encoding (`xStdA_ofCSystemW`) and at the tool's input (`xStdA_withTest`), and the
    calculus the travelling proof needs is in — how each of the two substitutions moves an item's
@@ -7512,6 +7514,42 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    Until that is done, `Procedure/Criterion.lean`'s claim that the search space is finite by
    `exists_finite_cover_stdStar` is **corrected**: the cover is proved, but at a rule set the
    criterion's derivations are not over.
+
+145. **`XStandard` is not closed under the rules, and the two readings of form (c) it admits are
+   not the two a derivation reaches.** Definition 4.7's three shapes are encoded with the roles of
+   `X*` and `Y*` "interchangeable at the last", and the encoding reads that as swapping **both**
+   pairs at once: `XStandard = XStdA X Y x y ∨ XStdB X Y x y ∨ XStdC X Y x y ∨ XStdC Y X y x`. The
+   travelling proof asks for the closure of that disjunction under the ten rules, and the two swaps
+   come apart.
+
+   * **`Constrain` orients its own unifier.** `XMainStep.constrain` carries an arbitrary mgu of
+     `x ≟ y`, so it may record `x ↦ y` as well as `y ↦ x`. Recording `y ↦ x` leaves
+     `X ▷? x, Y ▷? x, σ(y ↦ x)`, which is `XStdB X Y x y`; recording `x ↦ y` leaves
+     `X ▷? y, Y ▷? y, σ(x ↦ y)`, which is `XStdB X Y y x` — **not** among the four. (The
+     second-order swap of form (b) is no new reading: `XStdB Y X x y` has the same three items and
+     `xTestVars` does not notice the order, so it is `XStdB X Y x y`.)
+   * **`Coalesce` keeps whichever constraint comes first**, and the predicate does not fix the
+     order. From `XStdB X Y x y`, keeping `X` gives `XStdC X Y x y`; keeping `Y` gives
+     `Y ▷? x, σ(y ↦ x), σ(X ↦ Y)`, which is `XStdC Y X x y` — again not among the four.
+
+   So the closure is **all four** combinations of the two swaps at form (c) and both at form (b),
+   and the encoding lists exactly the two *correlated* ones. Worse, with the list order the
+   construction actually has — `sTest x y = [ded x, ded y, eq x y]`, so `X`'s constraint comes
+   first and the rules preserve order — the readings a derivation reaches are `XStdC X Y x y` and
+   `XStdC X Y y x`, of which the encoding has the first and not the second, while the one it adds
+   (`XStdC Y X y x`) is reached only if `Coalesce` keeps `Y`.
+
+   Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), four of (c). The
+   travelling proof then closes for an arbitrary `Constrain` and `Coalesce`, and the forward half
+   pays for it with the `x ↔ y` and `X ↔ Y` symmetries, which are cheap — the question `x =? y` is
+   symmetric and `xTestVars` does not notice either swap (`xTestVars_swap`). **(B)** make the shapes
+   carry the **order** of the two constraints, and pin `Constrain`'s orientation. That is what the
+   construction does, but it makes the predicate carry positional data the thesis' `𝒞` — a set —
+   does not have, which is finding 111 over again. **(A)** is the one to take.
+
+   The lesson is the same as finding 141's and 142's, at the other end of the chapter: *a shape a
+   proof reads off a system has to be closed under the rules, and "up to inverting the roles" is not
+   a closure condition until one says which roles invert independently.*
 
 ## Plan for the rest, and what the encoding should let us cut
 

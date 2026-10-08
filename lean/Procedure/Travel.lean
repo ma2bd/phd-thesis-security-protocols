@@ -33,6 +33,12 @@ What is left is the other eight rules: six more that leave the test alone, `Cons
 form (a) to form (b) and `Coalesce` form (b) to form (c). At a **resolved** system only the third
 shape is then possible — form (a) carries an equality constraint, which `XResolved.noEq` forbids,
 and form (b) two constraints on the same value, which `Coalesce` applies to.
+
+**And `XStandard` has first to be widened.** Working out the `Coalesce` case is what showed it: the
+disjunction is not closed under the rules, admitting two of the four readings of form (c) and not
+the two a derivation reaches, because `Constrain` orients its own unifier and `Coalesce` keeps
+whichever constraint comes first. Finding 145 says what the closure is and why widening to it costs
+only the two symmetries.
 -/
 
 namespace Procedure
