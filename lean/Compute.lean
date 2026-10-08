@@ -3,6 +3,7 @@ import Compute.Finsets
 import Compute.Match
 import Compute.Rewrite
 import Compute.Unify
+import Compute.Unifier
 import Compute.Splits
 import Compute.Fresh
 import Compute.Deduce
