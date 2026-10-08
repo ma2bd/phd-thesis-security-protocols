@@ -273,6 +273,46 @@ theorem xIntro_ofCSystemW (Γ : CSystem S α ι) :
       exacts [Or.inl (Or.inl hp.symm), Or.inr (Or.inl hp),
         Or.inl (Or.inr ⟨q, hq.symm, rfl⟩), Or.inr (Or.inr ⟨q, hq, rfl⟩)]
 
+/-- **An item of the encoding that carries a recipe is one the names do not touch**: the two
+encodings differ only at a constraint's item, and a constraint carries no recipe. -/
+theorem mem_ofCSystem_of_mem_ofCSystemW {Γ : CSystem S α ι} {it : XItem S α ι}
+    (hit : it ∈ ofCSystemW W Γ)
+    (hnd : ∀ (υ : S.Srt) (Z : α υ) (t : Val S α ι υ), it ≠ XItem.ded Z t) :
+    it ∈ ofCSystem Γ := by
+  induction Γ with
+  | nil => exact absurd hit (by simp)
+  | cons jt Δ ih =>
+    rw [ofCSystemW_cons] at hit
+    rw [ofCSystem_cons]
+    rcases List.mem_append.mp hit with hc | hc
+    · refine List.mem_append_left _ ?_
+      cases jt with
+      | ded x => exact absurd (List.mem_singleton.mp hc) (hnd _ _ _)
+      | _ => exact hc
+    · exact List.mem_append_right _ (ih hc)
+
+/-- **So the encoding mentions the system's own variables and the names it gives the constraints,
+and nothing else.** This is what the freshness §4.1 asks of a name is read against, and what a
+caller choosing the test pair of Definition 4.7 has to beat. -/
+theorem xVars_ofCSystemW_subset [DecidableEq (Sigma α)] (Γ : CSystem S α ι) :
+    xVars (ofCSystemW W Γ) ⊆
+      xVars (ofCSystem Γ) ∪ {p : Sigma α | ∃ q ∈ csDed Γ, p = ⟨q.1, W q.1 q.2⟩} := by
+  rintro p ((hp | hp) | hp)
+  · rw [xValVars_ofCSystemW] at hp
+    exact Or.inl (Or.inl (Or.inl hp))
+  · obtain ⟨it, hit, hp'⟩ := Set.mem_iUnion₂.mp hp
+    refine Or.inl (Or.inl (Or.inr (Set.mem_iUnion₂.mpr ⟨it, ?_, hp'⟩)))
+    refine mem_ofCSystem_of_mem_ofCSystemW hit fun υ Z t hc => ?_
+    rw [hc] at hp'
+    exact absurd hp' (by simp [XItem.recipeVars])
+  · rw [xIntro_ofCSystemW] at hp
+    rcases hp with hp | hp
+    · refine Or.inl (mem_xVars_of_mem_xIntro (xBound_subset_xIntro _
+        (xPars_subset_xBound _ ?_)))
+      rw [xPars_ofCSystem]
+      exact hp
+    · exact Or.inr hp
+
 @[simp] theorem xSolVals_ofCSystemW (Γ : CSystem S α ι) : xSolVals (ofCSystemW W Γ) = ∅ := by
   ext q
   simp only [Set.mem_empty_iff_false, iff_false]
