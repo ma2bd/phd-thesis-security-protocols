@@ -570,15 +570,19 @@ What is **not** done, and why.
   the family it mints being fresh and injective, `Project` the unifier §2.2 computes, and `Discard`
   is enumerated on the nose.
 
-  What is left is the *assembly*. Its vocabulary is in place — `PreEnumN`, `StdEnumN`, `MainCovN`
-  and the empty/phase/compose facts, each joining two fuel bounds by taking their maximum, over
-  `XStdEnum.discard` and `XStdEnum.trans` — and what it has to be threaded through is §4.4's phase
-  recursion: `exists_resolved_of_phase`, `exists_phase_of_main_of_step` and the five case lemmas
-  above them want a `Std` predicate as the pre-resolution lemmas now want a `Cov`. Then
-  `exists_resolved_of_cases`' twin gives `XStdEnum`, which is `henum`.
+  **And the assembly is done.** §4.4's phase recursion is parametrised over what it reports exactly
+  as the pre-resolution lemmas are: the eight parameters the five cases share travel as one bundle
+  (`XStdSpec`), the chapter's own callers pass `xStdSpec_trivial` so §4.4's statements are
+  unchanged, and `xStdSpec_enum` is the bundle at the enumerators' data. The one case a bundle
+  cannot carry is the two `Context` rules — their choices are made at a decomposition the caller
+  lists — so that branch is a hypothesis of `exists_phase_of_cases_cov` and
+  `exists_resolved_of_cases_cov`, discharged by `xContextPhase_covered` over
+  `exists_context_step_covered`. The conclusion is `exists_resolved_enum`: **an initial system with
+  a solution admits a resolved system reachable from it by a standard derivation the enumerators
+  make**, at every fuel from some point on. `henum` is gone.
 
-  Besides that, what is left of completeness is the bound on a standard derivation's *length*, which
-  is finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the
+  What is left of completeness is the bound on a standard derivation's *length*, which is
+  finding 120's open end. So `false` still means *not found*, never *unsatisfiable*, and the
   statement to aim for stays `Satisfiable → ∃ n, search n … = true`.
 * **The `Fail` verdict.** `Fail` answers `none`, so it is a verdict rather than a step, and the
   search does not use it yet: a system where `stepFail` fires has no solution, which is the one
@@ -615,17 +619,20 @@ solution**, in chapter 3's sense, by `sol_of_resolved_stdStarW`. What that rests
 the rewrite rules' own conditions, which no tool can check, and `SysWF`, which is syntactic and
 which `sysWFTest` decides.
 
-**And the claim the other way round is stated too**, at the same signature and about the same
+**And the claim the other way round is proved too**, at the same signature and about the same
 function: `exists_searchFirst_of_sol` says that if the system the user wrote has a solution then
-`searchFirst` *finds* a resolved system, at some fuel, depth and number of phases. Besides the
-chapter's own hypotheses about `ℛ` it rests on **one** assumption, and it is the one the development
-names: that a standard derivation to a resolved system can be replaced by one the enumerators make,
-at a fuel that also settles the endpoint's verdict (`henum`). Eight of the ten rules have their
-covering, and besides the three that are open the assumption carries the record order of
-finding 140. Getting there needed the bridge soundness already crosses, read the other way — `stdReach`
-is what the statements are about and `stdFind` is what runs, so each `Find` function returning
-`none` has to say that nothing it reached passes the test (`discardFind_eq_none`,
-`phaseFind_eq_none`, `stdFind_eq_none`, composing into `searchFirst_isSome`).
+`searchFirst` *finds* a resolved system, at some fuel, depth and number of phases — and it now
+rests on **nothing beyond the chapter's own hypotheses about `ℛ`**. The derivation Proposition 4.30
+builds is one the enumerators make (`exists_resolved_enum`), so every choice the ten rules leave
+free is settled the enumeration's way: the record list each of the six rules that unify keeps is
+§2.2's own answer (finding 140), the decomposition the two `Context` rules read is the one
+`decompList` lists, and the cut their block goes at is one of `cuts` (finding 141). The two fuels
+are reconciled by taking the larger: `exists_resolvedTest` settles the test at the resolved
+endpoint and `resolvedTest_mono` carries that verdict up. Getting there needed the bridge soundness
+already crosses, read the other way — `stdReach` is what the statements are about and `stdFind` is
+what runs, so each `Find` function returning `none` has to say that nothing it reached passes the
+test (`discardFind_eq_none`, `phaseFind_eq_none`, `stdFind_eq_none`, composing into
+`searchFirst_isSome`).
 
 *And one verdict disappeared, which is a fact about the question and not about the code.* A
 chapter-3 constraint is `X ▷? x`: it asks for a **variable**. So `Fail`'s premise — a private head

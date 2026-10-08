@@ -1,6 +1,6 @@
 import Tool.Witness
 import Compute.Search
-import Compute.Complete
+import Compute.Enum
 import Procedure.Criterion
 
 /-!
@@ -126,19 +126,19 @@ theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule s
   · exact conv_of_mem_renClosureInj fun p hp => hRE p (RuleList.mem_toRules.mp hp)
 
 
-/-- **And the claim the other way round, as far as it goes.** If the system the user wrote has a
-solution, then the search *finds* a resolved system — at some fuel, depth and number of phases.
+/-- **And the claim the other way round.** If the system the user wrote has a solution, then the
+search *finds* a resolved system — at some fuel, depth and number of phases.
 
-What this rests on, besides the chapter's own hypotheses about `ℛ`, is one assumption and it is the
-one the development names: that a standard derivation to a resolved system can be **replaced by one
-the enumerators make** (`XStdEnum`), at arbitrarily large fuels. That assumption carries the ten
-rules' coverings — seven have theirs, three are open (`Narrowing` and the two `Context` rules) —
-and, besides them, the order in which a step records the variables its unifier moves, which the
-rules leave free and the enumerators fix (finding 140). Its second half, that the fuel the
-derivation is enumerable at also settles the endpoint's verdict, is not a further question about the
-world: `exists_resolvedTest` settles the test at a resolved system, `resolvedTest_mono` carries that
-to any larger fuel, and `resolvedTest_ren` carries it to the renamed copy the enumeration reaches,
-so all it asks is that the enumerators keep covering the derivation as the fuel grows.
+Nothing is assumed here beyond the chapter's own hypotheses about `ℛ`. The standard derivation
+Proposition 4.30 builds is **one the enumerators make** (`exists_resolved_enum`): every choice the
+ten rules leave free is settled the enumeration's way — the record list each of the six rules that
+unify keeps is §2.2's own answer, the decomposition the two `Context` rules read is the one
+`decompList` lists, and the cut their block goes at is one of `cuts` — so no renaming and no
+re-derivation stands between the chapter's derivation and the search's.
+
+The two fuels are reconciled by taking the larger of them: `exists_resolvedTest` settles the test at
+the resolved endpoint, `resolvedTest_mono` carries that verdict to any larger fuel, and `StdEnumN`
+gives the derivation at every fuel above its own bound.
 
 The rest is the chapter's: `ℛ` convergent and terminating, with the subterm property and no rule
 whose left side is a variable, which no tool can check; the input well formed, which `sysWFTest`
@@ -150,23 +150,21 @@ theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (R
     (hRvar : ∀ (υ : sig.Srt) (l r : Term sig var υ),
       (⟨υ, l, r⟩ : Rule sig var) ∈ RuleList.toRules R₀ → ∀ y : var υ, l ≠ Term.var y)
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
-    (henum : ∀ Λ : XSystem sig var Unit,
-      XStdStar (renClosureInj (RuleList.toRules R₀)) (ofCSystemW (Wof Γ₀) Γ₀) Λ →
-      XResolved (RuleList.toRules R₀) (renClosureInj (RuleList.toRules R₀)) Λ →
-      ∃ (m : ℕ) (Λ' : XSystem sig var Unit), XStdEnum m R₀ (ofCSystemW (Wof Γ₀) Γ₀) Λ' ∧
-        resolvedTest m R₀ R₀ Λ' = some true)
     (hwf : SysWF Γ₀) (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
     ∃ (fuel depth phases : ℕ) (Λ : XSystem sig var Unit),
       searchFirst fuel depth phases R₀ R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
   obtain ⟨θ, hsol⟩ := hsol
-  obtain ⟨Λ, -, -, hder, hres, -, -⟩ :=
-    exists_resolved_of_initial_renClosureInj (i₀ := ()) hsub
+  obtain ⟨Λ, -, -, hstd, hres, -, -⟩ :=
+    exists_resolved_enum (i₀ := ()) hvars hsub
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp))
       (fun p hp => Relation.EqvGen.rel _ _ (Step.of_mem hp)) hconf hterm hRvar
       (fun _ => pubTerm_cstTerm trivial) (wfresh_Wof Γ₀) hwf hsol
-  obtain ⟨m, Λ₀, hder₀, htest₀⟩ := henum Λ hder hres
-  obtain ⟨depth, phases, hsearch⟩ := search_complete hvars hvars hder₀ htest₀
+  obtain ⟨N, hN⟩ := hstd
+  obtain ⟨fuel₀, htest⟩ := exists_resolvedTest hterm hconf hres.of_renClosureInj
+  obtain ⟨depth, phases, hsearch⟩ :=
+    search_complete hvars hvars (hN (max N fuel₀) (le_max_left _ _))
+      (resolvedTest_mono (le_max_right _ _) htest)
   obtain ⟨Λ', hfind⟩ := searchFirst_isSome hsearch
-  exact ⟨m, depth, phases, Λ', hfind⟩
+  exact ⟨max N fuel₀, depth, phases, Λ', hfind⟩
 
 end Tool

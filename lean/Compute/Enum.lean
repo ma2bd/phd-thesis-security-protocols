@@ -1,5 +1,5 @@
 import Compute.Complete
-import Procedure.Progress
+import Procedure.Complete
 
 /-!
 # The construction, making the enumerators' choices
@@ -38,12 +38,14 @@ family it mints being fresh and injective, and `Project` the unifier §2.2's alg
 (`exists_project_covered`, over `project_data_of_unifier`). So **every one of the six rules that
 unify records §2.2's own answer**, and `Discard` is enumerated on the nose.
 
-What is left is the *assembly*. The vocabulary is here — `PreEnumN`, `StdEnumN`, `MainCovN` and the
-closure facts, each joining two fuel bounds by taking their maximum — and what it has to be threaded
-through is §4.4's phase recursion: `exists_resolved_of_phase`, `exists_phase_of_main_of_step` and
-the five case lemmas above them want a `Std` predicate as the pre-resolution lemmas now want a
-`Cov`. Then `exists_resolved_of_cases`' twin gives `XStdEnum`, which is what `Tool/Encode.lean`'s
-`henum` still assumes.
+**And the assembly is done.** §4.4's phase recursion is parametrised over what it reports exactly as
+the pre-resolution lemmas are, the eight parameters its five cases share travelling as one bundle
+(`XStdSpec`); `xStdSpec_enum` is that bundle at the enumerators' data, over `PreEnumN`, `StdEnumN`
+and `MainCovN` and their closure facts, each joining two fuel bounds by taking their maximum. The
+one case a bundle cannot carry is the two `Context` rules, whose choices are made at a decomposition
+the caller lists: that branch is a hypothesis of `exists_phase_of_cases_cov` and
+`exists_resolved_of_cases_cov`, and `xContextPhase_covered` discharges it. The conclusion is
+`exists_resolved_enum`, and with it `Tool/Encode.lean`'s `henum` is gone.
 -/
 
 namespace Compute
@@ -736,6 +738,152 @@ theorem stdEnumN_phase {R₀ : RuleList S α} {Γ Δ Θ Λ₁ Λ : XSystem S α 
     (h₂ fuel (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hf))
     (h₃ fuel (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hf)) hres hdisc
 
+/-- **The bundle at the enumerators' data.** The five main rules' clauses read at what the
+construction has, and the four closure facts of `PreEnumN` and `StdEnumN` — so a phase built from
+this bundle is one the enumerators make, from some fuel on. The two `Context` rules are *not* here:
+their choices are made at a decomposition the caller lists, which no clause of a bundle can carry,
+so that branch is `exists_context_step_covered`'s business and the lemma below's hypothesis. -/
+theorem xStdSpec_enum [Subsingleton ι] {R₀ : RuleList S α}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset) :
+    XStdSpec (ι := ι) (renClosureInj R₀.toRules) PreQ PreCovN (MainCovN R₀) PreEnumN
+      (StdEnumN R₀) where
+  preRefl := preEnumN_refl
+  preHead := preEnumN_head
+  preSpec lv₂ Θ := preCovSpec_enum Θ lv₂
+  stdRefl Θ := stdEnumN_start (.refl Θ)
+  stdTrans := stdEnumN_trans
+  stdStart := stdEnumN_start
+  stdPhase hpre hstep hcov hrun hres hdisc :=
+    stdEnumN_phase (stdEnumN_start (.refl _)) hpre hstep hcov hrun hres hdisc
+  covRelate hrule hX := ⟨0, fun _ _ => mainCovered_relate hrule hX⟩
+  covConstrain := by
+    rintro Γ₁ Γ₂ υ w₁ w₂ μ zs ⟨N, σ, hans, rfl, rfl⟩ hmgu hsupp himg hintro himgsol hfo
+    exact ⟨N, fun fuel hfuel => mainCovered_constrain (hans fuel hfuel) (hmgu default) hsupp
+      himg hintro himgsol hfo⟩
+  covNarrow := by
+    rintro Θ ρ l μ xs Δ ⟨N, σ, hans, rfl, rfl⟩ hprem
+    obtain ⟨i, hst⟩ := hprem.ht₀st
+    obtain rfl : Δ = narrowSys ρ Θ := eq_narrowSys_of_forall₂ hprem.hnar
+    exact ⟨N, fun fuel hfuel => mainCovered_narrow hvarsR hprem.hR hprem.hl (hans fuel hfuel)
+      hprem.hmgu hprem.hsupp (fun p hp q hq => (hprem.hμimg p hp q hq).1) hprem.hnorm hprem.hvfo
+      hprem.ht₀vars hprem.hxsfresh (fun p hp q hq => (hprem.hμimg p hp q hq).2) hprem.hlfresh
+      hprem.hμ (by rw [Subsingleton.elim (default : ι) i]; exact hst)⟩
+
 end StdRun
+
+/-! ## The `Context` branch, covered
+
+§4.4's `Context` branch is the one case the bundle cannot carry: what those two rules leave free is
+settled at a **decomposition** the caller lists and a unifier read at it, so the clause would have
+to quantify over data the bundle has no name for. The branch is therefore a hypothesis of
+`exists_phase_of_cases_cov` and `exists_resolved_of_cases_cov`, and this is the hypothesis
+discharged at the enumerators' data: `exists_context_step_covered` makes both choices their way,
+and the two phase lemmas report the step through the bundle's pre-resolution half.
+-/
+
+section ContextPhase
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι] [Inhabited ι]
+  [∀ τ : S.Srt, Infinite (α τ)] [Fresh S α] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
+
+/-- **And the `Context` branch is covered too** — `xContextPhase_of_data`'s twin, with the step the
+enumerator makes in place of the abstract one. The assignment is trimmed as it is there
+(`exists_rcOff_of_satBy`), which changes neither the solution nor the arity bound nor the measure,
+and the covering is read at the system itself, the trimming touching only the recipes. -/
+theorem xContextPhase_covered {R₀ : RuleList S α} {Γ : XSystem S α ι} (i₀ : ι)
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hRR₀ : R = renClosureInj R₀.toRules)
+    (hsub : SubtermProperty R) (hterm : Terminating R) (hRE : ∀ p ∈ R, Conv E p.lhs p.rhs)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hfresh : XRulesFresh R Γ) (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hinv : XPhaseOk Γ rc) (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ)
+    (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅) :
+    XContextPhase E R i₀ Γ rc lv (StdEnumN R₀) := by
+  intro τ₀ X₀ x₀ hit hnn hmin hsame
+  -- the assignment trimmed to where the system reads it, which the `Context` rules need
+  obtain ⟨rc₀, hagree, hrc₀, hsat₀, hoff⟩ :=
+    exists_rcOff_of_satBy hinv.wf hrc hsat hinv.avoids
+  have hFvars : ∀ q ∈ xFactsStrat Γ, (↑(q.2.1).varFinset : Set (Sigma α)) ⊆ xPars Γ ∪ xDed Γ :=
+    fun q hq => varFinset_subset_of_mem_xFactsStrat hinv.wf hq
+  have hmeas : measOf R rc₀ lv Γ = measOf R rc lv Γ := measOf_congr_rc hFvars hagree
+  have hinv₀ : XPhaseOk Γ rc₀ :=
+    ⟨⟨hinv.wf, hinv.strat, hinv.sep, hinv.nps, hinv.vals,
+      fun p hp => by rw [hagree p (mem_xRcDom_of_mem_xDed hp)]; exact hinv.levels p hp,
+      fun Zs υ A B hmem => soAvoids_of_rcOff hoff fun p hpZ => Or.inr ⟨Zs, ⟨υ, A, B, hmem⟩, hpZ⟩⟩,
+      hinv.tot, hinv.toteqn⟩
+  obtain ⟨Δ, rc', lv', hstep, hrc', hsat', hlt, hcov⟩ :=
+    exists_context_step_covered i₀ hvarsR hRR₀ hsub hterm hRvar hfresh hcst hinv.wf hinv.strat
+      hpre.pre hinv.tot hinv.sigma hrc₀ hinv₀.levels hoff hsat₀ hRE hinv.sep
+      (fun υ y t hit' i => normal_of_mem_solFo hsat₀ hinv.nps
+        (fun u _ j k => by rw [Subsingleton.elim j k]) hit' i)
+      hpre.rules hit hnn hmin hsame
+  have hempty₀ : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc₀ lv q.2 = ∅ :=
+    fun q hq => by rw [rSet_congr_rc hFvars hagree]; exact hempty q hq
+  rw [← hmeas]
+  subst hRR₀
+  rcases hstep with ⟨hstep₂, hlevels, havoids, harity, htr⟩ |
+    ⟨hstep₁, hlevels, havoids, harity, ν₀, M₀, hbut, haway, htr⟩
+  · exact exists_phase_of_context₂ i₀ hinv₀ hpre hstep₂ hlevels havoids harity htr hrc' hsat'
+      hlt hempty₀ hcov preEnumN_refl preEnumN_head (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
+      (fun hpre' hstep' hcov' hrun' hres' hdisc' =>
+        stdEnumN_phase (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
+  · exact exists_phase_of_context₁ i₀ hinv₀ hpre hstep₁ hlevels havoids harity hbut haway htr
+      hrc' hsat' hlt hempty₀ hcov preEnumN_refl preEnumN_head
+      (fun lv₂ Θ => preCovSpec_enum Θ lv₂)
+      (fun hpre' hstep' hcov' hrun' hres' hdisc' =>
+        stdEnumN_phase (stdEnumN_start (.refl _)) hpre' hstep' hcov' hrun' hres' hdisc')
+
+end ContextPhase
+
+/-! ## Proposition 4.30 at the enumerators' data
+
+The re-run's conclusion: an initial system with a solution admits a **resolved** system reachable
+from it by a standard derivation **the enumerators make**, at every fuel from some point on. Every
+choice the ten rules leave free is settled the enumeration's way — the record list each of the six
+rules that unify keeps is §2.2's own answer, the decomposition the two `Context` rules read is the
+one `decompList` lists, and the cut their block goes at is one of `cuts` (finding 141) — so no
+renaming and no re-derivation stands between the chapter's derivation and the search's.
+-/
+
+section Enumerable
+
+variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Srt] [DecidableEq S.Op]
+  [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingleton ι] [Inhabited ι]
+  [∀ τ : S.Srt, Infinite (α τ)] [Fresh S α] {E : Rules S α} {θ : Subst S α α}
+
+/-- **Proposition 4.30 with the derivation enumerable**: the same statement as
+`exists_resolved_of_initial_renClosureInj`, with `StdEnumN` beside `XStdStar` — the derivation is
+one the enumerators produce from some fuel on. The `Context` branch is `xContextPhase_covered` and
+everything else `xStdSpec_enum`. -/
+theorem exists_resolved_enum {R₀ : RuleList S α} (i₀ : ι) {Γ₀ : CSystem S α ι}
+    {W : ∀ τ : S.Srt, α τ → α τ}
+    (hvarsR : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
+    (hsub : SubtermProperty R₀.toRules)
+    (hRE : ∀ p ∈ R₀.toRules, Conv E p.lhs p.rhs)
+    (hER : ∀ p ∈ E, Conv R₀.toRules p.lhs p.rhs)
+    (hconf : Confluent R₀.toRules) (hterm : Terminating R₀.toRules)
+    (hRvar : ∀ (υ : S.Srt) (l' r' : Term S α υ), (⟨υ, l', r'⟩ : Rule S α) ∈ R₀.toRules →
+      ∀ y : α υ, l' ≠ Term.var y)
+    (hcst : ∀ υ : S.Srt, PubTerm (cstTerm S α υ))
+    (hW : WFresh W Γ₀) (hwf : SysWF Γ₀) (hsol : Sol E Γ₀ θ) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
+      StdEnumN R₀ (ofCSystemW W Γ₀) Λ ∧ XResolved E (renClosureInj R₀.toRules) Λ ∧
+      RcOk rc' Λ ∧ XSatBy E (renClosureInj R₀.toRules) false rc' lv' Λ := by
+  obtain ⟨Λ, rc', lv', -, hstd, hres, hrc', hsat'⟩ :=
+    exists_resolved_of_initial_renClosureInj_cov i₀ hsub hRE hER hconf hterm hRvar hW hwf hsol
+      (xStdSpec_enum hvarsR)
+      (fun _ _ Θ _ hinvΘ hpreΘ hrcΘ hsatΘ hemptyΘ =>
+        xContextPhase_covered i₀ hvarsR rfl (subtermProperty_renClosureInj hsub)
+          (terminating_renClosureInj_iff.mpr hterm) (conv_of_mem_renClosureInj hRE)
+          (lhs_ne_var_renClosureInj hRvar)
+          (xRulesFresh_renClosureInj_of_subtermProperty hsub Θ) hcst hinvΘ hpreΘ hrcΘ hsatΘ
+          hemptyΘ)
+  exact ⟨Λ, rc', lv', hstd, hres, hrc', hsat'⟩
+
+end Enumerable
 
 end Compute

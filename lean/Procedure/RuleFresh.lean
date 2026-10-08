@@ -219,4 +219,23 @@ theorem xRulesFresh_renClosureInj_of_subtermProperty (hsub : SubtermProperty R)
 
 end Convention
 
+/-! ## Resolved over the closure
+
+The one clause of `XResolved` that reads the rewrite system is the normalisation of the values the
+system records, and the two closures rewrite alike. So a system resolved over the closure the rules
+are drawn from is resolved over the rules themselves — which is what lets the search's test be run
+on `R` while the derivation is read over `renClosureInj R`.
+-/
+
+section Resolved
+
+variable [DecidableEq (Sigma α)]
+
+/-- **Resolved over the closure is resolved over the rules.** -/
+theorem XResolved.of_renClosureInj {E : Rules S α} {Γ : XSystem S α ι}
+    (h : XResolved E (renClosureInj R) Γ) : XResolved E R Γ :=
+  ⟨h.pre, h.noEq, h.neq, fun ht i => normal_renClosureInj_iff.mp (h.norm ht i)⟩
+
+end Resolved
+
 end Procedure
