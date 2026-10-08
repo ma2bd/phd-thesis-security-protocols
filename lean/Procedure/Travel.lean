@@ -45,8 +45,21 @@ which is well-formedness, read as `XSysWF.not_mem_intro_of_ne_pos`: a well-forme
 a variable at one position only. And that `x ≠ y`, without which form (a)'s two constraints could be
 the two the rule reads. Both are things every caller has.
 
-So what is left is six more rules that leave the test alone, and `Constrain` carrying form (a) to
-form (b). At a **resolved** system only the third
+`Relate` is in too, and it is the easiest: the rule substitutes nothing, so the listed items are
+where they were, and the three it appends mention only what the environment rule it fires at
+mentions and the name it mints, which is fresh for the system and so none of the four.
+
+So what is left is five rules that leave the test alone — `Narrowing`, the two `Context` rules,
+`Discard` and `Fail` (which has no target and so nothing to prove) — and `Constrain` carrying
+form (a) to form (b).
+
+**`Discard` is not as easy as it looks.** It substitutes nothing either, but the equation it writes
+carries a recipe `N` the rule *found*, legal at the position of the rule it retires; its variables
+are parameters and constraint names of the prefix, which may include the test's own. What rules that
+out is that `N` derives the value of the rule being retired, and that value mentions no name of the
+test — so a derivation through the test's constraint would put `x` in it. That is an argument about
+what `XDed` evaluates to, not bookkeeping, and it is the one place in this file where the clause
+needs the semantics rather than the shapes. At a **resolved** system only the third
 shape is then possible — form (a) carries an equality constraint, which `XResolved.noEq` forbids,
 and form (b) two constraints on the same value, which `Coalesce` applies to.
 
@@ -1450,5 +1463,70 @@ theorem XStandard.coalesce [Nonempty ι] [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem 
     · exact absurd (honeDed hb₁ hb₂) not_false
 
 end Coalesce
+
+section Relate
+
+variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {L : List (XItem S α ι)}
+
+/-- **`Relate` leaves the frame as it was.** The rule substitutes nothing: it appends a constraint
+on the value of an environment rule, the equation between the fresh name it gives that constraint
+and the rule's recipe, and the normalisation condition. So the listed items are where they were, and
+the three new ones mention only what the environment rule mentions (`rule_avoids`) and the name the
+rule mints, which is fresh for the system and so none of the four. -/
+theorem XStdFrame.relate {Γ : XSystem S α ι} {υ : S.Srt} {X₀ : α υ} {M₀ : Term S α υ}
+    {t₀ : Val S α ι υ} (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨υ, X₀⟩ : Sigma α) ∉ xVars Γ)
+    (h : XStdFrame X Y x y Γ L) :
+    XStdFrame X Y x y (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+      XItem.norm t₀]) L where
+  mem := fun it hit => List.mem_append_left _ (h.mem it hit)
+  shape := h.shape
+  names := h.names
+  covers := h.covers
+  only := by
+    obtain ⟨htvars, hMvars⟩ := rule_avoids h.testFresh hrule
+    have hX₀' : (⟨υ, X₀⟩ : Sigma α) ∉ xTestVars X Y x y := fun hc => hX₀ (h.mem_xVars _ hc)
+    refine xTestOnly_of_items fun it hit => ?_
+    rcases List.mem_append.mp hit with hc | hc
+    · by_cases hL : it ∈ L
+      · exact Or.inl hL
+      · exact Or.inr fun p hp hpt => h.only it hc hL p hpt hp
+    · refine Or.inr fun p hp hpt => ?_
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl | rfl
+      · rcases hp with (hp | hp) | hp
+        · exact htvars p hpt hp
+        · exact absurd hp (by simp [XItem.recipeVars])
+        · obtain rfl : p = (⟨υ, X₀⟩ : Sigma α) := (Option.some.inj hp).symm
+          exact hX₀' hpt
+      · rcases hp with (hp | hp) | hp
+        · exact absurd hp (by simp [XItem.valVars])
+        · rcases hp with hp | hp
+          · simp only [Finset.mem_coe, Term.varFinset_var, Finset.mem_singleton] at hp
+            exact hX₀' (hp ▸ hpt)
+          · exact hMvars p hpt hp
+        · exact absurd hp (by simp [XItem.intro])
+      · rcases hp with (hp | hp) | hp
+        · exact htvars p hpt hp
+        · exact absurd hp (by simp [XItem.recipeVars])
+        · exact absurd hp (by simp [XItem.intro, XItem.bound])
+
+/-- **And so `Relate` leaves a standard system standard.** -/
+theorem XStandard.relate [Nonempty ι] {Γ : XSystem S α ι} {υ : S.Srt} {X₀ : α υ} {M₀ : Term S α υ}
+    {t₀ : Val S α ι υ} (hrule : XRule Γ M₀ t₀) (hX₀ : (⟨υ, X₀⟩ : Sigma α) ∉ xVars Γ)
+    (h : XStandard X Y x y Γ) :
+    XStandard X Y x y (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀,
+      XItem.norm t₀]) := by
+  rcases h with h | (h | h) | (h | h | h | h)
+  · exact Or.inl (XStdA.of_frame (h.frame.relate hrule hX₀))
+  · exact Or.inr (Or.inl (Or.inl (XStdB.of_frame (h.frame.relate hrule hX₀))))
+  · exact Or.inr (Or.inl (Or.inr (XStdB.of_frame (h.frame.relate hrule hX₀))))
+  · exact Or.inr (Or.inr (Or.inl (XStdC.of_frame (h.frame.relate hrule hX₀))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (h.frame.relate hrule hX₀)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
+      (XStdC.of_frame (h.frame.relate hrule hX₀))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+      (XStdC.of_frame (h.frame.relate hrule hX₀))))))
+
+end Relate
 
 end Procedure
