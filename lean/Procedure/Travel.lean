@@ -1539,4 +1539,59 @@ theorem XStandard.relate [Nonempty ι] {Γ : XSystem S α ι} {υ : S.Srt} {X₀
 
 end Relate
 
+/-! ## `Narrowing` leaves the shape as it was
+
+The rule replaces a redex throughout the system and then substitutes the unifier. Neither reaches
+the test: the items a shape lists have a **bare variable** for their value, and a variable holds no
+redex (`ElemRepl.not_matches_var`), so the replacement leaves them alone; and the unifier's support
+and images stay inside the redex and the matched rule's left-hand side, neither of which mentions a
+name of the test — the rule's because its variables are fresh for the system, the redex's because it
+is an application and the only values mentioning a test name are bare variables.
+-/
+
+section Narrow
+
+/-- **A replacement leaves a bare variable alone**, a variable holding no redex. -/
+theorem synReplaces_var_eq {ρ : ElemRepl S α} {υ : S.Srt} {z : α υ} {u : Term S α υ}
+    (h : SynReplaces ρ (Term.var z) u) : u = Term.var z := by
+  cases h with
+  | var _ => rfl
+  | hit hσ hm => exact absurd hm ElemRepl.not_matches_var
+
+/-- **So it leaves an item a shape lists alone.** -/
+theorem narrows_eq_of_isTestShape {ρ : ElemRepl S α} {it jt : XItem S α ι}
+    (hsh : XItem.IsTestShape it) (h : XItem.Narrows ρ it jt) : jt = it := by
+  cases h with
+  | pub w => rfl
+  | ded Z hr =>
+    obtain ⟨z, rfl⟩ := hsh
+    exact congrArg _ (funext fun i => synReplaces_var_eq (hr i))
+  | eq hu hv =>
+    obtain ⟨⟨z, rfl⟩, ⟨w, rfl⟩⟩ := hsh
+    exact congrArg₂ _ (funext fun i => synReplaces_var_eq (hu i))
+      (funext fun i => synReplaces_var_eq (hv i))
+  | neq hu hv => exact absurd hsh not_false
+  | know M hr => exact absurd hsh not_false
+  | eqn Zs M N => exact absurd hsh not_false
+  | norm t => exact absurd hsh not_false
+  | solFo z t => rfl
+  | solSo Z M => rfl
+
+variable [DecidableEq (Sigma α)]
+
+/-- **And the normalisation conditions it appends mention only the redex's variables.** -/
+theorem allVars_mem_xNorms {ρ : ElemRepl S α} {it : XItem S α ι}
+    (hit : it ∈ xNorms (ι := ι) ρ) {p : Sigma α} (hp : p ∈ XItem.allVars it) :
+    p ∈ (Term.app ρ.head rfl ρ.args).varFinset := by
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hit
+  rcases hp with (hp | hp) | hp
+  · obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
+    simp only [Term.varFinset_app, Finset.mem_biUnion]
+    exact ⟨i, Finset.mem_univ i, by simpa using hpj⟩
+  · exact absurd hp (by simp [XItem.recipeVars])
+  · exact absurd hp (by simp [XItem.intro, XItem.bound])
+
+end Narrow
+
+
 end Procedure
