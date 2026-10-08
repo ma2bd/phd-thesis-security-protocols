@@ -474,10 +474,15 @@ part a Lean development cannot state without a machine model.
    (`not_sol_sTest_retest'`) and the refutation symmetrised. That is the whole price finding 145's
    widening charges, and it is charged here and nowhere else.
 
-   So the forward half is complete up to the three conditions on the witness' recipe `A = Mθ₀μ`,
-   which are hypotheses at the top of it and are what the thesis leaves unsaid: `hAded` (the
-   frame derives `A`'s evaluation), `hAnorm` (that evaluation is in normal form — finding 146) and
-   `hA` (the recipe is legal where the test's surviving constraint stands).
+   So the forward half is complete up to what the thesis leaves unsaid about the witness' recipe
+   `A = Mθ₀μ`, and that list is now short. `hAded` — the frame derives `A`'s evaluation — is **no
+   longer assumed**: `xDed_xEval_of_recipe_at` derives it from the legality and from `hfr`, every
+   parameter of the system having a rule, which is a system-level condition the encoding gives and
+   the rules keep. `hAnorm` is **discharged at the tool** (finding 148), where it is decidable. What
+   is left is `hA`: the recipe is legal *where the test's surviving constraint stands*. That is the
+   thesis' maximal-arity condition `ar(X*) = ar(Y*) = k₀` read positionally, which is finding 111's
+   territory — the one place where the encoding's reading of arity by position still owes
+   something.
 
    **The tool-side glue is in too.** The tool now appends the test at **chapter 3's** level —
    `encodedTest Γ₀ = ofCSystemW (Wof (Γ₀ ++ sTest x y)) (Γ₀ ++ sTest x y)` rather than appending an
