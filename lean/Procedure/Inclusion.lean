@@ -861,6 +861,30 @@ theorem not_eqv_subst_of_closing [∀ υ : S.Srt, Infinite (α υ)]
   have h := conv_replaceConsts hfree (hc i)
   rwa [hback i, hback' i] at h
 
+/-- **A normal value stays normal when the equation's binders are closed off.** The closing replaces
+variables by public constants no rule mentions, and that keeps a term normal (`normal_subst`); it
+commutes with the frame (`dsubst_subst_comm_of_closing`). So finding 146's obligation on the
+witness — the recipe it re-points the test pair to has its evaluation in `R`-normal form — can be
+read at the **open** equation, which is where it is decidable (finding 148). -/
+theorem norm_dsubst_subst_of_closing {R : Rules S α}
+    {g : ∀ f : S.Op, Option (Term S α (S.resSort f))}
+    (harity : ∀ f, Replaced g f → S.arity f = 0)
+    (hR : ∀ p ∈ R, ¬ OccursAny (Replaced g) p.lhs ∧ ¬ OccursAny (Replaced g) p.rhs)
+    {Zs : List (Sigma α)} {μ : Subst S α α}
+    (hμ : ∀ p : Sigma α, p ∉ Zs → μ p.1 p.2 = Term.var p.2)
+    (hclosed : ∀ p ∈ Zs, (μ p.1 p.2).varFinset = ∅)
+    {ρ : ∀ υ : S.Srt, α υ → Val S α ι υ}
+    (hρ : ∀ p ∈ Zs, ρ p.1 p.2 = fun _ : ι => Term.var p.2)
+    (hav : ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ∉ Zs →
+      ∀ i : ι, ∀ p ∈ (ρ υ z i).varFinset, p ∉ Zs)
+    {υ₀ : S.Srt} {M₀ : Term S α υ₀}
+    (hback : ∀ i : ι, replaceConsts g ((dsubst ρ M₀ i).subst μ) = dsubst ρ M₀ i)
+    (hnorm : ∀ i : ι, Normal R (dsubst ρ M₀ i)) :
+    ∀ i : ι, Normal R (dsubst ρ (M₀.subst μ) i) := by
+  intro i
+  rw [dsubst_subst_comm_of_closing hμ hclosed hρ hav]
+  exact normal_subst harity hR (hnorm i) (hback i)
+
 end Closing
 
 section Forward

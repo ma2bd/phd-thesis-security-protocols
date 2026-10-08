@@ -7712,12 +7712,21 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    and the equation it records computes a value that is not normal, so the witness built from it
    breaks `x ∈ 𝒩`.
 
-   The clean repair is to ask the **input's frame to be normalised** — a condition the tool's parser
-   can decide, and one the symbolic-trace setting of chapter 3 means anyway (a frame records what
-   the attacker has *seen*, and what a process outputs is a normal form). That is the next thing to
-   prove, and with it `hAnorm` stops being a hypothesis of the forward half. Of the three conditions
-   on the witness' recipe it is the only one that is not simply the thesis' own omission: `hAded`
-   and `hA` are facts about the canonical solution, while this one is a condition on the problem.
+   **The repair is done, on the tool's side, which is where it belongs.** Everything at the tool is
+   ground, so the condition is *decidable*: `equivTest` now picks the first equation of `Ψ` whose
+   own value in the system's own frame it has checked normal (`step? E · = none`), and
+   `equivTest_sound` reports that as a third conjunct. So the tool does not report an equation it
+   cannot build a witness from, and nothing is asked of the input.
+
+   The obligation is read at the **open** equation, before the binders are closed off, and
+   `norm_dsubst_subst_of_closing` is what licenses that: the closing replaces variables by public
+   constants no rule mentions, which keeps a term normal (`normal_subst`), and it commutes with the
+   frame (`dsubst_subst_comm_of_closing`). So the decidable check at the open equation gives exactly
+   the `hAnorm` the chapter-level forward half asks for.
+
+   Of the three conditions on the witness' recipe this was the only one that is not simply the
+   thesis' own omission — `hAded` and `hA` are facts about the canonical solution, while this one is
+   a condition on the *problem*, and the tool now decides it rather than assuming it.
 
 ## Plan for the rest, and what the encoding should let us cut
 

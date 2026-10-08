@@ -73,32 +73,46 @@ def frameLv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ := dsubstVars sig
 def evalIn (Φ' : XSystem sig var Unit) (rc : Subst sig var var) (M : Term sig var ()) :
     Term sig var () := xEval Φ' frameLv (M.subst rc) ()
 
-/-- **The test**: the first equation of `Ψ` that fails in the other frame. -/
+/-- **And a recipe's value in the system's *own* frame**, under the canonical solution: this is
+what `prop:syst_resolus`(2)'s witness re-points the test pair's *value* to, and finding 146 says it
+has to be in normal form — Definition 4.7's form (c) carries the normalisation condition
+`Constrain` left on the test's variable. Everything here being ground, that is decidable, which is
+finding 148's repair: the tool picks an equation whose value it has checked. -/
+def evalOwn (Λ : XSystem sig var Unit) (E : List (Rule sig var)) (h : kindsTest Λ = true)
+    (M : Term sig var ()) : Term sig var () :=
+  xEval Λ (canonSol Λ E h).2 (M.subst (canonSol Λ E h).1) ()
+
+/-- **The test**: the first equation of `Ψ` whose own value is in normal form and which fails in
+the other frame. -/
 def equivTest (fuel : Nat) (E : List (Rule sig var)) (Λ : XSystem sig var Unit)
     (h : kindsTest Λ = true) (Φ' : XSystem sig var Unit) :
     Option (Term sig var () × Term sig var ()) :=
   (eqnPairs Λ).find? fun p =>
-    convDec E fuel (evalIn Φ' (canonSol Λ E h).1 p.1)
-      (evalIn Φ' (canonSol Λ E h).1 p.2) == some false
+    (step? E (evalOwn Λ E h p.1)).isNone &&
+      (convDec E fuel (evalIn Φ' (canonSol Λ E h).1 p.1)
+        (evalIn Φ' (canonSol Λ E h).1 p.2) == some false)
 
 /-- **And what a positive answer means**: the two recipes the tool prints are an equation the
-system has collected, and they compute **inconvertible** values in the other frame. With
-Proposition 4.5(2)'s forward half that is a refutation of inclusion; here it is the oracle's
+system has collected, the first computes a **normal** value in the system's own frame — finding
+146's obligation on the witness, which the thesis' form (c) hides and which is decidable here
+(finding 148) — and they compute **inconvertible** values in the other frame. With
+Proposition 4.5(2)'s forward half that is a refutation of inclusion; the last part is the oracle's
 business, and the oracle answers `some false` only when the two normal forms differ. -/
 theorem equivTest_sound {fuel : Nat} {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
     {h : kindsTest Λ = true} {Φ' : XSystem sig var Unit} {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E))
     (hw : equivTest fuel E Λ h Φ' = some (M, N)) :
     (∃ Zs, XItem.eqn Zs M N ∈ Λ) ∧
+      Normal (RuleList.toRules E) (evalOwn Λ E h M) ∧
       ¬ Conv (RuleList.toRules E) (evalIn Φ' (canonSol Λ E h).1 M)
         (evalIn Φ' (canonSol Λ E h).1 N) := by
   rw [equivTest] at hw
   have hmem := List.mem_of_find?_eq_some hw
   have hprop := List.find?_eq_some_iff_append.mp hw
-  refine ⟨mem_eqnPairs hmem, fun hc => ?_⟩
   obtain ⟨htest, -⟩ := hprop
-  rw [beq_iff_eq] at htest
-  exact absurd ((convDec_sound hconf htest).mpr hc) (by simp)
+  rw [Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at htest
+  refine ⟨mem_eqnPairs hmem, step?_eq_none htest.1, fun hc => ?_⟩
+  exact absurd ((convDec_sound hconf htest.2).mpr hc) (by simp)
 
 /-! ## Definition 4.7's test pair
 
