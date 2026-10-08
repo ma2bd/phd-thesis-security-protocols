@@ -254,6 +254,12 @@ theorem XPreEnum.toPreStar {fuel : Nat} {Γ Λ : XSystem S α ι} (h : XPreEnum 
   | refl => exact XPreStar.refl _
   | tail _ hstep _ ih => exact ih.tail hstep
 
+/-- **One step at the front**, which is how §4.4's recursion builds its run. -/
+theorem XPreEnum.head {fuel : Nat} {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ))
+    (hcov : PreCovered fuel Γ Δ) : ∀ {Λ : XSystem S α ι}, XPreEnum fuel Δ Λ → XPreEnum fuel Γ Λ
+  | _, .refl _ => (XPreEnum.refl Γ).tail hstep hcov
+  | _, .tail hrun hstep' hcov' => (XPreEnum.head hstep hcov hrun).tail hstep' hcov'
+
 /-- A run of length zero is in every run. -/
 theorem self_mem_preReach : ∀ (fuel n : Nat) (Γ : XSystem S α ι), Γ ∈ preReach fuel n Γ
   | _, 0, Γ => by rw [preReach]; exact List.mem_singleton_self Γ

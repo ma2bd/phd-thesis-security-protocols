@@ -1909,34 +1909,37 @@ dispatch of the three lemmas — a run to a pre-resolved system, with a solution
 of the measure raised. The assignment of values does not move: none of the three rules touches
 it. -/
 theorem exists_preResolved_of_steps {Inv : XSystem S α ι → Subst S α α → Prop} {b : Prop}
+    {Run Cov : XSystem S α ι → XSystem S α ι → Prop}
+    (hrefl : ∀ Θ : XSystem S α ι, Run Θ Θ)
+    (hhead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → Cov Θ Δ → Run Δ Λ → Run Θ Λ)
     (hstep : ∀ (Γ : XSystem S α ι) (rc : Subst S α α), Inv Γ rc → RcOk rc Γ →
       XSatBy E R false rc lv Γ → ¬ XPreResolved Γ →
-      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Inv Δ rc' ∧ RcOk rc' Δ ∧
-        XSatBy E R false rc' lv Δ ∧
+      ∃ (Δ : XSystem S α ι) (rc' : Subst S α α), XStep Γ (some Δ) ∧ Cov Γ Δ ∧ Inv Δ rc' ∧
+        RcOk rc' Δ ∧ XSatBy E R false rc' lv Δ ∧
         (b → MeasLe R (measOf R rc' lv Δ) (measOf R rc lv Γ) ∧
           rFun Δ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Δ) (tMulti R lv Γ))
     (Γ : XSystem S α ι) (rc : Subst S α α) (hinv : Inv Γ rc) (hrc : RcOk rc Γ)
     (hsat : XSatBy E R false rc lv Γ) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ XPreResolved Λ ∧ Inv Λ rc' ∧
-      RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Γ Λ ∧ Run Γ Λ ∧ XPreResolved Λ ∧
+      Inv Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
   refine wellFounded_preMeas.induction
     (C := fun Θ => ∀ rc₀ : Subst S α α, Inv Θ rc₀ → RcOk rc₀ Θ → XSatBy E R false rc₀ lv Θ →
-      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ XPreResolved Λ ∧ Inv Λ rc' ∧
-        RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
+      ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XPreStar Θ Λ ∧ Run Θ Λ ∧ XPreResolved Λ ∧
+        Inv Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
         (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc₀ lv Θ) ∧
           rFun Λ rc' lv ≤ rFun Θ rc₀ lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Θ))
     Γ ?_ rc hinv hrc hsat
   intro Θ ih rc₀ hinvΘ hrcΘ hsatΘ
   by_cases hpre : XPreResolved Θ
-  · exact ⟨Θ, rc₀, .refl Θ, hpre, hinvΘ, hrcΘ, hsatΘ, fun _ => ⟨MeasLe.refl _, le_refl _⟩,
-      MultiLe.refl⟩
-  obtain ⟨Δ, rc₁, hstepΔ, hinvΔ, hrcΔ, hsatΔ, hmeasΔ, htΔ⟩ :=
+  · exact ⟨Θ, rc₀, .refl Θ, hrefl Θ, hpre, hinvΘ, hrcΘ, hsatΘ,
+      fun _ => ⟨MeasLe.refl _, le_refl _⟩, MultiLe.refl⟩
+  obtain ⟨Δ, rc₁, hstepΔ, hcovΔ, hinvΔ, hrcΔ, hsatΔ, hmeasΔ, htΔ⟩ :=
     hstep Θ rc₀ hinvΘ hrcΘ hsatΘ hpre
-  obtain ⟨Λ, rc₂, hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ, hmeasΛ, htΛ⟩ :=
+  obtain ⟨Λ, rc₂, hrun, hrunc, hpreΛ, hinvΛ, hrcΛ, hsatΛ, hmeasΛ, htΛ⟩ :=
     ih Δ (preMeas_lt_of_xStep hstepΔ) rc₁ hinvΔ hrcΔ hsatΔ
-  exact ⟨Λ, rc₂, XPreStar.head hstepΔ hrun, hpreΛ, hinvΛ, hrcΛ, hsatΛ,
+  exact ⟨Λ, rc₂, XPreStar.head hstepΔ hrun, hhead hstepΔ hcovΔ hrunc, hpreΛ, hinvΛ, hrcΛ, hsatΛ,
     fun hb => ⟨MeasLe.trans (hmeasΛ hb).1 (hmeasΔ hb).1,
       le_trans (hmeasΛ hb).2 (hmeasΔ hb).2⟩, MultiLe.trans htΛ htΔ⟩
 
@@ -1957,13 +1960,15 @@ theorem exists_preResolved_of_preData [Subsingleton ι] [∀ τ : S.Srt, Infinit
       XPhaseOkBut Λ rc' ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧ XPreRun P k Λ rc' lv b ∧
       (b → MeasLe R (measOf R rc' lv Λ) (measOf R rc lv Γ) ∧
         rFun Λ rc' lv ≤ rFun Γ rc lv) ∧ MultiLe R (tMulti R lv Λ) (tMulti R lv Γ) := by
-  obtain ⟨Λ, rc', hrun, hpreΛ, ⟨hokΛ, hdataΛ⟩, hrcΛ, hsatΛ, hmeas, ht⟩ :=
+  obtain ⟨Λ, rc', hrun, -, hpreΛ, ⟨hokΛ, hdataΛ⟩, hrcΛ, hsatΛ, hmeas, ht⟩ :=
     exists_preResolved_of_steps (b := b)
       (Inv := fun Θ rc₀ => XPhaseOkBut Θ rc₀ ∧ XPreRun P k Θ rc₀ lv b)
+      (Run := fun _ _ => True) (Cov := fun _ _ => True) (fun _ => trivial)
+      (fun _ _ _ => trivial)
       (fun Θ rc₀ h hrcΘ hsatΘ hpre => by
         obtain ⟨Δ, rc₁, hstepΔ, hokΔ, hrcΔ, hsatΔ, hdataΔ, hmeasΔ, htΔ⟩ :=
           exists_pre_step_of_preData i₀ hP h.1 hrcΘ hsatΘ h.2 hpre
-        exact ⟨Δ, rc₁, hstepΔ, ⟨hokΔ, hdataΔ⟩, hrcΔ, hsatΔ, hmeasΔ, htΔ⟩)
+        exact ⟨Δ, rc₁, hstepΔ, trivial, ⟨hokΔ, hdataΔ⟩, hrcΔ, hsatΔ, hmeasΔ, htΔ⟩)
       Γ rc ⟨hinv, hdata⟩ hrc hsat
   exact ⟨Λ, rc', hrun, hpreΛ, hokΛ, hrcΛ, hsatΛ, hdataΛ, hmeas, ht⟩
 
