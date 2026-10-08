@@ -278,4 +278,124 @@ theorem avoids_of_not_isTestShape (h : XTestFresh X Y x y Γ) {it : XItem S α �
 
 end Avoids
 
+/-! ## The clause travels
+
+A rule's target is the source substituted, with items added. So the clause travels for one reason,
+read off the calculus above: an item of the target is either new — and then it avoids the four names
+because what it is built from does — or the image of an item of the source, and then it is listed if
+its original was and avoids the names if its original did, the substitution's images avoiding them
+wherever its argument does.
+
+Stating it this way keeps the ten rules apart from the bookkeeping: each rule has to say which items
+of its target are new, that it fixes the listed ones, and that its substitution does not reach the
+four names. Nothing else.
+-/
+
+section Travels
+
+variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {Γ Δ : XSystem S α ι}
+  {L : List (XItem S α ι)}
+
+/-- **The clause travels along a substitution of the recipes.** -/
+theorem xTestOnly_substSo {ρ : Subst S α α} (h : XTestOnly X Y x y Γ L)
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substSo ρ jt) ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (hfix : ∀ jt ∈ L, XItem.substSo ρ jt = jt)
+    (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y) :
+    XTestOnly X Y x y Δ L := by
+  refine xTestOnly_of_items fun it hit => ?_
+  rcases hitems it hit with ⟨jt, hjt, rfl⟩ | hav
+  · by_cases hjL : jt ∈ L
+    · exact Or.inl ((hfix jt hjL).symm ▸ hjL)
+    · refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hc => h jt hjt hjL p hc hp)
+        fun q hq p hp => hρ q (fun hc => h jt hjt hjL q hc (Or.inl (Or.inr hq))) p hp)
+  · exact Or.inr hav
+
+/-- **And along a substitution of the values.** -/
+theorem xTestOnly_substFo {μ : Subst S α α} (h : XTestOnly X Y x y Γ L)
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substFo μ jt) ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
+    (hfix : ∀ jt ∈ L, XItem.substFo μ jt = jt)
+    (hμ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (μ q.1 q.2).varFinset, p ∉ xTestVars X Y x y) :
+    XTestOnly X Y x y Δ L := by
+  refine xTestOnly_of_items fun it hit => ?_
+  rcases hitems it hit with ⟨jt, hjt, rfl⟩ | hav
+  · by_cases hjL : jt ∈ L
+    · exact Or.inl ((hfix jt hjL).symm ▸ hjL)
+    · refine Or.inr (XItem.allVars_substFo_avoids (fun p hp hc => h jt hjt hjL p hc hp)
+        fun q hq p hp => hμ q (fun hc => h jt hjt hjL q hc (Or.inl (Or.inl hq))) p hp)
+  · exact Or.inr hav
+
+end Travels
+
+/-! ## The four names are the system's own
+
+A rule that invents a variable asks it to be fresh for `var(Σ)`, and that is how the four names are
+kept out of what a rule mints: each of them is a variable of the system, in each of the three
+shapes. (`X` and `Y` as names a constraint or a record introduces, `x` and `y` in a value or as the
+name a record resolves.)
+-/
+
+section Mem
+
+variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {Γ : XSystem S α ι}
+
+/-- A name a constraint introduces is a variable of the system. -/
+theorem mem_xVars_of_dedName {υ : S.Srt} {Z : α υ} {t : Val S α ι υ}
+    (hit : (XItem.ded Z t : XItem S α ι) ∈ Γ) : (⟨υ, Z⟩ : Sigma α) ∈ xVars Γ :=
+  mem_xVars_of_mem_allVars hit (Or.inr rfl)
+
+/-- A name a first-order record resolves is one. -/
+theorem mem_xVars_of_solFoName {υ : S.Srt} {z : α υ} {t : Val S α ι υ}
+    (hit : (XItem.solFo z t : XItem S α ι) ∈ Γ) : (⟨υ, z⟩ : Sigma α) ∈ xVars Γ :=
+  mem_xVars_of_mem_allVars hit (Or.inr rfl)
+
+/-- And a name a second-order record resolves. -/
+theorem mem_xVars_of_solSoName {υ : S.Srt} {Z : α υ} {M : Term S α υ}
+    (hit : (XItem.solSo Z M : XItem S α ι) ∈ Γ) : (⟨υ, Z⟩ : Sigma α) ∈ xVars Γ :=
+  mem_xVars_of_mem_allVars hit (Or.inr rfl)
+
+/-- **Form (a)'s four names are variables of the system.** -/
+theorem XStdA.mem_xVars [Nonempty ι] (h : XStdA X Y x y Γ) :
+    ∀ p ∈ xTestVars X Y x y, p ∈ xVars Γ := by
+  intro p hp
+  rcases mem_xTestVars_iff.mp hp with rfl | rfl | rfl | rfl
+  · exact mem_xVars_of_dedName h.1
+  · exact mem_xVars_of_dedName h.2.1
+  · exact mem_xVars_of_ded h.1
+  · exact mem_xVars_of_ded h.2.1
+
+/-- **Form (b)'s are.** -/
+theorem XStdB.mem_xVars [Nonempty ι] (h : XStdB X Y x y Γ) :
+    ∀ p ∈ xTestVars X Y x y, p ∈ xVars Γ := by
+  intro p hp
+  rcases mem_xTestVars_iff.mp hp with rfl | rfl | rfl | rfl
+  · exact mem_xVars_of_dedName h.1
+  · exact mem_xVars_of_dedName h.2.1
+  · exact mem_xVars_of_ded h.1
+  · exact mem_xVars_of_solFoName h.2.2.1
+
+/-- **And form (c)'s.** -/
+theorem XStdC.mem_xVars [Nonempty ι] (h : XStdC X Y x y Γ) :
+    ∀ p ∈ xTestVars X Y x y, p ∈ xVars Γ := by
+  intro p hp
+  rcases mem_xTestVars_iff.mp hp with rfl | rfl | rfl | rfl
+  · exact mem_xVars_of_dedName h.1
+  · exact mem_xVars_of_solSoName h.2.2.1
+  · exact mem_xVars_of_ded h.1
+  · exact mem_xVars_of_solFoName h.2.1
+
+/-- **So a standard system's are.** -/
+theorem XStandard.mem_xVars [Nonempty ι] (h : XStandard X Y x y Γ) :
+    ∀ p ∈ xTestVars X Y x y, p ∈ xVars Γ := by
+  rcases h with h | h | h | h
+  · exact h.mem_xVars
+  · exact h.mem_xVars
+  · exact h.mem_xVars
+  · exact fun p hp => h.mem_xVars p (by rwa [xTestVars_swap])
+
+end Mem
+
 end Procedure
