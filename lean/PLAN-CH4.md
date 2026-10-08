@@ -448,9 +448,9 @@ part a Lean development cannot state without a machine model.
    closed under the rules (finding 145, **done** — seven readings, made free by the frame), forms
    (b) and (c) have to list the normalisation condition `Constrain` leaves on the test's surviving
    variable (finding 146, **done** — with the obligation it puts on the witness, `hAnorm`, carried
-   by `prop:syst_resolus`(2)'s forward half), and the test's equality has to occur once for the
-   definition to be read on lists at all (finding 147, **carried as a hypothesis** of
-   `XStandard.constrain`).
+   by `prop:syst_resolus`(2)'s forward half), and the clause has to tolerate the items `Constrain`
+   leaves that no form lists (finding 147, **done** — `XItem.IsTestSpent`, which is what makes the
+   disjunction closed with nothing carried beside it).
 
    **The ten rules are proved** (`Procedure/Travel.lean`): the three shapes are defined, form (a)
    is proved at the encoding (`xStdA_ofCSystemW`) and at the tool's input (`xStdA_withTest`), each
@@ -7617,21 +7617,33 @@ Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), fou
    Definition 4.7 lists. `XTestOnly` then fails at it, and the system the step leaves is not
    standard.
 
-   It is an invariant and not a repair of the definition: **no rule of the procedure creates an
-   equality constraint.** `Relate` and the two `Context` rules append constraints, equations of `Ψ`
-   and normalisation conditions; `Narrowing` maps the items it has, and the image of an item
-   avoiding the four names avoids them still; `Constrain` removes one and `Discard` turns a rule
-   into an equation of `Ψ`. So a derivation from an encoded initial system — where the only
-   equality naming the test is the one `sTest` appends, the rest of the system being over variables
-   the test's two are fresh for — never has a second copy. What is owed is to carry that along
-   `XStdStar` when the travelling proof is assembled: one more invariant beside `XStandard`, proved
-   rule by rule the way the `only` clause already is.
+   Two ways out. **(A)** carry "the test's equality occurs once" as an invariant beside
+   `XStandard` — true of the systems the procedure reaches, since no rule of it ever *creates* an
+   equality constraint, but one more thing to thread rule by rule along `XStdStar`, with
+   multiplicity bookkeeping under the maps the rules apply. **(B)** read the clause so that it
+   **tolerates** the items `Constrain` leaves behind that no form lists.
 
-   The alternative is to put the multiplicity into the shapes — `XStdFrame` with a field saying
-   each listed item occurs once — and pay for it in all ten rules. That is finding 111's trade
-   again: positional (here, multiplicity) data the thesis' sets do not carry, against a hypothesis
-   carried from outside. The hypothesis is the cheaper side, and it is also the more honest one:
-   it says exactly what the set-based reading was silently using.
+   **(B) is done**, and it is the better answer. The tolerated items are `XItem.IsTestSpent`: an
+   equality between a variable and itself, and a normalisation condition on a bare variable — the
+   two kinds of item the rule can leave at the test when it fires at an equality that was already
+   solved (and the second is also exactly what it appends on the value it keeps, finding 146). The
+   tolerance costs almost nothing, for two reasons. Both kinds are **test-shaped**, so `XTestFresh`
+   — which is what every avoidance fact the eight rules that never touch the test reads off — does
+   not notice them. And both are *about one name* and settled: an equality between a variable and
+   itself holds under every assignment (`Val.Eqv.refl`, which is the new case of
+   `xItemOk_retest`), and a normalisation condition is finding 146's obligation on the witness,
+   which that witness has to meet at the listed one anyway.
+
+   What it buys is that `XStandard` is **closed under the ten rules with nothing carried beside
+   it**: `XStandard.constrain` asks for the rule's own premises and `x ≠ y`, and no more. The firing
+   branch splits in three rather than two — the rule fires at the test's equality (form (a) becomes
+   form (b)), at an equality it has already solved (whose only mgu is the identity, so the step
+   substitutes and records nothing: `XStdFrame.constrain_spent`), or at one that mentions no name of
+   the test (`XStdFrame.constrain_away`).
+
+   The lesson is the one findings 145 and 146 keep teaching, now in its sharpest form: *a shape
+   read off a system has to be closed under the rules, and what closes it is sometimes tolerating
+   what the rules leave rather than forbidding it.*
 
 ## Plan for the rest, and what the encoding should let us cut
 

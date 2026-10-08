@@ -117,6 +117,49 @@ theorem dsubst_subst_comm_of_closing {Zs : List (Sigma α)} {μ : Subst S α α}
 
 end Commute
 
+section Spent
+
+/-- **An item at the test that every assignment settles, or that the forms do not have to list**
+(finding 147). `Constrain` leaves two kinds of item behind that no reading of Definition 4.7 lists:
+the equality it fires at, substituted, when its two sides were already the same variable — which is
+what a *second* copy of the test's equality becomes — and the normalisation condition it appends on
+the value it keeps, when it fires at such an equality.
+
+Tolerating them is what makes the three forms closed under the ten rules with no multiplicity
+invariant beside them, and it costs little for two reasons. Both kinds are **test-shaped**
+(`XItem.IsTestShape.of_isTestSpent`), so every avoidance fact the eight rules that leave the test
+alone read off `XTestFresh` does not notice them. And both are about **one** name: an equality
+between a variable and itself holds under every assignment, and a normalisation condition is
+finding 146's obligation on the witness of `prop:syst_resolus`(2), which that witness has to meet
+at the listed one anyway. -/
+def XItem.IsTestSpent : XItem S α ι → Prop
+  | .eq (τ := υ) u v => ∃ z : α υ, u = (fun _ => Term.var z) ∧ v = fun _ => Term.var z
+  | .norm (τ := υ) t => ∃ z : α υ, t = fun _ => Term.var z
+  | _ => False
+
+@[simp] theorem not_isTestSpent_pub {υ : S.Srt} (w : α υ) :
+    ¬ XItem.IsTestSpent (XItem.pub w : XItem S α ι) := not_false
+
+@[simp] theorem not_isTestSpent_know {υ : S.Srt} (M : Term S α υ) (t : Val S α ι υ) :
+    ¬ XItem.IsTestSpent (XItem.know M t : XItem S α ι) := not_false
+
+@[simp] theorem not_isTestSpent_eqn {υ : S.Srt} (Zs : List (Sigma α)) (M N : Term S α υ) :
+    ¬ XItem.IsTestSpent (XItem.eqn Zs M N : XItem S α ι) := not_false
+
+@[simp] theorem not_isTestSpent_neq {υ : S.Srt} (u v : Val S α ι υ) :
+    ¬ XItem.IsTestSpent (XItem.neq u v : XItem S α ι) := not_false
+
+@[simp] theorem not_isTestSpent_ded {υ : S.Srt} (Z : α υ) (t : Val S α ι υ) :
+    ¬ XItem.IsTestSpent (XItem.ded Z t : XItem S α ι) := not_false
+
+@[simp] theorem not_isTestSpent_solFo {υ : S.Srt} (z : α υ) (t : Val S α ι υ) :
+    ¬ XItem.IsTestSpent (XItem.solFo z t : XItem S α ι) := not_false
+
+@[simp] theorem not_isTestSpent_solSo {υ : S.Srt} (Z : α υ) (M : Term S α υ) :
+    ¬ XItem.IsTestSpent (XItem.solSo Z M : XItem S α ι) := not_false
+
+end Spent
+
 section Standard
 
 variable [DecidableEq (Sigma α)]
@@ -142,9 +185,11 @@ variable {τ : S.Srt}
 def xTestVars (X Y x y : α τ) : Set (Sigma α) :=
   {(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩, ⟨τ, x⟩, ⟨τ, y⟩}
 
-/-- **Nothing but the listed items mentions the four names.** -/
+/-- **Nothing but the listed items — and the ones `Constrain` spends — mentions the four names.**
+The second tolerance is finding 147's: it is what makes the three forms closed under the rules. -/
 def XTestOnly (X Y x y : α τ) (Γ : XSystem S α ι) (L : List (XItem S α ι)) : Prop :=
-  ∀ it ∈ Γ, it ∉ L → ∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars it
+  ∀ it ∈ Γ, it ∉ L → ¬ XItem.IsTestSpent it →
+    ∀ p ∈ xTestVars X Y x y, p ∉ XItem.allVars it
 
 /-- **Definition 4.7, form (a)**: the test is still written as it was — two constraints and the
 equality between what they deduce. This is `sTest`, encoded. -/
@@ -233,7 +278,7 @@ theorem xStdA_ofCSystemW {Γ : CSystem S α ι} {x y : α τ}
   · rw [hdec]; exact List.mem_append_right _ (by simp)
   · rw [hdec]; exact List.mem_append_right _ (by simp)
   · rw [hdec]; exact List.mem_append_right _ (by simp)
-  · intro it hit hnot p hp
+  · intro it hit hnot _ p hp
     rw [hdec] at hit
     rcases List.mem_append.mp hit with hc | hc
     · intro hmem
@@ -340,28 +385,30 @@ theorem retest_agree_rc (hstd : XStdC X Y x y Γ) {it : XItem S α ι} (hit : it
     (hnot : it ∉ [XItem.ded X (fun _ : ι => Term.var x),
       XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X),
       XItem.norm (fun _ : ι => Term.var x)])
+    (hspent : ¬ XItem.IsTestSpent it)
     {p : Sigma α} (hp : p ∈ XItem.allVars it) :
     retestRc rc X Y A p.1 p.2 = rc p.1 p.2 := by
   refine retestRc_of_ne (fun hc => ?_) (fun hc => ?_)
-  · exact hstd.2.2.2.2 it hit hnot ⟨τ, X⟩ (by simp [xTestVars]) (hc ▸ hp)
-  · exact hstd.2.2.2.2 it hit hnot ⟨τ, Y⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2.2 it hit hnot hspent ⟨τ, X⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2.2 it hit hnot hspent ⟨τ, Y⟩ (by simp [xTestVars]) (hc ▸ hp)
 
 /-- **And the values likewise.** -/
 theorem retest_agree_lv (hstd : XStdC X Y x y Γ) {it : XItem S α ι} (hit : it ∈ Γ)
     (hnot : it ∉ [XItem.ded X (fun _ : ι => Term.var x),
       XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X),
       XItem.norm (fun _ : ι => Term.var x)])
+    (hspent : ¬ XItem.IsTestSpent it)
     {p : Sigma α} (hp : p ∈ XItem.allVars it) :
     retestLv lv x y v p.1 p.2 = lv p.1 p.2 := by
   refine retestLv_of_ne (fun hc => ?_) (fun hc => ?_)
-  · exact hstd.2.2.2.2 it hit hnot ⟨τ, x⟩ (by simp [xTestVars]) (hc ▸ hp)
-  · exact hstd.2.2.2.2 it hit hnot ⟨τ, y⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2.2 it hit hnot hspent ⟨τ, x⟩ (by simp [xTestVars]) (hc ▸ hp)
+  · exact hstd.2.2.2.2 it hit hnot hspent ⟨τ, y⟩ (by simp [xTestVars]) (hc ▸ hp)
 
 /-- **The frame is unmoved**: form (c) names no rule of `Φ`. -/
 theorem xFrame_retest (hstd : XStdC X Y x y Γ) :
     xFrame Γ (retestLv lv x y v) = xFrame Γ lv := by
   refine xFrame_congr_lv fun υ w t hmem => isubst_congr_of_vars fun q hq => ?_
-  refine retest_agree_lv (lv := lv) (v := v) hstd hmem (by simp) ?_
+  refine retest_agree_lv (lv := lv) (v := v) hstd hmem (by simp) (by simp) ?_
   exact Or.inl (Or.inl hq)
 
 /-- **And so are the facts.** -/
@@ -369,10 +416,11 @@ theorem xFacts_retest (hstd : XStdC X Y x y Γ) :
     xFacts (retestRc rc X Y A) (retestLv lv x y v) Γ = xFacts rc lv Γ := by
   refine xFacts_congr_know fun υ M t hmem => ⟨?_, ?_⟩
   · refine Term.subst_congr fun q hq => ?_
-    exact retest_agree_rc (rc := rc) (A := A) hstd hmem (by simp)
+    exact retest_agree_rc (rc := rc) (A := A) hstd hmem (by simp) (by simp)
       (Or.inl (Or.inr (Finset.mem_coe.mpr hq)))
   · refine isubst_congr_of_vars fun q hq => ?_
-    exact retest_agree_lv (lv := lv) (v := v) hstd hmem (by simp) (Or.inl (Or.inl hq))
+    exact retest_agree_lv (lv := lv) (v := v) hstd hmem (by simp) (by simp)
+      (Or.inl (Or.inl hq))
 
 end Untouched
 
@@ -419,25 +467,27 @@ theorem xSubstSo_retest_eqn (hstd : XStdC X Y x y Γ) :
       XItem.solFo y (fun _ : ι => Term.var x), XItem.solSo Y (Term.var X),
       XItem.norm (fun _ : ι => Term.var x)] := by
     cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
+  have hspent : ¬ XItem.IsTestSpent jt := by
+    cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
   have heq : XItem.substSo rc jt = XItem.substSo (retestRc rc X Y A) jt := by
     cases jt with
     | know M t =>
       rw [XItem.substSo, XItem.substSo, Term.subst_congr (σ := rc)
         (θ := retestRc rc X Y A) fun q hq =>
-          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot
+          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot hspent
             (Or.inl (Or.inr (Finset.mem_coe.mpr hq)))).symm]
     | eqn Zs M N =>
       rw [XItem.substSo, XItem.substSo,
         Term.subst_congr (σ := rc) (θ := retestRc rc X Y A) (t := M) fun q hq =>
-          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot
+          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot hspent
             (Or.inl (Or.inr (Or.inl (Finset.mem_coe.mpr hq))))).symm,
         Term.subst_congr (σ := rc) (θ := retestRc rc X Y A) (t := N) fun q hq =>
-          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot
+          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot hspent
             (Or.inl (Or.inr (Or.inr (Finset.mem_coe.mpr hq))))).symm]
     | solSo Z M =>
       rw [XItem.substSo, XItem.substSo, Term.subst_congr (σ := rc)
         (θ := retestRc rc X Y A) fun q hq =>
-          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot
+          (retest_agree_rc (rc := rc) (A := A) hstd hjt hnot hspent
             (Or.inl (Or.inr (Finset.mem_coe.mpr hq)))).symm]
     | _ => rfl
   rw [heq]
@@ -473,10 +523,10 @@ theorem xEqv_close_of_eqn (hstd : XStdC X Y x y Γ) {Zs : List (Sigma α)}
       [XItem.ded X (fun _ : ι => Term.var x), XItem.solFo y (fun _ : ι => Term.var x),
         XItem.solSo Y (Term.var X), XItem.norm (fun _ : ι => Term.var x)] := by simp
   have hM : M.subst (retestRc rc X Y A') = M.subst rc :=
-    Term.subst_congr fun q hq => retest_agree_rc (rc := rc) (A := A') hstd hit hnot
+    Term.subst_congr fun q hq => retest_agree_rc (rc := rc) (A := A') hstd hit hnot (by simp)
       (Or.inl (Or.inr (Or.inl (Finset.mem_coe.mpr hq))))
   have hN : N.subst (retestRc rc X Y A') = N.subst rc :=
-    Term.subst_congr fun q hq => retest_agree_rc (rc := rc) (A := A') hstd hit hnot
+    Term.subst_congr fun q hq => retest_agree_rc (rc := rc) (A := A') hstd hit hnot (by simp)
       (Or.inl (Or.inr (Or.inr (Finset.mem_coe.mpr hq))))
   rw [← hM, ← hN]
   exact (XEqv.step (List.mem_map_of_mem (f := XItem.substSo (retestRc rc X Y A')) hit)
@@ -520,10 +570,34 @@ theorem xItemOk_retest (hstd : XStdC X Y x y Γ)
     · change ∀ i, Normal R (Val.isubst (retestLv lv x y v) (fun _ : ι => Term.var x) i)
       rw [isubst_var, retestLv_fst hxy, hv]
       exact hAnorm
+  by_cases hspent : XItem.IsTestSpent it
+  · -- an item `Constrain` spent (finding 147): an equality between a variable and itself, which
+    -- every assignment settles, or a normalisation condition, which is `hAnorm`'s business
+    cases it with
+    | @eq υ u w =>
+      obtain ⟨z, rfl, rfl⟩ := hspent
+      exact Val.Eqv.refl _
+    | @norm υ t =>
+      obtain ⟨z, rfl⟩ := hspent
+      change ∀ i, Normal R (Val.isubst (retestLv lv x y v) (fun _ : ι => Term.var z) i)
+      rw [isubst_var]
+      by_cases hzx : (⟨υ, z⟩ : Sigma α) = ⟨τ, x⟩
+      · obtain rfl : υ = τ := congrArg Sigma.fst hzx
+        obtain rfl : z = x := by simpa using hzx
+        rw [retestLv_fst hxy, hv]
+        exact hAnorm
+      · by_cases hzy : (⟨υ, z⟩ : Sigma α) = ⟨τ, y⟩
+        · obtain rfl : υ = τ := congrArg Sigma.fst hzy
+          obtain rfl : z = y := by simpa using hzy
+          rw [retestLv_snd, hv]
+          exact hAnorm
+        · rw [retestLv_of_ne hzx hzy]
+          exact h
+    | _ => exact absurd hspent (by simp)
   · have hlv : ∀ q ∈ XItem.allVars it, retestLv lv x y v q.1 q.2 = lv q.1 q.2 :=
-      fun q hq => retest_agree_lv hstd hit hnot hq
+      fun q hq => retest_agree_lv hstd hit hnot hspent hq
     have hrc : ∀ q ∈ XItem.allVars it, retestRc rc X Y A q.1 q.2 = rc q.1 q.2 :=
-      fun q hq => retest_agree_rc hstd hit hnot hq
+      fun q hq => retest_agree_rc hstd hit hnot hspent hq
     have hval : ∀ {υ : S.Srt} (t : Val S α ι υ), Val.vars t ⊆ XItem.valVars it →
         Val.isubst (retestLv lv x y v) t = Val.isubst lv t := fun t ht =>
       isubst_congr_of_vars fun q hq => hlv q (Or.inl (Or.inl (ht hq)))

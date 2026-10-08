@@ -204,21 +204,25 @@ section Clause
 
 variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ}
 
-/-- **Establishing the clause**: each item of the system is listed, or avoids the four names. -/
+/-- **Establishing the clause**: each item of the system is listed, spent, or avoids the four
+names. -/
 theorem xTestOnly_of_items {Γ : XSystem S α ι} {L : List (XItem S α ι)}
-    (h : ∀ it ∈ Γ, it ∈ L ∨ ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y) :
+    (h : ∀ it ∈ Γ, it ∈ L ∨ XItem.IsTestSpent it ∨
+      ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y) :
     XTestOnly X Y x y Γ L := by
-  intro it hit hL p hp hpit
-  exact (h it hit).elim (fun hc => absurd hc hL) fun hc => hc p hpit hp
+  intro it hit hL hsp p hp hpit
+  rcases h it hit with hc | hc | hc
+  exacts [absurd hc hL, absurd hc hsp, hc p hpit hp]
 
-/-- **Using it**: an item that mentions one of the four names is one of the listed ones. This is
-what rules out a rule firing at the test — the rules read a constraint's value, and the only items
-whose values mention `x` or `y` are the test's own. -/
+/-- **Using it**: an item that mentions one of the four names is one of the listed ones, or one
+`Constrain` spent. This is what rules out a rule firing at the test — the rules read a constraint's
+value, and the only items whose values mention `x` or `y` are the test's own. -/
 theorem mem_of_mem_allVars_of_xTestOnly {Γ : XSystem S α ι} {L : List (XItem S α ι)}
     (h : XTestOnly X Y x y Γ L) {it : XItem S α ι} (hit : it ∈ Γ) {p : Sigma α}
-    (hp : p ∈ xTestVars X Y x y) (hpit : p ∈ XItem.allVars it) : it ∈ L := by
+    (hp : p ∈ xTestVars X Y x y) (hpit : p ∈ XItem.allVars it) :
+    it ∈ L ∨ XItem.IsTestSpent it := by
   by_contra hc
-  exact h it hit hc p hp hpit
+  exact h it hit (fun hd => hc (Or.inl hd)) (fun hd => hc (Or.inr hd)) p hp hpit
 
 end Clause
 
@@ -239,8 +243,6 @@ item the rule fired at: they have a test shape and it has none (`ne_of_isTestSha
 
 section Shape
 
-variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {Γ : XSystem S α ι}
-
 /-- **The shape of an item the test may own**: a constraint, an equality constraint, a record or a
 normalisation condition, with a bare variable for its value.
 
@@ -254,6 +256,19 @@ def XItem.IsTestShape : XItem S α ι → Prop
   | .solSo (τ := υ) _ M => ∃ Z : α υ, M = Term.var Z
   | .norm (τ := υ) t => ∃ z : α υ, t = fun _ => Term.var z
   | _ => False
+
+/-- **An item `Constrain` spends has a test shape**, which is why nothing resting on `XTestFresh`
+sees the tolerance finding 147 asks for. -/
+theorem XItem.IsTestShape.of_isTestSpent {it : XItem S α ι} (h : XItem.IsTestSpent it) :
+    XItem.IsTestShape it := by
+  cases it with
+  | eq u v =>
+    obtain ⟨z, rfl, rfl⟩ := h
+    exact ⟨⟨z, rfl⟩, ⟨z, rfl⟩⟩
+  | norm t => exact h
+  | _ => exact h.elim
+
+variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {Γ : XSystem S α ι}
 
 /-- **And the clause the rules read**: an item mentioning one of the four names has that shape. -/
 def XTestFresh (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
@@ -270,7 +285,9 @@ theorem XStdA.testFresh (h : XStdA X Y x y Γ) : XTestFresh X Y x y Γ := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hL
     rcases hL with rfl | rfl | rfl
     exacts [⟨x, rfl⟩, ⟨y, rfl⟩, ⟨⟨x, rfl⟩, ⟨y, rfl⟩⟩]
-  · exact Or.inl (h.2.2.2 it hit hL)
+  · by_cases hsp : XItem.IsTestSpent it
+    · exact Or.inr (XItem.IsTestShape.of_isTestSpent hsp)
+    · exact Or.inl (h.2.2.2 it hit hL hsp)
 
 /-- **Form (b) gives it**: the two constraints ask for the same bare variable and the record keeps
 it. -/
@@ -283,7 +300,9 @@ theorem XStdB.testFresh (h : XStdB X Y x y Γ) : XTestFresh X Y x y Γ := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hL
     rcases hL with rfl | rfl | rfl | rfl
     exacts [⟨x, rfl⟩, ⟨x, rfl⟩, ⟨x, rfl⟩, ⟨x, rfl⟩]
-  · exact Or.inl (h.2.2.2.2 it hit hL)
+  · by_cases hsp : XItem.IsTestSpent it
+    · exact Or.inr (XItem.IsTestShape.of_isTestSpent hsp)
+    · exact Or.inl (h.2.2.2.2 it hit hL hsp)
 
 /-- **And form (c)**: one constraint, and the two records. -/
 theorem XStdC.testFresh (h : XStdC X Y x y Γ) : XTestFresh X Y x y Γ := by
@@ -295,7 +314,9 @@ theorem XStdC.testFresh (h : XStdC X Y x y Γ) : XTestFresh X Y x y Γ := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hL
     rcases hL with rfl | rfl | rfl | rfl
     exacts [⟨x, rfl⟩, ⟨x, rfl⟩, ⟨X, rfl⟩, ⟨x, rfl⟩]
-  · exact Or.inl (h.2.2.2.2 it hit hL)
+  · by_cases hsp : XItem.IsTestSpent it
+    · exact Or.inr (XItem.IsTestShape.of_isTestSpent hsp)
+    · exact Or.inl (h.2.2.2.2 it hit hL hsp)
 
 end Shape
 
@@ -308,6 +329,14 @@ no name of the test, which is what every rule but `Constrain` and `Coalesce` rea
 -/
 
 section NoShape
+
+/-- **And a substitution of the recipes leaves it alone**, a spent item carrying no recipe. -/
+theorem XItem.substSo_eq_self_of_isTestSpent {ρ : Subst S α α} {it : XItem S α ι}
+    (h : XItem.IsTestSpent it) : XItem.substSo ρ it = it := by
+  cases it with
+  | eq u v => rfl
+  | norm t => rfl
+  | _ => exact h.elim
 
 @[simp] theorem not_isTestShape_pub {υ : S.Srt} (w : α υ) :
     ¬ XItem.IsTestShape (XItem.pub w : XItem S α ι) := not_false
@@ -361,37 +390,93 @@ section Travels
 variable [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {Γ Δ : XSystem S α ι}
   {L : List (XItem S α ι)}
 
+/-- **A spent item stays spent, or stops mentioning the four names.** It is about one variable: a
+substitution of the values that fixes the four names leaves it as it is when that variable is one
+of them, and sends it to an item built from the substitution's image when it is not — and those
+images avoid the four names. -/
+theorem isTestSpent_or_avoids_substFo {μ : Subst S α α} {it : XItem S α ι}
+    (hfixv : ∀ p ∈ xTestVars X Y x y, μ p.1 p.2 = Term.var p.2)
+    (hμ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (μ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
+    (hsp : XItem.IsTestSpent it) :
+    XItem.IsTestSpent (XItem.substFo μ it) ∨
+      ∀ p ∈ XItem.allVars (XItem.substFo μ it), p ∉ xTestVars X Y x y := by
+  have key : ∀ (υ : S.Srt) (z : α υ),
+      (∃ w : α υ, Val.isubst (diag μ) (fun _ : ι => Term.var z) = fun _ => Term.var w) ∨
+        ∀ p ∈ Val.vars (Val.isubst (diag μ) (fun _ : ι => Term.var z) : Val S α ι υ),
+          p ∉ xTestVars X Y x y := by
+    intro υ z
+    by_cases hz : (⟨υ, z⟩ : Sigma α) ∈ xTestVars X Y x y
+    · refine Or.inl ⟨z, funext fun i => ?_⟩
+      rw [isubst_diag_apply, Term.subst_var, hfixv _ hz]
+    · refine Or.inr fun p hp hpt => ?_
+      obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
+      exact hμ ⟨υ, z⟩ hz p (Finset.mem_coe.mp hpi) hpt
+  cases it with
+  | @eq υ u v =>
+    obtain ⟨z, rfl, rfl⟩ := hsp
+    rcases key υ z with ⟨w, hw⟩ | hav
+    · exact Or.inl ⟨w, hw, hw⟩
+    · refine Or.inr fun p hp hpt => ?_
+      rcases hp with (hp | hp) | hp
+      · rcases hp with hp | hp
+        exacts [hav p hp hpt, hav p hp hpt]
+      · exact absurd hp (by simp [XItem.substFo, XItem.recipeVars])
+      · exact absurd hp (by simp [XItem.substFo, XItem.intro, XItem.bound])
+  | @norm υ t =>
+    obtain ⟨z, rfl⟩ := hsp
+    rcases key υ z with ⟨w, hw⟩ | hav
+    · exact Or.inl ⟨w, hw⟩
+    · refine Or.inr fun p hp hpt => ?_
+      rcases hp with (hp | hp) | hp
+      · exact hav p hp hpt
+      · exact absurd hp (by simp [XItem.substFo, XItem.recipeVars])
+      · exact absurd hp (by simp [XItem.substFo, XItem.intro, XItem.bound])
+  | _ => exact hsp.elim
+
 /-- **The clause travels along a substitution of the recipes.** -/
 theorem xTestOnly_substSo {ρ : Subst S α α} (h : XTestOnly X Y x y Γ L)
-    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substSo ρ jt) ∨
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substSo ρ jt) ∨ XItem.IsTestSpent it ∨
       ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
     (hfix : ∀ jt ∈ L, XItem.substSo ρ jt = jt)
     (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
       ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y) :
     XTestOnly X Y x y Δ L := by
   refine xTestOnly_of_items fun it hit => ?_
-  rcases hitems it hit with ⟨jt, hjt, rfl⟩ | hav
+  rcases hitems it hit with ⟨jt, hjt, rfl⟩ | hsp | hav
   · by_cases hjL : jt ∈ L
     · exact Or.inl ((hfix jt hjL).symm ▸ hjL)
-    · refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hc => h jt hjt hjL p hc hp)
-        fun q hq p hp => hρ q (fun hc => h jt hjt hjL q hc (Or.inl (Or.inr hq))) p hp)
-  · exact Or.inr hav
+    by_cases hjsp : XItem.IsTestSpent jt
+    · -- a spent item carries no recipe, so the substitution leaves it as it is
+      exact Or.inr (Or.inl (by rw [XItem.substSo_eq_self_of_isTestSpent hjsp]; exact hjsp))
+    · refine Or.inr (Or.inr (XItem.allVars_substSo_avoids
+        (fun p hp hc => h jt hjt hjL hjsp p hc hp)
+        fun q hq p hp => hρ q (fun hc => h jt hjt hjL hjsp q hc (Or.inl (Or.inr hq))) p hp))
+  · exact Or.inr (Or.inl hsp)
+  · exact Or.inr (Or.inr hav)
 
 /-- **And along a substitution of the values.** -/
 theorem xTestOnly_substFo {μ : Subst S α α} (h : XTestOnly X Y x y Γ L)
-    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substFo μ jt) ∨
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substFo μ jt) ∨ XItem.IsTestSpent it ∨
       ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
     (hfix : ∀ jt ∈ L, XItem.substFo μ jt = jt)
+    (hfixv : ∀ p ∈ xTestVars X Y x y, μ p.1 p.2 = Term.var p.2)
     (hμ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
       ∀ p ∈ (μ q.1 q.2).varFinset, p ∉ xTestVars X Y x y) :
     XTestOnly X Y x y Δ L := by
   refine xTestOnly_of_items fun it hit => ?_
-  rcases hitems it hit with ⟨jt, hjt, rfl⟩ | hav
+  rcases hitems it hit with ⟨jt, hjt, rfl⟩ | hsp | hav
   · by_cases hjL : jt ∈ L
     · exact Or.inl ((hfix jt hjL).symm ▸ hjL)
-    · refine Or.inr (XItem.allVars_substFo_avoids (fun p hp hc => h jt hjt hjL p hc hp)
-        fun q hq p hp => hμ q (fun hc => h jt hjt hjL q hc (Or.inl (Or.inl hq))) p hp)
-  · exact Or.inr hav
+    by_cases hjsp : XItem.IsTestSpent jt
+    · -- a spent item is about one variable: either the substitution fixes it, and the item is
+      -- spent still, or it does not, and then the image mentions no name of the test
+      exact Or.inr (isTestSpent_or_avoids_substFo hfixv hμ hjsp)
+    · refine Or.inr (Or.inr (XItem.allVars_substFo_avoids
+        (fun p hp hc => h jt hjt hjL hjsp p hc hp)
+        fun q hq p hp => hμ q (fun hc => h jt hjt hjL hjsp q hc (Or.inl (Or.inl hq))) p hp))
+  · exact Or.inr (Or.inl hsp)
+  · exact Or.inr (Or.inr hav)
 
 end Travels
 
@@ -500,9 +585,31 @@ theorem XItem.substFo_ded_apply (μ : Subst S α α) {υ : S.Srt} (Z z : α υ) 
     XItem.substFo μ (XItem.ded Z (fun _ : ι => Term.var z))
       = XItem.ded Z (fun _ : ι => μ υ z) := rfl
 
+theorem XItem.substFo_eq_apply (μ : Subst S α α) {υ : S.Srt} (z w : α υ) :
+    XItem.substFo μ (XItem.eq (fun _ : ι => Term.var z) (fun _ : ι => Term.var w))
+      = XItem.eq (fun _ : ι => μ υ z) (fun _ : ι => μ υ w) := rfl
+
 theorem XItem.substFo_norm_apply (μ : Subst S α α) {υ : S.Srt} (z : α υ) :
     XItem.substFo μ (XItem.norm (fun _ : ι => Term.var z) : XItem S α ι)
       = XItem.norm (fun _ : ι => μ υ z) := rfl
+
+/-- **A spent item stays spent under a substitution of the values that renames** — which is what
+`Constrain` applies when it fires at the test, its mgu sending the two variables to one of them. -/
+theorem isTestSpent_substFo_of_var {μ : Subst S α α} {it : XItem S α ι}
+    (hvar : ∀ (υ : S.Srt) (q : α υ), ∃ w : α υ, μ υ q = Term.var w)
+    (h : XItem.IsTestSpent it) : XItem.IsTestSpent (XItem.substFo μ it) := by
+  cases it with
+  | @eq υ u v =>
+    obtain ⟨z, rfl, rfl⟩ := h
+    obtain ⟨w, hw⟩ := hvar υ z
+    rw [XItem.substFo_eq_apply, hw]
+    exact ⟨w, rfl, rfl⟩
+  | @norm υ t =>
+    obtain ⟨z, rfl⟩ := h
+    obtain ⟨w, hw⟩ := hvar υ z
+    rw [XItem.substFo_norm_apply, hw]
+    exact ⟨w, rfl⟩
+  | _ => exact h.elim
 
 /-- And a constraint, an equality constraint or a first-order record is fixed by a substitution of
 the values fixing the variables it asks for. -/
@@ -559,7 +666,7 @@ theorem XStdFrame.congr {X' Y' x' y' : α τ}
     (hperm : xTestVars X' Y' x' y' = xTestVars X Y x y) (h : XStdFrame X Y x y Γ L) :
     XStdFrame X' Y' x' y' Γ L where
   mem := h.mem
-  only := fun it hit hL p hp => h.only it hit hL p (hperm ▸ hp)
+  only := fun it hit hL hsp p hp => h.only it hit hL hsp p (hperm ▸ hp)
   names := fun it hit p hp => hperm.symm ▸ h.names it hit p hp
   shape := h.shape
   covers := fun p hp => h.covers p (hperm ▸ hp)
@@ -569,7 +676,25 @@ theorem XStdFrame.testFresh (h : XStdFrame X Y x y Γ L) : XTestFresh X Y x y Γ
   intro it hit
   by_cases hL : it ∈ L
   · exact Or.inr (h.shape it hL)
-  · exact Or.inl (h.only it hit hL)
+  by_cases hsp : XItem.IsTestSpent it
+  · exact Or.inr (XItem.IsTestShape.of_isTestSpent hsp)
+  · exact Or.inl (h.only it hit hL hsp)
+
+/-- **An item of the system that mentions one of the four names has a test shape.** -/
+theorem XStdFrame.isTestShape_of_mem_allVars (h : XStdFrame X Y x y Γ L) {it : XItem S α ι}
+    (hit : it ∈ Γ) {p : Sigma α} (hp : p ∈ xTestVars X Y x y)
+    (hpit : p ∈ XItem.allVars it) : XItem.IsTestShape it :=
+  (h.testFresh it hit).resolve_left fun hav => hav p hp hpit
+
+/-- **An item of the system is listed, spent, or mentions no name of the test** — the clause read
+as the three-way choice every rule's `xTestOnly_of_items` wants. -/
+theorem XStdFrame.cases_item (h : XStdFrame X Y x y Γ L) {it : XItem S α ι} (hit : it ∈ Γ) :
+    it ∈ L ∨ XItem.IsTestSpent it ∨ ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y := by
+  by_cases hL : it ∈ L
+  · exact Or.inl hL
+  by_cases hsp : XItem.IsTestSpent it
+  · exact Or.inr (Or.inl hsp)
+  · exact Or.inr (Or.inr fun p hp hpt => h.only it hit hL hsp p hpt hp)
 
 /-- **And the four names are the system's own.** -/
 theorem XStdFrame.mem_xVars (h : XStdFrame X Y x y Γ L) :
@@ -605,7 +730,7 @@ theorem XStdFrame.substSo (h : XStdFrame X Y x y Γ L) {ρ : Subst S α α}
     (hfix : ∀ p ∈ xTestVars X Y x y, ρ p.1 p.2 = Term.var p.2)
     (hρ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
       ∀ p ∈ (ρ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
-    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substSo ρ jt) ∨
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substSo ρ jt) ∨ XItem.IsTestSpent it ∨
       ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
     (hmem : ∀ it ∈ L, it ∈ Δ) : XStdFrame X Y x y Δ L where
   mem := hmem
@@ -619,11 +744,11 @@ theorem XStdFrame.substFo (h : XStdFrame X Y x y Γ L) {μ : Subst S α α}
     (hfix : ∀ p ∈ xTestVars X Y x y, μ p.1 p.2 = Term.var p.2)
     (hμ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
       ∀ p ∈ (μ q.1 q.2).varFinset, p ∉ xTestVars X Y x y)
-    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substFo μ jt) ∨
+    (hitems : ∀ it ∈ Δ, (∃ jt ∈ Γ, it = XItem.substFo μ jt) ∨ XItem.IsTestSpent it ∨
       ∀ p ∈ XItem.allVars it, p ∉ xTestVars X Y x y)
     (hmem : ∀ it ∈ L, it ∈ Δ) : XStdFrame X Y x y Δ L where
   mem := hmem
-  only := xTestOnly_substFo h.only hitems (h.fix_substFo hfix) hμ
+  only := xTestOnly_substFo h.only hitems (h.fix_substFo hfix) hfix hμ
   shape := h.shape
   names := h.names
   covers := h.covers
@@ -1086,14 +1211,14 @@ theorem XStdFrame.imitate {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {Z : α �
       (jt := XItem.ded Z (fun j => Term.app f hf fun i => ts i j)) hjt with hc | hc | rfl
     · exact Or.inl ⟨jt, hc, rfl⟩
     · obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hc
-      refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq => ?_)
+      refine Or.inr (Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq => ?_))
       · rcases hp with (hp | hp) | hp
         · exact hmatch p hpt (hts i p hp)
         · exact absurd hp (by simp [XItem.recipeVars])
         · obtain rfl : p = (⟨S.argSort f i, Xs i⟩ : Sigma α) := (Option.some.inj hp).symm
           exact hXsne i hpt
       · exact absurd hq (by simp [XItem.recipeVars])
-    · refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq p hp => ?_)
+    · refine Or.inr (Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq p hp => ?_))
       · rcases hp with (hp | hp) | hp
         · exact absurd hp (by simp [XItem.valVars])
         · exact hMvars p hpt hp
@@ -1160,8 +1285,8 @@ theorem XStdFrame.project {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {Z : α �
       rcases mem_cons_or_eq_of_mem_cons
         (jt := XItem.ded Z (fun j => Term.app f hf fun i => ts i j)) hjt with hc | rfl
       · exact Or.inl ⟨jt, hc, rfl⟩
-      · exact Or.inr (XItem.allVars_substSo_avoids hsolSo
-          fun q hq p hp => himgρ q (fun hc => hMvars q hc hq) p hp)
+      · exact Or.inr (Or.inr (XItem.allVars_substSo_avoids hsolSo
+          fun q hq p hp => himgρ q (fun hc => hMvars q hc hq) p hp))
     · rw [← h.fix_substSo hfixρ it hit]
       exact List.mem_map.mpr ⟨it, mem_cons_of_mem_cons_ne (h.mem it hit)
         (ne_of_isTestShape (h.shape it hit) hjtsh), rfl⟩
@@ -1170,7 +1295,7 @@ theorem XStdFrame.project {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {Z : α �
     · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
       exact Or.inl ⟨jt, hjt, rfl⟩
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc
-      refine Or.inr ?_
+      refine Or.inr (Or.inr ?_)
       rintro p ((hp | hp) | hp) hpt
       · obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hp
         exact hunion p hpt (hμvars q hq p (by simpa using hpi))
@@ -1330,15 +1455,17 @@ theorem XStdFrame.coalesce_cases [Nonempty ι] {Γ : XSystem S α ι} {υ : S.Sr
     have hz : ∀ W : α υ, (⟨υ, z⟩ : Sigma α) ∈ XItem.allVars
         (XItem.ded W (fun _ : ι => Term.var z) : XItem S α ι) :=
       fun W => Or.inl (Or.inl (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩))
-    exact mem_of_mem_allVars_of_xTestOnly h.only h₂ (h.names _ hL₁ _ (hz Z₁)) (hz Z₂)
+    exact (mem_of_mem_allVars_of_xTestOnly h.only h₂ (h.names _ hL₁ _ (hz Z₁))
+      (hz Z₂)).resolve_right (by simp)
   · by_cases hL₂ : (XItem.ded Z₂ v : XItem S α ι) ∈ L
     · refine Or.inr ⟨?_, hL₂⟩
       obtain ⟨z, rfl⟩ := h.shape _ hL₂
       have hz : ∀ W : α υ, (⟨υ, z⟩ : Sigma α) ∈ XItem.allVars
           (XItem.ded W (fun _ : ι => Term.var z) : XItem S α ι) :=
         fun W => Or.inl (Or.inl (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩))
-      exact mem_of_mem_allVars_of_xTestOnly h.only h₁ (h.names _ hL₂ _ (hz Z₂)) (hz Z₁)
-    · exact Or.inl ⟨h.only _ h₁ hL₁, h.only _ h₂ hL₂⟩
+      exact (mem_of_mem_allVars_of_xTestOnly h.only h₁ (h.names _ hL₂ _ (hz Z₂))
+        (hz Z₁)).resolve_right (by simp)
+    · exact Or.inl ⟨h.only _ h₁ hL₁ (by simp), h.only _ h₂ hL₂ (by simp)⟩
 
 /-- **And the branch that leaves the shape where it was**: neither constraint mentions a name of
 the test, so the record the rule writes does not either, and the frame travels. -/
@@ -1364,7 +1491,7 @@ theorem XStdFrame.coalesce_away {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {υ : S.Sr
   · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
     rcases mem_cons_or_eq_of_mem_cons' (b := XItem.ded Z₂ v) hjt with hc | rfl
     · exact Or.inl ⟨jt, hc, rfl⟩
-    · refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq p hp => ?_)
+    · refine Or.inr (Or.inr (XItem.allVars_substSo_avoids (fun p hp hpt => ?_) fun q hq p hp => ?_))
       · rcases hp with (hp | hp) | hp
         · exact absurd hp (by simp [XItem.valVars])
         · exact hMvars p hpt hp
@@ -1432,9 +1559,11 @@ theorem xStdC_of_coalesce [Nonempty ι] [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S
           (fun hc => hXY (Option.some.inj (congrArg XItem.bound hc)).symm) hjc))
     · exact Or.inl (by simp)
     · exact Or.inl (by simp)
-  · have havoid : ∀ p ∈ xTestVars X' Y' x y, p ∉ XItem.allVars jt := honly jt hjΓ hjL
-    refine Or.inr (XItem.allVars_substSo_avoids (fun p hp hc => havoid p hc hp)
-      fun q hq p hp hc => ?_)
+  by_cases hjsp : XItem.IsTestSpent jt
+  · exact Or.inr (Or.inl (by rw [XItem.substSo_eq_self_of_isTestSpent hjsp]; exact hjsp))
+  · have havoid : ∀ p ∈ xTestVars X' Y' x y, p ∉ XItem.allVars jt := honly jt hjΓ hjL hjsp
+    refine Or.inr (Or.inr (XItem.allVars_substSo_avoids (fun p hp hc => havoid p hc hp)
+      fun q hq p hp hc => ?_))
     have hqY : q ≠ (⟨τ, Y'⟩ : Sigma α) := fun hce =>
       havoid q (by rw [hce]; exact mem_xTestVars_iff.mpr (Or.inr (Or.inl rfl)))
         (Or.inl (Or.inr hq))
@@ -1481,8 +1610,9 @@ theorem XStdB.coalesce [Nonempty ι] [Kinds S] {Γ₁ Γ₂ Γ₃ : XSystem S α
     obtain ⟨rfl, rfl⟩ := ded_eq_ded h1
     rcases hL₂ with h2 | h2 | h2 | h2
     · obtain ⟨rfl, -⟩ := ded_eq_ded h2
-      refine Or.inr (xStdC_of_coalesce hne hwf h.2.2.1 h.2.2.2.1 fun it hit hL p hp => ?_)
-      refine h.2.2.2.2 it hit (fun hc => hL ?_) p (by rwa [xTestVars_swapSo] at hp)
+      refine Or.inr (xStdC_of_coalesce hne hwf h.2.2.1 h.2.2.2.1
+        fun it hit hL hsp p hp => ?_)
+      refine h.2.2.2.2 it hit (fun hc => hL ?_) hsp p (by rwa [xTestVars_swapSo] at hp)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc ⊢
       tauto
     · obtain ⟨rfl, -⟩ := ded_eq_ded h2
@@ -1620,12 +1750,13 @@ values — nor the normalisation condition the rule appends, nor the records it 
 theorem XStdFrame.constrain_away {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {u v : Val S α ι υ}
     {μ : Subst S α α} {xs : List (Sigma α)}
     (hL : (XItem.eq u v : XItem S α ι) ∉ L)
+    (hsp : ¬ XItem.IsTestSpent (XItem.eq u v : XItem S α ι))
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hxs : ∀ p ∈ xs, p ∈ Val.vars u ∪ Val.vars v)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
     (h : XStdFrame X Y x y (Γ₁ ++ XItem.eq u v :: Γ₂) L) :
     XStdFrame X Y x y (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) L := by
-  have havoid := h.only _ (List.mem_append_right _ (List.mem_cons_self ..)) hL
+  have havoid := h.only _ (List.mem_append_right _ (List.mem_cons_self ..)) hL hsp
   have hunion : ∀ p ∈ xTestVars X Y x y, p ∉ Val.vars u ∪ Val.vars v :=
     fun p hp hc => havoid p hp (Or.inl (Or.inl hc))
   have hfixμ : ∀ p ∈ xTestVars X Y x y, μ p.1 p.2 = Term.var p.2 :=
@@ -1644,14 +1775,15 @@ theorem XStdFrame.constrain_away {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {u
       rcases List.mem_append.mp hjt with hd | hd
       · exact Or.inl ⟨jt, mem_cons_of_mem_append hd, rfl⟩
       · obtain rfl : jt = XItem.norm u := by simpa using hd
-        refine Or.inr (XItem.allVars_substFo_avoids (fun p hp hpt => ?_) fun q hq p hp => ?_)
+        refine Or.inr (Or.inr (XItem.allVars_substFo_avoids
+          (fun p hp hpt => ?_) fun q hq p hp => ?_))
         · rcases hp with (hp | hp) | hp
           · exact hunion p hpt (Or.inl hp)
           · exact absurd hp (by simp [XItem.recipeVars])
           · exact absurd hp (by simp [XItem.intro, XItem.bound])
         · exact himgμ q (fun hcc => hunion q hcc (Or.inl hq)) p hp
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc
-      refine Or.inr ?_
+      refine Or.inr (Or.inr ?_)
       rintro p ((hp | hp) | hp) hpt
       · obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
         exact hunion p hpt (hμvars q hq p (by simpa using hpj))
@@ -1659,6 +1791,43 @@ theorem XStdFrame.constrain_away {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {u
       · obtain rfl : p = (⟨q.1, q.2⟩ : Sigma α) := (Option.some.inj hp).symm
         exact hunion _ hpt (hxs q hq)
   · rw [← h.fix_substFo hfixμ it hit]
+    refine List.mem_append_left _ (List.mem_map.mpr ⟨it, List.mem_append_left _ ?_, rfl⟩)
+    exact mem_append_of_mem_cons_ne (h.mem it hit) fun hcc => hL (hcc ▸ hit)
+
+/-- **And the branch where the rule fires at an equality it has already solved.** An equation
+between a variable and itself has the identity for its only most general unifier, so the step
+substitutes nothing and records nothing; all it leaves is the normalisation condition it appends,
+which is spent (finding 147). -/
+theorem XStdFrame.constrain_spent {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {u v : Val S α ι υ}
+    {μ : Subst S α α} {xs : List (Sigma α)}
+    (hsp : XItem.IsTestSpent (XItem.eq u v : XItem S α ι))
+    (hid : ∀ (ν : S.Srt) (q : α ν), μ ν q = Term.var q)
+    (hxsempty : ∀ p ∈ xs, False)
+    (hL : (XItem.eq u v : XItem S α ι) ∉ L)
+    (h : XStdFrame X Y x y (Γ₁ ++ XItem.eq u v :: Γ₂) L) :
+    XStdFrame X Y x y (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) L := by
+  have hfix : ∀ p ∈ xTestVars X Y x y, μ p.1 p.2 = Term.var p.2 := fun p _ => hid p.1 p.2
+  have himg : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (μ q.1 q.2).varFinset, p ∉ xTestVars X Y x y := by
+    intro q hq p hp
+    rw [hid, Term.varFinset_var, Finset.mem_singleton] at hp
+    subst hp
+    exact hq
+  have hunorm : XItem.IsTestSpent (XItem.norm u : XItem S α ι) := by
+    obtain ⟨z, rfl, -⟩ := hsp
+    exact ⟨z, rfl⟩
+  refine h.substFo hfix himg (fun it hit => ?_) fun it hit => ?_
+  · rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
+      rcases List.mem_append.mp hjt with hd | hd
+      · exact Or.inl ⟨jt, mem_cons_of_mem_append hd, rfl⟩
+      · obtain rfl : jt = XItem.norm u := by simpa using hd
+        refine Or.inr (Or.inl ?_)
+        rw [XItem.substFo_eq_self fun p _ => hid p.1 p.2]
+        exact hunorm
+    · obtain ⟨q, hq, -⟩ := List.mem_map.mp hc
+      exact (hxsempty q hq).elim
+  · rw [← h.fix_substFo hfix it hit]
     refine List.mem_append_left _ (List.mem_map.mpr ⟨it, List.mem_append_left _ ?_, rfl⟩)
     exact mem_append_of_mem_cons_ne (h.mem it hit) fun hcc => hL (hcc ▸ hit)
 
@@ -1676,8 +1845,6 @@ theorem xStdB_of_constrain [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {μ : S
     (hzxs : (⟨τ, z⟩ : Sigma α) ∉ xs) (hwxs : (⟨τ, w⟩ : Sigma α) ∈ xs)
     (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
     (hxs : ∀ p ∈ xs, p ∈ Val.vars (fun _ : ι => Term.var x) ∪ Val.vars (fun _ : ι => Term.var y))
-    (hone : (XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y) : XItem S α ι)
-      ∉ Γ₁ ++ Γ₂)
     (h : XStdA X Y x y
       (Γ₁ ++ XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y) :: Γ₂)) :
     XStdB X Y z w (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm (fun _ : ι => Term.var x)])
@@ -1719,6 +1886,18 @@ theorem xStdB_of_constrain [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {μ : S
     refine hsupp p fun hc => ?_
     rcases (hset p).mpr (Or.inr (hxsw p hc)) with hd | hd
     exacts [hpx hd, hpy hd]
+  -- and it sends every variable to a variable, so it leaves a spent item spent
+  have hvar : ∀ (υ : S.Srt) (q : α υ), ∃ w : α υ, μ υ q = Term.var w := by
+    intro υ q
+    by_cases hqx : (⟨υ, q⟩ : Sigma α) = ⟨τ, x⟩
+    · obtain rfl : υ = τ := congrArg Sigma.fst hqx
+      obtain rfl : q = x := by simpa using hqx
+      exact ⟨z, hμx⟩
+    · by_cases hqy : (⟨υ, q⟩ : Sigma α) = ⟨τ, y⟩
+      · obtain rfl : υ = τ := congrArg Sigma.fst hqy
+        obtain rfl : q = y := by simpa using hqy
+        exact ⟨z, hμy⟩
+      · exact ⟨q, hfixμ ⟨υ, q⟩ hqx hqy⟩
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · exact List.mem_append_left _ (List.mem_map.mpr
       ⟨XItem.ded X (fun _ : ι => Term.var x),
@@ -1743,15 +1922,19 @@ theorem xStdB_of_constrain [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {μ : S
           rcases hjL with rfl | rfl | rfl
           · exact Or.inl (by rw [XItem.substFo_ded_apply, hμx]; simp)
           · exact Or.inl (by rw [XItem.substFo_ded_apply, hμy]; simp)
-          · -- the second copy finding 147 rules out
-            exact absurd hd hone
-        · have havoid := h.2.2.2 jt (mem_cons_of_mem_append hd) hjL
-          rw [XItem.substFo_eq_self fun p hp => hfixμ p
-            (fun hcc => havoid p (mem_xTestVars_iff.mpr (Or.inr (Or.inr (Or.inl hcc))))
-              (Or.inl (Or.inl hp)))
-            (fun hcc => havoid p (mem_xTestVars_iff.mpr (Or.inr (Or.inr (Or.inr hcc))))
-              (Or.inl (Or.inl hp)))]
-          exact Or.inr fun p hp hpt => havoid p (by rwa [hperm] at hpt) hp
+          · -- a second copy of the test's equality, which the rule has just spent (finding 147)
+            refine Or.inr (Or.inl ?_)
+            rw [XItem.substFo_eq_apply, hμx, hμy]
+            exact ⟨z, rfl, rfl⟩
+        · by_cases hjsp : XItem.IsTestSpent jt
+          · exact Or.inr (Or.inl (isTestSpent_substFo_of_var hvar hjsp))
+          · have havoid := h.2.2.2 jt (mem_cons_of_mem_append hd) hjL hjsp
+            rw [XItem.substFo_eq_self fun p hp => hfixμ p
+              (fun hcc => havoid p (mem_xTestVars_iff.mpr (Or.inr (Or.inr (Or.inl hcc))))
+                (Or.inl (Or.inl hp)))
+              (fun hcc => havoid p (mem_xTestVars_iff.mpr (Or.inr (Or.inr (Or.inr hcc))))
+                (Or.inl (Or.inl hp)))]
+            exact Or.inr (Or.inr fun p hp hpt => havoid p (by rwa [hperm] at hpt) hp)
       · obtain rfl : jt = XItem.norm (fun _ : ι => Term.var x) := by simpa using hd
         exact Or.inl (by rw [XItem.substFo_norm_apply, hμx]; simp)
     · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hc
@@ -1772,14 +1955,60 @@ theorem XStandard.constrain [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ : 
     (hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs)
     (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars u ∪ Val.vars v)
     (hmgu : ∀ i : ι, Mgu μ [(⟨υ, u i, v i⟩ : Rule S α)])
-    (hone : (XItem.eq u v : XItem S α ι) ∉ Γ₁ ++ Γ₂)
     (h : XStandard X Y x y (Γ₁ ++ XItem.eq u v :: Γ₂)) :
     XStandard X Y x y (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) := by
   -- at every reading that does not list the equality, the eight rules' argument
   have key : ∀ {X' Y' x' y' : α τ} {L : List (XItem S α ι)},
-      (XItem.eq u v : XItem S α ι) ∉ L → XStdFrame X' Y' x' y' (Γ₁ ++ XItem.eq u v :: Γ₂) L →
+      (XItem.eq u v : XItem S α ι) ∉ L → ¬ XItem.IsTestSpent (XItem.eq u v : XItem S α ι) →
+      XStdFrame X' Y' x' y' (Γ₁ ++ XItem.eq u v :: Γ₂) L →
       XStdFrame X' Y' x' y' (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm u]) ++ xRecordsFo xs μ) L :=
-    fun hL hfr => hfr.constrain_away hL hsupp hxs hμvars
+    fun hL hsp hfr => hfr.constrain_away hL hsp hsupp hxs hμvars
+  by_cases hsp : XItem.IsTestSpent (XItem.eq u v : XItem S α ι)
+  · -- the rule fires at an equality it has already solved: its mgu is the identity
+    obtain ⟨z, rfl, rfl⟩ := hsp
+    have hid : ∀ (ν : S.Srt) (q : α ν), μ ν q = Term.var q := by
+      intro ν q
+      have hθ : UnifiesAll (Term.idSubst : Subst S α α)
+          [(⟨υ, (fun _ : ι => Term.var z) (Classical.arbitrary ι),
+            (fun _ : ι => Term.var z) (Classical.arbitrary ι)⟩ : Rule S α)] := by
+        intro e he
+        obtain rfl := List.mem_singleton.mp he
+        exact rfl
+      have hgen := (hmgu (Classical.arbitrary ι)).general _ hθ ν q
+      rw [Term.subst_id] at hgen
+      exact hgen.symm
+    have hxsempty : ∀ p ∈ xs, False := fun p hp =>
+      hμimg p hp p (by rw [hid]; simp) hp
+    have hsp' : XItem.IsTestSpent
+        (XItem.eq (fun _ : ι => Term.var z) (fun _ : ι => Term.var z) : XItem S α ι) :=
+      ⟨z, rfl, rfl⟩
+    have keySpent : ∀ {X' Y' x' y' : α τ} {L : List (XItem S α ι)},
+        (XItem.eq (fun _ : ι => Term.var z) (fun _ : ι => Term.var z) : XItem S α ι) ∉ L →
+        XStdFrame X' Y' x' y' (Γ₁ ++ XItem.eq (fun _ : ι => Term.var z)
+          (fun _ : ι => Term.var z) :: Γ₂) L →
+        XStdFrame X' Y' x' y' (xSubstFo μ (Γ₁ ++ Γ₂ ++
+          [XItem.norm (fun _ : ι => Term.var z)]) ++ xRecordsFo xs μ) L :=
+      fun hL hfr => hfr.constrain_spent hsp' hid hxsempty hL
+    rcases h with h | (h | h) | (h | h | h | h)
+    · refine Or.inl (XStdA.of_frame (keySpent ?_ h.frame))
+      -- form (a)'s equality compares the test's two variables, which are distinct
+      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      rintro (hc | hc | hc)
+      · exact absurd hc (by simp)
+      · exact absurd hc (by simp)
+      · obtain rfl : τ = υ := (eq_sort_eq hc).symm
+        obtain ⟨hz₁, hz₂⟩ := eq_eq_eq hc
+        have h₁ : z = x := eq_of_val_var_eq hz₁
+        have h₂ : z = y := eq_of_val_var_eq hz₂
+        exact hxy (by rw [← h₁, ← h₂])
+    · exact Or.inr (Or.inl (Or.inl (XStdB.of_frame (keySpent (by simp) h.frame))))
+    · exact Or.inr (Or.inl (Or.inr (XStdB.of_frame (keySpent (by simp) h.frame))))
+    · exact Or.inr (Or.inr (Or.inl (XStdC.of_frame (keySpent (by simp) h.frame))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (keySpent (by simp) h.frame)))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
+        (XStdC.of_frame (keySpent (by simp) h.frame))))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+        (XStdC.of_frame (keySpent (by simp) h.frame))))))
   rcases h with h | (h | h) | (h | h | h | h)
   · by_cases hL : (XItem.eq u v : XItem S α ι) ∈ [XItem.ded X (fun _ : ι => Term.var x),
         XItem.ded Y (fun _ : ι => Term.var y),
@@ -1806,7 +2035,7 @@ theorem XStandard.constrain [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ : 
             rw [hsupp _ hc] at hμy
             exact hxy (by simpa using hμy.symm)
           exact Or.inr (Or.inl (Or.inl (xStdB_of_constrain (fun _ => Iff.rfl) hμx hμy
-            hzxs hwxs hsupp hxs hone h)))
+            hzxs hwxs hsupp hxs h)))
         · -- or it keeps `y`, and the record is `x ↦ y`
           have hμy : μ τ y = Term.var y := hid ▸ hμx
           have hzxs : (⟨τ, y⟩ : Sigma α) ∉ xs := fun hc =>
@@ -1816,14 +2045,14 @@ theorem XStandard.constrain [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ : 
             rw [hsupp _ hc] at hμx
             exact hxy (by simpa using hμx)
           exact Or.inr (Or.inl (Or.inr (xStdB_of_constrain (fun _ => Or.comm) hμx hμy
-            hzxs hwxs hsupp hxs hone h)))
-    · exact Or.inl (XStdA.of_frame (key hL h.frame))
-  · exact Or.inr (Or.inl (Or.inl (XStdB.of_frame (key (by simp) h.frame))))
-  · exact Or.inr (Or.inl (Or.inr (XStdB.of_frame (key (by simp) h.frame))))
-  · exact Or.inr (Or.inr (Or.inl (XStdC.of_frame (key (by simp) h.frame))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key (by simp) h.frame)))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key (by simp) h.frame))))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (XStdC.of_frame (key (by simp) h.frame))))))
+            hzxs hwxs hsupp hxs h)))
+    · exact Or.inl (XStdA.of_frame (key hL hsp h.frame))
+  · exact Or.inr (Or.inl (Or.inl (XStdB.of_frame (key (by simp) hsp h.frame))))
+  · exact Or.inr (Or.inl (Or.inr (XStdB.of_frame (key (by simp) hsp h.frame))))
+  · exact Or.inr (Or.inr (Or.inl (XStdC.of_frame (key (by simp) hsp h.frame))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key (by simp) hsp h.frame)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key (by simp) hsp h.frame))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (XStdC.of_frame (key (by simp) hsp h.frame))))))
 
 end Constrain
 
@@ -1850,10 +2079,8 @@ theorem XStdFrame.relate {Γ : XSystem S α ι} {υ : S.Srt} {X₀ : α υ} {M�
     have hX₀' : (⟨υ, X₀⟩ : Sigma α) ∉ xTestVars X Y x y := fun hc => hX₀ (h.mem_xVars _ hc)
     refine xTestOnly_of_items fun it hit => ?_
     rcases List.mem_append.mp hit with hc | hc
-    · by_cases hL : it ∈ L
-      · exact Or.inl hL
-      · exact Or.inr fun p hp hpt => h.only it hc hL p hpt hp
-    · refine Or.inr fun p hp hpt => ?_
+    · exact h.cases_item hc
+    · refine Or.inr (Or.inr fun p hp hpt => ?_)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl | rfl
       · rcases hp with (hp | hp) | hp
@@ -1994,7 +2221,7 @@ theorem redex_avoids {Γ : XSystem S α ι} {L : List (XItem S α ι)} {τ : S.S
         (Term.varFinset_subset_of_mem_subterms hsub hpr)⟩)))
   -- so the item is one the shape lists, and its value is a bare variable
   obtain ⟨z, hz⟩ := exists_var_of_mem_measVals
-    (h.shape it (mem_of_mem_allVars_of_xTestOnly h.only hit hp hpv)) hqit
+    (h.isTestShape_of_mem_allVars hit hp hpv) hqit
   rw [hz] at hsub
   simp only [Term.subterms_var, Set.mem_singleton_iff] at hsub
   obtain ⟨rfl, hc⟩ := Sigma.mk.injEq .. ▸ hsub
@@ -2091,11 +2318,14 @@ theorem XStdFrame.narrows {Γ Γ'' : XSystem S α ι} {L : List (XItem S α ι)}
       by_cases hjL : jt ∈ L
       · rw [narrows_eq_of_isTestShape (h.shape jt hjL) hr]
         exact Or.inl hjL
-      · refine Or.inr fun p hp hpt => ?_
+      by_cases hjsp : XItem.IsTestSpent jt
+      · rw [narrows_eq_of_isTestShape (XItem.IsTestShape.of_isTestSpent hjsp) hr]
+        exact Or.inr (Or.inl hjsp)
+      · refine Or.inr (Or.inr fun p hp hpt => ?_)
         rcases allVars_narrows_cases hr hp with hcc | hcc
-        · exact h.only jt hjt hjL p hpt hcc
+        · exact h.only jt hjt hjL hjsp p hpt hcc
         · exact htgt p hpt hcc
-    · exact Or.inr fun p hp hpt => hargs p hpt (allVars_mem_xNorms hc hp)
+    · exact Or.inr (Or.inr fun p hp hpt => hargs p hpt (allVars_mem_xNorms hc hp))
 
 /-- **So `Narrowing` leaves the frame as it was.** The replacement first, then the unifier — whose
 support and images stay inside the redex and the matched rule's left-hand side, neither of which
@@ -2140,7 +2370,7 @@ theorem XStdFrame.narrowing {Γ Γ'' : XSystem S α ι} {L : List (XItem S α ι
     · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
       exact Or.inl ⟨jt, hjt, rfl⟩
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc
-      refine Or.inr ?_
+      refine Or.inr (Or.inr ?_)
       rintro p ((hp | hp) | hp) hpt
       · obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
         exact hunion p hpt (hμvars q hq p (by simpa using hpj))
@@ -2219,15 +2449,9 @@ theorem XStdFrame.insert {Γ₁ Γ₂ B : XSystem S α ι}
     refine xTestOnly_of_items fun it hit => ?_
     rcases List.mem_append.mp hit with hc | hc
     · rcases List.mem_append.mp hc with hc' | hc'
-      · by_cases hL : it ∈ L
-        · exact Or.inl hL
-        · exact Or.inr fun p hp hpt =>
-            h.only it (List.mem_append_left _ hc') hL p hpt hp
-      · exact Or.inr (hB it hc')
-    · by_cases hL : it ∈ L
-      · exact Or.inl hL
-      · exact Or.inr fun p hp hpt =>
-          h.only it (List.mem_append_right _ hc) hL p hpt hp
+      · exact h.cases_item (List.mem_append_left _ hc')
+      · exact Or.inr (Or.inr (hB it hc'))
+    · exact h.cases_item (List.mem_append_right _ hc)
 
 
 /-- **The recipes a `Context` block uses mention none of the four names**: at a hole standing for
@@ -2450,7 +2674,7 @@ theorem XStdFrame.context₂ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : 
     · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
       exact Or.inl ⟨jt, hjt, rfl⟩
     · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hc
-      refine Or.inr ?_
+      refine Or.inr (Or.inr ?_)
       rintro p ((hp | hp) | hp) hpt
       · obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
         obtain ⟨q, hq, hpq⟩ := hμvars w hw p (by simpa using hpj)
@@ -2512,7 +2736,7 @@ theorem XStdFrame.context₁ [Kinds S] {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : 
     · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
       exact Or.inl ⟨jt, hjt, rfl⟩
     · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hc
-      refine Or.inr ?_
+      refine Or.inr (Or.inr ?_)
       rintro p ((hp | hp) | hp) hpt
       · obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
         obtain ⟨q, hq, hpq⟩ := hμvars w hw p (by simpa using hpj)
@@ -2625,14 +2849,14 @@ theorem discard_recipe_avoids [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ 
   rcases mem_xFactsSyn_iff.mp hk with hc | ⟨Z, rfl, hc⟩
   · -- an environment rule whose recipe mentions the name: no shape owns one
     exact not_isTestShape_know M₀ t₀
-      (h.shape _ (mem_of_mem_allVars_of_xTestOnly h.only
-        (mem_cons_of_mem_append hc) hp (Or.inl (Or.inr hp₀))))
+      (h.isTestShape_of_mem_allVars (mem_cons_of_mem_append hc) hp (Or.inl (Or.inr hp₀)))
   · -- or a constraint of the system, whose value the derivation then drags into what it computes
     have hitΓ : (XItem.ded Z t₀ : XItem S α ι) ∈ Γ₁ ++ XItem.know M t :: Γ₂ :=
       mem_cons_of_mem_append hc
     obtain rfl : p = (⟨υ₀, Z⟩ : Sigma α) := by
       simpa using hp₀
-    have hL := mem_of_mem_allVars_of_xTestOnly h.only hitΓ hp (Or.inr rfl)
+    have hL := (mem_of_mem_allVars_of_xTestOnly h.only hitΓ hp
+      (Or.inr rfl)).resolve_right (by simp)
     obtain ⟨z, rfl⟩ := h.shape _ hL
     have hz : (⟨υ₀, z⟩ : Sigma α) ∈ XItem.allVars (XItem.ded Z (fun _ : ι => Term.var z)) :=
       Or.inl (Or.inl (Set.mem_iUnion.mpr ⟨Classical.arbitrary ι, by simp⟩))
@@ -2658,10 +2882,8 @@ theorem XStdFrame.discard [Nonempty ι] {Γ₁ Γ₂ : XSystem S α ι} {υ : S.
     have hN := discard_recipe_avoids hded h
     refine xTestOnly_of_items fun it hit => ?_
     rcases mem_cons_or_eq_of_mem_cons (jt := XItem.know M t) hit with hc | rfl
-    · by_cases hL : it ∈ L
-      · exact Or.inl hL
-      · exact Or.inr fun p hp hpt => h.only it hc hL p hpt hp
-    · refine Or.inr fun p hp hpt => ?_
+    · exact h.cases_item hc
+    · refine Or.inr (Or.inr fun p hp hpt => ?_)
       rcases hp with (hp | hp) | hp
       · exact absurd hp (by simp [XItem.valVars])
       · rcases hp with hp | hp

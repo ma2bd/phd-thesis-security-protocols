@@ -130,7 +130,7 @@ theorem xStdA_withTest (Γ : XSystem sig var Unit) :
   · exact List.mem_append_right _ (by simp)
   · exact List.mem_append_right _ (by simp)
   · exact List.mem_append_right _ (by simp)
-  · intro it hit hnot p hp hc
+  · intro it hit hnot _ p hp hc
     rcases List.mem_append.mp hit with hit | hit
     · -- an item of the system cannot mention a fresh name
       have hmem : p ∈ xVars Γ := mem_xVars_of_mem_allVars hit hc
