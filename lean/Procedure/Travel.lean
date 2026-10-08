@@ -34,10 +34,22 @@ the test (`rule_avoids`).
 does and then both are items the shape lists, there being no middle case because a listed item
 mentions nothing but the four names) and the branch where it does not
 (`XStdFrame.coalesce_away`). What is left of it is the branch where it does, which is form (b)'s:
-form (a)'s two constraints ask for different variables and form (c) has only one.
+form (a)'s two constraints ask for different variables, so the rule cannot read both, and form (c)
+has only one.
 
-So what is left is six more rules that leave the test alone, `Coalesce`'s form-(b) branch, and
-`Constrain` carrying form (a) to form (b). At a **resolved** system only the third
+**The form-(b) branch, worked out.** Both merged items are listed, neither is the `solFo`, and the
+two names differ, so they are `X`'s constraint and `Y`'s in one order or the other and the value is
+`var x`. The target then has the kept constraint, the record `solFo y (var x)` untouched, and the
+new record `solSo` — which is form (c) at `X` if `X`'s constraint came first and at `Y` if `Y`'s
+did, the two readings finding 145 asks for. The list changes, so the clause is established with
+`xTestOnly_of_items` rather than with `xTestOnly_substSo`: an item of the target is the new record
+(listed), or the image of an item of the source that is listed there (and then listed here, the
+merged second constraint being gone), or the image of one that avoids the four names — and the
+substitution's one image, `var X`, mentions `X`, which is why it is read only at recipe variables
+of items that avoid the names and so are not `Y`.
+
+So what is left is six more rules that leave the test alone, that branch, and `Constrain` carrying
+form (a) to form (b). At a **resolved** system only the third
 shape is then possible — form (a) carries an equality constraint, which `XResolved.noEq` forbids,
 and form (b) two constraints on the same value, which `Coalesce` applies to.
 
