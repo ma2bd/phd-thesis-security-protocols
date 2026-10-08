@@ -180,15 +180,20 @@ def XStdC (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
 /-- **Definition 4.7's `standard`**: one of the three forms, with the roles of `X*` and `Y*`
 interchangeable at the last — "quitte à inverser les rôles de `X*` et de `Y*`".
 
-**This disjunction is not closed under the rules** (finding 145), and `Procedure/Travel.lean` is
-where that shows. The two swaps come apart: `Constrain` takes an arbitrary mgu of `x ≟ y`, so it may
-record `x ↦ y` and leave `XStdB X Y y x`, and `Coalesce` keeps whichever constraint comes first,
-which the forms do not fix, so from `XStdB X Y x y` it may leave `XStdC Y X x y`. Neither is listed
-here. The closure is all four combinations at form (c) and both at form (b); widening to it is what
-the travelling proof needs, and the forward half pays for it with the two symmetries, which
-`xTestVars_swap` makes cheap. -/
+The disjunction is read at **every** way the two pairs can be inverted, and that is forced
+(finding 145): the two swaps come apart, because `Constrain` takes an arbitrary mgu of `x ≟ y` and
+so may record `x ↦ y` as well as `y ↦ x`, and `Coalesce` keeps whichever of the two constraints
+comes first, which the forms do not fix. Reading only the two *correlated* inversions — as this
+definition first did — leaves a disjunction not closed under the rules, and in particular missing
+the reading a derivation reaches when `Constrain` orients the other way. So form (b) is read at both
+orientations and form (c) at all four combinations.
+
+Form (a) needs no inversion: its equality constraint is an item, `eq (var x) (var y)`, and the
+reduction appends that one and no other. -/
 def XStandard (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
-  XStdA X Y x y Γ ∨ XStdB X Y x y Γ ∨ XStdC X Y x y Γ ∨ XStdC Y X y x Γ
+  XStdA X Y x y Γ ∨
+    (XStdB X Y x y Γ ∨ XStdB X Y y x Γ) ∨
+    (XStdC X Y x y Γ ∨ XStdC X Y y x Γ ∨ XStdC Y X x y Γ ∨ XStdC Y X y x Γ)
 
 /-! ### Form (a) is chapter 3's `sTest`, encoded
 

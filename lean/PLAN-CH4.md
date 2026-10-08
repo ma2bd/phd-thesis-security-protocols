@@ -7539,13 +7539,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `XStdC X Y y x`, of which the encoding has the first and not the second, while the one it adds
    (`XStdC Y X y x`) is reached only if `Coalesce` keeps `Y`.
 
-   Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), four of (c). The
-   travelling proof then closes for an arbitrary `Constrain` and `Coalesce`, and the forward half
-   pays for it with the `x ↔ y` and `X ↔ Y` symmetries, which are cheap — the question `x =? y` is
-   symmetric and `xTestVars` does not notice either swap (`xTestVars_swap`). **(B)** make the shapes
+Two ways out. **(A)** widen `XStandard` to its closure: two readings of (b), four of (c). The
+   travelling proof then closes for an arbitrary `Constrain` and `Coalesce`. **(B)** make the shapes
    carry the **order** of the two constraints, and pin `Constrain`'s orientation. That is what the
    construction does, but it makes the predicate carry positional data the thesis' `𝒞` — a set —
-   does not have, which is finding 111 over again. **(A)** is the one to take.
+   does not have, which is finding 111 over again.
+
+   **(A) is done.** What made it cost nothing is the **frame** (`XStdFrame`): three items of the
+   system, nothing else mentioning the four names, each listed item test-shaped and mentioning
+   nothing but those names, and between them all four. Every reading of every shape is a frame
+   (`XStdA.frame`, `XStdB.frame`, `XStdC.frame`, and `XStdFrame.congr` for the inversions, the four
+   names being the same set either way), no rule looks at which reading it came from, so each rule
+   is proved **once** at the frame and the seven disjuncts are seven lines. The forward half will
+   pay for the widening at the end, where it has to read whichever of the four form-(c) readings
+   the derivation left — and there the `W`-side facts (`W x = X`, `W y = Y`) do not transport, so
+   that is where the work is, not here.
 
    The lesson is the same as finding 141's and 142's, at the other end of the chapter: *a shape a
    proof reads off a system has to be closed under the rules, and "up to inverting the roles" is not
