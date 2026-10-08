@@ -685,6 +685,58 @@ variable [Kinds S] [DecidableEq (Sigma α)] [Fintype ι] [Nonempty ι] [Subsingl
   [∀ τ : S.Srt, Infinite (α τ)] {E R : Rules S α} {rc : Subst S α α}
   {lv : ∀ τ : S.Srt, α τ → Val S α ι τ}
 
+/-! ### What a pre-resolution step reports
+
+The search's completeness asks each step of a run to be one the enumerator makes, and the three
+rules that can fire here need different things of the caller to say so. `Project` unifies, so the
+record list it keeps is slack the rule leaves open and an enumerator fixes (finding 140), and the
+caller has to supply the unifier and say what it asks of it (`QP`); `Coalesce` and `Imitate` invent
+no list, so their clauses ask for nothing but the step's own data. One bundle carries all four, and
+the dispatch below passes it down unread.
+-/
+
+/-- **What a pre-resolution step reports, and what reporting it buys.** -/
+structure PreCovSpec (Γ : XSystem S α ι) (lvv : ∀ τ : S.Srt, α τ → Val S α ι τ)
+    (QP : ∀ {τ : S.Srt}, Val S α ι τ → Val S α ι τ → Subst S α α → List (Sigma α) → Prop)
+    (Cov : XSystem S α ι → XSystem S α ι → Prop) : Prop where
+  /-- The unifier `Project` records, with what the caller asks of it. -/
+  unifier : ∀ {τ : S.Srt} {t t₀ : Val S α ι τ}, Val.isubst lvv t = Val.isubst lvv t₀ →
+    ∃ (μ : Subst S α α) (xs : List (Sigma α)), QP t t₀ μ xs ∧
+      Val.isubst (diag μ) t = Val.isubst (diag μ) t₀ ∧
+      (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) ∧
+      (∀ p ∈ xs, p ∈ Val.vars t ∪ Val.vars t₀) ∧ xs.Nodup ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) ∧
+      (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∈ Val.vars t ∪ Val.vars t₀) ∧
+      compFo μ lvv = lvv ∧ ∀ i : ι, Mgu μ [(⟨τ, t i, t₀ i⟩ : Rule S α)]
+  /-- `Project`'s step is covered. -/
+  project : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {t₀ t : Val S α ι τ}
+    {M : Term S α τ} {μ : Subst S α α} {xs : List (Sigma α)},
+    Γ = Γ₁ ++ XItem.ded X t₀ :: Γ₂ → QP t t₀ μ xs → XRule Γ M t → XRecipeOpen Γ₁ M →
+    (⟨τ, X⟩ : Sigma α) ∉ M.varFinset → Val.vars t ⊆ xCovered Γ₁ →
+    (∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2) →
+    (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs) →
+    (∀ p ∈ xs, p ∉ xIntro Γ) →
+    (∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xSolved Γ) →
+    FoOk μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂)) →
+    Cov Γ (xSubstFo μ (xSubstSo (oneSubst X M) (Γ₁ ++ XItem.solSo X M :: Γ₂))
+      ++ xRecordsFo xs μ)
+  /-- `Imitate`'s is. -/
+  imitate : ∀ {τ : S.Srt} {X : α τ} {Γ₁ Γ₂ : XSystem S α ι} {f : S.Op} {hf : S.resSort f = τ}
+    {ts : (i : Fin (S.arity f)) → Val S α ι (S.argSort f i)}
+    {Xs : (i : Fin (S.arity f)) → α (S.argSort f i)},
+    Γ = Γ₁ ++ XItem.ded X (fun j => Term.app f hf fun i => ts i j) :: Γ₂ → Kinds.Pub f →
+    (∀ i, (⟨S.argSort f i, Xs i⟩ : Sigma α) ∉ xVars Γ) →
+    (∀ i j, (⟨S.argSort f i, Xs i⟩ : Sigma α) = ⟨S.argSort f j, Xs j⟩ → i = j) →
+    Cov Γ (xSubstSo (oneSubst X (Term.app f hf fun i => Term.var (Xs i)))
+      (Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+        XItem.solSo X (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂))
+  /-- And `Coalesce`'s. -/
+  coalesce : ∀ {τ : S.Srt} {X₁ X₂ : α τ} {Γ₁ Γ₂ Γ₃ : XSystem S α ι} {t : Val S α ι τ},
+    Γ = Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃) →
+    (⟨τ, X₁⟩ : Sigma α) ≠ ⟨τ, X₂⟩ →
+    Cov Γ (xSubstSo (oneSubst X₂ (Term.var X₁))
+      (Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)))
+
 /-- **A constraint whose right-hand side is an application is settled by `Imitate` or `Project`**,
 and which of the two is read off the solution (`xDed_away_cases`): the constraint's derivation
 either reads a rule of the frame, and then `Project` unifies the constraint's value with **that**
