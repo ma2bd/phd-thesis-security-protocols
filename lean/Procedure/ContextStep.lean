@@ -251,43 +251,40 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
         (⟨q.1, c⟩ : (υ : S.Srt) × Term S α υ) ∈ (Term.app f hf Cs).subterms ∧
         c.subst (fun υ y => Val.isubst lv (vv υ y) i₀) = (q.2).subst σ ∧
         (q ∈ d.ls → ∃ w : α q.1, c = Term.var w))
-    (Q : ∀ {τ₀' : S.Srt} {l' : Term S α τ₀'}, Decomp l' →
-      (∀ τ : S.Srt, Term S α τ → Val S α ι τ) → Subst S α α → List (Sigma α) → Prop)
-    (hunifier : ∀ {Γ₁' Γ₂' : XSystem S α ι} {τ₀' : S.Srt} {l' : Term S α τ₀'} (d' : Decomp l')
-      {tv' : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ},
-      (∀ q ∈ d'.ls, Val.isubst lv' (tv' q.1 q.2) = Val.isubst lv' (fun _ => q.2)) →
-      (∀ q ∈ d'.ls, ∀ p ∈ Val.vars (tv' q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)),
-        p ∉ xIntro (Γ₁' ++ Γ₂')) →
-      (∀ q ∈ d'.ls, ∀ p ∈ (q.2).varFinset, p ∉ xVars (Γ₁' ++ Γ₂')) →
-      (∀ q ∈ d'.ls, ∀ p ∈ Val.vars (tv' q.1 q.2), p ∈ xVars (Γ₁' ++ Γ₂')) →
-      ∃ (μ' : Subst S α α) (xs' : List (Sigma α)), Q d' tv' μ' xs' ∧
-        (∀ q ∈ d'.ls, Val.isubst (diag μ') (tv' q.1 q.2)
+    (Q : (∀ τ : S.Srt, Term S α τ → Val S α ι τ) → Subst S α α → List (Sigma α) → Prop)
+    (hunifier : ∀ {tv' : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+      {lv' : ∀ τ : S.Srt, α τ → Val S α ι τ},
+      (∀ q ∈ d.ls, Val.isubst lv' (tv' q.1 q.2) = Val.isubst lv' (fun _ => q.2)) →
+      (∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv' q.1 q.2) ∪ (↑(q.2).varFinset : Set (Sigma α)),
+        p ∉ xIntro Γ) →
+      (∀ q ∈ d.ls, ∀ p ∈ (q.2).varFinset, p ∉ xVars Γ) →
+      (∀ q ∈ d.ls, ∀ p ∈ Val.vars (tv' q.1 q.2), p ∈ xVars Γ) →
+      ∃ (μ' : Subst S α α) (xs' : List (Sigma α)), Q tv' μ' xs' ∧
+        (∀ q ∈ d.ls, Val.isubst (diag μ') (tv' q.1 q.2)
           = Val.isubst (diag μ') (fun _ => q.2)) ∧
         (∀ p : Sigma α, p ∉ xs' → μ' p.1 p.2 = Term.var p.2) ∧
-        (∀ p ∈ xs', ∃ q ∈ d'.ls, p ∈ Val.vars (tv' q.1 q.2) ∪ ↑(q.2).varFinset) ∧ xs'.Nodup ∧
-        (∀ p ∈ xs', p ∉ xIntro (Γ₁' ++ Γ₂')) ∧
-        (∀ p ∈ xs', ∀ q ∈ (μ' p.1 p.2).varFinset, q ∉ xs' ∧ q ∉ xSolved (Γ₁' ++ Γ₂')) ∧
+        (∀ p ∈ xs', ∃ q ∈ d.ls, p ∈ Val.vars (tv' q.1 q.2) ∪ ↑(q.2).varFinset) ∧ xs'.Nodup ∧
+        (∀ p ∈ xs', p ∉ xIntro Γ) ∧
+        (∀ p ∈ xs', ∀ q ∈ (μ' p.1 p.2).varFinset, q ∉ xs' ∧ q ∉ xSolved Γ) ∧
         (∀ p ∈ xs', ∀ w ∈ (μ' p.1 p.2).varFinset,
-          ∃ q ∈ d'.ls, w ∈ Val.vars (tv' q.1 q.2) ∪ ↑(q.2).varFinset) ∧
+          ∃ q ∈ d.ls, w ∈ Val.vars (tv' q.1 q.2) ∪ ↑(q.2).varFinset) ∧
         (∀ lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ,
-          (∀ q ∈ d'.ls, Val.isubst lv₂ (tv' q.1 q.2) = Val.isubst lv₂ (fun _ => q.2)) →
+          (∀ q ∈ d.ls, Val.isubst lv₂ (tv' q.1 q.2) = Val.isubst lv₂ (fun _ => q.2)) →
             compFo μ' lv₂ = lv₂) ∧
-        (∀ i : ι, Mgu μ' (d'.ls.map fun q => (⟨q.1, tv' q.1 q.2 i, q.2⟩ : Rule S α))) ∧
-        ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d'.ls, (q.2).subst ν = tv' q.1 q.2 i) →
-          ∀ p ∈ xVars (Γ₁' ++ Γ₂'), μ' p.1 p.2 = Term.var p.2)
+        (∀ i : ι, Mgu μ' (d.ls.map fun q => (⟨q.1, tv' q.1 q.2 i, q.2⟩ : Rule S α))) ∧
+        ∀ i : ι, (∃ ν : Subst S α α, ∀ q ∈ d.ls, (q.2).subst ν = tv' q.1 q.2 i) →
+          ∀ p ∈ xVars Γ, μ' p.1 p.2 = Term.var p.2)
     (Cov : XSystem S α ι → XSystem S α ι → XSystem S α ι → Prop)
-    (hcov₂ : ∀ {Γ₁' Γ₂' : XSystem S α ι} {τ₀' : S.Srt} {l' r' : Term S α τ₀'} {d' : Decomp l'}
-      {ctx₀ : Term S (Hole S α) τ₀'} {rcp₀ : Subst S (Hole S α) α}
+    (hcov₂ : ∀ {Γ₁' Γ₂' : XSystem S α ι} {ctx₀ : Term S (Hole S α) υ₁}
+      {rcp₀ : Subst S (Hole S α) α} {tv' : ∀ τ : S.Srt, Term S α τ → Val S α ι τ}
+      {Ys' : (q : Sigma (Hole S α)) → α q.1} {μ' : Subst S α α} {xs' : List (Sigma α)},
+      Q tv' μ' xs' → XContext₂Prem R Γ₁' Γ₂' (r := r) d ctx₀ rcp₀ tv' Ys' μ' xs' →
+      Cov Γ₁' Γ₂' (xSubstFo μ' (Γ₁' ++ d.block₂ Ys' rcp₀ ctx₀ ++ Γ₂') ++ xRecordsFo xs' μ'))
+    (hcov₁ : ∀ {Γ₁' Γ₂' : XSystem S α ι} {rcp₀ rcp₁ : Subst S (Hole S α) α} {zc₀ : Subst S α α}
       {tv' : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys' : (q : Sigma (Hole S α)) → α q.1}
-      {μ' : Subst S α α} {xs' : List (Sigma α)}, Q d' tv' μ' xs' →
-      XContext₂Prem R Γ₁' Γ₂' (r := r') d' ctx₀ rcp₀ tv' Ys' μ' xs' →
-      Cov Γ₁' Γ₂' (xSubstFo μ' (Γ₁' ++ d'.block₂ Ys' rcp₀ ctx₀ ++ Γ₂') ++ xRecordsFo xs' μ'))
-    (hcov₁ : ∀ {Γ₁' Γ₂' : XSystem S α ι} {τ₀' : S.Srt} {l' r' : Term S α τ₀'} {d' : Decomp l'}
-      {rcp₀ rcp₁ : Subst S (Hole S α) α} {zc₀ : Subst S α α}
-      {tv' : ∀ τ : S.Srt, Term S α τ → Val S α ι τ} {Ys' : (q : Sigma (Hole S α)) → α q.1}
-      {μ' : Subst S α α} {xs' : List (Sigma α)}, Q d' tv' μ' xs' →
-      XContext₁Prem R Γ₁' Γ₂' (r := r') d' rcp₀ rcp₁ zc₀ tv' Ys' μ' xs' →
-      Cov Γ₁' Γ₂' (xSubstFo μ' (Γ₁' ++ d'.block₁ Ys' rcp₀ rcp₁ r' ++ Γ₂') ++ xRecordsFo xs' μ')) :
+      {μ' : Subst S α α} {xs' : List (Sigma α)},
+      Q tv' μ' xs' → XContext₁Prem R Γ₁' Γ₂' (r := r) d rcp₀ rcp₁ zc₀ tv' Ys' μ' xs' →
+      Cov Γ₁' Γ₂' (xSubstFo μ' (Γ₁' ++ d.block₁ Ys' rcp₀ rcp₁ r ++ Γ₂') ++ xRecordsFo xs' μ')) :
     ∃ (Δ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
       ((XContext₂Step R Γ Δ ∧
             (∀ p ∈ xDed Δ, maxpar Δ (rc' p.1 p.2) ≤ dedLevel Δ p) ∧
@@ -424,7 +421,7 @@ theorem exists_context_step_of_data {Γ : XSystem S α ι} (i₀ : ι)
       rw [xCovered_append]
       exact Or.inl (hcovls q hq hp))
   obtain ⟨μ, xs, hQ, hunif, hsupp, hxs, hxsnd, hxsfresh, hμimg, hμvars, habs⟩ :=
-    hunifier d hunif₀ hintro hlsfresh htvsys
+    hunifier hunif₀ hintro hlsfresh htvsys
   -- the fresh second-order variables are outside the system
   have hYΓ : ∀ q ∈ d.ys ++ d.zs, (⟨q.1, Ys q⟩ : Sigma α)
       ∉ xVars (Γ₁ ++ (XItem.ded X₀ (fun _ => Term.var x₀) : XItem S α ι) :: Γ₂) :=
@@ -1829,11 +1826,12 @@ theorem exists_context_step {Γ : XSystem S α ι} (i₀ : ι)
     exists_context_step_of_data i₀ hsubp hterm hcst hwf hstrat hres htot hsig hrc hlevel hoff
       hsat hRE hsep hsolnorm hit hnn hf d hC hCfresh hCrec hCval hrules hmemC hCspub hCsred
       hR hproper hmatch hlfresh hrvars hls hnormpars hholes
-      (Q := fun _ _ _ _ => True)
+      (Q := fun _ _ _ => True)
       (by
-        intro _ _ _ _ d' _ _ h₁ h₂ h₃ h₄
-        obtain ⟨μ', xs', h⟩ := exists_unifier_context_fix d' h₁ h₂ h₃ h₄
-        exact ⟨μ', xs', trivial, h⟩)
+        intro _ _ h₁ h₂ h₃ h₄
+        obtain ⟨μ', xs', h⟩ := exists_unifier_context_fix (Γ₁ := Γ) (Γ₂ := []) d h₁
+          (by simpa using h₂) (by simpa using h₃) (by simpa using h₄)
+        exact ⟨μ', xs', trivial, by simpa using h⟩)
       (Cov := fun _ _ _ => True) (by intros; trivial) (by intros; trivial)
   exact ⟨Δ, rc', lv', hstep, hrc', hsat', hlt⟩
 
