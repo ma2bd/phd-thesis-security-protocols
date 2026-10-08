@@ -49,9 +49,8 @@ the two the rule reads. Both are things every caller has.
 where they were, and the three it appends mention only what the environment rule it fires at
 mentions and the name it mints, which is fresh for the system and so none of the four.
 
-So what is left is five rules that leave the test alone — `Narrowing`, the two `Context` rules,
-`Discard` and `Fail` (which has no target and so nothing to prove) — and `Constrain` carrying
-form (a) to form (b).
+So what is left is the two `Context` rules, `Discard`, and `Constrain` carrying form (a) to
+form (b) — `Fail` having no target and so nothing to prove.
 
 **`Constrain` waits on a correction to the forms** (finding 146): the rule appends a normalisation
 condition on the value it keeps, so what it leaves at the test is form (b)'s three items *and*
@@ -1548,13 +1547,16 @@ and images stay inside the redex and the matched rule's left-hand side, neither 
 name of the test — the rule's because its variables are fresh for the system, the redex's because it
 is an application and the only values mentioning a test name are bare variables.
 
-Three of the four pieces are in: `narrows_eq_of_isTestShape`, `allVars_mem_xNorms` and
-`redex_avoids`. What is left is the replacement's **own** travelling step — the rule's target is
-reached in two moves, the replacement and then the unifier, and only the second is one of the two
-substitutions the frame's lemmas cover. So the replacement needs its own, and what that turns on is
-one routine bound: a replacement puts nothing new in a term beyond the variables of what it
-substitutes, `SynReplaces ρ t u → u.varFinset ⊆ t.varFinset ∪ ρ.target.varFinset`, and
-`ρ.target`'s variables are the matched rule's, which are fresh for the system.
+The rule reaches its target in two moves — the replacement and then the unifier — and only the
+second is one of the two substitutions the frame's lemmas cover, so the replacement gets its own
+(`XStdFrame.narrows`). What that turns on is one bound: a replacement puts nothing new in a term
+beyond the variables of what it substitutes
+(`varFinset_synReplaces_subset`, `allVars_narrows_cases`), and `ρ.target`'s variables are the
+matched rule's, which are fresh for the system.
+
+One thing worth noting about the corollary: the rule's own premises name none of the four, so a
+single application of the frame lemma — read at arbitrary names — serves all seven readings. That is
+the frame paying for itself a second time.
 -/
 
 section Narrow
@@ -1642,6 +1644,184 @@ theorem redex_avoids {Γ : XSystem S α ι} {L : List (XItem S α ι)} {τ : S.S
   simp only [Term.subterms_var, Set.mem_singleton_iff] at hsub
   obtain ⟨rfl, hc⟩ := Sigma.mk.injEq .. ▸ hsub
   exact absurd (eq_of_heq hc) (by simp)
+
+
+/-- **A replacement puts nothing new in a term** beyond the variables of what it substitutes. -/
+theorem varFinset_synReplaces_subset {ρ : ElemRepl S α} :
+    ∀ {υ : S.Srt} {t u : Term S α υ}, SynReplaces ρ t u →
+      u.varFinset ⊆ t.varFinset ∪ ρ.target.varFinset := by
+  intro υ t u h
+  induction h with
+  | var z => exact Finset.subset_union_left
+  | @hit υ' t' hσ hm =>
+    subst hσ
+    exact Finset.subset_union_right
+  | @miss υ' f hf ts us hnm hall ih =>
+    intro p hp
+    rw [Term.varFinset_app, Finset.mem_biUnion] at hp
+    obtain ⟨i, -, hpi⟩ := hp
+    rcases Finset.mem_union.mp (ih i hpi) with hc | hc
+    · refine Finset.mem_union_left _ ?_
+      rw [Term.varFinset_app, Finset.mem_biUnion]
+      exact ⟨i, Finset.mem_univ i, hc⟩
+    · exact Finset.mem_union_right _ hc
+
+/-- **So the replacement puts nothing new in an item** either. -/
+theorem allVars_narrows_cases {ρ : ElemRepl S α} {it jt : XItem S α ι}
+    (h : XItem.Narrows ρ it jt) {p : Sigma α} (hp : p ∈ XItem.allVars jt) :
+    p ∈ XItem.allVars it ∨ p ∈ ρ.target.varFinset := by
+  have hval : ∀ {υ : S.Srt} {t t' : Val S α ι υ}, (∀ i, SynReplaces ρ (t i) (t' i)) →
+      p ∈ Val.vars t' → p ∈ Val.vars t ∨ p ∈ ρ.target.varFinset := by
+    intro υ t t' hr hpt
+    obtain ⟨i, hpi⟩ := Set.mem_iUnion.mp hpt
+    rcases Finset.mem_union.mp (varFinset_synReplaces_subset (hr i)
+      (Finset.mem_coe.mp hpi)) with hc | hc
+    · exact Or.inl (Set.mem_iUnion.mpr ⟨i, Finset.mem_coe.mpr hc⟩)
+    · exact Or.inr hc
+  cases h with
+  | pub w => exact Or.inl hp
+  | ded Z hr =>
+    rcases hp with (hp | hp) | hp
+    · exact (hval hr hp).imp (fun hc => Or.inl (Or.inl hc)) id
+    · exact Or.inl (Or.inl (Or.inr hp))
+    · exact Or.inl (Or.inr hp)
+  | eq hu hv =>
+    rcases hp with (hp | hp) | hp
+    · rcases hp with hp | hp
+      · exact (hval hu hp).imp (fun hc => Or.inl (Or.inl (Or.inl hc))) id
+      · exact (hval hv hp).imp (fun hc => Or.inl (Or.inl (Or.inr hc))) id
+    · exact Or.inl (Or.inl (Or.inr hp))
+    · exact Or.inl (Or.inr hp)
+  | neq hu hv =>
+    rcases hp with (hp | hp) | hp
+    · rcases hp with hp | hp
+      · exact (hval hu hp).imp (fun hc => Or.inl (Or.inl (Or.inl hc))) id
+      · exact (hval hv hp).imp (fun hc => Or.inl (Or.inl (Or.inr hc))) id
+    · exact Or.inl (Or.inl (Or.inr hp))
+    · exact Or.inl (Or.inr hp)
+  | know M hr =>
+    rcases hp with (hp | hp) | hp
+    · exact (hval hr hp).imp (fun hc => Or.inl (Or.inl hc)) id
+    · exact Or.inl (Or.inl (Or.inr hp))
+    · exact Or.inl (Or.inr hp)
+  | eqn Zs M N => exact Or.inl hp
+  | norm t => exact Or.inl hp
+  | solFo z t => exact Or.inl hp
+  | solSo Z M => exact Or.inl hp
+
+
+/-- **The frame travels along the replacement.** The listed items are left alone, so they are still
+there; and an item of the target is either one of the normalisation conditions the rule appends —
+which mention only the redex's variables — or the replacement of an item of the source, which is
+listed if its original was and avoids the four names if its original did, a replacement putting
+nothing new in an item beyond the matched rule's right-hand side. -/
+theorem XStdFrame.narrows {Γ Γ'' : XSystem S α ι} {L : List (XItem S α ι)} {τ : S.Srt}
+    {X Y x y : α τ} {ρ : ElemRepl S α} (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'')
+    (htgt : ∀ p ∈ xTestVars X Y x y, p ∉ ρ.target.varFinset)
+    (hargs : ∀ p ∈ xTestVars X Y x y, p ∉ (Term.app ρ.head rfl ρ.args).varFinset)
+    (h : XStdFrame X Y x y Γ L) :
+    XStdFrame X Y x y (Γ'' ++ xNorms (ι := ι) ρ) L where
+  shape := h.shape
+  names := h.names
+  covers := h.covers
+  mem := by
+    intro it hit
+    obtain ⟨jt, hjt, hr⟩ := exists_mem_of_forall₂_left hnar (h.mem it hit)
+    rw [← narrows_eq_of_isTestShape (h.shape it hit) hr]
+    exact List.mem_append_left _ hjt
+  only := by
+    refine xTestOnly_of_items fun it hit => ?_
+    rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, hr⟩ := exists_mem_of_forall₂_right hnar hc
+      by_cases hjL : jt ∈ L
+      · rw [narrows_eq_of_isTestShape (h.shape jt hjL) hr]
+        exact Or.inl hjL
+      · refine Or.inr fun p hp hpt => ?_
+        rcases allVars_narrows_cases hr hp with hcc | hcc
+        · exact h.only jt hjt hjL p hpt hcc
+        · exact htgt p hpt hcc
+    · exact Or.inr fun p hp hpt => hargs p hpt (allVars_mem_xNorms hc hp)
+
+/-- **So `Narrowing` leaves the frame as it was.** The replacement first, then the unifier — whose
+support and images stay inside the redex and the matched rule's left-hand side, neither of which
+mentions a name of the test. -/
+theorem XStdFrame.narrowing {Γ Γ'' : XSystem S α ι} {L : List (XItem S α ι)} {τ : S.Srt}
+    {X Y x y : α τ} {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α}
+    {xs : List (Sigma α)} {i₀ : ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'')
+    (hrvars : ρ.target.varFinset ⊆ l.varFinset)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (hst : (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∈ xSt Γ i₀)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+    (h : XStdFrame X Y x y Γ L) :
+    XStdFrame X Y x y (xSubstFo μ (Γ'' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) L := by
+  -- neither the redex nor the matched rule mentions a name of the test
+  have hargs := redex_avoids h hst
+  have hlavoid : ∀ p ∈ xTestVars X Y x y, p ∉ l.varFinset :=
+    fun p hp hc => hlfresh p hc (h.mem_xVars p hp)
+  have hunion : ∀ p ∈ xTestVars X Y x y,
+      p ∉ ((Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset) := by
+    intro p hp hc
+    rcases Finset.mem_union.mp hc with hc' | hc'
+    exacts [hargs p hp hc', hlavoid p hp hc']
+  -- so neither does the unifier
+  have hfixμ : ∀ p ∈ xTestVars X Y x y, μ p.1 p.2 = Term.var p.2 :=
+    fun p hp => hsupp p fun hc => hunion p hp (hxs p hc)
+  have himgμ : ∀ q : Sigma α, q ∉ xTestVars X Y x y →
+      ∀ p ∈ (μ q.1 q.2).varFinset, p ∉ xTestVars X Y x y := by
+    intro q hq p hp hpt
+    by_cases hqxs : q ∈ xs
+    · exact hunion p hpt (hμvars q hqxs p hp)
+    · rw [hsupp q hqxs, Term.varFinset_var, Finset.mem_singleton] at hp
+      subst hp
+      exact hq hpt
+  have hA : XStdFrame X Y x y (Γ'' ++ xNorms (ι := ι) ρ) L :=
+    h.narrows hnar (fun p hp hc => hlavoid p hp (hrvars hc)) hargs
+  refine hA.substFo hfixμ himgμ (fun it hit => ?_) fun it hit => ?_
+  · rcases List.mem_append.mp hit with hc | hc
+    · obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hc
+      exact Or.inl ⟨jt, hjt, rfl⟩
+    · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc
+      refine Or.inr ?_
+      rintro p ((hp | hp) | hp) hpt
+      · obtain ⟨j, hpj⟩ := Set.mem_iUnion.mp hp
+        exact hunion p hpt (hμvars q hq p (by simpa using hpj))
+      · exact absurd hp (by simp [XItem.recipeVars])
+      · obtain rfl : p = (⟨q.1, q.2⟩ : Sigma α) := (Option.some.inj hp).symm
+        exact hunion _ hpt (hxs q hq)
+  · rw [← hA.fix_substFo hfixμ it hit]
+    exact List.mem_append_left _ (List.mem_map.mpr ⟨it, hA.mem it hit, rfl⟩)
+
+
+/-- **And so `Narrowing` leaves a standard system standard.** -/
+theorem XStandard.narrowing [Nonempty ι] {Γ Γ'' : XSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    {ρ : ElemRepl S α} {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α}
+    {xs : List (Sigma α)} {i₀ : ι}
+    (hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'')
+    (hrvars : ρ.target.varFinset ⊆ l.varFinset)
+    (hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ)
+    (hst : (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∈ xSt Γ i₀)
+    (hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2)
+    (hxs : ∀ p ∈ xs, p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+    (hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+      q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset)
+    (h : XStandard X Y x y Γ) :
+    XStandard X Y x y (xSubstFo μ (Γ'' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) := by
+  -- the rule's own premises name none of the four, so one application serves every reading
+  have key : ∀ {X' Y' x' y' : α τ} {L : List (XItem S α ι)}, XStdFrame X' Y' x' y' Γ L →
+      XStdFrame X' Y' x' y' (xSubstFo μ (Γ'' ++ xNorms (ι := ι) ρ) ++ xRecordsFo xs μ) L :=
+    fun hfr => hfr.narrowing hnar hrvars hlfresh hst hsupp hxs hμvars
+  rcases h with h | (h | h) | (h | h | h | h)
+  · exact Or.inl (XStdA.of_frame (key h.frame))
+  · exact Or.inr (Or.inl (Or.inl (XStdB.of_frame (key h.frame))))
+  · exact Or.inr (Or.inl (Or.inr (XStdB.of_frame (key h.frame))))
+  · exact Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (XStdC.of_frame (key h.frame))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (XStdC.of_frame (key h.frame))))))
 
 end Narrow
 
