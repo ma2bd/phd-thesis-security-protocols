@@ -535,14 +535,36 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
     (hconf : Confluent R) {Γ : XSystem S α ι} (hinv : XPhaseOk Γ rc)
     (hpre : XPrioResolved Γ) (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
     (hempty : ∀ q : SVal S α ι, (∀ i, Normal R (q.2 i)) → rSet Γ rc lv q.2 = ∅)
-    (hnotres : ¬ XResolved E R Γ) (hz : tMulti R lv Γ = 0) :
-    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧
+    (hnotres : ¬ XResolved E R Γ) (hz : tMulti R lv Γ = 0)
+    {QP : ∀ {υ : S.Srt}, Val S α ι υ → Val S α ι υ → Subst S α α → List (Sigma α) → Prop}
+    {PCov MCov PRun Std : XSystem S α ι → XSystem S α ι → Prop}
+    (hpreRefl : ∀ Θ : XSystem S α ι, PRun Θ Θ)
+    (hpreHead : ∀ {Θ Δ Λ : XSystem S α ι}, XStep Θ (some Δ) → PCov Θ Δ → PRun Δ Λ → PRun Θ Λ)
+    (hpreSpec : ∀ (lv₂ : ∀ τ : S.Srt, α τ → Val S α ι τ) (Θ : XSystem S α ι),
+      PreCovSpec Θ lv₂ QP PCov)
+    (hstdPhase : ∀ {Γ' Θ Λ₁ Λ : XSystem S α ι}, XPreResolved Γ' → XMainStep R Γ' Θ →
+      MCov Γ' Θ → PRun Θ Λ₁ → XPreResolved Λ₁ → XDiscardStar Λ₁ Λ → Std Γ' Λ)
+    (hcovConstrain : ∀ {Γ₁ Γ₂ : XSystem S α ι} {υ : S.Srt} {w₁ w₂ : Val S α ι υ}
+      {μ : Subst S α α} {zs : List (Sigma α)}, QP w₁ w₂ μ zs →
+      (∀ i : ι, Mgu μ [(⟨υ, w₁ i, w₂ i⟩ : Rule S α)]) →
+      (∀ p : Sigma α, p ∉ zs → μ p.1 p.2 = Term.var p.2) →
+      (∀ p ∈ zs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ zs) →
+      (∀ p ∈ zs, p ∉ xIntro (Γ₁ ++ XItem.eq w₁ w₂ :: Γ₂)) →
+      (∀ p ∈ zs, ∀ q ∈ (μ p.1 p.2).varFinset,
+        q ∉ xSolved (Γ₁ ++ XItem.eq w₁ w₂ :: Γ₂)) →
+      FoOk μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) →
+      MCov (Γ₁ ++ XItem.eq w₁ w₂ :: Γ₂)
+        (xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo zs μ)) :
+    ∃ (Λ : XSystem S α ι) (rc' : Subst S α α), XStdStar R Γ Λ ∧ Std Γ Λ ∧ XPhaseOk Λ rc' ∧
       XPrioResolved Λ ∧ RcOk rc' Λ ∧ XSatBy E R false rc' lv Λ ∧
       MeasLt R (measOf R rc' lv Λ) (measOf R rc lv Γ) := by
-  obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, μ, zs, rfl, hunif, hfo, hsupp, hxs, hnd, hfresh, hμimg, hvars,
-      hmgu, hstep, hrc', hsat', hlt, hle⟩ :=
-    exists_constrain_of_not_resolved hER hconf hinv.wf hrc hinv.tot hinv.sep i₀ hsat hpre.pre
-      hnotres hz
+  obtain ⟨Γ₁, Γ₂, υ, w₁, w₂, rfl, hnu, heq⟩ :=
+    exists_eq_isubst_of_not_resolved hER hconf hsat hpre.pre hnotres hz
+  obtain ⟨μ, zs, hQ, hunif, hsupp, hxs, hnd, himg, hvars, hlv, hmgu⟩ :=
+    (hpreSpec lv (Γ₁ ++ XItem.eq w₁ w₂ :: Γ₂)).unifier heq
+  obtain ⟨hfo, hfresh, hμimg, hstep, hrc', hsat', hlt, hle⟩ :=
+    exists_constrain_of_unifier hinv.wf hrc hinv.tot hinv.sep i₀ hsat hnu hunif hsupp hxs hnd
+      himg hvars hlv hmgu
   have hinv' := hinv.constrain hunif hfo hsupp hxs hnd hfresh hμimg hvars hmgu
   set Γ' := xSubstFo μ (Γ₁ ++ Γ₂ ++ [XItem.norm w₁]) ++ xRecordsFo zs μ with hΓ'
   have hdata : XPreRun (fun q : SVal S α ι => ∀ i, Normal R (q.2 i))
@@ -555,14 +577,17 @@ theorem exists_phase_of_constrain (i₀ : ι) (hER : ∀ p ∈ E, Conv R p.lhs p
           (hempty q hq))
     · exact normal_of_mem_xNps hsat' hinv'.nps
         (fun u _ j k => by rw [Subsingleton.elim j k]) hq i
-  obtain ⟨Λ₁, Λ, rc₂, hrun, -, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -⟩ :=
+  obtain ⟨Λ₁, Λ, rc₂, hrun, hrunc, hpre₁, hdisc, hres, hinv₂, hrc₂, hsat₂, -, hmeas₂, -⟩ :=
     exists_prioResolved_seq_of_preData i₀ (subClosed_normal i₀ R) _ rc hinv'.toXPhaseOkBut hrc'
       hsat' hdata
       (fun _ hrun' _ => xTotStratSys_of_preStar hinv'.wf hinv'.strat hrun' hinv'.tot)
       (fun _ hrun' _ => xTotStratEqns_of_preStar hinv'.wf hinv'.strat hrun' hinv'.toteqn)
-      (fun _ => trivial) (fun _ _ _ => trivial) (fun Θ => preCovSpec_trivial Θ _)
-  exact ⟨Λ, rc₂, .phase (.refl _) hpre.pre hstep hrun hpre₁ hdisc, hinv₂, hres, hrc₂, hsat₂,
-    MeasLe.trans_lt (hmeas₂ trivial).1 hlt⟩
+      hpreRefl hpreHead (hpreSpec lv)
+  exact ⟨Λ, rc₂, .phase (.refl _) hpre.pre hstep hrun hpre₁ hdisc,
+    hstdPhase hpre.pre hstep
+      (hcovConstrain hQ hmgu hsupp himg hfresh (fun p hp q hq => (hμimg p hp q hq).2) hfo)
+      hrunc hpre₁ hdisc,
+    hinv₂, hres, hrc₂, hsat₂, MeasLe.trans_lt (hmeas₂ trivial).1 hlt⟩
 
 end Constrain
 
@@ -976,8 +1001,12 @@ theorem exists_phase_of_cases {Γ : XSystem S α ι} (i₀ : ι) (hsub : Subterm
     exact hmiss ⟨q, hq, Set.nonempty_iff_ne_empty.mpr hc⟩
   by_cases hz : tMulti R lv Γ = 0
   · -- **case 2**: everything is reduced, so what is left is an equality constraint
-    obtain ⟨Λ, rc', hrun, hinv', hres', hrc', hsat', hlt⟩ :=
+    obtain ⟨Λ, rc', hrun, -, hinv', hres', hrc', hsat', hlt⟩ :=
       exists_phase_of_constrain i₀ hER hconf hinv hpre hrc hsat hempty hnotres hz
+        (QP := fun _ _ _ _ => True) (PCov := fun _ _ => True) (PRun := fun _ _ => True)
+        (MCov := fun _ _ => True) (Std := fun _ _ => True) (fun _ => trivial)
+        (fun _ _ _ => trivial) (fun lv₂ Θ => preCovSpec_trivial Θ lv₂)
+        (fun _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ => trivial)
     exact ⟨Λ, rc', lv, hrun, hinv', hres', hrc', hsat', hlt⟩
   · -- **case 3**: some term still reduces, and the dispatch picks the rule
     exact exists_phase_of_tMulti_ne_zero i₀ hsub hRE hterm hRvar hfresh hinv hpre hrc hsat
