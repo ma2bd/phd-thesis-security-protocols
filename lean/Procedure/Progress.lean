@@ -677,13 +677,14 @@ theorem exists_phase_of_norm_free_vars (i₀ : ι) (hRE : ∀ p ∈ R, Conv E p.
     (hfree : ∀ (υ : S.Srt) (X : α υ) (t : Val S α ι υ), XItem.ded X t ∈ Γ →
       (⟨τ₀, x₀⟩ : Sigma α) ∉ Val.vars t)
     (hmem : ∃ it ∈ Γ, ∃ q ∈ XItem.measVals it, (⟨τ₀, x₀⟩ : Sigma α) ∈ Val.vars q.2)
-    (hnn : ¬ Normal R (lv τ₀ x₀ i₀)) :
+    (hnn : ¬ Normal R (lv τ₀ x₀ i₀))
+    {Std : XSystem S α ι → XSystem S α ι → Prop} (hstdRefl : ∀ Θ : XSystem S α ι, Std Θ Θ) :
     ∃ (Λ : XSystem S α ι) (rc' : Subst S α α) (lv' : ∀ τ : S.Srt, α τ → Val S α ι τ),
-      XStdStar R Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
+      XStdStar R Γ Λ ∧ Std Γ Λ ∧ XPhaseOk Λ rc' ∧ XPrioResolved Λ ∧ RcOk rc' Λ ∧
       XSatBy E R false rc' lv' Λ ∧ MeasLt R (measOf R rc' lv' Λ) (measOf R rc lv Γ) := by
   obtain ⟨lv', hsat', hlt⟩ :=
     comp_norm_free_vars hRE hterm hinv.strat hinv.nps hpre.pre hsat hfree hmem i₀ hnn
-  exact ⟨Γ, rc, lv', .refl Γ, hinv, hpre, hrc, hsat', measLt_of_t hlt⟩
+  exact ⟨Γ, rc, lv', .refl Γ, hstdRefl Γ, hinv, hpre, hrc, hsat', measLt_of_t hlt⟩
 
 end FreeVars
 

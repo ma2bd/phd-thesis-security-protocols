@@ -1019,7 +1019,67 @@ theorem XNarrowStep.toMainStep {R : Rules S α} {Γ Γ' : XSystem S α ι}
     exact .narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo
       hlfresh ht₀vars hμvars hmgu ht₀st
 
+
 end Rules
+
+section NarrowPrem
+
+variable [DecidableEq (Sigma α)]
+
+/-- **`Narrowing`'s premises as data**, for the same reason the two `Context` rules have theirs
+named: a producer that has to report the datum it fired at cannot read it back out of the
+inductive. -/
+structure XNarrowPrem (R : Rules S α) (Γ Γ' : XSystem S α ι) (ρ : ElemRepl S α)
+    (l : Term S α (S.resSort ρ.head)) (μ : Subst S α α) (xs : List (Sigma α)) : Prop where
+  /-- The rule the step rewrites with. -/
+  hR : (⟨S.resSort ρ.head, l, ρ.target⟩ : Rule S α) ∈ R
+  /-- Whose left-hand side is not a variable. -/
+  hl : ∀ y : α (S.resSort ρ.head), l ≠ Term.var y
+  /-- And whose right-hand side invents none. -/
+  hrvars : ρ.target.varFinset ⊆ l.varFinset
+  /-- The unifier unifies the redex with it. -/
+  hunif : (Term.app ρ.head rfl ρ.args).subst μ = l.subst μ
+  /-- The replacement is the one `XItem.Narrows` determines. -/
+  hnar : List.Forall₂ (XItem.Narrows ρ) Γ Γ'
+  /-- The unifier fixes what the system has resolved. -/
+  hμ : FoOk μ (Γ' ++ xNorms ρ)
+  /-- Its support is inside the records. -/
+  hsupp : ∀ p : Sigma α, p ∉ xs → μ p.1 p.2 = Term.var p.2
+  /-- Which are variables of the problem. -/
+  hxs : ∀ p ∈ xs, p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset
+  /-- No normalisation condition of the system holds the redex. -/
+  hnorm : ∀ (υ : S.Srt) (t : Val S α ι υ), XItem.norm t ∈ Γ → ∀ i : ι,
+    (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : (τ' : S.Srt) × Term S α τ')
+      ∉ (t i).subterms
+  /-- The records mention no variable twice. -/
+  hxsnd : xs.Nodup
+  /-- And none the system introduced. -/
+  hxsfresh : ∀ p ∈ xs, p ∉ xIntro Γ
+  /-- The unifier's images avoid its support and what the system has resolved. -/
+  hμimg : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset, q ∉ xs ∧ q ∉ xSolved Γ
+  /-- The problem's variables are unresolved. -/
+  hvfo : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset, p ∉ xSolved Γ
+  /-- The rule's own variables are fresh for the system. -/
+  hlfresh : ∀ p ∈ l.varFinset, p ∉ xVars Γ
+  /-- The redex's are the frame's. -/
+  ht₀vars : ∀ p ∈ (Term.app ρ.head rfl ρ.args).varFinset, p ∈ xPhiVars Γ
+  /-- The unifier's images are variables of the problem. -/
+  hμvars : ∀ p ∈ xs, ∀ q ∈ (μ p.1 p.2).varFinset,
+    q ∈ (Term.app ρ.head rfl ρ.args).varFinset ∪ l.varFinset
+  /-- And it is most general. -/
+  hmgu : Mgu μ [(⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args, l⟩ : Rule S α)]
+  /-- The redex is a term of the system. -/
+  ht₀st : ∃ i : ι, (⟨S.resSort ρ.head, Term.app ρ.head rfl ρ.args⟩ : STerm S α) ∈ xSt Γ i
+
+/-- **And the premises are the step.** -/
+theorem XNarrowPrem.toStep {R : Rules S α} {Γ Γ' : XSystem S α ι} {ρ : ElemRepl S α}
+    {l : Term S α (S.resSort ρ.head)} {μ : Subst S α α} {xs : List (Sigma α)}
+    (h : XNarrowPrem R Γ Γ' ρ l μ xs) :
+    XNarrowStep R Γ (xSubstFo μ (Γ' ++ xNorms ρ) ++ xRecordsFo xs μ) :=
+  .mk h.hR h.hl h.hrvars h.hunif h.hnar h.hμ h.hsupp h.hxs h.hnorm h.hxsnd h.hxsfresh h.hμimg
+    h.hvfo h.hlfresh h.ht₀vars h.hμvars h.hmgu h.ht₀st
+
+end NarrowPrem
 
 /-! ## The four rules are sound -/
 
