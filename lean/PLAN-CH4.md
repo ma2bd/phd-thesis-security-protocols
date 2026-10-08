@@ -440,7 +440,13 @@ part a Lean development cannot state without a machine model.
 
 1. `XStandard`, form (c), and the fact that the construction's resolved systems have it. Chapter 3's
    reduction appends `sTest`, so form (a) travels along the derivation into form (c) — the `solFo`/
-   `solSo` records being what `Project` and `Coalesce` write for the test pair.
+   `solSo` records being what `Constrain` and `Coalesce` write for the test pair. **Begun**
+   (`Procedure/Travel.lean`): the three shapes are defined (`XStdA`, `XStdB`, `XStdC`), form (a) is
+   proved at the encoding (`xStdA_ofCSystemW`) and at the tool's input (`xStdA_withTest`), and the
+   calculus the travelling proof needs is in — how each of the two substitutions moves an item's
+   variables, and the `XTestOnly` clause read both ways. What is left is the ten rules, one at a
+   time. This is the **one** link between the tool's `equivTest` and `prop:syst_resolus`(2)'s
+   forward half: everything else on that half is proved.
 2. **(2) ⇒ (1)**: if `θ₀ ⊭ Σ'`, immediate from `xSatBy_canonFrom`. Otherwise the bad equation gives
    `θ₁`, which is `θ₀` with `X* ↦ Mμθ₀` and `Y* ↦ Nμθ₀` for a closing substitution `μ` of the
    equation's binders into fresh public constants. Three things to prove: that `θ₁, λ₁ ⊨ Σ` — the
