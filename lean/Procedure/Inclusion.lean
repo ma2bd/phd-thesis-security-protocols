@@ -374,6 +374,12 @@ theorem retestLv_of_ne {v : Val S α ι τ} {υ : S.Srt} {z : α υ}
     retestLv lv x y v υ z = lv υ z := by
   rw [retestLv, updSubst_of_ne _ _ _ _ hy, updSubst_of_ne _ _ _ _ hx]
 
+/-- **The move does not care which of the two names is read first**, both taking the same recipe. -/
+theorem retestRc_comm : retestRc rc X Y A = retestRc rc Y X A := by
+  funext υ z
+  simp only [retestRc, updT]
+  split_ifs <;> rfl
+
 /-! ### What the move leaves alone -/
 
 section Untouched
@@ -496,18 +502,19 @@ theorem xSubstSo_retest_eqn (hstd : XStdC X Y x y Γ) :
 /-- **Condition (vi) survives the move**: at the test pair it is the equation the witness is built
 from, and everywhere else it is the old link read through the unmoved equations. -/
 theorem xLinked_retest (hstd : XStdC X Y x y Γ) (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩)
-    {V : Set (Sigma α)} (hlink : XLinked V θ rc Γ)
-    (hB : XEqv (xSubstSo (retestRc rc X Y A) Γ) B A) :
-    XLinked V (retestTh θ X Y A B) (retestRc rc X Y A) Γ := by
+    {V : Set (Sigma α)} (hlink : XLinked V θ rc Γ) {A₁ A₂ : Term S α τ}
+    (hA₁ : XEqv (xSubstSo (retestRc rc X Y A) Γ) A₁ A)
+    (hA₂ : XEqv (xSubstSo (retestRc rc X Y A) Γ) A₂ A) :
+    XLinked V (retestTh θ X Y A₁ A₂) (retestRc rc X Y A) Γ := by
   intro p hp
   by_cases hX : p = (⟨τ, X⟩ : Sigma α)
   · subst hX
     rw [retestTh_fst hXY, retestRc_fst hXY]
-    exact .refl _
+    exact hA₁
   by_cases hY : p = (⟨τ, Y⟩ : Sigma α)
   · subst hY
     rw [retestTh_snd, retestRc_snd]
-    exact hB
+    exact hA₂
   · rw [retestTh_of_ne hX hY, retestRc_of_ne hX hY]
     exact (hlink p hp).mono_eqn (xSubstSo_retest_eqn hstd)
 
@@ -681,17 +688,28 @@ theorem xSol_retest (hstd : XStdC X Y x y Γ)
     (hA : ∀ Γ₁ Γ₂ : XSystem S α ι,
       Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ → XRecipe Γ₁ A)
     (hrc : RcOk rc Γ) (hsat : XSatBy E R false rc lv Γ)
-    {V : Set (Sigma α)} (hlink : XLinked V θ rc Γ)
-    (hB : XEqv (xSubstSo (retestRc rc X Y A) Γ) B A) :
-    XSol E R false V (retestTh θ X Y A B) Γ :=
+    {V : Set (Sigma α)} (hlink : XLinked V θ rc Γ) {A₁ A₂ : Term S α τ}
+    (hA₁ : XEqv (xSubstSo (retestRc rc X Y A) Γ) A₁ A)
+    (hA₂ : XEqv (xSubstSo (retestRc rc X Y A) Γ) A₂ A) :
+    XSol E R false V (retestTh θ X Y A₁ A₂) Γ :=
   ⟨retestRc rc X Y A, retestLv lv x y (xEval Γ lv A), rcOk_retest hXp hYp hrc,
-    xSatBy_retest hstd hXY hxy hAded hAnorm hA hsat, xLinked_retest hstd hXY hlink hB⟩
+    xSatBy_retest hstd hXY hxy hAded hAnorm hA hsat, xLinked_retest hstd hXY hlink hA₁ hA₂⟩
 
 /-- **`prop:syst_resolus`(2)'s witness, assembled**: from an equation of `Ψ` whose two sides the
 witness is to separate, a solution of `Σ` whose `θ` sends the test pair to those two sides, closed
-off. What is left of the (2) ⇒ (1) half is the other system — that the inequality the criterion
-hands over survives the closing (stability of `E` under replacement of free constants) and that
-`Σ'`'s own test constraint then fails. -/
+off.
+
+The recipe the witness puts on the **`λ`** side is a parameter `A` of the statement and not the
+equation's first side, because condition (vi) lets it be any recipe the equations relate to them and
+the first side will not always do: `examples/handshake.txt` reports an equation whose first side has
+a reducible value, and `Discard` can retire the rule of a parameter that side mentions
+(findings 148, 151). So what the witness asks of `A` is one thing read three ways — the frame
+derives it, its value is normal, and it is legal where the surviving constraint stands — and `hAeq`
+is what ties it to the equation.
+
+What is left of the (2) ⇒ (1) half is the other system — that the inequality the criterion hands
+over survives the closing (stability of `E` under replacement of free constants) and that `Σ'`'s own
+test constraint then fails. -/
 theorem xSol_retest_of_eqn (hstd : XStdC X Y x y Γ)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
     (hXp : (⟨τ, X⟩ : Sigma α) ∉ xPars Γ) (hYp : (⟨τ, Y⟩ : Sigma α) ∉ xPars Γ)
@@ -700,16 +718,15 @@ theorem xSol_retest_of_eqn (hstd : XStdC X Y x y Γ)
     {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
     (μ : Subst S α α)
     (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
-    (hAded : XDed (xFacts rc lv Γ) ((M.subst rc).subst μ)
-      (xEval Γ lv ((M.subst rc).subst μ)))
-    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv ((M.subst rc).subst μ) i))
+    (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv A i))
     (hA : ∀ Γ₁ Γ₂ : XSystem S α ι,
-      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ →
-        XRecipe Γ₁ ((M.subst rc).subst μ)) :
+      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₂ → XRecipe Γ₁ A)
+    (hAeq : XEqv (xSubstSo (retestRc rc X Y A) Γ) ((M.subst rc).subst μ) A) :
     XSol E R false V
       (retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ)) Γ :=
-  xSol_retest hstd hXY hxy hXp hYp hAded hAnorm hA hrc hsat hlink
-    (xEqv_close_of_eqn hstd hit μ hμ _)
+  xSol_retest hstd hXY hxy hXp hYp hAded hAnorm hA hrc hsat hlink hAeq
+    ((xEqv_close_of_eqn hstd hit μ hμ A).trans hAeq)
 
 end Keep
 
@@ -933,8 +950,11 @@ theorem not_sol_sTest_retest' {Γ₂ : CSystem S α ι} {τ : S.Srt} {X Y x y : 
 
 /-- **The witness' recipe derives its own evaluation**, which is `xDed_xEval` read at the position
 the test's surviving constraint stands: a recipe legal there is legal for the whole system, and
-`xDed_xEval` then deduces its value. So the forward half does not have to assume this — what it
-assumes is the legality (`hA`) and that every parameter of the system has a rule. -/
+`xDed_xEval` then deduces its value. It is *not* how the forward half gets its `hAded`, because
+`hfr` — every parameter of the system has a rule — is false exactly where it matters: `Discard`
+retires a parameter's rule along with the constraint it closes (finding 151). What this records is
+therefore where the burden sits, namely on finding a representative of the equation's `⋈`-class the
+frame still derives; what a resolved system provides is the open part. -/
 theorem xDed_xEval_of_recipe_at {Γ : XSystem S α ι} {rc : Subst S α α}
     {lv : ∀ υ : S.Srt, α υ → Val S α ι υ} {τ : S.Srt} {X x : α τ}
     (hmem : XItem.ded X (fun _ : ι => Term.var x) ∈ Γ)
@@ -948,7 +968,12 @@ theorem xDed_xEval_of_recipe_at {Γ : XSystem S α ι} {rc : Subst S α α}
   rw [xPars_append]
   exact Set.subset_union_left
 
-/-- **(2) ⇒ (1)**, with the refutation given at the closed equation. -/
+/-- **(2) ⇒ (1)**, with the refutation given at the closed equation. The recipe the witness puts on
+the `λ` side is the parameter `A`, carrying the **one** condition of finding 151 — the frame derives
+it, with a normal value, and it is legal where the test's surviving constraint stands — together
+with `hAeq`, which says it is in the equation's `⋈`-class. Taking `A` to be the equation's own first
+side makes `hAeq` reflexivity, and then `xDed_xEval_of_recipe_at` derives `hAded` from `hA`; what
+the general form buys is the freedom condition (vi) grants, which `examples/handshake.txt` needs. -/
 theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α ι} {τ : S.Srt}
     {X Y x y : α τ} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
     {θ : Subst S α α} {V : Set (Sigma α)}
@@ -961,22 +986,21 @@ theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α 
     (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₂) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₂)
     (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₂) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₂)
     (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂)
-    (hfr : ∀ p ∈ xPars Γ, p ∈ xFrameDom Γ)
     {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
     {μ : Subst S α α}
     (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
-    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv ((M.subst rc).subst μ) i))
+    {A : Term S α τ} (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv A i))
     (hA : ∀ Γ₁ Γ₃ : XSystem S α ι,
-      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₃ →
-        XRecipe Γ₁ ((M.subst rc).subst μ))
+      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₃ → XRecipe Γ₁ A)
+    (hAeq : XEqv (xSubstSo (retestRc rc X Y A) Γ) ((M.subst rc).subst μ) A)
     (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ))
       (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((N.subst rc).subst μ))) :
     ∃ θ' : Subst S α α, XSol E R false V θ' Γ ∧
       ¬ Sol E (Γ₂ ++ sTest x y) (csRead W Γ₂ θ') := by
   classical
   exact ⟨retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ),
-    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ
-      (xDed_xEval_of_recipe_at hstd.1 hrc hfr hA) hAnorm hA,
+    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm hA hAeq,
     not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
 
 /-- **(2) ⇒ (1), at whichever of the four readings of form (c) the derivation left** — finding 145's
@@ -984,7 +1008,9 @@ bill, and the last link of the forward half. The two readings that invert `x` an
 **same** witness, `retestLv` moving both variables of the test; the two that invert `X*` and `Y*`
 give it the other way round, and then the test at `Σ'` reads the equation's two sides exchanged and
 the refutation is read symmetrically. The one hypothesis that has to be stated for all four is the
-recipe's legality, which is about *where* the surviving constraint stands. -/
+recipe's legality, which is about *where* the surviving constraint stands — so `hA` quantifies over
+the two names either reading can put the constraint on, and `retestRc_comm` is what lets the
+inverted readings reuse the same `hAeq`. -/
 theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem S α ι} {τ : S.Srt}
     {X Y x y : α τ} {rc : Subst S α α} {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
     {θ : Subst S α α} {V : Set (Sigma α)}
@@ -997,16 +1023,16 @@ theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem
     (hxpar : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ₂) (hypar : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ₂)
     (hxded : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ₂) (hyded : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ₂)
     (hxb : (⟨τ, x⟩ : Sigma α) ∉ csBound Γ₂)
-    (hfr : ∀ p ∈ xPars Γ, p ∈ xFrameDom Γ)
     {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
     {μ : Subst S α α}
     (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
-    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv ((M.subst rc).subst μ) i))
+    {A : Term S α τ} (hAded : XDed (xFacts rc lv Γ) A (xEval Γ lv A))
+    (hAnorm : ∀ i : ι, Normal R (xEval Γ lv A i))
     (hA : ∀ (Γ₁ Γ₃ : XSystem S α ι) (Z z : α τ),
       (⟨τ, Z⟩ : Sigma α) ∈ ({⟨τ, X⟩, ⟨τ, Y⟩} : Set (Sigma α)) →
       (⟨τ, z⟩ : Sigma α) ∈ ({⟨τ, x⟩, ⟨τ, y⟩} : Set (Sigma α)) →
-      Γ = Γ₁ ++ XItem.ded Z (fun _ : ι => Term.var z) :: Γ₃ →
-        XRecipe Γ₁ ((M.subst rc).subst μ))
+      Γ = Γ₁ ++ XItem.ded Z (fun _ : ι => Term.var z) :: Γ₃ → XRecipe Γ₁ A)
+    (hAeq : XEqv (xSubstSo (retestRc rc X Y A) Γ) ((M.subst rc).subst μ) A)
     (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ))
       (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((N.subst rc).subst μ))) :
     ∃ θ' : Subst S α α, XSol E R false V θ' Γ ∧
@@ -1014,23 +1040,21 @@ theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem
   classical
   have hneS : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((N.subst rc).subst μ))
       (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ)) := fun hc => hne (Val.Eqv.symm hc)
+  have hAeq' : XEqv (xSubstSo (retestRc rc Y X A) Γ) ((M.subst rc).subst μ) A := by
+    rw [retestRc_comm (X := Y) (Y := X)]; exact hAeq
   rcases hstd with h | h | h | h
-  · refine ⟨_, xSol_retest_of_eqn h hXY hxy hXp hYp hrc hsat hlink hit μ hμ
-      (xDed_xEval_of_recipe_at h.1 hrc hfr ?_) hAnorm ?_,
-      not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩ <;>
-      exact fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ X x (by simp) (by simp) hd
-  · refine ⟨_, xSol_retest_of_eqn h hXY hxy.symm hXp hYp hrc hsat hlink hit μ hμ
-      (xDed_xEval_of_recipe_at h.1 hrc hfr ?_) hAnorm ?_,
-      not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩ <;>
-      exact fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ X y (by simp) (by simp) hd
-  · refine ⟨_, xSol_retest_of_eqn h hXY.symm hxy hYp hXp hrc hsat hlink hit μ hμ
-      (xDed_xEval_of_recipe_at h.1 hrc hfr ?_) hAnorm ?_,
-      not_sol_sTest_retest' hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hneS⟩ <;>
-      exact fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ Y x (by simp) (by simp) hd
-  · refine ⟨_, xSol_retest_of_eqn h hXY.symm hxy.symm hYp hXp hrc hsat hlink hit μ hμ
-      (xDed_xEval_of_recipe_at h.1 hrc hfr ?_) hAnorm ?_,
-      not_sol_sTest_retest' hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hneS⟩ <;>
-      exact fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ Y y (by simp) (by simp) hd
+  · exact ⟨_, xSol_retest_of_eqn h hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ X x (by simp) (by simp) hd) hAeq,
+      not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
+  · exact ⟨_, xSol_retest_of_eqn h hXY hxy.symm hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ X y (by simp) (by simp) hd) hAeq,
+      not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
+  · exact ⟨_, xSol_retest_of_eqn h hXY.symm hxy hYp hXp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ Y x (by simp) (by simp) hd) hAeq',
+      not_sol_sTest_retest' hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hneS⟩
+  · exact ⟨_, xSol_retest_of_eqn h hXY.symm hxy.symm hYp hXp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ Y y (by simp) (by simp) hd) hAeq',
+      not_sol_sTest_retest' hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hneS⟩
 
 end Forward
 

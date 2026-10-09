@@ -478,7 +478,9 @@ part a Lean development cannot state without a machine model.
    and that list is now **two** items. `hAded` and `hAnorm` turned out to be one obligation
    (finding 151): the `⋈_Ψ`-class of `Mμθ₀` has a representative whose value the frame derives and
    which is in normal form — the handshake showing both halves failing for the class's *first*
-   member, and a resolved system's completed `Φ` being what should provide a better one. And `hA`:
+   member, and a resolved system's completed `Φ` being what should provide a better one. The
+   statements now take that representative as a parameter `A` with `hAeq` tying it to the equation,
+   so what is owed is an instantiation and not a change of interface. And `hA`:
    the recipe is legal *where the test's surviving constraint stands*, which is the thesis'
    maximal-arity condition `ar(X*) = ar(Y*) = k₀` read positionally — finding 111's territory, and
    the one place where the encoding's reading of arity by position still owes something.
@@ -5739,6 +5741,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    `xDed_xEval_of_recipe_at` stays, and is true; what it shows is where the burden sits, not that
    the burden is discharged.
+
+   **Acted on.** The witness is now generic in the `λ`-side recipe: `xLinked_retest` and
+   `xSol_retest` take the two `θ`-side recipes separately from it (`hA₁`, `hA₂`, each an `XEqv` to
+   `A` under `retestRc rc X Y A`), `xSol_retest_of_eqn` takes `A` free with `hAded`, `hAnorm`, `hA`
+   and `hAeq`, and both forward-half statements carry those four and no longer carry `hfr`. The
+   `X`/`Y`-inverted readings reuse the same `hAeq` through `retestRc_comm` — the move does not care
+   which of the pair is read first, both names taking the same recipe. So the interface now states
+   exactly the one condition, and `hAeq` is where a resolved system's completed `Φ` will be spent.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the
