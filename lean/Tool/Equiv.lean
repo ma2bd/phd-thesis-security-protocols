@@ -171,120 +171,124 @@ theorem one_le_maxVar (Γ : CSystem sig var Unit) : 1 ≤ maxVar Γ := by
   rw [maxVar]
   exact Nat.le_add_left 1 _
 
-/-- **The two first-order variables the test uses**: above everything the system mentions, and
-both multiples of 3, which is the residue the printer writes `x…` — the encoding's shift then puts
-the two names it gives them at residue 1, which it writes `X…`. -/
-def testFo (Γ₀ : CSystem sig var Unit) : var () × var () :=
-  (3 * maxVar Γ₀, 3 * maxVar Γ₀ + 3)
+/-- **The two first-order variables the test uses**: above a bound the caller supplies, and both
+multiples of 3, which is the residue the printer writes `x…` — the encoding's shift then puts the
+two names it gives them at residue 1, which it writes `X…`.
 
-@[simp] theorem testFo_fst (Γ₀ : CSystem sig var Unit) :
-    (testFo Γ₀).1 = 3 * maxVar Γ₀ := rfl
+The bound is a parameter and not `maxVar Γ₀` because the test has to be fresh for **both** systems
+of an S-equivalence question: `prop:syst_resolus`(2) appends it to `Σ'` as well, and asks there that
+its two variables be unbound (`hxb`) and not parameters (`hxpar`). Taking it above the first system
+only would let it collide with a name of the second (finding 150). -/
+def testFo (n : ℕ) : var () × var () := (3 * n, 3 * n + 3)
 
-@[simp] theorem testFo_snd (Γ₀ : CSystem sig var Unit) :
-    (testFo Γ₀).2 = 3 * maxVar Γ₀ + 3 := rfl
+@[simp] theorem testFo_fst (n : ℕ) : (testFo n).1 = 3 * n := rfl
 
-theorem not_lt_testFo_fst (Γ₀ : CSystem sig var Unit) : ¬ 3 * maxVar Γ₀ < maxVar Γ₀ := by omega
+@[simp] theorem testFo_snd (n : ℕ) : (testFo n).2 = 3 * n + 3 := rfl
 
-theorem not_lt_testFo_snd (Γ₀ : CSystem sig var Unit) :
-    ¬ 3 * maxVar Γ₀ + 3 < maxVar Γ₀ := by omega
+theorem not_lt_testFo_fst {Γ₀ : CSystem sig var Unit} {n : ℕ} (hn : maxVar Γ₀ ≤ n) :
+    ¬ 3 * n < maxVar Γ₀ := by omega
+
+theorem not_lt_testFo_snd {Γ₀ : CSystem sig var Unit} {n : ℕ} (hn : maxVar Γ₀ ≤ n) :
+    ¬ 3 * n + 3 < maxVar Γ₀ := by omega
 
 /-- **The question chapter 3 poses**: the system with the test appended. -/
-def withTestCS (Γ₀ : CSystem sig var Unit) : CSystem sig var Unit :=
-  Γ₀ ++ sTest (testFo Γ₀).1 (testFo Γ₀).2
+def withTestCS (n : ℕ) (Γ₀ : CSystem sig var Unit) : CSystem sig var Unit :=
+  Γ₀ ++ sTest (testFo n).1 (testFo n).2
 
 /-- The names the encoding gives that system's constraints. -/
-def testW (Γ₀ : CSystem sig var Unit) : ∀ τ : sig.Srt, var τ → var τ := Wof (withTestCS Γ₀)
+def testW (n : ℕ) (Γ₀ : CSystem sig var Unit) : ∀ τ : sig.Srt, var τ → var τ :=
+  Wof (withTestCS n Γ₀)
 
 /-- **The system the search runs from.** -/
-def encodedTest (Γ₀ : CSystem sig var Unit) : XSystem sig var Unit :=
-  ofCSystemW (testW Γ₀) (withTestCS Γ₀)
+def encodedTest (n : ℕ) (Γ₀ : CSystem sig var Unit) : XSystem sig var Unit :=
+  ofCSystemW (testW n Γ₀) (withTestCS n Γ₀)
 
 /-- **The system with the test appended mentions the test's variables**, so its own bound is above
 them — which is the gap the encoding's shift needs in order to keep all four names apart. -/
-theorem testFo_lt_maxVar_withTestCS (Γ₀ : CSystem sig var Unit) :
-    3 * maxVar Γ₀ + 3 < maxVar (withTestCS Γ₀) := by
-  have hmem : (⟨(), (testFo Γ₀).2⟩ : Sigma var) ∈ csDed (withTestCS Γ₀) := by
+theorem testFo_lt_maxVar_withTestCS (n : ℕ) (Γ₀ : CSystem sig var Unit) :
+    3 * n + 3 < maxVar (withTestCS n Γ₀) := by
+  have hmem : (⟨(), (testFo n).2⟩ : Sigma var) ∈ csDed (withTestCS n Γ₀) := by
     simp [withTestCS, sTest, csDed, Item.dedVar]
   have h := lt_maxVar (csDed_subset_xVars hmem)
   simpa using h
 
 /-- **A name is outside the encoding when it is neither one of the system's own variables nor one
 of the names the encoding mints** (`xVars_ofCSystemW_subset`). -/
-theorem not_mem_xVars_encodedOf {Γ₀ : CSystem sig var Unit} {n : ℕ}
-    (h1 : ¬ n < maxVar Γ₀)
-    (h2 : ∀ z : ℕ, z < maxVar Γ₀ → n ≠ testW Γ₀ () z) :
-    (⟨(), n⟩ : Sigma var) ∉ xVars (ofCSystemW (testW Γ₀) Γ₀) := by
+theorem not_mem_xVars_encodedOf {Γ₀ : CSystem sig var Unit} {n : ℕ} {m : ℕ}
+    (h1 : ¬ m < maxVar Γ₀)
+    (h2 : ∀ z : ℕ, z < maxVar Γ₀ → m ≠ testW n Γ₀ () z) :
+    (⟨(), m⟩ : Sigma var) ∉ xVars (ofCSystemW (testW n Γ₀) Γ₀) := by
   intro hc
   rcases xVars_ofCSystemW_subset Γ₀ hc with hc' | ⟨q, hq, hc'⟩
   · exact h1 (lt_maxVar hc')
   · exact h2 q.2 (lt_maxVar (csDed_subset_xVars hq)) (by simpa using hc')
 
 /-- The test's first variable is outside it. -/
-theorem testFo_notMem_fst (Γ₀ : CSystem sig var Unit) :
-    (⟨(), (testFo Γ₀).1⟩ : Sigma var) ∉ xVars (ofCSystemW (testW Γ₀) Γ₀) := by
-  refine not_mem_xVars_encodedOf (by simpa using not_lt_testFo_fst Γ₀) fun z hz hc => ?_
-  have hgap := testFo_lt_maxVar_withTestCS Γ₀
+theorem testFo_notMem_fst {Γ₀ : CSystem sig var Unit} {n : ℕ} (hn : maxVar Γ₀ ≤ n) :
+    (⟨(), (testFo n).1⟩ : Sigma var) ∉ xVars (ofCSystemW (testW n Γ₀) Γ₀) := by
+  refine not_mem_xVars_encodedOf (by simpa using not_lt_testFo_fst hn) fun z hz hc => ?_
+  have hgap := testFo_lt_maxVar_withTestCS n Γ₀
   simp only [testFo_fst, testW, Wof] at hc
   omega
 
 /-- And so is the second. -/
-theorem testFo_notMem_snd (Γ₀ : CSystem sig var Unit) :
-    (⟨(), (testFo Γ₀).2⟩ : Sigma var) ∉ xVars (ofCSystemW (testW Γ₀) Γ₀) := by
-  refine not_mem_xVars_encodedOf (by simpa using not_lt_testFo_snd Γ₀) fun z hz hc => ?_
-  have hgap := testFo_lt_maxVar_withTestCS Γ₀
+theorem testFo_notMem_snd {Γ₀ : CSystem sig var Unit} {n : ℕ} (hn : maxVar Γ₀ ≤ n) :
+    (⟨(), (testFo n).2⟩ : Sigma var) ∉ xVars (ofCSystemW (testW n Γ₀) Γ₀) := by
+  refine not_mem_xVars_encodedOf (by simpa using not_lt_testFo_snd hn) fun z hz hc => ?_
+  have hgap := testFo_lt_maxVar_withTestCS n Γ₀
   simp only [testFo_snd, testW, Wof] at hc
   omega
 
 /-- **And so are the two names the encoding gives them**, the shift being injective and the test's
 variables not among the system's. -/
-theorem testW_notMem (Γ₀ : CSystem sig var Unit) {n : ℕ} (hn : ¬ n < maxVar Γ₀) :
-    (⟨(), testW Γ₀ () n⟩ : Sigma var) ∉ xVars (ofCSystemW (testW Γ₀) Γ₀) := by
+theorem testW_notMem (n : ℕ) (Γ₀ : CSystem sig var Unit) {m : ℕ} (hm : ¬ m < maxVar Γ₀) :
+    (⟨(), testW n Γ₀ () m⟩ : Sigma var) ∉ xVars (ofCSystemW (testW n Γ₀) Γ₀) := by
   refine not_mem_xVars_encodedOf (by simp only [testW, Wof]; omega) fun z hz hc => ?_
   simp only [testW, Wof] at hc
   omega
 
 /-- **Form (a), at the encoding of the question chapter 3 poses.** -/
-theorem xStdA_encodedTest (Γ₀ : CSystem sig var Unit) :
-    XStdA (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
-      (testFo Γ₀).1 (testFo Γ₀).2 (encodedTest Γ₀) :=
-  xStdA_ofCSystemW (testW_notMem Γ₀ (by simpa using not_lt_testFo_fst Γ₀))
-    (testW_notMem Γ₀ (by simpa using not_lt_testFo_snd Γ₀))
-    (testFo_notMem_fst Γ₀) (testFo_notMem_snd Γ₀)
+theorem xStdA_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} (hn : maxVar Γ₀ ≤ n) :
+    XStdA (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2)
+      (testFo n).1 (testFo n).2 (encodedTest n Γ₀) :=
+  xStdA_ofCSystemW (testW_notMem n Γ₀ (by simpa using not_lt_testFo_fst hn))
+    (testW_notMem n Γ₀ (by simpa using not_lt_testFo_snd hn))
+    (testFo_notMem_fst hn) (testFo_notMem_snd hn)
 
 /-- **The system the question is asked of is well formed**, the test's two variables being fresh
 and distinct (`sysWF_append_sTest`). -/
-theorem sysWF_withTestCS {Γ₀ : CSystem sig var Unit} (hwf : SysWF Γ₀) :
-    SysWF (withTestCS Γ₀) :=
+theorem sysWF_withTestCS {Γ₀ : CSystem sig var Unit} {n : ℕ} (hwf : SysWF Γ₀)
+    (hn : maxVar Γ₀ ≤ n) : SysWF (withTestCS n Γ₀) :=
   sysWF_append_sTest hwf
     (fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
-      (by simpa using not_lt_testFo_fst Γ₀))
+      (by simpa using not_lt_testFo_fst hn))
     (fun hc => absurd (lt_maxVar (csBound_subset_xVars hc))
-      (by simpa using not_lt_testFo_snd Γ₀))
+      (by simpa using not_lt_testFo_snd hn))
     (by simp [testFo])
 
 /-- **And its encoding carries the invariant bundle a standard derivation needs.** -/
-theorem xSysOk_encodedTest {Γ₀ : CSystem sig var Unit} (hwf : SysWF Γ₀) :
-    XSysOk (encodedTest Γ₀) :=
-  xSysOk_ofCSystemW (wfresh_Wof _) (sysWF_withTestCS hwf)
+theorem xSysOk_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} (hwf : SysWF Γ₀)
+    (hn : maxVar Γ₀ ≤ n) : XSysOk (encodedTest n Γ₀) :=
+  xSysOk_ofCSystemW (wfresh_Wof _) (sysWF_withTestCS hwf hn)
 
 /-- **So a standard derivation from the tool's input reaches a system in form (c)** once it is
 resolved — at one of the four readings finding 145 forced. This is the criterion's hypothesis on
 `Σ`, discharged. -/
-theorem xStdC_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {E R : Rules sig var}
-    {Λ : XSystem sig var Unit} (hwf : SysWF Γ₀)
-    (hder : XStdStar R (encodedTest Γ₀) Λ) (hres : XResolved E R Λ) :
-    XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
-          (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
-      XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
-          (testFo Γ₀).2 (testFo Γ₀).1 Λ ∨
-      XStdC (testW Γ₀ () (testFo Γ₀).2) (testW Γ₀ () (testFo Γ₀).1)
-          (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
-      XStdC (testW Γ₀ () (testFo Γ₀).2) (testW Γ₀ () (testFo Γ₀).1)
-          (testFo Γ₀).2 (testFo Γ₀).1 Λ :=
-  xStdC_of_stdStar_ofCSystemW (wfresh_Wof _) (sysWF_withTestCS hwf)
-    (testW_notMem Γ₀ (by simpa using not_lt_testFo_fst Γ₀))
-    (testW_notMem Γ₀ (by simpa using not_lt_testFo_snd Γ₀))
-    (testFo_notMem_fst Γ₀) (testFo_notMem_snd Γ₀) (by simp [testFo]) hder hres
+theorem xStdC_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} {E R : Rules sig var}
+    {Λ : XSystem sig var Unit} (hwf : SysWF Γ₀) (hn : maxVar Γ₀ ≤ n)
+    (hder : XStdStar R (encodedTest n Γ₀) Λ) (hres : XResolved E R Λ) :
+    XStdC (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2)
+          (testFo n).1 (testFo n).2 Λ ∨
+      XStdC (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2)
+          (testFo n).2 (testFo n).1 Λ ∨
+      XStdC (testW n Γ₀ () (testFo n).2) (testW n Γ₀ () (testFo n).1)
+          (testFo n).1 (testFo n).2 Λ ∨
+      XStdC (testW n Γ₀ () (testFo n).2) (testW n Γ₀ () (testFo n).1)
+          (testFo n).2 (testFo n).1 Λ :=
+  xStdC_of_stdStar_ofCSystemW (wfresh_Wof _) (sysWF_withTestCS hwf hn)
+    (testW_notMem n Γ₀ (by simpa using not_lt_testFo_fst hn))
+    (testW_notMem n Γ₀ (by simpa using not_lt_testFo_snd hn))
+    (testFo_notMem_fst hn) (testFo_notMem_snd hn) (by simp [testFo]) hder hres
 
 /-! ## The search, and the first refuting equation
 
@@ -307,11 +311,12 @@ every system a standard derivation reaches and look afterwards. -/
 def equivFind (fuel depth phases : Nat) (E : List (Rule sig var))
     (Γ₀ Γ₂ : CSystem sig var Unit) :
     Option (XSystem sig var Unit × Term sig var () × Term sig var ()) :=
-  match stdFind fuel depth E (refutes fuel E Γ₂ (testW Γ₀)) phases (encodedTest Γ₀) with
+  let n := max (maxVar Γ₀) (maxVar Γ₂)
+  match stdFind fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀) with
   | none => none
   | some Λ =>
     if h : kindsTest Λ = true then
-      (equivTest fuel E Λ h Γ₂ (testW Γ₀)).map fun p => (Λ, p.1, p.2)
+      (equivTest fuel E Λ h Γ₂ (testW n Γ₀)).map fun p => (Λ, p.1, p.2)
     else none
 
 /-- **And the system it stops at is standard, in form (c).** The search's own soundness gives the
@@ -323,14 +328,15 @@ theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit} {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E)) (hwf : SysWF Γ₀)
     (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, M, N)) :
-    XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
-          (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
-      XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
-          (testFo Γ₀).2 (testFo Γ₀).1 Λ ∨
-      XStdC (testW Γ₀ () (testFo Γ₀).2) (testW Γ₀ () (testFo Γ₀).1)
-          (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
-      XStdC (testW Γ₀ () (testFo Γ₀).2) (testW Γ₀ () (testFo Γ₀).1)
-          (testFo Γ₀).2 (testFo Γ₀).1 Λ := by
+    letI n := max (maxVar Γ₀) (maxVar Γ₂)
+    XStdC (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2)
+          (testFo n).1 (testFo n).2 Λ ∨
+      XStdC (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2)
+          (testFo n).2 (testFo n).1 Λ ∨
+      XStdC (testW n Γ₀ () (testFo n).2) (testW n Γ₀ () (testFo n).1)
+          (testFo n).1 (testFo n).2 Λ ∨
+      XStdC (testW n Γ₀ () (testFo n).2) (testW n Γ₀ () (testFo n).1)
+          (testFo n).2 (testFo n).1 Λ := by
   rw [equivFind] at h
   split at h
   case h_1 => exact absurd h (by simp)
@@ -343,7 +349,7 @@ theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
         rw [Prod.mk.injEq] at hp
         exact hp.1
       obtain ⟨hmem, href⟩ := stdFind_mem phases _ _ hf
-      refine xStdC_of_stdStar_encodedTest (E := RuleList.toRules E) hwf
+      refine xStdC_of_stdStar_encodedTest (E := RuleList.toRules E) hwf (le_max_left _ _)
         (stdReach_sound phases _ _ hmem) ?_
       rw [refutes] at href
       split at href

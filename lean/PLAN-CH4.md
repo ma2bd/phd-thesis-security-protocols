@@ -5692,6 +5692,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    The lesson is the one finding 148 taught at the other end of the same theorem: *the tool's test
    has to be the criterion's test, and `xEval` under the identity was not it.*
 
+150. **The test pair has to be fresh for *both* systems of an S-equivalence question, and the tool
+   took it above the first only.** `prop:syst_resolus`(2) appends the test to `Σ'` as well as to
+   `Σ`, and what it asks of its two variables there is that they be unbound (`hxb`,
+   via `Sol_append_sTest`) and not parameters (`hxpar`, `hypar`) — conditions on the *second*
+   system. The tool's `testFo` was `(3·maxVar Γ₀, 3·maxVar Γ₀ + 3)`, above everything the **first**
+   system mentions and nothing else, so an input whose second system used a higher index would have
+   the test collide with one of its names.
+
+   **Fixed** by making the bound a parameter: `testFo n`, `withTestCS n`, `testW n`,
+   `encodedTest n`, with every freshness lemma carrying `maxVar Γ₀ ≤ n`, and `equivFind` passing
+   `max (maxVar Γ₀) (maxVar Γ₂)`. The eleven examples answer as before, their two systems using the
+   same small index range, which is again why nothing showed.
+
+   Worth noting what found it: enumerating the hypotheses of `exists_xSol_not_sol_of_eqn_cases` one
+   by one to see which the tool could discharge. Five of them — `hXY`, `hxy`, `hWx`, `hWy`,
+   `hWinj` — are immediate from `testFo`/`testW`'s construction; `hrc` and `hsat` are
+   `canonSol_spec_searchFirst`; `hlink` is reflexivity, the canonical solution being its own
+   `θ`; `hXp`, `hYp` and `hfr` need "no rule publishes a parameter", which is true and not yet
+   stated; `hxpar`, `hypar`, `hxded`, `hyded`, `hxb` are this finding. What is then left is `hA`,
+   `hAnorm` and the closing substitution — the three named in finding 148 and 111.
+
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the
    thesis leaves to the reader.
