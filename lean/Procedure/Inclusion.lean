@@ -1448,6 +1448,31 @@ theorem XEqnsVis.relate {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
               exact List.mem_append_right _ (by simp)) i
     · exact absurd hc (by simp)
 
+/-- **And a rule that substitutes the recipes keeps it**, given the one thing such a rule has to
+answer for: every fact of the old system has its recipe, substituted, still deriving the same value.
+That is `XDed.substSo_of_facts`' hypothesis, and it is where each of `Coalesce`, `Imitate` and
+`Project` pays for the constraint it turns into a record — the recipe it records is derivable where
+the constraint was.
+
+The equation's two sides move by the substitution (`XItem.substSo` on an `eqn` substitutes the
+recipes and leaves the binders alone), so the witness moves with them; the value does not move at
+all, and neither do the normalisation conditions. -/
+theorem XEqnsVis.substSo {Γ : XSystem S α ι} {ρ : Subst S α α}
+    (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
+    (hmap : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), (⟨υ, M, t⟩ : XFact S α ι) ∈
+      xFactsSyn Γ → XDed (xFactsSyn (xSubstSo ρ Γ)) (M.subst ρ) t)
+    (h : XEqnsVis R Γ) : XEqnsVis R (xSubstSo ρ Γ) := by
+  intro τ Zs M N hit
+  obtain ⟨it, hit', heq⟩ := List.mem_map.mp hit
+  cases it with
+  | eqn Zs₀ M₀ N₀ =>
+    rw [XItem.substSo] at heq
+    cases heq
+    obtain ⟨A, t, hAeq, hA, hnbA⟩ := h _ _ _ hit'
+    exact ⟨A.subst ρ, t, hAeq.substSo hav, XDed.substSo_of_facts hmap hA,
+      hnbA.mono xNormVals_xSubstSo⟩
+  | _ => exact absurd heq (by simp [XItem.substSo])
+
 end Travel
 
 /-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for
