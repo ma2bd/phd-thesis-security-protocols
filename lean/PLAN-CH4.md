@@ -476,11 +476,14 @@ part a Lean development cannot state without a machine model.
 
    So the forward half is complete up to what the thesis leaves unsaid about the witness' recipe,
    and that list is now **two** items. `hAded` and `hAnorm` turned out to be one obligation
-   (finding 151): the `⋈_Ψ`-class of `Mμθ₀` has a representative whose value the frame derives and
-   which is in normal form — the handshake showing both halves failing for the class's *first*
-   member, and a resolved system's completed `Φ` being what should provide a better one. The
-   statements now take that representative as a parameter `A` with `hAeq` tying it to the equation,
-   so what is owed is an instantiation and not a change of interface. And `hA`:
+   (finding 151): the `⋈_Ψ`-class of `Mμθ₀` has a representative the frame derives to a normal
+   value — the handshake showing both halves failing for the class's *first* member read the way
+   the old interface insisted on reading it. The statements now take the representative as a
+   parameter `A` with `hAeq` tying it to the equation, **and the value as a parameter `v` too**
+   (finding 153), which is what matches the derivation `Discard` actually hands over: the first side
+   of the equation it records is derivable by the surviving frame to the value of the rule it
+   retired. Making that an invariant of a standard derivation is finding 154, and it is the whole
+   of what is owed here. And `hA`:
    the recipe is legal *where the test's surviving constraint stands*, which is the thesis'
    maximal-arity condition `ar(X*) = ar(Y*) = k₀` read positionally — finding 111's territory, and
    the one place where the encoding's reading of arity by position still owes something.
@@ -497,7 +500,8 @@ part a Lean development cannot state without a machine model.
    **And the forward half is instantiated there.** `exists_xSol_not_sol_of_equivFind` applies
    `exists_xSol_not_sol_of_eqn_cases` to what `equivFind` computes and discharges fifteen of its
    sixteen hypotheses from the construction of the question (finding 152 lists them); the one left
-   is finding 151's condition on the witness' recipe. The piece that made this possible was moving
+   is finding 151's condition on the witness' recipe, in finding 153's shape. The piece that made
+   this possible was moving
    the closing of the equation's binders *before* the evaluation — `closeOf` — so that the oracle's
    answer is the inequality the criterion spends and no freshness of those binders for the second
    system has to be asked for (finding 152).
@@ -5794,6 +5798,57 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `canonSol_spec_encodedTest`; `hlink` by reflexivity, the canonical solution being its own `θ`;
    `hxpar`, `hypar`, `hxded`, `hyded`, `hxb` from finding 150's bound; and `hit`, `hμ`, `hne` from
    `equivTest_sound`. The sixteenth is finding 151's one condition on the witness' recipe.
+
+153. **The witness' new value is not the recipe's evaluation in the frame, and insisting on it was
+   the reason finding 148 looked unprovable.** `retestLv` gives the test pair's two first-order
+   variables a value, and finding 135's repair chose `xEval Γ λ A` — the new recipe read in the
+   frame's parameters — because `xDed_xEval` then supplies Definition 4.3(i)'s derivation for free.
+   But reading `xItemOk_retest` shows the choice is never used: the value enters the proof at
+   exactly two places, `XDed (xFacts θ λ Σ) A v` for the one constraint form (c) keeps and
+   `Normal v` for the normality condition beside it, and every other item is settled by
+   `retestLv_fst`/`_snd`/`_of_ne`, which are generic in the value. So the value is now a
+   **parameter** `v` carrying those two conditions and nothing else.
+
+   That is not bookkeeping. `Discard` records `eqn [] N M` out of `know M t`, with
+   `hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t` — the equation's **first** side is derived by the frame
+   *without* the retired rule, and the value it is derived to is `t`, the retired rule's own value,
+   which the system keeps normal. It is *not* `xEval` of that side: `examples/handshake.txt`'s
+   `enc(f(dec(w0,w2)),w2)` evaluates to a reducible term precisely because `xEval` reads only the
+   parameters and `dec(w0,w2)` is a rule `Context-1` made available (finding 148). So the derivation
+   the procedure hands over ends somewhere else than where the old interface insisted, and with `v`
+   free it is the right shape to be used.
+
+   **Acted on**: `xItemOk_retest`, `xSatBy_retest`, `xSol_retest`, `xSol_retest_of_eqn`, both
+   forward-half statements and the two tool-level ones take `v` with `hAded : XDed … A v` and
+   `hAnorm : ∀ i, Normal R (v i)`. `xDed_xEval_of_recipe_at` is now exactly the `v := xEval Γ λ A`
+   instance. What is owed is the transfer of `Discard`'s `hded` from `xFactsSyn` to `xFacts θ λ`
+   and along the rest of the derivation — which is finding 154.
+
+154. **"The equations of `Ψ` hold in `Σ`'s own frame" is not an invariant of this development, and
+   the verdict said it was.** `XItemOk` makes an `eqn` item `True`: Definition 4.3's only use of
+   `Ψ` is condition (vi), `XLinked`, which asks `θ` and `λ` to agree **modulo `⋈_Ψ`** and says
+   nothing about the equations being true anywhere. So `canonSol_spec` — "the canonical solution
+   satisfies every item of a resolved system" — does not cover the equations, and the
+   S-equivalence verdict's "this equation of Ψ holds in its frame" was an unbacked claim. The
+   verdict now says only what `equivTest_sound` gives: the equation is one the system collected,
+   and it fails in the second frame.
+
+   The invariant is nevertheless what the chapter means by `Ψ` ("les équations *visibles*"), and
+   `Discard` is where it is born: `hded` says the first side is derivable by the surviving frame to
+   the value of the rule retired. Two things stand between that and finding 153's `hAded`:
+
+   1. **The level.** `hded` is about `xFactsSyn`, the facts as written; the witness needs
+      `xFacts θ λ`, the facts under the solution. A `know M t` of the system becomes
+      `know (Mθ) (tλ)`, so a syntactic derivation should transfer by substituting — one lemma.
+   2. **The travel.** The equation is recorded at the `Discard` step's target and the tool reads it
+      at a system many steps later. So the statement to prove is an invariant of `XStdStar`: at
+      every system a standard derivation reaches, each `eqn Zs M N` it carries has its first side
+      derivable by the frame to a normal value. The pre-resolution rules substitute recipes
+      uniformly, which is the easy case; `Discard` itself is the one that removes a rule, and what
+      makes it survivable is that `hprec`/`hded` are stated against the system *without* it.
+
+   This is the open mathematics of `prop:syst_resolus`(2)'s forward half, and with finding 153 it is
+   now a single named obligation rather than three.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the

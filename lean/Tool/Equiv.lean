@@ -21,16 +21,20 @@ pair is appended at chapter 3's level, so the encoding is Definition 4.7's form 
 (c) survives resolution, so the system the tool prints is in form (c) at one of its four readings
 (`xStdC_of_equivFind`). The equation's *failing* side is this file's business and is decided by
 layer 1's oracle — under the solution the criterion compares it under, which is what `fo` is doing
-here (`equivTest_sound`, finding 149); its *holding* side is Proposition 4.5(1)'s, the canonical
-solution satisfying every item of a resolved system, equations included (`canonSol_spec`).
+here (`equivTest_sound`, finding 149). Its *holding* side is **not** proved: `XItemOk` makes an
+`eqn` item vacuous — Definition 4.3's only use of `Ψ` is condition (vi), which relates `θ` and `λ`
+through `⋈_Ψ` and does not say the equations are true in the frame — so "the equations of `Ψ` hold
+in `Σ`'s own frame" is an invariant the development still owes (finding 154). The forward half does
+not need it in that form; what it needs is the one condition on the witness' recipe below, which is
+the same fact in the shape the witness spends it.
 
 And the step from those pieces to "inclusion fails" is assembled:
 `exists_xSol_not_sol_of_equivFind` instantiates the chapter's forward half
 (`exists_xSol_not_sol_of_eqn_cases`) at what the tool computes, discharging fifteen of its sixteen
 hypotheses from the construction of the question — the test's own freshness, the canonical
 solution, and the oracle's answer with the equation's binders already closed. The sixteenth is the
-recipe the witness puts on the `λ` side, and it stays a hypothesis: findings 148 and 151 for the
-frame deriving it with a normal value, finding 111 for its legality where the test's surviving
+recipe the witness puts on the `λ` side, and it stays a hypothesis: findings 148, 151 and 153 for
+the frame deriving it to some normal value, finding 111 for its legality where the test's surviving
 constraint stands. The verdict says that and no more.
 
 And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half,
@@ -415,7 +419,7 @@ sixteen hypotheses, and all but one of them is settled by the construction of th
 What is left is the **one** condition finding 151 isolated, on the recipe the witness puts on the
 `λ` side: a representative of the equation's `⋈`-class that the frame derives, whose value is
 normal, and which is legal where the test's surviving constraint stands. That stays a hypothesis
-here — findings 148 and 111 — and it is the open mathematics of this half.
+here — findings 148, 153 and 111 — and it is the open mathematics of this half.
 -/
 
 section Forward
@@ -465,7 +469,7 @@ theorem canonSol_spec_encodedTest {R : Rules sig var}
 back is the witness the criterion asks for: a solution of `Σ` under which the test's two
 constraints take the two sides of the refuting equation, and which therefore does *not* solve `Σ'`
 with the same test appended. The one hypothesis it still carries is the recipe the witness puts on
-the `λ` side (findings 148, 151, 111); everything else about the question is discharged. -/
+the `λ` side (findings 148, 151, 153, 111); everything else about the question is discharged. -/
 theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
@@ -476,11 +480,9 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (hk : kindsTest Λ = true)
     {Zs : List (Sigma var)} {M N : Term sig var ()}
     (hw : equivTest fuel E Λ hk Γ₂ (testW n Γ₀) = some (Zs, M, N))
-    {A : Term sig var ()}
-    (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A
-      (xEval Λ (canonSol Λ E hk).2 A))
-    (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E))
-      (xEval Λ (canonSol Λ E hk).2 A i))
+    {A : Term sig var ()} {v : Val sig var Unit ()}
+    (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
+    (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
     (hA : ∀ (Γ₁ Γ₃ : XSystem sig var Unit) (Z z : var ()),
       (⟨(), Z⟩ : Sigma var) ∈ ({⟨(), testW n Γ₀ () (testFo n).1⟩,
           ⟨(), testW n Γ₀ () (testFo n).2⟩} : Set (Sigma var)) →
@@ -538,11 +540,9 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hwf : SysWF Γ₀) (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
-    (hk : kindsTest Λ = true) {A : Term sig var ()}
-    (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A
-      (xEval Λ (canonSol Λ E hk).2 A))
-    (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E))
-      (xEval Λ (canonSol Λ E hk).2 A i))
+    (hk : kindsTest Λ = true) {A : Term sig var ()} {v : Val sig var Unit ()}
+    (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
+    (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
     (hA : ∀ (Γ₁ Γ₃ : XSystem sig var Unit) (Z z : var ()),
       (⟨(), Z⟩ : Sigma var) ∈ ({⟨(), testW n Γ₀ () (testFo n).1⟩,
           ⟨(), testW n Γ₀ () (testFo n).2⟩} : Set (Sigma var)) →

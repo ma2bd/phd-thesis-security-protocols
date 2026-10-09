@@ -126,14 +126,14 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
   | some (Λ, Zs, M, N) =>
     "a distinguishing equation — a standard derivation from the first system, with " ++
       "Definition 4.7's test appended, reaches\n" ++ showSystem Λ ++
-      "\nwhich is in Definition 4.7's form (c) (Tool.xStdC_of_equivFind), and this equation of " ++
-      "Ψ holds in its frame and fails in the second system's (Tool.equivTest_sound):\n" ++
+      "\nwhich is in Definition 4.7's form (c) (Tool.xStdC_of_equivFind), and this equation it " ++
+      "has collected fails in the second system's frame (Tool.equivTest_sound):\n" ++
       s!"  {showBinders Zs}{showTerm M} ⋈ {showTerm N}" ++
       "\nprop:syst_resolus(2)'s forward half is instantiated at this system " ++
       "(Tool.exists_xSol_not_sol_of_equivFind), and what it still asks for is the recipe the " ++
       "witness puts on the λ side: a representative of this equation's ⋈-class that the frame " ++
-      "derives, whose value is normal, and which is legal where the test's surviving constraint " ++
-      "stands (findings 148, 151, 111). Given that recipe, inclusion fails"
+      "derives to some normal value, and which is legal where the test's surviving constraint " ++
+      "stands (findings 148, 151, 153, 111). Given that recipe, inclusion fails"
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
       "equations could be read has them holding in the second system's frame too. That is " ++

@@ -89,7 +89,7 @@ info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Un
 The point of `exists_xSol_not_sol_of_equivFind` is a *count*: `prop:syst_resolus`(2)'s forward half
 has sixteen hypotheses and fifteen of them are discharged from the construction of the question, so
 what the tool owes for a negative-inclusion verdict is **one** condition on the recipe the witness
-puts on the `λ` side (findings 148, 151, 111). This pin is what makes that count a fact about the
+puts on the `λ` side (findings 148, 151, 153, 111). This pin makes that count a fact about the
 code rather than a claim in prose: any hypothesis added back to the statement breaks it.
 -/
 
@@ -100,19 +100,18 @@ var)} {Γ₀ Γ₂ : Specification.CSystem sig var Unit} {Λ : Procedure.XSystem
 (maxVar Γ₀) (maxVar Γ₂) → Preliminaires.Confluent (Compute.RuleList.toRules E) → (∀ p ∈ E, ∀ (f
 : sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
 (Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind fuel depth phases E Γ₀ Γ₂ =
-some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true) {A : Preliminaires.Term sig var ()},
-Procedure.XDed (Procedure.xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A (Procedure.xEval Λ
-(canonSol Λ E hk).2 A) → (∀ (i : Unit), Preliminaires.Normal (Preliminaires.renClosureInj
-(Compute.RuleList.toRules E)) (Procedure.xEval Λ (canonSol Λ E hk).2 A i)) → (∀ (Γ₁ Γ₃ :
-Procedure.XSystem sig var Unit) (Z z : var ()), ⟨(), Z⟩ ∈ {⟨(), testW n Γ₀ () (testFo n).1⟩,
-⟨(), testW n Γ₀ () (testFo n).2⟩} → ⟨(), z⟩ ∈ {⟨(), (testFo n).1⟩, ⟨(), (testFo n).2⟩} → Λ = Γ₁
-++ (Procedure.XItem.ded Z fun x ↦ Preliminaires.Term.var z) :: Γ₃ → Procedure.XRecipe Γ₁ A) →
-Procedure.XEqv (Procedure.xSubstSo (Procedure.retestRc (canonSol Λ E hk).1 (testW n Γ₀ ()
-(testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ) (Preliminaires.Term.subst (closeOf Zs)
-(Preliminaires.Term.subst (canonSol Λ E hk).1 M)) A → ∃ θ, Procedure.XSol
-(Compute.RuleList.toRules E) (Preliminaires.renClosureInj (Compute.RuleList.toRules E)) false V
-θ Λ ∧ ¬Specification.Sol (Compute.RuleList.toRules E) (Γ₂ ++ Specification.sTest (testFo n).1
-(testFo n).2) (Procedure.csRead (testW n Γ₀) Γ₂ θ)
+some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true) {A : Preliminaires.Term sig var ()} {v :
+Specification.Val sig var Unit ()}, Procedure.XDed (Procedure.xFacts (canonSol Λ E hk).1
+(canonSol Λ E hk).2 Λ) A v → (∀ (i : Unit), Preliminaires.Normal (Preliminaires.renClosureInj
+(Compute.RuleList.toRules E)) (v i)) → (∀ (Γ₁ Γ₃ : Procedure.XSystem sig var Unit) (Z z : var
+()), ⟨(), Z⟩ ∈ {⟨(), testW n Γ₀ () (testFo n).1⟩, ⟨(), testW n Γ₀ () (testFo n).2⟩} → ⟨(), z⟩ ∈
+{⟨(), (testFo n).1⟩, ⟨(), (testFo n).2⟩} → Λ = Γ₁ ++ (Procedure.XItem.ded Z fun x ↦
+Preliminaires.Term.var z) :: Γ₃ → Procedure.XRecipe Γ₁ A) → Procedure.XEqv (Procedure.xSubstSo
+(Procedure.retestRc (canonSol Λ E hk).1 (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo
+n).2) A) Λ) (Preliminaires.Term.subst (closeOf Zs) (Preliminaires.Term.subst (canonSol Λ E hk).1
+M)) A → ∃ θ, Procedure.XSol (Compute.RuleList.toRules E) (Preliminaires.renClosureInj
+(Compute.RuleList.toRules E)) false V θ Λ ∧ ¬Specification.Sol (Compute.RuleList.toRules E) (Γ₂
+++ Specification.sTest (testFo n).1 (testFo n).2) (Procedure.csRead (testW n Γ₀) Γ₂ θ)
 -/
 #guard_msgs (whitespace := lax) in
 #check @exists_xSol_not_sol_of_equivFind
