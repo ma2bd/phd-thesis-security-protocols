@@ -500,7 +500,9 @@ part a Lean development cannot state without a machine model.
    **And the forward half is instantiated there.** `exists_xSol_not_sol_of_equivFind` applies
    `exists_xSol_not_sol_of_eqn_cases` to what `equivFind` computes and discharges fifteen of its
    sixteen hypotheses from the construction of the question (finding 152 lists them); the one left
-   is finding 151's condition on the witness' recipe, in finding 153's shape. The piece that made
+   is finding 151's condition on the witness' recipe, in finding 153's shape — and the *positional*
+   half of it is decided rather than assumed (finding 155), so what is owed at the tool is the
+   `⋈`-class member and its derivation, which is finding 154(2). The piece that made
    this possible was moving
    the closing of the equation's binders *before* the evaluation — `closeOf` — so that the oracle's
    answer is the inequality the criterion spends and no freshness of those binders for the second
@@ -5868,6 +5870,25 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    travel of the `⋈`-class along the rest of the derivation, plus that one side condition. With
    finding 153 that is a single named obligation about a standard derivation rather than three
    conditions on a recipe.
+
+155. **The recipe's legality where the test's constraint stands is *decidable* at the system in
+   hand, so the tool need not assume it.** `hA` asks for `XRecipe Γ₁ A` with `Γ₁` the prefix before
+   the test's surviving constraint, and `XRecipe` is `PubTerm` plus "the variables are parameters of
+   the prefix". Since `xPars` of a concatenation is the union of the parts',
+   `xRecipe_at_of_pars_suffix_empty` splits the condition in two: a recipe of the **whole** system,
+   and the positional fact that the **suffix** after the constraint publishes nothing. The second is
+   the thesis' maximal-arity condition `ar(X*) = ar(Y*) = k₀` read positionally, and proving it an
+   invariant of a standard derivation is a ten-rule job — one field more in `XStdFrame`.
+
+   But it is a property of a *finite list*, and the tool has the list. So `noPubAfterTest` decides
+   it and `xPars_suffix_empty_of_noPubAfterTest` is its soundness — the same move `sysWFTest` makes
+   for well-formedness, and `kindsTest` for §4.1's kinds. The forward half at the tool now takes
+   `XRecipe Λ A` and that decision instead of the positional quantification, and the verdict reports
+   which way the decision went. On every example it holds, which is the expected answer: no rule of
+   the procedure publishes a parameter (`xPars_eq_of_step`), and the items the rules insert are
+   constraints, records, equations and normalisation conditions — never a `pub` — so nothing can
+   appear after the test's constraint that was not already before it. Proving that is still worth
+   doing; deciding it is what lets the tool's verdict stop assuming it meanwhile.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the

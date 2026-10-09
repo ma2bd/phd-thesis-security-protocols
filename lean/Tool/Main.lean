@@ -132,8 +132,15 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
       "\nprop:syst_resolus(2)'s forward half is instantiated at this system " ++
       "(Tool.exists_xSol_not_sol_of_equivFind), and what it still asks for is the recipe the " ++
       "witness puts on the λ side: a representative of this equation's ⋈-class that the frame " ++
-      "derives to some normal value, and which is legal where the test's surviving constraint " ++
-      "stands (findings 148, 151, 153, 111). Given that recipe, inclusion fails"
+      "derives to some normal value (findings 148, 151, 153). Given that recipe, inclusion " ++
+      "fails. Its legality where the test's constraint stands is not assumed but decided here " ++
+      "(Tool.xPars_suffix_empty_of_noPubAfterTest), and at this system " ++
+      (if noPubAfterTestOf p.system p.other Λ then
+        "nothing is published after that constraint, so finding 111's positional condition " ++
+          "holds and the recipe need only be one of the whole system"
+      else
+        "something is published after that constraint, so the recipe has to be legal at the " ++
+          "position and not merely at the system — finding 111")
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
       "equations could be read has them holding in the second system's frame too. That is " ++

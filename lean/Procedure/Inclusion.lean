@@ -1153,6 +1153,40 @@ theorem xDed_norm_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N :
       ∀ i : ι, Normal R (Val.isubst lv t i) :=
   ⟨xDed_inst_of_discard hded hrc hsat, fun i => normal_isubst_of_normBased hsat hdiag hnb i⟩
 
+/-! ### And the recipe's legality (finding 111)
+
+`hA` asks the witness' recipe to be legal **where the test's surviving constraint stands**: a public
+term over the parameters published *before* that constraint, which is the thesis' maximal-arity
+condition `ar(X*) = ar(Y*) = k₀` read positionally. It splits into two, and the second is the whole
+of what is positional.
+
+`XRecipe` is `PubTerm` plus "the variables are parameters of the prefix", and `xPars` of a
+concatenation is the union of the two parts' (`xPars_append`), so a recipe of the *whole* system is
+a recipe at the position as soon as the **suffix** after the constraint publishes nothing. That is
+`xRecipe_at_of_pars_suffix_empty`, and it is all that is needed from the arity reading.
+
+What is left is that suffix condition, and two things are already known about it. It holds at the
+system the question is asked of, the test being appended **last** — so every parameter of the
+encoding precedes its constraints. And no rule of the procedure publishes a parameter or takes one
+away (`xPars_eq_of_step`), so no rule can create a parameter after the constraint; what a rule can
+do is insert items, and the items the rules insert are constraints, records, equations and
+normalisation conditions, never a `pub`. Turning that into an invariant of a standard derivation —
+one field more in `XStdFrame`, proved once per rule — is finding 111's remaining mechanical work.
+-/
+
+/-- **A recipe of the whole system is a recipe at the test's constraint** as soon as nothing is
+published after that constraint. This is the arity side of `hA`, and the only thing it asks of the
+system's shape is the suffix condition. -/
+theorem xRecipe_at_of_pars_suffix_empty {Γ : XSystem S α ι} {τ : S.Srt} {Z : α τ}
+    {t : Val S α ι τ} {υ : S.Srt} {A : Term S α υ}
+    (hpos : ∀ Γ₁ Γ₂ : XSystem S α ι, Γ = Γ₁ ++ XItem.ded Z t :: Γ₂ → xPars Γ₂ = ∅)
+    (hA : XRecipe Γ A) :
+    ∀ Γ₁ Γ₂ : XSystem S α ι, Γ = Γ₁ ++ XItem.ded Z t :: Γ₂ → XRecipe Γ₁ A := by
+  intro Γ₁ Γ₂ hsplit
+  refine ⟨hA.1, hA.2.trans ?_⟩
+  rw [hsplit, xPars_append, xPars_cons, xPars_ded, hpos Γ₁ Γ₂ hsplit]
+  simp
+
 end Visible
 
 /-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for

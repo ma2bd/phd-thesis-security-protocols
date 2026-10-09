@@ -34,8 +34,9 @@ And the step from those pieces to "inclusion fails" is assembled:
 hypotheses from the construction of the question — the test's own freshness, the canonical
 solution, and the oracle's answer with the equation's binders already closed. The sixteenth is the
 recipe the witness puts on the `λ` side, and it stays a hypothesis: findings 148, 151 and 153 for
-the frame deriving it to some normal value, finding 111 for its legality where the test's surviving
-constraint stands. The verdict says that and no more.
+the frame deriving it to some normal value. Its legality where the test's surviving constraint
+stands — the thesis' maximal-arity condition read positionally — is **decided** rather than
+assumed (`noPubAfterTest`, finding 155). The verdict says that and no more.
 
 And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half,
 three of whose hypotheses are still the thesis' own assumptions rather than theorems
@@ -419,7 +420,8 @@ sixteen hypotheses, and all but one of them is settled by the construction of th
 What is left is the **one** condition finding 151 isolated, on the recipe the witness puts on the
 `λ` side: a representative of the equation's `⋈`-class that the frame derives, whose value is
 normal, and which is legal where the test's surviving constraint stands. That stays a hypothesis
-here — findings 148, 153 and 111 — and it is the open mathematics of this half.
+here — findings 148, 153 and 154 — and it is the open mathematics of this half; its positional
+half is decided below rather than assumed (finding 155).
 -/
 
 section Forward
@@ -465,11 +467,74 @@ theorem canonSol_spec_encodedTest {R : Rules sig var}
   rw [encodedTest]
   exact xValsOk_ofCSystemW _
 
+/-! ### The arity side of `hA`, decided
+
+`hA` asks the witness' recipe to be legal **where the test's surviving constraint stands**, and
+`xRecipe_at_of_pars_suffix_empty` splits that into a recipe of the whole system plus one positional
+fact: nothing is published after that constraint. The fact is the thesis' maximal-arity condition
+`ar(X*) = ar(Y*) = k₀`, and proving it an invariant of a standard derivation is finding 111's
+remaining work.
+
+It is, however, **decidable** at the system in hand, and that is what this test does — the same
+move `sysWFTest` makes for well-formedness. So the tool does not assume it: it checks it, on the
+system it actually printed, and the forward half's positional quantification disappears in favour of
+`XRecipe Λ A`, which is part of the one condition on the recipe that is left.
+-/
+
+/-- **No parameter is published after a constraint on one of the test's two names.** -/
+def noPubAfterTest (X Y : var ()) : XSystem sig var Unit → Bool
+  | [] => true
+  | it :: rest =>
+      (if XItem.dedVar it = some ⟨(), X⟩ ∨ XItem.dedVar it = some ⟨(), Y⟩ then
+        rest.all fun jt => (XItem.par jt).isNone else true) && noPubAfterTest X Y rest
+
+/-- **And what it decides**: at every position one of those constraints stands, the suffix publishes
+nothing — which is what `xRecipe_at_of_pars_suffix_empty` reads. -/
+theorem xPars_suffix_empty_of_noPubAfterTest {X Y : var ()} :
+    ∀ {Λ : XSystem sig var Unit}, noPubAfterTest X Y Λ = true →
+      ∀ (Γ₁ Γ₂ : XSystem sig var Unit) (it : XItem sig var Unit),
+        (XItem.dedVar it = some ⟨(), X⟩ ∨ XItem.dedVar it = some ⟨(), Y⟩) →
+        Λ = Γ₁ ++ it :: Γ₂ → xPars Γ₂ = ∅
+  | [], _, Γ₁, Γ₂, it, _, hsplit => by
+    exact absurd hsplit.symm (List.append_ne_nil_of_right_ne_nil Γ₁ (by simp))
+  | jt :: rest, h, Γ₁, Γ₂, it, hit, hsplit => by
+    rw [noPubAfterTest, Bool.and_eq_true] at h
+    cases Γ₁ with
+    | nil =>
+      rw [List.nil_append, List.cons.injEq] at hsplit
+      obtain ⟨rfl, rfl⟩ := hsplit
+      simp only [eq_true hit, ite_true] at h
+      exact xPars_eq_empty fun kt hkt =>
+        Option.isNone_iff_eq_none.mp (List.all_eq_true.mp h.1 kt hkt)
+    | cons kt Γ₁' =>
+      rw [List.cons_append, List.cons.injEq] at hsplit
+      exact xPars_suffix_empty_of_noPubAfterTest h.2 Γ₁' Γ₂ it hit hsplit.2
+
+/-- **The same check at the names the tool's own question uses**, so that what the tool decides and
+what the forward half assumes are the one expression. -/
+def noPubAfterTestOf (Γ₀ Γ₂ : CSystem sig var Unit) (Λ : XSystem sig var Unit) : Bool :=
+  let n := max (maxVar Γ₀) (maxVar Γ₂)
+  noPubAfterTest (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ
+
+/-- **A constraint on one of the test's two names is one the test ran at**, as the test reads it. -/
+theorem dedVar_eq_of_mem {X Y Z z : var ()}
+    (hZ : (⟨(), Z⟩ : Sigma var) ∈ ({⟨(), X⟩, ⟨(), Y⟩} : Set (Sigma var))) :
+    XItem.dedVar (XItem.ded Z (fun _ : Unit => Term.var z) : XItem sig var Unit)
+        = some ⟨(), X⟩ ∨
+      XItem.dedVar (XItem.ded Z (fun _ : Unit => Term.var z) : XItem sig var Unit)
+        = some ⟨(), Y⟩ := by
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Sigma.mk.injEq, heq_eq_eq,
+    true_and] at hZ
+  rcases hZ with rfl | rfl
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+
 /-- **`prop:syst_resolus`(2)'s forward half, at the system the search stops on.** What it hands
 back is the witness the criterion asks for: a solution of `Σ` under which the test's two
 constraints take the two sides of the refuting equation, and which therefore does *not* solve `Σ'`
 with the same test appended. The one hypothesis it still carries is the recipe the witness puts on
-the `λ` side (findings 148, 151, 153, 111); everything else about the question is discharged. -/
+the `λ` side (findings 148, 151, 153), with its positional half decided rather than assumed
+(finding 155); everything else about the question is discharged. -/
 theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
@@ -483,11 +548,8 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
-    (hA : ∀ (Γ₁ Γ₃ : XSystem sig var Unit) (Z z : var ()),
-      (⟨(), Z⟩ : Sigma var) ∈ ({⟨(), testW n Γ₀ () (testFo n).1⟩,
-          ⟨(), testW n Γ₀ () (testFo n).2⟩} : Set (Sigma var)) →
-      (⟨(), z⟩ : Sigma var) ∈ ({⟨(), (testFo n).1⟩, ⟨(), (testFo n).2⟩} : Set (Sigma var)) →
-      Λ = Γ₁ ++ XItem.ded Z (fun _ : Unit => Term.var z) :: Γ₃ → XRecipe Γ₁ A)
+    (hpub : noPubAfterTest (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ = true)
+    (hA : XRecipe Λ A)
     (hAeq : XEqv (xSubstSo (retestRc (canonSol Λ E hk).1
         (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ)
       ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs)) A) :
@@ -513,7 +575,11 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (xStdC_of_stdStar_encodedTest hwf hn₀ hder hres) ?_ ?_
     (testW_not_mem_xPars hder _) (testW_not_mem_xPars hder _) hrc hsat
     (fun p _ => XEqv.refl _) rfl rfl (wfresh_Wof _).inj ?_ ?_ ?_ ?_ ?_ hit
-    (fun _ _ hz => closeOf_of_not_mem hz) hAded hAnorm hA hAeq ?_
+    (fun _ _ hz => closeOf_of_not_mem hz) hAded hAnorm
+    (fun Γ₁ Γ₃ Z z hZ _ hd => xRecipe_at_of_pars_suffix_empty
+      (fun Δ₁ Δ₂ hs =>
+        xPars_suffix_empty_of_noPubAfterTest hpub Δ₁ Δ₂ _ (dedVar_eq_of_mem hZ) hs)
+      hA Γ₁ Γ₃ hd) hAeq ?_
   · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
     exact fun hc => testFo_ne n ((wfresh_Wof (withTestCS n Γ₀)).inj () _ _ hc)
   · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
@@ -543,11 +609,8 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
     (hk : kindsTest Λ = true) {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
-    (hA : ∀ (Γ₁ Γ₃ : XSystem sig var Unit) (Z z : var ()),
-      (⟨(), Z⟩ : Sigma var) ∈ ({⟨(), testW n Γ₀ () (testFo n).1⟩,
-          ⟨(), testW n Γ₀ () (testFo n).2⟩} : Set (Sigma var)) →
-      (⟨(), z⟩ : Sigma var) ∈ ({⟨(), (testFo n).1⟩, ⟨(), (testFo n).2⟩} : Set (Sigma var)) →
-      Λ = Γ₁ ++ XItem.ded Z (fun _ : Unit => Term.var z) :: Γ₃ → XRecipe Γ₁ A)
+    (hpub : noPubAfterTestOf Γ₀ Γ₂ Λ = true)
+    (hA : XRecipe Λ A)
     (hAeq : XEqv (xSubstSo (retestRc (canonSol Λ E hk).1
         (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ)
       ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs)) A) :
@@ -568,7 +631,7 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
       obtain rfl := hp.1
       obtain rfl : q = (Zs, M, N) := hp.2
       exact exists_xSol_not_sol_of_refutes hconf hRfree hwf (le_max_left _ _)
-        (le_max_right _ _) hf hk' hq hAded hAnorm hA hAeq
+        (le_max_right _ _) hf hk' hq hAded hAnorm hpub hA hAeq
 
 end Forward
 
