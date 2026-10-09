@@ -250,6 +250,24 @@ def XStandard (X Y x y : α τ) (Γ : XSystem S α ι) : Prop :=
     (XStdB X Y x y Γ ∨ XStdB X Y y x Γ) ∨
     (XStdC X Y x y Γ ∨ XStdC X Y y x Γ ∨ XStdC Y X x y Γ ∨ XStdC Y X y x Γ)
 
+/-- **Definition 4.7's arity condition**, which the three forms above leave out: the test's
+constraints are of **maximal** arity, `ar(X*) = ar(Y*) = k₀` — every parameter of the system is
+published before them (procedure.tex:541–556). It is read as a condition on a *position*, which is
+how this development reads every arity (`Procedure/Arity.lean`): the number of parameters published
+before the constraint is all of them.
+
+It is kept beside the three forms rather than inside them for two reasons. It is the one clause of
+Definition 4.7 that is not about *which* items the test owns but about where they stand, so every
+form reads it the same way; and form (c) has no constraint on `Y*` at all — `Coalesce` has replaced
+it by the record `Y* ↦ X*` — so the condition has to be read only where a constraint is still
+there, which is what `p ∈ xDed Γ` says.
+
+The forward half spends it on the witness' recipe, which Definition 4.3(i) asks to be legal **at**
+the surviving constraint and not merely at the system (`xRecipe_at_of_dedLevel_eq`, finding 157). -/
+def XStdArity (X Y : α τ) (Γ : XSystem S α ι) : Prop :=
+  ∀ p ∈ ({(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩} : Set (Sigma α)), p ∈ xDed Γ →
+    dedLevel Γ p = nPars Γ
+
 /-! ### Form (a) is chapter 3's `sTest`, encoded
 
 `SEquivAt` asks whether appending `sTest x y` to the two systems leaves them with the same
@@ -289,6 +307,53 @@ theorem xStdA_ofCSystemW {Γ : CSystem S α ι} {x y : α τ}
       · exact absurd (hp ▸ hvar) hx
       · exact absurd (hp ▸ hvar) hy
     · exact absurd hc hnot
+
+/-- **And the arity condition holds there too**, for the reason the test is *appended*: the three
+items it adds publish nothing, so every parameter of the question precedes both its constraints.
+This is `XStdArity`'s base case, and the one place it is not inherited. -/
+theorem xStdArity_ofCSystemW {Γ : CSystem S α ι} {x y : α τ}
+    (hWx : (⟨τ, W τ x⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ))
+    (hWy : (⟨τ, W τ y⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ))
+    (hWxy : (⟨τ, W τ x⟩ : Sigma α) ≠ ⟨τ, W τ y⟩) :
+    XStdArity (W τ x) (W τ y) (ofCSystemW W (Γ ++ sTest x y)) := by
+  have hdec : ofCSystemW W (Γ ++ sTest x y)
+      = ofCSystemW W Γ ++ [XItem.ded (W τ x) (fun _ : ι => Term.var x),
+          XItem.ded (W τ y) (fun _ : ι => Term.var y),
+          XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y)] := by
+    rw [ofCSystemW_append]
+    rfl
+  have hnot : ∀ p : Sigma α, p ∉ xVars (ofCSystemW W Γ) → p ∉ xDed (ofCSystemW W Γ) :=
+    fun p hp hc => hp (mem_xVars_of_mem_xIntro
+      (xBound_subset_xIntro _ (xDed_subset_xBound _ hc)))
+  have hpars : nPars (ofCSystemW W Γ ++ [XItem.ded (W τ x) (fun _ : ι => Term.var x),
+        XItem.ded (W τ y) (fun _ : ι => Term.var y),
+        XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y)])
+      = nPars (ofCSystemW W Γ) := by
+    rw [nPars_append]
+    simp [nPars, XItem.par]
+  intro p hp _
+  rcases hp with rfl | hp
+  · rw [hdec, hpars, dedLevel_append_ded (hnot _ hWx)]
+  · rw [Set.mem_singleton_iff] at hp
+    subst hp
+    rw [hdec, hpars]
+    have hsplit : ofCSystemW W Γ ++ [XItem.ded (W τ x) (fun _ : ι => Term.var x),
+          XItem.ded (W τ y) (fun _ : ι => Term.var y),
+          XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y)]
+        = (ofCSystemW W Γ ++ [XItem.ded (W τ x) (fun _ : ι => Term.var x)])
+          ++ XItem.ded (W τ y) (fun _ : ι => Term.var y)
+            :: [XItem.eq (fun _ : ι => Term.var x) (fun _ : ι => Term.var y)] := by
+      simp
+    rw [hsplit, dedLevel_append_ded (A := ofCSystemW W Γ
+      ++ [XItem.ded (W τ x) (fun _ : ι => Term.var x)]) ?_, nPars_append]
+    · simp [nPars, XItem.par]
+    · rw [xDed_append]
+      refine fun hc => ?_
+      rcases hc with hc | hc
+      · exact hnot _ hWy hc
+      · simp only [xDed, List.map_cons, List.map_nil, List.mem_singleton, XItem.dedVar,
+          Option.some.injEq] at hc
+        exact hWxy hc.symm
 
 end OfCSystem
 

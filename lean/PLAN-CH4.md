@@ -5941,6 +5941,27 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    claiming the conclusion — and that run is the one finding 154 is for, the refutation then needing
    another member of the equation's `⋈`-class.
 
+157. **Definition 4.7's maximal-arity condition is missing from the encoding of the three forms, and
+   it is exactly what `hA` needs.** The thesis' "standard" asks the test's two constraints to be of
+   maximal arity, `ar(X*) = ar(Y*) = k₀` (procedure.tex:541–556); `XStdA`, `XStdB` and `XStdC`
+   encode the items and the freshness and leave the arity out. That was harmless as long as the
+   forward half carried the recipe's legality as a positional hypothesis (`hA`), and it is exactly
+   what has to be put back for `hA` to be *derived* instead.
+
+   It goes **beside** the three forms, as `XStdArity X Y Γ`, for two reasons. It is the one clause
+   of Definition 4.7 that is about where the test's items stand and not about which items they are,
+   so all three forms read it the same way. And form (c) has no constraint on `Y*` at all —
+   `Coalesce` has replaced it by the record `Y* ↦ X*` — so it must be read only where a constraint
+   is still there, which `p ∈ xDed Γ` says. Putting it inside the three forms would also have meant
+   re-indexing every one of the hundred-odd places that destructure them.
+
+   **Base case done**: `xStdArity_ofCSystemW`. It holds at the question chapter 3 poses for the
+   reason the test is *appended* — the three items it adds publish nothing, so every parameter
+   precedes both constraints. What is left is the travel, ten rules of arithmetic on `nPars_*` and
+   `dedLevel_*`, which §4.3's measure work already provides rule by rule; with it,
+   `xRecipe_at_of_dedLevel_eq` turns `hA` into `XRecipe Γ A` and the forward half's positional
+   hypothesis disappears from the chapter-level statement as well as from the tool's.
+
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the
    thesis leaves to the reader.
