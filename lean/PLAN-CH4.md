@@ -5941,6 +5941,14 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    claiming the conclusion — and that run is the one finding 154 is for, the refutation then needing
    another member of the equation's `⋈`-class.
 
+   **And the search for the value is complete** (`valuesTerm_complete`, `values_complete`): `XDed`
+   has exactly two ways to compute a value by a given recipe, a fact of the frame or a public symbol
+   applied to values the arguments compute, and the enumeration is both. So
+   `not_normal_of_dedNormTest?_eq_none` turns a negative answer into a statement about the
+   *equation* — the frame derives its first side to no value in normal form at all — rather than
+   about the search. With finding 157 removing the positional check, the two tests the verdict now
+   reports are a genuine decision procedure for what the forward half asks of the witness.
+
 157. **Definition 4.7's maximal-arity condition is missing from the encoding of the three forms, and
    it is exactly what `hA` needs.** The thesis' "standard" asks the test's two constraints to be of
    maximal arity, `ar(X*) = ar(Y*) = k₀` (procedure.tex:541–556); `XStdA`, `XStdB` and `XStdC`

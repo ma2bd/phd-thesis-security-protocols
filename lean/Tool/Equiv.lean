@@ -507,6 +507,24 @@ theorem dedNormTest?_sound {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
   rw [Subsingleton.elim i ()]
   exact normal_renClosureInj_iff.mpr (step?_eq_none (Option.isNone_iff_eq_none.mp hnorm))
 
+/-- **And a negative answer is definite.** `values_complete` says the search misses nothing, so
+when the test returns `none` it is not that the tool failed to find a value in normal form the frame
+derives the recipe to — there is none. That is what makes the verdict's other branch a statement
+about the equation rather than about the search. -/
+theorem not_normal_of_dedNormTest?_eq_none {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
+    {rc : Subst sig var var} {lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ}
+    {A : Term sig var ()} (h : dedNormTest? E Λ rc lv A = none) :
+    ∀ v : Val sig var Unit (), XDed (xFacts rc lv Λ) A v →
+      ¬ ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i) := by
+  intro v hded hnorm
+  rw [dedNormTest?, List.find?_eq_none] at h
+  have hmem : v ∈ values (frameFacts rc lv Λ) A :=
+    values_complete (hded.mono fun F hF => mem_factsOf_iff.mpr hF)
+  have hstep := h v hmem
+  rw [Bool.not_eq_true, Option.isNone_eq_false_iff, Option.isSome_iff_exists] at hstep
+  obtain ⟨u, hu⟩ := hstep
+  exact normal_renClosureInj_iff.mp (hnorm ()) u (step?_sound hu)
+
 /-- **And the recipe's legality, decided** — `Compute.decidableXRecipe` does the deciding; this is
 the `Bool` the verdict reads. -/
 def recipeTest (Λ : XSystem sig var Unit) (A : Term sig var ()) : Bool := decide (XRecipe Λ A)

@@ -25,7 +25,7 @@ namespace Compute
 open Preliminaires Specification Procedure
 
 variable {S : Signature} {α : S.Srt → Type} {ι : Type}
-  [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι] [Kinds S]
+  [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Inhabited ι]
 
 /-- The values a fact offers for a given recipe, read at the one index. -/
 def factValues (F : List (XFact S α ι)) {τ : S.Srt} (M : Term S α τ) : List (Term S α τ) :=
@@ -33,6 +33,15 @@ def factValues (F : List (XFact S α ι)) {τ : S.Srt} (M : Term S α τ) : List
     if h : (⟨G.1, G.2.1⟩ : (υ : S.Srt) × Term S α υ) = ⟨τ, M⟩ then
       some (cast (congrArg (Term S α) (congrArg Sigma.fst h)) (G.2.2 default))
     else none
+
+/-- **The converse of `xDed_of_mem_factValues`**: a fact of the list offers its own value. -/
+theorem mem_factValues_of_mem [Subsingleton ι] {F : List (XFact S α ι)} {τ : S.Srt}
+    {M : Term S α τ} {t : Val S α ι τ} (h : (⟨τ, M, t⟩ : XFact S α ι) ∈ F) :
+    t (default : ι) ∈ factValues F M := by
+  rw [factValues, List.mem_filterMap]
+  exact ⟨⟨τ, M, t⟩, h, by simp⟩
+
+variable [Kinds S]
 
 theorem xDed_of_mem_factValues [Subsingleton ι] {F : List (XFact S α ι)} {τ : S.Srt}
     {M t : Term S α τ} (h : t ∈ factValues F M) : XDed {G | G ∈ F} M (fun _ => t) := by
@@ -87,5 +96,38 @@ theorem values_sound [Subsingleton ι] {F : List (XFact S α ι)} {τ : S.Srt}
   rw [values, List.mem_map] at h
   obtain ⟨t, ht, rfl⟩ := h
   exact valuesTerm_sound ht
+
+/-! ## And nothing is missed
+
+The enumeration recurses on the recipe, and `XDed` has exactly two ways to compute a value by one:
+a fact of the list, or a public symbol applied to values the arguments compute. So the search is
+not only sound but **complete**, and that is what makes a negative answer worth something: when
+`Tool.dedNormTest?` returns `none` it is not that the tool failed to find a normal value the frame
+derives the recipe to, it is that there is none.
+-/
+
+theorem valuesTerm_complete [Subsingleton ι] {F : List (XFact S α ι)} :
+    ∀ {τ : S.Srt} {M : Term S α τ} {u : Val S α ι τ}, XDed {G | G ∈ F} M u →
+      u (default : ι) ∈ valuesTerm F M := by
+  intro τ M u h
+  induction h with
+  | @fact υ N v hk =>
+    cases N with
+    | var z => exact mem_factValues_of_mem hk
+    | app g hg args => exact List.mem_append.mpr (Or.inl (mem_factValues_of_mem hk))
+  | @app υ f hf hpub Ms ts hded ih =>
+    refine List.mem_append.mpr (Or.inr ?_)
+    split
+    case isFalse hc => exact absurd hpub hc
+    case isTrue =>
+      exact List.mem_map.mpr ⟨fun i => ts i (default : ι), (mem_piList _ _).mpr ih, rfl⟩
+
+/-- **So the search is complete**: every value the recipe computes is one it offers. -/
+theorem values_complete [Subsingleton ι] {F : List (XFact S α ι)} {τ : S.Srt}
+    {M : Term S α τ} {u : Val S α ι τ} (h : XDed {G | G ∈ F} M u) : u ∈ values F M := by
+  rw [values, List.mem_map]
+  refine ⟨u (default : ι), valuesTerm_complete h, ?_⟩
+  funext i
+  rw [Subsingleton.elim i (default : ι)]
 
 end Compute

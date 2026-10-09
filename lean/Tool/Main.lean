@@ -130,18 +130,20 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
       "has collected fails in the second system's frame (Tool.equivTest?_sound):\n" ++
       s!"  {showBinders Zs}{showTerm M} ⋈ {showTerm N}" ++
       "\nprop:syst_resolus(2)'s forward half is instantiated at this system " ++
-      "(Tool.exists_xSol_not_sol_of_equivFind), and what it asks of the recipe the witness puts " ++
-      "on the λ side — that the frame derive it to a value in normal form, and that it be a " ++
-      "legal recipe where the test's surviving constraint stands — is decided here rather than " ++
-      "assumed (Tool.dedNormTest?_sound, Tool.xRecipe_of_recipeTest, " ++
-      "Tool.xStdArity_of_maxArityTest). At this system " ++
+      "(Tool.exists_xSol_not_sol_of_equivFind). Where the recipe the witness puts on the λ side " ++
+      "has to be legal is settled: Definition 4.7's arity clause holds at everything the search " ++
+      "reaches (Tool.xStdArity_of_stdStar_encodedTest), so a recipe of the system is a recipe " ++
+      "there. What is decided rather than assumed is that the frame derives it to a value in " ++
+      "normal form, and that it is a recipe at all (Tool.dedNormTest?_sound, " ++
+      "Tool.xRecipe_of_recipeTest). At this system " ++
       (if witnessTest p.rules Λ Zs M then
-        "it holds of this equation's own first side, so inclusion fails, with nothing left " ++
+        "both hold of this equation's own first side, so inclusion fails, with nothing left " ++
           "over but the chapter's own hypotheses about ℛ " ++
           "(Tool.exists_xSol_not_sol_of_equivFind_of_tests)"
       else
-        "it fails of this equation's own first side, so the refutation needs another member " ++
-          "of its ⋈-class, which is what a resolved system should provide " ++
+        "they do not, and the search for a value is complete " ++
+          "(Tool.not_normal_of_dedNormTest?_eq_none), so the refutation needs another member " ++
+          "of this equation's ⋈-class — which is what a resolved system should provide " ++
           "(findings 148, 151, 153, 154)")
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
