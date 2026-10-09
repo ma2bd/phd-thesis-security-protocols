@@ -301,6 +301,17 @@ deducibility is evaluation — and `Discard` is the exception. One general utili
 `piList`, the product of a family of lists, since a recipe for an application is built from one
 recipe per argument.
 
+**And the search the other way round** (`Compute/Values.lean`): given a *recipe*, which values it
+computes. `Discard` asks the first question, `prop:syst_resolus`(2)'s witness asks this one, and
+they are different questions because this one has more than one answer — the frame may offer a rule
+for one of the recipe's subterms, and taking that rule instead of evaluating the subterm gives
+another value. That is exactly what `examples/handshake.txt` turns on: the equation it reports has
+a first side whose evaluation is *reducible*, while the rule `Context-1` made available for one of
+its subterms gives it a normal value, and Definition 4.3(i) asks for a derivation and not an
+evaluation. The recursion is `deduceTerm`'s and finite for the same reason; `piList` serves again.
+`Tool/Equiv.lean` wraps it as `dedNormTest`, the first value in normal form, and that is what lets
+the S-equivalence verdict stop assuming anything about the witness it reports.
+
 **`Relate` is done** (soundness), and it is the simplest rule of the ten: an environment rule and a
 fresh variable of its sort, and the step appends the constraint that asks for that rule's value, the
 equation between the two recipes, and the normality condition. Two premises, one of them the
