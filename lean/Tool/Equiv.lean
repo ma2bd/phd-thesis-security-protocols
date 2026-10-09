@@ -15,18 +15,24 @@ has collected. What it answers positively is the half that carries a witness:
 
 > here is a pair of recipes that compute the same value in `Σ` and different values in `Σ'`
 
-and that is a refutation of inclusion by `exists_xSol_not_sol_of_eqn` — the forward half of
-Proposition 4.5(2), which is proved. The equation's *failing* side is this file's business and is
-decided by layer 1's oracle (`equivTest_sound`); its *holding* side is Proposition 4.5(1)'s, the
-canonical solution satisfying every item of a resolved system, equations included
-(`canonSol_spec`).
+The pieces of that answer are proved, and the question is asked of a **standard** system. The test
+pair is appended at chapter 3's level, so the encoding is Definition 4.7's form (a)
+(`xStdA_encodedTest`); the shape travels along the derivation (`XStandard.stdStar`); and only form
+(c) survives resolution, so the system the tool prints is in form (c) at one of its four readings
+(`xStdC_of_equivFind`). The equation's *failing* side is this file's business and is decided by
+layer 1's oracle — under the solution the criterion compares it under, which is what `fo` is doing
+here (`equivTest_sound`, finding 149); its *holding* side is Proposition 4.5(1)'s, the canonical
+solution satisfying every item of a resolved system, equations included (`canonSol_spec`).
 
-Two things this mode does **not** do, and they are the same two the other mode leaves open: it does
-not append Definition 4.7's test pair, so the systems it compares are frames rather than the
-standard systems §4.6's second half is stated for; and a *negative* answer — no equation of `Ψ`
-refutes — is inclusion only through the backward half, three of whose hypotheses are still the
-thesis' own assumptions rather than theorems (`sol_of_canonical_sol`). So the verdict for "no
-distinguishing equation" says that, and no more.
+What is **not** yet assembled is the step from those pieces to "inclusion fails".
+`exists_xSol_not_sol_of_eqn_cases` is the chapter's forward half and it is proved, but instantiating
+it here still asks for the closing substitution of the equation's binders, for the recipe's legality
+at the test's surviving constraint (finding 111's territory) and for finding 148's normality
+obligation. The verdict says what the pieces give and no more.
+
+And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half,
+three of whose hypotheses are still the thesis' own assumptions rather than theorems
+(`sol_of_canonical_sol`). So the verdict for "no distinguishing equation" says that, and no more.
 -/
 
 namespace Tool

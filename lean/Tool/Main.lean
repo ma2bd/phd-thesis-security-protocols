@@ -116,11 +116,13 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
   else
   match equivFind fuel depth phases p.rules p.system p.other with
   | some (Λ, M, N) =>
-    "not included — a standard derivation from the first system, with Definition 4.7's test " ++
-      "appended, reaches\n" ++ showSystem Λ ++
-      "\nand this equation of Ψ holds in the first system's frame and fails in the second's " ++
-      "(Tool.equivTest_sound, and prop:syst_resolus(2)'s forward half):\n" ++
-      s!"  {showTerm M} ⋈ {showTerm N}"
+    "a distinguishing equation — a standard derivation from the first system, with " ++
+      "Definition 4.7's test appended, reaches\n" ++ showSystem Λ ++
+      "\nwhich is in Definition 4.7's form (c) (Tool.xStdC_of_equivFind), and this equation of " ++
+      "Ψ holds in its frame and fails in the second system's (Tool.equivTest_sound):\n" ++
+      s!"  {showTerm M} ⋈ {showTerm N}" ++
+      "\nBy prop:syst_resolus(2)'s forward half that refutes inclusion; the step from these two " ++
+      "facts to that conclusion is the one piece not yet instantiated here (findings 111, 148)"
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
       "equations could be read has them holding in the second system's frame too. That is " ++
