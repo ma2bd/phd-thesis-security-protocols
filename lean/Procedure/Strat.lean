@@ -2240,8 +2240,8 @@ theorem par_block₂_eq_none {τ₀ : S.Srt} {l : Term S α τ₀} (d : Decomp l
     rfl
 
 /-- **No rule unpublishes a parameter.** -/
-theorem xPars_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XTrans R Γ Γ') :
-    xPars Γ ⊆ xPars Γ' := by
+theorem xPars_eq_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XTrans R Γ Γ') :
+    xPars Γ' = xPars Γ := by
   have hrec : ∀ (μ : Subst S α α) (xs : List (Sigma α)) (Δ : XSystem S α ι),
       xPars (xSubstFo μ Δ ++ xRecordsFo xs μ) = xPars Δ := by
     intro μ xs Δ
@@ -2309,12 +2309,21 @@ theorem xPars_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XTrans R 
         hleg hcovls hYnew hYinj hxsnd hxsfresh =>
       rw [hrec, xPars_insert (par_block₂_eq_none d Ys rcp ctx')]
 
+/-- **So a rule publishes nothing and loses nothing**, and in particular the parameters of a
+system a derivation reaches are the ones it started with. -/
+theorem xPars_of_step {R : Rules S α} {Γ Γ' : XSystem S α ι} (h : XTrans R Γ Γ') :
+    xPars Γ ⊆ xPars Γ' := (xPars_eq_of_step h).symm.subset
+
 /-- **So the parameters the derivation starts with are published all along it.** -/
-theorem xPars_of_derivation' {R : Rules S α} {Γs Γ : XSystem S α ι}
-    (hder : XTransStar R Γs Γ) : xPars Γs ⊆ xPars Γ := by
+theorem xPars_eq_of_derivation' {R : Rules S α} {Γs Γ : XSystem S α ι}
+    (hder : XTransStar R Γs Γ) : xPars Γ = xPars Γs := by
   induction hder with
-  | refl => exact subset_rfl
-  | tail _ hstep ih => exact ih.trans (xPars_of_step hstep)
+  | refl => rfl
+  | tail _ hstep ih => rw [xPars_eq_of_step hstep, ih]
+
+theorem xPars_of_derivation' {R : Rules S α} {Γs Γ : XSystem S α ι}
+    (hder : XTransStar R Γs Γ) : xPars Γs ⊆ xPars Γ :=
+  (xPars_eq_of_derivation' hder).symm.subset
 
 /-- **So the initial frame's parameters are published all along a derivation.** -/
 theorem xPars_of_derivation {R : Rules S α} {Γ₀ : CSystem S α ι} {Γ : XSystem S α ι}
