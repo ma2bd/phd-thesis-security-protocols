@@ -1448,6 +1448,33 @@ theorem XEqnsVis.relate {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀}
               exact List.mem_append_right _ (by simp)) i
     · exact absurd hc (by simp)
 
+/-- **And a rule that both operates on the items and substitutes the recipes keeps it.** This is
+the shape of `Coalesce`, `Imitate` and `Project`: each turns a constraint into a record — which
+**removes a fact** — and substitutes the recipe it recorded, so neither the monotone shape nor the
+pure substitution one covers it. What it asks is exactly what the rule has to pay: the recipe of
+every fact of the old system, substituted, still derives that fact's value. For the constraint the
+rule retires that is the recipe it recorded, and that the rule guarantees. -/
+theorem XEqnsVis.of_change_substSo {Γ Δ : XSystem S α ι} {ρ : Subst S α α}
+    (hav : ∀ Zs ∈ xBinders Γ, SoAvoids ρ Zs)
+    (heqn : ∀ it ∈ Γ, XItem.IsEqn it → XItem.substSo ρ it ∈ Δ)
+    (hback : ∀ {τ : S.Srt} (Zs : List (Sigma α)) (M N : Term S α τ),
+      XItem.eqn Zs M N ∈ Δ → ∃ M₀ N₀ : Term S α τ,
+        XItem.eqn Zs M₀ N₀ ∈ Γ ∧ M = M₀.subst ρ ∧ N = N₀.subst ρ)
+    (hmap : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ),
+      (⟨υ, M, t⟩ : XFact S α ι) ∈ xFactsSyn Γ → XDed (xFactsSyn Δ) (M.subst ρ) t)
+    (hnorms : xNormVals Γ ⊆ xNormVals Δ)
+    (h : XEqnsVis R Γ) : XEqnsVis R Δ := by
+  have hsub : ∀ it ∈ xSubstSo ρ Γ, XItem.IsEqn it → it ∈ Δ := by
+    intro it hit his
+    obtain ⟨jt, hjt, rfl⟩ := List.mem_map.mp hit
+    refine heqn jt hjt ?_
+    cases jt <;> simp_all [XItem.substSo, XItem.IsEqn]
+  intro τ Zs M N hit
+  obtain ⟨M₀, N₀, hΓ, rfl, -⟩ := hback Zs M N hit
+  obtain ⟨A, t, hAeq, hA, hnbA⟩ := h Zs M₀ N₀ hΓ
+  exact ⟨A.subst ρ, t, (hAeq.substSo hav).mono_eqn hsub, XDed.substSo_of_facts hmap hA,
+    hnbA.mono hnorms⟩
+
 /-- **And a rule that substitutes the recipes keeps it**, given the one thing such a rule has to
 answer for: every fact of the old system has its recipe, substituted, still deriving the same value.
 That is `XDed.substSo_of_facts`' hypothesis, and it is where each of `Coalesce`, `Imitate` and

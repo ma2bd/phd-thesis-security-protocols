@@ -5866,6 +5866,36 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
       uniformly, which is the easy case; `Discard` itself is the one that removes a rule, and what
       makes it survivable is that `hprec`/`hded` are stated against the system *without* it.
 
+   **Acted on, and the invariant now has a name and a shape.** `XEqnsVis R Γ` says every equation
+   the system carries has a member of its first side's `⋈`-class the frame derives, to a value
+   `Φ^𝒩` keeps — the three parts being the three the witness spends, read syntactically, with
+   `xDed_inst_of_xFactsSyn` and `normal_isubst_of_normBased` the transfers to the solution level.
+
+   The **heart** is `XDed.eqv_of_facts`: `XDed.substSo_of_facts` with the recipe changing only up to
+   `⋈` instead of by a substitution. `XDed.discard` instantiates it at the one rule that *removes* a
+   fact — a derivation that used the retired rule uses the replacement the step's premise supplies,
+   and the equation the step records relates the two recipes, so the **class** survives and the
+   representative does not. That is why finding 151's condition had to be about the class.
+
+   Four shapes carry it, and between them they cover the ten rules:
+
+   | shape | rules | state |
+   |---|---|---|
+   | `XEqnsVis.discard` | `Discard` | **done**, modulo "the retired value is one `Φ^𝒩` keeps" |
+   | `XEqnsVis.insert` | `Relate`, and the monotone part of the two `Context` rules | **done**; `XEqnsVis.relate` needs no side condition at all |
+   | `XEqnsVis.substSo` | a pure recipe substitution | **done** |
+   | `XEqnsVis.of_change_substSo` | `Coalesce`, `Imitate`, `Project` | **done**; each still owes its `hmap` — that the recipe it recorded derives the value where the constraint stood |
+
+   What is left: the three `hmap`s, the `substFo` shape for `Narrowing` and `Constrain`, and the two
+   `Context` rules' own equations, which are the ones with non-empty binders.
+
+   One wrinkle looked for and found already answered. `XItem.Narrows` leaves a `norm` item **alone**
+   while changing a `know` value, so the invariant's third component looked fragile under
+   `Narrowing`: the derived value moves, the normalised values do not. It is not fragile, and the
+   lemma is already there — `not_mem_subterms_of_normBased`, read against `Narrowing`'s own premise
+   that no normalisation condition contains the redex: a value `Φ^𝒩` covers has no redex among its
+   subterms, so the replacement leaves it *unchanged*.
+
    3. **The normality.** `hAnorm` asks the value to be normal, and §4.3's own `Φ^𝒩` is the route:
       a value `Φ^𝒩` keeps is either closed and normal already or a subvalue of one of the system's
       normalisation constraints, and an assignment satisfying those constraints makes the second
