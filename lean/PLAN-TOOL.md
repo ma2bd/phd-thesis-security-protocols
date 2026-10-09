@@ -802,14 +802,23 @@ answers *not included*, witnessed by `w0 ⋈ w1`, which evaluates to `n1 ≠ n2`
 That is static equivalence's textbook distinction, decided; and `examples/equiv-same.txt`, where
 both frames publish one name twice, finds no distinguishing equation.
 
-Still owed at this layer: a signature parser; the rest of the **bridge** from the printed witness to
-the criterion's conclusion (`exists_xSol_not_sol_of_eqn` has twenty-one hypotheses, of which the
-test pair's four freshness conditions and the solution's two now come from `xStdA_withTest` and
-`canonSol_spec`, while the system's being standard *at the reached system* needs the preservation
-the thesis states and the development does not yet prove — a derivation from form (a) stays
-standard); and the backward half, where "no equation of `Ψ` refutes" is inclusion only through
-`sol_of_canonical_sol`, three of whose hypotheses are still the thesis' own assumptions. The verdict
-for that case says so and claims no more.
+**The bridge from the printed witness to the criterion's conclusion is built.**
+`exists_xSol_not_sol_of_equivFind` instantiates the forward half at what `equivFind?` computes and
+discharges fifteen of its sixteen hypotheses from the construction of the question: the test pair's
+freshness from `testFo` and `Wof`'s shift, the solution from `canonSol_spec_encodedTest`, form (c)
+at the reached system from `xStdC_of_equivFind?` — the preservation the thesis states and the
+development now proves (`XStandard.stdStar`) — and the oracle's answer with the equation's binders
+already closed. The sixteenth is the recipe the witness puts on the `λ` side, and
+`exists_xSol_not_sol_of_equivFind_of_tests` closes it on any run where two decided tests answer
+yes: that the frame derives the recipe to a value in normal form (`dedNormTest?`, sound **and**
+complete) and that it is a recipe (`recipeTest`). Where the recipe has to be legal is no longer
+assumed or decided but proved (`xStdArity_of_stdStar_encodedTest`). On every example, both
+handshakes included, the two decisions come out yes.
+
+Still owed at this layer: a signature parser; and the **backward** half, where "no equation of `Ψ`
+refutes" is inclusion only through `sol_of_canonical_sol`, three of whose hypotheses are still the
+thesis' own assumptions — and which, unlike the forward half, cannot be decided per run, being about
+an arbitrary solution. The verdict for that case says so and claims no more.
 
 ## What the algorithm rests on, and what it does not
 
