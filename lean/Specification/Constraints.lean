@@ -522,6 +522,17 @@ theorem SysWF.snoc_inv {Γ : CSystem S α ι} {it : Item S α ι} (h : SysWF (Γ
     obtain ⟨rfl, -⟩ := hit
     exact ⟨h, hb, hv⟩
 
+/-- **A prefix of a well-formed system is well formed.** `SysWF` is built one item at a time on
+the right, so this is `snoc_inv` read along the list — and it is what makes the decision procedure
+for `SysWF` complete as well as sound: a failure at one item is a failure of the system. -/
+theorem SysWF.of_append_left {Γ Δ : CSystem S α ι} (h : SysWF (Γ ++ Δ)) : SysWF Γ := by
+  induction Δ using List.reverseRecOn with
+  | nil => simpa using h
+  | append_singleton Δ it ih =>
+    refine ih ?_
+    rw [← List.append_assoc] at h
+    exact h.snoc_inv.1
+
 /-- In a well-formed system every item mentions only variables the system binds by a `ded`. -/
 theorem SysWF.varSet_subset {Γ : CSystem S α ι} (hwf : SysWF Γ) :
     ∀ it ∈ Γ, Item.varSet it ⊆ csDed Γ := by

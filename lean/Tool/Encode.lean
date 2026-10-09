@@ -66,6 +66,34 @@ theorem sysWF_of_test {Γ₀ : CSystem sig var Unit} (h : sysWFTest Γ₀ = true
   have := sysWF_of_aux [] Γ₀ SysWF.nil h
   rwa [List.nil_append] at this
 
+/-- **And the test is complete**: a system it rejects is not well formed. The two readings at one
+item are exactly `SysWF.snoc`'s two premises, and a prefix of a well-formed system is well formed
+(`SysWF.of_append_left`), so a failure at any item is a failure of the whole system. This is what
+the tool's first verdict says, and without it that verdict would be a claim about the program
+rather than about the input. -/
+theorem not_sysWF_of_aux : ∀ (Γ Δ : CSystem sig var Unit), sysWFAux Γ Δ = false →
+    ¬ SysWF (Γ ++ Δ)
+  | Γ, [], h => by simp [sysWFAux] at h
+  | Γ, it :: rest, h => by
+    intro hwf
+    rw [sysWFAux, Bool.and_eq_false_iff] at h
+    rcases h with hit | hrest
+    · have hpre : SysWF (Γ ++ [it]) := SysWF.of_append_left (Δ := rest) (by
+        rwa [List.append_assoc, List.singleton_append])
+      obtain ⟨-, hb, hv⟩ := hpre.snoc_inv
+      rw [itemWFTest, Bool.and_eq_false_iff, decide_eq_false_iff_not,
+        decide_eq_false_iff_not] at hit
+      rcases hit with hit | hit
+      · exact hit fun p hp hc => hb p hp (mem_csBoundFinset.mp hc)
+      · exact hit fun p hp => mem_csDedFinset.mpr (hv (Item.mem_varSetFinset.mp hp))
+    · refine not_sysWF_of_aux (Γ ++ [it]) rest hrest ?_
+      rwa [List.append_assoc, List.singleton_append]
+
+theorem not_sysWF_of_test {Γ₀ : CSystem sig var Unit} (h : sysWFTest Γ₀ = false) :
+    ¬ SysWF Γ₀ := by
+  have := not_sysWF_of_aux [] Γ₀ h
+  rwa [List.nil_append] at this
+
 /-! ## The second-order names -/
 
 /-- A bound above every variable index the system mentions. -/

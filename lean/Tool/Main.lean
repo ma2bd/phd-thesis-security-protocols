@@ -116,7 +116,7 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
   if sysWFTest p.system = false || sysWFTest p.other = false then
     "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
-      "decides it"
+      "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
   else
   match equivFind fuel depth phases p.rules p.system (encodedOther p) with
   | some (Λ, M, N) =>
@@ -150,7 +150,7 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
   if sysWFTest p.system = false then
     "not a well-formed system — some item binds a variable twice, or mentions one no earlier " ++
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
-      "decides it"
+      "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
   else
   match searchFirst fuel depth phases p.rules p.rules (encoded p) with
   | some Λ =>
