@@ -1286,6 +1286,12 @@ The first lemma is the general form of that argument, and it is the general form
 
 section Travel
 
+/-- **The facts a system offers grow with it.** -/
+theorem xFactsSyn_mono {Γ Δ : XSystem S α ι} (h : Γ ⊆ Δ) : xFactsSyn Γ ⊆ xFactsSyn Δ := by
+  intro F hF
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  exact List.mem_map.mpr ⟨it, h hit, hfact⟩
+
 /-- **A syntactic fact of a system with one environment rule in it is that rule or one of the
 rest.** -/
 theorem mem_xFactsSyn_know_cases {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
@@ -1401,6 +1407,46 @@ theorem XEqnsVis.discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N
     · cases hc'
       exact ⟨N₀, t₀, XEqv.refl N₀, hded.mono (xFactsSyn_subset_discard M₀ N₀), hnb⟩
     · exact transfer (h Zs M N (List.mem_append_right _ (List.mem_cons_of_mem _ hc')))
+
+/-- **So a rule that only inserts items keeps the invariant**, and all it has to answer for is the
+equations it inserts: the three parts of an old equation's witness are each monotone in the system
+(`XEqv.mono`, `XDed.mono`, `XNormBased.mono`). Five of the ten rules are of this shape. -/
+theorem XEqnsVis.insert {Γ Δ : XSystem S α ι} (hsub : Γ ⊆ Δ)
+    (hnew : ∀ {τ : S.Srt} (Zs : List (Sigma α)) (M N : Term S α τ),
+      XItem.eqn Zs M N ∈ Δ → XItem.eqn Zs M N ∉ Γ →
+        ∃ (A : Term S α τ) (t : Val S α ι τ),
+          XEqv Δ A M ∧ XDed (xFactsSyn Δ) A t ∧ XNormBased R Δ t)
+    (h : XEqnsVis R Γ) : XEqnsVis R Δ := by
+  intro τ Zs M N hit
+  by_cases hold : XItem.eqn Zs M N ∈ Γ
+  · obtain ⟨A, t, heq, hA, hnbA⟩ := h Zs M N hold
+    exact ⟨A, t, heq.mono hsub, hA.mono (xFactsSyn_mono hsub), hnbA.mono (xNormVals_mono hsub)⟩
+  · exact hnew Zs M N hit hold
+
+/-- **`Relate` keeps it, and needs nothing.** The step appends a constraint for a fresh `X₀` asking
+for an environment rule's value, the equation between the two recipes, and the normalisation
+condition on that value. So the new equation's first side is `X₀` itself, the constraint is the fact
+that derives it, and the normalisation condition the step appends is what puts the value in `Φ^𝒩` —
+which is why this is the one rule that records an equation and asks for no side condition. -/
+theorem XEqnsVis.relate {Γ : XSystem S α ι} {τ₀ : S.Srt} {X₀ : α τ₀} {M₀ : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} (h : XEqnsVis R Γ) :
+    XEqnsVis R (Γ ++ [XItem.ded X₀ t₀, XItem.eqn (ι := ι) [] (Term.var X₀) M₀,
+      XItem.norm t₀]) := by
+  refine h.insert (List.subset_append_left _ _) ?_
+  intro τ Zs M N hit hold
+  rcases List.mem_append.mp hit with hc | hc
+  · exact absurd hc hold
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with hc | hc | hc
+    · exact absurd hc (by simp)
+    · cases hc
+      refine ⟨Term.var X₀, t₀, XEqv.refl _, XDed.fact ?_, Or.inl ?_⟩
+      · exact mem_xFactsSyn_iff.mpr (Or.inr ⟨X₀, rfl, List.mem_append_right _ (by simp)⟩)
+      · exact fun q hq i => mem_termSubs_self (t := q)
+          (by rw [Set.mem_singleton_iff] at hq
+              rw [hq]
+              exact List.mem_append_right _ (by simp)) i
+    · exact absurd hc (by simp)
 
 end Travel
 
