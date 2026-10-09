@@ -2018,7 +2018,7 @@ theorem occurs_of_conv_constTerm {E : Rules S α} [∀ τ : S.Srt, Infinite (α 
     (hfree : FreeSem E d) (hnd : ¬ Degenerate E (S.resSort d)) (hd : S.arity d = 0)
     {u : Term S α (S.resSort d)} (h : Conv E u (constTerm hd rfl)) : Occurs d u := by
   by_contra hocc
-  exact cor_2_4 hfree hnd hocc (Relation.EqvGen.symm _ _ h)
+  exact not_conv_app_of_not_occurs hfree hnd hocc (Relation.EqvGen.symm _ _ h)
 
 /-- The sort of a pair of values that disagree is not degenerate, so Lemma 3.11's divergence
 supplies the non-degeneracy the previous lemma needs. -/

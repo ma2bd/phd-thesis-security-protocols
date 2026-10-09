@@ -22,7 +22,7 @@ pair is appended at chapter 3's level, so the encoding is Definition 4.7's form 
 (c) survives resolution, so the system the tool prints is in form (c) at one of its four readings
 (`xStdC_of_equivFind`). The equation's *failing* side is this file's business and is decided by
 layer 1's oracle — under the solution the criterion compares it under, which is what `fo` is doing
-here (`equivTest_sound`, finding 149). Its *holding* side is **not** proved: `XItemOk` makes an
+here (`equivTest?_sound`, finding 149). Its *holding* side is **not** proved: `XItemOk` makes an
 `eqn` item vacuous — Definition 4.3's only use of `Ψ` is condition (vi), which relates `θ` and `λ`
 through `⋈_Ψ` and does not say the equations are true in the frame — so "the equations of `Ψ` hold
 in `Σ`'s own frame" is an invariant the development still owes (finding 154). The forward half does
@@ -36,7 +36,7 @@ hypotheses from the construction of the question — the test's own freshness, t
 solution, and the oracle's answer with the equation's binders already closed. The sixteenth is the
 recipe the witness puts on the `λ` side (findings 148, 151, 153), and it is three statements about a
 term the tool has in hand, all three **decidable** at the system the tool has in hand. So the tool
-decides them: `dedNormTest` for the frame deriving the recipe to a value in normal form,
+decides them: `dedNormTest?` for the frame deriving the recipe to a value in normal form,
 `recipeTest` and `maxArityTest` for its legality where the test's surviving constraint stands
 (finding 155). On a run where the three answer yes — which they do on every example of
 `examples/`, `handshake.txt` and `guessing.txt` included, which are the ones finding 148 was raised
@@ -116,7 +116,7 @@ not require (finding 149), so the tool computes `fo`: `csRead` is decidable
 -/
 
 /-- **A recipe evaluated in the other system's frame, under the solution the criterion compares it
-under.** This *is* the criterion's expression, so `equivTest_sound` hands back
+under.** This *is* the criterion's expression, so `equivTest?_sound` hands back
 `prop:syst_resolus`(2)'s own hypothesis at the open equation, and `not_eqv_subst_of_closing` is all
 that stands between it and the closed one. -/
 def evalIn (Γ₂ : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ)
@@ -136,34 +136,34 @@ obligation on the witness `prop:syst_resolus`(2) builds, but it is an obligation
 witness puts at `X*`, which may be either side of the equation or any recipe `⋈`-related to them —
 and in `examples/handshake.txt` the side the tool reports first is precisely the reducible one, so
 testing that side rejects the right answer. -/
-def equivTest (fuel : Nat) (E : List (Rule sig var)) (Λ : XSystem sig var Unit)
+def equivTest? (fuel : Nat) (E : List (Rule sig var)) (Λ : XSystem sig var Unit)
     (h : kindsTest Λ = true) (Γ₂ : CSystem sig var Unit)
     (W : ∀ τ : sig.Srt, var τ → var τ) :
     Option (List (Sigma var) × Term sig var () × Term sig var ()) :=
   let σ := canonSol Λ E h
   (eqnPairs Λ).find? fun q =>
-    convDec E fuel (evalIn Γ₂ W σ.1 q.1 q.2.1) (evalIn Γ₂ W σ.1 q.1 q.2.2) == some false
+    convDec? E fuel (evalIn Γ₂ W σ.1 q.1 q.2.1) (evalIn Γ₂ W σ.1 q.1 q.2.2) == some false
 
 /-- **And what a positive answer means**: the two recipes the tool prints are an equation the
 system has collected, and the instance of it the closing picks computes **inconvertible** values in
 the other frame. With Proposition 4.5(2)'s forward half that is a refutation of inclusion; here it
 is the oracle's business, and the oracle answers `some false` only when the two normal forms
 differ. -/
-theorem equivTest_sound {fuel : Nat} {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
+theorem equivTest?_sound {fuel : Nat} {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
     {h : kindsTest Λ = true} {Γ₂ : CSystem sig var Unit}
     {W : ∀ τ : sig.Srt, var τ → var τ} {Zs : List (Sigma var)} {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E))
-    (hw : equivTest fuel E Λ h Γ₂ W = some (Zs, M, N)) :
+    (hw : equivTest? fuel E Λ h Γ₂ W = some (Zs, M, N)) :
     XItem.eqn Zs M N ∈ Λ ∧
       ¬ Conv (RuleList.toRules E) (evalIn Γ₂ W (canonSol Λ E h).1 Zs M)
         (evalIn Γ₂ W (canonSol Λ E h).1 Zs N) := by
-  simp only [equivTest] at hw
+  simp only [equivTest?] at hw
   have hmem := List.mem_of_find?_eq_some hw
   have hprop := List.find?_eq_some_iff_append.mp hw
   obtain ⟨htest, -⟩ := hprop
   rw [beq_iff_eq] at htest
   refine ⟨mem_eqnPairs hmem, fun hc => ?_⟩
-  exact absurd ((convDec_sound hconf htest).mpr hc) (by simp)
+  exact absurd ((convDec?_sound hconf htest).mpr hc) (by simp)
 
 /-! ## Definition 4.7's test pair
 
@@ -334,27 +334,27 @@ one: a derivation that has gone further has collected more equations, and any of
 when it is resolved and one of its equations fails in the other frame. -/
 def refutes (fuel : Nat) (E : List (Rule sig var)) (Γ₂ : CSystem sig var Unit)
     (W : ∀ τ : sig.Srt, var τ → var τ) (Λ : XSystem sig var Unit) : Bool :=
-  if resolvedTest fuel E E Λ = some true then
-    if h : kindsTest Λ = true then (equivTest fuel E Λ h Γ₂ W).isSome else false
+  if resolvedTest? fuel E E Λ = some true then
+    if h : kindsTest Λ = true then (equivTest? fuel E Λ h Γ₂ W).isSome else false
   else false
 
 /-- **The scan**: the first system the search reaches that refutes, with the equation that does it.
-Threading the test through the search is what makes it stop there (`stdFind`) rather than build
+Threading the test through the search is what makes it stop there (`stdFind?`) rather than build
 every system a standard derivation reaches and look afterwards. -/
-def equivFind (fuel depth phases : Nat) (E : List (Rule sig var))
+def equivFind? (fuel depth phases : Nat) (E : List (Rule sig var))
     (Γ₀ Γ₂ : CSystem sig var Unit) :
     Option (XSystem sig var Unit × List (Sigma var) ×
       Term sig var () × Term sig var ()) :=
   let n := max (maxVar Γ₀) (maxVar Γ₂)
-  match stdFind fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀) with
+  match stdFind? fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀) with
   | none => none
   | some Λ =>
     if h : kindsTest Λ = true then
-      (equivTest fuel E Λ h Γ₂ (testW n Γ₀)).map fun q => (Λ, q)
+      (equivTest? fuel E Λ h Γ₂ (testW n Γ₀)).map fun q => (Λ, q)
     else none
 
 /-- **And the system it stops at is standard, in form (c).** The search's own soundness gives the
-derivation (`stdFind_mem`, `stdReach_sound`), the test it passed gives Definition 4.4's
+derivation (`stdFind?_mem`, `stdReach_sound`), the test it passed gives Definition 4.4's
 resolvedness (`resolved_of_test`), and the two together are the hypotheses
 `prop:syst_resolus`(2) makes about `Σ`. So the criterion's reading of the system the tool prints is
 not an assumption: it is what the search produces, from the question as chapter 3 poses it. -/
@@ -362,7 +362,7 @@ theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
     {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit} {Zs : List (Sigma var)}
     {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E)) (hwf : SysWF Γ₀)
-    (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N)) :
+    (h : equivFind? fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N)) :
     letI n := max (maxVar Γ₀) (maxVar Γ₂)
     XStdC (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2)
           (testFo n).1 (testFo n).2 Λ ∨
@@ -372,7 +372,7 @@ theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
           (testFo n).1 (testFo n).2 Λ ∨
       XStdC (testW n Γ₀ () (testFo n).2) (testW n Γ₀ () (testFo n).1)
           (testFo n).2 (testFo n).1 Λ := by
-  rw [equivFind] at h
+  rw [equivFind?] at h
   split at h
   case h_1 => exact absurd h (by simp)
   case h_2 Λ' hf =>
@@ -383,7 +383,7 @@ theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
       obtain rfl : Λ' = Λ := by
         rw [Prod.mk.injEq] at hp
         exact hp.1
-      obtain ⟨hmem, href⟩ := stdFind_mem phases _ _ hf
+      obtain ⟨hmem, href⟩ := stdFind?_mem phases _ _ hf
       refine xStdC_of_stdStar_encodedTest (E := RuleList.toRules E) hwf (le_max_left _ _)
         (stdReach_sound phases _ _ hmem) ?_
       rw [refutes] at href
@@ -408,7 +408,7 @@ sixteen hypotheses, and all but one of them is settled by the construction of th
 * `hlink` — the canonical solution is its own `θ`, so this is reflexivity;
 * `hxpar`, `hypar`, `hxded`, `hyded`, `hxb` — the test pair sits above `maxVar Γ₂` as well as
   `maxVar Γ₀`, which is exactly what finding 150 asked the bound for;
-* `hit`, `hμ`, `hne` — `equivTest_sound`, with the binders closed before the equation is evaluated
+* `hit`, `hμ`, `hne` — `equivTest?_sound`, with the binders closed before the equation is evaluated
   (`closeOf`), so nothing stands between the oracle's answer and the inequality the criterion
   spends.
 
@@ -461,7 +461,7 @@ theorem canonSol_spec_encodedTest {R : Rules sig var}
 Finding 151's one condition on the recipe the witness puts on the `λ` side is three statements about
 a term the tool has in hand, and all three are **decidable** at the system it has in hand. So the
 tool decides them rather than assuming them, as it does for well-formedness (`sysWFTest`), for
-§4.1's kinds (`kindsTest`) and for Definition 4.4 (`resolvedTest`).
+§4.1's kinds (`kindsTest`) and for Definition 4.4 (`resolvedTest?`).
 
 Taking the recipe to be the equation's own first side, closed, makes `hAeq` reflexivity. What is
 left is that the frame **derives** it to a value in normal form — `values` enumerates the values a
@@ -472,20 +472,20 @@ which is a public term over the system's parameters. The arity half of the legal
 
 /-- **The witness' derivation, decided**: the first value the frame derives the recipe to that is
 in normal form. -/
-def dedNormTest (E : List (Rule sig var)) (Λ : XSystem sig var Unit) (rc : Subst sig var var)
+def dedNormTest? (E : List (Rule sig var)) (Λ : XSystem sig var Unit) (rc : Subst sig var var)
     (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ) (A : Term sig var ()) :
     Option (Val sig var Unit ()) :=
   (values (frameFacts rc lv Λ) A).find? fun v => (step? E (v ())).isNone
 
 /-- **And what it decides**: `hAded` and `hAnorm`, the two halves of finding 151's condition that
 are about the frame. -/
-theorem dedNormTest_sound {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
+theorem dedNormTest?_sound {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
     {rc : Subst sig var var} {lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ}
     {A : Term sig var ()} {v : Val sig var Unit ()}
-    (h : dedNormTest E Λ rc lv A = some v) :
+    (h : dedNormTest? E Λ rc lv A = some v) :
     XDed (xFacts rc lv Λ) A v ∧
       ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i) := by
-  rw [dedNormTest] at h
+  rw [dedNormTest?] at h
   have hmem := List.mem_of_find?_eq_some h
   obtain ⟨hnorm, -⟩ := List.find?_eq_some_iff_append.mp h
   refine ⟨(values_sound hmem).mono fun F hF => mem_xFacts_of_mem_frameFacts hF, fun i => ?_⟩
@@ -546,11 +546,11 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hwf : SysWF Γ₀) (hn₀ : maxVar Γ₀ ≤ n) (hn₂ : maxVar Γ₂ ≤ n)
-    (hfind : stdFind fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀)
+    (hfind : stdFind? fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀)
       = some Λ)
     (hk : kindsTest Λ = true)
     {Zs : List (Sigma var)} {M N : Term sig var ()}
-    (hw : equivTest fuel E Λ hk Γ₂ (testW n Γ₀) = some (Zs, M, N))
+    (hw : equivTest? fuel E Λ hk Γ₂ (testW n Γ₀) = some (Zs, M, N))
     {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
@@ -563,7 +563,7 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
       XSol (RuleList.toRules E) (renClosureInj (RuleList.toRules E)) false V θ Λ ∧
         ¬ Sol (RuleList.toRules E) (Γ₂ ++ sTest (testFo n).1 (testFo n).2)
           (csRead (testW n Γ₀) Γ₂ θ) := by
-  obtain ⟨hmem, href⟩ := stdFind_mem phases _ _ hfind
+  obtain ⟨hmem, href⟩ := stdFind?_mem phases _ _ hfind
   have hder := stdReach_sound phases _ _ hmem
   have hRfree' : ∀ p ∈ renClosureInj (RuleList.toRules E), ∀ f,
       Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules E) f := by
@@ -576,7 +576,7 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     case isFalse => exact absurd href (by simp)
     case isTrue hr => exact xResolved_renClosureInj (resolved_of_test hconf hr)
   obtain ⟨hrc, hsat⟩ := canonSol_spec_encodedTest hRfree' hwf hn₀ hder hres hk
-  obtain ⟨hit, hne⟩ := equivTest_sound hconf hw
+  obtain ⟨hit, hne⟩ := equivTest?_sound hconf hw
   have hwfΛ : XSysWF Λ :=
     xSysWF_of_derivation' (xSysOk_encodedTest hwf hn₀).wf (xSysOk_encodedTest hwf hn₀).nps
       hder.toTransStar
@@ -604,7 +604,7 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
       absurd (lt_maxVar (csBound_subset_xVars hc)) (by simpa using not_lt_testFo_fst hn₂)
   · exact fun hc => hne (hc ())
 
-/-- **And at the tool's entry point.** `equivFind` takes its bound above *both* systems
+/-- **And at the tool's entry point.** `equivFind?` takes its bound above *both* systems
 (finding 150), which is what makes the test pair fresh for the second as well as the first, so the
 theorem above applies to what the tool actually computes. The hypotheses that remain are the
 chapter's own about `ℛ` and the one condition on the witness' recipe. -/
@@ -613,7 +613,7 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
-    (hwf : SysWF Γ₀) (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
+    (hwf : SysWF Γ₀) (h : equivFind? fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
     (hk : kindsTest Λ = true) {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
@@ -627,7 +627,7 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
         ¬ Sol (RuleList.toRules E) (Γ₂ ++ sTest (testFo n).1 (testFo n).2)
           (csRead (testW n Γ₀) Γ₂ θ) := by
   subst hn
-  rw [equivFind] at h
+  rw [equivFind?] at h
   split at h
   case h_1 => exact absurd h (by simp)
   case h_2 Λ' hf =>
@@ -645,17 +645,17 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
 recipe to be the equation's own first side, closed: `hAeq` is then reflexivity, and the three
 statements that remain about it — the frame derives it, the value it derives it to is in normal
 form, and it is a legal recipe where the test's surviving constraint stands — are *decided*, by
-`dedNormTest`, `recipeTest` and `maxArityTest`. So on a run where those three answer yes, a
-positive answer of `equivFind` **is** a refutation of inclusion, and what is left over is only the
+`dedNormTest?`, `recipeTest` and `maxArityTest`. So on a run where those three answer yes, a
+positive answer of `equivFind?` **is** a refutation of inclusion, and what is left over is only the
 chapter's own hypotheses about `ℛ` (findings 151, 153, 155). -/
 theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : List (Sigma var)}
     {M N : Term sig var ()} {n : ℕ} (hn : n = max (maxVar Γ₀) (maxVar Γ₂))
     (hconf : Confluent (RuleList.toRules E))
     (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
-    (hwf : SysWF Γ₀) (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
+    (hwf : SysWF Γ₀) (h : equivFind? fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
     (hk : kindsTest Λ = true)
-    (hded : (dedNormTest E Λ (canonSol Λ E hk).1 (canonSol Λ E hk).2
+    (hded : (dedNormTest? E Λ (canonSol Λ E hk).1 (canonSol Λ E hk).2
       ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs))).isSome = true)
     (hpub : maxArityTestOf Γ₀ Γ₂ Λ = true)
     (hrec : recipeTest Λ ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs)) = true) :
@@ -664,7 +664,7 @@ theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : Li
         ¬ Sol (RuleList.toRules E) (Γ₂ ++ sTest (testFo n).1 (testFo n).2)
           (csRead (testW n Γ₀) Γ₂ θ) := by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hded
-  obtain ⟨hAded, hAnorm⟩ := dedNormTest_sound hv
+  obtain ⟨hAded, hAnorm⟩ := dedNormTest?_sound hv
   exact exists_xSol_not_sol_of_equivFind hn hconf hRfree hwf h hk hAded hAnorm hpub
     (xRecipe_of_recipeTest hrec) (XEqv.refl _)
 
@@ -673,7 +673,7 @@ def witnessTest (E : List (Rule sig var)) (Γ₀ Γ₂ : CSystem sig var Unit)
     (Λ : XSystem sig var Unit) (Zs : List (Sigma var)) (M : Term sig var ()) : Bool :=
   if h : kindsTest Λ = true then
     let A := (M.subst (canonSol Λ E h).1).subst (closeOf Zs)
-    (dedNormTest E Λ (canonSol Λ E h).1 (canonSol Λ E h).2 A).isSome &&
+    (dedNormTest? E Λ (canonSol Λ E h).1 (canonSol Λ E h).2 A).isSome &&
       maxArityTestOf Γ₀ Γ₂ Λ && recipeTest Λ A
   else false
 

@@ -2923,7 +2923,7 @@ constraint it merges has no second copy, and it and `Constrain` need the test's 
 distinct, which is how the test is chosen.
 
 So a standard derivation from a standard system lands on standard systems, and that is the one link
-between the tool's `equivTest` and `prop:syst_resolus`(2)'s forward half: `xStdA_withTest` gives
+between the tool's `equivTest?` and `prop:syst_resolus`(2)'s forward half: `xStdA_withTest` gives
 form (a) at the input, `XStandard.stdStar` carries it to whatever the search reaches, and form (c)
 is what the criterion reads there.
 

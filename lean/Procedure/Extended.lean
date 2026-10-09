@@ -49,6 +49,15 @@ variable and parameter — exactly chapter 3's `θ` and `ρ = fo θ Γ`. Definit
 by item (`XItemOk`), along the prefixes of the system (`XRuns`), and the weak solutions of
 Definition 4.9 are the same conditions with `=_E` in place of `=` and the normalisation conditions
 dropped, which is the `weak` flag below.
+
+## One naming convention, stated once
+
+A definition here is `lowerCamelCase` when it is data (`xPars`, `xFacts`, `retestRc`) and
+`UpperCamelCase` when it is `Prop`-valued (`XSol`, `XStdArity`, `XItem.IsEq`). That is Mathlib's
+rule — a proposition is named like a type — and this development leans on it: a decidable twin and
+its specification differ only in that capital, so `XItem.isEq : XItem S α ι → Bool` is the test and
+`XItem.IsEq : XItem S α ι → Prop` is what it decides. Thirteen such pairs exist, and
+`Compute/` is where the twins' soundness is proved.
 -/
 
 namespace Procedure

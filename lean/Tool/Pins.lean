@@ -78,7 +78,7 @@ info: @exists_searchFirst_of_sol : ∀ {Γ₀ : Specification.CSystem sig var Un
             Specification.SysWF Γ₀ →
               (∃ θ, Specification.Sol (Compute.RuleList.toRules R₀) Γ₀ θ) →
                 ∃ fuel depth phases Λ,
-                  Compute.searchFirst fuel depth phases R₀ R₀ (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
+                  Compute.searchFirst? fuel depth phases R₀ R₀ (Procedure.ofCSystemW (Wof Γ₀) Γ₀)
                   = some Λ
 -/
 #guard_msgs (whitespace := lax) in
@@ -102,7 +102,7 @@ var)} {Γ₀ Γ₂ : Specification.CSystem sig var Unit} {Λ : Procedure.XSystem
 (Sigma var)} {Zs : List (Sigma var)} {M N : Preliminaires.Term sig var ()} {n : ℕ}, n = max
 (maxVar Γ₀) (maxVar Γ₂) → Preliminaires.Confluent (Compute.RuleList.toRules E) → (∀ p ∈ E, ∀ (f
 : sig.Op), Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
-(Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind fuel depth phases E Γ₀ Γ₂ =
+(Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind? fuel depth phases E Γ₀ Γ₂ =
 some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true) {A : Preliminaires.Term sig var ()} {v :
 Specification.Val sig var Unit ()}, Procedure.XDed (Procedure.xFacts (canonSol Λ E hk).1
 (canonSol Λ E hk).2 Λ) A v → (∀ (i : Unit), Preliminaires.Normal (Preliminaires.renClosureInj
@@ -121,9 +121,9 @@ Procedure.XEqv (Procedure.xSubstSo (Procedure.retestRc (canonSol Λ E hk).1 (tes
 
 The three statements that condition left — the frame derives the recipe to a value, that value is in
 normal form, and the recipe is legal where the test's surviving constraint stands — are decidable at
-the system the tool printed, and the tool decides them (`dedNormTest`, `recipeTest`,
+the system the tool printed, and the tool decides them (`dedNormTest?`, `recipeTest`,
 `maxArityTest`). This pin is the consequence: on a run where the three answer yes, a positive
-answer of `equivFind` gives the refutation with **no** hypothesis beyond the chapter's own about
+answer of `equivFind?` gives the refutation with **no** hypothesis beyond the chapter's own about
 `ℛ` — confluence, the environment's rules mentioning nothing free for the theory — and the input's
 well-formedness. Any hypothesis added back breaks this pin.
 -/
@@ -135,8 +135,8 @@ Procedure.XSystem sig var Unit} {V : Set (Sigma var)} {Zs : List (Sigma var)} {M
 Preliminaires.Term sig var ()} {n : ℕ}, n = max (maxVar Γ₀) (maxVar Γ₂) →
 Preliminaires.Confluent (Compute.RuleList.toRules E) → (∀ p ∈ E, ∀ (f : sig.Op),
 Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaires.FreeSem
-(Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind fuel depth phases E Γ₀ Γ₂ =
-some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true), (dedNormTest E Λ (canonSol Λ E hk).1 (canonSol
+(Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind? fuel depth phases E Γ₀ Γ₂ =
+some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true), (dedNormTest? E Λ (canonSol Λ E hk).1 (canonSol
 Λ E hk).2 (Preliminaires.Term.subst (closeOf Zs) (Preliminaires.Term.subst (canonSol Λ E hk).1
 M))).isSome = true → maxArityTestOf Γ₀ Γ₂ Λ = true → recipeTest Λ (Preliminaires.Term.subst
 (closeOf Zs) (Preliminaires.Term.subst (canonSol Λ E hk).1 M)) = true → ∃ θ, Procedure.XSol

@@ -1274,7 +1274,7 @@ theorem conv_liftTerm_iff [∀ τ : S.Srt, Infinite (α τ)] {E : Rules S α} {�
   cases hres
   constructor
   · intro hc
-    exact (conv_cast (hargs hi).symm M N).mp (cor_2_3 hfree hnd hc hi)
+    exact (conv_cast (hargs hi).symm M N).mp (conv_args_of_conv_app hfree hnd hc hi)
   · intro hc
     exact conv_congr fun j => (conv_cast (hargs j).symm M N).mpr hc
 

@@ -108,7 +108,7 @@ variable [∀ τ : S.Srt, Infinite (α τ)]
 sort is not degenerate. This is why the signal cannot be consumed inside the configuration. -/
 theorem not_conv_badTerm {t : Term S α (S.resSort D.bad)} (ht : D.BadFree t) :
     ¬ Conv E t D.badTerm := fun hc =>
-  cor_2_4 D.bad_free D.not_degenerate ht (Relation.EqvGen.symm _ _ hc)
+  not_conv_app_of_not_occurs D.bad_free D.not_degenerate ht (Relation.EqvGen.symm _ _ hc)
 
 end Infinite
 

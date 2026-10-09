@@ -118,17 +118,17 @@ by the only operation the matcher performs.
 an `app`/`app` equation produces one equation per argument and pushing them onto the list is where
 the single dependent cast lives: once the two head symbols are identified, the argument sorts agree.
 Recursion is on fuel, with `Eqns.measure` (the patterns' total size) as what the fuel stands for;
-`matchTerm` supplies `size + 1` and the fuel is invisible from outside. Proved: `matchEqns_extends`
+`matchTerm?` supplies `size + 1` and the fuel is invisible from outside. Proved: `matchEqns_extends`
 (the answer extends the accumulator disjointly — the invariant the rest rests on), `matchEqns_sound`,
 `matchEqns_isSome` (*a solvable list gets an answer*, which is what stops a matcher that always
-fails from being correct), and the headline `matchTerm_isSome_iff : (∃ σ, matchTerm l t = some σ) ↔
+fails from being correct), and the headline `matchTerm?_isSome_iff : (∃ σ, matchTerm? l t = some σ) ↔
 ∃ θ, lθ = t`. One practical note: the definition dispatches on the two terms with tactic `cases`, so
 its generated equations are a `Term.casesOn`; the four the proofs want are derived once, each by
 `iota` reduction at an instantiated pattern, and every proof goes through those.
 
 **`Compute/Rewrite.lean`** — `ruleStep?` (one rule at the root, the sorts' agreement being the one
 `dif`), `rootStep?` (the first rule of the list that applies), `step?` (innermost-first: an argument
-if one can be rewritten, the root otherwise), `normalise` (fuel), `convDec`. Two statements per
+if one can be rewritten, the root otherwise), `normalise` (fuel), `convDec?`. Two statements per
 layer, soundness and *nothing is missed*: `step?_sound` and `step?_eq_none : step? R t = none →
 Normal R.toRules t`. The second is why innermost-first is the right order — it leaves the recursion
 in exactly the situation `exists_rule_of_not_normal` inverts, the lemma the two `Context` rules are
@@ -197,10 +197,10 @@ and carries both directions. The completeness direction is the one proved by ind
 `stepCoalesce_complete`): the rule guesses nothing but the two positions, so the list is the pairs
 of positions and completeness needs no renaming. One thing worth not rediscovering. Two `ded` items
 can be coalesced only when their sorts *and* their values agree, and identifying them is a
-transport — so the step is split in two: `coalesceOne`, which takes the two variables already at one
-sort and is therefore transport-free with usable equations, and `coalesceAt`, which does the one
+transport — so the step is split in two: `coalesceOne?`, which takes the two variables already at one
+sort and is therefore transport-free with usable equations, and `coalesceAt?`, which does the one
 `dif` on the sigma `⟨τ, t⟩` and calls it through a `cast`. Keeping the tactic-built part down to a
-single `cast` is what lets `simp [coalesceAt]` prove the two equations the proofs go through; a
+single `cast` is what lets `simp [coalesceAt?]` prove the two equations the proofs go through; a
 branch whose *body* is built by tactics does not reduce, which is the same lesson as
 `Compute/Match.lean`'s.
 
@@ -309,7 +309,7 @@ another value. That is exactly what `examples/handshake.txt` turns on: the equat
 a first side whose evaluation is *reducible*, while the rule `Context-1` made available for one of
 its subterms gives it a normal value, and Definition 4.3(i) asks for a derivation and not an
 evaluation. The recursion is `deduceTerm`'s and finite for the same reason; `piList` serves again.
-`Tool/Equiv.lean` wraps it as `dedNormTest`, the first value in normal form, and that is what lets
+`Tool/Equiv.lean` wraps it as `dedNormTest?`, the first value in normal form, and that is what lets
 the S-equivalence verdict stop assuming anything about the witness it reports.
 
 **`Relate` is done** (soundness), and it is the simplest rule of the ten: an environment rule and a
@@ -332,7 +332,7 @@ Two pieces came with it. **The replacement** (`Compute/Narrow.lean`): the rule r
 a relation (`XItem.Narrows` over `SynReplaces`), and the replacement being *syntactic* — `Conv ∅` is
 equality — it runs as a function. The sort is the one subtlety: a term matches only if its sort is
 the head symbol's result sort, so the test is an equality of `STerm`s and the target comes back
-through a cast, kept in one place (`targetAt`, whose two spec lemmas are all the proofs use). And
+through a cast, kept in one place (`targetAt?`, whose two spec lemmas are all the proofs use). And
 **the fresh renaming of a rule** (`Compute/Fresh.lean`): `freshRenList` is the renaming as data — an
 `Assoc` whose images are fresh variables — with the two facts the rules need, that it is a renaming
 (`IsRen`, which is all `mem_renClosure_subst` asks) and that it sends the rule's variables outside
@@ -401,7 +401,7 @@ rule's premises do: two are finite checks on the list — the constraints' right
 variables, pairwise disjoint in what they cover, and no equality constraint is left — and two are
 the **oracles** of layer 1, the normality conditions being `step? = none` and the disequalities a
 comparison of normal forms. So the verdict is three-valued again: a disequality the fuel cannot
-settle leaves it open, and `resolvedTest` returns `none` there rather than lie about `Conv`.
+settle leaves it open, and `resolvedTest?` returns `none` there rather than lie about `Conv`.
 
 **The search.** §4.4.3's standard derivation is a sequence of phases and `XStdStar` says what one
 is: the priority rules run before the first main rule — from an initial system that is `Discard`
@@ -414,9 +414,9 @@ a standard derivation to a resolved system, which is the right-hand side of
 **And the search had to stop building before it looked.** `stdReach` *builds* the systems a standard
 derivation reaches and `search` scans the list afterwards, so a problem whose answer sits on the
 first branch paid for every other branch too — Lean's lists being strict, and the expensive part
-being the two `Context` rules' enumeration at every node. `stdFind` is the same recursion with the
-test threaded through (`discardFind`, `phaseFind`, and the level-by-level `stdFind`), tied back to
-`stdReach` by a membership lemma so that `searchFirst_sound` is the old proof with one step more.
+being the two `Context` rules' enumeration at every node. `stdFind?` is the same recursion with the
+test threaded through (`discardFind?`, `phaseFind?`, and the level-by-level `stdFind?`), tied back to
+`stdReach` by a membership lemma so that `searchFirst?_sound` is the old proof with one step more.
 The saving is the last level, which is never expanded when an earlier one answers: it took
 `examples/decrypt.txt` from **fifteen seconds to one**, and it took the S-equivalence question at a
 pair of frames the attacker can take apart (`examples/equiv-decrypt.txt`) from *not finishing in
@@ -508,9 +508,9 @@ What is **not** done, and why.
   Two others stood here and are gone, one deleted and one proved. The pruning's `Fail` condition was
   **dead code** where the search made it (finding 138). And the **fuel** the test and the
   enumerators run on no longer has to be reconciled by hand: the oracle commutes with an invertible
-  renaming of the variables step for step (`step?_ren`, `normalise_ren`, `convDec_ren`), so the test
+  renaming of the variables step for step (`step?_ren`, `normalise_ren`, `convDec?_ren`), so the test
   passes at the renamed copy the search reaches exactly when it passes at the derivation's endpoint,
-  at the same fuel (`resolvedTest_ren`), and `resolvedTest_mono` makes the fuel a bound like `depth`
+  at the same fuel (`resolvedTest?_ren`), and `resolvedTest?_mono` makes the fuel a bound like `depth`
   and `phases`. That costs one condition on `ℛ` the thesis never states, a right side mentioning no
   variable its left side does not — which `Terminating ℛ` already gives and a tool can check
   (finding 139).
@@ -632,18 +632,18 @@ which `sysWFTest` decides.
 
 **And the claim the other way round is proved too**, at the same signature and about the same
 function: `exists_searchFirst_of_sol` says that if the system the user wrote has a solution then
-`searchFirst` *finds* a resolved system, at some fuel, depth and number of phases — and it now
+`searchFirst?` *finds* a resolved system, at some fuel, depth and number of phases — and it now
 rests on **nothing beyond the chapter's own hypotheses about `ℛ`**. The derivation Proposition 4.30
 builds is one the enumerators make (`exists_resolved_enum`), so every choice the ten rules leave
 free is settled the enumeration's way: the record list each of the six rules that unify keeps is
 §2.2's own answer (finding 140), the decomposition the two `Context` rules read is the one
 `decompList` lists, and the cut their block goes at is one of `cuts` (finding 141). The two fuels
 are reconciled by taking the larger: `exists_resolvedTest` settles the test at the resolved
-endpoint and `resolvedTest_mono` carries that verdict up. Getting there needed the bridge soundness
-already crosses, read the other way — `stdReach` is what the statements are about and `stdFind` is
+endpoint and `resolvedTest?_mono` carries that verdict up. Getting there needed the bridge soundness
+already crosses, read the other way — `stdReach` is what the statements are about and `stdFind?` is
 what runs, so each `Find` function returning `none` has to say that nothing it reached passes the
-test (`discardFind_eq_none`, `phaseFind_eq_none`, `stdFind_eq_none`, composing into
-`searchFirst_isSome`).
+test (`discardFind?_eq_none`, `phaseFind?_eq_none`, `stdFind?_eq_none`, composing into
+`searchFirst?_isSome`).
 
 *And one verdict disappeared, which is a fact about the question and not about the code.* A
 chapter-3 constraint is `X ▷? x`: it asks for a **variable**. So `Fail`'s premise — a private head
@@ -781,12 +781,12 @@ there (`xEval`) and compares normal forms.
 What it answers positively is the half that carries a **witness**: *here is a pair of recipes that
 compute the same value in `Σ` and different values in `Σ'`*, which is a refutation of inclusion by
 `exists_xSol_not_sol_of_eqn`, the criterion's forward half and proved. The equation's *failing*
-side is the mode's own business and is the oracle's (`equivTest_sound`); its *holding* side is
+side is the mode's own business and is the oracle's (`equivTest?_sound`); its *holding* side is
 Proposition 4.5(1)'s, the canonical solution satisfying every item of a resolved system, equations
 included.
 
 **Two things the first attempt got wrong, and both are facts about the criterion rather than about
-the code.** `searchFind` returns the *first* resolved system on the list, and a system with no
+the code.** `searchFind?` returns the *first* resolved system on the list, and a system with no
 constraints is resolved as it stands — so on a pair of frames it returned the input and the mode saw
 no equations at all. `Discard` and `Relate` are the rules that *collect* the equations, so the scan
 has to be over every system the search reaches, not over the first resolved one (any of them will

@@ -499,17 +499,17 @@ part a Lean development cannot state without a machine model.
    already-encoded test — so form (a) comes from `xStdA_ofCSystemW` and the invariant bundle from
    `xSysOk_ofCSystemW`, both for free; `sysWF_append_sTest` supplies the well-formedness and
    `xVars_ofCSystemW_subset` plus the arithmetic of `Wof`'s shift supplies the freshness of the four
-   names. With `stdFind_mem` and `stdReach_sound` for the derivation and `resolved_of_test` for the
+   names. With `stdFind?_mem` and `stdReach_sound` for the derivation and `resolved_of_test` for the
    resolvedness, `xStdC_of_equivFind` says it: **the system the tool prints is in form (c)**, at one
    of the four readings. The criterion's hypothesis on `Σ` is discharged rather than assumed.
 
    **And the forward half is instantiated there, with nothing about the witness assumed.**
-   `exists_xSol_not_sol_of_equivFind` applies `exists_xSol_not_sol_of_eqn_cases` to what `equivFind`
+   `exists_xSol_not_sol_of_equivFind` applies `exists_xSol_not_sol_of_eqn_cases` to what `equivFind?`
    computes and discharges fifteen of its sixteen hypotheses from the construction of the question
    (finding 152 lists them). The sixteenth is finding 151's condition on the witness' recipe, in
    finding 153's shape, and it is three statements about a term the tool has in hand — all three
    **decidable** at the system the tool has in hand (findings 155, 156). So
-   `exists_xSol_not_sol_of_equivFind_of_tests` says it: on a run where `dedNormTest`, `recipeTest`
+   `exists_xSol_not_sol_of_equivFind_of_tests` says it: on a run where `dedNormTest?`, `recipeTest`
    and `noPubAfterTest` answer yes, a positive answer of the S-equivalence mode is a refutation of
    inclusion with **no** hypothesis beyond the chapter's own about `ℛ` and the input's
    well-formedness. What finding 154 is still for is the run where they do not — the refutation then
@@ -5705,7 +5705,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    **Done, by the repair that needs no condition on the frame.** `csRead` is now computable —
    membership in `csPars` is decidable (`decidableMemCsPars`), and that was the only thing standing
    in the way — so the tool evaluates under `fo (csRead W Γ₂ rc) Γ₂`, which *is* the criterion's
-   expression. `equivTest_sound` therefore hands back `prop:syst_resolus`(2)'s own hypothesis at the
+   expression. `equivTest?_sound` therefore hands back `prop:syst_resolus`(2)'s own hypothesis at the
    open equation, and `not_eqv_subst_of_closing` is all that stands between that and the closed one.
    The eleven examples answer as before, their second frames being closed, which is exactly why the
    gap did not show.
@@ -5727,7 +5727,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the test collide with one of its names.
 
    **Fixed** by making the bound a parameter: `testFo n`, `withTestCS n`, `testW n`,
-   `encodedTest n`, with every freshness lemma carrying `maxVar Γ₀ ≤ n`, and `equivFind` passing
+   `encodedTest n`, with every freshness lemma carrying `maxVar Γ₀ ≤ n`, and `equivFind?` passing
    `max (maxVar Γ₀) (maxVar Γ₂)`. The eleven examples answer as before, their two systems using the
    same small index range, which is again why nothing showed.
 
@@ -5810,7 +5810,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `xPars_eq_of_derivation'` over `xPars_ofCSystemW`; `hrc`, `hsat` from
    `canonSol_spec_encodedTest`; `hlink` by reflexivity, the canonical solution being its own `θ`;
    `hxpar`, `hypar`, `hxded`, `hyded`, `hxb` from finding 150's bound; and `hit`, `hμ`, `hne` from
-   `equivTest_sound`. The sixteenth is finding 151's one condition on the witness' recipe.
+   `equivTest?_sound`. The sixteenth is finding 151's one condition on the witness' recipe.
 
 153. **The witness' new value is not the recipe's evaluation in the frame, and insisting on it was
    the reason finding 148 looked unprovable.** `retestLv` gives the test pair's two first-order
@@ -5843,7 +5843,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    nothing about the equations being true anywhere. So `canonSol_spec` — "the canonical solution
    satisfies every item of a resolved system" — does not cover the equations, and the
    S-equivalence verdict's "this equation of Ψ holds in its frame" was an unbacked claim. The
-   verdict now says only what `equivTest_sound` gives: the equation is one the system collected,
+   verdict now says only what `equivTest?_sound` gives: the equation is one the system collected,
    and it fails in the second frame.
 
    The invariant is nevertheless what the chapter means by `Ψ` ("les équations *visibles*"), and
@@ -5930,7 +5930,7 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    That non-uniqueness *is* finding 148. `examples/handshake.txt`'s reported first side
    `enc(f(dec(w0,w2)),w2)` evaluates to a reducible term — `xEval` reads only the parameters — while
    the rule `Context-1` made available for `dec(w0,w2)` gives it a normal value. Finding 153 freed
-   the witness' value so that the second answer is admissible; `dedNormTest` is the search that
+   the witness' value so that the second answer is admissible; `dedNormTest?` is the search that
    finds it, `step?` deciding normality and `normal_renClosureInj_iff` lifting it to the closure.
 
    With `recipeTest` (a public term over the system's parameters) and `noPubAfterTest` (finding
@@ -7680,8 +7680,8 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    by the term's shape, which a renaming does not touch, and the matcher's answer at the renamed
    term is the answer at the term composed with the renaming (`step?_ren`). So normalisation runs
    for the same number of steps (`normalise_ren`) and the comparison of normal forms is the same
-   comparison, a renaming being injective on terms (`convDec_ren`). With `resolvedTest_ren` the
-   test's fuel and the enumerators' reconcile by taking the larger (`resolvedTest_mono`), so the
+   comparison, a renaming being injective on terms (`convDec?_ren`). With `resolvedTest?_ren` the
+   test's fuel and the enumerators' reconcile by taking the larger (`resolvedTest?_mono`), so the
    fuel joins `depth` and `phases` as a *bound the search is run at* rather than a hypothesis.
 
    The condition the transport needs is that a rule's **right side mention no variable its left

@@ -70,12 +70,12 @@ open Preliminaires Specification Specification.Handshake
   let x : Term sig var () := .var 0
   let y : Term sig var () := .var 1
   let t := encT (nmT 1) (fT (nmT 2))
-  let m := matchTerm (encT x y) t
+  let m := matchTerm? (encT x y) t
   ((m.map fun σ => decide ((encT x y).subst (Assoc.toSubst σ) = t)).getD false,
    (m.map fun σ => decide ((Assoc.toSubst σ () 0 : Term sig var ()) = nmT 1)).getD false,
-   (matchTerm (encT x x) (encT (nmT 1) (nmT 1))).isSome,
-   (matchTerm (encT x x) (encT (nmT 1) (nmT 2))).isSome,
-   (matchTerm (encT x y) (decT (nmT 1) (nmT 2))).isSome)
+   (matchTerm? (encT x x) (encT (nmT 1) (nmT 1))).isSome,
+   (matchTerm? (encT x x) (encT (nmT 1) (nmT 2))).isSome,
+   (matchTerm? (encT x y) (decT (nmT 1) (nmT 2))).isSome)
 
 /-! ## The equality oracle
 
@@ -98,8 +98,8 @@ theorem toRules_handshake : (RuleList.toRules [eqn₁, eqn₂] : Rules sig var) 
   let b := nmT 2
   (decide (normalise R 10 (decT (encT a b) b) = some a),
    decide (normalise R 10 (encT (decT (encT (decT a b) b) b) b) = some a),
-   decide (convDec R 10 (decT (encT a b) b) a = some true),
-   decide (convDec R 10 a b = some false))
+   decide (convDec? R 10 (decT (encT a b) b) a = some true),
+   decide (convDec? R 10 a b = some false))
 
 /-! ## The unifier -/
 

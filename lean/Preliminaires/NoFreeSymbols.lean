@@ -271,7 +271,7 @@ theorem not_occurs_of_canonical (hcanon : Canonical R) {h : S.Op} (hfree : FreeS
   omega
 
 /-- **Proposition 2.9, in full.** -/
-theorem prop_2_9 {nf : Normaliser S α} (hsc : SubtermConvergent R) (hvf : VariantFree R)
+theorem thesisReduct_spec {nf : Normaliser S α} (hsc : SubtermConvergent R) (hvf : VariantFree R)
     (hnf : ∀ τ (t : Term S α τ), NormalFormOf R t (nf τ t)) :
     SubtermConvergent (thesisReduct R nf) ∧ Interreduced (thesisReduct R nf) ∧
       (∀ (τ : S.Srt) (s t : Term S α τ), Conv (thesisReduct R nf) s t ↔ Conv R s t) ∧

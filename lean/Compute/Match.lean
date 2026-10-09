@@ -18,7 +18,7 @@ Recursion is on a **fuel** counter rather than on a well-founded measure, becaus
 on an `app`/`app` pair is not on a structural subterm of anything — the list is rebuilt. The measure
 the fuel stands for is the total size of the patterns (`Eqns.measure`), which drops by one node at
 each step, so a caller supplying `measure + 1` never runs out: that is the fuel hypothesis of
-`matchEqns_isSome`, and `matchTerm` supplies it, so the fuel is invisible from outside.
+`matchEqns_isSome`, and `matchTerm?` supplies it, so the fuel is invisible from outside.
 -/
 
 namespace Compute
@@ -301,15 +301,15 @@ The caller's shape, with the fuel the measure demands, and the two statements wi
 -/
 
 /-- **Matching a pattern against a term.** -/
-def matchTerm {τ : S.Srt} (l t : Term S α τ) : Option (Assoc S α) :=
+def matchTerm? {τ : S.Srt} (l t : Term S α τ) : Option (Assoc S α) :=
   matchEqns (l.size + 1) [⟨τ, l, t⟩] []
 
-theorem matchTerm_sound {τ : S.Srt} {l t : Term S α τ} {σ : Assoc S α}
-    (h : matchTerm l t = some σ) : l.subst (Assoc.toSubst σ) = t :=
+theorem matchTerm?_sound {τ : S.Srt} {l t : Term S α τ} {σ : Assoc S α}
+    (h : matchTerm? l t = some σ) : l.subst (Assoc.toSubst σ) = t :=
   matchEqns_sound _ _ _ _ h _ (List.mem_cons_self ..)
 
-theorem matchTerm_isSome {τ : S.Srt} {l t : Term S α τ} {θ : Subst S α α}
-    (h : l.subst θ = t) : ∃ σ : Assoc S α, matchTerm l t = some σ :=
+theorem matchTerm?_isSome {τ : S.Srt} {l t : Term S α τ} {θ : Subst S α α}
+    (h : l.subst θ = t) : ∃ σ : Assoc S α, matchTerm? l t = some σ :=
   matchEqns_isSome _ _ _ θ (by simp) (Assoc.agrees_nil θ) (by
     intro e he; rcases List.mem_cons.mp he with rfl | he
     · exact h
@@ -317,9 +317,9 @@ theorem matchTerm_isSome {τ : S.Srt} {l t : Term S α τ} {θ : Subst S α α}
 
 /-- **Matching decides one-sided solvability**: the matcher finds an answer exactly when some
 substitution takes the pattern to the term. -/
-theorem matchTerm_isSome_iff {τ : S.Srt} {l t : Term S α τ} :
-    (∃ σ : Assoc S α, matchTerm l t = some σ) ↔ ∃ θ : Subst S α α, l.subst θ = t :=
-  ⟨fun ⟨_, h⟩ => ⟨_, matchTerm_sound h⟩, fun ⟨_, h⟩ => matchTerm_isSome h⟩
+theorem matchTerm?_isSome_iff {τ : S.Srt} {l t : Term S α τ} :
+    (∃ σ : Assoc S α, matchTerm? l t = some σ) ↔ ∃ θ : Subst S α α, l.subst θ = t :=
+  ⟨fun ⟨_, h⟩ => ⟨_, matchTerm?_sound h⟩, fun ⟨_, h⟩ => matchTerm?_isSome h⟩
 
 end Sound
 

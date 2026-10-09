@@ -48,7 +48,7 @@ variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)]
 terms of it — and then the rule's left side is matched against the term. -/
 def ruleStep? (p : Rule S α) {τ : S.Srt} (t : Term S α τ) : Option (Term S α τ) :=
   if h : p.1 = τ then
-    (matchTerm (cast (congrArg (Term S α) h) p.2.1) t).map fun σ =>
+    (matchTerm? (cast (congrArg (Term S α) h) p.2.1) t).map fun σ =>
       (cast (congrArg (Term S α) h) p.2.2).subst (Assoc.toSubst σ)
   else none
 
@@ -56,7 +56,7 @@ def ruleStep? (p : Rule S α) {τ : S.Srt} (t : Term S α τ) : Option (Term S �
 need: a step is given by a rule at the sort of the term it rewrites. -/
 @[simp] theorem ruleStep?_mk {τ : S.Srt} (l r t : Term S α τ) :
     ruleStep? (⟨τ, l, r⟩ : Rule S α) t
-      = (matchTerm l t).map fun σ => r.subst (Assoc.toSubst σ) := by
+      = (matchTerm? l t).map fun σ => r.subst (Assoc.toSubst σ) := by
   simp [ruleStep?]
 
 theorem ruleStep?_of_ne {p : Rule S α} {τ : S.Srt} (t : Term S α τ) (h : p.1 ≠ τ) :
@@ -76,7 +76,7 @@ theorem rootStep?_sound {R : RuleList S α} {τ : S.Srt} {t u : Term S α τ}
   · subst hτ
     rw [ruleStep?_mk, Option.map_eq_some_iff] at hpu
     obtain ⟨σ, hσ, rfl⟩ := hpu
-    rw [← matchTerm_sound hσ]
+    rw [← matchTerm?_sound hσ]
     exact Step.rule _ hp
   · rw [ruleStep?_of_ne t hτ] at hpu
     exact absurd hpu (by simp)
@@ -89,7 +89,7 @@ theorem rootStep?_eq_none {R : RuleList S α} {τ : S.Srt} {t : Term S α τ}
   intro hlt
   have := List.findSome?_eq_none_iff.mp h _ hp
   rw [ruleStep?_mk, Option.map_eq_none_iff] at this
-  obtain ⟨_, hσ⟩ := matchTerm_isSome hlt
+  obtain ⟨_, hσ⟩ := matchTerm?_isSome hlt
   exact absurd (this.symm.trans hσ) (by simp)
 
 /-! ## A step anywhere
@@ -269,51 +269,51 @@ theorem conv_iff_normalise_eq {R : RuleList S α} (hconf : Confluent R.toRules) 
       (Relation.EqvGen.symm _ _ (ARS.eqvGen_of_reflTransGen hvr))
 
 /-- **The decision, as a function**: `none` when the fuel runs out. -/
-def convDec (R : RuleList S α) (n : Nat) {τ : S.Srt} (u v : Term S α τ) : Option Bool :=
+def convDec? (R : RuleList S α) (n : Nat) {τ : S.Srt} (u v : Term S α τ) : Option Bool :=
   match normalise R n u, normalise R n v with
   | some u', some v' => some (decide (u' = v'))
   | _, _ => none
 
-theorem convDec_eq {R : RuleList S α} {n : Nat} {τ : S.Srt} {u v u' v' : Term S α τ}
+theorem convDec?_eq {R : RuleList S α} {n : Nat} {τ : S.Srt} {u v u' v' : Term S α τ}
     (hu : normalise R n u = some u') (hv : normalise R n v = some v') :
-    convDec R n u v = some (decide (u' = v')) := by
-  rw [convDec, hu, hv]
+    convDec? R n u v = some (decide (u' = v')) := by
+  rw [convDec?, hu, hv]
 
 /-- **And its answer is the right one.** -/
-theorem convDec_sound {R : RuleList S α} (hconf : Confluent R.toRules) {n : Nat} {τ : S.Srt}
-    {u v : Term S α τ} {b : Bool} (h : convDec R n u v = some b) :
+theorem convDec?_sound {R : RuleList S α} (hconf : Confluent R.toRules) {n : Nat} {τ : S.Srt}
+    {u v : Term S α τ} {b : Bool} (h : convDec? R n u v = some b) :
     b = true ↔ Conv R.toRules u v := by
   cases hu : normalise R n u with
-  | none => rw [convDec, hu] at h; exact absurd h (by simp)
+  | none => rw [convDec?, hu] at h; exact absurd h (by simp)
   | some u' =>
     cases hv : normalise R n v with
-    | none => rw [convDec, hu, hv] at h; exact absurd h (by simp)
+    | none => rw [convDec?, hu, hv] at h; exact absurd h (by simp)
     | some v' =>
-      rw [convDec_eq hu hv, Option.some.injEq] at h
+      rw [convDec?_eq hu hv, Option.some.injEq] at h
       subst h
       rw [decide_eq_true_iff]
       exact (conv_iff_normalise_eq hconf hu hv).symm
 
 
 /-- **And so does the decision it makes**: more fuel does not change an answer, only supply one. -/
-theorem convDec_mono {R : RuleList S α} {n m : Nat} {τ : S.Srt} {u v : Term S α τ} {b : Bool}
-    (hnm : n ≤ m) (h : convDec R n u v = some b) : convDec R m u v = some b := by
+theorem convDec?_mono {R : RuleList S α} {n m : Nat} {τ : S.Srt} {u v : Term S α τ} {b : Bool}
+    (hnm : n ≤ m) (h : convDec? R n u v = some b) : convDec? R m u v = some b := by
   cases hu : normalise R n u with
-  | none => rw [convDec, hu] at h; exact absurd h (by simp)
+  | none => rw [convDec?, hu] at h; exact absurd h (by simp)
   | some u' =>
     cases hv : normalise R n v with
-    | none => rw [convDec, hu, hv] at h; exact absurd h (by simp)
+    | none => rw [convDec?, hu, hv] at h; exact absurd h (by simp)
     | some v' =>
-      rw [convDec_eq hu hv] at h
-      rw [convDec_eq (normalise_mono n m hu hnm) (normalise_mono n m hv hnm)]
+      rw [convDec?_eq hu hv] at h
+      rw [convDec?_eq (normalise_mono n m hu hnm) (normalise_mono n m hv hnm)]
       exact h
 
 /-- **A terminating system makes it total.** -/
 theorem exists_convDec {R : RuleList S α} (hterm : Terminating R.toRules) {τ : S.Srt}
-    (u v : Term S α τ) : ∃ (n : Nat) (b : Bool), convDec R n u v = some b := by
+    (u v : Term S α τ) : ∃ (n : Nat) (b : Bool), convDec? R n u v = some b := by
   obtain ⟨n, u', hu⟩ := exists_normalise hterm u
   obtain ⟨m, v', hv⟩ := exists_normalise hterm v
-  exact ⟨n + m, _, convDec_eq (normalise_mono n (n + m) hu (by omega))
+  exact ⟨n + m, _, convDec?_eq (normalise_mono n (n + m) hu (by omega))
     (normalise_mono m (n + m) hv (by omega))⟩
 
 
@@ -367,28 +367,28 @@ theorem ruleStep?_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
   · subst hτ
     simp only [Rule.lhs, Rule.rhs] at hvars
     rw [ruleStep?_mk, ruleStep?_mk]
-    cases hm : matchTerm l t with
+    cases hm : matchTerm? l t with
     | none =>
       simp only [Option.map_none]
       refine Option.map_eq_none_iff.mpr ?_
-      cases hm' : matchTerm l (t.subst fun υ y => Term.var (ρ υ y)) with
+      cases hm' : matchTerm? l (t.subst fun υ y => Term.var (ρ υ y)) with
       | none => rfl
       | some a' =>
-        refine absurd ?_ (by rw [hm]; simp : ¬ ∃ a : Assoc S α, matchTerm l t = some a)
-        refine matchTerm_isSome (θ := fun υ y =>
+        refine absurd ?_ (by rw [hm]; simp : ¬ ∃ a : Assoc S α, matchTerm? l t = some a)
+        refine matchTerm?_isSome (θ := fun υ y =>
           (Assoc.toSubst a' υ y).subst fun υ y => Term.var (σ υ y)) ?_
-        rw [← Term.subst_subst, matchTerm_sound hm', Term.subst_ren_inv hinv]
+        rw [← Term.subst_subst, matchTerm?_sound hm', Term.subst_ren_inv hinv]
     | some a =>
       have heq : l.subst (fun υ y => (Assoc.toSubst a υ y).subst
           fun υ y => Term.var (ρ υ y)) = t.subst fun υ y => Term.var (ρ υ y) := by
-        rw [← Term.subst_subst, matchTerm_sound hm]
-      obtain ⟨a', ha'⟩ := matchTerm_isSome heq
+        rw [← Term.subst_subst, matchTerm?_sound hm]
+      obtain ⟨a', ha'⟩ := matchTerm?_isSome heq
       rw [ha']
       simp only [Option.map_some]
       refine congrArg some ?_
       rw [Term.subst_subst]
       exact Term.subst_congr fun q hq =>
-        Term.eq_of_subst_eq ((matchTerm_sound ha').trans heq.symm) q (hvars hq)
+        Term.eq_of_subst_eq ((matchTerm?_sound ha').trans heq.symm) q (hvars hq)
   · rw [ruleStep?_of_ne _ hτ, ruleStep?_of_ne _ hτ, Option.map_none]
 
 /-- **And so does the step the list makes**, the same rule being the first to match. -/
@@ -473,17 +473,17 @@ theorem normalise_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x)
 
 /-- **And so does the decision**, the comparison of normal forms being a comparison of terms a
 renaming is injective on. -/
-theorem convDec_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R : RuleList S α}
+theorem convDec?_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {R : RuleList S α}
     (hvars : ∀ p ∈ R, p.rhs.varFinset ⊆ p.lhs.varFinset) {n : Nat} {τ : S.Srt}
     (u v : Term S α τ) :
-    convDec R n (u.subst fun υ y => Term.var (ρ υ y)) (v.subst fun υ y => Term.var (ρ υ y))
-      = convDec R n u v := by
+    convDec? R n (u.subst fun υ y => Term.var (ρ υ y)) (v.subst fun υ y => Term.var (ρ υ y))
+      = convDec? R n u v := by
   cases hu : normalise R n u with
-  | none => rw [convDec, convDec, hu, normalise_ren hinv hvars n u, hu]; simp
+  | none => rw [convDec?, convDec?, hu, normalise_ren hinv hvars n u, hu]; simp
   | some u' =>
     cases hv : normalise R n v with
     | none =>
-      rw [convDec, convDec, hu, hv, normalise_ren hinv hvars n u, normalise_ren hinv hvars n v,
+      rw [convDec?, convDec?, hu, hv, normalise_ren hinv hvars n u, normalise_ren hinv hvars n v,
         hu, hv]
       simp
     | some v' =>
@@ -493,7 +493,7 @@ theorem convDec_ren (hinv : ∀ (τ : S.Srt) (x : α τ), σ τ (ρ τ x) = x) {
       have hv' : normalise R n (v.subst fun υ y => Term.var (ρ υ y))
           = some (v'.subst fun υ y => Term.var (ρ υ y)) := by
         rw [normalise_ren hinv hvars n v, hv, Option.map_some]
-      rw [convDec_eq hu' hv', convDec_eq hu hv]
+      rw [convDec?_eq hu' hv', convDec?_eq hu hv]
       exact congrArg some (decide_eq_decide.mpr
         ⟨fun h => Term.subst_ren_injective hinv h, fun h => by rw [h]⟩)
 

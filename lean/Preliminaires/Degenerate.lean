@@ -41,7 +41,7 @@ theorem exists_two_vars (τ : S.Srt) : ∃ x y : α τ, x ≠ y := by
 
 /-- **Corollary 2.3.** For a free symbol of non-degenerate result sort, applications are
 `E`-equal exactly when their arguments are. -/
-theorem cor_2_3 {h : S.Op} (hfree : FreeSem E h)
+theorem conv_args_of_conv_app {h : S.Op} (hfree : FreeSem E h)
     (hnd : ¬ Degenerate E (S.resSort h))
     {ts us : (i : Fin (S.arity h)) → Term S α (S.argSort h i)}
     (hconv : Conv E (.app h rfl ts) (.app h rfl us)) : ∀ i, Conv E (ts i) (us i) := by
@@ -79,7 +79,8 @@ theorem cor_2_3 {h : S.Op} (hfree : FreeSem E h)
 
 /-- **Corollary 2.4.** A term headed by a free symbol of non-degenerate sort is not
 `E`-equal to any term avoiding that symbol. -/
-theorem cor_2_4 {h : S.Op} (hfree : FreeSem E h) (hnd : ¬ Degenerate E (S.resSort h))
+theorem not_conv_app_of_not_occurs {h : S.Op} (hfree : FreeSem E h)
+    (hnd : ¬ Degenerate E (S.resSort h))
     {ts : (i : Fin (S.arity h)) → Term S α (S.argSort h i)}
     {t' : Term S α (S.resSort h)} (hocc : ¬ Occurs h t') :
     ¬ Conv E (.app h rfl ts) t' := by

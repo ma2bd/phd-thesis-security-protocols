@@ -144,9 +144,9 @@ theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule s
       ¬ FreeSem (RuleList.toRules E) f)
     (hRE : ∀ p ∈ R₀, Conv (RuleList.toRules E) p.lhs p.rhs)
     (hwf : SysWF Γ₀)
-    (h : searchFirst fuel depth phases E R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ) :
+    (h : searchFirst? fuel depth phases E R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ) :
     ∃ θ, Sol (RuleList.toRules E) Γ₀ θ := by
-  obtain ⟨hder, hres⟩ := searchFirst_sound hconf h
+  obtain ⟨hder, hres⟩ := searchFirst?_sound hconf h
   refine sol_of_resolved_stdStarW (freeConstsInfinite_sig hpc) ?_ ?_ hwf (wfresh_Wof Γ₀) hder hres
   · intro p hp f hf
     obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
@@ -156,7 +156,7 @@ theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule s
 
 /-- **And the solution the tool prints satisfies the system the tool prints.** `canonSol_spec` asks
 three things of that system beyond `kindsTest`, and all three are properties of what the search
-reaches: it is resolved (`searchFirst_sound`), and well-formedness and `σ` being a substitution
+reaches: it is resolved (`searchFirst?_sound`), and well-formedness and `σ` being a substitution
 travel along a derivation from an encoded system (`xSysWF_of_derivation'`,
 `xSigmaOk_of_derivation'`). So the second half of the positive verdict — the assignment it displays
 — is a claim about the printed system and not a pointer to a theorem about some other one. -/
@@ -166,12 +166,12 @@ theorem canonSol_spec_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List 
     (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
       ¬ FreeSem (RuleList.toRules E) f)
     (hwf : SysWF Γ₀)
-    (h : searchFirst fuel depth phases E R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ)
+    (h : searchFirst? fuel depth phases E R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ)
     (hk : kindsTest Λ = true) :
     RcOk (canonSol Λ E hk).1 Λ ∧
       XSatBy (RuleList.toRules E) (renClosureInj (RuleList.toRules R₀)) false
         (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ := by
-  obtain ⟨hder, hres⟩ := searchFirst_sound hconf h
+  obtain ⟨hder, hres⟩ := searchFirst?_sound hconf h
   have hW := wfresh_Wof Γ₀
   refine canonSol_spec ?_ (xSysWF_of_derivation' (xSysWF_ofCSystemW hW hwf)
       (xNpsOk_ofCSystemW Γ₀) hder.toTransStar)
@@ -192,7 +192,7 @@ unify keeps is §2.2's own answer, the decomposition the two `Context` rules rea
 re-derivation stands between the chapter's derivation and the search's.
 
 The two fuels are reconciled by taking the larger of them: `exists_resolvedTest` settles the test at
-the resolved endpoint, `resolvedTest_mono` carries that verdict to any larger fuel, and `StdEnumN`
+the resolved endpoint, `resolvedTest?_mono` carries that verdict to any larger fuel, and `StdEnumN`
 gives the derivation at every fuel above its own bound.
 
 The rest is the chapter's: `ℛ` convergent and terminating, with the subterm property and no rule
@@ -207,7 +207,7 @@ theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (R
     (hvars : ∀ p ∈ R₀, p.rhs.varFinset ⊆ p.lhs.varFinset)
     (hwf : SysWF Γ₀) (hsol : ∃ θ, Sol (RuleList.toRules R₀) Γ₀ θ) :
     ∃ (fuel depth phases : ℕ) (Λ : XSystem sig var Unit),
-      searchFirst fuel depth phases R₀ R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
+      searchFirst? fuel depth phases R₀ R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ := by
   obtain ⟨θ, hsol⟩ := hsol
   obtain ⟨Λ, -, -, hstd, hres, -, -⟩ :=
     exists_resolved_enum (i₀ := ()) hvars hsub
@@ -218,8 +218,8 @@ theorem exists_searchFirst_of_sol {Γ₀ : CSystem sig var Unit} {R₀ : List (R
   obtain ⟨fuel₀, htest⟩ := exists_resolvedTest hterm hconf hres.of_renClosureInj
   obtain ⟨depth, phases, hsearch⟩ :=
     search_complete hvars hvars (hN (max N fuel₀) (le_max_left _ _))
-      (resolvedTest_mono (le_max_right _ _) htest)
-  obtain ⟨Λ', hfind⟩ := searchFirst_isSome hsearch
+      (resolvedTest?_mono (le_max_right _ _) htest)
+  obtain ⟨Λ', hfind⟩ := searchFirst?_isSome hsearch
   exact ⟨max N fuel₀, depth, phases, Λ', hfind⟩
 
 end Tool

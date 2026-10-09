@@ -12,7 +12,7 @@ input but of the search's bounds; a file with **two**, separated by a line of da
 **S-equivalence** instead (`equivVerdict`, over `Tool/Equiv.lean`).
 
 * **satisfiable**, with the resolved system printed: the search exhibited a standard derivation to
-  it (`Compute.searchFind_sound`), which is the right-hand side of `sol_iff_exists_resolved` — so
+  it (`Compute.searchFind?_sound`), which is the right-hand side of `sol_iff_exists_resolved` — so
   the problem has a solution, *conditionally on the chapter's own hypotheses about the input*,
   which a tool cannot check: `ℛ` convergent and terminating, `ℛ` and `E` agreeing, the subterm
   property.
@@ -122,18 +122,18 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
   else
-  match equivFind fuel depth phases p.rules p.system p.other with
+  match equivFind? fuel depth phases p.rules p.system p.other with
   | some (Λ, Zs, M, N) =>
     "a distinguishing equation — a standard derivation from the first system, with " ++
       "Definition 4.7's test appended, reaches\n" ++ showSystem Λ ++
       "\nwhich is in Definition 4.7's form (c) (Tool.xStdC_of_equivFind), and this equation it " ++
-      "has collected fails in the second system's frame (Tool.equivTest_sound):\n" ++
+      "has collected fails in the second system's frame (Tool.equivTest?_sound):\n" ++
       s!"  {showBinders Zs}{showTerm M} ⋈ {showTerm N}" ++
       "\nprop:syst_resolus(2)'s forward half is instantiated at this system " ++
       "(Tool.exists_xSol_not_sol_of_equivFind), and what it asks of the recipe the witness puts " ++
       "on the λ side — that the frame derive it to a value in normal form, and that it be a " ++
       "legal recipe where the test's surviving constraint stands — is decided here rather than " ++
-      "assumed (Tool.dedNormTest_sound, Tool.xRecipe_of_recipeTest, " ++
+      "assumed (Tool.dedNormTest?_sound, Tool.xRecipe_of_recipeTest, " ++
       "Tool.xStdArity_of_maxArityTest). At this system " ++
       (if witnessTest p.rules p.system p.other Λ Zs M then
         "it holds of this equation's own first side, so inclusion fails, with nothing left " ++
@@ -170,7 +170,7 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
   else
-  match searchFirst fuel depth phases p.rules p.rules (encoded p) with
+  match searchFirst? fuel depth phases p.rules p.rules (encoded p) with
   | some Λ =>
     "satisfiable — the system is well formed and has a solution (Tool.sol_of_searchFirst), " ++
       "and a standard derivation from its encoding reaches this resolved system:\n" ++
