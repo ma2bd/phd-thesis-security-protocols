@@ -3116,4 +3116,85 @@ theorem xStdC_of_stdStar_ofCSystemW {Γ₀ : CSystem S α ι} {τ : S.Srt} {x y 
 
 end Capstone
 
+/-! ## Definition 4.7's arity condition travels (finding 157)
+
+`XStdArity` is the clause of Definition 4.7 the three forms leave out: a constraint the test owns
+has **maximal** arity. It is what the forward half spends on the witness' recipe, which has to be
+legal *at* the surviving constraint and not merely at the system
+(`xRecipe_at_of_dedLevel_eq`). The base case is `xStdArity_ofCSystemW`; this section is the travel.
+
+Two numbers carry it, and §4.3's measure work computes both rule by rule: `nPars`, the number of
+parameters the system publishes, and `dedLevel`, the number published before a given constraint. No
+rule of the procedure publishes a parameter or takes one away (`xPars_eq_of_step`), so the first is
+constant; and every rule either substitutes uniformly, replaces an item by one with the same two
+selectors, or inserts items that publish nothing, so the second is constant at every constraint
+that survives. The arity condition is the equality of the two, so it travels.
+-/
+
+section Arity
+
+/-- **Two systems whose items publish alike publish as many**, which is what a `Narrowing` step
+needs: the replacement it applies changes the values and leaves every item's selector where it
+was. -/
+theorem nPars_congr_par : ∀ {Γ Δ : XSystem S α ι},
+    List.Forall₂ (fun it jt => XItem.par jt = XItem.par it) Γ Δ → nPars Δ = nPars Γ
+  | [], [], _ => rfl
+  | it :: rest, jt :: rest', h => by
+    obtain ⟨hh, ht⟩ := List.forall₂_cons.mp h
+    have hrec := nPars_congr_par ht
+    rw [nPars, nPars, List.filter_cons, List.filter_cons, hh]
+    split
+    · rw [List.length_cons, List.length_cons, ← nPars, ← nPars, hrec]
+    · rw [← nPars, ← nPars, hrec]
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-- **No pre-resolution rule changes the number of parameters**: `Coalesce` turns a constraint into
+a record, `Imitate` and `Project` turn one into a record and a block of constraints, and none of the
+three is a `pub`. -/
+theorem nPars_of_step {Γ Δ : XSystem S α ι} (hstep : XStep Γ (some Δ)) :
+    nPars Δ = nPars Γ := by
+  cases hstep with
+  | coalesce hne => exact nPars_coalesce
+  | imitate hf hpub Xs ts hXs hXsnd => exact nPars_imitate
+  | project hf ts hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    exact nPars_project
+
+/-- **Nor does a main rule change the number of parameters.** `Narrowing` applies a replacement and
+appends normalisation conditions, `Constrain` drops an equation and appends one, the two `Context`
+rules insert a block of constraints, records and environment rules, `Relate` appends a constraint,
+an equation and a normalisation condition, and `Discard` replaces a rule by an equation — and none
+of the items any of them inserts is a `pub`. -/
+theorem nPars_of_mainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (hstep : XMainStep R Γ Δ) :
+    nPars Δ = nPars Γ := by
+  have hnorms : ∀ {ρ : ElemRepl S α}, nPars (xNorms (ι := ι) ρ) = 0 :=
+    nPars_eq_zero_of_par_none fun jt hjt => by
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+      rfl
+  have hrecs : ∀ {xs : List (Sigma α)} {μ : Subst S α α},
+      nPars (xRecordsFo (ι := ι) xs μ) = 0 :=
+    nPars_eq_zero_of_par_none par_eq_none_of_mem_records
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars hmgu ht₀st =>
+    rw [nPars_append, hrecs, nPars_substFo, nPars_append, hnorms,
+      nPars_congr_par (hnar.imp fun _ _ h => XItem.par_narrows h)]
+    omega
+  | constrain hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    rw [nPars_append, hrecs, nPars_substFo, nPars_append, nPars_append, nPars_append,
+      nPars_cons_of_par_none (it := XItem.eq (ι := ι) _ _) rfl]
+    simp [nPars, XItem.par]
+  | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    exact nPars_block (par_eq_none_of_mem_block₁ d)
+  | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
+      hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    exact nPars_block (par_eq_none_of_mem_block₂ d)
+  | relate X₀ hrule hX₀ =>
+    rw [nPars_append]
+    simp [nPars, XItem.par]
+  | discard hded hN hprec => exact nPars_discard
+
+end Arity
+
 end Procedure

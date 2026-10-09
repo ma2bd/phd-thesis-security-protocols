@@ -38,9 +38,10 @@ recipe the witness puts on the `λ` side (findings 148, 151, 153), and it is thr
 term the tool has in hand, all three **decidable** at the system the tool has in hand. So the tool
 decides them: `dedNormTest` for the frame deriving the recipe to a value in normal form,
 `recipeTest` and `noPubAfterTest` for its legality where the test's surviving constraint stands
-(finding 155). On a run where the three answer yes, `exists_xSol_not_sol_of_equivFind_of_tests`
-gives the refutation of inclusion with nothing left over but the chapter's own hypotheses about
-`ℛ`. The verdict reports which way they went.
+(finding 155). On a run where the three answer yes — which they do on every example of
+`examples/`, `handshake.txt` and `guessing.txt` included, which are the ones finding 148 was raised
+at — `exists_xSol_not_sol_of_equivFind_of_tests` gives the refutation of inclusion with nothing left
+over but the chapter's own hypotheses about `ℛ`. The verdict reports which way they went.
 
 And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half,
 three of whose hypotheses are still the thesis' own assumptions rather than theorems
