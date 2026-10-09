@@ -3185,6 +3185,59 @@ theorem xStdArity_of_transfer {Γ Δ : XSystem S α ι} {τ : S.Srt} {X Y : α �
   rw [hpars, hlev p hp hpΔ]
   exact h p hp (hback p hp hpΔ)
 
+/-- **A name the system already mentions is a constraint of the new system only if it was one of
+the old** — read at a rule that inserts a block whose constraints are fresh, substitutes the values
+and appends the records. That covers `Constrain`, the two `Context` rules and `Narrowing`. -/
+theorem mem_xDed_of_insert_substFo {Γ₁ Γ₂ Δ : XSystem S α ι} {μ : Subst S α α}
+    {xs : List (Sigma α)} {p : Sigma α} (hp : p ∈ xVars (Γ₁ ++ Γ₂))
+    (hfr : ∀ jt ∈ Δ, ∀ q : Sigma α, XItem.dedVar jt = some q → q ∉ xVars (Γ₁ ++ Γ₂))
+    (hpΔ : p ∈ xDed (xSubstFo μ (Γ₁ ++ Δ ++ Γ₂) ++ xRecordsFo (ι := ι) xs μ)) :
+    p ∈ xDed (Γ₁ ++ Γ₂) := by
+  have hrec : p ∉ xDed (xRecordsFo (ι := ι) xs μ) := by
+    intro hc
+    obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
+    exact (dedVar_ne_of_mem_records p jt hjt).2 hdv
+  rw [xDed_append, xDed_substFo, xDed_append, xDed_append] at hpΔ
+  rw [xDed_append]
+  rcases hpΔ with ((hc | hc) | hc) | hc
+  · exact Or.inl hc
+  · obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
+    exact absurd hp (hfr jt hjt p hdv)
+  · exact Or.inr hc
+  · exact absurd hc hrec
+
+/-- **A standard system mentions the two names the arity clause is read at**, they being two of the
+test's four. -/
+theorem XStandard.mem_xVars_pair [Nonempty ι] {Γ : XSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    (h : XStandard X Y x y Γ) :
+    ∀ p ∈ ({(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩} : Set (Sigma α)), p ∈ xVars Γ := by
+  intro p hp
+  refine h.mem_xVars p ?_
+  rcases hp with rfl | hp
+  · exact Or.inl rfl
+  · rw [Set.mem_singleton_iff] at hp
+    exact hp ▸ Or.inr (Or.inl rfl)
+
+/-- **`Relate`'s own constraint is fresh**, so a name the system already mentions is a constraint
+of the system the step leaves only if it was one before. -/
+theorem mem_xDed_of_relate {Γ : XSystem S α ι} {υ : S.Srt} {X₀ : α υ} {M₀ : Term S α υ}
+    {t₀ : Val S α ι υ} {p : Sigma α} (hp : p ∈ xVars Γ)
+    (hX₀ : (⟨υ, X₀⟩ : Sigma α) ∉ xVars Γ)
+    (hpΔ : p ∈ xDed (Γ ++ [XItem.ded X₀ t₀, XItem.eqn [] (Term.var X₀) M₀, XItem.norm t₀])) :
+    p ∈ xDed Γ := by
+  rw [xDed_append] at hpΔ
+  refine hpΔ.resolve_right fun hc => ?_
+  obtain ⟨jt, hjt, hdv⟩ := List.mem_map.mp hc
+  have hpX₀ : p = (⟨υ, X₀⟩ : Sigma α) := by
+    rcases List.mem_cons.mp hjt with rfl | hjt
+    · simpa [XItem.dedVar] using hdv.symm
+    · rcases List.mem_cons.mp hjt with rfl | hjt
+      · exact absurd hdv (by simp [XItem.dedVar])
+      · rcases List.mem_cons.mp hjt with rfl | hjt
+        · exact absurd hdv (by simp [XItem.dedVar])
+        · exact absurd hjt (by simp)
+  exact absurd (hpX₀ ▸ hp) hX₀
+
 variable [Kinds S]
 
 
@@ -3300,6 +3353,95 @@ theorem XStdArity.step {Γ Δ : XSystem S α ι} {τ : S.Srt} {X Y : α τ} (hwf
         exact hmid), ← dedLevel, dedLevel_substFo, dedLevel_substSo]
     exact dedLevel_replace rfl rfl (fun hc => hpZ (by simpa [XItem.dedVar] using hc.symm))
       (by simp [XItem.dedVar]) _ _
+
+/-- **And along a main rule.** Four of the six insert a block whose constraints are fresh and
+substitute, which is `mem_xDed_of_insert_substFo` for the constraints and §4.3's own level lemmas
+for the positions (`xLevelsOk_constrain`, `dedLevel_context₁`, `dedLevel_context₂`,
+`xLevelsOk_narrowing`); `Relate` appends a fresh constraint at the end and `Discard` replaces a rule
+by an equation, neither of which any old constraint notices. -/
+theorem XStdArity.mainStep {R : Rules S α} {Γ Δ : XSystem S α ι} {τ : S.Srt} {X Y : α τ}
+    (hvars : ∀ p ∈ ({(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩} : Set (Sigma α)), p ∈ xVars Γ)
+    (hstep : XMainStep R Γ Δ) (h : XStdArity X Y Γ) : XStdArity X Y Δ := by
+  have hpars : nPars Δ = nPars Γ := nPars_of_mainStep hstep
+  cases hstep with
+  | narrowing hR hl hrvars hunif hnar hμ hsupp hxs hnorm hxsnd hxsfresh hμimg hvfo hlfresh
+      ht₀vars hμvars hmgu ht₀st =>
+    exact xStdArity_of_transfer hpars (fun p _ hpΔ => mem_xDed_narrowing hnar hpΔ)
+      (fun p _ hpΔ => (xLevelsOk_narrowing hnar).2 p (mem_xDed_narrowing hnar hpΔ) hpΔ) h
+  | @constrain Γ₁ Γ₂ υ u v μ xs hunif hμ hsupp hxs hxsnd hxsfresh hμimg hμvars hmgu =>
+    have heq : xDed (Γ₁ ++ XItem.eq u v :: Γ₂) = xDed (Γ₁ ++ Γ₂) :=
+      xDed_eq_of_dedVar_none (it := XItem.eq (ι := ι) u v) rfl Γ₁ Γ₂
+    exact xStdArity_of_transfer hpars (fun p _ hpΔ => heq ▸ mem_xDed_constrain hpΔ)
+      (fun p _ hpΔ => xLevelsOk_constrain.2 p (heq ▸ mem_xDed_constrain hpΔ) hpΔ) h
+  | context₁ hR d hproper hr rcp rcp' zc Ys hrules hfresh hsame hzpub hzc hzfix hunif hμ hsupp
+      hxs hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    refine xStdArity_of_transfer hpars
+      (fun p hp hpΔ => mem_xDed_of_insert_substFo (hvars p hp) (fun jt hjt q hc => ?_) hpΔ)
+      (fun p hp _ => dedLevel_context₁ d
+        (fun q hq hcv => hYnew q hq (Or.inl (Or.inl hcv))) (hvars p hp)) h
+    obtain ⟨q', hq', rfl⟩ := dedVar_of_mem_block₁ d jt hjt q hc
+    exact fun hcv => hYnew q' (List.mem_append_left _ hq') (Or.inl (Or.inl hcv))
+  | context₂ hR d hproper ctx' hpub' hinst' hvars' rcp Ys hrules hfresh hunif hμ hsupp hxs
+      hleg hcovls hYnew hYinj hxsnd hxsfresh hμimg hqfo hqfresh hμvars hmgu hμfix =>
+    refine xStdArity_of_transfer hpars
+      (fun p hp hpΔ => mem_xDed_of_insert_substFo (hvars p hp) (fun jt hjt q hc => ?_) hpΔ)
+      (fun p hp _ => dedLevel_context₂ d
+        (fun q hq hcv => hYnew q hq (Or.inl (Or.inl hcv))) (hvars p hp)) h
+    obtain ⟨q', hq', rfl⟩ := dedVar_of_mem_block₂ d jt hjt q hc
+    exact fun hcv => hYnew q' (List.mem_append_left _ hq') (Or.inl (Or.inl hcv))
+  | relate X₀ hrule hX₀ =>
+    exact xStdArity_of_transfer hpars
+      (fun p hp hpΔ => mem_xDed_of_relate (hvars p hp) hX₀ hpΔ)
+      (fun p hp hpΔ => xLevelsOk_relate.2 p (mem_xDed_of_relate (hvars p hp) hX₀ hpΔ) hpΔ) h
+  | discard hded hN hprec =>
+    have heq := xDed_of_discardStep (XDiscardStep.mk hded hN hprec)
+    exact xStdArity_of_transfer hpars (fun p _ hpΔ => heq ▸ hpΔ)
+      (fun p _ hpΔ => xLevelsOk_discard.2 p (heq ▸ hpΔ) hpΔ) h
+
+/-- **And a run of `Discard` steps**, which asks nothing of the test at all: the rule replaces a
+rule of `Φ` by an equation, and no constraint is a rule of `Φ`. -/
+theorem XStdArity.discardStar {Γ Δ : XSystem S α ι} {τ : S.Srt} {X Y : α τ}
+    (hrun : XDiscardStar Γ Δ) (h : XStdArity X Y Γ) : XStdArity X Y Δ := by
+  induction hrun with
+  | refl => exact h
+  | @tail Δ Θ hr hstep ih =>
+    cases hstep with
+    | mk hded hN hprec =>
+      have heq := xDed_of_discardStep (XDiscardStep.mk hded hN hprec)
+      exact xStdArity_of_transfer nPars_discard (fun p _ hpΔ => heq ▸ hpΔ)
+        (fun p _ hpΔ => xLevelsOk_discard.2 p (heq ▸ hpΔ) hpΔ) ih
+
+/-! ### And so along a whole standard derivation
+
+The two run-level statements carry the standardness with them, because that is where the arity
+clause gets the one thing it needs of the test's names at each stage: that the system **mentions**
+them (`XStandard.mem_xVars`). Nothing else about the shape is read.
+-/
+
+/-- **A run of pre-resolution rules.** -/
+theorem XStdArity.preStar [Nonempty ι] {Γ Δ : XSystem S α ι} {τ : S.Srt} {X Y x y : α τ}
+    (hwf : XSysWF Γ) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩) (hrun : XPreStar Γ Δ)
+    (hstd : XStandard X Y x y Γ) (h : XStdArity X Y Γ) : XStdArity X Y Δ := by
+  induction hrun with
+  | refl => exact h
+  | @tail Δ Θ hr hstep ih =>
+    exact ih.step (xSysWF_of_preStar hwf hr) (hstd.preStar hwf hxy hr).mem_xVars_pair hstep
+
+/-- **Definition 4.7's arity clause travels along a standard derivation.** With
+`xStdArity_ofCSystemW` for the base case, the test's constraints are of maximal arity at every
+system the search reaches — which is what `xRecipe_at_of_dedLevel_eq` spends to make the witness'
+recipe legal *at* the surviving constraint and not merely at the system (finding 157). -/
+theorem XStdArity.stdStar [Nonempty ι] {Γ Λ : XSystem S α ι} {R : Rules S α} {τ : S.Srt}
+    {X Y x y : α τ} (hok : XSysOk Γ) (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hder : XStdStar R Γ Λ) (hstd : XStandard X Y x y Γ) (h : XStdArity X Y Γ) :
+    XStdArity X Y Λ := by
+  induction hder with
+  | start hdisc => exact h.discardStar hdisc
+  | @phase Δ Θ Λ₁ Λ hd hpre hstep hrun hres hdisc ih =>
+    have hstdΔ : XStandard X Y x y Δ := hstd.stdStar hok hxy hd
+    exact ((ih.mainStep hstdΔ.mem_xVars_pair hstep).preStar
+      ((hok.stdStar hd).mainStep hstep).wf hxy hrun
+      (hstdΔ.mainStep hxy hstep)).discardStar hdisc
 
 end Arity
 
