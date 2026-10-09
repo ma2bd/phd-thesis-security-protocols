@@ -1339,6 +1339,69 @@ theorem XDed.discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N₀ 
       (List.mem_append_right _ (List.mem_cons_self ..)) Term.idSubst (fun _ _ _ => rfl)
     rwa [Term.subst_id, Term.subst_id] at hstep
 
+/-! ### The invariant itself
+
+With the `Discard` case in hand the invariant can be stated. `Ψ`'s **visibility** is what the
+chapter means by collecting *visible* equations, and it is what finding 151's one condition on the
+witness' recipe comes from: every equation the system carries has a member of its first side's
+`⋈`-class that the frame derives, to a value `Φ^𝒩` keeps.
+
+The three parts are the three the witness spends, each at its own level: `XEqv` is `hAeq` read
+syntactically, `XDed (xFactsSyn Γ)` becomes `hAded` under the assignment
+(`xDed_inst_of_xFactsSyn`), and `XNormBased` becomes `hAnorm` (`normal_isubst_of_normBased`).
+-/
+
+variable [DecidableEq (Sigma α)]
+
+/-- **`Ψ`'s visibility.** Definition 4.3 does not ask for it — `XItemOk` makes an `eqn` item vacuous
+— so it is an invariant of the *procedure*, and this is the statement of it (finding 154). -/
+def XEqnsVis (R : Rules S α) (Γ : XSystem S α ι) : Prop :=
+  ∀ {τ : S.Srt} (Zs : List (Sigma α)) (M N : Term S α τ), XItem.eqn Zs M N ∈ Γ →
+    ∃ (A : Term S α τ) (t : Val S α ι τ),
+      XEqv Γ A M ∧ XDed (xFactsSyn Γ) A t ∧ XNormBased R Γ t
+
+/-- **`Discard` both establishes it at the equation it records and keeps it at the others.** The new
+equation's witness is the step's own premise: the rule it retires has its recipe derivable from the
+frame that survives. An old equation's witness survives by `XDed.discard`, its recipe moving inside
+its class, and the two `⋈`-steps compose. The one thing the step does not supply is that the value
+it retires is one `Φ^𝒩` keeps, and that is the side condition. -/
+theorem XEqnsVis.discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N₀ : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N₀ t₀)
+    (hnb : XNormBased R (Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂) t₀)
+    (h : XEqnsVis R (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) :
+    XEqnsVis R (Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂) := by
+  have hnorms : xNormVals (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)
+      = xNormVals (Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂) := by
+    rw [xNormVals_insert_of_ne (fun q => by simp), xNormVals_insert_of_ne (fun q => by simp)]
+  have heqn : ∀ it ∈ Γ₁ ++ XItem.know M₀ t₀ :: Γ₂, XItem.IsEqn it →
+      it ∈ Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂ := by
+    intro it hit his
+    rcases List.mem_append.mp hit with hc | hc
+    · exact List.mem_append_left _ hc
+    · rcases List.mem_cons.mp hc with rfl | hc'
+      · exact absurd his (by simp [XItem.IsEqn])
+      · exact List.mem_append_right _ (List.mem_cons_of_mem _ hc')
+  have transfer : ∀ {τ : S.Srt} {M : Term S α τ},
+      (∃ (A : Term S α τ) (t : Val S α ι τ),
+        XEqv (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) A M ∧
+          XDed (xFactsSyn (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) A t ∧
+          XNormBased R (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂) t) →
+      ∃ (A : Term S α τ) (t : Val S α ι τ),
+        XEqv (Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂) A M ∧
+          XDed (xFactsSyn (Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂)) A t ∧
+          XNormBased R (Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂) t := by
+    intro τ M hex
+    obtain ⟨A, t, heq, hA, hnbA⟩ := hex
+    obtain ⟨A', hA', heq'⟩ := XDed.discard hded hA
+    exact ⟨A', t, heq'.trans (heq.mono_eqn heqn), hA', hnbA.mono hnorms.subset⟩
+  intro τ Zs M N hit
+  rcases List.mem_append.mp hit with hc | hc
+  · exact transfer (h Zs M N (List.mem_append_left _ hc))
+  · rcases List.mem_cons.mp hc with hc' | hc'
+    · cases hc'
+      exact ⟨N₀, t₀, XEqv.refl N₀, hded.mono (xFactsSyn_subset_discard M₀ N₀), hnb⟩
+    · exact transfer (h Zs M N (List.mem_append_right _ (List.mem_cons_of_mem _ hc')))
+
 end Travel
 
 /-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for
