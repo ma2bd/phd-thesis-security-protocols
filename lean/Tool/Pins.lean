@@ -106,7 +106,7 @@ var)} {Γ₀ Γ₂ : Specification.CSystem sig var Unit} {Λ : Procedure.XSystem
 some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true) {A : Preliminaires.Term sig var ()} {v :
 Specification.Val sig var Unit ()}, Procedure.XDed (Procedure.xFacts (canonSol Λ E hk).1
 (canonSol Λ E hk).2 Λ) A v → (∀ (i : Unit), Preliminaires.Normal (Preliminaires.renClosureInj
-(Compute.RuleList.toRules E)) (v i)) → noPubAfterTestOf Γ₀ Γ₂ Λ = true → Procedure.XRecipe Λ A →
+(Compute.RuleList.toRules E)) (v i)) → maxArityTestOf Γ₀ Γ₂ Λ = true → Procedure.XRecipe Λ A →
 Procedure.XEqv (Procedure.xSubstSo (Procedure.retestRc (canonSol Λ E hk).1 (testW n Γ₀ ()
 (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ) (Preliminaires.Term.subst (closeOf Zs)
 (Preliminaires.Term.subst (canonSol Λ E hk).1 M)) A → ∃ θ, Procedure.XSol
@@ -122,7 +122,7 @@ Procedure.XEqv (Procedure.xSubstSo (Procedure.retestRc (canonSol Λ E hk).1 (tes
 The three statements that condition left — the frame derives the recipe to a value, that value is in
 normal form, and the recipe is legal where the test's surviving constraint stands — are decidable at
 the system the tool printed, and the tool decides them (`dedNormTest`, `recipeTest`,
-`noPubAfterTest`). This pin is the consequence: on a run where the three answer yes, a positive
+`maxArityTest`). This pin is the consequence: on a run where the three answer yes, a positive
 answer of `equivFind` gives the refutation with **no** hypothesis beyond the chapter's own about
 `ℛ` — confluence, the environment's rules mentioning nothing free for the theory — and the input's
 well-formedness. Any hypothesis added back breaks this pin.
@@ -138,7 +138,7 @@ Preliminaires.Occurs f p.lhs ∨ Preliminaires.Occurs f p.rhs → ¬Preliminaire
 (Compute.RuleList.toRules E) f) → Specification.SysWF Γ₀ → equivFind fuel depth phases E Γ₀ Γ₂ =
 some (Λ, Zs, M, N) → ∀ (hk : kindsTest Λ = true), (dedNormTest E Λ (canonSol Λ E hk).1 (canonSol
 Λ E hk).2 (Preliminaires.Term.subst (closeOf Zs) (Preliminaires.Term.subst (canonSol Λ E hk).1
-M))).isSome = true → noPubAfterTestOf Γ₀ Γ₂ Λ = true → recipeTest Λ (Preliminaires.Term.subst
+M))).isSome = true → maxArityTestOf Γ₀ Γ₂ Λ = true → recipeTest Λ (Preliminaires.Term.subst
 (closeOf Zs) (Preliminaires.Term.subst (canonSol Λ E hk).1 M)) = true → ∃ θ, Procedure.XSol
 (Compute.RuleList.toRules E) (Preliminaires.renClosureInj (Compute.RuleList.toRules E)) false V
 θ Λ ∧ ¬Specification.Sol (Compute.RuleList.toRules E) (Γ₂ ++ Specification.sTest (testFo n).1

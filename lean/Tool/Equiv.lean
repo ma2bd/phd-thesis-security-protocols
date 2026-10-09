@@ -37,7 +37,7 @@ solution, and the oracle's answer with the equation's binders already closed. Th
 recipe the witness puts on the `λ` side (findings 148, 151, 153), and it is three statements about a
 term the tool has in hand, all three **decidable** at the system the tool has in hand. So the tool
 decides them: `dedNormTest` for the frame deriving the recipe to a value in normal form,
-`recipeTest` and `noPubAfterTest` for its legality where the test's surviving constraint stands
+`recipeTest` and `maxArityTest` for its legality where the test's surviving constraint stands
 (finding 155). On a run where the three answer yes — which they do on every example of
 `examples/`, `handshake.txt` and `guessing.txt` included, which are the ones finding 148 was raised
 at — `exists_xSol_not_sol_of_equivFind_of_tests` gives the refutation of inclusion with nothing left
@@ -185,16 +185,6 @@ The two first-order variables are taken above everything the system mentions (`m
 the freshness `prop:syst_resolus`(2) asks of the test pair; the arithmetic of `Wof`'s shift is what
 keeps all four apart.
 -/
-
-/-- **A variable the system binds is one it mentions.** -/
-theorem csBound_subset_xVars {Γ₀ : CSystem sig var Unit} {p : Sigma var}
-    (hp : p ∈ csBound Γ₀) : p ∈ xVars (ofCSystem Γ₀) :=
-  mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (by rwa [xBound_ofCSystem]))
-
-/-- **And so is one it asks a recipe for.** -/
-theorem csDed_subset_xVars {Γ₀ : CSystem sig var Unit} {p : Sigma var}
-    (hp : p ∈ csDed Γ₀) : p ∈ xVars (ofCSystem Γ₀) :=
-  mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (xDed_subset_xBound _ (by rwa [xDed_ofCSystem])))
 
 /-- **`maxVar` grows with the system.** -/
 theorem maxVar_mono {Γ Δ : CSystem sig var Unit}
@@ -434,12 +424,6 @@ section Forward
 variable {fuel depth phases n : ℕ} {E : List (Rule sig var)}
   {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit}
 
-/-- **A variable the system takes as a parameter is one it mentions.** -/
-theorem csPars_subset_xVars {p : Sigma var} (hp : p ∈ csPars Γ₀) :
-    p ∈ xVars (ofCSystem Γ₀) :=
-  mem_xVars_of_mem_xIntro
-    (xBound_subset_xIntro _ (xPars_subset_xBound _ (by rwa [xPars_ofCSystem])))
-
 /-- **The names the encoding mints are not parameters of the question**, the shift putting them
 above every index the system with the test appended mentions. -/
 theorem testW_not_mem_csPars (n : ℕ) (Γ₀ : CSystem sig var Unit) (m : ℕ) :
@@ -482,27 +466,16 @@ tool decides them rather than assuming them, as it does for well-formedness (`sy
 Taking the recipe to be the equation's own first side, closed, makes `hAeq` reflexivity. What is
 left is that the frame **derives** it to a value in normal form — `values` enumerates the values a
 recipe computes and `step?` decides normality, so this is a `find?` — and that it is a legal recipe,
-which is a public term over the system's parameters. The positional half of the legality is
-`noPubAfterTest` above.
+which is a public term over the system's parameters. The arity half of the legality is
+`maxArityTest` below.
 -/
-
-def frameFacts (Λ : XSystem sig var Unit) (rc : Subst sig var var)
-    (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ) : List (XFact sig var Unit) :=
-  Λ.filterMap (XItem.fact rc lv)
-
-theorem mem_xFacts_of_mem_frameFacts {Λ : XSystem sig var Unit} {rc : Subst sig var var}
-    {lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ} {F : XFact sig var Unit}
-    (h : F ∈ frameFacts Λ rc lv) : F ∈ xFacts rc lv Λ := by
-  rw [frameFacts, List.mem_filterMap] at h
-  obtain ⟨it, hit, hF⟩ := h
-  exact List.mem_map.mpr ⟨it, hit, hF⟩
 
 /-- **The witness' derivation, decided**: the first value the frame derives the recipe to that is
 in normal form. -/
 def dedNormTest (E : List (Rule sig var)) (Λ : XSystem sig var Unit) (rc : Subst sig var var)
     (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ) (A : Term sig var ()) :
     Option (Val sig var Unit ()) :=
-  (values (frameFacts Λ rc lv) A).find? fun v => (step? E (v ())).isNone
+  (values (frameFacts rc lv Λ) A).find? fun v => (step? E (v ())).isNone
 
 /-- **And what it decides**: `hAded` and `hAnorm`, the two halves of finding 151's condition that
 are about the frame. -/
@@ -519,77 +492,48 @@ theorem dedNormTest_sound {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
   rw [Subsingleton.elim i ()]
   exact normal_renClosureInj_iff.mpr (step?_eq_none (Option.isNone_iff_eq_none.mp hnorm))
 
-/-- **And the recipe's legality, decided**: a public term over the system's parameters. -/
-def recipeTest (Λ : XSystem sig var Unit) (A : Term sig var ()) : Bool :=
-  decide (PubTerm A) && decide (A.varFinset ⊆ xParsFinset Λ)
+/-- **And the recipe's legality, decided** — `Compute.decidableXRecipe` does the deciding; this is
+the `Bool` the verdict reads. -/
+def recipeTest (Λ : XSystem sig var Unit) (A : Term sig var ()) : Bool := decide (XRecipe Λ A)
 
 theorem xRecipe_of_recipeTest {Λ : XSystem sig var Unit} {A : Term sig var ()}
-    (h : recipeTest Λ A = true) : XRecipe Λ A := by
-  rw [recipeTest, Bool.and_eq_true] at h
-  refine ⟨of_decide_eq_true h.1, fun p hp => ?_⟩
-  exact mem_xParsFinset.mp (of_decide_eq_true h.2 (Finset.mem_coe.mp hp))
+    (h : recipeTest Λ A = true) : XRecipe Λ A := of_decide_eq_true h
 
 /-! ### The arity side of `hA`, decided
 
 `hA` asks the witness' recipe to be legal **where the test's surviving constraint stands**, and
-`xRecipe_at_of_pars_suffix_empty` splits that into a recipe of the whole system plus one positional
-fact: nothing is published after that constraint. The fact is the thesis' maximal-arity condition
-`ar(X*) = ar(Y*) = k₀`, and proving it an invariant of a standard derivation is finding 111's
-remaining work.
+`xRecipe_at_of_dedLevel_eq` splits that into a recipe of the whole system plus Definition 4.7's own
+arity clause: the constraint is of **maximal** arity, `ar(X*) = ar(Y*) = k₀`. That clause is
+`XStdArity`, and proving it an invariant of a standard derivation is finding 157's remaining work.
 
-It is, however, **decidable** at the system in hand, and that is what this test does — the same
-move `sysWFTest` makes for well-formedness. So the tool does not assume it: it checks it, on the
-system it actually printed, and the forward half's positional quantification disappears in favour of
-`XRecipe Λ A`, which is part of the one condition on the recipe that is left.
+It is, however, two computable numbers, so the tool does not assume it: it **decides** it, on the
+system it actually printed — the same move `sysWFTest` makes for well-formedness. What the tool
+decides and what Definition 4.7 says are then the one predicate.
 -/
 
-/-- **No parameter is published after a constraint on one of the test's two names.** -/
-def noPubAfterTest (X Y : var ()) : XSystem sig var Unit → Bool
-  | [] => true
-  | it :: rest =>
-      (if XItem.dedVar it = some ⟨(), X⟩ ∨ XItem.dedVar it = some ⟨(), Y⟩ then
-        rest.all fun jt => (XItem.par jt).isNone else true) && noPubAfterTest X Y rest
+/-- **Definition 4.7's arity clause, decided.** Read only where the name still has a constraint:
+form (c) has none on `Y*`, `Coalesce` having replaced it by the record `Y* ↦ X*`. -/
+def maxArityTest (X Y : var ()) (Λ : XSystem sig var Unit) : Bool :=
+  (!decide ((⟨(), X⟩ : Sigma var) ∈ xDedFinset Λ) ||
+      decide (dedLevel Λ (⟨(), X⟩ : Sigma var) = nPars Λ)) &&
+    (!decide ((⟨(), Y⟩ : Sigma var) ∈ xDedFinset Λ) ||
+      decide (dedLevel Λ (⟨(), Y⟩ : Sigma var) = nPars Λ))
 
-/-- **And what it decides**: at every position one of those constraints stands, the suffix publishes
-nothing — which is what `xRecipe_at_of_pars_suffix_empty` reads. -/
-theorem xPars_suffix_empty_of_noPubAfterTest {X Y : var ()} :
-    ∀ {Λ : XSystem sig var Unit}, noPubAfterTest X Y Λ = true →
-      ∀ (Γ₁ Γ₂ : XSystem sig var Unit) (it : XItem sig var Unit),
-        (XItem.dedVar it = some ⟨(), X⟩ ∨ XItem.dedVar it = some ⟨(), Y⟩) →
-        Λ = Γ₁ ++ it :: Γ₂ → xPars Γ₂ = ∅
-  | [], _, Γ₁, Γ₂, it, _, hsplit => by
-    exact absurd hsplit.symm (List.append_ne_nil_of_right_ne_nil Γ₁ (by simp))
-  | jt :: rest, h, Γ₁, Γ₂, it, hit, hsplit => by
-    rw [noPubAfterTest, Bool.and_eq_true] at h
-    cases Γ₁ with
-    | nil =>
-      rw [List.nil_append, List.cons.injEq] at hsplit
-      obtain ⟨rfl, rfl⟩ := hsplit
-      simp only [eq_true hit, ite_true] at h
-      exact xPars_eq_empty fun kt hkt =>
-        Option.isNone_iff_eq_none.mp (List.all_eq_true.mp h.1 kt hkt)
-    | cons kt Γ₁' =>
-      rw [List.cons_append, List.cons.injEq] at hsplit
-      exact xPars_suffix_empty_of_noPubAfterTest h.2 Γ₁' Γ₂ it hit hsplit.2
+theorem xStdArity_of_maxArityTest {X Y : var ()} {Λ : XSystem sig var Unit}
+    (h : maxArityTest X Y Λ = true) : XStdArity X Y Λ := by
+  rw [maxArityTest, Bool.and_eq_true, Bool.or_eq_true, Bool.or_eq_true] at h
+  intro p hp hded
+  rcases hp with rfl | hp
+  · exact of_decide_eq_true (h.1.resolve_left (by simp [mem_xDedFinset.mpr hded]))
+  · rw [Set.mem_singleton_iff] at hp
+    subst hp
+    exact of_decide_eq_true (h.2.resolve_left (by simp [mem_xDedFinset.mpr hded]))
 
 /-- **The same check at the names the tool's own question uses**, so that what the tool decides and
 what the forward half assumes are the one expression. -/
-def noPubAfterTestOf (Γ₀ Γ₂ : CSystem sig var Unit) (Λ : XSystem sig var Unit) : Bool :=
+def maxArityTestOf (Γ₀ Γ₂ : CSystem sig var Unit) (Λ : XSystem sig var Unit) : Bool :=
   let n := max (maxVar Γ₀) (maxVar Γ₂)
-  noPubAfterTest (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ
-
-/-- **A constraint on one of the test's two names is one the test ran at**, as the test reads it. -/
-theorem dedVar_eq_of_mem {X Y Z z : var ()}
-    (hZ : (⟨(), Z⟩ : Sigma var) ∈ ({⟨(), X⟩, ⟨(), Y⟩} : Set (Sigma var))) :
-    XItem.dedVar (XItem.ded Z (fun _ : Unit => Term.var z) : XItem sig var Unit)
-        = some ⟨(), X⟩ ∨
-      XItem.dedVar (XItem.ded Z (fun _ : Unit => Term.var z) : XItem sig var Unit)
-        = some ⟨(), Y⟩ := by
-  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Sigma.mk.injEq, heq_eq_eq,
-    true_and] at hZ
-  rcases hZ with rfl | rfl
-  · exact Or.inl rfl
-  · exact Or.inr rfl
+  maxArityTest (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ
 
 /-- **`prop:syst_resolus`(2)'s forward half, at the system the search stops on.** What it hands
 back is the witness the criterion asks for: a solution of `Σ` under which the test's two
@@ -610,7 +554,7 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
-    (hpub : noPubAfterTest (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ = true)
+    (hpub : maxArityTest (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ = true)
     (hA : XRecipe Λ A)
     (hAeq : XEqv (xSubstSo (retestRc (canonSol Λ E hk).1
         (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ)
@@ -633,15 +577,17 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     case isTrue hr => exact xResolved_renClosureInj (resolved_of_test hconf hr)
   obtain ⟨hrc, hsat⟩ := canonSol_spec_encodedTest hRfree' hwf hn₀ hder hres hk
   obtain ⟨hit, hne⟩ := equivTest_sound hconf hw
+  have hwfΛ : XSysWF Λ :=
+    xSysWF_of_derivation' (xSysOk_encodedTest hwf hn₀).wf (xSysOk_encodedTest hwf hn₀).nps
+      hder.toTransStar
   refine exists_xSol_not_sol_of_eqn_cases
     (xStdC_of_stdStar_encodedTest hwf hn₀ hder hres) ?_ ?_
     (testW_not_mem_xPars hder _) (testW_not_mem_xPars hder _) hrc hsat
     (fun p _ => XEqv.refl _) rfl rfl (wfresh_Wof _).inj ?_ ?_ ?_ ?_ ?_ hit
     (fun _ _ hz => closeOf_of_not_mem hz) hAded hAnorm
-    (fun Γ₁ Γ₃ Z z hZ _ hd => xRecipe_at_of_pars_suffix_empty
-      (fun Δ₁ Δ₂ hs =>
-        xPars_suffix_empty_of_noPubAfterTest hpub Δ₁ Δ₂ _ (dedVar_eq_of_mem hZ) hs)
-      hA Γ₁ Γ₃ hd) hAeq ?_
+    (fun Γ₁ Γ₃ Z z hZ _ hd => xRecipe_at_of_dedLevel_eq hwfΛ
+      (xStdArity_of_maxArityTest hpub ⟨(), Z⟩ hZ (hd ▸ mem_xDed_of_mem
+        (List.mem_append_right _ (List.mem_cons_self ..)))) hA Γ₁ Γ₃ hd) hAeq ?_
   · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
     exact fun hc => testFo_ne n ((wfresh_Wof (withTestCS n Γ₀)).inj () _ _ hc)
   · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
@@ -671,7 +617,7 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
     (hk : kindsTest Λ = true) {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
-    (hpub : noPubAfterTestOf Γ₀ Γ₂ Λ = true)
+    (hpub : maxArityTestOf Γ₀ Γ₂ Λ = true)
     (hA : XRecipe Λ A)
     (hAeq : XEqv (xSubstSo (retestRc (canonSol Λ E hk).1
         (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ)
@@ -699,7 +645,7 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
 recipe to be the equation's own first side, closed: `hAeq` is then reflexivity, and the three
 statements that remain about it — the frame derives it, the value it derives it to is in normal
 form, and it is a legal recipe where the test's surviving constraint stands — are *decided*, by
-`dedNormTest`, `recipeTest` and `noPubAfterTest`. So on a run where those three answer yes, a
+`dedNormTest`, `recipeTest` and `maxArityTest`. So on a run where those three answer yes, a
 positive answer of `equivFind` **is** a refutation of inclusion, and what is left over is only the
 chapter's own hypotheses about `ℛ` (findings 151, 153, 155). -/
 theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : List (Sigma var)}
@@ -711,7 +657,7 @@ theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : Li
     (hk : kindsTest Λ = true)
     (hded : (dedNormTest E Λ (canonSol Λ E hk).1 (canonSol Λ E hk).2
       ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs))).isSome = true)
-    (hpub : noPubAfterTestOf Γ₀ Γ₂ Λ = true)
+    (hpub : maxArityTestOf Γ₀ Γ₂ Λ = true)
     (hrec : recipeTest Λ ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs)) = true) :
     ∃ θ : Subst sig var var,
       XSol (RuleList.toRules E) (renClosureInj (RuleList.toRules E)) false V θ Λ ∧
@@ -728,7 +674,7 @@ def witnessTest (E : List (Rule sig var)) (Γ₀ Γ₂ : CSystem sig var Unit)
   if h : kindsTest Λ = true then
     let A := (M.subst (canonSol Λ E h).1).subst (closeOf Zs)
     (dedNormTest E Λ (canonSol Λ E h).1 (canonSol Λ E h).2 A).isSome &&
-      noPubAfterTestOf Γ₀ Γ₂ Λ && recipeTest Λ A
+      maxArityTestOf Γ₀ Γ₂ Λ && recipeTest Λ A
   else false
 
 end Forward

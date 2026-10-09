@@ -206,7 +206,7 @@ end Vars
 
 /-! ## And so every membership the rules test is decidable
 
-One practical note. These are genuine, computing instances — `@decide _ (decidableMemXPars …)`
+One practical note. These are genuine, computing instances — `@decide _ (decidableMemXDed …)`
 evaluates — but Lean does **not** find them by resolution: a `Decidable (p ∈ s)` whose `s` is a
 `Set` is not indexed usefully in the discrimination tree, `Set` membership being a function
 application. So the executable should compute with the `Finset` twins above and keep the `Set`
@@ -217,7 +217,6 @@ section Decidable
 
 variable {Γ : XSystem S α ι} {p : Sigma α}
 
-instance decidableMemXPars : Decidable (p ∈ xPars Γ) := decidable_of_iff _ mem_xParsFinset
 instance decidableMemXDed : Decidable (p ∈ xDed Γ) := decidable_of_iff _ mem_xDedFinset
 instance decidableMemXBound : Decidable (p ∈ xBound Γ) := decidable_of_iff _ mem_xBoundFinset'
 instance decidableMemXSolved : Decidable (p ∈ xSolved Γ) := decidable_of_iff _ mem_xSolvedFinset
@@ -355,6 +354,14 @@ variable [Kinds S] [DecidablePred (Kinds.Pub (S := S))] [DecidableEq S.Op]
 instance decidablePubTerm {τ : S.Srt} {M : Term S α τ} : Decidable (PubTerm M) :=
   decidable_of_iff (∀ f ∈ opFinset M, Kinds.Pub f)
     ⟨fun h f hf => h f (mem_opFinset.mpr hf), fun h f hf => h f (mem_opFinset.mp hf)⟩
+
+instance decidableXRecipe {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} :
+    Decidable (XRecipe Γ M) :=
+  decidable_of_iff (PubTerm M ∧ ∀ p ∈ M.varFinset, p ∈ xParsFinset Γ) (by
+    rw [XRecipe, RecipeIn]
+    refine and_congr_right fun _ => ⟨fun h p hp => ?_, fun h p hp => ?_⟩
+    · exact mem_xParsFinset.mp (h p (Finset.mem_coe.mp hp))
+    · exact mem_xParsFinset.mpr (h (Finset.mem_coe.mpr hp)))
 
 instance decidableXRecipeOpen {Γ : XSystem S α ι} {τ : S.Srt} {M : Term S α τ} :
     Decidable (XRecipeOpen Γ M) :=

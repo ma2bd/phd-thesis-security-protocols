@@ -237,7 +237,8 @@ theorem xPhiVars_subset_xValVars [DecidableEq (Sigma α)] (Γ : XSystem S α ι)
 def xPars (Γ : XSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map XItem.par}
 
 /-- Being a parameter is **decidable**, the frame publishing finitely many: the canonical solution
-of §4.1.1 keeps a parameter to itself, so it has to ask. -/
+of §4.1.1 keeps a parameter to itself, so it has to ask. `Compute/Finsets.lean` has the twins of
+this for the other selectors, read through their `Finset`s. -/
 instance decidableMemXPars [DecidableEq (Sigma α)] (Γ : XSystem S α ι) (p : Sigma α) :
     Decidable (p ∈ xPars Γ) :=
   decidable_of_iff (some p ∈ Γ.map XItem.par) Iff.rfl
@@ -385,6 +386,22 @@ theorem xVars_finite [DecidableEq (Sigma α)] [Finite ι] (Γ : XSystem S α ι)
   ((Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.valVars_finite it).union
       (Set.Finite.biUnion Γ.finite_toSet fun it _ => XItem.recipeVars_finite it)).union
     (xIntro_finite Γ)
+
+/-! The three selectors nest: a parameter and a constraint's variable are variables the system
+**binds**, and a bound variable is one it introduces. Every freshness condition stated over
+`xVars` is spent along this chain. -/
+
+theorem xPars_subset_xBound (Γ : XSystem S α ι) : xPars Γ ⊆ xBound Γ := by
+  intro p hp
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
+  refine List.mem_map.mpr ⟨it, hit, ?_⟩
+  cases it <;> simp_all [XItem.par, XItem.bound]
+
+theorem xDed_subset_xBound (Γ : XSystem S α ι) : xDed Γ ⊆ xBound Γ := by
+  intro p hp
+  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
+  refine List.mem_map.mpr ⟨it, hit, ?_⟩
+  cases it <;> simp_all [XItem.dedVar, XItem.bound]
 
 theorem xBound_subset_xIntro (Γ : XSystem S α ι) : xBound Γ ⊆ xIntro Γ := by
   intro p hp
@@ -2218,6 +2235,37 @@ theorem xIntro_ofCSystem (Γ : CSystem S α ι) : xIntro (ofCSystem Γ) = xBound
   | nil => simp [xIntro, xBound]
   | cons it Δ ih =>
     rw [ofCSystem_cons, xIntro_append, xBound_append, ih, xIntro_ofItem, xBound_ofItem]
+
+/-! ### And so chapter 3's three families of variable are variables of the encoding
+
+`csPars`, `csDed` and `csBound` are what chapter 3 reads off a system; each of them is, through the
+encoding, one of `xVars`. The three statements are one chain — a parameter or a constraint's
+variable is one the system *binds*, and a bound variable is one it introduces, hence one it
+mentions — and they are what a freshness condition stated over `xVars` is spent on.
+-/
+
+section Mentions
+
+variable [DecidableEq (Sigma α)]
+
+/-- A variable the system takes as a parameter is one it mentions. -/
+theorem csPars_subset_xVars {Γ : CSystem S α ι} {p : Sigma α} (hp : p ∈ csPars Γ) :
+    p ∈ xVars (ofCSystem Γ) :=
+  mem_xVars_of_mem_xIntro
+    (xBound_subset_xIntro _ (xPars_subset_xBound _ (by rwa [xPars_ofCSystem])))
+
+/-- And so is one it asks a recipe for. -/
+theorem csDed_subset_xVars {Γ : CSystem S α ι} {p : Sigma α} (hp : p ∈ csDed Γ) :
+    p ∈ xVars (ofCSystem Γ) :=
+  mem_xVars_of_mem_xIntro
+    (xBound_subset_xIntro _ (xDed_subset_xBound _ (by rwa [xDed_ofCSystem])))
+
+/-- And so is one it binds. -/
+theorem csBound_subset_xVars {Γ : CSystem S α ι} {p : Sigma α} (hp : p ∈ csBound Γ) :
+    p ∈ xVars (ofCSystem Γ) :=
+  mem_xVars_of_mem_xIntro (xBound_subset_xIntro _ (by rwa [xBound_ofCSystem]))
+
+end Mentions
 
 section Covered
 

@@ -61,24 +61,40 @@ theorem mem_piList : ∀ {n : Nat} {β : Fin n → Type} (l : (i : Fin n) → Li
 
 /-! ## The facts, as a list -/
 
+/-- **The facts a selector reads off a system, as a list.** Every set of facts the development uses
+is `{F | some F ∈ Γ.map sel}` for one selector `sel` — `XItem.fact` for the environment rules under
+an assignment, `XItem.factC` for those and the constraints — so one definition and one membership
+bridge serve them all. -/
+def factsOf (sel : XItem S α ι → Option (XFact S α ι)) (Γ : XSystem S α ι) :
+    List (XFact S α ι) := Γ.filterMap sel
+
+theorem mem_factsOf_iff {sel : XItem S α ι → Option (XFact S α ι)} {Γ : XSystem S α ι}
+    {F : XFact S α ι} : F ∈ factsOf sel Γ ↔ some F ∈ Γ.map sel := by
+  rw [factsOf, List.mem_filterMap]
+  exact ⟨fun ⟨it, hit, hF⟩ => List.mem_map.mpr ⟨it, hit, hF⟩,
+    fun h => (List.mem_map.mp h).imp fun _ h => h⟩
+
 /-- **The facts the system offers**, read with the identity assignment — the `xFactsSyn` of
 `Discard`'s side condition. -/
 def factList (Γ : XSystem S α ι) : List (XFact S α ι) :=
-  Γ.filterMap (XItem.factC Term.idSubst (dsubstVars S α ι))
+  factsOf (XItem.factC Term.idSubst (dsubstVars S α ι)) Γ
 
 theorem mem_factList {Γ : XSystem S α ι} {F : XFact S α ι} (h : F ∈ factList Γ) :
-    F ∈ xFactsSyn Γ := by
-  rw [factList, List.mem_filterMap] at h
-  obtain ⟨it, hit, hF⟩ := h
-  exact List.mem_map.mpr ⟨it, hit, hF⟩
+    F ∈ xFactsSyn Γ := mem_factsOf_iff.mp h
 
 /-- **And the converse**: the list is the whole reading, so what the rules may deduce from is what
 the oracle is given. -/
 theorem mem_factList_of_mem {Γ : XSystem S α ι} {F : XFact S α ι} (h : F ∈ xFactsSyn Γ) :
-    F ∈ factList Γ := by
-  obtain ⟨it, hit, hF⟩ := List.mem_map.mp h
-  rw [factList, List.mem_filterMap]
-  exact ⟨it, hit, hF⟩
+    F ∈ factList Γ := mem_factsOf_iff.mpr h
+
+/-- **And the frame's rules under an assignment** — `Φθ, Λλ`, which is the set
+`prop:syst_resolus`(2)'s witness derives in. -/
+def frameFacts (rc : Subst S α α) (lv : ∀ τ : S.Srt, α τ → Val S α ι τ) (Γ : XSystem S α ι) :
+    List (XFact S α ι) := factsOf (XItem.fact rc lv) Γ
+
+theorem mem_xFacts_of_mem_frameFacts {rc : Subst S α α}
+    {lv : ∀ τ : S.Srt, α τ → Val S α ι τ} {Γ : XSystem S α ι} {F : XFact S α ι}
+    (h : F ∈ frameFacts rc lv Γ) : F ∈ xFacts rc lv Γ := mem_factsOf_iff.mp h
 
 variable [DecidableEq S.Srt] [DecidableEq S.Op] [DecidableEq (Sigma α)] [Fintype ι]
 

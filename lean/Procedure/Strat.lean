@@ -750,18 +750,6 @@ end Constrain
 
 section Offers
 
-theorem xPars_subset_xBound (Γ : XSystem S α ι) : xPars Γ ⊆ xBound Γ := by
-  intro p hp
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
-  refine List.mem_map.mpr ⟨it, hit, ?_⟩
-  cases it <;> simp_all [XItem.par, XItem.bound]
-
-theorem xDed_subset_xBound (Γ : XSystem S α ι) : xDed Γ ⊆ xBound Γ := by
-  intro p hp
-  obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
-  refine List.mem_map.mpr ⟨it, hit, ?_⟩
-  cases it <;> simp_all [XItem.dedVar, XItem.bound]
-
 /-- **A one-point substitution hides the variable it moves**, as soon as it does not put it back. -/
 theorem not_mem_varFinset_subst [DecidableEq (Sigma α)] {ρ : Subst S α α} {p : Sigma α}
     (hρ : ∀ q : Sigma α, p ∉ (ρ q.1 q.2).varFinset) {τ : S.Srt} (M : Term S α τ) :
