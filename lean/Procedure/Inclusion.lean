@@ -1083,9 +1083,10 @@ has its recipe derivable from the frame that survives — and `Discard` is also 
 *destroy* such a derivation, by retiring a rule an earlier equation's derivation used. What saves
 it there is that the step records an equation between the two recipes, so what travels is the
 `⋈`-class and not the representative; that is why finding 151's condition is stated about the class.
-For the normality half the route is §4.3's own `Φ^𝒩`: a rule whose value is `XNormBased` has that
-value normal under any assignment satisfying the system's normalisation constraints, so what is owed
-there is that the rule `Discard` retires is a rule of `Φ^𝒩`.
+For the normality half the route is §4.3's own `Φ^𝒩`, and it is taken here
+(`normal_isubst_of_normBased`): a value `Φ^𝒩` keeps is normal under any assignment satisfying the
+system's normalisation constraints, so what is owed there is that the rule `Discard` retires is a
+rule of `Φ^𝒩`. `xDed_norm_of_discard` puts the three together and says what the step gives.
 -/
 
 section Visible
@@ -1115,6 +1116,42 @@ theorem xDed_inst_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N :
     XDed (xFacts rc lv (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)) (N.subst rc)
       (Val.isubst lv t) :=
   xDed_inst_of_xFactsSyn hrc hsat (hded.mono (xFactsSyn_subset_discard M N))
+
+/-- **A value `Φ^𝒩` keeps is normal under the assignment** — finding 154's third piece. Either the
+value is closed and already in normal form, and the assignment does not touch it, or it is a
+subterm of one of the system's own normalised values, and a subterm of a normal term is normal
+(`normal_of_mem_norm`, `normal_of_mem_subterms`). The index bookkeeping is `normal_of_mem_solFo`'s:
+`𝒩` is a set of *terms*, so the invariant relates a component of one value to a component of
+another, and `hdiag` — the normalised values a procedure system carries are diagonal — brings the
+two to the same index. -/
+theorem normal_isubst_of_normBased {Γ : XSystem S α ι} (hsat : XSatBy E R false rc lv Γ)
+    (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ), XItem.norm u ∈ Γ → ∀ i j : ι, u i = u j)
+    {τ : S.Srt} {t : Val S α ι τ} (h : XNormBased R Γ t) (i : ι) :
+    Normal R (Val.isubst lv t i) := by
+  rcases h with hsub | ⟨hclosed, hnorm⟩
+  · obtain ⟨u, hu, i', hsub'⟩ := hsub ⟨τ, t⟩ rfl i
+    rw [hdiag u.2 hu i' i] at hsub'
+    exact normal_of_mem_subterms (normal_of_mem_norm hsat hu i)
+      (Term.mem_subterms_subst (fun υ z => lv υ z i) hsub')
+  · rw [Val.isubst, subst_eq_self_of_varFinset_empty (hclosed i)]
+    exact hnorm i
+
+/-- **`Discard`'s premise, in the currency the witness spends.** At the system the step produces,
+the equation it records has its first side derived by the frame — read under any solution of that
+system — to the value the rule it retired carried, and that value is normal as soon as the rule was
+a rule of `Φ^𝒩`. So `hAded` and `hAnorm` are both discharged at the one place the procedure creates
+an equation (findings 153, 154); what remains owed is their travel to the system the search stops
+on, and that the retired rule is a rule of `Φ^𝒩`. -/
+theorem xDed_norm_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
+    (hrc : RcOk rc (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂))
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂))
+    (hdiag : ∀ {υ : S.Srt} (u : Val S α ι υ),
+      XItem.norm u ∈ Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂ → ∀ i j : ι, u i = u j)
+    (hnb : XNormBased R (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂) t) :
+    XDed (xFacts rc lv (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)) (N.subst rc) (Val.isubst lv t) ∧
+      ∀ i : ι, Normal R (Val.isubst lv t i) :=
+  ⟨xDed_inst_of_discard hded hrc hsat, fun i => normal_isubst_of_normBased hsat hdiag hnb i⟩
 
 end Visible
 

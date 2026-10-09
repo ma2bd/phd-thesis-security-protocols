@@ -5854,15 +5854,20 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
       makes it survivable is that `hprec`/`hded` are stated against the system *without* it.
 
    3. **The normality.** `hAnorm` asks the value to be normal, and §4.3's own `Φ^𝒩` is the route:
-      a rule whose value is `XNormBased` is either closed and normal already or a subvalue of one
-      of the system's normalisation constraints, and an assignment satisfying those constraints
-      makes the second case normal too. So what is owed here is that the rule `Discard` retires is
-      a rule of `Φ^𝒩` — which is the shape §4.3 states its own invariants in, so the material
-      should be at hand.
+      a value `Φ^𝒩` keeps is either closed and normal already or a subvalue of one of the system's
+      normalisation constraints, and an assignment satisfying those constraints makes the second
+      case normal too. **Done**: `normal_isubst_of_normBased`, by `normal_of_mem_solFo`'s own
+      argument — including its index bookkeeping, `𝒩` being a set of terms so that the normalised
+      values a procedure system carries are diagonal. What is owed is that the rule `Discard`
+      retires is a rule of `Φ^𝒩`, which is the shape §4.3 states its own invariants in.
 
-   With (1) done, the open mathematics of `prop:syst_resolus`(2)'s forward half is (2) and (3): the
-   travel of the class and the normality of the value. With finding 153 that is a single named
-   obligation about a standard derivation rather than three conditions on a recipe.
+   `xDed_norm_of_discard` puts (1) and (3) together: at the system a `Discard` step produces, the
+   equation it records has its first side derived by the frame to the retired rule's value **and**
+   that value is normal, under any solution of that system, given only that the retired rule was a
+   rule of `Φ^𝒩`. So the open mathematics of `prop:syst_resolus`(2)'s forward half is (2), the
+   travel of the `⋈`-class along the rest of the derivation, plus that one side condition. With
+   finding 153 that is a single named obligation about a standard derivation rather than three
+   conditions on a recipe.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the
