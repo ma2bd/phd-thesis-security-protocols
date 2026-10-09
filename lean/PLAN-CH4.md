@@ -5653,6 +5653,40 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    blocks, where its arity is the prefix's own parameter count whichever block it ended up in; or in
    the suffix, where the same parameters stand before it either way.
 
+149. **The tool reads the second frame under the identity, and the criterion reads it under the
+   solution.** `Tool/Equiv.lean`'s `evalIn Φ' rc M = xEval Φ' frameLv (M.subst rc) ()` evaluates
+   the equation's side in the other system's frame with `frameLv = dsubstVars`, the identity
+   assignment — its docstring says "its values being the input's own terms". But
+   `prop:syst_resolus`(2) compares the two sides in `Φ'λ₀'`, and `λ₀'` is `fo (csRead W Γ₂ θ₀) Γ₂`,
+   which at a parameter published by `pub w t` gives `t` **instantiated by the solution so far**
+   (`fo_append_pub`: `updSubst (fo θ Γ) w (Val.isubst (fo θ Γ) t)`). The two agree exactly when the
+   frame's values are **closed**, since `Val.isubst frameLv t = t` always but
+   `Val.isubst (fo θ Γ) t = t` only then.
+
+   Definition 3.12 does not make them closed: a well-formed system asks
+   `Item.varSet (pub w t) ⊆ csDed Γ`, so a frame value may mention the variables earlier
+   constraints ask for — and in the criterion's `Σ'`, which is *initial*, those are exactly the
+   `x₁,…,x_m` whose values `θ₀` determines. So for an input whose second system has an open frame
+   value the tool tests the wrong equation. All eleven examples have closed frames
+   (`pub w0 enc(n1,n2)` and the like), which is why nothing shows.
+
+   There is a second, related assumption in the same place: `evalIn` applies the *first* system's
+   recipes to the *second* system's frame, which only makes sense if the two systems' parameters are
+   the same names — and the criterion does assume `Σ` and `Σ'` share their second-order variables
+   `𝒴`, which `prop:syst_resolus`(2)'s proof uses when it reads `λ₀'` off `θ₀`. The tool parses the
+   two systems independently and never checks it.
+
+   **Two repairs, and the cheap one is honest.** (i) Decide the condition: every `pub` value of the
+   second system closed, and the two systems' parameters equal as sets — both are `Finset`
+   computations the parser's output supports, and with them `evalIn` *is* the criterion's reading
+   (the agreement being `dsubst_congr` at the recipe's variables, which are parameters, the
+   naming discipline keeping parameters at residue 2 and constrained variables at residue 0, so the
+   `ded` case never arises). (ii) Compute `fo` in the tool — it is a fold and computable — and
+   evaluate under it, which needs no condition on the frame but does need the shared-`𝒴` one.
+
+   Either way the lesson is the one finding 148 taught at the other end of the same theorem: *the
+   tool's test has to be the criterion's test, and `xEval` under the identity is not it.*
+
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the
    thesis leaves to the reader.
