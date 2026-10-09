@@ -5676,16 +5676,21 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `𝒴`, which `prop:syst_resolus`(2)'s proof uses when it reads `λ₀'` off `θ₀`. The tool parses the
    two systems independently and never checks it.
 
-   **Two repairs, and the cheap one is honest.** (i) Decide the condition: every `pub` value of the
-   second system closed, and the two systems' parameters equal as sets — both are `Finset`
-   computations the parser's output supports, and with them `evalIn` *is* the criterion's reading
-   (the agreement being `dsubst_congr` at the recipe's variables, which are parameters, the
-   naming discipline keeping parameters at residue 2 and constrained variables at residue 0, so the
-   `ded` case never arises). (ii) Compute `fo` in the tool — it is a fold and computable — and
-   evaluate under it, which needs no condition on the frame but does need the shared-`𝒴` one.
+   **Done, by the repair that needs no condition on the frame.** `csRead` is now computable —
+   membership in `csPars` is decidable (`decidableMemCsPars`), and that was the only thing standing
+   in the way — so the tool evaluates under `fo (csRead W Γ₂ rc) Γ₂`, which *is* the criterion's
+   expression. `equivTest_sound` therefore hands back `prop:syst_resolus`(2)'s own hypothesis at the
+   open equation, and `not_eqv_subst_of_closing` is all that stands between that and the closed one.
+   The eleven examples answer as before, their second frames being closed, which is exactly why the
+   gap did not show.
 
-   Either way the lesson is the one finding 148 taught at the other end of the same theorem: *the
-   tool's test has to be the criterion's test, and `xEval` under the identity is not it.*
+   What remains of the second half is the shared-`𝒴` assumption, which is now **explicit** in the
+   expression — `evalIn` applies the first system's recipes at `W`-images of the second system's
+   variables — rather than hidden in a frame read under the identity. Checking it is a `Finset`
+   comparison on the parser's output.
+
+   The lesson is the one finding 148 taught at the other end of the same theorem: *the tool's test
+   has to be the criterion's test, and `xEval` under the identity was not it.*
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the

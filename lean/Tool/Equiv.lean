@@ -60,27 +60,26 @@ theorem mem_eqnPairs : ∀ {Λ : XSystem sig var Unit} {M N : Term sig var ()},
 /-! ## The test
 
 A recipe of a resolved system is a recipe over the parameters, the second-order variables it still
-mentions and the equation's own binders; the canonical solution closes all three — it keeps a
+mentions and the equation's own binders; the canonical solution closes the middle one — it keeps a
 parameter and gives everything else a public constant — so what is evaluated in the other frame is
-a recipe over that frame's own parameters, which is what `xEval` asks for.
+a recipe over that frame's own parameters and the equation's binders, which is what the criterion's
+reading asks for.
+
+And that reading is `Φ'λ₀'`, **not** `Φ'`: `prop:syst_resolus`(2) compares the two sides under the
+other system's first-order solution, which is `fo (csRead W Γ₂ θ₀) Γ₂` — the frame's published
+values instantiated by the recipes the first system's solution gives. Reading them under the
+identity instead is right only when the other frame's values are closed, which Definition 3.12 does
+not require (finding 149), so the tool computes `fo`: `csRead` is decidable
+(`decidableMemCsPars`) and `fo` is a fold.
 -/
 
-/-- The assignment the other frame is read under: the identity, its values being the input's own
-terms. -/
-def frameLv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ := dsubstVars sig var Unit
-
-/-- **A recipe, closed off and evaluated in a frame.** -/
-def evalIn (Φ' : XSystem sig var Unit) (rc : Subst sig var var) (M : Term sig var ()) :
-    Term sig var () := xEval Φ' frameLv (M.subst rc) ()
-
-/-- **And a recipe's value in the system's *own* frame**, under the canonical solution: this is
-what `prop:syst_resolus`(2)'s witness re-points the test pair's *value* to, and finding 146 says it
-has to be in normal form — Definition 4.7's form (c) carries the normalisation condition
-`Constrain` left on the test's variable. Everything here being ground, that is decidable, which is
-finding 148's repair: the tool picks an equation whose value it has checked. -/
-def evalOwn (Λ : XSystem sig var Unit) (E : List (Rule sig var)) (h : kindsTest Λ = true)
-    (M : Term sig var ()) : Term sig var () :=
-  xEval Λ (canonSol Λ E h).2 (M.subst (canonSol Λ E h).1) ()
+/-- **A recipe evaluated in the other system's frame, under the solution the criterion compares it
+under.** This *is* the criterion's expression, so `equivTest_sound` hands back
+`prop:syst_resolus`(2)'s own hypothesis at the open equation, and `not_eqv_subst_of_closing` is all
+that stands between it and the closed one. -/
+def evalIn (Γ₂ : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ)
+    (rc : Subst sig var var) (M : Term sig var ()) : Term sig var () :=
+  dsubst (fo (csRead W Γ₂ rc) Γ₂) (M.subst rc) ()
 
 /-- **The test**: the first equation of `Ψ` that fails in the other frame.
 
@@ -95,23 +94,25 @@ witness puts at `X*`, which may be either side of the equation or any recipe `�
 and in `examples/handshake.txt` the side the tool reports first is precisely the reducible one, so
 testing that side rejects the right answer. -/
 def equivTest (fuel : Nat) (E : List (Rule sig var)) (Λ : XSystem sig var Unit)
-    (h : kindsTest Λ = true) (Φ' : XSystem sig var Unit) :
+    (h : kindsTest Λ = true) (Γ₂ : CSystem sig var Unit)
+    (W : ∀ τ : sig.Srt, var τ → var τ) :
     Option (Term sig var () × Term sig var ()) :=
   let σ := canonSol Λ E h
   (eqnPairs Λ).find? fun p =>
-    convDec E fuel (evalIn Φ' σ.1 p.1) (evalIn Φ' σ.1 p.2) == some false
+    convDec E fuel (evalIn Γ₂ W σ.1 p.1) (evalIn Γ₂ W σ.1 p.2) == some false
 
 /-- **And what a positive answer means**: the two recipes the tool prints are an equation the
 system has collected, and they compute **inconvertible** values in the other frame. With
 Proposition 4.5(2)'s forward half that is a refutation of inclusion; here it is the oracle's
 business, and the oracle answers `some false` only when the two normal forms differ. -/
 theorem equivTest_sound {fuel : Nat} {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
-    {h : kindsTest Λ = true} {Φ' : XSystem sig var Unit} {M N : Term sig var ()}
+    {h : kindsTest Λ = true} {Γ₂ : CSystem sig var Unit}
+    {W : ∀ τ : sig.Srt, var τ → var τ} {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E))
-    (hw : equivTest fuel E Λ h Φ' = some (M, N)) :
+    (hw : equivTest fuel E Λ h Γ₂ W = some (M, N)) :
     (∃ Zs, XItem.eqn Zs M N ∈ Λ) ∧
-      ¬ Conv (RuleList.toRules E) (evalIn Φ' (canonSol Λ E h).1 M)
-        (evalIn Φ' (canonSol Λ E h).1 N) := by
+      ¬ Conv (RuleList.toRules E) (evalIn Γ₂ W (canonSol Λ E h).1 M)
+        (evalIn Γ₂ W (canonSol Λ E h).1 N) := by
   simp only [equivTest] at hw
   have hmem := List.mem_of_find?_eq_some hw
   have hprop := List.find?_eq_some_iff_append.mp hw
@@ -288,23 +289,23 @@ one: a derivation that has gone further has collected more equations, and any of
 
 /-- **The test the scan threads through the search**: a system is what the question is looking for
 when it is resolved and one of its equations fails in the other frame. -/
-def refutes (fuel : Nat) (E : List (Rule sig var)) (Φ' : XSystem sig var Unit)
-    (Λ : XSystem sig var Unit) : Bool :=
+def refutes (fuel : Nat) (E : List (Rule sig var)) (Γ₂ : CSystem sig var Unit)
+    (W : ∀ τ : sig.Srt, var τ → var τ) (Λ : XSystem sig var Unit) : Bool :=
   if resolvedTest fuel E E Λ = some true then
-    if h : kindsTest Λ = true then (equivTest fuel E Λ h Φ').isSome else false
+    if h : kindsTest Λ = true then (equivTest fuel E Λ h Γ₂ W).isSome else false
   else false
 
 /-- **The scan**: the first system the search reaches that refutes, with the equation that does it.
 Threading the test through the search is what makes it stop there (`stdFind`) rather than build
 every system a standard derivation reaches and look afterwards. -/
 def equivFind (fuel depth phases : Nat) (E : List (Rule sig var))
-    (Γ₀ : CSystem sig var Unit) (Φ' : XSystem sig var Unit) :
+    (Γ₀ Γ₂ : CSystem sig var Unit) :
     Option (XSystem sig var Unit × Term sig var () × Term sig var ()) :=
-  match stdFind fuel depth E (refutes fuel E Φ') phases (encodedTest Γ₀) with
+  match stdFind fuel depth E (refutes fuel E Γ₂ (testW Γ₀)) phases (encodedTest Γ₀) with
   | none => none
   | some Λ =>
     if h : kindsTest Λ = true then
-      (equivTest fuel E Λ h Φ').map fun p => (Λ, p.1, p.2)
+      (equivTest fuel E Λ h Γ₂ (testW Γ₀)).map fun p => (Λ, p.1, p.2)
     else none
 
 /-- **And the system it stops at is standard, in form (c).** The search's own soundness gives the
@@ -313,9 +314,9 @@ resolvedness (`resolved_of_test`), and the two together are the hypotheses
 `prop:syst_resolus`(2) makes about `Σ`. So the criterion's reading of the system the tool prints is
 not an assumption: it is what the search produces, from the question as chapter 3 poses it. -/
 theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
-    {Γ₀ : CSystem sig var Unit} {Φ' Λ : XSystem sig var Unit} {M N : Term sig var ()}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit} {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E)) (hwf : SysWF Γ₀)
-    (h : equivFind fuel depth phases E Γ₀ Φ' = some (Λ, M, N)) :
+    (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, M, N)) :
     XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)
           (testFo Γ₀).1 (testFo Γ₀).2 Λ ∨
       XStdC (testW Γ₀ () (testFo Γ₀).1) (testW Γ₀ () (testFo Γ₀).2)

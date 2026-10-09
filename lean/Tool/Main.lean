@@ -89,10 +89,6 @@ statement about `Σ` (`sol_of_searchFirst`).
 def encoded (p : Problem) : Procedure.XSystem sig var Unit :=
   ofCSystemW (Wof p.system) p.system
 
-/-- And of the second system, whose frame the S-equivalence mode reads. It needs no second-order
-names: the question asks what the *equations* evaluate to in it. -/
-def encodedOther (p : Problem) : Procedure.XSystem sig var Unit := ofCSystem p.other
-
 /-! ## The second verdict: S-equivalence -/
 
 /-- **What the tool answers when the file has two systems.** The question is Proposition 4.5(2)'s:
@@ -118,7 +114,7 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
       "constraint asks for. `SysWF` is what the criterion asks of the input, and `sysWFTest` " ++
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
   else
-  match equivFind fuel depth phases p.rules p.system (encodedOther p) with
+  match equivFind fuel depth phases p.rules p.system p.other with
   | some (Λ, M, N) =>
     "not included — a standard derivation from the first system, with Definition 4.7's test " ++
       "appended, reaches\n" ++ showSystem Λ ++

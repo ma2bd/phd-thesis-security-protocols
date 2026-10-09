@@ -752,29 +752,28 @@ Definition 4.3's demand that the parameters keep themselves, which chapter 3 doe
 
 section Read
 
-variable {W : ∀ υ : S.Srt, α υ → α υ}
+variable [DecidableEq (Sigma α)] {W : ∀ υ : S.Srt, α υ → α υ}
 
-/-- **The chapter-3 reading of an extended assignment.** -/
-noncomputable def csRead (W : ∀ υ : S.Srt, α υ → α υ) (Γ : CSystem S α ι)
+/-- **The chapter-3 reading of an extended assignment.** It **computes**: membership in `csPars`
+is decidable (`decidableMemCsPars`), so a tool can evaluate an equation under the solution the
+criterion compares it under rather than under the identity (finding 149). -/
+def csRead (W : ∀ υ : S.Srt, α υ → α υ) (Γ : CSystem S α ι)
     (rc : Subst S α α) : Subst S α α := fun υ z =>
-  haveI : Decidable ((⟨υ, z⟩ : Sigma α) ∈ csPars Γ) := Classical.propDecidable _
   if (⟨υ, z⟩ : Sigma α) ∈ csPars Γ then Term.var z else rc υ (W υ z)
 
 theorem csRead_of_not_mem {Γ : CSystem S α ι} {rc : Subst S α α} {υ : S.Srt} {z : α υ}
     (h : (⟨υ, z⟩ : Sigma α) ∉ csPars Γ) : csRead W Γ rc υ z = rc υ (W υ z) := by
-  classical
   simp [csRead, h]
 
 theorem csRead_of_mem {Γ : CSystem S α ι} {rc : Subst S α α} {υ : S.Srt} {z : α υ}
     (h : (⟨υ, z⟩ : Sigma α) ∈ csPars Γ) : csRead W Γ rc υ z = Term.var z := by
-  classical
   simp [csRead, h]
 
 /-- **The frame of the other system does not see the move.** The test pair's two names are the only
 ones the witness changes, and the system `Σ'` the test is appended to asks a recipe for neither — so
 its first-order solution, which is a function of the recipes it *does* ask for, is unmoved. This is
 the thesis' determinacy step at `Σ'`, and `fo_congr` is all of it. -/
-theorem fo_csRead_congr [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {rc rc' : Subst S α α}
+theorem fo_csRead_congr {Γ : CSystem S α ι} {rc rc' : Subst S α α}
     {τ : S.Srt} {x y : α τ}
     (hx : (⟨τ, x⟩ : Sigma α) ∉ csDed Γ) (hy : (⟨τ, y⟩ : Sigma α) ∉ csDed Γ)
     (h : ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ →
@@ -788,14 +787,14 @@ theorem fo_csRead_congr [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {rc rc' 
     exact h υ z (fun hc => hx (hc ▸ hz)) (fun hc => hy (hc ▸ hz))
 
 /-- **And the witness' two recipes are what the test reads.** -/
-theorem csRead_retestTh_fst [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {τ : S.Srt}
+theorem csRead_retestTh_fst {Γ : CSystem S α ι} {τ : S.Srt}
     {X Y x : α τ}
     {θ : Subst S α α} {A B : Term S α τ} (hW : W τ x = X)
     (hXY : (⟨τ, X⟩ : Sigma α) ≠ ⟨τ, Y⟩) (hx : (⟨τ, x⟩ : Sigma α) ∉ csPars Γ) :
     csRead W Γ (retestTh θ X Y A B) τ x = A := by
   rw [csRead_of_not_mem hx, hW, retestTh_fst hXY]
 
-theorem csRead_retestTh_snd [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {τ : S.Srt}
+theorem csRead_retestTh_snd {Γ : CSystem S α ι} {τ : S.Srt}
     {X Y y : α τ}
     {θ : Subst S α α} {A B : Term S α τ} (hW : W τ y = Y)
     (hy : (⟨τ, y⟩ : Sigma α) ∉ csPars Γ) :
@@ -805,7 +804,7 @@ theorem csRead_retestTh_snd [DecidableEq (Sigma α)] {Γ : CSystem S α ι} {τ 
 /-- **The witness moves the test pair and nothing else the frame of `Σ'` reads.** This is the
 determinacy step of the thesis' proof, which the encoding makes a congruence: `fo` is a function of
 `θ` and the system, so what has to be said is only that `θ₁` and `θ₀` agree away from the pair. -/
-theorem retestTh_agree [DecidableEq (Sigma α)] {τ : S.Srt} {X Y x y : α τ} {θ : Subst S α α}
+theorem retestTh_agree {τ : S.Srt} {X Y x y : α τ} {θ : Subst S α α}
     {A B : Term S α τ} (hWx : W τ x = X) (hWy : W τ y = Y)
     (hWinj : ∀ (υ : S.Srt) (z z' : α υ), W υ z = W υ z' → z = z') :
     ∀ (υ : S.Srt) (z : α υ), (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, x⟩ → (⟨υ, z⟩ : Sigma α) ≠ ⟨τ, y⟩ →

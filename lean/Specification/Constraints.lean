@@ -125,6 +125,12 @@ def csBound (Γ : CSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map It
 variables a solution has to give a recipe for. -/
 def csDed (Γ : CSystem S α ι) : Set (Sigma α) := {p | some p ∈ Γ.map Item.dedVar}
 
+/-- **And membership in it is decidable**, which is what lets the reading of an extended assignment
+(`csRead`) be computed rather than merely defined. -/
+instance decidableMemCsPars [DecidableEq (Sigma α)] (p : Sigma α) (Γ : CSystem S α ι) :
+    Decidable (p ∈ csPars Γ) :=
+  decidable_of_iff (some p ∈ Γ.map Item.par) Iff.rfl
+
 @[simp] theorem csPars_append (Γ Δ : CSystem S α ι) :
     csPars (Γ ++ Δ) = csPars Γ ∪ csPars Δ := by
   ext p; simp [csPars, List.mem_append]
