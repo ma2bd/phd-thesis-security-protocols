@@ -1187,6 +1187,25 @@ theorem xRecipe_at_of_pars_suffix_empty {Γ : XSystem S α ι} {τ : S.Srt} {Z :
   rw [hsplit, xPars_append, xPars_cons, xPars_ded, hpos Γ₁ Γ₂ hsplit]
   simp
 
+/-- **The arity reading of the same condition**, which is the one §4.3's machinery computes: the
+constraint has **maximal** arity, `ar(X*) = k₀`. `subset_xPars_iff_maxpar_le` says that being
+covered by a prefix *is* `maxpar(A) ≤ nPars(prefix)`, `dedLevel_append_ded` says that number is the
+constraint's own arity, and `parLevel_le_nPars` bounds `maxpar Γ A` by `nPars Γ` for nothing — so a
+recipe of the whole system is a recipe at the constraint as soon as the arity is maximal. This is
+the form the invariant should be proved in: `nPars` and `dedLevel` are what §4.3 computes rule by
+rule, so the ten cases are arithmetic on lemmas that are already there. -/
+theorem xRecipe_at_of_dedLevel_eq {Γ : XSystem S α ι} {τ : S.Srt} {Z : α τ}
+    {t : Val S α ι τ} (hwf : XSysWF Γ) (hmax : dedLevel Γ (⟨τ, Z⟩ : Sigma α) = nPars Γ)
+    {υ : S.Srt} {A : Term S α υ} (hA : XRecipe Γ A) :
+    ∀ Γ₁ Γ₂ : XSystem S α ι, Γ = Γ₁ ++ XItem.ded Z t :: Γ₂ → XRecipe Γ₁ A := by
+  intro Γ₁ Γ₂ hsplit
+  subst hsplit
+  obtain ⟨hZ, -⟩ := not_mem_xDed_of_dedVar (it := XItem.ded Z t) hwf rfl
+  rw [dedLevel_append_ded hZ] at hmax
+  refine ⟨hA.1, (subset_xPars_iff_maxpar_le (Γ₂ := XItem.ded Z t :: Γ₂) hA.2).mpr ?_⟩
+  rw [hmax, maxpar]
+  exact Finset.sup_le fun q _ => parLevel_le_nPars _ q
+
 end Visible
 
 /-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for
