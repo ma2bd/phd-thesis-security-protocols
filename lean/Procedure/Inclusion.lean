@@ -971,6 +971,51 @@ theorem norm_dsubst_subst_of_closing {R : Rules S α}
 
 end Closing
 
+section Legality
+
+variable [Kinds S] [DecidableEq (Sigma α)]
+
+/-! ### And the recipe's legality (finding 111)
+
+`hA` asks the witness' recipe to be legal **where the test's surviving constraint stands**: a public
+term over the parameters published *before* that constraint, which is the thesis' maximal-arity
+condition `ar(X*) = ar(Y*) = k₀` read positionally. It splits into two, and the second is the whole
+of what is positional.
+
+`XRecipe` is `PubTerm` plus "the variables are parameters of the prefix", and that is the thesis'
+`maxpar(A) ≤ ar(X*)` — `subset_xPars_iff_maxpar_le` says the two readings agree. So a recipe of the
+*whole* system is a recipe at the position as soon as the constraint's arity is **maximal**, which
+is `XStdArity`, Definition 4.7's own clause (finding 157). That is
+`xRecipe_at_of_dedLevel_eq`, and it is all that is needed from the arity reading.
+
+And `XStdArity` is an invariant: it holds at the system the question is asked of, the test being
+appended **last** (`xStdArity_ofCSystemW`), and it travels along a standard derivation
+(`XStdArity.stdStar`, `xStdArity_of_stdStar_ofCSystemW`) — no rule changes the number of parameters
+and none moves a surviving constraint. So the forward half asks for `XRecipe Γ A` and nothing
+positional.
+-/
+
+/-- **The arity reading of the same condition**, which is the one §4.3's machinery computes: the
+constraint has **maximal** arity, `ar(X*) = k₀`. `subset_xPars_iff_maxpar_le` says that being
+covered by a prefix *is* `maxpar(A) ≤ nPars(prefix)`, `dedLevel_append_ded` says that number is the
+constraint's own arity, and `parLevel_le_nPars` bounds `maxpar Γ A` by `nPars Γ` for nothing — so a
+recipe of the whole system is a recipe at the constraint as soon as the arity is maximal. That is
+the form the invariant is proved in, `nPars` and `dedLevel` being what §4.3 computes rule by
+rule. -/
+theorem xRecipe_at_of_dedLevel_eq {Γ : XSystem S α ι} {τ : S.Srt} {Z : α τ}
+    {t : Val S α ι τ} (hwf : XSysWF Γ) (hmax : dedLevel Γ (⟨τ, Z⟩ : Sigma α) = nPars Γ)
+    {υ : S.Srt} {A : Term S α υ} (hA : XRecipe Γ A) :
+    ∀ Γ₁ Γ₂ : XSystem S α ι, Γ = Γ₁ ++ XItem.ded Z t :: Γ₂ → XRecipe Γ₁ A := by
+  intro Γ₁ Γ₂ hsplit
+  subst hsplit
+  obtain ⟨hZ, -⟩ := not_mem_xDed_of_dedVar (it := XItem.ded Z t) hwf rfl
+  rw [dedLevel_append_ded hZ] at hmax
+  refine ⟨hA.1, (subset_xPars_iff_maxpar_le (Γ₂ := XItem.ded Z t :: Γ₂) hA.2).mpr ?_⟩
+  rw [hmax, maxpar]
+  exact Finset.sup_le fun q _ => parLevel_le_nPars _ q
+
+end Legality
+
 section Forward
 
 variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {W : ∀ υ : S.Srt, α υ → α υ}
@@ -1058,18 +1103,20 @@ theorem exists_xSol_not_sol_of_eqn {Γ : XSystem S α ι} {Γ₂ : CSystem S α 
     {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
     {μ : Subst S α α}
     (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
+    (hwfΓ : XSysWF Γ) (harity : XStdArity X Y Γ)
     {A : Term S α τ} {v : Val S α ι τ} (hAded : XDed (xFacts rc lv Γ) A v)
-    (hAnorm : ∀ i : ι, Normal R (v i))
-    (hA : ∀ Γ₁ Γ₃ : XSystem S α ι,
-      Γ = Γ₁ ++ XItem.ded X (fun _ : ι => Term.var x) :: Γ₃ → XRecipe Γ₁ A)
+    (hAnorm : ∀ i : ι, Normal R (v i)) (hA : XRecipe Γ A)
     (hAeq : XEqv (xSubstSo (retestRc rc X Y A) Γ) ((M.subst rc).subst μ) A)
     (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ))
       (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((N.subst rc).subst μ))) :
     ∃ θ' : Subst S α α, XSol E R false V θ' Γ ∧
       ¬ Sol E (Γ₂ ++ sTest x y) (csRead W Γ₂ θ') := by
   classical
-  exact ⟨retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ),
-    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm hA hAeq,
+  refine ⟨retestTh θ X Y ((M.subst rc).subst μ) ((N.subst rc).subst μ),
+    xSol_retest_of_eqn hstd hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm
+      (fun Γ₁ Γ₃ hd => xRecipe_at_of_dedLevel_eq hwfΓ
+        (harity ⟨τ, X⟩ (by simp) (hd ▸ mem_xDed_of_mem
+          (List.mem_append_right _ (List.mem_cons_self ..)))) hA Γ₁ Γ₃ hd) hAeq,
     not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
 
 /-- **(2) ⇒ (1), at whichever of the four readings of form (c) the derivation left** — finding 145's
@@ -1095,12 +1142,9 @@ theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem
     {Zs : List (Sigma α)} {M N : Term S α τ} (hit : XItem.eqn Zs M N ∈ Γ)
     {μ : Subst S α α}
     (hμ : ∀ (ν : S.Srt) (z : α ν), (⟨ν, z⟩ : Sigma α) ∉ Zs → μ ν z = Term.var z)
+    (hwfΓ : XSysWF Γ) (harity : XStdArity X Y Γ)
     {A : Term S α τ} {v : Val S α ι τ} (hAded : XDed (xFacts rc lv Γ) A v)
-    (hAnorm : ∀ i : ι, Normal R (v i))
-    (hA : ∀ (Γ₁ Γ₃ : XSystem S α ι) (Z z : α τ),
-      (⟨τ, Z⟩ : Sigma α) ∈ ({⟨τ, X⟩, ⟨τ, Y⟩} : Set (Sigma α)) →
-      (⟨τ, z⟩ : Sigma α) ∈ ({⟨τ, x⟩, ⟨τ, y⟩} : Set (Sigma α)) →
-      Γ = Γ₁ ++ XItem.ded Z (fun _ : ι => Term.var z) :: Γ₃ → XRecipe Γ₁ A)
+    (hAnorm : ∀ i : ι, Normal R (v i)) (hA : XRecipe Γ A)
     (hAeq : XEqv (xSubstSo (retestRc rc X Y A) Γ) ((M.subst rc).subst μ) A)
     (hne : ¬ Val.Eqv E (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ))
       (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((N.subst rc).subst μ))) :
@@ -1111,18 +1155,25 @@ theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem
       (dsubst (fo (csRead W Γ₂ θ) Γ₂) ((M.subst rc).subst μ)) := fun hc => hne (Val.Eqv.symm hc)
   have hAeq' : XEqv (xSubstSo (retestRc rc Y X A) Γ) ((M.subst rc).subst μ) A := by
     rw [retestRc_comm (X := Y) (Y := X)]; exact hAeq
+  have hpos : ∀ (Z z : α τ), (⟨τ, Z⟩ : Sigma α) ∈ ({⟨τ, X⟩, ⟨τ, Y⟩} : Set (Sigma α)) →
+      ∀ Γ₁ Γ₃ : XSystem S α ι,
+        Γ = Γ₁ ++ XItem.ded Z (fun _ : ι => Term.var z) :: Γ₃ → XRecipe Γ₁ A := by
+    intro Z z hZ Γ₁ Γ₃ hd
+    exact xRecipe_at_of_dedLevel_eq hwfΓ
+      (harity ⟨τ, Z⟩ hZ (hd ▸ mem_xDed_of_mem
+        (List.mem_append_right _ (List.mem_cons_self ..)))) hA Γ₁ Γ₃ hd
   rcases hstd with h | h | h | h
   · exact ⟨_, xSol_retest_of_eqn h hXY hxy hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm
-      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ X x (by simp) (by simp) hd) hAeq,
+      (hpos X x (by simp)) hAeq,
       not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
   · exact ⟨_, xSol_retest_of_eqn h hXY hxy.symm hXp hYp hrc hsat hlink hit μ hμ hAded hAnorm
-      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ X y (by simp) (by simp) hd) hAeq,
+      (hpos X y (by simp)) hAeq,
       not_sol_sTest_retest hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hne⟩
   · exact ⟨_, xSol_retest_of_eqn h hXY.symm hxy hYp hXp hrc hsat hlink hit μ hμ hAded hAnorm
-      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ Y x (by simp) (by simp) hd) hAeq',
+      (hpos Y x (by simp)) hAeq',
       not_sol_sTest_retest' hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hneS⟩
   · exact ⟨_, xSol_retest_of_eqn h hXY.symm hxy.symm hYp hXp hrc hsat hlink hit μ hμ hAded hAnorm
-      (fun Γ₁ Γ₃ hd => hA Γ₁ Γ₃ Y y (by simp) (by simp) hd) hAeq',
+      (hpos Y y (by simp)) hAeq',
       not_sol_sTest_retest' hXY hxy hWx hWy hWinj hxpar hypar hxded hyded hxb hneS⟩
 
 end Forward
@@ -1217,44 +1268,6 @@ theorem xDed_norm_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N :
     XDed (xFacts rc lv (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)) (N.subst rc) (Val.isubst lv t) ∧
       ∀ i : ι, Normal R (Val.isubst lv t i) :=
   ⟨xDed_inst_of_discard hded hrc hsat, fun i => normal_isubst_of_normBased hsat hdiag hnb i⟩
-
-/-! ### And the recipe's legality (finding 111)
-
-`hA` asks the witness' recipe to be legal **where the test's surviving constraint stands**: a public
-term over the parameters published *before* that constraint, which is the thesis' maximal-arity
-condition `ar(X*) = ar(Y*) = k₀` read positionally. It splits into two, and the second is the whole
-of what is positional.
-
-`XRecipe` is `PubTerm` plus "the variables are parameters of the prefix", and that is the thesis'
-`maxpar(A) ≤ ar(X*)` — `subset_xPars_iff_maxpar_le` says the two readings agree. So a recipe of the
-*whole* system is a recipe at the position as soon as the constraint's arity is **maximal**, which
-is `XStdArity`, Definition 4.7's own clause (finding 157). That is
-`xRecipe_at_of_dedLevel_eq`, and it is all that is needed from the arity reading.
-
-What is left is `XStdArity` as an invariant. It holds at the system the question is asked of, the
-test being appended **last** (`xStdArity_ofCSystemW`); no rule of the procedure changes the number
-of parameters (`nPars_of_step`, `nPars_of_mainStep`); and what remains is that no surviving
-constraint moves, which is `XLevelsOk`'s second conjunct, held for five of the rules already.
--/
-
-/-- **The arity reading of the same condition**, which is the one §4.3's machinery computes: the
-constraint has **maximal** arity, `ar(X*) = k₀`. `subset_xPars_iff_maxpar_le` says that being
-covered by a prefix *is* `maxpar(A) ≤ nPars(prefix)`, `dedLevel_append_ded` says that number is the
-constraint's own arity, and `parLevel_le_nPars` bounds `maxpar Γ A` by `nPars Γ` for nothing — so a
-recipe of the whole system is a recipe at the constraint as soon as the arity is maximal. This is
-the form the invariant should be proved in: `nPars` and `dedLevel` are what §4.3 computes rule by
-rule, so the ten cases are arithmetic on lemmas that are already there. -/
-theorem xRecipe_at_of_dedLevel_eq {Γ : XSystem S α ι} {τ : S.Srt} {Z : α τ}
-    {t : Val S α ι τ} (hwf : XSysWF Γ) (hmax : dedLevel Γ (⟨τ, Z⟩ : Sigma α) = nPars Γ)
-    {υ : S.Srt} {A : Term S α υ} (hA : XRecipe Γ A) :
-    ∀ Γ₁ Γ₂ : XSystem S α ι, Γ = Γ₁ ++ XItem.ded Z t :: Γ₂ → XRecipe Γ₁ A := by
-  intro Γ₁ Γ₂ hsplit
-  subst hsplit
-  obtain ⟨hZ, -⟩ := not_mem_xDed_of_dedVar (it := XItem.ded Z t) hwf rfl
-  rw [dedLevel_append_ded hZ] at hmax
-  refine ⟨hA.1, (subset_xPars_iff_maxpar_le (Γ₂ := XItem.ded Z t :: Γ₂) hA.2).mpr ?_⟩
-  rw [hmax, maxpar]
-  exact Finset.sup_le fun q _ => parLevel_le_nPars _ q
 
 end Visible
 

@@ -3443,6 +3443,30 @@ theorem XStdArity.stdStar [Nonempty ι] {Γ Λ : XSystem S α ι} {R : Rules S �
       ((hok.stdStar hd).mainStep hstep).wf hxy hrun
       (hstdΔ.mainStep hxy hstep)).discardStar hdisc
 
+/-- **And the arity clause holds at everything the derivation reaches**, from the question chapter
+3 poses: `xStdArity_ofCSystemW` is the base case and `XStdArity.stdStar` the travel. This is
+Definition 4.7's `ar(X*) = ar(Y*) = k₀` discharged rather than assumed, and with
+`xRecipe_at_of_dedLevel_eq` it is what makes the witness' recipe legal *at* the test's surviving
+constraint (finding 157). -/
+theorem xStdArity_of_stdStar_ofCSystemW [Nonempty ι] {W : ∀ υ : S.Srt, α υ → α υ}
+    {R : Rules S α} {Γ₀ : CSystem S α ι} {τ : S.Srt} {x y : α τ} {Λ : XSystem S α ι}
+    (hW : WFresh W (Γ₀ ++ sTest x y)) (hwf : SysWF (Γ₀ ++ sTest x y))
+    (hWx : (⟨τ, W τ x⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ₀))
+    (hWy : (⟨τ, W τ y⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ₀))
+    (hx : (⟨τ, x⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ₀))
+    (hy : (⟨τ, y⟩ : Sigma α) ∉ xVars (ofCSystemW W Γ₀))
+    (hxy : (⟨τ, x⟩ : Sigma α) ≠ ⟨τ, y⟩)
+    (hder : XStdStar R (ofCSystemW W (Γ₀ ++ sTest x y)) Λ) :
+    XStdArity (W τ x) (W τ y) Λ := by
+  have hXY : (⟨τ, W τ x⟩ : Sigma α) ≠ ⟨τ, W τ y⟩ := by
+    intro hc
+    refine hxy ?_
+    have h : W τ x = W τ y := by simpa using hc
+    rw [Sigma.mk.injEq]
+    exact ⟨rfl, heq_of_eq (hW.inj τ x y h)⟩
+  exact XStdArity.stdStar (xSysOk_ofCSystemW hW hwf) hxy hder
+    (Or.inl (xStdA_ofCSystemW hWx hWy hx hy)) (xStdArity_ofCSystemW hWx hWy hXY)
+
 end Arity
 
 end Procedure

@@ -5955,20 +5955,28 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    is still there, which `p ∈ xDed Γ` says. Putting it inside the three forms would also have meant
    re-indexing every one of the hundred-odd places that destructure them.
 
-   **Base case done**: `xStdArity_ofCSystemW`. It holds at the question chapter 3 poses for the
+   **Done.** Base case `xStdArity_ofCSystemW`; It holds at the question chapter 3 poses for the
    reason the test is *appended* — the three items it adds publish nothing, so every parameter
    precedes both constraints. **And the first of the two numbers is done**: `nPars_of_step` and
    `nPars_of_mainStep` say no rule of the procedure changes the number of parameters, each case an
    existing per-rule lemma (`nPars_coalesce`, `nPars_imitate`, `nPars_project`, `nPars_block` twice,
    `nPars_discard`) plus one new one, `nPars_congr_par`, for the replacement `Narrowing` applies.
 
-   What is left is the second number: `dedLevel Δ p = dedLevel Γ p` at every constraint that
-   survives, which is `XLevelsOk`'s second conjunct. §4.3 has it for five of the rules
-   (`xLevelsOk_block`, `xLevelsOk_relate`, `xLevelsOk_discard`, `xLevelsOk_constrain`,
-   `xLevelsOk_narrowing`) and the three pre-resolution rules are the ones to add — each replaces a
-   constraint by a record and inserts items that publish nothing, so no surviving constraint moves.
-   With that, `xRecipe_at_of_dedLevel_eq` turns `hA` into `XRecipe Γ A` and the forward half's
-   positional hypothesis disappears from the chapter-level statement as well as from the tool's.
+   and the second number, `dedLevel Δ p = dedLevel Γ p` at every constraint that survives, settled
+   rule by rule: §4.3 had it for the main rules (`xLevelsOk_constrain`, `xLevelsOk_narrowing`,
+   `xLevelsOk_relate`, `xLevelsOk_discard`, `dedLevel_context₁`, `dedLevel_context₂`) and the three
+   pre-resolution rules are `dedLevel_replace`, which reads both systems against the one with
+   neither the old constraint nor its replacing record in it. `XStdArity.step`, `.mainStep`,
+   `.preStar`, `.discardStar` and `.stdStar` run it along a derivation, and
+   `xStdArity_of_stdStar_ofCSystemW` lands it at everything the search reaches from the question
+   chapter 3 poses.
+
+   **What that bought.** `xRecipe_at_of_dedLevel_eq` turns `hA` into `XRecipe Γ A`, so the
+   positional hypothesis is gone from `exists_xSol_not_sol_of_eqn` and
+   `exists_xSol_not_sol_of_eqn_cases` — the chapter-level forward half no longer asks where the
+   recipe is legal, only that it is a recipe. And at the tool it is gone twice over: finding 155's
+   `noPubAfterTest` and its replacement `maxArityTest` are both **deleted**, because the condition
+   they decided is now proved. `witnessTest` is down from three checks to two.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the

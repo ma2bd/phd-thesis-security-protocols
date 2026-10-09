@@ -135,7 +135,7 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
       "legal recipe where the test's surviving constraint stands — is decided here rather than " ++
       "assumed (Tool.dedNormTest?_sound, Tool.xRecipe_of_recipeTest, " ++
       "Tool.xStdArity_of_maxArityTest). At this system " ++
-      (if witnessTest p.rules p.system p.other Λ Zs M then
+      (if witnessTest p.rules Λ Zs M then
         "it holds of this equation's own first side, so inclusion fails, with nothing left " ++
           "over but the chapter's own hypotheses about ℛ " ++
           "(Tool.exists_xSol_not_sol_of_equivFind_of_tests)"

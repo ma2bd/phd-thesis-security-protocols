@@ -37,7 +37,7 @@ solution, and the oracle's answer with the equation's binders already closed. Th
 recipe the witness puts on the `λ` side (findings 148, 151, 153), and it is three statements about a
 term the tool has in hand, all three **decidable** at the system the tool has in hand. So the tool
 decides them: `dedNormTest?` for the frame deriving the recipe to a value in normal form,
-`recipeTest` and `maxArityTest` for its legality where the test's surviving constraint stands
+`recipeTest` for its legality, which is now all the legality asks
 (finding 155). On a run where the three answer yes — which they do on every example of
 `examples/`, `handshake.txt` and `guessing.txt` included, which are the ones finding 148 was raised
 at — `exists_xSol_not_sol_of_equivFind_of_tests` gives the refutation of inclusion with nothing left
@@ -323,6 +323,20 @@ theorem xStdC_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} {E
     (testW_notMem n Γ₀ (by simpa using not_lt_testFo_snd hn))
     (testFo_notMem_fst hn) (testFo_notMem_snd hn) (by simp [testFo]) hder hres
 
+/-- **And the arity clause holds there**, Definition 4.7's `ar(X*) = ar(Y*) = k₀`: it holds at the
+question chapter 3 poses, the test being appended last, and it travels
+(`xStdArity_of_stdStar_ofCSystemW`). So the witness' recipe needs only to be a recipe of the
+*system*, not of the prefix before the test's constraint — nothing positional is left to assume or
+to decide (finding 157). -/
+theorem xStdArity_of_stdStar_encodedTest {Γ₀ : CSystem sig var Unit} {n : ℕ} {R : Rules sig var}
+    {Λ : XSystem sig var Unit} (hwf : SysWF Γ₀) (hn : maxVar Γ₀ ≤ n)
+    (hder : XStdStar R (encodedTest n Γ₀) Λ) :
+    XStdArity (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ :=
+  xStdArity_of_stdStar_ofCSystemW (wfresh_Wof _) (sysWF_withTestCS hwf hn)
+    (testW_notMem n Γ₀ (by simpa using not_lt_testFo_fst hn))
+    (testW_notMem n Γ₀ (by simpa using not_lt_testFo_snd hn))
+    (testFo_notMem_fst hn) (testFo_notMem_snd hn) (by simp [testFo]) hder
+
 /-! ## The search, and the first refuting equation
 
 The criterion's forward half reads the equation off **a** resolved system a standard derivation
@@ -466,8 +480,9 @@ tool decides them rather than assuming them, as it does for well-formedness (`sy
 Taking the recipe to be the equation's own first side, closed, makes `hAeq` reflexivity. What is
 left is that the frame **derives** it to a value in normal form — `values` enumerates the values a
 recipe computes and `step?` decides normality, so this is a `find?` — and that it is a legal recipe,
-which is a public term over the system's parameters. The arity half of the legality is
-`maxArityTest` below.
+which is a public term over the system's parameters — and that is all of it, Definition 4.7's arity
+clause being a theorem about what the search reaches (`xStdArity_of_stdStar_encodedTest`) rather
+than something to assume or to decide.
 -/
 
 /-- **The witness' derivation, decided**: the first value the frame derives the recipe to that is
@@ -499,42 +514,6 @@ def recipeTest (Λ : XSystem sig var Unit) (A : Term sig var ()) : Bool := decid
 theorem xRecipe_of_recipeTest {Λ : XSystem sig var Unit} {A : Term sig var ()}
     (h : recipeTest Λ A = true) : XRecipe Λ A := of_decide_eq_true h
 
-/-! ### The arity side of `hA`, decided
-
-`hA` asks the witness' recipe to be legal **where the test's surviving constraint stands**, and
-`xRecipe_at_of_dedLevel_eq` splits that into a recipe of the whole system plus Definition 4.7's own
-arity clause: the constraint is of **maximal** arity, `ar(X*) = ar(Y*) = k₀`. That clause is
-`XStdArity`, and proving it an invariant of a standard derivation is finding 157's remaining work.
-
-It is, however, two computable numbers, so the tool does not assume it: it **decides** it, on the
-system it actually printed — the same move `sysWFTest` makes for well-formedness. What the tool
-decides and what Definition 4.7 says are then the one predicate.
--/
-
-/-- **Definition 4.7's arity clause, decided.** Read only where the name still has a constraint:
-form (c) has none on `Y*`, `Coalesce` having replaced it by the record `Y* ↦ X*`. -/
-def maxArityTest (X Y : var ()) (Λ : XSystem sig var Unit) : Bool :=
-  (!decide ((⟨(), X⟩ : Sigma var) ∈ xDedFinset Λ) ||
-      decide (dedLevel Λ (⟨(), X⟩ : Sigma var) = nPars Λ)) &&
-    (!decide ((⟨(), Y⟩ : Sigma var) ∈ xDedFinset Λ) ||
-      decide (dedLevel Λ (⟨(), Y⟩ : Sigma var) = nPars Λ))
-
-theorem xStdArity_of_maxArityTest {X Y : var ()} {Λ : XSystem sig var Unit}
-    (h : maxArityTest X Y Λ = true) : XStdArity X Y Λ := by
-  rw [maxArityTest, Bool.and_eq_true, Bool.or_eq_true, Bool.or_eq_true] at h
-  intro p hp hded
-  rcases hp with rfl | hp
-  · exact of_decide_eq_true (h.1.resolve_left (by simp [mem_xDedFinset.mpr hded]))
-  · rw [Set.mem_singleton_iff] at hp
-    subst hp
-    exact of_decide_eq_true (h.2.resolve_left (by simp [mem_xDedFinset.mpr hded]))
-
-/-- **The same check at the names the tool's own question uses**, so that what the tool decides and
-what the forward half assumes are the one expression. -/
-def maxArityTestOf (Γ₀ Γ₂ : CSystem sig var Unit) (Λ : XSystem sig var Unit) : Bool :=
-  let n := max (maxVar Γ₀) (maxVar Γ₂)
-  maxArityTest (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ
-
 /-- **`prop:syst_resolus`(2)'s forward half, at the system the search stops on.** What it hands
 back is the witness the criterion asks for: a solution of `Σ` under which the test's two
 constraints take the two sides of the refuting equation, and which therefore does *not* solve `Σ'`
@@ -554,7 +533,6 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
-    (hpub : maxArityTest (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) Λ = true)
     (hA : XRecipe Λ A)
     (hAeq : XEqv (xSubstSo (retestRc (canonSol Λ E hk).1
         (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ)
@@ -584,10 +562,8 @@ theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
     (xStdC_of_stdStar_encodedTest hwf hn₀ hder hres) ?_ ?_
     (testW_not_mem_xPars hder _) (testW_not_mem_xPars hder _) hrc hsat
     (fun p _ => XEqv.refl _) rfl rfl (wfresh_Wof _).inj ?_ ?_ ?_ ?_ ?_ hit
-    (fun _ _ hz => closeOf_of_not_mem hz) hAded hAnorm
-    (fun Γ₁ Γ₃ Z z hZ _ hd => xRecipe_at_of_dedLevel_eq hwfΛ
-      (xStdArity_of_maxArityTest hpub ⟨(), Z⟩ hZ (hd ▸ mem_xDed_of_mem
-        (List.mem_append_right _ (List.mem_cons_self ..)))) hA Γ₁ Γ₃ hd) hAeq ?_
+    (fun _ _ hz => closeOf_of_not_mem hz) hwfΛ
+    (xStdArity_of_stdStar_encodedTest hwf hn₀ hder) hAded hAnorm hA hAeq ?_
   · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
     exact fun hc => testFo_ne n ((wfresh_Wof (withTestCS n Γ₀)).inj () _ _ hc)
   · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
@@ -617,7 +593,6 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
     (hk : kindsTest Λ = true) {A : Term sig var ()} {v : Val sig var Unit ()}
     (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A v)
     (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i))
-    (hpub : maxArityTestOf Γ₀ Γ₂ Λ = true)
     (hA : XRecipe Λ A)
     (hAeq : XEqv (xSubstSo (retestRc (canonSol Λ E hk).1
         (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ)
@@ -639,13 +614,13 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
       obtain rfl := hp.1
       obtain rfl : q = (Zs, M, N) := hp.2
       exact exists_xSol_not_sol_of_refutes hconf hRfree hwf (le_max_left _ _)
-        (le_max_right _ _) hf hk' hq hAded hAnorm hpub hA hAeq
+        (le_max_right _ _) hf hk' hq hAded hAnorm hA hAeq
 
 /-- **And then the forward half carries no hypothesis about the witness at all.** Take the witness'
 recipe to be the equation's own first side, closed: `hAeq` is then reflexivity, and the three
 statements that remain about it — the frame derives it, the value it derives it to is in normal
 form, and it is a legal recipe where the test's surviving constraint stands — are *decided*, by
-`dedNormTest?`, `recipeTest` and `maxArityTest`. So on a run where those three answer yes, a
+`dedNormTest?` and `recipeTest`. So on a run where those two answer yes, a
 positive answer of `equivFind?` **is** a refutation of inclusion, and what is left over is only the
 chapter's own hypotheses about `ℛ` (findings 151, 153, 155). -/
 theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : List (Sigma var)}
@@ -657,7 +632,6 @@ theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : Li
     (hk : kindsTest Λ = true)
     (hded : (dedNormTest? E Λ (canonSol Λ E hk).1 (canonSol Λ E hk).2
       ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs))).isSome = true)
-    (hpub : maxArityTestOf Γ₀ Γ₂ Λ = true)
     (hrec : recipeTest Λ ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs)) = true) :
     ∃ θ : Subst sig var var,
       XSol (RuleList.toRules E) (renClosureInj (RuleList.toRules E)) false V θ Λ ∧
@@ -665,16 +639,15 @@ theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : Li
           (csRead (testW n Γ₀) Γ₂ θ) := by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hded
   obtain ⟨hAded, hAnorm⟩ := dedNormTest?_sound hv
-  exact exists_xSol_not_sol_of_equivFind hn hconf hRfree hwf h hk hAded hAnorm hpub
+  exact exists_xSol_not_sol_of_equivFind hn hconf hRfree hwf h hk hAded hAnorm
     (xRecipe_of_recipeTest hrec) (XEqv.refl _)
 
 /-- **The three decisions, as one test** — what the tool runs and what the verdict reports. -/
-def witnessTest (E : List (Rule sig var)) (Γ₀ Γ₂ : CSystem sig var Unit)
-    (Λ : XSystem sig var Unit) (Zs : List (Sigma var)) (M : Term sig var ()) : Bool :=
+def witnessTest (E : List (Rule sig var)) (Λ : XSystem sig var Unit)
+    (Zs : List (Sigma var)) (M : Term sig var ()) : Bool :=
   if h : kindsTest Λ = true then
     let A := (M.subst (canonSol Λ E h).1).subst (closeOf Zs)
-    (dedNormTest? E Λ (canonSol Λ E h).1 (canonSol Λ E h).2 A).isSome &&
-      maxArityTestOf Γ₀ Γ₂ Λ && recipeTest Λ A
+    (dedNormTest? E Λ (canonSol Λ E h).1 (canonSol Λ E h).2 A).isSome && recipeTest Λ A
   else false
 
 end Forward
