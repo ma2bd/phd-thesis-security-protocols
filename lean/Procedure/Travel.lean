@@ -3147,7 +3147,46 @@ theorem nPars_congr_par : ∀ {Γ Δ : XSystem S α ι},
     · rw [List.length_cons, List.length_cons, ← nPars, ← nPars, hrec]
     · rw [← nPars, ← nPars, hrec]
 
-variable [Kinds S] [DecidableEq (Sigma α)]
+variable [DecidableEq (Sigma α)]
+
+/-! ### And the levels, at every constraint that survives
+
+The second number is `dedLevel`, and what has to be said is that no surviving constraint moves.
+§4.3 says it for the main rules already (`xLevelsOk_block`, `xLevelsOk_relate`,
+`xLevelsOk_discard`, `xLevelsOk_constrain`, `xLevelsOk_narrowing`); the three pre-resolution rules
+are what this adds, and all three are the same move — a constraint becomes a **record**, which
+publishes nothing and introduces nothing, so `dedLevel?_insert` reads both systems against the one
+with neither item in it.
+-/
+
+/-- **Replacing an item by one that publishes nothing either moves no parameter**, and moves no
+constraint but the two items' own. Both readings go through the system with neither item in it. -/
+theorem parLevel_replace {it it' : XItem S α ι} (hpar : XItem.par it = none)
+    (hpar' : XItem.par it' = none) (Γ₁ Γ₂ : XSystem S α ι) (q : Sigma α) :
+    parLevel (Γ₁ ++ it' :: Γ₂) q = parLevel (Γ₁ ++ it :: Γ₂) q := by
+  rw [parLevel, parLevel, parLevel?_insert hpar' Γ₁ Γ₂ q, parLevel?_insert hpar Γ₁ Γ₂ q]
+
+theorem dedLevel_replace {it it' : XItem S α ι} {p : Sigma α} (hpar : XItem.par it = none)
+    (hpar' : XItem.par it' = none) (hded : XItem.dedVar it ≠ some p)
+    (hded' : XItem.dedVar it' ≠ some p) (Γ₁ Γ₂ : XSystem S α ι) :
+    dedLevel (Γ₁ ++ it' :: Γ₂) p = dedLevel (Γ₁ ++ it :: Γ₂) p := by
+  rw [dedLevel, dedLevel, dedLevel?_insert hpar' hded' Γ₁ Γ₂,
+    dedLevel?_insert hpar hded Γ₁ Γ₂]
+
+/-- **The arity condition travels on two facts**: the number of parameters is the same, and every
+constraint the new system still has sat where it sits now. The second is read only at the names the
+test owns, and only where they still have a constraint — which is what `XStdArity` says. -/
+theorem xStdArity_of_transfer {Γ Δ : XSystem S α ι} {τ : S.Srt} {X Y : α τ}
+    (hpars : nPars Δ = nPars Γ)
+    (hback : ∀ p ∈ ({(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩} : Set (Sigma α)), p ∈ xDed Δ → p ∈ xDed Γ)
+    (hlev : ∀ p ∈ ({(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩} : Set (Sigma α)), p ∈ xDed Δ →
+      dedLevel Δ p = dedLevel Γ p)
+    (h : XStdArity X Y Γ) : XStdArity X Y Δ := fun p hp hpΔ => by
+  rw [hpars, hlev p hp hpΔ]
+  exact h p hp (hback p hp hpΔ)
+
+variable [Kinds S]
+
 
 /-- **No pre-resolution rule changes the number of parameters**: `Coalesce` turns a constraint into
 a record, `Imitate` and `Project` turn one into a record and a block of constraints, and none of the
@@ -3194,6 +3233,73 @@ theorem nPars_of_mainStep {R : Rules S α} {Γ Δ : XSystem S α ι} (hstep : XM
     rw [nPars_append]
     simp [nPars, XItem.par]
   | discard hded hN hprec => exact nPars_discard
+
+
+/-- **And so it travels along a pre-resolution rule.** All three rules turn a constraint into a
+record: `Coalesce` into `Y* ↦ X*`, `Imitate` and `Project` into the recipe they guessed, the latter
+two inserting a block as well. So a name the test owns either keeps its constraint where it stood —
+and `dedLevel_replace` says the position did not move, a record and a block publishing nothing — or
+loses it, and then there is nothing to check: a well-formed system binds a variable once, so the
+name is gone from `xDed` (`mem_xDed_coalesce`, `mem_xDed_imitate`, `mem_xDed_project`). The fresh
+constraints `Imitate`'s block adds cannot be the test's names, those being names the system already
+mentions, which is what `hvars` is for. -/
+theorem XStdArity.step {Γ Δ : XSystem S α ι} {τ : S.Srt} {X Y : α τ} (hwf : XSysWF Γ)
+    (hvars : ∀ p ∈ ({(⟨τ, X⟩ : Sigma α), ⟨τ, Y⟩} : Set (Sigma α)), p ∈ xVars Γ)
+    (hstep : XStep Γ (some Δ)) (h : XStdArity X Y Γ) : XStdArity X Y Δ := by
+  cases hstep with
+  | @coalesce Γ₁ Γ₂ Γ₃ υ X₁ X₂ t hne =>
+    refine xStdArity_of_transfer nPars_coalesce
+      (fun p _ hpΔ => (mem_xDed_coalesce hwf hpΔ).1) (fun p _ hpΔ => ?_) h
+    obtain ⟨-, hpX₂⟩ := mem_xDed_coalesce hwf hpΔ
+    rw [dedLevel_substSo,
+      show Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.solSo X₂ (Term.var X₁) :: Γ₃ by simp,
+      show Γ₁ ++ XItem.ded X₁ t :: (Γ₂ ++ XItem.ded X₂ t :: Γ₃)
+        = (Γ₁ ++ XItem.ded X₁ t :: Γ₂) ++ XItem.ded X₂ t :: Γ₃ by simp]
+    exact dedLevel_replace rfl rfl (fun hc => hpX₂ (by simpa [XItem.dedVar] using hc.symm))
+      (by simp [XItem.dedVar]) _ _
+  | @imitate Γ₁ Γ₂ υ Z f hf hpub Xs ts hXs hXsnd =>
+    have hblock : ∀ p : Sigma α,
+        p ∈ xVars (Γ₁ ++ XItem.ded Z (fun j => Term.app f hf fun i => ts i j) :: Γ₂) →
+        ∀ jt ∈ (List.ofFn fun i => XItem.ded (Xs i) (ts i) : XSystem S α ι),
+          XItem.par jt = none ∧ XItem.dedVar jt ≠ some p := by
+      intro p hp jt hjt
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hjt
+      refine ⟨rfl, fun hc => hXs i ?_⟩
+      rw [XItem.dedVar, Option.some.injEq] at hc
+      rw [← hc] at hp
+      exact hp
+    refine xStdArity_of_transfer nPars_imitate (fun p hp hpΔ => ?_) (fun p hp hpΔ => ?_) h
+    · rcases mem_xDed_imitate hwf hpΔ with ⟨hc, -⟩ | ⟨i, rfl⟩
+      · exact hc
+      · exact absurd (hvars _ hp) (hXs i)
+    · rcases mem_xDed_imitate hwf hpΔ with ⟨hpΓ, hpZ⟩ | ⟨i, rfl⟩
+      · rw [dedLevel_substSo,
+          show Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              XItem.solSo Z (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂
+            = Γ₁ ++ (List.ofFn fun i => XItem.ded (Xs i) (ts i)) ++
+              (XItem.solSo Z (Term.app f hf fun i => Term.var (Xs i)) :: Γ₂) by simp,
+          dedLevel, dedLevel?_insert_block (hblock p (hvars p hp)) Γ₁ _, ← dedLevel]
+        exact dedLevel_replace rfl rfl (fun hc => hpZ (by simpa [XItem.dedVar] using hc.symm))
+          (by simp [XItem.dedVar]) _ _
+      · exact absurd (hvars _ hp) (hXs i)
+  | @project Γ₁ Γ₂ υ Z t₀ M f hf ts μ xs hrule hleg hX hcovt hunif hμ hsupp hxs hxsnd
+      hxsfresh hμimg hμvars hmgu =>
+    refine xStdArity_of_transfer nPars_project
+      (fun p _ hpΔ => (mem_xDed_project hwf hpΔ).1) (fun p _ hpΔ => ?_) h
+    obtain ⟨hpΓ, hpZ⟩ := mem_xDed_project hwf hpΔ
+    have hmid : p ∈ xDed (Γ₁ ++ Γ₂) := by
+      rw [xDed_append] at hpΓ ⊢
+      refine hpΓ.imp (fun hc => hc) fun hc => ?_
+      simp only [xDed, Set.mem_ofPred_eq, List.map_cons, List.mem_cons, XItem.dedVar,
+        Option.some.injEq] at hc
+      exact hc.resolve_left fun hc' => hpZ hc'
+    rw [dedLevel, dedLevel?_append_of_mem _ _ _ (by
+        rw [xDed_substFo, xDed_substSo,
+          xDed_eq_of_dedVar_none (it := XItem.solSo (ι := ι) Z M) rfl Γ₁ Γ₂]
+        exact hmid), ← dedLevel, dedLevel_substFo, dedLevel_substSo]
+    exact dedLevel_replace rfl rfl (fun hc => hpZ (by simpa [XItem.dedVar] using hc.symm))
+      (by simp [XItem.dedVar]) _ _
 
 end Arity
 
