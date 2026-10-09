@@ -1271,6 +1271,76 @@ theorem xDed_norm_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N :
 
 end Visible
 
+/-! ### What `Discard` does to a derivation (finding 154(2))
+
+`Discard` is the one rule that **removes** a fact, so it is the one rule a derivation need not
+survive. What saves the invariant is that the step records an equation between the recipe it retires
+and the one that replaces it: a derivation that used the retired rule can use the replacement
+instead, and the recipe it computes by changes to one the equations relate to it. So what travels is
+the `⋈`-**class**, not the representative — which is why finding 151's condition is stated about the
+class in the first place.
+
+The first lemma is the general form of that argument, and it is the general form of
+`XDed.substSo_of_facts`: there the recipe changed by a substitution, here only up to `⋈`.
+-/
+
+section Travel
+
+/-- **A syntactic fact of a system with one environment rule in it is that rule or one of the
+rest.** -/
+theorem mem_xFactsSyn_know_cases {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} {F : XFact S α ι}
+    (hF : F ∈ xFactsSyn (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) :
+    F ∈ xFactsSyn (Γ₁ ++ Γ₂) ∨ F = ⟨τ₀, M₀, t₀⟩ := by
+  obtain ⟨it, hit, hfact⟩ := List.mem_map.mp hF
+  rcases List.mem_append.mp hit with hit' | hit'
+  · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_left _ hit', hfact⟩)
+  · rcases List.mem_cons.mp hit' with rfl | hit''
+    · refine Or.inr ?_
+      simp only [XItem.factC, XItem.fact, Option.some.injEq] at hfact
+      rw [← hfact, Term.subst_id, Val.isubst_dsubstVars]
+    · exact Or.inl (List.mem_map.mpr ⟨it, List.mem_append_right _ hit'', hfact⟩)
+
+variable [Kinds S]
+
+/-- **A derivation survives a change of facts up to `⋈`.** If every fact the derivation may use has
+its value derivable from the new facts by a recipe the equations relate to the old one, then so has
+everything the derivation computes. -/
+theorem XDed.eqv_of_facts {Γ : XSystem S α ι} {F F' : Set (XFact S α ι)}
+    (hmap : ∀ (υ : S.Srt) (M : Term S α υ) (t : Val S α ι υ), (⟨υ, M, t⟩ : XFact S α ι) ∈ F →
+      ∃ M' : Term S α υ, XDed F' M' t ∧ XEqv Γ M' M) :
+    ∀ {τ : S.Srt} {A : Term S α τ} {v : Val S α ι τ}, XDed F A v →
+      ∃ A' : Term S α τ, XDed F' A' v ∧ XEqv Γ A' A := by
+  intro τ A v h
+  induction h with
+  | @fact υ M t hk => exact hmap υ M t hk
+  | @app υ f hf hpub Ms ts hded ih =>
+    choose As hAs heq using ih
+    exact ⟨Term.app f hf As, XDed.app hf hpub _ _ hAs, XEqv.app hf _ _ heq⟩
+
+/-- **And so a derivation survives `Discard`**, with its recipe moved inside its own `⋈`-class: the
+rule it retires has its value derivable from the frame that survives (the step's own premise), and
+the equation the step records is what relates the two recipes. -/
+theorem XDed.discard {Γ₁ Γ₂ : XSystem S α ι} {τ₀ : S.Srt} {M₀ N₀ : Term S α τ₀}
+    {t₀ : Val S α ι τ₀} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N₀ t₀)
+    {τ : S.Srt} {A : Term S α τ} {v : Val S α ι τ}
+    (h : XDed (xFactsSyn (Γ₁ ++ XItem.know M₀ t₀ :: Γ₂)) A v) :
+    ∃ A' : Term S α τ, XDed (xFactsSyn (Γ₁ ++ XItem.eqn [] N₀ M₀ :: Γ₂)) A' v ∧
+      XEqv (Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂) A' A := by
+  refine XDed.eqv_of_facts (fun υ M t hF => ?_) h
+  rcases mem_xFactsSyn_know_cases hF with hc | hc
+  · exact ⟨M, XDed.fact (xFactsSyn_subset_discard M₀ N₀ hc), XEqv.refl M⟩
+  · obtain ⟨rfl, hMt⟩ := Sigma.mk.injEq .. ▸ hc
+    have heq : (M, t) = (M₀, t₀) := eq_of_heq hMt
+    rw [show M = M₀ from (Prod.mk.injEq .. ▸ heq).1,
+      show t = t₀ from (Prod.mk.injEq .. ▸ heq).2]
+    refine ⟨N₀, hded.mono (xFactsSyn_subset_discard M₀ N₀), ?_⟩
+    have hstep := XEqv.step (Γ := Γ₁ ++ XItem.eqn (ι := ι) [] N₀ M₀ :: Γ₂) (Zs := [])
+      (List.mem_append_right _ (List.mem_cons_self ..)) Term.idSubst (fun _ _ _ => rfl)
+    rwa [Term.subst_id, Term.subst_id] at hstep
+
+end Travel
+
 /-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for
 
 ¬(2) ⇒ ¬(1) ends by transporting `Σ'`'s canonical solution along a replacement of free constants:
