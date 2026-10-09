@@ -474,15 +474,14 @@ part a Lean development cannot state without a machine model.
    (`not_sol_sTest_retest'`) and the refutation symmetrised. That is the whole price finding 145's
    widening charges, and it is charged here and nowhere else.
 
-   So the forward half is complete up to what the thesis leaves unsaid about the witness' recipe
-   `A = Mθ₀μ`, and that list is now short. `hAded` — the frame derives `A`'s evaluation — is **no
-   longer assumed**: `xDed_xEval_of_recipe_at` derives it from the legality and from `hfr`, every
-   parameter of the system having a rule, which is a system-level condition the encoding gives and
-   the rules keep. `hAnorm` is **discharged at the tool** (finding 148), where it is decidable. What
-   is left is `hA`: the recipe is legal *where the test's surviving constraint stands*. That is the
-   thesis' maximal-arity condition `ar(X*) = ar(Y*) = k₀` read positionally, which is finding 111's
-   territory — the one place where the encoding's reading of arity by position still owes
-   something.
+   So the forward half is complete up to what the thesis leaves unsaid about the witness' recipe,
+   and that list is now **two** items. `hAded` and `hAnorm` turned out to be one obligation
+   (finding 151): the `⋈_Ψ`-class of `Mμθ₀` has a representative whose value the frame derives and
+   which is in normal form — the handshake showing both halves failing for the class's *first*
+   member, and a resolved system's completed `Φ` being what should provide a better one. And `hA`:
+   the recipe is legal *where the test's surviving constraint stands*, which is the thesis'
+   maximal-arity condition `ar(X*) = ar(Y*) = k₀` read positionally — finding 111's territory, and
+   the one place where the encoding's reading of arity by position still owes something.
 
    **The tool-side glue is in too.** The tool now appends the test at **chapter 3's** level —
    `encodedTest Γ₀ = ofCSystemW (Wof (Γ₀ ++ sTest x y)) (Γ₀ ++ sTest x y)` rather than appending an
@@ -5712,6 +5711,34 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `θ`; `hXp`, `hYp` and `hfr` need "no rule publishes a parameter", which is true and not yet
    stated; `hxpar`, `hypar`, `hxded`, `hyded`, `hxb` are this finding. What is then left is `hA`,
    `hAnorm` and the closing substitution — the three named in finding 148 and 111.
+
+151. **`hAded` and `hAnorm` are the same obligation, and "every parameter has a rule" is false
+   where it matters.** Deriving `hAded` from the legality (`xDed_xEval_of_recipe_at`) needs
+   `xDed_xEval`'s hypothesis that every parameter of the system has a frame rule — and that is
+   **not** an invariant of the procedure: `Discard` replaces `know M t` by `eqn [] N M`, and when
+   `M` is a bare parameter it takes that parameter's rule away while leaving it in `xPars`
+   (`xPars_eq_of_step`: no rule publishes, and none unpublishes either). `examples/handshake.txt`
+   does exactly that — the equation it reports, `enc(f(dec(w0,w2)),w2) ⋈ w1`, *is* the record of
+   `Discard` retiring `w1`'s rule — so at the system the tool prints, `w1` is a legal recipe that
+   the frame no longer derives anything by.
+
+   That is not a defect of `Discard`: it is what condition (vi) is for. A solution may keep `w1` on
+   the `θ` side while the `λ` side uses the recipe `N` that the equation relates it to. But it means
+   the witness' `λ₁(X*)` cannot be *any* member of the `⋈`-class — and the two conditions the
+   forward half carries are the two ways that bites:
+
+   > `hAded` — the frame **derives** `λ₁(X*)`'s value — and `hAnorm` — that value is in
+   > **normal form** — are one obligation: *the `⋈_Ψ`-class of `Mμθ₀` has a representative the frame
+   > derives and whose value is normal.*
+
+   Finding 148 found the normality half at the handshake's first side; this is the derivation half at
+   the same example, and the same repair answers both: take the representative the procedure's own
+   completion of `Φ` provides. So the forward half's interface should carry the *one* condition and
+   not the two, and what is owed is the theorem that a **resolved** system provides it — which is
+   the content finding 148 already named.
+
+   `xDed_xEval_of_recipe_at` stays, and is true; what it shows is where the burden sits, not that
+   the burden is discharged.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the
