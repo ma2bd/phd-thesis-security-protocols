@@ -5839,7 +5839,13 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
 
    1. **The level.** `hded` is about `xFactsSyn`, the facts as written; the witness needs
       `xFacts θ λ`, the facts under the solution. A `know M t` of the system becomes
-      `know (Mθ) (tλ)`, so a syntactic derivation should transfer by substituting — one lemma.
+      `know (Mθ) (tλ)`, so a syntactic derivation transfers by substituting — and that is
+      `XDed.inst_of_syn_of_cons`, which was already there for the dispatch, with the constraints'
+      own derivations supplied by `xDed_of_xSatBy`. **Done**: `xDed_inst_of_xFactsSyn`, and
+      `xDed_inst_of_discard` composes it with `xFactsSyn_subset_discard` to say that at the system
+      a `Discard` step produces, the equation it records has its first side derived by the frame —
+      under any solution of that system — to the value the retired rule carried. So this piece is
+      no longer owed.
    2. **The travel.** The equation is recorded at the `Discard` step's target and the tool reads it
       at a system many steps later. So the statement to prove is an invariant of `XStdStar`: at
       every system a standard derivation reaches, each `eqn Zs M N` it carries has its first side
@@ -5847,8 +5853,16 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
       uniformly, which is the easy case; `Discard` itself is the one that removes a rule, and what
       makes it survivable is that `hprec`/`hded` are stated against the system *without* it.
 
-   This is the open mathematics of `prop:syst_resolus`(2)'s forward half, and with finding 153 it is
-   now a single named obligation rather than three.
+   3. **The normality.** `hAnorm` asks the value to be normal, and §4.3's own `Φ^𝒩` is the route:
+      a rule whose value is `XNormBased` is either closed and normal already or a subvalue of one
+      of the system's normalisation constraints, and an assignment satisfying those constraints
+      makes the second case normal too. So what is owed here is that the rule `Discard` retires is
+      a rule of `Φ^𝒩` — which is the shape §4.3 states its own invariants in, so the material
+      should be at hand.
+
+   With (1) done, the open mathematics of `prop:syst_resolus`(2)'s forward half is (2) and (3): the
+   travel of the class and the normality of the value. With finding 153 that is a single named
+   obligation about a standard derivation rather than three conditions on a recipe.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the

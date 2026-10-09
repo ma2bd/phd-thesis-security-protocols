@@ -1062,6 +1062,62 @@ theorem exists_xSol_not_sol_of_eqn_cases {Γ : XSystem S α ι} {Γ₂ : CSystem
 
 end Forward
 
+/-! ## Where the one remaining condition comes from (finding 154)
+
+The forward half asks one thing of the equation it reads: a representative of its `⋈`-class the
+frame derives to a normal value (findings 151, 153). The chapter's own name for that is `Ψ`'s
+**visibility**, and it is not part of Definition 4.3 — `XItemOk` makes an `eqn` item vacuous,
+condition (vi) being the only place `Ψ` is used — so it is an invariant of the *procedure*, and this
+section separates the two pieces of it.
+
+The first piece is a change of level and it is a corollary of what is already here: a derivation
+read on the system **as written** gives one read **under the assignment**
+(`XDed.inst_of_syn_of_cons`), each use of a constraint replaced by the derivation the solution
+supplies for it (`xDed_of_xSatBy`). That is `xDed_inst_of_xFactsSyn` — `xDed_inst_of_syn` is the
+same step for a derivation that uses the rules alone — and with it `Discard`'s own premise becomes a
+statement in the currency the witness spends: `xDed_inst_of_discard`.
+
+The second piece is the invariant, and it is **not** proved here. Two things about it are already
+visible. `Discard` is where it is born — the step's premise is precisely that the rule it retires
+has its recipe derivable from the frame that survives — and `Discard` is also the one rule that can
+*destroy* such a derivation, by retiring a rule an earlier equation's derivation used. What saves
+it there is that the step records an equation between the two recipes, so what travels is the
+`⋈`-class and not the representative; that is why finding 151's condition is stated about the class.
+For the normality half the route is §4.3's own `Φ^𝒩`: a rule whose value is `XNormBased` has that
+value normal under any assignment satisfying the system's normalisation constraints, so what is owed
+there is that the rule `Discard` retires is a rule of `Φ^𝒩`.
+-/
+
+section Visible
+
+variable [Kinds S] [DecidableEq (Sigma α)] {E R : Rules S α} {rc : Subst S α α}
+  {lv : ∀ υ : S.Srt, α υ → Val S α ι υ}
+
+/-- **A derivation on the system as written reads under the assignment** — finding 154's change of
+level. `▷_{Φ,𝒞}` becomes `▷_{Φλ}`: a use of an environment rule is the same rule instantiated, and
+a use of a constraint is replaced by the derivation `θ,λ ⊨ Σ` supplies for that constraint. -/
+theorem xDed_inst_of_xFactsSyn {Γ : XSystem S α ι} (hrc : RcOk rc Γ)
+    (hsat : XSatBy E R false rc lv Γ) {τ : S.Srt} {M : Term S α τ} {t : Val S α ι τ}
+    (h : XDed (xFactsSyn Γ) M t) :
+    XDed (xFacts rc lv Γ) (M.subst rc) (Val.isubst lv t) :=
+  XDed.inst_of_syn_of_cons (V := Set.univ) hrc
+    (fun _ _ _ _ hit => xDed_of_xSatBy hsat hit) h fun _ _ => Set.mem_univ _
+
+/-- **And `Discard` hands the forward half its derivation**, at the system the step produces: the
+equation it records has its first side derived by the frame — read under any solution of that
+system — to the value the rule it retired carried. This is `hAded` at the one place the procedure
+creates an equation; what finding 154 owes is that a standard derivation carries it from there to
+the system the search stops on. -/
+theorem xDed_inst_of_discard {Γ₁ Γ₂ : XSystem S α ι} {τ : S.Srt} {M N : Term S α τ}
+    {t : Val S α ι τ} (hded : XDed (xFactsSyn (Γ₁ ++ Γ₂)) N t)
+    (hrc : RcOk rc (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂))
+    (hsat : XSatBy E R false rc lv (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)) :
+    XDed (xFacts rc lv (Γ₁ ++ XItem.eqn (ι := ι) [] N M :: Γ₂)) (N.subst rc)
+      (Val.isubst lv t) :=
+  xDed_inst_of_xFactsSyn hrc hsat (hded.mono (xFactsSyn_subset_discard M N))
+
+end Visible
+
 /-! ## `prop:syst_resolus`(2)'s backward half: the step positivity pays for
 
 ¬(2) ⇒ ¬(1) ends by transporting `Σ'`'s canonical solution along a replacement of free constants:
