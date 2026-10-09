@@ -130,17 +130,19 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
       "has collected fails in the second system's frame (Tool.equivTest_sound):\n" ++
       s!"  {showBinders Zs}{showTerm M} ⋈ {showTerm N}" ++
       "\nprop:syst_resolus(2)'s forward half is instantiated at this system " ++
-      "(Tool.exists_xSol_not_sol_of_equivFind), and what it still asks for is the recipe the " ++
-      "witness puts on the λ side: a representative of this equation's ⋈-class that the frame " ++
-      "derives to some normal value (findings 148, 151, 153). Given that recipe, inclusion " ++
-      "fails. Its legality where the test's constraint stands is not assumed but decided here " ++
-      "(Tool.xPars_suffix_empty_of_noPubAfterTest), and at this system " ++
-      (if noPubAfterTestOf p.system p.other Λ then
-        "nothing is published after that constraint, so finding 111's positional condition " ++
-          "holds and the recipe need only be one of the whole system"
+      "(Tool.exists_xSol_not_sol_of_equivFind), and what it asks of the recipe the witness puts " ++
+      "on the λ side — that the frame derive it to a value in normal form, and that it be a " ++
+      "legal recipe where the test's surviving constraint stands — is decided here rather than " ++
+      "assumed (Tool.dedNormTest_sound, Tool.xRecipe_of_recipeTest, " ++
+      "Tool.xPars_suffix_empty_of_noPubAfterTest). At this system " ++
+      (if witnessTest p.rules p.system p.other Λ Zs M then
+        "it holds of this equation's own first side, so inclusion fails, with nothing left " ++
+          "over but the chapter's own hypotheses about ℛ " ++
+          "(Tool.exists_xSol_not_sol_of_equivFind_of_tests)"
       else
-        "something is published after that constraint, so the recipe has to be legal at the " ++
-          "position and not merely at the system — finding 111")
+        "it fails of this equation's own first side, so the refutation needs another member " ++
+          "of its ⋈-class, which is what a resolved system should provide " ++
+          "(findings 148, 151, 153, 154)")
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
       "equations could be read has them holding in the second system's frame too. That is " ++

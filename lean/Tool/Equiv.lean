@@ -1,6 +1,7 @@
 import Tool.Witness
 import Tool.Encode
 import Compute.Search
+import Compute.Values
 import Procedure.Travel
 
 /-!
@@ -33,10 +34,13 @@ And the step from those pieces to "inclusion fails" is assembled:
 (`exists_xSol_not_sol_of_eqn_cases`) at what the tool computes, discharging fifteen of its sixteen
 hypotheses from the construction of the question — the test's own freshness, the canonical
 solution, and the oracle's answer with the equation's binders already closed. The sixteenth is the
-recipe the witness puts on the `λ` side, and it stays a hypothesis: findings 148, 151 and 153 for
-the frame deriving it to some normal value. Its legality where the test's surviving constraint
-stands — the thesis' maximal-arity condition read positionally — is **decided** rather than
-assumed (`noPubAfterTest`, finding 155). The verdict says that and no more.
+recipe the witness puts on the `λ` side (findings 148, 151, 153), and it is three statements about a
+term the tool has in hand, all three **decidable** at the system the tool has in hand. So the tool
+decides them: `dedNormTest` for the frame deriving the recipe to a value in normal form,
+`recipeTest` and `noPubAfterTest` for its legality where the test's surviving constraint stands
+(finding 155). On a run where the three answer yes, `exists_xSol_not_sol_of_equivFind_of_tests`
+gives the refutation of inclusion with nothing left over but the chapter's own hypotheses about
+`ℛ`. The verdict reports which way they went.
 
 And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half,
 three of whose hypotheses are still the thesis' own assumptions rather than theorems
@@ -467,6 +471,63 @@ theorem canonSol_spec_encodedTest {R : Rules sig var}
   rw [encodedTest]
   exact xValsOk_ofCSystemW _
 
+/-! ### The witness' recipe, decided
+
+Finding 151's one condition on the recipe the witness puts on the `λ` side is three statements about
+a term the tool has in hand, and all three are **decidable** at the system it has in hand. So the
+tool decides them rather than assuming them, as it does for well-formedness (`sysWFTest`), for
+§4.1's kinds (`kindsTest`) and for Definition 4.4 (`resolvedTest`).
+
+Taking the recipe to be the equation's own first side, closed, makes `hAeq` reflexivity. What is
+left is that the frame **derives** it to a value in normal form — `values` enumerates the values a
+recipe computes and `step?` decides normality, so this is a `find?` — and that it is a legal recipe,
+which is a public term over the system's parameters. The positional half of the legality is
+`noPubAfterTest` above.
+-/
+
+def frameFacts (Λ : XSystem sig var Unit) (rc : Subst sig var var)
+    (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ) : List (XFact sig var Unit) :=
+  Λ.filterMap (XItem.fact rc lv)
+
+theorem mem_xFacts_of_mem_frameFacts {Λ : XSystem sig var Unit} {rc : Subst sig var var}
+    {lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ} {F : XFact sig var Unit}
+    (h : F ∈ frameFacts Λ rc lv) : F ∈ xFacts rc lv Λ := by
+  rw [frameFacts, List.mem_filterMap] at h
+  obtain ⟨it, hit, hF⟩ := h
+  exact List.mem_map.mpr ⟨it, hit, hF⟩
+
+/-- **The witness' derivation, decided**: the first value the frame derives the recipe to that is
+in normal form. -/
+def dedNormTest (E : List (Rule sig var)) (Λ : XSystem sig var Unit) (rc : Subst sig var var)
+    (lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ) (A : Term sig var ()) :
+    Option (Val sig var Unit ()) :=
+  (values (frameFacts Λ rc lv) A).find? fun v => (step? E (v ())).isNone
+
+/-- **And what it decides**: `hAded` and `hAnorm`, the two halves of finding 151's condition that
+are about the frame. -/
+theorem dedNormTest_sound {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
+    {rc : Subst sig var var} {lv : ∀ τ : sig.Srt, var τ → Val sig var Unit τ}
+    {A : Term sig var ()} {v : Val sig var Unit ()}
+    (h : dedNormTest E Λ rc lv A = some v) :
+    XDed (xFacts rc lv Λ) A v ∧
+      ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E)) (v i) := by
+  rw [dedNormTest] at h
+  have hmem := List.mem_of_find?_eq_some h
+  obtain ⟨hnorm, -⟩ := List.find?_eq_some_iff_append.mp h
+  refine ⟨(values_sound hmem).mono fun F hF => mem_xFacts_of_mem_frameFacts hF, fun i => ?_⟩
+  rw [Subsingleton.elim i ()]
+  exact normal_renClosureInj_iff.mpr (step?_eq_none (Option.isNone_iff_eq_none.mp hnorm))
+
+/-- **And the recipe's legality, decided**: a public term over the system's parameters. -/
+def recipeTest (Λ : XSystem sig var Unit) (A : Term sig var ()) : Bool :=
+  decide (PubTerm A) && decide (A.varFinset ⊆ xParsFinset Λ)
+
+theorem xRecipe_of_recipeTest {Λ : XSystem sig var Unit} {A : Term sig var ()}
+    (h : recipeTest Λ A = true) : XRecipe Λ A := by
+  rw [recipeTest, Bool.and_eq_true] at h
+  refine ⟨of_decide_eq_true h.1, fun p hp => ?_⟩
+  exact mem_xParsFinset.mp (of_decide_eq_true h.2 (Finset.mem_coe.mp hp))
+
 /-! ### The arity side of `hA`, decided
 
 `hA` asks the witness' recipe to be legal **where the test's surviving constraint stands**, and
@@ -632,6 +693,42 @@ theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma
       obtain rfl : q = (Zs, M, N) := hp.2
       exact exists_xSol_not_sol_of_refutes hconf hRfree hwf (le_max_left _ _)
         (le_max_right _ _) hf hk' hq hAded hAnorm hpub hA hAeq
+
+/-- **And then the forward half carries no hypothesis about the witness at all.** Take the witness'
+recipe to be the equation's own first side, closed: `hAeq` is then reflexivity, and the three
+statements that remain about it — the frame derives it, the value it derives it to is in normal
+form, and it is a legal recipe where the test's surviving constraint stands — are *decided*, by
+`dedNormTest`, `recipeTest` and `noPubAfterTest`. So on a run where those three answer yes, a
+positive answer of `equivFind` **is** a refutation of inclusion, and what is left over is only the
+chapter's own hypotheses about `ℛ` (findings 151, 153, 155). -/
+theorem exists_xSol_not_sol_of_equivFind_of_tests {V : Set (Sigma var)} {Zs : List (Sigma var)}
+    {M N : Term sig var ()} {n : ℕ} (hn : n = max (maxVar Γ₀) (maxVar Γ₂))
+    (hconf : Confluent (RuleList.toRules E))
+    (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules E) f)
+    (hwf : SysWF Γ₀) (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
+    (hk : kindsTest Λ = true)
+    (hded : (dedNormTest E Λ (canonSol Λ E hk).1 (canonSol Λ E hk).2
+      ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs))).isSome = true)
+    (hpub : noPubAfterTestOf Γ₀ Γ₂ Λ = true)
+    (hrec : recipeTest Λ ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs)) = true) :
+    ∃ θ : Subst sig var var,
+      XSol (RuleList.toRules E) (renClosureInj (RuleList.toRules E)) false V θ Λ ∧
+        ¬ Sol (RuleList.toRules E) (Γ₂ ++ sTest (testFo n).1 (testFo n).2)
+          (csRead (testW n Γ₀) Γ₂ θ) := by
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hded
+  obtain ⟨hAded, hAnorm⟩ := dedNormTest_sound hv
+  exact exists_xSol_not_sol_of_equivFind hn hconf hRfree hwf h hk hAded hAnorm hpub
+    (xRecipe_of_recipeTest hrec) (XEqv.refl _)
+
+/-- **The three decisions, as one test** — what the tool runs and what the verdict reports. -/
+def witnessTest (E : List (Rule sig var)) (Γ₀ Γ₂ : CSystem sig var Unit)
+    (Λ : XSystem sig var Unit) (Zs : List (Sigma var)) (M : Term sig var ()) : Bool :=
+  if h : kindsTest Λ = true then
+    let A := (M.subst (canonSol Λ E h).1).subst (closeOf Zs)
+    (dedNormTest E Λ (canonSol Λ E h).1 (canonSol Λ E h).2 A).isSome &&
+      noPubAfterTestOf Γ₀ Γ₂ Λ && recipeTest Λ A
+  else false
 
 end Forward
 

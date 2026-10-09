@@ -7,6 +7,7 @@ import Compute.Unifier
 import Compute.Splits
 import Compute.Fresh
 import Compute.Deduce
+import Compute.Values
 import Compute.Narrow
 import Compute.Steps
 import Compute.Decomp

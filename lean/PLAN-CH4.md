@@ -497,13 +497,18 @@ part a Lean development cannot state without a machine model.
    resolvedness, `xStdC_of_equivFind` says it: **the system the tool prints is in form (c)**, at one
    of the four readings. The criterion's hypothesis on `Σ` is discharged rather than assumed.
 
-   **And the forward half is instantiated there.** `exists_xSol_not_sol_of_equivFind` applies
-   `exists_xSol_not_sol_of_eqn_cases` to what `equivFind` computes and discharges fifteen of its
-   sixteen hypotheses from the construction of the question (finding 152 lists them); the one left
-   is finding 151's condition on the witness' recipe, in finding 153's shape — and the *positional*
-   half of it is decided rather than assumed (finding 155), so what is owed at the tool is the
-   `⋈`-class member and its derivation, which is finding 154(2). The piece that made
-   this possible was moving
+   **And the forward half is instantiated there, with nothing about the witness assumed.**
+   `exists_xSol_not_sol_of_equivFind` applies `exists_xSol_not_sol_of_eqn_cases` to what `equivFind`
+   computes and discharges fifteen of its sixteen hypotheses from the construction of the question
+   (finding 152 lists them). The sixteenth is finding 151's condition on the witness' recipe, in
+   finding 153's shape, and it is three statements about a term the tool has in hand — all three
+   **decidable** at the system the tool has in hand (findings 155, 156). So
+   `exists_xSol_not_sol_of_equivFind_of_tests` says it: on a run where `dedNormTest`, `recipeTest`
+   and `noPubAfterTest` answer yes, a positive answer of the S-equivalence mode is a refutation of
+   inclusion with **no** hypothesis beyond the chapter's own about `ℛ` and the input's
+   well-formedness. What finding 154 is still for is the run where they do not — the refutation then
+   needing another member of the equation's `⋈`-class, which a resolved system should provide. The
+   piece that made this possible was moving
    the closing of the equation's binders *before* the evaluation — `closeOf` — so that the oracle's
    answer is the inequality the criterion spends and no freshness of those binders for the second
    system has to be asked for (finding 152).
@@ -5889,6 +5894,34 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    constraints, records, equations and normalisation conditions — never a `pub` — so nothing can
    appear after the test's constraint that was not already before it. Proving that is still worth
    doing; deciding it is what lets the tool's verdict stop assuming it meanwhile.
+
+156. **And the *whole* of finding 151's condition is decidable, so the tool assumes nothing about
+   the witness.** The condition is three statements about a term the tool has in hand — the frame
+   derives the recipe to a value, that value is in normal form, and the recipe is legal where the
+   test's surviving constraint stands — and each is decidable at the system the tool has in hand.
+
+   The one that needed building is the derivation. `Compute/Deduce.lean` searches `XDed` the way
+   `Discard` needs it, *given a value, which recipes compute it*; the witness needs the other
+   direction, *given a recipe, which values it computes*, and that is a different question because
+   the answer is not unique: the frame may offer a rule for one of the recipe's subterms, and taking
+   that rule instead of evaluating the subterm gives another value. `Compute/Values.lean` is that
+   search (`valuesTerm`, `values`, with `values_sound`); the recursion is `deduceTerm`'s, `XDed`'s
+   `app` rule reading the recipe's head and the value's together, so it is finite for the same
+   reason.
+
+   That non-uniqueness *is* finding 148. `examples/handshake.txt`'s reported first side
+   `enc(f(dec(w0,w2)),w2)` evaluates to a reducible term — `xEval` reads only the parameters — while
+   the rule `Context-1` made available for `dec(w0,w2)` gives it a normal value. Finding 153 freed
+   the witness' value so that the second answer is admissible; `dedNormTest` is the search that
+   finds it, `step?` deciding normality and `normal_renClosureInj_iff` lifting it to the closure.
+
+   With `recipeTest` (a public term over the system's parameters) and `noPubAfterTest` (finding
+   155), `exists_xSol_not_sol_of_equivFind_of_tests` is the result: **on a run where the three tests
+   answer yes, a positive answer of the S-equivalence mode is a refutation of inclusion with no
+   hypothesis beyond the chapter's own about `ℛ` and the input's well-formedness.** It is pinned.
+   The verdict reports which way the tests went, so a run where they fail says so rather than
+   claiming the conclusion — and that run is the one finding 154 is for, the refutation then needing
+   another member of the equation's `⋈`-class.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the
