@@ -494,6 +494,14 @@ part a Lean development cannot state without a machine model.
    resolvedness, `xStdC_of_equivFind` says it: **the system the tool prints is in form (c)**, at one
    of the four readings. The criterion's hypothesis on `Σ` is discharged rather than assumed.
 
+   **And the forward half is instantiated there.** `exists_xSol_not_sol_of_equivFind` applies
+   `exists_xSol_not_sol_of_eqn_cases` to what `equivFind` computes and discharges fifteen of its
+   sixteen hypotheses from the construction of the question (finding 152 lists them); the one left
+   is finding 151's condition on the witness' recipe. The piece that made this possible was moving
+   the closing of the equation's binders *before* the evaluation — `closeOf` — so that the oracle's
+   answer is the inequality the criterion spends and no freshness of those binders for the second
+   system has to be asked for (finding 152).
+
    And the readings are not idle. On `examples/equiv.txt` the tool prints
 
    ```
@@ -5749,6 +5757,43 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    `X`/`Y`-inverted readings reuse the same `hAeq` through `retestRc_comm` — the move does not care
    which of the pair is read first, both names taking the same recipe. So the interface now states
    exactly the one condition, and `hAeq` is where a resolved system's completed `Φ` will be spent.
+
+152. **The criterion refutes an *instance* of an equation of `Ψ`, and the instance has to be closed
+   before it is evaluated.** An equation of `Ψ` is universally quantified — `Context-1` records
+   `∀Z. M ⋈ M'`, the `Z` being variables its right-hand side cannot keep — and
+   `prop:syst_resolus`(2)'s witness puts a **recipe** at the test pair, where a bound variable has
+   no place. So the closing of `Z` is part of the witness, not an afterthought, and the question is
+   where it happens.
+
+   The tool first evaluated the **open** sides and left the closing to the forward half, which
+   needs `not_eqv_subst_of_closing` to carry the inequality across it — and that lemma asks the
+   closing to commute with the *second* system's frame: `Z` must not be bound in `Σ'`, and `Σ'`'s
+   own values must not mention `Z`. Neither is available. The procedure's freshness is relative to
+   `Σ` ("n'apparaissant pas dans `var(Σ)`"), and `Σ'` is not part of `Σ` — this is finding 150 one
+   level down, and the bound `max (maxVar Γ₀) (maxVar Γ₂)` does not reach it, because the variables
+   `Context` invents are fresh for the *current* system, not numerically above a bound the tool
+   chose.
+
+   The repair is to close **first**: `evalIn` now evaluates `(Mσ)μ` where `μ = closeOf Zs` sends
+   each binder to one of §3.1.1's public constants, indexed by the variable's own number. Then the
+   oracle's answer *is* the inequality the criterion spends, `not_eqv_subst_of_closing` is not
+   needed, and no freshness of `Z` for `Σ'` is asked for — the instance the tool refutes is simply
+   one of the instances the universal quantifier offers, which is all a refutation needs. It also
+   makes the test strictly more honest: inconvertibility of the closed sides implies it for the
+   open ones and not conversely, so what the tool reports is a genuine failing instance.
+
+   Nothing changes on the examples, every equation the tool reports being a `Discard` equation,
+   whose binder list is empty (`XDiscardStep.mk` records `eqn [] N M`). What changes is that the
+   forward half can now be instantiated.
+
+   **Acted on**, and with it the forward half at the tool: `exists_xSol_not_sol_of_refutes` and
+   `exists_xSol_not_sol_of_equivFind` instantiate `exists_xSol_not_sol_of_eqn_cases` at the system
+   the search stops on, discharging fifteen of its sixteen hypotheses — `hXY`, `hxy`, `hWx`, `hWy`,
+   `hWinj` from `testFo` and `Wof`'s shift; `hXp`, `hYp` from `testW_not_mem_xPars`, which is
+   `xPars_eq_of_derivation'` over `xPars_ofCSystemW`; `hrc`, `hsat` from
+   `canonSol_spec_encodedTest`; `hlink` by reflexivity, the canonical solution being its own `θ`;
+   `hxpar`, `hypar`, `hxded`, `hyded`, `hxb` from finding 150's bound; and `hit`, `hμ`, `hne` from
+   `equivTest_sound`. The sixteenth is finding 151's one condition on the witness' recipe.
 
 112. **The endgame's subsumption, planned out.** With findings 109–111 settled, what the first branch
    of `lem:term_princ`'s dichotomy needs is one list equality, and scoping it fixes three things the

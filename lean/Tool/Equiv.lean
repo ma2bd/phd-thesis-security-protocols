@@ -24,11 +24,14 @@ layer 1's oracle — under the solution the criterion compares it under, which i
 here (`equivTest_sound`, finding 149); its *holding* side is Proposition 4.5(1)'s, the canonical
 solution satisfying every item of a resolved system, equations included (`canonSol_spec`).
 
-What is **not** yet assembled is the step from those pieces to "inclusion fails".
-`exists_xSol_not_sol_of_eqn_cases` is the chapter's forward half and it is proved, but instantiating
-it here still asks for the closing substitution of the equation's binders, for the recipe's legality
-at the test's surviving constraint (finding 111's territory) and for finding 148's normality
-obligation. The verdict says what the pieces give and no more.
+And the step from those pieces to "inclusion fails" is assembled:
+`exists_xSol_not_sol_of_equivFind` instantiates the chapter's forward half
+(`exists_xSol_not_sol_of_eqn_cases`) at what the tool computes, discharging fifteen of its sixteen
+hypotheses from the construction of the question — the test's own freshness, the canonical
+solution, and the oracle's answer with the equation's binders already closed. The sixteenth is the
+recipe the witness puts on the `λ` side, and it stays a hypothesis: findings 148 and 151 for the
+frame deriving it with a normal value, finding 111 for its legality where the test's surviving
+constraint stands. The verdict says that and no more.
 
 And a *negative* answer — no equation of `Ψ` refutes — is inclusion only through the backward half,
 three of whose hypotheses are still the thesis' own assumptions rather than theorems
@@ -41,27 +44,50 @@ open Preliminaires Specification Procedure Compute
 
 /-! ## The equations a system has collected -/
 
-/-- **`Ψ`, as a list of recipe pairs.** The binders go with them: an equation is universally
-quantified over the recipe variables it introduces, and what closes them off is the canonical
-solution, which gives each its own constant. -/
-def eqnPairs : XSystem sig var Unit → List (Term sig var () × Term sig var ())
+/-- **`Ψ`, as a list of equations.** Each carries its **binders**: an equation of `Ψ` is
+universally quantified over the variables `Context-1` invents and whose recipes its right-hand side
+cannot keep, and what the criterion refutes is an *instance* of it. So the binders travel with the
+two recipes and `closeOf` picks the instance. -/
+def eqnPairs : XSystem sig var Unit →
+    List (List (Sigma var) × Term sig var () × Term sig var ())
   | [] => []
-  | .eqn _ M N :: rest => (M, N) :: eqnPairs rest
+  | .eqn Zs M N :: rest => (Zs, M, N) :: eqnPairs rest
   | _ :: rest => eqnPairs rest
 
-theorem mem_eqnPairs : ∀ {Λ : XSystem sig var Unit} {M N : Term sig var ()},
-    (M, N) ∈ eqnPairs Λ → ∃ Zs, XItem.eqn Zs M N ∈ Λ
-  | [], _, _, h => by simp [eqnPairs] at h
-  | it :: rest, M, N, h => by
+theorem mem_eqnPairs : ∀ {Λ : XSystem sig var Unit} {Zs : List (Sigma var)}
+    {M N : Term sig var ()}, (Zs, M, N) ∈ eqnPairs Λ → XItem.eqn Zs M N ∈ Λ
+  | [], _, _, _, h => by simp [eqnPairs] at h
+  | it :: rest, Zs, M, N, h => by
     cases it with
-    | eqn Zs M' N' =>
+    | eqn Zs' M' N' =>
       rw [eqnPairs, List.mem_cons] at h
       rcases h with h | h
-      · rw [Prod.mk.injEq] at h
-        exact ⟨Zs, by rw [h.1, h.2]; exact List.mem_cons_self ..⟩
-      · obtain ⟨Zs', h⟩ := mem_eqnPairs h
-        exact ⟨Zs', List.mem_cons_of_mem _ h⟩
-    | _ => exact (mem_eqnPairs (Λ := rest) h).imp fun _ hZ => List.mem_cons_of_mem _ hZ
+      · simp only [Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl, rfl⟩ := h
+        exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (mem_eqnPairs h)
+    | _ => exact List.mem_cons_of_mem _ (mem_eqnPairs (Λ := rest) h)
+
+/-- **The instance the criterion refutes**: the binders go to public constants.
+
+`prop:syst_resolus`(2)'s witness puts a **recipe** at the test pair, and a recipe has no room for a
+variable an equation of `Ψ` universally quantifies. So the closing sends each binder to one of
+§3.1.1's public constants — which a recipe may mention and which `freeConstsInfinite_sig`
+supplies — indexed by the variable's own number, so distinct binders get distinct constants and no
+fresh supply has to be threaded through the test.
+
+Closing **here**, before the equation is evaluated, rather than leaving it to the forward half, is
+what makes the test the right one. The inequality the criterion spends is between the two *closed*
+sides; testing the open ones instead and closing afterwards would need the binders to be fresh for
+the **second** system as well, since the closing has to commute with that system's frame, and the
+procedure's freshness — being relative to `Σ` — does not give that (finding 152). -/
+def closeOf (Zs : List (Sigma var)) : Subst sig var var :=
+  fun τ z => if (⟨τ, z⟩ : Sigma var) ∈ Zs then pcT z else Term.var z
+
+/-- **It leaves alone everything the equation does not bind**, which is `hμ`. -/
+theorem closeOf_of_not_mem {Zs : List (Sigma var)} {τ : sig.Srt} {z : var τ}
+    (h : (⟨τ, z⟩ : Sigma var) ∉ Zs) : closeOf Zs τ z = Term.var z := by
+  simp [closeOf, h]
 
 /-! ## The test
 
@@ -84,8 +110,9 @@ under.** This *is* the criterion's expression, so `equivTest_sound` hands back
 `prop:syst_resolus`(2)'s own hypothesis at the open equation, and `not_eqv_subst_of_closing` is all
 that stands between it and the closed one. -/
 def evalIn (Γ₂ : CSystem sig var Unit) (W : ∀ τ : sig.Srt, var τ → var τ)
-    (rc : Subst sig var var) (M : Term sig var ()) : Term sig var () :=
-  dsubst (fo (csRead W Γ₂ rc) Γ₂) (M.subst rc) ()
+    (rc : Subst sig var var) (Zs : List (Sigma var)) (M : Term sig var ()) :
+    Term sig var () :=
+  dsubst (fo (csRead W Γ₂ rc) Γ₂) ((M.subst rc).subst (closeOf Zs)) ()
 
 /-- **The test**: the first equation of `Ψ` that fails in the other frame.
 
@@ -102,23 +129,24 @@ testing that side rejects the right answer. -/
 def equivTest (fuel : Nat) (E : List (Rule sig var)) (Λ : XSystem sig var Unit)
     (h : kindsTest Λ = true) (Γ₂ : CSystem sig var Unit)
     (W : ∀ τ : sig.Srt, var τ → var τ) :
-    Option (Term sig var () × Term sig var ()) :=
+    Option (List (Sigma var) × Term sig var () × Term sig var ()) :=
   let σ := canonSol Λ E h
-  (eqnPairs Λ).find? fun p =>
-    convDec E fuel (evalIn Γ₂ W σ.1 p.1) (evalIn Γ₂ W σ.1 p.2) == some false
+  (eqnPairs Λ).find? fun q =>
+    convDec E fuel (evalIn Γ₂ W σ.1 q.1 q.2.1) (evalIn Γ₂ W σ.1 q.1 q.2.2) == some false
 
 /-- **And what a positive answer means**: the two recipes the tool prints are an equation the
-system has collected, and they compute **inconvertible** values in the other frame. With
-Proposition 4.5(2)'s forward half that is a refutation of inclusion; here it is the oracle's
-business, and the oracle answers `some false` only when the two normal forms differ. -/
+system has collected, and the instance of it the closing picks computes **inconvertible** values in
+the other frame. With Proposition 4.5(2)'s forward half that is a refutation of inclusion; here it
+is the oracle's business, and the oracle answers `some false` only when the two normal forms
+differ. -/
 theorem equivTest_sound {fuel : Nat} {E : List (Rule sig var)} {Λ : XSystem sig var Unit}
     {h : kindsTest Λ = true} {Γ₂ : CSystem sig var Unit}
-    {W : ∀ τ : sig.Srt, var τ → var τ} {M N : Term sig var ()}
+    {W : ∀ τ : sig.Srt, var τ → var τ} {Zs : List (Sigma var)} {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E))
-    (hw : equivTest fuel E Λ h Γ₂ W = some (M, N)) :
-    (∃ Zs, XItem.eqn Zs M N ∈ Λ) ∧
-      ¬ Conv (RuleList.toRules E) (evalIn Γ₂ W (canonSol Λ E h).1 M)
-        (evalIn Γ₂ W (canonSol Λ E h).1 N) := by
+    (hw : equivTest fuel E Λ h Γ₂ W = some (Zs, M, N)) :
+    XItem.eqn Zs M N ∈ Λ ∧
+      ¬ Conv (RuleList.toRules E) (evalIn Γ₂ W (canonSol Λ E h).1 Zs M)
+        (evalIn Γ₂ W (canonSol Λ E h).1 Zs N) := by
   simp only [equivTest] at hw
   have hmem := List.mem_of_find?_eq_some hw
   have hprop := List.find?_eq_some_iff_append.mp hw
@@ -190,6 +218,11 @@ theorem not_lt_testFo_fst {Γ₀ : CSystem sig var Unit} {n : ℕ} (hn : maxVar 
 
 theorem not_lt_testFo_snd {Γ₀ : CSystem sig var Unit} {n : ℕ} (hn : maxVar Γ₀ ≤ n) :
     ¬ 3 * n + 3 < maxVar Γ₀ := by omega
+
+/-- **And they are distinct**, which is the freshness of the pair *within* the test. -/
+theorem testFo_ne (n : ℕ) : (testFo n).1 ≠ (testFo n).2 := by
+  change (3 * n : ℕ) ≠ 3 * n + 3
+  omega
 
 /-- **The question chapter 3 poses**: the system with the test appended. -/
 def withTestCS (n : ℕ) (Γ₀ : CSystem sig var Unit) : CSystem sig var Unit :=
@@ -310,13 +343,14 @@ Threading the test through the search is what makes it stop there (`stdFind`) ra
 every system a standard derivation reaches and look afterwards. -/
 def equivFind (fuel depth phases : Nat) (E : List (Rule sig var))
     (Γ₀ Γ₂ : CSystem sig var Unit) :
-    Option (XSystem sig var Unit × Term sig var () × Term sig var ()) :=
+    Option (XSystem sig var Unit × List (Sigma var) ×
+      Term sig var () × Term sig var ()) :=
   let n := max (maxVar Γ₀) (maxVar Γ₂)
   match stdFind fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀) with
   | none => none
   | some Λ =>
     if h : kindsTest Λ = true then
-      (equivTest fuel E Λ h Γ₂ (testW n Γ₀)).map fun p => (Λ, p.1, p.2)
+      (equivTest fuel E Λ h Γ₂ (testW n Γ₀)).map fun q => (Λ, q)
     else none
 
 /-- **And the system it stops at is standard, in form (c).** The search's own soundness gives the
@@ -325,9 +359,10 @@ resolvedness (`resolved_of_test`), and the two together are the hypotheses
 `prop:syst_resolus`(2) makes about `Σ`. So the criterion's reading of the system the tool prints is
 not an assumption: it is what the search produces, from the question as chapter 3 poses it. -/
 theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
-    {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit} {M N : Term sig var ()}
+    {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit} {Zs : List (Sigma var)}
+    {M N : Term sig var ()}
     (hconf : Confluent (RuleList.toRules E)) (hwf : SysWF Γ₀)
-    (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, M, N)) :
+    (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N)) :
     letI n := max (maxVar Γ₀) (maxVar Γ₂)
     XStdC (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2)
           (testFo n).1 (testFo n).2 Λ ∨
@@ -355,5 +390,186 @@ theorem xStdC_of_equivFind {fuel depth phases : Nat} {E : List (Rule sig var)}
       split at href
       case isFalse => exact absurd href (by simp)
       case isTrue hres => exact xResolved_renClosureInj (resolved_of_test hconf hres)
+
+
+/-! ## The forward half, at the tool
+
+The pieces above are what `prop:syst_resolus`(2)'s forward half asks about `Σ`, and
+`exists_xSol_not_sol_of_eqn_cases` is that half. Instantiating it here is a bookkeeping exercise in
+sixteen hypotheses, and all but one of them is settled by the construction of the question:
+
+* `hXY`, `hxy`, `hWx`, `hWy`, `hWinj` — `testFo` keeps the two first-order variables apart and
+  `Wof`'s shift is injective, which is also what keeps the four names apart;
+* `hXp`, `hYp` — the two names the encoding mints for the test's constraints are not parameters of
+  the question, and no rule of the procedure publishes a parameter or takes one away, so they are
+  not parameters of anything the search reaches either (`xPars_eq_of_derivation'`);
+* `hrc`, `hsat` — the canonical solution satisfies what the search reaches
+  (`canonSol_spec_encodedTest`);
+* `hlink` — the canonical solution is its own `θ`, so this is reflexivity;
+* `hxpar`, `hypar`, `hxded`, `hyded`, `hxb` — the test pair sits above `maxVar Γ₂` as well as
+  `maxVar Γ₀`, which is exactly what finding 150 asked the bound for;
+* `hit`, `hμ`, `hne` — `equivTest_sound`, with the binders closed before the equation is evaluated
+  (`closeOf`), so nothing stands between the oracle's answer and the inequality the criterion
+  spends.
+
+What is left is the **one** condition finding 151 isolated, on the recipe the witness puts on the
+`λ` side: a representative of the equation's `⋈`-class that the frame derives, whose value is
+normal, and which is legal where the test's surviving constraint stands. That stays a hypothesis
+here — findings 148 and 111 — and it is the open mathematics of this half.
+-/
+
+section Forward
+
+variable {fuel depth phases n : ℕ} {E : List (Rule sig var)}
+  {Γ₀ Γ₂ : CSystem sig var Unit} {Λ : XSystem sig var Unit}
+
+/-- **A variable the system takes as a parameter is one it mentions.** -/
+theorem csPars_subset_xVars {p : Sigma var} (hp : p ∈ csPars Γ₀) :
+    p ∈ xVars (ofCSystem Γ₀) :=
+  mem_xVars_of_mem_xIntro
+    (xBound_subset_xIntro _ (xPars_subset_xBound _ (by rwa [xPars_ofCSystem])))
+
+/-- **The names the encoding mints are not parameters of the question**, the shift putting them
+above every index the system with the test appended mentions. -/
+theorem testW_not_mem_csPars (n : ℕ) (Γ₀ : CSystem sig var Unit) (m : ℕ) :
+    (⟨(), testW n Γ₀ () m⟩ : Sigma var) ∉ csPars (withTestCS n Γ₀) := fun hc => by
+  have h : m + (3 * maxVar (withTestCS n Γ₀) + 1) < maxVar (withTestCS n Γ₀) :=
+    lt_maxVar (csPars_subset_xVars hc)
+  omega
+
+/-- **And so not of anything the search reaches**: `xPars_eq_of_step` says every rule's effect on
+the parameters is an equality, so the set the question starts with is the set the search ends
+with. -/
+theorem testW_not_mem_xPars {R : Rules sig var} (hder : XStdStar R (encodedTest n Γ₀) Λ)
+    (m : ℕ) : (⟨(), testW n Γ₀ () m⟩ : Sigma var) ∉ xPars Λ := by
+  rw [xPars_eq_of_derivation' hder.toTransStar, encodedTest, xPars_ofCSystemW]
+  exact testW_not_mem_csPars n Γ₀ m
+
+/-- **And the canonical solution satisfies what the search reaches**, which is `canonSol_spec` with
+the three properties of the starting system supplied by the encoding of the question chapter 3
+poses and carried along the derivation. -/
+theorem canonSol_spec_encodedTest {R : Rules sig var}
+    (hRfree : ∀ p ∈ R, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules E) f)
+    (hwf : SysWF Γ₀) (hn : maxVar Γ₀ ≤ n) (hder : XStdStar R (encodedTest n Γ₀) Λ)
+    (hres : XResolved (RuleList.toRules E) R Λ) (hk : kindsTest Λ = true) :
+    RcOk (canonSol Λ E hk).1 Λ ∧
+      XSatBy (RuleList.toRules E) R false (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ := by
+  have hok := xSysOk_encodedTest hwf hn
+  refine canonSol_spec hRfree (xSysWF_of_derivation' hok.wf hok.nps hder.toTransStar)
+    (xSigmaOk_of_derivation' hok.wf hok.nps ?_ hder.toTransStar) hres hk
+  rw [encodedTest]
+  exact xValsOk_ofCSystemW _
+
+/-- **`prop:syst_resolus`(2)'s forward half, at the system the search stops on.** What it hands
+back is the witness the criterion asks for: a solution of `Σ` under which the test's two
+constraints take the two sides of the refuting equation, and which therefore does *not* solve `Σ'`
+with the same test appended. The one hypothesis it still carries is the recipe the witness puts on
+the `λ` side (findings 148, 151, 111); everything else about the question is discharged. -/
+theorem exists_xSol_not_sol_of_refutes {V : Set (Sigma var)}
+    (hconf : Confluent (RuleList.toRules E))
+    (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules E) f)
+    (hwf : SysWF Γ₀) (hn₀ : maxVar Γ₀ ≤ n) (hn₂ : maxVar Γ₂ ≤ n)
+    (hfind : stdFind fuel depth E (refutes fuel E Γ₂ (testW n Γ₀)) phases (encodedTest n Γ₀)
+      = some Λ)
+    (hk : kindsTest Λ = true)
+    {Zs : List (Sigma var)} {M N : Term sig var ()}
+    (hw : equivTest fuel E Λ hk Γ₂ (testW n Γ₀) = some (Zs, M, N))
+    {A : Term sig var ()}
+    (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A
+      (xEval Λ (canonSol Λ E hk).2 A))
+    (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E))
+      (xEval Λ (canonSol Λ E hk).2 A i))
+    (hA : ∀ (Γ₁ Γ₃ : XSystem sig var Unit) (Z z : var ()),
+      (⟨(), Z⟩ : Sigma var) ∈ ({⟨(), testW n Γ₀ () (testFo n).1⟩,
+          ⟨(), testW n Γ₀ () (testFo n).2⟩} : Set (Sigma var)) →
+      (⟨(), z⟩ : Sigma var) ∈ ({⟨(), (testFo n).1⟩, ⟨(), (testFo n).2⟩} : Set (Sigma var)) →
+      Λ = Γ₁ ++ XItem.ded Z (fun _ : Unit => Term.var z) :: Γ₃ → XRecipe Γ₁ A)
+    (hAeq : XEqv (xSubstSo (retestRc (canonSol Λ E hk).1
+        (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ)
+      ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs)) A) :
+    ∃ θ : Subst sig var var,
+      XSol (RuleList.toRules E) (renClosureInj (RuleList.toRules E)) false V θ Λ ∧
+        ¬ Sol (RuleList.toRules E) (Γ₂ ++ sTest (testFo n).1 (testFo n).2)
+          (csRead (testW n Γ₀) Γ₂ θ) := by
+  obtain ⟨hmem, href⟩ := stdFind_mem phases _ _ hfind
+  have hder := stdReach_sound phases _ _ hmem
+  have hRfree' : ∀ p ∈ renClosureInj (RuleList.toRules E), ∀ f,
+      Occurs f p.lhs ∨ Occurs f p.rhs → ¬ FreeSem (RuleList.toRules E) f := by
+    intro p hp f hf
+    obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
+    exact hRfree q (RuleList.mem_toRules.mp hq) f hfq
+  have hres : XResolved (RuleList.toRules E) (renClosureInj (RuleList.toRules E)) Λ := by
+    rw [refutes] at href
+    split at href
+    case isFalse => exact absurd href (by simp)
+    case isTrue hr => exact xResolved_renClosureInj (resolved_of_test hconf hr)
+  obtain ⟨hrc, hsat⟩ := canonSol_spec_encodedTest hRfree' hwf hn₀ hder hres hk
+  obtain ⟨hit, hne⟩ := equivTest_sound hconf hw
+  refine exists_xSol_not_sol_of_eqn_cases
+    (xStdC_of_stdStar_encodedTest hwf hn₀ hder hres) ?_ ?_
+    (testW_not_mem_xPars hder _) (testW_not_mem_xPars hder _) hrc hsat
+    (fun p _ => XEqv.refl _) rfl rfl (wfresh_Wof _).inj ?_ ?_ ?_ ?_ ?_ hit
+    (fun _ _ hz => closeOf_of_not_mem hz) hAded hAnorm hA hAeq ?_
+  · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
+    exact fun hc => testFo_ne n ((wfresh_Wof (withTestCS n Γ₀)).inj () _ _ hc)
+  · simp only [ne_eq, Sigma.mk.injEq, heq_eq_eq, true_and]
+    exact testFo_ne n
+  · exact fun hc =>
+      absurd (lt_maxVar (csPars_subset_xVars hc)) (by simpa using not_lt_testFo_fst hn₂)
+  · exact fun hc =>
+      absurd (lt_maxVar (csPars_subset_xVars hc)) (by simpa using not_lt_testFo_snd hn₂)
+  · exact fun hc =>
+      absurd (lt_maxVar (csDed_subset_xVars hc)) (by simpa using not_lt_testFo_fst hn₂)
+  · exact fun hc =>
+      absurd (lt_maxVar (csDed_subset_xVars hc)) (by simpa using not_lt_testFo_snd hn₂)
+  · exact fun hc =>
+      absurd (lt_maxVar (csBound_subset_xVars hc)) (by simpa using not_lt_testFo_fst hn₂)
+  · exact fun hc => hne (hc ())
+
+/-- **And at the tool's entry point.** `equivFind` takes its bound above *both* systems
+(finding 150), which is what makes the test pair fresh for the second as well as the first, so the
+theorem above applies to what the tool actually computes. The hypotheses that remain are the
+chapter's own about `ℛ` and the one condition on the witness' recipe. -/
+theorem exists_xSol_not_sol_of_equivFind {V : Set (Sigma var)} {Zs : List (Sigma var)}
+    {M N : Term sig var ()} {n : ℕ} (hn : n = max (maxVar Γ₀) (maxVar Γ₂))
+    (hconf : Confluent (RuleList.toRules E))
+    (hRfree : ∀ p ∈ E, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules E) f)
+    (hwf : SysWF Γ₀) (h : equivFind fuel depth phases E Γ₀ Γ₂ = some (Λ, Zs, M, N))
+    (hk : kindsTest Λ = true) {A : Term sig var ()}
+    (hAded : XDed (xFacts (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ) A
+      (xEval Λ (canonSol Λ E hk).2 A))
+    (hAnorm : ∀ i : Unit, Normal (renClosureInj (RuleList.toRules E))
+      (xEval Λ (canonSol Λ E hk).2 A i))
+    (hA : ∀ (Γ₁ Γ₃ : XSystem sig var Unit) (Z z : var ()),
+      (⟨(), Z⟩ : Sigma var) ∈ ({⟨(), testW n Γ₀ () (testFo n).1⟩,
+          ⟨(), testW n Γ₀ () (testFo n).2⟩} : Set (Sigma var)) →
+      (⟨(), z⟩ : Sigma var) ∈ ({⟨(), (testFo n).1⟩, ⟨(), (testFo n).2⟩} : Set (Sigma var)) →
+      Λ = Γ₁ ++ XItem.ded Z (fun _ : Unit => Term.var z) :: Γ₃ → XRecipe Γ₁ A)
+    (hAeq : XEqv (xSubstSo (retestRc (canonSol Λ E hk).1
+        (testW n Γ₀ () (testFo n).1) (testW n Γ₀ () (testFo n).2) A) Λ)
+      ((M.subst (canonSol Λ E hk).1).subst (closeOf Zs)) A) :
+    ∃ θ : Subst sig var var,
+      XSol (RuleList.toRules E) (renClosureInj (RuleList.toRules E)) false V θ Λ ∧
+        ¬ Sol (RuleList.toRules E) (Γ₂ ++ sTest (testFo n).1 (testFo n).2)
+          (csRead (testW n Γ₀) Γ₂ θ) := by
+  subst hn
+  rw [equivFind] at h
+  split at h
+  case h_1 => exact absurd h (by simp)
+  case h_2 Λ' hf =>
+    split at h
+    case isFalse => exact absurd h (by simp)
+    case isTrue hk' =>
+      obtain ⟨q, hq, hp⟩ := Option.map_eq_some_iff.mp h
+      rw [Prod.mk.injEq] at hp
+      obtain rfl := hp.1
+      obtain rfl : q = (Zs, M, N) := hp.2
+      exact exists_xSol_not_sol_of_refutes hconf hRfree hwf (le_max_left _ _)
+        (le_max_right _ _) hf hk' hq hAded hAnorm hA hAeq
+
+end Forward
 
 end Tool

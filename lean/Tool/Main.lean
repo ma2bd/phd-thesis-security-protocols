@@ -64,6 +64,14 @@ def showItem : Procedure.XItem sig var Unit → String
 def showSystem (Γ : Procedure.XSystem sig var Unit) : String :=
   String.intercalate "\n" (Γ.map fun it => "  " ++ showItem it)
 
+/-- **An equation's binders**, written as the thesis writes them — `∀Z. M ⋈ M'`. The tool closes
+them off before it evaluates (`closeOf`), so what is printed is the equation the system collected
+and not the instance the test refuted; a `Discard` equation has none, which is why the examples
+print a bare `⋈`. -/
+def showBinders : List (Sigma var) → String
+  | [] => ""
+  | Zs => "∀" ++ String.intercalate "," (Zs.map fun q => showVarName q.2) ++ ". "
+
 /-- **The canonical solution, read at the system's own variables.** A variable the constraints
 answer for gets a recipe, one the values mention gets a term, and a parameter nothing — the solution
 keeps a parameter to itself. Which of the three a variable is, is decided rather than read off its
@@ -115,14 +123,17 @@ def equivVerdict (fuel depth phases : Nat) (p : Problem) : String :=
       "decides it, soundly and completely (Tool.sysWF_of_test, Tool.not_sysWF_of_test)"
   else
   match equivFind fuel depth phases p.rules p.system p.other with
-  | some (Λ, M, N) =>
+  | some (Λ, Zs, M, N) =>
     "a distinguishing equation — a standard derivation from the first system, with " ++
       "Definition 4.7's test appended, reaches\n" ++ showSystem Λ ++
       "\nwhich is in Definition 4.7's form (c) (Tool.xStdC_of_equivFind), and this equation of " ++
       "Ψ holds in its frame and fails in the second system's (Tool.equivTest_sound):\n" ++
-      s!"  {showTerm M} ⋈ {showTerm N}" ++
-      "\nBy prop:syst_resolus(2)'s forward half that refutes inclusion; the step from these two " ++
-      "facts to that conclusion is the one piece not yet instantiated here (findings 111, 148)"
+      s!"  {showBinders Zs}{showTerm M} ⋈ {showTerm N}" ++
+      "\nprop:syst_resolus(2)'s forward half is instantiated at this system " ++
+      "(Tool.exists_xSol_not_sol_of_equivFind), and what it still asks for is the recipe the " ++
+      "witness puts on the λ side: a representative of this equation's ⋈-class that the frame " ++
+      "derives, whose value is normal, and which is legal where the test's surviving constraint " ++
+      "stands (findings 148, 151, 111). Given that recipe, inclusion fails"
   | none =>
     "no distinguishing equation — of the systems the search reached, every one whose collected " ++
       "equations could be read has them holding in the second system's frame too. That is " ++
