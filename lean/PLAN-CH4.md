@@ -396,10 +396,16 @@ What §4.5 and §4.6 still owe, in dependency order:
   to transfer those two components across the renaming, their conditions being renaming-invariant.
   It gates every use of `prop:terminaison` at the derivations the procedure actually builds.
 * **`prop:syst_resolus`(2), the inclusion criterion** — Proposition **4.5**(2), at
-  procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the chapter's last
-  unproved theorem and the one an S-equivalence decision rests on; §4.6's `prop:resume`(2) is that
-  criterion wrapped in the polynomial bounds for the NP argument, so it adds nothing an algorithm
-  uses. The section below says what the criterion comes to in this encoding.
+  procedure.tex:568, in the chapter's *first* section and not in §4.6. It is the one an
+  S-equivalence decision rests on; §4.6's `prop:resume`(2) is that criterion wrapped in the
+  polynomial bounds for the NP argument, so it adds nothing an algorithm uses. Its **forward** half
+  — the one that carries the witness, and the one a *positive* answer of the tool needs — is now
+  proved and instantiated at what the tool computes, with the one condition it still names decided
+  rather than assumed (`exists_xSol_not_sol_of_equivFind_of_tests`, findings 151–156); what the
+  chapter-level statement still owes is that condition as an invariant (finding 154) and the
+  **backward** half, whose ten hypotheses are about an arbitrary solution and so cannot be decided
+  per run (`sol_of_canonical_sol`). The section below says what the criterion comes to in this
+  encoding.
 
 ### `prop:syst_resolus`(2) and `prop:resume`(2): what is left and what the encoding gives
 
