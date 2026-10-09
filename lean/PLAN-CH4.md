@@ -5891,6 +5891,18 @@ Proposition 4.19 and refers back to it as "stratifié au sens de la proposition 
    the thesis' maximal-arity condition `ar(X*) = ar(Y*) = k₀` read positionally, and proving it an
    invariant of a standard derivation is a ten-rule job — one field more in `XStdFrame`.
 
+   **And the invariant has a better formulation than the one above**, which is worth recording
+   because the machinery for it is already built. "Nothing is published after the constraint" is
+   `ar(X*) = k₀` read as `dedLevel Γ ⟨τ,X*⟩ = nPars Γ`, two numbers the development already computes
+   per rule: `nPars_coalesce`, `nPars_imitate`, `nPars_project`, `nPars_block`, `nPars_discard`,
+   `nPars_insert_know`, `nPars_substFo`, `nPars_substSo` on one side, and `dedLevel_substFo`,
+   `dedLevel_substSo`, `dedLevel_insert_substFo`, `dedLevel_discard`, `dedLevel_insert_know`,
+   `dedLevel_substFo_records` on the other — all of it built for §4.3's measure. And the bridge back
+   to `hA` is there too: `subset_xPars_iff_maxpar_le` says that being covered by a prefix *is*
+   `maxpar(A) ≤ nPars(prefix)`, `dedLevel_append_ded` says `nPars(prefix)` is the constraint's own
+   arity, and `parLevel_le_nPars` gives `maxpar Λ A ≤ nPars Λ` for free. So with the equality, `hA`
+   follows from `XRecipe Λ A` and nothing else. That is the shape the ten-rule proof should take.
+
    But it is a property of a *finite list*, and the tool has the list. So `noPubAfterTest` decides
    it and `xPars_suffix_empty_of_noPubAfterTest` is its soundness — the same move `sysWFTest` makes
    for well-formedness, and `kindsTest` for §4.1's kinds. The forward half at the tool now takes
