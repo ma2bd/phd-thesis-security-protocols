@@ -158,7 +158,7 @@ def verdict (fuel depth phases : Nat) (p : Problem) : String :=
       "and a standard derivation from its encoding reaches this resolved system:\n" ++
       showSystem Λ ++
       (if h : kindsTest Λ = true then
-        "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec):\n" ++
+        "\nwith this solution (prop:syst_resolus(1), Tool.canonSol_spec_searchFirst):\n" ++
           showSolution Λ p.rules h
       else "")
   | none =>

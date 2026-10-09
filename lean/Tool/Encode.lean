@@ -154,6 +154,33 @@ theorem sol_of_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule s
   · exact conv_of_mem_renClosureInj fun p hp => hRE p (RuleList.mem_toRules.mp hp)
 
 
+/-- **And the solution the tool prints satisfies the system the tool prints.** `canonSol_spec` asks
+three things of that system beyond `kindsTest`, and all three are properties of what the search
+reaches: it is resolved (`searchFirst_sound`), and well-formedness and `σ` being a substitution
+travel along a derivation from an encoded system (`xSysWF_of_derivation'`,
+`xSigmaOk_of_derivation'`). So the second half of the positive verdict — the assignment it displays
+— is a claim about the printed system and not a pointer to a theorem about some other one. -/
+theorem canonSol_spec_searchFirst {Γ₀ : CSystem sig var Unit} {E R₀ : List (Rule sig var)}
+    {fuel depth phases : ℕ} {Λ : XSystem sig var Unit}
+    (hconf : Confluent (RuleList.toRules E))
+    (hRfree : ∀ p ∈ R₀, ∀ f, Occurs f p.lhs ∨ Occurs f p.rhs →
+      ¬ FreeSem (RuleList.toRules E) f)
+    (hwf : SysWF Γ₀)
+    (h : searchFirst fuel depth phases E R₀ (ofCSystemW (Wof Γ₀) Γ₀) = some Λ)
+    (hk : kindsTest Λ = true) :
+    RcOk (canonSol Λ E hk).1 Λ ∧
+      XSatBy (RuleList.toRules E) (renClosureInj (RuleList.toRules R₀)) false
+        (canonSol Λ E hk).1 (canonSol Λ E hk).2 Λ := by
+  obtain ⟨hder, hres⟩ := searchFirst_sound hconf h
+  have hW := wfresh_Wof Γ₀
+  refine canonSol_spec ?_ (xSysWF_of_derivation' (xSysWF_ofCSystemW hW hwf)
+      (xNpsOk_ofCSystemW Γ₀) hder.toTransStar)
+    (xSigmaOk_of_derivation' (xSysWF_ofCSystemW hW hwf) (xNpsOk_ofCSystemW Γ₀)
+      (xValsOk_ofCSystemW Γ₀) hder.toTransStar) hres hk
+  intro p hp f hf
+  obtain ⟨q, hq, hfq⟩ := occurs_of_mem_renClosureInj hp hf
+  exact hRfree q (RuleList.mem_toRules.mp hq) f hfq
+
 /-- **And the claim the other way round.** If the system the user wrote has a solution, then the
 search *finds* a resolved system — at some fuel, depth and number of phases.
 
