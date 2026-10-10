@@ -400,18 +400,22 @@ theorem xVars_finite [DecidableEq (Sigma α)] [Finite ι] (Γ : XSystem S α ι)
 **binds**, and a bound variable is one it introduces. Every freshness condition stated over
 `xVars` is spent along this chain. -/
 
+/-- **A parameter is a variable the system binds**: a `pub` item is the item that binds it. -/
 theorem xPars_subset_xBound (Γ : XSystem S α ι) : xPars Γ ⊆ xBound Γ := by
   intro p hp
   obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
   refine List.mem_map.mpr ⟨it, hit, ?_⟩
   cases it <;> simp_all [XItem.par, XItem.bound]
 
+/-- **And so is the second-order variable a constraint introduces**, the constraint binding it. -/
 theorem xDed_subset_xBound (Γ : XSystem S α ι) : xDed Γ ⊆ xBound Γ := by
   intro p hp
   obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp
   refine List.mem_map.mpr ⟨it, hit, ?_⟩
   cases it <;> simp_all [XItem.dedVar, XItem.bound]
 
+/-- **And a variable the system binds is one it introduces** — the other way an item introduces a
+variable being an equation's binders, which no item *binds*. -/
 theorem xBound_subset_xIntro (Γ : XSystem S α ι) : xBound Γ ⊆ xIntro Γ := by
   intro p hp
   obtain ⟨it, hit, heq⟩ := List.mem_map.mp hp

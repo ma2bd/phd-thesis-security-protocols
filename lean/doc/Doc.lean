@@ -1,0 +1,64 @@
+import VersoManual
+
+import Doc.Structure
+
+open Verso.Genre Manual
+
+set_option pp.rawOnError true
+
+#doc (Manual) "The Symbolic Procedure, Formalised" =>
+
+%%%
+shortTitle := "The Symbolic Procedure"
+%%%
+
+This manual describes a Lean 4 formalisation of the symbolic decision procedure of chapter 4 of a
+PhD thesis: the procedure that decides satisfiability of _intruder deducibility constraints_ modulo
+a subterm-convergent rewrite system, and with it inclusion of the solution sets of two such
+systems — static equivalence.
+
+It describes the code *as it is*. Every declaration named here is a reference the build checks:
+rename a definition and this manual stops compiling. Every description of a declaration is its own
+docstring, pulled from the source, so the two cannot drift apart.
+
+# What the development contains
+
+Five libraries, in dependency order.
+
+: `Preliminaires`
+
+  Terms over a many-sorted signature, rewriting, convertibility, free symbols, and the renaming
+  closure of a rule set. Chapter 2's material, as far as chapter 4 needs it.
+
+: `Specification`
+
+  Chapter 3: processes, frames, intruder constraint systems, and their solutions. This is the
+  layer the _questions_ are asked at — satisfiability of a system, and S-equivalence of two.
+
+: `Procedure`
+
+  Chapter 4: the extended constraint systems the procedure works on, its ten rules, the priority
+  order that makes a derivation _standard_, the invariants a derivation carries, the two
+  lexicographic measures, and the two decision criteria.
+
+: `Compute`
+
+  The computable counterparts. Everything in `Procedure` is a `Prop` or a `Set`; everything here is
+  a `Bool`, an `Option` or a `List`, with a soundness proof tying it back — and, where the
+  procedure's completeness needs it, a completeness proof too.
+
+: `Tool`
+
+  The executable: a parser, a printer, a concrete signature, and two verdicts.
+
+## What the build enforces
+
+Three invariants hold of every commit, and they are what makes the rest of this manual worth
+reading.
+
+* Nothing is `sorry`ed.
+* The build has *zero warnings*, including Mathlib's style linters. Where a declaration does not
+  use a section variable it is relocated rather than exempted.
+* The axioms are `propext`, `Classical.choice` and `Quot.sound` — no others, anywhere.
+
+{include 0 Doc.Structure}
